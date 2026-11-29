@@ -805,8 +805,11 @@ class LiveBox extends VBoxContainer:
 		_pending = false
 		if is_queued_for_deletion() or not is_inside_tree() or bool(get_meta("ui_animating", false)):
 			return
+		var perf := PerfRecorder.begin()
 		for child in get_children():
 			if not child is Timer:
 				remove_child(child)
 				child.queue_free()
 		_build.call(self)
+		PerfRecorder.end("livebox.rebuild", perf)
+		PerfRecorder.mark("livebox", str(name))

@@ -72,6 +72,7 @@ func panel_height() -> float:
 
 
 func open(title: String, content: Control) -> void:
+	var perf := PerfRecorder.begin()
 	_stop_tweens()
 	_closing = false
 	_pulled_tall = false
@@ -109,10 +110,14 @@ func open(title: String, content: Control) -> void:
 		# Conteúdo novo com o painel aberto: a altura acompanha e o conteúdo entra com fade.
 		Motion.fade_in(content)
 		_queue_fit()
+		PerfRecorder.end("sheet.open", perf)
+		PerfRecorder.mark("sheet_open", title)
 		return
 	_panel.modulate.a = 0.0  # escondido até medir o conteúdo (sem pulo de altura no primeiro quadro)
 	_dim.modulate.a = 0.0
 	_slide_in(_open_id)
+	PerfRecorder.end("sheet.open", perf)
+	PerfRecorder.mark("sheet_open", title)
 
 
 ## Painel sobe de baixo e o fundo escurece.

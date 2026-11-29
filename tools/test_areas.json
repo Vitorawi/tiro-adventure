@@ -194,7 +194,8 @@
     "ato3_help_test",
     "week_story_test",
     "week_routine_test",
-    "week_tutorial_test"
+    "week_tutorial_test",
+    "perf_recorder_test"
   ],
   "areas": {
     "drag_scroll": {
@@ -1015,6 +1016,15 @@
         "cook_panel_test",
         "week_tutorial_test",
         "invent_lesson_test"
+      ]
+    },
+    "perf": {
+      "paths": [
+        "game/scripts/util/perf_recorder.gd",
+        "game/tests/perf_recorder_test.gd"
+      ],
+      "tests": [
+        "perf_recorder_test"
       ]
     }
   }

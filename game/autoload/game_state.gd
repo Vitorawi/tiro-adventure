@@ -71,6 +71,7 @@ func _ready() -> void:
 	timer.wait_time = 1.0
 	timer.autostart = true
 	timer.timeout.connect(func() -> void:
+		var perf_tick := PerfRecorder.begin()
 		var week_changed := update_week()
 		var changed_wishes := update_wishes()
 		# A volta do passeio não depende de nenhuma tela aberta: o tick liquida a viagem vencida.
@@ -80,7 +81,8 @@ func _ready() -> void:
 		changed_wishes = update_fishing() or changed_wishes
 		var finds_changed := update_finds()
 		if sync_friend_window() or finds_changed or changed_wishes or week_changed:
-			_changed())
+			_changed()
+		PerfRecorder.end("game_state.tick", perf_tick))
 	add_child(timer)
 
 

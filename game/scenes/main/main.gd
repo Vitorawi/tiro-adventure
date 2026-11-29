@@ -228,6 +228,12 @@ func _maybe_welcome(away_seconds: float) -> void:
 
 
 func _check_growth_ceremonies() -> void:
+	var perf := PerfRecorder.begin()
+	_check_growth_ceremonies_inner()
+	PerfRecorder.end("main.check_growth", perf)
+
+
+func _check_growth_ceremonies_inner() -> void:
 	for phase: String in GameState.growth.ceremonies:
 		var at := float(GameState.growth.ceremonies[phase].get("at", 0.0))
 		if bool(GameState.growth.ceremonies[phase].get("seen", false)) or _growth_queued.get(phase, -1.0) == at: continue
@@ -575,7 +581,9 @@ func _refresh_tasks_badge() -> void:
 
 
 func _refresh_top_bar() -> void:
+	var perf := PerfRecorder.begin()
 	_hud.refresh()
+	PerfRecorder.end("main.hud_refresh", perf)
 
 
 ## Aviso comum ("info"): vai para a central. Mantido para chamadores antigos.
@@ -607,6 +615,12 @@ func _open_photo(id: String) -> void:
 
 
 func _refresh_guide() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_guide_inner()
+	PerfRecorder.end("main.refresh_guide", perf)
+
+
+func _refresh_guide_inner() -> void:
 	_refresh_tasks_badge()
 	# Cada aba só aparece quando a história a apresenta (Ato 1: só o Tiro; Mapa no passo 5; Missões e Mochila no fim).
 	%MapTab.visible = GameState.progress.feature_unlocked("tab_map")

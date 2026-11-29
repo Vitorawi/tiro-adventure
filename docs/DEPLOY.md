@@ -125,3 +125,17 @@ Mesmo commit, duas builds no mesmo site:
   seu próprio. Isso só afeta o cache, não o jogo.
 - Para testar com o progresso real: Ferramentas DEV → Save → "Copiar o save da versão publicada"
   (mesmo aparelho e navegador/app; no iPhone o app da tela inicial e o Safari têm armazenamentos separados).
+
+## Gravar desempenho no iPhone (versão dev)
+
+Para descobrir onde o jogo trava (principalmente no Sítio cheio):
+
+1. Abra a versão dev (`.../tiro-adventure/dev/`, ou o app da tela inicial da dev).
+2. Toque no selo **DEV** → aba **Desempenho** → **Gravar**. Uma pílula vermelha "● REC 00:00" aparece no topo.
+3. Jogue normalmente, indo aos lugares que travam. Quando travar, toque na pílula vermelha ("Marcado!"): isso diz ao relatório onde olhar. A gravação para sozinha em 10 minutos.
+4. Reabra o **DEV → Desempenho** e toque em **Parar** ("Arquivo salvo."). Ficam guardadas as 5 gravações mais novas.
+5. Na lista, toque em **Enviar** na gravação: abre a folha de compartilhar do iPhone (AirDrop, Mensagens, Arquivos...). Se o aparelho não aceitar compartilhar arquivos, o arquivo é baixado.
+6. No computador: `py -X utf8 -I tools\perf_report.py caminho\perf_AAAAMMDD_HHMMSS.json` gera `build/perf/<nome>.md` com FPS, piores quadros e o que rodou neles, trechos que mais gastam, onde trava (mundo/aba/folha), marcações, tendências de memória/nós (vazamentos) e saves.
+
+O gravador só existe na versão dev, não escreve no save e, parado, não custa nada. Os dados ficam em `user://perf/` (no navegador, IndexedDB do canal dev). Em testes ou depuração, o console do navegador tem `window.tiroPerf.start()`, `.stop()`, `.read()` (texto em `window.__tiroPerfText`) e `.share()`.
+Em app nativo o mesmo gravador funciona; só os extras da Web (rAF, dados do navegador, compartilhar) ficam de fora e o arquivo fica na pasta de dados do app.

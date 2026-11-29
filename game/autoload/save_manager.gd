@@ -89,18 +89,29 @@ func _schedule_save() -> void:
 
 func save_game() -> bool:
 	_save_pending = false
+	var perf_all := PerfRecorder.begin()
 	GameState.friend_state.last_active_at = GameState.now() if _away_since == 0.0 else _away_since
+	var perf := PerfRecorder.begin()
 	var data := {
 		"save_version": SAVE_VERSION,
 		"saved_at": Time.get_unix_time_from_system(),
 		"state": GameState.to_dict(),
 	}
+	PerfRecorder.end("save.to_dict", perf)
+	perf = PerfRecorder.begin()
+	var text := JSON.stringify(data)
+	PerfRecorder.end("save.stringify", perf)
+	perf = PerfRecorder.begin()
 	var file := FileAccess.open(_save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("SaveManager: falha ao abrir save para escrita (%s)" % FileAccess.get_open_error())
 		return false
-	file.store_string(JSON.stringify(data))
+	file.store_string(text)
 	file.close()
+	PerfRecorder.end("save.write", perf)
+	PerfRecorder.end("save", perf_all)
+	if perf_all != 0:
+		PerfRecorder.note_save(float(Time.get_ticks_usec() - perf_all) / 1000.0, text.length())
 	_last_session_active = GameState.friend_state.last_active_at
 	_save_settings()
 	Events.game_saved.emit()

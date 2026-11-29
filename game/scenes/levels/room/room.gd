@@ -140,6 +140,7 @@ var _behind_layer: Node2D
 
 
 func _ready() -> void:
+	var perf_ready := PerfRecorder.begin()
 	_hold_timer = Timer.new()
 	_hold_timer.one_shot = true
 	_hold_timer.wait_time = 0.5
@@ -156,8 +157,12 @@ func _ready() -> void:
 		_background.size += Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])
 	_setup_backdrop()
 	_spawn_edge_cover()
+	var perf := PerfRecorder.begin()
 	_spawn_objects()
+	PerfRecorder.end("room.spawn_objects", perf)
+	perf = PerfRecorder.begin()
 	_build_navigation()
+	PerfRecorder.end("room.build_navigation", perf)
 	_spawn_dog()
 	if world_id == "":
 		world_id = room_id
@@ -198,6 +203,8 @@ func _ready() -> void:
 	visibility_changed.connect(_check_npc_intro)
 	_check_npc_intro.call_deferred()  # a sala pode nascer já visível (primeira viagem ao mundo)
 	_refresh_ownership()
+	PerfRecorder.end("room.ready", perf_ready)
+	PerfRecorder.mark("room_ready", room_id)
 	_refresh_gated()
 	_refresh_projects()
 	_refresh_find()
@@ -633,6 +640,7 @@ func _animate_objects() -> void:
 func _animate_fast() -> void:
 	if not is_visible_in_tree():
 		return
+	var perf := PerfRecorder.begin()
 	_object_frame += 1
 	for sprite in _objects:
 		if sprite.has_meta("idle_offset"):
@@ -653,23 +661,28 @@ func _animate_fast() -> void:
 		_refresh_object(_objects[i])
 	if slice == slices / 2:
 		_update_bouncer()
+	PerfRecorder.end("room.animate_fast", perf)
 
 
 ## Recalcula tudo de uma vez: em state_changed (full: também etiquetas e regiões) e para quem precisa do
 ## estado em dia na hora, como testes e capturas.
 func _refresh_world(full := true) -> void:
+	var perf := PerfRecorder.begin()
 	_refresh_find()
 	if not is_visible_in_tree():
+		PerfRecorder.end("room.refresh_world", perf)
 		return
 	_refresh_markers()
 	for sprite in _objects:
 		_refresh_object(sprite)
 	if full: _place_labels()
 	_update_bouncer()
+	PerfRecorder.end("room.refresh_world", perf)
 
 
 ## Marcadores que não pertencem a um objeto da sala e o mapa de brilhos do álbum (uma passada só).
 func _refresh_markers() -> void:
+	var perf := PerfRecorder.begin()
 	if _walk_marker:
 		_walk_marker.refresh()
 	for indicator: RouteIndicator in _route_markers:
@@ -677,6 +690,7 @@ func _refresh_markers() -> void:
 	# Brilho de pista do álbum desligado por enquanto (pedido do Vitor: a pista não é clara para o jogador).
 	# Para religar: _glow_map = GameState.album_hint_glow_map()
 	_glow_map = {}
+	PerfRecorder.end("room.refresh_markers", perf)
 
 
 ## Um objeto: brilho de pista, indicadores, canteiro e quadros de estação ocupada.
@@ -1409,6 +1423,7 @@ func _stop_camera() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	var perf := PerfRecorder.begin()
 	if _velocity != Vector2.ZERO:
 		_content.position += _velocity * delta
 		var hard := _clamped_position(_content.position, 0.0)
@@ -1425,6 +1440,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_held_label) and Time.get_ticks_msec() / 1000.0 >= _held_until:
 		_held_label.reveal(false)
 		_held_label = null
+	PerfRecorder.end("room.process", perf)
 
 
 ## Quem anda (Tiro e personagens) é desenhado na frente de uma construção quando está além da borda da frente do chão
@@ -1433,6 +1449,7 @@ func _process(delta: float) -> void:
 func _sort_walkers() -> void:
 	if _depth_sprites.is_empty():
 		return
+	var perf := PerfRecorder.begin()
 	var walkers: Array[Node2D] = []
 	if is_instance_valid(_dog) and _dog.visible:
 		walkers.append(_dog)
@@ -1459,6 +1476,7 @@ func _sort_walkers() -> void:
 			else:
 				behind = true
 		walker.z_index = 1 if in_front and not behind else 0
+	PerfRecorder.end("room.sort_walkers", perf)
 
 
 ## Toque em quem anda (Tiro, personagem): não vale onde ele está escondido atrás de um desenho (casa, banca,

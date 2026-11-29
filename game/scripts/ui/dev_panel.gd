@@ -3,7 +3,7 @@ extends RefCounted
 ## Painel "Ferramentas DEV" (só na versão dev; aberto pelo selo DEV da barra superior).
 ## Cada botão chama um GameState.dev_*() ou o SaveManager. Ver docs/DEPLOY.md ("Versão dev").
 
-const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "save": "Save"}
+const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "perf": "Desempenho", "save": "Save"}
 
 static var _page: String = "resources"
 ## Toque duplo para recomeçar do zero: guarda até quando o segundo toque vale.
@@ -26,6 +26,8 @@ static func panel() -> Control:
 				_week(box)
 			"fishing":
 				_fishing(box)
+			"perf":
+				_perf(box)
 			"save":
 				_save(box)
 			_:
@@ -63,6 +65,51 @@ static func _week(box: VBoxContainer) -> void:
 		_tool(kits, kit.capitalize(), GameState.dev_week_kit.bind(kit))
 	_section(box, "História")
 	_tool(box, "Pular o passo atual da história", GameState.dev_complete_main_step)
+
+
+## Aba "Desempenho": grava um relatório de travadas para mandar ao desenvolvedor (ver docs/DEPLOY.md).
+static func _perf(box: VBoxContainer) -> void:
+	var live: Dictionary = PerfRecorder.live()
+	var recording: bool = PerfRecorder.is_recording()
+	_section(box, "Gravar desempenho", "Toque em Gravar, jogue normalmente (principalmente onde trava) e toque em Parar. Durante a gravação, toque na pílula vermelha de cima quando travar. Depois mande o arquivo.")
+	var row := _grid(box)
+	_tool(row, "Gravar", PerfRecorder.start_recording, "Gravando...")
+	(row.get_child(0) as Button).name = "PerfStart"
+	(row.get_child(0) as Button).disabled = recording
+	var stop := UiKit.button("Parar", func() -> void:
+		var path: String = PerfRecorder.stop_recording()
+		Events.toast_requested.emit("Arquivo salvo." if path != "" else "Não deu para salvar.")
+		(box as SheetBuilder.LiveBox).refresh())
+	stop.name = "PerfStop"
+	stop.custom_minimum_size = Vector2(0, 44)
+	stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stop.disabled = not recording
+	row.add_child(stop)
+	_section(box, "Agora", "%s · %.0f FPS · quadro %.1f ms · %d nós · %d desenhos · texturas %.1f MB · último save %.1f ms" % [
+		("● gravando %d s" % int(PerfRecorder.elapsed())) if recording else "parado",
+		live.fps, live.frame_ms, live.nodes, live.draw_calls, live.texture_mb, live.save_ms])
+	_section(box, "Gravações salvas", "Ficam as 5 mais novas.")
+	var files: Array = PerfRecorder.list_files()
+	if files.is_empty():
+		box.add_child(UiKit.label("Nenhuma ainda.", &"SmallLabel"))
+	for file: Dictionary in files:
+		var line := _grid(box, 3)
+		var name_label := UiKit.label("%s (%d KB)" % [str(file.name).trim_prefix("perf_").trim_suffix(".json"), int(file.size / 1024)], &"SmallLabel")
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+		var path: String = file.path
+		var send := UiKit.button("Enviar", func() -> void:
+			Events.toast_requested.emit(PerfRecorder.share_file(path)))
+		send.name = "PerfSend"
+		send.custom_minimum_size = Vector2(80, 44)
+		line.add_child(send)
+		var erase := UiKit.button("Apagar", func() -> void:
+			PerfRecorder.delete_file(path)
+			(box as SheetBuilder.LiveBox).refresh())
+		erase.name = "PerfDelete"
+		erase.custom_minimum_size = Vector2(80, 44)
+		line.add_child(erase)
 
 
 static func _fishing(box: VBoxContainer) -> void:

@@ -83,6 +83,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var perf := PerfRecorder.begin()
+	_draw_balloon()
+	PerfRecorder.end("balloon.draw", perf)
+
+
+func _draw_balloon() -> void:
 	if _font == null: return
 	var center := anchor + draw_offset + _bob.position
 	if state == "alert":
