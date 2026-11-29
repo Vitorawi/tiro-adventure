@@ -48,6 +48,9 @@ func _run() -> void:
 	state.get("progress").stats["home_tour"] = 1
 	root.get_node("Events").emit_signal("state_changed")
 	main.call("show_screen", &"tasks")
+	# A aba de Missões ainda não foi liberada pela história (a tela segue escondida): o conteúdo só se atualiza
+	# quando aparece, então o teste pede a atualização na mão.
+	(main.find_child("TasksScreen", true, false).get("_content") as Control).call("refresh")
 	await frames()
 	check(main.get("_tasks_badge").text == "1", "uma missão pronta, sem duplicar")
 	check(main.find_child("StoryCard", true, false).find_child("ReadyDot", true, false) != null, "bolinha na missão pronta")

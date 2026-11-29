@@ -254,7 +254,10 @@ func quest_unlocked(id: String) -> bool:
 	if Database.quests[id].get("kind", "side") == "main":
 		return id == current_main_quest()
 	if Database.quests[id].get("kind", "side") == "line":
-		return id == current_line_quest(str(Database.quests[id].line))
+		# Só a primeira missão não recebida da linha pode estar ativa: evita checar requisitos das demais.
+		if _first_unclaimed(str(Database.quests[id].line)) != id:
+			return false
+		return requirement_error(Database.quests[id].get("requirements", {})) == ""
 	if requirement_error(Database.quests[id].get("requirements", {})) != "":
 		return false
 	for required: String in Database.quests[id].get("requires", []):
@@ -318,28 +321,68 @@ func content_error(kind: String, id: String, data: Dictionary) -> String:
 	return requirement_error(data.get("requirements", {}))
 
 
+## Cache das listas estáticas derivadas de Database.quests (principais por capítulo, linhas ordenadas).
+## Só vale enquanto o dicionário for o mesmo objeto e tiver o mesmo tamanho (testes trocam o Database em memória);
+## o que depende do estado vivo (missões recebidas, requisitos) NÃO é cacheado aqui.
+var _qc_source: Dictionary = {}
+var _qc_size: int = -1
+var _qc_main: Dictionary = {}          # capítulo -> Array[String] ordenado
+var _qc_lines: Array[String] = []
+var _qc_line_quests: Dictionary = {}   # linha -> Array[String] ordenado
+
+
+func _quest_cache() -> void:
+	var source: Dictionary = Database.quests
+	if _qc_size == source.size() and is_same(_qc_source, source):
+		return
+	_qc_source = source
+	_qc_size = source.size()
+	_qc_main = {}
+	_qc_lines = []
+	_qc_line_quests = {}
+	for id: String in source:
+		var quest: Dictionary = source[id]
+		var kind: String = quest.get("kind", "side")
+		if kind == "main":
+			var chapter := int(quest.get("chapter", 0))
+			if not _qc_main.has(chapter):
+				_qc_main[chapter] = [] as Array[String]
+			(_qc_main[chapter] as Array[String]).append(id)
+		elif kind == "line":
+			var line := str(quest.line)
+			if not _qc_lines.has(line):
+				_qc_lines.append(line)
+			if not _qc_line_quests.has(line):
+				_qc_line_quests[line] = [] as Array[String]
+			(_qc_line_quests[line] as Array[String]).append(id)
+	var by_order := func(x: String, y: String) -> bool:
+		return int(source[x].order) < int(source[y].order)
+	for chapter: int in _qc_main:
+		(_qc_main[chapter] as Array[String]).sort_custom(by_order)
+	for line: String in _qc_line_quests:
+		(_qc_line_quests[line] as Array[String]).sort_custom(by_order)
+
+
 ## História derivada apenas das recompensas recebidas.
 func main_quests(chapter: int) -> Array[String]:
-	var result: Array[String] = []
-	for id: String in Database.quests:
-		var quest: Dictionary = Database.quests[id]
-		if quest.get("kind", "side") == "main" and int(quest.get("chapter", 0)) == chapter:
-			result.append(id)
-	result.sort_custom(func(a: String, b: String) -> bool:
-		return int(Database.quests[a].order) < int(Database.quests[b].order))
-	return result
+	_quest_cache()
+	var list: Array[String] = _qc_main.get(chapter, [] as Array[String])
+	return list.duplicate()
 
 
 func chapter_index() -> int:
-	for index in range(1, Database.progression.chapters.size() + 1):
-		for id in main_quests(index):
+	_quest_cache()
+	var total: int = Database.progression.chapters.size()
+	for index in range(1, total + 1):
+		for id: String in _qc_main.get(index, []):
 			if not claimed_quests.has(id):
 				return index
-	return Database.progression.chapters.size() + 1
+	return total + 1
 
 
 func current_main_quest() -> String:
-	for id in main_quests(chapter_index()):
+	var chapter := chapter_index()
+	for id: String in _qc_main.get(chapter, []):
 		if not claimed_quests.has(id):
 			return id
 	return ""
@@ -357,32 +400,31 @@ func displayed_main_quest() -> String:
 
 ## Linhas secundárias (kind "line"), na ordem em que aparecem em quests.json.
 func lines() -> Array[String]:
-	var result: Array[String] = []
-	for id: String in Database.quests:
-		var quest: Dictionary = Database.quests[id]
-		if quest.get("kind", "side") == "line" and not result.has(str(quest.line)):
-			result.append(str(quest.line))
-	return result
+	_quest_cache()
+	return _qc_lines.duplicate()
 
 
 func line_quests(line: String) -> Array[String]:
-	var result: Array[String] = []
-	for id: String in Database.quests:
-		var quest: Dictionary = Database.quests[id]
-		if quest.get("kind", "side") == "line" and str(quest.line) == line:
-			result.append(id)
-	result.sort_custom(func(a: String, b: String) -> bool:
-		return int(Database.quests[a].order) < int(Database.quests[b].order))
-	return result
+	_quest_cache()
+	var list: Array[String] = _qc_line_quests.get(line, [] as Array[String])
+	return list.duplicate()
 
 
 ## Passo ativo da linha: primeira missão não recebida, se os requisitos dela já valem.
 ## "" = linha concluída ou esperando (ex.: Bloblo antes de a Laís apresentar).
 func current_line_quest(line: String) -> String:
-	for id in line_quests(line):
-		if claimed_quests.has(id):
-			continue
-		return id if requirement_error(Database.quests[id].get("requirements", {})) == "" else ""
+	var id := _first_unclaimed(line)
+	if id != "" and requirement_error(Database.quests[id].get("requirements", {})) == "":
+		return id
+	return ""
+
+
+## Primeira missão da linha ainda não recebida ("" se todas foram), sem olhar requisitos.
+func _first_unclaimed(line: String) -> String:
+	_quest_cache()
+	for id: String in _qc_line_quests.get(line, []):
+		if not claimed_quests.has(id):
+			return id
 	return ""
 
 
@@ -392,7 +434,8 @@ func active_steps() -> Dictionary:
 	var main := current_main_quest()
 	if main != "" and not Database.quests[main].has("shared_with"):
 		result["main"] = main
-	for line in lines():
+	_quest_cache()
+	for line: String in _qc_lines:
 		var id := current_line_quest(line)
 		if id != "":
 			result[line] = id

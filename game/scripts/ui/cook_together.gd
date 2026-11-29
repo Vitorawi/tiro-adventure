@@ -235,6 +235,12 @@ func _process(delta: float) -> void:
 
 ## Avança o relógio do minigame (a cena chama a cada quadro; os testes chamam com um passo fixo).
 func tick(delta: float) -> void:
+	var perf := PerfRecorder.begin()
+	_tick_inner(delta)
+	PerfRecorder.end("cook_together.tick", perf)
+
+
+func _tick_inner(delta: float) -> void:
 	if closing:
 		return
 	_time += delta
@@ -479,6 +485,12 @@ func _broth_color() -> Color:
 # --- Desenho ----------------------------------------------------------------------------
 
 func _draw() -> void:
+	var perf := PerfRecorder.begin()
+	_draw_inner()
+	PerfRecorder.end("cook_together.draw", perf)
+
+
+func _draw_inner() -> void:
 	if _font == null:
 		return
 	var bg := Color("c99a64")

@@ -158,6 +158,8 @@ func _ready() -> void:
 		if not is_visible_in_tree():
 			hold_end()
 			_care.cancel()
+		elif _refresh_stale:
+			_refresh()  # o que mudou enquanto a aba estava escondida aparece agora
 		sync_hud())
 	sync_hud.call_deferred()
 	_layout_corner.call_deferred()
@@ -394,7 +396,22 @@ func photo_line_right() -> float:
 	return size.x - BUBBLE_SIZE.x - 22.0 - 6.0
 
 
+## Mudou algo enquanto a aba estava escondida: a tela se atualiza ao reaparecer (não reconstrói nada às escondidas).
+var _refresh_stale := false
+
+
 func _refresh() -> void:
+	var perf := PerfRecorder.begin()
+	if not is_visible_in_tree():
+		_refresh_stale = true
+		PerfRecorder.end("pet.refresh", perf)
+		return
+	_refresh_stale = false
+	_refresh_inner()
+	PerfRecorder.end("pet.refresh", perf)
+
+
+func _refresh_inner() -> void:
 	_refresh_away_look()
 	if not is_instance_valid(_care): return
 	var dog := GameState.dog

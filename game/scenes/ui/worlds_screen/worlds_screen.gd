@@ -21,6 +21,7 @@ var current_world := "house"
 var _views: Dictionary = {}  # world_id -> Control (criado na primeira visita e mantido)
 var _thumbs: Dictionary = {}  # world_id -> Texture2D (miniatura do cartão do mapa)
 var _header_key := ""
+var _header_stale := false
 var _idle := 0.0
 var _hinted: Dictionary = {}  # passos que já ganharam a seta da dica parada
 var _transition: WorldTransition
@@ -29,7 +30,9 @@ var _visit: int = 0  # invalida setas/painéis de uma viagem substituída por ou
 
 func _ready() -> void:
 	visibility_changed.connect(func() -> void:
-		if is_visible_in_tree(): GameState.note_world_visit(current_world)
+		if is_visible_in_tree():
+			GameState.note_world_visit(current_world)
+			if _header_stale: _refresh_header()
 		sync_row2.call_deferred())
 	resized.connect(sync_row2)
 	_build_world_bar()
@@ -271,11 +274,25 @@ func _build_world_bar() -> void:
 ## Nome do mundo na pílula e os rostos dos personagens (selo "!" = missão nova, check = pronta).
 ## Só refaz se algo mudou (refazer com o dedo na tela "engoliria" o toque).
 func _refresh_header() -> void:
+	var perf := PerfRecorder.begin()
+	# Aba escondida (Tiro, Missões, Mochila): não refaz o cabeçalho; ao reaparecer ele se atualiza.
+	if not is_visible_in_tree() and not _header_key.is_empty():
+		_header_stale = true
+		PerfRecorder.end("worlds.header", perf)
+		return
+	_header_stale = false
+	_refresh_header_inner()
+	PerfRecorder.end("worlds.header", perf)
+
+
+func _refresh_header_inner() -> void:
 	var world: Dictionary = Database.worlds.get(current_world, {})
 	var worlds := open_world_count()
 	var key := "%s|%d" % [current_world, worlds]
-	for npc_id: String in Places.visible_npcs(current_world):
-		key += "|%s:%s" % [npc_id, Places.npc_badge(npc_id)]
+	var npcs := Places.visible_npcs(current_world)
+	var active := Places.active_step_set()
+	for npc_id: String in npcs:
+		key += "|%s:%s" % [npc_id, Places.npc_badge(npc_id, active)]
 	if key == _header_key:
 		return
 	_header_key = key
@@ -284,15 +301,15 @@ func _refresh_header() -> void:
 	(%MapButton as Control).visible = worlds > 1
 	for child in %NpcRow.get_children():
 		child.queue_free()
-	%NpcRow.visible = not Places.visible_npcs(current_world).is_empty()
-	for npc_id: String in Places.visible_npcs(current_world):
+	%NpcRow.visible = not npcs.is_empty()
+	for npc_id: String in npcs:
 		var face := NpcFace.new()
 		face.pressed.connect(Places.open_npc.bind(npc_id))
 		%NpcRow.add_child(face)
-		face.setup(npc_id, Places.npc_badge(npc_id))
+		face.setup(npc_id, Places.npc_badge(npc_id, active))
 		Motion.pop_in(face)
 	# O botão Lugares desce para baixo dos rostos (nunca sobrepõe).
-	var faces_count := Places.visible_npcs(current_world).size()
+	var faces_count := npcs.size()
 	var places_top := BAR_TOP + faces_count * (NpcFace.SIZE + 8.0)
 	%PlacesButton.offset_top = places_top
 	%PlacesButton.offset_bottom = places_top + NpcFace.SIZE

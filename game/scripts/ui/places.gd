@@ -207,8 +207,8 @@ static func open_npc(npc_id: String) -> void:
 
 ## Balão sobre o personagem no mapa: "ready" (missão para receber), "new" (passo ainda
 ## não conversado) ou "".
-static func npc_badge(npc_id: String) -> String:
-	var active := npc_active_quests(npc_id)
+static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
+	var active := npc_active_quests(npc_id, active_ids)
 	for id in active:
 		if GameState.quest_error(id) == "":
 			return "ready"
@@ -501,12 +501,32 @@ static func npc_alert(npc_id: String) -> String:
 
 
 ## Missões em andamento (liberadas e ainda não recebidas) do personagem.
-static func npc_active_quests(npc_id: String) -> Array[String]:
+## `active_ids` (opcional) = passos ativos como conjunto ({id: true}, ver `active_step_set`): quem consulta vários
+## personagens de uma vez calcula uma vez só. Principal/linha só estão liberadas se forem o passo ativo.
+static func npc_active_quests(npc_id: String, active_ids: Dictionary = {}) -> Array[String]:
 	var result: Array[String] = []
+	if active_ids.is_empty():
+		active_ids = active_step_set()
 	for id: String in Database.quests:
-		if Database.quests[id].npc == npc_id and GameState.quest_unlocked(id) and not GameState.progress.claimed_quests.has(id):
-			result.append(id)
+		var quest: Dictionary = Database.quests[id]
+		if quest.npc != npc_id or GameState.progress.claimed_quests.has(id):
+			continue
+		var kind: String = quest.get("kind", "side")
+		if kind == "main" or kind == "line":
+			if not active_ids.has(id):
+				continue
+		elif not GameState.quest_unlocked(id):
+			continue
+		result.append(id)
 	return result
+
+
+## Passos ativos de todas as linhas como conjunto ({quest_id: true}).
+static func active_step_set() -> Dictionary:
+	var set := {}
+	for id: String in GameState.progress.active_steps().values():
+		set[id] = true
+	return set
 
 
 ## "1 pronto!" / "3 prontos!" (glossário: Pegar o que ficou pronto).

@@ -521,8 +521,15 @@ func _play(action: String, direction: String) -> void:
 	_sprite.play(anim)
 
 
+## Quadros já montados por pasta de sprite (as salas compartilham: só ler, nunca alterar depois de montado).
+static var _frames_cache: Dictionary = {}
+
+
 func _build_frames() -> SpriteFrames:
+	if _frames_cache.has(sprite_dir):
+		return _frames_cache[sprite_dir]
 	var frames := SpriteFrames.new()
+	_frames_cache[sprite_dir] = frames
 	for file in ResourceLoader.list_directory(sprite_dir + "rotations/"):
 		if file.ends_with(".png"):
 			var anim := "pose_" + file.get_basename()

@@ -240,7 +240,19 @@ func _phase_key() -> String:
 	return GameState.growth.phase + ":" + str(GameState.growth.tastes.size()) + ":" + meal
 
 
+## A bandeja tem `visible` próprio (some no passeio), por isso o que vale é a tela do Tiro (o pai): escondida
+## (outra aba), não refaz nada; a `PetScreen` chama `refresh` de novo quando reaparece.
 func refresh() -> void:
+	var perf := PerfRecorder.begin()
+	var host := get_parent() as CanvasItem
+	if is_inside_tree() and host != null and not host.is_visible_in_tree():
+		PerfRecorder.end("care.refresh", perf)
+		return
+	_refresh_inner()
+	PerfRecorder.end("care.refresh", perf)
+
+
+func _refresh_inner() -> void:
 	_refresh_care_choice()
 	visible = not GameState.walking()
 	_play_hint.text = str(GameState.play_growth_info().status)

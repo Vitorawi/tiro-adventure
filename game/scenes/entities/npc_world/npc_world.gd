@@ -56,6 +56,9 @@ func _ready() -> void:
 	bounce.tween_property(_badge, "position:y", _badge.position.y, 0.4).set_trans(Tween.TRANS_SINE)
 	Events.state_changed.connect(_refresh_badge)
 	_refresh_badge()
+	if room != null:
+		room.visibility_changed.connect(func() -> void:
+			if _badge_stale and room.is_visible_in_tree(): _refresh_badge())
 	_play("idle", "south")
 	_brain()
 
@@ -76,7 +79,21 @@ func head_point() -> Vector2:
 	return position - Vector2(0.0, (_feet * 2.0 + 4.0) * scale.y)
 
 
+var _badge_stale := false
+
+
 func _refresh_badge() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_badge_inner()
+	PerfRecorder.end("npc.refresh_badge", perf)
+
+
+func _refresh_badge_inner() -> void:
+	# Sala escondida (outro mundo ou outra aba): o selo se atualiza quando ela reaparecer.
+	if room != null and is_inside_tree() and not room.is_visible_in_tree():
+		_badge_stale = true
+		return
+	_badge_stale = false
 	if friend_id != "" and GameState.friend_unlocked(friend_id):
 		_set_badge("ready" if friend_visit else "")
 		_snack.texture = Database.item_icon(str(GameState.friend_def(friend_id).likes))
@@ -205,8 +222,16 @@ func _play(action: String, direction: String) -> void:
 	_sprite.play(anim)
 
 
+## Quadros e altura dos pés por pasta de sprite (os personagens repetidos entre salas compartilham; só leitura).
+static var _frames_cache: Dictionary = {}
+
+
 func _build_frames() -> SpriteFrames:
 	var dir: String = GameState.friend_def(friend_id).get("sprite_dir", "") if friend_id != "" else Database.npcs.get(npc_id, {}).get("sprite_dir", "")
+	var cache_key := dir + "|" + friend_id
+	if _frames_cache.has(cache_key):
+		_feet = float(_frames_cache[cache_key].feet)
+		return _frames_cache[cache_key].frames
 	var frames := SpriteFrames.new()
 	if dir == "" or ResourceLoader.list_directory(dir + "rotations/").is_empty():
 		return frames
@@ -239,4 +264,5 @@ func _build_frames() -> SpriteFrames:
 	if friend_id == "pipoca":
 		frames.add_animation("sleep_east")
 		frames.add_frame("sleep_east", load("res://assets/sprites/ui/album/pipoca_sleep.png"))
+	_frames_cache[cache_key] = {"frames": frames, "feet": _feet}
 	return frames

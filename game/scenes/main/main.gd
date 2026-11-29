@@ -562,18 +562,38 @@ func _build_tasks_badge() -> void:
 	var timer := Timer.new()
 	timer.wait_time = 1.0
 	timer.autostart = true
-	timer.timeout.connect(_refresh_tasks_badge)
+	timer.timeout.connect(_badge_tick)
 	add_child(timer)
 	_refresh_tasks_badge()
 
 
-func _refresh_tasks_badge() -> void:
+## Selos das abas: recalculam a cada state_changed (coalescido, ver `_queue_guide`). O relógio de 1 s só refaz o que
+## depende do tempo (plantas/estações prontas, rotinas, fotos); o número de missões prontas só muda com o estado
+## e é conferido de novo a cada 5 s por segurança.
+var _badge_ticks := 0
+var _quests_ready := 0
+
+
+func _badge_tick() -> void:
+	_badge_ticks += 1
+	_refresh_tasks_badge(_badge_ticks % 5 == 0)
+
+
+func _refresh_tasks_badge(recount_quests := true) -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_tasks_badge_inner(recount_quests)
+	PerfRecorder.end("main.tasks_badge", perf)
+
+
+func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	var collections := 0
 	for count: int in GameState.world_ready_counts().values():
 		collections += count
 	_map_badge.text = str(collections)
 	_map_badge.visible = collections > 0
-	var count := GameState.ready_quest_count() + GameState.ready_routine_count()
+	if recount_quests:
+		_quests_ready = GameState.ready_quest_count()
+	var count := _quests_ready + GameState.ready_routine_count()
 	_tasks_badge.text = str(count)
 	_tasks_badge.visible = count > 0
 	_pet_dot.visible = _current_screen != &"pet" and GameState.photo_alerts_enabled() and AlbumScreen.has_new()
@@ -614,6 +634,7 @@ func _open_photo(id: String) -> void:
 	else: AlbumScreen.open()
 
 
+## Atualização síncrona (testes e telas leem o selo logo após a ação); agora custa ~1 ms, não precisa de adiamento.
 func _refresh_guide() -> void:
 	var perf := PerfRecorder.begin()
 	_refresh_guide_inner()

@@ -76,6 +76,9 @@ func _run() -> void:
 	state.get("progress").seen["intro"] = true
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
+	# A apresentação automática da vovó chega por tempo real (~1 s depois da sala visível) e fecharia a barra no meio
+	# dos passos: o teste não é sobre ela.
+	state.get("progress").seen["npc_intro:bloblo"] = true
 	state.set("unlocked_plots", 9)
 	state.set("coins", 5000)
 	Motion.reduced = true

@@ -110,6 +110,12 @@ func _is_ready() -> bool:
 
 ## Lê o passo atual e redesenha. Só lê: nunca entrega nada daqui.
 func refresh() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_inner()
+	PerfRecorder.end("next_step.refresh", perf)
+
+
+func _refresh_inner() -> void:
 	_guide = QuestGuide.current()
 	var state := str(_guide.state)
 	visible = shown_on_screen and state != "hidden"

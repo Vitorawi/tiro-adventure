@@ -148,25 +148,35 @@ func _ready() -> void:
 	add_child(_hold_timer)
 	add_to_group("room_views")  # o "Ir" de uma receita acha a sala do mundo (open_station_tray)
 	_room = Database.room(room_id)
+	var perf_part := PerfRecorder.begin()
 	_background.texture = load(_room["background"])
+	PerfRecorder.end("room.load_background", perf_part)
 	_content.size = _vec(_room.background_size) if _room.has("background_size") else _background.texture.get_size()
 	_background.size = _content.size
 	if _room.has("background_bleed"):
 		var bleed: Array = _room.background_bleed
 		_background.position = -Vector2(bleed[0], bleed[1])
 		_background.size += Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])
+	perf_part = PerfRecorder.begin()
 	_setup_backdrop()
+	PerfRecorder.end("room.setup_backdrop", perf_part)
+	perf_part = PerfRecorder.begin()
 	_spawn_edge_cover()
+	PerfRecorder.end("room.spawn_edge_cover", perf_part)
 	var perf := PerfRecorder.begin()
 	_spawn_objects()
 	PerfRecorder.end("room.spawn_objects", perf)
 	perf = PerfRecorder.begin()
 	_build_navigation()
 	PerfRecorder.end("room.build_navigation", perf)
+	perf_part = PerfRecorder.begin()
 	_spawn_dog()
+	PerfRecorder.end("room.spawn_dog", perf_part)
 	if world_id == "":
 		world_id = room_id
+	perf_part = PerfRecorder.begin()
 	_spawn_npcs()
+	PerfRecorder.end("room.spawn_npcs", perf_part)
 	_sync_friends()
 	Events.state_changed.connect(_sync_friends)
 	var friend_timer := Timer.new()
@@ -174,8 +184,12 @@ func _ready() -> void:
 	friend_timer.autostart = true
 	friend_timer.timeout.connect(_sync_friends)
 	add_child(friend_timer)
+	perf_part = PerfRecorder.begin()
 	_spawn_labels()
+	PerfRecorder.end("room.spawn_labels", perf_part)
+	perf_part = PerfRecorder.begin()
 	_spawn_regions()
+	PerfRecorder.end("room.spawn_regions", perf_part)
 	for data: Dictionary in _room.get("route_markers", []):
 		var indicator := RouteIndicator.new()
 		indicator.group = data.get("group", "")
@@ -189,7 +203,9 @@ func _ready() -> void:
 		_walk_marker.position = _point("walk_marker")
 		_walk_marker.z_index = 5
 		_world.add_child(_walk_marker)
+	perf_part = PerfRecorder.begin()
 	_setup_fishing()
+	PerfRecorder.end("room.setup_fishing", perf_part)
 	Events.state_changed.connect(_refresh_ownership)
 	Events.state_changed.connect(_refresh_gated)
 	Events.state_changed.connect(_refresh_projects)
@@ -274,6 +290,12 @@ func npc_node(npc_id: String) -> NpcWorld:
 
 ## Reutiliza a IA, escala e navegação dos NPCs. Só recria quem entrou/saiu da janela.
 func _sync_friends() -> void:
+	var perf := PerfRecorder.begin()
+	_sync_friends_inner()
+	PerfRecorder.end("room.sync_friends", perf)
+
+
+func _sync_friends_inner() -> void:
 	var desired: Array[String] = []
 	if world_id == "park":
 		for id: String in GameState.friends_present():
@@ -310,9 +332,19 @@ func nearest_floor_point(point: Vector2) -> Vector2:
 	return _nav.get_point_position(_nearest_walkable(point)) if not _walkable.is_empty() else point
 
 
+## Máscaras do chão guardadas por sala (vale para o processo todo, e entre visitas): { cells, floor: PackedByteArray
+## (1 = o centro da célula está dentro do chão), polys: { chave do polígono: PackedInt32Array com as células
+## cujo centro cai dentro dele } }. O chão e cada polígono bloqueado são estáticos; só o CONJUNTO de bloqueios muda
+## com as compras, então recalcular a navegação vira subtrair listas prontas em vez de testar ~70 mil pontos.
+static var _nav_masks: Dictionary = {}
+## Assinatura do que bloqueia na última montagem: igual = nada a refazer (o `_ready` chamava 3× por sala).
+var _nav_signature := ""
+
+
 func _build_navigation() -> void:
 	if not _room.has("floor"):
 		return  # sala sem chão andável: só toques
+	var perf_nav := PerfRecorder.begin()
 	var cells := Vector2i((_content.size / NAV_CELL).ceil())
 	_nav.region = Rect2i(Vector2i.ZERO, cells)
 	_nav.cell_size = Vector2.ONE * NAV_CELL
@@ -357,31 +389,44 @@ func _build_navigation() -> void:
 			if boxes[i].has_point(sample) and point_in_polygon(sample, blocked[i]):
 				return false
 		return true
+	var keys: Array[String] = []
+	for area in blocked:
+		keys.append(str(hash(area)))
+	var signature := "%s|%s|%d|%s" % [room_id, cells, hash(floor_area), ",".join(keys)]
+	if signature == _nav_signature and not _walkable.is_empty():
+		# O conjunto de bloqueios é o mesmo da montagem anterior: o chão não muda, não há o que recalcular. A revisão
+		# ainda avança (quem anda reavalia o caminho, como antes) e os testes seguem contando o pedido.
+		navigation_revision += 1
+		PerfRecorder.end("room.nav_skip", perf_nav)
+		return
+	_nav_signature = signature
 	_walkable.clear()
 	if is_equal_approx(margin, NAV_CELL):
 		# Margem de uma célula: os pontos de amostra caem sobre os centros das células vizinhas, então cada centro é
 		# testado uma vez só. `navigation_full_cell` exige também os vizinhos dos lados (bloco 3x3), para que nem um
 		# obstáculo pequeno (placa, poste) fique entre dois pontos testados e seja cortado na diagonal.
-		var open := PackedByteArray()
-		open.resize(cells.x * cells.y)
-		for x in cells.x:
-			for y in cells.y:
-				open[x * cells.y + y] = 1 if is_open.call(_nav.get_point_position(Vector2i(x, y))) else 0
-		var pattern: Array[Vector2i] = [Vector2i.ZERO, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
-		if bool(_room.get("navigation_full_cell", false)):
-			pattern.append_array([Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN])
-		for x in cells.x:
-			for y in cells.y:
+		var masks := _nav_masks_for(cells, floor_area, floor_box)
+		var open: PackedByteArray = (masks.floor as PackedByteArray).duplicate()
+		for i in blocked.size():
+			var covered: PackedInt32Array = _nav_poly_cells(masks, keys[i], blocked[i], boxes[i], cells)
+			for index: int in covered:
+				open[index] = 0
+		# Índice plano (x * altura + y): uma célula só é livre se ela e os vizinhos do padrão estão abertos (e dentro
+		# do mapa). Tudo começa sólido de uma vez só; só as livres são liberadas (poucas chamadas ao AStarGrid2D).
+		var h := cells.y
+		var full_cell := bool(_room.get("navigation_full_cell", false))
+		_nav.fill_solid_region(_nav.region, true)
+		for x in range(1, cells.x - 1):
+			var base := x * h
+			for y in range(1, h - 1):
+				var c := base + y
+				if open[c] == 0 or open[c - h - 1] == 0 or open[c + h - 1] == 0 or open[c - h + 1] == 0 or open[c + h + 1] == 0:
+					continue
+				if full_cell and (open[c - 1] == 0 or open[c + 1] == 0 or open[c - h] == 0 or open[c + h] == 0):
+					continue
 				var cell := Vector2i(x, y)
-				var solid := false
-				for step in pattern:
-					var n := cell + step
-					if n.x < 0 or n.y < 0 or n.x >= cells.x or n.y >= cells.y or open[n.x * cells.y + n.y] == 0:
-						solid = true
-						break
-				_nav.set_point_solid(cell, solid)
-				if not solid:
-					_walkable.append(cell)
+				_nav.set_point_solid(cell, false)
+				_walkable.append(cell)
 	else:
 		var offsets: Array[Vector2] = [Vector2.ZERO, Vector2(-margin, -margin), Vector2(margin, -margin), Vector2(-margin, margin), Vector2(margin, margin)]
 		for x in cells.x:
@@ -401,6 +446,48 @@ func _build_navigation() -> void:
 	if bool(_room.get("main_floor_only", false)):
 		_keep_main_floor()
 	navigation_revision += 1
+	PerfRecorder.end("room.nav_build", perf_nav)
+
+
+## Máscara do chão (centros das células dentro do polígono do chão), calculada uma vez por sala.
+func _nav_masks_for(cells: Vector2i, floor_area: PackedVector2Array, floor_box: Rect2) -> Dictionary:
+	var masks: Dictionary = _nav_masks.get(room_id, {})
+	var floor_key := str(hash(floor_area))
+	if masks.is_empty() or masks.cells != cells or masks.floor_key != floor_key:
+		var floor_mask := PackedByteArray()
+		floor_mask.resize(cells.x * cells.y)
+		var half := NAV_CELL / 2.0
+		for x in cells.x:
+			var px := x * NAV_CELL + half
+			if px < floor_box.position.x or px >= floor_box.end.x:
+				continue
+			for y in cells.y:
+				var sample := Vector2(px, y * NAV_CELL + half)
+				if floor_box.has_point(sample) and point_in_polygon(sample, floor_area):
+					floor_mask[x * cells.y + y] = 1
+		masks = {"cells": cells, "floor_key": floor_key, "floor": floor_mask, "polys": {}}
+		_nav_masks[room_id] = masks
+	return masks
+
+
+## Células (índice x * altura + y) cujo centro cai dentro de um polígono bloqueado; calculado uma vez por polígono.
+func _nav_poly_cells(masks: Dictionary, key: String, poly: PackedVector2Array, box: Rect2, cells: Vector2i) -> PackedInt32Array:
+	var polys: Dictionary = masks.polys
+	if polys.has(key):
+		return polys[key]
+	var covered := PackedInt32Array()
+	var half := NAV_CELL / 2.0
+	var x0 := maxi(0, floori(box.position.x / NAV_CELL) - 1)
+	var x1 := mini(cells.x - 1, ceili(box.end.x / NAV_CELL) + 1)
+	var y0 := maxi(0, floori(box.position.y / NAV_CELL) - 1)
+	var y1 := mini(cells.y - 1, ceili(box.end.y / NAV_CELL) + 1)
+	for x in range(x0, x1 + 1):
+		for y in range(y0, y1 + 1):
+			var sample := Vector2(x * NAV_CELL + half, y * NAV_CELL + half)
+			if box.has_point(sample) and point_in_polygon(sample, poly):
+				covered.append(x * cells.y + y)
+	polys[key] = covered
+	return covered
 
 
 static func _poly_box(poly: PackedVector2Array) -> Rect2:
@@ -424,31 +511,57 @@ static func point_in_polygon(point: Vector2, poly: PackedVector2Array) -> bool:
 ## Só a maior região conectada do chão fica andável: frestas e cantos isolados (que dependem do que já foi
 ## construído) viram parede, assim o Tiro e os NPCs nunca sorteiam um destino onde ficariam presos.
 func _keep_main_floor() -> void:
-	var free := {}
+	# Busca em largura/profundidade por índice plano (x * altura + y) em vetores compactos: o mesmo resultado da
+	# versão com dicionários de Vector2i, bem mais barato em mapas grandes.
+	var h := _nav.region.size.y
+	var free := PackedByteArray()
+	free.resize(_nav.region.size.x * h)
 	for cell in _walkable:
-		free[cell] = true
-	var best: Dictionary = {}
-	var seen := {}
+		free[cell.x * h + cell.y] = 1
+	var comp := PackedInt32Array()
+	comp.resize(free.size())
+	var best_id := 0
+	var best_size := 0
+	var next_id := 0
+	var stack := PackedInt32Array()
 	for cell in _walkable:
-		if seen.has(cell):
+		var start := cell.x * h + cell.y
+		if comp[start] != 0:
 			continue
-		var comp := {cell: true}
-		var stack: Array[Vector2i] = [cell]
-		seen[cell] = true
+		next_id += 1
+		comp[start] = next_id
+		stack.clear()
+		stack.append(start)
+		var count := 0
 		while not stack.is_empty():
-			var c: Vector2i = stack.pop_back()
-			for n: Vector2i in [c + Vector2i.RIGHT, c + Vector2i.LEFT, c + Vector2i.DOWN, c + Vector2i.UP]:
-				if free.has(n) and not seen.has(n):
-					seen[n] = true
-					comp[n] = true
-					stack.append(n)
-		if comp.size() > best.size():
-			best = comp
-	if best.size() == _walkable.size():
+			var c := stack[stack.size() - 1]
+			stack.resize(stack.size() - 1)
+			count += 1
+			var y := c % h
+			var n := c + 1
+			if y + 1 < h and free[n] == 1 and comp[n] == 0:
+				comp[n] = next_id
+				stack.append(n)
+			n = c - 1
+			if y > 0 and free[n] == 1 and comp[n] == 0:
+				comp[n] = next_id
+				stack.append(n)
+			n = c + h
+			if n < free.size() and free[n] == 1 and comp[n] == 0:
+				comp[n] = next_id
+				stack.append(n)
+			n = c - h
+			if n >= 0 and free[n] == 1 and comp[n] == 0:
+				comp[n] = next_id
+				stack.append(n)
+		if count > best_size:
+			best_size = count
+			best_id = next_id
+	if best_size == _walkable.size():
 		return
 	var kept: Array[Vector2i] = []
 	for cell in _walkable:
-		if best.has(cell):
+		if comp[cell.x * h + cell.y] == best_id:
 			kept.append(cell)
 		else:
 			_nav.set_point_solid(cell, true)
@@ -807,6 +920,12 @@ func _replaced(upgrades: Array) -> bool:
 
 
 func _refresh_ownership() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_ownership_inner()
+	PerfRecorder.end("room.refresh_ownership", perf)
+
+
+func _refresh_ownership_inner() -> void:
 	_sync_dog()
 	for npc: NpcWorld in _npcs:
 		npc.visible = GameState.progress.npc_visible(npc.npc_id) if npc.npc_id != "" else true
@@ -2412,6 +2531,12 @@ func _collect_station(station_id: String, point: Vector2) -> bool:
 ## Objetos com "requirements" (ex.: baú da Clareira) só existem depois que a história os revela;
 ## "seen_sprite" troca o desenho quando a marca em progress.seen existe (baú aberto).
 func _refresh_gated() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_gated_inner()
+	PerfRecorder.end("room.refresh_gated", perf)
+
+
+func _refresh_gated_inner() -> void:
 	var states: Array[String] = []
 	for sprite: Sprite2D in _objects:
 		if sprite.has_meta("project"):
@@ -2439,6 +2564,12 @@ func _refresh_gated() -> void:
 ## Obras comunitárias: mostram a marcação do lugar, o desenho da última fase entregue ou a obra pronta,
 ## com balão de entrada (moedas) ou de progresso. Muda o chão que o Tiro pisa: recalcula a navegação.
 func _refresh_projects() -> void:
+	var perf := PerfRecorder.begin()
+	_refresh_projects_inner()
+	PerfRecorder.end("room.refresh_projects", perf)
+
+
+func _refresh_projects_inner() -> void:
 	var states: Array[String] = []
 	for sprite: Sprite2D in _objects:
 		if not sprite.has_meta("project"):

@@ -195,7 +195,8 @@
     "week_story_test",
     "week_routine_test",
     "week_tutorial_test",
-    "perf_recorder_test"
+    "perf_recorder_test",
+    "perf_budget_test"
   ],
   "areas": {
     "drag_scroll": {
@@ -1021,10 +1022,13 @@
     "perf": {
       "paths": [
         "game/scripts/util/perf_recorder.gd",
-        "game/tests/perf_recorder_test.gd"
+        "game/tests/perf_recorder_test.gd",
+        "game/tests/perf_budget_test.gd",
+        "game/scripts/state/progression_state.gd"
       ],
       "tests": [
-        "perf_recorder_test"
+        "perf_recorder_test",
+        "perf_budget_test"
       ]
     }
   }

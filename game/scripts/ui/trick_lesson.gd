@@ -417,6 +417,12 @@ func _release(point: Vector2, canceled: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	var perf := PerfRecorder.begin()
+	_process_inner(delta)
+	PerfRecorder.end("trick_lesson.process", perf)
+
+
+func _process_inner(delta: float) -> void:
 	if not result.is_empty() or _closing or _serving:
 		return
 	elapsed += delta

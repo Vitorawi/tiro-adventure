@@ -238,6 +238,12 @@ func _point(pair: Array) -> Vector2:
 
 
 func _process(_delta: float) -> void:
+	var perf := PerfRecorder.begin()
+	_process_inner(_delta)
+	PerfRecorder.end("yard.process", perf)
+
+
+func _process_inner(_delta: float) -> void:
 	_dog.position = _dog_at * _stage.size - _dog.size * Vector2(0.5, 0.84)
 	if _dragging or not landing.is_empty(): _stage.queue_redraw()
 	if result.get("done", false): return
@@ -396,6 +402,12 @@ func _exit_tree() -> void:
 
 
 func _draw_stage() -> void:
+	var perf := PerfRecorder.begin()
+	_draw_stage_inner()
+	PerfRecorder.end("yard.draw_stage", perf)
+
+
+func _draw_stage_inner() -> void:
 	var extent := _stage.size
 	var horizon := extent.y * 0.23
 	_stage.draw_texture_rect(GRASS, Rect2(Vector2.ZERO, extent), true, Color("dce1a5"))

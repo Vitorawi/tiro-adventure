@@ -16,8 +16,10 @@ static func tabs() -> Array[Dictionary]:
 		result.append({"id": "recipes", "text": "Receitas"})
 	if GameState.progress.stat("arrival_box") > 0:
 		result.append({"id": "missions", "text": "Missões"})
+	# Uma única consulta de novidades para todas as abas (new_unlocks varre mundos, lugares e personagens).
+	var keys := GameState.new_unlocks()
 	for entry: Dictionary in result:
-		entry["alert"] = section_has_new(str(entry.id))
+		entry["alert"] = not _unlocks_of(keys, str(entry.id)).is_empty()
 	return result
 
 
@@ -63,8 +65,12 @@ static func section_has_new(section: String) -> bool:
 
 ## Cada aba confirma só suas próprias novidades; fotos são vistas uma a uma.
 static func section_unlocks(section: String) -> Array[String]:
+	return _unlocks_of(GameState.new_unlocks(), section)
+
+
+static func _unlocks_of(keys: Array[String], section: String) -> Array[String]:
 	var result: Array[String] = []
-	for key in GameState.new_unlocks():
+	for key in keys:
 		if (section == "growth" and key == "feature:growth_tab"
 			or section == "collection" and (key in ["feature:dress", "feature:finds"] or key.begins_with("collection:"))
 			or section == "tricks" and (key == "feature:tricks" or key.begins_with("trick:"))):

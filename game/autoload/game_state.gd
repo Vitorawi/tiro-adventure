@@ -4165,7 +4165,19 @@ func claim_quest(id: String) -> String:
 ## Missões com objetivos cumpridos e recompensa ainda não recebida.
 func ready_quest_count() -> int:
 	var total := 0
+	# Principais e de linha só podem estar prontas se forem o passo ativo (mesma regra de `quest_unlocked`):
+	# calcula os passos ativos uma vez em vez de repetir a busca por missão.
+	var active := {}
+	for id: String in progress.active_steps().values():
+		active[id] = true
+	# active_steps omite a principal com shared_with; quest_unlocked ainda a considera ativa.
+	var main := progress.current_main_quest()
+	if main != "":
+		active[main] = true
 	for id: String in Database.quests:
+		var kind: String = Database.quests[id].get("kind", "side")
+		if kind == "retired" or ((kind == "main" or kind == "line") and not active.has(id)):
+			continue
 		if quest_error(id) == "":
 			total += 1
 	return total
@@ -8655,6 +8667,12 @@ func _ensure_stations() -> void:
 
 
 func _changed() -> void:
+	var perf := PerfRecorder.begin()
+	_changed_inner()
+	PerfRecorder.end("game_state.changed", perf)
+
+
+func _changed_inner() -> void:
 	_auto_claim_quests()
 	_sync_week_farm()
 	sync_friend_window()

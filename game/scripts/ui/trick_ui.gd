@@ -110,6 +110,13 @@ static func _start_show(length: int) -> void:
 
 
 static func panel(training: bool = false) -> Control:
+	var perf := PerfRecorder.begin()
+	var result := _panel_inner(training)
+	PerfRecorder.end("trick_ui.panel", perf)
+	return result
+
+
+static func _panel_inner(training: bool = false) -> Control:
 	return ProjectUi.wood_sheet(SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		box.add_theme_constant_override("separation", 8)
 		var next_found := false

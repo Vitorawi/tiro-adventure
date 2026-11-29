@@ -754,6 +754,8 @@ class LiveBox extends VBoxContainer:
 	var _build: Callable
 	var _pending: bool = false
 	var _touches: Dictionary = {}
+	## Mudou o estado enquanto estava escondida (aba de Missões/Mochila, folha fechada): refaz só ao reaparecer.
+	var _stale: bool = false
 
 	func _init(build: Callable) -> void:
 		_build = build
@@ -762,7 +764,11 @@ class LiveBox extends VBoxContainer:
 		add_theme_constant_override("separation", 8)
 
 	func _ready() -> void:
-		Events.state_changed.connect(_schedule_rebuild)
+		Events.state_changed.connect(_on_state_changed)
+		visibility_changed.connect(func() -> void:
+			if _stale and is_visible_in_tree():
+				_stale = false
+				_schedule_rebuild())
 		var timer := Timer.new()
 		timer.wait_time = 1.0
 		timer.autostart = true
@@ -785,6 +791,12 @@ class LiveBox extends VBoxContainer:
 		if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 			_touches.clear()
 
+	func _on_state_changed() -> void:
+		if is_inside_tree() and not is_visible_in_tree():
+			_stale = true  # escondida: não reconstrói às escondidas
+			return
+		_schedule_rebuild()
+
 	func _on_tick() -> void:
 		# Não reconstrói com o dedo na tela, para não "roubar" um toque em andamento.
 		if bool(get_meta("tick_refresh", true)) and is_visible_in_tree() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -805,6 +817,7 @@ class LiveBox extends VBoxContainer:
 		_pending = false
 		if is_queued_for_deletion() or not is_inside_tree() or bool(get_meta("ui_animating", false)):
 			return
+		_stale = false
 		var perf := PerfRecorder.begin()
 		for child in get_children():
 			if not child is Timer:
