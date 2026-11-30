@@ -44,6 +44,7 @@ var _touch := -1
 var _off_path := false
 var _drag_seconds := 0.0
 var _hold_seconds := 0.0
+var _fail_hint := ""
 var _closing := false
 
 
@@ -337,7 +338,9 @@ func _draw_trail() -> void:
 	_trail.draw_circle(_path[-1], 15.0, Color("f7d375"), true, -1.0, true)
 	_trail.draw_arc(_path[-1], 15.0, 0, TAU, 28, Palette.WOOD_INK, 2.0, true)
 	if _dragging and _hold_seconds > 0.0:
-		_trail.draw_arc(_path[-1], 21.0, -PI / 2.0, -PI / 2.0 + TAU * minf(1.0, _hold_seconds / float(_def.lesson.hold)), 32, Color("48733e"), 5.0, true)
+		# Anel grande, por fora do dedo: trilho claro + progresso verde.
+		_trail.draw_arc(_path[-1], 46.0, 0, TAU, 48, Color(1, 1, 1, 0.55), 9.0, true)
+		_trail.draw_arc(_path[-1], 46.0, -PI / 2.0, -PI / 2.0 + TAU * minf(1.0, _hold_seconds / float(_def.lesson.hold)), 48, Color("48733e"), 9.0, true)
 	var where := _finger if _dragging else _path[0]
 	_trail.draw_texture_rect(_cookie, Rect2(where - Vector2(22, 22), Vector2(44, 44)), false)
 
@@ -406,8 +409,17 @@ func _release(point: Vector2, canceled: bool) -> void:
 	if canceled:
 		return
 	var hold := float(_def.lesson.get("hold", 0.0))
-	var success := not _off_path and _checkpoint == _path.size() and point.distance_to(_path[-1]) <= HIT_RADIUS
-	success = success and _drag_seconds - _hold_seconds >= float(_def.lesson.get("min_drag", 0.0)) and _hold_seconds >= hold
+	var reached := not _off_path and _checkpoint == _path.size() and point.distance_to(_path[-1]) <= HIT_RADIUS
+	var slow := _drag_seconds - _hold_seconds >= float(_def.lesson.get("min_drag", 0.0))
+	var success := reached and slow and _hold_seconds >= hold
+	# Motivo curto do "Quase!", para o jogador saber o que corrigir.
+	_fail_hint = ""
+	if not reached:
+		_fail_hint = "Siga o tracejado até o fim."
+	elif not slow:
+		_fail_hint = "Desça mais devagar."
+	elif _hold_seconds < hold:
+		_fail_hint = "Segure no fim até o círculo encher."
 	if _is_lesson():
 		_advance("show", float(success))
 	elif not _meal.is_empty():
@@ -442,6 +454,10 @@ func _process_inner(delta: float) -> void:
 		if _def.lesson.has("hold") and _checkpoint == _path.size() and _finger.distance_to(_path[-1]) <= HIT_RADIUS:
 			_hold_seconds += delta
 			_trail.queue_redraw()
+			# Segurou o tempo pedido: conclui sozinho, sem precisar soltar o dedo.
+			if _hold_seconds >= float(_def.lesson.hold):
+				_release(_finger, false)
+				return
 	if phase == 1:
 		_mark_track.value = 100.0 * elapsed / _mark_timeout()
 		if elapsed >= _mark_timeout():
@@ -517,7 +533,7 @@ func _show_gesture(success: bool) -> void:
 		Events.toast_requested.emit(str(outcome.error))
 		return
 	if outcome.get("retry", false):
-		_feedback.text = "Quase! Tente esse truque de novo."
+		_feedback.text = "Quase! " + (_fail_hint if _fail_hint != "" else "Tente esse truque de novo.")
 		return
 	_play_pose()
 	_feedback.text = "Muito bem!"
