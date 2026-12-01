@@ -678,9 +678,9 @@ func _story_steps(card: VBoxContainer, id: String) -> void:
 		_story_rewards(MissionUi.body(actions), id)
 
 
-## Detalhe aberto dentro da linha da pessoa, com as peças da Principal em tamanho compacto: um passo por linha
-## (quadradinho do ícone, instrução, pílula n/m e Ir laranja ou "Concluído"; por fazer primeiro) e, embaixo,
-## os prêmios em quadradinhos com o Pegar laranja (apagado enquanto falta algo).
+## Detalhe aberto dentro da linha da pessoa, no mesmo padrão da Principal: um cartão de papel por passo (por fazer
+## primeiro; ícone 40 + texto inteiro, barra fina com "n/m" ou ✓, papel esverdeado se feito e o Ir compacto embaixo à
+## direita) e, no fim, uma linha com os prêmios (chips) e o Pegar (apagado enquanto falta algo).
 func _quest_detail(box: VBoxContainer, id: String) -> void:
 	var quest: Dictionary = Database.quests[id]
 	var order: Array[int] = []
@@ -696,54 +696,64 @@ func _quest_detail(box: VBoxContainer, id: String) -> void:
 		var target := int(goal.get("target", 1))
 		var value := mini(GameState.goal_value(goal), target)
 		var complete := value >= target
-		var row := UiKit.hbox(8)
-		row.name = "PersonGoal_%d" % i
-		row.add_child(MissionUi.tile(ProgressionUi.goal_icon(goal), "", "", Vector2(44, 44)))
-		var info := UiKit.vbox(4)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(info)
-		var words := MissionUi.text(str(goal.get("label", "")), 13, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
-		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		words.max_lines_visible = 2
-		words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		MissionUi.tap_full_text(words)
-		info.add_child(words)
-		# Coluna da direita (88 px): pílula n/m em cima e, embaixo, o Ir ou o "Concluído".
-		var column := UiKit.vbox(4)
-		column.custom_minimum_size = Vector2(88, 0)
-		column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(column)
-		var count := MissionUi.pill("green" if complete else "brown", "%d/%d" % [value, target], "", Vector2(88, 22))
-		column.add_child(count)
+		var step := MissionUi.card("card", Vector4i(12, 10, 12, 10), "PersonGoal_%d" % i)
 		if complete:
-			var done_box := MissionUi.done_status()
-			done_box.custom_minimum_size = Vector2(88, 28)
-			column.add_child(done_box)
+			step.get_node("Art/Frame").self_modulate = Color(0.90, 1.0, 0.90)
+		var lines := UiKit.vbox(6)
+		MissionUi.body(step).add_child(lines)
+		var top := UiKit.hbox(10)
+		lines.add_child(top)
+		top.add_child(MissionUi.tile(ProgressionUi.goal_icon(goal), "", "", Vector2(40, 40)))
+		var words := MissionUi.text(str(goal.get("label", "")), 16, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+		words.name = "StepText"
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.custom_minimum_size = Vector2(40, 0)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(words)
+		var meter := UiKit.hbox(8)
+		lines.add_child(meter)
+		var bar := MissionUi.bar(float(value) / maxf(1.0, target), "", 14.0)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		meter.add_child(bar)
+		if complete:
+			var done_box := Control.new()
+			done_box.name = "StepDone_%d" % i
+			done_box.custom_minimum_size = Vector2(36, 24)
+			done_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var mark := UiKit.ctl("check", 20, Palette.GO)
+			done_box.add_child(mark)
+			mark.position = Vector2(16, 2)
+			meter.add_child(done_box)
 		else:
+			var count := MissionUi.text("%d/%d" % [value, target], 15, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_RIGHT)
+			count.name = "StepPill_%d" % i
+			count.custom_minimum_size = Vector2(36, 24)
+			meter.add_child(count)
 			var place := Places.goal_target(goal)
 			var go := MissionUi.button("go", "Ir" if not place.is_empty() else "Como fazer", func() -> void:
 				if place.is_empty(): TaskHelp.open("quest", id)
-				else: Places.go(place), 88.0, 16 if not place.is_empty() else 11)
+				else: Places.go(place), MissionUi.BUTTON.x, 16 if not place.is_empty() else 12)
 			go.name = ("QuestGo_" + id) if first_open else "GoalGo_%d" % i
+			go.size_flags_horizontal = Control.SIZE_SHRINK_END
 			go.mouse_filter = Control.MOUSE_FILTER_STOP  # o toque não sobe para a linha (senão ela fecha antes do Ir)
 			first_open = false
-			column.add_child(go)
-		box.add_child(row)
-	# Prêmios e o Pegar, na mesma coluna de 88 px dos Ir.
+			lines.add_child(go)
+		box.add_child(step)
+	# Prêmios (chips) e o Pegar, numa linha só, como na Principal.
 	var bottom := UiKit.hbox(8)
 	bottom.name = "PersonRewards"
-	var prizes := UiKit.hbox(6)
+	var prizes := UiKit.flow(6)
 	prizes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prizes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(prizes)
 	var gains: Dictionary = quest.rewards
 	if int(gains.get("coins", 0)) > 0:
-		prizes.add_child(MissionUi.tile(UiKit.ui_icon("coin"), "+%d" % int(gains.coins), "Prize_coins", Vector2(44, 44)))
+		prizes.add_child(_prize_chip(UiKit.ui_icon("coin"), "+%d" % int(gains.coins), "Prize_coins"))
 	for item: String in gains.get("items", {}):
-		prizes.add_child(MissionUi.tile(Database.item_icon(item), "+%d" % int(gains.items[item]), "Prize_" + item, Vector2(44, 44)))
+		prizes.add_child(_prize_chip(Database.item_icon(item), "+%d" % int(gains.items[item]), "Prize_" + item))
 	var ready := GameState.quest_error(id) == ""
-	var claim := MissionUi.button("go", "Pegar", func() -> void: _claim_characters([id]), 88.0)
+	var claim := MissionUi.button("go", "Pegar", func() -> void: _claim_characters([id]), MissionUi.BUTTON.x)
 	claim.name = "DetailClaim_" + id
 	claim.mouse_filter = Control.MOUSE_FILTER_STOP
 	claim.disabled = not ready

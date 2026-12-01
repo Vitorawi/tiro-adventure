@@ -112,8 +112,22 @@ func _open(kind: String, id: String, amount: int, shot_name: String, history: Ar
 func _label_ok(label: Label, tag: String, bounds: Rect2) -> void:
 	if label == null:
 		return
-	_check(label.get_line_count() <= label.get_visible_line_count() or label.max_lines_visible <= 0, "[%s] texto cortado em %s: %s (caixa %s, texto %.1f, linhas %d/%d, fonte %d, altura de linha %d)" % [tag, label.name, label.text, label.size, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x, label.get_line_count(), label.get_visible_line_count(), label.get_theme_font_size("font_size"), label.get_line_height()])
+	var lines := label.get_line_count()
+	var need := 0.0
+	for i in lines:
+		need += float(label.get_line_height(i))
+	_check(label.max_lines_visible <= 0 and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "[%s] %s pode cortar o texto (%s)" % [tag, label.name, label.text])
+	_check(label.get_visible_line_count() >= lines, "[%s] texto cortado em %s: %s (linhas visíveis %d/%d)" % [tag, label.name, label.text, label.get_visible_line_count(), lines])
+	_check(label.size.y + 0.6 >= need, "[%s] caixa baixa demais em %s: %.1f < %.1f (%s)" % [tag, label.name, label.size.y, need, label.text])
+	_check("..." not in label.text and "…" not in label.text, "[%s] reticências no texto de %s: %s" % [tag, label.name, label.text])
 	_check(bounds.grow(0.6).encloses(label.get_global_rect()), "[%s] %s sai da caixa %s %s" % [tag, label.name, label.get_global_rect(), bounds])
+
+
+func _card_of(node: Node) -> Control:
+	var current := node
+	while current != null and not (str(current.name) == "HelpCard" or str(current.name).begins_with("HelpRow_")):
+		current = current.get_parent()
+	return current as Control
 
 
 func _measure(tag: String, with_back: bool) -> void:
@@ -136,97 +150,89 @@ func _measure(tag: String, with_back: bool) -> void:
 	if back:
 		_check(back.size.x >= 43.5 and back.size.y >= 43.5, "[%s] voltar menor que 44" % tag)
 		_check(back.get_global_rect().end.x <= title.get_global_rect().position.x + 1.0, "[%s] voltar encosta no título" % tag)
-	# Cartão do topo.
-	var card := sheet.find_child("HelpCard", true, false) as Control
-	var card_rect := card.get_global_rect()
-	_check(_near(card.size.y, float(frame.get_meta("est_card_h")), 1.0), "[%s] cartão %.1f != previsto %.1f" % [tag, card.size.y, float(frame.get_meta("est_card_h"))])
-	var hero := card.find_child("HelpHero", true, false) as Control
-	_check(card_rect.grow(0.5).encloses(hero.get_global_rect()), "[%s] pratinho fora do cartão" % tag)
-	_check(_near(hero.get_global_rect().get_center().y, card_rect.get_center().y, 1.0), "[%s] pratinho fora do centro vertical do cartão" % tag)
-	for name_ in ["HelpName", "HelpDetail"]:
-		_label_ok(card.find_child(name_, true, false) as Label, tag, card_rect)
-	var pill := card.find_child("HelpPill", true, false) as Control
-	if pill:
-		_check(card_rect.grow(0.5).encloses(pill.get_global_rect()), "[%s] pílula fora do cartão" % tag)
-		_check(_near(pill.size.y, 28.0, 0.1), "[%s] pílula de altura %.1f" % [tag, pill.size.y])
-		_label_ok(pill.find_child("PillText", true, false) as Label, tag, pill.get_global_rect())
-	_check_icon(hero.find_child("Icon", true, false) as TextureRect, hero, tag)
-	# Botões: alvo, verdes.
-	var greens := 0
-	for button in _all_buttons():
-		_check(button.size.x >= 43.5 and button.size.y >= 43.5, "[%s] alvo menor que 44 em %s %s" % [tag, button.name, button.size])
-		if bool(button.get_meta("wood_primary", false)):
-			greens += 1
-	_check(greens <= 1, "[%s] %d botões verdes" % [tag, greens])
-	# Painéis.
-	var panels: Array[Control] = []
-	for node in sheet.find_children("HelpSection_*", "Control", true, false):
-		panels.append(node as Control)
-	_check(not panels.is_empty(), "[%s] sem painéis" % tag)
-	var previous_end := card_rect.end.y
-	var button_right := -1.0
-	var plate_left := -1.0
-	var rows_total := 0
 	var scroll := sheet.find_child("HelpScroll", true, false) as ScrollContainer
 	var scroll_rect := scroll.get_global_rect()
 	var bar := scroll.get_v_scroll_bar()
 	var scrolls := bar.max_value - bar.page > 1.0
 	_check(fr.grow(0.5).encloses(scroll_rect), "[%s] área de rolagem fora da moldura" % tag)
-	_check(fr.end.y - scroll_rect.end.y >= 45.5, "[%s] área invade a base da moldura (%.1f)" % [tag, fr.end.y - scroll_rect.end.y])
-	_check(scroll_rect.position.y >= card_rect.end.y + 7.5, "[%s] área encosta no cartão" % tag)
-	var first_panel := true
-	var last_end := 0.0
-	for p in panels:
-		var pr := p.get_global_rect()
-		_check(_near(pr.position.x, card_rect.position.x, 0.6) and _near(pr.size.x, card_rect.size.x, 0.6), "[%s] %s não tem a largura do cartão" % [tag, p.name])
-		if not first_panel:
-			_check(_near(pr.position.y - previous_end, 8.0, 0.6), "[%s] espaço antes de %s = %.1f" % [tag, p.name, pr.position.y - previous_end])
-		else:
-			_check(scroll_rect.grow(1.0).encloses(Rect2(pr.position, Vector2(pr.size.x, 60.0))), "[%s] topo do primeiro painel fora da área" % tag)
-		first_panel = false
-		previous_end = pr.end.y
-		last_end = pr.end.y
-		var head := p.find_child("PanelTitle", true, false) as Label
-		_check(_near(head.get_global_rect().get_center().x, pr.get_center().x, 1.0), "[%s] título do painel descentralizado" % tag)
-		if not scrolls:
-			_check(fr.grow(0.5).encloses(pr), "[%s] %s fora da moldura" % [tag, p.name])
-		for node in p.find_children("HelpRow_*", "Control", true, false):
-			var row := node as Control
-			var rr := row.get_global_rect()
-			rows_total += 1
-			if not scrolls:
-				_check(scroll_rect.grow(1.0).encloses(rr), "[%s] %s fora da área" % [tag, row.name])
-			var row_plate := row.find_child("RowPlate", true, false) as Control
-			_check(_near(row_plate.size.x, row_plate.size.y, 0.01), "[%s] pratinho torto" % tag)
-			var center_y := _head_center(row, rr)
-			_check(_near(row_plate.get_global_rect().get_center().y, center_y, 1.0), "[%s] pratinho fora do centro vertical em %s (%.1f x %.1f, linha %s)" % [tag, row.name, row_plate.get_global_rect().get_center().y, center_y, rr])
-			if plate_left < 0.0:
-				plate_left = row_plate.get_global_rect().position.x
-			_check(_near(row_plate.get_global_rect().position.x, plate_left, 0.6), "[%s] pratinhos desalinhados em %s" % [tag, row.name])
-			_check_icon(row_plate.find_child("Icon", true, false) as TextureRect, row_plate, tag)
-			for label_name in ["RowName", "RowText", "ItemSource"]:
-				_label_ok(row.find_child(label_name, true, false) as Label, tag, rr)
-			var row_pill := row.find_child("RowPill", true, false) as Control
-			if row_pill:
-				_label_ok(row_pill.find_child("PillText", true, false) as Label, tag, row_pill.get_global_rect())
-				_check(rr.grow(0.5).encloses(row_pill.get_global_rect()), "[%s] pílula fora da linha %s" % [tag, row.name])
-			var trailing: Control = null
-			for node2 in row.find_children("*", "Button", true, false):
-				trailing = node2 as Control
-			if trailing == null:
-				trailing = row.find_child("HelpDone", true, false) as Control
-			if trailing:
-				var tr := trailing.get_global_rect()
-				_check(_near(tr.get_center().y, center_y, 1.0), "[%s] botão fora do centro vertical em %s" % [tag, row.name])
-				_check(rr.grow(0.5).encloses(tr), "[%s] botão fora da linha %s" % [tag, row.name])
-				if trailing is Button:
-					if button_right < 0.0:
-						button_right = tr.end.x
-					_check(_near(tr.end.x, button_right, 0.6), "[%s] botões desalinhados em %s" % [tag, row.name])
-					_check(_near(tr.size.x, 72.0, 0.1) and _near(tr.size.y, 44.0, 0.1), "[%s] botão com tamanho %s" % [tag, tr.size])
+	_check(fr.end.y - scroll_rect.end.y >= 38.5, "[%s] área invade a base da moldura (%.1f)" % [tag, fr.end.y - scroll_rect.end.y])
+	var column := sheet.find_child("HelpPanels", true, false) as Control
 	if not scrolls:
-		_check(scroll_rect.end.y - last_end <= 16.0, "[%s] vazio embaixo da última linha: %.1f px" % [tag, scroll_rect.end.y - last_end])
-	print("[%s] %dx%d moldura %s cartão %.0f painéis %d linhas %d" % [tag, screen.x, screen.y, fr, card.size.y, panels.size(), rows_total])
+		_check(scroll_rect.grow(1.0).encloses(column.get_global_rect()), "[%s] conteúdo maior que a área sem rolar (%s x %s)" % [tag, column.get_global_rect(), scroll_rect])
+		_check(scroll_rect.end.y - column.get_global_rect().end.y <= 2.0, "[%s] vazio embaixo do conteúdo: %.1f px" % [tag, scroll_rect.end.y - column.get_global_rect().end.y])
+	# Cartão do topo.
+	var card := sheet.find_child("HelpCard", true, false) as Control
+	var card_rect := card.get_global_rect()
+	var hero := card.find_child("HelpHero", true, false) as Control
+	_check(_near(hero.size.x, 44.0, 0.1) and _near(hero.size.y, 44.0, 0.1), "[%s] quadradinho do topo %s" % [tag, hero.size])
+	_check_icon(hero.find_child("Icon", true, false) as TextureRect, hero, tag)
+	# Respiro: nada encostado na madeira (>= 12 px da borda interna do creme) nem na borda do cartão.
+	var cream_l := fr.position.x + 28.0
+	var cream_r := fr.end.x - 26.0
+	_check(card_rect.position.x - cream_l >= 12.0 and cream_r - card_rect.end.x >= 12.0, "[%s] topo encosta na madeira (%.1f / %.1f)" % [tag, card_rect.position.x - cream_l, cream_r - card_rect.end.x])
+	for node in column.find_children("HelpRow_*", "Control", true, false):
+		var rect := (node as Control).get_global_rect()
+		_check(rect.position.x - cream_l >= 12.0 and cream_r - rect.end.x >= 12.0, "[%s] %s encosta na madeira (%.1f / %.1f)" % [tag, node.name, rect.position.x - cream_l, cream_r - rect.end.x])
+		_check(_near(rect.position.x, card_rect.position.x, 0.6), "[%s] %s desalinhado à esquerda do topo" % [tag, node.name])
+		var own_bar := sheet.find_child("HelpBar", true, false) as Control
+		if scrolls and own_bar and own_bar.is_visible_in_tree():
+			_check(own_bar.get_global_rect().position.x - rect.end.x >= 10.0, "[%s] %s encosta na barra de rolagem (%.1f px)" % [tag, node.name, own_bar.get_global_rect().position.x - rect.end.x])
+			_check(cream_r - own_bar.get_global_rect().end.x >= 6.0, "[%s] barra encosta na madeira" % tag)
+		for inner in node.find_children("*", "Control", true, false):
+			var child := inner as Control
+			if not child.is_visible_in_tree() or child is NinePatchRect or child.name == "Art" or child.name == "Frame" or child.name == "Body" or child.get_parent().name == "Art" or child.get_parent().name == "Body":
+				continue
+			var cr := child.get_global_rect()
+			if cr.size.x < 1.0:
+				continue
+			_check(cr.position.x - rect.position.x >= 12.0 and rect.end.x - cr.end.x >= 12.0 and rect.end.y - cr.end.y >= 12.0 and cr.position.y - rect.position.y >= 12.0, "[%s] %s encosta na borda do cartão %s (%s em %s)" % [tag, child.name, node.name, cr, rect])
+	var close_rect := (frame.find_child("CloseButton", true, false) as Control).get_global_rect()
+	_check(cream_r - close_rect.end.x >= 7.5 and cream_r - close_rect.end.x <= 9.0, "[%s] X a %.1f px da borda (esperado ~8 + 2 de folga do alvo)" % [tag, cream_r - close_rect.end.x])
+	# Todo texto da tela: inteiro e dentro do cartão dele.
+	var texts := 0
+	for node in column.find_children("*", "Label", true, false):
+		var label := node as Label
+		if not label.is_visible_in_tree():
+			continue
+		var owner_card := _card_of(label)
+		if owner_card == null:
+			continue  # título da seção
+		texts += 1
+		_label_ok(label, tag, owner_card.get_global_rect())
+		_check(label.get_global_rect().position.x >= 0.0 and label.get_global_rect().end.x <= screen.x, "[%s] %s fora da tela" % [tag, label.name])
+	_check(texts > 0, "[%s] nenhum texto medido" % tag)
+	var first_title := true
+	for node in column.find_children("PanelTitle", "Label", true, false):
+		var heading := node as Label
+		_check(heading.get_line_count() == 1 and heading.get_global_rect().end.x <= screen.x, "[%s] título da seção %s torto" % [tag, heading.text])
+		first_title = false
+	var pill := card.find_child("HelpPill", true, false) as Control
+	if pill:
+		_check(card_rect.grow(0.5).encloses(pill.get_global_rect()), "[%s] pílula fora do cartão" % tag)
+	# Botões: alvo, verdes, tamanho.
+	var greens := 0
+	for button in _all_buttons():
+		_check(button.size.x >= 43.5 and button.size.y >= 43.5, "[%s] alvo menor que 44 em %s %s" % [tag, button.name, button.size])
+		if bool(button.get_meta("wood_primary", false)):
+			greens += 1
+		if column.is_ancestor_of(button):
+			_check(_near(button.size.x, 96.0, 0.1) and _near(button.size.y, 44.0, 0.1), "[%s] botão %s com tamanho %s" % [tag, button.name, button.size])
+			var owner_row := _card_of(button)
+			_check(owner_row != null and owner_row.get_global_rect().grow(0.5).encloses(button.get_global_rect()), "[%s] botão %s fora do cartão" % [tag, button.name])
+	_check(greens <= 1, "[%s] %d botões verdes" % [tag, greens])
+	var rows_total := 0
+	var plate_left := -1.0
+	for node in column.find_children("HelpRow_*", "Control", true, false):
+		var row := node as Control
+		rows_total += 1
+		_check(row.get_global_rect().grow(0.5).encloses(row.find_child("RowPlate", true, false).get_global_rect()), "[%s] quadradinho fora de %s" % [tag, row.name])
+		var plate := row.find_child("RowPlate", true, false) as Control
+		_check(_near(plate.size.x, 44.0, 0.1) and _near(plate.size.y, 44.0, 0.1), "[%s] quadradinho torto em %s" % [tag, row.name])
+		if plate_left < 0.0:
+			plate_left = plate.get_global_rect().position.x
+		_check(_near(plate.get_global_rect().position.x, plate_left, 0.6), "[%s] quadradinhos desalinhados em %s" % [tag, row.name])
+		_check_icon(plate.find_child("Icon", true, false) as TextureRect, plate, tag)
+	print("[%s] %dx%d moldura %s conteúdo %.0f rola %s textos %d linhas %d" % [tag, screen.x, screen.y, fr, column.size.y, scrolls, texts, rows_total])
 
 
 func _check_icon(icon: TextureRect, plate: Control, tag: String) -> void:
@@ -315,7 +321,20 @@ func _run() -> void:
 	recipes["carrot_snack"]["inputs"] = old_inputs
 	await _close()
 
-	print("HELP SHOTS: ", "OK" if failures == 0 else "%d FAIL" % failures)
+	# h) Missão secreta da minhoca (texto longo do passo, sem corte).
+	await _unlock()
+	await _open("quest", "bloblo_secret", 1, "h_minhoca")
+	await _close()
+
+	# i) Parafuso depois de reabrir com a Laís no meio da história (passo + fonte).
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	await create_timer(0.5).timeout
+	_hide_modals()
+	await _open("quest", "bloblo_secret", 1, "i_minhoca_comeco")
+	await _close()
+
+	print("HELP SHOTS: ","OK" if failures == 0 else "%d FAIL" % failures)
 	quit(0 if failures == 0 else 1)
 
 

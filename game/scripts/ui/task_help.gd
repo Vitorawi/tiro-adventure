@@ -49,6 +49,7 @@ static func describe(kind: String, id: String, amount: int = 1, trail: Array[Str
 					goal = candidate
 					break
 			result = _goal(goal, visited)
+			result["goal_title"] = str(result.get("title", ""))
 			result["title"] = quest.name
 			result["dialogue"] = quest.dialogue
 			result["goals"] = quest.goals
@@ -200,7 +201,7 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 	if type == "stat" and key == "find_item:%s" % str(GameState.secret_config().get("bait", "")):
 		var pity := int(GameState.secret_config().get("worm_pity", 4))
 		var note := GameState.goal_note(goal)
-		var text := "No Sítio aparece um montinho de terra a cada 8 min (um por vez). Toque nele para o Tiro cavar. Cada montinho pode ter a minhoca; no %dº ela vem com certeza." % pity
+		var text := "Um montinho de terra aparece no Sítio a cada 8 min. Toque nele e o Tiro cava. A minhoca pode sair em qualquer montinho; no %dº ela sai com certeza." % pity
 		return _base("Minhoca gorda", text + ("\n" + note if note != "" else ""), Places.goal_target(goal), "Ir ao Sítio")
 	if type == "stat" and key == "sold:village":
 		return _base("Vender ao Feirante", "Vila → Feirante: escolha um produto e toque em Vender. Vendas no Sítio não contam.", {"world": "village", "place": "market"}, "Ir ao Feirante")
