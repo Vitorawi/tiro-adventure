@@ -107,14 +107,13 @@ func _run() -> void:
 		var locked := node("ClaimQuest_lais_first_crops") as Button
 		check(locked == null, "Só a ação disponível aparece na missão em andamento")
 		var coins: int = state.get("coins")
-		var go_rects: Array[Rect2] = []
 		for i in 2:
 			main.call("show_screen", &"tasks")
 			await frames()
 			var step := node("StoryGoal_%d" % i)
-			var go := step.find_child("QuestGo_lais_first_crops" if i == 0 else "GoalGo_1", true, false) as Button
+			# Passo da vez = o Ir grande da linha de ações; os demais pendentes têm o seu Ir dentro do cartão.
+			var go := (node("QuestGo_lais_first_crops") if i == 0 else step.find_child("GoalGo_1", true, false)) as Button
 			var count := destinations.size()
-			go_rects.append(Rect2(go.global_position - step.global_position, go.size))
 			await tap(go)
 			check(destinations.size() == count + 1 and destinations.back() == "farm:plots", "passo %d direciona aos canteiros" % i)
 			await create_timer(1.4).timeout
@@ -123,9 +122,9 @@ func _run() -> void:
 		state.call("_changed")
 		main.call("show_screen", &"tasks")
 		await frames()
-		check(node("StepDone_0") != null and node("StoryGoal_0").find_children("*", "Button", true, false).is_empty() and node("QuestGo_lais_first_crops") != null, "feito mostra check e só pendente mantém Ir")
+		check(node("StepDone_0") != null and node("StoryGoal_0").find_children("*", "Button", true, false).is_empty() and node("QuestGo_lais_first_crops") != null and node("GoalGo_1") == null, "feito mostra check; o Ir grande leva ao passo pendente")
 		await shot("misto")
-		await check_done(0, go_rects[0])
+		await check_done(0)
 		state.get("progress").stats["harvest:potato"] = 1
 		state.call("_changed")
 		await frames()
@@ -133,8 +132,8 @@ func _run() -> void:
 		var claim := node("ClaimQuest_lais_first_crops") as Button
 		check(claim != null and not claim.disabled and claim.icon == null and claim.get_node("Frame").modulate == Color.WHITE and claim.get_node("Frame").texture.resource_path.ends_with("mission_go.png"), "Pegar pronto amarelo sem ícone")
 		check(node("StepDone_0") != null and node("StepDone_1") != null and node("GoalGo_1") == null, "todos feitos sem Ir")
-		await check_done(0, go_rects[0])
-		await check_done(1, go_rects[1])
+		await check_done(0)
+		await check_done(1)
 		var paid := gains
 		await tap(claim)
 		check(state.get("coins") == coins and gains == paid + 1 and state.get("progress").claimed_quests.has("lais_first_crops") and state.get("inventory").count("stove_gift") == 1, "Pegar paga uma vez (o fogãozinho da vovó, sem moeda)")
@@ -151,18 +150,9 @@ func _run() -> void:
 	print("MISSIONS ACTIONS TEST: ", "FAIL" if failures else "PASS")
 	quit(1 if failures else 0)
 
-func check_done(index: int, previous: Rect2) -> void:
+func check_done(index: int) -> void:
 	var done := node("StepDone_%d" % index)
 	var step := node("StoryGoal_%d" % index)
-	var actual := Rect2(done.global_position - step.global_position, done.size)
-	check(actual.position.is_equal_approx(previous.position) and actual.size.is_equal_approx(previous.size), "Concluído no mesmo espaço do Ir")
-	check(done.find_child("DoneText", true, false).text == "Concluído" and not done.has_node("Frame") and done.find_children("*", "Panel", true, false).is_empty(), "status Concluído plano sem fundo de botão")
-	var caption := done.find_child("DoneText", true, false) as Label
-	check(absf(caption.get_global_rect().end.x - done.get_global_rect().end.x) < 1.0 and absf(caption.get_global_rect().get_center().y - done.get_global_rect().get_center().y) < 1.0, "status à direita e centralizado verticalmente")
+	check(step.get_global_rect().encloses(done.get_global_rect()) and not done.has_node("Frame") and done.find_children("*", "Panel", true, false).is_empty(), "✓ dentro do cartão do passo, plano sem fundo de botão")
 	check(step.get_node("Art/Frame").self_modulate == Color(0.90, 1.0, 0.90), "cartão concluído com tom verde suave")
 	check(not done is Button and done.mouse_filter == Control.MOUSE_FILTER_IGNORE and done.focus_mode == Control.FOCUS_NONE and done.find_children("*", "Button", true, false).is_empty(), "status sem toque, ação ou foco")
-	var count := destinations.size()
-	var paid := gains
-	var coins: int = state.get("coins")
-	await tap(done)
-	check(destinations.size() == count and gains == paid and state.get("coins") == coins and node("TasksScreen").is_visible_in_tree(), "toque no Concluído não navega nem resgata")

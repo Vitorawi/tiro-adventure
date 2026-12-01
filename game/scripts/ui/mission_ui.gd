@@ -251,26 +251,27 @@ static func title_tag(value: String) -> Control:
 	return result
 
 
-## Barra laranja (trilho + preenchimento) de 20 px com "n/m" no meio.
-static func bar(fraction: float, caption: String) -> Control:
+## Barra laranja (trilho + preenchimento) de `height` px (padrão 20) com "n/m" no meio; sem `caption` fica só a barra.
+static func bar(fraction: float, caption: String, height: float = 20.0) -> Control:
 	var meter := Control.new()
 	meter.name = "StoryBar"
-	meter.custom_minimum_size = Vector2(0, 20)
+	meter.custom_minimum_size = Vector2(0, height)
 	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track := frame(meter, "bar_track", Vector4(8, 0, 8, 0), "Track", Vector4.ZERO, false)
 	var fill := frame(meter, "bar_fill", Vector4(8, 0, 8, 0), "Fill", Vector4.ZERO, false)
 	var amount := clampf(fraction, 0.0, 1.0)
 	var fit := func() -> void:
-		track.size = Vector2(meter.size.x, 20.0) * 3.0
+		track.size = Vector2(meter.size.x, height) * 3.0
 		fill.visible = amount > 0.0
-		fill.size = Vector2(maxf(meter.size.x * amount, 16.0), 20.0) * 3.0
+		fill.size = Vector2(maxf(meter.size.x * amount, 16.0), height) * 3.0
 	meter.resized.connect(fit)
 	fit.call()
-	var label := text(caption, 12, Palette.WOOD_CREAM, 4)
-	label.name = "BarText"
-	meter.add_child(label)
-	_fill(label)
+	if caption != "":
+		var label := text(caption, 12, Palette.WOOD_CREAM, 4)
+		label.name = "BarText"
+		meter.add_child(label)
+		_fill(label)
 	return meter
 
 

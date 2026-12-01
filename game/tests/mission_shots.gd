@@ -122,7 +122,7 @@ func _report(tag: String, width: int) -> void:
 		print("  aba ", tab.name, " ", _fmt(rect), " selo ", tab.find_child("NewBadge", true, false) != null)
 		_check(rect.size.y >= 44.0 and rect.position.x >= tray.position.x and rect.end.x <= tray.end.x, "aba %s fora da bandeja ou menor que 44 px" % tab.name)
 	var cards: Array[Rect2] = []
-	for node: Node in tasks.find_children("StoryHero", "Control", true, false) + tasks.find_children("StoryRewards", "Control", true, false) + tasks.find_children("StoryGoal_*", "Control", true, false):
+	for node: Node in tasks.find_children("ChapterStrip", "Control", true, false) + tasks.find_children("StoryHero", "Control", true, false) + tasks.find_children("StoryActions", "Control", true, false) + tasks.find_children("StoryGoal_*", "Control", true, false):
 		cards.append(_r(node))
 		print("  cartão ", node.name, " ", _fmt(cards.back()))
 	for rect: Rect2 in cards:
@@ -221,6 +221,7 @@ func _scene(shot_name: String, stop: String, phase: String, setup: Callable = Ca
 	await create_timer(0.3).timeout
 	_hide_modals()
 	main.call("show_screen", &"tasks")
+	(main.find_child("TasksScreen", true, false).find_child("Scroll", true, false) as ScrollContainer).scroll_vertical = 0
 	await shot(shot_name, 0.9)
 
 
@@ -255,6 +256,9 @@ func _run() -> void:
 	scroll.scroll_vertical = 100000
 	await shot("c_varios_fim", 0.5)
 	await _book_shot()
+	# (c2) um passo só (A carroça, cap. 9) e fala longa (memória do Tiro): nada pode sair cortado.
+	await _scene("k_carroca", "week_cart_special", "teething")
+	await _scene("l_fala_longa", "community_12_memory", "adult")
 	# (d) história que segue com outra pessoa.
 	await _scene("d_compartilhada", "teeth_3_ring", "puppy")
 	# Três abas: Pessoas e Diárias com "!".

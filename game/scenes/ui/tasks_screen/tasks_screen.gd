@@ -382,68 +382,79 @@ func _story_card(box: VBoxContainer) -> void:
 	card.name = "StoryCard"
 	box.add_child(card)
 	var finished: bool = index > Database.progression.chapters.size()
-	var pill := MissionUi.chapter_pill("História" if finished else str(GameState.current_chapter().get("name", "História")), roundf((_screen_width() - 2.0 * STORY_EDGE) * 0.86))
-	card.add_child(pill)
 	if finished:
+		card.add_child(MissionUi.chapter_pill("História", roundf((_screen_width() - 2.0 * STORY_EDGE) * 0.86)))
 		_story_done(card)
 		return
+	card.add_child(_chapter_strip(index, current))
 	if displayed != "":
 		var shared := str(Database.quests[current].get("shared_with", "")) != ""
-		card.add_child(_chapter_strip(index, current))
 		card.add_child(_story_hero(displayed))
 		if shared:
-			var guidance := MissionUi.text("A história segue com " + str(Database.npcs.get(str(Database.quests[displayed].npc), {}).get("name", "")), 13, Palette.WOOD_CREAM, 3)
+			var guidance := MissionUi.text("A história segue com " + str(Database.npcs.get(str(Database.quests[displayed].npc), {}).get("name", "")), 14, Palette.WOOD_CREAM, 3)
 			guidance.name = "SharedQuestGuidance"
 			guidance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			card.add_child(guidance)
-		if index <= GameState.week_last_chapter() and GameState.quest_error(displayed) != "" and GameState.quest_reward_shortage(displayed).is_empty():
-			_story_steps(card, displayed)
-			var prize := ProgressionUi.rewards_text(Database.quests[displayed].rewards)
-			if prize != "":
-				card.add_child(_week_label("Prêmio · " + prize))
-		else:
-			_story_rewards(card, displayed)
-			_story_steps(card, displayed)
+		_story_steps(card, displayed)
 	var full := MissionUi.link("História completa ›", func() -> void: MissionUi.story_book())
 	full.name = "StoryFull"
 	card.add_child(full)
 
 
-## Faixa do capítulo: uma bolinha por passo (feito = verde com ✓, o da vez = dourado, próximos = apagados) + "Passo Y de Z".
+## Cartão do capítulo: "Capítulo N" pequeno + nome grande à esquerda; à direita as bolinhas dos passos e "Y/Z".
+## Ordem real das bolinhas: feitos (verde) primeiro, depois o da vez (dourado) e os próximos (apagados). Um passo
+## pode ser concluído fora de ordem (missão de pessoa ligada por `shared_with`); por isso não se usa a posição na lista.
 func _chapter_strip(index: int, current: String) -> Control:
 	var ids := GameState.progress.main_quests(index)
-	var holder := UiKit.vbox(4)
-	holder.name = "ChapterStrip"
-	var row := UiKit.hbox(4)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	holder.add_child(row)
-	var now := 0
-	var room := floorf((_screen_width() - 2.0 * STORY_EDGE - 4.0 * maxi(0, ids.size() - 1)) / maxf(1.0, ids.size()))
-	var edge := clampf(room, 10.0, 22.0)
-	for i in ids.size():
-		var id := ids[i]
-		var done := GameState.progress.claimed_quests.has(id)
+	var ordered: Array[String] = []
+	var rest: Array[String] = []
+	for id: String in ids:
+		if GameState.progress.claimed_quests.has(id): ordered.append(id)
+		elif id != current: rest.append(id)
+	var done := ordered.size()
+	if current != "" and ids.has(current): ordered.append(current)
+	ordered.append_array(rest)
+	var header := MissionUi.card("card", Vector4i(14, 8, 14, 8), "ChapterStrip")
+	var row := UiKit.hbox(8)
+	MissionUi.body(header).add_child(row)
+	var names := UiKit.vbox(0)
+	names.name = "ChapterPlaque"
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(names)
+	var number := MissionUi.text("Capítulo %d" % index, 14, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+	number.name = "ChapterNumber"
+	names.add_child(number)
+	var title := MissionUi.text(str(GameState.current_chapter().get("name", "")), 20, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+	title.name = "ChapterTitle"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(40, 0)
+	names.add_child(title)
+	var side := UiKit.vbox(4)
+	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(side)
+	var dots := UiKit.flow(2)
+	dots.alignment = FlowContainer.ALIGNMENT_END
+	dots.custom_minimum_size = Vector2(minf(ordered.size() * 12.0, 96.0), 0)
+	side.add_child(dots)
+	for i in ordered.size():
+		var id := ordered[i]
+		var is_done := i < done
 		var is_now := id == current
-		if is_now: now = i + 1
 		var dot := PanelContainer.new()
 		dot.name = "ChapterStep_" + id
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.custom_minimum_size = Vector2(edge, edge)
-		var style := UiKit.surface(Palette.GO if done else (Palette.HONEY if is_now else Palette.WOOD_INSET), int(edge / 2.0))
+		dot.custom_minimum_size = Vector2(10, 10)
+		var style := UiKit.surface(Palette.GO if is_done else (Palette.HONEY if is_now else Palette.WOOD_INSET), 5)
 		style.border_color = Palette.WOOD_INK
 		style.set_border_width_all(2 if is_now else 1)
 		dot.add_theme_stylebox_override("panel", style)
-		dot.modulate = Color(1, 1, 1, 1.0 if (done or is_now) else 0.55)
-		if done and edge >= 16.0:
-			var mark := UiKit.ctl("check", int(edge - 8.0), Palette.WOOD_CREAM)
-			mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			dot.add_child(mark)
-		row.add_child(dot)
-	var caption := MissionUi.text("Passo %d de %d" % [maxi(now, 1), ids.size()], 14, Palette.WOOD_CREAM, 3)
+		dot.modulate = Color(1, 1, 1, 1.0 if (is_done or is_now) else 0.6)
+		dots.add_child(dot)
+	var caption := MissionUi.text("%d/%d" % [mini(done + 1, maxi(1, ids.size())), ids.size()], 15, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_RIGHT)
 	caption.name = "ChapterStepCaption"
-	holder.add_child(caption)
-	return holder
+	side.add_child(caption)
+	return header
 
 
 ## História toda concluída: o cartão diz onde estamos; só o Álbum é botão, a história completa é um link.
@@ -464,70 +475,49 @@ func _story_done(card: VBoxContainer) -> void:
 	card.add_child(full)
 
 
-## Cartão do topo: retrato 84×84, e à direita (mesma borda) título, fala (até 2 linhas) e a barra do capítulo.
+## Cartão de quem pede: retrato 64 à esquerda; à direita o nome do personagem (pequeno, laranja) com o "?" e a fala
+## INTEIRA, quantas linhas precisar. O progresso da missão mora nos passos, não aqui.
 func _story_hero(id: String) -> Control:
 	var quest: Dictionary = Database.quests[id]
-	var hero := MissionUi.card("hero", Vector4i(8, 8, 8, 8), "StoryHero", 12)
-	var row := UiKit.hbox(8)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var hero := MissionUi.card("card", Vector4i(12, 8, 12, 8), "StoryHero")
+	var row := UiKit.hbox(10)
 	MissionUi.body(hero).add_child(row)
-	row.add_child(MissionUi.portrait(ProgressionUi.npc_portrait(str(quest.get("npc", ""))), 84.0))
-	var info := UiKit.vbox(4)
+	var picture := MissionUi.portrait(ProgressionUi.npc_portrait(str(quest.get("npc", ""))), 64.0)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(picture)
+	var info := UiKit.vbox(2)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(info)
-	var title_row := UiKit.hbox(0)
-	title_row.add_child(MissionUi.title_tag(str(quest.name)))
-	var room := Control.new()
-	room.custom_minimum_size = Vector2(32, 0)
-	title_row.add_child(room)
-	info.add_child(title_row)
-	var speech := UiKit.label(str(quest.get("dialogue", "")), &"SmallLabel", Palette.WOOD_INK)
+	var head := UiKit.hbox(4)
+	info.add_child(head)
+	var who := MissionUi.text(str(Database.npcs.get(str(quest.get("npc", "")), {}).get("name", "")), 14, Palette.HONEY_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+	who.name = "StoryWho"
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(who)
+	var help := MissionUi.help_button(TaskHelp.open.bind("quest", id))
+	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(help)
+	var speech := MissionUi.text(str(quest.get("dialogue", "")), 15, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
 	speech.name = "StorySpeech"
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	speech.max_lines_visible = 2
-	speech.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	speech.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	speech.custom_minimum_size = Vector2(40, 0)
 	speech.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	MissionUi.tap_full_text(speech)
 	info.add_child(speech)
-	# Barra = progresso desta missão: cada passo pesa igual e conta a parte já feita (ex.: 3 de 5 cenouras).
-	var goals: Array = quest.get("goals", [])
-	var share := 0.0
-	var met := 0
-	var value := 0
-	var target := 1
-	for goal: Dictionary in goals:
-		target = maxi(1, int(goal.get("target", 1)))
-		value = mini(GameState.goal_value(goal), target)
-		share += float(value) / target
-		if value >= target: met += 1
-	var claimed := GameState.progress.claimed_quests.has(id)
-	var fraction := 1.0 if claimed or goals.is_empty() else share / goals.size()
-	var caption := "%d/%d" % [value, target] if goals.size() == 1 else "%d/%d" % [met, goals.size()]
-	var bar := MissionUi.bar(fraction, caption)
-	bar.name = "StoryBar"
-	info.add_child(bar)
-	var overlay := Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero.add_child(overlay)
-	var help := MissionUi.help_button(TaskHelp.open.bind("quest", id))
-	overlay.add_child(help)
-	help.anchor_left = 1.0
-	help.anchor_right = 1.0
-	help.offset_left = -40.0
-	help.offset_right = -4.0
-	help.offset_top = 2.0
-	help.offset_bottom = 38.0
 	if GameState.quest_error(id) == "":
+		var overlay := Control.new()
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero.add_child(overlay)
 		var dot := UiKit.ready_dot()
 		overlay.add_child(dot)
 		dot.position = Vector2(3, 3)
 	return hero
 
 
-## "Recompensas" (pílula centralizada) e o cartão de 88 px: prêmios à esquerda, coluna de 104 px à direita
-## (pílula x/y e o botão), na mesma borda direita dos botões Ir.
-func _story_rewards(card: VBoxContainer, id: String) -> void:
+## Linha de ações do cartão da tarefa: prêmios (chips bege com ícone + "+N") à esquerda e UM botão à direita —
+## Pegar (ou Resgatado/Liberar espaço) quando a missão está pronta ou paga; senão Ir, que vai ao primeiro passo pendente.
+func _story_rewards(host: Control, id: String) -> void:
 	var quest: Dictionary = Database.quests[id]
 	var gains: Dictionary = quest.rewards
 	var entries: Array[Dictionary] = []
@@ -538,42 +528,60 @@ func _story_rewards(card: VBoxContainer, id: String) -> void:
 	for collection: String in gains.get("collections", []):
 		if not GameState.progress.collection.has(collection):
 			entries.append({"icon": UiKit.ui_icon("item_accessory_set"), "amount": "+1", "name": "Prize_" + collection})
-	# Sem prêmio não há seção: o Pegar fica logo abaixo da barra de progresso do cartão do topo.
-	if entries.is_empty():
-		var bare := UiKit.vbox(4)
-		bare.name = "StoryClaimBare"
-		bare.alignment = BoxContainer.ALIGNMENT_CENTER
-		card.add_child(bare)
-		_story_claim(bare, id, func() -> Vector2: return bare.get_global_rect().get_center(), true)
-		return
-	card.add_child(MissionUi.tag("Recompensas", "StoryRewardsTag"))
-	var rewards := MissionUi.card("card", Vector4i(12, 0, 12, 0), "StoryRewards", 10, 88.0)
-	card.add_child(rewards)
 	var row := UiKit.hbox(8)
-	MissionUi.body(rewards).add_child(row)
-	var prizes := UiKit.hbox(8)
+	row.name = "StoryRewards" if not entries.is_empty() else "StoryClaimBare"
+	host.add_child(row)
+	var prizes := UiKit.flow(6)
 	prizes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prizes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(prizes)
-	# 56×56; com três prêmios eles encolhem para caber ao lado da coluna de 104 px.
-	var room := (_screen_width() - 2.0 * STORY_EDGE) - 24.0 - MissionUi.BUTTON.x - 8.0
-	var edge := minf(56.0, floorf((room - 8.0 * (entries.size() - 1)) / maxf(1.0, entries.size())))
 	for entry: Dictionary in entries:
-		prizes.add_child(MissionUi.tile(entry.icon, entry.amount, entry.name, Vector2(edge, edge)))
-	var met := 0
-	for goal: Dictionary in quest.goals:
-		if GameState.goal_value(goal) >= int(goal.get("target", 1)): met += 1
+		prizes.add_child(_prize_chip(entry.icon, entry.amount, entry.name))
 	var column := UiKit.vbox(4)
-	column.custom_minimum_size = Vector2(MissionUi.BUTTON.x, 0)
 	column.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	column.add_child(MissionUi.pill("green" if met == quest.goals.size() else "brown", "%d/%d" % [met, quest.goals.size()], "StoryGoalsPill"))
 	row.add_child(column)
-	_story_claim(column, id, func() -> Vector2: return rewards.get_global_rect().get_center(), false)
+	var claimed := GameState.progress.claimed_quests.has(id)
+	if claimed or GameState.quest_error(id) == "" or not GameState.quest_reward_shortage(id).is_empty():
+		_story_claim(column, id, func() -> Vector2: return row.get_global_rect().get_center())
+		return
+	var first: Dictionary = {}
+	for goal: Dictionary in quest.goals:
+		if GameState.goal_value(goal) < int(goal.get("target", 1)):
+			first = goal
+			break
+	var target_place := Places.quest_target(id, first) if not first.is_empty() else {}
+	var go := MissionUi.button("go", "Ir" if not target_place.is_empty() else "Como fazer", func() -> void:
+		if target_place.is_empty(): TaskHelp.open("quest", id)
+		else: Places.go(target_place), MissionUi.BUTTON.x, 16 if not target_place.is_empty() else 12)
+	go.name = "QuestGo_" + id
+	column.add_child(go)
+
+
+## Chip de prêmio: pílula bege com o ícone e "+N" legíveis.
+func _prize_chip(icon: Texture2D, amount: String, node_name: String) -> Control:
+	var chip := PanelContainer.new()
+	chip.name = node_name
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiKit.surface(Palette.WOOD_INSET, 12)
+	style.content_margin_left = 8
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", style)
+	var inner := UiKit.hbox(6)
+	chip.add_child(inner)
+	var picture := UiKit.icon(icon, 28)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inner.add_child(picture)
+	var label := MissionUi.text(amount, 16, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+	label.name = "Amount"
+	inner.add_child(label)
+	return chip
 
 
 ## Botão Pegar (e "Liberar espaço" se o depósito estiver cheio) dentro de `into`.
-func _story_claim(into: Container, id: String, origin: Callable, centered: bool) -> void:
+func _story_claim(into: Container, id: String, origin: Callable) -> void:
 	var claimed := GameState.progress.claimed_quests.has(id)
 	var ready := GameState.quest_error(id) == ""
 	var claim := MissionUi.button("go", "Resgatado" if claimed else "Pegar", func() -> void: ProgressionUi.claim_quest_fx(id, origin.call()))
@@ -582,7 +590,6 @@ func _story_claim(into: Container, id: String, origin: Callable, centered: bool)
 	if claim.disabled:
 		claim.get_node("Frame").modulate = Color(0.48, 0.48, 0.48, 0.65)
 		claim.add_theme_color_override("font_disabled_color", Palette.WOOD_CREAM.darkened(0.28))
-	if centered: claim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	into.add_child(claim)
 	# Objetivos cumpridos com depósito cheio: mantém o caminho para liberar espaço.
 	var shortage := GameState.quest_reward_shortage(id)
@@ -590,72 +597,85 @@ func _story_claim(into: Container, id: String, origin: Callable, centered: bool)
 		var depot := str(shortage.depot)
 		var space := MissionUi.button("go", "Liberar espaço", func() -> void: Places.go({"storage": depot}), MissionUi.BUTTON.x, 12)
 		space.name = "QuestSpace_" + id
-		if centered: space.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		into.add_child(space)
 
 
-## "Passos": título centralizado e um cartão por objetivo. Linha 1: instrução + pílula n/m; linha 2: ícone 48×48
-## e o botão Ir 104×44 (ou o ✓ no lugar dele).
+## Cartão da tarefa (um por passo, por fazer primeiro): ícone 40 + texto inteiro; embaixo a barra fina com "n/m" (ou ✓).
+## Passo pendente que não é o primeiro leva um Ir próprio (`GoalGo_<i>`, cada passo tem o seu destino). Prêmios e o
+## botão grande ficam numa linha só: dentro do cartão se a missão tem um passo, num cartão próprio se tem vários.
 func _story_steps(card: VBoxContainer, id: String) -> void:
 	var quest: Dictionary = Database.quests[id]
-	card.add_child(MissionUi.heading("Passos", "StoryStepsTitle"))
 	var first_open := -1
-	# Passos por fazer primeiro, concluídos embaixo (o nome do nó mantém o índice original do objetivo).
 	var order: Array[int] = []
 	var finished: Array[int] = []
 	for i in quest.goals.size():
 		var check_goal: Dictionary = quest.goals[i]
 		if GameState.goal_value(check_goal) >= int(check_goal.get("target", 1)): finished.append(i)
 		else: order.append(i)
+	if not order.is_empty(): first_open = order[0]
 	order.append_array(finished)
+	var last_body: VBoxContainer = null
 	for i: int in order:
 		var goal: Dictionary = quest.goals[i]
 		var target := int(goal.get("target", 1))
 		var value := mini(GameState.goal_value(goal), target)
 		var complete := value >= target
-		if not complete and first_open < 0: first_open = i
-		var step := MissionUi.card("card", Vector4i(12, 12, 12, 12), "StoryGoal_%d" % i)
+		var step := MissionUi.card("card", Vector4i(12, 10, 12, 10), "StoryGoal_%d" % i)
 		if complete:
 			step.get_node("Art/Frame").self_modulate = Color(0.90, 1.0, 0.90)
-		var lines := UiKit.vbox(8)
+		var lines := UiKit.vbox(6)
 		MissionUi.body(step).add_child(lines)
-		var top := UiKit.hbox(8)
+		last_body = lines
+		var top := UiKit.hbox(10)
 		lines.add_child(top)
-		var words := MissionUi.text(str(goal.get("label", "")), 13, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
+		if str(goal.get("type", "")) == "growth":
+			var holder := MissionUi.tile(null, "", "", Vector2(40, 40))
+			(holder.get_child(1) as CenterContainer).add_child(ProgressionUi._growth_silhouette(goal, value, 30))
+			top.add_child(holder)
+		else:
+			top.add_child(MissionUi.tile(ProgressionUi.goal_icon(goal), "", "", Vector2(40, 40)))
+		var words := MissionUi.text(str(goal.get("label", "")), 16, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_LEFT)
 		words.name = "StepText"
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		words.max_lines_visible = 2
-		words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.custom_minimum_size = Vector2(40, 0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(words)
-		var count := MissionUi.pill("green" if complete else "brown", "%d/%d" % [value, target], "StepPill_%d" % i)
-		count.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		top.add_child(count)
-		var bottom := UiKit.hbox(8)
-		lines.add_child(bottom)
-		if str(goal.get("type", "")) == "growth":
-			var holder := MissionUi.tile(null)
-			(holder.get_child(1) as CenterContainer).add_child(ProgressionUi._growth_silhouette(goal, value, 32))
-			bottom.add_child(holder)
-		else:
-			bottom.add_child(MissionUi.tile(ProgressionUi.goal_icon(goal)))
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bottom.add_child(spacer)
+		var meter := UiKit.hbox(8)
+		lines.add_child(meter)
+		var bar := MissionUi.bar(float(value) / maxf(1.0, target), "", 14.0)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		meter.add_child(bar)
 		if complete:
-			var done_box := MissionUi.done_status()
+			var done_box := Control.new()
 			done_box.name = "StepDone_%d" % i
-			bottom.add_child(done_box)
+			done_box.custom_minimum_size = Vector2(36, 24)
+			done_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var mark := UiKit.ctl("check", 20, Palette.GO)
+			done_box.add_child(mark)
+			mark.position = Vector2(16, 2)
+			meter.add_child(done_box)
 		else:
-			# Cada passo usa seu próprio destino, inclusive nas missões de Pessoas.
-			var target_place := Places.quest_target(id, goal)
-			var go := MissionUi.button("go", "Ir" if not target_place.is_empty() else "Como fazer", func() -> void:
-				if target_place.is_empty(): TaskHelp.open("quest", id)
-				else: Places.go(target_place), MissionUi.BUTTON.x, 16 if not target_place.is_empty() else 12)
-			go.name = ("QuestGo_" + id) if i == first_open else "GoalGo_%d" % i
-			bottom.add_child(go)
+			var count := MissionUi.text("%d/%d" % [value, target], 15, Palette.WOOD_INK, 0, HORIZONTAL_ALIGNMENT_RIGHT)
+			count.name = "StepPill_%d" % i
+			count.custom_minimum_size = Vector2(36, 24)
+			meter.add_child(count)
+			if i != first_open:
+				# Este passo tem destino próprio; o Ir grande da linha de ações leva ao primeiro pendente.
+				var target_place := Places.quest_target(id, goal)
+				var go := MissionUi.button("go", "Ir" if not target_place.is_empty() else "Como fazer", func() -> void:
+					if target_place.is_empty(): TaskHelp.open("quest", id)
+					else: Places.go(target_place), MissionUi.BUTTON.x, 16 if not target_place.is_empty() else 12)
+				go.name = "GoalGo_%d" % i
+				go.size_flags_horizontal = Control.SIZE_SHRINK_END
+				lines.add_child(go)
 		card.add_child(step)
+	if order.size() == 1 and last_body != null:
+		_story_rewards(last_body, id)
+	else:
+		var actions := MissionUi.card("card", Vector4i(12, 10, 12, 10), "StoryActions")
+		card.add_child(actions)
+		_story_rewards(MissionUi.body(actions), id)
 
 
 ## Detalhe aberto dentro da linha da pessoa, com as peças da Principal em tamanho compacto: um passo por linha

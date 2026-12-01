@@ -188,10 +188,15 @@ func _ui_check() -> void:
 	var card: Control = main.find_child("StoryCard", true, false)
 	check(card != null and card.size.y < 570, "Cartão da história deve caber na tela")
 	check(main.find_child("GroupTabs", true, false).is_visible_in_tree() and main.find_child("NotebookTab_story", true, false) != null and main.find_child("NotebookTab_characters", true, false) != null and main.find_child("NotebookTab_timed", true, false) != null, "início: História, Pessoas e Diárias na primeira semana")
-	check(card.find_child("StoryHero", true, false) != null and card.find_child("StoryRewards", true, false) == null and card.find_child("StoryGoal_0", true, false) != null, "história: cartão do topo, recompensas e passos")
+	check(card.find_child("StoryHero", true, false) != null and (card.find_child("StoryRewards", true, false) != null or card.find_child("StoryClaimBare", true, false) != null) and card.find_child("StoryGoal_0", true, false) != null, "história: cartão do topo, passos e linha de prêmio/ação")
 	check(card.find_child("ChapterSteps", true, false) == null, "lista antiga de passos do capítulo saiu")
-	var chapter_bar := card.find_child("BarText", true, false) as Label
-	check(chapter_bar != null and chapter_bar.text == "0/1", "barra do cartão mostra o progresso da missão atual")
+	var step_count := card.find_child("StepPill_0", true, false) as Label
+	check(step_count != null and step_count.text == "0/1" and card.find_child("StoryBar", true, false) != null, "o passo mostra a barra fina e o n/m da missão atual")
+	check(card.find_child("ChapterNumber", true, false) != null and card.find_child("ChapterStepCaption", true, false) != null and card.find_child("StoryWho", true, false) != null, "cabeçalho do capítulo e nome de quem pede")
+	var speech := card.find_child("StorySpeech", true, false) as Label
+	check(speech != null and speech.max_lines_visible <= 0 and speech.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "a fala não é cortada")
+	var step_text := card.find_child("StepText", true, false) as Label
+	check(step_text != null and step_text.max_lines_visible <= 0 and step_text.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "o texto do passo não é cortado")
 	check(main.find_child("MissionFrame", true, false).visible, "moldura de madeira na História")
 	check(card.find_child("QuestGo_welcome", true, false) != null and card.find_child("ClaimQuest_welcome", true, false) == null, "missão em andamento: Ir antes do prêmio")
 	var step: Control = main.find_child("NextStep", true, false)
@@ -214,8 +219,8 @@ func _ui_check() -> void:
 	await process_frame
 	await process_frame
 	var done := main.find_child("StepDone_0", true, false) as Control
-	check(done != null and not done is Button and done.size == Vector2(104, 44) and done.mouse_filter == Control.MOUSE_FILTER_IGNORE and done.focus_mode == Control.FOCUS_NONE, "passo feito: status no espaço 104×44 sem toque ou foco")
-	check(done != null and done.find_child("DoneText", true, false).text == "Concluído" and not done.has_node("Frame") and done.find_children("*", "Button", true, false).is_empty(), "passo feito: Concluído plano sem botão")
+	check(done != null and not done is Button and done.mouse_filter == Control.MOUSE_FILTER_IGNORE and done.focus_mode == Control.FOCUS_NONE, "passo feito: ✓ sem toque ou foco")
+	check(done != null and not done.has_node("Frame") and done.find_children("*", "Button", true, false).is_empty(), "passo feito: ✓ plano sem botão")
 	check(main.find_child("StoryGoal_0", true, false).get_node("Art/Frame").self_modulate == Color(0.90, 1.0, 0.90), "cartão feito com tom verde")
 	state.get("progress").stats["arrival_box"] = 0
 	root.get_node("Events").emit_signal("state_changed")
