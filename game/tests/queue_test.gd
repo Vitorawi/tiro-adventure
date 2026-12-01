@@ -71,7 +71,7 @@ func _fresh() -> void:
 	for quest_id: String in db.get("quests"):
 		if str(db.get("quests")[quest_id].get("kind", "")) == "main":
 			_p().claimed_quests[quest_id] = true
-	_p().claimed_quests["bloblo_potato"] = true
+	_p().claimed_quests["bloblo_more_crops"] = true
 
 
 func _run() -> void:
@@ -114,7 +114,7 @@ func _data() -> void:
 	check(int(state.call("station_slots", "stove")) == 3 and int(state.call("station_slots", "blender")) == 2, "fogão 3 e liquidificador 2 vagas com as ampliações")
 	_p().owned.erase("blender_queue")
 	check(int(state.call("station_slots", "blender")) == 1, "liquidificador começa com 1")
-	check(int(state.call("station_slots", "chicken_coop")) == 1 and int(state.call("station_slots", "mill")) == 2, "criações e moinho não mudaram")
+	check(int(state.call("station_slots", "chicken_coop")) == 0 and int(state.call("station_slots", "mill")) == 2, "criações (vazias, um espaço por animal) e moinho não mudaram")
 
 
 # --- N = 1, máximo, máximo+1, falta de ingrediente --------------------------------------------------
@@ -277,7 +277,7 @@ func _animals() -> void:
 	_advance(1000.0)
 	var got: Dictionary = state.call("collect", "chicken_coop")
 	check(int(got.get("egg", 0)) == 2, "galinha comprada durante o lote não entra nele")
-	check(int(state.call("recipe_quantity", "eggs")) == 4, "o próximo lote já conta 2 galinhas")
+	check(int(state.call("recipe_quantity", "eggs")) == 2, "o rendimento é por animal (2 ovos cada)")
 	state.get("animals").erase("chicken_brown")
 
 

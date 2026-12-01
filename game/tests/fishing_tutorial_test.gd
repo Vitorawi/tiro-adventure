@@ -125,12 +125,11 @@ func _run() -> void:
 # 0 — as cinco missões e as falas existem nos dados, com as ordens combinadas.
 func _test_content() -> void:
 	var quests: Dictionary = root.get_node("Database").get("quests")
-	for id: String in ["week_bridge", "week_fish", "bloblo_rod", "bloblo_first_fish", "bloblo_three_fish", "bloblo_worms"]:
+	for id: String in ["week_bridge", "week_fish", "bloblo_three_fish"]:
 		check(quests.has(id), "0: missão %s" % id)
-	check(int(quests.bloblo_rod.order) == 73 and int(quests.bloblo_first_fish.order) == 74 and int(quests.bloblo_three_fish.order) == 76 and int(quests.bloblo_worms.order) == 78, "0: ordens 73/74/76/78 (a pesca da vovó vem depois da história)")
-	check(quests.bloblo_rod.requirements.quests == ["week_fish"] and bool(quests.bloblo_rod.get("auto_claim", false)), "0: a vara da vovó espera o primeiro peixe da história e se entrega sozinha")
+	check(not quests.has("bloblo_rod") and not quests.has("bloblo_first_fish") and not quests.has("bloblo_worms"), "0: a vara, a primeira fisgada e as minhocas saíram da linha da vovó (a vara chega com o capítulo 6)")
+	check(int(quests.bloblo_three_fish.order) > int(quests.bloblo_eggs.order) and quests.bloblo_three_fish.requirements.chapter == 6, "0: os três peixes da vovó esperam o capítulo 6")
 	check(int(quests.week_fish.chapter) == 6 and str(quests.week_fish.goals[0].key) == "fish", "0: a História do capítulo 6 conta a pescaria")
-	check((quests.bloblo_rod.rewards.rods as Array).has("bamboo_rod") and int(quests.bloblo_rod.rewards.items.bait_worm) == 5, "0: a vara dá bambu e 5 minhocas")
 	var lines: Dictionary = root.get_node("Database").get("npcs").bloblo.lines
 	for key: String in ["lake", "bait", "force", "wait", "bite", "see", "hold", "release", "play", "almost", "result", "outro"]:
 		check(str(lines.tutorial.get(key, "")) != "", "0: fala do passo %s" % key)
@@ -402,7 +401,6 @@ func _dev_finish_three_fish() -> void:
 
 # 8 — minhocas: o Ir abre a banca na aba Comprar com o pacote escolhido; comprar conclui.
 func _test_worms() -> void:
-	check(state.get("progress").call("active_steps").values().has("bloblo_worms"), "8: minhocas ativa")
 	var places: Script = load("res://scripts/ui/places.gd")
 	var target: Dictionary = places.call("goal_target", {"type": "stat", "key": "bought:bait_worm"})
 	check(str(target.get("place", "")) == "shop:worm_pack", "8: o Ir leva ao pacote de minhocas (%s)" % str(target))
@@ -419,9 +417,7 @@ func _test_worms() -> void:
 		check(bool(seen.back().buy), "8: botão Comprar")
 	events.sheet_close_requested.emit()
 	await _frames(3)
-	check(str(state.call("quest_error", "bloblo_worms")) != "", "8: antes de comprar não está pronta")
 	check(str(state.call("buy_shop_item", "worm_pack", 1)) == "", "8: comprou")
-	check(str(state.call("quest_error", "bloblo_worms")) == "", "8: comprar conclui o objetivo")
 
 
 # 9 — dicas de primeira vez: uma vez cada.

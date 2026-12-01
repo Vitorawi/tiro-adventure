@@ -21,7 +21,7 @@ func _run() -> void:
 	state.call("reset")
 	check(state.get("finds").worlds.has("farm"), "faro do Sítio agendado desde a chegada")
 	state.get("progress").claimed_quests["bloblo_meet"] = true
-	state.get("progress").claimed_quests["first_harvest"] = true
+	state.get("progress").claimed_quests["bloblo_more_crops"] = true
 	state.get("progress").claimed_quests["bloblo_sell_surplus"] = true
 	state.call("_changed")
 	check(state.get("finds").worlds.farm.pending == 0, "primeiro espera vinte segundos")
@@ -30,7 +30,7 @@ func _run() -> void:
 	var reward: Dictionary = state.call("dig", "farm")
 	check(reward.label == "Mudas de morango", "primeiro são mudas")
 	check(state.get("progress").unlocks.has("crop:strawberry"), "desbloqueia morango")
-	check(state.call("quest_error", "bloblo_dig") == "", "missão pronta")
+	check(int(state.get("progress").stat("find")) == 1, "o montinho conta para o pedido da vovó (são dois)")
 	state.call("dev_advance_time", 7200.0)
 	check(state.get("finds").worlds.farm.pending == 1, "duas horas dão só um montinho")
 	reward = state.call("dig", "farm")
@@ -72,7 +72,7 @@ func _run() -> void:
 
 func _map_checks() -> void:
 	state.call("reset")
-	state.get("progress").claimed_quests["first_harvest"] = true
+	state.get("progress").claimed_quests["bloblo_more_crops"] = true
 	state.get("progress").claimed_quests["bloblo_sell_surplus"] = true
 	state.get("progress").claimed_quests["bloblo_dig"] = true
 	state.get("progress").seen["intro"] = true

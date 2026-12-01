@@ -170,6 +170,8 @@ func test_secrets() -> void:
 	day(6)
 	state.call("dev_give_rod", "bamboo_rod")
 	state.call("_grant_upgrade", "chicken_coop")
+	state.call("dev_add_coins", 100)
+	check(state.call("buy_animal", "chicken_white") == "", "primeira galinha (o galinheiro nasce vazio)")
 	check(state.call("recipe_secret", "curau_do_tiro").state == "desconhecida", "segredo inicial")
 	state.call("talk_to", "bloblo")
 	check(state.call("recipe_secret", "curau_do_tiro").state == "pista", "vovó dá pista")
@@ -192,9 +194,14 @@ func test_secrets() -> void:
 		day(number)
 		for order: String in state.call("cart_order_ids"):
 			var def: Dictionary = database.get("progression").cart_catalog[order]
-			for item: String in def.inputs:
-				inventory.call("add", item, int(def.inputs[item]))
-			check(state.call("fulfill_order", order) == "", "página na terceira entrega")
+			var rules: Object = load("res://scripts/state/dish_rules.gd")
+			for line: Dictionary in def.dishes:
+				for combo: Dictionary in rules.call("combinations", 11):
+					var item: String = rules.call("make_id", str(combo.type), combo.ingredients, 1)
+					if int(state.call("cart_line_stars", line, item)) > 0:
+						inventory.call("add", item, int(line.count))
+						break
+			check(state.call("fulfill_order", order) == "", "página na terceira entrega: " + str(state.call("order_error", order)))
 	check(finds_seen == 12, "12 cartões, um por pedaço garantido")
 	for id: String in secrets:
 		var secret: Dictionary = state.call("recipe_secret", id)

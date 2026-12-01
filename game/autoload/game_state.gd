@@ -248,6 +248,22 @@ func _golden_worm_context() -> bool:
 	return not config.is_empty() and secret_open() and secret_bonus_total() < int(config.max_extra)
 
 
+## Linha extra sob um objetivo de missão (só leitura). Hoje: o andamento da minhoca gorda.
+func goal_note(goal: Dictionary) -> String:
+	var config := secret_config()
+	if config.is_empty() or str(goal.get("key", "")) != "find_item:%s" % str(config.bait):
+		return ""
+	if goal_value(goal) >= int(goal.get("target", 1)) or not _golden_worm_context():
+		return ""
+	var text := "Montinhos cavados: %d/%d" % [mini(int(week.worm_digs), int(config.worm_pity)), int(config.worm_pity)]
+	var farm: Dictionary = finds.worlds.get("farm", {})
+	if int(farm.get("pending", 0)) > 0:
+		return text + " · tem um no Sítio!"
+	if farm.has("next_at"):
+		return text + " · próximo em " + TimeText.short(maxi(1, int(float(farm.next_at) - now())))
+	return text
+
+
 func _golden_worm_due(entry: Dictionary) -> bool:
 	if not _golden_worm_context() or inventory.count(str(secret_config().bait)) > 0:
 		return false
@@ -2326,6 +2342,8 @@ func collect(station_id: String) -> Dictionary:
 		if dish.get("type") == "sopinha":
 			_count("week_soup", qty)
 		_count("production_jobs")  # um lote = 1, mesmo que saiam 2 ou 3 unidades
+		if int(job.get("dish", {}).get("stars", 1)) >= 2:
+			_count("dish_stars:2")  # lote com 2+ estrelas recolhido (pedido "Capricha no tempero" da vovó)
 		_count_station_job(station_id, recipe_id)
 		_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
 		received[output] = int(received.get(output, 0)) + qty
@@ -3667,18 +3685,178 @@ func cart_day() -> int:
 	return maxi(week_day_number(), week.high_day)
 
 
+## Pedidos de hoje da carroça: 2 comuns + 1 especial (nessa ordem), sorteados pelo dia da carroça e pela semente
+## do Tiro entre os modelos cujos requisitos já valem, sem repetir. Faltando modelo elegível, devolve menos.
 func cart_order_ids() -> Array[String]:
 	var ids: Array[String] = []
-	if shop_error("week_cart") == "":
-		var rotation: Array = Database.progression.cart_orders
-		var first_day := int(Database.progression.get("cart_rotation_day", 5))  # só a fase da rotação; a carroça abre pelo capítulo
-		var index := posmod(cart_day() - week.started_day + 1 - first_day, rotation.size())
-		ids.assign(rotation[index])
+	if shop_error("week_cart") != "":
+		return ids
+	var commons: Array[String] = []
+	var specials: Array[String] = []
+	for id: String in Database.progression.cart_catalog:
+		var def: Dictionary = Database.progression.cart_catalog[id]
+		if requirement_error(def.get("requirements", {})) != "":
+			continue
+		if bool(def.get("special", false)):
+			specials.append(id)
+		else:
+			commons.append(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("cart:%d:%d" % [cart_day(), growth.taste_seed])
+	for list: Array[String] in [commons, specials]:
+		for i in range(list.size() - 1, 0, -1):  # Fisher-Yates com o gerador do dia
+			var j := rng.randi_range(0, i)
+			var swap := list[i]
+			list[i] = list[j]
+			list[j] = swap
+	ids.append_array(commons.slice(0, 2))
+	ids.append_array(specials.slice(0, 1))
 	return ids
 
 
 func cart_order_delivered(id: String) -> bool:
 	return int(week.cart_deliveries.get(id, -1)) == cart_day()
+
+
+## Estrelas (1–3) com que o item atende a linha `{type?, with?, count}` de um pedido da carroça; 0 = não atende.
+## Vale prato do motor e receita fixa do mesmo tipo (mesma leitura do Para crescer: `dish_of_item` + `_dish_in_group`);
+## Gororoba e ração não são prato. Receita fixa conta 1 estrela.
+func cart_line_stars(line: Dictionary, item_id: String) -> int:
+	var dish := dish_of_item(item_id)
+	if dish.is_empty():
+		return 0
+	var type_id := str(line.get("type", ""))
+	if type_id != "" and str(dish.type) != type_id:
+		return 0
+	var key := str(line.get("with", ""))
+	if key != "":
+		var group := {"ingredient": key} if not DishRules.ingredient(key).is_empty() else {"category": key}
+		if not _dish_in_group(dish.ingredients, group):
+			return 0
+	if item_id.begins_with(DishRules.PREFIX):
+		return int(DishRules.parse(item_id).get("stars", 1))
+	return 1
+
+
+## Quanto o pedido paga com `stars` (uma por prato entregue): moedas × média dos bônus de estrela.
+func cart_payout(def: Dictionary, stars: Array) -> int:
+	var base := int(def.get("coins", 0))
+	if stars.is_empty():
+		return base
+	var bonus: Dictionary = Database.progression.get("cart_star_bonus", {})
+	var sum := 0.0
+	for count: Variant in stars:
+		sum += float(bonus.get(str(clampi(int(count), 1, 3)), 1.0))
+	return roundi(float(base) * sum / float(stars.size()))
+
+
+## Quais pratos do estoque pagam o pedido: cada linha pega os de MAIS estrelas que servem, sem usar o mesmo prato
+## duas vezes (a linha mais restrita escolhe primeiro). Consulta pura.
+## {complete, picks: {item: qtd}, stars: [estrelas por prato], have: [por linha], payout}.
+func _cart_plan(def: Dictionary) -> Dictionary:
+	var lines: Array = def.get("dishes", [])
+	var left := {}
+	for item_id: String in inventory.counts:
+		if inventory.count(item_id) > 0 and not dish_of_item(item_id).is_empty():
+			left[item_id] = inventory.count(item_id)
+	var candidates: Array = []
+	for line: Dictionary in lines:
+		var options: Array[Dictionary] = []
+		for item_id: String in left:
+			var stars := cart_line_stars(line, item_id)
+			if stars > 0:
+				options.append({"item": item_id, "stars": stars})
+		options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.stars) > int(b.stars) or (int(a.stars) == int(b.stars) and str(a.item) < str(b.item)))
+		candidates.append(options)
+	var order: Array[int] = []
+	for i in lines.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return candidates[a].size() < candidates[b].size())
+	var picks := {}
+	var stars_list: Array[int] = []
+	var have: Array[int] = []
+	have.resize(lines.size())
+	for i in order:
+		var need := int(lines[i].get("count", 1))
+		var got := 0
+		for option: Dictionary in candidates[i]:
+			var take := mini(need - got, int(left.get(str(option.item), 0)))
+			for n in take:
+				stars_list.append(int(option.stars))
+			if take > 0:
+				left[str(option.item)] = int(left[str(option.item)]) - take
+				picks[str(option.item)] = int(picks.get(str(option.item), 0)) + take
+				got += take
+			if got >= need:
+				break
+		have[i] = got
+	var complete := true
+	for i in lines.size():
+		if have[i] < int(lines[i].get("count", 1)):
+			complete = false
+	return {"complete": complete, "picks": picks, "stars": stars_list, "have": have, "payout": cart_payout(def, stars_list)}
+
+
+const _CART_NUMBERS := {
+	"m": ["um", "dois", "três", "quatro"],
+	"f": ["uma", "duas", "três", "quatro"],
+}
+
+
+## "uma sopinha com ovo", "2 pratos com ovo": o que a linha pede, em palavras.
+func cart_line_label(line: Dictionary, count: int = -1) -> String:
+	var amount := int(line.get("count", 1)) if count < 0 else count
+	var type_id := str(line.get("type", ""))
+	var noun := "prato"
+	var feminine := false
+	if type_id != "":
+		noun = str(DishRules.type_def(type_id).get("name", type_id)).to_lower()
+		feminine = noun.ends_with("a")
+	var text := noun if amount == 1 else noun + "s"
+	var number := str(_CART_NUMBERS["f" if feminine else "m"][amount - 1]) if amount >= 1 and amount <= 4 else str(amount)
+	var key := str(line.get("with", ""))
+	if key != "":
+		var name := str(DishRules.ingredient(key).get("name", Database.dishes.get("categories", {}).get(key, key))).to_lower()
+		text += " com " + name
+	return "%s %s" % [number, text]
+
+
+## Tudo que a interface precisa de um pedido da carroça (consulta pura):
+## {name, special, coins_base, coins_now, stars, ready, lines: [{type, with, count, have, icon, with_icon, label}]}.
+func cart_order_view(id: String) -> Dictionary:
+	var def: Dictionary = Database.progression.cart_catalog.get(id, {})
+	if def.is_empty():
+		return {}
+	var plan := _cart_plan(def)
+	var lines: Array[Dictionary] = []
+	var source: Array = def.get("dishes", [])
+	for i in source.size():
+		var line: Dictionary = source[i]
+		var type_id := str(line.get("type", ""))
+		var key := str(line.get("with", ""))
+		var with_icon := ""
+		if key != "":
+			with_icon = DishRules.main_item(key) if not DishRules.ingredient(key).is_empty() else "apple"
+		lines.append({
+			"type": type_id, "with": key, "count": int(line.get("count", 1)), "have": int(plan.have[i]),
+			"icon": str(DishRules.type_def(type_id).get("icon_item", "")) if type_id != "" else with_icon,
+			"with_icon": with_icon,
+			"with_name": str(DishRules.ingredient(key).get("name", Database.dishes.get("categories", {}).get(key, key))) if key != "" else "",
+			"label": cart_line_label(line),
+		})
+	var total := 0.0
+	var mult := 0.0
+	var star_bonus: Dictionary = Database.progression.get("cart_star_bonus", {})
+	for count: Variant in plan.stars:
+		total += float(count)
+		mult += float(star_bonus.get(str(clampi(int(count), 1, 3)), 1.0))
+	mult = mult / float(plan.stars.size()) if not plan.stars.is_empty() else 1.0
+	return {
+		"mult": mult, "name": str(def.name), "special": bool(def.get("special", false)), "coins_base": int(def.coins),
+		"coins_now": int(plan.payout), "stars": total / float(plan.stars.size()) if not plan.stars.is_empty() else 0.0,
+		"ready": bool(plan.complete), "lines": lines,
+	}
 
 
 func cart_order_offer(id: String) -> Dictionary:
@@ -3705,15 +3883,23 @@ func order_error(id: String) -> String:
 	if Database.progression.cart_catalog.has(id):
 		if id not in cart_order_ids(): return "Esse pedido ficou para outro dia"
 		if cart_order_delivered(id): return "Já entregue"
-	else:
-		var wait := progress.cooldown_left("order:" + id, now())
-		if wait > 0:
-			return "Novo pedido em " + TimeText.short(wait)
+		var plan := _cart_plan(order)
+		if not bool(plan.complete):
+			var lines: Array = order.dishes
+			for i in lines.size():
+				var missing := int(lines[i].get("count", 1)) - int(plan.have[i])
+				if missing > 0:
+					return "Falta %s" % cart_line_label(lines[i], missing)
+		return ""
+	var wait := progress.cooldown_left("order:" + id, now())
+	if wait > 0:
+		return "Novo pedido em " + TimeText.short(wait)
 	if not inventory.has_all(order.inputs):
 		return _missing_text(order.inputs, "Faltam produtos")
 	return storage_error(order.get("rewards", {}).get("items", {}), order.inputs)
 
 
+## Entrega um pedido. Na carroça paga as moedas do modelo × média das estrelas dos pratos entregues (+ gorjeta do truque).
 func fulfill_order(id: String, offer: Dictionary = {}, expected_day: int = -1) -> String:
 	if expected_day >= 0 and expected_day != cart_day():
 		return "As encomendas de hoje mudaram"
@@ -3723,18 +3909,29 @@ func fulfill_order(id: String, offer: Dictionary = {}, expected_day: int = -1) -
 	var order := _order_def(id)
 	if Database.progression.cart_catalog.has(id):
 		# Confere o gesto antes de gravar o recibo. O pagamento e a baixa saem juntos.
+		var plan := _cart_plan(order)
 		var tip := 0
 		if not offer.is_empty() and offer == cart_order_offer(id):
 			tip = int(offer.tip)
 		_week_touch()
 		week.cart_deliveries[id] = cart_day()
-		coins += tip
+		inventory.remove_all(plan.picks)
+		coins += int(plan.payout) + tip
 		_count("cart_delivery")
+		if bool(order.get("special", false)):
+			_count("cart_special")
+			if not plan.stars.is_empty() and int(plan.stars.min()) >= 3:
+				_count("cart_special_3stars")  # especial entregue só com pratos de 3 estrelas
 		_recipe_source("cart")
 		if tip > 0:
 			_count("cart_tip")
-	else:
-		progress.cooldowns["order:" + id] = now() + float(order.get("cooldown", 0))
+		_count("trade")
+		_count("orders")
+		_count("order:" + id)
+		_album_event("customer_delivery")
+		_changed()
+		return ""
+	progress.cooldowns["order:" + id] = now() + float(order.get("cooldown", 0))
 	inventory.remove_all(order.inputs)
 	_count("trade")
 	_count("orders")

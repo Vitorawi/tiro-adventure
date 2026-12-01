@@ -133,7 +133,7 @@ func _test_first_water_hint() -> void:
 	main.call("_on_world_requested", "farm", "")
 	for i in 4: await process_frame
 	empty_plots()
-	state.get("progress").claimed_quests.erase("first_harvest")
+	state.get("progress").claimed_quests.erase("bloblo_more_crops")
 	state.get("progress").stats.water = 0
 	farm.call("clear_pointer")
 	check(farm.call("plant_plot", 0, "carrot") == "", "primeira plantação real")
@@ -153,7 +153,7 @@ func _test_first_water_hint() -> void:
 	check(not is_instance_valid(farm.get("_pointer")), "não repete orientação depois de aprender a regar")
 	empty_plots()
 	state.get("progress").stats.water = 0
-	state.get("progress").claimed_quests.first_harvest = true
+	state.get("progress").claimed_quests.bloblo_more_crops = true
 	farm.call("plant_plot", 0, "carrot")
 	for i in 4: await process_frame
 	check(not is_instance_valid(farm.get("_pointer")), "missão concluída também dispensa seta")

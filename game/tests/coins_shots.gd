@@ -59,7 +59,7 @@ func _run() -> void:
 	state.call("dev_jump_to_chapter", 11)
 	progress.owned["farm"] = true
 	progress.owned["stall"] = true
-	progress.claimed_quests["first_harvest"] = true
+	progress.claimed_quests["bloblo_more_crops"] = true
 	state.call("_mark_all_seen")
 	state.get("inventory").counts.clear()
 	state.get("inventory").add("treat_box", 3)

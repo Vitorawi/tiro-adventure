@@ -78,7 +78,7 @@ func _run() -> void:
 		database.get("worlds").park.places.erase("picnic")
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
-	for id in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order", "nina_pipoca"]:
+	for id in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order", "nina_pipoca"]:
 		state.get("progress").claimed_quests[id] = true
 	for id in ["stove", "workbench", "fridge", "atelier", "chest", "silo", "warehouse", "petshop", "sewing_table"]:
 		state.call("dev_grant_upgrade", id)

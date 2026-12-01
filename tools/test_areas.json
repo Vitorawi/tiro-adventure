@@ -78,6 +78,7 @@
     "trick_use_test",
     "play_week_test",
     "cart_test",
+    "week_economy_test",
     "recipe_book_test",
     "chef_skills_test",
     "treasure_test",
@@ -836,6 +837,7 @@
       "paths": [
         "game/scripts/ui/orders_ui.gd",
         "game/tests/cart_test.gd",
+        "game/tests/week_economy_test.gd",
         "game/scripts/ui/market_ui.gd",
         "game/scripts/ui/depot*",
         "game/tests/market_test.gd",
@@ -847,6 +849,7 @@
       "tests": [
         "recipe_book_test",
         "cart_test",
+        "week_economy_test",
         "market_test",
         "customers_test",
         "coins_test",
@@ -924,6 +927,7 @@
       "paths": [
         "game/scripts/state/week_state.gd",
         "game/tests/week_clock_test.gd",
+        "game/tests/week_economy_test.gd",
         "game/tests/day_clock_test.gd",
         "game/tests/meal_rules_test.gd",
         "game/tests/food_lesson_test.gd",
@@ -947,6 +951,7 @@
       "tests": [
         "recipe_book_test",
         "cart_test",
+        "week_economy_test",
         "trick_use_test",
         "play_week_test",
         "week_clock_test",

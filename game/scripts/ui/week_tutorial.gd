@@ -372,6 +372,10 @@ func _layout_week(target: Rect2, delta: float) -> void:
 	# O botão Ver detalhes fica no pé do balão do avatar: a fala vai embaixo, para não cobrir o texto dele.
 	if _shown.has("steps") and str(_shown.steps[step].get("target", "")) == "ViewGrowth":
 		y = target.end.y + 14.0
+	# Nos minijogos o que importa (o Tiro, as pistas, os passos) fica ACIMA da área do gesto:
+	# a fala vai embaixo dela quando cabe, para não cobrir o jogo.
+	if _minigame() and target.end.y + 14.0 + height <= screen.y - 12.0:
+		y = target.end.y + 14.0
 	if active == "arrival":
 		y = minf(y, screen.y - 275.0)
 	if (active.begins_with("home_") or active in ["place_stove", "bowl"]) and _sheet_open():
@@ -408,7 +412,7 @@ func _gesture(rect: Rect2, style: String) -> Array:
 			var kitchen := CookTogether.current()
 			if kitchen == null:
 				return [center, center]
-			var at := kitchen.to_screen(Vector2(kitchen.guide_x(), 320.0)) + kitchen.global_position
+			var at := kitchen.to_screen(Vector2(kitchen.guide_x(), kitchen.strip_center_y())) + kitchen.global_position
 			return [at - Vector2(0, 40), at + Vector2(0, 42)]
 		"slide": return [center - Vector2(36, 0), center + Vector2(42, 0)] if active != "fetch" and active != "name" else [center, center + Vector2(18, -60)]
 		"up": return [center + Vector2(0, 42), center - Vector2(0, 36)]
@@ -453,9 +457,14 @@ func _target(anchor: String, behind: bool = false) -> Rect2:
 func _control_rect(node_name: String, scope: Node = null) -> Rect2:
 	if scope == null:
 		scope = main
+	# Com um minijogo aberto (Cozinhar junto, quintal, truque), só vale o que está DENTRO dele:
+	# o que ficou por trás (ex.: o tipo de prato do Inventar) não pode ganhar balão por cima do jogo.
+	var game := _minigame_root()
 	for node: Node in scope.find_children(node_name, "Control", true, false):
 		var control := node as Control
 		if not control.is_visible_in_tree() or control.is_queued_for_deletion():
+			continue
+		if game != null and control != game and not game.is_ancestor_of(control):
 			continue
 		if control is BaseButton and control.disabled:
 			continue
@@ -534,7 +543,12 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var detail := _control_rect("DetailGrowBadge")
 		return detail if detail.has_area() else _control_rect("GrowthSeal")
 	if id == "cart_shop":
-		return _control_rect("CartShop")
+		# "À venda" e a lista embaixo dela, até onde a folha mostra (não só o título).
+		var header := _control_rect("CartShop")
+		var board := _control_rect("CartBoard")
+		if header.has_area() and board.has_area() and board.end.y > header.end.y:
+			return Rect2(Vector2(board.position.x, header.position.y), Vector2(board.size.x, board.end.y - header.position.y))
+		return header
 	if id in ["inv_slot", "inv_picker", "inv_cook"]:
 		return _invent_target(id)
 	return Rect2()
@@ -677,6 +691,16 @@ func _sheet_open() -> bool:
 
 func _minigame() -> bool:
 	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current)
+
+
+func _minigame_root() -> Node:
+	if CookTogether.current() != null:
+		return CookTogether.current()
+	if TrickLesson.current() != null:
+		return TrickLesson.current()
+	if is_instance_valid(YardPlay.current):
+		return YardPlay.current
+	return null
 
 
 func _resume() -> void:

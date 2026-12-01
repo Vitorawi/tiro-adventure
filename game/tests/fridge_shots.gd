@@ -55,7 +55,7 @@ func _run() -> void:
 	state.call("reset")
 	var progress: Object = state.get("progress")
 	progress.seen["intro"] = true
-	for id: String in ["lais_bed", "lais_meet_bloblo", "lais_first_crops", "bloblo_meet", "first_harvest"]:
+	for id: String in ["lais_bed", "lais_meet_bloblo", "lais_first_crops", "bloblo_meet", "bloblo_more_crops"]:
 		state.call("dev_complete_quest", id)
 	progress.owned["farm"] = true
 	state.set("unlocked_plots", 4)

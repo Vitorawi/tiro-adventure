@@ -121,6 +121,63 @@ func dish(type: String, ingredients: Dictionary) -> String:
 	return collect("stove")
 
 
+## Garante uma banana na mochila (colhe no pomar; se ainda não rebrotou, espera).
+func banana(para: String) -> void:
+	if state.inventory.count("banana") > 0:
+		return
+	make_space({"banana": 1})
+	action("pomar")
+	var error: String = state.harvest_orchard("banana")
+	if error != "":
+		wait_for_work(1500.0)
+		action("pomar")
+		error = state.harvest_orchard("banana")
+	ok(error, "Colher banana para " + para)
+
+
+## Cozinha UM prato que atende a linha `{type?, with?}` de um pedido da carroça (o robô usa receitas e pratos que já faz).
+func cart_dish(line: Dictionary) -> String:
+	var type := str(line.get("type", ""))
+	var key := str(line.get("with", ""))
+	if key == "peixe":
+		state.inventory.add("fish_tilapia", 1)  # a pescaria do robô sorteia qualquer peixe; a papinha pede tilápia
+		return recipe("fish_mash")
+	if type == "mingau":
+		banana("o mingau")
+		return recipe("banana_mash")
+	if type == "biscoito":
+		return recipe("week_oat_biscuit")
+	if type == "petisco":
+		banana("o petisco")
+		return dish("petisco", {"banana": 1})
+	if type == "sopinha" and key == "ovo":
+		eggs(1)
+		return dish("sopinha", {"carrot": 1, "potato": 1, "egg": 1})
+	if type == "sopinha":
+		return recipe("vegetable_soup")
+	if key == "ovo" or (type == "papinha" and key == "ovo"):
+		eggs(1)
+		return recipe("egg_mash")
+	if type == "papinha" and key == "abobora":
+		return dish("papinha", {"pumpkin": 1, "potato": 1})
+	return recipe("puppy_mash")
+
+
+## Cozinha e entrega os pedidos da carroça de hoje: `special` = só o especial; `limit` = quantos entregar.
+func cart(special: bool, limit: int = 1) -> void:
+	var delivered := 0
+	for id: String in state.cart_order_ids():
+		var def: Dictionary = db.progression.cart_catalog[id]
+		if bool(def.special) != special or delivered >= limit:
+			continue
+		for line: Dictionary in def.dishes:
+			for i in int(line.get("count", 1)):
+				cart_dish(line)
+		action("carroça")
+		ok(state.fulfill_order(id), "Encomenda " + id)
+		delivered += 1
+
+
 func serve(item: String) -> void:
 	verify.call(item != "" and state.feed(item), "Servir " + item)
 
@@ -288,6 +345,7 @@ func day_one(late_arrival: bool = true) -> void:
 	buy("week_oat")
 	claim("week_market")
 	action("horta")
+	funds(60)  # as moedas das missões da semana caem pela metade: o robô vende colheita para os canteiros
 	ok(state.buy_plot(2), "Terceiro canteiro")
 	buy("week_plot")
 	action("horta")
@@ -296,6 +354,9 @@ func day_one(late_arrival: bool = true) -> void:
 	action("horta")
 	state.harvest(0)
 	claim("week_plots")
+	funds(30)
+	ok(state.buy_upgrade("silo"), "Montar o silo")
+	claim("week_silo")
 	action("álbum")
 	state.finish_album_tutorial()
 	claim("lais_photo")  # a foto da chegada: depois dos canteiros, com algum dinheiro
@@ -355,6 +416,9 @@ func day_two() -> void:
 	serve(recipe("egg_mash"))
 	verify.call(key_done("egg"), "Ovo simultâneo na História e em Para crescer")
 	claim("week_egg_dish")
+	cart(false)
+	verify.call(state.progress.stat("cart_delivery") >= 1, "Pelo menos um pedido da carroça")
+	claim("week_cart_order")
 	# Capítulo 5: biscoitos e Senta.
 	recipe("week_oat_biscuit")
 	claim("week_biscuits")
@@ -419,29 +483,10 @@ func day_five() -> void:
 	eggs(4)
 	serve(recipe("egg_mash"))
 	verify.call(key_done("egg"), "O ovo fica registrado em Filhotinho antes do quintal")
-	# Preserve três ovos para a carroça e prepare as abóboras do segundo pedido.
-	crop("pumpkin", 2)
-	for id: String in state.cart_order_ids():
-		for item: String in db.progression.cart_catalog[id].inputs:
-			var needed: int = db.progression.cart_catalog[id].inputs[item]
-			if item == "egg":
-				eggs(needed)
-			elif item == "apple" or item == "banana":
-				if state.inventory.count(item) < needed:
-					action("pomar")
-					state.harvest_orchard(item)
-			elif db.crops.has(item):
-				crop(item, needed)
-			else:
-				for i in 5:
-					if state.inventory.count(item) >= needed: break
-					if state.inventory.count("bait_worm") == 0: buy("worm_pack")
-					catch_fish()
-		if state.order_error(id) == "":
-			action("carroça")
-			ok(state.fulfill_order(id), "Encomenda " + id)
-	verify.call(state.progress.stat("cart_delivery") >= 1, "Pelo menos um pedido da carroça")
-	claim("week_cart_order")
+	# A encomenda especial do Feirante: pedido grande de pratos.
+	cart(true)
+	verify.call(state.progress.stat("cart_special") >= 1, "Uma encomenda especial da carroça")
+	claim("week_cart_special")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")

@@ -90,9 +90,9 @@ func _capacities() -> void:
 	check(int(state.call("storage_floor", "fridge")) == 0, "comprar não cria piso legado")
 	var upgrades: Dictionary = database.get("progression").upgrades
 	check(int(upgrades.fridge_2.storage_capacity) == 16 and int(upgrades.fridge_3.storage_capacity) == 24, "ampliações somam só a diferença (16 e 24)")
-	check(int(upgrades.fridge_2.cost) == 100 and _materials(upgrades.fridge_2) == "bolt1plank2", "fridge_2: 100, tábua 2, parafuso 1")
+	check(int(upgrades.fridge_2.cost) == 120 and _materials(upgrades.fridge_2) == "", "fridge_2: 120 moedas, sem material")
 	check(int(upgrades.fridge_3.cost) == 240 and _materials(upgrades.fridge_3) == "bolt1brick2plank4", "fridge_3: 240, tábua 4, tijolo 2, parafuso 1")
-	check(upgrades.fridge_2.requirements.quests == ["main_4_bench"] and upgrades.fridge_2.requirements.owned == ["fridge"], "fridge_2: bancada + geladeira")
+	check(int(upgrades.fridge_2.requirements.story_day) == 6 and upgrades.fridge_2.requirements.owned == ["fridge"], "fridge_2: capítulo 6 + geladeira")
 	check(upgrades.fridge_3.requirements.quests == ["own_business"] and upgrades.fridge_3.requirements.owned == ["fridge_2"], "fridge_3: negócio + fridge_2")
 	check(upgrades.has("fridge_4") and not upgrades.fridge_3.materials.has("iron_band"), "o _3 não pede aro; o _4 é da etapa 18")
 	var fridge: Dictionary = upgrades.fridge

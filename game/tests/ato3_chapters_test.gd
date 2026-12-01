@@ -8,7 +8,7 @@ var db: Node
 
 ## capítulo -> [último passo, foto de marco que ele entrega ("" = nenhuma: fotos só de marcos)]
 const CLOSING := {
-	2: ["week_soup", ""], 3: ["lais_first_wish", ""], 4: ["week_egg_dish", ""],
+	2: ["week_soup", ""], 3: ["lais_first_wish", ""], 4: ["week_cart_order", ""],
 	5: ["week_sit", "h_first_trick"], 6: ["week_fish_dish", ""], 7: ["week_fruit_dish", ""],
 	8: ["week_book", ""], 9: ["week_bath", ""], 10: ["week_show", ""],
 }
@@ -48,9 +48,9 @@ func run() -> void:
 	check(prog.chapters.size() == 20, "20 capítulos (11 da semana + 9 depois)")
 	check(state.week_last_chapter() == 11, "a semana termina no capítulo 11")
 	var expected := {
-		2: ["week_market", "week_plots", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish"],
+		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish", "week_cart_order"],
 		5: ["week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish"],
-		8: ["week_invent", "week_book"], 9: ["week_cart_order", "week_bath"],
+		8: ["week_invent", "week_book"], 9: ["week_cart_special", "week_bath"],
 		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_hide", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
 		12: ["lais_village", "first_sale", "main_2_order", "main_4_nina_chest"],
 	}
@@ -69,6 +69,7 @@ func run() -> void:
 	state.dev_content_day(3)
 	check(state.wishes_open(), "desejo abre no capítulo 3")
 	_story_day_opens(prog.upgrades.chicken_coop.requirements, 4, "galinheiro")
+	_story_day_opens(prog.shops.week_cart.requirements, 4, "carroça")
 	_story_day_opens(prog.tricks.sit.requirements, 5, "Senta")
 	state.dev_content_day(5)
 	check(not state.farm_lake_open(), "lagoa fechada no capítulo 5")
@@ -81,7 +82,6 @@ func run() -> void:
 	check(state.cook_invented_error({"pumpkin": 1, "potato": 1}, "papinha") == "Continue a História", "Inventar não cozinha antes do capítulo 8")
 	state.dev_content_day(8)
 	check(state.invent_open() and state.recipe_book_open(), "Inventar e Livro abrem no capítulo 8")
-	_story_day_opens(prog.shops.week_cart.requirements, 9, "carroça")
 	_story_day_opens(prog.tricks.paw.requirements, 10, "Dá a pata")
 	state.dev_content_day(9)
 	check(not state.yard_open("ball") and not state.yard_open("rope") and not state.yard_open("hide"), "quintal fechado no capítulo 9")

@@ -44,7 +44,7 @@
       "icon": "tab_pet"
     },
     {
-      "open": "As galinhas e o primeiro prato com ovo.",
+      "open": "As galinhas, o primeiro prato com ovo e a carroça do Feirante.",
       "hook": "Galinhas no sítio",
       "icon": "station_coop"
     },
@@ -69,7 +69,7 @@
       "icon": "item_puppy_mash"
     },
     {
-      "open": "A carroça do Feirante e o banho com xampu.",
+      "open": "A encomenda especial e o banho com xampu.",
       "hook": "Alguém vai parar no portão",
       "icon": "coin"
     },

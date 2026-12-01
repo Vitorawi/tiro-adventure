@@ -58,9 +58,9 @@ func _run() -> void:
 	state.call("dev_jump_to_chapter", 13)
 	for token: String in ["farm", "stove", "fridge", "blender", "dairy", "stall"]:
 		progress.owned[token] = true
-	progress.claimed_quests["first_harvest"] = true
+	progress.claimed_quests["bloblo_more_crops"] = true
 	progress.claimed_quests["bloblo_strawberry"] = true
-	progress.claimed_quests["bloblo_potato"] = true
+	progress.claimed_quests["bloblo_more_crops"] = true
 	state.call("_mark_all_seen")
 	state.set("coins", 400)
 	state.get("inventory").add("carrot", 4)

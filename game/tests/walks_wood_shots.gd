@@ -54,7 +54,7 @@ func _fresh(kind: String) -> void:
 		for piece in ["bow_tie", "sailor_scarf", "explorer_backpack", "star_glasses", "sponge_hat"]:
 			progress.collection.erase(piece)
 	else:
-		for id in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order", "nina_meet", "nina_walk"]:
+		for id in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order", "nina_meet", "nina_walk"]:
 			progress.claimed_quests[id] = true
 	state.get("dog").needs["energy"] = 100.0
 	state.get("dog").sleeping = false

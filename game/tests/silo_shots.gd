@@ -47,7 +47,7 @@ func _run() -> void:
 	var progress: Object = state.get("progress")
 	progress.seen["intro"] = true
 	# Logo depois da primeira colheita: sítio aberto, quatro canteiros emprestados, cesto quase cheio.
-	for id: String in ["lais_bed", "lais_meet_bloblo", "lais_first_crops", "bloblo_meet", "first_harvest", "bloblo_sell_surplus", "bloblo_dig"]:
+	for id: String in ["lais_bed", "lais_meet_bloblo", "lais_first_crops", "bloblo_meet", "bloblo_more_crops", "bloblo_sell_surplus", "bloblo_dig"]:
 		state.call("dev_complete_quest", id)
 	progress.owned["farm"] = true
 	progress.owned.erase("silo")

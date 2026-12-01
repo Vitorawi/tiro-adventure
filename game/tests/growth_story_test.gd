@@ -99,12 +99,12 @@ func _walks_before_nature() -> void:
 
 
 func _data() -> void:
-	check(db.quests.size() == 154, "154 entradas no catálogo: %d" % db.quests.size())
+	check(db.quests.size() == 157, "157 entradas no catálogo: %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 78, "78 missões principais: %d" % mains)
+	check(mains == 81, "81 missões principais: %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]
@@ -323,4 +323,4 @@ func _texts() -> void:
 	check(str(db.quests.community_12_memory.dialogue).contains("Smoky"), "homenagem à Smoky")
 	for id: String in ["welcome", "lais_feed", "lais_bath", "lais_play", "lais_bed"]:
 		check(str(db.quests[id].dialogue) != "", id + ": fala")
-	check(str(db.week_story.arrival.lines[0].button).contains("caixinha"), "a Laís conta da caixinha")
+	check(str(db.week_story.arrival.lines[0].text).contains("caixinha"), "a Laís conta da caixinha")

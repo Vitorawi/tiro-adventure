@@ -173,7 +173,7 @@ func _open_park() -> void:
 func _map_check() -> void:
 	_fresh()
 	state.get("progress").seen["intro"] = true
-	for id: String in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order", "nina_pipoca"]:
+	for id: String in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order", "nina_pipoca"]:
 		state.get("progress").claimed_quests[id] = true
 	state.call("dev_complete_quest", "atelier_open")
 	state.call("_mark_all_seen")

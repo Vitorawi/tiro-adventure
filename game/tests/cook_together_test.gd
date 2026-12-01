@@ -105,10 +105,11 @@ func move(point: Vector2) -> void:
 ## Um corte: desliza de cima para baixo em x (a linha está em `guide_x`; `off` = quanto errar).
 func cut(off: float = 0.0) -> void:
 	var x: float = float(game().call("guide_x")) + off
-	press(Vector2(x, 280))
-	move(Vector2(x, 300))
-	move(Vector2(x, 360))
-	release(Vector2(x, 360))
+	var y: float = float(game().call("strip_center_y"))
+	press(Vector2(x, y - 20.0))
+	move(Vector2(x, y))
+	move(Vector2(x, y + 60.0))
+	release(Vector2(x, y + 60.0))
 
 
 func do_picar(off: float) -> void:
@@ -123,10 +124,11 @@ func do_picar(off: float) -> void:
 
 ## Mexer: `idle` segundos parado depois do primeiro toque (anel não anda) e depois gira em velocidade boa até encher.
 func do_mexer(idle: float = 0.0) -> void:
-	var center := Vector2(180, 424)
+	var center: Vector2 = game().call("stir_center")
+	var radius: float = game().call("stir_radius")
 	var angle := -PI / 2.0
-	press(center + Vector2(cos(angle), sin(angle)) * 150.0)
-	move(center + Vector2(cos(angle), sin(angle)) * 150.0)
+	press(center + Vector2(cos(angle), sin(angle)) * radius)
+	move(center + Vector2(cos(angle), sin(angle)) * radius)
 	var waited := 0.0
 	while waited < idle:
 		game().call("tick", 0.1)
@@ -135,7 +137,7 @@ func do_mexer(idle: float = 0.0) -> void:
 	var guard := 0
 	while str(game().get("phase")) == "mexer" and guard < 400:
 		angle += 0.3  # 3 rad/s com passo de 0,1 s: velocidade boa
-		move(center + Vector2(cos(angle), sin(angle)) * 150.0)
+		move(center + Vector2(cos(angle), sin(angle)) * radius)
 		game().call("tick", 0.1)
 		guard += 1
 	release(center)
@@ -144,23 +146,21 @@ func do_mexer(idle: float = 0.0) -> void:
 	check(str(game().get("phase")) == "servir", "depois do Mexer vem o Servir (%s)" % game().get("phase"))
 
 
-func do_servir(misses: int) -> void:
-	var pot := Vector2(99, 404)
-	var bowl := Vector2(272, 566)
-	for scoop in 2:
-		for miss in misses:
-			press(pot)
-			move(Vector2(60, 700))
-			release(Vector2(60, 700))  # longe do anel: a concha volta
-		press(pot)
-		move(bowl)
-		release(bowl)
-	check(bool(game().get("heart_phase")), "duas conchas servidas: vem o coração")
-	press(Vector2(180, 690))
-	move(bowl)
-	release(bowl)
-	check(str(game().get("phase")) == "pause_servir", "o coração fecha o prato (%s)" % game().get("phase"))
-	game().call("tick", 0.6)
+## Servir por toque real: segura o dedo até o nível pedido e solta. `mode`: "perfect" solta na linha (3 brilhos), "good" um pouco
+## antes dela (2) e "spill" segura até transbordar (1).
+func do_servir(mode: String = "perfect") -> void:
+	game().set("servir_target", 0.7)
+	var spot := Vector2(180, 420)
+	press(spot)
+	var goal: float = {"perfect": 0.7, "good": 0.62, "spill": 2.0}[mode]
+	var guard := 0
+	while float(game().get("servir_level")) < goal and str(game().get("phase")) == "servir" and guard < 100:
+		game().call("tick", 0.05)
+		guard += 1
+	if str(game().get("phase")) == "servir":
+		release(spot)
+	check(str(game().get("phase")) == "pause_servir", "o Servir fecha o prato (%s, nível %s)" % [game().get("phase"), game().get("servir_level")])
+	game().call("tick", 1.4)
 
 
 func quiet_modals() -> void:
@@ -203,6 +203,7 @@ func _run() -> void:
 	quiet_modals()
 	await _cancel_and_skip()
 	await _perfect_run()
+	await _servir_rules()
 	await _mixed_runs()
 	await _keep_and_gororoba()
 	await _buttons()
@@ -217,7 +218,7 @@ func _pure_rules() -> void:
 	check(int(rules.call("average_brilho", [3, 3, 2])) == 3 and int(rules.call("average_brilho", [3, 2, 2])) == 2 and int(rules.call("average_brilho", [1, 2, 1])) == 1, "média dos brilhos")
 	check(int(rules.call("stir_brilho", 8.0)) == 3 and int(rules.call("stir_brilho", 10.0)) == 3 and int(rules.call("stir_brilho", 12.0)) == 2 and int(rules.call("stir_brilho", 20.0)) == 1, "brilho do Mexer pelo tempo")
 	check(str(rules.call("stir_zone", 0.5)) == "slow" and str(rules.call("stir_zone", 3.0)) == "good" and str(rules.call("stir_zone", 9.0)) == "fast", "zonas de velocidade do giro")
-	check(int(rules.call("serve_brilho", 10.0, 0)) == 3 and int(rules.call("serve_brilho", 50.0, 0)) == 2 and int(rules.call("serve_brilho", 10.0, 1)) == 2 and int(rules.call("serve_brilho", 10.0, 5)) == 1 and int(rules.call("serve_brilho", 100.0, 0)) == 0, "brilho da concha (fora do anel = 0, tentativa errada tira 1)")
+	check(int(rules.call("serve_brilho", 0.7, 0.7)) == 3 and int(rules.call("serve_brilho", 0.67, 0.7)) == 3 and int(rules.call("serve_brilho", 0.62, 0.7)) == 2 and int(rules.call("serve_brilho", 0.65, 0.7)) == 2 and int(rules.call("serve_brilho", 0.4, 0.7)) == 1 and int(rules.call("serve_brilho", 1.0, 0.5)) == 1 and int(rules.call("serve_brilho", 0.65, 0.7, 1.5)) == 3, "brilho do Servir pela distância à linha (3 / 2 / 1; transbordar = 1; faixas alargadas pela maestria)")
 	var expected := {3: 1, 4: 1, 5: 2, 6: 2, 7: 2, 8: 3, 9: 3}
 	for total: int in expected:
 		check(int(rules.call("stars_for", total)) == int(expected[total]), "soma %d = %d estrela(s)" % [total, expected[total]])
@@ -268,6 +269,66 @@ func _cancel_and_skip() -> void:
 	check(game() == null and toasts.size() == 1, "sem ingrediente o minigame não abre e avisa (%s)" % [toasts])
 
 
+# --- Servir: segurar para encher até a linha ---------------------------------------------------
+
+func _servir_rules() -> void:
+	reset_world()
+	give("carrot", 2)
+	give("potato", 2)
+	var chosen := {"carrot": 1, "potato": 1}
+	var playing := await open_game(["carrot", "potato"], chosen, "papinha")
+	await do_picar(0.0)
+	await do_mexer()
+	check(str(playing.get("phase")) == "servir" and float(playing.get("servir_level")) == 0.0, "o Servir começa com a tigela vazia")
+	var target := float(playing.get("servir_target"))
+	check(target >= 0.6 and target <= 0.85, "a linha é sorteada entre 0,6 e 0,85 (%s)" % target)
+	playing.set("servir_target", 0.7)
+	var spot := Vector2(180, 420)
+	press(spot)
+	for i in 6:
+		playing.call("tick", 0.05)  # 0,3 s a 0,32/s: ~0,1
+	check(float(playing.get("servir_level")) > 0.08 and bool(playing.get("_pouring")), "segurar despeja e o nível sobe (%s)" % playing.get("servir_level"))
+	release(spot)
+	check(str(playing.get("phase")) == "servir" and not bool(playing.get("_pouring")), "soltar cedo só para: o passo continua")
+	var level := float(playing.get("servir_level"))
+	playing.call("tick", 0.5)
+	check(is_equal_approx(float(playing.get("servir_level")), level), "parado o nível não muda")
+	press(spot)
+	var guard := 0
+	while not bool(playing.get("_in_band")) and guard < 100:
+		playing.call("tick", 0.05)
+		guard += 1
+	check(bool(playing.get("_in_band")) and float(playing.get("_say_t")) > 0.0, "entrar na faixa acende a linha e o Tiro reage")
+	while float(playing.get("servir_level")) < 0.7 and guard < 200:
+		playing.call("tick", 0.05)
+		guard += 1
+	release(spot)
+	check(str(playing.get("phase")) == "pause_servir" and (playing.get("brilhos") as Array)[2] == 3, "soltar na linha: 3 brilhos (%s)" % [playing.get("brilhos")])
+	playing.call("tick", 1.4)
+	await frames(2)
+	playing.call("cancel")
+	await frames(2)
+	# Transbordar: o despejo para sozinho e rende 1 brilho.
+	reset_world()
+	give("carrot", 2)
+	give("potato", 2)
+	playing = await open_game(["carrot", "potato"], chosen, "papinha")
+	await do_picar(0.0)
+	await do_mexer()
+	playing.set("servir_target", 0.7)
+	press(spot)
+	guard = 0
+	while str(playing.get("phase")) == "servir" and guard < 100:
+		playing.call("tick", 0.1)
+		guard += 1
+	check(bool(playing.get("_spill")) and not bool(playing.get("_pouring")) and (playing.get("brilhos") as Array)[2] == 1, "passar da borda transborda e rende 1 brilho (%s)" % [playing.get("brilhos")])
+	release(spot)
+	playing.call("tick", 1.4)
+	await frames(2)
+	playing.call("cancel")
+	await frames(2)
+
+
 # --- Os três passos, 3 estrelas ----------------------------------------------------------------
 
 func _perfect_run() -> void:
@@ -289,7 +350,7 @@ func _perfect_run() -> void:
 	await do_picar(0.0)
 	check(count("carrot") == 2 and queue().is_empty(), "antes do fim do Servir nada foi gasto")
 	await do_mexer()
-	await do_servir(0)
+	await do_servir("perfect")
 	await frames(2)
 	check(str(playing.get("phase")) == "result", "depois do Servir vem o Prato pronto (%s)" % playing.get("phase"))
 	check((playing.get("brilhos") as Array) == [3, 3, 3], "três passos perfeitos: 3 brilhos cada (%s)" % [playing.get("brilhos")])
@@ -342,7 +403,7 @@ func _mixed_runs() -> void:
 	var playing := await open_game(["carrot", "potato"], chosen, "papinha")
 	await do_picar(-70.0)
 	await do_mexer(12.0)
-	await do_servir(2)
+	await do_servir("spill")
 	await frames(2)
 	check((playing.get("brilhos") as Array) == [1, 1, 1], "tudo torto, parado e errado: 1 brilho cada (%s)" % [playing.get("brilhos")])
 	var one: Dictionary = queue()[0]
@@ -359,9 +420,9 @@ func _mixed_runs() -> void:
 	playing = await open_game(["carrot", "corn"], corn, "papinha")
 	await do_picar(0.0)
 	await do_mexer(12.0)
-	await do_servir(2)
+	await do_servir("spill")
 	await frames(2)
-	check(int(playing.get("_misses")) == 0 and (playing.get("brilhos") as Array) == [3, 1, 1], "perfeito + 1 + 1 (%s)" % [playing.get("brilhos")])
+	check((playing.get("brilhos") as Array) == [3, 1, 1], "perfeito + 1 + 1 (%s)" % [playing.get("brilhos")])
 	var entry: Dictionary = queue()[0]
 	check(str(entry.job.output) == "dish_papinha_cenoura+milho_2", "5 brilhos = 2 estrelas no prato do motor (%s)" % entry.job.output)
 	check(float(entry.job.seconds) == 300.0 * 0.5 and int(state.call("dish_stars", "papinha", ["cenoura", "milho"])) == 2, "2 estrelas cortam 50%% e viram a melhor estrela do prato")
@@ -373,12 +434,13 @@ func _mixed_runs() -> void:
 	give("potato", 2)
 	playing = await open_game(["carrot", "potato"], chosen, "papinha")
 	await do_picar(0.0)
-	var center := Vector2(180, 424)
-	press(center + Vector2(0, -150))
+	var center: Vector2 = game().call("stir_center")
+	var radius: float = game().call("stir_radius")
+	press(center + Vector2(0, -radius))
 	var angle := -PI / 2.0
 	for i in 12:
 		angle += 0.9  # 9 rad/s: rápido demais
-		move(center + Vector2(cos(angle), sin(angle)) * 150.0)
+		move(center + Vector2(cos(angle), sin(angle)) * radius)
 		playing.call("tick", 0.1)
 	check(str(playing.get("stir_zone_now")) == "fast" and float(playing.get("ring")) == 0.0, "rápido demais: zona fast e o anel não anda (%s)" % playing.get("ring"))
 	release(center)
@@ -397,7 +459,7 @@ func _keep_and_gororoba() -> void:
 	var playing := await open_game(["carrot", "potato"], chosen, "papinha")
 	await do_picar(0.0)
 	await do_mexer()
-	await do_servir(0)
+	await do_servir("perfect")
 	await frames(2)
 	(playing.find_child("KeepDish", true, false) as Button).pressed.emit()
 	await frames(2)

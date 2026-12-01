@@ -195,12 +195,16 @@ func run() -> void:
 	route.buy("week_pumpkin_seed")
 	route.buy("week_oat")
 	route.claim("week_market")
+	route.funds(60)
 	route.ok(state.buy_plot(2), "Terceiro canteiro")
 	route.buy("week_plot")
 	route.ok(state.plant(0, "pumpkin"), "Plantar abóbora")
 	state.advance_clock(float(state.crop_seconds(0, "pumpkin")) + 1.0)
 	state.harvest(0)
 	route.claim("week_plots")
+	route.funds(30)
+	route.ok(state.buy_upgrade("silo"), "Montar o silo")
+	route.claim("week_silo")
 	state.finish_album_tutorial()
 	route.claim("lais_photo")
 	route.funds(40)
@@ -252,6 +256,8 @@ func run() -> void:
 	route.claim("week_eggs")
 	route.serve(route.recipe("egg_mash"))
 	route.claim("week_egg_dish")
+	route.cart(false)
+	route.claim("week_cart_order")
 	route.recipe("week_oat_biscuit")
 	route.claim("week_biscuits")
 	await dismiss()
@@ -463,7 +469,8 @@ func cook_first_meal(kitchen: Control) -> void:
 		if kitchen.get("phase") != "picar":
 			break
 		var x: float = kitchen.call("guide_x")
-		drag(kitchen_at(kitchen, Vector2(x, 280)), kitchen_at(kitchen, Vector2(x, 360)))
+		var y: float = kitchen.call("strip_center_y")
+		drag(kitchen_at(kitchen, Vector2(x, y - 20.0)), kitchen_at(kitchen, Vector2(x, y + 60.0)))
 	kitchen.call("tick", 0.6)
 	await wait_ui()
 	check(shown("cook") and guide.get("step") == 2, "Picar leva a Mexer")
@@ -475,15 +482,16 @@ func cook_first_meal(kitchen: Control) -> void:
 	if not kitchen:
 		route.serve(route.recipe("puppy_mash", 3, true))
 		return
-	var center := Vector2(180, 424)
+	var center: Vector2 = kitchen.call("stir_center")
+	var radius: float = kitchen.call("stir_radius")
 	var angle := -PI / 2.0
-	var position := kitchen_at(kitchen, center + Vector2.from_angle(angle) * 150.0)
+	var position := kitchen_at(kitchen, center + Vector2.from_angle(angle) * radius)
 	pointer(position, true)
 	for i in 150:
 		if kitchen.get("phase") != "mexer":
 			break
 		angle += 0.3
-		var next := kitchen_at(kitchen, center + Vector2.from_angle(angle) * 150.0)
+		var next := kitchen_at(kitchen, center + Vector2.from_angle(angle) * radius)
 		move_pointer(position, next)
 		position = next
 		kitchen.call("tick", 0.1)
@@ -491,11 +499,15 @@ func cook_first_meal(kitchen: Control) -> void:
 	kitchen.call("tick", 0.6)
 	await wait_ui()
 	check(shown("cook") and guide.get("step") == 3, "Mexer leva a Servir")
-	var bowl := kitchen_at(kitchen, Vector2(272, 566))
-	for i in 2:
-		drag(kitchen_at(kitchen, Vector2(99, 404)), bowl)
-	drag(kitchen_at(kitchen, Vector2(180, 690)), bowl)
-	kitchen.call("tick", 0.6)
+	kitchen.set("servir_target", 0.7)
+	# Segurar o dedo (a sala de teste é quadrada e o toque cairia fora da tela: aciona o gesto direto no minigame).
+	kitchen.call("_press", Vector2(180, 560))
+	for i in 100:
+		if kitchen.get("phase") != "servir" or float(kitchen.get("servir_level")) >= 0.7:
+			break
+		kitchen.call("tick", 0.05)
+	kitchen.call("_release", Vector2(180, 560))
+	kitchen.call("tick", 1.4)
 	await wait_ui()
 	check(shown("feed"), "Após os três gestos, o guia segue ao prato pronto")
 	await tap(find("GiveToTiro"))

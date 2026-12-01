@@ -2353,7 +2353,7 @@ func plant_plot(index: int, crop_id: String) -> String:
 
 ## Antes da primeira rega, mostra onde tocar sem regar nem abrir outra bandeja sozinho.
 func _show_first_water_hint(index: int) -> void:
-	if not is_visible_in_tree() or not GameState.quest_unlocked("first_harvest") or GameState.progress.stat("water") > 0 or GameState.progress.claimed_quests.has("first_harvest"):
+	if not is_visible_in_tree() or not GameState.quest_unlocked("bloblo_more_crops") or GameState.progress.stat("water") > 0 or GameState.progress.claimed_quests.has("bloblo_more_crops"):
 		return
 	if GameState.water_error(index) == "":
 		point_at("plot:%d" % index, 0.0)

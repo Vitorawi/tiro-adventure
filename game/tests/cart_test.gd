@@ -43,7 +43,7 @@ func shot(name: String) -> void:
 
 
 ## Dia do teste (era o calendário antigo) -> capítulo da história em que o sistema abre: coop 4, Senta 5, lagoa 6,
-## pomar 7, carroça 9 e quintal 10. As variantes do quintal são escalonadas em memória por `week_play.days`.
+## pomar 7, bolinha do quintal 9 e quintal 10 (a carroça abre no capítulo 4 e os pedidos são pratos). As variantes do quintal são escalonadas em memória por `week_play.days`.
 const CHAPTER := {1: 1, 2: 5, 3: 6, 4: 7, 5: 9, 6: 10}
 const STAGGER := {"ball": 1, "name": 1, "fetch": 2, "rope": 4, "squeak": 5, "lake": 6, "hide": 6}
 
@@ -157,23 +157,48 @@ func run_farm_intro() -> void:
 	check(state.call("yard_open", "rope"), "dia 4: cordinha no Quintal")
 
 
+## Semente do Tiro em que o modelo sai nos pedidos de hoje (os três são sorteados por dia + semente).
+func show_order(id: String) -> bool:
+	for seed_value in range(1, 400):
+		state.get("growth").taste_seed = seed_value
+		if id in (state.call("cart_order_ids") as Array):
+			return true
+	return false
+
+
+## Um prato que atende a linha do pedido, com as estrelas pedidas.
+func dish_for(line: Dictionary, stars: int) -> String:
+	var rules: Object = load("res://scripts/state/dish_rules.gd")
+	for combo: Dictionary in rules.call("combinations", 11):
+		var item: String = rules.call("make_id", str(combo.type), combo.ingredients, stars)
+		if int(state.call("cart_line_stars", line, item)) > 0:
+			return item
+	return ""
+
+
+func give_order(id: String, stars: int) -> void:
+	var def: Dictionary = root.get_node("Database").get("progression").cart_catalog[id]
+	for line: Dictionary in def.dishes:
+		state.get("inventory").add(dish_for(line, stars), int(line.count))
+
+
 func run_cart_rules() -> void:
-	day(4)
-	check(state.call("cart_order_ids").is_empty(), "sem pedidos no dia 4")
-	check(state.call("buy_shop_item", "cart_ball") == "Continue a História", "compras fechadas no dia 4")
+	state.call("dev_content_day", 3)
+	check(state.call("cart_order_ids").is_empty(), "sem pedidos no capítulo 3")
+	check(state.call("buy_shop_item", "cart_ball") == "Continue a História", "compras fechadas no capítulo 3")
 	day(5)
+	check(show_order("cart_papinha"), "a papinha da vizinhança sai com alguma semente")
 	var ids: Array = state.call("cart_order_ids")
-	check(ids == ["cart_eggs", "cart_lake"], "dois pedidos T4 no dia 5")
+	check(ids.size() == 3 and ids.has("cart_papinha"), "três pedidos no dia")
 	var before := coins()
-	check(state.call("fulfill_order", "cart_lake") != "" and coins() == before, "estoque insuficiente preserva moedas")
+	check(state.call("fulfill_order", "cart_papinha") != "" and coins() == before, "sem prato preserva moedas")
 	check(not state.call("bathe", true), "banho caprichado precisa de xampu")
 	var inventory: Variant = state.get("inventory")
-	inventory.add("egg", 1)
-	inventory.add("pumpkin", 2)
+	inventory.add("puppy_mash", 1)
 	var round_before: Dictionary = state.call("start_yard_round", "ball")
 	check(round_before.variant.fetch and not round_before.variant.squeak, "sem empréstimo no dia 5")
 	state.call("cancel_yard_round", int(round_before.id))
-	check(state.call("cart_order_offer", "cart_eggs").get("tip") == 5, "Senta habilita gorjeta depois da aula")
+	check(state.call("cart_order_offer", "cart_papinha").get("tip") == 5, "Senta habilita gorjeta depois da aula")
 
 
 func _run() -> void:
@@ -208,13 +233,13 @@ func _run() -> void:
 		quit(1)
 		return
 	var cart := room.find_child("week_cart", true, false) as Sprite2D
-	check(cart != null and not cart.visible, "carroça escondida no mapa antes do dia 5")
+	check(cart != null and not cart.visible, "carroça escondida no mapa antes do capítulo 4")
 	if cart == null:
 		quit(1)
 		return
 	run_farm_intro()
 	run_cart_rules()
-	check(cart.visible, "carroça aparece no portão no dia 5")
+	check(cart.visible, "carroça aparece no portão")
 	var cart_center := cart.transform * cart.get_rect().get_center()
 	room.call("_tween_camera", cart_center, 0.79, 0.0)
 	await pause()
@@ -245,7 +270,8 @@ func _run() -> void:
 		return
 	await shot("02_encomendas")
 	var before := coins()
-	var egg_order := board.find_child("Order_cart_eggs", true, false)
+	var egg_order := board.find_child("Order_cart_papinha", true, false)
+	check(egg_order != null and egg_order.find_child("CartLine_0", true, false) != null, "o pedido mostra a linha do prato")
 	tap("DeliverOrder", egg_order)
 	await pause()
 	var overlay := main.get_node_or_null("CartTrick")
@@ -256,13 +282,19 @@ func _run() -> void:
 		await pause()
 		gesture(overlay)
 		await pause(1.15)
-	check(coins() == before + 35 and stock("egg") == 0, "acertar paga 30 + 5 e baixa três ovos")
+	check(coins() == before + 30 and stock("puppy_mash") == 0, "acertar paga 25 + 5 e baixa a papinha")
 	before = coins()
-	state.get("inventory").add("egg", 3)
-	check(state.call("fulfill_order", "cart_eggs") == "Já entregue" and coins() == before and stock("egg") == 3, "recibo impede segunda entrega")
-	check(state.call("fulfill_order", "cart_lake") != "", "duas abóboras sem peixe não bastam")
-	state.get("inventory").add("fish_tilapia", 1)
-	check(state.call("fulfill_order", "cart_lake") == "" and coins() == before + 38, "entrega normal paga 38")
+	state.get("inventory").add("puppy_mash", 1)
+	check(state.call("fulfill_order", "cart_papinha") == "Já entregue" and coins() == before and stock("puppy_mash") == 1, "recibo impede segunda entrega")
+	var second := ""
+	for id: String in state.call("cart_order_ids"):
+		if id != "cart_papinha":
+			second = id
+			break
+	check(state.call("fulfill_order", second) != "" and coins() == before, "sem os pratos o segundo pedido não entrega")
+	give_order(second, 2)
+	var def: Dictionary = root.get_node("Database").get("progression").cart_catalog[second]
+	check(state.call("fulfill_order", second) == "" and coins() == before + roundi(float(def.coins) * 1.25), "duas estrelas pagam 25% a mais")
 	await pause()
 	board = main.find_child("CartBoard", true, false)
 	if board == null:
@@ -274,12 +306,21 @@ func _run() -> void:
 		quit(1)
 		return
 	var offer: Dictionary = state.call("shop_pack", "cart_offer")
-	var discounted: bool = offer.items == {"puppy_shampoo": 1}
+	var discounted: bool = offer.items.size() == 1 and int(offer.items.get("puppy_shampoo", 0)) == 1  # JSON dá 1.0
 	var purchase := "Buy_cart_offer" if discounted else "Buy_cart_shampoo"
 	var price := int(offer.price) if discounted else 30
 	if discounted:
 		check(board.find_child("Buy_cart_shampoo", true, false) == null, "oferta substitui o xampu a preço cheio")
+	# A folha se refaz sozinha (LiveBox): pega o quadro vivo, não o que está saindo.
+	await pause()
+	for candidate: Node in main.find_children("CartBoard", "", true, false):
+		if not candidate.is_queued_for_deletion() and candidate.find_child(purchase, true, false) != null:
+			board = candidate
 	var shampoo_button := board.find_child(purchase, true, false) as Control
+	check(shampoo_button != null, "botão de compra no quadro da carroça")
+	if shampoo_button == null:
+		quit(1)
+		return
 	var scroll := shampoo_button.get_parent()
 	while scroll != null and not scroll is ScrollContainer:
 		scroll = scroll.get_parent()
@@ -310,28 +351,23 @@ func _run() -> void:
 	check(state.call("shop_daily_left", "cart_offer") == 0, "uma oferta com desconto por dia")
 	check(state.call("buy_shop_item", "cart_offer") == "Volta amanhã", "oferta não vende duas vezes")
 	var actual_stock := stock("puppy_shampoo")
+	var ids_today: Array = state.call("cart_order_ids")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
 	state.call("from_dict", saved)
-	check(state.call("cart_order_ids") == ["cart_eggs", "cart_lake"], "pedidos iguais após carregar")
-	check(state.call("order_error", "cart_eggs") == "Já entregue" and state.call("shop_pack", "cart_offer") == offer and state.call("shop_daily_left", "cart_offer") == 0, "recibos e oferta persistem")
+	check(state.call("cart_order_ids") == ids_today, "pedidos iguais após carregar")
+	check(state.call("order_error", "cart_papinha") == "Já entregue" and state.call("shop_pack", "cart_offer") == offer and state.call("shop_daily_left", "cart_offer") == 0, "recibos e oferta persistem")
 	check(state.get("progress").equipped.head == "yellow_bow" and stock("squeaky_ball") == 1, "compra e roupa persistem")
 	var yesterday: int = state.call("cart_day")
 	day(5, 23)
 	state.call("dev_week_shift_hours", 7)  # o dia do Tiro vira às 6h (F02): 23h + 7 h
-	check(state.call("cart_order_ids") == ["cart_fruit", "cart_pumpkins"], "renova dois pedidos na virada civil")
+	check((state.call("cart_order_ids") as Array).size() == 3 and int(state.call("cart_day")) == yesterday + 1, "renova os três pedidos na virada civil")
 	check(state.call("shop_daily_left", "cart_offer") == 1 and state.call("shop_pack", "cart_offer") != offer, "renova a oferta")
-	check(state.call("buy_shop_item", "cart_offer", 1, yesterday) != "" and state.call("fulfill_order", "cart_fruit", {}, yesterday) != "", "interface antiga não compra nem entrega no novo dia")
-	var db := root.get_node("Database")
-	for pair: Array in db.get("progression").cart_orders:
-		for id: String in pair:
-			var data: Dictionary = db.get("progression").cart_catalog[id]
-			var loose := 0
-			for item: String in data.inputs:
-				loose += int(state.call("sale_price", item, "farm")) * int(data.inputs[item])
-			check(int(data.rewards.coins) > loose, "pagamento supera venda avulsa: " + id)
+	check(state.call("buy_shop_item", "cart_offer", 1, yesterday) != "" and state.call("fulfill_order", (state.call("cart_order_ids") as Array)[0], {}, yesterday) != "", "interface antiga não compra nem entrega no novo dia")
+	check(show_order("cart_fruit_snacks"), "os petiscos de fruta saem com alguma semente")
+	give_order("cart_fruit_snacks", 1)
 	before = coins()
-	check(state.call("cart_order_offer", "cart_fruit").is_empty(), "cliente não oferece gesto desconhecido")
-	check(state.call("fulfill_order", "cart_fruit") == "" and coins() == before + 24, "cliente recebe pedido mesmo sem aprender Dá a pata")
+	check(state.call("cart_order_offer", "cart_fruit_snacks").is_empty(), "cliente não oferece gesto desconhecido")
+	check(state.call("fulfill_order", "cart_fruit_snacks") == "" and coins() == before + 55, "cliente recebe pedido mesmo sem aprender Dá a pata")
 	day(6)  # a lagoa do Quintal vem depois da bolinha que apita, no quintal (capítulo 10)
 	var lake: Dictionary = state.call("start_yard_round", "ball")
 	check(lake.variant.lake and lake.variant.squeak, "lagoa abre no capítulo 6 e mantém a bolinha comprada")

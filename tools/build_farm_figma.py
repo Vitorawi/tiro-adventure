@@ -523,12 +523,12 @@ def main() -> None:
                     "sprite": "res://assets/sprites/areas/village/stall.png",
                     "pos": cart, "scale": 0.9, "approach": [cart[0] - 26, cart[1] - 40],
                     "footprint": diamond(cart[0], cart[1] - 10, 34, 16),
-                    "requirements": {"story_day": 9}})
+                    "requirements": {"story_day": 4}})
     objects.append({"id": "week_cart_merchant", "action": "place:week_cart",
                     "sprite": "res://assets/sprites/characters/npc_merchant/portrait.png",
                     "pos": [cart[0] + 38, cart[1] - 7], "scale": 0.62,
                     "footprint": diamond(cart[0] + 38, cart[1] - 12, 14, 9),
-                    "requirements": {"story_day": 9}})
+                    "requirements": {"story_day": 4}})
     yard = P(400, 622)  # lote de grama à esquerda dos canteiros
     objects.append({"id": "week_yard", "action": "place:week_yard",
                     "sprite": "res://assets/sprites/areas/house/toy_basket.png",

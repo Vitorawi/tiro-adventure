@@ -59,14 +59,18 @@ static func stir_zone(speed: float, scale: float = 1.0) -> String:
 	return "good"
 
 
-## Brilhos de uma concha: dentro do centro 3, dentro do anel 2; cada tentativa errada antes tira 1 (mínimo 1).
-## `distance` = distância do centro do anel; fora do anel devolve 0 (a concha volta).
-static func serve_brilho(distance: float, misses: int) -> int:
+## Brilhos do Servir: `level` (0 a 1) é o nível da tigela ao soltar e `target` a linha. Perto da linha 3 (±`perfect`), 2 (±`good`),
+## senão 1; transbordar (nível 1) também vale 1. `scale` alarga as faixas (maestria da receita e habilidades do cozinheiro).
+static func serve_brilho(level: float, target: float, scale: float = 1.0) -> int:
 	var rules: Dictionary = data().get("servir", {})
-	if distance > float(rules.get("target_outer", 64)):
-		return 0
-	var base := 3 if distance <= float(rules.get("target_inner", 30)) else 2
-	return maxi(1, base - misses)
+	if level >= 1.0:
+		return 1
+	var distance := absf(level - target)
+	if distance <= float(rules.get("perfect", 0.04)) * scale:
+		return 3
+	if distance <= float(rules.get("good", 0.1)) * scale:
+		return 2
+	return 1
 
 
 ## Estrelas (1 a 3) pela soma dos brilhos dos três passos.

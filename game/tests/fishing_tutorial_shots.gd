@@ -163,7 +163,7 @@ func _run() -> void:
 	root.get_node("Events").sheet_close_requested.emit()
 	await create_timer(0.4).timeout
 	state.call("talk_to", "bloblo")
-	state.call("claim_quest", "bloblo_rod")
+	pass
 	await create_timer(0.3).timeout
 	_hide_modals()
 

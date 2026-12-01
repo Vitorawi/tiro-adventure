@@ -771,6 +771,8 @@ static func cart_buy_row(id: String, day: int) -> Control:
 	if error != "":
 		buy.free()
 		buy = StepCardUi.locked_button(error)
+		if buy is LockedButton:
+			(buy as LockedButton).compact()
 		var shortage := GameState.storage_shortage(data.get("items", {}))
 		if not shortage.is_empty() and error == GameState.storage_error(data.get("items", {})):
 			buy.free()
@@ -779,7 +781,7 @@ static func cart_buy_row(id: String, day: int) -> Control:
 			buy = StepCardUi.go_button("Ver itens", Places.go.bind({"storage": depot}))
 	buy.name = "Buy_" + id
 	buy.tooltip_text = error if error != "" else "%d moedas" % int(data.price)
-	buy.custom_minimum_size.x = 90.0
+	buy.custom_minimum_size.x = 112.0 if error != "" else 90.0
 	buy.size_flags_horizontal = Control.SIZE_SHRINK_END
 	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var icon := pack_icon(data)

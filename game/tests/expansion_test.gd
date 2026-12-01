@@ -290,7 +290,7 @@ func _mastery_variety() -> void:
 	_finish("stove", "vegetable_soup")
 	check(int(state.call("mastery_level", "stove")) == 1 and int(state.get("coins")) - coins == 10, "segunda receita fecha o selo 1 (+10)")
 	# Receita nova no catálogo (desbloqueio) não apaga o selo recebido.
-	for quest: String in ["bloblo_pumpkin", "bloblo_potato", "bloblo_sweet_potato"]:
+	for quest: String in ["bloblo_pumpkin", "bloblo_more_crops", "bloblo_sweet_potato"]:
 		_p().claimed_quests[quest] = true
 	_p().owned["workbench"] = true
 	check(int(state.call("mastery_catalog_size", "stove")) > catalog, "catálogo cresceu")

@@ -23,7 +23,7 @@ func _run() -> void:
 	saver.free()
 	state = root.get_node("GameState")
 	state.call("reset")
-	for id in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order"]:
+	for id in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order"]:
 		state.get("progress").claimed_quests[id] = true
 	state.get("progress").seen["intro"] = true
 	state.call("mark_seen", state.get("progress").unlocked_keys())

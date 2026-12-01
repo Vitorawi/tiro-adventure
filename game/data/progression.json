@@ -435,10 +435,7 @@
         "silo_3",
         "silo_4",
         "silo_5"
-      ],
-      "requirements": {
-        "growth": "teething"
-      }
+      ]
     },
     "warehouse": {
       "name": "Armazém",
@@ -481,11 +478,11 @@
     "silo": {
       "name": "Silo",
       "world": "farm",
-      "description": "Arrume o cesto da vovó: cabem mais colheitas.",
-      "cost": 0,
+      "description": "O cesto da vovó encheu: o silo guarda o dobro de colheitas.",
+      "cost": 30,
       "requirements": {
         "quests": [
-          "first_harvest"
+          "week_plots"
         ]
       },
       "icon": "station_silo"
@@ -510,18 +507,12 @@
       "name": "Geladeira maior",
       "world": "house",
       "description": "Cabem mais comidas, ovos e leite.",
-      "cost": 100,
-      "materials": {
-        "plank": 2,
-        "bolt": 1
-      },
+      "cost": 120,
       "requirements": {
         "owned": [
           "fridge"
         ],
-        "quests": [
-          "main_4_bench"
-        ]
+        "story_day": 6
       },
       "storage_capacity": 16,
       "icon": "station_fridge"
@@ -677,18 +668,12 @@
       "name": "Silo maior",
       "world": "farm",
       "description": "Cabem mais colheitas.",
-      "cost": 100,
-      "materials": {
-        "plank": 2,
-        "bolt": 1
-      },
+      "cost": 150,
       "requirements": {
         "owned": [
           "silo"
         ],
-        "quests": [
-          "main_4_bench"
-        ]
+        "story_day": 5
       },
       "storage_capacity": 24,
       "icon": "station_silo"
@@ -2243,81 +2228,203 @@
       }
     }
   ],
-  "cart_rotation_day": 5,
-  "cart_orders": [
-    [
-      "cart_eggs",
-      "cart_lake"
-    ],
-    [
-      "cart_fruit",
-      "cart_pumpkins"
-    ],
-    [
-      "cart_fish",
-      "cart_breakfast"
-    ]
-  ],
+  "cart_star_bonus": {
+    "1": 1.0,
+    "2": 1.25,
+    "3": 1.5
+  },
   "cart_catalog": {
-    "cart_eggs": {
-      "name": "Ovos para a vizinhança",
-      "inputs": {
-        "egg": 3
-      },
-      "rewards": {
-        "coins": 30
+    "cart_papinha": {
+      "name": "Papinha para a vizinhança",
+      "dishes": [
+        {
+          "type": "papinha",
+          "count": 1
+        }
+      ],
+      "coins": 25,
+      "special": false,
+      "requirements": {
+        "story_day": 4
       },
       "trick": "sit",
       "tip": 5
     },
-    "cart_lake": {
-      "name": "Almoço da lagoa",
-      "inputs": {
-        "pumpkin": 2,
-        "fish_tilapia": 1
-      },
-      "rewards": {
-        "coins": 38
+    "cart_papinha_pumpkin": {
+      "name": "Papinha de abóbora",
+      "dishes": [
+        {
+          "type": "papinha",
+          "with": "abobora",
+          "count": 1
+        }
+      ],
+      "coins": 50,
+      "special": false,
+      "requirements": {
+        "story_day": 8
       }
     },
-    "cart_fruit": {
-      "name": "Frutas do pomar",
-      "inputs": {
-        "apple": 1,
-        "banana": 2
-      },
-      "rewards": {
-        "coins": 24
+    "cart_soup": {
+      "name": "Sopinha quentinha",
+      "dishes": [
+        {
+          "type": "sopinha",
+          "count": 1
+        }
+      ],
+      "coins": 40,
+      "special": false,
+      "requirements": {
+        "story_day": 4
+      }
+    },
+    "cart_soup_egg": {
+      "name": "Sopinha com ovo",
+      "dishes": [
+        {
+          "type": "sopinha",
+          "with": "ovo",
+          "count": 1
+        }
+      ],
+      "coins": 60,
+      "special": false,
+      "requirements": {
+        "story_day": 8
+      }
+    },
+    "cart_egg_pair": {
+      "name": "Dois pratos com ovo",
+      "dishes": [
+        {
+          "with": "ovo",
+          "count": 2
+        }
+      ],
+      "coins": 65,
+      "special": false,
+      "requirements": {
+        "story_day": 4
+      }
+    },
+    "cart_biscuits": {
+      "name": "Biscoitos para a estrada",
+      "dishes": [
+        {
+          "type": "biscoito",
+          "count": 2
+        }
+      ],
+      "coins": 30,
+      "special": false,
+      "requirements": {
+        "story_day": 5
+      }
+    },
+    "cart_fish_dish": {
+      "name": "Prato da lagoa",
+      "dishes": [
+        {
+          "with": "peixe",
+          "count": 1
+        }
+      ],
+      "coins": 40,
+      "special": false,
+      "requirements": {
+        "story_day": 6
+      }
+    },
+    "cart_porridge": {
+      "name": "Mingau cremoso",
+      "dishes": [
+        {
+          "type": "mingau",
+          "count": 1
+        }
+      ],
+      "coins": 45,
+      "special": false,
+      "requirements": {
+        "story_day": 7
+      }
+    },
+    "cart_fruit_snacks": {
+      "name": "Petiscos de fruta",
+      "dishes": [
+        {
+          "type": "petisco",
+          "with": "fruta",
+          "count": 2
+        }
+      ],
+      "coins": 55,
+      "special": false,
+      "requirements": {
+        "story_day": 8
       },
       "trick": "paw",
       "tip": 5
     },
-    "cart_pumpkins": {
-      "name": "Abóboras para a sopa",
-      "inputs": {
-        "pumpkin": 2
-      },
-      "rewards": {
-        "coins": 28
+    "cart_special_soups": {
+      "name": "Sopinhas de viagem",
+      "dishes": [
+        {
+          "type": "sopinha",
+          "count": 2
+        }
+      ],
+      "coins": 100,
+      "special": true,
+      "requirements": {
+        "story_day": 4
       }
     },
-    "cart_fish": {
-      "name": "Peixe fresco",
-      "inputs": {
-        "fish_lambari": 1
-      },
-      "rewards": {
-        "coins": 17
+    "cart_special_biscuits": {
+      "name": "Biscoitos de viagem",
+      "dishes": [
+        {
+          "type": "biscoito",
+          "count": 3
+        }
+      ],
+      "coins": 60,
+      "special": true,
+      "requirements": {
+        "story_day": 5
       }
     },
-    "cart_breakfast": {
-      "name": "Café da vizinhança",
-      "inputs": {
-        "egg": 2,
-        "corn": 2
-      },
-      "rewards": {
-        "coins": 36
+    "cart_special_fish": {
+      "name": "Banquete da lagoa",
+      "dishes": [
+        {
+          "with": "peixe",
+          "count": 2
+        }
+      ],
+      "coins": 100,
+      "special": true,
+      "requirements": {
+        "story_day": 6
+      }
+    },
+    "cart_special_breakfast": {
+      "name": "Café do Feirante",
+      "dishes": [
+        {
+          "type": "mingau",
+          "count": 1
+        },
+        {
+          "with": "ovo",
+          "count": 1
+        }
+      ],
+      "coins": 110,
+      "special": true,
+      "requirements": {
+        "story_day": 7
       }
     }
   },
@@ -2682,7 +2789,7 @@
       "requirements": {
         "quests": [
           "lais_first_crops",
-          "bloblo_potato"
+          "bloblo_more_crops"
         ],
         "owned": [
           "stove"
@@ -2799,7 +2906,7 @@
     },
     {
       "name": "As galinhas",
-      "description": "Monte o galinheiro, pegue ovos e faça um prato com ovo.",
+      "description": "Monte o galinheiro, pegue ovos, faça um prato com ovo e entregue pratos na carroça.",
       "target": "",
       "rewards": {}
     },
@@ -2829,7 +2936,7 @@
     },
     {
       "name": "A carroça",
-      "description": "Conheça a carroça do Feirante e dê um banho com xampu.",
+      "description": "Entregue uma encomenda especial na carroça e dê um banho com xampu.",
       "target": "",
       "rewards": {}
     },
@@ -2966,7 +3073,7 @@
       "place": "week_cart",
       "npc": "merchant",
       "requirements": {
-        "story_day": 9
+        "story_day": 4
       }
     },
     "farm_stall": {

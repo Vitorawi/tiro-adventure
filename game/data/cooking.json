@@ -25,9 +25,11 @@
     "elapsed": [[0.75, 3], [0.5, 2], [0.0, 1]]
   },
   "servir": {
-    "scoops": 2,
-    "target_inner": 30,
-    "target_outer": 64
+    "pour_speed": 0.32,
+    "target_min": 0.6,
+    "target_max": 0.85,
+    "perfect": 0.04,
+    "good": 0.1
   },
   "colors": {
     "cenoura": "ee7a2a",
@@ -47,9 +49,15 @@
   },
   "lines": {
     "picar": "Deslize para picar",
+    "picar_item": "Deslize para picar {item}",
+    "picar_names": {
+      "cenoura": "a cenoura"
+    },
     "mexer": "Gire o dedo em volta da panela",
-    "servir": "Leve a concha até a tigela",
-    "heart": "Agora jogue o coração na tigela",
+    "servir": "Segure para encher até a linha",
+    "serve_now": "Agora! Solte!",
+    "serve_more": "Falta um pouco, segure de novo",
+    "serve_spill": "Transbordou!",
     "perfect": "Perfeito!",
     "good": "Boa!",
     "bad": "Torto",

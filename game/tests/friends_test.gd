@@ -38,7 +38,7 @@ func _run() -> void:
 	check(state.call("give_friend", "pipoca") != "" and inventory.count("carrot_snack") == 19, "janela bloqueia sem consumir")
 	check(state.call("claim_quest", "nina_pipoca") == "", "missão concluível sem ciclo")
 	p.owned["blender"] = true
-	p.claimed_quests["bloblo_potato"] = true
+	p.claimed_quests["bloblo_more_crops"] = true
 	p.claimed_quests["bloblo_sweet_potato"] = true
 	state.call("_changed")
 	var present: Array = state.call("friends_present")

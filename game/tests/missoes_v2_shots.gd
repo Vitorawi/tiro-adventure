@@ -138,7 +138,7 @@ func _run() -> void:
 	state.call("dev_unlock_everything")
 	await create_timer(2.2).timeout
 	_hide_modals()
-	for id: String in ["week_coop", "bloblo_first_fish", "bloblo_rod"]:
+	for id: String in ["week_coop"]:
 		state.get("progress").claimed_quests.erase(id)
 	state.call("_changed")
 	await create_timer(0.3).timeout

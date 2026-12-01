@@ -138,7 +138,7 @@ func _run() -> void:
 	await pause(0.4)
 	await tap_control("BuyItem")
 	await tap_control("BuyItem")
-	check(state.call("usable_plot_indices") == [0, 1, 2, 3] and state.get("coins") == 190, "dois canteiros a 20 pela banca")
+	check(state.call("usable_plot_indices") == [0, 1, 2, 3] and state.get("coins") == 180, "dois canteiros a 25 pela banca")
 	check(state.call("buy_shop_item", "week_plot") != "", "banca não vende um terceiro canteiro")
 	events.sheet_close_requested.emit()
 	state.call("dev_week_goto", 2)
@@ -153,7 +153,7 @@ func _run() -> void:
 	await shot("02_banca")
 	await tap_control("BuyItem")
 	check(state.call("has_upgrade", "chicken_coop") and state.call("animal_count", "chicken_coop") == 0, "kit instala o galinheiro vazio")
-	check(state.get("coins") == 150 and state.call("buy_shop_item", "week_coop") != "", "kit cobra 60 e devolve 20 uma vez")
+	check(state.get("coins") == 140 and state.call("buy_shop_item", "week_coop") != "", "kit cobra 60 e devolve 20 uma vez")
 	var coins_before_hen: int = state.get("coins")
 	state.call("dev_add_coins", 30)  # a primeira galinha se compra à parte, por 30
 	check(state.call("buy_animal", "chicken_white") == "" and state.get("coins") == coins_before_hen, "primeira galinha por 30")
@@ -181,7 +181,7 @@ func _run() -> void:
 	# E11: o primeiro lote de ovos também abre o cartão Achado!.
 	(main.get("_celebration") as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	check(state.call("buy_shop_item", "week_bed") == "" and state.call("has_upgrade", "dog_bed") and state.get("coins") == 110, "kit constrói caminha por 40")
+	check(state.call("buy_shop_item", "week_bed") == "" and state.call("has_upgrade", "dog_bed") and state.get("coins") == 100, "kit constrói caminha por 40")
 	check(state.call("buy_shop_item", "week_teether") == "Continue a História", "mordedor espera dia 7")
 
 	state.call("finish_fishing_tutorial")
@@ -228,7 +228,7 @@ func _run() -> void:
 	check(room.find_child("week_audience_lais", true, false).visible and room.find_child("week_audience_bloblo", true, false).visible, "plateia no lote no dia 6")
 	state.call("dev_week_goto", 7)
 	state.call("dev_content_day", 11)
-	check(state.call("buy_shop_item", "week_teether") == "" and inventory("chew_ring") == 1 and state.get("coins") == 60, "mordedor construído por 50")
+	check(state.call("buy_shop_item", "week_teether") == "" and inventory("chew_ring") == 1 and state.get("coins") == 50, "mordedor construído por 50")
 	check(state.call("buy_shop_item", "week_teether") != "", "mordedor só pode ser comprado uma vez")
 	state.call("dev_set_phase", "teething")
 	check(not visible_region("silo"), "quando cresce a cerca do silo sai")

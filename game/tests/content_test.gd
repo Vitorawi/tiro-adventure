@@ -269,19 +269,35 @@ func _run() -> void:
 			check(data.upgrades.has(upgrade), id + ": compra existente " + upgrade)
 		for resource: String in site.resources:
 			check(data.nature_resources.has(resource), id + ": material com coleta definida")
-	var cart_ids := {}
-	for pair: Array in data.cart_orders:
-		check(pair.size() == 2 and pair[0] != pair[1], "carroça: dois pedidos distintos por dia")
-		for id: String in pair:
-			var order: Dictionary = data.cart_catalog.get(id, {})
-			check(not order.is_empty() and not cart_ids.has(id), "carroça: pedido válido e único na rotação " + id)
-			cart_ids[id] = true
-			for item: String in order.get("inputs", {}):
-				check(db.get("items").has(item) and int(order.inputs[item]) > 0, id + ": produto da encomenda")
-			if order.has("trick"):
-				check(data.tricks.has(order.trick) and int(order.get("tip", 0)) > 0, id + ": truque com gorjeta")
+	# Carroça: modelos de pedido de PRATOS (tipo e/ou ingrediente-chave), 2 comuns + 1 especial por dia.
+	var dishes: Dictionary = db.get("dishes")
+	var cart_commons := {}
+	var cart_specials := {}
 	for id: String in data.cart_catalog:
-		check(cart_ids.has(id) and not data.orders.has(id), id + ": pedido exclusivo da rotação da carroça")
+		var order: Dictionary = data.cart_catalog[id]
+		check(not data.orders.has(id), id + ": pedido exclusivo da carroça")
+		check(int(order.coins) > 0 and int(order.coins) % 5 == 0, id + ": moedas em múltiplo de 5")
+		check(order.has("special") and int(order.requirements.story_day) >= 4, id + ": especial/comum e capítulo de abertura")
+		check(not (order.dishes as Array).is_empty(), id + ": pede pelo menos um prato")
+		for line: Dictionary in order.dishes:
+			var type_id := str(line.get("type", ""))
+			var key := str(line.get("with", ""))
+			check(int(line.count) > 0 and (type_id != "" or key != ""), id + ": linha de prato válida")
+			check(type_id == "" or dishes.types.has(type_id), id + ": tipo de prato existente")
+			check(key == "" or dishes.ingredients.has(key) or dishes.categories.has(key), id + ": ingrediente-chave existente")
+		if order.has("trick"):
+			check(data.tricks.has(order.trick) and int(order.get("tip", 0)) > 0, id + ": truque com gorjeta")
+		var group := cart_specials if bool(order.special) else cart_commons
+		group[int(order.requirements.story_day)] = int(group.get(int(order.requirements.story_day), 0)) + 1
+	for chapter in range(4, 12):
+		var commons := 0
+		var specials := 0
+		for day: int in cart_commons:
+			if day <= chapter: commons += int(cart_commons[day])
+		for day: int in cart_specials:
+			if day <= chapter: specials += int(cart_specials[day])
+		check(commons >= 2 and specials >= 1, "carroça: capítulo %d tem 2 comuns e 1 especial elegíveis" % chapter)
+	check(int(data.shops.week_cart.requirements.story_day) == 4, "carroça abre no capítulo 4")
 	for id: String in data.orders:
 		check("lais_first_crops" in data.orders[id].requirements.get("quests", []), id + ": pedido reconhece a horta da primeira semana")
 	for friend_id: String in db.get("friends").friends:
@@ -332,7 +348,7 @@ func _collect_skills(value: Variant, refs: Array[String]) -> void:
 ## Simula um jogador que avança as linhas de NPC em paralelo com a história: a cada capítulo,
 ## cada linha anda até onde os requisitos deixam. Todo destino precisa existir e estar aberto.
 func _week_counter(key: String) -> bool:
-	if key in ["arrival_box", "name_call", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "trick_show", "play_rope", "hide_found", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
+	if key in ["arrival_box", "name_call", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_rope", "hide_found", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
 		return true
 	if key.begins_with("plant:"): return db.get("crops").has(key.trim_prefix("plant:"))
 	if key.begins_with("buy:"): return db.get("progression").shop_items.has(key.trim_prefix("buy:"))

@@ -56,7 +56,7 @@ func _run() -> void:
 		var warehouse: Dictionary = database.get("progression").upgrades.warehouse
 		warehouse["cost"] = 150
 		warehouse["materials"] = {"wood": 8, "stone": 4}
-		warehouse["requirements"] = {"quests": ["bloblo_silo"]}
+		warehouse["requirements"] = {"quests": ["week_plots"]}
 	state.call("reset")
 	var progress: Object = state.get("progress")
 	progress.seen["intro"] = true

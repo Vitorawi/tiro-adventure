@@ -86,6 +86,12 @@ func run() -> void:
 		found_closed = found_closed or state.find_reward("farm").get("items", {}).has("golden_worm")
 	check(not found_closed, "sem a missão, nenhum montinho dá a minhoca")
 	_fresh(true)
+	var worm_goal := {"type": "stat", "key": "find_item:golden_worm", "target": 1}
+	state.finds.worlds["farm"] = {"next_at": state.now() + 300.0, "pending": 0, "spot": 0, "dug": 0, "seed": 11}
+	var note: String = state.goal_note(worm_goal)
+	check(note.begins_with("Montinhos cavados: 0/4") and "próximo em" in note, "a missão mostra montinhos e o próximo (%s)" % note)
+	state.finds.worlds["farm"].pending = 1
+	check("tem um no Sítio" in state.goal_note(worm_goal), "a missão avisa o montinho esperando")
 	var dug_at := -1
 	for i in 8:
 		state.update_finds()

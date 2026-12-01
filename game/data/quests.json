@@ -222,7 +222,7 @@
     "goals": [
       {
         "type": "quest",
-        "key": "bloblo_first_fish",
+        "key": "week_fish",
         "label": "Pescar com a vovó"
       }
     ],
@@ -459,134 +459,197 @@
     "chapter": 13,
     "order": 30
   },
-  "bloblo_meet": {
-    "auto_claim": true,
-    "claim_sheet": false,
+  "bloblo_more_crops": {
     "npc": "bloblo",
-    "name": "A vovó Bloblo",
-    "dialogue": "Oi, querido! Amigo da Laís é meu amigo. Vem ver as plantações!",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "talk:bloblo",
-        "target": 1,
-        "label": "Falar com a vovó Bloblo"
-      }
-    ],
-    "rewards": {},
-    "kind": "line",
-    "line": "bloblo",
-    "order": 10,
-    "requirements": {
-      "quests": [
-        "lais_farm"
-      ]
-    }
-  },
-  "first_harvest": {
-    "auto_claim": true,
-    "claim_sheet": false,
-    "npc": "bloblo",
-    "requirements": {
-      "quests": [
-        "first_meal"
-      ]
-    },
-    "name": "A primeira colheita",
-    "dialogue": "Você já colheu sozinho! O que você colher vai para o cesto, que cabe pouquinho.",
+    "name": "Ajude na horta",
+    "dialogue": "Preciso de ajuda na horta, querido! Planta, rega e colhe: com mais colheita, o cesto mexe.",
     "goals": [
       {
         "type": "stat",
         "key": "harvest",
+        "target": 8,
+        "fresh": true,
+        "label": "Colher 8 hortaliças"
+      }
+    ],
+    "rewards": {
+      "coins": 5
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 12,
+    "requirements": {
+      "chapter": 2
+    },
+    "go": {
+      "world": "farm",
+      "place": "plots"
+    }
+  },
+  "bloblo_sell_surplus": {
+    "auto_claim": true,
+    "claim_sheet": false,
+    "npc": "bloblo",
+    "name": "Sobrou? Vende!",
+    "dialogue": "Sobrou colheita? Vende na minha banca e vê as moedas crescerem.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "sold:farm",
+        "target": 6,
+        "fresh": true,
+        "label": "Vender 6 colheitas na banca"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 14,
+    "requirements": {
+      "chapter": 2
+    },
+    "go": {
+      "world": "farm",
+      "place": "early_market"
+    }
+  },
+  "bloblo_dig": {
+    "npc": "bloblo",
+    "name": "O faro do Tiro",
+    "dialogue": "Olha o Tiro farejando ali! Vai ver o que ele acha embaixo da terra.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "find",
+        "target": 2,
+        "fresh": true,
+        "label": "Cavar 2 montinhos do Tiro"
+      }
+    ],
+    "rewards": {
+      "coins": 5
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 16,
+    "requirements": {
+      "chapter": 2
+    }
+  },
+  "bloblo_stars": {
+    "npc": "bloblo",
+    "name": "Capricha no tempero",
+    "dialogue": "Quem cozinha junto com carinho faz prato de estrela! Tenta caprichar, vai.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "dish_stars:2",
         "target": 1,
-        "label": "Colher uma hortaliça"
+        "fresh": true,
+        "label": "Cozinhar 1 prato com 2 estrelas"
       }
     ],
     "rewards": {
       "coins": 10,
-      "skill_xp": {
-        "agriculture": 15
-      }
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 20
-  },
-  "bloblo_more_crops": {
-    "npc": "bloblo",
-    "name": "Colheita farta",
-    "dialogue": "Mais umas colheitas e o cesto enche! Planta, rega e colhe.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "harvest",
-        "target": 3,
-        "fresh": true,
-        "label": "Colher 3 vezes"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 30
-  },
-  "bloblo_rod": {
-    "auto_claim": true,
-    "claim_sheet": false,
-    "npc": "bloblo",
-    "name": "A vara da vovó",
-    "dialogue": "Essa vara de bambu era do meu velho… Agora é sua! Vem, a lagoa é logo ali.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "fish",
-        "target": 1,
-        "label": "Pescar na lagoa"
-      }
-    ],
-    "rewards": {
-      "rods": [
-        "bamboo_rod"
-      ],
       "items": {
-        "bait_worm": 5
+        "oat": 2
       }
     },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 18,
+    "requirements": {
+      "chapter": 3
+    },
+    "go": {
+      "world": "house",
+      "place": "stove"
+    }
+  },
+  "bloblo_stew": {
+    "npc": "bloblo",
+    "name": "Ensopado para a vovó",
+    "dialogue": "Ai, que saudade de um ensopado! Faz um pra mim?",
+    "goals": [
+      {
+        "type": "deliver",
+        "key": "vegetable_soup",
+        "target": 1,
+        "label": "Entregar um ensopado"
+      }
+    ],
+    "rewards": {
+      "coins": 15,
+      "skill_xp": {
+        "cooking": 15
+      }
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 20,
     "requirements": {
       "quests": [
-        "week_fish"
-      ]
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 73
+        "first_kitchen"
+      ],
+      "chapter": 3
+    }
   },
-  "bloblo_first_fish": {
-    "auto_claim": true,
-    "claim_sheet": false,
+  "bloblo_eggs": {
     "npc": "bloblo",
-    "name": "Primeira fisgada",
-    "dialogue": "Agora é com você! Toque na água, segure o botão para arremessar e fisgue quando a boia afundar.",
+    "name": "Ovos frescos",
+    "dialogue": "As galinhas estão botando! Junta uns ovos para a gente.",
     "goals": [
       {
         "type": "stat",
-        "key": "fish",
-        "target": 1,
-        "label": "Pescar um peixe"
+        "key": "produce:egg",
+        "target": 6,
+        "fresh": true,
+        "label": "Pegar 6 ovos"
       }
     ],
     "rewards": {
-      "coins": 10
+      "items": {
+        "corn": 4
+      }
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 74,
+    "order": 22,
+    "requirements": {
+      "chapter": 4
+    },
     "go": {
       "world": "farm",
-      "place": "fishing",
-      "hint": "Sítio → lagoa"
+      "place": "chicken_coop"
+    }
+  },
+  "bloblo_cart": {
+    "npc": "bloblo",
+    "name": "Freguês fiel",
+    "dialogue": "O Feirante gostou da nossa comida! Vamos atender mais uns pedidos dele?",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "cart_delivery",
+        "target": 3,
+        "fresh": true,
+        "label": "Entregar 3 pedidos na carroça"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 24,
+    "requirements": {
+      "chapter": 5
+    },
+    "go": {
+      "world": "farm",
+      "place": "week_cart"
     }
   },
   "bloblo_three_fish": {
@@ -614,98 +677,140 @@
       }
     ],
     "rewards": {
-      "coins": 15,
       "items": {
         "bait_worm": 5
       }
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 76,
+    "order": 26,
+    "requirements": {
+      "chapter": 6
+    },
     "go": {
       "world": "farm",
       "place": "fishing",
       "hint": "Sítio → lagoa"
     }
   },
-  "bloblo_worms": {
+  "bloblo_big_tilapia": {
     "npc": "bloblo",
-    "name": "Minhocas acabam",
-    "dialogue": "Minhoca é o que mais acaba! Tem na minha banca, e às vezes aparece uma ao colher.",
+    "name": "Tilápia das grandes",
+    "dialogue": "Quero ver uma tilápia das grandes! Capricha na pescaria.",
     "goals": [
       {
         "type": "stat",
-        "key": "bought:bait_worm",
+        "key": "fish_size:large:fish_tilapia",
         "target": 1,
-        "fresh": true,
-        "label": "Comprar minhocas na banca"
+        "label": "Pegar uma tilápia Grande"
       }
     ],
     "rewards": {
-      "coins": 5
+      "coins": 10,
+      "items": {
+        "bolt": 1
+      }
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 78,
+    "order": 28,
+    "requirements": {
+      "quests": [
+        "week_fish_dish"
+      ]
+    },
     "go": {
       "world": "farm",
-      "place": "shop:worm_pack",
-      "spot": "early_market",
-      "hint": "Sítio → banca da vovó"
+      "place": "fishing",
+      "hint": "Sítio → lagoa"
     }
   },
-  "bloblo_potato": {
+  "bloblo_fruit": {
     "npc": "bloblo",
-    "name": "Batata rende mais",
-    "dialogue": "Você já pegou o jeito das cenouras! Agora vamos plantar batata: demora um pouco, mas rende mais!",
+    "name": "Cesta de frutas",
+    "dialogue": "Que tal uma cesta de frutas do pomar para a vovó? Maçã e banana, três de cada.",
     "goals": [
       {
-        "type": "stat",
-        "key": "harvest:potato",
-        "target": 1,
-        "label": "Colher batata"
+        "type": "deliver",
+        "key": "apple",
+        "target": 3,
+        "label": "Entregar 3 maçãs"
+      },
+      {
+        "type": "deliver",
+        "key": "banana",
+        "target": 3,
+        "label": "Entregar 3 bananas"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "line",
+    "line": "bloblo",
+    "order": 30,
+    "requirements": {
+      "chapter": 7
+    },
+    "go": {
+      "world": "farm",
+      "place": "orchard"
+    }
+  },
+  "farm_deed": {
+    "npc": "bloblo",
+    "name": "A escritura do sítio",
+    "dialogue": "Você leva jeito! Quer um pedaço do sítio só seu?",
+    "goals": [
+      {
+        "type": "owned",
+        "key": "farm",
+        "label": "Comprar a escritura"
       }
     ],
     "rewards": {
       "coins": 15,
       "skill_xp": {
-        "agriculture": 15
+        "agriculture": 20
       }
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 50
+    "order": 32,
+    "requirements": {
+      "chapter": 8
+    }
   },
-  "bloblo_stew": {
+  "bloblo_special": {
     "npc": "bloblo",
-    "name": "Um ensopado quentinho",
-    "dialogue": "Ai, que saudade de um ensopado! Faz um pra mim?",
+    "name": "Orgulho da vovó",
+    "dialogue": "O Feirante trouxe um pedido especial! Se entregar com três estrelas, a vovó fica toda orgulhosa.",
     "goals": [
       {
-        "type": "deliver",
-        "key": "vegetable_soup",
+        "type": "stat",
+        "key": "cart_special_3stars",
         "target": 1,
-        "label": "Entregar um ensopado"
+        "fresh": true,
+        "label": "Entregar uma encomenda especial com 3 estrelas"
       }
     ],
     "rewards": {
-      "coins": 30,
-      "skill_xp": {
-        "cooking": 15
-      }
+      "coins": 40
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 60,
+    "order": 34,
     "requirements": {
-      "quests": [
-        "first_kitchen"
-      ]
+      "chapter": 9
+    },
+    "go": {
+      "world": "farm",
+      "place": "week_cart"
     }
   },
   "bloblo_chew_ring": {
     "npc": "bloblo",
-    "name": "Argolinha da vovó",
+    "name": "O mordedor da vovó",
     "dialogue": "Costurei uma argolinha de pano; molha, gela e ele morde à vontade. Só preciso de cenouras para a massa e uns moranguinhos para o recheio!",
     "goals": [
       {
@@ -729,34 +834,41 @@
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 62,
+    "order": 36,
     "requirements": {
       "quests": [
         "first_kitchen"
+      ],
+      "chapter": 11
+    }
+  },
+  "bloblo_meet": {
+    "auto_claim": true,
+    "claim_sheet": false,
+    "npc": "bloblo",
+    "name": "A vovó Bloblo",
+    "dialogue": "Oi, querido! Amigo da Laís é meu amigo. Vem ver as plantações!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "talk:bloblo",
+        "target": 1,
+        "label": "Falar com a vovó Bloblo"
+      }
+    ],
+    "rewards": {},
+    "kind": "line",
+    "line": "bloblo",
+    "order": 10,
+    "requirements": {
+      "quests": [
+        "lais_farm"
       ]
     }
   },
-  "farm_deed": {
-    "npc": "bloblo",
-    "name": "Um pedaço do sítio",
-    "dialogue": "Você leva jeito! Quer um pedaço do sítio só seu?",
-    "goals": [
-      {
-        "type": "owned",
-        "key": "farm",
-        "label": "Comprar a escritura"
-      }
-    ],
-    "rewards": {
-      "coins": 30,
-      "skill_xp": {
-        "agriculture": 20
-      }
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 70
-  },
+  
+  
+  
   "stone_path": {
     "npc": "lais",
     "name": "A primeira exploração",
@@ -1208,24 +1320,6 @@
     "line": "bloblo",
     "order": 140
   },
-  "bloblo_silo": {
-    "npc": "bloblo",
-    "name": "A colheita não cabe!",
-    "dialogue": "Vamos arrumar o silo. Assim sobra lugar para a próxima colheita.",
-    "goals": [
-      {
-        "type": "owned",
-        "key": "silo",
-        "label": "Arrumar o silo no sítio"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 27
-  },
   "bloblo_warehouse": {
     "npc": "guide",
     "name": "Tudo no seu lugar",
@@ -1643,7 +1737,7 @@
       }
     ],
     "rewards": {
-      "coins": 15,
+      "coins": 10,
       "items": {
         "dog_food": 2
       }
@@ -1671,7 +1765,7 @@
       }
     ],
     "rewards": {
-      "coins": 20,
+      "coins": 10,
       "skill_xp": {
         "agriculture": 15
       }
@@ -1682,7 +1776,7 @@
     "requirements": {
       "quests": [
         "first_kitchen",
-        "bloblo_potato"
+        "bloblo_more_crops"
       ]
     }
   },
@@ -1699,7 +1793,7 @@
       }
     ],
     "rewards": {
-      "coins": 25,
+      "coins": 15,
       "skill_xp": {
         "agriculture": 20
       }
@@ -1744,33 +1838,7 @@
     "kind": "retired",
     "order": 22
   },
-  "bloblo_big_tilapia": {
-    "npc": "bloblo",
-    "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Capricha na pescaria.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "fish_size:large:fish_tilapia",
-        "target": 1,
-        "label": "Pegar uma tilápia Grande"
-      }
-    ],
-    "rewards": {
-      "coins": 20,
-      "items": {
-        "bolt": 1
-      }
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 72,
-    "requirements": {
-      "quests": [
-        "week_fish_dish"
-      ]
-    }
-  },
+  
   "merchant_fishing": {
     "npc": "merchant",
     "name": "Vara nova",
@@ -2004,25 +2072,7 @@
       "chapter": 12
     }
   },
-  "bloblo_dig": {
-    "npc": "bloblo",
-    "name": "Faro de ouro",
-    "dialogue": "Olha o Tiro cavando ali! Vai ver o que ele achou.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "find",
-        "target": 1,
-        "label": "Cavar onde o Tiro farejou"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "kind": "line",
-    "line": "bloblo",
-    "order": 25
-  },
+  
   "nina_meet": {
     "npc": "nina",
     "name": "Uma amiga na praça",
@@ -2259,32 +2309,7 @@
     "line": "nina",
     "order": 110
   },
-  "bloblo_sell_surplus": {
-    "auto_claim": true,
-    "claim_sheet": false,
-    "npc": "bloblo",
-    "kind": "line",
-    "line": "bloblo",
-    "name": "As primeiras moedas",
-    "dialogue": "Pode vender uma parte do que colher aqui mesmo. Assim você consegue moedas para continuar plantando.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "sold",
-        "target": 1,
-        "label": "Vender um produto que sobrou"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "order": 22,
-    "requirements": {"quests": ["week_market"]},
-    "go": {
-      "world": "farm",
-      "place": "early_market"
-    }
-  },
+  
   "merchant_first_sale": {
     "npc": "merchant",
     "kind": "line",
@@ -2729,6 +2754,28 @@
       "growth": true
     }
   },
+  "week_silo": {
+    "auto_claim": true,
+    "npc": "bloblo",
+    "name": "O cesto encheu",
+    "dialogue": "O cesto da horta já está cheio, e ainda tem muita colheita pela frente! Vamos montar o silo: cabe o dobro.",
+    "goals": [
+      {
+        "type": "owned",
+        "key": "silo",
+        "target": 1,
+        "label": "Montar o silo no sítio"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 2,
+    "order": 3,
+    "go": {
+      "world": "farm",
+      "place": "buy:silo"
+    }
+  },
   "lais_photo": {
     "auto_claim": true,
     "npc": "lais",
@@ -2745,7 +2792,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 2,
-    "order": 3,
+    "order": 4,
     "go": {
       "notebook": "album"
     }
@@ -2998,7 +3045,7 @@
       }
     ],
     "rewards": {
-      "coins": 40
+      "coins": 20
     },
     "kind": "main",
     "chapter": 2,
@@ -3026,7 +3073,7 @@
         "label": "Plantar abóbora"
       }
     ],
-    "rewards": {"coins": 30},
+    "rewards": {"coins": 15},
     "kind": "main",
     "chapter": 2,
     "order": 2,
@@ -3051,7 +3098,7 @@
     "rewards": {},
     "kind": "main",
     "chapter": 2,
-    "order": 4,
+    "order": 5,
     "go": {
       "world": "house",
       "place": "buy:fridge"
@@ -3069,11 +3116,11 @@
       }
     ],
     "rewards": {
-      "coins": 10
+      "coins": 5
     },
     "kind": "main",
     "chapter": 2,
-    "order": 5,
+    "order": 6,
     "go": {
       "world": "house",
       "place": "recipe:vegetable_soup",
@@ -3432,13 +3479,35 @@
   "week_cart_order": {
     "npc": "merchant",
     "name": "A carroça",
-    "dialogue": "Faço duas encomendas por dia. Veja o que pode trazer hoje.",
+    "dialogue": "Parei no portão e vi a comida caseira do sítio. Traga pratos prontos, que eu pago bem: quanto mais estrelas, melhor!",
     "goals": [
       {
         "type": "stat",
         "key": "cart_delivery",
         "target": 1,
-        "label": "Entregar uma encomenda da carroça"
+        "label": "Entregar um pedido de pratos na carroça"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 4,
+    "order": 40,
+    "go": {
+      "world": "farm",
+      "place": "week_cart"
+    },
+    "npc_world": "farm"
+  },
+  "week_cart_special": {
+    "npc": "merchant",
+    "name": "Encomenda especial",
+    "dialogue": "Hoje tenho uma encomenda especial, com pedido grande e pagamento muito melhor. Capriche nos pratos!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "cart_special",
+        "target": 1,
+        "label": "Entregar uma encomenda especial da carroça"
       }
     ],
     "rewards": {},
@@ -3464,7 +3533,7 @@
       }
     ],
     "rewards": {
-      "coins": 10
+      "coins": 5
     },
     "kind": "main",
     "chapter": 9,
@@ -3601,7 +3670,7 @@
       }
     ],
     "rewards": {
-      "coins": 40
+      "coins": 20
     },
     "kind": "line",
     "line": "secret",

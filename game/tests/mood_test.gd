@@ -100,7 +100,7 @@ func _run() -> void:
 	route.loot = old_loot
 	# Faro: um extra global por período, com mundo aberto e sem empilhar pendências.
 	fresh()
-	state.progress.claimed_quests.first_harvest = true
+	state.progress.claimed_quests.bloblo_more_crops = true
 	state.progress.claimed_quests.bloblo_sell_surplus = true
 	state.progress.claimed_quests.growth_1_puppy = true
 	state.update_finds()
@@ -118,7 +118,7 @@ func _run() -> void:
 	state.dev_next_period()
 	check(state.finds.worlds.farm.pending == 1 and state.finds.bonus_used == 1, "novo período dá um extra")
 	fresh(false)
-	state.progress.claimed_quests.first_harvest = true
+	state.progress.claimed_quests.bloblo_more_crops = true
 	state.update_finds()
 	state.advance_clock(21)
 	state.update_finds()

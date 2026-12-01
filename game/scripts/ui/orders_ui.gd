@@ -97,28 +97,112 @@ static func build_cart() -> Control:
 
 static func _cart_order(box: VBoxContainer, id: String) -> void:
 	var data: Dictionary = Database.progression.cart_catalog[id]
+	var view := GameState.cart_order_view(id)
 	var card := StepCardUi.inner_card(box, "Order_" + id, Vector4i(10, 7, 10, 8))
-	card.add_child(StepCardUi.wood(str(data.name), 17))
-	var row := UiKit.hbox(6)
-	card.add_child(row)
-	for item: String in data.inputs:
-		row.add_child(_need(item, int(data.inputs[item])))
-	row.add_child(SellUi.spacer())
-	row.add_child(_reward_box(int(data.rewards.coins)))
+	var head := UiKit.hbox(6)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(head)
+	var title := StepCardUi.wood(str(data.name), 17)
+	title.name = "OrderName"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	head.add_child(title)
+	if bool(view.special):
+		head.add_child(_special_seal())
+	for index in view.lines.size():
+		card.add_child(_cart_line(view.lines[index], index))
+	var foot := UiKit.hbox(6)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(foot)
+	foot.add_child(_reward_box(int(view.coins_now)))
+	var mult := float(view.get("mult", 1.0))
+	if mult > 1.001:
+		var percent := roundi((mult - 1.0) * 100.0)
+		var chip := StepCardUi.wood_chip(UiKit.ui_icon("rare_star"), "+%d%%" % percent, "have", Callable(), "StarBonus")
+		foot.add_child(chip)
+	foot.add_child(SellUi.spacer())
 	var trick := str(data.get("trick", ""))
-	if trick != "":
-		var label := StepCardUi.wood("%s · gorjeta de %d" % [Database.progression.tricks[trick].name, int(data.tip)], 15)
-		card.add_child(label)
+	if trick != "" and not GameState.cart_order_offer(id).is_empty():
+		var tip := StepCardUi.wood("+%d · %s" % [int(data.tip), Database.progression.tricks[trick].name], 14)
+		tip.name = "TipNote"
+		foot.add_child(tip)
 	var reason := GameState.order_error(id)
 	if reason != "":
-		var status := StepCardUi.wood(reason, 15)
+		var status := StepCardUi.lock_note(reason)
 		status.name = "CartOrderStatus"
+		status.set_meta("reason", reason)
 		card.add_child(status)
 		return
 	var day := GameState.cart_day()
 	var deliver := StepCardUi.go_button("Entregar", _offer_cart_trick.bind(id, day))
 	deliver.name = "DeliverOrder"
 	card.add_child(deliver)
+
+
+## Uma linha do pedido: ícone do tipo de prato, ×N, o ingrediente-chave (se pedir) e o "tem/precisa". Toque = "Como fazer".
+static func _cart_line(line: Dictionary, index: int) -> Control:
+	var ok := int(line.have) >= int(line.count)
+	var result := BagUi.plain_button(TaskHelp.open.bind("item", str(line.icon), int(line.count)))
+	result.name = "CartLine_%d" % index
+	result.custom_minimum_size = Vector2(0.0, 44.0)
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := UiKit.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_child(row)
+	StepCardUi.stretch(row)
+	var holder := Control.new()
+	holder.name = "Picture"
+	holder.custom_minimum_size = Vector2(40.0, 40.0)
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := SellUi.item_icon(str(line.icon))
+	holder.add_child(icon)
+	icon.position = (holder.custom_minimum_size - icon.size) / 2.0
+	row.add_child(holder)
+	var amount := StepCardUi.wood("×%d" % int(line.count), 18)
+	amount.name = "Amount"
+	row.add_child(amount)
+	if str(line.with) != "":
+		var chip := StepCardUi.wood_chip(Database.item_icon(str(line.with_icon)), "com " + str(line.with_name).to_lower(), "", Callable(), "WithChip")
+		row.add_child(chip)
+	row.add_child(SellUi.spacer())
+	var count := pill("green" if ok else "orange", Vector2(42.0, 20.0), 65, 65, "Count")
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var label := MissionUi.text("%d/%d" % [int(line.have), int(line.count)], 12, Palette.WOOD_CREAM, 3)
+	label.name = "CountLabel"
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count.add_child(label)
+	label.position = Vector2.ZERO
+	label.size = Vector2(42.0, 18.0)
+	row.add_child(count)
+	return result
+
+
+## Selo dourado dos pedidos especiais da carroça.
+static func _special_seal() -> Control:
+	var panel := PanelContainer.new()
+	panel.name = "SpecialSeal"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("f6cf5c")
+	style.border_color = Color("b8862b")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(15)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 2.0
+	style.content_margin_bottom = 2.0
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := UiKit.hbox(4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var star := UiKit.icon(UiKit.ui_icon("rare_star"), 20)
+	star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	row.add_child(star)
+	row.add_child(StepCardUi.wood("Especial", 14))
+	panel.add_child(row)
+	return panel
 
 
 static func _offer_cart_trick(id: String, day: int) -> void:
@@ -133,12 +217,12 @@ static func _offer_cart_trick(id: String, day: int) -> void:
 
 static func _finish_cart_order(id: String, day: int, offer: Dictionary) -> void:
 	var tip := int(offer.get("tip", 0)) if offer == GameState.cart_order_offer(id) else 0
+	var paid := int(GameState.cart_order_view(id).coins_now)  # antes da baixa: depois o prato já saiu do estoque
 	var error := GameState.fulfill_order(id, offer, day)
 	if error != "":
 		Events.toast_requested.emit(error)
 		return
-	var data: Dictionary = Database.progression.cart_catalog[id]
-	Events.items_gained.emit({}, int(data.rewards.coins) + tip, Vector2(-1, -1))
+	Events.items_gained.emit({}, paid + tip, Vector2(-1, -1))
 	Haptics.success()
 	if tip > 0:
 		Events.toast_requested.emit("Gorjeta do cliente · +%d moedas" % tip)

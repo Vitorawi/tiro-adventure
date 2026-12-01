@@ -657,7 +657,7 @@
       "approach": [1836, 1076],
       "footprint": [[1866, 1089], [1900, 1105], [1866, 1121], [1832, 1105]],
       "requirements": {
-        "story_day": 9
+        "story_day": 4
       }
     },
     {
@@ -668,7 +668,7 @@
       "scale": 0.62,
       "footprint": [[1904, 1094], [1918, 1103], [1904, 1112], [1890, 1103]],
       "requirements": {
-        "story_day": 9
+        "story_day": 4
       }
     },
     {

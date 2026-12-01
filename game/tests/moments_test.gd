@@ -148,7 +148,7 @@ func _run() -> void:
 	check(state.return_due_walk(false) and count("brave") == 1, "volta rende um momento")
 	check(not state.return_due_walk(false) and count("brave") == 1, "mesma volta não duplica")
 	fresh()
-	state.progress.claimed_quests.first_harvest = true
+	state.progress.claimed_quests.bloblo_more_crops = true
 	state.finds.worlds.farm = {"pending": 1, "dug": 1, "seed": 1, "next_at": state.now(), "spot": 0}
 	var found: Dictionary = state.dig("farm")
 	check(not found.is_empty() and count("smart") == 1, "achado novo pelo faro real")

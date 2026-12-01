@@ -267,6 +267,13 @@ static func goal_row(id: String, quest: Dictionary, index: int, is_next: bool, c
 	name_label.custom_minimum_size.x = 100.0
 	top.add_child(name_label)
 	column.add_child(top)
+	var note := GameState.goal_note(goal)
+	if note != "":
+		var note_label := wood(note, text_px - 1, Color(Palette.WOOD_INK, 0.7))
+		note_label.name = "StepGoalNote_%d" % index
+		note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note_label.custom_minimum_size.x = 100.0
+		column.add_child(note_label)
 
 	var low := UiKit.hbox(6)
 	low.mouse_filter = Control.MOUSE_FILTER_IGNORE

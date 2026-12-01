@@ -37,7 +37,7 @@ func _run() -> void:
 	check(db.call("place_with_panel", "station:blender") == ["house", "blender"], "Ir leva ao lugar próprio")
 	state.get("progress").owned["stove"] = true
 	state.set("unlimited_storage", true)
-	for quest: String in ["bloblo_potato", "bloblo_sweet_potato"]:
+	for quest: String in ["bloblo_more_crops", "bloblo_sweet_potato"]:
 		state.get("progress").claimed_quests[quest] = true
 	for id: String in ["strawberry_pop", "strawberry_juice", "mashed_potato", "sweet_potato_chips"]:
 		var recipe: Dictionary = db.get("recipes")[id]

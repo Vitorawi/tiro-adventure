@@ -88,7 +88,7 @@ func _plot_costs() -> void:
 	var ints: Array[int] = []
 	for cost in costs:
 		ints.append(int(cost))
-	check(ints == [0, 0, 20, 20, 80, 140, 220, 340], "custos dos canteiros comuns da horta (%s)" % str(costs))
+	check(ints == [0, 0, 25, 25, 80, 140, 220, 340], "custos dos canteiros comuns da horta (%s)" % str(costs))
 	check(int(db.get("farm").initial_plots) == 2 and int(db.get("farm").plots) == 9 and int(db.get("farm").greenhouse_plots) == 4, "índices e quantidades intactos")
 	_fresh()
 	state.set("coins", 2000)
@@ -189,7 +189,7 @@ func _flavors_line() -> void:
 		var req: Array = quests[id].requirements.quests
 		check("first_kitchen" in req, "%s entra depois de first_kitchen" % id)
 	check("farm_deed" in quests.bloblo_sweet_potato.requirements.quests, "batata-doce também exige farm_deed")
-	check(quests.bloblo_strawberry.rewards.coins == 15 and quests.bloblo_pumpkin.rewards.coins == 20 and quests.bloblo_sweet_potato.rewards.coins == 25, "recompensas preservadas")
+	check(quests.bloblo_strawberry.rewards.coins == 10 and quests.bloblo_pumpkin.rewards.coins == 10 and quests.bloblo_sweet_potato.rewards.coins == 15, "recompensas pela metade (economia da semana)")
 	_fresh()
 	var progress := _p()
 	progress.claimed_quests["lais_welcome"] = true
@@ -198,7 +198,7 @@ func _flavors_line() -> void:
 	for id: String in progress.line_quests("bloblo"):
 		path.append(id)
 	check("bloblo_pumpkin" not in path and "bloblo_strawberry" not in path and "bloblo_sweet_potato" not in path, "nenhum sabor na linha principal da Bloblo")
-	check(path.find("bloblo_stew") >= 0 and path.find("farm_deed") == path.find("bloblo_chew_ring") + 1 and path.find("bloblo_chew_ring") == path.find("bloblo_stew") + 1, "ensopado, argolinha (etapa 10) e escritura em sequência")
+	check(path.find("bloblo_stew") >= 0 and path.find("bloblo_stew") < path.find("farm_deed") and path.find("farm_deed") < path.find("bloblo_chew_ring"), "ensopado, escritura e argolinha em ordem (pedidos da vovó)")
 	var after_stew := path.slice(path.find("farm_deed") + 1)
 	check(not after_stew.is_empty() and not ("bloblo_pumpkin" in after_stew), "animais seguem a escritura")
 	# Com a escritura pronta e o sabor ainda aberto, a escritura é o passo ativo da linha principal.
@@ -206,8 +206,9 @@ func _flavors_line() -> void:
 		if id == "farm_deed":
 			break
 		progress.claimed_quests[id] = true
-	check(progress.current_line_quest("bloblo") == "farm_deed", "escritura é o passo ativo")
 	check(progress.current_line_quest("flavors") == "", "sabores esperam first_kitchen")
+	state.call("dev_content_day", 8)  # a escritura espera o capítulo 8
+	check(progress.current_line_quest("bloblo") == "farm_deed", "escritura é o passo ativo")
 	progress.claimed_quests["first_kitchen"] = true
 	check(progress.current_line_quest("flavors") == "bloblo_strawberry", "primeiro sabor: morango")
 	progress.claimed_quests["bloblo_strawberry"] = true

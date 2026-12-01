@@ -1,7 +1,8 @@
 extends SceneTree
 ## Etapa 05 do plano de economia: espaço finito junto da primeira horta (Cesto da horta → Silo).
 ## Cobre: capacidades 16/32/56/88, colheita cheia sem pagar nada, "Tudo" parcial, silo grátis depois da
-## primeira colheita, missão bloblo_silo (ordem 27), piso legado (40 não cai para 32) e estoque acima do teto.
+## primeira colheita, silo de 30 moedas no passo week_silo do capítulo 2 (a missão bloblo_silo saiu), Silo maior de 150
+## moedas sem material (capítulo 5), piso legado (40 não cai para 32) e estoque acima do teto.
 ## --headless --path game -s res://tests/silo_test.gd
 
 var failures := 0
@@ -92,9 +93,9 @@ func _capacities() -> void:
 	check(int(state.call("storage_floor", "silo")) == 0, "comprar não cria piso legado")
 	var upgrades: Dictionary = database.get("progression").upgrades
 	check(int(upgrades.silo_2.storage_capacity) == 24 and int(upgrades.silo_3.storage_capacity) == 32, "ampliações somam só a diferença (24 e 32)")
-	check(int(upgrades.silo_2.cost) == 100 and _materials(upgrades.silo_2) == "bolt1plank2", "silo_2: 100 moedas, tábua 2 e parafuso 1")
+	check(int(upgrades.silo_2.cost) == 150 and _materials(upgrades.silo_2) == "", "silo_2: 150 moedas, sem material")
 	check(int(upgrades.silo_3.cost) == 260 and _materials(upgrades.silo_3) == "bolt1brick2plank4", "silo_3: 260, tábua 4, tijolo 2, parafuso 1")
-	check(upgrades.silo_2.requirements.quests == ["main_4_bench"] and upgrades.silo_3.requirements.quests == ["own_business"], "pré-requisitos de _2 e _3")
+	check(int(upgrades.silo_2.requirements.story_day) == 5 and upgrades.silo_3.requirements.quests == ["own_business"], "pré-requisitos de _2 e _3")
 	check(database.get("progression").upgrades.has("silo_4"), "o _4 é da etapa 18")
 	_progress().owned.erase("silo_2")
 	_progress().owned.erase("silo_3")
@@ -133,52 +134,47 @@ func _full_harvest() -> void:
 	# Comprar o silo CHEIO amplia mesmo com itens.
 	_fresh()
 	state.get("inventory").add("carrot", 16)
-	state.get("progress").claimed_quests["first_harvest"] = true
-	check(state.call("upgrade_error", "silo") == "", "silo disponível depois da primeira colheita, sem material")
+	state.get("progress").claimed_quests["week_plots"] = true
+	state.set("coins", 100)
+	check(state.call("upgrade_error", "silo") == "", "silo disponível depois de week_plots, sem material")
 	var coins_before := int(state.get("coins"))
-	check(state.call("buy_upgrade", "silo") == "" and int(state.get("coins")) == coins_before, "silo grátis")
+	check(state.call("buy_upgrade", "silo") == "" and int(state.get("coins")) == coins_before - 30, "silo custa 30 moedas")
 	check(_inv("carrot") == 16 and int(state.call("storage_capacity", "silo")) == 32 and int(state.call("storage_space", "silo")) == 16, "comprar cheio amplia sem perder itens")
 
 
-# --- silo grátis depois da primeira colheita ------------------------------------------------
+# --- silo de 30 moedas no capítulo 2 ------------------------------------------------------------
 
 func _free_silo() -> void:
 	_fresh()
-	check(state.call("upgrade_error", "silo") != "", "silo bloqueado antes da primeira colheita")
+	check(state.call("upgrade_error", "silo") != "", "silo bloqueado antes de week_plots")
 	var silo: Dictionary = database.get("progression").upgrades.silo
-	check(int(silo.cost) == 0 and not silo.has("materials"), "silo não custa nada")
-	check(silo.requirements.quests == ["first_harvest"], "silo só pede first_harvest (não mais a queijaria)")
-	state.call("dev_complete_quest", "first_harvest")
-	check(state.call("upgrade_error", "silo") == "", "first_harvest libera o silo")
-	# Silo_2 pede a bancada (main_4_bench) e o estágio anterior.
-	state.call("buy_upgrade", "silo")
+	check(int(silo.cost) == 30 and not silo.has("materials"), "silo custa 30 moedas e nenhum material")
+	check(silo.requirements.quests == ["week_plots"], "silo pede week_plots (capítulo 2)")
 	state.set("coins", 1000)
-	state.get("inventory").add("plank", 2)
-	state.get("inventory").add("bolt", 1)
-	check(state.call("upgrade_error", "silo_2") != "", "silo_2 espera a bancada")
-	state.call("dev_complete_quest", "main_4_bench")
-	check(state.call("upgrade_error", "silo_2") == "", "silo_2 libera depois da bancada")
+	state.call("dev_complete_quest", "week_plots")
+	check(state.call("upgrade_error", "silo") == "", "week_plots libera o silo")
+	# Silo maior: 150 moedas, sem material, a partir do capítulo 5.
+	state.call("buy_upgrade", "silo")
+	state.call("dev_content_day", 4)
+	check(state.call("upgrade_error", "silo_2") != "", "silo_2 espera o capítulo 5")
+	state.call("dev_content_day", 5)
+	check(state.call("upgrade_error", "silo_2") == "", "silo_2 libera no capítulo 5, sem material")
 	var coins := int(state.get("coins"))
-	check(state.call("buy_upgrade", "silo_2") == "" and int(state.get("coins")) == coins - 100 and int(state.call("storage_capacity", "silo")) == 56, "silo_2: 100 moedas e 56")
+	check(state.call("buy_upgrade", "silo_2") == "" and int(state.get("coins")) == coins - 150 and int(state.call("storage_capacity", "silo")) == 56, "silo_2: 150 moedas e 56")
 
 
 # --- missão ----------------------------------------------------------------------------------------
 
 func _quest_order() -> void:
-	var quest: Dictionary = database.get("quests").bloblo_silo
-	check(int(quest.order) == 27 and quest.line == "bloblo" and quest.goals[0].key == "silo", "bloblo_silo: ordem 27, objetivo owned:silo")
-	check(int(quest.rewards.coins) == 10 and not quest.rewards.has("items"), "bloblo_silo: 10 moedas, sem parafuso")
-	var order := {}
-	for id: String in ["bloblo_sell_surplus", "bloblo_dig", "bloblo_silo", "bloblo_more_crops"]:
-		order[id] = int(database.get("quests")[id].order)
-	check(order.bloblo_dig < order.bloblo_silo and order.bloblo_silo < order.bloblo_more_crops, "silo depois do faro e antes de mais colheitas")
+	check(not database.get("quests").has("bloblo_silo"), "a linha da vovó não tem mais a missão do silo")
+	var quest: Dictionary = database.get("quests").week_silo
+	check(quest.kind == "main" and int(quest.chapter) == 2 and quest.goals[0].key == "silo" and quest.goals[0].type == "owned", "week_silo: passo do capítulo 2, objetivo owned:silo")
+	check(int(database.get("quests").week_plots.order) < int(quest.order) and int(quest.order) < int(database.get("quests").lais_photo.order), "silo depois dos canteiros e antes da foto")
 	_fresh()
-	state.call("dev_complete_quest", "bloblo_dig")
-	check(_progress().current_line_quest("bloblo") == "bloblo_silo", "depois do faro vem o silo")
-	# Quem já recebeu a missão não a perde nem repete.
-	_progress().claimed_quests["bloblo_silo"] = true
-	state.call("_changed")
-	check(_progress().claimed_quests.has("bloblo_silo") and _progress().current_line_quest("bloblo") != "bloblo_silo", "missão recebida não reabre")
+	state.call("dev_content_day", 2)
+	for id: String in ["week_market", "week_plots"]:
+		state.call("dev_complete_quest", id)
+	check(_progress().current_main_quest() == "week_silo", "depois dos canteiros vem o silo")
 
 
 

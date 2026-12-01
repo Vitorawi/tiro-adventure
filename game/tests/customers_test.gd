@@ -18,13 +18,13 @@ func _p() -> Object:
 func _fresh() -> void:
 	state.call("reset")
 	state.set("unlimited_storage", true)
-	state.call("dev_complete_quest", "first_harvest")
+	state.call("dev_complete_quest", "bloblo_more_crops")
 	state.call("dev_complete_quest", "lais_first_crops")  # Ato 1 + horta: as encomendas dos vizinhos esperam a primeira horta
 	state.set("level", 30)
 	state.set("coins", 100000)
 	for token: String in ["farm", "stove", "fridge", "blender", "dairy", "atelier", "workbench"]:
 		_p().owned[token] = true
-	for quest: String in ["bloblo_strawberry", "bloblo_potato"]:
+	for quest: String in ["bloblo_strawberry", "bloblo_more_crops"]:
 		_p().claimed_quests[quest] = true
 	state.call("_changed")
 

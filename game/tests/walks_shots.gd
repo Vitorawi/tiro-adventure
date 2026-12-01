@@ -40,7 +40,7 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	state.call("reset")
 	var progress: RefCounted = state.get("progress")
-	for id in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order", "nina_meet", "nina_walk"]:
+	for id in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order", "nina_meet", "nina_walk"]:
 		progress.claimed_quests[id] = true
 	progress.seen["intro"] = true
 	progress.count("walk", 6)

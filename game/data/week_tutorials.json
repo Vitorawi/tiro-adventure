@@ -391,8 +391,8 @@
         },
         {
           "target": "@servir",
-          "say": "Leve a concha ao prato. Depois, lance o coração.",
-          "gesture": "serve"
+          "say": "Segure o dedo para encher a tigela até a linha dourada.",
+          "gesture": "hold"
         }
       ],
       "resume": {
@@ -799,18 +799,18 @@
     },
     {
       "id": "cart",
-      "day": 9,
+      "day": 4,
       "title": "Carroça e encomendas",
       "format": "hand",
-      "text": "No portão, veja os dois pedidos do Feirante, toque em Entregar quando tiver os itens e use Comprar para ver o estoque.",
+      "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
       "steps": [
         {
           "target": "CartBoard",
-          "say": "Veja os ingredientes do pedido da carroça."
+          "say": "Veja os pratos que o Feirante pede."
         },
         {
           "target": "DeliverOrder",
-          "say": "Toque em Entregar quando tiver tudo."
+          "say": "Toque em Entregar quando tiver os pratos."
         },
         {
           "target": "@cart_shop",

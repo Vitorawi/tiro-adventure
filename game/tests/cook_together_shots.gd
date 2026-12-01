@@ -41,7 +41,7 @@ func press(point: Vector2) -> void:
 	click.position = at(point)
 	click.global_position = click.position
 	click.button_mask = MOUSE_BUTTON_MASK_LEFT
-	root.push_input(click)
+	root.push_input(click, true)
 
 
 func release(point: Vector2) -> void:
@@ -50,7 +50,7 @@ func release(point: Vector2) -> void:
 	click.pressed = false
 	click.position = at(point)
 	click.global_position = click.position
-	root.push_input(click)
+	root.push_input(click, true)
 
 
 func move(point: Vector2) -> void:
@@ -60,7 +60,7 @@ func move(point: Vector2) -> void:
 	motion.relative = motion.position - _last
 	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 	_last = motion.position
-	root.push_input(motion)
+	root.push_input(motion, true)
 
 
 func _hide_modals() -> void:
@@ -91,14 +91,16 @@ func _measure(label: String) -> void:
 	if current == null:
 		return
 	var screen := root.get_visible_rect().size
-	for node_name: String in ["SkipButton", "QuitButton"]:
+	for node_name: String in ["SkipButton"]:
 		var node := current.find_child(node_name, true, false) as Control
 		if node == null:
 			continue
 		var rect := Rect2(node.global_position, node.size)
 		_check(rect.size.x >= 43.5 and rect.size.y >= 43.5, "[%s] %s menor que 44 px (%s)" % [label, node_name, rect.size])
 		_check(Rect2(Vector2.ZERO, screen).encloses(rect), "[%s] %s fora da tela" % [label, node_name])
-	var hotspots: Array[Rect2] = [Rect2(30, 252, 300, 214), Rect2(24, 348, 150, 112)]
+	var hotspots: Array[Rect2] = [Rect2(24, 348, 150, 112)]
+	if str(current.get("phase")).trim_prefix("pause_") == "picar":
+		hotspots = [current.get("_board") as Rect2]
 	for spot in hotspots:
 		var corner: Vector2 = current.call("to_screen", spot.end)
 		_check(corner.x <= screen.x + 0.5 and corner.y <= screen.y + 0.5, "[%s] área de jogo passa da tela" % label)
@@ -121,6 +123,7 @@ func _run() -> void:
 	state.call("dev_unlock_everything")
 	state.call("dev_week_goto", 3)
 	state.call("_mark_all_seen")
+	state.call("dev_set_phase", "puppy")  # Filhotinho: cabeça ilustrada e suave
 	state.set("coins", 5000)
 	state.get("inventory").call("from_dict", {})
 	for item: String in ["carrot", "potato", "pumpkin", "egg"]:
@@ -141,51 +144,69 @@ func _run() -> void:
 	await shot("1_picar_inicio")
 	for n in 2:
 		var x: float = float(playing.call("guide_x"))
-		press(Vector2(x, 280))
-		move(Vector2(x, 300))
-		move(Vector2(x, 360))
-		release(Vector2(x, 360))
+		var y: float = float(playing.call("strip_center_y"))
+		press(Vector2(x, y - 20.0))
+		move(Vector2(x, y))
+		move(Vector2(x, y + 60.0))
+		release(Vector2(x, y + 60.0))
 	await shot("2_picar_cortes")
+	# terceiro corte: fecha a cenoura; os cubinhos chegam à tigela e a batata (faixa de reserva) entra
+	var x3: float = float(playing.call("guide_x"))
+	var y3: float = float(playing.call("strip_center_y"))
+	press(Vector2(x3, y3 - 20.0))
+	move(Vector2(x3, y3))
+	move(Vector2(x3, y3 + 60.0))
+	release(Vector2(x3, y3 + 60.0))
+	playing.call("tick", 0.5)
+	await shot("2b_picar_cubos")
 	var guard := 0
 	while str(playing.get("phase")) == "picar" and guard < 20:
 		var x: float = float(playing.call("guide_x"))
-		press(Vector2(x, 280))
-		move(Vector2(x, 300))
-		move(Vector2(x, 360))
-		release(Vector2(x, 360))
+		var y: float = float(playing.call("strip_center_y"))
+		press(Vector2(x, y - 20.0))
+		move(Vector2(x, y))
+		move(Vector2(x, y + 60.0))
+		release(Vector2(x, y + 60.0))
 		guard += 1
 	playing.call("tick", 0.6)
 	await shot("3_mexer_inicio")
-	var center := Vector2(180, 424)
+	var center: Vector2 = playing.call("stir_center")
+	var radius: float = playing.call("stir_radius")
 	var angle := -PI / 2.0
-	press(center + Vector2(cos(angle), sin(angle)) * 150.0)
+	press(center + Vector2(cos(angle), sin(angle)) * radius)
 	for i in 36:
 		angle += 0.3
-		move(center + Vector2(cos(angle), sin(angle)) * 150.0)
+		move(center + Vector2(cos(angle), sin(angle)) * radius)
 		playing.call("tick", 0.1)
 	await shot("4_mexer_no_ponto")
-	while str(playing.get("phase")) == "mexer":
+	var spin := 0
+	while str(playing.get("phase")) == "mexer" and spin < 300:
+		spin += 1
 		angle += 0.3
-		move(center + Vector2(cos(angle), sin(angle)) * 150.0)
+		move(center + Vector2(cos(angle), sin(angle)) * radius)
 		playing.call("tick", 0.1)
+	_check(spin < 300, "o Mexer terminou (anel %s, zona %s)" % [playing.get("ring"), playing.get("stir_zone_now")])
 	release(center)
 	playing.call("tick", 0.6)
 	await shot("5_servir_inicio")
-	var pot := Vector2(99, 404)
-	var bowl := Vector2(272, 566)
-	press(pot)
-	move(Vector2(180, 500))
-	move(Vector2(250, 540))
-	await shot("6_servir_concha")
-	move(bowl)
-	release(bowl)
-	press(pot)
-	move(bowl)
-	release(bowl)
-	await shot("7_servir_coracao")
-	press(Vector2(180, 690))
-	move(bowl)
-	release(bowl)
+	playing.set("servir_target", 0.72)
+	var spot := Vector2(180, 420)
+	press(spot)
+	for n in 20:
+		playing.call("tick", 0.05)  # ~0,32 de nível: despejando, a linha ainda não acendeu
+	await shot("6_servir_despejando")
+	var guard2 := 0
+	while not bool(playing.get("_in_band")) and guard2 < 100:
+		playing.call("tick", 0.02)
+		guard2 += 1
+	playing.call("tick", 0.15)
+	await shot("7_servir_na_linha")
+	while float(playing.get("servir_level")) < 0.72 and guard2 < 300:
+		playing.call("tick", 0.02)
+		guard2 += 1
+	release(spot)
+	playing.call("tick", 0.9)
+	await shot("7b_servir_enfeite")
 	playing.call("tick", 0.6)
 	for i in 6:
 		await process_frame

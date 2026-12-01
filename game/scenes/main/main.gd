@@ -469,6 +469,10 @@ func _layout_tab_bar() -> void:
 
 
 func show_screen(id: StringName) -> void:
+	# Tocar numa aba (ou ir a outra tela) sai do "Cozinhar junto" sem gastar nada.
+	var minigame := CookTogether.current()
+	if minigame != null:
+		minigame.cancel()
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"

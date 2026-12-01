@@ -32,6 +32,18 @@ var full_hits := {"silo": 0, "fridge": 0, "warehouse": 0, "chest": 0}
 var first_session_min := 0.0
 var secret_log := {"worm": 0, "fish": 0, "stew": 0, "extra_paws": 0}
 var long_waits: Array = []
+## Etapa B da economia da semana: pratos reservados para a carroça (o serviço de refeições não os come),
+## compras do robô com o caixa (id -> dia de calendário da primeira compra), renda por fonte e moedas que faltaram.
+var held := {}
+var cart_mode := false
+var bought := {}
+var income_src := {"carroça": 0, "banca": 0, "história": 0, "outros": 0}
+var income_other := {}
+var funds_calls := 0
+var funds_short := 0
+var cart_done := 0
+var grandma_done: Array = []
+var depot_full_days := {"silo": [], "fridge": []}
 
 
 func cal_day(t: float) -> int:
@@ -69,10 +81,24 @@ func start_session() -> void:
 	session_start = state.now()
 	active_session = true
 	serve_live()
+	if not off.contains("buy"):
+		buy_extras()  # quem entra com dinheiro no bolso já compra o que queria
 
 
 func observe(changed: bool = true) -> void:
+	var before := last_balance
+	var buying := collecting_purchase
 	super.observe(changed)
+	var gained: int = state.coins - before
+	if changed and not buying and gained > 0:
+		var source := last_panel if last_panel in ["carroça", "banca", "história"] else "outros"
+		income_src[source] += gained
+		var detail := "outros:" + last_panel
+		if source == "outros":
+			income_other[detail] = int(income_other.get(detail, 0)) + gained
+		var by_day: Dictionary = day.get("income_src", {})
+		by_day[source] = int(by_day.get(source, 0)) + gained
+		day["income_src"] = by_day
 	min_coins = mini(min_coins, state.coins)
 	var cal := cal_day(state.now())
 	var chapter: int = state.progress.chapter_index()
@@ -133,9 +159,18 @@ func leave_until(ready: float) -> void:
 func best_meal() -> String:
 	if profile == "muito" and state.inventory.count("golden_stew") > 0 and state.secret_bonus_total() < 2:
 		return "golden_stew"
-	var owned: Array[String] = state.meal_items_owned()
+	var owned: Array[String] = free_meals()
 	owned.sort_custom(func(a: String, b: String) -> bool: return state.inventory.count(a) > state.inventory.count(b))
 	return owned[0] if not owned.is_empty() else ""
+
+
+## Refeições que o robô pode dar ao Tiro: o que está reservado para a carroça ou para a vovó fica de fora.
+func free_meals() -> Array[String]:
+	var list: Array[String] = []
+	for id: String in state.meal_items_owned():
+		if state.inventory.count(id) > int(held.get(id, 0)):
+			list.append(id)
+	return list
 
 
 func meal_item() -> String:
@@ -181,7 +216,7 @@ func fill_bowl(back_at: float) -> void:
 		if ends > back_at:  # ele volta antes de a metade acabar: dá ao vivo (a tigela é só para a metade que ele perderia)
 			break
 		var item := ""
-		for id: String in state.meal_items_owned():
+		for id: String in free_meals():
 			if id != "golden_stew" and id != "dog_food":
 				item = id
 				break
@@ -193,16 +228,344 @@ func fill_bowl(back_at: float) -> void:
 	in_service = false
 
 
+# ---------------------------------------------------------------- economia: carroça, pedidos da vovó, compras
+
+func funds(amount: int) -> void:
+	if state.coins < amount:
+		funds_calls += 1
+		funds_short += amount - state.coins
+	super.funds(amount)
+
+
+## Dentro do modo carroça os pratos saem com as estrelas do perfil (Cozinhar junto), como um jogador que capricha.
+func recipe(id: String, stars: int = 1, together: bool = false) -> String:
+	if not in_service:
+		action("fogão")  # o serviço de refeições (papinha) roda aqui e não pode comer os ingredientes depois de colhidos
+	if cart_mode and stars == 1 and cooking_stars > 1:
+		return super.recipe(id, cooking_stars, true)
+	return super.recipe(id, stars, together)
+
+
+func cart_dish(line: Dictionary) -> String:
+	var item := super.cart_dish(line)
+	if item != "":
+		held[item] = int(held.get(item, 0)) + 1
+	return item
+
+
+## Pedido que a história exige (comum no capítulo 4, especial no 9): cozinha e entrega; se o dia da carroça virar no
+## meio do preparo (ovos levam 30 minutos), recomeça com os pedidos do dia novo, aproveitando os pratos reservados.
+func cart(special: bool, limit: int = 1) -> void:
+	cart_mode = true
+	var delivered := 0
+	for attempt in 4:
+		var key: int = state.cart_day()
+		var again := false
+		var ids: Array[String] = state.cart_order_ids()
+		ids.sort_custom(func(x: String, y: String) -> bool: return order_effort(x) < order_effort(y))  # o mais fácil primeiro
+		for id: String in ids:
+			var def: Dictionary = db.progression.cart_catalog[id]
+			if bool(def.special) != special or delivered >= limit or state.cart_order_delivered(id):
+				continue
+			for line: Dictionary in def.dishes:
+				for i in int(line.get("count", 1)):
+					cart_dish(line)
+			if state.cart_day() != key:
+				again = true
+				break
+			action("carroça")
+			ok(state.fulfill_order(id), "Encomenda " + id)
+			cart_done += 1
+			delivered += 1
+		if not again:
+			break
+	cart_mode = false
+	held.clear()
+
+
+## Entrega os pedidos da carroça de HOJE que o robô consegue cozinhar na hora. `story` = o pedido que a história exige
+## (comum no capítulo 4, especial no 9) e falha de verdade se não sair; os demais são opcionais e só valem se o dia da
+## carroça não virou no meio do preparo (pratos de 30 minutos de ovos mandam o robô para casa).
+func daily_cart(story_special: bool = false) -> void:
+	if state.shop_error("week_cart") != "" or in_service:
+		return
+	var key: int = state.cart_day()
+	var ids: Array[String] = state.cart_order_ids()
+	for id: String in ids:
+		if state.cart_day() != key or state.cart_order_delivered(id):
+			continue
+		var def: Dictionary = db.progression.cart_catalog[id]
+		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 4:
+			continue
+		if not in_stock(def):
+			continue
+		cart_mode = true
+		for line: Dictionary in def.dishes:
+			for i in int(line.get("count", 1)):
+				if state.cart_day() != key:
+					break
+				cart_dish(line)
+		cart_mode = false
+		if state.cart_day() != key:
+			held.clear()
+			return
+		action("carroça")
+		var error: String = state.fulfill_order(id)
+		if error != "":
+			errors.append("Encomenda " + id + " · " + error)
+		else:
+			cart_done += 1
+		held.clear()
+
+
+## Ingredientes de um prato do pedido (a receita que o robô sabe fazer para a linha); {} = o robô não faz sem pescar.
+func line_needs(line: Dictionary) -> Dictionary:
+	var type := str(line.get("type", ""))
+	var key := str(line.get("with", ""))
+	if key == "peixe":
+		return {"fish_tilapia": 1, "potato": 1}
+	if type == "mingau":
+		return {"oat": 1, "banana": 1}
+	if type == "biscoito":
+		return {"oat": 1, "carrot": 1}
+	if type == "petisco":
+		return {"banana": 1}
+	if type == "sopinha" and key == "ovo":
+		return {"carrot": 1, "potato": 1, "egg": 1}
+	if type == "sopinha":
+		return {"carrot": 2, "potato": 1}
+	if key == "ovo":
+		return {"egg": 1, "potato": 1}
+	if type == "papinha" and key == "abobora":
+		return {"pumpkin": 1, "potato": 1}
+	return {"carrot": 1, "potato": 1}
+
+
+## Esforço de um pedido para quem escolhe o mais fácil: ovos e peixe esperam (30 min e pescaria), banana depende do pomar.
+func order_effort(id: String) -> float:
+	var total := 0.0
+	for line: Dictionary in db.progression.cart_catalog[id].dishes:
+		var weight := 1.0
+		var per := line_needs(line)
+		if per.has("egg") or per.has("fish_tilapia"):
+			weight = 4.0
+		elif per.has("banana"):
+			weight = 2.0
+		total += weight * float(line.get("count", 1))
+	return total
+
+
+## O pedido só sai se tudo já está na mochila (o robô não espera plantação, pescaria nem ovos só por um pedido opcional).
+func in_stock(def: Dictionary) -> bool:
+	var need := {}
+	for line: Dictionary in def.dishes:
+		var count := int(line.get("count", 1))
+		var batches := ceili(float(count) / 3.0) if str(line.get("type", "")) == "biscoito" else count
+		var per := line_needs(line)
+		for item: String in per:
+			need[item] = int(need.get(item, 0)) + int(per[item]) * batches
+	for item: String in need:
+		if relaxed and item != "fish_tilapia":
+			continue  # esperando as patinhas o robô está livre: planta e cozinha o que faltar (peixe só se já pescou)
+		if state.inventory.count(item) - int(held.get(item, 0)) < int(need[item]):
+			return false
+	return true
+
+
+## Pedidos da vovó: pega o prêmio do passo ativo quando está pronto e cumpre os que saem quase de graça.
+func grandma_line() -> void:
+	if in_service:
+		return
+	for guard in 8:
+		var id := str(state.progress.active_steps().get("bloblo", ""))
+		if id == "":
+			return
+		if state.quest_error(id) == "":
+			action("história")
+			ok(state.claim_quest(id), id)
+			grandma_done.append(id)
+			held.erase("vegetable_soup")
+			continue
+		if not cheap_grandma(id):
+			return
+
+
+func cheap_grandma(id: String) -> bool:
+	match id:
+		"bloblo_dig":
+			state.update_finds()
+			if state.dig_error("farm") != "":
+				return false
+			action("montinho")
+			return not state.dig("farm").is_empty()
+		"bloblo_stew":
+			if state.inventory.count("vegetable_soup") == 0:
+				if state.inventory.count("carrot") < 2 or state.inventory.count("potato") < 1:
+					return false
+				cart_mode = false
+				held["vegetable_soup"] = 1
+				recipe("vegetable_soup")
+				return state.inventory.count("vegetable_soup") > 0
+		"bloblo_fruit":
+			for fruit in ["apple", "banana"]:
+				if state.inventory.count(fruit) < 3:
+					make_space({fruit: 3})
+					for i in 3:
+						action("pomar")
+						if state.harvest_orchard(fruit) != "":
+							break
+			return state.quest_error(id) == ""
+		"bloblo_sell_surplus":
+			var surplus := 0
+			for item in ["potato", "carrot"]:
+				surplus += state.inventory.count(item)
+			if surplus < 12:
+				return false
+			var sold := 0
+			for item in ["potato", "carrot"]:
+				while sold < 6 and state.inventory.count(item) > 3:
+					action("banca")
+					if state.sell(item, 1, "farm") != "":
+						break
+					sold += 1
+			return state.quest_error(id) == ""
+		"bloblo_three_fish":
+			if tried_three >= 4 or state.inventory.count("bait_worm") == 0:
+				return false
+			tried_three += 1
+			catch_fish()
+			return state.quest_error(id) == ""
+		"bloblo_big_tilapia":
+			return big_tilapia()
+	return false
+
+
+## Uma tilápia Grande: até três lances (uma minhoca cada), só se a isca de minhoca existe. Para no primeiro sucesso.
+func big_tilapia() -> bool:
+	if tried_big >= 3 or state.inventory.count("bait_worm") == 0:
+		return false
+	tried_big += 1
+	action("lagoa")
+	if state.cast("bait_worm", 1, false) != "":
+		return false
+	wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
+	action("lagoa")
+	if state.hook() != "":
+		return false
+	var fish_id := str(state.fishing.cast.get("fish", ""))
+	action("lagoa")
+	state.finish_fishing({"caught": true, "score": 1.0 if fish_id == "fish_tilapia" else 0.3, "perfect": fish_id == "fish_tilapia", "chest": false})
+	return state.quest_error("bloblo_big_tilapia") == ""
+
+
+var tried_big := 0
+var tried_three := 0
+## Último capítulo cujos passos o robô já cumpriu (ele só faz o que já aprendeu: pedidos e compras dependem disso).
+var done_chapter := 1
+
+
+## Compras com o caixa, por prioridade, só com o que sobra depois da reserva da história (o robô nunca deixa a história sem moeda).
+var buying_extras := false
+## Esperando só as patinhas dos Dentinhos (nada mais a fazer na história): pedidos opcionais não precisam estar no estoque.
+var relaxed := false
+
+
+func buy_extras() -> void:
+	if in_service or buying_extras or done_chapter < 3:
+		return
+	buying_extras = true
+	spend_extras()
+	buying_extras = false
+
+
+func spend_extras() -> void:
+	var reserve := 40
+	var cal := cal_day(state.now())
+	for depot in ["silo", "fridge"]:
+		if state.storage_used(depot) * 4 >= state.storage_capacity(depot) * 3 and not depot_full_days[depot].has(cal):
+			depot_full_days[depot].append(cal)
+	for step in [["silo_2", "silo"], ["fridge_2", "fridge"]]:
+		var upgrade := str(step[0])
+		var depot := str(step[1])
+		if state.has_upgrade(upgrade) or state.upgrade_error(upgrade) != "":
+			continue
+		var cost := int(db.progression.upgrades[upgrade].cost)
+		var crowded: bool = state.storage_used(depot) * 4 >= state.storage_capacity(depot) * 3
+		if (crowded and state.coins >= cost + reserve) or state.coins >= cost + reserve + 80:  # sobra de caixa também compra espaço
+			action("sítio")
+			ok(state.buy_upgrade(upgrade), "Comprar " + upgrade)
+			bought[upgrade] = cal
+	# Está juntando para o depósito: nada de gastar o que falta para ele antes.
+	for step in [["silo_2", "silo"], ["fridge_2", "fridge"]]:
+		if not state.has_upgrade(str(step[0])) and state.upgrade_error(str(step[0])).begins_with("Faltam") 				and state.storage_used(str(step[1])) * 4 >= state.storage_capacity(str(step[1])) * 3:
+			return
+	if done_chapter >= 8 and not state.has_upgrade("farm") and state.upgrade_error("farm") == "" and state.coins >= 220 + reserve:
+		action("sítio")
+		ok(state.buy_upgrade("farm"), "Comprar a escritura")
+		bought["farm"] = cal
+	var next_plot: int = state.unlocked_plots
+	var plot_open: bool = next_plot < int(db.farm.week_extra_until) or state.has_upgrade("farm")
+	if plot_open and next_plot < int(db.farm.corn_plot) and state.plot_cost(next_plot) > 0 and state.coins >= state.plot_cost(next_plot) + reserve:
+		action("horta")
+		ok(state.buy_plot(next_plot), "Comprar canteiro")
+		bought["plot_%d" % next_plot] = cal
+	if done_chapter >= 4 and state.has_upgrade("chicken_coop") and state.animal_count("chicken_coop") == 1 and state.coins >= state.animal_price("chicken_brown") + reserve:
+		action("galinheiro")
+		if state.buy_animal("chicken_brown") == "":  # a segunda variedade pede ovos já recolhidos: sem erro se ainda não pode
+			bought["hen_2"] = cal
+	if done_chapter >= 4:
+		for good in ["cart_bow", "cart_ball"]:
+			if int(state.week.get("bought_shop", {}).get(good, 0)) == 0 and not bought.has(good) and state.coins >= int(db.progression.shop_items[good].price) + reserve:
+				action("banca")
+				if state.buy_shop_item(good) == "":
+					bought[good] = cal
+	if not state.has_upgrade("stove_queue") and state.upgrade_error("stove_queue") == "" and state.coins >= 80 + reserve:
+		action("fogão")
+		ok(state.buy_upgrade("stove_queue"), "Segundo espaço do fogão")
+		bought["stove_queue"] = cal
+
+
+## Depuração da calibração: WEEK_OFF=cart,grandma,buy,over desliga partes do robô (vazio = tudo ligado).
+var off: String = OS.get_environment("WEEK_OFF")
+
+
+func daily_extras() -> void:
+	if in_service:
+		return
+	if not off.contains("cart"):
+		daily_cart()
+	if not off.contains("grandma"):
+		grandma_line()
+	if not off.contains("buy"):
+		buy_extras()
+
+
 # ---------------------------------------------------------------- horta em paralelo
+
+## Colhe o que já está maduro (sobras de plantios maiores que o pedido), vendendo o que for preciso para caber.
+func harvest_ready() -> void:
+	for index in state.usable_plot_indices():
+		if state.harvest_error(index) != "":
+			continue
+		var crop_id := str(state.plot(index).get("crop", ""))
+		if crop_id == "" or not db.crops.has(crop_id):
+			continue
+		make_space(db.crops[crop_id].yield)
+		action("horta")
+		state.harvest(index)
+
 
 ## Planta todos os canteiros livres de uma vez e espera uma vez só (como uma pessoa faria).
 func crop(id: String, qty: int) -> void:
 	for attempt in range(8):
+		harvest_ready()
 		var have: int = state.inventory.count(id)
 		if have >= qty:
 			return
 		var per := int(db.crops[id].yield.get(id, 1))
 		var batches := ceili(float(qty - have) / float(per))
+		if id in ["carrot", "potato"] and done_chapter >= 2 and not off.contains("over") and state.storage_used("silo") * 4 < state.storage_capacity("silo") * 3:
+			batches = maxi(batches, state.usable_plot_indices().size())  # um canteiro livre é desperdício: planta todos  # o canteiro livre custa o mesmo tempo: sobra para a carroça
 		var planted: Array[int] = []
 		var longest := 0.0
 		for index in state.usable_plot_indices():
@@ -235,6 +598,7 @@ func chapter_two() -> void:
 	buy("week_oat")
 	claim("week_market")
 	action("horta")
+	funds(60)  # as moedas das missões da semana caem pela metade: o robô vende colheita para os canteiros
 	ok(state.buy_plot(2), "Terceiro canteiro")
 	buy("week_plot")
 	action("horta")
@@ -243,6 +607,9 @@ func chapter_two() -> void:
 	action("horta")
 	state.harvest(0)
 	claim("week_plots")
+	funds(30)
+	ok(state.buy_upgrade("silo"), "Montar o silo")
+	claim("week_silo")
 	action("álbum")
 	state.finish_album_tutorial()
 	claim("lais_photo")  # a foto da chegada: depois dos canteiros, com algum dinheiro
@@ -272,6 +639,8 @@ func chapter_four() -> void:
 	claim("week_eggs")
 	serve(recipe("egg_mash"))
 	claim("week_egg_dish")
+	cart(false)
+	claim("week_cart_order")
 
 
 func chapter_five() -> void:
@@ -314,31 +683,8 @@ func chapter_eight() -> void:
 
 
 func chapter_nine() -> void:
-	eggs(4)
-	serve(recipe("egg_mash"))
-	crop("pumpkin", 2)
-	for id: String in state.cart_order_ids():
-		for item: String in db.progression.cart_catalog[id].inputs:
-			var needed: int = db.progression.cart_catalog[id].inputs[item]
-			if item == "egg":
-				eggs(needed)
-			elif item == "apple" or item == "banana":
-				if state.inventory.count(item) < needed:
-					action("pomar")
-					state.harvest_orchard(item)
-			elif db.crops.has(item):
-				crop(item, needed)
-			else:
-				for i in 5:
-					if state.inventory.count(item) >= needed:
-						break
-					if state.inventory.count("bait_worm") == 0:
-						buy("worm_pack")
-					catch_fish()
-		if state.order_error(id) == "":
-			action("carroça")
-			ok(state.fulfill_order(id), "Encomenda " + id)
-	claim("week_cart_order")
+	cart(true)  # o especial escolhido é o mais fácil do dia (os pedidos de ovos esperam 30 minutos)
+	claim("week_cart_special")
 	funds(30)
 	buy("cart_shampoo")
 	action("cuidado")
@@ -396,10 +742,12 @@ func chapter_eleven() -> void:
 	ok(state.serve_week_farewell("tiro", tiro), "Prato do Tiro")
 	in_service = false
 	# O que resta para os Dentinhos são as patinhas: o robô só segue as refeições dos dias.
+	relaxed = true
 	for i in 40:
 		if state.grow_error() == "":
 			break
 		secret_if_open()
+		daily_extras()
 		leave_until(state.now() + 600.0)
 	action("crescimento")
 	ok(state.grow(), "Virar Dentinhos")
@@ -473,6 +821,8 @@ func measure_sessions(name: String) -> Dictionary:
 			break
 		secret_if_open()
 		step.call()
+		done_chapter += 1
+		daily_extras()
 	close_session()
 	observe(false)
 	events.state_changed.disconnect(observe)
@@ -493,4 +843,6 @@ func measure_sessions(name: String) -> Dictionary:
 		"session_min_total": snappedf(sess_total() / 60.0, 0.1), "touch_min_total": snappedf(touch_total / 60.0, 0.1),
 		"wait_min_in_session": snappedf(wait_in / 60.0, 0.1), "max_wait_min": snappedf(max_wait / 60.0, 0.1),
 		"long_waits_min": long_waits, "min_coins": min_coins, "full_hits": full_hits, "secret": secret_log,
+			"income_src": income_src, "income_other": income_other, "bought": bought, "funds_calls": funds_calls, "funds_short": funds_short,
+			"cart_done": cart_done, "grandma_done": grandma_done, "depot_75_days": depot_full_days, "end_coins": state.coins,
 		"last_day": cal_day(state.now())}

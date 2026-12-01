@@ -83,7 +83,7 @@ func _run() -> void:
 		database.get("collections").erase("community_ribbon")
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
-	for id in ["welcome", "lais_bed", "bloblo_meet", "first_harvest", "main_2_order", "nina_pipoca"]:
+	for id in ["welcome", "lais_bed", "bloblo_meet", "bloblo_more_crops", "main_2_order", "nina_pipoca"]:
 		state.get("progress").claimed_quests[id] = true
 	for id in ["stove", "workbench", "fridge", "atelier", "chest", "silo", "warehouse", "petshop", "sewing_table", "stall", "stall_2"]:
 		state.call("dev_grant_upgrade", id)

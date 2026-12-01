@@ -46,14 +46,14 @@ def main() -> int:
         recipes["carrot_snack"]["inputs"] = {"cenoura_inexistente": 2}
         save(data / "recipes.json", recipes)
         progression = load(data / "progression.json")
-        progression["upgrades"]["silo"]["requirements"] = {"quests": ["bloblo_silo"]}  # ciclo: silo ↔ bloblo_silo
+        progression["upgrades"]["silo"]["requirements"] = {"quests": ["week_silo"]}  # ciclo: silo ↔ week_silo
         save(data / "progression.json", progression)
 
         broken = run(data, tmp_path / "broken")
         references = (tmp_path / "broken" / "references.md").read_text(encoding="utf-8")
         if broken.returncode == 0:
             failures.append("fixture quebrada deveria falhar (saída 0)")
-        for expected in ("missao_inexistente", "item_fantasma", "cenoura_inexistente", "quest:bloblo_silo"):
+        for expected in ("missao_inexistente", "item_fantasma", "cenoura_inexistente", "quest:week_silo"):
             if expected not in references:
                 failures.append(f"references.md deveria citar '{expected}'")
 

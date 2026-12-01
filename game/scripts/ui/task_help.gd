@@ -197,6 +197,11 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 	if type == "stat" and key.begins_with("find:"):
 		var world := key.trim_prefix("find:")
 		return _base("Achados do Tiro", "%s: toque no montinho que o Tiro farejou. Os achados variam; volte para cavar outros." % Database.worlds.get(world, {}).get("name", world), Places.goal_target(goal), "Procurar achados")
+	if type == "stat" and key == "find_item:%s" % str(GameState.secret_config().get("bait", "")):
+		var pity := int(GameState.secret_config().get("worm_pity", 4))
+		var note := GameState.goal_note(goal)
+		var text := "No Sítio aparece um montinho de terra a cada 8 min (um por vez). Toque nele para o Tiro cavar. Cada montinho pode ter a minhoca; no %dº ela vem com certeza." % pity
+		return _base("Minhoca gorda", text + ("\n" + note if note != "" else ""), Places.goal_target(goal), "Ir ao Sítio")
 	if type == "stat" and key == "sold:village":
 		return _base("Vender ao Feirante", "Vila → Feirante: escolha um produto e toque em Vender. Vendas no Sítio não contam.", {"world": "village", "place": "market"}, "Ir ao Feirante")
 	if type == "stat" and (key == "trick_learned" or key == "trick" or key.begins_with("trick:")):
