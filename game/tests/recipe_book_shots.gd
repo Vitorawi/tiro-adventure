@@ -163,10 +163,47 @@ func _contain(book: Control) -> void:
 			var control := child as Control
 			if not control.is_visible_in_tree() or control.size.x <= 0.0 or control.size.y <= 0.0 or control is ScrollContainer:
 				continue
-			var rect := control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
+			if str(control.name) in ["Patch", "Ring", "CardArt"]:
+				continue  # arte com brilho que passa de propósito para fora (cartão e aba escolhidos)
+			var rect := _rect_clipped(control)  # só a parte visível (listas que rolam passam do painel por baixo do recorte)
+			if not rect.has_area():
+				continue
 			var tolerance := 1.0
 			if rect.position.x < box.position.x - tolerance or rect.position.y < box.position.y - tolerance or rect.end.x > box.end.x + tolerance or rect.end.y > box.end.y + tolerance:
 				_check(false, "%s: filho %s sai do quadrado (%s fora de %s)" % [owner_control.name, control.name, rect, box])
+
+
+## Tudo do Livro fica dentro da linha traçada do papel (8 px para dentro do creme), com pelo menos 4 px de folga.
+func _inside_line(book: Control) -> void:
+	var board := _node("CodexBoard")
+	if board == null:
+		_check(false, "sem CodexBoard")
+		return
+	var codex: GDScript = load("res://scripts/ui/codex_ui.gd")
+	var cream_margin: Vector4 = codex.get("CREAM")
+	var wood: Rect2 = board.get_meta("wood")
+	var cream := Rect2(wood.position + Vector2(cream_margin.x, cream_margin.y), wood.size - Vector2(cream_margin.x + cream_margin.z, cream_margin.y + cream_margin.w))
+	var line := board.get_global_transform_with_canvas() * cream.grow_individual(-8.0, -4.0, -8.0, -11.0)
+	var safe := line.grow(-4.0)
+	for id: String in ["ChefCard", "BookTypes", "BookFilters", "BookGridArea"]:
+		var control := _node(id)
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		_check(safe.encloses(rect), "%s encosta na linha do papel (%s, linha %s)" % [id, rect, line])
+	# Centrado: a folga até a linha é a mesma dos dois lados (2 px de tolerância).
+	for id: String in ["ChefCard", "BookTypes", "BookFilters", "BookGrid"]:
+		var control := _node(id)
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		var left := rect.position.x - line.position.x
+		var right := line.end.x - rect.end.x
+		_check(absf(left - right) <= 2.0, "%s torto: folga %.1f à esquerda e %.1f à direita" % [id, left, right])
+	for tab: Node in book.find_children("BookType_*", "Control", true, false):
+		var ring := tab.find_child("Ring", true, false) as Control
+		if ring != null:
+			_check(line.encloses(ring.get_global_rect()), "aro de %s passa da linha do papel" % tab.name)
 
 
 func _measure(label: String) -> void:
@@ -176,7 +213,9 @@ func _measure(label: String) -> void:
 	_check(book != null, "sem RecipeBook")
 	if book == null:
 		return
-	_check(_node("ChefCard") != null and _node("BookIngredients") != null, "faltam cartão do cozinheiro ou barra de ingredientes")
+	_check(_node("ChefCard") != null and _node("BookTypes") != null, "faltam faixa do cozinheiro ou abas")
+	_check(_node("BookPot") == null and _node("BookIngredients") == null, "Panela/barra de ingredientes voltaram")
+	_check(_node("NotebookTab_resources") == null, "abas do caderninho no Livro")
 	var interactive := ["BookDish_", "BookIngredient_", "BookType_", "BookFilter_", "ChefCard", "BookPotItem_", "BookNeed_", "BookSecret", "BookQueue",
 		"BookFetch", "BookCookTogether", "BookInvent", "SecretSee_"]
 	var greens := 0
@@ -202,6 +241,7 @@ func _measure(label: String) -> void:
 	for row: Node in book.find_children("ChefSkill_*", "Control", true, false):
 		_check((row as Control).size.y <= 110.0 and (row as Control).size.x >= 200.0, "linha do caminho torta %s %s" % [row.name, (row as Control).size])
 	_contain(book)
+	_inside_line(book)
 	var rect := book.get_global_rect()
 	_check(rect.position.x >= 0.0 and rect.end.x <= screen.x and rect.end.y <= screen.y, "livro fora da tela %s" % rect)
 	var sheet := _node("BookDishSheet")
@@ -249,19 +289,13 @@ func _run() -> void:
 	_fill()
 	await _open_book()
 	await _shot("02_livro")
-	await _touch("BookIngredient_cenoura")
-	await _shot("03_panela1")
-	await _touch("BookIngredient_milho")
-	await _shot("04_panela2")
-	await _touch("BookPotItem_cenoura")
-	await _touch("BookPotItem_milho")
 	await _touch("BookFilter_can")
 	await _shot("05_filtro_da_pra_fazer")
 	await _touch("BookFilter_all")
 	await _touch("BookDish_dish_papinha_cenoura+milho")
 	await _shot("06_prato_da_pra_fazer")
-	await _touch("BookNeed_cenoura")
-	await _touch("BookIngredient_cenoura")  # tira da Panela
+	await _close_book()
+	await _open_book()
 	await _touch("BookType_sopinha")
 	await _touch("BookDish_dish_sopinha_cenoura+batata+batata")
 	await _shot("07_sopinha_conhecida")

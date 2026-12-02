@@ -46,6 +46,7 @@ var _chapter_done: int = 0
 var _announce_pending: bool = false
 ## Cartões modais esperando a vez (crescimento, bem-vindo de volta): um por vez, depois da introdução/comemorações.
 var _modal_queue: Array[Callable] = []
+var _dig_piece: Dictionary = {}  # pedaço de receita da cavada atual (vai junto no balão do achado)
 var _welcome: CanvasLayer
 var _walk_result: CanvasLayer
 var _growth_ceremony: GrowthCeremony
@@ -129,15 +130,18 @@ func _ready() -> void:
 			_meal_counted.call_deferred(period))
 	Events.photo_taken.connect(_queue_photo)
 	Events.photo_sealed.connect(_queue_photo)
-	Events.find_discovered.connect(func(result: Dictionary) -> void:
-		_queue_modal(func() -> void: _celebration.show_find(result)))
+	# Achado do faro: um balão de madeira junto do montinho (`FindBubble`), sem tela cheia; só o mapa completo
+	# (4 pedaços) ainda abre a festa grande.
+	Events.find_discovered.connect(_on_find_discovered)
 	# Pedaço de receita: aviso curto; o cartão só aparece quando a receita fica completa.
-	# Antes do Livro de receitas abrir, os pedaços entram em silêncio.
+	# Antes do Livro de receitas abrir, os pedaços entram em silêncio. O pedaço que vem numa cavada com achado
+	# novo entra no mesmo balão do achado (o sinal chega antes do achado, na mesma cavada).
 	Events.recipe_piece_found.connect(func(id: String, count: int) -> void:
 		if not GameState.recipe_book_open():
 			return
 		if count < 3:
-			Events.notice_requested.emit("info", "Pedaço de receita! %d de 3" % count, "map_piece_1")
+			_dig_piece = {"id": id, "count": count}
+			_recipe_piece_notice.call_deferred()
 			return
 		_queue_modal(func() -> void: _celebration.show_recipe_piece(id, count)))
 	var modal_timer := Timer.new()
@@ -313,6 +317,24 @@ func _pop_pot() -> void:
 
 func _queue_modal(callback: Callable) -> void:
 	_modal_queue.append(callback)
+
+
+func _on_find_discovered(result: Dictionary) -> void:
+	var fresh: Array = result.get("new", [])
+	if fresh.size() == 1 and str(fresh[0]).begins_with("map_piece_") and FindBubble.map_pieces() >= 4:
+		_dig_piece = {}
+		_queue_modal(func() -> void: _celebration.show_find(result))
+		return
+	FindBubble.open(self, result, _dig_piece)
+	_dig_piece = {}
+
+
+## Pedaço de receita sem achado novo na mesma cavada: o aviso curto de sempre.
+func _recipe_piece_notice() -> void:
+	if _dig_piece.is_empty():
+		return
+	Events.notice_requested.emit("info", "Pedaço de receita! %d de 3" % int(_dig_piece.count), "map_piece_1")
+	_dig_piece = {}
 
 
 ## Abre o próximo cartão quando nada está na tela (introdução, comemoração ou outro cartão).

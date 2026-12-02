@@ -32,6 +32,7 @@ const FILTER_TOP := 78.0
 const FILTER_TOP_WIDE := 58.0  # Álbum: uma fileira só, sobe para ganhar espaço
 const SIDE_PAD := 4.0
 const FILTER_INSET := 12.0  # o papel tem um filete branco ~9 px para dentro: as abinhas ficam dentro dele
+const LINE_INSET := 8.0     # linha traçada do papel: 8 px para dentro do creme (medida na captura)
 const GUTTER := 6.0
 const GAP := 6.0
 const TAIL := 6.0
@@ -117,7 +118,7 @@ static func build(section: String, filter: String = "", album: bool = false) -> 
 		tail.custom_minimum_size.y = TAIL + TAB_BAR
 		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(tail))
-	live.name = "AlbumScreen" if bool(model.get("album", false)) else "PetNotebook"
+	live.name = "AlbumScreen" if bool(model.get("album", false)) else ("RecipeBookScreen" if section == "recipes" else "PetNotebook")
 	live.set_meta("sheet_bare", true)
 	live.set_meta("sheet_fit_content", true)
 	live.set_meta("tick_refresh", false)  # a grade rola: nada de refazer a cada segundo
@@ -128,10 +129,11 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 	var album := bool(model.get("album", false))
 	var entries: Array[Dictionary] = []
 	var manual: bool = model.section == "tutorials"
-	if not album and not manual:
+	var book: bool = model.section == "recipes"  # Livro de receitas: tela própria, sem as abas do lado
+	if not album and not manual and not book:
 		entries = PetNotebook.tabs()
 	var section := str(model.section)
-	if not album and not manual and not entries.any(func(entry: Dictionary) -> bool: return str(entry.id) == section):
+	if not album and not manual and not book and not entries.any(func(entry: Dictionary) -> bool: return str(entry.id) == section):
 		section = "resources"
 		model.section = section
 	var view := CodexSections.view(section, str(filters.get(section, "")), model)
@@ -210,10 +212,11 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 		area_bottom -= FOOT_H + 6.0
 	var side := SIDE_PAD
 	if bool(view.get("fixed", false)):
-		# Corpo fixo (Livro de receitas): fica todo dentro do papel, longe das bordas da moldura.
+		# Corpo fixo (Livro de receitas): fica todo dentro do filete do papel (a linha traçada ~8 px para dentro do
+		# creme), com 8 px de folga dos dois lados; em cima e embaixo também longe dela.
 		top += 6.0
 		area_bottom -= 16.0
-		pass
+		side = LINE_INSET + 8.0
 	var area := _grid_area(view, model, Vector2(cream.size.x - side * 2.0, area_bottom - top))
 	board.add_child(area)
 	area.position = Vector2(cream.position.x + side, top)
@@ -557,6 +560,7 @@ static func _grid_area(view: Dictionary, model: Dictionary, size: Vector2) -> Co
 		# Corpo de tamanho fixo (o Livro de receitas): só as listas de dentro rolam.
 		var fixed := Control.new()
 		fixed.name = str(view.get("name", "CodexGrid"))
+		size = size.floor()  # pixels inteiros: nada do corpo passa 0,3 px do recorte
 		fixed.custom_minimum_size = size
 		fixed.size = size
 		fixed.mouse_filter = Control.MOUSE_FILTER_PASS

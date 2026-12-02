@@ -12,8 +12,6 @@ static func tabs() -> Array[Dictionary]:
 		result.append({"id": "collection", "text": "Coleção"})
 	if GameState.content_day() >= int(Database.progression.tricks.sit.requirements.story_day) or GameState.progress.feature_unlocked("tricks"):
 		result.append({"id": "tricks", "text": "Truques"})
-	if GameState.has_upgrade("stove") and GameState.recipe_book_open():
-		result.append({"id": "recipes", "text": "Receitas"})
 	if GameState.progress.stat("arrival_box") > 0:
 		result.append({"id": "missions", "text": "Missões"})
 	# Uma única consulta de novidades para todas as abas (new_unlocks varre mundos, lugares e personagens).
@@ -38,6 +36,10 @@ static func open(section: String = "resources") -> void:
 	# O Álbum saiu do caderninho: tem tela e botão próprios (compatibilidade com "album" e "album:<seção>").
 	if section == "album" or section.begins_with("album:"):
 		AlbumScreen.open(section.get_slice(":", 1) if ":" in section else "")
+		return
+	# O Livro de receitas também tem tela própria (02/12/2026): "recipes" e "recipes:<filtro>" vão para lá.
+	if section == "recipes" or section.begins_with("recipes:"):
+		RecipeBookUi.open(section.get_slice(":", 1) if ":" in section else "")
 		return
 	var parsed := _parse(section)
 	visit(parsed[0])

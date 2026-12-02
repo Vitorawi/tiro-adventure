@@ -1,45 +1,51 @@
 class_name RecipeBookUi
 extends RefCounted
-## Livro de receitas, tela única dentro do caderninho (novo desenho, 25/11/2026).
-## Cartão do cozinheiro no alto, abas por tipo de prato, a Panela (até 3 ingredientes), filtros, a grade de pratos,
-## a barra "Meus ingredientes" e, por cima, um painel de baixo (prato, caminho do cozinheiro ou receita secreta).
-## O estado (aba, panela, filtro, painel aberto) fica no `model` da folha: `book_type`, `book_pot`, `book_filter`,
-## `book_panel` ("", "dish", "chef", "secret"), `book_dish`. Só a grade e a barra de ingredientes rolam.
+## Livro de receitas, tela própria (refeito em 02/12/2026 com as peças ilustradas de `tools/recipe_book_art.py`).
+## De cima para baixo: faixa do cozinheiro, abas redondas por tipo de prato (com a tigela do tipo), um filtro
+## Todas · Dá pra fazer · Novas e a grade de cartões grandes em 2 colunas (só ela rola). Por cima, um painel de baixo
+## (prato, caminho do cozinheiro ou receitas secretas). A Panela e a barra "Meus ingredientes" saíram (pedido do Vitor).
+## O estado fica no `model` da folha: `book_type`, `book_filter`, `book_panel` ("", "dish", "chef", "secret"),
+## `book_dish`, `book_grid` (rolagem). `book_pot` continua existindo, sempre vazio (as consultas aceitam ingredientes).
 
 const PAPER := Color("fffaf0")
 const CREAM := Color("f6ebd8")
 const LINE := Color("d9b98a")
 const MUTED := Color("806345")
 const CAN := Color("4fa35b")
-const CAN_SOFT := Color("f1faea")
 const NEED := Color("fde7cf")
 const HAVE := Color("e7f5e1")
+const LATE := Color("d9822b")  # "Falta N"
 const RING_COLORS: Array[Color] = [Color("e5cda6"), Color("d9b98a"), Color("e8a33a"), Color("c98b1e")]
 const TYPE_ORDER: Array[String] = ["papinha", "sopinha", "mingau", "petisco", "biscoito"]
-const POT_MAX := 3
-const COLS := 3
-const GAP := 6.0
-const GUTTER := 14.0  # coluna da barra de rolagem: os cartões terminam antes dela
-const CARD_H := 106.0
-const CARD_PAD := 6.0
+const ART_DIR := "res://assets/sprites/ui/recipe_book/rb_"
+const COLS := 2
+const GAP := 8.0
+const GUTTER := 10.0  # coluna da barra de rolagem: os cartões terminam antes dela
+const CARD_H := 146.0
+const CARD_PAD := 9.0
+const BOWL := Vector2(92, 64)
+const GLOW := 6.0  # folga em volta da grade para o brilho do cartão dourado não ser cortado
 const CHEF_H := 44.0
-const TYPES_H := 52.0
-const POT_H := 50.0
-const POT_EMPTY_H := 30.0
+const TYPES_H := 70.0
+const TAB_DISC := 46.0
 const FILTERS_H := 44.0
-const BAR_H := 62.0
-const SEP := 4.0
-const TILE_W := 46.0
+const SEP := 6.0
 const FILTERS: Array[Dictionary] = [
-	{"id": "all", "text": "Todos"},
+	{"id": "all", "text": "Todas"},
 	{"id": "can", "text": "Dá pra fazer"},
-	{"id": "new", "text": "Não fiz"},
+	{"id": "new", "text": "Novas"},
 ]
+# Margens (px da textura) das peças que esticam.
+const MARGINS := {
+	"card": Vector4i(44, 44, 44, 44), "card_on": Vector4i(64, 64, 64, 64),
+	"pill": Vector4i(82, 81, 82, 81), "segment": Vector4i(56, 56, 56, 56),
+	"track": Vector4i(28, 27, 28, 27), "fill": Vector4i(29, 29, 29, 29),
+}
 
 
-## Altura que sobra para a grade depois das faixas fixas (para o corpo reservar o espaço).
-static func grid_height(size_y: float, pot_empty: bool = true) -> float:
-	return maxf(110.0, size_y - (CHEF_H + TYPES_H + (POT_EMPTY_H if pot_empty else POT_H) + FILTERS_H + BAR_H + SEP * 5.0))
+## Altura que sobra para a grade depois das faixas fixas.
+static func grid_height(size_y: float, _unused: bool = true) -> float:
+	return maxf(120.0, size_y - (CHEF_H + TYPES_H + FILTERS_H + SEP * 3.0))
 
 
 ## `size` = área útil do caderninho (o corpo é um Control de tamanho fixo: só a grade e a barra rolam).
@@ -59,16 +65,13 @@ static func _seed(model: Dictionary) -> void:
 	var types := _types()
 	if not model.has("book_type") or str(model.book_type) not in types:
 		model["book_type"] = types[0] if not types.is_empty() else "papinha"
-	if not model.has("book_pot"):
-		model["book_pot"] = []
+	model["book_pot"] = []
 	if not model.has("book_filter"):
 		model["book_filter"] = "all"
 	if not model.has("book_panel"):
 		model["book_panel"] = ""
 	if not model.has("book_grid"):
 		model["book_grid"] = {"scroll": 0}
-	if not model.has("book_bar"):
-		model["book_bar"] = 0
 
 
 # --- Dados ---------------------------------------------------------------------------------------
@@ -286,77 +289,12 @@ static func _small_pic(item: String, px: float) -> TextureRect:
 
 
 ## Linha com a mesma folga à direita (a coluna da barra de rolagem fica livre).
+## Faixa do topo: largura toda (a grade guarda a mesma folga dos dois lados, então tudo fica centrado).
 static func _row(control: Control) -> Control:
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_right", int(GUTTER))
 	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_child(control)
 	return margin
-
-
-static func _ring(item: String, px: float, color: Color, unknown: bool = false, icon_px: float = 36.0, texture: Texture2D = null) -> Control:
-	var ring := PanelContainer.new()
-	ring.custom_minimum_size = Vector2(px, px)
-	ring.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ring.add_theme_stylebox_override("panel", _box(Color("e5d6bf") if unknown else Palette.WOOD_INSET, color, int(px / 2.0), 3, Vector4.ZERO))
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var inner: Control
-	if unknown:
-		inner = _t("?", int(px * 0.46), Color("a08868"))
-		(inner as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	elif texture != null:
-		var plain := TextureRect.new()
-		plain.texture = texture
-		plain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		plain.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		plain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		plain.custom_minimum_size = Vector2(icon_px, icon_px)
-		inner = plain
-	else:
-		inner = _pic(item, icon_px)
-	inner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	inner.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ring.add_child(inner)
-	return ring
-
-
-static func _pips(level: int, color: Color) -> Control:
-	var row := UiKit.hbox(3)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in 4:
-		var pip := Panel.new()
-		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pip.custom_minimum_size = Vector2(8, 8)
-		pip.add_theme_stylebox_override("panel", _box(color if i <= level else Color("ead9ba"), Color("c9a974"), 4, 1, Vector4.ZERO))
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(pip)
-	return row
-
-
-## Nome em até 2 linhas: tenta 12, 11 e 10 px até a palavra mais comprida e o parágrafo caberem.
-static func _fit_label(value: String, width: float, lines: int = 2) -> Label:
-	var label := _t(value, 12, Palette.WOOD_INK, true)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.custom_minimum_size.x = width
-	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var font := label.get_theme_font("font")
-	var chosen := 10
-	for px: int in [12, 11, 10]:
-		chosen = px
-		var paragraph := TextParagraph.new()
-		paragraph.add_string(value, font, px)
-		paragraph.width = width
-		var widest := 0.0
-		for word: String in value.split(" "):
-			widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		if paragraph.get_line_count() <= lines and widest <= width:
-			break
-	label.theme = HomeUi.theme(chosen, Palette.WOOD_INK)
-	label.max_lines_visible = lines
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.custom_minimum_size.y = float(chosen + 4) * lines
-	return label
 
 
 static func _button(caption: String, green: bool, node_name: String, action: Callable) -> Button:
@@ -366,6 +304,107 @@ static func _button(caption: String, green: bool, node_name: String, action: Cal
 	return button
 
 
+# --- Arte ----------------------------------------------------------------------------------------
+
+static func art(name: String) -> Texture2D:
+	var path := ART_DIR + name + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Fundo que estica (NinePatch) na escala `scale`: só o miolo liso estica, os cantos ficam na razão da arte.
+## `grow` = quanto a arte passa para fora do retângulo (o brilho do cartão escolhido).
+static func _bg(name: String, scale: float, grow: float = 0.0, node_name: String = "Art") -> Control:
+	var holder := Control.new()
+	holder.name = node_name
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var patch := NinePatchRect.new()
+	patch.name = "Patch"
+	patch.texture = art(name)
+	var margins: Vector4i = MARGINS[name]
+	patch.patch_margin_left = margins.x
+	patch.patch_margin_top = margins.y
+	patch.patch_margin_right = margins.z
+	patch.patch_margin_bottom = margins.w
+	patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	patch.scale = Vector2.ONE * scale
+	holder.add_child(patch)
+	var fit := func() -> void:
+		patch.position = -Vector2(grow, grow)
+		patch.size = (holder.size + Vector2(grow, grow) * 2.0) / scale
+	holder.resized.connect(fit)
+	fit.call()
+	return holder
+
+
+## Painel com a peça `name` atrás e o conteúdo numa margem (`_inner(shell)`).
+static func _shell(name: String, scale: float, node_name: String, pad: Vector4, grow: float = 0.0) -> PanelContainer:
+	var shell := PanelContainer.new()
+	shell.name = node_name
+	shell.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	shell.mouse_filter = Control.MOUSE_FILTER_PASS
+	shell.add_child(_bg(name, scale, grow))
+	var inner := MarginContainer.new()
+	inner.name = "Inner"
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_theme_constant_override("margin_left", int(pad.x))
+	inner.add_theme_constant_override("margin_top", int(pad.y))
+	inner.add_theme_constant_override("margin_right", int(pad.z))
+	inner.add_theme_constant_override("margin_bottom", int(pad.w))
+	shell.add_child(inner)
+	return shell
+
+
+static func _inner(shell: Control) -> MarginContainer:
+	return shell.get_node("Inner") as MarginContainer
+
+
+static func _picture(texture: Texture2D, px: Vector2, node_name: String = "") -> TextureRect:
+	var rect := TextureRect.new()
+	if node_name != "":
+		rect.name = node_name
+	rect.texture = texture
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rect.custom_minimum_size = px
+	rect.size = px
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## Tigela ilustrada do tipo (ou a da receita nova); tipo sem arte própria usa o ícone do prato.
+static func bowl_texture(type_id: String, known: bool = true) -> Texture2D:
+	var texture := art("bowl_" + type_id) if known else art("bowl_new")
+	if texture != null:
+		return texture
+	var item := str(DishRules.type_def(type_id).get("icon_item", ""))
+	var food := StationWood.food_texture(item)
+	return food if food != null else Database.item_icon(item)
+
+
+## Barra de progresso ilustrada (trilho + preenchimento mel).
+static func _bar(fraction: float, height: float, node_name: String = "Bar") -> Control:
+	var bar := Control.new()
+	bar.name = node_name
+	bar.custom_minimum_size = Vector2(0, height)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := _bg("track", height / 55.0, 0.0, "Track")
+	bar.add_child(track)
+	track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fill := _bg("fill", height / 58.0, 0.0, "Fill")
+	bar.add_child(fill)
+	bar.set_meta("fraction", clampf(fraction, 0.0, 1.0))
+	var place := func() -> void:
+		var width := bar.size.x * clampf(fraction, 0.0, 1.0)
+		fill.visible = width >= height * 0.8
+		fill.position = Vector2.ZERO
+		fill.size = Vector2(maxf(width, height), height)
+	bar.resized.connect(place)
+	return bar
+
+
 # --- Tela ----------------------------------------------------------------------------------------
 
 static func _render(root: Control, model: Dictionary, refresh: Callable, size: Vector2) -> void:
@@ -373,7 +412,6 @@ static func _render(root: Control, model: Dictionary, refresh: Callable, size: V
 		root.remove_child(child)
 		child.queue_free()
 	var again := _render.bind(root, model, refresh, size)
-	var selected: Array = model.book_pot
 	var type_id := str(model.book_type)
 	var main := UiKit.vbox(int(SEP))
 	main.name = "BookMain"
@@ -382,18 +420,16 @@ static func _render(root: Control, model: Dictionary, refresh: Callable, size: V
 	main.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(main)
 	main.add_child(_row(_chef_card(model, again)))
-	main.add_child(_row(_type_tabs(model, again, size.x - GUTTER)))
-	main.add_child(_row(_pot(model, again)))
-	var list := entries(selected, type_id)
-	main.add_child(_row(_filters(model, again, list)))
+	main.add_child(_row(_type_tabs(model, again, size.x)))
+	var list := entries([], type_id)
+	main.add_child(_row(_filters(model, again)))
 	var filter := str(model.book_filter)
 	var shown: Array[Dictionary] = list
 	if filter == "can":
 		shown = list.filter(func(e: Dictionary) -> bool: return int(e.missing) == 0)
 	elif filter == "new":
 		shown = list.filter(func(e: Dictionary) -> bool: return not bool(e.known))
-	main.add_child(_grid(model, again, shown, selected, type_id, size))
-	main.add_child(_row(_ingredient_bar(model, again, size.x - GUTTER)))
+	main.add_child(_grid(model, again, shown, type_id, size))
 	var panel := str(model.book_panel)
 	if panel != "":
 		_open_panel(root, model, again, size, panel)
@@ -408,35 +444,38 @@ static func _reset_grid(model: Dictionary) -> void:
 	model["book_grid"] = {"scroll": 0}
 
 
-# --- Cartão do cozinheiro ------------------------------------------------------------------------
+# --- Faixa do cozinheiro -------------------------------------------------------------------------
 
 static func _chef_card(model: Dictionary, again: Callable) -> Control:
 	var chef := GameState.chef_info()
-	var card := _panel(_box(Color("fff3d6"), Color("e8c98c"), 14, 2, Vector4(8, 3, 10, 3)), "ChefCard")
+	var card := _shell("pill", CHEF_H / 162.0, "ChefCard", Vector4(14, 4, 16, 5))
 	card.custom_minimum_size = Vector2(0, CHEF_H)
 	var row := UiKit.hbox(8)
-	card.add_child(row)
-	var skill: Dictionary = chef.skill
-	var hat := _ring("", 36.0, Palette.HONEY, false, 26.0, UiKit.ui_icon(str(skill.icon)))
+	_inner(card).add_child(row)
+	var hat := _picture(art("chef_hat"), Vector2(30, 30), "ChefHat")
 	hat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(hat)
-	var text := UiKit.vbox(1)
+	var text := UiKit.vbox(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var top := UiKit.hbox(4)
-	var name := _t(str(chef.name), 15)
+	var name := _t(str(chef.name), 14)
 	name.name = "ChefName"
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.clip_text = true
 	top.add_child(name)
 	var next := int(chef.next)
-	var count := _t("%d/%d ›" % [int(chef.score), next] if next > 0 else "%d pts ›" % int(chef.score), 12, MUTED)
+	var count := _t("%d/%d" % [int(chef.score), next] if next > 0 else "%d pts" % int(chef.score), 12, MUTED)
 	count.name = "ChefPoints"
 	top.add_child(count)
 	text.add_child(top)
-	if next > 0:
-		var base := int(chef.points)
-		text.add_child(UiKit.bar(100.0 * float(int(chef.score) - base) / float(maxi(1, next - base)), Palette.HONEY, 7))
+	var base := int(chef.points)
+	var fraction := float(int(chef.score) - base) / float(maxi(1, next - base)) if next > 0 else 1.0
+	text.add_child(_bar(fraction, 9.0, "ChefBar"))
 	row.add_child(text)
+	var chevron := UiKit.ctl("chev", 16, MUTED)
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(chevron)
 	_ignore(card)
 	_tap(card, func() -> void:
 		model["book_panel"] = "chef"
@@ -447,29 +486,51 @@ static func _chef_card(model: Dictionary, again: Callable) -> Control:
 # --- Abas de tipo --------------------------------------------------------------------------------
 
 static func _type_tabs(model: Dictionary, again: Callable, width: float) -> Control:
-	var row := UiKit.hbox(4)
+	var row := UiKit.hbox(0)
 	row.name = "BookTypes"
-	row.custom_minimum_size = Vector2(width, TYPES_H)
-	for id: String in _types():
-		var picked := id == str(model.book_type) and (model.book_pot as Array).is_empty()
-		var tab := _panel(_box(Color("ffcf6b") if picked else Color("f1e1c7"), Palette.HONEY_EDGE if picked else LINE, 14, 2 if picked else 1, Vector4(2, 2, 2, 2)), "BookType_" + id)
-		tab.custom_minimum_size = Vector2(0, TYPES_H)
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var content := UiKit.vbox(0)
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_child(_small_pic(str(DishRules.type_def(id).get("icon_item", "")), 22.0))
-		var title := _t(str(DishRules.type_def(id).name), 10)
+	var types := _types()
+	# Cada aba ganha a mesma fatia inteira; o nome usa a maior fonte (12 a 10 px) em que todos cabem na fatia.
+	var slot := floorf(width / maxf(1.0, types.size()))
+	row.custom_minimum_size = Vector2(slot * types.size(), TYPES_H)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var name_px := 10
+	for px: int in [12, 11, 10]:
+		name_px = px
+		var font := HomeUi.theme(px).default_font
+		if types.all(func(t: String) -> bool: return font.get_string_size(str(DishRules.type_def(t).name), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= slot - 2.0):
+			break
+	for id: String in types:
+		var picked := id == str(model.book_type)
+		var tab := VBoxContainer.new()
+		tab.name = "BookType_" + id
+		tab.set_meta("selected", picked)
+		tab.add_theme_constant_override("separation", 2)
+		tab.custom_minimum_size = Vector2(slot, TYPES_H)
+		tab.alignment = BoxContainer.ALIGNMENT_CENTER
+		var disc := Control.new()
+		disc.name = "Disc"
+		disc.custom_minimum_size = Vector2(TAB_DISC, TAB_DISC)
+		disc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		# A aba escolhida tem brilho em volta: a arte é maior que o disco (275 × 223 px da fonte).
+		var ring_px := TAB_DISC * (275.0 / 223.0 if picked else 1.0)
+		var ring := _picture(art("tab_on" if picked else "tab"), Vector2(ring_px, ring_px), "Ring")
+		ring.position = Vector2.ONE * (TAB_DISC - ring_px) / 2.0
+		disc.add_child(ring)
+		var bowl_px := Vector2(TAB_DISC - 10.0, TAB_DISC - 10.0)
+		var bowl := _picture(bowl_texture(id), bowl_px, "Bowl")
+		bowl.position = (Vector2(TAB_DISC, TAB_DISC) - bowl_px) / 2.0 + Vector2(0, 1)
+		disc.add_child(bowl)
+		tab.add_child(disc)
+		var title := _t(str(DishRules.type_def(id).name), name_px, Palette.HONEY_INK if picked else Palette.WOOD_INK)
+		title.name = "TypeName"
+		title.custom_minimum_size.x = 0.0
+		title.clip_text = true
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(title)
-		var progress := type_progress(id)
-		var count := _t("%d/%d" % [progress.x, progress.y], 10, MUTED)
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(count)
-		tab.add_child(content)
+		tab.add_child(title)
 		_ignore(tab)
 		_tap(tab, func() -> void:
 			model["book_type"] = id
-			model["book_pot"] = []
 			model["book_filter"] = "all"
 			_reset_grid(model)
 			again.call())
@@ -477,105 +538,57 @@ static func _type_tabs(model: Dictionary, again: Callable, width: float) -> Cont
 	return row
 
 
-# --- Panela --------------------------------------------------------------------------------------
+# --- Filtro --------------------------------------------------------------------------------------
 
-static func _pot(model: Dictionary, again: Callable) -> Control:
-	var selected: Array = model.book_pot
-	var full := not selected.is_empty()
-	var pot := _panel(_box(Color("fff3d6") if full else Color("fbf3e3"), Palette.HONEY_EDGE if full else LINE, 16, 2, Vector4(8, 0, 8, 0)), "BookPot")
-	pot.custom_minimum_size = Vector2(0, POT_H if full else POT_EMPTY_H)
-	var row := UiKit.hbox(6)
-	row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	pot.add_child(row)
-	var pan := UiKit.icon(UiKit.ui_icon("station_stove"), 28 if full else 22)
-	pan.modulate.a = 1.0 if full else 0.6
-	pan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(pan)
-	if not full:
-		var hint := _t("Panela vazia: toque nos ingredientes lá embaixo", 11, MUTED, true)
-		hint.name = "PotHint"
-		hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(hint)
-		return pot
-	for id: String in selected:
-		var slot := Control.new()
-		slot.name = "BookPotItem_" + id
-		slot.custom_minimum_size = Vector2(44, 44)
-		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var ring := _ring(DishRules.main_item(id), 38.0, Palette.HONEY, false, 28.0)
-		ring.position = Vector2(3, 3)
-		slot.add_child(ring)
-		var badge := Panel.new()
-		badge.add_theme_stylebox_override("panel", _box(Color("c0573f"), Color("ffffff"), 8, 1, Vector4.ZERO))
-		badge.size = Vector2(16, 16)
-		badge.custom_minimum_size = Vector2(16, 16)
-		badge.position = Vector2(26, 2)
-		var x := _t("×", 12, Color.WHITE)
-		x.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		x.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge.add_child(x)
-		x.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		slot.add_child(badge)
-		_ignore(slot)
-		_tap(slot, func() -> void:
-			(model.book_pot as Array).erase(id)
-			_reset_grid(model)
-			again.call())
-		row.add_child(slot)
-	var note := _t("pratos com isso ↓", 12, MUTED, true)
-	note.name = "PotNote"
-	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(note)
-	return pot
-
-
-# --- Filtros -------------------------------------------------------------------------------------
-
-static func _filters(model: Dictionary, again: Callable, list: Array[Dictionary]) -> Control:
-	var counts := {
-		"all": list.size(),
-		"can": list.filter(func(e: Dictionary) -> bool: return int(e.missing) == 0).size(),
-		"new": list.filter(func(e: Dictionary) -> bool: return not bool(e.known)).size(),
-	}
-	var row := UiKit.hbox(5)
-	row.name = "BookFilters"
-	row.custom_minimum_size = Vector2(0, FILTERS_H)
+static func _filters(model: Dictionary, again: Callable) -> Control:
+	var bar := _shell("pill", FILTERS_H / 162.0, "BookFilters", Vector4(2, 0, 2, 0))
+	bar.custom_minimum_size = Vector2(0, FILTERS_H)
+	var row := UiKit.hbox(0)
+	_inner(bar).add_child(row)
 	for option: Dictionary in FILTERS:
 		var id := str(option.id)
 		var picked := id == str(model.book_filter)
-		var hit := Control.new()
-		hit.name = "BookFilter_" + id
-		hit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hit.custom_minimum_size = Vector2(0, FILTERS_H)
-		var chip := _panel(_box(Color("ffcf6b") if picked else Color("f1e1c7"), Palette.HONEY_EDGE if picked else LINE, 16, 2 if picked else 1, Vector4(8, 2, 8, 2)))
-		chip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		chip.offset_top = 5.0
-		chip.offset_bottom = -5.0
-		hit.add_child(chip)
-		var label := _t("%s %d" % [option.text, int(counts[id])], 12)
+		var segment := PanelContainer.new()
+		segment.name = "BookFilter_" + id
+		segment.set_meta("selected", picked)
+		segment.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		segment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		segment.custom_minimum_size = Vector2(0, FILTERS_H)
+		if picked:
+			# O alvo é a altura toda da faixa; a pílula mel fica 5 px para dentro.
+			var inset := MarginContainer.new()
+			inset.name = "Picked"
+			inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+				inset.add_theme_constant_override(side, 5)
+			inset.add_child(_bg("segment", (FILTERS_H - 10.0) / 112.0))
+			segment.add_child(inset)
+		var label := _t(str(option.text), 14 if picked else 13, Palette.WOOD_INK if picked else MUTED)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_child(label)
-		_ignore(hit)
-		_tap(hit, func() -> void:
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		segment.add_child(label)
+		_ignore(segment)
+		_tap(segment, func() -> void:
 			model["book_filter"] = id
 			_reset_grid(model)
 			again.call())
-		row.add_child(hit)
-	return row
+		row.add_child(segment)
+	return bar
 
 
 # --- Grade de pratos -----------------------------------------------------------------------------
 
-## Maior fonte (11 a 8 px) em que todos os nomes da grade cabem em 2 linhas: a mesma para todos os cartões.
+static func _dish_name(entry: Dictionary) -> String:
+	return str(entry.name) if bool(entry.known) else "%s nova" % str(DishRules.type_def(str(entry.type)).name)
+
+
+## Maior fonte (14 a 11 px) em que todos os nomes da grade cabem em 2 linhas: a mesma para todos os cartões.
 static func _names_px(shown: Array[Dictionary], width: float) -> int:
-	for px: int in [11, 10, 9, 8]:
+	for px: int in [14, 13, 12, 11]:
 		var font := HomeUi.theme(px).default_font
 		var fits := true
 		for entry: Dictionary in shown:
-			var text := str(entry.name) if bool(entry.known) else "%s nova" % str(DishRules.type_def(str(entry.type)).name)
+			var text := _dish_name(entry)
 			var paragraph := TextParagraph.new()
 			paragraph.add_string(text, font, px)
 			paragraph.width = width
@@ -587,98 +600,122 @@ static func _names_px(shown: Array[Dictionary], width: float) -> int:
 				break
 		if fits:
 			return px
-	return 8
+	return 11
 
 
-static func _grid(model: Dictionary, again: Callable, shown: Array[Dictionary], selected: Array, type_id: String, size: Vector2) -> Control:
+static func _grid(model: Dictionary, again: Callable, shown: Array[Dictionary], type_id: String, size: Vector2) -> Control:
 	var width := size.x
-	var height := grid_height(size.y, (model.book_pot as Array).is_empty())
-	var column := width - GUTTER
-	var card_w := floorf((column - GAP * (COLS - 1)) / COLS)
+	var height := grid_height(size.y)
+	# A barra de rolagem mora na coluna da direita (GUTTER): a mesma folga à esquerda deixa os cartões centrados.
+	var column := width - GUTTER * 2.0
+	var card_w := floorf((column - GLOW * 2.0 - GAP * (COLS - 1)) / COLS)
 	var holder := VBoxContainer.new()
 	holder.name = "BookGridBox"
-	holder.add_theme_constant_override("separation", 6)
+	holder.add_theme_constant_override("separation", 8)
 	holder.custom_minimum_size.x = column
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	# Folga em cima: o brilho do cartão escolhido não encosta no filtro.
+	var top := Control.new()
+	top.custom_minimum_size.y = GLOW
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(top)
 	var grid := GridContainer.new()
 	grid.name = "BookGrid"
 	grid.columns = COLS
 	grid.add_theme_constant_override("h_separation", int(GAP))
 	grid.add_theme_constant_override("v_separation", int(GAP))
 	grid.mouse_filter = Control.MOUSE_FILTER_PASS
-	holder.add_child(grid)
-	var name_px := _names_px(shown, card_w - CARD_PAD * 2.0)
+	var sides := MarginContainer.new()
+	sides.name = "BookGridSides"
+	sides.mouse_filter = Control.MOUSE_FILTER_PASS
+	sides.add_theme_constant_override("margin_left", int(GLOW))
+	sides.add_theme_constant_override("margin_right", int(GLOW))
+	sides.add_child(grid)
+	holder.add_child(sides)
+	var name_px := _names_px(shown, card_w - CARD_PAD * 2.0 - 4.0)
 	for entry: Dictionary in shown:
 		grid.add_child(_dish_card(entry, card_w, name_px, model, again))
 	if shown.is_empty():
-		var empty := _t("Nada com isso ainda.
-Que tal inventar?" if not selected.is_empty() else "Nada por aqui ainda.", 13, MUTED, true)
+		var empty := _t("Nada por aqui ainda.", 14, MUTED, true)
 		empty.name = "BookEmpty"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size = Vector2(column, 60)
 		holder.add_child(empty)
-	var more := invent_count(selected, type_id)
+	var more := invent_count([], type_id)
 	if more > 0:
-		var note := _t("+%d combinações para inventar" % more, 12, MUTED, true)
+		var note := _t("+%d combinações para inventar" % more, 13, MUTED, true)
 		note.name = "BookInventNote"
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		holder.add_child(note)
 	var strip := _secret_strip(model, again)
 	if strip != null:
 		holder.add_child(strip)
-	var area := SellUi.scrolled(holder, width, height, true, model.book_grid, "BookScroll", "BookBar", GUTTER)
+	var indent := MarginContainer.new()
+	indent.name = "BookGridIndent"
+	indent.mouse_filter = Control.MOUSE_FILTER_PASS
+	indent.add_theme_constant_override("margin_left", int(GUTTER))
+	indent.add_child(holder)
+	var area := SellUi.scrolled(indent, width, height, true, model.book_grid, "BookScroll", "BookBar", GUTTER)
 	area.name = "BookGridArea"
 	area.custom_minimum_size = Vector2(width, height)
 	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return area
 
 
+## Cartão do prato: tigela grande, nome e uma linha de estado. Dá para fazer agora = cartão dourado com brilho.
 static func _dish_card(entry: Dictionary, width: float, name_px: int, model: Dictionary, again: Callable) -> Control:
 	var known := bool(entry.known)
 	var can := int(entry.missing) == 0
-	var level := int(entry.level)
-	var color := RING_COLORS[clampi(level, 0, 3)] if known else Color("d8c7a8")
-	var card := _panel(_box(CAN_SOFT if can else PAPER, CAN if can else Color("e5cda6"), 14, 2 if can else 1, Vector4(CARD_PAD, CARD_PAD, CARD_PAD, CARD_PAD)),
-		"BookDish_" + str(entry.key).replace(":", "_"))
+	var card := Control.new()
+	card.name = "BookDish_" + str(entry.key).replace(":", "_")
 	card.custom_minimum_size = Vector2(width, CARD_H)
+	card.size = card.custom_minimum_size
 	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	card.set_meta("known", known)
 	card.set_meta("can", can)
+	var scale := 0.42
+	var back := _bg("card_on" if can else "card", scale, 24.0 * scale if can else 0.0, "CardArt")
+	card.add_child(back)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bowl := _picture(bowl_texture(str(entry.type), known), BOWL, "DishBowl")
+	bowl.position = Vector2((width - BOWL.x) / 2.0, CARD_PAD)
+	card.add_child(bowl)
+	if known:
+		# Os ingredientes ao pé da tigela, como na arte do conceito.
+		var seen: Array[String] = []
+		for id: String in entry.ingredients:
+			if id not in seen:
+				seen.append(id)
+		for i in mini(seen.size(), 2):
+			# Disquinho creme com o ingrediente, ao pé da tigela (o segundo à esquerda do primeiro).
+			var disc := Panel.new()
+			disc.name = "DishIngredient_%d" % i
+			disc.add_theme_stylebox_override("panel", _box(PAPER, LINE, 14, 1, Vector4.ZERO))
+			disc.size = Vector2(28, 28)
+			disc.custom_minimum_size = disc.size
+			disc.position = Vector2(width / 2.0 + BOWL.x / 2.0 - 22.0 - i * 24.0, CARD_PAD + BOWL.y - 24.0)
+			var pic := _small_pic(DishRules.main_item(seen[i]), 22.0)
+			pic.size = Vector2(22, 22)
+			pic.position = Vector2(3, 3)
+			disc.add_child(pic)
+			card.add_child(disc)
 	var inner_w := width - CARD_PAD * 2.0
-	var layer := Control.new()
-	layer.custom_minimum_size = Vector2(inner_w, CARD_H - CARD_PAD * 2.0)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(layer)
-	var column := UiKit.vbox(2)
-	column.alignment = BoxContainer.ALIGNMENT_BEGIN
-	layer.add_child(column)
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.add_child(_ring(str(entry.item), 44.0, color, not known, 32.0))
-	var label_text := str(entry.name) if known else "%s nova" % str(DishRules.type_def(str(entry.type)).name)
-	var label := _t(label_text, name_px, Palette.WOOD_INK, true)
+	var label := _t(_dish_name(entry), name_px, Palette.WOOD_INK, true)
+	label.name = "DishName"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.custom_minimum_size = Vector2(inner_w, float(name_px + 4) * 2.0)
-	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	label.max_lines_visible = 2
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	column.add_child(label)
-	var bottom := _pips(level, color) if known else _hint_row(entry)
-	bottom.custom_minimum_size = Vector2(inner_w, 16.0)
-	column.add_child(bottom)
-	if can:
-		var tick := Panel.new()
-		tick.name = "CanTick"
-		tick.add_theme_stylebox_override("panel", _box(CAN, Color.WHITE, 9, 1, Vector4.ZERO))
-		tick.size = Vector2(18, 18)
-		tick.custom_minimum_size = Vector2(18, 18)
-		tick.position = Vector2(inner_w - 18.0, 0.0)
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var check := UiKit.ctl("check", 12, Color.WHITE)
-		check.position = Vector2(3, 3)
-		check.size = Vector2(12, 12)
-		tick.add_child(check)
-		layer.add_child(tick)
+	var name_h := float(name_px + 5) * 2.0
+	label.position = Vector2(CARD_PAD, CARD_PAD + BOWL.y + 3.0)
+	label.size = Vector2(inner_w, name_h)
+	label.custom_minimum_size = label.size
+	card.add_child(label)
+	var status := _status_row(entry, known, can)
+	status.position = Vector2(CARD_PAD, CARD_H - CARD_PAD - 20.0)
+	status.size = Vector2(inner_w, 20.0)
+	status.custom_minimum_size = status.size
+	card.add_child(status)
 	_ignore(card)
 	_tap(card, func() -> void:
 		model["book_dish"] = str(entry.key)
@@ -687,19 +724,54 @@ static func _dish_card(entry: Dictionary, width: float, name_px: int, model: Dic
 	return card
 
 
-## Pista do prato "?": o primeiro ingrediente quando o Faro de cozinha está ativo; senão "? + ?".
+## Linha de baixo do cartão: estrelas do prato e, à direita, ✓ (dá para fazer) ou "Falta N". Prato novo: a pista.
+static func _status_row(entry: Dictionary, known: bool, can: bool) -> Control:
+	if not known:
+		return _hint_row(entry)
+	var row := UiKit.hbox(4)
+	row.name = "DishStatus"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stars_texture := CookPanel.stars_texture(int(entry.get("stars", 0)), false)
+	var stars_w := 18.0 * stars_texture.get_width() / maxf(1.0, stars_texture.get_height())
+	var stars := _picture(stars_texture, Vector2(stars_w, 18), "DishStars")
+	stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(stars)
+	if can:
+		# Disco de tamanho fixo (um PanelContainer cresce com o tema da folha).
+		var tick := Panel.new()
+		tick.name = "CanTick"
+		tick.add_theme_stylebox_override("panel", _box(CAN, Color.WHITE, 9, 1, Vector4.ZERO))
+		tick.custom_minimum_size = Vector2(18, 18)
+		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var check := _picture(UiKit.ctl_icon("check"), Vector2(12, 12), "Check")
+		check.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		check.position = Vector2(3, 3)
+		tick.add_child(check)
+		row.add_child(tick)
+	else:
+		var late := _t("Falta %d" % int(entry.missing), 12, LATE)
+		late.name = "DishMissing"
+		late.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(late)
+	return row
+
+
+## Pista do prato novo: o primeiro ingrediente quando o Faro de cozinha está ativo; senão "? + ?".
 static func _hint_row(entry: Dictionary) -> Control:
 	var row := UiKit.hbox(3)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.name = "DishHint"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ingredients: Array = entry.ingredients
 	if GameState.chef_skill("sniff") and not ingredients.is_empty():
-		row.add_child(_small_pic(DishRules.main_item(str(ingredients[0])), 16.0))
-		var plus := _t("+ ?", 11, MUTED)
+		row.add_child(_small_pic(DishRules.main_item(str(ingredients[0])), 18.0))
+		var plus := _t("+ ?", 13, MUTED)
 		plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(plus)
 	else:
-		var unknown := _t("? + ?", 11, MUTED)
+		var unknown := _t("? + ?", 13, MUTED)
 		unknown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(unknown)
 	return row
@@ -719,139 +791,25 @@ static func _secret_strip(model: Dictionary, again: Callable) -> Control:
 			pending = secret
 			break
 	var total := (Database.recipe_book.secrets[str(pending.id)].pieces as Array).size()
-	var strip := _panel(_box(Color("f1e1c7"), LINE, 12, 1, Vector4(8, 4, 8, 4)), "BookSecret")
-	strip.custom_minimum_size = Vector2(0, 44)
+	var strip := _shell("card", 0.3, "BookSecret", Vector4(12, 8, 12, 8))
+	strip.custom_minimum_size = Vector2(0, 50)
 	var row := UiKit.hbox(8)
-	strip.add_child(row)
+	_inner(strip).add_child(row)
 	var icon := UiKit.icon(UiKit.ui_icon("item_map_piece"), 26)
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
-	var text := _t("Receita secreta · páginas %d/%d ›" % [(pending.pieces as Array).size(), total], 12, Palette.WOOD_INK, true)
+	var text := _t("Receita secreta · páginas %d/%d" % [(pending.pieces as Array).size(), total], 13, Palette.WOOD_INK, true)
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(text)
+	var chevron := UiKit.ctl("chev", 16, MUTED)
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(chevron)
 	_ignore(strip)
 	_tap(strip, func() -> void:
 		model["book_panel"] = "secret"
 		again.call())
 	return strip
-
-
-# --- Barra de ingredientes -----------------------------------------------------------------------
-
-## Esmaecido na ponta da barra de rolagem lateral (some quando não há mais nada para aquele lado).
-static func _fade(left: bool, color: Color) -> TextureRect:
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 1.0])
-	gradient.colors = PackedColorArray([Color(color, 1.0 if left else 0.0), Color(color, 0.0 if left else 1.0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = Vector2(0, 0)
-	texture.fill_to = Vector2(1, 0)
-	texture.width = 16
-	texture.height = 4
-	var rect := TextureRect.new()
-	rect.name = "FadeLeft" if left else "FadeRight"
-	rect.texture = texture
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.anchor_left = 0.0 if left else 1.0
-	rect.anchor_right = 0.0 if left else 1.0
-	rect.anchor_bottom = 1.0
-	rect.offset_left = 0.0 if left else -16.0
-	rect.offset_right = 16.0 if left else 0.0
-	return rect
-
-
-static func _ingredient_bar(model: Dictionary, again: Callable, width: float) -> Control:
-	var tray_color := Color("e9d2ac")
-	var tray := _panel(_box(tray_color, Color("8a5a32"), 12, 2, Vector4(8, 3, 8, 4)), "BookIngredients")
-	tray.custom_minimum_size = Vector2(width, BAR_H)
-	var inner := width - 16.0 - 4.0  # margens da bandeja + borda
-	var column := UiKit.vbox(2)
-	tray.add_child(column)
-	var title := UiKit.hbox(6)
-	var heading := _t("Meus ingredientes", 12)
-	heading.name = "BarTitle"
-	title.add_child(heading)
-	var hint_text := "toque para pôr na panela"
-	var hint_px := 11
-	var font := HomeUi.theme(hint_px).default_font
-	var needed := HomeUi.theme(12).default_font.get_string_size("Meus ingredientes", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0 + font.get_string_size(hint_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint_px).x
-	if needed <= inner:
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title.add_child(spacer)
-		title.add_child(_t(hint_text, hint_px, MUTED))
-	column.add_child(title)
-	var holder := Control.new()
-	holder.name = "BookIngredientBox"
-	holder.custom_minimum_size = Vector2(inner, 44)
-	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	holder.clip_contents = true
-	column.add_child(holder)
-	var scroll := ScrollContainer.new()
-	scroll.name = "BookIngredientScroll"
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	holder.add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Quadradinhos inteiros: cabem n deles com folgas iguais; o resto rola, com esmaecido na ponta.
-	var count := maxi(1, int(floorf((inner + 4.0) / (TILE_W + 4.0))))
-	var gap := (inner - count * TILE_W) / float(count - 1) if count > 1 else 0.0
-	var row := UiKit.hbox(int(floorf(gap)))
-	row.add_theme_constant_override("separation", roundi(gap))
-	scroll.add_child(row)
-	var selected: Array = model.book_pot
-	for id: String in _shown_ingredients():
-		var stock := GameState.recipe_ingredient_stock(id)
-		var picked := id in selected
-		var tile := _panel(_box(Color("ffcf6b") if picked else PAPER, Palette.HONEY_EDGE if picked else LINE, 10, 2 if picked else 1, Vector4(2, 2, 2, 1)), "BookIngredient_" + id)
-		tile.custom_minimum_size = Vector2(TILE_W, 44)
-		tile.modulate.a = 0.45 if stock == 0 and not picked else 1.0
-		var content := UiKit.vbox(0)
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_child(_small_pic(DishRules.main_item(id), 24.0))
-		var amount := _t(str(stock), 11, MUTED)
-		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(amount)
-		tile.add_child(content)
-		_ignore(tile)
-		_tap(tile, func() -> void:
-			var pot: Array = model.book_pot
-			if id in pot:
-				pot.erase(id)
-			elif pot.size() < POT_MAX:
-				pot.append(id)
-			model["book_filter"] = "all"
-			_reset_grid(model)
-			again.call())
-		row.add_child(tile)
-	var left := _fade(true, tray_color)
-	var right := _fade(false, tray_color)
-	holder.add_child(left)
-	holder.add_child(right)
-	var bar := scroll.get_h_scroll_bar()
-	var sync := func() -> void:
-		if not is_instance_valid(scroll):
-			return
-		left.visible = bar.value > 1.0
-		right.visible = bar.value + bar.page < bar.max_value - 1.0
-	bar.changed.connect(sync)
-	bar.value_changed.connect(func(value: float) -> void:
-		model["book_bar"] = int(value)
-		sync.call())
-	var restore := func() -> void:
-		var tree := Engine.get_main_loop() as SceneTree
-		await tree.process_frame
-		await tree.process_frame
-		if is_instance_valid(scroll):
-			scroll.scroll_horizontal = int(model.book_bar)
-			sync.call()
-	left.visible = false
-	right.visible = false
-	restore.call()
-	return tray
 
 
 # --- Painéis de baixo ----------------------------------------------------------------------------
@@ -949,7 +907,9 @@ static func _dish_sheet(model: Dictionary, again: Callable, size: Vector2) -> Co
 	var level := int(entry.level)
 	var key := str(entry.key)
 	var head := UiKit.hbox(10)
-	head.add_child(_ring(str(entry.item), 76.0, RING_COLORS[clampi(level, 0, 3)] if known else Color("d8c7a8"), not known, 48.0))
+	var bowl := _picture(bowl_texture(str(entry.type), known), Vector2(84, 66), "BookDishBowl")
+	bowl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(bowl)
 	var text := UiKit.vbox(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1076,12 +1036,7 @@ static func _need_row(entry: Dictionary, known: bool, model: Dictionary, again: 
 		tile.add_child(content)
 		_ignore(tile)
 		if visible:
-			_tap(tile, func() -> void:
-				model["book_pot"] = [id]
-				model["book_filter"] = "all"
-				model["book_panel"] = ""
-				_reset_grid(model)
-				again.call())
+			_tap(tile, _fetch_item.bind(DishRules.main_item(id), id))
 		row.add_child(tile)
 		if index < distinct.size() - 1:
 			var plus := _t("+", 20, MUTED)
@@ -1094,6 +1049,15 @@ static func _queue(entry: Dictionary) -> void:
 	var recipe := str(entry.get("recipe", ""))
 	var error := GameState.cook_known_dish(str(entry.key)) if recipe == "" else GameState.cook(recipe)
 	Events.toast_requested.emit("Prato na fila!" if error == "" else error)
+
+
+## Leva à origem de um ingrediente (ou explica de onde vem).
+static func _fetch_item(item: String, ingredient: String) -> void:
+	var origin: Dictionary = Database.recipe_book.ingredients.get(ingredient, {})
+	if not origin.is_empty():
+		Places.go(origin.go)
+	else:
+		TaskHelp.open("item", item)
 
 
 ## Leva à origem do primeiro ingrediente que falta (ou explica de onde vem).
@@ -1316,6 +1280,13 @@ static func _destination(title: String, target: Dictionary) -> Control:
 	go.custom_minimum_size.x = 64.0
 	row.add_child(go)
 	return row
+
+
+## Abre o Livro na tela própria (mesma folha de madeira do caderninho, sem as abas do lado). `filter` = "secrets"
+## abre direto as receitas secretas.
+static func open(filter: String = "") -> void:
+	PetNotebook.visit("recipes")
+	Events.sheet_requested.emit("Livro de receitas", CodexUi.build("recipes", filter))
 
 
 static func open_kitchen(focus: String) -> void:

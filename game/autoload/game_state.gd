@@ -348,6 +348,7 @@ func dig(world: String, origin: Vector2 = Vector2(-1, -1)) -> Dictionary:
 	var result := {"items": reward.get("items", {}), "coins": int(reward.get("coins", 0)), "label": reward.get("label", ""), "icon": reward.get("icon", ""), "new": fresh}
 	result["announcement"] = reward.get("announcement", "")
 	result["unlock_label"] = reward.get("unlock_label", "")
+	result["origin"] = origin
 	Events.items_gained.emit(result.items, result.coins, origin)
 	if not fresh.is_empty() or result.label != "":
 		Events.find_discovered.emit(result)

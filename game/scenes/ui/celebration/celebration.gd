@@ -186,9 +186,14 @@ func show_find(result: Dictionary) -> void:
 	var ids: Array = result.get("new", [])
 	var item := str(ids[0]) if not ids.is_empty() else ""
 	var texture: Texture2D = Database.item_icon(item) if item != "" else UiKit.ui_icon(str(result.get("icon", "find_paw")))
-	var card := _open({"title": "Novo achado!", "ribbon": Palette.SKY, "ribbon_icon": "spark", "icon": texture,
+	# Hoje só o mapa completo chega aqui (os outros achados viram o balão `FindBubble` junto do montinho).
+	var title := "Mapa completo!" if item.begins_with("map_piece_") else "Novo achado!"
+	var card := _open({"title": title, "ribbon": Palette.SKY, "ribbon_icon": "spark", "icon": texture,
 		"scroll_name": "CelebrationScroll", "haptic": "success"})
-	card.add_text(Database.item_name(item) if item != "" else str(result.get("announcement", result.label)), &"StrongLabel")
+	var line := Database.item_name(item) if item != "" else str(result.get("announcement", result.label))
+	if item.begins_with("map_piece_"):
+		line = "Os 4 pedaços juntos!"
+	card.add_text(line, &"StrongLabel")
 	var progress_text := "%d/16" % GameState.find_album_count()
 	if item.begins_with("map_piece_"):
 		var pieces := 0

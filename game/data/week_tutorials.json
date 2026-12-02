@@ -581,7 +581,7 @@
       "format": "hand",
       "npc": "bloblo",
       "sequence": true,
-      "text": "Cada prato que você faz rende pontos de cozinheiro, e prato novo vale mais. Subindo de nível você ganha habilidades: fila maior, fogo mais rápido, Cozinhar junto mais fácil. Toque num ingrediente para ver os pratos que levam ele e num prato para ver o nível e o que falta.",
+      "text": "Cada prato que você faz rende pontos de cozinheiro, e prato novo vale mais. Subindo de nível você ganha habilidades: fila maior, fogo mais rápido, Cozinhar junto mais fácil. Cada aba é um tipo de prato; cartão dourado dá para fazer agora. Toque num prato para ver o nível e o que falta.",
       "steps": [
         {
           "target": "ChefCard",
@@ -594,8 +594,8 @@
           "advance": "tap"
         },
         {
-          "target": "BookIngredients",
-          "say": "Toque num ingrediente para ver o que dá para fazer com ele.",
+          "target": "BookTypes",
+          "say": "Cada aba é um tipo de prato. O cartão dourado é o que dá para fazer agora!",
           "advance": "tap"
         },
         {
