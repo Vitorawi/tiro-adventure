@@ -3660,7 +3660,7 @@
         "type": "stat",
         "key": "fish:fish_golden",
         "target": 1,
-        "label": "Pescar o peixe dourado (pesca Perfeita, 1 mordida por dia)"
+        "label": "Pescar o peixe dourado (1 mordida por dia)"
       },
       {
         "type": "stat",

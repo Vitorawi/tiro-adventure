@@ -89,7 +89,7 @@ func run() -> void:
 	var worm_goal := {"type": "stat", "key": "find_item:golden_worm", "target": 1}
 	state.finds.worlds["farm"] = {"next_at": state.now() + 300.0, "pending": 0, "spot": 0, "dug": 0, "seed": 11}
 	var note: String = state.goal_note(worm_goal)
-	check(note.begins_with("Montinhos cavados: 0/4") and "próximo em" in note, "a missão mostra montinhos e o próximo (%s)" % note)
+	check(note.begins_with("Montinhos cavados: 0/2") and "próximo em" in note, "a missão mostra montinhos e o próximo (%s)" % note)
 	state.finds.worlds["farm"].pending = 1
 	check("tem um no Sítio" in state.goal_note(worm_goal), "a missão avisa o montinho esperando")
 	var dug_at := -1
@@ -101,7 +101,7 @@ func run() -> void:
 		if reward.get("items", {}).has("golden_worm"):
 			dug_at = i
 			break
-	check(dug_at >= 0 and dug_at <= 3, "a minhoca vem no máximo no 4º montinho (veio no %d)" % (dug_at + 1))
+	check(dug_at >= 0 and dug_at <= 1, "a minhoca vem no máximo no 2º montinho (veio no %d)" % (dug_at + 1))
 	check(state.inventory.count("golden_worm") == 1 and state.progress.stat("find_item:golden_worm") == 1, "uma minhoca gorda no inventário")
 	var reward_again: Dictionary = state.find_reward("farm")
 	check(not reward_again.get("items", {}).has("golden_worm"), "com uma minhoca na mão não sorteia outra")
@@ -111,13 +111,14 @@ func run() -> void:
 	state.inventory.add("golden_worm", 3)
 	check(state.cast_error("golden_worm", 1) == "", "a vara de bambu aceita a minhoca gorda")
 	check(_fish_once(false) == "", "pescaria não Perfeita termina")
-	check(state.inventory.count("fish_golden") == 0 and state.inventory.count("golden_worm") == 2, "não Perfeita: peixe some e a minhoca já foi")
+	check(state.inventory.count("fish_golden") == 1 and state.inventory.count("golden_worm") == 2, "não precisa ser Perfeita: peixe vem e a minhoca já foi")
+	state.inventory.remove("fish_golden", 1)
 	check(state.golden_bitten_today() and state.cast_error("golden_worm", 1) != "", "só uma mordida por dia")
 	state.dev_week_goto(2)
 	check(state.cast_error("golden_worm", 1) == "", "no dia seguinte morde de novo")
 	check(_fish_once(true) == "", "pescaria Perfeita termina")
-	check(state.inventory.count("fish_golden") == 1 and state.progress.stat("fish:fish_golden") == 1, "Perfeita: peixe dourado pescado")
-	check(db.fishing.fish.fish_golden.difficulty > 85, "puxada mais forte que a do pintado")
+	check(state.inventory.count("fish_golden") == 1 and state.progress.stat("fish:fish_golden") >= 1, "peixe dourado pescado")
+	check(db.fishing.fish.fish_golden.difficulty > 40, "puxada mais forte que a da tilápia")
 	var plain: Array = []
 	for id: String in db.fishing.rods.bamboo_rod.baits:
 		plain.append(id)
@@ -129,12 +130,16 @@ func run() -> void:
 	check(state.content_error("recipe", "golden_stew", db.recipes.golden_stew) != "", "receita bloqueada antes do peixe dourado")
 	state.progress.stats["fish:fish_golden"] = 1
 	check(state.content_error("recipe", "golden_stew", db.recipes.golden_stew) == "", "receita liberada depois do peixe dourado")
-	check(_stew_stars(3, false) == "", "fila aceita")
-	check(db.entry_output(state.station("stove").queue.back()) == "fish_stew", "pela fila: ensopado comum")
-	state.station("stove").queue.clear()
-	check(_stew_stars(2, true) == "", "2 estrelas aceitas")
-	check(db.entry_output(state.station("stove").queue.back()) == "fish_stew", "2 estrelas: ensopado comum")
-	state.station("stove").queue.clear()
+	check(_stew_stars(3, false) != "" and state.station("stove").queue.is_empty(), "pela fila: recusa e não enfileira")
+	check(state.inventory.count("fish_golden") == 1 and state.inventory.count("pumpkin") == 1 and state.inventory.count("egg") == 1, "pela fila: ingredientes intactos")
+	state.inventory.remove("fish_golden", 1)
+	state.inventory.remove("pumpkin", 1)
+	state.inventory.remove("egg", 1)
+	check(_stew_stars(2, true) != "" and state.station("stove").queue.is_empty(), "2 estrelas: recusa")
+	check(state.inventory.count("fish_golden") == 1, "2 estrelas: o peixe volta/fica")
+	state.inventory.remove("fish_golden", 1)
+	state.inventory.remove("pumpkin", 1)
+	state.inventory.remove("egg", 1)
 	check(_stew_stars(3, true) == "", "3 estrelas aceitas")
 	check(db.entry_output(state.station("stove").queue.back()) == "golden_stew", "3 estrelas junto: Ensopado Dourado")
 

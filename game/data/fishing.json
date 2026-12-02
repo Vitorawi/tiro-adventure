@@ -55,7 +55,7 @@
     "fish_traira": {"bait": "bait_lure", "cm": [20, 55], "motion": "darter", "difficulty": 60, "weights": [45, 35, 25], "xp": 12},
     "fish_tucunare": {"bait": "bait_lure", "cm": [30, 70], "motion": "darter", "difficulty": 75, "weights": [35, 35, 35], "xp": 16},
     "fish_pintado": {"bait": "bait_lure", "cm": [50, 110], "motion": "sinker", "difficulty": 85, "weights": [20, 30, 40], "xp": 20, "fill_mult": 0.8},
-    "fish_golden": {"bait": "golden_worm", "cm": [20, 40], "motion": "sinker", "difficulty": 95, "weights": [100, 100, 100], "xp": 30, "fill_mult": 0.8, "qty": 1, "secret": true}
+    "fish_golden": {"bait": "golden_worm", "cm": [20, 40], "motion": "sinker", "difficulty": 45, "weights": [100, 100, 100], "xp": 30, "fill_mult": 1.0, "qty": 1, "secret": true}
   },
   "proto_fish": {
     "mixed":   {"name": "Tilápia (teste)", "motion": "mixed",   "difficulty": 30},

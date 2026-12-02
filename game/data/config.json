@@ -333,12 +333,13 @@
       "bait": "golden_worm",
       "fish": "fish_golden",
       "stew": "golden_stew",
-      "worm_chance": 0.25,
-      "worm_pity": 4,
+      "worm_chance": 0.5,
+      "worm_pity": 2,
+      "need_perfect": false,
       "max_extra": 2,
       "stew_stars": 3,
       "stew_fallback": "fish_stew",
-      "fallback_text": "Quase! Saiu um ensopado comum."
+      "fallback_text": "Quase! Precisa de 3 estrelas no Cozinhar junto. Os ingredientes voltaram para a Mochila."
     }
   }
 }

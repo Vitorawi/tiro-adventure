@@ -284,7 +284,7 @@ func bait_allowed(rod: String, bait: String) -> bool:
 
 ## Peixe dourado só vale com pescaria Perfeita; senão escapa (e a minhoca já foi).
 func _golden_rule(fish_id: String, use: Dictionary) -> Dictionary:
-	if fish_id == str(secret_config().get("fish", "")) and bool(use.caught) and not bool(use.perfect):
+	if bool(secret_config().get("need_perfect", true)) and fish_id == str(secret_config().get("fish", "")) and bool(use.caught) and not bool(use.perfect):
 		var copy := use.duplicate()
 		copy["caught"] = false
 		return copy
@@ -1663,6 +1663,11 @@ func cook_many(recipe_id: String, count: int, stars: int = 1, together: bool = f
 	if error != "":
 		return error
 	var recipe: Dictionary = Database.recipes[recipe_id]
+	var secret_cfg := secret_config()
+	if not secret_cfg.is_empty() and recipe_id == str(secret_cfg.stew) \
+			and not (together and stars >= int(secret_cfg.stew_stars)):
+		# Errou o Cozinhar junto: nada é consumido, os ingredientes ficam na Mochila para tentar de novo.
+		return str(secret_cfg.fallback_text)
 	var station_id: String = recipe.station
 	var animal: bool = Database.stations[station_id].get("kind", "") == "animal"
 	var target := station(station_id)
