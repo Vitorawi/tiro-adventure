@@ -491,6 +491,7 @@ func show_screen(id: StringName) -> void:
 	if minigame != null:
 		minigame.cancel()
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
+	NotebookPanel.close_current(true)  # nem o Caderninho
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"
@@ -651,6 +652,7 @@ func _open_photo(id: String) -> void:
 	ActionTray.close_current(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
+	NotebookPanel.close_current(true)
 	var sheet := get_node_or_null("Sheet")
 	if sheet != null and sheet.call("is_open"): sheet.call("close")
 	if GameState.photo_sealed(id) > 0: CardReveal.open(id, {"host": self})

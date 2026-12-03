@@ -62,7 +62,7 @@ static func _resources(wanted: String) -> Dictionary:
 		var have := GameState.inventory.count(id)
 		tiles.append({
 			"name": "Resource_" + id, "icon": item_icon(id), "caption": Database.item_name(id), "dim": have <= 0,
-			"tooltip": Database.item_name(id), "on_tap": open_item.bind(id)})
+			"tooltip": Database.item_name(id), "item": id, "on_tap": open_item.bind(id)})
 	return {"filters": options, "filter": filter, "name": "ManualPanel", "blocks": [{"tiles": tiles, "ratio": 1.0}]}
 
 
@@ -82,16 +82,18 @@ static func _stations(wanted: String) -> Dictionary:
 				var crop: Dictionary = Database.crops[id]
 				var out := _first_key(crop.get("yield", {}))
 				tiles.append({"name": "Crop_" + id, "icon": item_icon(out), "caption": Database.item_name(out),
-					"dim": GameState.requirement_error(crop.get("requirements", {})) != "", "on_tap": _open_crop.bind(id)})
+					"dim": GameState.requirement_error(crop.get("requirements", {})) != "", "detail": ["crop", id],
+						"sub": TimeText.short(int(crop.seconds)), "on_tap": _open_crop.bind(id)})
 		"nature":
 			for id: String in Database.progression.activities:
 				var route: Dictionary = Database.progression.activities[id]
 				tiles.append({"name": "Route_" + id, "icon": _icon(str(route.get("icon", ""))), "caption": str(route.name),
-					"dim": GameState.requirement_error(route.get("requirements", {})) != "", "on_tap": _open_route.bind(id)})
+					"dim": GameState.requirement_error(route.get("requirements", {})) != "", "detail": ["route", id],
+						"sub": TimeText.short(int(route.seconds)), "on_tap": _open_route.bind(id)})
 		_:
 			for id: String in Database.stations:
 				tiles.append({"name": "Station_" + id, "icon": _station_icon(id), "caption": str(Database.stations[id].name),
-					"dim": not _station_owned(id), "on_tap": _open_station.bind(id)})
+					"dim": not _station_owned(id), "detail": ["station", id], "sub": _station_place(id), "on_tap": _open_station.bind(id)})
 	return {"filters": options, "filter": filter, "name": "ManualPanel", "blocks": [{"tiles": tiles, "ratio": CAPTION_RATIO}]}
 
 
@@ -289,7 +291,7 @@ static func _growth(wanted: String) -> Dictionary:
 				var reaction := str(GameState.growth.tastes.get(id, ""))
 				var loved := tried and (reaction == "loved" or (GameState.favorite_found() and id == GameState.favorite_food()))
 				tiles.append({"name": "Taste_" + id, "icon": item_icon(id), "caption": Database.item_name(id) if tried else "?", "dim": not tried, "mark": "heart" if loved else ("face_" + reaction if tried else ""),
-					"tooltip": Database.item_name(id) if tried else "?", "on_tap": open_item.bind(id)})
+					"tooltip": Database.item_name(id) if tried else "?", "item": id, "on_tap": open_item.bind(id)})
 			blocks.append({"title": "Sabores", "count": "%d/%d" % [found, foods.size()], "tiles": tiles, "ratio": 1.0, "name": "TasteGuide"})
 		"diary":
 			var lines: Array = []
@@ -314,7 +316,7 @@ static func _growth(wanted: String) -> Dictionary:
 							need = int(row.need)
 				var done := need > 0 and have >= need
 				tiles.append({"name": "Pillar_" + id, "icon": _icon(str(Database.growth.pillars[id].icon)), "caption": str(Database.growth.pillars[id].name),
-					"dots_need": mini(need, 8), "dots_have": mini(have, need), "count": "×%d" % int(GameState.growth.moments.get(id, 0)) if need <= 0 else "", "mark": "check" if done else "", "on_tap": _open_pillar.bind(id)})
+					"dots_need": mini(need, 8), "dots_have": mini(have, need), "count": "×%d" % int(GameState.growth.moments.get(id, 0)) if need <= 0 else "", "need": need, "have": have, "mark": "check" if done else "", "detail": ["pillar", id], "on_tap": _open_pillar.bind(id)})
 			var phase: Dictionary = Database.growth.phases[GameState.growth.phase_index()]
 			blocks.append({"title": str(phase.name), "count": str(phase.age), "tiles": tiles, "ratio": 1.55, "name": "PillarPanel"})
 	return {"filters": options, "filter": filter, "blocks": blocks, "foot": foot}
@@ -459,7 +461,7 @@ static func _finds_blocks() -> Array[Dictionary]:
 		for id: String in items:
 			var earned := GameState.progress.stat("find_item:" + id) > 0
 			tiles.append({"name": "Find_" + id, "icon": item_icon(id), "caption": Database.item_name(id) if earned else "?", "dim": not earned, "tooltip": Database.item_name(id) if earned else "?",
-				"on_tap": open_item.bind(id)})
+				"item": id, "on_tap": open_item.bind(id)})
 		var block := {"title": str(Database.finds.album_names[world]), "tiles": tiles, "ratio": 1.0}
 		var set_id := world + "_set"
 		if Database.finds.sets.has(set_id):
@@ -505,7 +507,7 @@ static func _fish_blocks() -> Array[Dictionary]:
 			var got := not record.is_empty()
 			caught += 1 if got else 0
 			var tile := {"name": "Fish_" + id, "icon": item_icon(id), "caption": Database.item_name(id) if got else "?", "dim": not got,
-				"on_tap": fish_open.bind(id)}
+				"detail": ["fish", id], "on_tap": fish_open.bind(id)}
 			if got:
 				tile["caption"] = Database.item_name(id) + "
 " + fish_cm(float(record.best_cm))
@@ -616,12 +618,16 @@ static func _friend_blocks() -> Array[Dictionary]:
 static func _tricks() -> Dictionary:
 	var tiles: Array[Dictionary] = []
 	for id: String in Database.progression.tricks:
-		if GameState.trick_is_lesson(id) or not bool(GameState.progress.tricks.get(id, false)):
-			continue
 		var def: Dictionary = Database.progression.tricks[id]
-		var reason := GameState.perform_trick_error(id)
-		tiles.append({"name": "Trick_" + id, "icon": _icon(str(def.icon)), "caption": str(def.name), "dim": reason != "",
-			"tooltip": reason, "on_tap": _perform_trick.bind(id)})
+		var lesson := GameState.trick_is_lesson(id)
+		if bool(GameState.progress.tricks.get(id, false)):
+			var reason := GameState.perform_trick_error(id)
+			tiles.append({"name": "Trick_" + id, "icon": _icon(str(def.icon)), "caption": str(def.name), "dim": reason != "",
+				"sub": "Nível %d" % GameState.trick_level(id), "tooltip": reason, "on_tap": _perform_trick.bind(id)})
+		else:
+			var teacher := "Aula no Sítio" if lesson else "A Nina ensina"
+			tiles.append({"name": "TrickLocked_" + id, "icon": _icon(str(def.icon)), "caption": str(def.name), "dim": true, "mark": "lock",
+				"sub": teacher, "on_tap": Events.toast_requested.emit.bind("%s: %s" % [str(def.name), teacher])})
 	var foot := StepCardUi.go_button("Caderno de truques", TrickUi.open_lessons)
 	return {"filters": [], "filter": "", "foot": foot, "empty": "Treine no tapete do Sítio com a vovó",
 		"blocks": [{"tiles": tiles, "ratio": CAPTION_RATIO}] if not tiles.is_empty() else []}
@@ -634,6 +640,17 @@ static func _perform_trick(id: String) -> void:
 	else:
 		Events.sheet_close_requested.emit()
 		Events.screen_requested.emit(&"pet")
+
+
+## "Casa › Cozinha": onde a estação mora (só o nome do lugar, vazio sem destino).
+static func _station_place(id: String) -> String:
+	var target := GameManual.focused("station:" + id)
+	if target.is_empty():
+		return ""
+	var world: Dictionary = Database.worlds[target.world]
+	var place: Dictionary = world.places.get(str(target.get("spot", target.place)), {})
+	var short_world := str(world.name).get_slice(" ", 0)  # "Sítio da Bloblo" → "Sítio": cabe numa linha do cartão
+	return "%s · %s" % [short_world, str(place.get("name", ""))] if not place.is_empty() else short_world
 
 
 ## Ícone da estação: o da compra no mapa; sem ele, o `station_<id>` de ícones.

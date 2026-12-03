@@ -55,6 +55,7 @@
     "content_test",
     "navigation_test",
     "manual_test",
+    "notebook_v2_test",
     "world_life_test",
     "animals_test",
     "animals_slots_test",
@@ -377,6 +378,7 @@
         "pet_feet_test",
         "brush_taste_test",
         "manual_test",
+        "notebook_v2_test",
         "care_ui_test",
         "ato1_test",
         "gestures_test"

@@ -229,7 +229,7 @@ func _run() -> void:
 	# Manual padrão e abas reveladas progressivamente.
 	pet.find_child("ManualButton", true, false).pressed.emit()
 	await frames()
-	check(main.find_child("ManualPanel", true, false) != null, "caderninho abre Manual por padrão")
+	check(main.find_child("PetNotebook", true, false) != null, "caderninho abre Manual por padrão")
 	var notebook: Script = load("res://scripts/ui/pet_notebook.gd")
 	# Antes da primeira visita, fotos ficam guardadas sem avisos ou fila retroativa.
 	state.call("dev_reset_album")
@@ -257,7 +257,7 @@ func _run() -> void:
 			check(root.get_texture().get_image().save_png(folder.path_join("mission_%d.png" % viewport.x)) == OK, "captura da apresentação do Álbum")
 	load("res://scripts/ui/places.gd").call("go", {"notebook": "album"})
 	await frames()
-	check(main.find_child("AlbumScreen", true, false) != null and main.find_child("AlbumView", true, false) != null and state.call("photo_alerts_enabled"), "Ir abre a tela do Álbum e ativa avisos")
+	check(main.find_child("AlbumScreen", true, false) != null and main.find_child("AlbumGrid", true, false) != null and state.call("photo_alerts_enabled"), "Ir abre a tela do Álbum e ativa avisos")
 	check(main.get("_photo_queue").is_empty() and state.call("photo_count") == 1, "abrir preserva o passado sem disparar avisos retroativos")
 	state.call("dev_take_photo", "h_growth_adult")
 	check(main.get("_photo_queue").has("h_growth_adult"), "depois da visita fotos novas entram na fila")
@@ -268,14 +268,14 @@ func _run() -> void:
 	await create_timer(2.2).timeout
 	for member: String in ["_celebration", "_welcome", "_walk_result"]: (main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	check((notebook.call("tabs") as Array).size() == 6, "seis consultas após liberar, incluindo o Livro de receitas")
+	check((notebook.call("tabs") as Array).size() == 5, "cinco consultas após liberar (o Livro de receitas e o Álbum têm tela própria)")
 	# Consultar uma aba confirma só seus desbloqueios, sem apagar novidades das outras.
 	for key: String in ["feature:dress", "feature:tricks"]:
 		progress.seen.erase(key)
 	notebook.call("open", "manual")
 	await frames()
 	for section: String in ["collection", "tricks"]:
-		var tab: Button = main.find_child("NotebookTab_" + section, true, false)
+		var tab: Control = main.find_child("NotebookTab_" + section, true, false)
 		check(tab.find_child("NewBadge", true, false) != null, "aba com novidades marcada: " + section)
 	notebook.call("open", "growth")
 	await frames()

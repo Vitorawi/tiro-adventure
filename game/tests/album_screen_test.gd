@@ -85,36 +85,26 @@ func _run() -> void:
 	var panel := main.find_child("AlbumScreen", true, false)
 	check(panel != null, "5: o botão abre AlbumScreen")
 	check(main.find_child("PetNotebook", true, false) == null, "5: não é o caderninho")
-	check(panel.find_child("CodexTitle", true, false) != null and (panel.find_child("CodexTitle", true, false) as Label).text == "Álbum", "5: placa Álbum")
+	check(panel.find_child("Title", true, false) != null and (panel.find_child("Title", true, false) as Label).text == "Álbum", "5: placa Álbum")
 	check(panel.find_child("AlbumGrid", true, false) != null and panel.find_child("AlbumSummary", true, false) != null, "5: resumo e grade")
 	check(panel.find_child("NotebookTab_resources", true, false) == null, "5: sem abas laterais do caderninho")
-	var strip := panel.find_child("CodexFilters", true, false) as Control
-	check(strip != null, "5: seções como abas")
-	var tabs: Array[Button] = []
-	for child in strip.get_children():
-		if child is Button: tabs.append(child as Button)
-	check(tabs.size() == 7, "5: 7 abas (Todas + 6 seções), são %d" % tabs.size())
-	check(tabs.size() > 0 and tabs[0].name == "NotebookTab_all" and bool(tabs[0].get_meta("picked")), "5: Todas é a primeira e a padrão")
-	var inside_scroll := false
-	var up: Node = strip.get_parent()
-	while up != null and up != panel:
-		if up is ScrollContainer and (up as ScrollContainer).horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED: inside_scroll = true
-		up = up.get_parent()
-	check(not inside_scroll, "5: abas fora de qualquer rolagem horizontal")
+	var strip := panel.find_child("AlbumSections", true, false) as Control
+	check(strip != null, "5: seções numa linha só")
+	var tabs: Array[Control] = []
+	for node in panel.find_children("NotebookTab_*", "Control", true, false): tabs.append(node as Control)
+	check(tabs.size() == 7, "5: 7 seções (Todas + 6), são %d" % tabs.size())
+	check(tabs.size() > 0 and tabs[0].name == "NotebookTab_all" and bool(tabs[0].get_meta("selected")), "5: Todas é a primeira e a padrão")
 	for tab in tabs:
-		check(tab.size.x >= 44.0 and tab.size.y >= 44.0, "5: aba %s com alvo >= 44" % tab.name)
-		var caption := tab.find_child("Caption", true, false) as Label
-		check(caption != null and caption.text != "" and caption.get_line_count() <= 2, "5: aba %s com nome escrito em até 2 linhas" % tab.name)
+		check(tab.size.y >= 28.0 and tab.size.x >= 44.0, "5: seção %s com alvo de toque" % tab.name)
 	# Todas mostra só as fotos que o jogador tem (sem faltantes) e uma linha de título.
 	var shown := 0
-	for card in panel.find_children("AlbumCard_*", "Button", true, false): shown += 1
+	for card in panel.find_children("AlbumCard_*", "Control", true, false): shown += 1
 	check(shown == int(state.call("photo_count")), "5: Todas lista só as fotos obtidas (%d de %d)" % [shown, int(state.call("photo_count"))])
-	check(panel.find_child("MissingLock", true, false) == null, "5: Todas não mostra faltantes")
+	check(panel.find_child("HintMark", true, false) == null, "5: Todas não mostra faltantes")
 	var row := panel.find_child("AlbumTitleRow", true, false) as Control
-	check(row != null and row.find_child("AlbumTitle", true, false) != null and row.find_child("SectionCount", true, false) != null and row.find_child("AlbumLevels", true, false) != null, "5: título, contagem e selos na mesma linha")
-	check(panel.find_child("AlbumVersions", true, false) == null, "5: sem a segunda linha de versões")
-	var board := panel.find_child("CodexBoard", true, false) as Control
-	check(board.size.x >= 340.0, "5: a madeira usa a largura toda (%s)" % str(board.size.x))
+	check(row != null and row.find_child("SectionName", true, false) != null and row.find_child("SectionCount", true, false) != null, "5: título e contagem na mesma linha")
+	check(panel.find_child("AlbumLevels", true, false) != null, "5: selos de nível no resumo")
+	check(panel.find_child("Frame", true, false) != null and (panel.find_child("Frame", true, false) as Control).size.x >= 340.0, "5: a madeira usa a largura toda")
 	check(state.get("progress").stat("open:album") >= 1, "5: abrir conta open:album")
 	await _close()
 	check(main.find_child("AlbumScreen", true, false) == null, "5: fecha")
@@ -130,12 +120,12 @@ func _run() -> void:
 	await frames(8)
 	var date_card := main.find_child("AlbumCard_d_month", true, false)
 	if date_card == null:
-		for card in main.find_children("AlbumCard_*", "Button", true, false):
+		for card in main.find_children("AlbumCard_*", "Control", true, false):
 			if (card as Control).find_child("HintMark", true, false) != null:
 				date_card = card
 				break
 	check(date_card != null and date_card.find_child("HintMark", true, false) is TextureRect and date_card.find_child("MissingLock", true, false) == null, "5: faltante com bolinha de madeira ?")
-	(date_card as Button).pressed.emit()
+	(date_card.get_meta("on_tap") as Callable).call()
 	await frames(6)
 	check(main.find_child("PhotoHintPop", true, false) != null and main.find_child("PhotoHintGo", true, false) == null, "5: dica de data sem botão Ir")
 	var catcher := main.find_child("PopoverCatcher", true, false)

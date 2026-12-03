@@ -212,7 +212,8 @@ func _process(delta: float) -> void:
 func _try_start() -> void:
 	var main := _main()
 	var sheet := main.get_node_or_null("Sheet") if main != null else null
-	if sheet == null or not bool(sheet.call("is_open")):
+	var sheet_open := sheet != null and bool(sheet.call("is_open"))
+	if not sheet_open and AlbumPanel.current() == null:
 		stop()
 		return
 	if bool(main.call("notice_blocked")):
@@ -356,6 +357,8 @@ func _focus_controls() -> void:
 				(row as CanvasItem).modulate.a = 1.0 if lit else DIMMED
 	if viewer._versions != null:
 		viewer._versions.modulate.a = 1.0 if phase == "version" else DIMMED
+	if viewer._info != null:  # a linha do nível e o varal só acendem no passo do varal
+		viewer._info.modulate.a = 1.0 if phase == "feature" else DIMMED
 
 
 func _restore_controls() -> void:
@@ -367,6 +370,8 @@ func _restore_controls() -> void:
 				(row as CanvasItem).modulate.a = 1.0
 	if viewer._versions != null:
 		viewer._versions.modulate.a = 1.0
+	if viewer._info != null:
+		viewer._info.modulate.a = 1.0
 
 
 func _place_strike() -> void:
@@ -374,9 +379,7 @@ func _place_strike() -> void:
 	if phase == "upgrade":
 		chips = viewer.find_child("UpgradeCost", true, false) as Control
 	else:
-		var button := viewer.find_child("RerollButton", true, false) as Control
-		if button != null and button.get_parent().get_child_count() > 1:
-			chips = button.get_parent().get_child(1) as Control
+		chips = viewer.find_child("RerollCost", true, false) as Control  # a aula é grátis: o botão já diz "grátis", não há preço a riscar
 	_strike.visible = chips != null and chips.is_inside_tree()
 	if _strike.visible:
 		var box := chips.get_global_rect()

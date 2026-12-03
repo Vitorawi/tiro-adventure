@@ -198,7 +198,8 @@ static func fit_px(value: String, rect_size: Vector2, px: int, min_px: int, line
 	for size in range(px, min_px - 1, -1):
 		var measured := font.get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, rect_size.x, size)
 		var count := int(round(measured.y / maxf(1.0, font.get_height(size))))
-		if measured.y <= rect_size.y + 0.5 and count <= lines and measured.x <= rect_size.x + 0.5:
+		# Com várias linhas o rótulo quebra assim que passa da largura (sem a folga de 0,5 px): a medida não pode ser mais generosa.
+		if measured.y <= rect_size.y + 0.5 and count <= lines and measured.x <= rect_size.x + (0.5 if lines <= 1 else 0.0):
 			return size
 	return min_px
 
@@ -455,7 +456,7 @@ static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dict
 
 ## Bolinha de tipo de prato (48 px + nome embaixo): a mesma peça nas duas abas. `bowl` = tigela do livro de receitas (ou `item_id`
 ## = ícone pixel quando o tipo não tem tigela). Trancada = bolinha apagada com cadeado. Escolhida/não só troca a peça do fundo.
-static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id: String, locked: bool, on: bool, label_width: float) -> Control:
+static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id: String, locked: bool, on: bool, label_width: float, name_px: int = 11) -> Control:
 	var card := Control.new()
 	card.name = node_name
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -470,7 +471,7 @@ static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id:
 	if locked:
 		var lock := file_texture(HomeUi.DIR + "farm_lock.png")
 		picture(card, lock, center + Vector2(0, 2), Vector2(20, 20.0 * lock.get_height() / lock.get_width()), "LockIcon")
-	txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 16), 11, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 9, 1, Color(0, 0, 0, 0), 0, "Name")
+	txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 16), name_px, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 9 if name_px <= 11 else name_px, 1, Color(0, 0, 0, 0), 0, "Name")
 	card.set_meta("selected", on)
 	card.set_meta("locked", locked)
 	return card

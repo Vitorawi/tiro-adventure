@@ -1,7 +1,7 @@
 class_name PetNotebook
 extends RefCounted
-## Consultas do Tiro reunidas no Caderninho (`CodexUi`): abas laterais Recursos, Estações, Crescer, Coleção e Truques (o Álbum tem tela própria, `AlbumScreen`),
-## cada uma com filtros no topo. `open("<seção>")`, `open("<seção>:<filtro>")` e `open("album:<seção do álbum>")` abrem direto;
+## Consultas do Tiro reunidas no Caderninho (`NotebookPanel`, no molde do Livro de receitas v2): fileira de seções Recursos, Estações, Crescer, Coleção, Truques
+## e Missões (o Álbum tem tela própria, `AlbumScreen`), cada uma com filtros numa linha só. `open("<seção>")`, `open("<seção>:<filtro>")` e `open("album:<seção do álbum>")` abrem direto;
 ## "manual" continua aceito (= Recursos).
 
 
@@ -41,9 +41,12 @@ static func open(section: String = "resources") -> void:
 	if section == "recipes" or section.begins_with("recipes:"):
 		RecipeBookUi.open(section.get_slice(":", 1) if ":" in section else "")
 		return
+	if section == "tutorials":
+		NotebookPanel.open("tutorials")
+		return
 	var parsed := _parse(section)
 	visit(parsed[0])
-	Events.sheet_requested.emit("Caderninho", panel(section))
+	NotebookPanel.open(section)
 
 
 ## Abrir uma seção confirma só as novidades dela.
@@ -52,9 +55,9 @@ static func visit(section: String) -> void:
 	if not keys.is_empty(): GameState.mark_seen(keys)
 
 
+## Painel solto do caderninho (testes e capturas: entra na árvore e se monta sozinho). `open` é o caminho do jogo.
 static func panel(section: String = "resources") -> Control:
-	var parsed := _parse(section)
-	return CodexUi.build(parsed[0], parsed[1])
+	return NotebookPanel.make(section)
 
 
 static func has_new() -> bool:

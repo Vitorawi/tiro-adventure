@@ -70,7 +70,7 @@ func _run() -> void:
 	_shot("manual_home")
 	button.pressed.emit()
 	await create_timer(0.2).timeout
-	check(main.find_child("ManualPanel", true, false) != null, "Atalho abre manual")
+	check(main.find_child("PetNotebook", true, false) != null, "Atalho abre manual")
 	_shot("manual_resources")
 	manual.call("open_item", "carrot_snack")
 	await create_timer(0.2).timeout

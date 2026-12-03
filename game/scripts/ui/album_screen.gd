@@ -29,11 +29,11 @@ static func panel(section: String = "") -> Control:
 
 
 static func open(section: String = "") -> void:
-	Events.sheet_requested.emit("Álbum", panel(section))
+	AlbumPanel.open(section)
 
 
 ## Ela está na tela agora?
 static func is_open() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var main := tree.root.get_node_or_null("Main")
-	return main != null and main.find_child("AlbumScreen", true, false) != null
+	return AlbumPanel.current() != null or (main != null and main.find_child("AlbumScreen", true, false) != null)

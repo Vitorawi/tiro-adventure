@@ -53,11 +53,9 @@ func _prepare() -> void:
 
 func _closed_card() -> void:
 	_prepare()
-	var title := StepCardUi.wood("Nova foto surpresa!", 22)
-	title.name = "RevealTitle"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	viewer._info.add_child(title)
-	viewer._actions.add_child(WelcomeSheet._button("Abrir", true, 250.0, "OpenCard", _open_card))
+	viewer._txt(viewer._info, "Nova foto surpresa!", Rect2(0, 0, viewer._info.size.x, viewer._info.size.y), 18, CardViewer.INK, HORIZONTAL_ALIGNMENT_CENTER, 1, "RevealTitle")
+	var button_w := minf(240.0, viewer._actions.size.x - 16.0)
+	viewer._art_button(viewer._actions, "OpenCard", Rect2((viewer._actions.size.x - button_w) / 2.0, 24.0, button_w, CardViewer.BTN_H), "button_green", "Abrir", _open_card)
 	# Mantém espaço para as ações finais: a carta não salta na entrega.
 	if not Motion.reduced:
 		viewer._surface.position.y -= 24.0
@@ -92,14 +90,12 @@ func _result(result: Dictionary) -> void:
 	var duplicate := not bool(result.get("new_variant", false))
 	var target := viewer.level if duplicate and viewer.level > 0 else level
 	var action := str(result.get("action", result.get("kind", "")))
-	seal = PhotoCard.rarity_badge(level, 26)
+	seal = viewer._level_badge(level, 26)
 	seal.name = "RevealSeal"
 	seal.set_meta("level", level)
+	seal.position = Vector2((viewer._info.size.x - seal.size.x) / 2.0, (viewer._info.size.y - seal.size.y) / 2.0)
 	viewer._info.add_child(seal)
-	var text := StepCardUi.wood("Você já tinha esta versão" if duplicate else str(PhotoCard.LEVEL_NAMES.get(level, "")) + "!", 19)
-	text.name = "RevealResult"
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	viewer._actions.add_child(text)
+	var text := viewer._txt(viewer._actions, "Você já tinha esta versão" if duplicate else str(PhotoCard.LEVEL_NAMES.get(level, "")) + "!", Rect2(0, 20, viewer._actions.size.x, 30), 19, CardViewer.INK, HORIZONTAL_ALIGNMENT_CENTER, 1, "RevealResult")
 	if duplicate: Events.toast_requested.emit("Você já tinha esta versão")
 	if Motion.reduced:
 		_face(target)

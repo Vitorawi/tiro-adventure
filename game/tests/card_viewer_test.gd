@@ -34,6 +34,20 @@ func _close_all() -> void:
 	await process_frame
 
 
+## Toque de verdade (pressionar e soltar) no centro de um controle desenhado, que não é Button.
+func _tap(control: Control) -> void:
+	var point := control.get_global_rect().get_center()
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.global_position = point
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		root.push_input(event, true)
+	await process_frame
+
+
 func _tilt(viewer: Control) -> Vector2:
 	return Vector2((viewer.call("surface_material") as ShaderMaterial).get_shader_parameter("tilt"))
 
@@ -184,6 +198,9 @@ func _run() -> void:
 	await process_frame
 	check(viewer.find_child("CardStage", true, false).get_instance_id() == stage_id, "state_changed mantém a carta e só atualiza os controles")
 	state.coins = before
+	state.call("_changed")
+	await process_frame
+	reroll = viewer.find_child("RerollButton", true, false) as Button
 	reroll.pressed.emit()
 	await process_frame
 	check(state.coins == before - cost and int(state.album.photos["h_arrival"].rerolls) == 1, "Tentar a sorte cobrou as moedas e sorteou")
@@ -214,6 +231,11 @@ func _run() -> void:
 	check(upgrade != null and viewer.find_child("Locked_UpgradeButton", true, false) == null, "com materiais: UpgradeButton")
 	check(_greens(viewer) == 1, "exatamente um botão verde visível (%d)" % _greens(viewer))
 	upgrade.pressed.emit()
+	await process_frame
+	var confirm := viewer.find_child("ConfirmUpgrade", true, false) as Control
+	check(confirm != null and viewer.find_child("BeforePhoto", true, false) != null and viewer.find_child("AfterPhoto", true, false) != null, "Melhorar abre a confirmação com antes e depois")
+	check(state.photo_rarity("h_arrival") == 1, "só abrir a confirmação não gasta nem melhora")
+	await _tap(confirm)
 	await create_timer(0.5).timeout
 	check(state.photo_rarity("h_arrival") == 2 and 2 in state.photo_variants("h_arrival"), "Melhorar subiu exatamente um nível")
 	check(int(viewer.get("level")) == 2, "a carta mostra a versão melhorada")
@@ -237,12 +259,12 @@ func _run() -> void:
 	state.dev_take_photo("h_arrival", 1)
 	viewer = await _open("h_arrival")
 	var feature := viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and feature.text == "Pôr no varal", "botão Pôr no varal")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Pôr no varal", "botão Pôr no varal")
 	feature.pressed.emit()
 	await process_frame
 	check("h_arrival" in state.album.featured, "pôs no varal")
 	feature = viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and feature.text == "Tirar do varal", "agora diz Tirar do varal")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "No varal", "agora diz No varal")
 	feature.pressed.emit()
 	await process_frame
 	check("h_arrival" not in state.album.featured, "tirou do varal")
@@ -279,11 +301,7 @@ func _run() -> void:
 
 	# Ajuda por cima da carta: Escape não fecha o visualizador; Ir sai dele.
 	viewer = await _open("h_arrival")
-	viewer.set("z_index", 9)
-	viewer.call("_input", escape)
-	check(viewer_script.call("is_open"), "Escape na ajuda não fecha a carta que está atrás")
-	root.get_node("Events").sheet_closed.emit()
-	check(viewer.z_index == 11, "fechar ajuda restaura a camada da carta")
+	check(viewer.z_index == 4 and not viewer.z_as_relative, "a carta fica na camada 4 absoluta, abaixo das folhas de ajuda")
 	root.get_node("Events").world_requested.emit("farm", "")
 	check(not viewer_script.call("is_open"), "Ir da ajuda fecha a carta e libera o destino")
 	await process_frame

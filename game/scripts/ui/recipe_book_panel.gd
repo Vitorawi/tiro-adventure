@@ -72,6 +72,7 @@ static func open(filter_value: String = "") -> RecipeBookPanel:
 	if is_instance_valid(_current):
 		_current.close(true)
 	CookPanel.close_current(true)
+	NotebookPanel.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()
 	var panel := RecipeBookPanel.new()
