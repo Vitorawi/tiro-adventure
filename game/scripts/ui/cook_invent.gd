@@ -1,36 +1,33 @@
 class_name CookInvent
 extends Control
-## Aba "Inventar" do painel do fogão (Figma FogaoInventar): tipos de prato que rolam, espaços de ingrediente do tipo, cartão
-## grande (nada escolhido / prato desconhecido / prato conhecido) e o "Cozinhar junto". Tudo vem de `data/invent.json`
-## (tipos de espaço, ingredientes, recomendados, tipos de prato): qualquer número de tipos, 1 a 4 espaços, qualquer quantidade
-## de ingredientes. Monta no MESMO Control em unidades do Figma do `CookPanel` (coordenadas relativas ao quadro) e usa os
-## auxiliares estáticos dele. A janelinha de ingredientes é o `CookInventPicker`.
+## Aba "Inventar" do painel do fogão (cozinha v2): bolinhas de tipo de prato (rolam de lado, seta na ponta), título + regra do tipo,
+## a panela (bandeja com 1 a 4 espaços de ingrediente, etiqueta de categoria na borda de cada um) e, quando sobra altura, a fileira
+## "N que você já inventou"; embaixo, na MESMA tábua da aba Pratos, a prévia do que sai da panela e os dois botões grandes
+## ("Colocar na fila" e "Cozinhar junto"). Tudo vem de `data/invent.json` (tipos de espaço, ingredientes, recomendados, tipos de
+## prato): qualquer número de tipos, 1 a 4 espaços, qualquer quantidade de ingredientes. A geometria é a do `CookV2.Geo` do painel;
+## a janelinha de ingredientes é o `CookInventPicker`.
 ##
-## Cada tipo de cartão tem UMA função (`_type_card`, `_slot_card`, `_card`); estado só muda fundo/conteúdo, nunca a posição.
-## Nós para teste: `InventView`, `InvType_<id>` (meta `selected`), `InvTypeArrow`, `InvSlot_<i>` (meta `item`, `kind`),
-## `InvCard` (meta `state`), `InvCardName`, `InvCookButton`, `InvPicker` (ver CookInventPicker).
+## Cada tipo de cartão tem UMA função (`_type_card`, `_slot_card`, `_card`); o estado só muda fundo/conteúdo, nunca a posição.
+## Nós para teste: `InventView`, `InvTypes` (rolagem), `InvType_<id>` (meta `selected`, `locked`), `InvTypeArrow`, `InvTitle`,
+## `InvRule`, `BoxNote` (a linha de aviso sob a regra), `InvTray`, `InvSlot_<i>` (meta `item`, `kind`; `Figure` = o ingrediente),
+## `InvKnown`, `InvCard` (meta `state`), `InvCardName`, `InvStars`, `NutrientChip_<i>` (texto = o nutriente), `InvQueueButton`
+## (verde), `InvCookButton` (amarelo, "Cozinhar junto"), `InvPicker` (ver CookInventPicker).
 
-const TYPE_VIEW := Rect2(72, 240, 534, 130)
-const TYPE_STEP := 139.0
-const TYPE_TOP := 246.0
-const TYPE_SIZE := Vector2(118, 118)
-const SLOT_TOP := 389.0
-const SLOT_CENTERS_3: Array[float] = [127.5, 352.5, 568.0]
-const SLOT_FIRST := 127.5
-const SLOT_LAST := 568.0
-const CARD_POS := Vector2(31, 572)
-const INK := CookPanel.INK
+const INK := CookV2.INK
+const RIGHT_W := 160.0  # coluna da direita da tábua: três cartões de ingrediente de 50 px com 5 px entre eles
+const DARK_TAGS: Array[String] = ["legume", "fruit", "protein", "dairy"]
 
 ## Escolhas da sessão: id do tipo -> lista de ingredientes por espaço ("" = vazio). Cozinhar esvazia o tipo.
 static var chosen: Dictionary = {}
 static var type_id := ""
 
-var extra := 0.0
+var geo: CookV2.Geo
 var picker: CookInventPicker
 
 var _types: CookScroll
 var _type_nodes: Dictionary = {}
-var _slots_box: Control
+var _tabs_step := 0.0
+var _middle: Control
 var _card_box: Control
 var _signature_key := ""
 
@@ -38,12 +35,6 @@ var _signature_key := ""
 func _init() -> void:
 	name = "InventView"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2.ZERO
-	size = Vector2(CookPanel.FIG_W, 1300)
-
-
-func _ready() -> void:
-	_build()
 
 
 # --- Dados ------------------------------------------------------------------------------
@@ -168,8 +159,6 @@ static func fits(item: String, kind: String) -> bool:
 	return kind == "free" and not kinds.is_empty() or kind in kinds
 
 
-# --- Montagem ---------------------------------------------------------------------------
-
 static func _node(node_name: String, pos: Vector2, new_size: Vector2) -> Control:
 	var node := Control.new()
 	node.name = node_name
@@ -177,131 +166,6 @@ static func _node(node_name: String, pos: Vector2, new_size: Vector2) -> Control
 	node.size = new_size
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
-
-
-func _build() -> void:
-	_types = CookScroll.new()
-	_types.name = "InvTypes"
-	_types.vertical = false
-	_types.position = TYPE_VIEW.position
-	_types.size = TYPE_VIEW.size
-	_types.content.size = Vector2(TYPE_STEP * dish_types().size() + 3.5, TYPE_VIEW.size.y)
-	add_child(_types)
-	for i in dish_types().size():
-		var def: Dictionary = dish_types()[i]
-		var card := _type_card(def, i)
-		_types.content.add_child(card)
-		_type_nodes[str(def.id)] = card
-	var arrow := CookPanel.pic("cat_arrow", Vector2(610, 287), "InvTypeArrow")
-	CookPanel.widen(arrow, Vector4(8, 14, 6, 14), _scroll_types)
-	add_child(arrow)
-	_slots_box = _node("InvSlots", Vector2.ZERO, Vector2(CookPanel.FRAME_W, 600))
-	add_child(_slots_box)
-	_card_box = _node("InvCardBox", CARD_POS, Vector2(634, 459.33))
-	add_child(_card_box)
-	refresh()
-
-
-## Cartão de tipo de prato (igual para todos): fundo escolhido/não, prato e nome; só o fundo troca.
-func _type_card(def: Dictionary, index: int) -> Control:
-	var id := str(def.id)
-	var card := _node("InvType_" + id, Vector2(3.5 + TYPE_STEP * index, TYPE_TOP - TYPE_VIEW.position.y), TYPE_SIZE)
-	card.add_child(CookPanel.pic("inv_type_off", Vector2.ZERO, "Art"))
-	card.add_child(CookPanel.dish_pic(str(def.dish), Rect2(TYPE_SIZE.x / 2.0 - 37.0, 25, 74, 50), "Dish"))
-	var title := CookPanel.label(str(def.name), Rect2(TYPE_SIZE.x / 2.0 - 54.0, 76, 108, 22), 14, 10, 1, INK, HORIZONTAL_ALIGNMENT_CENTER, CookPanel.fixed_size("invtype", dish_types().map(func(d: Dictionary) -> String: return str(d.name)), Vector2(108, 22), 14, 1))
-	title.name = "Name"
-	card.add_child(title)
-	card.set_meta("selected", false)
-	card.add_child(_lock_icon(Vector2(TYPE_SIZE.x - 30.0, 8.0)))
-	card.set_meta("on_tap", choose_type.bind(id))
-	card.set_meta("hit_pad", Vector2(0, 6))
-	_apply_lock(card, id)
-	return card
-
-
-## Tipo fechado no dia: cartão apagado e cadeado; abre sozinho quando o dia chega.
-static func _apply_lock(card: Control, id: String) -> void:
-	var locked := not type_open(id)
-	card.set_meta("locked", locked)
-	for child in card.get_children():
-		if child.name != "LockIcon":
-			(child as CanvasItem).modulate.a = 0.55 if locked else 1.0
-	(card.get_node("LockIcon") as CanvasItem).visible = locked
-
-
-func _style_types() -> void:
-	var current := str(current_def().get("id", ""))
-	for id: String in _type_nodes:
-		var card: Control = _type_nodes[id]
-		var on := id == current
-		card.set_meta("selected", on)
-		_apply_lock(card, id)
-		var art := card.get_node("Art") as TextureRect
-		art.texture = CookPanel.tex("inv_type_on" if on else "inv_type_off")
-		art.size = art.texture.get_size() / CookPanel.ART_SCALE
-		art.position = Vector2((TYPE_SIZE.x - art.size.x) / 2.0, 0.0)
-
-
-## A seta rola um tipo; no fim, volta ao começo.
-func _scroll_types() -> void:
-	if _types.offset >= _types.max_offset() - 1.0:
-		_types.scroll_to(0.0)
-	else:
-		_types.scroll_to(minf(_types.offset + TYPE_STEP, _types.max_offset()))
-
-
-func choose_type(id: String) -> void:
-	if not type_open(id):
-		Events.toast_requested.emit("Continue a História")
-		return
-	type_id = id
-	if WeekTutorial.enrolled() and not WeekTutorial.record("invent").get("done", false):
-		GameState.week.tutorial.invent_type_chosen = true
-		Events.week_tutorial_changed.emit()
-	refresh()
-
-
-## Posição x do centro de cada espaço: os três do Figma com 3; senão espalhados entre o primeiro e o último centro.
-static func slot_centers(count: int) -> Array[float]:
-	var result: Array[float] = []
-	if count == 3:
-		return SLOT_CENTERS_3.duplicate()
-	if count == 1:
-		result.append((SLOT_FIRST + SLOT_LAST) / 2.0)
-		return result
-	for i in count:
-		result.append(SLOT_FIRST + (SLOT_LAST - SLOT_FIRST) * float(i) / float(maxi(count - 1, 1)))
-	return result
-
-
-## Espaço de ingrediente (um só jeito): arte do tipo; preenchido = frente dourada + figura por cima, no centro do corpo.
-func _slot_card(index: int, kind: String, item: String, center_x: float) -> Control:
-	var art_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("art", "ck_inv_slot_free")).trim_prefix("ck_")
-	var art_size := CookPanel.tex(art_name).get_size() / CookPanel.ART_SCALE
-	var card := _node("InvSlot_%d" % index, Vector2(center_x - art_size.x / 2.0, SLOT_TOP), art_size)
-	card.add_child(CookPanel.pic(art_name, Vector2.ZERO, "Art"))
-	if item != "":
-		card.add_child(CookPanel.pic("inv_slot_filled", Vector2(art_size.x / 2.0 - 62.0, 57), "Filled"))
-		# Janela interna creme da frente dourada (medida no PNG: x 10,67→114,67, y 6,67→89,33), com 6 unidades de folga.
-		card.add_child(CookPanel.dish_pic(item, Rect2(art_size.x / 2.0 - 62.0 + 16.67, 57.0 + 12.67, 92.0, 70.67), "Figure"))
-	card.set_meta("item", item)
-	card.set_meta("kind", kind)
-	CookPanel.tappable(card, open_picker.bind(index))
-	return card
-
-
-## Cadeado do tipo que ainda não abriu no dia (o mesmo desenho dos pratos trancados).
-static func _lock_icon(pos: Vector2) -> TextureRect:
-	var lock := TextureRect.new()
-	lock.name = "LockIcon"
-	lock.texture = load(HomeUi.DIR + "farm_lock.png") as Texture2D
-	lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lock.position = pos
-	lock.size = Vector2(26, 26)
-	return lock
 
 
 ## "Força 2 · Brilho 1" (só o que o prato rende; lanche e prato sem nutriente dizem a verdade em vez de zeros).
@@ -315,79 +179,344 @@ static func nutrient_text(values: Dictionary, meal: bool) -> String:
 	return ("" if meal else "Lanche · ") + " · ".join(parts)
 
 
-# --- Cartão grande ----------------------------------------------------------------------
+# --- Montagem ---------------------------------------------------------------------------
 
-## Cartão grande: um só jeito de montar os estados (fundo + ícone + título + estrelas + dica + caixa + botão).
-## `GameState.dish_preview` diz qual: empty, incomplete, blocked, gororoba, new ("Prato novo!") ou known.
+## Monta (de novo) tudo o que depende da geometria do painel.
+func layout(g: CookV2.Geo) -> void:
+	geo = g
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	picker = null
+	_type_nodes.clear()
+	position = Vector2.ZERO
+	size = Vector2(g.w, g.frame_bottom + 80.0)
+	_build_types()
+	_middle = _node("InvMiddle", Vector2.ZERO, size)
+	add_child(_middle)
+	_card_box = _node("InvCard", Vector2.ZERO, size)
+	add_child(_card_box)
+	refresh()
+
+
+func _build_types() -> void:
+	var g := geo
+	var defs := dish_types()
+	var lay := CookV2.tab_layout(g, defs.size())
+	_tabs_step = float(lay.step)
+	_types = CookScroll.new()
+	_types.name = "InvTypes"
+	_types.vertical = false
+	_types.position = Vector2(g.ix0 - 3.0, g.tabs_y)
+	_types.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0)
+	_types.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(maxi(defs.size() - 1, 0)) * _tabs_step, CookV2.Geo.DISC + 20.0)
+	add_child(_types)
+	for i in defs.size():
+		var card := _type_card(defs[i], i)
+		_types.content.add_child(card)
+		_type_nodes[str(defs[i].id)] = card
+	var arrow := CookV2.button(self, "InvTypeArrow", Rect2(g.ix1 - CookV2.Geo.ARROW, g.tabs_y + CookV2.Geo.DISC / 2.0 - CookV2.Geo.ARROW / 2.0, CookV2.Geo.ARROW, CookV2.Geo.ARROW), _scroll_types)
+	CookV2.contained(arrow, "arrow", Vector2(CookV2.Geo.ARROW, CookV2.Geo.ARROW) / 2.0, CookV2.Geo.ARROW, "Art")
+
+
+## Bolinha de tipo de prato (igual para todos): fundo escolhido/não, tigela e nome; fechado no dia = apagada com cadeado.
+func _type_card(def: Dictionary, index: int) -> Control:
+	var id := str(def.id)
+	var locked := not type_open(id)
+	var label_width := minf(maxf(_tabs_step, CookV2.Geo.DISC), 64.0) - 2.0
+	var bowl := CookV2.bowl_texture(id)
+	var card := CookV2.tab_card("InvType_" + id, str(def.name), bowl, str(def.dish) if bowl == null else "", locked, id == str(current_def().get("id", "")) and not locked, label_width)
+	card.position = Vector2(3.0 + _tabs_step * index, 0)
+	card.set_meta("on_tap", choose_type.bind(id))
+	return card
+
+
+func _style_types() -> void:
+	if _types == null:
+		return
+	var current := str(current_def().get("id", ""))
+	var defs := dish_types()
+	for i in defs.size():
+		var id := str(defs[i].id)
+		var card: Control = _type_nodes[id]
+		if bool(card.get_meta("locked", false)) == type_open(id):
+			# O tipo abriu (ou fechou) no dia: a bolinha é refeita no mesmo lugar.
+			var fresh := _type_card(defs[i], i)
+			var parent := card.get_parent()
+			var at := card.get_index()
+			parent.remove_child(card)
+			card.queue_free()
+			parent.add_child(fresh)
+			parent.move_child(fresh, at)
+			_type_nodes[id] = fresh
+			continue
+		var on := id == current
+		if bool(card.get_meta("selected", false)) != on:
+			CookV2.set_tab_art(card, on)
+
+
+## A seta rola uma bolinha; no fim, volta ao começo.
+func _scroll_types() -> void:
+	if _types.offset >= _types.max_offset() - 1.0:
+		_types.scroll_to(0.0)
+	else:
+		_types.scroll_to(minf(_types.offset + _tabs_step, _types.max_offset()))
+
+
+func choose_type(id: String) -> void:
+	if not type_open(id):
+		Events.toast_requested.emit("Continue a História")
+		return
+	type_id = id
+	if WeekTutorial.enrolled() and not WeekTutorial.record("invent").get("done", false):
+		GameState.week.tutorial.invent_type_chosen = true
+		Events.week_tutorial_changed.emit()
+	refresh()
+
+
+# --- Meio: título, regra, panela e já inventados ------------------------------------------
+
+func _build_middle() -> void:
+	for child in _middle.get_children():
+		_middle.remove_child(child)
+		child.queue_free()
+	var g := geo
+	var def := current_def()
+	var view := preview()
+	var kinds: Array = def.get("slots", [])
+	var items := slot_items()
+	var total := items.size()
+	var island := g.slot + 4.0
+	var tray_pad_top := 16.0
+	var tray_pad_bottom := 9.0
+	var space := g.plank.position.y - 6.0 - g.mid_top
+	var header_h := 46.0 if space >= 46.0 + tray_pad_top + island + tray_pad_bottom else 34.0  # 12 px a mais para a linha de aviso
+	var block_h := header_h + tray_pad_top + island + tray_pad_bottom
+	var known_disc := 36.0
+	var known_h := 14.0 + 18.0 + known_disc
+	var show_known := space - block_h >= known_h + 16.0
+	var total_h := block_h + (known_h if show_known else 0.0)
+	var top := g.mid_top + maxf(0.0, (space - total_h) / 2.0)
+	CookV2.at(_middle, str(def.get("title", "")), g.ix0 + 2.0, top + 8.0, 15, INK, "l", 11, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvTitle")
+	var note := ""
+	var state := str(view.state)
+	if state == "gororoba":
+		for item: String in view.refund:
+			note = "Devolve %s" % Database.item_name(item)
+	elif not (view.notes as Array).is_empty():
+		note = str(view.notes[0])
+	var note_color: Color = CookPanel.ORANGE.darkened(0.45)
+	if header_h > 34.0:
+		CookV2.at(_middle, str(def.get("hint", "")), g.ix0 + 2.0, top + 25.0, 11, CookV2.INK_SOFT, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvRule")
+		if note != "":
+			CookV2.at(_middle, note, g.ix0 + 2.0, top + 38.0, 10, note_color, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "BoxNote")
+	elif note != "":
+		CookV2.at(_middle, note, g.ix0 + 2.0, top + 25.0, 11, note_color, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "BoxNote")
+	else:
+		CookV2.at(_middle, str(def.get("hint", "")), g.ix0 + 2.0, top + 25.0, 11, CookV2.INK_SOFT, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvRule")
+	var tray_top := top + header_h
+	var tray_h := tray_pad_top + island + tray_pad_bottom
+	CookV2.box(_middle, "tray", Rect2(g.ix0 - 3.0, tray_top, g.iw + 6.0, tray_h), 40, 0.30, "InvTray")
+	var inner_left := g.ix0 + 6.0
+	var inner_right := g.ix1 - 6.0
+	var gap := (inner_right - inner_left - total * island) / float(total - 1) if total > 1 else 0.0
+	for i in total:
+		var slot_x := inner_left + i * (island + gap)
+		if total == 1:
+			slot_x = (inner_left + inner_right - island) / 2.0
+		_middle.add_child(_slot_card(i, str(kinds[i]), str(items[i]), Vector2(slot_x, tray_top + tray_pad_top), island))
+		if i < total - 1:
+			CookV2.at(_middle, "+", slot_x + island + gap / 2.0, tray_top + tray_pad_top + island / 2.0, 22, CookV2.INK_SOFT, "c", 14, 24.0, Color(0, 0, 0, 0), 0, "Plus%d" % i)
+	if show_known:
+		_build_known(tray_top + tray_h + 14.0, known_disc, str(def.get("id", "")), str(def.get("plural", def.get("name", ""))))
+
+
+## Espaço de ingrediente (um só jeito): peça do espaço (cheio × livre) + ingrediente e nome; etiqueta da categoria na borda de cima.
+func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: float) -> Control:
+	var card := _node("InvSlot_%d" % index, pos, Vector2(island, island))
+	CookV2.square(card, "slot" if item != "" else "slot_free", Vector2.ZERO, island, "Art")
+	var center_x := island / 2.0
+	if item != "":
+		CookV2.item(card, item, Vector2(center_x, island / 2.0 - 5.0), 32.0, "Figure")
+		CookV2.at(card, Database.item_name(item), center_x, island - 12.0, 10, INK, "c", 8, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
+	var kind_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("name", kind))
+	var tag_width := maxf(46.0, CookPanel.text_width(kind_name, 10) + 18.0)
+	var tag := CookV2.box(card, "tag_" + kind, Rect2(center_x - tag_width / 2.0, -8.0, tag_width, 16.0), 38, 16.0 / 78.0, "Tag")
+	tag.set_meta("kind", kind)
+	CookV2.at(card, kind_name, center_x, 0.0, 10, CookV2.WHITE if kind in DARK_TAGS else INK, "c", 8, tag_width - 4.0, Color(0, 0, 0, 0), 0, "TagText")
+	card.set_meta("item", item)
+	card.set_meta("kind", kind)
+	CookPanel.tappable(card, open_picker.bind(index))
+	return card
+
+
+## "<Plural> que você já inventou · N de M": bolinhas com os pratos do tipo que já fez e "?" apagado nos que faltam.
+func _build_known(top: float, disc: float, type: String, plural: String) -> void:
+	var g := geo
+	var known: Array[Dictionary] = []
+	for entry: Dictionary in GameState.known_dishes():
+		if str(entry.type) == type:
+			known.append(entry)
+	var total := 0
+	for combo: Dictionary in DishRules.combinations(GameState.content_day()):
+		if str(combo.type) == type:
+			total += 1
+	var row := _node("InvKnown", Vector2.ZERO, size)
+	_middle.add_child(row)
+	CookV2.at(row, "%s que você já inventou" % plural, g.ix0 + 2.0, top + 7.0, 12, INK, "l", 9, g.iw * 0.7)
+	CookV2.at(row, "%d de %d" % [known.size(), maxi(total, known.size())], g.ix1 - 2.0, top + 7.0, 12, CookV2.INK_SOFT, "r", 9, g.iw * 0.28, Color(0, 0, 0, 0), 0, "KnownCount")
+	var disc_top := top + 18.0
+	var per_row := int((g.iw + 8.0) / (disc + 8.0))
+	var step := (g.iw - disc) / float(maxi(per_row - 1, 1))
+	for k in per_row:
+		var center := Vector2(g.ix0 + disc / 2.0 + k * step, disc_top + disc / 2.0)
+		CookV2.contained(row, "tab", center, disc, "KnownDisc%d" % k)
+		if k < known.size():
+			var output := DishRules.make_id(str(known[k].type), known[k].ingredients, 1)
+			Database.ensure_dish(output)
+			CookV2.item(row, output, center, 24.0, "KnownDish%d" % k)
+		else:
+			var bowl := CookV2.tex("mystery_bowl")
+			CookV2.picture(row, bowl, center, Vector2(22, 22.0 * bowl.get_height() / bowl.get_width()), "KnownMystery%d" % k, 0.35)
+
+
+# --- Tábua: prévia do que sai da panela ------------------------------------------------------
+
+## Um só jeito de montar os estados: quadro do prato, nome/tempo à esquerda, coluna da direita (fita ou selo + nutrientes) e os
+## dois botões. `GameState.dish_preview` diz o estado: empty, incomplete, blocked, gororoba, new ("Prato novo!") ou known.
 func _card() -> void:
 	for child in _card_box.get_children():
 		_card_box.remove_child(child)
 		child.queue_free()
-	var def := current_def()
+	var g := geo
 	var view := preview()
 	var state := str(view.state)
-	_card_box.position = CARD_POS + Vector2(0, extra / 2.0)
 	_card_box.set_meta("state", state)
-	_card_box.name = "InvCard"
-	var art_state := "empty" if state == "empty" else ("unknown" if state in ["incomplete", "blocked"] else "known")
-	_card_box.add_child(CookPanel.pic("inv_card_" + art_state, Vector2.ZERO, "Art"))
-	var title_text := str(def.get("title", ""))
-	var small := str(def.get("hint", ""))
-	var line1 := str(def.get("hint_long", ""))
-	var line2 := ""
+	var name_left := g.px0 + 48.0 + 7.0
+	var right_left := g.px1 - RIGHT_W
+	CookV2.box(_card_box, "ingredient", Rect2(g.px0, g.py, 48, 48), 30, 0.2, "Frame")
+	var plain_width := g.px1 - name_left
 	match state:
-		"empty":
-			_card_box.add_child(CookPanel.pic("inv_ring_empty", Vector2(41, 66), "Ring"))
-			small = "Dá para inventar algo novo" if GameState.recipe_can_sniff() else "Toque em um espaço para colocar seus ingredientes"
-			_card_box.add_child(CookPanel.pic("inv_box_info", Vector2(17, 176), "Box"))
-		"incomplete", "blocked":
-			title_text = "Falta pouco" if state == "incomplete" else "Ainda não dá"
-			small = str(view.reason)
-			_card_box.add_child(CookPanel.pic("inv_bowl_unknown", Vector2(31, 72), "Bowl"))
-			_card_box.add_child(CookPanel.pic("inv_box_hint", Vector2(33, 195), "Box"))
+		"empty", "incomplete", "blocked":
+			var bowl := CookV2.tex("mystery_bowl")
+			CookV2.picture(_card_box, bowl, Vector2(g.px0 + 24.0, g.py + 24.0), Vector2(38, 38.0 * bowl.get_height() / bowl.get_width()), "Bowl")
+			var title_text := "Escolha os ingredientes"
+			var hint := "Dá para inventar algo novo" if GameState.recipe_can_sniff() else "Toque num espaço vazio da panela."
+			if state != "empty":
+				title_text = "Falta pouco" if state == "incomplete" else "Ainda não dá"
+				hint = str(view.reason)
+			CookV2.at(_card_box, title_text, name_left, g.py + 12.0, 13, INK, "l", 11, plain_width, Color(0, 0, 0, 0), 0, "InvCardName")
+			CookV2.txt(_card_box, hint, Rect2(name_left, g.py + 22.0, plain_width, 30.0), 11, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 2, Color(0, 0, 0, 0), 0, "Hint").vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		_:
-			title_text = str(view.name)
-			_card_box.add_child(CookPanel.pic("inv_plate_known", Vector2(44, 67), "Plate"))
-			_card_box.add_child(CookPanel.dish_pic(str(view.output), Rect2(59, 100, 90, 60), "Dish"))
-			_card_box.add_child(CookPanel.pic("inv_box_known", Vector2(44, 185), "Box"))
-			if state == "gororoba":
-				small = str(view.reason)
-				line1 = "Só enche a barriga: não conta como prato novo."
-				for item: String in view.refund:
-					line2 = "Devolve %s" % Database.item_name(item)
-			else:
-				if bool(GameState.chef_info().get("exact_preview", false)):
-					small = nutrient_text(view.nutrients, bool(view.meal))
-				else:
-					var top: Array[String] = []
-					for id: String in DishRules.nutrient_ids():
-						if int(view.nutrients.get(id, 0)) > 0:
-							top.append(str(Database.dishes.nutrients[id].name))
-					small = " · ".join(top) if not top.is_empty() else "Lanche"
-				line1 = "Prato novo!" if state == "new" else "Prato já conhecido!"
-				line2 = str(view.notes[0]) if not (view.notes as Array).is_empty() else ("Refeição" if bool(view.meal) else "Lanche: alegra, mas não é refeição")
-				_card_box.add_child(CookPanel.stars_pic(int(view.stars), Vector2(202, 137), false, "InvStars"))
-	var title := CookPanel.label(title_text, Rect2(174, 82, 287, 46), 40, 18, 1, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	title.name = "InvCardName"
-	_card_box.add_child(title)
-	var hint := CookPanel.label(small, Rect2(177, 148, 407, 19), 16, 10, 1, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	hint.name = "Hint"
-	_card_box.add_child(hint)
-	var box_y := 251.0 if state == "empty" else (233.0 if art_state == "unknown" else 219.0)
-	var box_x := 133.0 if state == "empty" else (129.0 if art_state == "unknown" else 140.0)
-	var two := line2 != ""
-	var body := CookPanel.label(line1, Rect2(box_x, box_y, 420, 28 if two else 57), 20, 11, 1 if two else 2, CookPanel.ORANGE.darkened(0.35) if state == "new" else INK, HORIZONTAL_ALIGNMENT_LEFT)
-	body.name = "BoxText"
-	_card_box.add_child(body)
-	if two:
-		var extra_line := CookPanel.label(line2, Rect2(box_x, box_y + 28.0, 420, 26), 17, 10, 1, INK, HORIZONTAL_ALIGNMENT_LEFT)
-		extra_line.name = "BoxNote"
-		_card_box.add_child(extra_line)
-	if state != "empty":
-		var button := CookPanel.pic("inv_btn_together", Vector2(123, 297), "InvCookButton")
-		button.modulate.a = 0.6 if state in ["incomplete", "blocked"] else 1.0
-		CookPanel.tappable(button, cook_together)
-		_card_box.add_child(button)
+			CookV2.item(_card_box, str(view.output), Vector2(g.px0 + 24.0, g.py + 24.0), 38.0, "Dish")
+			var title := CookV2.txt(_card_box, str(view.name), Rect2(name_left, g.py + 1.0, right_left - 6.0 - name_left, 48.0), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 3, Color(0, 0, 0, 0), 0, "InvCardName")
+			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_right_column(view, state, right_left)
+	var pair := _buttons(state)
+	pair[0].set_meta("locked", _queue_locked(state))
+	pair[1].set_meta("locked", _cook_locked(state))
+
+
+## Coluna da direita da tábua: fita "Prato novo!" ou selo "Já conhecido" (com as estrelas), "Só enche a barriga" na Gororoba e
+## até dois chips de nutriente (nome, e o número só com a habilidade de prévia exata).
+func _right_column(view: Dictionary, state: String, left: float) -> void:
+	var g := geo
+	var meal := bool(view.meal)
+	match state:
+		"new":
+			CookV2.box(_card_box, "ribbon_new", Rect2(left, g.py - 2.0, RIGHT_W, 22.0), 0, 22.0 / 127.0, "Ribbon")
+			CookV2.at(_card_box, "Prato novo!", left + RIGHT_W / 2.0, g.py + 7.0, 12, CookV2.WHITE, "c", 11, RIGHT_W - 20.0, CookV2.RIBBON_OUTLINE, 2, "BoxText")
+		"known":
+			CookV2.box(_card_box, "pill_gold", Rect2(left, g.py - 1.0, 100.0, 20.0), 38, 20.0 / 77.0, "KnownPill")
+			CookV2.at(_card_box, "Já conhecido", left + 50.0, g.py + 9.0, 11, INK, "c", 11, 92.0, Color(0, 0, 0, 0), 0, "BoxText")
+			var stars := CookV2.stars(_card_box, int(view.stars), Vector2(left + 106.0, g.py + 3.0), 12.0, "InvStars")
+			stars.set_meta("count", int(view.stars))
+		"gororoba":
+			CookV2.box(_card_box, "pill_neutral", Rect2(left, g.py - 1.0, RIGHT_W, 20.0), 38, 20.0 / 78.0, "TanPill")
+			CookV2.at(_card_box, "Só enche a barriga", left + RIGHT_W / 2.0, g.py + 9.0, 11, INK, "c", 11, RIGHT_W - 12.0, Color(0, 0, 0, 0), 0, "BoxText")
+	# Linha de chips: relógio com o tempo + até dois nutrientes (ou "Lanche").
+	var chips: Array[Dictionary] = [{"text": TimeText.short(int(float(view.seconds))), "icon": CookPanel.tex("clock"), "kind": "time"}]
+	var nutrient_chips: Array[Dictionary] = []
+	if not meal and state != "gororoba":
+		nutrient_chips.append({"text": "Lanche", "icon": null, "kind": "snack"})
+	var exact := bool(GameState.chef_info().get("exact_preview", false))
+	for id: String in DishRules.nutrient_ids():
+		var value := int(view.nutrients.get(id, 0))
+		if value > 0 and state != "gororoba":
+			var nutrient_name := str(Database.dishes.nutrients[id].name)
+			nutrient_chips.append({"text": ("%s %d" % [nutrient_name, value]) if exact else nutrient_name, "icon": CookV2.file_texture("res://assets/sprites/ui/icons/pillar_%s.png" % _pillar_of(id)), "kind": "nutrient"})
+	for i in mini(2, nutrient_chips.size()):
+		chips.append(nutrient_chips[i])
+	var time_w := 56.0
+	var gap := 4.0
+	var others := chips.size() - 1
+	var other_w := (RIGHT_W - time_w - gap * others) / float(others) if others > 0 else 0.0
+	var x := left
+	for i in chips.size():
+		var width := time_w if i == 0 else other_w
+		_chip(x, g.py + 26.0, width, chips[i], i)
+		x += width + gap
+
+
+## Pílula pequena (relógio, nutriente ou "Lanche"): ícone à esquerda (some se o texto não couber) e texto de pelo menos 11 px.
+func _chip(x: float, y: float, width: float, data: Dictionary, index: int) -> void:
+	var chip := _node("NutrientChip_%d" % index if str(data.kind) != "time" else "TimeChip", Vector2(x, y), Vector2(width, 20))
+	_card_box.add_child(chip)
+	CookV2.box(chip, "pill_neutral", Rect2(0, 0, width, 20), 38, 20.0 / 78.0, "Art")
+	var icon: Texture2D = data.icon
+	var text := str(data.text)
+	var text_w := CookPanel.text_width(text, 11)
+	var text_left := 4.0
+	if icon != null and (str(data.kind) == "time" or text_w + 4.0 + 14.0 + 2.0 + 4.0 <= width):
+		CookV2.picture(chip, icon, Vector2(11.0, 10), Vector2(14, 14), "Icon")
+		text_left = 20.0
+	CookV2.txt(chip, text, Rect2(text_left, 0, width - text_left - 3.0, 20), 11, INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "Text")
+
+
+## Força → corpo, Brilho → pelagem, Foco → esperteza, Ânimo → coragem (os ícones dos pilares do Tiro).
+static func _pillar_of(nutrient: String) -> String:
+	return str(Database.dishes.nutrients[nutrient].get("pillar", nutrient))
+
+
+func _queue_locked(state: String) -> bool:
+	return state in ["empty", "incomplete", "blocked"] or CookPanel.together_first()
+
+
+func _cook_locked(state: String) -> bool:
+	return state in ["empty", "incomplete", "blocked"]
+
+
+func _buttons(state: String) -> Array[Control]:
+	var g := geo
+	var pair := CookV2.two_buttons(_card_box, g.px0, g.px1, g.btn_y,
+		{"name": "InvQueueButton", "text": "Colocar na fila", "locked": _queue_locked(state), "icon": "hat", "action": queue_cook},
+		{"name": "InvCookButton", "text": "Cozinhar junto", "locked": _cook_locked(state), "icon": "heart", "action": cook_together})
+	return pair
+
+
+## "Colocar na fila": cozinha o prato da panela como o botão normal (1 estrela, sem minigame). Devolve "" ou o motivo.
+func queue_cook() -> String:
+	var items := multiset()
+	if items.is_empty():
+		Events.toast_requested.emit("Escolha os ingredientes")
+		_shake("InvQueueButton")
+		return "Escolha os ingredientes"
+	if CookPanel.together_first():
+		Events.toast_requested.emit("Na primeira papinha, cozinhe junto com a vovó!")
+		var together := _card_box.get_node_or_null("InvCookButton") as CanvasItem
+		if together != null:
+			Motion.pulse(together)
+		return "Na primeira papinha, cozinhe junto com a vovó!"
+	var type := str(current_def().get("id", ""))
+	var failed := GameState.cook_invented_error(items, type)
+	if failed == "":
+		failed = GameState.cook_invented(items, type)
+	if failed != "":
+		Events.toast_requested.emit(failed)
+		_shake("InvQueueButton")
+		return failed
+	_cooked(type)
+	return ""
 
 
 ## "Cozinhar junto": abre o minigame (Picar, Mexer e Servir) com o prato da panela; os ingredientes só saem no fim dele
@@ -396,7 +525,9 @@ func _card() -> void:
 func cook_together() -> String:
 	var items := multiset()
 	if items.is_empty():
-		return ""
+		Events.toast_requested.emit("Escolha os ingredientes")
+		_shake("InvCookButton")
+		return "Escolha os ingredientes"
 	var type := str(current_def().get("id", ""))
 	var view := preview()
 	var failed := GameState.cook_invented_error(items, type)
@@ -419,12 +550,16 @@ func cook_together() -> String:
 		failed = GameState.cook_invented(items, type)
 	if failed != "":
 		Events.toast_requested.emit(failed)
-		var button := _card_box.get_node_or_null("InvCookButton") as CanvasItem
-		if button != null:
-			Motion.shake(button)
+		_shake("InvCookButton")
 		return failed
 	_cooked(type)
 	return ""
+
+
+func _shake(node_name: String) -> void:
+	var button := _card_box.get_node_or_null(node_name) as CanvasItem
+	if button != null:
+		Motion.shake(button)
 
 
 ## Depois de cozinhar: os espaços do tipo esvaziam.
@@ -461,21 +596,12 @@ func set_slot(index: int, item: String) -> void:
 
 # --- Atualização ------------------------------------------------------------------------
 
-## Refaz espaços e cartão (e a janelinha, se aberta) para o estado de agora.
+## Refaz espaços e prévia (e a janelinha, se aberta) para o estado de agora.
 func refresh() -> void:
-	if _slots_box == null:
+	if _middle == null or geo == null:
 		return
 	_style_types()
-	for child in _slots_box.get_children():
-		_slots_box.remove_child(child)
-		child.queue_free()
-	var def := current_def()
-	var kinds: Array = def.get("slots", [])
-	var items := slot_items()
-	var total := items.size()
-	var centers := slot_centers(total)
-	for i in total:
-		_slots_box.add_child(_slot_card(i, str(kinds[i]), str(items[i]), centers[i]))
+	_build_middle()
 	_card()
 	_signature_key = _signature()
 	if picker_open():
@@ -487,20 +613,10 @@ func _signature() -> String:
 	var key := str(current_def().get("id", "")) + "|" + ",".join(PackedStringArray(slot_items())) + "|"
 	for item: String in Database.invent.get("items", {}):
 		key += "%d," % GameState.inventory.count(item)
-	return key + "%d|%d|%d|%d" % [GameState.station("stove").queue.size(), GameState.station_slots("stove"), GameState.content_day(), GameState.week.dishes.size()]
+	return key + "%d|%d|%d|%d|%s" % [GameState.station("stove").queue.size(), GameState.station_slots("stove"), GameState.content_day(), GameState.week.dishes.size(), "T" if CookPanel.together_first() else ""]
 
 
 ## Chamado a cada `state_changed`: só refaz se algo mudou.
 func on_state_changed() -> void:
 	if _signature() != _signature_key:
 		refresh()
-
-
-func set_extra(value: float) -> void:
-	if is_equal_approx(extra, value):
-		return
-	extra = value
-	if _card_box != null:
-		_card_box.position = CARD_POS + Vector2(0, extra / 2.0)
-	if picker_open():
-		picker.set_extra(extra)

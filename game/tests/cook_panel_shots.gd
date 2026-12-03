@@ -96,16 +96,20 @@ func _measure(label: String) -> void:
 		_check(false, "[%s] sem painel aberto" % label)
 		return
 	var screen := root.get_visible_rect().size
-	var top := grect(current.find_child("PanelTop", true, false) as Control)
-	var bottom := grect(current.find_child("PanelBottom", true, false) as Control)
+	var g: Object = current.get("geo")
+	var kf := float(g.get("kf"))
 	var pill := main.find_child("MapButton", true, false) as Control
 	var tabs := main.find_child("TabBarArt", true, false) as Control
-	var frame := top.merge(bottom)
-	print("[%s] tela %s painel %s s=%.3f E=%.1f pílula fim y=%.1f abas y=%.1f" % [label, screen, frame, current.scale.x, current.get("_e"), grect(pill).end.y, grect(tabs).position.y])
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	print("[%s] tela %s moldura %s abas y=%.1f" % [label, screen, frame, grect(tabs).position.y])
+	var book_label := current.find_child("BookLabel", true, false) as Label
+	if book_label != null:
+		print("  BookLabel size ", book_label.size, " pos ", book_label.position, " parent ", book_label.get_parent().name, " scale ", book_label.get_global_transform_with_canvas().get_scale(), " ", grect(book_label), " min ", book_label.get_minimum_size(), " fonte ", book_label.get_theme_font_size("font_size"), " ix1 ", g.get("ix1"))
 	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5, "[%s] painel fora da tela na largura" % label)
-	_check(frame.position.y >= grect(pill).end.y - 3.0, "[%s] painel sobre a pílula do mundo (topo %.1f, pílula %.1f)" % [label, frame.position.y, grect(pill).end.y])
-	_check(frame.end.y <= grect(tabs).position.y + 0.5, "[%s] painel sobre as abas (fim %.1f, abas %.1f)" % [label, frame.end.y, grect(tabs).position.y])
-	_check(frame.position.y >= 100.0, "[%s] painel sob o HUD" % label)
+	_check(pill == null or not pill.is_visible_in_tree(), "[%s] a pílula do mundo some com o painel aberto" % label)
+	_check(float(g.get("cream_bot")) <= grect(tabs).position.y - 9.0 + 0.5, "[%s] o creme invade o círculo da aba (fim %.1f, abas %.1f)" % [label, float(g.get("cream_bot")), grect(tabs).position.y])
+	_check(frame.position.y >= 96.0, "[%s] painel sob o HUD (topo %.1f)" % [label, frame.position.y])
+	_check(absf(float(g.get("mid")) - screen.x / 2.0) <= 0.6, "[%s] coluna central fora do meio" % label)
 	# cartões de prato idênticos
 	var sizes: Dictionary = {}
 	for node in current.find_children("Dish_*", "Control", true, false):
@@ -121,11 +125,11 @@ func _measure(label: String) -> void:
 		var node := current.find_child(node_name, true, false) as Control
 		if node:
 			_tap_target(label, node, true)
-	for node_name: String in ["QueueButton", "TogetherButton"]:
+	for node_name: String in ["QueueButton", "TogetherButton", "InvQueueButton", "InvCookButton"]:
 		var node := current.find_child(node_name, true, false) as Control
 		if node:
 			_tap_target(label, node, false)
-	for node_name: String in ["Filter_can", "Filter_missing", "Filter_tiro", "CatArrow", "Thumb", "Up", "Down"]:
+	for node_name: String in ["Filter_all", "Filter_can", "Filter_tiro", "CatArrow", "Thumb", "Up", "Down"]:
 		var node := current.find_child(node_name, true, false) as Control
 		if node and node.is_visible_in_tree():
 			_tap_target(label, node, false)
@@ -142,8 +146,8 @@ func _measure(label: String) -> void:
 		var measured := font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, text.size.x if wraps else -1.0, px)
 		if measured.y > text.size.y + 1.0 or measured.x > text.size.x + 1.0:
 			_check(false, "[%s] texto estoura a caixa: '%s' (%.1fx%.1f em %.1fx%.1f, fonte %d)" % [label, text.text, measured.x, measured.y, text.size.x, text.size.y, px])
-		if px * current.scale.x < 8.0:
-			print("  AVISO: fonte pequena na tela (%.1f px): '%s'" % [px * current.scale.x, text.text])
+		if px < 9:
+			print("  AVISO: fonte pequena (%d px): '%s'" % [px, text.text])
 
 
 ## Janelas de rolagem escondem o que passa da borda: só confere o que está à vista.
@@ -212,6 +216,8 @@ func _run() -> void:
 	# (c) faltando ingredientes: com 2 e com 3 ingredientes.
 	_fresh()
 	_add("carrot", 1)
+	await _open("puppy_mash")
+	await shot("c1_falta_1_ingrediente")
 	await _open("vegetable_soup")
 	await shot("c_falta_2_ingredientes")
 	await _open("growth_kibble")

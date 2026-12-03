@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cozinha completa (plano primeira_semana, E03): pratos conhecidos (estado salvo), prévia ao vivo da aba Inventar
 ## ("Prato novo!", nutrientes, "Conta como prato com ovo", Gororoba), 2 vagas na panela e a 3ª no dia 3, tipos que abrem
-## por dia, categorias reais, filtros Dá para fazer / Faltam / Do Tiro, selo "Para crescer", estrelas reais e o ciclo
+## por dia, categorias reais, filtros Todos / Dá para fazer / Do Tiro, selo "Para crescer", estrelas reais e o ciclo
 ## descobrir → cozinhar → recolher → dar ao Tiro sem nenhum prato provisório.
 ##   godot --headless --path game -s res://tests/cook_dishes_test.gd
 
@@ -115,6 +115,7 @@ func _run() -> void:
 	load("res://tests/helpers/old_day_rules.gd").new().apply(db)
 	cook = load("res://scripts/ui/cook_panel.gd")
 	Motion.reduced = true
+	root.size = Vector2i(360, 780)
 	events.toast_requested.connect(func(text: String) -> void: toasts.append(text))
 	events.dish_discovered.connect(func(_key: String, name: String) -> void: toasts.append("Prato novo: %s!" % name))
 	reset_world()
@@ -275,13 +276,8 @@ func _ui() -> void:
 	dishes = names("Dish_*")
 	check("Dish_carrot_snack" in dishes and "Dish_k_papinha_cenoura+milho" in dishes and not ("Dish_pumpkin_mash" in dishes), "Dá para fazer: só o que há ingredientes e fila (%s)" % [dishes])
 	tap(node("Filter_can"))
-	tap(node("Filter_missing"))
 	await frames(2)
-	dishes = names("Dish_*")
-	check("Dish_puppy_mash" in dishes or "Dish_vegetable_soup" in dishes or dishes.size() > 0, "Faltam mostra pratos com ingrediente faltando (%s)" % [dishes])
-	check(not ("Dish_carrot_snack" in dishes), "Faltam não traz o que dá para fazer")
-	tap(node("Filter_missing"))
-	await frames(2)
+	check(node("Filter_missing") == null, "o filtro Faltam saiu")
 
 	# "Para crescer": o selo nos pratos que o próximo crescimento pede (Dentinhos: papinha de peixe).
 	state.call("dev_set_phase", "puppy")
@@ -314,8 +310,11 @@ func _ui() -> void:
 	var card := node("InvCard")
 	check(str(card.get_meta("state")) == "new", "cenoura + ovo: Prato novo! (%s)" % card.get_meta("state"))
 	check((node("BoxText") as Label).text == "Prato novo!" and (node("BoxNote") as Label).text == "Conta como prato com ovo", "o cartão diz Prato novo! e Conta como prato com ovo")
-	check((node("Hint") as Label).text.contains("Foco"), "a dica traz os nutrientes (%s)" % (node("Hint") as Label).text)
-	check(node("InvStars") != null, "estrelas no cartão da prévia")
+	var chip_texts: Array[String] = []
+	for chip in panel().find_children("NutrientChip_*", "Control", true, false):
+		chip_texts.append((chip.find_child("Text", true, false) as Label).text)
+	check(not chip_texts.is_empty() and chip_texts.size() <= 2, "os chips trazem os nutrientes (%s)" % [chip_texts])
+	check(node("InvStars") == null, "prato novo ainda não tem estrelas (só o conhecido mostra)")
 	view.call("set_slot", 1, "apple")
 	await frames(2)
 	check(str(card.get_meta("state")) == "gororoba" or str(node("InvCard").get_meta("state")) == "gororoba", "fruta na papinha: Gororoba")

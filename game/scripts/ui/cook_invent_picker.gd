@@ -1,43 +1,42 @@
 class_name CookInventPicker
 extends Control
-## Janelinha "FogaoIngredientes": abre por cima do cartão grande ao tocar num espaço. Cabeçalho "Combina com o espaço" com os
-## ingredientes RECOMENDADOS (fixos; os que acabaram ficam cinza com "Acabou" e não se escolhem), cabeçalho "Outros
-## ingredientes" com os que combinam com o espaço e que o jogador tem; escolher marca a célula (dourada); "Selecionar" põe no
-## espaço, "Remover" esvazia, o X e o toque fora fecham sem mudar nada. O fundo, a rolagem e os botões descem com `extra`.
-## Coordenadas em unidades do Figma relativas ao quadro (a mesma raiz do CookPanel).
+## Janelinha de ingredientes da aba Inventar (cozinha v2): abre ao tocar num espaço da panela e cobre a área entre a fileira de
+## tipos e o rodapé. Uma tábua com cabeçalho (etiqueta da categoria do espaço, "Escolha o ingrediente" e X), seção "Combina com o
+## espaço" (recomendados fixos; os que acabaram ficam cinza com "Acabou" e não se escolhem) e "Outros ingredientes" (os que
+## combinam e que o jogador tem), em 4 colunas que rolam; embaixo "Selecionar" (verde) e "Remover" (amarelo). O X, o toque fora e
+## Esc fecham sem mudar nada. A geometria sai do `CookV2.Geo` do painel.
 ##
-## Nós: `InvPicker` (esta), `InvPickerScroll`, `InvCell_<item>` (metas `selected`, `recommended`, `out`, `in_pot`),
-## `InvSelect`, `InvRemove`, `InvPickerClose`, `InvPickerBar`.
+## Nós: `InvPicker` (esta), `InvPickerScroll`, `InvCell_<item>` (metas `selected`, `recommended`, `out`, `in_pot`; filhos `Name`,
+## `Qty` ou `OutPill`), `InvSelect`, `InvRemove`, `InvPickerClose`, `InvPickerBar` (só quando a lista passa da altura),
+## `InvPickerCatcher`.
 
-const PANEL_POS := Vector2(9, 526)
-const PANEL_SIZE := Vector2(665.33, 538)
-const WIN_POS := Vector2(50, 582)
-const WIN_W := 546.0
-const WIN_H := 370.0
-const COL_X: Array[float] = [12.0, 141.0, 268.0, 394.0]
-const CELL := Vector2(126, 132)
-const ROW_STEP := 140.0
-const BAR_POS := Vector2(598.67, 634)
-const BAR_SIZE := Vector2(22.67, 337.33)
-const BAR_ARROW := 22.0
+const INK := CookV2.INK
+const COLS := 4
+const GAP := 6.0
+const CELL_H := 66.0
+const HEAD_H := 22.0
+const LANE := 14.0  # a mesma faixa da barra de rolagem da lista de pratos
+const PAD_TOP := 10.0  # folga em cima do conteúdo: a etiqueta "Na panela" e o brilho da célula escolhida não cortam
+const PAD_SIDE := 4.0
 
 var owner_view: CookInvent
 var slot_index := 0
 var kind := ""
 var selected := ""
-var extra := 0.0
 
 var _catcher: Control
-var _panel: CookPanel.Nine
 var _scroll: CookScroll
-var _select: Control
-var _remove: Control
 var _bar: Control
-var _track: CookPanel.Nine
-var _thumb: CookPanel.Nine
-var _down: Control
-var _thumb_drag := false
+var _thumb: Control
+var _thumb_hit: Control
+var _fade: TextureRect
+var _lane := Rect2()
+var _lane_x := 0.0
+var _track_top := 0.0
+var _track_bottom := 0.0
+var _select: Control
 var _closing := false
+var _thumb_drag := false
 
 
 func _init(view: CookInvent, index: int) -> void:
@@ -47,10 +46,10 @@ func _init(view: CookInvent, index: int) -> void:
 	selected = str(CookInvent.slot_items()[index])
 	name = "InvPicker"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	extra = view.extra
 
 
 func _ready() -> void:
+	var g := owner_view.geo
 	# Toque fora: fecha só a janelinha (o toque é engolido).
 	_catcher = Control.new()
 	_catcher.name = "InvPickerCatcher"
@@ -59,35 +58,77 @@ func _ready() -> void:
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	_catcher.gui_input.connect(_on_catcher_input)
 	add_child(_catcher)
+	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color8(60, 30, 10, 90)
+	dim.position = Vector2(0, g.fy)
+	dim.size = Vector2(g.w, g.cream_bot + 3.0 - g.fy)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var plank := Rect2(g.ix0 - 3.0, g.types_bot, g.iw + 6.0, g.cream_bot - 4.0 - g.types_bot)
 	var backing := Control.new()  # o toque dentro da janela nunca chega ao catcher
 	backing.name = "Backing"
-	backing.position = PANEL_POS
-	backing.size = PANEL_SIZE
+	backing.position = plank.position
+	backing.size = plank.size
 	backing.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(backing)
-	_panel = CookPanel.Nine.new(CookPanel.tex("inv_pick"), Vector4i(0, 150, 0, 150))
-	_panel.name = "Panel"
-	_panel.position = PANEL_POS
-	_panel.size = PANEL_SIZE
-	add_child(_panel)
+	CookV2.box(self, "plank", plank, 48, 0.40, "Panel")
+	var x0 := plank.position.x + CookV2.Geo.P_IN
+	var x1 := plank.position.x + plank.size.x - CookV2.Geo.P_IN
+	var top := plank.position.y + CookV2.Geo.P_IN
+	var bottom := plank.end.y - CookV2.Geo.P_IN
+	# Cabeçalho: etiqueta da categoria + título + X.
+	var kind_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("name", kind))
+	var tag_piece := "tag_" + kind if kind != "free" and CookV2.CORE.has("tag_" + kind) else "tag_free"
+	CookV2.box(self, tag_piece, Rect2(x0, top + 6.0, 62.0, 18.0), 38, 18.0 / 78.0, "Tag")
+	CookV2.at(self, kind_name, x0 + 31.0, top + 15.0, 10, CookV2.WHITE if kind in CookInvent.DARK_TAGS else INK, "c", 8, 58.0, Color(0, 0, 0, 0), 0, "TagText")
+	CookV2.txt(self, "Escolha o ingrediente", Rect2(x0 + 70.0, top, x1 - x0 - 70.0 - 36.0, 30.0), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 10, 1, Color(0, 0, 0, 0), 0, "Title")
+	var close_rect := Rect2(x1 - 28.0, top + 1.0, 28.0, 28.0)
+	var close_node := CookV2.button(self, "InvPickerClose", close_rect, close)
+	CookV2.contained(close_node, "close", close_rect.size / 2.0, 28.0, "Art")
+	# Botões.
+	var button_y := bottom - CookV2.Geo.BTN_H
+	var pair := CookV2.two_buttons(self, x0, x1, button_y,
+		{"name": "InvSelect", "text": "Selecionar", "icon": "hat", "action": _confirm},
+		{"name": "InvRemove", "text": "Remover", "icon": "heart", "action": _clear_slot})
+	_select = pair[0]
+	# Lista que rola (acaba ACIMA dos botões) e a barra: mesma faixa de 14 px da lista de pratos.
+	var list_top := top + 34.0
+	var list_bottom := button_y - 6.0
+	var grid_w := (x1 - x0) - LANE - 5.0
+	_lane = Rect2(x0 - PAD_SIDE, list_top, grid_w + 2.0 * PAD_SIDE, list_bottom - list_top)
+	_lane_x = x1 - LANE / 2.0
 	_scroll = CookScroll.new()
 	_scroll.name = "InvPickerScroll"
-	_scroll.position = WIN_POS
-	_scroll.size = Vector2(WIN_W, WIN_H)
+	_scroll.position = _lane.position
+	_scroll.size = _lane.size
 	_scroll.scrolled.connect(_sync_bar)
 	add_child(_scroll)
+	_build_fade()
 	_build_bar()
-	_select = CookPanel.pic("inv_pick_select", Vector2(90, 969), "InvSelect")
-	CookPanel.widen(_select, Vector4(0, 17, 0, 17), _confirm)
-	add_child(_select)
-	_remove = CookPanel.pic("inv_pick_remove", Vector2(354, 955), "InvRemove")
-	CookPanel.widen(_remove, Vector4(0, 4, 0, 4), _clear_slot)
-	add_child(_remove)
-	var close_button := CookPanel.pic("inv_pick_close", Vector2(582, 546), "InvPickerClose")
-	CookPanel.widen(close_button, Vector4(4, 4, 4, 4), close)
-	add_child(close_button)
 	refresh()
-	set_extra(extra, true)
+
+
+## Esmaece a beirada de baixo (12 px) enquanto ainda há lista para ver.
+func _build_fade() -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(CookV2.CREAM_BG, 0.0))
+	gradient.set_color(1, CookV2.CREAM_BG)
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0, 0)
+	texture.fill_to = Vector2(0, 1)
+	texture.width = 8
+	texture.height = 12
+	_fade = TextureRect.new()
+	_fade.name = "ListFade"
+	_fade.texture = texture
+	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.position = Vector2(_lane.position.x, _lane.end.y - 12.0)
+	_fade.size = Vector2(_lane.size.x, 12.0)
+	add_child(_fade)
 
 
 func _on_catcher_input(event: InputEvent) -> void:
@@ -130,53 +171,68 @@ func refresh() -> void:
 	var lists := _lists()
 	var rec: Array = lists.rec
 	var others: Array = lists.others
-	var y := 6.0
+	var width := _lane.size.x - 2.0 * PAD_SIDE
+	var y := PAD_TOP
 	if not rec.is_empty():
-		_scroll.content.add_child(CookPanel.pic("inv_pick_head_match", Vector2(12, y), "HeadMatch"))
-		y += 52.0
-		y = _grid(rec, y, true)
+		y = _heading("Combina com o espaço", "HeadMatch", y, width)
+		y = _grid(rec, y, true, width)
 	if not others.is_empty():
-		_scroll.content.add_child(CookPanel.pic("inv_pick_head_other", Vector2(15, y + 6.0), "HeadOther"))
-		y += 6.0 + 49.0
-		y = _grid(others, y, false)
-	_scroll.content.size = Vector2(WIN_W, y + 6.0)
+		y = _heading("Outros ingredientes", "HeadOther", y + 4.0, width)
+		y = _grid(others, y, false, width)
+	_scroll.content.size = Vector2(_lane.size.x, y + 4.0)
 	_scroll.move_to(offset)
 	_sync_bar()
 
 
-## Grade de células (4 por linha, passo vertical 140); devolve o y do fim da última linha.
-func _grid(list: Array, top: float, is_recommended: bool) -> float:
+## Título de seção: texto pequeno e fio fino por baixo.
+func _heading(text: String, node_name: String, top: float, width: float) -> float:
+	var box := CookInvent._node(node_name, Vector2(PAD_SIDE, top), Vector2(width, HEAD_H))
+	_scroll.content.add_child(box)
+	CookV2.at(box, text, 2.0, 9.0, 12, INK, "l", 9, width - 4.0)
+	var line := ColorRect.new()
+	line.color = CookV2.LINE
+	line.position = Vector2(0, HEAD_H - 2.0)
+	line.size = Vector2(width, 1.0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
+	return top + HEAD_H + 4.0
+
+
+## Grade de células (4 por linha); devolve o y do fim da última linha.
+func _grid(list: Array, top: float, is_recommended: bool, width: float) -> float:
+	var cell_w := (width - GAP * (COLS - 1)) / COLS
 	var bottom := top
 	for i in list.size():
-		var cell := _cell(str(list[i]), is_recommended)
-		cell.position = Vector2(COL_X[i % COL_X.size()], top + float(i / COL_X.size()) * ROW_STEP)
+		var cell := _cell(str(list[i]), is_recommended, cell_w)
+		cell.position = Vector2(PAD_SIDE + (i % COLS) * (cell_w + GAP), top + float(i / COLS) * (CELL_H + GAP))
 		_scroll.content.add_child(cell)
-		bottom = cell.position.y + CELL.y
-	return bottom
+		bottom = cell.position.y + CELL_H
+	return bottom + GAP
 
 
-## Célula de ingrediente (igual em todas): fundo, figura, nome e quantidade (ou "Acabou"); só o fundo/selo mudam.
-func _cell(item: String, is_recommended: bool) -> Control:
+## Célula de ingrediente (igual em todas): fundo, figura (centro em y 20), nome (y 40, encolhe até caber) e selo de 13 px embaixo.
+func _cell(item: String, is_recommended: bool, cell_w: float) -> Control:
 	var left := CookInvent.remaining(item, slot_index)
 	var out := left <= 0
 	var on := item == selected and not out
 	var in_pot := item == str(CookInvent.slot_items()[slot_index])
-	var cell := CookInvent._node("InvCell_" + item, Vector2.ZERO, CELL)
-	var art := "inv_cell_out" if out else ("inv_cell_on" if on else ("inv_cell_rec" if is_recommended else "inv_cell_plain"))
-	cell.add_child(CookPanel.pic(art, Vector2(0, -4 if on else 0), "Art"))
-	cell.add_child(CookPanel.dish_pic(item, Rect2(32, 18, 59, 55), "Figure"))
-	var title := CookPanel.label(Database.item_name(item), Rect2(4, 73, 118, 20), 16, 10, 1, CookPanel.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	title.name = "Name"
-	cell.add_child(title)
+	var cell := CookInvent._node("InvCell_" + item, Vector2.ZERO, Vector2(cell_w, CELL_H))
+	var piece := "card_out" if out else ("card_on" if on else "card")
+	CookV2.box(cell, "card_out" if out else ("card_on" if on else "card"), Rect2(0, 0, cell_w, CELL_H), 40, 0.25, "Art")
+	CookV2.item(cell, item, Vector2(cell_w / 2.0, 20.0), 28.0, "Figure")
+	var name_w := cell_w - 10.0
+	CookV2.txt(cell, Database.item_name(item), Rect2(5.0, 33.0, name_w, 14.0), 10, INK if not out else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "Name")
+	var pill_w := cell_w - 16.0
+	var pill_y := CELL_H - 13.0 - 5.0
 	if out:
-		cell.add_child(CookPanel.pic("inv_out_pill", Vector2(19, 95), "OutPill"))
+		CookV2.box(cell, "pill_missing", Rect2(8.0, pill_y, pill_w, 13.0), 34, 13.0 / 75.0, "OutPill")
+		CookV2.txt(cell, "Acabou", Rect2(8.0, pill_y, pill_w, 13.0), 9, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "OutText")
 	else:
-		cell.add_child(CookPanel.pic("inv_qty_pill", Vector2(37, 93), "QtyPill"))
-		var count := CookPanel.label("x%d" % left, Rect2(37, 93, 49, 20), 15, 10, 1, CookPanel.INK, HORIZONTAL_ALIGNMENT_CENTER)
-		count.name = "Qty"
-		cell.add_child(count)
+		CookV2.box(cell, "pill_neutral", Rect2(8.0, pill_y, pill_w, 13.0), 38, 13.0 / 78.0, "QtyPill")
+		CookV2.txt(cell, "×%d" % left, Rect2(8.0, pill_y, pill_w, 13.0), 10, INK, HORIZONTAL_ALIGNMENT_CENTER, 8, 1, Color(0, 0, 0, 0), 0, "Qty")
 	if in_pot:
-		cell.add_child(CookPanel.pic("inv_tag_pot", Vector2(-5, -4), "PotTag"))
+		CookV2.box(cell, "pill_gold", Rect2(1.0, -7.0, minf(52.0, cell_w - 2.0), 14.0), 38, 14.0 / 77.0, "PotTag")
+		CookV2.txt(cell, "Na panela", Rect2(1.0, -7.0, minf(52.0, cell_w - 2.0), 14.0), 9, INK, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "PotText")
 	cell.set_meta("item", item)
 	cell.set_meta("selected", on)
 	cell.set_meta("recommended", is_recommended)
@@ -194,16 +250,17 @@ func _pick(item: String) -> void:
 
 # --- Botões -----------------------------------------------------------------------------
 
-func _confirm() -> void:
+func _confirm() -> String:
 	if selected == "":
 		Events.toast_requested.emit("Toque em um ingrediente")
 		Motion.shake(_select)
-		return
+		return "Toque em um ingrediente"
 	var view := owner_view
 	var index := slot_index
 	var item := selected
 	close()
 	view.set_slot(index, item)
+	return ""
 
 
 func _clear_slot() -> void:
@@ -213,75 +270,55 @@ func _clear_slot() -> void:
 	view.set_slot(index, "")
 
 
-# --- Barra de rolagem própria -----------------------------------------------------------
+# --- Barra de rolagem (as mesmas peças da lista de pratos: faixa de 14 px, trilho 10, pegador 7, setas) ---------------
 
 func _build_bar() -> void:
-	_bar = CookInvent._node("InvPickerBar", BAR_POS, BAR_SIZE)
-	_track = CookPanel.Nine.new(CookPanel.tex("inv_pick_track"), Vector4i(0, 40, 0, 40))
-	_track.name = "Track"
-	_track.size = BAR_SIZE
-	_bar.add_child(_track)
-	_thumb = CookPanel.Nine.new(CookPanel.tex("inv_pick_thumb"), Vector4i(0, 24, 0, 24))
-	_thumb.name = "Thumb"
-	CookPanel.widen(_thumb, Vector4(14, 0, 14, 0), Callable(), _on_thumb_input)
-	_bar.add_child(_thumb)
-	var up := CookInvent._node("Up", Vector2.ZERO, Vector2(BAR_SIZE.x, BAR_ARROW))
-	CookPanel.widen(up, Vector4(14, 12, 14, 0), func() -> void: _scroll.scroll_to(_scroll.offset - CELL.y))
-	_bar.add_child(up)
-	_down = CookInvent._node("Down", Vector2(0, BAR_SIZE.y - BAR_ARROW), Vector2(BAR_SIZE.x, BAR_ARROW))
-	CookPanel.widen(_down, Vector4(14, 0, 14, 12), func() -> void: _scroll.scroll_to(_scroll.offset + CELL.y))
-	_bar.add_child(_down)
+	_track_top = _lane.position.y + 13.0
+	_track_bottom = _lane.end.y - 13.0
+	_bar = CookInvent._node("InvPickerBar", Vector2.ZERO, size)
 	add_child(_bar)
-
-
-func _thumb_geometry() -> Rect2:
-	var travel := _bar.size.y - BAR_ARROW * 2.0
-	var content := maxf(_scroll.content_length(), 1.0)
-	var view := _scroll.view_length()
-	var height := travel if content <= view else clampf(travel * view / content, 40.0, travel)
-	var share := 0.0 if _scroll.max_offset() <= 0.0 else _scroll.offset / _scroll.max_offset()
-	return Rect2(0, BAR_ARROW + (travel - height) * share, BAR_SIZE.x, height)
+	var up := CookInvent._node("Up", Vector2(_lane_x - 6.0, _lane.position.y - 1.0), Vector2(12, 12))
+	_bar.add_child(up)
+	CookV2.contained(up, "scroll_up", Vector2(6, 6), 12.0, "Art")
+	CookPanel.widen(up, Vector4(6, 16, 6, 16), func() -> void: _scroll.scroll_to(_scroll.offset - (CELL_H + GAP))).set_meta("lane_hit", true)
+	var down := CookInvent._node("Down", Vector2(_lane_x - 6.0, _lane.end.y - 11.0), Vector2(12, 12))
+	_bar.add_child(down)
+	CookV2.contained(down, "scroll_down", Vector2(6, 6), 12.0, "Art")
+	CookPanel.widen(down, Vector4(6, 16, 6, 16), func() -> void: _scroll.scroll_to(_scroll.offset + (CELL_H + GAP))).set_meta("lane_hit", true)
+	CookV2.box(_bar, "scroll_track", Rect2(_lane_x - 5.0, _track_top, 10.0, _track_bottom - _track_top), 30, 10.0 / 59.0, "Track")
+	_thumb = CookV2.box(_bar, "scroll_thumb", Rect2(_lane_x - 3.5, _track_top + 2.0, 7.0, 30.0), 26, 7.0 / 51.0, "Thumb")
+	_thumb_hit = CookInvent._node("ThumbHit", Vector2(_lane_x - 3.5, _track_top + 2.0), Vector2(7, 30))
+	_bar.add_child(_thumb_hit)
+	CookPanel.widen(_thumb_hit, Vector4(8, 0, 8, 0), Callable(), _on_thumb_input).set_meta("lane_hit", true)
 
 
 func _sync_bar() -> void:
-	if _thumb == null or _bar == null:
+	if _thumb == null or _scroll == null:
 		return
-	var rect := _thumb_geometry()
-	_thumb.position = rect.position
-	_thumb.size = rect.size
-	_thumb.visible = _scroll.max_offset() > 0.0
+	var travel := _track_bottom - _track_top - 4.0
+	var content := maxf(_scroll.content_length(), 1.0)
+	var view := _scroll.view_length()
+	var height := travel if content <= view else clampf(travel * view / content, 30.0, travel)
+	var share := 0.0 if _scroll.max_offset() <= 0.0 else _scroll.offset / _scroll.max_offset()
+	var top := _track_top + 2.0 + (travel - height) * share
+	CookV2.place(_thumb, Rect2(_lane_x - 3.5, top, 7.0, height))
+	_thumb_hit.position = Vector2(_lane_x - 3.5, top)
+	_thumb_hit.size = Vector2(7.0, height)
+	var scrolls := _scroll.max_offset() > 0.0
+	_thumb.visible = scrolls
+	_thumb_hit.visible = scrolls
+	_fade.visible = _scroll.max_offset() - _scroll.offset > 1.0
 
 
 func _on_thumb_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
 		_thumb_drag = button.pressed
-		_thumb.accept_event()
+		_thumb_hit.accept_event()
 		return
 	var motion := event as InputEventMouseMotion
 	if motion != null and _thumb_drag:
-		var rect := _thumb_geometry()
-		var travel := _bar.size.y - BAR_ARROW * 2.0 - rect.size.y
+		var travel := _track_bottom - _track_top - 4.0 - _thumb_hit.size.y
 		if travel > 0.0:
 			_scroll.scroll_to(_scroll.offset + motion.relative.y * _scroll.max_offset() / travel, false)
-		_thumb.accept_event()
-
-
-# --- Tamanho ----------------------------------------------------------------------------
-
-## O painel, a rolagem, a barra e os botões descem/crescem com a altura extra do painel do fogão.
-func set_extra(value: float, force: bool = false) -> void:
-	if _panel == null or (not force and is_equal_approx(extra, value)):
-		return
-	extra = value
-	var grown := PANEL_SIZE + Vector2(0, extra)
-	_panel.size = grown
-	(get_node("Backing") as Control).size = grown
-	_scroll.size = Vector2(WIN_W, WIN_H + extra)
-	_scroll.move_to(_scroll.offset)
-	_bar.size = Vector2(BAR_SIZE.x, BAR_SIZE.y + extra)
-	_track.size = _bar.size
-	_down.position.y = _bar.size.y - BAR_ARROW
-	_select.position.y = 969.0 + extra
-	_remove.position.y = 955.0 + extra
-	_sync_bar()
+		_thumb_hit.accept_event()

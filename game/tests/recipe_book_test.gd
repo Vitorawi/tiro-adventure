@@ -283,17 +283,23 @@ func touch(id: String) -> void:
 	check(control != null and control.is_visible_in_tree(), "controle " + id)
 	if control == null:
 		return
-	var scroll := control.get_parent()
-	while scroll != null and not scroll is ScrollContainer:
-		scroll = scroll.get_parent()
-	if scroll is ScrollContainer:
-		(scroll as ScrollContainer).ensure_control_visible(control)
+	# A rolagem do livro é o CookScroll: o filho direto do conteúdo é o que precisa aparecer.
+	var child: Control = control
+	while child.get_parent() != null and not (child.get_parent().get_parent() is CookScroll):
+		child = child.get_parent() as Control
+		if child == null:
+			break
+	if child != null and child.get_parent() != null and child.get_parent().get_parent() is CookScroll:
+		(child.get_parent().get_parent() as CookScroll).scroll_to_show(Rect2(child.position, child.size), false)
 		await pause(0.1)
 	var point := control.get_global_rect().get_center()
 	for pressed: bool in [true, false]:
-		var event := InputEventScreenTouch.new()
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = point
+		event.global_position = point
 		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 		root.push_input(event, true)
 	await pause()
 
@@ -332,7 +338,7 @@ func test_ui() -> void:
 	clear_modals()
 	load("res://scripts/ui/pet_notebook.gd").call("open", "recipes")
 	await pause(0.5)
-	check(node("RecipeBookScreen") != null and node("RecipeBook") != null and node("ChefCard") != null, "Livro em tela própria")
+	check(node("RecipeBookScreen") != null and node("ChefCard") != null, "Livro em tela própria")
 	check(node("NotebookTab_resources") == null, "sem as abas do caderninho")
 	check(node("BookPot") == null and node("BookIngredients") == null, "sem Panela e sem barra de ingredientes")
 	var dish := node("BookDish_dish_papinha_cenoura+milho")
@@ -359,7 +365,7 @@ func test_ui() -> void:
 	await touch("BookSecret")
 	check(node("BookSecret_curau_do_tiro") != null, "toque na faixa abre as receitas secretas")
 	await shot("04_segredos")
-	events.emit_signal("sheet_close_requested")
+	(load("res://scripts/ui/recipe_book_panel.gd") as GDScript).call("close_current", true)
 	await pause()
 	clear_modals()
 	# Pedaço solto vira só aviso; o cartão Achado! aparece quando a receita fica completa.

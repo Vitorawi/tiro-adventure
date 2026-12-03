@@ -125,15 +125,17 @@ func _measure(label: String) -> void:
 		_check(false, "[%s] sem painel aberto" % label)
 		return
 	var screen := root.get_visible_rect().size
-	var top := grect(current.find_child("PanelTop", true, false) as Control)
-	var bottom := grect(current.find_child("PanelBottom", true, false) as Control)
+	var g: Object = current.get("geo")
+	var kf := float(g.get("kf"))
 	var pill := main.find_child("MapButton", true, false) as Control
 	var tabs := main.find_child("TabBarArt", true, false) as Control
-	var frame := top.merge(bottom)
-	print("[%s] tela %s painel %s s=%.3f E=%.1f" % [label, screen, frame, current.scale.x, current.get("_e")])
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	print("[%s] tela %s moldura %s" % [label, screen, frame])
 	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5, "[%s] painel fora da tela na largura" % label)
-	_check(frame.position.y >= grect(pill).end.y - 3.0, "[%s] painel sobre a pílula do mundo" % label)
-	_check(frame.end.y <= grect(tabs).position.y + 0.5, "[%s] painel sobre as abas" % label)
+	_check(pill == null or not pill.is_visible_in_tree(), "[%s] a pílula do mundo some com o painel aberto" % label)
+	_check(float(g.get("cream_bot")) <= grect(tabs).position.y - 9.0 + 0.5, "[%s] o creme invade o círculo da aba" % label)
+	_check(frame.position.y >= 96.0, "[%s] painel sob o HUD" % label)
+	_check(absf(float(g.get("mid")) - screen.x / 2.0) <= 0.6, "[%s] coluna central fora do meio" % label)
 	var inv := view()
 	# tudo que é peça do Inventar fica dentro da tela
 	for node in inv.find_children("*", "Control", true, false):
@@ -152,7 +154,7 @@ func _measure(label: String) -> void:
 			_tap_target(label, node as Control, true)
 	for node in inv.find_children("InvSlot_*", "Control", true, false):
 		_tap_target(label, node as Control, true)
-	for node_name: String in ["InvCookButton", "InvSelect", "InvRemove", "InvPickerClose"]:
+	for node_name: String in ["InvQueueButton", "InvCookButton", "InvSelect", "InvRemove", "InvPickerClose"]:
 		var node := inv.find_child(node_name, true, false) as Control
 		if node != null:
 			_tap_target(label, node, true)
@@ -183,7 +185,8 @@ func _measure(label: String) -> void:
 		if pic.size.x <= 0.0 or pic.size.y <= 0.0:
 			continue
 		var ratio := (pic.size.x / pic.size.y) / (source.x / source.y)
-		if absf(ratio - 1.0) > 0.01:
+		# O mockup aprovado achata 2,5% os espaços quadrados e estica a fita "Prato novo!": só acusa além disso.
+		if absf(ratio - 1.0) > 0.03 and pic.get_parent().name != "Ribbon" and pic.name != "ListFade":
 			_check(false, "[%s] imagem %s deformada (razão %.3f)" % [label, pic.name, ratio])
 
 
@@ -234,6 +237,15 @@ func _run() -> void:
 	await _choose(1, "potato")
 	await shot("c_prato_novo")
 
+	# (c1) prato já conhecido (cozinhado antes): selo "Já conhecido" e estrelas.
+	state.call("cook_invented", {"carrot": 1, "potato": 1}, "papinha")
+	_add("carrot", 2)
+	_add("potato", 2)
+	view().call("reset_choices")
+	await _choose(0, "carrot")
+	await _choose(1, "potato")
+	await shot("c1_prato_conhecido")
+
 	# (c2) prévia com ovo: "Conta como prato com ovo"; (c3) Gororoba; (c4) dia 1: tipos trancados e 2 espaços.
 	_add("egg", 2)
 	_add("apple", 1)
@@ -243,10 +255,18 @@ func _run() -> void:
 	await _choose(1, "apple")
 	await shot("c3_gororoba")
 	state.call("dev_week_goto", 1)
+	state.call("dev_content_day", 1)  # o capítulo (não o calendário) abre os tipos e a 3ª vaga
 	view().call("reset_choices")
+	await create_timer(0.3).timeout
 	await _choose(0, "carrot")
+	var locked_types := 0
+	for node in panel().find_children("InvType_*", "Control", true, false):
+		if bool(node.get_meta("locked", false)):
+			locked_types += 1
+	_check(locked_types >= 1 and view().call("slot_total") == 2, "[c4] no capítulo 1 há tipos trancados (%d) e a papinha tem 2 espaços" % locked_types)
 	await shot("c4_dia1_duas_vagas")
 	state.call("dev_week_goto", 3)
+	state.call("dev_content_day", 12)
 	view().call("reset_choices")
 	await _choose(0, "carrot")
 	await _choose(1, "potato")

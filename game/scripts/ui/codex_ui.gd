@@ -146,13 +146,6 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 			"wide": true, "body": WeekTutorial.manual_body(model, live.refresh)}
 	if section == "resources" and not album:
 		view.foot = StepCardUi.go_button("Manual de tutoriais", GameManual.open.bind("tutorials"))
-	if recipes:
-		GameState.note_screen_opened("recipes")  # conta `open:recipes` (passo do capítulo 8)
-		entries.clear()
-		if str(filters.get(section, "")) == "secrets":
-			model["book_panel"] = "secret"  # "recipes:secrets" abre direto a faixa da receita secreta
-		view = {"filters": [], "filter": "", "blocks": [], "name": "RecipeBookHolder",
-			"wide": true, "fixed": true, "body_fn": func(area_size: Vector2) -> Control: return RecipeBookUi.body(model, live.refresh, area_size)}
 	if section == "collection" and str(view.filter) == "fish":
 		GameState.note_recipe_hint("fish_book")
 	filters[section] = str(view.filter)

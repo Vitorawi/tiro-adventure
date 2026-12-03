@@ -139,14 +139,23 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-## Acha o filho do conteúdo sob o ponto (coordenadas desta janela) e chama o `on_tap` dele.
+## Acha o filho do conteúdo sob o ponto (coordenadas desta janela) e chama o `on_tap` dele. Netos com `on_tap` (um botão dentro
+## de um cartão) vencem o cartão: a busca desce primeiro.
 func tap_at(point: Vector2) -> void:
-	var local := point - content.position
-	for i in range(content.get_child_count() - 1, -1, -1):
-		var child := content.get_child(i) as Control
-		if child == null or not child.visible or not child.has_meta("on_tap"):
+	_tap_in(content, point - content.position)
+
+
+func _tap_in(parent: Control, local: Vector2) -> bool:
+	for i in range(parent.get_child_count() - 1, -1, -1):
+		var child := parent.get_child(i) as Control
+		if child == null or not child.visible:
 			continue
 		var pad: Vector2 = child.get_meta("hit_pad", Vector2.ZERO)  # área de toque maior que o desenho, sem mudar o visual
-		if Rect2(child.position - pad, child.size + pad * 2.0).has_point(local):
+		if not Rect2(child.position - pad, child.size + pad * 2.0).has_point(local):
+			continue
+		if _tap_in(child, local - child.position):
+			return true
+		if child.has_meta("on_tap"):
 			(child.get_meta("on_tap") as Callable).call()
-			return
+			return true
+	return false

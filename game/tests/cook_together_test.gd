@@ -490,6 +490,7 @@ func _keep_and_gororoba() -> void:
 	await frames(2)
 	check(str(panel.find_child("InvCard", true, false).get_meta("state")) == "gororoba", "cenoura + maçã na papinha: Gororoba")
 	var button := panel.find_child("InvCookButton", true, false) as Control
+	button = button.get_node_or_null("Hit") as Control
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
@@ -548,6 +549,7 @@ func _buttons() -> void:
 	view.call("set_slot", 1, "potato")
 	await frames(2)
 	var button := panel.find_child("InvCookButton", true, false) as Control
+	button = button.get_node_or_null("Hit") as Control
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT

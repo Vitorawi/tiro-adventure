@@ -75,3 +75,29 @@ diminui até caber (centralizado). Elementos que começam acima de 790 ficam no 
     se tem tudo / vermelha se falta, selo (44, 108, 27×30) ✓ / !, texto "tem/precisa" (14, 113, 32×20).
   - "Colocar na fila" (419, 886, 239×79) = o "Cozinhar" atual (1 lote). "Cozinhar junto" (414, 953, 250×84)
     → "Em breve!".
+
+
+## v2 — painel ilustrado com as peças `cv_*` (03/12/2026)
+
+Substitui o desenho em unidades do Figma (`ck_*`, escala 710) pelas montagens aprovadas de `tools/art/cozinha_v2/`
+(`montagem_<W>x<H>.png`, `montagem_inventar*`; o `montagem.py` é a referência de geometria). O painel agora é um Control de
+tamanho do host SEM escala; cada peça `cv_*` é posta pela borda desenhada (`CookV2.CORE` = [largura, altura, x0, y0, x1, y1]
+com fim exclusivo, conferido por `cook_v2_test` contra o alfa > 200 do PNG).
+
+- `scripts/ui/cook_v2.gd` (`CookV2`, só estático): `CORE`, constantes da moldura, `box` (NinePatch em escala k dentro de um
+  holder que desconta a sombra de cada peça), `contained`/`square`, textos (`txt`/`at`: o tema entra ANTES do tamanho, na
+  árvore, senão a fonte padrão de 16 px engorda a caixa), `two_buttons` (verde + amarelo, ou apagado `cv_button_locked`),
+  `tab_card` (bolinha de tipo), `geo(largura, topo da placa, topo das abas)` → `Geo`, `tab_layout`.
+- `CookPanel`: moldura com placa "Fogão" e X (36 px, alvo 44), alternador Pratos | Inventar, fila (prateleira com 4 espaços),
+  bolinhas de categoria que rolam, filtro de 3 opções (`Filter_all|can|tiro`, tocar no escolhido volta a Todos), grade de 2
+  colunas, tábua fixa (prato + até 3 ingredientes + `QueueButton` + `TogetherButton`). `CookRecipeBook` é um atalho de texto
+  na linha da fila. A `WorldBar` (pílula do mundo e rostos) some enquanto o painel está aberto.
+- `CookInvent`: bolinhas de tipo, título + regra (`hint`), bandeja da panela com 1 a 4 espaços, fileira "já inventou" só se
+  sobra altura, e na tábua a prévia (vazio / falta / prato novo com fita e chips de nutriente / já conhecido com estrelas /
+  Gororoba) com `InvQueueButton` ("Colocar na fila", 1 estrela, sem minigame) e `InvCookButton` ("Cozinhar junto").
+- `CookInventPicker`: janelinha sobre a mesma tábua (etiqueta da categoria, X, seções "Combina com o espaço"/"Outros
+  ingredientes", 4 colunas que rolam, `InvSelect`/`InvRemove`).
+- Medidas: a tela lógica é sempre 360 de largura (stretch expand), então as capturas em 390x844 e 412x915 mostram o mesmo
+  painel ampliado (as montagens de 390/412 assumem largura nativa).
+- Testes: `cook_v2_test`, `cook_panel_test`, `cook_invent_test`, `cook_dishes_test`, `cook_together_test`; capturas
+  `tests/cook_panel_shots.gd` e `tests/cook_invent_shots.gd` (`-- --out=cook_v2`).

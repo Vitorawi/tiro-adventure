@@ -130,8 +130,7 @@ func _ready() -> void:
 			_meal_counted.call_deferred(period))
 	Events.photo_taken.connect(_queue_photo)
 	Events.photo_sealed.connect(_queue_photo)
-	# Achado do faro: um balão de madeira junto do montinho (`FindBubble`), sem tela cheia; só o mapa completo
-	# (4 pedaços) ainda abre a festa grande.
+	# Achado do faro: um balão de madeira junto do montinho (`FindBubble`), sem tela cheia (mapa completo também).
 	Events.find_discovered.connect(_on_find_discovered)
 	# Pedaço de receita: aviso curto; o cartão só aparece quando a receita fica completa.
 	# Antes do Livro de receitas abrir, os pedaços entram em silêncio. O pedaço que vem numa cavada com achado
@@ -320,11 +319,7 @@ func _queue_modal(callback: Callable) -> void:
 
 
 func _on_find_discovered(result: Dictionary) -> void:
-	var fresh: Array = result.get("new", [])
-	if fresh.size() == 1 and str(fresh[0]).begins_with("map_piece_") and FindBubble.map_pieces() >= 4:
-		_dig_piece = {}
-		_queue_modal(func() -> void: _celebration.show_find(result))
-		return
+	# Todo achado (inclusive o 4º pedaço do mapa) é só o balão junto do montinho: nada de tela que trava o jogo.
 	FindBubble.open(self, result, _dig_piece)
 	_dig_piece = {}
 
@@ -495,6 +490,7 @@ func show_screen(id: StringName) -> void:
 	var minigame := CookTogether.current()
 	if minigame != null:
 		minigame.cancel()
+	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"
@@ -654,6 +650,7 @@ func _open_photo(id: String) -> void:
 	_photo_queue.erase(id)
 	ActionTray.close_current(true)
 	CookPanel.close_current(true)
+	RecipeBookPanel.close_current(true)
 	var sheet := get_node_or_null("Sheet")
 	if sheet != null and sheet.call("is_open"): sheet.call("close")
 	if GameState.photo_sealed(id) > 0: CardReveal.open(id, {"host": self})

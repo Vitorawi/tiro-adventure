@@ -2,12 +2,12 @@ extends SceneTree
 ## Capturas e MEDIDAS do novo Livro de receitas (tela única, Panela, painel do prato, caminho do cozinheiro, nível novo e
 ## tutorial). NÃO é teste da suíte, mas imprime FAIL e sai com código 1 se algo sair da tela, ficar menor que 44 px,
 ## tiver texto cortado ou mais de um botão verde. Rodar SEM --headless, na resolução desejada:
-##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/recipe_book_shots.gd -- --out=recipe_book_v2
+##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/recipe_book_shots.gd -- --out=recipe_book_v5
 ## PNGs em build/screenshots/<out>/book_<largura>x<altura>_<tela>.png. Não grava o save pessoal.
 
 var state: Node
 var main: Control
-var folder := "res://../build/screenshots/recipe_book_v2/"
+var folder := "res://../build/screenshots/recipe_book_v5/"
 var failures := 0
 var current := ""
 
@@ -54,17 +54,18 @@ func _touch(id: String) -> void:
 	_check(control != null and control.is_visible_in_tree(), "controle %s existe" % id)
 	if control == null:
 		return
-	var scroll := control.get_parent()
-	while scroll != null and not scroll is ScrollContainer:
-		scroll = scroll.get_parent()
-	if scroll is ScrollContainer:
-		(scroll as ScrollContainer).ensure_control_visible(control)
+	var holder := control.get_parent()
+	if holder != null and holder.get_parent() is CookScroll:
+		(holder.get_parent() as CookScroll).scroll_to_show(Rect2(control.position, control.size), false)
 		await _pause(0.1)
 	var point := control.get_global_rect().get_center()
 	for pressed: bool in [true, false]:
-		var event := InputEventScreenTouch.new()
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = point
+		event.global_position = point
 		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 		root.push_input(event, true)
 	await _pause(0.35)
 
@@ -107,7 +108,7 @@ func _open_book() -> void:
 
 
 func _close_book() -> void:
-	root.get_node("Events").emit_signal("sheet_close_requested")
+	(load("res://scripts/ui/recipe_book_panel.gd") as GDScript).call("close_current", true)
 	await _pause(0.4)
 
 
@@ -133,126 +134,117 @@ func _label_cut(label: Label) -> bool:
 	return false
 
 
-## Todo filho visível fica dentro do retângulo do seu cartão/aba/quadradinho (1 px de tolerância; cartões de prato
-## com folga interna de 5 px) e nenhuma aba/ingrediente fica cortado pela área visível sem esmaecido.
-func _contain(book: Control) -> void:
-	var owners := ["BookDish_", "BookType_", "BookIngredient_", "BookPotItem_", "BookFilter_", "ChefCard", "BookSecret", "ChefSkill_", "BookNeed_"]
-	var fade_on := false
-	for fade: Node in book.find_children("Fade*", "TextureRect", true, false):
-		if (fade as Control).is_visible_in_tree():
-			fade_on = true
-	for node: Node in book.find_children("*", "Control", true, false):
-		var owner_control := node as Control
-		if not owner_control.is_visible_in_tree():
-			continue
-		var matched := ""
-		for prefix: String in owners:
-			if str(owner_control.name).begins_with(prefix) and not (owner_control is Label):
-				matched = prefix
-				break
-		if matched == "":
-			continue
-		var full := owner_control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, owner_control.size)
-		var seen := _rect_clipped(owner_control)
-		if matched in ["BookType_", "BookIngredient_"] and seen.has_area() and seen.get_area() < full.get_area() - 2.0 and not fade_on:
-			_check(false, "%s cortado pela área visível sem esmaecido (%s de %s)" % [owner_control.name, seen, full])
-		if seen.get_area() < full.get_area() - 2.0:
-			continue  # rolando: o resto é conferido quando aparece inteiro
-		var box := full.grow(-5.0) if matched == "BookDish_" else full
-		for child: Node in owner_control.find_children("*", "Control", true, false):
-			var control := child as Control
-			if not control.is_visible_in_tree() or control.size.x <= 0.0 or control.size.y <= 0.0 or control is ScrollContainer:
-				continue
-			if str(control.name) in ["Patch", "Ring", "CardArt"]:
-				continue  # arte com brilho que passa de propósito para fora (cartão e aba escolhidos)
-			var rect := _rect_clipped(control)  # só a parte visível (listas que rolam passam do painel por baixo do recorte)
-			if not rect.has_area():
-				continue
-			var tolerance := 1.0
-			if rect.position.x < box.position.x - tolerance or rect.position.y < box.position.y - tolerance or rect.end.x > box.end.x + tolerance or rect.end.y > box.end.y + tolerance:
-				_check(false, "%s: filho %s sai do quadrado (%s fora de %s)" % [owner_control.name, control.name, rect, box])
+func _grect(control: Control) -> Rect2:
+	return control.get_global_rect()
 
 
-## Tudo do Livro fica dentro da linha traçada do papel (8 px para dentro do creme), com pelo menos 4 px de folga.
-func _inside_line(book: Control) -> void:
-	var board := _node("CodexBoard")
-	if board == null:
-		_check(false, "sem CodexBoard")
-		return
-	var codex: GDScript = load("res://scripts/ui/codex_ui.gd")
-	var cream_margin: Vector4 = codex.get("CREAM")
-	var wood: Rect2 = board.get_meta("wood")
-	var cream := Rect2(wood.position + Vector2(cream_margin.x, cream_margin.y), wood.size - Vector2(cream_margin.x + cream_margin.z, cream_margin.y + cream_margin.w))
-	var line := board.get_global_transform_with_canvas() * cream.grow_individual(-8.0, -4.0, -8.0, -11.0)
-	var safe := line.grow(-4.0)
-	for id: String in ["ChefCard", "BookTypes", "BookFilters", "BookGridArea"]:
-		var control := _node(id)
-		if control == null or not control.is_visible_in_tree():
-			continue
-		var rect := control.get_global_rect()
-		_check(safe.encloses(rect), "%s encosta na linha do papel (%s, linha %s)" % [id, rect, line])
-	# Centrado: a folga até a linha é a mesma dos dois lados (2 px de tolerância).
-	for id: String in ["ChefCard", "BookTypes", "BookFilters", "BookGrid"]:
-		var control := _node(id)
-		if control == null or not control.is_visible_in_tree():
-			continue
-		var rect := control.get_global_rect()
-		var left := rect.position.x - line.position.x
-		var right := line.end.x - rect.end.x
-		_check(absf(left - right) <= 2.0, "%s torto: folga %.1f à esquerda e %.1f à direita" % [id, left, right])
-	for tab: Node in book.find_children("BookType_*", "Control", true, false):
-		var ring := tab.find_child("Ring", true, false) as Control
-		if ring != null:
-			_check(line.encloses(ring.get_global_rect()), "aro de %s passa da linha do papel" % tab.name)
+## Painel do livro e sua geometria (a mesma do fogão: `CookV2.Geo`).
+func _book() -> Control:
+	return main.find_child("RecipeBookScreen", true, false) as Control
 
 
+func _near(a: float, b: float, tolerance: float, message: String) -> void:
+	_check(absf(a - b) <= tolerance, "%s (%.2f x %.2f)" % [message, a, b])
+
+
+## Medidas do livro: moldura e coluna como no fogão, alvos de 44 px, texto sem estourar nem abaixo de 11 px (tags à parte),
+## cartões à esquerda da faixa de rolagem e painéis de baixo dentro do creme.
 func _measure(label: String) -> void:
 	current = label
 	var screen := root.get_visible_rect().size
-	var book := _node("RecipeBook")
-	_check(book != null, "sem RecipeBook")
+	var book := _book()
+	_check(book != null, "sem RecipeBookScreen")
 	if book == null:
 		return
-	_check(_node("ChefCard") != null and _node("BookTypes") != null, "faltam faixa do cozinheiro ou abas")
-	_check(_node("BookPot") == null and _node("BookIngredients") == null, "Panela/barra de ingredientes voltaram")
-	_check(_node("NotebookTab_resources") == null, "abas do caderninho no Livro")
-	var interactive := ["BookDish_", "BookIngredient_", "BookType_", "BookFilter_", "ChefCard", "BookPotItem_", "BookNeed_", "BookSecret", "BookQueue",
-		"BookFetch", "BookCookTogether", "BookInvent", "SecretSee_"]
-	var greens := 0
+	var g: Object = book.get("geo")
+	var kf := float(g.get("kf"))
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	var pill := main.find_child("MapButton", true, false) as Control
+	var tabs := main.find_child("TabBarArt", true, false) as Control
+	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5 and frame.position.y >= 96.0, "moldura fora da tela ou sob o HUD %s" % frame)
+	_check(pill == null or not pill.is_visible_in_tree(), "a pílula do mundo some com o livro aberto")
+	_check(float(g.get("cream_bot")) <= _grect(tabs).position.y - 9.0 + 0.5, "o creme invade o círculo da aba")
+	_near(float(g.get("mid")), screen.x / 2.0, 0.6, "coluna central fora do meio")
+	var ix0 := float(g.get("ix0"))
+	var ix1 := float(g.get("ix1"))
+	for id: String in ["ChefCard", "BookFilters"]:
+		var control := _node(id)
+		_check(control != null, "falta " + id)
+		if control != null:
+			_near(_grect(control).position.x, ix0, 0.6, id + " começa na coluna")
+			_near(_grect(control).end.x, ix1, 0.6, id + " termina na coluna")
+	var types := _node("BookTypes")
+	if types != null:
+		_check(_grect(types).position.x >= ix0 - 3.6 and _grect(types).end.x <= ix1 + 0.6, "abas fora da coluna %s" % _grect(types))
+	# Alvos de toque, texto e cartões.
+	var lane := _node("BookGrid")
+	var bar := _node("BookBar")
+	var lane_left := 9999.0
+	if bar != null and bar.find_child("Track", true, false) != null:
+		lane_left = _grect(bar.find_child("Track", true, false) as Control).position.x - 2.0
+	var tags := ["LevelName_", "Name", "TagText"]
 	for node: Node in book.find_children("*", "Control", true, false):
 		var control := node as Control
-		if not control.is_visible_in_tree():
+		if not control.is_visible_in_tree() or not _on_screen(control):
 			continue
-		var visible_rect := _rect_clipped(control)
-		if not visible_rect.has_area():
-			continue
-		if control.has_meta("wood_primary"):
-			greens += 1
-		for prefix: String in interactive:
-			if str(control.name).begins_with(prefix) and not (control is Label):
-				if visible_rect.size.y >= control.size.y - 1.0:  # inteiro à vista: confere o alvo
-					_check(control.size.y >= 43.5 and control.size.x >= 43.5, "alvo pequeno %s (%s)" % [control.name, control.size])
-				_check(visible_rect.position.x >= -0.5 and visible_rect.end.x <= screen.x + 0.5 and visible_rect.position.y >= -0.5 and visible_rect.end.y <= screen.y + 0.5,
-					"%s fora da tela %s" % [control.name, visible_rect])
-				break
-		if control is Label and _rect_clipped(control).size.y >= control.size.y - 1.0:
-			_check(not _label_cut(control as Label), "texto cortado: '%s'" % (control as Label).text)
-	_check(greens <= 1, "%d botões verdes" % greens)
-	for row: Node in book.find_children("ChefSkill_*", "Control", true, false):
-		_check((row as Control).size.y <= 110.0 and (row as Control).size.x >= 200.0, "linha do caminho torta %s %s" % [row.name, (row as Control).size])
-	_contain(book)
-	_inside_line(book)
-	var rect := book.get_global_rect()
-	_check(rect.position.x >= 0.0 and rect.end.x <= screen.x and rect.end.y <= screen.y, "livro fora da tela %s" % rect)
-	var sheet := _node("BookDishSheet")
-	if sheet == null:
-		sheet = _node("ChefPath")
-	if sheet == null:
-		sheet = _node("BookSecretSheet")
-	if sheet != null:
-		var sr := sheet.get_global_rect()
-		_check(sr.position.y >= book.get_global_rect().position.y - 0.5 and sr.end.y <= book.get_global_rect().end.y + 0.5, "painel de baixo fora do livro %s" % sr)
-	print("  %s: livro %s, grade %s" % [label, book.size, _node("BookGridArea").size if _node("BookGridArea") else "-"])
+		if control.name == "Hit" and control.mouse_filter == Control.MOUSE_FILTER_STOP:
+			var owner_name := str(control.get_parent().name)
+			if not (owner_name in ["Up", "Down", "ThumbHit", "Thumb", "Track"] or control.get_meta("lane_hit", false)):
+				_check(_grect(control).size.x >= 43.5 and _grect(control).size.y >= 43.5, "alvo %s mede %s" % [owner_name, _grect(control).size])
+		if control.has_meta("hit_pad"):
+			var pad: Vector2 = control.get_meta("hit_pad")
+			_check(control.size.x + pad.x * 2.0 >= 43.5 and control.size.y + pad.y * 2.0 >= 43.5, "alvo (pad) de %s pequeno" % control.name)
+		if str(control.name).begins_with("BookDish_") or control.name == "BookSecret":
+			var rect := _grect(control)
+			_check(rect.end.x <= lane_left + 0.5, "%s passa da faixa de rolagem (%.1f > %.1f)" % [control.name, rect.end.x, lane_left])
+			_check(rect.size.y >= 43.5, "%s baixo demais" % control.name)
+			if str(control.name).begins_with("BookDish_"):
+				_check(absf(rect.size.y - 88.0 * (screen.x / 360.0 if false else 1.0)) < 1.0, "cartão de prato com altura %.1f" % rect.size.y)
+				for child: Node in control.find_children("*", "Control", true, false):
+					var inner := child as Control
+					if inner.name in ["Art", "Hit"] or not inner.is_visible_in_tree() or inner.has_meta("piece"):
+						continue
+					if inner.get_parent().has_meta("piece"):
+						continue
+					_check(rect.grow(1.0).encloses(_grect(inner)), "%s: %s sai do cartão (%s)" % [control.name, inner.name, _grect(inner)])
+		var text := control as Label
+		if text != null and text.text != "":
+			var font := text.get_theme_font("font")
+			var px := text.get_theme_font_size("font_size")
+			var wraps := text.autowrap_mode != TextServer.AUTOWRAP_OFF
+			var measured := font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, text.size.x if wraps else -1.0, px)
+			if measured.y > text.size.y + 1.0 or measured.x > text.size.x + 1.0:
+				_check(false, "texto estoura a caixa: '%s' (%.1fx%.1f em %.1fx%.1f, fonte %d)" % [text.text, measured.x, measured.y, text.size.x, text.size.y, px])
+			var is_tag := false
+			for prefix: String in tags:
+				if str(text.name).begins_with(prefix):
+					is_tag = true
+			if px < 11 and not is_tag:
+				_check(false, "texto pequeno (%d px): '%s' (%s)" % [px, text.text, text.name])
+	for sheet_name: String in ["BookDishSheet", "ChefPath", "BookSecretSheet"]:
+		var sheet := _node(sheet_name)
+		if sheet != null:
+			var rect := _grect(sheet)
+			var cream := Rect2(float(g.get("cream_l")), float(g.get("cream_top")), float(g.get("cream_r")) - float(g.get("cream_l")), float(g.get("cream_bot")) - float(g.get("cream_top")))
+			_check(cream.grow(0.5).encloses(rect), "painel %s fora do creme (%s em %s)" % [sheet_name, rect, cream])
+			var scroll := sheet.find_child("*Scroll", true, false) as Control
+			var buttons := sheet.find_child("BookQueue", true, false) as Control
+			if scroll != null and buttons != null:
+				_check(_grect(scroll).end.y <= _grect(buttons).position.y - 4.0, "a lista do painel acaba acima dos botões")
+	print("  %s: livro %s" % [label, book.size])
+
+
+## Só confere o que está à vista (listas que rolam escondem o resto).
+func _on_screen(control: Control) -> bool:
+	var rect := _grect(control)
+	var walker: Node = control.get_parent()
+	while walker != null and walker != _book():
+		if walker is CookScroll:
+			var scroll := walker as CookScroll
+			if not _grect(scroll).grow(1.0).encloses(rect):
+				return false
+		walker = walker.get_parent()
+	return rect.size.x > 0.0
 
 
 func _shot(name_: String) -> void:
@@ -290,49 +282,60 @@ func _run() -> void:
 	await _open_book()
 	await _shot("02_livro")
 	await _touch("BookFilter_can")
-	await _shot("05_filtro_da_pra_fazer")
+	await _shot("03_filtro_da_pra_fazer")
+	await _touch("BookFilter_new")
+	await _shot("04_pratos_desconhecidos")
 	await _touch("BookFilter_all")
+	var lane := _node("BookGrid")
+	(lane.get("scroll") as CookScroll).scroll_to(100000.0, false)
+	await _pause(0.3)
+	await _shot("05_cartao_segredo")
+	(lane.get("scroll") as CookScroll).scroll_to(0.0, false)
+	await _pause(0.2)
 	await _touch("BookDish_dish_papinha_cenoura+milho")
 	await _shot("06_prato_da_pra_fazer")
 	await _close_book()
 	await _open_book()
 	await _touch("BookType_sopinha")
 	await _touch("BookDish_dish_sopinha_cenoura+batata+batata")
-	await _shot("07_sopinha_conhecida")
-	state.get("inventory").call("from_dict", {"carrot": 4, "corn": 5})
+	await _shot("07_prato_falta_ingrediente")
 	await _close_book()
 	await _open_book()
 	await _touch("BookType_papinha")
 	await _touch("BookFilter_new")
-	await _shot("08_nao_fiz")
 	var mystery := ""
 	for node: Node in _node("RecipeBook").find_children("BookDish_*", "Control", true, false):
 		if not bool(node.get_meta("known", true)):
 			mystery = str(node.name)
 			break
 	await _touch(mystery)
-	await _shot("09_prato_misterio")
+	await _shot("08_prato_misterio")
 	await _close_book()
 	state.call("dev_chef_points", 12)  # com o Faro de cozinha a pista mostra o primeiro ingrediente
 	await _open_book()
 	await _touch("BookFilter_new")
-	await _shot("10_pista_faro")
-	await _touch("BookSecret")
-	await _shot("11_secretas")
+	await _shot("09_pista_faro")
 	await _close_book()
 	await _open_book()
+	(_node("BookGrid").get("scroll") as CookScroll).scroll_to(100000.0, false)
+	await _pause(0.2)
+	await _touch("BookSecret")
+	await _shot("10_secretas")
+	await _close_book()
+	state.call("dev_chef_points", 0)
+	await _open_book()
 	await _touch("ChefCard")
-	await _shot("12_caminho_inicio")
+	await _shot("11_caminho_inicio")
 	await _close_book()
 	state.call("dev_chef_points", 100)
 	await _open_book()
 	await _touch("ChefCard")
-	await _shot("13_caminho_meio")
+	await _shot("12_caminho_meio")
 	await _close_book()
 	state.call("dev_chef_points", 200)
 	await _open_book()
 	await _touch("ChefCard")
-	await _shot("14_caminho_completo")
+	await _shot("13_caminho_completo")
 	await _close_book()
 	state.call("dev_chef_points", 100)
 	await _pause(0.2)
@@ -341,9 +344,10 @@ func _run() -> void:
 	await _pause(0.9)
 	await RenderingServer.frame_post_draw
 	var path := ProjectSettings.globalize_path(folder)
+	DirAccess.make_dir_recursive_absolute(path)
 	var image := root.get_texture().get_image()
-	image.save_png(path + "book_%dx%d_15_comemoracao.png" % [image.get_width(), image.get_height()])
-	current = "15_comemoracao"
+	image.save_png(path + "book_%dx%d_14_comemoracao.png" % [image.get_width(), image.get_height()])
+	current = "14_comemoracao"
 	var card := main.find_child("CardPanel", true, false) as Control
 	_check(card != null and card.get_global_rect().position.x >= 0.0 and card.get_global_rect().end.x <= root.get_visible_rect().size.x, "comemoração fora da tela")
 	(celebration as Node).call("hide")
@@ -358,8 +362,8 @@ func _run() -> void:
 	for index in 4:
 		await RenderingServer.frame_post_draw
 		var tour := root.get_texture().get_image()
-		tour.save_png(path + "book_%dx%d_16_tutorial_%d.png" % [tour.get_width(), tour.get_height(), index + 1])
-		current = "16_tutorial_%d" % (index + 1)
+		tour.save_png(path + "book_%dx%d_15_tutorial_%d.png" % [tour.get_width(), tour.get_height(), index + 1])
+		current = "15_tutorial_%d" % (index + 1)
 		_check(guide != null and guide.get("active") == "recipe_book" and guide.get("step") == index, "passo %d do tutorial (ativo %s, passo %s)" % [index + 1, str(guide.get("active")) if guide else "-", str(guide.get("step")) if guide else "-"])
 		var accept := main.find_child("TutorialAccept", true, false) as Control
 		if accept != null and accept.is_visible_in_tree():

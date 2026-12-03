@@ -1,52 +1,36 @@
 class_name CookPanel
 extends Control
-## Cozinha nova (fogão), igual ao Figma "FogaoAutDetalhe": alternador Pratos/Inventar, fila de 4 espaços, faixa de
-## categorias, filtros, lista de pratos em 2 colunas com barra própria e o detalhe do prato (ingredientes + "Colocar na fila").
-## Nenhuma regra nova: usa a fila e as receitas de sempre (`GameState.cook_many`, `collect`, `content_error`...).
+## Cozinha nova do fogão (v2), igual às montagens aprovadas de `tools/art/cozinha_v2/` (peças `cv_*.png`, geometria em
+## `CookV2`, que porta o `montagem.py`): moldura com placa "Fogão" e X, alternador Pratos | Inventar, fila de cozimento
+## (prateleira com 4 espaços), fileira de bolinhas de tipo (rola de lado, só bolinhas inteiras + seta) e, no meio, o que muda por
+## aba: Pratos = filtro de 3 opções + grade de 2 colunas que rola (barra própria numa faixa de 14 px); Inventar = `CookInvent`
+## (panela com os espaços do tipo). A tábua de baixo é a mesma nas duas abas (prato escolhido ou prévia da panela, com os dois
+## botões grandes). Nenhuma regra nova: fila e receitas de sempre (`GameState.cook_many`, `collect`, `content_error`...).
 ##
-## O painel inteiro é um Control em UNIDADES DO FIGMA com `scale = s` (s = largura da tela / 710); o quadro começa em
-## x = 10·s. As imagens `ck_*.png` (tools/cook_layout_art.py) têm o tamanho do retângulo do Figma × 1,5 e são desenhadas
-## nesse retângulo. A altura é variável: tudo com y ≥ 804,67 desce `E` unidades; a faixa do meio (um período do tracejado)
-## é LADRILHADA, nunca esticada. Cada tipo de cartão (prato, espaço, categoria, ingrediente) tem UMA função que o monta;
-## escolhido × não escolhido só troca a textura do fundo. Os textos usam a fonte da madeira.
+## O painel é um Control do tamanho do host (a tela do mundo), SEM escala: tudo em pixels lógicos. Toda peça `cv_*` entra por
+## `CookV2.box/contained`, posta pela borda desenhada. Cada tipo de cartão (prato, espaço, bolinha, ingrediente) tem UMA função
+## que o monta; escolhido × não escolhido só troca a peça do fundo. Os textos usam a fonte da madeira e encolhem para caber.
+## O X (36 px) e todos os toques têm área de pelo menos 44 px (filho `Hit`, só aumenta a área, não o desenho).
 ##
 ## Aba Inventar (alternador): `CookInvent` + `CookInventPicker` (ver doc deles); `invent_mode` guarda a aba na sessão.
 ##
-## Nós para teste: `CookPanel`, `CookToggle`, `Slot_<i>` (meta `state`), `CatScroll`, `Cat_<id>` (meta `selected`),
-## `CatArrow`, `Filter_can|missing|tiro` (meta `selected`), `DishList`, `Dish_<receita>` (meta `selected`),
-## `DishScrollBar`, `DetailEmpty`, `DetailName`, `DetailTime`, `Ingredient_<item>` (meta `ok`), `QueueButton`, `TogetherButton`.
+## Nós para teste: `CookPanel`, `CookToggle` (`DishesHalf`, `InventHalf`), `CookRecipeBook`, `Slot_<i>` (meta `state`), `CatScroll`,
+## `Cat_<id>` (meta `selected`), `CatArrow`, `Filter_all|can|tiro` (meta `selected`), `DishList`, `Dish_<receita>` (meta
+## `selected`), `DishScrollBar`, `DetailEmpty`, `DetailName`, `DetailTime`, `DetailGrowBadge`, `Ingredient_<item>` (meta `ok`),
+## `QueueButton`, `TogetherButton` (meta `locked`), `CloseButton`.
 
 const DIR := "res://assets/sprites/ui/cook_ui/"
-const ART_SCALE := 1.5  # os PNGs são o retângulo do Figma × 1,5
-const FIG_W := 710.0
-const FRAME_W := 691.33
-const TOP_Y := 132.67
-const MID_Y := 790.0
-const BASE_Y := 804.67
-const FULL_H := 944.0  # 1076,7 − 132,7: altura do quadro com E = 0
-const SLOT_X: Array[float] = [135.5, 275.5, 415.5, 555.5]
-const SLOT_BASE := 355.0
-const CAT_VIEW := Rect2(32, 388, 573, 81)
-const CAT_STEP := 145.0
-const CAT_SIZE := Vector2(145.33, 80.0)
-const LIST_POS := Vector2(41, 530)
-const LIST_W := 323.0
-const LIST_H := 492.0
-const DISH_SIZE := Vector2(160, 164)
-const DISH_COL_X := 163.0
-const BAR_POS := Vector2(365.33, 539.67)
-const BAR_SIZE := Vector2(32.67, 481.33)
-const BAR_ARROW := 34.0
-const DETAIL_POS := Vector2(420, 485)
-const DETAIL_SIZE := Vector2(237, 550)
-const ING_X: Array[float] = [421.0, 498.0, 574.0]
-const ING_Y := 731.0
+const ART_SCALE := 1.5  # os PNGs `ck_*` (estrelas, relógio) são 1,5× o tamanho final
 const INK := Palette.WOOD_INK
-const GOLD := Color(1.0, 0.86, 0.45)
 const ORANGE := Color8(247, 166, 32)
 const RING_TRACK := Color8(224, 196, 160)
 const TICK := 0.25
 const MIN_TAP := 44.0
+## O encaixe da aba ativa sobe (NavTab: LIFT 12 − CUSHION_TOP 3) acima do topo da arte do rodapé: o creme termina acima dele.
+const TAB_LIFT := 9.0
+const CARD_H := 88.0
+const CARD_GAP := 6.0
+const LANE := 14.0
 
 static var _current: CookPanel
 ## Aba escolhida no alternador (vale na sessão): false = Pratos, true = Inventar.
@@ -58,39 +42,48 @@ var selected := ""
 var filter := ""
 var category := "all"
 var closing := false
+var geo: CookV2.Geo
 
 var _host: Control
 var _focus := ""
-var _s := 1.0
-var _e := 0.0
 var _layout_key := ""
 var _tick := 0.0
 var _pop_slot := -1
 var _blocked_main: Node
+var _world_bar: CanvasItem
+var _world_bar_was := false
 var _catcher: Control
-var _backdrop: Control
-var _mid: Control
-var _bottom: TextureRect
-var _top: TextureRect
-var _tile: TextureRect
-var _toggle_art: TextureRect
-var _arrow: Control
+var _layer: Control
+var _toggle: Control
+var _toggle_on: Control
+var _pratos: Control
 var _invent: CookInvent
 var _slots: Control
 var _cats: CookScroll
+var _arrow: Control
 var _list: CookScroll
-var _close: Button
+var _list_fade: TextureRect
+var _filter_box: Control
+var _filter_on: Control
+var _detail: Control
 var _bar: Control
 var _thumb: Control
-var _track: Control
-var _detail: Control
+var _thumb_hit: Control
+var _lane_x := 0.0
+var _track_top := 0.0
+var _track_bottom := 0.0
+var _grid_top := 0.0
+var _grid_bottom := 0.0
+var _card_w := 0.0
 var _dish_nodes: Dictionary = {}
 var _cat_nodes: Dictionary = {}
 var _filter_nodes: Dictionary = {}
 var _list_key := ""
 var _slot_key := ""
 var _detail_key := ""
+var _tabs_step := 0.0
 var _thumb_drag := false
+var _category_defs: Array[Dictionary] = []
 
 
 # --- Abrir / fechar ---------------------------------------------------------------------
@@ -127,7 +120,6 @@ func close(immediate: bool = false) -> void:
 	if closing:
 		return
 	closing = true
-
 	if _current == self:
 		_current = null
 	if Events.state_changed.is_connected(_on_state_changed):
@@ -138,6 +130,9 @@ func close(immediate: bool = false) -> void:
 		_host.resized.disconnect(_apply_layout)
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "cook_panel", false)
+	if is_instance_valid(_world_bar) and _world_bar_was:
+		_world_bar.visible = true  # a pílula do mundo e os rostos voltam
+	_world_bar = null
 	if is_instance_valid(_catcher):
 		_catcher.queue_free()
 	if immediate or Motion.reduced or not is_inside_tree():
@@ -174,28 +169,8 @@ func _build(focus: String) -> void:
 	z_index = 4
 	z_as_relative = false
 	# Toque fora do painel só o fecha (o toque é engolido: o mapa não reage).
-	_catcher = Control.new()
-	_catcher.name = "CookCatcher"
-	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
-	_catcher.z_index = 4
-	_catcher.z_as_relative = false
-	_catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_catcher.gui_input.connect(_on_catcher_input)
-	_host.add_child(_catcher)
+	_catcher = CookV2.make_catcher(_host, "CookCatcher", func() -> void: close())
 	_host.add_child(self)
-	_build_frame()
-	_build_toggle()
-	_slots = _plain("Slots", Vector2.ZERO, Vector2(FRAME_W, 400))
-	add_child(_slots)
-	_build_categories()
-	_build_filters()
-	_build_list()
-	_build_bar()
-	_detail = _plain("Detail", Vector2.ZERO, Vector2(FIG_W, 1200))
-	add_child(_detail)
-	_invent = CookInvent.new()
-	add_child(_invent)
-	_build_close()
 	_apply_layout()
 	var book_focus := focus.trim_prefix("together:")
 	if book_focus.begins_with("recipe:"):
@@ -213,6 +188,10 @@ func _build(focus: String) -> void:
 	_blocked_main = _find_main()
 	if _blocked_main != null:
 		_blocked_main.call("set_row2_blocker", "cook_panel", true)  # a linha 2 do HUD dá lugar ao painel
+	_world_bar = _host.find_child("WorldBar", true, false) as CanvasItem
+	if _world_bar != null:
+		_world_bar_was = _world_bar.visible
+		_world_bar.visible = false  # pílula do mundo e rostos somem enquanto a cozinha está aberta (como a barra da horta)
 	if selected != "":
 		_scroll_to_selected.call_deferred()
 	if not Motion.reduced:
@@ -227,17 +206,6 @@ func _find_main() -> Node:
 			return node
 		node = node.get_parent()
 	return null
-
-
-func _on_catcher_input(event: InputEvent) -> void:
-	var button := event as InputEventMouseButton
-	if button != null and button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
-		var pill := _host.find_child("MapButton", true, false) as Button
-		var point := _catcher.get_global_transform() * button.position
-		close()
-		if pill != null and pill.is_visible_in_tree() and pill.get_global_rect().has_point(point):
-			pill.pressed.emit()  # a pílula do mundo continua valendo: fecha o painel e abre o seletor
-	_catcher.accept_event()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -446,73 +414,100 @@ class Nine extends Control:
 		inner.size = size * CookPanel.ART_SCALE
 
 
-# --- Quadro (moldura, ladrilho do meio, rodapé) --------------------------------------------
+
+# --- Quadro -----------------------------------------------------------------------------
+
+## Topo = placa logo abaixo da linha 1 do HUD; fundo = miolo creme 3 px acima do encaixe da aba ativa. Refaz a tela só quando
+## a geometria muda (tamanho da tela ou posição do rodapé); escolha, filtro, categoria e rolagem de lista ficam nas variáveis.
+func _apply_layout() -> void:
+	if closing or not is_instance_valid(_host):
+		return
+	var g := CookV2.shell_geo(_host)
+	if g.key == _layout_key:
+		return
+	_layout_key = g.key
+	_rebuild(g)
+
+
+func _rebuild(g: CookV2.Geo) -> void:
+	geo = g
+	position = Vector2.ZERO
+	size = _host.size
+	if is_instance_valid(_layer):
+		remove_child(_layer)
+		_layer.queue_free()
+	_dish_nodes.clear()
+	_cat_nodes.clear()
+	_filter_nodes.clear()
+	_list_key = ""
+	_slot_key = ""
+	_detail_key = ""
+	_layer = _plain("Layer", Vector2.ZERO, size)
+	add_child(_layer)
+	_build_frame()
+	_build_header()
+	_build_queue()
+	CookV2.box(_layer, "plank", g.plank, 48, CookV2.Geo.PLANK_K, "Plank")
+	_pratos = _plain("PratosView", Vector2.ZERO, size)
+	_layer.add_child(_pratos)
+	_build_cats()
+	_build_filters()
+	_build_list()
+	_build_bar()
+	_detail = _plain("Detail", Vector2.ZERO, size)
+	_pratos.add_child(_detail)
+	_invent = CookInvent.new()
+	_layer.add_child(_invent)
+	_invent.layout(g)
+	_build_close()
+	_apply_mode()
+	_refresh_all()
+
 
 func _build_frame() -> void:
-	_backdrop = _plain("Backdrop", Vector2(0, TOP_Y), Vector2(FRAME_W, FULL_H))
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP  # o toque dentro do painel nunca chega ao mapa
-	add_child(_backdrop)
-	_top = pic("panel_top", Vector2(0, TOP_Y), "PanelTop")
-	add_child(_top)
-	_mid = Control.new()
-	_mid.name = "PanelMid"
-	_mid.clip_contents = true
-	_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_mid)
-	var tile := TextureRect.new()
-	tile.name = "Tile"
-	tile.texture = tex("panel_mid")
-	tile.stretch_mode = TextureRect.STRETCH_TILE
-	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.scale = Vector2.ONE / ART_SCALE  # o período do tracejado continua 14,67 unidades
-	_mid.add_child(tile)
-	_tile = tile
-	_bottom = pic("panel_bottom", Vector2(0, BASE_Y), "PanelBottom")
-	add_child(_bottom)
+	CookV2.build_frame(_layer, geo, "Fogão")
 
 
-func _build_toggle() -> void:
-	var toggle := _plain("CookToggle", Vector2(214, 159), Vector2(300, 100))
-	_toggle_art = pic("toggle_dishes", Vector2.ZERO, "Art")
-	toggle.add_child(_toggle_art)
-	var dishes := _plain("DishesHalf", Vector2.ZERO, Vector2(150, 100))
-	tappable(dishes, _set_mode.bind(false))
-	toggle.add_child(dishes)
-	var invent := _plain("InventHalf", Vector2(150, 0), Vector2(150, 100))
-	tappable(invent, _open_invent)
-	toggle.add_child(invent)
-	add_child(toggle)
-	var book := label("Ver tudo", Rect2(69, 172, 128, 70), 24, 17, 1, INK)
-	book.name = "CookRecipeBook"
-	tappable(book, _open_recipe_book)
-	add_child(book)
+func _build_header() -> void:
+	var g := geo
+	# "Fila de cozimento" + atalho do livro de receitas na mesma linha (o atalho vem antes: o alternador, acima, vence na sobreposição).
+	CookV2.at(_layer, "Fila de cozimento", g.ix0 + 2.0, g.label_y, 12, CookV2.INK, "l", 9, 0.0, Color(0, 0, 0, 0), 0, "QueueLabel")
+	var book_w := maxf(CookPanel.text_width("Livro de receitas", 11) + 8.0, 44.0)
+	CookV2.at(_layer, "Livro de receitas", g.ix1 - 2.0, g.label_y, 11, CookV2.INK_SOFT, "r", 9, 0.0, Color(0, 0, 0, 0), 0, "BookLabel")
+	CookV2.button(_layer, "CookRecipeBook", Rect2(g.ix1 - 2.0 - book_w, g.label_y - 8.0, book_w, 16.0), _open_recipe_book)
+	# Alternador Pratos | Inventar.
+	var tg := g.toggle
+	_toggle = _plain("CookToggle", tg.position, tg.size)
+	_layer.add_child(_toggle)
+	CookV2.box(_toggle, "filter", Rect2(Vector2.ZERO, tg.size), 50, tg.size.y / 96.0, "Track")
+	CookV2.button(_toggle, "DishesHalf", Rect2(0, 0, tg.size.x / 2.0, tg.size.y), _set_mode.bind(false))
+	CookV2.button(_toggle, "InventHalf", Rect2(tg.size.x / 2.0, 0, tg.size.x / 2.0, tg.size.y), _open_invent)
+	_toggle_on = null
+	_style_toggle()
 
 
-## X de madeira padrão (o mesmo da Venda/Encomendas) no canto de cima à direita; o tamanho acompanha a escala do painel.
+func _style_toggle() -> void:
+	if _toggle == null:
+		return
+	if is_instance_valid(_toggle_on):
+		_toggle.remove_child(_toggle_on)
+		_toggle_on.queue_free()
+	for old in ["TextDishes", "TextInvent"]:
+		var node := _toggle.get_node_or_null(old)
+		if node != null:
+			_toggle.remove_child(node)
+			node.queue_free()
+	var half := geo.toggle.size.x / 2.0
+	var height := geo.toggle.size.y
+	_toggle_on = CookV2.box(_toggle, "filter_on", Rect2(half if invent_mode else 0.0, 0, half, height), 50, height / 96.0, "On")
+	_toggle.move_child(_toggle_on, 1)
+	CookV2.txt(_toggle, "Pratos", Rect2(0, 0, half, height), 15, CookV2.INK_SOFT if invent_mode else CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "TextDishes")
+	CookV2.txt(_toggle, "Inventar", Rect2(half, 0, half, height), 15, CookV2.INK if invent_mode else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "TextInvent")
+
+
+## X de madeira no canto de cima à direita (peça comum do `CookV2`).
 func _build_close() -> void:
-	_close = BagUi.plain_button(func() -> void: close())
-	_close.name = "CloseButton"
-	var art := TextureRect.new()
-	art.name = "Art"
-	art.texture = MissionUi.tex("close")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_close.add_child(art)
-	add_child(_close)
-	_place_close()
-
-
-func _place_close() -> void:
-	var px := 44.0 / _s
-	_close.size = Vector2(px, px)
-	_close.position = Vector2(FRAME_W - px - 2.0 / _s, TOP_Y + 2.0 / _s)
-	var art := _close.get_node("Art") as Control
-	var inset := 3.0 / _s
-	art.position = Vector2(inset, inset)
-	art.size = Vector2(px - inset * 2.0, px - inset * 2.0)
+	CookV2.build_close(_layer, geo, func() -> void: close())
 
 
 ## A aba Inventar e o Livro de receitas só abrem no capítulo em que a história os apresenta.
@@ -530,89 +525,59 @@ func _open_recipe_book() -> void:
 		Events.toast_requested.emit("Continue a História")
 
 
-## Troca de aba: Pratos (fila, categorias, filtros, lista e detalhe) × Inventar (`CookInvent`). Troca o fundo e o alternador.
+## Troca de aba: Pratos (bolinhas, filtro, grade, tábua do prato) × Inventar (`CookInvent`). A fila e a moldura são as mesmas.
 func _set_mode(on: bool) -> void:
 	invent_mode = on
-	var pratos: Array[Control] = [_slots, _cats, _arrow, _list, _bar, _detail]
-	for filter_node: Control in _filter_nodes.values():
-		pratos.append(filter_node)
-	for node in pratos:
-		node.visible = not on
-	_invent.visible = on
-	_toggle_art.texture = tex("toggle_invent" if on else "toggle_dishes")
-	var part := "inv_panel_" if on else "panel_"
-	_top.texture = tex(part + "top")
-	_tile.texture = tex(part + "mid")
-	_bottom.texture = tex(part + "bottom")
-	if not on:
+	_apply_mode()
+
+
+func _apply_mode() -> void:
+	if _pratos == null or _invent == null:
+		return
+	_pratos.visible = not invent_mode
+	_invent.visible = invent_mode
+	_style_toggle()
+	if not invent_mode:
 		_invent.close_picker()
 	else:
 		_invent.refresh()
 
 
-# --- Categorias -------------------------------------------------------------------------
-
-var _category_defs: Array[Dictionary] = []
-
+# --- Bolinhas de tipo (categorias) ------------------------------------------------------------
 
 ## Categorias reais: Todos, um por tipo de prato já aberto no dia (`invent.json → dish_types`) e Outros (receitas sem tipo).
 func _categories() -> Array[Dictionary]:
-	var result: Array[Dictionary] = [{"id": "all", "name": "Todos", "item": ""}]
+	var result: Array[Dictionary] = [{"id": "all", "name": "Todos", "item": "", "bowl": "papinha"}]
 	for def: Dictionary in CookInvent.dish_types():
 		if GameState.dish_type_open(str(def.id)):
-			result.append({"id": str(def.id), "name": str(def.get("plural", def.name)), "item": str(def.dish)})
-	result.append({"id": "other", "name": "Outros", "item": "treat_box"})
+			result.append({"id": str(def.id), "name": str(def.get("plural", def.name)), "item": str(def.dish), "bowl": str(def.id)})
+	result.append({"id": "other", "name": "Outros", "item": "treat_box", "bowl": ""})
 	return result
 
-func _build_categories() -> void:
+
+func _build_cats() -> void:
+	var g := geo
+	_category_defs = _categories()
+	var lay := CookV2.tab_layout(g, _category_defs.size())
+	_tabs_step = float(lay.step)
 	_cats = CookScroll.new()
 	_cats.name = "CatScroll"
 	_cats.vertical = false
-	# Janela 3,5 unidades mais alta em cima e embaixo: o cartão (desenho de 80) toca como 88 (~44 px na tela).
-	_cats.position = CAT_VIEW.position - Vector2(0, 3.5)
-	_cats.size = CAT_VIEW.size + Vector2(0, 7)
-	_category_defs = _categories()
-	_cats.content.size = Vector2(CAT_STEP * _category_defs.size() + 0.33, CAT_SIZE.y + 7.0)
-	add_child(_cats)
+	_cats.position = Vector2(g.ix0 - 3.0, g.tabs_y)
+	_cats.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0)
+	_cats.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(_category_defs.size() - 1) * _tabs_step, CookV2.Geo.DISC + 20.0)
+	_pratos.add_child(_cats)
+	var label_width := minf(maxf(_tabs_step, CookV2.Geo.DISC), 64.0) - 2.0
 	for i in _category_defs.size():
-		var card := _category_card(_category_defs[i])
-		card.position = Vector2(i * CAT_STEP, 3.5)
+		var def := _category_defs[i]
+		var bowl := CookV2.bowl_texture(str(def.bowl)) if str(def.bowl) != "" else null
+		var card := CookV2.tab_card("Cat_" + str(def.id), str(def.name), bowl, str(def.item) if bowl == null else "", false, str(def.id) == category, label_width)
+		card.position = Vector2(3.0 + i * _tabs_step, 0)
+		card.set_meta("on_tap", _select_category.bind(str(def.id)))
 		_cats.content.add_child(card)
-		_cat_nodes[str(_category_defs[i].id)] = card
-	var arrow := pic("cat_arrow", Vector2(610, 405), "CatArrow")
-	widen(arrow, Vector4(4, 18, 6, 19), _scroll_categories)
-	add_child(arrow)
-	_arrow = arrow
-
-
-## Cartão de categoria (igual para todas): ícone num quadro de 52×52 e o nome em até 2 linhas.
-func _category_card(data: Dictionary) -> Control:
-	var card := _plain("Cat_" + str(data.id), Vector2.ZERO, CAT_SIZE)
-	var art := pic("cat_off", Vector2.ZERO, "Art", CAT_SIZE)
-	card.add_child(art)
-	var icon := TextureRect.new()
-	icon.name = "Icon"
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.position = Vector2(12, 14)
-	icon.size = Vector2(52, 52)
-	if str(data.item) == "":
-		icon.texture = tex("ico_all")
-		icon.position = Vector2(12 + 13.5, 14 + 13.5)  # 25×25 centrado na mesma caixa de 52×52
-		icon.size = Vector2(25, 25)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	else:
-		icon.texture = Database.item_icon(str(data.item))
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	card.add_child(icon)
-	var name_label := label(str(data.name), Rect2(66, 14, 72, 52), 22, 11, 2, INK, HORIZONTAL_ALIGNMENT_CENTER, fixed_size("cat", _category_defs.map(func(c: Dictionary) -> String: return str(c.name)), Vector2(72, 52), 22, 2))
-	name_label.name = "Name"
-	card.add_child(name_label)
-	card.set_meta("selected", false)
-	card.set_meta("on_tap", _select_category.bind(str(data.id)))
-	card.set_meta("hit_pad", Vector2(0, 3.5))
-	return card
+		_cat_nodes[str(def.id)] = card
+	_arrow = CookV2.button(_pratos, "CatArrow", Rect2(g.ix1 - CookV2.Geo.ARROW, g.tabs_y + CookV2.Geo.DISC / 2.0 - CookV2.Geo.ARROW / 2.0, CookV2.Geo.ARROW, CookV2.Geo.ARROW), _scroll_categories)
+	CookV2.contained(_arrow, "arrow", Vector2(CookV2.Geo.ARROW, CookV2.Geo.ARROW) / 2.0, CookV2.Geo.ARROW, "Art")
 
 
 func _select_category(id: String) -> void:
@@ -625,59 +590,114 @@ func _update_categories() -> void:
 	for id: String in _cat_nodes:
 		var card: Control = _cat_nodes[id]
 		var on := id == category
-		card.set_meta("selected", on)
-		(card.get_node("Art") as TextureRect).texture = tex("cat_on" if on else "cat_off")
+		if bool(card.get_meta("selected", false)) != on:
+			CookV2.set_tab_art(card, on)
 
 
-## A seta ">" rola um cartão; no fim, volta ao começo.
+## A seta ">" rola uma bolinha; no fim, volta ao começo.
 func _scroll_categories() -> void:
 	if _cats.offset >= _cats.max_offset() - 1.0:
 		_cats.scroll_to(0.0)
 	else:
-		_cats.scroll_to(minf(_cats.offset + CAT_STEP, _cats.max_offset()))
+		_cats.scroll_to(minf(_cats.offset + _tabs_step, _cats.max_offset()))
 
 
 # --- Filtros ----------------------------------------------------------------------------
 
+const FILTERS := [["all", "Todos"], ["can", "Dá pra fazer"], ["tiro", "Do Tiro"]]
+
+
 func _build_filters() -> void:
-	# (id, posição, área de toque extra esq/cima/dir/baixo): sobe/desce até a faixa livre entre categorias e lista e
-	# divide a folga com o vizinho.
-	var specs := [["can", Vector2(59, 496), Vector4(9, 23, 3, 2)], ["missing", Vector2(183, 496), Vector4(3, 23, 3, 2)], ["tiro", Vector2(281, 498), Vector4(3, 25, 10, 4)]]
-	for spec: Array in specs:
-		var id: String = spec[0]
-		var button := pic("filter_" + id, spec[1] as Vector2, "Filter_" + id)
-		button.pivot_offset = button.size / 2.0
-		button.set_meta("selected", false)
-		widen(button, spec[2] as Vector4, _toggle_filter.bind(id))
-		add_child(button)
-		_filter_nodes[id] = button
+	var g := geo
+	_filter_box = _plain("Filters", Vector2(g.ix0, g.mid_top), Vector2(g.iw, 30.0))
+	_pratos.add_child(_filter_box)
+	CookV2.box(_filter_box, "filter", Rect2(0, 0, g.iw, 30.0), 50, 30.0 / 96.0, "Track")
+	var seg := g.iw / 3.0
+	for j in FILTERS.size():
+		var id: String = FILTERS[j][0]
+		var node := CookV2.button(_filter_box, "Filter_" + id, Rect2(j * seg, 0, seg, 30.0), _toggle_filter.bind(id))
+		node.set_meta("selected", false)
+		_filter_nodes[id] = node
+	_filter_on = null
 
 
-## Um filtro por vez; tocar de novo no escolhido limpa.
+## Um filtro por vez; "Todos" não filtra e tocar de novo no escolhido volta a Todos.
 func _toggle_filter(id: String) -> void:
-	filter = "" if filter == id else id
+	filter = "" if (id == "all" or filter == id) else id
 	_update_filters()
 	_refresh_list()
 
 
 func _update_filters() -> void:
-	for id: String in _filter_nodes:
-		var button: Control = _filter_nodes[id]
-		var on := id == filter
-		button.set_meta("selected", on)
-		button.modulate = GOLD if on else Color.WHITE
-		button.scale = Vector2.ONE * (1.05 if on else 1.0)
+	if _filter_box == null:
+		return
+	if is_instance_valid(_filter_on):
+		_filter_box.remove_child(_filter_on)
+		_filter_on.queue_free()
+	for old in _filter_box.get_children():
+		if str(old.name).begins_with("Decor"):
+			_filter_box.remove_child(old)
+			old.queue_free()
+	var seg := geo.iw / 3.0
+	var current := filter if filter != "" else "all"
+	for j in FILTERS.size():
+		var id: String = FILTERS[j][0]
+		var on := id == current
+		(_filter_nodes[id] as Control).set_meta("selected", on)
+		if on:
+			_filter_on = CookV2.box(_filter_box, "filter_on", Rect2(j * seg, 0, seg, 30.0), 50, 30.0 / 96.0, "On")
+			_filter_box.move_child(_filter_on, 1)
+	for j in FILTERS.size():
+		var on_here: bool = FILTERS[j][0] == current
+		CookV2.txt(_filter_box, str(FILTERS[j][1]), Rect2(j * seg + 3.0, 0, seg - 6.0, 30.0), 13, CookV2.INK if on_here else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 10, 1, Color(0, 0, 0, 0), 0, "DecorText%d" % j)
+	# Divisórias entre os trechos que não encostam no escolhido.
+	for boundary in [1, 2]:
+		var left_on: bool = FILTERS[boundary - 1][0] == current
+		var right_on: bool = FILTERS[boundary][0] == current
+		if left_on or right_on:
+			continue
+		var line := ColorRect.new()
+		line.name = "DecorLine%d" % boundary
+		line.color = CookV2.LINE
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.position = Vector2(boundary * seg - 0.5, 8)
+		line.size = Vector2(1, 14)
+		_filter_box.add_child(line)
 
 
 # --- Lista de pratos --------------------------------------------------------------------
 
 func _build_list() -> void:
+	var g := geo
+	_grid_top = g.mid_top + 38.0
+	_grid_bottom = g.plank.position.y - 6.0
+	var grid_w := g.iw - LANE - 5.0
+	_card_w = (grid_w - CARD_GAP) / 2.0
 	_list = CookScroll.new()
 	_list.name = "DishList"
-	_list.position = LIST_POS
-	_list.size = Vector2(LIST_W, LIST_H)
+	_list.position = Vector2(g.ix0 - 4.0, _grid_top - 4.0)
+	_list.size = Vector2(grid_w + 8.0, _grid_bottom - _grid_top + 4.0)
 	_list.scrolled.connect(_sync_bar)
-	add_child(_list)
+	_pratos.add_child(_list)
+	# Esmaece a beirada de baixo (12 px) quando ainda há lista para ver.
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(CookV2.CREAM_BG, 0.0))
+	gradient.set_color(1, CookV2.CREAM_BG)
+	var fade := GradientTexture2D.new()
+	fade.gradient = gradient
+	fade.fill_from = Vector2(0, 0)
+	fade.fill_to = Vector2(0, 1)
+	fade.width = 8
+	fade.height = 12
+	_list_fade = TextureRect.new()
+	_list_fade.name = "ListFade"
+	_list_fade.texture = fade
+	_list_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_list_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_list_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_fade.position = Vector2(_list.position.x, _grid_bottom - 12.0)
+	_list_fade.size = Vector2(_list.size.x, 12.0)
+	_pratos.add_child(_list_fade)
 
 
 ## Uma linha da lista de pratos: receita fixa do fogão (`kind: recipe`, id = a receita) ou prato do motor já descoberto
@@ -734,10 +754,6 @@ func _filtered_entries() -> Array[Dictionary]:
 			"can":
 				if str(entry.error) != "":
 					continue
-			"missing":
-				# Faltam ingredientes: o que está liberado e não dá para fazer por falta de estoque.
-				if bool(entry.locked) or GameState.inventory.has_all(entry.inputs):
-					continue
 			"tiro":
 				if not bool(entry.grow):
 					continue
@@ -747,10 +763,12 @@ func _filtered_entries() -> Array[Dictionary]:
 
 ## Refaz os cartões só quando a lista mudou (filtro, ordem, trancas ou estrelas): a rolagem e a escolha ficam.
 func _refresh_list() -> void:
+	if _list == null:
+		return
 	var entries := _filtered_entries()
 	var key := ""
 	for entry: Dictionary in entries:
-		key += "%s%s%d%s;" % [entry.id, "L" if bool(entry.locked) else "", int(entry.stars), "G" if bool(entry.grow) else ""]
+		key += "%s%s%d%s%s;" % [entry.id, "L" if bool(entry.locked) else "", int(entry.stars), "G" if bool(entry.grow) else "", "E" if str(entry.error) != "" else ""]
 	if key == _list_key:
 		return
 	_list_key = key
@@ -760,65 +778,72 @@ func _refresh_list() -> void:
 	_dish_nodes.clear()
 	for i in entries.size():
 		var card := _dish_card(entries[i])
-		card.position = Vector2((i % 2) * DISH_COL_X, (i / 2) * DISH_SIZE.y)
+		card.position = Vector2(4.0 + (i % 2) * (_card_w + CARD_GAP), 4.0 + (i / 2) * (CARD_H + CARD_GAP))
 		_list.content.add_child(card)
 		_dish_nodes[str(entries[i].id)] = card
-	_list.content.size = Vector2(LIST_W, ceilf(entries.size() / 2.0) * DISH_SIZE.y)
+	var rows := int(ceil(entries.size() / 2.0))
+	_list.content.size = Vector2(_list.size.x, 4.0 + rows * (CARD_H + CARD_GAP) - (CARD_GAP if rows > 0 else 0.0) + 4.0)
+	if entries.is_empty():
+		var empty := CookV2.txt(_list.content, "Nenhum prato aqui", Rect2(4, 20, _list.size.x - 8.0, 20), 13, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 10, 1, Color(0, 0, 0, 0), 0, "ListEmpty")
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.move_to(_list.offset)
 	_sync_bar()
 
 
-## Selo "Para crescer": pílula verde pequena (desenhada por código, provisória) nos pratos que o próximo crescimento pede.
+## Selo "Para crescer": pílula verde pequena (desenhada por código) nos pratos que o próximo crescimento pede.
 static func grow_badge(pos: Vector2, width: float, name_text: String = "GrowBadge") -> Control:
 	var panel := Panel.new()
 	panel.name = name_text
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.position = pos
-	panel.size = Vector2(width, 19)
+	panel.size = Vector2(width, 15)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Palette.GO
-	style.set_corner_radius_all(10)
+	style.set_corner_radius_all(8)
 	style.border_color = Palette.WOOD_CREAM
-	style.set_border_width_all(2)
+	style.set_border_width_all(1)
 	panel.add_theme_stylebox_override("panel", style)
-	panel.add_child(label("Para crescer", Rect2(0, 0, width, 19), 13, 9, 1, Palette.WOOD_CREAM, HORIZONTAL_ALIGNMENT_CENTER))
+	CookV2.txt(panel, "Para crescer", Rect2(0, 0, width, 15), 10, Palette.WOOD_CREAM, HORIZONTAL_ALIGNMENT_CENTER, 8)
 	return panel
 
 
-## Cartão de prato (igual para todos): prato, nome em até 2 linhas, estrelas, relógio + tempo e, se vale, o selo "Para crescer".
+## Cartão de prato (igual para todos): prato, nome, estrelas (esq.), relógio + tempo (dir.), ✓ (dá para fazer) ou ! no canto e,
+## se vale, o selo "Para crescer". Escolhido × normal só troca a peça do fundo.
 func _dish_card(entry: Dictionary) -> Control:
 	var id := str(entry.id)
-	var card := _plain("Dish_" + id, Vector2.ZERO, DISH_SIZE)
-	var body := _plain("Body", Vector2.ZERO, DISH_SIZE)
-	body.add_child(pic("dish_off", Vector2.ZERO, "Art", DISH_SIZE))
-	body.add_child(dish_pic(str(entry.output), Rect2(36, 24, 89, 56), "Picture"))
-	var title := label(str(entry.name), Rect2(12, 78, 136, 46), 22, 15, 2, INK, HORIZONTAL_ALIGNMENT_CENTER, fixed_size("dish", stove_output_names(), Vector2(136, 46), 22, 2))
-	title.name = "Name"
-	body.add_child(title)
-	body.add_child(stars_pic(int(entry.stars), Vector2(43, 133), false, "DishStars"))
-	body.add_child(pic("clock", Vector2(83, 124), "Clock"))
-	var time_label := label(TimeText.short(int(entry.seconds)), Rect2(104, 120.5, 52, 24), 20, 12, 1, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	time_label.name = "Time"
-	body.add_child(time_label)
+	var cw := _card_w
+	var card := _plain("Dish_" + id, Vector2.ZERO, Vector2(cw, CARD_H))
+	var body := _plain("Body", Vector2.ZERO, card.size)
 	card.add_child(body)
-	if bool(entry.grow):
-		card.add_child(grow_badge(Vector2(10, 4), 90))
+	_card_art(body, cw, id == selected)
+	CookV2.item(body, str(entry.output), Vector2(cw / 2.0, 26.0), 40.0, "Picture")
+	CookV2.txt(body, str(entry.name), Rect2(6, 48, cw - 12.0, 18), 12, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 9, 1, Color(0, 0, 0, 0), 0, "Name")
+	CookV2.stars(body, int(entry.stars), Vector2(9, CARD_H - 20.0), 12.0)
+	var time_text := TimeText.short(int(entry.seconds))
+	var time_width := CookPanel.text_width(time_text, 11)
+	CookV2.clock(body, Vector2(cw - 9.0 - time_width - 15.0, CARD_H - 20.0), 12.0)
+	CookV2.at(body, time_text, cw - 9.0, CARD_H - 14.0, 11, CookV2.INK, "r", 9, time_width + 8.0, Color(0, 0, 0, 0), 0, "Time")
 	if bool(entry.locked):
 		body.modulate.a = 0.55
-		var lock := TextureRect.new()
-		lock.name = "LockIcon"
-		lock.texture = load(HomeUi.DIR + "farm_lock.png") as Texture2D
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lock.position = Vector2(DISH_SIZE.x - 38, 10)
-		lock.size = Vector2(26, 26)
-		card.add_child(lock)
+		var lock := CookV2.file_texture(HomeUi.DIR + "farm_lock.png")
+		CookV2.picture(card, lock, Vector2(cw - 15.0, 15.0), Vector2(20, 20.0 * lock.get_height() / lock.get_width()), "LockIcon")
+	else:
+		var badge := CookV2.contained(card, "check" if str(entry.error) == "" else "alert", Vector2(cw - 15.0, 15.0), 20.0, "Badge")
+		badge.set_meta("ok", str(entry.error) == "")
+	if bool(entry.grow):
+		card.add_child(grow_badge(Vector2(6, 0), 66.0))
 	card.set_meta("selected", id == selected)
 	card.set_meta("on_tap", _select_dish.bind(id))
-	(body.get_node("Art") as TextureRect).texture = tex("dish_on" if id == selected else "dish_off")
 	return card
+
+
+func _card_art(body: Control, width: float, on: bool) -> void:
+	var old := body.get_node_or_null("Art")
+	if old != null:
+		body.remove_child(old)
+		old.queue_free()
+	var art := CookV2.box(body, "card_on" if on else "card", Rect2(0, 0, width, CARD_H), 40, 0.30, "Art")
+	body.move_child(art, 0)
 
 
 func _select_dish(id: String) -> void:
@@ -831,8 +856,9 @@ func _update_selection() -> void:
 	for id: String in _dish_nodes:
 		var card: Control = _dish_nodes[id]
 		var on := id == selected
-		card.set_meta("selected", on)
-		(card.get_node("Body/Art") as TextureRect).texture = tex("dish_on" if on else "dish_off")
+		if bool(card.get_meta("selected", false)) != on:
+			card.set_meta("selected", on)
+			_card_art(card.get_node("Body") as Control, _card_w, on)
 
 
 func _scroll_to_selected() -> void:
@@ -842,66 +868,70 @@ func _scroll_to_selected() -> void:
 	_list.scroll_to_show(Rect2(card.position, card.size))
 
 
-# --- Barra de rolagem própria -----------------------------------------------------------
+# --- Barra de rolagem própria (faixa de 14 px à direita da grade) ------------------------------
 
 func _build_bar() -> void:
-	_bar = _plain("DishScrollBar", BAR_POS, BAR_SIZE)
-	_track = Nine.new(tex("scroll_track"), Vector4i(0, 74, 0, 74))
-	_track.name = "Track"
-	_track.size = BAR_SIZE
-	_bar.add_child(_track)
-	var thumb_tex := tex("scroll_thumb")
-	_thumb = Nine.new(thumb_tex, Vector4i(0, 40, 0, 40))
-	_thumb.name = "Thumb"
-	widen(_thumb, Vector4(0, 0, 20, 0), Callable(), _on_thumb_input)
-	_bar.add_child(_thumb)
-	var up := _plain("Up", Vector2.ZERO, Vector2(BAR_SIZE.x, BAR_ARROW))
-	widen(up, Vector4(0, 9, 20, 0), func() -> void: _list.scroll_to(_list.offset - DISH_SIZE.y))
+	var g := geo
+	_lane_x = g.ix1 - LANE / 2.0
+	_track_top = _grid_top + 13.0
+	_track_bottom = _grid_bottom - 13.0
+	_bar = _plain("DishScrollBar", Vector2.ZERO, size)
+	_pratos.add_child(_bar)
+	var up := _plain("Up", Vector2(_lane_x - 6.0, _grid_top - 1.0), Vector2(12, 12))
 	_bar.add_child(up)
-	var down := _plain("Down", Vector2(0, BAR_SIZE.y - BAR_ARROW), Vector2(BAR_SIZE.x, BAR_ARROW))
-	down.name = "Down"
-	widen(down, Vector4(0, 0, 20, 9), func() -> void: _list.scroll_to(_list.offset + DISH_SIZE.y))
+	CookV2.contained(up, "scroll_up", Vector2(6, 6), 12.0, "Art")
+	CookPanel.widen(up, Vector4(6, 16, 6, 16), func() -> void: _list.scroll_to(_list.offset - (CARD_H + CARD_GAP))).set_meta("lane_hit", true)
+	var down := _plain("Down", Vector2(_lane_x - 6.0, _grid_bottom - 11.0), Vector2(12, 12))
 	_bar.add_child(down)
-	add_child(_bar)
-
-
-## Região por onde o pegador anda (entre as setinhas) e o tamanho dele, proporcional ao que está à vista.
-func _thumb_geometry() -> Rect2:
-	var travel_top := BAR_ARROW
-	var travel := _bar.size.y - BAR_ARROW * 2.0
-	var content := maxf(_list.content_length(), 1.0)
-	var view := _list.view_length()
-	var height := travel if content <= view else clampf(travel * view / content, 62.0, travel)
-	var room_left := travel - height
-	var share := 0.0 if _list.max_offset() <= 0.0 else _list.offset / _list.max_offset()
-	return Rect2(0, travel_top + room_left * share, BAR_SIZE.x, height)
+	CookV2.contained(down, "scroll_down", Vector2(6, 6), 12.0, "Art")
+	CookPanel.widen(down, Vector4(6, 16, 6, 16), func() -> void: _list.scroll_to(_list.offset + (CARD_H + CARD_GAP))).set_meta("lane_hit", true)
+	CookV2.box(_bar, "scroll_track", Rect2(_lane_x - 5.0, _track_top, 10.0, _track_bottom - _track_top), 30, 10.0 / 59.0, "Track")
+	_thumb = CookV2.box(_bar, "scroll_thumb", Rect2(_lane_x - 3.5, _track_top + 2.0, 7.0, 30.0), 26, 7.0 / 51.0, "Thumb")
+	_thumb_hit = _plain("ThumbHit", Vector2(_lane_x - 3.5, _track_top + 2.0), Vector2(7, 30))
+	_bar.add_child(_thumb_hit)
+	CookPanel.widen(_thumb_hit, Vector4(8, 0, 8, 0), Callable(), _on_thumb_input).set_meta("lane_hit", true)
 
 
 func _sync_bar() -> void:
-	if _thumb == null:
+	if _thumb == null or _list == null:
 		return
-	var rect := _thumb_geometry()
-	_thumb.position = rect.position
-	_thumb.size = rect.size
-	_thumb.visible = _list.max_offset() > 0.0
+	var travel := _track_bottom - _track_top - 4.0
+	var content := maxf(_list.content_length(), 1.0)
+	var view := _list.view_length()
+	var height := travel if content <= view else clampf(travel * view / content, 30.0, travel)
+	var share := 0.0 if _list.max_offset() <= 0.0 else _list.offset / _list.max_offset()
+	var top := _track_top + 2.0 + (travel - height) * share
+	CookV2.place(_thumb, Rect2(_lane_x - 3.5, top, 7.0, height))
+	_thumb_hit.position = Vector2(_lane_x - 3.5, top)
+	_thumb_hit.size = Vector2(7.0, height)
+	var scrolls := _list.max_offset() > 0.0
+	_thumb.visible = scrolls
+	_thumb_hit.visible = scrolls
+	_list_fade.visible = _list.max_offset() - _list.offset > 1.0
 
 
 func _on_thumb_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
 		_thumb_drag = button.pressed
-		_thumb.accept_event()
+		_thumb_hit.accept_event()
 		return
 	var motion := event as InputEventMouseMotion
 	if motion != null and _thumb_drag:
-		var rect := _thumb_geometry()
-		var travel := _bar.size.y - BAR_ARROW * 2.0 - rect.size.y
+		var travel := _track_bottom - _track_top - 4.0 - _thumb_hit.size.y
 		if travel > 0.0:
 			_list.scroll_to(_list.offset + motion.relative.y * _list.max_offset() / travel, false)
-		_thumb.accept_event()
+		_thumb_hit.accept_event()
 
 
 # --- Fila (4 espaços) --------------------------------------------------------------------
+
+func _build_queue() -> void:
+	var g := geo
+	CookV2.box(_layer, "shelf", g.shelf, [44, 24, 44, 60], CookV2.SHELF_K, "Shelf")
+	_slots = _plain("Slots", Vector2.ZERO, size)
+	_layer.add_child(_slots)
+
 
 ## Estado de cada espaço pela fila, como a bandeja de madeira: vazio, na fila, produzindo, pronto ou fechado (compra).
 func _slot_states() -> Array[Dictionary]:
@@ -929,6 +959,8 @@ func _slot_states() -> Array[Dictionary]:
 
 
 func _refresh_slots() -> void:
+	if _slots == null:
+		return
 	var states := _slot_states()
 	var key := ""
 	for info in states:
@@ -939,7 +971,7 @@ func _refresh_slots() -> void:
 	for child in _slots.get_children():
 		_slots.remove_child(child)
 		child.queue_free()
-	for i in mini(states.size(), SLOT_X.size()):
+	for i in mini(states.size(), geo.slot_xs.size()):
 		var slot := _slot_card(i, states[i])
 		_slots.add_child(slot)
 		if i == _pop_slot and slot.has_node("Dish"):
@@ -947,43 +979,52 @@ func _refresh_slots() -> void:
 	_pop_slot = -1
 
 
-## Espaço da fila (um só jeito de montar os cinco estados); centrado no x do espaço, com a base em y = 355.
+## Espaço da fila (um só jeito de montar os estados): peça do fundo, prato/anel no alto e o texto na MESMA linha nos quatro.
 func _slot_card(index: int, info: Dictionary) -> Control:
+	var g := geo
 	var state: String = info.state
-	var art := tex("slot_" + ("busy" if state == "queued" else state))
-	var card_size := art.get_size() / ART_SCALE
-	var card := _plain("Slot_%d" % index, Vector2(SLOT_X[index] - card_size.x / 2.0, SLOT_BASE - card_size.y), card_size)
+	var card := _plain("Slot_%d" % index, Vector2(g.slot_xs[index], g.slot_y), Vector2(g.slot, g.slot))
 	card.set_meta("state", state)
-	card.add_child(pic("slot_" + ("busy" if state == "queued" else state), Vector2.ZERO, "Art"))
+	var piece := "slot_free" if state == "free" else ("slot_locked" if state == "locked" else "slot")
+	CookV2.square(card, piece, Vector2.ZERO, g.slot, "Art")
+	var center_x := g.slot / 2.0
+	var label_y := g.slot - 12.0
 	match state:
 		"ready":
-			card.add_child(dish_pic(str(info.output), Rect2(30, 17, 74, 50), "Dish"))
-			card.add_child(pic("ready_btn", Vector2(24, 71), "ReadyBadge"))
-			tappable(card, _collect_from.bind(card))
+			CookV2.item(card, str(info.output), Vector2(center_x, 21), 30.0, "Dish")
+			CookV2.box(card, "ready_pill", Rect2(center_x - 23.0, label_y - 7.5, 46.0, 15.0), 30, 15.0 / 66.0, "ReadyBadge")
+			_slot_label(card, "Pronto!", CookV2.WHITE, label_y, 40.0)
+			CookPanel.tappable(card, _collect_from.bind(card))
 		"busy", "queued":
 			var ring := RingProgress.new()
 			ring.name = "Ring"
-			ring.thickness = 8.0
+			ring.thickness = 4.0
 			ring.color = ORANGE
 			ring.track = RING_TRACK
 			ring.custom_minimum_size = Vector2.ZERO
-			ring.size = Vector2(68, 68)
-			ring.position = Vector2(66 - 34, 39 - 34)
+			ring.size = Vector2(32, 32)
+			ring.position = Vector2(center_x - 16.0, 21.0 - 16.0)
 			card.add_child(ring)
-			var dish := dish_pic(str(info.output), Rect2(30, 16, 74, 50), "Dish")
+			var dish := CookV2.item(card, str(info.output), Vector2(center_x, 21), 22.0, "Dish")
 			if state == "queued":
 				dish.modulate.a = 0.55
-			card.add_child(dish)
-			var time := label("", Rect2(48, 75, 38, 17), 16, 11)
-			time.name = "Time"
-			card.add_child(time)
+			_slot_label(card, "", CookV2.INK, label_y, g.slot - 10.0)
 			card.set_meta("ready_at", float(info.ready_at))
 			card.set_meta("seconds", float(info.seconds))
 			_update_busy(card)
-			tappable(card, _busy_tap.bind(card))
+			CookPanel.tappable(card, _busy_tap.bind(card))
 		"locked":
-			tappable(card, _open_upgrade.bind(str(info.upgrade)))
+			_slot_label(card, "Ampliar", CookV2.INK_SOFT, label_y, g.slot - 10.0)
+			CookPanel.tappable(card, _open_upgrade.bind(str(info.upgrade)))
+		_:
+			_slot_label(card, "Livre", CookV2.INK_SOFT, label_y, g.slot - 10.0)
 	return card
+
+
+## Texto da base do espaço da fila: caixa baixa (12 px) centrada na linha `y`, bem dentro da borda desenhada.
+func _slot_label(card: Control, value: String, color: Color, y: float, width: float) -> Label:
+	var label := CookV2.txt(card, value, Rect2(card.size.x / 2.0 - width / 2.0, y - 6.5, width, 12.0), 10, color, HORIZONTAL_ALIGNMENT_CENTER, 8, 1, Color(0, 0, 0, 0), 0, "Time")
+	return label
 
 
 ## Anel e tempo restante, em cima do que já existe (sem refazer o painel).
@@ -1021,62 +1062,65 @@ func _open_upgrade(upgrade_id: String) -> void:
 	Events.sheet_requested.emit(str(data.name), ProgressionUi.purchase(upgrade_id))
 
 
-# --- Detalhe ----------------------------------------------------------------------------
+# --- Tábua do prato escolhido -----------------------------------------------------------
 
 func _detail_error(id: String) -> String:
 	return str(_entry(id).get("error", "Receita desconhecida"))
 
 
 func _refresh_detail() -> void:
-	var key := "%s|%s|%s" % [selected, _e, _detail_inputs_key()]
+	if _detail == null:
+		return
+	var key := "%s|%s" % [selected, _detail_inputs_key()]
 	if key == _detail_key:
 		return
 	_detail_key = key
 	for child in _detail.get_children():
 		_detail.remove_child(child)
 		child.queue_free()
+	var g := geo
 	var entry := _entry(selected) if selected != "" else {}
+	var name_left := g.px0 + 48.0 + 7.0
 	if entry.is_empty():
-		var empty := pic("empty_detail", Vector2.ZERO, "DetailEmpty")
-		empty.position = Vector2(DETAIL_POS.x + (DETAIL_SIZE.x - empty.size.x) / 2.0, DETAIL_POS.y + (DETAIL_SIZE.y + _e - empty.size.y) / 2.0)
+		var empty := _plain("DetailEmpty", Vector2.ZERO, size)
 		_detail.add_child(empty)
+		CookV2.box(empty, "ingredient", Rect2(g.px0, g.py, 48, 48), 30, 0.2, "Frame")
+		var bowl := CookV2.tex("mystery_bowl")
+		CookV2.picture(empty, bowl, Vector2(g.px0 + 24.0, g.py + 24.0), Vector2(38, 38.0 * bowl.get_height() / bowl.get_width()), "Bowl")
+		CookV2.at(empty, "Escolha um prato", name_left, g.py + 12.0, 13, CookV2.INK, "l", 11, g.px1 - name_left, Color(0, 0, 0, 0), 0, "Hint")
+		CookV2.at(empty, "Toque num prato da lista.", name_left, g.py + 30.0, 11, CookV2.INK_SOFT, "l", 11, g.px1 - name_left)
+		_buttons(true, true)
 		return
-	_detail.add_child(dish_pic(str(entry.output), Rect2(455, 503, 167, 112), "DetailPicture"))
+	var ids: Array = entry.inputs.keys()
+	var shown := mini(3, ids.size())
+	var right_left := g.px1 - shown * 50.0 - maxi(shown - 1, 0) * 5.0
+	var frame := CookV2.box(_detail, "ingredient", Rect2(g.px0, g.py, 48, 48), 30, 0.2, "DetailFrame")
+	frame.set_meta("kind", "picture")
+	CookV2.item(_detail, str(entry.output), Vector2(g.px0 + 24.0, g.py + 24.0), 38.0, "DetailPicture")
 	if bool(entry.grow):
-		_detail.add_child(grow_badge(Vector2(438, 510), 104, "DetailGrowBadge"))
-	var title := label(str(entry.name), Rect2(432, 612, 213, 52), 28, 18, 2, INK, HORIZONTAL_ALIGNMENT_CENTER, fixed_size("detail", stove_output_names(), Vector2(213, 52), 28, 2))
-	title.name = "DetailName"
-	_detail.add_child(title)
-	var time := TimeText.short(int(entry.seconds))
-	_detail.add_child(stars_pic(int(entry.stars), Vector2(471.5, 687.5), true, "DetailStars"))
-	var divider := ColorRect.new()
-	divider.name = "DetailDivider"
-	divider.color = INK
-	divider.position = Vector2(534, 676)
-	divider.size = Vector2(2, 24)
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_detail.add_child(divider)
-	_detail.add_child(pic("clock_detail", Vector2(565, 674), "DetailClock"))
-	var time_label := label(time, Rect2(595, 673, 62, 32), 24, 14, 1, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	time_label.name = "DetailTime"
-	_detail.add_child(time_label)
-	var inputs: Dictionary = entry.inputs
-	var n := 0
-	for item_id: String in inputs:
-		if n >= ING_X.size():
-			break
-		_detail.add_child(_ingredient_card(item_id, int(inputs[item_id]), ING_X[n]))
-		n += 1
-	var queue := pic("btn_queue", Vector2(419, 886 + _e), "QueueButton")
-	queue.modulate.a = 0.6 if str(entry.error) != "" else 1.0
-	if together_first():
-		queue.modulate = Color(1, 1, 1, 0.35)  # na primeira papinha só vale Cozinhar junto
-	tappable(queue, _queue_selected)
-	_detail.add_child(queue)
-	var together := pic("btn_together", Vector2(414, 953 + _e), "TogetherButton")
-	together.modulate.a = 0.6 if str(entry.error) != "" else 1.0
-	tappable(together, _together_selected)
-	_detail.add_child(together)
+		_detail.add_child(grow_badge(Vector2(g.px0 - 1.0, g.py - 7.0), 56.0, "DetailGrowBadge"))
+	var name_width := (right_left if shown > 0 else g.px1) - 6.0 - name_left
+	# O nome nunca passa de 2 linhas a menos de 11 px; se nem assim cabe em 2 linhas, ganha a 3ª e a linha do tempo sai.
+	var font := HomeUi.theme(11, CookV2.INK).default_font
+	var two_lines := font.get_multiline_string_size(str(entry.name), HORIZONTAL_ALIGNMENT_LEFT, name_width, 11).y <= 2.0 * font.get_height(11) + 1.0
+	var title := CookV2.txt(_detail, str(entry.name), Rect2(name_left, g.py + 2.0, name_width, 32 if two_lines else 48), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 2 if two_lines else 3, Color(0, 0, 0, 0), 0, "DetailName")
+	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	if two_lines:
+		CookV2.clock(_detail, Vector2(name_left, g.py + 35.0), 12.0)
+		CookV2.at(_detail, TimeText.short(int(entry.seconds)), name_left + 16.0, g.py + 41.0, 11, CookV2.INK, "l", 11, 0.0, Color(0, 0, 0, 0), 0, "DetailTime")
+	for n in shown:
+		_detail.add_child(_ingredient_card(str(ids[n]), int(entry.inputs[ids[n]]), Vector2(right_left + n * 55.0, g.py)))
+	_buttons(str(entry.error) != "" or together_first(), str(entry.error) != "")
+
+
+## Os dois botões da tábua. `queue_locked`/`together_locked` = peça apagada (o toque diz o motivo).
+func _buttons(queue_locked: bool, together_locked: bool) -> void:
+	var g := geo
+	var pair := CookV2.two_buttons(_detail, g.px0, g.px1, g.btn_y,
+		{"name": "QueueButton", "text": "Colocar na fila", "locked": queue_locked, "icon": "hat", "action": _queue_selected},
+		{"name": "TogetherButton", "text": "Cozinhar junto", "locked": together_locked, "icon": "heart", "action": _together_selected})
+	pair[0].set_meta("locked", queue_locked)
+	pair[1].set_meta("locked", together_locked)
 
 
 ## Parte do estado que muda o detalhe sem mudar a escolha: o que tem na mochila dos ingredientes e se dá para fazer.
@@ -1084,30 +1128,24 @@ func _detail_inputs_key() -> String:
 	var entry := _entry(selected) if selected != "" else {}
 	if entry.is_empty():
 		return ""
-	var key := str(entry.error) + "|%d|%s" % [int(entry.stars), "G" if bool(entry.grow) else ""]
+	var key := str(entry.error) + "|%d|%s|%s" % [int(entry.stars), "G" if bool(entry.grow) else "", "T" if together_first() else ""]
 	var inputs: Dictionary = entry.inputs
 	for item_id: String in inputs:
 		key += "|%s:%d" % [item_id, GameState.inventory.count(item_id)]
 	return key
 
 
-## Cartão de ingrediente (igual para todos): ícone, nome, pílula verde (tem) ou vermelha (falta) com ✓ / ! e "tem/precisa".
-func _ingredient_card(item_id: String, need: int, x: float) -> Control:
+## Cartão de ingrediente (50 px, igual para todos): ícone no alto e pílula verde (tem) ou vermelha (falta) com "tem/precisa".
+func _ingredient_card(item_id: String, need: int, pos: Vector2) -> Control:
 	var have := GameState.inventory.count(item_id)
 	var ok := have >= need
-	var card := _plain("Ingredient_" + item_id, Vector2(x, ING_Y), Vector2(82, 148))
+	var card := _plain("Ingredient_" + item_id, pos, Vector2(50, 50))
 	card.set_meta("ok", ok)
-	card.add_child(pic("ingredient", Vector2.ZERO, "Art"))
-	card.add_child(dish_pic(item_id, Rect2(24, 10, 34, 34), "Icon"))
-	var name_label := label(Database.item_name(item_id), Rect2(4, 48, 74, 56), 20, 18, 3, INK, HORIZONTAL_ALIGNMENT_CENTER, maxi(18, fixed_size("ingredient", stove_input_names(), Vector2(74, 56), 20, 3)))
-	name_label.name = "Name"
-	card.add_child(name_label)
-	card.add_child(pic("qty_ok" if ok else "qty_missing", Vector2(10, 107), "Pill"))
-	card.add_child(pic("mark_ok" if ok else "mark_missing", Vector2(44, 108), "Mark"))
-	var count := label("%d/%d" % [have, need], Rect2(11, 112, 36, 22), 22, 11, 1, Palette.WOOD_CREAM, HORIZONTAL_ALIGNMENT_CENTER, fixed_size("count", ["30/2"], Vector2(36, 22), 22, 1), 3)
-	count.name = "Count"
-	card.add_child(count)
-	tappable(card, TaskHelp.open.bind("item", item_id, need))
+	CookV2.box(card, "ingredient", Rect2(0, 0, 50, 50), 30, 0.2, "Art")
+	CookV2.item(card, item_id, Vector2(25, 19), 28.0, "Icon")
+	CookV2.box(card, "pill_ok" if ok else "pill_missing", Rect2(6, 50 - 17.0, 38, 14), 34, 14.0 / 75.0, "Pill")
+	CookV2.at(card, "%d/%d" % [have, need], 25.0, 40.0, 11, CookV2.WHITE, "c", 11, 36.0, Color(0, 0, 0, 0), 0, "Count")
+	CookPanel.tappable(card, TaskHelp.open.bind("item", item_id, need))
 	return card
 
 
@@ -1123,6 +1161,7 @@ func _together_selected() -> void:
 	var entry := _entry(selected) if selected != "" else {}
 	if entry.is_empty():
 		Events.toast_requested.emit("Escolha um prato")
+		_shake("TogetherButton")
 		return
 	var id := str(entry.id)
 	var reason := str(entry.error)
@@ -1131,9 +1170,7 @@ func _together_selected() -> void:
 			TaskHelp.open("recipe", id, int(Database.recipes[id].get("qty", 1)))
 			return
 		Events.toast_requested.emit(reason)
-		var node := _detail.get_node_or_null("TogetherButton") as CanvasItem
-		if node != null:
-			Motion.shake(node)
+		_shake("TogetherButton")
 		return
 	var items: Array[String] = []
 	var inputs: Dictionary = entry.inputs
@@ -1155,6 +1192,12 @@ func _together_selected() -> void:
 	start_together(spec)
 
 
+func _shake(node_name: String) -> void:
+	var node := _detail.get_node_or_null(node_name) as CanvasItem
+	if node != null:
+		Motion.shake(node)
+
+
 ## Abre o minigame por cima de tudo (filho da casca) e deixa a cozinha atualizar quando o prato entrar na fila.
 func start_together(spec: Dictionary) -> CookTogether:
 	var host: Node = _find_main()
@@ -1166,6 +1209,8 @@ func start_together(spec: Dictionary) -> CookTogether:
 func _queue_selected() -> void:
 	var entry := _entry(selected) if selected != "" else {}
 	if entry.is_empty():
+		Events.toast_requested.emit("Escolha um prato")
+		_shake("QueueButton")
 		return
 	var id := str(entry.id)
 	var reason := str(entry.error)
@@ -1176,13 +1221,11 @@ func _queue_selected() -> void:
 			Motion.pulse(together)
 		return
 	if reason != "":
-		var node := _detail.get_node_or_null("QueueButton") as CanvasItem
 		if str(entry.kind) == "recipe" and bool(entry.locked):
 			TaskHelp.open("recipe", id, int(Database.recipes[id].get("qty", 1)))
 			return
 		Events.toast_requested.emit(reason)
-		if node != null:
-			Motion.shake(node)
+		_shake("QueueButton")
 		return
 	_pop_slot = GameState.station(station_id).queue.size()
 	var failed := GameState.cook_many(id, 1) if str(entry.kind) == "recipe" else GameState.cook_known_dish(str(entry.key))
@@ -1191,9 +1234,11 @@ func _queue_selected() -> void:
 		Events.toast_requested.emit(failed)
 
 
-# --- Atualização e posição --------------------------------------------------------------
+# --- Atualização ------------------------------------------------------------------------
 
 func _refresh_all() -> void:
+	if _list == null:
+		return
 	_update_categories()
 	_update_filters()
 	_refresh_slots()
@@ -1238,48 +1283,3 @@ func _process(delta: float) -> void:
 func _selector_open() -> bool:
 	return _host != null and _host.has_method("is_map_open") and bool(_host.call("is_map_open")) \
 		or _host != null and _host.has_method("is_traveling") and bool(_host.call("is_traveling"))
-
-
-## Topo = logo abaixo da pílula do mundo; fundo = 8 px acima da barra de abas. Calcula `s` e a altura extra `E`.
-func _apply_layout() -> void:
-	if closing or not is_instance_valid(_host):
-		return
-	var host_origin := _host.get_global_rect().position
-	var pill := _host.find_child("MapButton", true, false) as Control
-	var top := (pill.get_global_rect().end.y + 2.0 if pill != null and pill.is_visible_in_tree() else 130.0) - host_origin.y
-	var tab_art := _host.get_tree().root.find_child("TabBarArt", true, false) as Control
-	var bottom := (tab_art.get_global_rect().position.y - 8.0 if tab_art != null else _host.get_global_rect().end.y - 112.0) - host_origin.y
-	var width := _host.size.x
-	var key := "%.1f|%.1f|%.1f" % [top, bottom, width]
-	if key == _layout_key:
-		return
-	_layout_key = key
-	var full := width / FIG_W
-	var avail := maxf(bottom - top, 200.0)
-	var extra := avail / full - FULL_H
-	var factor := full
-	var left := 10.0 * full
-	if extra < 0.0:
-		extra = 0.0
-		factor = avail / FULL_H
-		left = (width - FRAME_W * factor) / 2.0
-	_s = factor
-	_e = extra
-	scale = Vector2(factor, factor)
-	position = Vector2(left, top - TOP_Y * factor)
-	_backdrop.size.y = FULL_H + extra
-	_mid.position = Vector2(0, MID_Y)
-	_mid.size = Vector2(FRAME_W, BASE_Y - MID_Y + extra)
-	(_mid.get_node("Tile") as TextureRect).size = _mid.size * ART_SCALE
-	_bottom.position.y = BASE_Y + extra
-	_list.size = Vector2(LIST_W, LIST_H + extra)
-	_list.move_to(_list.offset)
-	_bar.size = Vector2(BAR_SIZE.x, BAR_SIZE.y + extra)
-	_track.size = _bar.size
-	(_bar.get_node("Down") as Control).position.y = _bar.size.y - BAR_ARROW
-	_detail_key = ""
-	_place_close()
-	_sync_bar()
-	_refresh_detail()
-	if _invent != null:
-		_invent.set_extra(extra)

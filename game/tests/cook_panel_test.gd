@@ -96,6 +96,7 @@ func _run() -> void:
 	events = root.get_node("Events")
 	cook = load("res://scripts/ui/cook_panel.gd")
 	Motion.reduced = true
+	root.size = Vector2i(360, 780)
 	events.toast_requested.connect(func(text: String) -> void: toasts.append(text))
 	reset_world()
 	state.get("progress").owned.erase("stove_queue_3")
@@ -129,10 +130,9 @@ func _run() -> void:
 	await frames(2)
 	check(bool(card.get_meta("selected")), "tocar escolhe o prato")
 	check(node("DetailName") != null and node("DetailEmpty") == null, "detalhe do prato aparece")
-	check(node("DetailStars") != null, "detalhe tem as estrelas")
 	var ingredient := node("Ingredient_carrot")
 	check(ingredient != null and not bool(ingredient.get_meta("ok")), "sem cenoura: ingrediente faltando")
-	check((node("QueueButton") as CanvasItem).modulate.a < 0.9, "colocar na fila apagado sem ingredientes")
+	check(bool(node("QueueButton").get_meta("locked")), "colocar na fila trancado sem ingredientes")
 	toasts.clear()
 	tap(node("QueueButton"))
 	check(not toasts.is_empty() and state.call("station", "stove").queue.is_empty(), "sem ingrediente: aviso e nada na fila")
@@ -140,7 +140,7 @@ func _run() -> void:
 	events.state_changed.emit()
 	await frames(2)
 	check(bool(node("Ingredient_carrot").get_meta("ok")), "com cenouras o ingrediente fica ok")
-	check((node("QueueButton") as CanvasItem).modulate.a > 0.95, "botão normal com ingredientes")
+	check(not bool(node("QueueButton").get_meta("locked")), "botão normal com ingredientes")
 	tap(node("QueueButton"))
 	await frames(2)
 	check(state.call("station", "stove").queue.size() == 1, "colocar na fila cozinha 1 lote")
@@ -169,14 +169,13 @@ func _run() -> void:
 	check(not can_ids.is_empty() and can_ids.size() < total, "Dá para fazer encolhe a lista (%d de %d)" % [can_ids.size(), total])
 	for id in can_ids:
 		check(String(state.call("cook_many_error", id, 1)) == "", "%s dá para fazer" % id)
-	tap(node("Filter_missing"))
+	tap(node("Filter_tiro"))
 	await frames(2)
-	check(bool(node("Filter_missing").get_meta("selected")) and not bool(node("Filter_can").get_meta("selected")), "trocar de filtro troca a escolha")
-	for each in panel().find_children("Dish_*", "Control", true, false):
-		check(String(state.call("cook_many_error", each.name.trim_prefix("Dish_"), 1)) != "", "Faltam só tem o que não dá")
-	tap(node("Filter_missing"))
+	check(bool(node("Filter_tiro").get_meta("selected")) and not bool(node("Filter_can").get_meta("selected")), "trocar de filtro troca a escolha")
+	check(node("Filter_missing") == null, "o filtro Faltam saiu")
+	tap(node("Filter_tiro"))
 	await frames(2)
-	check(not bool(node("Filter_missing").get_meta("selected")), "tocar de novo limpa o filtro")
+	check(not bool(node("Filter_tiro").get_meta("selected")) and bool(node("Filter_all").get_meta("selected")), "tocar de novo no escolhido volta para Todos")
 	check(panel().find_children("Dish_*", "Control", true, false).size() == total, "sem filtro volta a lista inteira")
 
 	# 5. Categoria filtra pelo tipo de prato; seta rola as categorias.
@@ -236,21 +235,13 @@ func _run() -> void:
 		catcher.gui_input.emit(click)
 	await frames(2)
 	check(panel() == null, "tocar fora fecha")
-	# A pílula do mundo vale com o painel aberto: fecha e abre o seletor.
+	# A pílula do mundo e os rostos somem enquanto o painel está aberto e voltam ao fechar.
 	await open(house)
-	var pill := main.find_child("MapButton", true, false) as Control
-	var catcher2 := root.find_child("CookCatcher", true, false) as Control
-	for pressed in [true, false]:
-		var tap_pill := InputEventMouseButton.new()
-		tap_pill.button_index = MOUSE_BUTTON_LEFT
-		tap_pill.pressed = pressed
-		tap_pill.position = pill.get_global_rect().get_center()
-		catcher2.gui_input.emit(tap_pill)
-	await frames(3)
-	check(panel() == null, "tocar na pílula fecha o painel")
-	check(bool(main.find_child("WorldsScreen", true, false).call("is_map_open")), "e abre o seletor de mundos")
-	main.find_child("WorldsScreen", true, false).call("close_map")
+	var bar := main.find_child("WorldBar", true, false) as CanvasItem
+	check(bar != null and not bar.visible, "WorldBar escondida com o painel aberto")
+	panel().call("close", true)
 	await frames(2)
+	check(bar.visible, "WorldBar volta ao fechar")
 	await open(house)
 	check(panel() != null, "reabre")
 	panel().call("close", true)

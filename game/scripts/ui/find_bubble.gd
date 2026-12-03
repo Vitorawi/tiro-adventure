@@ -88,7 +88,9 @@ func _build(result: Dictionary, piece: Dictionary) -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(text)
-	var head := StepCardUi.wood("Novo achado!" if item != "" else "O Tiro achou!", 13, Palette.HONEY_INK)
+	var map_done := item.begins_with("map_piece_") and map_pieces() >= 4
+	var head_text := "Mapa completo!" if map_done else ("Novo achado!" if item != "" else "O Tiro achou!")
+	var head := StepCardUi.wood(head_text, 13, Palette.HONEY_INK)
 	head.name = "FindHead"
 	text.add_child(head)
 	var name_text := Database.item_name(item) if item != "" else str(result.get("label", ""))
