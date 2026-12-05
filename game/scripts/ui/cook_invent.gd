@@ -509,18 +509,22 @@ func queue_cook() -> String:
 		return "Na primeira papinha, cozinhe junto com a vovó!"
 	var type := str(current_def().get("id", ""))
 	var failed := GameState.cook_invented_error(items, type)
+	var gororoba := str(preview().state) == "gororoba"
 	if failed == "":
 		failed = GameState.cook_invented(items, type)
 	if failed != "":
 		Events.toast_requested.emit(failed)
 		_shake("InvQueueButton")
 		return failed
+	if gororoba:
+		Events.notice_requested.emit("info", "Não combinou: virou Gororoba! Ela está cozinhando no fogão.", "gororoba")
 	_cooked(type)
 	return ""
 
 
 ## "Cozinhar junto": abre o minigame (Picar, Mexer e Servir) com o prato da panela; os ingredientes só saem no fim dele
-## e os espaços esvaziam quando o prato entra na fila. Gororoba não tem minigame: cozinha direto (devolve o ingrediente).
+## e os espaços esvaziam quando o prato entra na fila. Gororoba também passa pelo minigame (sai Gororoba e devolve o
+## ingrediente): antes ela ia direto para a fila e parecia que os ingredientes tinham sumido.
 ## Devolve "" ou o motivo (que também vira aviso).
 func cook_together() -> String:
 	var items := multiset()
@@ -531,7 +535,7 @@ func cook_together() -> String:
 	var type := str(current_def().get("id", ""))
 	var view := preview()
 	var failed := GameState.cook_invented_error(items, type)
-	if failed == "" and str(view.state) != "gororoba":
+	if failed == "":
 		var picks: Array[String] = []
 		for item: String in slot_items():
 			if item != "":
@@ -541,7 +545,7 @@ func cook_together() -> String:
 			"check": func() -> String: return GameState.cook_invented_error(chosen_now, type),
 			"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen_now, type, stars, together),
 			"on_done": _cooked.bind(type),
-			"mastery_key": str(view.mastery_key)}
+			"mastery_key": str(view.get("mastery_key", ""))}
 		var panel := CookPanel.current()
 		if panel != null:
 			panel.start_together(spec)  # se não abrir, o motivo já virou aviso

@@ -78,6 +78,7 @@ static func open(spec: String = "resources") -> NotebookPanel:
 		_current.close(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
+	FramePanel.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()
 	var panel := NotebookPanel.new()

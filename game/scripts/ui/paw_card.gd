@@ -4,7 +4,7 @@ extends RefCounted
 ## o primeiro é o "Dia da chegada"; os espaços que faltam ficam tracejados (dia sem patinha não ocupa espaço). Aparece na folha Hoje e na linha das patinhas
 ## do painel Crescer. Só consulta o `GameState` (`paw_stamps`, `next_meal_in`).
 
-const CELL := Vector2(42, 54)
+const CELL := Vector2(48, 58)
 const NEED := 6
 
 
@@ -35,15 +35,16 @@ static func build(node_name: String = "PawCard", animate: bool = false, compact:
 	var grid := HFlowContainer.new()
 	grid.name = "PawGrid"
 	grid.alignment = FlowContainer.ALIGNMENT_CENTER
-	grid.add_theme_constant_override("h_separation", 3 if compact else 5)
+	grid.add_theme_constant_override("h_separation", 2 if compact else 0)
 	grid.add_theme_constant_override("v_separation", 3)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(grid)
 	var count := maxi(total, stamps.size())
 	var newest := -1
+	var today_info := GameState.meal_info()
 	for i in count:
 		var entry: Dictionary = stamps[i] if i < stamps.size() else {}
-		var cell := _cell(entry, i, compact)
+		var cell := _cell(entry, i, compact, entry.is_empty() and i == stamps.size() and not bool(today_info.paw) and not compact)
 		grid.add_child(cell)
 		if not entry.is_empty() and entry.kind == "paw":
 			newest = i
@@ -65,16 +66,19 @@ static func build(node_name: String = "PawCard", animate: bool = false, compact:
 	return box
 
 
-## Um espaço: carimbo (prato + ✓), carimbo dourado (Extra) ou vazio tracejado. Legenda só no dia da chegada.
-static func _cell(entry: Dictionary, index: int, compact: bool = false) -> Control:
+## Um espaço: carimbo (prato + patinha), carimbo dourado (Extra) ou vazio tracejado (o de hoje pulsa de leve). Legenda
+## pequena do tipo: Chegada, Aula, Extra ou Hoje; as outras ficam sem legenda.
+static func _cell(entry: Dictionary, index: int, compact: bool = false, is_today: bool = false) -> Control:
 	var state := str(entry.get("kind", "empty"))
 	var column := UiKit.vbox(0)
 	column.name = "PawSlot_%d" % index
 	column.set_meta("state", state)
+	column.custom_minimum_size.x = CELL.x - (6.0 if compact else 0.0)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var slot := PanelContainer.new()
 	slot.name = "Stamp"
-	slot.custom_minimum_size = Vector2(CELL.x - (6.0 if compact else 0.0), CELL.y - 14.0)
+	slot.custom_minimum_size = Vector2(CELL.x - (10.0 if compact else 4.0), CELL.y - 16.0)
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.set_corner_radius_all(10)
@@ -97,23 +101,59 @@ static func _cell(entry: Dictionary, index: int, compact: bool = false) -> Contr
 		var inner := UiKit.vbox(0)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var dish := UiKit.icon(Database.item_icon(str(entry.item)), 28)
+		var dish := UiKit.icon(_stamp_texture(str(entry.get("item", ""))), 26)
+		dish.name = "StampDish"
 		dish.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		dish.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		inner.add_child(dish)
-		var check := UiKit.ctl("check", 14, Palette.GO_INK)
-		check.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		inner.add_child(check)
+		var paw := UiKit.icon(UiKit.ui_icon("find_paw"), 14)
+		paw.name = "StampPaw"
+		paw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		paw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		inner.add_child(paw)
 		slot.add_child(inner)
 	else:
-		var color := Color(Palette.WOOD_INK, 0.55 if state == "missed" else 0.3)
+		var color := Color(Palette.WOOD_INK, 0.55 if (state == "missed" or is_today) else 0.3)
 		slot.draw.connect(func() -> void: _dashed(slot, color))
+		if is_today and not Motion.reduced:
+			var tween := slot.create_tween().set_loops()
+			tween.tween_property(slot, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(slot, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 	column.add_child(slot)
-	var caption := StepCardUi.wood("Chegada" if bool(entry.get("arrival", false)) else ("Extra" if state == "bonus" else " "), 11, Color(Palette.WOOD_INK, 0.8))
+	var label_text := " "
+	if bool(entry.get("arrival", false)):
+		label_text = "Chegada"
+	elif state == "bonus":
+		label_text = "Extra"
+	elif state == "paw" and _is_lesson(int(entry.get("day", 0))):
+		label_text = "Aula"
+	elif is_today:
+		label_text = "Hoje"
+	var caption := StepCardUi.wood(label_text, 12, Color(Palette.WOOD_INK, 0.85))
 	caption.name = "Caption"
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(caption)
 	return column
+
+
+## Ícone do prato do carimbo: registra o prato do motor antes de pedir a imagem; sem imagem, a papinha (nunca casa vazia).
+static func _stamp_texture(item: String) -> Texture2D:
+	if item != "":
+		Database.ensure_dish(item)
+	var texture := Database.item_icon(item) if item != "" else null
+	if texture == null:
+		texture = Database.item_icon("puppy_mash")
+	return texture
+
+
+## O dia ganhou a patinha pela aula da comida (a refeição do dia foi a da lição)?
+static func _is_lesson(day: int) -> bool:
+	var record: Dictionary = GameState.week.day_record(day)
+	for period: String in Database.meals.periods:
+		var entry: Dictionary = record.get(period, {})
+		if bool(entry.get("on_time", false)) and (bool(entry.get("lesson", false)) or str(entry.get("item", "")) == "lesson"):
+			return true
+	return false
 
 
 ## Contorno tracejado do espaço vazio (o StyleBoxFlat não tem tracejado).

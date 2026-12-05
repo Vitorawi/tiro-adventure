@@ -185,7 +185,7 @@ func _screen() -> void:
 	root.add_child(closed)
 	await _frames()
 	check(_find(closed, "NotebookTab_buy") != null and _find(closed, "NotebookTab_sell") != null, "8: dia 1 tem as duas abas")
-	check(_find(closed, "SellFrame") != null, "8: a venda continua igual")
+	check((closed.name == &"SellBoard" or _find(closed, "SellBoard") != null), "8: a venda continua igual")
 	closed.queue_free()
 	await _frames()
 	_p().claimed_quests["bloblo_meet"] = true

@@ -32,6 +32,10 @@ func shot(shot_name: String, wait: float = 0.8) -> void:
 	DirAccess.make_dir_recursive_absolute(path)
 	var image := root.get_texture().get_image()
 	image.save_png(path + "wood_%dx%d_%s.png" % [image.get_width(), image.get_height(), shot_name])
+	var purchase := main.find_child("PurchaseCard", true, false) as Control
+	if purchase != null:
+		_audit_purchase(shot_name, purchase)
+		return
 	var sheet := main.get_node("Sheet") as Control
 	var panel := sheet.get_node("%Panel") as Control
 	var rect := panel.get_global_rect()
@@ -44,6 +48,16 @@ func shot(shot_name: String, wait: float = 0.8) -> void:
 		var control := button as Control
 		if control.is_visible_in_tree() and control.get_global_rect().size.y > 0.0 and (control.size.y < 43.5 or control.size.x < 43.5):
 			_check(false, "alvo %s menor que 44 px (%s)" % [button.name, control.size])
+
+
+## Compra na `PurchaseCard` (janela v2): dentro da faixa entre o HUD e as abas, alvos de 44, texto >= 12, um verde.
+func _audit_purchase(shot_name: String, card: Control) -> void:
+	var frame := card.get("frame") as Control
+	var tab := main.find_child("TabBarArt", true, false) as Control
+	var tab_top := tab.get_global_rect().position.y if tab != null and tab.is_visible_in_tree() else -1.0
+	print("[%s] janela %s (tela %s)" % [shot_name, frame.get_global_rect(), root.get_visible_rect().size])
+	for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, frame, shot_name, tab_top):
+		_check(false, message)
 
 
 func _hide_modals() -> void:
@@ -136,30 +150,39 @@ func _run() -> void:
 	await shot("d_conversa_pronta")
 	await _close_sheet()
 
-	# Compra: comprável, com materiais e ganho de espaço, bloqueada e adquirida.
+	# Compra (janela v2): bloqueada, disponível com materiais e ganho de espaço, sem materiais, sem moedas e adquirida.
+	var events: Node = root.get_node("Events")
 	await _fresh()
-	root.get_node("Events").emit_signal("sheet_requested", "Desbloquear Bosque", progression_ui.call("purchase", "forest_open"))
+	events.emit_signal("sheet_requested", "Armazém", progression_ui.call("purchase", "warehouse"))
 	await shot("e_compra_bloqueada")
-	await _close_sheet()
-	_claim_until("main_5_cooking")
-	state.set("coins", 500)
-	await create_timer(0.3).timeout
-	root.get_node("Events").emit_signal("sheet_requested", "Desbloquear Bosque", progression_ui.call("purchase", "forest_open"))
-	await shot("f_compra_disponivel")
-	await _close_sheet()
-	state.set("coins", 5)
-	await create_timer(0.3).timeout
-	root.get_node("Events").emit_signal("sheet_requested", "Desbloquear Bosque", progression_ui.call("purchase", "forest_open"))
-	await shot("g_compra_sem_moedas")
-	await _close_sheet()
-	state.set("coins", 500)
-	root.get_node("Events").emit_signal("sheet_requested", "Silo", progression_ui.call("purchase", "silo_2"))
-	await shot("h_compra_ampliacao")
 	await _close_sheet()
 	state.call("dev_unlock_everything")
 	await create_timer(1.0).timeout
 	_hide_modals()
-	root.get_node("Events").emit_signal("sheet_requested", "Desbloquear Bosque", progression_ui.call("purchase", "forest_open"))
+	var owned: Dictionary = state.get("progress").owned
+	owned.erase("warehouse_2")
+	state.set("coins", 500)
+	var inventory: Object = state.get("inventory")
+	inventory.call("add", "plank", 2)
+	inventory.call("add", "bolt", 1)
+	await create_timer(0.3).timeout
+	events.emit_signal("sheet_requested", "Armazém", progression_ui.call("purchase", "warehouse_2"))
+	await shot("f_compra_disponivel")
+	await _close_sheet()
+	inventory.call("remove", "bolt", int(inventory.call("count", "bolt")))
+	await create_timer(0.3).timeout
+	events.emit_signal("sheet_requested", "Armazém", progression_ui.call("purchase", "warehouse_2"))
+	await shot("g_compra_sem_materiais")
+	await _close_sheet()
+	inventory.call("add", "bolt", 1)
+	state.set("coins", 5)
+	await create_timer(0.3).timeout
+	events.emit_signal("sheet_requested", "Armazém", progression_ui.call("purchase", "warehouse_2"))
+	await shot("h_compra_sem_moedas")
+	await _close_sheet()
+	owned["warehouse_2"] = true
+	await create_timer(0.3).timeout
+	events.emit_signal("sheet_requested", "Armazém", progression_ui.call("purchase", "warehouse_2"))
 	await shot("i_compra_adquirida")
 	await _close_sheet()
 

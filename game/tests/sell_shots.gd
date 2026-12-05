@@ -26,6 +26,21 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _hide_modals() -> void:
+	if state != null:
+		state.call("finish_fishing_tutorial")
+	var guide := main.find_child("WeekTutorial", true, false) if main != null else null
+	if guide != null and guide.get_parent() is CanvasLayer:
+		(guide.get_parent() as CanvasLayer).hide()
+	for tutorial_name: String in ["AnglerTutorial", "AlbumTutorial"]:
+		var extra_tutorial := main.find_child(tutorial_name, true, false) if main != null else null
+		if extra_tutorial is CanvasItem:
+			(extra_tutorial as CanvasItem).hide()
+			extra_tutorial.queue_free()
+	# As lições da primeira semana ficam como feitas: o véu e a mãozinha não entram na captura.
+	var week: Variant = state.get("week") if state != null else null
+	if week != null:
+		for row: Dictionary in root.get_node("Database").get("week_tutorials"):
+			week.tutorial[str(row.id)] = {"done": true}
 	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
@@ -78,7 +93,7 @@ func _open(world: String, shot_name: String, presses: int = 0, wait: float = 0.9
 	root.get_node("Events").sheet_requested.emit(str(who.title), (load("res://scripts/ui/market_ui.gd") as Script).call("sell", world))
 	await create_timer(wait).timeout
 	for i in presses:
-		var plus := sheet.find_child("Plus", true, false) as Button
+		var plus := root.find_child("Plus", true, false) as Button
 		if plus:
 			plus.pressed.emit()
 			await create_timer(0.25).timeout
@@ -97,117 +112,9 @@ func _near(a: float, b: float, tolerance: float) -> bool:
 
 
 func _measure(label: String, npc_id: String) -> void:
-	var screen := root.get_visible_rect().size
-	var frame := sheet.find_child("SellFrame", true, false) as Control
-	if frame == null:
-		_check(false, "[%s] sem SellFrame" % label)
-		return
-	var frame_rect := frame.get_global_rect()
-	_check(frame_rect.position.x >= 0.0 and frame_rect.end.x <= screen.x, "[%s] moldura fora da tela %s" % [label, frame_rect])
-	_check(_near(frame_rect.get_center().x, screen.x / 2.0, 1.0), "[%s] moldura não centralizada (%.1f x %.1f)" % [label, frame_rect.get_center().x, screen.x / 2.0])
-	var grid := sheet.find_child("SellGrid", true, false) as GridContainer
-	var info := "[%s] tela %dx%d moldura %s" % [label, screen.x, screen.y, frame_rect]
-	if grid != null:
-		var scroll := sheet.find_child("SellScroll", true, false) as Control
-		var cards: Array[Control] = []
-		for child in grid.get_children():
-			cards.append(child as Control)
-		var xs := {}
-		var height := 0.0
-		for card in cards:
-			var key := int(roundf(card.global_position.x))
-			if not xs.has(key):
-				xs[key] = card.size.x
-			_check(_near(card.size.x, cards[0].size.x, 1.0), "[%s] cartão de largura diferente %s" % [label, card.name])
-			_check(_near(card.size.y, cards[0].size.y, 1.0), "[%s] cartão de altura diferente %s" % [label, card.name])
-			height = card.size.y
-		_check(xs.size() <= 2, "[%s] mais de duas colunas: %s" % [label, xs.keys()])
-		var scroll_rect := scroll.get_global_rect()
-		var gap_left := grid.global_position.x - scroll_rect.position.x
-		var gap_right := scroll_rect.end.x - (grid.global_position.x + grid.size.x)
-		_check(_near(gap_left, gap_right, 1.0), "[%s] folga esquerda %.1f != direita %.1f" % [label, gap_left, gap_right])
-		var wood_left := grid.global_position.x - frame_rect.position.x
-		var wood_right := frame_rect.end.x - (grid.global_position.x + grid.size.x)
-		if not (sheet.find_child("ScrollGutter", true, false) as Control).visible:
-			var cream_left := wood_left - 28.0
-			var cream_right := wood_right - 26.0
-			_check(_near(cream_left, cream_right, 1.0), "[%s] folga até o creme: esquerda %.1f != direita %.1f" % [label, cream_left, cream_right])
-		info += " cartões %d colunas %s altura %.0f folga grade %.1f/%.1f madeira->grade %.1f grade->madeira %.1f" % [cards.size(), xs.values(), height, gap_left, gap_right, wood_left, wood_right]
-		# Só os cartões visíveis na rolagem entram nas medidas de texto.
-		for card in cards:
-			var rect := card.get_global_rect()
-			if not scroll_rect.intersects(rect.grow(-4.0)):
-				continue
-			if rect.position.y < scroll_rect.position.y - 1.0 or rect.end.y > scroll_rect.end.y + 1.0:
-				continue
-			for node_name: String in ["Caption", "Price", "Have", "Coin"]:
-				var node := card.find_child(node_name, true, false) as Control
-				if node == null:
-					continue
-				var node_rect := node.get_global_rect()
-				var needed := node_rect.size
-				if node is Label:
-					var text_label := node as Label
-					var font := text_label.get_theme_font("font")
-					var size := text_label.get_theme_font_size("font_size")
-					if node_name == "Caption":
-						_check(text_label.get_line_count() <= 2, "[%s] nome com mais de 2 linhas em %s" % [label, card.name])
-						_check(not text_label.get_visible_line_count() < text_label.get_line_count(), "[%s] nome cortado em %s: %s" % [label, card.name, text_label.text])
-						_check(node_rect.end.x <= rect.end.x - 3.0, "[%s] nome passa da borda em %s" % [label, card.name])
-					else:
-						needed.x = font.get_string_size(text_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-						_check(node_rect.position.x + needed.x <= rect.end.x - 3.0, "[%s] %s passa da borda em %s (%.1f > %.1f)" % [label, node_name, card.name, node_rect.position.x + needed.x, rect.end.x - 3.0])
-				_check(node_rect.end.x <= rect.end.x - 2.0 and node_rect.position.x >= rect.position.x + 2.0, "[%s] %s fora do cartão %s" % [label, node_name, card.name])
-				_check(node_rect.end.y <= rect.end.y - 2.0 and node_rect.position.y >= rect.position.y + 2.0, "[%s] %s fora (vertical) do cartão %s" % [label, node_name, card.name])
-			var slot := card.find_child("Picture", true, false) as Control
-			if slot:
-				_check(_near(slot.get_global_rect().get_center().y, rect.get_center().y, 2.0), "[%s] ícone fora do centro vertical em %s" % [label, card.name])
-	print(info)
-	for node_name: String in ["CloseButton", "Minus", "Plus", "QuantityMax", "SellSelected"]:
-		var button := sheet.find_child(node_name, true, false) as Control
-		if button and button.is_visible_in_tree():
-			var size := button.get_global_rect().size
-			_check(size.x >= 43.5 and size.y >= 43.5, "[%s] %s menor que 44: %s" % [label, node_name, size])
-	for child in (grid.get_children() if grid else []):
-		_check((child as Control).size.y >= 43.5 and (child as Control).size.x >= 43.5, "[%s] cartão menor que 44" % label)
-	var board := sheet.find_child("SellPanel", true, false) as Control
-	if board:
-		var board_rect := board.get_global_rect()
-		_check(_near(board_rect.get_center().x, frame_rect.get_center().x, 1.0), "[%s] tábua não centralizada %.1f x %.1f" % [label, board_rect.get_center().x, frame_rect.get_center().x])
-		_check(_near(board_rect.get_center().x, screen.x / 2.0, 1.0), "[%s] tábua fora do centro da tela" % label)
-		_check(board_rect.end.y <= screen.y + 0.5, "[%s] tábua passa do fim da tela" % label)
-		# Título no alto; retrato e controles centralizados entre si na faixa de baixo.
-		var controls := board.find_child("SellControls", true, false) as Control
-		var face := board.find_child("SellerPortrait", true, false) as Control
-		if controls and face:
-			_check(_near(face.get_global_rect().get_center().y, controls.get_global_rect().get_center().y, 1.0), "[%s] retrato fora do centro dos controles (%.1f x %.1f)" % [label, face.get_global_rect().get_center().y, controls.get_global_rect().get_center().y])
-		var title := board.find_child("SellSummary", true, false) as Control
-		if title:
-			_check(_near(title.get_global_rect().get_center().x, board_rect.get_center().x, 1.0), "[%s] título da tábua fora do centro" % label)
-		# Linhas de controles alinhadas nas duas pontas.
-		var minus := board.find_child("Minus", true, false) as Control
-		var pill_left := board.find_child("SellTotal", true, false) as Control
-		var max_button := board.find_child("QuantityMax", true, false) as Control
-		var sell_button := board.find_child("SellSelected", true, false) as Control
-		if minus and pill_left and max_button and sell_button:
-			_check(_near(minus.get_global_rect().position.x, pill_left.get_global_rect().position.x, 1.0), "[%s] − e total não alinham à esquerda" % label)
-			_check(_near(max_button.get_global_rect().end.x, sell_button.get_global_rect().end.x, 1.0), "[%s] Máx e Vender não alinham à direita" % label)
-		_check(board.find_child("SellerPortrait", true, false) != null or npc_missing(npc_id), "[%s] sem retrato do vendedor %s" % [label, npc_id])
-		var total := board.find_child("SellTotalValue", true, false) as Label
-		var pill := board.find_child("SellTotal", true, false) as Control
-		if total and pill:
-			var font := total.get_theme_font("font")
-			var width := font.get_string_size(total.text, HORIZONTAL_ALIGNMENT_LEFT, -1, total.get_theme_font_size("font_size")).x
-			_check(width <= total.get_global_rect().size.x + 0.5, "[%s] total passa da caixinha (%.1f > %.1f)" % [label, width, total.get_global_rect().size.x])
-		var summary := board.find_child("SellSummary", true, false) as Label
-		if summary:
-			_check(summary.get_global_rect().end.x <= board_rect.end.x - 6.0, "[%s] resumo passa da tábua" % label)
-		for pair: Array in [["Minus", "Plus"], ["QuantityMax", "SellSelected"]]:
-			var a := board.find_child(pair[0], true, false) as Control
-			var b := board.find_child(pair[1], true, false) as Control
-			if a and b:
-				_check(_near(a.get_global_rect().get_center().y, b.get_global_rect().get_center().y, 2.0) or pair[0] == "QuantityMax", "[%s] %s e %s desalinhados" % [label, pair[0], pair[1]])
-		print("  tábua %s retrato %s" % [board_rect, npc_id])
+	for fail: String in (load("res://tests/helpers/shop_v2_measure.gd") as Script).call("measure", root, label, "SellBoard"):
+		failures += 1
+		print("  FAIL: ", fail)
 
 
 func npc_missing(npc_id: String) -> bool:

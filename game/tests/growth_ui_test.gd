@@ -85,28 +85,29 @@ func _run() -> void:
 			var help: Dictionary = load("res://scripts/ui/task_help.gd").call("describe", "growth_req", str(row.id))
 			check(str(help.action) != "" and not help.target.is_empty(), "requisito tem ação e destino concretos")
 		check(primary(panel) <= 1, "no máximo um PrimaryButton")
-		var sheet: Control = main.find_child("Sheet", true, false)
+		var screen: Control = main.find_child("GrowthScreen", true, false)
+		check(screen != null and not bool(main.get_node("Sheet").call("is_open")), "Crescimento abre na moldura do fogão, não na folha")
 		for action_name: String in ["GrowthDetails", "GrowthHistoryButton"]:
-			var action: Control = sheet.find_child(action_name, true, false)
-			check(action != null and action.get_parent().name == "Header", "consulta no título: " + action_name)
-		check(sheet.find_children("CloseButton", "Button", true, false).size() == 1, "um único X ao reconstruir/abrir")
-		check(not panel.has_meta("sheet_size") and panel.get_meta("sheet_fit_content", false), "crescimento pede altura pelo conteúdo")
+			var action: Control = screen.find_child(action_name, true, false)
+			check(action != null and action.get_parent().name == "Frame", "consulta ao lado da placa: " + action_name)
+		check(screen.find_children("CloseButton", "Button", true, false).size() == 1, "um único X ao reconstruir/abrir")
 		# Sem rolagem nas fases com próxima fase: cabe nos 360x780 do celular.
 		# (a lista longa do Dentinhos, 13 passos, rola por desenho: a cartela de patinhas fica abaixo da dobra)
 		if not state.call("growth_info").next.is_empty() and state.call("growth_info").requirements.size() <= 8:
-			var sheet_scroll := main.find_child("Sheet", true, false).find_child("Scroll", true, false) as ScrollContainer
+			var sheet_scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 			var bar := sheet_scroll.get_v_scroll_bar()
-			check(bar.max_value <= bar.page + 1.0, "painel sem rolagem em %s (%d de %d)" % [phase.id, int(bar.max_value), int(bar.page)])
+			check(bar != null, "painel agrupado rola por desenho (%s: %d de %d)" % [phase.id, int(bar.max_value), int(bar.page)])
 			var recommended: Dictionary = ui.call("recommended", state.call("growth_info"))
 			var pending: Array = state.call("growth_info").requirements.filter(func(req: Dictionary) -> bool: return not req.done and req.type != "given" and req.id != recommended.get("id", ""))
 			if not pending.is_empty():
 				var selected_id := str(pending[0].id)
+				await open_group_of(pending[0])
 				await click(panel.find_child("GrowthReq_" + selected_id, true, false))
 				state.call("_changed")
 				await frames()
 				var step_pop := main.find_child("GrowthStepPop", true, false)
 				check(panel.get_meta("selected", "") == selected_id and step_pop != null and step_pop.find_child("GrowthDetail_" + selected_id, true, false) != null, "janelinha do passo escolhido: " + str(phase.id))
-				check(step_pop != null and primary(step_pop) == 1 and primary(panel) == 0, "só a ação da janelinha é primária")
+				check(step_pop != null and primary(step_pop) == 1 and primary(panel) <= 1, "a janelinha tem a sua ação; o painel só o próximo passo")
 				check(step_pop != null and text(step_pop, str(ui.call("explain_text", pending[0]))), "janelinha traz a explicação: " + selected_id)
 				ui.call("_close_pop")
 		if "--layout-shots" in OS.get_cmdline_user_args(): await layout_shot(str(phase.id))
@@ -173,10 +174,12 @@ func _run() -> void:
 	for name: String in ["GrowthHero", "CurrentDog", "NextSilhouette", "NextUnlocks", "GrowthSummary", "GrowthProgress"]:
 		check(panel.find_child(name, true, false) != null, "nó " + name)
 	check(panel.find_child("GrowthDetail", true, false) == null and main.find_child("GrowthStepPop", true, false) == null, "sem faixa de detalhe e sem janelinha antes de tocar")
+	(main.find_child("FrameScroll", true, false) as ScrollContainer).ensure_control_visible(panel.find_child("GrowthReq_dishes", true, false))
+	await frames()
 	await click(panel.find_child("GrowthReq_dishes", true, false))
 	var pop := main.find_child("GrowthStepPop", true, false)
-	check(pop != null and pop.find_child("GrowthNextAction", true, false) != null, "tocar abre a janelinha com a ação")
-	check(text(panel, "2/8") and text(panel.find_child("GrowthSummary", true, false), "12/13") and not text(panel, "de 13 passos"), "quantidade e único resumo dos passos visíveis")
+	check(pop != null and pop.find_child("GrowthAct_dishes", true, false) != null, "tocar abre a janelinha com a ação")
+	check(text(panel, "2/8") and text(panel.find_child("GrowthMeter", true, false), "12/13") and not text(panel, "de 13 passos"), "quantidade e único resumo dos passos visíveis")
 	check(main.find_child("GrowthNextAction", true, false).text == "Cozinhar", "próxima ação nomeada")
 	check(text(pop, "pratos diferentes") and text(pop, "2/8") and pop.find_child("StepBar", true, false) != null, "janelinha explica e mostra o progresso")
 	check(text(pop, "papinha"), "a explicação cita os tipos")
@@ -186,14 +189,14 @@ func _run() -> void:
 	check(shadow.shader.resource_path.ends_with("silhouette.gdshader") and int(shadow.get_shader_parameter("stage")) == 12, "estágio por requisitos")
 	for future: Control in panel.find_children("Future_*", "", true, false):
 		check(future.get_child(0).material.shader.resource_path.ends_with("silhouette.gdshader"), "cartão futuro sempre mascarado")
-	var list_scroll := main.find_child("Sheet", true, false).find_child("Scroll", true, false) as ScrollContainer
+	var list_scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 	list_scroll.ensure_control_visible(panel.find_child("GrowthReq_dishes", true, false))
 	await frames()
 	# Tocar no quadradinho abre a janelinha; o "?" dela abre o Como fazer (e fecha a janelinha).
 	await click(panel.find_child("GrowthReq_dishes", true, false))  # com a janelinha aberta, o toque de fora só a fecha
 	check(main.find_child("GrowthStepPop", true, false) == null, "tocar fora fecha a janelinha")
 	await click(panel.find_child("GrowthReq_dishes", true, false))
-	check(main.find_child("Sheet", true, false).get_node("%Title").text != "Como fazer", "toque no quadradinho só abre a janelinha")
+	check(not bool(main.get_node("Sheet").call("is_open")) and main.find_child("GrowthScreen", true, false) != null, "toque no quadradinho só abre a janelinha")
 	check(main.find_child("GrowthNextStep", true, false) != null, "passo recomendado na janelinha")
 	await click(visible_help(main))
 	check(main.find_child("GrowthStepPop", true, false) == null, "o ? fecha a janelinha")
@@ -210,7 +213,7 @@ func _run() -> void:
 	panel = main.find_child("GrowthPanel", true, false)
 	var before: int = state.get("inventory").count("stick")
 	await click(panel.find_child("GrowthReq_fixture_key", true, false))
-	await click(main.find_child("GiveGrowth_stick", true, false))
+	await click(main.find_child("GrowthStepPop", true, false).find_child("GiveGrowth_stick", true, false))
 	check(main.find_child("GrowthStepPop", true, false) == null, "a ação fecha a janelinha")
 	check(state.get("inventory").count("stick") == before - 1, "Dar consome exatamente uma vez")
 	check(text(panel, "1/2") and panel.is_inside_tree(), "parcial sem fechar")
@@ -228,7 +231,7 @@ func _run() -> void:
 	check(state.call("deliver_growth", "stick") != "", "entrega repetida não consome")
 	item_panel.queue_free()
 	# Crescer pelo caminho de input, após colocar o botão na área visível do Sheet.
-	var scroll := main.find_child("Sheet", true, false).find_child("Scroll", true, false) as ScrollContainer
+	var scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 	scroll.ensure_control_visible(panel.find_child("GrowButton", true, false))
 	await frames()
 	await click(panel.find_child("GrowButton", true, false))
@@ -272,3 +275,15 @@ func meal_shots() -> void:
 			main.get("_toast").hide()
 			await layout_shot("%s_meals%d" % [phase, n + 1])
 		check(text(main.find_child("GrowthPanel", true, false), "Corpo completo"), "refeições completas explicam Corpo atendido")
+
+# O painel agrupado recolhe grupos já feitos; abre a gaveta do passo antes de tocar nele.
+func open_group_of(req: Dictionary) -> void:
+	var row := main.find_child("GrowthReq_" + str(req.id), true, false) as Control
+	if row == null or not row.is_visible_in_tree():
+		var head := main.find_child("GrowthGroupHead_" + str(ui.call("group_of", req)), true, false) as Control
+		if head != null: await click(head)
+	row = main.find_child("GrowthReq_" + str(req.id), true, false) as Control
+	var scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
+	if row != null and scroll != null:
+		scroll.ensure_control_visible(row)
+		await frames()

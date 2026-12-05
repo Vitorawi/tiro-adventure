@@ -515,6 +515,17 @@ func _story_hero(id: String) -> Control:
 	return hero
 
 
+## A missão tem algum chip de prêmio para mostrar (mesma conta de `_story_rewards`)?
+func _has_prize_chips(id: String) -> bool:
+	var gains: Dictionary = Database.quests[id].get("rewards", {})
+	if int(gains.get("coins", 0)) > 0 or not gains.get("items", {}).is_empty():
+		return true
+	for collection: String in gains.get("collections", []):
+		if not GameState.progress.collection.has(collection):
+			return true
+	return false
+
+
 ## Linha de ações do cartão da tarefa: prêmios (chips bege com ícone + "+N") à esquerda e UM botão à direita —
 ## Pegar (ou Resgatado/Liberar espaço) quando a missão está pronta ou paga; senão Ir, que vai ao primeiro passo pendente.
 func _story_rewards(host: Control, id: String) -> void:
@@ -615,6 +626,7 @@ func _story_steps(card: VBoxContainer, id: String) -> void:
 	if not order.is_empty(): first_open = order[0]
 	order.append_array(finished)
 	var last_body: VBoxContainer = null
+	var open_body: VBoxContainer = null
 	for i: int in order:
 		var goal: Dictionary = quest.goals[i]
 		var target := int(goal.get("target", 1))
@@ -626,6 +638,8 @@ func _story_steps(card: VBoxContainer, id: String) -> void:
 		var lines := UiKit.vbox(6)
 		MissionUi.body(step).add_child(lines)
 		last_body = lines
+		if i == first_open:
+			open_body = lines
 		var top := UiKit.hbox(10)
 		lines.add_child(top)
 		if str(goal.get("type", "")) == "growth":
@@ -672,6 +686,10 @@ func _story_steps(card: VBoxContainer, id: String) -> void:
 		card.add_child(step)
 	if order.size() == 1 and last_body != null:
 		_story_rewards(last_body, id)
+	elif not _has_prize_chips(id) and last_body != null:
+		# Sem prêmio para mostrar, um cartão só com o botão parecia vazio: o Ir (ou Pegar) vai no cartão do
+		# primeiro passo pendente (ou no último, com tudo feito).
+		_story_rewards(open_body if open_body != null else last_body, id)
 	else:
 		var actions := MissionUi.card("card", Vector4i(12, 10, 12, 10), "StoryActions")
 		card.add_child(actions)

@@ -423,7 +423,7 @@ func _screen() -> void:
 	if card != null:
 		check(not bool(card.get_meta("locked")), "9: pacote liberado")
 		check(_find(card, "Pack") == null, "9: vara não mostra ×N")
-		check(_find(card, "Icon") != null and (_find(card, "Icon") as TextureRect).texture != null, "9: ícone da vara")
+		check(_find(card, "Picture") != null and (_find(card, "Picture") as TextureRect).texture != null, "9: ícone da vara")
 	var buy := _find(live, "Locked_BuyItem")
 	check(buy != null, "9: sem moedas/fibras o botão é bloqueado: " + str(state.call("buy_shop_item_error", "reel_rod_pack")))
 	live.queue_free()

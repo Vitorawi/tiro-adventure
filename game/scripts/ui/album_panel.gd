@@ -57,6 +57,7 @@ static func open(spec: String = "") -> AlbumPanel:
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
 	NotebookPanel.close_current(true)
+	FramePanel.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()
 	var panel := AlbumPanel.new()

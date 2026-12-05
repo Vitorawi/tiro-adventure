@@ -101,7 +101,7 @@ func _try_start() -> void:
 
 ## Só começa a aula com a tela livre: sem folha, sem painel do fogão e sem avisos ou cartões na fila.
 func _calm() -> bool:
-	return not bool(main.get_node("Sheet").call("is_open")) and CookPanel.current() == null and not bool(main.call("notice_blocked"))
+	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and CookPanel.current() == null and not bool(main.call("notice_blocked"))
 
 
 func _growth_due() -> bool:
@@ -177,7 +177,7 @@ func _tick_food() -> void:
 ## O painel Crescer rola ate a cartela de patinhas (com 13 passos ela fica abaixo da dobra).
 func _reveal_paw_card() -> void:
 	var card := main.find_child("PawCard", true, false) as Control
-	var scroll := main.get_node("Sheet").find_child("Scroll", true, false) as ScrollContainer
+	var scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 	if card != null and scroll != null and card.is_visible_in_tree():
 		scroll.ensure_control_visible(card)
 

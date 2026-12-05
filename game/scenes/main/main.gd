@@ -490,8 +490,11 @@ func show_screen(id: StringName) -> void:
 	var minigame := CookTogether.current()
 	if minigame != null:
 		minigame.cancel()
+	if is_instance_valid(YardPlay.current) and YardPlay.current.kind == "ball":
+		YardPlay.current.cancel()  # a Bolinha fica abaixo das abas: tocar numa aba sai sem gastar nada
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
+	FramePanel.close_current(true)
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"
@@ -653,6 +656,7 @@ func _open_photo(id: String) -> void:
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
 	NotebookPanel.close_current(true)
+	FramePanel.close_current(true)
 	var sheet := get_node_or_null("Sheet")
 	if sheet != null and sheet.call("is_open"): sheet.call("close")
 	if GameState.photo_sealed(id) > 0: CardReveal.open(id, {"host": self})

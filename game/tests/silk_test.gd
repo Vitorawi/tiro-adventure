@@ -88,7 +88,7 @@ func _run() -> void:
 	await process_frame
 	check(panel.find_child("SilkButton", true, false) != null and panel.find_child("GrowButton", true, false) == null, "botão Mais brilho!")
 	check(panel.find_child("SilkSilhouette", true, false) != null and panel.find_child("SilkReq_shampoo", true, false) != null, "silhueta e requisitos")
-	check(panel.find_child("SilkRequirements", true, false).columns == 3, "seda na mesma grade de três colunas")
+	check(panel.find_child("SilkRequirements", true, false) != null, "seda como lista de passos (o painel agora é agrupado em linhas, não grade de 3 colunas)")
 	var preview: Control = panel.find_child("SilkSilhouette", true, false)
 	var preview_material: ShaderMaterial = preview.get_child(0).material
 	check(preview_material.shader.resource_path.ends_with("tiro_coat.gdshader") and is_equal_approx(float(preview_material.get_shader_parameter("sheen")), float(state.silk_info().next.sheen)), "prévia usa o brilho do próximo nível")

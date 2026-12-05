@@ -529,8 +529,21 @@
         {
           "target": "BuildUpgrade",
           "say": "Agora toque em Comprar."
+        },
+        {
+          "target": "@buy_fridge",
+          "say": "A geladeira fica aqui, no +. Faltam moedas: venda colheitas na banca da vovó e volte para comprar.",
+          "when": "no_coins",
+          "veil": false
+        },
+        {
+          "target": "LockHint",
+          "say": "Ainda faltam moedas. Feche, venda colheitas na banca da vovó e volte aqui depois.",
+          "when": "no_coins",
+          "veil": false
         }
       ],
+      "upgrade": "fridge",
       "done": "owned:fridge",
       "quest": "week_fridge",
       "resume": {
@@ -706,6 +719,26 @@
       }
     },
     {
+      "id": "dig",
+      "day": 2,
+      "title": "O faro do Tiro",
+      "format": "hand",
+      "text": "Quando o Tiro fareja, aparece um montinho brilhando no chão. Toque nele e o Tiro cava. O que ele acha fica guardado no Caderninho, em Coleção, Achados.",
+      "steps": [
+        {
+          "target": "@dig",
+          "say": "O Tiro farejou alguma coisa! Toque no montinho para ele cavar.",
+          "veil": false
+        }
+      ],
+      "done": "find",
+      "quest": "bloblo_dig",
+      "resume": {
+        "world": "farm",
+        "place": "plots"
+      }
+    },
+    {
       "id": "fish",
       "day": 6,
       "title": "Pesca",
@@ -828,11 +861,12 @@
       "day": 10,
       "title": "Show de truques",
       "format": "hand",
-      "text": "Veja a sequência e mostre os gestos na ordem pedida pelo Tiro.",
+      "text": "Escolha quantos truques o Tiro vai mostrar. No palco, faça cada gesto na ordem, seguindo o tracejado e a dica embaixo.",
       "steps": [
         {
-          "target": "@show",
-          "say": "Mostre cada gesto na ordem do show."
+          "target": "ShowLength_3",
+          "say": "Escolha quantos truques o Tiro vai mostrar. No palco, siga o tracejado e a dica embaixo de cada truque.",
+          "veil": false
         }
       ],
       "done": "trick_show",

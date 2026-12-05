@@ -32,7 +32,7 @@ func show_result(result: Dictionary) -> void:
 		return
 	if festive:
 		_card = ModalCard.open(self, {"title": title, "ribbon": Palette.HONEY,
-			"scroll_name": "WalkResultScroll", "separation": 10, "confetti": true, "haptic": "big"})
+			"scroll_name": "WalkResultScroll", "separation": 4, "confetti": true, "haptic": "big", "fixed_body": true})
 		_panel = _card.panel
 		_box = _card.box
 	else:
@@ -67,16 +67,17 @@ func show_result(result: Dictionary) -> void:
 		var cell := PanelContainer.new()
 		cell.name = "Found_" + id
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cell_style := UiKit.surface(Palette.WOOD_INSET if _card else Palette.HONEY_SOFT, 16)
 		if _card:
-			cell_style.set_border_width_all(2)
-			cell_style.border_color = Color("c9935f")
-		cell_style.set_content_margin_all(8)
-		cell.add_theme_stylebox_override("panel", cell_style)
+			cell.add_theme_stylebox_override("panel", FrameCard.card_style(false, 8.0, 8.0))  # cartão `cv_card` (v2)
+		else:
+			var cell_style := UiKit.surface(Palette.HONEY_SOFT, 16)
+			cell_style.set_content_margin_all(8)
+			cell.add_theme_stylebox_override("panel", cell_style)
 		var column := UiKit.vbox(2)
 		var found_texture := Database.item_icon(id)
 		var pixel := _card != null and found_texture != null and found_texture.get_width() <= 32
-		var item_icon := UiKit.icon(found_texture, 64 if pixel and found_texture.get_width() == 32 else 48)
+		var roomy := rare == "" and legendary == ""  # com a festa do raro a janela é alta: achados em 1x (pixel nítido)
+		var item_icon := UiKit.icon(found_texture, (64 if roomy else 32) if pixel and found_texture.get_width() == 32 else (48 if roomy else 36))
 		if _card:
 			item_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		column.add_child(_center(item_icon))
@@ -100,11 +101,32 @@ func show_result(result: Dictionary) -> void:
 		var duplicate_name := str(Database.collections.get(str(result.get("rare_item", "")), {}).get("name", "apetrecho"))
 		var consolation := _text("Você já tem o %s!" % duplicate_name, &"SmallLabel")
 		consolation.name = "Consolation"
-	if found.get_child_count() > 0:
-		_chips(found)
+	if _card:
+		# Cartão grande: achados e ganhos formam UM bloco que rola se faltar altura; os botões ficam sempre à vista.
+		var bundle := UiKit.vbox(8)
+		bundle.name = "ResultBundle"
+		if found.get_child_count() > 0:
+			(found as FlowContainer).alignment = FlowContainer.ALIGNMENT_CENTER
+			bundle.add_child(found)
+		else:
+			found.queue_free()
+		if chips.get_child_count() > 0:
+			(chips as FlowContainer).alignment = FlowContainer.ALIGNMENT_CENTER
+			for chip: Node in chips.get_children():
+				ModalCard.wood_skin_chip(chip as Control)
+			bundle.add_child(chips)
+		else:
+			chips.queue_free()
+		if bundle.get_child_count() > 0:
+			_card.add_scroll_area(bundle)
+		else:
+			bundle.free()
 	else:
-		found.queue_free()
-	_chips(chips)
+		if found.get_child_count() > 0:
+			_chips(found)
+		else:
+			found.queue_free()
+		_chips(chips)
 	var clothes: Array = result.get("collections", [])
 	if rare != "" and not rare in clothes:
 		clothes = clothes.duplicate()
@@ -117,9 +139,11 @@ func show_result(result: Dictionary) -> void:
 			else:
 				hide()
 		var dress_text := "Vestir agora · " + Database.item_name(id)
-		var dress: Button = WelcomeSheet._button(dress_text, false, float(ModalCard.INNER), "Equip_" + id, dress_action) if _card else UiKit.soft(dress_text, dress_action)
-		dress.name = "Equip_" + id
-		_put(UiKit.action_or_hint(dress, GameState.equip_error(id), TaskHelp.open.bind("item", id)))
+		var dress_error := GameState.equip_error(id)
+		if dress_error == "":
+			_put(FrameCard.button(dress_text, "yellow", ModalCard.inner(), "Equip_" + id, dress_action))
+		else:
+			_put(FrameCard.locked_button(dress_error, "Locked_Equip_" + id, TaskHelp.open.bind("item", id), ModalCard.inner()))
 	var left: Dictionary = GameState.walk_state.baggage_left() if not sewing else {}
 	if left.is_empty():
 		var close := _primary("Oba!", hide)
@@ -174,7 +198,7 @@ func _primary(text: String, on_pressed: Callable) -> Button:
 func _later(text: String, on_pressed: Callable) -> Button:
 	if _card:
 		return _card.add_ghost(text, on_pressed)
-	var soft := UiKit.soft(text, on_pressed)
+	var soft := FrameCard.button(text, "yellow", 96.0, "RewardSoft", on_pressed)
 	var row: Node = (_actions.primary as Button).get_parent()
 	row.add_child(soft)
 	row.move_child(soft, 0)
@@ -201,17 +225,17 @@ func _rare_banner(card: ModalCard, rare: String) -> void:
 	var data: Dictionary = Database.collections.get(rare, {})
 	var stage := Control.new()
 	stage.name = "RareStage"
-	stage.custom_minimum_size = Vector2(ModalCard.INNER, 96)
+	stage.custom_minimum_size = Vector2(ModalCard.inner(), 104)  # folga de 12 px em cima e embaixo: as pontas da estrela girando não tocam o texto
 	var star := UiKit.icon(UiKit.ui_icon(str(Database.walks.get("settings", {}).get("rare_star", "rare_star"))), 96)
 	star.name = "RareStar"
-	star.position = Vector2((ModalCard.INNER - 96) / 2.0, 0)
+	star.position = Vector2((ModalCard.inner() - 96) / 2.0, 4)
 	star.size = Vector2(96, 96)
 	star.pivot_offset = Vector2(48, 48)
 	star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stage.add_child(star)
 	var picture := UiKit.icon(UiKit.ui_icon(str(data.get("icon", ""))), 64)
 	picture.name = "RarePicture"
-	picture.position = Vector2((ModalCard.INNER - 64) / 2.0, 16)
+	picture.position = Vector2((ModalCard.inner() - 64) / 2.0, 20)
 	picture.size = Vector2(64, 64)
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stage.add_child(picture)

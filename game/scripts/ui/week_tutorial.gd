@@ -15,6 +15,9 @@ var _wait_tiro := 0.0
 const CARE_QUIET := 0.6
 var _care_quiet := 0.0
 var _skip: Button
+## Pausa entre o carinho que cumpre o primeiro desejo e o passo seguinte (balão de novo, com véu).
+const WISH_PAUSE_MS := 2200
+var _wish_ready_ms := -1
 var _accept: Button
 var _hint: PanelContainer
 var _label: Label
@@ -191,6 +194,10 @@ func _locate_wish() -> Dictionary:
 		GameState.week.tutorial["wish"] = data
 	var candidate := {}
 	if GameState.wish_error() == "":
+		if not card_open and step == 2 and active == "wish" and _wish_ready_ms < 0:
+			_wish_ready_ms = Time.get_ticks_msec()  # acabou de fazer o carinho: deixa o momento acontecer
+		if _wish_ready_ms >= 0 and Time.get_ticks_msec() - _wish_ready_ms < WISH_PAUSE_MS:
+			return {}
 		candidate = {"step": 4, "target": "WishTake"} if card_open else {"step": 3, "target": "WishBubble"}
 	elif card_open:
 		candidate = {"step": 1, "target": "WishCard"}
@@ -259,6 +266,16 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			continue
 		if target in ["@inv_slot", "@inv_picker", "@inv_cook"] and not GameState.week.tutorial.get("invent_type_chosen", false):
 			continue
+		if lesson.has("upgrade"):
+			# Compra de construção (geladeira): sem moedas, só os passos "no_coins" (mostram onde comprar e explicam,
+			# sem véu); com moedas, só os passos normais. Assim o guia não volta sempre ao "+" sem dizer o que falta.
+			var short := str(GameState.upgrade_error(str(lesson.upgrade))).begins_with("Faltam")
+			if (str(stages[i].get("when", "")) == "no_coins") != short:
+				continue
+			if target == "LockHint":
+				var house := main.find_child("World_house", true, false) as Control
+				if not (is_instance_valid(house) and house.is_visible_in_tree()):
+					continue
 		if lesson.id in ["coop", "market", "plots"] and (target == "BuyItem" or stages[i].has("when")):
 			var kit_id: String = {"coop": "week_coop", "market": "week_pumpkin_seed", "plots": "week_plot"}[lesson.id]
 			var kit := main.find_child("Buy_" + kit_id, true, false)
@@ -507,6 +524,13 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		if is_instance_valid(pet_screen) and pet_screen.is_visible_in_tree():
 			var head: Rect2 = pet_screen.call("head_rect")
 			return head.merge(pet_screen.call("back_rect"))
+	if id == "dig":
+		# Montinho do faro no Sítio (só com a tela livre).
+		if not behind and (_sheet_open() or _minigame() or _selector_open()):
+			return Rect2()
+		var field := main.find_child("World_farm", true, false) as RoomView
+		if is_instance_valid(field) and field.is_visible_in_tree():
+			return field.week_tutorial_rect("dig")
 	if id == "npc_bloblo":
 		if not behind and (_sheet_open() or _minigame()):
 			return Rect2()
@@ -686,7 +710,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open")
+	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null
 
 
 func _minigame() -> bool:

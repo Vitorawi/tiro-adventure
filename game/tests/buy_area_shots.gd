@@ -73,21 +73,22 @@ func _audit(host: Control, shot_name: String) -> void:
 				_fail("%s: NinePatch %s com escala torta" % [shot_name, patch.name])
 
 
+## A compra abre na `PurchaseCard` (janela v2 do tamanho do conteúdo, entre o HUD e as abas).
 func _audit_sheet(shot_name: String) -> void:
-	var sheet := main.get_node("Sheet") as Control
-	var panel := sheet.get_node("%Panel") as Control
-	var rect := panel.get_global_rect()
+	var card := main.find_child("PurchaseCard", true, false) as Control
+	_check(card != null, shot_name + ": sem PurchaseCard")
+	if card == null:
+		return
+	var frame := card.get("frame") as Control
+	var tab := main.find_child("TabBarArt", true, false) as Control
+	var tab_top := tab.get_global_rect().position.y if tab != null and tab.is_visible_in_tree() else -1.0
 	var screen := root.get_visible_rect().size
-	print("[%s] folha %s (tela %s)" % [shot_name, rect, screen])
-	_check(rect.position.x <= 0.5 and rect.end.x >= screen.x - 0.5, shot_name + ": folha não ocupa a largura")
-	_check(rect.end.y <= screen.y + 1.0, shot_name + ": folha passa da base")
-	_check(rect.position.y >= SHEET_TOP - 1.0, shot_name + ": folha sob o HUD (%s)" % rect.position.y)
-	var holder := sheet.get_node("%ContentHolder") as Control
-	var scroll := holder.get_parent() as Control
-	_check(holder.get_combined_minimum_size().x <= scroll.size.x + 1.0, shot_name + ": conteúdo mais largo que a folha")
-	_audit(panel, shot_name)
-	# Os textos de madeira usam a fonte da madeira e a cor marrom (nada de tema liso).
-	for label: Node in sheet.find_children("UpgradeName", "Label", true, false):
+	print("[%s] janela %s (tela %s)" % [shot_name, frame.get_global_rect(), screen])
+	for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, frame, shot_name, tab_top):
+		_fail(message)
+	_check(absf(frame.get_global_rect().get_center().x - screen.x / 2.0) <= 1.0, shot_name + ": janela descentralizada")
+	# Os textos usam a fonte da madeira.
+	for label: Node in card.find_children("UpgradeName", "Label", true, false):
 		_check((label as Label).get_theme_font("font") == load(FONT), shot_name + ": nome fora da fonte da madeira")
 
 
@@ -201,9 +202,8 @@ func _run() -> void:
 	var locked_index := next_plot
 	room.call("_on_plot_tapped", locked_index) if room.has_method("_on_plot_tapped") else null
 	await create_timer(0.6).timeout
-	var sheet := main.get_node("Sheet") as Control
-	if sheet.has_method("is_open") and sheet.call("is_open"):
-		_check(sheet.find_child("BuyPlot", true, false) != null, "tocar o canteiro fechado abre a compra em madeira")
+	if main.find_child("PurchaseCard", true, false) != null:
+		_check(main.find_child("BuyPlot", true, false) != null, "tocar o canteiro fechado abre a compra v2")
 		await _save("g_toque_no_canteiro")
 		_audit_sheet("g_toque_no_canteiro")
 		await _close_sheet()

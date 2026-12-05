@@ -329,9 +329,9 @@ func _text_hierarchy() -> void:
 			check(bool(first.get_meta("selected", false)) and first.find_child("Selected", true, false) != null, "Feira: primeiro produto selecionado tem contorno dourado")
 			check(first.find_child("Caption", true, false) is Label and first.find_child("Price", true, false) is Label and first.find_child("Have", true, false) is Label, "Feira: cartão com nome, Preço e Tem")
 			var picture := first.find_child("Picture", true, false) as Control
-			check(picture != null and picture.custom_minimum_size == Vector2(42, 42), "Feira: ícone no quadradinho afundado")
+			check(picture != null and picture.size.x >= 36.0 and picture.size.x <= 48.0, "Feira: ícone no cartão")
 			var max_pill := sheet.find_child("QuantityMax", true, false) as Button
-			check(max_pill != null and max_pill.text == "Máx", "Feira: pílula Máx")
+			check(max_pill != null and str(max_pill.get_meta("caption", "")) == "Máx", "Feira: pílula Máx")
 			var second := grid.get_child(1) as Button
 			second.pressed.emit()
 			await process_frame

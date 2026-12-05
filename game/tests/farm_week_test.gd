@@ -118,7 +118,7 @@ func _run() -> void:
 	if room == null:
 		quit(1)
 		return
-	check(visible_region("silo") and visible_region("warehouse") and visible_region("cow_barn"), "áreas futuras cercadas")
+	check(not visible_region("silo") and visible_region("warehouse") and visible_region("cow_barn"), "áreas futuras cercadas (o silo não: é comprado no capítulo 2 e precisa abrir ao toque)")
 	check(visible_region("lake") and visible_region("orchard") and visible_region("chicken_coop"), "áreas com placa por dia")
 	check(state.call("usable_plot_indices") == [0, 1], "dia 1: dois terrenos grátis")
 	check(state.call("sale_price", "pumpkin", "farm") == 9, "preço de venda da primeira semana")

@@ -518,7 +518,7 @@
   "bloblo_dig": {
     "npc": "bloblo",
     "name": "O faro do Tiro",
-    "dialogue": "Olha o Tiro farejando ali! Vai ver o que ele acha embaixo da terra.",
+    "dialogue": "Olha o Tiro farejando ali! Toque no montinho brilhando e ele cava. O que ele achar fica guardado no Caderninho, em Achados.",
     "goals": [
       {
         "type": "stat",
@@ -3483,11 +3483,25 @@
     "goals": [
       {
         "type": "stat",
+        "key": "dish_ready",
+        "target": 1,
+        "fresh": true,
+        "label": "Cozinhar no fogão um prato que ele pede"
+      },
+      {
+        "type": "stat",
         "key": "cart_delivery",
         "target": 1,
+        "fresh": true,
         "label": "Entregar um pedido de pratos na carroça"
       }
     ],
+    "goal_go": {
+      "dish_ready": {
+        "world": "house",
+        "place": "stove"
+      }
+    },
     "rewards": {},
     "kind": "main",
     "chapter": 4,

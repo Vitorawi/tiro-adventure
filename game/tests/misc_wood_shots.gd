@@ -87,6 +87,14 @@ func _sheet(title: String, content: Control, shot_name: String) -> void:
 	await create_timer(0.4).timeout
 
 
+## Auditoria comum das janelas v2 (texto >= 12, alvo >= 44, um verde, imagens, faixa HUD-abas).
+func _window(shot_name: String, window: Control) -> void:
+	var tab := main.find_child("TabBarArt", true, false) as Control
+	var tab_top := tab.get_global_rect().position.y if tab != null and tab.is_visible_in_tree() else -1.0
+	for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, window, shot_name, tab_top):
+		_fail(message)
+
+
 func _celebration(shot_name: String, call_name: String, args: Array) -> void:
 	var layer: CanvasLayer = main.get("_celebration")
 	layer.callv(call_name, args)
@@ -97,6 +105,7 @@ func _celebration(shot_name: String, call_name: String, args: Array) -> void:
 		_fail(shot_name + ": sem RewardPanel")
 	else:
 		_audit(shot_name, sheet)
+		_window(shot_name, sheet)
 	layer.hide()
 	await create_timer(0.3).timeout
 
@@ -136,7 +145,9 @@ func _run() -> void:
 	await _save("c_passo")
 	var panel := reward.find_child("RewardPanel", true, false) as Control
 	if panel == null: _fail("c_passo: sem RewardPanel")
-	else: _audit("c_passo", panel)
+	else:
+		_audit("c_passo", panel)
+		_window("c_passo", panel)
 	reward.hide()
 	await create_timer(0.3).timeout
 	# Presentes para guardar + achados (geladeira cheia: bloqueado).

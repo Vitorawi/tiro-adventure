@@ -123,7 +123,7 @@ func _audit(label: String, top: Node, frame_name: String) -> void:
 			if t.name != "Disc" and t.stretch_mode == TextureRect.STRETCH_SCALE and tr.size.y > 0.0 and t.expand_mode == TextureRect.EXPAND_IGNORE_SIZE:
 				var source := t.texture.get_size()
 				var ratio := (tr.size.x / tr.size.y) / (source.x / source.y)
-				_check(absf(ratio - 1.0) <= 0.01, "[%s] PNG distorcido %s: razão %.3f" % [label, t.name, ratio])
+				_check(absf(ratio - 1.0) <= 0.01, "[%s] PNG distorcido %s (%s, %s): razão %.3f" % [label, t.name, t.texture.resource_path, tr.size, ratio])
 			if t.name == "Icon":
 				var m := t.modulate
 				_check(m.r + m.g + m.b > 0.9, "[%s] silhueta escura em %s" % [label, t.get_parent().get_parent().name])
@@ -134,6 +134,10 @@ func _audit(label: String, top: Node, frame_name: String) -> void:
 				_check(absf(scale_x - roundf(scale_x)) < 0.01 and absf(scale_x - scale_y) < 0.01 and scale_x >= 1.0, "[%s] postal em escala não inteira: %.3f x %.3f" % [label, scale_x, scale_y])
 				_check(absf(tr.position.x - roundf(tr.position.x)) < 0.01 and absf(tr.position.y - roundf(tr.position.y)) < 0.01, "[%s] postal em posição fracionária %s" % [label, tr.position])
 	_check(greens <= 1, "[%s] mais de um botão verde (%d)" % [label, greens])
+	if frame_name == "WelcomeFrame" or frame_name == "CardPanel":
+		var tab_node := main.find_child("TabBarArt", true, false) as Control
+		for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, frame, label, tab_node.get_global_rect().position.y if tab_node != null and tab_node.is_visible_in_tree() else -1.0):
+			_check(false, message)
 	print("  [%s] moldura %s verdes %d" % [label, rect, greens])
 
 

@@ -1695,7 +1695,7 @@ func point_at(action: String, seconds: float = 5.0) -> bool:
 	var pin := WorldPin.new()
 	pin.texture = WorldPin.destination_icon(world_id, requested_action)
 	pin.name = "Pointer"
-	pin.z_index = 5
+	pin.z_index = 4  # 4 = o mesmo dos painéis v2 (FramePanel, Cozinha...): por tempo de árvore eles ficam por cima
 	pin.z_as_relative = false
 	pin.position = anchor
 	pin.scale = Vector2.ONE / _zoom
@@ -3356,6 +3356,13 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 			var head := world_to_screen(npc.head_point())
 			if get_global_rect().grow(-24).has_point(head):
 				return Rect2(head - Vector2(40, 20), Vector2(80, 90))
+		return Rect2()
+	if kind == "dig":
+		# Montinho do faro (DigSpot): a mão do tutorial aponta para ele.
+		if is_instance_valid(_dig_spot) and is_visible_in_tree():
+			var mound := world_to_screen(_dig_spot.position + Vector2(0, -10))
+			if get_global_rect().grow(-24).has_point(mound):
+				return Rect2(mound - Vector2(36, 36), Vector2(72, 72))
 		return Rect2()
 	if kind.begins_with("buy:"):
 		# Marcador "+" (compra) do objeto: sprite com `upgrade` ainda não adquirido.

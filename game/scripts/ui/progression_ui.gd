@@ -276,10 +276,17 @@ static func purchase(id: String) -> Control:
 	var unlock: Dictionary = Database.progression.upgrades[id].get("nature_unlock", {})
 	if not unlock.is_empty():
 		return NatureUi.panel(str(unlock.site))
-	var panel := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void: upgrade_card(box, id, true))
-	panel.set_meta("sheet_wood", true)  # a folha abre em madeira (opt-in da Sheet)
-	panel.set_meta("sheet_fit_content", true)  # a folha tem a altura do conteúdo (sem papel vazio embaixo)
+	var panel := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void: _v2_upgrade_card(box, id, Database.progression.upgrades[id]))
+	_mark_card(panel)
 	return panel
+
+
+## Marca o conteúdo de uma compra: a `Sheet` o encaminha para a `PurchaseCard` (janela v2 do tamanho do conteúdo); sem a casca
+## (teste isolado) a folha de madeira comum o recebe.
+static func _mark_card(panel: Control) -> void:
+	panel.set_meta("frame_card", true)
+	panel.set_meta("sheet_wood", true)
+	panel.set_meta("sheet_fit_content", true)
 
 
 ## `wood`: cartão de papel no visual "madeira ilustrada" (só a folha de compra; os cartões embutidos em outros painéis ficam lisos).
@@ -445,28 +452,18 @@ static func _wood_upgrade_card(box: VBoxContainer, id: String, data: Dictionary)
 	inner.add_child(buy)
 
 
-## Compra de terreno (canteiro) na mesma folha de madeira da construção: herói, "Terreno N", linha curta, chip de moedas
-## tem/precisa e o botão verde "Comprar" (ou o motivo com cadeado). Nomes: `BuyPlot`, `PlotCost`, `LockHint`.
+## Compra de terreno (canteiro) na janela v2: herói, "Terreno N", linha curta, pílula de moedas tem/precisa e o botão verde
+## "Comprar" (ou o motivo no botão bloqueado). Nomes: `BuyPlot`, `PlotCost`, `LockHint`.
 static func plot_purchase(index: int) -> Control:
 	var panel := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		var cost := GameState.plot_cost(index)
-		var inner := _wood_hero(box, UiKit.ui_icon("tab_farm"), "Terreno %d" % (index + 1), "Mais um canteiro para plantar")
+		_v2_hero(box, UiKit.ui_icon("tab_farm"), "Terreno %d" % (index + 1), "Mais um canteiro para plantar")
 		if index < GameState.unlocked_plots:
-			var done := UiKit.hbox(8)
-			done.alignment = BoxContainer.ALIGNMENT_CENTER
-			done.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			done.add_child(StepCardUi.done_medal(32.0, "UpgradeDone"))
-			var owned := StepCardUi.wood("Este terreno já é seu!", 18, Palette.GO_INK)
-			owned.name = "UpgradeOwned"
-			done.add_child(owned)
-			inner.add_child(done)
+			_v2_owned(box, "Este terreno já é seu!")
 			return
-		var chips := HFlowContainer.new()
-		chips.alignment = FlowContainer.ALIGNMENT_CENTER
-		chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var have := GameState.coins >= cost
-		chips.add_child(StepCardUi.wood_chip(UiKit.ui_icon("coin"), "%d/%d" % [mini(GameState.coins, cost), cost], "have" if have else "missing", Callable(), "PlotCost"))
-		inner.add_child(chips)
+		var pills := _v2_pills(box)
+		pills.add_child(FrameCard.pill("%d/%d" % [mini(GameState.coins, cost), cost], UiKit.ui_icon("coin"), "ok" if have else "missing", "PlotCost"))
 		# Consulta das mesmas condições/textos de buy_plot; nunca chama a ação para obter o erro.
 		var reason := ""
 		if not GameState.has_upgrade("farm"):
@@ -478,17 +475,123 @@ static func plot_purchase(index: int) -> Control:
 		elif not have:
 			reason = "Faltam %d moedas" % (cost - GameState.coins)
 		if reason != "":
-			inner.add_child(StepCardUi.lock_note(reason, TaskHelp.open.bind("upgrade", "farm"), UiKit.ui_icon("coin") if cost >= 0 and not have else null))
+			box.add_child(FrameCard.locked_button(reason, "LockHint", TaskHelp.open.bind("upgrade", "farm"), FrameCard.inner_width(), UiKit.ui_icon("coin") if cost >= 0 and not have else null))
 			return
-		var buy := StepCardUi.go_button("Comprar · %d" % cost, func() -> void:
+		box.add_child(FrameCard.button("Comprar · %d" % cost, "green", FrameCard.inner_width(), "BuyPlot", func() -> void:
 			var error := GameState.buy_plot(index)
 			if error != "": Events.toast_requested.emit(error)
-			else: Events.sheet_close_requested.emit(), StepCardUi.tex("coin"))
-		buy.name = "BuyPlot"
-		inner.add_child(buy))
-	panel.set_meta("sheet_wood", true)
-	panel.set_meta("sheet_fit_content", true)
+			else: Events.sheet_close_requested.emit(), UiKit.ui_icon("coin"))))
+	_mark_card(panel)
 	return panel
+
+
+# --- Janela de compra v2 -------------------------------------------------------------------------------
+
+## Cartão do herói: bolinha com o ícone (pixel em escala inteira), nome e uma linha de descrição. Nomes: `UpgradeCard`,
+## `UpgradeHero`, `UpgradeName`, `UpgradeText`.
+static func _v2_hero(box: VBoxContainer, icon: Texture2D, name_text: String, text: String) -> void:
+	var card := FrameCard.card("UpgradeCard", false, 14, 12)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(card)
+	var column := UiKit.vbox(6)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(column)
+	var plate := FrameCard.disc(icon, 88.0, "UpgradeHero", true, 64.0)
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(plate)
+	var title := StepCardUi.wood(name_text, 22)
+	title.name = "UpgradeName"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size.x = 100.0
+	column.add_child(title)
+	var description := StepCardUi.wood(text, 15, Color(Palette.WOOD_INK, 0.85))
+	description.name = "UpgradeText"
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.custom_minimum_size.x = 100.0
+	column.add_child(description)
+
+
+## Linha de pílulas centralizada (ganho de espaço, ingredientes, moedas).
+static func _v2_pills(box: VBoxContainer) -> HFlowContainer:
+	var pills := HFlowContainer.new()
+	pills.name = "UpgradePills"
+	pills.alignment = FlowContainer.ALIGNMENT_CENTER
+	pills.add_theme_constant_override("h_separation", 8)
+	pills.add_theme_constant_override("v_separation", 6)
+	pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(pills)
+	return pills
+
+
+## "Adquirido!" com o check verde `cv_check` (nunca o glifo "✓": a fonte da madeira não o tem).
+static func _v2_owned(box: VBoxContainer, text: String) -> HBoxContainer:
+	var done := UiKit.hbox(8)
+	done.name = "UpgradeOwnedRow"
+	done.alignment = BoxContainer.ALIGNMENT_CENTER
+	done.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var check := TextureRect.new()
+	check.name = "UpgradeDone"
+	check.texture = FrameCard.check_icon()
+	check.custom_minimum_size = Vector2(32, 32)
+	check.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	check.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	check.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	check.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	done.add_child(check)
+	var owned := StepCardUi.wood(text, 20, Palette.GO_INK)
+	owned.name = "UpgradeOwned"
+	done.add_child(owned)
+	box.add_child(done)
+	return done
+
+
+## Compra de construção/ampliação na janela v2: herói, ganho de espaço e materiais em pílulas (verde = tem, vermelha = falta,
+## tocar abre o "Como fazer"), e UMA ação: o botão verde "Construir · moeda N", o botão bloqueado com o motivo (tocar explica) ou
+## "Adquirido!". Nomes: `UpgradeHero`, `SpaceChip`, `LockHint`, `BuildUpgrade`, `UpgradeDone`/`UpgradeOwned`.
+static func _v2_upgrade_card(box: VBoxContainer, id: String, data: Dictionary) -> void:
+	_v2_hero(box, UiKit.ui_icon(str(data.get("icon", ""))), str(data.name), str(data.description))
+	var width := FrameCard.inner_width()
+	if GameState.has_upgrade(id):
+		_v2_owned(box, "Adquirido!")
+		var place := Database.place_with_panel("station:" + id)
+		if place[0] != "":
+			box.add_child(FrameCard.button("Abrir " + str(Database.stations[id].name), "yellow", width, "OpenStation", Places.open.bind(place[0], place[1])))
+		return
+	var lock := GameState.requirement_error(data.get("requirements", {}))
+	var space := GameState.storage_upgrade_preview(id)
+	var pills := _v2_pills(box)
+	if not space.is_empty():
+		pills.add_child(FrameCard.pill("%d → %d" % [int(space.from), int(space.to)], UiKit.ui_icon(str(data.get("icon", ""))), "neutral", "SpaceChip"))
+	for item: String in data.get("materials", {}):
+		var need := int(data.materials[item])
+		var have := GameState.inventory.count(item)
+		pills.add_child(FrameCard.pill("%d/%d" % [have, need], Database.item_icon(item), "ok" if have >= need else "missing", "Need_" + item, TaskHelp.open.bind("item", item, need)))
+	if pills.get_child_count() == 0:
+		box.remove_child(pills)
+		pills.free()
+	if lock != "":
+		box.add_child(FrameCard.locked_button(lock, "LockHint", TaskHelp.open.bind("upgrade", id), width))
+		return
+	var reason := GameState.upgrade_error(id)
+	if reason != "":
+		var missing: Texture2D = UiKit.ui_icon("coin")
+		var message := "Faltam %d" % maxi(0, int(data.cost) - GameState.coins)
+		if GameState.coins >= int(data.cost):
+			message = reason
+			for item: String in data.get("materials", {}):
+				if GameState.inventory.count(item) < int(data.materials[item]):
+					missing = Database.item_icon(item)
+					break
+		box.add_child(FrameCard.locked_button(message, "LockHint", TaskHelp.open.bind("upgrade", id), width, missing))
+		return
+	var cost := int(data.cost)
+	var verb := str(data.get("verb", "Construir"))  # presente grátis (caminha, fogão da vovó) diz "Colocar"
+	box.add_child(FrameCard.button("%s · %d" % [verb, cost] if cost > 0 else verb, "green", width, "BuildUpgrade", func() -> void:
+		var error := GameState.buy_upgrade(id)
+		if error == "": Events.sheet_close_requested.emit()
+		else: Events.toast_requested.emit(error), UiKit.ui_icon("coin") if cost > 0 else null))
 
 
 # --- Vila: vender e encomendas --------------------------------------------------------

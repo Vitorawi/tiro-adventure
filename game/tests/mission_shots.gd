@@ -223,6 +223,9 @@ func _scene(shot_name: String, stop: String, phase: String, setup: Callable = Ca
 	main.call("show_screen", &"tasks")
 	(main.find_child("TasksScreen", true, false).find_child("Scroll", true, false) as ScrollContainer).scroll_vertical = 0
 	await shot(shot_name, 0.9)
+	# Cartão de ações só com o botão (sem prêmio) parece vazio: o botão tem de ir para dentro de um passo.
+	var actions := main.find_child("TasksScreen", true, false).find_child("StoryActions", true, false)
+	_check(actions == null or actions.find_child("StoryRewards", true, false) != null, "[%s] cartão de ações sem prêmio (só o Ir)" % shot_name)
 
 
 func _run() -> void:
@@ -259,6 +262,16 @@ func _run() -> void:
 	# (c2) um passo só (A carroça, cap. 9) e fala longa (memória do Tiro): nada pode sair cortado.
 	await _scene("k_carroca", "week_cart_special", "teething")
 	await _scene("l_fala_longa", "community_12_memory", "adult")
+	# Fim da semana: o último passo do capítulo 11 e os primeiros do 12 (cartão nunca vazio, topo sem cortar).
+	await _scene("m_despedida", "growth_3_teething", "puppy")
+	main.call("show_screen", &"pet")
+	await shot("m_despedida_topo", 0.9)
+	await _scene("m2_despedida_feita", "growth_3_teething", "puppy", func(p: Object) -> void:
+		p.stats["week_farewell"] = 1)
+	await _scene("m3_semana_final", "growth_3_teething", "teething", func(p: Object) -> void:
+		p.stats["week_farewell"] = 1)
+	await _scene("n_vila", "lais_village", "teething")
+	await _scene("o_primeira_venda", "first_sale", "teething")
 	# (d) história que segue com outra pessoa.
 	await _scene("d_compartilhada", "teeth_3_ring", "puppy")
 	# Três abas: Pessoas e Diárias com "!".

@@ -498,8 +498,13 @@ func _keep_and_gororoba() -> void:
 		click.position = button.size / 2.0
 		button.gui_input.emit(click)
 	await frames(2)
-	check(game() == null, "Gororoba não abre o minigame")
-	check(queue().size() == 1 and str(db.call("entry_output", queue()[0])) == "gororoba", "Gororoba entra direto na fila")
+	# 04/12/2026: a Gororoba também passa pelo minigame (antes ia direto à fila e parecia sumir com tudo).
+	check(game() != null, "Gororoba abre o minigame")
+	check(queue().is_empty(), "nada sai antes do fim do minigame")
+	if game() != null:
+		game().call("skip")
+		await frames(3)
+	check(queue().size() == 1 and str(db.call("entry_output", queue()[0])) == "gororoba", "Gororoba entra na fila ao fim do minigame")
 	panel.call("close", true)
 	await frames(2)
 

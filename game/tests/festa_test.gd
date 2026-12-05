@@ -83,7 +83,7 @@ func _celebration_checks() -> void:
 	check(card.find_child("RibbonTitle", true, false) is Label and "Tesouro encontrado!" == (card.find_child("RibbonTitle", true, false) as Label).text, "fita traz o tesouro")
 	check(card.find_child("BigIcon", true, false) != null and card.find_child("Rays", true, false) != null, "ícone grande com raios")
 	var wood_panel := card.get("panel") as Control
-	check(wood_panel.find_child("Art", false, false) != null and wood_panel.find_child("Paper", false, false) != null and wood_panel.custom_minimum_size.x == 344.0, "cartão de madeira (moldura + papel) com 344 de largura")
+	check(wood_panel.find_child("Art", false, false) != null and wood_panel.custom_minimum_size.x == float(load("res://scripts/ui/frame_card.gd").call("panel_width")), "janela v2 (FrameCard: moldura cv_frame) com a largura da tela menos 8")
 	check(card.find_child("Plate", true, false) != null and card.find_child("Ribbon", true, false) != null, "pratinho do herói e placa de madeira")
 	var big_icon := card.find_child("BigIcon", true, false) as TextureRect
 	var icon_scale := big_icon.size.x / float(big_icon.texture.get_width())
@@ -341,7 +341,7 @@ func _welcome_checks() -> void:
 		while up != null and up != dig_rows[0]:
 			inside_button = inside_button or up is Button
 			up = up.get_parent()
-		if not inside_button:
+		if not inside_button and icon.name != "Ring":  # o aro da bolinha creme também é um TextureRect
 			world_icons += 1
 	check(world_icons == 4, "linha de achados: ícone da pata + 3 ícones de mundo (%d)" % world_icons)
 	var ready_rows := welcome.find_children("Line_ready_farm", "", true, false)

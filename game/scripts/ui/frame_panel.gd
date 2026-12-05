@@ -1,0 +1,221 @@
+class_name FramePanel
+extends Control
+## Casca única das telas de consulta (Crescimento, Hoje): a moldura do fogão v2 (a mesma do `NotebookPanel` e do Livro de receitas)
+## no lugar da folha de madeira `Sheet`. Control filho da casca (`Main`), z 4 absoluto (abaixo do HUD e das abas), placa com o
+## título em cima, X redondo, miolo creme entre o HUD e a tábua de abas e a linha 2 do HUD escondida enquanto aberto.
+## Toque fora, X, Esc, abrir outra folha/tela, viajar ou trocar de aba fecham.
+##
+## `FramePanel.open({name, title, content, left, right})`: `content` é o corpo pronto (um `LiveBox`, que se refaz sozinho) e vai numa
+## rolagem por dentro (`FrameScroll`/`FrameBar`); `left`/`right` são botões redondos de madeira (44 px de toque) que ficam ao lado da
+## placa, o da direita colado ao X. Nenhuma regra mora aqui.
+
+const TAP := 44.0
+
+static var _current: FramePanel
+
+var geo: CookV2.Geo
+var closing := false
+var scroll_model: Dictionary = {"scroll": 0}
+
+var _spec: Dictionary = {}
+var _host: Control
+var _layer: Control
+var _catcher: Control
+var _blocked_main: Node
+var _world_bar: CanvasItem
+var _world_bar_was := false
+var _layout_key := ""
+var _content: Control
+var _buttons: Array[Control] = []
+
+
+## Abre a tela (uma só por vez; fecha o fogão, o livro, o caderninho e qualquer folha). Devolve o painel, ou null sem a casca.
+static func open(spec: Dictionary) -> FramePanel:
+	var tree := Engine.get_main_loop() as SceneTree
+	var host := tree.root.find_child("Main", true, false) as Control
+	if host == null:
+		return null
+	if is_instance_valid(_current):
+		_current.close(true)
+	CookPanel.close_current(true)
+	RecipeBookPanel.close_current(true)
+	NotebookPanel.close_current(true)
+	ActionTray.close_current(true)
+	Events.sheet_close_requested.emit()
+	var panel := FramePanel.new()
+	panel.name = str(spec.get("name", "FramePanel"))
+	panel._spec = spec
+	_current = panel
+	panel._build(host)
+	return panel
+
+
+static func current() -> FramePanel:
+	return _current if is_instance_valid(_current) and not _current.closing else null
+
+
+## Há uma tela dessas aberta com esse nome de nó (`GrowthScreen`, `TodayScreen`)?
+static func is_open_named(node_name: String) -> bool:
+	var panel := current()
+	return panel != null and panel.name == node_name
+
+
+static func close_current(immediate: bool = false) -> void:
+	var panel := current()
+	if panel != null:
+		panel.close(immediate)
+
+
+func close(immediate: bool = false) -> void:
+	if closing:
+		return
+	closing = true
+	if _current == self:
+		_current = null
+	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, _on_sheet_close], [Events.world_requested, _on_world]]:
+		if (pair[0] as Signal).is_connected(pair[1]):
+			(pair[0] as Signal).disconnect(pair[1])
+	if is_instance_valid(_host) and _host.resized.is_connected(_apply_layout):
+		_host.resized.disconnect(_apply_layout)
+	if is_instance_valid(_blocked_main):
+		_blocked_main.call("set_row2_blocker", "frame_panel", false)
+	if is_instance_valid(_world_bar) and _world_bar_was:
+		_world_bar.visible = true
+	_world_bar = null
+	if is_instance_valid(_catcher):
+		_catcher.queue_free()
+	if immediate or Motion.reduced or not is_inside_tree():
+		if get_parent() != null:
+			get_parent().remove_child(self)  # sai da árvore já: o nome fica livre para o próximo painel
+		queue_free()
+		return
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 0.0, Motion.POP_OUT)
+	tween.tween_callback(queue_free)
+
+
+func _exit_tree() -> void:
+	if _current == self:
+		_current = null
+	if is_instance_valid(_catcher):
+		_catcher.queue_free()
+
+
+func _on_sheet(_title: String, _node: Control) -> void:
+	close(true)
+
+
+func _on_sheet_close() -> void:
+	close(true)
+
+
+func _on_world(_world: String, _place: String) -> void:
+	close(true)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _build(host: Control) -> void:
+	_host = host
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	z_index = 4
+	z_as_relative = false
+	_catcher = CookV2.make_catcher(host, str(name) + "Catcher", func() -> void: close())
+	host.add_child(self)
+	_apply_layout()
+	host.resized.connect(_apply_layout)
+	Events.sheet_requested.connect(_on_sheet)
+	Events.sheet_close_requested.connect(_on_sheet_close)
+	Events.world_requested.connect(_on_world)
+	if host.has_method("set_row2_blocker"):
+		_blocked_main = host
+		host.call("set_row2_blocker", "frame_panel", true)
+	_world_bar = host.find_child("WorldBar", true, false) as CanvasItem
+	if _world_bar != null:
+		_world_bar_was = _world_bar.visible
+		_world_bar.visible = false
+	if not Motion.reduced:
+		modulate.a = 0.0
+		create_tween().tween_property(self, "modulate:a", 1.0, 0.14)
+
+
+func _apply_layout() -> void:
+	if closing or not is_instance_valid(_host):
+		return
+	var g := CookV2.shell_geo(_host)
+	if g.key == _layout_key:
+		return
+	_layout_key = g.key
+	geo = g
+	position = Vector2.ZERO
+	size = _host.size
+	if is_instance_valid(_layer):
+		remove_child(_layer)
+		_layer.queue_free()
+	_layer = Control.new()
+	_layer.name = "Frame"
+	_layer.size = size
+	_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer)
+	CookV2.build_frame(_layer, g, str(_spec.get("title", "")))
+	_mount_content(g)
+	CookV2.build_close(_layer, g, func() -> void: close())
+	_mount_buttons(g)
+
+
+## O corpo pronto numa rolagem do tamanho do miolo creme (a barra fina só aparece se passar).
+func _mount_content(g: CookV2.Geo) -> void:
+	var body := _spec.get("content") as Control
+	if body == null:
+		return
+	if body.get_parent() != null:
+		body.get_parent().remove_child(body)
+	var top := g.cream_top + 8.0
+	var height := g.cream_bot - 6.0 - top
+	var holder := VBoxContainer.new()
+	holder.name = "FrameHolder"
+	holder.custom_minimum_size.x = g.iw - 12.0
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.add_child(body)
+	var area := SellUi.scrolled(holder, g.iw - 4.0, height, true, scroll_model, "FrameScroll", "FrameBar", 8.0)
+	area.name = "FrameArea"
+	area.position = Vector2(g.ix0, top)
+	area.custom_minimum_size = Vector2(g.iw, height)
+	area.size = Vector2(g.iw, height)
+	_layer.add_child(area)
+	_content = body
+
+
+## Botões redondos ao lado da placa: `left` à esquerda dela, `right` à direita (o último, colado ao X). Visual 36, toque 44.
+func _mount_buttons(g: CookV2.Geo) -> void:
+	_buttons.clear()
+	var cy := g.fy + 64.0 * g.kf
+	var left: Array = _spec.get("left", [])
+	var right: Array = _spec.get("right", [])
+	for i in right.size():  # o X tem centro em w - 24; o primeiro botão fica logo à esquerda dele
+		_place(right[i] as Control, Vector2(g.w - 24.0 - 50.0 - i * 48.0, cy))
+	for i in left.size():  # a placa tem ~156 px de largura, centrada
+		_place(left[i] as Control, Vector2(g.w / 2.0 - 78.0 - 26.0 - i * 48.0, cy))
+
+
+func _place(button: Control, center: Vector2) -> void:
+	if button.get_parent() != null:
+		button.get_parent().remove_child(button)
+	button.custom_minimum_size = Vector2(TAP, TAP)
+	button.size = Vector2(TAP, TAP)
+	button.position = center - Vector2(TAP, TAP) / 2.0
+	button.size_flags_horizontal = Control.SIZE_FILL
+	_layer.add_child(button)
+	_buttons.append(button)
+
+
+## O Control do corpo (o `LiveBox`), para teste.
+func body() -> Control:
+	return _content

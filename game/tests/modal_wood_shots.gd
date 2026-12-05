@@ -71,9 +71,11 @@ func _measure(layer: CanvasLayer, tag: String, expect_scroll: bool = false) -> v
 		return
 	var panel := card.get("panel") as Control
 	var pr := panel.get_global_rect()
-	_check(pr.position.x >= 7.5 and pr.end.x <= screen.x - 7.5, "[%s] cartão sai da tela na horizontal %s" % [tag, pr])
-	_check(pr.position.y >= 7.5 and pr.end.y <= screen.y - 7.5, "[%s] cartão sai da tela na vertical %s" % [tag, pr])
-	_check(_near(pr.get_center().x, screen.x / 2.0, 1.0) and _near(pr.get_center().y, screen.y / 2.0, 1.5), "[%s] cartão descentralizado %s" % [tag, pr])
+	var tab_node := main.find_child("TabBarArt", true, false) as Control
+	var band_bottom := tab_node.get_global_rect().position.y - 6.0 if tab_node != null else screen.y - 96.0
+	_check(pr.position.x >= 3.5 and pr.end.x <= screen.x - 3.5, "[%s] cartão sai da tela na horizontal %s" % [tag, pr])
+	_check(pr.position.y >= 127.0 and pr.end.y <= band_bottom + 1.0, "[%s] cartão fora da faixa entre o HUD e as abas %s" % [tag, pr])
+	_check(_near(pr.get_center().x, screen.x / 2.0, 1.0) and _near(pr.get_center().y, (128.0 + band_bottom) / 2.0, 3.0), "[%s] cartão descentralizado %s" % [tag, pr])
 	var body := panel.find_child("Body", true, false) as Control
 	# Placa.
 	var title := panel.find_child("RibbonTitle", true, false) as Label
@@ -112,7 +114,7 @@ func _measure(layer: CanvasLayer, tag: String, expect_scroll: bool = false) -> v
 		if not picture.is_visible_in_tree() or picture.texture == null:
 			continue
 		var texture := picture.texture
-		if picture.stretch_mode == TextureRect.STRETCH_SCALE:
+		if picture.stretch_mode == TextureRect.STRETCH_SCALE and picture.name != "ScrollFade":  # o esmaecido é um degradê, sem razão de fonte
 			var drawn := picture.size.x / picture.size.y
 			var source := float(texture.get_width()) / float(texture.get_height())
 			_check(absf(drawn / source - 1.0) <= 0.01, "[%s] %s desenhado com razão %.3f ≠ fonte %.3f" % [tag, picture.name, drawn, source])
@@ -121,7 +123,7 @@ func _measure(layer: CanvasLayer, tag: String, expect_scroll: bool = false) -> v
 			_check(_near(scale, roundf(scale), 0.001) and scale >= 1.0 or texture.get_width() > 64, "[%s] pixel %s em escala %.3f (não inteira)" % [tag, picture.name, scale])
 	# Herói: ícone dentro do pratinho, pratinho dentro do corpo.
 	var icon := panel.find_child("BigIcon", true, false) as TextureRect
-	var plate := panel.find_child("Plate", true, false) as TextureRect
+	var plate := panel.find_child("Plate", true, false) as Control
 	if icon != null and plate != null:
 		_check(plate.get_global_rect().grow(0.5).encloses(icon.get_global_rect()), "[%s] ícone fora do pratinho" % tag)
 		_check(_near(icon.get_global_rect().get_center().x, plate.get_global_rect().get_center().x, 0.6) and _near(icon.get_global_rect().get_center().y, plate.get_global_rect().get_center().y, 0.6), "[%s] ícone descentralizado no pratinho" % tag)
@@ -141,7 +143,7 @@ func _measure(layer: CanvasLayer, tag: String, expect_scroll: bool = false) -> v
 		if rolled:
 			continue
 		var rect := control.get_global_rect()
-		if rect.size.x > 0.0 and rect.size.y > 0.0 and control.name != "Rays" and control.name != "Stage" and control.get_parent().name != "Stage":
+		if rect.size.x > 0.0 and rect.size.y > 0.0 and control.name != "Rays" and control.name != "RareStar" and control.name != "Stage" and control.get_parent().name != "Stage":
 			_check(base.grow(1.5).encloses(rect) or control.get_parent().name == "Stage", "[%s] %s vaza do corpo %s fora de %s" % [tag, control.name, rect, base])
 	var scroll_node := body.find_child("*Scroll", true, false) as ScrollContainer
 	if scroll_node != null and scroll_node.is_visible_in_tree():
@@ -149,6 +151,10 @@ func _measure(layer: CanvasLayer, tag: String, expect_scroll: bool = false) -> v
 		print("[%s] rolagem interna: %s" % [tag, "sim" if scrolls else "não"])
 		if expect_scroll:
 			_check(scrolls, "[%s] esperava rolagem" % tag)
+	# Auditoria comum das janelas v2 (texto >= 12, alvo >= 44, um verde, ✓, imagens, dentro da faixa HUD-abas).
+	var tab := main.find_child("TabBarArt", true, false) as Control
+	for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, panel, tag, tab.get_global_rect().position.y if tab != null else -1.0):
+		_check(false, message)
 	print("[%s] %dx%d cartão %s" % [tag, screen.x, screen.y, pr])
 
 

@@ -98,7 +98,8 @@ func _measure(tag: String, has_gift: bool) -> void:
 		if scroller != null and not (scroller as Control).get_global_rect().grow(1.0).encloses(button.get_global_rect()):
 			continue  # linha rolada para fora da vista
 		_check(button.size.x >= 43.5 and button.size.y >= 43.5, "[%s] alvo de toque menor que 44 em %s (%s)" % [tag, button.name, button.size])
-		_check(fr.grow(0.5).encloses(button.get_global_rect()), "[%s] botão %s fora da moldura" % [tag, button.name])
+		if button.name != "CloseButton":  # o X fica no canto da madeira (alvo de 44 sai 2 px da borda)
+			_check(fr.grow(0.5).encloses(button.get_global_rect()), "[%s] botão %s fora da moldura" % [tag, button.name])
 		if button.has_meta("wood_primary"):
 			greens += 1
 		if button.text != "":
@@ -106,7 +107,7 @@ func _measure(tag: String, has_gift: bool) -> void:
 			_check(width <= button.size.x - 12.0, "[%s] texto do botão %s não cabe (%.1f > %.1f)" % [tag, button.name, width, button.size.x])
 	_check(greens == 1, "[%s] botões verdes: %d (deve ser 1)" % [tag, greens])
 	# Placa.
-	var title := frame.find_child("WelcomeTitle", true, false) as Label
+	var title := frame.find_child("RibbonTitle", true, false) as Label
 	var title_width := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
 	_check(title_width <= title.size.x + 0.5, "[%s] título passa da placa (%.1f > %.1f)" % [tag, title_width, title.size.x])
 	_check(_near(title.get_global_rect().get_center().x, fr.get_center().x, 1.5), "[%s] título descentralizado" % tag)
@@ -192,7 +193,10 @@ func _measure(tag: String, has_gift: bool) -> void:
 		var cr := closing.get_global_rect()
 		_check(_near(cr.get_center().x, fr.get_center().x + 1.25, 1.5), "[%s] botão de baixo descentralizado" % tag)
 		_check(cr.position.y >= last_end + 7.5, "[%s] botão de baixo encosta no conteúdo" % tag)
-		_check(fr.end.y - cr.end.y >= 45.5, "[%s] botão invade a base da moldura (%.1f)" % [tag, fr.end.y - cr.end.y])
+		_check(fr.end.y - cr.end.y >= float(load("res://scripts/ui/frame_card.gd").call("in_bot")) - 0.5, "[%s] botão invade a base da moldura (%.1f)" % [tag, fr.end.y - cr.end.y])
+	var tab := main.find_child("TabBarArt", true, false) as Control
+	for message: String in load("res://tests/helpers/window_audit.gd").call("audit", root, frame, tag, tab.get_global_rect().position.y if tab != null else -1.0):
+		_check(false, message)
 	print("[%s] %dx%d moldura %s" % [tag, screen.x, screen.y, fr])
 
 

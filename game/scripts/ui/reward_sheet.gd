@@ -1,21 +1,21 @@
 class_name RewardSheet
 extends Control
-## Folha média de prêmio em "madeira ilustrada" (a mesma moldura `item_frame` do detalhe de item, das boas-vindas e do
-## `ModalCard`): sobe de baixo e fica encostada na base, com a placa de madeira do título, o X de madeira, papel creme
-## com fala opcional (retrato na moldura + balão de papel), chips de madeira, um bloco livre (`body`) e os botões
-## (amarelo "Depois" + verde principal, um só verde). Base de QuestReward (passo da história) e "Novo!".
-## Quem usa é um CanvasLayer: `RewardSheet.open(self, {...})` troca a folha anterior e devolve esta; o fundo, o X e
-## Escape fecham pelo `on_close` (padrão: esconder o host). O corpo rola por dentro se não couber entre o HUD e a base.
+## Janela média de prêmio no padrão v2 (a `FrameCard`: moldura `cv_frame` com placa e X, do tamanho do conteúdo, centrada entre o
+## HUD e a barra de abas, a mesma das boas-vindas e do `ModalCard`): sobe de baixo, com fala opcional (retrato + texto num cartão
+## `cv_card`), pílulas v2 de prêmio, um bloco livre (`body`) e os botões (amarelo "Depois" + verde principal, um só verde).
+## Base de QuestReward (passo da história) e "Novo!".
+## Quem usa é um CanvasLayer: `RewardSheet.open(self, {...})` troca a janela anterior e devolve esta; o fundo, o X e
+## Escape fecham pelo `on_close` (padrão: esconder o host). O corpo rola por dentro se não couber entre o HUD e as abas.
 ##
 ## Opções de `open`: title, hero (Control logo abaixo da placa), speech ({npc, text}), close_button (true), on_close
-## (Callable), scroll_name, animate (true; false = folha reaberta sem repetir a entrada), haptic ("success").
-## (`ribbon`/`ribbon_icon` são aceitas e ignoradas: a placa de madeira não leva cor nem ícone.)
-## Nós: `RewardPanel` (moldura), `RewardRibbon`/`RibbonTitle` (placa), `RewardClose` (X), `RewardSpeech`, o rolável
-## (`scroll_name`); `soft`/`primary` de `add_actions` são botões de madeira com o texto no próprio Button.
+## (Callable), scroll_name, animate (true; false = janela reaberta sem repetir a entrada), haptic ("success").
+## (`ribbon`/`ribbon_icon` são aceitas e ignoradas: a placa não leva cor nem ícone.)
+## Nós: `RewardPanel` (a `FrameCard`), `Ribbon`/`RibbonTitle` (placa), `CloseButton` (X), `RewardSpeech`, o rolável
+## (`scroll_name`); `soft`/`primary` de `add_actions` são botões v2 com o texto no próprio Button.
 
 
 var host: Node
-var panel: Control
+var panel: FrameCard
 var scroll: ScrollContainer
 var body: VBoxContainer
 var dim: ColorRect
@@ -38,13 +38,13 @@ static func open(host_node: Node, options: Dictionary) -> RewardSheet:
 	return sheet
 
 
-## Largura da folha e do corpo útil (a moldura menos as bordas e a folga do papel), limitadas pela tela.
+## Largura da janela e do corpo útil (a moldura menos as bordas e a folga do miolo), limitadas pela tela.
 static func sheet_width() -> float:
-	return minf(float(ModalCard.WIDTH), ItemUi._screen().x - ModalCard.SCREEN_GAP)
+	return FrameCard.panel_width()
 
 
 static func inner_width() -> float:
-	return sheet_width() - ItemUi.IN_L - ItemUi.IN_R - ModalCard.PAD_X * 2.0
+	return FrameCard.inner_width()
 
 
 ## Resumo das novidades junto ao prêmio; só o próximo passo oferece navegação.
@@ -57,7 +57,9 @@ func add_unlocks(keys: Array[String]) -> void:
 		var view := Places.unlock_view(key)
 		if view.is_empty() or view.target in targets: continue
 		targets.append(view.target)
-		row.add_child(UiKit.chip(view.icon, str(view.name)))
+		var chip := UiKit.chip(view.icon, str(view.name))
+		FrameCard.skin_chip(chip, "neutral")
+		row.add_child(chip)
 	if row.get_child_count() == 0:
 		row.free()
 		return
@@ -69,36 +71,23 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	host = host_node
 	_on_close = options.get("on_close", Callable()) as Callable
 	_animate = bool(options.get("animate", true))
-	dim = ColorRect.new()
-	dim.name = "Dim"
-	dim.color = Palette.SCRIM
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	dim.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
-			close())
-	panel = Control.new()
+	dim = FrameCard.dim(self, close)
+	panel = FrameCard.new(str(options.get("title", "")), close, bool(options.get("close_button", true)))
 	panel.name = "RewardPanel"
-	panel.theme = load("res://assets/theme/main_theme.tres")
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
-	var art := SellUi.nine("frame", ItemUi.FRAME_MARGINS, "Art", null, "item_")
-	panel.add_child(art)
-	StepCardUi.stretch(art)
-	var paper := SellUi.nine("card", Vector4i(75, 75, 75, 75), "Paper", null, "item_")
-	panel.add_child(paper)
-	SellUi.place(paper, 0.0, ItemUi.IN_L, 1.0, -ItemUi.IN_R, 0.0, ItemUi.TOP, 1.0, -ItemUi.BOTTOM)
+	var close_button := panel.find_child("CloseButton", false, false)
+	if close_button != null:
+		close_button.name = "RewardClose"
 	scroll = ScrollContainer.new()
 	scroll.name = str(options.get("scroll_name", "RewardScroll"))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	panel.add_child(scroll)
-	var pad_x := ItemUi.IN_L + ModalCard.PAD_X
-	SellUi.place(scroll, 0.0, pad_x, 1.0, -(ItemUi.IN_R + ModalCard.PAD_X), 0.0, ItemUi.TOP + ModalCard.PAD_Y, 1.0, -(ItemUi.BOTTOM + ModalCard.PAD_Y))
+	panel.body.add_child(scroll)
+	StepCardUi.stretch(scroll)
+	FrameCard.attach_bar(scroll, "RewardBar")
 	body = UiKit.vbox(10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
-	panel.add_child(_overlay(str(options.get("title", "")), bool(options.get("close_button", true))))
 	if options.get("hero") is Control:
 		var hero := options.hero as Control
 		hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -120,58 +109,24 @@ func full_resized_connect() -> void:
 	body.minimum_size_changed.connect(layout)
 
 
-## Placa de madeira com o título (fonte da madeira; encolhe para caber) e o X de madeira. Nós `RewardRibbon`/`RibbonTitle`, `RewardClose`.
-func _overlay(title: String, with_close: bool) -> Control:
-	var layer := Control.new()
-	layer.name = "RewardRibbon"
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	StepCardUi.stretch(layer)
-	var avail := sheet_width() - ItemUi.PLAQUE_X * 2.0
-	var px := 22
-	for candidate in [22, 20, 19, 18, 17, 16, 15, 14, 13]:
-		px = candidate
-		if ItemUi._text_w(title, candidate) <= avail:
-			break
-	var plaque := MissionUi.text(title, px, Palette.WOOD_CREAM, 3)
-	plaque.name = "RibbonTitle"
-	plaque.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plaque.clip_text = true
-	plaque.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	layer.add_child(plaque)
-	SellUi.place(plaque, 0.0, ItemUi.PLAQUE_X, 1.0, -ItemUi.PLAQUE_X, 0.0, ItemUi.PLAQUE_Y, 0.0, ItemUi.PLAQUE_BASE)
-	if with_close:
-		var x := BagUi.plain_button(close)
-		x.name = "RewardClose"
-		x.custom_minimum_size = Vector2(44, 44)
-		var picture := SellUi.soft(TextureRect.new())
-		picture.texture = MissionUi.tex("close")
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		x.add_child(picture)
-		picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		picture.offset_left = -19.0
-		picture.offset_right = 19.0
-		picture.offset_top = -19.0
-		picture.offset_bottom = 19.0
-		x.pressed.connect(func() -> void: Motion.bounce(picture))
-		layer.add_child(x)
-		var box := ItemUi.CLOSE_BOX
-		SellUi.place(x, 1.0, box.x, 1.0, box.z, 0.0, box.y, 0.0, box.w)
-	return layer
-
-
-## Fala: retrato na moldura de madeira (72) e balão de papel que aponta para ele.
+## Fala: o retrato (moldura de madeira, 64) e o texto num cartão `cv_card`.
 func _speech(npc: String, text: String) -> Control:
-	var speech := UiKit.hbox(6)
-	speech.name = "RewardSpeech"
+	var speech := FrameCard.card("RewardSpeech", false, 10.0, 10.0)
+	var row := UiKit.hbox(10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speech.add_child(row)
 	var face := TextureRect.new()
 	face.texture = ProgressionUi.npc_portrait(npc)
-	var framed := StepCardUi.portrait_frame(face, 72.0, "NpcPortrait")
-	framed.size_flags_vertical = Control.SIZE_SHRINK_END
-	speech.add_child(framed)
-	var bubble := SpeechBubble.new(text, "", false, true)
-	bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	speech.add_child(bubble)
+	var framed := StepCardUi.portrait_frame(face, 64.0, "NpcPortrait")
+	framed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(framed)
+	var words := StepCardUi.wood(text, 15)
+	words.name = "SpeechText"
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size.x = 60.0
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(words)
 	return speech
 
 
@@ -233,12 +188,12 @@ func add_actions(soft_text: String, soft_call: Callable, primary_text: String, p
 	var soft_w := 0.0
 	if soft_text != "":
 		soft_w = maxf(96.0, ItemUi._text_w(soft_text, 18) + 40.0)
-		soft = WelcomeSheet._button(soft_text, false, soft_w, "RewardSoft", soft_call)
+		soft = FrameCard.button(soft_text, "yellow", soft_w, "RewardSoft", soft_call)
 		actions.add_child(soft)
 	var primary: Button = null
 	if primary_text != "":
 		var room := inner_width() - (soft_w + 8.0 if soft else 0.0)
-		primary = WelcomeSheet._button(primary_text, true, room, "RewardPrimary", primary_call)
+		primary = FrameCard.button(primary_text, "green", room, "RewardPrimary", primary_call)
 		primary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		primary.custom_minimum_size.x = 0.0
 		actions.add_child(primary)
@@ -268,21 +223,15 @@ func close() -> void:
 		(host as CanvasLayer).hide()
 
 
-## Folha centrada, encostada na base e nunca sob o HUD; o corpo rola por dentro quando não cabe.
+## Janela centrada na vertical entre o HUD e a barra de abas; o corpo rola por dentro quando não cabe.
 func layout() -> void:
 	if not is_instance_valid(panel) or not is_inside_tree():
 		return
-	var area := get_viewport().get_visible_rect().size
-	var width := sheet_width()
 	body.custom_minimum_size.x = inner_width()
-	var wanted := body.get_combined_minimum_size().y + ItemUi.TOP + ItemUi.BOTTOM + ModalCard.PAD_Y * 2.0
-	var limit := area.y - Hud.SHEET_TOP - ItemUi.TAIL
-	var height := minf(wanted, limit)
-	panel.custom_minimum_size = Vector2(width, height)
-	panel.size = Vector2(width, height)
-	_rest_y = area.y - height - ItemUi.TAIL
+	panel.fit(minf(body.get_combined_minimum_size().y, FrameCard.max_content()))
+	_rest_y = FrameCard.rest_y(panel.size.y)
 	if _tween == null or not _tween.is_running():
-		panel.position = Vector2((area.x - width) / 2.0, _rest_y)
+		panel.position = Vector2(FrameCard.rest_x(), _rest_y)
 
 
 func _animate_open() -> void:
@@ -301,18 +250,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 
-## Cartão de papel "próximo passo" (madeira): ícone do objetivo num quadradinho, nome da missão, destino e n/m.
+## Cartão `cv_card` "próximo passo": ícone do objetivo numa bolinha, nome da missão, destino e n/m.
 ## Mantém o nó `NextStepCard` (meta `quest`) e `QuestDestination`.
 static func next_card(id: String) -> Control:
-	var holder := UiKit.vbox(0)
-	holder.name = "NextStepCard"
+	var holder := FrameCard.card("NextStepCard", true, 10.0, 8.0)
 	holder.set_meta("quest", id)
-	var inner := StepCardUi.inner_card(holder, "NextStepPaper", Vector4i(10, 8, 12, 8))
+	var inner := UiKit.vbox(0)
+	inner.name = "NextStepPaper"
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(inner)
 	var goal := ProgressionUi.current_goal(id)
 	var target := Places.quest_target(id)
 	var row := UiKit.hbox(8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(MissionUi.tile(ProgressionUi.goal_icon(goal), "", "NextStepIcon", Vector2(48, 48.0 * 119.0 / 112.0)))
+	var disc := FrameCard.disc(ProgressionUi.goal_icon(goal), 48.0, "NextStepIcon", false, 32.0)
+	row.add_child(disc)
 	var info := UiKit.vbox(0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER

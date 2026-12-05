@@ -8,7 +8,7 @@ extends CanvasLayer
 ## Capítulo concluído: recompensas + novidades.
 func show_chapter(index: int, unlocks: Array[String]) -> void:
 	var chapter: Dictionary = Database.progression.chapters[index - 1]
-	var card := _open({"title": "Capítulo concluído!", "ribbon": Palette.GO, "ribbon_icon": "check", "icon": UiKit.ui_icon("xp"),
+	var card := _open({"title": "Fim do capítulo!", "ribbon": Palette.GO, "ribbon_icon": "check", "icon": UiKit.ui_icon("xp"),
 		"scroll_name": "CelebrationScroll", "fixed_body": true, "confetti": true, "haptic": "big"})
 	card.add_text(str(chapter.name), &"StrongLabel")
 	card.add_chips(ProgressionUi.reward_chips(chapter.get("rewards", {})))
@@ -347,7 +347,7 @@ func _single_unlock(view: Dictionary) -> void:
 	var drawn := 64.0
 	if icon_texture.get_width() <= 32:
 		drawn = float(icon_texture.get_width() * maxi(1, roundi(64.0 / icon_texture.get_width())))
-	var plate := WelcomeSheet._plate(drawn + 24.0, icon_texture, "UnlockIcon", drawn)
+	var plate := FrameCard.disc(icon_texture, drawn + 24.0, "UnlockIcon", true, drawn)
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sheet.add(plate)
 	sheet.add_text(str(view.name), &"TitleLabel")
@@ -416,6 +416,9 @@ func _unlock_grid(views: Array[Dictionary]) -> GridContainer:
 		tile.set_meta("target", target)
 		tile.set_meta("unlock_name", str(view.name))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var card_box := FrameCard.card_style(false, 4.0, 4.0)
+		for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			tile.add_theme_stylebox_override(phase, card_box)
 		var caption := tile.find_child("Visual", true, false).get_child(1) as Label
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tile.pressed.connect(func() -> void:

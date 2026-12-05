@@ -1,10 +1,10 @@
 class_name ModalCard
 extends Control
 ## Cartão modal único da interface (nível, capítulo, Novo!, vínculo, truque, tesouro, achado,
-## volta do passeio raro, roupa nova). Tela cheia com fundo `DIM` e, no meio, o cartão em "madeira ilustrada"
-## (a mesma moldura `item_frame` do detalhe de item): placa de madeira com o título, papel creme com o ícone
-## grande num pratinho bege com raios girando atrás, o corpo que cada tela monta (`box`), chips de madeira que
-## entram um por um e os botões (um verde `primary` + `ghost` amarelo opcional).
+## volta do passeio raro, roupa nova). Tela cheia com fundo `DIM` e, no meio, a janela no padrão v2 (`FrameCard`: moldura
+## `cv_frame` com a placa de título, miolo creme do tamanho do conteúdo, centrada entre o HUD e a barra de abas), com o ícone
+## grande numa bolinha creme com raios girando atrás, o corpo que cada tela monta (`box`), pílulas que entram uma por uma e os
+## botões (um verde `primary` + `ghost` amarelo opcional).
 ## Quem usa é um CanvasLayer (Celebration, WalkResult, GrowthCeremony): `ModalCard.open(self, {...})`
 ## troca o cartão anterior e devolve este. Os botões fecham o CanvasLayer pelos callbacks de quem usa.
 ##
@@ -13,16 +13,11 @@ extends Control
 ## haptic ("" | "big" | "success"), animate (true; false = cartão reaberto sem repetir a entrada),
 ## fixed_body (false; true mantém o corpo fixo e reserva a rolagem para add_scroll_area).
 ##
-## Nós: `CardPanel` (moldura), `Ribbon`/`RibbonTitle` (placa), `Stage`/`Plate`/`BigIcon`/`Rays`, `Body`, o rolável
+## Nós: `CardPanel` (a `FrameCard`), `Ribbon`/`RibbonTitle` (placa), `Stage`/`Plate`/`BigIcon`/`Rays`, `Body`, o rolável
 ## (`scroll_name`), botões `Primary`/`Ghost` (a tela que usa pode renomear).
 
-const WIDTH := 344
-const INNER := 275  # largura útil do corpo: moldura 344 − bordas da madeira (46,5) − folga do papel (2 × 11)
-const PAD_X := 11.0  # folga do papel até o corpo
-const PAD_Y := 12.0
 const SCREEN_GAP := 8.0  # folga mínima até as bordas laterais da tela
-const VERTICAL_GAP := 16.0  # folga até o topo e a base (como antes)
-const PLATE_EXTRA := 20  # pratinho = ícone + 20
+const PLATE_EXTRA := 20  # bolinha = ícone + 20
 const RAYS_PATH := "res://assets/sprites/ui/fx/rays.png"
 const RAYS_PX := 128
 const RAYS_DEGREES_PER_SECOND := 20.0
@@ -30,7 +25,7 @@ const CONFETTI_COUNT := 40
 
 static var _confetti_texture: ImageTexture
 
-var panel: Control
+var panel: FrameCard
 var body: Control
 var scroll: ScrollContainer
 var box: VBoxContainer
@@ -42,7 +37,11 @@ var rays: TextureRect
 var confetti: CPUParticles2D
 var _want_confetti := false
 var _animate := true
+const FADE_H := 20.0  # vão sob a última linha inteira, onde mora o esmaecido
 var _fixed_body := false
+var _checking := false
+var _fade: TextureRect
+var _outer: ScrollContainer  # só existe se a parte fixa não couber (ver `_wrap_overflow`)
 var _scroll_content: Control
 
 
@@ -60,36 +59,17 @@ static func open(host: Node, options: Dictionary) -> ModalCard:
 	return card
 
 
-static func _width() -> float:
-	return minf(float(WIDTH), ItemUi._screen().x - SCREEN_GAP)
+## Largura útil do corpo (a mesma das janelas v2).
+static func inner() -> float:
+	return FrameCard.inner_width()
 
 
 func _build(options: Dictionary) -> void:
-	dim = ColorRect.new()
-	dim.name = "Dim"
-	dim.color = Palette.SCRIM
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	panel = Control.new()
-	panel.name = "CardPanel"
-	panel.theme = load("res://assets/theme/main_theme.tres")
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.custom_minimum_size.x = _width()
-	center.add_child(panel)
-	var art := SellUi.nine("frame", ItemUi.FRAME_MARGINS, "Art", null, "item_")
-	panel.add_child(art)
-	StepCardUi.stretch(art)
-	var paper := SellUi.nine("card", Vector4i(75, 75, 75, 75), "Paper", null, "item_")
-	panel.add_child(paper)
-	SellUi.place(paper, 0.0, ItemUi.IN_L, 1.0, -ItemUi.IN_R, 0.0, ItemUi.TOP, 1.0, -ItemUi.BOTTOM)
-	body = Control.new()
-	body.name = "Body"
-	body.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel.add_child(body)
-	SellUi.place(body, 0.0, ItemUi.IN_L + PAD_X, 1.0, -(ItemUi.IN_R + PAD_X), 0.0, ItemUi.TOP + PAD_Y, 1.0, -(ItemUi.BOTTOM + PAD_Y))
+	dim = FrameCard.dim(self)
+	panel = FrameCard.new(str(options.get("title", "")), Callable(), false)
+	add_child(panel)
+	body = panel.body
+	ribbon = panel.find_child("Ribbon", false, false) as Control
 	scroll = ScrollContainer.new()
 	scroll.name = str(options.get("scroll_name", "ModalScroll"))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -98,23 +78,22 @@ func _build(options: Dictionary) -> void:
 	if not _fixed_body:
 		body.add_child(scroll)
 		StepCardUi.stretch(scroll)
+		FrameCard.attach_bar(scroll, "CardBar")
 	box = UiKit.vbox(int(options.get("separation", 12)))
-	box.custom_minimum_size.x = INNER
+	box.custom_minimum_size.x = inner()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if _fixed_body:
 		body.add_child(box)
 		StepCardUi.stretch(box)
 	else:
 		scroll.add_child(box)
-	var title := str(options.get("title", ""))
-	if title != "":
-		panel.add_child(_ribbon(title))
 	if options.get("hero") is Control:
 		box.add_child(_centered(options.hero as Control))
 	elif options.get("icon") is Texture2D:
 		box.add_child(_stage(options.icon as Texture2D, int(options.get("icon_px", 64)), bool(options.get("rays", true))))
 	if _fixed_body:
 		box.add_child(scroll)
+		FrameCard.attach_bar(scroll, "CardBar")
 		scroll.hide()
 	_animate = bool(options.get("animate", true))
 	_want_confetti = bool(options.get("confetti", false))
@@ -126,29 +105,8 @@ func _build(options: Dictionary) -> void:
 	box.minimum_size_changed.connect(_resize_panel)
 	get_viewport().size_changed.connect(_resize_panel)
 	_resize_panel.call_deferred()
+	_resize_panel()
 	_start()
-
-
-## Placa de madeira no alto da moldura com o título (fonte da madeira; encolhe para caber). Nó `Ribbon`, texto `RibbonTitle`.
-func _ribbon(title: String) -> Control:
-	ribbon = Control.new()
-	ribbon.name = "Ribbon"
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	StepCardUi.stretch(ribbon)
-	var avail := _width() - ItemUi.PLAQUE_X * 2.0
-	var px := 22
-	for candidate in [22, 20, 19, 18, 17, 16, 15, 14, 13]:
-		px = candidate
-		if ItemUi._text_w(title, candidate) <= avail:
-			break
-	var label := MissionUi.text(title, px, Palette.WOOD_CREAM, 3)
-	label.name = "RibbonTitle"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	ribbon.add_child(label)
-	SellUi.place(label, 0.0, ItemUi.PLAQUE_X, 1.0, -ItemUi.PLAQUE_X, 0.0, ItemUi.PLAQUE_Y, 0.0, ItemUi.PLAQUE_BASE)
-	return ribbon
 
 
 ## Ícone grande num pratinho bege, com os raios girando devagar atrás. Pixel (até 32 px) sempre em escala INTEIRA e
@@ -164,7 +122,7 @@ func _stage(texture: Texture2D, icon_px: int, with_rays: bool) -> Control:
 		drawn = texture.get_width() * maxi(1, roundi(icon_px / float(texture.get_width())))
 	var plate_px := drawn + PLATE_EXTRA
 	var height := plate_px + 28 if with_rays else plate_px + 4
-	stage.custom_minimum_size = Vector2(INNER, height)
+	stage.custom_minimum_size = Vector2(inner(), height)
 	if with_rays and ResourceLoader.exists(RAYS_PATH):
 		rays = TextureRect.new()
 		rays.name = "Rays"
@@ -172,19 +130,15 @@ func _stage(texture: Texture2D, icon_px: int, with_rays: bool) -> Control:
 		rays.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		rays.stretch_mode = TextureRect.STRETCH_SCALE
 		rays.size = Vector2(height, height)
-		rays.position = Vector2((INNER - height) / 2.0, 0)
+		rays.position = Vector2((inner() - height) / 2.0, 0)
 		rays.pivot_offset = rays.size / 2.0
 		rays.modulate.a = 0.35
 		rays.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stage.add_child(rays)
-	var plate := SellUi.soft(TextureRect.new())
-	plate.name = "Plate"
-	plate.texture = ItemUi.tex("plate")
-	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate.stretch_mode = TextureRect.STRETCH_SCALE
-	plate.size = Vector2(plate_px, plate_px)
-	plate.position = Vector2((INNER - plate_px) / 2.0, (height - plate_px) / 2.0)
+	# Bolinha creme da peça `cv_tab` atrás do ícone (a bolinha dourada `cv_tab_on` quando há raios).
+	var plate := FrameCard.disc(null, plate_px, "Plate", with_rays)
+	plate.position = Vector2((inner() - plate_px) / 2.0, (height - plate_px) / 2.0)
 	stage.add_child(plate)
 	icon_node = TextureRect.new()
 	icon_node.name = "BigIcon"
@@ -194,7 +148,7 @@ func _stage(texture: Texture2D, icon_px: int, with_rays: bool) -> Control:
 	icon_node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon_node.size = Vector2(drawn, drawn)
-	icon_node.position = Vector2((INNER - drawn) / 2.0, (height - drawn) / 2.0)
+	icon_node.position = Vector2((inner() - drawn) / 2.0, (height - drawn) / 2.0)
 	icon_node.pivot_offset = icon_node.size / 2.0
 	stage.add_child(icon_node)
 	return stage
@@ -265,21 +219,96 @@ static func _confetti_tex() -> ImageTexture:
 	return _confetti_texture
 
 
-## Cartões curtos ficam centrados; listas longas cabem na tela e rolam até os botões finais.
+## Cartões curtos ficam centrados entre o HUD e a barra de abas; listas longas cabem na faixa e rolam até os botões finais.
 func _resize_panel() -> void:
 	if not is_instance_valid(panel) or not is_instance_valid(box) or not is_inside_tree():
 		return
-	var frame_height := ItemUi.TOP + ItemUi.BOTTOM + PAD_Y * 2.0
-	var limit := maxf(0.0, get_viewport().get_visible_rect().size.y - VERTICAL_GAP * 2.0)
+	var limit := FrameCard.max_content()
 	if _fixed_body and is_instance_valid(_scroll_content):
 		# Só a grade cede altura: placa, herói e ações nunca entram na rolagem.
 		var fixed_height := box.get_combined_minimum_size().y - scroll.custom_minimum_size.y
-		var available := limit - frame_height - fixed_height
-		var height := minf(_scroll_content.get_combined_minimum_size().y, maxf(0.0, available))
+		if fixed_height > limit and _outer == null and not _checking:
+			_recheck_overflow()
+		var available := limit - fixed_height
+		var height := _snap_height(_scroll_content.get_combined_minimum_size().y, available)
+		if _outer != null:
+			height = _scroll_content.get_combined_minimum_size().y
 		if not is_equal_approx(scroll.custom_minimum_size.y, height):
 			scroll.custom_minimum_size.y = height
-	var content_height := box.get_combined_minimum_size().y + frame_height
-	panel.custom_minimum_size = Vector2(_width(), minf(content_height, limit))
+	panel.fit(minf(box.get_combined_minimum_size().y, limit))
+	panel.position = Vector2(FrameCard.rest_x(), FrameCard.rest_y(panel.size.y))
+	panel.pivot_offset = panel.size / 2.0
+
+
+## Altura da área que rola: se o conteúdo inteiro cabe, ele todo; senão só LINHAS INTEIRAS (a última visível fica completa) mais um vão
+## de `FADE_H` onde entra o esmaecido. Sem linha medida ainda (layout não assentou), usa o que cabe.
+func _snap_height(content_min: float, available: float) -> float:
+	if content_min <= available:
+		return maxf(0.0, content_min)
+	var bottoms: Array[float] = []
+	_row_bottoms(_scroll_content, 0.0, bottoms)
+	var best := -1.0
+	for bottom in bottoms:
+		if bottom + FADE_H <= available and bottom > best:
+			best = bottom
+	if best < 0.0:
+		if bottoms.is_empty():
+			return maxf(0.0, available)
+		var first: float = bottoms.min()
+		return first if first <= available else maxf(0.0, available)  # a primeira linha inteira, mesmo sem o vão do esmaecido
+	return best + FADE_H
+
+
+## Bordas de baixo (em coordenadas do conteúdo) das linhas: filhos de Flow/Grid/VBox; o resto (cartão, tile, botão) é uma peça só.
+func _row_bottoms(node: Control, offset: float, out: Array[float]) -> void:
+	for child: Node in node.get_children():
+		var control := child as Control
+		if control == null or not control.visible or control.size.y <= 0.0:
+			continue
+		if control is FlowContainer or control is GridContainer or control is VBoxContainer:
+			_row_bottoms(control, offset + control.position.y, out)
+		else:
+			out.append(offset + control.position.y + control.size.y)
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_fade) or not is_instance_valid(scroll) or not _fade.is_inside_tree() or not scroll.is_inside_tree():
+		return
+	var bar := scroll.get_v_scroll_bar()
+	var more := scroll.visible and bar.max_value - bar.page > 1.0 and bar.value < bar.max_value - bar.page - 1.0
+	_fade.visible = more
+	if more:
+		var rect := scroll.get_global_rect()
+		_fade.global_position = Vector2(rect.position.x, rect.end.y - FADE_H)
+		_fade.size = Vector2(rect.size.x, FADE_H)
+
+
+## Nem a parte fixa cabe (tela baixa, bloqueio com motivo longo)? Confere depois de assentar o layout (as primeiras medidas
+## são provisórias) e só então manda a janela toda rolar, para os botões ficarem ao alcance.
+func _recheck_overflow() -> void:
+	_checking = true
+	for i in 3:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	_checking = false
+	if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(box) or not is_instance_valid(scroll) or _outer != null:
+		return
+	var fixed_height := box.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	if fixed_height > FrameCard.max_content():
+		_wrap_overflow()
+		_resize_panel()
+
+
+## Último recurso do corpo fixo: o corpo inteiro vai para uma rolagem (barra fina), como nos cartões sem corpo fixo.
+func _wrap_overflow() -> void:
+	_outer = ScrollContainer.new()
+	_outer.name = "ModalOverflow"
+	_outer.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_outer)
+	StepCardUi.stretch(_outer)
+	FrameCard.attach_bar(_outer, "OverflowBar")
+	body.remove_child(box)
+	_outer.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 ## Adiciona ao corpo e devolve o próprio controle.
@@ -297,6 +326,24 @@ func add_scroll_area(content: Control) -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.minimum_size_changed.connect(_resize_panel)
 	_resize_panel.call_deferred()
+	# Esmaecido creme embaixo da área que rola: indica que continua (nunca um tile cortado sem aviso).
+	_fade = TextureRect.new()
+	_fade.name = "ScrollFade"
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(1.0, 0.965, 0.9, 0.0), Color(1.0, 0.965, 0.9, 1.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0, 0)
+	texture.fill_to = Vector2(0, 1)
+	texture.width = 8
+	texture.height = 32
+	_fade.texture = texture
+	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(_fade)
+	_fade.z_index = 1
+	set_process(true)
 
 
 ## Texto centralizado no corpo, na fonte da madeira (forte/título maiores; `color` null = marrom da madeira).
@@ -321,8 +368,7 @@ func add_text(text: String, variation: StringName = &"", color: Variant = null) 
 
 ## Pílula creme pequena (a mesma do "Quantidade" do detalhe de item) com um texto curto, ex.: "2/16".
 func add_pill(text: String, node_name: String = "CountPill") -> Control:
-	var pill := ItemUi._pill(text)
-	pill.name = node_name
+	var pill := FrameCard.pill(text, null, "neutral", node_name, Callable(), 16)
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(pill)
 	return pill
@@ -342,52 +388,26 @@ func add_chips(chips: Container) -> Container:
 	return chips
 
 
-## Veste um chip liso do `UiKit.chip` com a pele de madeira (a mesma da `StepCardUi.wood_chip`): ícone pixel 32 em escala 1:1
-## e número na fonte da madeira.
+## Veste um chip liso do `UiKit.chip` como pílula v2 dourada (`cv_pill_gold`): ícone pixel 1:1 e número na fonte da madeira.
 static func wood_skin_chip(chip: Control) -> void:
-	if chip == null or not chip is PanelContainer or chip.get_child_count() == 0:
-		return
-	var style := StyleBoxFlat.new()
-	style.bg_color = Palette.WOOD_INSET
-	style.border_color = Color("c9935f")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(18)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 3.0
-	style.content_margin_bottom = 3.0
-	chip.theme_type_variation = &""
-	chip.add_theme_stylebox_override("panel", style)
-	chip.custom_minimum_size.y = 40.0
-	for child: Node in chip.get_child(0).get_children():
-		if child is TextureRect:
-			var picture := child as TextureRect
-			if picture.texture != null and picture.texture.get_width() <= 32:
-				picture.custom_minimum_size = Vector2(32, 32)
-				picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		elif child is Label:
-			var label := child as Label
-			var ink := label.get_theme_color("font_color") if label.has_theme_color_override("font_color") else Palette.WOOD_INK
-			label.theme_type_variation = &""
-			label.theme = HomeUi.theme(19, ink)
-			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	FrameCard.skin_chip(chip, "gold")
 
 
 ## Largura do botão de madeira: segue o texto, entre 168 e a largura do corpo.
 static func button_width(text: String) -> float:
-	return clampf(ItemUi._text_w(text, 18) + 56.0, 168.0, float(INNER))
+	return clampf(ItemUi._text_w(text, 18) + 56.0, 168.0, inner())
 
 
 ## O botão principal do cartão (um só): verde de madeira.
 func add_primary(text: String, on_pressed: Callable) -> Button:
-	var button := WelcomeSheet._button(text, true, button_width(text), "Primary", on_pressed)
+	var button := FrameCard.button(text, "green", button_width(text), "Primary", on_pressed)
 	box.add_child(button)
 	return button
 
 
 ## Ação fraca embaixo ("Continuar"): amarelo de madeira.
 func add_ghost(text: String, on_pressed: Callable) -> Button:
-	var button := WelcomeSheet._button(text, false, button_width(text), "Ghost", on_pressed)
+	var button := FrameCard.button(text, "yellow", button_width(text), "Ghost", on_pressed)
 	box.add_child(button)
 	return button
 

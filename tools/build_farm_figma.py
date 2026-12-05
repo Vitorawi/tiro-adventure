@@ -435,6 +435,7 @@ def main() -> None:
         objects.append(o)
         if nm in ("silo", "celeiro", "cural", "moinho"):
             o["silhouette"] = True
+        if nm in ("celeiro", "cural", "moinho"):  # o silo abre no capítulo 2 (week_silo): sem área fechada
             front = sorted(fp, key=lambda point: point[1])[-2:]
             future.append({"id": oid, "polygon": fp, "gate": front,
                            "requirements": {"growth": "teething"}, "action": "week:later"})

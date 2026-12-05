@@ -184,7 +184,7 @@ func _chapter() -> void:
 	await flush()
 	# O último passo do capítulo 1 é crescer: sem cerimônia pendente aqui, o cartão de capítulo também não abre
 	# (o fim do capítulo junto do crescer fica só com a cerimônia) e a folha de prêmio nunca abre.
-	check(not main.get("_quest_reward").visible and not has_text(main.get("_celebration"), "Capítulo concluído!"), "capítulo que termina em crescer não abre cartão")
+	check(not main.get("_quest_reward").visible and not has_text(main.get("_celebration"), "Fim do capítulo!"), "capítulo que termina em crescer não abre cartão")
 	clear_modals()
 	# Capítulo comum (sem passo de crescer): o cartão de fim de capítulo abre sozinho, sem folha de passo.
 	main.call("_on_chapter_completed", 2)

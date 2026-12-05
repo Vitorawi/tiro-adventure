@@ -178,9 +178,14 @@ func _ui_checks() -> void:
 	for i in 10: await process_frame
 	var scroll: ScrollContainer = card.find_child("WalkResultScroll", true, false)
 	scroll.scroll_vertical = 10000
+	var overflow := card.find_child("ModalOverflow", true, false) as ScrollContainer  # só existe se nem a parte fixa couber
+	if overflow != null:
+		overflow.scroll_vertical = 10000
 	for i in 4: await process_frame
 	var close: Button = card.find_child("CloseResult", true, false)
-	check(scroll.get_global_rect().encloses(close.get_global_rect()), "Oba inteiro acessível no cartão grande")
+	# Janela v2: só o bloco de achados/ganhos rola; o "Oba!" fica fixo, inteiro dentro da moldura e fora da rolagem.
+	var window: Control = card.get("_panel")
+	check(window.get_global_rect().grow(0.5).encloses(close.get_global_rect()) and (overflow != null or not scroll.is_ancestor_of(close)), "Oba inteiro acessível no cartão grande (janela %s, botão %s)" % [window.get_global_rect(), close.get_global_rect()])
 	close.pressed.emit()
 	check(not card.visible, "Oba fecha cartão grande")
 	card.queue_free()

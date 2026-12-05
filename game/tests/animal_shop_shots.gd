@@ -30,6 +30,21 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _hide_modals() -> void:
+	if state != null:
+		state.call("finish_fishing_tutorial")
+	var guide := main.find_child("WeekTutorial", true, false) if main != null else null
+	if guide != null and guide.get_parent() is CanvasLayer:
+		(guide.get_parent() as CanvasLayer).hide()
+	for tutorial_name: String in ["AnglerTutorial", "AlbumTutorial"]:
+		var extra_tutorial := main.find_child(tutorial_name, true, false) if main != null else null
+		if extra_tutorial is CanvasItem:
+			(extra_tutorial as CanvasItem).hide()
+			extra_tutorial.queue_free()
+	# As lições da primeira semana ficam como feitas: o véu e a mãozinha não entram na captura.
+	var week: Variant = state.get("week") if state != null else null
+	if week != null:
+		for row: Dictionary in root.get_node("Database").get("week_tutorials"):
+			week.tutorial[str(row.id)] = {"done": true}
 	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
@@ -74,7 +89,7 @@ func _text_fits(label: Label, name_: String, tag: String) -> void:
 
 func _transforms() -> Dictionary:
 	var result := {}
-	for node in sheet.find_children("*", "Control", true, false):
+	for node in root.find_child("AnimalShopBoard", true, false).find_children("*", "Control", true, false):
 		var control := node as Control
 		if control.is_visible_in_tree():
 			result[str(control.get_path())] = [control.scale, control.size, control.get_global_rect().position]
@@ -101,127 +116,20 @@ func _open(shot_name: String, station: String = "chicken_coop") -> void:
 	_measure(shot_name)
 
 
-func _map_x(x: float, width: float) -> float:
-	var script := load("res://scripts/ui/animal_shop_ui.gd") as Script
-	return float(script.call("map_x", x, width))
-
-
 func _measure(tag: String) -> void:
-	var screen := root.get_visible_rect().size
-	var frame := sheet.find_child("AnimalFrame", true, false) as Control
-	if frame == null:
-		_check(false, "[%s] sem AnimalFrame" % tag)
+	for fail: String in (load("res://tests/helpers/shop_v2_measure.gd") as Script).call("measure", root, tag, "AnimalShopBoard"):
+		failures += 1
+		print("  FAIL: ", fail)
+	var body := root.find_child("AnimalShopBoard", true, false)
+	if body == null:
 		return
-	var fr := frame.get_global_rect()
-	_check(fr.position.x >= 0.0 and fr.end.x <= screen.x, "[%s] moldura fora da tela %s" % [tag, fr])
-	_check(_near(fr.get_center().x, screen.x / 2.0, 1.0), "[%s] moldura não centralizada" % tag)
-	_check(_near(fr.position.x, screen.x - fr.end.x, 1.0), "[%s] folgas da moldura diferentes %.1f / %.1f" % [tag, fr.position.x, screen.x - fr.end.x])
-	var info := "[%s] tela %dx%d moldura %s" % [tag, screen.x, screen.y, fr]
-	# Título centrado na plaquinha.
-	var title := sheet.find_child("AnimalTitle", true, false) as Label
-	var plaque_center := fr.position.x + (_map_x(83.9, fr.size.x) + _map_x(294.2, fr.size.x)) / 2.0
-	_check(_near(title.get_global_rect().get_center().x, plaque_center, 1.0), "[%s] título fora do centro da plaquinha (%.1f x %.1f)" % [tag, title.get_global_rect().get_center().x, plaque_center])
-	_check(title.get_global_rect().position.x >= fr.position.x + _map_x(83.9, fr.size.x) - 0.5 and title.get_global_rect().end.x <= fr.position.x + _map_x(294.2, fr.size.x) + 0.5, "[%s] título passa da plaquinha" % tag)
-	_text_fits(title, "AnimalTitle", tag)
-	var title_font := title.get_theme_font("font")
-	var title_w := title_font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
-	var text_l := title.get_global_rect().get_center().x - title_w / 2.0
-	var text_r := title.get_global_rect().get_center().x + title_w / 2.0
-	var screw_l := fr.position.x + _map_x(102.3, fr.size.x)
-	var screw_r := fr.position.x + _map_x(275.8, fr.size.x)
-	_check(text_l - screw_l >= 6.0 and screw_r - text_r >= 6.0, "[%s] título perto dos parafusos: folga %.1f / %.1f (mín. 6)" % [tag, text_l - screw_l, screw_r - text_r])
-	# Barra de capacidade: texto dentro da faixa e preenchimento dentro dela.
-	var capacity := sheet.find_child("CapacityLabel", true, false) as Label
-	var lane := Rect2(fr.position.x + 49.5, fr.position.y + 108.9, _map_x(304.5, fr.size.x) - 49.5, 22.9)
-	_check(lane.grow(0.5).encloses(capacity.get_global_rect()), "[%s] texto da barra fora da faixa %s %s" % [tag, capacity.get_global_rect(), lane])
-	_text_fits(capacity, "CapacityLabel", tag)
-	var fill := sheet.find_child("CapacityFill", true, false) as Control
-	if fill and fill.visible:
-		_check(lane.grow(0.5).encloses(fill.get_global_rect()), "[%s] preenchimento fora da faixa" % tag)
-	# Grade e cartões.
-	var grid := sheet.find_child("AnimalGrid", true, false) as Control
-	var cards: Array[Control] = []
-	for child in grid.get_children():
-		if str(child.name).begins_with("AnimalCard_"):
-			cards.append(child as Control)
-	var first := cards[0]
-	var fr0 := first.get_global_rect()
-	var columns := {}
-	var pill_w := -1.0
-	var pill_dx := -1.0
-	var name_dx := -1.0
-	for card in cards:
-		var rect := card.get_global_rect()
-		columns[snappedf(rect.position.x, 0.5)] = true
-		_check(_near(card.size.x, first.size.x, 1.0) and _near(card.size.y, first.size.y, 1.0), "[%s] cartão de tamanho diferente %s" % [tag, card.name])
-		var disc := card.find_child("Disc", true, false) as Control
-		_check(_near(disc.get_global_rect().get_center().y, rect.get_center().y, 1.0), "[%s] disco fora do centro vertical em %s" % [tag, card.name])
-		_check(disc.get_global_rect().position.x - rect.position.x >= 3.5, "[%s] disco sem folga em %s" % [tag, card.name])
-		var figure := disc.find_child("Figure", true, false) as Control
-		_check_figure(figure, disc, tag, card.name)
-		var name_label := card.find_child("AnimalName", true, false) as Label
-		var pill := card.find_child("PricePill", true, false) as Control
-		if pill == null:
-			pill = card.find_child("LockPill", true, false) as Control
-		_check(_near(name_label.get_global_rect().position.x, pill.get_global_rect().position.x, 1.0), "[%s] nome e pílula em bordas diferentes em %s" % [tag, card.name])
-		_check(not name_label.get_global_rect().intersects(pill.get_global_rect()), "[%s] nome sobre a pílula em %s" % [tag, card.name])
-		_check(card.get_global_rect().grow(0.5).encloses(pill.get_global_rect()) and card.get_global_rect().grow(0.5).encloses(name_label.get_global_rect()), "[%s] conteúdo fora do cartão %s" % [tag, card.name])
-		_check(pill.get_global_rect().end.x <= rect.end.x - 3.5, "[%s] pílula sem folga à direita em %s" % [tag, card.name])
-		var dx := pill.get_global_rect().position.x - rect.position.x
-		if pill_w < 0.0:
-			pill_w = pill.size.x
-			pill_dx = dx
-			name_dx = name_label.get_global_rect().position.x - rect.position.x
-		_check(_near(pill.size.x, pill_w, 0.5) and _near(dx, pill_dx, 1.0), "[%s] pílula com largura/borda diferente em %s" % [tag, card.name])
-		_check(_near(name_label.get_global_rect().position.x - rect.position.x, name_dx, 1.0), "[%s] nome fora da coluna em %s" % [tag, card.name])
-		_check(name_label.get_visible_line_count() <= 2, "[%s] nome com mais de 2 linhas" % tag)
-		_text_fits(card.find_child("Price", true, false) as Label, "Price", tag)
-		_text_fits(card.find_child("LockText", true, false) as Label, "LockText", tag)
-		var owned := card.find_child("Owned", true, false) as Control
-		if owned:
-			_check(disc.get_global_rect().grow(1.0).encloses(owned.get_global_rect()), "[%s] selo ×N fora do disco em %s" % [tag, card.name])
-			_text_fits(owned.find_child("*", true, false) as Label, "Owned", tag)
-		var action := card.find_child("Buy_*", true, false) as Control
-		if action == null:
-			action = card.find_child("Locked_Buy_*", true, false) as Control
-		_check(action != null, "[%s] sem Buy_ nem Locked_Buy_ em %s" % [tag, card.name])
-		if action:
-			_check(action.size.x >= 43.5 and action.size.y >= 43.5, "[%s] alvo de toque menor que 44 em %s" % [tag, card.name])
-	_check(columns.size() <= 2, "[%s] mais de 2 colunas: %s" % [tag, columns.keys()])
-	var last_right := -1.0
-	for card in cards:
-		last_right = maxf(last_right, card.get_global_rect().end.x)
-	var gap_l := fr0.position.x - fr.position.x - CREME_L
-	var gap_r := fr.end.x - CREME_R - last_right
-	var gutter := sheet.find_child("ScrollGutter", true, false) as Control
-	if cards.size() >= 2 and not (gutter != null and gutter.visible):
-		_check(_near(gap_l, gap_r, 1.5), "[%s] folga até o papel: esquerda %.1f != direita %.1f" % [tag, gap_l, gap_r])
-		var h_gap := cards[1].get_global_rect().position.x - fr0.end.x
-		_check(_near(h_gap, 8.0, 0.5), "[%s] espaço entre colunas %.1f" % [tag, h_gap])
-	if cards.size() >= 3:
-		_check(_near(cards[2].get_global_rect().position.y - fr0.end.y, 8.0, 0.5), "[%s] espaço entre linhas diferente de 8" % tag)
-	# Tábua e botão.
-	var board := sheet.find_child("AnimalBoard", true, false) as Control
-	var br := board.get_global_rect()
-	_check(_near(br.get_center().x, fr.get_center().x, 1.0), "[%s] tábua não centralizada" % tag)
-	_check(br.end.y <= screen.y + 0.5, "[%s] tábua passa do fim da tela (%.1f > %.1f)" % [tag, br.end.y, screen.y])
-	_check(br.position.y >= fr.end.y, "[%s] tábua dentro da moldura" % tag)
-	_check(_near(br.size.x, fr.size.x, 1.0), "[%s] tábua com largura diferente da moldura (%.1f x %.1f)" % [tag, br.size.x, fr.size.x])
-	var tabs := main.find_child("TabBar", true, false) as Control
-	if tabs and tabs.is_visible_in_tree():
-		_check(br.end.y <= tabs.get_global_rect().position.y + 0.5, "[%s] tábua sobre a barra de abas (%.1f > %.1f)" % [tag, br.end.y, tabs.get_global_rect().position.y])
-		_check(fr.end.y <= tabs.get_global_rect().position.y, "[%s] moldura sobre a barra de abas" % tag)
-	var view := sheet.find_child("ViewAnimals", true, false) as Control
-	var vr := view.get_global_rect()
-	_check(_near(vr.get_center().x, br.get_center().x, 1.0) and _near(vr.get_center().y, br.get_center().y, 1.0), "[%s] botão fora do centro da tábua" % tag)
-	_check(vr.size.x >= 43.5 and vr.size.y >= 43.5, "[%s] botão menor que 44" % tag)
-	_text_fits(view.find_child("ViewAnimalsLabel", true, false) as Label, "ViewAnimalsLabel", tag)
-	_check(vr.position.x - br.position.x - 99.7 >= 8.0, "[%s] botão a menos de 8 px do ninho (%.1f)" % [tag, vr.position.x - br.position.x - 99.7])
-	_check(br.end.x - vr.end.x - 79.1 >= 8.0, "[%s] botão a menos de 8 px da casinha da direita (%.1f)" % [tag, br.end.x - vr.end.x - 79.1])
-	var close := frame.find_child("CloseButton", true, false) as Control
-	_check(close.get_global_rect().size.x >= 43.5 and close.get_global_rect().size.y >= 43.5, "[%s] X menor que 44" % tag)
-	_check(frame.get_global_rect().grow(0.5).encloses(close.get_global_rect()), "[%s] X fora da moldura" % tag)
-	print(info, " cartões %d tamanho %s tábua %s" % [cards.size(), first.size, br])
+	var seen := 0
+	for figure in body.find_children("Figure", "TextureRect", true, false):
+		var disc := figure.get_parent() as Control
+		if disc.is_visible_in_tree() and root.get_visible_rect().encloses(disc.get_global_rect()):
+			_check_figure(figure as Control, disc, tag, str(disc.get_parent().name))
+			seen += 1
+	_check(seen > 0, "[%s] nenhum animal na grade" % tag)
 
 
 func _close() -> void:

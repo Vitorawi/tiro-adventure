@@ -2343,6 +2343,8 @@ func collect(station_id: String) -> Dictionary:
 		_count("produce", qty)
 		var dish := dish_of_item(output)
 		_link_key_quests(dish, output, "produce")
+		if not dish.is_empty():
+			_count("dish_ready", qty)  # prato pronto recolhido (o pedido da carroça pede um prato feito na hora)
 		if dish.get("type") == "biscoito" and "aveia" in dish.ingredients:
 			_count("week_oat_biscuit", qty)
 		if dish.get("type") == "sopinha":

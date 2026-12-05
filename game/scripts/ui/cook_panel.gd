@@ -93,6 +93,7 @@ static func open(for_room: RoomView, id: String = "stove", focus: String = "") -
 	if is_instance_valid(_current):
 		_current.close(true)
 	NotebookPanel.close_current(true)
+	FramePanel.close_current(true)
 	var panel := CookPanel.new()
 	panel.name = "CookPanel"
 	panel.room = for_room
