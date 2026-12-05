@@ -897,13 +897,47 @@ func start_trick_lesson(id: String) -> String:
 		_trick_lesson = {"id": id, "step": 0, "points": 0}
 		var saved: Dictionary = week.tutorial.get("lesson", {})
 		if saved.get("id") == id and int(saved.get("period", -1)) == trick_lesson_period():
-			_trick_lesson.step = clampi(int(saved.step), 0, int(Database.progression.trick_settings.lesson.repetitions) * 3 - 1)
-			_trick_lesson.points = clampi(int(saved.points), 0, 20)
+			_trick_lesson.step = clampi(int(saved.step), 0, int(Database.progression.trick_settings.lesson.cards) - 1)
+			_trick_lesson.points = clampi(int(saved.points), 0, 2 * int(Database.progression.trick_settings.lesson.cards))
 	return error
 
 
+## Quantos cartões já foram resolvidos na aula em andamento.
 func trick_lesson_position() -> int:
 	return int(_trick_lesson.get("step", 0))
+
+
+## Os cartões da aula (ids de truques), sempre os mesmos no mesmo período: cerca de metade é o truque da aula (mais no
+## começo) e o resto mistura o que o Tiro já aprendeu. Sem nada aprendido, todos são o truque da aula.
+func trick_lesson_sequence(id: String) -> Array[String]:
+	var cards := int(Database.progression.trick_settings.lesson.cards)
+	var others: Array[String] = []
+	for learned in learned_lesson_tricks():
+		if learned != id:
+			others.append(learned)
+	var out: Array[String] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id) + trick_lesson_period() * 7919
+	var own_left := ceili(cards / 2.0)
+	var open: Array[int] = []
+	for i in cards:
+		open.append(i)
+	var mine: Dictionary = {}
+	if others.is_empty():
+		own_left = cards
+	# Os primeiros cartões são sempre do truque da aula; o resto dos "seus" cai em lugares sorteados.
+	for i in mini(3, own_left):
+		mine[i] = true
+		open.erase(i)
+	own_left -= mine.size()
+	while own_left > 0 and not open.is_empty():
+		var pick := open[rng.randi_range(0, open.size() - 1)]
+		mine[pick] = true
+		open.erase(pick)
+		own_left -= 1
+	for i in cards:
+		out.append(id if mine.has(i) else others[rng.randi_range(0, others.size() - 1)])
+	return out
 
 
 func cancel_trick_lesson(id: String) -> void:
@@ -911,30 +945,20 @@ func cancel_trick_lesson(id: String) -> void:
 		_trick_lesson.clear()
 
 
-## Cada ação avança um passo. Marcar e premiar recebem segundos desde o início do passo.
-func trick_lesson_step(id: String, step: String, value: float) -> Dictionary:
-	var steps := ["show", "mark", "reward"]
-	if _trick_lesson.get("id", "") != id or step != steps[int(_trick_lesson.step) % steps.size()] or not is_finite(value) or value < 0.0:
-		return {"error": "Esse passo ainda não está pronto"}
+## Cada cartão resolvido avança um passo: `result` 0 errou/passou, 1 Boa, 2 Perfeito (soma 0, 1 ou 2 pontos).
+## O último cartão fecha a aula (gasta 1 biscoito uma vez, conta os acertos pelas estrelas).
+func trick_lesson_card(id: String, result: int) -> Dictionary:
+	if _trick_lesson.get("id", "") != id or result < 0 or result > 2:
+		return {"error": "Esse cartão ainda não está pronto"}
 	var error := trick_lesson_error(id)
 	if error != "":
 		cancel_trick_lesson(id)
 		return {"error": error}
 	var rules: Dictionary = Database.progression.trick_settings.lesson
-	var points := 0
-	match step:
-		"show": points = 1 if value == 1.0 else 0
-		"mark":
-			var distance := absf(value - float(rules.mark_at))
-			var tolerance := 0.8 if trick_level(id) >= 2 else 1.0
-			if distance <= float(rules.mark_perfect) * tolerance:
-				points = 2
-			elif distance <= float(rules.mark_good) * tolerance:
-				points = 1
-		"reward": points = int(value <= float(rules.reward_seconds))
+	var points := result
 	_trick_lesson.points += points
 	_trick_lesson.step += 1
-	if int(_trick_lesson.step) < int(rules.repetitions) * steps.size():
+	if int(_trick_lesson.step) < int(rules.cards):
 		var tutorial_id: String = {"sit": "sit", "paw": "paw", "lie_down": "down"}.get(id, "")
 		if tutorial_id != "" and week.tutorial.get("arrival", {}).get("done", false) and not week.tutorial.get(tutorial_id, {}).get("done", false):
 			week.tutorial.lesson = _trick_lesson.merged({"period": trick_lesson_period()})
@@ -1023,7 +1047,9 @@ func cancel_trick_show() -> void:
 	_trick_show.clear()
 
 
-func trick_show_step(id: String, success: bool) -> Dictionary:
+## Resolve o próximo cartão do show (`result` 0 errou, 1 Boa, 2 Perfeito). Errar não repete: o show segue, só deixa de
+## ser perfeito (sem nenhum erro).
+func trick_show_card(id: String, result: int) -> Dictionary:
 	if _trick_show.is_empty():
 		return {"error": "O show ainda não começou"}
 	var sequence: Array = _trick_show.sequence
@@ -1032,9 +1058,10 @@ func trick_show_step(id: String, success: bool) -> Dictionary:
 	if error != "" or int(_trick_show.day) != week_day():
 		cancel_trick_show()
 		return {"error": error if error != "" else "Comece o show de hoje"}
-	if id != sequence[index] or not success:
+	if id != sequence[index] or result < 0 or result > 2:
+		return {"error": "Esse cartão ainda não está pronto"}
+	if result == 0:
 		_trick_show.perfect = false
-		return {"index": index, "retry": true}
 	_trick_show.index += 1
 	if index + 1 < sequence.size():
 		return {"index": index + 1}
@@ -1138,7 +1165,11 @@ func feed(item_id: String, trick_offer: Dictionary = {}) -> bool:
 	var effects: Dictionary = Database.items.get(item_id, {}).get("feed", {})
 	if (walking() and _forced_meal == "") or effects.is_empty() or inventory.count(item_id) < 1:
 		return false
-	var trick := str(trick_offer.id) if not trick_offer.is_empty() and trick_offer == meal_trick_offer(item_id) else ""
+	# `quality` ("perfect") vem do gesto desenhado e não faz parte da oferta: só decide o tamanho do bônus.
+	var plain_offer := trick_offer.duplicate()
+	plain_offer.erase("quality")
+	var trick := str(trick_offer.id) if not trick_offer.is_empty() and plain_offer == meal_trick_offer(item_id) else ""
+	var perfect_trick := trick != "" and str(trick_offer.get("quality", "")) == "perfect"
 	var meal_before: Dictionary = {}
 	for row: Dictionary in growth_info().requirements:
 		# Só a refeição que esta comida alimenta (a papinha de peixe não é a cenoura gelada).
@@ -1148,7 +1179,7 @@ func feed(item_id: String, trick_offer: Dictionary = {}) -> bool:
 	inventory.remove(item_id)
 	dog.apply(effects, now())
 	var dessert := meal_dessert(item_id)
-	_register_meal(item_id, trick)
+	_register_meal(item_id, trick, perfect_trick)
 	if dessert:
 		Events.tiro_said.emit(str(Database.week_story.get("food_lesson", {}).get("dessert", "Sobremesa! Não vale patinha.")))
 	if not is_meal_item(item_id) and food_lesson_done() and not progress.seen.has("snack_note"):
@@ -1278,7 +1309,7 @@ func yard_open(kind: String) -> bool:
 
 
 func yard_error(kind: String) -> String:
-	if kind not in ["ball", "rope", "name", "hide"]: return "Brincadeira desconhecida."
+	if kind not in ["ball", "catch", "run", "air"]: return "Brincadeira desconhecida."
 	if not yard_open(kind): return "Continue a História"
 	if walking(): return away_text()
 	if dog.sleeping: return "Shh... ele está dormindo."
@@ -1294,8 +1325,8 @@ func yard_rewards_left(kind: String) -> int:
 	return maxi(0, int(yard_rules().limit) - used)
 
 
-func yard_record() -> int:
-	return int(week.play.get("best", 0))
+func yard_record(kind: String = "ball") -> int:
+	return int(week.play.get("best" if kind == "ball" else "best_" + kind, 0))
 
 
 func start_yard_round(kind: String) -> Dictionary:
@@ -1347,6 +1378,10 @@ func yard_throw(id: int, drag: Vector2) -> Dictionary:
 	if not _yard_valid(id, "ball") or not _yard_round.landing.is_empty(): return {}
 	var flight := yard_flight(id, drag)
 	if flight.is_empty(): return {}
+	# A mira mostra só o começo do voo; a bolinha ainda desvia um pouquinho (vento, quique), então o pouso não é exato.
+	var scatter := float(yard_rules().launch.get("scatter", 0.0))
+	if scatter > 0.0 and not flight.bounce:
+		flight.end = (flight.end as Vector2) + Vector2(randf_range(-scatter, scatter), randf_range(-scatter, scatter) * 0.6)
 	var base := 0
 	var hit := ""
 	var label := "Tiro foi atrás da bolinha!"
@@ -1391,33 +1426,22 @@ func yard_finish_throw(id: int, jump: bool) -> Dictionary:
 	return result
 
 
-func yard_rope_hold(id: int) -> bool:
-	if not _yard_valid(id, "rope") or float(_yard_round.hold_at) >= 0.0: return false
-	_yard_round.hold_at = _yard_seconds()
-	return true
+## Chuva de petiscos, Corrida no quintal e Pega no ar!: a partida roda na tela (sorteio pela semente da rodada) e termina aqui. O placar
+## é limitado pelo tempo jogado (`max_per_second`), e a rodada precisa de pelo menos `min_seconds`.
+func yard_arcade_rules(kind: String) -> Dictionary:
+	return yard_rules().get(kind, {})
 
 
-func yard_rope_elapsed(id: int) -> float:
-	if _yard_round.get("id") != id or float(_yard_round.hold_at) < 0.0: return -1.0
-	return _yard_seconds() - float(_yard_round.hold_at)
-
-
-func yard_rope_release(id: int, canceled: bool = false) -> Dictionary:
-	if not _yard_valid(id, "rope"): return {}
-	var elapsed := yard_rope_elapsed(id)
-	if elapsed < 0.0: return {}
-	var timing: Dictionary = yard_rules().rope
-	if canceled or elapsed < 0.2:
-		_yard_round.hold_at = -1.0
-		return {}
-	var hit := elapsed >= float(timing.opens) and elapsed <= float(timing.closes)
-	_yard_round.score += int(hit)
-	_yard_round.turn += 1
-	_yard_round.hold_at = -1.0
-	var result := {"hit": hit, "score": _yard_round.score, "turn": _yard_round.turn}
-	if int(_yard_round.turn) == int(yard_rules().pulls):
-		result.merge(_finish_yard_round())
-	return result
+func yard_arcade_finish(id: int, score: int) -> Dictionary:
+	var kind := str(_yard_round.get("kind", ""))
+	if kind not in ["catch", "run", "air"] or not _yard_valid(id, kind): return {}
+	var rules := yard_arcade_rules(kind)
+	var elapsed := _yard_seconds() - float(_yard_round.since)
+	if elapsed < float(rules.get("min_seconds", 3.0)): return {}
+	var cap := ceili(minf(elapsed, float(rules.seconds) + 5.0) * float(rules.max_per_second))
+	_yard_round.score = clampi(score, 0, cap)
+	_yard_round.turn = 1
+	return _finish_yard_round()
 
 
 func yard_find(id: int, spot: int) -> Dictionary:
@@ -1428,12 +1452,6 @@ func yard_find(id: int, spot: int) -> Dictionary:
 	var result := _finish_yard_round()
 	result.found = true
 	return result
-
-
-func yard_answer_name(id: int) -> Dictionary:
-	if not _yard_valid(id, "name") or _yard_seconds() - float(_yard_round.since) < 0.75:
-		return {}
-	return _finish_yard_round()
 
 
 func _finish_yard_round() -> Dictionary:
@@ -1451,9 +1469,7 @@ func _finish_yard_round() -> Dictionary:
 			if key < oldest: periods.erase(key)
 		var usage: Dictionary = periods.get_or_add(period, {})
 		usage[kind] = int(yard_rules().limit) - left + 1
-		if kind == "name":
-			_count("name_call")
-		else:
+		if true:
 			var happiness := int(yard_rules().happiness["squeak" if kind == "ball" and squeak else kind])
 			var before := dog.get_need("happiness", now())
 			dog.apply({"happiness": happiness}, now())
@@ -1462,18 +1478,19 @@ func _finish_yard_round() -> Dictionary:
 			result.smart = _gain_moment("smart", "hide" if kind == "hide" else "play", true, true)
 			_count("play")
 			_count("yard:" + kind)
-			if kind == "rope": _count("play_rope")
+			if kind in ["catch", "run", "air"]: _count("play_" + kind)
 			if kind == "hide":
 				_count("hide")
 				_count("hide_found")
 			_album_event("played")
-	if kind == "ball":
+	if kind in ["ball", "catch", "run", "air"]:
 		var day := maxi(week.high_day, week_day_number())
-		var daily: Dictionary = week.play.get("daily", {})
+		var daily_key := "daily" if kind == "ball" else "daily_" + kind
+		var daily: Dictionary = week.play.get(daily_key, {})
 		if day > int(daily.get("day", -1)):
 			daily = {"day": day, "score": 0, "paid": false}
-			week.play.daily = daily
-		week.play["best"] = maxi(yard_record(), score)
+			week.play[daily_key] = daily
+		week.play["best" if kind == "ball" else "best_" + kind] = maxi(yard_record(kind), score)
 		if day == int(daily.day) and score > int(daily.score):
 			daily.score = score
 			if left > 0 and not daily.paid:
@@ -1481,7 +1498,8 @@ func _finish_yard_round() -> Dictionary:
 				daily.paid = true
 				coins += payout
 				result.coins = payout
-		result.record = yard_record()
+		result.record = yard_record(kind)
+		result.score = score
 	_changed()
 	return result
 
@@ -8127,7 +8145,7 @@ func meal_error(item_id: String) -> String:
 ## Registra a refeição como ✓ da metade (chamada pelo `feed`). Devolve a metade contada ("" = não contou: lanche, antes da
 ## aula da comida, ou sobremesa, quando a metade já tem ✓). Refeição da tigela (`_forced_meal`) conta na metade e no dia
 ## dela, no instante em que a metade começou.
-func _register_meal(item_id: String, trick: String = "") -> String:
+func _register_meal(item_id: String, trick: String = "", perfect_trick: bool = false) -> String:
 	if not is_meal_item(item_id):
 		return ""
 	var forced := _forced_meal != ""
@@ -8147,7 +8165,7 @@ func _register_meal(item_id: String, trick: String = "") -> String:
 		if trick != "":
 			record[period]["trick"] = trick
 			var rules: Dictionary = Database.progression.trick_settings.meal
-			dog.apply(rules.bonus_good if trick_level(trick) >= 2 else rules.bonus, now())
+			dog.apply(rules.bonus_good if perfect_trick else rules.bonus, now())
 			_count("trick_meal")
 			_count("trick_meal:" + trick)
 	week.days[str(day)] = record

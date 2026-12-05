@@ -241,10 +241,8 @@ func _teach_paw() -> void:
 	state.dev_week_hour(12)
 	state.inventory.add("apple_biscuit")
 	check(state.start_trick_lesson("paw") == "", "começa Aula de Dá a pata")
-	for i in 5:
-		state.trick_lesson_step("paw", "show", 1.0)
-		state.trick_lesson_step("paw", "mark", 1.0)
-		state.trick_lesson_step("paw", "reward", 0.0)
+	for i in 10:
+		state.trick_lesson_card("paw", 2)
 
 
 func _dig_any() -> void:

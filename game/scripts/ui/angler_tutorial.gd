@@ -120,6 +120,8 @@ func _try_start() -> void:
 	var sheet := main.get_node_or_null("Sheet")
 	if sheet != null and bool(sheet.call("is_open")):
 		return
+	if PurchaseCard.current() != null or FramePanel.current() != null:  # janelas v2 também seguram a aula da vovó
+		return
 	if bool(main.call("notice_blocked")):
 		return
 	_build_layer()

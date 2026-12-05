@@ -46,7 +46,7 @@ func _hide_modals() -> void:
 
 ## Na história o quintal inteiro abre no capítulo 10 (e a carroça no 9); o teste escalona as variantes pelo dia do teste (era o calendário
 ## antigo) trocando `week_play.days` em memória, para exercitar cada uma delas.
-const STAGGER := {"ball": 1, "name": 1, "fetch": 2, "rope": 4, "squeak": 5, "lake": 6, "hide": 6}
+const STAGGER := {"ball": 1, "catch": 1, "fetch": 2, "run": 4, "squeak": 5, "lake": 6, "air": 6}
 
 
 func day(date: int, hour: int) -> void:
@@ -139,7 +139,7 @@ func open_mode(id: String) -> Node:
 	tap(id)
 	await pause(0.22)
 	var game := main.get_node_or_null("YardPlay")
-	if id != "YardHide": check(game != null, "menu abriu " + id)
+	check(game != null, "menu abriu " + id)
 	return game
 
 
@@ -162,19 +162,33 @@ func _run() -> void:
 	root.add_child(main)
 	await pause(0.7)
 	day(1, 9)
-	check(not state.call("yard_open", "fetch") and not state.call("yard_open", "rope"), "dia 1 só bolinha de pano e nome")
-	check(not row("name").is_empty() and not row("name").done, "gancho do nome pendente")
-	var game := await open_mode("YardName")
+	check(not state.call("yard_open", "fetch") and not state.call("yard_open", "run"), "dia 1 só bolinha de pano e Chuva de petiscos")
+	check(not row("catch").is_empty() and not row("catch").done, "gancho da Chuva pendente")
+	var rules_catch: Dictionary = state.call("yard_rules").catch
+	var catch_seconds := float(rules_catch.seconds)
+	rules_catch.seconds = 3.2  # partida curta só no teste (o placar vale pelo tempo jogado)
+	var game := await open_mode("YardCatch")
 	if game == null:
 		quit(1)
 		return
-	await shot("02_tiro")
-	await pause(0.8)
-	check(stat("name_call") == 1 and row("name").done, "Tiro atende e conta no Para crescer")
+	var catch_stage := game.find_child("YardStage", true, false) as Control
+	var lane := catch_stage.get_global_rect().position + catch_stage.size * Vector2(0.3, 0.8)
+	touch(lane, true)
+	drag(lane, lane + Vector2(120, 0))
+	await pause(0.5)
+	check(float(game.get("_target_x")) > 0.5, "arrastar leva o Tiro para o lado")
+	touch(lane + Vector2(120, 0), false)
+	await shot("02_chuva")
+	var catch_deadline := Time.get_ticks_msec() + 6000
+	while game.get("result").is_empty() and Time.get_ticks_msec() < catch_deadline:
+		await process_frame
+	rules_catch.seconds = catch_seconds
+	check(game.get("result").get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
+	check(state.call("yard_arcade_finish", 999, 50).is_empty(), "rodada encerrada não aceita placar")
 	tap("YardExit")
 	yard.call("open")
 	await pause(0.4)
-	check(button("YardRope").disabled and button("YardHide").disabled, "menu mostra os dias de abertura")
+	check(button("YardRun").disabled and button("YardAir").disabled, "menu mostra os dias de abertura")
 	await shot("01_quintal")
 	tap("YardBall")
 	await pause(0.24)
@@ -187,7 +201,7 @@ func _run() -> void:
 		await launch(game, Vector2.ZERO)
 		await wait_landing(game)
 	var first_result: Dictionary = game.get("result")
-	check(first_result.get("score") == 0 and stat("play") == 1 and row("play").have == 1, "cinco toques no dia 1 contam uma partida sem pontos")
+	check(first_result.get("score") == 0 and stat("play") == 2 and row("play").have == 2, "cinco toques no dia 1 contam uma partida sem pontos")
 	tap("YardExit")
 	await process_frame
 
@@ -241,7 +255,7 @@ func _run() -> void:
 				tap("YardJump")
 				await process_frame
 				state.call("yard_rules").jump.closes = jump_closes
-				check(str((game.find_child("YardScore", true, false) as Label).text).begins_with("6 pts"), "Pula! dobra os três pontos do arco")
+				check(str((game.find_child("YardScore", true, false) as Label).text).begins_with("10 pts"), "Pula! dobra os cinco pontos do arco")
 			else:
 				await wait_landing(game)
 		var outcome: Dictionary = game.get("result")
@@ -249,7 +263,7 @@ func _run() -> void:
 		check(outcome.get("rewarded") == (part < 3), "recibo de prêmio da partida %d" % part)
 		check(outcome.get("smart") == int(part < 2), "teto de Esperteza da partida %d" % part)
 		if part == 0:
-			check(outcome.get("score") == 18 and outcome.get("record") == 18 and outcome.get("coins") == int(rules.record_coins), "placar, recorde e moedas")
+			check(outcome.get("score") == 30 and outcome.get("record") == 30 and outcome.get("coins") == int(rules.record_coins), "placar, recorde e moedas")
 			await shot("06_resultado")
 		else:
 			check(outcome.get("coins") == 0, "recorde só paga uma vez no dia")
@@ -262,7 +276,7 @@ func _run() -> void:
 	await process_frame
 	var save: Dictionary = state.call("to_dict")
 	state.call("from_dict", save)
-	check(state.call("yard_record") == 18 and state.call("yard_rewards_left", "ball") == 0, "save guarda recorde e limite")
+	check(state.call("yard_record") == 30 and state.call("yard_rewards_left", "ball") == 0, "save guarda recorde e limite")
 	day(2, 15)
 	check(state.call("yard_rewards_left", "ball") == 3, "renova no próximo período")
 	game = await open_mode("YardBall")
@@ -277,22 +291,35 @@ func _run() -> void:
 	await process_frame
 
 	day(3, 9)
-	check(state.call("start_yard_round", "rope").has("error"), "cordinha fechada no dia 3")
+	check(state.call("start_yard_round", "run").has("error"), "Corrida fechada no dia 3")
 	state.call("dev_set_phase", "puppy")
 	day(4, 9)
-	game = await open_mode("YardRope")
+	var rules_run: Dictionary = state.call("yard_rules").run
+	var run_seconds := float(rules_run.seconds)
+	rules_run.seconds = 3.2
+	game = await open_mode("YardRun")
 	if game == null:
 		quit(1)
 		return
 	var stage := game.find_child("YardStage", true, false) as Control
-	var hold := stage.get_global_rect().position + stage.size * Vector2(0.5, 0.68)
-	for i in 3:
-		touch(hold, true)
-		await pause(0.45 if i == 1 else 1.12)
-		if i == 0: await shot("07_cordinha")
-		touch(hold, false)
+	var swipe_at := stage.get_global_rect().position + stage.size * Vector2(0.5, 0.6)
+	touch(swipe_at, true)
+	drag(swipe_at, swipe_at + Vector2(-60, 0))
+	await process_frame
+	touch(swipe_at + Vector2(-60, 0), false)
+	await process_frame
+	check(int(game.get("_lane")) == 0, "deslizar troca de faixa")
+	touch(swipe_at, true)
+	await process_frame
+	touch(swipe_at, false)
+	await process_frame
+	check(bool(game.call("_airborne")), "tocar faz o Tiro pular")
+	await shot("07_corrida")
+	var run_deadline := Time.get_ticks_msec() + 6000
+	while game.get("result").is_empty() and Time.get_ticks_msec() < run_deadline:
 		await process_frame
-	check(game.get("result").score == 2 and stat("play_rope") == 1 and row("rope").done, "três puxões, dois no ritmo e gancho da cordinha")
+	rules_run.seconds = run_seconds
+	check(game.get("result").get("done", false) and stat("play_run") == 1 and row("run").done, "a Corrida termina e conta no Para crescer")
 	tap("YardExit")
 	await process_frame
 	var normal: Dictionary = state.call("start_yard_round", "ball")
@@ -300,7 +327,7 @@ func _run() -> void:
 	var regular: Dictionary = state.call("yard_flight", int(normal.id), distance)
 	state.call("cancel_yard_round", int(normal.id))
 	day(5, 9)
-	check(state.call("start_yard_round", "hide").has("error"), "esconde-esconde fechado no dia 5")
+	check(state.call("start_yard_round", "air").has("error"), "Pega no ar! fechado no dia 5")
 	var loan_ended: Dictionary = state.call("start_yard_round", "ball")
 	check(not loan_ended.variant.squeak, "dia 5 ainda usa a bolinha de pano antes da compra")
 	state.call("cancel_yard_round", int(loan_ended.id))
@@ -320,21 +347,23 @@ func _run() -> void:
 	check(game.get("landing").bounce, "quica na ponte no dia 6")
 	tap("YardExit")
 	await process_frame
-	var treats: Dictionary = state.get("inventory").counts.duplicate()
 	state.call("finish_fishing_tutorial")
-	state.get("growth").phase = "puppy"  # os ganchos dos brinquedos são do Dentinhos (F01): a lista mostrada é a dele
-	await open_mode("YardHide")
-	var hide_game := main.find_child("YardHideSeek", true, false)
-	check(hide_game != null, "Esconde-esconde abre no dia 6")
-	if hide_game != null:
-		await pause(1.15)
-		var spot := int(hide_game.get("_yard_round").hideout)
-		await shot("09_esconde_esconde")
-		tap("Hideout_%d" % ((spot + 1) % 3))
-		check(stat("hide_found") == 0 and not hide_game.get("finished"), "esconderijo errado permite procurar")
-		tap("Hideout_%d" % spot)
-		check(stat("hide_found") == 1 and hide_game.get("finished"), "toque no rabo revela o Tiro")
-		check(row("play").have == 2 and state.get("inventory").counts == treats, "cordinha e esconderijo contam; sem custo de petisco")
-		await shot("10_achou")
+	state.get("growth").phase = "puppy"
+	var rules_air: Dictionary = state.call("yard_rules").air
+	var air_seconds := float(rules_air.seconds)
+	rules_air.seconds = 3.2
+	game = await open_mode("YardAir")
+	check(game != null and game.get("kind") == "air", "Pega no ar! abre no dia 6")
+	if game != null:
+		await pause(0.6)
+		check((game.find_child("YardJump", true, false) as Control).visible, "Pula! aparece no Pega no ar!")
+		await shot("09_pega_no_ar")
+		var deadline_air := Time.get_ticks_msec() + 8000
+		while game.get("result").is_empty() and Time.get_ticks_msec() < deadline_air:
+			await process_frame
+		check(game.get("result").get("done", false) and stat("play_air") == 1, "o Pega no ar! termina e conta")
+		tap("YardExit")
+		await process_frame
+	rules_air.seconds = air_seconds
 	print("PLAY WEEK: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)

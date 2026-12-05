@@ -30,7 +30,7 @@ func apply(db: Node) -> void:
 	db.farm["fishing_chapter"] = 3
 	db.farm["orchard_chapter"] = 4
 	var days: Dictionary = db.growth.week_play.days
-	for pair: Array in [["ball", 1], ["name", 1], ["fetch", 2], ["rope", 4], ["squeak", 5], ["lake", 6], ["hide", 6]]:
+	for pair: Array in [["ball", 1], ["catch", 1], ["fetch", 2], ["run", 4], ["squeak", 5], ["lake", 6], ["air", 6]]:
 		days[pair[0]] = pair[1]
 	var places: Dictionary = db.worlds.farm.places
 	for pair: Array in [["week_cart", 5], ["week_show", 6], ["fishing", 3], ["orchard", 4], ["chicken_coop", 2]]:

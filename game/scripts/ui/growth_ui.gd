@@ -224,10 +224,9 @@ static func week_icon(req: Dictionary) -> Texture2D:
 		"trick_level": return UiKit.ui_icon(str(Database.progression.tricks.get(str(req.trick), {}).get("icon", "trick_paw")))
 		"stat":
 			match str(req.get("counter", "")):
-				"play", "play_rope": return UiKit.ui_icon("action_play")
+				"play", "play_catch", "play_run": return UiKit.ui_icon("action_play")
 				"feed": return UiKit.ui_icon("need_hunger")
 				"bathe": return UiKit.ui_icon("action_sponge")
-				"name_call": return UiKit.ui_icon("action_pet")
 				"trick_learned": return UiKit.ui_icon("trick_paw")
 			if str(req.get("counter", "")).begins_with("together:"):
 				return Database.item_icon(str(req.counter).trim_prefix("together:"))
@@ -262,8 +261,8 @@ static func _week_view(view: Dictionary, req: Dictionary) -> void:
 					view.short = "Comer"
 					view.unit = "refeições"
 				"bathe": view.short = "Banho"
-				"play_rope": view.short = "Cordinha"
-				"name_call": view.short = "Nome"
+				"play_catch": view.short = "Petiscos"
+				"play_run": view.short = "Corrida"
 				"trick_learned": view.short = "Truques"
 				_ when str(req.get("counter", "")).begins_with("together:"):
 					view.short = Database.item_name(str(req.counter).trim_prefix("together:")).get_slice(" ", 0)
@@ -307,15 +306,15 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 				"bathe":
 					view.action = "Dar banho"
 					view.hint = "Cuidar → Banho"
-				"play_rope":
+				"play_catch":
 					view.action = "Brincar"
-					view.hint = "Cordinha no quintal"
+					view.hint = "Chuva de petiscos no quintal"
+				"play_run":
+					view.action = "Brincar"
+					view.hint = "Corrida no quintal"
 				"trick_learned":
 					view.action = "Treinar"
 					view.hint = "Aula do Tiro"
-				"name_call":
-					view.action = "Ir"
-					view.hint = "Botão Tiro! no quintal"
 
 
 ## Onde nasce a lembrança, numa linha: quem dá, qual estação faz ou onde se acha.
@@ -411,7 +410,7 @@ static func group_of(req: Dictionary) -> String:
 			if counter in ["well_fed_day", "feed"] or counter.begins_with("together:"): return "food"
 			if counter == "bathe": return "care"
 			if counter == "trick_learned": return "tricks"
-			if counter in ["play", "play_rope", "name_call", "walk"]: return "play"
+			if counter in ["play", "play_catch", "play_run", "walk"]: return "play"
 	return "other"
 
 

@@ -73,10 +73,8 @@ func _caderno() -> Array[int]:
 func _lesson(id: String) -> void:
 	check(state.call("start_trick_lesson", id) == "", "abre aula " + id)
 	var outcome: Dictionary
-	for i in 5:
-		state.call("trick_lesson_step", id, "show", 1.0)
-		state.call("trick_lesson_step", id, "mark", 1.0)
-		outcome = state.call("trick_lesson_step", id, "reward", 0.1)
+	for i in 10:
+		outcome = state.call("trick_lesson_card", id, 2)
 	check(outcome.get("stars") == 3, "conclui aula " + id)
 
 
@@ -110,26 +108,24 @@ func _screen_touch(point: Vector2, pressed: bool) -> void:
 	root.push_input(touch, true)
 
 
+## Desenha o gesto do cartão atual (ou um gesto errado) quando ele chega ao anel.
 func _gesture(overlay: Node, success: bool = true) -> void:
-	var stage := overlay.find_child("LessonStage", true, false) as Control
-	var path: PackedVector2Array = overlay.get("_path")
-	var origin := stage.global_position
-	var last := origin + path[0]
-	_screen_touch(last, true)
-	if success:
-		var down: bool = overlay.get("trick_id") == "lie_down"
-		for i in range(1, path.size()):
-			if down:
-				await pause(0.35)
-			var point := origin + path[i]
-			var drag := InputEventScreenDrag.new()
-			drag.position = point
-			drag.relative = point - last
-			root.push_input(drag, true)
-			last = point
-		if down:
-			await pause(2.15)
-	_screen_touch(last, false)
+	var track := overlay.find_child("LessonTrack", true, false)
+	var index: int = track.call("current_index")
+	var card: Dictionary = track.call("cards")[index]
+	var guard := 0
+	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
+		track.call("tick", 0.05)
+		guard += 1
+	var gesture := str(card.gesture)
+	if not success:
+		gesture = "down" if gesture != "down" else "up"
+	var now := float(track.get("time"))
+	var samples: Array = load("res://tests/helpers/gesture_samples.gd").call("strokes", gesture)
+	var step := 0.0
+	for points: PackedVector2Array in samples:
+		track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
+		step += 0.15
 	await process_frame
 	await process_frame
 
@@ -194,7 +190,7 @@ func _run() -> void:
 	await pause()
 	await shot("02_gesto_tigela")
 	await _gesture(overlay)
-	await pause(0.8)
+	await pause(1.0)
 	var lunch: Dictionary = state.call("meal_info").done.sun
 	check(lunch.get("trick") == offer.id and _stock() == food - 1, "acerto serve a comidinha do dia")
 	check(_stat("trick_meal") == 1 and _stat("moment:smart") == smart + 1, "acerto dá um momento de Esperteza")
@@ -213,7 +209,7 @@ func _run() -> void:
 	_tap("MealTrickAsk")
 	await pause()
 	await _gesture(overlay, false)
-	await pause(0.8)
+	await pause(1.0)
 	check(not state.call("meal_info").done.moon.has("trick") and _stat("trick_meal") == 1, "erro serve a da noite sem bônus")
 	check(lunch_happiness > float(state.get("dog").needs.happiness) + 4.0, "felicidade extra no acerto")
 
@@ -233,7 +229,7 @@ func _run() -> void:
 	_tap("MealTrickAsk")
 	await pause()
 	await _gesture(overlay)
-	await pause(0.8)
+	await pause(1.0)
 	check(state.call("meal_info").done.moon.has("trick") and _stat("trick_meal") == 2 and _stat("moment:smart") == smart + 2, "a noite também premia acerto")
 
 	await _show()
@@ -257,13 +253,13 @@ func _show() -> void:
 	if overlay == null:
 		return
 	var sequence: Array = overlay.get("_sequence")
-	check(sequence == TRICKS and overlay.find_child("ShowAudience", true, false).get_child_count() > 0, "fila inicial e público")
-	check(state.call("trick_show_step", "paw", true).get("retry") == true, "gesto fora de ordem não avança")
+	check(sequence == TRICKS and (overlay.get("_crowd") as Array).size() == 2, "fila inicial e público")
+	check(state.call("trick_show_card", "paw", 2).has("error"), "cartão fora de ordem não avança")
 	await shot("05_palco")
 	for id: String in sequence:
 		check(overlay.get("trick_id") == id, "próximo truque " + id)
 		await _gesture(overlay)
-	await pause(0.55)
+	await pause(1.0)
 	await shot("06_aplausos")
 	var result: Dictionary = overlay.get("result")
 	check(result.get("photo") == false and not state.get("album").has_photo("h_trick_show"), "o show não rende foto (fotos só de marcos)")
@@ -284,12 +280,12 @@ func _show() -> void:
 	check(five.get("sequence", []).size() == 5, "cinco truques no desafio")
 	var next: Dictionary
 	for id: String in five.get("sequence", []):
-		next = state.call("trick_show_step", id, true)
+		next = state.call("trick_show_card", id, 2)
 	var pending: Dictionary = state.get("economy").pending.get("trick_show_perfect", {})
 	var reserved := int(pending.get("items", {}).get("apple_biscuit", 0))
 	check(_stat("trick_show") == 2 and _stat("trick_show_perfect") == 1 and _stock("apple_biscuit") + reserved == cookie + 3, "dia seguinte paga três biscoitos, inclusive com a Despensa cheia")
 	check(next.get("photo") == false and _stat("trick_show_use:sit") == 3, "foto não duplica e fila pode repetir truques")
-	check(state.call("trick_show_step", "sit", true).has("error"), "conclusão repetida não paga")
+	check(state.call("trick_show_card", "sit", 2).has("error"), "conclusão repetida não paga")
 
 
 func _wish() -> void:

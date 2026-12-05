@@ -406,6 +406,22 @@ func notice_bottom(height: float) -> float:
 	return limit
 
 
+## Minijogos de tela cheia (quintal, aula do Tiro) escondem o HUD inteiro para o jogo ganhar o topo da tela.
+var _hud_blockers: Dictionary = {}
+
+
+func set_hud_hidden(key: String, on: bool) -> void:
+	if on:
+		_hud_blockers[key] = true
+	else:
+		_hud_blockers.erase(key)
+	_hud.visible = _hud_blockers.is_empty()
+
+
+func hud_hidden() -> bool:
+	return not _hud_blockers.is_empty()
+
+
 ## Linha 2 do HUD: esconde por uma chave (a roleta, a barra da horta... pedem por aqui) ou pelos bloqueios
 ## automáticos de `_check_row2`.
 func set_row2_blocker(key: String, on: bool) -> void:
@@ -490,8 +506,10 @@ func show_screen(id: StringName) -> void:
 	var minigame := CookTogether.current()
 	if minigame != null:
 		minigame.cancel()
-	if is_instance_valid(YardPlay.current) and YardPlay.current.kind == "ball":
-		YardPlay.current.cancel()  # a Bolinha fica abaixo das abas: tocar numa aba sai sem gastar nada
+	if TrickLesson.current() != null:
+		TrickLesson.current().cancel()  # a aula também fica abaixo das abas
+	if is_instance_valid(YardPlay.current):
+		YardPlay.current.cancel()  # as brincadeiras ficam abaixo das abas: tocar numa aba sai sem gastar nada
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)

@@ -541,7 +541,7 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var kitchen := CookTogether.current()
 		if kitchen != null and kitchen.phase == id:
 			return kitchen.tutorial_rect()
-	if id in ["ball", "rope"]:
+	if id in ["ball", "catch"]:
 		var yard := YardPlay.current
 		if is_instance_valid(yard) and yard.kind == id and yard.result.is_empty():
 			return yard.tutorial_rect()

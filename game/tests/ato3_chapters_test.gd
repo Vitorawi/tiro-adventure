@@ -84,9 +84,9 @@ func run() -> void:
 	check(state.invent_open() and state.recipe_book_open(), "Inventar e Livro abrem no capítulo 8")
 	_story_day_opens(prog.tricks.paw.requirements, 10, "Dá a pata")
 	state.dev_content_day(9)
-	check(not state.yard_open("ball") and not state.yard_open("rope") and not state.yard_open("hide"), "quintal fechado no capítulo 9")
+	check(not state.yard_open("ball") and not state.yard_open("catch") and not state.yard_open("air"), "quintal fechado no capítulo 9")
 	state.dev_content_day(10)
-	check(state.yard_open("ball") and state.yard_open("rope") and state.yard_open("hide"), "quintal abre no capítulo 10")
+	check(state.yard_open("ball") and state.yard_open("catch") and state.yard_open("air"), "quintal abre no capítulo 10")
 	check(int(prog.trick_settings.show.day) == 10, "show no capítulo 10")
 	_story_day_opens(prog.shop_items.week_teether.requirements, 11, "mordedor")
 

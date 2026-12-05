@@ -696,9 +696,9 @@ func chapter_ten() -> void:
 	ball()
 	ball()
 	claim("week_fetch")
-	name_calls()
-	rope()
-	rope()
+	arcade("catch")
+	arcade("catch")
+	arcade("run")
 	claim("week_rope")
 	lesson("paw")
 	lesson("sit")
@@ -706,12 +706,8 @@ func chapter_ten() -> void:
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
-	for i in 3:
-		action("quintal")
-		var round: Dictionary = state.start_yard_round("hide")
-		state.advance_clock(1.2)
-		action("quintal")
-		state.yard_find(int(round.get("id", -1)), int(round.get("hideout", -1)))
+	arcade("air")
+	arcade("air")
 	claim("week_hide")
 	serve(recipe("puppy_mash"))
 	ball()
@@ -720,7 +716,7 @@ func chapter_ten() -> void:
 	var show: Dictionary = state.start_trick_show(5)
 	for id: String in show.get("sequence", []):
 		action("show")
-		state.trick_show_step(id, true)
+		state.trick_show_card(id, 2)
 	claim("week_show")
 
 

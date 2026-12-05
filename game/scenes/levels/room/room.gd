@@ -2919,6 +2919,9 @@ func _intro_blocked() -> bool:
 	var worlds := main.find_child("WorldsScreen", true, false)
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
+	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
+	if PurchaseCard.current() != null or FramePanel.current() != null:
+		return true
 	return CardViewer.is_open() or AlbumScreen.is_open()
 
 

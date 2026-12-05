@@ -114,6 +114,8 @@ func _run() -> void:
 		if child is Timer:
 			child.queue_free()
 	state.call("reset")
+	_recognizer()
+	_sequence()
 	state.get("progress").seen["intro"] = true
 	state.get("inventory").add("apple_biscuit", 20)
 	state.call("dev_week_goto", 1)
@@ -224,8 +226,73 @@ func _run() -> void:
 	load("res://scripts/ui/growth_ui.gd").call("open")
 	await pause(0.45)
 	await shot("08_para_crescer")
+	_resume()
 	print("TRICK LESSON TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _samples(gesture: String) -> Array:
+	return load("res://tests/helpers/gesture_samples.gd").call("strokes", gesture)
+
+
+func _stroke_data(strokes: Array, t0: float) -> Array:
+	var out: Array = []
+	var at := t0
+	for points: PackedVector2Array in strokes:
+		out.append({"points": points, "t0": at, "t1": at + 0.25})
+		at += 0.4
+	return out
+
+
+## Reconhecedor: cada gesto é aceito e nenhum dos outros seis o confunde.
+func _recognizer() -> void:
+	var rules: Script = load("res://scripts/ui/gesture_rules.gd")
+	var all: Array = rules.get_script_constant_map()["GESTURES"]
+	check(all.size() == 7, "sete gestos")
+	for wanted: String in all:
+		check(rules.call("matches", wanted, _stroke_data(_samples(wanted), 0.0)), "reconhece " + wanted)
+		for other: String in all:
+			if other != wanted and not (wanted == "double_up" and other == "up"):
+				check(not rules.call("matches", other, _stroke_data(_samples(wanted), 0.0)), "%s não vira %s" % [wanted, other])
+	var tap := PackedVector2Array([Vector2(5, 5), Vector2(8, 6)])
+	check(rules.call("classify", tap) == "", "toque curto não é gesto")
+	check(not rules.call("matches", "double_up", [{"points": _samples("double_up")[0], "t0": 0.0, "t1": 0.25}]), "um deslize só não é duas vezes")
+	var slow := _stroke_data(_samples("double_up"), 0.0)
+	slow[1].t0 = 1.5
+	slow[1].t1 = 1.75
+	check(not rules.call("matches", "double_up", slow), "dois deslizes longe no tempo não valem")
+	var sideways := PackedVector2Array([Vector2(0, 0), Vector2(60, 5), Vector2(120, 8)])
+	check(rules.call("classify", sideways) == "", "deslize de lado não é nenhum gesto")
+
+
+## Os cartões da aula: mesma sequência no mesmo período, metade do truque da aula, o resto do que ele já sabe.
+func _sequence() -> void:
+	var alone: Array = state.call("trick_lesson_sequence", "sit")
+	check(alone.size() == 10 and alone.all(func(id: String) -> bool: return id == "sit"), "sem nada aprendido, todos os cartões são o truque da aula")
+	var progress: Object = state.get("progress")
+	progress.tricks["sit"] = true
+	progress.tricks["paw"] = true
+	var mixed: Array = state.call("trick_lesson_sequence", "lie_down")
+	check(mixed.size() == 10 and mixed.count("lie_down") == 5, "metade dos cartões é o truque da aula (%d)" % mixed.count("lie_down"))
+	check(mixed.slice(0, 3).all(func(id: String) -> bool: return id == "lie_down"), "o começo é do truque da aula")
+	check(mixed.all(func(id: String) -> bool: return id in ["lie_down", "sit", "paw"]), "o resto é o que já aprendeu")
+	check(mixed.has("sit") and mixed.has("paw") or mixed.count("sit") + mixed.count("paw") == 5, "mistura os aprendidos")
+	check(mixed == state.call("trick_lesson_sequence", "lie_down"), "a sequência é a mesma no mesmo período")
+	progress.tricks.erase("sit")
+	progress.tricks.erase("paw")
+
+
+func _track_of(lesson: Node) -> Node:
+	return lesson.find_child("LessonTrack", true, false)
+
+
+## Leva o relógio do trilho até pouco antes do cartão chegar ao anel.
+func _until_ring(track: Node, index: int, early: float = 0.1) -> void:
+	var card: Dictionary = track.call("cards")[index]
+	var guard := 0
+	while float(card.arrive) - float(track.get("time")) > early and guard < 400:
+		track.call("tick", 0.05)
+		guard += 1
 
 
 func _play_through(id: String) -> void:
@@ -233,46 +300,60 @@ func _play_through(id: String) -> void:
 	var start := _button("LessonTrain_" + id)
 	if start == null:
 		return
+	# A janela do caderno rola: traz o cartão para a vista antes de tocar (como o jogador faria).
+	var scroll := start.get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll != null:
+		(scroll as ScrollContainer).ensure_control_visible(start)
+		await pause(0.2)
 	var before := _inventory()
 	_tap(_point(start))
-	await pause(0.3)
+	await pause(0.4)
 	var lesson := main.get_node_or_null("TrickLesson")
 	check(lesson != null, "abriu " + id)
 	if lesson == null:
 		return
-	var stage := lesson.find_child("LessonStage", true, false) as Control
-	for repetition in range(1, 6):
-		check(int(lesson.get("repetition")) == repetition and lesson.get("phase") == 0, "Mostrar %s %d/5" % [id, repetition])
-		var path: PackedVector2Array = lesson.get("_path")
-		if repetition == 1:
+	var track := _track_of(lesson)
+	var cards: Array = track.call("cards")
+	var expected: Array = state.call("trick_lesson_sequence", id)
+	check(cards.size() == 10 and cards.map(func(c: Dictionary) -> String: return str(c.id)) == expected, "dez cartões da sequência do GameState: " + id)
+	for i in cards.size():
+		_until_ring(track, i)
+		if i == 0:
 			await shot("02_" + id)
-		if id == "paw":
-			check((path[-1].x < path[0].x) == (repetition % 2 == 1), "pata indicada alterna")
-		var wrong := repetition == 2
-		await _drag(stage, path, id, wrong, repetition == 1)
+		var gesture := str(cards[i].gesture)
+		var strokes := _samples(gesture)
+		if i == 1:
+			# Gesto errado: só um deslize para o lado, qualquer outro gesto serve; o cartão vira erro e a aula segue.
+			var wrong := "down" if gesture != "down" else "up"
+			strokes = _samples(wrong)
+		if i == 0 and gesture != "double_up":
+			# O primeiro cartão passa pela entrada real (mouse/toque) em vez do atalho de teste.
+			var origin: Vector2 = (track as Control).global_position + Vector2(180, 300)
+			var points: PackedVector2Array = strokes[0]
+			_press(origin + points[0], true)
+			var last := origin + points[0]
+			for k in range(1, points.size()):
+				_move(origin + points[k], last)
+				last = origin + points[k]
+			_press(last, false)
+		else:
+			var now := float(track.get("time"))
+			var step := 0.0
+			for points: PackedVector2Array in strokes:
+				track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
+				step += 0.15
+		check(not is_instance_valid(lesson) or int(track.call("cards")[i].result) == (0 if i == 1 else 2), "cartão %d de %s: resultado %d" % [i, id, int(track.call("cards")[i].result)])
 		if not is_instance_valid(lesson):
-			check(false, "a aula fechou durante o gesto: " + str(state.call("trick_lesson_error", id)))
+			check(false, "a aula fechou no meio: " + str(state.call("trick_lesson_error", id)))
 			return
-		check(lesson.get("phase") == 1 and _inventory() == before, "Marcar só depois do gesto; sem cobrar no meio")
-		check(str(lesson.get("_feedback").text).begins_with("Quase") == wrong, "gesto aceito ou recusado: %s %d" % [id, repetition])
-		if id == "sit" and repetition == 1:
-			await shot("05_marcar")
-		var mark := _button("LessonMark")
-		if mark == null:
-			break
-		lesson.set("elapsed", 1.0)
-		_tap(_point(mark))
-		check(lesson.get("phase") == 2, "Premiar vem depois de Isso!")
-		if id == "sit" and repetition == 1:
-			await shot("06_premiar")
-		var reward := _button("LessonReward")
-		if reward == null:
-			break
-		_tap(_point(reward))
-		await pause(0.06)
+	# Um erro entre dez: 9 perfeitos = 18 pontos, ainda 3 estrelas.
+	for i in 40:
+		track.call("tick", 0.05)
+	await pause(0.5)
 	var result: Dictionary = lesson.get("result")
-	check(result.get("stars", 0) == 3 and _inventory() == before - 1, "cinco repetições dão 3 estrelas e cobram um biscoito: " + id)
-	await pause(0.35)
+	check(result.get("stars", 0) == 3 and _inventory() == before - 1, "dez cartões dão 3 estrelas e cobram um biscoito: " + id)
 	if id == "sit":
 		await shot("07_resultado")
 	var done := _button("LessonDone")
@@ -281,48 +362,32 @@ func _play_through(id: String) -> void:
 	await pause(0.35)
 
 
-func _drag(stage: Control, path: PackedVector2Array, id: String, wrong: bool, touch: bool) -> void:
-	var origin := stage.global_position
-	var last := origin + path[0]
-	_drag_touch(last, true) if touch else _press(last, true)
-	for i in range(1, path.size()):
-		if id == "lie_down":
-			await pause(0.34)
-		if wrong and id == "sit" and i != path.size() - 1:
-			continue
-		var point := origin + path[i]
-		if wrong and id == "paw":
-			point.x = origin.x + stage.size.x - path[i].x
-		if touch:
-			var input := InputEventScreenDrag.new()
-			input.position = point
-			input.relative = point - last
-			root.push_input(input, true)
-		else:
-			_move(point, last)
-		last = point
-	if id == "lie_down" and not wrong:
-		await pause(2.15)
-	_drag_touch(last, false) if touch else _press(last, false)
-	await process_frame
-	await process_frame
-
-
-func _drag_touch(point: Vector2, pressed: bool) -> void:
-	var input := InputEventScreenTouch.new()
-	input.position = point
-	input.pressed = pressed
-	root.push_input(input, true)
-
-
 func _complete(id: String, stars: int) -> Dictionary:
 	check(state.call("start_trick_lesson", id) == "", "iniciar prática " + id)
-	check(state.call("trick_lesson_step", id, "reward", 0.1).has("error"), "fora de ordem não avança")
+	check(state.call("trick_lesson_card", "sit" if id != "sit" else "paw", 2).has("error"), "outra aula não avança esta")
+	check(state.call("trick_lesson_card", id, 3).has("error") and state.call("trick_lesson_card", id, -1).has("error"), "resultado fora de 0..2 não vale")
 	var result: Dictionary
-	for i in 5:
-		state.call("trick_lesson_step", id, "show", float(stars > 1))
-		state.call("trick_lesson_step", id, "mark", 1.0 if stars == 3 else (1.35 if stars == 2 else 0.0))
-		result = state.call("trick_lesson_step", id, "reward", 0.1 if stars == 3 else 3.0)
-		check(result.has("stars") == (i == 4), "resultado apenas após 5 repetições")
-	check(state.call("trick_lesson_step", id, "reward", 0.1).has("error"), "fim repetido não cobra nem conta")
+	for i in 10:
+		result = state.call("trick_lesson_card", id, 2 if stars == 3 else (1 if stars == 2 else 0))
+		check(result.has("stars") == (i == 9), "resultado apenas após 10 cartões")
+	check(state.call("trick_lesson_card", id, 2).has("error"), "fim repetido não cobra nem conta")
 	return result
+
+
+## A aula do tutorial volta do cartão em que parou (mesmo período).
+func _resume() -> void:
+	var week: Object = state.get("week")
+	week.tutorial["arrival"] = {"done": true}
+	week.tutorial.erase("sit")
+	check(state.call("start_trick_lesson", "sit") == "", "retomada: começa")
+	for i in 4:
+		state.call("trick_lesson_card", "sit", 2)
+	check(week.tutorial.get("lesson", {}).get("step") == 4 and week.tutorial.get("resume") == "sit", "o tutorial guarda o cartão 4 e o resumo")
+	state.call("cancel_trick_lesson", "sit")
+	check(state.call("start_trick_lesson", "sit") == "" and state.call("trick_lesson_position") == 4, "volta no cartão 4")
+	var last: Dictionary
+	for i in 6:
+		last = state.call("trick_lesson_card", "sit", 2)
+	check(last.get("stars") == 3 and not week.tutorial.has("lesson"), "termina os 6 cartões que faltavam")
+	week.tutorial.erase("resume")
+	week.tutorial.erase("arrival")

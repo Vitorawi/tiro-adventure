@@ -1,16 +1,17 @@
 class_name TrickTraining
 extends VBoxContainer
-## Minijogo sem custo: tentativas locais, o estado persistente só muda ao aprender.
+## Treino com a Nina, sem custo: três cartões do truque correm até o anel e o jogador desenha o gesto de cada um. Os
+## três precisam sair certos (Boa ou Perfeito); errou, tenta de novo quantas vezes quiser. O estado persistente só muda
+## ao aprender (`GameState.learn_trick`).
 
 var trick_id: String = "talk"
-var marker: float = 0.0
-var zone_center: float = 0.5
 var hits: int = 0
-var _busy: bool = false
 var _done: bool = false
-var _motion: Tween
-var _bar: Control
+var _round_over: bool = false
+var _pad: Control
+var _track: GestureTrack
 var _feedback: Label
+var _hint: Label
 var _points: HBoxContainer
 var _button: Button
 var _animator: PetAnimator
@@ -22,129 +23,158 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var hint := StepCardUi.wood("Toque quando a marca entrar no verde", 16)
-	hint.name = "TrickHint"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(hint)
-	var dog := UiKit.icon(null, 216)
-	dog.custom_minimum_size.x = 0
-	add_child(dog)
+	_hint = StepCardUi.wood("", 16)
+	_hint.name = "TrickHint"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_hint)
+	_pad = Control.new()
+	_pad.name = "TrickPad"
+	_pad.custom_minimum_size = Vector2(0, 300)
+	_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_pad)
+	var dog := UiKit.icon(null, 190)
+	dog.name = "TrickDog"
+	dog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dog.custom_minimum_size = Vector2(190, 190)
+	_pad.add_child(dog)
+	dog.anchor_left = 0.5
+	dog.anchor_right = 0.5
+	dog.anchor_top = 1.0
+	dog.anchor_bottom = 1.0
+	dog.offset_left = -95.0
+	dog.offset_right = 95.0
+	dog.offset_top = -196.0
+	dog.offset_bottom = -6.0
 	_animator = PetAnimator.new()
 	add_child(_animator)
 	_animator.setup(dog)
+	_track = GestureTrack.new()
+	_track.name = "TrickTrack"
+	_track.strip_top = 6.0
+	_track.strip_height = 84.0
+	_pad.add_child(_track)
+	StepCardUi.stretch(_track)
+	_track.card_resolved.connect(_on_card)
+	_track.finished.connect(_on_finished)
+	_track.stroke_ignored.connect(_on_ignored)
 	_points = UiKit.hbox(12)
 	_points.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(_points)
 	for i in int(Database.progression.trick_settings.hits):
 		_points.add_child(UiKit.icon(UiKit.ui_icon("rare_star"), 32))
-	_bar = Control.new()
-	_bar.custom_minimum_size = Vector2(0, 56)
-	_bar.draw.connect(_draw_bar)
-	add_child(_bar)
 	_feedback = StepCardUi.wood("Sem pressa!", 18)
 	_feedback.name = "TrickFeedback"
 	_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_feedback)
-	_button = StepCardUi.go_button("Agora!", attempt)
+	_button = StepCardUi.go_button("Tentar de novo", attempt)
 	_button.name = "TrickAttempt"
-	_button.custom_minimum_size.y = 56
+	_button.custom_minimum_size.y = 52
+	_button.hide()
 	add_child(_button)
 	var back := WelcomeSheet._button("Voltar ao treino", false, 220.0, "TrickBack", func() -> void:
 		Events.sheet_requested.emit("Treino", TrickUi.panel(true)))
 	add_child(back)
 	Events.state_changed.connect(_validate)
-	_attempt_ready()
+	_hint.text = "Desenhe quando o cartão chegar ao anel: %s" % _gesture_name()
+	_refresh_points()
+	var main := get_tree().root.get_node_or_null("Main")
+	if main != null and main.has_method("set_hud_hidden"):
+		main.call("set_hud_hidden", "trick_lesson", true)
+	_begin_round.call_deferred()
 
 
-## Consulta pura: não consome tentativa nem altera progresso.
-func check_hit(value: float) -> bool:
-	var half := float(Database.progression.tricks[trick_id].zone) * 0.5
-	return value >= zone_center - half and value <= zone_center + half
+func _exit_tree() -> void:
+	var main := get_tree().root.get_node_or_null("Main") if get_tree() != null else null
+	if main != null and main.has_method("set_hud_hidden"):
+		main.call("set_hud_hidden", "trick_lesson", false)
 
 
-func _attempt_ready() -> void:
-	zone_center = randf_range(0.43, 0.57)
-	marker = 0.0
-	_busy = false
+func _gesture_name() -> String:
+	return str(GestureRules.NAMES[str(Database.progression.tricks[trick_id].gesture)]).to_lower()
+
+
+func _begin_round() -> void:
+	if not is_inside_tree() or _done:
+		return
+	if _track.size.x < 100.0:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	var error := GameState.learn_trick_error(trick_id)
+	if error != "":
+		_feedback.text = error
+		return
+	hits = 0
+	_round_over = false
+	_button.hide()
+	_refresh_points()
+	_feedback.text = "Sem pressa!"
+	var ids: Array = []
+	for i in int(Database.progression.trick_settings.hits):
+		ids.append(trick_id)
+	_track.begin(ids, {"speed": 92.0, "gap": 1.9, "ramp": 0.2})
+
+
+func _refresh_points() -> void:
 	for i in _points.get_child_count():
 		_points.get_child(i).modulate = Color.WHITE if i < hits else Color(1, 1, 1, 0.3)
-	_motion = create_tween().set_loops()
-	var seconds := float(Database.progression.tricks[trick_id].speed)
-	_motion.tween_property(self, "marker", 1.0, seconds).from(0.0)
-	_motion.tween_property(self, "marker", 0.0, seconds)
-	_validate()
 
 
 func _validate() -> void:
 	if _done:
 		return
 	var error := GameState.learn_trick_error(trick_id)
-	_button.disabled = _busy or error != ""
-	_button.modulate = Color(1, 1, 1, 0.55) if _button.disabled else Color.WHITE
 	if error != "":
 		_feedback.text = error
+		_track.stop()
 	_animator.set_sleeping(GameState.dog.sleeping)
 
 
-func _process(_delta: float) -> void:
-	_bar.queue_redraw()
+func _on_ignored(reason: String) -> void:
+	if reason == "far":
+		_feedback.text = "Espere o cartão chegar ao anel."
+	elif reason == "unknown":
+		_feedback.text = "Quase! Desenhe de novo."
 
 
-func _draw_bar() -> void:
-	var width := _bar.size.x - 12.0
-	# Trilho de madeira: calha marrom com borda escura, zona verde e marcador creme com contorno.
-	var track := UiKit.surface(Color("8a5a30"), 20)
-	track.border_color = Color("5a3418")
-	track.set_border_width_all(3)
-	_bar.draw_style_box(track, Rect2(6, 8, width, 40))
-	var zone := float(Database.progression.tricks[trick_id].zone)
-	var green := UiKit.surface(Color("5fae4a"), 16)
-	green.border_color = Color("2f7a2e")
-	green.set_border_width_all(2)
-	_bar.draw_style_box(green, Rect2(6 + (zone_center - zone * 0.5) * width, 11, zone * width, 34))
-	var mark := UiKit.surface(Palette.WOOD_CREAM, 3)
-	mark.border_color = Palette.WOOD_INK
-	mark.set_border_width_all(2)
-	_bar.draw_style_box(mark, Rect2(3 + marker * width, 0, 6, 56))
+func _on_card(_index: int, result: int, _id: String) -> void:
+	if _done:
+		return
+	if result > 0:
+		hits += 1
+		_feedback.text = "Perfeito!" if result == 2 else "Isso!"
+		_animator.react(StringName(Database.progression.tricks[trick_id].animation))
+		Haptics.tap()
+	else:
+		_feedback.text = "Quase! Tente de novo"
+		_animator.play_lesson_pose(&"head_tilt")
+	_refresh_points()
 
 
+func _on_finished(_results: Array) -> void:
+	if _done or _round_over:
+		return
+	_round_over = true
+	if hits >= int(Database.progression.trick_settings.hits):
+		attempt()
+	else:
+		_feedback.text = "Quase! Acertou %d de %d." % [hits, int(Database.progression.trick_settings.hits)]
+		_button.show()
+
+
+## Depois dos três acertos, aprende (uma vez só); numa rodada que falhou, recomeça.
 func attempt() -> void:
 	if _done:
-		Events.sheet_requested.emit("Treino", TrickUi.panel(true))
 		return
-	if _busy:
+	if hits < int(Database.progression.trick_settings.hits):
+		_begin_round()
 		return
 	var error := GameState.learn_trick_error(trick_id)
-	if error != "":
-		_feedback.text = error
-		return
-	_busy = true
-	_button.disabled = true
-	_button.modulate = Color(1, 1, 1, 0.55)
-	_motion.kill()
-	var success := check_hit(marker)
-	_feedback.text = "Isso!" if success else "Quase! Tente de novo"
-	if success:
-		hits += 1
-		_points.get_child(hits - 1).modulate = Color.WHITE
-		_animator.react(StringName(Database.progression.tricks[trick_id].animation))
-	if hits >= int(Database.progression.trick_settings.hits):
-		_done = true
+	if error == "":
 		error = GameState.learn_trick(trick_id)
-		_feedback.text = "Aprendeu!" if error == "" else error
-		_button.text = "Voltar ao treino"
-		_button.disabled = false
-		_button.modulate = Color.WHITE
-		return
-	await get_tree().create_timer(1.2).timeout
-	if is_inside_tree():
-		_attempt_ready()
-
-
-## Posição forçada apenas no teste/DEV; segue a mesma ação e trava contra toque duplo.
-func dev_force_marker(value: float) -> void:
-	if not BuildInfo.is_dev():
-		return
-	marker = clampf(value, 0.0, 1.0)
+	_done = true
+	_track.stop()
+	_feedback.text = "Aprendeu!" if error == "" else error
+	_button.hide()

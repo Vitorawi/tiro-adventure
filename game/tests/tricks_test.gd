@@ -14,6 +14,23 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error("Truques: " + message)
 
+## Leva o cartão atual até o anel e desenha o gesto dele (certo) ou um gesto errado.
+func _card(track: Node, right: bool) -> void:
+	var index: int = track.call("current_index")
+	var card: Dictionary = track.call("cards")[index]
+	var guard := 0
+	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
+		track.call("tick", 0.05)
+		guard += 1
+	var kind := str(card.gesture)
+	if not right:
+		kind = "up" if kind != "up" else "down"
+	var now := float(track.get("time"))
+	for points: PackedVector2Array in load("res://tests/helpers/gesture_samples.gd").call("strokes", kind):
+		track.call("draw_stroke", points, now - 0.3, now - 0.05)
+	await process_frame
+
+
 func _run() -> void:
 	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
@@ -43,21 +60,24 @@ func _run() -> void:
 	training.set("trick_id", "talk")
 	root.add_child(training)
 	await process_frame
-	training.set("zone_center", 0.5)
-	check(training.call("check_hit", 0.5) and training.call("check_hit", 0.375) and training.call("check_hit", 0.625), "centro e duas bordas inclusivas")
-	check(not training.call("check_hit", 0.374) and not training.call("check_hit", 0.626), "fora das bordas")
-	training.call("dev_force_marker", 0.0)
-	training.call("attempt")
-	check(training.get("hits") == 0 and p.tricks.is_empty(), "erro sem custo/progresso")
-	await create_timer(1.3).timeout
+	var track: Node = training.find_child("TrickTrack", true, false)
+	check(track != null, "o treino tem o trilho de cartões")
 	for i in 3:
-		training.call("dev_force_marker", training.get("zone_center"))
-		training.call("attempt")
-		training.call("attempt")
-		check(training.get("hits") == i + 1, "toque repetido só conta uma tentativa")
+		await _card(track, false)
+	check(training.get("hits") == 0 and p.tricks.is_empty(), "gesto errado: sem custo/progresso")
+	for i in 40:
+		track.call("tick", 0.1)
+	check((training.get("_button") as Button).visible, "rodada errada oferece tentar de novo")
+	training.call("attempt")
+	for i in 3:
+		await process_frame
+	for i in 3:
+		await _card(track, true)
+		check(training.get("hits") == i + 1, "cada cartão certo conta um acerto")
 		if i < 2:
 			check(p.tricks.is_empty(), "um/dois acertos não aprendem")
-			await create_timer(1.3).timeout
+	for i in 40:
+		track.call("tick", 0.1)
 	check(p.tricks.get("talk", false) and p.stat("trick_learned") == 1 and announcements == 1, "3 acertos aprendem/anunciam uma vez")
 	check(Time.get_ticks_msec() - started < 30000, "primeiro aprendizado em menos de 30 s")
 	check(state.call("learn_trick", "talk") != "" and announcements == 1, "aprender repetido sem prêmio/contador")

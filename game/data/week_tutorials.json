@@ -672,20 +672,13 @@
       "day": 5,
       "title": "Treino do Senta",
       "format": "hand",
-      "text": "Na Aula do Tiro, mostre o Senta, marque no alvo e premie. Cada aula inteira usa um biscoito.",
+      "text": "Na Aula do Tiro, cartões correm até o anel. Quando chegar, desenhe o gesto do cartão. O Tiro ganha o biscoito sozinho e a aula usa um biscoito.",
       "steps": [
         {
-          "target": "@lesson_show_sit",
-          "say": "Mostre o Senta: deslize o biscoito para cima.",
-          "gesture": "up"
-        },
-        {
-          "target": "@lesson_mark_sit",
-          "say": "Marque quando a barra chegar ao alvo."
-        },
-        {
-          "target": "@lesson_reward_sit",
-          "say": "Toque no biscoito para premiar."
+          "target": "@lesson_gesture_sit",
+          "say": "Quando o cartão chegar ao anel, deslize o dedo para cima, em qualquer lugar.",
+          "gesture": "up",
+          "veil": false
         }
       ],
       "done": "trick:sit",
@@ -811,19 +804,19 @@
       }
     },
     {
-      "id": "rope",
+      "id": "catch",
       "day": 10,
-      "title": "Cabo de guerra",
+      "title": "Chuva de petiscos",
       "format": "hand",
-      "text": "Segure a cordinha. Solte quando a marca estiver na faixa para ganhar a puxada.",
+      "text": "Arraste o dedo para os lados e o Tiro vai junto. Pegue os petiscos e desvie da pinha, do sapato e da abelha.",
       "steps": [
         {
-          "target": "@rope",
-          "say": "Segure e solte na faixa marcada.",
-          "gesture": "hold"
+          "target": "@catch",
+          "say": "Arraste para os lados para pegar.",
+          "gesture": "slide"
         }
       ],
-      "done": "yard:rope",
+      "done": "yard:catch",
       "resume": {
         "world": "farm",
         "place": "week_yard"
@@ -861,11 +854,11 @@
       "day": 10,
       "title": "Show de truques",
       "format": "hand",
-      "text": "Escolha quantos truques o Tiro vai mostrar. No palco, faça cada gesto na ordem, seguindo o tracejado e a dica embaixo.",
+      "text": "Escolha quantos truques o Tiro vai mostrar. No palco, desenhe o gesto de cada cartão quando ele chegar ao anel.",
       "steps": [
         {
           "target": "ShowLength_3",
-          "say": "Escolha quantos truques o Tiro vai mostrar. No palco, siga o tracejado e a dica embaixo de cada truque.",
+          "say": "Escolha quantos truques o Tiro vai mostrar. No palco, desenhe o gesto de cada cartão quando ele chegar ao anel.",
           "veil": false
         }
       ],
@@ -877,18 +870,18 @@
       "quest": "week_show"
     },
     {
-      "id": "hide",
+      "id": "air",
       "day": 10,
-      "title": "Esconde-esconde",
+      "title": "Pega no ar!",
       "format": "hand",
-      "text": "Procure o rabo do Tiro aparecendo. Toque no esconderijo certo para achá-lo.",
+      "text": "A vovó joga coisas para o alto. Toque em Pula! quando estiverem lá em cima. Sapato não!",
       "steps": [
         {
-          "target": "YardHideSeek",
-          "say": "Procure o rabo do Tiro e toque no esconderijo."
+          "target": "YardJump",
+          "say": "Toque em Pula! quando a bolinha estiver no alto."
         }
       ],
-      "done": "hide_found",
+      "done": "yard:air",
       "resume": {
         "world": "farm",
         "place": "week_yard"

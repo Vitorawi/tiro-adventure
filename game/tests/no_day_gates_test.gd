@@ -78,10 +78,10 @@ func run() -> void:
 		var opens: int = rules.call("opens", type)
 		check(state.dish_type_open(type) == (opens <= 3), "tipo %s (abre em %d)" % [type, opens])
 	check(rules.call("max_count", "papinha", state.content_day()) == 3, "terceira vaga da papinha")
-	check(state.yard_open("ball") and state.yard_open("fetch") and not state.yard_open("rope"), "brincadeiras do capítulo 3")
-	check(state.yard_error("rope") == "Continue a História", "motivo é Continue a História")
+	check(state.yard_open("ball") and state.yard_open("fetch") and not state.yard_open("run"), "brincadeiras do capítulo 3")
+	check(state.yard_error("run") == "Continue a História", "motivo é Continue a História")
 	state.dev_jump_to_chapter(3)
-	check(state.yard_open("rope") and state.content_day() == 4, "corda abre no capítulo 4")
+	check(state.yard_open("run") and state.content_day() == 4, "corrida abre no capítulo 4")
 	check(state.requirement_error(db.progression.tricks.paw.requirements) == "", "Dá a pata no capítulo 4")
 
 	# 3. Duas aulas do Tiro no mesmo período, com 2 biscoitos.
@@ -93,10 +93,8 @@ func run() -> void:
 		check(state.trick_lesson_error("sit") == "", "aula %d liberada" % (round + 1))
 		check(state.start_trick_lesson("sit") == "", "aula %d começa" % (round + 1))
 		var result: Dictionary = {}
-		for step in int(db.progression.trick_settings.lesson.repetitions):
-			state.trick_lesson_step("sit", "show", 1.0)
-			state.trick_lesson_step("sit", "mark", 1.0)
-			result = state.trick_lesson_step("sit", "reward", 0.1)
+		for step in int(db.progression.trick_settings.lesson.cards):
+			result = state.trick_lesson_card("sit", 2)
 		check(result.has("stars"), "aula %d terminou: %s" % [round + 1, str(result)])
 	check(state.inventory.count("apple_biscuit") == 0, "só os biscoitos seguram")
 	check(state.trick_lesson_error("sit") == "Falta Biscoito ×1", "sem biscoito é o único motivo")

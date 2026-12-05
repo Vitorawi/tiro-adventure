@@ -198,23 +198,13 @@ func ball() -> void:
 		state.yard_finish_throw(int(round.get("id", -1)), false)
 
 
-func name_calls() -> void:
-	for i in 3:
-		action("quintal")
-		var round: Dictionary = state.start_yard_round("name")
-		state.advance_clock(0.8)
-		action("quintal")
-		verify.call(state.yard_answer_name(int(round.get("id", -1))).get("done", false), "Chamar pelo nome")
-
-
-func rope() -> void:
+## Uma partida inteira da Chuva de petiscos ou da Corrida no quintal (o relógio injetado anda o tempo da partida).
+func arcade(kind: String) -> void:
 	action("quintal")
-	var round: Dictionary = state.start_yard_round("rope")
-	for i in int(state.yard_rules().pulls):
-		action("quintal")
-		state.yard_rope_hold(int(round.get("id", -1)))
-		state.advance_clock(1.2)
-		state.yard_rope_release(int(round.get("id", -1)))
+	var round: Dictionary = state.start_yard_round(kind)
+	state.advance_clock(float(state.yard_arcade_rules(kind).seconds))
+	action("quintal")
+	verify.call(state.yard_arcade_finish(int(round.get("id", -1)), 20).get("done", false), "Partida de " + kind)
 
 
 func lesson(id: String) -> void:
@@ -222,13 +212,9 @@ func lesson(id: String) -> void:
 		recipe("week_oat_biscuit")
 	action("aula")
 	ok(state.start_trick_lesson(id), "Aula de " + id)
-	for i in 5:
+	for i in 10:
 		action("aula")
-		state.trick_lesson_step(id, "show", 1.0)
-		action("aula")
-		state.trick_lesson_step(id, "mark", 1.0)
-		action("aula")
-		state.trick_lesson_step(id, "reward", 0.1)
+		state.trick_lesson_card(id, 2)
 
 
 func catch_fish() -> String:
@@ -502,9 +488,9 @@ func day_six() -> void:
 	ball()
 	ball()
 	claim("week_fetch")
-	name_calls()
-	rope()
-	rope()
+	arcade("catch")
+	arcade("catch")
+	arcade("run")
 	claim("week_rope")
 	lesson("paw")
 	lesson("sit")
@@ -512,12 +498,8 @@ func day_six() -> void:
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
-	for i in 3:
-		action("quintal")
-		var round: Dictionary = state.start_yard_round("hide")
-		state.advance_clock(1.2)
-		action("quintal")
-		state.yard_find(int(round.get("id", -1)), int(round.get("hideout", -1)))
+	arcade("air")
+	arcade("air")
 	claim("week_hide")
 	serve(recipe("puppy_mash"))
 	ball()
@@ -527,7 +509,7 @@ func day_six() -> void:
 	verify.call(show.has("sequence"), "Abre o show")
 	for id: String in show.get("sequence", []):
 		action("show")
-		state.trick_show_step(id, true)
+		state.trick_show_card(id, 2)
 	claim("week_show")
 	meal(6, 19, dish("papinha", {"pumpkin": 1, "carrot": 1}))
 

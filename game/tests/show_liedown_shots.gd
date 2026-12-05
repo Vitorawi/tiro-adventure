@@ -44,10 +44,8 @@ func _hide_modals() -> void:
 
 func _lesson(id: String) -> void:
 	state.call("start_trick_lesson", id)
-	for i in 5:
-		state.call("trick_lesson_step", id, "show", 1.0)
-		state.call("trick_lesson_step", id, "mark", 1.0)
-		state.call("trick_lesson_step", id, "reward", 0.1)
+	for i in 10:
+		state.call("trick_lesson_card", id, 2)
 
 
 func _screen_touch(point: Vector2, pressed: bool) -> void:
@@ -58,21 +56,18 @@ func _screen_touch(point: Vector2, pressed: bool) -> void:
 
 
 func _gesture(overlay: Node) -> void:
-	var stage := overlay.find_child("LessonStage", true, false) as Control
-	var path: PackedVector2Array = overlay.get("_path")
-	var origin := stage.global_position
-	var last := origin + path[0]
-	_screen_touch(last, true)
-	for i in range(1, path.size()):
-		var point := origin + path[i]
-		var drag := InputEventScreenDrag.new()
-		drag.position = point
-		drag.relative = point - last
-		root.push_input(drag, true)
-		last = point
-	_screen_touch(last, false)
-	await process_frame
-	await process_frame
+	var track := overlay.find_child("LessonTrack", true, false)
+	var card: Dictionary = track.call("cards")[track.call("current_index")]
+	var guard := 0
+	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
+		track.call("tick", 0.05)
+		guard += 1
+	var kind := str(card.gesture)
+	var now := float(track.get("time"))
+	var step := 0.0
+	for points: PackedVector2Array in load("res://tests/helpers/gesture_samples.gd").call("strokes", kind):
+		track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
+		step += 0.15
 
 
 func _run() -> void:
@@ -130,6 +125,6 @@ func _run() -> void:
 				dark = true
 	check(not dark, "o guia não escurece o show")
 	var hint: Label = overlay.get("_hint")
-	check(hint != null and hint.is_visible_in_tree() and "devagar" in hint.text.to_lower(), "dica 'desça devagar' visível no Deita")
+	check(hint != null and hint.is_visible_in_tree() and hint.text != "", "dica do gesto visível no Deita")
 	print("SHOW LIEDOWN SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)

@@ -104,9 +104,9 @@ func _lists() -> void:
 	var puppy: Dictionary = db.growth.phases[1]
 	check(int(puppy.chapter) == 1 and not (puppy.rewards as Dictionary).has("coins"), "Filhotinho é do capítulo 1 e não paga moeda")
 	var teething: Dictionary = db.growth.phases[2]
-	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("hook", "")) == "name_call").is_empty(), "o nome ficou pronto nos dados do Dentinhos")
+	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("hook", "")) == "play_catch").is_empty(), "a Chuva de petiscos ficou pronta nos dados do Dentinhos")
 	var hooks: Dictionary = db.growth.hooks
-	for name: String in ["name_call", "play_rope", "trick_sit", "tricks_three"]:
+	for name: String in ["play_catch", "play_run", "trick_sit", "tricks_three"]:
 		check(hooks.has(name) and bool(hooks[name].live), "gancho %s ativado" % name)
 
 
@@ -140,7 +140,7 @@ func _first_phase() -> void:
 
 
 func _second_phase() -> void:
-	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "play", "name", "rope", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
+	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "play", "catch", "run", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
 	check(int(row("days").need) == 6 and int(row("dishes").need) == 8 and int(row("play").need) == 8, "números 6 dias, 8 pratos, 8 brincadeiras")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
 	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
@@ -196,9 +196,9 @@ func _second_phase() -> void:
 		state.call("dev_week_meal", "moon")
 	check(row("days").done and int(row("days").have) == 6, "seis dias bem alimentados, contando o da chegada")
 	play_times(8)
-	state.get("progress").stats["play_rope"] = 1 # O gesto real é coberto em play_week_test.
-	state.get("progress").stats["name_call"] = 1 # O botão real é coberto em play_week_test.
-	check(row("play").done and row("name").done, "8 brincadeiras e o nome")
+	state.get("progress").stats["play_run"] = 1 # A partida real é coberta em play_week_test.
+	state.get("progress").stats["play_catch"] = 1 # A partida real é coberta em play_week_test.
+	check(row("play").done and row("catch").done, "8 brincadeiras e a Chuva")
 	state.get("progress").stats["trick:sit"] = 8
 	state.get("progress").stats["trick_learned"] = 3
 	check(not bool(state.call("growth_info").ready), "falta o mordedor")
@@ -215,11 +215,11 @@ func _hooks() -> void:
 	state.call("reset")
 	state.get("growth").phase = "puppy"
 	var hooks: Dictionary = db.growth.hooks
-	hooks.name_call.live = true
-	check(row_ids().has("name") and row_ids().has("sit_good"), "gancho ligado mostra o requisito")
-	check(not row("name").done and not row("sit_good").done, "nome e Senta pendentes")
-	state.get("progress").stats["name_call"] = 1
-	check(row("name").done, "atender pelo nome conta pelo contador")
+	hooks.play_catch.live = true
+	check(row_ids().has("catch") and row_ids().has("sit_good"), "gancho ligado mostra o requisito")
+	check(not row("catch").done and not row("sit_good").done, "Chuva e Senta pendentes")
+	state.get("progress").stats["play_catch"] = 1
+	check(row("catch").done, "a Chuva conta pelo contador")
 	check(int(state.call("trick_level", "sit")) == 0, "Senta sem acertos: nível 0")
 	state.get("progress").stats["trick:sit"] = 3
 	check(int(state.call("trick_level", "sit")) == 1 and not row("sit_good").done, "3 acertos: Aprendeu, ainda não Sabe bem")
@@ -227,9 +227,9 @@ func _hooks() -> void:
 	check(int(state.call("trick_level", "sit")) == 2 and row("sit_good").done, "8 acertos: Sabe bem")
 	state.get("progress").stats["trick:sit"] = 15
 	check(int(state.call("trick_level", "sit")) == 3, "15 acertos: Craque")
-	hooks.name_call.live = false
-	check(not row_ids().has("name") and row_ids().has("sit_good"), "só o gancho desligado volta a se esconder")
-	hooks.name_call.live = true
+	hooks.play_catch.live = false
+	check(not row_ids().has("catch") and row_ids().has("sit_good"), "só o gancho desligado volta a se esconder")
+	hooks.play_catch.live = true
 
 
 func _persistence() -> void:

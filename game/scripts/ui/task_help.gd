@@ -707,10 +707,10 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 						"bathe": ["Dê banho: toque em Cuidar, escolha Banho e esfregue o Tiro.", "sponge"],
 						"play": ["Brinque: toque em Cuidar, escolha Brincar e jogue a bolinha para cima.", "ball"]}
 					result = _base(str(row.label), str(care[counter][0]), {"screen": "pet", "care": str(care[counter][1])}, "Ir")
-				elif counter in ["play_rope", "name_call"]:
+				elif counter in ["play_catch", "play_run"]:
 					var guide := {
-						"play_rope": "Segure a cordinha e solte no ritmo do Tiro.",
-						"name_call": "Toque em Tiro! no quintal e espere ele chegar.",
+						"play_catch": "No quintal, abra a Chuva de petiscos e arraste o Tiro para pegar o que cai.",
+						"play_run": "No quintal, abra a Corrida e deslize para trocar de faixa.",
 					}
 					result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "week_yard"}, "Ir")
 				elif counter.begins_with("together:"):

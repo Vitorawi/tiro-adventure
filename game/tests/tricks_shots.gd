@@ -49,31 +49,24 @@ func _run() -> void:
 	ui.call("start", "talk")
 	await process_frame
 	var training: Node = main.find_child("TrickTraining", true, false)
-	training.get("_motion").pause()
-	training.call("dev_force_marker", training.get("zone_center"))
-	await shot("05_barra_zona")
-	training.call("dev_force_marker", 0.0)
-	training.call("attempt")
-	await shot("06_quase")
-	await create_timer(0.8).timeout
+	var track: Node = training.find_child("TrickTrack", true, false)
+	await shot("05_trilho")
 	for i in 3:
-		training.call("dev_force_marker", training.get("zone_center"))
-		var button: Button = training.get("_button")
-		for pressed: bool in [true, false]:
-			var tap := InputEventMouseButton.new()
-			tap.button_index = MOUSE_BUTTON_LEFT
-			tap.pressed = pressed
-			tap.position = button.global_position + button.size * 0.5
-			root.push_input(tap)
+		var card: Dictionary = track.call("cards")[track.call("current_index")]
+		while float(card.arrive) - float(track.get("time")) > 0.1:
+			track.call("tick", 0.05)
+		var now := float(track.get("time"))
+		for points: PackedVector2Array in load("res://tests/helpers/gesture_samples.gd").call("strokes", str(card.gesture)):
+			track.call("draw_stroke", points, now - 0.3, now - 0.05)
 		await process_frame
 		if int(training.get("hits")) != i + 1:
-			push_error("Toque Agora não registrou acerto")
+			push_error("Gesto não registrou acerto")
 			quit(1)
 			return
 		if i == 0:
 			await shot("07_acerto_fala_roupas")
-		if i < 2:
-			await create_timer(1.3).timeout
+	for i in 40:
+		track.call("tick", 0.1)
 	await shot("08_novo_truque")
 	main.get("_celebration").hide()
 	events.emit_signal("sheet_close_requested")

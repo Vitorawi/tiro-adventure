@@ -45,7 +45,7 @@ func shot(name: String) -> void:
 ## Dia do teste (era o calendário antigo) -> capítulo da história em que o sistema abre: coop 4, Senta 5, lagoa 6,
 ## pomar 7, bolinha do quintal 9 e quintal 10 (a carroça abre no capítulo 4 e os pedidos são pratos). As variantes do quintal são escalonadas em memória por `week_play.days`.
 const CHAPTER := {1: 1, 2: 5, 3: 6, 4: 7, 5: 9, 6: 10}
-const STAGGER := {"ball": 1, "name": 1, "fetch": 2, "rope": 4, "squeak": 5, "lake": 6, "hide": 6}
+const STAGGER := {"ball": 1, "catch": 1, "fetch": 2, "run": 4, "squeak": 5, "lake": 6, "air": 6}
 
 
 func day(number: int, hour: int = 9) -> void:
@@ -92,23 +92,21 @@ func touch(point: Vector2, pressed: bool) -> void:
 	root.push_input(event, true)
 
 
-func gesture(overlay: Node) -> void:
-	var stage := overlay.find_child("LessonStage", true, false) as Control
-	var path: PackedVector2Array = overlay.get("_path")
-	check(path.size() > 1, "trajeto do Senta")
-	if path.size() <= 1:
-		return
-	var origin := stage.global_position
-	var last := origin + path[0]
-	touch(last, true)
-	for i in range(1, path.size()):
-		var point := origin + path[i]
-		var motion := InputEventScreenDrag.new()
-		motion.position = point
-		motion.relative = point - last
-		root.push_input(motion, true)
-		last = point
-	touch(last, false)
+func gesture(overlay: Node, success: bool = true) -> void:
+	var track := overlay.find_child("LessonTrack", true, false)
+	var card: Dictionary = track.call("cards")[track.call("current_index")]
+	var guard := 0
+	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
+		track.call("tick", 0.05)
+		guard += 1
+	var kind := str(card.gesture)
+	if not success:
+		kind = "down" if kind != "down" else "up"
+	var now := float(track.get("time"))
+	var step := 0.0
+	for points: PackedVector2Array in load("res://tests/helpers/gesture_samples.gd").call("strokes", kind):
+		track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
+		step += 0.15
 
 
 func cart_open() -> void:
@@ -145,16 +143,14 @@ func run_farm_intro() -> void:
 	state.call("feed", "puppy_mash")
 	check(state.call("start_trick_lesson", "sit") == "", "dia 2: abre aula com a vovó")
 	var result: Dictionary
-	for i in 5:
-		state.call("trick_lesson_step", "sit", "show", 1.0)
-		state.call("trick_lesson_step", "sit", "mark", 1.0)
-		result = state.call("trick_lesson_step", "sit", "reward", 0.1)
+	for i in 10:
+		result = state.call("trick_lesson_card", "sit", 2)
 	check(result.get("level_up", false), "Senta aprendido na Aula")
 	day(3)
 	check(state.call("current_rod") == "bamboo_rod" and state.call("cast_error", "bait_worm", 1) == "", "dia 3: lagoa e vara de bambu")
 	day(4)
 	check(state.call("harvest_orchard", "apple") == "" and state.call("harvest_orchard", "banana") == "", "dia 4: colheita no pomar")
-	check(state.call("yard_open", "rope"), "dia 4: cordinha no Quintal")
+	check(state.call("yard_open", "run"), "dia 4: corrida no Quintal")
 
 
 ## Semente do Tiro em que o modelo sai nos pedidos de hoje (os três são sorteados por dia + semente).

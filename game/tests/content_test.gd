@@ -348,7 +348,7 @@ func _collect_skills(value: Variant, refs: Array[String]) -> void:
 ## Simula um jogador que avança as linhas de NPC em paralelo com a história: a cada capítulo,
 ## cada linha anda até onde os requisitos deixam. Todo destino precisa existir e estar aberto.
 func _week_counter(key: String) -> bool:
-	if key in ["arrival_box", "name_call", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "dish_ready", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_rope", "hide_found", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
+	if key in ["arrival_box", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "dish_ready", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
 		return true
 	if key.begins_with("plant:"): return db.get("crops").has(key.trim_prefix("plant:"))
 	if key.begins_with("buy:"): return db.get("progression").shop_items.has(key.trim_prefix("buy:"))

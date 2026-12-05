@@ -866,9 +866,6 @@
       ]
     }
   },
-  
-  
-  
   "stone_path": {
     "npc": "lais",
     "name": "A primeira exploração",
@@ -1838,7 +1835,6 @@
     "kind": "retired",
     "order": 22
   },
-  
   "merchant_fishing": {
     "npc": "merchant",
     "name": "Vara nova",
@@ -2072,7 +2068,6 @@
       "chapter": 12
     }
   },
-  
   "nina_meet": {
     "npc": "nina",
     "name": "Uma amiga na praça",
@@ -2309,7 +2304,6 @@
     "line": "nina",
     "order": 110
   },
-  
   "merchant_first_sale": {
     "npc": "merchant",
     "kind": "line",
@@ -3073,7 +3067,9 @@
         "label": "Plantar abóbora"
       }
     ],
-    "rewards": {"coins": 15},
+    "rewards": {
+      "coins": 15
+    },
     "kind": "main",
     "chapter": 2,
     "order": 2,
@@ -3103,7 +3099,8 @@
       "world": "house",
       "place": "buy:fridge"
     }
-  },  "week_soup": {
+  },
+  "week_soup": {
     "npc": "bloblo",
     "name": "A primeira sopinha",
     "dialogue": "Sopinha é comida de verdade para o Tiro. Faça uma com cenoura e batata.",
@@ -3457,14 +3454,14 @@
   },
   "week_rope": {
     "npc": "lais",
-    "name": "Cabo de guerra",
-    "dialogue": "Agora é a vez da cordinha! Brinquem duas vezes.",
+    "name": "Chuva de petiscos",
+    "dialogue": "Olha a macieira soltando petiscos! Brinquem duas vezes de pegar.",
     "goals": [
       {
         "type": "stat",
-        "key": "play_rope",
+        "key": "play_catch",
         "target": 2,
-        "label": "Brincar duas vezes com a cordinha"
+        "label": "Jogar duas vezes a Chuva de petiscos"
       }
     ],
     "rewards": {},
@@ -3639,14 +3636,14 @@
   },
   "week_hide": {
     "npc": "lais",
-    "name": "Esconde-esconde",
-    "dialogue": "O Tiro se escondeu no quintal. Ache-o três vezes!",
+    "name": "Pega no ar!",
+    "dialogue": "A vovó vai jogar coisas para o alto. Ajude o Tiro a pegar no pulo!",
     "goals": [
       {
         "type": "stat",
-        "key": "hide_found",
-        "target": 3,
-        "label": "Achar o Tiro três vezes"
+        "key": "play_air",
+        "target": 2,
+        "label": "Jogar o Pega no ar! duas vezes"
       }
     ],
     "rewards": {},

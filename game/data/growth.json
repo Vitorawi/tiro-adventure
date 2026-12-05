@@ -182,22 +182,22 @@
           "label": "Brincar"
         },
         {
-          "id": "name",
-          "explain": "Chame o Tiro pelo nome no quintal, com o botão Tiro!, e ele vem correndo.",
+          "id": "catch",
+          "explain": "Jogue a Chuva de petiscos no quintal: arraste o Tiro para pegar o que cai.",
           "type": "stat",
-          "counter": "name_call",
+          "counter": "play_catch",
           "qty": 1,
-          "label": "Atender pelo nome",
-          "hook": "name_call"
+          "label": "Chuva de petiscos",
+          "hook": "play_catch"
         },
         {
-          "id": "rope",
-          "explain": "Brinque de cabo de guerra com a cordinha no quintal.",
+          "id": "run",
+          "explain": "Jogue a Corrida no quintal: deslize para trocar de faixa e desviar.",
           "type": "stat",
-          "counter": "play_rope",
+          "counter": "play_run",
           "qty": 1,
-          "label": "Brincar com a cordinha",
-          "hook": "play_rope"
+          "label": "Corrida no quintal",
+          "hook": "play_run"
         },
         {
           "id": "tricks",
@@ -437,32 +437,27 @@
   "week_play": {
     "days": {
       "ball": 10,
-      "name": 10,
+      "catch": 10,
       "fetch": 10,
-      "rope": 10,
+      "run": 10,
       "squeak": 10,
       "lake": 10,
-      "hide": 10
+      "air": 10
     },
     "limit": 3,
     "throws": 5,
-    "pulls": 3,
     "happiness": {
       "ball": 10,
       "squeak": 14,
-      "rope": 6,
-      "hide": 6
+      "catch": 10,
+      "run": 10,
+      "air": 10
     },
     "record_coins": 5,
     "jump": {
       "opens": 0.7,
       "closes": 1.45,
       "multiplier": 2
-    },
-    "rope": {
-      "opens": 1.0,
-      "closes": 1.65,
-      "max_hold": 2.2
     },
     "launch": {
       "origin": [
@@ -475,7 +470,8 @@
       "tap": [
         0.0,
         -0.15
-      ]
+      ],
+      "scatter": 0.035
     },
     "bands": [
       0.68,
@@ -491,7 +487,7 @@
           0.34
         ],
         "radius": 0.092,
-        "points": 3
+        "points": 5
       },
       {
         "id": "bucket",
@@ -501,7 +497,7 @@
           0.48
         ],
         "radius": 0.086,
-        "points": 2
+        "points": 4
       },
       {
         "id": "mud",
@@ -510,7 +506,8 @@
           0.17,
           0.66
         ],
-        "radius": 0.09
+        "radius": 0.09,
+        "points": 0
       },
       {
         "id": "hen",
@@ -519,7 +516,8 @@
           0.81,
           0.28
         ],
-        "radius": 0.08
+        "radius": 0.08,
+        "points": 0
       },
       {
         "id": "pot",
@@ -528,7 +526,8 @@
           0.85,
           0.68
         ],
-        "radius": 0.09
+        "radius": 0.09,
+        "points": 0
       }
     ],
     "bridge": [
@@ -541,19 +540,120 @@
       "Vaso",
       "Casinha",
       "Arbusto"
-    ]
+    ],
+    "catch": {
+      "_nota": "Chuva de petiscos: o Tiro desliza com o dedo e pega o que cai. Tempos em segundos; velocidades em alturas do palco por segundo.",
+      "seconds": 30,
+      "hearts": 3,
+      "min_seconds": 3,
+      "max_per_second": 3,
+      "spawn_every": [
+        0.85,
+        0.42
+      ],
+      "fall_speed": [
+        0.36,
+        0.7
+      ],
+      "bad_chance": [
+        0.16,
+        0.32
+      ],
+      "gold_chance": 0.06,
+      "combo_every": 3,
+      "combo_max": 3,
+      "items": {
+        "bone": 1,
+        "apple": 1,
+        "carrot": 1,
+        "gold": 3
+      },
+      "bad": [
+        "pinecone",
+        "shoe",
+        "bee"
+      ]
+    },
+    "run": {
+      "_nota": "Corrida no quintal: três faixas, o Tiro troca de faixa deslizando e pula tocando. Velocidade em alturas do palco por segundo.",
+      "seconds": 40,
+      "hearts": 3,
+      "min_seconds": 3,
+      "max_per_second": 3,
+      "lanes": 3,
+      "speed": [
+        0.42,
+        0.85
+      ],
+      "spawn_every": [
+        0.95,
+        0.5
+      ],
+      "bad_chance": 0.45,
+      "letter_chance": 0.12,
+      "meters_per_second": 6,
+      "letters": [
+        "T",
+        "I",
+        "R",
+        "O"
+      ],
+      "letter_bonus": 10,
+      "items": {
+        "treat": 1,
+        "letter": 2
+      },
+      "bad": [
+        "mud",
+        "hen",
+        "bucket"
+      ],
+      "jump_seconds": 0.6
+    },
+    "air": {
+      "_nota": "Pega no ar!: a vovó joga coisas para o alto, o Tiro pula tocando em Pula! e pega no ponto mais alto. Tempos em segundos.",
+      "seconds": 30,
+      "hearts": 3,
+      "min_seconds": 3,
+      "max_per_second": 10,
+      "throw_every": [
+        1.5,
+        0.8
+      ],
+      "flight": [
+        1.7,
+        1.15
+      ],
+      "bad_chance": [
+        0.12,
+        0.26
+      ],
+      "perfect_window": 0.1,
+      "good_window": 0.24,
+      "jump_seconds": 0.62,
+      "combo_every": 3,
+      "combo_max": 3,
+      "items": {
+        "ball": 1,
+        "bone": 1,
+        "frisbee": 2
+      },
+      "bad": [
+        "shoe"
+      ]
+    }
   },
   "hooks": {
     "_nota": "Requisitos com `hook` só aparecem quando `live` é true. A etapa dona do sistema liga o gancho (E07 truques, E09 brincadeiras).",
-    "name_call": {
+    "play_catch": {
       "live": true,
       "etapa": "E09",
-      "counter": "name_call"
+      "counter": "play_catch"
     },
-    "play_rope": {
+    "play_run": {
       "live": true,
       "etapa": "E09",
-      "counter": "play_rope"
+      "counter": "play_run"
     },
     "trick_sit": {
       "live": true,

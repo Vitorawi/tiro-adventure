@@ -59,7 +59,7 @@ func close(immediate: bool = false) -> void:
 			get_parent().remove_child(self)  # sai da árvore já: o nome fica livre para a próxima janela
 		queue_free()
 		return
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	propagate_call("set_mouse_filter", [Control.MOUSE_FILTER_IGNORE])  # saindo: o fundo escuro já não segura toques
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, Motion.POP_OUT)
 	tween.tween_callback(queue_free)

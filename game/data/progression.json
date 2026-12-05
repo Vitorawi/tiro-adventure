@@ -3440,30 +3440,9 @@
         "story_day": 5
       },
       "lesson": {
-        "hint": "Leve o biscoito por cima do focinho, para trás.",
-        "path": [
-          [
-            0.36,
-            0.54
-          ],
-          [
-            0.31,
-            0.42
-          ],
-          [
-            0.38,
-            0.29
-          ],
-          [
-            0.51,
-            0.23
-          ],
-          [
-            0.66,
-            0.27
-          ]
-        ]
-      }
+        "hint": "Deslize o dedo para cima."
+      },
+      "gesture": "up"
     },
     "paw": {
       "name": "Dá a pata",
@@ -3473,28 +3452,10 @@
         "story_day": 10
       },
       "lesson": {
-        "hint": "Desça com o biscoito até a pata indicada.",
-        "path": [
-          [
-            0.5,
-            0.44
-          ],
-          [
-            0.43,
-            0.55
-          ],
-          [
-            0.35,
-            0.68
-          ],
-          [
-            0.34,
-            0.79
-          ]
-        ],
-        "alternate_side": true,
+        "hint": "Faça um gancho: para baixo e para o lado.",
         "puppy_clip": "lick_paw"
-      }
+      },
+      "gesture": "hook"
     },
     "lie_down": {
       "name": "Deita",
@@ -3504,29 +3465,10 @@
         "story_day": 10
       },
       "lesson": {
-        "hint": "Arraste o biscoito para baixo, bem devagar, até o chão. Lá, segure o dedo parado por 2 segundos.",
-        "path": [
-          [
-            0.5,
-            0.43
-          ],
-          [
-            0.5,
-            0.56
-          ],
-          [
-            0.5,
-            0.7
-          ],
-          [
-            0.5,
-            0.84
-          ]
-        ],
-        "min_drag": 0.8,
-        "hold": 2.0,
+        "hint": "Deslize o dedo para baixo.",
         "puppy_clip": "roll_over"
-      }
+      },
+      "gesture": "down"
     },
     "talk": {
       "name": "Fala",
@@ -3538,8 +3480,7 @@
           "nina_pipoca"
         ]
       },
-      "zone": 0.25,
-      "speed": 1.2
+      "gesture": "zigzag"
     },
     "roll": {
       "name": "Rola",
@@ -3551,8 +3492,7 @@
           "nina_pipoca"
         ]
       },
-      "zone": 0.22,
-      "speed": 1.1
+      "gesture": "cw"
     },
     "jump": {
       "name": "Pula",
@@ -3564,8 +3504,7 @@
           "nina_pipoca"
         ]
       },
-      "zone": 0.2,
-      "speed": 1.0
+      "gesture": "double_up"
     },
     "spin": {
       "name": "Gira",
@@ -3577,8 +3516,7 @@
           "nina_pipoca"
         ]
       },
-      "zone": 0.18,
-      "speed": 0.95
+      "gesture": "ccw"
     }
   },
   "treasure": {
@@ -3604,23 +3542,18 @@
   },
   "trick_settings": {
     "lesson": {
-      "repetitions": 5,
+      "cards": 10,
       "cookie_type": "biscoito",
       "cookie_icon": "apple_biscuit",
       "star_points": [
         0,
-        10,
-        17
-      ],
-      "mark_at": 1.0,
-      "mark_perfect": 0.22,
-      "mark_good": 0.48,
-      "reward_seconds": 1.6
+        8,
+        15
+      ]
     },
     "meal": {
       "day": 6,
       "offer_seconds": 12.0,
-      "gesture_seconds": 12.0,
       "bonus": {
         "happiness": 5
       },
@@ -3633,7 +3566,6 @@
       "learned": 3,
       "min_length": 3,
       "max_length": 5,
-      "gesture_seconds": 12.0,
       "rewards": {
         "coins": 10
       },
