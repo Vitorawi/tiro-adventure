@@ -19,9 +19,9 @@ const SHORT_LENGTH := 30.0
 ## Tempo máximo entre o fim do 1º e o começo do 2º deslize do "duas vezes".
 const DOUBLE_GAP := 0.6
 const STEP := 14.0
-## Giro total mínimo (rad) para ser um círculo (~245 graus: aceita círculo aberto) e tamanho mínimo da caixa.
-const CIRCLE_TURN := 4.3
-const CIRCLE_SIZE := 46.0
+## Giro total mínimo (rad) para ser um círculo (o dedo desenha ~265 graus: aceita círculo bem aberto) e tamanho mínimo da caixa.
+const CIRCLE_TURN := 3.6
+const CIRCLE_SIZE := 40.0
 const ZIGZAG_AMPLITUDE := 22.0
 
 
@@ -133,17 +133,30 @@ static func classify(points: PackedVector2Array) -> String:
 		ys.append(p.y)
 	if (reversals(xs) >= 2 or reversals(ys) >= 2) and absf(turn.x) < CIRCLE_TURN * 0.8 and turn.y - absf(turn.x) >= 1.2:
 		return "zigzag"
-	# Gancho: desce até o ponto mais baixo e segue de lado.
-	var low := 0
-	for i in rs.size():
-		if rs[i].y > rs[low].y:
-			low = i
-	if low > 0 and low < rs.size() - 1:
-		var first := rs[low] - rs[0]
-		var second := rs[rs.size() - 1] - rs[low]
-		if first.y >= 34.0 and first.y >= 0.9 * absf(first.x) and absf(second.x) >= 22.0 and absf(second.x) >= 0.9 * absf(second.y):
-			return "hook"
+	if _is_hook(rs):
+		return "hook"
 	return _vertical(points, MIN_LENGTH)
+
+
+## Gancho generoso: começa descendo e termina de lado (L, J ou curvinha), com uma virada de pelo menos ~35 graus.
+## Aceita o fim ainda descendo um pouco ou subindo um pouco; reta diagonal não vale (não vira).
+static func _is_hook(rs: PackedVector2Array) -> bool:
+	var n := rs.size()
+	if n < 4:
+		return false
+	var net := rs[n - 1] - rs[0]
+	if net.y < 18.0 or absf(net.x) < 26.0:
+		return false
+	var third := maxi(n / 3, 1)
+	var head := rs[third] - rs[0]
+	var tail := rs[n - 1] - rs[n - 1 - third]
+	if head.length() < 6.0 or tail.length() < 12.0:
+		return false
+	if head.y <= 0.0 or head.y < 0.6 * absf(head.x):
+		return false
+	if absf(tail.x) < 0.55 * absf(tail.y):
+		return false
+	return absf(head.angle_to(tail)) >= 0.6
 
 
 static func is_short_up(points: PackedVector2Array) -> bool:

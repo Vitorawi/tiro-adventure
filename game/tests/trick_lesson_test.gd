@@ -263,6 +263,25 @@ func _recognizer() -> void:
 	check(not rules.call("matches", "double_up", slow), "dois deslizes longe no tempo não valem")
 	var sideways := PackedVector2Array([Vector2(0, 0), Vector2(60, 5), Vector2(120, 8)])
 	check(rules.call("classify", sideways) == "", "deslize de lado não é nenhum gesto")
+	# Gancho generoso: L torto, curvinha curta, J que ainda desce no fim e gancho para a esquerda valem.
+	var l_shape := PackedVector2Array([Vector2(0, 0), Vector2(2, 25), Vector2(4, 50), Vector2(20, 58), Vector2(45, 62)])
+	check(rules.call("classify", l_shape) == "hook", "L torto é gancho")
+	var short_hook := PackedVector2Array([Vector2(0, 0), Vector2(0, 14), Vector2(3, 28), Vector2(14, 36), Vector2(30, 38)])
+	check(rules.call("classify", short_hook) == "hook", "curvinha curta é gancho")
+	var j_down := PackedVector2Array([Vector2(0, 0), Vector2(0, 30), Vector2(5, 55), Vector2(20, 68), Vector2(40, 74)])
+	check(rules.call("classify", j_down) == "hook", "J que ainda desce no fim é gancho")
+	var left_hook := PackedVector2Array([Vector2(0, 0), Vector2(0, 30), Vector2(-4, 50), Vector2(-22, 58), Vector2(-42, 58)])
+	check(rules.call("classify", left_hook) == "hook", "gancho para a esquerda vale")
+	var diagonal := PackedVector2Array([Vector2(0, 0), Vector2(30, 30), Vector2(60, 60), Vector2(90, 90)])
+	check(rules.call("classify", diagonal) != "hook", "diagonal reta não é gancho")
+	var wobbly_down := PackedVector2Array([Vector2(0, 0), Vector2(4, 30), Vector2(2, 60), Vector2(8, 90), Vector2(14, 100)])
+	check(rules.call("classify", wobbly_down) == "down", "para baixo tremido continua para baixo")
+	var open_circle := PackedVector2Array()
+	var ang := -2.0
+	while ang <= 2.6:
+		open_circle.append(Vector2(cos(ang), sin(ang)) * 36.0)
+		ang += 0.25
+	check(rules.call("classify", open_circle) == "cw", "roda aberta e pequena vale")
 
 
 ## Os cartões da aula: mesma sequência no mesmo período, metade do truque da aula, o resto do que ele já sabe.

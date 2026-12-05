@@ -65,6 +65,7 @@ func _ready() -> void:
 	_notice.blocked = notice_blocked
 	_notice.bottom_y = notice_bottom
 	_notice.on_pet_screen = func() -> bool: return _current_screen == &"pet"
+	_notice.in_minigame = hud_hidden
 	_build_tab_art()
 	for id: StringName in _tabs:
 		_tabs[id].pressed.connect(_on_tab_pressed.bind(id))

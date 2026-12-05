@@ -22,6 +22,8 @@ const FONT_PX := 15
 var blocked: Callable = Callable()
 ## Chamado pela casca: `true` quando a tela do Tiro está aberta (o aviso `info_away` fica quieto: o balão dele já pede).
 var on_pet_screen: Callable = Callable()
+## Verdadeiro durante um minijogo de tela cheia (quintal, aula de truques): avisos de info não aparecem por cima dele.
+var in_minigame: Callable = Callable()
 ## Chamado pela casca: `bottom_y(altura) -> float` = y onde o aviso TERMINA (logo acima da barra de abas, da folha
 ## ou da bandeja presa embaixo, o que estiver mais alto).
 var bottom_y: Callable = Callable()
@@ -151,6 +153,8 @@ func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable
 		kind = "info"
 	if kind not in KINDS:
 		kind = "info"
+	if kind == "info" and in_minigame.is_valid() and bool(in_minigame.call()):
+		return
 	# Sem repetir: o mesmo aviso (tipo + texto) já na fila é descartado; se já está na tela, só renova a espera e dá
 	# um pulinho (ex.: colher vários canteiros com o silo cheio avisa uma vez, não uma por canteiro).
 	for waiting in _queue:

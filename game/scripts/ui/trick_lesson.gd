@@ -13,6 +13,14 @@ const SPARK := preload("res://assets/sprites/ui/trick/sparkle.png")
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const TRICK_DIR := "res://assets/sprites/ui/trick/"
 const STRIP_TOP := 66.0
+## Filhote: cada truque tem 6 quadros ilustrados (`tools/tiro_anim_art.py` → `ui/trick/anim/<truque>_0..5`; o Pula usa os do
+## Pega no ar!). TRICK_SIT = quanto da altura do quadro um Tiro SENTADO ocuparia naquela folha (mesmo tamanho em todas).
+const TRICK_ANIM := "res://assets/sprites/ui/trick/anim/"
+const TRICK_SIT := {"sit": 0.963, "paw": 0.967, "lie_down": 0.987, "roll": 1.31, "spin": 1.0, "talk": 0.97, "jump": 0.72}
+const TRICK_FPS := 10.0
+const TRICK_HOLD := 0.45
+## Truques que terminam deitados: depois de segurar, voltam a sentar tocando os quadros ao contrário.
+const TRICK_RETURN := ["lie_down"]
 const STRIP_HEIGHT := 92.0
 static var _current: TrickLesson
 
@@ -30,6 +38,14 @@ var _meal_buttons: HBoxContainer
 var _meal_ask: Control
 var _meal_request: Button
 var _def: Dictionary
+## Quadros ilustrados do filhote: truque tocando (ou ""), tempo desde o começo e "cabeça de lado" depois de um erro.
+var _illus := false
+var _clip := ""
+var _card_id := ""
+var _clip_t := 0.0
+var _puzzled_until := -1.0
+var _clock := 0.0
+var _anim_tex: Dictionary = {}
 var _rules: Dictionary
 var _stage: Control
 var _track: GestureTrack
@@ -133,10 +149,16 @@ func _ready() -> void:
 	_tiro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tiro.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_stage.add_child(_tiro)
+	_illus = GameState.dog_look().body == "puppy" and ResourceLoader.exists(TRICK_ANIM + "paw_0.png")
 	_animator = PetAnimator.new()
 	_animator.allow_illustrated_puppy = true
 	add_child(_animator)
-	_animator.setup(_tiro)
+	if _illus:
+		_tiro.texture_filter = SOFT
+		_tiro.stretch_mode = TextureRect.STRETCH_SCALE
+		_tiro.pivot_offset = Vector2.ZERO
+	else:
+		_animator.setup(_tiro)
 
 	_track = GestureTrack.new()
 	_track.name = "LessonTrack"
@@ -403,6 +425,7 @@ func _on_ignored(reason: String) -> void:
 
 func _on_card(index: int, res: int, id: String) -> void:
 	_def = Database.progression.tricks[id]
+	_card_id = id
 	var dot := _offset + index
 	if dot < _dots.get_child_count() and _dots.visible:
 		var star := _dots.get_child(dot) as Control
@@ -420,6 +443,9 @@ func _on_card(index: int, res: int, id: String) -> void:
 		_play_pose()
 		_fly_treat()
 		_cheer_now()
+	elif _illus:
+		_clip = ""
+		_puzzled_until = _clock + 0.8
 	else:
 		_animator.play_lesson_pose(&"head_tilt")
 	_refresh_hint()
@@ -454,6 +480,11 @@ func _on_finished(_results: Array) -> void:
 
 
 func _play_pose() -> void:
+	if _illus:
+		_clip = _card_id if _card_id != "" else trick_id
+		_clip_t = 0.0
+		_puzzled_until = -1.0
+		return
 	var clip := StringName(_def.get("lesson", {}).get("puppy_clip", _def.animation) if GameState.dog_look().body == "puppy" else _def.animation)
 	_animator.play_lesson_pose(clip)
 
@@ -513,6 +544,9 @@ func _sparkle(at: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	_clock += delta
+	if _illus and not _closing:
+		_tick_tiro(delta)
 	if _closing or not _asking:
 		return
 	elapsed += delta
@@ -520,6 +554,56 @@ func _process(delta: float) -> void:
 	_timing.value = 100.0 * (1.0 - elapsed / limit)
 	if elapsed >= limit:
 		_serve_meal(false)
+
+
+# --- Tiro ilustrado (filhote) -----------------------------------------------------------------------------------------
+
+func _trick_frame(clip: String, index: int) -> Texture2D:
+	var path := ("res://assets/sprites/ui/yard/anim/jump_%d.png" if clip == "jump" else TRICK_ANIM + clip + "_%d.png") % clampi(index, 0, 5)
+	if not _anim_tex.has(path):
+		_anim_tex[path] = load(path) if ResourceLoader.exists(path) else load(TRICK_ANIM + "paw_0.png")
+	return _anim_tex[path]
+
+
+## Parado: sentadinho respirando. Acertou: os 6 quadros do truque e segura o último um instante. Errou: cabeça de lado.
+func _tick_tiro(delta: float) -> void:
+	var clip := "paw"
+	var index := 0
+	var lift := 0.0
+	var squash := Vector2.ONE
+	if _clip != "":
+		_clip_t += delta
+		var length := 6.0 / TRICK_FPS
+		if Motion.reduced:
+			index = 5
+			if _clip_t > length + TRICK_HOLD: _clip = ""
+		else:
+			index = mini(int(_clip_t * TRICK_FPS), 5)
+			var back := _clip in TRICK_RETURN
+			var after := _clip_t - length - TRICK_HOLD
+			if back and after > 0.0:
+				index = 5 - mini(int(after * TRICK_FPS * 1.3), 5)  # levanta devagar, quadros ao contrário
+			if after > (length / 1.3 if back else 0.0): _clip = ""
+		if _clip != "":
+			clip = _clip
+			if clip == "jump" and not Motion.reduced:
+				lift = sin(clampf((_clip_t - 0.15) / 0.5, 0.0, 1.0) * PI) * 46.0
+		else:
+			index = 0
+	elif _clock < _puzzled_until:
+		clip = "sit"
+		index = 5
+	if clip == "paw" and index == 0 and not Motion.reduced:
+		var breath := sin(_clock * 3.2) * 0.022
+		squash = Vector2(1.0 - breath * 0.5, 1.0 + breath)
+	var tex := _trick_frame(clip, index)
+	_tiro.texture = tex
+	var side := minf(_stage.size.y - 20.0, 290.0)
+	side = maxf(side, 90.0)
+	var height := side * 0.78 / float(TRICK_SIT.get(clip, 0.97))
+	var size_now := Vector2(height * tex.get_width() / tex.get_height(), height) * squash
+	_tiro.size = size_now
+	_tiro.position = Vector2((_stage.size.x - size_now.x) * 0.5, _stage.size.y - 10.0 - size_now.y - lift)
 
 
 # --- Refeição e gorjeta ---------------------------------------------------------------------------------------------

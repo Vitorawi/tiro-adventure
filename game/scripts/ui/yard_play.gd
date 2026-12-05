@@ -18,6 +18,10 @@ const RUN_Y := 0.84
 const AIR_Y := 0.86
 const AIR_X := 0.6
 const AIR_FROM := Vector2(0.15, 0.74)
+## Pega no ar!: altura visível de cada quadro do pulo (× altura do Tiro parado) e quanto do quadro o bicho ocupa
+## (medido em `anim/jump_*.png`): pronto, agachado, subindo, no alto, caindo, pousando.
+const AIR_FRAME_H: Array[float] = [1.0, 0.82, 1.02, 1.12, 0.98, 0.78]
+const AIR_FRAME_FILL: Array[float] = [0.687, 0.597, 0.867, 0.99, 0.75, 0.537]
 static var current: YardPlay
 
 var kind := ""
@@ -82,6 +86,12 @@ var _lane := 1
 var _scroll := 0.0
 var _meters := 0.0
 var _jump_at := -9.0
+## Animação do Tiro: fase do ciclo de quadros (`anim/<ciclo>_0..5`), velocidade de lado (frações do palco por s) para
+## acelerar e frear suave e inclinar o corpo, e o achatadinho do pouso.
+var _phase := 0.0
+var _dog_vx := 0.0
+var _land_at := -9.0
+var _prev_dog := Vector2.ZERO
 var _letters := 0
 var _swiped := false
 var _last_peak := -9.0
@@ -638,6 +648,9 @@ func _shell_tick(delta: float) -> void:
 
 
 func _ball_tick(_delta: float) -> void:
+	var moved := _dog_at.distance_to(_prev_dog) / maxf(_delta, 0.001)
+	_prev_dog = _dog_at
+	_phase += _delta * (8.0 + 30.0 * minf(moved, 0.6))
 	if not landing.is_empty():
 		var target: Vector2 = landing.end
 		_face_left = target.x < _dog_at.x
@@ -821,9 +834,13 @@ func _draw_tiro() -> void:
 	if not Motion.reduced:
 		match pose:
 			"sit": bob = sin(_time * 2.2) * 1.2 * k
-			"run", "carry": bob = -absf(sin(_time * 12.0)) * 4.0 * k
 	if pose != "jump":
 		_shadow(base + Vector2(0, -2.0 * k), width * 0.7)
+	if pose in ["run", "carry"]:
+		# Ciclo de 6 quadros: galope de lado (olha para a esquerda) ou trote com a bolinha (olha para a direita).
+		var tilt := 0.0 if Motion.reduced else sin(_phase * TAU / 6.0) * 0.03
+		_draw_frame(_frame(pose, int(_phase)), base, height * 1.02, flip, tilt)
+		return
 	_draw_sprite("tiro_" + pose, base + Vector2(0, bob), width, flip)
 
 
@@ -1029,14 +1046,18 @@ func _arcade_tick(delta: float) -> void:
 	if kind == "air":
 		_air_step(delta, rules)
 	elif kind == "catch":
-		_dog_x = move_toward(_dog_x, _target_x, 2.8 * delta)
+		_glide(_target_x, 3.0, delta)
+		_phase += delta * (7.0 + 9.0 * minf(absf(_dog_vx) / 2.0, 1.0))
 		_catch_step(delta, rules)
 	else:
 		var speed := lerpf(float(rules.speed[0]), float(rules.speed[1]), p)
 		_scroll += speed * delta * _stage.size.y
 		_meters += float(rules.meters_per_second) * speed / float(rules.speed[0]) * delta
-		_dog_x = move_toward(_dog_x, float(LANES[_lane]), 3.2 * delta)
+		var was_air := _airborne()
+		_glide(float(LANES[_lane]), 3.4, delta)
+		_phase += delta * 11.0 * speed / float(rules.speed[0])
 		_run_step(delta, rules, speed)
+		if was_air and not _airborne(): _land_at = _arc_t
 	var left := maxf(0.0, float(rules.seconds) - _arc_t)
 	if _arc_t > 2.5:
 		var clock := "0:%02d" % ceili(left)
@@ -1044,6 +1065,34 @@ func _arcade_tick(delta: float) -> void:
 	_sync_score(0, 0)
 	if left <= 0.0 or _hearts <= 0:
 		_end_arcade()
+
+
+## Anda até `target` acelerando e freando (mola amortecida), no máximo `top` frações do palco por segundo.
+func _glide(target: float, top: float, delta: float) -> void:
+	if Motion.reduced:
+		_dog_x = move_toward(_dog_x, target, top * delta)
+		_dog_vx = 0.0
+		return
+	var want := clampf((target - _dog_x) * 16.0, -top, top)
+	_dog_vx = lerpf(_dog_vx, want, 1.0 - exp(-20.0 * delta))
+	_dog_x += _dog_vx * delta
+	if absf(target - _dog_x) < 0.002 and absf(_dog_vx) < 0.05:
+		_dog_x = target
+		_dog_vx = 0.0
+
+
+## Quadro `anim/<ciclo>_<n>` (6 por ciclo).
+func _frame(cycle: String, index: int) -> Texture2D:
+	return _yard_tex("anim/%s_%d" % [cycle, posmod(index, 6)])
+
+
+## Desenha um quadro com o pé no meio de baixo em `foot`, altura `height`, espelhado, inclinado e achatado.
+func _draw_frame(tex: Texture2D, foot: Vector2, height: float, flip: bool = false, tilt: float = 0.0, squash: Vector2 = Vector2.ONE, alpha: float = 1.0) -> Rect2:
+	var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
+	_stage.draw_set_transform(foot, tilt, Vector2(-squash.x if flip else squash.x, squash.y))
+	_stage.draw_texture_rect(tex, Rect2(Vector2(-dest.x * 0.5, -dest.y), dest), false, Color(1, 1, 1, alpha))
+	_stage.draw_set_transform(Vector2.ZERO)
+	return Rect2(foot - Vector2(dest.x * 0.5 * squash.x, dest.y * squash.y), dest * squash)
 
 
 func _spawn(p: float) -> void:
@@ -1199,14 +1248,20 @@ func _draw_catch() -> void:
 			_stage.draw_circle(at, 26.0 * k, Color(1.0, 0.86, 0.3, 0.25 + 0.1 * sin(_time * 8.0)))
 		_draw_item(file, at, width, item.id == "bee" and cos(_arc_t * 3.2 + float(item.seed)) > 0.0)
 	var base := Vector2(_dog_x, CATCH_Y) * extent
-	var pose := "tiro_catch"
+	var pose := ""
 	if _arc_t < _dizzy_until: pose = "tiro_dizzy"
 	elif _arc_t < _chomp_until: pose = "tiro_chomp"
 	_shadow(base + Vector2(0, 52.0 * k), 70.0 * k)
-	var tex := _yard_tex(pose)
 	var height := 108.0 * k
-	var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
-	_stage.draw_texture_rect(tex, Rect2(base + Vector2(-dest.x * 0.5, -dest.y * 0.32), dest), false, Color(1, 1, 1, _tiro_alpha()))
+	if pose == "":
+		# Pulinhos no lugar olhando para cima; corre mais rápido e inclina para o lado em que está indo.
+		var tilt := 0.0 if Motion.reduced else clampf(_dog_vx * 0.09, -0.22, 0.22)
+		var tex := _frame("catch", 0 if Motion.reduced else int(_phase))
+		_draw_frame(tex, base + Vector2(0, height * 0.68), height * 1.04, false, tilt, Vector2.ONE, _tiro_alpha())
+	else:
+		var tex := _yard_tex(pose)
+		var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
+		_stage.draw_texture_rect(tex, Rect2(base + Vector2(-dest.x * 0.5, -dest.y * 0.32), dest), false, Color(1, 1, 1, _tiro_alpha()))
 	_draw_pops(k)
 	_draw_slide_hint(k, base)
 
@@ -1257,14 +1312,21 @@ func _draw_run() -> void:
 	if air:
 		lift = sin(clampf((_arc_t - _jump_at) / float(rules.get("jump_seconds", 0.6)), 0.0, 1.0) * PI) * 46.0 * k
 	_shadow(base + Vector2(0, 40.0 * k), (60.0 - lift * 0.3) * k)
-	if not _arc_over and not air and not Motion.reduced and fmod(_time, 0.24) < 0.12:
-		_draw_item("dust", base + Vector2(-18.0 * k, 46.0 * k), 26.0 * k, false, 0.7)
-	var pose := "tiro_back_jump" if air else ("tiro_back_a" if fmod(_time, 0.24) < 0.12 or Motion.reduced else "tiro_back_b")
-	if _arc_t < _dizzy_until: pose = "tiro_dizzy"
-	var tex := _yard_tex(pose)
+	var step := posmod(int(_phase), 6)
+	if not _arc_over and not air and not Motion.reduced and step in [0, 1, 3, 4]:
+		# Poeirinha da pata que acabou de bater no chão (esquerda nos quadros 0-1, direita nos 3-4).
+		_draw_item("dust", base + Vector2((-18.0 if step < 2 else 18.0) * k, 46.0 * k), 26.0 * k, step >= 3, 0.7)
 	var height := 96.0 * k
-	var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
-	_stage.draw_texture_rect(tex, Rect2(base + Vector2(-dest.x * 0.5, -dest.y * 0.5 - lift), dest), false, Color(1, 1, 1, _tiro_alpha()))
+	var tilt := 0.0 if Motion.reduced else clampf(_dog_vx * 0.1, -0.25, 0.25)
+	if _arc_t < _dizzy_until or air:
+		var tex := _yard_tex("tiro_dizzy" if _arc_t < _dizzy_until else "tiro_back_jump")
+		var stretch := Vector2(0.94, 1.08) if air and not Motion.reduced else Vector2.ONE
+		_draw_frame(tex, base + Vector2(0, height * 0.5 - lift), height, false, tilt, stretch, _tiro_alpha())
+	else:
+		# Corrida de costas em 6 quadros; achata um pouquinho logo depois de pousar.
+		var land := clampf((_arc_t - _land_at) / 0.16, 0.0, 1.0)
+		var squash := Vector2.ONE if Motion.reduced else Vector2(1.0 + 0.12 * (1.0 - land), 1.0 - 0.14 * (1.0 - land))
+		_draw_frame(_frame("back", 0 if Motion.reduced else int(_phase)), base + Vector2(0, height * 0.5), height * 1.03, false, tilt, squash, _tiro_alpha())
 	# Letras T-I-R-O já pegas, no canto de cima do palco.
 	var tile := 26.0 * k
 	for i in rules.letters.size():
@@ -1416,17 +1478,34 @@ func _draw_air() -> void:
 	var air := _arc_t - _jump_at < js
 	var lift := sin(clampf((_arc_t - _jump_at) / js, 0.0, 1.0) * PI) * _air_lift_max() if air else 0.0
 	_shadow(base + Vector2(0, 46.0 * k), (74.0 - lift * 0.2) * k)
-	var pose := "tiro_leap" if air else "tiro_ready"
 	var holding := _arc_t < _chomp_until and _held != ""
-	if holding and _held == "ball" and not air: pose = "tiro_ball"
-	if _arc_t < _dizzy_until: pose = "tiro_dizzy"
-	var tex := _yard_tex(pose)
-	var height := _air_height() * (1.06 if air else 1.0)
-	var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
-	var rect := Rect2(base + Vector2(-dest.x * 0.5, 50.0 * k - dest.y - lift), dest)
-	_stage.draw_texture_rect(tex, rect, false, Color(1, 1, 1, _tiro_alpha()))
-	if holding and (pose != "tiro_ball"):
-		var hold := _yard_tex(_air_file(_held))
-		var hw := 38.0 * k
-		_stage.draw_texture_rect(hold, Rect2(Vector2(rect.get_center().x - hw * 0.5, rect.position.y + dest.y * 0.36), Vector2(hw, hw * hold.get_height() / hold.get_width())), false)
+	var since := _arc_t - _jump_at
+	var foot := base + Vector2(0, 50.0 * k - lift)
+	var alpha := _tiro_alpha()
+	if _arc_t < _dizzy_until or (holding and not air):
+		# Tonto ou com o que pegou na boca: poses paradas de antes.
+		var pose := "tiro_dizzy" if _arc_t < _dizzy_until else ("tiro_ball" if _held == "ball" else "tiro_ready")
+		var rect := _draw_frame(_yard_tex(pose), foot, _air_height(), false, 0.0, Vector2.ONE, alpha)
+		if pose == "tiro_ready":
+			var hold := _yard_tex(_air_file(_held))
+			var hw := 38.0 * k
+			_stage.draw_texture_rect(hold, Rect2(Vector2(rect.get_center().x - hw * 0.5, rect.position.y + rect.size.y * 0.36), Vector2(hw, hw * hold.get_height() / hold.get_width())), false)
+	else:
+		# Pulo em quadros: sobe esticando, alto com as patas para cima, cai e achata ao pousar; parado, respira.
+		var index := 0
+		var squash := Vector2.ONE
+		if air and not Motion.reduced:
+			var p := since / js
+			index = 2 if p < 0.16 else (3 if p < 0.62 else (4 if p < 0.9 else 5))
+		elif since < js + 0.14 and not Motion.reduced:
+			index = 5
+		elif not Motion.reduced:
+			var breath := sin(_time * 3.4) * 0.025
+			squash = Vector2(1.0 - breath * 0.5, 1.0 + breath)
+		_draw_frame(_frame("jump", index), foot, _air_height() * AIR_FRAME_H[index] / AIR_FRAME_FILL[index], false, 0.0, squash, alpha)
+		if holding:
+			var hold := _yard_tex(_air_file(_held))
+			var hw := 38.0 * k
+			var top := foot.y - _air_height() * AIR_FRAME_H[index]
+			_stage.draw_texture_rect(hold, Rect2(Vector2(foot.x - hw * 0.5, top + _air_height() * 0.08), Vector2(hw, hw * hold.get_height() / hold.get_width())), false)
 	_draw_pops(k)
