@@ -317,7 +317,7 @@ func _build_wish_widgets() -> void:
 	_meal_bubble.visible = false
 	add_child(_meal_bubble)
 	# Com fome (janela aberta e o período sem ✓): a tigela brilha ao lado dele; tocar nela abre a comida.
-	_hunger_bowl = UiKit.icon(preload("res://assets/sprites/ui/album/prop_bowl.png"), 54)
+	_hunger_bowl = UiKit.icon(preload("res://assets/sprites/ui/home/bowl_empty.png"), 54)
 	_hunger_bowl.name = "HungerBowl"
 	_hunger_bowl.mouse_filter = Control.MOUSE_FILTER_STOP
 	_hunger_bowl.pivot_offset = Vector2(27, 27)

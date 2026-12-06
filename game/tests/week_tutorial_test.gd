@@ -41,6 +41,7 @@ func run() -> void:
 	await snap("01_caixa")
 	check(find("ArrivalBox") != null and not_any_button(find("IntroCard")), "A abertura não tem nenhum botão")
 	await tap(find("ArrivalBox"))
+	await wait_ui(0.8)  # a caixinha balança e abre antes de pedir o carinho
 	check(main.get("_intro").get("_index") == 1, "O toque na caixinha abre")
 	await reopen()
 	check(shown("arrival") and guide.get("step") == 1, "A reabertura retoma no carinho")
@@ -48,7 +49,7 @@ func run() -> void:
 	check(head != null and head.size.x >= 88.0 and guide.get("_hand").visible, "A cabeça é o alvo do gesto, com a mão")
 	# Só toque parado não conta; passar o dedo na cabeça faz o Tiro sair.
 	await tap(head, 0.2)
-	check(main.get("_intro").get("_index") == 1 and main.get("_intro").get("_goal") <= 0.3, "Toque parado não revela o Tiro")
+	check(main.get("_intro").get("_index") == 1 and int(main.get("_intro").get("_frame")) == 2, "Toque parado não revela o Tiro")
 	var at := head.get_global_rect().get_center()
 	pointer(at, true)
 	var x_sign := 1.0
@@ -62,9 +63,9 @@ func run() -> void:
 		x_sign = -x_sign
 		await process_frame
 		if i == 8:
-			check(float(main.get("_intro").get("_goal")) > 0.28, "Esfregar revela mais do Tiro")
+			check(int(main.get("_intro").get("_frame")) == 3, "Esfregar revela mais do Tiro")
 	pointer(at, false)
-	await wait_ui(0.4)
+	await wait_ui(0.8)  # pula para fora e senta ao lado da caixa
 	check(main.get("_intro").get("_index") == 2, "O carinho na cabeça faz o Tiro sair")
 	check(shown("arrival") and guide.get("step") == 2 and find("ArrivalTiro") != null, "A mão volta para tocar no Tiro")
 	await tap(find("ArrivalTiro"))

@@ -692,6 +692,10 @@ static func equation_row(info: Dictionary, label: String = "", node_name: String
 static func _stored_card(parent: Control, stored: Dictionary) -> void:
 	var card := StepCardUi.inner_card(parent, "StoredCard", Vector4i(12, 10, 12, 10))
 	var line := UiKit.hbox(10)
+	var bowl := UiKit.icon(preload("res://assets/sprites/ui/home/bowl_stored.png"), 44)  # a reserva: tigela coberta
+	bowl.name = "StoredBowl"
+	bowl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(bowl)
 	var dish := UiKit.icon(_dish_texture(str(stored.item)), 36)
 	dish.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dish.size_flags_vertical = Control.SIZE_SHRINK_CENTER

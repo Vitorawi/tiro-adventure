@@ -17,7 +17,8 @@ static func ui_icon(icon_name: String) -> Texture2D:
 static func icon(texture: Texture2D, px: int = 32) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
-	if DogLook.is_illustrated(texture): rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if DogLook.is_illustrated(texture) or (texture and texture.resource_path.contains("/ui/home/")):
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # arte ilustrada (tigelas etc.): suave
 	if texture and texture.resource_path.begins_with(CTL_DIR):
 		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		rect.self_modulate = Palette.INK_SOFT

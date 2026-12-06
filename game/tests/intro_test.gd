@@ -41,7 +41,7 @@ func _run() -> void:
 	intro.call("_advance")
 	intro.call("_advance")
 	await create_timer(0.6).timeout
-	check((intro.get("_tiro") as Control).position.y < 100.0, "Tiro aparece depois do carinho")
+	check((intro.get("_tiro") as Control).visible and int(intro.get("_frame")) == 5, "Tiro sai da caixinha depois do carinho")
 	check(str((intro.get("_lines") as Array)[2].npc) == "lais" and intro.find_children("*", "Button", true, false).is_empty(), "A última fala é da Laís e a abertura não tem botão")
 	await _shot("intro_5")
 	intro.call("_advance")

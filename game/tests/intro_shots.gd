@@ -105,7 +105,10 @@ func _run() -> void:
 	var at := _rect("ArrivalBox").get_center()
 	_pointer(at, true)
 	_pointer(at, false)
-	await _wait(0.2)
+	await _wait(0.1)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(FOLDER + "a2_balanca.png")
+	await _wait(0.9)
 	_check(int(intro.get("_index")) == 1, "o toque na caixinha não abriu")
 	# b) Orelhinhas e a mão esfregando a cabeça.
 	await _save("b_orelhinhas", "ArrivalHead", true)
@@ -121,7 +124,7 @@ func _run() -> void:
 		sign = -sign
 		await process_frame
 	await _wait(0.1)
-	_check(float(intro.get("_goal")) > 0.28 and float(intro.get("_goal")) < 1.0, "o carinho não revelou parte do Tiro (%s)" % str(intro.get("_goal")))
+	_check(int(intro.get("_frame")) == 3, "o carinho não fez a cabecinha sair (quadro %s)" % str(intro.get("_frame")))
 	await _save("c_carinho", "ArrivalHead", false, 0.05)
 	# Termina de esfregar: ele sai.
 	for i in 12:
@@ -131,7 +134,10 @@ func _run() -> void:
 		sign = -sign
 		await process_frame
 	_pointer(finger, false)
-	await _wait(0.3)
+	await _wait(0.15)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(FOLDER + "c2_pulo.png")
+	await _wait(0.6)
 	_check(int(intro.get("_index")) == 2, "o carinho não fez o Tiro sair")
 	# d) Ele saiu, a mão pede o toque no Tiro.
 	await _save("d_saiu", "ArrivalTiro", true)

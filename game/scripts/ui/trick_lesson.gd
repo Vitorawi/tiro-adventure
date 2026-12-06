@@ -8,7 +8,7 @@ extends Control
 const RUG := preload("res://assets/sprites/ui/yard/mat.png")
 const FIELD := preload("res://assets/sprites/ui/yard/catch_field.png")
 const PLANK := preload("res://assets/sprites/ui/cook_together/top_plank.png")
-const BOWL := preload("res://assets/sprites/ui/album/prop_bowl.png")
+const BOWL := preload("res://assets/sprites/ui/home/bowl_empty.png")  ## a comida do prato vai desenhada em cima
 const SPARK := preload("res://assets/sprites/ui/trick/sparkle.png")
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const TRICK_DIR := "res://assets/sprites/ui/trick/"
@@ -351,11 +351,12 @@ func _draw_stage() -> void:
 		_stage.draw_texture_rect(RUG, Rect2((_stage.size.x - rug_width) * 0.5, _stage.size.y - rug_h - 4.0, rug_width, rug_h), false)
 		_draw_crowd()
 	else:
-		var bowl_rect := Rect2((_stage.size.x - 106) * 0.5, _stage.size.y - 85, 106, 70)
+		# Tigela ilustrada (quadrada, a tigela ocupa a parte de baixo) com o prato por cima.
+		var bowl_rect := Rect2((_stage.size.x - 120) * 0.5, _stage.size.y - 124, 120, 120)
 		_stage.draw_texture_rect(BOWL, bowl_rect, false)
 		var icon := Database.item_icon(str(_meal.item))
 		if icon:
-			_stage.draw_texture_rect(icon, Rect2(bowl_rect.get_center() - Vector2(23, 36), Vector2(46, 46)), false)
+			_stage.draw_texture_rect(icon, Rect2(bowl_rect.get_center() + Vector2(-23, -16), Vector2(46, 46)), false)
 
 
 ## Vovó à esquerda e Laís à direita, com os pés no chão do palco, atrás do Tiro.

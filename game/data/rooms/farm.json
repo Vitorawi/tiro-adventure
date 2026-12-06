@@ -9,7 +9,7 @@
     "clouds": false
   },
   "floor": [[377, 891], [450, 806], [1368, 277], [2325, 869], [1337, 1524]],
-  "dig_spots": [[756, 852], [1148, 532], [1516, 604], [1988, 940], [2116, 828], [932, 1044], [1684, 1044], [1412, 892]],
+  "dig_spots": [[756, 852], [1148, 532], [1516, 604], [1988, 940], [2116, 828], [956, 1068], [1684, 1044], [1412, 892]],
   "navigation_margin": 8,
   "main_floor_only": true,
   "navigation_full_cell": true,
@@ -63,14 +63,22 @@
     },
     {
       "id": "layer_2",
-      "polygon": [[1416, 472], [1432, 472], [1432, 456], [1456, 456], [1456, 472], [1440, 472], [1440, 480], [1416, 480]]
+      "polygon": [[776, 976], [800, 976], [800, 984], [816, 984], [816, 1000], [832, 1000], [832, 1008], [840, 1008], [840, 1016], [784, 1016], [784, 1008], [776, 1008], [776, 1000], [784, 1000], [784, 984], [776, 984]]
     },
     {
       "id": "layer_3",
-      "polygon": [[1576, 1288], [1584, 1288], [1584, 1280], [1600, 1280], [1600, 1288], [1616, 1288], [1616, 1280], [1632, 1280], [1632, 1304], [1592, 1304], [1592, 1296], [1576, 1296]]
+      "polygon": [[880, 1064], [928, 1064], [928, 1072], [920, 1072], [920, 1080], [888, 1080], [888, 1072], [880, 1072]]
     },
     {
       "id": "layer_4",
+      "polygon": [[1416, 472], [1432, 472], [1432, 456], [1456, 456], [1456, 472], [1440, 472], [1440, 480], [1416, 480]]
+    },
+    {
+      "id": "layer_5",
+      "polygon": [[1576, 1288], [1584, 1288], [1584, 1280], [1600, 1280], [1600, 1288], [1616, 1288], [1616, 1280], [1632, 1280], [1632, 1304], [1592, 1304], [1592, 1296], [1576, 1296]]
+    },
+    {
+      "id": "layer_6",
       "polygon": [[1784, 704], [1800, 704], [1800, 712], [1816, 712], [1816, 720], [1832, 720], [1832, 728], [1840, 728], [1840, 720], [1848, 720], [1848, 712], [1864, 712], [1864, 720], [1880, 720], [1880, 736], [1888, 736], [1888, 752], [1784, 752]]
     },
     {
@@ -674,55 +682,27 @@
     {
       "id": "week_yard",
       "action": "place:week_yard",
-      "sprite": "res://assets/sprites/areas/house/toy_basket.png",
-      "pos": [856, 1024],
-      "approach": [876, 1036],
-      "scale": 1.15,
-      "footprint": [[856, 1009], [872, 1018], [856, 1027], [840, 1018]],
+      "sprite": "res://assets/sprites/areas/farm/figma_quintal.png",
+      "pos": [903, 1063],
+      "approach": [940, 1076],
+      "footprint": [[787, 973], [867, 927], [1018, 1016], [941, 1063]],
       "label": "Quintal do Tiro",
-      "label_pos": [856, 985]
+      "label_pos": [903, 916],
+      "sort_shift": 45
     },
     {
       "id": "week_training",
       "action": "place:week_training",
-      "hidden_by": [
-        "dairy"
-      ],
       "requirements": {
         "story_day": 5
       },
-      "sprite": "res://assets/sprites/areas/house/paw_rug.png",
-      "pos": [734, 859],
-      "scale": 1.35,
-      "sort_shift": 40
-    },
-    {
-      "id": "week_audience_bloblo",
-      "action": "place:week_show",
-      "hidden_by": [
-        "dairy"
-      ],
-      "requirements": {
-        "story_day": 10
-      },
-      "scale": 1.25,
-      "sprite": "res://assets/sprites/characters/npc_bloblo/walk/south/frame_00.png",
-      "pos": [699, 830],
-      "footprint": [[699, 815], [713, 824], [699, 833], [685, 824]]
-    },
-    {
-      "id": "week_audience_lais",
-      "action": "place:week_show",
-      "hidden_by": [
-        "dairy"
-      ],
-      "requirements": {
-        "story_day": 10
-      },
-      "scale": 1.25,
-      "sprite": "res://assets/sprites/characters/npc_lais/walk/south/frame_00.png",
-      "pos": [769, 830],
-      "footprint": [[769, 815], [783, 824], [769, 833], [755, 824]]
+      "sprite": "res://assets/sprites/areas/farm/figma_palco.png",
+      "pos": [818, 1113],
+      "approach": [860, 1124],
+      "footprint": [[702, 1022], [781, 976], [935, 1066], [857, 1113]],
+      "label": "Palco de truques",
+      "label_pos": [818, 982],
+      "sort_shift": 45
     },
     {
       "id": "hen_1",

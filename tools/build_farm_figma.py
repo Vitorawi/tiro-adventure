@@ -35,6 +35,19 @@ PIECES = {
     "moinho": (-2086, 340, 357, 521),
     "estufa": (-88, 1297, 425, 379),
 }
+# Lugares do Tiro (Scenario, 05/12/2026; fontes em tools/art/sitio_vovo/brincar/fonte/): cada peça ocupa um lote de grama
+# vazio da ilha. Centro do lote (px da sala), largura do desenho (px da sala) e quanto do desenho é o losango do chão.
+# Quintal e palco do Tiro dividem o lote ao lado da casa (losango L(693,1020) T(864,922) R(1027,1018) B(860,1118)) em duas faixas
+# compridas, cortadas ao meio pelo eixo comprido: o quintal atrás (lado de cima) e o palco na frente. Cada desenho foi gerado
+# sobre um molde exato da faixa (fonte2/molde_*.png) e é encaixado pela largura e pelo canto de baixo do gramado.
+_LOT = {"L": (693, 1020), "T": (864, 922), "R": (1027, 1018), "B": (860, 1118)}
+_mid = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+PLAY_PIECES = {
+    "quintal": {"file": "fonte2/quintal_comprido.png", "strip": [_mid(_LOT["L"], _LOT["T"]), _LOT["T"], _LOT["R"], _mid(_LOT["R"], _LOT["B"])]},
+    "palco": {"file": "fonte2/palco_comprido.png", "strip": [_LOT["L"], _mid(_LOT["L"], _LOT["T"]), _mid(_LOT["R"], _LOT["B"]), _LOT["B"]]},
+}
+PLAY_INSET = 0.93  # folga entre as faixas e a beira do lote
+PLAY_SRC = os.path.join(ROOT, "tools", "art", "sitio_vovo", "brincar", "fonte")
 # as sete placas "$" do Figma (224x224), cada uma sobre um canteiro fechado
 SIGNS = [(-1053, 1040), (-886, 1126), (-886, 953), (-403, 1036), (-728, 1040), (-570, 1126), (-728, 1238)]
 SIGN_SIZE = 224
@@ -530,22 +543,36 @@ def main() -> None:
                     "pos": [cart[0] + 38, cart[1] - 7], "scale": 0.62,
                     "footprint": diamond(cart[0] + 38, cart[1] - 12, 14, 9),
                     "requirements": {"story_day": 4}})
-    yard = P(400, 622)  # lote de grama à esquerda dos canteiros
-    objects.append({"id": "week_yard", "action": "place:week_yard",
-                    "sprite": "res://assets/sprites/areas/house/toy_basket.png",
-                    "pos": yard, "approach": [yard[0] + 21, yard[1] + 9], "scale": 1.15,
-                    "footprint": diamond(yard[0], yard[1] - 6, 16, 9),
-                    "label": "Quintal do Tiro", "label_pos": [yard[0], yard[1] - 39]})
-    training = info["lacticios"]["pos"]
-    objects.append({"id": "week_training", "action": "place:week_training", "hidden_by": ["dairy"],
-                    "requirements": {"story_day": 5}, "sprite": "res://assets/sprites/areas/house/paw_rug.png",
-                    "pos": [training[0], training[1] + 11], "scale": 1.35, "sort_shift": 40})
-    for npc, dx in (("bloblo", -35), ("lais", 35)):
-        objects.append({"id": f"week_audience_{npc}", "action": "place:week_show", "hidden_by": ["dairy"],
-                        "requirements": {"story_day": 10}, "scale": 1.25,
-                        "sprite": f"res://assets/sprites/characters/npc_{npc}/walk/south/frame_00.png",
-                        "pos": [training[0] + dx, training[1] - 18],
-                        "footprint": diamond(training[0] + dx, training[1] - 24, 14, 9)})
+    # Lugares do Tiro: a casinha com as bolinhas (Quintal) e o palco de truques (Aula e Show), cada um num lote vazio.
+    play = {}
+    for nm, spec in PLAY_PIECES.items():
+        src = Image.open(os.path.join(ROOT, "tools", "art", "sitio_vovo", "brincar", spec["file"])).convert("RGBA")
+        src = src.crop(src.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox())
+        strip = spec["strip"]
+        cx = sum(q[0] for q in strip) / 4
+        cy = sum(q[1] for q in strip) / 4
+        strip = [(cx + (q[0] - cx) * PLAY_INSET, cy + (q[1] - cy) * PLAY_INSET) for q in strip]
+        left = min(q[0] for q in strip)
+        right = max(q[0] for q in strip)
+        bottom = max(q[1] for q in strip)
+        w = round(right - left)
+        h = round(src.height * w / src.width)  # o gramado do desenho vai de ponta a ponta na largura
+        src.resize((w, h), Image.LANCZOS).save(os.path.join(ART, f"figma_{nm}.png"), optimize=True)
+        foot = [[round(q[0]), round(q[1])] for q in strip]
+        low = max(strip, key=lambda q: q[1])
+        play[nm] = {"pos": [round((left + right) / 2), round(bottom)], "footprint": foot, "top": round(bottom) - h,
+                    "approach": [round(low[0]), round(low[1]) + 14]}
+    yard = play["quintal"]
+    objects.append({"id": "week_yard", "action": "place:week_yard", "sprite": RES + "figma_quintal.png",
+                    "pos": yard["pos"], "approach": yard["approach"], "footprint": yard["footprint"],
+                    "label": "Quintal do Tiro", "label_pos": [yard["pos"][0], yard["top"] + 30]})
+    objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
+    stage = play["palco"]
+    objects.append({"id": "week_training", "action": "place:week_training", "requirements": {"story_day": 5},
+                    "sprite": RES + "figma_palco.png", "pos": stage["pos"], "approach": stage["approach"],
+                    "footprint": stage["footprint"], "label": "Palco de truques", "label_pos": [stage["pos"][0], stage["top"] + 30]})
+    objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
+    # A plateia do Show já está no desenho (os banquinhos); o Show abre pelo Caderno de truques do palco.
 
     # --- animais: dentro dos cercados do Figma ---
     def spot(nm: str, fx: float, fy: float) -> list:

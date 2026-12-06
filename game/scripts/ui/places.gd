@@ -419,6 +419,8 @@ static func highlight_action(place: String) -> String:
 			return "place:" + shop_place if shop_place != "" else ""
 		"buy":
 			return "buy:" + id  # seta no "+" do objeto; RoomView.point_at cai no lugar se não houver "+"
+	if spot == "week_show":
+		spot = "week_training"  # o Show acontece no palco de truques (a plateia já está no desenho)
 	if spot == "plots":
 		return "plot"
 	return "place:" + spot if spot != "" else ""

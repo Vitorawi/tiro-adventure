@@ -117,7 +117,7 @@ func _ready() -> void:
 	_menu.layout_requested.connect(func() -> void: _place_menu.call_deferred())
 	_scroll = _menu.scroll
 	_foods = _menu.grid
-	_meal_bowl = UiKit.icon(preload("res://assets/sprites/ui/album/prop_bowl.png"), 54)
+	_meal_bowl = UiKit.icon(preload("res://assets/sprites/ui/home/bowl_empty.png"), 54)
 	_meal_bowl.name = "TutorialMealBowl"
 	# Marcador invisível do ponto de soltar: arrastar comida é "até o Tiro" (a tigela é só o lugar da comida guardada).
 	_meal_bowl.modulate.a = 0.0
@@ -290,9 +290,11 @@ func _refresh_inner() -> void:
 	# Tampinha com relógio: há uma refeição guardada esperando a janela (Deixar pronto).
 	var lid := _food_button.get_node_or_null("StoredLid") as Control
 	if lid == null:
-		lid = UiKit.ctl("clock", 20, Palette.WOOD_INK)
+		lid = UiKit.icon(preload("res://assets/sprites/ui/home/bowl_stored.png"), 28)  # a tigela coberta com o paninho
 		lid.name = "StoredLid"
-		lid.position = Vector2(6, 4)
+		lid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lid.size = Vector2(28, 28)
+		lid.position = Vector2(0, -2)
 		_food_button.add_child(lid)
 	lid.visible = not GameState.stored_meal().is_empty()
 	if GameState.dog.sleeping or GameState.walking(): close_food_menu()

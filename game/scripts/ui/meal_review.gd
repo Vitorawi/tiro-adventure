@@ -21,7 +21,7 @@ static func body() -> VBoxContainer:
 	var need := PawCard.need()
 	var lines: Array[Dictionary] = [
 		{"name": "Rule_paw", "icons": [UiKit.ctl_icon("sun"), UiKit.ctl_icon("moon"), UiKit.ui_icon("find_paw")], "text": "Dia + noite = 1 patinha"},
-		{"name": "Rule_bowl", "icons": [preload("res://assets/sprites/ui/album/prop_bowl.png")], "text": "Tigela: ele come sozinho"},
+		{"name": "Rule_bowl", "icons": [preload("res://assets/sprites/ui/home/bowl_stored.png")], "text": "Tigela: ele come sozinho"},
 		{"name": "Rule_snack", "icons": [UiKit.ui_icon("heart")], "text": "Petisco não é refeição"},
 		{"name": "Rule_grow", "icons": [UiKit.ui_icon("tab_pet")], "text": "%d patinhas = Dentinhos" % need},
 	]

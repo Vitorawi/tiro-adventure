@@ -123,6 +123,8 @@ func _run() -> void:
 	for n: String in ["hen_1", "hen_2", "cow_1", "cow_2"]:
 		var sp: Sprite2D = _room().find_child(n, true, false)
 		print("DBG ", n, " vis=", sp.visible, " pos=", sp.position, " a=", sp.self_modulate.a, " scale=", sp.scale, " z=", sp.z_index, " tex=", sp.texture.resource_path, " off=", sp.offset)
+	await _focus(_object_pos("week_yard"), "k_quintal_do_tiro")
+	await _focus(_object_pos("week_training"), "l_palco_de_truques")
 	await _focus(_object_pos("chicken_coop"), "f_galinheiro")
 	await _focus(_object_pos("cow_barn"), "g_curral")
 	await _focus(_object_pos("mill"), "g2_moinho_laticinios")

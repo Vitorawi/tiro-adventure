@@ -1,13 +1,17 @@
 class_name IntroScene
 extends CanvasLayer
-## Abertura da semana, só por gestos: tocar na caixinha e passar o dedo na cabeça do Tiro até ele sair.
+## Abertura da semana, só por gestos: tocar na caixinha (ela balança e abre), passar o dedo na cabecinha que espia
+## até ele pular para fora, e tocar no Tiro. Arte ilustrada em quadros (`tools/intro_bowl_art.py`).
 
 const NPC := "lais"
 const BACKGROUND := "res://assets/sprites/areas/house/apartment/room.webp"
 const WAVE_FPS := 8.0
 const SCRUB_DISTANCE := 900.0  ## quanto esfregar na cabeça (px) para ele sair
 const HEART_EVERY := 200.0  ## um coraçãozinho a cada tanto de dedo
-const HEAD_SIZE := Vector2(156, 120)
+const FRAMES := "res://assets/sprites/ui/intro/box_%d.png"  ## 0 fechada, 1 balança, 2 orelhinhas, 3 cabeça e patas, 4 pulo, 5 sentado
+const STAGE := Vector2(224, 378)  ## quadros desenhados a 2x (448×755)
+const HEAD_RECT := Rect2(30, 136, 168, 108)  ## onde passar o dedo (orelhinhas e cabeça, quadros 2 e 3)
+const TIRO_RECT := Rect2(22, 156, 182, 210)  ## o Tiro sentado ao lado da caixa (quadro 5)
 
 var _lines: Array = []
 var _index := 0
@@ -15,16 +19,16 @@ var _wave: Array[Texture2D] = []
 var _wave_frame := 0
 var _avatar: TextureRect
 var _text: Label
-var _tiro: TextureRect
+var _tiro: Control
+var _frames: Array[Texture2D] = []
+var _frame := -1
 var _speaker: Label
 var _root: Control
 var _stage: Control
-var _reveal_clip: Control
 var _box: TextureRect
 var _head: Control
-var _cur := 0.0  ## quanto do Tiro já apareceu (0 a 1), suavizado
-var _goal := 0.0
 var _hop := 0.0
+var _idle := 0.0
 var _scrub := 0.0
 var _hearts_acc := 0.0
 var _dragging := false
@@ -56,6 +60,8 @@ func _ready() -> void:
 	_build()
 	if _index >= 2:
 		_settle_out()  # reaberto depois de ele sair: sem repetir o pulo
+	elif _index == 1:
+		_show_frame(2)  # reaberto no carinho: caixa já aberta, orelhinhas de fora
 	_show_line()
 	var timer := Timer.new()
 	timer.wait_time = 1.0 / WAVE_FPS
@@ -103,40 +109,47 @@ func _build() -> void:
 	root.add_child(column)
 	var stage := Control.new()
 	stage.name = "ArrivalStage"
-	stage.custom_minimum_size = Vector2(228, 252)
+	stage.custom_minimum_size = STAGE
 	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage = stage
 	column.add_child(stage)
-	var reveal := Control.new()
-	reveal.name = "ArrivalReveal"
-	reveal.position = Vector2(0, 0)
-	reveal.size = Vector2(228, 187)
-	reveal.clip_contents = true
-	reveal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_reveal_clip = reveal
-	stage.add_child(reveal)
-	_tiro = UiKit.icon(null, 176)
-	_tiro.name = "ArrivalTiro"
-	_tiro.position = Vector2(26, 187)
-	_tiro.size = Vector2(176, 176)
-	_tiro.pivot_offset = Vector2(88, 176)
-	DogLook.bind(_tiro, "idle_front")
-	reveal.add_child(_tiro)
-	var box := UiKit.icon(load(str(Database.week_story.arrival.box)), 152)
+	# Sombrinha no chão embaixo da caixa (encolhe quando ele pula).
+	stage.draw.connect(func() -> void:
+		var w := 190.0 * (1.0 + _hop / 80.0)
+		stage.draw_set_transform(Vector2(STAGE.x * 0.5, 336.0), 0.0, Vector2(1.0, 0.22))
+		stage.draw_circle(Vector2.ZERO, w * 0.5, Color(0.18, 0.1, 0.04, 0.32))
+		stage.draw_set_transform(Vector2.ZERO))
+	for i in 6:
+		_frames.append(load(FRAMES % i))
+	# A caixinha ilustrada: um quadro por momento (a caixa fica sempre no mesmo lugar em todos).
+	var box := TextureRect.new()
 	box.name = "ArrivalBox"
-	box.position = Vector2(38, 116)
-	box.size = Vector2(152, 152)
-	box.pivot_offset = Vector2(76, 140)
+	box.texture = _frames[0]
+	box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	box.stretch_mode = TextureRect.STRETCH_SCALE
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	box.size = STAGE
+	box.pivot_offset = Vector2(STAGE.x * 0.5, 335.0)  # base da caixa
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box = box
 	stage.add_child(box)
-	# Alvo da cabeça: acompanha a parte visível do Tiro (a mão e o esfregar usam este retângulo).
+	_frame = 0
+	# Alvos dos gestos (a mão da lição aponta para eles): a cabeça que espia e o Tiro que saiu.
 	_head = Control.new()
 	_head.name = "ArrivalHead"
 	_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_head.size = HEAD_SIZE
+	_head.position = HEAD_RECT.position
+	_head.size = HEAD_RECT.size
 	_head.visible = false
 	stage.add_child(_head)
+	_tiro = Control.new()
+	_tiro.name = "ArrivalTiro"
+	_tiro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tiro.position = TIRO_RECT.position
+	_tiro.size = TIRO_RECT.size
+	_tiro.visible = false
+	stage.add_child(_tiro)
 	# Cartão de papel de madeira só com o retrato da Laís, o nome e a fala: nenhum botão, tudo é gesto.
 	var card := MissionUi.card("card", Vector4i(14, 14, 14, 14), "IntroCard", 10)
 	column.add_child(card)
@@ -167,7 +180,6 @@ func _show_line() -> void:
 	var npc := str(line.get("npc", NPC))
 	_speaker.text = str(Database.npcs[npc].name)
 	_avatar.texture = ProgressionUi.npc_portrait(npc)
-	_goal = maxf(_goal, float(line.get("reveal", 0.0)))
 	_head.visible = _index == 1
 	if _index == 1:
 		_scrub = 0.0
@@ -189,13 +201,21 @@ func _animate() -> void:
 func _process(delta: float) -> void:
 	if _finished:
 		return
-	if Motion.reduced:
-		_cur = _goal
-	else:
-		_cur = move_toward(_cur, _goal, delta * 2.0)
-	var base := lerpf(187.0, 0.0, _cur)
-	_tiro.position.y = base + _hop
-	_head.position = Vector2(36.0, clampf(base, 0.0, 150.0))
+	# Caixinha fechada respira de leve, convidando o toque; o pulo (`_hop`) sobe o quadro inteiro.
+	_idle += delta
+	if _index == 0 and not _busy and not Motion.reduced:
+		var breathe := sin(_idle * 3.2) * 0.025
+		_box.scale = Vector2(1.0 - breathe * 0.5, 1.0 + breathe)
+	if _box.position.y != _hop:
+		_box.position.y = _hop
+		_stage.queue_redraw()
+
+
+func _show_frame(i: int) -> void:
+	if i == _frame:
+		return
+	_frame = i
+	_box.texture = _frames[i]
 
 
 ## Toque e arrasto da abertura: a caixinha abre ao toque, a cabeça sai com o dedo passando, o Tiro responde ao toque.
@@ -210,7 +230,7 @@ func _on_gui_input(event: InputEvent) -> void:
 		_last = event.position
 		if _index == 0 and _box.get_global_rect().grow(12.0).has_point(event.position):
 			_open_box()
-		elif _index >= 2 and _tiro.get_global_rect().grow(8.0).has_point(event.position):
+		elif _index >= 2 and _tiro.visible and _tiro.get_global_rect().grow(8.0).has_point(event.position):
 			_say_hi()
 	elif event is InputEventMouseMotion and _dragging and _index == 1 and not _emerged:
 		var moved: float = event.position.distance_to(_last)
@@ -224,28 +244,51 @@ func _on_gui_input(event: InputEvent) -> void:
 			_heart(event.position)
 			Haptics.tap()
 		var progress := clampf(_scrub / SCRUB_DISTANCE, 0.0, 1.0)
-		_goal = lerpf(float(_lines[1].get("reveal", 0.28)), 1.0, progress)
-		if progress >= 0.6 and not _mid_shown:
+		if progress >= 0.5 and not _mid_shown:
 			_mid_shown = true
+			_show_frame(3)  # sai a cabecinha com as patas na borda
+			_pop()
 			_text.text = str(_lines[1].get("text_mid", _text.text))
 		if progress >= 1.0:
 			_advance()
 
 
+## A caixinha balança (a tampa pula) e abre: as orelhinhas aparecem. Depois disso a Laís pede o carinho.
 func _open_box() -> void:
 	_dragging = false
-	_puff(Vector2(114.0, 130.0))
 	Haptics.tap()
-	if not Motion.reduced:
-		if _shake:
-			_shake.kill()
-		_shake = create_tween()
-		_shake.tween_property(_box, "rotation", 0.12, 0.06)
-		_shake.tween_property(_box, "rotation", -0.12, 0.1)
-		_shake.tween_property(_box, "rotation", 0.0, 0.08)
-		_box.scale = Vector2(1.1, 0.9)
-		_shake.parallel().tween_property(_box, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_advance()
+	if Motion.reduced:
+		_show_frame(2)
+		_puff(Vector2(STAGE.x * 0.5, 150.0))
+		_advance()
+		return
+	_busy = true
+	_show_frame(1)
+	if _shake:
+		_shake.kill()
+	_shake = create_tween()
+	_shake.tween_property(_box, "rotation", 0.07, 0.07)
+	_shake.tween_property(_box, "rotation", -0.07, 0.12)
+	_shake.tween_property(_box, "rotation", 0.05, 0.1)
+	_shake.tween_property(_box, "rotation", 0.0, 0.08)
+	_shake.tween_callback(func() -> void:
+		_show_frame(2)
+		_puff(Vector2(STAGE.x * 0.5, 150.0))
+		_pop()
+		Haptics.tap())
+	_shake.tween_interval(0.25)
+	_shake.tween_callback(func() -> void:
+		_busy = false
+		_advance())
+
+
+## Amassadinho de quando muda o quadro (a mola da caixinha).
+func _pop() -> void:
+	if Motion.reduced:
+		return
+	_box.scale = Vector2(1.06, 0.94)
+	var tween := create_tween()
+	tween.tween_property(_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Poeirinha que sai da caixinha ao abrir (parada com Menos animação).
@@ -294,21 +337,27 @@ func _play_emerge() -> void:
 		return
 	_emerged = true
 	_dragging = false
-	_goal = 1.0
 	_head.hide()
-	_reveal_clip.clip_contents = false
-	_stage.move_child(_box, 0)
 	Haptics.success()
-	var center := _stage.get_global_rect().get_center() + Vector2(0, -50)
+	var center := _stage.get_global_rect().get_center() + Vector2(0, -60)
 	for i in 5:
 		_heart(center + Vector2((i - 2) * 34.0, -float(absi(i - 2)) * 10.0))
 	if Motion.reduced:
-		_box.modulate.a = 0.0
+		_show_frame(5)
+		_tiro.show()
 		return
-	_jump(34.0)
-	var fade := create_tween()
-	fade.tween_interval(0.35)
-	fade.tween_property(_box, "modulate:a", 0.0, 0.5)
+	# Pula para fora (quadro do pulo subindo) e senta ao lado da caixa.
+	_show_frame(4)
+	_box.scale = Vector2(0.94, 1.06)
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void: _hop = v, 0.0, -26.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_box, "scale", Vector2.ONE, 0.22)
+	tween.tween_method(func(v: float) -> void: _hop = v, -26.0, 0.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void:
+		_show_frame(5)
+		_tiro.show()
+		_pop()
+		Haptics.tap())
 
 
 ## Pulo curto e amassadinho na aterrissagem (o `_hop` entra na posição no `_process`).
@@ -318,19 +367,16 @@ func _jump(height: float) -> void:
 	var tween := create_tween()
 	tween.tween_method(func(v: float) -> void: _hop = v, 0.0, -height, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_method(func(v: float) -> void: _hop = v, -height, 0.0, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.tween_property(_tiro, "scale", Vector2(1.08, 0.92), 0.07)
-	tween.tween_property(_tiro, "scale", Vector2.ONE, 0.12)
+	tween.tween_property(_box, "scale", Vector2(1.05, 0.95), 0.07)
+	tween.tween_property(_box, "scale", Vector2.ONE, 0.12)
 
 
 ## Estado final sem animação (abertura reaberta depois de ele sair).
 func _settle_out() -> void:
 	_emerged = true
-	_goal = 1.0
-	_cur = 1.0
 	_head.hide()
-	_reveal_clip.clip_contents = false
-	_stage.move_child(_box, 0)
-	_box.modulate.a = 0.0
+	_show_frame(5)
+	_tiro.show()
 
 
 func _say_hi() -> void:
@@ -340,7 +386,7 @@ func _say_hi() -> void:
 	var center := _tiro.get_global_rect().get_center()
 	_heart(center + Vector2(-30, -30))
 	_heart(center + Vector2(30, -40))
-	_jump(26.0)
+	_jump(22.0)
 	if Motion.reduced:
 		_advance()
 		return
