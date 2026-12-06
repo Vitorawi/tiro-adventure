@@ -79,10 +79,11 @@ func _run() -> void:
 		var local_point := blender.position + Vector2(0, -8)
 		check(room.call("_target_at", local_point).get("sprite") == blender, "corpo tem alvo correto")
 		await tap(blender.get_global_transform_with_canvas() * Vector2(0, -8))
-		var tray: Variant = load("res://scripts/ui/action_tray.gd").get("current")
-		check(is_instance_valid(tray) and not bool(tray.get("closing")), "toque abre bandeja %s" % resolution)
-		check(is_instance_valid(tray) and tray.get("options").get("title") == "Liquidificador", "bandeja pertence ao liquidificador")
-		room.call("close_tray")
+		var cook_script: Script = load("res://scripts/ui/cook_panel.gd")
+		var tray: Variant = cook_script.call("current")
+		check(is_instance_valid(tray), "toque abre o painel %s" % resolution)
+		check(is_instance_valid(tray) and str(tray.get("station_id")) == "blender", "painel pertence ao liquidificador")
+		cook_script.call("close_current", true)
 		await frames()
 		# Trabalho real: cenoura, progresso e coleta pelo balão deslocam junto com o objeto.
 		state.get("inventory").add("carrot", 10)
@@ -93,9 +94,9 @@ func _run() -> void:
 		check(marker.visible and marker.state == "progress" and marker.texture != null, "balão com produto e progresso")
 		var marker_point: Vector2 = marker.get_global_transform_with_canvas() * marker.hit_rect.get_center()
 		await tap(marker_point)
-		tray = load("res://scripts/ui/action_tray.gd").get("current")
-		check(is_instance_valid(tray) and not bool(tray.get("closing")), "balão abre produção")
-		room.call("close_tray")
+		tray = cook_script.call("current")
+		check(is_instance_valid(tray), "balão abre produção")
+		cook_script.call("close_current", true)
 		await frames()
 		var queue: Array = state.get("stations")["blender"].queue
 		queue[0].ready_at = state.call("now") - 1

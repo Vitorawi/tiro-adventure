@@ -320,6 +320,8 @@ func _run() -> void:
 		check(false, problem)
 	for problem: String in db.call("shop_problems"):
 		check(false, problem)
+	for problem: String in db.call("stage_problems"):
+		check(false, problem)
 	_validate_targets()
 	print("CONTENT TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

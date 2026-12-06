@@ -108,11 +108,11 @@ static func build(station_id: String) -> Control:
 		ShopV2.label(body, caption, Rect2(ShopV2.SIDE, 0, cw, 22), 15, "CapacityLabel", CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 1, 14)
 		CookV2.progress_bar(body, Rect2(ShopV2.SIDE + 4.0, 24, cw - 8.0, BAR_H), float(count) / capacity, "CapacityBar")
 		var upgrade_id := _expansion(station_id)
-		var plank_h := 104.0 if upgrade_id != "" else 62.0
+		var plank_h := ShopV2.PAD_Y * 2.0 + ShopV2.BTN_H + (ShopV2.BTN_H + 8.0 if upgrade_id != "" else 0.0)
 		var top := 24.0 + BAR_H + 8.0
-		var rect := Rect2(ShopV2.SIDE, top, cw, body.size.y - plank_h - 8.0 - top)
+		var rect := Rect2(ShopV2.SIDE, top, cw, ShopV2.list_bottom(body, plank_h) - top)
 		_grid(body, station_id, model, rect)
-		_footer(body, station_id, upgrade_id, Rect2(ShopV2.SIDE - 3.0, body.size.y - plank_h, cw + 6.0, plank_h)))
+		_footer(body, station_id, upgrade_id, ShopV2.plank_rect(body, cw, plank_h)))
 	ShopV2.mount(live, "AnimalShopScreen", "Comprar animais")
 	return live
 
@@ -219,8 +219,8 @@ static func _lock_pill(face: Control, animal: Dictionary, error: String, price: 
 ## Tábua fixa: "Ver meus animais" (amarelo) e, com o abrigo cheio, "Ampliar" logo acima.
 static func _footer(body: Control, station_id: String, upgrade_id: String, rect: Rect2) -> void:
 	var plank := ShopV2.plank(body, rect, "AnimalBoard")
-	var bw := minf(rect.size.x - 28.0, 220.0)
-	var y := 10.0
+	var bw := minf(rect.size.x - ShopV2.PAD_X * 2.0, 220.0)
+	var y := ShopV2.PAD_Y
 	if upgrade_id != "":
 		var data: Dictionary = Database.progression.upgrades[upgrade_id]
 		var button := ShopV2.yellow(plank, "AnimalExpand", "Ampliar · %d" % int(data.get("cost", 0)), Rect2((rect.size.x - bw) / 2.0, y, bw, ShopV2.BTN_H), func() -> void:

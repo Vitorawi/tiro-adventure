@@ -53,8 +53,10 @@ func tap(room: Control, action: String, object_id: String) -> Control:
 	room.call("close_tray")
 	room.call("_on_object_tapped", action, room.find_child(object_id, true, false))
 	if cook_open(room):
-		# O fogão abre a cozinha nova (CookPanel, cook_panel_test); estes casos testam a bandeja comum: troca por ela.
-		await open_generic_stove(room, "")
+		# Fogão e estações de fazer coisas abrem o painel v2 (CookPanel, cook_panel_test/station_panel_shots); estes casos
+		# testam a bandeja comum (que segue nas criações): troca por ela.
+		var station := str(load("res://scripts/ui/cook_panel.gd").call("current").get("station_id"))
+		await open_generic_stove(room, "", station)
 	await frames()
 	return tray()
 
@@ -64,10 +66,10 @@ func cook_open(room: Control) -> bool:
 
 
 ## Fecha a cozinha nova (se aberta) e abre a bandeja comum no fogão, com a receita pedida já escolhida.
-func open_generic_stove(room: Control, focus: String) -> void:
+func open_generic_stove(room: Control, focus: String, station: String = "stove") -> void:
 	load("res://scripts/ui/cook_panel.gd").call("close_current", true)
-	var home := room.find_child("stove", true, false)
-	load("res://scripts/ui/station_tray.gd").call("station", room, "stove", room.call("object_anchor", home), focus)
+	var home: Node = room.call("station_sprite", station)
+	load("res://scripts/ui/station_tray.gd").call("station", room, station, room.call("object_anchor", home), focus)
 	await frames()
 
 

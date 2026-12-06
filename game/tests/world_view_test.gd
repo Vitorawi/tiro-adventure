@@ -267,15 +267,13 @@ func _taps() -> void:
 	var at := _on_screen(farm, bench.position + _opaque_point(bench))
 	_tap(farm, at)
 	await process_frame
-	var tray_script: Script = load("res://scripts/ui/action_tray.gd")
-	check(tray_script.get("current") != null, "toque simples na Bancada abre a bandeja na hora")
+	var cook_script: Script = load("res://scripts/ui/cook_panel.gd")
+	var bench_panel: Control = cook_script.call("current")
+	check(bench_panel != null and str(bench_panel.get("station_id")) == "workbench", "toque simples na Bancada abre o painel dela na hora")
 	for i in 4:
 		await process_frame
-	var current: Control = tray_script.get("current")
-	var box: Control = current.get("_box")
-	check(Rect2(Vector2.ZERO, farm.size).encloses(Rect2(box.position, box.size)), "bandeja da Bancada inteira dentro do mundo")
 	check(not bool(main.get_node("Sheet").call("is_open")), "produção no mundo não abre painel grande")
-	farm.call("close_tray")
+	cook_script.call("close_current", true)
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	await process_frame
 

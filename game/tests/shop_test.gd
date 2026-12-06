@@ -201,7 +201,7 @@ func _screen() -> void:
 	check((_find(live, "Buy_week_coop") as Button).get_meta("locked"), "8: galinheiro aparece como dica bloqueada")
 	(_find(live, "Buy_food_stall") as Button).pressed.emit()
 	await _frames(4)
-	check(_find(live, "DailyLeft") != null and (_find(live, "DailyLeft") as Label).text == "2 hoje", "8: '2 hoje'")
+	check(_find(live, "DailyLeft") != null and (_find(live, "DailyLeft") as Label).text in ["2 hoje", "2/dia"], "8: '2 hoje'")
 	(_find(live, "Plus") as Button).pressed.emit()
 	await _frames(4)
 	check((_find(live, "QuantityValue") as Label).text == "2" and (_find(live, "BuyTotalValue") as Label).text == "20", "8: quantidade 2 → total 20")

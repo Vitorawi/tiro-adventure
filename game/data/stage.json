@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "stations": {
+    "workbench": "workbench",
+    "mill": "mill",
+    "dairy": "dairy",
+    "blender": "blender",
+    "atelier": "atelier",
+    "sewing": "sewing"
+  },
+  "screens": {
+    "cart": "cart",
+    "sell_farm": "sell_farm",
+    "sell_village": "sell_village"
+  },
+  "scenes": {
+    "workbench": {
+      "scene": "workbench", "front": true, "edge": 0.7, "npc": "bloblo", "char": "char_bloblo", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "shavings",
+      "lines": {
+        "idle": "O que vamos fazer hoje?",
+        "ready": "Vamos fazer {item}?",
+        "missing": "Falta {missing}!",
+        "full": "A fila está cheia. Espera um pouquinho!",
+        "done": "Já vai ficar pronto!"
+      }
+    },
+    "mill": {
+      "scene": "mill", "front": true, "edge": 0.7, "npc": "bloblo", "char": "char_bloblo", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "O que vamos moer hoje?",
+        "ready": "Vamos moer {item}?",
+        "missing": "Falta {missing}!",
+        "full": "O moinho está cheio. Espera um pouquinho!",
+        "done": "Já está moendo!"
+      }
+    },
+    "dairy": {
+      "scene": "dairy", "front": true, "edge": 0.7, "npc": "bloblo", "char": "char_bloblo", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "O que vamos preparar hoje?",
+        "ready": "Vamos preparar {item}?",
+        "missing": "Falta {missing}!",
+        "full": "A fila está cheia. Espera um pouquinho!",
+        "done": "Já vai ficar pronto!"
+      }
+    },
+    "blender": {
+      "scene": "blender", "front": true, "edge": 0.7, "npc": "lais", "char": "char_lais", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "O que vamos bater hoje?",
+        "ready": "Vamos bater {item}?",
+        "missing": "Falta {missing}!",
+        "full": "A fila está cheia. Espera um pouquinho!",
+        "done": "Já vai ficar pronto!"
+      }
+    },
+    "atelier": {
+      "scene": "atelier", "front": true, "edge": 0.7, "npc": "artisan", "char": "char_artisan", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "O que vamos criar hoje?",
+        "ready": "Vamos criar {item}?",
+        "missing": "Falta {missing}!",
+        "full": "A fila está cheia. Espera um pouquinho!",
+        "done": "Já vai ficar pronto!"
+      }
+    },
+    "sewing": {
+      "scene": "sewing", "front": true, "edge": 0.7, "npc": "nina", "char": "char_nina", "char_x": 0.15,
+      "pedestal": "stump", "pedestal_x": 0.68, "bubble": [0.41, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "O que vamos costurar hoje?",
+        "ready": "Vamos costurar {item}?",
+        "missing": "Falta {missing}!",
+        "full": "A fila está cheia. Espera um pouquinho!",
+        "done": "Já vai ficar pronto!"
+      }
+    },
+    "cart": {
+      "scene": "cart", "front": true, "edge": 0.76, "npc": "merchant", "char": "char_merchant", "char_x": 0.3,
+      "pedestal": "plate", "pedestal_x": 0.5, "bubble": [0.75, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "Bom dia! O que vai ser hoje?",
+        "order": "Hoje quero {item}!",
+        "ready": "Isso! Pode entregar.",
+        "missing": "Ainda falta {missing}...",
+        "done": "Obrigado! Volte amanhã.",
+        "closed": "A carroça está fechada.",
+        "buy": "Leve {item}!",
+        "locked": "Esse ainda não posso vender.",
+        "bought": "Boa escolha! Aproveite."
+      }
+    },
+    "sell_farm": {
+      "scene": "farm_stall", "front": true, "edge": 0.76, "npc": "bloblo", "char": "char_bloblo", "char_x": 0.28,
+      "pedestal": "plate", "pedestal_x": 0.5, "bubble": [0.75, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "Traga o que colheu! Eu compro.",
+        "sell": "Quer vender? Pago {price} cada.",
+        "sold": "Negócio fechado!",
+        "empty": "Colha para ter o que vender.",
+        "buy": "Leve {item}!",
+        "locked": "Esse ainda não posso vender.",
+        "bought": "Boa escolha! Aproveite."
+      }
+    },
+    "sell_village": {
+      "scene": "cart", "front": true, "edge": 0.76, "npc": "merchant", "char": "char_merchant", "char_x": 0.3,
+      "pedestal": "plate", "pedestal_x": 0.5, "bubble": [0.75, 0.04], "tail": "left", "fx": "sparkle",
+      "lines": {
+        "idle": "Mostre o que tem! Eu compro.",
+        "sell": "Quer vender? Pago {price} cada.",
+        "sold": "Negócio fechado!",
+        "empty": "Colha para ter o que vender.",
+        "buy": "Leve {item}!",
+        "locked": "Esse ainda não posso vender.",
+        "bought": "Boa escolha! Aproveite."
+      }
+    }
+  }
+}

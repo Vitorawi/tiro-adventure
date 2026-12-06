@@ -20,7 +20,7 @@ const CORE := {
 	"page_empty": [228, 266, 2, 1, 227, 265],
 	"arrow": [167, 168, 1, 1, 166, 167],
 	"button_green": [461, 114, 1, 1, 459, 112],
-	"button_locked": [763, 145, 1, 3, 762, 143],
+	"button_locked": [300, 145, 1, 3, 299, 143],
 	"button_yellow": [445, 115, 0, 2, 444, 113],
 	"card": [220, 276, 4, 1, 219, 274],
 	"card_on": [224, 290, 7, 7, 219, 282],
@@ -87,6 +87,7 @@ const PLAQUE_OUTLINE := Color8(92, 48, 18)
 const CREAM_BG := Color8(253, 245, 230)  # cor do miolo da moldura (para o esmaecer da lista)
 
 const MIN_TAP := 44.0
+const BANNER_OVERLAP := 30.0  # a placa da moldura fica 30 px sobre o banner e o resto sobre a moldura
 const TAB_LIFT := 9.0  # o miolo creme termina 9 px acima do topo da tábua de abas
 
 static var _tex: Dictionary = {}
@@ -444,11 +445,13 @@ static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dict
 		var text_left := 12.0
 		if texture != null:
 			var icon_size := Vector2(icon_width, icon_width * texture.get_height() / texture.get_width())
-			picture(node, texture, Vector2(icon_left, Geo.BTN_H / 2.0), icon_size, "Icon", 0.45 if locked else 1.0)
+			picture(node, texture, Vector2(icon_left, Geo.BTN_H / 2.0), icon_size, "Icon")
 			text_left = 34.0 if side == 0 else 32.0
-		var color := INK_SOFT if locked else (WHITE if side == 0 else INK)
+		var color := INK if locked else (WHITE if side == 0 else INK)
 		var outline := GREEN_OUTLINE if side == 0 and not locked else Color(0, 0, 0, 0)
-		txt(node, str(data.text), Rect2(text_left, 0, width - text_left, Geo.BTN_H), 13, color, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, outline, 2 if outline.a > 0.0 else 0, "Text")
+		# Sem ícone o texto fica no meio do botão (mesma folga dos dois lados).
+		var text_right := 12.0 if texture == null else 0.0
+		txt(node, str(data.text), Rect2(text_left, 0, width - text_left - text_right, Geo.BTN_H), 13, color, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, outline, 2 if outline.a > 0.0 else 0, "Text")
 		tap_target(node, data.action as Callable)
 		result.append(node)
 	return result
@@ -492,11 +495,20 @@ static func set_tab_art(card: Control, on: bool) -> void:
 
 ## Geometria da tela para o `host` (a tela inteira): placa logo abaixo da linha 1 do HUD e miolo creme terminando `TAB_LIFT`
 ## acima da tábua de abas (`TabBarArt`).
-static func shell_geo(host: Control) -> Geo:
+static func shell_geo(host: Control, banner: bool = false) -> Geo:
 	var origin := host.get_global_rect().position
 	var tab_art := host.get_tree().root.find_child("TabBarArt", true, false) as Control
 	var art_top := (tab_art.get_global_rect().position.y - origin.y) if tab_art != null else host.size.y - 104.0
-	return geo(host.size.x, Hud.ROW2_TOP - 3.0 - origin.y, art_top - TAB_LIFT)
+	var plaque_top := Hud.ROW2_TOP - 3.0 - origin.y
+	if banner:
+		plaque_top = banner_height(host.size.y) - BANNER_OVERLAP - origin.y
+	return geo(host.size.x, plaque_top, art_top - TAB_LIFT)
+
+
+## Altura do banner de cena (de y = 0, atrás do HUD, até a junção com a moldura): a linha 1 do HUD mais o trecho de cena visível
+## abaixo dela (112 px em 360×780, cresce um pouco em telas mais altas).
+static func banner_height(screen_h: float) -> float:
+	return Hud.ROW2_TOP + clampf(104.0 + (screen_h - 780.0) * 0.3, 104.0, 150.0)
 
 
 ## Moldura de madeira com folhas e placa de título (nós `Backdrop`, `Frame`, `Title`). O fundo engole o toque: nada chega ao mapa.
@@ -685,8 +697,8 @@ static func geo(w: float, plaque_top: float, tab_top: float) -> Geo:
 
 
 ## Quantas bolinhas INTEIRAS cabem na fileira de tipos (com a seta) e a distância entre elas, para `total` bolinhas.
-static func tab_layout(g: Geo, total: int) -> Dictionary:
-	var avail := g.iw - Geo.ARROW - 6.0
+static func tab_layout(g: Geo, total: int, inset: float = 0.0) -> Dictionary:
+	var avail := g.iw - inset * 2.0 - Geo.ARROW - 6.0
 	var count := mini(total, int((avail - Geo.DISC) / (Geo.DISC + 8.0)) + 1)
 	count = maxi(count, 1)
 	var step := 0.0

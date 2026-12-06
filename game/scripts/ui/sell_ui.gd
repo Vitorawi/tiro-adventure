@@ -16,8 +16,9 @@ const IN_T := 50.0             # topo da moldura até o creme (abaixo da placa)
 const IN_B := 18.0
 const PAD := 6.0               # folga entre o creme e os cartões
 const GUTTER := 12.0           # coluna da barra de rolagem
-const GAP := 6.0
-const CARD_H := 122.0
+const GAP := 8.0
+const CARD_H := 86.0
+const COLS := 3
 const SLOT_PX := 42.0          # espaço do ícone no cartão
 const BOARD_INSET := 16.0      # a tábua alinha com a madeira visível da moldura
 const BOARD_PAD := Vector2(18.0, 8.0)
@@ -345,31 +346,36 @@ static func build(world_id: String) -> Control:
 		if buying:
 			_pick_buy(model, buy_ids)
 		var cw := body.size.x - ShopV2.SIDE
-		var y := 0.0
+		var scene_id := StageScene.scene_for_screen("sell_" + world_id)
+		if scene_id == "":
+			scene_id = StageScene.scene_for_screen("sell_village")
+		var stage := ShopV2.banner_scene(box, scene_id, body)
+		var y := 2.0
 		if not buy_ids.is_empty():
-			ShopV2.segmented(body, Rect2(ShopV2.SIDE, 0, cw, ShopV2.FILTER_H), _tab_entries(model, buy_ids), str(model.tab), func(id: String) -> void:
+			ShopV2.segmented(body, Rect2(ShopV2.SIDE, y, cw, ShopV2.FILTER_H), _tab_entries(model, buy_ids), str(model.tab), func(id: String) -> void:
 				model.tab = id
 				model.scroll = 0
 				refresh.call())
-			y = ShopV2.FILTER_H + 8.0
+			y += ShopV2.FILTER_H + 4.0
 		# A tábua tem altura própria (a do pacote pode ter descrição); a lista usa o que sobra.
 		var plank_h := 0.0
 		if buying and str(model.buy_selected) != "":
 			plank_h = _buy_plank_height(str(model.buy_selected), cw)
 		elif not buying and str(model.selected) != "":
-			plank_h = 134.0
-		var list_bottom := body.size.y - (plank_h + 8.0 if plank_h > 0.0 else 0.0)
-		var rect := Rect2(ShopV2.SIDE, y, cw, list_bottom - y)
+			plank_h = SELL_PLANK_H
+		var rect := Rect2(ShopV2.SIDE, y, cw, ShopV2.list_bottom(body, plank_h) - y)
 		if buying:
+			stage_buy(stage, scene_id, str(model.buy_selected), model)
 			_buy_list(body, buy_ids, model, refresh, rect)
 			if plank_h > 0.0:
-				_buy_plank(body, who, model, refresh, Rect2(ShopV2.SIDE - 3.0, body.size.y - plank_h, cw + 6.0, plank_h))
+				_buy_plank(body, who, model, refresh, ShopV2.plank_rect(body, cw, plank_h), -1, scene_id)
 			_mark_packs_seen(buy_ids)
 		else:
+			stage_sell(stage, str(model.selected), model, world_id)
 			_sell_list(body, ids, model, refresh, rect, world_id)
 			if plank_h > 0.0:
-				_sell_plank(body, who, model, refresh, Rect2(ShopV2.SIDE - 3.0, body.size.y - plank_h, cw + 6.0, plank_h), world_id))
-	ShopV2.mount(live, "ShopScreen", str(who.title))
+				_sell_plank(body, who, model, refresh, ShopV2.plank_rect(body, cw, plank_h), world_id))
+	ShopV2.mount(live, "ShopScreen", str(who.title), true)
 	return live
 
 
@@ -394,14 +400,18 @@ static func _sell_list(body: Control, ids: Array[String], model: Dictionary, ref
 		return
 	var list := ShopV2.lane(body, rect, CARD_H + GAP, "Sell", model)
 	var grid_w := ShopV2.lane_width(rect.size.x)
-	var card_w := floorf((grid_w - GAP) / 2.0)
-	var rows := ceili(ids.size() / 2.0)
+	var card_w := floorf((grid_w - GAP * (COLS - 1)) / COLS)
+	var rows := ceili(ids.size() / float(COLS))
 	var height := rows * CARD_H + (rows - 1) * GAP
+	var note_rows: Array = []
+	for note_id in ids:
+		note_rows.append([str(GameState.sale_price(note_id, str(model.world))), "Tem %d" % GameState.inventory.count(note_id)])
+	var long_notes := _long_notes_fit(note_rows, card_w)
 	var grid := ShopV2.plain(list.content, "SellGrid", Rect2(4, 4, grid_w, height))
 	for index in ids.size():
 		var id := ids[index]
-		var pos := Vector2((index % 2) * (card_w + GAP), (index / 2) * (CARD_H + GAP))
-		var card := _sell_card(grid, id, id == str(model.selected), Rect2(pos, Vector2(card_w, CARD_H)), GameState.sale_price(id, str(model.world)), func() -> void:
+		var pos := Vector2((index % COLS) * (card_w + GAP), (index / COLS) * (CARD_H + GAP))
+		var card := _sell_card(grid, id, id == str(model.selected), Rect2(pos, Vector2(card_w, CARD_H)), GameState.sale_price(id, str(model.world)), long_notes, func() -> void:
 			model.selected = id
 			model.quantity = 1
 			refresh.call())
@@ -410,7 +420,7 @@ static func _sell_list(body: Control, ids: Array[String], model: Dictionary, ref
 
 
 ## Cartão do produto: ícone em cima, nome (até 2 linhas), o preço com a moeda e "Tem N". Escolhido = contorno dourado.
-static func _sell_card(parent: Control, id: String, selected: bool, rect: Rect2, unit: int, choose: Callable) -> Button:
+static func _sell_card(parent: Control, id: String, selected: bool, rect: Rect2, unit: int, long_notes: bool, choose: Callable) -> Button:
 	var button := ShopV2.tap(parent, "Sell", rect, choose, true)
 	var face := button.get_node("Face") as Control
 	button.set_meta("selected", selected)
@@ -418,11 +428,38 @@ static func _sell_card(parent: Control, id: String, selected: bool, rect: Rect2,
 	if selected:
 		ShopV2.plain(face, "Selected", Rect2(Vector2.ZERO, rect.size))
 	var w := rect.size.x
-	ShopV2.item_icon(face, id, Vector2(w / 2.0, 27.0), 40.0)
-	ShopV2.label(face, Database.item_name(id), Rect2(6, 47, w - 12.0, 38), 14, "Caption", CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 14)
-	_price_line(face, str(unit), w, 85.0, "Price")
-	ShopV2.label(face, "Tem %d" % GameState.inventory.count(id), Rect2(6, 102, w - 12.0, 16), 12, "Have", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
+	ShopV2.item_icon(face, id, Vector2(w / 2.0, 18.0), 36.0)
+	ShopV2.label(face, Database.item_name(id), Rect2(ShopV2.CARD_IN - 2.0, 34, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
+	_price_row(face, str(unit), "Tem %d" % GameState.inventory.count(id), w, 64.0, "Price", "Have", "×%d" % GameState.inventory.count(id), long_notes)
 	return button
+
+
+## A nota comprida ("Tem 12", "2 hoje") só vale se couber em TODOS os cartões da tela; senão todos usam a curta ("×12", "2/dia").
+static func _long_notes_fit(rows: Array, width: float) -> bool:
+	for row: Array in rows:
+		var tw := CookPanel.text_width(str(row[0]), 13) + 2.0
+		var free := width - ShopV2.CARD_IN - (ShopV2.CARD_IN + 14.0 + tw + 4.0)
+		if str(row[1]) != "" and CookPanel.text_width(str(row[1]), 12) + 2.0 > free:
+			return false
+	return true
+
+
+## Linha do rodapé do cartão: moeda + valor à esquerda e, à direita, uma nota curta ("Tem 4", "3 hoje"). Tudo a `CARD_IN` das bordas;
+## a nota usa a forma curta (`short`) se a comprida não couber e some se nem essa couber.
+static func _price_row(face: Control, value: String, note: String, width: float, y: float, price_name: String, note_name: String, short: String = "", long_notes: bool = false) -> void:
+	var text := value
+	var tw := CookPanel.text_width(text, 13) + 2.0
+	var left := ShopV2.CARD_IN
+	ShopV2.coin(face, Vector2(left + 6.0, y + 8.0), 13.0)
+	ShopV2.label(face, text, Rect2(left + 14.0, y, tw + 2.0, 16.0), 13, price_name, CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
+	var free := width - ShopV2.CARD_IN - (left + 14.0 + tw + 4.0)
+	for candidate: String in ([note] if long_notes else [short]):
+		if candidate == "":
+			continue
+		var nw := CookPanel.text_width(candidate, 12) + 2.0
+		if nw <= free:
+			ShopV2.label(face, candidate, Rect2(width - ShopV2.CARD_IN - nw, y, nw, 16.0), 12, note_name, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_RIGHT, 1, 12)
+			return
 
 
 ## Moeda + valor centrados na linha `y` (altura 16): o rótulo se chama `node_name`.
@@ -437,15 +474,53 @@ static func _price_line(face: Control, value: String, width: float, y: float, no
 
 # --- Tábua de venda ----------------------------------------------------------------------------
 
-## Tábua comum de quem compra de você / vende a você: retrato do vendedor à esquerda e os controles ao lado. Devolve [tábua, x inicial].
-static func _plank_shell(body: Control, who: Dictionary, rect: Rect2, node_name: String) -> Array:
+## Tábua comum de quem compra de você / vende a você. O vendedor já está na cena do topo (sem retrato aqui). Devolve [tábua, x inicial].
+static func _plank_shell(body: Control, _who: Dictionary, rect: Rect2, node_name: String) -> Array:
 	var plank := ShopV2.plank(body, rect, node_name)
-	var x0 := CookV2.Geo.P_IN
-	if str(who.portrait) != "" and ResourceLoader.exists(str(who.portrait)):
-		var face := ShopV2.portrait(plank, load(str(who.portrait)) as Texture2D, Rect2(x0, (rect.size.y - 60.0) / 2.0, 60, 60))
-		face.name = "SellerPortrait"
-		x0 += 60.0 + 10.0
-	return [plank, x0]
+	return [plank, ShopV2.PAD_X]
+
+
+const SELL_PLANK_H := ShopV2.PAD_Y + ShopV2.STEP_H + ShopV2.ROW_GAP + ShopV2.BTN_H + ShopV2.PAD_Y  # linha do seletor + total, e o botão Vender embaixo
+
+
+## Cena da banca com o item escolhido: o produto no pratinho, a plaquinha com nome e preço unitário e a fala do vendedor.
+static func stage_sell(stage: StageScene, id: String, model: Dictionary, world_id: String) -> void:
+	var scene := stage.scene_id
+	if id == "":
+		stage.track(model, "sell:")
+		stage.set_showcase("", "", "")
+		stage.say(StageScene.fala(scene, "empty"))
+		return
+	stage.track(model, "sell:" + id)
+	var unit := GameState.sale_price(id, world_id)
+	var shown := Database.item_name(id)
+	stage.set_showcase(id, shown, "%d cada" % unit, "coin")
+	stage.say(StageScene.fala(scene, "sell", {"item": shown, "price": unit}))
+
+
+## Cena da aba Comprar (banca e carroça): o pacote escolhido no pratinho, nome e preço na plaquinha e a fala de venda.
+static func stage_buy(stage: StageScene, scene_id: String, pack_id: String, model: Dictionary) -> void:
+	if pack_id == "":
+		stage.track(model, "buy:")
+		stage.set_showcase("", "", "")
+		stage.say(StageScene.fala(scene_id, "idle"))
+		return
+	stage.track(model, "buy:" + pack_id)
+	var data: Dictionary = GameState.shop_pack(pack_id)
+	var shown := str(data.name).trim_suffix(" (hoje)")
+	var price := "%d moedas" % int(data.price)
+	var items: Dictionary = data.get("items", {})
+	if not items.is_empty():
+		stage.set_showcase(str(items.keys()[0]), shown, price, "coin")
+	else:
+		var icon := pack_icon(data)
+		var texture := icon.texture
+		icon.free()
+		stage.set_showcase("", shown, price, "coin", texture)
+	if GameState.shop_item_locked(pack_id) != "":
+		stage.say(StageScene.fala(scene_id, "locked"))
+	else:
+		stage.say(StageScene.fala(scene_id, "buy", {"item": shown}))
 
 
 static func _sell_plank(body: Control, who: Dictionary, model: Dictionary, refresh: Callable, rect: Rect2, world_id: String) -> void:
@@ -457,25 +532,29 @@ static func _sell_plank(body: Control, who: Dictionary, model: Dictionary, refre
 	var shell := _plank_shell(body, who, rect, "SellPanel")
 	var plank: Control = shell[0]
 	var x0: float = shell[1]
-	var x1 := rect.size.x - CookV2.Geo.P_IN
-	ShopV2.label(plank, "%d × %s" % [qty, Database.item_name(id)], Rect2(x0, 11, x1 - x0, 20), 15, "SellSummary", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 14)
-	ShopV2.stepper(plank, x0, x1, 36.0, qty, owned, func(value: int) -> void:
-		model.quantity = value
-		refresh.call())
-	var action_y := rect.size.y - CookV2.Geo.P_IN - ShopV2.BTN_H
+	var x1 := rect.size.x - ShopV2.PAD_X
+	# Linha de cima: seletor de quantidade (− N + Máx) e o total; embaixo, o botão Vender na largura toda.
 	var total := qty * unit
-	ShopV2.total_pill(plank, Rect2(x0, action_y + 4.0, 92, ShopV2.STEP_H), total, "SellTotal")
-	var button_w := minf(124.0, x1 - x0 - 100.0)
+	var pill_w := 74.0
+	ShopV2.stepper(plank, x0, x1, ShopV2.PAD_Y, qty, owned, func(value: int) -> void:
+		model.quantity = value
+		refresh.call(), pill_w)
+	ShopV2.total_pill(plank, Rect2(x1 - pill_w, ShopV2.PAD_Y, pill_w, ShopV2.STEP_H), total, "SellTotal")
+	var action_y := rect.size.y - ShopV2.PAD_Y - ShopV2.BTN_H
+	var scene := StageScene.scene_for_screen("sell_" + world_id)
 	var button_ref: Array[Button] = []
-	var button := ShopV2.green(plank, "SellSelected", "Vender", Rect2(x1 - button_w, action_y, button_w, ShopV2.BTN_H), func() -> void:
+	var button := ShopV2.green(plank, "SellSelected", "Vender", Rect2(x0, action_y, x1 - x0, ShopV2.BTN_H), func() -> void:
 		# Posições ANTES de vender: a lista se refaz logo em seguida e os nós antigos somem.
 		var card := Engine.get_main_loop().root.find_child("Sell_" + id, true, false) as Control
 		var pressed := button_ref[0] if not button_ref.is_empty() and is_instance_valid(button_ref[0]) else null
 		var button_center := pressed.get_global_rect().get_center() if pressed else Vector2(180.0, 600.0)
 		var card_center := card.get_global_rect().get_center() if card else button_center - Vector2(0.0, 120.0)
 		var note_at := plank.get_global_rect() if is_instance_valid(plank) else Rect2(Vector2(0.0, 560.0), Vector2(360.0, 120.0))
+		if scene != "":
+			StageScene.queue_reaction(scene, StageScene.fala(scene, "sold"), "coins")
 		var error := GameState.sell(id, qty, world_id)
 		if error != "":
+			StageScene.clear_reaction(scene)
 			Events.toast_requested.emit(error)
 		else:
 			MarketFx.sold(id, qty, total, card_center, button_center, note_at)
@@ -495,15 +574,21 @@ static func _pulse_card(id: String) -> void:
 static func _buy_list(body: Control, ids: Array[String], model: Dictionary, refresh: Callable, rect: Rect2) -> void:
 	var list := ShopV2.lane(body, rect, CARD_H + GAP, "Buy", model)
 	var grid_w := ShopV2.lane_width(rect.size.x)
-	var card_w := floorf((grid_w - GAP) / 2.0)
-	var rows := ceili(ids.size() / 2.0)
+	var card_w := floorf((grid_w - GAP * (COLS - 1)) / COLS)
+	var rows := ceili(ids.size() / float(COLS))
 	var height := rows * CARD_H + (rows - 1) * GAP
+	var note_rows: Array = []
+	for note_id in ids:
+		var left_today := GameState.shop_daily_left(note_id)
+		if GameState.shop_item_locked(note_id) == "":
+			note_rows.append([str(int(GameState.shop_pack(note_id).price)), "%d hoje" % left_today if left_today >= 0 else ""])
+	var long_notes := _long_notes_fit(note_rows, card_w)
 	var grid := ShopV2.plain(list.content, "BuyGrid", Rect2(4, 4, grid_w, height))
 	for index in ids.size():
 		var id := ids[index]
 		var locked := GameState.shop_item_locked(id)
-		var pos := Vector2((index % 2) * (card_w + GAP), (index / 2) * (CARD_H + GAP))
-		var card := _buy_card(grid, id, id == str(model.buy_selected), Rect2(pos, Vector2(card_w, CARD_H)), locked, func() -> void:
+		var pos := Vector2((index % COLS) * (card_w + GAP), (index / COLS) * (CARD_H + GAP))
+		var card := _buy_card(grid, id, id == str(model.buy_selected), Rect2(pos, Vector2(card_w, CARD_H)), locked, long_notes, func() -> void:
 			if locked != "":
 				Events.toast_requested.emit(locked)
 				return
@@ -515,7 +600,7 @@ static func _buy_list(body: Control, ids: Array[String], model: Dictionary, refr
 
 
 ## Cartão do pacote: ícone, nome, "×N · preço" e "N hoje"; selo "Hoje" na oferta do dia. Bloqueado = apagado, com cadeado e o motivo curto.
-static func _buy_card(parent: Control, id: String, selected: bool, rect: Rect2, locked: String, choose: Callable) -> Button:
+static func _buy_card(parent: Control, id: String, selected: bool, rect: Rect2, locked: String, long_notes: bool, choose: Callable) -> Button:
 	var data: Dictionary = GameState.shop_pack(id)
 	var first_item := "" if data.get("items", {}).is_empty() else str(data.items.keys()[0])
 	var button := ShopV2.tap(parent, "Buy", rect, choose, true)
@@ -530,21 +615,26 @@ static func _buy_card(parent: Control, id: String, selected: bool, rect: Rect2, 
 	var rotating: bool = Database.progression.shop_items[id].has("rotation") and locked == ""
 	if rotating:
 		shown_name = shown_name.trim_suffix(" (hoje)")  # o selo "Hoje" já diz; sem repetir, o cartão cabe sem cortar
-	_pack_icon(face, data, Vector2(w / 2.0, 27.0), 40.0, locked != "")
-	ShopV2.label(face, shown_name, Rect2(6, 47, w - 12.0, 38), 14, "Caption", CookV2.INK if locked == "" else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2, 14)
+	var first_n := int(data.items[first_item]) if first_item != "" else 1
+	if first_n > 1 and locked == "":
+		shown_name = "×%d %s" % [first_n, shown_name]
+	_pack_icon(face, data, Vector2(w / 2.0, 18.0), 36.0, locked != "")
+	ShopV2.label(face, shown_name, Rect2(ShopV2.CARD_IN - 2.0, 34, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK if locked == "" else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
 	if rotating:
-		var seal := ShopV2.pill(face, Rect2(5, 5, 44, 20), "gold", "Hoje", 12, "TodaySealPill")
+		var seal := ShopV2.pill(face, Rect2(6, 6, 42, 18), "gold", "Hoje", 12, "TodaySealPill")
 		(seal.get_node("Text") as Label).name = "TodaySeal"
 	if locked != "":
-		ShopV2.lock_icon(face, Vector2(w / 2.0 - 4.0 - CookPanel.text_width(_short(locked), 12) / 2.0 - 5.0, 98.0), 14.0)
-		var reason := ShopV2.label(face, _short(locked), Rect2(14, 88, w - 22.0, 26), 12, "LockText", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
+		var reason_text := _short(locked)
+		var rw := minf(CookPanel.text_width(reason_text, 12) + 2.0, w - 2.0 * ShopV2.CARD_IN - 14.0)
+		ShopV2.lock_icon(face, Vector2(w / 2.0 - rw / 2.0 - 8.0, 72.0), 13.0)
+		var reason := ShopV2.label(face, reason_text, Rect2(w / 2.0 - rw / 2.0 + 1.0, 64.0, rw, 16.0), 12, "LockText", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
+		reason.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # o motivo inteiro aparece ao tocar
+		reason.clip_text = true
+		reason.size = Vector2(rw, 16.0)
 		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return button
-	var prefix := "×%d · " % int(data.items[first_item]) if first_item != "" else ""
-	_price_line(face, str(int(data.price)), w, 85.0, "Price", prefix)
 	var left := GameState.shop_daily_left(id)
-	if left >= 0:
-		ShopV2.label(face, "%d hoje" % left, Rect2(6, 102, w - 12.0, 16), 12, "DailyLeft", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
+	_price_row(face, str(int(data.price)), "%d hoje" % left if left >= 0 else "", w, 64.0, "Price", "DailyLeft", "%d/dia" % left if left >= 0 else "", long_notes)
 	return button
 
 
@@ -575,59 +665,63 @@ static func _pack_icon(parent: Control, data: Dictionary, center: Vector2, size:
 		rect.position = center - rect.size / 2.0
 
 
-## Altura da tábua do pacote escolhido: título, descrição (até 3 linhas), quantidade (se vende mais de um) e a linha da ação.
+## Altura da tábua do pacote escolhido: descrição (até 3 linhas), a linha do seletor + total (se vende mais de um) e o botão.
 static func _buy_plank_height(id: String, inner: float) -> float:
 	var data: Dictionary = GameState.shop_pack(id)
-	var ctrl_w := inner + 6.0 - CookV2.Geo.P_IN * 2.0 - 70.0
-	var height := 11.0 + 20.0 + 5.0
+	var ctrl_w := inner - ShopV2.PAD_X * 2.0
+	var height := ShopV2.PAD_Y
 	if data.has("description"):
-		height += minf(3.0, float(CookV2.line_count(str(data.description), ctrl_w, 13))) * 17.0 + 4.0
+		height += minf(3.0, float(CookV2.line_count(str(data.description), ctrl_w, 13))) * 17.0 + 6.0
 	if int(data.get("max", 10)) > 1:
-		height += ShopV2.STEP_H + 6.0
-	return height + 6.0 + ShopV2.BTN_H + CookV2.Geo.P_IN
+		height += ShopV2.STEP_H + ShopV2.ROW_GAP
+	return height + ShopV2.BTN_H + ShopV2.PAD_Y
 
 
-static func _buy_plank(body: Control, who: Dictionary, model: Dictionary, refresh: Callable, rect: Rect2) -> void:
+## `day` (carroça) = o dia da oferta mostrada: se virou o dia, a compra recusa em vez de levar outro pacote. `scene_id` = a cena
+## do topo (fala e animação da compra; vazio = a da banca do mundo escolhido).
+static func _buy_plank(body: Control, who: Dictionary, model: Dictionary, refresh: Callable, rect: Rect2, day: int = -1, scene_id: String = "") -> void:
 	var id := str(model.buy_selected)
 	var data: Dictionary = GameState.shop_pack(id)
 	var most := maxi(1, GameState.shop_max_qty(id))
 	model.buy_qty = clampi(int(model.buy_qty), 1, most)
 	var qty := int(model.buy_qty)
-	var first_item := "" if data.get("items", {}).is_empty() else str(data.items.keys()[0])
+	if scene_id == "":
+		scene_id = StageScene.scene_for_screen("sell_" + str(model.get("world", "village")))
 	var shell := _plank_shell(body, who, rect, "SellPanel")
 	var plank: Control = shell[0]
 	var x0: float = shell[1]
-	var x1 := rect.size.x - CookV2.Geo.P_IN
-	var summary := str(data.name) if first_item == "" else "%d × %s" % [qty * int(data.items[first_item]), Database.item_name(first_item)]
-	ShopV2.label(plank, summary, Rect2(x0, 11, x1 - x0, 20), 15, "SellSummary", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 14)
-	var y := 36.0
+	var x1 := rect.size.x - ShopV2.PAD_X
+	var y := ShopV2.PAD_Y
 	if data.has("description"):
 		var lines := mini(3, CookV2.line_count(str(data.description), x1 - x0, 13))
 		ShopV2.label(plank, str(data.description), Rect2(x0, y - 2.0, x1 - x0, lines * 17.0), 13, "PackDescription", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 3, 12).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		y += lines * 17.0 + 4.0
+		y += lines * 17.0 + 6.0
+	var action_y := rect.size.y - ShopV2.PAD_Y - ShopV2.BTN_H
+	var cost := int(data.price) * qty
+	var error := GameState.buy_shop_item_error(id, qty)
+	var pill_w := 74.0
 	if int(data.get("max", 10)) > 1:
 		ShopV2.stepper(plank, x0, x1, y, qty, most, func(value: int) -> void:
 			model.buy_qty = value
-			refresh.call())
-	var action_y := rect.size.y - CookV2.Geo.P_IN - ShopV2.BTN_H
-	var cost := int(data.price) * qty
-	var error := GameState.buy_shop_item_error(id, qty)
+			refresh.call(), pill_w if error == "" else 0.0)
 	if error != "":
 		var coin_icon: Texture2D = StepCardUi.tex("coin") if error.begins_with("Faltam") else null
 		ShopV2.green(plank, "Locked_BuyItem", "Comprar", Rect2(x0, action_y, x1 - x0, ShopV2.BTN_H), func() -> void: Events.toast_requested.emit(error), error, coin_icon)
 		return
-	ShopV2.total_pill(plank, Rect2(x0, action_y + 4.0, 92, ShopV2.STEP_H), cost, "BuyTotal")
-	var button_w := minf(124.0, x1 - x0 - 100.0)
+	ShopV2.total_pill(plank, Rect2(x1 - pill_w, y, pill_w, ShopV2.STEP_H), cost, "BuyTotal")
 	var button_ref: Array[Button] = []
-	var button := ShopV2.green(plank, "BuyItem", "Comprar", Rect2(x1 - button_w, action_y, button_w, ShopV2.BTN_H), func() -> void:
+	var button := ShopV2.green(plank, "BuyItem", "Comprar", Rect2(x0, action_y, x1 - x0, ShopV2.BTN_H), func() -> void:
 		# Posições ANTES de comprar: a tela se refaz logo em seguida.
 		var card := Engine.get_main_loop().root.find_child("Buy_" + id, true, false) as Control
 		var pressed := button_ref[0] if not button_ref.is_empty() and is_instance_valid(button_ref[0]) else null
 		var button_center := pressed.get_global_rect().get_center() if pressed else Vector2(180.0, 600.0)
 		var card_center := card.get_global_rect().get_center() if card else button_center - Vector2(0.0, 120.0)
 		var note_at := plank.get_global_rect() if is_instance_valid(plank) else Rect2(Vector2(0.0, 560.0), Vector2(360.0, 120.0))
-		var failure := GameState.buy_shop_item(id, qty, -1, false)
+		if scene_id != "":
+			StageScene.queue_reaction(scene_id, StageScene.fala(scene_id, "bought"), "buy")
+		var failure := GameState.buy_shop_item(id, qty, day, false)
 		if failure != "":
+			StageScene.clear_reaction(scene_id)
 			Events.toast_requested.emit(failure)
 		else:
 			var picture := pack_icon(data)

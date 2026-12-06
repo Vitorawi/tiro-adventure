@@ -27,6 +27,7 @@ var _world_bar_was := false
 var _layout_key := ""
 var _content: Control
 var _buttons: Array[Control] = []
+var _banner: Control
 
 
 ## Abre a tela (uma só por vez; fecha o fogão, o livro, o caderninho e qualquer folha). Devolve o painel, ou null sem a casca.
@@ -149,7 +150,7 @@ func _build(host: Control) -> void:
 func _apply_layout() -> void:
 	if closing or not is_instance_valid(_host):
 		return
-	var g := CookV2.shell_geo(_host)
+	var g := CookV2.shell_geo(_host, bool(_spec.get("banner", false)))
 	if g.key == _layout_key:
 		return
 	_layout_key = g.key
@@ -168,6 +169,24 @@ func _apply_layout() -> void:
 	_mount_content(g)
 	CookV2.build_close(_layer, g, func() -> void: close())
 	_mount_buttons(g)
+	if is_instance_valid(_banner):
+		_banner.size = Vector2(size.x, CookV2.banner_height(size.y))
+		move_child(_banner, 0)
+
+
+## Banner de cena (fora do miolo creme, de y = 0 até a junção com a moldura, abaixo do HUD e da moldura na ordem de desenho).
+## Troca o anterior; o corpo chama isto a cada reconstrução.
+func set_banner(stage: Control) -> void:
+	if is_instance_valid(_banner) and _banner != stage:
+		remove_child(_banner)
+		_banner.queue_free()
+	_banner = stage
+	if stage.get_parent() != null and stage.get_parent() != self:
+		stage.get_parent().remove_child(stage)
+	if stage.get_parent() != self:
+		add_child(stage)
+	stage.position = Vector2.ZERO
+	move_child(stage, 0)
 
 
 ## O corpo pronto numa rolagem do tamanho do miolo creme (a barra fina só aparece se passar).

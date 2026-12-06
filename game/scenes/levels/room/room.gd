@@ -2214,8 +2214,8 @@ func open_station_tray(station_id: String, focus: String = "", center_camera: bo
 		return
 	close_tray()
 	clear_pointer()
-	if station_id == "stove":
-		CookPanel.open(self, station_id, focus)  # o fogão tem a cozinha nova (painel do Figma), não a bandeja comum
+	if str(Database.stations.get(station_id, {}).get("kind", "")) != "animal":
+		CookPanel.open(self, station_id, focus)  # fogão e estações de fazer coisas: painel v2 (criações seguem na bandeja)
 		return
 	var anchor := object_anchor(home)
 	# A bandeja "madeira ilustrada" fica presa embaixo, acima das abas: a câmera não precisa subir o objeto.

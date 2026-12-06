@@ -48,6 +48,8 @@ var projects: Dictionary = {}
 var invent: Dictionary = {}
 ## Minigame Cozinhar junto (data/cooking.json): números dos gestos, estrelas, corte de tempo e cores.
 var cooking: Dictionary = {}
+## Cenas com personagem no topo das estações, da carroça e da banca (data/stage.json): fundo, personagem, falas.
+var stage: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
 var dishes: Dictionary = {}
 var recipe_book: Dictionary = {}
@@ -335,6 +337,7 @@ func _init() -> void:
 	dishes = _load("res://data/dishes.json")
 	recipe_book = _load("res://data/recipe_book.json")
 	cooking = _load("res://data/cooking.json")
+	stage = _load("res://data/stage.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
 	album = _load("res://data/album.json")
@@ -660,6 +663,31 @@ func ensure_dish(id: String) -> bool:
 
 
 ## Problemas do dishes.json (lista vazia = coerente): itens, ordem, regras, duplas e pratos com nome.
+## Problemas do stage.json (lista vazia = coerente): arquivos de arte e falas mínimas de cada cena.
+func stage_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(stage.get("schema", 0)) != 1:
+		problems.append("stage: schema inválido")
+	var scenes: Dictionary = stage.get("scenes", {})
+	for id: String in scenes:
+		var def: Dictionary = scenes[id]
+		var dir := "res://assets/sprites/ui/stage/"
+		if not ResourceLoader.exists(dir + "scene_%s.png" % str(def.get("scene", ""))):
+			problems.append("stage: cena %s sem fundo" % id)
+		if bool(def.get("front", false)) and not ResourceLoader.exists(dir + "scene_%s_front.png" % str(def.get("scene", ""))):
+			problems.append("stage: cena %s sem balcão" % id)
+		if not ResourceLoader.exists(dir + "%s.png" % str(def.get("char", ""))):
+			problems.append("stage: cena %s sem personagem" % id)
+		if not (def.get("lines", {}) as Dictionary).has("idle"):
+			problems.append("stage: cena %s sem fala idle" % id)
+	for group: String in ["stations", "screens"]:
+		var map: Dictionary = stage.get(group, {})
+		for key: String in map:
+			if not scenes.has(str(map[key])):
+				problems.append("stage: %s/%s aponta para cena inexistente" % [group, key])
+	return problems
+
+
 ## Problemas do cooking.json (lista vazia = coerente).
 func cooking_problems() -> Array[String]:
 	var problems: Array[String] = []

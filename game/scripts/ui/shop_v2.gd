@@ -12,10 +12,18 @@ extends RefCounted
 const SIDE := 12.0      # folga lateral: o miolo do FramePanel tem 7 px de creme de um lado e 7 + 12 (faixa de rolagem) do outro
 const GAP := 8.0
 const TAP := 44.0
-const BTN_H := 42.0
-const STEP_H := 34.0
-const FILTER_H := 32.0
+const BTN_H := 40.0
+const STEP_H := 32.0
+const FILTER_H := 30.0
 const LANE := 14.0
+# Respiro (visual "aesthetic"): a tábua tem folga própria do desenho e dos cantos arredondados do miolo creme.
+const PAD_X := 16.0       # da borda da tábua até o conteúdo dela, dos lados
+const PAD_Y := 11.0       # idem, em cima e embaixo
+const ROW_GAP := 9.0      # entre a linha do seletor/total e o botão grande da tábua
+const PLANK_GAP := 6.0    # entre o fim da lista e o topo da tábua
+const BOTTOM_PAD := 6.0   # entre a base da tábua e a base do corpo (que já tem 6 px sobre a curva do miolo)
+const CARD_GAP := 8.0     # entre cartões da grade/lista
+const CARD_IN := 8.0      # folga mínima de qualquer número/ícone dentro de um cartão até a borda dele
 const SOFT := CookV2.INK_SOFT
 const NONE := Color(0, 0, 0, 0)
 
@@ -27,19 +35,30 @@ static func main_node() -> Control:
 
 
 ## Geometria da casca v2 (a do próprio `Main` quando existe; senão a da tela de 360×780 com a barra de abas padrão).
-static func geo() -> CookV2.Geo:
+static func geo(banner: bool = false) -> CookV2.Geo:
 	var host := main_node()
 	if host != null:
-		return CookV2.shell_geo(host)
+		return CookV2.shell_geo(host, banner)
 	var screen := (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size
-	return CookV2.geo(screen.x, Hud.ROW2_TOP - 3.0, screen.y - 104.0 - CookV2.TAB_LIFT)
+	var plaque_top := (CookV2.banner_height(screen.y) - CookV2.BANNER_OVERLAP) if banner else Hud.ROW2_TOP - 3.0
+	return CookV2.geo(screen.x, plaque_top, screen.y - 104.0 - CookV2.TAB_LIFT)
 
 
 ## Tamanho do corpo: a área que o `FramePanel` dá ao conteúdo (a rolagem dele não rola quando o corpo cabe).
-static func area() -> Vector2:
-	var g := geo()
+static func area(banner: bool = false) -> Vector2:
+	var g := geo(banner)
 	var top := g.cream_top + 8.0
 	return Vector2(g.iw - 12.0, g.cream_bot - 6.0 - top)
+
+
+## Retângulo da tábua fixa de baixo (altura `h`), alinhada com as bordas da lista e com folga da base do corpo.
+static func plank_rect(body: Control, cw: float, h: float) -> Rect2:
+	return Rect2(SIDE, body.size.y - BOTTOM_PAD - h, cw, h)
+
+
+## Onde termina a lista quando há tábua de altura `h` (0 = sem tábua).
+static func list_bottom(body: Control, h: float) -> float:
+	return body.size.y - (BOTTOM_PAD + h + PLANK_GAP if h > 0.0 else BOTTOM_PAD)
 
 
 ## Largura útil do corpo (sem a folga lateral da esquerda).
@@ -48,15 +67,17 @@ static func inner_width() -> float:
 
 
 ## Marca o `LiveBox` para a `Sheet` abri-lo como `FramePanel` e cria o corpo (`Control` do tamanho do miolo).
-static func mount(live: Control, node_name: String, title: String = "") -> void:
+static func mount(live: Control, node_name: String, title: String = "", with_banner: bool = false) -> void:
 	live.set_meta("frame_panel", node_name)
+	if with_banner:
+		live.set_meta("banner", true)
 	if title != "":
 		live.set_meta("frame_title", title)
 	live.set_meta("tick_refresh", false)  # a lista rola: nada de refazer a cada segundo
 
 
 static func body(box: Control, node_name: String) -> Control:
-	var size := area()
+	var size := area(bool(box.get_meta("banner", false)))
 	box.name = node_name
 	var result := Control.new()
 	result.name = "Body"
@@ -69,8 +90,25 @@ static func body(box: Control, node_name: String) -> Control:
 
 ## Abre a tela como `FramePanel` com o título dado (devolve false sem a casca `Main`: o chamador mostra na `Sheet`).
 static func open_content(title: String, content: Control) -> bool:
-	var spec := {"name": str(content.get_meta("frame_panel")), "title": str(content.get_meta("frame_title", title)), "content": content}
+	var spec := {"name": str(content.get_meta("frame_panel")), "title": str(content.get_meta("frame_title", title)), "content": content, "banner": bool(content.get_meta("banner", false))}
 	return FramePanel.open(spec) != null
+
+
+## Cena de banner (largura da tela, de y = 0 até a junção com a moldura). Dono dela é o `FramePanel` (fica FORA do miolo creme e
+## sobrevive às reconstruções do corpo); sem a casca (a folha comum), a cena entra no corpo, no topo.
+static func banner_scene(box: Control, scene_id: String, body: Control) -> StageScene:
+	var host := main_node()
+	var screen_h := host.size.y if host != null else (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.y
+	var screen_w := host.size.x if host != null else (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x
+	var stage := StageScene.make(scene_id, Vector2(screen_w, CookV2.banner_height(screen_h)), false, true)
+	var node: Node = box
+	while node != null and not node is FramePanel:
+		node = node.get_parent()
+	if node != null:
+		(node as FramePanel).set_banner(stage)
+	else:
+		body.add_child(stage)
+	return stage
 
 
 # --- Peças ------------------------------------------------------------------------------------
@@ -159,7 +197,7 @@ static func green(parent: Node, node_name: String, caption: String, rect: Rect2,
 		if icon != null:
 			CookV2.picture(face, icon, Vector2(left + 8.0, rect.size.y / 2.0), Vector2(16, 16), "ReasonIcon")
 			left += 20.0
-		CookV2.txt(face, reason, Rect2(left, 0, rect.size.x - left - 8.0, rect.size.y), 13, SOFT, HORIZONTAL_ALIGNMENT_CENTER, 12, 2, NONE, 0, "Text")
+		CookV2.txt(face, reason, Rect2(left, 0, rect.size.x - left - 8.0, rect.size.y), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 2, NONE, 0, "Text")
 	else:
 		CookV2.box(face, "button_green", Rect2(Vector2.ZERO, rect.size), 57, rect.size.y / 111.0, "Art")
 		CookV2.txt(face, caption, Rect2(6, 0, rect.size.x - 12.0, rect.size.y), 15, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, CookV2.GREEN_OUTLINE, 2, "Text")
@@ -176,7 +214,7 @@ static func yellow(parent: Node, node_name: String, caption: String, rect: Rect2
 		CookV2.box(face, "button_locked", Rect2(Vector2.ZERO, rect.size), 70, rect.size.y / 141.0, "Art")
 	else:
 		CookV2.box(face, "button_yellow", Rect2(Vector2.ZERO, rect.size), 57, rect.size.y / 111.0, "Art")
-	CookV2.txt(face, caption, Rect2(4, 0, rect.size.x - 8.0, rect.size.y), 14, SOFT if locked else CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NONE, 0, "Text")
+	CookV2.txt(face, caption, Rect2(4, 0, rect.size.x - 8.0, rect.size.y), 14, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NONE, 0, "Text")
 	button.set_meta("caption", caption)
 	button.set_meta("locked", locked)
 	return button
@@ -214,31 +252,52 @@ static func plank(parent: Node, rect: Rect2, node_name: String) -> Control:
 	return holder
 
 
-## − [N] + (`Quantity` com `Minus`, `QuantityValue`, `Plus`) e a pílula amarela `QuantityMax` à direita, na linha `y` de `holder`.
-## `x0`..`x1` = faixa útil da linha. Devolve a linha.
-static func stepper(holder: Control, x0: float, x1: float, y: float, value: int, max_value: int, on_change: Callable) -> Control:
-	var line := plain(holder, "QuantityRow", Rect2(x0, y, x1 - x0, STEP_H))
-	var group := plain(line, "Quantity", Rect2(0, 0, 124, STEP_H))
+## − [N] + (`Quantity` com `Minus`, `QuantityValue`, `Plus`) e a pílula amarela `QuantityMax`, na linha `y` de `holder`, todos no mesmo
+## centro vertical. `x0`..`x1` = faixa útil da linha; `reserve` = largura de outra peça colada à direita (o total): as três peças
+## ficam com o mesmo espaço entre si. Devolve a linha (do começo do seletor ao fim do Máx).
+static func stepper(holder: Control, x0: float, x1: float, y: float, value: int, max_value: int, on_change: Callable, reserve: float = 0.0) -> Control:
+	var group_w := 108.0
+	var max_w := 50.0
+	var free := (x1 - x0) - group_w - max_w - reserve
+	var gap := clampf(free / (2.0 if reserve > 0.0 else 1.0), 6.0, 14.0)
+	var line := plain(holder, "QuantityRow", Rect2(x0, y, group_w + gap + max_w, STEP_H))
+	var group := plain(line, "Quantity", Rect2(0, 0, group_w, STEP_H))
 	var can_minus := value > 1
 	var can_plus := value < max_value
-	var minus := tap(group, "Minus", Rect2(0, 0, 34, STEP_H), func() -> void: on_change.call(clampi(value - 1, 1, max_value)))
+	var minus := tap(group, "Minus", Rect2(0, 0, 30, STEP_H), func() -> void: on_change.call(clampi(value - 1, 1, max_value)))
 	_glyph_tile(minus.get_node("Face") as Control, false, can_minus)
-	var well := plain(group, "Well", Rect2(36, 0, 52, STEP_H))
-	CookV2.box(well, "filter", Rect2(Vector2.ZERO, well.size), 50, STEP_H / 96.0, "Art")
-	CookV2.txt(well, str(value), Rect2(0, 0, 52, STEP_H), 18, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 14, 1, NONE, 0, "QuantityValue")
-	var plus := tap(group, "Plus", Rect2(90, 0, 34, STEP_H), func() -> void: on_change.call(clampi(value + 1, 1, max_value)))
+	var well := plain(group, "Well", Rect2(33, 0, 42, STEP_H))
+	_solid(well, 8)
+	CookV2.txt(well, str(value), Rect2(0, 0, 42, STEP_H), 17, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 14, 1, NONE, 0, "QuantityValue")
+	var plus := tap(group, "Plus", Rect2(78, 0, 30, STEP_H), func() -> void: on_change.call(clampi(value + 1, 1, max_value)))
 	_glyph_tile(plus.get_node("Face") as Control, true, can_plus)
 	minus.set_meta("limit", not can_minus)
 	plus.set_meta("limit", not can_plus)
-	var all := yellow(line, "QuantityMax", "Máx", Rect2(line.size.x - 60.0, 1, 60, STEP_H - 2.0), func() -> void: on_change.call(max_value), value >= max_value)
+	var all := yellow(line, "QuantityMax", "Máx", Rect2(group_w + gap, 0, max_w, STEP_H), func() -> void: on_change.call(max_value))
 	all.set_meta("limit", value >= max_value)
 	return line
 
 
-## Quadradinho `cv_ingredient` com o sinal desenhado (− ou +); apagado quando está no limite.
+## Fundo creme SÓLIDO com contorno marrom firme (sem transparência).
+static func _solid(node: Control, radius: int) -> void:
+	var panel := Panel.new()
+	panel.name = "Art"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color8(250, 232, 200)
+	box.border_color = Color8(124, 76, 38)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(radius)
+	panel.add_theme_stylebox_override("panel", box)
+	panel.size = node.size
+	node.add_child(panel)
+	node.move_child(panel, 0)
+
+
+## Quadradinho creme sólido com o sinal desenhado (− ou +); apagado quando está no limite.
 static func _glyph_tile(face: Control, plus: bool, enabled: bool) -> void:
-	CookV2.box(face, "ingredient", Rect2(Vector2.ZERO, face.size), 30, 0.2, "Art")
-	var color := CookV2.INK if enabled else Color(CookV2.INK, 0.35)
+	_solid(face, 8)
+	var color := CookV2.INK if enabled else Color8(140, 98, 62)
 	var bar := ColorRect.new()
 	bar.name = "Bar"
 	bar.color = color
@@ -260,8 +319,8 @@ static func _glyph_tile(face: Control, plus: bool, enabled: bool) -> void:
 static func total_pill(parent: Node, rect: Rect2, total: int, node_name: String) -> Control:
 	var holder := plain(parent, node_name, rect)
 	CookV2.box(holder, "pill_gold", Rect2(Vector2.ZERO, rect.size), 38, rect.size.y / 77.0, "Art")
-	coin(holder, Vector2(16, rect.size.y / 2.0), 20.0)
-	CookV2.txt(holder, str(total), Rect2(30, 0, rect.size.x - 36.0, rect.size.y), 17, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NONE, 0, node_name + "Value")
+	coin(holder, Vector2(17, rect.size.y / 2.0), 18.0)
+	CookV2.txt(holder, str(total), Rect2(30, 0, rect.size.x - 38.0, rect.size.y), 17, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NONE, 0, node_name + "Value")
 	return holder
 
 

@@ -77,6 +77,14 @@ func tap_point(point: Vector2) -> void:
 		root.push_input(event, true)
 
 
+## A folha se refaz sozinha (LiveBox): o quadro vivo que tem `child`, não o que está saindo.
+func _live_board(child: String) -> Node:
+	for candidate: Node in main.find_children("CartBoard", "", true, false):
+		if not candidate.is_queued_for_deletion() and candidate.find_child(child, true, false) != null:
+			return candidate
+	return main.find_child("CartBoard", true, false)
+
+
 func tap(id: String, host: Node = null) -> void:
 	var parent := main if host == null else host
 	var button := parent.find_child(id, true, false) as Control
@@ -268,7 +276,10 @@ func _run() -> void:
 	var before := coins()
 	var egg_order := board.find_child("Order_cart_papinha", true, false)
 	check(egg_order != null and egg_order.find_child("CartLine_0", true, false) != null, "o pedido mostra a linha do prato")
-	tap("DeliverOrder", egg_order)
+	tap("Order_cart_papinha", board)  # escolhe o pedido; a tábua de baixo entrega
+	await pause()
+	board = _live_board("DeliverOrder")
+	tap("DeliverOrder", board)
 	await pause()
 	var overlay := main.get_node_or_null("CartTrick")
 	check(overlay != null, "Entregar oferece Senta pela gorjeta")
@@ -307,32 +318,21 @@ func _run() -> void:
 	var price := int(offer.price) if discounted else 30
 	if discounted:
 		check(board.find_child("Buy_cart_shampoo", true, false) == null, "oferta substitui o xampu a preço cheio")
-	# A folha se refaz sozinha (LiveBox): pega o quadro vivo, não o que está saindo.
+	# Aba Comprar: o pacote escolhido vai para a tábua, que compra.
+	tap("NotebookTab_buy", board)
 	await pause()
-	for candidate: Node in main.find_children("CartBoard", "", true, false):
-		if not candidate.is_queued_for_deletion() and candidate.find_child(purchase, true, false) != null:
-			board = candidate
-	var shampoo_button := board.find_child(purchase, true, false) as Control
+	board = _live_board(purchase)
+	var shampoo_button := board.find_child(purchase, true, false) as Control if board != null else null
 	check(shampoo_button != null, "botão de compra no quadro da carroça")
 	if shampoo_button == null:
 		quit(1)
 		return
-	var scroll := shampoo_button.get_parent()
-	while scroll != null and not scroll is ScrollContainer:
-		scroll = scroll.get_parent()
-	if scroll is ScrollContainer:
-		(scroll as ScrollContainer).ensure_control_visible(shampoo_button)
-		await pause()
-	if scroll is ScrollContainer:
-		var area := scroll as ScrollContainer
-		var previous := area.scroll_vertical
-		area.scroll_vertical = int(area.get_v_scroll_bar().max_value)
-		await pause()
-		await shot("04_compras")
-		area.scroll_vertical = previous
-		await pause()
-	before = coins()
 	tap(purchase, board)
+	await pause()
+	board = _live_board("BuyItem")
+	await shot("04_compras")
+	before = coins()
+	tap("BuyItem", board)
 	await pause()
 	check(coins() == before - price and stock("puppy_shampoo") == 1, "compra xampu pelo toque")
 	check(state.call("buy_shop_item", "cart_bow") == "" and coins() == before - price - 45, "lacinho custa 45")
