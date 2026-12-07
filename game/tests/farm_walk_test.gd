@@ -218,7 +218,7 @@ func _audit(tag: String) -> void:
 			continue
 		if obj.has("animal_station") and int(obj.animal_slot) >= int(state.call("animal_count", obj.animal_station)):
 			continue
-		if obj.has("upgrade") and not state.call("has_upgrade", obj.upgrade):
+		if obj.has("upgrade") and not state.call("has_upgrade", obj.upgrade) and not obj.get("keep_visible", false):
 			continue
 		if obj.has("requirements") and str(state.call("requirement_error", obj.requirements)) != "":
 			continue

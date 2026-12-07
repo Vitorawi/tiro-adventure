@@ -118,36 +118,50 @@ static func next_step(box: VBoxContainer) -> void:
 
 static func _routine_row(card: VBoxContainer, data: Dictionary, group: String) -> void:
 	var copy: Dictionary = Database.week_routine.text
-	var row := UiKit.hbox(8)
+	var row := UiKit.hbox(10)
 	row.name = "Week%s_%s" % [group, data.id]
+	var target := maxi(1, int(data.target))
+	var fraction := 1.0 if data.done else float(int(data.value)) / target
+	var ring := UiKit.ring(_row_icon(data), fraction, Palette.GO if data.done else Palette.SKY, 44)
+	row.add_child(ring)
+	if str(data.id) in ["sun", "moon"]:
+		# Sol e lua são vetores brancos: desenha por cima do anel com cor (o anel só pinta a textura em branco).
+		var mark := UiKit.ctl(str(data.id), 24, Palette.HONEY_INK if data.id == "sun" else Palette.WOOD_INK)
+		ring.add_child(mark)
+		mark.position = Vector2(10, 10)
 	var words := UiKit.vbox(2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(words)
 	if data.has("name"):
 		words.add_child(_line(str(data.name), 17))
 	words.add_child(_line(str(data.label)))
 	var locked := bool(data.get("locked", false))
-	var status := "%d/%d" % [int(data.value), int(data.target)]
-	if group == "Daily" and data.done:
-		var check := UiKit.icon(UiKit.ctl_icon("check"), 20)
-		check.modulate = Palette.GO_INK
+	if data.done:
+		if group != "Daily":
+			words.add_child(_line(str(data.get("badge", copy.complete)), 14))
+		var check := UiKit.ctl("check", 26, Palette.GO)
 		check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(check)
 		card.add_child(row)
 		return
-	if data.done:
-		status = "✓ " + str(data.get("badge", copy.complete))
-	elif locked:
-		status = str(data.lock_text)
-	words.add_child(_line(status))
-	if not data.done and not locked:
-		var go := StepCardUi.go_button(str(copy.go), Places.go.bind(data.go))
-		go.custom_minimum_size = Vector2(72, 54)
+	words.add_child(_line(str(data.lock_text) if locked else "%d/%d" % [int(data.value), int(data.target)], 14))
+	if not locked:
+		var go := MissionUi.button("go", str(copy.go), Places.go.bind(data.go), 76.0)
 		go.size_flags_horizontal = Control.SIZE_SHRINK_END
-		go.name = "WeekGo_%s_%s" % [group, data.id]
 		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		go.name = "WeekGo_%s_%s" % [group, data.id]
 		row.add_child(go)
 	card.add_child(row)
+
+
+## Ícone da linha: sol/lua nas comidinhas do dia e da noite, o do contador nas outras.
+static func _row_icon(data: Dictionary) -> Texture2D:
+	var id := str(data.get("id", ""))
+	if id in ["sun", "moon"]:
+		return null
+	var counter := str(Database.week_routine.daily_counters.get(id, id))
+	return ProgressionUi.stat_icon(counter)
 
 
 static func _line(value: String, px: int = 16) -> Label:

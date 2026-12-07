@@ -139,11 +139,14 @@ func _ready() -> void:
 	Events.recipe_piece_found.connect(func(id: String, count: int) -> void:
 		if not GameState.recipe_book_open():
 			return
-		if count < 3:
-			_dig_piece = {"id": id, "count": count}
+		var total := maxi(1, (Database.recipe_book.secrets.get(id, {}).get("pieces", []) as Array).size())
+		if count < total:
+			_dig_piece = {"id": id, "count": count, "total": total}
 			_recipe_piece_notice.call_deferred()
 			return
-		_queue_modal(func() -> void: _celebration.show_recipe_piece(id, count)))
+		# Receita completa: só um aviso dourado (tocar abre o livro), sem cartão que prende a tela.
+		_notice.notify("gold", "Receita completa: " + str(GameState.recipe_secret(id).get("name", "")), UiKit.ui_icon("item_map_piece"),
+			func() -> void: PetNotebook.open("recipes:secrets")))
 	var modal_timer := Timer.new()
 	modal_timer.wait_time = 0.3
 	modal_timer.autostart = true
@@ -329,7 +332,8 @@ func _on_find_discovered(result: Dictionary) -> void:
 func _recipe_piece_notice() -> void:
 	if _dig_piece.is_empty():
 		return
-	Events.notice_requested.emit("info", "Pedaço de receita! %d de 3" % int(_dig_piece.count), "map_piece_1")
+	_notice.notify("info", "Pedaço de receita! %d de %d" % [int(_dig_piece.count), int(_dig_piece.get("total", 3))], UiKit.ui_icon("item_map_piece"),
+		func() -> void: PetNotebook.open("recipes:secrets"))
 	_dig_piece = {}
 
 

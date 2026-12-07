@@ -368,7 +368,7 @@ func test_ui() -> void:
 	(load("res://scripts/ui/recipe_book_panel.gd") as GDScript).call("close_current", true)
 	await pause()
 	clear_modals()
-	# Pedaço solto vira só aviso; o cartão Achado! aparece quando a receita fica completa.
+	# Pedaço solto e receita completa são só avisos: nenhum cartão prende a tela.
 	state.call("_recipe_source", "eggs")
 	await pause(0.5)
 	check(main.find_child("RecipePieceCard", true, false) == null, "pedaço solto não abre cartão")
@@ -376,7 +376,7 @@ func test_ui() -> void:
 		state.call("_recipe_source", "dig")
 	state.call("_recipe_source", "orchard")
 	await pause(0.5)
-	check(main.find_child("RecipePieceCard", true, false) != null, "receita completa abre cartão Achado!")
+	check(main.find_child("RecipePieceCard", true, false) == null, "receita completa também é só um aviso (sem cartão)")
 	await shot("05_achado")
 
 

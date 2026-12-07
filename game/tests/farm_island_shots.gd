@@ -7,7 +7,7 @@ extends SceneTree
 var state: Node
 var main: Node
 var folder := "res://../build/screenshots/farm_island/"
-const BUILDINGS := ["silo", "warehouse", "workbench", "greenhouse", "chicken_coop", "cow_barn", "mill", "dairy"]
+const BUILDINGS := ["orchard", "silo", "warehouse", "workbench", "greenhouse", "chicken_coop", "cow_barn", "mill", "dairy"]
 
 
 func _initialize() -> void:
@@ -93,6 +93,10 @@ func _run() -> void:
 	await create_timer(1.5).timeout
 	_hide_modals()
 
+	# 0) Bem no começo (capítulo 1): o pomar ainda trancado, só a árvore com a plaquinha do cadeado.
+	state.call("finish_fishing_tutorial")
+	await _enter("farm")
+	await _focus(_object_pos("orchard"), "a1_arvore_antes_do_pomar")
 	# 1) Começo: nada construído, só os "+" das compras já liberadas.
 	state.call("dev_unlock_everything")
 	state.call("finish_fishing_tutorial")  # sem o tutorial da pesca puxando a câmera para a lagoa
@@ -103,6 +107,7 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	await _enter("farm")
 	await _save("a_inicio")
+	await _focus(_object_pos("greenhouse"), "a2_lote_da_estufa_livre")
 	await _close_up(Vector2(170, 470), 1.1, "c_inicio_perto_canteiros")
 
 	# 2) Tudo construído e com animais.
@@ -128,6 +133,8 @@ func _run() -> void:
 	await _focus(_object_pos("chicken_coop"), "f_galinheiro")
 	await _focus(_object_pos("cow_barn"), "g_curral")
 	await _focus(_object_pos("mill"), "g2_moinho_laticinios")
+	await _focus(_object_pos("week_cart"), "m_barraca_feirante")
+	await _focus(_object_pos("orchard"), "n_pomar_na_arvore")
 	var gh_crop := ""
 	for id: String in root.get_node("Database").get("crops"):
 		if str(root.get_node("Database").get("crops")[id].get("greenhouse", "")) == "only":

@@ -364,7 +364,7 @@ func _build_navigation() -> void:
 		if data.has("footprint"):
 			if data.has("animal_station") and int(data.animal_slot) >= GameState.animal_count(data.animal_station):
 				continue
-			if data.has("upgrade") and not GameState.has_upgrade(data.upgrade):
+			if data.has("upgrade") and not GameState.has_upgrade(data.upgrade) and not data.get("keep_visible", false):
 				continue
 			if data.has("requirements") and GameState.requirement_error(data.requirements) != "":
 				continue
@@ -669,12 +669,16 @@ func _spawn_objects() -> void:
 		# Placa "compra" (desenho do Figma): aparece no lugar da construção ou no canteiro enquanto fechados.
 		if data.has("sign_upgrade"):
 			sprite.set_meta("sign_upgrade", str(data.sign_upgrade))
+			if data.get("sign_always", false):
+				sprite.set_meta("sign_always", true)  # cadeado: à vista desde o começo, até comprar
 		if data.has("sign_plot"):
 			sprite.set_meta("sign_plot", int(data.sign_plot))
 		if data.get("buy_sign", false):
 			sprite.set_meta("buy_sign", true)  # a placa substitui o balão "+"
 		if data.has("upgrade"):
 			sprite.set_meta("upgrade", data.upgrade)
+			if data.get("keep_visible", false):
+				sprite.set_meta("keep_visible", true)  # desenho já pintado no mapa (ex.: a árvore do pomar): à vista antes da compra
 			var marker := WorldBalloon.new()
 			marker.name = "PurchaseMarker"
 			marker.state = "buy"
@@ -836,7 +840,7 @@ func _refresh_object(sprite: Sprite2D) -> void:
 	elif sprite.has_meta("sign_upgrade"):
 		var sign_upgrade := str(sprite.get_meta("sign_upgrade"))
 		# Mesma regra do antigo "+": só aparece quando a história já libera a compra.
-		sprite.visible = not GameState.has_upgrade(sign_upgrade) and GameState.requirement_error(Database.progression.upgrades.get(sign_upgrade, {}).get("requirements", {})) == ""
+		sprite.visible = not GameState.has_upgrade(sign_upgrade) and (sprite.get_meta("sign_always", false) or GameState.requirement_error(Database.progression.upgrades.get(sign_upgrade, {}).get("requirements", {})) == "")
 	if sprite.has_meta("busy_frames"):
 		var busy := GameState.station(sprite.get_meta("station")).is_busy(GameState.now())
 		sprite.set_meta("busy", busy)
@@ -945,7 +949,7 @@ func _refresh_ownership_inner() -> void:
 		if sprite.has_meta("upgrade"):
 			var purchased := GameState.has_upgrade(sprite.get_meta("upgrade"))
 			var silhouette: bool = not purchased and sprite.get_meta("silhouette", false) and GameState.farm_week_active()
-			sprite.self_modulate = Color("#534632ba") if silhouette else Color(1, 1, 1, float(purchased))
+			sprite.self_modulate = Color("#534632ba") if silhouette else Color(1, 1, 1, 1.0 if sprite.get_meta("keep_visible", false) else float(purchased))
 			var region_locked := false
 			for data: Dictionary in _room.get("regions", []):
 				if data.id == sprite.get_meta("region", ""):

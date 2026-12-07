@@ -273,6 +273,17 @@ func _run() -> void:
 		quit(1)
 		return
 	await shot("02_encomendas")
+	# Pedido sem os pratos: no lugar do "Preparar" fica o Ir laranja, que leva ao fogão da Casa.
+	var go_button := board.find_child("OrderGo", true, false) as Button
+	check(go_button != null and go_button.text == "Ir", "pedido que falta prato mostra o Ir")
+	var some_missing := ""
+	for id: String in state.call("cart_order_ids"):
+		if state.call("order_error", id) != "":
+			some_missing = id
+			break
+	if some_missing != "":
+		var target: Dictionary = load("res://scripts/ui/orders_ui.gd").call("_cart_target", state.call("cart_order_view", some_missing))
+		check(str(target.get("world", "")) == "house", "Ir do pedido de prato vai para a Casa (fogão)")
 	var before := coins()
 	var egg_order := board.find_child("Order_cart_papinha", true, false)
 	check(egg_order != null and egg_order.find_child("CartLine_0", true, false) != null, "o pedido mostra a linha do prato")

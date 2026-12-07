@@ -36,7 +36,9 @@ func _run() -> void:
 	var dog: Node2D = farm.get("_dog")
 	var greenhouse: Sprite2D = farm.find_child("greenhouse", true, false)
 	var orchard: Sprite2D = farm.find_child("orchard", true, false)
-	check(greenhouse.self_modulate.a == 0.0 and orchard.self_modulate.a == 0.0, "Construções ainda não compradas invisíveis")
+	check(greenhouse.self_modulate.a == 0.0, "Construções ainda não compradas invisíveis")
+	# Antes do capítulo do pomar fica a árvore pintada com a plaquinha de cadeado; a macieira com cerca só depois.
+	check(orchard.self_modulate.a == 0.0 and farm.find_child("sign_orchard", true, false).visible, "Pomar trancado: árvore com cadeado")
 	var gh_sign: Sprite2D = farm.find_child("sign_greenhouse", true, false)
 	check(gh_sign != null and farm.find_child("sign_plot_4", true, false) != null, "Placas de compra existem (estufa e canteiro)")
 	_shot("farm_expansion_start")
@@ -71,7 +73,7 @@ func _run() -> void:
 	check(state.call("buy_upgrade", "greenhouse") == "", "Comprar estufa abre a expansão pela ação real")
 	check(dog.get_meta("last_reaction", "") == &"build", "Tiro comemora a construção")
 	check(greenhouse.self_modulate.a == 1.0, "Compra revela estufa imediatamente")
-	check(orchard.self_modulate.a == 0.0, "Comprar estufa não libera o pomar")
+	check(not state.call("has_upgrade", "orchard"), "Comprar estufa não libera o pomar")
 	# Um save com compras antigas também revela as novas construções/áreas.
 	state.call("dev_unlock_everything")
 	state.get("animals")["chicken_white"] = 1

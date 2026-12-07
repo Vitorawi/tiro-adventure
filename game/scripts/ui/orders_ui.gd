@@ -148,27 +148,53 @@ static func _cart_card(parent: Control, id: String, selected: bool, rect: Rect2,
 		seal_w = 78.0
 		var seal := ShopV2.pill(face, Rect2(w - seal_w - 8.0, 8, seal_w, 24), "gold", "Especial", 12, "SpecialSeal")
 		(seal.get_node("Text") as Label).name = "SpecialText"
-	_pin(face, Vector2(18, 15), GameState.order_error(id) == "", bool(view.special))
-	ShopV2.label(face, str(view.name), Rect2(30, 8, w - 40.0 - seal_w, 26), 14, "OrderName", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 13)
+	_pin(face, Vector2(18, 19), GameState.order_error(id) == "", bool(view.special))
+	ShopV2.label(face, str(view.name), Rect2(30, 6, w - 40.0 - seal_w, 26), 14, "OrderName", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 13)
 	var at := 10.0
 	for index in view.lines.size():
 		var line: Dictionary = view.lines[index]
-		var holder := ShopV2.plain(face, "CartLine_%d" % index, Rect2(at, 44, 56, 40))
+		var holder := ShopV2.plain(face, "CartLine_%d" % index, Rect2(at, 38, 56, 40))
 		CookV2.item(holder, str(line.icon), Vector2(17, 20), 32.0, "Picture")
 		if str(line.with_icon) != "" and str(line.with_icon) != str(line.icon):
 			CookV2.item(holder, str(line.with_icon), Vector2(30, 31), 18.0, "WithIcon")
 		ShopV2.label(holder, "×%d" % int(line.count), Rect2(36, 10, 22, 20), 13, "Amount", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
 		at += 58.0
-	var reward := ShopV2.pill(face, Rect2(maxf(at, 124.0), 50, 62, 28), "gold", "", 14, "Reward")
+	var reward := ShopV2.pill(face, Rect2(maxf(at, 124.0), 44, 62, 28), "gold", "", 14, "Reward")
 	(reward.get_node("Text") as Label).queue_free()
 	ShopV2.coin(reward, Vector2(14, 14), 18.0)
 	CookV2.txt(reward, str(int(view.coins_now)), Rect2(25, 0, 33, 28), 14, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, ShopV2.NONE, 0, "RewardValue")
 	var reason := GameState.order_error(id)
 	var tone := "have" if reason == "" else ("neutral" if reason == "Já entregue" else "missing")
-	var text := "Pronto" if reason == "" else ("Entregue" if reason == "Já entregue" else "Preparar")
-	var status := ShopV2.pill(face, Rect2(w - STATUS_W - 8.0, 49, STATUS_W, 30), tone, text, 13, "Status")
+	var status_rect := Rect2(w - STATUS_W - 8.0, 43, STATUS_W, 30)
+	if reason != "" and reason != "Já entregue":
+		_go_button(face, status_rect, _cart_target(view))
+		return button
+	var text := "Pronto" if reason == "" else "Entregue"
+	var status := ShopV2.pill(face, status_rect, tone, text, 13, "Status")
 	(status.get_node("Text") as Label).name = "StatusLabel"
 	return button
+
+
+## Botão "Ir" (o laranja das Missões) no lugar do estado: fecha a tela e leva até onde se faz o que falta.
+static func _go_button(face: Control, rect: Rect2, target: Dictionary) -> void:
+	var go := MissionUi.button("go", "Ir", func() -> void:
+		Events.sheet_close_requested.emit()
+		FramePanel.close_current()
+		Places.go(target), rect.size.x, 16)
+	go.name = "OrderGo"
+	go.custom_minimum_size = Vector2(rect.size.x, MissionUi.BUTTON.y)
+	face.add_child(go)
+	go.position = Vector2(rect.position.x, rect.get_center().y - MissionUi.BUTTON.y / 2.0)
+	go.size = Vector2(rect.size.x + 1.0, MissionUi.BUTTON.y)
+	go.size = Vector2(rect.size.x, MissionUi.BUTTON.y)  # força o "resized": a moldura laranja acompanha o tamanho
+
+
+## Pedido da carroça: os pratos se fazem no fogão da Casa.
+static func _cart_target(view: Dictionary) -> Dictionary:
+	for line: Dictionary in view.get("lines", []):
+		if int(line.have) < int(line.count) and str(line.type) == "" and str(line.icon) != "":
+			return TaskHelp.describe("item", str(line.icon), int(line.count)).get("target", {"world": "house", "place": "stove"})
+	return {"world": "house", "place": "stove"}
 
 
 ## Alfinete do bilhete: verde se já dá para entregar, dourado no pedido especial, vermelho nos demais (com brilho e sombrinha).
@@ -571,6 +597,16 @@ static func _status(face: Control, id: String, rect: Rect2, refresh: Callable) -
 	if rank == 2:
 		_cooldown(face, id, rect, refresh)
 		return
+	if rank != 0:
+		var data: Dictionary = Database.progression.orders[id]
+		var target: Dictionary = {}
+		for item: String in data.inputs:
+			if GameState.inventory.count(item) < int(data.inputs[item]):
+				target = TaskHelp.describe("item", item, int(data.inputs[item])).get("target", {})
+				break
+		if not target.is_empty():
+			_go_button(face, rect, target)
+			return
 	var holder := ShopV2.pill(face, rect, "have" if rank == 0 else "missing", "Pronto" if rank == 0 else "Preparar", 13, "Status")
 	(holder.get_node("Text") as Label).name = "StatusLabel"
 

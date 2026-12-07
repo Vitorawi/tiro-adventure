@@ -17,7 +17,7 @@ const IN_B := 18.0
 const PAD := 6.0               # folga entre o creme e os cartões
 const GUTTER := 12.0           # coluna da barra de rolagem
 const GAP := 8.0
-const CARD_H := 86.0
+const CARD_H := 96.0
 const COLS := 3
 const SLOT_PX := 42.0          # espaço do ícone no cartão
 const BOARD_INSET := 16.0      # a tábua alinha com a madeira visível da moldura
@@ -428,9 +428,9 @@ static func _sell_card(parent: Control, id: String, selected: bool, rect: Rect2,
 	if selected:
 		ShopV2.plain(face, "Selected", Rect2(Vector2.ZERO, rect.size))
 	var w := rect.size.x
-	ShopV2.item_icon(face, id, Vector2(w / 2.0, 18.0), 36.0)
-	ShopV2.label(face, Database.item_name(id), Rect2(ShopV2.CARD_IN - 2.0, 34, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
-	_price_row(face, str(unit), "Tem %d" % GameState.inventory.count(id), w, 64.0, "Price", "Have", "×%d" % GameState.inventory.count(id), long_notes)
+	ShopV2.item_icon(face, id, Vector2(w / 2.0, 26.0), 32.0)
+	ShopV2.label(face, Database.item_name(id), Rect2(ShopV2.CARD_IN - 2.0, 44, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
+	_price_row(face, str(unit), "Tem %d" % GameState.inventory.count(id), w, 74.0, "Price", "Have", "×%d" % GameState.inventory.count(id), long_notes)
 	return button
 
 
@@ -618,23 +618,23 @@ static func _buy_card(parent: Control, id: String, selected: bool, rect: Rect2, 
 	var first_n := int(data.items[first_item]) if first_item != "" else 1
 	if first_n > 1 and locked == "":
 		shown_name = "×%d %s" % [first_n, shown_name]
-	_pack_icon(face, data, Vector2(w / 2.0, 18.0), 36.0, locked != "")
-	ShopV2.label(face, shown_name, Rect2(ShopV2.CARD_IN - 2.0, 34, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK if locked == "" else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
+	_pack_icon(face, data, Vector2(w / 2.0, 26.0), 32.0, locked != "")
+	ShopV2.label(face, shown_name, Rect2(ShopV2.CARD_IN - 2.0, 44, w - (ShopV2.CARD_IN - 2.0) * 2.0, 28), 13, "Caption", CookV2.INK if locked == "" else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2, 12)
 	if rotating:
 		var seal := ShopV2.pill(face, Rect2(6, 6, 42, 18), "gold", "Hoje", 12, "TodaySealPill")
 		(seal.get_node("Text") as Label).name = "TodaySeal"
 	if locked != "":
 		var reason_text := _short(locked)
 		var rw := minf(CookPanel.text_width(reason_text, 12) + 2.0, w - 2.0 * ShopV2.CARD_IN - 14.0)
-		ShopV2.lock_icon(face, Vector2(w / 2.0 - rw / 2.0 - 8.0, 72.0), 13.0)
-		var reason := ShopV2.label(face, reason_text, Rect2(w / 2.0 - rw / 2.0 + 1.0, 64.0, rw, 16.0), 12, "LockText", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
+		ShopV2.lock_icon(face, Vector2(w / 2.0 - rw / 2.0 - 8.0, 82.0), 13.0)
+		var reason := ShopV2.label(face, reason_text, Rect2(w / 2.0 - rw / 2.0 + 1.0, 74.0, rw, 16.0), 12, "LockText", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
 		reason.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # o motivo inteiro aparece ao tocar
 		reason.clip_text = true
 		reason.size = Vector2(rw, 16.0)
 		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return button
 	var left := GameState.shop_daily_left(id)
-	_price_row(face, str(int(data.price)), "%d hoje" % left if left >= 0 else "", w, 64.0, "Price", "DailyLeft", "%d/dia" % left if left >= 0 else "", long_notes)
+	_price_row(face, str(int(data.price)), "%d hoje" % left if left >= 0 else "", w, 74.0, "Price", "DailyLeft", "%d/dia" % left if left >= 0 else "", long_notes)
 	return button
 
 

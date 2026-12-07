@@ -75,10 +75,6 @@
     },
     {
       "id": "layer_5",
-      "polygon": [[1576, 1288], [1584, 1288], [1584, 1280], [1600, 1280], [1600, 1288], [1616, 1288], [1616, 1280], [1632, 1280], [1632, 1304], [1592, 1304], [1592, 1296], [1576, 1296]]
-    },
-    {
-      "id": "layer_6",
       "polygon": [[1784, 704], [1800, 704], [1800, 712], [1816, 712], [1816, 720], [1832, 720], [1832, 728], [1840, 728], [1840, 720], [1848, 720], [1848, 712], [1864, 712], [1864, 720], [1880, 720], [1880, 736], [1888, 736], [1888, 752], [1784, 752]]
     },
     {
@@ -579,7 +575,10 @@
       "sprite": "res://assets/sprites/areas/farm/figma_corte_tree_1.png",
       "pos": [1461, 796],
       "footprint": [[1463, 782], [1481, 792], [1463, 801], [1446, 792]],
-      "sort_shift": 2
+      "sort_shift": 2,
+      "hidden_by": [
+        "orchard"
+      ]
     },
     {
       "id": "cut_tree_2",
@@ -650,34 +649,32 @@
       "action": "place:orchard",
       "upgrade": "orchard",
       "buy_sign": true,
-      "sprite": "res://assets/sprites/areas/farm/orchard.png",
-      "scale": 2.4,
-      "footprint": [[1519, 1247], [1522, 1238], [1708, 1238], [1711, 1265], [1681, 1286], [1621, 1307], [1561, 1292], [1531, 1274]],
-      "pos": [1616, 1310],
-      "approach": [1604, 1228]
+      "sprite": "res://assets/sprites/areas/farm/figma_pomar.png",
+      "pos": [1463, 830],
+      "approach": [1460, 812],
+      "footprint": [[1463, 785], [1476, 792], [1463, 799], [1450, 792]],
+      "sort_shift": 36
+    },
+    {
+      "id": "sign_orchard",
+      "action": "buy_sign",
+      "sign_upgrade": "orchard",
+      "sign_always": true,
+      "sprite": "res://assets/sprites/areas/farm/figma_cadeado.png",
+      "pos": [1493, 814],
+      "footprint": [[1493, 805], [1501, 810], [1493, 815], [1485, 810]]
     },
     {
       "id": "week_cart",
       "action": "place:week_cart",
-      "sprite": "res://assets/sprites/areas/village/stall.png",
-      "pos": [1866, 1115],
-      "scale": 0.9,
-      "approach": [1836, 1076],
-      "footprint": [[1866, 1089], [1900, 1105], [1866, 1121], [1832, 1105]],
+      "sprite": "res://assets/sprites/areas/farm/figma_feirante.png",
+      "pos": [1848, 1086],
+      "approach": [1852, 1108],
+      "footprint": [[1848, 1050], [1898, 1072], [1848, 1094], [1798, 1072]],
       "requirements": {
         "story_day": 4
-      }
-    },
-    {
-      "id": "week_cart_merchant",
-      "action": "place:week_cart",
-      "sprite": "res://assets/sprites/characters/npc_merchant/portrait.png",
-      "pos": [1904, 1108],
-      "scale": 0.62,
-      "footprint": [[1904, 1094], [1918, 1103], [1904, 1112], [1890, 1103]],
-      "requirements": {
-        "story_day": 4
-      }
+      },
+      "sort_shift": 12
     },
     {
       "id": "week_yard",
@@ -870,18 +867,6 @@
         "growth": "teething"
       },
       "action": "week:later"
-    },
-    {
-      "id": "orchard",
-      "polygon": [[1519, 1247], [1522, 1238], [1708, 1238], [1711, 1265], [1681, 1286], [1621, 1307], [1561, 1292], [1531, 1274]],
-      "gate": [[1561, 1292], [1621, 1307]],
-      "requirements": {
-        "story_day": 7
-      },
-      "action": "week:orchard",
-      "plaque": [1616, 1280],
-      "plaque_from": 6,
-      "text": "Em breve"
     },
     {
       "id": "chicken_coop",

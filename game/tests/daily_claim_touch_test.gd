@@ -89,12 +89,11 @@ func _run() -> void:
 				await frames()
 			var button := claim_button("cook")
 			var incomplete := claim_button("harvest")
-			check(button != null and incomplete != null, "ambos estados têm Pegar")
-			if button == null or incomplete == null: continue
+			check(button != null and incomplete == null, "só a diária completa tem Pegar")
+			if button == null: continue
 			var reference: Button = load("res://scripts/ui/mission_ui.gd").call("button", "go", "Pegar", func() -> void: pass)
 			check(button.get_node("Frame").texture == reference.get_node("Frame").texture, "arte padrão amarela")
 			check(not button.disabled and button.get_node("Frame").modulate == Color.WHITE, "completo amarelo ativo")
-			check(incomplete.disabled and incomplete.get_node("Frame").modulate == Color(0.48, 0.48, 0.48, 0.65), "incompleto cinza desabilitado")
 			reference.free()
 			var row := tasks.find_child("Routine_daily_cook", true, false) as Control
 			var scroll := tasks.find_child("Scroll", true, false) as Control
@@ -117,8 +116,7 @@ func _run() -> void:
 			await touch(point, false)
 			check(int(state.get("coins")) == coins + 8, "toque duplo não duplica")
 			check(tasks.find_child("Routine_daily_cook", true, false) == null, "rebuild remove resgatada")
-			var disabled := claim_button("harvest")
-			var disabled_point := disabled.get_global_rect().get_center()
+			var disabled_point := (tasks.find_child("Routine_daily_harvest", true, false) as Control).get_global_rect().get_center()
 			await touch(disabled_point, true)
 			await touch(disabled_point, false)
 			check(not state.call("routine_claimed", "daily", "harvest"), "incompleta não paga")

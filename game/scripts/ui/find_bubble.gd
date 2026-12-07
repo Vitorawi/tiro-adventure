@@ -131,7 +131,7 @@ static func _chips(result: Dictionary, item: String, piece: Dictionary) -> Array
 	if unlock != "":
 		list.append(StepCardUi.wood_chip(null, unlock, "have", Callable(), "FindUnlock"))
 	if not piece.is_empty():
-		list.append(StepCardUi.wood_chip(Database.item_icon("map_piece_1"), "Receita %d/3" % int(piece.get("count", 0)), "", Callable(), "FindRecipePiece"))
+		list.append(StepCardUi.wood_chip(Database.item_icon("map_piece_1"), "Receita %d/%d" % [int(piece.get("count", 0)), int(piece.get("total", 3))], "", Callable(), "FindRecipePiece"))
 	return list
 
 

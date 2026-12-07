@@ -88,7 +88,8 @@ func _stability(tag: String, groups: Array[String]) -> void:
 	_same(before, "%s volta %s" % [tag, first_group])
 
 
-## Imprime os retângulos e confere simetria, bandeja centralizada na borda de cima, alinhamento dos cartões, botões 104×44 e a barra de abas.
+## Imprime os retângulos e confere: moldura simétrica, abas centradas e com toque >= 44, lista dentro do creme e acima da
+## barra de abas, cartões alinhados, botões com 44 px de altura e nenhum texto cortado ou menor que 12 px.
 func _report(tag: String, width: int) -> void:
 	var tasks := main.find_child("TasksScreen", true, false) as Control
 	var holder := tasks.get_node("MissionFrame") as Control
@@ -98,47 +99,44 @@ func _report(tag: String, width: int) -> void:
 	var scroll := _g("Scroll")
 	var tray := _g("GroupTabs")
 	var bar_top := INF
-	for node_name: String in ["TabBarArt", "TabBar"]:
-		var bar := main.find_child(node_name, true, false) as Control
-		if bar:
-			bar_top = minf(bar_top, bar.get_global_rect().position.y)
-			print("  ", node_name, " ", _fmt(bar.get_global_rect()))
+	var art := main.find_child("TabBarArt", true, false) as Control
+	if art:
+		bar_top = art.get_global_rect().position.y
 	print("  moldura ", _fmt(frame))
-	print("  bandeja ", _fmt(tray))
+	print("  abas    ", _fmt(tray))
 	print("  scroll  ", _fmt(scroll))
 	var screen := float(width)
 	_check(absf(frame.position.x - (screen - frame.end.x)) <= 1.0, "moldura assimétrica: esquerda %.1f direita %.1f" % [frame.position.x, screen - frame.end.x])
-	_check(absf(frame.position.x - 8.0) <= 1.0, "margem da moldura != 8")
-	_check(frame.end.y <= bar_top + 0.5 and scroll.end.y <= bar_top + 0.5, "moldura/scroll passam do topo da barra de abas")
-	_check(absf(tray.get_center().x - frame.get_center().x) <= 1.0 and absf(tray.get_center().y - frame.position.y) <= 1.0, "bandeja fora do centro da borda de cima")
-	# Bandeja cheia = 86% da moldura; com menos grupos ela encolhe e cada aba mantém um terço da cheia.
-	var tab_count := tasks.find_children("NotebookTab_*", "Button", true, false).size()
-	var full := roundf(frame.size.x * 0.86)
-	var want := 12.0 + tab_count * (full - 20.0) / 3.0 + (tab_count - 1) * 4.0
-	_check(absf(tray.size.x - want) <= 2.0, "bandeja com %d abas: %.1f != %.1f" % [tab_count, tray.size.x, want])
-	_check(scroll.position.x >= frame.position.x + 30.0 and screen - scroll.end.x >= 8.0 + 30.0, "lista fora do interior da moldura")
+	_check(scroll.end.y <= bar_top + 0.5, "lista passa do topo da barra de abas")
+	_check(absf(tray.get_center().x - screen / 2.0) <= 1.5, "abas fora do centro")
+	_check(scroll.position.x >= 16.0 and screen - scroll.end.x >= 16.0, "lista fora do creme")
+	_check(scroll.position.y >= tray.end.y, "lista sobre as abas")
 	for tab: Node in tasks.find_children("NotebookTab_*", "Button", true, false):
-		var rect := _r(tab)
-		print("  aba ", tab.name, " ", _fmt(rect), " selo ", tab.find_child("NewBadge", true, false) != null)
-		_check(rect.size.y >= 44.0 and rect.position.x >= tray.position.x and rect.end.x <= tray.end.x, "aba %s fora da bandeja ou menor que 44 px" % tab.name)
-	var cards: Array[Rect2] = []
-	for node: Node in tasks.find_children("ChapterStrip", "Control", true, false) + tasks.find_children("StoryHero", "Control", true, false) + tasks.find_children("StoryActions", "Control", true, false) + tasks.find_children("StoryGoal_*", "Control", true, false):
-		cards.append(_r(node))
-		print("  cartão ", node.name, " ", _fmt(cards.back()))
-	for rect: Rect2 in cards:
-		_check(absf(rect.position.x - cards[0].position.x) <= 0.5 and absf(rect.size.x - cards[0].size.x) <= 0.5, "cartões com x/largura diferentes")
-		_check(rect.position.x >= scroll.position.x - 0.5 and rect.end.x <= scroll.end.x + 0.5, "cartão fora do scroll")
-	var ends: Array[float] = []
-	var story := tasks.find_child("StoryCard", true, false)
-	for node: Node in (story.find_children("*", "Button", true, false) if story else []):
-		var button_name := String(node.name)
-		if button_name.begins_with("QuestGo_") or button_name.begins_with("GoalGo_") or button_name.begins_with("ClaimQuest_") or button_name.begins_with("QuestSpace_"):
+		_check(_r(tab).size.y >= 44.0, "aba %s com toque menor que 44 px" % tab.name)
+	for pattern: String in ["ChapterStrip", "StoryGoal_*", "LineCard_*", "Routine_*_*"]:
+		for node: Node in tasks.find_children(pattern, "Control", true, false):
+			if not (node as Control).is_visible_in_tree() or String(node.name).begins_with("Routines_"):
+				continue
 			var rect := _r(node)
-			print("  botão ", button_name, " ", _fmt(rect))
-			_check(absf(rect.size.x - 104.0) <= 0.5 and absf(rect.size.y - 44.0) <= 0.5, "botão %s != 104×44" % button_name)
-			ends.append(rect.end.x)
-	for end_x: float in ends:
-		_check(absf(end_x - ends[0]) <= 0.5, "botões com borda direita diferente")
+			_check(absf(rect.position.x - scroll.position.x) <= 0.5 and absf(rect.end.x - scroll.end.x) <= 0.5, "cartão %s fora da largura da lista: %s" % [node.name, _fmt(rect)])
+	for node: Node in tasks.find_children("*", "Button", true, false):
+		var button_name := String(node.name)
+		if not (node as Control).is_visible_in_tree():
+			continue
+		if button_name.begins_with("QuestGo_") or button_name.begins_with("GoalGo_") or button_name.begins_with("ClaimQuest_") or button_name.begins_with("ClaimRoutine_"):
+			var rect := _r(node)
+			_check(rect.size.y >= 43.5, "botão %s menor que 44" % button_name)
+			var card := (node as Node).get_parent()
+			while card and not (card is PanelContainer and card.has_node("Art")):
+				card = card.get_parent()
+			if card:
+				_check(_r(card).grow(0.5).encloses(rect), "botão %s sai do cartão %s" % [button_name, card.name])
+	for node: Node in tasks.get_node("Margin").find_children("*", "Label", true, false):
+		var label := node as Label
+		if not label.is_visible_in_tree() or label.text == "" or not scroll.intersects(label.get_global_rect()):
+			continue
+		_check(label.get_theme_font_size("font_size") >= 12, "texto menor que 12 px: '%s'" % label.text.left(30))
+		_check(not bool(load("res://scripts/ui/mission_ui.gd").call("is_cut", label)), "texto cortado: '%s'" % label.text.left(40))
 
 
 ## Abre a "História completa" pelo link, num capítulo do meio (passados, atual e futuros), e confere o livro.

@@ -514,35 +514,50 @@ def main() -> None:
                 if os.path.exists(os.path.join(ART, g)):
                     os.remove(os.path.join(ART, g))
 
-    # Pomar provisório no lote da estufa. A estufa retorna ao lote após Dentinhos.
-    gh = info["estufa"]
-    gfp = bases["estufa"]
-    gx, gy = zip(*gfp)
-    orchard_pos = [gh["pos"][0], gh["pos"][1] - 8]
-    objects.append({"id": "orchard", "action": "place:orchard", "upgrade": "orchard",
-                    "buy_sign": True, "sprite": RES + "orchard.png", "scale": 2.4, "footprint": gfp,
-                    "pos": orchard_pos, "approach": [round(sum(gx) / len(gx)), max(gy) + 14]})
-    front = sorted(gfp, key=lambda point: point[1])[-2:]
-    future.append({"id": "orchard", "polygon": gfp, "gate": front,
-                   "requirements": {"story_day": 7}, "action": "week:orchard",
-                   "plaque": [orchard_pos[0], orchard_pos[1] - 30], "plaque_from": 6, "text": "Em breve"})
+    # Pomar: a árvore pintada do meio da ilha (tree_1). Antes da compra fica a árvore de sempre com uma plaquinha de
+    # cadeado à frente (toque explica o que falta); liberada, a árvore vira a macieira cheia de maçãs
+    # (Scenario, tools/art/sitio_vovo/feirante/fonte/macieira1.png), um pouco maior que a pintada para cobri-la inteira.
+    FEI = os.path.join(ROOT, "tools", "art", "sitio_vovo", "feirante", "fonte")
+    tb = P(*TREE_BASES_PX["tree_1"])
+    for c in cuts:
+        if c["id"] == "cut_tree_1":
+            c["hidden_by"] = ["orchard"]
+    src = Image.open(os.path.join(FEI, "macieira1.png")).convert("RGBA")
+    f = 0.185  # copa de 691 px -> ~128 px na sala (a pintada tem ~117): cobre a árvore pintada inteira
+    anchor = (512, 868)  # pé do tronco no desenho
+    ow, oh = round(src.width * f), round(src.height * f)
+    src.resize((ow, oh), Image.LANCZOS).save(os.path.join(ART, "figma_pomar.png"), optimize=True)
+    ox, oy = tb[0] - anchor[0] * f, tb[1] - anchor[1] * f + 10  # um pouco abaixo do pé pintado (pedido do Vitor)
+    objects.append({"id": "orchard", "action": "place:orchard", "upgrade": "orchard", "buy_sign": True,
+                    "sprite": RES + "figma_pomar.png", "pos": [round(ox + ow / 2), round(oy + oh)],
+                    "approach": [tb[0], tb[1] + 22], "footprint": diamond(tb[0], tb[1], 13, 7)})
+    objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
+    lock = Image.open(os.path.join(FEI, "placa2.png")).convert("RGBA")
+    lock = lock.crop(lock.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox())
+    lw = 36
+    lock.resize((lw, round(lock.height * lw / lock.width)), Image.LANCZOS).save(os.path.join(ART, "figma_cadeado.png"), optimize=True)
+    lp = [tb[0] + 30, tb[1] + 22]
+    objects.append({"id": "sign_orchard", "action": "buy_sign", "sign_upgrade": "orchard", "sign_always": True,
+                    "sprite": RES + "figma_cadeado.png", "pos": lp, "footprint": diamond(lp[0], lp[1] - 4, 8, 5)})
     front = sorted(bases["galinheiro"], key=lambda point: point[1])[-2:]
     future.append({"id": "chicken_coop", "polygon": bases["galinheiro"], "gate": front,
                    "requirements": {"story_day": 4}, "action": "week:coop",
                    "plaque": [info["galinheiro"]["pos"][0], max(p[1] for p in front) - 30], "plaque_from": 3, "text": "Em breve"})
 
     # carroça do Feirante: na estrada, junto à saída da ilha (depois da ponte)
-    cart = P(1160, 690)
-    objects.append({"id": "week_cart", "action": "place:week_cart",
-                    "sprite": "res://assets/sprites/areas/village/stall.png",
-                    "pos": cart, "scale": 0.9, "approach": [cart[0] - 26, cart[1] - 40],
-                    "footprint": diamond(cart[0], cart[1] - 10, 34, 16),
-                    "requirements": {"story_day": 4}})
-    objects.append({"id": "week_cart_merchant", "action": "place:week_cart",
-                    "sprite": "res://assets/sprites/characters/npc_merchant/portrait.png",
-                    "pos": [cart[0] + 38, cart[1] - 7], "scale": 0.62,
-                    "footprint": diamond(cart[0] + 38, cart[1] - 12, 14, 9),
-                    "requirements": {"story_day": 4}})
+    # Barraca ilustrada (Scenario, tools/art/sitio_vovo/feirante/fonte/barraca1.png, sem gramado: fica direto no chão
+    # pintado). Ponto no capim limpo à esquerda da pedra da beira (a pedra fica fora do desenho).
+    cart = P(1146, 668)
+    src = Image.open(os.path.join(ROOT, "tools", "art", "sitio_vovo", "feirante", "fonte", "barraca1.png")).convert("RGBA")
+    src = src.crop(src.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox())
+    cw = 140
+    ch = round(src.height * cw / src.width)
+    src.resize((cw, ch), Image.LANCZOS).save(os.path.join(ART, "figma_feirante.png"), optimize=True)
+    foot = diamond(cart[0], cart[1] - 14, 50, 22)
+    objects.append({"id": "week_cart", "action": "place:week_cart", "sprite": RES + "figma_feirante.png",
+                    "pos": cart, "approach": [cart[0] + 6, cart[1] + 16],
+                    "footprint": foot, "requirements": {"story_day": 4}})
+    objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
     # Lugares do Tiro: a casinha com as bolinhas (Quintal) e o palco de truques (Aula e Show), cada um num lote vazio.
     play = {}
     for nm, spec in PLAY_PIECES.items():
