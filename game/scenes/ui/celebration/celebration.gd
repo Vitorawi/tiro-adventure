@@ -131,7 +131,7 @@ func show_day_complete(live: Dictionary) -> void:
 			row.add_child(StepCardUi.wood("+", 26))
 	row.add_child(StepCardUi.wood("=", 26))
 	var paw := UiKit.icon(UiKit.ui_icon("find_paw"), 40)
-	paw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	paw.texture_filter = UiKit.filter_for(paw.texture)
 	row.add_child(paw)
 	card.add(row)
 	card.add(PawCard.build("PawCard", true, true, false))

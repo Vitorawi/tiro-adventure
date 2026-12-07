@@ -91,7 +91,7 @@ static func depot_card(id: String, fallback: Texture2D, caption: String, used: i
 		inset.size = Vector2(44, 44)
 		result.add_child(inset)
 		picture.texture = fallback
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(picture.texture)
 		picture.position = Vector2(12, 11)
 		picture.size = Vector2(38, 40)
 	result.add_child(picture)
@@ -179,7 +179,7 @@ static func item_tile(caption: String, texture: Texture2D, quantity: int, fresh:
 	picture.texture = texture
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.filter_for(picture.texture)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	result.add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)

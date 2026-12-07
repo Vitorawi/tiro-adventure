@@ -225,7 +225,7 @@ func _hero(fish_id: String) -> Control:
 	var texture := Database.item_icon(fish_id)
 	var picture := UiKit.icon(texture, 96)
 	picture.name = "FishHero"
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.filter_for(picture.texture)
 	return picture
 
 

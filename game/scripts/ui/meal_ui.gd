@@ -537,7 +537,7 @@ static func _slot_card(period: String, asking: String) -> Control:
 	var texture := _dish_texture(item) if item != "" else Database.item_icon("dog_food")
 	var plate := UiKit.icon(texture, 30)
 	plate.name = "SlotDish"
-	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	plate.texture_filter = UiKit.filter_for(plate.texture)
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if item == "":
 		plate.modulate.a = 0.9 if tone == "open" else 0.4
@@ -608,7 +608,7 @@ static func _action_area(parent: Control, info: Dictionary, asking: String) -> v
 		var line := UiKit.hbox(8)
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		var paw := UiKit.icon(UiKit.ui_icon("find_paw"), 30)
-		paw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		paw.texture_filter = UiKit.filter_for(paw.texture)
 		line.add_child(paw)
 		var text := StepCardUi.wood("Dia da chegada! +1 patinha" if bool(info.arrival) else "Dia completo! +1 patinha", 17, Palette.GO_INK)
 		text.name = "DayDoneText"
@@ -682,7 +682,7 @@ static func equation_row(info: Dictionary, label: String = "", node_name: String
 	row.add_child(StepCardUi.wood("=", 20))
 	var paw := UiKit.icon(UiKit.ui_icon("find_paw"), int(disc_px) + 2)
 	paw.name = "EquationPaw"
-	paw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	paw.texture_filter = UiKit.filter_for(paw.texture)
 	paw.modulate = Color.WHITE if bool(info.get("paw", false)) else Color(1, 1, 1, 0.55)
 	row.add_child(paw)
 	return row
@@ -697,7 +697,7 @@ static func _stored_card(parent: Control, stored: Dictionary) -> void:
 	bowl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(bowl)
 	var dish := UiKit.icon(_dish_texture(str(stored.item)), 36)
-	dish.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dish.texture_filter = UiKit.filter_for(dish.texture)
 	dish.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(dish)
 	var text := UiKit.vbox(0)
@@ -764,7 +764,7 @@ static func store_choice(item_id: String, give_now: Callable) -> void:
 		box.add_theme_constant_override("separation", 8)
 		var plate := UiKit.icon(Database.item_icon(item_id), 64)
 		plate.name = "StoreItem"
-		plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		plate.texture_filter = UiKit.filter_for(plate.texture)
 		plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(plate)
 		var store := ProjectUi.green("Guardar para " + phrase, func() -> void:

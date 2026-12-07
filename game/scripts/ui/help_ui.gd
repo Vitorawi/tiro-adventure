@@ -441,7 +441,7 @@ static func _tile(texture: Texture2D, food_id: String) -> Control:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	if source.get_width() <= 32:
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		icon.custom_minimum_size = Vector2(32, 32)
 	else:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -607,7 +607,7 @@ static func _plate(texture: Texture2D, food_id: String, plate_px: float, big_px:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var px := big_px
 	if source.get_width() <= 32:
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		px = 32.0 if plate_px < 60.0 else big_px  # 32 -> 32 (linha) ou 32 -> 64 (cartão): escala inteira
 	else:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

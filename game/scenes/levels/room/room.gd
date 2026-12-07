@@ -15,6 +15,8 @@ extends Control
 ## Mundo dono da sala (data/worlds.json), usado para abrir os lugares ("place:<id>"). Vazio = room_id.
 @export var world_id := ""
 
+## Onde fica a base da planta, abaixo do meio do canteiro (px da sala).
+const CROP_BASE := 20.0
 const MAX_ZOOM := 2.0
 const ZOOM_STEP := 1.25
 ## Duplo toque em área vazia: aproxima até este zoom (ou volta ao enquadramento se já está perto).
@@ -906,6 +908,9 @@ func _update_plot(sprite: Sprite2D) -> void:
 			texture = Database.crop_texture(GameState.plot(index)["crop"])
 	if crop.texture != texture:
 		crop.texture = texture
+		if texture:
+			# Base da planta presa na terra do canteiro: cresce para cima, não vaza pelas bordas.
+			crop.offset = Vector2(0, -texture.get_height() / 2.0 + CROP_BASE)
 		if texture and GameState.plot_status(index) == "ready":
 			_pop(crop)
 	# A textura adulta também aparece no meio do crescimento: detectar a mudança de estado.

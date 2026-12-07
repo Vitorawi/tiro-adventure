@@ -118,7 +118,7 @@
     "yield": {
       "zucchini": 3
     },
-    "sprite": "res://assets/sprites/areas/farm/crop_carrot.png",
+    "sprite": "res://assets/sprites/areas/farm/crop_zucchini.png",
     "skill_xp": 16,
     "requirements": {
       "stats": {
@@ -132,7 +132,7 @@
     "yield": {
       "watermelon": 3
     },
-    "sprite": "res://assets/sprites/areas/farm/crop_pumpkin.png",
+    "sprite": "res://assets/sprites/areas/farm/crop_watermelon.png",
     "skill_xp": 24,
     "requirements": {
       "stats": {

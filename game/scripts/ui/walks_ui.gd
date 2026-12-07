@@ -613,7 +613,7 @@ static func _find_cell(entry: Dictionary) -> Control:
 		StepCardUi.stretch(ring)
 		var star := UiKit.icon(UiKit.ui_icon("rare_star"), 14)
 		star.name = "RareStar"
-		star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		star.texture_filter = UiKit.filter_for(star.texture)
 		visual.add_child(star)
 		SellUi.place(star, 0.0, -3.0, 0.0, 11.0, 0.0, -3.0, 0.0, 11.0)
 	if have:

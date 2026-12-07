@@ -192,6 +192,7 @@ func _run() -> void:
 	state.set("coins", 100)
 	await create_timer(0.3).timeout
 	await _open_sheet("Estufa", progression_ui.call("purchase", "greenhouse"), "e_regiao_estufa_sem_moedas")
+	await _open_sheet("Caminha do Tiro", progression_ui.call("purchase", "dog_bed"), "e2_caminha")
 
 	# O toque real no balão do próximo canteiro e na região abre as mesmas folhas.
 	state.set("coins", 500)

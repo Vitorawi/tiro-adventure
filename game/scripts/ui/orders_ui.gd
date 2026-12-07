@@ -333,7 +333,7 @@ static func _face(npc_id: String, px: float) -> TextureRect:
 	face.texture = ProgressionUi.npc_portrait(npc_id)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.texture_filter = UiKit.filter_for(face.texture)
 	face.custom_minimum_size = Vector2(px, px)
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE

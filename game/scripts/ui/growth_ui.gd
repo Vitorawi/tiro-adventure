@@ -778,7 +778,7 @@ static func _group_head(group: Dictionary, done_count: int, is_open: bool, on_to
 	line.offset_left = 2
 	line.offset_right = -2
 	var icon := UiKit.icon(UiKit.ui_icon(str(group.icon)), 32)
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = UiKit.filter_for(icon.texture)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(icon)
 	var title := StepCardUi.wood(str(group.name), 19)

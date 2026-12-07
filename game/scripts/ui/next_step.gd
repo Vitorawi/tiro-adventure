@@ -125,12 +125,14 @@ func _refresh_inner() -> void:
 		return
 	var goal: Dictionary = _guide.goal
 	_portrait = ProgressionUi.npc_portrait(str(_guide.npc))
+	_face.texture_filter = UiKit.filter_for(_portrait)
 	_face.queue_redraw()
 	if state == "blocked_storage":
 		var depot: Dictionary = GameState.quest_reward_shortage(str(_guide.id))
 		_icon.texture = UiKit.ui_icon(str(Database.progression.storage.get(str(depot.get("depot", "")), {}).get("icon", "tab_bag")))
 	else:
 		_icon.texture = ProgressionUi.goal_icon(goal)
+	_icon.texture_filter = UiKit.filter_for(_icon.texture)
 	var value := int(_guide.value)
 	var fmt := "%d/" + str(int(_guide.target))
 	var rose := str(_guide.id) == _shown_id and _shown_value >= 0 and value > _shown_value

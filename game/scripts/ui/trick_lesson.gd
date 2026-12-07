@@ -499,7 +499,7 @@ func _fly_treat() -> void:
 	var treat := TextureRect.new()
 	treat.name = "LessonTreat"
 	treat.texture = _cookie
-	treat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	treat.texture_filter = UiKit.filter_for(treat.texture)
 	treat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	treat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	treat.size = Vector2(40, 40)

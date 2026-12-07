@@ -527,7 +527,7 @@ static func _cell(link: Dictionary, cell_w: float, cell_h: float, name_h: float)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var px := 32.0
 		if icon_texture.get_width() <= 32:
-			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			icon.texture_filter = UiKit.filter_for(icon.texture)
 		else:
 			icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			px = 34.0

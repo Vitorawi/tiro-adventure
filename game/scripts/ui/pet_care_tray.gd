@@ -898,7 +898,7 @@ func _wheel_card(disc: Button, icon: Texture2D = null) -> void:
 	disc.move_child(card, 0)
 	if icon != null:
 		var picture := _wheel_picture(icon, "WheelIcon")
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(icon)
 		picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
 		card.add_child(picture)
 

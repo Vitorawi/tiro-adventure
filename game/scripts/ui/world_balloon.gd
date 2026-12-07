@@ -112,7 +112,7 @@ func _draw_balloon() -> void:
 		if not ready and progress > 0:
 			draw_arc(center, 20, -PI / 2, TAU * clampf(progress, 0, 1) - PI / 2, 48, Palette.SKY, 4, true)
 	if texture and state != "buy":
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_filter = UiKit.filter_for(texture)
 		draw_texture_rect(texture, Rect2(center - Vector2(16, 16), Vector2(32, 32)), false, Color(Palette.CARD, 0.6) if state == "queued" else Color.WHITE)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if state == "buy":

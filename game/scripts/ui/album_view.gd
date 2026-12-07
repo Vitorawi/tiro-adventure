@@ -446,7 +446,7 @@ static func book(section: String, width: float) -> Control:
 			header.name = "AlbumGroupHeader"
 			header.add_theme_constant_override("separation", 5)
 			var mark := UiKit.icon(UiKit.ui_icon(str(entry.icon)), 16)
-			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mark.texture_filter = UiKit.filter_for(mark.texture)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			header.add_child(mark)
 			var header_text := _text(str(entry.name), 13, width - 30.0)

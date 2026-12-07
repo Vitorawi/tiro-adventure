@@ -197,7 +197,7 @@ static func _head(quest: Dictionary) -> Control:
 	picture.texture = ProgressionUi.npc_portrait(str(quest.get("npc", "")))
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.filter_for(picture.texture)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(picture)
 	stretch(picture)
@@ -254,7 +254,7 @@ static func goal_row(id: String, quest: Dictionary, index: int, is_next: bool, c
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var icon := UiKit.icon(ProgressionUi.goal_icon(goal), icon_px)
 	icon.name = "StepGoalIcon_%d" % index
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = UiKit.filter_for(icon.texture)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(icon)
 	var caption := str(goal.get("label", quest.get("name", "")))
@@ -480,7 +480,7 @@ static func portrait_frame(face: TextureRect, px: float, face_name: String = "")
 	old.free()
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.texture_filter = UiKit.filter_for(face.texture)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.custom_minimum_size = Vector2.ZERO
 	if face_name != "":
@@ -603,7 +603,7 @@ static func wood_chip(icon: Texture2D, value: String, tone: String = "", tap: Ca
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if icon != null:
 		var picture := UiKit.icon(icon, 24)
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(picture.texture)
 		row.add_child(picture)
 	var ink := Palette.WOOD_INK
 	if tone == "have":

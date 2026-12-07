@@ -145,7 +145,7 @@ static func heading(options: Dictionary, on_see_all: Callable, on_close: Callabl
 	box.add_child(frame)
 	if not illustrated and options.get("icon") is Texture2D:
 		var icon := UiKit.icon(options.icon as Texture2D, 28)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		icon.position = Vector2(7, 6)
 		icon.size = Vector2(28, 28)
 		box.add_child(icon)
@@ -790,7 +790,7 @@ static func result_box(output: String, qty: int, collection: bool) -> Control:
 		line.name = "Effect_" + need_id
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon := UiKit.icon(Database.need_icon(need_id), 22)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		line.add_child(icon)
 		line.add_child(text("%+d" % amount, 16, Palette.GO_INK if amount > 0 else Palette.ALERT_INK))
 		column.add_child(line)

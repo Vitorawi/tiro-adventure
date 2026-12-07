@@ -200,7 +200,7 @@ static func _icon_from(source: Texture2D) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	if source != null and source.get_width() <= 32:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		icon.size = Vector2(32, 32)
 	else:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

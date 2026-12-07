@@ -797,7 +797,7 @@ func _marks(card: Control, tile: Dictionary, kind: String, width: float, _height
 		star.texture = UiKit.ui_icon("rare_star")
 		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		star.texture_filter = UiKit.filter_for(star.texture)
 		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		star.size = Vector2(22, 22)
 		star.position = Vector2(4, 4)
@@ -820,7 +820,7 @@ func _icon_pic(parent: Control, texture: Texture2D, center: Vector2, box_px: flo
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var native := Vector2(texture.get_width(), texture.get_height())
 	if native.x <= 32.0 and native.y <= 32.0:
-		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.texture_filter = UiKit.filter_for(pic.texture)
 		var factor := maxf(1.0, floorf(box_px / maxf(native.x, native.y)))
 		pic.size = native * factor
 	else:

@@ -2,15 +2,11 @@
   "lais": {
     "name": "Laís",
     "role": "Trouxe o Tiro para você",
-    "portrait": "res://assets/sprites/characters/npc_lais/portrait.png",
+    "portrait": "res://assets/sprites/ui/portraits/lais.png",
     "sprite_dir": "res://assets/sprites/characters/npc_lais/",
     "icon": "tab_house",
     "greeting": "Oi! Vamos cuidar do Tiro juntos?",
-    "portrait_animations": {
-      "request": "res://assets/sprites/characters/npc_lais/quest_request/",
-      "complete": "res://assets/sprites/characters/npc_lais/intro_wave/"
-    },
-    "intro_wave": "res://assets/sprites/characters/npc_lais/intro_wave/"
+    "portrait_animations": {}
   },
   "bloblo": {
     "name": "Vovó Bloblo",
@@ -27,7 +23,7 @@
       "orchard"
     ],
     "role": "A vovó do sítio",
-    "portrait": "res://assets/sprites/characters/npc_bloblo/portrait.png",
+    "portrait": "res://assets/sprites/ui/portraits/bloblo.png",
     "sprite_dir": "res://assets/sprites/characters/npc_bloblo/",
     "icon": "tab_farm",
     "greeting": "Vamos cuidar da horta juntos?",
@@ -81,7 +77,7 @@
       "stall"
     ],
     "role": "Comércio e encomendas",
-    "portrait": "res://assets/sprites/characters/npc_merchant/portrait.png",
+    "portrait": "res://assets/sprites/ui/portraits/merchant.png",
     "icon": "coin",
     "greeting": "Vamos fazer negócio?"
   },
@@ -101,7 +97,7 @@
   "nina": {
     "name": "Nina",
     "role": "Adestradora da praça",
-    "portrait": "res://assets/sprites/characters/npc_nina/portrait.png",
+    "portrait": "res://assets/sprites/ui/portraits/nina.png",
     "sprite_dir": "res://assets/sprites/characters/npc_nina/",
     "icon": "action_walk",
     "greeting": "Bora passear?",

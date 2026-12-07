@@ -17,8 +17,8 @@ static func ui_icon(icon_name: String) -> Texture2D:
 static func icon(texture: Texture2D, px: int = 32) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
-	if DogLook.is_illustrated(texture) or (texture and texture.resource_path.contains("/ui/home/")):
-		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # arte ilustrada (tigelas etc.): suave
+	if texture and not is_pixel(texture):
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # arte ilustrada (tigelas, ícones de 64, retratos): suave
 	if texture and texture.resource_path.begins_with(CTL_DIR):
 		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		rect.self_modulate = Palette.INK_SOFT
@@ -27,6 +27,26 @@ static func icon(texture: Texture2D, px: int = 32) -> TextureRect:
 	rect.custom_minimum_size = Vector2(px, px)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+## Regra única "pixel × ilustração": pixel fica NEAREST, ilustração fica suave.
+## Ícones de `ui/icons/` até 48 px são pixel; os de 64 são ilustrados. Retratos em `ui/portraits/`,
+## arte de `ui/home/`, `ui/stage/` e o Tiro ilustrado são sempre suaves; `characters/` segue pixel.
+static func is_pixel(texture: Texture2D) -> bool:
+	if texture == null: return true
+	if texture is AtlasTexture and texture.atlas != null: return is_pixel(texture.atlas)
+	var path := texture.resource_path
+	if DogLook.is_illustrated(texture): return false
+	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/"]:
+		if path.contains(folder): return false
+	if path.contains("/ui/icons/"): return texture.get_width() <= 48
+	if path.contains("/ui/fishing/"): return texture.get_width() <= 64
+	if path.contains("/characters/"): return true
+	return texture.get_width() <= 48
+
+
+static func filter_for(texture: Texture2D) -> CanvasItem.TextureFilter:
+	return CanvasItem.TEXTURE_FILTER_NEAREST if is_pixel(texture) else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## Controles lisos: cache próprio, sem mudar a filtragem dos itens pixel.

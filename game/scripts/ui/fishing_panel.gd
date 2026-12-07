@@ -278,7 +278,7 @@ func _fish_row() -> Control:
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.custom_minimum_size.x = 76.0
 		var icon := UiKit.icon(Database.item_icon(id), 32)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var known := not record.is_empty()

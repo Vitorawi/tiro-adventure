@@ -722,7 +722,7 @@ static func tile(opts: Dictionary, w: float, h: float) -> Button:
 			var side := minf(box.size.x, box.size.y)
 			var size := Vector2.ZERO
 			if texture.get_width() <= 32:
-				picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				picture.texture_filter = UiKit.filter_for(picture.texture)
 				var factor := 2.0 if side >= 62.0 else 1.0
 				size = Vector2(texture.get_width(), texture.get_height()) * factor
 			else:
@@ -796,7 +796,7 @@ static func tile(opts: Dictionary, w: float, h: float) -> Button:
 		star.texture = UiKit.ui_icon("rare_star")
 		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		star.texture_filter = UiKit.filter_for(star.texture)
 		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		star.size = Vector2(22, 22)
 		result.add_child(star)

@@ -513,7 +513,7 @@ func _grid(top: float, bottom: float) -> void:
 			var header := _plain("AlbumGroup_" + str(entry.id), Vector2(4, y), Vector2(grid_w, 22))
 			lane.content.add_child(header)
 			var mark := CookV2.picture(header, UiKit.ui_icon(str(entry.icon)), Vector2(10, 11), Vector2(16, 16), "GroupIcon")
-			mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			mark.texture_filter = UiKit.filter_for(mark.texture)
 			_t(header, str(entry.name), Rect2(24, 0, grid_w - 28.0, 22), 13, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 1, "AlbumGroupHeader")
 			y += 24.0
 			y = _cards(lane.content, ids, y, card_w, grid_w)

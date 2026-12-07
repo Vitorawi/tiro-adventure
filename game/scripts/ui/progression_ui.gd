@@ -964,7 +964,7 @@ static func _walk_requirement_chips(requirements: Dictionary) -> Array[Control]:
 static func _postcard(path: String, size: Vector2) -> TextureRect:
 	var rect := UiKit.icon(WalkResult.postcard_texture(path), 0)
 	rect.custom_minimum_size = size
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = UiKit.filter_for(rect.texture)
 	return rect
 
 

@@ -382,7 +382,7 @@ static func _pill_icon(icon: Texture2D) -> TextureRect:
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if icon.get_width() <= 32:
 		picture.custom_minimum_size = Vector2(icon.get_width(), icon.get_height())  # pixel: escala 1:1 e nítido
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(picture.texture)
 	else:
 		picture.custom_minimum_size = Vector2(28, 28)
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -446,7 +446,7 @@ static func disc(icon: Texture2D, px: float, node_name: String = "", on: bool = 
 		var drawn := icon_px if icon_px > 0.0 else px - 14.0
 		if icon.get_width() <= 32:
 			drawn = float(icon.get_width()) * maxf(1.0, floorf(drawn / icon.get_width()))
-			picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			picture.texture_filter = UiKit.filter_for(picture.texture)
 		else:
 			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		holder.add_child(picture)

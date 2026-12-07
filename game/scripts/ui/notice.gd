@@ -268,15 +268,15 @@ func _show_toast() -> void:
 	_toast_icon.visible = true
 	if icon != null:
 		_toast_icon.texture = icon
-		_toast_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_toast_icon.texture_filter = UiKit.filter_for(icon)
 		_toast_icon.self_modulate = Color.WHITE
 	elif kind == "photo":
 		_toast_icon.texture = UiKit.ui_icon("album_story")
-		_toast_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_toast_icon.texture_filter = UiKit.filter_for(_toast_icon.texture)
 		_toast_icon.self_modulate = Color.WHITE
 	elif kind == "gold":
 		_toast_icon.texture = UiKit.ui_icon("rare_star")
-		_toast_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_toast_icon.texture_filter = UiKit.filter_for(_toast_icon.texture)
 		_toast_icon.self_modulate = Color.WHITE
 	elif text.begins_with("Missão concluída"):
 		_toast_icon.texture = UiKit.ctl_icon("check")

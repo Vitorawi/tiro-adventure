@@ -156,10 +156,22 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	await _focus(gh.position, "j_pomar_na_estufa")
 	# Canteiros com plantas (os quatro primeiros ficam abertos no começo).
-	state.set("unlocked_plots", 4)
-	for i in 4:
-		state.call("plant", i, "carrot")
-	state.call("plot", 0)["ready_at"] = 0.0
+	state.set("unlocked_plots", 9)
+	var crops := ["carrot", "potato", "pumpkin", "corn", "strawberry", "sweet_potato", "zucchini", "watermelon", "carrot"]
+	for i in 9:
+		state.call("plant", i, crops[i])
+		if i < 8:
+			state.call("plot", i)["ready_at"] = 0.0
 	await create_timer(1.0).timeout
 	await _close_up(Vector2(170, 470), 1.1, "k_canteiros_plantados")
+	await _focus(_object_pos("plot_3"), "k2_canteiros_de_perto")
+	await _close_up(Vector2(180, 380), 2.0, "k3_canteiros_bem_perto")
+	for node: Node in root.find_children("*", "Node2D", true, false):
+		if node.get_script() != null and str(node.get_script().resource_path).ends_with("world_balloon.gd"):
+			(node as Node2D).visible = false
+	for i in 9:
+		state.call("plot", i)["ready_at"] = 0.0
+	await create_timer(0.5).timeout
+	await _close_up(Vector2(170, 470), 1.9, "k4_sem_baloes")
+	await _close_up(Vector2(170, 470), 1.1, "k5_sem_baloes_longe")
 	quit(0)

@@ -49,7 +49,7 @@ func show_result(result: Dictionary) -> void:
 		picture.custom_minimum_size = Vector2(256, 160)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(picture.texture)
 		_put(_center(picture))
 	if bool(result.get("first", false)):
 		var first_label: Label = StepCardUi.wood("Primeira vez!", 17, Palette.GO_INK) if _card else UiKit.label("Primeira vez!", &"", Palette.GO_INK)
@@ -231,13 +231,13 @@ func _rare_banner(card: ModalCard, rare: String) -> void:
 	star.position = Vector2((ModalCard.inner() - 96) / 2.0, 4)
 	star.size = Vector2(96, 96)
 	star.pivot_offset = Vector2(48, 48)
-	star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	star.texture_filter = UiKit.filter_for(star.texture)
 	stage.add_child(star)
 	var picture := UiKit.icon(UiKit.ui_icon(str(data.get("icon", ""))), 64)
 	picture.name = "RarePicture"
 	picture.position = Vector2((ModalCard.inner() - 64) / 2.0, 20)
 	picture.size = Vector2(64, 64)
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.filter_for(picture.texture)
 	stage.add_child(picture)
 	card.add(stage)
 	if not Motion.reduced:

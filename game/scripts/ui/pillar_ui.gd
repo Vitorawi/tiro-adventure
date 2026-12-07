@@ -124,7 +124,7 @@ static func origins() -> Control:
 		group.add_theme_constant_override("separation", 4)
 		var head := UiKit.hbox(8)
 		var pillar_icon := UiKit.icon(UiKit.ui_icon(str(Database.growth.pillars[pillar].icon)), 32)
-		pillar_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pillar_icon.texture_filter = UiKit.filter_for(pillar_icon.texture)
 		head.add_child(pillar_icon)
 		var pillar_name := StepCardUi.wood(str(Database.growth.pillars[pillar].name), 19)
 		pillar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -172,7 +172,7 @@ static func taste_guide() -> Control:
 		StepCardUi.stretch(art)
 		var tried := GameState.growth.tastes.has(id)
 		var icon := UiKit.icon(Database.item_icon(id), 32)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		icon.position = Vector2(11, 9)
 		if not tried: icon.modulate = Color(0, 0, 0, 0.35)
 		tile.add_child(icon)

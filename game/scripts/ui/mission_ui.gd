@@ -182,7 +182,7 @@ static func tile(icon: Texture2D, amount: String = "", node_name: String = "", s
 	if icon != null:
 		var picture := UiKit.icon(icon, int(size.x * 0.62))
 		picture.name = "Picture"
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.texture_filter = UiKit.filter_for(icon)
 		center.add_child(picture)
 	if amount != "":
 		var count := text(amount, 12, Palette.WOOD_CREAM, 4, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -215,7 +215,7 @@ static func portrait(picture: Texture2D, px: float = 84.0) -> Control:
 	face.texture = picture
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.texture_filter = UiKit.filter_for(picture)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	window.add_child(face)
 	_fill(face)

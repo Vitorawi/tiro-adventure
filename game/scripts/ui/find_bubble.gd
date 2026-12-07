@@ -165,7 +165,7 @@ static func _plate(texture: Texture2D) -> Control:
 	var px := 44.0
 	if texture != null and texture.get_width() <= 32:
 		# Ícone pixel: escala inteira e nítida (16 → 32, 32 → 32).
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture_filter = UiKit.filter_for(icon.texture)
 		px = texture.get_width() * maxf(1.0, floorf(40.0 / texture.get_width()))
 	else:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

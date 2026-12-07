@@ -103,12 +103,12 @@ static func _cell(entry: Dictionary, index: int, compact: bool = false, is_today
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var dish := UiKit.icon(_stamp_texture(str(entry.get("item", ""))), 26)
 		dish.name = "StampDish"
-		dish.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dish.texture_filter = UiKit.filter_for(dish.texture)
 		dish.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		inner.add_child(dish)
 		var paw := UiKit.icon(UiKit.ui_icon("find_paw"), 14)
 		paw.name = "StampPaw"
-		paw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		paw.texture_filter = UiKit.filter_for(paw.texture)
 		paw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		inner.add_child(paw)
 		slot.add_child(inner)

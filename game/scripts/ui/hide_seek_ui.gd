@@ -147,7 +147,7 @@ func _build() -> void:
 		cup.texture_normal = UiKit.ui_icon("hide_cup")
 		cup.ignore_texture_size = true
 		cup.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		cup.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cup.texture_filter = UiKit.filter_for(cup.texture_normal)
 		cup.custom_minimum_size = Vector2(CUP_SIZE, CUP_SIZE)
 		cup.size = Vector2(CUP_SIZE, CUP_SIZE)
 		cup.pressed.connect(choose.bind(i))

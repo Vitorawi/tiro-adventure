@@ -167,14 +167,14 @@
       "price_extra": 0,
       "sprite": "res://assets/sprites/areas/farm/chicken.png",
       "legacy": true,
-      "map_scale": 0.6
+      "map_scale": 0.32
     },
     "chicken_brown": {
       "name": "Galinha ruiva",
       "station": "chicken_coop",
       "price_extra": 20,
       "sprite": "res://assets/sprites/areas/farm/chicken_brown.png",
-      "map_scale": 0.6,
+      "map_scale": 0.32,
       "requirements": {
         "produced": {
           "egg": 8
@@ -186,7 +186,7 @@
       "station": "chicken_coop",
       "price_extra": 40,
       "sprite": "res://assets/sprites/areas/farm/chicken_black.png",
-      "map_scale": 0.6,
+      "map_scale": 0.32,
       "requirements": {
         "produced": {
           "egg": 24
@@ -199,14 +199,14 @@
       "price_extra": 0,
       "sprite": "res://assets/sprites/areas/farm/cow.png",
       "legacy": true,
-      "map_scale": 0.75
+      "map_scale": 0.406
     },
     "cow_brown": {
       "name": "Vaca caramelo",
       "station": "cow_barn",
       "price_extra": 30,
       "sprite": "res://assets/sprites/areas/farm/cow_brown.png",
-      "map_scale": 0.95,
+      "map_scale": 0.396,
       "requirements": {
         "produced": {
           "milk": 8
@@ -218,7 +218,7 @@
       "station": "cow_barn",
       "price_extra": 60,
       "sprite": "res://assets/sprites/areas/farm/cow_spotted.png",
-      "map_scale": 0.95,
+      "map_scale": 0.366,
       "requirements": {
         "produced": {
           "milk": 24

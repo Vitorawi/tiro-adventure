@@ -13,6 +13,7 @@ var _frame: int = 0
 func _ready() -> void:
 	_idle = ProgressionUi.npc_portrait(npc_id)
 	texture = _idle
+	texture_filter = UiKit.filter_for(_idle)
 	var config: Dictionary = Database.npcs.get(npc_id, {}).get("portrait_animations", {})
 	for mode: String in config:
 		var folder: String = config[mode]

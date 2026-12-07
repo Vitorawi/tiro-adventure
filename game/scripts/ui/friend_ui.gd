@@ -18,7 +18,7 @@ static func _hearts(id: String, size: int = 24) -> HBoxContainer:
 	row.name = "Hearts"
 	for i in Database.friends.settings.hearts.size():
 		var heart := UiKit.icon(UiKit.ui_icon("heart"), size)
-		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		heart.texture_filter = UiKit.filter_for(heart.texture)
 		if i >= hearts:
 			heart.modulate = Color(1, 1, 1, 0.3)
 		row.add_child(heart)

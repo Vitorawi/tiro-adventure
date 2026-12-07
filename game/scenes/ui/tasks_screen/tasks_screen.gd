@@ -808,7 +808,7 @@ func _person_progress(id: String, ready: bool) -> Control:
 	row.name = "PersonProgress"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var picture := UiKit.icon(ProgressionUi.goal_icon(goal), 24)
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.filter_for(picture.texture)
 	row.add_child(picture)
 	var bar := MissionUi.bar(float(value) / maxf(1.0, target), "", 12.0)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -805,7 +805,7 @@ func _day_complete_notice() -> void:
 	if pot == null or not pot.is_visible_in_tree() or Motion.reduced: return
 	var fly := UiKit.icon(paw, 40)
 	fly.name = "DayPawFly"
-	fly.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fly.texture_filter = UiKit.filter_for(fly.texture)
 	fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fly.z_index = 15
 	add_child(fly)

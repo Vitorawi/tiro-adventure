@@ -333,7 +333,7 @@ static func portrait(parent: Node, texture: Texture2D, rect: Rect2, node_name: S
 	face.texture = texture
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.texture_filter = UiKit.filter_for(face.texture)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var inner := rect.size - Vector2(10, 10)
 	face.size = inner

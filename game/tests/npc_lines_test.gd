@@ -94,15 +94,15 @@ func _run() -> void:
 	for card: Control in conversation.find_children("LineCard_*", "Control", true, false):
 		var heading := card.get_child(0).get_child(0)
 		check(heading.find_children("*", "TextureRect", true, false).is_empty(), "missão da conversa não repete o retrato")
-	check(portrait.texture.resource_path.contains("quest_request"), "Missão usa animação Pedindo algo")
+	check(portrait.texture.resource_path.contains("ui/portraits/lais"), "Laís usa o retrato ilustrado")
 	await _shot("npc_lais_request")
 	check(state.call("claim_quest", "welcome") == "", "Receber missão da Laís")
 	await create_timer(0.25).timeout
 	check(is_instance_valid(portrait) and portrait == main.find_child("NpcPortrait", true, false), "Refresh preserva retrato")
-	check(portrait.texture.resource_path.contains("intro_wave"), "Receber dispara aceno")
+	check(portrait.texture.resource_path.contains("ui/portraits/lais"), "Receber mantém o retrato ilustrado")
 	await _shot("npc_lais_complete")
 	await create_timer(1.3).timeout
-	check(not portrait.texture.resource_path.contains("intro_wave"), "Aceno termina e a próxima missão fica com a vovó")
+	check(portrait.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "Retrato ilustrado desenhado suave")
 	state.call("dev_jump_to_chapter", 12)
 	await create_timer(0.2).timeout
 	main.get_node("Celebration").hide()

@@ -292,7 +292,7 @@ static func item(parent: Node, item_id: String, center: Vector2, size: float, no
 		var icon := Database.item_icon(item_id)
 		result.texture = icon
 		result.stretch_mode = TextureRect.STRETCH_SCALE
-		result.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		result.texture_filter = UiKit.filter_for(result.texture)
 		var native := Vector2(1, 1)
 		if icon != null:
 			native = icon.get_size()
