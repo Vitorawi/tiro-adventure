@@ -213,6 +213,8 @@ func _run() -> void:
 	await _full_round()
 	await _scare_and_calm()
 	await _cancel_by_tab()
+	await _finish_early()
+	await _skip_first()  # antes do tutorial: ele termina entrando na Praça e daí 'Conhecer a Praça' não aparece mais
 	await _tutorial()
 	await _forest()
 	print("LEASH UI: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -562,6 +564,73 @@ func _tutorial() -> void:
 		check(not (again.find_child("LeashTutorial", true, false) as Control).visible and str(again.get("state")) == "walk", "tutorial concluído não pausa de novo")
 		again.call("cancel")
 		await frames(2)
+
+
+# --- Terminar no meio e Pular o primeiro passeio -----------------------------------------------------
+
+func _finish_early() -> void:
+	_fresh()
+	var walk := await open_manual("park_loop")
+	if walk == null:
+		return
+	quiet_modals()
+	var finish := walk.find_child("LeashFinish", true, false) as Button
+	var skip := walk.find_child("LeashSkip", true, false) as Button
+	check(finish != null and finish.visible and (skip == null or not skip.visible), "passeio normal: Terminar sempre visível, sem Pular")
+	check(finish != null and finish.size.y >= 44.0 and finish.size.x >= 44.0, "Terminar com alvo >= 44")
+	check(finish != null and Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(finish.get_global_rect()), "Terminar dentro da tela")
+	# No começo (antes do mínimo) vale como Sair: nada conta e a energia volta.
+	steps(walk, 3.0)
+	await click(finish)
+	check(game() == null and int(state.get("progress").call("stat", "leash_walk")) == 0, "terminar cedo demais não conta nada")
+	check(not toasts.is_empty() and "cedo" in toasts[toasts.size() - 1], "e avisa (%s)" % [toasts])
+	# No meio: conta o caminho, mostra o cartão com o selo "Terminou cedo".
+	_fresh()
+	walk = await open_manual("park_loop")
+	if walk == null:
+		return
+	quiet_modals()
+	steps(walk, float(walk.get("_duration")) * 0.55)
+	check(float(walk.get("progress")) > 0.3, "andou um trecho (%.2f)" % float(walk.get("progress")))
+	finish = walk.find_child("LeashFinish", true, false) as Button
+	var seen: Array[Dictionary] = []
+	events.leash_walk_finished.connect(func(result: Dictionary) -> void: seen.append(result), CONNECT_ONE_SHOT)
+	await click(finish)
+	var outcome: Dictionary = seen[0] if not seen.is_empty() else {}
+	check(not outcome.is_empty() and not outcome.has("error") and bool(outcome.get("early", false)), "Terminar no meio conclui: %s" % [outcome])
+	check(int(state.get("progress").call("stat", "leash_walk:park_loop")) == 1, "o caminho conta")
+	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "a tela fecha")
+	var sheet := await wait_for("LeashPaws")
+	check(sheet != null and main.find_child("EarlyChip", true, false) != null, "o cartão de volta mostra 'Terminou cedo'")
+	var ok := main.find_child("CloseResult", true, false) as Control
+	if ok != null:
+		await click(ok)
+	await frames(8)
+
+
+func _skip_first() -> void:
+	_fresh()
+	state.get("park").leash_tutorial = 0
+	var walk := await open_manual("to_park")
+	if walk == null:
+		return
+	quiet_modals()
+	var skip := walk.find_child("LeashSkip", true, false) as Button
+	var finish := walk.find_child("LeashFinish", true, false) as Button
+	check(skip != null and skip.visible and (finish == null or not finish.visible), "primeiro passeio: Pular no lugar de Terminar")
+	check(skip != null and skip.size.y >= 44.0 and Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(skip.get_global_rect()), "Pular com alvo >= 44 e dentro da tela")
+	var coins_before := int(state.get("coins"))
+	await click(skip)
+	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "a tela fecha")
+	check(int(state.get("progress").call("stat", "leash_walk:to_park")) == 1, "Pular conta o caminho: a Praça abre")
+	check(int(state.get("coins")) == coins_before, "sem prêmio")
+	var enter := await wait_for("EnterWorld")
+	check(enter != null, "a volta oferece Conhecer a Praça")
+	check(main.find_child("CourageUsed", true, false) != null, "texto de passeio pulado")
+	var later := main.find_child("CloseResult", true, false) as Control
+	if later != null:
+		await click(later)  # 'Depois': o botão da Praça fica para o tutorial testar (ele leva o mundo atual para lá)
+	await frames(6)
 
 
 # --- 8. Trilha do Bosque termina na mata ---------------------------------------------------------------

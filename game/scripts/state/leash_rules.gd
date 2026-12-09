@@ -7,6 +7,10 @@ extends RefCounted
 ## Relatório: {elapsed, green_ratio, sniffed: [i], held: [i], calmed: [i], greeted: [ids]}.
 
 
+## Folga (em fração do passeio) para eventos na borda do trecho andado.
+const EARLY_MARGIN := 0.03
+
+
 ## Chave do período (manhã/tarde/noite) de um horário local (segundos Unix já no fuso do aparelho).
 ## A madrugada conta como a noite do dia anterior. `periods` = growth.json → moments.periods.
 static func period_key(local: float, periods: Array) -> String:
@@ -86,7 +90,8 @@ static func plan(leash: Dictionary, rules: Dictionary, seed: int, story: Diction
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t))
 	for i in events.size():
 		events[i]["i"] = i
-	var result := {"seed": seed, "duration": int(rules.get("duration", 50)), "events": events, "story": story.duplicate(true)}
+	# `duration` no bloco do caminho vale mais que o padrão (ex.: o primeiro passeio até a Praça é curto).
+	var result := {"seed": seed, "duration": int(leash.get("duration", rules.get("duration", 50))), "events": events, "story": story.duplicate(true)}
 	if not buddy.is_empty():
 		result["buddy"] = buddy.duplicate(true)
 		if effect == "longer_warn":
@@ -129,14 +134,29 @@ static func _fits(t: float, placed: Array[float], gap: float, avoid: Array) -> b
 ## `tutorial`: relatório incompleto é aceito (o primeiro passeio não falha), mas índices ainda precisam existir.
 static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tutorial: bool = false) -> String:
 	var events: Array = plan.get("events", [])
+	var early := is_early(report)
+	if early and tutorial:
+		return "O primeiro passeio não termina antes"
 	if not tutorial:
 		for key: String in ["elapsed", "green_ratio", "sniffed", "held", "calmed", "greeted"]:
 			if not report.has(key):
 				return "Relatório incompleto: " + key
+	var limit := 2.0
+	if early:
+		if not report.has("progress") or not _is_number(report.progress):
+			return "Trecho andado inválido"
+		var walked := float(report.progress)
+		if walked < float(rules.get("early", {}).get("min", 0.2)) or walked > 1.0:
+			return "Trecho andado fora do permitido"
+		limit = walked + EARLY_MARGIN
 	if report.has("elapsed"):
 		if not _is_number(report.elapsed):
 			return "Tempo inválido"
-		if not tutorial and float(report.elapsed) < float(rules.get("min_seconds", 25)):
+		if early:
+			var shortfall := float(plan.get("duration", rules.get("duration", 50))) * early_progress(report) * float(rules.get("early", {}).get("slack", 0.9)) - 1.0
+			if float(report.elapsed) < shortfall:
+				return "Tempo menor que o trecho andado"
+		elif not tutorial and float(report.elapsed) < float(rules.get("min_seconds", 25)):
 			return "Passeio curto demais"
 	if report.has("green_ratio"):
 		if not _is_number(report.green_ratio) or float(report.green_ratio) < 0.0 or float(report.green_ratio) > 1.0:
@@ -147,6 +167,10 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 	var sniffed := _ints(report.get("sniffed", []))
 	var held := _ints(report.get("held", []))
 	var calmed := _ints(report.get("calmed", []))
+	if early:
+		for index: int in sniffed + held + calmed:
+			if index >= 0 and index < events.size() and float(events[index].t) > limit:
+				return "Evento fora do trecho andado: %d" % index
 	for index: int in sniffed:
 		if not _is_kind(events, index, ["scent"]):
 			return "Cheiro inexistente: %d" % index
@@ -161,7 +185,7 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 			return "Susto nas duas listas: %d" % index
 		if bool(events[index].get("forced_calm", false)):
 			return "O susto da história não se segura"
-	var friends := plan_friends(plan)
+	var friends := plan_friends(plan, limit)
 	var greeted: Variant = report.get("greeted", [])
 	if not greeted is Array:
 		return "Amigos inválidos"
@@ -171,10 +195,12 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 	return ""
 
 
-## Amigos que estão no plano (o do caminho e o do evento de história).
-static func plan_friends(plan: Dictionary) -> Array[String]:
+## Amigos que estão no plano (o do caminho e o do evento de história), até o tempo `limit` (0..1) do passeio.
+static func plan_friends(plan: Dictionary, limit: float = 2.0) -> Array[String]:
 	var result: Array[String] = []
 	for event: Dictionary in plan.get("events", []):
+		if float(event.t) > limit:
+			continue
 		if event.kind == "friend" and str(event.id) not in result:
 			result.append(str(event.id))
 		elif event.kind == "story" and str(event.get("friend", "")) != "" and str(event.friend) not in result:
@@ -184,12 +210,16 @@ static func plan_friends(plan: Dictionary) -> Array[String]:
 
 ## Patinhas (1 a 3): 1 + ritmo verde bom + (cheirou metade e nenhum susto sem resolver). Relatório já validado.
 static func paws(plan: Dictionary, report: Dictionary, rules: Dictionary) -> int:
+	var early := is_early(report)
+	var limit := early_progress(report) + EARLY_MARGIN if early else 2.0
 	var result := 1
 	if float(report.get("green_ratio", 0.0)) >= float(rules.get("rhythm", {}).get("green_ratio_for_paw", 0.6)):
 		result += 1
 	var scents := 0
 	var scares: Array[int] = []
 	for event: Dictionary in plan.get("events", []):
+		if float(event.t) > limit:
+			continue
 		if event.kind == "scent":
 			scents += 1
 		elif event.kind in ["scare", "story"]:
@@ -197,14 +227,27 @@ static func paws(plan: Dictionary, report: Dictionary, rules: Dictionary) -> int
 	var sniffed := _ints(report.get("sniffed", []))
 	var held := _ints(report.get("held", []))
 	var calmed := _ints(report.get("calmed", []))
-	var half := sniffed.size() * 2 >= scents
+	var half := sniffed.size() * 2 >= scents and not (early and scents == 0)
 	var loose := false
 	for index: int in scares:
 		if index not in held and index not in calmed:
 			loose = true
 	if half and not loose:
 		result += 1
-	return mini(3, result)
+	result = mini(3, result)
+	# Terminar cedo: o teto de patinhas sobe com o trecho andado (1 até 1/3, 2 até 2/3, 3 depois).
+	if early:
+		result = mini(result, 1 + int(floorf(early_progress(report) * 3.0)))
+	return result
+
+
+## Relatório de fim antecipado ("Terminar" no meio do passeio): `early: true` + `progress` (0..1 do trecho andado).
+static func is_early(report: Dictionary) -> bool:
+	return report.get("early", false) is bool and bool(report.get("early", false))
+
+
+static func early_progress(report: Dictionary) -> float:
+	return clampf(float(report.get("progress", 0.0)), 0.0, 1.0) if _is_number(report.get("progress", 0.0)) else 0.0
 
 
 static func _is_number(value: Variant) -> bool:

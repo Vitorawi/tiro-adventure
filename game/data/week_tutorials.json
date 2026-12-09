@@ -971,13 +971,20 @@
     {
       "id": "leash_panel",
       "day": 12,
-      "title": "Passear junto",
+      "title": "Dois jeitos de passear",
       "format": "hand",
-      "text": "Passear junto é o passeio jogado: você segura a guia e o Tiro cheira, se assusta e faz amigos.",
+      "npc": "lais",
+      "sequence": true,
+      "text": "Deixar passear: o Tiro vai sozinho, volta depois e traz menos. Passear junto: você vai com ele, ganha mais coragem e experiência e acha coisas pelo cheiro.",
       "steps": [
         {
+          "target": "StartWalk_park_loop",
+          "say": "Aqui ele passeia sozinho: volta depois e traz menos.",
+          "advance": "tap"
+        },
+        {
           "target": "LeashGo_park_loop",
-          "say": "Toque aqui para passear junto com o Tiro."
+          "say": "Aqui você vai junto: mais coragem, experiência e achados pelo cheiro. Toque para ir!"
         }
       ],
       "done": "leash_walk:park_loop",

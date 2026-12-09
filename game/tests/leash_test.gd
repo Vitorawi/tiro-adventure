@@ -419,5 +419,93 @@ func _run() -> void:
 	check(half < full_xp, "a metade é menor que o cheio")
 	check(int(state.get("progress").skills.get("adventure", 0)) - xp_before == half, "deixar dá metade da experiência (%d)" % half)
 
+	# 16. Primeira ida até a Praça curta (to_park), Pular e Terminar no meio
+	_fresh()
+	var short_plan: Dictionary = rules.call("plan", _leash("to_park"), db.get("leash"), 5, {}, false)
+	check(int(short_plan.duration) <= 30 and int(short_plan.duration) < int(db.get("leash").duration), "to_park é curto (%d s)" % int(short_plan.duration))
+	check((short_plan.events as Array).size() <= 3, "to_park tem poucos eventos (%d)" % (short_plan.events as Array).size())
+	check(int((rules.call("plan", _leash("park_loop"), db.get("leash"), 5, {}, false) as Dictionary).duration) == int(db.get("leash").duration), "outros caminhos seguem no tempo padrão")
+	_rest()
+	var skip_plan: Dictionary = state.call("start_leash_walk", "to_park")
+	var energy_after_start := float(state.get("dog").get_need("energy", state.get("test_time")))
+	var skip_courage := _courage()
+	var skip_coins := int(state.get("coins"))
+	finished.clear()
+	var skipped: Dictionary = state.call("skip_leash_walk", str(skip_plan.id))
+	check(not skipped.has("error") and bool(skipped.skipped) and int(skipped.coins) == 0 and int(skipped.paws) == 0, "Pular conclui sem prêmio: " + str(skipped.get("error", "")))
+	check(_stat("leash_walk:to_park") == 1 and _stat("route:to_park") == 1, "Pular conta o caminho (a Praça abre)")
+	check(_courage() == skip_courage and int(state.get("coins")) == skip_coins, "Pular não dá coragem nem moedas")
+	check(float(state.get("dog").get_need("energy", state.get("test_time"))) > energy_after_start, "Pular devolve a energia")
+	check(finished.size() == 1 and bool(finished[0].skipped), "Pular avisa a tela de volta")
+	check(state.call("requirement_error", db.get("worlds").park.requirements) == "", "a Praça abre depois de Pular")
+	check(str((state.call("skip_leash_walk", "x") as Dictionary).get("error", "")) != "", "Pular sem rodada aberta recusa")
+	_rest()
+	var normal_plan: Dictionary = state.call("start_leash_walk", "park_loop")
+	check(str((state.call("skip_leash_walk", str(normal_plan.id)) as Dictionary).get("error", "")) != "", "só o primeiro passeio pode ser pulado")
+	state.call("cancel_leash_walk", str(normal_plan.id))
+
+	# Terminar no meio: valendo o trecho andado, nunca mais que o passeio todo
+	_fresh()
+	var full_def: Dictionary = db.get("walks").walks.park_loop
+	var full_run := _round("park_loop", true)
+	var full_courage_gain := int(full_run.courage)
+	_fresh()
+	_rest()
+	var early_plan: Dictionary = state.call("start_leash_walk", "park_loop")
+	var dur := float(early_plan.duration)
+	var half_report := {"elapsed": dur * 0.6, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": [], "early": true, "progress": 0.6}
+	for event: Dictionary in early_plan.events:
+		if float(event.t) <= 0.6:
+			if event.kind == "scent":
+				half_report.sniffed.append(int(event.i))
+			elif event.kind == "scare":
+				half_report.held.append(int(event.i))
+	var courage_before_early := _courage()
+	var coins_before_early := int(state.get("coins"))
+	var forged_early := half_report.duplicate(true)
+	for event: Dictionary in early_plan.events:
+		if float(event.t) > 0.7 and event.kind == "scent":
+			forged_early.sniffed.append(int(event.i))
+	check(str(rules.call("validate", early_plan, forged_early, db.get("leash"), false)) != "", "relatório antecipado com cheiro de depois do trecho é recusado")
+	var forged_full := {"elapsed": dur, "green_ratio": 0.9, "sniffed": half_report.sniffed.duplicate(), "held": half_report.held.duplicate(), "calmed": [], "greeted": [], "early": true, "progress": 0.1}
+	check(str(rules.call("validate", early_plan, forged_full, db.get("leash"), false)) != "", "progresso abaixo do mínimo é recusado")
+	var forged_time := half_report.duplicate(true)
+	forged_time["elapsed"] = 1.0
+	check(str(rules.call("validate", early_plan, forged_time, db.get("leash"), false)) != "", "tempo menor que o trecho andado é recusado")
+	var forged_bad := half_report.duplicate(true)
+	forged_bad["progress"] = "tudo"
+	check(str(rules.call("validate", early_plan, forged_bad, db.get("leash"), false)) != "", "progress que não é número é recusado")
+	var too_fast: Dictionary = state.call("leash_walk_finish", str(early_plan.id), half_report)
+	check(too_fast.has("error"), "terminar no meio sem o tempo de parede é recusado")
+	_advance(dur * 0.6)
+	var early_run: Dictionary = state.call("leash_walk_finish", str(early_plan.id), half_report)
+	check(not early_run.has("error"), "Terminar no meio passa no validate: " + str(early_run.get("error", "")))
+	check(bool(early_run.early) and absf(float(early_run.progress) - 0.6) < 0.001, "resultado marca o fim antecipado")
+	check(_stat("leash_walk:park_loop") == 1 and _stat("route:park_loop") == 1, "Terminar cedo conta o caminho")
+	check(int(early_run.coins) == roundi(float(full_def.rewards.coins) * 0.6) and int(early_run.coins) < int(full_def.rewards.coins), "moedas proporcionais ao trecho (%d)" % int(early_run.coins))
+	check(int(state.get("coins")) - coins_before_early == int(early_run.coins), "só as moedas proporcionais entram")
+	check(int(early_run.paws) <= 3 and int(early_run.paws) <= int(full_run.paws), "patinhas não passam do passeio todo")
+	check(int(early_run.courage) > 0 and int(early_run.courage) <= full_courage_gain and _courage() - courage_before_early == int(early_run.courage), "coragem proporcional e menor que a cheia")
+	var early_xp := int(state.get("progress").skills.get("adventure", 0))
+	check(early_xp > 0 and early_xp < int(full_def.rewards.skill_xp.adventure), "experiência menor que a do passeio todo (%d)" % early_xp)
+	var half_xp := int(floor(float(full_def.rewards.skill_xp.adventure) * float(db.get("leash").free_xp_factor)))
+	check(early_xp >= roundi(float(half_xp) * 0.6), "depois de metade do caminho a experiência já ganha do Deixar quase igual")
+	# Antes de metade: não gasta a coragem cheia do período
+	_fresh()
+	_rest()
+	state.get("park").routes["park_loop"] = 1  # sem a coragem de caminho novo: só a do passeio conta aqui
+	var quick_plan: Dictionary = state.call("start_leash_walk", "park_loop")
+	_advance(float(quick_plan.duration) * 0.3)
+	var quick: Dictionary = state.call("leash_walk_finish", str(quick_plan.id), {"elapsed": float(quick_plan.duration) * 0.3, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": [], "early": true, "progress": 0.3})
+	check(not quick.has("error") and int(quick.courage) == 0 and int(quick.paws) == 1, "a 30%%: 1 patinha e sem coragem cheia (%s)" % str(quick))
+	check(state.call("leash_courage_ready"), "terminar cedo demais não gasta a coragem do período")
+	# O primeiro passeio não termina antes (tem o Pular)
+	_fresh()
+	_rest()
+	var tut_plan: Dictionary = state.call("start_leash_walk", "to_park")
+	var tut_early: Dictionary = state.call("leash_walk_finish", str(tut_plan.id), {"early": true, "progress": 0.5, "elapsed": 20.0})
+	check(tut_early.has("error"), "o tutorial recusa fim antecipado")
+	state.call("cancel_leash_walk", str(tut_plan.id))
+
 	print("LEASH TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures > 0 else 0)

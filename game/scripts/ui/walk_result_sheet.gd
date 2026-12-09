@@ -105,6 +105,10 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	# Passear junto: selo de caminho novo e quem ele cumprimentou entram junto das pílulas de ganho.
 	var leash: Dictionary = result.get("leash", {})
 	if not leash.is_empty():
+		if bool(leash.get("early", false)):
+			var early_text := str(Database.leash.get("texts", {}).get("early", "Terminou cedo"))
+			chips.append(FrameCard.pill(early_text, UiKit.ui_icon("find_paw"), "neutral", "EarlyChip"))
+			widths.append(pill_width(early_text, true))
 		if bool(leash.get("first_route", false)):
 			chips.append(FrameCard.pill("Caminho novo!", UiKit.ui_icon("find_paw"), "gold", "FirstRoute"))
 			widths.append(pill_width("Caminho novo!", true))
@@ -309,6 +313,9 @@ func _leash_block(leash: Dictionary, cw: float) -> Control:
 		text = "Agora ele é %s!" % GameState.courage_name(level_up)
 	elif gained > 0:
 		text = "+%d de coragem" % gained
+	elif bool(leash.get("skipped", false)):
+		node_name = "CourageUsed"
+		text = str(Database.leash.get("texts", {}).get("skipped", "Passeio pulado"))
 	else:
 		node_name = "CourageUsed"
 		text = "Coragem já contou %s" % _period_word()

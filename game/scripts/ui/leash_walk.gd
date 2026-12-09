@@ -110,6 +110,8 @@ var _track: Control
 var _hint: Label
 var _say: Control
 var _exit: Button
+var _finish: Button  # "Terminar": encerra no meio, valendo o trecho andado (no primeiro passeio vira "Pular")
+var _skip: Button
 var _tut_panel: Control
 var _tut_label: Label
 var _tut_button: Button
@@ -162,6 +164,7 @@ func _ready() -> void:
 	set_process_input(true)
 	set_process_unhandled_key_input(true)
 	_layout()
+	_refresh_hud()
 	if _tutorial:
 		_tutorial_check()
 
@@ -279,6 +282,10 @@ func _build() -> void:
 	add_child(_hint)
 	_exit = FrameCard.button("Sair", "yellow", 96.0, "LeashExit", _close)
 	add_child(_exit)
+	_finish = FrameCard.button(str(_texts.get("finish", "Terminar")), "yellow", 132.0, "LeashFinish", finish_early)
+	add_child(_finish)
+	_skip = FrameCard.button(str(_texts.get("skip", "Pular")), "yellow", 132.0, "LeashSkip", skip)
+	add_child(_skip)
 	_build_tutorial()
 	resized.connect(_layout)
 	var host := get_parent()
@@ -345,7 +352,10 @@ func _layout() -> void:
 	_stage.position = Vector2(0.0, stage_top)
 	_stage.size = Vector2(size.x, maxf(_tab_top() - stage_top, 120.0))
 	_hint.size = Vector2(size.x - 24.0 * k, 28.0)
-	_hint.position = Vector2(12.0 * k, _tab_top() - 44.0)
+	_hint.position = Vector2(12.0 * k, _tab_top() - 100.0)
+	for end_button: Button in [_finish, _skip]:
+		end_button.reset_size()
+		end_button.position = Vector2((size.x - end_button.size.x) * 0.5, _tab_top() - 8.0 - end_button.size.y - 4.0)
 	var panel_w := size.x - 24.0 * k
 	_tut_panel.size = Vector2(panel_w, 84.0)
 	_tut_panel.position = Vector2(12.0 * k, stage_top + 10.0)
@@ -412,7 +422,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _over_button(point: Vector2) -> bool:
-	for button: Control in [_exit, _tut_button]:
+	for button: Control in [_exit, _tut_button, _finish, _skip]:
 		if button != null and button.is_visible_in_tree() and button.get_global_rect().has_point(point):
 			return true
 	return false
@@ -635,13 +645,45 @@ func _tick_ending(delta: float) -> void:
 		complete()
 
 
+## "Terminar": encerra o passeio agora, valendo o que já foi feito (relatório `early` com o trecho andado). Nos primeiros
+## instantes (antes de `leash.json → early.min`) não há o que contar: vale como Sair (energia devolvida, nada conta).
+func finish_early() -> void:
+	if finished or state == "ending" or _tutorial:
+		return
+	if progress < float(_rules.get("early", {}).get("min", 0.2)):
+		Events.toast_requested.emit(str(_texts.get("finish_short", "")))
+		_close()
+		return
+	complete(true)
+
+
+## "Pular" (só no primeiro passeio): a Praça abre do mesmo jeito, sem prêmio.
+func skip() -> void:
+	if finished or not _tutorial:
+		return
+	outcome = GameState.skip_leash_walk(str(plan.id))
+	if outcome.has("error"):
+		Events.toast_requested.emit(str(outcome.error))
+		_close()
+		return
+	finished = true
+	state = "done"
+	_release_host()
+	current = null
+	hide()
+	queue_free()
+
+
 ## Monta o relatório e entrega ao `GameState`. Erro (não deveria): aviso e a rodada é desfeita (energia devolvida).
-func complete() -> void:
+func complete(early: bool = false) -> void:
 	if finished:
 		return
 	var ratio := 0.0 if _rhythm_time <= 0.0 else clampf(_green_time / _rhythm_time, 0.0, 1.0)
 	report = {"elapsed": _elapsed, "green_ratio": ratio, "sniffed": _sniffed.duplicate(), "held": _held.duplicate(),
 			"calmed": _calmed.duplicate(), "greeted": _greeted.duplicate()}
+	if early:
+		report["early"] = true
+		report["progress"] = clampf(progress, 0.0, 1.0)
 	outcome = GameState.leash_walk_finish(str(plan.id), report)
 	if outcome.has("error"):
 		Events.toast_requested.emit(str(outcome.error))
@@ -1026,6 +1068,9 @@ func _refresh_hud() -> void:
 	if _tut_wait != "" and _tut_wait != "calm_hint":
 		message = ""
 	_hint.text = message
+	var open_end := state not in ["ending", "done"] and not finished
+	_finish.visible = open_end and not _tutorial
+	_skip.visible = open_end and _tutorial
 	_marker.position = Vector2(clampf(rhythm, 0.0, 1.0) * _meter.size.x - _marker.size.x * 0.5, -5.0)
 
 

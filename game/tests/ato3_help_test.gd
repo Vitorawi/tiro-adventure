@@ -45,6 +45,14 @@ func run() -> void:
 	for gone: String in ["eggs", "snack", "tricks", "growth", "soup", "key_dish", "meal_trick", "pair", "paw", "down", "clue", "checklist", "name", "bath"]:
 		check(not ids.has(gone), "lição que repetia saiu: " + gone)
 	check(db.week_tutorials.size() <= 48, "lições enxutas (39 da semana + leash_on, leash_go, park_open, leash_panel, courage_bar, duo, trail, wood_order e milk_dish da Praça e mata, E04 a E07): %d" % db.week_tutorials.size())
+	# "Dois jeitos de passear": a lição da Praça explica Deixar passear e Passear junto, com a mão nos dois botões.
+	for lesson: Dictionary in db.week_tutorials:
+		if lesson.id == "leash_panel":
+			var targets: Array = []
+			for tutorial_step: Dictionary in lesson.steps:
+				targets.append(str(tutorial_step.target))
+			check(targets == ["StartWalk_park_loop", "LeashGo_park_loop"], "leash_panel aponta Deixar passear e Passear junto: %s" % [targets])
+			check("sozinho" in str(lesson.text) and "junto" in str(lesson.text), "a lição explica os dois jeitos")
 	for balloon: String in ["missions", "bag"]:
 		for lesson: Dictionary in db.week_tutorials:
 			if lesson.id == balloon:

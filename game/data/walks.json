@@ -184,7 +184,7 @@
       "requirements": {"quests": ["park_leash"]},
       "needs": {"happiness": 20, "hygiene": -10},
       "rewards": {"coins": 10, "skill_xp": {"adventure": 5}},
-      "leash": {"scents": 2, "scares": ["pigeons"], "scare_count": 1, "friend": "", "bg": "park_loop", "finds": [["stick", 1]], "end_world": "park"},
+      "leash": {"duration": 26, "scents": 1, "scares": ["pigeons"], "scare_count": 1, "friend": "", "bg": "park_loop", "finds": [["stick", 1]], "end_world": "park"},
       "loot": {
         "rolls": 2,
         "table": [

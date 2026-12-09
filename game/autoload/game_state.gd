@@ -7588,7 +7588,16 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var rules: Dictionary = Database.leash
 	var tutorial := bool(plan.get("tutorial", false))
 	var error := LeashRules.validate(plan, report, rules, tutorial)
-	if error == "" and not tutorial and now() - float(open.get("started_at", 0.0)) < float(rules.get("min_seconds", 25)) - 2.0:
+	# Terminar no meio: o que vale é o trecho andado (`progress`); o relógio de parede também precisa ter andado esse trecho.
+	# Regra (D16): cada ganho do passeio cheio (moedas, XP, cuidados, coragem) vale `progress` do total, então terminar cedo
+	# nunca rende mais que andar tudo e, depois de metade do caminho, já supera o Deixar passear (que rende metade do XP).
+	var early := LeashRules.is_early(report) and not tutorial
+	var walked := LeashRules.early_progress(report) if early else 1.0
+	var wall := now() - float(open.get("started_at", 0.0))
+	if error == "" and early:
+		if wall < float(plan.get("duration", rules.get("duration", 50))) * walked * float(rules.get("early", {}).get("slack", 0.9)) - 2.0:
+			error = "Passeio curto demais"
+	elif error == "" and not tutorial and wall < float(rules.get("min_seconds", 25)) - 2.0:
 		error = "Passeio curto demais"
 	if error != "":
 		return {"error": error}
@@ -7596,6 +7605,7 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var def := walk_def(route)
 	var block: Dictionary = def.get("leash", {})
 	var events: Array = plan.events
+	var early_rules: Dictionary = rules.get("early", {})
 	var sniffed: Array[int] = []
 	var held: Array[int] = []
 	var calmed: Array[int] = []
@@ -7613,10 +7623,14 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var level_before := courage_level()
 	var first_route := not park.routes.has(route) and not bool(def.get("leash_only", false))
 	# Coragem cheia só para a 1ª rodada do período; as outras rendem só achados.
+	# Terminar cedo só gasta a coragem cheia do período a partir de `full_courage_from`; antes disso o período fica livre.
 	var period := _leash_period()
-	if park.courage_period != period:
+	if park.courage_period != period and (not early or walked >= float(early_rules.get("full_courage_from", 0.5))):
 		park.courage_period = period
-		_gain_courage("leash_walk")
+		if early:
+			_gain_courage("leash_walk", maxi(1, roundi(float(Database.courage.get("sources", {}).get("leash_walk", 0)) * walked)))
+		else:
+			_gain_courage("leash_walk")
 		var sources: Dictionary = Database.courage.get("sources", {})
 		var points := held.size() * int(sources.get("scare_held", 0))
 		for index: int in calmed:
@@ -7655,7 +7669,7 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 			items[item] = int(items.get(item, 0)) + int(found[item])
 	park.leash_day = day
 	# Achado garantido da 1ª vez no caminho (ex.: a pedrinha brilhante do Mirante).
-	if progress.stat("leash_walk:" + route) == 0:
+	if progress.stat("leash_walk:" + route) == 0 and (not early or walked >= float(early_rules.get("first_finds_from", 0.5))):
 		for item_id: String in block.get("first_finds", {}):
 			items[item_id] = int(items.get(item_id, 0)) + int(block.first_finds[item_id])
 	if not items.is_empty():
@@ -7678,7 +7692,16 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	# Passear junto rende o passeio cheio: moedas, experiência e cuidados (felicidade/higiene).
 	var walk_rewards: Dictionary = def.get("rewards", {}).duplicate(true)
 	walk_rewards.erase("items")
-	dog.apply(def.get("needs", {}), now())
+	var walk_needs: Dictionary = def.get("needs", {}).duplicate(true)
+	if early:
+		_count("leash_early")
+		walk_rewards["coins"] = roundi(float(walk_rewards.get("coins", 0)) * walked)
+		var xp: Dictionary = walk_rewards.get("skill_xp", {})
+		for skill: String in xp:
+			xp[skill] = roundi(float(xp[skill]) * walked)
+		for need_id: String in walk_needs:
+			walk_needs[need_id] = roundi(float(walk_needs[need_id]) * walked)
+	dog.apply(walk_needs, now())
 	_apply_rewards(walk_rewards)
 	_diary("walk", str(def.get("name", route)))
 	_album_event("walk_returned", {"route": route, "rare": false})
@@ -7687,12 +7710,41 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var level_after := courage_level()
 	var result := {"route": route, "paws": paws, "best": best, "courage": courage() - courage_before, "courage_before": courage_before,
 			"items": items, "greeted": greeted, "buddy": str(plan.get("buddy", {}).get("id", "")), "first_route": first_route, "level_up": level_after if level_after > level_before else 0,
-			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "needs": def.get("needs", {}).duplicate()}
+			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "needs": walk_needs,
+			"early": early, "progress": walked, "skipped": false}
 	park.leash_open = {}
 	Events.leash_walk_finished.emit(result)
 	_changed()
 	if int(result.coins) > 0:
 		Events.items_gained.emit({}, int(result.coins), Vector2(-1.0, -1.0))
+	return result
+
+
+## O primeiro passeio até a Praça (o do tutorial) pode ser pulado: o caminho conta como feito (a Praça abre e a história segue),
+## a energia volta e não há prêmio nenhum (nada de patinhas, coragem, moedas ou achados).
+func skip_leash_walk(id: String) -> Dictionary:
+	var open: Dictionary = park.leash_open
+	if open.is_empty() or str(open.get("id", "")) != id:
+		return {"error": "Esse passeio não está aberto"}
+	var plan: Dictionary = open.plan
+	if not bool(plan.get("tutorial", false)):
+		return {"error": "Só o primeiro passeio pode ser pulado"}
+	var route := str(open.route)
+	var def := walk_def(route)
+	dog.apply({"energy": float(open.get("energy", 0))}, now())
+	_count("leash_walk")
+	_count("leash_walk:" + route)
+	_count("leash_skipped")
+	_count("walk")
+	_count("walk:" + route)
+	_note_route(route)
+	park.leash_tutorial = maxi(park.leash_tutorial, (Database.leash.get("tutorial", {}).get("steps", []) as Array).size())
+	var result := {"route": route, "paws": 0, "best": int(park.leash_best.get(route, 0)), "courage": 0, "courage_before": courage(),
+			"items": {}, "greeted": [], "buddy": "", "first_route": false, "level_up": 0, "end_world": str(def.get("leash", {}).get("end_world", "")),
+			"story": "", "coins": 0, "needs": {}, "early": false, "progress": 0.0, "skipped": true}
+	park.leash_open = {}
+	Events.leash_walk_finished.emit(result)
+	_changed()
 	return result
 
 

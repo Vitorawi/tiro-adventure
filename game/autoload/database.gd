@@ -236,6 +236,8 @@ func leash_problems() -> Array[String]:
 			continue
 		if int(block.get("scents", -1)) < 0 or int(block.get("scare_count", -1)) < 0:
 			problems.append("leash: %s sem scents/scare_count" % id)
+		if block.has("duration") and (float(block.duration) < 15.0 or float(block.duration) > float(leash.get("duration", 50)) * 2.0):
+			problems.append("leash: %s com duration fora de 15 s e do dobro do padrão" % id)
 		for scare: String in block.get("scares", []):
 			if not scares.has(scare):
 				problems.append("leash: %s cita susto inexistente %s" % [id, scare])
