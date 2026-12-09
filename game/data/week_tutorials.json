@@ -889,6 +889,86 @@
       "quest": "week_hide"
     },
     {
+      "id": "leash_on",
+      "day": 12,
+      "title": "A primeira coleira",
+      "format": "hand",
+      "npc": "lais",
+      "text": "A coleira está na Mochila. Toque nela e escolha Dar para pôr no Tiro.",
+      "steps": [
+        {
+          "target": "BagTab",
+          "say": "Trouxe uma coleira só dele! Abra a Mochila."
+        },
+        {
+          "target": "Item_first_leash",
+          "say": "Aqui está a coleira. Toque nela."
+        },
+        {
+          "target": "GiveGrowth_first_leash",
+          "say": "Toque em Dar para pôr a coleira no Tiro."
+        }
+      ],
+      "done": "delivered:first_leash",
+      "quest": "park_leash",
+      "late": true
+    },
+    {
+      "id": "leash_go",
+      "day": 12,
+      "title": "Até a Praça",
+      "format": "hand",
+      "npc": "lais",
+      "text": "Abra o Mapa e toque na Praça: o Tiro e a Laís passeiam juntos até lá.",
+      "steps": [
+        {
+          "target": "MapTab",
+          "say": "Agora vamos passear! Toque em Mapa."
+        },
+        {
+          "target": "MapButton",
+          "say": "Toque aqui para escolher o lugar."
+        },
+        {
+          "target": "WorldCard_park",
+          "say": "A Praça está quase aberta! Toque nela para passear junto até lá."
+        }
+      ],
+      "done": "leash_walk:to_park",
+      "min_value": 1,
+      "quest": "park_first_walk",
+      "late": true
+    },
+    {
+      "id": "park_open",
+      "day": 12,
+      "title": "A Praça abriu!",
+      "format": "hand",
+      "npc": "lais",
+      "text": "A Praça está aberta. Toque na Nina para conhecer a sua nova amiga.",
+      "steps": [
+        {
+          "target": "MapTab",
+          "say": "A Praça abriu! Toque em Mapa."
+        },
+        {
+          "target": "MapButton",
+          "say": "Toque aqui para escolher o lugar."
+        },
+        {
+          "target": "WorldCard_park",
+          "say": "Vamos para a Praça!"
+        },
+        {
+          "target": "@npc_nina",
+          "say": "Lá vai conhecer a Nina. Toque nela!"
+        }
+      ],
+      "done": "talk:nina",
+      "quest": "nina_meet",
+      "late": true
+    },
+    {
       "id": "leash_panel",
       "day": 12,
       "title": "Passear junto",

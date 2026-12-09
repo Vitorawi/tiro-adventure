@@ -36,6 +36,7 @@ func _run() -> void:
 	_state_checks()
 	_play_first_steps()
 	_teething_checks()
+	_guide_checks()
 	print("PRACA PROTOTYPE TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -99,3 +100,40 @@ func _teething_checks() -> void:
 	check(_progress().call("chapter_index") == 12, "teething: capítulo 12 começou")
 	check(_progress().call("current_main_quest") == "park_leash", "teething: primeiro passo do 12 ativo: " + str(_progress().call("current_main_quest")))
 	check(state.get("inventory").call("count", "first_leash") == 1, "teething: coleira veio pela história")
+
+
+## Depois do Dentinhos: o Ir e o cartão da Praça levam ao Passear junto; texto humano; sem pedidos antigos.
+func _guide_checks() -> void:
+	var places: Script = load("res://scripts/ui/places.gd")
+	var goal_target: Dictionary = places.call("goal_target", {"type": "stat", "key": "leash_walk:to_park", "target": 1})
+	check(str(goal_target.get("leash", "")) == "to_park", "o Ir do passo leva ao Passear junto: " + str(goal_target))
+	var quest_go: Dictionary = Database_quest("park_first_walk").get("go", {})
+	check(str(quest_go.get("leash", "")) == "to_park", "o passo da Praça tem Ir = Passear junto")
+	check(str(places.call("world_leash_route", "park")) == "to_park", "cartão da Praça: só falta o Passear junto")
+	check(state.call("deliver_growth", "first_leash") == "" and state.call("claim_quest", "park_leash") == "", "coleira dada e passo 1 recebido")
+	check(state.call("leash_walk_error", "to_park") == "", "o toque no cartão pode começar o passeio: " + str(state.call("leash_walk_error", "to_park")))
+	var reason := str(_progress().call("requirement_error", {"stats": {"leash_walk:to_park": 1}}))
+	check(reason != "" and not ("leash_walk:" in reason), "texto do requisito sem chave crua: " + reason)
+	for id: String in Database_all_worlds():
+		var text := str(places.call("world_error", id))
+		check(not ("leash_walk:" in text), "mundo %s: texto sem chave crua: %s" % [id, text])
+	var lines: Array[String] = []
+	var active: Dictionary = _progress().call("active_steps")
+	for id: String in active.values():
+		var quest := Database_quest(id)
+		if quest.get("kind", "") == "line" and str(quest.line) in ["bloblo", "flavors"]:
+			lines.append(id)
+	check(lines.is_empty(), "sem missão antiga da vovó ativa: " + str(lines))
+	check(_progress().claimed_quests.has("bloblo_meet") and _progress().claimed_quests.has("bloblo_stew"), "pedidos antigos recebidos")
+	var lessons: Array = root.get_node("Database").get("week_tutorials")
+	var ids: Array = lessons.map(func(row: Dictionary) -> String: return row.id)
+	for id: String in ["leash_on", "leash_go", "park_open"]:
+		check(ids.has(id), "lição " + id)
+
+
+func Database_quest(id: String) -> Dictionary:
+	return root.get_node("Database").get("quests").get(id, {})
+
+
+func Database_all_worlds() -> Array:
+	return root.get_node("Database").get("worlds").keys()

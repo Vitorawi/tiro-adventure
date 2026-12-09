@@ -54,6 +54,7 @@ func _ready() -> void:
 		var row := WorldCard.new()
 		row.setup(world_id)
 		row.pressed.connect(_choose.bind(world_id))
+		row.locked_pressed.connect(_choose)
 		_rows.add_child(row)
 		_buttons.append(row)
 	_plate = SellUi.soft(TextureRect.new())
@@ -228,8 +229,17 @@ func dismiss() -> void:
 
 
 func _choose(id: String) -> void:
-	if Places.world_error(id) == "":
+	var reason := Places.world_error(id)
+	if reason == "":
 		chosen.emit(id)
+		return
+	# Praça trancada só por falta do primeiro Passear junto: o toque começa o passeio.
+	var route := Places.world_leash_route(id)
+	if route != "" and GameState.leash_walk_error(route) == "":
+		dismiss()
+		LeashWalk.start(route)
+	else:
+		Events.toast_requested.emit(GameState.leash_walk_error(route) if route != "" else reason)
 
 
 func _on_background_input(event: InputEvent) -> void:

@@ -5351,6 +5351,7 @@ func dev_start_praca() -> void:
 			"delivered": growth.delivered.get(id, {}).duplicate(true), "summary": {}, "after_coat": 0.0}
 	growth.pending_reveal = ""
 	growth.ready_seen = "teething"
+	_dev_close_old_lines()
 	_dev_week_finish()
 
 
@@ -5376,10 +5377,51 @@ func dev_start_teething() -> void:
 		"delivered": growth.delivered.get("puppy", {}).duplicate(true), "summary": {}, "after_coat": 0.0}
 	growth.pending_reveal = ""
 	_dev_teething_requirements()
+	_dev_close_old_lines()
 	_dev_week_finish()
 	_sync_growth()
 	_changed()
 
+
+## Protótipo: marca como recebidas, SEM prêmio, as missões secundárias das linhas da vovó dos capítulos 1–11
+## (pedidos antigos que só atrapalham a Praça). Ficam de fora as ligadas ao capítulo 12+ (`shared_with`, `quest`),
+## as do curral/leite e as que dependem de requisitos além de capítulo/missões antigas.
+func _dev_close_old_lines() -> void:
+	var used := {}
+	for id: String in Database.quests:
+		var quest: Dictionary = Database.quests[id]
+		if quest.get("kind", "") == "main" and int(quest.get("chapter", 0)) >= 12:
+			if quest.has("shared_with"):
+				used[str(quest.shared_with)] = true
+			for goal: Dictionary in quest.get("goals", []):
+				if goal.get("type", "") == "quest":
+					used[str(goal.key)] = true
+	var closed := {}
+	var changed := true
+	while changed:
+		changed = false
+		for id: String in Database.quests:
+			var quest: Dictionary = Database.quests[id]
+			if quest.get("kind", "") != "line" or closed.has(id) or used.has(id) or not str(quest.line) in ["bloblo", "flavors"]:
+				continue
+			var text := JSON.stringify(quest)
+			if "cow" in text or "milk" in text or "barn" in text:
+				continue
+			var req: Dictionary = quest.get("requirements", {})
+			var fits := int(req.get("chapter", 1)) <= 11
+			for key: String in req:
+				if key not in ["chapter", "quests"]:
+					fits = false
+			for required: String in req.get("quests", []):
+				var needed: Dictionary = Database.quests.get(required, {})
+				if not (needed.get("kind", "") == "main" and int(needed.get("chapter", 0)) <= 11) and not closed.has(required):
+					fits = false
+			if fits:
+				closed[id] = true
+				changed = true
+	for id: String in closed:
+		if not progress.claimed_quests.has(id):
+			_finish_quest(id, false)
 
 ## Cumpre de verdade cada requisito do Dentinhos nos contadores que o `growth_info` lê.
 func _dev_teething_requirements() -> void:

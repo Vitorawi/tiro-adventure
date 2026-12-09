@@ -33,6 +33,10 @@ static func tex(file: String) -> Texture2D:
 	return load(HomeUi.DIR + "map_" + file + ".png") as Texture2D
 
 
+## Toque num cartão trancado (um `Button` desabilitado não emite `pressed`): a casca decide se vira um Passear junto.
+signal locked_pressed(world_id: String)
+
+
 func setup(id: String) -> void:
 	world_id = id
 	name = "WorldCard_" + id
@@ -139,6 +143,7 @@ func disc_width() -> float:
 
 func refresh(current: String) -> void:
 	disabled = Places.world_error(world_id) != ""
+	set_meta("guide_ok", disabled and Places.world_leash_route(world_id) != "" and GameState.leash_walk_error(Places.world_leash_route(world_id)) == "")
 	_here.visible = not disabled and current == world_id
 	_halo.visible = _here.visible
 	_lock.visible = disabled
@@ -297,3 +302,9 @@ func _ignore_mouse(node: Control) -> void:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for child: Node in node.get_children():
 		if child is Control: _ignore_mouse(child)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if disabled and click != null and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and Rect2(Vector2.ZERO, size).has_point(click.position):
+		locked_pressed.emit(world_id)

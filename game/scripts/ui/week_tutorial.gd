@@ -225,6 +225,8 @@ func _action_done(lesson: Dictionary) -> bool:
 	# "owned:<melhoria>" e "growth:<fase>" não são contadores: o que vale é ter a caminha / já ser aquela fase.
 	if stat.begins_with("owned:"):
 		return GameState.has_upgrade(stat.trim_prefix("owned:"))
+	if stat.begins_with("delivered:"):
+		return GameState.goal_value({"type": "week_delivered", "key": stat.trim_prefix("delivered:")}) >= 1
 	if stat.begins_with("growth:"):
 		return GameState.growth.phase_index() >= GameState.growth.phase_index(stat.trim_prefix("growth:"))
 	return stat != "" and GameState.progress.stat(stat) >= int(lesson.get("min_value", 1))
@@ -487,7 +489,7 @@ func _control_rect(node_name: String, scope: Node = null) -> Rect2:
 			continue
 		if game != null and control != game and not game.is_ancestor_of(control):
 			continue
-		if control is BaseButton and control.disabled:
+		if control is BaseButton and control.disabled and not bool(control.get_meta("guide_ok", false)):
 			continue
 		var rect := control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
 		var parent := control.get_parent()
@@ -542,12 +544,13 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var park := main.find_child("World_park", true, false) as RoomView
 		if is_instance_valid(park) and park.is_visible_in_tree():
 			return park.week_tutorial_rect("trail")
-	if id == "npc_bloblo":
+	if id.begins_with("npc_"):
 		if not behind and (_sheet_open() or _minigame()):
 			return Rect2()
-		var farm := main.find_child("World_farm", true, false) as RoomView
-		if is_instance_valid(farm) and farm.is_visible_in_tree():
-			return farm.week_tutorial_rect("npc:bloblo")
+		var npc_id := id.trim_prefix("npc_")
+		var npc_room := main.find_child("World_" + Database.npc_world(npc_id), true, false) as RoomView
+		if is_instance_valid(npc_room) and npc_room.is_visible_in_tree():
+			return npc_room.week_tutorial_rect("npc:" + npc_id)
 	if id in ["picar", "mexer", "servir"]:
 		var kitchen := CookTogether.current()
 		if kitchen != null and kitchen.phase == id:

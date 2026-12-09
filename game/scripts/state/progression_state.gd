@@ -280,6 +280,9 @@ func requirement_error(requirements: Dictionary) -> String:
 		if missing > 0:
 			if key.begins_with("buy:"):
 				return "Compre na banca da vovó"
+			if key.begins_with("leash_walk:"):
+				var walk: Dictionary = Database.walks.get("walks", {}).get(key.trim_prefix("leash_walk:"), {})
+				return "Passeie junto: " + str(walk.get("name", "até lá"))
 			var label: String = Database.progression.settings.get("stat_labels", {}).get(key, key)
 			return "Faça mais %d %s" % [missing, label]
 	for channel: String in requirements.get("distinct_orders", {}):

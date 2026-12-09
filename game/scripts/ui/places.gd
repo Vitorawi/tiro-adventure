@@ -486,6 +486,19 @@ static func world_error(world_id: String) -> String:
 	return GameState.requirement_error(Database.worlds.get(world_id, {}).get("requirements", {}))
 
 
+## Se o único requisito que falta do mundo é um Passear junto (`leash_walk:<rota>`), devolve a rota; senão "".
+static func world_leash_route(world_id: String) -> String:
+	var requirements: Dictionary = Database.worlds.get(world_id, {}).get("requirements", {})
+	var stats: Dictionary = requirements.get("stats", {})
+	for key: String in stats:
+		if key.begins_with("leash_walk:") and GameState.progress.stat(key) < int(stats[key]):
+			var rest := requirements.duplicate(true)
+			(rest.stats as Dictionary).erase(key)
+			if GameState.requirement_error(rest) == "":
+				return key.trim_prefix("leash_walk:")
+	return ""
+
+
 ## Mostra o capítulo de abertura e a história/missão exigida, conforme pedido do Vitor.
 static func unlock_hint(world_id: String) -> Dictionary:
 	var requirements: Dictionary = Database.worlds.get(world_id, {}).get("requirements", {})
@@ -732,7 +745,7 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				for sold: Dictionary in Database.shops_selling(key.trim_prefix("bought:")):
 					return goal_target({"type": "stat", "key": "shop:" + str(sold.id)})
 			if key.begins_with("leash_walk:"):
-				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:" + key.trim_prefix("leash_walk:"), "hint": "Passear junto"}
+				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:" + key.trim_prefix("leash_walk:"), "leash": key.trim_prefix("leash_walk:"), "hint": "Passear junto"}
 			if key == "walk" or key.begins_with("walk:") or key.begins_with("walk_"):
 				return _panel_target("walks")
 			if key == "feed" or key.begins_with("feed:"):
