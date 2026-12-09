@@ -171,7 +171,8 @@ func _run() -> void:
 		if state.call("trick_is_lesson", id):
 			check(int(requirements.get("story_day", 0)) > 0 and not requirements.has("bond"), "aula de %s abre pelo dia" % id)
 		else:
-			check(str(requirements.get("growth", "")) != "" and not requirements.has("bond"), "truque da Nina %s abre pela fase" % id)
+			# Praça e mata: o Rola abre pela coragem (degrau 4), os outros pela fase
+			check((str(requirements.get("growth", "")) != "" or int(requirements.get("courage_level", 0)) > 0) and not requirements.has("bond"), "truque da Nina %s abre pela fase ou pela coragem" % id)
 	# Vínculo saiu.
 	check(not state.dog.to_dict().has("affection") and not root.get_node("Database").progression.has("bond_levels"), "afeto e níveis de vínculo removidos")
 	check(not JSON.stringify(walks).contains("affection") and not JSON.stringify(walks).contains("\"bond\""), "passeios sem afeto nem vínculo")

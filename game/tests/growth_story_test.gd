@@ -7,9 +7,9 @@ const FORBIDDEN: Array[String] = ["Recolher", "Coletar", "Conclua:", " · Conclu
 const GROWTH_QUESTS := {
 	"growth_1_puppy": ["puppy", 1, 160],
 	"growth_3_teething": ["teething", 11, 20],
-	"growth_6_explorer": ["explorer", 14, 50],
-	"growth_9_young": ["young", 17, 40],
-	"growth_12_adult": ["adult", 20, 40],
+	"growth_6_explorer": ["explorer", 17, 40],
+	"growth_9_young": ["young", 22, 40],
+	"growth_12_adult": ["adult", 25, 40],
 }
 
 var state: Node
@@ -61,50 +61,45 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-## Dados: nove missões novas da história, ordem e objetivos exatos.
+## Praça e mata (etapa 03): o capítulo 12 abre pela coleira; a Praça abre no primeiro Passear junto,
+## a Natureza pela trilha e a Vila só no capítulo 18.
 func _walks_before_nature() -> void:
 	_fresh("teething")
 	for id: String in db.quests:
 		var quest: Dictionary = db.quests[id]
-		if quest.get("kind", "") == "main" and int(quest.get("chapter", 0)) <= 12 and id != "main_4_nina_chest":
+		if quest.get("kind", "") == "main" and int(quest.get("chapter", 0)) <= 11:
 			state.progress.claimed_quests[id] = true
 	state._changed()
-	check(state.progress.chapter_index() == 12 and state.progress.current_main_quest() == "main_4_nina_chest", "primeira encomenda mantém história nos passeios")
-	check(state.progress.displayed_main_quest() == "nina_meet", "principal começa apresentando a Nina")
-	check(state.requirement_error(db.worlds.park.requirements) == "" and state.requirement_error(db.worlds.village.requirements) == "", "Vila e Praça acessíveis sem Natureza")
-	check(state.requirement_error(db.worlds.nature.requirements) != "" and not state.progress.npc_visible("guide"), "Natureza e Guia aguardam o baú")
-	check(state.requirement_error(db.worlds.village.places.gate.requirements) != "" and state.requirement_error(db.progression.upgrades.forest_open.requirements) != "", "portão e Bosque também aguardam")
+	check(state.progress.chapter_index() == 12 and state.progress.current_main_quest() == "park_leash", "o capítulo 12 abre pela coleira")
+	check(state.requirement_error(db.worlds.park.requirements) != "" and state.requirement_error(db.worlds.village.requirements) != "" and state.requirement_error(db.worlds.nature.requirements) != "", "Praça, Vila e Natureza fechadas no começo do capítulo 12")
+	state.progress.claimed_quests["park_leash"] = true
+	state.progress.claimed_quests["park_first_walk"] = true
+	state.progress.stats["leash_walk:to_park"] = 1
+	state._changed()
+	check(state.requirement_error(db.worlds.park.requirements) == "" and state.requirement_error(db.worlds.village.requirements) != "", "Praça abre no primeiro Passear junto; a Vila espera o capítulo 18")
+	check(state.requirement_error(db.worlds.nature.requirements) != "" and not state.progress.npc_visible("guide"), "Natureza e Guia aguardam a trilha")
+	check(state.progress.displayed_main_quest() == "nina_meet", "principal apresenta a Nina")
 	state.talk_to("nina")
 	check(state.claim_quest("nina_meet") == "", "conhece a Nina")
-	check(state.progress.displayed_main_quest() == "nina_walk", "principal segue ao primeiro passeio")
+	check(state.progress.displayed_main_quest() == "park_more_walks", "principal segue aos passeios do capítulo 12")
 	check(state.start_walk("park_loop") == "", "primeiro passeio não exige Natureza")
 	state.test_time += float(db.walks.walks.park_loop.seconds) + 1.0
 	check(state.return_due_walk(false), "Tiro volta do passeio")
 	state.claim_walk_baggage()
 	check(state.inventory.count("stick") >= 2, "passeio garante os gravetos sem madeira da Natureza")
 	check(state.claim_quest("nina_walk") == "", "recebe missão do passeio")
-	check(state.progress.displayed_main_quest() == "bloblo_chest", "principal aponta o baú da Nina")
-	check(state.buy_upgrade("chest") == "", "constrói baú com os achados")
-	_reload()
-	check(state.progress.chapter_index() == 12 and state.requirement_error(db.worlds.nature.requirements) != "", "baú construído sem receber missão ainda não abre Natureza, inclusive após reload")
-	var coins_before: int = state.coins
-	check(state.claim_quest("bloblo_chest") == "", "recebe missão do baú")
-	check(state.progress.claimed_quests.has("main_4_nina_chest") and state.progress.current_main_quest() == "lais_forest", "baú recebido leva diretamente a Além do portão")
-	check(state.coins == coins_before + 10 + int(db.progression.chapters[11].rewards.coins), "só missão canônica e capítulo pagam, sem prêmio duplicado")
-	check(state.progress.npc_visible("guide") and state.quest_unlocked("guide_meet") and state.requirement_error(db.worlds.nature.requirements) == "", "Natureza e Guia abrem juntos depois da missão")
-	coins_before = state.coins
-	state.progress.claimed_quests.erase("main_4_nina_chest")
-	_reload()
-	check(state.progress.current_main_quest() == "lais_forest" and state.coins == coins_before, "save com baú já recebido reconhece marco sem repetir prêmio")
+	state.progress.stats["leash_walk:forest_trail"] = 1
+	state._changed()
+	check(state.requirement_error(db.worlds.nature.requirements) == "", "a trilha abre a Natureza")
 
 
 func _data() -> void:
-	check(db.quests.size() == 157, "157 entradas no catálogo: %d" % db.quests.size())
+	check(db.quests.size() == 182, "182 entradas no catálogo (Praça e mata): %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 81, "81 missões principais: %d" % mains)
+	check(mains == 105, "105 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]
@@ -119,7 +114,7 @@ func _data() -> void:
 	check(db.quests.explorer_6_eggs.shared_with == "main_9_eggs" and int(db.quests.explorer_6_eggs.order) == 45, "explorer_6_eggs orienta os ovos")
 	check(db.quests.young_9_milk.shared_with == "main_9_flour" and int(db.quests.young_9_milk.order) == 35, "young_9_milk orienta o moinho")
 	var shampoo: Dictionary = db.quests.young_8_shampoo
-	check(int(shampoo.order) == 40 and int(shampoo.chapter) == 16 and shampoo.goals[0].key == "shampoo_bath" and int(shampoo.goals[0].target) == 1, "young_8_shampoo: 1 banho com xampu")
+	check(int(shampoo.order) == 40 and int(shampoo.chapter) == 21 and shampoo.goals[0].key == "shampoo_bath" and int(shampoo.goals[0].target) == 1, "young_8_shampoo: 1 banho com xampu")
 	check(db.growth.phases.size() == 6, "seis fases")
 	check(str(state.growth_info().phase) == "newborn", "começa recém-chegado")
 
@@ -189,17 +184,15 @@ func _recognized() -> void:
 ## Pares shared_with: entrega e prêmio uma vez, só na missão do personagem.
 func _pairs() -> void:
 	# Ovos e farinha da vovó.
-	_fresh("teething")
+	_fresh("explorer")
 	state.dev_complete_quest("main_5_bricks")
-	check(state.progress.current_main_quest() == "lais_fish_stew", "depois dos tijolos vem o ensopado")
-	state.dev_complete_quest("lais_fish_stew")
-	check(state.progress.current_main_quest() == "explorer_6_eggs", "depois do ensopado vem a ração com ovo")
+	check(state.progress.current_main_quest() == "explorer_6_eggs", "depois dos tijolos vem a ração com ovo (o ensopado agora é do capítulo 16)")
 	state.dev_complete_quest("main_9_coop")
 	state.progress.count("produce:egg", 2)
 	var coins: int = state.coins
 	check(state.claim_quest("main_9_eggs") == "", "vovó recebe os ovos")
-	check(state.progress.claimed_quests.has("explorer_6_eggs") and state.coins - coins == 35, "ovos: 35 moedas, uma vez")
-	check(state.progress.current_main_quest() == "growth_6_explorer", "ovos feitos: agora é crescer")
+	check(state.progress.claimed_quests.has("explorer_6_eggs") and state.coins - coins == 35 + int(db.progression.chapters[18].rewards.coins), "ovos: 35 moedas + prêmio do capítulo 19, uma vez")
+	check(state.progress.current_main_quest() == "market_day", "ovos feitos: o capítulo 19 termina (o crescer do Aventureiro é do capítulo 17)")
 	_fresh("explorer")
 	state.dev_complete_quest("atelier_open")
 	check(state.progress.current_main_quest() == "young_9_milk", "depois do ateliê vem o mingau")
@@ -227,9 +220,10 @@ func _pairs() -> void:
 func _samples() -> void:
 	var cases := [
 		[6, "puppy", "week_bridge"],
-		[13, "teething", "lais_forest"],
-		[16, "explorer", "main_7_orchard"],
-		[19, "young", "community_11_garden"],
+		[13, "teething", "park_pipoca"],
+		[16, "teething", "farm_cow_barn"],
+		[18, "explorer", "lais_village"],
+		[24, "young", "community_11_garden"],
 	]
 	for entry: Array in cases:
 		_fresh()
@@ -242,7 +236,7 @@ func _samples() -> void:
 		check(str(state.growth_info().phase) == entry[1], "painel de crescimento na fase " + str(entry[1]))
 	# Capítulo 12: o último passo é crescer; o final vem depois.
 	_fresh()
-	state.dev_jump_to_chapter(19)
+	state.dev_jump_to_chapter(24)
 	state.dev_complete_quest("community_12_memory")
 	check(state.growth.phase == "young" and state.progress.current_main_quest() == "growth_12_adult", "festa feita: falta o Azul e Dourado")
 	state.growth.phase = "adult"
@@ -256,14 +250,14 @@ func _unlocks() -> void:
 	_fresh("newborn")
 	state.dev_complete_quest("nina_pipoca")
 	state.growth.phase = "newborn"  # o atalho dev também faz o Tiro crescer junto da história
-	var expect := {"talk": "Dentinhos", "roll": "Aventureiro", "jump": "Aventureiro", "spin": "Mocinho"}
+	state.dev_add_courage(500)  # Praça e mata: truques e passeios também pedem Coragem; aqui só a fase conta
+	var expect := {"talk": "Dentinhos", "jump": "Aventureiro", "spin": "Mocinho"}
 	for trick: String in expect:
 		check(state.trick_available_error(trick) == "Quando ele for " + expect[trick], "truque %s: %s (veio %s)" % [trick, expect[trick], state.trick_available_error(trick)])
 	state.growth.phase = "teething"
 	check(state.trick_available_error("talk") == "", "dentinhos libera Fala com a Nina")
-	check(state.trick_available_error("roll") == "Quando ele for Aventureiro", "rola ainda trava")
 	state.growth.phase = "explorer"
-	check(state.trick_available_error("roll") == "" and state.trick_available_error("jump") == "", "aventureiro libera rola e pula")
+	check(state.trick_available_error("jump") == "", "aventureiro libera pula (Rola pede Coragem, não fase: Praça e mata)")
 	check(state.trick_available_error("spin") == "Quando ele for Mocinho", "gira ainda trava")
 	state.growth.phase = "young"
 	check(state.trick_available_error("spin") == "", "mocinho libera gira")
@@ -273,6 +267,7 @@ func _unlocks() -> void:
 		state.dev_unlock_everything()
 		state.growth.phase = "teething"
 		state.progress.stats["walk"] = 99
+		state.dev_add_courage(500)
 		check(state.walk_lock_error(id) == "Quando ele for " + walk_phase[id][1], "passeio %s trava (veio %s)" % [id, state.walk_lock_error(id)])
 		state.growth.phase = walk_phase[id][0]
 		check(state.walk_lock_error(id) == "", "passeio %s abre na fase (veio %s)" % [id, state.walk_lock_error(id)])

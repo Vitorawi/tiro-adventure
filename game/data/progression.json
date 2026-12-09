@@ -498,7 +498,7 @@
       },
       "requirements": {
         "quests": [
-          "lais_forest"
+          "main_4_bench"
         ]
       },
       "icon": "station_warehouse"
@@ -958,9 +958,8 @@
         "wood": 6
       },
       "requirements": {
-        "growth": "teething",
         "quests": [
-          "main_4_materials"
+          "trail_pebbles"
         ]
       },
       "skill_xp": {
@@ -973,11 +972,20 @@
       "name": "Desbloquear Caverna",
       "world": "nature",
       "description": "Abre a busca de pedra.",
-      "cost": 80,
+      "cost": 0,
       "materials": {},
       "requirements": {
-        "chapter": 13
+        "growth": "explorer"
       },
+      "auto_grant": {
+        "growth": "explorer",
+        "courage": 110,
+        "items": {
+          "lantern": 1
+        }
+      },
+      "auto_hint": "Coragem 110 e uma lanterna",
+      "auto_notice": "A Caverna abriu!",
       "skill_xp": {
         "adventure": 15
       },
@@ -1395,18 +1403,17 @@
       "name": "Curral",
       "world": "farm",
       "description": "Chega vazio: compre as vacas uma por uma. Trigo vira leite.",
-      "cost": 420,
+      "cost": 320,
       "materials": {
         "plank": 6
       },
       "requirements": {
-        "growth": "teething",
+        "quests": [
+          "cart_crate"
+        ],
         "owned": [
           "chicken_coop"
-        ],
-        "produced": {
-          "egg": 2
-        }
+        ]
       },
       "skill_xp": {
         "adventure": 25
@@ -1442,8 +1449,7 @@
         "stone": 6
       },
       "requirements": {
-        "growth": "teething",
-        "chapter": 13,
+        "chapter": 18,
         "owned": [
           "chicken_coop"
         ]
@@ -1482,8 +1488,7 @@
         "brick": 3
       },
       "requirements": {
-        "growth": "teething",
-        "chapter": 13,
+        "chapter": 18,
         "owned": [
           "cow_barn"
         ]
@@ -1517,20 +1522,35 @@
       "name": "Desbloquear Bosque",
       "world": "nature",
       "description": "Abre a busca de madeira.",
-      "cost": 40,
+      "cost": 0,
       "requirements": {
-        "chapter": 13
+        "stats": {
+          "leash_walk:forest_trail": 1
+        }
       },
+      "auto_grant": {
+        "stats": {
+          "leash_walk:forest_trail": 1
+        }
+      },
+      "auto_hint": "Passeie pela Trilha do Bosque",
+      "auto_notice": "O Bosque abriu!",
       "icon": "item_wood"
     },
     "meadow_open": {
       "name": "Desbloquear Prado",
       "world": "nature",
       "description": "Abre a busca de fibras.",
-      "cost": 50,
+      "cost": 0,
       "requirements": {
-        "chapter": 13
+        "growth": "explorer"
       },
+      "auto_grant": {
+        "growth": "explorer",
+        "courage": 90
+      },
+      "auto_hint": "Coragem 90 depois do Aventureiro",
+      "auto_notice": "O Prado abriu!",
       "icon": "item_fiber"
     },
     "meadow_level_3": {
@@ -1559,7 +1579,7 @@
         "quests": [
           "first_meal"
         ],
-        "chapter": 12
+        "chapter": 19
       },
       "skill_xp": {
         "cooking": 10
@@ -1680,6 +1700,7 @@
       ],
       "resources": [
         "wood",
+        "stone",
         "hardwood"
       ],
       "slot_upgrades": [
@@ -1905,14 +1926,13 @@
   "activities": {
     "pebbles": {
       "name": "Pedras da margem",
-      "place": "creek",
+      "place": "walk",
       "description": "Pegue pequenas pedras com as mãos.",
       "seconds": 120,
       "nature_xp": 2,
       "requirements": {
-        "chapter": 13,
         "owned": [
-          "cave_open"
+          "forest_open"
         ]
       },
       "rewards": {
@@ -1932,7 +1952,6 @@
       "seconds": 900,
       "nature_xp": 12,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "forest_open"
         ]
@@ -1954,7 +1973,6 @@
       "seconds": 3600,
       "nature_xp": 35,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "forest_level_3"
         ]
@@ -1977,7 +1995,6 @@
       "seconds": 3600,
       "nature_xp": 35,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_level_2"
         ]
@@ -2000,7 +2017,6 @@
       "seconds": 7200,
       "nature_xp": 60,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_level_3"
         ]
@@ -2023,7 +2039,6 @@
       "seconds": 3600,
       "nature_xp": 35,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "meadow_level_2"
         ]
@@ -2046,7 +2061,6 @@
       "seconds": 120,
       "nature_xp": 2,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "forest_open"
         ]
@@ -2069,7 +2083,6 @@
       "seconds": 600,
       "nature_xp": 8,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_open"
         ]
@@ -2093,7 +2106,6 @@
       "seconds": 600,
       "nature_xp": 8,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_open"
         ]
@@ -2115,7 +2127,6 @@
       "seconds": 1200,
       "nature_xp": 16,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_level_2"
         ]
@@ -2138,7 +2149,6 @@
       "seconds": 2400,
       "nature_xp": 26,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "cave_level_3"
         ]
@@ -2182,7 +2192,6 @@
       "seconds": 600,
       "nature_xp": 8,
       "requirements": {
-        "chapter": 13,
         "owned": [
           "meadow_open"
         ]
@@ -2425,6 +2434,162 @@
       "special": true,
       "requirements": {
         "story_day": 7
+      }
+    },
+    "cart_big_fish_soup": {
+      "name": "Sopinha de peixe grande",
+      "dishes": [
+        {
+          "type": "sopinha",
+          "with": "peixe_grande",
+          "count": 1
+        }
+      ],
+      "coins": 70,
+      "special": false,
+      "requirements": {
+        "story_day": 15,
+        "rod": "reel_rod"
+      }
+    },
+    "cart_fish_cakes": {
+      "name": "Bolinhos para a estrada",
+      "dishes": [
+        {
+          "type": "biscoito",
+          "with": "peixe_grande",
+          "count": 2
+        }
+      ],
+      "coins": 110,
+      "special": false,
+      "requirements": {
+        "story_day": 15,
+        "rod": "reel_rod"
+      }
+    },
+    "cart_special_stew": {
+      "name": "Ensopado da lagoa",
+      "dishes": [
+        {
+          "type": "sopinha",
+          "with": "peixe_grande",
+          "count": 2
+        }
+      ],
+      "coins": 165,
+      "special": true,
+      "requirements": {
+        "story_day": 15,
+        "quests": [
+          "lais_fish_stew"
+        ]
+      }
+    },
+    "cart_milk_porridge": {
+      "name": "Mingau cremoso de leite",
+      "dishes": [
+        {
+          "type": "mingau",
+          "with": "leite",
+          "count": 1
+        }
+      ],
+      "coins": 80,
+      "special": false,
+      "requirements": {
+        "story_day": 16,
+        "quests": [
+          "farm_milk"
+        ]
+      }
+    },
+    "cart_milk_treats": {
+      "name": "Petiscos cremosos",
+      "dishes": [
+        {
+          "type": "petisco",
+          "with": "leite",
+          "count": 2
+        }
+      ],
+      "coins": 90,
+      "special": false,
+      "requirements": {
+        "story_day": 16,
+        "quests": [
+          "farm_milk"
+        ]
+      }
+    },
+    "cart_wood_sticks": {
+      "name": "Feixe de gravetos",
+      "kind": "wood",
+      "items": {
+        "stick": 6
+      },
+      "coins": 70,
+      "special": false,
+      "requirements": {
+        "quests": [
+          "main_4_bench"
+        ]
+      }
+    },
+    "cart_wood_crate": {
+      "name": "Caixote de feira",
+      "kind": "wood",
+      "items": {
+        "crate": 1
+      },
+      "coins": 120,
+      "special": false,
+      "requirements": {
+        "quests": [
+          "main_4_materials"
+        ]
+      }
+    },
+    "cart_wood_stool": {
+      "name": "Banquinho",
+      "kind": "wood",
+      "items": {
+        "stool": 1
+      },
+      "coins": 110,
+      "special": false,
+      "requirements": {
+        "quests": [
+          "cart_crate"
+        ]
+      }
+    },
+    "cart_wood_birdhouse": {
+      "name": "Casinha de passarinho",
+      "kind": "wood",
+      "items": {
+        "birdhouse": 1
+      },
+      "coins": 150,
+      "special": false,
+      "requirements": {
+        "quests": [
+          "farm_cow_barn"
+        ]
+      }
+    },
+    "cart_wood_fence": {
+      "name": "Cerquinha de jardim",
+      "kind": "wood",
+      "items": {
+        "garden_fence": 1
+      },
+      "coins": 200,
+      "special": true,
+      "requirements": {
+        "quests": [
+          "farm_cow_barn"
+        ]
       }
     }
   },
@@ -2950,12 +3115,68 @@
       "name": "O primeiro dentinho",
       "description": "Dê o mordedor, sirva o almoço de despedida e veja o Tiro crescer.",
       "target": "",
-      "rewards": {},
-      "unlocks_text": "A Vila está aberta!"
+      "rewards": {
+        "items": {
+          "first_leash": 1
+        }
+      },
+      "unlocks_text": "A coleira chegou! Hora de passear na Praça."
     },
     {
-      "name": "Vila e primeiros passeios",
-      "description": "Conheça a Vila e a Nina na Praça, passeie e monte o baú dos passeios.",
+      "name": "A coleira",
+      "description": "Ponha a coleira, passeie até a Praça e conheça a Nina.",
+      "target": "",
+      "rewards": {
+        "coins": 20
+      },
+      "unlocks_text": "A Pipoca quer conhecer o Tiro."
+    },
+    {
+      "name": "A Pipoca",
+      "description": "Acalme o Tiro, brinque com a Pipoca, aprenda Fala e passeie na Rua das flores.",
+      "target": "",
+      "rewards": {
+        "coins": 30
+      },
+      "unlocks_text": "Tem uma trilha atrás do mirante..."
+    },
+    {
+      "name": "A trilha",
+      "description": "Conheça o Fred e o Guia e entre no Bosque pela trilha.",
+      "target": "",
+      "rewards": {
+        "coins": 30
+      },
+      "unlocks_text": "A vovó tem ideias para essa madeira."
+    },
+    {
+      "name": "Mãos à obra",
+      "description": "Monte a bancada e o armazém, faça o graveto, o caixote e a vara de molinete.",
+      "target": "",
+      "rewards": {
+        "coins": 40
+      },
+      "unlocks_text": "Tábuas suficientes para um curral!"
+    },
+    {
+      "name": "Leite fresquinho",
+      "description": "Monte o curral, pegue leite e faça os primeiros pratos com leite.",
+      "target": "",
+      "rewards": {
+        "coins": 50
+      },
+      "unlocks_text": "O mirante está esperando."
+    },
+    {
+      "name": "O mirante",
+      "description": "Acalme o Tiro, aprenda Rola, suba ao mirante e veja o Tiro virar Aventureiro.",
+      "target": "",
+      "rewards": {},
+      "unlocks_text": "Prado e Caverna esperam pela coragem."
+    },
+    {
+      "name": "A Vila",
+      "description": "Conheça a Vila, venda ao Feirante e atenda encomendas.",
       "target": "",
       "rewards": {
         "coins": 40,
@@ -2963,19 +3184,7 @@
           "commerce": 20
         }
       },
-      "unlocks_text": "Baú pronto e missão recebida: abre o portão para a Natureza e o Guia."
-    },
-    {
-      "name": "Além do portão",
-      "description": "Explore a Natureza, junte madeira e monte a bancada.",
-      "target": "workbench",
-      "rewards": {
-        "coins": 60,
-        "skill_xp": {
-          "adventure": 20
-        }
-      },
-      "unlocks_text": "Avance para o próximo capítulo"
+      "unlocks_text": "A Vila está aberta!"
     },
     {
       "name": "Uma produção de verdade",
@@ -3088,7 +3297,7 @@
       "world": "village",
       "place": "market",
       "requirements": {
-        "chapter": 12
+        "chapter": 18
       }
     },
     "petshop": {
@@ -3316,6 +3525,21 @@
       },
       "max": 5
     },
+    "fishing_line_pack": {
+      "shop": "farm_stall",
+      "name": "Carretel de linha",
+      "items": {
+        "fishing_line": 1
+      },
+      "price": 60,
+      "icon": "item_fishing_line",
+      "requirements": {
+        "quests": [
+          "cart_crate"
+        ]
+      },
+      "daily": 1
+    },
     "daily_offer": {
       "shop": "farm_stall",
       "name": "Oferta do dia",
@@ -3329,7 +3553,7 @@
           "icon": "item_wood",
           "requirements": {
             "quests": [
-              "lais_forest"
+              "trail_walk"
             ]
           }
         },
@@ -3342,7 +3566,7 @@
           "icon": "item_stone",
           "requirements": {
             "quests": [
-              "lais_forest"
+              "trail_walk"
             ]
           }
         },
@@ -3364,7 +3588,7 @@
       "icon": "item_wood",
       "requirements": {
         "quests": [
-          "lais_forest"
+          "trail_walk"
         ]
       },
       "daily": 1
@@ -3394,7 +3618,7 @@
       "price": 180,
       "icon": "rod_reel",
       "requirements": {
-        "chapter": 13,
+        "chapter": 18,
         "fishing_level": 3
       },
       "max": 1
@@ -3487,7 +3711,7 @@
       "icon": "trick_roll",
       "animation": "roll_over",
       "requirements": {
-        "growth": "explorer",
+        "courage_level": 4,
         "quests": [
           "nina_pipoca"
         ]

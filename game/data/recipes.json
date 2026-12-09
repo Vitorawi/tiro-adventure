@@ -153,9 +153,7 @@
     "seconds": 1800,
     "skill": "agriculture",
     "skill_xp": 18,
-    "requirements": {
-      "chapter": 13
-    }
+    "requirements": {"owned": ["cow_barn"]}
   },
   "flour": {
     "station": "mill",
@@ -167,9 +165,7 @@
     "seconds": 300,
     "skill": "cooking",
     "skill_xp": 15,
-    "requirements": {
-      "chapter": 13
-    }
+    "requirements": {"chapter": 18}
   },
   "hardwood_planks": {
     "station": "workbench",
@@ -181,9 +177,7 @@
     "seconds": 480,
     "skill": "adventure",
     "skill_xp": 15,
-    "requirements": {
-      "chapter": 13
-    }
+    "requirements": {"quests": ["main_4_bench"]}
   },
   "cheese": {
     "station": "dairy",
@@ -195,9 +189,7 @@
     "seconds": 1200,
     "skill": "cooking",
     "skill_xp": 25,
-    "requirements": {
-      "chapter": 13
-    }
+    "requirements": {"chapter": 18}
   },
   "strawberry_pop": {
     "station": "blender",
@@ -583,9 +575,7 @@
     "qty": 2,
     "seconds": 300,
     "player_xp": 0,
-    "requirements": {
-      "chapter": 13
-    }
+    "requirements": {"chapter": 14}
   },
   "growth_kibble": {
     "station": "stove",
@@ -682,6 +672,115 @@
     "skill": "adventure",
     "skill_xp": 0,
     "player_xp": 0
+  },
+  "lantern": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 1,
+      "brick": 2,
+      "shiny_pebble": 1
+    },
+    "output": "lantern",
+    "qty": 1,
+    "seconds": 600,
+    "skill": "adventure",
+    "skill_xp": 15,
+    "player_xp": 0,
+    "requirements": {
+      "growth": "explorer"
+    }
+  },
+  "crate": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 3
+    },
+    "output": "crate",
+    "qty": 1,
+    "seconds": 600,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 4,
+    "requirements": {
+      "quests": [
+        "main_4_materials"
+      ]
+    }
+  },
+  "stool": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 2,
+      "stick": 2
+    },
+    "output": "stool",
+    "qty": 1,
+    "seconds": 480,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 4,
+    "requirements": {
+      "quests": [
+        "cart_crate"
+      ]
+    }
+  },
+  "birdhouse": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 2,
+      "stick": 2,
+      "brick": 1
+    },
+    "output": "birdhouse",
+    "qty": 1,
+    "seconds": 900,
+    "skill": "adventure",
+    "skill_xp": 12,
+    "player_xp": 5,
+    "requirements": {
+      "quests": [
+        "farm_cow_barn"
+      ]
+    }
+  },
+  "garden_fence": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 4,
+      "brick": 2
+    },
+    "output": "garden_fence",
+    "qty": 1,
+    "seconds": 1200,
+    "skill": "adventure",
+    "skill_xp": 15,
+    "player_xp": 6,
+    "requirements": {
+      "quests": [
+        "farm_cow_barn"
+      ]
+    }
+  },
+  "reel_rod": {
+    "station": "workbench",
+    "inputs": {
+      "plank": 2,
+      "stick": 4,
+      "fishing_line": 1
+    },
+    "output_rod": "reel_rod",
+    "effect": "Pega carpa, pacu e tambaqui",
+    "seconds": 900,
+    "skill": "adventure",
+    "skill_xp": 20,
+    "player_xp": 0,
+    "requirements": {
+      "quests": [
+        "cart_crate"
+      ],
+      "fishing_level": 2
+    }
   },
   "soft_brush": {
     "station": "workbench",

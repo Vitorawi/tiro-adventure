@@ -45,14 +45,14 @@ func run() -> void:
 	var prog: Dictionary = db.progression
 
 	# Estrutura: capítulos 2 a 11 na ordem do plano e pós-semana a partir do 12.
-	check(prog.chapters.size() == 20, "20 capítulos (11 da semana + 9 depois)")
+	check(prog.chapters.size() == 25, "25 capítulos (11 da semana + 14 depois: Praça e mata)")
 	check(state.week_last_chapter() == 11, "a semana termina no capítulo 11")
 	var expected := {
 		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish", "week_cart_order"],
 		5: ["week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish"],
 		8: ["week_invent", "week_book"], 9: ["week_cart_special", "week_bath"],
 		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_hide", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
-		12: ["lais_village", "first_sale", "main_2_order", "main_4_nina_chest"],
+		12: ["park_leash", "park_first_walk", "park_meet_nina", "park_more_walks"],
 	}
 	for chapter: int in expected:
 		check(state.progress.main_quests(chapter) == Array(expected[chapter], TYPE_STRING, "", null), "passos do capítulo %d" % chapter)
@@ -118,10 +118,10 @@ func run() -> void:
 	state.reset()
 	state.call("_count", "arrival_box")
 	state.dev_content_day(12)
-	state.growth.phase = "puppy"
-	check(state.requirement_error(db.worlds.village.requirements) != "", "Vila fechada antes dos Dentinhos")
 	state.growth.phase = "teething"
-	check(state.requirement_error(db.worlds.village.requirements) == "", "Vila abre com os Dentinhos")
+	check(state.requirement_error(db.worlds.village.requirements) != "", "Vila fechada no capítulo 12 (Praça e mata: a Vila é o 18)")
+	state.dev_content_day(18)
+	check(state.requirement_error(db.worlds.village.requirements) == "", "Vila abre no capítulo 18")
 
 	print("ATO3 CHAPTERS TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

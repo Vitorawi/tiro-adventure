@@ -218,7 +218,7 @@ func _mission_priority() -> void:
 
 func _first_sale_context() -> void:
 	state.call("reset")
-	state.call("dev_jump_to_chapter", 11)
+	state.call("dev_jump_to_chapter", 17)
 	state.get("inventory").from_dict({"carrot": 12})
 	check(state.call("sell", "carrot", 1, "farm") == "", "venda anterior no Sítio")
 	check(state.call("sell", "carrot", 1, "village") == "", "venda anterior na Vila")
@@ -256,7 +256,7 @@ func _supply() -> void:
 
 func _merchant_missions() -> void:
 	state.call("reset")
-	state.call("dev_jump_to_chapter", 11)
+	state.call("dev_jump_to_chapter", 17)
 	state.set("coins", 20000)
 	state.set("level", 20)
 	for token: String in ["farm", "fridge", "stove", "blender", "dairy", "atelier", "workbench"]:

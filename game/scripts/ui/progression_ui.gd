@@ -81,13 +81,21 @@ static func npc_view(npc_id: String) -> Control:
 		services.name = "NpcServices"
 		box.add_child(services)
 		for place_id: String in npc.get("services", []):
+			var service_world := world_id
 			var place: Dictionary = Database.worlds[world_id].places.get(place_id, {})
+			if place.is_empty():
+				# Personagem em dois mundos (o Guia): o serviço vale no mundo que tem o lugar.
+				for other: String in Database.worlds:
+					if npc_id in Database.worlds[other].get("npcs", []) and Database.worlds[other].places.has(place_id):
+						service_world = other
+						place = Database.worlds[other].places[place_id]
+						break
 			if place.is_empty() or Places.place_error(place) != "":
 				continue
 			var upgrade: String = place.get("upgrade", "")
 			if upgrade != "" and not GameState.has_upgrade(upgrade):
 				continue
-			services.add_child(_service_row(world_id, place_id, place))
+			services.add_child(_service_row(service_world, place_id, place))
 		# Sem serviços (Laís na casa com a história concluída) a lista vazia sai.
 		if services.get_child_count() == 0:
 			services.queue_free()
@@ -699,6 +707,8 @@ static func walks_panel() -> Control:
 		var open: Array[String] = []
 		var closed: Array[String] = []
 		for id: String in Database.walks.get("walks", {}):
+			if bool(Database.walks.walks[id].get("hidden_list", false)):
+				continue
 			if GameState.walk_lock_error(id) == "":
 				open.append(id)
 			elif closed.size() < 2:
@@ -906,6 +916,8 @@ static func walk_diary() -> Control:
 			card.add_child(note)
 		for id: String in Database.walks.get("walks", {}):
 			var data: Dictionary = Database.walks.walks[id]
+			if bool(data.get("hidden_list", false)):
+				continue
 			var locked := GameState.walk_lock_error(id) != ""
 			var rare := str(data.get("loot", {}).get("rare", {}).get("collection", ""))
 			var found := rare != "" and GameState.progress.collection.has(rare)
@@ -1475,7 +1487,7 @@ static func goal_icon(goal: Dictionary) -> Texture2D:
 			return npc_portrait(str(Database.quests.get(key, {}).get("npc", "")))
 		"project":
 			return UiKit.ui_icon(str(Database.project(key).get("icon", "tab_map")))
-		"growth":
+		"growth", "courage":
 			return UiKit.ui_icon("tab_pet")
 	return stat_icon(key)
 
@@ -1506,7 +1518,10 @@ static func stat_icon(key: String) -> Texture2D:
 static func goal_row(goal: Dictionary, value: int, px: int = 32) -> HBoxContainer:
 	var target := int(goal.get("target", 1))
 	var row := UiKit.hbox(8)
-	row.add_child(_growth_silhouette(goal, value, px) if str(goal.get("type", "")) == "growth" else UiKit.icon(goal_icon(goal), px))
+	if str(goal.get("type", "")) == "courage":
+		row.add_child(_courage_medal(value, px))
+	else:
+		row.add_child(_growth_silhouette(goal, value, px) if str(goal.get("type", "")) == "growth" else UiKit.icon(goal_icon(goal), px))
 	var info := UiKit.vbox(4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_child(UiKit.label(goal.get("label", ""), &"SmallLabel"))
@@ -1518,6 +1533,19 @@ static func goal_row(goal: Dictionary, value: int, px: int = 32) -> HBoxContaine
 	info.add_child(progress)
 	row.add_child(info)
 	return row
+
+
+## Objetivo de coragem: o medalhão do degrau que o Tiro está buscando (provisório até a arte da etapa 09).
+static func _courage_medal(_value: int, px: int) -> Control:
+	var info := GameState.courage_info()
+	var n: int = int(info.next_level) if int(info.next_level) >= 0 else int(info.level)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(px, px)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var medal := CourageUi.medal(n, px)
+	medal.name = "CourageGoalMedal"
+	holder.add_child(medal)
+	return holder
 
 
 ## Objetivo de crescimento: a silhueta da fase que vem (vira o retrato quando ele já cresceu).

@@ -7,7 +7,7 @@ var snapshots := false
 func food_order() -> Array[String]:
 	var result: Array[String] = []
 	var menu := pet.find_child("FoodMenu", true, false)
-	for item: Control in menu.get("grid").get_children():
+	for item: Control in menu.call("all_cards"):
 		result.append(str(item.name).trim_prefix("Care_"))
 	return result
 
@@ -33,6 +33,9 @@ func consume(id: String) -> void:
 	state.get("dog").needs.hunger = 10.0
 	var quantity: int = state.get("inventory").count(id)
 	var feeds: int = state.get("progress").stat("feed")
+	if not pet.find_child("FoodMenu", true, false).visible: await open_food()  # comer fecha a faixa
+	pet.find_child("FoodMenu", true, false).call("reveal", id)
+	await frames(4)
 	await touch_node("Care_" + id)
 	await frames()
 	check(state.get("inventory").count(id) == quantity - 1, "consome uma unidade de " + id)

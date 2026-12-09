@@ -265,6 +265,8 @@ func cart(special: bool, limit: int = 1) -> void:
 		ids.sort_custom(func(x: String, y: String) -> bool: return order_effort(x) < order_effort(y))  # o mais fácil primeiro
 		for id: String in ids:
 			var def: Dictionary = db.progression.cart_catalog[id]
+			if not def.has("dishes"):
+				continue
 			if bool(def.special) != special or delivered >= limit or state.cart_order_delivered(id):
 				continue
 			for line: Dictionary in def.dishes:
@@ -295,6 +297,8 @@ func daily_cart(story_special: bool = false) -> void:
 		if state.cart_day() != key or state.cart_order_delivered(id):
 			continue
 		var def: Dictionary = db.progression.cart_catalog[id]
+		if not def.has("dishes"):
+			continue  # pedido de madeira (Praça e mata): quem entrega é o robô da Praça
 		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 4:
 			continue
 		if not in_stock(def):
@@ -344,7 +348,7 @@ func line_needs(line: Dictionary) -> Dictionary:
 ## Esforço de um pedido para quem escolhe o mais fácil: ovos e peixe esperam (30 min e pescaria), banana depende do pomar.
 func order_effort(id: String) -> float:
 	var total := 0.0
-	for line: Dictionary in db.progression.cart_catalog[id].dishes:
+	for line: Dictionary in db.progression.cart_catalog[id].get("dishes", []):
 		var weight := 1.0
 		var per := line_needs(line)
 		if per.has("egg") or per.has("fish_tilapia"):
@@ -515,7 +519,7 @@ func spend_extras() -> void:
 			bought["hen_2"] = cal
 	if done_chapter >= 4:
 		for good in ["cart_bow", "cart_ball"]:
-			if int(state.week.get("bought_shop", {}).get(good, 0)) == 0 and not bought.has(good) and state.coins >= int(db.progression.shop_items[good].price) + reserve:
+			if state.progress.stat("bought:" + good) == 0 and not bought.has(good) and state.coins >= int(db.progression.shop_items[good].price) + reserve:
 				action("banca")
 				if state.buy_shop_item(good) == "":
 					bought[good] = cal
@@ -748,9 +752,8 @@ func chapter_eleven() -> void:
 	action("crescimento")
 	ok(state.grow(), "Virar Dentinhos")
 	claim("growth_3_teething")
-	state.note_world_visit("village")
-	state.note_screen_opened("village")
-	claim("lais_village")
+	# Plano Praça e mata: a semana termina no capítulo 12 (`park_leash`); a Vila só abre no capítulo 18.
+	check(state.progress.current_main_quest() == "park_leash", "Fim da semana no capítulo 12")
 
 
 ## Missão secreta (só o perfil `muito`): minhoca gorda no montinho, peixe dourado Perfeito, Ensopado Dourado 3 estrelas.

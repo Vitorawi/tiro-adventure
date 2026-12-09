@@ -39,6 +39,11 @@ func capture(id: String) -> void:
 func bounds(window: Control) -> void:
 	check(window != null and window.visible, "janelinha visível")
 	if window == null: return
+	if window.get_meta("food_picker", false):
+		check(pet.get_global_rect().encloses(window.get_global_rect()), "faixa de comidas dentro da tela")
+		check(window.get_global_rect().end.y <= control("TabBar").global_position.y - 4, "faixa de comidas acima da barra")
+		check(not window.get_global_rect().intersects(pet.call("head_rect")), "faixa de comidas preserva a cabeça")
+		return
 	check(window.get_script() == load("res://scripts/ui/care_choice_window.gd"), "construtor compartilhado")
 	check(window.get_meta("care_choice_window", false), "contrato compartilhado")
 	var body := window.get_node("Body") as Control

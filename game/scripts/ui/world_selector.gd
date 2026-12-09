@@ -133,7 +133,8 @@ func _total_height(card: float, title_h: float) -> Dictionary:
 	return {"height": top + rows_h + PAD + IN_B + art_y, "top": top, "art_y": art_y, "square_h": square_h, "wide_h": wide_h, "plate": plate}
 
 
-## Até o Dentinhos só aparecem os mundos abertos e UM trancado (a Vila); Praça e Natureza esperam a Vila abrir.
+## Praça e mata: antes do capítulo 12 só aparecem os mundos abertos (Casa e Sítio); a partir dele entram
+## também os trancados (Praça até o Passear junto, Natureza até a trilha, Vila até o capítulo 18).
 func _shown() -> Array[WorldCard]:
 	var shown: Array[WorldCard] = []
 	for row: WorldCard in _buttons:
@@ -143,7 +144,7 @@ func _shown() -> Array[WorldCard]:
 
 
 func _hidden(world_id: String) -> bool:
-	return world_id != "village" and Places.world_error("village") != "" and Places.world_error(world_id) != ""
+	return GameState.content_day() < 12 and Places.world_error(world_id) != ""
 
 
 ## O cartão largo (arte da Natureza) só existe com a Natureza por último e número ímpar de cartões.

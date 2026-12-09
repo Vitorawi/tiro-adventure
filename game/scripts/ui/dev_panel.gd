@@ -3,7 +3,7 @@ extends RefCounted
 ## Painel "Ferramentas DEV" (só na versão dev; aberto pelo selo DEV da barra superior).
 ## Cada botão chama um GameState.dev_*() ou o SaveManager. Ver docs/DEPLOY.md ("Versão dev").
 
-const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "perf": "Desempenho", "save": "Save"}
+const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Crescimento", "time": "Tempo", "pace": "Ritmo", "week": "Semana", "fishing": "Pesca", "park": "Praça", "perf": "Desempenho", "save": "Save"}
 
 static var _page: String = "resources"
 ## Toque duplo para recomeçar do zero: guarda até quando o segundo toque vale.
@@ -26,6 +26,8 @@ static func panel() -> Control:
 				_week(box)
 			"fishing":
 				_fishing(box)
+			"park":
+				_park(box)
 			"perf":
 				_perf(box)
 			"save":
@@ -123,6 +125,43 @@ static func _fishing(box: VBoxContainer) -> void:
 	_tool(tools, "Bolha agora", GameState.dev_bubble_now)
 	_tool(tools, "+50 XP de pesca", GameState.dev_fish_xp.bind(50))
 	_tool(tools, "Zerar pesca", GameState.dev_reset_fishing)
+
+
+## Aba "Praça": coragem (plano Praça e mata, etapa 00).
+static func _park(box: VBoxContainer) -> void:
+	var info := GameState.courage_info()
+	_section(box, "Coragem", "%d pontos · degrau %d (%s)" % [int(info.points), int(info.level), str(info.name)])
+	var tools := _grid(box)
+	_tool(tools, "+5 coragem", GameState.dev_add_courage.bind(5))
+	_tool(tools, "+20 coragem", GameState.dev_add_courage.bind(20))
+	_tool(tools, "Zerar coragem", GameState.dev_reset_courage)
+	_section(box, "Protótipo", "ZERA este save e começa no capítulo 12 (Dentinhos, coleira na Mochila)")
+	var proto := _grid(box, 1)
+	var armed := Time.get_ticks_msec() / 1000.0 < _reset_armed_until
+	_tool(proto, "Toque de novo para ZERAR e começar no cap. 12" if armed else "Protótipo: começar no cap. 12", func() -> String:
+		if Time.get_ticks_msec() / 1000.0 < _reset_armed_until:
+			_reset_armed_until = 0.0
+			GameState.dev_start_praca()
+			SaveManager.save_game()
+			(Engine.get_main_loop() as SceneTree).reload_current_scene.call_deferred()
+			return "Capítulo 12 pronto"
+		_reset_armed_until = Time.get_ticks_msec() / 1000.0 + 4.0
+		(box as SheetBuilder.LiveBox).refresh()
+		return "Toque de novo em 4 s para confirmar")
+	_section(box, "Passear junto", "Roda a rodada inteira com um relatório montado do plano")
+	var leash := _grid(box)
+	_tool(leash, "Passeio junto perfeito (Volta na praça)", func() -> String: return str(GameState.dev_leash_walk("park_loop", true).get("error", "")))
+	_tool(leash, "Passeio junto ruim (Volta na praça)", func() -> String: return str(GameState.dev_leash_walk("park_loop", false).get("error", "")))
+	_section(box, "Abrir o minijogo", "Cumpre os requisitos do caminho e abre o Passear junto")
+	var open := _grid(box)
+	for route: String in Database.walks.get("walks", {}):
+		if (Database.walks.walks[route].get("leash", {}) as Dictionary).is_empty():
+			continue
+		_tool(open, "Abrir Passear junto: " + str(Database.walks.walks[route].get("name", route)), func() -> String:
+			GameState.dev_leash_ready(route)
+			Events.sheet_close_requested.emit()
+			LeashWalk.start(route)
+			return "Aberto")
 
 
 static func _tabs(box: VBoxContainer) -> void:

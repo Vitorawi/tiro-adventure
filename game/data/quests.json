@@ -334,7 +334,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 12,
+    "chapter": 18,
     "order": 10,
     "go": {
       "world": "village",
@@ -355,14 +355,14 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 12,
+    "chapter": 18,
     "order": 20,
     "shared_with": "merchant_first_sale"
   },
   "main_2_order": {
     "npc": "lais",
     "name": "Uma encomenda da vizinhança",
-    "dialogue": "Uma encomenda paga melhor! Depois leve o Tiro à Praça: lá é ótimo para filhote aprender.",
+    "dialogue": "Uma encomenda paga melhor! Vamos atender os vizinhos?",
     "goals": [
       {
         "type": "quest",
@@ -372,76 +372,36 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 12,
+    "chapter": 18,
     "order": 30,
     "shared_with": "merchant_orders"
   },
-  "main_4_nina_chest": {
-    "npc": "nina",
-    "name": "Os primeiros passeios",
-    "dialogue": "Antes de conhecer a Natureza, vamos passear na Praça e montar um baú para guardar o que o Tiro encontrar!",
-    "goals": [
-      {
-        "type": "quest",
-        "key": "bloblo_chest",
-        "label": "Concluir Um baú para os passeios"
-      }
-    ],
-    "rewards": {},
-    "kind": "main",
-    "chapter": 12,
-    "order": 40,
-    "shared_with": "bloblo_chest"
-  },
-  "lais_forest": {
-    "npc": "lais",
-    "name": "Além do portão",
-    "dialogue": "O baú dos passeios está pronto! Agora o portão da Vila leva a novos caminhos na Natureza, com madeira para as próximas descobertas.",
-    "goals": [
-      {
-        "type": "owned",
-        "key": "forest_open",
-        "label": "Abrir o Bosque"
-      }
-    ],
-    "rewards": {
-      "coins": 15,
-      "skill_xp": {
-        "adventure": 15
-      }
-    },
-    "kind": "main",
-    "chapter": 13,
-    "order": 10
-  },
   "main_4_materials": {
-    "npc": "lais",
-    "name": "Madeira e um lugar para ela",
-    "dialogue": "Primeiro um armazém para a madeira não se espalhar. Depois guarde 6 madeiras para a bancada.",
+    "npc": "bloblo",
+    "name": "O armazém",
+    "dialogue": "Tanto material precisa de casa: vamos levantar um armazém.",
     "goals": [
       {
         "type": "owned",
         "key": "warehouse",
-        "label": "Construir o armazém no sítio"
-      },
-      {
-        "type": "have",
-        "key": "wood",
-        "target": 6,
-        "label": "Guardar madeira"
+        "label": "Construir o armazém"
       }
     ],
     "rewards": {
-      "coins": 30
+      "coins": 15
     },
     "kind": "main",
-    "chapter": 13,
-    "order": 20
+    "chapter": 15,
+    "order": 30,
+    "go": {
+      "world": "farm",
+      "place": "buy:warehouse"
+    }
   },
   "main_4_bench": {
-    "npc": "lais",
-    "name": "Montar a bancada",
-    "dialogue": "Com uma bancada a madeira vira tábua, e dá para fazer coisas para ele roer!",
+    "npc": "bloblo",
+    "name": "A bancada",
+    "dialogue": "Quanta madeira! Com uma bancada eu faço tábua, tijolo e um mundo de coisas.",
     "goals": [
       {
         "type": "owned",
@@ -450,14 +410,18 @@
       }
     ],
     "rewards": {
-      "coins": 30,
+      "coins": 20,
       "skill_xp": {
         "adventure": 20
       }
     },
     "kind": "main",
-    "chapter": 13,
-    "order": 30
+    "chapter": 15,
+    "order": 10,
+    "go": {
+      "world": "farm",
+      "place": "buy:workbench"
+    }
   },
   "bloblo_more_crops": {
     "npc": "bloblo",
@@ -879,7 +843,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 14,
+    "chapter": 19,
     "order": 20,
     "shared_with": "guide_stone"
   },
@@ -896,7 +860,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 15,
+    "chapter": 20,
     "order": 10,
     "shared_with": "merchant_regular"
   },
@@ -922,7 +886,7 @@
       }
     },
     "kind": "main",
-    "chapter": 16,
+    "chapter": 21,
     "order": 20
   },
   "own_business": {
@@ -938,7 +902,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 15,
+    "chapter": 20,
     "order": 30,
     "shared_with": "merchant_stall"
   },
@@ -975,7 +939,7 @@
       }
     },
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 30
   },
   "main_7_greenhouse": {
@@ -1000,7 +964,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 16,
+    "chapter": 21,
     "order": 30
   },
   "main_5_pickaxe": {
@@ -1017,7 +981,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 14,
+    "chapter": 19,
     "order": 10
   },
   "main_5_cooking": {
@@ -1048,7 +1012,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 14,
+    "chapter": 19,
     "order": 30
   },
   "main_5_bricks": {
@@ -1067,7 +1031,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 14,
+    "chapter": 19,
     "order": 40
   },
   "main_6_commerce": {
@@ -1084,7 +1048,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 15,
+    "chapter": 20,
     "order": 20
   },
   "main_7_orchard": {
@@ -1103,7 +1067,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 16,
+    "chapter": 21,
     "order": 10
   },
   "main_8_fiber": {
@@ -1122,9 +1086,9 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 10,
-    "hint": "Vila → Portão da trilha → Prado das fibras."
+    "hint": "Natureza → Prado das fibras."
   },
   "main_8_building": {
     "npc": "lais",
@@ -1142,7 +1106,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 20
   },
   "main_9_coop": {
@@ -1230,7 +1194,10 @@
     },
     "kind": "line",
     "order": 120,
-    "line": "bloblo"
+    "line": "bloblo",
+    "requirements": {
+      "chapter": 18
+    }
   },
   "main_9_cheese": {
     "npc": "bloblo",
@@ -1254,7 +1221,10 @@
     },
     "kind": "line",
     "order": 130,
-    "line": "bloblo"
+    "line": "bloblo",
+    "requirements": {
+      "chapter": 18
+    }
   },
   "bloblo_first_cow": {
     "npc": "bloblo",
@@ -1315,7 +1285,10 @@
     },
     "kind": "line",
     "line": "bloblo",
-    "order": 140
+    "order": 140,
+    "requirements": {
+      "chapter": 18
+    }
   },
   "bloblo_warehouse": {
     "npc": "guide",
@@ -1351,7 +1324,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 25
+    "order": 60
   },
   "storage_first_planks": {
     "npc": "bloblo",
@@ -1404,6 +1377,9 @@
     "go": {
       "world": "village",
       "place": "orders"
+    },
+    "requirements": {
+      "chapter": 18
     }
   },
   "bloblo_bigger": {
@@ -1469,7 +1445,7 @@
     "line": "merchant",
     "order": 10,
     "requirements": {
-      "chapter": 12
+      "chapter": 18
     }
   },
   "merchant_surplus": {
@@ -1586,13 +1562,15 @@
       }
     ],
     "rewards": {
-      "coins": 10
+      "coins": 15
     },
     "kind": "line",
     "line": "guide",
     "order": 10,
     "requirements": {
-      "chapter": 13
+      "quests": [
+        "trail_fred"
+      ]
     }
   },
   "guide_wood": {
@@ -1609,7 +1587,7 @@
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 15
     },
     "kind": "line",
     "line": "guide",
@@ -1718,7 +1696,8 @@
     "requirements": {
       "quests": [
         "guide_fibers"
-      ]
+      ],
+      "chapter": 18
     }
   },
   "bloblo_strawberry": {
@@ -1836,15 +1815,15 @@
     "order": 22
   },
   "merchant_fishing": {
-    "npc": "merchant",
-    "name": "Vara nova",
-    "dialogue": "Vara de bambu é boa pra lambari. Peixe grande pede molinete! Junte fibras e moedas e compre a sua comigo.",
+    "npc": "bloblo",
+    "name": "Uma vara melhor",
+    "dialogue": "Vara de bambu é boa pra lambari. Peixe grande pede molinete! Vamos fazer uma na bancada?",
     "goals": [
       {
         "type": "stat",
         "key": "rod:reel_rod",
         "target": 1,
-        "label": "Comprar a vara de molinete"
+        "label": "Fazer a vara de molinete"
       }
     ],
     "rewards": {
@@ -1857,13 +1836,13 @@
     "line": "angling",
     "order": 10,
     "requirements": {
-      "chapter": 13,
-      "rod": "bamboo_rod"
+      "quests": [
+        "cart_crate"
+      ]
     },
     "go": {
-      "world": "village",
-      "place": "market",
-      "action": "shop:reel_rod_pack"
+      "world": "farm",
+      "place": "workbench"
     }
   },
   "bloblo_carp": {
@@ -1898,7 +1877,7 @@
   "lais_fish_stew": {
     "npc": "lais",
     "name": "Ensopado de peixe",
-    "dialogue": "Agora que ele cresceu, merece um prato de gente grande: ensopado de peixe com cenoura e batata. Peixe maior, ensopado maior!",
+    "dialogue": "Peixe grande pede prato de gente grande: ensopado com cenoura e batata!",
     "goals": [
       {
         "type": "stat",
@@ -1916,15 +1895,15 @@
       }
     ],
     "rewards": {
-      "coins": 30
+      "coins": 20
     },
     "go": {
       "world": "house",
       "place": "stove"
     },
     "kind": "main",
-    "chapter": 14,
-    "order": 42
+    "chapter": 16,
+    "order": 50
   },
   "guide_angler": {
     "npc": "guide",
@@ -2041,7 +2020,7 @@
       "place": "stove"
     },
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 36
   },
   "lais_blender": {
@@ -2065,7 +2044,7 @@
     "order": 10,
     "line": "lais_kitchen",
     "requirements": {
-      "chapter": 12
+      "chapter": 19
     }
   },
   "nina_meet": {
@@ -2088,7 +2067,7 @@
     "order": 10,
     "requirements": {
       "quests": [
-        "main_2_order"
+        "park_first_walk"
       ]
     }
   },
@@ -2122,9 +2101,15 @@
     "goals": [
       {
         "type": "stat",
-        "key": "walk:flower_street",
+        "key": "route:flower_street",
         "target": 1,
         "label": "Passear na Rua das flores"
+      },
+      {
+        "type": "courage",
+        "key": "little_brave",
+        "target": 16,
+        "label": "Chegar a Corajosinho"
       }
     ],
     "rewards": {
@@ -2135,7 +2120,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 30
+    "order": 50
   },
   "nina_rare": {
     "npc": "nina",
@@ -2180,7 +2165,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 50
+    "order": 90
   },
   "nina_dress": {
     "npc": "nina",
@@ -2199,11 +2184,14 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 60,
+    "order": 100,
     "go": {
       "screen": "pet",
       "hint": "Tiro → Coleção → Vestir",
       "collection": true
+    },
+    "requirements": {
+      "chapter": 18
     }
   },
   "nina_sewing": {
@@ -2226,26 +2214,36 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 70
+    "order": 110,
+    "requirements": {
+      "chapter": 18
+    }
   },
   "nina_pipoca": {
     "npc": "nina",
     "name": "Amiga da Pipoca",
-    "dialogue": "A Pipoca é doida por petisco de cenoura. Dá um pra ela?",
+    "dialogue": "A Pipoca é doida por passeio. Conheça ela e, se o Tiro tremer, faça carinho!",
     "goals": [
       {
         "type": "stat",
-        "key": "friend_gift:pipoca",
+        "key": "friend_met:pipoca",
         "target": 1,
-        "label": "Dar petisco à Pipoca"
+        "label": "Conhecer a Pipoca"
+      },
+      {
+        "type": "stat",
+        "key": "calm",
+        "target": 1,
+        "fresh": true,
+        "label": "Acalmar o Tiro com carinho"
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 15
     },
     "kind": "line",
     "line": "nina",
-    "order": 80
+    "order": 30
   },
   "nina_friends": {
     "npc": "nina",
@@ -2264,7 +2262,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 100
+    "order": 70
   },
   "nina_trick": {
     "npc": "nina",
@@ -2279,11 +2277,11 @@
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 15
     },
     "kind": "line",
     "line": "nina",
-    "order": 90
+    "order": 40
   },
   "nina_roll": {
     "npc": "nina",
@@ -2298,11 +2296,11 @@
       }
     ],
     "rewards": {
-      "coins": 40
+      "coins": 15
     },
     "kind": "line",
     "line": "nina",
-    "order": 110
+    "order": 80
   },
   "merchant_first_sale": {
     "npc": "merchant",
@@ -2579,7 +2577,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 18,
+    "chapter": 23,
     "order": 10
   },
   "community_10_bench": {
@@ -2596,7 +2594,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 18,
+    "chapter": 23,
     "order": 20
   },
   "community_10_use": {
@@ -2615,7 +2613,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 18,
+    "chapter": 23,
     "order": 30
   },
   "community_11_garden": {
@@ -2632,7 +2630,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 19,
+    "chapter": 24,
     "order": 10
   },
   "community_11_picnic": {
@@ -2649,7 +2647,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 19,
+    "chapter": 24,
     "order": 20
   },
   "community_11_tiro": {
@@ -2668,7 +2666,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 19,
+    "chapter": 24,
     "order": 30
   },
   "community_12_prepare": {
@@ -2686,7 +2684,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 20,
+    "chapter": 25,
     "order": 10
   },
   "community_12_festival": {
@@ -2703,7 +2701,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 20,
+    "chapter": 25,
     "order": 20
   },
   "community_12_memory": {
@@ -2724,7 +2722,7 @@
       }
     },
     "kind": "main",
-    "chapter": 20,
+    "chapter": 25,
     "order": 30
   },
   "growth_1_puppy": {
@@ -2907,7 +2905,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 14,
+    "chapter": 19,
     "order": 45
   },
   "growth_6_explorer": {
@@ -2923,8 +2921,8 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 14,
-    "order": 50
+    "chapter": 17,
+    "order": 40
   },
   "young_8_shampoo": {
     "npc": "lais",
@@ -2942,7 +2940,7 @@
       "coins": 10
     },
     "kind": "main",
-    "chapter": 16,
+    "chapter": 21,
     "order": 40
   },
   "young_9_milk": {
@@ -2959,7 +2957,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 35
   },
   "growth_9_young": {
@@ -2975,7 +2973,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 17,
+    "chapter": 22,
     "order": 40
   },
   "growth_12_adult": {
@@ -2991,7 +2989,7 @@
     ],
     "rewards": {},
     "kind": "main",
-    "chapter": 20,
+    "chapter": 25,
     "order": 40
   },
   "lais_first_wish": {
@@ -3708,5 +3706,658 @@
         "place": "recipe:golden_stew"
       }
     }
+  },
+  "park_leash": {
+    "npc": "lais",
+    "name": "A primeira coleira",
+    "dialogue": "Ele já tem dentinhos e quer ver o mundo. Trouxe uma coleira só dele!",
+    "goals": [
+      {
+        "type": "week_delivered",
+        "key": "first_leash",
+        "target": 1,
+        "label": "Pôr a coleira no Tiro"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 10,
+    "go": {
+      "screen": "bag",
+      "hint": "Mochila → Para o Tiro"
+    }
+  },
+  "park_first_walk": {
+    "npc": "lais",
+    "name": "Até a Praça",
+    "dialogue": "Vamos juntos até a Praça? Se ele se assustar, segure a guia.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_walk:to_park",
+        "target": 1,
+        "label": "Passear junto até a Praça"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 20,
+    "go": {
+      "leash": "to_park"
+    }
+  },
+  "park_meet_nina": {
+    "npc": "nina",
+    "name": "Uma amiga na Praça",
+    "dialogue": "Oi! Eu sou a Nina. Que filhote lindo! Vem conhecer a Praça.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "nina_meet",
+        "label": "Concluir Uma amiga na praça"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 12,
+    "order": 30,
+    "shared_with": "nina_meet",
+    "go": {
+      "world": "park",
+      "place": "npc:nina"
+    }
+  },
+  "park_more_walks": {
+    "npc": "nina",
+    "name": "Mais uma volta",
+    "dialogue": "Ele gostou! Mais duas voltinhas e ele vai ficar Curioso.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_walk:park_loop",
+        "target": 2,
+        "fresh": true,
+        "label": "Passear junto na Volta na praça"
+      },
+      {
+        "type": "courage",
+        "key": "curious",
+        "target": 6,
+        "label": "Chegar a Curioso"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 40,
+    "go": {
+      "leash": "park_loop"
+    }
+  },
+  "park_pipoca": {
+    "npc": "nina",
+    "name": "A Pipoca",
+    "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Se o Tiro tremer, faz carinho.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "nina_pipoca",
+        "label": "Concluir Amiga da Pipoca"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 13,
+    "order": 10,
+    "shared_with": "nina_pipoca",
+    "go": {
+      "leash": "park_loop"
+    }
+  },
+  "park_duo": {
+    "npc": "nina",
+    "name": "Brincar junto",
+    "dialogue": "Os dois querem a mesma bolinha. Joga para eles!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "play_duo:pipoca",
+        "target": 1,
+        "label": "Brincar de bolinha com a Pipoca"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 13,
+    "order": 20,
+    "go": {
+      "world": "park",
+      "place": "friend:pipoca"
+    }
+  },
+  "park_talk": {
+    "npc": "nina",
+    "name": "Fala, Tiro!",
+    "dialogue": "Vou ensinar um truque: Fala! Ele late quando você pede.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "nina_trick",
+        "label": "Concluir Fala, Tiro!"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 13,
+    "order": 30,
+    "shared_with": "nina_trick",
+    "go": {
+      "world": "park",
+      "place": "training"
+    }
+  },
+  "park_flowers": {
+    "npc": "nina",
+    "name": "Rua das flores",
+    "dialogue": "Aqui do lado tem uma rua cheia de flores. Vamos?",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "nina_routes",
+        "label": "Concluir Rua das flores"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 13,
+    "order": 40,
+    "shared_with": "nina_routes",
+    "go": {
+      "leash": "flower_street"
+    }
+  },
+  "trail_fred": {
+    "npc": "nina",
+    "name": "O cachorro velho",
+    "dialogue": "Aquele beagle de orelhão é o Fred. Ele conhece todos os cheiros da Praça.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_met:fred",
+        "target": 1,
+        "label": "Conhecer o Fred"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 14,
+    "order": 10,
+    "go": {
+      "world": "park",
+      "place": "friend:fred"
+    }
+  },
+  "trail_guide": {
+    "npc": "guide",
+    "name": "A placa",
+    "dialogue": "Um filhote na trilha? Só até o Bosque, e com a Laís do lado.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "guide_meet",
+        "label": "Concluir Além do portão"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 14,
+    "order": 20,
+    "shared_with": "guide_meet",
+    "go": {
+      "world": "park",
+      "place": "npc:guide",
+      "hint": "Praça → Guia da trilha"
+    },
+    "npc_world": "park"
+  },
+  "trail_walk": {
+    "npc": "lais",
+    "name": "Até o Bosque",
+    "dialogue": "A trilha começa atrás do mirante. Segura firme, tem galho estalando!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_walk:forest_trail",
+        "target": 1,
+        "label": "Passear junto pela Trilha do Bosque"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "main",
+    "chapter": 14,
+    "order": 30,
+    "go": {
+      "leash": "forest_trail"
+    }
+  },
+  "trail_wood": {
+    "npc": "guide",
+    "name": "Madeira",
+    "dialogue": "Madeira boa fica caída no chão do Bosque. Vamos juntar?",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "guide_wood",
+        "label": "Concluir Primeiro caminho"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 14,
+    "order": 40,
+    "shared_with": "guide_wood",
+    "go": {
+      "world": "nature",
+      "place": "trees"
+    }
+  },
+  "trail_pebbles": {
+    "npc": "guide",
+    "name": "Pedrinhas",
+    "dialogue": "No riacho tem pedrinhas lisinhas. Sua avó vai gostar.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "guide_pebbles",
+        "label": "Concluir Pedrinhas do riacho"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 14,
+    "order": 50,
+    "shared_with": "guide_pebbles",
+    "go": {
+      "world": "nature",
+      "place": "trees"
+    }
+  },
+  "build_planks": {
+    "npc": "bloblo",
+    "name": "Tábuas",
+    "dialogue": "Três madeiras viram uma tábua. Faz seis para a gente começar.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "produce:plank",
+        "target": 6,
+        "fresh": true,
+        "label": "Fazer tábuas na bancada"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 15,
+    "order": 20,
+    "go": {
+      "world": "farm",
+      "place": "workbench"
+    }
+  },
+  "build_chew": {
+    "npc": "lais",
+    "name": "Um graveto só dele",
+    "dialogue": "Ele rói tudo! Que tal um graveto de mastigar feito em casa?",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "produce:stick_chew",
+        "target": 1,
+        "label": "Fazer o graveto de mastigar"
+      },
+      {
+        "type": "week_delivered",
+        "key": "stick_chew",
+        "target": 1,
+        "label": "Dar o graveto ao Tiro"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 15,
+    "order": 40,
+    "go": {
+      "world": "farm",
+      "place": "workbench"
+    }
+  },
+  "cart_crate": {
+    "npc": "merchant",
+    "name": "Um caixote para a feira",
+    "dialogue": "Carroça sem caixote não anda! Me faz um? Pago bem.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "produce:crate",
+        "target": 1,
+        "label": "Fazer um caixote"
+      },
+      {
+        "type": "stat",
+        "key": "cart_item:crate",
+        "target": 1,
+        "label": "Entregar o caixote na carroça"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 15,
+    "order": 50,
+    "go": {
+      "world": "farm",
+      "place": "workbench"
+    },
+    "npc_world": "farm"
+  },
+  "build_reel_rod": {
+    "npc": "bloblo",
+    "name": "Uma vara melhor",
+    "dialogue": "Com tábua, graveto e linha nova eu faço uma vara que pega peixe grande.",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "merchant_fishing",
+        "label": "Concluir Uma vara melhor"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 15,
+    "order": 60,
+    "shared_with": "merchant_fishing",
+    "go": {
+      "world": "farm",
+      "place": "workbench"
+    }
+  },
+  "park_mel": {
+    "npc": "nina",
+    "name": "A Mel",
+    "dialogue": "Essa é a Mel. Vive cheirando flor... e adora um passeio calmo.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_met:mel",
+        "target": 1,
+        "label": "Conhecer a Mel"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 15,
+    "order": 70,
+    "go": {
+      "leash": "flower_street"
+    }
+  },
+  "farm_cow_barn": {
+    "npc": "bloblo",
+    "name": "O curral",
+    "dialogue": "As tábuas deram! Agora dá para montar o curral.",
+    "goals": [
+      {
+        "type": "owned",
+        "key": "cow_barn",
+        "label": "Comprar o curral"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 10,
+    "go": {
+      "world": "farm",
+      "place": "buy:cow_barn"
+    }
+  },
+  "farm_first_cow": {
+    "npc": "bloblo",
+    "name": "A primeira vaca",
+    "dialogue": "Curral sem vaca é só cercado. Vamos escolher a primeira?",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "buy_animal:cow_barn",
+        "target": 1,
+        "label": "Comprar a primeira vaca"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 20,
+    "go": {
+      "world": "farm",
+      "place": "cow_barn"
+    }
+  },
+  "farm_milk": {
+    "npc": "bloblo",
+    "name": "Trigo e leite",
+    "dialogue": "Ela come trigo e dá leite. Planta trigo e dá de comer para ela.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "harvest:wheat",
+        "target": 1,
+        "label": "Colher trigo"
+      },
+      {
+        "type": "stat",
+        "key": "produce:milk",
+        "target": 1,
+        "label": "Pegar o leite da vaca"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 30,
+    "go": {
+      "world": "farm",
+      "place": "plots"
+    }
+  },
+  "farm_milk_porridge": {
+    "npc": "bloblo",
+    "name": "Mingau com leite",
+    "dialogue": "Mingau de aveia com leite e banana, receita da minha avó. Quentinho!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "cook_named:mingau_aveia_leite",
+        "target": 1,
+        "label": "Cozinhar o mingau de aveia com leite"
+      },
+      {
+        "type": "stat",
+        "key": "feed_named:mingau_aveia_leite",
+        "target": 1,
+        "label": "Dar o mingau ao Tiro"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 40,
+    "go": {
+      "world": "house",
+      "place": "stove"
+    }
+  },
+  "park_bolota": {
+    "npc": "nina",
+    "name": "O Bolota",
+    "dialogue": "O Bolota é medroso igual ao Tiro... e louco por picolé de banana com leite.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_met:bolota",
+        "target": 1,
+        "label": "Conhecer o Bolota"
+      },
+      {
+        "type": "stat",
+        "key": "friend_gift:bolota",
+        "target": 1,
+        "label": "Dar um petisco ao Bolota"
+      },
+      {
+        "type": "courage",
+        "key": "fearless",
+        "target": 48,
+        "label": "Chegar a Destemido"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 60,
+    "go": {
+      "world": "park",
+      "place": "friend:bolota"
+    }
+  },
+  "lookout_scare": {
+    "npc": "lais",
+    "name": "O susto",
+    "dialogue": "Uma bicicleta passou voando e ele fugiu. Vem, vamos acalmar ele.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "calm",
+        "target": 1,
+        "fresh": true,
+        "label": "Acalmar o Tiro depois do susto"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 17,
+    "order": 10,
+    "go": {
+      "leash": "sunset_walk"
+    }
+  },
+  "lookout_roll": {
+    "npc": "nina",
+    "name": "Rola, Tiro!",
+    "dialogue": "Ele está tão corajoso que já pode aprender o Rola!",
+    "goals": [
+      {
+        "type": "quest",
+        "key": "nina_roll",
+        "label": "Concluir Rola, Tiro!"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 17,
+    "order": 20,
+    "shared_with": "nina_roll",
+    "go": {
+      "world": "park",
+      "place": "training"
+    }
+  },
+  "lookout_walk": {
+    "npc": "lais",
+    "name": "O mirante",
+    "dialogue": "Lá de cima dá para ver a mata inteira. Vamos subir juntos?",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_walk:park_lookout",
+        "target": 1,
+        "label": "Passear junto até o Mirante"
+      },
+      {
+        "type": "courage",
+        "key": "adventurer",
+        "target": 70,
+        "label": "Chegar a Aventureiro"
+      }
+    ],
+    "rewards": {
+      "coins": 20
+    },
+    "kind": "main",
+    "chapter": 17,
+    "order": 30,
+    "go": {
+      "leash": "park_lookout"
+    }
+  },
+  "guide_pebbles": {
+    "npc": "guide",
+    "name": "Pedrinhas do riacho",
+    "dialogue": "No riacho tem pedrinhas lisinhas. Sua avó vai gostar.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "activity:pebbles",
+        "target": 1,
+        "label": "Pegar pedrinhas no riacho"
+      },
+      {
+        "type": "courage",
+        "key": "valiant",
+        "target": 30,
+        "label": "Chegar a Valente"
+      }
+    ],
+    "rewards": {
+      "coins": 20,
+      "items": {
+        "bolt": 1
+      }
+    },
+    "kind": "line",
+    "line": "guide",
+    "order": 21
   }
 }

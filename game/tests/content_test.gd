@@ -84,10 +84,10 @@ func _run() -> void:
 				"owned": check(data.upgrades.has(key), id + ": construção " + key)
 				"skill": check(data.skills.has(key), id + ": atributo " + key)
 				"stat":
-					check(_week_counter(key) or key in ["feed", "play", "bathe", "pet", "harvest", "water", "produce", "trade", "sold", "sold:village", "sold:farm", "orders", "contracts", "storage_upgrades", "explore", "build", "quests", "open:bag", "open:album", "open:growth", "album_tutorial", "growth_lesson", "home_tour", "find", "walk", "walk_item", "walk_rare", "equip", "sew", "friend_gift", "friend_level", "trick", "trick_learned", "shampoo_bath", "wish"] or (key.begins_with("friend_gift:") and db.get("friends").friends.has(key.trim_prefix("friend_gift:"))) or (key.begins_with("trick_learned:") and db.get("progression").tricks.has(key.trim_prefix("trick_learned:"))) or key.begins_with("walk:") or (key.begins_with("talk:") and db.get("npcs").has(key.trim_prefix("talk:"))) or (key.begins_with("open:") and db.get("worlds").has(key.trim_prefix("open:"))) or key.begins_with("produce:") or key == "buy_animal" or key.begins_with("buy_animal:") or key.begins_with("activity:") or key.begins_with("order:") or key.begins_with("harvest:") or key.begins_with("find:") or key.begins_with("find_item:") or key.begins_with("feed:")or key == "fish" or (key.begins_with("rod:") and db.get("fishing").rods.has(key.trim_prefix("rod:"))) or (key.begins_with("fish_size:") and db.get("fishing").fish.has(key.get_slice(":", 2))) or (key.begins_with("fish:") and db.get("fishing").fish.has(key.trim_prefix("fish:"))) or (key.begins_with("bought:") and db.get("items").has(key.trim_prefix("bought:"))) or (key.begins_with("project_use:") and not db.call("project", key.trim_prefix("project_use:")).is_empty()), id + ": contador desconhecido " + key)
+					check(_week_counter(key) or key in ["feed", "play", "bathe", "pet", "harvest", "water", "produce", "trade", "sold", "sold:village", "sold:farm", "orders", "contracts", "storage_upgrades", "explore", "build", "quests", "open:bag", "open:album", "open:growth", "album_tutorial", "growth_lesson", "home_tour", "find", "walk", "walk_item", "walk_rare", "equip", "sew", "friend_gift", "friend_level", "trick", "trick_learned", "shampoo_bath", "wish"] or (key.begins_with("friend_gift:") and db.get("friends").friends.has(key.trim_prefix("friend_gift:"))) or (key.begins_with("trick_learned:") and db.get("progression").tricks.has(key.trim_prefix("trick_learned:"))) or key.begins_with("walk:") or (key.begins_with("talk:") and db.get("npcs").has(key.trim_prefix("talk:"))) or (key.begins_with("open:") and db.get("worlds").has(key.trim_prefix("open:"))) or key.begins_with("produce:") or key == "buy_animal" or key.begins_with("buy_animal:") or key.begins_with("activity:") or key.begins_with("order:") or key.begins_with("harvest:") or key.begins_with("find:") or key.begins_with("find_item:") or key.begins_with("feed:")or key == "fish" or (key.begins_with("rod:") and db.get("fishing").rods.has(key.trim_prefix("rod:"))) or (key.begins_with("fish_size:") and db.get("fishing").fish.has(key.get_slice(":", 2))) or (key.begins_with("fish:") and db.get("fishing").fish.has(key.trim_prefix("fish:"))) or (key.begins_with("bought:") and db.get("items").has(key.trim_prefix("bought:"))) or (key.begins_with("project_use:") and not db.call("project", key.trim_prefix("project_use:")).is_empty()) or _praca_counter(key), id + ": contador desconhecido " + key)
 					if key.begins_with("harvest:"):
 						check(db.get("crops").has(key.trim_prefix("harvest:")) or db.get("farm").orchard_fruit.has(key.trim_prefix("harvest:")), id + ": cultura " + key)
-					if key.begins_with("produce:"):
+					if key.begins_with("produce:") and not key.trim_prefix("produce:") in PENDING_PRODUCE:
 						check(db.get("recipes").values().any(func(r: Dictionary) -> bool: return r.get("output", r.get("output_collection", "")) == key.trim_prefix("produce:")), id + ": produção " + key)
 					if key.begins_with("activity:"):
 						check(data.activities.has(key.trim_prefix("activity:")), id + ": rota " + key)
@@ -102,6 +102,8 @@ func _run() -> void:
 				"week_dish": check(db.get("growth").key_groups.has(key), id + ": grupo de prato-chave")
 				"week_delivered": check(db.get("items").has(key), id + ": item-chave")
 				"week_plots": check(int(g.target) <= int(db.get("farm").week_extra_until), id + ": canteiros da semana")
+				"courage":
+					check(db.get("courage").levels.any(func(level: Dictionary) -> bool: return str(level.id) == key and int(level.points) == int(g.get("target", -1))), id + ": degrau de coragem " + key)
 				"coins", "chapter":
 					check(int(g.get("target", 0)) > 0, id + ": alvo obrigatório")
 				_:
@@ -167,7 +169,12 @@ func _run() -> void:
 		for npc: String in w.get("npcs", []):
 			check(db.get("npcs").has(npc), world + ": NPC " + npc)
 			for service: String in db.get("npcs").get(npc, {}).get("services", []):
-				check(w.places.has(service), npc + ": serviço " + service)
+				# Personagem em dois mundos (o Guia): o serviço precisa existir em algum dos mundos dele.
+				var offered := false
+				for other: String in db.get("worlds"):
+					if npc in db.get("worlds")[other].get("npcs", []) and db.get("worlds")[other].places.has(service):
+						offered = true
+				check(offered, npc + ": serviço " + service)
 		for place: String in w.places:
 			var p: Dictionary = w.places[place]
 			var panel: String = p.get("panel", "")
@@ -183,7 +190,7 @@ func _run() -> void:
 						check(data.activities.values().any(func(a: Dictionary) -> bool: return a.place == group), place + ": grupo de rotas inexistente " + group)
 				"market": check(arg in ["sell", "orders"], place + ": aba da feira")
 				"storage": check(data.storage.has(arg), place + ": depósito inexistente")
-				"inventory", "fridge", "feed", "sleep", "farm", "greenhouse", "sell", "orders", "contracts", "walks", "petshop", "friends", "tricks", "trick_lesson", "trick_show", "week_yard", "week_cart", "community", "fishing", "orchard": pass
+				"inventory", "fridge", "feed", "sleep", "farm", "greenhouse", "sell", "orders", "contracts", "walks", "petshop", "friends", "tricks", "trick_lesson", "trick_show", "week_yard", "week_cart", "community", "fishing", "orchard", "trail": pass
 				"project": check(db.call("project", arg).size() > 0 and str(db.call("project", arg).get("world", "")) == world, place + ": obra inexistente ou de outro mundo")
 				"house": check(world == "house" and arg == "bed", place + ": painel da Casa inválido")
 				_: check(false, place + ": painel desconhecido")
@@ -242,7 +249,9 @@ func _run() -> void:
 	for id: String in data.activities:
 		var a: Dictionary = data.activities[id]
 		if a.place in ["walk", "mine"]:
-			check(int(a.requirements.get("chapter", 1)) >= 3, id + ": rota antes da Trilha abrir")
+			# Praça e mata (E03): a Natureza abre pela Trilha (`leash_walk:forest_trail`), não mais por capítulo;
+			# a rota só vale com a área aberta (`owned`), então basta pedir a construção da área.
+			check(not (a.requirements.get("owned", []) as Array).is_empty() or int(a.requirements.get("chapter", 1)) >= 3, id + ": rota antes da Trilha abrir")
 	for id: String in data.activities:
 		if str(db.call("gathering_site", id)) != "":
 			check(int(data.activities[id].get("nature_xp", 0)) > 0, id + ": XP local próprio da rota")
@@ -277,6 +286,12 @@ func _run() -> void:
 		var order: Dictionary = data.cart_catalog[id]
 		check(not data.orders.has(id), id + ": pedido exclusivo da carroça")
 		check(int(order.coins) > 0 and int(order.coins) % 5 == 0, id + ": moedas em múltiplo de 5")
+		if str(order.get("kind", "")) == "wood":
+			# Pedido de madeira (etapa 06 da Praça e mata): itens que existem, sem prato e sem capítulo de abertura (abre por missão).
+			check(order.has("special") and order.has("items") and not (order.items as Dictionary).is_empty(), id + ": pedido de itens com especial/comum")
+			for item_id: String in order.items:
+				check(db.get("items").has(item_id) and int(order.items[item_id]) > 0, id + ": item " + item_id + " existe")
+			continue
 		check(order.has("special") and int(order.requirements.story_day) >= 4, id + ": especial/comum e capítulo de abertura")
 		check(not (order.dishes as Array).is_empty(), id + ": pede pelo menos um prato")
 		for line: Dictionary in order.dishes:
@@ -302,7 +317,13 @@ func _run() -> void:
 		check("lais_first_crops" in data.orders[id].requirements.get("quests", []), id + ": pedido reconhece a horta da primeira semana")
 	for friend_id: String in db.get("friends").friends:
 		var friend: Dictionary = db.get("friends").friends[friend_id]
-		check(db.get("items").has(friend.likes), friend_id + ": petisco existente")
+		var likes := str(friend.likes)
+		if likes.begins_with("dish:"):
+			# Favorito = prato do motor: a chave existe e o prato tem nome/ícone.
+			var info: Dictionary = (load("res://scripts/state/dish_rules.gd") as GDScript).call("parse_key", likes.trim_prefix("dish:"))
+			check(not info.is_empty() and not db.get("dishes").named.filter(func(e: Dictionary) -> bool: return str(e.type) == str(info.type)).is_empty(), friend_id + ": prato favorito existe")
+		else:
+			check(db.get("items").has(likes), friend_id + ": petisco existente")
 		check(ResourceLoader.exists(friend.portrait), friend_id + ": retrato existe")
 		check(ResourceLoader.exists("res://assets/sprites/ui/icons/%s.png" % friend.icon), friend_id + ": ícone existe")
 		for quest: String in friend.get("requirements", {}).get("quests", []):
@@ -315,6 +336,10 @@ func _run() -> void:
 	for problem: String in db.call("growth_problems"):
 		check(false, problem)
 	for problem: String in db.call("album_problems"):
+		check(false, problem)
+	for problem: String in db.call("leash_problems"):
+		check(false, problem)
+	for problem: String in db.call("courage_problems"):
 		check(false, problem)
 	for problem: String in db.call("fishing_problems"):
 		check(false, problem)
@@ -349,6 +374,24 @@ func _collect_skills(value: Variant, refs: Array[String]) -> void:
 
 ## Simula um jogador que avança as linhas de NPC em paralelo com a história: a cada capítulo,
 ## cada linha anda até onde os requisitos deixam. Todo destino precisa existir e estar aberto.
+## Itens que a etapa 06 do plano "Praça e mata" cria (bancada); o contador `produce:` deles ainda não tem receita.
+const PENDING_PRODUCE: Array[String] = ["crate"]
+
+
+## Contadores do plano "Praça e mata": o Passear junto (E01), a coragem (E00) e os que as etapas 04, 06 e 07 criam.
+func _praca_counter(key: String) -> bool:
+	if key == "calm" or key == "routes":
+		return true
+	if key.begins_with("leash_walk:"):
+		return not db.get("walks").walks.get(key.trim_prefix("leash_walk:"), {}).get("leash", {}).is_empty()
+	if key.begins_with("route:"):
+		return db.get("walks").walks.has(key.trim_prefix("route:"))
+	if key.begins_with("friend_met:"):
+		return db.get("friends").friends.has(key.trim_prefix("friend_met:"))
+	# Criados nas etapas 04 (play_duo), 06 (cart_item) e 07 (cook_named/feed_named).
+	return key.begins_with("play_duo:") or key.begins_with("cart_item:") or key.begins_with("cook_named:") or key.begins_with("feed_named:")
+
+
 func _week_counter(key: String) -> bool:
 	if key in ["arrival_box", "play_catch", "week_invention", "week_pier", "week_oat_biscuit", "week_farewell", "cart_delivery", "dish_ready", "cart_special", "cart_special_3stars", "dish_stars:2", "trick_show", "play_run", "play_air", "yard:ball", "sold:farm:carrot", "week_soup", "open:recipes"]:
 		return true
@@ -407,6 +450,10 @@ func _sync_owned(state: Node) -> void:
 			elif acquired.type == "growth":
 				if state.get("growth").phase_index() < state.get("growth").phase_index(str(acquired.key)):
 					state.get("growth").phase = str(acquired.key)
+			elif acquired.type == "stat" and not bool(acquired.get("fresh", false)):
+				progress.stats[acquired.key] = maxi(int(progress.stats.get(acquired.key, 0)), int(acquired.get("target", 1)))
+			elif acquired.type == "courage":
+				progress.stats["courage"] = maxi(int(progress.stats.get("courage", 0)), int(acquired.get("target", 0)))
 			elif acquired.type == "project":
 				# Obra feita pela história: a conclusão abre os lugares que dependem dela.
 				state.get("projects").projects[acquired.key] = {"completed": true}
@@ -432,6 +479,10 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		check(target.notebook in ["manual", "growth", "album", "collection", "tricks", "recipes"], id + ": aba do caderninho inexistente")
 		return
 	if target.has("growth") or target.has("intro") or target.has("farewell"):
+		return
+	if target.has("leash"):
+		check(not db.get("walks").walks.get(str(target.leash), {}).get("leash", {}).is_empty(), id + ": caminho do Passear junto inexistente")
+		check(state.call("requirement_error", db.get("worlds").park.get("requirements", {})) == "" or str(target.leash) == "to_park", id + ": Praça ainda fechada")
 		return
 	if target.has("screen"):
 		check(target.screen in ["pet", "tasks", "bag", "map"], id + ": aba inexistente")

@@ -523,7 +523,7 @@ func _shift_geo(g: CookV2.Geo) -> void:
 	y += shelf_h + 3.0
 	g.tabs_y = y
 	if _categories().size() > 2:
-		y += CookV2.Geo.DISC + 20.0
+		y += CookV2.Geo.DISC + 20.0 + _tabs_tall(g)
 	g.mid_top = y
 	g.types_bot = y - 4.0
 	# Tábua de uma linha só.
@@ -556,7 +556,11 @@ func _update_stage() -> void:
 		_stage.set_showcase("", "", "")
 		_say_once("idle|", StageScene.fala(scene, "idle"))
 		return
-	_stage.set_showcase(str(entry.output), str(entry.name), TimeText.short(int(entry.seconds)), "clock")
+	var effect := str(entry.get("effect", ""))
+	if effect != "":
+		_stage.set_showcase(str(entry.output), str(entry.name), effect, "")  # a vara diz o que pega (a frase do efeito)
+	else:
+		_stage.set_showcase(str(entry.output), str(entry.name), TimeText.short(int(entry.seconds)), "clock")
 	var name_text := Database.item_name(str(entry.output))
 	var error := str(entry.error)
 	if error == "":
@@ -611,6 +615,7 @@ const CRAFT_PLANK_H := 72.0
 const CRAFT_GAP := 8.0
 const CRAFT_IN := 12.0   # folga extra do lado esquerdo da lista (e da tábua) até a curva do miolo creme
 const CRAFT_BTN_W := 70.0
+const CRAFT_BTN_W_COMPACT := 56.0  # com três ingredientes (vara de molinete)
 const IMG_CENTER_X := 510.0
 
 func _build_header() -> void:
@@ -717,13 +722,42 @@ func _craft_categories() -> Array[Dictionary]:
 		if seen.has(kind):
 			continue
 		seen[kind] = true
-		result.append({"id": kind, "name": str(SheetBuilder.CATEGORIES.get(kind, "Outros")), "item": output, "bowl": ""})
+		result.append({"id": kind, "name": _craft_name(kind), "item": output, "bowl": ""})
 	return result
 
 
-static func _craft_kind(output: String) -> String:
+## Grupos da bancada (A9): o que sai de lá, em quatro bolinhas fáceis de entender.
+const WORKBENCH_GROUPS := {"material": "Materiais", "sell": "Para vender", "tiro": "Para o Tiro", "tool": "Ferramentas"}
+
+
+func _craft_name(kind: String) -> String:
+	if station_id == "workbench" and WORKBENCH_GROUPS.has(kind):
+		return str(WORKBENCH_GROUPS[kind])
+	return str(SheetBuilder.CATEGORIES.get(kind, "Outros"))
+
+
+func _craft_kind(output: String) -> String:
+	if station_id == "workbench":
+		if Database.fishing.get("rods", {}).has(output) or output == "lantern":
+			return "tool"  # vara de pesca e lanterna: ferramentas
+		match str(Database.items.get(output, {}).get("category", "")):
+			"material", "trail": return "material"
+			"product": return "sell"
+			"keepsake": return "tiro"
+		return "other"
 	var kind := str(Database.items.get(output, {}).get("category", ""))
 	return kind if SheetBuilder.CATEGORIES.has(kind) else "other"
+
+
+## Altura extra da fileira de bolinhas quando algum nome ("Para vender") vai para duas linhas.
+func _tabs_tall(g: CookV2.Geo) -> float:
+	var defs := _categories()
+	var lay := CookV2.tab_layout(g, defs.size(), CRAFT_IN if crafting else 0.0)
+	var label_width := minf(maxf(float(lay.step), CookV2.Geo.DISC), 64.0) - 2.0
+	for def: Dictionary in defs:
+		if CookV2.tab_label_wraps(str(def.name), label_width):
+			return 10.0
+	return 0.0
 
 
 func _build_cats() -> void:
@@ -738,10 +772,11 @@ func _build_cats() -> void:
 	_cats.name = "CatScroll"
 	_cats.vertical = false
 	_cats.position = Vector2(g.ix0 - 3.0 + side, g.tabs_y)
-	_cats.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0)
-	_cats.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(_category_defs.size() - 1) * _tabs_step, CookV2.Geo.DISC + 20.0)
-	_pratos.add_child(_cats)
 	var label_width := minf(maxf(_tabs_step, CookV2.Geo.DISC), 64.0) - 2.0
+	var tall := _tabs_tall(g)
+	_cats.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0 + tall)
+	_cats.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(_category_defs.size() - 1) * _tabs_step, CookV2.Geo.DISC + 20.0 + tall)
+	_pratos.add_child(_cats)
 	for i in _category_defs.size():
 		var def := _category_defs[i]
 		var bowl := CookV2.bowl_texture(str(def.bowl)) if str(def.bowl) != "" else null
@@ -910,6 +945,8 @@ func _entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var foods := StationTray.growth_foods()
 	for id in StationTray.recipe_ids(station_id, _focus):
+		if crafting and Database.recipes[id].has("output_rod") and GameState.cook_many_error(id, 1) == "Você já tem":
+			continue  # a vara que o jogador já tem some da lista
 		result.append(_recipe_entry(id, foods))
 	if crafting:
 		return result
@@ -929,7 +966,7 @@ func _recipe_entry(id: String, foods: Array[String]) -> Dictionary:
 	return {"id": id, "kind": "recipe", "output": output, "name": title, "seconds": int(float(recipe.get("seconds", 60)) * float(GameState.recipe_mastery("recipe:" + id).time)),
 		"stars": GameState.recipe_stars(id), "locked": GameState.content_error("recipe", id, recipe) != "",
 		"type": _craft_kind(output) if crafting else str(recipe.get("dish_type", "")), "inputs": GameState.recipe_inputs(id), "error": GameState.cook_many_error(id, 1),
-		"grow": output in foods}
+		"grow": output in foods, "effect": str(recipe.get("effect", ""))}
 
 
 func _dish_entry(known: Dictionary, foods: Array[String]) -> Dictionary:
@@ -1340,7 +1377,9 @@ func _refresh_detail() -> void:
 ## dois botões à direita, "Fazer" (verde) e "Fazer ×N" (amarelo).
 func _build_craft_detail(entry: Dictionary) -> void:
 	var g := geo
-	var buttons_w := 2.0 * CRAFT_BTN_W + 8.0
+	# Três ingredientes (a vara de molinete) não cabem ao lado de dois botões largos: cartões em 80% e botões estreitos.
+	var compact := entry.has("inputs") and (entry.inputs as Dictionary).size() >= 3
+	var buttons_w := 2.0 * (CRAFT_BTN_W_COMPACT if compact else CRAFT_BTN_W) + 8.0
 	var left_limit := g.px1 - buttons_w - 8.0
 	if entry.is_empty():
 		var empty := _plain("DetailEmpty", Vector2.ZERO, size)
@@ -1351,19 +1390,36 @@ func _build_craft_detail(entry: Dictionary) -> void:
 		return
 	var ids: Array = entry.inputs.keys()
 	var shown := mini(3, ids.size())
+	var pitch := 44.0 if compact else 55.0
 	for n in shown:
-		_detail.add_child(_ingredient_card(str(ids[n]), int(entry.inputs[ids[n]]), Vector2(g.px0 + n * 55.0, g.py)))
-	_buttons(str(entry.error) != "", GameState.cook_max(str(entry.id)) < 2)
+		var card := _ingredient_card(str(ids[n]), int(entry.inputs[ids[n]]), Vector2(g.px0 + n * pitch, g.py))
+		if compact:
+			card.scale = Vector2(0.84, 0.84)
+		_detail.add_child(card)
+	# Item único (a vara de pesca) não tem "Fazer ×N".
+	var single: bool = Database.recipes.get(str(entry.id), {}).has("output_rod")
+	_buttons(str(entry.error) != "", GameState.cook_max(str(entry.id)) < 2, compact, single)
 
 
 ## Os dois botões da tábua. `queue_locked`/`together_locked` = peça apagada (o toque diz o motivo).
-func _buttons(queue_locked: bool, together_locked: bool) -> void:
+func _buttons(queue_locked: bool, together_locked: bool, compact: bool = false, single: bool = false) -> void:
 	var g := geo
 	if crafting:
 		var many := GameState.cook_max(selected) if selected != "" else 0
-		var craft := CookV2.two_buttons(_detail, g.px1 - (2.0 * CRAFT_BTN_W + 8.0), g.px1, g.btn_y,
+		var button_w := CRAFT_BTN_W_COMPACT if compact else CRAFT_BTN_W
+		var all_text := "Fazer ×%d" % many if many >= 2 else "Fazer ×2"
+		if single:
+			var only := CookV2.two_buttons(_detail, g.px1 - (2.0 * button_w + 8.0), g.px1, g.btn_y,
+				{"name": "QueueButton", "text": "Fazer", "locked": queue_locked, "action": _queue_selected},
+				{"name": "MakeAllButton", "text": "", "locked": true, "action": func() -> void: pass})
+			only[0].set_meta("locked", queue_locked)
+			only[0].position.x += button_w + 8.0  # sozinho, encostado à direita da tábua
+			_detail.remove_child(only[1])
+			only[1].queue_free()
+			return
+		var craft := CookV2.two_buttons(_detail, g.px1 - (2.0 * button_w + 8.0), g.px1, g.btn_y,
 			{"name": "QueueButton", "text": "Fazer", "locked": queue_locked, "action": _queue_selected},
-			{"name": "MakeAllButton", "text": "Fazer ×%d" % many if many >= 2 else "Fazer ×2", "locked": together_locked, "action": _make_all})
+			{"name": "MakeAllButton", "text": all_text.trim_prefix("Fazer ") if compact else all_text, "locked": together_locked, "action": _make_all})
 		craft[0].set_meta("locked", queue_locked)
 		craft[1].set_meta("locked", together_locked)
 		return

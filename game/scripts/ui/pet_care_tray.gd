@@ -3,7 +3,6 @@ extends Control
 ## Faixa permanente de cuidados. Gestos nunca alteram estado antes de validar o alvo.
 
 const ChoiceWindow = preload("res://scripts/ui/care_choice_window.gd")
-const FOOD_TILE := ChoiceWindow.TILE
 const SCRUB_STEP := 260.0
 const SCRUB_TOTAL := 800.0
 const THROW_SPEED := -180.0
@@ -13,11 +12,10 @@ var pet_screen: Control
 var gesture := DragGhost.new()
 var _row: Control
 var _play_hint: Label
-var _scroll: ScrollContainer
-var _foods: GridContainer
 var _food_button: Button
 var _meal_bowl: TextureRect
-var _menu: ChoiceWindow
+var _menu: FoodPicker
+var _lift_target := 0.0
 var _choice: ChoiceWindow
 var _choice_id := ""
 var _sleep: Button
@@ -111,12 +109,10 @@ func _ready() -> void:
 	_food_button.name = "FoodButton"
 	_row.add_child(_food_button)
 	_wheel_card(_food_button)
-	_menu = ChoiceWindow.new()
+	_menu = FoodPicker.new()
 	_menu.name = "FoodMenu"
 	pet_screen.add_child(_menu)
 	_menu.layout_requested.connect(func() -> void: _place_menu.call_deferred())
-	_scroll = _menu.scroll
-	_foods = _menu.grid
 	_meal_bowl = UiKit.icon(preload("res://assets/sprites/ui/home/bowl_empty.png"), 54)
 	_meal_bowl.name = "TutorialMealBowl"
 	# Marcador invisível do ponto de soltar: arrastar comida é "até o Tiro" (a tigela é só o lugar da comida guardada).
@@ -265,15 +261,9 @@ func _refresh_inner() -> void:
 		_food_phase = _phase_key()
 		_foods_ready = true
 		for id in _food_ids: _items.erase(id)
-		for child in _foods.get_children():
-			_foods.remove_child(child)
-			child.queue_free()
 		_food_ids = ids
-		_menu.placeholder_height = 112.0 if ids.is_empty() else 0.0
 		_fill_foods(ids)
 		_place_menu.call_deferred()
-		if ids.is_empty():
-			_foods.add_child(SheetBuilder.food_help())
 	for id: String in _items:
 		var item: Control = _items[id]
 		item.modulate.a = 0.45 if GameState.dog.sleeping else 1.0
@@ -282,7 +272,7 @@ func _refresh_inner() -> void:
 			caption.text = Database.item_name(id)
 			(item.find_child("Quantity", true, false) as Label).text = "×%d" % GameState.inventory.count(id)
 		else: caption.text = {"sponge": "Banho", "brush": "Escovar"}.get(id, "Brincar")
-		if GameState.dog.sleeping: caption.text = "Zzz"
+		if GameState.dog.sleeping and not Database.items.has(id): caption.text = "Zzz"
 		var badge := item.get_node_or_null("Badge") as Control
 		if badge: badge.visible = GameState.wish_wants_item(id)
 	_food_button.modulate.a = 0.45 if GameState.dog.sleeping else 1.0
@@ -304,167 +294,24 @@ func _refresh_inner() -> void:
 	_place_menu.call_deferred()
 
 
-## Refeições primeiro; depois de uma divisória com coração, os petiscos (carinho, não refeição). Dentro de cada grupo vale a
-## ordem do catálogo. Sem os dois grupos não há divisória. A guia tem 3 colunas: a divisória ocupa uma linha inteira.
+## Refeições e petiscos (carinho, não refeição) ficam em abas do `FoodPicker`; dentro de cada grupo vale a ordem do catálogo.
 func _fill_foods(ids: Array[String]) -> void:
-	var meals: Array[String] = []
-	var snacks: Array[String] = []
+	var meals: Array[Control] = []
+	var snacks: Array[Control] = []
 	for id: String in ids:
-		if GameState.is_meal_item(id):
-			meals.append(id)
-		else:
-			snacks.append(id)
-	for id: String in meals:
-		_foods.add_child(_food_item(id))
-	if not meals.is_empty() and not snacks.is_empty():
-		for i in (ChoiceWindow.COLUMNS - meals.size() % ChoiceWindow.COLUMNS) % ChoiceWindow.COLUMNS:
-			_foods.add_child(_food_gap(i))
-		for i in ChoiceWindow.COLUMNS:
-			_foods.add_child(_food_divider(i))
-	for id: String in snacks:
-		_foods.add_child(_food_item(id))
+		var item := _food_item(id)
+		if GameState.is_meal_item(id): meals.append(item)
+		else: snacks.append(item)
+	var help: Control = SheetBuilder.food_help() if ids.is_empty() else null
+	_menu.set_cards(meals, snacks, help)
 
 
-func _food_gap(index: int) -> Control:
-	var gap := Control.new()
-	gap.name = "FoodGap_%d" % index
-	gap.custom_minimum_size = Vector2(FOOD_TILE, 0.0)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return gap
-
-
-## Uma das três células da divisória: linha, coração no meio, linha (a linha de petiscos é carinho).
-func _food_divider(index: int) -> Control:
-	var cell := Control.new()
-	cell.name = "FoodDivider_%d" % index
-	cell.custom_minimum_size = Vector2(FOOD_TILE, 20.0)
-	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if index == 1:
-		var heart := UiKit.icon(UiKit.ui_icon("heart"), 18)
-		heart.name = "SnackHeart"
-		heart.set_anchors_preset(Control.PRESET_CENTER)
-		heart.offset_left = -9.0
-		heart.offset_right = 9.0
-		heart.offset_top = -9.0
-		heart.offset_bottom = 9.0
-		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(heart)
-		return cell
-	var line := ColorRect.new()
-	line.color = Color(Palette.WOOD_INK, 0.28)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.anchor_top = 0.5
-	line.anchor_bottom = 0.5
-	line.anchor_right = 1.0
-	line.offset_top = -1.0
-	line.offset_bottom = 1.0
-	line.offset_left = -4.0 if index == 2 else 0.0
-	line.offset_right = 0.0 if index == 2 else 4.0
-	cell.add_child(line)
-	return cell
-
-
-## Selo sol/lua da refeição (a metade em que ele está) e, quando ela contaria como ✓ agora, o contorno verde com ✓.
-func _meal_marks(item: Control, id: String) -> void:
-	if not GameState.food_clock_on() or not GameState.is_meal_item(id):
-		return
-	var period := GameState.meal_period_now()
-	var counts := GameState.meal_error(id) == "" and not GameState.meal_current_done()
-	var seal := Panel.new()
-	seal.name = "MealSeal"
-	seal.set_meta("period", period)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Palette.WOOD_CREAM
-	style.border_color = Palette.GO_EDGE if counts else Color("c9935f")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	seal.add_theme_stylebox_override("panel", style)
-	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seal.size = Vector2(16, 16)
-	seal.position = Vector2(FOOD_TILE - 18.0, 2.0)  # canto de cima à direita: quantidade, favorita e crescimento ficam nos outros
-	var glyph := UiKit.ctl(MealUi.period_icon(period), 11, Palette.WOOD_INK)
-	glyph.position = Vector2(2.5, 2.5)
-	seal.add_child(glyph)
-	item.add_child(seal)
-	if not counts:
-		return
-	item.set_meta("counts", true)
-	var ring := Panel.new()
-	ring.name = "CountsRing"
-	var ring_style := StyleBoxFlat.new()
-	ring_style.bg_color = Color(0, 0, 0, 0)
-	ring_style.border_color = Palette.GO
-	ring_style.set_border_width_all(3)
-	ring_style.set_corner_radius_all(12)
-	ring.add_theme_stylebox_override("panel", ring_style)
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	item.add_child(ring)
-	var check := Panel.new()
-	check.name = "CountsCheck"
-	var check_style := StyleBoxFlat.new()
-	check_style.bg_color = Palette.GO
-	check_style.border_color = Color.WHITE
-	check_style.set_border_width_all(1)
-	check_style.set_corner_radius_all(9)
-	check.add_theme_stylebox_override("panel", check_style)
-	check.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	check.size = Vector2(16, 16)
-	check.position = Vector2((FOOD_TILE - 16.0) / 2.0 - 2.0, 1.0)
-	var mark := UiKit.ctl("check", 11, Color.WHITE)
-	mark.position = Vector2(2.5, 2.5)
-	check.add_child(mark)
-	item.add_child(check)
-
-
-## Quadradinho de madeira só com o ícone: o ícone é a pega de arrasto até a cabeça. Quantidade embaixo à direita,
-## estrela "Nova" (ou coração da favorita) em cima à esquerda, selo da fase embaixo à esquerda, pedido em cima à direita.
+## Cartão da comida (arte e selos em `FoodPicker.card`): o ícone é a pega de arrasto até a cabeça; tocar dá a comida.
 func _food_item(id: String) -> Control:
-	var item := ChoiceWindow.tile(Database.item_icon(id))
+	var item := FoodPicker.card(id)
 	item.name = "Care_" + id
-	var caption := UiKit.short_label("", &"SmallLabel")
-	caption.name = "Caption"
-	caption.hide()
-	item.add_child(caption)
-	var badge := UiKit.icon(UiKit.ui_icon("heart"), 16)
-	badge.name = "Badge"
-	badge.hide()
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	item.add_child(badge)
 	item.gui_input.connect(_on_item_input.bind(id))
 	_items[id] = item
-	var fresh := not GameState.growth.tastes.has(id)
-	if fresh:
-		item.set_meta("new_taste", true)
-		var star := PanelContainer.new()
-		star.name = "NewTaste"
-		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		star.add_theme_stylebox_override("panel", UiKit.surface(Palette.HONEY_SOFT, 10))
-		star.position = Vector2(2, 2)
-		star.add_child(UiKit.ctl("spark", 14, Palette.HONEY_INK))
-		item.add_child(star)
-	badge.anchor_left = 0.0
-	badge.anchor_right = 0.0
-	badge.offset_left = 0.0
-	badge.position = Vector2(FOOD_TILE - 20.0, 2)
-	var growth: Dictionary = Database.items[id].get("growth", {})
-	if GameState.growth.phase in growth.get("phases", []):
-		var seal := UiKit.icon(UiKit.ui_icon("pillar_body"), 18)
-		seal.name = "GrowthSeal"
-		seal.position = Vector2(3, FOOD_TILE - 21.0)
-		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		item.add_child(seal)
-	elif not growth.is_empty():
-		item.tooltip_text = "Ele prefere outra coisa agora"
-	_meal_marks(item, id)
-	if item.get_node_or_null("MealSeal") != null:
-		badge.position.y = 20.0  # o pedido (coração) desce: o canto de cima agora tem o selo sol/lua
-	if GameState.favorite_found() and id == GameState.favorite_food():
-		var heart := UiKit.icon(UiKit.ui_icon("heart"), 18)
-		heart.name = "FavoriteHeart"
-		heart.position = Vector2(3, 3)
-		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		item.add_child(heart)
 	return item
 
 
@@ -480,13 +327,18 @@ func open_food_menu() -> void:
 	refresh()
 	_menu.show()
 	_meal_bowl.visible = WeekTutorial.enrolled() and (GameState.progress.stat("feed") == 0 or GameState.food_lesson_running()) and food_ids().any(GameState.is_meal_item)
-	_scroll.scroll_vertical = 0
+	_menu.scroll.scroll_horizontal = 0
+	_care_button.visible = false  # a faixa de comidas ocupa o lugar do botão Cuidar
 	_place_menu()
 	Motion.pop_in(_menu)
 
 
 func close_food_menu() -> void:
+	if _menu.visible or _lift_target > 0.0:
+		_lift_target = 0.0
+		pet_screen.call("set_lift", 0.0)
 	_menu.hide()
+	_care_button.visible = _care_unlocked()
 	_meal_bowl.hide()
 	_choice.hide()
 	_choice.name = "CareChoice"
@@ -506,8 +358,18 @@ func _place_menu() -> void:
 	# terminando acima das abas, ao lado de Cuidar. O restante é acessível por rolagem.
 	var top := (pet_screen.call("head_rect") as Rect2).end.y - pet_screen.global_position.y + 8.0
 	var bottom := _menu_bottom()
+	if _menu.visible:
+		# Duas fileiras sempre: o quarto e o Tiro sobem o bastante para a cabeça ficar acima da faixa (folga de 8 px).
+		var current: float = pet_screen.get("lift")
+		var rest_end := top - 8.0 + current
+		var strip_top := bottom + 4.0 - _menu.height_for(2)
+		var target := maxf(0.0, rest_end + 8.0 - strip_top)
+		if not is_equal_approx(target, _lift_target):
+			_lift_target = target
+			pet_screen.call("set_lift", target)
+			_place_menu.call_deferred()  # o layout pode ter mudado (resolução, abas): confere de novo
 	var heart_left := _care_button.global_position.x - pet_screen.global_position.x - 8.0
-	_menu.place(pet_screen, top, bottom, heart_left)
+	_menu.place(pet_screen, top, bottom + 4.0, heart_left)
 	_choice.place(pet_screen, top, bottom, heart_left)
 	var head: Rect2 = pet_screen.call("head_rect")
 	var x := clampf(head.end.x + 8.0, 12.0, pet_screen.size.x - 65.0)
@@ -530,7 +392,7 @@ func _input(event: InputEvent) -> void:
 
 func item_center(id: String) -> Vector2:
 	var item: Control = _items.get(id)
-	return item.global_position + Vector2(28, 28) if item and Database.items.has(id) else (item.global_position + item.size / 2.0 if item else Vector2.ZERO)
+	return item.global_position + Vector2(item.size.x / 2.0, 38) if item and Database.items.has(id) else (item.global_position + item.size / 2.0 if item else Vector2.ZERO)
 
 
 func item_node(id: String) -> Control:
@@ -566,10 +428,10 @@ func press_item(id: String, point: Vector2) -> void:
 func move_item(point: Vector2) -> void:
 	if _pressed == "" or GameState.dog.sleeping or GameState.walking(): return
 	var crossed := gesture.move(point)
-	if not _dragging and crossed and Database.items.has(_pressed) and gesture.start.x - (_items[_pressed] as Control).global_position.x > 64 and absf(point.y - gesture.start.y) > absf(point.x - gesture.start.x):
+	if not _dragging and crossed and Database.items.has(_pressed) and absf(point.x - gesture.start.x) > absf(point.y - gesture.start.y):  # horizontal rola o carrossel; o resto arrasta a comida
 		_scrolling = true
 	if _scrolling:
-		_scroll.scroll_vertical -= roundi(point.y - gesture.previous.y)
+		_menu.scroll_by(-(point.x - gesture.previous.x))
 		return
 	if not _dragging:
 		if not crossed: return
@@ -611,6 +473,7 @@ func release_item(point: Vector2) -> void:
 	var dragged := _dragging
 	var acted := _acted
 	var scrolling := _scrolling
+	if scrolling: _menu.snap()
 	_pressed = ""
 	_dragging = false
 	if not acted and not scrolling:
@@ -942,7 +805,7 @@ static func fan_angles(count: int) -> Array[float]:
 
 func _refresh_wheel() -> void:
 	_care_button.position = _care_spot()
-	_care_button.visible = GameState.progress.feature_unlocked("care_food") or GameState.home_tour_shows_care()
+	_care_button.visible = _care_unlocked() and not _menu.visible
 	var sleeping := GameState.dog.sleeping
 	(_care_button.find_child("CareIcon", true, false) as TextureRect).texture = UiKit.ui_icon("action_wake" if sleeping else "heart")
 	(_care_button.find_child("Caption", true, false) as Label).text = "Acordar" if sleeping else "Cuidar"
@@ -1047,3 +910,7 @@ func _draw_wheel() -> void:
 ## O fundo PASS não deve impedir o carinho ou o balão, que são irmãos.
 func _has_point(_point: Vector2) -> bool:
 	return false
+
+
+func _care_unlocked() -> bool:
+	return GameState.progress.feature_unlocked("care_food") or GameState.home_tour_shows_care()

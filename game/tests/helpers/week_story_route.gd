@@ -542,11 +542,8 @@ func day_seven() -> void:
 	action("crescimento")
 	ok(state.grow(), "Virar Dentinhos")
 	claim("growth_3_teething")
-	verify.call(state.progress.chapter_index() == 12 and state.progress.current_main_quest() == "lais_village", "A Vila é o capítulo 12")
+	verify.call(state.progress.chapter_index() == 12 and state.progress.current_main_quest() == "park_leash", "A Praça é o capítulo 12 (Praça e mata)")
 	village_bridge = snapshot()
-	state.note_world_visit("village")
-	state.note_screen_opened("village")
-	claim("lais_village")
 
 
 func snapshot() -> Dictionary:

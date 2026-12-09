@@ -65,7 +65,7 @@ func _dev_mode() -> void:
 	state.call("reset")
 	state.call("dev_belly_clock", false)  # a Barriga no relógio (docs/plans/alimentacao) tem teste próprio: aqui vale a queda por hora
 	state.call("dev_complete_quest", "main_2_order")
-	_check(_progress().current_main_quest() == "main_4_nina_chest", "Concluir main respeita o baú da Nina antes da Natureza")
+	_check(_progress().current_main_quest() == "main_5_pickaxe", "Concluir main fecha o capítulo 18 e abre o 19 (Praça e mata: sem o baú da Nina)")
 	_check(_progress().claimed_quests.has("merchant_orders"), "Concluir main também conclui o cruzamento com o Feirante")
 	state.call("reset")
 	state.call("dev_belly_clock", false)  # a Barriga no relógio (docs/plans/alimentacao) tem teste próprio: aqui vale a queda por hora
@@ -75,13 +75,13 @@ func _dev_mode() -> void:
 	state.call("dev_add_items", 5, "material")
 	_check(state.get("inventory").count("plank") == 5 and state.get("inventory").count("carrot") == 0, "Deve somar só a categoria pedida")
 
-	state.call("dev_jump_to_chapter", 12)
+	state.call("dev_jump_to_chapter", 18)
 	for id: String in []:  # nenhum capítulo 1 a 11 tem construção como alvo (o fogão é presente da vovó)
 		_check(state.call("has_upgrade", id), "Pular capítulo deve liberar " + id)
-	_check(not state.call("has_upgrade", "workbench"), "Pular capítulo não libera o alvo do próprio capítulo")
+	_check(not state.call("has_upgrade", "cave_open"), "Pular capítulo não libera o alvo do próprio capítulo")
 	_check(_progress().claimed_quests.has("first_sale") and _progress().claimed_quests.has("welcome"), "Requisitos de missão (e anteriores) devem ser concluídos")
 	_check(state.call("accessible_plots") >= 2, "Vovó empresta dois canteiros")
-	_check(state.call("current_chapter").target == "workbench", "Capítulo atual deve ser o 9")
+	_check(state.call("current_chapter").target == "cave_open", "Capítulo atual deve ser o 19 (alvo cave_open)")
 
 	state.call("dev_grant_upgrade", "greenhouse")
 	_check(state.call("has_upgrade", "greenhouse"), "Deve liberar a estufa")
@@ -100,7 +100,7 @@ func _dev_mode() -> void:
 	var hunger_after: float = state.get("dog").get_need("hunger", state.call("now"))
 	_check(hunger_after < hunger_before - 3.0, "Avançar o tempo deve baixar a fome (ausência protegida: metade da taxa)")
 	state.call("dev_add_coins", 40)
-	state.call("buy_upgrade", "forest_open")
+	state.call("dev_grant_upgrade", "forest_open")  # o Bosque abre sozinho pela trilha (auto_grant); o salto de capítulo já a conta
 	_check(state.call("start_activity", "lane") == "", "Deve começar rota no Bosque desbloqueado")
 	state.call("dev_advance_time", 120.0)
 	_check(state.call("collect_activity") == "", "Rota avança junto com o tempo")
@@ -134,9 +134,8 @@ func _prod_mode() -> void:
 	state.call("dev_take_photo", "f_bath")
 	_check(state.call("photo_count") == 0, "Prod não tira foto pelo DEV")
 	var training: Control = load("res://scenes/ui/trick_training/trick_training.tscn").instantiate()
-	training.set("marker", 0.1)
-	training.call("dev_force_marker", 0.9)
-	_check(is_equal_approx(float(training.get("marker")), 0.1), "Prod não força marcador do treino via DEV")
+	# O treino da Nina virou três cartões de gesto (05/12): não há mais marcador nem atalho DEV para forçar acerto.
+	_check(not training.has_method("dev_force_marker") and training.get("hits") == 0, "Treino por gestos não tem atalho DEV para forçar acertos")
 	training.free()
 	state.call("dev_grant_cosmetics")
 	_check(_progress().collection.is_empty(), "Prod não pode ganhar roupas via DEV")

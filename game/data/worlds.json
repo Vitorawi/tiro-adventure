@@ -94,7 +94,7 @@
           "quests": [
             "first_meal"
           ],
-          "chapter": 12
+          "chapter": 19
         },
         "upgrade": "blender",
         "panel": "station:blender",
@@ -237,7 +237,9 @@
         "panel": "stations:chicken_coop+cow_barn",
         "upgrade": "chicken_coop",
         "requirements": {
-          "chapter": 13,
+          "quests": [
+            "cart_crate"
+          ],
           "owned": [
             "farm"
           ]
@@ -265,7 +267,9 @@
         "upgrade": "cow_barn",
         "hidden": true,
         "requirements": {
-          "chapter": 13,
+          "quests": [
+            "cart_crate"
+          ],
           "owned": [
             "farm"
           ]
@@ -282,7 +286,7 @@
         "upgrade": "mill",
         "hidden": true,
         "requirements": {
-          "chapter": 13
+          "chapter": 18
         },
         "upgrades": [
           "mill_queue"
@@ -296,7 +300,7 @@
         "upgrade": "dairy",
         "hidden": true,
         "requirements": {
-          "chapter": 13
+          "chapter": 18
         },
         "upgrades": [
           "dairy_queue"
@@ -319,13 +323,13 @@
   "village": {
     "name": "Vila",
     "in_name": "na Vila",
-    "map_locked_hint": "Quando o Tiro virar Dentinhos",
+    "map_locked_hint": "Depois que o Tiro virar Aventureiro",
     "map_caption": "Vender e fabricar",
     "icon": "tab_village",
-    "description": "Feira, ateliê e o portão para Natureza.",
+    "description": "Feira, ateliê e encomendas.",
     "room": "village",
     "requirements": {
-      "growth": "teething"
+      "chapter": 18
     },
     "npcs": [
       "merchant",
@@ -347,15 +351,6 @@
         "upgrades": [
           "atelier_queue"
         ]
-      },
-      "gate": {
-        "name": "Portão da trilha",
-        "icon": "action_play",
-        "description": "Ir para Natureza.",
-        "panel": "travel:nature",
-        "requirements": {
-          "chapter": 13
-        }
       },
       "orders": {
         "name": "Encomendas",
@@ -422,20 +417,20 @@
   "park": {
     "name": "Praça",
     "in_name": "na Praça",
-    "map_locked_hint": "Depois da encomenda da Laís",
+    "map_locked_hint": "Passeie com a Laís até lá",
     "map_caption": "Passear e fazer amigos",
     "icon": "tab_park",
     "description": "Passeios com o Tiro, amigos e novidades.",
     "room": "park",
     "requirements": {
-      "quests": [
-        "main_2_order"
-      ],
-      "growth": "teething"
+      "stats": {
+        "leash_walk:to_park": 1
+      }
     },
     "npcs": [
       "nina",
-      "dog_pipoca"
+      "dog_pipoca",
+      "guide"
     ],
     "places": {
       "walk": {
@@ -443,6 +438,12 @@
         "icon": "action_walk",
         "description": "Passear com o Tiro.",
         "panel": "walks"
+      },
+      "trail": {
+        "name": "Entrada da trilha",
+        "icon": "item_wood",
+        "description": "A trilha atrás do mirante leva ao Bosque.",
+        "panel": "trail"
       },
       "home": {
         "name": "Voltar para casa",
@@ -545,15 +546,16 @@
   },
   "nature": {
     "name": "Natureza",
-    "map_locked_hint": "Conclua o baú de passeios com a Nina",
+    "map_locked_hint": "Pela trilha atrás do mirante da Praça",
     "in_name": "na Natureza",
     "map_caption": "Desbloquear e evoluir locais",
     "icon": "tab_nature",
     "description": "Bosque, riacho, prado e grutas. Explore para buscar materiais.",
     "room": "nature",
     "requirements": {
-      "chapter": 13,
-      "growth": "teething"
+      "stats": {
+        "leash_walk:forest_trail": 1
+      }
     },
     "npcs": [
       "guide"
@@ -598,11 +600,11 @@
           "fibers_slot_3"
         ]
       },
-      "village": {
-        "name": "Voltar para a vila",
-        "icon": "coin",
+      "park": {
+        "name": "Voltar para a Praça",
+        "icon": "tab_park",
         "description": "",
-        "panel": "travel:village",
+        "panel": "travel:park",
         "hidden": true
       }
     }

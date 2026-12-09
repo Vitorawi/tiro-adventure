@@ -775,7 +775,7 @@ static func nature(room: RoomView, site: String, anchor: Dictionary, focus: Stri
 	var data: Dictionary = Database.progression.nature_sites[site]
 	var entries: Array[Dictionary] = []
 	for item: String in data.resources:
-		var route_id := NatureUi.best_route(item)
+		var route_id := NatureUi.best_route(item, site)
 		var level := NatureUi.route_level(route_id)
 		var locked := GameState.progress.nature_level(site) < level
 		var route: Dictionary = Database.progression.activities[route_id]
@@ -784,11 +784,11 @@ static func nature(room: RoomView, site: String, anchor: Dictionary, focus: Stri
 			"icon": Database.item_icon(_primary_item(route, item)),
 			"caption": "Nível %d" % level if locked else TimeText.short(int(route.seconds)),
 			"caption_fn": func() -> String:
-				var needed := NatureUi.route_level(NatureUi.best_route(item))
-				return "Nível %d" % needed if GameState.progress.nature_level(site) < needed else TimeText.short(int(Database.progression.activities[NatureUi.best_route(item)].seconds)),
+				var needed := NatureUi.route_level(NatureUi.best_route(item, site))
+				return "Nível %d" % needed if GameState.progress.nature_level(site) < needed else TimeText.short(int(Database.progression.activities[NatureUi.best_route(item, site)].seconds)),
 			"error": "Nível %d" % level if locked else "",
 			"error_fn": func() -> String:
-				var needed := NatureUi.route_level(NatureUi.best_route(item))
+				var needed := NatureUi.route_level(NatureUi.best_route(item, site))
 				return "Nível %d" % needed if GameState.progress.nature_level(site) < needed else "",
 			"highlight": item == focus,
 		})
@@ -866,10 +866,10 @@ static func _fill_material_detail(box: VBoxContainer, site: String, item: String
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
-	var route_id := NatureUi.best_route(item)
+	var route_id := NatureUi.best_route(item, site)
 	var route: Dictionary = Database.progression.activities[route_id]
 	var primary := _primary_item(route, item)
-	var choice := NatureUi.route_choice(item, func() -> void: _fill_material_detail(box, site, item))
+	var choice := NatureUi.route_choice(item, func() -> void: _fill_material_detail(box, site, item), site)
 	if choice != null:
 		box.add_child(choice)
 	var heading := UiKit.hbox(8)

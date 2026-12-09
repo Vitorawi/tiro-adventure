@@ -21,9 +21,12 @@
     "fish_lambari": ["protein"],
     "fish_tilapia": ["protein"],
     "fish_cara": ["protein"],
+    "fish_carp": ["protein"],
+    "fish_pacu": ["protein"],
+    "fish_tambaqui": ["protein"],
     "apple": ["fruit"],
     "banana": ["fruit"],
-    "watermelon": ["fruit"]
+    "watermelon": ["fruit"], "milk": ["dairy"]
   },
   "recommended": {
     "legume": ["carrot", "potato", "pumpkin", "zucchini", "sweet_potato"],

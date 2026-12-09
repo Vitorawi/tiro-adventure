@@ -19,7 +19,7 @@ func _run() -> void:
 	# load em tempo de execução: o preload compilaria antes dos autoloads existirem.
 	var SimScript: GDScript = load("res://tests/helpers/economy_sim.gd")
 	var options := _parse(OS.get_cmdline_user_args())
-	if options.until == "week":
+	if options.until in ["week", "praca"]:
 		_run_week(options)
 		return
 	if not SimScript.PROFILES.has(str(options.profile)):
@@ -66,7 +66,12 @@ func _run_week(options: Dictionary) -> void:
 	var sessions: bool = options.profile in ["muito", "regular", "perde_dia"]
 	var script := "res://tests/helpers/week_session_route.gd" if sessions else "res://tests/helpers/week_economy_route.gd"
 	var bot = load(script).new(state, root.get_node("Database"), Callable())
-	var result: Dictionary = bot.measure_sessions(options.profile) if sessions else bot.measure(options.profile)
+	var result: Dictionary
+	if options.until == "praca":
+		bot = load("res://tests/helpers/praca_session_route.gd").new(state, root.get_node("Database"), Callable())
+		result = bot.measure_praca(options.profile)
+	else:
+		result = bot.measure_sessions(options.profile) if sessions else bot.measure(options.profile)
 	var output := ProjectSettings.globalize_path("res://../").path_join(options.out)
 	DirAccess.make_dir_recursive_absolute(output)
 	var file := FileAccess.open(output.path_join("week.json"), FileAccess.WRITE)
@@ -76,5 +81,5 @@ func _run_week(options: Dictionary) -> void:
 		return
 	file.store_string(JSON.stringify(result, "\t"))
 	file.close()
-	print("ECONOMY SIM: ", options.profile, " Dentinhos D", result.get("growth_day", result.get("phases", {}).get("teething", {}).get("day", 0)), " erros ", result.errors.size())
+	print("ECONOMY SIM: ", options.profile, " Dentinhos D", result.get("growth_day", result.get("phases", {}).get("teething", {}).get("day", 0)), " erros ", result.errors.size(), (" praça " + str(result.praca.milestones)) if result.has("praca") else "")
 	quit(0 if result.errors.is_empty() else 1)

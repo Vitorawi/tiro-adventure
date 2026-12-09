@@ -173,6 +173,15 @@ func refresh() -> void:
 	var others: Array = lists.others
 	var width := _lane.size.x - 2.0 * PAD_SIDE
 	var y := PAD_TOP
+	var limit_text := ""
+	for item: String in rec + others:
+		limit_text = CookInvent.limit_note(item, slot_index)
+		if limit_text != "":
+			break
+	if limit_text != "":
+		var note := CookV2.txt(_scroll.content, limit_text, Rect2(PAD_SIDE, y - 4.0, width, 16.0), 12, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 12, 1, Color(0, 0, 0, 0), 0, "InvLimitNote")
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		y += 16.0
 	if not rec.is_empty():
 		y = _heading("Combina com o espaço", "HeadMatch", y, width)
 		y = _grid(rec, y, true, width)
@@ -213,7 +222,8 @@ func _grid(list: Array, top: float, is_recommended: bool, width: float) -> float
 ## Célula de ingrediente (igual em todas): fundo, figura (centro em y 20), nome (y 40, encolhe até caber) e selo de 13 px embaixo.
 func _cell(item: String, is_recommended: bool, cell_w: float) -> Control:
 	var left := CookInvent.remaining(item, slot_index)
-	var out := left <= 0
+	var limit := CookInvent.limit_note(item, slot_index)
+	var out := left <= 0 or limit != ""
 	var on := item == selected and not out
 	var in_pot := item == str(CookInvent.slot_items()[slot_index])
 	var cell := CookInvent._node("InvCell_" + item, Vector2.ZERO, Vector2(cell_w, CELL_H))
@@ -226,7 +236,7 @@ func _cell(item: String, is_recommended: bool, cell_w: float) -> Control:
 	var pill_y := CELL_H - 13.0 - 5.0
 	if out:
 		CookV2.box(cell, "pill_missing", Rect2(8.0, pill_y, pill_w, 13.0), 34, 13.0 / 75.0, "OutPill")
-		CookV2.txt(cell, "Acabou", Rect2(8.0, pill_y, pill_w, 13.0), 9, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "OutText")
+		CookV2.txt(cell, "Só 1" if limit != "" and left > 0 else "Acabou", Rect2(8.0, pill_y, pill_w, 13.0), 9, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "OutText")
 	else:
 		CookV2.box(cell, "pill_neutral", Rect2(8.0, pill_y, pill_w, 13.0), 38, 13.0 / 78.0, "QtyPill")
 		CookV2.txt(cell, "×%d" % left, Rect2(8.0, pill_y, pill_w, 13.0), 10, INK, HORIZONTAL_ALIGNMENT_CENTER, 8, 1, Color(0, 0, 0, 0), 0, "Qty")
@@ -238,8 +248,11 @@ func _cell(item: String, is_recommended: bool, cell_w: float) -> Control:
 	cell.set_meta("recommended", is_recommended)
 	cell.set_meta("out", out)
 	cell.set_meta("in_pot", in_pot)
+	cell.set_meta("limit", limit)
 	if not out:
 		cell.set_meta("on_tap", _pick.bind(item))
+	elif limit != "":
+		cell.set_meta("on_tap", func() -> void: Events.toast_requested.emit(limit))
 	return cell
 
 

@@ -34,6 +34,8 @@ var finds := FindState.new()
 ## Passeio em andamento (o Tiro sai de casa).
 var walk_state := WalkState.new()
 var friend_state := FriendState.new()
+## Praça e mata: coragem (marcas), caminhos, Passear junto.
+var park := ParkState.new()
 ## Obras comunitárias (contribuições persistentes; catálogo em Database.projects).
 var projects := ProjectState.new()
 var growth := GrowthState.new()
@@ -133,6 +135,7 @@ func reset() -> void:
 	finds = FindState.new()
 	walk_state = WalkState.new()
 	friend_state = FriendState.new()
+	park = ParkState.new()
 	projects = ProjectState.new()
 	growth = GrowthState.new()
 	growth.reset()
@@ -471,6 +474,8 @@ func walk_error(id: String) -> String:
 	var def := walk_def(id)
 	if def.is_empty():
 		return "Passeio desconhecido"
+	if bool(def.get("leash_only", false)):
+		return "Só dá para ir junto, na guia"
 	if walk_state.active():
 		return "O Tiro já está passeando"
 	if walk_ready():
@@ -581,6 +586,12 @@ func return_due_walk(announce: bool = true) -> bool:
 	# Os cuidados do Tiro entram no instante da volta; o tempo depois dele segue normal.
 	dog.apply(def.get("needs", {}), maxf(returned_at, dog.updated_at))
 	var rewards: Dictionary = def.get("rewards", {}).duplicate(true)
+	# Decisão do Vitor (08/12): onde dá para Passear junto, deixar sozinho rende menos experiência.
+	if def.has("leash"):
+		var factor := float(Database.leash.get("free_xp_factor", 1.0))
+		var xp: Dictionary = rewards.get("skill_xp", {})
+		for skill: String in xp:
+			xp[skill] = int(floor(float(xp[skill]) * factor))
 	rewards["coins"] = int(rewards.get("coins", 0)) + int(loot.coins)
 	rewards["collections"] = costumes
 	rewards.erase("items")
@@ -611,6 +622,9 @@ func return_due_walk(announce: bool = true) -> bool:
 	walk_state.current = {}
 	# Regra do Vitor: o que o Tiro traz vai direto para a Mochila/depósitos; só o que não cabe espera na sacola.
 	_auto_store_baggage()
+	# Coragem só depois de a volta estar toda liquidada (uma vez: a viagem já saiu de `current`).
+	_note_route(id)
+	_gain_courage("free_walk")
 	if announce:
 		_changed()
 		if int(rewards.coins) > 0:
@@ -1124,6 +1138,8 @@ func learn_trick(id: String) -> String:
 
 func _record_trick_learned(id: String) -> void:
 	progress.tricks[id] = true
+	if growth.phase_index() >= growth.phase_index("teething"):
+		_gain_courage("trick_learned")
 	_count("trick_learned")
 	_count("trick_learned:" + id)
 	_moment_source("learn_trick", id)
@@ -1396,7 +1412,17 @@ func yard_throw(id: int, drag: Vector2) -> Dictionary:
 			base = int(target.get("points", base))
 			break
 		if flight.bounce: label = "A bolinha quicou na ponte!"
-	var landing := flight.merged({"base": base, "hit": hit, "label": label, "since": _yard_seconds()})
+	var landing := flight.merged({"base": base, "hit": hit, "label": label, "since": _yard_seconds(), "friend": false})
+	if _yard_round.has("duo"):
+		# Bolinha a dois: nos pousos longos o amigo pode chegar antes do Tiro (sorteio pela rodada e o arremesso).
+		var duo := duo_settings()
+		var origin_y := float(yard_rules().launch.origin[1])
+		var reach := (origin_y - float(flight.end.y)) / maxf(origin_y - 0.09, 0.01)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("%d:%d" % [int(_yard_round.id), int(_yard_round.turn)])
+		if reach >= float(duo.get("far_ratio", 0.6)) and rng.randf() < float(duo.get("friend_catch", 0.0)):
+			landing["friend"] = true
+			landing["label"] = "%s pegou primeiro!" % friend_def(str(_yard_round.duo)).name
 	_yard_round.landing = landing
 	return landing.duplicate()
 
@@ -1411,16 +1437,20 @@ func yard_finish_throw(id: int, jump: bool) -> Dictionary:
 	var elapsed := yard_jump_elapsed(id)
 	var timing: Dictionary = yard_rules().jump
 	var fetching := bool(_yard_round.variant.fetch)
-	if jump and (not fetching or elapsed < float(timing.opens) or elapsed > float(timing.closes)):
+	if jump and (not fetching or elapsed < float(timing.opens) or elapsed > float(timing.closes) or bool(_yard_round.landing.get("friend", false))):
 		return {}
 	if not jump and elapsed < (float(timing.closes) if fetching else float(timing.opens)):
 		return {}
 	var landed: Dictionary = _yard_round.landing
-	var points := int(landed.base) * (int(timing.multiplier) if jump else 1)
+	var friend_caught := bool(landed.get("friend", false))
+	var points := 0 if friend_caught else int(landed.base) * (int(timing.multiplier) if jump else 1)
+	var friend_points := int(landed.base) if friend_caught else 0
 	_yard_round.score += points
+	_yard_round.friend_score = int(_yard_round.get("friend_score", 0)) + friend_points
 	_yard_round.turn += 1
 	_yard_round.landing = {}
-	var result := {"score": _yard_round.score, "turn": _yard_round.turn, "points": points, "jump": jump, "hit": landed.hit, "label": landed.label}
+	var result := {"score": _yard_round.score, "turn": _yard_round.turn, "points": points, "jump": jump, "hit": landed.hit, "label": landed.label,
+			"friend": friend_caught, "friend_points": friend_points, "friend_score": _yard_round.friend_score}
 	if int(_yard_round.turn) == int(yard_rules().throws):
 		result.merge(_finish_yard_round())
 	return result
@@ -1457,6 +1487,8 @@ func yard_find(id: int, spot: int) -> Dictionary:
 func _finish_yard_round() -> Dictionary:
 	var kind := str(_yard_round.kind)
 	var score := int(_yard_round.score)
+	var duo := str(_yard_round.get("duo", ""))
+	var friend_score := int(_yard_round.get("friend_score", 0))
 	var squeak := bool(_yard_round.variant.squeak)
 	_yard_round.clear()
 	var left := yard_rewards_left(kind)
@@ -1500,6 +1532,8 @@ func _finish_yard_round() -> Dictionary:
 				result.coins = payout
 		result.record = yard_record(kind)
 		result.score = score
+	if duo != "":
+		duo_finish(duo, friend_score, result)
 	_changed()
 	return result
 
@@ -1734,6 +1768,7 @@ func cook_many(recipe_id: String, count: int, stars: int = 1, together: bool = f
 				var fresh := int(dish_record("recipe:" + recipe_id).get("made", 0)) == 1 and not week.dishes.has(book_key)
 				_note_daily_ingredient(fixed.ingredients, fresh)
 				_note_routine_cooked(str(fixed.type), fixed.ingredients, int(mastery.stars))
+				_count_dish_use("cook", str(fixed.type), fixed.ingredients)
 		target.queue.back()["job"] = job
 		if animal:
 			target.queue.back()["animals"] = [roster[animal_slot]]
@@ -1854,7 +1889,7 @@ func dish_plan(type_id: String, picks: Array, stars: int = 1) -> Dictionary:
 	var verdict := DishRules.evaluate(type_id, ingredients)
 	plan.state = str(verdict.state)
 	plan.ingredients = DishRules.canon(ingredients)
-	if plan.state in ["incomplete", "invalid"]:
+	if plan.state in ["incomplete", "invalid", "blocked"]:
 		plan.error = str(verdict.reason)
 		return plan
 	var consume := {}
@@ -1944,6 +1979,7 @@ func cook_dish(type_id: String, picks: Array, stars: int = 1, together: bool = f
 	if str(plan.state) == "dish":
 		_note_dish(type_id, plan.ingredients, int(plan.stars))
 		_note_routine_cooked(type_id, plan.ingredients, int(plan.stars))
+		_count_dish_use("cook", type_id, plan.ingredients)
 		if int(plan.stars) >= 3:
 			_count("week_three_stars")
 		_record_recipe_preparation(key, mastery)
@@ -3582,6 +3618,13 @@ func requirement_error(requirements: Dictionary) -> String:
 		return "No Dia do Tiro"
 	if requirements.has("rod") and not fishing.has_rod(str(requirements.rod)):
 		return "Ganhe a " + str(Database.fishing.get("rods", {}).get(str(requirements.rod), {}).get("name", requirements.rod)).to_lower()
+	for item_id: String in requirements.get("items", {}):
+		if inventory.count(item_id) < int(requirements["items"][item_id]):
+			return "Falta " + Database.item_name(item_id)
+	if requirements.has("courage") and courage() < int(requirements.courage):
+		return "Coragem: faltam %d" % (int(requirements.courage) - courage())
+	if requirements.has("courage_level") and courage_level() < int(requirements.courage_level):
+		return "Coragem: " + courage_name(int(requirements.courage_level))
 	if requirements.has("fishing_level") and fishing_level() < int(requirements.fishing_level):
 		return "Pesca nível %d" % int(requirements.fishing_level)
 	if requirements.has("growth"):
@@ -3626,6 +3669,8 @@ func upgrade_error(id: String) -> String:
 		return "Melhoria desconhecida"
 	if has_upgrade(id):
 		return "Já adquirido"
+	if data.has("auto_grant"):
+		return "Abre sozinho: " + str(data.get("auto_hint", ""))
 	if data.has("kit"):
 		var kit_error := requirement_error(data.get("requirements", {}))
 		return kit_error if kit_error != "" else "Compre o kit na banca da vovó"
@@ -3719,11 +3764,14 @@ func cart_order_ids() -> Array[String]:
 		return ids
 	var commons: Array[String] = []
 	var specials: Array[String] = []
+	var woods: Array[String] = []
 	for id: String in Database.progression.cart_catalog:
 		var def: Dictionary = Database.progression.cart_catalog[id]
 		if requirement_error(def.get("requirements", {})) != "":
 			continue
-		if bool(def.get("special", false)):
+		if cart_is_wood(id):
+			woods.append(id)  # pedido de madeira: um por dia, no fim da lista
+		elif bool(def.get("special", false)):
 			specials.append(id)
 		else:
 			commons.append(id)
@@ -3737,7 +3785,18 @@ func cart_order_ids() -> Array[String]:
 			list[j] = swap
 	ids.append_array(commons.slice(0, 2))
 	ids.append_array(specials.slice(0, 1))
+	if not woods.is_empty():
+		var pick := woods[rng.randi_range(0, woods.size() - 1)]
+		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
+		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
+			pick = "cart_wood_crate"
+		ids.append(pick)
 	return ids
+
+
+## Pedido de itens (madeira) da carroça: `kind: wood` e `items` no lugar de `dishes`.
+func cart_is_wood(id: String) -> bool:
+	return str(Database.progression.cart_catalog.get(id, {}).get("kind", "")) == "wood"
 
 
 func cart_order_delivered(id: String) -> bool:
@@ -3780,6 +3839,19 @@ func cart_payout(def: Dictionary, stars: Array) -> int:
 ## duas vezes (a linha mais restrita escolhe primeiro). Consulta pura.
 ## {complete, picks: {item: qtd}, stars: [estrelas por prato], have: [por linha], payout}.
 func _cart_plan(def: Dictionary) -> Dictionary:
+	if def.has("items"):
+		# Pedido de itens: sem estrelas, o pagamento é o fixo do modelo.
+		var item_have: Array[int] = []
+		var item_picks := {}
+		var item_complete := true
+		for item_id: String in def.items:
+			var want := int(def.items[item_id])
+			var got := mini(want, inventory.count(item_id))
+			item_have.append(got)
+			item_picks[item_id] = got
+			if got < want:
+				item_complete = false
+		return {"complete": item_complete, "picks": item_picks, "stars": [], "have": item_have, "payout": int(def.get("coins", 0))}
 	var lines: Array = def.get("dishes", [])
 	var left := {}
 	for item_id: String in inventory.counts:
@@ -3856,6 +3928,14 @@ func cart_order_view(id: String) -> Dictionary:
 		return {}
 	var plan := _cart_plan(def)
 	var lines: Array[Dictionary] = []
+	if def.has("items"):
+		var index := 0
+		for item_id: String in def.items:
+			lines.append({"type": "", "with": "", "count": int(def.items[item_id]), "have": int(plan.have[index]), "icon": item_id, "with_icon": "",
+				"with_name": "", "label": Database.item_name(item_id).to_lower(), "item": item_id})
+			index += 1
+		return {"mult": 1.0, "name": str(def.name), "special": bool(def.get("special", false)), "wood": true, "coins_base": int(def.coins),
+			"coins_now": int(plan.payout), "stars": 0.0, "ready": bool(plan.complete), "lines": lines}
 	var source: Array = def.get("dishes", [])
 	for i in source.size():
 		var line: Dictionary = source[i]
@@ -3910,6 +3990,13 @@ func order_error(id: String) -> String:
 		if id not in cart_order_ids(): return "Esse pedido ficou para outro dia"
 		if cart_order_delivered(id): return "Já entregue"
 		var plan := _cart_plan(order)
+		if not bool(plan.complete) and order.has("items"):
+			var index := 0
+			for item_id: String in order.items:
+				var short := int(order.items[item_id]) - int(plan.have[index])
+				if short > 0:
+					return "Falta %d %s" % [short, Database.item_name(item_id).to_lower()]
+				index += 1
 		if not bool(plan.complete):
 			var lines: Array = order.dishes
 			for i in lines.size():
@@ -3944,11 +4031,18 @@ func fulfill_order(id: String, offer: Dictionary = {}, expected_day: int = -1) -
 		inventory.remove_all(plan.picks)
 		coins += int(plan.payout) + tip
 		_count("cart_delivery")
-		if bool(order.get("special", false)):
+		if order.has("items"):
+			for item_id: String in order.items:
+				_count("cart_item", int(order.items[item_id]))
+				_count("cart_item:" + item_id, int(order.items[item_id]))
+			if cart_is_wood(id):
+				_count("cart_wood")
+		elif bool(order.get("special", false)):
 			_count("cart_special")
 			if not plan.stars.is_empty() and int(plan.stars.min()) >= 3:
 				_count("cart_special_3stars")  # especial entregue só com pratos de 3 estrelas
-		_recipe_source("cart")
+		if not order.has("items"):
+			_recipe_source("cart")  # a página da receita secreta é de pratos entregues, não de madeira
 		if tip > 0:
 			_count("cart_tip")
 		_count("trade")
@@ -4075,11 +4169,13 @@ func route_nature_xp(route_id: String) -> int:
 
 
 ## Rota padrão de um material: a elegível mais curta (ou, se nenhuma vale ainda, a mais curta do material).
-func default_gathering_route(resource: String) -> String:
+func default_gathering_route(resource: String, site: String = "") -> String:
 	var routes: Array = Database.progression.get("nature_resources", {}).get(resource, {}).get("routes", [])
 	var best := ""
 	var best_open := ""
 	for id: String in routes:
+		if site != "" and Database.gathering_site(id) != site:
+			continue  # a mesma pedra vem do riacho do Bosque e da Caverna: cada local usa as rotas dele
 		var seconds := int(Database.progression.activities[id].seconds)
 		if best == "" or seconds < int(Database.progression.activities[best].seconds):
 			best = id
@@ -4133,7 +4229,7 @@ func gathering_free_count(site: String) -> int:
 ## `route_id` vazio = rota padrão do material (a elegível mais curta); chamadas antigas continuam valendo.
 func gathering_error(site: String, index: int, route_id: String = "", resource: String = "") -> String:
 	if route_id == "":
-		route_id = default_gathering_route(resource)
+		route_id = default_gathering_route(resource, site)
 	if not Database.progression.activities.has(route_id) or not Database.progression.nature_sites.has(site) or Database.gathering_site(route_id) != site:
 		return "Este material não é deste local"
 	if index < 0 or index >= gathering_slots(site):
@@ -4151,7 +4247,7 @@ func start_gathering(site: String, index: int, route_id: String = "", resource: 
 	if error != "":
 		return error
 	if route_id == "":
-		route_id = default_gathering_route(resource)
+		route_id = default_gathering_route(resource, site)
 	var data: Dictionary = Database.progression.activities[route_id]
 	var jobs: Array = progress.gathering.get(site, []).duplicate(true)
 	while jobs.size() <= index:
@@ -4255,7 +4351,11 @@ func goal_value(goal: Dictionary) -> int:
 		"week_plots":
 			return unlocked_plots
 		"week_delivered":
-			return int(growth.delivered.get("teething", {}).get(goal.key, 0))
+			# O item pode ter sido dado em qualquer fase (a coleira, no Dentinhos, é dada para o Aventureiro).
+			var given := 0
+			for phase_id: String in growth.delivered:
+				given = maxi(given, int((growth.delivered[phase_id] as Dictionary).get(goal.key, 0)))
+			return given
 		"week_dish":
 			return _growth_have({"type": "dish_key", "group": goal.key}, "teething") if growth.phase == "puppy" else 0
 		"owned":
@@ -4270,6 +4370,8 @@ func goal_value(goal: Dictionary) -> int:
 			return progress.chapter_index()
 		"quest":
 			return 1 if progress.claimed_quests.has(goal.key) else 0
+		"courage":
+			return courage()
 		"project":
 			return 1 if projects.is_completed(str(goal.key)) else 0
 		"growth":
@@ -5182,8 +5284,9 @@ func dev_walk_return() -> void:
 	return_due_walk()
 	if walk_state.active() or walk_ready():
 		return
-	for quest: String in ["main_2_order", "nina_meet", "nina_walk"]:
+	for quest: String in ["park_leash", "park_first_walk", "nina_meet", "nina_walk"]:
 		progress.claimed_quests[quest] = true
+	progress.stats["leash_walk:to_park"] = maxi(1, progress.stat("leash_walk:to_park"))
 	dog.set_sleeping(false, now())
 	dog.apply({"energy": 100.0}, now())
 	if start_walk("park_loop") != "":
@@ -5228,6 +5331,64 @@ func dev_jump_to_chapter(index: int) -> void:
 		_dev_satisfy_upgrade(str(chapters[i].target))
 		for id in progress.main_quests(i + 1):
 			_dev_complete_quest(id)
+	_changed()
+
+
+## Protótipo "Praça e mata": ZERA o save e deixa o jogo como um jogador real no começo do capítulo 12
+## (capítulos 1–11 concluídos, Dentinhos de verdade, coleira na Mochila, lições da semana dispensadas).
+func dev_start_praca() -> void:
+	if not BuildInfo.is_dev():
+		return
+	reset()
+	finish_week_arrival()
+	finish_home_tour()
+	dev_jump_to_chapter(11)
+	# Compras e coisas da semana que os passos 1–11 pedem (o atalho só marca os passos).
+	for id: String in ["dog_bed", "stove", "silo", "fridge", "chicken_coop"]:
+		_dev_satisfy_upgrade(id)
+	# Contadores que os passos 1–11 deixam para trás (abrem a Mochila, o Álbum etc., como num jogo de verdade).
+	for id: String in Database.quests:
+		var quest: Dictionary = Database.quests[id]
+		if str(quest.get("kind", "")) != "main" or int(quest.get("chapter", 99)) > 11:
+			continue
+		for goal: Dictionary in quest.goals:
+			if str(goal.type) == "stat":
+				progress.stats[str(goal.key)] = maxi(progress.stat(str(goal.key)), int(goal.get("target", 1)))
+	# Presentes de montar já foram postos (cama e fogão), não sobram na Mochila.
+	for gift: String in ["bed_gift", "stove_gift"]:
+		inventory.remove(gift, inventory.count(gift))
+	unlocked_plots = maxi(unlocked_plots, 4)
+	_ensure_plots()
+	if animal_count("chicken_coop") == 0 and Database.animals.has("chicken_white"):
+		animals["chicken_white"] = 1
+	give_rod("bamboo_rod")
+	finish_fishing_tutorial()
+	for id: String in ["sit", "paw", "lie_down"]:
+		progress.tricks[id] = true
+		progress.stats["trick:" + id] = maxi(progress.stat("trick:" + id), 3)
+	# Fase Dentinhos "de verdade": cerimônias vistas, nada pendente.
+	dev_set_phase("teething")
+	for id: String in ["puppy", "teething"]:
+		growth.ceremonies[id] = {"at": now(), "seen": true, "before": "newborn" if id == "puppy" else "puppy", "before_coat": 0.0,
+			"delivered": growth.delivered.get(id, {}).duplicate(true), "summary": {}, "after_coat": 0.0}
+	growth.pending_reveal = ""
+	growth.ready_seen = "teething"
+	# Aulas e lições da semana já dadas; só as da Praça (`late`) ficam para quando chegar a hora.
+	finish_food_lesson()
+	note_growth_lesson()
+	finish_album_tutorial()
+	finish_album_more()
+	week.tutorial["arrival"] = {"done": true, "skipped": true}
+	for lesson: Dictionary in Database.week_tutorials:
+		if not bool(lesson.get("late", false)):
+			week.tutorial[str(lesson.id)] = {"done": true, "skipped": true}
+	coins = 300
+	dog.sleeping = false
+	# Alimentado de verdade (a refeição de agora, pelo mesmo caminho do jogo), senão a barriga do relógio o deixa com fome.
+	if inventory.count("puppy_mash") > 0:
+		feed("puppy_mash")
+	dev_fill_needs()
+	_mark_all_seen()
 	_changed()
 
 
@@ -5381,6 +5542,11 @@ func _dev_complete_quest(id: String) -> void:
 			_dev_complete_quest(goal.key)
 		elif goal.type == "growth" and growth.phase_index() < growth.phase_index(str(goal.key)):
 			dev_set_phase(str(goal.key))
+		elif goal.type == "stat" and str(goal.key).begins_with("leash_walk:"):
+			# Praça e mata: o atalho DEV também conta o Passear junto que abre a Praça e a trilha.
+			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
+		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
+			dev_add_courage(int(goal.get("target", 0)) - courage())
 	if not progress.claimed_quests.has(id):
 		_finish_quest(id)
 
@@ -5900,7 +6066,7 @@ func dish_of_item(item_id: String) -> Dictionary:
 
 func _dish_in_group(ingredients: Array, group: Dictionary) -> bool:
 	for ingredient_id: Variant in ingredients:
-		if group.has("ingredient") and str(ingredient_id) == str(group.ingredient):
+		if group.has("ingredient") and DishRules.matches_key(str(ingredient_id), str(group.ingredient)):
 			return true
 		if group.has("category") and str(DishRules.ingredient(str(ingredient_id)).get("category", "")) == str(group.category):
 			return true
@@ -5924,6 +6090,7 @@ func _note_fed_dish(item_id: String) -> void:
 	if dish.is_empty():
 		return
 	var key := str(dish.key)
+	_count_dish_use("feed", str(dish.type), dish.ingredients)
 	_note_book_taste(dish, item_id)
 	if not growth.phase_dishes.has(key):
 		growth.phase_dishes[key] = {"type": dish.type, "ingredients": dish.ingredients, "meal": DishRules.is_meal(str(dish.type))}
@@ -5996,6 +6163,8 @@ func _growth_have(req: Dictionary, target: String) -> int:
 					served += 1
 			return served
 		"trick_level": return trick_level(str(req.trick))
+		"courage": return courage()
+		"friends": return friends_with_hearts(int(req.get("hearts", 1)))
 		"owned": return int(has_upgrade(str(req.upgrade)))
 		"quest": return int(progress.claimed_quests.has(str(req.quest)))
 		"project": return int(projects.is_completed(str(req.project)))
@@ -7083,6 +7252,411 @@ func moment_period(at: float = -1.0) -> String:
 	return date + ":" + period
 
 
+# --- Coragem (plano Praça e mata, etapa 00) ----------------------------------------
+## Pontos de coragem: é o contador `courage` (só sobe). Toda coragem do jogo entra por `_gain_courage`.
+func courage() -> int:
+	return progress.stat("courage")
+
+
+func courage_levels() -> Array:
+	return Database.courage.get("levels", [])
+
+
+## Degrau (0 a 5) de uma quantidade de pontos (padrão: os pontos de agora).
+func courage_level(points: int = -1) -> int:
+	var value := courage() if points < 0 else points
+	var level := 0
+	var levels := courage_levels()
+	for i in levels.size():
+		if value >= int(levels[i].points):
+			level = i
+	return level
+
+
+func courage_name(level: int) -> String:
+	var levels := courage_levels()
+	if level < 0 or level >= levels.size():
+		return ""
+	return str(levels[level].name)
+
+
+func courage_points_for(level: Variant) -> int:
+	var levels := courage_levels()
+	for i in levels.size():
+		if (level is String and str(levels[i].id) == level) or (not level is String and i == int(level)):
+			return int(levels[i].points)
+	return -1
+
+
+## Resumo para a interface: pontos, degrau, próximo degrau, fração até ele e o que vem depois do último.
+func courage_info() -> Dictionary:
+	var points := courage()
+	var level := courage_level(points)
+	var levels := courage_levels()
+	var info := {"points": points, "level": level, "name": courage_name(level), "next_level": -1, "next_name": "", "next_points": 0, "fraction": 1.0, "beyond_next": ""}
+	if level + 1 < levels.size():
+		var from := int(levels[level].points)
+		var to := int(levels[level + 1].points)
+		info.next_level = level + 1
+		info.next_name = courage_name(level + 1)
+		info.next_points = to
+		info.fraction = clampf(float(points - from) / float(maxi(1, to - from)), 0.0, 1.0)
+	else:
+		for entry: Dictionary in Database.courage.get("beyond", []):
+			if points < int(entry.points):
+				info.beyond_next = str(entry.text)
+				info.next_points = int(entry.points)
+				break
+	return info
+
+
+## Única entrada de pontos. `amount` < 0 lê `courage.json → sources[source]`. Devolve o que entrou.
+func _gain_courage(source: String, amount: int = -1) -> int:
+	var gained := amount if amount >= 0 else int(Database.courage.get("sources", {}).get(source, 0))
+	if gained <= 0:
+		return 0
+	var before := courage_level()
+	_count("courage", gained)
+	var after := courage_level()
+	Events.courage_changed.emit(courage(), gained, source)
+	var moment: String = str(Database.courage.get("level_moment", "brave"))
+	for n in range(before + 1, after + 1):
+		_count("courage_level:%d" % n)
+		_gain_moment(moment, "courage_level", false)
+		if n > park.level_seen:
+			park.level_seen = n
+			Events.courage_level_up.emit(n)
+	_changed()
+	return gained
+
+
+## Conta um caminho passeado (qualquer jeito). Caminho `leash_only` conta só `route:<id>`.
+func _note_route(id: String) -> void:
+	_count("route:" + id)
+	var first := not park.routes.has(id)
+	park.routes[id] = int(park.routes.get(id, 0)) + 1
+	if bool(walk_def(id).get("leash_only", false)):
+		return
+	if first:
+		_count("routes")
+		_gain_courage("route_first")
+
+
+# --- Passear junto (plano Praça e mata, etapa 01) ------------------------------------
+# A tela (etapa 02) joga a rodada e manda um relatório; aqui o plano é gerado por semente, o relatório
+# é conferido contra o plano guardado em `park.leash_open` e só então vira patinhas, coragem e achados.
+
+## Período da coragem cheia: o mesmo recorte dos desejos (manhã/tarde/noite), madrugada = noite anterior.
+func _leash_period() -> String:
+	return LeashRules.period_key(float(_local_time(week_now() + _dev_moment_offset)), Database.growth.moments.periods)
+
+
+## Rodada aberta e ainda dentro do prazo (uma mais velha que `stale_seconds` é descartada ao começar outra).
+func _leash_open_fresh() -> bool:
+	return not park.leash_open.is_empty() and now() - float(park.leash_open.get("started_at", 0.0)) <= float(Database.leash.get("stale_seconds", 600))
+
+
+## Evento de história da rota cujo passo está ativo agora ({} se nenhum). Eventos cuja missão ainda não existe são ignorados.
+func _leash_story(route: String) -> Dictionary:
+	var active: Array = progress.active_steps().values()
+	active.append(progress.current_main_quest())  # o passo principal "shared_with" não está em active_steps, mas é o da história
+	for id: String in Database.leash.get("story_events", {}):
+		var event: Dictionary = Database.leash.story_events[id]
+		if str(event.get("route", "")) != route or not Database.quests.has(str(event.get("quest", ""))):
+			continue
+		if str(event.quest) in active:
+			var result := event.duplicate(true)
+			result["id"] = id
+			return result
+	return {}
+
+
+## Id do período atual (dawn/morning/afternoon/night), para textos.
+func leash_period_id() -> String:
+	return _leash_period().get_slice(":", 1) if ":" in _leash_period() else ""
+
+
+## A coragem cheia deste período ainda não foi usada (a 1ª rodada do Passear junto no período a paga).
+func leash_courage_ready() -> bool:
+	return park.courage_period != _leash_period()
+
+
+func leash_walk_error(route: String) -> String:
+	var def := walk_def(route)
+	if def.is_empty() or def.get("leash", {}).is_empty():
+		return "Esse caminho não tem passeio junto"
+	var closed := walk_lock_error(route)
+	if closed != "":
+		return closed
+	if walking():
+		return away_text()
+	if dog.sleeping:
+		return "Tiro está dormindo"
+	if dog.get_need("energy", now()) < float(Database.leash.get("energy", 0)) + 5.0:
+		return "Tiro está cansado: deixe ele dormir"
+	if _leash_open_fresh():
+		return "Já tem um passeio junto aberto"
+	return ""
+
+
+## Amigos que podem ir junto (passeio em dupla, degrau `buddy_level`): têm efeito em `leash.json → buddies`,
+## estão liberados e já têm `buddy_hearts` corações. Ordem do `friends.json`.
+func leash_buddies() -> Array[String]:
+	var result: Array[String] = []
+	if courage_level() < int(Database.leash.get("buddy_level", 4)):
+		return result
+	for id: String in Database.friends.friends:
+		if leash_buddy_error(id) == "":
+			result.append(id)
+	return result
+
+
+func leash_buddy_error(id: String) -> String:
+	if not Database.leash.get("buddies", {}).has(id):
+		return "Esse amigo não vai junto"
+	if courage_level() < int(Database.leash.get("buddy_level", 4)):
+		return "Passeio em dupla no degrau " + courage_name(int(Database.leash.get("buddy_level", 4)))
+	if not friend_unlocked(id):
+		return "Ainda não conheceu esse amigo"
+	if friend_hearts(id) < int(Database.leash.get("buddy_hearts", 1)):
+		return "Dê um petisco para ele virar parceiro"
+	return ""
+
+
+## Efeito do parceiro em uma linha, para o painel ("Mel: achados em dobro").
+func leash_buddy_text(id: String) -> String:
+	var text := str(Database.leash.get("buddy_texts", {}).get(str(Database.leash.get("buddies", {}).get(id, {}).get("effect", "")), ""))
+	return "%s: %s" % [str(friend_def(id).get("name", id)), text]
+
+
+## Começa uma rodada: gasta a energia, sorteia a semente e guarda o plano. `buddy` = amigo-parceiro (passeio em dupla).
+## Devolve o plano ({id, route, seed, duration, events, story, tutorial, buddy?}) ou {error}.
+func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
+	var error := leash_walk_error(route)
+	if error == "" and buddy != "":
+		error = leash_buddy_error(buddy)
+	if error != "":
+		return {"error": error}
+	var rules: Dictionary = Database.leash
+	var block: Dictionary = walk_def(route).leash
+	var energy := int(rules.get("energy", 0))
+	dog.apply({"energy": -float(energy)}, now())
+	_count("leash_started")
+	var id := "%s_%d_%d" % [route, int(now()), progress.stat("leash_started")]
+	var seed := hash(id)
+	var friend := str(block.get("friend", ""))
+	var buddy_data := {}
+	if buddy != "":
+		buddy_data = (rules.buddies[buddy] as Dictionary).duplicate(true)
+		buddy_data["id"] = buddy
+	var plan := LeashRules.plan(block, rules, seed, _leash_story(route), friend != "" and friend_unlocked(friend), buddy_data)
+	plan["id"] = id
+	plan["route"] = route
+	var tutorial: Dictionary = rules.get("tutorial", {})
+	plan["tutorial"] = route == str(tutorial.get("route", "")) and park.leash_tutorial < (tutorial.get("steps", []) as Array).size()
+	park.leash_open = {"id": id, "route": route, "seed": seed, "started_at": now(), "plan": plan.duplicate(true), "energy": energy, "story": plan.story.duplicate(true)}
+	_changed()
+	return plan
+
+
+## Termina a rodada com o relatório da tela. Relatório inválido: {error} e nada muda (a rodada segue aberta).
+func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
+	var open: Dictionary = park.leash_open
+	if open.is_empty() or str(open.get("id", "")) != id:
+		return {"error": "Esse passeio não está aberto"}
+	var plan: Dictionary = open.plan
+	var rules: Dictionary = Database.leash
+	var tutorial := bool(plan.get("tutorial", false))
+	var error := LeashRules.validate(plan, report, rules, tutorial)
+	if error == "" and not tutorial and now() - float(open.get("started_at", 0.0)) < float(rules.get("min_seconds", 25)) - 2.0:
+		error = "Passeio curto demais"
+	if error != "":
+		return {"error": error}
+	var route := str(open.route)
+	var def := walk_def(route)
+	var block: Dictionary = def.get("leash", {})
+	var events: Array = plan.events
+	var sniffed: Array[int] = []
+	var held: Array[int] = []
+	var calmed: Array[int] = []
+	for index: Variant in report.get("sniffed", []):
+		sniffed.append(int(index))
+	for index: Variant in report.get("held", []):
+		held.append(int(index))
+	for index: Variant in report.get("calmed", []):
+		calmed.append(int(index))
+	sniffed.sort()
+	var paws := LeashRules.paws(plan, report, rules)
+	var best := maxi(paws, int(park.leash_best.get(route, 0)))
+	park.leash_best[route] = best
+	var courage_before := courage()
+	var level_before := courage_level()
+	var first_route := not park.routes.has(route) and not bool(def.get("leash_only", false))
+	# Coragem cheia só para a 1ª rodada do período; as outras rendem só achados.
+	var period := _leash_period()
+	if park.courage_period != period:
+		park.courage_period = period
+		_gain_courage("leash_walk")
+		var sources: Dictionary = Database.courage.get("sources", {})
+		var points := held.size() * int(sources.get("scare_held", 0))
+		for index: int in calmed:
+			if str(events[index].kind) == "scare":
+				points += int(sources.get("scare_calmed", 0))
+		_gain_courage("leash_scare", mini(points, int(sources.get("scare_cap", 2))))
+	# Susto da história acalmado vale uma vez por evento, em qualquer período.
+	var story_calmed := ""
+	for index: int in calmed:
+		if str(events[index].kind) != "story":
+			continue
+		var key := str(events[index].id)
+		story_calmed = key
+		if not park.calm_story.has(key):
+			park.calm_story[key] = true
+			_gain_courage("story_calm", int(plan.get("story", {}).get("courage", -1)))
+	# Achados: um sorteio por cheiro cheirado. Cheiro "sem nada" na 1ª rodada do dia vira momento de Coragem.
+	var entries: Array = []
+	for entry: Array in block.get("finds", []):
+		entries.append({"weight": float(entry[1]), "items": {str(entry[0]): 1} if str(entry[0]) != "" else {}})
+	var day := routine_period("daily")
+	var moment_due := park.leash_day != day
+	var items := {}
+	for index: int in sniffed:
+		var found: Dictionary = (Loot.pick_weighted(entries, int(open.seed) + index * 7919).get("items", {}) as Dictionary).duplicate()
+		# Passeio em dupla com a Mel: cada achado do cheiro vale em dobro.
+		if str(plan.get("buddy", {}).get("effect", "")) == "double_scent_finds":
+			for item_id: String in found:
+				found[item_id] = int(found[item_id]) * int(plan.buddy.get("value", 2))
+		if found.is_empty():
+			if moment_due:
+				moment_due = false
+				_moment_source("leash_sniff", route)
+			continue
+		for item: String in found:
+			items[item] = int(items.get(item, 0)) + int(found[item])
+	park.leash_day = day
+	# Achado garantido da 1ª vez no caminho (ex.: a pedrinha brilhante do Mirante).
+	if progress.stat("leash_walk:" + route) == 0:
+		for item_id: String in block.get("first_finds", {}):
+			items[item_id] = int(items.get(item_id, 0)) + int(block.first_finds[item_id])
+	if not items.is_empty():
+		_grant_automatic("leash:" + id, {"items": items})
+	var greeted: Array = (report.get("greeted", []) as Array).duplicate()
+	for friend_id: String in greeted:
+		if has_method("greet_friend"):
+			call("greet_friend", friend_id)
+	# Contadores: uma vez por passeio (as linhas antigas leem `walk`/`walk:<rota>`).
+	_count("leash_walk")
+	_count("leash_walk:" + route)
+	_count("leash_paws", paws)
+	if not held.is_empty():
+		_count("leash_scare_held", held.size())
+	if not calmed.is_empty():
+		_count("calm", calmed.size())
+	_count("walk")
+	_count("walk:" + route)
+	_note_route(route)
+	# Passear junto rende o passeio cheio: moedas, experiência e cuidados (felicidade/higiene).
+	var walk_rewards: Dictionary = def.get("rewards", {}).duplicate(true)
+	walk_rewards.erase("items")
+	dog.apply(def.get("needs", {}), now())
+	_apply_rewards(walk_rewards)
+	_diary("walk", str(def.get("name", route)))
+	_album_event("walk_returned", {"route": route, "rare": false})
+	if tutorial:
+		park.leash_tutorial = maxi(park.leash_tutorial, (rules.get("tutorial", {}).get("steps", []) as Array).size())
+	var level_after := courage_level()
+	var result := {"route": route, "paws": paws, "best": best, "courage": courage() - courage_before, "courage_before": courage_before,
+			"items": items, "greeted": greeted, "buddy": str(plan.get("buddy", {}).get("id", "")), "first_route": first_route, "level_up": level_after if level_after > level_before else 0,
+			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "needs": def.get("needs", {}).duplicate()}
+	park.leash_open = {}
+	Events.leash_walk_finished.emit(result)
+	_changed()
+	if int(result.coins) > 0:
+		Events.items_gained.emit({}, int(result.coins), Vector2(-1.0, -1.0))
+	return result
+
+
+## Desiste da rodada aberta: devolve a energia e não conta nada.
+func cancel_leash_walk(id: String) -> String:
+	var open: Dictionary = park.leash_open
+	if open.is_empty() or str(open.get("id", "")) != id:
+		return "Esse passeio não está aberto"
+	dog.apply({"energy": float(open.get("energy", 0))}, now())
+	park.leash_open = {}
+	_changed()
+	return ""
+
+
+## Tutorial do primeiro passeio: `step` = quantos passos de `leash.json → tutorial.steps` já foram explicados.
+## Só avança (nunca volta); o fim da rodada marca todos.
+func advance_leash_tutorial(step: int) -> void:
+	var total := (Database.leash.get("tutorial", {}).get("steps", []) as Array).size()
+	var next := clampi(step, 0, total)
+	if next > park.leash_tutorial:
+		park.leash_tutorial = next
+		_changed()
+
+
+## DEV: começa e termina uma rodada com um relatório montado do plano (perfeito ou ruim).
+func dev_leash_walk(route: String, perfect: bool) -> Dictionary:
+	if not BuildInfo.is_dev():
+		return {"error": "Só na versão de testes"}
+	var plan := start_leash_walk(route)
+	if plan.has("error"):
+		return plan
+	var sniffed: Array = []
+	var held: Array = []
+	var calmed: Array = []
+	if perfect:
+		for event: Dictionary in plan.events:
+			if event.kind == "scent":
+				sniffed.append(int(event.i))
+			elif event.kind == "story" or (event.kind == "scare" and bool(event.get("forced_calm", false))):
+				calmed.append(int(event.i))
+			elif event.kind == "scare":
+				held.append(int(event.i))
+	var report := {"elapsed": float(plan.duration), "green_ratio": 0.9 if perfect else 0.2, "sniffed": sniffed, "held": held, "calmed": calmed,
+			"greeted": LeashRules.plan_friends(plan) if perfect else []}
+	park.leash_open["started_at"] = now() - float(plan.duration)  # o relógio de parede também precisa passar
+	return leash_walk_finish(str(plan.id), report)
+
+
+## DEV: cumpre o que o caminho pede (missões, passeios, degrau de coragem) e enche a energia, para abrir o Passear junto.
+func dev_leash_ready(route: String) -> void:
+	if not BuildInfo.is_dev():
+		return
+	var requirements: Dictionary = walk_def(route).get("requirements", {})
+	for quest_id: String in requirements.get("quests", []):
+		progress.claimed_quests[quest_id] = true
+	for key: String in requirements.get("stats", {}):
+		progress.stats[key] = maxi(progress.stat(key), int(requirements.stats[key]))
+	if requirements.has("courage_level"):
+		var missing := courage_points_for(int(requirements.courage_level)) - courage()
+		if missing > 0:
+			_gain_courage("dev", missing)
+	dog.needs["energy"] = 100.0
+	dog.updated_at = now()
+	_changed()
+
+
+func dev_add_courage(amount: int) -> void:
+	if not BuildInfo.is_dev():
+		return
+	_gain_courage("dev", amount)
+
+
+func dev_reset_courage() -> void:
+	if not BuildInfo.is_dev():
+		return
+	progress.stats.erase("courage")
+	for key: String in progress.stats.keys():
+		if key.begins_with("courage_level:"):
+			progress.stats.erase(key)
+	park.level_seen = 0
+	park.courage_period = ""
+	_changed()
+
+
 func _prune_moment_periods() -> void:
 	var at := week_now() + _dev_moment_offset
 	var local := _local_time(at)
@@ -7987,6 +8561,26 @@ func _sync_week_farm() -> bool:
 	return changed
 
 
+## Construções com `auto_grant` (áreas da Natureza) abrem sozinhas quando os requisitos dele valem: sem cobrar, sem
+## "compra". Roda no tick, ao carregar e a cada mudança. O aviso (`auto_notice`) sai uma vez só por construção.
+## Devolve true se algo abriu.
+func _sync_auto_grants() -> bool:
+	var changed := false
+	for id: String in Database.progression.upgrades:
+		var data: Dictionary = Database.progression.upgrades[id]
+		if not data.has("auto_grant") or has_upgrade(id):
+			continue
+		if requirement_error(data.auto_grant) != "":
+			continue
+		_grant_upgrade(id)
+		changed = true
+		var key := "auto_notice:" + id
+		if str(data.get("auto_notice", "")) != "" and not progress.seen.has(key):
+			progress.seen[key] = true
+			Events.notice_requested.emit("gold", str(data.auto_notice), str(data.get("icon", "")))
+	return changed
+
+
 func orchard_remaining(item: String) -> int:
 	return maxi(0, ceili(float(week.orchard_ready.get(item, 0.0)) - now()))
 
@@ -8341,6 +8935,7 @@ func update_week() -> bool:
 		_week_init_settle()
 	var clock := "%d:%d:%s" % [week_day(), content_day(), meal_period_now()]
 	var changed := _sync_week_farm() or clock != _week_story_clock
+	changed = _sync_auto_grants() or changed
 	_week_story_clock = clock
 	var local := _game_seconds()
 	var lesson := food_lesson_done()
@@ -8780,6 +9375,7 @@ func to_dict() -> Dictionary:
 		"growth": growth.to_dict(),
 		"fishing": fishing.to_dict(),
 		"week": week.to_dict(),
+		"park": park.to_dict(),
 		"album": album.to_dict(),
 		"economy": economy.to_dict(),
 	}
@@ -8833,6 +9429,8 @@ func from_dict(data: Dictionary) -> void:
 	walk_state.from_dict(data.get("walks", {}))
 	friend_state = FriendState.new()
 	friend_state.from_dict(data.get("friends", {}))
+	park = ParkState.new()
+	park.from_dict(data.get("park", {}))
 	projects = ProjectState.new()
 	projects.from_dict(data.get("projects", {}))
 	growth = GrowthState.new()
@@ -8898,6 +9496,7 @@ func _changed() -> void:
 func _changed_inner() -> void:
 	_auto_claim_quests()
 	_sync_week_farm()
+	_sync_auto_grants()
 	sync_friend_window()
 	# Contratos antigos já entregues contam na evolução da banca, sem repetir prêmios.
 	var contracts := 0
@@ -8986,7 +9585,30 @@ func friend_window() -> String:
 	return Time.get_date_string_from_unix_time(local) + "-%d" % (int(Time.get_datetime_dict_from_unix_time(local).hour) / int(Database.friends.settings.window_hours))
 
 
+## Amigo que um passo ativo da história pede para encontrar/presentear ("" se nenhum). Só vale para visitantes
+## (os `always` já estão na Praça) e some quando o objetivo é cumprido, para o "Ir" sempre achá-lo.
+func _forced_friend() -> String:
+	var steps: Array = progress.active_steps().values()
+	steps.append(progress.current_main_quest())
+	for quest_id: Variant in steps:
+		for goal: Dictionary in Database.quests.get(str(quest_id), {}).get("goals", []):
+			if str(goal.get("type", "")) != "stat":
+				continue
+			var key := str(goal.get("key", ""))
+			if not (key.begins_with("friend_met:") or key.begins_with("friend_gift:")):
+				continue
+			var id := key.get_slice(":", 1)
+			if bool(friend_def(id).get("always", false)) or not friend_unlocked(id):
+				continue
+			if progress.stat(key) < int(goal.get("target", 1)):
+				return id
+	return ""
+
+
 func _friend_visitor() -> String:
+	var forced := _forced_friend()
+	if forced != "":
+		return forced
 	if friend_state.visitor_window == friend_window() and friend_state.visitor != "":
 		return friend_state.visitor
 	var ids: Array[String] = []
@@ -9023,6 +9645,15 @@ func friend_hearts(id: String) -> int:
 	return friend_state.hearts(id, Database.friends.settings.hearts)
 
 
+## Quantos amigos já têm pelo menos `hearts` corações (requisito `friends` do Para crescer).
+func friends_with_hearts(hearts: int) -> int:
+	var total := 0
+	for id: String in Database.friends.friends:
+		if friend_hearts(id) >= hearts:
+			total += 1
+	return total
+
+
 func friend_walk_bonus() -> int:
 	var total := 0
 	for id: String in Database.friends.friends:
@@ -9053,6 +9684,143 @@ func _friend_heart_reward(id: String, gifts: int) -> Dictionary:
 	return reward
 
 
+## Já conheceu esse amigo (cumprimentou no passeio ou ao tocar nele na Praça)?
+func friend_met(id: String) -> bool:
+	return progress.stat("friend_met:" + id) > 0
+
+
+func greet_friend_error(id: String) -> String:
+	var def := friend_def(id)
+	if def.is_empty():
+		return "Amigo desconhecido"
+	if not friend_unlocked(id):
+		return requirement_error(def.get("requirements", {}))
+	return ""
+
+
+## Encontro com um amigo (passeio ou bandeja da Praça). Não dá coração. Na 1ª vez conta `friend_met:<id>`,
+## dá coragem e avisa; depois só soma `friend_greet:<id>` em silêncio.
+func greet_friend(id: String) -> String:
+	var reason := greet_friend_error(id)
+	if reason != "":
+		return reason
+	_count("friend_greet:" + id)
+	if not friend_met(id):
+		_count("friend_met:" + id)
+		_gain_courage("friend_first")
+		Events.friend_met.emit(id)
+		Events.notice_requested.emit("info", "Conheceu %s %s!" % [str(friend_def(id).get("article", "a")), friend_def(id).name], "friend:" + id)
+		_changed()
+	return ""
+
+
+# --- Bolinha a dois (Praça e mata, etapa 04) ---
+
+func duo_settings() -> Dictionary:
+	return Database.friends.settings.get("duo", {})
+
+
+## Quanto falta para a próxima janela de 3 h, em segundos.
+func _duo_wait_seconds() -> int:
+	var hours := int(Database.friends.settings.window_hours)
+	var next := (friend_window_index() + 1) * hours * 3600
+	return maxi(0, next - int(_local_time()))
+
+
+func play_duo_error(id: String) -> String:
+	var def := friend_def(id)
+	if def.is_empty():
+		return "Amigo desconhecido"
+	if not friend_unlocked(id):
+		return requirement_error(def.get("requirements", {}))
+	if id not in friends_present():
+		return str(def.name) + " não está na praça agora"
+	if str(friend_state.entry(id).get("duo_window", "")) == friend_window():
+		return "Brinca de novo daqui a " + TimeText.short(_duo_wait_seconds())
+	var error := yard_error("ball")
+	if error != "":
+		return error
+	if not _yard_round.is_empty():
+		return "Termine a brincadeira aberta."
+	return ""
+
+
+## Começa a Bolinha do quintal com o amigo junto. Devolve a rodada ({..., duo, friend_score}) ou {error}.
+func start_duo(id: String) -> Dictionary:
+	var error := play_duo_error(id)
+	if error != "":
+		return {"error": error}
+	var round := start_yard_round("ball")
+	if round.has("error"):
+		return round
+	_yard_round["duo"] = id
+	_yard_round["friend_score"] = 0
+	return _yard_round.duplicate(true)
+
+
+## Fecha a parte do amigo quando a rodada termina (chamada por `_finish_yard_round`): janela, contadores e placar.
+func duo_finish(id: String, friend_score: int, result: Dictionary) -> void:
+	var entry := friend_state.entry(id).duplicate(true)
+	entry["duo_window"] = friend_window()
+	friend_state.friends[id] = entry
+	_count("play_duo")
+	_count("play_duo:" + id)
+	result["duo"] = id
+	result["friend_score"] = friend_score
+
+
+## Favorito do amigo: um item comum ("carrot_snack") ou a chave de um prato do motor ("dish:petisco:banana+leite").
+## Devolve a chave do prato (sem o "dish:") ou "" quando o favorito é um item.
+func friend_like_key(id: String) -> String:
+	var likes := str(friend_def(id).get("likes", ""))
+	return likes.trim_prefix("dish:") if likes.begins_with("dish:") else ""
+
+
+## Itens da mochila que servem de favorito, os de mais estrelas primeiro (as estrelas não contam para a chave).
+func _friend_like_items(id: String) -> Array[String]:
+	var found: Array[String] = []
+	var key := friend_like_key(id)
+	var likes := str(friend_def(id).get("likes", ""))
+	if key == "":
+		if likes != "" and inventory.count(likes) > 0:
+			found.append(likes)
+		return found
+	for item_id: String in inventory.counts:
+		if inventory.count(item_id) < 1:
+			continue
+		var dish := dish_of_item(item_id)
+		if not dish.is_empty() and str(dish.key) == key:
+			found.append(item_id)
+	found.sort_custom(func(a: String, b: String) -> bool:
+		return int(DishRules.parse(a).get("stars", 1)) > int(DishRules.parse(b).get("stars", 1)))
+	return found
+
+
+## O item que será dado (o de mais estrelas) ou, sem nenhum, o item de referência para ícone, nome e "Como fazer".
+func friend_like_item(id: String) -> String:
+	var owned := _friend_like_items(id)
+	if not owned.is_empty():
+		return owned[0]
+	var key := friend_like_key(id)
+	if key == "":
+		return str(friend_def(id).get("likes", ""))
+	var info := DishRules.parse_key(key)
+	var made := DishRules.make_id(str(info.get("type", "")), info.get("ingredients", []), 1)
+	Database.ensure_dish(made)
+	return made
+
+
+func friend_like_count(id: String) -> int:
+	var total := 0
+	for item_id: String in _friend_like_items(id):
+		total += inventory.count(item_id)
+	return total
+
+
+func friend_like_name(id: String) -> String:
+	return Database.item_name(friend_like_item(id))
+
+
 func give_friend_error(id: String) -> String:
 	if not friend_unlocked(id):
 		return requirement_error(friend_def(id).get("requirements", {})) if not friend_def(id).is_empty() else "Amigo desconhecido"
@@ -9061,10 +9829,10 @@ func give_friend_error(id: String) -> String:
 	var entry := friend_state.entry(id)
 	if str(entry.last_window) == friend_window():
 		return "Já ganhou petisco nesta janela"
-	var item := str(friend_def(id).likes)
-	if inventory.count(item) < 1:
-		return "Falta " + Database.item_name(item)
-	return storage_error(_friend_heart_reward(id, int(entry.gifts) + 1).items, {item: 1})
+	var owned := _friend_like_items(id)
+	if owned.is_empty():
+		return "Falta " + friend_like_name(id)
+	return storage_error(_friend_heart_reward(id, int(entry.gifts) + 1).items, {owned[0]: 1})
 
 
 func give_friend(id: String) -> String:
@@ -9073,7 +9841,7 @@ func give_friend(id: String) -> String:
 		return reason
 	var entry := friend_state.entry(id).duplicate(true)
 	var reward := _friend_heart_reward(id, int(entry.gifts) + 1)
-	inventory.remove(str(friend_def(id).likes))
+	inventory.remove(_friend_like_items(id)[0])
 	entry.gifts = int(entry.gifts) + 1
 	entry.last_window = friend_window()
 	friend_state.friends[id] = entry
@@ -9313,6 +10081,27 @@ func _named_book_recipe(id: String) -> Dictionary:
 	return {}
 
 
+## Páginas do Livro já abertas no capítulo (`recipe_book.json → pages`): cada uma com os pratos com nome dela e quais já foram feitos.
+## [{id, name, hint, done, total, dishes: [{id, key, type, ingredients, known}]}]
+func recipe_book_pages() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for page: Dictionary in Database.recipe_book.get("pages", []):
+		if content_day() < int(page.get("open_chapter", 1)):
+			continue
+		var dishes: Array[Dictionary] = []
+		var done := 0
+		for dish_id: Variant in page.get("dishes", []):
+			var entry := _named_book_recipe(str(dish_id))
+			if entry.is_empty():
+				continue
+			var key := dish_key(str(entry.type), entry.ingredients)
+			var known := recipe_book_state(key) in ["descoberta", "provada", "dominada"]
+			done += int(known)
+			dishes.append({"id": str(dish_id), "key": key, "type": str(entry.type), "ingredients": entry.ingredients, "known": known})
+		result.append({"id": str(page.id), "name": str(page.name), "hint": str(page.get("hint", "")), "done": done, "total": dishes.size(), "dishes": dishes})
+	return result
+
+
 func recipe_secret(id: String) -> Dictionary:
 	var config: Dictionary = Database.recipe_book.secrets.get(id, {})
 	var entry := _named_book_recipe(id)
@@ -9478,11 +10267,13 @@ func recipe_book_rows(selected: Array = [], include_secrets: bool = true) -> Arr
 	return rows
 
 
+## Último capítulo que abre ingrediente novo para o Livro (o peixe grande abre no 15, o leite no 16).
+const DAY_LIMIT_BOOK := 16
 var _book_combinations: Dictionary = {}
 
 
 func _recipe_combinations() -> Array:
-	var day := mini(11, content_day())
+	var day := mini(DAY_LIMIT_BOOK, content_day())
 	if not _book_combinations.has(day):
 		_book_combinations[day] = DishRules.combinations(day)
 	return _book_combinations[day]
@@ -9775,6 +10566,19 @@ func _count_week_routine(counter: String, amount: int) -> void:
 		record[field] = int(record.get(field, 0)) | (1 << period)
 		if counter == "pet":
 			_routine_set("pet", "%d:%d" % [day, period])
+
+
+## Conta um prato cozinhado (`cook`) ou comido (`feed`): `<verbo>_with:<ingrediente>` para cada ingrediente diferente e
+## `<verbo>_named:<id>` quando a combinação é um prato com nome. Peixe grande NÃO soma em `_with:peixe` (é outro ingrediente).
+func _count_dish_use(verb: String, type: String, ingredients: Array) -> void:
+	var seen: Array[String] = []
+	for ingredient_id: Variant in ingredients:
+		if str(ingredient_id) not in seen:
+			seen.append(str(ingredient_id))
+			_count("%s_with:%s" % [verb, ingredient_id])
+	var named := DishRules.named(type, ingredients)
+	if not named.is_empty():
+		_count("%s_named:%s" % [verb, named.id])
 
 
 func _note_routine_cooked(type: String, ingredients: Array, stars: int) -> void:

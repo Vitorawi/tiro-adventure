@@ -61,7 +61,7 @@ func _run() -> void:
 	var progress: Object = state.get("progress")
 	progress.seen["intro"] = true
 	state.call("dev_jump_to_chapter", 8)
-	for id: String in ["lais_forest", "guide_meet", "guide_wood", "guide_open_cave"]:
+	for id: String in ["trail_walk", "guide_meet", "guide_wood", "guide_open_cave"]:
 		if root.get_node("Database").get("quests").has(id):
 			state.call("dev_complete_quest", id)
 	progress.owned["farm"] = true

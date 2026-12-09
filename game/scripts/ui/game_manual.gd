@@ -41,6 +41,10 @@ static func sources(id: String) -> Array[Dictionary]:
 	# Dentinho de leite: o primeiro montinho a partir de Dentinhos o garante (GameState._milk_tooth_due).
 	if id == "milk_tooth":
 		result.append({"kind": "find", "id": "farm"})
+	# Prêmio de capítulo (ex.: a coleira ao fim do Dentinhos): a fonte é o passo que fecha o capítulo.
+	var chapter_step := TaskHelp.chapter_reward_step(id)
+	if chapter_step != "":
+		result.append({"kind": "quest", "id": chapter_step})
 	for phase: Dictionary in Database.growth.get("phases", []):
 		if phase.get("rewards", {}).get("items", {}).has(id) and Database.items.get(id, {}).get("category", "") == "keepsake":
 			result.append({"kind": "growth", "id": str(phase.id)})

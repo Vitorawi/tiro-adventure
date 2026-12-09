@@ -139,6 +139,9 @@ func _run() -> void:
 	# --- Treino com a Nina
 	state.get("progress").claimed_quests["nina_pipoca"] = true
 	state.get("progress").claimed_quests["main_2_order"] = true
+	state.get("progress").claimed_quests["park_leash"] = true
+	state.get("progress").claimed_quests["park_first_walk"] = true
+	state.get("progress").stats["leash_walk:to_park"] = 1
 	state.get("growth").phase = "adult"
 	ui.call("start", "talk")
 	await pause(0.8)

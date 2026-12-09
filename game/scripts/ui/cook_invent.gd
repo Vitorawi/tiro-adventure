@@ -125,6 +125,22 @@ static func ingredient_open(item: String) -> bool:
 	return DishRules.ingredient_of_item(item) in DishRules.available(GameState.content_day())
 
 
+## Nota de bloqueio do ingrediente no espaço `slot` ("Só um leite por prato") quando os OUTROS espaços já têm o limite dele; "" se livre.
+static func limit_note(item: String, slot: int) -> String:
+	var ingredient_id := DishRules.ingredient_of_item(item)
+	var limit := int(DishRules.ingredient(ingredient_id).get("max_per_dish", 0))
+	if limit <= 0:
+		return ""
+	var used := 0
+	var list := slot_items()
+	for j in list.size():
+		if j != slot and DishRules.ingredient_of_item(str(list[j])) == ingredient_id:
+			used += 1
+	if used < limit:
+		return ""
+	return "Só %s %s por prato" % ["um" if limit == 1 else str(limit), str(DishRules.ingredient(ingredient_id).name).to_lower()]
+
+
 ## Ingredientes que o jogador ainda pode pôr no espaço `slot` (o que tem menos o que já está nos outros espaços).
 static func remaining(item: String, slot: int) -> int:
 	var used := 0

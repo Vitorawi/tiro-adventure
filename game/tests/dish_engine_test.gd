@@ -54,18 +54,18 @@ func _n(type: String, ingredients: Array, stars: int = 1, phase: String = "puppy
 func _data() -> void:
 	_check((db.call("dish_problems") as Array).is_empty(), "dishes.json coerente: %s" % [db.call("dish_problems")])
 	_check((db.call("invent_problems") as Array).is_empty(), "invent.json coerente: %s" % [db.call("invent_problems")])
-	_check((db.get("dishes").ingredients as Dictionary).size() == 13, "13 ingredientes")
-	_check((db.get("dishes").duples as Array).size() == 13, "13 duplas")
+	_check((db.get("dishes").ingredients as Dictionary).size() == 15, "15 ingredientes (o peixe grande abre no capítulo 15, o leite no 16)")
+	_check((db.get("dishes").duples as Array).size() == 16, "16 duplas (cremoso de banana e café da roça com o leite)")
 	_check((db.get("dishes").types as Dictionary).size() == 5, "5 tipos de prato")
 	var named: Array = db.get("dishes").named
-	_check(named.size() >= 24 and named.size() <= 26, "cerca de 25 pratos com nome próprio (%d)" % named.size())
+	_check(named.size() >= 32 and named.size() <= 34, "cerca de 25 pratos com nome próprio (%d)" % named.size())
 	var vovo := 0
 	var secret := 0
 	for entry: Dictionary in named:
 		vovo += 1 if entry.has("taught") else 0
 		secret += 1 if bool(entry.get("secret", false)) else 0
-	_check(vovo == 7 and secret == 4, "a vovó ensina 7 e há 4 secretas (%d, %d)" % [vovo, secret])
-	_check(rules.call("order") == ["cenoura", "batata", "abobora", "abobrinha", "batata_doce", "aveia", "milho", "arroz", "ovo", "peixe", "maca", "banana", "melancia"], "ordem canônica dos ingredientes")
+	_check(vovo == 9 and secret == 4, "a vovó ensina 9 e há 4 secretas (%d, %d)" % [vovo, secret])
+	_check(rules.call("order") == ["cenoura", "batata", "abobora", "abobrinha", "batata_doce", "aveia", "milho", "arroz", "ovo", "peixe", "maca", "banana", "melancia", "peixe_grande", "leite"], "ordem canônica dos ingredientes")
 	for item_id: String in ["zucchini", "oat", "rice", "banana", "watermelon", "gororoba"]:
 		_check(db.get("items").has(item_id) and db.call("item_icon", item_id) != null, "item %s com ícone" % item_id)
 
@@ -88,7 +88,9 @@ func _totals() -> void:
 			_check(int(counts.get(type, 0)) == by_type[type][day], "dia %d: %s = %d (esperava %d)" % [day + 1, type, int(counts.get(type, 0)), by_type[type][day]])
 	_check(int(rules.call("count_for_day", 5, 1)) == 398, "398 refeições")
 	_check(int(rules.call("count_for_day", 5, 0)) == 140, "140 lanches")
-	_check(int(rules.call("count_for_day", 99)) == 538, "depois do dia 5 nada novo (538)")
+	_check(int(rules.call("count_for_day", 14)) == 538, "até o capítulo 14 nada novo (538)")
+	_check(int(rules.call("count_for_day", 99)) > 538 and int(rules.call("count_for_day", 15)) > 538, "o peixe grande do capítulo 15 soma pratos")
+	_check(int(rules.call("count_for_day", 16)) > int(rules.call("count_for_day", 15)) and int(rules.call("count_for_day", 16)) == int(rules.call("count_for_day", 99)), "o leite do capítulo 16 soma pratos")
 
 
 func _nutrients() -> void:

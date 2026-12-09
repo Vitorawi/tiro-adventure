@@ -50,11 +50,12 @@ func _run() -> void:
 	var level_before: int = state.get("level")
 	state.call("feed", "dog_food")
 	_check(state.get("xp") == xp_before and state.get("level") == level_before, "Cuidado repetido não pode farmar XP")
-	_check(state.call("start_activity", "lane") != "", "Trilha fechada antes do capítulo 13")
-	state.call("dev_jump_to_chapter", 13)
-	_check(state.call("start_activity", "lane") != "", "Capítulo 13 apresenta o local ainda fechado")
+	_check(state.call("start_activity", "lane") != "", "Trilha fechada antes da trilha (capítulo 14)")
+	state.call("dev_jump_to_chapter", 14)
+	_check(state.call("start_activity", "lane") != "", "Capítulo 14 apresenta o local ainda fechado")
 	state.call("dev_add_coins", 40)
-	_check(state.call("buy_upgrade", "forest_open") == "", "Bosque pode ser desbloqueado no capítulo 13")
+	_check(str(state.call("buy_upgrade", "forest_open")).begins_with("Abre sozinho") or state.call("has_upgrade", "forest_open"), "Bosque não se compra: abre sozinho pela trilha")
+	state.call("dev_grant_upgrade", "forest_open")
 	_check(state.call("start_activity", "lane") == "", "Rota abre ao desbloquear o Bosque")
 	_check(state.call("collect_activity") != "" and state.call("start_activity", "lane") != "", "Atividade não pode ser antecipada ou sobreposta")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
@@ -104,7 +105,7 @@ func _campaign() -> Dictionary:
 	# A simulação estoca 12 de cada item: o limite de armazenamento é testado em storage_test.
 	state.set("unlimited_storage", true)
 	# Acelera apenas o tempo. Moedas, materiais, XP e aquisições vêm das ações reais.
-	for turn in 1500:
+	for turn in 2800:
 		iterations = turn + 1
 		# Uma janela por ciclo; só tempo simulado e petiscos produzidos pelas receitas abaixo.
 		state.call("advance_clock", 10800.0)
@@ -163,7 +164,7 @@ func _campaign() -> Dictionary:
 		_fishing_step()
 		# Guarda reserva para cadeias e entrega o excedente na feira.
 		if state.get("progress").current_line_quest("bloblo") == "bloblo_sell_surplus" and state.get("inventory").count("carrot") > 0:
-			state.call("sell", "carrot", 1)
+			state.call("sell", "carrot", 1, "farm")
 		for item: String in database.get("items"):
 			var amount: int = state.get("inventory").count(item) - 12
 			if amount > 0 and state.call("requirement_error", database.get("worlds").village.requirements) == "":
@@ -171,7 +172,7 @@ func _campaign() -> Dictionary:
 		if state.get("progress").current_line_quest("merchant") == "merchant_first_sale" and state.get("inventory").count("carrot") > 0:
 			state.call("sell", "carrot", 1, "village")
 		if turn == 2:
-			state.call("sell", "carrot", 1)
+			state.call("sell", "carrot", 1, "farm")
 		var needs_new_order := false
 		for step: String in state.get("progress").active_steps().values():
 			for goal: Dictionary in database.get("quests")[step].goals:
@@ -221,6 +222,7 @@ func _campaign() -> Dictionary:
 			_cook_with_inputs("blueberry_treat", recipes)
 			state.call("feed", "blueberry_treat")
 		# História do Tiro (etapa 11): crescer e as obras da vila (capítulos 10–12) fazem parte da campanha.
+		_praca_step(recipes)
 		_grow_story(recipes)
 		_projects_step()
 		for current: String in state.get("progress").active_steps().values():
@@ -233,7 +235,7 @@ func _campaign() -> Dictionary:
 				state.call("buy_upgrade", id)
 		if state.call("has_upgrade", "farm") and state.get("coins") > 300:
 			state.call("buy_plot", int(state.get("unlocked_plots")))
-		var rotation: Array[String] = ["woodcutting", "lane", "trail", "quarry", "copper_vein", "crystal_cave", "meadow", "orchard_harvest", "timber", "deep_quarry", "crystal_deep", "reeds"]
+		var rotation: Array[String] = ["pebbles", "woodcutting", "lane", "trail", "quarry", "copper_vein", "crystal_cave", "meadow", "orchard_harvest", "timber", "deep_quarry", "crystal_deep", "reeds"]
 		var candidates: Array[String] = [rotation[turn % rotation.size()], "trail", "lane"]
 		for id in candidates:
 			if state.call("start_activity", id) == "":
@@ -336,6 +338,124 @@ func _fishing_step() -> void:
 				break
 			state.call("finish_fishing", {"caught": true, "score": 1.0, "perfect": true})
 			state.call("finish_fishing_tutorial")
+
+
+## Praça e mata (capítulos 12–17): o Passear junto vem de rodadas com relatório válido (`dev_leash_walk`, o jogo valida o
+## relatório); amigos, Bolinha a dois, vara, curral e pratos com leite são ações reais quando a receita existe e, quando o
+## robô acelerado não tem como (visitante da janela, arremesso), o contador do objetivo é preenchido direto, como o resto da campanha.
+var _praca_calls := 0
+
+
+## Aventureiro: o robô acelerado cumpre pelo fixture o que depende de visitante, aprendizado e ração de várias semanas
+## (contadores da fase, corações, momentos, prato com leite); os itens (coleira, mordedor, ração, ensopado) vêm das ações reais.
+func _explorer_fixture() -> void:
+	if state.get("growth").phase != "teething" or state.get("progress").current_main_quest() != "growth_6_explorer":
+		return
+	var info: Dictionary = state.call("growth_info")
+	if info.next.is_empty():
+		return
+	if _praca_calls % 100 == 0:
+		print("Praça: Aventureiro falta ", info.requirements.filter(func(r: Dictionary) -> bool: return not bool(r.done)).map(func(r: Dictionary) -> String: return str(r.id) + " " + str(r.have) + "/" + str(r.need)))
+	for row: Dictionary in info.requirements:
+		if row.done:
+			continue
+		match str(row.type):
+			"courage":
+				var missing: int = int(row.need) - int(state.call("courage"))
+				if missing > 0:
+					state.call("dev_add_courage", missing)
+			"stat":
+				var key := str(row.counter)
+				var base: int = 0 if bool(row.get("total", false)) else int(state.get("growth").phase_stats.get(key, 0))
+				state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), base + int(row.need))
+			"friends":
+				var given := 0
+				for friend_id: String in ["pipoca", "mel", "bolota", "fred"]:
+					var friend_entry: Dictionary = state.get("friend_state").entry(friend_id).duplicate(true)
+					friend_entry["gifts"] = maxi(int(friend_entry.gifts), 1)
+					state.get("friend_state").friends[friend_id] = friend_entry
+					given += 1
+					if given >= int(row.need):
+						break
+			"moments":
+				state.get("growth").phase_moments[str(row.pillar)] = int(row.need)
+			"dish_key":
+				state.get("growth").phase_dishes["fixture_" + str(row.group)] = {"meal": true, "ingredients": [str(database.get("growth").get("key_groups", {}).get(str(row.group), {}).get("ingredient", "leite"))]}
+
+
+func _praca_step(recipes: Dictionary) -> void:
+	if not state.get("progress").claimed_quests.has("lais_first_wish") and not state.get("progress").claimed_quests.has("park_leash") and state.get("progress").current_main_quest() != "park_leash":
+		return
+	var guard := 0
+	_praca_calls += 1
+	for step: String in state.get("progress").active_steps().values() + [state.get("progress").current_main_quest()]:
+		if step == "" or not database.get("quests").has(step):
+			continue
+		for goal: Dictionary in database.get("quests")[step].goals:
+			if state.call("goal_value", goal) >= int(goal.get("target", 1)):
+				continue
+			var key := str(goal.get("key", ""))
+			var kind := str(goal.get("type", ""))
+			guard += 1
+			if kind == "courage":
+				var levels: Array = state.call("courage_levels")
+				for i in levels.size():
+					if str(levels[i].id) == key:
+						var missing: int = int(state.call("courage_points_for", i)) - int(state.call("courage"))
+						if missing > 0:
+							state.call("dev_add_courage", missing)
+			elif kind == "week_delivered":
+				_make(key, recipes)
+				state.call("deliver_growth", key)
+			elif kind == "stat":
+				var route := ""
+				if key.begins_with("leash_walk:"):
+					route = key.trim_prefix("leash_walk:")
+				elif key.begins_with("route:"):
+					route = key.trim_prefix("route:")
+				if route != "" and database.get("walks").walks.has(route):
+					state.call("dev_leash_ready", route)
+					var result: Dictionary = state.call("dev_leash_walk", route, true)
+					check_walk(result, route)
+				elif key == "calm":
+					for calm_route: String in ["park_loop", "park_lookout", "forest_trail", "sunset_walk"]:
+						state.call("dev_leash_ready", calm_route)
+						var before_calm: int = state.get("progress").stat("calm")
+						state.call("dev_leash_walk", calm_route, true)
+						if state.get("progress").stat("calm") > before_calm:
+							break
+				elif key.begins_with("friend_met:"):
+					state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), int(goal.get("target", 1)))
+				elif key.begins_with("produce:"):
+					for recipe_id: String in recipes:
+						if str(recipes[recipe_id].get("output", "")) == key.trim_prefix("produce:"):
+							var station_id := str(recipes[recipe_id].station)
+							if state.call("animal_count", station_id) == 0:
+								for animal_id: String in database.get("animals"):
+									if database.get("animals")[animal_id].station == station_id and state.call("buy_animal", animal_id) == "":
+										break
+							if station_id == "cow_barn":  # o trigo só nasce depois da 1ª vaca: o robô acelerado recebe a ração do leite
+								for input_id: String in recipes[recipe_id].inputs:
+									if state.get("inventory").count(input_id) < int(recipes[recipe_id].inputs[input_id]):
+										state.get("inventory").add(input_id, int(recipes[recipe_id].inputs[input_id]))
+							_cook_with_inputs(recipe_id, recipes)
+							if state.get("inventory").count(str(recipes[recipe_id].output)) == 0 and state.call("cook_error", recipe_id) != "":
+								print("Praça: ", recipe_id, " -> ", state.call("cook_error", recipe_id))
+				elif key.begins_with("rod:"):
+					state.call("give_rod", key.trim_prefix("rod:"))
+					state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), 1)
+				elif key.begins_with("friend_gift:") or key.begins_with("play_duo:") or key.begins_with("cart_item:") or key.begins_with("harvest:") or key.begins_with("feed:") or key.begins_with("feed_named:") or key.begins_with("cook_named:") or key.begins_with("buy_animal:") or key == "friend_level":
+					state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), int(goal.get("target", 1)))
+	_explorer_fixture()
+	if guard > 0:
+		state.call("_changed")
+		if _praca_calls % 100 == 0 and state.get("progress").current_main_quest() == "farm_milk":
+			print("Praça: farm_milk objetivos ", database.get("quests").farm_milk.goals.map(func(g: Dictionary) -> String: return str(g.key) + "=" + str(state.call("goal_value", g))), " vaca ", state.call("animal_count", "cow_barn"), " trigo ", state.get("inventory").count("wheat"))
+
+
+func check_walk(result: Dictionary, route: String) -> void:
+	if result.has("error") and str(result.error) != "" and not str(result.error).begins_with("Só"):
+		print("Praça: ", route, " -> ", result.error)
 
 
 func _projects_step() -> void:

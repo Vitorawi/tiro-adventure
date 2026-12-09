@@ -37,7 +37,7 @@ static func all_types() -> Array[String]:
 
 ## Ingredientes que o jogador já pode ter visto (abertos no capítulo atual).
 static func _shown_ingredients() -> Array:
-	var open := DishRules.available(mini(11, GameState.content_day()))
+	var open := DishRules.available(mini(GameState.DAY_LIMIT_BOOK, GameState.content_day()))
 	var result: Array = []
 	for id: String in DishRules.order():
 		if id in open:

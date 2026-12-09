@@ -18,6 +18,16 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "courage_test",
+    "leash_test",
+    "leash_ui_test",
+    "praca_story_test",
+    "praca_friends_test",
+    "praca_trail_test",
+    "praca_workshop_test",
+    "praca_milk_test",
+    "praca_explorer_test",
+    "praca_prototype_test",
     "fishing_physics_test",
     "fishing_test",
     "fishing_lake_test",
@@ -407,6 +417,7 @@
         "game/scripts/state/progression_state.gd",
         "game/scripts/ui/npc*",
         "game/tests/growth_story_test.gd",
+        "game/tests/praca_story_test.gd",
         "game/tests/journey_test.gd",
         "game/tests/tasks_test.gd",
         "game/tests/missions_actions_test.gd",
@@ -423,6 +434,7 @@
       ],
       "tests": [
         "growth_story_test",
+        "praca_story_test",
         "missions_actions_test",
         "journey_test",
         "tasks_test",
@@ -449,7 +461,14 @@
       "paths": [
         "game/data/walks.json",
         "game/scripts/state/walk_state.gd",
+        "game/scripts/state/leash_rules.gd",
+        "game/data/leash.json",
         "game/scenes/ui/walk_result/*",
+        "game/tests/leash_test.gd",
+        "game/tests/leash_ui_test.gd",
+        "game/scripts/ui/leash_walk.gd",
+        "game/scripts/ui/walks_ui.gd",
+        "game/scripts/ui/walk_result_sheet.gd",
         "game/tests/walks_test.gd",
         "game/tests/park_test.gd",
         "game/tests/walk_return_test.gd",
@@ -457,6 +476,8 @@
       ],
       "tests": [
         "walks_test",
+        "leash_test",
+        "leash_ui_test",
         "park_test",
         "walk_return_test",
         "walk_return_ui_test"
@@ -470,7 +491,9 @@
         "game/tests/friends_test.gd"
       ],
       "tests": [
-        "friends_test"
+        "friends_test",
+        "praca_milk_test",
+        "praca_explorer_test"
       ]
     },
     "collections": {
@@ -549,6 +572,40 @@
         "farm_walk_test"
       ]
     },
+    "park": {
+      "paths": [
+        "game/data/courage.json",
+        "game/data/leash.json",
+        "game/scripts/state/park_state.gd",
+        "game/scripts/state/leash_rules.gd",
+        "game/tests/leash_test.gd",
+        "game/scripts/ui/courage_ui.gd",
+        "game/scripts/ui/leash_walk.gd",
+        "game/tests/leash_ui_test.gd",
+        "game/tests/courage_test.gd",
+        "game/tests/courage_shots.gd",
+        "game/tests/praca_story_test.gd",
+        "game/tests/praca_story_shots.gd",
+        "game/tests/praca_friends_test.gd",
+        "game/tests/praca_friends_shots.gd",
+        "game/tests/praca_trail_test.gd",
+        "game/tests/praca_trail_shots.gd",
+        "game/tests/praca_workshop_test.gd",
+        "game/tests/praca_prototype_test.gd"
+      ],
+      "tests": [
+        "courage_test",
+        "leash_test",
+        "leash_ui_test",
+        "praca_story_test",
+        "praca_friends_test",
+        "praca_trail_test",
+        "praca_workshop_test",
+        "praca_milk_test",
+        "praca_explorer_test",
+        "praca_prototype_test"
+      ]
+    },
     "fishing": {
       "paths": [
         "game/scripts/fishing/",
@@ -567,7 +624,8 @@
         "game/scripts/ui/fish_result.gd",
         "game/tests/fishing_proto.gd",
         "game/tests/fishing_proto_shots.gd",
-        "game/tests/fishing_shots.gd"
+        "game/tests/fishing_shots.gd",
+        "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -579,7 +637,8 @@
         "fishing_story_test",
         "fishing_rod2_test",
         "fishing_rod3_test",
-        "fishing_book_test"
+        "fishing_book_test",
+        "praca_workshop_test"
       ]
     },
     "album": {
@@ -789,7 +848,9 @@
         "animals_test",
         "animals_slots_test",
         "animals_chain_test",
-        "expansion_test"
+        "expansion_test",
+        "praca_milk_test",
+        "praca_explorer_test"
       ]
     },
     "nature": {
@@ -799,11 +860,13 @@
         "game/scripts/state/nature*",
         "game/tests/nature_test.gd",
         "game/tests/nature_routes_test.gd",
+        "game/tests/praca_trail_test.gd",
         "game/tests/loot_test.gd"
       ],
       "tests": [
         "nature_test",
         "nature_routes_test",
+        "praca_trail_test",
         "loot_test"
       ]
     },
@@ -850,7 +913,8 @@
         "game/tests/customers_test.gd",
         "game/tests/coins_test.gd",
         "game/tests/shop_test.gd",
-        "game/tests/fishing_rod2_test.gd"
+        "game/tests/fishing_rod2_test.gd",
+        "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -860,7 +924,8 @@
         "customers_test",
         "coins_test",
         "shop_test",
-        "fishing_rod2_test"
+        "fishing_rod2_test",
+        "praca_workshop_test"
       ]
     },
     "shops": {
@@ -992,7 +1057,8 @@
         "game/scripts/ui/cook_invent.gd",
         "game/scripts/ui/cook_invent_picker.gd",
         "game/tests/chef_skills_test.gd",
-        "game/tests/recipe_book_shots.gd"
+        "game/tests/recipe_book_shots.gd",
+        "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -1002,7 +1068,10 @@
         "cook_together_test",
         "cook_invent_test",
         "day_clock_test",
-        "growth_week_test"
+        "growth_week_test",
+        "praca_workshop_test",
+        "praca_milk_test",
+        "praca_explorer_test"
       ]
     },
     "cooking": {

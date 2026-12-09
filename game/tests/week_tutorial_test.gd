@@ -34,7 +34,7 @@ func run() -> void:
 		var folder := "e15_tutoriais" if "--e15-shots" in OS.get_cmdline_user_args() else "e14_tutoriais"
 		output = ProjectSettings.globalize_path("res://../build/screenshots/%s/%dx%d" % [folder, root.size.x, root.size.y])
 		DirAccess.make_dir_recursive_absolute(output)
-	check(db.week_tutorials.size() == 39, "39 lições: uma por sistema, presas ao passo da história (F04 Parte B; saíram o relógio e o dia fraco; entraram a tigela, o potinho e o faro)")
+	check(db.week_tutorials.size() == 45, "45 lições: as 39 da primeira semana + leash_panel, courage_bar, duo, trail, wood_order e milk_dish (Praça e mata, E04 a E07)")
 	check(db.week_tutorials.map(func(row: Dictionary) -> String: return row.id).count("arrival") == 1, "Abertura única")
 	await open_main()
 	check(shown("arrival") and not guide.get("_skip").visible, "A caixa tem guia obrigatório")
@@ -292,7 +292,7 @@ func run() -> void:
 	manual.open("tutorials")
 	await wait_ui()
 	var notebook := find("WeekTutorialManual")
-	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 39, "Manual reúne todas as lições, inclusive puladas")
+	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 45, "Manual reúne todas as lições, inclusive puladas (45: 39 da semana + 6 da Praça e mata, E04 a E07)")
 	var review := find("TutorialReview_garden")
 	if review:
 		await tap(review)
@@ -518,7 +518,7 @@ func cook_first_meal(kitchen: Control) -> void:
 	await until_visible("TutorialMealBowl")
 	for i in 20:  # a janela de comida termina de abrir (a aula a reabre sozinha se algo a fechar)
 		var open_plate := find("Care_puppy_mash")
-		if open_plate != null and find("TutorialMealBowl") != null and open_plate.get_global_rect().end.x <= 360.0:
+		if open_plate != null and find("TutorialMealBowl") != null and open_plate.is_visible_in_tree():
 			break
 		await wait_ui(0.3)
 	var lesson_guide := main.find_child("LessonGuide", true, false)
@@ -528,7 +528,7 @@ func cook_first_meal(kitchen: Control) -> void:
 	var bowl_target := find("TutorialMealBowl")
 	if plate and bowl_target:
 		var lift: float = load("res://scripts/ui/drag_ghost.gd").LIFT
-		drag(plate.get_global_rect().get_center(), bowl_target.get_global_rect().get_center() + Vector2(0, lift))
+		drag_food(plate.get_global_rect().get_center(), bowl_target.get_global_rect().get_center() + Vector2(0, lift))
 		await wait_ui()
 	check(state.progress.stat("feed:puppy_mash") == 2, "Dar ao Tiro serve a papinha cozida (a da caixinha foi a primeira) plate=%s bowl=%s pet=%s menu=%s beat=%s root=%s enr=%s run=%s feed=%s meals=%s menuvis=%s" % [str(plate.get_global_rect()) if plate else "-", str(bowl_target.get_global_rect()) if bowl_target else "-", str(find("PetScreen").get_global_rect()) if find("PetScreen") else "-", str(find("FoodMenu").get_global_rect()) if find("FoodMenu") else "-", str(lesson_guide.get("beat")), str(root.size), str(load("res://scripts/ui/week_tutorial.gd").call("enrolled")), str(state.food_lesson_running()), str(state.progress.stat("feed")), str(state.meal_items_owned()), str(find("FoodMenu").visible) if find("FoodMenu") else "-"])
 	await wait_ui(0.5)
@@ -536,3 +536,12 @@ func cook_first_meal(kitchen: Control) -> void:
 	await lesson_next(lesson_guide, 3)
 	await lesson_next(lesson_guide, 0)
 	check(state.food_lesson_done() and shown("clock") == false, "A aula termina e entrega o relógio (a lição antiga do relógio não repete)")
+
+
+## Arrasto da comida: sobe primeiro (arrasto vertical = comida; horizontal sobre o cartão rola o carrossel) e depois vai ao alvo.
+func drag_food(from: Vector2, to: Vector2) -> void:
+	var up := from + Vector2(0, -50)
+	pointer(from, true)
+	move_pointer(from, up)
+	move_pointer(up, to)
+	pointer(to, false)

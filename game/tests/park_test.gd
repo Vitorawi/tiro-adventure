@@ -46,6 +46,9 @@ func _run() -> void:
 	check(order.find("park") == order.find("village") + 1 and order.find("park") == order.find("nature") - 1, "Praça depois da Vila: " + str(order))
 	state.get("growth").phase = "teething"
 	progress.claimed_quests["main_2_order"] = true
+	progress.claimed_quests["park_leash"] = true
+	progress.claimed_quests["park_first_walk"] = true
+	progress.stats["leash_walk:to_park"] = 1
 	state.call("_changed")
 	check(places.call("world_error", "park") == "", "Praça abre depois da primeira encomenda")
 	var keys: Array = progress.unlocked_keys()
@@ -195,6 +198,9 @@ func _run() -> void:
 func _room_checks() -> void:
 	state.call("reset")
 	state.get("progress").claimed_quests["main_2_order"] = true
+	state.get("progress").claimed_quests["park_leash"] = true
+	state.get("progress").claimed_quests["park_first_walk"] = true
+	state.get("progress").stats["leash_walk:to_park"] = 1
 	state.get("progress").claimed_quests["nina_meet"] = true
 	state.get("progress").seen["intro"] = true
 	state.call("_changed")

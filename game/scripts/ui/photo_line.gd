@@ -48,7 +48,7 @@ static func fit_px(available: float) -> int:
 
 func sync() -> void:
 	if pet == null or not is_instance_valid(pet): return
-	var show := has_opened() and not GameState.walking() and pet.is_inside_tree()
+	var show := has_opened() and not GameState.walking() and pet.is_inside_tree() and float(pet.get("lift")) < 0.5
 	if not show:
 		hide()
 		return

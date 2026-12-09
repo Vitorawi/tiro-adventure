@@ -205,6 +205,15 @@ func _later(text: String, on_pressed: Callable) -> Button:
 	return soft
 
 
+## Resumo do Passear junto no formato do cartão da volta: o que `leash_walk_finish` devolveu mais o postal e o nome do
+## caminho. O bloco `leash` leva patinhas, coragem e o que vem depois (`WalkResultSheet`).
+static func leash_view(result: Dictionary) -> Dictionary:
+	var route := str(result.get("route", ""))
+	return {"kind": "leash", "name": str(GameState.walk_def(route).get("name", route)), "postcard": GameState.walk_postcard(route),
+			"items": (result.get("items", {}) as Dictionary).duplicate(), "first": bool(result.get("first_route", false)), "coins": 0,
+			"leash": result.duplicate(true)}
+
+
 ## Postal do passeio (arquivo em walks.json); null se não existir.
 static func postcard_texture(path: String) -> Texture2D:
 	if path != "" and ResourceLoader.exists(path):

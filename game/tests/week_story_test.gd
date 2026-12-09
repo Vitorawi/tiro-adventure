@@ -35,8 +35,8 @@ func run() -> void:
 		check(state.album.has_photo(photo), "Foto " + photo)
 	for day in range(1, 8):
 		check(state.progress.seen.has("week_surprise:%d" % day), "Surpresa do dia %d" % day)
-	check(state.requirement_error(db.worlds.village.requirements) == "", "Vila aberta")
-	check(state.requirement_error(db.worlds.park.requirements) != "" and state.requirement_error(db.worlds.nature.requirements) != "", "As travas seguintes continuam ligadas à história")
+	check(state.requirement_error(db.worlds.village.requirements) != "", "Vila só abre no capítulo 18 (Praça e mata)")
+	check(state.requirement_error(db.worlds.park.requirements) != "" and state.requirement_error(db.worlds.nature.requirements) != "", "Praça e Natureza esperam o Passear junto")
 	route.restore(route.after_day_two)
 	route.at(4, 11)
 	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_bridge"), "Voltar depois de faltar retoma a lagoa")

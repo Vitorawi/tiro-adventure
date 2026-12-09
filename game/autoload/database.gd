@@ -42,6 +42,10 @@ var walks: Dictionary = {}
 var friends: Dictionary = {}
 ## Pesca (data/fishing.json): física da barra, rede e movimento dos peixes (etapa 00 = protótipo).
 var fishing: Dictionary = {}
+## Coragem do Tiro (data/courage.json): degraus, fontes de pontos e avisos.
+var courage: Dictionary = {}
+## Passear junto (data/leash.json): regras do minijogo, sustos e eventos de história.
+var leash: Dictionary = {}
 ## Obras comunitárias (data/projects.json): fases, taxa, prêmio. Vazio até as etapas 20–22.
 var projects: Dictionary = {}
 ## Aba Inventar do fogão (data/invent.json): tipos de espaço, ingredientes, tipos de prato e o prato inventado.
@@ -196,6 +200,70 @@ func fishing_problems() -> Array[String]:
 	return problems
 
 
+## Coragem: degraus em ordem crescente com nome, fontes não negativas.
+func courage_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(courage.get("schema", 0)) != 1:
+		problems.append("courage: schema inválido")
+	var last := -1
+	for level: Dictionary in courage.get("levels", []):
+		if str(level.get("name", "")) == "" or str(level.get("id", "")) == "":
+			problems.append("courage: degrau sem id ou nome")
+		if int(level.get("points", -1)) <= last:
+			problems.append("courage: degraus fora de ordem em " + str(level.get("id", "")))
+		last = int(level.get("points", -1))
+	if (courage.get("levels", []) as Array).size() < 2:
+		problems.append("courage: poucos degraus")
+	for key: String in courage.get("sources", {}):
+		if int(courage.sources[key]) < 0:
+			problems.append("courage: fonte negativa " + key)
+	return problems
+
+
+## Passear junto: caminhos com bloco `leash` citam sustos e achados que existem; eventos de história
+## cujo passo ainda não está em quests.json são ignorados (a etapa 03 cria as missões), sem erro.
+func leash_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(leash.get("schema", 0)) != 1:
+		problems.append("leash: schema inválido")
+	for key: String in ["duration", "min_seconds", "energy"]:
+		if float(leash.get(key, 0)) <= 0.0:
+			problems.append("leash: %s inválido" % key)
+	var scares: Dictionary = leash.get("scares", {})
+	for id: String in walks.get("walks", {}):
+		var block: Dictionary = walks.walks[id].get("leash", {})
+		if block.is_empty():
+			continue
+		if int(block.get("scents", -1)) < 0 or int(block.get("scare_count", -1)) < 0:
+			problems.append("leash: %s sem scents/scare_count" % id)
+		for scare: String in block.get("scares", []):
+			if not scares.has(scare):
+				problems.append("leash: %s cita susto inexistente %s" % [id, scare])
+		if int(block.get("scare_count", 0)) > 0 and (block.get("scares", []) as Array).is_empty():
+			problems.append("leash: %s tem sustos mas nenhum tipo" % id)
+		for entry: Array in block.get("finds", []):
+			if str(entry[0]) != "" and not items.has(str(entry[0])):
+				problems.append("leash: %s cita item inexistente %s" % [id, entry[0]])
+		if str(block.get("friend", "")) != "" and not friends.get("friends", {}).has(str(block.friend)) and not leash.get("buddies", {}).has(str(block.friend)):
+			problems.append("leash: %s cita amigo inexistente %s" % [id, block.friend])
+	for id: String in leash.get("story_events", {}):
+		var event: Dictionary = leash.story_events[id]
+		if not scares.has(str(event.get("scare", ""))):
+			problems.append("leash: evento %s cita susto inexistente" % id)
+		if not walks.get("walks", {}).has(str(event.get("route", ""))):
+			problems.append("leash: evento %s cita caminho inexistente" % id)
+	for buddy_id: String in leash.get("buddies", {}):
+		var buddy: Dictionary = leash.buddies[buddy_id]
+		if not friends.get("friends", {}).has(buddy_id):
+			problems.append("leash: parceiro %s não é amigo" % buddy_id)
+		if str(buddy.get("effect", "")) not in ["more_scents", "early_scents", "double_scent_finds", "longer_warn"]:
+			problems.append("leash: parceiro %s com efeito desconhecido" % buddy_id)
+	var tutorial_route := str(leash.get("tutorial", {}).get("route", ""))
+	if tutorial_route != "" and walks.get("walks", {}).get(tutorial_route, {}).get("leash", {}).is_empty():
+		problems.append("leash: tutorial aponta para caminho sem leash")
+	return problems
+
+
 func growth_problems() -> Array[String]:
 	var problems: Array[String] = []
 	if int(growth.get("schema", 0)) != 1:
@@ -260,6 +328,16 @@ func growth_problems() -> Array[String]:
 				"trick_level":
 					if str(req.get("trick", "")) == "" or int(req.get("level", 0)) <= 0:
 						problems.append(id + ": truque ou nível inválido")
+				"courage":
+					var points := -1
+					for step: Dictionary in courage.get("levels", []):
+						if str(step.id) == str(req.get("level", "")):
+							points = int(step.points)
+					if points < 0 or int(req.get("qty", 0)) != points:
+						problems.append(id + ": degrau de coragem inválido ou pontos diferentes de qty")
+				"friends":
+					if int(req.get("hearts", 0)) <= 0 or int(req.get("qty", 0)) <= 0 or int(req.qty) > friends.get("friends", {}).size():
+						problems.append(id + ": amigos ou corações inválidos")
 				"deliver", "feed":
 					ref = str(req.get("item", ""))
 					catalog = items
@@ -332,6 +410,8 @@ func _init() -> void:
 	walks = _load("res://data/walks.json")
 	friends = _load("res://data/friends.json")
 	fishing = _load("res://data/fishing.json")
+	courage = _load("res://data/courage.json")
+	leash = _load("res://data/leash.json")
 	projects = _load("res://data/projects.json")
 	invent = _load("res://data/invent.json")
 	dishes = _load("res://data/dishes.json")
@@ -346,11 +426,16 @@ func _init() -> void:
 
 
 ## Mundo onde o personagem mora ("" se nenhum).
+## Personagem em mais de um mundo (o Guia fica na Praça e na Natureza): vale o primeiro mundo já aberto.
 func npc_world(npc_id: String) -> String:
+	var first := ""
 	for id: String in worlds:
 		if npc_id in worlds[id].get("npcs", []):
-			return id
-	return ""
+			if first == "":
+				first = id
+			if GameState.requirement_error(worlds[id].get("requirements", {})) == "":
+				return id
+	return first
 
 
 func gathering_site(route_id: String) -> String:

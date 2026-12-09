@@ -38,13 +38,22 @@ static func _arm(value: float) -> void:
 # --- Entrada -------------------------------------------------------------------------------
 
 static func build() -> Control:
+	return _board("")
+
+
+## Entrada da trilha (Praça): a mesma folha, só com o cartão de um caminho (a Trilha do Bosque), aberto ou bloqueado.
+static func trail_panel() -> Control:
+	return _board("forest_trail")
+
+
+static func _board(only: String) -> Control:
 	var model := {"scroll": 0}
 	var live := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
-		box.name = "WalksBoard"
+		box.name = "WalksBoard" if only == "" else "TrailBoard"
 		box.add_theme_constant_override("separation", 0)
 		# O tempo do passeio anda: só refaz a cada segundo enquanto o Tiro está fora.
-		box.set_meta("tick_refresh", GameState.walk_state.active())
-		box.add_child(_frame(model, ItemUi.panel_width()))
+		box.set_meta("tick_refresh", only == "" and GameState.walk_state.active())
+		box.add_child(_frame(model, ItemUi.panel_width(), only))
 		var tail := Control.new()
 		tail.custom_minimum_size.y = ItemUi.TAIL
 		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,6 +72,8 @@ static func _lists() -> Dictionary:
 	var open: Array[String] = []
 	var closed: Array[String] = []
 	for id: String in Database.walks.get("walks", {}):
+		if bool(Database.walks.walks[id].get("hidden_list", false)):
+			continue
 		if GameState.walk_lock_error(id) == "":
 			open.append(id)
 		elif closed.size() < 2:
@@ -72,24 +83,38 @@ static func _lists() -> Dictionary:
 	return {"open": open, "closed": closed}
 
 
-static func _frame(model: Dictionary, width: float) -> Control:
+static func _frame(model: Dictionary, width: float, only: String = "") -> Control:
 	var cw := width - ItemUi.IN_L - ItemUi.IN_R
 	var sheet_top := float((load("res://scripts/ui/hud.gd") as GDScript).get_script_constant_map()["SHEET_TOP"])
 	var avail := ItemUi._screen().y - sheet_top - ItemUi.TAIL
 	var status: Control = null
-	if GameState.walk_ready():
+	if only != "":
+		pass
+	elif GameState.walk_ready():
 		status = _status_baggage(cw)
 	elif GameState.walk_state.active():
 		status = _status_active(cw)
 	var status_h := (status.custom_minimum_size.y + GAP) if status != null else 0.0
 	var lists := _lists()
+	if only != "":
+		lists = {"open": [only] if GameState.walk_lock_error(only) == "" else [], "closed": [] if GameState.walk_lock_error(only) == "" else [only]}
 	var card_w := cw - GUTTER
 	var holder := VBoxContainer.new()
 	holder.name = "WalksList"
 	holder.add_theme_constant_override("separation", int(GAP))
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	var natural := 0.0
-	var header := _header_row(card_w)
+	var strip := _courage_row(card_w)
+	if only == "":
+		holder.add_child(strip)
+		natural += strip.custom_minimum_size.y + GAP
+	else:
+		strip.free()
+	var buddy_row := _buddy_row(card_w) if only == "" else null
+	if buddy_row != null:
+		holder.add_child(buddy_row)
+		natural += buddy_row.custom_minimum_size.y + GAP
+	var header := _header_row(card_w) if only == "" else null
 	if header != null:
 		holder.add_child(header)
 		natural += header.custom_minimum_size.y + GAP
@@ -128,10 +153,11 @@ static func _frame(model: Dictionary, width: float) -> Control:
 		body.add_child(status)
 	var area := SellUi.scrolled(holder, cw, list_h, scrolls, model, "WalksScroll", "WalksBar", GUTTER)
 	body.add_child(area)
-	var overlay := ItemUi._overlay(width, "Passeios")
-	var info := _info_button()
-	overlay.add_child(info)
-	SellUi.place(info, 0.0, 2.0, 0.0, 46.0, 0.0, 48.0, 0.0, 92.0)
+	var overlay := ItemUi._overlay(width, "Passeios" if only == "" else str(Database.walks.walks[only].name))
+	if only == "":
+		var info := _info_button()
+		overlay.add_child(info)
+		SellUi.place(info, 0.0, 2.0, 0.0, 46.0, 0.0, 48.0, 0.0, 92.0)
 	frame.add_child(overlay)
 	StepCardUi.stretch(overlay)
 	return frame
@@ -431,13 +457,22 @@ static func _status_baggage(width: float) -> Control:
 static func _walk_card(id: String, width: float, locked: bool, primary: bool) -> Control:
 	var data: Dictionary = Database.walks.walks[id]
 	var inner := width - PAD * 2.0
+	var leash_here := not (data.get("leash", {}) as Dictionary).is_empty()
 	var finds: Array[Dictionary] = []
 	if not locked:
 		finds = _finds(id)
 	var rows := _strip_rows(finds.size(), inner - 16.0)
 	var strip_h := 12.0 + rows * PLATE
 	var error := "" if locked else GameState.walk_error(id)
-	var height := PAD * 2.0 + ROW_A + GAP + ACTION_H
+	var junto_error := GameState.leash_walk_error(id) if leash_here and not locked else ""
+	# Duas ações (Passear junto + Deixar) cabem na mesma linha; qualquer bloqueio vira uma linha própria.
+	var junto_ok := leash_here and not locked and junto_error == ""
+	var deixar_ok := error == ""
+	var junto_lock := leash_here and not locked and junto_error != "" and junto_error != error
+	var action_rows := 1
+	if not locked and leash_here and not (junto_ok and deixar_ok):
+		action_rows = (1 if junto_ok or junto_lock else 0) + 1
+	var height := PAD * 2.0 + ROW_A + GAP + ACTION_H * action_rows + GAP * (action_rows - 1)
 	if not finds.is_empty():
 		height += strip_h + GAP
 	var card := _shell("WalkCard_" + id, height)
@@ -451,26 +486,60 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 	else:
 		extra.add_child(_chip(_clock_icon(), TimeText.short(int(data.seconds))))
 		extra.add_child(_chip(Database.need_icon("energy"), str(int(data.get("energy", 0)))))
+	if leash_here:
+		extra.add_child(_best_paws(id))
 	var body := _body(card)
 	body.add_child(_top_row(GameState.walk_postcard(id), str(data.name), extra, width))
 	if not finds.is_empty():
 		body.add_child(_strip(finds))
 	if locked:
-		var reason := GameState.walk_lock_error(id)
+		var reason := GameState.leash_walk_error(id) if leash_here else GameState.walk_lock_error(id)
 		var note := StepCardUi.lock_note(reason, TaskHelp.open.bind("walk", id))
+		if leash_here:
+			note.name = "Locked_LeashGo_" + id
+			note.set_meta("reason", reason)
 		note.custom_minimum_size.y = ACTION_H
 		body.add_child(note)
 		return card
-	if error == "":
-		var go := _button("Passear", not primary, BTN_W, func() -> void:
+	var start_caption := "Deixar · " + TimeText.short(int(data.seconds)) if leash_here else "Passear"
+	var start_button: Button = null
+	if deixar_ok:
+		start_button = _button(start_caption, not (primary and not junto_ok) if not leash_here else true, BTN_W, func() -> void:
 			var failure := GameState.start_walk(id)
 			if failure != "":
 				Events.toast_requested.emit(failure)
 			else:
 				Events.sheet_close_requested.emit())
-		go.name = "StartWalk_" + id
-		body.add_child(_action_row(go))
-	else:
+		start_button.name = "StartWalk_" + id
+	var junto_button: Button = null
+	if junto_ok:
+		junto_button = _button("Passear junto", not primary, BTN_W, func() -> void: LeashWalk.start(id, chosen_buddy()))
+		junto_button.name = "LeashGo_" + id
+		if GameState.leash_courage_ready():
+			junto_button.add_child(_ready_paw())
+	if junto_button != null and start_button != null:
+		var half := floorf((inner - 8.0) * 0.52)
+		junto_button.custom_minimum_size.x = half
+		start_button.custom_minimum_size.x = inner - 8.0 - half
+		var both := UiKit.hbox(8)
+		both.name = "Actions"
+		both.custom_minimum_size.y = ACTION_H
+		both.mouse_filter = Control.MOUSE_FILTER_PASS
+		both.add_child(junto_button)
+		both.add_child(start_button)
+		body.add_child(both)
+		return card
+	if junto_button != null:
+		body.add_child(_action_row(junto_button))
+	elif junto_lock:
+		var lock := StepCardUi.lock_note(junto_error, TaskHelp.open.bind("walk", id))
+		lock.name = "Locked_LeashGo_" + id
+		lock.set_meta("reason", junto_error)
+		lock.custom_minimum_size.y = ACTION_H
+		body.add_child(lock)
+	if start_button != null:
+		body.add_child(_action_row(start_button))
+	elif error != "":
 		var tired := float(GameState.dog.needs.energy) < int(data.get("energy", 0))
 		var hint := StepCardUi.lock_note(error, TaskHelp.open.bind("walk", id), Database.need_icon("energy") if tired else null)
 		hint.name = "Locked_StartWalk_" + id
@@ -478,6 +547,124 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 		hint.custom_minimum_size.y = ACTION_H
 		body.add_child(hint)
 	return card
+
+
+## Melhores patinhas do Passear junto neste caminho (0 a 3), três patas pequenas; as que ainda não vieram ficam apagadas.
+static func _best_paws(id: String) -> Control:
+	var best := int(GameState.park.leash_best.get(id, 0))
+	var row := UiKit.hbox(1)
+	row.name = "LeashBest_" + id
+	row.set_meta("paws", best)
+	row.custom_minimum_size = Vector2(3.0 * 18.0, 28.0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in 3:
+		var paw := UiKit.icon(CourageUi.paw_texture(i < best), 18)
+		paw.name = "Paw_%d" % i
+		paw.modulate = Color(1, 1, 1, 1) if i < best else Color(1, 1, 1, 0.7)
+		paw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(paw)
+	return row
+
+
+## Selo da coragem cheia do período, no canto do botão "Passear junto".
+static func _ready_paw() -> Control:
+	var paw := UiKit.icon(CourageUi.ready_texture(), 26)
+	paw.name = "CourageReady"
+	paw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paw.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	paw.offset_left = -20.0
+	paw.offset_right = 2.0
+	paw.offset_top = -10.0
+	paw.offset_bottom = 12.0
+	return paw
+
+
+## Régua de coragem no topo da lista.
+static func _courage_row(width: float) -> Control:
+	var holder := Control.new()
+	holder.name = "CourageStrip"
+	holder.custom_minimum_size = Vector2(width, CourageUi.height() + 4.0)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar := CourageUi.bar(width - 8.0)
+	bar.position = Vector2(4.0, 2.0)
+	holder.add_child(bar)
+	return holder
+
+
+# --- Passeio em dupla (degrau 4) -------------------------------------------------------------
+
+## Amigo escolhido para ir junto (só vale na sessão); "" = sozinhos. Some se deixou de ser parceiro possível.
+static func chosen_buddy() -> String:
+	var id := str(Engine.get_meta("leash_buddy", ""))
+	return id if id != "" and id in GameState.leash_buddies() else ""
+
+
+static func choose_buddy(id: String) -> void:
+	Engine.set_meta("leash_buddy", id)
+	Events.state_changed.emit()
+
+
+## Linha `LeashBuddy`: rostos dos amigos com coração; o escolhido leva o aro dourado (`BuddyRing`) e o efeito vem escrito.
+static func _buddy_row(width: float) -> Control:
+	var ids := GameState.leash_buddies()
+	if ids.is_empty():
+		return null
+	var chosen := chosen_buddy()
+	var box := UiKit.vbox(2)
+	box.name = "LeashBuddy"
+	box.custom_minimum_size = Vector2(width, 48.0 + 2.0 + 20.0)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.set_meta("chosen", chosen)
+	var row := UiKit.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	var solo := _buddy_button("LeashBuddy_none", chosen == "", choose_buddy.bind(""))
+	solo.custom_minimum_size.x = 66.0
+	solo.text = "Sozinho"
+	solo.add_theme_font_override("font", HomeUi.theme(14).default_font)
+	solo.add_theme_font_size_override("font_size", 14)
+	solo.add_theme_color_override("font_color", Palette.WOOD_INK)
+	row.add_child(solo)
+	for id: String in ids:
+		var face := _buddy_button("LeashBuddy_" + id, chosen == id, choose_buddy.bind(id if chosen != id else ""))
+		var portrait := UiKit.icon(load(str(GameState.friend_def(id).portrait)), 38)
+		portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		portrait.offset_left = -19.0
+		portrait.offset_right = 19.0
+		portrait.offset_top = -19.0
+		portrait.offset_bottom = 19.0
+		face.add_child(portrait)
+		row.add_child(face)
+	var text := GameState.leash_buddy_text(chosen) if chosen != "" else "Escolha quem vai junto"
+	var line := StepCardUi.wood(text, 14)
+	line.name = "LeashBuddyText"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 20.0
+	box.add_child(line)
+	return box
+
+
+static func _buddy_button(node_name: String, selected: bool, on_pressed: Callable) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.custom_minimum_size = Vector2(48.0, 48.0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.set_meta("selected", selected)
+	var style := StyleBoxFlat.new()
+	style.bg_color = BAND
+	style.set_corner_radius_all(12)
+	style.set_border_width_all(4 if selected else 2)
+	style.border_color = GOLD if selected else BAND_EDGE
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(on_pressed)
+	if selected:
+		var ring := Control.new()
+		ring.name = "BuddyRing"
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(ring)
+	return button
 
 
 static func _requirement_chips(requirements: Dictionary) -> Array[Control]:

@@ -77,10 +77,15 @@
     },
     {
       "id": "rocks_area",
-      "upgrade": "cave_open",
+      "requirements": {
+        "owned": [
+          "cave_open"
+        ]
+      },
       "polygon": [[339, 131], [459, 188], [494, 211], [364, 238], [315, 203], [323, 163]],
       "gate": [[338, 189], [363, 208]],
       "action": "place:rocks",
+      "label": "Caverna",
       "label_pos": [386, 192],
       "locked_label": true
     },
@@ -123,9 +128,9 @@
   ],
   "zones": [
     {
-      "id": "village",
-      "action": "place:village",
-      "label": "Vila",
+      "id": "park",
+      "action": "place:park",
+      "label": "Praça",
       "label_pos": [254, 80],
       "polygon": [[241, 83], [259, 75], [275, 85], [259, 99]]
     },
@@ -157,6 +162,7 @@
     }
   ],
   "points": {
-    "dog_start": [246, 226]
+    "dog_start": [246, 226],
+    "npc_guide": [176, 188]
   }
 }

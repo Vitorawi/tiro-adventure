@@ -188,7 +188,7 @@ func _caso_comida() -> void:
 	check(not wheel_open(), "Comida fecha a roleta")
 	var menu := node("FoodMenu")
 	check(menu.visible, "Comida abre o FoodMenu")
-	check(not menu.get_global_rect().intersects(node("CareButton").get_global_rect()), "o FoodMenu não cobre o botão Cuidar")
+	check(not menu.get_global_rect().intersects(pet.call("head_rect")), "o FoodMenu preserva a cabeça do Tiro")
 	tray.call("close_food_menu")
 
 

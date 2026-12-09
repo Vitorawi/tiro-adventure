@@ -137,7 +137,9 @@ func _pick(intro: bool) -> void:
 		var index := mini(int(GameState.week.tutorial.get("arrival_step", 0)), arrival.steps.size() - 1)
 		_present(arrival, index, arrival.steps[index].target)
 		return
-	if not enrolled() or GameState.growth.phase_index() >= GameState.growth.phase_index("teething"):
+	# A semana acaba no Dentinhos; só as lições marcadas `"late": true` (Praça e mata) seguem depois disso.
+	var late_phase := GameState.growth.phase_index() >= GameState.growth.phase_index("teething")
+	if not enrolled():
 		hide()
 		return
 	if _resume_pending:
@@ -149,6 +151,8 @@ func _pick(intro: bool) -> void:
 	var day := GameState.content_day()
 	for lesson: Dictionary in Database.week_tutorials:
 		if lesson.day > day or lesson.get("native", false) or record(lesson.id).get("done", false):
+			continue
+		if late_phase and not bool(lesson.get("late", false)):
 			continue
 		if _action_done(lesson):
 			finish(lesson.id)
@@ -531,6 +535,13 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var field := main.find_child("World_farm", true, false) as RoomView
 		if is_instance_valid(field) and field.is_visible_in_tree():
 			return field.week_tutorial_rect("dig")
+	if id == "trail":
+		# Portãozinho da trilha na Praça (só com a tela livre).
+		if not behind and (_sheet_open() or _minigame() or _selector_open()):
+			return Rect2()
+		var park := main.find_child("World_park", true, false) as RoomView
+		if is_instance_valid(park) and park.is_visible_in_tree():
+			return park.week_tutorial_rect("trail")
 	if id == "npc_bloblo":
 		if not behind and (_sheet_open() or _minigame()):
 			return Rect2()
@@ -714,7 +725,7 @@ func _sheet_open() -> bool:
 
 
 func _minigame() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current)
+	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current)
 
 
 func _minigame_root() -> Node:
@@ -724,6 +735,8 @@ func _minigame_root() -> Node:
 		return TrickLesson.current()
 	if is_instance_valid(YardPlay.current):
 		return YardPlay.current
+	if is_instance_valid(LeashWalk.current):
+		return LeashWalk.current
 	return null
 
 
@@ -790,6 +803,8 @@ static func manual_body(model: Dictionary, refresh: Callable) -> Control:
 			break
 		return box
 	var last := GameState.week_last_chapter()  # um grupo por capítulo da semana (1 a 11) e o "Quando acontecer" (dia 0)
+	for lesson: Dictionary in Database.week_tutorials:
+		last = maxi(last, int(lesson.day))  # lições tardias (Praça e mata, capítulos 12 em diante) ganham o grupo do capítulo delas
 	for day in range(1, last + 2):
 		var chapters: Array = Database.progression.get("chapters", [])
 		var title := "Quando acontecer"

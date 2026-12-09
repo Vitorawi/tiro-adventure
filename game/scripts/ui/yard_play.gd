@@ -25,6 +25,13 @@ const AIR_FRAME_FILL: Array[float] = [0.687, 0.597, 0.867, 0.99, 0.75, 0.537]
 static var current: YardPlay
 
 var kind := ""
+var duo := ""  # amigo da Bolinha a dois
+var _friend: TextureRect
+var _friend_at := Vector2(0.70, 0.84)
+var _friend_home := Vector2(0.70, 0.84)
+var _friend_motion: Tween
+var _friend_left := true
+var _friend_score := 0
 var round_data: Dictionary
 var result: Dictionary = {}
 var landing: Dictionary = {}
@@ -107,14 +114,16 @@ static func menu() -> Control:
 	return PlayMenuUi.yard_menu()
 
 
-static func start(mode: String) -> void:
+## `duo` = id do amigo da Bolinha a dois (só no modo "ball").
+static func start(mode: String, duo: String = "") -> void:
 	if is_instance_valid(current): return
-	var round := GameState.start_yard_round(mode)
+	var round := GameState.start_duo(duo) if duo != "" else GameState.start_yard_round(mode)
 	if round.has("error"):
 		Events.toast_requested.emit(str(round.error))
 		return
 	var game := YardPlay.new()
 	game.kind = mode
+	game.duo = duo
 	game.round_data = round
 	game.name = "YardPlay"
 	current = game
@@ -137,6 +146,9 @@ func _begin() -> void:
 	_again.hide()
 	if _result_card != null: _result_card.hide()
 	_dog_at = _home
+	_friend_at = _friend_home
+	_friend_score = 0
+	_friend_left = true
 	match kind:
 		"ball":
 			_pose = "sit"
@@ -173,6 +185,9 @@ func _sync_score(turn: int, points: int) -> void:
 		_turn = turn
 		var throws := int(_rules.throws)
 		_score.text = "%d pts" % points
+		if duo != "":
+			_score.text = "Tiro %d · %s %d" % [points, str(GameState.friend_def(duo).name), _friend_score]
+			_fit(_score, 112.0 * _k(), 22, 12)
 		_turn_label.text = "%d/%d" % [mini(turn + 1, throws) if not result.get("done", false) else throws, throws]
 		_record.text = str(GameState.yard_record())
 		if _top != null: _top.queue_redraw()
@@ -204,13 +219,14 @@ func _process_inner(_delta: float) -> void:
 		return
 	_ball_tick(_delta)
 	_dog.position = _dog_at * _stage.size - _dog.size * Vector2(0.5, 0.84)
+	_place_friend()
 	if _dragging or not landing.is_empty(): _stage.queue_redraw()
 	if result.get("done", false): return
 	match kind:
 		"ball":
 			if landing.is_empty(): return
 			var elapsed := GameState.yard_jump_elapsed(int(round_data.id))
-			var jumping := bool(round_data.variant.fetch) and elapsed >= float(_rules.jump.opens) and elapsed <= float(_rules.jump.closes)
+			var jumping := bool(round_data.variant.fetch) and elapsed >= float(_rules.jump.opens) and elapsed <= float(_rules.jump.closes) and not bool(landing.get("friend", false))
 			_jump.visible = jumping
 			if jumping and not _jump_pose:
 				_jump_pose = true
@@ -228,6 +244,17 @@ func _move_dog(destination: Vector2, seconds: float, delay: float = 0.0) -> void
 	_motion = create_tween()
 	if delay > 0.0: _motion.tween_interval(delay)
 	_motion.tween_property(self, "_dog_at", destination, seconds).set_trans(Tween.TRANS_SINE)
+
+
+func _move_friend(destination: Vector2, seconds: float, delay: float = 0.0) -> void:
+	if _friend_motion and _friend_motion.is_valid(): _friend_motion.kill()
+	_friend_left = destination.x < _friend_at.x
+	if Motion.reduced:
+		_friend_at = destination
+		return
+	_friend_motion = create_tween()
+	if delay > 0.0: _friend_motion.tween_interval(delay)
+	_friend_motion.tween_property(self, "_friend_at", destination, seconds).set_trans(Tween.TRANS_SINE)
 
 
 func _hop() -> void:
@@ -277,7 +304,12 @@ func _release(point: Vector2, canceled: bool) -> void:
 		_hint.text = "Toque em Pula! quando ele saltar" if round_data.variant.fetch else "Tiro foi buscar!"
 		var target: Vector2 = landing.end
 		_returning = false
-		_move_dog(target + Vector2(0.06, 0.09), float(_rules.jump.opens))
+		if bool(landing.get("friend", false)):
+			# Nos pousos longos o amigo chega antes: ele corre atrás da bolinha e o Tiro só olha.
+			_hint.text = "%s foi buscar!" % str(GameState.friend_def(duo).name)
+			_move_friend(target + Vector2(0.06, 0.09), float(_rules.jump.opens))
+		else:
+			_move_dog(target + Vector2(0.06, 0.09), float(_rules.jump.opens))
 
 
 func _jump_now() -> void:
@@ -292,9 +324,19 @@ func _accept_throw(outcome: Dictionary) -> void:
 	landing.clear()
 	_stage.queue_redraw()
 	_jump.hide()
+	var friend_caught := bool(outcome.get("friend", false))
 	_feedback.text = str(outcome.label)
 	if outcome.jump: _feedback.text = "Pegou no ar! ×2 · +%d pts" % int(outcome.points)
 	elif int(outcome.points) > 0: _feedback.text += " · +%d pts" % int(outcome.points)
+	if friend_caught:
+		_friend_score = int(outcome.get("friend_score", _friend_score))
+		_pose = "sit"
+		_returning = false
+		_move_friend(_friend_home, 0.7, 0.35)
+		_hint.text = _aim_hint()
+		_sync_score(int(outcome.turn), int(outcome.score))
+		if outcome.get("done", false): _finish(outcome)
+		return
 	match str(outcome.hit):
 		"mud": _animator.play_lesson_pose(&"shake_off")
 		"hen": _animator.play_lesson_pose(&"bark")
@@ -447,6 +489,14 @@ func _build_ball() -> void:
 	_dog = UiKit.icon(null, 154)
 	_dog.hide()
 	_stage.add_child(_dog)
+	if duo != "":
+		_friend = TextureRect.new()
+		_friend.name = "YardFriend"
+		_friend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_friend.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_friend.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_friend.stretch_mode = TextureRect.STRETCH_SCALE
+		_stage.add_child(_friend)
 	_animator = PetAnimator.new()
 	add_child(_animator)
 	_animator.setup(_dog)
@@ -536,9 +586,44 @@ func _show_ball_result(outcome: Dictionary) -> void:
 	if outcome.rewarded and rewards.is_empty(): _result_rewards.text = "Contou para crescer!"
 	if kind == "ball": _sync_score(int(outcome.turn), int(outcome.score))
 	else: _sync_score(0, 0)
+	if duo != "":
+		_result_score.text = "Tiro %d · %s %d" % [int(outcome.score), str(GameState.friend_def(duo).name), int(outcome.get("friend_score", _friend_score))]
+		_result_score.add_theme_font_size_override("font_size", 24)
+		_again.hide()
 	_result_card.show()
 	_layout_ball()
 	if not Motion.reduced: Motion.pop_in(_result_card)
+
+
+## O amigo da Bolinha a dois: ilustração de lado (`ui/leash/friend_<id>_*`), sentado ao lado do tapete ou correndo atrás da bolinha.
+func _place_friend() -> void:
+	if _friend == null: return
+	var id := duo.trim_prefix("dog_")
+	var moving := _friend_motion != null and _friend_motion.is_valid() and _friend_motion.is_running()
+	var pose := "walk_%d" % (int(_time * 8.0) % 2) if moving else "sit"
+	var path := "res://assets/sprites/ui/leash/friend_%s_%s.png" % [id, pose]
+	var drawn := ResourceLoader.exists(path)
+	if drawn:
+		_friend.texture = _yard_tex_path(path)
+		_friend.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_friend.flip_h = _friend_left
+		var height := 104.0 * _k()
+		_friend.size = Vector2(height * _friend.texture.get_width() / _friend.texture.get_height(), height)
+	else:
+		var legacy := "res://assets/sprites/characters/dog_%s/rotations/%s.png" % [id, "west" if _friend_left else "east"]
+		if ResourceLoader.exists(legacy):
+			_friend.texture = _yard_tex_path(legacy)
+		var scale := maxi(2, roundi(2.0 * _k()))
+		_friend.size = Vector2(64, 64) * float(scale)
+	var bob := absf(sin(_time * 14.0)) * 6.0 * _k() if moving and not Motion.reduced else 0.0
+	_friend.position = (_friend_at * _stage.size - _friend.size * Vector2(0.5, 0.88)).round() - Vector2(0, bob)
+	_friend.visible = true
+
+
+func _yard_tex_path(path: String) -> Texture2D:
+	if not _tex.has(path):
+		_tex[path] = load(path)
+	return _tex[path]
 
 
 func _aim_hint() -> String:
@@ -653,8 +738,12 @@ func _ball_tick(_delta: float) -> void:
 	_phase += _delta * (8.0 + 30.0 * minf(moved, 0.6))
 	if not landing.is_empty():
 		var target: Vector2 = landing.end
-		_face_left = target.x < _dog_at.x
-		_pose = "jump" if _jump_pose else "run"
+		if bool(landing.get("friend", false)):
+			_pose = "sit"
+			_face_left = target.x < _dog_at.x
+		else:
+			_face_left = target.x < _dog_at.x
+			_pose = "jump" if _jump_pose else "run"
 	elif _time >= _pose_until:
 		var moving := _motion != null and _motion.is_valid() and _motion.is_running()
 		if _returning and moving:

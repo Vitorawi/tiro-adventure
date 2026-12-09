@@ -242,3 +242,4 @@ pranchas antes × depois em `build/screenshots/arte_fase1/`.
   cresce para cima a partir da frente do canteiro. Prévia `build/screenshots/arte_fase1_mapa/previa_9_canteiros.png`.
 
 - Caminha (`ui/icons/item_bed_gift.png`, item "Caminha (presente)" e compra `dog_bed`): derivada da caminha ilustrada da Casa (`areas/house/apartment/dog_bed.png`) por `py -X utf8 -I tools/fase1_art.py bed`, sem gastar CU; captura `e2_caminha` em `tests/buy_area_shots.gd`.
+- Folha 6 (07/12, ~5 CU, referência `fonte/ref_ingredientes.png` com cenoura/ovo/leite/peixe): ingredientes que estavam provisórios, todos sem rostinho no padrão da cenoura: abóbora, batata, maçã, abobrinha, aveia, arroz, banana, melancia, farinha (64 px) e os peixes cará, carpa, pacu, tambaqui, traíra, tucunaré e pintado (`ui/icons` 64 e `ui/fishing` 96). O recorte agora zera o alfa abaixo de 40 (brilho fraco em volta das peças). `py -X utf8 -I tools/fase1_art.py folha_6`.

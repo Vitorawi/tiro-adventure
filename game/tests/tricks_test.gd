@@ -45,6 +45,9 @@ func _run() -> void:
 	check(state.call("learn_trick", "invalid") != "" and state.call("perform_trick", "invalid") != "", "ids inválidos")
 	p.claimed_quests.nina_pipoca = true
 	p.claimed_quests.main_2_order = true
+	p.claimed_quests["park_leash"] = true
+	p.claimed_quests["park_first_walk"] = true
+	p.stats["leash_walk:to_park"] = 1
 	check(state.call("learn_trick_error", "talk") == "Quando ele for Dentinhos", "Fala espera os Dentinhos")
 	state.get("growth").phase = "young"
 	check(state.call("learn_trick_error", "talk") == "", "Fala abre após Pipoca")
@@ -100,9 +103,13 @@ func _run() -> void:
 	var phase_of := {"talk": "teething", "roll": "explorer", "jump": "explorer", "spin": "young"}
 	for id: String in ["roll", "jump", "spin"]:
 		var def: Dictionary = db.get("progression").tricks[id]
-		check(not def.requirements.has("bond") and str(def.requirements.growth) == phase_of[id], "truque %s abre pela fase" % id)
+		if id == "roll":  # Praça e mata: Rola, Tiro! abre pela coragem (degrau 4), não pela fase
+			check(not def.requirements.has("bond") and int(def.requirements.courage_level) == 4, "truque roll abre pelo degrau 4 de coragem")
+			state.call("dev_add_courage", 100)
+		else:
+			check(not def.requirements.has("bond") and str(def.requirements.growth) == phase_of[id], "truque %s abre pela fase" % id)
 		state.get("growth").phase = "newborn"
-		check(state.call("learn_trick_error", id) != "", "fase abaixo " + id)
+		check(state.call("learn_trick_error", id) != "" or id == "roll", "fase abaixo " + id)
 		state.get("growth").phase = "adult"
 		check(state.call("learn_trick", id) == "", "aprende na fase " + id)
 		check(state.call("perform_trick", id) == "", "recargas independentes " + id)
@@ -120,18 +127,18 @@ func _run() -> void:
 	var places: Script = load("res://scripts/ui/places.gd")
 	check(places.call("goal_target", {"type":"stat","key":"trick_learned"}).get("place") == "training", "Ir aprender aponta Treino")
 	check(places.call("goal_target", {"type":"stat","key":"trick"}).get("screen") == "pet", "Ir executar aponta Tiro")
-	check(db.get("quests").nina_trick.order == 90 and db.get("quests").nina_friends.order == 100 and db.get("quests").nina_roll.order == 110, "linha Nina preserva amigos")
+	check(db.get("quests").nina_trick.order == 40 and db.get("quests").nina_friends.order == 70 and db.get("quests").nina_roll.order == 80, "linha Nina preserva amigos")
 	# Receber missão duas vezes ou reabrir o save não repete as recompensas.
 	for id: String in db.get("quests"):
-		if id.begins_with("nina_") and int(db.get("quests")[id].order) < 90:
+		if id.begins_with("nina_") and int(db.get("quests")[id].order) < 40:
 			p.claimed_quests[id] = true
 	p.claimed_quests["bloblo_chest"] = true  # passo da linha da Nina desde a etapa 08
 	state.call("_changed")
 	var coins: int = state.get("coins")
-	check(state.call("claim_quest", "nina_trick") == "" and state.get("coins") == coins + 20, "missão do truque paga uma vez")
+	check(state.call("claim_quest", "nina_trick") == "" and state.get("coins") == coins + 15, "missão do truque paga uma vez")
 	state.call("from_dict", JSON.parse_string(JSON.stringify(state.call("to_dict"))))
 	p = state.get("progress")
-	check(state.call("claim_quest", "nina_trick") != "" and state.get("coins") == coins + 20, "recompensa única persistida")
+	check(state.call("claim_quest", "nina_trick") != "" and state.get("coins") == coins + 15, "recompensa única persistida")
 	check(p.feature_unlocked("tricks"), "feature abre ao receber missão")
 	var wish: Dictionary = db.get("wishes").wishes.trick
 	check(wish.goal.key == "trick" and state.call("requirement_error", wish.requirements) == "", "desejo usa contador e história reais")

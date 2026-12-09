@@ -148,6 +148,14 @@ static func _cart_card(parent: Control, id: String, selected: bool, rect: Rect2,
 		seal_w = 78.0
 		var seal := ShopV2.pill(face, Rect2(w - seal_w - 8.0, 8, seal_w, 24), "gold", "Especial", 12, "SpecialSeal")
 		(seal.get_node("Text") as Label).name = "SpecialText"
+	if bool(view.get("wood", false)):
+		# Pedido de madeira: selo com a tábua à esquerda do "Especial" (se houver). Sem estrelas, sem tipo de prato.
+		var wood_w := 34.0
+		var wood := ShopV2.pill(face, Rect2(w - seal_w - wood_w - 8.0 - (4.0 if seal_w > 0.0 else 0.0), 8, wood_w, 24), "neutral", "", 12, "WoodSeal")
+		(wood.get_node("Text") as Label).queue_free()
+		CookV2.item(wood, "plank", Vector2(wood_w / 2.0, 12), 20.0, "Picture")
+		wood.tooltip_text = "Pedido de madeira"
+		seal_w += wood_w + 4.0
 	_pin(face, Vector2(18, 19), GameState.order_error(id) == "", bool(view.special))
 	ShopV2.label(face, str(view.name), Rect2(30, 6, w - 40.0 - seal_w, 26), 14, "OrderName", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 13)
 	var at := 10.0

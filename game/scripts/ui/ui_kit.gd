@@ -37,7 +37,7 @@ static func is_pixel(texture: Texture2D) -> bool:
 	if texture is AtlasTexture and texture.atlas != null: return is_pixel(texture.atlas)
 	var path := texture.resource_path
 	if DogLook.is_illustrated(texture): return false
-	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/"]:
+	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/"]:
 		if path.contains(folder): return false
 	if path.contains("/ui/icons/"): return texture.get_width() <= 48
 	if path.contains("/ui/fishing/"): return texture.get_width() <= 64
@@ -1031,3 +1031,51 @@ static func toggle(on: bool, on_change: Callable) -> Button:
 		on_change.call(value))
 	update.call(false)
 	return result
+
+
+## Carinha da reação do Tiro a uma comida (paladar), `px` de lado. Reações: "liked" (verde feliz), "odd" (amarela média),
+## "grimace" (vermelha triste) e "heart" (favorita, nó `FavoriteHeart`). Se existir a arte `home/taste_<reação>.png`, usa-a
+## (filtro suave); senão desenha o vetor. Única fonte da carinha: cartões de comida e caderninho usam esta função.
+static func taste_face(reaction: String, px: float) -> Control:
+	var path := HomeUi.DIR + "taste_%s.png" % ("favorite" if reaction == "heart" else reaction)
+	var face: Control
+	if ResourceLoader.exists(path):
+		var picture := TextureRect.new()
+		picture.texture = load(path) as Texture2D
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		face = picture
+	else:
+		face = Control.new()
+		face.draw.connect(_draw_taste_face.bind(face, reaction))
+	face.name = "FavoriteHeart" if reaction == "heart" else "TasteFace_" + reaction
+	face.size = Vector2(px, px)
+	face.custom_minimum_size = Vector2(px, px)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return face
+
+
+static func _draw_taste_face(face: Control, reaction: String) -> void:
+	var center := face.size / 2.0
+	var radius := center.x - 1.0
+	var fill: Color = {"liked": Palette.GO, "odd": Palette.HONEY, "grimace": Palette.ALERT}.get(reaction, Palette.WOOD_CREAM)
+	face.draw_circle(center, radius, fill, true, -1.0, true)
+	face.draw_arc(center, radius, 0.0, TAU, 40, Palette.WOOD_INK, 1.5, true)
+	if reaction == "heart":
+		var points := PackedVector2Array()
+		for i in 32:  # curva clássica do coração
+			var t := TAU * i / 32.0
+			var unit := Vector2(16.0 * pow(sin(t), 3), -(13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)))
+			points.append(center + unit * radius * 0.042)
+		face.draw_colored_polygon(points, Palette.ALERT)
+		return
+	for side: float in [-1.0, 1.0]:
+		face.draw_circle(center + Vector2(side * radius * 0.36, -radius * 0.2), radius * 0.13, Palette.WOOD_INK, true, -1.0, true)
+	match reaction:
+		"liked":
+			face.draw_arc(center + Vector2(0.0, radius * 0.02), radius * 0.48, PI * 0.15, PI * 0.85, 12, Palette.WOOD_INK, 1.8, true)
+		"grimace":
+			face.draw_arc(center + Vector2(0.0, radius * 0.82), radius * 0.48, PI * 1.2, PI * 1.8, 12, Palette.WOOD_INK, 1.8, true)
+		_:
+			face.draw_line(center + Vector2(-radius * 0.36, radius * 0.36), center + Vector2(radius * 0.36, radius * 0.36), Palette.WOOD_INK, 1.8, true)

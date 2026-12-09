@@ -441,6 +441,7 @@ func _grid(top: float, bottom: float) -> void:
 	if more > 0:
 		CookV2.txt(lane.content, "+%d combinações para inventar" % more, Rect2(4, y, grid_w, 18), 11, SOFT, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, NO_TEXT, 0, "BookInventNote")
 		y += 22.0
+	y = _pages_cards(lane.content, y, grid_w)
 	y = _secret_card(lane.content, y, grid_w)
 	lane.finish(y + 4.0)
 	lane.scroll.move_to(_grid_offset)
@@ -525,6 +526,22 @@ func _hint_row(card: Control, entry: Dictionary) -> void:
 		CookV2.txt(row, "+ ?", Rect2(20, 0, 30, 18), 12, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 1, NO_TEXT, 0, "HintText")
 	else:
 		CookV2.txt(row, "? + ?", Rect2(0, 0, 50, 18), 12, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 1, NO_TEXT, 0, "HintText")
+
+
+## Páginas por assunto (`recipe_book.json → pages`, ex.: "Da lagoa funda"): um cartão por página aberta, com quantos pratos dela já foram feitos.
+func _pages_cards(content: Control, y: float, width: float) -> float:
+	for page: Dictionary in GameState.recipe_book_pages():
+		var card := _plain("BookPage_" + str(page.id), Vector2(4, y), Vector2(width, SECRET_H))
+		content.add_child(card)
+		var complete := int(page.done) >= int(page.total)
+		CookV2.box(card, "card_on" if complete else "card", Rect2(0, 0, width, SECRET_H), 40, 0.30, "Art")
+		var bowl := RecipeBookUi.bowl_texture("sopinha")
+		CookV2.picture(card, bowl, Vector2(24, SECRET_H / 2.0), Vector2(30, 30), "PageBowl")
+		CookV2.txt(card, str(page.name), Rect2(46, 6, width - 46.0 - 52.0, 20), 13, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 1, NO_TEXT, 0, "PageTitle")
+		CookV2.txt(card, str(page.hint), Rect2(46, 26, width - 46.0 - 8.0, 22), 11, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 2, NO_TEXT, 0, "PageHint")
+		CookV2.txt(card, "%d/%d" % [int(page.done), int(page.total)], Rect2(width - 52.0, 6, 44, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT, 11, 1, NO_TEXT, 0, "PageCount")
+		y += SECRET_H + 4.0
+	return y
 
 
 ## Receita secreta no fim da grade: cadeado, título e as páginas já achadas (`cv_page` cheia ou tracejada).

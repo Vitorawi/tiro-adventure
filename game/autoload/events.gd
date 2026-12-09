@@ -97,6 +97,12 @@ signal growth_requirement_done(phase: String, req_id: String)
 signal taste_discovered(item: String, reaction: String)
 signal taste_reacted(item: String, reaction: String)
 signal moment_gained(pillar: String, source: String)
+## Coragem: pontos totais, ganho e fonte; degrau novo (índice 1 a 5) anunciado uma vez.
+signal courage_changed(points: int, gained: int, source: String)
+signal courage_level_up(level: int)
+## Passear junto terminou: {route, paws, best, courage, courage_before, items, greeted, first_route, level_up, end_world, story}.
+signal leash_walk_finished(result: Dictionary)
+signal friend_met(id: String)
 signal favorite_spot_loved(zone: String, first: bool)
 signal photo_taken(id: String)
 ## Uma carta fechada nova (retomada natural de foto repetível) está esperando para abrir.

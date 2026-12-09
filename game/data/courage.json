@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "levels": [
+    {"id": "shy", "name": "Medroso", "points": 0},
+    {"id": "curious", "name": "Curioso", "points": 6},
+    {"id": "little_brave", "name": "Corajosinho", "points": 16},
+    {"id": "valiant", "name": "Valente", "points": 30},
+    {"id": "fearless", "name": "Destemido", "points": 48},
+    {"id": "adventurer", "name": "Aventureiro", "points": 70}
+  ],
+  "beyond": [
+    {"points": 90, "text": "Prado"},
+    {"points": 110, "text": "Caverna (com a lanterna)"}
+  ],
+  "sources": {
+    "leash_walk": 5,
+    "scare_held": 1,
+    "scare_calmed": 1,
+    "scare_cap": 2,
+    "story_calm": 2,
+    "free_walk": 1,
+    "route_first": 3,
+    "friend_first": 3,
+    "trick_learned": 2
+  },
+  "level_moment": "brave",
+  "level_notice": "O Tiro está {name}!"
+}

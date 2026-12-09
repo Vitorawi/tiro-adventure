@@ -36,6 +36,13 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 		"travel":
 			Events.sheet_close_requested.emit()
 			Events.world_requested.emit(arg, "")
+		"trail":
+			# Depois do primeiro passeio pela trilha, a placa vira atalho de viagem para a Natureza.
+			if GameState.progress.stat("leash_walk:forest_trail") > 0 and GameState.requirement_error(Database.worlds.nature.get("requirements", {})) == "":
+				Events.sheet_close_requested.emit()
+				Events.world_requested.emit("nature", "")
+			else:
+				Events.sheet_requested.emit(place.name, WalksUi.trail_panel())
 		"sleep":
 			var sleeping := not GameState.dog.sleeping
 			GameState.set_sleeping(sleeping)
@@ -226,6 +233,8 @@ static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
 static func run(world_id: String, action: String) -> void:
 	if action == "growth":
 		GrowthUi.open()
+	elif action.begins_with("leash:"):
+		LeashWalk.start(action.trim_prefix("leash:"))
 	elif action.begins_with("friend_visit:"):
 		var reason := GameState.collect_friend_visit(action.trim_prefix("friend_visit:"))
 		if reason != "":
@@ -410,6 +419,8 @@ static func highlight_action(place: String) -> String:
 			spot = Database.place_with_panel("station:" + str(Database.recipes.get(id, {}).get("station", "")))[1]
 		"route":
 			spot = Database.place_with_panel("routes:" + str(Database.progression.activities.get(id, {}).get("place", "")))[1]
+		"leash":
+			spot = Database.place_with_panel("walks")[1]
 		"order":
 			return "place:stall" if MarketUi.is_contract(id) else "place:orders"
 		"crop":
@@ -491,6 +502,9 @@ static func unlock_hint(world_id: String) -> Dictionary:
 			if chapter > 0:
 				text = "Abre no capítulo %d\n%s" % [chapter, text]
 			return {"icon": ProgressionUi.npc_portrait(str(quest.get("npc", ""))), "text": text}
+	var world_hint: String = str(Database.worlds.get(world_id, {}).get("map_locked_hint", ""))
+	if world_hint != "":  # mundos que abrem por um passeio (Praça, Natureza): a dica do mapa
+		return {"icon": UiKit.ctl_icon("lock"), "text": world_hint}
 	return {"icon": UiKit.ctl_icon("lock"), "text": world_error(world_id)}
 
 
@@ -639,6 +653,11 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 	match str(goal.get("type", "")):
 		"growth_req": return TaskHelp.describe("growth_req", key).target
 		"growth": return {"growth": true, "hint": "Tiro → Crescimento"}
+		"courage":
+			# Passeios na Praça; com a Praça fechada o "Ir" some.
+			if world_error("park") != "":
+				return {}
+			return _panel_target("walks")
 		"owned":
 			if Database.progression.upgrades.has(key):
 				# Compra/construção: vai ao "+" do objeto (seta) e abre a compra com o que é preciso ter.
@@ -683,6 +702,17 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return {"world": "park", "place": "friend:" + key.trim_prefix("friend_gift:")}
 			if key in ["friend_gift", "friend_level"]:
 				return _panel_target("friends")
+			# Contadores da fase da Praça (encontro, calma, caminho, pratos com nome, pedidos de itens).
+			if key.begins_with("friend_met:") or key.begins_with("play_duo:"):
+				return {"world": "park", "place": "friend:" + key.get_slice(":", 1)}
+			if key == "calm" or key.begins_with("route:"):
+				return _panel_target("walks")
+			if key.begins_with("cook_named:"):
+				return {"world": "house", "place": "stove"}
+			if key.begins_with("feed_named:"):
+				return _panel_target("feed")
+			if key.begins_with("cart_item:"):
+				return {"world": "farm", "place": "week_cart"}
 			if key == "equip":
 				return {"screen": "pet", "collection": true, "hint": "Tiro → Coleção → Vestir"}
 			if key == "sew":
@@ -701,6 +731,8 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				# Comprou na banca: leva à loja que vende o item.
 				for sold: Dictionary in Database.shops_selling(key.trim_prefix("bought:")):
 					return goal_target({"type": "stat", "key": "shop:" + str(sold.id)})
+			if key.begins_with("leash_walk:"):
+				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:" + key.trim_prefix("leash_walk:"), "hint": "Passear junto"}
 			if key == "walk" or key.begins_with("walk:") or key.begins_with("walk_"):
 				return _panel_target("walks")
 			if key == "feed" or key.begins_with("feed:"):
@@ -845,6 +877,8 @@ static func go(target: Dictionary) -> void:
 	Events.sheet_close_requested.emit()
 	if target.has("farewell"):
 		WeekStoryUi.open_farewell()
+	elif target.has("leash"):
+		LeashWalk.start(str(target.leash))
 	elif target.has("meal"):
 		MealUi.open_today()
 	elif target.has("kitchen"):

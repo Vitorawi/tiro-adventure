@@ -136,10 +136,8 @@ func run() -> void:
 	route.restore(route.village_bridge)
 	clean()
 	await create_timer(0.4).timeout
-	await snap("08_historia_vila", main.find_child("StoryCard", true, false))
-	await press_story_go("lais_village")
-	await create_timer(0.45).timeout
-	check(state.progress.stat("open:village") == 1 and state.quest_error("lais_village") == "", "Ir abre a Vila e cumpre a primeira missão")
-	await snap("09_vila")
+	await snap("08_historia_praca", main.find_child("StoryCard", true, false))
+	check(state.progress.current_main_quest() == "park_leash", "O capítulo 12 começa pela coleira (Praça e mata)")
+	await snap("09_praca_coleira")
 	print("WEEK STORY SHOTS ", suffix, " · ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)

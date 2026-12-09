@@ -889,11 +889,93 @@
       "quest": "week_hide"
     },
     {
+      "id": "leash_panel",
+      "day": 12,
+      "title": "Passear junto",
+      "format": "hand",
+      "text": "Passear junto é o passeio jogado: você segura a guia e o Tiro cheira, se assusta e faz amigos.",
+      "steps": [
+        {
+          "target": "LeashGo_park_loop",
+          "say": "Toque aqui para passear junto com o Tiro."
+        }
+      ],
+      "done": "leash_walk:park_loop",
+      "min_value": 1,
+      "resume": {
+        "world": "park",
+        "place": "walk"
+      },
+      "quest": "park_more_walks",
+      "late": true
+    },
+    {
+      "id": "courage_bar",
+      "day": 12,
+      "title": "A coragem",
+      "format": "hand",
+      "text": "Cada degrau de coragem abre um caminho novo.",
+      "steps": [
+        {
+          "target": "CourageStrip",
+          "say": "Cada degrau abre um caminho novo."
+        }
+      ],
+      "after": "courage_level:1",
+      "resume": {
+        "world": "park",
+        "place": "walk"
+      },
+      "late": true,
+      "quest": "park_more_walks"
+    },
+    {
+      "id": "duo",
+      "day": 13,
+      "title": "Brincar junto",
+      "format": "hand",
+      "text": "Toque na Pipoca e escolha Brincar: os dois correm atrás da bolinha.",
+      "steps": [
+        {
+          "target": "PlayDuo_pipoca",
+          "say": "Brinque de bolinha com a Pipoca."
+        }
+      ],
+      "done": "play_duo:pipoca",
+      "resume": {
+        "world": "park",
+        "place": "friend:pipoca"
+      },
+      "quest": "park_duo",
+      "late": true
+    },
+    {
+      "id": "trail",
+      "day": 14,
+      "title": "A trilha",
+      "format": "hand",
+      "text": "O portãozinho atrás do mirante leva ao Bosque. Passeie junto pela trilha para abrir a mata.",
+      "steps": [
+        {
+          "target": "@trail",
+          "say": "A trilha começa aqui. Toque no portão."
+        }
+      ],
+      "done": "leash_walk:forest_trail",
+      "min_value": 1,
+      "resume": {
+        "world": "park",
+        "place": ""
+      },
+      "quest": "trail_walk",
+      "late": true
+    },
+    {
       "id": "ceremony",
       "day": 11,
       "title": "A cerimônia",
       "format": "new",
-      "text": "Veja o antes e o depois do Tiro e as novidades de Dentinhos. A nova fase abre o caminho para a Vila.",
+      "text": "Veja o antes e o depois do Tiro e as novidades de Dentinhos. A nova fase abre o caminho para a Praça.",
       "native": true,
       "quest": "growth_3_teething"
     },
@@ -935,6 +1017,56 @@
       "done": "open:meal_today",
       "npc": "lais",
       "point": true
+    },
+    {
+      "id": "wood_order",
+      "day": 15,
+      "title": "Pedido de madeira",
+      "format": "hand",
+      "text": "Todo dia a carroça pede uma peça de madeira. Faça na bancada e entregue: paga bem.",
+      "steps": [
+        {
+          "target": "Order_cart_wood_crate",
+          "say": "O Feirante quer um caixote! Faça na bancada e entregue aqui."
+        }
+      ],
+      "done": "cart_item:crate",
+      "min_value": 1,
+      "resume": {
+        "world": "farm",
+        "place": "week_cart"
+      },
+      "quest": "cart_crate",
+      "late": true
+    },
+    {
+      "id": "milk_dish",
+      "day": 16,
+      "title": "Leite no prato",
+      "format": "hand",
+      "text": "O leite é um ingrediente novo: entra no Inventar, num prato só e um por prato. Mingau, petisco e biscoito ficam cremosos.",
+      "steps": [
+        {
+          "target": "InventHalf",
+          "say": "No fogão, toque em Inventar: o leite entra no mingau!"
+        },
+        {
+          "target": "InvType_mingau",
+          "say": "Escolha Mingau."
+        },
+        {
+          "target": "InvCell_milk",
+          "say": "O leite! Só cabe um por prato."
+        }
+      ],
+      "done": "cook_with:leite",
+      "min_value": 1,
+      "resume": {
+        "world": "house",
+        "place": "stove"
+      },
+      "quest": "farm_milk_porridge",
+      "late": true
     }
   ]
 }

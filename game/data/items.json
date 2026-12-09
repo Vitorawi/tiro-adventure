@@ -143,6 +143,50 @@
     "sell_price": 12,
     "trade_xp": 3
   },
+  "fishing_line": {
+    "name": "Carretel de linha",
+    "category": "material",
+    "icon": "res://assets/sprites/ui/icons/item_fishing_line.png",
+    "sell_price": 20,
+    "trade_xp": 3,
+    "note": "Comprado na banca da vovó. A vara de molinete leva um."
+  },
+  "crate": {
+    "name": "Caixote de feira",
+    "category": "product",
+    "storage": "warehouse",
+    "icon": "res://assets/sprites/ui/icons/item_crate.png",
+    "sell_price": 30,
+    "trade_xp": 4,
+    "note": "Feito na bancada. O Feirante paga bem."
+  },
+  "stool": {
+    "name": "Banquinho",
+    "category": "product",
+    "storage": "warehouse",
+    "icon": "res://assets/sprites/ui/icons/item_stool.png",
+    "sell_price": 28,
+    "trade_xp": 4,
+    "note": "Feito na bancada."
+  },
+  "birdhouse": {
+    "name": "Casinha de passarinho",
+    "category": "product",
+    "storage": "warehouse",
+    "icon": "res://assets/sprites/ui/icons/item_birdhouse.png",
+    "sell_price": 40,
+    "trade_xp": 5,
+    "note": "Feita na bancada."
+  },
+  "garden_fence": {
+    "name": "Cerquinha de jardim",
+    "category": "product",
+    "storage": "warehouse",
+    "icon": "res://assets/sprites/ui/icons/item_garden_fence.png",
+    "sell_price": 55,
+    "trade_xp": 6,
+    "note": "Feita na bancada."
+  },
   "fiber": {
     "name": "Fibra",
     "category": "material",
@@ -1210,5 +1254,19 @@
         "teething"
       ]
     }
+  },
+  "lantern": {
+    "name": "Lanterna",
+    "category": "keepsake",
+    "storage": "none",
+    "icon": "res://assets/sprites/ui/icons/item_lantern.png",
+    "note": "Ilumina a Caverna. Não gasta: basta ter."
+  },
+  "first_leash": {
+    "name": "Coleira",
+    "category": "keepsake",
+    "storage": "none",
+    "icon": "res://assets/sprites/ui/icons/item_first_leash.png",
+    "note": "A primeira coleira do Tiro. Dê a ele no painel de crescimento."
   }
 }

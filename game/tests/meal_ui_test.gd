@@ -112,9 +112,13 @@ func _run() -> void:
 	var meal_tile := main.find_child("Care_fish_mash", true, false) as Control
 	_check(meal_tile != null and meal_tile.find_child("MealSeal", true, false) != null, "Guia: a refeição tem o selo sol/lua")
 	_check(meal_tile != null and meal_tile.find_child("CountsRing", true, false) != null and meal_tile.find_child("CountsCheck", true, false) != null, "Guia: sem ✓ na metade a refeição ganha contorno verde e ✓")
+	main.find_child("FoodMenu", true, false).call("reveal", "apple_biscuit")
+	await create_timer(0.3).timeout
 	var snack_tile := main.find_child("Care_apple_biscuit", true, false) as Control
 	_check(snack_tile != null and snack_tile.find_child("MealSeal", true, false) == null and snack_tile.find_child("CountsRing", true, false) == null, "Guia: petisco sem selo nem contorno")
-	_check(main.find_child("SnackHeart", true, false) != null, "Guia: divisória com coração entre refeições e petiscos")
+	_check(main.find_child("NotebookTab_meals", true, false) != null and main.find_child("NotebookTab_snacks", true, false) != null, "Guia: alternador Refeições | Petiscos")
+	main.find_child("FoodMenu", true, false).call("reveal", "fish_mash")
+	await create_timer(0.3).timeout
 	_check(bool(state.call("feed", "fish_mash")), "Dá a refeição")
 	tray.call("refresh")
 	await create_timer(0.3).timeout

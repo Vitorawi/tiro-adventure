@@ -13,9 +13,11 @@ static var chosen: Dictionary = {}
 
 
 ## Rotas do material que já valem, da mais curta para a mais longa.
-static func eligible_routes(resource: String) -> Array[String]:
+static func eligible_routes(resource: String, site: String = "") -> Array[String]:
 	var result: Array[String] = []
 	for id: String in Database.progression.nature_resources[resource].routes:
+		if site != "" and Database.gathering_site(id) != site:
+			continue
 		if GameState.requirement_error(Database.progression.activities[id].get("requirements", {})) == "":
 			result.append(id)
 	result.sort_custom(func(a: String, b: String) -> bool:
@@ -24,16 +26,16 @@ static func eligible_routes(resource: String) -> Array[String]:
 
 
 ## Rota usada pelo material: a escolhida (se ainda vale) ou a padrão, a elegível mais curta.
-static func best_route(resource: String) -> String:
+static func best_route(resource: String, site: String = "") -> String:
 	var picked := str(chosen.get(resource, ""))
-	if picked != "" and picked in eligible_routes(resource):
+	if picked != "" and picked in eligible_routes(resource, site):
 		return picked
-	return GameState.default_gathering_route(resource)
+	return GameState.default_gathering_route(resource, site)
 
 
 ## Guarda a escolha do jogador para o material. Rota bloqueada ou de outro material é recusada.
 static func choose_route(resource: String, route_id: String) -> bool:
-	if not Database.progression.nature_resources.has(resource) or not route_id in eligible_routes(resource):
+	if not Database.progression.nature_resources.has(resource) or not route_id in eligible_routes(resource, Database.gathering_site(route_id)):
 		return false
 	chosen[resource] = route_id
 	return true
@@ -54,11 +56,11 @@ static func route_xp(route_id: String) -> int:
 
 ## Escolha explícita de duração: um botão por rota elegível (tempo), só quando há mais de uma.
 ## `changed` roda depois de guardar a escolha, para o chamador redesenhar.
-static func route_choice(resource: String, changed: Callable) -> Control:
-	var routes := eligible_routes(resource)
+static func route_choice(resource: String, changed: Callable, site: String = "") -> Control:
+	var routes := eligible_routes(resource, site)
 	if routes.size() < 2:
 		return null
-	var selected := best_route(resource)
+	var selected := best_route(resource, site)
 	var row := UiKit.hbox(CodexUi.FILTER_GAP)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for id: String in routes:
@@ -136,8 +138,8 @@ static func panel(site: String = "trees", resource: String = "", focus_route: St
 		section.name = "MaterialsSection"
 		box.add_child(section)
 		for item: String in data.resources:
-			var route_id := best_route(item)
-			var choice := route_choice(item, func() -> void: (box as SheetBuilder.LiveBox).refresh())
+			var route_id := best_route(item, site)
+			var choice := route_choice(item, func() -> void: (box as SheetBuilder.LiveBox).refresh(), site)
 			_material(box, site, item, route_id, choice)
 		var refine := WelcomeSheet._button("Refinar materiais", false, 220.0, "Refine_" + site, func() -> void:
 			Events.sheet_requested.emit("Refinar · " + str(data.name), refining_panel(site)))

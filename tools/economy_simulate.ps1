@@ -16,7 +16,7 @@ param(
   [string]$Profile = "reference",
   [string]$Seed = "1",
   [int]$Days = 30,
-  [ValidateSet("days", "campaign", "projects", "week")][string]$Until = "days",
+  [ValidateSet("days", "campaign", "projects", "week", "praca")][string]$Until = "days",
   [ValidateSet("normal", "worst")][string]$Rare = "normal",
   [ValidateSet("full", "compact", "off")][string]$Ledger = "compact",
   [ValidateSet("none", "session")][string]$Reload = "none",

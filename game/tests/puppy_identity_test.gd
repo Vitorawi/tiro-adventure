@@ -39,8 +39,9 @@ func _run() -> void:
 	var intro: Node = load("res://scenes/ui/intro/intro.gd").new()
 	root.add_child(intro)
 	await _frames()
-	var intro_pet: TextureRect = intro.get("_tiro")
-	assert(intro_pet.texture.resource_path == look.idle_front and intro_pet.material == null)
+	# Abertura por gestos: o Tiro da chegada é a caixinha ilustrada fixa (`ui/intro/box_*`), não mais o recorte da referência.
+	var intro_pet: Control = intro.get("_tiro")
+	assert(intro_pet != null and intro_pet.material == null)
 	intro_pet.modulate.a = 1.0
 	intro_pet.scale = Vector2.ONE
 	await _shot("intro")

@@ -267,8 +267,46 @@
         "world": "farm",
         "place": "orchard"
       }
+    },
+    "peixe_grande": {
+      "label": "Lagoa do Sítio · vara de molinete",
+      "go": {
+        "world": "farm",
+        "place": "fishing"
+      }
+    },
+    "leite": {
+      "label": "Curral do Sítio · vaca com trigo",
+      "go": {
+        "world": "farm",
+        "place": "cow_barn"
+      }
     }
   },
+  "pages": [
+    {
+      "id": "lagoa_funda",
+      "name": "Da lagoa funda",
+      "open_chapter": 15,
+      "hint": "Peixe grande e aveia viram um biscoito forte.",
+      "dishes": [
+        "bolinho_peixe",
+        "sopinha_peixe_grande",
+        "papinha_do_lago"
+      ]
+    },
+    {
+      "id": "curral",
+      "name": "Do curral",
+      "open_chapter": 16,
+      "hint": "Arroz, leite e maçã viram doce.",
+      "dishes": [
+        "arroz_doce",
+        "papinha_cremosa",
+        "mingau_aveia_leite"
+      ]
+    }
+  ],
   "caprichada": {
     "papinha:batata+ovo": "papinha_roca"
   },

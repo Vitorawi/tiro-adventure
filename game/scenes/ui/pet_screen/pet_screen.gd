@@ -70,6 +70,12 @@ var _sleep_age := 0.0
 var _minute := -1
 var _knots: Array[Control] = []
 var _photo_line: PhotoLine
+## Sobe o quarto e o Tiro (px) enquanto a faixa de comidas está aberta, para a cabeça ficar acima dela.
+var lift := 0.0:
+	set(value):
+		lift = maxf(0.0, value)
+		_layout_corner()
+var _lift_tween: Tween
 ## Apenas apresentação: testes/capturas podem forçar a hora, sem tocar no relógio do jogo.
 var preview_hour := -1
 
@@ -340,7 +346,7 @@ func _open_wish_card() -> void:
 
 func _place_bubble() -> void:
 	if _wish_bubble:
-		_wish_bubble.position = Vector2(size.x - BUBBLE_SIZE.x - 22.0, _corner.pet_feet().y + 20.0 - BUBBLE_ABOVE_FEET)
+		_wish_bubble.position = Vector2(size.x - BUBBLE_SIZE.x - 22.0, _corner.position.y + _corner.pet_feet().y + 20.0 - BUBBLE_ABOVE_FEET)
 	if _away_collect:
 		var area: Control = %DogArea
 		var bottom := area.global_position.y - global_position.y + area.size.y - 12.0
@@ -350,6 +356,7 @@ func _place_bubble() -> void:
 		_away_collect.position = Vector2((size.x - _away_collect.size.x) * 0.5, bottom - _away_collect.size.y)
 	if _meal_bubble:
 		_meal_bubble.size = _meal_bubble.get_combined_minimum_size()
+		_meal_bubble.modulate.a = 0.0 if lift > 0.5 else 1.0  # sob o HUD não adianta: espera a faixa de comidas fechar
 		var top := dog_rect()
 		top.position -= global_position
 		var bubble_y := top.position.y
@@ -375,8 +382,9 @@ func _place_bubble() -> void:
 
 func _layout_corner() -> void:
 	if not is_instance_valid(_manual): return
+	_corner.position = Vector2(0.0, -lift)
 	_manual.size = NOTEBOOK_SIZE
-	_manual.position = Vector2(size.x - NOTEBOOK_SIZE.x, _corner.pet_feet().y + 20.0 - NOTEBOOK_ABOVE_FEET)
+	_manual.position = Vector2(size.x - NOTEBOOK_SIZE.x, _corner.position.y + _corner.pet_feet().y + 20.0 - NOTEBOOK_ABOVE_FEET)
 	_album.size = NOTEBOOK_SIZE
 	_album.position = _manual.position + Vector2(0.0, NOTEBOOK_SIZE.y + ALBUM_GAP)
 	# Cenário e Tiro são irmãos: a ordenação diferida do VBox/CenterContainer
@@ -384,7 +392,7 @@ func _layout_corner() -> void:
 	_dog_sprite.custom_minimum_size = Vector2(336, 284) * PetBackdrop.ZOOM
 	_dog_sprite.size = _dog_sprite.custom_minimum_size
 	_dog_sprite.position = _corner.position + _corner.pet_feet() - _dog_sprite.size * Vector2(0.5, 0.81)
-	%Stars.position = _corner.scene_rect().position + Vector2(34, 58)
+	%Stars.position = _corner.position + _corner.scene_rect().position + Vector2(34, 58)
 	%Stars.size = Vector2(64, 64)
 	%DogArea.queue_redraw()
 	_place_bubble()
@@ -523,6 +531,7 @@ func _pulse_album_badge(_id: String) -> void:
 func _show_mood() -> void:
 	_mood_age = 0.0
 	if _care != null and (_care.get("_row") as Control).visible: return
+	if lift > 0.5: return  # com a faixa de comidas aberta o balão de humor espera
 	if _mood_tween and _mood_tween.is_valid(): _mood_tween.kill()
 	_mood_closing = false
 	_mood_bubble.show()
@@ -800,11 +809,11 @@ func _build_away_view() -> void:
 	_away_view.add_child(plaque)
 	_away_view.add_child(pill)
 	# Folga embaixo: sobe o conjunto para o quadro nao ficar sob o caderninho da direita.
-	var lift := Control.new()
-	lift.name = "AwayLift"
-	lift.custom_minimum_size.y = 150.0
-	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_away_view.add_child(lift)
+	var away_lift := Control.new()
+	away_lift.name = "AwayLift"
+	away_lift.custom_minimum_size.y = 150.0
+	away_lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_away_view.add_child(away_lift)
 	%DogArea.add_child(_away_view)
 
 
@@ -977,3 +986,16 @@ func _on_spot_loved(_zone: String, _first: bool) -> void:
 
 func _float_text(text: String, at: Vector2) -> void:
 	Motion.float_text(self, at - global_position - Vector2(30, 30), text, Palette.HONEY)
+
+
+## Sobe (ou desce) o quarto e o Tiro juntos até `amount` px; com Menos animação é na hora.
+func set_lift(amount: float) -> void:
+	if amount > 0.5 and _mood_bubble != null:
+		_mood_bubble.hide()
+	if _lift_tween != null:
+		_lift_tween.kill()
+	if Motion.reduced or not is_inside_tree() or absf(amount - lift) < 0.5:
+		lift = amount
+		return
+	_lift_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_lift_tween.tween_property(self, "lift", amount, Motion.CAMERA)

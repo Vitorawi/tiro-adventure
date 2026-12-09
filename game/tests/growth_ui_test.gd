@@ -83,7 +83,7 @@ func _run() -> void:
 			if row.type == "given": continue
 			check(panel.find_child("GrowthReq_" + str(row.id), true, false) != null, "requisito " + str(row.id))
 			var help: Dictionary = load("res://scripts/ui/task_help.gd").call("describe", "growth_req", str(row.id))
-			check(str(help.action) != "" and not help.target.is_empty(), "requisito tem ação e destino concretos")
+			check(str(help.action) != "" and not help.target.is_empty(), "requisito tem ação e destino concretos: %s/%s" % [phase.id, row.id])
 		check(primary(panel) <= 1, "no máximo um PrimaryButton")
 		var screen: Control = main.find_child("GrowthScreen", true, false)
 		check(screen != null and not bool(main.get_node("Sheet").call("is_open")), "Crescimento abre na moldura do fogão, não na folha")
@@ -147,15 +147,15 @@ func _run() -> void:
 			check(root.get_texture().get_image().save_png(folder.path_join("source_%d.png" % root.size.x)) == OK, "captura de onde conseguir")
 	# Os cuidados de momentos agora pedem a fase Aventureiro (a lista da semana usa pratos e brincadeiras).
 	state.call("dev_set_phase", "teething")
-	state.get("growth").phase_moments = {"body": 2, "brave": 0}
-	state.get("growth").done = {}  # o laço acima pode ter deixado o carinho marcado como feito
+	state.get("growth").phase_moments = {"body": 2, "smart": 0}
+	state.get("growth").done = {}  # o laço acima pode ter deixado o cuidado marcado como feito
 	var helper: Script = load("res://scripts/ui/task_help.gd")
-	helper.call("open", "growth_req", "pillars")
+	helper.call("open", "growth_req", "care_smart")
 	await frames()
 	var care_sheet := main.find_child("Sheet", true, false)
-	check(text(care_sheet, "0/4 momentos"), "carinho mostra momentos de Coragem")
-	check(text(care_sheet, "Faça carinho"), "explica a ação que ainda falta")
-	check(care_sheet.find_child("GrowthCare_body", true, false) == null and care_sheet.find_child("GrowthCare_brave", true, false) != null, "Corpo pertence às refeições e não é cobrado nos cuidados")
+	check(text(care_sheet, "0/3 momentos"), "brincar mostra momentos de Esperteza")
+	check(text(care_sheet, "Brinque"), "explica a ação que ainda falta")
+	check(care_sheet.find_child("GrowthCare_body", true, false) == null and care_sheet.find_child("GrowthCare_smart", true, false) != null, "Corpo pertence às refeições e não é cobrado nos cuidados")
 	check(primary(care_sheet) == 1, "uma ação principal nos cuidados")
 	if "--screenshots" in OS.get_cmdline_user_args():
 		var shots := ProjectSettings.globalize_path("res://").path_join("../build/screenshots/first_growth").simplify_path()
@@ -165,7 +165,7 @@ func _run() -> void:
 	# Filhotinho → Dentinhos com 12 de 13 passos feitos e 2 pratos de 8: a ação recomendada é cozinhar.
 	state.call("dev_set_phase", "puppy")
 	state.get("growth").phase_moments = {}
-	state.get("growth").done = {"teething": {"key": true, "days": true, "star_dish": true, "invented": true, "key_egg": true, "key_fruit": true, "key_fish": true, "play": true, "name": true, "rope": true, "tricks": true, "sit_good": true}}
+	state.get("growth").done = {"teething": {"key": true, "days": true, "star_dish": true, "invented": true, "key_egg": true, "key_fruit": true, "key_fish": true, "play": true, "catch": true, "run": true, "tricks": true, "sit_good": true}}
 	state.get("growth").phase_dishes = {"papinha:cenoura": {"type": "papinha", "ingredients": ["cenoura"], "meal": true}, "petisco:cenoura": {"type": "petisco", "ingredients": ["cenoura"], "meal": false}}
 	state.call("_changed")
 	ui.call("open")

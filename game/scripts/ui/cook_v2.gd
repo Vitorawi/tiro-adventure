@@ -459,6 +459,11 @@ static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dict
 
 ## Bolinha de tipo de prato (48 px + nome embaixo): a mesma peça nas duas abas. `bowl` = tigela do livro de receitas (ou `item_id`
 ## = ícone pixel quando o tipo não tem tigela). Trancada = bolinha apagada com cadeado. Escolhida/não só troca a peça do fundo.
+## O nome da bolinha tem mais de uma palavra e não cabe em uma linha (vai para duas).
+static func tab_label_wraps(label: String, label_width: float, name_px: int = 11) -> bool:
+	return label.contains(" ") and CookPanel.text_width(label, name_px) > label_width - 10.0
+
+
 static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id: String, locked: bool, on: bool, label_width: float, name_px: int = 11) -> Control:
 	var card := Control.new()
 	card.name = node_name
@@ -474,7 +479,12 @@ static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id:
 	if locked:
 		var lock := file_texture(HomeUi.DIR + "farm_lock.png")
 		picture(card, lock, center + Vector2(0, 2), Vector2(20, 20.0 * lock.get_height() / lock.get_width()), "LockIcon")
-	txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 16), name_px, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 9 if name_px <= 11 else name_px, 1, Color(0, 0, 0, 0), 0, "Name")
+	if tab_label_wraps(label, label_width, name_px):
+		# Nome com espaço que não cabe numa linha ("Para vender"): duas linhas de 12 px, sem encolher nem cortar.
+		card.size.y = Geo.DISC + 30.0
+		txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 28), 12, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 2, Color(0, 0, 0, 0), 0, "Name")
+	else:
+		txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 16), name_px, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 9 if name_px <= 11 else name_px, 1, Color(0, 0, 0, 0), 0, "Name")
 	card.set_meta("selected", on)
 	card.set_meta("locked", locked)
 	return card
@@ -495,14 +505,17 @@ static func set_tab_art(card: Control, on: bool) -> void:
 
 ## Geometria da tela para o `host` (a tela inteira): placa logo abaixo da linha 1 do HUD e miolo creme terminando `TAB_LIFT`
 ## acima da tábua de abas (`TabBarArt`).
-static func shell_geo(host: Control, banner: bool = false) -> Geo:
+## `reference`: tamanho a usar no lugar do `host.size` (telas que crescem com o conteúdo passam o tamanho do PAI,
+## senão a margem calculada a partir do próprio tamanho realimenta o crescimento em tela baixa e larga).
+static func shell_geo(host: Control, banner: bool = false, reference: Vector2 = Vector2.ZERO) -> Geo:
+	var host_size := reference if reference != Vector2.ZERO else host.size
 	var origin := host.get_global_rect().position
 	var tab_art := host.get_tree().root.find_child("TabBarArt", true, false) as Control
-	var art_top := (tab_art.get_global_rect().position.y - origin.y) if tab_art != null else host.size.y - 104.0
+	var art_top := (tab_art.get_global_rect().position.y - origin.y) if tab_art != null else host_size.y - 104.0
 	var plaque_top := Hud.ROW2_TOP - 3.0 - origin.y
 	if banner:
-		plaque_top = banner_height(host.size.y) - BANNER_OVERLAP - origin.y
-	return geo(host.size.x, plaque_top, art_top - TAB_LIFT)
+		plaque_top = banner_height(host_size.y) - BANNER_OVERLAP - origin.y
+	return geo(host_size.x, plaque_top, art_top - TAB_LIFT)
 
 
 ## Altura do banner de cena (de y = 0, atrás do HUD, até a junção com a moldura): a linha 1 do HUD mais o trecho de cena visível

@@ -89,6 +89,9 @@ func _walks() -> void:
 	check(state.call("_walk_legendary", 1) == "", "lendário bloqueado antes do marco")
 	progress.claimed_quests["nina_meet"] = true
 	progress.claimed_quests["main_2_order"] = true
+	progress.claimed_quests["park_leash"] = true
+	progress.claimed_quests["park_first_walk"] = true
+	progress.stats["leash_walk:to_park"] = 1
 	progress.owned["petshop"] = true
 	progress.count("walk", 20)
 	var walk: Dictionary = db.get("walks").walks.park_loop

@@ -58,7 +58,9 @@
     "sprite": "res://assets/sprites/areas/farm/crop_wheat.png",
     "skill_xp": 18,
     "requirements": {
-      "chapter": 13,
+      "quests": [
+        "farm_first_cow"
+      ],
       "owned": [
         "farm"
       ]

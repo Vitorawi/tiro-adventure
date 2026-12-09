@@ -228,7 +228,7 @@
         }
       },
       "unlocks_text": [
-        "Vila e treino com a Nina"
+        "Coleira e passeios na Praça"
       ]
     },
     {
@@ -244,12 +244,52 @@
       "teaser": "Há um mundo inteiro para farejar.",
       "requirements": [
         {
-          "id": "pillars",
-          "explain": "Carinho quando ele pede e novidades valem momentos de Coragem. Junte {need}.",
-          "type": "moments",
-          "pillar": "brave",
+          "id": "leash",
+          "explain": "A Laís trouxe a primeira coleira. Quando você a tiver, toque em Dar.",
+          "type": "deliver",
+          "item": "first_leash",
+          "qty": 1
+        },
+        {
+          "id": "courage",
+          "explain": "Passeie junto, conheça caminhos e amigos: cada degrau da coragem vale pontos. Chegue a {need}.",
+          "type": "courage",
+          "level": "adventurer",
+          "qty": 70,
+          "label": "Coragem"
+        },
+        {
+          "id": "leash_walks",
+          "explain": "Passe a guia para a Laís e passeie junto {need} vezes. Pelo painel Passeios, no portão da Praça.",
+          "type": "stat",
+          "counter": "leash_walk",
+          "qty": 8,
+          "label": "Passear junto"
+        },
+        {
+          "id": "routes",
+          "explain": "Passeie por {need} caminhos diferentes. Cada caminho novo conta uma vez.",
+          "type": "stat",
+          "counter": "routes",
           "qty": 4,
-          "label": "Carinho e novidades"
+          "label": "Caminhos diferentes"
+        },
+        {
+          "id": "friends",
+          "explain": "Dê petiscos aos amigos da Praça até {need} deles ganharem um coração.",
+          "type": "friends",
+          "hearts": 1,
+          "qty": 3,
+          "label": "Amigos"
+        },
+        {
+          "id": "tricks",
+          "explain": "Ensine {need} truques ao todo: os da Aula do Tiro, o Fala e o Rola da Nina.",
+          "type": "stat",
+          "counter": "trick_learned",
+          "qty": 5,
+          "label": "Fala e Rola",
+          "total": true
         },
         {
           "id": "care_smart",
@@ -268,12 +308,28 @@
           "body_level": 4
         },
         {
+          "id": "milk_meal",
+          "explain": "Dê ao Tiro uma refeição com leite: mingau de aveia com leite e banana, por exemplo.",
+          "type": "dish_key",
+          "group": "milk",
+          "qty": 1,
+          "label": "Prato com leite"
+        },
+        {
           "id": "fish_meal",
           "explain": "Cozinhe ensopado de peixe no fogão e dê {need} ao Tiro.",
           "type": "feed",
           "item": "fish_stew",
-          "qty": 2,
+          "qty": 1,
           "label": "Ensopado de peixe"
+        },
+        {
+          "id": "days",
+          "explain": "Dia + noite = 1 patinha. Junte {need} nesta fase.",
+          "type": "stat",
+          "counter": "well_fed_day",
+          "qty": 5,
+          "label": "Patinhas"
         },
         {
           "id": "key",
@@ -281,21 +337,14 @@
           "type": "deliver",
           "item": "stick_chew",
           "qty": 1
-        },
-        {
-          "id": "walks",
-          "explain": "Leve o Tiro para passear {need} vezes, pelo portão da Praça.",
-          "type": "stat",
-          "counter": "walk",
-          "qty": 3
         }
       ],
-      "chapter": 14,
+      "chapter": 17,
       "rewards": {
         "coins": 100
       },
       "unlocks_text": [
-        "Novos passeios · Rola · Pula"
+        "Prado e Caverna pela coragem · Passeio em dupla"
       ]
     },
     {
@@ -359,7 +408,7 @@
           "qty": 1
         }
       ],
-      "chapter": 17,
+      "chapter": 22,
       "rewards": {
         "coins": 150
       },
@@ -425,7 +474,7 @@
           "collection": "topknot_bow"
         }
       ],
-      "chapter": 20,
+      "chapter": 25,
       "rewards": {
         "coins": 250
       },
@@ -681,6 +730,14 @@
       "go": {
         "world": "farm",
         "place": "orchard"
+      }
+    },
+    "milk": {
+      "name": "leite",
+      "ingredient": "leite",
+      "go": {
+        "world": "farm",
+        "place": "cow_barn"
       }
     },
     "fish": {
@@ -1281,6 +1338,14 @@
       "pet": {
         "label": "Carinho quando ele pede",
         "go": "screen:pet",
+        "pillar": "brave",
+        "qty": 1,
+        "capped": true,
+        "first": false
+      },
+      "leash_sniff": {
+        "label": "Farejar no passeio junto",
+        "go": "place:park:walk",
         "pillar": "brave",
         "qty": 1,
         "capped": true,

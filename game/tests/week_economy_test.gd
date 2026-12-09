@@ -158,6 +158,9 @@ func _cart_schedule() -> void:
 	# Cada linha de cada modelo é válida.
 	for id: String in catalog:
 		var def: Dictionary = catalog[id]
+		if def.has("items"):
+			check(int(def.coins) > 0 and not (def.items as Dictionary).is_empty(), id + ": moedas e itens")
+			continue
 		check(int(def.coins) > 0 and not (def.dishes as Array).is_empty(), id + ": moedas e pratos")
 		for line: Dictionary in def.dishes:
 			check(int(line.count) > 0, id + ": quantidade")
@@ -294,6 +297,9 @@ func _prices() -> void:
 	var specials := 0
 	for id: String in catalog:
 		var def: Dictionary = catalog[id]
+		if def.has("items"):
+			check(int(def.coins) % 5 == 0 and int(def.coins) > 0, id + ": pedido de madeira com moedas em múltiplo de 5")
+			continue  # pedido de itens (etapa 06 da Praça e mata): sem pratos, sem banca de comparação
 		var day := int(def.requirements.story_day)
 		var total := 0
 		for line: Dictionary in def.dishes:
@@ -427,7 +433,7 @@ func _bloblo_line() -> void:
 			"bloblo_special":
 				for order: String in state.call("cart_order_ids"):
 					var def: Dictionary = db.get("progression").cart_catalog[order]
-					if not bool(def.special):
+					if not bool(def.special) or def.has("items"):
 						continue
 					for line: Dictionary in def.dishes:
 						for combo: Dictionary in rules.call("combinations", 11):

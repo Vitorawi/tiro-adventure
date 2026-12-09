@@ -75,6 +75,11 @@ func _satisfy(id: String) -> void:
 				state.get("inventory").add(str(goal.key), int(goal.get("target", 1)))
 			"owned":
 				_p().owned[str(goal.key)] = true
+			"courage":
+				# Praça e mata: objetivo de Coragem (pontos do Tiro), dado direto pelo DEV.
+				var missing := int(goal.get("target", 0)) - int(state.call("courage"))
+				if missing > 0:
+					state.call("dev_add_courage", missing)
 	state.call("_changed")
 
 
@@ -125,7 +130,7 @@ func _pairs() -> void:
 		var order := int(quests[str(quests[id].shared_with)].order)
 		check(order > int(last.get(line, -1)), id + ": ordem da canônica cresce na linha " + line)
 		last[line] = order
-	check(pairs.size() == 11, "onze pares shared_with após a semana (com a vovó do Ato 2); hoje: %s" % str(pairs))
+	check(pairs.size() == 19, "dezenove pares shared_with (11 anteriores + 8 da Praça e mata: Nina, Guia, vara, mirante); hoje: %s" % str(pairs))
 	for required: String in ["explorer_6_eggs→main_9_eggs", "young_9_milk→main_9_flour", "main_5_pickaxe→guide_open_cave", "stone_path→guide_stone", "main_6_commerce→merchant_variety", "market_day→merchant_regular", "own_business→merchant_stall"]:
 		check(pairs.has(required), "par " + required)
 	report.append("Pares shared_with (%d): %s" % [pairs.size(), ", ".join(pairs)])
@@ -226,14 +231,18 @@ func _stone_routes() -> void:
 	for route: String in ["pebbles", "quarry", "deep_quarry"]:
 		_fresh()
 		_claim_before("stone_path")
+		_p().stats["leash_walk:forest_trail"] = 1  # a Natureza abre pela trilha (Passear junto)
 		state.call("dev_grant_upgrade", "cave_open")
 		if route == "deep_quarry": state.call("dev_grant_upgrade", "cave_level_2")
 		check(state.call("quest_error", "guide_stone") != "", "pedra começa pendente: " + route)
-		check(state.call("start_gathering", "rocks", 0, route, "stone") == "", "inicia busca real: " + route)
+		var site := "trees" if route == "pebbles" else "rocks"  # pedrinhas moram no Bosque (etapa 05 do plano Praça e mata)
+		var started: String = state.call("start_gathering", site, 0, route, "stone")
+		check(started == "", "inicia busca real: " + route + " (" + started + ")")
 		check(state.call("quest_error", "guide_stone") != "", "mandar buscar ainda não conclui: " + route)
 		state.call("dev_finish_timers")
 		check(state.call("quest_error", "guide_stone") != "", "timer pronto sem recolher não conclui: " + route)
-		check(state.call("collect_gathering", "rocks", 0) == "", "recolhe busca real: " + route)
+		var got: String = state.call("collect_gathering", site, 0)
+		check(got == "", "recolhe busca real: " + route + " (" + got + ")")
 		check(state.call("quest_error", "guide_stone") == "", "coleta conclui missão: " + route)
 		# Mesmo que a pedra já tenha sido usada e exista a base fresh antiga, não pede repetir.
 		state.get("inventory").call("from_dict", {})
@@ -257,10 +266,10 @@ func _atelier_goal() -> void:
 	_p().claimed_quests["main_8_building"] = true
 	var id := "atelier_open"
 	_p().stats["produce:plank"] = 6
-	for previous in range(1, 17):
+	for previous in range(1, 22):
 		for q: String in _p().main_quests(previous):
 			_p().claimed_quests[q] = true
-	for q: String in _p().main_quests(17):
+	for q: String in _p().main_quests(22):
 		if q != id:
 			_p().claimed_quests[q] = true
 	for alias: String in _quests():
@@ -273,10 +282,10 @@ func _atelier_goal() -> void:
 	check(state.call("quest_error", id) != "", "ateliê: falta o conjunto")
 	_p().stats["produce:accessory_set"] = 1
 	var before: int = state.get("coins")
-	var chapter_coins: int = int(db.get("progression").chapters[16].rewards.coins)
+	var chapter_coins: int = int(db.get("progression").chapters[21].rewards.coins)
 	check(state.call("claim_quest", id) == "" and int(state.get("coins")) == before + 40 + chapter_coins, "ateliê: 40 moedas + prêmio do capítulo")
 	# Etapa 22: depois do ateliê a história segue para o capítulo 14 (banco da Praça).
-	check(_p().current_main_quest() == "community_10_meet", "ateliê: o capítulo 13 termina e abre o 14")
+	check(_p().current_main_quest() == "community_10_meet", "ateliê: o capítulo 22 termina e abre o 23")
 
 
 func _repetition_report() -> void:

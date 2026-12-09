@@ -30,6 +30,8 @@ func _run() -> void:
 		var quest: Dictionary = db.get("quests")[id]
 		if quest.get("line", "") == "guide" and int(quest.order) < 50:
 			p.claimed_quests[id] = true
+	check(not state.call("quest_unlocked", "guide_treasure"), "o mapa espera o capítulo 18 (Praça e mata)")
+	state.call("dev_content_day", 18)
 	check(state.call("quest_unlocked", "guide_treasure"), "missão abre depois de guide_fibers")
 	for n in range(1, 5):
 		check(state.call("quest_error", "guide_treasure") != "", "faltam pedaços (%d)" % (n - 1))

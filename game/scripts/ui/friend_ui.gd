@@ -36,7 +36,8 @@ static func _progress_text(id: String) -> String:
 ## Petisco direto no mundo, no mesmo modo de seleção das estações (bandeja de madeira).
 static func tray(room: RoomView, id: String, anchor: Vector2) -> ActionTray:
 	var def := GameState.friend_def(id)
-	var item := str(def.likes)
+	var item := GameState.friend_like_item(id)
+	GameState.greet_friend(id)  # abrir a bandeja é o encontro: só avisa na 1ª vez, o resto é contador silencioso
 	var header := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		var row := UiKit.hbox(10)
 		var face := UiKit.icon(load(str(def.portrait)), 48)
@@ -47,23 +48,66 @@ static func tray(room: RoomView, id: String, anchor: Vector2) -> ActionTray:
 		var progress := StationWood.text(_progress_text(id), 14)
 		progress.name = "FriendProgress"
 		text.add_child(progress)
+		text.add_child(_likes_line(id))
 		row.add_child(text)
 		box.add_child(row))
 	var entries: Array[Dictionary] = [{
 		"id": item, "icon": Database.item_icon(item),
-		"caption_fn": func() -> String: return "%d/1" % GameState.inventory.count(item),
+		"caption_fn": func() -> String: return "%d/1" % GameState.friend_like_count(id),
 	}]
 	return ActionTray.open(room, anchor - Vector2(0, 28), entries, {
 		"mode": "pick", "title": str(def.name), "header": header,
 		"selected": item, "below": anchor + Vector2(0, 10),
-		"detail": func(_item: String) -> Control: return _treat_detail(id),
+		"detail": func(_item: String) -> Control: return _treat_detail(id, room),
 	})
 
 
-static func _treat_detail(id: String) -> Control:
+## O petisco preferido do amigo: ícone + nome numa linha só.
+static func _likes_line(id: String) -> Control:
+	var item := GameState.friend_like_item(id)
+	var row := UiKit.hbox(4)
+	row.name = "FriendLikes_" + id
+	var icon := UiKit.icon(Database.item_icon(item), 20)
+	if GameState.friend_like_key(id) != "":
+		# Prato com leite: o ícone do tipo de prato e, por cima, a gota de leite (provisório até a arte final).
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(26, 22)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(icon)
+		var drop := UiKit.icon(Database.item_icon("milk"), 12)
+		drop.name = "MilkDrop"
+		drop.position = Vector2(14, 10)
+		holder.add_child(drop)
+		row.add_child(holder)
+	else:
+		row.add_child(icon)
+	row.add_child(StationWood.text(Database.item_name(item), 13, Color(Palette.WOOD_INK, 0.85)))
+	return row
+
+
+## O passo da história "Brincar junto" está na vez?
+static func duo_story_active() -> bool:
+	return GameState.progress.current_main_quest() == "park_duo"
+
+
+## Botão "Brincar" (Bolinha a dois): verde quando é o passo da história, senão amarelo; bloqueado explica o motivo.
+static func _duo_button(id: String, room: RoomView) -> Control:
+	var play := func() -> void:
+		var error := GameState.play_duo_error(id)
+		if error != "":
+			Events.toast_requested.emit(error)
+			return
+		if room != null:
+			room.close_tray()
+		YardPlay.start("ball", id)
+	var button: Button = ProjectUi.green("Brincar", play) if duo_story_active() else WelcomeSheet._button("Brincar", false, 150.0, "PlayDuo_" + id, play)
+	button.name = "PlayDuo_" + id
+	return ProjectUi.action_or_note(button, GameState.play_duo_error(id))
+
+
+static func _treat_detail(id: String, room: RoomView = null) -> Control:
 	var box := UiKit.vbox(6)
-	var def := GameState.friend_def(id)
-	var item := str(def.likes)
+	var item := GameState.friend_like_item(id)
 	var name_label := StationWood.text(Database.item_name(item), 17)
 	box.add_child(name_label)
 	var hint := StationWood.text("Um petisco a cada %d horas" % int(Database.friends.settings.window_hours), 13, Color(Palette.WOOD_INK, 0.8))
@@ -71,12 +115,14 @@ static func _treat_detail(id: String) -> Control:
 	# O rodapé da bandeja leva o nó "Actions" (o único botão verde ou o motivo do bloqueio).
 	var actions := UiKit.vbox(6)
 	actions.name = "Actions"
-	var give := ProjectUi.green("Dar petisco", func() -> void:
+	var give_it := func() -> void:
 		var error := GameState.give_friend(id)
 		if error != "":
-			Events.toast_requested.emit(error))
+			Events.toast_requested.emit(error)
+	var give: Button = WelcomeSheet._button("Dar petisco", false, 150.0, "GiveTreat", give_it) if duo_story_active() else ProjectUi.green("Dar petisco", give_it)
 	give.name = "GiveTreat"
 	actions.add_child(ProjectUi.action_or_note(give, GameState.give_friend_error(id), TaskHelp.open.bind("item", item), Database.item_icon(item) if GameState.inventory.count(item) == 0 else null))
+	actions.add_child(_duo_button(id, room))
 	box.add_child(actions)
 	return box
 
@@ -129,8 +175,8 @@ static func _card(box: VBoxContainer, id: String, album: bool = false) -> void:
 		inner.add_child(ProjectUi.reward_chips(def.heart_rewards[hearts]))
 	if hearts >= 2 and def.has("walk_bonus"):
 		inner.add_child(StepCardUi.wood("Pipoca vai junto · +1 achado", 14, Color(Palette.WOOD_INK, 0.9)))
-	var item := str(def.likes)
-	var have := GameState.inventory.count(item)
+	var item := GameState.friend_like_item(id)
+	var have := GameState.friend_like_count(id)
 	inner.add_child(StepCardUi.wood_chip(Database.item_icon(item), "%s %d/1" % [Database.item_name(item), have], "have" if have >= 1 else "missing", TaskHelp.open.bind("item", item)))
 	var reason := GameState.give_friend_error(id)
 	if reason == "" and (not album or id in GameState.friends_present()):

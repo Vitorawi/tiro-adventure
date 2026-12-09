@@ -99,9 +99,7 @@
       "queue_label": "Fazendo ovos",
       "recipe_label": "Alimentação",
       "instruction": "Dê milho às galinhas. Espere e pegue os ovos.",
-      "requirements": {
-        "chapter": 13
-      }
+      "requirements": {"story_day": 4}
     },
     "cow_barn": {
       "name": "Curral",
@@ -117,17 +115,13 @@
       "queue_label": "Fazendo leite",
       "recipe_label": "Alimentação",
       "instruction": "Dê trigo às vacas. Espere e pegue o leite.",
-      "requirements": {
-        "chapter": 13
-      }
+      "requirements": {"quests": ["cart_crate"]}
     },
     "mill": {
       "name": "Moinho",
       "slots": 2,
       "instruction": "Transforme trigo em farinha.",
-      "requirements": {
-        "chapter": 13
-      },
+      "requirements": {"chapter": 18},
       "slot_upgrades": {
         "mill_queue": 1
       }
@@ -136,9 +130,7 @@
       "name": "Queijaria",
       "slots": 2,
       "instruction": "Transforme leite em queijo.",
-      "requirements": {
-        "chapter": 13
-      },
+      "requirements": {"chapter": 18},
       "slot_upgrades": {
         "dairy_queue": 1
       }

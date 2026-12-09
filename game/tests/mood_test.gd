@@ -75,6 +75,9 @@ func _run() -> void:
 	# Uma tabela de uma unidade permite contar os sorteios, sem raro/primeira volta/garantia.
 	fresh()
 	state.progress.claimed_quests.main_2_order = true
+	state.progress.claimed_quests["park_leash"] = true
+	state.progress.claimed_quests["park_first_walk"] = true
+	state.progress.stats["leash_walk:to_park"] = 1
 	state.progress.claimed_quests.nina_walk = true
 	state.progress.claimed_quests.nina_meet = true
 	var route: Dictionary = db.walks.walks.park_loop
@@ -92,6 +95,9 @@ func _run() -> void:
 	check(state.walk_loot().items.stick == 3, "volta preserva bônus sem estar animado")
 	fresh(false)
 	state.progress.claimed_quests.main_2_order = true
+	state.progress.claimed_quests["park_leash"] = true
+	state.progress.claimed_quests["park_first_walk"] = true
+	state.progress.stats["leash_walk:to_park"] = 1
 	state.progress.claimed_quests.nina_walk = true
 	state.progress.claimed_quests.nina_meet = true
 	check(state.start_walk("park_loop") == "", "começa sem animado")

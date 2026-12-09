@@ -14,6 +14,9 @@ const RES_GAP := 6.0                  # vão entre os blocos da janela (a lista 
 const CELL_W := 58.0
 const CELL_H := 70.0
 const CELL_GAP := 4.0
+const PAWS_H := 40.0
+const GAIN_H := 22.0
+const PAW_PX := 34.0
 
 
 static func show_for(host_node: Node, result: Dictionary, on_close: Callable, animate: bool = true) -> WalkResultSheet:
@@ -99,6 +102,20 @@ func _build(host_node: Node, options: Dictionary) -> void:
 		var text := "%+d" % amount
 		chips.append(FrameCard.pill(text, Database.need_icon(need_id), "ok" if amount > 0 else "missing", "Gain_" + need_id))
 		widths.append(pill_width(text, true))
+	# Passear junto: selo de caminho novo e quem ele cumprimentou entram junto das pílulas de ganho.
+	var leash: Dictionary = result.get("leash", {})
+	if not leash.is_empty():
+		if bool(leash.get("first_route", false)):
+			chips.append(FrameCard.pill("Caminho novo!", UiKit.ui_icon("find_paw"), "gold", "FirstRoute"))
+			widths.append(pill_width("Caminho novo!", true))
+		for friend_id: String in leash.get("greeted", []):
+			# Na 1ª vez é o encontro ("Conheceu a Pipoca!"); depois, só o cumprimento.
+			var first := GameState.progress.stat("friend_greet:" + friend_id) <= 1
+			var met := ("Conheceu %s %s!" % [str(GameState.friend_def(friend_id).get("article", "a")), _friend_name(friend_id)]) if first else "Cumprimentou " + _friend_name(friend_id)
+			chips.append(FrameCard.pill(met, _friend_face(friend_id), "ok", "FriendMet_" + friend_id))
+			widths.append(pill_width(met, true))
+	var leash_h := (PAWS_H + 4.0 + GAIN_H + CourageUi.height() + RES_GAP) if not leash.is_empty() else 0.0
+	var enter_world := _enter_world(leash)
 	var chip_rows := 0
 	var used := 0.0
 	for width in widths:
@@ -117,11 +134,11 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	var min_panel := HEAD_H + ROW_SEP + CELL_H + 20.0
 	for attempt in 2:
 		post_size = (texture.get_size() * factor if texture != null else Vector2(128, 80) * factor) + Vector2(POST_PAD.x + POST_PAD.z, POST_PAD.y + POST_PAD.w)
-		var base := post_size.y + RES_GAP + name_h + ACTION_H + (RES_GAP + chips_h if not chips.is_empty() else 0.0) + (RES_GAP + leftover_h if leftover_h > 0.0 else 0.0)
+		var base := post_size.y + RES_GAP + name_h + leash_h + ACTION_H + (RES_GAP + chips_h if not chips.is_empty() else 0.0) + (RES_GAP + leftover_h if leftover_h > 0.0 else 0.0)
 		if factor <= 1.0 or count == 0 or base + RES_GAP + min_panel <= avail:
 			break
 		factor = 1.0  # postal em escala inteira: se o dobro não cabe com o painel de achados, usa o tamanho original
-	var fixed := post_size.y + RES_GAP + name_h + RES_GAP + ACTION_H
+	var fixed := post_size.y + RES_GAP + name_h + leash_h + RES_GAP + ACTION_H
 	if not chips.is_empty():
 		fixed += RES_GAP + chips_h
 	if leftover_h > 0.0:
@@ -171,6 +188,11 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	body.add_child(names)
 	SellUi.place(names, 0.0, 0.0, 1.0, 0.0, 0.0, y, 0.0, y + name_h)
 	y += name_h + RES_GAP
+	if not leash.is_empty():
+		var block := _leash_block(leash, cw)
+		body.add_child(block)
+		SellUi.place(block, 0.0, 0.0, 1.0, 0.0, 0.0, y, 0.0, y + leash_h - RES_GAP)
+		y += leash_h
 	if count > 0:
 		var panel := _finds_panel(items, fresh, cw, panel_h, list_h, cols, scrolls)
 		body.add_child(panel)
@@ -209,11 +231,102 @@ func _build(host_node: Node, options: Dictionary) -> void:
 		body.add_child(box)
 		SellUi.place(box, 0.0, 0.0, 1.0, 0.0, 0.0, y, 0.0, y + leftover_h)
 		y += leftover_h + RES_GAP
-	var closing := FrameCard.button("Oba!", "green", 168.0, "CloseResult", close)
-	body.add_child(closing)
-	SellUi.place(closing, 0.5, -84.0, 0.5, 84.0, 0.0, y, 0.0, y + ACTION_H)
+	if enter_world != "":
+		# O passeio terminou em outro mundo: o verde leva até lá (com as nuvens) e o amarelo só fecha.
+		var enter := FrameCard.button(_enter_caption(enter_world), "green", 172.0, "EnterWorld", func() -> void:
+			close()
+			Events.world_requested.emit(enter_world, ""))
+		var later := FrameCard.button("Depois", "yellow", 100.0, "CloseResult", close)
+		var row_w := enter.custom_minimum_size.x + 8.0 + later.custom_minimum_size.x
+		body.add_child(enter)
+		body.add_child(later)
+		SellUi.place(enter, 0.5, -row_w / 2.0, 0.5, -row_w / 2.0 + enter.custom_minimum_size.x, 0.0, y, 0.0, y + ACTION_H)
+		SellUi.place(later, 0.5, row_w / 2.0 - later.custom_minimum_size.x, 0.5, row_w / 2.0, 0.0, y, 0.0, y + ACTION_H)
+	else:
+		var closing := FrameCard.button("Oba!", "green", 168.0, "CloseResult", close)
+		body.add_child(closing)
+		SellUi.place(closing, 0.5, -84.0, 0.5, 84.0, 0.0, y, 0.0, y + ACTION_H)
 	resized.connect(layout)
 	layout.call_deferred()
+
+
+## Mundo onde o passeio terminou, se for outro que o atual ("" = fica onde está).
+func _enter_world(leash: Dictionary) -> String:
+	var target := str(leash.get("end_world", ""))
+	if target == "":
+		return ""
+	var screen := (Engine.get_main_loop() as SceneTree).root.find_child("WorldsScreen", true, false)
+	if screen != null and screen.get("current_world") != null and str(screen.get("current_world")) == target and screen.is_visible_in_tree():
+		return ""
+	return target
+
+
+func _enter_caption(world_id: String) -> String:
+	return {"nature": "Entrar na mata", "park": "Conhecer a Praça"}.get(world_id, "Ir até lá")
+
+
+static func _friend_name(id: String) -> String:
+	return str(Database.friends.get("friends", {}).get(id, {}).get("name", id.capitalize()))
+
+
+## Rostinho do amigo (retrato pixel de 64) para a pílula; null se não houver arquivo.
+static func _friend_face(id: String) -> Texture2D:
+	var path := "res://assets/sprites/characters/dog_%s/portrait.png" % id
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Bloco do Passear junto: patinhas (entram uma a uma), "+N de coragem" e a régua que anima do valor de antes.
+func _leash_block(leash: Dictionary, cw: float) -> Control:
+	var block := Control.new()
+	block.name = "LeashResult"
+	block.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paws := int(leash.get("paws", 1))
+	var row := UiKit.hbox(6)
+	row.name = "LeashPaws"
+	row.set_meta("paws", paws)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	block.add_child(row)
+	SellUi.place(row, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, PAWS_H)
+	for i in 3:
+		var paw := UiKit.icon(CourageUi.paw_texture(i < paws), int(PAW_PX))
+		paw.name = "Paw_%d" % i
+		paw.set_meta("earned", i < paws)
+		paw.modulate = Color.WHITE if i < paws else Color(1, 1, 1, 0.7)
+		paw.custom_minimum_size = Vector2(PAW_PX, PAW_PX)
+		row.add_child(paw)
+		if i < paws and not Motion.reduced and _animate:
+			paw.scale = Vector2.ZERO
+			paw.pivot_offset = Vector2(PAW_PX, PAW_PX) * 0.5
+			var tween := paw.create_tween()
+			tween.tween_interval(0.35 + 0.28 * i)
+			tween.tween_property(paw, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var gained := int(leash.get("courage", 0))
+	var level_up := int(leash.get("level_up", 0))
+	var text := ""
+	var node_name := "CourageGain"
+	if level_up > 0:
+		text = "Agora ele é %s!" % GameState.courage_name(level_up)
+	elif gained > 0:
+		text = "+%d de coragem" % gained
+	else:
+		node_name = "CourageUsed"
+		text = "Coragem já contou %s" % _period_word()
+	var label := StepCardUi.wood(text, 17 if gained > 0 or level_up > 0 else 14, Palette.GO_INK if gained > 0 or level_up > 0 else Palette.WOOD_INK)
+	label.name = node_name
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	block.add_child(label)
+	SellUi.place(label, 0.0, 0.0, 1.0, 0.0, 0.0, PAWS_H + 4.0, 0.0, PAWS_H + 4.0 + GAIN_H)
+	var bar := CourageUi.bar(cw - 24.0, int(leash.get("courage_before", -1)))
+	bar.position = Vector2(12.0, PAWS_H + 4.0 + GAIN_H)
+	block.add_child(bar)
+	return block
+
+
+func _period_word() -> String:
+	var period := GameState.leash_period_id()
+	return {"dawn": "nesta madrugada", "morning": "nesta manhã", "afternoon": "nesta tarde", "night": "nesta noite"}.get(period, "neste período")
 
 
 ## Cartão "Achados": uma bolinha creme por item, com "×N" embaixo e o selo "Novo!" na primeira vez.

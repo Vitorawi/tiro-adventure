@@ -89,29 +89,32 @@ func _run() -> void:
 			await fixture(count)
 			var menu := pet.find_child("FoodMenu", true, false) as Control
 			var scroll := menu.find_child("FoodScroll", true, false) as ScrollContainer
-			var grid := scroll.get_child(0) as GridContainer
-			var cream := cream_rect(menu)
-			print("FOOD %s count=%d menu=%s cream=%s scroll=%s grid=%s" % [resolution, count, menu.get_global_rect(), cream, scroll.get_global_rect(), grid.size])
+			var cards: Array = menu.call("all_cards")
+			print("FOOD %s count=%d menu=%s scroll=%s páginas=%d" % [resolution, count, menu.get_global_rect(), scroll.get_global_rect(), menu.call("page_count")])
 			if count == 5 and "--shots" in OS.get_cmdline_user_args():
 				await RenderingServer.frame_post_draw
 				var folder := ProjectSettings.globalize_path("res://../build/screenshots/bandeja_comida/")
 				DirAccess.make_dir_recursive_absolute(folder)
 				root.get_texture().get_image().save_png(folder + ("antes" if before else "depois") + "_%dx%d.png" % [resolution.x, resolution.y])
 			if before: continue
-			check(pet.get_global_rect().encloses(menu.get_global_rect()), "bandeja dentro da tela")
+			check(pet.get_global_rect().encloses(menu.get_global_rect()), "faixa dentro da tela")
 			var bar := main.find_child("TabBar", true, false) as Control
-			check(menu.get_global_rect().end.y <= bar.global_position.y - 8, "não cobre barra inferior")
-			check(cream.encloses(scroll.get_global_rect()), "janela de comidas dentro do creme com margem")
-			check(grid.get_child_count() == count, "quantidade de comidas da fixture")
-			for item: Control in grid.get_children():
-				scroll.ensure_control_visible(item)
-				await frames(2)
-				check(cream.encloses(item.get_global_rect()), "item inteiro no creme ao alcançar " + str(item.name))
-				check(scroll.get_global_rect().encloses(item.get_global_rect()), "item alcançável inteiro")
+			check(menu.get_global_rect().end.y <= bar.global_position.y - 4, "não cobre barra inferior")
+			check(not menu.get_global_rect().intersects(pet.call("head_rect")), "não cobre a cabeça do Tiro")
+			check(cards.size() == count, "quantidade de comidas da fixture")
+			for id: String in ["meals", "snacks"]:
+				var tab := menu.find_child("NotebookTab_" + id, true, false) as Control
+				check(tab != null and tab.get_global_rect().size.y >= 44.0, "alternador %s com alvo de 44 px" % id)
+			for item: Control in cards:
+				menu.call("reveal", str(item.name).trim_prefix("Care_"))
+				await frames(4)
+				check(scroll.get_global_rect().encloses(item.get_global_rect()), "cartão inteiro alcançável: " + str(item.name))
 			if count == 1:
-				var food := grid.get_child(0) as Control
+				var food := cards[0] as Control
 				var quantity: int = state.get("inventory").count("dog_food")
 				await tap(food.get_global_rect().get_center())
+				var give_now := main.find_child("GiveNow", true, false) as Control  # 2ª refeição na mesma metade do dia: "Ele já comeu"
+				if give_now != null: await tap(give_now.get_global_rect().get_center())
 				check(state.get("inventory").count("dog_food") == quantity - 1, "toque alimenta uma vez")
 				check(not menu.visible, "escolher a comida fecha o menu e deixa a animação visível")
 		print("COMIDA %s: verificado" % resolution)

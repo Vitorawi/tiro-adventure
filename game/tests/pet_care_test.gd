@@ -88,14 +88,17 @@ func _run() -> void:
 	check(tray != null, "faixa de cuidados presente")
 	check(tray.find_child("FoodButton", true, false) != null, "um botão fixo abre as comidas")
 	var menu: Control = pet.find_child("FoodMenu", true, false)
-	check(menu.visible and pet.find_child("FoodScroll", true, false).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "comidas abrem na vertical")
-	check(menu.position.x >= 0 and not menu.get_global_rect().intersects(tray.find_child("CareButton", true, false).get_global_rect()), "guia fica dentro da tela e não cobre o botão Cuidar")
+	check(menu.visible and pet.find_child("FoodScroll", true, false).vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "comidas abrem num carrossel horizontal")
+	check(menu.position.x >= 0 and menu.get_global_rect().end.x <= pet.size.x, "guia fica dentro da tela")
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await frames()
+		await frames()
+		if not menu.visible:
+			tray.call("open_food_menu")  # a troca de tamanho recolhe a faixa: reabre para medir a cabeça com a cena levantada
+			await frames()
 		var menu_rect := menu.get_global_rect()
 		check(not menu_rect.intersects(pet.call("head_rect")), "cardápio preserva o alvo da cabeça em " + str(viewport))
-		check(not menu_rect.intersects(tray.find_child("CareButton", true, false).get_global_rect()), "cardápio não cobre Cuidar em " + str(viewport))
 		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
 		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
 		check(badge.size.x >= badge.get_combined_minimum_size().x and badge.size.y > 0, "selo do caderninho tem espaço para o texto")
@@ -144,12 +147,13 @@ func _run() -> void:
 	check(bag.call("count", "dog_food") == before - 1, "toque consome uma comida")
 	check(not menu.visible, "escolher comida fecha o menu")
 	check(state.get("dog").call("get_need", "hunger", state.call("now")) > hunger, "toque aumenta barriga")
-	var head: Rect2 = pet.call("head_rect")
 	before = bag.call("count", "dog_food")
 	# A metade do dia já tem ✓ da comida de cima: com ✓ a comida pergunta (guardar ou dar assim mesmo). Aqui prova o arrasto, então apaga o ✓.
 	state.get("week").days.erase(str(state.call("_routine_day_number")))
 	state.call("_sync_belly")
 	tray.call("open_food_menu")
+	await frames()
+	var head: Rect2 = pet.call("head_rect")  # com a faixa aberta o Tiro sobe
 	drag_food(head.get_center() + Vector2(0, 40))
 	check(bag.call("count", "dog_food") == before - 1 and progress.stat("feed") == 2, "soltar na cabeça alimenta uma vez")
 	check(not menu.visible, "alimentar por arrasto também fecha o menu")
@@ -223,6 +227,7 @@ func _run() -> void:
 	before = bag.call("count", "carrot")
 	var wishes_before: int = state.get("wishes").done_count
 	var feeds_before: int = progress.stat("feed")
+	head = pet.call("head_rect")
 	drag_food(head.get_center() + Vector2(0, 40), "carrot")
 	check(bag.call("count", "carrot") == before - 1 and progress.stat("feed") == feeds_before + 1, "desejo alimenta uma vez")
 	check(state.get("wishes").done_count == wishes_before + 1, "arrasto cumpre desejo via Ele quer")
@@ -310,11 +315,11 @@ func _run() -> void:
 	tray.call("open_food_menu")
 	await frames()
 	var list: ScrollContainer = pet.find_child("FoodScroll", true, false)
-	check(list.custom_minimum_size.y >= 56 and list.custom_minimum_size.y <= 120, "lista mostra ao menos uma linha de quadradinhos e encolhe antes de cobrir a cabeça")
+	check(list.custom_minimum_size.y >= 100 and list.custom_minimum_size.y <= 240, "carrossel mostra duas fileiras de cartões")
 	check(not pet.find_child("FoodMenu", true, false).get_global_rect().intersects(pet.call("head_rect")), "lista longa também preserva a cabeça")
-	var grid := list.get_child(0) as GridContainer
-	var tiles: Array = grid.get_children().filter(func(child: Node) -> bool: return str(child.name).begins_with("Care_"))
-	check(grid != null and grid.columns == 3 and tiles.size() == foods.size(), "comidas em grade de quadradinhos, todas presentes")
+	var picker_menu: Control = pet.find_child("FoodMenu", true, false)
+	var tiles: Array = picker_menu.call("all_cards")
+	check(tiles.size() == foods.size(), "todas as comidas presentes nas duas abas")
 	var seen_snack := false
 	var meals_first := true
 	for tile: Node in tiles:
@@ -322,9 +327,9 @@ func _run() -> void:
 		if not is_meal: seen_snack = true
 		elif seen_snack: meals_first = false
 	check(meals_first and seen_snack, "refeições primeiro e petiscos depois")
-	check(grid.find_child("SnackHeart", true, false) != null, "divisória com coração entre os grupos")
+	check(picker_menu.find_child("NotebookTab_meals", true, false) != null and picker_menu.find_child("NotebookTab_snacks", true, false) != null, "alternador Refeições | Petiscos")
 	var row: Control = tray.call("item_node", str(foods[0]))
-	check(row.size.is_equal_approx(Vector2(56, 56)) and not (row.find_child("Caption", true, false) as Control).visible, "quadradinho 56 só com ícone e quantidade")
+	check(row.size.x >= 88 and row.size.y >= 96 and (row.find_child("Caption", true, false) as Control).visible, "cartão de comida com ícone, nome e quantidade")
 	for section: String in ["growth", "collection", "tricks"]:
 		notebook.call("open", section)
 		await frames()

@@ -22,7 +22,8 @@ func _fresh() -> void:
 	state.from_dict(fixture.duplicate(true))
 	state.dev_reset_album()
 	state.progress.seen["intro"] = true
-	state.progress.stats = {}
+	# Praça e mata: a Praça e a Natureza abrem pela coleira/trilha e os amigos pelos degraus de coragem
+	state.progress.stats = {"courage": 110, "leash_walk:to_park": 1, "leash_walk:forest_trail": 1}
 	state.progress.equipped = {"head": "", "neck": "", "body": ""}
 	state.progress.house.toys = []
 	state.progress.tricks = {}

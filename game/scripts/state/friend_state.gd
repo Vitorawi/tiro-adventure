@@ -10,7 +10,7 @@ var last_active_at: float = 0.0
 
 
 func entry(id: String) -> Dictionary:
-	return friends.get(id, {"gifts": 0, "last_window": "", "claimed_hearts": 0, "best_at": 0.0, "last_visit": 0.0, "visit_pending": false, "visit_gift": {}})
+	return friends.get(id, {"gifts": 0, "last_window": "", "claimed_hearts": 0, "best_at": 0.0, "last_visit": 0.0, "visit_pending": false, "visit_gift": {}, "duo_window": ""})
 
 
 func hearts(id: String, thresholds: Array) -> int:

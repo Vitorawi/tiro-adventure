@@ -22,7 +22,8 @@
     "legume": "Legume",
     "grao": "Grão",
     "proteina": "Proteína",
-    "fruta": "Fruta"
+    "fruta": "Fruta",
+    "laticinio": "Laticínio"
   },
   "tastes": {
     "crocante": "Crocante",
@@ -266,6 +267,46 @@
       "opens": 9,
       "source": "Canteiro, semente na carroça",
       "sell": 8
+    },
+    "peixe_grande": {
+      "name": "Peixe grande",
+      "items": [
+        "fish_carp",
+        "fish_pacu",
+        "fish_tambaqui"
+      ],
+      "category": "proteina",
+      "taste": "cheiroso_de_mar",
+      "n": {
+        "forca": 2,
+        "brilho": 3,
+        "foco": 0,
+        "animo": 0
+      },
+      "opens": 15,
+      "source": "Lagoa (vara de molinete)",
+      "sell": 16,
+      "key_note": "Conta como prato com peixe",
+      "key_group": "peixe"
+    },
+    "leite": {
+      "name": "Leite",
+      "items": [
+        "milk"
+      ],
+      "category": "laticinio",
+      "taste": "cremoso",
+      "n": {
+        "forca": 2,
+        "brilho": 1,
+        "foco": 0,
+        "animo": 1
+      },
+      "opens": 16,
+      "source": "Curral",
+      "sell": 12,
+      "key_note": "Conta como prato com leite",
+      "max_per_dish": 1
     }
   },
   "types": {
@@ -285,6 +326,9 @@
         },
         {
           "category": "proteina"
+        },
+        {
+          "ingredient": "leite"
         }
       ],
       "need": [
@@ -422,6 +466,9 @@
         },
         {
           "ingredient": "batata_doce"
+        },
+        {
+          "ingredient": "leite"
         }
       ],
       "need": [
@@ -564,6 +611,33 @@
       "b": "maca",
       "bonus": {
         "brilho": 1
+      }
+    },
+    {
+      "id": "forte_da_lagoa",
+      "name": "Forte da lagoa",
+      "a": "peixe_grande",
+      "b": "batata",
+      "bonus": {
+        "forca": 1
+      }
+    },
+    {
+      "id": "cremoso_banana",
+      "name": "Cremoso de banana",
+      "a": "banana",
+      "b": "leite",
+      "bonus": {
+        "animo": 1
+      }
+    },
+    {
+      "id": "cafe_da_roca",
+      "name": "Café da roça",
+      "a": "aveia",
+      "b": "leite",
+      "bonus": {
+        "foco": 1
       }
     }
   ],
@@ -815,6 +889,84 @@
         "aveia",
         "aveia"
       ]
+    },
+    {
+      "id": "sopinha_peixe_grande",
+      "name": "Sopinha de peixe grande",
+      "type": "sopinha",
+      "ingredients": [
+        "cenoura",
+        "batata_doce",
+        "peixe_grande"
+      ]
+    },
+    {
+      "id": "bolinho_peixe",
+      "name": "Bolinho de peixe",
+      "type": "biscoito",
+      "ingredients": [
+        "aveia",
+        "peixe_grande"
+      ]
+    },
+    {
+      "id": "papinha_do_lago",
+      "name": "Papinha do lago",
+      "type": "papinha",
+      "ingredients": [
+        "abobora",
+        "peixe_grande"
+      ]
+    },
+    {
+      "id": "mingau_aveia_leite",
+      "name": "Mingau de aveia com leite",
+      "type": "mingau",
+      "ingredients": [
+        "aveia",
+        "leite",
+        "banana"
+      ],
+      "taught": 16
+    },
+    {
+      "id": "papinha_cremosa",
+      "name": "Papinha cremosa",
+      "type": "papinha",
+      "ingredients": [
+        "batata",
+        "leite",
+        "abobora"
+      ]
+    },
+    {
+      "id": "arroz_doce",
+      "name": "Arroz-doce do Tiro",
+      "type": "mingau",
+      "ingredients": [
+        "arroz",
+        "leite",
+        "maca"
+      ]
+    },
+    {
+      "id": "biscoito_leite",
+      "name": "Biscoitinho de leite",
+      "type": "biscoito",
+      "ingredients": [
+        "aveia",
+        "leite"
+      ]
+    },
+    {
+      "id": "picole_banana_leite",
+      "name": "Picolé de banana com leite",
+      "type": "petisco",
+      "ingredients": [
+        "banana",
+        "leite"
+      ],
+      "taught": 16
     }
   ]
 }

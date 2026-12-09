@@ -36,7 +36,9 @@ func _run() -> void:
 	if not is_instance_valid(intro):
 		quit(1)
 		return
-	check(not (intro.get("_wave") as Array).is_empty(), "Avatar animado da Laís disponível")
+	# Arte da primeira fase: a Laís é o retrato ilustrado (sem aceno em pixel); o aceno só existe se o npcs.json trouxer `intro_wave`
+	var portrait_face := intro.get("_avatar") as TextureRect
+	check(portrait_face != null and portrait_face.texture != null and portrait_face.texture.resource_path.ends_with("ui/portraits/lais.png") and (intro.get("_wave") as Array).is_empty(), "Retrato ilustrado da Laís na abertura")
 	await _shot("intro_1")
 	intro.call("_advance")
 	intro.call("_advance")

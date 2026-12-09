@@ -126,9 +126,9 @@ func _daily_offer() -> void:
 	_fresh()
 	_p().claimed_quests["bloblo_meet"] = true
 	state.call("give_rod", "bamboo_rod")
-	check(state.call("shop_item_locked", "daily_offer") != "", "10: oferta fechada antes de lais_forest")
-	_p().claimed_quests["lais_forest"] = true
-	check(state.call("shop_item_locked", "daily_offer") == "", "10: oferta abre depois de lais_forest")
+	check(state.call("shop_item_locked", "daily_offer") != "", "10: oferta fechada antes de trail_walk (Praça e mata: o antigo lais_forest)")
+	_p().claimed_quests["trail_walk"] = true
+	check(state.call("shop_item_locked", "daily_offer") == "", "10: oferta abre depois de trail_walk (Praça e mata: o antigo lais_forest)")
 	var rotation: Array = db.get("progression").shop_items.daily_offer.rotation
 	var seen := {}
 	for day in 6:

@@ -27,6 +27,10 @@ func _run() -> void:
 		if id.begins_with("nina") and id not in ["nina_pipoca", "nina_friends"]:
 			p.claimed_quests[id] = true
 	p.claimed_quests["main_2_order"] = true
+	p.claimed_quests["park_leash"] = true
+	p.claimed_quests["park_first_walk"] = true
+	p.stats["leash_walk:to_park"] = 1
+	state.call("dev_add_courage", 6)  # Pipoca pede o degrau 1 de coragem (Praça e mata)
 	p.claimed_quests["bloblo_chest"] = true  # o baú agora é um passo da linha da Nina (etapa 08)
 	state.call("_changed")
 	check(p.current_line_quest("nina") == "nina_pipoca" and "pipoca" in state.call("friends_present"), "Pipoca acessível com missão ativa")
@@ -36,8 +40,13 @@ func _run() -> void:
 	check(state.call("give_friend", "pipoca") == "", "primeiro petisco")
 	check(state.get("coins") == before + 10 and state.call("friend_hearts", "pipoca") == 1, "primeiro coração paga dez uma vez")
 	check(state.call("give_friend", "pipoca") != "" and inventory.count("carrot_snack") == 19, "janela bloqueia sem consumir")
-	check(state.call("claim_quest", "nina_pipoca") == "", "missão concluível sem ciclo")
+	p.stats["calm"] = 1  # Praça e mata: conhecer a Pipoca e acalmar o Tiro vêm do Passear junto
+	p.stats["friend_met:pipoca"] = 1
+	var claim_error: String = state.call("claim_quest", "nina_pipoca")
+	check(claim_error == "", "missão concluível sem ciclo (%s)" % claim_error)
+	state.call("dev_add_courage", 24)  # Mel e Bolota pedem o degrau 3 (30 pontos)
 	p.owned["blender"] = true
+	p.claimed_quests["farm_milk_porridge"] = true
 	p.claimed_quests["bloblo_more_crops"] = true
 	p.claimed_quests["bloblo_sweet_potato"] = true
 	state.call("_changed")
@@ -59,7 +68,7 @@ func _run() -> void:
 		check(state.call("friend_hearts", "pipoca") == (1 if n < 3 else (2 if n < 6 else 3)), "limiares 1/3/6")
 	p = state.get("progress")
 	check(p.stat("friend_level") == 3 and p.collection.has("caramel_bandana"), "corações somados e bandana única")
-	check(int(state.get("coins")) == before + 80 and int(state.get("friend_state").entry("pipoca").claimed_hearts) == 3, "três recompensas e missão pagas uma vez")
+	check(int(state.get("coins")) == before + 75 and int(state.get("friend_state").entry("pipoca").claimed_hearts) == 3, "três recompensas e missão pagas uma vez (%d -> %d)" % [before, int(state.get("coins"))])
 	check(state.call("equip_error", "caramel_bandana") == "Em breve no Tiro", "bandana sem overlay não veste arte invisível")
 	var window: String = state.call("friend_window")
 	state.set("test_time", state.get("test_time") - 86400)
@@ -201,9 +210,9 @@ func _ui() -> void:
 	var npc: Node = room.call("npc_node", "dog_pipoca")
 	check(npc != null and not npc.call("is_decor"), "Pipoca reutiliza NpcWorld e vira amiga")
 	var p: RefCounted = state.get("progress")
-	p.claimed_quests.erase("nina_sewing")
-	check(npc.call("is_decor"), "antes da missão Pipoca continua decorativa")
-	p.claimed_quests["nina_sewing"] = true
+	state.call("dev_reset_courage")  # Praça e mata: a Pipoca vira amiga no degrau 1 de coragem
+	check(npc.call("is_decor"), "antes do degrau 1 de coragem Pipoca continua decorativa")
+	state.call("dev_add_courage", 30)
 	var target: Vector2 = room.call("nearest_floor_point", Vector2(370, 230))
 	var start: Vector2 = room.call("nearest_floor_point", Vector2(238, 262))
 	check(target.distance_to(Vector2(370, 230)) < 16 and not room.call("find_path", start, target).is_empty(), "visitante em chão alcançável sem mudar obstáculos")

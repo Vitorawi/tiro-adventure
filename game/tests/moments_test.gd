@@ -142,7 +142,7 @@ func _run() -> void:
 	check(periods[0].ends_with(":dawn") and periods[1].ends_with(":morning") and periods[2].ends_with(":afternoon") and periods[3].ends_with(":night") and periods[0] != periods[4], "quatro períodos no horário local")
 	# Fontes pelas ações reais: voltar, cavar, fazer amizade e concluir obra.
 	fresh()
-	state.progress.claimed_quests.nina_meet = true
+	state.progress.claimed_quests.park_first_walk = true  # Praça e mata: o passeio abre pela coleira (antes: nina_meet)
 	check(state.start_walk("park_loop") == "", "começa passeio real")
 	state.advance_clock(121)
 	check(state.return_due_walk(false) and count("brave") == 1, "volta rende um momento")
@@ -159,6 +159,7 @@ func _run() -> void:
 	check(count("smart") == 1, "achar o mesmo item não duplica momento")
 	fresh()
 	state.progress.claimed_quests.nina_sewing = true
+	state.progress.stats["courage"] = 6  # Pipoca pede o degrau 1 de coragem (Praça e mata); direto, para o degrau não gastar o momento de Coragem do período
 	state.inventory.add("carrot_snack", 2)
 	check(state.give_friend("pipoca") == "" and count("brave") == 1, "primeiro coração pelo presente real")
 	state.advance_clock(10800)

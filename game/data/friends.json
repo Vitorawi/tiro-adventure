@@ -7,7 +7,12 @@
       6
     ],
     "visit_hours": 8,
-    "visitors_per_window": 1
+    "visitors_per_window": 1,
+    "duo": {
+      "window_hours": 3,
+      "friend_catch": 0.33,
+      "far_ratio": 0.6
+    }
   },
   "friends": {
     "pipoca": {
@@ -20,9 +25,7 @@
       "icon": "friend_pipoca",
       "likes": "carrot_snack",
       "requirements": {
-        "quests": [
-          "nina_sewing"
-        ]
+        "courage_level": 1
       },
       "heart_rewards": [
         {
@@ -42,7 +45,10 @@
         }
       ],
       "visit_gift": {
-        "coins": [8, 15],
+        "coins": [
+          8,
+          15
+        ],
         "loot": [
           {
             "weight": 1,
@@ -61,7 +67,9 @@
       "walk_bonus": {
         "hearts": 2,
         "rolls": 1
-      }
+      },
+      "greet": "Au! Vamos brincar?",
+      "article": "a"
     },
     "mel": {
       "name": "Mel",
@@ -69,14 +77,9 @@
       "sprite_dir": "res://assets/sprites/characters/dog_mel/",
       "portrait": "res://assets/sprites/characters/dog_mel/portrait.png",
       "icon": "friend_mel",
-      "likes": "strawberry_pop",
+      "likes": "dish:biscoito:aveia+leite",
       "requirements": {
-        "quests": [
-          "nina_pipoca"
-        ],
-        "owned": [
-          "blender"
-        ]
+        "courage_level": 3
       },
       "heart_rewards": [
         {
@@ -96,7 +99,10 @@
         }
       ],
       "visit_gift": {
-        "coins": [10, 18],
+        "coins": [
+          10,
+          18
+        ],
         "loot": [
           {
             "weight": 1,
@@ -111,7 +117,9 @@
             }
           }
         ]
-      }
+      },
+      "greet": "Oi, oi! Que pelo bonito!",
+      "article": "a"
     },
     "bolota": {
       "name": "Bolota",
@@ -119,11 +127,11 @@
       "sprite_dir": "res://assets/sprites/characters/dog_bolota/",
       "portrait": "res://assets/sprites/characters/dog_bolota/portrait.png",
       "icon": "friend_bolota",
-      "likes": "mashed_potato",
+      "likes": "dish:petisco:banana+leite",
       "requirements": {
+        "courage_level": 3,
         "quests": [
-          "nina_pipoca",
-          "bloblo_more_crops"
+          "farm_milk_porridge"
         ]
       },
       "heart_rewards": [
@@ -144,7 +152,10 @@
         }
       ],
       "visit_gift": {
-        "coins": [10, 18],
+        "coins": [
+          10,
+          18
+        ],
         "loot": [
           {
             "weight": 1,
@@ -159,7 +170,9 @@
             }
           }
         ]
-      }
+      },
+      "greet": "Opa, mais um amigo.",
+      "article": "o"
     },
     "fred": {
       "name": "Fred",
@@ -169,10 +182,7 @@
       "icon": "friend_fred",
       "likes": "sweet_potato_chips",
       "requirements": {
-        "quests": [
-          "bloblo_sweet_potato",
-          "nina_pipoca"
-        ]
+        "courage_level": 2
       },
       "heart_rewards": [
         {
@@ -192,7 +202,10 @@
         }
       ],
       "visit_gift": {
-        "coins": [12, 20],
+        "coins": [
+          12,
+          20
+        ],
         "loot": [
           {
             "weight": 1,
@@ -207,7 +220,9 @@
             }
           }
         ]
-      }
+      },
+      "greet": "Hum... cheiro de aventura.",
+      "article": "o"
     }
   }
 }

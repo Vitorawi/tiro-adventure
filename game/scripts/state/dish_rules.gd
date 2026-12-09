@@ -93,6 +93,17 @@ static func ingredient_of_item(item_id: String) -> String:
 	return ""
 
 
+## Grupo-chave do ingrediente ("peixe" no peixe grande): ele conta para tudo que pede esse ingrediente-chave
+## (requisito `dish_key peixe`, pedidos `with: peixe`, a missão da papinha de peixe). "" = só vale por si mesmo.
+static func key_group(ingredient_id: String) -> String:
+	return str(ingredient(ingredient_id).get("key_group", ""))
+
+
+## O ingrediente atende a chave `key` (ele mesmo ou o grupo-chave dele). Um prato conta UMA vez por chave, nunca duas.
+static func matches_key(ingredient_id: String, key: String) -> bool:
+	return ingredient_id == key or (key != "" and key_group(ingredient_id) == key)
+
+
 ## Item "canônico" do ingrediente (o primeiro da lista).
 static func main_item(ingredient_id: String) -> String:
 	var items: Array = ingredient(ingredient_id).get("items", [])
@@ -135,7 +146,7 @@ static func _matches(rule: Dictionary, ingredient_id: String) -> bool:
 	return str(rule.get("category", "")) == str(ingredient(ingredient_id).get("category", ""))
 
 
-## {"state": "dish" | "gororoba" | "incomplete" | "invalid", "culprit": ingrediente que quebrou a regra, "reason": texto}.
+## {"state": "dish" | "gororoba" | "incomplete" | "blocked" | "invalid", "culprit": ingrediente que quebrou a regra, "reason": texto}.
 ## `incomplete` = poucos ingredientes (nada acontece ainda); `gororoba` = não forma o prato do tipo; `invalid` = id ruim.
 static func evaluate(type: String, ingredients: Array) -> Dictionary:
 	var def := type_def(type)
@@ -146,6 +157,15 @@ static func evaluate(type: String, ingredients: Array) -> Dictionary:
 			return {"state": "invalid", "reason": "Ingrediente inválido"}
 	if ingredients.size() > int(def.get("max", 1)):
 		return {"state": "invalid", "reason": "Ingredientes demais"}
+	# Ingrediente com limite por prato (o leite: no máximo 1): o prato fica bloqueado, não vira Gororoba.
+	var counts := {}
+	for ingredient_id: Variant in ingredients:
+		counts[str(ingredient_id)] = int(counts.get(str(ingredient_id), 0)) + 1
+	for ingredient_id: String in canon(counts.keys()):
+		var limit := int(ingredient(ingredient_id).get("max_per_dish", 0))
+		if limit > 0 and int(counts[ingredient_id]) > limit:
+			return {"state": "blocked", "culprit": ingredient_id,
+				"reason": "Só %s %s por prato" % ["um" if limit == 1 else str(limit), str(ingredient(ingredient_id).name).to_lower()]}
 	if ingredients.size() < int(def.get("min", 1)):
 		return {"state": "incomplete", "reason": "Faltam ingredientes"}
 	# Todo ingrediente precisa caber numa das famílias aceitas; o primeiro que não cabe é o que volta (Gororoba).

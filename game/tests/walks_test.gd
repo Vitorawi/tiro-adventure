@@ -41,22 +41,29 @@ func _run() -> void:
 	state.set("unlimited_storage", true)
 	var progress: RefCounted = state.get("progress")
 	progress.claimed_quests["main_2_order"] = true
+	progress.claimed_quests["park_leash"] = true
+	progress.claimed_quests["park_first_walk"] = true
+	progress.stats["leash_walk:to_park"] = 1
 	progress.claimed_quests["nina_meet"] = true
 	progress.claimed_quests["nina_walk"] = true
-	check(state.call("walk_lock_error", "flower_street") != "", "Flores exige 3")
+	check(state.call("walk_lock_error", "flower_street") != "", "Flores exige coragem (Praça e mata)")
 	progress.count("walk", 3)
-	check(state.call("walk_lock_error", "flower_street") == "", "Flores abre com 3")
+	state.call("dev_add_courage", 6)
+	check(state.call("walk_lock_error", "flower_street") == "", "Flores abre com o degrau 1 de coragem")
 	check((state.call("new_unlocks") as Array).has("walk:flower_street"), "Novo! inclui passeio")
-	check(state.call("walk_lock_error", "village_fair") != "", "Feira exige 6")
+	check(state.call("walk_lock_error", "village_fair") != "", "Feira exige o capítulo 18 (Vila)")
 	progress.count("walk", 3)
-	check(state.call("walk_lock_error", "village_fair") == "", "Feira abre com 6")
+	state.call("dev_content_day", 18)
+	check(state.call("walk_lock_error", "village_fair") == "", "Feira abre no capítulo 18")
+	state.call("dev_add_courage", 100)  # o Riacho (Aventureiro) também pede Coragem 90
 	check(state.call("walk_lock_error", "creek_walk") != "", "Riacho exige Bosque e fase")
 	progress.owned["forest_open"] = true
 	check(state.call("walk_lock_error", "creek_walk") == "Quando ele for Aventureiro", "Riacho espera o Tiro ser Aventureiro (etapa 11)")
 	state.get("growth").phase = "explorer"
 	check(state.call("walk_lock_error", "creek_walk") == "", "Riacho abre com Aventureiro + Bosque")
-	progress.owned.erase("forest_open")
-	check(state.call("walk_lock_error", "creek_walk") != "", "fase sozinha não libera")
+	state.call("dev_reset_courage")
+	check(state.call("walk_lock_error", "creek_walk") != "", "fase sozinha não libera (falta a Coragem 90)")
+	state.call("dev_add_courage", 100)
 	progress.count("walk", 9)
 	check(state.call("walk_lock_error", "bird_clearing") != "", "Clareira precisa do Mocinho")
 	state.get("growth").phase = "young"
@@ -66,6 +73,11 @@ func _run() -> void:
 	check(state.call("walk_lock_error", "hill_view") != "", "Mirante precisa de Azul e Dourado")
 	state.get("growth").phase = "adult"
 	check(state.call("walk_lock_error", "hill_view") == "", "Mirante abre 25 passeios + Azul e Dourado")
+	# Praça e mata: o pôr do sol não tem mais horário nos dados (só coragem). O motor ainda sabe de janelas
+	# (outros caminhos podem ter): este teste injeta uma em memória para manter a cobertura.
+	var sunset_data: Dictionary = db.get("walks").walks.sunset_walk
+	check(not (sunset_data.requirements as Dictionary).has("hours"), "pôr do sol sem horário nos dados")
+	sunset_data.requirements["hours"] = [17, 21]
 	for hour in [0, 16, 21, 23]:
 		check(state.call("walk_hours_error", "sunset_walk", hour) == "Abre às 17h", "pôr do sol fechado às %dh" % hour)
 	for hour in [17, 18, 20]:
@@ -86,6 +98,9 @@ func _run() -> void:
 	state.call("reset")
 	progress = state.get("progress")
 	progress.claimed_quests["main_2_order"] = true
+	progress.claimed_quests["park_leash"] = true
+	progress.claimed_quests["park_first_walk"] = true
+	progress.stats["leash_walk:to_park"] = 1
 	progress.claimed_quests["nina_meet"] = true
 	var rare: Dictionary = db.get("walks").walks.park_loop.loot.rare
 	var chance := float(rare.chance)

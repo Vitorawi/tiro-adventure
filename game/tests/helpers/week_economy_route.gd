@@ -170,7 +170,7 @@ func measure(name: String, horizon: int = 99) -> Dictionary:
 	for row in rows:
 		check(row.opening + row.income - row.expense == row.ending, "Conservação do saldo")
 	if horizon >= 7 + missed:
-		check(state.growth.phase == "teething" and state.requirement_error(db.worlds.village.requirements) == "" and state.progress.claimed_quests.has("lais_village"), "Dentinhos e capítulo 8")
+		check(state.growth.phase == "teething" and state.progress.current_main_quest() == "park_leash", "Dentinhos e capítulo 12 (Praça)")
 	check(not state.unlimited_storage and state.week.clock_offset == 0, "Depósitos e relógio de produção")
 	return {"profile": profile, "phases": phases, "chapters": chapters, "days": rows, "errors": errors, "phase": state.growth.phase,
 		"village": state.progress.claimed_quests.has("lais_village"), "paws": state.well_fed_days(),

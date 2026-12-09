@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "duration": 50,
+  "min_seconds": 25,
+  "free_xp_factor": 0.5,
+  "energy": 8,
+  "rhythm": {
+    "start": 0.5,
+    "rise": 0.22,
+    "fall": 0.38,
+    "green": [
+      0.3,
+      0.72
+    ],
+    "pull_after": 2.0,
+    "sulk_after": 2.5,
+    "green_ratio_for_paw": 0.6
+  },
+  "sniff_min": 0.5,
+  "sniff_seconds": 1.2,
+  "warn_seconds": 1.0,
+  "calm_seconds": 1.2,
+  "friend_at": 0.6,
+  "scent_range": [
+    0.12,
+    0.9
+  ],
+  "scent_gap": 0.08,
+  "scare_range": [
+    0.25,
+    0.8
+  ],
+  "scare_gap": 0.08,
+  "friend_gap": 0.06,
+  "stale_seconds": 600,
+  "scares": {
+    "pigeons": {
+      "name": "Pombos"
+    },
+    "sprinkler": {
+      "name": "Regador"
+    },
+    "branch": {
+      "name": "Galho que estala"
+    },
+    "bike": {
+      "name": "Bicicleta"
+    },
+    "cat": {
+      "name": "Gato no muro"
+    },
+    "friend_jump": {
+      "name": "Pipoca pula"
+    }
+  },
+  "story_events": {
+    "pipoca_meet": {
+      "quest": "park_pipoca",
+      "route": "park_loop",
+      "friend": "pipoca",
+      "scare": "friend_jump",
+      "at": 0.35,
+      "courage": 2,
+      "forced_calm": true
+    },
+    "bike": {
+      "quest": "lookout_scare",
+      "route": "sunset_walk",
+      "scare": "bike",
+      "at": 0.45,
+      "courage": 2,
+      "forced_calm": true
+    }
+  },
+  "tutorial": {
+    "route": "to_park",
+    "can_fail": false,
+    "steps": [
+      "hold",
+      "release",
+      "scent",
+      "scare",
+      "end"
+    ],
+    "meter_floor": 0.35
+  },
+  "buddies": {
+    "pipoca": {
+      "effect": "more_scents",
+      "value": 1
+    },
+    "fred": {
+      "effect": "early_scents",
+      "value": 0.15
+    },
+    "mel": {
+      "effect": "double_scent_finds",
+      "value": 2
+    },
+    "bolota": {
+      "effect": "longer_warn",
+      "value": 0.6
+    }
+  },
+  "buddy_hearts": 1,
+  "buddy_level": 4,
+  "buddy_texts": {
+    "more_scents": "mais um cheiro no caminho",
+    "early_scents": "cheiros logo no começo",
+    "double_scent_finds": "achados em dobro",
+    "longer_warn": "aviso de susto mais longo"
+  },
+  "texts": {
+    "hint_hold": "Segure para encurtar a guia",
+    "hint_release": "Solte para ele andar",
+    "hint_ok": "Ritmo bom!",
+    "hint_sniff": "Ele está cheirando",
+    "hint_sulk": "Solte para ele levantar",
+    "hint_calm": "Segure o dedo em cima dele",
+    "say_held": "Calma, Tiro",
+    "say_calm": "Pronto, pronto",
+    "tutorial": {
+      "hold": "Segure o dedo: ele vem para perto",
+      "release": "Solte: ele vai explorar",
+      "scent": "Deixe ele cheirar!",
+      "scare": "Segure agora!",
+      "scare_missed": "Ele se assustou. Segure o dedo em cima dele",
+      "end": "Chegamos na Praça!"
+    },
+    "story_say": {
+      "pipoca_meet": "Calma, é só a Pipoca!"
+    },
+    "story_hint": {
+      "pipoca_meet": "Calma, é só a Pipoca! Segure o dedo nele"
+    }
+  }
+}

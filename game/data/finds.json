@@ -99,7 +99,7 @@
       "interval": 600,
       "max_pending": 1,
       "requirements": {
-        "chapter": 12
+        "chapter": 18
       },
       "guaranteed": [
         {
@@ -155,7 +155,7 @@
       "interval": 600,
       "max_pending": 1,
       "requirements": {
-        "chapter": 13
+        "stats": {"leash_walk:forest_trail": 1}
       },
       "guaranteed": [
         {

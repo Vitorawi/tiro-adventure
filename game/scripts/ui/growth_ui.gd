@@ -117,7 +117,7 @@ static func step_view(req: Dictionary) -> Dictionary:
 				view.icon = UiKit.ui_icon("action_walk")
 			else:
 				_week_view(view, req)
-		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level":
+		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
 			_week_view(view, req)
 		"owned":
 			view.short = str(Database.progression.upgrades[str(req.upgrade)].name).get_slice(" ", 0)
@@ -195,7 +195,7 @@ static func step_view(req: Dictionary) -> Dictionary:
 			view.callback = go
 			if str(req.get("counter", "")) == "well_fed_day" and GameState.food_clock_on():
 				view.callback = MealUi.open_today  # "Ver Hoje" abre mesmo a folha Hoje
-		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level":
+		"dishes", "dish_stars", "invented_dish", "dish_key", "trick_level", "courage", "friends":
 			_week_hint(view, req)
 			view.callback = go
 		"owned":
@@ -222,8 +222,12 @@ static func week_icon(req: Dictionary) -> Texture2D:
 			if item == "": item = "apple" if str(group.get("category", "")) == "fruta" else ""
 			return Database.item_icon(item) if item != "" else UiKit.ui_icon("need_hunger")
 		"trick_level": return UiKit.ui_icon(str(Database.progression.tricks.get(str(req.trick), {}).get("icon", "trick_paw")))
+		"courage": return UiKit.ui_icon("find_paw")
+		"friends": return UiKit.ui_icon("heart")
 		"stat":
 			match str(req.get("counter", "")):
+				"leash_walk": return UiKit.ui_icon("action_walk")
+				"routes": return UiKit.ui_icon("tab_map")
 				"play", "play_catch", "play_run": return UiKit.ui_icon("action_play")
 				"feed": return UiKit.ui_icon("need_hunger")
 				"bathe": return UiKit.ui_icon("action_sponge")
@@ -248,8 +252,20 @@ static func _week_view(view: Dictionary, req: Dictionary) -> void:
 			view.short = str(Database.growth.get("key_groups", {}).get(str(req.group), {}).get("name", "Prato")).capitalize()
 		"trick_level":
 			view.short = "Senta"
+		"courage":
+			view.short = "Coragem"
+			view.unit = "pontos"
+		"friends":
+			view.short = "Amigos"
+			view.unit = "amigos"
 		"stat":
 			match str(req.get("counter", "")):
+				"leash_walk":
+					view.short = "Junto"
+					view.unit = "passeios"
+				"routes":
+					view.short = "Caminhos"
+					view.unit = "caminhos"
 				"well_fed_day":
 					view.short = "Patinhas"
 					view.unit = "patinhas"
@@ -288,8 +304,21 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 		"trick_level":
 			view.action = "Treinar"
 			view.hint = "Aula do Tiro"
+		"courage":
+			view.action = "Passear"
+			view.hint = "Passeie junto, uma vez por período"
+		"friends":
+			view.action = "Ir à Praça"
+			view.hint = "Um petisco dá o coração"
 		"stat":
 			match str(req.get("counter", "")):
+				"leash_walk":
+					view.action = "Passear junto"
+					view["action_short"] = "Passear"
+					view.hint = "Painel Passeios, na Praça"
+				"routes":
+					view.action = "Passear"
+					view.hint = "Cada caminho novo conta"
 				"well_fed_day":
 					view.action = "Ver Hoje"
 					view.hint = "De dia e de noite"
@@ -388,6 +417,7 @@ const GROUPS := [
 	{"id": "food", "name": "Comida", "icon": "need_hunger"},
 	{"id": "care", "name": "Cuidados", "icon": "heart"},
 	{"id": "play", "name": "Brincar", "icon": "action_play"},
+	{"id": "walks", "name": "Passeios", "icon": "action_walk"},
 	{"id": "tricks", "name": "Truques", "icon": "trick_paw"},
 	{"id": "gifts", "name": "Presentes", "icon": "item_bed_gift"},
 	{"id": "other", "name": "Outros", "icon": "rare_star"}]
@@ -402,12 +432,15 @@ static func group_of(req: Dictionary) -> String:
 			return "food"
 		"moments":
 			return "care"
+		"courage", "friends":
+			return "walks"
 		"trick_level":
 			return "tricks"
 		"deliver", "owned", "collection":
 			return "gifts"
 		"stat":
 			if counter in ["well_fed_day", "feed"] or counter.begins_with("together:"): return "food"
+			if counter in ["leash_walk", "routes"]: return "walks"
 			if counter == "bathe": return "care"
 			if counter == "trick_learned": return "tricks"
 			if counter in ["play", "play_catch", "play_run", "walk"]: return "play"
@@ -512,8 +545,12 @@ static func _build(box: VBoxContainer) -> void:
 
 
 ## A barra do herói enche de zero até o valor quando o painel abre (só na primeira montagem; Menos animação pula).
-static func _animate_bar(meter: Control) -> void:
-	if Motion.reduced or not is_instance_valid(meter) or not meter.is_inside_tree():
+static func _animate_bar(target_meter: Variant) -> void:
+	# Chamada adiada: o painel pode ter sido refeito/liberado antes (um objeto liberado não converte para `Control`).
+	if Motion.reduced or not is_instance_valid(target_meter):
+		return
+	var meter := target_meter as Control
+	if meter == null or not meter.is_inside_tree():
 		return
 	var fill := meter.find_child("Fill", true, false) as Control
 	if fill == null or not fill.visible:
@@ -642,9 +679,33 @@ static func _hero(info: Dictionary, complete: int, total: int, story_wait: Strin
 		column.add_child(unlocks)
 	return card
 
+## Nunca parte uma palavra: quando a maior palavra não cabe na largura do rótulo, reduz a fonte até `min_px`.
+static func fit_words(label: Label, min_px: int) -> void:
+	var base_px: int = label.get_theme_font_size("font_size")
+	var refit := func() -> void:
+		if not is_instance_valid(label):
+			return
+		var width: float = label.size.x
+		if width < 20.0:
+			return
+		var font: Font = label.get_theme_font("font")
+		var px := base_px
+		while px > min_px:
+			var widest := 0.0
+			for word in label.text.replace("-", " ").split(" ", false):
+				widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+			if widest <= width:
+				break
+			px -= 1
+		label.add_theme_font_size_override("font_size", px)
+	label.resized.connect(refit)
+	refit.call_deferred()
+
+
 ## Nome da fase sob o retrato: uma linha só, na fonte da madeira.
 static func _phase_name(text: String) -> Label:
 	var result := StepCardUi.wood(text, 15)
+	fit_words(result, 12)
 	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -783,6 +844,7 @@ static func _group_head(group: Dictionary, done_count: int, is_open: bool, on_to
 	line.add_child(icon)
 	var title := StepCardUi.wood(str(group.name), 19)
 	title.name = "GroupName"
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(title)
@@ -831,6 +893,7 @@ static func _step_tile(step: Dictionary) -> Button:
 	line.add_child(ring)
 	var name_label := StepCardUi.wood(str(step.title), 15, Color(Palette.WOOD_INK, 0.65) if step.done else Palette.WOOD_INK)
 	name_label.name = "StepName"
+	fit_words(name_label, 12)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -945,6 +1008,7 @@ static func _step_detail(step: Dictionary, compact: bool, req: Dictionary, inner
 	head.add_child(icon)
 	var title := StepCardUi.wood(str(step.title), 20)
 	title.name = "StepTitle"
+	fit_words(title, 14)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

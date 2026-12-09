@@ -99,7 +99,10 @@ func _run() -> void:
 	# Carinho de verdade: o desejo fica pronto e a aula volta ao balão.
 	state.pet("head")
 	state._changed()
-	await wait(2.5)
+	# O Tiro termina a animação do carinho (de barriga para cima dura vários segundos) antes de o balão voltar: espera até 25 s.
+	for _i in 50:
+		await wait(0.5)
+		if showing(3): break
 	check(state.wish_error() == "", "o carinho deixa o desejo pronto: " + str(state.wish_error()))
 	check(showing(3), "4: desejo pronto: a mão volta ao balão (%s/%s)" % [guide.get("active"), guide.get("step")])
 	await shot("4_pronto")

@@ -13,9 +13,10 @@
       "seconds": 120,
       "energy": 8,
       "silent": true,
-      "requirements": {"quests": ["nina_meet"]},
+      "requirements": {"quests": ["park_first_walk"]},
       "needs": {"happiness": 20, "hygiene": -10},
-      "rewards": {"coins": 6, "skill_xp": {"adventure": 5}},
+      "rewards": {"coins": 10, "skill_xp": {"adventure": 5}},
+      "leash": {"scents": 4, "scares": ["pigeons"], "scare_count": 1, "friend": "pipoca", "bg": "park_loop", "finds": [["stick", 3], ["ribbon", 1], ["bird_feather", 1]], "end_world": ""},
       "loot": {
         "rolls": 2,
         "table": [
@@ -37,9 +38,10 @@
       "postcard": "flower_street.png",
       "seconds": 300,
       "energy": 10,
-      "requirements": {"stats": {"walk": 3}},
+      "requirements": {"courage_level": 1},
       "needs": {"happiness": 25, "hygiene": -12},
-      "rewards": {"coins": 10, "skill_xp": {"adventure": 8}},
+      "rewards": {"coins": 16, "skill_xp": {"adventure": 8}},
+      "leash": {"scents": 4, "scares": ["sprinkler"], "scare_count": 1, "friend": "mel", "bg": "flower_street", "finds": [["wildflower", 3], ["ribbon", 1]], "end_world": ""},
       "loot": {
         "rolls": 2,
         "table": [
@@ -60,7 +62,7 @@
       "postcard": "village_fair.png",
       "seconds": 600,
       "energy": 12,
-      "requirements": {"stats": {"walk": 6}},
+      "requirements": {"chapter": 18},
       "needs": {"happiness": 30, "hygiene": -15},
       "rewards": {"coins": 15, "skill_xp": {"adventure": 12}},
       "loot": {
@@ -78,12 +80,12 @@
       }
     },
     "creek_walk": {
-      "name": "Beira do riacho",
+      "name": "Caminho do Prado",
       "icon": "action_walk",
       "postcard": "creek_walk.png",
       "seconds": 1200,
       "energy": 15,
-      "requirements": {"growth": "explorer", "owned": ["forest_open"]},
+      "requirements": {"growth": "explorer", "courage": 90},
       "needs": {"happiness": 30, "hygiene": -20},
       "rewards": {"coins": 22, "skill_xp": {"adventure": 16}},
       "loot": {
@@ -152,9 +154,10 @@
       "postcard": "sunset_walk.png",
       "seconds": 900,
       "energy": 12,
-      "requirements": {"stats": {"walk": 10}, "hours": [17, 21]},
+      "requirements": {"courage_level": 3},
       "needs": {"happiness": 30, "hygiene": -15},
-      "rewards": {"coins": 20, "skill_xp": {"adventure": 14}},
+      "rewards": {"coins": 30, "skill_xp": {"adventure": 14}},
+      "leash": {"scents": 5, "scares": ["bike"], "scare_count": 2, "friend": "bolota", "bg": "sunset_walk", "finds": [["bird_feather", 2], ["smooth_pebble", 1]], "end_world": ""},
       "loot": {
         "rolls": 3,
         "table": [
@@ -167,6 +170,88 @@
         "first": {"items": {"moon_pebble": 1}},
         "rare": {"chance": 0.10, "pity": 6, "collection": "glow_collar",
                  "duplicate": {"coins": 30, "items": {"moon_pebble": 1}}}
+      }
+    },
+    "to_park": {
+      "name": "Até a Praça",
+      "icon": "action_walk",
+      "postcard": "park_loop.png",
+      "seconds": 120,
+      "energy": 8,
+      "silent": true,
+      "hidden_list": true,
+      "leash_only": true,
+      "requirements": {"quests": ["park_leash"]},
+      "needs": {"happiness": 20, "hygiene": -10},
+      "rewards": {"coins": 10, "skill_xp": {"adventure": 5}},
+      "leash": {"scents": 2, "scares": ["pigeons"], "scare_count": 1, "friend": "", "bg": "park_loop", "finds": [["stick", 1]], "end_world": "park"},
+      "loot": {
+        "rolls": 2,
+        "table": [
+          {"weight": 40, "items": {"stick": [1, 2]}},
+          {"weight": 15, "items": {"ribbon": 1}},
+          {"weight": 25, "coins": [2, 6]},
+          {"weight": 15, "find": "park"},
+          {"weight": 5, "items": {"dog_food": 1}}
+        ],
+        "first": {"items": {"stick": 2, "ribbon": 1}},
+        "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
+        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
+                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+      }
+    },
+    "forest_trail": {
+      "name": "Trilha do Bosque",
+      "icon": "action_walk",
+      "postcard": "park_loop.png",
+      "seconds": 600,
+      "energy": 10,
+      "silent": true,
+      "hidden_list": true,
+      "requirements": {"courage_level": 2, "quests": ["trail_guide"]},
+      "needs": {"happiness": 25, "hygiene": -12},
+      "rewards": {"coins": 18, "skill_xp": {"adventure": 8}},
+      "leash": {"scents": 5, "scares": ["branch"], "scare_count": 2, "friend": "fred", "bg": "forest_trail", "finds": [["wood", 3], ["smooth_pebble", 2]], "end_world": "nature"},
+      "loot": {
+        "rolls": 2,
+        "table": [
+          {"weight": 40, "items": {"stick": [1, 2]}},
+          {"weight": 15, "items": {"ribbon": 1}},
+          {"weight": 25, "coins": [2, 6]},
+          {"weight": 15, "find": "park"},
+          {"weight": 5, "items": {"dog_food": 1}}
+        ],
+        "first": {"items": {"stick": 2, "ribbon": 1}},
+        "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
+        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
+                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+      }
+    },
+    "park_lookout": {
+      "name": "Mirante da Praça",
+      "icon": "action_walk",
+      "postcard": "park_loop.png",
+      "seconds": 1200,
+      "energy": 12,
+      "silent": true,
+      "hidden_list": true,
+      "requirements": {"courage_level": 4},
+      "needs": {"happiness": 30, "hygiene": -15},
+      "rewards": {"coins": 30, "skill_xp": {"adventure": 14}},
+      "leash": {"scents": 5, "scares": ["cat"], "scare_count": 2, "friend": "", "bg": "park_lookout", "finds": [["shiny_pebble", 1], ["smooth_pebble", 2]], "first_finds": {"shiny_pebble": 1}, "end_world": ""},
+      "loot": {
+        "rolls": 2,
+        "table": [
+          {"weight": 40, "items": {"stick": [1, 2]}},
+          {"weight": 15, "items": {"ribbon": 1}},
+          {"weight": 25, "coins": [2, 6]},
+          {"weight": 15, "find": "park"},
+          {"weight": 5, "items": {"dog_food": 1}}
+        ],
+        "first": {"items": {"stick": 2, "ribbon": 1}},
+        "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
+        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
+                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
       }
     }
   },

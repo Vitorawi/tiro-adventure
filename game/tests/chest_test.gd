@@ -57,6 +57,9 @@ func _fresh() -> void:
 
 func _after_nina_walk() -> void:
 	_p().claimed_quests["main_2_order"] = true
+	_p().claimed_quests["park_leash"] = true
+	_p().claimed_quests["park_first_walk"] = true
+	_p().stats["leash_walk:to_park"] = 1
 	_p().claimed_quests["nina_meet"] = true
 
 
@@ -261,8 +264,8 @@ func _repeat_walk_guarantee() -> void:
 func _nina_line() -> void:
 	var quests: Dictionary = db.get("quests")
 	var q: Dictionary = quests.bloblo_chest
-	check(q.npc == "nina" and q.line == "nina" and int(q.order) == 25, "bloblo_chest é da Nina, ordem 25")
-	check(int(quests.nina_walk.order) == 20 and int(quests.nina_routes.order) == 30, "entre nina_walk (20) e nina_routes (30)")
+	check(q.npc == "nina" and q.line == "nina" and int(q.order) == 60, "bloblo_chest é da Nina, ordem 60 (Praça e mata: depois da Pipoca, do truque e das flores)")
+	check(int(quests.nina_routes.order) == 50 and int(quests.nina_friends.order) == 70, "entre nina_routes (50) e nina_friends (70)")
 	check(q.goals[0].type == "owned" and q.goals[0].key == "chest", "objetivo owned:chest")
 	check(int(q.rewards.coins) == 10 and not (q.rewards as Dictionary).has("items"), "10 moedas e nenhum parafuso")
 	check(str(q.dialogue) == "Trouxe gravetos? Vamos montar um baú para as coisas dos passeios.", "fala da Nina")
@@ -272,22 +275,25 @@ func _nina_line() -> void:
 	_leave_and_return()
 	check(_walk().baggage_count() == 0 and _inv("stick") >= 2, "guardou a bagagem da primeira volta sozinho")
 	check(state.call("claim_quest", "nina_walk") == "", "nina_walk")
+	for id: String in ["nina_pipoca", "nina_trick", "nina_routes"]:  # os passos 30–50 vêm antes do baú
+		state.call("dev_complete_quest", id)
 	check(_p().current_line_quest("nina") == "bloblo_chest", "depois dela, o baú")
 	check(state.call("quest_error", "bloblo_chest") != "", "ainda sem baú")
 	check(state.call("buy_upgrade", "chest") == "", "constrói")
 	var coins := int(state.get("coins"))
 	check(state.call("claim_quest", "bloblo_chest") == "", "recebe a missão")
 	check(int(state.get("coins")) == coins + 10 and _inv("bolt") == 0, "10 moedas, sem parafuso")
-	check(_p().current_line_quest("nina") == "nina_routes", "depois, nina_routes")
+	check(_p().current_line_quest("nina") == "nina_friends", "depois, nina_friends")
 	# Missão já recebida; não reabre o prêmio.
 	_fresh()
 	_after_nina_walk()
-	_p().claimed_quests["nina_walk"] = true
+	for id: String in ["nina_walk", "nina_pipoca", "nina_trick", "nina_routes"]:
+		_p().claimed_quests[id] = true
 	_p().claimed_quests["bloblo_chest"] = true
 	_p().owned["chest"] = true
 	var before := int(state.get("coins"))
 	check(state.call("claim_quest", "bloblo_chest") != "" and int(state.get("coins")) == before, "prêmio recebido não reabre")
-	check(_p().current_line_quest("nina") == "nina_routes", "a próxima missão da Nina aparece")
+	check(_p().current_line_quest("nina") == "nina_friends", "a próxima missão da Nina aparece")
 
 
 # --- bagagem acima do espaço ------------------------------------------------------------------------------

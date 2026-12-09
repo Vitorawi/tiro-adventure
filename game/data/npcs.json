@@ -54,7 +54,9 @@
   "guide": {
     "name": "Guia da trilha",
     "requirements": {
-      "chapter": 13
+      "quests": [
+        "trail_fred"
+      ]
     },
     "services": [
       "trees",
@@ -64,12 +66,12 @@
     "role": "Passeios e descobertas",
     "portrait": "res://assets/sprites/characters/npc_guide/portrait.png",
     "icon": "action_play",
-    "greeting": "Desbloqueie o Bosque, a Caverna e o Prado. Colete em cada local para ganhar XP, materiais e espaços!"
+    "greeting": "Eu cuido da trilha e da mata. Um passo de cada vez, e o Bosque abre pra você!"
   },
   "merchant": {
     "name": "Feirante",
     "requirements": {
-      "chapter": 12
+      "chapter": 18
     },
     "services": [
       "market",
@@ -84,7 +86,7 @@
   "artisan": {
     "name": "Artesã",
     "requirements": {
-      "chapter": 14
+      "chapter": 19
     },
     "services": [
       "atelier"
@@ -103,7 +105,7 @@
     "greeting": "Bora passear?",
     "requirements": {
       "quests": [
-        "main_2_order"
+        "park_leash"
       ]
     },
     "introduction": [
@@ -126,7 +128,7 @@
     "follow": "nina",
     "requirements": {
       "quests": [
-        "main_2_order"
+        "park_leash"
       ]
     }
   }

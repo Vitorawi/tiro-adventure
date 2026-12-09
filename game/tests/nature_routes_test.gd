@@ -58,10 +58,14 @@ func _fresh(unlimited: bool = true) -> void:
 	state.set("unlimited_storage", unlimited)
 	state.call("reset")
 	state.get("inventory").counts.clear()
-	state.call("dev_jump_to_chapter", 13)
+	state.call("dev_jump_to_chapter", 17)
+	state.get("progress").stats["leash_walk:forest_trail"] = 1  # Praça e mata: a trilha abre a Natureza
+	state.call("_changed")
 	state.call("dev_add_coins", 4000)
-	for id in ["forest_open", "cave_open", "meadow_open"]:
-		check(state.call("buy_upgrade", id) == "", "abre " + id)
+	check(state.call("has_upgrade", "forest_open"), "o Bosque abre sozinho pela trilha (auto_grant)")
+	for id in ["cave_open", "meadow_open"]:  # abrem por coragem (Prado) e coragem + lanterna (Caverna), etapa 08
+		check(str(state.call("buy_upgrade", id)).begins_with("Abre sozinho"), id + " não se compra")
+		state.call("dev_grant_upgrade", id)
 	ui.call("clear_choices")
 
 
@@ -177,7 +181,9 @@ func _run() -> void:
 	_fresh()
 	check(state.call("start_next_gathering", "trees", "", "hardwood") != "", "madeira dura sem rota pede o nível 3")
 	_fresh()
-	check(state.call("start_next_gathering", "rocks", "", "stone") == "" and state.call("gathering_entry", "rocks", 0).id == "pebbles", "pedra: padrão = pedrinhas (120 s)")
+	check(state.call("start_next_gathering", "rocks", "", "stone") == "" and state.call("gathering_entry", "rocks", 0).id == "quarry", "pedra na Caverna: padrão = pedreira (600 s)")
+	_fresh()
+	check(state.call("start_next_gathering", "trees", "", "stone") == "" and state.call("gathering_entry", "trees", 0).id == "pebbles", "pedra no Bosque: padrão = pedrinhas (120 s)")
 
 	# --- Cancelar: sem erro nem XP (passeio de rota global) ------------------------
 	_fresh()
@@ -282,7 +288,11 @@ func _run() -> void:
 	detail.queue_free()
 	var stone_detail: Control = tray.call("material_detail", "rocks", "stone")
 	root.add_child(stone_detail)
-	check(stone_detail.find_child("NotebookTab_pebbles", true, false) != null and stone_detail.find_child("NotebookTab_quarry", true, false) != null and stone_detail.find_child("NotebookTab_deep_quarry", true, false) == null, "pedra mostra só as rotas que já valem")
+	check(stone_detail.find_child("NotebookTab_pebbles", true, false) == null and stone_detail.find_child("NotebookTab_deep_quarry", true, false) == null, "pedra da Caverna não mistura a rota do Bosque nem a que ainda não vale")
+	var wood_stone: Control = tray.call("material_detail", "trees", "stone")
+	root.add_child(wood_stone)
+	check(wood_stone.find_child("Material_stone", true, false) != null or wood_stone.find_child("Locked_Material_stone", true, false) != null, "o Bosque oferece a busca de pedra (pedrinhas; com a vaga ocupada, o cadeado)")
+	wood_stone.queue_free()
 	stone_detail.queue_free()
 	var hardwood_detail: Control = tray.call("material_detail", "trees", "hardwood")
 	root.add_child(hardwood_detail)

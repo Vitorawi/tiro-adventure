@@ -68,13 +68,23 @@ func setup(host: Control, hud: Hud, toast: PanelContainer, toast_text: Label, to
 	_build_moment()
 	Events.toast_requested.connect(func(text: String) -> void: notify("info", text))
 	Events.notice_requested.connect(func(kind: String, text: String, item: String) -> void:
-		notify(kind, text, Database.item_icon(item) if item != "" else null,
+		notify(kind, text, _icon_for(item),
 			TaskHelp.open.bind("item", item) if kind == "error" and item != "" else Callable()))
 	var timer := Timer.new()
 	timer.wait_time = 0.1
 	timer.autostart = true
 	timer.timeout.connect(_pump)
 	add_child(timer)
+
+
+## Ícone do aviso: item/coleção comum ou, com "friend:<id>", o rostinho do amigo.
+func _icon_for(item: String) -> Texture2D:
+	if item == "":
+		return null
+	if item.begins_with("friend:"):
+		var portrait := str(GameState.friend_def(item.trim_prefix("friend:")).get("portrait", ""))
+		return load(portrait) as Texture2D if portrait != "" and ResourceLoader.exists(portrait) else null
+	return Database.item_icon(item)
 
 
 ## Pele de madeira ilustrada: pílula creme (NinePatch em escala 1/3, só o miolo liso estica) atrás da linha do texto.

@@ -85,6 +85,9 @@ func _scenario(size: Vector2i) -> void:
 	state.call("reset")
 	var progress: RefCounted = state.get("progress")
 	progress.claimed_quests["main_2_order"] = true
+	progress.claimed_quests["park_leash"] = true
+	progress.claimed_quests["park_first_walk"] = true
+	progress.stats["leash_walk:to_park"] = 1
 	progress.claimed_quests["nina_meet"] = true
 	progress.claimed_quests["nina_walk"] = true
 	progress.seen["intro"] = true

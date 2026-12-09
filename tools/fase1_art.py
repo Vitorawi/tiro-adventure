@@ -177,6 +177,12 @@ SHEETS: dict[str, list] = {
         (13, "areas/farm/cow_brown.png", 128, 96, None),
         (14, "areas/farm/cow_spotted.png", 128, 96, None),
     ],
+    # Ingredientes que estavam provisórios (com rostinho, recolorados ou pixel) + peixes do fim da lagoa.
+    "folha_6": icons([
+        "item_pumpkin", "item_potato", "item_apple", "item_zucchini", "item_oat", "item_rice", "item_banana", "item_watermelon",
+        "item_flour", "item_fish_cara", "item_fish_carp", "item_fish_pacu", "item_fish_tambaqui", "item_fish_traira", "item_fish_tucunare", "item_fish_pintado",
+    ]) + [(9 + i, f"ui/fishing/fish_{n}.png", 96, 96, 0.04)
+          for i, n in enumerate(["cara", "carp", "pacu", "tambaqui", "traira", "tucunare", "pintado"])],
 }
 
 
@@ -208,6 +214,7 @@ def mipmaps(dest: Path) -> None:
 
 def cut_sheet(name: str) -> list[tuple[Path, Path]]:
     sheet = Image.open(SRC / f"{name}.png").convert("RGBA")
+    sheet.putalpha(sheet.getchannel("A").point(lambda v: v if v >= 40 else 0))  # tira o brilho fraco em volta
     pieces = pieces_by_cell(sheet)
     done = []
     for index, rel, w, h, margin in SHEETS[name]:

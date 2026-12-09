@@ -79,7 +79,7 @@ func _capacities() -> void:
 	check(int(upgrades.warehouse_2.storage_capacity) == 24 and int(upgrades.warehouse_3.storage_capacity) == 32, "ampliações somam só a diferença (24 e 32)")
 	var base: Dictionary = upgrades.warehouse
 	check(int(base.cost) == 40 and _materials(base) == "stone2wood4", "armazém: 40 moedas, madeira 4, pedra 2")
-	check(base.requirements.quests == ["lais_forest"], "armazém pede lais_forest (não a Bloblo nem a bancada)")
+	check(base.requirements.quests == ["main_4_bench"], "armazém pede main_4_bench (Praça e mata; antes lais_forest)")
 	check(not base.requirements.has("owned"), "armazém não pede a caverna comprada")
 	check(int(upgrades.warehouse_2.cost) == 90 and _materials(upgrades.warehouse_2) == "bolt1plank2", "warehouse_2: 90, tábua 2, parafuso 1")
 	check(int(upgrades.warehouse_3.cost) == 240 and _materials(upgrades.warehouse_3) == "bolt1brick2plank4", "warehouse_3: 240, tábua 4, tijolo 2, parafuso 1")
@@ -130,41 +130,39 @@ func _gather(site: String, route: String, times: int) -> void:
 
 func _chapter_five() -> void:
 	_fresh()
-	state.call("dev_jump_to_chapter", 12)
+	# Praça e mata: o capítulo 15 (bancada, tábuas, armazém) vem depois da trilha; 1–14 já feitos.
+	state.call("dev_jump_to_chapter", 14)
 	state.get("inventory").counts.clear()
 	state.set("coins", 0)
 	state.call("_changed")
-	check(_progress().current_main_quest() == "lais_forest", "capítulo 13 começa em lais_forest")
+	check(_progress().current_main_quest() == "main_4_bench", "capítulo 15 começa na bancada")
 	# Moedas só por venda.
 	state.get("inventory").add("carrot", 20)
 	check(state.call("sell", "carrot", 20) == "", "vende a colheita")
 	var earned := int(state.get("coins"))
 	check(earned > 0, "a venda dá moedas (%d)" % earned)
-	# O armazém ainda não: pede lais_forest.
+	# O armazém ainda não: pede main_4_bench (antes pedia lais_forest).
 	state.get("inventory").add("wood", 4)
 	state.get("inventory").add("stone", 2)
-	check(state.call("upgrade_error", "warehouse") != "", "armazém espera lais_forest")
+	check(state.call("upgrade_error", "warehouse") != "", "armazém espera main_4_bench")
+	state.call("dev_set_phase", "explorer")  # a Caverna pede o Aventureiro (fase), não mais o capítulo 13
 	state.set("coins", 200)
-	check(state.call("buy_upgrade", "forest_open") == "", "abre o Bosque")
-	check(state.call("claim_quest", "lais_forest") == "", "lais_forest recebida")
-	check(state.call("upgrade_error", "warehouse") == "", "armazém liberado depois de lais_forest, sem a caverna")
+	state.call("_sync_auto_grants")
+	check(state.call("has_upgrade", "forest_open"), "o Bosque já abriu sozinho pela trilha (auto_grant)")
 	state.get("inventory").counts.clear()
 	state.set("coins", 0)
-	# Guia: meet → wood → open_cave → warehouse → stone → fibers → treasure.
-	state.call("talk_to", "guide")
-	check(state.call("claim_quest", "guide_meet") == "", "guide_meet")
-	check(_progress().current_line_quest("guide") == "guide_wood", "guia: wood depois de meet")
+	# Guia: meet/wood/pebbles já vieram pelos aliases da trilha; segue open_cave → warehouse → stone → fibers → treasure.
+	check(_progress().claimed_quests.has("guide_meet") and _progress().claimed_quests.has("guide_wood"), "guide_meet e guide_wood foram entregues pelos passos da trilha")
+	check(_progress().current_line_quest("guide") == "guide_open_cave", "guia: caverna entra depois da madeira e das pedrinhas")
 	_gather("trees", "lane", 1)
-	check(state.call("claim_quest", "guide_wood") == "", "guide_wood")
-	check(_progress().current_line_quest("guide") == "guide_open_cave", "guia: caverna entra depois da madeira")
 	var cave: Dictionary = database.get("progression").upgrades.cave_open
-	check(int(cave.cost) == 80 and int(cave.requirements.chapter) == 13 and not cave.requirements.has("owned"), "caverna: 80 moedas, capítulo 13, sem armazém")
-	check(state.call("claim_quest", "guide_open_cave") != "", "caverna ainda fechada: nada a receber")
+	check(int(cave.cost) == 0 and str(cave.requirements.growth) == "explorer" and not cave.requirements.has("owned") and cave.has("auto_grant"), "caverna: abre sozinha (coragem 110 e lanterna), Aventureiro, sem armazém e sem custo")
 	state.set("coins", 140)
 	var coins_before := int(state.get("coins"))
-	check(state.call("buy_upgrade", "cave_open") == "", "compra a caverna só com moedas")
+	check(str(state.call("buy_upgrade", "cave_open")).begins_with("Abre sozinho"), "a caverna não se compra")
+	state.call("dev_grant_upgrade", "cave_open")  # a lanterna chega na etapa 08; aqui só interessa a linha do Guia
 	check(state.call("claim_quest", "guide_open_cave") == "", "guide_open_cave")
-	check(int(state.get("coins")) == coins_before - 80 + 5, "caverna custa 80 e a missão paga 5")
+	check(int(state.get("coins")) == coins_before + 5, "a caverna não custa nada e a missão paga 5")
 	check(_progress().current_line_quest("guide") == "bloblo_warehouse", "guia: armazém vem depois da caverna")
 	var warehouse_quest: Dictionary = database.get("quests").bloblo_warehouse
 	check(warehouse_quest.npc == "guide" and warehouse_quest.line == "guide" and int(warehouse_quest.order) == 25, "bloblo_warehouse agora é do Guia, ordem 25")
@@ -174,24 +172,24 @@ func _chapter_five() -> void:
 	check(not state.call("storage_active", "warehouse") or true, "pilha provisória ativa")
 	_gather("rocks", "quarry", 1)
 	check(_inv("stone") == 6, "Pedreira rende 6 pedras com a pilha vazia (tabela da etapa 11)")
-	# Madeira: 4 do armazém + 6 da bancada = 10, em duas pilhas dentro de 16.
+	# Madeira: 6 da bancada + 4 do armazém = 10, em duas pilhas dentro de 16.
 	_gather("trees", "lane", 4)  # cada trilha do bosque rende 2 madeiras; a primeira já deu 2
 	check(_inv("wood") == 10, "10 madeiras guardadas (%d)" % _inv("wood"))
 	var materials: Dictionary = database.get("quests").main_4_materials
-	check(materials.goals.size() == 2 and materials.goals[0].key == "warehouse" and materials.goals[1].key == "wood" and int(materials.goals[1].target) == 6, "main_4_materials: armazém + madeira 6")
+	check(materials.goals.size() == 1 and materials.goals[0].key == "warehouse", "main_4_materials: só o armazém (a madeira ficou na bancada)")
 	check(state.call("quest_error", "main_4_materials") != "", "sem armazém a missão não fecha")
-	state.set("coins", 100)
+	check(state.call("upgrade_error", "warehouse") != "", "o armazém espera a bancada (main_4_bench)")
+	state.set("coins", 400)
+	check(state.call("buy_upgrade", "workbench") == "", "bancada com 6 madeiras e 160 moedas")
+	check(_inv("wood") == 4 and int(state.get("coins")) == 240, "gastou 6 madeiras e 160 moedas")
+	check(state.call("claim_quest", "main_4_bench") == "", "main_4_bench")
 	check(state.call("buy_upgrade", "warehouse") == "", "constrói o armazém (40 moedas, madeira 4, pedra 2)")
-	check(_inv("wood") == 6 and _inv("stone") == 4 and int(state.get("coins")) == 60, "gastou 4 madeiras, 2 pedras e 40 moedas")
+	check(_inv("wood") == 0 and _inv("stone") == 4 and int(state.get("coins")) == 220, "gastou 4 madeiras, 2 pedras e 40 moedas (260 com os 20 da bancada)")
 	check(int(state.call("storage_capacity", "warehouse")) == 32, "armazém = 32")
 	check(state.call("claim_quest", "bloblo_warehouse") == "", "o Guia recebe o armazém")
 	check(_progress().current_line_quest("guide") == "guide_stone", "guia: pedra depois do armazém")
-	# main_4_materials NÃO consome a madeira: a bancada cobra os 6.
-	check(state.call("claim_quest", "main_4_materials") == "" and _inv("wood") == 6, "main_4_materials não consome madeira")
-	state.set("coins", 170)
-	check(state.call("buy_upgrade", "workbench") == "", "bancada com as 6 madeiras que sobraram")
-	check(_inv("wood") == 0, "madeira inteira usada")
-	check(state.call("claim_quest", "main_4_bench") == "", "main_4_bench")
+	state.call("dev_complete_quest", "build_planks")  # as seis tábuas agora vêm antes (passo do capítulo 15)
+	check(state.call("claim_quest", "main_4_materials") == "", "main_4_materials fecha com o armazém")
 	# Linha storage: abre com a bancada; tábuas e entrega dão um parafuso cada, sem sorteio.
 	check(_progress().current_line_quest("storage") == "storage_first_planks", "storage abre com a bancada")
 	check(database.get("quests").storage_first_planks.npc == "bloblo", "storage é da Bloblo")
@@ -209,6 +207,7 @@ func _chapter_five() -> void:
 	state.call("collect", "workbench")
 	check(_inv("plank") == 2, "duas tábuas feitas")
 	check(state.call("claim_quest", "storage_first_planks") == "" and _inv("bolt") == bolts + 1, "tábuas: 1 parafuso")
+	state.call("dev_content_day", 18)  # a primeira entrega só vale com a Vila (capítulo 18)
 	check(_progress().current_line_quest("storage") == "storage_first_delivery", "storage: entrega depois das tábuas")
 	state.get("inventory").add("carrot", 4)
 	check(state.call("fulfill_order", "vegetables") == "", "encomenda entregue")
@@ -270,7 +269,7 @@ func _requirement_graph() -> void:
 	for route: String in ["quarry", "lane"]:
 		var req: Dictionary = database.get("progression").activities[route].requirements
 		check(not str(req).contains("warehouse") and not str(req).contains("workbench"), "rota %s não pede armazém nem bancada" % route)
-	check(upgrades.cave_open.requirements.chapter == 13, "a caverna abre no capítulo 13")
+	check(upgrades.cave_open.requirements.growth == "explorer", "a caverna abre no Aventureiro (Praça e mata; antes capítulo 13)")
 	# Guias de origem: tábua aponta para a bancada, que já existe quando a ampliação é liberada.
 	check(upgrades.warehouse_2.requirements.quests == ["main_4_bench"], "ampliação só depois da bancada (origem da tábua existe)")
 	_fresh()
@@ -285,7 +284,7 @@ func _requirement_graph() -> void:
 
 func _setup_upgrades() -> void:
 	_fresh()
-	state.call("dev_jump_to_chapter", 13)
+	state.call("dev_jump_to_chapter", 15)
 	for id: String in ["silo", "fridge", "warehouse", "workbench"]:
 		_progress().owned[id] = true
 	for id: String in ["storage_first_planks", "storage_first_delivery"]:

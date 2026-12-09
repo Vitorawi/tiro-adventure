@@ -47,9 +47,9 @@ func _fresh(day: int = 1) -> void:
 	db.get("fishing").physics["bar_base"] = original_base
 
 
-## Mercado liberado (capítulo 13 e Pesca nível 3), sem dar a vara.
+## Mercado liberado (capítulo 18 e Pesca nível 3), sem dar a vara.
 func _market_open() -> void:
-	state.call("dev_jump_to_chapter", 12)
+	state.call("dev_jump_to_chapter", 17)
 	_f().xp = 100
 
 
@@ -94,9 +94,9 @@ func _shop() -> void:
 	_fresh()
 	var pack: Dictionary = db.get("progression").shop_items.reel_rod_pack
 	check(pack.rods == ["reel_rod"] and int(pack.price) == 180 and int(pack.materials.fiber) == 4 and int(pack.max) == 1, "1: dados do pacote")
-	check(str(pack.shop) == "market" and int(pack.requirements.chapter) == 13 and int(pack.requirements.fishing_level) == 3, "1: Feirante, capítulo 13 e pesca 3")
+	check(str(pack.shop) == "market" and int(pack.requirements.chapter) == 18 and int(pack.requirements.fishing_level) == 3, "1: Feirante, capítulo 18 e pesca 3")
 	check(state.call("shop_item_locked", "reel_rod_pack") != "", "1: bloqueado no começo")
-	state.call("dev_jump_to_chapter", 12)
+	state.call("dev_jump_to_chapter", 17)
 	check(state.call("shop_item_locked", "reel_rod_pack") != "", "1: sem pesca nível 3 ainda bloqueado")
 	check(state.call("shop_item_locked", "reel_rod_pack") == "Pesca nível 3", "1: motivo 'Pesca nível 3': " + str(state.call("shop_item_locked", "reel_rod_pack")))
 	_f().xp = 100
@@ -347,7 +347,7 @@ func _stew_and_growth() -> void:
 	_fresh()
 	state.growth.phase = "teething"
 	var row := _row("fish_meal")
-	check(not row.is_empty() and int(row.need) == 2 and str(row.item) == "fish_stew", "7: o Aventureiro pede 2 ensopados")
+	check(not row.is_empty() and int(row.need) == 1 and str(row.item) == "fish_stew", "7: o Aventureiro pede 1 ensopado (Praça e mata)")
 	var meals := _row("meals")
 	check(not meals.is_empty() and int(meals.need) == 3, "7: a ração de crescimento continua pedindo 3")
 	check(not row.has("body_level") or int(row.get("body_level", 0)) == 0, "7: o ensopado não leva Corpo")
@@ -368,19 +368,19 @@ func _stew_and_growth() -> void:
 func _story() -> void:
 	var q: Dictionary = db.get("quests")
 	var vara: Dictionary = q.merchant_fishing
-	check(str(vara.line) == "angling" and str(vara.npc) == "merchant" and str(vara.goals[0].key) == "rod:reel_rod", "8: merchant_fishing compra a vara")
-	check(int(vara.requirements.chapter) == 13 and str(vara.requirements.rod) == "bamboo_rod", "8: merchant_fishing pede capítulo 13 e a vara de bambu")
+	check(str(vara.line) == "angling" and str(vara.npc) == "bloblo" and str(vara.goals[0].key) == "rod:reel_rod", "8: merchant_fishing compra a vara")
+	check(vara.requirements.quests == ["cart_crate"], "8: merchant_fishing vem depois do caixote da carroça (Praça e mata, capítulo 15)")
 	check(int(vara.rewards.coins) == 20 and int(vara.rewards.items.bait_dough) == 4, "8: prêmio 20 moedas + 4 massas")
-	check(str(vara.go.action) == "shop:reel_rod_pack", "8: Ir abre o pacote")
+	check(str(vara.go.place) == "workbench", "8: Ir leva à bancada (a vara de molinete ainda é do pacote da Vila até a etapa da bancada)")
 	check(str(q.merchant_regular.get("line")) == "merchant", "8: a linha do Feirante continua livre (sem travar o comércio)")
 	var carp: Dictionary = q.bloblo_carp
 	check(str(carp.npc) == "bloblo" and str(carp.goals[0].key) == "fish:fish_carp" and int(carp.rewards.coins) == 25, "8: bloblo_carp")
 	check(carp.requirements.quests.has("merchant_fishing"), "8: a carpa vem depois da vara")
 	var stew: Dictionary = q.lais_fish_stew
-	check(str(stew.kind) == "main" and int(stew.chapter) == 14, "8: lais_fish_stew é do capítulo 14")
-	check(int(stew.order) > int(q.main_5_bricks.order) and int(stew.order) < int(q.explorer_6_eggs.order), "8: ordem antes de explorer_6_eggs")
+	check(str(stew.kind) == "main" and int(stew.chapter) == 16, "8: lais_fish_stew é do capítulo 16 (Praça e mata)")
+	check(int(stew.chapter) < int(q.growth_6_explorer.chapter) and int(stew.order) > int(q.farm_milk_porridge.order), "8: depois do mingau e antes do crescer do Aventureiro")
 	check(str(stew.goals[0].key) == "produce:fish_stew" and str(stew.goals[1].key) == "feed:fish_stew", "8: objetivos com os contadores reais")
-	check(bool(stew.goals[0].fresh) and bool(stew.goals[1].fresh) and int(stew.rewards.coins) == 30, "8: fresh e 30 moedas")
+	check(bool(stew.goals[0].fresh) and bool(stew.goals[1].fresh) and int(stew.rewards.coins) == 20, "8: fresh e 20 moedas (tabela da etapa 03)")
 	var orders: Dictionary = db.get("progression").orders
 	var lunch: Dictionary = orders.lais_fish_lunch
 	check(_same(lunch.inputs, {"fish_pacu": 2, "fish_stew": 1}) and int(lunch.rewards.coins) == 90 and str(lunch.customer) == "lais", "8: encomenda Peixe para o almoço")

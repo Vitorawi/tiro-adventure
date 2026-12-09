@@ -242,7 +242,8 @@ func _storage_and_reload_check() -> void:
 	check(not state.call("station", "workbench").queue.is_empty(), "fila sobrevive ao reload")
 	var filler: int = cap - _inv().count("braided_toy") - _inv().count("stick")
 	var item := "picnic_pack"
-	_inv().add(item, maxi(0, state.call("storage_capacity", "chest") - _inv().count(item) - _inv().count("stick")))
+	# Enche o baú até o teto contando tudo o que mora nele (a fita do passeio da coleira também vai para o baú)
+	_inv().add(item, maxi(0, int(state.call("storage_capacity", "chest")) - int(state.call("storage_used", "chest"))))
 	state.set("xp", 0)
 	state.call("dev_advance_time", 4000.0)
 	var got: Dictionary = state.call("collect", "workbench")

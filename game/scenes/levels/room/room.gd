@@ -3388,7 +3388,7 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 		return Rect2()
 	for sprite in _objects:
 		var action := str(sprite.get_meta("action", ""))
-		if not sprite.is_visible_in_tree() or (kind == "coop" and action != "place:chicken_coop") or (kind == "orchard" and action not in ["week:orchard", "place:orchard"]):
+		if not sprite.is_visible_in_tree() or (kind == "coop" and action != "place:chicken_coop") or (kind == "trail" and action != "place:trail") or (kind == "orchard" and action not in ["week:orchard", "place:orchard"]):
 			continue
 		var at := world_to_screen(sprite.position)
 		if not get_global_rect().grow(-24).has_point(at):

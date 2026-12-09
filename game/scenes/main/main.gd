@@ -97,6 +97,10 @@ func _ready() -> void:
 		var unseen := GameState.walk_result_view()
 		_queue_modal(func() -> void: _walk_result.show_result(unseen))
 		_queue_modal(func() -> void: _announce())
+	Events.leash_walk_finished.connect(func(result: Dictionary) -> void:
+		var view := WalkResult.leash_view(result)
+		_queue_modal(func() -> void: _walk_result.show_result(view))
+		_queue_modal(func() -> void: _announce()))
 	Events.trick_learned.connect(func(id: String) -> void:
 		if not GameState.trick_is_lesson(id):
 			_queue_modal(func() -> void: _celebration.show_trick(id)))
@@ -119,6 +123,8 @@ func _ready() -> void:
 		_queue_modal(func() -> void: _celebration.show_album_milestone(kind, key)))
 	# Nível de cozinheiro: aviso leve, tocável para abrir o Livro de receitas (menos telas por cima do jogo).
 	Events.chef_level_up.connect(_chef_notice)
+	# Degrau de coragem: aviso dourado (sem tela cheia), tocar abre os Passeios quando a Praça existe.
+	Events.courage_level_up.connect(_courage_notice)
 	# Patinha ganha com o jogo aberto: o cartão "Dia completo!" (a aula da comida e as patinhas que se completaram com o
 	# jogo fechado ficam de fora: `MealUi.live_paw` decide; o Bom dia conta as outras).
 	Events.paw_earned.connect(func(day: int) -> void:
@@ -344,7 +350,7 @@ func _flush_modals() -> void:
 	if Time.get_ticks_msec() < _reward_not_before: return
 	if CardViewer.is_open() or _card_open():
 		return
-	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current):
+	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current):
 		return
 	# O conteúdo da folha já fechou, mas sua moldura ainda pode estar saindo.
 	if bool(get_node("Sheet").get("_closing")): return
@@ -377,7 +383,7 @@ func story_card_pending() -> bool:
 
 
 func notice_blocked() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
+	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
 
 
 ## Onde o aviso TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
@@ -515,6 +521,8 @@ func show_screen(id: StringName) -> void:
 		TrickLesson.current().cancel()  # a aula também fica abaixo das abas
 	if is_instance_valid(YardPlay.current):
 		YardPlay.current.cancel()  # as brincadeiras ficam abaixo das abas: tocar numa aba sai sem gastar nada
+	if is_instance_valid(LeashWalk.current):
+		LeashWalk.current.cancel()  # o Passear junto também fica abaixo das abas
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
@@ -814,6 +822,12 @@ func _day_complete_notice() -> void:
 	Motion.fly_arc(fly, from, to, 0.9).tween_callback(func() -> void:
 		fly.queue_free()
 		_pop_pot())
+
+
+## Degrau de coragem: "O Tiro está Valente!" em dourado; o ícone do aviso é o do Tiro (medalhão na etapa 09).
+func _courage_notice(level: int) -> void:
+	var text := str(Database.courage.get("level_notice", "O Tiro está {name}!")).replace("{name}", GameState.courage_name(level))
+	_notice.notify("gold", text, UiKit.ui_icon("tab_pet"))
 
 
 ## Nível de cozinheiro: aviso com o ícone da habilidade; tocar abre o Livro de receitas.

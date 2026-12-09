@@ -47,18 +47,37 @@ func _run() -> void:
 	check(nature.disabled, "Natureza bloqueada no começo")
 	var places: Script = load("res://scripts/ui/places.gd")
 	var hint: Dictionary = places.call("unlock_hint", "nature")
-	check(str(hint.text).begins_with("Abre no capítulo 13\n") and hint.icon != null, "Natureza mostra capítulo 13 e ícone da história")
+	check(str(hint.text) == "Pela trilha atrás do mirante da Praça" and hint.icon != null, "Natureza mostra a dica da trilha e um ícone")
 	check(places.call("world_error", "farm") == "", "Sítio disponível no dia 1")
 	hint = places.call("unlock_hint", "park")
-	check(str(hint.text).begins_with("Abre no capítulo 12\n"), "park: abertura real no capítulo 12")
-	# Até o Dentinhos só aparecem os mundos abertos e a Vila trancada (F04 Parte B): Praça e Natureza esperam a Vila.
-	check(not (worlds.find_child("WorldCard_park", true, false) as Control).visible and not (worlds.find_child("WorldCard_nature", true, false) as Control).visible, "Praça e Natureza escondidas até a Vila abrir")
+	check(str(hint.text) == "Passeie com a Laís até lá", "park: dica do primeiro Passear junto")
+	# Praça e mata: antes do capítulo 12 só aparecem os mundos abertos (Casa e Sítio).
+	for world: String in ["village", "park", "nature"]:
+		check(not (worlds.find_child("WorldCard_" + world, true, false) as Control).visible, world + " escondida antes do capítulo 12")
+	await _check_list("locked")
+	# No capítulo 12 entram os trancados: Praça (Passear junto), Vila (capítulo 18) e Natureza (trilha).
+	var db_quests: Dictionary = root.get_node("Database").get("quests")
+	for id: String in db_quests:
+		if db_quests[id].get("kind", "") == "main" and int(db_quests[id].get("chapter", 0)) <= 11:
+			state.get("progress").claimed_quests[id] = true
+	state.call("_changed")
+	worlds.call("show_map")
+	await frames()
 	var locked_card: Button = worlds.find_child("WorldCard_village", true, false)
-	check(locked_card.visible and locked_card.disabled and locked_card.find_child("WorldLock", true, false).visible, "village: único destino bloqueado, com cadeado")
-	check(str(locked_card.find_child("WorldHint", true, false).get("text")) == "Quando o Tiro virar Dentinhos", "village: dica do Dentinhos")
+	check(locked_card.visible and locked_card.disabled and locked_card.find_child("WorldLock", true, false).visible, "village: trancada com cadeado no capítulo 12")
+	check(str(locked_card.find_child("WorldHint", true, false).get("text")) == "Depois que o Tiro virar Aventureiro", "village: dica do Aventureiro")
+	for world: String in ["park", "nature"]:
+		var card: Button = worlds.find_child("WorldCard_" + world, true, false)
+		check(card.visible and card.disabled, world + ": visível e trancada até o Passear junto/trilha")
+	state.get("progress").claimed_quests["park_leash"] = true
+	state.get("progress").claimed_quests["park_first_walk"] = true
+	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.call("_changed")
+	await frames()
+	check(not (worlds.find_child("WorldCard_park", true, false) as Button).disabled and (worlds.find_child("WorldCard_nature", true, false) as Button).disabled and locked_card.disabled, "depois do passo 2 só a Praça entra")
 	locked_card.pressed.emit()
 	check(worlds.get("current_world") == "house", "village: cartão fechado não permite viajar")
-	await _check_list("locked")
+	await _check_list("chapter12")
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
 	_hide_modals()
@@ -154,7 +173,7 @@ func _check_list(phase: String) -> void:
 		var list: Control = selector.find_child("WorldList", true, false)
 		check(list.get_child_count() == 5, "cinco mundos juntos")
 		check(panel.get_global_rect().position.y >= 64 and panel.get_global_rect().end.y <= main.get_node("Layout/TabBar").global_position.y, "lista entre HUD e abas em %s" % viewport)
-		var expected := 3 if phase == "locked" else 5
+		var expected := 2 if phase == "locked" else 5
 		var visible_rows: Array[Control] = []
 		for row: Control in list.get_children():
 			if row.visible:
@@ -172,7 +191,7 @@ func _check_list(phase: String) -> void:
 		if expected == 5:
 			check(last.size.x > first.size.x * 1.9, "último cartão (Natureza) ocupa as duas colunas")
 		else:
-			check(last.size.x < first.size.x * 1.1, "a Vila sozinha fica num cartão quadrado")
+			check(last.size.x < first.size.x * 1.1, "Casa e Sítio ficam em cartões quadrados")
 		check(selector.find_children("*", "ScrollContainer", true, false).is_empty(), "todos os destinos dispensam rolagem")
 		if "--list-shots" in OS.get_cmdline_user_args():
 			_hide_modals()

@@ -65,7 +65,10 @@ func _layout() -> void:
 	if not is_inside_tree() or size.x <= 0.0:
 		return
 	_watch_bar()
-	var g := CookV2.shell_geo(self)
+	# A geometria parte do tamanho do PAI: o do próprio nó cresce com o conteúdo e, em tela larga e baixa, as margens
+	# (calculadas a partir dele) realimentavam esse crescimento até travar.
+	var base := (get_parent() as Control).size if get_parent() is Control and (get_parent() as Control).size.x > 0.0 else size
+	var g := CookV2.shell_geo(self, false, base)
 	if g.key != _geo_key:
 		_geo_key = g.key
 		_geo = g
@@ -76,9 +79,9 @@ func _layout() -> void:
 	var top := g.cream_top + 6.0 + TABS_H + TABS_GAP
 	var margins := {
 		"margin_left": roundi(g.ix0),
-		"margin_right": roundi(size.x - g.ix1),
+		"margin_right": roundi(base.x - g.ix1),
 		"margin_top": roundi(top),
-		"margin_bottom": roundi(size.y - (g.cream_bot - 6.0)),
+		"margin_bottom": roundi(base.y - (g.cream_bot - 6.0)),
 	}
 	for key: String in margins:
 		if $Margin.get_theme_constant(key) != int(margins[key]):

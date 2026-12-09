@@ -15,6 +15,8 @@ static func describe(kind: String, id: String, amount: int = 1, trail: Array[Str
 			return _moments(id)
 		"growth_req":
 			return _growth_requirement(id, visited)
+		"courage":
+			return _courage(id)
 		"growth":
 			result = _growth_phase(id)
 		"stat":
@@ -74,6 +76,9 @@ static func describe(kind: String, id: String, amount: int = 1, trail: Array[Str
 					result["source_text"] = reward_source_text(id, giver)
 					result["detail"] = result.source_text + "\n" + ("Antes, avance até essa missão. " if step != giver else "") + str(result.detail)
 					result["reward_source"] = true
+					if (result.target as Dictionary).is_empty():
+						result["target"] = {"screen": "tasks"}  # passo sem destino próprio (ex.: o almoço de despedida): leva às Missões
+						result["action"] = "Ver missões"
 					return result
 				return _gift_source(id, amount, visited)
 			var source_amount := missing if source.kind == "recipe" else 1
@@ -213,8 +218,8 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		var id := key.trim_prefix("friend_gift:") if key.begins_with("friend_gift:") else "pipoca"
 		var def := GameState.friend_def(id)
 		var result := _base(str(goal.get("label", "Amigos do Tiro")), "Um petisco por amigo a cada 3 horas.", Places.goal_target(goal), "Ir")
-		if GameState.inventory.count(str(def.likes)) == 0:
-			return describe("item", str(def.likes), 1, trail)
+		if GameState.friend_like_count(id) == 0:
+			return describe("item", GameState.friend_like_item(id), 1, trail)
 		return result
 	if type == "stat" and key.begins_with("fish_size:"):
 		return _base(str(goal.get("label", "Peixe grande")), "Jogue bem: o peixe fica maior quanto mais tempo dentro da barra.", Places.goal_target(goal), "Ir")
@@ -229,6 +234,7 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		"quest": return describe("quest", key, 1, trail)
 		"project": return describe("project", key, 1, trail)
 		"growth": return describe("growth", key, 1, trail)
+		"courage": return describe("courage", key, amount, trail)
 		"have", "deliver":
 			var result := describe("item", key, amount, trail)
 			if type == "deliver":
@@ -354,6 +360,9 @@ static func _need(kind: String, id: String, amount: int) -> Dictionary:
 		"chapter":
 			have = GameState.progress.chapter_index()
 			label = _chapter_name(amount)
+		"courage":
+			have = GameState.courage()
+			label = "Coragem"
 		"project":
 			have = 1 if GameState.projects.is_completed(id) else 0
 			label = str(Database.project(id).get("name", id))
@@ -364,6 +373,9 @@ static func _need(kind: String, id: String, amount: int) -> Dictionary:
 		"stat":
 			have = GameState.progress.stat(id)
 			label = str(Database.progression.settings.stat_labels.get(id, id))
+			if id.begins_with("leash_walk:"):
+				var route := id.trim_prefix("leash_walk:")
+				label = "Passear junto: " + str(Database.walks.walks.get(route, {}).get("name", route))
 	return {"kind": kind, "id": id, "amount": amount, "have": have, "label": label}
 
 
@@ -461,6 +473,17 @@ static func _reward_step(item: String) -> String:
 	for quest_id: String in Database.quests:
 		if Database.quests[quest_id].get("kind") != "retired" and not GameState.progress.claimed_quests.has(quest_id) and int(Database.quests[quest_id].get("rewards", {}).get("items", {}).get(item, 0)) > 0:
 			return quest_id
+	return chapter_reward_step(item)
+
+
+## O último passo principal do capítulo cujo prêmio de capítulo dá o item ("" se nenhum capítulo dá).
+static func chapter_reward_step(item: String) -> String:
+	var chapters: Array = Database.progression.chapters
+	for index in range(chapters.size()):
+		if int(chapters[index].get("rewards", {}).get("items", {}).get(item, 0)) <= 0: continue
+		var steps: Array[String] = GameState.progress.main_quests(index + 1)
+		if not steps.is_empty():
+			return steps[steps.size() - 1]
 	return ""
 
 
@@ -479,6 +502,9 @@ static func reward_source_text(item: String, giver: String = "") -> String:
 			if goal.type == "deliver": deliveries[str(goal.key)] = int(deliveries.get(str(goal.key), 0)) + int(goal.target)
 		if not deliveries.is_empty(): text += " Entregue " + Database.describe_amounts(deliveries) + " para receber."
 		return text
+	if giver != "" and giver == chapter_reward_step(item):
+		var last: Dictionary = Database.quests[giver]
+		return "Prêmio do capítulo, ao concluir “%s”." % str(last.name)
 	return ""
 
 
@@ -626,7 +652,36 @@ static func need_icon(need: Dictionary) -> Texture2D:
 			return icon_for("growth_req", id)
 		"growth":
 			return icon_for("growth", id)
+		"courage":
+			return UiKit.ui_icon("tab_pet")
 	return UiKit.ui_icon("tab_tasks")
+
+
+## Coragem: o que é e de onde vêm os pontos (números lidos de `courage.json`). `id` = id do degrau (ou vazio).
+static func _courage(id: String) -> Dictionary:
+	var sources: Dictionary = Database.courage.get("sources", {})
+	var level_name := ""
+	for level: Dictionary in Database.courage.get("levels", []):
+		if str(level.id) == id:
+			level_name = str(level.name)
+	var title := "Coragem: " + level_name if level_name != "" else "Coragem"
+	var lines: Array[String] = [
+		"Passeie junto, uma vez por período: %d" % int(sources.get("leash_walk", 0)),
+		"Caminho novo: %d" % int(sources.get("route_first", 0)),
+		"Amigo novo: %d" % int(sources.get("friend_first", 0)),
+		"Truque novo: %d" % int(sources.get("trick_learned", 0)),
+		"Deixar passear: %d" % int(sources.get("free_walk", 0)),
+	]
+	var result := _base(title, "Passeie junto (uma vez por período), conheça caminhos e amigos.
+" + "
+".join(lines), _walks_target(), "Ir")
+	return result
+
+
+## Painel Passeios na Praça (sem alvo se a Praça ainda está fechada).
+static func _walks_target() -> Dictionary:
+	var target := Places.goal_target({"type": "courage", "key": ""})
+	return target if not target.is_empty() else {"world": "park", "hint": "Praça → portão dos passeios"}
 
 
 static func _go(target: Dictionary) -> void:
@@ -718,7 +773,11 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 					result = _base(str(row.label), "Faça %s no fogão com o Cozinhar junto." % Database.item_name(dish).to_lower(),
 						{"world": "house", "place": "cookbook:recipe:" + dish, "spot": "stove"}, "Ir")
 				elif counter == "trick_learned":
-					result = _base(str(row.label), "Aprenda Senta, Dá a pata e Deita na Aula do Tiro.", TrickUi.lesson_target(), "Ir")
+					result = _base(str(row.label), "Aprenda Senta, Dá a pata e Deita na Aula do Tiro, e o Fala e o Rola com a Nina.", TrickUi.lesson_target(), "Ir")
+				elif counter == "leash_walk":
+					result = _base(str(row.label), "Passeie junto com a Laís: painel Passeios, no portão da Praça.", _walks_target(), "Ir")
+				elif counter == "routes":
+					result = _base(str(row.label), "Passeie por caminhos diferentes. Cada caminho novo conta uma vez e dá coragem.", _walks_target(), "Ir")
 				else:
 					result = describe("stat", counter, int(row.need), trail)
 			"dishes":
@@ -734,6 +793,11 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 				result = _base(str(row.label), "Dê ao Tiro uma refeição que leve %s." % str(group.get("name", "o ingrediente")), group.get("go", {"screen": "pet"}), "Ir")
 			"trick_level":
 				result = _base(str(row.label), "Treine na Aula do Tiro.", TrickUi.lesson_target(), "Ir")
+			"courage":
+				result = describe("courage", str(row.level), 1, trail)
+				result.detail = "Passeie junto (uma vez por período), conheça caminhos e amigos. Aventureiro = %d pontos." % int(row.need)
+			"friends":
+				result = _base(str(row.label), "Na Praça, toque num amigo e dê o petisco que ele gosta: o primeiro petisco dá um coração.", {"world": "park", "hint": "Praça → toque no amigo"}, "Ir")
 			"collection": result = _base(str(row.label), "Faça na Costura da Praça.", {"world": "park", "place": "sewing"}, "Ir")
 			"moments":
 				result = _moments(str(row.pillar))
