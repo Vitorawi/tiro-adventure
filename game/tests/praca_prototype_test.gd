@@ -35,6 +35,7 @@ func _run() -> void:
 	state.call("dev_start_praca")
 	_state_checks()
 	_play_first_steps()
+	_teething_checks()
 	print("PRACA PROTOTYPE TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -73,3 +74,28 @@ func _play_first_steps() -> void:
 	check(state.call("leash_walk_error", "to_park") == "", "Passear junto até a Praça: " + str(state.call("leash_walk_error", "to_park")))
 	var plan: Dictionary = state.call("start_leash_walk", "to_park")
 	check(not plan.has("error"), "começa o primeiro Passear junto: " + str(plan.get("error", "")))
+
+
+## Atalho "pronto para Dentinhos": para antes de crescer, com tudo cumprido; Crescer! e o prêmio levam ao capítulo 12.
+func _teething_checks() -> void:
+	state.call("dev_start_teething")
+	var growth: RefCounted = state.get("growth")
+	var info: Dictionary = state.call("growth_info")
+	check(growth.phase == "puppy", "teething: fase Filhotinho: " + str(growth.phase))
+	check(bool(info.ready), "teething: growth_info pronto")
+	for row: Dictionary in info.requirements:
+		check(bool(row.done), "teething: requisito feito: " + str(row.id))
+	check(state.call("grow_error") == "", "teething: pode crescer: " + str(state.call("grow_error")))
+	check(not growth.ceremonies.has("teething"), "teething: ainda não cresceu")
+	check(_progress().call("current_main_quest") == "growth_3_teething", "teething: passo de crescer ativo: " + str(_progress().call("current_main_quest")))
+	check(_progress().call("chapter_index") == 11, "teething: capítulo 11")
+	check(state.call("quest_error", "growth_3_teething") != "", "teething: o prêmio só vale depois de crescer")
+	check(state.call("food_lesson_done") and not (state.call("new_unlocks") as Array).size() > 0, "teething: aulas dadas, sem Novo!")
+	check(not bool(state.get("dog").sleeping), "teething: Tiro acordado")
+	check(state.call("grow") == "", "teething: Crescer!")
+	check(growth.phase == "teething", "teething: virou Dentinhos")
+	check(state.call("quest_error", "growth_3_teething") == "", "teething: prêmio pronto: " + str(state.call("quest_error", "growth_3_teething")))
+	check(state.call("claim_quest", "growth_3_teething") == "", "teething: prêmio recebido")
+	check(_progress().call("chapter_index") == 12, "teething: capítulo 12 começou")
+	check(_progress().call("current_main_quest") == "park_leash", "teething: primeiro passo do 12 ativo: " + str(_progress().call("current_main_quest")))
+	check(state.get("inventory").call("count", "first_leash") == 1, "teething: coleira veio pela história")

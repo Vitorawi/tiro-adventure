@@ -8,6 +8,7 @@ const PAGES := {"resources": "Recursos", "progress": "Progresso", "growth": "Cre
 static var _page: String = "resources"
 ## Toque duplo para recomeçar do zero: guarda até quando o segundo toque vale.
 static var _reset_armed_until: float = 0.0
+static var _teething_armed_until: float = 0.0
 
 
 static func panel() -> Control:
@@ -146,6 +147,17 @@ static func _park(box: VBoxContainer) -> void:
 			(Engine.get_main_loop() as SceneTree).reload_current_scene.call_deferred()
 			return "Capítulo 12 pronto"
 		_reset_armed_until = Time.get_ticks_msec() / 1000.0 + 4.0
+		(box as SheetBuilder.LiveBox).refresh()
+		return "Toque de novo em 4 s para confirmar")
+	var armed_t := Time.get_ticks_msec() / 1000.0 < _teething_armed_until
+	_tool(proto, "Toque de novo para ZERAR e parar antes do Dentinhos" if armed_t else "Protótipo: pronto para Dentinhos", func() -> String:
+		if Time.get_ticks_msec() / 1000.0 < _teething_armed_until:
+			_teething_armed_until = 0.0
+			GameState.dev_start_teething()
+			SaveManager.save_game()
+			(Engine.get_main_loop() as SceneTree).reload_current_scene.call_deferred()
+			return "Pronto para crescer"
+		_teething_armed_until = Time.get_ticks_msec() / 1000.0 + 4.0
 		(box as SheetBuilder.LiveBox).refresh()
 		return "Toque de novo em 4 s para confirmar")
 	_section(box, "Passear junto", "Roda a rodada inteira com um relatório montado do plano")

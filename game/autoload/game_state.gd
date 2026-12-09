@@ -5343,7 +5343,88 @@ func dev_start_praca() -> void:
 	finish_week_arrival()
 	finish_home_tour()
 	dev_jump_to_chapter(11)
-	# Compras e coisas da semana que os passos 1–11 pedem (o atalho só marca os passos).
+	_dev_week_things()
+	# Fase Dentinhos "de verdade": cerimônias vistas, nada pendente.
+	dev_set_phase("teething")
+	for id: String in ["puppy", "teething"]:
+		growth.ceremonies[id] = {"at": now(), "seen": true, "before": "newborn" if id == "puppy" else "puppy", "before_coat": 0.0,
+			"delivered": growth.delivered.get(id, {}).duplicate(true), "summary": {}, "after_coat": 0.0}
+	growth.pending_reveal = ""
+	growth.ready_seen = "teething"
+	_dev_week_finish()
+
+
+## Protótipo "Praça e mata": ZERA o save e para EXATAMENTE antes de o Tiro virar Dentinhos. É o jogador do último passo
+## principal do capítulo 11 (virar Dentinhos) com todos os requisitos feitos; quem aperta Crescer! é o jogador.
+func dev_start_teething() -> void:
+	if not BuildInfo.is_dev():
+		return
+	reset()
+	finish_week_arrival()
+	finish_home_tour()
+	dev_jump_to_chapter(10)
+	# Capítulo 11: todos os passos menos o de crescer (que fica ativo).
+	var last := str(Database.week_story.growth_steps.get("teething", ""))
+	for id: String in progress.main_quests(11):
+		if id == last:
+			break
+		_dev_complete_quest(id)
+	if growth.phase != "puppy":
+		dev_set_phase("puppy")
+	_dev_week_things()
+	growth.ceremonies["puppy"] = {"at": now(), "seen": true, "before": "newborn", "before_coat": 0.0,
+		"delivered": growth.delivered.get("puppy", {}).duplicate(true), "summary": {}, "after_coat": 0.0}
+	growth.pending_reveal = ""
+	_dev_teething_requirements()
+	_dev_week_finish()
+	_sync_growth()
+	_changed()
+
+
+## Cumpre de verdade cada requisito do Dentinhos nos contadores que o `growth_info` lê.
+func _dev_teething_requirements() -> void:
+	# O mordedor chega à Mochila e é entregue pelo caminho normal.
+	inventory.add("chew_ring")
+	deliver_growth("chew_ring")
+	progress.stats["well_fed_day"] = maxi(progress.stat("well_fed_day"), 6)
+	# Oito pratos de refeição (3 tipos), com ovo, fruta e peixe.
+	var pool: Array[Dictionary] = []
+	for combo: Dictionary in DishRules.combinations(11):
+		if str(combo.type) in ["papinha", "sopinha", "mingau"] and DishRules.is_meal(str(combo.type)):
+			pool.append(combo)
+	var picked: Array[Dictionary] = []
+	for group: String in ["egg", "fruit", "fish"]:
+		for combo: Dictionary in pool:
+			if combo not in picked and _dish_in_group(combo.ingredients, Database.growth.key_groups[group]):
+				picked.append(combo)
+				break
+	for type: String in ["papinha", "sopinha", "mingau"]:
+		for combo: Dictionary in pool:
+			if combo not in picked and str(combo.type) == type:
+				picked.append(combo)
+				break
+	for combo: Dictionary in pool:
+		if picked.size() >= 8:
+			break
+		if combo not in picked:
+			picked.append(combo)
+	for i in picked.size():
+		var combo: Dictionary = picked[i]
+		var key := DishRules.key_of(str(combo.type), combo.ingredients)
+		growth.phase_dishes[key] = {"type": combo.type, "ingredients": DishRules.canon(combo.ingredients), "meal": true}
+		week.dishes["dish:" + key] = {"stars": 2 if i == 0 else 1, "made": 1, "day": 1}
+	progress.stats["play"] = progress.stat("play") + 8
+	progress.stats["play_catch"] = progress.stat("play_catch") + 1
+	progress.stats["play_run"] = progress.stat("play_run") + 1
+	progress.stats["trick_learned"] = maxi(progress.stat("trick_learned"), 3)
+	progress.stats["trick:sit"] = maxi(progress.stat("trick:sit"), 8)
+	# Almoço de despedida servido (vovó, Laís e Tiro).
+	for role: String in Database.week_story.farewell.roles:
+		week.farewell[role] = "puppy_mash"
+
+
+## Compras, contadores, presentes e truques que os passos 1–11 pedem (o atalho DEV só marca os passos).
+func _dev_week_things() -> void:
 	for id: String in ["dog_bed", "stove", "silo", "fridge", "chicken_coop"]:
 		_dev_satisfy_upgrade(id)
 	# Contadores que os passos 1–11 deixam para trás (abrem a Mochila, o Álbum etc., como num jogo de verdade).
@@ -5366,13 +5447,10 @@ func dev_start_praca() -> void:
 	for id: String in ["sit", "paw", "lie_down"]:
 		progress.tricks[id] = true
 		progress.stats["trick:" + id] = maxi(progress.stat("trick:" + id), 3)
-	# Fase Dentinhos "de verdade": cerimônias vistas, nada pendente.
-	dev_set_phase("teething")
-	for id: String in ["puppy", "teething"]:
-		growth.ceremonies[id] = {"at": now(), "seen": true, "before": "newborn" if id == "puppy" else "puppy", "before_coat": 0.0,
-			"delivered": growth.delivered.get(id, {}).duplicate(true), "summary": {}, "after_coat": 0.0}
-	growth.pending_reveal = ""
-	growth.ready_seen = "teething"
+
+
+## Aulas e lições dadas, moedas, Tiro acordado e alimentado, nada de "Novo!" pendente (fecha os dois atalhos).
+func _dev_week_finish() -> void:
 	# Aulas e lições da semana já dadas; só as da Praça (`late`) ficam para quando chegar a hora.
 	finish_food_lesson()
 	note_growth_lesson()
