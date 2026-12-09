@@ -228,13 +228,24 @@ static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
 	return "new" if fresh else ""
 
 
+## "Ir" de um passo que pede Passear junto: o primeiro passeio (até a Praça) começa direto; depois o "Ir" abre o menu de
+## Passeios no portão da Praça, com o caminho pedido em destaque, para o jogador aprender onde fica.
+static func open_leash(route: String) -> void:
+	if GameState.leash_tutorial_pending(route):
+		LeashWalk.start(route)
+		return
+	var spot := Database.place_with_panel("walks")
+	WalksUi.focus_route = route
+	Events.world_requested.emit(str(spot[0]), str(spot[1]))
+
+
 ## Ações das salas e dos botões "Ir": "place:<id>" | "npc:<id>" | "buy:<construção>" |
 ## "market:<aba>" | foco direto em "recipe:", "route:", "order:" ou "crop:" <id>.
 static func run(world_id: String, action: String) -> void:
 	if action == "growth":
 		GrowthUi.open()
 	elif action.begins_with("leash:"):
-		LeashWalk.start(action.trim_prefix("leash:"))
+		open_leash(action.trim_prefix("leash:"))
 	elif action.begins_with("friend_visit:"):
 		var reason := GameState.collect_friend_visit(action.trim_prefix("friend_visit:"))
 		if reason != "":
@@ -891,7 +902,7 @@ static func go(target: Dictionary) -> void:
 	if target.has("farewell"):
 		WeekStoryUi.open_farewell()
 	elif target.has("leash"):
-		LeashWalk.start(str(target.leash))
+		open_leash(str(target.leash))
 	elif target.has("meal"):
 		MealUi.open_today()
 	elif target.has("kitchen"):

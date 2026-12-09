@@ -15,6 +15,7 @@ var main: Control
 var leash: GDScript
 var toasts: Array[String] = []
 var worlds: Array[String] = []
+var places: Array[String] = []
 
 
 func _initialize() -> void:
@@ -198,7 +199,9 @@ func _run() -> void:
 	leash = load("res://scripts/ui/leash_walk.gd")
 	Motion.reduced = true
 	events.toast_requested.connect(func(text: String) -> void: toasts.append(text))
-	events.world_requested.connect(func(world: String, _place: String) -> void: worlds.append(world))
+	events.world_requested.connect(func(world: String, place: String) -> void:
+		worlds.append(world)
+		places.append(place))
 	root.size = Vector2i(360, 780)
 	await frames(2)
 	_fresh()
@@ -214,6 +217,9 @@ func _run() -> void:
 	await _scare_and_calm()
 	await _cancel_by_tab()
 	await _finish_early()
+	await _only_first_skips()
+	await _ir_opens_menu()
+	await _confirm_screen()
 	await _skip_first()  # antes do tutorial: ele termina entrando na Praça e daí 'Conhecer a Praça' não aparece mais
 	await _tutorial()
 	await _forest()
@@ -311,10 +317,9 @@ func _open_by_button() -> void:
 	check((main.get("_row2_blockers") as Dictionary).has("leash_walk"), "linha 2 do HUD bloqueada")
 	check(not (state.get("park").leash_open as Dictionary).is_empty(), "a rodada fica aberta no estado")
 	check(float(state.get("dog").call("get_need", "energy", state.call("now"))) < energy_before, "gasta energia ao começar")
-	for node_name: String in ["LeashStage", "LeashTiro", "LeashLais", "LeashLine", "RhythmMeter", "RhythmMarker", "LeashProgress", "LeashHint", "LeashExit"]:
+	for node_name: String in ["LeashStage", "LeashTiro", "LeashLais", "LeashLine", "RhythmMeter", "RhythmMarker", "LeashProgress", "LeashHint"]:
 		check(walk.find_child(node_name, true, false) != null, "nó " + node_name)
-	var exit := walk.find_child("LeashExit", true, false) as Control
-	check(exit.size.x >= 44.0 and exit.size.y >= 44.0, "Sair tem alvo >= 44 (%s)" % exit.size)
+	check(walk.find_child("LeashExit", true, false) == null, "não há botão Sair: só Terminar (ou Pular no primeiro passeio)")
 	walk.call("cancel")
 	await frames(2)
 	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "Sair desfaz a rodada")
@@ -352,12 +357,13 @@ func _touch_rhythm() -> void:
 	var held_gain := float(walk.get("progress")) - slow_from
 	release(stage_point())
 	check(held_gain > 0.0 and held_gain < 1.0 / float(walk.get("_duration")), "segurando anda a 0,6 da velocidade (%.4f)" % held_gain)
-	# Tocar no Sair não conta como segurar a guia.
-	var exit := walk.find_child("LeashExit", true, false) as Control
-	var center := exit.get_global_rect().get_center()
+	# Tocar no Terminar não conta como segurar a guia (e a confirmação que abre pausa o jogo).
+	var finish_button := walk.find_child("LeashFinish", true, false) as Control
+	var center := finish_button.get_global_rect().get_center()
 	press(center)
-	check(not bool(walk.get("holding")), "o toque no Sair não segura a guia")
+	check(not bool(walk.get("holding")), "o toque no Terminar não segura a guia")
 	release(center)
+	await frames(2)
 	walk.call("cancel")
 	await frames(2)
 
@@ -579,9 +585,20 @@ func _finish_early() -> void:
 	check(finish != null and finish.visible and (skip == null or not skip.visible), "passeio normal: Terminar sempre visível, sem Pular")
 	check(finish != null and finish.size.y >= 44.0 and finish.size.x >= 44.0, "Terminar com alvo >= 44")
 	check(finish != null and Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(finish.get_global_rect()), "Terminar dentro da tela")
-	# No começo (antes do mínimo) vale como Sair: nada conta e a energia volta.
+	# No começo (antes do mínimo): a confirmação diz que não conta; Continuar volta ao passeio parado até então.
 	steps(walk, 3.0)
 	await click(finish)
+	await frames(2)
+	check(bool(walk.get("confirming")) and walk.find_child("ConfirmText", true, false) != null, "Terminar abre a confirmação")
+	check("não conta" in str(walk.call("confirm_text")), "antes de 20 por cento: diz que não conta (%s)" % walk.call("confirm_text"))
+	var held_progress := float(walk.get("progress"))
+	walk.call("tick", 5.0)
+	check(is_equal_approx(float(walk.get("progress")), held_progress), "com a confirmação aberta o passeio fica parado")
+	await click(walk.find_child("ConfirmKeep", true, false) as Control)
+	check(game() == walk and not bool(walk.get("confirming")) and walk.find_child("LeashConfirm", true, false) == null, "Continuar volta ao passeio")
+	await click(finish)
+	await frames(2)
+	await click(walk.find_child("ConfirmEnd", true, false) as Control)
 	check(game() == null and int(state.get("progress").call("stat", "leash_walk")) == 0, "terminar cedo demais não conta nada")
 	check(not toasts.is_empty() and "cedo" in toasts[toasts.size() - 1], "e avisa (%s)" % [toasts])
 	# No meio: conta o caminho, mostra o cartão com o selo "Terminou cedo".
@@ -596,6 +613,10 @@ func _finish_early() -> void:
 	var seen: Array[Dictionary] = []
 	events.leash_walk_finished.connect(func(result: Dictionary) -> void: seen.append(result), CONNECT_ONE_SHOT)
 	await click(finish)
+	await frames(2)
+	var text := str(walk.call("confirm_text"))
+	check("%" in text and "andou" in text and "coragem" in text, "a confirmação diz o que ele ganha (%s)" % text)
+	await click(walk.find_child("ConfirmEnd", true, false) as Control)
 	var outcome: Dictionary = seen[0] if not seen.is_empty() else {}
 	check(not outcome.is_empty() and not outcome.has("error") and bool(outcome.get("early", false)), "Terminar no meio conclui: %s" % [outcome])
 	check(int(state.get("progress").call("stat", "leash_walk:park_loop")) == 1, "o caminho conta")
@@ -606,6 +627,93 @@ func _finish_early() -> void:
 	if ok != null:
 		await click(ok)
 	await frames(8)
+
+
+## Depois do primeiro passeio (andando ou pulando) o passeio da Praça só tem Terminar: sem Pular e sem botão Sair.
+func _only_first_skips() -> void:
+	for how: String in ["skip", "stat"]:
+		_fresh()
+		state.get("park").leash_tutorial = 0
+		var first := await open_manual("to_park")
+		if first == null:
+			return
+		quiet_modals()
+		check(bool(state.call("leash_tutorial_pending", "to_park")), "antes de passear: tutorial pendente (%s)" % how)
+		if how == "skip":
+			await click(first.find_child("LeashSkip", true, false) as Control)
+		else:
+			# Passeio contado por outro caminho (DEV/antigo): o tutorial não pode reaparecer.
+			first.call("cancel")
+			await frames(2)
+			state.get("progress").stats["leash_walk:to_park"] = 1
+		check(int(state.get("progress").call("stat", "leash_walk:to_park")) >= 1, "primeiro passeio contado (%s)" % how)
+		check(not bool(state.call("leash_tutorial_pending", "to_park")), "tutorial feito para sempre (%s)" % how)
+		quiet_modals()
+		var again := await open_manual("to_park")
+		if again != null:
+			check(not (again.find_child("LeashSkip", true, false) as Control).visible, "o mesmo caminho de novo não tem Pular (%s)" % how)
+			again.call("cancel")
+			await frames(2)
+		var loop := await open_manual("park_loop")
+		if loop == null:
+			return
+		quiet_modals()
+		var finish := loop.find_child("LeashFinish", true, false) as Control
+		var skip := loop.find_child("LeashSkip", true, false) as Control
+		check(finish != null and finish.visible and (skip == null or not skip.visible), "park_loop: só Terminar, sem Pular (%s)" % how)
+		check(loop.find_child("LeashExit", true, false) == null, "park_loop: sem botão Sair (%s)" % how)
+		loop.call("cancel")
+		await frames(2)
+		await frames(4)
+
+
+## O "Ir" de um passo que pede Passear junto abre o menu de Passeios (e não o minijogo); só o primeiro passeio vai direto.
+func _ir_opens_menu() -> void:
+	_fresh()
+	quiet_modals()
+	var places_script := load("res://scripts/ui/places.gd") as GDScript
+	worlds.clear()
+	places.clear()
+	places_script.call("go", {"leash": "park_loop"})
+	await frames(2)
+	check(game() == null, "o Ir não começa o minijogo direto")
+	check("park" in worlds and "walk" in places, "o Ir abre o menu de Passeios no portão da Praça (%s / %s)" % [worlds, places])
+	check(str((load("res://scripts/ui/walks_ui.gd") as GDScript).get("focus_route")) == "park_loop", "o caminho pedido fica em destaque")
+	# O primeiro passeio (cartão trancado da Praça) continua indo direto.
+	state.get("park").leash_tutorial = 0
+	state.get("progress").stats.erase("leash_walk:to_park")
+	places_script.call("go", {"leash": "to_park"})
+	await frames(2)
+	check(game() != null, "o primeiro passeio (Até a Praça) começa direto")
+	if game() != null:
+		game().call("cancel")
+		await frames(2)
+
+
+## A confirmação do Terminar (visual v2): texto, botões Continuar (verde) e Terminar (amarelo), alvos >= 44, dentro da tela.
+func _confirm_screen() -> void:
+	_fresh()
+	var walk := await open_manual("park_loop")
+	if walk == null:
+		return
+	quiet_modals()
+	steps(walk, float(walk.get("_duration")) * 0.3)
+	await click(walk.find_child("LeashFinish", true, false) as Control)
+	await frames(3)
+	var keep := walk.find_child("ConfirmKeep", true, false) as Button
+	var end := walk.find_child("ConfirmEnd", true, false) as Button
+	var card := walk.find_child("ConfirmCard", true, false) as Control
+	check(keep != null and end != null and card != null, "confirmação com Continuar e Terminar")
+	if keep != null and end != null and card != null:
+		check(keep.size.y >= 44.0 and end.size.y >= 44.0 and keep.size.x >= 44.0 and end.size.x >= 44.0, "botões com alvo >= 44")
+		check(bool(keep.get_meta("wood_primary", false)) and not bool(end.get_meta("wood_primary", false)), "Continuar é o verde, Terminar o amarelo")
+		check(Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(card.get_global_rect()), "cartão dentro da tela (%s)" % card.get_global_rect())
+		check(card.get_global_rect().encloses(keep.get_global_rect()) and card.get_global_rect().encloses(end.get_global_rect()), "botões dentro do cartão")
+	check("andou" in str(walk.call("confirm_text")) and "guardada" in str(walk.call("confirm_text")), "antes da metade: diz que a coragem do dia fica guardada (%s)" % walk.call("confirm_text"))
+	await click(keep)
+	check(game() == walk and not bool(walk.get("confirming")), "Continuar volta ao passeio")
+	walk.call("cancel")
+	await frames(2)
 
 
 func _skip_first() -> void:

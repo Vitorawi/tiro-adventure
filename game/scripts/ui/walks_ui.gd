@@ -37,6 +37,10 @@ static func _arm(value: float) -> void:
 
 # --- Entrada -------------------------------------------------------------------------------
 
+## Caminho pedido pelo "Ir" de uma missão: vem primeiro na lista e leva o botão principal.
+static var focus_route := ""
+
+
 static func build() -> Control:
 	return _board("")
 
@@ -118,9 +122,13 @@ static func _frame(model: Dictionary, width: float, only: String = "") -> Contro
 	if header != null:
 		holder.add_child(header)
 		natural += header.custom_minimum_size.y + GAP
-	var first_open := true
-	for id: String in lists.open:
-		var card := _walk_card(id, card_w, false, first_open)
+	var first_open: bool = focus_route == "" or not focus_route in (lists.open as Array)
+	var ordered: Array = (lists.open as Array).duplicate()
+	if focus_route in ordered:
+		ordered.erase(focus_route)
+		ordered.push_front(focus_route)
+	for id: String in ordered:
+		var card := _walk_card(id, card_w, false, first_open or id == focus_route)
 		first_open = false
 		holder.add_child(card)
 		natural += card.custom_minimum_size.y + GAP

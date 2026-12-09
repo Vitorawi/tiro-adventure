@@ -7572,11 +7572,22 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	var plan := LeashRules.plan(block, rules, seed, _leash_story(route), friend != "" and friend_unlocked(friend), buddy_data)
 	plan["id"] = id
 	plan["route"] = route
-	var tutorial: Dictionary = rules.get("tutorial", {})
-	plan["tutorial"] = route == str(tutorial.get("route", "")) and park.leash_tutorial < (tutorial.get("steps", []) as Array).size()
+	plan["tutorial"] = leash_tutorial_pending(route)
 	park.leash_open = {"id": id, "route": route, "seed": seed, "started_at": now(), "plan": plan.duplicate(true), "energy": energy, "story": plan.story.duplicate(true)}
 	_changed()
 	return plan
+
+
+## O primeiro passeio (o do tutorial, até a Praça) ainda não foi feito? Só ele tem o Pular e o "Ir" que começa direto.
+## Se o passeio já foi contado (andando, Pular ou DEV), o tutorial fica feito para sempre.
+func leash_tutorial_pending(route: String) -> bool:
+	var tutorial: Dictionary = Database.leash.get("tutorial", {})
+	if route != str(tutorial.get("route", "")):
+		return false
+	var steps := (tutorial.get("steps", []) as Array).size()
+	if progress.stat("leash_walk:" + route) > 0 and park.leash_tutorial < steps:
+		park.leash_tutorial = steps
+	return park.leash_tutorial < steps
 
 
 ## Termina a rodada com o relatório da tela. Relatório inválido: {error} e nada muda (a rodada segue aberta).

@@ -109,7 +109,8 @@ var _marker: Control
 var _track: Control
 var _hint: Label
 var _say: Control
-var _exit: Button
+var confirming := false  # a confirmação do Terminar está aberta: o passeio fica parado
+var _confirm: Control
 var _finish: Button  # "Terminar": encerra no meio, valendo o trecho andado (no primeiro passeio vira "Pular")
 var _skip: Button
 var _tut_panel: Control
@@ -135,6 +136,7 @@ static func start(route_id: String, buddy: String = "") -> LeashWalk:
 static func open(host: Node, route_id: String, options: Dictionary = {}) -> LeashWalk:
 	if is_instance_valid(current):
 		return null
+	WalksUi.focus_route = ""
 	var plan_data := GameState.start_leash_walk(route_id, str(options.get("buddy", "")))
 	if plan_data.has("error"):
 		Events.toast_requested.emit(str(plan_data.error))
@@ -169,7 +171,7 @@ func _ready() -> void:
 		_tutorial_check()
 
 
-## Sair pela aba, pelo Esc ou pelo voltar do celular: igual ao botão Sair (devolve a energia, nada se perde).
+## Sair pela aba, pelo Esc ou pelo voltar do celular (não há botão Sair): devolve a energia, nada se perde e nada conta.
 func cancel() -> void:
 	_close()
 
@@ -280,8 +282,6 @@ func _build() -> void:
 	_hint.theme = HomeUi.theme(17, Palette.WOOD_CREAM, Palette.WOOD_INK, 5)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hint)
-	_exit = FrameCard.button("Sair", "yellow", 96.0, "LeashExit", _close)
-	add_child(_exit)
 	_finish = FrameCard.button(str(_texts.get("finish", "Terminar")), "yellow", 132.0, "LeashFinish", finish_early)
 	add_child(_finish)
 	_skip = FrameCard.button(str(_texts.get("skip", "Pular")), "yellow", 132.0, "LeashSkip", skip)
@@ -341,9 +341,7 @@ func _layout() -> void:
 		return
 	var k := _k()
 	var top := Hud.ROW1_TOP
-	_exit.reset_size()
-	_exit.position = Vector2(12.0 * k, top - 2.0)
-	_track.position = Vector2(_exit.position.x + _exit.size.x + 12.0 * k, top + 4.0)
+	_track.position = Vector2(12.0 * k, top + 4.0)
 	_track.size = Vector2(size.x - _track.position.x - 14.0 * k, 32.0)
 	_meter.position = Vector2(14.0 * k, top + 52.0)
 	_meter.size = Vector2(size.x - 28.0 * k, 28.0)
@@ -374,7 +372,7 @@ func _layout() -> void:
 # --- Entrada -------------------------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if finished or state == "done":
+	if finished or state == "done" or confirming:
 		return
 	var point := Vector2.ZERO
 	var pressed := false
@@ -422,7 +420,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _over_button(point: Vector2) -> bool:
-	for button: Control in [_exit, _tut_button, _finish, _skip]:
+	for button: Control in [_tut_button, _finish, _skip]:
 		if button != null and button.is_visible_in_tree() and button.get_global_rect().has_point(point):
 			return true
 	return false
@@ -466,7 +464,7 @@ func _process(delta: float) -> void:
 
 ## Um passo do jogo. Os testes chamam direto com passos curtos (o `_process` fica desligado com `manual`).
 func tick(delta: float) -> void:
-	if finished:
+	if finished or confirming:
 		return
 	_time += delta
 	_phase += delta * (5.0 + 9.0 * rhythm) * (0.0 if state in ["sulk", "frozen", "tutorial"] else 1.0)
@@ -645,11 +643,81 @@ func _tick_ending(delta: float) -> void:
 		complete()
 
 
-## "Terminar": encerra o passeio agora, valendo o que já foi feito (relatório `early` com o trecho andado). Nos primeiros
-## instantes (antes de `leash.json → early.min`) não há o que contar: vale como Sair (energia devolvida, nada conta).
+## "Terminar": pede a confirmação (diz o que se perde) e, só se ele confirmar, encerra o passeio valendo o trecho andado.
 func finish_early() -> void:
-	if finished or state == "ending" or _tutorial:
+	if finished or state == "ending" or _tutorial or confirming:
 		return
+	_open_confirm()
+
+
+## Texto da confirmação: o que ele ganha andando só `progress` do caminho.
+func confirm_text() -> String:
+	var early_rules: Dictionary = _rules.get("early", {})
+	if progress < float(early_rules.get("min", 0.2)):
+		return str(_texts.get("confirm_short", ""))
+	var text := str(_texts.get("confirm_body", "")) % roundi(progress * 100.0)
+	if progress < float(early_rules.get("full_courage_from", 0.5)):
+		text += " " + str(_texts.get("confirm_courage", ""))
+	return text
+
+
+func _open_confirm() -> void:
+	confirming = true
+	holding = false
+	_pointer = -2
+	_confirm = Control.new()
+	_confirm.name = "LeashConfirm"
+	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_confirm.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_confirm)
+	FrameCard.dim(_confirm)
+	var k := _k()
+	var width := minf(size.x - 32.0 * k, 330.0)
+	var card := FrameCard.card_panel("ConfirmCard")
+	_confirm.add_child(card)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.position = Vector2(16, 14)
+	card.add_child(body)
+	var title := StepCardUi.wood(str(_texts.get("confirm_title", "")), 20)
+	title.name = "ConfirmTitle"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(title)
+	var label := StepCardUi.wood(confirm_text(), 16)
+	label.name = "ConfirmText"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(width - 32.0, 0)
+	body.add_child(label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	body.add_child(row)
+	row.add_child(FrameCard.button(str(_texts.get("confirm_keep", "Continuar")), "green", 120.0, "ConfirmKeep", _close_confirm))
+	row.add_child(FrameCard.button(str(_texts.get("finish", "Terminar")), "yellow", 120.0, "ConfirmEnd", _confirm_end))
+	body.size = Vector2(width - 32.0, 0)
+	card.size = Vector2(width, 0)
+	_place_confirm.call_deferred(card, body)
+
+
+func _place_confirm(card: Control, body: Control) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(body):
+		return
+	body.size = Vector2(card.size.x - 32.0, body.get_combined_minimum_size().y)
+	card.size = Vector2(card.size.x, body.size.y + 28.0)
+	card.position = ((size - card.size) * 0.5).round()
+
+
+func _close_confirm() -> void:
+	confirming = false
+	if is_instance_valid(_confirm):
+		_confirm.queue_free()
+	_confirm = null
+
+
+func _confirm_end() -> void:
+	_close_confirm()
 	if progress < float(_rules.get("early", {}).get("min", 0.2)):
 		Events.toast_requested.emit(str(_texts.get("finish_short", "")))
 		_close()

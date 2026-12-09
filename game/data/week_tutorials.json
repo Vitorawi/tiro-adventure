@@ -984,7 +984,7 @@
         },
         {
           "target": "LeashGo_park_loop",
-          "say": "Aqui você vai junto: mais coragem, experiência e achados pelo cheiro. Toque para ir!"
+          "say": "Aqui você vai junto: mais coragem, experiência e achados pelo cheiro. Se cansar no meio, toque em Terminar: conta o que você andou, mas rende menos. Toque para ir!"
         }
       ],
       "done": "leash_walk:park_loop",
