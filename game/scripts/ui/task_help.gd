@@ -214,6 +214,10 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		return _base(str(goal.get("label", "Truques")), "Treine 3 acertos na Praça." if key == "trick_learned" else "Peça um truque; recarga por truque.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key.begins_with("trick_learned:"):
 		return _base(str(goal.get("label", "Truques")), "Treine na Praça com a Nina.", Places.goal_target(goal), "Ir")
+	if type == "stat" and key == "calm" and str(goal.get("friend", "")) != "":
+		var shy_id := str(goal.friend)
+		var shy_name := str(GameState.friend_def(shy_id).get("name", "o amigo"))
+		return _base(str(goal.get("label", "Fazer carinho")), "Na Praça, depois de conhecer %s, o Tiro fica tímido e tremendo. Toque nele para fazer carinho." % shy_name, Places.goal_target(goal), "Ir até %s" % shy_name)
 	if type == "stat" and (key == "friend_level" or key.begins_with("friend_gift")):
 		var id := key.trim_prefix("friend_gift:") if key.begins_with("friend_gift:") else "pipoca"
 		var def := GameState.friend_def(id)

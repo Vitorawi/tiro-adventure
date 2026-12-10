@@ -1589,6 +1589,11 @@
     "rewards": {
       "coins": 15
     },
+    "requirements": {
+      "quests": [
+        "trail_walk"
+      ]
+    },
     "kind": "line",
     "line": "guide",
     "order": 20
@@ -2118,6 +2123,11 @@
         "ribbon": 2
       }
     },
+    "requirements": {
+      "quests": [
+        "park_talk"
+      ]
+    },
     "kind": "line",
     "line": "nina",
     "order": 50
@@ -2222,7 +2232,7 @@
   "nina_pipoca": {
     "npc": "nina",
     "name": "Amiga da Pipoca",
-    "dialogue": "A Pipoca é doida por passeio. Conheça ela e, se o Tiro tremer, faça carinho!",
+    "dialogue": "A Pipoca é doida por passeio. Conheça ela e, se o Tiro ficar tímido, faça carinho nele!",
     "goals": [
       {
         "type": "stat",
@@ -2235,11 +2245,17 @@
         "key": "calm",
         "target": 1,
         "fresh": true,
-        "label": "Acalmar o Tiro com carinho"
+        "friend": "pipoca",
+        "label": "Fazer carinho no Tiro, tímido perto da Pipoca"
       }
     ],
     "rewards": {
       "coins": 15
+    },
+    "requirements": {
+      "quests": [
+        "park_more_walks"
+      ]
     },
     "kind": "line",
     "line": "nina",
@@ -2279,6 +2295,11 @@
     "rewards": {
       "coins": 15
     },
+    "requirements": {
+      "quests": [
+        "park_duo"
+      ]
+    },
     "kind": "line",
     "line": "nina",
     "order": 40
@@ -2297,6 +2318,11 @@
     ],
     "rewards": {
       "coins": 15
+    },
+    "requirements": {
+      "quests": [
+        "lookout_scare"
+      ]
     },
     "kind": "line",
     "line": "nina",
@@ -4355,6 +4381,11 @@
       "items": {
         "bolt": 1
       }
+    },
+    "requirements": {
+      "quests": [
+        "trail_wood"
+      ]
     },
     "kind": "line",
     "line": "guide",

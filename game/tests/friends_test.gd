@@ -29,6 +29,7 @@ func _run() -> void:
 	p.claimed_quests["main_2_order"] = true
 	p.claimed_quests["park_leash"] = true
 	p.claimed_quests["park_first_walk"] = true
+	p.claimed_quests["park_more_walks"] = true  # a missão da Pipoca só abre depois do capítulo 12
 	p.stats["leash_walk:to_park"] = 1
 	state.call("dev_add_courage", 6)  # Pipoca pede o degrau 1 de coragem (Praça e mata)
 	p.claimed_quests["bloblo_chest"] = true  # o baú agora é um passo da linha da Nina (etapa 08)

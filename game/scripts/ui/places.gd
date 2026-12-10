@@ -729,6 +729,9 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 			# Contadores da fase da Praça (encontro, calma, caminho, pratos com nome, pedidos de itens).
 			if key.begins_with("friend_met:") or key.begins_with("play_duo:"):
 				return {"world": "park", "place": "friend:" + key.get_slice(":", 1)}
+			if key == "calm" and str(goal.get("friend", "")) != "":
+				# Carinho no encontro: o Ir leva ao amigo na Praça (o Tiro fica tímido e pede carinho ali).
+				return {"world": "park", "place": "friend:" + str(goal.friend)}
 			if key == "calm" or key.begins_with("route:"):
 				return _panel_target("walks")
 			if key.begins_with("cook_named:"):

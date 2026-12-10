@@ -155,6 +155,49 @@ func _on_tiro_said(text: String) -> void:
 	_say_tween.tween_callback(_say.hide)
 
 
+## Tímido no encontro com um amigo: treme e mostra "!" até receber carinho (Praça e mata, etapa 04).
+var _shy_tween: Tween
+var _shy_mark: Label
+
+
+func is_shy() -> bool:
+	return _shy_tween != null and _shy_tween.is_valid()
+
+
+func set_shy(on: bool) -> void:
+	if on == is_shy():
+		return
+	if not on:
+		_shy_tween.kill()
+		_shy_tween = null
+		_sprite.position.x = 0.0
+		if is_instance_valid(_shy_mark):
+			_shy_mark.queue_free()
+		_shy_mark = null
+		return
+	_shy_mark = Label.new()
+	_shy_mark.name = "ShyMark"
+	_shy_mark.text = "!"
+	_shy_mark.z_index = 4
+	_shy_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shy_mark.add_theme_font_size_override("font_size", 22)
+	_shy_mark.add_theme_color_override("font_color", Palette.WOOD_INK)
+	var style := UiKit.surface(Color(Palette.PAPER, 0.96), 14)
+	style.border_color = Color("c9935f")
+	style.set_border_width_all(2)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	_shy_mark.add_theme_stylebox_override("normal", style)
+	add_child(_shy_mark)
+	_shy_mark.reset_size()
+	var factor := 1.0 / maxf(scale.x, 0.1)
+	_shy_mark.scale = Vector2.ONE * factor
+	_shy_mark.position = Vector2(-_shy_mark.size.x * factor / 2.0, -(66.0 + _shy_mark.size.y * factor))
+	_shy_tween = create_tween().set_loops()
+	_shy_tween.tween_property(_sprite, "position:x", 1.2, 0.05)
+	_shy_tween.tween_property(_sprite, "position:x", -1.2, 0.05)
+
+
 ## Balão do desejo: fundo + ícone; ~40 px no mundo, ~25 px no enquadramento inicial do sítio.
 func _build_balloon() -> void:
 	_balloon = Node2D.new()

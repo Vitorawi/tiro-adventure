@@ -9867,6 +9867,37 @@ func _friend_heart_reward(id: String, gifts: int) -> Dictionary:
 	return reward
 
 
+## Amigo cujo encontro está pedindo carinho no Tiro: um passo ativo tem o objetivo `calm` com `friend`, o amigo já foi
+## conhecido e o carinho ainda não foi feito. Devolve "" se nenhum. O Tiro da Praça fica tímido e tremendo até receber o carinho.
+func calm_friend_pending() -> String:
+	var steps: Array = progress.active_steps().values()
+	steps.append(progress.current_main_quest())
+	for quest_id: Variant in steps:
+		for goal: Dictionary in Database.quests.get(str(quest_id), {}).get("goals", []):
+			var friend := str(goal.get("friend", ""))
+			if str(goal.get("type", "")) == "stat" and str(goal.get("key", "")) == "calm" and friend != "" and friend_met(friend) \
+					and goal_value(goal) < int(goal.get("target", 1)):
+				return friend
+	return ""
+
+
+## Carinho no Tiro durante o encontro (Praça). Conta o mesmo `calm` do susto do passeio.
+func calm_friend_error() -> String:
+	return "" if calm_friend_pending() != "" else "Ele não precisa de carinho agora"
+
+
+func calm_friend() -> String:
+	var friend := calm_friend_pending()
+	if friend == "":
+		return calm_friend_error()
+	_count("calm")
+	dog.apply({"happiness": 4}, now())
+	Events.tiro_said.emit("Ufa! Com carinho passa o medo.")
+	Events.notice_requested.emit("info", "O Tiro relaxou perto d%s %s" % [str(friend_def(friend).get("article", "a")), friend_def(friend).name], "friend:" + friend)
+	_changed()
+	return ""
+
+
 ## Já conheceu esse amigo (cumprimentou no passeio ou ao tocar nele na Praça)?
 func friend_met(id: String) -> bool:
 	return progress.stat("friend_met:" + id) > 0

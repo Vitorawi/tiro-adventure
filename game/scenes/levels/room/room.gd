@@ -181,6 +181,9 @@ func _ready() -> void:
 	PerfRecorder.end("room.spawn_npcs", perf_part)
 	_sync_friends()
 	Events.state_changed.connect(_sync_friends)
+	Events.state_changed.connect(_sync_calm_cue)
+	visibility_changed.connect(_sync_calm_cue)
+	_sync_calm_cue.call_deferred()
 	var friend_timer := Timer.new()
 	friend_timer.wait_time = 60.0
 	friend_timer.autostart = true
@@ -291,6 +294,22 @@ func npc_node(npc_id: String) -> NpcWorld:
 
 
 ## Reutiliza a IA, escala e navegação dos NPCs. Só recria quem entrou/saiu da janela.
+## Tímido no encontro: o Tiro da Praça treme com "!" até receber carinho; a mãozinha aponta para ele na 1ª vez.
+var _calm_pointed := false
+
+
+func _sync_calm_cue() -> void:
+	if world_id != "park" or not is_instance_valid(_dog):
+		return
+	var pending := GameState.calm_friend_pending() != "" and not GameState.dog.sleeping and not GameState.walking()
+	_dog.set_shy(pending)
+	if pending and not _calm_pointed and is_visible_in_tree():
+		_calm_pointed = true
+		point_at("dog", 8.0)
+	elif not pending:
+		_calm_pointed = false
+
+
 func _sync_friends() -> void:
 	var perf := PerfRecorder.begin()
 	_sync_friends_inner()
@@ -1666,6 +1685,8 @@ func point_at(action: String, seconds: float = 5.0) -> bool:
 		_refresh_find()
 		if is_instance_valid(_dig_spot):
 			anchor = _dig_spot.position - Vector2(0, 16)
+	if action == "dog" and is_instance_valid(_dog):
+		anchor = _dog.position - Vector2(0.0, 52.0 * _dog.scale.y)
 	for npc: NpcWorld in _npcs:
 		if npc.visible and (action == "npc:" + npc.npc_id or (npc.friend_id != "" and action in ["friend:" + npc.friend_id, "friend_visit:" + npc.friend_id, "place:friends"])):
 			anchor = npc.head_point()
@@ -1759,6 +1780,19 @@ func _handle_tap(point: Vector2) -> bool:
 		if npc.visible and not npc.friend_visit and npc.friend_id != "" and GameState.friend_unlocked(npc.friend_id) and _walker_hit(npc, point):
 			npc.react()
 			FriendUi.open(npc.friend_id)
+			return true
+	if world_id == "park" and _dog and GameState.calm_friend_pending() != "" and _walker_hit(_dog, point):
+		if world_id == "park" and GameState.calm_friend_pending() != "":
+			# Encontro com a Pipoca: o Tiro está tímido e tremendo; o carinho aqui acalma e conta o objetivo.
+			var friend := GameState.calm_friend_pending()
+			var reason := GameState.calm_friend()
+			if reason == "":
+				for npc: NpcWorld in _npcs:
+					if npc.friend_id == friend and npc.visible:
+						_dog.react_at(&"sniff", npc.position)
+						npc.react()
+			else:
+				Events.toast_requested.emit(reason)
 			return true
 	for region: Node2D in _regions:
 		if region.visible and region.has_node("PurchaseMarker"):
@@ -2211,6 +2245,8 @@ func open_friend_tray(id: String) -> bool:
 			close_tray()
 			clear_pointer()
 			FriendUi.tray(self, id, npc.position)
+			_calm_pointed = false  # se o carinho ainda está pendente, a mãozinha mostra o Tiro de novo
+			_sync_calm_cue()
 			return true
 	return false
 
