@@ -34,7 +34,7 @@ func run() -> void:
 		var folder := "e15_tutoriais" if "--e15-shots" in OS.get_cmdline_user_args() else "e14_tutoriais"
 		output = ProjectSettings.globalize_path("res://../build/screenshots/%s/%dx%d" % [folder, root.size.x, root.size.y])
 		DirAccess.make_dir_recursive_absolute(output)
-	check(db.week_tutorials.size() == 48, "48 lições: as 39 da primeira semana + leash_on, leash_go, park_open, leash_panel, courage_bar, duo, trail, wood_order e milk_dish (Praça e mata, E04 a E07)")
+	check(db.week_tutorials.size() == 54, "54 lições: as 39 da primeira semana + 15 da Praça e mata")
 	check(db.week_tutorials.map(func(row: Dictionary) -> String: return row.id).count("arrival") == 1, "Abertura única")
 	await open_main()
 	check(shown("arrival") and not guide.get("_skip").visible, "A caixa tem guia obrigatório")
@@ -292,7 +292,7 @@ func run() -> void:
 	manual.open("tutorials")
 	await wait_ui()
 	var notebook := find("WeekTutorialManual")
-	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 48, "Manual reúne todas as lições, inclusive puladas (48: 39 da semana + 9 da Praça e mata)")
+	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 54, "Manual reúne todas as lições, inclusive puladas (54: 39 da semana + 15 da Praça e mata)")
 	var review := find("TutorialReview_garden")
 	if review:
 		await tap(review)

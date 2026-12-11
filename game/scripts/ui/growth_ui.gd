@@ -440,10 +440,10 @@ static func group_of(req: Dictionary) -> String:
 			return "gifts"
 		"stat":
 			if counter in ["well_fed_day", "feed"] or counter.begins_with("together:"): return "food"
-			if counter in ["leash_walk", "routes"]: return "walks"
+			if counter in ["leash_walk", "walk", "routes"]: return "walks"
 			if counter == "bathe": return "care"
 			if counter == "trick_learned": return "tricks"
-			if counter in ["play", "play_catch", "play_run", "walk"]: return "play"
+			if counter in ["play", "play_catch", "play_run"]: return "play"
 	return "other"
 
 

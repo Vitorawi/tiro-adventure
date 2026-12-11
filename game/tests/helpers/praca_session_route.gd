@@ -704,7 +704,7 @@ func grow_reqs() -> bool:
 				if state.inventory.count("stick_chew") > 0:
 					action("crescimento")
 					did = state.deliver_growth("stick_chew") == "" or did
-			"leash_walks", "routes", "courage":
+			"walks", "routes", "courage":
 				if state.courage_level() >= 1 or state.leash_walk_error("park_loop") == "":
 					did = not walk(best_route(), "", true).is_empty() or did
 			"friends":

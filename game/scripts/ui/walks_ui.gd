@@ -42,6 +42,7 @@ static var focus_route := ""
 
 
 static func build() -> Control:
+	GameState.note_screen_opened("walks")
 	return _board("")
 
 
@@ -122,14 +123,33 @@ static func _frame(model: Dictionary, width: float, only: String = "") -> Contro
 	if header != null:
 		holder.add_child(header)
 		natural += header.custom_minimum_size.y + GAP
-	var first_open: bool = focus_route == "" or not focus_route in (lists.open as Array)
 	var ordered: Array = (lists.open as Array).duplicate()
 	if focus_route in ordered:
 		ordered.erase(focus_route)
 		ordered.push_front(focus_route)
+	# O único verde da tela: o caminho pedido; senão o primeiro em que dá para Passear junto (rende mais coragem); senão o primeiro.
+	var green_id := ""
+	if not ordered.is_empty():
+		green_id = str(ordered[0])
+		if focus_route == "" or not focus_route in ordered:
+			# Caminho novo (nunca passeado junto) primeiro: é o que a coragem e o guia pedem agora.
+			for fresh_only: bool in [true, false]:
+				var found := false
+				var candidates: Array = ordered.duplicate()
+				if fresh_only:
+					candidates.reverse()  # o caminho aberto mais recente (o degrau novo) é o que o guia e a coragem pedem
+				for candidate: String in candidates:
+					if (Database.walks.walks[candidate].get("leash", {}) as Dictionary).is_empty() or GameState.leash_walk_error(candidate) != "":
+						continue
+					if fresh_only and GameState.progress.stat("leash_walk:" + candidate) > 0:
+						continue
+					green_id = candidate
+					found = true
+					break
+				if found:
+					break
 	for id: String in ordered:
-		var card := _walk_card(id, card_w, false, first_open or id == focus_route)
-		first_open = false
+		var card := _walk_card(id, card_w, false, id == green_id)
 		holder.add_child(card)
 		natural += card.custom_minimum_size.y + GAP
 	for id: String in lists.closed:
@@ -475,7 +495,9 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 	var junto_error := GameState.leash_walk_error(id) if leash_here and not locked else ""
 	# Duas ações (Passear junto + Deixar) cabem na mesma linha; qualquer bloqueio vira uma linha própria.
 	var junto_ok := leash_here and not locked and junto_error == ""
-	var deixar_ok := error == ""
+	# O passo da história pede Passear junto neste caminho: o "Deixar" nem aparece (não leva a nada).
+	var required := leash_here and not locked and GameState.leash_required(id)
+	var deixar_ok := error == "" and not required
 	var junto_lock := leash_here and not locked and junto_error != "" and junto_error != error
 	var action_rows := 1
 	if not locked and leash_here and not (junto_ok and deixar_ok):
@@ -545,9 +567,15 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 		lock.set_meta("reason", junto_error)
 		lock.custom_minimum_size.y = ACTION_H
 		body.add_child(lock)
+	if required and junto_ok:
+		var note := StepCardUi.wood("Este passo pede passear junto.", 15)
+		note.name = "LeashRequired_" + id
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(note)
 	if start_button != null:
 		body.add_child(_action_row(start_button))
-	elif error != "":
+	elif error != "" and not required:
 		var tired := float(GameState.dog.needs.energy) < int(data.get("energy", 0))
 		var hint := StepCardUi.lock_note(error, TaskHelp.open.bind("walk", id), Database.need_icon("energy") if tired else null)
 		hint.name = "Locked_StartWalk_" + id

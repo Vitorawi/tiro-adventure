@@ -129,55 +129,54 @@ func _data() -> void:
 	for req: Dictionary in db.get("growth").phases[3].requirements:
 		ids.append(str(req.id))
 	check(str(db.get("growth").phases[3].id) == "explorer", "a fase 3 é o Aventureiro")
-	check(ids == ["leash", "courage", "leash_walks", "routes", "friends", "tricks", "care_smart", "meals", "milk_meal", "fish_meal", "days", "key"], "requisitos do Aventureiro: %s" % str(ids))
+	check(ids == ["leash", "courage", "walks", "routes", "friends", "tricks", "care_smart", "meals", "milk_meal", "fish_meal", "days", "key"], "requisitos do Aventureiro: %s" % str(ids))
 	check(db.get("walks").walks.creek_walk.name == "Caminho do Prado", "creek_walk virou o Caminho do Prado")
 	check(db.get("items").has("lantern") and FileAccess.file_exists("res://assets/sprites/ui/icons/item_lantern.png"), "lanterna existe com ícone")
 	var lantern: Dictionary = db.get("recipes").lantern
 	check(int(lantern.inputs.plank) == 1 and int(lantern.inputs.brick) == 2 and int(lantern.inputs.shiny_pebble) == 1 and lantern.inputs.size() == 3, "receita da lanterna")
 
 
-## 1. Bicicleta: o susto da história sempre faz o Tiro fugir; acalmar vale os 2 pontos, uma vez.
+## 1. Bicicleta: o susto da história vem DENTRO do passeio do Mirante (3º e último junto): sempre faz o Tiro fugir; acalmar vale os 2 pontos, uma vez.
 func _bike() -> void:
-	check(_progress().call("current_main_quest") == "lookout_scare", "capítulo 17 começa pelo susto: " + str(_progress().call("current_main_quest")))
+	check(_progress().call("current_main_quest") == "lookout_roll", "capítulo 17 começa pelo Rola: " + str(_progress().call("current_main_quest")))
+	check(not db.get("quests").has("lookout_scare"), "o passo do susto saiu: a bicicleta mora no Mirante")
+	check(state.call("learn_trick", "talk") == "", "ensina o Fala")
+	check(str(state.call("learn_trick_error", "roll")) == "", "Rola abre pela coragem: " + str(state.call("learn_trick_error", "roll")))
+	check(state.call("learn_trick", "roll") == "", "ensina o Rola")
+	check(_progress().call("current_main_quest") == "lookout_walk", "o Rola se entregou sozinho: passo do Mirante")
+	check(bool(state.call("leash_required", "park_lookout")) and not bool(state.call("leash_required", "sunset_walk")), "só o Mirante é pedido junto")
+	check(state.call("leash_walk_error", "park_lookout") == "", "mirante liberado: " + str(state.call("leash_walk_error", "park_lookout")))
 	_rest()
-	var plan: Dictionary = state.call("start_leash_walk", "sunset_walk")
-	check(not plan.has("error"), "começa o Pôr do sol: " + str(plan.get("error", "")))
+	var plan: Dictionary = state.call("start_leash_walk", "park_lookout")
+	check(not plan.has("error"), "começa o Mirante: " + str(plan.get("error", "")))
 	var story := {}
 	for event: Dictionary in plan.events:
 		if str(event.kind) == "story":
 			story = event
 	check(str(story.get("id", "")) == "bike" and str(story.get("scare", "")) == "bike" and bool(story.get("forced_calm", false)), "o plano traz a bicicleta: " + str(story))
 	state.call("cancel_leash_walk", str(plan.id))
+	var no_story: Dictionary = state.call("start_leash_walk", "sunset_walk")
+	var in_sunset := false
+	for event: Dictionary in no_story.get("events", []):
+		in_sunset = in_sunset or str(event.kind) == "story"
+	check(not in_sunset, "o Pôr do sol não leva a bicicleta")
+	state.call("cancel_leash_walk", str(no_story.id))
+	check(_inv().call("count", "shiny_pebble") == 0, "ainda sem pedrinha brilhante")
 	var calm_before := _stat("calm")
 	var courage_before: int = int(state.call("courage"))
 	_advance(8.0 * 3600.0)
-	var result := _round("sunset_walk")
+	var result := _round("park_lookout")
 	check(_stat("calm") > calm_before, "acalmar conta calm")
 	check(str(result.get("story", "")) == "bike", "o resultado marca o susto da história")
 	check(bool(state.get("park").calm_story.get("bike", false)), "a bicicleta fica registrada")
-	check(int(state.call("courage")) - courage_before >= 2, "os 2 pontos da história entram: %d" % (int(state.call("courage")) - courage_before))
-	var after_first: int = int(state.call("courage"))
-	_advance(8.0 * 3600.0)
-	_round("sunset_walk")
-	check(int(state.call("courage")) - after_first < 7, "a bicicleta não paga de novo")
-	check(state.call("quest_error", "lookout_scare") == "", "passo 1 pronto: " + str(state.call("quest_error", "lookout_scare")))
-	check(state.call("claim_quest", "lookout_scare") == "", "recebe o susto")
-	check(_progress().call("current_main_quest") == "lookout_roll", "passo 2: Rola")
-	check(state.call("learn_trick", "talk") == "", "ensina o Fala (vem antes do Rola)")
-	check(str(state.call("learn_trick_error", "roll")) == "", "Rola abre pela coragem: " + str(state.call("learn_trick_error", "roll")))
+	check(int(state.call("courage")) - courage_before >= 2 + 14, "os 2 da bicicleta e os 14 de chegar lá em cima entram: %d" % (int(state.call("courage")) - courage_before))
+	check(int(state.call("courage")) >= 70 and _progress().call("current_main_quest") == "growth_6_explorer", "o Mirante fecha o Aventureiro (70) e se entrega sozinho: %d" % int(state.call("courage")))
+	check(int((result.get("items", {}) as Dictionary).get("shiny_pebble", 0)) >= 1 and _inv().call("count", "shiny_pebble") >= 1, "1ª vez no mirante dá a pedrinha brilhante: " + str(result.get("items")))
 
 
 ## 2. Mirante e lanterna.
 func _lookout_and_lantern() -> void:
-	check(state.call("learn_trick", "roll") == "", "ensina o Rola")
-	_satisfy("lookout_roll", db.get("quests"))
-	check(_progress().call("current_main_quest") != "lookout_roll", "o Rola da Nina conclui o passo da história")
-	check(_progress().call("current_main_quest") == "lookout_walk", "passo 3: mirante")
 	check(state.call("leash_walk_error", "park_lookout") == "", "mirante liberado: " + str(state.call("leash_walk_error", "park_lookout")))
-	check(_inv().call("count", "shiny_pebble") == 0, "ainda sem pedrinha brilhante")
-	_advance(8.0 * 3600.0)
-	var first := _round("park_lookout")
-	check(int((first.get("items", {}) as Dictionary).get("shiny_pebble", 0)) >= 1 and _inv().call("count", "shiny_pebble") >= 1, "1ª vez no mirante dá a pedrinha brilhante: " + str(first.get("items")))
 	# Lanterna: só depois do Aventureiro.
 	_inv().call("add", "plank", 2)
 	_inv().call("add", "brick", 4)
@@ -189,12 +188,13 @@ func _lookout_and_lantern() -> void:
 	state.call("collect", "workbench")
 	check(_inv().call("count", "lantern") == 1, "lanterna na mochila")
 	state.get("growth").phase = "teething"
-	_inv().call("add", "shiny_pebble", 0)
-	# A garantia vale só na 1ª vez.
+	# A garantia, a bicicleta e o cume pagam só na 1ª vez.
 	var pebbles: int = _inv().call("count", "shiny_pebble")
+	var courage_before: int = int(state.call("courage"))
 	_advance(8.0 * 3600.0)
 	var second := _round("park_lookout")
 	check(_stat("leash_walk:park_lookout") == 2, "mirante contado")
+	check(int(state.call("courage")) - courage_before <= 7, "a bicicleta e o cume não pagam de novo: %d" % (int(state.call("courage")) - courage_before))
 	var extra: int = int((second.get("items", {}) as Dictionary).get("shiny_pebble", 0))
 	check(_inv().call("count", "shiny_pebble") == pebbles + extra, "a garantia é só da 1ª vez")
 
@@ -279,11 +279,11 @@ func _growth() -> void:
 	_chapter_seventeen()
 	var info: Dictionary = state.call("growth_info")
 	check(str(info.next.id) == "explorer", "próxima fase: Aventureiro")
-	check(int(_row("courage").need) == 70 and int(_row("leash_walks").need) == 8 and int(_row("routes").need) == 4 and int(_row("friends").need) == 3, "números: coragem 70, 8 passeios, 4 caminhos, 3 amigos")
+	check(int(_row("courage").need) == 70 and int(_row("walks").need) == 5 and int(_row("routes").need) == 4 and int(_row("friends").need) == 3, "números: coragem 70, 5 passeios, 4 caminhos, 3 amigos")
 	check(int(_row("days").need) == 5 and int(_row("milk_meal").need) == 1 and int(_row("fish_meal").need) == 1 and int(_row("tricks").need) == 5, "números: 5 patinhas, leite 1, ensopado 1, 5 truques")
 	check(not bool(_row("courage").done) and int(_row("courage").have) == 48, "coragem 48 de 70")
 	var grouper: GDScript = load("res://scripts/ui/growth_ui.gd")
-	for id in ["courage", "leash_walks", "routes", "friends"]:
+	for id in ["courage", "walks", "routes", "friends"]:
 		check(str(grouper.call("group_of", _row(id))) == "walks", "grupo Passeios: " + id)
 	check(not bool(state.call("growth_info").ready), "ainda não está pronto")
 	state.call("dev_add_courage", 22)
@@ -292,11 +292,12 @@ func _growth() -> void:
 		_advance(8.0 * 3600.0)
 		_round(route)
 	check(int(_row("routes").have) == 4 and _row("routes").done, "4 caminhos diferentes: %d" % int(_row("routes").have))
-	check(not _row("leash_walks").done, "4 passeios ainda não bastam")
-	for i in 4:
-		_advance(8.0 * 3600.0)
-		_round("park_loop")
-	check(int(_row("leash_walks").have) == 8 and _row("leash_walks").done, "8 passeios juntos: %d" % int(_row("leash_walks").have))
+	check(not _row("walks").done, "4 passeios ainda não bastam")
+	_advance(8.0 * 3600.0)
+	state.call("start_walk", "park_loop")  # "Deixar passear" vale igual ao junto
+	_advance(float(db.get("walks").walks.park_loop.seconds) + 1.0)
+	check(bool(state.call("return_due_walk", false)), "o Tiro volta")
+	check(int(_row("walks").have) == 5 and _row("walks").done, "5 passeios, junto ou deixando: %d" % int(_row("walks").have))
 	_hearts("pipoca", 1)
 	_hearts("fred", 3)
 	check(int(_row("friends").have) == 2 and not _row("friends").done, "2 amigos")
@@ -360,7 +361,7 @@ func _after() -> void:
 func _story() -> void:
 	_chapter_seventeen()
 	_progress().stats["courage"] = 70
-	for id in ["lookout_scare", "lookout_roll", "lookout_walk"]:
+	for id in ["lookout_roll", "lookout_walk"]:
 		_progress().claimed_quests[id] = true
 	check(_progress().call("current_main_quest") == "growth_6_explorer", "último passo do 17: " + str(_progress().call("current_main_quest")))
 	state.get("growth").phase = "explorer"

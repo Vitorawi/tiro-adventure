@@ -119,7 +119,8 @@
         ]
       },
       "greet": "Oi, oi! Que pelo bonito!",
-      "article": "a"
+      "article": "a",
+      "courage": 6
     },
     "bolota": {
       "name": "Bolota",
@@ -172,7 +173,8 @@
         ]
       },
       "greet": "Opa, mais um amigo.",
-      "article": "o"
+      "article": "o",
+      "courage": 8
     },
     "fred": {
       "name": "Fred",

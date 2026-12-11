@@ -182,8 +182,7 @@ func _chapter() -> void:
 	check(state.call("friend_unlocked", "fred"), "Fred liberado (coragem 2)")
 	check("fred" in state.call("friends_present"), "Fred aparece na Praça")
 	check(str(state.call("greet_friend", "fred")) == "" and state.call("friend_met", "fred"), "conhece o Fred")
-	check(str(state.call("quest_error", "trail_fred")) == "", "trail_fred pronto: " + str(state.call("quest_error", "trail_fred")))
-	check(state.call("claim_quest", "trail_fred") == "", "recebe trail_fred")
+	check(_progress().claimed_quests.has("trail_fred"), "trail_fred entregue sozinho")
 	# Guia: conversa na Praça; trail_guide acompanha guide_meet (shared_with).
 	check(_progress().call("current_main_quest") == "trail_guide", "passo 2: o Guia: " + str(_progress().call("current_main_quest")))
 	check(str(db.call("npc_world", "guide")) == "park", "o Guia está na Praça (primeiro mundo aberto)")
@@ -191,8 +190,7 @@ func _chapter() -> void:
 	check(_progress().call("npc_visible", "guide"), "o Guia aparece depois de conhecer o Fred")
 	state.call("talk_to", "guide")
 	check(_stat("talk:guide") == 1, "conversou com o Guia")
-	check(str(state.call("quest_error", "guide_meet")) == "", "guide_meet pronto: " + str(state.call("quest_error", "guide_meet")))
-	check(state.call("claim_quest", "guide_meet") == "", "recebe guide_meet")
+	check(_progress().claimed_quests.has("guide_meet"), "guide_meet entregue sozinho")
 	check(_progress().call("current_main_quest") == "trail_walk", "passo 3: a trilha: " + str(_progress().call("current_main_quest")))
 	# Passeio da trilha: termina na mata e abre o Bosque.
 	var result := _round("forest_trail")
@@ -200,27 +198,24 @@ func _chapter() -> void:
 	check(state.call("has_upgrade", "forest_open"), "Bosque aberto pela volta")
 	check(opened_notices == ["gold:O Bosque abriu!"], "aviso do Bosque uma vez: " + str(opened_notices))
 	check(str(state.call("requirement_error", db.get("worlds").nature.requirements)) == "", "Natureza aberta pelo passeio")
-	check(state.call("claim_quest", "trail_walk") == "", "recebe trail_walk: " + str(state.call("quest_error", "trail_walk")))
+	check(_progress().claimed_quests.has("trail_walk"), "trail_walk entregue sozinho")
 	# Madeira (Primeiro caminho, fresh).
 	check(_progress().call("current_main_quest") == "trail_wood", "passo 4: madeira: " + str(_progress().call("current_main_quest")))
 	check(str(state.call("start_next_gathering", "trees", "lane", "wood")) == "", "busca de madeira")
 	state.call("dev_finish_timers")
 	check(str(state.call("collect_gathering", "trees", 0)) == "", "recolhe a madeira")
-	check(str(state.call("quest_error", "guide_wood")) == "", "guide_wood pronto: " + str(state.call("quest_error", "guide_wood")))
-	check(state.call("claim_quest", "guide_wood") == "", "recebe guide_wood")
+	check(_progress().claimed_quests.has("guide_wood"), "guide_wood entregue sozinho")
 	# Pedrinhas + coragem 30 (Valente).
 	check(_progress().call("current_main_quest") == "trail_pebbles", "passo 5: pedrinhas: " + str(_progress().call("current_main_quest")))
 	check(str(state.call("start_next_gathering", "trees", "pebbles", "stone")) == "", "busca de pedrinhas")
 	state.call("dev_finish_timers")
 	check(str(state.call("collect_gathering", "trees", 0)) == "", "recolhe as pedrinhas")
-	check(str(state.call("quest_error", "guide_pebbles")) != "", "faltam os pontos de coragem")
 	var guard := 0
 	while int(state.call("courage")) < 30 and guard < 8:
 		guard += 1
 		_round("park_loop")
 	check(int(state.call("courage")) >= 30, "coragem 30: %d" % int(state.call("courage")))
-	check(str(state.call("quest_error", "guide_pebbles")) == "", "guide_pebbles pronto: " + str(state.call("quest_error", "guide_pebbles")))
-	check(state.call("claim_quest", "guide_pebbles") == "", "recebe guide_pebbles")
+	check(_progress().claimed_quests.has("guide_pebbles"), "guide_pebbles entregue sozinho")
 	check(_progress().call("chapter_index") == 15 and _progress().call("current_main_quest") == "main_4_bench", "capítulo 15 ativo: " + str(_progress().call("current_main_quest")))
 
 

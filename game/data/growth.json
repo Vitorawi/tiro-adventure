@@ -259,12 +259,12 @@
           "label": "Coragem"
         },
         {
-          "id": "leash_walks",
-          "explain": "Passe a guia para a Laís e passeie junto {need} vezes. Pelo painel Passeios, no portão da Praça.",
+          "id": "walks",
+          "explain": "Passeie {need} vezes, junto ou deixando ele ir com a Laís. Pelo painel Passeios, no portão da Praça.",
           "type": "stat",
-          "counter": "leash_walk",
-          "qty": 8,
-          "label": "Passear junto"
+          "counter": "walk",
+          "qty": 5,
+          "label": "Passeios"
         },
         {
           "id": "routes",

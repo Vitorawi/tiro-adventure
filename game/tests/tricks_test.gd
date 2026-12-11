@@ -132,10 +132,11 @@ func _run() -> void:
 	for id: String in db.get("quests"):
 		if id.begins_with("nina_") and int(db.get("quests")[id].order) < 40:
 			p.claimed_quests[id] = true
+	p.claimed_quests["park_duo"] = true
 	p.claimed_quests["bloblo_chest"] = true  # passo da linha da Nina desde a etapa 08
-	state.call("_changed")
 	var coins: int = state.get("coins")
-	check(state.call("claim_quest", "nina_trick") == "" and state.get("coins") == coins + 15, "missão do truque paga uma vez")
+	state.call("_changed")  # a missão tem `auto_claim`: entrega sozinha, uma vez
+	check(p.claimed_quests.has("nina_trick") and state.get("coins") == coins + 15, "missão do truque paga uma vez")
 	state.call("from_dict", JSON.parse_string(JSON.stringify(state.call("to_dict"))))
 	p = state.get("progress")
 	check(state.call("claim_quest", "nina_trick") != "" and state.get("coins") == coins + 15, "recompensa única persistida")

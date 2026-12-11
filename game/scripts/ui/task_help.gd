@@ -673,6 +673,10 @@ static func _courage(id: String) -> Dictionary:
 		"Passeie junto, uma vez por período: %d" % int(sources.get("leash_walk", 0)),
 		"Caminho novo: %d" % int(sources.get("route_first", 0)),
 		"Amigo novo: %d" % int(sources.get("friend_first", 0)),
+		"Primeira conversa com a Nina e com o Guia: %d" % int(sources.get("npc_first", 0)),
+		"Pôr a coleira: %d" % int(sources.get("first_leash", 0)),
+		"Primeira bolinha a dois: %d" % int(sources.get("duo_first", 0)),
+		"Carinho no encontro: %d" % int(sources.get("friend_calm", 0)),
 		"Truque novo: %d" % int(sources.get("trick_learned", 0)),
 		"Deixar passear: %d" % int(sources.get("free_walk", 0)),
 	]

@@ -21,8 +21,13 @@
     "free_walk": 1,
     "route_first": 3,
     "friend_first": 3,
-    "trick_learned": 2
+    "trick_learned": 2,
+    "first_leash": 3,
+    "npc_first": 4,
+    "friend_calm": 2,
+    "duo_first": 3
   },
+  "npc_first_ids": ["nina", "guide"],
   "level_moment": "brave",
   "level_notice": "O Tiro está {name}!"
 }

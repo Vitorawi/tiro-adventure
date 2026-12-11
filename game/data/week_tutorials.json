@@ -919,19 +919,15 @@
       "title": "Até a Praça",
       "format": "hand",
       "npc": "lais",
-      "text": "Abra o Mapa e toque na Praça: o Tiro e a Laís passeiam juntos até lá.",
+      "text": "Toque na pílula do passo e em Ir: o Tiro e a Laís passeiam juntos até a Praça.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "Agora vamos passear! Toque em Mapa."
+          "target": "NextStep",
+          "say": "Hora de passear! Toque aqui e depois em Ir."
         },
         {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_park",
-          "say": "A Praça está quase aberta! Toque nela para passear junto até lá."
+          "target": "StepCardGo",
+          "say": "Toque em Ir: vamos passear até a Praça."
         }
       ],
       "done": "leash_walk:to_park",
@@ -945,23 +941,15 @@
       "title": "A Praça abriu!",
       "format": "hand",
       "npc": "lais",
-      "text": "A Praça está aberta. Toque na Nina para conhecer a sua nova amiga.",
+      "text": "A Nina espera na Praça. Toque nela para se apresentar.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "A Praça abriu! Toque em Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_park",
-          "say": "Vamos para a Praça!"
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a Nina espera na Praça."
         },
         {
           "target": "@npc_nina",
-          "say": "Lá vai conhecer a Nina. Toque nela!"
+          "say": "Aquela é a Nina. Toque nela!"
         }
       ],
       "done": "talk:nina",
@@ -969,52 +957,44 @@
       "late": true
     },
     {
-      "id": "leash_panel",
-      "day": 12,
-      "title": "Dois jeitos de passear",
+      "id": "pipoca_hi",
+      "day": 13,
+      "title": "A Pipoca",
       "format": "hand",
-      "npc": "lais",
-      "sequence": true,
-      "text": "Deixar passear: o Tiro vai sozinho, volta depois e traz menos. Passear junto: você vai com ele, ganha mais coragem e experiência e acha coisas pelo cheiro.",
+      "npc": "nina",
+      "text": "A Pipoca está na Praça. Toque nela para cumprimentar.",
       "steps": [
         {
-          "target": "StartWalk_park_loop",
-          "say": "Aqui ele passeia sozinho: volta depois e traz menos.",
-          "advance": "tap"
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a Pipoca está na Praça."
         },
         {
-          "target": "LeashGo_park_loop",
-          "say": "Aqui você vai junto: mais coragem, experiência e achados pelo cheiro. Se cansar no meio, toque em Terminar: conta o que você andou, mas rende menos. Toque para ir!"
+          "target": "@npc_dog_pipoca",
+          "say": "A Pipoca está ali! Toque nela."
         }
       ],
-      "done": "leash_walk:park_loop",
-      "min_value": 1,
-      "resume": {
-        "world": "park",
-        "place": "walk"
-      },
-      "quest": "park_more_walks",
+      "done": "friend_met:pipoca",
+      "quest": "nina_pipoca",
       "late": true
     },
     {
-      "id": "courage_bar",
-      "day": 12,
-      "title": "A coragem",
+      "id": "pipoca_calm",
+      "day": 13,
+      "title": "Carinho no Tiro",
       "format": "hand",
-      "text": "Cada degrau de coragem abre um caminho novo.",
+      "npc": "nina",
+      "text": "Ele ficou com vergonha. Faça carinho nele!",
       "steps": [
         {
-          "target": "CourageStrip",
-          "say": "Cada degrau abre um caminho novo."
+          "target": "@dog",
+          "say": "Ele ficou com vergonha. Faça carinho nele!",
+          "veil": false
         }
       ],
-      "after": "courage_level:1",
-      "resume": {
-        "world": "park",
-        "place": "walk"
-      },
-      "late": true,
-      "quest": "park_more_walks"
+      "after": "friend_met:pipoca",
+      "done": "calm",
+      "quest": "nina_pipoca",
+      "late": true
     },
     {
       "id": "duo",
@@ -1024,8 +1004,12 @@
       "text": "Toque na Pipoca e escolha Brincar: os dois correm atrás da bolinha.",
       "steps": [
         {
+          "target": "@npc_dog_pipoca",
+          "say": "Agora brinque com ela. Toque na Pipoca."
+        },
+        {
           "target": "PlayDuo_pipoca",
-          "say": "Brinque de bolinha com a Pipoca."
+          "say": "Bolinha para os dois!"
         }
       ],
       "done": "play_duo:pipoca",
@@ -1037,24 +1021,118 @@
       "late": true
     },
     {
+      "id": "fala",
+      "day": 13,
+      "title": "Fala, Tiro!",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Vou ensinar o Fala. Toque em mim e escolha Treino.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: vou ensinar o Fala."
+        },
+        {
+          "target": "@npc_nina",
+          "say": "Vou ensinar o Fala. Toque em mim!"
+        },
+        {
+          "target": "ServiceGo_training",
+          "say": "Toque em Treino."
+        }
+      ],
+      "done": "trick_learned:talk",
+      "quest": "nina_trick",
+      "late": true
+    },
+    {
+      "id": "walk_menu",
+      "day": 13,
+      "title": "Dois jeitos de passear",
+      "format": "hand",
+      "npc": "nina",
+      "sequence": true,
+      "text": "Passear junto rende mais coragem e achados. Deixar passear: ele vai sozinho e volta depois.",
+      "steps": [
+        {
+          "target": "CourageStrip",
+          "say": "Cada degrau de coragem abre um caminho novo.",
+          "advance": "tap"
+        },
+        {
+          "target": "LeashGo_flower_street",
+          "say": "Passear junto rende mais coragem. Deixar: ele vai sozinho e volta em 5 minutos."
+        }
+      ],
+      "done": "route:flower_street",
+      "resume": {
+        "world": "park",
+        "place": "walk"
+      },
+      "quest": "nina_routes",
+      "late": true
+    },
+    {
       "id": "trail",
       "day": 14,
       "title": "A trilha",
       "format": "hand",
-      "text": "O portãozinho atrás do mirante leva ao Bosque. Passeie junto pela trilha para abrir a mata.",
+      "text": "A trilha começa atrás do mirante. Toque na pílula e em Ir: o passeio pela trilha é junto.",
       "steps": [
         {
-          "target": "@trail",
-          "say": "A trilha começa aqui. Toque no portão."
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: vamos passear juntos pela trilha."
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir: a trilha tem galhos que estalam!"
         }
       ],
       "done": "leash_walk:forest_trail",
       "min_value": 1,
-      "resume": {
-        "world": "park",
-        "place": ""
-      },
       "quest": "trail_walk",
+      "late": true
+    },
+    {
+      "id": "trail_fred",
+      "day": 14,
+      "title": "O Fred",
+      "format": "hand",
+      "npc": "nina",
+      "text": "O Fred é um beagle que conhece todos os cheiros. Toque nele.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Fred está na Praça."
+        },
+        {
+          "target": "@npc_dog_fred",
+          "say": "Aquele é o Fred, o beagle. Toque nele!"
+        }
+      ],
+      "done": "friend_met:fred",
+      "quest": "trail_fred",
+      "late": true
+    },
+    {
+      "id": "trail_guide",
+      "day": 14,
+      "title": "O Guia",
+      "format": "hand",
+      "npc": "nina",
+      "text": "O Guia da trilha fica perto do mirante.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Guia espera perto do mirante."
+        },
+        {
+          "target": "@npc_guide",
+          "say": "O Guia da trilha! Toque nele."
+        }
+      ],
+      "done": "talk:guide",
+      "quest": "guide_meet",
       "late": true
     },
     {
@@ -1110,11 +1188,15 @@
       "day": 15,
       "title": "Pedido de madeira",
       "format": "hand",
-      "text": "Todo dia a carroça pede uma peça de madeira. Faça na bancada e entregue: paga bem.",
+      "text": "O caixote ficou pronto! O Feirante paga bem: entregue no pedido de madeira da carroça.",
       "steps": [
         {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Feirante espera o caixote na carroça."
+        },
+        {
           "target": "Order_cart_wood_crate",
-          "say": "O Feirante quer um caixote! Faça na bancada e entregue aqui."
+          "say": "O caixote ficou pronto! Toque no pedido e entregue."
         }
       ],
       "done": "cart_item:crate",
@@ -1124,6 +1206,29 @@
         "place": "week_cart"
       },
       "quest": "cart_crate",
+      "late": true,
+      "npc": "merchant",
+      "after": "produce:crate"
+    },
+    {
+      "id": "mel_hi",
+      "day": 15,
+      "title": "A Mel",
+      "format": "hand",
+      "npc": "nina",
+      "text": "A Mel vive cheirando flor. Está na Praça: toque nela.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a Mel está na Praça."
+        },
+        {
+          "target": "@npc_dog_mel",
+          "say": "Aquela é a Mel! Toque nela."
+        }
+      ],
+      "done": "friend_met:mel",
+      "quest": "park_mel",
       "late": true
     },
     {
@@ -1134,8 +1239,12 @@
       "text": "O leite é um ingrediente novo: entra no Inventar, num prato só e um por prato. Mingau, petisco e biscoito ficam cremosos.",
       "steps": [
         {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o leite entra no mingau, lá no fogão."
+        },
+        {
           "target": "InventHalf",
-          "say": "No fogão, toque em Inventar: o leite entra no mingau!"
+          "say": "Toque em Inventar: o leite entra no mingau!"
         },
         {
           "target": "InvType_mingau",
@@ -1153,6 +1262,28 @@
         "place": "stove"
       },
       "quest": "farm_milk_porridge",
+      "late": true,
+      "npc": "bloblo"
+    },
+    {
+      "id": "bolota_hi",
+      "day": 16,
+      "title": "O Bolota",
+      "format": "hand",
+      "npc": "nina",
+      "text": "O Bolota é medroso igual ao Tiro. Toque nele e dê um petisco.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Bolota está na Praça."
+        },
+        {
+          "target": "@npc_dog_bolota",
+          "say": "O Bolota! Toque nele e depois dê um petisco."
+        }
+      ],
+      "done": "friend_met:bolota",
+      "quest": "park_bolota",
       "late": true
     }
   ]

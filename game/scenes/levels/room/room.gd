@@ -290,6 +290,10 @@ func npc_node(npc_id: String) -> NpcWorld:
 	for npc: NpcWorld in _npcs:
 		if npc.npc_id == npc_id:
 			return npc
+	# Visitante da Praça (o Fred): o mesmo nome "dog_<amigo>" dos cães de enfeite acha quem está lá agora.
+	for npc: NpcWorld in _npcs:
+		if npc.friend_id != "" and npc_id == "dog_" + npc.friend_id:
+			return npc
 	return null
 
 
@@ -304,8 +308,7 @@ func _sync_calm_cue() -> void:
 	var pending := GameState.calm_friend_pending() != "" and not GameState.dog.sleeping and not GameState.walking()
 	_dog.set_shy(pending)
 	if pending and not _calm_pointed and is_visible_in_tree():
-		_calm_pointed = true
-		point_at("dog", 8.0)
+		_calm_pointed = true  # a mão e a fala vêm da lição `pipoca_calm` (segue o Tiro, que anda)
 	elif not pending:
 		_calm_pointed = false
 
@@ -2244,6 +2247,15 @@ func open_friend_tray(id: String) -> bool:
 			Events.sheet_close_requested.emit()
 			close_tray()
 			clear_pointer()
+			if not GameState.friend_met(id) or GameState.calm_friend_pending() == id:
+				# 1º encontro: sem bandeja. Aviso "Conheceu...", pulinho do amigo, câmera nos dois e o Tiro tímido com a mão.
+				GameState.greet_friend(id)  # (já conhecido: só conta em silêncio) o carinho no Tiro vem antes da bandeja
+				Motion.bounce(npc)
+				if is_instance_valid(_dog):
+					_tween_camera((_dog.position + npc.position) / 2.0, clampf(maxf(_zoom, 1.3), 0.9, 1.6))
+				_calm_pointed = false
+				_sync_calm_cue()
+				return true
 			FriendUi.tray(self, id, npc.position)
 			_calm_pointed = false  # se o carinho ainda está pendente, a mãozinha mostra o Tiro de novo
 			_sync_calm_cue()
@@ -3397,6 +3409,15 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 			if get_global_rect().grow(-24).has_point(rect.get_center()):
 				return rect
 		return Rect2()
+	if kind.begins_with("friend:"):
+		# Amigo visitante da Praça (mão do tutorial): região em volta da cabeça dele.
+		var friend := kind.trim_prefix("friend:")
+		for npc: NpcWorld in _npcs:
+			if npc.friend_id == friend and not npc.friend_visit and npc.visible and npc.is_visible_in_tree():
+				var friend_head := world_to_screen(npc.head_point())
+				if get_global_rect().grow(-24).has_point(friend_head):
+					return Rect2(friend_head - Vector2(40, 20), Vector2(80, 90))
+		return Rect2()
 	if kind.begins_with("npc:"):
 		# Personagem do mundo (balão "!" e mão do tutorial): região em volta da cabeça dele.
 		var npc := npc_node(kind.trim_prefix("npc:"))
@@ -3404,6 +3425,13 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 			var head := world_to_screen(npc.head_point())
 			if get_global_rect().grow(-24).has_point(head):
 				return Rect2(head - Vector2(40, 20), Vector2(80, 90))
+		return Rect2()
+	if kind == "dog":
+		# O Tiro da Praça (cabeça e corpo): a mão do carinho quando ele fica tímido.
+		if is_instance_valid(_dog) and _dog.visible and is_visible_in_tree():
+			var spot := world_to_screen(_dog.position + Vector2(0, -20))
+			if get_global_rect().grow(-24).has_point(spot):
+				return Rect2(spot - Vector2(40, 44), Vector2(80, 90))
 		return Rect2()
 	if kind == "dig":
 		# Montinho do faro (DigSpot): a mão do tutorial aponta para ele.

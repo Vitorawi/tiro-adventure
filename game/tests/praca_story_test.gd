@@ -11,12 +11,12 @@ var places: GDScript
 var failures := 0
 
 const NEW_STEPS := {
-	12: ["park_leash", "park_first_walk", "park_meet_nina", "park_more_walks"],
+	12: ["park_leash", "park_first_walk", "park_meet_nina"],
 	13: ["park_pipoca", "park_duo", "park_talk", "park_flowers"],
 	14: ["trail_fred", "trail_guide", "trail_walk", "trail_wood", "trail_pebbles"],
 	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel"],
 	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "lais_fish_stew", "park_bolota"],
-	17: ["lookout_scare", "lookout_roll", "lookout_walk", "growth_6_explorer"],
+	17: ["lookout_roll", "lookout_walk", "growth_6_explorer"],
 }
 
 
@@ -163,14 +163,13 @@ func _end_of_eleven() -> void:
 	check(state.call("leash_walk_error", "to_park") != "", "o primeiro passeio espera o passo da coleira")
 
 
-## 3 a 5. Capítulo 12 de ponta a ponta.
+## 3 a 5. Capítulo 12 de ponta a ponta (3 passos, todos entregues sozinhos).
 func _chapter_twelve() -> void:
 	# Passo 1: dar a coleira (Mochila → Para o Tiro → Dar).
 	check(state.call("deliver_growth_error", "first_leash") == "", "a coleira pode ser dada ao Tiro")
-	check(state.call("claim_quest", "park_leash") != "", "o passo só conclui depois do Dar")
+	check(state.call("quest_error", "park_leash") != "", "o passo só conclui depois do Dar")
 	check(state.call("deliver_growth", "first_leash") == "", "Dar a coleira")
-	check(state.call("claim_quest", "park_leash") == "", "passo 1 concluído")
-	check(_progress().call("current_main_quest") == "park_first_walk", "passo 2: até a Praça")
+	check(_progress().call("current_main_quest") == "park_first_walk", "passo 1 se entregou sozinho; passo 2: até a Praça")
 	check(_world_error("park") != "", "a Praça ainda não abriu")
 	# Passo 2: o primeiro Passear junto abre a Praça, de qualquer mundo.
 	check(state.call("leash_walk_error", "to_park") == "", "Passear junto até a Praça já vale")
@@ -178,30 +177,17 @@ func _chapter_twelve() -> void:
 	check(str(result.get("end_world", "")) == "park", "a volta leva à Praça")
 	check(_stat("leash_walk:to_park") == 1, "o passeio conta leash_walk:to_park")
 	check(_world_error("park") == "", "a Praça abriu")
-	check(state.call("claim_quest", "park_first_walk") == "", "passo 2 concluído")
-	check(_progress().call("current_main_quest") == "park_meet_nina", "passo 3: conhecer a Nina")
+	check(_progress().call("current_main_quest") == "park_meet_nina", "passo 2 entregue sozinho; passo 3: conhecer a Nina")
 	check(bool(_progress().call("npc_visible", "nina")), "a Nina aparece na Praça")
-	# Passo 3: conversa com a Nina (a principal só orienta; o prêmio é da linha).
+	# Passo 3: conversa com a Nina (a principal só orienta; o prêmio é da linha e entra sozinho).
 	check(_progress().call("displayed_main_quest") == "nina_meet", "principal aponta para a linha da Nina")
-	state.call("talk_to", "nina")
 	var coins: int = state.get("coins")
-	check(state.call("claim_quest", "nina_meet") == "", "recebe a conversa com a Nina")
-	check(state.get("coins") == coins + int(db.get("quests").nina_meet.rewards.coins), "o prêmio é pago uma vez só")
-	check(_progress().call("current_main_quest") == "park_more_walks", "passo 4: mais voltas")
-	# Passo 4: duas voltas na Volta na praça (em períodos diferentes) e coragem 6.
-	check(state.call("leash_walk_error", "park_loop") == "", "a Volta na praça abre depois do passo 2")
-	_advance(8.0 * 3600.0)
-	_round("park_loop")
-	_advance(8.0 * 3600.0)
-	_round("park_loop")
-	check(_stat("leash_walk:park_loop") == 2, "duas voltas contadas")
-	check(int(state.call("courage")) >= 6, "coragem chegou a Curioso: %d" % int(state.call("courage")))
-	check(state.call("quest_error", "park_more_walks") == "", "passo 4 pronto: " + str(state.call("quest_error", "park_more_walks")))
 	var chapter_coins := int(db.get("progression").chapters[11].rewards.coins)
-	coins = state.get("coins")
-	check(state.call("claim_quest", "park_more_walks") == "", "passo 4 concluído")
-	check(state.get("coins") == coins + int(db.get("quests").park_more_walks.rewards.coins) + chapter_coins, "prêmio do passo e do capítulo 12")
+	state.call("talk_to", "nina")
+	check(state.get("coins") == coins + int(db.get("quests").nina_meet.rewards.coins) + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios da Nina, do primeiro passeio e do capítulo 12 entraram sozinhos")
+	check(int(state.call("courage")) >= 6, "coragem chegou a Curioso sem passeio extra: %d" % int(state.call("courage")))
 	check(_progress().call("chapter_index") == 13 and _progress().call("current_main_quest") == "park_pipoca", "capítulo 13 ativo")
+	check(state.call("leash_walk_error", "park_loop") == "", "a Volta na praça abre depois do passo 2")
 	check(_world_error("village") != "" and _world_error("nature") != "", "Vila e Natureza seguem fechadas")
 
 

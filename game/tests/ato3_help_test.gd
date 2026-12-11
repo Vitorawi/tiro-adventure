@@ -44,15 +44,16 @@ func run() -> void:
 			check(int(db.quests[quest].get("chapter", 0)) == int(lesson.day), "a lição %s fica no capítulo do passo %s" % [id, quest])
 	for gone: String in ["eggs", "snack", "tricks", "growth", "soup", "key_dish", "meal_trick", "pair", "paw", "down", "clue", "checklist", "name", "bath"]:
 		check(not ids.has(gone), "lição que repetia saiu: " + gone)
-	check(db.week_tutorials.size() <= 48, "lições enxutas (39 da semana + leash_on, leash_go, park_open, leash_panel, courage_bar, duo, trail, wood_order e milk_dish da Praça e mata, E04 a E07): %d" % db.week_tutorials.size())
-	# "Dois jeitos de passear": a lição da Praça explica Deixar passear e Passear junto, com a mão nos dois botões.
+	check(db.week_tutorials.size() <= 54, "lições enxutas (39 da semana + 14 da Praça e mata: leash_on, leash_go, park_open, pipoca_hi, pipoca_calm, duo, fala, walk_menu, trail, trail_fred, trail_guide, wood_order, mel_hi, milk_dish, bolota_hi): %d" % db.week_tutorials.size())
+	# Os dois jeitos de passear: depois do 1º junto, a lição da Rua das flores mostra a coragem e a mão no Passear junto (verde).
+	check(not ids.has("leash_panel") and not ids.has("courage_bar"), "leash_panel e courage_bar saíram (a Nina explica na conversa)")
 	for lesson: Dictionary in db.week_tutorials:
-		if lesson.id == "leash_panel":
+		if lesson.id == "walk_menu":
 			var targets: Array = []
 			for tutorial_step: Dictionary in lesson.steps:
 				targets.append(str(tutorial_step.target))
-			check(targets == ["StartWalk_park_loop", "LeashGo_park_loop"], "leash_panel aponta Deixar passear e Passear junto: %s" % [targets])
-			check("sozinho" in str(lesson.text) and "junto" in str(lesson.text), "a lição explica os dois jeitos")
+			check(targets == ["CourageStrip", "LeashGo_flower_street"], "walk_menu: coragem e Passear junto: %s" % [targets])
+			check("sozinho" in str(lesson.steps[1].say) or "Deixar" in str(lesson.steps[1].say), "a lição cita o Deixar")
 	for balloon: String in ["missions", "bag"]:
 		for lesson: Dictionary in db.week_tutorials:
 			if lesson.id == balloon:

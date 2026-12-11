@@ -396,7 +396,8 @@
     "go": {
       "world": "farm",
       "place": "buy:warehouse"
-    }
+    },
+    "auto_claim": true
   },
   "main_4_bench": {
     "npc": "bloblo",
@@ -421,7 +422,8 @@
     "go": {
       "world": "farm",
       "place": "buy:workbench"
-    }
+    },
+    "auto_claim": true
   },
   "bloblo_more_crops": {
     "npc": "bloblo",
@@ -1571,7 +1573,8 @@
       "quests": [
         "trail_fred"
       ]
-    }
+    },
+    "auto_claim": true
   },
   "guide_wood": {
     "npc": "guide",
@@ -1596,7 +1599,8 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 20
+    "order": 20,
+    "auto_claim": true
   },
   "guide_open_cave": {
     "npc": "guide",
@@ -1848,7 +1852,8 @@
     "go": {
       "world": "farm",
       "place": "workbench"
-    }
+    },
+    "auto_claim": true
   },
   "bloblo_carp": {
     "npc": "bloblo",
@@ -1908,7 +1913,8 @@
     },
     "kind": "main",
     "chapter": 16,
-    "order": 50
+    "order": 50,
+    "auto_claim": true
   },
   "guide_angler": {
     "npc": "guide",
@@ -2065,7 +2071,7 @@
       }
     ],
     "rewards": {
-      "coins": 10
+      "coins": 25
     },
     "kind": "line",
     "line": "nina",
@@ -2074,7 +2080,8 @@
       "quests": [
         "park_first_walk"
       ]
-    }
+    },
+    "auto_claim": true
   },
   "nina_walk": {
     "npc": "nina",
@@ -2085,19 +2092,16 @@
         "type": "stat",
         "key": "walk",
         "target": 1,
-        "fresh": true,
         "label": "Passear com o Tiro"
       }
     ],
     "rewards": {
-      "coins": 15,
-      "items": {
-        "dog_food": 2
-      }
+      "coins": 15
     },
     "kind": "line",
     "line": "nina",
-    "order": 20
+    "order": 20,
+    "auto_claim": true
   },
   "nina_routes": {
     "npc": "nina",
@@ -2130,7 +2134,8 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 50
+    "order": 50,
+    "auto_claim": true
   },
   "nina_rare": {
     "npc": "nina",
@@ -2254,12 +2259,13 @@
     },
     "requirements": {
       "quests": [
-        "park_more_walks"
+        "park_meet_nina"
       ]
     },
     "kind": "line",
     "line": "nina",
-    "order": 30
+    "order": 30,
+    "auto_claim": true
   },
   "nina_friends": {
     "npc": "nina",
@@ -2302,7 +2308,8 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 40
+    "order": 40,
+    "auto_claim": true
   },
   "nina_roll": {
     "npc": "nina",
@@ -2321,12 +2328,13 @@
     },
     "requirements": {
       "quests": [
-        "lookout_scare"
+        "park_bolota"
       ]
     },
     "kind": "line",
     "line": "nina",
-    "order": 80
+    "order": 80,
+    "auto_claim": true
   },
   "merchant_first_sale": {
     "npc": "merchant",
@@ -3754,7 +3762,8 @@
     "go": {
       "screen": "bag",
       "hint": "Mochila → Para o Tiro"
-    }
+    },
+    "auto_claim": true
   },
   "park_first_walk": {
     "npc": "lais",
@@ -3776,7 +3785,8 @@
     "order": 20,
     "go": {
       "leash": "to_park"
-    }
+    },
+    "auto_claim": true
   },
   "park_meet_nina": {
     "npc": "nina",
@@ -3799,39 +3809,10 @@
       "place": "npc:nina"
     }
   },
-  "park_more_walks": {
-    "npc": "nina",
-    "name": "Mais uma volta",
-    "dialogue": "Ele gostou! Mais duas voltinhas e ele vai ficar Curioso.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "leash_walk:park_loop",
-        "target": 2,
-        "fresh": true,
-        "label": "Passear junto na Volta na praça"
-      },
-      {
-        "type": "courage",
-        "key": "curious",
-        "target": 6,
-        "label": "Chegar a Curioso"
-      }
-    ],
-    "rewards": {
-      "coins": 15
-    },
-    "kind": "main",
-    "chapter": 12,
-    "order": 40,
-    "go": {
-      "leash": "park_loop"
-    }
-  },
   "park_pipoca": {
     "npc": "nina",
     "name": "A Pipoca",
-    "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Se o Tiro tremer, faz carinho.",
+    "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Toque nela. Se o Tiro tremer, faça carinho.",
     "goals": [
       {
         "type": "quest",
@@ -3845,7 +3826,8 @@
     "order": 10,
     "shared_with": "nina_pipoca",
     "go": {
-      "leash": "park_loop"
+      "world": "park",
+      "place": "friend:pipoca"
     }
   },
   "park_duo": {
@@ -3869,7 +3851,8 @@
     "go": {
       "world": "park",
       "place": "friend:pipoca"
-    }
+    },
+    "auto_claim": true
   },
   "park_talk": {
     "npc": "nina",
@@ -3933,7 +3916,8 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
-    }
+    },
+    "auto_claim": true
   },
   "trail_guide": {
     "npc": "guide",
@@ -3978,7 +3962,8 @@
     "order": 30,
     "go": {
       "leash": "forest_trail"
-    }
+    },
+    "auto_claim": true
   },
   "trail_wood": {
     "npc": "guide",
@@ -4044,7 +4029,8 @@
     "go": {
       "world": "farm",
       "place": "workbench"
-    }
+    },
+    "auto_claim": true
   },
   "build_chew": {
     "npc": "lais",
@@ -4073,7 +4059,8 @@
     "go": {
       "world": "farm",
       "place": "workbench"
-    }
+    },
+    "auto_claim": true
   },
   "cart_crate": {
     "npc": "merchant",
@@ -4103,7 +4090,8 @@
       "world": "farm",
       "place": "workbench"
     },
-    "npc_world": "farm"
+    "npc_world": "farm",
+    "auto_claim": true
   },
   "build_reel_rod": {
     "npc": "bloblo",
@@ -4124,12 +4112,13 @@
     "go": {
       "world": "farm",
       "place": "workbench"
-    }
+    },
+    "auto_claim": true
   },
   "park_mel": {
     "npc": "nina",
     "name": "A Mel",
-    "dialogue": "Essa é a Mel. Vive cheirando flor... e adora um passeio calmo.",
+    "dialogue": "Essa é a Mel. Vive cheirando flor... e adora um passeio calmo. Ela está na Praça: toque nela!",
     "goals": [
       {
         "type": "stat",
@@ -4145,8 +4134,10 @@
     "chapter": 15,
     "order": 70,
     "go": {
-      "leash": "flower_street"
-    }
+      "world": "park",
+      "place": "friend:mel"
+    },
+    "auto_claim": true
   },
   "farm_cow_barn": {
     "npc": "bloblo",
@@ -4168,7 +4159,8 @@
     "go": {
       "world": "farm",
       "place": "buy:cow_barn"
-    }
+    },
+    "auto_claim": true
   },
   "farm_first_cow": {
     "npc": "bloblo",
@@ -4191,7 +4183,8 @@
     "go": {
       "world": "farm",
       "place": "cow_barn"
-    }
+    },
+    "auto_claim": true
   },
   "farm_milk": {
     "npc": "bloblo",
@@ -4220,7 +4213,8 @@
     "go": {
       "world": "farm",
       "place": "plots"
-    }
+    },
+    "auto_claim": true
   },
   "farm_milk_porridge": {
     "npc": "bloblo",
@@ -4249,7 +4243,8 @@
     "go": {
       "world": "house",
       "place": "stove"
-    }
+    },
+    "auto_claim": true
   },
   "park_bolota": {
     "npc": "nina",
@@ -4266,7 +4261,7 @@
         "type": "stat",
         "key": "friend_gift:bolota",
         "target": 1,
-        "label": "Dar um petisco ao Bolota"
+        "label": "Dar o picolé de banana com leite ao Bolota"
       },
       {
         "type": "courage",
@@ -4284,56 +4279,35 @@
     "go": {
       "world": "park",
       "place": "friend:bolota"
-    }
-  },
-  "lookout_scare": {
-    "npc": "lais",
-    "name": "O susto",
-    "dialogue": "Uma bicicleta passou voando e ele fugiu. Vem, vamos acalmar ele.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "calm",
-        "target": 1,
-        "fresh": true,
-        "label": "Acalmar o Tiro depois do susto"
-      }
-    ],
-    "rewards": {
-      "coins": 15
     },
-    "kind": "main",
-    "chapter": 17,
-    "order": 10,
-    "go": {
-      "leash": "sunset_walk"
-    }
+    "auto_claim": true
   },
   "lookout_roll": {
     "npc": "nina",
     "name": "Rola, Tiro!",
-    "dialogue": "Ele está tão corajoso que já pode aprender o Rola!",
+    "dialogue": "Ele está tão corajoso que já pode aprender o Rola! Vá treinar com a Nina, na Praça.",
     "goals": [
       {
-        "type": "quest",
-        "key": "nina_roll",
-        "label": "Concluir Rola, Tiro!"
+        "type": "stat",
+        "key": "trick_learned:roll",
+        "target": 1,
+        "label": "Ensinar o Rola"
       }
     ],
     "rewards": {},
     "kind": "main",
     "chapter": 17,
-    "order": 20,
-    "shared_with": "nina_roll",
+    "order": 10,
     "go": {
       "world": "park",
       "place": "training"
-    }
+    },
+    "auto_claim": true
   },
   "lookout_walk": {
     "npc": "lais",
     "name": "O mirante",
-    "dialogue": "Lá de cima dá para ver a mata inteira. Vamos subir juntos?",
+    "dialogue": "Lá de cima dá para ver a mata inteira. No caminho pode passar uma bicicleta e assustar o Tiro: é só fazer carinho nele. Vamos subir juntos?",
     "goals": [
       {
         "type": "stat",
@@ -4353,10 +4327,11 @@
     },
     "kind": "main",
     "chapter": 17,
-    "order": 30,
+    "order": 20,
     "go": {
       "leash": "park_lookout"
-    }
+    },
+    "auto_claim": true
   },
   "guide_pebbles": {
     "npc": "guide",
@@ -4389,6 +4364,7 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 21
+    "order": 21,
+    "auto_claim": true
   }
 }

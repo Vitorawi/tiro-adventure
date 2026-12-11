@@ -109,14 +109,14 @@
       ]
     },
     "introduction": [
-      "Oi! Eu sou a Nina, e essa bagunceira é a Pipoca.",
-      "Que yorkshire mais lindo! Passeio todo dia deixa qualquer cachorro feliz.",
-      "Aparece sempre que quiser. A Pipoca vai adorar um amigo!"
+      "Oi! Eu sou a Nina, e essa bagunceira é a Pipoca. Que filhote lindo!",
+      "Passear junto dá coragem e ele acha coisas pelo cheiro. Sem tempo? Deixe ele ir sozinho: volta depois e traz menos."
     ],
     "services": [
       "walk",
       "training"
-    ]
+    ],
+    "close_after_intro": true
   },
   "dog_pipoca": {
     "name": "Pipoca",

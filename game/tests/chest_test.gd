@@ -184,11 +184,13 @@ func _first_walk() -> void:
 	check(not state.call("walking"), "o Tiro voltou")
 	check(_walk().baggage_count() == 0, "a volta guardou a bagagem sozinha")
 	check(_inv("stick") >= 2, "gravetos na mochila")
-	check(state.call("claim_quest", "nina_walk") == "", "nina_walk recebida")
+	state.call("_changed")  # `auto_claim`: entrega sozinha
+	check(state.get("progress").claimed_quests.has("nina_walk"), "nina_walk recebida")
 	check(state.call("upgrade_error", "chest") == "", "baú liberado só com 2 gravetos, sem moeda e sem madeira")
 	var coins := int(state.get("coins"))
 	var sticks := _inv("stick")
-	check(state.call("buy_upgrade", "chest") == "", "constrói o baú")
+	var buy_err: String = state.call("buy_upgrade", "chest")
+	check(buy_err == "", "constrói o baú: " + buy_err)
 	check(int(state.get("coins")) == coins and _inv("stick") == sticks - 2, "gastou 2 gravetos e nenhuma moeda")
 	check(int(state.call("storage_capacity", "chest")) == 24, "baú = 24")
 	# O primeiro passeio é determinístico: o sorteio da semente não muda a garantia.
@@ -251,7 +253,7 @@ func _repeat_walk_guarantee() -> void:
 	_leave_and_return()
 	check(int(_walk().pending_return.result.items.get("stick", 0)) == 2, "volta real traz os 2 gravetos")
 	check(_walk().baggage_count() == 0 and _inv("stick") == 2, "guardou os 2 sozinho")
-	check(state.call("claim_quest", "nina_walk") == "" and state.call("buy_upgrade", "chest") == "", "compra o baú")
+	check(state.call("_changed") == null and state.call("buy_upgrade", "chest") == "", "compra o baú")
 	_leave_and_return()
 	check(int(_walk().baggage_left().get("stick", 0)) == 0, "depois da compra a rota volta ao sorteio normal")
 	# Os gravetos não são vendidos sozinhos.
@@ -274,7 +276,8 @@ func _nina_line() -> void:
 	check(_p().current_line_quest("nina") == "nina_walk", "linha: nina_walk primeiro")
 	_leave_and_return()
 	check(_walk().baggage_count() == 0 and _inv("stick") >= 2, "guardou a bagagem da primeira volta sozinho")
-	check(state.call("claim_quest", "nina_walk") == "", "nina_walk")
+	state.call("_changed")
+	check(state.get("progress").claimed_quests.has("nina_walk"), "nina_walk")
 	for id: String in ["nina_pipoca", "nina_trick", "nina_routes"]:  # os passos 30–50 vêm antes do baú
 		state.call("dev_complete_quest", id)
 	check(_p().current_line_quest("nina") == "bloblo_chest", "depois dela, o baú")

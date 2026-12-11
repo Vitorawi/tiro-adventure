@@ -79,7 +79,12 @@ func _ready() -> void:
 	row.add_child(_label)
 	_tip_go = StepCardUi.go_button("Ir", _go_from_tip)
 	row.add_child(_tip_go)
-	_skip = StepCardUi.go_button("Pular", _skip_current)
+	# "Pular" discreto (pílula amarela pequena, alvo 44): o único destaque da tela é a mão.
+	_skip = ItemUi._action_button("Pular", true, 78.0, _skip_current)
+	_skip.text = "Pular"
+	for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color", "font_outline_color"]:
+		_skip.add_theme_color_override(key, Color(0, 0, 0, 0))
+	_skip.add_theme_constant_override("outline_size", 0)
 	_skip.name = "TutorialSkip"
 	_skip.custom_minimum_size.x = 78
 	add_child(_skip)
@@ -180,10 +185,40 @@ func _pick(intro: bool) -> void:
 				return
 			continue
 		var candidate := _locate(lesson)
+		if not candidate.is_empty() and bool(lesson.get("late", false)) and _covered_by_layer(str(candidate.target)):
+			continue  # lição tardia nunca aparece por cima de folha, cartão ou bandeja que não é o alvo dela: espera fechar
 		if not candidate.is_empty():
 			_present(lesson, candidate.step, candidate.target)
 			return
 	hide()
+
+
+## Há folha, painel, cartão ou bandeja aberto e o alvo NÃO está dentro dele (a mão apontaria por baixo/por cima do errado).
+func _covered_by_layer(name: String) -> bool:
+	if bool(main.call("_card_open")):
+		return true
+	var layers: Array[Control] = []
+	var sheet := main.get_node("Sheet") as Control
+	if sheet.call("is_open"):
+		layers.append(sheet.get_node("%Panel") as Control)
+	var frame := FramePanel.current()
+	if frame != null:
+		layers.append(frame)
+	var purchase := PurchaseCard.current()
+	if purchase != null:
+		layers.append(purchase)
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree() and ActionTray.is_open(room):
+			layers.append(ActionTray.current)
+	if layers.is_empty():
+		return false
+	var node: Node = null if name.begins_with("@") else main.find_child(name, true, false)
+	for layer: Control in layers:
+		if not is_instance_valid(layer) or not layer.is_visible_in_tree():
+			continue
+		if node == null or not layer.is_ancestor_of(node):
+			return true
+	return false
 
 
 ## Primeiro desejo, pelo estado do jogo: 0 toque no balão → 1 cartão aberto (o que ele quer) → 2 carinho no Tiro
@@ -349,6 +384,9 @@ func _update_copy() -> void:
 	_skip.visible = active != "arrival"
 	_skip.custom_minimum_size.x = 110.0 if active == "cook" else 78.0
 	_skip.text = "Pular guia" if active == "cook" else "Pular"
+	var skip_caption := _skip.find_child("Caption", false, false) as Label
+	if skip_caption != null:
+		skip_caption.text = _skip.text
 	if _balloon.visible:
 		_balloon.queue_free()
 		remove_child(_balloon)
@@ -408,16 +446,59 @@ func _layout_week(target: Rect2, delta: float) -> void:
 	bubble.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
 	bubble.size = Vector2(width, height)
 	_skip.size = _skip.get_combined_minimum_size()
-	var skip_y := y - _skip.size.y - 4.0
-	var skip_row := Rect2(Vector2(screen.x - _skip.size.x - 12.0, skip_y), _skip.size)
-	# Rostos de personagem (NpcRow) ficam no canto de cima à direita: o Pular não os cobre.
-	var faces := _control_rect("NpcRow")
-	var needs := _control_rect("NeedsPanel")  # os anéis das necessidades também ficam livres do Pular
-	if skip_y < 10.0 or avoid.intersects(skip_row) or (faces.has_area() and faces.grow(4.0).intersects(skip_row)) or (needs.has_area() and needs.grow(4.0).intersects(skip_row)):
-		skip_y = y + height + 4.0
-		if avoid.intersects(Rect2(Vector2(skip_row.position.x, skip_y), _skip.size)):
-			skip_y = avoid.end.y + 4.0  # nem em cima do cartão do desejo
-	_skip.position = Vector2(screen.x - _skip.size.x - 12.0, clampf(skip_y, 10.0, screen.y - _skip.size.y - 12.0))
+	var bubble_rect := Rect2(bubble.position, bubble.size)
+	var faces := _control_rect("NpcRow")  # rostos de personagem (canto de cima à direita)
+	var needs := _control_rect("NeedsPanel")  # anéis das necessidades
+	var world_pill := _control_rect("MapButton")
+	var places_button := _control_rect("PlacesButton")
+	var sw := _skip.size.x
+	var sh := _skip.size.y
+	var right_x := screen.x - sw - 12.0
+	var candidates: Array[Vector2] = [
+		Vector2(right_x, bubble_rect.position.y - sh - 4.0), Vector2(right_x, bubble_rect.end.y + 4.0),
+		Vector2(12.0, bubble_rect.position.y - sh - 4.0), Vector2(12.0, bubble_rect.end.y + 4.0),
+		Vector2(right_x, screen.y - 74.0 - sh - 6.0), Vector2(12.0, screen.y - 74.0 - sh - 6.0),
+		Vector2(screen.x * 0.5 - sw * 0.5 + 20.0, 108.0), Vector2(right_x, 100.0), Vector2(12.0, 100.0)]
+	var texts := _text_rects_under_layer()
+	var best := candidates[0]
+	var best_hits := 9999
+	for spot: Vector2 in candidates:
+		var rect := Rect2(Vector2(spot.x, clampf(spot.y, 10.0, screen.y - sh - 12.0)), _skip.size)
+		var hits := 0
+		for blocked: Rect2 in [target, bubble_rect, avoid, faces, needs, world_pill, places_button]:
+			if blocked.has_area() and blocked.grow(2.0).intersects(rect):
+				hits += 3
+		for text_rect: Rect2 in texts:
+			if text_rect.intersects(rect):
+				hits += 1
+		if hits < best_hits:
+			best_hits = hits
+			best = rect.position
+		if hits == 0:
+			break
+	_skip.position = Vector2(best.x, clampf(best.y, 10.0, screen.y - sh - 12.0))
+
+
+## Retângulos dos textos da folha/painel aberto (o Pular não cobre título, tempo nem nome do cartão apontado).
+func _text_rects_under_layer() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var layer: Control = null
+	var sheet := main.get_node("Sheet") as Control
+	if sheet.call("is_open"):
+		layer = sheet.get_node("%Panel") as Control
+	elif FramePanel.current() != null:
+		layer = FramePanel.current()
+	if layer == null:
+		return rects
+	for node: Node in layer.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.is_visible_in_tree() and label.text.strip_edges() != "":
+			rects.append(label.get_global_rect())
+	for node: Node in layer.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.is_visible_in_tree() and button.get_global_rect().size.x > 20.0:
+			rects.append(button.get_global_rect())
+	return rects
 
 
 func _gesture(rect: Rect2, style: String) -> Array:
@@ -544,11 +625,28 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var park := main.find_child("World_park", true, false) as RoomView
 		if is_instance_valid(park) and park.is_visible_in_tree():
 			return park.week_tutorial_rect("trail")
+	if id == "dog":
+		if not behind and (_sheet_open() or _minigame()):
+			return Rect2()
+		var dog_room := main.find_child("World_park", true, false) as RoomView
+		if is_instance_valid(dog_room) and dog_room.is_visible_in_tree() and not ActionTray.is_open(dog_room):
+			return dog_room.week_tutorial_rect("dog")
+	if id.begins_with("npc_dog_") and Database.npc_world(id.trim_prefix("npc_")) == "":
+		# Amigo visitante da Praça (Fred, Mel, Bolota): não é personagem de mundo, o balão acompanha o `friend_id`.
+		if not behind and (_sheet_open() or _minigame()):
+			return Rect2()
+		var friend_room := main.find_child("World_park", true, false) as RoomView
+		if not behind and is_instance_valid(friend_room) and (ActionTray.is_open(friend_room) or _modal_open()):
+			return Rect2()
+		if is_instance_valid(friend_room) and friend_room.is_visible_in_tree():
+			return friend_room.week_tutorial_rect("friend:" + id.trim_prefix("npc_dog_"))
 	if id.begins_with("npc_"):
 		if not behind and (_sheet_open() or _minigame()):
 			return Rect2()
 		var npc_id := id.trim_prefix("npc_")
 		var npc_room := main.find_child("World_" + Database.npc_world(npc_id), true, false) as RoomView
+		if not behind and is_instance_valid(npc_room) and (ActionTray.is_open(npc_room) or _modal_open()):
+			return Rect2()  # bandeja ou cartão aberto: a lição espera fechar (nunca fica por cima nem aponta o alvo errado)
 		if is_instance_valid(npc_room) and npc_room.is_visible_in_tree():
 			return npc_room.week_tutorial_rect("npc:" + npc_id)
 	if id in ["picar", "mexer", "servir"]:
@@ -725,6 +823,11 @@ func _selector_open() -> bool:
 
 func _sheet_open() -> bool:
 	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null
+
+
+## Cartão grande (comemoração, compra) aberto por cima do mundo.
+func _modal_open() -> bool:
+	return PurchaseCard.current() != null or bool(main.call("_card_open"))
 
 
 func _minigame() -> bool:

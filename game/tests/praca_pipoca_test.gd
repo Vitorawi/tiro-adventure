@@ -88,24 +88,13 @@ func _vitor_case() -> void:
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce")
 	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento")
-	check(state.call("deliver_growth", "first_leash") == "" and state.call("claim_quest", "park_leash") == "", "coleira e passo 1")
+	check(state.call("deliver_growth", "first_leash") == "" and _progress().claimed_quests.has("park_leash"), "coleira e passo 1 (sozinho)")
+	# Antes de conhecer a Nina, a missão da Pipoca NÃO pode estar ativa na linha dela.
+	check(not (_progress().call("active_steps") as Dictionary).values().has("nina_pipoca"), "antes da Nina a Pipoca não é passo ativo")
 	_round("to_park")
-	check(state.call("claim_quest", "park_first_walk") == "", "primeiro passeio: " + str(state.call("quest_error", "park_first_walk")))
+	check(_progress().claimed_quests.has("park_first_walk"), "primeiro passeio entregue sozinho")
 	state.call("talk_to", "nina")
-	check(state.call("claim_quest", "nina_meet") == "", "conhece a Nina: " + str(state.call("quest_error", "nina_meet")))
-	_round("park_loop")  # "Passear com o Tiro" (nina_walk)
-	check(state.call("claim_quest", "nina_walk") == "", "primeiro passeio da Nina: " + str(state.call("quest_error", "nina_walk")))
-	# Capítulo 12 ainda: a missão da Pipoca NÃO pode estar ativa na linha da Nina.
-	var line_quest := str(_progress().call("current_line_quest", "nina"))
-	check(line_quest != "nina_pipoca", "antes do capítulo 13 a Pipoca não aparece em Pessoas: " + line_quest)
-	check(not (_progress().call("active_steps") as Dictionary).values().has("nina_pipoca"), "nem como passo ativo")
-	check(_progress().call("current_main_quest") == "park_more_walks", "passo ativo: " + str(_progress().call("current_main_quest")))
-	for i in 3:
-		_advance(8.0 * 3600.0)
-		_round("park_loop")
-		if int(state.call("courage")) >= 6:
-			break
-	check(state.call("claim_quest", "park_more_walks") == "", "mais uma volta: " + str(state.call("quest_error", "park_more_walks")))
+	check(_progress().claimed_quests.has("nina_meet") and _progress().claimed_quests.has("nina_walk"), "conhece a Nina e fecha o capítulo 12 sozinho")
 	check(_progress().call("current_main_quest") == "park_pipoca", "capítulo 13: " + str(_progress().call("current_main_quest")))
 	check(str(_progress().call("current_line_quest", "nina")) == "nina_pipoca", "agora a missão da Pipoca aparece")
 	check(state.call("friend_unlocked", "pipoca"), "Pipoca liberada")
@@ -137,12 +126,15 @@ func _vitor_case() -> void:
 	room.call("_handle_tap", pipoca.position - Vector2(0, 10))
 	await _wait(0.4)
 	check(_stat("friend_met:pipoca") == 1, "tocar na Pipoca a conhece")
+	var tray_script: GDScript = load("res://scripts/ui/action_tray.gd")
+	check(tray_script.get("current") == null or not is_instance_valid(tray_script.get("current")), "no 1º encontro a bandeja NÃO abre (o Tiro tímido e a mão ficam à vista)")
 	check(state.call("calm_friend_pending") == "pipoca", "carinho pendente depois do encontro")
 	check(bool(dog.call("is_shy")), "o Tiro fica tímido e tremendo")
 	check(dog.has_node("ShyMark"), "balão \"!\" sobre o Tiro")
 	room.call("open_friend_tray", "pipoca")
 	await _wait(0.2)
-	check(room.get("_pointer") != null, "a mãozinha aponta para o Tiro")
+	check(tray_script.get("current") == null or not is_instance_valid(tray_script.get("current")), "com o carinho pendente a bandeja também espera")
+	check(root.get_node("Database").get("week_tutorials").any(func(l: Dictionary) -> bool: return l.id == "pipoca_calm" and l.done == "calm"), "lição do carinho (pipoca_calm) termina com calm")
 	check(_stat("calm") == 0, "ainda não acalmou")
 	# Carinho: toque no Tiro.
 	room.call("close_tray")
@@ -150,7 +142,7 @@ func _vitor_case() -> void:
 	await _wait(0.3)
 	check(_stat("calm") == 1, "carinho no Tiro conta calm: %d" % _stat("calm"))
 	check(not bool(dog.call("is_shy")) and state.call("calm_friend_pending") == "", "o Tiro relaxa")
-	check(state.call("claim_quest", "nina_pipoca") == "", "missão pronta: " + str(state.call("quest_error", "nina_pipoca")))
+	check(_progress().claimed_quests.has("nina_pipoca"), "missão entregue sozinha")
 	check(_progress().call("current_main_quest") == "park_duo", "segue para brincar junto")
 
 

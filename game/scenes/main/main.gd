@@ -103,7 +103,9 @@ func _ready() -> void:
 		_queue_modal(func() -> void: _announce()))
 	Events.trick_learned.connect(func(id: String) -> void:
 		if not GameState.trick_is_lesson(id):
-			_queue_modal(func() -> void: _celebration.show_trick(id)))
+			# Truque novo da Nina não é marco: aviso dourado pequeno com o ícone do truque (tela grande só para crescer).
+			var def: Dictionary = Database.progression.tricks[id]
+			_notice.notify("gold", "Novo truque: %s!" % str(def.name), UiKit.ui_icon(str(def.icon))))
 	Events.silk_up.connect(func(level: int) -> void:
 		_queue_modal(func() -> void: _celebration.show_silk(level)))
 	Events.treasure_opened.connect(func(rewards: Dictionary) -> void:
@@ -261,6 +263,8 @@ func _check_growth_ceremonies_inner() -> void:
 
 ## Depois da cerimônia de crescer: as novidades que ela segurou saem numa folha só.
 func _growth_unlocks() -> void:
+	# Dentinhos: as novidades esperam o cartão do capítulo 12 (uma tela só, sem "Novo!" colado na cerimônia).
+	if GameState.growth.phase == "teething": return
 	if GameState.new_unlocks().is_empty(): return
 	_queue_modal(func() -> void:
 		var keys: Array[String] = []
@@ -760,6 +764,7 @@ func _announce() -> void:
 	var steps := _quest_rewards.duplicate()
 	_quest_rewards.clear()
 	var growth_waits := _growth_pending()
+	var praca := GameState.growth.phase_index() >= GameState.growth.phase_index("teething")
 	var growth_step := false
 	for entry: Dictionary in steps:
 		for goal: Dictionary in Database.quests[str(entry.id)].get("goals", []):
@@ -775,16 +780,18 @@ func _announce() -> void:
 	elif chapter > 0 and not growth_step:
 		modal = true
 		_close_for_card()
+		# Do Dentinhos em diante o cartão do capítulo é o ÚNICO lugar das novidades, e só com as que o jogador ainda não usou.
+		var shown: Array[String] = GameState.chapter_unlock_list(unlocks) if praca else unlocks
 		_queue_modal(func() -> void:
 			Events.sheet_close_requested.emit()
-			_celebration.show_chapter(chapter, unlocks))
-	elif not unlocks.is_empty():
+			_celebration.show_chapter(chapter, shown))
+	elif not unlocks.is_empty() and not praca:
 		modal = true
 		_close_for_card()
 		_queue_modal(func() -> void:
 			Events.sheet_close_requested.emit()
 			_celebration.show_unlocks(unlocks))
-	if not growth_waits and not unlocks.is_empty(): GameState.mark_seen(unlocks)
+	if not growth_waits and not unlocks.is_empty() and (not praca or (chapter > 0 and not growth_step)): GameState.mark_seen(unlocks)
 	if not modal and not growth_waits and not steps.is_empty():
 		_hud.next_step.flash_done()
 		_pulse_next_step()

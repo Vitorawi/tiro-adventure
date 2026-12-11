@@ -152,7 +152,7 @@ func _pipoca_walk() -> void:
 	_advance(8.0 * 3600.0)
 	var again := _round("park_loop")
 	check(int(state.get("park").calm_story.size()) == 1, "story_calm uma vez só")
-	check(int(state.call("courage")) - courage_now <= 3 + 2, "segunda volta não repete o prêmio da história")
+	check(int(state.call("courage")) - courage_now <= 5 + 2, "segunda volta não repete o prêmio da história: +%d" % (int(state.call("courage")) - courage_now))
 	check(again.has("route"), "segunda rodada fecha")
 
 
@@ -226,8 +226,7 @@ func _chapter() -> void:
 	check(_progress().call("current_main_quest") == "park_pipoca", "começa em park_pipoca")
 	_round("park_loop")
 	check(state.call("friend_met", "pipoca") and _stat("calm") >= 1, "Pipoca conhecida e acalmada")
-	check(str(state.call("quest_error", "nina_pipoca")) == "", "nina_pipoca pronta: " + str(state.call("quest_error", "nina_pipoca")))
-	check(state.call("claim_quest", "nina_pipoca") == "", "recebe nina_pipoca")
+	check(_progress().claimed_quests.has("nina_pipoca"), "nina_pipoca entregue sozinha")
 	check(_progress().call("current_main_quest") == "park_duo", "passo 2: brincar junto: " + str(_progress().call("current_main_quest")))
 	# Bolinha a dois real.
 	var round: Dictionary = state.call("start_duo", "pipoca")
@@ -239,7 +238,7 @@ func _chapter() -> void:
 		state.get("_yard_round").landing["since"] = float(state.call("_yard_seconds")) - 10.0
 		state.call("yard_finish_throw", int(round.id), false)
 	check(_stat("play_duo:pipoca") == 1, "play_duo:pipoca = 1")
-	check(state.call("claim_quest", "park_duo") == "", "passo 2 concluído: " + str(state.call("quest_error", "park_duo")))
+	check(_progress().claimed_quests.has("park_duo"), "passo 2 entregue sozinho")
 	check(_progress().call("current_main_quest") == "park_talk", "passo 3: Fala")
 	# Treino da Nina: o truque talk aprende de verdade.
 	var talk: Dictionary = db.get("progression").tricks.talk
@@ -247,7 +246,7 @@ func _chapter() -> void:
 	check(str(state.call("requirement_error", db.get("worlds").park.places.training.requirements)) == "", "o lugar Treino da Praça abre com nina_pipoca")
 	check(state.call("learn_trick_error", "talk") == "", "pode aprender Fala: " + str(state.call("learn_trick_error", "talk")))
 	check(state.call("learn_trick", "talk") == "", "aprende Fala")
-	check(state.call("claim_quest", "nina_trick") == "", "recebe nina_trick")
+	check(_progress().claimed_quests.has("nina_trick"), "nina_trick entregue sozinha")
 	check(_progress().call("current_main_quest") == "park_flowers", "passo 4: Rua das flores: " + str(_progress().call("current_main_quest")))
 	# Rua das flores com coragem 16 (degrau 2 pede pontos).
 	check(str(state.call("leash_walk_error", "flower_street")) == "", "Rua das flores abre: " + str(state.call("leash_walk_error", "flower_street")))
@@ -260,5 +259,5 @@ func _chapter() -> void:
 		_advance(8.0 * 3600.0)
 		_round("park_loop")
 	check(int(state.call("courage")) >= 16, "coragem 16: %d" % int(state.call("courage")))
-	check(state.call("claim_quest", "nina_routes") == "", "recebe nina_routes: " + str(state.call("quest_error", "nina_routes")))
+	check(_progress().claimed_quests.has("nina_routes"), "nina_routes entregue sozinha")
 	check(_progress().call("chapter_index") == 14 and _progress().call("current_main_quest") == "trail_fred", "capítulo 14 ativo: " + str(_progress().call("current_main_quest")))

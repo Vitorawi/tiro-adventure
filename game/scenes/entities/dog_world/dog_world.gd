@@ -174,6 +174,7 @@ func set_shy(on: bool) -> void:
 		if is_instance_valid(_shy_mark):
 			_shy_mark.queue_free()
 		_shy_mark = null
+		_refresh_balloon()
 		return
 	_shy_mark = Label.new()
 	_shy_mark.name = "ShyMark"
@@ -196,6 +197,7 @@ func set_shy(on: bool) -> void:
 	_shy_tween = create_tween().set_loops()
 	_shy_tween.tween_property(_sprite, "position:x", 1.2, 0.05)
 	_shy_tween.tween_property(_sprite, "position:x", -1.2, 0.05)
+	_refresh_balloon()
 
 
 ## Balão do desejo: fundo + ícone; ~40 px no mundo, ~25 px no enquadramento inicial do sítio.
@@ -220,7 +222,7 @@ func _build_balloon() -> void:
 
 
 func _refresh_balloon() -> void:
-	var wish := "" if GameState.dog.sleeping else GameState.balloon_wish()
+	var wish := "" if (GameState.dog.sleeping or is_shy()) else GameState.balloon_wish()  # tímido: o balão grande não cobre o "!"
 	_balloon.visible = wish != ""
 	if wish != "" and wish != _balloon_wish:
 		_balloon_icon.texture = WishUi.icon(wish)

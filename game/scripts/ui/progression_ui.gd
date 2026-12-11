@@ -27,6 +27,10 @@ static func npc_introduction(npc_id: String, index: int = 0) -> Control:
 					Events.sheet_close_requested.emit()
 					claim_quest_fx(id, box.get_global_rect().get_center())
 					return
+			# Conversa que já entregou o passo sozinha (auto_claim) fecha aqui: o próximo passo está na pílula.
+			if bool(npc.get("close_after_intro", false)):
+				Events.sheet_close_requested.emit()
+				return
 			Events.sheet_requested.emit(npc.name, npc_view(npc_id))
 	var speech := npc_header(box, npc_id, str(lines[index]), true, true)
 	if index == lines.size() - 1:

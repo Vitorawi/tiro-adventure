@@ -70,8 +70,8 @@
       "forced_calm": true
     },
     "bike": {
-      "quest": "lookout_scare",
-      "route": "sunset_walk",
+      "quest": "lookout_walk",
+      "route": "park_lookout",
       "scare": "bike",
       "at": 0.45,
       "courage": 2,

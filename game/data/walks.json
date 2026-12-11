@@ -16,7 +16,15 @@
       "requirements": {"quests": ["park_first_walk"]},
       "needs": {"happiness": 20, "hygiene": -10},
       "rewards": {"coins": 10, "skill_xp": {"adventure": 5}},
-      "leash": {"scents": 4, "scares": ["pigeons"], "scare_count": 1, "friend": "pipoca", "bg": "park_loop", "finds": [["stick", 3], ["ribbon", 1], ["bird_feather", 1]], "end_world": ""},
+      "leash": {
+        "scents": 4,
+        "scares": ["pigeons"],
+        "scare_count": 1,
+        "friend": "pipoca",
+        "bg": "park_loop",
+        "finds": [["stick", 3], ["ribbon", 1], ["bird_feather", 1]],
+        "end_world": ""
+      },
       "loot": {
         "rolls": 2,
         "table": [
@@ -28,8 +36,12 @@
         ],
         "first": {"items": {"stick": 2, "ribbon": 1}},
         "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
-        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
-                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+        "rare": {
+          "chance": 0.08,
+          "pity": 6,
+          "collection": "plaid_bow",
+          "duplicate": {"coins": 20, "items": {"ribbon": 1}}
+        }
       }
     },
     "flower_street": {
@@ -41,7 +53,15 @@
       "requirements": {"courage_level": 1},
       "needs": {"happiness": 25, "hygiene": -12},
       "rewards": {"coins": 16, "skill_xp": {"adventure": 8}},
-      "leash": {"scents": 4, "scares": ["sprinkler"], "scare_count": 1, "friend": "mel", "bg": "flower_street", "finds": [["wildflower", 3], ["ribbon", 1]], "end_world": ""},
+      "leash": {
+        "scents": 4,
+        "scares": ["sprinkler"],
+        "scare_count": 1,
+        "friend": "mel",
+        "bg": "flower_street",
+        "finds": [["wildflower", 3], ["ribbon", 1]],
+        "end_world": ""
+      },
       "loot": {
         "rolls": 2,
         "table": [
@@ -52,8 +72,12 @@
           {"weight": 10, "find": "park"}
         ],
         "first": {"items": {"wildflower": 3}},
-        "rare": {"chance": 0.08, "pity": 8, "collection": "flower_clip",
-                 "duplicate": {"coins": 25, "items": {"wildflower": 2}}}
+        "rare": {
+          "chance": 0.08,
+          "pity": 8,
+          "collection": "flower_clip",
+          "duplicate": {"coins": 25, "items": {"wildflower": 2}}
+        }
       }
     },
     "village_fair": {
@@ -75,8 +99,7 @@
           {"weight": 10, "find": "village"}
         ],
         "first": {"items": {"yarn": 2}},
-        "rare": {"chance": 0.08, "pity": 8, "collection": "bow_tie",
-                 "duplicate": {"coins": 30, "items": {"yarn": 1}}}
+        "rare": {"chance": 0.08, "pity": 8, "collection": "bow_tie", "duplicate": {"coins": 30, "items": {"yarn": 1}}}
       }
     },
     "creek_walk": {
@@ -98,8 +121,12 @@
           {"weight": 10, "find": "nature"}
         ],
         "first": {"items": {"river_shell": 2}},
-        "rare": {"chance": 0.07, "pity": 10, "collection": "sailor_scarf",
-                 "duplicate": {"coins": 35, "items": {"river_shell": 2}}}
+        "rare": {
+          "chance": 0.07,
+          "pity": 10,
+          "collection": "sailor_scarf",
+          "duplicate": {"coins": 35, "items": {"river_shell": 2}}
+        }
       }
     },
     "bird_clearing": {
@@ -121,8 +148,12 @@
           {"weight": 10, "find": "nature"}
         ],
         "first": {"items": {"bird_feather": 2}},
-        "rare": {"chance": 0.07, "pity": 10, "collection": "explorer_backpack",
-                 "duplicate": {"coins": 40, "items": {"bird_feather": 2}}}
+        "rare": {
+          "chance": 0.07,
+          "pity": 10,
+          "collection": "explorer_backpack",
+          "duplicate": {"coins": 40, "items": {"bird_feather": 2}}
+        }
       }
     },
     "hill_view": {
@@ -144,8 +175,12 @@
           {"weight": 10, "items": {"golden_leaf": 1}}
         ],
         "first": {"items": {"golden_leaf": 1}},
-        "rare": {"chance": 0.06, "pity": 12, "collection": "star_glasses",
-                 "duplicate": {"coins": 60, "items": {"golden_leaf": 1}}}
+        "rare": {
+          "chance": 0.06,
+          "pity": 12,
+          "collection": "star_glasses",
+          "duplicate": {"coins": 60, "items": {"golden_leaf": 1}}
+        }
       }
     },
     "sunset_walk": {
@@ -157,7 +192,15 @@
       "requirements": {"courage_level": 3},
       "needs": {"happiness": 30, "hygiene": -15},
       "rewards": {"coins": 30, "skill_xp": {"adventure": 14}},
-      "leash": {"scents": 5, "scares": ["bike"], "scare_count": 2, "friend": "bolota", "bg": "sunset_walk", "finds": [["bird_feather", 2], ["smooth_pebble", 1]], "end_world": ""},
+      "leash": {
+        "scents": 5,
+        "scares": ["bike"],
+        "scare_count": 2,
+        "friend": "bolota",
+        "bg": "sunset_walk",
+        "finds": [["bird_feather", 2], ["smooth_pebble", 1]],
+        "end_world": ""
+      },
       "loot": {
         "rolls": 3,
         "table": [
@@ -168,8 +211,12 @@
           {"weight": 15, "items": {"moon_pebble": 1}}
         ],
         "first": {"items": {"moon_pebble": 1}},
-        "rare": {"chance": 0.10, "pity": 6, "collection": "glow_collar",
-                 "duplicate": {"coins": 30, "items": {"moon_pebble": 1}}}
+        "rare": {
+          "chance": 0.1,
+          "pity": 6,
+          "collection": "glow_collar",
+          "duplicate": {"coins": 30, "items": {"moon_pebble": 1}}
+        }
       }
     },
     "to_park": {
@@ -184,7 +231,16 @@
       "requirements": {"quests": ["park_leash"]},
       "needs": {"happiness": 20, "hygiene": -10},
       "rewards": {"coins": 10, "skill_xp": {"adventure": 5}},
-      "leash": {"duration": 26, "scents": 1, "scares": ["pigeons"], "scare_count": 1, "friend": "", "bg": "park_loop", "finds": [["stick", 1]], "end_world": "park"},
+      "leash": {
+        "duration": 26,
+        "scents": 1,
+        "scares": ["pigeons"],
+        "scare_count": 1,
+        "friend": "",
+        "bg": "park_loop",
+        "finds": [["stick", 1]],
+        "end_world": "park"
+      },
       "loot": {
         "rolls": 2,
         "table": [
@@ -196,8 +252,12 @@
         ],
         "first": {"items": {"stick": 2, "ribbon": 1}},
         "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
-        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
-                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+        "rare": {
+          "chance": 0.08,
+          "pity": 6,
+          "collection": "plaid_bow",
+          "duplicate": {"coins": 20, "items": {"ribbon": 1}}
+        }
       }
     },
     "forest_trail": {
@@ -211,7 +271,15 @@
       "requirements": {"courage_level": 2, "quests": ["trail_guide"]},
       "needs": {"happiness": 25, "hygiene": -12},
       "rewards": {"coins": 18, "skill_xp": {"adventure": 8}},
-      "leash": {"scents": 5, "scares": ["branch"], "scare_count": 2, "friend": "fred", "bg": "forest_trail", "finds": [["wood", 3], ["smooth_pebble", 2]], "end_world": "nature"},
+      "leash": {
+        "scents": 5,
+        "scares": ["branch"],
+        "scare_count": 2,
+        "friend": "fred",
+        "bg": "forest_trail",
+        "finds": [["wood", 3], ["smooth_pebble", 2]],
+        "end_world": "nature"
+      },
       "loot": {
         "rolls": 2,
         "table": [
@@ -223,8 +291,12 @@
         ],
         "first": {"items": {"stick": 2, "ribbon": 1}},
         "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
-        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
-                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+        "rare": {
+          "chance": 0.08,
+          "pity": 6,
+          "collection": "plaid_bow",
+          "duplicate": {"coins": 20, "items": {"ribbon": 1}}
+        }
       }
     },
     "park_lookout": {
@@ -238,7 +310,17 @@
       "requirements": {"courage_level": 4},
       "needs": {"happiness": 30, "hygiene": -15},
       "rewards": {"coins": 30, "skill_xp": {"adventure": 14}},
-      "leash": {"scents": 5, "scares": ["cat"], "scare_count": 2, "friend": "", "bg": "park_lookout", "finds": [["shiny_pebble", 1], ["smooth_pebble", 2]], "first_finds": {"shiny_pebble": 1}, "end_world": ""},
+      "leash": {
+        "scents": 5,
+        "scares": ["cat"],
+        "scare_count": 2,
+        "friend": "",
+        "bg": "park_lookout",
+        "finds": [["shiny_pebble", 1], ["smooth_pebble", 2]],
+        "first_finds": {"shiny_pebble": 1},
+        "end_world": "",
+        "first_courage": 14
+      },
       "loot": {
         "rolls": 2,
         "table": [
@@ -250,25 +332,19 @@
         ],
         "first": {"items": {"stick": 2, "ribbon": 1}},
         "guarantee": {"item": "stick", "count": 2, "until_owned": "chest"},
-        "rare": {"chance": 0.08, "pity": 6, "collection": "plaid_bow",
-                 "duplicate": {"coins": 20, "items": {"ribbon": 1}}}
+        "rare": {
+          "chance": 0.08,
+          "pity": 6,
+          "collection": "plaid_bow",
+          "duplicate": {"coins": 20, "items": {"ribbon": 1}}
+        }
       }
     }
   },
   "legendary": {
-    "requirements": {
-      "owned": [
-        "petshop"
-      ],
-      "stats": {
-        "walk": 20
-      }
-    },
+    "requirements": {"owned": ["petshop"], "stats": {"walk": 20}},
     "chance": 0.01,
     "pity": 30,
-    "collections": [
-      "sponge_hat",
-      "sponge_uniform"
-    ]
+    "collections": ["sponge_hat", "sponge_uniform"]
   }
 }

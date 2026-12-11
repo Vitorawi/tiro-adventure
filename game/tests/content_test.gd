@@ -457,6 +457,9 @@ func _sync_owned(state: Node) -> void:
 			elif acquired.type == "project":
 				# Obra feita pela história: a conclusão abre os lugares que dependem dela.
 				state.get("projects").projects[acquired.key] = {"completed": true}
+	# Coragem do capítulo 12 vem da coleira e da primeira conversa com a Nina (sem objetivo de coragem no passo).
+	if progress.claimed_quests.has("park_meet_nina") or progress.claimed_quests.has("nina_meet"):
+		progress.stats["courage"] = maxi(int(progress.stats.get("courage", 0)), 7)
 
 
 func _validate_quest(id: String, state: Node) -> void:

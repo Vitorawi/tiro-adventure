@@ -52,7 +52,7 @@ func run() -> void:
 		5: ["week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish"],
 		8: ["week_invent", "week_book"], 9: ["week_cart_special", "week_bath"],
 		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_hide", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
-		12: ["park_leash", "park_first_walk", "park_meet_nina", "park_more_walks"],
+		12: ["park_leash", "park_first_walk", "park_meet_nina"],
 	}
 	for chapter: int in expected:
 		check(state.progress.main_quests(chapter) == Array(expected[chapter], TYPE_STRING, "", null), "passos do capítulo %d" % chapter)

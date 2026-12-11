@@ -3790,7 +3790,9 @@ func cart_order_ids() -> Array[String]:
 		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
 		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
 			pick = "cart_wood_crate"
-		ids.append(pick)
+			ids.insert(0, pick)  # o pedido que o passo pede aparece primeiro (a lição aponta para ele sem rolar a lista)
+		else:
+			ids.append(pick)
 	return ids
 
 
@@ -4403,7 +4405,10 @@ func _step_base(goal: Dictionary) -> Dictionary:
 func talk_to(npc_id: String) -> void:
 	_talk_hints.erase(npc_id)
 	note_recipe_hint(npc_id)
+	var first_talk := progress.stat("talk:" + npc_id) == 0
 	_count("talk:" + npc_id)
+	if first_talk and npc_id in Database.courage.get("npc_first_ids", []):
+		_gain_courage("npc_first")
 	if Database.npcs.has(npc_id) and not Database.npcs[npc_id].get("decor", false):
 		_moment_source("talk", npc_id)
 	# Passos atuais deste personagem deixam de ser "novos" (balão "!" no mapa).
@@ -4433,6 +4438,10 @@ func _auto_claim_quests() -> void:
 			if Database.quests[id].get("auto_claim", false) and quest_error(id) == "":
 				inventory.remove_all(_quest_deliveries(id))
 				_finish_quest(id)
+				# Entrega sozinha: as moedas e os itens voam até o HUD/Mochila (sem folha, sem Pegar).
+				var granted: Dictionary = Database.quests[id].get("rewards", {})
+				if not Database.quests[id].has("shared_with") and (int(granted.get("coins", 0)) > 0 or not granted.get("items", {}).is_empty()):
+					Events.items_gained.emit(granted.get("items", {}), int(granted.get("coins", 0)), Vector2(-1.0, -1.0))
 				var npc_id: String = Database.quests[id].get("npc", "")
 				for next: String in progress.active_steps().values():
 					if npc_id != "" and Database.quests[next].get("npc", "") == npc_id:
@@ -4556,8 +4565,47 @@ func new_unlocks() -> Array[String]:
 		if key in SILENT_UNLOCKS:
 			progress.seen[key] = true
 			continue
+		# Do Dentinhos em diante a novidade que o próprio passo já levou o jogador a usar não é anunciada.
+		if growth.phase_index() >= growth.phase_index("teething") and _unlock_used(key):
+			progress.seen[key] = true
+			continue
 		result.append(key)
 	return result
+
+
+## O jogador já usou/visitou isto? (mundo, personagem, passeio, lugar ou amigo/truque) Então "Novo!" não diz nada.
+func _unlock_used(key: String) -> bool:
+	var kind := key.get_slice(":", 0)
+	var id := key.get_slice(":", 1)
+	match kind:
+		"world":
+			if progress.seen.get("ui:places_entered:" + id, false):
+				return true
+			for stat_key: String in Database.worlds.get(id, {}).get("requirements", {}).get("stats", {}):
+				if stat_key.begins_with("leash_walk:") and progress.stat(stat_key) > 0:
+					return true
+		"npc":
+			return progress.stat("talk:" + id) > 0
+		"walk":
+			return progress.stat("walk:" + id) > 0 or progress.stat("leash_walk:" + id) > 0
+		"place":
+			return progress.seen.get("ui:place_tapped:%s:%s" % [id.get_slice("/", 0), id.get_slice("/", 1)], false)
+		"feature":
+			if id == "friends":
+				for friend_id: String in Database.friends.get("friends", {}):
+					if friend_met(friend_id):
+						return true
+			elif id == "tricks":
+				return not progress.tricks.is_empty()
+	return false
+
+
+## Novidades do cartão de capítulo: no máximo 3, as que mais pesam primeiro; o resto fica visto em silêncio.
+func chapter_unlock_list(keys: Array[String], limit: int = 3) -> Array[String]:
+	var order := ["world", "npc", "feature", "walk", "place"]
+	var sorted: Array[String] = keys.duplicate()
+	sorted.sort_custom(func(a: String, b: String) -> bool: return order.find(a.get_slice(":", 0)) < order.find(b.get_slice(":", 0)))
+	return sorted.slice(0, limit)
 
 
 ## Conta apenas as duas apresentações de etiquetas, sem tocar nas regras de progressão.
@@ -6416,6 +6464,8 @@ func deliver_growth(item: String) -> String:
 			inventory.remove(item, amount)
 			growth.delivered[target][item] = int(row.have) + amount
 			break
+	if item == "first_leash":
+		_gain_courage("first_leash")  # pôr a coleira já é coragem: o capítulo 12 fecha mesmo para quem pula o passeio
 	_changed()
 	return ""
 
@@ -7491,6 +7541,18 @@ func _leash_story(route: String) -> Dictionary:
 	return {}
 
 
+## O passo ativo (da história ou de uma linha) pede Passear junto nesta rota? Então o "Ir" começa o minijogo direto e o
+## menu de passeios não oferece o "Deixar" para ela (Praça e mata, revisão da fase 2).
+func leash_required(route: String) -> bool:
+	var steps: Array = progress.active_steps().values()
+	steps.append(progress.current_main_quest())
+	for id: Variant in steps:
+		for goal: Dictionary in Database.quests.get(str(id), {}).get("goals", []):
+			if str(goal.get("type", "")) == "stat" and str(goal.get("key", "")) == "leash_walk:" + route 					and goal_value(goal) < int(goal.get("target", 1)):
+				return true
+	return false
+
+
 ## Id do período atual (dawn/morning/afternoon/night), para textos.
 func leash_period_id() -> String:
 	return _leash_period().get_slice(":", 1) if ":" in _leash_period() else ""
@@ -7658,6 +7720,10 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 		if not park.calm_story.has(key):
 			park.calm_story[key] = true
 			_gain_courage("story_calm", int(plan.get("story", {}).get("courage", -1)))
+	# Chegar lá em cima (o Mirante): coragem grande, uma vez, só no passeio inteiro (fora da regra do período).
+	var summit := int(block.get("first_courage", 0))
+	if summit > 0 and not early and progress.stat("leash_walk:" + route) == 0:
+		_gain_courage("route_summit", summit)
 	# Achados: um sorteio por cheiro cheirado. Cheiro "sem nada" na 1ª rodada do dia vira momento de Coragem.
 	var entries: Array = []
 	for entry: Array in block.get("finds", []):
@@ -9891,6 +9957,7 @@ func calm_friend() -> String:
 	if friend == "":
 		return calm_friend_error()
 	_count("calm")
+	_gain_courage("friend_calm")
 	dog.apply({"happiness": 4}, now())
 	Events.tiro_said.emit("Ufa! Com carinho passa o medo.")
 	Events.notice_requested.emit("info", "O Tiro relaxou perto d%s %s" % [str(friend_def(friend).get("article", "a")), friend_def(friend).name], "friend:" + friend)
@@ -9921,8 +9988,13 @@ func greet_friend(id: String) -> String:
 	_count("friend_greet:" + id)
 	if not friend_met(id):
 		_count("friend_met:" + id)
-		_gain_courage("friend_first")
+		_gain_courage("friend_first", int(friend_def(id).get("courage", -1)))
 		Events.friend_met.emit(id)
+		if not bool(friend_def(id).get("always", false)):
+			# O visitante recém-conhecido fica na Praça até o fim da janela (senão o rodízio o tira assim que o passo se cumpre).
+			friend_state.visitor = id
+			friend_state.window_index = friend_window_index()
+			friend_state.visitor_window = friend_window()
 		Events.notice_requested.emit("info", "Conheceu %s %s!" % [str(friend_def(id).get("article", "a")), friend_def(id).name], "friend:" + id)
 		_changed()
 	return ""
@@ -9977,8 +10049,11 @@ func duo_finish(id: String, friend_score: int, result: Dictionary) -> void:
 	var entry := friend_state.entry(id).duplicate(true)
 	entry["duo_window"] = friend_window()
 	friend_state.friends[id] = entry
+	var first_duo := progress.stat("play_duo:" + id) == 0
 	_count("play_duo")
 	_count("play_duo:" + id)
+	if first_duo:
+		_gain_courage("duo_first")
 	result["duo"] = id
 	result["friend_score"] = friend_score
 

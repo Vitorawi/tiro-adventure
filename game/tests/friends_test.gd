@@ -29,7 +29,7 @@ func _run() -> void:
 	p.claimed_quests["main_2_order"] = true
 	p.claimed_quests["park_leash"] = true
 	p.claimed_quests["park_first_walk"] = true
-	p.claimed_quests["park_more_walks"] = true  # a missão da Pipoca só abre depois do capítulo 12
+	p.claimed_quests["park_meet_nina"] = true  # a missão da Pipoca só abre depois do capítulo 12
 	p.stats["leash_walk:to_park"] = 1
 	state.call("dev_add_courage", 6)  # Pipoca pede o degrau 1 de coragem (Praça e mata)
 	p.claimed_quests["bloblo_chest"] = true  # o baú agora é um passo da linha da Nina (etapa 08)
@@ -43,8 +43,8 @@ func _run() -> void:
 	check(state.call("give_friend", "pipoca") != "" and inventory.count("carrot_snack") == 19, "janela bloqueia sem consumir")
 	p.stats["calm"] = 1  # Praça e mata: conhecer a Pipoca e acalmar o Tiro vêm do Passear junto
 	p.stats["friend_met:pipoca"] = 1
-	var claim_error: String = state.call("claim_quest", "nina_pipoca")
-	check(claim_error == "", "missão concluível sem ciclo (%s)" % claim_error)
+	state.call("_changed")
+	check(p.claimed_quests.has("nina_pipoca"), "missão entregue sozinha, sem ciclo")
 	state.call("dev_add_courage", 24)  # Mel e Bolota pedem o degrau 3 (30 pontos)
 	p.owned["blender"] = true
 	p.claimed_quests["farm_milk_porridge"] = true
