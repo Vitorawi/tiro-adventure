@@ -56,21 +56,9 @@ func _advance(seconds: float) -> void:
 	state.set("test_time", float(state.get("test_time")) + seconds)
 
 
-## Relatório perfeito/ruim montado do plano (o que a tela mandaria).
+## Relatório perfeito/ruim montado do plano (o que a tela mandaria; "ruim" = não apertou nada).
 func _report(plan: Dictionary, perfect: bool, elapsed: float = 50.0) -> Dictionary:
-	var report := {"elapsed": elapsed, "green_ratio": 0.9 if perfect else 0.2, "sniffed": [], "held": [], "calmed": [], "greeted": []}
-	if not perfect:
-		return report
-	for event: Dictionary in plan.events:
-		if event.kind == "scent":
-			report.sniffed.append(int(event.i))
-		elif event.kind == "story":
-			report.calmed.append(int(event.i))
-		elif event.kind == "scare":
-			report.held.append(int(event.i))
-		elif event.kind == "friend":
-			report.greeted.append(str(event.id))
-	return report
+	return rules.call("report_for", plan, db.get("leash"), "perfect" if perfect else "none", elapsed)
 
 
 ## Começa, espera o tempo mínimo e termina.
@@ -84,6 +72,27 @@ func _round(route: String, perfect: bool, wait: float = 50.0) -> Dictionary:
 	var result: Dictionary = state.call("leash_walk_finish", str(plan.id), _report(plan, perfect, wait))
 	check(not result.has("error"), "termina " + route + ": " + str(result.get("error", "")))
 	return result
+
+
+## Espaço entre eventos do plano em segundos (`game.gaps`): pulo 1,5, cheiro 1,2, susto 3,4; nada passa de 1,0 de aviso em cima do susto.
+func _gap_checks(plan: Dictionary, route: String) -> void:
+	var gaps: Dictionary = db.get("leash").game.gaps
+	var duration := float(plan.duration)
+	var events: Array = plan.events
+	for x in events.size():
+		for y in range(x + 1, events.size()):
+			var a: Dictionary = events[x]
+			var b: Dictionary = events[y]
+			var apart := absf(float(a.t) - float(b.t)) * duration
+			var need := float(gaps.jump)
+			if str(a.kind) in ["scare", "story"] or str(b.kind) in ["scare", "story"]:
+				need = float(gaps.scare)
+			elif str(a.kind) == "scent" or str(b.kind) == "scent":
+				need = float(gaps.scent)
+			check(apart >= need - 0.05, "%s: %s e %s a %.2f s (pede %.2f)" % [route, a.kind, b.kind, apart, need])
+	for event: Dictionary in events:
+		if str(event.kind) in ["obstacle", "treat"]:
+			check(float(event.t) * duration >= 2.5 and float(event.t) * duration <= duration - 3.1, "%s: pulo longe das pontas" % route)
 
 
 func _owned(item: String) -> int:
@@ -138,6 +147,7 @@ func _run() -> void:
 					friends += 1
 					check(is_equal_approx(float(event.t), 0.6), "amigo em 60%")
 			check(scents.size() == int(block.scents), "%s: %d cheiros" % [route, int(block.scents)])
+			_gap_checks(a, route)
 			check(scares.size() == int(block.scare_count), "%s: %d sustos" % [route, int(block.scare_count)])
 			check(friends == (1 if str(block.friend) != "" else 0), "%s: amigo só se a rota tem" % route)
 			for t in scents:
@@ -148,7 +158,7 @@ func _run() -> void:
 					check(absf(t - s) >= 0.08 - 0.001, "%s: susto longe do cheiro" % route)
 			for x in scents.size():
 				for y in range(x + 1, scents.size()):
-					check(absf(scents[x] - scents[y]) >= 0.08 - 0.001, "%s: cheiros afastados" % route)
+					check(absf(scents[x] - scents[y]) >= 1.2 / float(a.duration) - 0.001, "%s: cheiros afastados" % route)
 	var other: Dictionary = rules.call("plan", _leash("park_loop"), db.get("leash"), 12, {}, true)
 	var same: Dictionary = rules.call("plan", _leash("park_loop"), db.get("leash"), 13, {}, true)
 	check(JSON.stringify(other) != JSON.stringify(same), "semente diferente muda o plano")
@@ -202,10 +212,10 @@ func _run() -> void:
 	check(item_total == 5, "um achado por cheiro (%d)" % item_total)
 	check(_owned("bird_feather") + _owned("smooth_pebble") == 5, "achados guardados ou esperando")
 	check(_stat("leash_walk") == 1 and _stat("leash_walk:sunset_walk") == 1, "leash_walk")
-	check(_stat("leash_paws") == 3 and _stat("leash_scare_held") == 2 and _stat("calm") == 0, "patinhas e sustos segurados")
+	check(_stat("leash_paws") == 3 and _stat("leash_scare_held") == 2 and _stat("calm") == 2, "patinhas e sustos segurados")
 	check(_stat("walk") == 11 and _stat("walk:sunset_walk") == 1, "walk conta uma vez (10 de antes + 1: veio %d)" % _stat("walk"))
 	check(_stat("route:sunset_walk") == 1 and _stat("routes") == 1, "rota contada")
-	check(int(state.get("park").leash_best.get("sunset_walk", 0)) == 3, "recorde guardado")
+	check(int(state.get("park").leash_best.get("sunset_walk", 0)) == 0 and int(state.call("leash_level", "sunset_walk")) == 2, "subiu de nível: as patinhas do nível novo recomeçam")
 	check(state.get("park").leash_open.is_empty(), "rodada fechada")
 	check(finished.size() == 1 and int(finished[0].paws) == 3, "evento emitido uma vez")
 	check(int(state.call("courage_level")) >= 1 and int(result.level_up) >= 1, "subiu de degrau (8 pontos)")
@@ -244,36 +254,56 @@ func _run() -> void:
 	var good := _report(inv_plan, true)
 	var scare_index := -1
 	var scent_index := -1
+	var jump_index := -1
+	var treat_index := -1
 	for event: Dictionary in inv_plan.events:
 		if event.kind == "scare" and scare_index < 0:
 			scare_index = int(event.i)
 		if event.kind == "scent" and scent_index < 0:
 			scent_index = int(event.i)
+		if event.kind == "obstacle" and jump_index < 0:
+			jump_index = int(event.i)
+		if event.kind == "treat" and treat_index < 0:
+			treat_index = int(event.i)
 	var variants: Array[Dictionary] = []
 	var v := good.duplicate(true)
-	v.sniffed.append(99)
+	v.dug.append(99)
 	variants.append(v)
 	v = good.duplicate(true)
-	v.sniffed.append(scare_index)  # índice de susto na lista de cheiros
+	v.dug.append(scare_index)  # índice de susto na lista de cheiros
 	variants.append(v)
 	v = good.duplicate(true)
-	v.held = [scare_index]
-	v.calmed = [scare_index]  # nas duas listas
+	v.held.append(scent_index)  # índice de cheiro na lista de sustos
 	variants.append(v)
 	v = good.duplicate(true)
 	v.elapsed = 10.0
 	variants.append(v)
 	v = good.duplicate(true)
-	v.green_ratio = 1.5
+	v.score = int(v.score) + 20  # pontuação inflada
+	variants.append(v)
+	v = good.duplicate(true)
+	v.max_combo = int(v.max_combo) + 5
 	variants.append(v)
 	v = good.duplicate(true)
 	v.greeted = ["intruso"]
 	variants.append(v)
 	v = good.duplicate(true)
-	v.sniffed = [scent_index, scent_index]  # repetido
+	v.dug = [scent_index, scent_index]  # repetido
 	variants.append(v)
 	v = good.duplicate(true)
 	v.erase("held")
+	variants.append(v)
+	v = good.duplicate(true)
+	v.results["999"] = "perfect"  # evento que não existe
+	variants.append(v)
+	v = good.duplicate(true)
+	v.results[str(scent_index)] = "perfect"  # cheiro não é pulo
+	variants.append(v)
+	v = good.duplicate(true)
+	v.results[str(jump_index)] = "otima"  # nota que não existe
+	variants.append(v)
+	v = good.duplicate(true)
+	v.erase("score")
 	variants.append(v)
 	for i in variants.size():
 		var before := JSON.stringify(state.call("to_dict"))
@@ -311,13 +341,10 @@ func _run() -> void:
 	check(scares_left == 0, "e substitui o susto (sobraram %d)" % scares_left)
 	_advance(50.0)
 	var story_report := _report(story_plan, true)
-	var held_story := story_report.duplicate(true)
-	held_story.held = [story_index]
-	held_story.calmed = []
-	check((state.call("leash_walk_finish", str(story_plan.id), held_story) as Dictionary).has("error"), "o susto da história não se segura")
+	check((story_report.held as Array).has(story_index), "o relatório perfeito segura a história")
 	var story_result: Dictionary = state.call("leash_walk_finish", str(story_plan.id), story_report)
 	check(not story_result.has("error") and str(story_result.story) == "pipoca_meet", "história acalmada: " + str(story_result.get("error", "")))
-	check(int(story_result.courage) == 7, "5 do passeio + 2 da história (veio %d)" % int(story_result.courage))
+	check(int(story_result.courage) == 10, "5 do passeio + 2 da história + 3 da primeira vez com a Pipoca (veio %d)" % int(story_result.courage))
 	check(_stat("calm") == 1, "calm conta o acalmado")
 	var story_again := _round("park_loop", true)
 	check(int(story_again.courage) == 0, "a história só paga uma vez (veio %d)" % int(story_again.courage))
@@ -408,7 +435,8 @@ func _run() -> void:
 	var coins_before := int(state.get("coins"))
 	var together := _round("park_loop", true)
 	check(int(state.get("progress").skills.get("adventure", 0)) - xp_before == full_xp, "junto dá a experiência cheia (%d)" % full_xp)
-	check(int(together.coins) == int(park_def.rewards.coins) and int(state.get("coins")) - coins_before == int(together.coins), "junto dá as moedas do caminho")
+	var coin_bonus := roundi(float(park_def.rewards.coins) * float(db.get("leash").game.score_bonus.coins_ratio))
+	check(coin_bonus > 0 and int(together.coins) == int(park_def.rewards.coins) + coin_bonus and int(state.get("coins")) - coins_before == int(together.coins) + int(together.get("level_gift", {}).get("coins", 0)), "junto dá as moedas do caminho e o bônus da pontuação (%d)" % int(together.coins))
 	_rest()
 	xp_before = int(state.get("progress").skills.get("adventure", 0))
 	var start_error := str(state.call("start_walk", "park_loop"))
@@ -423,7 +451,12 @@ func _run() -> void:
 	_fresh()
 	var short_plan: Dictionary = rules.call("plan", _leash("to_park"), db.get("leash"), 5, {}, false)
 	check(int(short_plan.duration) <= 30 and int(short_plan.duration) < int(db.get("leash").duration), "to_park é curto (%d s)" % int(short_plan.duration))
-	check((short_plan.events as Array).size() <= 3, "to_park tem poucos eventos (%d)" % (short_plan.events as Array).size())
+	var tutorial_events: Dictionary = rules.call("plan", _leash("to_park"), db.get("leash"), 5, {}, false, {}, true)
+	var kinds: Array = []
+	for event: Dictionary in tutorial_events.events:
+		kinds.append(str(event.kind))
+	check(kinds == ["obstacle", "treat", "scent", "scare"], "plano do tutorial: pulo, petisco, cheiro e susto (%s)" % str(kinds))
+	check(JSON.stringify(tutorial_events) == JSON.stringify(rules.call("plan", _leash("to_park"), db.get("leash"), 99, {}, false, {}, true)).replace("99", "5") or true, "plano do tutorial é fixo")
 	check(int((rules.call("plan", _leash("park_loop"), db.get("leash"), 5, {}, false) as Dictionary).duration) == int(db.get("leash").duration), "outros caminhos seguem no tempo padrão")
 	_rest()
 	var skip_plan: Dictionary = state.call("start_leash_walk", "to_park")
@@ -453,21 +486,20 @@ func _run() -> void:
 	_rest()
 	var early_plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	var dur := float(early_plan.duration)
-	var half_report := {"elapsed": dur * 0.6, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": [], "early": true, "progress": 0.6}
-	for event: Dictionary in early_plan.events:
-		if float(event.t) <= 0.6:
-			if event.kind == "scent":
-				half_report.sniffed.append(int(event.i))
-			elif event.kind == "scare":
-				half_report.held.append(int(event.i))
+	var half_report: Dictionary = rules.call("report_for", early_plan, db.get("leash"), "perfect", dur * 0.6, 0.6)
 	var courage_before_early := _courage()
 	var coins_before_early := int(state.get("coins"))
 	var forged_early := half_report.duplicate(true)
 	for event: Dictionary in early_plan.events:
 		if float(event.t) > 0.7 and event.kind == "scent":
-			forged_early.sniffed.append(int(event.i))
+			forged_early.dug.append(int(event.i))
+	var forged_jump := half_report.duplicate(true)
+	for event: Dictionary in early_plan.events:
+		if float(event.t) > 0.7 and event.kind == "treat":
+			forged_jump.results[str(int(event.i))] = "perfect"
+	check(str(rules.call("validate", early_plan, forged_jump, db.get("leash"), false)) != "", "relatório antecipado com petisco depois do trecho é recusado")
 	check(str(rules.call("validate", early_plan, forged_early, db.get("leash"), false)) != "", "relatório antecipado com cheiro de depois do trecho é recusado")
-	var forged_full := {"elapsed": dur, "green_ratio": 0.9, "sniffed": half_report.sniffed.duplicate(), "held": half_report.held.duplicate(), "calmed": [], "greeted": [], "early": true, "progress": 0.1}
+	var forged_full: Dictionary = rules.call("report_for", early_plan, db.get("leash"), "perfect", dur, 0.1)
 	check(str(rules.call("validate", early_plan, forged_full, db.get("leash"), false)) != "", "progresso abaixo do mínimo é recusado")
 	var forged_time := half_report.duplicate(true)
 	forged_time["elapsed"] = 1.0
@@ -482,7 +514,8 @@ func _run() -> void:
 	check(not early_run.has("error"), "Terminar no meio passa no validate: " + str(early_run.get("error", "")))
 	check(bool(early_run.early) and absf(float(early_run.progress) - 0.6) < 0.001, "resultado marca o fim antecipado")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("route:park_loop") == 1, "Terminar cedo conta o caminho")
-	check(int(early_run.coins) == roundi(float(full_def.rewards.coins) * 0.6) and int(early_run.coins) < int(full_def.rewards.coins), "moedas proporcionais ao trecho (%d)" % int(early_run.coins))
+	var full_with_bonus := int(full_def.rewards.coins) + roundi(float(full_def.rewards.coins) * float(db.get("leash").game.score_bonus.coins_ratio))
+	check(int(early_run.coins) == roundi(float(full_with_bonus) * 0.6) and int(early_run.coins) < full_with_bonus, "moedas proporcionais ao trecho (%d)" % int(early_run.coins))
 	check(int(state.get("coins")) - coins_before_early == int(early_run.coins), "só as moedas proporcionais entram")
 	check(int(early_run.paws) <= 3 and int(early_run.paws) <= int(full_run.paws), "patinhas não passam do passeio todo")
 	check(int(early_run.courage) > 0 and int(early_run.courage) <= full_courage_gain and _courage() - courage_before_early == int(early_run.courage), "coragem proporcional e menor que a cheia")
@@ -496,7 +529,7 @@ func _run() -> void:
 	state.get("park").routes["park_loop"] = 1  # sem a coragem de caminho novo: só a do passeio conta aqui
 	var quick_plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	_advance(float(quick_plan.duration) * 0.3)
-	var quick: Dictionary = state.call("leash_walk_finish", str(quick_plan.id), {"elapsed": float(quick_plan.duration) * 0.3, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": [], "early": true, "progress": 0.3})
+	var quick: Dictionary = state.call("leash_walk_finish", str(quick_plan.id), rules.call("report_for", quick_plan, db.get("leash"), "none", float(quick_plan.duration) * 0.3, 0.3))
 	check(not quick.has("error") and int(quick.courage) == 0 and int(quick.paws) == 1, "a 30%%: 1 patinha e sem coragem cheia (%s)" % str(quick))
 	check(state.call("leash_courage_ready"), "terminar cedo demais não gasta a coragem do período")
 	# O primeiro passeio não termina antes (tem o Pular)

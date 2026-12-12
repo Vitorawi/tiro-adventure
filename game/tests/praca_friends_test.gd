@@ -39,18 +39,7 @@ func _rest() -> void:
 
 
 func _report(plan: Dictionary, elapsed: float, calm_story: bool = true) -> Dictionary:
-	var report := {"elapsed": elapsed, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": []}
-	for event: Dictionary in plan.events:
-		match str(event.kind):
-			"scent": report.sniffed.append(int(event.i))
-			"story":
-				if calm_story:
-					report.calmed.append(int(event.i))
-					if str(event.get("friend", "")) != "":
-						report.greeted.append(str(event.friend))
-			"scare": report.held.append(int(event.i))
-			"friend": report.greeted.append(str(event.id))
-	return report
+	return (load("res://scripts/state/leash_rules.gd") as GDScript).call("report_for", plan, root.get_node("Database").get("leash"), "perfect" if calm_story else "no_story", elapsed)
 
 
 func _round(route: String, calm_story: bool = true) -> Dictionary:

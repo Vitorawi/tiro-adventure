@@ -1,43 +1,38 @@
 class_name LeashWalk
 extends Control
-## Passear junto (plano "Praça e mata", etapa 02): o Tiro puxa a guia, a Laís vem atrás. Segurar o dedo encurta a guia
-## (o ritmo desce), soltar deixa ele ir (o ritmo sobe). Cheiro com a guia solta, susto que se segura, amigo que se
-## cumprimenta. As regras (plano por semente, validação, patinhas, coragem, achados) ficam no `GameState`
-## (`start_leash_walk` / `leash_walk_finish` / `cancel_leash_walk`); aqui só se joga e se monta o relatório.
+## Passear junto, versão "Pula e segura": a Laís leva o Tiro pela guia e o cenário rola. Coisas vêm da direita até ele e o
+## jogador usa um dedo e dois gestos: TOQUE = o Tiro pula (poças, galhos e pedrinhas no chão; fileiras de petiscos no ar) e
+## SEGURAR = a Laís segura a guia quando aparece o "!" de um susto. Cheiro brilhante: o Tiro para e fareja, 6 toques rápidos
+## fazem ele cavar. As regras (plano por semente, pontuação, validação, patinhas, coragem, achados) ficam no `LeashRules` e no
+## `GameState` (`start_leash_walk` / `leash_walk_finish` / `cancel_leash_walk`); aqui só se joga e se monta o relatório.
 ## Molde do `YardPlay`: z 4 (abaixo do HUD e das abas), a linha 2 do HUD e o próprio HUD somem, aba/Esc/voltar = `cancel()`.
-## Arte: ilustrações do Scenario em `ui/leash/` (Tiro de coleira, Laís, sustos, amigos, cenários em camadas, peças do ritmo).
-## O cão-parceiro (`LeashBuddyDog`) ainda usa o sprite pixel do mapa (etapa 10, ver `PROVISORIOS.md`).
-## Nós: `LeashBg`, `LeashStage`, `LeashTiro`, `LeashLais`, `LeashLine`, `LeashScent_<i>`, `ScareSprite`, `ScareWarn`, `CalmRing`,
-## `FriendGreet`, `LeashSay`, `RhythmMeter`/`RhythmMarker`, `LeashProgress`, `LeashHint`, `LeashExit`, `LeashTutorial`, `LeashHand`.
+## Quem não aperta nada termina o passeio e leva 1 patinha; o evento de história e o tutorial nunca se perdem (o jogo espera).
+## Nós: `LeashBg`, `LeashStage`, `LeashObjects`, `LeashTiro`, `LeashLais`, `LeashLine`, `ScareSprite`, `ScareWarn`, `CalmRing`,
+## `FriendGreet`, `LeashFx`, `LeashSay`, `LeashScore` (pontos, combo e patinhas), `LeashProgress`, `LeashHint`, `LeashExit`,
+## `LeashTutorial`, `LeashHand`, `LeashConfirm`.
 
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const YARD := "res://assets/sprites/ui/yard/"
 const LEASH := "res://assets/sprites/ui/leash/"
 const ROUTE_BGS := ["park_loop", "flower_street", "forest_trail", "sunset_walk", "park_lookout"]
-## Comprimento do caminho em unidades de 360 px de largura e velocidade da guia curta (fração da normal).
-const WORLD_LEN := 2800.0
-const HOLD_SPEED := 0.6
+## Velocidade do cenário em unidades de 360 px por segundo (multiplicada pela pressa do passeio, 1,0 a 1,35).
+const PX_PER_SECOND := 125.0
 const REDUCED_SPEED := 0.75
-## Posições na tela (fração da largura): a Laís fica fixa; o Tiro anda entre "perto" e "solto".
-const LAIS_X := 0.16
-const TIRO_NEAR := 0.45
-const TIRO_FAR := 0.72
+## Posições na tela (fração da largura): a Laís e o Tiro ficam parados; o mundo é que corre.
+const LAIS_X := 0.14
+const TIRO_X := 0.44
 const GROUND := 0.80
 const TIRO_H := 96.0
 const LAIS_H := 130.0
-const FRIEND_SPEED := 22.0
-## Cores provisórias por cenário: céu, morros, chão, caminho, copa das árvores.
+const JUMP_H := 66.0
+const PET_ALL := ["puddle", "log", "pebble"]
+## Cores provisórias por cenário (só se faltar a arte de fundo): céu, morros, chão, caminho, copa das árvores.
 const SCENES := {
 	"park_loop": ["bfe6f5", "8fcf7a", "7bc06a", "e6d3a3", "5fae56"],
 	"flower_street": ["ffe3ee", "b9dca0", "9ccf80", "f0dcc0", "e58fb0"],
 	"sunset_walk": ["ffc58a", "d98a6a", "b8905a", "e0b078", "a86a4a"],
 	"forest_trail": ["9ccfb4", "4f8a5a", "6a9a4e", "c9b07a", "2f6a3e"],
 	"park_lookout": ["a9d7f5", "7fb7a0", "86b86a", "dfd0a0", "4f9a5a"],
-}
-## Disquinhos provisórios dos sustos: cor e letra (no lugar da arte da etapa 09).
-const SCARES := {
-	"pigeons": ["8a9bb0", "P"], "sprinkler": ["4aa3df", "R"], "branch": ["8b5a2b", "G"],
-	"bike": ["e5483c", "B"], "cat": ["6b6b78", "G"], "friend_jump": ["f3a83b", "!"],
 }
 
 static var current: LeashWalk
@@ -48,54 +43,86 @@ var report: Dictionary = {}
 var outcome: Dictionary = {}
 var manual := false
 var progress := 0.0
-var rhythm := 0.5
 var holding := false
-var state := "walk"  # walk | sniff | sulk | frozen | tutorial | ending | done
+## walk | dig (cheiro: o relógio para) | standoff (susto obrigatório: o relógio espera o dedo) | tutorial | ending | done
+var state := "walk"
 var finished := false
+var confirming := false  # a confirmação do Terminar está aberta: o passeio fica parado
 
 var _rules: Dictionary
+var _game: Dictionary
 var _texts: Dictionary
 var _block: Dictionary
 var _events: Array = []
-var _duration := 50.0
-var _next := 0
-var _warned: Dictionary = {}
-var _resolved: Dictionary = {}
-var _sniffed: Array[int] = []
-var _held: Array[int] = []
-var _calmed: Array[int] = []
-var _greeted: Array[String] = []
-var _green_time := 0.0
-var _rhythm_time := 0.0
-var _elapsed := 0.0
+var _duration := 40.0
+var _clock := 0.0  # segundos na linha do tempo do plano
+var _elapsed := 0.0  # segundos de parede (inclui as esperas)
 var _time := 0.0
-var _above := 0.0
-var _below := 0.0
-var _sniff_left := 0.0
-var _calm_t := 0.0
-var _frozen_index := -1
-var _hop_until := -1.0
-var _trip_until := -1.0  # a Laís tropeça de leve no puxão
-var _meet_id := ""
-var _meet_until := -1.0  # Pipoca e Tiro se cheirando depois de acalmar
-var _say_until := -1.0
-var _end_t := 0.0
+var _scroll := 0.0
 var _phase := 0.0
-var _tiro_x := TIRO_NEAR
-var _pointer := -2
-var _finger := Vector2.ZERO
-var _friend_touch := false
+var _slow_until := -1.0
+var _first := 0  # primeiro evento ainda sem resultado
+var _ev: Dictionary = {}  # índice -> {phase, ...}
+var _results: Dictionary = {}
+var _dug: Array[int] = []
+var _held: Array[int] = []
+var _greeted: Array[String] = []
+var _taps: Array[float] = []  # relógio de cada pulo aceito
+var _jump_t := -1.0  # segundos desde que saiu do chão (-1 = no chão)
+var _h := 0.0  # altura do Tiro em "pulos" (1,0 = o pico do pulo simples)
+var _vy := 0.0
+var _air_jumps := 0
+var _duck_left := 0.0
+var _duck_since := 0.0
+var _land_until := -1.0
+var _powers: Array[int] = []
+var _shield := 0
+var _magnet_until := -1.0
+var _excite_k := 0.0
+var _was_excited := false
+var _best_score := 0
+var _record_shown := false
+var _swipes: Dictionary = {}  # ponteiro -> {t, jumped, snap}
+var _hint_id := ""
+var _star_t := 0.0
+var _pointers: Dictionary = {}
+var _hold_acc := 0.0
+var _standoff_i := -1
+var _dig_i := -1
+var _dig_taps := 0
+var _dig_left := 0.0
+var _resolved_t := 0.0
+var _live: Dictionary = {"score": 0, "max_score": 0, "max_combo": 0}
+var _mult := 1
+var _max_total := 1
+var _lit := 1
+var _paw_pulse: Array[float] = [-9.0, -9.0, -9.0]
+var _combo_pulse := -9.0
+var _scored_pulse := -9.0
+var _scared_until := -1.0
+var _stumble_until := -1.0
+var _trip_until := -1.0
+var _hop_until := -1.0
+var _dig_anim_until := -1.0
+var _meet_id := ""
+var _meet_until := -1.0
+var _say_until := -1.0
+var _shake_until := -1.0
+var _end_t := 0.0
+var _jumps_seen := 0
 var _tex: Dictionary = {}
+var _fx_list: Array[Dictionary] = []
 var _main: Node
-# Tutorial do primeiro passeio (`leash.json → tutorial`): passo pausa o jogo e espera a ação.
+# Tutorial do primeiro passeio (`leash.json → tutorial`): o passo pausa o jogo e espera a ação.
 var _tutorial := false
 var _tut_step := 0
 var _tut_wait := ""
-var _tut_shown: Dictionary = {}
 var _tut_since := 0.0
 
 var _bg: Control
 var _stage: Control
+var _objects: Control
+var _fx: Control
 var _tiro: Control
 var _lais: Control
 var _line: Line2D
@@ -104,20 +131,17 @@ var _warn: Control
 var _ring: Control
 var _friend: Control
 var _buddy: Control  # amigo-parceiro andando ao lado do Tiro (passeio em dupla)
-var _meter: Control
-var _marker: Control
+var _score: Control
 var _track: Control
 var _hint: Label
 var _say: Control
-var confirming := false  # a confirmação do Terminar está aberta: o passeio fica parado
 var _confirm: Control
-var _finish: Button  # "Terminar": encerra no meio, valendo o trecho andado (no primeiro passeio vira "Pular")
-var _skip: Button
+var _finish: Button  # "Terminar": encerra no meio, valendo o trecho andado
+var _skip: Button  # "Pular": só no primeiro passeio
 var _tut_panel: Control
 var _tut_label: Label
 var _tut_button: Button
 var _hand: TextureRect
-var _scents: Array[Control] = []
 
 
 # --- Abrir / fechar ------------------------------------------------------------------------------------------------
@@ -154,21 +178,33 @@ static func open(host: Node, route_id: String, options: Dictionary = {}) -> Leas
 
 func _ready() -> void:
 	_rules = Database.leash
+	_game = _rules.get("game", {})
 	_texts = _rules.get("texts", {})
 	_block = GameState.walk_def(route).get("leash", {})
 	_events = plan.get("events", [])
-	_duration = float(plan.get("duration", _rules.get("duration", 50)))
-	rhythm = float(_rules.rhythm.start)
+	_duration = float(plan.get("duration", _rules.get("duration", 40)))
 	_tutorial = bool(plan.get("tutorial", false))
 	_tut_step = GameState.park.leash_tutorial if _tutorial else 5
+	for i in _events.size():
+		_ev[i] = {"phase": "wait"}
+	_best_score = GameState.leash_record(route)
+	_max_total = maxi(1, int(LeashRules.tally(plan, LeashRules.report_for(plan, _rules, "perfect"), _rules).max_score))
 	_build()
 	set_process(not manual)
 	set_process_input(true)
 	set_process_unhandled_key_input(true)
 	_layout()
 	_refresh_hud()
-	if _tutorial:
-		_tutorial_check()
+	_clear_notice.call_deferred()
+	_level_banner.call_deferred()
+
+
+## Nenhum aviso fica por cima do jogo (a fila da casca segura os novos até a tela de resultado fechar).
+func _clear_notice() -> void:
+	var host := get_parent()
+	var notice: Variant = host.get("_notice") if host != null else null
+	if notice is Notice and is_instance_valid(current):
+		(notice as Notice).finish_current()
 
 
 ## Sair pela aba, pelo Esc ou pelo voltar do celular (não há botão Sair): devolve a energia, nada se perde e nada conta.
@@ -233,12 +269,8 @@ func _build() -> void:
 	_stage = _node("LeashStage", self)
 	_stage.clip_contents = true
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in _events.size():
-		var scent: Control = null
-		if str(_events[i].kind) == "scent":
-			scent = _node("LeashScent_%d" % i, _stage)
-			scent.draw.connect(_draw_scent.bind(i))
-		_scents.append(scent)
+	_objects = _node("LeashObjects", _stage)
+	_objects.draw.connect(_draw_objects)
 	if not (plan.get("buddy", {}) as Dictionary).is_empty():
 		_buddy = _node("LeashBuddyDog", _stage)
 		_buddy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -268,23 +300,24 @@ func _build() -> void:
 	_warn = _node("ScareWarn", _stage)
 	_warn.draw.connect(_draw_warn)
 	_warn.hide()
+	_fx = _node("LeashFx", _stage)
+	_fx.draw.connect(_draw_fx)
 	_say = FrameCard.pill("", null, "neutral", "LeashSay", Callable(), 16)
 	_say.hide()
 	_stage.add_child(_say)
 	_track = _node("LeashProgress", self)
 	_track.draw.connect(_draw_track)
-	_meter = _node("RhythmMeter", self)
-	_meter.draw.connect(_draw_meter)
-	_marker = _node("RhythmMarker", _meter)
-	_marker.draw.connect(_draw_marker)
-	_hint = StepCardUi.wood("", 17, Palette.WOOD_CREAM)
+	_score = _node("LeashScore", self)
+	_score.draw.connect(_draw_score)
+	_hint = StepCardUi.wood("", 20, Palette.WOOD_CREAM)
 	_hint.name = "LeashHint"
-	_hint.theme = HomeUi.theme(17, Palette.WOOD_CREAM, Palette.WOOD_INK, 5)
+	_hint.theme = HomeUi.theme(20, Palette.WOOD_CREAM, Palette.WOOD_INK, 6)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint)
 	_finish = FrameCard.button(str(_texts.get("finish", "Terminar")), "yellow", 132.0, "LeashFinish", finish_early)
 	add_child(_finish)
-	_skip = FrameCard.button(str(_texts.get("skip", "Pular")), "yellow", 132.0, "LeashSkip", skip)
+	_skip = FrameCard.button(str(_texts.get("skip", "Ir direto")), "yellow", 132.0, "LeashSkip", skip)
 	add_child(_skip)
 	_build_tutorial()
 	resized.connect(_layout)
@@ -318,7 +351,7 @@ func _build_tutorial() -> void:
 	face.texture_filter = UiKit.filter_for(face.texture)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tut_panel.add_child(face)
-	_tut_label = StepCardUi.wood("", 17)
+	_tut_label = StepCardUi.wood("", 18)
 	_tut_label.name = "TutorialText"
 	_tut_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tut_panel.add_child(_tut_label)
@@ -343,20 +376,22 @@ func _layout() -> void:
 	var top := Hud.ROW1_TOP
 	_track.position = Vector2(12.0 * k, top + 4.0)
 	_track.size = Vector2(size.x - _track.position.x - 14.0 * k, 32.0)
-	_meter.position = Vector2(14.0 * k, top + 52.0)
-	_meter.size = Vector2(size.x - 28.0 * k, 28.0)
-	_marker.size = Vector2(18.0, 38.0)
-	var stage_top := top + 92.0
+	_score.position = Vector2(12.0 * k, top + 42.0)
+	_score.size = Vector2(size.x - 24.0 * k, 54.0)
+	var stage_top := top + 100.0
 	_stage.position = Vector2(0.0, stage_top)
 	_stage.size = Vector2(size.x, maxf(_tab_top() - stage_top, 120.0))
-	_hint.size = Vector2(size.x - 24.0 * k, 28.0)
+	for node: Control in [_objects, _fx]:
+		node.position = Vector2.ZERO
+		node.size = _stage.size
+	_hint.size = Vector2(size.x - 24.0 * k, 30.0)
 	_hint.position = Vector2(12.0 * k, _tab_top() - 100.0)
 	for end_button: Button in [_finish, _skip]:
 		end_button.reset_size()
 		end_button.position = Vector2((size.x - end_button.size.x) * 0.5, _tab_top() - 8.0 - end_button.size.y - 4.0)
 	var panel_w := size.x - 24.0 * k
 	_tut_panel.size = Vector2(panel_w, 84.0)
-	_tut_panel.position = Vector2(12.0 * k, stage_top + 10.0)
+	_tut_panel.position = Vector2(12.0 * k, stage_top + 6.0)
 	var face := _tut_panel.get_node("TutorialFace") as Control
 	face.position = Vector2(8, 10)
 	face.size = Vector2(64, 64)
@@ -378,18 +413,12 @@ func _input(event: InputEvent) -> void:
 	var pressed := false
 	var released := false
 	var pointer := -2
-	var drag := false
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		point = touch.position
 		pointer = touch.index
 		pressed = touch.pressed
 		released = not touch.pressed
-	elif event is InputEventScreenDrag:
-		var move := event as InputEventScreenDrag
-		point = move.position
-		pointer = move.index
-		drag = true
 	elif event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
 		if click.button_index != MOUSE_BUTTON_LEFT:
@@ -398,25 +427,40 @@ func _input(event: InputEvent) -> void:
 		pointer = -1
 		pressed = click.pressed
 		released = not click.pressed
-	elif event is InputEventMouseMotion:
-		var motion := event as InputEventMouseMotion
-		if not holding or _pointer != -1:
-			return
-		point = motion.position
-		pointer = -1
-		drag = true
+	elif event is InputEventScreenDrag:
+		_on_drag((event as InputEventScreenDrag).index, (event as InputEventScreenDrag).position)
+		return
+	elif event is InputEventMouseMotion and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_on_drag(-1, (event as InputEventMouseMotion).position)
+		return
 	else:
 		return
-	if drag:
-		if holding and pointer == _pointer:
-			_finger = point
-		return
 	if pressed:
-		if holding or _over_button(point):
+		if _over_button(point) or _pointers.has(pointer):
 			return
-		_press(point, pointer)
-	elif released and holding and pointer == _pointer:
-		_release()
+		_pointers[pointer] = point
+		_swipes[pointer] = {"t": _time, "done": false}
+		press()
+	elif released and _pointers.has(pointer):
+		_pointers.erase(pointer)
+		_swipes.erase(pointer)
+		release()
+
+
+## O dedo andou: deslizar ≥ 30 px para baixo em até 0,3 s vale como ABAIXAR (e desfaz o pulo que o toque acabou de pedir).
+func _on_drag(pointer: int, point: Vector2) -> void:
+	if not _pointers.has(pointer) or not _swipes.has(pointer):
+		return
+	var info: Dictionary = _swipes[pointer]
+	if bool(info.done):
+		return
+	var phys: Dictionary = _game.get("physics", {})
+	var delta: Vector2 = point - (_pointers[pointer] as Vector2)
+	if delta.y >= float(phys.get("swipe_px", 30.0)) * _k() and delta.y > absf(delta.x) and _time - float(info.t) <= float(phys.get("swipe_seconds", 0.3)) + 0.0001:
+		info["done"] = true
+		if info.has("snap"):
+			_restore_press(info.snap as Dictionary)
+		swipe_down()
 
 
 func _over_button(point: Vector2) -> bool:
@@ -426,34 +470,121 @@ func _over_button(point: Vector2) -> bool:
 	return false
 
 
-func _press(point: Vector2, pointer: int) -> void:
+func press() -> void:
 	holding = true
-	_pointer = pointer
-	_finger = point
-	_friend_touch = _friend.visible and _friend.get_global_rect().grow(14.0).has_point(point)
-	if _tut_wait == "hold":
-		_tutorial_done(1)
-	elif _tut_wait == "scare":
-		_tutorial_resume()
+	if finished or confirming:
+		return
+	if state == "tutorial" and _time - _tut_since < 0.5 and _tut_wait != "end":
+		return
+	if state == "tutorial" and _tut_wait == "hint":
+		_hint_resume()
+		return
+	var snap := {"h": _h, "vy": _vy, "air": _air_jumps, "jt": _jump_t, "taps": _taps.size(), "was": false}
+	if state == "dig":
+		_dig_tap()
+	elif _scare_open():
+		pass  # o toque vira "segurar": o susto lê `holding`
+	elif state == "walk" or state == "tutorial":
+		snap["was"] = _jump()
+		if _swipes.has(-1) and not bool((_swipes[-1] as Dictionary).done):
+			(_swipes[-1] as Dictionary)["snap"] = snap
+		for key: Variant in _swipes.keys():
+			if not (_swipes[key] as Dictionary).has("snap") and not bool((_swipes[key] as Dictionary).done):
+				(_swipes[key] as Dictionary)["snap"] = snap
+	_tutorial_on_press()
 
 
-func _release() -> void:
-	holding = false
-	_pointer = -2
-	_calm_t = 0.0
-	if _tut_wait == "release":
-		_tutorial_done(2)
-	elif _tut_wait == "scent":
-		_tutorial_resume()
+## Desfaz o pulo que o toque pediu (virou deslize).
+func _restore_press(snap: Dictionary) -> void:
+	if not bool(snap.get("was", false)):
+		return
+	_h = float(snap.h)
+	_vy = float(snap.vy)
+	_air_jumps = int(snap.air)
+	_jump_t = float(snap.jt)
+	while _taps.size() > int(snap.taps):
+		_taps.pop_back()
 
 
-## Retângulo do Tiro na tela (o toque que acalma tem de cair aqui).
+## O dedo subiu (se era o último, deixou de segurar).
+func release() -> void:
+	if _pointers.is_empty():
+		holding = false
+
+
+## Retângulo do Tiro na tela.
 func tiro_rect() -> Rect2:
 	return _tiro.get_global_rect()
 
 
-func meter_rect() -> Rect2:
-	return _meter.get_global_rect()
+## Há um susto avisado ou em curso (aviso, segurando ou à espera): o toque não pula.
+func _scare_open() -> bool:
+	if state == "standoff":
+		return true
+	for i in range(_first, _events.size()):
+		var e: Dictionary = _ev[i]
+		if str(_events[i].kind) in ["scare", "story"] and str(e.phase) in ["warn", "hold"]:
+			return true
+	return false
+
+
+func _jump() -> bool:
+	if _h <= 0.0 and _vy <= 0.0:
+		_vy = _v0()
+		_h = 0.0001
+		_jump_t = 0.0
+		_air_jumps = 0
+		_dust(_tiro_foot(), 4)
+	elif _air_jumps < 1:
+		_air_jumps += 1
+		_vy = _v0() * float(_game.get("physics", {}).get("double_boost", 0.9))
+		_sparkle(_tiro_foot() - Vector2(0.0, 30.0 * _k()), 6, "spark")
+	else:
+		return false
+	_taps.append(_clock)
+	Haptics.tap()
+	return true
+
+
+## ABAIXAR (deslizar para baixo): no chão o Tiro se encolhe; no ar ele desce rápido.
+func swipe_down() -> void:
+	if finished or confirming or state != "walk" or _scare_open():
+		return
+	var phys: Dictionary = _game.get("physics", {})
+	if _h > 0.0 or _vy > 0.0:
+		_vy = -float(phys.get("fall_speed", 14.0))
+	elif _duck_left <= 0.0:
+		_duck_left = float(phys.get("duck_seconds", 0.6))
+		_duck_since = 0.0
+		Haptics.tap()
+		_dust(_tiro_foot(), 3)
+
+
+func _g() -> float:
+	return 8.0 / pow(float(_game.get("jump_seconds", 0.5)), 2.0)
+
+
+func _v0() -> float:
+	return _g() * float(_game.get("jump_seconds", 0.5)) * 0.5
+
+
+## O Tiro está encolhido (abaixado)?
+func ducking() -> bool:
+	return _duck_left > 0.0
+
+
+## Altura atual do Tiro (1,0 = pico do pulo simples).
+func height() -> float:
+	return _h
+
+
+func _dig_tap() -> void:
+	_dig_taps += 1
+	Haptics.tap()
+	_hop_until = _time + 0.12
+	_dust(_tiro_foot() + Vector2(14.0 * _k(), 0), 3)
+	if _dig_taps >= int(_game.get("dig_taps", 6)):
+		_finish_dig(true)
 
 
 # --- Passo do jogo -------------------------------------------------------------------------------------------------
@@ -467,170 +598,441 @@ func tick(delta: float) -> void:
 	if finished or confirming:
 		return
 	_time += delta
-	_phase += delta * (5.0 + 9.0 * rhythm) * (0.0 if state in ["sulk", "frozen", "tutorial"] else 1.0)
-	_tut_hold()
+	_elapsed += delta
+	_phase += delta * (4.0 + 7.0 * _pressa()) * (0.0 if state in ["dig", "standoff", "tutorial"] else 1.0)
+	_tick_physics(delta)
+	_excite_k = move_toward(_excite_k, 1.0 if _excited() else 0.0, delta / 0.3)
+	_tick_powers(delta)
 	match state:
 		"walk": _tick_walk(delta)
-		"sniff":
-			_elapsed += delta
-			_sniff_left -= delta
-			if _sniff_left <= 0.0:
-				state = "walk"
-		"sulk":
-			_elapsed += delta
-			if not holding:
-				state = "walk"
-				rhythm = maxf(rhythm, float(_rules.rhythm.green[0]) + 0.05)
-		"frozen": _tick_frozen(delta)
+		"dig": _tick_dig(delta)
+		"standoff": _tick_standoff(delta)
 		"tutorial": _tick_tutorial()
 		"ending": _tick_ending(delta)
-	_follow(delta)
+	_tick_fx(delta)
 	_layout_actors()
 	_refresh_hud()
 	_queue_draws()
 
 
-## Passo do tutorial pausado: o balão fica pelo menos um instante; "cheirar" segue com o dedo solto, "susto" com ele segurando.
-func _tick_tutorial() -> void:
-	if _time - _tut_since < 0.9:
-		return
-	if _tut_wait == "scent" and not holding:
-		_tutorial_resume()
-	elif _tut_wait == "scare" and holding:
-		_tutorial_resume()
+func _pressa() -> float:
+	var speed: Array = plan.get("speed", _game.get("speed", [1.0, 1.35]))
+	var base := lerpf(float(speed[0]), float(speed[1]), clampf(progress, 0.0, 1.0))
+	var boost := 1.0 + (float(_game.get("powers", {}).get("excited_speed", 1.25)) - 1.0) * _excite_k
+	return base * boost * (REDUCED_SPEED if Motion.reduced else 1.0)
+
+
+## Modo empolgado (petisco turbo ou combo ×4 mantido): pontos em dobro e o Tiro corre mais.
+func _excited() -> bool:
+	return _clock < float(_live.get("excited_until", -1.0))
+
+
+func _tick_powers(delta: float) -> void:
+	if _excited() and not Motion.reduced:
+		_star_t -= delta
+		if _star_t <= 0.0:
+			_star_t = 0.07
+			_fx_list.append({"p": _tiro_foot() + Vector2(-14.0 * _k(), -20.0 * _k() - _h * JUMP_H * _k()), "v": Vector2(-60.0, -20.0) * _k(), "life": 0.0, "max": 0.5, "kind": "star", "r": 4.0 * _k()})
+	var now_excited := _excited()
+	if now_excited and not _was_excited:
+		_pop(str(_texts.get("excited", "")), "gold")
+		Haptics.success()
+	_was_excited = now_excited
+
+
+func _tick_physics(delta: float) -> void:
+	if _duck_left > 0.0:
+		_duck_left = maxf(0.0, _duck_left - delta)
+		_duck_since += delta
+	if _h > 0.0 or _vy != 0.0:
+		_jump_t = maxf(_jump_t, 0.0) + delta
+		_vy -= _g() * delta
+		_h += _vy * delta
+		if _h <= 0.0 and _vy <= 0.0:
+			_h = 0.0
+			_vy = 0.0
+			_air_jumps = 0
+			_jump_t = -1.0
+			_land_until = _time + 0.14
+			_dust(_tiro_foot(), 3)
+
+
+func _advance_clock(delta: float) -> void:
+	_clock += delta
+	progress = clampf(_clock / _duration, 0.0, 1.0)
+	var slow := 0.35 if _time < _slow_until else 1.0
+	_scroll += PX_PER_SECOND * _pressa() * slow * delta
 
 
 func _tick_walk(delta: float) -> void:
-	_elapsed += delta
-	var rhythm_rules: Dictionary = _rules.rhythm
-	var green: Array = rhythm_rules.green
-	var floor_value := float(_rules.get("tutorial", {}).get("meter_floor", 0.0)) if _tutorial else 0.0
-	if holding:
-		rhythm = maxf(floor_value, rhythm - float(rhythm_rules.fall) * delta)
-	else:
-		rhythm = minf(1.0, rhythm + float(rhythm_rules.rise) * delta)
-	_rhythm_time += delta
-	if rhythm >= float(green[0]) and rhythm <= float(green[1]):
-		_green_time += delta
-	# Arrancada: ritmo alto demais por muito tempo. Emburrado: baixo demais; ele senta até soltar.
-	if rhythm > float(green[1]):
-		_above += delta
-		if _above >= float(rhythm_rules.pull_after):
-			_above = 0.0
-			rhythm = 0.6
-			_hop_until = _time + 0.5
-			_trip_until = _time + 0.6
-	else:
-		_above = 0.0
-	if rhythm < float(green[0]) and not _tutorial:
-		_below += delta
-		if _below >= float(rhythm_rules.sulk_after):
-			_below = 0.0
-			state = "sulk"
-			return
-	else:
-		_below = 0.0
-	var speed := 1.0 / _duration
-	speed *= HOLD_SPEED if holding else 1.0
-	speed *= REDUCED_SPEED if Motion.reduced else 1.0
-	progress = minf(1.0, progress + speed * delta)
-	_advance_events()
-	if progress >= 1.0 and state == "walk":
+	_advance_clock(delta)
+	_eval_events()
+	if state == "walk" and _clock >= _duration and _first >= _events.size():
 		_begin_ending()
+	elif state == "walk" and _clock >= _duration + 8.0:
+		_begin_ending()  # rede de segurança: nada pendente segura o fim
 
 
-func _advance_events() -> void:
-	while _next < _events.size() and state == "walk":
-		var event: Dictionary = _events[_next]
-		var t := float(event.t)
-		var kind := str(event.kind)
-		if kind in ["scare", "story"] and not _warned.has(_next) and progress * _duration >= t * _duration - _warn_seconds():
-			_warned[_next] = true
-			if _tutorial and _tut_step <= 3 and kind == "scare":
-				_tutorial_show("scare", "scare")
-				return
-		if kind == "scent" and _tutorial and _tut_step <= 2 and progress >= t - 0.04 and _tut_wait == "" and not _tut_shown.has("scent"):
-			_tutorial_show("scent", "scent")
-			return
-		if progress < t:
-			break
-		_resolve(_next, event)
-		_next += 1
+func _eval_events() -> void:
+	var lead := float(_game.get("lead", 0.25))
+	var warn := _warn_seconds()
+	var hw := _hit_window()
+	for i in range(_first, _events.size()):
+		var event: Dictionary = _events[i]
+		var t := float(event.t) * _duration
+		var data: Dictionary = _ev[i]
+		if str(data.phase) == "done":
+			continue
+		match str(event.kind):
+			"obstacle", "treat", "bone", "power":
+				if _tutorial_pause_jump(i, t - lead):
+					return
+				if _hint_due(i, event, t):
+					return
+				if _clock >= t - hw:
+					_sample(i, event)
+				if _clock >= t + hw:
+					_grade_window(i, event, t)
+			"scent":
+				if _clock >= t and str(data.phase) == "wait":
+					_start_dig(i)
+					return
+			"scare", "story":
+				var forced := bool(event.get("forced_calm", false)) or (_tutorial and _tut_step <= 3)
+				if str(data.phase) == "wait" and _clock >= t - warn:
+					data["phase"] = "warn"
+					if _tutorial and _tut_step <= 3 and str(event.kind) == "scare":
+						_tutorial_show("scare", "scare")
+						return
+				if str(data.phase) == "warn" and _clock >= t:
+					if forced:
+						_start_standoff(i)
+						return
+					if holding:
+						data["phase"] = "hold"
+						data["end"] = t + float(_rules.get("hold_seconds", 1.2))
+					else:
+						_scare_fail(i, event)
+				if str(data.phase) == "hold":
+					if not holding:
+						_scare_fail(i, event)
+					elif _clock >= float(data.end):
+						_scare_ok(i, event)
+			"friend":
+				if _clock >= t:
+					_greet(i, event)
+	while _first < _events.size() and str(_ev[_first].phase) == "done":
+		_first += 1
 
 
-func _resolve(index: int, event: Dictionary) -> void:
-	_resolved[index] = true
+## Anota o Tiro (altura e se está abaixado) enquanto o evento passa por ele: `hmin`/`hmax` e se abaixou o tempo todo.
+func _sample(i: int, event: Dictionary) -> void:
+	var data: Dictionary = _ev[i]
+	data["hmin"] = minf(float(data.get("hmin", 99.0)), _h)
+	data["hmax"] = maxf(float(data.get("hmax", -1.0)), _h)
+	data["duck_all"] = bool(data.get("duck_all", true)) and _duck_left > 0.0
+	data["duck_any"] = bool(data.get("duck_any", false)) or _duck_left > 0.0
+	if not data.has("d_since"):
+		data["d_since"] = _duck_since if _duck_left > 0.0 else -1.0
+	data["d_left"] = _duck_left
+	if _excited() and str(event.get("fam", "")) == "low":
+		data["auto"] = true
+
+
+## Dica de primeira vez (pulo duplo, abaixar, poder, osso): o jogo pausa um instante com a mãozinha.
+func _hint_due(i: int, event: Dictionary, t: float) -> bool:
+	if _tutorial or str(_ev[i].phase) != "wait":
+		return false
+	var id := _hint_for(event)
+	if id == "" or GameState.leash_hint_seen(id) or _clock < t - 1.1:
+		return false
+	_hint_show(id)
+	return true
+
+
+func _hint_for(event: Dictionary) -> String:
 	match str(event.kind):
-		"scent":
-			var near := rhythm >= float(_rules.sniff_min)
-			if _tutorial and not near:
-				rhythm = float(_rules.sniff_min) + 0.1
-				near = true
-			if near:
-				state = "sniff"
-				_sniff_left = float(_rules.sniff_seconds)
-				_sniffed.append(index)
-				if _tutorial and _tut_step <= 2:
-					GameState.advance_leash_tutorial(3)
-					_tut_step = 3
-		"scare", "story":
-			_resolve_scare(index, event)
-		"friend":
-			var id := str(event.id)
-			var in_green := rhythm >= float(_rules.rhythm.green[0]) and rhythm <= float(_rules.rhythm.green[1])
-			if in_green or _friend_touch:
-				_greeted.append(id)
-				_pop(_friend_name(id), "gold")
-				_say_text(str(GameState.friend_def(id).get("greet", "")))
-				_hop_until = _time + 0.4
+		"obstacle", "treat":
+			var need := str(event.get("need", "jump"))
+			return need if need in ["double", "duck"] else ""
+		"bone":
+			return "bone"
+		"power":
+			return "power_" + str(event.id)
+	return ""
 
 
-func _resolve_scare(index: int, event: Dictionary) -> void:
-	var forced := bool(event.get("forced_calm", false))
-	if holding and not forced:
-		if str(event.kind) == "scare":
-			_held.append(index)
-			_pop("+1", "ok")
+func _hint_show(id: String) -> void:
+	_hint_id = id
+	_tut_since = _time
+	_tut_wait = "hint"
+	state = "tutorial"
+	_tut_label.text = str(_texts.get("hints", {}).get(id, ""))
+	_tut_panel.show()
+	_tut_button.hide()
+	_hand.show()
+	if not Motion.reduced:
+		_hand.pivot_offset = _hand.size * 0.5
+		var tween := _hand.create_tween().set_loops()
+		if id == "duck":
+			tween.tween_property(_hand, "position:y", _hand.position.y + 44.0 * _k(), 0.55)
+			tween.tween_property(_hand, "position:y", _hand.position.y, 0.05)
 		else:
-			_calmed.append(index)
-		_say_text(str(_texts.get("say_held", "Calma, Tiro")))
-		_tutorial_scare_done(true)
-		return
-	state = "frozen"
-	_frozen_index = index
-	_calm_t = 0.0
-	var story_say := str((_texts.get("story_say", {}) as Dictionary).get(str(event.get("id", "")), ""))
-	_say_text(story_say if str(event.kind) == "story" and story_say != "" else str(_texts.get("scared", "Ele se assustou!")))
-	_tutorial_scare_done(false)
+			tween.tween_property(_hand, "scale", Vector2(0.86, 0.86), 0.5)
+			tween.tween_property(_hand, "scale", Vector2.ONE, 0.5)
+	_layout_hand()
 
 
-func _tick_frozen(delta: float) -> void:
-	_elapsed += delta
-	# Só o dedo em cima do Tiro acalma; soltar ou sair de cima zera.
-	if holding and tiro_rect().grow(6.0).has_point(_finger):
-		_calm_t += delta
+func _hint_resume() -> void:
+	if _hint_id != "":
+		GameState.see_leash_hint(_hint_id)
+	_hint_id = ""
+	_tutorial_resume()
+
+
+## Metade da janela de colisão (s): o nível do caminho a aumenta, então pede mais precisão.
+func _hit_window() -> float:
+	return float(plan.get("hit_window", _game.get("physics", {}).get("hit_window", 0.12)))
+
+
+## Nível do caminho neste passeio (1 a 10).
+func level() -> int:
+	return int(plan.get("level", 1))
+
+
+func _warn_seconds() -> float:
+	return float(plan.get("warn_seconds", _rules.get("warn_seconds", 1.0)))
+
+
+func _grade_window(i: int, event: Dictionary, t: float) -> void:
+	var data: Dictionary = _ev[i]
+	if not data.has("hmin"):
+		_sample(i, event)
+	var phys: Dictionary = _game.get("physics", {})
+	var kind := str(event.kind)
+	var grade := "miss"
+	if kind == "obstacle" and bool(data.get("auto", false)):
+		grade = "perfect"
 	else:
-		_calm_t = 0.0
-	if _calm_t >= float(_rules.calm_seconds):
-		var event: Dictionary = _events[_frozen_index]
-		_calmed.append(_frozen_index)
-		_pop("+1", "ok")
-		_say_text(str(_texts.get("say_calm", "Pronto, pronto")))
-		if str(event.kind) == "story" and str(event.get("friend", "")) != "" and GameState.friend_unlocked(str(event.friend)):
-			var friend_id := str(event.friend)
-			if friend_id not in _greeted:
-				_greeted.append(friend_id)
-			_meet_until = _time + 1.8
-			_meet_id = friend_id
-			_say_text(str(GameState.friend_def(friend_id).get("greet", "")))
-		_frozen_index = -1
-		_calm_t = 0.0
+		grade = LeashRules.grade_window(event, data, phys, kind == "treat" and _magnet_until > 0.0 and _magnet_until >= t - _hit_window())
+	data["phase"] = "done"
+	if kind in ["obstacle", "treat"]:
+		_jumps_seen += 1
+	var origin := _object_pos(i) + Vector2(0, -26.0 * _k())
+	if kind == "power":
+		if grade != "":
+			_pick_power(i, event)
+		_resolved(event)
+		return
+	if kind == "bone":
+		if grade != "":
+			_results[str(i)] = "perfect"
+			_ev[i]["got"] = 1
+			_pop(str(_texts.get("bone", "Uau!")), "gold")
+			Haptics.success()
+			_sparkle(origin + Vector2(0, -90.0 * _k()), 14, "spark")
+		_resolved(event)
+		return
+	var treat := kind == "treat"
+	if grade == "miss" and _shield > 0 and not treat:
+		_shield = 0
+		_results[str(i)] = "shield"
+		_pop(str(_texts.get("shield", "")), "ok")
+		Haptics.success()
+		_sparkle(_tiro_foot() + Vector2(0, -50.0 * _k()), 8, "heart")
+		_resolved(event)
+		return
+	_results[str(i)] = grade
+	match grade:
+		"perfect", "good":
+			_pop(str(_texts.get("perfect" if grade == "perfect" else "good", "")), "gold" if grade == "perfect" else "ok")
+			Haptics.success()
+			if treat:
+				var count := _treat_count(str(event.get("shape", "arc")))
+				_ev[i]["got"] = count if grade == "perfect" else count - 1
+				for n in int(_ev[i].got):
+					_sparkle(origin + Vector2((n - 1) * 26.0 * _k(), -60.0 * _k()), 4, "biscuit")
+			else:
+				_sparkle(_tiro_foot() + Vector2(0, -50.0 * _k()), 8, "spark")
+		_:
+			if not treat:
+				_pop(str(_texts.get("miss", "Ops!")), "missing")
+				Haptics.error()
+				_stumble_until = _time + 0.55
+				_slow_until = _time + 0.6
+				_shake_until = _time + 0.25
+				_trip_until = _time + 0.5
+				_splash(_tiro_foot() + Vector2(10.0 * _k(), 0), str(event.get("id", "puddle")))
+	_resolved(event)
+
+
+func _treat_count(shape: String) -> int:
+	return 3 if shape == "arc" else 4
+
+
+func _pick_power(i: int, event: Dictionary) -> void:
+	_powers.append(i)
+	var id := str(event.id)
+	match id:
+		"magnet":
+			_magnet_until = _clock + float(_game.get("powers", {}).get("magnet_seconds", 6.0))
+		"bandana":
+			_shield = 1
+	_pop(str(_texts.get("powers", {}).get(id, "")), "gold")
+	Haptics.success()
+	_sparkle(_tiro_foot() + Vector2(0, -60.0 * _k()), 12, "spark")
+
+
+## O ímã está puxando os petiscos?
+func magnet_on() -> bool:
+	return _clock < _magnet_until
+
+
+func shield_on() -> bool:
+	return _shield > 0
+
+
+func _start_dig(i: int) -> void:
+	_ev[i]["phase"] = "dig"
+	_dig_i = i
+	_dig_taps = 0
+	_dig_left = float(_game.get("dig_seconds", 2.0))
+	state = "dig"
+	if _tutorial and _tut_step <= 2:
+		_tutorial_show("scent", "scent")
+		state = "dig"  # o cheiro não espera por ninguém: o tutorial só mostra o recado
+		_tut_wait = "scent"
+
+
+func _tick_dig(delta: float) -> void:
+	# O relógio do passeio para: o Tiro fareja e o cenário descansa. No tutorial não há limite de tempo.
+	if not (_tutorial and _tut_step <= 2):
+		_dig_left -= delta
+		if _dig_left <= 0.0:
+			_finish_dig(false)
+
+
+func _finish_dig(dug: bool) -> void:
+	if _dig_i < 0:
+		return
+	var event: Dictionary = _events[_dig_i]
+	_ev[_dig_i]["phase"] = "done"
+	if dug:
+		_dug.append(_dig_i)
+		_pop(str(_texts.get("dug", "Achou algo!")), "gold")
+		Haptics.success()
+		_dig_anim_until = _time + 0.5
+		_sparkle(_tiro_foot() + Vector2(18.0 * _k(), -8.0 * _k()), 10, "spark")
+		if _tutorial and _tut_step <= 2:
+			GameState.advance_leash_tutorial(3)
+			_tut_step = 3
+	_dig_i = -1
+	state = "walk"
+	if _tut_wait == "scent":
+		_tutorial_resume()
 		state = "walk"
+	_resolved(event)
+
+
+func _greet(i: int, event: Dictionary) -> void:
+	_ev[i]["phase"] = "done"
+	var id := str(event.id)
+	_greeted.append(id)
+	_pop(_friend_name(id), "gold")
+	_say_text(str(GameState.friend_def(id).get("greet", "")))
+	_hop_until = _time + 0.4
+	_meet_id = id
+	_meet_until = _time + 1.6
+
+
+func _start_standoff(i: int) -> void:
+	_ev[i]["phase"] = "standoff"
+	_standoff_i = i
+	_hold_acc = 0.0
+	state = "standoff"
+	var event: Dictionary = _events[i]
+	var story_say := str((_texts.get("story_hint", {}) as Dictionary).get(str(event.get("id", "")), ""))
+	_say_text(story_say if story_say != "" else str(_texts.get("hint_story", "")))
+
+
+## Susto obrigatório (história e tutorial): o tempo só corre enquanto o dedo segura. Nunca se perde.
+func _tick_standoff(delta: float) -> void:
+	if holding:
+		_hold_acc += delta
+	if _hold_acc >= float(_rules.get("hold_seconds", 1.2)):
+		var i := _standoff_i
+		_standoff_i = -1
+		state = "walk"
+		_scare_ok(i, _events[i])
+
+
+func _scare_ok(i: int, event: Dictionary) -> void:
+	_ev[i]["phase"] = "done"
+	_ev[i]["shown_until"] = _time + 1.0
+	_held.append(i)
+	_pop(str(_texts.get("say_held", "Bom garoto!")), "ok")
+	Haptics.success()
+	_sparkle(_tiro.position + _tiro.size * 0.5, 8, "heart")
+	if str(event.kind) == "story" and str(event.get("friend", "")) != "" and GameState.friend_unlocked(str(event.friend)):
+		var friend_id := str(event.friend)
+		if friend_id not in _greeted:
+			_greeted.append(friend_id)
+		_meet_until = _time + 1.8
+		_meet_id = friend_id
+		_say_text(str(GameState.friend_def(friend_id).get("greet", "")))
+	if _tutorial and _tut_step <= 3:
+		GameState.advance_leash_tutorial(4)
+		_tut_step = 4
+	_resolved(event)
+
+
+func _scare_fail(i: int, event: Dictionary) -> void:
+	_ev[i]["phase"] = "done"
+	_ev[i]["shown_until"] = _time + 1.2
+	_pop(str(_texts.get("scared", "Ops!")), "missing")
+	Haptics.error()
+	_scared_until = _time + 0.9
+	_stumble_until = _time + 0.7
+	_trip_until = _time + 0.8
+	_slow_until = _time + 0.8
+	_shake_until = _time + 0.3
+	_resolved(event)
+
+
+func _resolved(event: Dictionary) -> void:
+	_resolved_t = maxf(_resolved_t, float(event.t))
+	var before := int(_live.score)
+	var before_mult := _mult
+	_live = LeashRules.tally(plan, {"results": _results, "dug": _dug, "held": _held, "powers": _powers}, _rules, _resolved_t)
+	_mult = int(_live.mult)
+	if int(_live.score) > before:
+		_scored_pulse = _time
+	if _mult > before_mult:
+		_combo_pulse = _time
+	if not _record_shown and not _tutorial and _best_score > 0 and int(_live.score) > _best_score:
+		_record_shown = true
+		_pop(str(_texts.get("record", "")), "gold")
+		Haptics.success()
+	var thresholds: Array = _game.get("paws", [0.4, 0.68])
+	var now_lit := 1
+	for n in thresholds.size():
+		if float(_live.score) >= float(thresholds[n]) * float(_max_total) - 0.0001:
+			now_lit = n + 2
+	if now_lit > _lit:
+		for n in range(_lit, now_lit):
+			_paw_pulse[n] = _time
+		_lit = now_lit
+		Haptics.success()
+		# A 3ª patinha acendeu: avisa uma vez que terminar o passeio sobe o nível (no balão único).
+		if _lit >= 3 and not _three_said and not _tutorial and level() < int(_game.get("level_rewards", {}).get("max", 10)):
+			_three_said = true
+			_pop(str(_texts.get("level_three", "")), "gold", 1.6)
 
 
 func _begin_ending() -> void:
 	state = "ending"
 	_end_t = 0.0
+	progress = 1.0
 	if _tutorial and _tut_step <= 4:
 		_tutorial_show("end", "end")
 
@@ -664,7 +1066,7 @@ func confirm_text() -> String:
 func _open_confirm() -> void:
 	confirming = true
 	holding = false
-	_pointer = -2
+	_pointers.clear()
 	_confirm = Control.new()
 	_confirm.name = "LeashConfirm"
 	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -746,9 +1148,11 @@ func skip() -> void:
 func complete(early: bool = false) -> void:
 	if finished:
 		return
-	var ratio := 0.0 if _rhythm_time <= 0.0 else clampf(_green_time / _rhythm_time, 0.0, 1.0)
-	report = {"elapsed": _elapsed, "green_ratio": ratio, "sniffed": _sniffed.duplicate(), "held": _held.duplicate(),
-			"calmed": _calmed.duplicate(), "greeted": _greeted.duplicate()}
+	var limit := clampf(progress, 0.0, 1.0) + LeashRules.EARLY_MARGIN if early else 2.0
+	report = {"elapsed": _elapsed, "results": _results.duplicate(), "dug": _dug.duplicate(), "held": _held.duplicate(), "powers": _powers.duplicate(), "greeted": _greeted.duplicate(), "level": level()}
+	var total := LeashRules.tally(plan, report, _rules, limit)
+	report["score"] = int(total.score)
+	report["max_combo"] = int(total.max_combo)
 	if early:
 		report["early"] = true
 		report["progress"] = clampf(progress, 0.0, 1.0)
@@ -765,30 +1169,33 @@ func complete(early: bool = false) -> void:
 	queue_free()
 
 
-func _follow(delta: float) -> void:
-	var target := TIRO_NEAR + (TIRO_FAR - TIRO_NEAR) * clampf(rhythm, 0.0, 1.0)
-	if state == "frozen":
-		target = LAIS_X + 0.13
-	elif state == "ending":
-		target = 0.62
-	_tiro_x = lerpf(_tiro_x, target, clampf(delta * (3.0 if state != "frozen" else 6.0), 0.0, 1.0)) if not Motion.reduced else target
-
-
 # --- Tutorial ------------------------------------------------------------------------------------------------------
 
-## Passos 0 e 1 abrem sozinhos no começo; os demais quando o caminho chega neles.
-func _tutorial_check() -> void:
-	if _tut_step <= 0:
-		_tutorial_show("hold", "hold")
-	elif _tut_step <= 1:
-		_tutorial_show("release", "release")
+## Pulo e petisco do tutorial: o jogo para no instante ideal e o primeiro toque pula no tempo certo.
+func _tutorial_pause_jump(i: int, ideal: float) -> bool:
+	if not _tutorial or _clock < ideal:
+		return false
+	var kind := str(_events[i].kind)
+	if str(_ev[i].phase) != "wait":
+		return false
+	if kind == "obstacle" and _tut_step <= 0:
+		_clock = ideal
+		_ev[i]["phase"] = "tutorial"
+		_tutorial_show("jump", "jump")
+		return true
+	if kind == "treat" and _tut_step <= 1:
+		_clock = ideal
+		_ev[i]["phase"] = "tutorial"
+		_tutorial_show("treat", "treat")
+		return true
+	return false
 
 
 func _tutorial_show(text_key: String, wait: String) -> void:
-	_tut_shown[text_key] = true
 	_tut_since = _time
 	_tut_wait = wait
-	state = "tutorial" if state != "ending" else "ending"
+	if state != "ending":
+		state = "tutorial" if wait != "scent" else "dig"
 	_tut_label.text = str(_texts.get("tutorial", {}).get(text_key, ""))
 	_tut_panel.show()
 	_tut_button.visible = wait == "end"
@@ -803,13 +1210,31 @@ func _tutorial_show(text_key: String, wait: String) -> void:
 
 func _layout_hand() -> void:
 	var k := _k()
-	var at := Vector2(size.x * 0.5, _stage.position.y + _stage.size.y * 0.55)
-	if _tut_wait in ["scent", "release"]:
-		at.y += 30.0 * k
-	_hand.position = at - Vector2(_hand.size.x * 0.3, 0.0)
+	var at := Vector2(size.x * 0.5, _stage.position.y + _stage.size.y * 0.56)
+	if _tut_wait == "scare":
+		at = Vector2(_tiro.global_position.x + _tiro.size.x * 0.4, _tiro.global_position.y + _tiro.size.y * 0.3)
+	_hand.position = at - Vector2(_hand.size.x * 0.3, -6.0 * k)
 
 
-## Sai do estado pausado do tutorial e segue o jogo.
+## O que o toque faz num passo do tutorial.
+func _tutorial_on_press() -> void:
+	match _tut_wait:
+		"jump":
+			GameState.advance_leash_tutorial(1)
+			_tut_step = maxi(_tut_step, 1)
+			_tutorial_resume()
+		"treat":
+			GameState.advance_leash_tutorial(2)
+			_tut_step = maxi(_tut_step, 2)
+			_tutorial_resume()
+
+
+## Passo do susto do tutorial: espera o dedo descer e segue (o susto em si é obrigatório).
+func _tick_tutorial() -> void:
+	if _tut_wait == "scare" and holding and _time - _tut_since >= 0.5:
+		_tutorial_resume()
+
+
 func _tutorial_resume() -> void:
 	_tut_wait = ""
 	_tut_panel.hide()
@@ -817,14 +1242,6 @@ func _tutorial_resume() -> void:
 	_hand.scale = Vector2.ONE
 	if state == "tutorial":
 		state = "walk"
-
-
-func _tutorial_done(next_step: int) -> void:
-	GameState.advance_leash_tutorial(next_step)
-	_tut_step = maxi(_tut_step, next_step)
-	_tutorial_resume()
-	if next_step == 1 and _tut_step <= 1:
-		_tutorial_show("release", "release")
 
 
 func _tutorial_next() -> void:
@@ -835,28 +1252,7 @@ func _tutorial_next() -> void:
 		GameState.advance_leash_tutorial(5)
 
 
-func _tutorial_scare_done(held: bool) -> void:
-	if not _tutorial:
-		return
-	if _tut_step <= 3:
-		GameState.advance_leash_tutorial(4)
-		_tut_step = 4
-	if not held:
-		_tut_label.text = str(_texts.get("tutorial", {}).get("scare_missed", ""))
-		_tut_panel.show()
-		_tut_wait = "calm_hint"
-
-
-## No passo do susto o jogo só segue com o dedo segurando; o aviso de "acalmar" some quando ele acalma.
-func _tut_hold() -> void:
-	if not _tutorial:
-		return
-	if _tut_wait == "calm_hint" and state != "frozen":
-		_tut_wait = ""
-		_tut_panel.hide()
-
-
-# --- Texto, estalos e desenho --------------------------------------------------------------------------------------
+# --- Texto, estalos e efeitos --------------------------------------------------------------------------------------
 
 func _say_text(text: String) -> void:
 	if text == "":
@@ -869,19 +1265,127 @@ func _say_text(text: String) -> void:
 	_say_until = _time + 1.4
 
 
-func _pop(text: String, kind: String) -> void:
-	var pill := FrameCard.pill(text, null, kind, "LeashPop", Callable(), 16)
+const LevelUi := preload("res://scripts/ui/leash_level_ui.gd")
+
+var _three_said := false
+
+
+## Faixa rápida (~1 s, não bloqueia) com o medalhão do nível e a novidade principal. Nada no tutorial nem na primeira vez no nível 1.
+func _level_banner() -> void:
+	if finished or _tutorial or not is_instance_valid(_stage):
+		return
+	var lvl := level()
+	var first_here := GameState.progress.stat("leash_walk:" + route) == 0
+	if lvl == 1 and first_here:
+		return
+	var news_text := ""
+	if lvl >= 2 and GameState.see_leash_level(route, lvl):
+		news_text = LevelUi.news(lvl)
+	var card := FrameCard.card("LevelBanner", true, 10.0, 6.0)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var column := UiKit.vbox(0)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(column)
+	var row := UiKit.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(row)
+	row.add_child(LevelUi.medal(lvl, 30.0, "LevelBannerMedal"))
+	var title := StepCardUi.wood(str(_texts.get("level_banner", "Nível %d")) % lvl, 20, Palette.WOOD_INK)
+	title.name = "LevelBannerTitle"
+	row.add_child(title)
+	if news_text != "":
+		var news := StepCardUi.wood(news_text, 14, Palette.GO_INK)
+		news.name = "LevelBannerNews"
+		news.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(news)
+	_stage.add_child(card)
+	card.reset_size()
+	card.position = Vector2((_stage.size.x - card.size.x) * 0.5, 84.0 * _k())
+	if Motion.reduced:
+		get_tree().create_timer(1.2).timeout.connect(card.queue_free)
+		return
+	card.modulate.a = 0.0
+	var tween := card.create_tween()
+	tween.tween_property(card, "modulate:a", 1.0, 0.15)
+	tween.tween_interval(0.8)
+	tween.tween_property(card, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(card.queue_free)
+
+
+func _pop(text: String, kind: String, hold: float = 0.0) -> void:
+	if text == "":
+		return
+	# UM balão de retorno, em cima da cabeça do Tiro: o novo troca o anterior na hora.
+	for child in _stage.get_children():
+		if str(child.name).begins_with("LeashPop"):
+			child.queue_free()
+			_stage.remove_child(child)
+	var pill := FrameCard.pill(text, null, kind, "LeashPop", Callable(), 20)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(pill)
 	pill.reset_size()
-	pill.position = _tiro.position + Vector2(_tiro.size.x * 0.2, -18.0)
+	# Texto longo (ex.: "3 patinhas! Termine para subir de nível") nunca passa da tela: encolhe a fonte até caber.
+	var px := 20
+	while pill.size.x > _stage.size.x - 16.0 and px > 14:
+		px -= 1
+		pill.queue_free()
+		_stage.remove_child(pill)
+		pill = FrameCard.pill(text, null, kind, "LeashPop", Callable(), px)
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stage.add_child(pill)
+		pill.reset_size()
+	# Acima do ponto mais alto do pulo: o balão nunca cobre o Tiro no ar.
+	var head_y := _tiro_foot().y - (TIRO_H + JUMP_H) * _k() - pill.size.y - 4.0 * _k()
+	pill.position = Vector2(clampf(_tiro.position.x + _tiro.size.x * 0.5 - pill.size.x * 0.5, 6.0, _stage.size.x - pill.size.x - 6.0), maxf(head_y, 4.0))
 	if Motion.reduced:
-		get_tree().create_timer(1.0).timeout.connect(pill.queue_free)
+		get_tree().create_timer(0.6 + hold).timeout.connect(pill.queue_free)
 		return
-	var tween := pill.create_tween().set_parallel(true)
-	tween.tween_property(pill, "position:y", pill.position.y - 50.0, 0.9)
-	tween.tween_property(pill, "modulate:a", 0.0, 0.9).set_delay(0.4)
-	tween.chain().tween_callback(pill.queue_free)
+	pill.pivot_offset = pill.size * 0.5
+	pill.scale = Vector2(0.6, 0.6)
+	var tween := pill.create_tween()
+	tween.tween_property(pill, "scale", Vector2(1.15, 1.15), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(pill, "scale", Vector2.ONE, 0.07)
+	tween.tween_property(pill, "modulate:a", 0.0, 0.22).set_delay(0.2 + hold)
+	tween.tween_callback(pill.queue_free)
+
+
+func _sparkle(at: Vector2, count: int, kind: String) -> void:
+	if Motion.reduced:
+		return
+	for n in count:
+		var angle := TAU * float(n) / float(count) + float(n) * 0.7
+		var speed := (60.0 + float((n * 37) % 50)) * _k()
+		_fx_list.append({"p": at, "v": Vector2(cos(angle), sin(angle) - 0.6) * speed, "life": 0.0, "max": 0.7, "kind": kind, "r": (3.0 + float(n % 3)) * _k()})
+
+
+func _dust(at: Vector2, count: int) -> void:
+	if Motion.reduced:
+		return
+	for n in count:
+		_fx_list.append({"p": at + Vector2(float(n) * 5.0 - 6.0, 0.0), "v": Vector2(float(n % 2) * 40.0 - 20.0, -28.0 - float(n) * 6.0) * _k(), "life": 0.0, "max": 0.4, "kind": "dust", "r": 3.0 * _k()})
+
+
+func _splash(at: Vector2, obstacle_id: String) -> void:
+	if Motion.reduced:
+		return
+	var kind := "drop" if obstacle_id == "puddle" else "dust"
+	for n in 9:
+		var angle := -PI * (0.15 + 0.7 * float(n) / 8.0)
+		_fx_list.append({"p": at, "v": Vector2(cos(angle), sin(angle)) * (70.0 + float((n * 29) % 40)) * _k(), "life": 0.0, "max": 0.6, "kind": kind, "r": 3.5 * _k()})
+
+
+func _tick_fx(delta: float) -> void:
+	var i := 0
+	while i < _fx_list.size():
+		var particle := _fx_list[i]
+		particle["life"] = float(particle.life) + delta
+		particle["v"] = (particle.v as Vector2) + Vector2(0, 160.0 * _k()) * delta
+		particle["p"] = (particle.p as Vector2) + (particle.v as Vector2) * delta
+		if float(particle.life) >= float(particle.max):
+			_fx_list.remove_at(i)
+		else:
+			i += 1
 
 
 func _friend_name(id: String) -> String:
@@ -936,17 +1440,20 @@ func _any_tex(path: String) -> Texture2D:
 	return _tex[path]
 
 
-func _event_x(event: Dictionary) -> float:
-	return float(event.t) * WORLD_LEN
-
-
-## Posição na tela (px do palco) de um ponto do mundo (unidades de 360).
-func _screen_x(world_x: float) -> float:
-	return _tiro_x * _stage.size.x + (world_x - progress * WORLD_LEN) * _k()
-
-
 func _ground_y() -> float:
 	return _stage.size.y * GROUND
+
+
+func _tiro_foot() -> Vector2:
+	return Vector2(TIRO_X * _stage.size.x, _ground_y() + 10.0 * _k())
+
+
+## Onde o evento `i` está agora (pé do objeto, no palco): chega na altura do Tiro no instante `t` do plano.
+func _object_pos(i: int) -> Vector2:
+	var event: Dictionary = _events[i]
+	var t := float(event.t) * _duration
+	var away := (t - _clock) * PX_PER_SECOND * _pressa() * _k()
+	return Vector2(_tiro_foot().x + away, _ground_y() + 6.0 * _k())
 
 
 func _layout_actors() -> void:
@@ -958,72 +1465,75 @@ func _layout_actors() -> void:
 	var lais_tex := _leash_tex("lais_walk_0")
 	var lais_w := lais_h * lais_tex.get_width() / lais_tex.get_height()
 	var lais_foot := Vector2(LAIS_X * _stage.size.x, ground + 6.0 * k)
-	var bob := 0.0 if Motion.reduced or state in ["frozen", "sulk", "tutorial", "ending"] else absf(sin(_phase * 1.4)) * 3.0 * k
+	var idle := state in ["dig", "standoff", "tutorial", "ending"]
+	var bob := 0.0 if Motion.reduced or idle else absf(sin(_phase * 1.4)) * 3.0 * k
 	_lais.size = Vector2(lais_w, lais_h)
 	_lais.position = lais_foot - Vector2(lais_w * 0.5, lais_h + bob)
 	var tex := _tiro_frame()
-	var height := TIRO_H * k * (1.18 if state == "frozen" else 1.0)
+	var height := TIRO_H * k * (1.12 if _time < _scared_until else 1.0)
 	var width := height * tex.get_width() / tex.get_height()
-	var hop := 0.0
-	if _time < _hop_until:
-		hop = sin(clampf((_hop_until - _time) / 0.5, 0.0, 1.0) * PI) * 16.0 * k
-	var foot := Vector2(_tiro_x * _stage.size.x, ground + 10.0 * k - hop)
-	if state == "frozen" and not Motion.reduced:
+	var lift := _h * JUMP_H * k
+	if _h <= 0.0 and _time < _hop_until:
+		lift = sin(clampf((_hop_until - _time) / 0.4, 0.0, 1.0) * PI) * 10.0 * k
+	var foot := _tiro_foot() - Vector2(0.0, lift)
+	if _time < _scared_until and not Motion.reduced:
 		foot.x += sin(_time * 38.0) * 1.6 * k
+	if _time < _stumble_until:
+		foot.x += 12.0 * k * clampf((_stumble_until - _time) / 0.55, 0.0, 1.0)
+	# Esticar no pulo, achatar no pouso, encolher ao abaixar (sem movimento reduzido: tudo igual).
+	var sx := 1.0
+	var sy := 1.0
+	if not Motion.reduced:
+		if _duck_left > 0.0:
+			sx = 1.12
+			sy = 0.62
+		elif _time < _land_until:
+			var squash := clampf((_land_until - _time) / 0.14, 0.0, 1.0)
+			sx = 1.0 + 0.14 * squash
+			sy = 1.0 - 0.14 * squash
+		elif _h > 0.05 and _vy > 0.0:
+			sx = 0.94
+			sy = 1.08
+	elif _duck_left > 0.0:
+		sx = 1.1
+		sy = 0.62
+	width *= sx
+	height *= sy
 	_tiro.size = Vector2(width, height)
 	_tiro.position = foot - Vector2(width * 0.5, height)
-	# Guia: da mão da Laís à coleira; barriguda quando ele está perto, esticada quando solto.
+	# Guia: da mão da Laís à coleira; barriguda quando ele está perto, esticada quando ele puxa.
 	var from := _lais.position + Vector2(lais_w * 0.78, lais_h * 0.52)
-	var to := _tiro.position + Vector2(width * (0.30 if state != "frozen" else 0.5), height * 0.42)
+	var to := _tiro.position + Vector2(width * 0.30, height * 0.42)
 	var pts := PackedVector2Array()
 	var steps := 1 if Motion.reduced else 14
 	var slack := clampf(1.0 - from.distance_to(to) / (190.0 * k), 0.0, 1.0)
-	for i in range(steps + 1):
-		var u := float(i) / float(steps)
+	for n in range(steps + 1):
+		var u := float(n) / float(steps)
 		var p := from.lerp(to, u)
 		if steps > 1:
 			p.y += sin(u * PI) * slack * 38.0 * k
 		pts.append(p)
 	_line.points = pts
 	_line.width = 3.0 * k
-	_layout_events(k, ground)
-	_layout_overlays(k)
-
-
-func _layout_events(k: float, ground: float) -> void:
-	for i in _events.size():
-		var event: Dictionary = _events[i]
-		var x := _screen_x(_event_x(event))
-		match str(event.kind):
-			"scent":
-				var scent := _scents[i]
-				scent.size = Vector2(46.0 * k, 26.0 * k)
-				scent.position = Vector2(x - scent.size.x * 0.5, ground + 4.0 * k)
-				scent.visible = x > -60.0 * k and x < _stage.size.x + 60.0 * k and not _sniffed.has(i)
-				scent.modulate.a = 0.35 if i < _next and not _sniffed.has(i) else 1.0
-			"friend":
-				var t := float(event.t)
-				var fx := _screen_x(_event_x(event) + (t - progress) * _duration * FRIEND_SPEED)
-				_friend.size = Vector2(150.0 * k, 100.0 * k)
-				_friend.position = Vector2(fx - _friend.size.x * 0.5, ground + 10.0 * k - _friend.size.y)
-				_friend.visible = fx > -80.0 * k and fx < _stage.size.x + 80.0 * k
-				_friend.set_meta("id", str(event.id))
-			_:
-				pass
 	_layout_scare(k, ground)
+	_layout_friend(k, ground)
 	_layout_buddy(k, ground)
-	_friend.visible = _friend.visible and _has_friend()
+	_layout_overlays(k)
+	_stage.position.x = sin(_time * 90.0) * 2.5 * k if _time < _shake_until and not Motion.reduced else 0.0
 
 
-## O susto que está avisando (ou o que ele fugiu e segue à vista até acalmar): sprite + balão "!".
+## O susto que está avisando ou em curso: sprite que chega da direita + balão "!".
 func _layout_scare(k: float, ground: float) -> void:
 	var shown := -1
-	for i in _events.size():
-		if str(_events[i].kind) in ["scare", "story"] and _warned.has(i) and not _resolved.has(i):
+	var approach := _warn_seconds() + 1.4  # o susto já aparece na beira da tela antes do aviso
+	for i in range(_events.size()):
+		if str(_events[i].kind) not in ["scare", "story"]:
+			continue
+		var phase_i := str(_ev[i].phase)
+		var left := float(_events[i].t) * _duration - _clock
+		if phase_i in ["warn", "hold", "standoff"] or (phase_i == "wait" and left < approach) or (phase_i == "done" and _time < float(_ev[i].get("shown_until", -1.0))):
 			shown = i
 			break
-	if shown < 0 and state == "frozen":
-		shown = _frozen_index
 	if shown < 0 and _time < _meet_until and _meet_id != "":
 		# Depois de acalmar, o amigo fica ao lado do Tiro, os dois se cheirando.
 		_scare.size = Vector2(140.0 * k, 96.0 * k)
@@ -1037,24 +1547,45 @@ func _layout_scare(k: float, ground: float) -> void:
 		_warn.hide()
 		return
 	var event: Dictionary = _events[shown]
-	var remaining := (float(event.t) - progress) * _duration
-	var slide := clampf(remaining / _warn_seconds(), 0.0, 1.0) * 70.0 * k
-	_scare.size = Vector2(140.0 * k, 100.0 * k)
-	_scare.position = Vector2(_screen_x(_event_x(event)) + slide - _scare.size.x * 0.5, ground + 14.0 * k - _scare.size.y)
-	if _scare_id(event) == "friend_jump" and state != "frozen" and not Motion.reduced:
+	var remaining := float(event.t) * _duration - _clock
+	var phase := str(_ev[shown].phase)
+	var travel := maxf(_stage.size.x - _tiro_foot().x - 70.0 * k - 90.0 * k, 60.0 * k)
+	var slide := clampf(remaining / (_warn_seconds() + 1.4), 0.0, 1.0) * travel
+	_scare.size = Vector2(176.0 * k, 126.0 * k)
+	_scare.position = Vector2(_tiro_foot().x + 70.0 * k + slide - _scare.size.x * 0.5, ground + 16.0 * k - _scare.size.y)
+	if _scare_id(event) == "friend_jump" and not Motion.reduced:
 		# A Pipoca vem pulando e, no susto, cai em cima do Tiro.
-		_scare.position.y -= absf(sin(_time * 11.0)) * 18.0 * k * clampf(slide / (70.0 * k), 0.2, 1.0)
+		_scare.position.y -= absf(sin(_time * 11.0)) * 18.0 * k * clampf(slide / travel, 0.2, 1.0)
 	_scare.set_meta("id", _scare_id(event))
-	_scare.set_meta("frame", 1 if state == "frozen" or remaining <= 0.0 else 0)
+	_scare.set_meta("frame", 1 if phase != "warn" else 0)
 	_scare.show()
-	_warn.size = Vector2(44.0 * k, 38.0 * k)
-	_warn.position = _scare.position + Vector2(_scare.size.x * 0.5 - _warn.size.x * 0.5, -_warn.size.y + 14.0 * k)
-	_warn.visible = state != "frozen"
+	_warn.size = Vector2(50.0 * k, 44.0 * k)
+	_warn.position = _scare.position + Vector2(_scare.size.x * 0.5 - _warn.size.x * 0.5, -_warn.size.y + 18.0 * k)
+	_warn.visible = phase in ["warn", "wait"] and remaining < _warn_seconds()
 
 
-## Segundos de aviso do susto: o da regra, ou mais longo com o Bolota (`longer_warn`).
-func _warn_seconds() -> float:
-	return float(plan.get("warn_seconds", _rules.warn_seconds))
+func _scare_id(event: Dictionary) -> String:
+	return str(event.get("scare", "")) if str(event.kind) == "story" else str(event.id)
+
+
+func _layout_friend(k: float, ground: float) -> void:
+	var shown := -1
+	for i in _events.size():
+		if str(_events[i].kind) == "friend":
+			shown = i
+			break
+	if shown < 0:
+		_friend.hide()
+		return
+	var event: Dictionary = _events[shown]
+	var t := float(event.t) * _duration
+	var fx := _tiro_foot().x + 84.0 * k + maxf(0.0, t - _clock) * PX_PER_SECOND * 0.55 * k
+	if _clock > t + 1.6:
+		fx -= (_clock - t - 1.6) * PX_PER_SECOND * 1.4 * k
+	_friend.size = Vector2(150.0 * k, 100.0 * k)
+	_friend.position = Vector2(fx - _friend.size.x * 0.5, ground + 10.0 * k - _friend.size.y)
+	_friend.visible = fx > -80.0 * k and fx < _stage.size.x + 80.0 * k and _clock > t - 3.5
+	_friend.set_meta("id", str(event.id))
 
 
 func _layout_buddy(k: float, ground: float) -> void:
@@ -1062,9 +1593,8 @@ func _layout_buddy(k: float, ground: float) -> void:
 		return
 	var s := 2.4 * k
 	_buddy.size = Vector2(64.0 * s, 64.0 * s)
-	var bob := 0.0 if Motion.reduced or state in ["frozen", "sulk", "tutorial", "ending"] else absf(sin(_phase * 1.4 + 1.0)) * 4.0 * k
-	var foot_x := _tiro_x * _stage.size.x - 62.0 * k
-	_buddy.position = Vector2(foot_x - _buddy.size.x * 0.5, ground + 12.0 * k - _buddy.size.y - bob)
+	var bob := 0.0 if Motion.reduced or state in ["dig", "standoff", "tutorial", "ending"] else absf(sin(_phase * 1.4 + 1.0)) * 4.0 * k
+	_buddy.position = Vector2(_tiro_foot().x - 62.0 * k - _buddy.size.x * 0.5, ground + 12.0 * k - _buddy.size.y - bob)
 
 
 func _draw_buddy() -> void:
@@ -1076,19 +1606,8 @@ func _draw_buddy() -> void:
 			return
 
 
-func _has_friend() -> bool:
-	for event: Dictionary in _events:
-		if str(event.kind) == "friend":
-			return true
-	return false
-
-
-func _scare_id(event: Dictionary) -> String:
-	return str(event.get("scare", "")) if str(event.kind) == "story" else str(event.id)
-
-
 func _layout_overlays(k: float) -> void:
-	_ring.visible = state == "frozen"
+	_ring.visible = state == "standoff" or _hold_active()
 	if _ring.visible:
 		var diameter := maxf(_tiro.size.x, _tiro.size.y) + 28.0 * k
 		_ring.size = Vector2(diameter, diameter)
@@ -1102,62 +1621,103 @@ func _layout_overlays(k: float) -> void:
 	_layout_hand()
 
 
+## Um susto comum está sendo segurado (entre a chegada e o fim do 1,2 s).
+func _hold_active() -> bool:
+	for i in range(_first, _events.size()):
+		if str(_ev[i].phase) == "hold":
+			return true
+	return false
+
+
+func _hold_fraction() -> float:
+	if state == "standoff":
+		return clampf(_hold_acc / float(_rules.get("hold_seconds", 1.2)), 0.0, 1.0)
+	for i in range(_first, _events.size()):
+		if str(_ev[i].phase) == "hold":
+			var t := float(_events[i].t) * _duration
+			return clampf((_clock - t) / float(_rules.get("hold_seconds", 1.2)), 0.0, 1.0)
+	return 0.0
+
+
 func _tiro_frame() -> Texture2D:
 	var alt := 0 if Motion.reduced else 1
-	match state:
-		"frozen": return _leash_tex("tiro_scared_%d" % ((int(_time * 6.0) % 2) * alt))
-		"sniff": return _leash_tex("tiro_sniff_%d" % ((int(_time * 4.0) % 2) * alt))
-		"sulk": return _leash_tex("tiro_sulk")
-		"ending": return _leash_tex("tiro_proud")
-		"tutorial": return _leash_tex("tiro_walk_0")
+	if _time < _scared_until:
+		return _leash_tex("tiro_scared_%d" % ((int(_time * 6.0) % 2) * alt))
+	if _time < _stumble_until:
+		return _leash_tex("tiro_pull_%d" % ((int(_time * 8.0) % 2) * alt))
+	if state == "dig" or _time < _dig_anim_until:
+		return _leash_tex("tiro_sniff_%d" % ((int(_time * 6.0) % 2) * alt))
+	if state == "ending":
+		return _leash_tex("tiro_proud")
+	if _duck_left > 0.0:
+		var duck_tex := _leash_tex("tiro_duck_%d" % (0 if _duck_since < 0.15 else 1))
+		return duck_tex if duck_tex != null else _leash_tex("tiro_walk_%d" % (int(_phase) % 6))
+	if _jump_t >= 0.0:
+		var jump_tex := _leash_tex("tiro_jump_%d" % (0 if _vy > 0.0 else 1))
+		return jump_tex if jump_tex != null else _leash_tex("tiro_walk_2")
+	if state in ["standoff", "tutorial"] or _hold_active():
+		return _leash_tex("tiro_walk_0")
 	if _meet_id != "" and _time < _meet_until:
 		return _leash_tex("tiro_greet_%d" % ((int(_time * 5.0) % 2) * alt))
-	if rhythm > float(_rules.rhythm.green[1]):
-		return _leash_tex("tiro_pull_%d" % (int(_phase) % 2))
 	return _leash_tex("tiro_walk_%d" % (int(_phase) % 6))
 
 
 func _refresh_hud() -> void:
-	var texts := _texts
-	var rules_green: Array = _rules.rhythm.green
-	var message := str(texts.get("hint_ok", ""))
-	match state:
-		"frozen":
-			message = str(texts.get("hint_calm", ""))
-			if _frozen_index >= 0 and str(_events[_frozen_index].kind) == "story":
-				message = str((texts.get("story_hint", {}) as Dictionary).get(str(_events[_frozen_index].get("id", "")), message))
-		"sniff": message = str(texts.get("hint_sniff", ""))
-		"sulk": message = str(texts.get("hint_sulk", ""))
-		_:
-			if rhythm > float(rules_green[1]):
-				message = str(texts.get("hint_hold", ""))
-			elif rhythm < float(rules_green[0]):
-				message = str(texts.get("hint_release", ""))
-	if _tut_wait != "" and _tut_wait != "calm_hint":
+	var message := ""
+	if _tut_wait != "":
 		message = ""
+	elif state == "dig":
+		message = str(_texts.get("hint_dig", ""))
+	elif state == "standoff":
+		message = str(_texts.get("hint_hold", ""))
+	elif _scare_open():
+		message = str(_texts.get("hint_hold", ""))
+	elif state == "walk" and _jump_ahead():
+		message = str(_texts.get("hint_jump", ""))
 	_hint.text = message
 	var open_end := state not in ["ending", "done"] and not finished
 	_finish.visible = open_end and not _tutorial
 	_skip.visible = open_end and _tutorial
-	_marker.position = Vector2(clampf(rhythm, 0.0, 1.0) * _meter.size.x - _marker.size.x * 0.5, -5.0)
+
+
+## Falta pouco para um obstáculo ou petisco chegar (dica "Toque para pular!", só nos dois primeiros do passeio).
+func _jump_ahead() -> bool:
+	if _jumps_seen >= 2:
+		return false
+	for i in range(_first, _events.size()):
+		if str(_events[i].kind) in ["obstacle", "treat"] and str(_events[i].get("need", "jump")) == "jump" and str(_ev[i].phase) == "wait":
+			var remaining := float(_events[i].t) * _duration - _clock
+			return remaining < 1.3 and remaining > 0.0
+	return false
 
 
 func _queue_draws() -> void:
 	_bg.queue_redraw()
+	_objects.queue_redraw()
 	_track.queue_redraw()
-	_meter.queue_redraw()
-	_marker.queue_redraw()
+	_score.queue_redraw()
 	_tiro.queue_redraw()
 	_lais.queue_redraw()
 	_ring.queue_redraw()
 	_scare.queue_redraw()
 	_warn.queue_redraw()
 	_friend.queue_redraw()
+	_fx.queue_redraw()
 	if _buddy != null:
 		_buddy.queue_redraw()
-	for scent in _scents:
-		if scent != null:
-			scent.queue_redraw()
+
+
+## Pontuação ao vivo, para a tela e os testes.
+func live_score() -> int:
+	return int(_live.score)
+
+
+func lit_paws() -> int:
+	return _lit
+
+
+func combo_mult() -> int:
+	return _mult
 
 
 # Desenho ---------------------------------------------------------------------------------------------------------------
@@ -1182,7 +1742,7 @@ func _draw_bg() -> void:
 	var w := size.x
 	var h := size.y
 	var ground := _stage.position.y + _ground_y()
-	var travel := progress * WORLD_LEN * k
+	var travel := _scroll * k
 	# Longe (céu, morros, casas) quase parado; meio (bancos, lampiões) mais rápido; chão na velocidade do passeio.
 	var far_w := far.get_width() * h / far.get_height()
 	var x := -fposmod(travel * 0.12, far_w)
@@ -1208,8 +1768,8 @@ func _draw_bg() -> void:
 			_bg.draw_texture_rect(strip, Rect2(gx, top, strip_w, strip_h), false)
 			gx += strip_w
 		_bg.draw_rect(Rect2(0, top, w, 3.0 * k), Color(0, 0, 0, 0.07))
-	# Bandeirinha de chegada.
-	var flag_x := _screen_x(WORLD_LEN) + _stage.position.x
+	# Bandeirinha de chegada: aparece quando o fim do passeio se aproxima.
+	var flag_x := _stage.position.x + _tiro_foot().x + (_duration - _clock) * PX_PER_SECOND * _pressa() * k
 	var flag := _leash_tex("flag_end")
 	if flag != null and flag_x < w + 60.0 * k:
 		var flag_h := 120.0 * k
@@ -1225,14 +1785,12 @@ func _draw_bg_code() -> void:
 	var ground := _stage.position.y + _ground_y()
 	var horizon := ground - 64.0 * k
 	_bg.draw_rect(Rect2(0, 0, w, h), colors[0])
-	var travel := progress * WORLD_LEN * k
-	# Nuvens (longe), morros, árvores (meio), chão e caminho (perto): três velocidades.
+	var travel := _scroll * k
 	for i in range(-1, 6):
 		var x := fposmod(i * 190.0 * k - travel * 0.10, w + 260.0 * k) - 130.0 * k
 		var cloud_y := _stage.position.y + (24.0 + float((i * 37) % 31)) * k
 		_bg.draw_circle(Vector2(x, cloud_y), 18.0 * k, Color(1, 1, 1, 0.55))
 		_bg.draw_circle(Vector2(x + 18.0 * k, cloud_y + 4.0 * k), 14.0 * k, Color(1, 1, 1, 0.55))
-		_bg.draw_circle(Vector2(x - 16.0 * k, cloud_y + 6.0 * k), 12.0 * k, Color(1, 1, 1, 0.55))
 	for i in range(-1, 5):
 		var x := fposmod(i * 230.0 * k - travel * 0.25, w + 300.0 * k) - 150.0 * k
 		_bg.draw_circle(Vector2(x, horizon + 52.0 * k), 96.0 * k, colors[1])
@@ -1247,46 +1805,353 @@ func _draw_bg_code() -> void:
 	for i in range(-1, 12):
 		var x := fposmod(i * 64.0 * k - travel, w + 128.0 * k) - 64.0 * k
 		_bg.draw_rect(Rect2(x, ground + (14.0 + float((i * 41) % 23)) * k, 18.0 * k, 3.0 * k), colors[3].darkened(0.1))
-	# Bandeirinha de chegada.
-	var flag_x := _screen_x(WORLD_LEN) + _stage.position.x
-	if flag_x < w + 40.0 * k:
-		_bg.draw_rect(Rect2(flag_x, ground - 70.0 * k, 4.0 * k, 78.0 * k), Color("6b4423"))
-		_bg.draw_colored_polygon(PackedVector2Array([Vector2(flag_x + 4.0 * k, ground - 70.0 * k), Vector2(flag_x + 40.0 * k, ground - 58.0 * k), Vector2(flag_x + 4.0 * k, ground - 46.0 * k)]), Palette.ALERT)
 
 
 func _draw_lais() -> void:
 	var pose := "lais_walk_%d" % (int(_phase * 0.8) % 6)
-	match state:
-		"frozen": pose = "lais_kneel_%d" % (1 if holding else 0)
-		"tutorial": pose = "lais_point"
-		"sniff", "sulk", "ending": pose = "lais_walk_0"
-		_:
-			if _time < _trip_until:
-				pose = "lais_trip"
+	if state == "standoff" or _hold_active():
+		pose = "lais_kneel_%d" % (1 if holding else 0)
+	elif state == "tutorial":
+		pose = "lais_point"
+	elif state in ["dig", "ending"]:
+		pose = "lais_walk_0"
+	elif _time < _trip_until:
+		pose = "lais_trip"
 	_blit(_lais, _leash_tex(pose))
 
 
 func _draw_tiro() -> void:
-	_blit(_tiro, _tiro_frame())
+	var tex := _tiro_frame()
+	if tex == null:
+		return
+	var box := _tiro.size
+	if _excite_k > 0.02:
+		_tiro.draw_circle(box * 0.5, box.y * 0.62, Color(1.0, 0.85, 0.3, 0.22 * _excite_k))
+	_tiro.draw_texture_rect(tex, Rect2(Vector2.ZERO, box), false)
+	if _shield > 0:
+		# Bandana vermelha no pescoço: o próximo erro não conta.
+		var neck := Vector2(box.x * 0.66, box.y * 0.40)
+		var u := box.y / 96.0
+		var bandana := PackedVector2Array([neck + Vector2(-9.0, -3.0) * u, neck + Vector2(9.0, -3.0) * u, neck + Vector2(0.0, 15.0) * u])
+		_tiro.draw_colored_polygon(bandana, Color("d6453d"))
+		_tiro.draw_polyline(PackedVector2Array([bandana[0], bandana[1], bandana[2], bandana[0]]), Color("7a2a24"), 1.5 * u, true)
 
 
-func _draw_scent(index: int) -> void:
-	var node := _scents[index]
-	var w := node.size.x
-	var h := node.size.y
+func _jump_glow(i: int) -> float:
+	if str(_ev[i].phase) != "wait" or state not in ["walk", "tutorial"]:
+		return 0.0
+	var event: Dictionary = _events[i]
+	var lead := float(_game.get("lead", 0.25))
+	var need := str(event.get("need", "jump"))
+	var ideal_lead := lead
+	if need == "double" or str(event.kind) == "bone":
+		ideal_lead = 0.55
+	elif need == "duck":
+		ideal_lead = 0.3
+	var d := float(event.t) * _duration - ideal_lead - _clock
+	var good := float(_game.get("windows", {}).get("good", 0.18))
+	if d > 0.5 or d < -good:
+		return 0.0
+	return 1.0 if absf(d) <= good else 0.55
+
+
+func _draw_objects() -> void:
+	var k := _k()
+	var w := _stage.size.x
+	for i in range(_events.size() - 1, -1, -1):
+		var event: Dictionary = _events[i]
+		var kind := str(event.kind)
+		if kind not in ["obstacle", "scent"]:
+			continue
+		var pos := _object_pos(i)
+		if pos.x < -90.0 * k or pos.x > w + 90.0 * k:
+			continue
+		match kind:
+			"obstacle": _draw_hazard(i, event, pos, k)
+			"scent": _draw_scent(i, pos, k)
+
+
+func _draw_hazard(i: int, event: Dictionary, pos: Vector2, k: float) -> void:
+	var fam := str(event.get("fam", "low"))
+	var id := str(event.id)
+	var glow := _jump_glow(i)
+	var pulse := 0.65 + 0.35 * (1.0 if Motion.reduced else sin(_time * 16.0))
+	if fam == "air":
+		# Sem sombra no chão: uma faixinha de "perigo no alto" na altura do jogador em pé.
+		_draw_air_strip(pos, k, glow * pulse)
+	else:
+		_ellipse(pos + Vector2(0, 4.0 * k), Vector2(40.0 * k, 9.0 * k), Color(0, 0, 0, 0.28))
+		if glow > 0.0:
+			_ellipse(pos + Vector2(0, 2.0 * k), Vector2(56.0 * k, 15.0 * k), Color(1.0, 0.9, 0.35, 0.55 * glow * pulse))
+	var tex := _leash_tex("obs_" + id)
+	if tex != null:
+		_blit_at(_objects, tex, pos + Vector2(0, 4.0 * k), (72.0 if fam != "low" else 40.0) * k)
+	else:
+		_draw_hazard_code(id, pos, k)
+	if str(_ev[i].phase) == "wait" and state in ["walk", "tutorial"]:
+		var top := (-150.0 if fam == "air" else (-100.0 if fam == "high" else -56.0)) * k
+		_draw_badge(pos + Vector2(0, top), str(event.get("need", "jump")), k)
+
+
+## Faixinha amarela e preta onde o perigo começa (a cabeça do Tiro em pé); o brilho acende na hora de abaixar.
+func _draw_air_strip(pos: Vector2, k: float, glow: float) -> void:
+	var y := pos.y - 72.0 * k
+	if glow > 0.0:
+		_objects.draw_rect(Rect2(pos.x - 52.0 * k, y - 4.0 * k, 104.0 * k, 22.0 * k), Color(1.0, 0.9, 0.35, 0.4 * glow))
+	_objects.draw_rect(Rect2(pos.x - 40.0 * k, y - 1.0 * k, 80.0 * k, 6.0 * k), Color("ffb53a"))
+	for n in 8:
+		_objects.draw_rect(Rect2(pos.x - 40.0 * k + float(n) * 10.0 * k + 2.0 * k, y - 1.0 * k, 4.0 * k, 6.0 * k), Color("5a3a1e"))
+
+
+## Selo da ação certa, para ler em um segundo: seta para cima (pule), duas setas (pule de novo no ar) ou para baixo (abaixe).
+func _draw_badge(at: Vector2, need: String, k: float) -> void:
+	var fill := Color("fff2cf")
+	var ink := Color("3c8f4b") if need != "duck" else Color("d2691e")
+	_objects.draw_circle(at, 14.0 * k, Color("5a3a1e"))
+	_objects.draw_circle(at, 12.0 * k, fill)
+	var chevrons := 2 if need == "double" else 1
+	for n in chevrons:
+		var cy := (float(n) - float(chevrons - 1) * 0.5) * 7.0 * k
+		var dir := 1.0 if need == "duck" else -1.0
+		_objects.draw_polyline(PackedVector2Array([at + Vector2(-6.0 * k, cy - dir * 3.0 * k), at + Vector2(0.0, cy + dir * 3.0 * k), at + Vector2(6.0 * k, cy - dir * 3.0 * k)]), ink, 3.0 * k, true)
+
+
+func _box(canvas: CanvasItem, rect: Rect2, fill: Color, line: float = 2.0) -> void:
+	canvas.draw_rect(rect.grow(line), Color("5a3a1e"))
+	canvas.draw_rect(rect, fill)
+
+
+## Obstáculos desenhados em código (formas arredondadas, contorno marrom). Os PNGs `obs_<id>` de `ui/leash/` os substituem.
+func _draw_hazard_code(id: String, pos: Vector2, k: float) -> void:
+	var o := _objects
+	var ink := Color("5a3a1e")
+	match id:
+		"puddle":
+			_ellipse(pos + Vector2(0, 2.0 * k), Vector2(38.0 * k, 12.0 * k), Color("3f86bd"))
+			_ellipse(pos + Vector2(0, 1.0 * k), Vector2(33.0 * k, 9.5 * k), Color("5fa8d8"))
+			_ellipse(pos + Vector2(-8.0 * k, -1.0 * k), Vector2(15.0 * k, 4.0 * k), Color("b8e3f7"))
+		"pebble":
+			o.draw_circle(pos + Vector2(-9.0 * k, -9.0 * k), 13.0 * k, ink)
+			o.draw_circle(pos + Vector2(-9.0 * k, -9.0 * k), 11.0 * k, Color("8a8a97"))
+			o.draw_circle(pos + Vector2(10.0 * k, -7.0 * k), 11.0 * k, ink)
+			o.draw_circle(pos + Vector2(10.0 * k, -7.0 * k), 9.0 * k, Color("a6a6b3"))
+		"root":
+			o.draw_polyline(PackedVector2Array([pos + Vector2(-34.0 * k, -2.0 * k), pos + Vector2(-14.0 * k, -22.0 * k), pos + Vector2(8.0 * k, -8.0 * k), pos + Vector2(34.0 * k, -20.0 * k)]), ink, 12.0 * k, true)
+			o.draw_polyline(PackedVector2Array([pos + Vector2(-34.0 * k, -2.0 * k), pos + Vector2(-14.0 * k, -22.0 * k), pos + Vector2(8.0 * k, -8.0 * k), pos + Vector2(34.0 * k, -20.0 * k)]), Color("9a6a3a"), 7.0 * k, true)
+		"log":
+			_box(o, Rect2(pos.x - 32.0 * k, pos.y - 26.0 * k, 64.0 * k, 26.0 * k), Color("8a5a2b"), 2.0 * k)
+			o.draw_circle(Vector2(pos.x + 32.0 * k, pos.y - 13.0 * k), 15.0 * k, ink)
+			o.draw_circle(Vector2(pos.x + 32.0 * k, pos.y - 13.0 * k), 13.0 * k, Color("c58a4a"))
+			o.draw_arc(Vector2(pos.x + 32.0 * k, pos.y - 13.0 * k), 7.0 * k, 0.0, TAU, 16, Color("8a5a2b"), 2.0 * k)
+		"bench":
+			_box(o, Rect2(pos.x - 36.0 * k, pos.y - 74.0 * k, 72.0 * k, 10.0 * k), Color("b5733a"), 2.0 * k)
+			_box(o, Rect2(pos.x - 36.0 * k, pos.y - 58.0 * k, 72.0 * k, 10.0 * k), Color("b5733a"), 2.0 * k)
+			_box(o, Rect2(pos.x - 38.0 * k, pos.y - 40.0 * k, 76.0 * k, 10.0 * k), Color("c98448"), 2.0 * k)
+			_box(o, Rect2(pos.x - 30.0 * k, pos.y - 30.0 * k, 7.0 * k, 30.0 * k), Color("3a3a44"), 1.5 * k)
+			_box(o, Rect2(pos.x + 23.0 * k, pos.y - 30.0 * k, 7.0 * k, 30.0 * k), Color("3a3a44"), 1.5 * k)
+		"fence":
+			_box(o, Rect2(pos.x - 36.0 * k, pos.y - 52.0 * k, 72.0 * k, 8.0 * k), Color("f2e2c0"), 2.0 * k)
+			_box(o, Rect2(pos.x - 36.0 * k, pos.y - 26.0 * k, 72.0 * k, 8.0 * k), Color("f2e2c0"), 2.0 * k)
+			for n in 4:
+				var x := pos.x - 33.0 * k + float(n) * 22.0 * k
+				o.draw_colored_polygon(PackedVector2Array([Vector2(x - 2.0 * k, pos.y - 72.0 * k), Vector2(x + 8.0 * k, pos.y - 82.0 * k), Vector2(x + 18.0 * k, pos.y - 72.0 * k), Vector2(x + 18.0 * k, pos.y), Vector2(x - 2.0 * k, pos.y)]), ink)
+				o.draw_colored_polygon(PackedVector2Array([Vector2(x, pos.y - 72.0 * k), Vector2(x + 8.0 * k, pos.y - 79.0 * k), Vector2(x + 16.0 * k, pos.y - 72.0 * k), Vector2(x + 16.0 * k, pos.y - 2.0 * k), Vector2(x, pos.y - 2.0 * k)]), Color("fff3d6"))
+		"wheelbarrow":
+			o.draw_colored_polygon(PackedVector2Array([pos + Vector2(-34.0 * k, -50.0 * k), pos + Vector2(26.0 * k, -50.0 * k), pos + Vector2(18.0 * k, -22.0 * k), pos + Vector2(-22.0 * k, -22.0 * k)]), ink)
+			o.draw_colored_polygon(PackedVector2Array([pos + Vector2(-31.0 * k, -47.0 * k), pos + Vector2(23.0 * k, -47.0 * k), pos + Vector2(16.0 * k, -25.0 * k), pos + Vector2(-20.0 * k, -25.0 * k)]), Color("4f9a6a"))
+			o.draw_circle(pos + Vector2(-4.0 * k, -64.0 * k), 17.0 * k, ink)
+			o.draw_circle(pos + Vector2(-4.0 * k, -64.0 * k), 15.0 * k, Color("8a6a44"))
+			o.draw_circle(pos + Vector2(26.0 * k, -12.0 * k), 13.0 * k, ink)
+			o.draw_circle(pos + Vector2(26.0 * k, -12.0 * k), 9.0 * k, Color("7d7d8a"))
+			o.draw_line(pos + Vector2(-34.0 * k, -48.0 * k), pos + Vector2(-48.0 * k, -26.0 * k), ink, 5.0 * k)
+		"big_pot":
+			o.draw_circle(pos + Vector2(0, -66.0 * k), 22.0 * k, ink)
+			o.draw_circle(pos + Vector2(-9.0 * k, -64.0 * k), 13.0 * k, Color("5fae56"))
+			o.draw_circle(pos + Vector2(9.0 * k, -68.0 * k), 13.0 * k, Color("78c466"))
+			o.draw_circle(pos + Vector2(0, -75.0 * k), 9.0 * k, Color("ef8fb0"))
+			o.draw_colored_polygon(PackedVector2Array([pos + Vector2(-26.0 * k, -48.0 * k), pos + Vector2(26.0 * k, -48.0 * k), pos + Vector2(20.0 * k, 0), pos + Vector2(-20.0 * k, 0)]), ink)
+			o.draw_colored_polygon(PackedVector2Array([pos + Vector2(-23.0 * k, -45.0 * k), pos + Vector2(23.0 * k, -45.0 * k), pos + Vector2(18.0 * k, -3.0 * k), pos + Vector2(-18.0 * k, -3.0 * k)]), Color("d9683a"))
+		"log_big":
+			_box(o, Rect2(pos.x - 22.0 * k, pos.y - 74.0 * k, 44.0 * k, 74.0 * k), Color("8a5a2b"), 2.0 * k)
+			_ellipse(pos + Vector2(0, -74.0 * k), Vector2(24.0 * k, 8.0 * k), ink)
+			_ellipse(pos + Vector2(0, -74.0 * k), Vector2(21.0 * k, 6.0 * k), Color("c58a4a"))
+		"low_branch":
+			_box(o, Rect2(pos.x - 46.0 * k, pos.y - 94.0 * k, 92.0 * k, 18.0 * k), Color("8a5a2b"), 2.0 * k)
+			for n in 4:
+				var lx := pos.x - 36.0 * k + float(n) * 24.0 * k
+				o.draw_circle(Vector2(lx, pos.y - 98.0 * k), 12.0 * k, ink)
+				o.draw_circle(Vector2(lx, pos.y - 98.0 * k), 10.0 * k, Color("5fae56"))
+				o.draw_circle(Vector2(lx + 6.0 * k, pos.y - 74.0 * k), 8.0 * k, ink)
+				o.draw_circle(Vector2(lx + 6.0 * k, pos.y - 74.0 * k), 6.0 * k, Color("78c466"))
+		"clothesline":
+			o.draw_polyline(PackedVector2Array([pos + Vector2(-46.0 * k, -112.0 * k), pos + Vector2(0, -102.0 * k), pos + Vector2(46.0 * k, -112.0 * k)]), ink, 3.0 * k, true)
+			var colors := [Color("e86a6a"), Color("6aa8e8"), Color("f2c14e")]
+			for n in 3:
+				var cx := pos.x - 30.0 * k + float(n) * 30.0 * k
+				_box(o, Rect2(cx - 10.0 * k, pos.y - 108.0 * k + (8.0 * k if n == 1 else 0.0), 20.0 * k, 34.0 * k), colors[n], 2.0 * k)
+		"butterflies":
+			for n in 3:
+				var bx := pos.x - 28.0 * k + float(n) * 28.0 * k
+				var by := pos.y - (92.0 + float(n % 2) * 10.0) * k + (0.0 if Motion.reduced else sin(_time * 7.0 + float(n)) * 4.0 * k)
+				o.draw_circle(Vector2(bx - 7.0 * k, by), 9.0 * k, ink)
+				o.draw_circle(Vector2(bx + 7.0 * k, by), 9.0 * k, ink)
+				o.draw_circle(Vector2(bx - 7.0 * k, by), 7.0 * k, [Color("f58fb8"), Color("f7d155"), Color("8fc5f5")][n])
+				o.draw_circle(Vector2(bx + 7.0 * k, by), 7.0 * k, [Color("f58fb8"), Color("f7d155"), Color("8fc5f5")][n])
+				o.draw_rect(Rect2(bx - 1.5 * k, by - 7.0 * k, 3.0 * k, 14.0 * k), ink)
+		"bee":
+			var bee := pos + Vector2(0, -86.0 * k + (0.0 if Motion.reduced else sin(_time * 9.0) * 4.0 * k))
+			_ellipse(bee + Vector2(-8.0 * k, -12.0 * k), Vector2(10.0 * k, 7.0 * k), Color(0.85, 0.95, 1.0, 0.85))
+			_ellipse(bee + Vector2(6.0 * k, -12.0 * k), Vector2(10.0 * k, 7.0 * k), Color(0.85, 0.95, 1.0, 0.85))
+			_ellipse(bee, Vector2(22.0 * k, 15.0 * k), ink)
+			_ellipse(bee, Vector2(20.0 * k, 13.0 * k), Color("f7d155"))
+			o.draw_rect(Rect2(bee.x - 6.0 * k, bee.y - 12.0 * k, 5.0 * k, 24.0 * k), ink)
+			o.draw_rect(Rect2(bee.x + 6.0 * k, bee.y - 11.0 * k, 5.0 * k, 22.0 * k), ink)
+			o.draw_colored_polygon(PackedVector2Array([bee + Vector2(-20.0 * k, -2.0 * k), bee + Vector2(-30.0 * k, 0), bee + Vector2(-20.0 * k, 4.0 * k)]), ink)
+		"sign":
+			o.draw_line(pos + Vector2(-22.0 * k, -128.0 * k), pos + Vector2(-22.0 * k, -100.0 * k), ink, 3.0 * k)
+			o.draw_line(pos + Vector2(22.0 * k, -128.0 * k), pos + Vector2(22.0 * k, -100.0 * k), ink, 3.0 * k)
+			_box(o, Rect2(pos.x - 34.0 * k, pos.y - 100.0 * k, 68.0 * k, 28.0 * k), Color("f2c14e"), 2.0 * k)
+			o.draw_rect(Rect2(pos.x - 2.5 * k, pos.y - 94.0 * k, 5.0 * k, 12.0 * k), ink)
+			o.draw_circle(pos + Vector2(0, -77.0 * k), 3.0 * k, ink)
+		_:
+			_box(o, Rect2(pos.x - 26.0 * k, pos.y - 30.0 * k, 52.0 * k, 30.0 * k), Color("9a9aa6"), 2.0 * k)
+
+
+func _ellipse_fx(center: Vector2, radii: Vector2, color: Color) -> void:
+	_fx.draw_set_transform(center, 0.0, radii)
+	_fx.draw_circle(Vector2.ZERO, 1.0, color)
+	_fx.draw_set_transform(Vector2.ZERO)
+
+
+func _ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+	_objects.draw_set_transform(center, 0.0, radii)
+	_objects.draw_circle(Vector2.ZERO, 1.0, color)
+	_objects.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_treats(i: int, pos: Vector2, k: float) -> void:
+	var event: Dictionary = _events[i]
+	var shape := str(event.get("shape", "arc"))
+	var got := int(_ev[i].get("got", 0))
+	var open := str(_ev[i].phase) != "done"
+	var glow := _jump_glow(i)
+	var count := _treat_count(shape)
+	if open:
+		if shape != "tunnel":
+			_ellipse_fx(pos + Vector2(0, 4.0 * k), Vector2(46.0 * k, 9.0 * k), Color(0, 0, 0, 0.25))
+		if glow > 0.0:
+			var beat := 0.65 + 0.35 * (1.0 if Motion.reduced else sin(_time * 16.0))
+			_ellipse_fx(pos + Vector2(0, 2.0 * k), Vector2(60.0 * k, 14.0 * k), Color(1.0, 0.9, 0.35, 0.5 * glow * beat))
+	var pull := 0.0
+	if magnet_on() and open:
+		pull = clampf(1.0 - (float(event.t) * _duration - _clock) / 1.6, 0.0, 1.0)
+		pull *= pull
+	var center := _tiro.position + _tiro.size * 0.5
+	var stair_h := [0.5, 0.85, 1.2, 1.5]
+	for n in count:
+		if not open and n < got:
+			continue
+		var at := pos
+		match shape:
+			"stairs":
+				at += Vector2((float(n) - 1.5) * 28.0 * k, -(TIRO_H + JUMP_H * float(stair_h[n])) * k)
+			"tunnel":
+				at += Vector2((float(n) - 1.5) * 22.0 * k, -34.0 * k)
+			_:
+				var arc := (1.0 - absf(float(n - 1))) * 18.0 * k
+				at += Vector2((n - 1) * 32.0 * k, -(JUMP_H * k + 58.0 * k) - arc)
+		if pull > 0.0:
+			at = at.lerp(center, pull)
+		_draw_biscuit(_fx, at, k)
+
+
+func _draw_biscuit(canvas: CanvasItem, at: Vector2, k: float) -> void:
+	var tex := _leash_tex("treat")
+	if tex != null:
+		_blit_at(canvas, tex, at + Vector2(0, 12.0 * k), 24.0 * k)
+	else:
+		canvas.draw_circle(at, 12.5 * k, Color("5a3a1e"))
+		canvas.draw_circle(at, 10.5 * k, Color("f2b94c"))
+		canvas.draw_circle(at + Vector2(-3, -2) * k, 1.5 * k, Color("b9792a"))
+		canvas.draw_circle(at + Vector2(3, 2) * k, 1.5 * k, Color("b9792a"))
+		canvas.draw_circle(at + Vector2(2, -4) * k, 1.5 * k, Color("b9792a"))
+
+
+## Osso dourado: raro, no alto (só o pulo duplo chega).
+func _draw_bone(i: int, pos: Vector2, k: float) -> void:
+	if str(_ev[i].phase) == "done" and int(_ev[i].get("got", 0)) > 0:
+		return
+	var at := pos + Vector2(0, -(TIRO_H + JUMP_H * 1.55) * k)
+	var tex := _leash_tex("bone_gold")
+	var twinkle := 1.0 if Motion.reduced else 0.8 + 0.2 * sin(_time * 8.0)
+	_ellipse_fx(pos + Vector2(0, 4.0 * k), Vector2(30.0 * k, 7.0 * k), Color(0, 0, 0, 0.2))
+	if tex != null:
+		_blit_at(_fx, tex, at + Vector2(0, 14.0 * k), 28.0 * k)
+	else:
+		var ink := Color("5a3a1e")
+		var gold := Color("f5c842")
+		_fx.draw_line(at + Vector2(-16.0 * k, 0), at + Vector2(16.0 * k, 0), ink, 11.0 * k)
+		_fx.draw_line(at + Vector2(-16.0 * k, 0), at + Vector2(16.0 * k, 0), gold, 7.0 * k)
+		for end: float in [-1.0, 1.0]:
+			for dy: float in [-5.0, 5.0]:
+				_fx.draw_circle(at + Vector2(end * 18.0 * k, dy * k), 7.5 * k, ink)
+				_fx.draw_circle(at + Vector2(end * 18.0 * k, dy * k), 5.5 * k, gold)
+	for n in 3:
+		var a := at + Vector2((float(n) - 1.0) * 22.0 * k, -14.0 * k - float(n % 2) * 8.0 * k)
+		_fx.draw_line(a - Vector2(4.0 * k, 0), a + Vector2(4.0 * k, 0), Color(1, 1, 0.8, twinkle), 2.0 * k)
+		_fx.draw_line(a - Vector2(0, 4.0 * k), a + Vector2(0, 4.0 * k), Color(1, 1, 0.8, twinkle), 2.0 * k)
+
+
+## Poder: bolha flutuando na altura do pulo (ímã roxo, bandana vermelha, turbo laranja).
+func _draw_power(i: int, event: Dictionary, pos: Vector2, k: float) -> void:
+	if i in _powers:
+		return
+	var id := str(event.id)
+	var tint := {"magnet": Color("a566d9"), "bandana": Color("e0534a"), "turbo": Color("f59a2c")}.get(id, Color("ffffff")) as Color
+	var bob := 0.0 if Motion.reduced else sin(_time * 5.0 + float(i)) * 3.0 * k
+	var at := pos + Vector2(0, -(TIRO_H + JUMP_H * 0.55) * k + bob)
+	var tex := _leash_tex("power_" + id)
+	_ellipse_fx(pos + Vector2(0, 4.0 * k), Vector2(24.0 * k, 6.0 * k), Color(0, 0, 0, 0.2))
+	_fx.draw_circle(at, 26.0 * k, Color(tint.r, tint.g, tint.b, 0.22))
+	if tex != null:
+		_blit_at(_fx, tex, at + Vector2(0, 16.0 * k), 32.0 * k)
+		return
+	_fx.draw_circle(at, 21.0 * k, Color("5a3a1e"))
+	_fx.draw_circle(at, 19.0 * k, Color(1, 1, 1, 0.82))
+	_fx.draw_arc(at, 19.0 * k, 0.0, TAU, 28, tint, 3.0 * k, true)
+	match id:
+		"magnet":
+			_fx.draw_arc(at + Vector2(0, 2.0 * k), 9.0 * k, PI, TAU, 14, Color("5a3a1e"), 6.0 * k, true)
+			_fx.draw_arc(at + Vector2(0, 2.0 * k), 9.0 * k, PI, TAU, 14, tint, 3.5 * k, true)
+			_fx.draw_rect(Rect2(at.x - 12.0 * k, at.y + 2.0 * k, 6.0 * k, 9.0 * k), Color("d6453d"))
+			_fx.draw_rect(Rect2(at.x + 6.0 * k, at.y + 2.0 * k, 6.0 * k, 9.0 * k), Color("d6453d"))
+		"bandana":
+			var tri := PackedVector2Array([at + Vector2(-12.0 * k, -8.0 * k), at + Vector2(12.0 * k, -8.0 * k), at + Vector2(0, 11.0 * k)])
+			_fx.draw_colored_polygon(tri, tint)
+			_fx.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color("7a2a24"), 2.0 * k, true)
+		_:
+			_draw_biscuit(_fx, at + Vector2(0, 1.0 * k), k * 0.9)
+			var bolt := PackedVector2Array([at + Vector2(2.0 * k, -12.0 * k), at + Vector2(-6.0 * k, 2.0 * k), at + Vector2(0, 2.0 * k), at + Vector2(-3.0 * k, 12.0 * k), at + Vector2(7.0 * k, -4.0 * k), at + Vector2(1.0 * k, -4.0 * k)])
+			_fx.draw_colored_polygon(bolt, Color("ffe14d"))
+			_fx.draw_polyline(PackedVector2Array([bolt[0], bolt[1], bolt[2], bolt[3], bolt[4], bolt[5], bolt[0]]), Color("8a5a00"), 1.5 * k, true)
+
+
+func _draw_scent(i: int, pos: Vector2, k: float) -> void:
+	if str(_ev[i].phase) == "done" and i in _dug:
+		return
 	var tex := _leash_tex("scent_glow")
 	if tex == null:
 		return
-	var pulse := 1.0 if Motion.reduced else 0.85 + 0.15 * sin(_time * 4.0 + index)
-	var side := h * 2.2 * pulse
-	node.draw_texture_rect(tex, Rect2(Vector2(w * 0.5 - side * 0.5, h * 0.55 - side * 0.5), Vector2(side, side * tex.get_height() / tex.get_width())), false)
+	var pulse := 1.0 if Motion.reduced else 0.85 + 0.15 * sin(_time * 4.0 + i)
+	var side := 26.0 * k * 2.2 * pulse
+	_objects.draw_texture_rect(tex, Rect2(Vector2(pos.x - side * 0.5, pos.y - 26.0 * k * 0.45 - side * 0.5), Vector2(side, side * tex.get_height() / tex.get_width())), false)
 
 
 func _draw_friend() -> void:
 	var id := str(_friend.get_meta("id", ""))
 	if id == "":
 		return
-	var near := absf(_friend.position.x + _friend.size.x * 0.5 - _tiro.position.x - _tiro.size.x * 0.5) < 100.0 * _k()
+	var near := absf(_friend.position.x + _friend.size.x * 0.5 - _tiro.position.x - _tiro.size.x * 0.5) < 110.0 * _k()
 	var pose := "sniff" if near else "walk_%d" % (int(_time * 4.0) % 2)
 	_blit(_friend, _leash_tex("friend_%s_%s" % [id, pose]), true)
 
@@ -1307,18 +2172,59 @@ func _draw_scare() -> void:
 func _draw_warn() -> void:
 	var w := _warn.size.x
 	var h := _warn.size.y
+	var pulse := 1.0 if Motion.reduced else 1.0 + 0.1 * sin(_time * 14.0)
+	_warn.draw_set_transform(Vector2(w, h) * 0.5 * (1.0 - pulse), 0.0, Vector2(pulse, pulse))
 	_warn.draw_texture_rect(_leash_tex("warn_bubble"), Rect2(Vector2.ZERO, Vector2(w, h)), false)
 	var font := HomeUi.theme(26).default_font
 	_warn.draw_string(font, Vector2(0, h * 0.64), "!", HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.6), Palette.ALERT_INK)
+	_warn.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_ring() -> void:
 	var center := _ring.size * 0.5
 	var radius := _ring.size.x * 0.5 - 6.0
 	_ring.draw_arc(center, radius, 0.0, TAU, 40, Color(1, 1, 1, 0.55), 7.0, true)
-	var fraction := clampf(_calm_t / float(_rules.calm_seconds), 0.0, 1.0)
+	var fraction := _hold_fraction()
 	if fraction > 0.0:
 		_ring.draw_arc(center, radius, -PI * 0.5, -PI * 0.5 + TAU * fraction, 40, Palette.GO, 7.0, true)
+
+
+## Estalos: brilhos dourados, corações, gotas, poeira e biscoitinhos subindo para o placar.
+func _draw_fx() -> void:
+	var k := _k()
+	for i in _events.size():
+		var kind := str(_events[i].kind)
+		if kind in ["treat", "bone", "power"]:
+			var pos := _object_pos(i)
+			if pos.x > -80.0 * k and pos.x < _stage.size.x + 80.0 * k:
+				match kind:
+					"treat": _draw_treats(i, pos, k)
+					"bone": _draw_bone(i, pos, k)
+					_: _draw_power(i, _events[i], pos, k)
+	if magnet_on():
+		var c := _tiro.position + _tiro.size * 0.5
+		var fade := clampf((_magnet_until - _clock) / 1.0, 0.0, 1.0)
+		for r: float in [0.55, 0.85]:
+			_fx.draw_arc(c, _tiro.size.y * r, 0.0, TAU, 32, Color(0.65, 0.4, 0.85, 0.5 * fade), 3.0 * k, true)
+	for particle in _fx_list:
+		var life := float(particle.life) / float(particle.max)
+		var alpha := clampf(1.0 - life, 0.0, 1.0)
+		var at: Vector2 = particle.p
+		var r := float(particle.r)
+		match str(particle.kind):
+			"spark":
+				_fx.draw_circle(at, r * (1.4 - life * 0.6), Color(1.0, 0.86, 0.3, alpha))
+			"biscuit":
+				_fx.draw_circle(at, r * 1.8, Color(0.96, 0.8, 0.4, alpha))
+			"heart":
+				_fx.draw_circle(at, r * 1.4, Color(0.95, 0.45, 0.55, alpha))
+			"drop":
+				_fx.draw_circle(at, r, Color(0.45, 0.72, 0.92, alpha))
+			"star":
+				var star := PackedVector2Array([at + Vector2(0, -r * 1.8), at + Vector2(r * 0.5, -r * 0.5), at + Vector2(r * 1.8, 0), at + Vector2(r * 0.5, r * 0.5), at + Vector2(0, r * 1.8), at + Vector2(-r * 0.5, r * 0.5), at + Vector2(-r * 1.8, 0), at + Vector2(-r * 0.5, -r * 0.5)])
+				_fx.draw_colored_polygon(star, Color(1.0, 0.88, 0.3, alpha))
+			_:
+				_fx.draw_circle(at, r, Color(0.72, 0.6, 0.45, alpha * 0.8))
 
 
 func _draw_track() -> void:
@@ -1328,14 +2234,19 @@ func _draw_track() -> void:
 	_track.draw_rect(Rect2(0, y - 5.0, w, 10.0), Palette.WOOD_INK, true)
 	_track.draw_rect(Rect2(2, y - 3.0, w - 4.0, 6.0), Palette.WOOD_CREAM, true)
 	_track.draw_rect(Rect2(2, y - 3.0, (w - 4.0) * progress, 6.0), Palette.HONEY, true)
+	for span: Variant in plan.get("segments", []):
+		var x0 := clampf(float((span as Array)[0]) * w, 4.0, w - 4.0)
+		var x1 := clampf(float((span as Array)[1]) * w, 4.0, w - 4.0)
+		var passed := progress >= float((span as Array)[1])
+		_track.draw_rect(Rect2(x0, y - 9.0, x1 - x0, 3.0), Palette.GO if passed else Color(0.45, 0.28, 0.12, 0.7), true)
 	for i in _events.size():
 		var event: Dictionary = _events[i]
 		var x := clampf(float(event.t) * w, 6.0, w - 6.0)
-		var done := _resolved.has(i)
+		var done := str(_ev[i].phase) == "done"
 		match str(event.kind):
-			"scent": _track.draw_circle(Vector2(x, y), 5.0, Palette.HONEY_INK if not done else Palette.GO)
-			"scare", "story": _track.draw_circle(Vector2(x, y), 6.0, Palette.ALERT if not done else Palette.GO)
-			"friend": _track.draw_circle(Vector2(x, y), 6.0, Palette.SKY if not done else Palette.GO)
+			"scent": _track.draw_circle(Vector2(x, y), 4.0, Palette.HONEY_INK if not done else Palette.GO)
+			"scare", "story": _track.draw_circle(Vector2(x, y), 5.0, Palette.ALERT if not done else Palette.GO)
+			"friend": _track.draw_circle(Vector2(x, y), 5.0, Palette.SKY if not done else Palette.GO)
 	var thumb := Vector2(clampf(progress * w, 12.0, w - 12.0), y)
 	var paw := _leash_tex("paw_gold")
 	if paw != null:
@@ -1350,39 +2261,69 @@ func _draw_track() -> void:
 		_track.draw_rect(Rect2(w - 3.0, 2.0, 3.0, h - 4.0), Palette.ALERT, true)
 
 
-func _draw_meter() -> void:
-	var w := _meter.size.x
-	var h := _meter.size.y
-	var green: Array = _rules.rhythm.green
-	var a := float(green[0]) * w
-	var b := float(green[1]) * w
-	var bar := _leash_tex("rhythm_bar")
-	_meter.draw_rect(Rect2(0, 0, a, h), Color("e5736a"), true)
-	_meter.draw_rect(Rect2(a, 0, b - a, h), Color("5fc46e"), true)
-	_meter.draw_rect(Rect2(b, 0, w - b, h), Color("e5736a"), true)
-	if bar == null:
-		_meter.draw_rect(Rect2(-3, -3, w + 6.0, h + 6.0), Palette.WOOD_INK, false, 3.0)
-		return
-	# Moldura de madeira em nove fatias: a borda de 40 px da arte vira `edge` px, a calha creme fica sobre as três faixas.
-	var edge := 0.381 * h
-	var sc := (h + 2.0 * edge) / bar.get_height()
-	var box := StyleBoxTexture.new()
-	box.texture = bar
-	box.texture_margin_left = 40.0
-	box.texture_margin_right = 40.0
-	box.texture_margin_top = 40.0
-	box.texture_margin_bottom = 40.0
-	box.draw_center = false
-	_meter.draw_set_transform(Vector2(-edge, -edge), 0.0, Vector2(sc, sc))
-	_meter.draw_style_box(box, Rect2(0, 0, (w + 2.0 * edge) / sc, (h + 2.0 * edge) / sc))
-	_meter.draw_set_transform(Vector2.ZERO)
+## Placar: pontos à esquerda, combo no meio e as três patinhas (acendem ao vivo) com a meta de cada uma embaixo.
+func _draw_score() -> void:
+	var w := _score.size.x
+	var font := HomeUi.theme(24).default_font
+	var small := HomeUi.theme(13).default_font
+	var pulse := clampf(1.0 - (_time - _scored_pulse) / 0.35, 0.0, 1.0) if not Motion.reduced else 0.0
+	var big := int(26.0 + 8.0 * pulse)
+	var text := str(int(_live.score))
+	_score.draw_string_outline(font, Vector2(2, 28), text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Palette.WOOD_INK)
+	_score.draw_string(font, Vector2(2, 28), text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Palette.WOOD_CREAM)
+	_score.draw_string_outline(small, Vector2(2, 47), "pontos", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Palette.WOOD_INK)
+	_score.draw_string(small, Vector2(2, 47), "pontos", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Palette.WOOD_CREAM)
+	# Combo: só aparece de ×2 em diante.
+	if _mult > 1:
+		var bump := clampf(1.0 - (_time - _combo_pulse) / 0.4, 0.0, 1.0) if not Motion.reduced else 0.0
+		var combo := "×%d" % _mult
+		var size_px := int(26.0 + 10.0 * bump)
+		var x := w * 0.46
+		_score.draw_string_outline(font, Vector2(x, 30), combo, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Palette.WOOD_INK)
+		_score.draw_string(font, Vector2(x, 30), combo, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Palette.HONEY)
+	var thresholds: Array = _game.get("paws", [0.4, 0.68])
+	if not bool(plan.get("tutorial", false)):
+		LevelUi._draw_medal(_score, level(), 28.0, Vector2(70.0, 40.0))
+	_draw_status_chips(font, 104.0)
+	var gold := _leash_tex("paw_gold")
+	var empty := _leash_tex("paw_empty")
+	for n in 3:
+		var cx := w - 18.0 - float(2 - n) * 54.0
+		var lit := n < _lit
+		var grow := 1.0 + 0.5 * clampf(1.0 - (_time - _paw_pulse[n]) / 0.5, 0.0, 1.0) if not Motion.reduced else 1.0
+		var side := 30.0 * grow
+		var tex := gold if lit else empty
+		if tex != null:
+			var hop := 0.0 if Motion.reduced else 7.0 * sin(clampf((_time - _paw_pulse[n]) / 0.5, 0.0, 1.0) * PI)
+			_score.draw_texture_rect(tex, Rect2(Vector2(cx - side * 0.5, 17.0 - side * 0.5 - hop), Vector2(side, side)), false)
+		else:
+			_score.draw_circle(Vector2(cx, 17.0), side * 0.5, Palette.HONEY if lit else Palette.WOOD_CREAM)
+	# Barrinha fina de pontos embaixo das patinhas, com marcas nos limites.
+	var bar_x0 := w - 18.0 - 2.0 * 54.0 - 27.0
+	var bar_w := 2.0 * 54.0 + 54.0
+	var fraction := clampf(float(_live.score) / maxf(float(_max_total), 1.0), 0.0, 1.0)
+	_score.draw_rect(Rect2(bar_x0 - 1.0, 36.0, bar_w + 2.0, 9.0), Palette.WOOD_INK)
+	_score.draw_rect(Rect2(bar_x0, 37.0, bar_w, 7.0), Color(1, 1, 1, 0.45))
+	_score.draw_rect(Rect2(bar_x0, 37.0, bar_w * fraction, 7.0), Palette.HONEY)
+	for threshold: Variant in thresholds:
+		var mark_x := bar_x0 + bar_w * float(threshold)
+		_score.draw_rect(Rect2(mark_x - 1.5, 34.0, 3.0, 13.0), Palette.WOOD_INK)
+		_score.draw_rect(Rect2(mark_x - 0.5, 35.0, 1.0, 11.0), Palette.WOOD_CREAM)
 
 
-func _draw_marker() -> void:
-	var w := _marker.size.x
-	var h := _marker.size.y
-	var bone := _leash_tex("rhythm_marker")
-	if bone == null:
-		_marker.draw_rect(Rect2(w * 0.5 - 2.0, 4.0, 4.0, h - 6.0), Palette.WOOD_INK, true)
-		return
-	_marker.draw_texture_rect(bone, Rect2(0, 0, w, h), false)
+## Ímã, bandana e modo empolgado ativos: três bolinhas ao lado dos pontos, com o tempo que falta em arco.
+func _draw_status_chips(font: Font, x0: float) -> void:
+	var powers: Dictionary = _game.get("powers", {})
+	var chips: Array[Dictionary] = []
+	if magnet_on():
+		chips.append({"color": Color("a566d9"), "frac": clampf((_magnet_until - _clock) / float(powers.get("magnet_seconds", 6.0)), 0.0, 1.0), "mark": "U"})
+	if _shield > 0:
+		chips.append({"color": Color("e0534a"), "frac": 1.0, "mark": "B"})
+	if _excited():
+		chips.append({"color": Color("f59a2c"), "frac": clampf((float(_live.get("excited_until", 0.0)) - _clock) / float(powers.get("excited_seconds", 4.0)), 0.0, 1.0), "mark": "x2"})
+	for n in chips.size():
+		var c := Vector2(x0 + float(n) * 26.0, 16.0)
+		_score.draw_circle(c, 11.0, Palette.WOOD_INK)
+		_score.draw_circle(c, 9.0, chips[n].color)
+		_score.draw_arc(c, 12.0, -PI * 0.5, -PI * 0.5 + TAU * float(chips[n].frac), 20, Palette.WOOD_CREAM, 2.5, true)
+		_score.draw_string(font, c + Vector2(-8.0, 5.0), str(chips[n].mark), HORIZONTAL_ALIGNMENT_CENTER, 16.0, 11, Palette.WOOD_CREAM)

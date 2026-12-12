@@ -20,6 +20,7 @@
   "suite": [
     "courage_test",
     "leash_test",
+    "leash_game_test",
     "leash_ui_test",
     "praca_story_test",
     "praca_fase2_test",
@@ -467,6 +468,7 @@
         "game/data/leash.json",
         "game/scenes/ui/walk_result/*",
         "game/tests/leash_test.gd",
+        "game/tests/leash_game_test.gd",
         "game/tests/leash_ui_test.gd",
         "game/scripts/ui/leash_walk.gd",
         "game/scripts/ui/walks_ui.gd",
@@ -479,6 +481,7 @@
       "tests": [
         "walks_test",
         "leash_test",
+        "leash_game_test",
         "leash_ui_test",
         "park_test",
         "walk_return_test",
@@ -581,6 +584,7 @@
         "game/scripts/state/park_state.gd",
         "game/scripts/state/leash_rules.gd",
         "game/tests/leash_test.gd",
+        "game/tests/leash_game_test.gd",
         "game/scripts/ui/courage_ui.gd",
         "game/scripts/ui/leash_walk.gd",
         "game/tests/leash_ui_test.gd",
@@ -599,6 +603,7 @@
       "tests": [
         "courage_test",
         "leash_test",
+        "leash_game_test",
         "leash_ui_test",
         "praca_story_test",
         "praca_fase2_test",

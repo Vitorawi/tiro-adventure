@@ -44,6 +44,7 @@ func _fresh() -> void:
 	state.set("test_time", T0)
 	state.set("unlimited_storage", false)
 	state.call("reset")
+	state.call("dev_skip_leash_hints")
 	state.set("test_time", T0)
 	state.get("progress").seen["intro"] = true
 	state.get("growth").phase = "teething"
@@ -122,61 +123,68 @@ func open_manual(route: String) -> Control:
 	return game()
 
 
-## Bot de toque: segura nos sustos e solta nos cheiros; no resto mantém o ritmo no verde. Roda até a rodada terminar.
+## Bot de toque: pula no instante ideal de cada obstáculo e petisco, segura nos sustos e toca rápido nos cheiros. `perfect`
+## falso = não aperta nada. Roda até a rodada terminar.
 func play_round(walk: Control, perfect: bool = true) -> void:
 	var guard := 0
 	var holding := false
-	var last_point := stage_point()
-	while is_instance_valid(walk) and not bool(walk.get("finished")) and guard < 6000:
+	var tapped := {}
+	var point := stage_point()
+	var lead := float(db.get("leash").game.lead)
+	var warn := float(db.get("leash").warn_seconds)
+	var hold_for := float(db.get("leash").hold_seconds)
+	while is_instance_valid(walk) and not bool(walk.get("finished")) and guard < 9000:
 		guard += 1
-		var want := false
-		var st := str(walk.get("state"))
-		var rhythm := float(walk.get("rhythm"))
-		var events_list: Array = walk.get("_events")
-		var next := int(walk.get("_next"))
-		var duration := float(walk.get("_duration"))
-		var progress := float(walk.get("progress"))
+		var want_hold := false
+		var want_tap := false
 		if perfect:
-			want = rhythm > 0.58
-			if next < events_list.size():
-				var event: Dictionary = events_list[next]
-				var ahead := (float(event.t) - progress) * duration
-				if str(event.kind) in ["scare", "story"] and ahead < float(db.get("leash").warn_seconds) + 0.2:
-					want = true
-				elif str(event.kind) == "scent" and ahead < 1.1:
-					want = false
-		if st == "sulk":
-			want = false
-		if st == "frozen":
-			var rect := walk.call("tiro_rect") as Rect2
-			if not holding or not rect.has_point(last_point):
-				if holding:
-					release(last_point)
-					holding = false
-				last_point = rect.get_center()
-				press(last_point)
-				holding = true
-		elif st == "tutorial":
-			want = str(walk.get("_tut_wait")) == "scare"
-			if want != holding:
-				if want:
-					last_point = stage_point()
-					press(last_point)
-				else:
-					release(last_point)
-				holding = want
-		else:
-			if want != holding:
-				if want:
-					last_point = stage_point()
-					press(last_point)
-				else:
-					release(last_point)
-				holding = want
+			var clock := float(walk.get("_clock"))
+			var duration := float(walk.get("_duration"))
+			var st := str(walk.get("state"))
+			var events_list: Array = walk.get("_events")
+			var phases: Dictionary = walk.get("_ev")
+			match st:
+				"walk":
+					for i in range(int(walk.get("_first")), events_list.size()):
+						var event: Dictionary = events_list[i]
+						var t := float(event.t) * duration
+						var phase := str((phases[i] as Dictionary).phase)
+						if str(event.kind) in ["obstacle", "treat", "bone", "power"]:
+							var acts: Array = load("res://tests/helpers/leash_bot.gd").call("actions", event, duration)
+							for n in acts.size():
+								var key := "%d:%d" % [i, n]
+								if not tapped.has(key) and clock >= float(acts[n].t) - 0.01 and clock <= float(acts[n].t) + 0.1:
+									tapped[key] = true
+									if str(acts[n].act) == "swipe":
+										walk.call("swipe_down")
+									else:
+										want_tap = true
+						elif str(event.kind) in ["scare", "story"] and phase != "done" and clock >= t - warn + 0.05 and clock <= t + hold_for + 0.1:
+							want_hold = true
+				"dig":
+					want_tap = true
+				"standoff":
+					want_hold = true
+				"tutorial":
+					var wait := str(walk.get("_tut_wait"))
+					want_tap = wait in ["jump", "treat"]
+					want_hold = wait == "scare"
+		if want_tap:
+			if holding:
+				release(point)
+				holding = false
+			press(point)
+			release(point)
+		elif want_hold != holding:
+			if want_hold:
+				press(point)
+			else:
+				release(point)
+			holding = want_hold
 		step(walk)
 	if holding:
-		release(last_point)
-	check(guard < 6000, "a rodada termina (passos %d) estado=%s progresso=%.2f ritmo=%.2f prox=%s esp=%s" % [guard, str(walk.get("state")) if is_instance_valid(walk) else "-", float(walk.get("progress")) if is_instance_valid(walk) else 0.0, float(walk.get("rhythm")) if is_instance_valid(walk) else 0.0, str(walk.get("_next")) if is_instance_valid(walk) else "-", str(walk.get("_tut_wait")) if is_instance_valid(walk) else "-"])
+		release(point)
+	check(guard < 9000, "a rodada termina (passos %d) estado=%s progresso=%.2f relógio=%.2f espera=%s" % [guard, str(walk.get("state")) if is_instance_valid(walk) else "-", float(walk.get("progress")) if is_instance_valid(walk) else 0.0, float(walk.get("_clock")) if is_instance_valid(walk) else 0.0, str(walk.get("_tut_wait")) if is_instance_valid(walk) else "-"])
 
 
 func wait_for(node_name: String, max_frames: int = 160) -> Node:
@@ -212,9 +220,9 @@ func _run() -> void:
 	check((db.call("leash_problems") as Array).is_empty(), "leash.json coerente: %s" % [db.call("leash_problems")])
 	await _panel()
 	await _open_by_button()
-	await _touch_rhythm()
+	await _touch_jump()
 	await _full_round()
-	await _scare_and_calm()
+	await _scare_hold()
 	await _cancel_by_tab()
 	await _finish_early()
 	await _only_first_skips()
@@ -317,7 +325,7 @@ func _open_by_button() -> void:
 	check((main.get("_row2_blockers") as Dictionary).has("leash_walk"), "linha 2 do HUD bloqueada")
 	check(not (state.get("park").leash_open as Dictionary).is_empty(), "a rodada fica aberta no estado")
 	check(float(state.get("dog").call("get_need", "energy", state.call("now"))) < energy_before, "gasta energia ao começar")
-	for node_name: String in ["LeashStage", "LeashTiro", "LeashLais", "LeashLine", "RhythmMeter", "RhythmMarker", "LeashProgress", "LeashHint"]:
+	for node_name: String in ["LeashStage", "LeashObjects", "LeashTiro", "LeashLais", "LeashLine", "LeashScore", "LeashProgress", "LeashHint"]:
 		check(walk.find_child(node_name, true, false) != null, "nó " + node_name)
 	check(walk.find_child("LeashExit", true, false) == null, "não há botão Sair: só Terminar (ou Pular no primeiro passeio)")
 	walk.call("cancel")
@@ -326,42 +334,35 @@ func _open_by_button() -> void:
 	check(not main.call("hud_hidden"), "HUD volta ao sair")
 
 
-# --- 3. Segurar e soltar mexe no ritmo ---------------------------------------------------------------
+# --- 3. Tocar pula; o pontos e o relógio andam ------------------------------------------------------
 
-func _touch_rhythm() -> void:
+func _touch_jump() -> void:
 	_fresh()
 	var walk := await open_manual("park_loop")
 	if walk == null:
 		return
 	steps(walk, DT)
-	var start := float(walk.get("rhythm"))
-	var marker := walk.find_child("RhythmMarker", true, false) as Control
-	var start_x := marker.position.x
+	check(float(walk.get("_jump_t")) < 0.0, "parado no chão")
 	press(stage_point())
-	check(bool(walk.get("holding")), "dedo encostado = segurando")
-	steps(walk, 0.5)
-	var low := float(walk.get("rhythm"))
-	check(low < start, "segurar baixa o ritmo (%.2f -> %.2f)" % [start, low])
-	check(marker.position.x < start_x, "o marcador desce junto")
+	check(float(walk.get("_jump_t")) >= 0.0, "tocar faz o Tiro pular na hora")
+	steps(walk, 0.2)
+	check((walk.get("_tiro") as Control).position.y < (walk.get("_stage") as Control).size.y * 0.8 - 20.0, "no ar o Tiro sobe")
+	var taps_before := (walk.get("_taps") as Array).size()
+	press(Vector2(200, 320))
+	check((walk.get("_taps") as Array).size() == taps_before, "no ar o segundo toque não pula de novo")
+	release(Vector2(200, 320))
 	release(stage_point())
-	check(not bool(walk.get("holding")), "soltou")
-	steps(walk, 0.8)
-	check(float(walk.get("rhythm")) > low, "soltar sobe o ritmo")
+	steps(walk, 0.6)
+	check(float(walk.get("_jump_t")) < 0.0, "o pulo termina em meio segundo")
 	var before := float(walk.get("progress"))
 	steps(walk, 1.0)
-	check(float(walk.get("progress")) > before, "o caminho anda")
-	# Guia curta anda mais devagar que a solta.
-	var slow_from := float(walk.get("progress"))
-	press(stage_point())
-	steps(walk, 1.0)
-	var held_gain := float(walk.get("progress")) - slow_from
-	release(stage_point())
-	check(held_gain > 0.0 and held_gain < 1.0 / float(walk.get("_duration")), "segurando anda a 0,6 da velocidade (%.4f)" % held_gain)
-	# Tocar no Terminar não conta como segurar a guia (e a confirmação que abre pausa o jogo).
+	check(float(walk.get("progress")) > before, "o caminho anda sozinho")
+	# O Terminar não conta como toque de pulo.
+	var jumps := (walk.get("_taps") as Array).size()
 	var finish_button := walk.find_child("LeashFinish", true, false) as Control
 	var center := finish_button.get_global_rect().get_center()
 	press(center)
-	check(not bool(walk.get("holding")), "o toque no Terminar não segura a guia")
+	check((walk.get("_taps") as Array).size() == jumps, "o toque no Terminar não pula")
 	release(center)
 	await frames(2)
 	walk.call("cancel")
@@ -415,9 +416,9 @@ func _full_round() -> void:
 	await frames(8)
 
 
-# --- 5. Susto: foge, trava e só o dedo em cima dele acalma --------------------------------------------
+# --- 5. Susto: só segurando o dedo ------------------------------------------------------------------
 
-func _scare_and_calm() -> void:
+func _scare_hold() -> void:
 	_fresh()
 	var walk := await open_manual("park_loop")
 	if walk == null:
@@ -429,40 +430,28 @@ func _scare_and_calm() -> void:
 		if str(event.kind) == "scare":
 			scare = int(event.i)
 	check(scare >= 0, "o plano tem um susto")
+	var phases: Dictionary = walk.get("_ev")
 	var guard := 0
-	while str(walk.get("state")) != "frozen" and guard < 4000 and is_instance_valid(walk):
+	while str((phases[scare] as Dictionary).phase) != "warn" and guard < 4000 and is_instance_valid(walk):
 		guard += 1
 		step(walk)
-	check(str(walk.get("state")) == "frozen", "sem segurar, o Tiro foge e trava")
-	check(walk.find_child("CalmRing", true, false).is_visible_in_tree() and walk.find_child("ScareSprite", true, false).visible, "anel de acalmar e o susto à vista")
-	steps(walk, 1.0)
-	var stopped := float(walk.get("progress"))
-	steps(walk, 2.0)
-	check(is_equal_approx(float(walk.get("progress")), stopped), "o caminho para enquanto ele está travado")
-	# Dedo fora do Tiro não acalma.
-	var rect := walk.call("tiro_rect") as Rect2
-	var far := Vector2(20, 760)
-	press(far)
-	steps(walk, 2.0)
-	check(str(walk.get("state")) == "frozen" and float(walk.get("_calm_t")) == 0.0, "toque fora do Tiro não acalma")
-	release(far)
-	# Dedo em cima dele, mas solto antes do tempo: zera.
-	rect = walk.call("tiro_rect") as Rect2
-	press(rect.get_center())
-	steps(walk, 0.5)
-	check(float(walk.get("_calm_t")) > 0.3, "segurando em cima dele o anel enche")
-	release(rect.get_center())
-	steps(walk, 0.1)
-	check(float(walk.get("_calm_t")) == 0.0, "soltar antes do tempo zera o anel")
-	# Segura até acalmar.
-	rect = walk.call("tiro_rect") as Rect2
-	press(rect.get_center())
-	steps(walk, float(db.get("leash").calm_seconds) + 0.3)
-	release(rect.get_center())
-	check(str(walk.get("state")) == "walk" and (walk.get("_calmed") as Array).has(scare), "acalmou e o passeio segue")
+	check(str((phases[scare] as Dictionary).phase) == "warn", "o susto avisa antes de chegar")
+	check(walk.find_child("ScareWarn", true, false).is_visible_in_tree() and walk.find_child("ScareSprite", true, false).visible, "balão do aviso e o susto à vista")
+	var hold_hint := walk.find_child("LeashHint", true, false) as Label
+	check("Segure" in hold_hint.text, "dica: '%s'" % hold_hint.text)
+	var jumps := (walk.get("_taps") as Array).size()
+	press(stage_point())
+	check((walk.get("_taps") as Array).size() == jumps and bool(walk.get("holding")), "durante o aviso, apertar segura (não pula)")
+	var duration := float(walk.get("_duration"))
+	var arrive := float((events_list[scare] as Dictionary).t) * duration
+	while float(walk.get("_clock")) < arrive + float(db.get("leash").hold_seconds) + 0.1 and guard < 8000:
+		guard += 1
+		step(walk)
+	check((walk.get("_held") as Array).has(scare), "segurou até passar: Bom garoto")
+	release(stage_point())
 	await play_round(walk, true)
 	var outcome: Dictionary = walk.get("outcome")
-	check(not outcome.has("error") and int(outcome.get("paws", 0)) >= 1, "termina depois de acalmar: %s" % [outcome])
+	check(not outcome.has("error") and int(outcome.get("paws", 0)) >= 1, "termina depois de segurar: %s" % [outcome])
 	quiet_modals()
 	await frames(6)
 
@@ -507,44 +496,46 @@ func _tutorial() -> void:
 		return
 	quiet_modals()
 	var panel := walk.find_child("LeashTutorial", true, false) as Control
-	check(panel != null and panel.visible, "o tutorial abre explicando o passo 1")
-	check(str(walk.get("state")) == "tutorial", "o jogo está pausado no passo 1")
-	steps(walk, 2.0)
-	check(float(walk.get("progress")) == 0.0, "pausado: nada anda até segurar")
-	press(stage_point())
-	check(int(state.get("park").leash_tutorial) == 1, "segurou: passo 1 salvo")
-	check(panel.visible and "Solte" in (walk.find_child("TutorialText", true, false) as Label).text, "agora pede para soltar")
-	steps(walk, 1.0)
-	check(float(walk.get("progress")) == 0.0, "ainda pausado até soltar")
-	release(stage_point())
-	check(int(state.get("park").leash_tutorial) == 2 and str(walk.get("state")) == "walk", "soltou: passo 2 salvo e o jogo anda")
-	# Dali em diante: cheiro e susto pausam e só seguem com a ação certa.
-	var saw_scent := false
-	var saw_scare := false
+	var texts: Dictionary = db.get("leash").texts.tutorial
+	var seen: Array[String] = []
 	var guard := 0
 	var holding := false
-	while is_instance_valid(walk) and str(walk.get("state")) != "ending" and guard < 6000:
+	# Cada passo pausa o jogo e só segue com a ação certa.
+	while is_instance_valid(walk) and str(walk.get("state")) != "ending" and guard < 9000:
 		guard += 1
-		if str(walk.get("state")) == "tutorial":
-			var wait := str(walk.get("_tut_wait"))
-			if wait == "scent":
-				saw_scent = true
-				if holding:
-					release(stage_point())
-					holding = false
-			elif wait == "scare":
-				saw_scare = true
-				var frozen_progress := float(walk.get("progress"))
-				steps(walk, 0.5)
-				check(float(walk.get("progress")) == frozen_progress, "susto no tutorial: pausado até segurar")
+		var wait := str(walk.get("_tut_wait"))
+		if str(walk.get("state")) == "tutorial" and wait in ["jump", "treat", "scare"]:
+			if wait not in seen:
+				seen.append(wait)
+				check(panel.visible and (walk.find_child("TutorialText", true, false) as Label).text == str(texts[wait]), "passo %s explica: '%s'" % [wait, (walk.find_child("TutorialText", true, false) as Label).text])
+				var frozen := float(walk.get("_clock"))
+				steps(walk, 1.0)
+				check(float(walk.get("_clock")) == frozen, "passo %s: pausado até a ação" % wait)
+			if wait == "scare":
 				if not holding:
 					press(stage_point())
 					holding = true
+			else:
+				press(stage_point())
+				release(stage_point())
+		elif str(walk.get("state")) == "dig":
+			if "scent" not in seen:
+				seen.append("scent")
+				check(panel.visible and (walk.find_child("TutorialText", true, false) as Label).text == str(texts.scent), "passo cheiro explica")
+				steps(walk, 3.0)
+				check(str(walk.get("state")) == "dig", "no tutorial o cheiro não desiste sozinho")
+			press(stage_point())
+			release(stage_point())
+		elif str(walk.get("state")) == "standoff" or (holding and str(walk.get("state")) == "walk"):
+			if not holding:
+				press(stage_point())
+				holding = true
 		step(walk)
 	if holding:
 		release(stage_point())
-	check(saw_scent or saw_scare, "o tutorial explicou cheiro ou susto")
+	check(seen == ["jump", "treat", "scent", "scare"], "os quatro passos aparecem em ordem: %s" % [seen])
 	check(str(walk.get("state")) == "ending", "chegou ao fim do caminho")
+	check(int(state.get("park").leash_tutorial) >= 4, "passos salvos (%d)" % int(state.get("park").leash_tutorial))
 	check(str(walk.get("_tut_wait")) == "end" and (walk.find_child("LeashTutorialNext", true, false) as Control).visible, "o fim espera o toque em 'Vamos!'")
 	steps(walk, 3.0)
 	check(not bool(walk.get("finished")), "o fim não passa sozinho")

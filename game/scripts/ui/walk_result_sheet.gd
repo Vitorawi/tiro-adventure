@@ -17,6 +17,8 @@ const CELL_GAP := 4.0
 const PAWS_H := 40.0
 const GAIN_H := 22.0
 const PAW_PX := 34.0
+const LEVEL_H := 56.0                 # faixa dourada de "Nível N!" (substitui a linha de pontos e a de "Primeira vez!")
+const LevelUi := preload("res://scripts/ui/leash_level_ui.gd")
 
 
 static func show_for(host_node: Node, result: Dictionary, on_close: Callable, animate: bool = true) -> WalkResultSheet:
@@ -118,7 +120,9 @@ func _build(host_node: Node, options: Dictionary) -> void:
 			var met := ("Conheceu %s %s!" % [str(GameState.friend_def(friend_id).get("article", "a")), _friend_name(friend_id)]) if first else "Cumprimentou " + _friend_name(friend_id)
 			chips.append(FrameCard.pill(met, _friend_face(friend_id), "ok", "FriendMet_" + friend_id))
 			widths.append(pill_width(met, true))
-	var leash_h := (PAWS_H + 4.0 + GAIN_H + CourageUi.height() + RES_GAP) if not leash.is_empty() else 0.0
+	# Ao subir de nível, a linha da coragem vai para o lado das patinhas (a faixa dourada ocupa o lugar dela).
+	var gain_h := 0.0 if int(leash.get("level_new", 0)) > 0 else 4.0 + GAIN_H
+	var leash_h := (PAWS_H + gain_h + CourageUi.height() + RES_GAP) if not leash.is_empty() else 0.0
 	var enter_world := _enter_world(leash)
 	var chip_rows := 0
 	var used := 0.0
@@ -130,7 +134,9 @@ func _build(host_node: Node, options: Dictionary) -> void:
 			used += 6.0 + width
 	var chips_h := chip_rows * PILL_H + maxf(0.0, chip_rows - 1.0) * 4.0
 	var first := bool(result.get("first", false))
-	var name_h := 26.0 + (4.0 + 22.0 if first else 0.0)
+	var leveled := int(leash.get("level_new", 0)) > 0
+	var up_h := (LEVEL_H + RES_GAP) if leveled else 0.0
+	var name_h := 26.0 + (4.0 + 22.0 if first and not leveled else 0.0)
 	var leftover_h := 0.0
 	if not left.is_empty():
 		leftover_h = ACTION_H  # um botão só: o aviso "N ficaram na sacola" mora no texto dele
@@ -138,11 +144,11 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	var min_panel := HEAD_H + ROW_SEP + CELL_H + 20.0
 	for attempt in 2:
 		post_size = (texture.get_size() * factor if texture != null else Vector2(128, 80) * factor) + Vector2(POST_PAD.x + POST_PAD.z, POST_PAD.y + POST_PAD.w)
-		var base := post_size.y + RES_GAP + name_h + leash_h + ACTION_H + (RES_GAP + chips_h if not chips.is_empty() else 0.0) + (RES_GAP + leftover_h if leftover_h > 0.0 else 0.0)
+		var base := post_size.y + RES_GAP + name_h + leash_h + up_h + ACTION_H + (RES_GAP + chips_h if not chips.is_empty() else 0.0) + (RES_GAP + leftover_h if leftover_h > 0.0 else 0.0)
 		if factor <= 1.0 or count == 0 or base + RES_GAP + min_panel <= avail:
 			break
 		factor = 1.0  # postal em escala inteira: se o dobro não cabe com o painel de achados, usa o tamanho original
-	var fixed := post_size.y + RES_GAP + name_h + leash_h + RES_GAP + ACTION_H
+	var fixed := post_size.y + RES_GAP + name_h + leash_h + up_h + RES_GAP + ACTION_H
 	if not chips.is_empty():
 		fixed += RES_GAP + chips_h
 	if leftover_h > 0.0:
@@ -183,7 +189,7 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	title.clip_text = true
 	title.custom_minimum_size.y = 26.0
 	names.add_child(title)
-	if first:
+	if first and not leveled:
 		var first_label := StepCardUi.wood("Primeira vez!", 17, Palette.GO_INK)
 		first_label.name = "FirstTime"
 		first_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -192,6 +198,20 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	body.add_child(names)
 	SellUi.place(names, 0.0, 0.0, 1.0, 0.0, 0.0, y, 0.0, y + name_h)
 	y += name_h + RES_GAP
+	if leveled:
+		if first:
+			# "Primeira vez!" vira um seloinho no canto do postal.
+			var seal := FrameCard.pill("Primeira vez!", null, "ok", "FirstTime", Callable(), 14)
+			seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			seal.custom_minimum_size.y = 28.0
+			body.add_child(seal)
+			SellUi.place(seal, 0.5, post_size.x / 2.0 - 112.0, 0.5, post_size.x / 2.0 - 20.0, 0.0, 22.0, 0.0, 50.0)
+		var banner := _level_banner(leash)
+		body.add_child(banner)
+		SellUi.place(banner, 0.0, 0.0, 1.0, 0.0, 0.0, y, 0.0, y + LEVEL_H)
+		y += up_h
+		Haptics.success()
+		_confetti()
 	if not leash.is_empty():
 		var block := _leash_block(leash, cw)
 		body.add_child(block)
@@ -254,6 +274,66 @@ func _build(host_node: Node, options: Dictionary) -> void:
 	layout.call_deferred()
 
 
+## Faixa dourada de "Subiu de nível": medalhão novo, "Nível N!" grande e o presente (moedas e achado).
+func _level_banner(leash: Dictionary) -> Control:
+	var n := int(leash.get("level_new", 0))
+	var card := FrameCard.card("LevelUpBanner", true, 10.0, 6.0)
+	card.set_meta("level", n)
+	var row := UiKit.hbox(8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(row)
+	row.add_child(LevelUi.medal(n, 40.0, "LevelUpMedal"))
+	var title := StepCardUi.wood(str(Database.leash.get("texts", {}).get("level_banner", "Nível %d")) % n + "!", 24, Palette.WOOD_INK)
+	title.name = "LevelUpTitle"
+	row.add_child(title)
+	var gift: Dictionary = leash.get("level_gift", {})
+	var chips := UiKit.hbox(4)
+	chips.name = "LevelGift"
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if int(gift.get("coins", 0)) > 0:
+		chips.add_child(StepCardUi.wood_chip(UiKit.ui_icon("coin"), "+%d" % int(gift.coins), "gold"))
+	for item_id: String in gift.get("items", {}):
+		chips.add_child(StepCardUi.wood_chip(Database.item_icon(item_id), "×1", ""))
+	row.add_child(chips)
+	if not Motion.reduced and _animate:
+		card.pivot_offset = Vector2(FrameCard.inner_width() * 0.5, LEVEL_H * 0.5)
+		card.scale = Vector2(0.8, 0.8)
+		var tween := card.create_tween()
+		tween.tween_property(card, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return card
+
+
+## Confete leve só ao subir de nível.
+func _confetti() -> void:
+	if Motion.reduced or not _animate:
+		return
+	var image := Image.create(5, 7, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var party := CPUParticles2D.new()
+	party.name = "LevelConfetti"
+	party.texture = ImageTexture.create_from_image(image)
+	party.amount = 28
+	party.lifetime = 1.4
+	party.one_shot = true
+	party.explosiveness = 0.95
+	party.direction = Vector2(0, -1)
+	party.spread = 60.0
+	party.gravity = Vector2(0, 320)
+	party.initial_velocity_min = 180.0
+	party.initial_velocity_max = 320.0
+	party.angular_velocity_min = -300.0
+	party.angular_velocity_max = 300.0
+	var colors := Gradient.new()
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
+	colors.colors = PackedColorArray([Palette.GO, Palette.HONEY, Palette.SKY, Palette.ALERT])
+	party.color_initial_ramp = colors
+	add_child(party)
+	party.position = Vector2(get_viewport_rect().size.x * 0.5, get_viewport_rect().size.y * 0.5)
+	party.emitting = true
+
+
 ## Mundo onde o passeio terminou, se for outro que o atual ("" = fica onde está).
 func _enter_world(leash: Dictionary) -> String:
 	var target := str(leash.get("end_world", ""))
@@ -305,6 +385,34 @@ func _leash_block(leash: Dictionary, cw: float) -> Control:
 			var tween := paw.create_tween()
 			tween.tween_interval(0.35 + 0.28 * i)
 			tween.tween_property(paw, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if not bool(leash.get("skipped", false)) and int(leash.get("level_new", 0)) == 0:
+		# Linha compacta ao lado das patinhas (não cresce o cartão): pontos, combo e recorde.
+		var texts: Dictionary = Database.leash.get("texts", {})
+		var line := str(texts.get("result_score", "%d pontos")) % int(leash.score)
+		var record_text := ""
+		var gold := false
+		var max_level := int(Database.leash.get("game", {}).get("level_rewards", {}).get("max", 10))
+		if int(leash.get("level_new", 0)) > 0:
+			record_text = str(texts.get("level_up", "Subiu para o nível %d!")) % int(leash.level_new)
+			gold = true
+		elif bool(leash.get("new_record", false)):
+			record_text = str(texts.get("record", "Novo recorde!"))
+			gold = true
+		elif not bool(leash.get("early", false)) and not bool(leash.get("tutorial", false)) and int(leash.get("level_after", 1)) < max_level:
+			record_text = str(texts.get("level_hint", "")) if bool(leash.get("level_hint", false)) else str(texts.get("level_next", "3 patinhas para o nível %d")) % (int(leash.get("level_after", 1)) + 1)
+		elif int(leash.get("max_combo", 0)) > 1:
+			record_text = str(texts.get("result_combo", "Combo ×%d")) % int(leash.max_combo)
+		var score_label := StepCardUi.wood(line + ("\n" + record_text if record_text != "" else ""), 12, Palette.GO_INK if gold else Palette.WOOD_INK)
+		score_label.name = "ScoreLine"
+		score_label.set_meta("record", bool(leash.get("new_record", false)))
+		score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		score_label.custom_minimum_size = Vector2(128.0, PAWS_H)
+		score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		score_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		score_label.clip_text = true
+		score_label.add_theme_constant_override("line_spacing", -3)
+		row.add_child(score_label)
 	var gained := int(leash.get("courage", 0))
 	var level_up := int(leash.get("level_up", 0))
 	var text := ""
@@ -323,10 +431,16 @@ func _leash_block(leash: Dictionary, cw: float) -> Control:
 	label.name = node_name
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.clip_text = true
-	block.add_child(label)
-	SellUi.place(label, 0.0, 0.0, 1.0, 0.0, 0.0, PAWS_H + 4.0, 0.0, PAWS_H + 4.0 + GAIN_H)
+	var leveled := int(leash.get("level_new", 0)) > 0
+	if leveled:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.add_child(label)
+	else:
+		block.add_child(label)
+		SellUi.place(label, 0.0, 0.0, 1.0, 0.0, 0.0, PAWS_H + 4.0, 0.0, PAWS_H + 4.0 + GAIN_H)
 	var bar := CourageUi.bar(cw - 24.0, int(leash.get("courage_before", -1)))
-	bar.position = Vector2(12.0, PAWS_H + 4.0 + GAIN_H)
+	bar.position = Vector2(12.0, PAWS_H + (0.0 if leveled else 4.0 + GAIN_H))
 	block.add_child(bar)
 	return block
 

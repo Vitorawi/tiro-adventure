@@ -46,3 +46,13 @@ passada única depois, pelas folhas P6/P7/P8/P9 de `02_INTERFACE_E_ARTE.md` (par
 | miniaturas do seletor `ui/worlds/park*.png` | as de antes (o mapa não mudou) | refazer com `tools/world_thumbs.gd` junto com a P8 |
 | prato nomeado em `dishes.json → named` | sem campo `icon`: ícone do tipo (papinha/sopinha/mingau/petisco/biscoito); `banana_mash` usa o ícone do `milk_porridge` | ícones próprios (P6) |
 | sementes e itens que repetem ícone (`carrot_seed`, `pumpkin_seed`, `week_bed_cloth`, `oat_biscuit`, `map_piece_2..4`, `week_lunchbox`, `egg_mash`, `puppy_shampoo`) | ícone do item irmão (são anteriores ao plano) | ícones próprios (passada de arte geral) |
+| "Pula e segura" (11/12): poça, tronco, pedrinha, petisco e quadros do Tiro pulando/cavando (`obs_puddle|log|pebble`, `treat`, `tiro_jump_N`) | desenhados em código no `LeashWalk` (aceita PNG com esses nomes em `ui/leash/` quando existirem) | arte do Scenario no estilo de `ui/leash`, depois `--import` e mipmaps |
+
+## Runner do Passear junto (11/12/2026) — arte provisória desenhada em código
+
+Tudo abaixo é desenhado em `_draw` (formas arredondadas, contorno marrom) e é substituído sozinho quando o PNG existir em `game/assets/sprites/ui/leash/` (`k` = escala da tela; âncora = base-centro no chão, salvo indicação):
+- `obs_<id>` — um por obstáculo: `puddle`, `pebble`, `root`, `log` (baixos, altura 40·k); `bench`, `fence`, `wheelbarrow`, `big_pot`, `log_big` (altos, altura 72·k); `low_branch`, `clothesline`, `butterflies`, `bee`, `sign` (do alto, altura 72·k, pendurados: o PNG é desenhado com a base 72·k acima do chão).
+- `power_magnet`, `power_bandana`, `power_turbo` — bolhas de 32·k, centradas.
+- `bone_gold` — osso dourado, 28·k, centrado.
+- `treat` (já existe) — 24·k, centrado.
+- `tiro_jump_0/1` (subindo/descendo) e `tiro_duck_0/1` (abaixando/abaixado) — altura 96·k, base-centro = pé, virado para a direita.

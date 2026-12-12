@@ -46,7 +46,7 @@ func _round(route: String) -> void:
 	if plan.has("error"):
 		return
 	_advance(55.0)
-	var report := {"elapsed": 55.0, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": []}
+	var report: Dictionary = (load("res://scripts/state/leash_rules.gd") as GDScript).call("report_for", plan, root.get_node("Database").get("leash"), "none", 55.0)
 	state.call("leash_walk_finish", str(plan.id), report)
 
 

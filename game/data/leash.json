@@ -1,42 +1,25 @@
 {
-  "schema": 1,
-  "duration": 50,
+  "schema": 2,
+  "duration": 40,
   "min_seconds": 25,
   "free_xp_factor": 0.5,
   "energy": 8,
-  "rhythm": {
-    "start": 0.5,
-    "rise": 0.22,
-    "fall": 0.38,
-    "green": [
-      0.3,
-      0.72
-    ],
-    "pull_after": 2.0,
-    "sulk_after": 2.5,
-    "green_ratio_for_paw": 0.6
-  },
   "early": {
     "min": 0.2,
     "full_courage_from": 0.5,
     "first_finds_from": 0.5,
     "slack": 0.9
   },
-  "sniff_min": 0.5,
-  "sniff_seconds": 1.2,
   "warn_seconds": 1.0,
-  "calm_seconds": 1.2,
   "friend_at": 0.6,
   "scent_range": [
     0.12,
     0.9
   ],
-  "scent_gap": 0.08,
   "scare_range": [
     0.25,
     0.8
   ],
-  "scare_gap": 0.08,
   "friend_gap": 0.06,
   "stale_seconds": 600,
   "scares": {
@@ -82,13 +65,18 @@
     "route": "to_park",
     "can_fail": false,
     "steps": [
-      "hold",
-      "release",
+      "jump",
+      "treat",
       "scent",
       "scare",
       "end"
     ],
-    "meter_floor": 0.35
+    "at": {
+      "obstacle": 0.16,
+      "treat": 0.34,
+      "scent": 0.52,
+      "scare": 0.72
+    }
   },
   "buddies": {
     "pipoca": {
@@ -118,7 +106,7 @@
   },
   "texts": {
     "finish": "Terminar",
-    "skip": "Pular",
+    "skip": "Ir direto",
     "finish_short": "Ainda é cedo: sair agora não conta",
     "confirm_title": "Terminar agora?",
     "confirm_body": "Você ganha só o que andou (%d%%). Ir até o fim dá mais coragem e patinhas.",
@@ -127,20 +115,12 @@
     "confirm_keep": "Continuar",
     "skipped": "Você pulou o passeio",
     "early": "Terminou cedo",
-    "hint_hold": "Segure para encurtar a guia",
-    "hint_release": "Solte para ele andar",
-    "hint_ok": "Ritmo bom!",
-    "hint_sniff": "Ele está cheirando",
-    "hint_sulk": "Solte para ele levantar",
-    "hint_calm": "Segure o dedo em cima dele",
-    "say_held": "Calma, Tiro",
-    "say_calm": "Pronto, pronto",
+    "say_held": "Bom garoto!",
     "tutorial": {
-      "hold": "Segure o dedo: ele vem para perto",
-      "release": "Solte: ele vai explorar",
-      "scent": "Deixe ele cheirar!",
-      "scare": "Segure agora!",
-      "scare_missed": "Ele se assustou. Segure o dedo em cima dele",
+      "jump": "Toque para pular!",
+      "treat": "Pule para pegar!",
+      "scent": "Toque rápido para cavar!",
+      "scare": "Segure o dedo!",
       "end": "Chegamos na Praça!"
     },
     "story_say": {
@@ -148,6 +128,712 @@
     },
     "story_hint": {
       "pipoca_meet": "Calma, é só a Pipoca! Segure o dedo nele"
+    },
+    "hint_jump": "Toque para pular!",
+    "hint_dig": "Toque rápido!",
+    "hint_hold": "Segure o dedo!",
+    "hint_story": "Segure o dedo nele até passar",
+    "scared": "Ops!",
+    "perfect": "Perfeito!",
+    "good": "Boa!",
+    "miss": "Ops!",
+    "dug": "Achou algo!",
+    "hints": {
+      "double": "Toque de novo no ar!",
+      "duck": "Deslize para baixo!",
+      "power_magnet": "Pegue o ímã!",
+      "power_bandana": "Pegue a bandana!",
+      "power_turbo": "Pegue o petisco turbo!",
+      "bone": "Pule alto: osso dourado!"
+    },
+    "hint_ok": "Entendi",
+    "powers": {
+      "magnet": "Ímã!",
+      "bandana": "Bandana!",
+      "turbo": "Empolgado!"
+    },
+    "excited": "Empolgado!",
+    "bone": "Uau!",
+    "record": "Novo recorde!",
+    "result_score": "%d pontos",
+    "result_record": "Recorde %d",
+    "result_combo": "Combo ×%d",
+    "shield": "Bandana salvou!",
+    "level_badge": "Nv. %d",
+    "level_up": "Subiu para o nível %d!",
+    "level_next": "3 patinhas para o nível %d",
+    "level_max": "Mestre do caminho!",
+    "level_hint": "3 patinhas sobem de nível!",
+    "level_menu": "Nível %d",
+    "level_change": {
+      "speed": "Mais rápido",
+      "scare": "+1 susto",
+      "hard": "Trechos difíceis",
+      "hard_chain": "Difíceis em sequência",
+      "warn": "Aviso mais curto",
+      "powers": "Poderes mais raros"
+    },
+    "level_news": {
+      "speed": "Mais rápido!",
+      "scare": "Agora com +1 susto!",
+      "hard": "Trechos difíceis!",
+      "hard_chain": "Trechos difíceis em sequência!",
+      "warn": "Aviso mais curto!",
+      "powers": "Poderes mais raros!"
+    },
+    "level_news_order": [
+      "scare",
+      "hard_chain",
+      "hard",
+      "warn",
+      "powers",
+      "speed"
+    ],
+    "level_panel_title": "Níveis",
+    "level_rule": "3 patinhas no passeio inteiro sobem de nível",
+    "level_start": "Começo",
+    "level_master": "Mestre",
+    "level_record": "Recorde %d",
+    "level_combo": "Melhor combo ×%d",
+    "level_three": "3 patinhas! Termine e suba de nível",
+    "level_banner": "Nível %d",
+    "level_info": "Cada caminho tem nível de 1 a 10. Passeio inteiro com 3 patinhas sobe de nível: fica mais rápido e mais difícil, e dá presente. Toque no medalhão para ver os níveis.",
+    "level_bands": [
+      1,
+      4,
+      7,
+      10
+    ]
+  },
+  "hold_seconds": 1.2,
+  "game": {
+    "lead": 0.25,
+    "jump_seconds": 0.5,
+    "windows": {
+      "perfect": 0.08,
+      "good": 0.18
+    },
+    "points": {
+      "obstacle": [
+        10,
+        6
+      ],
+      "treat": [
+        9,
+        6
+      ],
+      "scent": 8,
+      "scare": 10,
+      "story": 10,
+      "bone": 40,
+      "hard_mult": 1.4
+    },
+    "mult_every": 3,
+    "mult_max": 4,
+    "paws": [
+      0.4,
+      0.68
+    ],
+    "dig_taps": 6,
+    "dig_seconds": 2.0,
+    "gaps": {
+      "jump": 1.0,
+      "scent": 0.9,
+      "scare": 1.5
+    },
+    "speed": [
+      1.0,
+      1.35
+    ],
+    "score_bonus": {
+      "coins_ratio": 0.3
+    },
+    "reserve": {
+      "scare": 3.4,
+      "scent": 2.0
+    },
+    "zones": {
+      "scare_before": 1.5,
+      "scare_after": 1.7,
+      "scent": 0.9,
+      "friend": 0.8
+    },
+    "physics": {
+      "double_boost": 1.05,
+      "duck_seconds": 0.6,
+      "fall_speed": 14.0,
+      "hit_window": 0.12,
+      "clear_low": 0.3,
+      "clear_high": 1.0,
+      "perfect_low": 0.85,
+      "perfect_high": 1.25,
+      "treat_jump": 0.45,
+      "treat_jump_perfect": 0.9,
+      "treat_double": 1.3,
+      "treat_double_perfect": 1.6,
+      "power_h": 0.35,
+      "bone_h": 1.5,
+      "swipe_px": 30,
+      "swipe_seconds": 0.3
+    },
+    "powers": {
+      "excited_seconds": 4,
+      "magnet_seconds": 6,
+      "combo_hits": 6,
+      "excited_mult": 2,
+      "excited_speed": 1.25
+    },
+    "unlocks": {
+      "double": 1,
+      "duck": 2,
+      "powers": 1,
+      "bone": 1,
+      "duck_routes": [
+        "park_lookout"
+      ]
+    },
+    "warmup": 2.6,
+    "tail": 3.2,
+    "segment_gap": [
+      0.7,
+      1.2
+    ],
+    "themes": {
+      "park_loop": {
+        "low": [
+          "puddle",
+          "pebble"
+        ],
+        "high": [
+          "bench"
+        ],
+        "air": [
+          "butterflies"
+        ]
+      },
+      "to_park": {
+        "low": [
+          "puddle",
+          "pebble"
+        ],
+        "high": [
+          "bench"
+        ],
+        "air": [
+          "butterflies"
+        ]
+      },
+      "flower_street": {
+        "low": [
+          "puddle",
+          "pebble"
+        ],
+        "high": [
+          "big_pot",
+          "fence"
+        ],
+        "air": [
+          "clothesline"
+        ]
+      },
+      "forest_trail": {
+        "low": [
+          "root",
+          "log"
+        ],
+        "high": [
+          "log_big",
+          "fence"
+        ],
+        "air": [
+          "low_branch",
+          "bee"
+        ]
+      },
+      "sunset_walk": {
+        "low": [
+          "puddle",
+          "root"
+        ],
+        "high": [
+          "bench",
+          "wheelbarrow"
+        ],
+        "air": [
+          "clothesline",
+          "butterflies"
+        ]
+      },
+      "park_lookout": {
+        "low": [
+          "pebble",
+          "root"
+        ],
+        "high": [
+          "bench",
+          "wheelbarrow"
+        ],
+        "air": [
+          "low_branch",
+          "sign"
+        ]
+      }
+    },
+    "route_speed": {
+      "to_park": [
+        1.0,
+        1.2
+      ],
+      "park_loop": [
+        1.0,
+        1.3
+      ],
+      "flower_street": [
+        1.05,
+        1.35
+      ],
+      "forest_trail": [
+        1.1,
+        1.4
+      ],
+      "sunset_walk": [
+        1.15,
+        1.45
+      ],
+      "park_lookout": [
+        1.2,
+        1.5
+      ]
+    },
+    "segments": [
+      {
+        "id": "puddle_treats",
+        "difficulty": 1,
+        "length": 3.2,
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "shape": "arc",
+            "need": "jump",
+            "dt": 2.0,
+            "kind": "treat"
+          }
+        ]
+      },
+      {
+        "id": "lonely_low",
+        "difficulty": 1,
+        "length": 1.8,
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "treat_arcs",
+        "difficulty": 1,
+        "length": 3.4,
+        "items": [
+          {
+            "shape": "arc",
+            "need": "jump",
+            "dt": 0.6,
+            "kind": "treat"
+          },
+          {
+            "shape": "arc",
+            "need": "jump",
+            "dt": 2.0,
+            "kind": "treat"
+          }
+        ]
+      },
+      {
+        "id": "pebble_trio",
+        "difficulty": 2,
+        "length": 3.8,
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 1.8,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 3.0,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "double_low",
+        "difficulty": 2,
+        "length": 3.0,
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "shape": "arc",
+            "need": "jump",
+            "dt": 2.0,
+            "kind": "treat"
+          }
+        ]
+      },
+      {
+        "id": "bench_stairs",
+        "difficulty": 2,
+        "length": 3.6,
+        "needs": [
+          "double"
+        ],
+        "items": [
+          {
+            "fam": "high",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "shape": "stairs",
+            "need": "double",
+            "dt": 2.4,
+            "kind": "treat"
+          }
+        ]
+      },
+      {
+        "id": "clothesline_tunnel",
+        "difficulty": 2,
+        "length": 2.6,
+        "needs": [
+          "duck"
+        ],
+        "items": [
+          {
+            "fam": "air",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "shape": "tunnel",
+            "need": "duck",
+            "dt": 0.6,
+            "kind": "treat"
+          }
+        ]
+      },
+      {
+        "id": "steps_up",
+        "difficulty": 2,
+        "length": 3.4,
+        "needs": [
+          "double"
+        ],
+        "items": [
+          {
+            "shape": "stairs",
+            "need": "double",
+            "dt": 0.6,
+            "kind": "treat"
+          },
+          {
+            "fam": "low",
+            "dt": 2.2,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "branch_then_puddle",
+        "difficulty": 3,
+        "length": 3.4,
+        "needs": [
+          "duck"
+        ],
+        "items": [
+          {
+            "fam": "air",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 2.0,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "bench_then_air",
+        "difficulty": 3,
+        "length": 3.8,
+        "needs": [
+          "double",
+          "duck"
+        ],
+        "items": [
+          {
+            "fam": "high",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "air",
+            "dt": 2.2,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "bone_bench",
+        "difficulty": 2,
+        "length": 3.0,
+        "needs": [
+          "double",
+          "bone"
+        ],
+        "items": [
+          {
+            "fam": "high",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "dt": 0.6,
+            "kind": "bone"
+          }
+        ]
+      },
+      {
+        "id": "fly_low",
+        "difficulty": 3,
+        "length": 3.0,
+        "needs": [
+          "duck"
+        ],
+        "items": [
+          {
+            "fam": "air",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "air",
+            "dt": 1.9,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "low_run",
+        "difficulty": 3,
+        "length": 4.0,
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 1.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 2.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "low",
+            "dt": 3.6,
+            "kind": "obstacle"
+          }
+        ]
+      },
+      {
+        "id": "mixed_run",
+        "difficulty": 3,
+        "length": 3.8,
+        "needs": [
+          "double",
+          "duck"
+        ],
+        "items": [
+          {
+            "fam": "low",
+            "dt": 0.6,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "high",
+            "dt": 1.8,
+            "kind": "obstacle"
+          },
+          {
+            "fam": "air",
+            "dt": 3.0,
+            "kind": "obstacle"
+          }
+        ]
+      }
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "speed": 1.0,
+        "gap": 1.0,
+        "max_difficulty": 2,
+        "hard_chain": false,
+        "extra_scares": 0,
+        "warn_delta": 0,
+        "hit_window": 0.12,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.0
+      },
+      {
+        "level": 2,
+        "speed": 1.065,
+        "gap": 0.95,
+        "max_difficulty": 2,
+        "hard_chain": false,
+        "extra_scares": 0,
+        "warn_delta": 0,
+        "hit_window": 0.12,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.13
+      },
+      {
+        "level": 3,
+        "speed": 1.13,
+        "gap": 0.9,
+        "max_difficulty": 3,
+        "hard_chain": false,
+        "extra_scares": 0,
+        "warn_delta": 0,
+        "hit_window": 0.125,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.27
+      },
+      {
+        "level": 4,
+        "speed": 1.195,
+        "gap": 0.85,
+        "max_difficulty": 3,
+        "hard_chain": false,
+        "extra_scares": 1,
+        "warn_delta": 0,
+        "hit_window": 0.13,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.4
+      },
+      {
+        "level": 5,
+        "speed": 1.26,
+        "gap": 0.8,
+        "max_difficulty": 3,
+        "hard_chain": false,
+        "extra_scares": 1,
+        "warn_delta": 0,
+        "hit_window": 0.135,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.53
+      },
+      {
+        "level": 6,
+        "speed": 1.325,
+        "gap": 0.75,
+        "max_difficulty": 3,
+        "hard_chain": true,
+        "extra_scares": 1,
+        "warn_delta": -0.1,
+        "hit_window": 0.14,
+        "powers_max": 2,
+        "power_chance": 0.4,
+        "pack": 0.67
+      },
+      {
+        "level": 7,
+        "speed": 1.39,
+        "gap": 0.7,
+        "max_difficulty": 3,
+        "hard_chain": true,
+        "extra_scares": 1,
+        "warn_delta": -0.2,
+        "hit_window": 0.145,
+        "powers_max": 1,
+        "power_chance": 0.28,
+        "pack": 0.8
+      },
+      {
+        "level": 8,
+        "speed": 1.455,
+        "gap": 0.65,
+        "max_difficulty": 3,
+        "hard_chain": true,
+        "extra_scares": 1,
+        "warn_delta": -0.3,
+        "hit_window": 0.15,
+        "powers_max": 1,
+        "power_chance": 0.28,
+        "pack": 0.93
+      },
+      {
+        "level": 9,
+        "speed": 1.52,
+        "gap": 0.6,
+        "max_difficulty": 3,
+        "hard_chain": true,
+        "extra_scares": 1,
+        "warn_delta": -0.35,
+        "hit_window": 0.155,
+        "powers_max": 1,
+        "power_chance": 0.28,
+        "pack": 1.07
+      },
+      {
+        "level": 10,
+        "speed": 1.6,
+        "gap": 0.55,
+        "max_difficulty": 3,
+        "hard_chain": true,
+        "extra_scares": 1,
+        "warn_delta": -0.4,
+        "hit_window": 0.16,
+        "powers_max": 1,
+        "power_chance": 0.28,
+        "pack": 1.2
+      }
+    ],
+    "level_rewards": {
+      "coins_per_level": 8,
+      "find_levels": [
+        5,
+        10
+      ],
+      "coins_bonus_per_level": 0.08,
+      "max": 10,
+      "warn_min": 0.6
     }
   }
 }

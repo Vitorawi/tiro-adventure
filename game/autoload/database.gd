@@ -224,7 +224,7 @@ func courage_problems() -> Array[String]:
 ## cujo passo ainda não está em quests.json são ignorados (a etapa 03 cria as missões), sem erro.
 func leash_problems() -> Array[String]:
 	var problems: Array[String] = []
-	if int(leash.get("schema", 0)) != 1:
+	if int(leash.get("schema", 0)) != 2:
 		problems.append("leash: schema inválido")
 	for key: String in ["duration", "min_seconds", "energy"]:
 		if float(leash.get(key, 0)) <= 0.0:

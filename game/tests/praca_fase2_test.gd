@@ -60,7 +60,7 @@ func _round(route: String) -> void:
 	if plan.has("error"):
 		return
 	_advance(55.0)
-	var report := {"elapsed": 55.0, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": []}
+	var report: Dictionary = (load("res://scripts/state/leash_rules.gd") as GDScript).call("report_for", plan, db.get("leash"), "none", 55.0)
 	var result: Dictionary = state.call("leash_walk_finish", str(plan.id), report)
 	check(not result.has("error"), "termina " + route + ": " + str(result.get("error", "")))
 
@@ -79,7 +79,7 @@ func _round_story(route: String) -> void:
 			calmed.append(i)
 	check(calmed.size() == 1, "o plano tem um evento de história (a bicicleta): %d" % calmed.size())
 	_advance(float(plan.get("duration", 55.0)) + 5.0)
-	var report := {"elapsed": float(plan.get("duration", 55.0)) + 5.0, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": calmed, "greeted": []}
+	var report: Dictionary = (load("res://scripts/state/leash_rules.gd") as GDScript).call("report_for", plan, db.get("leash"), "story", float(plan.get("duration", 55.0)) + 5.0)
 	var result: Dictionary = state.call("leash_walk_finish", str(plan.id), report)
 	check(not result.has("error"), "termina " + route + ": " + str(result.get("error", "")))
 

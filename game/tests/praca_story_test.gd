@@ -49,14 +49,7 @@ func _rest() -> void:
 
 ## Passos do plano de uma rodada do Passear junto: tudo certo (o que a tela mandaria).
 func _report(plan: Dictionary, elapsed: float) -> Dictionary:
-	var report := {"elapsed": elapsed, "green_ratio": 0.9, "sniffed": [], "held": [], "calmed": [], "greeted": []}
-	for event: Dictionary in plan.events:
-		match str(event.kind):
-			"scent": report.sniffed.append(int(event.i))
-			"story": report.calmed.append(int(event.i))
-			"scare": report.held.append(int(event.i))
-			"friend": report.greeted.append(str(event.id))
-	return report
+	return (load("res://scripts/state/leash_rules.gd") as GDScript).call("report_for", plan, root.get_node("Database").get("leash"), "perfect", elapsed)
 
 
 func _round(route: String) -> Dictionary:

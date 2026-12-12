@@ -201,6 +201,9 @@ func _run() -> void:
 	await _close_sheet()
 
 	# (b) passeio em andamento.
+	var prog: RefCounted = state.get("progress")
+	for quest_id in ["main_2_order", "park_leash", "park_first_walk"]:
+		prog.claimed_quests[quest_id] = true
 	state.call("start_walk", "park_loop")
 	await create_timer(0.4).timeout
 	await _open_walks("b_andando")

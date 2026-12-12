@@ -494,6 +494,12 @@ func walk_error(id: String) -> String:
 	return ""
 
 
+## Caminho escondido da lista que volta a aparecer depois do primeiro Passear junto nele (flag `list_after_junto` em walks.json:
+## o Mirante e a ida à Praça), para poder ser rejogado e subir de nível. A Trilha tem a entrada própria na Praça.
+func walk_listed_later(id: String) -> bool:
+	return bool(walk_def(id).get("list_after_junto", false)) and progress.stat("leash_walk:" + id) > 0
+
+
 ## Requisitos do passeio sem o horário ("" = liberado; o horário só impede de começar).
 func walk_lock_error(id: String) -> String:
 	var requirements: Dictionary = walk_def(id).get("requirements", {}).duplicate()
@@ -3512,6 +3518,8 @@ func _receipt_label(auto_id: String) -> String:
 			return "Projeto da vila"
 		"album":
 			return "Álbum de fotos"
+		"leash_level":
+			return "Nível do passeio"
 		"fish_chest":
 			return "Baú da lagoa"
 		"week_bait":
@@ -7631,13 +7639,75 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	if buddy != "":
 		buddy_data = (rules.buddies[buddy] as Dictionary).duplicate(true)
 		buddy_data["id"] = buddy
-	var plan := LeashRules.plan(block, rules, seed, _leash_story(route), friend != "" and friend_unlocked(friend), buddy_data)
+	var tutorial := leash_tutorial_pending(route)
+	var story := _leash_story(route)
+	# A primeira vez e os passeios obrigatórios da história são sempre de nível 1.
+	var level := 1 if tutorial or not story.is_empty() or progress.stat("leash_walk:" + route) == 0 else leash_level(route)
+	var plan := LeashRules.plan(block, rules, seed, story, friend != "" and friend_unlocked(friend), buddy_data, tutorial, route, progress.stat("leash_walk"), level)
 	plan["id"] = id
 	plan["route"] = route
-	plan["tutorial"] = leash_tutorial_pending(route)
+	plan["tutorial"] = tutorial
 	park.leash_open = {"id": id, "route": route, "seed": seed, "started_at": now(), "plan": plan.duplicate(true), "energy": energy, "story": plan.story.duplicate(true)}
 	_changed()
 	return plan
+
+
+## Recorde de pontos do caminho (0 = ainda sem passeio inteiro).
+func leash_record(route: String) -> int:
+	return int(park.leash_record.get(route, {}).get("score", 0))
+
+
+## Nível (1 a 10) do caminho no Passear junto. Só sobe: um passeio inteiro com 3 patinhas vale +1.
+func leash_level(route: String) -> int:
+	return clampi(int(park.leash_level.get(route, 1)), 1, int(Database.leash.get("game", {}).get("level_rewards", {}).get("max", 10)))
+
+
+## Primeira vez que o nível `n` do caminho começa? (a faixa de início só fala da novidade uma vez)
+func see_leash_level(route: String, n: int) -> bool:
+	var key := "leash_level_seen:%s:%d" % [route, n]
+	if bool(progress.seen.get(key, false)):
+		return false
+	progress.seen[key] = true
+	return true
+
+
+## O nível já é o máximo ("Mestre" do caminho)?
+func leash_master(route: String) -> bool:
+	return leash_level(route) >= int(Database.leash.get("game", {}).get("level_rewards", {}).get("max", 10))
+
+
+## Presente de subir para o nível `n` no caminho: moedas (8 x nível) e, nos níveis 5 e 10, um achado da tabela da rota.
+func leash_level_gift(route: String, n: int) -> Dictionary:
+	var cfg: Dictionary = Database.leash.get("game", {}).get("level_rewards", {})
+	var gift := {"coins": int(cfg.get("coins_per_level", 8)) * n}
+	var find_levels: Array[int] = []
+	for value: Variant in cfg.get("find_levels", []):
+		find_levels.append(int(value))
+	if n in find_levels:
+		for entry: Array in walk_def(route).get("leash", {}).get("finds", []):
+			if str(entry[0]) != "":
+				gift["items"] = {str(entry[0]): 1}
+				break
+	return gift
+
+
+## Dicas de primeira vez do Passear junto (pulo duplo, abaixar, poderes, osso): uma só vez cada.
+func leash_hint_seen(id: String) -> bool:
+	return bool(progress.seen.get("leash_hint:" + id, false))
+
+
+func see_leash_hint(id: String) -> void:
+	if not leash_hint_seen(id):
+		progress.seen["leash_hint:" + id] = true
+		_changed()
+
+
+## DEV e testes: as dicas de primeira vez já foram vistas.
+func dev_skip_leash_hints() -> void:
+	if not BuildInfo.is_dev():
+		return
+	for id: String in (Database.leash.get("texts", {}).get("hints", {}) as Dictionary):
+		progress.seen["leash_hint:" + id] = true
 
 
 ## O primeiro passeio (o do tutorial, até a Praça) ainda não foi feito? Só ele tem o Pular e o "Ir" que começa direto.
@@ -7679,19 +7749,25 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var block: Dictionary = def.get("leash", {})
 	var events: Array = plan.events
 	var early_rules: Dictionary = rules.get("early", {})
-	var sniffed: Array[int] = []
+	var dug: Array[int] = []
 	var held: Array[int] = []
-	var calmed: Array[int] = []
-	for index: Variant in report.get("sniffed", []):
-		sniffed.append(int(index))
+	for index: Variant in report.get("dug", []):
+		dug.append(int(index))
 	for index: Variant in report.get("held", []):
 		held.append(int(index))
-	for index: Variant in report.get("calmed", []):
-		calmed.append(int(index))
-	sniffed.sort()
+	dug.sort()
 	var paws := LeashRules.paws(plan, report, rules)
+	var limit := LeashRules.early_progress(report) + LeashRules.EARLY_MARGIN if early else 2.0
+	var tally := LeashRules.tally(plan, report, rules, limit)
+	var fraction := LeashRules.score_fraction(plan, report, rules)
 	var best := maxi(paws, int(park.leash_best.get(route, 0)))
 	park.leash_best[route] = best
+	# Recorde de pontos do caminho: só passeios inteiros (terminar cedo não vale) e nunca no tutorial.
+	var record: Dictionary = park.leash_record.get(route, {})
+	var prev_record := int(record.get("score", 0))
+	var new_record := not early and not tutorial and int(tally.score) > prev_record
+	if not early and not tutorial:
+		park.leash_record[route] = {"score": maxi(prev_record, int(tally.score)), "combo": maxi(int(record.get("combo", 0)), int(tally.max_combo))}
 	var courage_before := courage()
 	var level_before := courage_level()
 	var first_route := not park.routes.has(route) and not bool(def.get("leash_only", false))
@@ -7705,14 +7781,15 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 		else:
 			_gain_courage("leash_walk")
 		var sources: Dictionary = Database.courage.get("sources", {})
-		var points := held.size() * int(sources.get("scare_held", 0))
-		for index: int in calmed:
+		var points := 0
+		for index: int in held:
 			if str(events[index].kind) == "scare":
-				points += int(sources.get("scare_calmed", 0))
-		_gain_courage("leash_scare", mini(points, int(sources.get("scare_cap", 2))))
-	# Susto da história acalmado vale uma vez por evento, em qualquer período.
+				points += int(sources.get("scare_held", 0))
+		# Os sustos a mais dos níveis altos não rendem coragem: o teto é o do caminho no nível 1.
+		_gain_courage("leash_scare", mini(mini(points, int(sources.get("scare_cap", 2))), int(sources.get("scare_held", 1)) * maxi(1, int(block.get("scare_count", 1)))))
+	# Susto da história segurado vale uma vez por evento, em qualquer período.
 	var story_calmed := ""
-	for index: int in calmed:
+	for index: int in held:
 		if str(events[index].kind) != "story":
 			continue
 		var key := str(events[index].id)
@@ -7731,7 +7808,7 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var day := routine_period("daily")
 	var moment_due := park.leash_day != day
 	var items := {}
-	for index: int in sniffed:
+	for index: int in dug:
 		var found: Dictionary = (Loot.pick_weighted(entries, int(open.seed) + index * 7919).get("items", {}) as Dictionary).duplicate()
 		# Passeio em dupla com a Mel: cada achado do cheiro vale em dobro.
 		if str(plan.get("buddy", {}).get("effect", "")) == "double_scent_finds":
@@ -7759,16 +7836,28 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	_count("leash_walk")
 	_count("leash_walk:" + route)
 	_count("leash_paws", paws)
+	var held_scares := 0
+	for index: int in held:
+		if str(events[index].kind) == "scare":
+			held_scares += 1
+	if held_scares > 0:
+		_count("leash_scare_held", held_scares)
 	if not held.is_empty():
-		_count("leash_scare_held", held.size())
-	if not calmed.is_empty():
-		_count("calm", calmed.size())
+		_count("calm", held.size())
+	_count("leash_score", int(tally.score))
 	_count("walk")
 	_count("walk:" + route)
 	_note_route(route)
 	# Passear junto rende o passeio cheio: moedas, experiência e cuidados (felicidade/higiene).
 	var walk_rewards: Dictionary = def.get("rewards", {}).duplicate(true)
 	walk_rewards.erase("items")
+	# Bônus pequeno de moedas pela pontuação (quem não aperta nada não ganha o bônus).
+	var played_level := int(plan.get("level", 1))
+	if not tutorial and played_level > 1:
+		walk_rewards["coins"] = roundi(float(walk_rewards.get("coins", 0)) * (1.0 + float(rules.get("game", {}).get("level_rewards", {}).get("coins_bonus_per_level", 0.0)) * float(played_level - 1)))
+	var bonus_ratio := float(rules.get("game", {}).get("score_bonus", {}).get("coins_ratio", 0.0))
+	if not tutorial and bonus_ratio > 0.0:
+		walk_rewards["coins"] = int(walk_rewards.get("coins", 0)) + roundi(float(walk_rewards.get("coins", 0)) * bonus_ratio * fraction)
 	var walk_needs: Dictionary = def.get("needs", {}).duplicate(true)
 	if early:
 		_count("leash_early")
@@ -7780,6 +7869,20 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 			walk_needs[need_id] = roundi(float(walk_needs[need_id]) * walked)
 	dog.apply(walk_needs, now())
 	_apply_rewards(walk_rewards)
+	# Subir de nível: passeio inteiro com 3 patinhas no nível atual (nunca desce).
+	var level_new := 0
+	var level_gift := {}
+	if not early and not tutorial and paws >= 3 and played_level == leash_level(route) and played_level < int(rules.get("game", {}).get("level_rewards", {}).get("max", 10)):
+		level_new = played_level + 1
+		park.leash_level[route] = level_new
+		park.leash_best[route] = 0  # as patinhas do menu contam o melhor resultado do nível atual
+		level_gift = leash_level_gift(route, level_new)
+		_grant_automatic("leash_level:%s:%d" % [route, level_new], level_gift)
+		_count("leash_level_up")
+	var level_hint := false
+	if not early and not tutorial and paws < 3 and not bool(progress.seen.get("leash_level_hint", false)):
+		progress.seen["leash_level_hint"] = true
+		level_hint = true
 	_diary("walk", str(def.get("name", route)))
 	_album_event("walk_returned", {"route": route, "rare": false})
 	if tutorial:
@@ -7788,7 +7891,10 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var result := {"route": route, "paws": paws, "best": best, "courage": courage() - courage_before, "courage_before": courage_before,
 			"items": items, "greeted": greeted, "buddy": str(plan.get("buddy", {}).get("id", "")), "first_route": first_route, "level_up": level_after if level_after > level_before else 0,
 			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "needs": walk_needs,
-			"early": early, "progress": walked, "skipped": false}
+			"early": early, "progress": walked, "skipped": false,
+			"score": int(tally.score), "max_score": int(tally.max_score), "max_combo": int(tally.max_combo),
+			"record": int(park.leash_record.get(route, {}).get("score", 0)), "new_record": new_record, "prev_record": prev_record,
+			"level": played_level, "level_new": level_new, "level_gift": level_gift, "level_after": leash_level(route), "level_hint": level_hint, "tutorial": tutorial}
 	park.leash_open = {}
 	Events.leash_walk_finished.emit(result)
 	_changed()
@@ -7846,27 +7952,15 @@ func advance_leash_tutorial(step: int) -> void:
 		_changed()
 
 
-## DEV: começa e termina uma rodada com um relatório montado do plano (perfeito ou ruim).
+## DEV: começa e termina uma rodada com um relatório montado do plano (perfeito ou sem apertar nada; a história sempre se segura).
 func dev_leash_walk(route: String, perfect: bool) -> Dictionary:
 	if not BuildInfo.is_dev():
 		return {"error": "Só na versão de testes"}
 	var plan := start_leash_walk(route)
 	if plan.has("error"):
 		return plan
-	var sniffed: Array = []
-	var held: Array = []
-	var calmed: Array = []
-	if perfect:
-		for event: Dictionary in plan.events:
-			if event.kind == "scent":
-				sniffed.append(int(event.i))
-			elif event.kind == "story" or (event.kind == "scare" and bool(event.get("forced_calm", false))):
-				calmed.append(int(event.i))
-			elif event.kind == "scare":
-				held.append(int(event.i))
-	var report := {"elapsed": float(plan.duration), "green_ratio": 0.9 if perfect else 0.2, "sniffed": sniffed, "held": held, "calmed": calmed,
-			"greeted": LeashRules.plan_friends(plan) if perfect else []}
-	park.leash_open["started_at"] = now() - float(plan.duration)  # o relógio de parede também precisa passar
+	var report := LeashRules.report_for(plan, Database.leash, "perfect" if perfect else "story")
+	park.leash_open["started_at"] = now() - float(plan.duration) - 2.0  # o relógio de parede também precisa passar
 	return leash_walk_finish(str(plan.id), report)
 
 

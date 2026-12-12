@@ -73,29 +73,44 @@ func sleep_a_bit() -> void:
 		state.set_sleeping(false)
 
 
-## Relatório de uma pessoa: cheira parte dos cheiros, segura parte dos sustos, cumprimenta quem aparece.
+## Relatório de uma pessoa: pula bem uma parte dos obstáculos (`green` = a habilidade), cava parte dos cheiros, segura parte
+## dos sustos e cumprimenta quem aparece. A pontuação sai do `LeashRules.tally`, como na tela.
 func report_for(plan: Dictionary) -> Dictionary:
-	var sniffed: Array = []
+	var rules: GDScript = load("res://scripts/state/leash_rules.gd")
+	var results := {}
+	var dug: Array = []
 	var held: Array = []
-	var calmed: Array = []
 	var n_scent := 0
 	var n_scare := 0
 	for event: Dictionary in plan.events:
 		var kind := str(event.kind)
-		if kind == "scent":
+		var i := int(event.i)
+		if kind in ["obstacle", "treat"]:
+			var roll := float((i * 37) % 100) / 100.0
+			var skill := float(q.green)
+			results[str(i)] = "perfect" if roll < skill * 0.6 else ("good" if roll < skill else "miss")
+		elif kind == "scent":
 			n_scent += 1
 			if float(n_scent) <= ceil(float(q.sniff) * 10.0) and (q.sniff >= 1.0 or n_scent % 2 == 1):
-				sniffed.append(int(event.i))
-		elif kind == "story" or (kind == "scare" and bool(event.get("forced_calm", false))):
-			calmed.append(int(event.i))
+				dug.append(i)
+		elif kind == "story":
+			held.append(i)
 		elif kind == "scare":
 			n_scare += 1
 			if q.hold >= 1.0 or n_scare % 2 == 1:
-				held.append(int(event.i))
+				held.append(i)
 	var greeted: Array = []
 	if bool(q.greet):
 		greeted = _plan_friends(plan)
-	return {"elapsed": float(plan.duration), "green_ratio": float(q.green), "sniffed": sniffed, "held": held, "calmed": calmed, "greeted": greeted}
+	var report := {"elapsed": float(plan.duration) + 2.0, "results": results, "dug": dug, "held": held, "greeted": greeted}
+	var total: Dictionary = rules.call("tally", plan, report, rules_data())
+	report["score"] = int(total.score)
+	report["max_combo"] = int(total.max_combo)
+	return report
+
+
+func rules_data() -> Dictionary:
+	return db.leash
 
 
 func _plan_friends(plan: Dictionary) -> Array:

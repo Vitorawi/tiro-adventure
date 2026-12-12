@@ -77,7 +77,7 @@ static func _lists() -> Dictionary:
 	var open: Array[String] = []
 	var closed: Array[String] = []
 	for id: String in Database.walks.get("walks", {}):
-		if bool(Database.walks.walks[id].get("hidden_list", false)):
+		if bool(Database.walks.walks[id].get("hidden_list", false)) and not GameState.walk_listed_later(id):
 			continue
 		if GameState.walk_lock_error(id) == "":
 			open.append(id)
@@ -276,7 +276,10 @@ static func _photo(path: String) -> Control:
 
 
 ## Linha do topo: foto + (nome, extra) na coluna da direita.
-static func _top_row(path: String, title: String, extra: Control, width: float) -> Control:
+const LevelUi := preload("res://scripts/ui/leash_level_ui.gd")
+
+
+static func _top_row(path: String, title: String, extra: Control, width: float, badge: Control = null) -> Control:
 	var row := UiKit.hbox(10)
 	row.name = "TopRow"
 	row.custom_minimum_size.y = ROW_A
@@ -286,7 +289,7 @@ static func _top_row(path: String, title: String, extra: Control, width: float) 
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
-	var avail := width - PAD * 2.0 - PHOTO.x - PHOTO_BORDER * 2.0 - 10.0
+	var avail := width - PAD * 2.0 - PHOTO.x - PHOTO_BORDER * 2.0 - 10.0 - (46.0 if badge != null else 0.0)
 	var px := 17
 	for candidate in [17, 16, 15, 14, 13]:
 		px = candidate
@@ -300,6 +303,7 @@ static func _top_row(path: String, title: String, extra: Control, width: float) 
 	if extra != null:
 		column.add_child(extra)
 	row.add_child(column)
+	# O medalhão (badge) fica solto no canto do cartão (quem chama põe): aqui só reserva a largura do nome.
 	return row
 
 
@@ -503,6 +507,8 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 	if not locked and leash_here and not (junto_ok and deixar_ok):
 		action_rows = (1 if junto_ok or junto_lock else 0) + 1
 	var height := PAD * 2.0 + ROW_A + GAP + ACTION_H * action_rows + GAP * (action_rows - 1)
+	if leash_here and not locked:
+		height += 10.0  # linha das patinhas do melhor resultado (3ª linha ao lado da foto)
 	if not finds.is_empty():
 		height += strip_h + GAP
 	var card := _shell("WalkCard_" + id, height)
@@ -519,7 +525,14 @@ static func _walk_card(id: String, width: float, locked: bool, primary: bool) ->
 	if leash_here:
 		extra.add_child(_best_paws(id))
 	var body := _body(card)
-	body.add_child(_top_row(GameState.walk_postcard(id), str(data.name), extra, width))
+	var badge: Control = null
+	if leash_here and not locked:
+		badge = LevelUi.medal(GameState.leash_level(id), 36.0, "LevelMedal_" + id, LevelUi.open_panel.bind(id))
+	body.add_child(_top_row(GameState.walk_postcard(id), str(data.name), extra, width, badge))
+	if badge != null:
+		# Solto no canto de cima à direita: não empurra as linhas nem aumenta a altura do cartão.
+		card.add_child(badge)
+		badge.position = Vector2(width - PAD - badge.custom_minimum_size.x + 4.0, PAD - 4.0)
 	if not finds.is_empty():
 		body.add_child(_strip(finds))
 	if locked:
