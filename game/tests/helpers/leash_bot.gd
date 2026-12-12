@@ -1,6 +1,6 @@
 extends RefCounted
 ## Jogador-robô do Passear junto (só para testes e capturas): para cada evento diz QUANDO tocar ou deslizar, no relógio do plano.
-##   pulo simples: toque em t-0,25 · pulo duplo: toque em t-0,55 e de novo em t-0,27 · abaixar: deslize em t-0,30.
+##   pulo simples: toque em t-0,36 · pulo duplo: toque em t-0,70 e de novo em t-0,34 · abaixar: deslize em t-0,32.
 
 
 ## [{t, act: "tap"|"swipe"}] para o evento (vazio se não pede nada).
@@ -14,72 +14,22 @@ static func actions(event: Dictionary, duration: float) -> Array:
 		need = "double"
 	match need:
 		"double":
-			return [{"t": t - 0.55, "act": "tap"}, {"t": t - 0.27, "act": "tap"}]
+			return [{"t": t - 0.70, "act": "tap"}, {"t": t - 0.34, "act": "tap"}]
 		"duck":
-			return [{"t": t - 0.30, "act": "swipe"}]
-	return [{"t": t - 0.25, "act": "tap"}]
+			return [{"t": t - 0.32, "act": "swipe"}]
+	return [{"t": t - 0.36, "act": "tap"}]
 
 
 # --- Bot probabilístico (só para medir os níveis): física idêntica à do jogo, com erro de tempo e esquecimentos ---------------
 
-## Roda uma janela de evento com toques sorteados e devolve o resumo para `LeashRules.grade_window`.
+## Roda uma janela de evento com toques sorteados e devolve o resumo para `LeashRules.grade_window` (a física é a de `LeashRules`).
 static func _window(event: Dictionary, duration: float, game: Dictionary, hw: float, sigma: float, lapse: float, rng: RandomNumberGenerator) -> Dictionary:
-	var phys: Dictionary = game.physics
 	var t := float(event.t) * duration
-	var acts: Array = actions(event, duration)
-	var jitter: Array = []
-	for act: Dictionary in acts:
-		jitter.append({"t": float(act.t) - t + rng.randfn(0.0, sigma), "act": act.act})
-	var forget := rng.randf() < lapse
-	var g := 8.0 / pow(float(game.jump_seconds), 2.0)
-	var v0 := g * float(game.jump_seconds) * 0.5
-	var h := 0.0
-	var vy := 0.0
-	var air := 0
-	var duck := 0.0
-	var since := 0.0
-	var out := {"hmin": 99.0, "hmax": -1.0, "duck_all": true, "duck_any": false, "d_since": -1.0, "d_left": 0.0}
-	var rel := -1.2
-	var step := 1.0 / 60.0
-	var taken: Array = []
-	while rel <= hw:
-		if not forget:
-			for n in jitter.size():
-				if not n in taken and rel >= float(jitter[n].t):
-					taken.append(n)
-					if str(jitter[n].act) == "swipe":
-						if h > 0.0 or vy > 0.0:
-							vy = -float(phys.fall_speed)
-						elif duck <= 0.0:
-							duck = float(phys.duck_seconds)
-							since = 0.0
-					elif h <= 0.0 and vy <= 0.0:
-						vy = v0
-						h = 0.0001
-						air = 0
-					elif air < 1:
-						air += 1
-						vy = v0 * float(phys.double_boost)
-		if duck > 0.0:
-			duck = maxf(0.0, duck - step)
-			since += step
-		if h > 0.0 or vy != 0.0:
-			vy -= g * step
-			h += vy * step
-			if h <= 0.0 and vy <= 0.0:
-				h = 0.0
-				vy = 0.0
-				air = 0
-		if rel >= -hw:
-			out.hmin = minf(float(out.hmin), h)
-			out.hmax = maxf(float(out.hmax), h)
-			out.duck_all = bool(out.duck_all) and duck > 0.0
-			out.duck_any = bool(out.duck_any) or duck > 0.0
-			if float(out.d_since) < 0.0 and rel <= -hw + step * 1.5:
-				out.d_since = since if duck > 0.0 else -1.0
-			out.d_left = duck
-		rel += step
-	return out
+	var acts: Array = []
+	if rng.randf() >= lapse:
+		for act: Dictionary in actions(event, duration):
+			acts.append({"t": float(act.t) - t + rng.randfn(0.0, sigma), "act": act.act})
+	return LeashRules.simulate_window(acts, hw, game)
 
 
 ## Um passeio jogado pelo bot: devolve {paws, score, fraction}.
@@ -89,7 +39,7 @@ static func play(plan: Dictionary, rules: Dictionary, sigma0: float, lapse: floa
 	var speed: Array = plan.speed
 	var sigma := sigma0 * pow(float(speed[0]) / 1.0, 1.2)
 	var hw := float(plan.get("hit_window", game.physics.hit_window))
-	sigma *= hw / 0.12
+	sigma *= hw / 0.2
 	var results := {}
 	var dug: Array = []
 	var held: Array = []

@@ -44,7 +44,7 @@ func run() -> void:
 			check(int(db.quests[quest].get("chapter", 0)) == int(lesson.day), "a lição %s fica no capítulo do passo %s" % [id, quest])
 	for gone: String in ["eggs", "snack", "tricks", "growth", "soup", "key_dish", "meal_trick", "pair", "paw", "down", "clue", "checklist", "name", "bath"]:
 		check(not ids.has(gone), "lição que repetia saiu: " + gone)
-	check(db.week_tutorials.size() <= 54, "lições enxutas (39 da semana + 14 da Praça e mata: leash_on, leash_go, park_open, pipoca_hi, pipoca_calm, duo, fala, walk_menu, trail, trail_fred, trail_guide, wood_order, mel_hi, milk_dish, bolota_hi): %d" % db.week_tutorials.size())
+	check(db.week_tutorials.size() <= 54, "lições enxutas (39 da semana + 14 da Praça e mata: leash_on, leash_training, park_open, pipoca_hi, pipoca_calm, duo, fala, walk_menu, trail, trail_fred, trail_guide, wood_order, mel_hi, milk_dish, bolota_hi): %d" % db.week_tutorials.size())
 	# Os dois jeitos de passear: depois do 1º junto, a lição da Rua das flores mostra a coragem e a mão no Passear junto (verde).
 	check(not ids.has("leash_panel") and not ids.has("courage_bar"), "leash_panel e courage_bar saíram (a Nina explica na conversa)")
 	for lesson: Dictionary in db.week_tutorials:

@@ -148,6 +148,10 @@ static func _frame(model: Dictionary, width: float, only: String = "") -> Contro
 					break
 				if found:
 					break
+	if only == "" and GameState.leash_training_done() and not ordered.is_empty():
+		var training := _training_card(card_w)
+		holder.add_child(training)
+		natural += training.custom_minimum_size.y + GAP
 	for id: String in ordered:
 		var card := _walk_card(id, card_w, false, id == green_id)
 		holder.add_child(card)
@@ -481,6 +485,24 @@ static func _status_baggage(width: float) -> Control:
 				Events.world_requested.emit(str(data.get("world", "house")), str(data.get("place", ""))))
 			go.name = "GoDepot"
 			body.add_child(_action_row(go))
+	return card
+
+
+## Treino na coleira para repetir quando quiser: sem energia, sem prêmio, impossível perder.
+static func _training_card(width: float) -> Control:
+	var card := _shell("TrainingCard", PAD * 2.0 + 28.0 + GAP + ACTION_H)
+	var body := _body(card)
+	var title := StepCardUi.wood(str(Database.leash.get("training", {}).get("head", "Treino")) + " na coleira", 18)
+	title.name = "TrainingTitle"
+	body.add_child(title)
+	var button := _button("Treinar", true, BTN_W, func() -> void: LeashWalk.start_training())
+	button.name = "TrainingGo"
+	var note := StepCardUi.wood("Pular, agachar e pulo duplo. Sem energia.", 13)
+	note.name = "TrainingNote"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(note)
+	body.add_child(_action_row(button))
+	card.custom_minimum_size.y = PAD * 2.0 + 24.0 + 36.0 + ACTION_H + GAP * 2.0
 	return card
 
 

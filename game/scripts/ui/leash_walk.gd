@@ -24,7 +24,7 @@ const TIRO_X := 0.44
 const GROUND := 0.80
 const TIRO_H := 96.0
 const LAIS_H := 130.0
-const JUMP_H := 66.0
+const JUMP_H := 112.0
 const PET_ALL := ["puddle", "log", "pebble"]
 ## Cores provisórias por cenário (só se faltar a arte de fundo): céu, morros, chão, caminho, copa das árvores.
 const SCENES := {
@@ -67,7 +67,9 @@ var _results: Dictionary = {}
 var _dug: Array[int] = []
 var _held: Array[int] = []
 var _greeted: Array[String] = []
-var _taps: Array[float] = []  # relógio de cada pulo aceito
+var _inputs: Array[Dictionary] = []  # {t: relógio do plano, act: tap|swipe}: os toques que a física (e o validate) refazem
+var _m: Dictionary = LeashRules.motion_new()  # física do Tiro (a mesma de `LeashRules`)
+var _step_acc := 0.0
 var _jump_t := -1.0  # segundos desde que saiu do chão (-1 = no chão)
 var _h := 0.0  # altura do Tiro em "pulos" (1,0 = o pico do pulo simples)
 var _vy := 0.0
@@ -114,7 +116,9 @@ var _tex: Dictionary = {}
 var _fx_list: Array[Dictionary] = []
 var _main: Node
 # Tutorial do primeiro passeio (`leash.json → tutorial`): o passo pausa o jogo e espera a ação.
-var _tutorial := false
+var _tutorial := false  # (antigo tutorial dentro do passeio: não existe mais; o treino é outra rodada)
+var _training := false  # rodada de TREINO (pular, agachar, pulo duplo): sem energia, sem prêmio, impossível perder
+var _train: Dictionary = {}
 var _tut_step := 0
 var _tut_wait := ""
 var _tut_since := 0.0
@@ -153,15 +157,24 @@ static func running() -> LeashWalk:
 
 ## Abre pelo painel Passeios, pelo "Ir" da missão ou pelo DEV. Erro do motor (cansado, dormindo, bloqueado): aviso e não abre.
 static func start(route_id: String, buddy: String = "") -> LeashWalk:
+	# Antes do primeiro passeio vem o treino: "Ir até a Praça" sem ter treinado abre o treino.
+	if route_id == "training" or (route_id == "to_park" and not GameState.leash_training_done()):
+		return start_training()
 	var host := GameState.get_tree().root.get_node_or_null("Main")
 	return open(host if host != null else GameState.get_tree().root, route_id, {"buddy": buddy})
+
+
+## Treino na coleira (Laís e Tiro, três lições e um passeio curtinho misturado). Pode ser repetido pelo menu de Passeios.
+static func start_training() -> LeashWalk:
+	var host := GameState.get_tree().root.get_node_or_null("Main")
+	return open(host if host != null else GameState.get_tree().root, "training", {"training": true})
 
 
 static func open(host: Node, route_id: String, options: Dictionary = {}) -> LeashWalk:
 	if is_instance_valid(current):
 		return null
 	WalksUi.focus_route = ""
-	var plan_data := GameState.start_leash_walk(route_id, str(options.get("buddy", "")))
+	var plan_data := GameState.start_leash_training() if bool(options.get("training", false)) else GameState.start_leash_walk(route_id, str(options.get("buddy", "")))
 	if plan_data.has("error"):
 		Events.toast_requested.emit(str(plan_data.error))
 		return null
@@ -183,11 +196,14 @@ func _ready() -> void:
 	_block = GameState.walk_def(route).get("leash", {})
 	_events = plan.get("events", [])
 	_duration = float(plan.get("duration", _rules.get("duration", 40)))
-	_tutorial = bool(plan.get("tutorial", false))
-	_tut_step = GameState.park.leash_tutorial if _tutorial else 5
+	_training = bool(plan.get("training", false))
+	_tutorial = false
+	_tut_step = 5
+	if _training:
+		_block = {"bg": str(_rules.get("training", {}).get("bg", "park_loop"))}
 	for i in _events.size():
 		_ev[i] = {"phase": "wait"}
-	_best_score = GameState.leash_record(route)
+	_best_score = 0 if _training else GameState.leash_record(route)
 	_max_total = maxi(1, int(LeashRules.tally(plan, LeashRules.report_for(plan, _rules, "perfect"), _rules).max_score))
 	_build()
 	set_process(not manual)
@@ -197,6 +213,8 @@ func _ready() -> void:
 	_refresh_hud()
 	_clear_notice.call_deferred()
 	_level_banner.call_deferred()
+	if _training:
+		_train_start()
 
 
 ## Nenhum aviso fica por cima do jogo (a fila da casca segura os novos até a tela de resultado fechar).
@@ -213,7 +231,7 @@ func cancel() -> void:
 
 
 func _close() -> void:
-	if not finished:
+	if not finished and not _training:
 		GameState.cancel_leash_walk(str(plan.get("id", "")))
 	_release_host()
 	current = null
@@ -222,7 +240,7 @@ func _close() -> void:
 
 
 func _exit_tree() -> void:
-	if not finished and not plan.is_empty():
+	if not finished and not plan.is_empty() and not _training:
 		GameState.cancel_leash_walk(str(plan.get("id", "")))
 	_release_host()
 	if current == self:
@@ -474,36 +492,37 @@ func press() -> void:
 	holding = true
 	if finished or confirming:
 		return
-	if state == "tutorial" and _time - _tut_since < 0.5 and _tut_wait != "end":
-		return
-	if state == "tutorial" and _tut_wait == "hint":
-		_hint_resume()
-		return
-	var snap := {"h": _h, "vy": _vy, "air": _air_jumps, "jt": _jump_t, "taps": _taps.size(), "was": false}
+	if state == "tutorial":
+		if _time - _tut_since < 0.3 and _tut_wait != "double2":
+			return
+		if _tut_wait == "hint":
+			_hint_resume()
+		elif _training and _tut_wait in ["jump", "double", "double2"]:
+			_jump()
+			_tutorial_on_press()
+		return  # "duck": espera o deslize
+	var snap := {"m": _m.duplicate(), "inputs": _inputs.size(), "was": false}
 	if state == "dig":
 		_dig_tap()
 	elif _scare_open():
 		pass  # o toque vira "segurar": o susto lê `holding`
-	elif state == "walk" or state == "tutorial":
+	elif state == "walk":
 		snap["was"] = _jump()
 		if _swipes.has(-1) and not bool((_swipes[-1] as Dictionary).done):
 			(_swipes[-1] as Dictionary)["snap"] = snap
 		for key: Variant in _swipes.keys():
 			if not (_swipes[key] as Dictionary).has("snap") and not bool((_swipes[key] as Dictionary).done):
 				(_swipes[key] as Dictionary)["snap"] = snap
-	_tutorial_on_press()
 
 
 ## Desfaz o pulo que o toque pediu (virou deslize).
 func _restore_press(snap: Dictionary) -> void:
 	if not bool(snap.get("was", false)):
 		return
-	_h = float(snap.h)
-	_vy = float(snap.vy)
-	_air_jumps = int(snap.air)
-	_jump_t = float(snap.jt)
-	while _taps.size() > int(snap.taps):
-		_taps.pop_back()
+	_m = (snap.m as Dictionary).duplicate()
+	_pull()
+	while _inputs.size() > int(snap.inputs):
+		_inputs.pop_back()
 
 
 ## O dedo subiu (se era o último, deixou de segurar).
@@ -528,44 +547,47 @@ func _scare_open() -> bool:
 	return false
 
 
+## PULA (toque): do chão, ou o pulo duplo no ar (sempre aceito uma vez por salto). A física é a de `LeashRules`.
 func _jump() -> bool:
-	if _h <= 0.0 and _vy <= 0.0:
-		_vy = _v0()
-		_h = 0.0001
-		_jump_t = 0.0
-		_air_jumps = 0
-		_dust(_tiro_foot(), 4)
-	elif _air_jumps < 1:
-		_air_jumps += 1
-		_vy = _v0() * float(_game.get("physics", {}).get("double_boost", 0.9))
-		_sparkle(_tiro_foot() - Vector2(0.0, 30.0 * _k()), 6, "spark")
-	else:
+	var grounded := LeashRules.on_ground(_m)
+	if not LeashRules.motion_tap(_m, _game):
 		return false
-	_taps.append(_clock)
+	_pull()
+	if grounded:
+		_dust(_tiro_foot(), 4)
+	else:
+		_sparkle(_tiro_foot() - Vector2(0.0, 30.0 * _k()), 6, "spark")
+	_inputs.append({"t": snappedf(_clock, 0.001), "act": "tap"})
 	Haptics.tap()
 	return true
 
 
 ## ABAIXAR (deslizar para baixo): no chão o Tiro se encolhe; no ar ele desce rápido.
 func swipe_down() -> void:
-	if finished or confirming or state != "walk" or _scare_open():
+	if finished or confirming or _scare_open():
 		return
-	var phys: Dictionary = _game.get("physics", {})
-	if _h > 0.0 or _vy > 0.0:
-		_vy = -float(phys.get("fall_speed", 14.0))
-	elif _duck_left <= 0.0:
-		_duck_left = float(phys.get("duck_seconds", 0.6))
-		_duck_since = 0.0
+	if state != "walk" and not (state == "tutorial" and _tut_wait == "duck"):
+		return
+	var grounded := LeashRules.on_ground(_m)
+	var was_duck := float(_m.duck) > 0.0
+	LeashRules.motion_swipe(_m, _game)
+	_pull()
+	_inputs.append({"t": snappedf(_clock, 0.001), "act": "swipe"})
+	if grounded and not was_duck:
 		Haptics.tap()
 		_dust(_tiro_foot(), 3)
+	if state == "tutorial":
+		_tutorial_on_press()
 
 
-func _g() -> float:
-	return 8.0 / pow(float(_game.get("jump_seconds", 0.5)), 2.0)
-
-
-func _v0() -> float:
-	return _g() * float(_game.get("jump_seconds", 0.5)) * 0.5
+## Copia a física pura para as variáveis que a tela lê (altura, abaixado...).
+func _pull() -> void:
+	_h = float(_m.h)
+	_vy = float(_m.vy)
+	_air_jumps = int(_m.air)
+	_duck_left = float(_m.duck)
+	_duck_since = float(_m.since)
+	_jump_t = 0.0 if (_h > 0.0 or _vy != 0.0) else -1.0
 
 
 ## O Tiro está encolhido (abaixado)?
@@ -640,21 +662,17 @@ func _tick_powers(delta: float) -> void:
 	_was_excited = now_excited
 
 
+## Passo fixo de 1/120 s (o mesmo da simulação): só corre andando; nas pausas (dicas, cheiro, susto) o Tiro congela.
 func _tick_physics(delta: float) -> void:
-	if _duck_left > 0.0:
-		_duck_left = maxf(0.0, _duck_left - delta)
-		_duck_since += delta
-	if _h > 0.0 or _vy != 0.0:
-		_jump_t = maxf(_jump_t, 0.0) + delta
-		_vy -= _g() * delta
-		_h += _vy * delta
-		if _h <= 0.0 and _vy <= 0.0:
-			_h = 0.0
-			_vy = 0.0
-			_air_jumps = 0
-			_jump_t = -1.0
+	if state not in ["walk", "ending"]:
+		return
+	_step_acc += delta
+	while _step_acc >= LeashRules.MOTION_STEP:
+		_step_acc -= LeashRules.MOTION_STEP
+		if LeashRules.motion_step(_m, LeashRules.MOTION_STEP, _game):
 			_land_until = _time + 0.14
 			_dust(_tiro_foot(), 3)
+	_pull()
 
 
 func _advance_clock(delta: float) -> void:
@@ -685,25 +703,27 @@ func _eval_events() -> void:
 			continue
 		match str(event.kind):
 			"obstacle", "treat", "bone", "power":
-				if _tutorial_pause_jump(i, t - lead):
+				if _training and _train_freeze(i, event, t):
 					return
-				if _hint_due(i, event, t):
+				if not _training and _hint_due(i, event, t):
 					return
 				if _clock >= t - hw:
-					_sample(i, event)
+					_note_auto(i, event)
 				if _clock >= t + hw:
 					_grade_window(i, event, t)
 			"scent":
-				if _clock >= t and str(data.phase) == "wait":
-					_start_dig(i)
-					return
+				if str(data.phase) == "wait":
+					if _hint_due(i, event, t):
+						return
+					if _clock >= t:
+						_start_dig(i)
+						return
 			"scare", "story":
-				var forced := bool(event.get("forced_calm", false)) or (_tutorial and _tut_step <= 3)
+				var forced := bool(event.get("forced_calm", false))
+				if str(data.phase) == "wait" and str(event.kind) == "scare" and _hint_due(i, event, t):
+					return
 				if str(data.phase) == "wait" and _clock >= t - warn:
 					data["phase"] = "warn"
-					if _tutorial and _tut_step <= 3 and str(event.kind) == "scare":
-						_tutorial_show("scare", "scare")
-						return
 				if str(data.phase) == "warn" and _clock >= t:
 					if forced:
 						_start_standoff(i)
@@ -725,26 +745,18 @@ func _eval_events() -> void:
 		_first += 1
 
 
-## Anota o Tiro (altura e se está abaixado) enquanto o evento passa por ele: `hmin`/`hmax` e se abaixou o tempo todo.
-func _sample(i: int, event: Dictionary) -> void:
-	var data: Dictionary = _ev[i]
-	data["hmin"] = minf(float(data.get("hmin", 99.0)), _h)
-	data["hmax"] = maxf(float(data.get("hmax", -1.0)), _h)
-	data["duck_all"] = bool(data.get("duck_all", true)) and _duck_left > 0.0
-	data["duck_any"] = bool(data.get("duck_any", false)) or _duck_left > 0.0
-	if not data.has("d_since"):
-		data["d_since"] = _duck_since if _duck_left > 0.0 else -1.0
-	data["d_left"] = _duck_left
+## No modo empolgado os obstáculos baixos passam sozinhos (a nota sai "perfeita"). A altura e o abaixar vêm da simulação.
+func _note_auto(i: int, event: Dictionary) -> void:
 	if _excited() and str(event.get("fam", "")) == "low":
-		data["auto"] = true
+		_ev[i]["auto"] = true
 
 
-## Dica de primeira vez (pulo duplo, abaixar, poder, osso): o jogo pausa um instante com a mãozinha.
 func _hint_due(i: int, event: Dictionary, t: float) -> bool:
-	if _tutorial or str(_ev[i].phase) != "wait":
+	if _training or str(_ev[i].phase) != "wait":
 		return false
 	var id := _hint_for(event)
-	if id == "" or GameState.leash_hint_seen(id) or _clock < t - 1.1:
+	var ahead := 1.1 if str(event.kind) != "scare" else _warn_seconds() + 0.6
+	if id == "" or GameState.leash_hint_seen(id) or _clock < t - ahead:
 		return false
 	_hint_show(id)
 	return true
@@ -757,6 +769,10 @@ func _hint_for(event: Dictionary) -> String:
 			return need if need in ["double", "duck"] else ""
 		"bone":
 			return "bone"
+		"scent":
+			return "scent"
+		"scare":
+			return "scare"
 		"power":
 			return "power_" + str(event.id)
 	return ""
@@ -806,16 +822,17 @@ func _warn_seconds() -> float:
 
 func _grade_window(i: int, event: Dictionary, t: float) -> void:
 	var data: Dictionary = _ev[i]
-	if not data.has("hmin"):
-		_sample(i, event)
-	var phys: Dictionary = _game.get("physics", {})
 	var kind := str(event.kind)
 	var grade := "miss"
 	if kind == "obstacle" and bool(data.get("auto", false)):
 		grade = "perfect"
 	else:
-		grade = LeashRules.grade_window(event, data, phys, kind == "treat" and _magnet_until > 0.0 and _magnet_until >= t - _hit_window())
+		# A nota sai da MESMA física que desenha o Tiro, refeita com os toques gravados (`LeashRules.grade_inputs`).
+		grade = LeashRules.grade_inputs(event, _duration, _inputs, _hit_window(), _rules, kind == "treat" and _magnet_until > 0.0 and _magnet_until >= t - _hit_window())
 	data["phase"] = "done"
+	if _training:
+		_train_graded(i, grade)
+		return
 	if kind in ["obstacle", "treat"]:
 		_jumps_seen += 1
 	var origin := _object_pos(i) + Vector2(0, -26.0 * _k())
@@ -898,18 +915,13 @@ func _start_dig(i: int) -> void:
 	_dig_taps = 0
 	_dig_left = float(_game.get("dig_seconds", 2.0))
 	state = "dig"
-	if _tutorial and _tut_step <= 2:
-		_tutorial_show("scent", "scent")
-		state = "dig"  # o cheiro não espera por ninguém: o tutorial só mostra o recado
-		_tut_wait = "scent"
 
 
 func _tick_dig(delta: float) -> void:
-	# O relógio do passeio para: o Tiro fareja e o cenário descansa. No tutorial não há limite de tempo.
-	if not (_tutorial and _tut_step <= 2):
-		_dig_left -= delta
-		if _dig_left <= 0.0:
-			_finish_dig(false)
+	# O relógio do passeio para: o Tiro fareja e o cenário descansa.
+	_dig_left -= delta
+	if _dig_left <= 0.0:
+		_finish_dig(false)
 
 
 func _finish_dig(dug: bool) -> void:
@@ -923,14 +935,8 @@ func _finish_dig(dug: bool) -> void:
 		Haptics.success()
 		_dig_anim_until = _time + 0.5
 		_sparkle(_tiro_foot() + Vector2(18.0 * _k(), -8.0 * _k()), 10, "spark")
-		if _tutorial and _tut_step <= 2:
-			GameState.advance_leash_tutorial(3)
-			_tut_step = 3
 	_dig_i = -1
 	state = "walk"
-	if _tut_wait == "scent":
-		_tutorial_resume()
-		state = "walk"
 	_resolved(event)
 
 
@@ -980,9 +986,6 @@ func _scare_ok(i: int, event: Dictionary) -> void:
 		_meet_until = _time + 1.8
 		_meet_id = friend_id
 		_say_text(str(GameState.friend_def(friend_id).get("greet", "")))
-	if _tutorial and _tut_step <= 3:
-		GameState.advance_leash_tutorial(4)
-		_tut_step = 4
 	_resolved(event)
 
 
@@ -1033,13 +1036,13 @@ func _begin_ending() -> void:
 	state = "ending"
 	_end_t = 0.0
 	progress = 1.0
-	if _tutorial and _tut_step <= 4:
-		_tutorial_show("end", "end")
+
+
+func _tick_tutorial() -> void:
+	pass  # as dicas e o treino esperam o toque certo (`press` / `swipe_down`)
 
 
 func _tick_ending(delta: float) -> void:
-	if _tut_wait == "end":
-		return
 	_end_t += delta
 	if _end_t >= 1.0:
 		complete()
@@ -1047,7 +1050,7 @@ func _tick_ending(delta: float) -> void:
 
 ## "Terminar": pede a confirmação (diz o que se perde) e, só se ele confirmar, encerra o passeio valendo o trecho andado.
 func finish_early() -> void:
-	if finished or state == "ending" or _tutorial or confirming:
+	if finished or state == "ending" or _training or confirming:
 		return
 	_open_confirm()
 
@@ -1129,19 +1132,9 @@ func _confirm_end() -> void:
 
 ## "Pular" (só no primeiro passeio): a Praça abre do mesmo jeito, sem prêmio.
 func skip() -> void:
-	if finished or not _tutorial:
+	if finished or not _training:
 		return
-	outcome = GameState.skip_leash_walk(str(plan.id))
-	if outcome.has("error"):
-		Events.toast_requested.emit(str(outcome.error))
-		_close()
-		return
-	finished = true
-	state = "done"
-	_release_host()
-	current = null
-	hide()
-	queue_free()
+	_close()  # "Pular treino": só quem já treinou uma vez vê o botão; sai sem contar nada
 
 
 ## Monta o relatório e entrega ao `GameState`. Erro (não deveria): aviso e a rodada é desfeita (energia devolvida).
@@ -1149,7 +1142,7 @@ func complete(early: bool = false) -> void:
 	if finished:
 		return
 	var limit := clampf(progress, 0.0, 1.0) + LeashRules.EARLY_MARGIN if early else 2.0
-	report = {"elapsed": _elapsed, "results": _results.duplicate(), "dug": _dug.duplicate(), "held": _held.duplicate(), "powers": _powers.duplicate(), "greeted": _greeted.duplicate(), "level": level()}
+	report = {"elapsed": _elapsed, "results": _results.duplicate(), "dug": _dug.duplicate(), "held": _held.duplicate(), "powers": _powers.duplicate(), "greeted": _greeted.duplicate(), "level": level(), "inputs": _inputs.duplicate(true)}
 	var total := LeashRules.tally(plan, report, _rules, limit)
 	report["score"] = int(total.score)
 	report["max_combo"] = int(total.max_combo)
@@ -1169,75 +1162,51 @@ func complete(early: bool = false) -> void:
 	queue_free()
 
 
-# --- Tutorial ------------------------------------------------------------------------------------------------------
+# --- Dicas de primeira vez e treino -----------------------------------------------------------------------------------
 
-## Pulo e petisco do tutorial: o jogo para no instante ideal e o primeiro toque pula no tempo certo.
-func _tutorial_pause_jump(i: int, ideal: float) -> bool:
-	if not _tutorial or _clock < ideal:
-		return false
-	var kind := str(_events[i].kind)
-	if str(_ev[i].phase) != "wait":
-		return false
-	if kind == "obstacle" and _tut_step <= 0:
-		_clock = ideal
-		_ev[i]["phase"] = "tutorial"
-		_tutorial_show("jump", "jump")
-		return true
-	if kind == "treat" and _tut_step <= 1:
-		_clock = ideal
-		_ev[i]["phase"] = "tutorial"
-		_tutorial_show("treat", "treat")
-		return true
-	return false
-
-
-func _tutorial_show(text_key: String, wait: String) -> void:
-	_tut_since = _time
-	_tut_wait = wait
-	if state != "ending":
-		state = "tutorial" if wait != "scent" else "dig"
-	_tut_label.text = str(_texts.get("tutorial", {}).get(text_key, ""))
-	_tut_panel.show()
-	_tut_button.visible = wait == "end"
-	_hand.visible = wait != "end"
-	if not Motion.reduced and _hand.visible:
-		_hand.pivot_offset = _hand.size * 0.5
-		var tween := _hand.create_tween().set_loops()
+func _tutorial_show_hand(kind: String) -> void:
+	_hand.show()
+	_hand.scale = Vector2.ONE
+	_layout_hand()
+	if Motion.reduced:
+		return
+	_hand.pivot_offset = _hand.size * 0.5
+	var tween := _hand.create_tween().set_loops()
+	if kind == "duck":
+		var y := _hand.position.y
+		tween.tween_property(_hand, "position:y", y + 44.0 * _k(), 0.55)
+		tween.tween_property(_hand, "position:y", y, 0.05)
+	elif kind in ["double", "double2"]:
+		tween.tween_property(_hand, "scale", Vector2(0.8, 0.8), 0.16)
+		tween.tween_property(_hand, "scale", Vector2.ONE, 0.12)
+		tween.tween_property(_hand, "scale", Vector2(0.8, 0.8), 0.16)
+		tween.tween_property(_hand, "scale", Vector2.ONE, 0.56)
+	else:
 		tween.tween_property(_hand, "scale", Vector2(0.86, 0.86), 0.5)
 		tween.tween_property(_hand, "scale", Vector2.ONE, 0.5)
-	_layout_hand()
 
 
 func _layout_hand() -> void:
-	var k := _k()
 	var at := Vector2(size.x * 0.5, _stage.position.y + _stage.size.y * 0.56)
-	if _tut_wait == "scare":
-		at = Vector2(_tiro.global_position.x + _tiro.size.x * 0.4, _tiro.global_position.y + _tiro.size.y * 0.3)
-	_hand.position = at - Vector2(_hand.size.x * 0.3, -6.0 * k)
+	if _training:
+		at = Vector2(_tiro.global_position.x + _tiro.size.x * 0.5, _stage.position.y + _stage.size.y * 0.42)
+	_hand.position = at - Vector2(_hand.size.x * 0.3, -6.0 * _k())
 
 
-## O que o toque faz num passo do tutorial.
+## O toque (ou deslize) que o treino esperava chegou: o jogo volta a andar.
 func _tutorial_on_press() -> void:
-	match _tut_wait:
-		"jump":
-			GameState.advance_leash_tutorial(1)
-			_tut_step = maxi(_tut_step, 1)
-			_tutorial_resume()
-		"treat":
-			GameState.advance_leash_tutorial(2)
-			_tut_step = maxi(_tut_step, 2)
-			_tutorial_resume()
-
-
-## Passo do susto do tutorial: espera o dedo descer e segue (o susto em si é obrigatório).
-func _tick_tutorial() -> void:
-	if _tut_wait == "scare" and holding and _time - _tut_since >= 0.5:
-		_tutorial_resume()
+	if not _training:
+		return
+	var frozen := int(_train.get("frozen", -1))
+	if _ev.has(frozen):
+		(_ev[frozen] as Dictionary)["freeze_step"] = int((_ev[frozen] as Dictionary).get("freeze_step", 0)) + 1
+	_tutorial_resume()
 
 
 func _tutorial_resume() -> void:
 	_tut_wait = ""
-	_tut_panel.hide()
+	if not _training:
+		_tut_panel.hide()
 	_hand.hide()
 	_hand.scale = Vector2.ONE
 	if state == "tutorial":
@@ -1245,11 +1214,132 @@ func _tutorial_resume() -> void:
 
 
 func _tutorial_next() -> void:
-	if _tut_wait == "end":
-		_tutorial_resume()
-		state = "ending"
-		_end_t = 1.0
-		GameState.advance_leash_tutorial(5)
+	if _training and state == "training_done":
+		_train_finish()
+
+
+## Treino: o primeiro obstáculo de cada lição CONGELA o jogo no instante certo, com a mãozinha, até o toque certo.
+func _train_freeze(i: int, event: Dictionary, t: float) -> bool:
+	var data: Dictionary = _ev[i]
+	if not bool(data.get("freeze", false)) or str(data.phase) != "wait" or state != "walk":
+		return false
+	var need := str(event.get("need", "jump"))
+	var lead := float(_game.get("lead", 0.36))
+	var step := int(data.get("freeze_step", 0))
+	if step >= (2 if need == "double" else 1):
+		return false
+	var ideal := t - lead
+	var wait := "jump"
+	if need == "double":
+		ideal = t - 0.70 if step == 0 else t - 0.34
+		wait = "double" if step == 0 else "double2"
+	elif need == "duck":
+		ideal = t - 0.32
+		wait = "duck"
+	if _clock < ideal:
+		return false
+	_clock = ideal
+	_train["frozen"] = i
+	_tut_since = _time
+	_tut_wait = wait
+	state = "tutorial"
+	var st := _train_stage()
+	_tut_label.text = str(_rules.training.get("second_tap", "")) if wait == "double2" else str(st.get("text", ""))
+	_tut_panel.show()
+	_tutorial_show_hand(wait)
+	return true
+
+
+func _train_cfg() -> Dictionary:
+	return _rules.get("training", {})
+
+
+func _train_stage() -> Dictionary:
+	var stages: Array = _train_cfg().get("stages", [])
+	return stages[mini(int(_train.get("stage", 0)), stages.size() - 1)]
+
+
+func _train_need() -> int:
+	var st := _train_stage()
+	return int(st.get("count", 3)) + (0 if str(st.id) == "mixed" else 1)
+
+
+func _train_start() -> void:
+	_train = {"stage": 0, "hits": 0, "frozen": -1, "spawn_at": -1.0}
+	_score.hide()
+	_tut_label.text = str(_train_stage().get("text", ""))
+	_tut_panel.show()
+	_train_spawn(true)
+
+
+## Põe o próximo obstáculo a caminho (devagar). `first` = o primeiro da lição, que congela o jogo na hora certa.
+func _train_spawn(first: bool) -> void:
+	var cfg := _train_cfg()
+	var st := _train_stage()
+	var pick := st
+	if str(st.id) == "mixed":
+		var order: Array = ["jump", "double", "duck", "jump", "duck", "double"]
+		var want: String = order[int(_train.hits) % order.size()]
+		for other: Dictionary in cfg.stages:
+			if str(other.id) == want:
+				pick = other
+	var ids: Array = pick.get("obstacles", ["puddle"])
+	var t_abs := _clock + float(cfg.get("gap", 3.0 if first else 2.4))
+	var event := {"i": _events.size(), "t": t_abs / _duration, "kind": "obstacle", "id": str(ids[int(_train.hits) % ids.size()]), "fam": str(pick.fam), "need": str(pick.need)}
+	_events.append(event)
+	_ev[int(event.i)] = {"phase": "wait", "freeze": first and str(st.id) != "mixed", "freeze_step": 0}
+
+
+func _train_graded(i: int, grade: String) -> void:
+	var st := _train_stage()
+	if grade == "miss":
+		_pop(str(st.get("retry", "Quase!")), "missing")
+		_train_spawn(false)
+		return
+	_train["hits"] = int(_train.hits) + 1
+	_pop(str(st.get("ok", "Isso!")), "gold")
+	Haptics.success()
+	_sparkle(_tiro_foot() + Vector2(0, -50.0 * _k()), 8, "spark")
+	if int(_train.hits) < _train_need():
+		_train_spawn(false)
+		return
+	_train["stage"] = int(_train.stage) + 1
+	_train["hits"] = 0
+	if int(_train.stage) >= (_train_cfg().stages as Array).size():
+		_train_done()
+		return
+	_tut_label.text = str(_train_stage().get("text", ""))
+	_train_spawn(true)
+
+
+func _train_done() -> void:
+	state = "training_done"
+	_tut_label.text = "%s\n%s" % [str(_train_cfg().get("done_title", "Pronto!")), str(_train_cfg().get("done_text", ""))]
+	_tut_panel.show()
+	var go := GameState.progress.stat("leash_walk:to_park") == 0
+	_tut_button.text = str(_train_cfg().get("go" if go else "back", "Ir"))
+	_tut_button.show()
+	_hand.hide()
+	_hint.text = ""
+	_layout()
+	_sparkle(_tiro_foot() + Vector2(0, -60.0 * _k()), 14, "heart")
+	Haptics.success()
+
+
+## O botão do cartão final: conta o treino e (se ainda não passeou até a Praça) já começa o primeiro passeio.
+func _train_finish() -> void:
+	if finished:
+		return
+	var go := GameState.progress.stat("leash_walk:to_park") == 0
+	GameState.finish_leash_training()
+	finished = true
+	state = "done"
+	_release_host()
+	current = null
+	hide()
+	queue_free()
+	if go:
+		LeashWalk.start.call_deferred("to_park")
 
 
 # --- Texto, estalos e efeitos --------------------------------------------------------------------------------------
@@ -1272,7 +1362,7 @@ var _three_said := false
 
 ## Faixa rápida (~1 s, não bloqueia) com o medalhão do nível e a novidade principal. Nada no tutorial nem na primeira vez no nível 1.
 func _level_banner() -> void:
-	if finished or _tutorial or not is_instance_valid(_stage):
+	if finished or _training or not is_instance_valid(_stage):
 		return
 	var lvl := level()
 	var first_here := GameState.progress.stat("leash_walk:" + route) == 0
@@ -1664,7 +1754,7 @@ func _tiro_frame() -> Texture2D:
 
 func _refresh_hud() -> void:
 	var message := ""
-	if _tut_wait != "":
+	if _tut_wait != "" or _training:
 		message = ""
 	elif state == "dig":
 		message = str(_texts.get("hint_dig", ""))
@@ -1676,8 +1766,8 @@ func _refresh_hud() -> void:
 		message = str(_texts.get("hint_jump", ""))
 	_hint.text = message
 	var open_end := state not in ["ending", "done"] and not finished
-	_finish.visible = open_end and not _tutorial
-	_skip.visible = open_end and _tutorial
+	_finish.visible = open_end and not _training
+	_skip.visible = open_end and _training and state != "training_done" and GameState.leash_training_done()
 
 
 ## Falta pouco para um obstáculo ou petisco chegar (dica "Toque para pular!", só nos dois primeiros do passeio).
@@ -2227,7 +2317,43 @@ func _draw_fx() -> void:
 				_fx.draw_circle(at, r, Color(0.72, 0.6, 0.45, alpha * 0.8))
 
 
+## Treino: as quatro lições em pílulas ("1/3 Pular"...), a atual dourada e enchendo com os acertos.
+func _draw_train_track() -> void:
+	var stages: Array = _train_cfg().get("stages", [])
+	var w := _track.size.x
+	var h := _track.size.y
+	var weights: Array[float] = [1.0, 1.15, 1.45, 1.25]
+	var total := 0.0
+	for n in stages.size():
+		total += weights[mini(n, weights.size() - 1)]
+	var gap := 5.0
+	var usable := w - gap * float(stages.size() - 1)
+	var font := HomeUi.theme(12).default_font
+	var x := 0.0
+	for n in stages.size():
+		var pill_w := usable * weights[mini(n, weights.size() - 1)] / total
+		var box := Rect2(x, 2.0, pill_w, h - 4.0)
+		x += pill_w + gap
+		var current := n == int(_train.get("stage", 0)) and state != "training_done"
+		var done := n < int(_train.get("stage", 0)) or state == "training_done"
+		_track.draw_rect(box.grow(2.0), Palette.WOOD_INK)
+		_track.draw_rect(box, Palette.GO if done else (Palette.WOOD_CREAM if not current else Color(1.0, 0.95, 0.75)))
+		if current:
+			var fraction := clampf(float(_train.get("hits", 0)) / float(maxi(1, _train_need())), 0.0, 1.0)
+			_track.draw_rect(Rect2(box.position, Vector2(box.size.x * fraction, box.size.y)), Palette.HONEY)
+		var st: Dictionary = stages[n]
+		var label := str(st.get("name", ""))
+		if n < 3:
+			label = "%d/3 %s" % [n + 1, label]
+		var ink := Color.WHITE if done else Palette.WOOD_INK
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		_track.draw_string(font, Vector2(box.position.x + (box.size.x - width) * 0.5, box.position.y + box.size.y * 0.5 + 4.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)
+
+
 func _draw_track() -> void:
+	if _training:
+		_draw_train_track()
+		return
 	var w := _track.size.x
 	var h := _track.size.y
 	var y := h * 0.5

@@ -380,7 +380,7 @@ const PENDING_PRODUCE: Array[String] = ["crate"]
 
 ## Contadores do plano "Praça e mata": o Passear junto (E01), a coragem (E00) e os que as etapas 04, 06 e 07 criam.
 func _praca_counter(key: String) -> bool:
-	if key == "calm" or key == "routes":
+	if key == "calm" or key == "routes" or key == "leash_training":
 		return true
 	if key.begins_with("leash_walk:"):
 		return not db.get("walks").walks.get(key.trim_prefix("leash_walk:"), {}).get("leash", {}).is_empty()
@@ -415,6 +415,8 @@ func _validate_targets() -> void:
 				progress.claimed_quests[id] = true
 		for id: String in line_done:
 			progress.claimed_quests[id] = true
+		if chapter >= 13:
+			progress.claimed_quests["park_loop_walk"] = true  # a Volta na Praça vem antes da Pipoca e das linhas da Nina
 		_sync_owned(state)
 		for line: String in progress.lines():
 			for step: String in progress.line_quests(line):
@@ -482,6 +484,8 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		check(target.notebook in ["manual", "growth", "album", "collection", "tricks", "recipes"], id + ": aba do caderninho inexistente")
 		return
 	if target.has("growth") or target.has("intro") or target.has("farewell"):
+		return
+	if target.has("leash") and str(target.leash) == "training":
 		return
 	if target.has("leash"):
 		check(not db.get("walks").walks.get(str(target.leash), {}).get("leash", {}).is_empty(), id + ": caminho do Passear junto inexistente")

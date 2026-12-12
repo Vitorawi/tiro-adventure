@@ -437,6 +437,9 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 		"quest", "growth":
 			return false
 	# stat
+	if key == "leash_training":
+		action("treino na coleira")
+		return state.finish_leash_training() == ""
 	if key.begins_with("leash_walk:"):
 		return not walk(key.get_slice(":", 1)).is_empty()
 	if key.begins_with("route:"):

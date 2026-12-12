@@ -23,6 +23,113 @@ static func level_params(rules: Dictionary, level: int) -> Dictionary:
 	return (table[clampi(level, 1, table.size()) - 1] as Dictionary)
 
 
+# --- Física do Tiro (a MESMA para a tela, o robô e o `validate`) ------------------------------------------------------
+## Altura em "pulos" (1,0 = pico do pulo simples). Passo fixo de 1/120 s: mesma entrada, mesmo resultado.
+
+const MOTION_STEP := 1.0 / 120.0
+
+
+static func motion_new() -> Dictionary:
+	return {"h": 0.0, "vy": 0.0, "air": 0, "duck": 0.0, "since": 0.0}
+
+
+static func gravity(game: Dictionary) -> float:
+	return 8.0 / pow(float(game.get("jump_seconds", 0.75)), 2.0)
+
+
+static func launch_speed(game: Dictionary) -> float:
+	return gravity(game) * float(game.get("jump_seconds", 0.75)) * 0.5
+
+
+static func on_ground(m: Dictionary) -> bool:
+	return float(m.h) <= 0.0 and float(m.vy) <= 0.0
+
+
+## Toque: pula do chão; no ar, o pulo duplo (sempre aceito uma vez por salto). Devolve se o toque virou pulo.
+static func motion_tap(m: Dictionary, game: Dictionary) -> bool:
+	if on_ground(m):
+		m.vy = launch_speed(game)
+		m.h = 0.0001
+		m.air = 0
+		return true
+	if int(m.air) < 1:
+		m.air = int(m.air) + 1
+		m.vy = launch_speed(game) * float(game.get("physics", {}).get("double_boost", 0.95))
+		return true
+	return false
+
+
+## Deslizar para baixo: no chão o Tiro se encolhe; no ar ele desce rápido.
+static func motion_swipe(m: Dictionary, game: Dictionary) -> void:
+	var phys: Dictionary = game.get("physics", {})
+	if not on_ground(m):
+		m.vy = -float(phys.get("fall_speed", 14.0))
+	elif float(m.duck) <= 0.0:
+		m.duck = float(phys.get("duck_seconds", 0.75))
+		m.since = 0.0
+
+
+## Um passo de `dt` s. Devolve true no instante em que pousa.
+static func motion_step(m: Dictionary, dt: float, game: Dictionary) -> bool:
+	if float(m.duck) > 0.0:
+		m.duck = maxf(0.0, float(m.duck) - dt)
+		m.since = float(m.since) + dt
+	var landed := false
+	if float(m.h) > 0.0 or float(m.vy) != 0.0:
+		m.vy = float(m.vy) - gravity(game) * dt
+		m.h = float(m.h) + float(m.vy) * dt
+		if float(m.h) <= 0.0 and float(m.vy) <= 0.0:
+			m.h = 0.0
+			m.vy = 0.0
+			m.air = 0
+			landed = true
+	return landed
+
+
+## Roda a janela de um evento com os toques `acts` ([{t: segundos em relação ao evento, act: "tap"|"swipe"}]) e devolve o
+## resumo que `grade_window` lê (altura mínima/máxima na janela, abaixou?). `hw` = meia janela.
+static func simulate_window(acts: Array, hw: float, game: Dictionary, start: float = -1.8) -> Dictionary:
+	var m := motion_new()
+	var out := {"hmin": 99.0, "hmax": -1.0, "duck_all": true, "duck_any": false, "d_since": -1.0, "d_left": 0.0}
+	var ordered := acts.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t))
+	var next := 0
+	var rel := start
+	var sampled := false
+	while rel <= hw + 0.00001:
+		while next < ordered.size() and rel >= float(ordered[next].t) - 0.00001:
+			if str(ordered[next].act) == "swipe":
+				motion_swipe(m, game)
+			else:
+				motion_tap(m, game)
+			next += 1
+		motion_step(m, MOTION_STEP, game)
+		if rel >= -hw - 0.00001:
+			out.hmin = minf(float(out.hmin), float(m.h))
+			out.hmax = maxf(float(out.hmax), float(m.h))
+			out.duck_all = bool(out.duck_all) and float(m.duck) > 0.0
+			out.duck_any = bool(out.duck_any) or float(m.duck) > 0.0
+			if not sampled:
+				sampled = true
+				out.d_since = float(m.since) if float(m.duck) > 0.0 else -1.0
+			out.d_left = float(m.duck)
+		rel += MOTION_STEP
+	return out
+
+
+## Nota de um evento pelos toques de TODA a rodada (`inputs` = [{t: relógio do plano, act}]), pela mesma física da tela.
+static func grade_inputs(event: Dictionary, duration: float, inputs: Array, hw: float, rules: Dictionary, magnet: bool = false) -> String:
+	var game: Dictionary = rules.get("game", {})
+	var t := float(event.t) * duration
+	var acts: Array = []
+	for input: Variant in inputs:
+		if input is Dictionary and (input as Dictionary).has("t"):
+			var rel := float((input as Dictionary).t) - t
+			if rel >= -2.4 and rel <= hw:
+				acts.append({"t": rel, "act": str((input as Dictionary).get("act", "tap"))})
+	return grade_window(event, simulate_window(acts, hw, game), game.get("physics", {}), magnet)
+
+
 ## Nota de um obstáculo/petisco/osso/poder pelo que o Tiro fez na janela do evento (hmin/hmax = altura mínima/máxima, ducks).
 ## "perfect" | "good" | "miss"; "" = sem nota (osso fora de alcance, poder não pego).
 static func grade_window(event: Dictionary, s: Dictionary, phys: Dictionary, magnet: bool = false) -> String:
@@ -420,6 +527,10 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 	for id: Variant in greeted as Array:
 		if not id is String or str(id) not in friends:
 			return "Amigo fora do passeio: " + str(id)
+	if report.has("inputs"):
+		var reason := _check_inputs(plan, report, rules, limit)
+		if reason != "":
+			return reason
 	if not tutorial:
 		if not _is_number(report.score) or not _is_number(report.max_combo):
 			return "Pontuação inválida"
@@ -427,6 +538,37 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 		if int(report.score) != int(total.score) or int(report.max_combo) != int(total.max_combo):
 			return "Pontuação não confere com o passeio"
 	return ""
+
+
+## Os toques gravados na tela têm que explicar as notas: obstáculos altos/baixos no alto e petiscos só valem se a física
+## com esses toques os alcança (obstáculo baixo pode vir da bandana ou do modo empolgado; sem toques gravados, nada a conferir).
+static func _check_inputs(plan: Dictionary, report: Dictionary, rules: Dictionary, limit: float) -> String:
+	var inputs: Variant = report.get("inputs", [])
+	if not inputs is Array or (inputs as Array).size() > 400:
+		return "Toques inválidos"
+	for input: Variant in inputs as Array:
+		if not input is Dictionary or not _is_number((input as Dictionary).get("t", null)) or str((input as Dictionary).get("act", "")) not in ["tap", "swipe"]:
+			return "Toques inválidos"
+	var duration := float(plan.get("duration", rules.get("duration", 40)))
+	var hw := float(plan.get("hit_window", rules.get("game", {}).get("physics", {}).get("hit_window", 0.2)))
+	var has_power := not _ints(report.get("powers", [])).is_empty()
+	var results: Dictionary = report.get("results", {}) if report.get("results", {}) is Dictionary else {}
+	for key: Variant in results.keys():
+		var grade := str(results[key])
+		if grade not in ["perfect", "good"]:
+			continue
+		var event: Dictionary = (plan.events as Array)[int(str(key))]
+		var kind := str(event.kind)
+		if kind == "obstacle" and str(event.get("fam", "low")) == "low":
+			continue
+		if (kind == "treat" and has_power) or kind not in ["obstacle", "treat"]:
+			continue
+		if float(event.t) > limit:
+			continue
+		if grade_inputs(event, duration, inputs as Array, hw, rules) == "miss":
+			return "Os toques não explicam o resultado: %s" % str(key)
+	return ""
+
 
 
 ## Estado de pontuação de uma "linha do tempo" (a real ou a perfeita): combo, modo empolgado e acertos no ×máximo.

@@ -470,3 +470,11 @@ Rua das flores (1, Deixar passear), Trilha (1), Mirante (1) = **4 passeios**; ma
 - Riscos: (1) o Mirante fecha o Aventureiro com margem de 1 no pior caso; (2) `nina_roll` agora vem depois do baú/corações na linha da
   Nina (não bloqueia a história); (3) a campanha do robô (`praca_session_route.gd`) leu `leash_walks` e passa a ler `walks`;
   (4) `walks.json` foi reformatado pelo script (mesmo conteúdo, diferenças de espaço).
+
+## Parte C — Treino na coleira e começo calmo (12/12/2026)
+
+- Pedido do Vitor: o começo da Praça estava corrido. Ordem nova: coleira → Treino (`park_training`, `leash_training`) → primeira ida calma (30 s, só obstáculos/petiscos) → Nina; capítulo 13: Volta na praça (`park_loop_walk`, cheiro e susto com dica) → Pipoca (apresentada pela Nina) → resto.
+- Treino: `LeashWalk.start_training()`, três lições com o primeiro obstáculo congelado e a mão, depois "Tudo junto"; sem castigo. Card "Treino" no menu de Passeios para repetir.
+- Física única (`LeashRules.motion_*`/`grade_inputs`) para tela, bot e `validate`; pulos maiores, duplo e abaixar desde o 1º passeio; poderes a partir do 3º.
+- Coragem: a ida (+5) e a Volta passaram a pagar coragem (Mirante fecha em 74, Destemido ≥ 48 no fim do cap. 16): sem compensação necessária. `pipoca_meet` saiu.
+- Testes ajustados: `praca_fase2/story/friends/pipoca/prototype`, `leash_game/ui`, `ato3_help`.

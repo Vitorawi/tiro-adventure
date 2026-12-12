@@ -231,8 +231,12 @@ static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
 ## "Ir" de um passo que pede Passear junto: o primeiro passeio (até a Praça) começa direto; depois o "Ir" abre o menu de
 ## Passeios no portão da Praça, com o caminho pedido em destaque, para o jogador aprender onde fica.
 static func open_leash(route: String) -> void:
+	# O treino na coleira (e a ida à Praça antes de treinar) abre direto: não tem menu, nem energia, nem prêmio.
+	if route == "training" or (route == "to_park" and not GameState.leash_training_done()):
+		LeashWalk.start("training")
+		return
 	# Passo que pede Passear junto (a ida à Praça, a Trilha): o "Ir" já começa o minijogo, sem menu no meio.
-	if GameState.leash_tutorial_pending(route) or GameState.leash_required(route):
+	if GameState.leash_required(route):
 		var reason := GameState.leash_walk_error(route)
 		if reason != "":
 			Events.notice_requested.emit("error", reason, "")

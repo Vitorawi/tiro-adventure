@@ -5340,8 +5340,9 @@ func dev_walk_return() -> void:
 	return_due_walk()
 	if walk_state.active() or walk_ready():
 		return
-	for quest: String in ["park_leash", "park_first_walk", "nina_meet", "nina_walk"]:
+	for quest: String in ["park_leash", "park_training", "park_first_walk", "nina_meet", "nina_walk"]:
 		progress.claimed_quests[quest] = true
+	progress.stats["leash_training"] = maxi(1, progress.stat("leash_training"))
 	progress.stats["leash_walk:to_park"] = maxi(1, progress.stat("leash_walk:to_park"))
 	dog.set_sleeping(false, now())
 	dog.apply({"energy": 100.0}, now())
@@ -5718,7 +5719,7 @@ func _dev_complete_quest(id: String) -> void:
 			_dev_complete_quest(goal.key)
 		elif goal.type == "growth" and growth.phase_index() < growth.phase_index(str(goal.key)):
 			dev_set_phase(str(goal.key))
-		elif goal.type == "stat" and str(goal.key).begins_with("leash_walk:"):
+		elif goal.type == "stat" and (str(goal.key).begins_with("leash_walk:") or str(goal.key) == "leash_training"):
 			# Praça e mata: o atalho DEV também conta o Passear junto que abre a Praça e a trilha.
 			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
@@ -7643,7 +7644,9 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	var story := _leash_story(route)
 	# A primeira vez e os passeios obrigatórios da história são sempre de nível 1.
 	var level := 1 if tutorial or not story.is_empty() or progress.stat("leash_walk:" + route) == 0 else leash_level(route)
-	var plan := LeashRules.plan(block, rules, seed, story, friend != "" and friend_unlocked(friend), buddy_data, tutorial, route, progress.stat("leash_walk"), level)
+	# O amigo só entra no passeio depois de a Nina apresentá-lo na Praça (nada de Pipoca surpresa no minijogo).
+	var friend_ready := friend != "" and friend_unlocked(friend) and progress.stat("friend_met:" + friend) > 0
+	var plan := LeashRules.plan(block, rules, seed, story, friend_ready, buddy_data, tutorial, route, progress.stat("leash_walk"), level)
 	plan["id"] = id
 	plan["route"] = route
 	plan["tutorial"] = tutorial
@@ -7720,6 +7723,41 @@ func leash_tutorial_pending(route: String) -> bool:
 	if progress.stat("leash_walk:" + route) > 0 and park.leash_tutorial < steps:
 		park.leash_tutorial = steps
 	return park.leash_tutorial < steps
+
+
+## O treino na coleira (pular, agachar, pulo duplo) já foi feito alguma vez?
+func leash_training_done() -> bool:
+	return progress.stat("leash_training") > 0
+
+
+## Pode abrir o treino agora? Sem energia, sem passeio e sem custo: só precisa estar acordado e em casa.
+func leash_training_error() -> String:
+	if walking():
+		return away_text()
+	if dog.sleeping:
+		return "Tiro está dormindo"
+	return ""
+
+
+## Plano do treino: sem relógio, sem energia, sem prêmio. Os obstáculos nascem um a um na tela (errou, volta).
+func start_leash_training() -> Dictionary:
+	var error := leash_training_error()
+	if error != "":
+		return {"error": error}
+	var cfg: Dictionary = Database.leash.get("training", {})
+	var speed := float(cfg.get("speed", 0.7))
+	return {"id": "training", "route": "", "training": true, "tutorial": false, "seed": 1, "duration": int(cfg.get("duration", 3600)), "events": [],
+			"story": {}, "segments": [], "level": 1, "speed": [speed, speed], "hit_window": float(cfg.get("hit_window", 0.3)),
+			"unlocks": {"double": true, "duck": true, "powers": false, "bone": false}}
+
+
+## Fim do treino: conta `leash_training` (a missão "Treino na coleira") e as dicas de pulo duplo e abaixar já foram ensinadas.
+func finish_leash_training() -> String:
+	_count("leash_training")
+	for id: String in ["double", "duck"]:
+		progress.seen["leash_hint:" + id] = true
+	_changed()
+	return ""
 
 
 ## Termina a rodada com o relatório da tela. Relatório inválido: {error} e nada muda (a rodada segue aberta).

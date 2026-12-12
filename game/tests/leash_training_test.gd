@@ -1,0 +1,414 @@
+extends SceneTree
+## Treino na coleira + física única do minijogo + começo calmo da Praça:
+##  - a física (pulo, pulo duplo, abaixar) é a mesma da tela, do robô e do `validate` (mesma entrada, mesmo resultado);
+##  - o treino ensina pular, agachar e pulo duplo, congela o primeiro obstáculo, não dá para perder, conta `leash_training`;
+##  - o primeiro passeio (até a Praça) é calmo (só obstáculos e petiscos) e a Pipoca só vem depois de apresentada.
+##   godot --headless --path game -s res://tests/leash_training_test.gd
+
+const T0 := 1791936000.0
+const DT := 1.0 / 30.0
+
+var failures := 0
+var state: Node
+var db: Node
+var main: Control
+var rules: GDScript
+var leash: GDScript
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+	create_timer(240.0).timeout.connect(func() -> void:
+		push_error("LEASH TRAINING: tempo excedido")
+		quit(1))
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("LEASH TRAINING: " + message)
+
+
+func frames(count: int = 3) -> void:
+	for i in count:
+		await process_frame
+
+
+func _fresh() -> void:
+	state.set("test_time", T0)
+	state.set("unlimited_storage", false)
+	state.call("reset")
+	state.set("test_time", T0)
+	state.get("progress").seen["intro"] = true
+	state.get("growth").phase = "teething"
+	for id: String in ["main_2_order", "nina_meet", "nina_walk", "park_leash"]:
+		state.get("progress").claimed_quests[id] = true
+	state.get("progress").stats["walk"] = 10
+	state.call("dev_skip_leash_hints")
+	_rest()
+
+
+func _rest() -> void:
+	state.get("dog").needs["energy"] = 100.0
+	state.get("dog").updated_at = float(state.get("test_time"))
+
+
+func _quiet() -> void:
+	for member: String in ["_celebration", "_welcome", "_walk_result"]:
+		(main.get(member) as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+
+
+func game() -> Control:
+	return leash.call("running") as Control
+
+
+func step(walk: Control, seconds: float = DT) -> void:
+	state.set("test_time", float(state.get("test_time")) + seconds)
+	walk.call("tick", seconds)
+
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	state = root.get_node("GameState")
+	state.set_script(load("res://tests/friend_clock.gd"))
+	db = root.get_node("Database")
+	rules = load("res://scripts/state/leash_rules.gd")
+	leash = load("res://scripts/ui/leash_walk.gd")
+	Motion.reduced = true
+	root.size = Vector2i(360, 780)
+	await frames(2)
+	_fresh()
+	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await frames(4)
+	_quiet()
+	_physics()
+	_validate_with_inputs()
+	_story_data()
+	await _training_flow()
+	await _first_walk_calm()
+	_friend_gate()
+	print("LEASH TRAINING: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+# --- Física pura ---------------------------------------------------------------------------------------------------
+
+func _grade(fam: String, need: String, acts: Array, hw: float = 0.2) -> String:
+	var event := {"t": 0.5, "kind": "obstacle", "id": "x", "fam": fam, "need": need}
+	var inputs: Array = []
+	for act: Dictionary in acts:
+		inputs.append({"t": 0.5 * 40.0 + float(act.t), "act": act.act})
+	return str(rules.call("grade_inputs", event, 40.0, inputs, hw, db.get("leash")))
+
+
+func _physics() -> void:
+	var game: Dictionary = db.get("leash").game
+	# Alturas: pulo simples = 1 pulo; duplo no ápice bem mais alto.
+	var m: Dictionary = rules.call("motion_new")
+	rules.call("motion_tap", m, game)
+	var peak := 0.0
+	var air_time := 0.0
+	for n in 400:
+		rules.call("motion_step", m, rules.MOTION_STEP, game)
+		peak = maxf(peak, float(m.h))
+		if float(m.h) > 0.0:
+			air_time += rules.MOTION_STEP
+	check(absf(peak - 1.0) < 0.03, "pulo simples chega a 1,0 (%s)" % peak)
+	check(absf(air_time - float(game.jump_seconds)) < 0.05, "tempo no ar = jump_seconds (%s)" % air_time)
+	check(float(game.jump_seconds) >= 0.7, "o pulo é flutuante (>= 0,7 s)")
+	m = rules.call("motion_new")
+	rules.call("motion_tap", m, game)
+	var second := 0.0
+	for n in 45:
+		rules.call("motion_step", m, rules.MOTION_STEP, game)
+	var height_at_tap := float(m.h)
+	check(bool(rules.call("motion_tap", m, game)), "toque no ar vira pulo duplo")
+	peak = 0.0
+	for n in 400:
+		rules.call("motion_step", m, rules.MOTION_STEP, game)
+		peak = maxf(peak, float(m.h))
+	check(peak >= 1.6, "pulo duplo no ápice passa de 1,6 pulos (%s)" % peak)
+	check(height_at_tap > 0.5, "o segundo toque veio com o Tiro lá em cima (%s)" % height_at_tap)
+	# O segundo toque no ar sempre vira pulo duplo, em qualquer momento do salto (sem janela escondida que engula o toque).
+	var swallowed := 0
+	for n in range(2, 80):
+		var test_m: Dictionary = rules.call("motion_new")
+		rules.call("motion_tap", test_m, game)
+		for k in n:
+			rules.call("motion_step", test_m, rules.MOTION_STEP, game)
+		if float(test_m.h) > 0.0 and float(test_m.vy) != 0.0 and not bool(rules.call("motion_tap", test_m, game)):
+			swallowed += 1
+	check(swallowed == 0, "nenhum toque no ar é engolido (%d)" % swallowed)
+	var third: Dictionary = rules.call("motion_new")
+	rules.call("motion_tap", third, game)
+	rules.call("motion_step", third, 0.2, game)
+	rules.call("motion_tap", third, game)
+	check(not bool(rules.call("motion_tap", third, game)), "só um pulo duplo por salto")
+	# Cada obstáculo pede o seu movimento.
+	check(_grade("low", "jump", []) == "miss", "obstáculo baixo sem pular = bate")
+	check(_grade("low", "jump", [{"t": -0.36, "act": "tap"}]) != "miss", "obstáculo baixo: um pulo passa")
+	check(_grade("high", "double", [{"t": -0.36, "act": "tap"}]) == "miss", "obstáculo alto só com pulo simples = bate")
+	check(_grade("high", "double", [{"t": -0.70, "act": "tap"}, {"t": -0.34, "act": "tap"}]) != "miss", "obstáculo alto: pulo duplo passa")
+	check(_grade("air", "duck", [{"t": -0.36, "act": "tap"}]) == "miss", "galho: pular não adianta")
+	check(_grade("air", "duck", []) == "miss", "galho sem abaixar = bate")
+	check(_grade("air", "duck", [{"t": -0.32, "act": "swipe"}]) != "miss", "galho: abaixar passa")
+	check(_grade("low", "jump", [{"t": -0.36, "act": "tap"}]) == _grade("low", "jump", [{"t": -0.36, "act": "tap"}]), "mesma entrada, mesmo resultado")
+	# Generosidade do nível 1: tolerância de pelo menos ±0,08 s no pulo simples.
+	for shift in [-0.08, 0.08]:
+		check(_grade("low", "jump", [{"t": -0.36 + shift, "act": "tap"}]) != "miss", "pulo simples tolera %s s" % shift)
+
+
+func _validate_with_inputs() -> void:
+	var leash_cfg: Dictionary = db.get("leash")
+	var plan := {"duration": 40, "hit_window": 0.2, "level": 1, "events": [
+		{"i": 0, "t": 0.25, "kind": "obstacle", "id": "bench", "fam": "high", "need": "double"},
+		{"i": 1, "t": 0.5, "kind": "obstacle", "id": "puddle", "fam": "low", "need": "jump"}]}
+	var report := {"elapsed": 42.0, "results": {"0": "perfect"}, "dug": [], "held": [], "powers": [], "greeted": [], "level": 1, "inputs": []}
+	var total: Dictionary = rules.call("tally", plan, report, leash_cfg)
+	report["score"] = total.score
+	report["max_combo"] = total.max_combo
+	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "relatório que diz ter passado o banco sem ter tocado é recusado")
+	report["inputs"] = [{"t": 10.0 - 0.70, "act": "tap"}, {"t": 10.0 - 0.34, "act": "tap"}]
+	check(str(rules.call("validate", plan, report, leash_cfg)) == "", "com os toques do pulo duplo o relatório vale: " + str(rules.call("validate", plan, report, leash_cfg)))
+	report["inputs"] = [{"t": 10.0 - 0.36, "act": "tap"}]
+	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "um pulo simples não explica o obstáculo alto")
+	report["inputs"] = [{"t": "x", "act": "tap"}]
+	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "toques inválidos são recusados")
+	# Relatório sem toques gravados (DEV, robô de economia) continua valendo.
+	report.erase("inputs")
+	check(str(rules.call("validate", plan, report, leash_cfg)) == "", "sem toques gravados nada a conferir")
+
+
+# --- História e dados ----------------------------------------------------------------------------------------------
+
+func _story_data() -> void:
+	var quests: Dictionary = db.get("quests")
+	var ch12: Array = []
+	var ch13: Array = []
+	for id: String in quests:
+		var q: Dictionary = quests[id]
+		if q.get("kind", "") == "main" and int(q.get("chapter", 0)) == 12:
+			ch12.append([int(q.order), id])
+		if q.get("kind", "") == "main" and int(q.get("chapter", 0)) == 13:
+			ch13.append([int(q.order), id])
+	ch12.sort()
+	ch13.sort()
+	check(ch12.map(func(a: Array) -> String: return a[1]).slice(0, 3) == ["park_leash", "park_training", "park_first_walk"], "capítulo 12: coleira, treino, Praça (%s)" % [ch12])
+	check(ch13.map(func(a: Array) -> String: return a[1]).slice(0, 2) == ["park_loop_walk", "park_pipoca"], "capítulo 13: passeio de verdade e só depois a Pipoca (%s)" % [ch13])
+	check(str(quests.park_training.goals[0].key) == "leash_training", "o treino conta leash_training")
+	check(bool(quests.park_training.get("auto_claim", false)) and bool(quests.park_loop_walk.get("auto_claim", false)), "os dois passos se entregam sozinhos")
+	check(not (db.get("leash").story_events as Dictionary).has("pipoca_meet"), "a Pipoca não pula mais dentro do minijogo")
+	var cfg: Dictionary = db.get("leash")
+	check(not cfg.has("tutorial"), "o tutorial antigo do primeiro passeio saiu")
+	var walks: Dictionary = db.get("walks").walks
+	check((walks.to_park.leash.scares as Array).is_empty() and int(walks.to_park.leash.scents) == 0, "o primeiro passeio não tem susto nem cheiro")
+	check(int(walks.park_loop.leash.scents) > 0 and not (walks.park_loop.leash.scares as Array).is_empty(), "a Volta na praça traz cheiro e susto")
+
+
+# --- Treino na tela ------------------------------------------------------------------------------------------------
+
+func _wait_state(walk: Control, wanted: String, wait: String = "", limit: int = 900) -> bool:
+	var guard := 0
+	while is_instance_valid(walk) and guard < limit:
+		guard += 1
+		if str(walk.get("state")) == wanted and (wait == "" or str(walk.get("_tut_wait")) == wait):
+			return true
+		step(walk)
+	return false
+
+
+## Joga o treino como um bom jogador: responde aos congelamentos e toca nos instantes certos (robô do Passear junto).
+func _autoplay(walk: Control, until_stage: int, extra: Array = []) -> void:
+	var bot: GDScript = load("res://tests/helpers/leash_bot.gd")
+	var done := {}
+	var guard := 0
+	while is_instance_valid(walk) and guard < 12000 and int((walk.get("_train") as Dictionary).get("stage", 0)) < until_stage and str(walk.get("state")) != "training_done":
+		guard += 1
+		var wait := str(walk.get("_tut_wait"))
+		if str(walk.get("state")) == "tutorial":
+			if wait == "duck":
+				walk.call("swipe_down")
+			else:
+				walk.call("press")
+				walk.call("release")
+		elif str(walk.get("state")) == "walk":
+			var clock := float(walk.get("_clock"))
+			for event: Dictionary in walk.get("_events"):
+				if str((walk.get("_ev") as Dictionary)[int(event.i)].phase) == "done":
+					continue
+				var acts: Array = bot.call("actions", event, float(walk.get("_duration")))
+				for n in acts.size():
+					var key := "%d:%d:%d" % [int(event.i), n, int(float(event.t) * 1000.0)]
+					if not done.has(key) and clock >= float(acts[n].t) - 0.001 and not (int(event.i) in extra):
+						done[key] = true
+						if str(acts[n].act) == "swipe":
+							walk.call("swipe_down")
+						else:
+							walk.call("press")
+							walk.call("release")
+		step(walk)
+
+
+func _training_flow() -> void:
+	_fresh()
+	var energy_before := float(state.get("dog").needs.energy)
+	check(not bool(state.call("leash_training_done")), "treino ainda não feito")
+	# Ir à Praça sem treinar abre o TREINO.
+	var walk: Control = leash.call("start", "to_park") as Control
+	await frames(2)
+	walk = game()
+	check(walk != null and bool(walk.get("_training")), "Ir até a Praça sem treinar abre o treino")
+	if walk == null:
+		return
+	walk.set("manual", true)
+	walk.set_process(false)
+	check(float(state.get("dog").needs.energy) == energy_before, "o treino não gasta energia")
+	check(str(walk.get("state")) == "walk" and int((walk.get("_train") as Dictionary).stage) == 0, "começa na lição 1")
+	# Lição 1: o primeiro pulo congela, com a mão, até o toque.
+	check(_wait_state(walk, "tutorial", "jump"), "o primeiro obstáculo congela esperando o pulo")
+	var frozen_clock := float(walk.get("_clock"))
+	for n in 20:
+		step(walk)
+	check(float(walk.get("_clock")) == frozen_clock, "o relógio espera o toque")
+	check((walk.get("_hand") as Control).visible and (walk.get("_tut_panel") as Control).visible, "mão e texto na tela")
+	check(not (walk.get("_finish") as Control).visible, "no treino não tem Terminar")
+	walk.call("press")
+	walk.call("release")
+	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou: volta a andar e o Tiro pula")
+	# Errar não castiga: o obstáculo volta ("Quase!") e o treino segue.
+	var events_before := (walk.get("_events") as Array).size()
+	var guard := 0
+	while int((walk.get("_train") as Dictionary).hits) < 1 and guard < 400:
+		guard += 1
+		step(walk)
+	check(int((walk.get("_train") as Dictionary).hits) == 1, "o pulo congelado vale")
+	var missed_before := (walk.get("_events") as Array).size()
+	# Segundo obstáculo: não toca em nada.
+	guard = 0
+	while (walk.get("_events") as Array).size() == missed_before and guard < 600:
+		guard += 1
+		step(walk)
+	check((walk.get("_events") as Array).size() == missed_before + 1 and int((walk.get("_train") as Dictionary).hits) == 1, "errou: o obstáculo volta e o treino não perde nada")
+	check(not bool(walk.get("finished")) and str(walk.get("state")) in ["walk", "tutorial"], "errar não encerra nem trava")
+	check((walk.get("_results") as Dictionary).is_empty(), "o treino não pontua")
+	# Lições 1 a 3 + o misturado pelo robô.
+	_autoplay(walk, 1)
+	check(int((walk.get("_train") as Dictionary).stage) >= 1, "lição 1 completa (%s)" % str(walk.get("_train")))
+	# Lição 2: agachar congela esperando o deslize (o toque sozinho não adianta).
+	check(_wait_state(walk, "tutorial", "duck"), "o primeiro galho congela esperando o deslize")
+	walk.call("press")
+	walk.call("release")
+	check(str(walk.get("state")) == "tutorial", "só tocar não resolve o agachar")
+	walk.call("swipe_down")
+	check(str(walk.get("state")) == "walk" and bool(walk.call("ducking")), "deslizou: agacha e o jogo volta")
+	_autoplay(walk, 2)
+	check(int((walk.get("_train") as Dictionary).stage) >= 2, "lição 2 completa")
+	# Lição 3: pulo duplo congela duas vezes (primeiro toque, depois o toque no ar).
+	check(_wait_state(walk, "tutorial", "double"), "o primeiro banco congela esperando o 1º toque")
+	for n in 12:
+		step(walk)  # o toque logo depois de congelar é ignorado (0,3 s), para não resolver sem querer
+	walk.call("press")
+	walk.call("release")
+	check(_wait_state(walk, "tutorial", "double2"), "no ar congela de novo esperando o 2º toque")
+	check(float(walk.get("_h")) > 0.5, "congelado lá em cima (%s)" % walk.get("_h"))
+	walk.call("press")
+	walk.call("release")
+	check(float(walk.get("_vy")) > 0.0 or float(walk.get("_h")) > 1.0, "o segundo toque no ar vira pulo duplo")
+	_autoplay(walk, 3)
+	check(int((walk.get("_train") as Dictionary).stage) >= 3, "lição 3 completa")
+	# Misturado.
+	_autoplay(walk, 4)
+	check(str(walk.get("state")) == "training_done", "treino completo (%s)" % str(walk.get("state")))
+	check((walk.get("_tut_button") as Control).visible, "cartão final com o botão verde")
+	check(str((walk.get("_tut_button") as Button).text) == "Ir para a Praça", "botão: Ir para a Praça (%s)" % str((walk.get("_tut_button") as Button).text))
+	check(not bool(state.call("leash_training_done")), "só conta quando termina")
+	walk.call("_tutorial_next")
+	await frames(3)
+	check(bool(state.call("leash_training_done")) and int(state.get("progress").call("stat", "leash_training")) == 1, "terminou: leash_training = 1")
+	check(bool(state.call("leash_hint_seen", "double")) and bool(state.call("leash_hint_seen", "duck")), "as dicas de duplo e agachar já foram ensinadas")
+	var next_walk := game()
+	check(next_walk != null and not bool(next_walk.get("_training")) and str(next_walk.get("route")) == "to_park", "o botão começa o passeio até a Praça direto")
+	if next_walk != null:
+		next_walk.call("cancel")
+		await frames(2)
+	# Repetir: sem custo, com "Pular treino" e botão "Voltar".
+	_rest()
+	var again: Control = leash.call("start_training") as Control
+	await frames(2)
+	again = game()
+	check(again != null and bool(again.get("_training")), "o treino se repete")
+	if again != null:
+		again.set("manual", true)
+		again.call("tick", 0.0)
+		check((again.get("_skip") as Control).visible and str((again.get("_skip") as Button).text) == "Pular treino", "quem já treinou vê o Pular treino")
+		again.call("skip")
+		await frames(2)
+		check(game() == null and int(state.get("progress").call("stat", "leash_training")) == 1, "pular treino sai sem contar de novo")
+	# O "Ir" do passo da história abre o treino.
+	_fresh()
+	state.get("progress").claimed_quests["park_first_walk"] = false
+	var places: Script = load("res://scripts/ui/places.gd")
+	places.call("open_leash", "training")
+	await frames(2)
+	check(game() != null and bool(game().get("_training")), "o Ir do passo abre o treino")
+	if game() != null:
+		game().call("cancel")
+		await frames(2)
+
+
+func _first_walk_calm() -> void:
+	_fresh()
+	state.get("progress").stats["leash_training"] = 1
+	var plan: Dictionary = state.call("start_leash_walk", "to_park")
+	check(not plan.has("error"), "começa o passeio até a Praça: " + str(plan.get("error", "")))
+	var kinds := {}
+	for event: Dictionary in plan.get("events", []):
+		kinds[str(event.kind)] = true
+	check(kinds.has("obstacle") and kinds.has("treat"), "tem obstáculos e petiscos")
+	for bad: String in ["scent", "scare", "story", "friend", "power", "bone"]:
+		check(not kinds.has(bad), "primeiro passeio sem %s" % bad)
+	check(int(plan.duration) <= 32 and int(plan.duration) >= 28, "primeiro passeio curto (%s s)" % plan.duration)
+	check(float(plan.speed[1]) <= 1.0, "e lento (%s)" % [plan.speed])
+	state.call("cancel_leash_walk", str(plan.id))
+	# Poderes só do 3º passeio em diante.
+	state.get("progress").stats["leash_walk"] = 1
+	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").claimed_quests["park_first_walk"] = true
+	state.get("dog").needs["energy"] = 100.0
+	var second: Dictionary = state.call("start_leash_walk", "park_loop")
+	check(not second.has("error"), "2º passeio abre: %s" % str(second.get("error", "")))
+	check(not (second.unlocks as Dictionary).powers, "2º passeio ainda sem poderes")
+	state.call("cancel_leash_walk", str(second.id))
+	state.get("progress").stats["leash_walk"] = 2
+	state.get("dog").needs["energy"] = 100.0
+	var third: Dictionary = state.call("start_leash_walk", "park_loop")
+	check(not third.has("error"), "3º passeio abre: %s" % str(third.get("error", "")))
+	check(bool((third.unlocks as Dictionary).powers), "3º passeio já tem poderes")
+	state.call("cancel_leash_walk", str(third.id))
+
+
+func _friend_gate() -> void:
+	_fresh()
+	state.get("progress").stats["leash_walk"] = 3
+	state.get("progress").claimed_quests["park_first_walk"] = true
+	state.get("progress").stats["leash_training"] = 1
+	state.call("dev_add_courage", 6)
+	var before: Dictionary = state.call("start_leash_walk", "park_loop")
+	var has_friend := false
+	for event: Dictionary in before.get("events", []):
+		if str(event.kind) == "friend":
+			has_friend = true
+	check(not has_friend, "a Pipoca não aparece no passeio antes de ser apresentada")
+	state.call("cancel_leash_walk", str(before.id))
+	state.get("progress").stats["friend_met:pipoca"] = 1
+	var after: Dictionary = state.call("start_leash_walk", "park_loop")
+	has_friend = false
+	for event: Dictionary in after.get("events", []):
+		if str(event.kind) == "friend":
+			has_friend = true
+	check(has_friend, "depois de apresentada, a Pipoca passeia junto")
+	state.call("cancel_leash_walk", str(after.id))

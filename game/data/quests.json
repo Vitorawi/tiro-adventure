@@ -2259,7 +2259,8 @@
     },
     "requirements": {
       "quests": [
-        "park_meet_nina"
+        "park_meet_nina",
+        "park_loop_walk"
       ]
     },
     "kind": "line",
@@ -3765,10 +3766,33 @@
     },
     "auto_claim": true
   },
+  "park_training": {
+    "npc": "lais",
+    "name": "Treino na coleira",
+    "dialogue": "Antes de sair, vamos treinar: pular, agachar e pular duas vezes. É rapidinho!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_training",
+        "target": 1,
+        "label": "Fazer o treino na coleira"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 15,
+    "go": {
+      "leash": "training"
+    },
+    "auto_claim": true
+  },
   "park_first_walk": {
     "npc": "lais",
     "name": "Até a Praça",
-    "dialogue": "Vamos juntos até a Praça? Se ele se assustar, segure a guia.",
+    "dialogue": "Agora sim! Vamos juntos até a Praça. Se ele se assustar, segure a guia.",
     "goals": [
       {
         "type": "stat",
@@ -3808,6 +3832,29 @@
       "world": "park",
       "place": "npc:nina"
     }
+  },
+  "park_loop_walk": {
+    "npc": "lais",
+    "name": "Volta na Praça",
+    "dialogue": "Agora um passeio de verdade! Pode ter cheirinhos e sustos: segure a guia e o Tiro fica calmo.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "leash_walk:park_loop",
+        "target": 1,
+        "label": "Passear junto na Volta na praça"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 13,
+    "order": 5,
+    "go": {
+      "leash": "park_loop"
+    },
+    "auto_claim": true
   },
   "park_pipoca": {
     "npc": "nina",

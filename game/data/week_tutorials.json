@@ -914,25 +914,25 @@
       "late": true
     },
     {
-      "id": "leash_go",
+      "id": "leash_training",
       "day": 12,
-      "title": "Até a Praça",
+      "title": "Treino na coleira",
       "format": "hand",
       "npc": "lais",
-      "text": "Toque na pílula do passo e em Ir: o Tiro e a Laís passeiam juntos até a Praça.",
+      "text": "Antes de passear, treine: pular, agachar e pulo duplo. É rapidinho!",
       "steps": [
         {
           "target": "NextStep",
-          "say": "Hora de passear! Toque aqui e depois em Ir."
+          "say": "Toque aqui e depois em Ir: vamos treinar na coleira!"
         },
         {
           "target": "StepCardGo",
-          "say": "Toque em Ir: vamos passear até a Praça."
+          "say": "Toque em Ir para começar o treino."
         }
       ],
-      "done": "leash_walk:to_park",
+      "done": "leash_training",
       "min_value": 1,
-      "quest": "park_first_walk",
+      "quest": "park_training",
       "late": true
     },
     {

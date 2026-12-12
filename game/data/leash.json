@@ -43,15 +43,6 @@
     }
   },
   "story_events": {
-    "pipoca_meet": {
-      "quest": "park_pipoca",
-      "route": "park_loop",
-      "friend": "pipoca",
-      "scare": "friend_jump",
-      "at": 0.35,
-      "courage": 2,
-      "forced_calm": true
-    },
     "bike": {
       "quest": "lookout_walk",
       "route": "park_lookout",
@@ -59,23 +50,6 @@
       "at": 0.45,
       "courage": 2,
       "forced_calm": true
-    }
-  },
-  "tutorial": {
-    "route": "to_park",
-    "can_fail": false,
-    "steps": [
-      "jump",
-      "treat",
-      "scent",
-      "scare",
-      "end"
-    ],
-    "at": {
-      "obstacle": 0.16,
-      "treat": 0.34,
-      "scent": 0.52,
-      "scare": 0.72
     }
   },
   "buddies": {
@@ -106,7 +80,7 @@
   },
   "texts": {
     "finish": "Terminar",
-    "skip": "Ir direto",
+    "skip": "Pular treino",
     "finish_short": "Ainda é cedo: sair agora não conta",
     "confirm_title": "Terminar agora?",
     "confirm_body": "Você ganha só o que andou (%d%%). Ir até o fim dá mais coragem e patinhas.",
@@ -116,19 +90,8 @@
     "skipped": "Você pulou o passeio",
     "early": "Terminou cedo",
     "say_held": "Bom garoto!",
-    "tutorial": {
-      "jump": "Toque para pular!",
-      "treat": "Pule para pegar!",
-      "scent": "Toque rápido para cavar!",
-      "scare": "Segure o dedo!",
-      "end": "Chegamos na Praça!"
-    },
-    "story_say": {
-      "pipoca_meet": "Calma, é só a Pipoca!"
-    },
-    "story_hint": {
-      "pipoca_meet": "Calma, é só a Pipoca! Segure o dedo nele"
-    },
+    "story_say": {},
+    "story_hint": {},
     "hint_jump": "Toque para pular!",
     "hint_dig": "Toque rápido!",
     "hint_hold": "Segure o dedo!",
@@ -144,7 +107,9 @@
       "power_magnet": "Pegue o ímã!",
       "power_bandana": "Pegue a bandana!",
       "power_turbo": "Pegue o petisco turbo!",
-      "bone": "Pule alto: osso dourado!"
+      "bone": "Pule alto: osso dourado!",
+      "scent": "Toque rápido para cavar!",
+      "scare": "Segure o dedo na tela até passar!"
     },
     "hint_ok": "Entendi",
     "powers": {
@@ -207,8 +172,8 @@
   },
   "hold_seconds": 1.2,
   "game": {
-    "lead": 0.25,
-    "jump_seconds": 0.5,
+    "lead": 0.36,
+    "jump_seconds": 0.75,
     "windows": {
       "perfect": 0.08,
       "good": 0.18
@@ -259,14 +224,14 @@
       "friend": 0.8
     },
     "physics": {
-      "double_boost": 1.05,
-      "duck_seconds": 0.6,
+      "double_boost": 0.95,
+      "duck_seconds": 0.75,
       "fall_speed": 14.0,
-      "hit_window": 0.12,
+      "hit_window": 0.2,
       "clear_low": 0.3,
-      "clear_high": 1.0,
+      "clear_high": 0.85,
       "perfect_low": 0.85,
-      "perfect_high": 1.25,
+      "perfect_high": 1.15,
       "treat_jump": 0.45,
       "treat_jump_perfect": 0.9,
       "treat_double": 1.3,
@@ -284,9 +249,9 @@
       "excited_speed": 1.25
     },
     "unlocks": {
-      "double": 1,
-      "duck": 2,
-      "powers": 1,
+      "double": 0,
+      "duck": 0,
+      "powers": 2,
       "bone": 1,
       "duck_routes": [
         "park_lookout"
@@ -381,8 +346,8 @@
     },
     "route_speed": {
       "to_park": [
-        1.0,
-        1.2
+        0.85,
+        1.0
       ],
       "park_loop": [
         1.0,
@@ -702,7 +667,7 @@
         "hard_chain": false,
         "extra_scares": 0,
         "warn_delta": 0,
-        "hit_window": 0.12,
+        "hit_window": 0.2,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.0
@@ -715,7 +680,7 @@
         "hard_chain": false,
         "extra_scares": 0,
         "warn_delta": 0,
-        "hit_window": 0.12,
+        "hit_window": 0.2,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.13
@@ -728,7 +693,7 @@
         "hard_chain": false,
         "extra_scares": 0,
         "warn_delta": 0,
-        "hit_window": 0.125,
+        "hit_window": 0.205,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.27
@@ -741,7 +706,7 @@
         "hard_chain": false,
         "extra_scares": 1,
         "warn_delta": 0,
-        "hit_window": 0.13,
+        "hit_window": 0.21,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.4
@@ -754,7 +719,7 @@
         "hard_chain": false,
         "extra_scares": 1,
         "warn_delta": 0,
-        "hit_window": 0.135,
+        "hit_window": 0.215,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.53
@@ -767,7 +732,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.1,
-        "hit_window": 0.14,
+        "hit_window": 0.22,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.67
@@ -780,7 +745,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.2,
-        "hit_window": 0.145,
+        "hit_window": 0.225,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 0.8
@@ -793,7 +758,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.3,
-        "hit_window": 0.15,
+        "hit_window": 0.23,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 0.93
@@ -806,7 +771,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.35,
-        "hit_window": 0.155,
+        "hit_window": 0.235,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 1.07
@@ -819,7 +784,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.4,
-        "hit_window": 0.16,
+        "hit_window": 0.24,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 1.2
@@ -835,5 +800,71 @@
       "max": 10,
       "warn_min": 0.6
     }
+  },
+  "training": {
+    "route": "to_park",
+    "bg": "park_loop",
+    "duration": 3600,
+    "speed": 0.7,
+    "hit_window": 0.14,
+    "gap": 3.0,
+    "retry_gap": 2.4,
+    "stages": [
+      {
+        "id": "jump",
+        "need": "jump",
+        "fam": "low",
+        "obstacles": [
+          "puddle"
+        ],
+        "count": 3,
+        "name": "Pular",
+        "text": "Toque na tela para pular!",
+        "retry": "Quase! Toque de novo",
+        "ok": "Isso!"
+      },
+      {
+        "id": "duck",
+        "need": "duck",
+        "fam": "air",
+        "obstacles": [
+          "clothesline"
+        ],
+        "count": 3,
+        "name": "Agachar",
+        "text": "Deslize o dedo para baixo!",
+        "retry": "Quase! Deslize de novo",
+        "ok": "Isso!"
+      },
+      {
+        "id": "double",
+        "need": "double",
+        "fam": "high",
+        "obstacles": [
+          "bench"
+        ],
+        "count": 3,
+        "name": "Pulo duplo",
+        "text": "Toque duas vezes!",
+        "retry": "Quase! Toque duas vezes",
+        "ok": "Isso!"
+      },
+      {
+        "id": "mixed",
+        "need": "mixed",
+        "count": 6,
+        "name": "Tudo junto",
+        "text": "Agora tudo junto!",
+        "retry": "Quase! De novo",
+        "ok": "Isso!"
+      }
+    ],
+    "second_tap": "Toque de novo, no ar!",
+    "done_title": "Pronto!",
+    "done_text": "Agora você sabe passear",
+    "go": "Ir para a Praça",
+    "back": "Voltar",
+    "skip": "Pular treino",
+    "head": "Treino"
   }
 }

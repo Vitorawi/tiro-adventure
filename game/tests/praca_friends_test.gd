@@ -62,7 +62,7 @@ func _chapter_thirteen() -> void:
 	for chapter in range(1, 13):
 		for id: String in _progress().main_quests(chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk"]:
+	for id: String in ["nina_meet", "nina_walk", "park_loop_walk"]:
 		_progress().claimed_quests[id] = true
 	state.get("growth").phase = "teething"
 	_progress().stats["leash_walk:to_park"] = 1
@@ -115,34 +115,24 @@ func _greet() -> void:
 	check(int(state.call("courage")) == courage_before and met_signals.size() == 1, "2ª vez sem coragem nem sinal")
 
 
-## 3. Passear junto com park_pipoca ativo: evento da história, acalmar vale uma vez.
+## 3. Passear junto antes de conhecer a Pipoca: ela NÃO aparece no passeio (a Nina a apresenta na Praça).
 func _pipoca_walk() -> void:
-	# Recomeça sem conhecer a Pipoca para a história valer do começo.
 	_chapter_thirteen()
 	met_signals.clear()
 	_advance(8.0 * 3600.0)
 	_rest()
 	var plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	check(not plan.has("error"), "começa a Volta na praça: " + str(plan.get("error", "")))
-	var story := {}
 	for event: Dictionary in plan.events:
-		if event.kind == "story":
-			story = event
-	check(not story.is_empty() and story.id == "pipoca_meet" and story.scare == "friend_jump" and bool(story.forced_calm), "plano traz o pipoca_meet")
+		check(event.kind != "story" and event.kind != "friend", "sem Pipoca nem evento de história no passeio (%s)" % event.kind)
 	state.call("cancel_leash_walk", str(plan.id))
 	_rest()
 	var result := _round("park_loop")
-	check(_stat("calm") == 1, "calm = 1: %d" % _stat("calm"))
-	check(int(state.get("park").calm_story.get("pipoca_meet", 0)) != 0, "susto da história pago")
-	check(state.call("friend_met", "pipoca") and "pipoca" in met_signals, "Pipoca conhecida pelo passeio")
-	check("pipoca" in result.greeted, "resultado lista a Pipoca")
-	var courage_now := int(state.call("courage"))
-	# Segunda rodada: a história já foi paga, não paga de novo.
-	_advance(8.0 * 3600.0)
-	var again := _round("park_loop")
-	check(int(state.get("park").calm_story.size()) == 1, "story_calm uma vez só")
-	check(int(state.call("courage")) - courage_now <= 5 + 2, "segunda volta não repete o prêmio da história: +%d" % (int(state.call("courage")) - courage_now))
-	check(again.has("route"), "segunda rodada fecha")
+	check(not state.call("friend_met", "pipoca") and met_signals.is_empty(), "o passeio não apresenta a Pipoca")
+	check(not ("pipoca" in result.greeted), "resultado sem a Pipoca")
+	# Depois do encontro na Praça, a Pipoca pode aparecer nos passeios.
+	check(state.call("greet_friend", "pipoca") == "", "encontro na Praça")
+	check(state.call("friend_met", "pipoca") and "pipoca" in met_signals, "Pipoca conhecida pelo encontro")
 
 
 ## 4. Bolinha a dois.
@@ -213,7 +203,8 @@ func _chapter() -> void:
 	_advance(8.0 * 3600.0)
 	# park_pipoca = nina_pipoca (shared_with): conhece e acalma.
 	check(_progress().call("current_main_quest") == "park_pipoca", "começa em park_pipoca")
-	_round("park_loop")
+	check(state.call("greet_friend", "pipoca") == "", "encontro com a Pipoca na Praça")
+	check(state.call("calm_friend") == "", "carinho no Tiro tímido")
 	check(state.call("friend_met", "pipoca") and _stat("calm") >= 1, "Pipoca conhecida e acalmada")
 	check(_progress().claimed_quests.has("nina_pipoca"), "nina_pipoca entregue sozinha")
 	check(_progress().call("current_main_quest") == "park_duo", "passo 2: brincar junto: " + str(_progress().call("current_main_quest")))

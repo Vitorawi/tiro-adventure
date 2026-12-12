@@ -44,6 +44,8 @@ func _fresh() -> void:
 		state.get("progress").claimed_quests[id] = true
 	state.get("progress").stats["walk"] = 10
 	state.call("dev_add_courage", 6)
+	state.call("dev_skip_leash_hints")
+	state.get("progress").stats["leash_training"] = 1
 	_rest()
 
 
@@ -91,7 +93,7 @@ func phase(walk: Control, i: int) -> String:
 func event_of(walk: Control, kind: String, which: int = 0) -> Dictionary:
 	var seen := 0
 	for event: Dictionary in walk.get("_events"):
-		if str(event.kind) == kind:
+		if str(event.kind) == kind and str(event.get("need", "jump")) == "jump":
 			if seen == which:
 				return event
 			seen += 1
@@ -271,7 +273,7 @@ func _jump_windows() -> void:
 	run_to(walk, t_of(walk, event) - lead - 0.02)
 	walk.call("press")
 	walk.call("release")
-	run_to(walk, t_of(walk, event) + 0.1)
+	run_to(walk, t_of(walk, event) + 0.5)
 	check(str((walk.get("_results") as Dictionary).get(str(i), "")) == "perfect", "toque no instante ideal = perfeito (%s)" % str(walk.get("_results")))
 	# Cedo demais (0,5 s antes) = errou.
 	var second := event_of(walk, "obstacle", 1)
@@ -279,7 +281,7 @@ func _jump_windows() -> void:
 		run_to(walk, t_of(walk, second) - lead - 0.5)
 		walk.call("press")
 		walk.call("release")
-		run_to(walk, t_of(walk, second) + 0.1)
+		run_to(walk, t_of(walk, second) + 0.5)
 		check(str((walk.get("_results") as Dictionary).get(str(int(second.i)), "")) == "miss", "toque fora da janela = tropeço (%s)" % str(walk.get("_results")))
 		check(int(walk.call("combo_mult")) == 1, "errar zera o combo")
 	check(is_instance_valid(walk) and not bool(walk.get("finished")), "errar não encerra o jogo")
@@ -391,8 +393,8 @@ func _real_touch() -> void:
 	press_at(point, true)
 	press_at(point, false)
 	await frames(1)
-	check(float(walk.get("_jump_t")) >= 0.0 or (walk.get("_taps") as Array).size() > 0, "o toque na tela faz o Tiro pular")
-	run_to(walk, t_of(walk, event) + 0.1)
+	check(float(walk.get("_jump_t")) >= 0.0 or (walk.get("_inputs") as Array).size() > 0, "o toque na tela faz o Tiro pular")
+	run_to(walk, t_of(walk, event) + 0.5)
 	check(str((walk.get("_results") as Dictionary).get(str(int(event.i)), "")) in ["perfect", "good"], "pulo pelo toque real acerta (%s)" % str(walk.get("_results")))
 	var scare := event_of(walk, "scare")
 	var warn := float(walk.call("_warn_seconds"))
@@ -477,7 +479,7 @@ func _runner_rules() -> void:
 	# Ordem de liberação: o 1º passeio só tem pulo simples; duplo e poderes a partir do 2º; abaixar no 3º ou no Mirante.
 	var first := _plan_for("park_loop", 5, 0)
 	for event: Dictionary in first.events:
-		check(str(event.get("need", "jump")) == "jump" and str(event.kind) in ["obstacle", "treat", "scent", "scare", "story", "friend"], "0 passeios: só pulo simples (%s %s)" % [event.kind, event.get("need")])
+		check(str(event.get("need", "jump")) in ["jump", "double", "duck"] and str(event.kind) in ["obstacle", "treat", "scent", "scare", "story", "friend"], "0 passeios: duplo e abaixar já liberados (%s %s)" % [event.kind, event.get("need")])
 	var second_needs := {}
 	var third_needs := {}
 	var kinds_seen := {}
@@ -488,7 +490,7 @@ func _runner_rules() -> void:
 		for event: Dictionary in full.events:
 			third_needs[str(event.get("need", "jump"))] = true
 			kinds_seen[str(event.kind) + ":" + str(event.get("shape", ""))] = true
-	check(second_needs.has("double") and not second_needs.has("duck"), "2º passeio: duplo sim, abaixar não (%s)" % [second_needs.keys()])
+	check(second_needs.has("double") and second_needs.has("duck"), "2º passeio: duplo e abaixar (%s)" % [second_needs.keys()])
 	check(third_needs.has("duck") and third_needs.has("double"), "3º passeio libera abaixar")
 	for key: String in ["power:", "bone:", "treat:stairs", "treat:tunnel", "treat:arc"]:
 		check(kinds_seen.has(key), "o plano completo tem " + key)
@@ -496,7 +498,7 @@ func _runner_rules() -> void:
 	for seed in 20:
 		for event: Dictionary in _plan_for("park_lookout", seed, 0).events:
 			lookout_needs[str(event.get("need", "jump"))] = true
-	check(lookout_needs.has("duck") and not lookout_needs.has("double"), "Mirante libera abaixar mesmo no começo")
+	check(lookout_needs.has("duck"), "Mirante tem abaixar desde o começo")
 	# Temas: cada rota só usa os obstáculos dela.
 	for route: String in game.themes:
 		var allowed: Array = []
@@ -703,6 +705,9 @@ func _runner_bone() -> void:
 
 func _runner_hints() -> void:
 	_fresh()
+	for key: String in (state.get("progress").seen as Dictionary).keys():
+		if key.begins_with("leash_hint:"):
+			state.get("progress").seen.erase(key)
 	state.get("progress").stats["leash_walk"] = 3
 	check(not bool(state.call("leash_hint_seen", "double")), "dica ainda não vista")
 	var walk := await _open()
@@ -728,8 +733,31 @@ func _runner_hints() -> void:
 	walk.call("cancel")
 	await frames(2)
 	# Cada poder e o osso têm a sua.
-	for id: String in ["duck", "power_magnet", "power_bandana", "power_turbo", "bone"]:
+	for id: String in ["duck", "scent", "scare", "power_magnet", "power_bandana", "power_turbo", "bone"]:
 		check(not bool(state.call("leash_hint_seen", id)), "dica %s separada" % id)
+	# Cheiro e susto: a primeira vez de cada um pausa com a dica (antes do aviso do susto).
+	_rest()
+	walk = await _open()
+	_inject(walk, [{"s": 6.0, "kind": "scent", "id": "scent"}, {"s": 12.0, "kind": "scare", "id": "pigeons"}])
+	run_to(walk, 5.0, ["tutorial"])
+	for n in 3:
+		step(walk)
+	check(str(walk.get("state")) == "tutorial" and str(walk.get("_tut_wait")) == "hint" and str(walk.get("_hint_id")) == "scent", "a primeira vez do cheiro pausa com a dica (%s)" % str(walk.get("_hint_id")))
+	for n in 12:
+		step(walk)  # o toque logo depois de congelar é ignorado (0,3 s)
+	walk.call("press")
+	walk.call("release")
+	check(bool(state.call("leash_hint_seen", "scent")), "dica do cheiro gravada")
+	run_to(walk, 11.0, ["tutorial"])
+	for n in 3:
+		step(walk)
+	check(str(walk.get("_hint_id")) == "scare" and str(walk.get("state")) == "tutorial", "a primeira vez do susto pausa com a dica ANTES do aviso (%s/%s)" % [walk.get("_hint_id"), walk.get("state")])
+	for n in 12:
+		step(walk)
+	walk.call("press")
+	walk.call("release")
+	walk.call("cancel")
+	await frames(2)
 
 
 func _runner_record() -> void:
@@ -795,11 +823,11 @@ func _runner_swipe_touch() -> void:
 		step(walk)
 	var finish := walk.find_child("LeashFinish", true, false) as Control
 	var center := root.get_final_transform() * (finish.get_global_transform_with_canvas() * (finish.size * 0.5))
-	var taps_before := (walk.get("_taps") as Array).size()
+	var taps_before := (walk.get("_inputs") as Array).size()
 	press_at(center, true)
 	press_at(center, false)
 	await frames(2)
-	check((walk.get("_taps") as Array).size() == taps_before, "o botão Terminar nunca conta como pulo")
+	check((walk.get("_inputs") as Array).size() == taps_before, "o botão Terminar nunca conta como pulo")
 	walk.call("cancel")
 	await frames(2)
 
@@ -999,6 +1027,11 @@ func _levels_ui() -> void:
 	var plan: Dictionary = walk.get("plan")
 	var report: Dictionary = rules.call("report_for", plan, db.get("leash"), "perfect", 50.0)
 	walk.set("_results", report.results)
+	var made: Array = []
+	for event: Dictionary in plan.events:
+		for act: Dictionary in _bot().call("actions", event, float(plan.duration)):
+			made.append(act)
+	(walk.get("_inputs") as Array).assign(made)
 	(walk.get("_powers") as Array).assign(report.powers)
 	(walk.get("_dug") as Array).assign(report.dug)
 	(walk.get("_held") as Array).assign(report.held)

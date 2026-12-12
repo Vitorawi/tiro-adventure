@@ -52,6 +52,7 @@ func _fresh() -> void:
 	for id: String in ["main_2_order", "nina_meet", "nina_walk", "park_leash", "park_first_walk"]:
 		p.claimed_quests[id] = true
 	p.stats["walk"] = 10
+	p.stats["leash_training"] = 1
 	state.call("dev_add_courage", 6)  # Praça e mata: Rua das flores pede o degrau 1 de coragem
 	_rest()
 	toasts.clear()
@@ -225,11 +226,8 @@ func _run() -> void:
 	await _scare_hold()
 	await _cancel_by_tab()
 	await _finish_early()
-	await _only_first_skips()
 	await _ir_opens_menu()
 	await _confirm_screen()
-	await _skip_first()  # antes do tutorial: ele termina entrando na Praça e daí 'Conhecer a Praça' não aparece mais
-	await _tutorial()
 	await _forest()
 	print("LEASH UI: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
@@ -347,9 +345,9 @@ func _touch_jump() -> void:
 	check(float(walk.get("_jump_t")) >= 0.0, "tocar faz o Tiro pular na hora")
 	steps(walk, 0.2)
 	check((walk.get("_tiro") as Control).position.y < (walk.get("_stage") as Control).size.y * 0.8 - 20.0, "no ar o Tiro sobe")
-	var taps_before := (walk.get("_taps") as Array).size()
+	var taps_before := (walk.get("_inputs") as Array).size()
 	press(Vector2(200, 320))
-	check((walk.get("_taps") as Array).size() == taps_before, "no ar o segundo toque não pula de novo")
+	check((walk.get("_inputs") as Array).size() == taps_before, "no ar o segundo toque não pula de novo")
 	release(Vector2(200, 320))
 	release(stage_point())
 	steps(walk, 0.6)
@@ -358,11 +356,11 @@ func _touch_jump() -> void:
 	steps(walk, 1.0)
 	check(float(walk.get("progress")) > before, "o caminho anda sozinho")
 	# O Terminar não conta como toque de pulo.
-	var jumps := (walk.get("_taps") as Array).size()
+	var jumps := (walk.get("_inputs") as Array).size()
 	var finish_button := walk.find_child("LeashFinish", true, false) as Control
 	var center := finish_button.get_global_rect().get_center()
 	press(center)
-	check((walk.get("_taps") as Array).size() == jumps, "o toque no Terminar não pula")
+	check((walk.get("_inputs") as Array).size() == jumps, "o toque no Terminar não pula")
 	release(center)
 	await frames(2)
 	walk.call("cancel")
@@ -379,7 +377,7 @@ func _full_round() -> void:
 	quiet_modals()
 	await play_round(walk, true)
 	var outcome: Dictionary = walk.get("outcome")
-	check(not outcome.is_empty() and not outcome.has("error"), "a rodada termina sem erro: %s" % [outcome])
+	check(not outcome.is_empty() and not outcome.has("error"), "a rodada termina sem erro: %s %s" % [outcome, toasts])
 	check(int(outcome.get("paws", 0)) >= 2, "rodada boa dá 2 ou 3 patinhas (%s)" % outcome.get("paws", 0))
 	check((state.get("park").leash_open as Dictionary).is_empty(), "rodada fechada no estado")
 	check(game() == null and not main.call("hud_hidden"), "a tela fecha e o HUD volta")
@@ -439,9 +437,9 @@ func _scare_hold() -> void:
 	check(walk.find_child("ScareWarn", true, false).is_visible_in_tree() and walk.find_child("ScareSprite", true, false).visible, "balão do aviso e o susto à vista")
 	var hold_hint := walk.find_child("LeashHint", true, false) as Label
 	check("Segure" in hold_hint.text, "dica: '%s'" % hold_hint.text)
-	var jumps := (walk.get("_taps") as Array).size()
+	var jumps := (walk.get("_inputs") as Array).size()
 	press(stage_point())
-	check((walk.get("_taps") as Array).size() == jumps and bool(walk.get("holding")), "durante o aviso, apertar segura (não pula)")
+	check((walk.get("_inputs") as Array).size() == jumps and bool(walk.get("holding")), "durante o aviso, apertar segura (não pula)")
 	var duration := float(walk.get("_duration"))
 	var arrive := float((events_list[scare] as Dictionary).t) * duration
 	while float(walk.get("_clock")) < arrive + float(db.get("leash").hold_seconds) + 0.1 and guard < 8000:
@@ -487,81 +485,6 @@ func _cancel_by_tab() -> void:
 
 
 # --- 7. Tutorial (Até a Praça) -------------------------------------------------------------------------
-
-func _tutorial() -> void:
-	_fresh()
-	state.get("park").leash_tutorial = 0
-	var walk := await open_manual("to_park")
-	if walk == null:
-		return
-	quiet_modals()
-	var panel := walk.find_child("LeashTutorial", true, false) as Control
-	var texts: Dictionary = db.get("leash").texts.tutorial
-	var seen: Array[String] = []
-	var guard := 0
-	var holding := false
-	# Cada passo pausa o jogo e só segue com a ação certa.
-	while is_instance_valid(walk) and str(walk.get("state")) != "ending" and guard < 9000:
-		guard += 1
-		var wait := str(walk.get("_tut_wait"))
-		if str(walk.get("state")) == "tutorial" and wait in ["jump", "treat", "scare"]:
-			if wait not in seen:
-				seen.append(wait)
-				check(panel.visible and (walk.find_child("TutorialText", true, false) as Label).text == str(texts[wait]), "passo %s explica: '%s'" % [wait, (walk.find_child("TutorialText", true, false) as Label).text])
-				var frozen := float(walk.get("_clock"))
-				steps(walk, 1.0)
-				check(float(walk.get("_clock")) == frozen, "passo %s: pausado até a ação" % wait)
-			if wait == "scare":
-				if not holding:
-					press(stage_point())
-					holding = true
-			else:
-				press(stage_point())
-				release(stage_point())
-		elif str(walk.get("state")) == "dig":
-			if "scent" not in seen:
-				seen.append("scent")
-				check(panel.visible and (walk.find_child("TutorialText", true, false) as Label).text == str(texts.scent), "passo cheiro explica")
-				steps(walk, 3.0)
-				check(str(walk.get("state")) == "dig", "no tutorial o cheiro não desiste sozinho")
-			press(stage_point())
-			release(stage_point())
-		elif str(walk.get("state")) == "standoff" or (holding and str(walk.get("state")) == "walk"):
-			if not holding:
-				press(stage_point())
-				holding = true
-		step(walk)
-	if holding:
-		release(stage_point())
-	check(seen == ["jump", "treat", "scent", "scare"], "os quatro passos aparecem em ordem: %s" % [seen])
-	check(str(walk.get("state")) == "ending", "chegou ao fim do caminho")
-	check(int(state.get("park").leash_tutorial) >= 4, "passos salvos (%d)" % int(state.get("park").leash_tutorial))
-	check(str(walk.get("_tut_wait")) == "end" and (walk.find_child("LeashTutorialNext", true, false) as Control).visible, "o fim espera o toque em 'Vamos!'")
-	steps(walk, 3.0)
-	check(not bool(walk.get("finished")), "o fim não passa sozinho")
-	(walk.find_child("LeashTutorialNext", true, false) as Button).pressed.emit()
-	steps(walk, 1.5)
-	var outcome: Dictionary = walk.get("outcome")
-	check(not outcome.is_empty() and not outcome.has("error"), "o tutorial termina sem falhar: %s" % [outcome])
-	check(int(state.get("park").leash_tutorial) >= 5, "tutorial concluído no estado")
-	check(str(outcome.get("end_world", "")) == "park", "termina na Praça")
-	var enter := await wait_for("EnterWorld")
-	check(enter != null, "a volta oferece 'Conhecer a Praça'")
-	if enter != null:
-		check(bool((enter as Button).get_meta("wood_primary", false)) and "Praça" in (enter as Button).text, "EnterWorld é o verde: '%s'" % (enter as Button).text)
-		check(main.find_child("CloseResult", true, false) != null, "e o amarelo 'Depois' fecha")
-		worlds.clear()
-		await click(enter as Control)
-		check("park" in worlds, "tocar leva à Praça (%s)" % [worlds])
-	await frames(6)
-	# Depois do tutorial a mesma rota não repete os balões.
-	_rest()
-	var again := await open_manual("to_park")
-	if again != null:
-		check(not (again.find_child("LeashTutorial", true, false) as Control).visible and str(again.get("state")) == "walk", "tutorial concluído não pausa de novo")
-		again.call("cancel")
-		await frames(2)
-
 
 # --- Terminar no meio e Pular o primeiro passeio -----------------------------------------------------
 
@@ -620,44 +543,6 @@ func _finish_early() -> void:
 	await frames(8)
 
 
-## Depois do primeiro passeio (andando ou pulando) o passeio da Praça só tem Terminar: sem Pular e sem botão Sair.
-func _only_first_skips() -> void:
-	for how: String in ["skip", "stat"]:
-		_fresh()
-		state.get("park").leash_tutorial = 0
-		var first := await open_manual("to_park")
-		if first == null:
-			return
-		quiet_modals()
-		check(bool(state.call("leash_tutorial_pending", "to_park")), "antes de passear: tutorial pendente (%s)" % how)
-		if how == "skip":
-			await click(first.find_child("LeashSkip", true, false) as Control)
-		else:
-			# Passeio contado por outro caminho (DEV/antigo): o tutorial não pode reaparecer.
-			first.call("cancel")
-			await frames(2)
-			state.get("progress").stats["leash_walk:to_park"] = 1
-		check(int(state.get("progress").call("stat", "leash_walk:to_park")) >= 1, "primeiro passeio contado (%s)" % how)
-		check(not bool(state.call("leash_tutorial_pending", "to_park")), "tutorial feito para sempre (%s)" % how)
-		quiet_modals()
-		var again := await open_manual("to_park")
-		if again != null:
-			check(not (again.find_child("LeashSkip", true, false) as Control).visible, "o mesmo caminho de novo não tem Pular (%s)" % how)
-			again.call("cancel")
-			await frames(2)
-		var loop := await open_manual("park_loop")
-		if loop == null:
-			return
-		quiet_modals()
-		var finish := loop.find_child("LeashFinish", true, false) as Control
-		var skip := loop.find_child("LeashSkip", true, false) as Control
-		check(finish != null and finish.visible and (skip == null or not skip.visible), "park_loop: só Terminar, sem Pular (%s)" % how)
-		check(loop.find_child("LeashExit", true, false) == null, "park_loop: sem botão Sair (%s)" % how)
-		loop.call("cancel")
-		await frames(2)
-		await frames(4)
-
-
 ## O "Ir" de um passo que pede Passear junto abre o menu de Passeios (e não o minijogo); só o primeiro passeio vai direto.
 func _ir_opens_menu() -> void:
 	_fresh()
@@ -670,16 +555,6 @@ func _ir_opens_menu() -> void:
 	check(game() == null, "o Ir não começa o minijogo direto")
 	check("park" in worlds and "walk" in places, "o Ir abre o menu de Passeios no portão da Praça (%s / %s)" % [worlds, places])
 	check(str((load("res://scripts/ui/walks_ui.gd") as GDScript).get("focus_route")) == "park_loop", "o caminho pedido fica em destaque")
-	# O primeiro passeio (cartão trancado da Praça) continua indo direto.
-	state.get("park").leash_tutorial = 0
-	state.get("progress").stats.erase("leash_walk:to_park")
-	places_script.call("go", {"leash": "to_park"})
-	await frames(2)
-	check(game() != null, "o primeiro passeio (Até a Praça) começa direto")
-	if game() != null:
-		game().call("cancel")
-		await frames(2)
-
 
 ## A confirmação do Terminar (visual v2): texto, botões Continuar (verde) e Terminar (amarelo), alvos >= 44, dentro da tela.
 func _confirm_screen() -> void:
@@ -705,31 +580,6 @@ func _confirm_screen() -> void:
 	check(game() == walk and not bool(walk.get("confirming")), "Continuar volta ao passeio")
 	walk.call("cancel")
 	await frames(2)
-
-
-func _skip_first() -> void:
-	_fresh()
-	state.get("park").leash_tutorial = 0
-	var walk := await open_manual("to_park")
-	if walk == null:
-		return
-	quiet_modals()
-	var skip := walk.find_child("LeashSkip", true, false) as Button
-	var finish := walk.find_child("LeashFinish", true, false) as Button
-	check(skip != null and skip.visible and (finish == null or not finish.visible), "primeiro passeio: Pular no lugar de Terminar")
-	check(skip != null and skip.size.y >= 44.0 and Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(skip.get_global_rect()), "Pular com alvo >= 44 e dentro da tela")
-	var coins_before := int(state.get("coins"))
-	await click(skip)
-	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "a tela fecha")
-	check(int(state.get("progress").call("stat", "leash_walk:to_park")) == 1, "Pular conta o caminho: a Praça abre")
-	check(int(state.get("coins")) == coins_before, "sem prêmio")
-	var enter := await wait_for("EnterWorld")
-	check(enter != null, "a volta oferece Conhecer a Praça")
-	check(main.find_child("CourageUsed", true, false) != null, "texto de passeio pulado")
-	var later := main.find_child("CloseResult", true, false) as Control
-	if later != null:
-		await click(later)  # 'Depois': o botão da Praça fica para o tutorial testar (ele leva o mundo atual para lá)
-	await frames(6)
 
 
 # --- 8. Trilha do Bosque termina na mata ---------------------------------------------------------------
