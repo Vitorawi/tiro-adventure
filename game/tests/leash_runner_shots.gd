@@ -124,19 +124,7 @@ func tick(walk: Control, skip: Array = []) -> void:
 		walk.call("press")
 		walk.call("release")
 	elif str(walk.get("state")) == "walk":
-		for event: Dictionary in walk.get("_events"):
-			if int(event.i) in skip:
-				continue
-			var acts: Array = bot.call("actions", event, duration)
-			for n in acts.size():
-				var key := "%d:%d" % [int(event.i), n]
-				if not done.has(key) and clock >= float(acts[n].t) - 0.001:
-					done[key] = true
-					if str(acts[n].act) == "swipe":
-						walk.call("swipe_down")
-					else:
-						walk.call("press")
-						walk.call("release")
+		bot.call("apply_due", walk, clock, done, skip)
 	walk.call("tick", DT)
 
 

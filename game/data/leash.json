@@ -92,24 +92,29 @@
     "say_held": "Bom garoto!",
     "story_say": {},
     "story_hint": {},
-    "hint_jump": "Toque para pular!",
+    "buttons": {
+      "jump": "Pular",
+      "duck": "Agachar",
+      "hold": "Segurar"
+    },
+    "hint_jump": "Toque em Pular!",
     "hint_dig": "Toque rápido!",
-    "hint_hold": "Segure o dedo!",
-    "hint_story": "Segure o dedo nele até passar",
+    "hint_hold": "Segure o botão!",
+    "hint_story": "Segure o botão até passar",
     "scared": "Ops!",
     "perfect": "Perfeito!",
     "good": "Boa!",
     "miss": "Ops!",
     "dug": "Achou algo!",
     "hints": {
-      "double": "Toque de novo no ar!",
-      "duck": "Deslize para baixo!",
+      "double": "Toque em Pular de novo, no ar!",
+      "duck": "Segure Agachar até passar!",
       "power_magnet": "Pegue o ímã!",
       "power_bandana": "Pegue a bandana!",
       "power_turbo": "Pegue o petisco turbo!",
       "bone": "Pule alto: osso dourado!",
       "scent": "Toque rápido para cavar!",
-      "scare": "Segure o dedo na tela até passar!"
+      "scare": "Segure o botão até passar!"
     },
     "hint_ok": "Entendi",
     "powers": {
@@ -172,8 +177,9 @@
   },
   "hold_seconds": 1.2,
   "game": {
-    "lead": 0.36,
-    "jump_seconds": 0.75,
+    "lead": 0.5,
+    "jump_seconds": 1.0,
+    "segment_scale": 1.2,
     "windows": {
       "perfect": 0.08,
       "good": 0.18
@@ -224,8 +230,8 @@
       "friend": 0.8
     },
     "physics": {
-      "double_boost": 0.95,
-      "duck_seconds": 0.75,
+      "double_boost": 0.85,
+      "duck_min": 0.3,
       "fall_speed": 14.0,
       "hit_window": 0.2,
       "clear_low": 0.3,
@@ -237,9 +243,7 @@
       "treat_double": 1.3,
       "treat_double_perfect": 1.6,
       "power_h": 0.35,
-      "bone_h": 1.5,
-      "swipe_px": 30,
-      "swipe_seconds": 0.3
+      "bone_h": 1.5
     },
     "powers": {
       "excited_seconds": 4,
@@ -680,7 +684,7 @@
         "hard_chain": false,
         "extra_scares": 0,
         "warn_delta": 0,
-        "hit_window": 0.2,
+        "hit_window": 0.213,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.13
@@ -693,7 +697,7 @@
         "hard_chain": false,
         "extra_scares": 0,
         "warn_delta": 0,
-        "hit_window": 0.205,
+        "hit_window": 0.226,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.27
@@ -706,7 +710,7 @@
         "hard_chain": false,
         "extra_scares": 1,
         "warn_delta": 0,
-        "hit_window": 0.21,
+        "hit_window": 0.24,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.4
@@ -719,7 +723,7 @@
         "hard_chain": false,
         "extra_scares": 1,
         "warn_delta": 0,
-        "hit_window": 0.215,
+        "hit_window": 0.253,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.53
@@ -732,7 +736,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.1,
-        "hit_window": 0.22,
+        "hit_window": 0.266,
         "powers_max": 2,
         "power_chance": 0.4,
         "pack": 0.67
@@ -745,7 +749,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.2,
-        "hit_window": 0.225,
+        "hit_window": 0.28,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 0.8
@@ -758,7 +762,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.3,
-        "hit_window": 0.23,
+        "hit_window": 0.293,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 0.93
@@ -771,7 +775,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.35,
-        "hit_window": 0.235,
+        "hit_window": 0.315,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 1.07
@@ -784,7 +788,7 @@
         "hard_chain": true,
         "extra_scares": 1,
         "warn_delta": -0.4,
-        "hit_window": 0.24,
+        "hit_window": 0.33,
         "powers_max": 1,
         "power_chance": 0.28,
         "pack": 1.2
@@ -819,8 +823,8 @@
         ],
         "count": 3,
         "name": "Pular",
-        "text": "Toque na tela para pular!",
-        "retry": "Quase! Toque de novo",
+        "text": "Toque em Pular!",
+        "retry": "Quase! Toque em Pular mais cedo",
         "ok": "Isso!"
       },
       {
@@ -832,8 +836,8 @@
         ],
         "count": 3,
         "name": "Agachar",
-        "text": "Deslize o dedo para baixo!",
-        "retry": "Quase! Deslize de novo",
+        "text": "Segure Agachar até passar!",
+        "retry": "Segure até passar!",
         "ok": "Isso!"
       },
       {
@@ -845,8 +849,8 @@
         ],
         "count": 3,
         "name": "Pulo duplo",
-        "text": "Toque duas vezes!",
-        "retry": "Quase! Toque duas vezes",
+        "text": "Toque em Pular e, no ar, de novo!",
+        "retry": "Quase! Pular, e Pular de novo no ar",
         "ok": "Isso!"
       },
       {
@@ -859,7 +863,7 @@
         "ok": "Isso!"
       }
     ],
-    "second_tap": "Toque de novo, no ar!",
+    "second_tap": "Toque em Pular de novo, no ar!",
     "done_title": "Pronto!",
     "done_text": "Agora você sabe passear",
     "go": "Ir para a Praça",

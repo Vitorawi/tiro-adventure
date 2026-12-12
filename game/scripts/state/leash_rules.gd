@@ -30,50 +30,63 @@ const MOTION_STEP := 1.0 / 120.0
 
 
 static func motion_new() -> Dictionary:
-	return {"h": 0.0, "vy": 0.0, "air": 0, "duck": 0.0, "since": 0.0}
+	# duck: 1,0 enquanto o Tiro está agachado (no chão e com o botão apertado ou dentro do mínimo); held: botão apertado;
+	# min: tempo que falta do agachar mínimo de um toque curto; since: há quanto tempo está agachado.
+	return {"h": 0.0, "vy": 0.0, "air": 0, "duck": 0.0, "since": 0.0, "held": false, "min": 0.0}
 
 
 static func gravity(game: Dictionary) -> float:
-	return 8.0 / pow(float(game.get("jump_seconds", 0.75)), 2.0)
+	return 8.0 / pow(float(game.get("jump_seconds", 1.0)), 2.0)
 
 
 static func launch_speed(game: Dictionary) -> float:
-	return gravity(game) * float(game.get("jump_seconds", 0.75)) * 0.5
+	return gravity(game) * float(game.get("jump_seconds", 1.0)) * 0.5
 
 
 static func on_ground(m: Dictionary) -> bool:
 	return float(m.h) <= 0.0 and float(m.vy) <= 0.0
 
 
-## Toque: pula do chão; no ar, o pulo duplo (sempre aceito uma vez por salto). Devolve se o toque virou pulo.
+## Botão PULAR: do chão, ou o pulo duplo no ar (sempre aceito uma vez por salto). Devolve se o toque virou pulo.
 static func motion_tap(m: Dictionary, game: Dictionary) -> bool:
 	if on_ground(m):
 		m.vy = launch_speed(game)
 		m.h = 0.0001
 		m.air = 0
+		m.min = 0.0
+		m.duck = 0.0
+		m.since = 0.0
 		return true
 	if int(m.air) < 1:
 		m.air = int(m.air) + 1
-		m.vy = launch_speed(game) * float(game.get("physics", {}).get("double_boost", 0.95))
+		m.vy = launch_speed(game) * float(game.get("physics", {}).get("double_boost", 0.85))
 		return true
 	return false
 
 
-## Deslizar para baixo: no chão o Tiro se encolhe; no ar ele desce rápido.
-static func motion_swipe(m: Dictionary, game: Dictionary) -> void:
+## Botão AGACHAR apertado: no chão o Tiro fica agachado enquanto o botão estiver apertado (e ao menos `duck_min` s);
+## no ar ele desce rápido e agacha ao pousar se o botão ainda estiver apertado.
+static func motion_duck(m: Dictionary, game: Dictionary) -> void:
 	var phys: Dictionary = game.get("physics", {})
-	if not on_ground(m):
+	m.held = true
+	if on_ground(m):
+		m.min = maxf(float(m.min), float(phys.get("duck_min", 0.3)))
+		if float(m.duck) <= 0.0:
+			m.duck = 1.0
+			m.since = 0.0
+	else:
 		m.vy = -float(phys.get("fall_speed", 14.0))
-	elif float(m.duck) <= 0.0:
-		m.duck = float(phys.get("duck_seconds", 0.75))
-		m.since = 0.0
+
+
+## Botão AGACHAR solto: levanta quando o mínimo acabar.
+static func motion_release(m: Dictionary) -> void:
+	m.held = false
 
 
 ## Um passo de `dt` s. Devolve true no instante em que pousa.
 static func motion_step(m: Dictionary, dt: float, game: Dictionary) -> bool:
-	if float(m.duck) > 0.0:
-		m.duck = maxf(0.0, float(m.duck) - dt)
-		m.since = float(m.since) + dt
+	if float(m.min) > 0.0:
+		m.min = maxf(0.0, float(m.min) - dt)
 	var landed := false
 	if float(m.h) > 0.0 or float(m.vy) != 0.0:
 		m.vy = float(m.vy) - gravity(game) * dt
@@ -83,13 +96,19 @@ static func motion_step(m: Dictionary, dt: float, game: Dictionary) -> bool:
 			m.vy = 0.0
 			m.air = 0
 			landed = true
+	var was := float(m.duck) > 0.0
+	var crouch := on_ground(m) and (bool(m.held) or float(m.min) > 0.0)
+	m.duck = 1.0 if crouch else 0.0
+	m.since = (float(m.since) + dt if was else 0.0) if crouch else 0.0
 	return landed
 
 
-## Roda a janela de um evento com os toques `acts` ([{t: segundos em relação ao evento, act: "tap"|"swipe"}]) e devolve o
-## resumo que `grade_window` lê (altura mínima/máxima na janela, abaixou?). `hw` = meia janela.
-static func simulate_window(acts: Array, hw: float, game: Dictionary, start: float = -1.8) -> Dictionary:
+## Roda a janela de um evento com as ações `acts` ([{t: segundos em relação ao evento, act: "tap"|"duck"|"up"}]) e devolve o
+## resumo que `grade_window` lê (altura mínima/máxima na janela, ficou agachado a janela toda?). `hw` = meia janela.
+## `held`: o botão Agachar já estava apertado no começo da simulação.
+static func simulate_window(acts: Array, hw: float, game: Dictionary, start: float = -2.4, held: bool = false) -> Dictionary:
 	var m := motion_new()
+	m.held = held
 	var out := {"hmin": 99.0, "hmax": -1.0, "duck_all": true, "duck_any": false, "d_since": -1.0, "d_left": 0.0}
 	var ordered := acts.duplicate()
 	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t))
@@ -98,10 +117,13 @@ static func simulate_window(acts: Array, hw: float, game: Dictionary, start: flo
 	var sampled := false
 	while rel <= hw + 0.00001:
 		while next < ordered.size() and rel >= float(ordered[next].t) - 0.00001:
-			if str(ordered[next].act) == "swipe":
-				motion_swipe(m, game)
-			else:
-				motion_tap(m, game)
+			match str(ordered[next].act):
+				"duck":
+					motion_duck(m, game)
+				"up":
+					motion_release(m)
+				_:
+					motion_tap(m, game)
 			next += 1
 		motion_step(m, MOTION_STEP, game)
 		if rel >= -hw - 0.00001:
@@ -112,22 +134,27 @@ static func simulate_window(acts: Array, hw: float, game: Dictionary, start: flo
 			if not sampled:
 				sampled = true
 				out.d_since = float(m.since) if float(m.duck) > 0.0 else -1.0
-			out.d_left = float(m.duck)
+			out.d_left = float(m.min) + (1.0 if bool(m.held) else 0.0)
 		rel += MOTION_STEP
 	return out
 
 
-## Nota de um evento pelos toques de TODA a rodada (`inputs` = [{t: relógio do plano, act}]), pela mesma física da tela.
+## Nota de um evento pelas ações de TODA a rodada (`inputs` = [{t: relógio do plano, act}]), pela mesma física da tela.
+## Só as ações dos últimos 2,4 s antes do evento (e o estado do botão Agachar nesse instante) entram na conta.
 static func grade_inputs(event: Dictionary, duration: float, inputs: Array, hw: float, rules: Dictionary, magnet: bool = false) -> String:
 	var game: Dictionary = rules.get("game", {})
 	var t := float(event.t) * duration
 	var acts: Array = []
+	var held := false
 	for input: Variant in inputs:
 		if input is Dictionary and (input as Dictionary).has("t"):
 			var rel := float((input as Dictionary).t) - t
-			if rel >= -2.4 and rel <= hw:
-				acts.append({"t": rel, "act": str((input as Dictionary).get("act", "tap"))})
-	return grade_window(event, simulate_window(acts, hw, game), game.get("physics", {}), magnet)
+			var act := str((input as Dictionary).get("act", "tap"))
+			if rel < -2.4 and act in ["duck", "up"]:
+				held = act == "duck"  # o botão já estava assim antes da janela de 2,4 s
+			elif rel >= -2.4 and rel <= hw:
+				acts.append({"t": rel, "act": act})
+	return grade_window(event, simulate_window(acts, hw, game, -2.4, held), game.get("physics", {}), magnet)
 
 
 ## Nota de um obstáculo/petisco/osso/poder pelo que o Tiro fez na janela do evento (hmin/hmax = altura mínima/máxima, ducks).
@@ -147,7 +174,7 @@ static func grade_window(event: Dictionary, s: Dictionary, phys: Dictionary, mag
 				if hmin >= float(phys.get("clear_high", 1.0)):
 					return "perfect" if hmin >= float(phys.get("perfect_high", 1.25)) else "good"
 			elif bool(s.duck_all):
-				return "perfect" if float(s.d_since) >= 0.1 and float(s.d_left) >= 0.1 else "good"
+				return "perfect" if float(s.d_since) >= 0.1 else "good"
 			return "miss"
 		"treat":
 			if magnet:
@@ -316,6 +343,7 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 	var level_cap := int(lv.get("max_difficulty", 3))
 	var hard_chain := bool(lv.get("hard_chain", false))
 	var power_chance := float(lv.get("power_chance", 0.4))
+	var scale := float(game.get("segment_scale", 1.0))  # o pulo é longo: os trechos ganham mais espaço entre os itens
 	var last_hard := false
 	var events: Array = []
 	var spans: Array = []
@@ -363,8 +391,8 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 				ok = false
 			var last_dt := 0.0
 			for item: Dictionary in seg.items:
-				last_dt = maxf(last_dt, float(item.dt))
-			if cursor + last_dt > limit or cursor + float(seg.length) > next_start:
+				last_dt = maxf(last_dt, float(item.dt) * scale)
+			if cursor + last_dt > limit or cursor + float(seg.length) * scale > next_start:
 				ok = false
 			if ok:
 				pool.append(seg)
@@ -390,7 +418,7 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 		if last_id.begins_with("bone"):
 			bone_used = true
 		for item: Dictionary in chosen.items:
-			var t := (cursor + float(item.dt)) / duration
+			var t := (cursor + float(item.dt) * scale) / duration
 			match str(item.kind):
 				"obstacle":
 					var fam := str(item.fam)
@@ -401,8 +429,8 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 					events.append({"t": t, "kind": "treat", "id": "treats", "shape": str(item.shape), "need": str(item.need)})
 				"bone":
 					events.append({"t": t, "kind": "bone", "id": "bone_gold", "need": "double"})
-		spans.append([cursor / duration, (cursor + float(chosen.length)) / duration])
-		var seg_end := cursor + float(chosen.length)
+		spans.append([cursor / duration, (cursor + float(chosen.length) * scale) / duration])
+		var seg_end := cursor + float(chosen.length) * scale
 		cursor = seg_end + rng.randf_range(float(gap_range[0]), float(gap_range[1])) * gap_mult
 		# Um poder flutuando no vão depois do trecho (um bom pedaço depois do começo).
 		if powers_left > 0 and (rng.randf() < power_chance or (frac > 0.45 and powers_left == powers_start)):
@@ -547,7 +575,7 @@ static func _check_inputs(plan: Dictionary, report: Dictionary, rules: Dictionar
 	if not inputs is Array or (inputs as Array).size() > 400:
 		return "Toques inválidos"
 	for input: Variant in inputs as Array:
-		if not input is Dictionary or not _is_number((input as Dictionary).get("t", null)) or str((input as Dictionary).get("act", "")) not in ["tap", "swipe"]:
+		if not input is Dictionary or not _is_number((input as Dictionary).get("t", null)) or str((input as Dictionary).get("act", "")) not in ["tap", "duck", "up"]:
 			return "Toques inválidos"
 	var duration := float(plan.get("duration", rules.get("duration", 40)))
 	var hw := float(plan.get("hit_window", rules.get("game", {}).get("physics", {}).get("hit_window", 0.2)))

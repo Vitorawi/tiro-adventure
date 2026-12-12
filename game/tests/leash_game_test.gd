@@ -104,6 +104,19 @@ func t_of(walk: Control, event: Dictionary) -> float:
 	return float(event.t) * float(walk.get("_duration"))
 
 
+## Centro de um nó na tela (coordenadas da viewport, como o toque chega).
+func center_of(node: Control) -> Vector2:
+	return root.get_final_transform() * (node.get_global_transform_with_canvas() * (node.size * 0.5))
+
+
+func touch_at(point: Vector2, down: bool, index: int = 0) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.pressed = down
+	touch.position = point
+	root.push_input(touch)
+
+
 func press_at(point: Vector2, down: bool) -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -152,7 +165,8 @@ func _run() -> void:
 	await _runner_bone()
 	await _runner_hints()
 	await _runner_record()
-	await _runner_swipe_touch()
+	await _runner_pad_touch()
+	await _runner_air_time()
 	print("LEASH GAME: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -390,20 +404,28 @@ func _real_touch() -> void:
 	var event := event_of(walk, "obstacle")
 	run_to(walk, t_of(walk, event) - lead - 0.02)
 	var point := Vector2(180, 300)
-	press_at(point, true)
-	press_at(point, false)
+	touch_at(point, true)
+	touch_at(point, false)
 	await frames(1)
-	check(float(walk.get("_jump_t")) >= 0.0 or (walk.get("_inputs") as Array).size() > 0, "o toque na tela faz o Tiro pular")
+	check((walk.get("_inputs") as Array).is_empty() and float(walk.get("_jump_t")) < 0.0, "tocar em qualquer lugar da tela NÃO pula mais")
+	var jump_pad := walk.find_child("PadJump", true, false) as Control
+	var duck_pad := walk.find_child("PadDuck", true, false) as Control
+	point = center_of(jump_pad)
+	touch_at(point, true)
+	touch_at(point, false)
+	await frames(1)
+	check(float(walk.get("_jump_t")) >= 0.0 or (walk.get("_inputs") as Array).size() > 0, "o toque no botão Pular faz o Tiro pular")
 	run_to(walk, t_of(walk, event) + 0.5)
 	check(str((walk.get("_results") as Dictionary).get(str(int(event.i)), "")) in ["perfect", "good"], "pulo pelo toque real acerta (%s)" % str(walk.get("_results")))
 	var scare := event_of(walk, "scare")
 	var warn := float(walk.call("_warn_seconds"))
 	run_to(walk, t_of(walk, scare) - warn + 0.05)
-	press_at(point, true)
+	point = center_of(duck_pad)
+	touch_at(point, true)
 	run_to(walk, t_of(walk, scare) + float(db.get("leash").hold_seconds) + 0.2)
-	press_at(point, false)
+	touch_at(point, false)
 	await frames(1)
-	check(int(scare.i) in (walk.get("_held") as Array), "segurar o dedo na tela segura o susto")
+	check(int(scare.i) in (walk.get("_held") as Array), "segurar o botão (que vira Segurar) segura o susto")
 	walk.call("cancel")
 	await frames(2)
 
@@ -448,25 +470,11 @@ func _inject(walk: Control, specs: Array) -> void:
 ## Joga com o robô até o relógio `until`; `skip` = índices de eventos que ele ignora.
 func play(walk: Control, until: float, skip: Array = []) -> void:
 	var done := {}
-	var duration := float(walk.get("_duration"))
 	var guard := 0
 	while is_instance_valid(walk) and float(walk.get("_clock")) < until and guard < 8000:
 		guard += 1
-		var clock := float(walk.get("_clock"))
 		if str(walk.get("state")) == "walk":
-			for event: Dictionary in walk.get("_events"):
-				if int(event.i) in skip:
-					continue
-				var acts: Array = _bot().call("actions", event, duration)
-				for n in acts.size():
-					var key := "%d:%d" % [int(event.i), n]
-					if not done.has(key) and clock >= float(acts[n].t) - 0.001:
-						done[key] = true
-						if str(acts[n].act) == "swipe":
-							walk.call("swipe_down")
-						else:
-							walk.call("press")
-							walk.call("release")
+			_bot().call("apply_due", walk, float(walk.get("_clock")), done, skip)
 		step(walk)
 
 
@@ -593,13 +601,15 @@ func _runner_double() -> void:
 	for n in 6:
 		step(walk)
 	var h_before := float(walk.call("height"))
-	walk.call("swipe_down")
+	walk.call("duck_press")
 	for n in 3:
 		step(walk)
-	check(h_before > 0.5 and float(walk.call("height")) < h_before - 0.3, "deslizar no ar faz descer rápido (%.2f -> %.2f)" % [h_before, float(walk.call("height"))])
+	check(h_before > 0.5 and float(walk.call("height")) < h_before - 0.3, "apertar Agachar no ar faz descer rápido (%.2f -> %.2f)" % [h_before, float(walk.call("height"))])
 	for n in 6:
 		step(walk)
 	check(float(walk.call("height")) == 0.0, "pousou")
+	check(bool(walk.call("ducking")), "e pousou agachado porque ainda segura o botão")
+	walk.call("duck_release")
 	walk.call("cancel")
 	await frames(2)
 
@@ -618,16 +628,98 @@ func _runner_duck() -> void:
 	_runner_fresh(3)
 	walk = await _open()
 	_inject(walk, [{"s": 4.0, "kind": "obstacle", "fam": "air", "need": "duck", "id": "low_branch"}, {"s": 7.0, "kind": "treat", "shape": "tunnel", "need": "duck"}])
-	run_to(walk, 3.69)
-	walk.call("swipe_down")
-	check(bool(walk.call("ducking")), "deslizar para baixo abaixa")
+	run_to(walk, 3.55)
+	walk.call("duck_press")
+	check(bool(walk.call("ducking")), "apertar Agachar agacha na hora")
+	run_to(walk, 4.0 + 0.4)
+	check(bool(walk.call("ducking")), "segurando, continua agachado enquanto o obstáculo passa")
+	walk.call("duck_release")
 	run_to(walk, 4.5)
-	check(grade(walk, 0) in ["perfect", "good"], "abaixar passa o do alto (%s)" % grade(walk, 0))
-	check(not bool(walk.call("ducking")), "o abaixar dura só ~0,6 s")
-	run_to(walk, 6.69)
-	walk.call("swipe_down")
-	run_to(walk, 7.5)
-	check(grade(walk, 1) in ["perfect", "good"], "túnel de petiscos pede abaixar (%s)" % grade(walk, 1))
+	check(grade(walk, 0) in ["perfect", "good"], "segurar Agachar passa o do alto (%s)" % grade(walk, 0))
+	check(not bool(walk.call("ducking")), "soltou: levantou")
+	run_to(walk, 6.5)
+	walk.call("duck_press")
+	run_to(walk, 7.4)
+	walk.call("duck_release")
+	run_to(walk, 7.6)
+	check(grade(walk, 1) in ["perfect", "good"], "túnel de petiscos pede agachar (%s)" % grade(walk, 1))
+	walk.call("cancel")
+	await frames(2)
+	# Soltar no meio do obstáculo bate; um toquinho de Agachar não chega.
+	_runner_fresh(3)
+	walk = await _open()
+	_inject(walk, [{"s": 4.0, "kind": "obstacle", "fam": "air", "need": "duck", "id": "clothesline"}, {"s": 8.0, "kind": "obstacle", "fam": "air", "need": "duck", "id": "clothesline"}])
+	run_to(walk, 3.55)
+	walk.call("duck_press")
+	run_to(walk, 3.95)
+	walk.call("duck_release")
+	run_to(walk, 4.6)
+	check(grade(walk, 0) == "miss", "soltar o Agachar antes de passar bate (%s)" % grade(walk, 0))
+	run_to(walk, 7.6)
+	walk.call("duck_press")
+	step(walk)
+	walk.call("duck_release")
+	run_to(walk, 8.6)
+	check(grade(walk, 1) == "miss", "só um toquinho no Agachar não cobre o obstáculo (%s)" % grade(walk, 1))
+	walk.call("cancel")
+	await frames(2)
+	# Agachar segurado desde antes e um pulo no meio: sai do agachado, pula e volta a agachar ao pousar.
+	_runner_fresh(3)
+	walk = await _open()
+	walk.call("duck_press")
+	for n in 6:
+		step(walk)
+	check(bool(walk.call("ducking")), "agachado")
+	walk.call("jump_press")
+	step(walk)
+	check(not bool(walk.call("ducking")) and float(walk.get("_vy")) > 0.0, "apertar Pular enquanto segura Agachar pula")
+	for n in 45:
+		step(walk)
+	check(bool(walk.call("ducking")) and float(walk.call("height")) == 0.0, "pousou e, como ainda segura, agacha de novo")
+	walk.call("duck_release")
+	walk.call("cancel")
+	await frames(2)
+
+
+## O pulo é longo e flutuante: simples ~1 s no ar (>= 0,9), duplo bem mais alto e mais longo; o Tiro cabe na tela.
+func _runner_air_time() -> void:
+	_runner_fresh(3)
+	var walk := await _open()
+	_inject(walk, [])
+	var simple := 0.0
+	walk.call("jump_press")
+	while float(walk.call("height")) > 0.0 or simple == 0.0:
+		step(walk, 1.0 / 120.0)
+		simple += 1.0 / 120.0
+		if simple > 3.0:
+			break
+	check(simple >= 0.9 and simple <= 1.15, "pulo simples fica ~1 s no ar (%.2f s)" % simple)
+	var peak := 0.0
+	var double_air := 0.0
+	walk.call("jump_press")
+	for n in 48:
+		step(walk, 1.0 / 120.0)  # 0,4 s: segundo toque no ar
+	walk.call("jump_press")
+	while double_air < 4.0:
+		step(walk, 1.0 / 120.0)
+		double_air += 1.0 / 120.0
+		peak = maxf(peak, float(walk.call("height")))
+		if float(walk.call("height")) <= 0.0 and double_air > 0.2:
+			break
+	check(peak >= 1.5, "o pulo duplo sobe bem alto (%.2f)" % peak)
+	# O Tiro no pico do duplo cabe na área do jogo (abaixo do HUD/placar) e nunca passa do topo da tela.
+	walk.call("jump_press")
+	for n in 48:
+		step(walk, 1.0 / 120.0)
+	walk.call("jump_press")
+	var top_min := 99999.0
+	for n in 130:
+		step(walk, 1.0 / 120.0)
+		top_min = minf(top_min, (walk.call("tiro_rect") as Rect2).position.y)
+	var stage := walk.find_child("LeashStage", true, false) as Control
+	check(top_min >= stage.global_position.y, "Tiro no pico do duplo não passa do topo do palco (%.0f >= %.0f)" % [top_min, stage.global_position.y])
+	var score := walk.find_child("LeashScore", true, false) as Control
+	check(top_min >= score.global_position.y + score.size.y - 4.0, "e fica abaixo do placar")
 	walk.call("cancel")
 	await frames(2)
 
@@ -790,42 +882,55 @@ func _runner_record() -> void:
 	await frames(2)
 
 
-func _runner_swipe_touch() -> void:
+func _runner_pad_touch() -> void:
 	_runner_fresh(3)
 	var walk := await _open()
 	_inject(walk, [{"s": 20.0, "kind": "obstacle", "fam": "air", "need": "duck", "id": "clothesline"}])
-	# Deslizar de verdade (toque, movimento, soltar): abaixa e não pula.
-	var from := Vector2(180, 300)
-	press_at(from, true)
-	var motion := InputEventMouseMotion.new()
-	motion.position = from + Vector2(0, 40)
-	motion.global_position = motion.position
-	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-	root.push_input(motion)
-	press_at(from + Vector2(0, 40), false)
+	var jump_pad := walk.find_child("PadJump", true, false) as Control
+	var duck_pad := walk.find_child("PadDuck", true, false) as Control
+	check(jump_pad != null and duck_pad != null, "os dois botões existem")
+	check(jump_pad.size.x >= 72.0 and jump_pad.size.y >= 72.0 and duck_pad.size.x >= 72.0 and duck_pad.size.y >= 72.0, "botões grandes (>= 72 px): %s e %s" % [jump_pad.size, duck_pad.size])
+	check(duck_pad.global_position.x < jump_pad.global_position.x, "Agachar à esquerda, Pular à direita")
+	var tab_top := float(walk.call("_tab_top"))
+	check(jump_pad.global_position.y + jump_pad.size.y <= tab_top and duck_pad.global_position.y + duck_pad.size.y <= tab_top, "os botões ficam acima da barra de abas")
+	# Segurar o Agachar (toque de verdade): agacha enquanto o dedo estiver lá.
+	var duck_at := center_of(duck_pad)
+	touch_at(duck_at, true, 0)
 	await frames(1)
-	check(bool(walk.call("ducking")), "deslizar 40 px para baixo abaixa")
-	check(float(walk.call("height")) == 0.0 and float(walk.get("_jump_t")) < 0.0, "o deslize desfaz o pulo do toque")
-	# Devagar demais ou curto demais é só toque (pula).
+	check(bool(walk.call("ducking")), "dedo no botão Agachar: agachado")
+	for n in 60:
+		step(walk)
+	check(bool(walk.call("ducking")), "e continua agachado enquanto o dedo fica")
+	# Multitoque: com o Agachar apertado, outro dedo no Pular pula.
+	var jump_at := center_of(jump_pad)
+	touch_at(jump_at, true, 1)
+	await frames(1)
+	check(float(walk.get("_vy")) > 0.0 and not bool(walk.call("ducking")), "segurando Agachar, o outro dedo em Pular pula")
+	touch_at(jump_at, false, 1)
+	touch_at(duck_at, false, 0)
+	await frames(1)
 	for n in 40:
 		step(walk)
-	press_at(from, true)
-	var small := InputEventMouseMotion.new()
-	small.position = from + Vector2(0, 12)
-	small.global_position = small.position
-	small.button_mask = MOUSE_BUTTON_MASK_LEFT
-	root.push_input(small)
-	press_at(from + Vector2(0, 12), false)
+	check(not bool(walk.call("ducking")), "soltou tudo: em pé")
+	# Mouse emulado de um toque (device -1) não conta duas vezes.
+	var before := (walk.get("_inputs") as Array).size()
+	var emulated := InputEventMouseButton.new()
+	emulated.button_index = MOUSE_BUTTON_LEFT
+	emulated.pressed = true
+	emulated.position = jump_at
+	emulated.global_position = jump_at
+	emulated.device = InputEvent.DEVICE_ID_EMULATION
+	root.push_input(emulated)
 	await frames(1)
-	check(not bool(walk.call("ducking")) and (float(walk.get("_jump_t")) >= 0.0 or float(walk.call("height")) > 0.0), "deslize curto é toque: pula")
-	# O toque no botão Terminar não conta como pulo nem deslize.
+	check((walk.get("_inputs") as Array).size() == before, "o mouse emulado do toque é ignorado")
+	# O botão Terminar nunca conta como pulo nem agachar.
 	for n in 60:
 		step(walk)
 	var finish := walk.find_child("LeashFinish", true, false) as Control
-	var center := root.get_final_transform() * (finish.get_global_transform_with_canvas() * (finish.size * 0.5))
+	var center := center_of(finish)
 	var taps_before := (walk.get("_inputs") as Array).size()
-	press_at(center, true)
-	press_at(center, false)
+	touch_at(center, true)
+	touch_at(center, false)
 	await frames(2)
 	check((walk.get("_inputs") as Array).size() == taps_before, "o botão Terminar nunca conta como pulo")
 	walk.call("cancel")
@@ -865,12 +970,12 @@ func _levels() -> void:
 	var speed := {}
 	var window := {}
 	for lv: int in [1, 10]:
-		for seed in 40:
+		for seed in 200:
 			var plan: Dictionary = rules.call("plan", leash_block, db.get("leash"), seed, {}, true, {}, false, "forest_trail", 6, lv)
 			var spans: Array = plan.segments
 			for n in range(1, spans.size()):
 				var apart := (float((spans[n] as Array)[0]) - float((spans[n - 1] as Array)[1])) * float(plan.duration)
-				if apart < 2.5:  # só o vão entre trechos vizinhos (os saltos sobre susto/cheiro não contam)
+				if apart < 1.3:  # só o vão sorteado entre trechos vizinhos (saltos sobre susto/cheiro e poderes não contam)
 					(gaps[lv] as Array).append(apart)
 			for event: Dictionary in plan.events:
 				if str(event.kind) == "scare":
@@ -1027,11 +1132,7 @@ func _levels_ui() -> void:
 	var plan: Dictionary = walk.get("plan")
 	var report: Dictionary = rules.call("report_for", plan, db.get("leash"), "perfect", 50.0)
 	walk.set("_results", report.results)
-	var made: Array = []
-	for event: Dictionary in plan.events:
-		for act: Dictionary in _bot().call("actions", event, float(plan.duration)):
-			made.append(act)
-	(walk.get("_inputs") as Array).assign(made)
+	(walk.get("_inputs") as Array).assign(_bot().call("all_actions", plan))
 	(walk.get("_powers") as Array).assign(report.powers)
 	(walk.get("_dug") as Array).assign(report.dug)
 	(walk.get("_held") as Array).assign(report.held)
@@ -1040,6 +1141,7 @@ func _levels_ui() -> void:
 	state.set("test_time", float(state.get("test_time")) + 50.0)
 	_clear_results()
 	walk.call("complete")
+	check(not (walk.get("outcome") as Dictionary).has("error"), "o passeio do robô é aceito (%s)" % str((walk.get("outcome") as Dictionary).get("error", "")))
 	await _wait_node("CloseResult")
 	var up := main.find_child("LevelUpBanner", true, false)
 	check(up != null and int(up.get_meta("level")) == 3, "o cartão ao subir tem a faixa dourada do nível 3")

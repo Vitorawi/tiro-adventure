@@ -107,26 +107,14 @@ func play_stage(walk: Control, until_stage: int, peak_shot: String = "") -> void
 		var wait := str(walk.get("_tut_wait"))
 		if str(walk.get("state")) == "tutorial":
 			await pause(0.35)
+			for k in 12:
+				await step(walk)
 			if wait == "duck":
-				walk.call("swipe_down")
+				walk.call("duck_press")
 			else:
-				walk.call("press")
-				walk.call("release")
+				walk.call("jump_press")
 		elif str(walk.get("state")) == "walk":
-			var clock := float(walk.get("_clock"))
-			for event: Dictionary in walk.get("_events"):
-				if str((walk.get("_ev") as Dictionary)[int(event.i)].phase) == "done":
-					continue
-				var acts: Array = bot.call("actions", event, float(walk.get("_duration")))
-				for n in acts.size():
-					var key := "%d:%d:%d" % [int(event.i), n, int(float(event.t) * 1000.0)]
-					if not done.has(key) and clock >= float(acts[n].t) - 0.001:
-						done[key] = true
-						if str(acts[n].act) == "swipe":
-							walk.call("swipe_down")
-						else:
-							walk.call("press")
-							walk.call("release")
+			bot.call("apply_due", walk, float(walk.get("_clock")), done)
 		await step(walk)
 		var h := float(walk.get("_h"))
 		if peak_shot != "" and not shot_done:
@@ -165,10 +153,10 @@ func _run() -> void:
 		recording = "jump"
 	await until(walk, "tutorial", "jump")
 	await pause(0.3)
-	await step(walk)
+	for k in 12:
+		await step(walk)
 	await shot("a_pular_congelado")
-	walk.call("press")
-	walk.call("release")
+	walk.call("jump_press")
 	for n in 12:
 		await step(walk)
 	await shot("b_pular_no_ar")
@@ -178,28 +166,36 @@ func _run() -> void:
 		recording = "duck"
 	await until(walk, "tutorial", "duck")
 	await pause(0.3)
-	await step(walk)
+	for k in 12:
+		await step(walk)
 	await shot("c_agachar_congelado")
-	walk.call("swipe_down")
+	walk.call("duck_press")
 	for n in 6:
 		await step(walk)
 	await shot("d_agachado_sob_o_varal")
+	# Segura até o varal passar por cima dele (o botão fica afundado).
+	var held_steps := 0
+	while held_steps < 70 and float(walk.get("_clock")) < float((walk.get("_events") as Array)[int(walk.get("_first"))].t) * float(walk.get("_duration")) + 0.5:
+		held_steps += 1
+		await step(walk)
+	await shot("d2_agachado_segurando")
+	walk.call("duck_release")
 	await play_stage(walk, 2)
 	recording = ""
 	if gif:
 		recording = "double"
 	await until(walk, "tutorial", "double")
 	await pause(0.3)
-	await step(walk)
+	for k in 12:
+		await step(walk)
 	await shot("e_duplo_congelado_1")
-	walk.call("press")
-	walk.call("release")
+	walk.call("jump_press")
 	await until(walk, "tutorial", "double2")
 	await pause(0.3)
-	await step(walk)
+	for k in 12:
+		await step(walk)
 	await shot("f_duplo_congelado_2_no_ar")
-	walk.call("press")
-	walk.call("release")
+	walk.call("jump_press")
 	var best := 0.0
 	for n in 60:
 		await step(walk)
@@ -218,7 +214,8 @@ func _run() -> void:
 		break
 	await until(walk, "training_done", "", 200)
 	await pause(0.3)
-	await step(walk)
+	for k in 12:
+		await step(walk)
 	await shot("i_cartao_final")
 	walk.call("cancel")
 	await pause(0.2)
@@ -235,18 +232,7 @@ func _run() -> void:
 		var n := 0
 		while is_instance_valid(walk) and n < 400 and shots < 2:
 			n += 1
-			var clock := float(walk.get("_clock"))
-			for event: Dictionary in walk.get("_events"):
-				var acts: Array = bot.call("actions", event, float(walk.get("_duration")))
-				for k in acts.size():
-					var key := "%d:%d" % [int(event.i), k]
-					if not done.has(key) and clock >= float(acts[k].t) - 0.001:
-						done[key] = true
-						if str(acts[k].act) == "swipe":
-							walk.call("swipe_down")
-						else:
-							walk.call("press")
-							walk.call("release")
+			bot.call("apply_due", walk, float(walk.get("_clock")), done)
 			await step(walk)
 			if n == 150 or n == 300:
 				shots += 1
@@ -267,10 +253,10 @@ func _run() -> void:
 	if walk != null:
 		await until(walk, "tutorial", "hint", 3000)
 		await pause(0.3)
-		await step(walk)
+		for k in 12:
+			await step(walk)
 		await shot("k_dica_primeira_vez_1")
-		walk.call("press")
-		walk.call("release")
+		walk.call("jump_press")
 		await until(walk, "walk", "", 20)
 		var left := 0
 		while is_instance_valid(walk) and left < 3 and str(walk.get("_hint_id")) != "scare":
@@ -280,9 +266,29 @@ func _run() -> void:
 			await step(walk)
 			if str(walk.get("_hint_id")) == "scare":
 				break
-			walk.call("press")
-			walk.call("release")
+			walk.call("jump_press")
 		await shot("l_dica_do_susto")
+		await pause(0.35)
+		walk.call("jump_press")
+		await until(walk, "walk", "", 20)
+		var warn_guard := 0
+		while is_instance_valid(walk) and warn_guard < 3000:
+			warn_guard += 1
+			var warning := false
+			for i in (walk.get("_events") as Array).size():
+				if str(((walk.get("_events") as Array)[i] as Dictionary).kind) == "scare" and str(((walk.get("_ev") as Dictionary)[i] as Dictionary).phase) == "warn":
+					warning = true
+			if warning:
+				break
+			bot.call("apply_due", walk, float(walk.get("_clock")), done)
+			await step(walk)
+		await step(walk)
+		await shot("m_botao_vira_segurar")
+		walk.call("duck_press")
+		for n in 15:
+			await step(walk)
+		await shot("n_segurando_o_susto")
+		walk.call("duck_release")
 		walk.call("cancel")
 		await pause(0.2)
 	print("LEASH TRAINING SHOTS: pronto em ", folder)

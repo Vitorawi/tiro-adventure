@@ -119,7 +119,8 @@ func _physics() -> void:
 			air_time += rules.MOTION_STEP
 	check(absf(peak - 1.0) < 0.03, "pulo simples chega a 1,0 (%s)" % peak)
 	check(absf(air_time - float(game.jump_seconds)) < 0.05, "tempo no ar = jump_seconds (%s)" % air_time)
-	check(float(game.jump_seconds) >= 0.7, "o pulo é flutuante (>= 0,7 s)")
+	check(air_time >= 0.9, "o pulo simples fica no ar pelo menos 0,9 s (%s)" % air_time)
+	check(float(game.jump_seconds) >= 0.9, "o pulo é flutuante (>= 0,9 s)")
 	m = rules.call("motion_new")
 	rules.call("motion_tap", m, game)
 	var second := 0.0
@@ -132,6 +133,19 @@ func _physics() -> void:
 		rules.call("motion_step", m, rules.MOTION_STEP, game)
 		peak = maxf(peak, float(m.h))
 	check(peak >= 1.6, "pulo duplo no ápice passa de 1,6 pulos (%s)" % peak)
+	var dm: Dictionary = rules.call("motion_new")
+	rules.call("motion_tap", dm, game)
+	var dair := 0.0
+	var tapped := false
+	while dair < 5.0:
+		rules.call("motion_step", dm, rules.MOTION_STEP, game)
+		dair += rules.MOTION_STEP
+		if not tapped and dair >= 0.4:
+			tapped = true
+			rules.call("motion_tap", dm, game)
+		if bool(rules.call("on_ground", dm)):
+			break
+	check(dair >= 1.35 and dair <= 1.7, "pulo duplo fica no ar de 1,35 a 1,7 s (%s)" % dair)
 	check(height_at_tap > 0.5, "o segundo toque veio com o Tiro lá em cima (%s)" % height_at_tap)
 	# O segundo toque no ar sempre vira pulo duplo, em qualquer momento do salto (sem janela escondida que engula o toque).
 	var swallowed := 0
@@ -150,16 +164,65 @@ func _physics() -> void:
 	check(not bool(rules.call("motion_tap", third, game)), "só um pulo duplo por salto")
 	# Cada obstáculo pede o seu movimento.
 	check(_grade("low", "jump", []) == "miss", "obstáculo baixo sem pular = bate")
-	check(_grade("low", "jump", [{"t": -0.36, "act": "tap"}]) != "miss", "obstáculo baixo: um pulo passa")
-	check(_grade("high", "double", [{"t": -0.36, "act": "tap"}]) == "miss", "obstáculo alto só com pulo simples = bate")
-	check(_grade("high", "double", [{"t": -0.70, "act": "tap"}, {"t": -0.34, "act": "tap"}]) != "miss", "obstáculo alto: pulo duplo passa")
-	check(_grade("air", "duck", [{"t": -0.36, "act": "tap"}]) == "miss", "galho: pular não adianta")
-	check(_grade("air", "duck", []) == "miss", "galho sem abaixar = bate")
-	check(_grade("air", "duck", [{"t": -0.32, "act": "swipe"}]) != "miss", "galho: abaixar passa")
-	check(_grade("low", "jump", [{"t": -0.36, "act": "tap"}]) == _grade("low", "jump", [{"t": -0.36, "act": "tap"}]), "mesma entrada, mesmo resultado")
-	# Generosidade do nível 1: tolerância de pelo menos ±0,08 s no pulo simples.
-	for shift in [-0.08, 0.08]:
-		check(_grade("low", "jump", [{"t": -0.36 + shift, "act": "tap"}]) != "miss", "pulo simples tolera %s s" % shift)
+	check(_grade("low", "jump", [{"t": -0.5, "act": "tap"}]) != "miss", "obstáculo baixo: um pulo passa")
+	check(_grade("high", "double", [{"t": -0.5, "act": "tap"}]) == "miss", "obstáculo alto só com pulo simples = bate")
+	check(_grade("high", "double", [{"t": -0.95, "act": "tap"}, {"t": -0.5, "act": "tap"}]) != "miss", "obstáculo alto: pulo duplo passa")
+	check(_grade("air", "duck", [{"t": -0.5, "act": "tap"}]) == "miss", "galho: pular não adianta")
+	check(_grade("air", "duck", []) == "miss", "galho sem agachar = bate")
+	check(_grade("air", "duck", [{"t": -0.45, "act": "duck"}, {"t": 0.4, "act": "up"}]) != "miss", "galho: segurar Agachar até passar")
+	check(_grade("air", "duck", [{"t": -0.45, "act": "duck"}, {"t": 0.0, "act": "up"}]) == "miss", "galho: soltar o Agachar no meio bate")
+	check(_grade("air", "duck", [{"t": -0.45, "act": "duck"}, {"t": -0.3, "act": "up"}]) == "miss", "galho: só um toquinho no Agachar não chega")
+	check(_grade("air", "duck", [{"t": -3.0, "act": "duck"}, {"t": 0.4, "act": "up"}]) != "miss", "galho: segurar o botão desde antes também passa")
+	check(_grade("low", "jump", [{"t": -0.5, "act": "tap"}]) == _grade("low", "jump", [{"t": -0.5, "act": "tap"}]), "mesma entrada, mesmo resultado")
+	# Pular cedo ainda passa (janela larga): de 0,28 s a 0,70 s antes do obstáculo.
+	for early in [-0.3, -0.4, -0.5, -0.6, -0.69]:
+		check(_grade("low", "jump", [{"t": early, "act": "tap"}]) != "miss", "pulo simples tolera pular %s s antes" % early)
+	check(_grade("low", "jump", [{"t": -0.1, "act": "tap"}]) == "miss", "pular em cima da hora bate")
+	# Pulo duplo: aperta o botão no ar a qualquer momento e sempre sai.
+	var dmm: Dictionary = rules.call("motion_new")
+	rules.call("motion_tap", dmm, game)
+	var air_swallowed := 0
+	for n in range(1, 110):
+		var q: Dictionary = rules.call("motion_new")
+		rules.call("motion_tap", q, game)
+		for kk in n:
+			rules.call("motion_step", q, rules.MOTION_STEP, game)
+		if not bool(rules.call("on_ground", q)) and not bool(rules.call("motion_tap", q, game)):
+			air_swallowed += 1
+	check(air_swallowed == 0, "no ar o toque em Pular sempre vira pulo duplo (%d engolidos)" % air_swallowed)
+	# Agachar: fica agachado enquanto segura, e um toque curto agacha pelo mínimo.
+	var cm: Dictionary = rules.call("motion_new")
+	rules.call("motion_duck", cm, game)
+	rules.call("motion_step", cm, rules.MOTION_STEP, game)
+	check(float(cm.duck) > 0.0, "apertar Agachar no chão agacha")
+	for n in 600:
+		rules.call("motion_step", cm, rules.MOTION_STEP, game)
+	check(float(cm.duck) > 0.0, "segurando, fica agachado por 5 s")
+	rules.call("motion_release", cm)
+	rules.call("motion_step", cm, rules.MOTION_STEP, game)
+	check(float(cm.duck) == 0.0, "soltando depois do mínimo, levanta")
+	var tm: Dictionary = rules.call("motion_new")
+	rules.call("motion_duck", tm, game)
+	rules.call("motion_release", tm)
+	rules.call("motion_step", tm, rules.MOTION_STEP, game)
+	check(float(tm.duck) > 0.0, "toque curto ainda agacha (mínimo)")
+	for n in 60:
+		rules.call("motion_step", tm, rules.MOTION_STEP, game)
+	check(float(tm.duck) == 0.0, "e levanta depois de 0,3 s")
+	# No ar, apertar Agachar desce rápido e agacha ao pousar se ainda segura.
+	var am: Dictionary = rules.call("motion_new")
+	rules.call("motion_tap", am, game)
+	for n in 30:
+		rules.call("motion_step", am, rules.MOTION_STEP, game)
+	rules.call("motion_duck", am, game)
+	var landed_at := -1
+	for n in 90:
+		rules.call("motion_step", am, rules.MOTION_STEP, game)
+		if bool(rules.call("on_ground", am)):
+			landed_at = n
+			break
+	check(landed_at >= 0 and landed_at < 40, "no ar o Agachar desce rápido (%d passos)" % landed_at)
+	check(float(am.duck) > 0.0, "e agacha ao tocar o chão porque ainda segura")
 
 
 func _validate_with_inputs() -> void:
@@ -172,10 +235,12 @@ func _validate_with_inputs() -> void:
 	report["score"] = total.score
 	report["max_combo"] = total.max_combo
 	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "relatório que diz ter passado o banco sem ter tocado é recusado")
-	report["inputs"] = [{"t": 10.0 - 0.70, "act": "tap"}, {"t": 10.0 - 0.34, "act": "tap"}]
+	report["inputs"] = [{"t": 10.0 - 0.95, "act": "tap"}, {"t": 10.0 - 0.50, "act": "tap"}]
 	check(str(rules.call("validate", plan, report, leash_cfg)) == "", "com os toques do pulo duplo o relatório vale: " + str(rules.call("validate", plan, report, leash_cfg)))
-	report["inputs"] = [{"t": 10.0 - 0.36, "act": "tap"}]
+	report["inputs"] = [{"t": 10.0 - 0.50, "act": "tap"}]
 	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "um pulo simples não explica o obstáculo alto")
+	report["inputs"] = [{"t": 10.0 - 0.95, "act": "swipe"}]
+	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "o gesto antigo (swipe) não existe mais")
 	report["inputs"] = [{"t": "x", "act": "tap"}]
 	check(str(rules.call("validate", plan, report, leash_cfg)) != "", "toques inválidos são recusados")
 	# Relatório sem toques gravados (DEV, robô de economia) continua valendo.
@@ -231,25 +296,11 @@ func _autoplay(walk: Control, until_stage: int, extra: Array = []) -> void:
 		var wait := str(walk.get("_tut_wait"))
 		if str(walk.get("state")) == "tutorial":
 			if wait == "duck":
-				walk.call("swipe_down")
+				walk.call("duck_press")
 			else:
-				walk.call("press")
-				walk.call("release")
+				walk.call("jump_press")
 		elif str(walk.get("state")) == "walk":
-			var clock := float(walk.get("_clock"))
-			for event: Dictionary in walk.get("_events"):
-				if str((walk.get("_ev") as Dictionary)[int(event.i)].phase) == "done":
-					continue
-				var acts: Array = bot.call("actions", event, float(walk.get("_duration")))
-				for n in acts.size():
-					var key := "%d:%d:%d" % [int(event.i), n, int(float(event.t) * 1000.0)]
-					if not done.has(key) and clock >= float(acts[n].t) - 0.001 and not (int(event.i) in extra):
-						done[key] = true
-						if str(acts[n].act) == "swipe":
-							walk.call("swipe_down")
-						else:
-							walk.call("press")
-							walk.call("release")
+			bot.call("apply_due", walk, float(walk.get("_clock")), done, extra)
 		step(walk)
 
 
@@ -276,9 +327,8 @@ func _training_flow() -> void:
 	check(float(walk.get("_clock")) == frozen_clock, "o relógio espera o toque")
 	check((walk.get("_hand") as Control).visible and (walk.get("_tut_panel") as Control).visible, "mão e texto na tela")
 	check(not (walk.get("_finish") as Control).visible, "no treino não tem Terminar")
-	walk.call("press")
-	walk.call("release")
-	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou: volta a andar e o Tiro pula")
+	walk.call("jump_press")
+	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou em Pular: volta a andar e o Tiro pula")
 	# Errar não castiga: o obstáculo volta ("Quase!") e o treino segue.
 	var events_before := (walk.get("_events") as Array).size()
 	var guard := 0
@@ -298,25 +348,32 @@ func _training_flow() -> void:
 	# Lições 1 a 3 + o misturado pelo robô.
 	_autoplay(walk, 1)
 	check(int((walk.get("_train") as Dictionary).stage) >= 1, "lição 1 completa (%s)" % str(walk.get("_train")))
-	# Lição 2: agachar congela esperando o deslize (o toque sozinho não adianta).
-	check(_wait_state(walk, "tutorial", "duck"), "o primeiro galho congela esperando o deslize")
-	walk.call("press")
-	walk.call("release")
-	check(str(walk.get("state")) == "tutorial", "só tocar não resolve o agachar")
-	walk.call("swipe_down")
-	check(str(walk.get("state")) == "walk" and bool(walk.call("ducking")), "deslizou: agacha e o jogo volta")
+	# Lição 2: agachar congela esperando o botão Agachar (Pular sozinho não adianta) e só vale segurando até passar.
+	check(_wait_state(walk, "tutorial", "duck"), "o primeiro galho congela esperando o Agachar")
+	for n in 12:
+		step(walk)
+	walk.call("jump_press")
+	check(str(walk.get("state")) == "tutorial", "só tocar em Pular não resolve o agachar")
+	walk.call("duck_press")
+	check(str(walk.get("state")) == "walk" and bool(walk.call("ducking")), "apertou Agachar: agacha e o jogo volta")
+	# Soltar cedo: o galho bate, o treino mostra "Segure até passar!" e devolve o obstáculo.
+	walk.call("duck_release")
+	var before_retry := (walk.get("_events") as Array).size()
+	guard = 0
+	while (walk.get("_events") as Array).size() == before_retry and guard < 900:
+		guard += 1
+		step(walk)
+	check((walk.get("_events") as Array).size() == before_retry + 1 and int((walk.get("_train") as Dictionary).hits) == 0, "soltou o Agachar antes do galho passar: não vale e volta")
 	_autoplay(walk, 2)
 	check(int((walk.get("_train") as Dictionary).stage) >= 2, "lição 2 completa")
 	# Lição 3: pulo duplo congela duas vezes (primeiro toque, depois o toque no ar).
 	check(_wait_state(walk, "tutorial", "double"), "o primeiro banco congela esperando o 1º toque")
 	for n in 12:
 		step(walk)  # o toque logo depois de congelar é ignorado (0,3 s), para não resolver sem querer
-	walk.call("press")
-	walk.call("release")
+	walk.call("jump_press")
 	check(_wait_state(walk, "tutorial", "double2"), "no ar congela de novo esperando o 2º toque")
 	check(float(walk.get("_h")) > 0.5, "congelado lá em cima (%s)" % walk.get("_h"))
-	walk.call("press")
-	walk.call("release")
+	walk.call("jump_press")
 	check(float(walk.get("_vy")) > 0.0 or float(walk.get("_h")) > 1.0, "o segundo toque no ar vira pulo duplo")
 	_autoplay(walk, 3)
 	check(int((walk.get("_train") as Dictionary).stage) >= 3, "lição 3 completa")

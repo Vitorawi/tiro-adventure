@@ -95,6 +95,12 @@ func stage_point() -> Vector2:
 	return Vector2(180, 300)
 
 
+## Centro de um dos dois botões grandes da rodada aberta (em coordenadas da viewport).
+func pad_point(walk: Control, node_name: String) -> Vector2:
+	var pad := walk.find_child(node_name, true, false) as Control
+	return root.get_final_transform() * (pad.get_global_transform_with_canvas() * (pad.size * 0.5))
+
+
 func click(button: Control) -> void:
 	var center := root.get_final_transform() * (button.get_global_transform_with_canvas() * (button.size * 0.5))
 	press(center)
@@ -130,7 +136,8 @@ func play_round(walk: Control, perfect: bool = true) -> void:
 	var guard := 0
 	var holding := false
 	var tapped := {}
-	var point := stage_point()
+	var point := pad_point(walk, "PadJump")
+	var hold_point := pad_point(walk, "PadDuck")
 	var lead := float(db.get("leash").game.lead)
 	var warn := float(db.get("leash").warn_seconds)
 	var hold_for := float(db.get("leash").hold_seconds)
@@ -146,21 +153,12 @@ func play_round(walk: Control, perfect: bool = true) -> void:
 			var phases: Dictionary = walk.get("_ev")
 			match st:
 				"walk":
+					load("res://tests/helpers/leash_bot.gd").call("apply_due", walk, clock, tapped)
 					for i in range(int(walk.get("_first")), events_list.size()):
 						var event: Dictionary = events_list[i]
 						var t := float(event.t) * duration
 						var phase := str((phases[i] as Dictionary).phase)
-						if str(event.kind) in ["obstacle", "treat", "bone", "power"]:
-							var acts: Array = load("res://tests/helpers/leash_bot.gd").call("actions", event, duration)
-							for n in acts.size():
-								var key := "%d:%d" % [i, n]
-								if not tapped.has(key) and clock >= float(acts[n].t) - 0.01 and clock <= float(acts[n].t) + 0.1:
-									tapped[key] = true
-									if str(acts[n].act) == "swipe":
-										walk.call("swipe_down")
-									else:
-										want_tap = true
-						elif str(event.kind) in ["scare", "story"] and phase != "done" and clock >= t - warn + 0.05 and clock <= t + hold_for + 0.1:
+						if str(event.kind) in ["scare", "story"] and phase != "done" and clock >= t - warn + 0.05 and clock <= t + hold_for + 0.1:
 							want_hold = true
 				"dig":
 					want_tap = true
@@ -172,19 +170,19 @@ func play_round(walk: Control, perfect: bool = true) -> void:
 					want_hold = wait == "scare"
 		if want_tap:
 			if holding:
-				release(point)
+				release(hold_point)
 				holding = false
 			press(point)
 			release(point)
 		elif want_hold != holding:
 			if want_hold:
-				press(point)
+				press(hold_point)
 			else:
-				release(point)
+				release(hold_point)
 			holding = want_hold
 		step(walk)
 	if holding:
-		release(point)
+		release(hold_point)
 	check(guard < 9000, "a rodada termina (passos %d) estado=%s progresso=%.2f relógio=%.2f espera=%s" % [guard, str(walk.get("state")) if is_instance_valid(walk) else "-", float(walk.get("progress")) if is_instance_valid(walk) else 0.0, float(walk.get("_clock")) if is_instance_valid(walk) else 0.0, str(walk.get("_tut_wait")) if is_instance_valid(walk) else "-"])
 
 
@@ -342,16 +340,19 @@ func _touch_jump() -> void:
 	steps(walk, DT)
 	check(float(walk.get("_jump_t")) < 0.0, "parado no chão")
 	press(stage_point())
-	check(float(walk.get("_jump_t")) >= 0.0, "tocar faz o Tiro pular na hora")
+	check(float(walk.get("_jump_t")) < 0.0 and (walk.get("_inputs") as Array).is_empty(), "tocar fora dos botões não pula")
+	release(stage_point())
+	press(pad_point(walk, "PadJump"))
+	check(float(walk.get("_jump_t")) >= 0.0, "tocar em Pular faz o Tiro pular na hora")
 	steps(walk, 0.2)
 	check((walk.get("_tiro") as Control).position.y < (walk.get("_stage") as Control).size.y * 0.8 - 20.0, "no ar o Tiro sobe")
 	var taps_before := (walk.get("_inputs") as Array).size()
-	press(Vector2(200, 320))
-	check((walk.get("_inputs") as Array).size() == taps_before, "no ar o segundo toque não pula de novo")
-	release(Vector2(200, 320))
-	release(stage_point())
-	steps(walk, 0.6)
-	check(float(walk.get("_jump_t")) < 0.0, "o pulo termina em meio segundo")
+	release(pad_point(walk, "PadJump"))
+	press(pad_point(walk, "PadJump"))
+	check((walk.get("_inputs") as Array).size() == taps_before + 1, "no ar o segundo toque em Pular vira o pulo duplo")
+	release(pad_point(walk, "PadJump"))
+	steps(walk, 1.6)
+	check(float(walk.get("_jump_t")) < 0.0, "o pulo duplo termina em menos de dois segundos")
 	var before := float(walk.get("progress"))
 	steps(walk, 1.0)
 	check(float(walk.get("progress")) > before, "o caminho anda sozinho")
@@ -436,17 +437,19 @@ func _scare_hold() -> void:
 	check(str((phases[scare] as Dictionary).phase) == "warn", "o susto avisa antes de chegar")
 	check(walk.find_child("ScareWarn", true, false).is_visible_in_tree() and walk.find_child("ScareSprite", true, false).visible, "balão do aviso e o susto à vista")
 	var hold_hint := walk.find_child("LeashHint", true, false) as Label
-	check("Segure" in hold_hint.text, "dica: '%s'" % hold_hint.text)
+	check("Segure" in hold_hint.text and "botão" in hold_hint.text, "dica: '%s'" % hold_hint.text)
 	var jumps := (walk.get("_inputs") as Array).size()
-	press(stage_point())
-	check((walk.get("_inputs") as Array).size() == jumps and bool(walk.get("holding")), "durante o aviso, apertar segura (não pula)")
+	var hold_at := pad_point(walk, "PadDuck")
+	check((walk.find_child("PadDuck", true, false) as Control).visible, "o botão de Agachar está na tela")
+	press(hold_at)
+	check((walk.get("_inputs") as Array).size() == jumps and bool(walk.get("holding")), "durante o aviso, apertar o botão segura (não agacha nem pula)")
 	var duration := float(walk.get("_duration"))
 	var arrive := float((events_list[scare] as Dictionary).t) * duration
 	while float(walk.get("_clock")) < arrive + float(db.get("leash").hold_seconds) + 0.1 and guard < 8000:
 		guard += 1
 		step(walk)
 	check((walk.get("_held") as Array).has(scare), "segurou até passar: Bom garoto")
-	release(stage_point())
+	release(hold_at)
 	await play_round(walk, true)
 	var outcome: Dictionary = walk.get("outcome")
 	check(not outcome.has("error") and int(outcome.get("paws", 0)) >= 1, "termina depois de segurar: %s" % [outcome])

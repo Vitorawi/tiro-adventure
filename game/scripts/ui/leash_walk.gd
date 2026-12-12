@@ -1,8 +1,8 @@
 class_name LeashWalk
 extends Control
-## Passear junto, versão "Pula e segura": a Laís leva o Tiro pela guia e o cenário rola. Coisas vêm da direita até ele e o
-## jogador usa um dedo e dois gestos: TOQUE = o Tiro pula (poças, galhos e pedrinhas no chão; fileiras de petiscos no ar) e
-## SEGURAR = a Laís segura a guia quando aparece o "!" de um susto. Cheiro brilhante: o Tiro para e fareja, 6 toques rápidos
+## Passear junto, versão "dois botões": a Laís leva o Tiro pela guia e o cenário rola. Coisas vêm da direita até ele e o
+## jogador usa dois botões grandes embaixo: PULAR (toque; no ar, toque de novo = pulo duplo) e AGACHAR (o Tiro fica agachado
+## enquanto o botão estiver apertado). Quando aparece o "!" de um susto, o Agachar vira SEGURAR: a Laís segura a guia. Cheiro brilhante: o Tiro para e fareja, 6 toques rápidos
 ## fazem ele cavar. As regras (plano por semente, pontuação, validação, patinhas, coragem, achados) ficam no `LeashRules` e no
 ## `GameState` (`start_leash_walk` / `leash_walk_finish` / `cancel_leash_walk`); aqui só se joga e se monta o relatório.
 ## Molde do `YardPlay`: z 4 (abaixo do HUD e das abas), a linha 2 do HUD e o próprio HUD somem, aba/Esc/voltar = `cancel()`.
@@ -24,7 +24,11 @@ const TIRO_X := 0.44
 const GROUND := 0.80
 const TIRO_H := 96.0
 const LAIS_H := 130.0
-const JUMP_H := 112.0
+const JUMP_H := 150.0
+## Quantas vezes JUMP_H o Tiro sobe no pico do pulo duplo (para o balão e os testes saberem o teto).
+const DOUBLE_PEAK := 1.75
+## Altura mínima (px) dos dois botões grandes (cresce com a largura da tela).
+const PAD_H := 84.0
 const PET_ALL := ["puddle", "log", "pebble"]
 ## Cores provisórias por cenário (só se faltar a arte de fundo): céu, morros, chão, caminho, copa das árvores.
 const SCENES := {
@@ -67,7 +71,7 @@ var _results: Dictionary = {}
 var _dug: Array[int] = []
 var _held: Array[int] = []
 var _greeted: Array[String] = []
-var _inputs: Array[Dictionary] = []  # {t: relógio do plano, act: tap|swipe}: os toques que a física (e o validate) refazem
+var _inputs: Array[Dictionary] = []  # {t: relógio do plano, act: tap|duck|up}: as ações que a física (e o validate) refazem
 var _m: Dictionary = LeashRules.motion_new()  # física do Tiro (a mesma de `LeashRules`)
 var _step_acc := 0.0
 var _jump_t := -1.0  # segundos desde que saiu do chão (-1 = no chão)
@@ -84,7 +88,9 @@ var _excite_k := 0.0
 var _was_excited := false
 var _best_score := 0
 var _record_shown := false
-var _swipes: Dictionary = {}  # ponteiro -> {t, jumped, snap}
+var _pads: Dictionary = {}  # ponteiro -> "jump" | "duck" | "free" (onde o dedo caiu)
+var _hold_pad := false  # o botão Agachar está servindo de "Segurar" (susto)
+var _jump_flash := -9.0
 var _hint_id := ""
 var _star_t := 0.0
 var _pointers: Dictionary = {}
@@ -142,6 +148,8 @@ var _say: Control
 var _confirm: Control
 var _finish: Button  # "Terminar": encerra no meio, valendo o trecho andado
 var _skip: Button  # "Pular": só no primeiro passeio
+var _pad_jump: Control  # botão grande PULAR (embaixo, à direita)
+var _pad_duck: Control  # botão grande AGACHAR / SEGURAR (embaixo, à esquerda)
 var _tut_panel: Control
 var _tut_label: Label
 var _tut_button: Button
@@ -337,6 +345,10 @@ func _build() -> void:
 	add_child(_finish)
 	_skip = FrameCard.button(str(_texts.get("skip", "Ir direto")), "yellow", 132.0, "LeashSkip", skip)
 	add_child(_skip)
+	_pad_duck = _node("PadDuck", self)
+	_pad_duck.draw.connect(_draw_pad.bind(_pad_duck, "duck"))
+	_pad_jump = _node("PadJump", self)
+	_pad_jump.draw.connect(_draw_pad.bind(_pad_jump, "jump"))
 	_build_tutorial()
 	resized.connect(_layout)
 	var host := get_parent()
@@ -402,11 +414,18 @@ func _layout() -> void:
 	for node: Control in [_objects, _fx]:
 		node.position = Vector2.ZERO
 		node.size = _stage.size
-	_hint.size = Vector2(size.x - 24.0 * k, 30.0)
-	_hint.position = Vector2(12.0 * k, _tab_top() - 100.0)
+	var pad_h := maxf(PAD_H, PAD_H * k)
+	var pad_w := (size.x - 24.0 * k - 24.0 * k) * 0.5
+	var pad_y := _tab_top() - 8.0 - pad_h
+	_pad_duck.position = Vector2(12.0 * k, pad_y)
+	_pad_duck.size = Vector2(pad_w, pad_h)
+	_pad_jump.position = Vector2(size.x - 12.0 * k - pad_w, pad_y)
+	_pad_jump.size = Vector2(pad_w, pad_h)
 	for end_button: Button in [_finish, _skip]:
 		end_button.reset_size()
-		end_button.position = Vector2((size.x - end_button.size.x) * 0.5, _tab_top() - 8.0 - end_button.size.y - 4.0)
+		end_button.position = Vector2((size.x - end_button.size.x) * 0.5, pad_y - 6.0 - end_button.size.y)
+	_hint.size = Vector2(size.x - 24.0 * k, 30.0)
+	_hint.position = Vector2(12.0 * k, pad_y - 6.0 - maxf(_finish.size.y, 44.0) - 34.0)
 	var panel_w := size.x - 24.0 * k
 	_tut_panel.size = Vector2(panel_w, 84.0)
 	_tut_panel.position = Vector2(12.0 * k, stage_top + 6.0)
@@ -439,46 +458,28 @@ func _input(event: InputEvent) -> void:
 		released = not touch.pressed
 	elif event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
-		if click.button_index != MOUSE_BUTTON_LEFT:
-			return
+		if click.button_index != MOUSE_BUTTON_LEFT or click.device == InputEvent.DEVICE_ID_EMULATION:
+			return  # o toque já veio como ScreenTouch: o mouse emulado não conta duas vezes
 		point = click.position
 		pointer = -1
 		pressed = click.pressed
 		released = not click.pressed
-	elif event is InputEventScreenDrag:
-		_on_drag((event as InputEventScreenDrag).index, (event as InputEventScreenDrag).position)
-		return
-	elif event is InputEventMouseMotion and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-		_on_drag(-1, (event as InputEventMouseMotion).position)
-		return
 	else:
 		return
 	if pressed:
-		if _over_button(point) or _pointers.has(pointer):
+		if _over_button(point) or _pads.has(pointer):
 			return
-		_pointers[pointer] = point
-		_swipes[pointer] = {"t": _time, "done": false}
-		press()
-	elif released and _pointers.has(pointer):
-		_pointers.erase(pointer)
-		_swipes.erase(pointer)
-		release()
-
-
-## O dedo andou: deslizar ≥ 30 px para baixo em até 0,3 s vale como ABAIXAR (e desfaz o pulo que o toque acabou de pedir).
-func _on_drag(pointer: int, point: Vector2) -> void:
-	if not _pointers.has(pointer) or not _swipes.has(pointer):
-		return
-	var info: Dictionary = _swipes[pointer]
-	if bool(info.done):
-		return
-	var phys: Dictionary = _game.get("physics", {})
-	var delta: Vector2 = point - (_pointers[pointer] as Vector2)
-	if delta.y >= float(phys.get("swipe_px", 30.0)) * _k() and delta.y > absf(delta.x) and _time - float(info.t) <= float(phys.get("swipe_seconds", 0.3)) + 0.0001:
-		info["done"] = true
-		if info.has("snap"):
-			_restore_press(info.snap as Dictionary)
-		swipe_down()
+		var kind := "free"
+		if _pad_jump.get_global_rect().has_point(point):
+			kind = "jump"
+		elif _pad_duck.get_global_rect().has_point(point):
+			kind = "duck"
+		_pads[pointer] = kind
+		_pad_pressed(kind)
+	elif released and _pads.has(pointer):
+		var kind: String = _pads[pointer]
+		_pads.erase(pointer)
+		_pad_released(kind)
 
 
 func _over_button(point: Vector2) -> bool:
@@ -488,10 +489,37 @@ func _over_button(point: Vector2) -> bool:
 	return false
 
 
-func press() -> void:
-	holding = true
+## Um dedo caiu em "jump" (PULAR), "duck" (AGACHAR/SEGURAR) ou "free" (fora dos botões: só cava e continua as dicas).
+func _pad_pressed(kind: String) -> void:
+	match kind:
+		"jump":
+			jump_press()
+		"duck":
+			duck_press()
+		_:
+			if state == "dig":
+				_dig_tap()
+			elif state == "tutorial" and _tut_wait == "hint" and _time - _tut_since >= 0.3:
+				_hint_resume()
+
+
+func _pad_released(kind: String) -> void:
+	if kind == "duck":
+		duck_release()
+	elif kind == "free":
+		pass
+
+
+## O botão Agachar está apertado agora (por dedo na tela ou pela API dos testes).
+func duck_held() -> bool:
+	return bool(_m.held) or _hold_pad
+
+
+## Botão PULAR apertado. Em "dig" cava; nas dicas e no treino continua o jogo; andando, pula (no ar, pulo duplo).
+func jump_press() -> void:
 	if finished or confirming:
 		return
+	_jump_flash = _time
 	if state == "tutorial":
 		if _time - _tut_since < 0.3 and _tut_wait != "double2":
 			return
@@ -500,34 +528,61 @@ func press() -> void:
 		elif _training and _tut_wait in ["jump", "double", "double2"]:
 			_jump()
 			_tutorial_on_press()
-		return  # "duck": espera o deslize
-	var snap := {"m": _m.duplicate(), "inputs": _inputs.size(), "was": false}
+		return
 	if state == "dig":
 		_dig_tap()
-	elif _scare_open():
-		pass  # o toque vira "segurar": o susto lê `holding`
 	elif state == "walk":
-		snap["was"] = _jump()
-		if _swipes.has(-1) and not bool((_swipes[-1] as Dictionary).done):
-			(_swipes[-1] as Dictionary)["snap"] = snap
-		for key: Variant in _swipes.keys():
-			if not (_swipes[key] as Dictionary).has("snap") and not bool((_swipes[key] as Dictionary).done):
-				(_swipes[key] as Dictionary)["snap"] = snap
+		_jump()
 
 
-## Desfaz o pulo que o toque pediu (virou deslize).
-func _restore_press(snap: Dictionary) -> void:
-	if not bool(snap.get("was", false)):
+## Botão AGACHAR apertado: andando, o Tiro agacha enquanto o botão estiver apertado; num susto o botão é o SEGURAR.
+func duck_press() -> void:
+	if finished or confirming:
 		return
-	_m = (snap.m as Dictionary).duplicate()
-	_pull()
-	while _inputs.size() > int(snap.inputs):
-		_inputs.pop_back()
+	if state == "tutorial":
+		if _time - _tut_since < 0.3:
+			return
+		if _tut_wait == "hint":
+			_hint_resume()
+		elif _training and _tut_wait == "duck":
+			_duck_down()
+			_tutorial_on_press()
+		return
+	if state == "dig":
+		_dig_tap()
+		return
+	if _scare_open():
+		holding = true
+		_hold_pad = true
+		return
+	if state == "walk":
+		_duck_down()
 
 
-## O dedo subiu (se era o último, deixou de segurar).
+## Botão AGACHAR solto: levanta (depois do mínimo) e deixa de segurar a guia.
+func duck_release() -> void:
+	if _hold_pad:
+		_hold_pad = false
+		holding = false
+	if bool(_m.held):
+		LeashRules.motion_release(_m)
+		_pull()
+		_inputs.append({"t": snappedf(_clock, 0.001), "act": "up"})
+
+
+## Compatibilidade (testes e teclado): o "botão principal". Num susto vira Segurar; andando, pula.
+func press() -> void:
+	if finished or confirming:
+		return
+	if _scare_open() and state != "tutorial":
+		holding = true
+		return
+	jump_press()
+
+
+## O dedo "principal" subiu (se era o último, deixou de segurar).
 func release() -> void:
-	if _pointers.is_empty():
+	if not _hold_pad:
 		holding = false
 
 
@@ -562,22 +617,16 @@ func _jump() -> bool:
 	return true
 
 
-## ABAIXAR (deslizar para baixo): no chão o Tiro se encolhe; no ar ele desce rápido.
-func swipe_down() -> void:
-	if finished or confirming or _scare_open():
-		return
-	if state != "walk" and not (state == "tutorial" and _tut_wait == "duck"):
-		return
+## AGACHAR: no chão o Tiro se encolhe (enquanto o botão estiver apertado); no ar ele desce rápido e agacha ao pousar.
+func _duck_down() -> void:
 	var grounded := LeashRules.on_ground(_m)
-	var was_duck := float(_m.duck) > 0.0
-	LeashRules.motion_swipe(_m, _game)
+	var was_duck := float(_m.duck) > 0.0 or bool(_m.held)
+	LeashRules.motion_duck(_m, _game)
 	_pull()
-	_inputs.append({"t": snappedf(_clock, 0.001), "act": "swipe"})
+	_inputs.append({"t": snappedf(_clock, 0.001), "act": "duck"})
 	if grounded and not was_duck:
 		Haptics.tap()
 		_dust(_tiro_foot(), 3)
-	if state == "tutorial":
-		_tutorial_on_press()
 
 
 ## Copia a física pura para as variáveis que a tela lê (altura, abaixado...).
@@ -623,6 +672,7 @@ func tick(delta: float) -> void:
 	_elapsed += delta
 	_phase += delta * (4.0 + 7.0 * _pressa()) * (0.0 if state in ["dig", "standoff", "tutorial"] else 1.0)
 	_tick_physics(delta)
+	_sync_pad_hold()
 	_excite_k = move_toward(_excite_k, 1.0 if _excited() else 0.0, delta / 0.3)
 	_tick_powers(delta)
 	match state:
@@ -635,6 +685,13 @@ func tick(delta: float) -> void:
 	_layout_actors()
 	_refresh_hud()
 	_queue_draws()
+
+
+## Agachar apertado quando um susto aparece: o mesmo dedo passa a segurar a guia (o botão virou "Segurar").
+func _sync_pad_hold() -> void:
+	if bool(_m.held) and not _hold_pad and not holding and _scare_open():
+		holding = true
+		_hold_pad = true
 
 
 func _pressa() -> float:
@@ -786,17 +843,33 @@ func _hint_show(id: String) -> void:
 	_tut_label.text = str(_texts.get("hints", {}).get(id, ""))
 	_tut_panel.show()
 	_tut_button.hide()
+	_clear_pops()  # um "Ops!" de um erro anterior não fica parado na tela enquanto o jogo espera
 	_hand.show()
 	if not Motion.reduced:
 		_hand.pivot_offset = _hand.size * 0.5
 		var tween := _hand.create_tween().set_loops()
-		if id == "duck":
-			tween.tween_property(_hand, "position:y", _hand.position.y + 44.0 * _k(), 0.55)
-			tween.tween_property(_hand, "position:y", _hand.position.y, 0.05)
+		if id in ["duck", "scare"]:
+			_hold_tween(tween)
 		else:
 			tween.tween_property(_hand, "scale", Vector2(0.86, 0.86), 0.5)
 			tween.tween_property(_hand, "scale", Vector2.ONE, 0.5)
 	_layout_hand()
+
+
+## A mãozinha aperta o botão e SEGURA (agachar / segurar).
+func _hold_tween(tween: Tween) -> void:
+	tween.tween_property(_hand, "scale", Vector2(0.8, 0.8), 0.15)
+	tween.tween_interval(0.85)
+	tween.tween_property(_hand, "scale", Vector2.ONE, 0.12)
+	tween.tween_interval(0.45)
+
+
+## Tira o balão de resultado ("Ops!", "Perfeito!") da tela.
+func _clear_pops() -> void:
+	for child in _stage.get_children():
+		if str(child.name).begins_with("LeashPop"):
+			child.queue_free()
+			_stage.remove_child(child)
 
 
 func _hint_resume() -> void:
@@ -1039,7 +1112,7 @@ func _begin_ending() -> void:
 
 
 func _tick_tutorial() -> void:
-	pass  # as dicas e o treino esperam o toque certo (`press` / `swipe_down`)
+	pass  # as dicas e o treino esperam o toque certo (`jump_press` / `duck_press`)
 
 
 func _tick_ending(delta: float) -> void:
@@ -1172,10 +1245,8 @@ func _tutorial_show_hand(kind: String) -> void:
 		return
 	_hand.pivot_offset = _hand.size * 0.5
 	var tween := _hand.create_tween().set_loops()
-	if kind == "duck":
-		var y := _hand.position.y
-		tween.tween_property(_hand, "position:y", y + 44.0 * _k(), 0.55)
-		tween.tween_property(_hand, "position:y", y, 0.05)
+	if kind in ["duck", "scare"]:
+		_hold_tween(tween)
 	elif kind in ["double", "double2"]:
 		tween.tween_property(_hand, "scale", Vector2(0.8, 0.8), 0.16)
 		tween.tween_property(_hand, "scale", Vector2.ONE, 0.12)
@@ -1187,13 +1258,13 @@ func _tutorial_show_hand(kind: String) -> void:
 
 
 func _layout_hand() -> void:
-	var at := Vector2(size.x * 0.5, _stage.position.y + _stage.size.y * 0.56)
-	if _training:
-		at = Vector2(_tiro.global_position.x + _tiro.size.x * 0.5, _stage.position.y + _stage.size.y * 0.42)
+	var kind := _hint_id if _tut_wait == "hint" else _tut_wait
+	var pad := _pad_duck if kind in ["duck", "scare"] else _pad_jump
+	var at := pad.position + pad.size * Vector2(0.80, 0.42)
 	_hand.position = at - Vector2(_hand.size.x * 0.3, -6.0 * _k())
 
 
-## O toque (ou deslize) que o treino esperava chegou: o jogo volta a andar.
+## O botão que o treino esperava foi apertado: o jogo volta a andar.
 func _tutorial_on_press() -> void:
 	if not _training:
 		return
@@ -1224,17 +1295,17 @@ func _train_freeze(i: int, event: Dictionary, t: float) -> bool:
 	if not bool(data.get("freeze", false)) or str(data.phase) != "wait" or state != "walk":
 		return false
 	var need := str(event.get("need", "jump"))
-	var lead := float(_game.get("lead", 0.36))
+	var lead := float(_game.get("lead", 0.5))
 	var step := int(data.get("freeze_step", 0))
 	if step >= (2 if need == "double" else 1):
 		return false
 	var ideal := t - lead
 	var wait := "jump"
 	if need == "double":
-		ideal = t - 0.70 if step == 0 else t - 0.34
+		ideal = t - 0.95 if step == 0 else t - 0.50
 		wait = "double" if step == 0 else "double2"
 	elif need == "duck":
-		ideal = t - 0.32
+		ideal = t - 0.45
 		wait = "duck"
 	if _clock < ideal:
 		return false
@@ -1407,10 +1478,7 @@ func _pop(text: String, kind: String, hold: float = 0.0) -> void:
 	if text == "":
 		return
 	# UM balão de retorno, em cima da cabeça do Tiro: o novo troca o anterior na hora.
-	for child in _stage.get_children():
-		if str(child.name).begins_with("LeashPop"):
-			child.queue_free()
-			_stage.remove_child(child)
+	_clear_pops()
 	var pill := FrameCard.pill(text, null, kind, "LeashPop", Callable(), 20)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(pill)
@@ -1426,7 +1494,7 @@ func _pop(text: String, kind: String, hold: float = 0.0) -> void:
 		_stage.add_child(pill)
 		pill.reset_size()
 	# Acima do ponto mais alto do pulo: o balão nunca cobre o Tiro no ar.
-	var head_y := _tiro_foot().y - (TIRO_H + JUMP_H) * _k() - pill.size.y - 4.0 * _k()
+	var head_y := _tiro_foot().y - (TIRO_H + JUMP_H * DOUBLE_PEAK) * _k() - pill.size.y - 4.0 * _k()
 	pill.position = Vector2(clampf(_tiro.position.x + _tiro.size.x * 0.5 - pill.size.x * 0.5, 6.0, _stage.size.x - pill.size.x - 6.0), maxf(head_y, 4.0))
 	if Motion.reduced:
 		get_tree().create_timer(0.6 + hold).timeout.connect(pill.queue_free)
@@ -1787,6 +1855,8 @@ func _queue_draws() -> void:
 	_track.queue_redraw()
 	_score.queue_redraw()
 	_tiro.queue_redraw()
+	_pad_duck.queue_redraw()
+	_pad_jump.queue_redraw()
 	_lais.queue_redraw()
 	_ring.queue_redraw()
 	_scare.queue_redraw()
@@ -1910,6 +1980,95 @@ func _draw_lais() -> void:
 	_blit(_lais, _leash_tex(pose))
 
 
+## Os dois botões grandes: PULAR (verde, direita) e AGACHAR (mel, esquerda); num susto o Agachar vira SEGURAR (coral).
+func _draw_pad(node: Control, kind: String) -> void:
+	var k := _k()
+	var holding_mode := kind == "duck" and (_scare_open() or state == "standoff")
+	var down := _pad_down(kind)
+	var face := Color("4cbf63") if kind == "jump" else (Color("ff8f6b") if holding_mode else Color("ffb730"))
+	var edge := Color("2b7a3c") if kind == "jump" else (Color("b8482c") if holding_mode else Color("c9831a"))
+	var depth := 6.0 * k
+	var w := node.size.x
+	var h := node.size.y
+	var top := depth * 0.8 if down else 0.0
+	var base := StyleBoxFlat.new()
+	base.bg_color = edge
+	base.set_corner_radius_all(int(24.0 * k))
+	node.draw_style_box(base, Rect2(0.0, depth * 0.4, w, h - depth * 0.4))
+	var front := StyleBoxFlat.new()
+	front.bg_color = face.darkened(0.12) if down else face
+	front.set_corner_radius_all(int(24.0 * k))
+	front.border_color = Color(1, 1, 1, 0.55)
+	front.set_border_width_all(int(3.0 * k))
+	node.draw_style_box(front, Rect2(0.0, top, w, h - depth))
+	# Brilho pedindo o toque (treino, aviso de susto): contorno dourado que pulsa.
+	var glow := _pad_glow(kind)
+	if glow > 0.0:
+		var pulse := 0.6 + 0.4 * sin(_time * 7.0) if not Motion.reduced else 1.0
+		var ring := StyleBoxFlat.new()
+		ring.bg_color = Color(0, 0, 0, 0)
+		ring.border_color = Color(1.0, 0.92, 0.45, 0.9 * pulse * glow)
+		ring.set_border_width_all(int(5.0 * k))
+		ring.set_corner_radius_all(int(27.0 * k))
+		node.draw_style_box(ring, Rect2(-3.0 * k, top - 3.0 * k, w + 6.0 * k, h - depth + 6.0 * k))
+	var names: Dictionary = _texts.get("buttons", {})
+	var label := str(names.get("hold" if holding_mode else kind, ""))
+	var font := HomeUi.theme(24).default_font
+	var px := int(24.0 * minf(k, 1.25))
+	var text_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var icon_w := 30.0 * k
+	var x0 := (w - (icon_w + 8.0 * k + text_w)) * 0.5
+	var cy := top + (h - depth) * 0.5
+	_draw_pad_icon(node, "hold" if holding_mode else kind, Vector2(x0 + icon_w * 0.5, cy), 15.0 * k)
+	var base_y := cy + float(px) * 0.34
+	node.draw_string_outline(font, Vector2(x0 + icon_w + 8.0 * k, base_y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, edge.darkened(0.3))
+	node.draw_string(font, Vector2(x0 + icon_w + 8.0 * k, base_y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE)
+
+
+func _draw_pad_icon(node: Control, kind: String, at: Vector2, r: float) -> void:
+	var ink := Color.WHITE
+	var width := maxf(3.0, r * 0.3)
+	match kind:
+		"jump":
+			node.draw_polyline(PackedVector2Array([at + Vector2(-r, r * 0.35), at + Vector2(0, -r * 0.55), at + Vector2(r, r * 0.35)]), ink, width, true)
+			node.draw_polyline(PackedVector2Array([at + Vector2(-r, r * 1.0), at + Vector2(0, r * 0.1), at + Vector2(r, r * 1.0)]), Color(1, 1, 1, 0.6), width, true)
+		"duck":
+			node.draw_polyline(PackedVector2Array([at + Vector2(-r, -r * 0.4), at + Vector2(0, r * 0.5), at + Vector2(r, -r * 0.4)]), ink, width, true)
+			node.draw_line(at + Vector2(-r * 0.9, r * 1.0), at + Vector2(r * 0.9, r * 1.0), Color(1, 1, 1, 0.6), width, true)
+		_:
+			# Coleira: a argola do pescoço e a guia ondulada saindo dela.
+			var ring := at + Vector2(r * 0.55, -r * 0.1)
+			node.draw_arc(ring, r * 0.42, 0.0, TAU, 20, ink, width, true)
+			var leash := PackedVector2Array()
+			for n in 9:
+				var u := float(n) / 8.0
+				leash.append(Vector2(lerpf(ring.x - r * 0.4, at.x - r * 1.05, u), ring.y + r * 0.1 + sin(u * PI * 2.0) * r * 0.42))
+			node.draw_polyline(leash, ink, width, true)
+
+
+func _pad_down(kind: String) -> bool:
+	for value: Variant in _pads.values():
+		if str(value) == kind:
+			return true
+	if kind == "jump":
+		return _time - _jump_flash < 0.12
+	return duck_held() or float(_m.duck) > 0.0
+
+
+## O botão está sendo pedido (treino ou aviso de susto): 1,0 acende o contorno.
+func _pad_glow(kind: String) -> float:
+	if state == "tutorial":
+		var wait := _hint_id if _tut_wait == "hint" else _tut_wait
+		if kind == "duck" and wait in ["duck", "scare"]:
+			return 1.0
+		if kind == "jump" and wait in ["jump", "double", "double2"]:
+			return 1.0
+		return 0.0
+	if kind == "duck" and (_scare_open() or state == "standoff"):
+		return 1.0
+	return 0.0
+
+
 func _draw_tiro() -> void:
 	var tex := _tiro_frame()
 	if tex == null:
@@ -1935,9 +2094,9 @@ func _jump_glow(i: int) -> float:
 	var need := str(event.get("need", "jump"))
 	var ideal_lead := lead
 	if need == "double" or str(event.kind) == "bone":
-		ideal_lead = 0.55
+		ideal_lead = 0.95
 	elif need == "duck":
-		ideal_lead = 0.3
+		ideal_lead = 0.45
 	var d := float(event.t) * _duration - ideal_lead - _clock
 	var good := float(_game.get("windows", {}).get("good", 0.18))
 	if d > 0.5 or d < -good:
