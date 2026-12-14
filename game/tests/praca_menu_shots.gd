@@ -183,9 +183,8 @@ func _run() -> void:
 	quiet()
 	# 1. O Ir do passo "Mais uma volta" abre o menu de Passeios com a lição dos dois jeitos.
 	fresh()
-	state.get("park").leash_tutorial = 5
 	state.get("park").routes["to_park"] = 1
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_walk:park_loop"] = 1
 	for id: String in ["park_leash", "park_first_walk", "park_meet_nina"]:
 		state.get("progress").claimed_quests[id] = true
 	state.call("dev_leash_ready", "park_loop")
@@ -214,8 +213,7 @@ func _run() -> void:
 	await close_sheet()
 	# 2. park_loop (já fez o primeiro passeio): só o Terminar, sem Sair nem Pular.
 	fresh()
-	state.get("park").leash_tutorial = 5
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_walk:park_loop"] = 1
 	var walk := await open("park_loop")
 	if walk != null:
 		drive(walk, func() -> bool: return float(walk.get("progress")) > 0.3, 40.0)

@@ -142,6 +142,8 @@ func _run() -> void:
 	check(periods[0].ends_with(":dawn") and periods[1].ends_with(":morning") and periods[2].ends_with(":afternoon") and periods[3].ends_with(":night") and periods[0] != periods[4], "quatro períodos no horário local")
 	# Fontes pelas ações reais: voltar, cavar, fazer amizade e concluir obra.
 	fresh()
+	state.progress.claimed_quests.park_leash = true
+	state.progress.claimed_quests.nina_meet = true
 	state.progress.claimed_quests.park_first_walk = true  # Praça e mata: o passeio abre pela coleira (antes: nina_meet)
 	check(state.start_walk("park_loop") == "", "começa passeio real")
 	state.advance_clock(121)

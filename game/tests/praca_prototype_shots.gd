@@ -70,7 +70,7 @@ func _run() -> void:
 	await shot("f_passeios")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	await pause(0.5)
-	load("res://scripts/ui/leash_walk.gd").call("start", "to_park")
+	load("res://scripts/ui/leash_walk.gd").call("start", "park_loop")
 	await pause(1.0)
 	await shot("g_minijogo_comeca")
 	await pause(1.5)

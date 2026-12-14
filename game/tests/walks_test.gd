@@ -43,7 +43,6 @@ func _run() -> void:
 	progress.claimed_quests["main_2_order"] = true
 	progress.claimed_quests["park_leash"] = true
 	progress.claimed_quests["park_first_walk"] = true
-	progress.stats["leash_walk:to_park"] = 1
 	progress.claimed_quests["nina_meet"] = true
 	progress.claimed_quests["nina_walk"] = true
 	check(state.call("walk_lock_error", "flower_street") != "", "Flores exige coragem (Praça e mata)")
@@ -100,7 +99,6 @@ func _run() -> void:
 	progress.claimed_quests["main_2_order"] = true
 	progress.claimed_quests["park_leash"] = true
 	progress.claimed_quests["park_first_walk"] = true
-	progress.stats["leash_walk:to_park"] = 1
 	progress.claimed_quests["nina_meet"] = true
 	var rare: Dictionary = db.get("walks").walks.park_loop.loot.rare
 	var chance := float(rare.chance)

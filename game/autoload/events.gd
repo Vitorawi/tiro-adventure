@@ -20,6 +20,8 @@ signal game_loaded
 ## Emitido pelo GameState quando qualquer dado do estado muda.
 signal state_changed
 signal quest_completed(id: String)
+## O jogador deu ao Tiro um item pedido para crescer; `advanced` = a entrega também concluiu o passo da história.
+signal keepsake_given(item: String, advanced: bool)
 signal chapter_completed(index: int)
 ## Subiu de nível; `rewards` já foi entregue (soma dos níveis atingidos).
 signal level_up(level: int, rewards: Dictionary)

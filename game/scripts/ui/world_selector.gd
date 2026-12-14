@@ -233,13 +233,13 @@ func _choose(id: String) -> void:
 	if reason == "":
 		chosen.emit(id)
 		return
-	# Praça trancada só por falta do primeiro Passear junto: o toque começa o passeio.
+	# Praça trancada só por falta da caminhada até lá (ou de um Passear junto): o toque começa o passeio.
 	var route := Places.world_leash_route(id)
-	if route != "" and GameState.leash_walk_error(route) == "":
+	if route != "" and Places.leash_route_error(route) == "":
 		dismiss()
 		LeashWalk.start(route)
 	else:
-		Events.toast_requested.emit(GameState.leash_walk_error(route) if route != "" else reason)
+		Events.toast_requested.emit(Places.leash_route_error(route) if route != "" else reason)
 
 
 func _on_background_input(event: InputEvent) -> void:

@@ -1267,6 +1267,10 @@
     "category": "keepsake",
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_first_leash.png",
-    "note": "A primeira coleira do Tiro. Dê a ele no painel de crescimento."
+    "given": {
+      "title": "Coleira no Tiro!",
+      "picture": "res://assets/sprites/ui/leash/tiro_proud.png"
+    },
+    "note": "A primeira coleira do Tiro. Com ela dá para passear."
   }
 }

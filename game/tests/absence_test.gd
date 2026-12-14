@@ -217,7 +217,6 @@ func _walk_segments() -> void:
 	state.get("progress").claimed_quests["main_2_order"] = true
 	state.get("progress").claimed_quests["park_leash"] = true
 	state.get("progress").claimed_quests["park_first_walk"] = true
-	state.get("progress").stats["leash_walk:to_park"] = 1
 	state.get("progress").claimed_quests["nina_meet"] = true
 	state.get("progress").claimed_quests["nina_walk"] = true
 	check(state.call("start_walk", "park_loop") == "", "passeio começa")

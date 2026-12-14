@@ -916,18 +916,18 @@
     {
       "id": "leash_training",
       "day": 12,
-      "title": "Treino na coleira",
+      "title": "Até a Praça",
       "format": "hand",
       "npc": "lais",
-      "text": "Antes de passear, treine: pular, agachar e pulo duplo. É rapidinho!",
+      "text": "Vamos a pé até a Praça. No caminho você aprende a pular e agachar.",
       "steps": [
         {
           "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: vamos treinar na coleira!"
+          "say": "Toque aqui e depois em Ir: vamos a pé até a Praça!"
         },
         {
           "target": "StepCardGo",
-          "say": "Toque em Ir para começar o treino."
+          "say": "Toque em Ir para começar a caminhada."
         }
       ],
       "done": "leash_training",
@@ -954,6 +954,28 @@
       ],
       "done": "talk:nina",
       "quest": "nina_meet",
+      "late": true
+    },
+    {
+      "id": "leash_first_walk",
+      "day": 12,
+      "title": "O primeiro passeio",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Dessa vez vocês passeiam juntos, com tudo o que aprenderam. Toque em Ir.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: a volta na Praça com a Nina!"
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir para começar."
+        }
+      ],
+      "done": "leash_walk:park_loop",
+      "min_value": 1,
+      "quest": "park_first_walk",
       "late": true
     },
     {

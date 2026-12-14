@@ -143,7 +143,7 @@ func disc_width() -> float:
 
 func refresh(current: String) -> void:
 	disabled = Places.world_error(world_id) != ""
-	set_meta("guide_ok", disabled and Places.world_leash_route(world_id) != "" and GameState.leash_walk_error(Places.world_leash_route(world_id)) == "")
+	set_meta("guide_ok", disabled and Places.world_leash_route(world_id) != "" and Places.leash_route_error(Places.world_leash_route(world_id)) == "")
 	_here.visible = not disabled and current == world_id
 	_halo.visible = _here.visible
 	_lock.visible = disabled

@@ -423,8 +423,11 @@
     "description": "Passeios com o Tiro, amigos e novidades.",
     "room": "park",
     "requirements": {
+      "quests": [
+        "park_leash"
+      ],
       "stats": {
-        "leash_walk:to_park": 1
+        "leash_training": 1
       }
     },
     "npcs": [

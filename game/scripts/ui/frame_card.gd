@@ -460,12 +460,12 @@ static func disc(icon: Texture2D, px: float, node_name: String = "", on: bool = 
 
 ## Barra fina de rolagem (trilho creme e pegador mel, como a do `FramePanel`) presa à direita da rolagem `scroll`; só aparece se
 ## o conteúdo passar. Devolve a barra.
-static func attach_bar(scroll: ScrollContainer, bar_name: String = "CardBar") -> VScrollBar:
+static func attach_bar(scroll: ScrollContainer, bar_name: String = "CardBar", host: Control = null) -> VScrollBar:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var bar := VScrollBar.new()
 	bar.name = bar_name
 	SellUi.style_bar(bar)
-	scroll.get_parent().add_child(bar)
+	(host if host != null else scroll.get_parent()).add_child(bar)
 	bar.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	bar.offset_left = 1.0
 	bar.offset_right = BAR_W - 1.0  # a barra mora na folga (PAD) fora do corpo, sem cobrir o conteúdo

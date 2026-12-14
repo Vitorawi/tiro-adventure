@@ -163,6 +163,7 @@ func _ready() -> void:
 		_flush_modals())
 	add_child(modal_timer)
 	Events.quest_completed.connect(_on_quest_completed)
+	Events.keepsake_given.connect(_on_keepsake_given)
 	Events.chapter_completed.connect(_on_chapter_completed)
 	Events.state_changed.connect(_refresh_guide)
 	_build_tasks_badge()
@@ -585,6 +586,11 @@ func _warm_glyphs() -> void:
 
 
 func _on_tab_pressed(id: StringName) -> void:
+	# Passear junto: a barra de abas fica colada nos botões do jogo; um toque nela pergunta antes de sair.
+	if is_instance_valid(LeashWalk.current) and LeashWalk.current.hold_tab():
+		for screen_id: StringName in _tabs:
+			_tabs[screen_id].button_pressed = screen_id == _current_screen
+		return
 	if id == &"map" and _current_screen == &"map":
 		%WorldsScreen.show_map()
 	elif id == &"map":
@@ -738,6 +744,18 @@ func drop_quest_reward(id: String) -> void:
 	for index in range(_quest_rewards.size() - 1, -1, -1):
 		if str(_quest_rewards[index].id) == id:
 			_quest_rewards.remove_at(index)
+
+## Item dado ao Tiro: a folha do item fecha (senão sobraria "Você não tem"). Se a entrega fez a história andar para uma
+## caminhada (a coleira), o cartão já convida e o "Ir" dele começa na hora, sem voltar à tela principal.
+func _on_keepsake_given(item: String, advanced: bool) -> void:
+	var next := GameState.progress.displayed_main_quest()
+	if advanced and next != "" and Places.quest_target(next).has("leash"):
+		_close_for_card()
+		_queue_modal(_celebration.show_given.bind(item, next))
+	elif GameState.inventory.count(item) == 0 and bool(get_node("Sheet").call("is_open")):
+		Events.sheet_close_requested.emit()
+		_notice.notify("gold", "%s: o Tiro adorou!" % Database.item_name(item), Database.item_icon(item))
+
 
 func _on_chapter_completed(index: int) -> void:
 	_chapter_done = index

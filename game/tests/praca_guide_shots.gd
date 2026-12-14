@@ -95,7 +95,7 @@ func _run() -> void:
 		walk.queue_free()
 	await pause(0.3)
 	state.get("park").leash_open = {}
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_walk:park_loop"] = 1
 	state.call("claim_quest", "park_first_walk")
 	state.call("_mark_all_seen")
 	quiet()

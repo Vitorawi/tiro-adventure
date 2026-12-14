@@ -9,6 +9,7 @@ extends CanvasLayer
 func show_chapter(index: int, unlocks: Array[String]) -> void:
 	var chapter: Dictionary = Database.progression.chapters[index - 1]
 	var card := _open({"title": "Fim do capítulo!", "ribbon": Palette.GO, "ribbon_icon": "check", "icon": UiKit.ui_icon("xp"),
+		"icon_px": 64 if unlocks.is_empty() else 48, "separation": 10,  # com novidades, a estrela cede altura para elas caberem
 		"scroll_name": "CelebrationScroll", "fixed_body": true, "confetti": true, "haptic": "big"})
 	card.add_text(str(chapter.name), &"StrongLabel")
 	card.add_chips(ProgressionUi.reward_chips(chapter.get("rewards", {})))
@@ -16,12 +17,13 @@ func show_chapter(index: int, unlocks: Array[String]) -> void:
 	var next := GameState.progress.displayed_main_quest()
 	if next != "":
 		card.add(RewardSheet.next_card(next))
-		card.add_primary("Ir para " + ProgressionUi.quest_place_name(Places.quest_target(next)), func() -> void:
+		card.add_pair("Continuar", hide, ProgressionUi.quest_go_text(Places.quest_target(next)), "Ir", func() -> void:
 			hide()
 			Events.sheet_close_requested.emit()
 			Places.go(Places.quest_target(next)))
-	else: card.add_primary("Que bom!", hide)
-	card.add_ghost("Continuar", hide)
+	else:
+		card.add_primary("Que bom!", hide)
+		card.add_ghost("Continuar", hide)
 	show()
 
 
@@ -254,6 +256,22 @@ func show_gift(item: String, npc: String) -> void:
 	if giver != "":
 		card.add_text("%s te deu" % giver, &"SmallLabel")
 	card.add_primary("Oba!", hide)
+	show()
+
+
+## Item posto no Tiro que abre o próximo passo (a coleira): o Tiro usando, o convite de quem pede o passo e o botão que
+## começa a caminhada direto. Visual em `items.json → given` (`title`, `picture`).
+func show_given(item: String, next: String) -> void:
+	var given: Dictionary = Database.items[item].get("given", {})
+	var picture: Texture2D = load(str(given.picture)) if given.has("picture") else Database.item_icon(item)
+	var card := _open({"title": str(given.get("title", "Ele adorou!")), "icon": picture, "icon_px": 128,
+		"scroll_name": "CelebrationScroll", "haptic": "success"})
+	var quest: Dictionary = Database.quests[next]
+	card.add(RewardSheet._speech(str(quest.get("npc", "")), str(quest.get("dialogue", ""))))
+	var target := Places.quest_target(next)
+	card.add_pair("Depois", hide, ProgressionUi.quest_go_text(target), "Ir", func() -> void:
+		hide()
+		Places.go(target))
 	show()
 
 

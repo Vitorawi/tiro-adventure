@@ -110,7 +110,7 @@ func full_resized_connect() -> void:
 
 
 ## Fala: o retrato (moldura de madeira, 64) e o texto num cartão `cv_card`.
-func _speech(npc: String, text: String) -> Control:
+static func _speech(npc: String, text: String) -> Control:
 	var speech := FrameCard.card("RewardSpeech", false, 10.0, 10.0)
 	var row := UiKit.hbox(10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

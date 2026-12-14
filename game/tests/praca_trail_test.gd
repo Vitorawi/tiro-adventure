@@ -66,7 +66,6 @@ func _chapter_fourteen() -> void:
 	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes"]:
 		_progress().claimed_quests[id] = true
 	state.get("growth").phase = "teething"
-	_progress().stats["leash_walk:to_park"] = 1
 	_progress().stats["leash_walk:park_loop"] = 2
 	_progress().stats["courage"] = 16
 	_progress().stats["courage_level:1"] = 1

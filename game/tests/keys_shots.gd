@@ -55,7 +55,7 @@ func run() -> void:
  await shot('mochila_para_o_tiro')
  await click(list.find_child('Item_chew_ring',true,false))
  var give: Control = main.find_child('GiveGrowth_chew_ring',true,false)
- check(give!=null and main.find_child('KeepsakeGo',true,false)!=null,'detalhe tem Dar e Ir')
+ check(give!=null and main.find_child('KeepsakeGo',true,false)==null,'detalhe tem só o Dar')
  await shot('detalhe_argolinha')
  # Painel de crescimento: Dar pelo cartão do requisito, com o ícone voando.
  events.sheet_close_requested.emit()

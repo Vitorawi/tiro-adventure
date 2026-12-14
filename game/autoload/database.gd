@@ -260,6 +260,28 @@ func leash_problems() -> Array[String]:
 			problems.append("leash: parceiro %s não é amigo" % buddy_id)
 		if str(buddy.get("effect", "")) not in ["more_scents", "early_scents", "double_scent_finds", "longer_warn"]:
 			problems.append("leash: parceiro %s com efeito desconhecido" % buddy_id)
+	# Corrida sem paradas: trechos em batidas e níveis com batida/vão (o plano e o robô dependem disso).
+	var game: Dictionary = leash.get("game", {})
+	var seg_ids := {}
+	for segment: Dictionary in game.get("segments", []):
+		seg_ids[str(segment.get("id", ""))] = true
+		if float(segment.get("length", 0.0)) <= 0.0 or (segment.get("items", []) as Array).is_empty():
+			problems.append("leash: trecho %s sem length/items" % segment.get("id", "?"))
+		for item: Dictionary in segment.get("items", []):
+			if str(item.get("kind", "")) not in ["obstacle", "treat", "bone", "scent"]:
+				problems.append("leash: trecho %s com item de tipo desconhecido" % segment.get("id", "?"))
+			if str(item.get("kind", "")) == "obstacle" and str(item.get("fam", "")) not in ["low", "high", "air", "wide"]:
+				problems.append("leash: trecho %s com família desconhecida" % segment.get("id", "?"))
+	for needed: String in ["find_solo", "hop", "slide"]:
+		if not seg_ids.has(needed):
+			problems.append("leash: falta o trecho %s" % needed)
+	for lv: Dictionary in game.get("levels", []):
+		if float(lv.get("beat", 0.0)) <= 0.0 or (lv.get("gap_beats", []) as Array).size() != 2:
+			problems.append("leash: nível sem beat/gap_beats")
+	for route_id: String in game.get("themes", {}):
+		for need: String in ["low", "high", "air", "wide", "fast_low", "fast_air"]:
+			if (game.themes[route_id].get(need, []) as Array).is_empty():
+				problems.append("leash: tema %s sem %s" % [route_id, need])
 	var tutorial_route := str(leash.get("tutorial", {}).get("route", ""))
 	if tutorial_route != "" and walks.get("walks", {}).get(tutorial_route, {}).get("leash", {}).is_empty():
 		problems.append("leash: tutorial aponta para caminho sem leash")

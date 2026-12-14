@@ -30,7 +30,7 @@ func open(id: String, next: String = "", unlocks: Array[String] = []) -> void:
 		sheet.add(RewardSheet.next_card(next))
 	var target := Places.quest_target(next) if next != "" else {}
 	var actions := sheet.add_actions("Depois" if next != "" else "", close,
-		"Ir para " + ProgressionUi.quest_place_name(target) if next != "" else "Que bom!", func() -> void:
+		ProgressionUi.quest_go_text(target) if next != "" else "Que bom!", func() -> void:
 			close()
 			if next != "": Places.go(target))
 	if actions.soft: (actions.soft as Button).name = "RewardLater"

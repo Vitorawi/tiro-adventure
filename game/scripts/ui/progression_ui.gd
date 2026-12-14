@@ -27,12 +27,29 @@ static func npc_introduction(npc_id: String, index: int = 0) -> Control:
 					Events.sheet_close_requested.emit()
 					claim_quest_fx(id, box.get_global_rect().get_center())
 					return
+			# Apresentação que termina levando a outro lugar (a Nina: "Vamos!" começa o primeiro passeio, direto).
+			var after: Dictionary = npc.get("after_intro", {})
+			if not after.is_empty() and (not after.has("leash") or GameState.leash_required(str(after.leash))):
+				Events.sheet_close_requested.emit()
+				Places.go.call_deferred(after)
+				return
 			# Conversa que já entregou o passo sozinha (auto_claim) fecha aqui: o próximo passo está na pílula.
 			if bool(npc.get("close_after_intro", false)):
 				Events.sheet_close_requested.emit()
 				return
 			Events.sheet_requested.emit(npc.name, npc_view(npc_id))
 	var speech := npc_header(box, npc_id, str(lines[index]), true, true)
+	# Cartõezinhos visuais da fala (`npcs.json → introduction_cards["<índice>"]`: ícone + uma linha), sem arte nova.
+	for card: Dictionary in (npc.get("introduction_cards", {}) as Dictionary).get(str(index), []):
+		var inner := StepCardUi.inner_card(box, "IntroCard_" + str(card.get("id", "")))
+		var row := UiKit.hbox(10)
+		var icon_id := str(card.get("icon", ""))  # "ctl:<nome>" = ícone liso de controle (ex.: relógio)
+		row.add_child(UiKit.ctl(icon_id.trim_prefix("ctl:"), 40, Palette.WOOD_INK) if icon_id.begins_with("ctl:") else UiKit.icon(UiKit.ui_icon(icon_id), 40))
+		var line := StepCardUi.wood(str(card.get("text", "")), 16)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(line)
+		inner.add_child(row)
 	if index == lines.size() - 1:
 		var start := StepCardUi.go_button("Vamos!", advance)
 		start.name = "IntroductionGo"
@@ -45,7 +62,10 @@ static func npc_introduction(npc_id: String, index: int = 0) -> Control:
 		next.name = "IntroductionNext"
 		next.size_flags_horizontal = Control.SIZE_SHRINK_END
 		next.custom_minimum_size.x = 150.0
-		(bubble.get_child(1) as VBoxContainer).add_child(next)
+		if (npc.get("introduction_cards", {}) as Dictionary).has(str(index)):
+			box.add_child(next)  # com cartõezinhos, o Continuar vem depois deles
+		else:
+			(bubble.get_child(1) as VBoxContainer).add_child(next)
 	return box
 
 ## Personagem: saudação, missões ativas e atalhos para os lugares dele ("services").
@@ -1348,11 +1368,23 @@ static func quest_place_name(target: Dictionary) -> String:
 	if target.has("growth") or target.get("screen", "") == "pet" or target.has("care"): return "Tiro"
 	if target.get("screen", "") == "bag" or target.has("storage"): return "Mochila"
 	if target.has("notebook"): return "Álbum" if str(target.notebook) == "album" else "Caderninho"
+	# Passear junto não guarda o mundo no `go`: sem isto o destino caía na Casa (o padrão).
+	if target.has("leash"):
+		if str(target.leash) == "training": return str(Database.worlds.get("park", {}).get("name", "Praça"))
+		return str(Database.worlds.get(str(Database.place_with_panel("walks")[0]), {}).get("name", "Praça"))
 	var world: Dictionary = Database.worlds.get(str(target.get("world", "house")), {})
 	var spot := str(target.get("spot", target.get("place", ""))).trim_prefix("place:")
 	if spot.begins_with("npc:"): return str(Database.npcs.get(spot.trim_prefix("npc:"), {}).get("name", ""))
 	if spot.begins_with("buy:"): return str(Database.progression.upgrades.get(spot.trim_prefix("buy:"), {}).get("name", ""))
 	return str(world.get("places", {}).get(spot, {}).get("name", world.get("name", "Tiro")))
+
+
+## Texto do botão que leva ao próximo passo. Passear junto começa o passeio (ou o treino), não é um lugar.
+static func quest_go_text(target: Dictionary) -> String:
+	if target.has("leash"):
+		return "Ir até a Praça" if str(target.leash) == "training" else "Ir passear"
+	return "Ir para " + quest_place_name(target)
+
 
 ## Leva ao lugar do OBJETIVO da missão (ex.: ensopado → fogão), sem pular para o ingrediente
 ## que falta; a cadeia de passos fica no "?" (TaskHelp).
@@ -1481,7 +1513,7 @@ static func goal_icon(goal: Dictionary) -> Texture2D:
 			return UiKit.ui_icon(Database.progression.upgrades.get(key, {}).get("icon", "tab_house"))
 		"skill":
 			return UiKit.ui_icon(Database.progression.skills.get(key, {}).get("icon", "xp"))
-		"have", "deliver":
+		"have", "deliver", "week_delivered":
 			return Database.item_icon(key)
 		"coins":
 			return UiKit.ui_icon("coin")
@@ -1504,7 +1536,7 @@ static func stat_icon(key: String) -> Texture2D:
 	var arg := key.get_slice(":", 1) if ":" in key else ""
 	if prefix in ["trick", "trick_learned"]:
 		return UiKit.ui_icon("trick_" + (arg if arg != "" else "paw"))
-	if prefix in ["friend_gift", "friend_level"]:
+	if prefix in ["friend_gift", "friend_level", "friend_met", "play_duo"]:
 		return UiKit.ui_icon(str(GameState.friend_def(arg if arg != "" else "pipoca").get("icon", "heart")))
 	if arg != "" and prefix in ["harvest", "produce"]:
 		return Database.item_icon(arg)
@@ -1514,7 +1546,8 @@ static func stat_icon(key: String) -> Texture2D:
 		return npc_portrait(arg)
 	if prefix == "open":
 		return UiKit.ui_icon(Database.worlds[arg].get("icon", "tab_map") if Database.worlds.has(arg) else "tab_" + arg)
-	var icons := {"feed": "need_hunger", "bathe": "action_bathe", "play": "action_play", "pet": "action_pet", "care_useful": "action_pet", "production_jobs": "item_carrot_snack", "wish": "tab_wishes", "harvest": "tab_farm", "water": "action_water", "produce": "item_carrot_snack", "trade": "coin", "sold": "coin", "orders": "item_treat_box", "order": "item_treat_box", "explore": "tab_map", "quests": "tab_tasks", "build": "item_plank"}
+	var icons := {"feed": "need_hunger", "bathe": "action_bathe", "play": "action_play", "pet": "action_pet", "care_useful": "action_pet", "production_jobs": "item_carrot_snack", "wish": "tab_wishes", "harvest": "tab_farm", "water": "action_water", "produce": "item_carrot_snack", "trade": "coin", "sold": "coin", "orders": "item_treat_box", "order": "item_treat_box", "explore": "tab_map", "quests": "tab_tasks", "build": "item_plank",
+		"calm": "action_pet", "leash_walk": "item_first_leash", "leash_training": "item_first_leash"}
 	return UiKit.ui_icon(icons.get(prefix, "xp"))
 
 

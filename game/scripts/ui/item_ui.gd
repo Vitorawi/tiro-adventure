@@ -204,7 +204,7 @@ static func _actions(id: String, item: Dictionary, amount: int, price: int) -> D
 				Events.toast_requested.emit(reason if reason != "" else "Foi para o cesto de brinquedos")})
 		elif not GameState.house_has("toy_basket"):
 			lock = "Chega com o cesto de brinquedos"
-	if str(item.get("category", "")) == "keepsake":
+	if str(item.get("category", "")) == "keepsake" and actions.is_empty():  # com "Dar" à mão, o "Ir" só desviaria do caminho
 		actions.append({"name": "KeepsakeGo", "text": "Ir", "fn": GrowthUi.open})
 	if price > 0 and amount > 0 and GameState.ato2_done():  # sem moeda nem banca antes do capítulo 2
 		var place := Database.place_with_panel("sell")

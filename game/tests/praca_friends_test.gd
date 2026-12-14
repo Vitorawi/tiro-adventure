@@ -62,10 +62,9 @@ func _chapter_thirteen() -> void:
 	for chapter in range(1, 13):
 		for id: String in _progress().main_quests(chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "park_loop_walk"]:
+	for id: String in ["nina_meet", "nina_walk", "park_leash", "park_first_walk"]:
 		_progress().claimed_quests[id] = true
 	state.get("growth").phase = "teething"
-	_progress().stats["leash_walk:to_park"] = 1
 	_progress().stats["leash_walk:park_loop"] = 2
 	_progress().stats["courage"] = 6
 	_progress().stats["courage_level:1"] = 1

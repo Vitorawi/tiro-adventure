@@ -84,9 +84,9 @@ func _run() -> void:
 	# Passo 2: o primeiro Passear junto até a Praça abre a Praça.
 	var progress: Object = state.get("progress")
 	progress.claimed_quests["park_leash"] = true
-	progress.stats["leash_walk:to_park"] = 1
 	state.call("_changed")
 	await shot("d_seletor_praca_aberta")
+	progress.claimed_quests["park_leash"] = true
 	progress.claimed_quests["park_first_walk"] = true
 	state.call("_changed")
 	worlds.call("close_map")

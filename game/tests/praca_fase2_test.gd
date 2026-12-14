@@ -1,7 +1,7 @@
 extends SceneTree
 ## Praça e mata, revisão da fase 2 (parte A, capítulos 12–14): do `dev_start_teething` ao fim do capítulo 14 só com
-## ações reais, SEM "Pegar" (os passos se entregam sozinhos), com só dois Passear junto obrigatórios (a ida à Praça,
-## que aqui é pulada, e a Trilha). Confere a tabela da coragem (docs/plans/praca_e_mata/REVISAO_FASE2.md), o "Ir" direto,
+## ações reais, SEM "Pegar" (os passos se entregam sozinhos), com só dois Passear junto obrigatórios no caminho (a Volta na
+## praça, pedida pela Nina, e a Trilha). Confere a tabela da coragem (docs/plans/praca_e_mata/REVISAO_FASE2.md), o "Ir" direto,
 ## o menu de passeios (sem "Deixar" quando o passo pede junto), o cartão de capítulo curto e casos fora de ordem.
 ## --headless --path game -s res://tests/praca_fase2_test.gd
 
@@ -138,59 +138,66 @@ func _run() -> void:
 func _out_of_order_before() -> void:
 	check(str(state.call("greet_friend", "pipoca")) != "", "cumprimentar a Pipoca antes da hora não vale")
 	check(str(state.call("calm_friend")) != "", "carinho sem encontro pendente é só um aviso")
-	check(not bool(state.call("leash_required", "to_park")), "ainda não pede a ida à Praça (a coleira vem antes)")
-	check(state.call("leash_walk_error", "to_park") != "", "o passeio espera a coleira")
+	check(not bool(state.call("leash_required", "park_loop")), "ainda não pede o primeiro passeio (a coleira e a Nina vêm antes)")
+	check(state.call("leash_walk_error", "park_loop") != "", "o passeio espera a coleira e a Nina")
 	check(not bool(state.call("leash_required", "forest_trail")), "a Trilha não é pedida ainda")
 
 
-## Capítulo 12: coleira → Praça → Nina (3 passos, sem Pegar). O jogador PULA a ida: a coragem fecha o capítulo igual.
+## Capítulo 12: coleira → ida a pé até a Praça (o treino) → Nina explica → primeiro passeio (4 passos, sem Pegar).
+## Só há UM Passear junto entre a Nina e a Pipoca.
 func _chapter_twelve() -> void:
 	check(state.call("deliver_growth", "first_leash") == "", "Dar a coleira")
 	check(_courage() == 3, "coleira dá 3 de coragem: %d" % _courage())
 	check(state.call("deliver_growth", "first_leash") != "" and _courage() == 3, "dar a coleira duas vezes não paga duas vezes")
 	check(_main() == "park_training", "o passo da coleira se entregou sozinho: " + _main())
-	check(not bool(state.call("leash_required", "to_park")), "antes do treino ainda não pede a ida")
-	check(state.call("leash_training_error") == "", "o treino está liberado")
-	check(state.call("finish_leash_training") == "", "treino concluído")
-	check(_main() == "park_first_walk", "o treino se entregou sozinho: " + _main())
-	check(bool(state.call("leash_required", "to_park")), "o passo pede passear junto até a Praça")
-	check(state.call("leash_walk_error", "to_park") == "", "dá para passear: " + str(state.call("leash_walk_error", "to_park")))
+	check(state.call("requirement_error", db.get("worlds").park.requirements) != "", "a coleira não abre a Praça: falta a ida")
+	check(state.call("leash_training_error") == "", "o treino (a ida) está liberado")
+	check(state.call("finish_leash_training") == "", "ida a pé até a Praça concluída")
+	check(_courage() == 3, "a ida não dá coragem: %d" % _courage())
+	check(_main() == "park_meet_nina", "a ida se entregou sozinha: " + _main())
+	check(state.call("requirement_error", db.get("worlds").park.requirements) == "", "a ida abre a Praça")
+	check(not bool(state.call("leash_required", "park_loop")), "antes da Nina ainda não pede o passeio")
+	check(state.call("leash_walk_error", "park_loop") != "", "o passeio espera a conversa com a Nina")
+	var coins: int = state.get("coins")
+	_progress().seen["ui:places_entered:park"] = true  # a Nina mora na Praça: o jogador viajou até lá
+	state.call("talk_to", "nina")
+	check(_main() == "park_first_walk", "falar com a Nina entregou o passo e abriu o primeiro passeio: " + _main())
+	check(state.get("coins") >= coins + int(db.get("quests").nina_meet.rewards.coins), "moedas da Nina entraram sozinhas")
+	check(_courage() == 7, "primeira conversa com a Nina dá 4: %d" % _courage())
+	state.call("talk_to", "nina")
+	check(_courage() == 7, "conversar de novo não paga de novo")
+	check(int(state.call("courage_level")) >= 1, "Curioso (>= 6) já com a conversa com a Nina")
+	check(bool(state.call("leash_required", "park_loop")), "o passo pede passear junto na Volta na praça")
+	check(_main() == "park_first_walk", "ainda falta o passeio: " + _main())
+	check(state.call("leash_walk_error", "park_loop") == "", "dá para passear: " + str(state.call("leash_walk_error", "park_loop")))
 	var before := _courage()
-	var plan: Dictionary = state.call("start_leash_walk", "to_park")
+	var plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	check(not plan.has("error") and not bool(plan.get("tutorial", false)), "começa o primeiro passeio, calmo")
+	check(int(plan.duration) <= 30, "o primeiro passeio é curto (%d s)" % int(plan.duration))
 	for event: Dictionary in plan.get("events", []):
 		check(str(event.kind) in ["obstacle", "treat"], "o primeiro passeio só tem obstáculos e petiscos (%s)" % event.kind)
 	state.call("cancel_leash_walk", str(plan.id))
-	_round("to_park")
-	check(_stat("leash_walk:to_park") == 1, "o primeiro passeio contou")
-	print("coragem depois da ida: ", _courage(), " (antes ", before, ")")
-	check(not bool(state.call("leash_required", "to_park")), "depois de feito não pede mais")
-	var coins: int = state.get("coins")
-	state.call("talk_to", "nina")
-	check(_main() == "park_loop_walk", "falar com a Nina entregou o passo e abriu a Volta na praça: " + _main())
-	check(state.get("coins") >= coins + int(db.get("quests").nina_meet.rewards.coins), "moedas da Nina entraram sozinhas")
-	check(_courage() == 12, "primeira conversa com a Nina dá 4: %d" % _courage())
-	state.call("talk_to", "nina")
-	check(_courage() == 12, "conversar de novo não paga de novo")
-	check(int(state.call("courage_level")) >= 1, "capítulo 12 fecha com Curioso (>= 6) sem repetir passeio")
+	_round("park_loop")
+	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o primeiro passeio contou, e é o único")
+	print("coragem depois do passeio: ", _courage(), " (antes ", before, ")")
+	check(not bool(state.call("leash_required", "park_loop")), "depois de feito não pede mais")
+	check(_courage() == 15, "capítulo 12 fecha com 15 de coragem (igual a antes): %d" % _courage())
 	check(12 in chapters, "o capítulo 12 completou")
+	check(_main() == "park_pipoca", "o capítulo 13 começa pela Pipoca: " + _main())
 	check(not (_progress().call("active_steps") as Dictionary).values().has("nina_walk"), "nina_walk não segura a linha da Nina")
 
 
 ## Capítulo 13: Pipoca → bolinha a dois → Fala → Rua das flores. A coragem passa de Corajosinho sem passeio junto.
 func _chapter_thirteen() -> void:
-	check(_main() == "park_loop_walk", "o capítulo 13 começa pela Volta na praça: " + _main())
-	check(bool(state.call("leash_required", "park_loop")), "o passo pede a Volta na praça")
+	check(_main() == "park_pipoca", "o capítulo 13 começa pela Pipoca: " + _main())
+	# O segundo passeio na Volta já traz cheiro e susto (o primeiro foi calmo).
 	var loop_plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	var kinds := {}
 	for event: Dictionary in loop_plan.get("events", []):
 		kinds[str(event.kind)] = true
 		check(str(event.kind) != "friend", "a Volta na praça ainda não tem a Pipoca")
-	check(kinds.has("scent") and kinds.has("scare"), "a Volta na praça traz cheiro e susto: %s" % [kinds.keys()])
+	check(kinds.has("scent") and kinds.has("scare"), "o segundo passeio na Volta traz cheiro e susto: %s" % [kinds.keys()])
 	state.call("cancel_leash_walk", str(loop_plan.id))
-	_round("park_loop")
-	print("coragem depois da Volta: ", _courage())
-	check(_main() == "park_pipoca", "a Volta entregou o passo e abriu a Pipoca: " + _main())
 	check(bool(state.call("friend_unlocked", "pipoca")), "Pipoca liberada")
 	check(state.call("greet_friend", "pipoca") == "", "cumprimenta a Pipoca")
 	check(_courage() == 18, "amigo novo dá 3: %d" % _courage())
@@ -245,7 +252,7 @@ func _chapter_fourteen() -> void:
 	state.call("_changed")
 	check(14 in chapters and int(_progress().call("chapter_index")) == 15, "o capítulo 14 completou")
 	var courage_walks := _stat("leash_walk")
-	check(courage_walks == 3, "só três passeios junto no caminho (ida, Volta, Trilha): %d" % courage_walks)
+	check(courage_walks == 2, "só dois passeios junto no caminho (Volta, Trilha): %d" % courage_walks)
 	check(manual_claims == 0, "nenhum Pegar à mão")
 
 
@@ -308,7 +315,7 @@ func _chapter_seventeen() -> void:
 	check(_stat("leash_walk:park_lookout") == 1, "o Mirante contou")
 	check(_main() == "growth_6_explorer", "o Mirante se entregou sozinho: " + _main())
 	check(manual_claims == 0, "nenhum Pegar à mão até o Aventureiro")
-	check(_stat("leash_walk") == 4, "só quatro passeios junto obrigatórios (ida, Volta, Trilha, Mirante): %d" % _stat("leash_walk"))
+	check(_stat("leash_walk") == 3, "só três passeios junto obrigatórios (Volta, Trilha, Mirante): %d" % _stat("leash_walk"))
 
 
 ## Telas: nada de "Novo!" por usar o que o passo já levou a visitar e o cartão fica curto.

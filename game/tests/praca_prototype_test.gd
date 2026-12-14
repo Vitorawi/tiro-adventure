@@ -59,7 +59,7 @@ func _state_checks() -> void:
 	check((state.call("new_unlocks") as Array).is_empty(), "nenhum \"Novo!\" pendente: " + str(state.call("new_unlocks")))
 	check(bool(state.call("food_lesson_done")) and bool(state.call("ato2_done")), "aulas da semana dadas")
 	check(bool(state.get("week").tutorial.get("meal_day", {}).get("done", false)), "lições da semana dispensadas")
-	check(not bool(state.get("week").tutorial.get("leash_training", {}).get("done", false)), "lições da Praça continuam disponíveis")
+	check(not bool(state.get("week").tutorial.get("leash_first_walk", {}).get("done", false)), "lições da Praça continuam disponíveis")
 	for id: String in ["dog_bed", "stove", "silo", "fridge", "chicken_coop"]:
 		check(bool(state.call("has_upgrade", id)), "compra da semana: " + id)
 	check(not bool(state.call("has_upgrade", "forest_open")) and not bool(state.call("has_upgrade", "workbench")), "nada além do capítulo 11")
@@ -71,11 +71,13 @@ func _play_first_steps() -> void:
 	check(state.call("deliver_growth_error", "first_leash") == "", "a coleira pode ser dada")
 	check(state.call("deliver_growth", "first_leash") == "", "Dar a coleira")
 	check(_progress().claimed_quests.has("park_leash"), "passo 1 entregue sozinho")
-	check(_progress().call("current_main_quest") == "park_training", "passo 2 = treino")
-	check(state.call("finish_leash_training") == "", "treino feito")
-	check(_progress().call("current_main_quest") == "park_first_walk", "passo 3 aberto")
-	check(state.call("leash_walk_error", "to_park") == "", "Passear junto até a Praça: " + str(state.call("leash_walk_error", "to_park")))
-	var plan: Dictionary = state.call("start_leash_walk", "to_park")
+	check(_progress().call("current_main_quest") == "park_training", "passo 2 = a ida até a Praça")
+	check(state.call("finish_leash_training") == "", "ida feita (treino)")
+	check(_progress().call("current_main_quest") == "park_meet_nina", "passo 3 = falar com a Nina")
+	state.call("talk_to", "nina")
+	check(_progress().call("current_main_quest") == "park_first_walk", "passo 4 aberto")
+	check(state.call("leash_walk_error", "park_loop") == "", "Passear junto na Volta: " + str(state.call("leash_walk_error", "park_loop")))
+	var plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	check(not plan.has("error"), "começa o primeiro Passear junto: " + str(plan.get("error", "")))
 
 
@@ -107,15 +109,18 @@ func _teething_checks() -> void:
 ## Depois do Dentinhos: o Ir e o cartão da Praça levam ao Passear junto; texto humano; sem pedidos antigos.
 func _guide_checks() -> void:
 	var places: Script = load("res://scripts/ui/places.gd")
-	var goal_target: Dictionary = places.call("goal_target", {"type": "stat", "key": "leash_walk:to_park", "target": 1})
-	check(str(goal_target.get("leash", "")) == "to_park", "o Ir do passo leva ao Passear junto: " + str(goal_target))
+	var goal_target: Dictionary = places.call("goal_target", {"type": "stat", "key": "leash_walk:park_loop", "target": 1})
+	check(str(goal_target.get("leash", "")) == "park_loop", "o Ir do passo leva ao Passear junto: " + str(goal_target))
 	var quest_go: Dictionary = Database_quest("park_first_walk").get("go", {})
-	check(str(quest_go.get("leash", "")) == "to_park", "o passo da Praça tem Ir = Passear junto")
-	check(str(places.call("world_leash_route", "park")) == "to_park", "cartão da Praça: só falta o Passear junto")
+	check(str(quest_go.get("leash", "")) == "park_loop", "o passo da Praça tem Ir = Passear junto")
+	check(str(places.call("world_error", "park")) != "", "a Praça espera a coleira")
 	check(state.call("deliver_growth", "first_leash") == "" and _progress().claimed_quests.has("park_leash"), "coleira dada e passo 1 recebido sozinho")
-	check(state.call("finish_leash_training") == "", "treino feito")
-	check(state.call("leash_walk_error", "to_park") == "", "o toque no cartão pode começar o passeio: " + str(state.call("leash_walk_error", "to_park")))
-	var reason := str(_progress().call("requirement_error", {"stats": {"leash_walk:to_park": 1}}))
+	check(str(places.call("world_error", "park")) != "" and str(places.call("world_leash_route", "park")) == "training", "a coleira ainda não abre a Praça: falta a ida")
+	check(state.call("finish_leash_training") == "", "ida feita (treino)")
+	check(str(places.call("world_error", "park")) == "", "a ida abre a Praça")
+	state.call("talk_to", "nina")
+	check(state.call("leash_walk_error", "park_loop") == "", "o passeio pode começar: " + str(state.call("leash_walk_error", "park_loop")))
+	var reason := str(_progress().call("requirement_error", {"stats": {"leash_walk:forest_trail": 1}}))
 	check(reason != "" and not ("leash_walk:" in reason), "texto do requisito sem chave crua: " + reason)
 	for id: String in Database_all_worlds():
 		var text := str(places.call("world_error", id))
@@ -130,7 +135,7 @@ func _guide_checks() -> void:
 	check(_progress().claimed_quests.has("bloblo_meet") and _progress().claimed_quests.has("bloblo_stew"), "pedidos antigos recebidos")
 	var lessons: Array = root.get_node("Database").get("week_tutorials")
 	var ids: Array = lessons.map(func(row: Dictionary) -> String: return row.id)
-	for id: String in ["leash_on", "leash_training", "park_open", "walk_menu"]:
+	for id: String in ["leash_on", "leash_first_walk", "park_open", "walk_menu"]:
 		check(ids.has(id), "lição " + id)
 
 

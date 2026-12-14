@@ -59,7 +59,6 @@ func _after_nina_walk() -> void:
 	_p().claimed_quests["main_2_order"] = true
 	_p().claimed_quests["park_leash"] = true
 	_p().claimed_quests["park_first_walk"] = true
-	_p().stats["leash_walk:to_park"] = 1
 	_p().claimed_quests["nina_meet"] = true
 
 

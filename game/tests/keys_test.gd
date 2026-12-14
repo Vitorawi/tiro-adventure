@@ -168,7 +168,7 @@ func run() -> void:
  var detail: Control = load('res://scripts/ui/sheet_builder.gd').item_detail('chew_ring')
  root.add_child(detail)
  await process_frame
- check(detail.find_child('KeepsakeGo',true,false)!=null,'botão Ir no detalhe')
+ check((detail.find_child('KeepsakeGo',true,false)!=null) == (detail.find_child('GiveGrowth_*',true,false)==null),'detalhe: Dar, ou Ir quando não há o que dar')
  print('KEYS TEST: '+('PASS' if failures==0 else 'FAIL'))
  quit(0 if failures==0 else 1)
 

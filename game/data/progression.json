@@ -29,6 +29,7 @@
     "idle_hint_seconds": 15,
     "idle_hint_max_chapter": 12,
     "stat_labels": {
+      "leash_training": "caminhada até a Praça",
       "sold:village": "produtos vendidos ao Feirante",
       "sold:farm": "produtos vendidos no Sítio",
       "walk": "passeios",
@@ -3124,7 +3125,7 @@
     },
     {
       "name": "A coleira",
-      "description": "Ponha a coleira, passeie até a Praça e conheça a Nina.",
+      "description": "Ponha a coleira, vá a pé até a Praça, conheça a Nina e faça o primeiro passeio junto.",
       "target": "",
       "rewards": {
         "coins": 20

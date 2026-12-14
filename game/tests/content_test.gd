@@ -416,7 +416,7 @@ func _validate_targets() -> void:
 		for id: String in line_done:
 			progress.claimed_quests[id] = true
 		if chapter >= 13:
-			progress.claimed_quests["park_loop_walk"] = true  # a Volta na Praça vem antes da Pipoca e das linhas da Nina
+			progress.claimed_quests["park_first_walk"] = true  # o primeiro passeio vem antes da Pipoca e das linhas da Nina
 		_sync_owned(state)
 		for line: String in progress.lines():
 			for step: String in progress.line_quests(line):
@@ -489,7 +489,7 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		return
 	if target.has("leash"):
 		check(not db.get("walks").walks.get(str(target.leash), {}).get("leash", {}).is_empty(), id + ": caminho do Passear junto inexistente")
-		check(state.call("requirement_error", db.get("worlds").park.get("requirements", {})) == "" or str(target.leash) == "to_park", id + ": Praça ainda fechada")
+		check(state.call("requirement_error", db.get("worlds").park.get("requirements", {})) == "", id + ": Praça ainda fechada")
 		return
 	if target.has("screen"):
 		check(target.screen in ["pet", "tasks", "bag", "map"], id + ": aba inexistente")

@@ -84,7 +84,6 @@ func fresh() -> void:
 			progress.claimed_quests[id] = true
 	for id: String in ["nina_meet", "nina_walk"]:
 		progress.claimed_quests[id] = true
-	progress.stats["leash_walk:to_park"] = 1
 	progress.stats["leash_walk:park_loop"] = 2
 	progress.stats["courage"] = 6
 	progress.stats["courage_level:1"] = 1

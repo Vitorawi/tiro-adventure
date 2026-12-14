@@ -3,8 +3,11 @@ extends RefCounted
 ## Regras puras do Passear junto (plano "Praça e mata", etapa 01): plano da rodada por semente,
 ## validação do relatório que a tela manda e patinhas. Sem estado, sem autoload.
 ##
-## "Pula e segura" (Passear junto v2). Plano: {seed, duration, events: [{i, t, kind: "obstacle"|"treat"|"scent"|"scare"|"friend"|"story", id}], story}.
-## Relatório: {elapsed, results: {"<i>": "perfect"|"good"|"miss"} (obstáculos e petiscos), dug: [i] (cheiros cavados),
+## Passear junto v3 (corrida sem paradas): o passeio NUNCA para por evento comum. Plano: {seed, duration, level, speed, hit_window, events: [{i, t, kind: "obstacle"|"treat"|"scent"|"scare"|"friend"|"story"|"bone"|"power", id, fam?, need?, fast?}], story, segments}.
+## Obstáculo: fam low (pula), high (pulo duplo), air (agacha) ou wide (poça comprida: pulo duplo pela largura); `fast` chega ~1,6x mais rápido.
+## Achado (`scent`): brilho no chão que o Tiro pega AGACHADO ao passar (sem parar, sem bater em botão).
+## Os trechos (`game.segments`) são medidos em BATIDAS (`levels[n].beat` segundos cada).
+## Relatório: {elapsed, results: {"<i>": "perfect"|"good"|"miss"} (obstáculos e petiscos), dug: [i] (achados pegos),
 ## held: [i] (sustos e eventos de história segurados), greeted: [ids], score, max_combo, early?, progress?}.
 ## A pontuação é sempre recalculada aqui (`tally`): a que vem no relatório só vale se for igual.
 
@@ -32,7 +35,8 @@ const MOTION_STEP := 1.0 / 120.0
 static func motion_new() -> Dictionary:
 	# duck: 1,0 enquanto o Tiro está agachado (no chão e com o botão apertado ou dentro do mínimo); held: botão apertado;
 	# min: tempo que falta do agachar mínimo de um toque curto; since: há quanto tempo está agachado.
-	return {"h": 0.0, "vy": 0.0, "air": 0, "duck": 0.0, "since": 0.0, "held": false, "min": 0.0}
+	# buf: um toque de Pular perto do chão ficou guardado e vira pulo assim que pousar.
+	return {"h": 0.0, "vy": 0.0, "air": 0, "duck": 0.0, "since": 0.0, "held": false, "min": 0.0, "buf": false}
 
 
 static func gravity(game: Dictionary) -> float:
@@ -47,15 +51,33 @@ static func on_ground(m: Dictionary) -> bool:
 	return float(m.h) <= 0.0 and float(m.vy) <= 0.0
 
 
+## Segundos até pousar (só descendo): resolve h + vy*t - g*t²/2 = 0.
+static func time_to_land(m: Dictionary, game: Dictionary) -> float:
+	var g := gravity(game)
+	var vy := float(m.vy)
+	return (vy + sqrt(vy * vy + 2.0 * g * maxf(float(m.h), 0.0))) / g
+
+
+static func _launch(m: Dictionary, game: Dictionary) -> void:
+	m.vy = launch_speed(game)
+	m.h = 0.0001
+	m.air = 0
+	m.min = 0.0
+	m.duck = 0.0
+	m.since = 0.0
+	m.buf = false
+
+
 ## Botão PULAR: do chão, ou o pulo duplo no ar (sempre aceito uma vez por salto). Devolve se o toque virou pulo.
+## Perto de pousar (descendo, a menos de `jump_buffer` s do chão ou rente a ele) o toque fica guardado e vira pulo ao pousar,
+## em vez de gastar o duplo rente ao chão ou sumir.
 static func motion_tap(m: Dictionary, game: Dictionary) -> bool:
 	if on_ground(m):
-		m.vy = launch_speed(game)
-		m.h = 0.0001
-		m.air = 0
-		m.min = 0.0
-		m.duck = 0.0
-		m.since = 0.0
+		_launch(m, game)
+		return true
+	var phys: Dictionary = game.get("physics", {})
+	if float(m.vy) < 0.0 and (time_to_land(m, game) <= float(phys.get("jump_buffer", 0.13)) or float(m.h) < float(phys.get("buffer_height", 0.15))):
+		m.buf = true
 		return true
 	if int(m.air) < 1:
 		m.air = int(m.air) + 1
@@ -96,6 +118,8 @@ static func motion_step(m: Dictionary, dt: float, game: Dictionary) -> bool:
 			m.vy = 0.0
 			m.air = 0
 			landed = true
+			if bool(m.buf):
+				_launch(m, game)
 	var was := float(m.duck) > 0.0
 	var crouch := on_ground(m) and (bool(m.held) or float(m.min) > 0.0)
 	m.duck = 1.0 if crouch else 0.0
@@ -139,10 +163,22 @@ static func simulate_window(acts: Array, hw: float, game: Dictionary, start: flo
 	return out
 
 
+## Meia janela (s) de um evento: a do nível, a da poça comprida (`wide_window`) ou a do achado (`scent_window`).
+static func event_hw(event: Dictionary, hw: float, game: Dictionary) -> float:
+	var phys: Dictionary = game.get("physics", {})
+	if str(event.get("fam", "")) == "wide":
+		return float(phys.get("wide_window", 0.42))
+	if str(event.kind) == "scent":
+		return float(phys.get("scent_window", 0.25))
+	return hw
+
+
 ## Nota de um evento pelas ações de TODA a rodada (`inputs` = [{t: relógio do plano, act}]), pela mesma física da tela.
 ## Só as ações dos últimos 2,4 s antes do evento (e o estado do botão Agachar nesse instante) entram na conta.
+## `hw` = meia janela do nível (a do evento sai de `event_hw`).
 static func grade_inputs(event: Dictionary, duration: float, inputs: Array, hw: float, rules: Dictionary, magnet: bool = false) -> String:
 	var game: Dictionary = rules.get("game", {})
+	hw = event_hw(event, hw, game)
 	var t := float(event.t) * duration
 	var acts: Array = []
 	var held := false
@@ -166,8 +202,11 @@ static func grade_window(event: Dictionary, s: Dictionary, phys: Dictionary, mag
 	var hmin := float(s.hmin)
 	var hmax := float(s.hmax)
 	match kind:
+		"scent":
+			# O achado se pega AGACHADO ao passar: basta estar agachado em algum instante da janela do achado.
+			return "perfect" if bool(s.duck_any) else "miss"
 		"obstacle":
-			if fam == "low":
+			if fam == "low" or fam == "wide":
 				if hmin >= float(phys.get("clear_low", 0.3)):
 					return "perfect" if hmax >= float(phys.get("perfect_low", 0.85)) else "good"
 			elif fam == "high":
@@ -208,12 +247,21 @@ static func period_key(local: float, periods: Array) -> String:
 	return Time.get_date_string_from_unix_time(day * 86400) + ":" + str(periods[index].id)
 
 
+## Tempos ideais (segundos antes do evento) do jogador perfeito: o robô, o treino e os brilhos da tela leem daqui.
+## jump = toque do pulo simples (pico no obstáculo); double_first/double_second = os dois toques do pulo duplo.
+static func ideal(game: Dictionary) -> Dictionary:
+	var phys: Dictionary = game.get("physics", {})
+	var ideal_cfg: Dictionary = phys.get("ideal", {})
+	return {"jump": float(game.get("jump_seconds", 0.85)) * 0.5, "double_first": float(ideal_cfg.get("double_first", 0.65)),
+			"double_second": float(ideal_cfg.get("double_second", 0.30)), "duck_before": float(ideal_cfg.get("duck_before", 0.15)), "duck_after": float(ideal_cfg.get("duck_after", 0.08))}
+
+
 ## Gera o plano da rodada. `leash` = bloco `leash` do caminho; `story` = evento de história ativo
 ## ({id, scare, at, friend, courage, forced_calm}) ou {}. Mesma semente = mesmo plano.
-## `buddy` = {id, effect, value}: `more_scents` soma cheiros, `early_scents` junta os cheiros no começo, `longer_warn`
-## alarga o aviso do susto (o dobro de achados é no fim da rodada). `tutorial`: plano fixo e curto da primeira ida.
+## `buddy` = {id, effect, value}: `more_scents` soma achados, `early_scents` junta os achados no começo, `longer_warn`
+## alarga o aviso do susto (o dobro de achados é no fim da rodada). `tutorial` não é mais usado (a ida à Praça é o treino).
 ## `route` e `walks` (passeios junto já feitos) escolhem o tema e liberam pulo duplo, abaixar, poderes e o osso dourado.
-## Eventos: obstacle {fam low|high|air, need jump|double|duck}, treat {shape, need}, bone, power {id}, scent, scare, story, friend.
+## Eventos: obstacle {fam low|high|air|wide, need jump|double|duck, fast?}, treat {shape, need}, bone, power {id}, scent {need duck}, scare, story, friend.
 static func plan(leash: Dictionary, rules: Dictionary, seed: int, story: Dictionary = {}, friend_unlocked: bool = false, buddy: Dictionary = {}, tutorial: bool = false, route: String = "", walks: int = 0, level: int = 1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -223,33 +271,26 @@ static func plan(leash: Dictionary, rules: Dictionary, seed: int, story: Diction
 	var lv: Dictionary = level_params(rules, 1 if tutorial else level)
 	var warn_min := float(game.get("level_rewards", {}).get("warn_min", 0.6))
 	var warn := maxf(warn_min, float(rules.get("warn_seconds", 1.0)) + float(lv.get("warn_delta", 0.0))) + (float(buddy.get("value", 0)) if effect == "longer_warn" else 0.0)
-	var scare_ids: Array = leash.get("scares", [])
-	var events: Array = []
-	var segments: Array = []
-	var unlocks := {"double": false, "duck": false, "powers": false, "bone": false}
-	if tutorial:
-		var at: Dictionary = rules.get("tutorial", {}).get("at", {})
-		events.append({"t": float(at.get("obstacle", 0.16)), "kind": "obstacle", "id": "puddle", "fam": "low", "need": "jump"})
-		events.append({"t": float(at.get("treat", 0.34)), "kind": "treat", "id": "treats", "shape": "arc", "need": "jump"})
-		events.append({"t": float(at.get("scent", 0.52)), "kind": "scent", "id": "scent"})
-		events.append({"t": float(at.get("scare", 0.72)), "kind": "scare", "id": str(scare_ids[0]) if not scare_ids.is_empty() else "pigeons"})
-	else:
-		var gate: Dictionary = game.get("unlocks", {})
-		unlocks = {"double": walks >= int(gate.get("double", 1)), "duck": walks >= int(gate.get("duck", 2)) or route in gate.get("duck_routes", []),
-				"powers": walks >= int(gate.get("powers", 1)), "bone": walks >= int(gate.get("bone", 1))}
-		var built := _free_events(leash, rules, game, rng, duration, story, friend_unlocked, buddy, warn, route, unlocks, lv)
-		events = built.events
-		segments = built.segments
+	var gate: Dictionary = game.get("unlocks", {})
+	var unlocks := {"double": walks >= int(gate.get("double", 1)), "duck": walks >= int(gate.get("duck", 2)) or route in gate.get("duck_routes", []),
+			"powers": walks >= int(gate.get("powers", 1)), "bone": walks >= int(gate.get("bone", 1))}
+	var built := _free_events(leash, rules, game, rng, duration, story, friend_unlocked, buddy, warn, route, unlocks, lv)
+	var events: Array = built.events
+	var segments: Array = built.segments
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t))
 	for i in events.size():
 		events[i]["i"] = i
 		events[i]["t"] = snappedf(float(events[i].t), 0.001)
-	var result := {"seed": seed, "duration": int(duration), "events": events, "story": story.duplicate(true), "segments": segments, "unlocks": unlocks, "level": 1 if tutorial else clampi(level, 1, int(game.get("level_rewards", {}).get("max", 10)))}
+	var result := {"seed": seed, "duration": int(duration), "events": events, "story": story.duplicate(true), "segments": segments, "unlocks": unlocks,
+			"level": 1 if tutorial else clampi(level, 1, int(game.get("level_rewards", {}).get("max", 10))), "final_at": float(game.get("final_from", 0.8)),
+			"beat": float(lv.get("beat", 0.6))}
 	var speeds: Dictionary = game.get("route_speed", {})
 	var base_speed: Array = (speeds[route] as Array).duplicate() if speeds.has(route) else (game.get("speed", [1.0, 1.35]) as Array).duplicate()
+	if leash.has("speed"):  # o primeiro passeio da Praça é mais lento que o normal da rota
+		base_speed = (leash.speed as Array).duplicate()
 	var speed_mult := float(lv.get("speed", 1.0))
 	result["speed"] = [float(base_speed[0]) * speed_mult, float(base_speed[1]) * speed_mult]
-	result["hit_window"] = float(lv.get("hit_window", game.get("physics", {}).get("hit_window", 0.12)))
+	result["hit_window"] = float(lv.get("hit_window", game.get("physics", {}).get("hit_window", 0.18)))
 	if not buddy.is_empty():
 		result["buddy"] = buddy.duplicate(true)
 	if warn != float(rules.get("warn_seconds", 1.0)):
@@ -257,7 +298,8 @@ static func plan(leash: Dictionary, rules: Dictionary, seed: int, story: Diction
 	return result
 
 
-## Eventos de uma rodada comum: história e amigo fixos, depois sustos e cheiros e, nos vãos, os trechos (padrões à mão).
+## Eventos de uma rodada comum: história e amigo fixos, depois os sustos e, nos vãos, os trechos (padrões à mão em batidas);
+## os achados entram como trechos com cota (a quantidade do caminho é garantida e espalhada pela rodada).
 static func _free_events(leash: Dictionary, rules: Dictionary, game: Dictionary, rng: RandomNumberGenerator, duration: float, story: Dictionary, friend_unlocked: bool, buddy: Dictionary, warn: float, route: String, unlocks: Dictionary, lv: Dictionary = {}) -> Dictionary:
 	var friend: String = str(leash.get("friend", "")) if friend_unlocked else ""
 	# O parceiro já vai junto: o amigo do caminho que for ele não aparece de novo para cumprimentar.
@@ -266,15 +308,12 @@ static func _free_events(leash: Dictionary, rules: Dictionary, game: Dictionary,
 	# A história com o mesmo amigo da rota já apresenta esse amigo: não duplica o cumprimento.
 	if not story.is_empty() and str(story.get("friend", "")) == friend:
 		friend = ""
-	var gaps: Dictionary = game.get("gaps", {})
 	var reserve: Dictionary = game.get("reserve", {})
 	var zones_cfg: Dictionary = game.get("zones", {})
+	var tight := float(lv.get("gap", 1.0))  # níveis altos apertam o espaço entre sustos (sem tirar o tempo de segurar)
 	var extra_warn := maxf(0.0, warn - float(rules.get("warn_seconds", 1.0)))
-	var gap_jump := float(gaps.get("jump", 1.0))
-	var tight := float(lv.get("gap", 1.0))  # níveis altos apertam os espaços reservados (sem tirar o tempo do susto)
-	var gap_scent := float(reserve.get("scent", 2.0)) * (0.6 + 0.4 * tight)
-	var gap_scare := float(reserve.get("scare", 3.4)) * (0.6 + 0.4 * tight) + extra_warn
-	var placed: Array[Dictionary] = []  # {s: segundos, c: classe}
+	var gap_scare := float(reserve.get("scare", 3.2)) * (0.6 + 0.4 * tight) + extra_warn
+	var placed: Array[float] = []  # horários (s) de susto/história/amigo já postos
 	var events: Array = []
 	var scare_ids: Array = leash.get("scares", [])
 	var scare_range: Array = rules.get("scare_range", [0.25, 0.8])
@@ -288,63 +327,54 @@ static func _free_events(leash: Dictionary, rules: Dictionary, game: Dictionary,
 		scent_to = maxf(float(scent_range[0]) + 0.3, scent_to - float(buddy.get("value", 0)))
 	if not story.is_empty():
 		var story_t := float(story.get("at", 0.45))
-		placed.append({"s": story_t * duration, "c": "scare"})
+		placed.append(story_t * duration)
 		events.append({"t": story_t, "kind": "story", "id": str(story.get("id", "")), "scare": str(story.get("scare", "")),
 				"friend": str(story.get("friend", "")), "forced_calm": bool(story.get("forced_calm", false))})
-	if friend != "":
-		var friend_t := float(rules.get("friend_at", 0.6))
-		var friend_s := friend_t * duration
-		# O amigo anda sozinho: só precisa de espaço para os pulos, e os sustos não podem cair em cima dele.
-		var friend_fits := true
-		for other in placed:
-			if absf(float(other.s) - friend_s) < gap_scare:
-				friend_fits = false
-		if friend_fits:
-			placed.append({"s": friend_s, "c": "jump"})
-			events.append({"t": friend_t, "kind": "friend", "id": friend})
 	var scare_count := int(leash.get("scare_count", 0)) + int(lv.get("extra_scares", 0)) if not scare_ids.is_empty() else 0
 	if not story.is_empty():
 		scare_count = maxi(0, scare_count - 1)
 	for n in scare_count:
-		var s := _place(rng, placed, float(scare_range[0]) * duration, float(scare_range[1]) * duration, "scare", gap_jump, gap_scent, gap_scare)
+		var s := _place(rng, placed, float(scare_range[0]) * duration, float(scare_range[1]) * duration, gap_scare)
 		if s >= 0.0:
 			events.append({"t": s / duration, "kind": "scare", "id": str(scare_ids[rng.randi() % scare_ids.size()])})
-	for n in scent_count:
-		var s := _place(rng, placed, float(scent_range[0]) * duration, scent_to * duration, "scent", gap_jump, gap_scent, gap_scare)
-		if s >= 0.0:
-			events.append({"t": s / duration, "kind": "scent", "id": "scent"})
-	# Espaços que os trechos respeitam: o susto avisa antes e segura depois, o cheiro para o Tiro, o amigo anda sozinho.
+	# Espaços que os trechos respeitam: o susto avisa antes e segura depois, o amigo anda sozinho.
 	var zones: Array = []
-	var zone_k := 0.7 + 0.3 * tight
+	var hold := float(rules.get("hold_seconds", 0.7))
 	for event: Dictionary in events:
 		var s := float(event.t) * duration
 		match str(event.kind):
 			"scare", "story":
-				zones.append([s - float(zones_cfg.get("scare_before", 1.5)) * zone_k - extra_warn, s + float(zones_cfg.get("scare_after", 1.7)) * zone_k])
-			"scent":
-				zones.append([s - float(zones_cfg.get("scent", 0.9)) * zone_k, s + float(zones_cfg.get("scent", 0.9)) * zone_k])
-			_:
-				zones.append([s - float(zones_cfg.get("friend", 0.8)), s + float(zones_cfg.get("friend", 0.8))])
+				zones.append([s - (warn + float(zones_cfg.get("scare_before_extra", 0.1))), s + hold + float(zones_cfg.get("scare_after_extra", 0.2))])
 	zones.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-	var chain := _chain_segments(rules, game, rng, duration, route, unlocks, zones, lv)
+	# Horários-alvo dos achados: espalhados de ponta a ponta do trecho permitido.
+	var finds: Array = []
+	var target_to := scent_to - (0.15 if effect == "early_scents" else 0.0)  # folga: um susto no caminho atrasa o trecho
+	for n in scent_count:
+		finds.append(lerpf(float(scent_range[0]) * duration, target_to * duration, (float(n) + 0.5) / float(scent_count)) + rng.randf_range(-0.03, 0.03) * duration)
+	var chain := _chain_segments(rules, game, rng, duration, route, unlocks, zones, lv, leash.get("force", []), finds, scent_to * duration)
 	events.append_array(chain.events)
+	# O amigo passa no maior vão livre do meio da rodada (nunca em cima de um susto).
+	if friend != "":
+		var friend_s := _widest_gap(events, zones, duration, float(rules.get("friend_at", 0.6)) * duration - 0.2 * duration, float(rules.get("friend_at", 0.6)) * duration + 0.2 * duration)
+		events.append({"t": friend_s / duration, "kind": "friend", "id": friend})
 	return {"events": events, "segments": chain.segments}
 
 
-## Encadeia os trechos de `game.segments` entre os espaços reservados: fácil no começo, difícil no fim, poderes nos vãos.
-static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumberGenerator, duration: float, route: String, unlocks: Dictionary, zones: Array, lv: Dictionary = {}) -> Dictionary:
+## Encadeia os trechos de `game.segments` entre os espaços reservados em ondas (fácil, médio, difícil, respiro; recomeça mais
+## alto), poderes nos vãos e, nos últimos 20% ("Reta final!"), só trechos 2 até o teto do nível. Trechos de achado entram
+## quando a cota pede; o que não coube vira um `find_solo` no maior vão livre. `forced` = ids de trechos que abrem a rodada.
+static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumberGenerator, duration: float, route: String, unlocks: Dictionary, zones: Array, lv: Dictionary = {}, forced: Array = [], finds: Array = [], finds_to: float = 9999.0) -> Dictionary:
 	var themes: Dictionary = game.get("themes", {})
 	var theme: Dictionary = themes.get(route, themes.get("park_loop", {"low": ["puddle"], "high": ["bench"], "air": ["butterflies"]}))
 	var catalog: Array = game.get("segments", [])
+	var beat := float(lv.get("beat", 0.6))
 	var limit := duration - float(game.get("tail", 3.2))
 	var cursor := float(game.get("warmup", 2.6))
-	var gap_range: Array = game.get("segment_gap", [0.7, 1.2])
-	var gap_mult := float(lv.get("gap", 1.0))
+	var gap_beats: Array = lv.get("gap_beats", [1.5, 2.0])
 	var level_cap := int(lv.get("max_difficulty", 3))
 	var hard_chain := bool(lv.get("hard_chain", false))
 	var power_chance := float(lv.get("power_chance", 0.4))
-	var scale := float(game.get("segment_scale", 1.0))  # o pulo é longo: os trechos ganham mais espaço entre os itens
-	var last_hard := false
+	var final_from := float(game.get("final_from", 0.8))
 	var events: Array = []
 	var spans: Array = []
 	var power_ids: Array = []
@@ -359,8 +389,18 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 	var powers_start := powers_left
 	var bone_used := false
 	var last_id := ""
+	var forced_at := 0
+	var find_left: Array = finds.duplicate()
+	find_left.sort()
+	var wave := 0
+	var step := 0  # 0 fácil, 1 médio, 2 difícil, 3 respiro
 	var guard := 0
-	while cursor < limit and guard < 80:
+	var last_seg_end := -1.0
+	var tightened := false
+	var rest: Dictionary = game.get("rest_after", {})
+	var rest_mult := float(lv.get("rest", 1.0))
+	var last_at := {}  # última ação de cada tipo ("jump", "double", "duck") -> segundo do evento
+	while cursor < limit and guard < 120:
 		guard += 1
 		# Dentro de um espaço reservado: pula para o fim dele; senão, só cabe o que termina antes do próximo.
 		var next_start := 9999.0
@@ -368,6 +408,7 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 		for zone: Array in zones:
 			if cursor >= float(zone[0]) and cursor < float(zone[1]):
 				cursor = float(zone[1])
+				last_at["scare"] = cursor  # soltar o Segurar e só então pular
 				moved = true
 				break
 			if float(zone[0]) > cursor:
@@ -375,13 +416,20 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 		if moved:
 			continue
 		var frac := cursor / duration
-		var max_d := mini(level_cap, 1 if frac < 0.25 else (2 if frac < 0.6 else 3))
-		if last_hard and not hard_chain:
-			max_d = mini(max_d, 2)
+		var in_final := frac >= final_from
+		var want_find := not find_left.is_empty() and cursor >= float(find_left[0]) - 1.0 and forced_at >= forced.size()
+		var want_d := 1
+		var min_d := 1
+		if in_final:
+			want_d = level_cap
+			min_d = mini(2, level_cap)
+		elif step < 3:
+			want_d = clampi([1, 2, 3][step] + (1 if wave > 0 and step < 2 else 0), 1, level_cap)
 		var pool: Array = []
 		var weights: Array[float] = []
 		for seg: Dictionary in catalog:
-			if int(seg.difficulty) > max_d or str(seg.id) == last_id:
+			var is_find := bool(seg.get("find", false))
+			if is_find != want_find or (str(seg.id) == last_id and not is_find):
 				continue
 			var ok := true
 			for need: String in seg.get("needs", []):
@@ -391,16 +439,43 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 				ok = false
 			var last_dt := 0.0
 			for item: Dictionary in seg.items:
-				last_dt = maxf(last_dt, float(item.dt) * scale)
-			if cursor + last_dt > limit or cursor + float(seg.length) * scale > next_start:
+				last_dt = maxf(last_dt, float(item.dt) * beat)
+			var seg_start := maxf(cursor, _ready_at(_item_need((seg.items as Array)[0]), last_at, rest, rest_mult))
+			if seg_start + last_dt > limit or seg_start + last_dt + float(game.get("zone_trail", 0.9)) > next_start:
 				ok = false
+			var weight := 1.0
+			if not is_find:
+				var rest_step := step == 3 and not in_final
+				if bool(seg.get("rest", false)) != rest_step:
+					ok = false
+				if not rest_step:
+					if int(seg.difficulty) > level_cap or int(seg.difficulty) < min_d or int(seg.difficulty) > want_d:
+						ok = false
+					weight = (1.0 + (3.0 if int(seg.difficulty) == want_d else 0.0)) * (1.0 + float(lv.get("pack", 0.0)) * float((seg.items as Array).size() - 1) * 1.5)
+					if str(seg.id).begins_with("bone"):
+						weight *= 3.0  # o osso dourado é raro, mas tem que aparecer
 			if ok:
 				pool.append(seg)
-				weights.append((1.0 + (3.0 if int(seg.difficulty) == max_d else 0.0)) * (1.0 + float(lv.get("pack", 0.0)) * float((seg.items as Array).size() - 1) * 1.5))
+				weights.append(weight)
+		if forced_at < forced.size():
+			pool.clear()
+			weights.clear()
+			for seg: Dictionary in catalog:
+				if str(seg.id) == str(forced[forced_at]) and cursor + float(seg.length) * beat <= limit and cursor + float(seg.length) * beat <= next_start:
+					pool.append(seg)
+					weights.append(1.0)
 		if pool.is_empty():
 			# Nenhum trecho cabe antes do próximo espaço: anda até lá (ou acaba).
+			if step == 3 and not in_final and not want_find:
+				step = 0  # nenhum respiro coube: recomeça a onda
+				wave += 1
+				continue
 			if next_start >= 9000.0:
 				break
+			if last_seg_end > 0.0 and not tightened and last_seg_end + beat < cursor - 0.01:
+				cursor = last_seg_end + beat  # o vão de antes encolhe: nada de ficar sem fazer nada antes do susto
+				tightened = true
+				continue
 			cursor = next_start + 0.01
 			continue
 		var total := 0.0
@@ -414,26 +489,46 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 				chosen = pool[i]
 				break
 		last_id = str(chosen.id)
-		last_hard = int(chosen.difficulty) >= 3
+		if forced_at < forced.size() and last_id == str(forced[forced_at]):
+			forced_at += 1
+		elif want_find:
+			find_left.remove_at(0)
+		elif not in_final:
+			step += 1
+			if step >= 4 or (step == 3 and hard_chain and rng.randf() < 0.5):
+				step = 0
+				wave += 1
 		if last_id.begins_with("bone"):
 			bone_used = true
+		# O Tiro precisa pousar (ou levantar) antes da próxima ação: quanto, depende da ação de antes e da que vem.
+		cursor = maxf(cursor, _ready_at(_item_need((chosen.items as Array)[0]), last_at, rest, rest_mult))
 		for item: Dictionary in chosen.items:
-			var t := (cursor + float(item.dt) * scale) / duration
+			var t := (cursor + float(item.dt) * beat) / duration
 			match str(item.kind):
 				"obstacle":
 					var fam := str(item.fam)
-					var ids: Array = theme.get(fam, ["puddle"])
-					events.append({"t": t, "kind": "obstacle", "id": str(ids[rng.randi() % ids.size()]), "fam": fam,
-							"need": "jump" if fam == "low" else ("double" if fam == "high" else "duck")})
+					var fast := bool(item.get("fast", false))
+					var ids: Array = theme.get("fast_" + fam if fast and theme.has("fast_" + fam) else fam, ["puddle"])
+					var event := {"t": t, "kind": "obstacle", "id": str(ids[rng.randi() % ids.size()]), "fam": fam,
+							"need": "jump" if fam == "low" else ("duck" if fam == "air" else "double")}
+					if fast:
+						event["fast"] = true
+					events.append(event)
 				"treat":
 					events.append({"t": t, "kind": "treat", "id": "treats", "shape": str(item.shape), "need": str(item.need)})
 				"bone":
 					events.append({"t": t, "kind": "bone", "id": "bone_gold", "need": "double"})
-		spans.append([cursor / duration, (cursor + float(chosen.length) * scale) / duration])
-		var seg_end := cursor + float(chosen.length) * scale
-		cursor = seg_end + rng.randf_range(float(gap_range[0]), float(gap_range[1])) * gap_mult
+				"scent":
+					events.append({"t": t, "kind": "scent", "id": "scent", "need": "duck"})
+		for item: Dictionary in chosen.items:
+			last_at[_item_need(item)] = cursor + float(item.dt) * beat
+		var seg_end := cursor + float(chosen.length) * beat
+		last_seg_end = seg_end
+		tightened = false
+		spans.append([cursor / duration, seg_end / duration])
+		cursor = seg_end + rng.randf_range(float(gap_beats[0]), float(gap_beats[1])) * beat
 		# Um poder flutuando no vão depois do trecho (um bom pedaço depois do começo).
-		if powers_left > 0 and (rng.randf() < power_chance or (frac > 0.45 and powers_left == powers_start)):
+		if powers_left > 0 and not want_find and (rng.randf() < power_chance or (frac > 0.45 and powers_left == powers_start)):
 			var at := seg_end + 0.5
 			var clear := at + 0.9 < limit
 			for zone: Array in zones:
@@ -443,26 +538,69 @@ static func _chain_segments(rules: Dictionary, game: Dictionary, rng: RandomNumb
 				events.append({"t": at / duration, "kind": "power", "id": str(power_ids[power_ids.size() - powers_left]), "need": "jump"})
 				powers_left -= 1
 				cursor = maxf(cursor, seg_end + 1.5)
+	# Cota que não coube nos trechos: um achado sozinho no maior vão livre da rodada.
+	for n in find_left.size():
+		var spot := _widest_gap(events, zones, duration, float(game.get("warmup", 2.6)), minf(limit, finds_to))
+		events.append({"t": spot / duration, "kind": "scent", "id": "scent", "need": "duck"})
 	return {"events": events, "segments": spans}
 
 
-## Um horário em [from, to] (segundos) que respeita o espaço de cada classe em relação aos já postos; -1 se não coube.
-## `bias` < 1 empurra o sorteio para o fim do caminho. Registra o horário em `placed`.
-static func _place(rng: RandomNumberGenerator, placed: Array[Dictionary], from: float, to: float, cls: String, gap_jump: float, gap_scent: float, gap_scare: float, bias: float = 1.0) -> float:
+## Ação que um item de trecho pede: "jump", "double" ou "duck".
+static func _item_need(item: Dictionary) -> String:
+	match str(item.kind):
+		"obstacle":
+			return {"low": "jump", "air": "duck"}.get(str(item.fam), "double")
+		"scent":
+			return "duck"
+		"bone":
+			return "double"
+	return str(item.get("need", "jump"))
+
+
+## Primeiro segundo em que dá para fazer a ação `need` com folga, pelo que veio antes (`game.rest_after[antes][depois]`).
+static func _ready_at(need: String, last_at: Dictionary, rest: Dictionary, mult: float) -> float:
+	var ready := 0.0
+	for before: String in last_at:
+		ready = maxf(ready, float(last_at[before]) + float((rest.get(before, {}) as Dictionary).get(need, 1.0)) * mult)
+	return ready
+
+
+## Meio do maior vão (s) entre as ações já postas e os espaços reservados, de `from` a `to` (nunca dentro de um espaço reservado).
+static func _widest_gap(events: Array, zones: Array, duration: float, from: float, to: float) -> float:
+	var marks: Array[float] = [from, to]
+	for event: Dictionary in events:
+		if str(event.kind) in ["obstacle", "treat", "scent", "bone"]:
+			marks.append(float(event.t) * duration)
+	for zone: Array in zones:
+		marks.append(float(zone[0]))
+		marks.append(float(zone[1]))
+	marks.sort()
+	var best := (from + to) * 0.5
+	var best_width := -1.0
+	for n in range(marks.size() - 1):
+		var width := marks[n + 1] - marks[n]
+		var middle := (marks[n] + marks[n + 1]) * 0.5
+		var inside := false
+		for zone: Array in zones:
+			if middle > float(zone[0]) and middle < float(zone[1]):
+				inside = true
+		if not inside and width > best_width and middle > from and middle < to:
+			best_width = width
+			best = middle
+	return best
+
+
+## Um horário em [from, to] (segundos) a pelo menos `gap` de todos os já postos; -1 se não coube. Registra o horário em `placed`.
+static func _place(rng: RandomNumberGenerator, placed: Array[float], from: float, to: float, gap: float) -> float:
 	for attempt in 80:
-		var s := snappedf(lerpf(from, to, pow(rng.randf(), bias)), 0.01)
+		var s := snappedf(lerpf(from, to, rng.randf()), 0.01)
 		var fits := true
 		for other in placed:
-			var need := gap_jump
-			if cls == "scare" or str(other.c) == "scare":
-				need = gap_scare
-			elif cls == "scent" or str(other.c) == "scent":
-				need = gap_scent
-			if absf(float(other.s) - s) < need:
+			if absf(other - s) < gap:
 				fits = false
 				break
 		if fits:
-			placed.append({"s": s, "c": cls})
+			placed.append(s)
 			return s
 	return -1.0
 
@@ -530,7 +668,7 @@ static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tu
 	var powers := _ints(report.get("powers", []))
 	for index: int in dug:
 		if not _is_kind(events, index, ["scent"]):
-			return "Cheiro inexistente: %d" % index
+			return "Achado inexistente: %d" % index
 		if early and float(events[index].t) > limit:
 			return "Evento fora do trecho andado: %d" % index
 	for index: int in held:
@@ -595,6 +733,11 @@ static func _check_inputs(plan: Dictionary, report: Dictionary, rules: Dictionar
 			continue
 		if grade_inputs(event, duration, inputs as Array, hw, rules) == "miss":
 			return "Os toques não explicam o resultado: %s" % str(key)
+	# Achado pego: o Tiro tem que ter estado agachado na janela dele.
+	for index: int in _ints(report.get("dug", [])):
+		var scent: Dictionary = (plan.events as Array)[index]
+		if float(scent.t) <= limit and grade_inputs(scent, duration, inputs as Array, hw, rules) == "miss":
+			return "Os toques não explicam o achado: %d" % index
 	return ""
 
 

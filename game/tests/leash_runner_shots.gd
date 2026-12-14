@@ -120,10 +120,7 @@ func tick(walk: Control, skip: Array = []) -> void:
 	var duration := float(walk.get("_duration"))
 	if str(walk.get("state")) == "tutorial" and str(walk.get("_tut_wait")) == "hint":
 		return
-	if str(walk.get("state")) == "dig":
-		walk.call("press")
-		walk.call("release")
-	elif str(walk.get("state")) == "walk":
+	if str(walk.get("state")) == "walk":
 		bot.call("apply_due", walk, clock, done, skip)
 	walk.call("tick", DT)
 

@@ -264,8 +264,7 @@ func _run() -> void:
 		await finish_game()
 	# Tutorial.
 	fresh()
-	state.get("park").leash_tutorial = 0
-	walk = await open("to_park")
+	walk = await open("park_loop")
 	if walk != null:
 		await pause(0.2)
 		await shot("h_tutorial_1")

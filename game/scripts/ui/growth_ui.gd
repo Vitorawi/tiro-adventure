@@ -1217,12 +1217,14 @@ static func _deliver(item: String) -> void:
 	var from := Vector2.ZERO
 	var focus := root.gui_get_focus_owner() if root != null else null
 	if focus != null: from = focus.get_global_rect().get_center()
+	var step := GameState.progress.displayed_main_quest()
 	var error := GameState.deliver_growth(item)
 	if error != "":
 		Events.toast_requested.emit(error)
 		return
 	Haptics.tap()
 	_fly_to_tiro(root, Database.item_icon(item), from)
+	Events.keepsake_given.emit(item, GameState.progress.displayed_main_quest() != step)
 
 
 ## O ícone entregue voa até o Tiro do painel (some na hora com "Menos animação" ou sem painel aberto).

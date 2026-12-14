@@ -228,11 +228,11 @@ static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
 	return "new" if fresh else ""
 
 
-## "Ir" de um passo que pede Passear junto: o primeiro passeio (até a Praça) começa direto; depois o "Ir" abre o menu de
-## Passeios no portão da Praça, com o caminho pedido em destaque, para o jogador aprender onde fica.
+## "Ir" de um passo que pede Passear junto: o primeiro passeio (o da Nina) começa direto; depois o "Ir"
+## abre o menu de Passeios no portão da Praça, com o caminho pedido em destaque, para o jogador aprender onde fica.
 static func open_leash(route: String) -> void:
-	# O treino na coleira (e a ida à Praça antes de treinar) abre direto: não tem menu, nem energia, nem prêmio.
-	if route == "training" or (route == "to_park" and not GameState.leash_training_done()):
+	# O treino na coleira abre direto: não tem menu, nem energia, nem prêmio.
+	if route == "training":
 		LeashWalk.start("training")
 		return
 	# Passo que pede Passear junto (a ida à Praça, a Trilha): o "Ir" já começa o minijogo, sem menu no meio.
@@ -506,17 +506,23 @@ static func world_error(world_id: String) -> String:
 	return GameState.requirement_error(Database.worlds.get(world_id, {}).get("requirements", {}))
 
 
-## Se o único requisito que falta do mundo é um Passear junto (`leash_walk:<rota>`), devolve a rota; senão "".
+## Se o único requisito que falta do mundo é um Passear junto (`leash_walk:<rota>`) ou a caminhada até a Praça
+## (`leash_training`, devolve "training"), devolve a rota; senão "".
 static func world_leash_route(world_id: String) -> String:
 	var requirements: Dictionary = Database.worlds.get(world_id, {}).get("requirements", {})
 	var stats: Dictionary = requirements.get("stats", {})
 	for key: String in stats:
-		if key.begins_with("leash_walk:") and GameState.progress.stat(key) < int(stats[key]):
+		if (key.begins_with("leash_walk:") or key == "leash_training") and GameState.progress.stat(key) < int(stats[key]):
 			var rest := requirements.duplicate(true)
 			(rest.stats as Dictionary).erase(key)
 			if GameState.requirement_error(rest) == "":
-				return key.trim_prefix("leash_walk:")
+				return "training" if key == "leash_training" else key.trim_prefix("leash_walk:")
 	return ""
+
+
+## Erro (ou "") de começar essa rota do Passear junto; "training" é a caminhada de treino (sem energia).
+static func leash_route_error(route: String) -> String:
+	return GameState.leash_training_error() if route == "training" else GameState.leash_walk_error(route)
 
 
 ## Mostra o capítulo de abertura e a história/missão exigida, conforme pedido do Vitor.
@@ -767,6 +773,8 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				# Comprou na banca: leva à loja que vende o item.
 				for sold: Dictionary in Database.shops_selling(key.trim_prefix("bought:")):
 					return goal_target({"type": "stat", "key": "shop:" + str(sold.id)})
+			if key == "leash_training":
+				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:training", "leash": "training", "hint": "Caminhada até a Praça"}
 			if key.begins_with("leash_walk:"):
 				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:" + key.trim_prefix("leash_walk:"), "leash": key.trim_prefix("leash_walk:"), "hint": "Passear junto"}
 			if key == "walk" or key.begins_with("walk:") or key.begins_with("walk_"):

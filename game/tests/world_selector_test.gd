@@ -50,7 +50,7 @@ func _run() -> void:
 	check(str(hint.text) == "Pela trilha atrás do mirante da Praça" and hint.icon != null, "Natureza mostra a dica da trilha e um ícone")
 	check(places.call("world_error", "farm") == "", "Sítio disponível no dia 1")
 	hint = places.call("unlock_hint", "park")
-	check(str(hint.text) == "Passeie com a Laís até lá", "park: dica do primeiro Passear junto")
+	check(str(hint.text).contains("A primeira coleira"), "park: dica da coleira (%s)" % str(hint.text))
 	# Praça e mata: antes do capítulo 12 só aparecem os mundos abertos (Casa e Sítio).
 	for world: String in ["village", "park", "nature"]:
 		check(not (worlds.find_child("WorldCard_" + world, true, false) as Control).visible, world + " escondida antes do capítulo 12")
@@ -68,10 +68,9 @@ func _run() -> void:
 	check(str(locked_card.find_child("WorldHint", true, false).get("text")) == "Depois que o Tiro virar Aventureiro", "village: dica do Aventureiro")
 	for world: String in ["park", "nature"]:
 		var card: Button = worlds.find_child("WorldCard_" + world, true, false)
-		check(card.visible and card.disabled, world + ": visível e trancada até o Passear junto/trilha")
+		check(card.visible and card.disabled, world + ": visível e trancada até a coleira/trilha")
 	state.get("progress").claimed_quests["park_leash"] = true
-	state.get("progress").claimed_quests["park_first_walk"] = true
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_training"] = 1  # a caminhada até a Praça abre a Praça
 	state.call("_changed")
 	await frames()
 	check(not (worlds.find_child("WorldCard_park", true, false) as Button).disabled and (worlds.find_child("WorldCard_nature", true, false) as Button).disabled and locked_card.disabled, "depois do passo 2 só a Praça entra")

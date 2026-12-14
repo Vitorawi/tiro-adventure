@@ -93,7 +93,7 @@ func phase(walk: Control, i: int) -> String:
 func event_of(walk: Control, kind: String, which: int = 0) -> Dictionary:
 	var seen := 0
 	for event: Dictionary in walk.get("_events"):
-		if str(event.kind) == kind and str(event.get("need", "jump")) == "jump":
+		if str(event.kind) == kind and (kind == "scent" or str(event.get("need", "jump")) == "jump"):
 			if seen == which:
 				return event
 			seen += 1
@@ -135,6 +135,8 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	db = root.get_node("Database")
+	# As voltas deste teste são as completas (cheiro, susto, amigo): a calma da 1ª vez (`leash.first`) tem teste próprio.
+	(db.get("walks").walks.park_loop.leash as Dictionary).erase("first")
 	rules = load("res://scripts/state/leash_rules.gd")
 	leash = load("res://scripts/ui/leash_walk.gd")
 	Motion.reduced = true
@@ -279,7 +281,7 @@ func _early_finish() -> void:
 
 func _jump_windows() -> void:
 	_fresh()
-	var lead := float(db.get("leash").game.lead)
+	var lead := float(rules.call("ideal", db.get("leash").game).jump)
 	# Pulo na hora certa = Perfeito.
 	var walk := await _open()
 	var event := event_of(walk, "obstacle")
@@ -333,32 +335,40 @@ func _scare_hold() -> void:
 
 func _scent_taps() -> void:
 	_fresh()
+	# O achado brilha no chão: o Tiro o pega ao passar AGACHADO, sem parar o relógio.
 	var walk := await _open()
 	var scent := event_of(walk, "scent")
 	var i := int(scent.i)
-	run_to(walk, t_of(walk, scent) + 0.05, ["dig"])
-	check(str(walk.get("state")) == "dig", "o cheiro para o Tiro (%s)" % str(walk.get("state")))
+	run_to(walk, t_of(walk, scent) - 0.2)
 	var clock := float(walk.get("_clock"))
-	for n in 6:
-		walk.call("press")
-		walk.call("release")
-		step(walk, 0.1)
-	check(i in (walk.get("_dug") as Array), "6 toques rápidos = cavou")
-	check(str(walk.get("state")) == "walk", "volta a andar depois de cavar")
-	check(float(walk.get("_clock")) <= clock + 0.2, "o relógio do passeio parou enquanto ele cavava")
+	walk.call("duck_press")
+	for n in 10:
+		step(walk, 0.05)
+		check(str(walk.get("state")) == "walk", "o achado não para o Tiro (%s)" % str(walk.get("state")))
+	walk.call("duck_release")
+	run_to(walk, t_of(walk, scent) + 0.6)
+	check(i in (walk.get("_dug") as Array), "agachado ao passar = pegou o achado")
+	check(float(walk.get("_clock")) > clock + 0.5, "o relógio do passeio seguiu andando")
 	walk.call("cancel")
 	await frames(2)
-	# Poucos toques: desiste.
+	# Em pé (ou no ar) o achado só passa: sem pegar e sem castigo.
 	_fresh()
 	walk = await _open()
 	scent = event_of(walk, "scent")
 	i = int(scent.i)
-	run_to(walk, t_of(walk, scent) + 0.05, ["dig"])
-	walk.call("press")
-	walk.call("release")
-	for n in 120:
-		step(walk)
-	check(not (i in (walk.get("_dug") as Array)) and str(walk.get("state")) == "walk", "toque de menos: desiste e o jogo segue")
+	run_to(walk, t_of(walk, scent) + 0.6)
+	check(not (i in (walk.get("_dug") as Array)) and str(walk.get("state")) == "walk", "em pé o achado passa direto")
+	check(int(walk.call("combo_mult")) >= 1, "perder o achado não pune")
+	walk.call("cancel")
+	await frames(2)
+	_fresh()
+	walk = await _open()
+	scent = event_of(walk, "scent")
+	i = int(scent.i)
+	run_to(walk, t_of(walk, scent) - 0.5)
+	walk.call("jump_press")
+	run_to(walk, t_of(walk, scent) + 0.6)
+	check(not (i in (walk.get("_dug") as Array)), "pulando por cima o achado também passa")
 	walk.call("cancel")
 	await frames(2)
 
@@ -400,7 +410,7 @@ func _story_waits() -> void:
 func _real_touch() -> void:
 	_fresh()
 	var walk := await _open()
-	var lead := float(db.get("leash").game.lead)
+	var lead := float(rules.call("ideal", db.get("leash").game).jump)
 	var event := event_of(walk, "obstacle")
 	run_to(walk, t_of(walk, event) - lead - 0.02)
 	var point := Vector2(180, 300)
@@ -516,8 +526,9 @@ func _runner_rules() -> void:
 			for event: Dictionary in _plan_for(route, seed, 3).events:
 				if str(event.kind) == "obstacle":
 					check(str(event.id) in allowed, "%s só usa o tema dela: %s" % [route, event.id])
-					check(str(event.id) in (game.themes[route][str(event.fam)] as Array), "%s: %s é da família %s" % [route, event.id, event.fam])
-	# Trechos: nunca duas ações coladas (1 s no mínimo entre eventos de nota, fora os pares do mesmo instante).
+					var fam_key := ("fast_" + str(event.fam)) if bool(event.get("fast", false)) else str(event.fam)
+					check(str(event.id) in (game.themes[route][fam_key] as Array), "%s: %s é da família %s" % [route, event.id, fam_key])
+	# Trechos: nunca duas ações coladas (0,4 s no mínimo entre eventos de nota, fora os pares do mesmo instante e os poderes).
 	for seed in 30:
 		var plan := _plan_for("forest_trail", seed, 3)
 		var duration := float(plan.duration)
@@ -526,10 +537,10 @@ func _runner_rules() -> void:
 			for y in range(x + 1, evs.size()):
 				var a: Dictionary = evs[x]
 				var b: Dictionary = evs[y]
-				if str(a.kind) in ["scent", "friend"] or str(b.kind) in ["scent", "friend"]:
+				if str(a.kind) in ["scent", "friend", "power"] or str(b.kind) in ["scent", "friend", "power"]:
 					continue
 				var apart := absf(float(a.t) - float(b.t)) * duration
-				check(apart < 0.01 or apart >= 0.95, "%s e %s a %.2f s (seed %d)" % [a.kind, b.kind, apart, seed])
+				check(apart < 0.01 or apart >= 0.4, "%s e %s a %.2f s (seed %d)" % [a.kind, b.kind, apart, seed])
 	# Antitrapaça nova.
 	var plan := _plan_for("forest_trail", 9, 3)
 	var perfect: Dictionary = rules.call("report_for", plan, db.get("leash"), "perfect", 50.0)
@@ -693,7 +704,7 @@ func _runner_air_time() -> void:
 		simple += 1.0 / 120.0
 		if simple > 3.0:
 			break
-	check(simple >= 0.9 and simple <= 1.15, "pulo simples fica ~1 s no ar (%.2f s)" % simple)
+	check(simple >= 0.8 and simple <= 0.95, "pulo simples fica ~0,85 s no ar (%.2f s)" % simple)
 	var peak := 0.0
 	var double_air := 0.0
 	walk.call("jump_press")
@@ -990,7 +1001,7 @@ func _levels() -> void:
 	var median_10 := float((gaps[10] as Array)[(gaps[10] as Array).size() / 2])
 	check(median_10 < median_1, "nível 10 tem menos espaço entre trechos vizinhos (mediana %.2f s x %.2f s)" % [median_10, median_1])
 	check(scares[10] > scares[1], "sustos a mais nos níveis altos (%d x %d)" % [scares[10], scares[1]])
-	check(speed[10] >= speed[1] * 1.55 and speed[10] <= speed[1] * 1.65, "velocidade sobe até ~1,6x (%.2f x %.2f)" % [speed[10], speed[1]])
+	check(speed[10] >= speed[1] * 1.2 and speed[10] <= speed[1] * 1.3, "velocidade visual sobe até ~1,25x (%.2f x %.2f)" % [speed[10], speed[1]])
 	check(window[10] > window[1], "a janela pede mais precisão")
 	check(warn[10] < warn[1] and warn[10] >= 0.6 - 0.0001, "aviso mais curto, mínimo 0,6 s (%.2f)" % warn[10])
 	# Subir: inteiro com 3 patinhas.

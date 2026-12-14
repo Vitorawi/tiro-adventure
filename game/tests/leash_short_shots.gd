@@ -183,16 +183,14 @@ func _run() -> void:
 	quiet()
 	# 1. Primeiro passeio (to_park): curto, com o Pular.
 	fresh()
-	state.get("park").leash_tutorial = 0
-	var walk := await open("to_park")
+	var walk := await open("park_loop")
 	if walk != null:
 		await pause(0.2)
 		await shot("a_primeiro_passeio_pular")
 		await finish_game()
 	# 1b. O mesmo depois do tutorial (andando).
 	fresh()
-	state.get("park").leash_tutorial = 5
-	walk = await open("to_park")
+	walk = await open("park_loop")
 	if walk != null:
 		drive(walk, func() -> bool: return float(walk.get("progress")) > 0.3, 30.0)
 		await pause(0.1)
@@ -219,7 +217,7 @@ func _run() -> void:
 	# 4. Lição dos dois jeitos no painel Passeios da Praça.
 	fresh()
 	state.get("park").routes["to_park"] = 1
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_walk:park_loop"] = 1
 	for id: String in ["park_leash", "park_first_walk", "park_meet_nina"]:
 		state.get("progress").claimed_quests[id] = true
 	state.call("dev_leash_ready", "park_loop")

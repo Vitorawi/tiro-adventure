@@ -47,7 +47,6 @@ func _run() -> void:
 	p.claimed_quests.main_2_order = true
 	p.claimed_quests["park_leash"] = true
 	p.claimed_quests["park_first_walk"] = true
-	p.stats["leash_walk:to_park"] = 1
 	check(state.call("learn_trick_error", "talk") == "Quando ele for Dentinhos", "Fala espera os Dentinhos")
 	state.get("growth").phase = "young"
 	check(state.call("learn_trick_error", "talk") == "", "Fala abre após Pipoca")

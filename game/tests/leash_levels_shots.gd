@@ -87,10 +87,7 @@ func tick(walk: Control) -> void:
 	state.set("test_time", float(state.get("test_time")) + DT)
 	var clock := float(walk.get("_clock"))
 	var duration := float(walk.get("_duration"))
-	if str(walk.get("state")) == "dig":
-		walk.call("press")
-		walk.call("release")
-	elif str(walk.get("state")) == "walk":
+	if str(walk.get("state")) == "walk":
 		bot.call("apply_due", walk, clock, done)
 	walk.call("tick", DT)
 

@@ -18,8 +18,6 @@ var leash_record: Dictionary = {}
 var leash_level: Dictionary = {}
 ## Rodada do Passear junto em andamento (vazio = nenhuma).
 var leash_open: Dictionary = {}
-## Passo salvo do tutorial do primeiro Passear junto.
-var leash_tutorial: int = 0
 ## Sustos da história já pagos (chave -> true).
 var calm_story: Dictionary = {}
 ## Dia (data local) do último Passear junto que contou para o momento de Coragem do primeiro cheiro.
@@ -34,7 +32,6 @@ func reset() -> void:
 	leash_record = {}
 	leash_level = {}
 	leash_open = {}
-	leash_tutorial = 0
 	calm_story = {}
 	leash_day = ""
 
@@ -43,7 +40,7 @@ func to_dict() -> Dictionary:
 	return {
 		"courage_period": courage_period, "level_seen": level_seen, "routes": routes.duplicate(true),
 		"leash_best": leash_best.duplicate(true), "leash_record": leash_record.duplicate(true), "leash_level": leash_level.duplicate(true), "leash_open": leash_open.duplicate(true),
-		"leash_tutorial": leash_tutorial, "calm_story": calm_story.duplicate(true), "leash_day": leash_day,
+		"calm_story": calm_story.duplicate(true), "leash_day": leash_day,
 	}
 
 
@@ -56,6 +53,5 @@ func from_dict(data: Dictionary) -> void:
 	leash_record = (data.get("leash_record", {}) as Dictionary).duplicate(true)
 	leash_level = (data.get("leash_level", {}) as Dictionary).duplicate(true)
 	leash_open = (data.get("leash_open", {}) as Dictionary).duplicate(true)
-	leash_tutorial = int(data.get("leash_tutorial", 0))
 	calm_story = (data.get("calm_story", {}) as Dictionary).duplicate(true)
 	leash_day = str(data.get("leash_day", ""))

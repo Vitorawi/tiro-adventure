@@ -105,18 +105,35 @@
     "greeting": "Bora passear?",
     "requirements": {
       "quests": [
-        "park_leash"
+        "park_training"
       ]
     },
     "introduction": [
-      "Oi! Eu sou a Nina, e essa bagunceira é a Pipoca. Que filhote lindo!",
-      "Passear junto dá coragem e ele acha coisas pelo cheiro. Sem tempo? Deixe ele ir sozinho: volta depois e traz menos."
+      "Oi! Eu sou a Nina, adestradora da Praça. Vieram a pé até aqui? Que filhote esperto!",
+      "Tem dois jeitos de passear.",
+      "Dessa vez vamos juntos, para usar tudo que você aprendeu!"
     ],
+    "introduction_cards": {
+      "1": [
+        {
+          "id": "junto",
+          "icon": "item_first_leash",
+          "text": "Passear junto: você guia e acha mais coisas"
+        },
+        {
+          "id": "deixar",
+          "icon": "ctl:clock",
+          "text": "Deixar: ele vai sozinho e volta depois"
+        }
+      ]
+    },
     "services": [
       "walk",
       "training"
     ],
-    "close_after_intro": true
+    "after_intro": {
+      "leash": "park_loop"
+    }
   },
   "dog_pipoca": {
     "name": "Pipoca",
@@ -128,7 +145,7 @@
     "follow": "nina",
     "requirements": {
       "quests": [
-        "park_leash"
+        "park_first_walk"
       ]
     }
   }

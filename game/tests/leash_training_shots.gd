@@ -223,7 +223,7 @@ func _run() -> void:
 	fresh(0, true)
 	state.get("progress").stats["leash_training"] = 1
 	quiet()
-	leash.call("open", main, "to_park", {"manual": true})
+	leash.call("open", main, "park_loop", {"manual": true})
 	await pause(0.4)
 	walk = game()
 	if walk != null:
@@ -242,9 +242,10 @@ func _run() -> void:
 		await pause(0.2)
 	# --- Volta na praça: primeira vez do cheiro e do susto ---
 	fresh(1, false)
+	state.get("progress").claimed_quests["park_leash"] = true
 	state.get("progress").claimed_quests["park_first_walk"] = true
 	state.get("progress").stats["leash_training"] = 1
-	state.get("progress").stats["leash_walk:to_park"] = 1
+	state.get("progress").stats["leash_walk:park_loop"] = 1
 	state.call("dev_add_courage", 6)
 	quiet()
 	leash.call("open", main, "park_loop", {"manual": true})
@@ -289,6 +290,13 @@ func _run() -> void:
 			await step(walk)
 		await shot("n_segurando_o_susto")
 		walk.call("duck_release")
+		# Tocar numa aba (ou no X) pergunta antes; "Continuar" dá um instante antes de andar.
+		(main.find_child("TasksTab", true, false) as Button).pressed.emit()
+		await pause(0.4)
+		await shot("o_pergunta_antes_de_sair")
+		(walk.find_child("ConfirmKeep", true, false) as Button).pressed.emit()
+		await step(walk)
+		await shot("p_prepara")
 		walk.call("cancel")
 		await pause(0.2)
 	print("LEASH TRAINING SHOTS: pronto em ", folder)

@@ -138,7 +138,6 @@ func play_round(walk: Control, perfect: bool = true) -> void:
 	var tapped := {}
 	var point := pad_point(walk, "PadJump")
 	var hold_point := pad_point(walk, "PadDuck")
-	var lead := float(db.get("leash").game.lead)
 	var warn := float(db.get("leash").warn_seconds)
 	var hold_for := float(db.get("leash").hold_seconds)
 	while is_instance_valid(walk) and not bool(walk.get("finished")) and guard < 9000:
@@ -160,8 +159,6 @@ func play_round(walk: Control, perfect: bool = true) -> void:
 						var phase := str((phases[i] as Dictionary).phase)
 						if str(event.kind) in ["scare", "story"] and phase != "done" and clock >= t - warn + 0.05 and clock <= t + hold_for + 0.1:
 							want_hold = true
-				"dig":
-					want_tap = true
 				"standoff":
 					want_hold = true
 				"tutorial":
@@ -203,6 +200,8 @@ func _run() -> void:
 	state.set_script(load("res://tests/friend_clock.gd"))  # relógio injetado: o teste passa o tempo
 	events = root.get_node("Events")
 	db = root.get_node("Database")
+	# As voltas deste teste são as completas (cheiro, susto, amigo): a calma da 1ª vez (`leash.first`) tem teste próprio.
+	(db.get("walks").walks.park_loop.leash as Dictionary).erase("first")
 	leash = load("res://scripts/ui/leash_walk.gd")
 	Motion.reduced = true
 	events.toast_requested.connect(func(text: String) -> void: toasts.append(text))
@@ -485,6 +484,35 @@ func _cancel_by_tab() -> void:
 	root.push_input(key)
 	await frames(2)
 	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "Esc sai sem gastar")
+	# Tocar numa aba de verdade pergunta antes: um escorregão do dedo não perde o passeio.
+	var tab := main.find_child("MapTab", true, false) as Button
+	for training: bool in [false, true]:
+		_fresh()
+		leash.call("open", main, "training" if training else "park_loop", {"manual": true, "training": training})
+		await frames(3)
+		quiet_modals()
+		var walk := game()
+		walk.set_process(false)
+		var screen: StringName = main.get("_current_screen")
+		walk.call("duck_press")
+		tab.pressed.emit()
+		await frames(2)
+		check(game() == walk and bool(walk.get("confirming")), "a aba pergunta antes de sair (treino: %s)" % training)
+		check(main.get("_current_screen") == screen and not tab.button_pressed, "e continua na mesma tela")
+		check(not bool(walk.call("duck_held")) and (walk.get("_pads") as Dictionary).is_empty(), "nenhum botão fica preso")
+		check(("treino" in (walk.find_child("ConfirmTitle", true, false) as Label).text) == training, "o título certo")
+		await click(walk.find_child("ConfirmKeep", true, false) as Control)
+		var held := float(walk.get("_clock"))
+		walk.call("tick", 0.3)
+		check(is_equal_approx(float(walk.get("_clock")), held), "Continuar dá um instante antes de andar")
+		for n in 60:
+			walk.call("tick", DT)
+		check(training or float(walk.get("_clock")) > held, "e depois o passeio segue")
+		tab.pressed.emit()
+		await frames(2)
+		await click(walk.find_child("ConfirmEnd", true, false) as Control)
+		check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "confirmou: sai e nada fica aberto")
+		await frames(2)
 
 
 # --- 7. Tutorial (Até a Praça) -------------------------------------------------------------------------
@@ -502,6 +530,14 @@ func _finish_early() -> void:
 	check(finish != null and finish.visible and (skip == null or not skip.visible), "passeio normal: Terminar sempre visível, sem Pular")
 	check(finish != null and finish.size.y >= 44.0 and finish.size.x >= 44.0, "Terminar com alvo >= 44")
 	check(finish != null and Rect2(Vector2.ZERO, Vector2(360, 780)).encloses(finish.get_global_rect()), "Terminar dentro da tela")
+	# Longe dos polegares e sem cobrir nada do jogo: no canto de cima, fora da barra, do placar e do palco.
+	for other: String in ["_track", "_score", "_stage", "_pad_jump", "_pad_duck"]:
+		check(not finish.get_global_rect().intersects((walk.get(other) as Control).get_global_rect()), "Terminar não encosta em %s" % other)
+	var jump_zone: Rect2 = walk.call("pad_zone", "jump")
+	var duck_zone: Rect2 = walk.call("pad_zone", "duck")
+	check(not jump_zone.intersects(duck_zone) and is_equal_approx(jump_zone.size.x + duck_zone.size.x, 360.0), "cada botão responde em metade da tela")
+	check(jump_zone.encloses((walk.get("_pad_jump") as Control).get_global_rect()) and duck_zone.encloses((walk.get("_pad_duck") as Control).get_global_rect()), "a área de toque cobre o desenho")
+	check(jump_zone.position.y > (walk.call("tiro_rect") as Rect2).position.y, "e não sobe até o Tiro")
 	# No começo (antes do mínimo): a confirmação diz que não conta; Continuar volta ao passeio parado até então.
 	steps(walk, 3.0)
 	await click(finish)

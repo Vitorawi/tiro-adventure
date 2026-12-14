@@ -111,7 +111,7 @@ func tick(walk: Control, perfect: bool = true, dt: float = DT) -> void:
 func _bot(walk: Control) -> void:
 	var clock := float(walk.get("_clock"))
 	var duration := float(walk.get("_duration"))
-	var lead := float(db.get("leash").game.lead)
+	var lead := float(LeashRules.ideal(db.get("leash").game).jump)
 	var warn := float(db.get("leash").warn_seconds)
 	var hold_for := float(db.get("leash").hold_seconds)
 	var want_hold := false
@@ -129,8 +129,6 @@ func _bot(walk: Control) -> void:
 					tapped[i] = true
 				elif str(event.kind) in ["scare", "story"] and phase != "done" and clock >= t - warn + 0.05 and clock <= t + hold_for + 0.1:
 					want_hold = true
-		"dig":
-			want_tap = true
 		"standoff":
 			want_hold = true
 		"tutorial":
@@ -200,8 +198,7 @@ func _run() -> void:
 ## Os passos do tutorial, cada um parado no instante em que o jogo espera a ação.
 func tutorial_shots() -> void:
 	fresh()
-	state.get("park").leash_tutorial = 0
-	var walk := await open("to_park")
+	var walk := await open("park_loop")
 	if walk == null:
 		failures += 1
 		return
@@ -253,7 +250,7 @@ func game_shots() -> void:
 		failures += 1
 		return
 	var duration := float(walk.get("_duration"))
-	var lead := float(db.get("leash").game.lead)
+	var lead := float(LeashRules.ideal(db.get("leash").game).jump)
 	# Pulo na poça: no apogeu, em cima do obstáculo.
 	var obstacle := first_event(walk, "obstacle")
 	var t_obstacle := float((walk.get("_events") as Array)[obstacle].t) * duration
@@ -297,7 +294,7 @@ func game_shots() -> void:
 		await pause(0.1)
 		await shot("g2_bom_garoto")
 	# Cheiro: o Tiro para e fareja.
-	drive(walk, func() -> bool: return str(walk.get("state")) == "dig", 40.0)
+	drive(walk, func() -> bool: return float(walk.get("_sniff_until")) > float(walk.get("_time")), 40.0)
 	await pause(0.15)
 	await shot("e_cheiro_toque_rapido")
 	# Patinhas acendendo: joga o resto até 3 acesas e fotografa quando passa a segunda.

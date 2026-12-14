@@ -73,33 +73,36 @@ func _walks_before_nature() -> void:
 	check(state.progress.chapter_index() == 12 and state.progress.current_main_quest() == "park_leash", "o capítulo 12 abre pela coleira")
 	check(state.requirement_error(db.worlds.park.requirements) != "" and state.requirement_error(db.worlds.village.requirements) != "" and state.requirement_error(db.worlds.nature.requirements) != "", "Praça, Vila e Natureza fechadas no começo do capítulo 12")
 	state.progress.claimed_quests["park_leash"] = true
-	state.progress.claimed_quests["park_first_walk"] = true
-	state.progress.stats["leash_walk:to_park"] = 1
 	state._changed()
-	check(state.requirement_error(db.worlds.park.requirements) == "" and state.requirement_error(db.worlds.village.requirements) != "", "Praça abre no primeiro Passear junto; a Vila espera o capítulo 18")
+	check(state.requirement_error(db.worlds.park.requirements) != "", "a coleira sozinha não abre a Praça: falta a ida a pé")
+	state.finish_leash_training()
+	check(state.requirement_error(db.worlds.park.requirements) == "" and state.requirement_error(db.worlds.village.requirements) != "", "Praça abre com a coleira e a ida a pé; a Vila espera o capítulo 18")
 	check(state.requirement_error(db.worlds.nature.requirements) != "" and not state.progress.npc_visible("guide"), "Natureza e Guia aguardam a trilha")
 	check(state.progress.displayed_main_quest() == "nina_meet", "principal apresenta a Nina")
 	state.talk_to("nina")
 	check(state.progress.claimed_quests.has("nina_meet"), "conhece a Nina (entrega sozinha)")
-	check(state.progress.current_main_quest() == "park_pipoca", "a história segue para o capítulo 13")
+	check(state.progress.current_main_quest() == "park_first_walk", "a história segue para o primeiro passeio")
 	check(state.start_walk("park_loop") == "", "primeiro passeio não exige Natureza")
 	state.test_time += float(db.walks.walks.park_loop.seconds) + 1.0
 	check(state.return_due_walk(false), "Tiro volta do passeio")
 	state.claim_walk_baggage()
 	check(state.inventory.count("stick") >= 2, "passeio garante os gravetos sem madeira da Natureza")
-	check(state.progress.claimed_quests.has("nina_walk"), "missão do passeio entregue sozinha")
+	check(not state.progress.claimed_quests.has("nina_walk"), "a Nina pede o passeio JUNTO: deixar passear não entrega a missão")
+	state.progress.stats["leash_walk:park_loop"] = 1
+	state._changed()
+	check(state.progress.claimed_quests.has("nina_walk") and state.progress.current_main_quest() == "park_pipoca", "missão do passeio entregue sozinha; a história segue para a Pipoca")
 	state.progress.stats["leash_walk:forest_trail"] = 1
 	state._changed()
 	check(state.requirement_error(db.worlds.nature.requirements) == "", "a trilha abre a Natureza")
 
 
 func _data() -> void:
-	check(db.quests.size() == 180, "180 entradas no catálogo (Praça e mata): %d" % db.quests.size())
+	check(db.quests.size() == 181, "181 entradas no catálogo (Praça e mata): %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 103, "103 missões principais (Praça e mata): %d" % mains)
+	check(mains == 104, "104 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]

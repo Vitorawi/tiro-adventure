@@ -39,6 +39,7 @@ var _want_confetti := false
 var _animate := true
 const FADE_H := 20.0  # vão sob a última linha inteira, onde mora o esmaecido
 var _fixed_body := false
+var _side_bar: VScrollBar  # só no corpo fixo: acompanha a área que rola (`_process`)
 var _checking := false
 var _fade: TextureRect
 var _outer: ScrollContainer  # só existe se a parte fixa não couber (ver `_wrap_overflow`)
@@ -93,7 +94,10 @@ func _build(options: Dictionary) -> void:
 		box.add_child(_stage(options.icon as Texture2D, int(options.get("icon_px", 64)), bool(options.get("rays", true))))
 	if _fixed_body:
 		box.add_child(scroll)
-		FrameCard.attach_bar(scroll, "CardBar")
+		# A barra mora no corpo, não na coluna: ali ela viraria um item a mais (14 px perdidos e tracinhos soltos).
+		_side_bar = FrameCard.attach_bar(scroll, "CardBar", body)
+		_side_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_side_bar.hide()
 		scroll.hide()
 	_animate = bool(options.get("animate", true))
 	_want_confetti = bool(options.get("confetti", false))
@@ -275,6 +279,12 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_fade) or not is_instance_valid(scroll) or not _fade.is_inside_tree() or not scroll.is_inside_tree():
 		return
 	var bar := scroll.get_v_scroll_bar()
+	if is_instance_valid(_side_bar):
+		_side_bar.visible = _outer == null and scroll.visible and bar.max_value - bar.page > 1.0
+		if _side_bar.visible:
+			var lane := scroll.get_global_rect()
+			_side_bar.global_position = Vector2(body.get_global_rect().end.x + 1.0, lane.position.y)
+			_side_bar.size = Vector2(FrameCard.BAR_W - 2.0, lane.size.y)
 	var more := scroll.visible and bar.max_value - bar.page > 1.0 and bar.value < bar.max_value - bar.page - 1.0
 	_fade.visible = more
 	if more:
@@ -410,6 +420,21 @@ func add_ghost(text: String, on_pressed: Callable) -> Button:
 	var button := FrameCard.button(text, "yellow", button_width(text), "Ghost", on_pressed)
 	box.add_child(button)
 	return button
+
+
+## "Continuar" e o principal lado a lado (cartões cheios, como o fim de capítulo): economiza uma linha. Se o texto do principal
+## não couber na metade maior, fica só `short_text` (o destino já aparece no cartão do próximo passo, logo acima).
+func add_pair(ghost_text: String, on_ghost: Callable, text: String, short_text: String, on_pressed: Callable) -> void:
+	var gap := 8.0
+	var ghost_w := maxf(112.0, FrameCard.text_w(ghost_text, 18) + 32.0)
+	var primary_w := inner() - gap - ghost_w
+	var caption := text if FrameCard.text_w(text, 16) + 28.0 <= primary_w else short_text
+	var row := UiKit.hbox(int(gap))
+	row.name = "PairRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(FrameCard.button(ghost_text, "yellow", ghost_w, "Ghost", on_ghost))
+	row.add_child(FrameCard.button(caption, "green", primary_w, "Primary", on_pressed))
+	box.add_child(row)
 
 
 ## Os filhos de `container` entram um por um (pop_in, 80 ms entre eles); "+N" e "×N" contam de 0.

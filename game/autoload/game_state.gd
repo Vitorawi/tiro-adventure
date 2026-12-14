@@ -5340,10 +5340,9 @@ func dev_walk_return() -> void:
 	return_due_walk()
 	if walk_state.active() or walk_ready():
 		return
-	for quest: String in ["park_leash", "park_training", "park_first_walk", "nina_meet", "nina_walk"]:
+	for quest: String in ["park_leash", "park_training", "park_meet_nina", "park_first_walk", "nina_meet", "nina_walk"]:
 		progress.claimed_quests[quest] = true
 	progress.stats["leash_training"] = maxi(1, progress.stat("leash_training"))
-	progress.stats["leash_walk:to_park"] = maxi(1, progress.stat("leash_walk:to_park"))
 	dog.set_sleeping(false, now())
 	dog.apply({"energy": 100.0}, now())
 	if start_walk("park_loop") != "":
@@ -7630,6 +7629,9 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 		return {"error": error}
 	var rules: Dictionary = Database.leash
 	var block: Dictionary = walk_def(route).leash
+	# A primeira vez no caminho da Nina é calma (só obstáculos e petiscos): cheiro, susto e amigo ficam para os próximos.
+	if progress.stat("leash_walk:" + route) == 0 and block.has("first"):
+		block = block.merged(block.first as Dictionary, true)
 	var energy := int(rules.get("energy", 0))
 	dog.apply({"energy": -float(energy)}, now())
 	_count("leash_started")
@@ -7640,7 +7642,7 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	if buddy != "":
 		buddy_data = (rules.buddies[buddy] as Dictionary).duplicate(true)
 		buddy_data["id"] = buddy
-	var tutorial := leash_tutorial_pending(route)
+	var tutorial := false  # (o tutorial dentro do passeio acabou: a ida até a Praça é o treino)
 	var story := _leash_story(route)
 	# A primeira vez e os passeios obrigatórios da história são sempre de nível 1.
 	var level := 1 if tutorial or not story.is_empty() or progress.stat("leash_walk:" + route) == 0 else leash_level(route)
@@ -7713,16 +7715,20 @@ func dev_skip_leash_hints() -> void:
 		progress.seen["leash_hint:" + id] = true
 
 
-## O primeiro passeio (o do tutorial, até a Praça) ainda não foi feito? Só ele tem o Pular e o "Ir" que começa direto.
-## Se o passeio já foi contado (andando, Pular ou DEV), o tutorial fica feito para sempre.
-func leash_tutorial_pending(route: String) -> bool:
-	var tutorial: Dictionary = Database.leash.get("tutorial", {})
-	if route != str(tutorial.get("route", "")):
-		return false
-	var steps := (tutorial.get("steps", []) as Array).size()
-	if progress.stat("leash_walk:" + route) > 0 and park.leash_tutorial < steps:
-		park.leash_tutorial = steps
-	return park.leash_tutorial < steps
+## Saves das versões em que a ida à Praça era um passeio (`to_park`) ou em que a Nina/o primeiro passeio já tinham vindo:
+## a ida já aconteceu (`leash_training` conta e o passo "Até a Praça" fica recebido, sem prêmio), então a Praça segue aberta
+## e o capítulo 12 não reaparece. Rodada aberta de um caminho que não existe mais é desfeita (a energia volta). Idempotente.
+func _migrate_leash_training() -> void:
+	var claimed: Dictionary = progress.claimed_quests
+	if progress.stat("leash_walk:to_park") > 0 or claimed.has("park_first_walk") or claimed.has("nina_meet") or claimed.has("park_meet_nina") or claimed.has("park_loop_walk"):
+		if progress.stat("leash_training") < 1:
+			progress.stats["leash_training"] = 1
+		if not claimed.has("park_training"):
+			claimed["park_training"] = true
+	var open_route := str(park.leash_open.get("route", ""))
+	if not park.leash_open.is_empty() and not (Database.walks.get("walks", {}) as Dictionary).has(open_route):
+		dog.apply({"energy": float(park.leash_open.get("energy", 0))}, now())
+		park.leash_open = {}
 
 
 ## O treino na coleira (pular, agachar, pulo duplo) já foi feito alguma vez?
@@ -7923,8 +7929,6 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 		level_hint = true
 	_diary("walk", str(def.get("name", route)))
 	_album_event("walk_returned", {"route": route, "rare": false})
-	if tutorial:
-		park.leash_tutorial = maxi(park.leash_tutorial, (rules.get("tutorial", {}).get("steps", []) as Array).size())
 	var level_after := courage_level()
 	var result := {"route": route, "paws": paws, "best": best, "courage": courage() - courage_before, "courage_before": courage_before,
 			"items": items, "greeted": greeted, "buddy": str(plan.get("buddy", {}).get("id", "")), "first_route": first_route, "level_up": level_after if level_after > level_before else 0,
@@ -7941,34 +7945,6 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	return result
 
 
-## O primeiro passeio até a Praça (o do tutorial) pode ser pulado: o caminho conta como feito (a Praça abre e a história segue),
-## a energia volta e não há prêmio nenhum (nada de patinhas, coragem, moedas ou achados).
-func skip_leash_walk(id: String) -> Dictionary:
-	var open: Dictionary = park.leash_open
-	if open.is_empty() or str(open.get("id", "")) != id:
-		return {"error": "Esse passeio não está aberto"}
-	var plan: Dictionary = open.plan
-	if not bool(plan.get("tutorial", false)):
-		return {"error": "Só o primeiro passeio pode ser pulado"}
-	var route := str(open.route)
-	var def := walk_def(route)
-	dog.apply({"energy": float(open.get("energy", 0))}, now())
-	_count("leash_walk")
-	_count("leash_walk:" + route)
-	_count("leash_skipped")
-	_count("walk")
-	_count("walk:" + route)
-	_note_route(route)
-	park.leash_tutorial = maxi(park.leash_tutorial, (Database.leash.get("tutorial", {}).get("steps", []) as Array).size())
-	var result := {"route": route, "paws": 0, "best": int(park.leash_best.get(route, 0)), "courage": 0, "courage_before": courage(),
-			"items": {}, "greeted": [], "buddy": "", "first_route": false, "level_up": 0, "end_world": str(def.get("leash", {}).get("end_world", "")),
-			"story": "", "coins": 0, "needs": {}, "early": false, "progress": 0.0, "skipped": true}
-	park.leash_open = {}
-	Events.leash_walk_finished.emit(result)
-	_changed()
-	return result
-
-
 ## Desiste da rodada aberta: devolve a energia e não conta nada.
 func cancel_leash_walk(id: String) -> String:
 	var open: Dictionary = park.leash_open
@@ -7978,16 +7954,6 @@ func cancel_leash_walk(id: String) -> String:
 	park.leash_open = {}
 	_changed()
 	return ""
-
-
-## Tutorial do primeiro passeio: `step` = quantos passos de `leash.json → tutorial.steps` já foram explicados.
-## Só avança (nunca volta); o fim da rodada marca todos.
-func advance_leash_tutorial(step: int) -> void:
-	var total := (Database.leash.get("tutorial", {}).get("steps", []) as Array).size()
-	var next := clampi(step, 0, total)
-	if next > park.leash_tutorial:
-		park.leash_tutorial = next
-		_changed()
 
 
 ## DEV: começa e termina uma rodada com um relatório montado do plano (perfeito ou sem apertar nada; a história sempre se segura).
@@ -9835,6 +9801,7 @@ func from_dict(data: Dictionary) -> void:
 	economy = EconomyState.new()
 	economy.from_dict(data.get("economy", {}))
 	_seed_mastery()
+	_migrate_leash_training()
 	_recover_projects()
 	_sync_friend_level()
 	# Fechamento abrupto: sem início de ausência salvo, o último instante ativo gravado é o início estimado.

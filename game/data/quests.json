@@ -2061,7 +2061,7 @@
   "nina_meet": {
     "npc": "nina",
     "name": "Uma amiga na praça",
-    "dialogue": "Oi! Eu sou a Nina, e essa é a Pipoca. Bem-vindos à praça!",
+    "dialogue": "Oi! Eu sou a Nina. Venha falar comigo: eu explico o passeio.",
     "goals": [
       {
         "type": "stat",
@@ -2078,7 +2078,7 @@
     "order": 10,
     "requirements": {
       "quests": [
-        "park_first_walk"
+        "park_training"
       ]
     },
     "auto_claim": true
@@ -2086,13 +2086,13 @@
   "nina_walk": {
     "npc": "nina",
     "name": "Primeiro passeio",
-    "dialogue": "Bora dar uma volta na praça? Toque no portão do passeio!",
+    "dialogue": "Agora é com vocês! Pule, agache e pegue os petiscos do caminho.",
     "goals": [
       {
         "type": "stat",
-        "key": "walk",
+        "key": "leash_walk:park_loop",
         "target": 1,
-        "label": "Passear com o Tiro"
+        "label": "Passear junto: Volta na praça"
       }
     ],
     "rewards": {
@@ -2101,6 +2101,11 @@
     "kind": "line",
     "line": "nina",
     "order": 20,
+    "requirements": {
+      "quests": [
+        "nina_meet"
+      ]
+    },
     "auto_claim": true
   },
   "nina_routes": {
@@ -2260,7 +2265,7 @@
     "requirements": {
       "quests": [
         "park_meet_nina",
-        "park_loop_walk"
+        "park_first_walk"
       ]
     },
     "kind": "line",
@@ -3768,14 +3773,14 @@
   },
   "park_training": {
     "npc": "lais",
-    "name": "Treino na coleira",
-    "dialogue": "Antes de sair, vamos treinar: pular, agachar e pular duas vezes. É rapidinho!",
+    "name": "Até a Praça",
+    "dialogue": "Vamos a pé até a Praça? No caminho eu te ensino: pular, agachar e pulo duplo!",
     "goals": [
       {
         "type": "stat",
         "key": "leash_training",
         "target": 1,
-        "label": "Fazer o treino na coleira"
+        "label": "Ir com o Tiro até a Praça"
       }
     ],
     "rewards": {
@@ -3789,33 +3794,10 @@
     },
     "auto_claim": true
   },
-  "park_first_walk": {
-    "npc": "lais",
-    "name": "Até a Praça",
-    "dialogue": "Agora sim! Vamos juntos até a Praça. Se ele se assustar, segure a guia.",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "leash_walk:to_park",
-        "target": 1,
-        "label": "Passear junto até a Praça"
-      }
-    ],
-    "rewards": {
-      "coins": 15
-    },
-    "kind": "main",
-    "chapter": 12,
-    "order": 20,
-    "go": {
-      "leash": "to_park"
-    },
-    "auto_claim": true
-  },
   "park_meet_nina": {
     "npc": "nina",
     "name": "Uma amiga na Praça",
-    "dialogue": "Oi! Eu sou a Nina. Que filhote lindo! Vem conhecer a Praça.",
+    "dialogue": "Oi! Eu sou a Nina. Venha falar comigo: eu explico o passeio.",
     "goals": [
       {
         "type": "quest",
@@ -3826,35 +3808,32 @@
     "rewards": {},
     "kind": "main",
     "chapter": 12,
-    "order": 30,
+    "order": 20,
     "shared_with": "nina_meet",
     "go": {
       "world": "park",
       "place": "npc:nina"
     }
   },
-  "park_loop_walk": {
-    "npc": "lais",
-    "name": "Volta na Praça",
-    "dialogue": "Agora um passeio de verdade! Pode ter cheirinhos e sustos: segure a guia e o Tiro fica calmo.",
+  "park_first_walk": {
+    "npc": "nina",
+    "name": "Primeiro passeio",
+    "dialogue": "Agora é com vocês! Pule, agache e pegue os petiscos do caminho.",
     "goals": [
       {
-        "type": "stat",
-        "key": "leash_walk:park_loop",
-        "target": 1,
-        "label": "Passear junto na Volta na praça"
+        "type": "quest",
+        "key": "nina_walk",
+        "label": "Concluir Primeiro passeio"
       }
     ],
-    "rewards": {
-      "coins": 15
-    },
+    "rewards": {},
     "kind": "main",
-    "chapter": 13,
-    "order": 5,
+    "chapter": 12,
+    "order": 30,
+    "shared_with": "nina_walk",
     "go": {
       "leash": "park_loop"
-    },
-    "auto_claim": true
+    }
   },
   "park_pipoca": {
     "npc": "nina",

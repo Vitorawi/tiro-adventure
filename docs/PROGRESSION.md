@@ -1045,7 +1045,7 @@ Categoria `keepsake` (`storage: none`, sem `sell_price`, não some da Mochila an
 
 `growth.json` final dos itens-chave: Dentinhos `deliver chew_ring`; Aventureiro `deliver stick_chew`; Mocinho `deliver soft_brush`; Azul e Dourado `deliver courage_medal` + `feed any ×3` (provisório até a 12, favorita) + `collection topknot_bow`. O id do requisito `key` foi preservado nas três primeiras fases (recibos antigos continuam valendo); a fase adulta perdeu `festival` (a obra continua existindo, só não exige mais). A entrega usa o `deliver_growth` da 02 (definitivo, grava em `growth.delivered`).
 
-Interface: "Dar" no cartão do requisito e no detalhe do item da Mochila (`GiveGrowth_<id>`), com `Haptics.tap` e o ícone voando até o Tiro do painel (`GrowthUi._fly_to_tiro`, nó `FlyingKeepsake`, ignorado com Menos animação); o item some da Mochila ao entregar. Mochila: filtro "Para o Tiro" (`keepsake`) e botão "Ir" (`KeepsakeGo`) no detalhe, que abre o painel de crescimento; o Manual também lista a categoria. Teste `keys_test`; capturas `tests/keys_shots.gd`.
+Interface: "Dar" no cartão do requisito e no detalhe do item da Mochila (`GiveGrowth_<id>`), com `Haptics.tap` e o ícone voando até o Tiro do painel (`GrowthUi._fly_to_tiro`, nó `FlyingKeepsake`, ignorado com Menos animação); o item some da Mochila ao entregar. Mochila: filtro "Para o Tiro" (`keepsake`) e botão "Ir" (`KeepsakeGo`) no detalhe, que abre o painel de crescimento (só quando não há "Dar"); o Manual também lista a categoria. Teste `keys_test`; capturas `tests/keys_shots.gd`.
 
 
 ## Tiro no centro — etapa 11: a história conduzida pelo crescimento (19/10/2026)
