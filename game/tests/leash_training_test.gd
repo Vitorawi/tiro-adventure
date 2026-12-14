@@ -321,6 +321,36 @@ func _autoplay(walk: Control, until_stage: int, extra: Array = []) -> void:
 		step(walk)
 
 
+func _click(target: Control) -> void:
+	check(target != null and target.is_visible_in_tree(), "alvo do toque na tela")
+	if target == null:
+		return
+	var point := root.get_final_transform() * (target.get_global_transform_with_canvas() * (target.size * 0.5))
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = point
+		event.global_position = point
+		root.push_input(event)
+	await frames(2)
+
+
+## O X do canto de cima existe no treino: pergunta antes, e Continuar volta ao mesmo ponto.
+func _leave_button(walk: Control) -> void:
+	var finish := walk.get("_finish") as Control
+	check(finish.visible and finish.size.x >= 44.0 and finish.size.y >= 44.0, "no treino tem o X para sair")
+	var track := walk.get("_track") as Control
+	check(not track.get_global_rect().intersects(finish.get_global_rect()), "as lições não ficam embaixo do X")
+	check(not (walk.get("_tut_panel") as Control).get_global_rect().intersects(finish.get_global_rect()), "o cartão da Laís não cobre o X")
+	await _click(finish)
+	check(bool(walk.get("confirming")) and str(walk.get("state")) == "tutorial", "o X pergunta antes de sair")
+	await _click(walk.find_child("ConfirmKeep", true, false) as Control)
+	check(game() == walk and not bool(walk.get("confirming")) and str(walk.get("_tut_wait")) == "jump", "Continuar volta ao mesmo ponto do treino")
+	for n in 30:
+		step(walk)
+
+
 func _training_flow() -> void:
 	_fresh()
 	var energy_before := float(state.get("dog").needs.energy)
@@ -343,7 +373,7 @@ func _training_flow() -> void:
 		step(walk)
 	check(float(walk.get("_clock")) == frozen_clock, "o relógio espera o toque")
 	check((walk.get("_hand") as Control).visible and (walk.get("_tut_panel") as Control).visible, "mão e texto na tela")
-	check(not (walk.get("_finish") as Control).visible, "no treino não tem Terminar")
+	await _leave_button(walk)
 	walk.call("jump_press")
 	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou em Pular: volta a andar e o Tiro pula")
 	# Errar não castiga: o obstáculo volta ("Quase!") e o treino segue.
@@ -398,6 +428,7 @@ func _training_flow() -> void:
 	_autoplay(walk, 4)
 	check(str(walk.get("state")) == "training_done", "treino completo (%s)" % str(walk.get("state")))
 	check((walk.get("_tut_button") as Control).visible, "cartão final com o botão verde")
+	check(not (walk.get("_finish") as Control).visible, "no cartão final o X some: só o botão verde")
 	for i in 120:
 		walk.call("tick", 1.0 / 60.0)
 	check(float((walk.get("_m") as Dictionary).h) == 0.0, "na chegada o Tiro pousa do último pulo")
@@ -425,6 +456,27 @@ func _training_flow() -> void:
 		again.call("cancel")
 		await frames(2)
 		check(game() == null and int(state.get("progress").call("stat", "leash_training")) == 1, "sair do treino repetido não conta de novo")
+	# Sair no meio pelo X: toque de verdade, com o jogo congelado na primeira lição.
+	_fresh()
+	leash.call("start_training")
+	await frames(2)
+	var leaving := game()
+	check(leaving != null, "o treino abre para sair no meio")
+	if leaving != null:
+		leaving.set("manual", true)
+		leaving.set_process(false)
+		check(_wait_state(leaving, "tutorial", "jump"), "congelado na lição 1")
+		await _click(leaving.get("_finish") as Control)
+		await _click(leaving.find_child("ConfirmEnd", true, false) as Control)
+		await frames(3)
+		check(game() == null, "X e Parar: saiu do treino")
+		check(not bool(state.call("leash_training_done")), "sair no meio não conta como treino feito")
+		leash.call("start_training")
+		await frames(2)
+		check(game() != null and int((game().get("_train") as Dictionary).stage) == 0, "voltou: recomeça do início")
+		if game() != null:
+			game().call("cancel")
+			await frames(2)
 	# O "Ir" do passo da história abre o treino.
 	_fresh()
 	state.get("progress").claimed_quests["park_first_walk"] = false

@@ -437,10 +437,8 @@ func _layout() -> void:
 	var k := _k()
 	var top := Hud.ROW1_TOP
 	_track.position = Vector2(12.0 * k, top + 4.0)
-	var track_end := 14.0 * k
 	_finish.position = Vector2(size.x - 4.0 * k - _finish.size.x, top - 2.0)
-	if not _training:
-		track_end = size.x - _finish.position.x + 8.0
+	var track_end := size.x - _finish.position.x + 8.0
 	_track.size = Vector2(size.x - _track.position.x - track_end, 32.0)
 	_score.position = Vector2(12.0 * k, top + 42.0)
 	_score.size = Vector2(size.x - 24.0 * k, 54.0)
@@ -1149,9 +1147,10 @@ func _tick_ending(delta: float) -> void:
 		complete()
 
 
-## "Terminar": pede a confirmação (diz o que se perde) e, só se ele confirmar, encerra o passeio valendo o trecho andado.
+## O X: pede a confirmação (diz o que se perde) e, só se ele confirmar, encerra o passeio valendo o trecho andado.
+## No treino também sai ("Parar o treino?"): nada conta e ele recomeça do início na próxima vez.
 func finish_early() -> void:
-	if finished or state == "ending" or _training or confirming:
+	if finished or state in ["ending", "training_done"] or confirming:
 		return
 	_open_confirm()
 
@@ -1437,6 +1436,7 @@ func _train_done() -> void:
 	_tut_panel.show()
 	_tut_button.text = str(cfg.get("go" if _arrival else "back", "Ir"))
 	_tut_button.show()
+	_finish.hide()  # acabou: a única saída é o botão do cartão
 	_hand.hide()
 	_set_hint("")
 	_layout()
@@ -1881,8 +1881,7 @@ func _refresh_hud() -> void:
 	elif state == "walk" and _jump_ahead():
 		message = str(_texts.get("hint_jump", ""))
 	_set_hint(message)
-	var open_end := state not in ["ending", "done"] and not finished
-	_finish.visible = open_end and not _training
+	_finish.visible = state not in ["ending", "done", "training_done"] and not finished
 
 
 ## Falta pouco para um obstáculo ou petisco chegar (dica "Toque para pular!", só nos dois primeiros do passeio).
@@ -2612,7 +2611,7 @@ func _draw_fx() -> void:
 				_fx.draw_circle(at, r, Color(0.72, 0.6, 0.45, alpha * 0.8))
 
 
-## Treino: as quatro lições em pílulas ("1/3 Pular"...), a atual dourada e enchendo com os acertos.
+## Treino: as quatro lições em pílulas (na ordem), a atual dourada e enchendo com os acertos.
 func _draw_train_track() -> void:
 	var stages: Array = _train_cfg().get("stages", [])
 	var w := _track.size.x
@@ -2638,8 +2637,6 @@ func _draw_train_track() -> void:
 			_track.draw_rect(Rect2(box.position, Vector2(box.size.x * fraction, box.size.y)), Palette.HONEY)
 		var st: Dictionary = stages[n]
 		var label := str(st.get("name", ""))
-		if n < 3:
-			label = "%d/3 %s" % [n + 1, label]
 		var ink := Color.WHITE if done else Palette.WOOD_INK
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		_track.draw_string(font, Vector2(box.position.x + (box.size.x - width) * 0.5, box.position.y + box.size.y * 0.5 + 4.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)

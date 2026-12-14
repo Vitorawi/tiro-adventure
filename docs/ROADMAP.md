@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Treino do passeio com saída (14/12/2026, publicado a pedido do Vitor).** O Vitor entrou no treino e não achou como sair: o X do canto estava escondido ali. Agora aparece também no treino, pergunta "Parar o treino?" e sair não conta como feito (recomeça do início). As pílulas das lições perderam o "1/3" para caber ao lado do X. Teste `leash_training_test` com toque de verdade no X.
+
 **Passear junto v3: corrida sem paradas (14/12/2026, local, sem commit).** Pedido do Vitor: tirar o cheirar que parava o jogo e deixar dinâmico como os jogos de plataforma mais difíceis. Nada mais para a corrida, o achado se pega agachado, há obstáculos em sequência (poça comprida, bola, passarinho), reta final e dificuldade que cresce de verdade. Robô bom faz 3 patinhas em 83% (nível 1), 83% (5) e 38% (10); médio em 49%, 38% e 4%. Ver `docs/plans/praca_e_mata/RUNNER_V3.md`. Pendente: jogar no celular, arte final dos obstáculos desenhados em código, robô da campanha não rodado.
 
 **Passeio mais jogável: X no canto, botões maiores e aba que pergunta (13/12/2026, local, sem commit).** Pedido do Vitor: o "Terminar" ficava em cima dos botões; só melhorar, sem refazer a interface. O "Terminar" virou um X no canto de cima, os botões cresceram e respondem em meia tela cada, a dica saiu de cima do Tiro e tocar numa aba pergunta antes de sair. Detalhes no fim do `CLAUDE.md`. Testes: `leash_ui/game/training/leash`, `praca_nina`, `praca_fase2`, `praca_friends`, `park`, `ui_style`, `hud` PASS. Falta: celular físico e publicar quando o Vitor pedir.

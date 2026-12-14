@@ -156,6 +156,11 @@ func _run() -> void:
 	for k in 12:
 		await step(walk)
 	await shot("a_pular_congelado")
+	(walk.get("_finish") as Button).pressed.emit()
+	await pause(0.3)
+	await shot("a2_parar_o_treino")
+	walk.call("_keep_walking")
+	await pause(0.1)
 	walk.call("jump_press")
 	for n in 12:
 		await step(walk)
