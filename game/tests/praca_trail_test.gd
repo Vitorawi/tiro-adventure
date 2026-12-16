@@ -123,10 +123,9 @@ func _auto_grant() -> void:
 	check(str(state.call("requirement_error", {"items": {"wood": 1}})) == "" and state.get("inventory").call("count", "wood") == 1, "item que existe vale e não é consumido")
 	state.get("inventory").call("remove", "wood", 1)
 	# Passeio da trilha (precisa do Guia): a volta concede.
-	check(str(state.call("walk_lock_error", "forest_trail")) != "", "a trilha pede a conversa com o Guia")
-	_progress().claimed_quests["trail_guide"] = true
-	_progress().claimed_quests["guide_meet"] = true
-	check(str(state.call("walk_lock_error", "forest_trail")) == "", "com o Guia e a coragem, a trilha abre: " + str(state.call("walk_lock_error", "forest_trail")))
+	check(str(state.call("walk_lock_error", "forest_trail")) != "", "a trilha pede o petisco do Fred")
+	_progress().claimed_quests["trail_fred_treat"] = true
+	check(str(state.call("walk_lock_error", "forest_trail")) == "", "com o petisco e a coragem, a trilha abre: " + str(state.call("walk_lock_error", "forest_trail")))
 	opened_notices.clear()
 	_round("forest_trail")
 	check(_stat("leash_walk:forest_trail") == 1, "passeio da trilha contado")
@@ -176,14 +175,9 @@ func _chapter() -> void:
 	check(_progress().claimed_quests.has("trail_fred"), "trail_fred entregue sozinho")
 	check(_progress().call("current_main_quest") == "trail_fred_treat", "passo 1b: o petisco do Fred")
 	check(str(state.call("give_friend", "fred")) == "" and _progress().claimed_quests.has("trail_fred_treat"), "petisco dado e passo entregue sozinho")
-	# Guia: conversa na Praça; trail_guide acompanha guide_meet (shared_with).
-	check(_progress().call("current_main_quest") == "trail_guide", "passo 2: o Guia: " + str(_progress().call("current_main_quest")))
-	check(str(db.call("npc_world", "guide")) == "park", "o Guia está na Praça (primeiro mundo aberto)")
-	check("guide" in (db.get("worlds").park.npcs as Array) and "guide" in (db.get("worlds").nature.npcs as Array), "o Guia mora na Praça e na Natureza")
-	check(_progress().call("npc_visible", "guide"), "o Guia aparece depois de conhecer o Fred")
-	state.call("talk_to", "guide")
-	check(_stat("talk:guide") == 1, "conversou com o Guia")
-	check(_progress().claimed_quests.has("guide_meet"), "guide_meet entregue sozinho")
+	# O Guia só mora no Bosque: não aparece na Praça.
+	check(not ("guide" in (db.get("worlds").park.npcs as Array)) and "guide" in (db.get("worlds").nature.npcs as Array), "o Guia mora só na Natureza")
+	check(not _progress().call("npc_visible", "guide"), "o Guia só aparece depois do passeio da trilha")
 	check(_progress().call("current_main_quest") == "trail_walk", "passo 3: a trilha: " + str(_progress().call("current_main_quest")))
 	# Passeio da trilha: termina na mata e abre o Bosque.
 	var result := _round("forest_trail")
@@ -194,6 +188,9 @@ func _chapter() -> void:
 	check(_progress().claimed_quests.has("trail_walk"), "trail_walk entregue sozinho")
 	# Madeira (Primeiro caminho, fresh).
 	check(_progress().call("current_main_quest") == "park_forest_tour", "passo 3b: conhecer o Bosque: " + str(_progress().call("current_main_quest")))
+	check(str(db.call("npc_world", "guide")) == "nature" and _progress().call("npc_visible", "guide"), "o Guia aparece no Bosque")
+	state.call("talk_to", "guide")
+	check(_stat("talk:guide") == 1 and _progress().claimed_quests.has("guide_meet"), "conversou com o Guia")
 	state.call("finish_forest_tour")
 	check(_progress().call("current_main_quest") == "trail_wood", "passo 4: madeira: " + str(_progress().call("current_main_quest")))
 	check(str(state.call("start_next_gathering", "trees", "lane", "wood")) == "", "busca de madeira")
@@ -264,7 +261,7 @@ func _trail_place() -> void:
 	# Antes do degrau 2 (coragem 6): bloqueado com o motivo.
 	_progress().stats["courage"] = 6
 	_progress().stats["courage_level:2"] = 0
-	_progress().claimed_quests.erase("trail_guide")
+	_progress().claimed_quests.erase("trail_fred_treat")
 	check(str(state.call("walk_lock_error", "forest_trail")) == "Coragem: Corajosinho", "bloqueio: " + str(state.call("walk_lock_error", "forest_trail")))
 	var walks_ui: GDScript = load("res://scripts/ui/walks_ui.gd")
 	var locked: Control = walks_ui.call("trail_panel")
@@ -280,7 +277,7 @@ func _trail_place() -> void:
 	# Liberado: coragem 2 e o Guia conhecido.
 	_progress().stats["courage"] = 16
 	_progress().stats["courage_level:2"] = 1
-	_progress().claimed_quests["trail_guide"] = true
+	_progress().claimed_quests["trail_fred_treat"] = true
 	_rest()
 	var open: Control = walks_ui.call("trail_panel")
 	root.add_child(open)

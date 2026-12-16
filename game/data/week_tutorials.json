@@ -1015,129 +1015,6 @@
       "late": true
     },
     {
-      "id": "leash_first_walk",
-      "day": 12,
-      "title": "O primeiro passeio",
-      "format": "hand",
-      "npc": "nina",
-      "text": "O painel de passeios mostra os dois jeitos de passear. Toque em Ir.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: o painel de passeios."
-        },
-        {
-          "target": "StepCardGo",
-          "say": "Toque em Ir para começar."
-        }
-      ],
-      "done": "walk:park_loop",
-      "min_value": 1,
-      "quest": "nina_walk",
-      "late": true
-    },
-    {
-      "id": "courage_go",
-      "day": 12,
-      "title": "A coragem do Tiro",
-      "format": "hand",
-      "npc": "nina",
-      "text": "No painel de passeios fica a régua de coragem do Tiro.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: o painel de passeios tem a régua de coragem."
-        },
-        {
-          "target": "StepCardGo",
-          "say": "Toque em Ir para abrir o painel de passeios."
-        }
-      ],
-      "done": "courage_tour",
-      "quest": "park_courage",
-      "late": true
-    },
-    {
-      "id": "courage_strip",
-      "day": 12,
-      "title": "A régua de coragem",
-      "format": "hand",
-      "npc": "nina",
-      "sequence": true,
-      "finish": "courage_tour",
-      "text": "Cada passeio dá coragem ao Tiro. Cada degrau da régua abre um passeio novo, e no Aventureiro ele pode crescer.",
-      "steps": [
-        {
-          "target": "CourageStrip",
-          "say": "Esta é a coragem do Tiro. Quanto mais ele passeia, mais corajoso fica.",
-          "advance": "tap"
-        },
-        {
-          "target": "CourageStrip",
-          "say": "Cada degrau abre um passeio: Curioso, a Rua das flores; Corajosinho, a trilha; Valente, o pôr do sol; Destemido, o Mirante.",
-          "advance": "tap"
-        },
-        {
-          "target": "CourageStrip",
-          "say": "No degrau Aventureiro o Tiro está pronto para crescer. Passeie bastante!",
-          "advance": "tap"
-        }
-      ],
-      "done": "courage_tour",
-      "quest": "park_courage",
-      "late": true,
-      "resume": {
-        "world": "park",
-        "place": "walk"
-      }
-    },
-    {
-      "id": "photo_first_walk",
-      "day": 12,
-      "title": "A foto do passeio",
-      "format": "hand",
-      "npc": "lais",
-      "text": "A foto do primeiro passeio chegou fechadinha no Álbum. Toque nela para abrir.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: a foto do passeio está no Álbum."
-        },
-        {
-          "target": "AlbumButton",
-          "say": "Toque no Álbum: a foto do primeiro passeio chegou!"
-        },
-        {
-          "target": "AlbumCard_h_first_walk",
-          "say": "Esta é a foto do passeio, fechadinha. Toque para abrir!"
-        }
-      ],
-      "done": "photo_open:h_first_walk",
-      "quest": "park_photo",
-      "late": true
-    },
-    {
-      "id": "growth_go",
-      "day": 13,
-      "title": "Rumo ao Aventureiro",
-      "format": "hand",
-      "npc": "lais",
-      "text": "O painel Para crescer mostra o que falta para o Tiro virar Aventureiro.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: vamos ver o que falta para o Tiro crescer."
-        },
-        {
-          "target": "StepCardGo",
-          "say": "Toque em Ir para abrir o Para crescer."
-        }
-      ],
-      "done": "growth_tour",
-      "quest": "park_goal",
-      "late": true
-    },
-    {
       "id": "growth_tour",
       "day": 13,
       "title": "Para crescer",
@@ -1159,7 +1036,7 @@
         },
         {
           "target": "GrowthSteps",
-          "say": "Estes são os passos do Aventureiro, por grupo: comida, cuidados, truques, brincar. Quando todos estiverem prontos, ele cresce!",
+          "say": "Estes são os passos do Aventureiro, por grupo: comida, cuidados, truques, brincar e coragem dos passeios. Quando todos estiverem prontos, ele cresce!",
           "advance": "tap"
         }
       ],
@@ -1245,31 +1122,6 @@
       "late": true
     },
     {
-      "id": "fala",
-      "day": 13,
-      "title": "Fala, Tiro!",
-      "format": "hand",
-      "npc": "nina",
-      "text": "Vou ensinar o Fala. Toque em mim e escolha Treino.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e em Ir: vou ensinar o Fala."
-        },
-        {
-          "target": "@npc_nina",
-          "say": "Vou ensinar o Fala. Toque em mim!"
-        },
-        {
-          "target": "ServiceGo_training",
-          "say": "Toque em Treino."
-        }
-      ],
-      "done": "trick_learned:talk",
-      "quest": "nina_trick",
-      "late": true
-    },
-    {
       "id": "walk_menu",
       "day": 13,
       "title": "Dois jeitos de passear",
@@ -1294,98 +1146,6 @@
         "place": "walk"
       },
       "quest": "nina_routes",
-      "late": true
-    },
-    {
-      "id": "trail",
-      "day": 14,
-      "title": "A trilha",
-      "format": "hand",
-      "text": "A trilha começa atrás do mirante. Toque na pílula e em Ir: o passeio pela trilha é junto.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: vamos passear juntos pela trilha."
-        },
-        {
-          "target": "StepCardGo",
-          "say": "Toque em Ir: a trilha tem galhos que estalam!"
-        }
-      ],
-      "done": "leash_walk:forest_trail",
-      "min_value": 1,
-      "quest": "trail_walk",
-      "late": true
-    },
-    {
-      "id": "trail_fred",
-      "day": 14,
-      "title": "O Fred",
-      "format": "hand",
-      "npc": "nina",
-      "text": "O Fred é um beagle que conhece todos os cheiros. Toque nele.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e em Ir: o Fred está na Praça."
-        },
-        {
-          "target": "@npc_dog_fred",
-          "say": "Aquele é o Fred, o beagle. Toque nele!"
-        }
-      ],
-      "done": "friend_met:fred",
-      "quest": "trail_fred",
-      "late": true
-    },
-    {
-      "id": "trail_guide",
-      "day": 14,
-      "title": "O Guia",
-      "format": "hand",
-      "npc": "nina",
-      "text": "O Guia da trilha fica perto do mirante.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e em Ir: o Guia espera perto do mirante."
-        },
-        {
-          "target": "@npc_guide",
-          "say": "O Guia da trilha! Toque nele."
-        }
-      ],
-      "done": "talk:guide",
-      "quest": "guide_meet",
-      "late": true
-    },
-    {
-      "id": "fred_treat",
-      "day": 14,
-      "title": "Um petisco para o Fred",
-      "format": "hand",
-      "npc": "nina",
-      "text": "Toque no Fred e dê um petisco: ele ganha um coração.",
-      "steps": [
-        {
-          "target": "NextStep",
-          "say": "Toque aqui e em Ir: o Fred espera um petisco."
-        },
-        {
-          "target": "@npc_dog_fred",
-          "say": "O Fred gosta de chips de batata-doce. Toque nele!"
-        },
-        {
-          "target": "GiveTreat",
-          "say": "Toque em Dar petisco: o Fred ganha o primeiro coração!"
-        }
-      ],
-      "done": "friend_gift:fred",
-      "resume": {
-        "world": "park",
-        "place": "friend:fred"
-      },
-      "quest": "trail_fred_treat",
       "late": true
     },
     {
@@ -1419,7 +1179,8 @@
         "world": "nature"
       },
       "quest": "park_forest_tour",
-      "late": true
+      "late": true,
+      "after": "talk:guide"
     },
     {
       "id": "wood_gather",

@@ -451,10 +451,6 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 		action("praça")
 		state.finish_park_tour()
 		return true
-	if key == "courage_tour":
-		action("praça")
-		state.finish_courage_tour()
-		return true
 	if key == "growth_tour":
 		action("crescimento")
 		state.finish_growth_tour()

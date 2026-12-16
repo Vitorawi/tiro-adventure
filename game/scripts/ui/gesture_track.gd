@@ -8,7 +8,10 @@ extends Control
 signal card_resolved(index: int, result: int, trick: String)
 signal finished(results: Array)
 ## Traço que não valeu como tentativa: "tap" (toque), "far" (o cartão ainda não chegou) ou "unknown" (não reconheci).
+## "wrong" = desenhou outro gesto com o cartão guiado parado; "far" e "unknown" como acima.
 signal stroke_ignored(reason: String)
+## O 1º cartão chegou ao anel e o trilho parou esperando o gesto (só com `hold_first`).
+signal hold_started
 
 const DIR := "res://assets/sprites/ui/trick/"
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -27,6 +30,12 @@ var strip_height := 92.0
 ## valendo em qualquer lugar do controle. `box_gesture` = símbolo pequeno ao lado do título do quadro.
 var show_box := false
 var box_gesture := ""
+## Primeira vez: o 1º cartão para no anel até o jogador acertar o gesto, e uma mãozinha desenha o gesto no quadro.
+## Só funciona junto com `show_box`. Com `Motion.reduced` a mão fica parada no meio do traço, que aparece inteiro.
+var hold_first := false
+var held := false
+var _hold_done := false
+var _hand_t := 0.0
 var running := false
 var time := 0.0
 var combo := 0
@@ -64,6 +73,9 @@ func begin(ids: Array, options: Dictionary = {}) -> void:
 	_trail = PackedVector2Array()
 	_touch = -2
 	_pending_until = -1.0
+	held = false
+	_hold_done = false
+	_hand_t = 0.0
 	combo = 0
 	best_combo = 0
 	var speed := float(options.get("speed", 100.0))
@@ -152,6 +164,14 @@ func tick(delta: float) -> void:
 	if not running:
 		return
 	time += delta
+	if hold_first and not _hold_done and not _cards.is_empty() and int(_cards[0].result) < 0 \
+			and time >= float(_cards[0].arrive):
+		time = float(_cards[0].arrive)
+		if not held:
+			held = true
+			_hand_t = 0.0
+			hold_started.emit()
+		_hand_t += delta
 	if _pending_until >= 0.0 and time > _pending_until:
 		_pending_until = -1.0
 		var i := current_index()
@@ -257,7 +277,10 @@ func _judge() -> void:
 		elif GestureRules.is_short_up(last.points):
 			_pending_until = float(last.t1) + GestureRules.DOUBLE_GAP  # o segundo deslize ainda pode vir
 		elif GestureRules.classify(last.points) != "":
-			_resolve(i, 0, "Outro gesto!")
+			if held:
+				stroke_ignored.emit("wrong")
+			else:
+				_resolve(i, 0, "Outro gesto!")
 		else:
 			stroke_ignored.emit("unknown")
 		return
@@ -266,6 +289,8 @@ func _judge() -> void:
 		stroke_ignored.emit("unknown")
 	elif seen == gesture:
 		_resolve(i, 2 if perfect else 1)
+	elif held:
+		stroke_ignored.emit("wrong")
 	else:
 		_resolve(i, 0, "Outro gesto!")
 
@@ -274,6 +299,9 @@ func _resolve(index: int, result: int, note: String = "") -> void:
 	var card := _cards[index]
 	card.result = result
 	card.done_at = time
+	if index == 0:
+		held = false
+		_hold_done = true
 	_pending_until = -1.0
 	_strokes.clear()
 	if result == 2:
@@ -337,6 +365,8 @@ func _draw() -> void:
 		_draw_card(i, i == active)
 	if show_box:
 		_draw_box(active >= 0 and absf(float(_cards[active].arrive) - time) <= EARLY)
+	if held and show_box:
+		_draw_hand()
 	if _trail.size() >= 2 and _trail_alpha > 0.0:
 		var shown := _trail
 		draw_polyline(shown, Color(1, 1, 1, 0.55 * _trail_alpha), 9.0, true)
@@ -370,6 +400,56 @@ func _draw_box(now: bool) -> void:
 	draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Palette.WOOD_INK, 0.9))
 	if box_gesture != "":
 		draw_symbol(self, box_gesture, Vector2(x + tw + gap + sym * 0.5, y - 6.0), sym * 0.5, Color(Palette.WOOD_INK, 0.9), 2.5)
+
+
+## Mãozinha que desenha o gesto do 1º cartão dentro do quadro, em laço (traço aparecendo, pausa, de novo).
+func _draw_hand() -> void:
+	var box := box_rect()
+	if box.size.x < 80.0 or box.size.y < 80.0 or _cards.is_empty():
+		return
+	var lines: Array = symbol_lines(str(_cards[0].gesture))
+	if lines.is_empty():
+		return
+	var half := minf(box.size.x * 0.3, box.size.y * 0.3)
+	var center := box.position + Vector2(box.size.x * 0.5, box.size.y * 0.4)
+	var progress := 0.5 if Motion.reduced else clampf(fmod(_hand_t, 2.6) / 1.7, 0.0, 1.0)
+	if Motion.reduced:
+		progress = 1.0
+	var total := float(lines.size())
+	var tip := center
+	var shown_to := progress * total
+	for k in lines.size():
+		var line: PackedVector2Array = lines[k]
+		var part := clampf(shown_to - float(k), 0.0, 1.0)
+		if part <= 0.0:
+			continue
+		var pts := PackedVector2Array()
+		var steps := line.size() - 1
+		var upto := part * float(steps)
+		for j in steps + 1:
+			if float(j) <= upto:
+				pts.append(center + line[j] * half)
+		var whole := int(floor(upto))
+		if whole < steps:
+			pts.append(center + line[whole].lerp(line[whole + 1], upto - float(whole)) * half)
+		if pts.size() >= 2:
+			draw_polyline(pts, Color(1, 1, 1, 0.8), 11.0, true)
+			draw_polyline(pts, Color(0.86, 0.5, 0.1, 0.95), 6.0, true)
+		if pts.size() >= 1:
+			tip = pts[pts.size() - 1]
+	if Motion.reduced:
+		var mid_line: PackedVector2Array = lines[lines.size() - 1]
+		tip = center + mid_line[mid_line.size() / 2] * half
+	var hand := _hand_texture()
+	var h := 64.0
+	var w := h * float(hand.get_width()) / float(hand.get_height())
+	draw_texture_rect(hand, Rect2(tip - Vector2(w * 0.55, h * 0.04), Vector2(w, h)), false)
+
+
+func _hand_texture() -> Texture2D:
+	if not _tex.has("_hand"):
+		_tex["_hand"] = load("res://assets/sprites/ui/cook_together/hand.png")
+	return _tex["_hand"]
 
 
 func _dashed(a: Vector2, b: Vector2, color: Color, width: float) -> void:

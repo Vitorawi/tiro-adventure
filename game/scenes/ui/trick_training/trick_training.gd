@@ -2,7 +2,8 @@ class_name TrickTraining
 extends VBoxContainer
 ## Treino com a Nina, sem custo: três cartões do truque correm até o anel e o jogador desenha o gesto de cada um. Os
 ## três precisam sair certos (Boa ou Perfeito); errou, tenta de novo quantas vezes quiser. O estado persistente só muda
-## ao aprender (`GameState.learn_trick`).
+## ao aprender (`GameState.learn_trick`). Na primeira vez o 1º cartão para no anel e uma mãozinha desenha o gesto até o
+## jogador acertar; os outros cartões correm sem dica.
 
 var trick_id: String = "talk"
 var hits: int = 0
@@ -15,6 +16,13 @@ var _hint: Label
 var _points: HBoxContainer
 var _button: Button
 var _animator: PetAnimator
+var _back: Button
+var _guided_done := false
+## Como a mãozinha fala de cada gesto.
+const GESTURE_SAY := {
+	"up": "um traço para cima", "down": "um traço para baixo", "hook": "um gancho", "cw": "uma roda",
+	"ccw": "uma roda ao contrário", "double_up": "dois traços para cima", "zigzag": "um zigue-zague",
+}
 
 
 ## Folha em madeira ilustrada (a `Sheet` lê a meta ao abrir o conteúdo).
@@ -61,6 +69,7 @@ func _ready() -> void:
 	_track.card_resolved.connect(_on_card)
 	_track.finished.connect(_on_finished)
 	_track.stroke_ignored.connect(_on_ignored)
+	_track.hold_started.connect(_on_hold)
 	_points = UiKit.hbox(12)
 	_points.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(_points)
@@ -76,22 +85,13 @@ func _ready() -> void:
 	_button.custom_minimum_size.y = 52
 	_button.hide()
 	add_child(_button)
-	var back := WelcomeSheet._button("Voltar ao treino", false, 220.0, "TrickBack", func() -> void:
+	_back = WelcomeSheet._button("Voltar ao treino", false, 220.0, "TrickBack", func() -> void:
 		Events.sheet_requested.emit("Treino", TrickUi.panel(true)))
-	add_child(back)
+	add_child(_back)
 	Events.state_changed.connect(_validate)
 	_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()
 	_refresh_points()
-	var main := get_tree().root.get_node_or_null("Main")
-	if main != null and main.has_method("set_hud_hidden"):
-		main.call("set_hud_hidden", "trick_lesson", true)
 	_begin_round.call_deferred()
-
-
-func _exit_tree() -> void:
-	var main := get_tree().root.get_node_or_null("Main") if get_tree() != null else null
-	if main != null and main.has_method("set_hud_hidden"):
-		main.call("set_hud_hidden", "trick_lesson", false)
 
 
 func _gesture_name() -> String:
@@ -117,6 +117,7 @@ func _begin_round() -> void:
 	var ids: Array = []
 	for i in int(Database.progression.trick_settings.hits):
 		ids.append(trick_id)
+	_track.hold_first = not _guided_done
 	_track.begin(ids, {"speed": 92.0, "gap": 1.9, "ramp": 0.2})
 
 
@@ -135,16 +136,27 @@ func _validate() -> void:
 	_animator.set_sleeping(GameState.dog.sleeping)
 
 
+func _on_hold() -> void:
+	var say := str(GESTURE_SAY.get(str(Database.progression.tricks[trick_id].gesture), "assim"))
+	_hint.text = "Desenhe assim: %s!" % say
+	_feedback.text = "Sem pressa, a mãozinha mostra."
+
+
 func _on_ignored(reason: String) -> void:
-	if reason == "far":
+	if _track.held and reason in ["wrong", "unknown"]:
+		_feedback.text = "Quase! Faça como a mãozinha."
+	elif reason == "far":
 		_feedback.text = "Espere o cartão chegar ao anel."
 	elif reason == "unknown":
 		_feedback.text = "Quase! Desenhe de novo."
 
 
-func _on_card(_index: int, result: int, _id: String) -> void:
+func _on_card(index: int, result: int, _id: String) -> void:
 	if _done:
 		return
+	if index == 0 and not _guided_done:
+		_guided_done = true
+		_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()
 	if result > 0:
 		hits += 1
 		_feedback.text = "Perfeito!" if result == 2 else "Isso!"
@@ -179,5 +191,18 @@ func attempt() -> void:
 		error = GameState.learn_trick(trick_id)
 	_done = true
 	_track.stop()
-	_feedback.text = "Aprendeu!" if error == "" else error
 	_button.hide()
+	if error != "":
+		_feedback.text = error
+		return
+	var name := str(Database.progression.tricks[trick_id].name)
+	_feedback.text = "Aprendeu! Agora o Tiro sabe %s." % name
+	_hint.text = "Muito bem!"
+	_track.show_box = false  # já aprendeu: o "Desenhe aqui" sai, fica só o Tiro mostrando o truque
+	_track.queue_redraw()
+	_animator.react(StringName(Database.progression.tricks[trick_id].animation))
+	_back.hide()
+	var done := StepCardUi.go_button("Pronto!", func() -> void: Events.sheet_close_requested.emit())
+	done.name = "TrickDone"
+	done.custom_minimum_size.y = 52
+	add_child(done)

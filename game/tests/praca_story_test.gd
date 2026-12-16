@@ -11,9 +11,9 @@ var places: GDScript
 var failures := 0
 
 const NEW_STEPS := {
-	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_courage", "park_photo"],
+	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"],
 	13: ["park_goal", "park_pipoca", "park_duo", "park_treat", "park_talk", "park_flowers"],
-	14: ["trail_fred", "trail_fred_treat", "trail_guide", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"],
+	14: ["trail_fred", "trail_fred_treat", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"],
 	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"],
 	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"],
 	17: ["lookout_roll", "lookout_walk", "park_check", "growth_6_explorer"],
@@ -186,9 +186,7 @@ func _chapter_twelve() -> void:
 	coins = state.get("coins")
 	_round("park_loop")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o passeio conta leash_walk:park_loop e é o único")
-	check(_progress().call("current_main_quest") == "park_courage", "depois do passeio: a coragem do Tiro")
-	state.call("finish_courage_tour")
-	check(_progress().call("current_main_quest") == "park_photo", "depois da régua: a foto do passeio")
+	check(_progress().call("current_main_quest") == "park_photo", "depois do passeio: a foto do passeio")
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre (conta photo_open)")
 	check(state.get("coins") >= coins + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios do primeiro passeio e do capítulo 12 entraram sozinhos")
 	check(int(state.call("courage")) >= 6, "coragem chegou a Curioso: %d" % int(state.call("courage")))
@@ -210,4 +208,4 @@ func _closed_things() -> void:
 	check(db.get("worlds").park.map_locked_hint == "Passeie com a Laís até lá", "dica do mapa da Praça")
 	check(not db.get("worlds").village.places.has("gate") and db.get("worlds").nature.places.has("park"), "portão da Vila saiu e a Natureza volta pela Praça")
 	check(not str(db.get("worlds").nature.places.park.panel).ends_with("village"), "a Natureza não leva mais à Vila")
-	check(state.call("leash_walk_error", "forest_trail") != "", "a Trilha do Bosque espera a coragem e o Guia")
+	check(state.call("leash_walk_error", "forest_trail") != "", "a Trilha do Bosque espera a coragem e o petisco do Fred")

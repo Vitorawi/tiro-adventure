@@ -1571,7 +1571,7 @@
     "order": 10,
     "requirements": {
       "quests": [
-        "trail_fred_treat"
+        "trail_walk"
       ]
     },
     "auto_claim": true
@@ -3878,30 +3878,6 @@
       "leash": "park_loop"
     }
   },
-  "park_courage": {
-    "npc": "nina",
-    "name": "A coragem do Tiro",
-    "dialogue": "Cada passeio deixa o Tiro mais corajoso. Olha a régua no painel de passeios!",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "courage_tour",
-        "target": 1,
-        "label": "Ver a coragem do Tiro no painel de passeios"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "kind": "main",
-    "chapter": 12,
-    "order": 40,
-    "go": {
-      "world": "park",
-      "place": "walk"
-    },
-    "auto_claim": true
-  },
   "park_photo": {
     "npc": "lais",
     "name": "A foto do passeio",
@@ -4115,8 +4091,14 @@
   "park_forest_tour": {
     "npc": "guide",
     "name": "Conhecer o Bosque",
-    "dialogue": "Chegamos ao Bosque! Deixa eu te mostrar como se busca madeira por aqui.",
+    "dialogue": "Chegamos ao Bosque! Eu sou o Guia daqui. Deixa eu te mostrar como se busca madeira por aqui.",
     "goals": [
+      {
+        "type": "stat",
+        "key": "talk:guide",
+        "target": 1,
+        "label": "Falar com o Guia"
+      },
       {
         "type": "stat",
         "key": "forest_tour",
@@ -4131,37 +4113,15 @@
     "chapter": 14,
     "order": 35,
     "go": {
-      "world": "nature"
+      "world": "nature",
+      "place": "npc:guide"
     },
     "auto_claim": true
   },
-  "trail_guide": {
-    "npc": "guide",
-    "name": "A placa",
-    "dialogue": "Um filhote na trilha? Só até o Bosque, e com a Laís do lado.",
-    "goals": [
-      {
-        "type": "quest",
-        "key": "guide_meet",
-        "label": "Concluir Além do portão"
-      }
-    ],
-    "rewards": {},
-    "kind": "main",
-    "chapter": 14,
-    "order": 20,
-    "shared_with": "guide_meet",
-    "go": {
-      "world": "park",
-      "place": "npc:guide",
-      "hint": "Praça → Guia da trilha"
-    },
-    "npc_world": "park"
-  },
   "trail_walk": {
-    "npc": "lais",
-    "name": "Até o Bosque",
-    "dialogue": "A trilha começa atrás do mirante. Segura firme, tem galho estalando!",
+    "npc": "nina",
+    "name": "Um passeio novo: a trilha",
+    "dialogue": "O Tiro está corajoso! Abriu um passeio novo: a trilha até o Bosque.",
     "goals": [
       {
         "type": "stat",
@@ -4175,7 +4135,7 @@
     },
     "kind": "main",
     "chapter": 14,
-    "order": 30,
+    "order": 20,
     "go": {
       "leash": "forest_trail"
     },

@@ -55,7 +55,7 @@
     "name": "Guia da trilha",
     "requirements": {
       "quests": [
-        "trail_fred"
+        "trail_walk"
       ]
     },
     "services": [
@@ -66,7 +66,11 @@
     "role": "Passeios e descobertas",
     "portrait": "res://assets/sprites/characters/npc_guide/portrait.png",
     "icon": "action_play",
-    "greeting": "Eu cuido da trilha e da mata. Um passo de cada vez, e o Bosque abre pra você!"
+    "greeting": "Eu cuido da trilha e da mata. Um passo de cada vez, e o Bosque abre pra você!",
+    "introduction": [
+      "Oi! Eu sou o Guia da trilha. Cuido do Bosque e de tudo que cresce por aqui.",
+      "Cada busca no Bosque leva um tempo, e dá para buscar madeira, pedras e fibras. Vem, que eu te mostro!"
+    ]
   },
   "merchant": {
     "name": "Feirante",

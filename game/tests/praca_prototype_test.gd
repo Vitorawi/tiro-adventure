@@ -59,7 +59,7 @@ func _state_checks() -> void:
 	check((state.call("new_unlocks") as Array).is_empty(), "nenhum \"Novo!\" pendente: " + str(state.call("new_unlocks")))
 	check(bool(state.call("food_lesson_done")) and bool(state.call("ato2_done")), "aulas da semana dadas")
 	check(bool(state.get("week").tutorial.get("meal_day", {}).get("done", false)), "lições da semana dispensadas")
-	check(not bool(state.get("week").tutorial.get("leash_first_walk", {}).get("done", false)), "lições da Praça continuam disponíveis")
+	check(not bool(state.get("week").tutorial.get("leash_on", {}).get("done", false)), "lições da Praça continuam disponíveis")
 	for id: String in ["dog_bed", "stove", "silo", "fridge", "chicken_coop"]:
 		check(bool(state.call("has_upgrade", id)), "compra da semana: " + id)
 	check(not bool(state.call("has_upgrade", "forest_open")) and not bool(state.call("has_upgrade", "workbench")), "nada além do capítulo 11")
@@ -139,7 +139,7 @@ func _guide_checks() -> void:
 	check(_progress().claimed_quests.has("bloblo_meet") and _progress().claimed_quests.has("bloblo_stew"), "pedidos antigos recebidos")
 	var lessons: Array = root.get_node("Database").get("week_tutorials")
 	var ids: Array = lessons.map(func(row: Dictionary) -> String: return row.id)
-	for id: String in ["leash_on", "leash_first_walk", "park_open", "walk_menu"]:
+	for id: String in ["leash_on", "park_open", "walk_menu"]:
 		check(ids.has(id), "lição " + id)
 
 

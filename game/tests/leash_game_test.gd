@@ -956,7 +956,7 @@ func _runner_pad_touch() -> void:
 
 func _round_at(route: String, level: int, mode: String = "perfect", early: float = -1.0) -> Dictionary:
 	_fresh()
-	state.get("progress").claimed_quests["trail_guide"] = true
+	state.get("progress").claimed_quests["trail_fred_treat"] = true
 	state.call("dev_add_courage", 100)
 	_rest()
 	state.get("progress").stats["leash_walk:" + route] = 1

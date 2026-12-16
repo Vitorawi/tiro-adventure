@@ -64,15 +64,34 @@ func _run() -> void:
 	await process_frame
 	var track: Node = training.find_child("TrickTrack", true, false)
 	check(track != null, "o treino tem o trilho de cartões")
-	for i in 3:
+	# Primeira vez: o 1º cartão para no anel e a mãozinha mostra o gesto; o trilho só volta a correr ao acertar.
+	for i in 400:
+		track.call("tick", 0.05)
+		if track.get("held"):
+			break
+	check(track.get("held") == true and track.call("current_index") == 0, "o 1º cartão para no anel esperando o gesto")
+	check((training.get("_hint") as Label).text.begins_with("Desenhe assim"), "a fala explica o gesto")
+	var frozen := float(track.get("time"))
+	for i in 60:
+		track.call("tick", 0.1)
+	check(is_equal_approx(float(track.get("time")), frozen), "o trilho fica parado com a mãozinha")
+	await _card(track, false)
+	check(track.get("held") == true and track.call("current_index") == 0 and training.get("hits") == 0, "gesto errado não passa o cartão guiado")
+	check((training.get("_feedback") as Label).text.contains("mãozinha"), "erro pede para seguir a mãozinha")
+	await _card(track, true)
+	check(track.get("held") == false and training.get("hits") == 1, "acertou: a mão some e o trilho volta a correr")
+	for i in 2:
 		await _card(track, false)
-	check(training.get("hits") == 0 and p.tricks.is_empty(), "gesto errado: sem custo/progresso")
+	check(training.get("hits") == 1 and p.tricks.is_empty(), "gesto errado: sem custo/progresso")
 	for i in 40:
 		track.call("tick", 0.1)
 	check((training.get("_button") as Button).visible, "rodada errada oferece tentar de novo")
 	training.call("attempt")
 	for i in 3:
 		await process_frame
+	for i in 40:
+		track.call("tick", 0.1)
+		check(track.get("held") == false, "na segunda rodada não há mais mãozinha")
 	for i in 3:
 		await _card(track, true)
 		check(training.get("hits") == i + 1, "cada cartão certo conta um acerto")

@@ -183,8 +183,6 @@ func _chapter_twelve() -> void:
 	print("coragem depois do passeio: ", _courage(), " (antes ", before, ")")
 	check(not bool(state.call("leash_required", "park_loop")), "depois de feito não pede mais")
 	check(_courage() == 15, "capítulo 12 fecha com 15 de coragem (igual a antes): %d" % _courage())
-	check(_main() == "park_courage", "depois do passeio: a coragem do Tiro (a lição da régua tem teste próprio): " + _main())
-	state.call("finish_courage_tour")
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta da foto do primeiro passeio abre")
 	check(12 in chapters, "o capítulo 12 completou")
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
@@ -229,18 +227,15 @@ func _chapter_thirteen() -> void:
 	check(13 in chapters, "o capítulo 13 completou")
 
 
-## Capítulo 14: Fred → Guia → Trilha (junto) → madeira → pedrinhas.
+## Capítulo 14: Fred → petisco → Trilha (junto, com a Nina) → Guia no Bosque → madeira → pedrinhas.
 func _chapter_fourteen() -> void:
 	# O Fred precisa estar na Praça: o passo força o visitante.
 	check("fred" in (state.call("friends_present") as Array), "o Fred está na Praça por causa do passo")
 	check(state.call("greet_friend", "fred") == "", "cumprimenta o Fred")
 	check(_main() == "trail_fred_treat", "Fred entregue sozinho; próximo: o petisco do Fred: " + _main())
 	check(state.call("give_friend", "fred") == "", "dá o petisco ao Fred (o prêmio do passo trouxe)")
-	check(_main() == "trail_guide", "petisco entregue sozinho: " + _main())
-	check(state.call("leash_walk_error", "forest_trail") != "", "a Trilha espera o Guia")
-	state.call("talk_to", "guide")
-	check(_main() == "trail_walk", "o Guia entregou o passo: " + _main())
-	check(_courage() >= 27, "Fred + Guia: %d" % _courage())
+	check(_main() == "trail_walk", "petisco entregue sozinho; próximo: o passeio novo da trilha: " + _main())
+	check(_courage() >= 25, "depois do Fred: %d" % _courage())
 	check(bool(state.call("leash_required", "forest_trail")), "a Trilha pede passear junto")
 	var before := _courage()
 	await _menu_check("forest_trail", true, "Trilha (junto pedido)")
@@ -248,7 +243,9 @@ func _chapter_fourteen() -> void:
 	_round("forest_trail")
 	check(_courage() >= before + 5 and _courage() >= 30, "a Trilha fecha o degrau Valente: %d" % _courage())
 	check(_stat("leash_walk:forest_trail") == 1, "a Trilha contou")
-	check(_main() == "park_forest_tour", "a Trilha se entregou sozinha; próximo: conhecer o Bosque: " + _main())
+	check(_main() == "park_forest_tour", "a Trilha se entregou sozinha; próximo: conhecer o Guia e o Bosque: " + _main())
+	state.call("talk_to", "guide")  # o Guia se apresenta no Bosque
+	check(_main() == "park_forest_tour" and _progress().claimed_quests.has("guide_meet"), "falar com o Guia não fecha a visita ao Bosque")
 	state.call("finish_forest_tour")  # a lição tem teste próprio (praca_ch14_test)
 	check(_main() == "trail_wood", "o Bosque entregou sozinho: " + _main())
 	# Madeira e pedrinhas: busca na Natureza (contadores reais das buscas).

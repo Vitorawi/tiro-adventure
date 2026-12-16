@@ -853,7 +853,11 @@ static func _panel_target(panel: String) -> Dictionary:
 static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	var quest: Dictionary = Database.quests[id]
 	if not objective.is_empty() and GameState.week_quest_day(id) == 0:
-		return goal_target(objective)
+		var own := goal_target(objective)
+		# Objetivo sem destino próprio (abrir a foto, passeios guiados, "Tudo pronto?"): usa o "go" da missão.
+		if own.is_empty() and quest.has("go"):
+			own = (quest.go as Dictionary).duplicate()
+		return own
 	var goal: Dictionary = objective
 	if goal.is_empty():
 		goal = ProgressionUi.current_goal(id)

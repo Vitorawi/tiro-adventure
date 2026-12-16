@@ -70,10 +70,10 @@ func _fresh(kind: String) -> void:
 	var progress: RefCounted = state.get("progress")
 	progress.seen["intro"] = true
 	state.get("growth").phase = "teething"
-	for id: String in ["welcome", "lais_bed", "bloblo_meet", "main_2_order", "nina_meet", "nina_walk", "park_leash", "park_first_walk", "trail_guide", "lookout_walk"]:
+	for id: String in ["welcome", "lais_bed", "bloblo_meet", "main_2_order", "nina_meet", "nina_walk", "park_leash", "park_first_walk", "trail_fred_treat", "lookout_walk"]:
 		progress.claimed_quests[id] = true
 	if kind == "start":
-		for id: String in ["trail_guide", "lookout_walk"]:
+		for id: String in ["trail_fred_treat", "lookout_walk"]:
 			progress.claimed_quests.erase(id)
 		progress.stats["walk"] = 0
 		state.call("dev_reset_courage")

@@ -1530,7 +1530,7 @@ static func goal_icon(goal: Dictionary) -> Texture2D:
 
 ## Ícone de um contador ("harvest", "produce:plank", "activity:lane"...).
 static func stat_icon(key: String) -> Texture2D:
-	if key in ["open:album", "album_tutorial"]: return UiKit.ui_icon("album_story")
+	if key in ["open:album", "album_tutorial"] or key.begins_with("photo_open:"): return UiKit.ui_icon("album_story")
 	if key == "open:growth": return UiKit.ui_icon("tab_pet")
 	var prefix := key.get_slice(":", 0)
 	var arg := key.get_slice(":", 1) if ":" in key else ""

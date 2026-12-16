@@ -90,21 +90,19 @@ func _walks_before_nature() -> void:
 	state.claim_walk_baggage()
 	check(state.inventory.count("stick") >= 2, "passeio garante os gravetos sem madeira da Natureza")
 	check(state.progress.claimed_quests.has("nina_walk"), "o passo da Nina aceita os dois jeitos: deixar passear também entrega")
-	check(state.progress.current_main_quest() == "park_courage", "depois do passeio: a coragem do Tiro")
-	state.finish_courage_tour()
-	check(state.open_photo_card("h_first_walk") == "" and state.progress.current_main_quest() == "park_goal", "régua e foto entregues sozinhas; a história segue para o Para crescer")
+	check(state.open_photo_card("h_first_walk") == "" and state.progress.current_main_quest() == "park_goal", "foto entregue sozinha; a história segue para o Para crescer")
 	state.progress.stats["leash_walk:forest_trail"] = 1
 	state._changed()
 	check(state.requirement_error(db.worlds.nature.requirements) == "", "a trilha abre a Natureza")
 
 
 func _data() -> void:
-	check(db.quests.size() == 191, "191 entradas no catálogo (Praça e mata): %d" % db.quests.size())
+	check(db.quests.size() == 189, "189 entradas no catálogo (Praça e mata): %d" % db.quests.size())
 	var mains := 0
 	for id: String in db.quests:
 		if db.quests[id].get("kind", "") == "main":
 			mains += 1
-	check(mains == 114, "114 missões principais (Praça e mata): %d" % mains)
+	check(mains == 112, "112 missões principais (Praça e mata): %d" % mains)
 	for id: String in GROWTH_QUESTS:
 		var quest: Dictionary = db.quests[id]
 		var rule: Array = GROWTH_QUESTS[id]

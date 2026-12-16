@@ -6,7 +6,7 @@ extends SceneTree
 
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
-const ORDER := ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_courage", "park_photo"]
+const ORDER := ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"]
 
 var failures := 0
 var state: Node
@@ -202,17 +202,19 @@ func _data() -> void:
 	for id: String in _progress().call("main_quests", 12):
 		ids.append(id)
 	check(ids == ORDER, "capítulo 12 na ordem: %s" % [ids])
-	check(str(quests.park_tour.npc) == "lais" and str(quests.park_courage.npc) == "nina" and str(quests.park_photo.npc) == "lais", "quem fala em cada passo novo")
-	check(str(quests.park_tour.goals[0].key) == "park_tour" and str(quests.park_courage.goals[0].key) == "courage_tour" and str(quests.park_photo.goals[0].key) == "photo_open:h_first_walk", "objetivos novos por contador")
+	check(str(quests.park_tour.npc) == "lais" and str(quests.park_photo.npc) == "lais", "quem fala em cada passo novo")
+	check(str(quests.park_tour.goals[0].key) == "park_tour" and str(quests.park_photo.goals[0].key) == "photo_open:h_first_walk", "objetivos novos por contador")
 	check(quests.nina_meet.requirements.quests == ["park_tour"], "a Nina só começa depois do passeio pela Praça")
-	for id: String in ["park_tour", "park_courage", "park_photo"]:
+	for id: String in ["park_tour", "park_photo"]:
 		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
-	for pair: Array in [["park_tour", "park_tour"], ["courage_go", "park_courage"], ["courage_strip", "park_courage"], ["photo_first_walk", "park_photo"]]:
+	for pair: Array in [["park_tour", "park_tour"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 12, "lição %s presa a %s" % [pair[0], pair[1]])
+	for removed: String in ["courage_go", "photo_first_walk", "leash_first_walk"]:
+		check(not by_id.has(removed), "sem lição %s: a pílula e o Ir bastam" % removed)
 	var menu: Dictionary = by_id.walk_menu
 	check(str(menu.steps[menu.steps.size() - 1].target) == "LeashGo_flower_street", "walk_menu não repete mais a coragem")
 	check(str(by_id.park_tour.steps[0].target) == "@place_walk" and str(by_id.park_tour.steps[1].target) == "@place_trail", "o tour aponta o portão e a trilha")
@@ -310,39 +312,17 @@ func _story() -> void:
 	await frames(6)
 	_quiet()
 	check(_progress().claimed_quests.has("park_first_walk"), "o passeio entregou o passo da Nina")
-	check(_main() == "park_courage", "próximo passo: a coragem do Tiro (%s)" % _main())
+	check(_main() == "park_photo", "próximo passo: a foto (%s)" % _main())
 	check(int(state.call("photo_sealed", "h_first_walk")) == 1, "a foto do primeiro passeio chegou fechada")
 	check(12 not in chapters, "o capítulo 12 ainda não acabou")
 
-	# 4. A coragem do Tiro: Ir leva ao painel de passeios, onde o guia explica a régua em três Entendi.
-	await create_timer(1.5).timeout
-	await _pill_go("courage_go")
-	for wait in 240:
-		await frames(1)
-		if main.find_child("CourageStrip", true, false) != null:
-			break
-	check(main.find_child("CourageStrip", true, false) != null, "o Ir abriu o painel de passeios com a régua")
-	for n in 3:
-		guide = await _wait_guide("courage_strip", n)
-		_guide_ok(guide, "coragem %d" % n)
-		if guide == null:
-			return
-		check(int(_progress().call("stat", "courage_tour")) == 0, "a coragem só conta no último Entendi (passo %d)" % n)
-		_accept(guide)
-	await create_timer(0.5).timeout
-	_quiet()
-	check(int(_progress().call("stat", "courage_tour")) == 1, "a lição da régua contou")
-	check(_progress().claimed_quests.has("park_courage") and _main() == "park_photo", "passo entregue; próximo: a foto (%s)" % _main())
-
-	# 5. A foto: Ir abre o Álbum; a mão aponta a carta fechada; Abrir conta o passo e fecha o capítulo.
+	# 4. A foto: Ir abre o Álbum; a mão aponta a carta fechada; Abrir conta o passo e fecha o capítulo.
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(6)
 	await create_timer(1.0).timeout
 	main.call("show_screen", &"pet")
 	await create_timer(0.6).timeout
 	_quiet()
-	guide = await _wait_guide("photo_first_walk", 1)
-	_guide_ok(guide, "foto: botão do Álbum")
 	var album_button := main.find_child("AlbumButton", true, false) as Button
 	check(album_button != null and album_button.is_visible_in_tree(), "botão do Álbum na tela do Tiro")
 	if album_button == null:
@@ -354,8 +334,6 @@ func _story() -> void:
 			break
 	var card := main.find_child("AlbumCard_h_first_walk", true, false) as Control
 	check(card != null, "a foto do passeio está no Álbum")
-	guide = await _wait_guide("photo_first_walk", 2)
-	_guide_ok(guide, "foto")
 	if card == null:
 		return
 	check(int(_progress().call("stat", "photo_open:h_first_walk")) == 0, "a foto ainda está fechada")

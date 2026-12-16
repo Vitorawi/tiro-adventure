@@ -236,7 +236,7 @@
       "energy": 10,
       "silent": true,
       "hidden_list": true,
-      "requirements": {"courage_level": 2, "quests": ["trail_guide"]},
+      "requirements": {"courage_level": 2, "quests": ["trail_fred_treat"]},
       "needs": {"happiness": 25, "hygiene": -12},
       "rewards": {"coins": 18, "skill_xp": {"adventure": 8}},
       "leash": {

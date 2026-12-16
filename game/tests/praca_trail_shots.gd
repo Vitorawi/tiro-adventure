@@ -151,15 +151,10 @@ func _run() -> void:
 	await pause(0.8)
 	await shot("b_trilha_bloqueada")
 	await close_sheets()
-	# --- O Guia na conversa e o painel liberado (coragem 2 e a conversa) ---
+	# --- O painel liberado depois do petisco do Fred (coragem 2 e a conversa) ---
 	state.get("progress").stats["courage"] = 16
 	state.get("progress").stats["courage_level:2"] = 1
-	state.call("talk_to", "guide")
-	var claim_error := str(state.call("claim_quest", "guide_meet"))
-	if claim_error != "":
-		push_error("PRACA TRAIL SHOTS: guide_meet: " + claim_error)
-	if not (state.get("progress") as RefCounted).get("claimed_quests").has("trail_guide"):
-		push_error("PRACA TRAIL SHOTS: trail_guide não acompanhou: " + str(state.call("quest_error", "trail_guide")))
+	(state.get("progress") as RefCounted).get("claimed_quests")["trail_fred_treat"] = true  # a trilha abre depois do petisco do Fred
 	state.call("_mark_all_seen")
 	rest()
 	places.call("open", "park", "trail")

@@ -432,8 +432,7 @@
     },
     "npcs": [
       "nina",
-      "dog_pipoca",
-      "guide"
+      "dog_pipoca"
     ],
     "places": {
       "walk": {

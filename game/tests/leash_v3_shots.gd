@@ -66,7 +66,7 @@ func _run() -> void:
 	state.set("test_time", T0)
 	state.get("progress").seen["intro"] = true
 	state.get("growth").phase = "teething"
-	for id: String in ["main_2_order", "nina_meet", "nina_walk", "park_leash", "park_first_walk", "trail_guide", "lookout_walk"]:
+	for id: String in ["main_2_order", "nina_meet", "nina_walk", "park_leash", "park_first_walk", "trail_fred_treat", "lookout_walk"]:
 		state.get("progress").claimed_quests[id] = true
 	state.get("progress").stats["walk"] = 10
 	state.get("progress").stats["leash_walk"] = 6

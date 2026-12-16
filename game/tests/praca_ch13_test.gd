@@ -206,7 +206,7 @@ func _data() -> void:
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
-	for pair: Array in [["growth_go", "park_goal"], ["growth_tour", "park_goal"], ["pipoca_treat", "park_treat"], ["walk_menu", "nina_routes"]]:
+	for pair: Array in [["growth_tour", "park_goal"], ["pipoca_treat", "park_treat"], ["walk_menu", "nina_routes"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 13, "lição %s presa a %s" % [pair[0], pair[1]])
 	check(str(by_id.growth_tour.steps[0].target) == "GrowthHeroCard" and str(by_id.growth_tour.steps[2].target) == "GrowthSteps", "o tour do Para crescer aponta o herói e a lista")
@@ -217,7 +217,7 @@ func _story() -> void:
 	# 1. Rumo ao Aventureiro: Ir abre o Para crescer; o guia explica o herói, o próximo passo e a lista em três Entendi.
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
 	await create_timer(1.0).timeout
-	await _pill_go("growth_go")
+	await _pill_go()
 	for wait in 240:
 		await frames(1)
 		if main.find_child("GrowthHeroCard", true, false) != null:

@@ -23,3 +23,29 @@ func _shot(name: String) -> void:
 	var image := root.get_texture().get_image()
 	var safe := name.replace(" ", "_").replace("(", "").replace(")", "").replace("í", "i")
 	image.save_png(dir.path_join("%s_%dx%d.png" % [safe, image.get_width(), image.get_height()]))
+
+
+func _snap(name: String) -> void:
+	await _shot(name)
+
+
+## Igual ao da base, mas fotografa o cartão do passo (Nina abrindo a trilha) antes do Ir.
+func _pill_go(lesson: String = "") -> void:
+	main.call("show_screen", &"pet")
+	await create_timer(0.6).timeout
+	_quiet()
+	if lesson != "":
+		var hand := await _wait_guide(lesson, 0)
+		_guide_ok(hand, "pílula (%s)" % lesson)
+	var button := main.find_child("NextStep", true, false) as Button
+	if button == null:
+		return
+	button.pressed.emit()
+	await create_timer(0.5).timeout
+	var speech := main.find_child("StepSpeech", true, false)
+	if speech != null and str(speech.get("text")).contains("trilha"):
+		await _shot("trilha_nina_cartao")
+	var go := main.find_child("StepCardGo", true, false) as Button
+	if go != null:
+		go.pressed.emit()
+	await create_timer(0.8).timeout

@@ -1,10 +1,10 @@
 extends "res://tests/praca_ch13_test.gd"
 ## Capítulo 14 inteiro pela interface (toques reais no guia, no Ir, na bandeja do Fred, no passeio da trilha e na bandeja
-## do Bosque): O Fred -> um petisco para o Fred -> a placa do Guia -> até o Bosque (Passear junto) -> Conhecer o Bosque
-## (Entendi ×3) -> madeira (Buscar) -> pedrinhas -> o capítulo 15 começa.
+## do Bosque): O Fred -> um petisco para o Fred -> um passeio novo: a trilha (Passear junto, com a Nina) -> conhecer o Guia
+## no Bosque -> Conhecer o Bosque (Entendi ×3) -> madeira (Buscar) -> pedrinhas -> o capítulo 15 começa.
 ##   godot --headless --path game -s res://tests/praca_ch14_test.gd
 
-const ORDER14 := ["trail_fred", "trail_fred_treat", "trail_guide", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"]
+const ORDER14 := ["trail_fred", "trail_fred_treat", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"]
 
 
 func _initialize() -> void:
@@ -38,21 +38,31 @@ func _data() -> void:
 	for id: String in _progress().call("main_quests", 14):
 		ids.append(id)
 	check(ids == ORDER14, "capítulo 14 na ordem: %s" % [ids])
-	check(str(quests.trail_fred_treat.goals[0].key) == "friend_gift:fred" and str(quests.park_forest_tour.goals[0].key) == "forest_tour", "objetivos novos por contador")
-	check(str(quests.park_forest_tour.npc) == "guide" and str(quests.trail_fred_treat.npc) == "nina", "quem fala em cada passo novo")
+	check(str(quests.trail_fred_treat.goals[0].key) == "friend_gift:fred" and str(quests.park_forest_tour.goals[0].key) == "talk:guide" and str(quests.park_forest_tour.goals[1].key) == "forest_tour", "objetivos novos por contador")
+	check(str(quests.park_forest_tour.npc) == "guide" and str(quests.trail_fred_treat.npc) == "nina" and str(quests.trail_walk.npc) == "nina", "quem fala em cada passo novo")
+	check(not quests.has("trail_guide") and not ("guide" in db.get("worlds").park.npcs) and ("guide" in db.get("worlds").nature.npcs), "o Guia só mora no Bosque")
+	check(db.get("walks").walks.forest_trail.requirements.quests == ["trail_fred_treat"], "a trilha abre depois do petisco do Fred")
+	check(not db.get("npcs").guide.get("introduction", []).is_empty(), "o Guia se apresenta na primeira conversa")
 	check(int(quests.trail_fred.rewards.items.get("sweet_potato_chips", 0)) >= 1, "o prêmio do Fred traz o petisco que ele gosta")
 	check(str(db.get("friends").friends.fred.likes) == "sweet_potato_chips", "o Fred gosta de chips de batata-doce")
 	for id: String in ["trail_fred_treat", "park_forest_tour"]:
 		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
-	check(quests.guide_meet.requirements.quests == ["trail_fred_treat"] and quests.guide_wood.requirements.quests == ["park_forest_tour"], "o Guia espera o petisco; a madeira espera o Bosque")
+	check(quests.guide_meet.requirements.quests == ["trail_walk"] and quests.guide_wood.requirements.quests == ["park_forest_tour"], "o Guia espera o passeio da trilha; a madeira espera o Bosque")
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
-	for pair: Array in [["fred_treat", "trail_fred_treat"], ["forest_tour", "park_forest_tour"], ["wood_gather", "guide_wood"]]:
+	for removed: String in ["trail_fred", "fred_treat", "trail_guide", "trail"]:
+		check(not by_id.has(removed), "sem lição %s: o passo se explica sozinho" % removed)
+	for pair: Array in [["forest_tour", "park_forest_tour"], ["wood_gather", "guide_wood"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 14, "lição %s presa a %s" % [pair[0], pair[1]])
 	check(by_id.forest_tour.steps.size() == 3 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem três Entendi no lugar do Bosque")
 	check(str(by_id.wood_gather.steps[1].target) == "Material_wood", "a lição da madeira aponta Buscar")
+
+
+## Gancho das capturas (o arquivo de capturas sobrescreve).
+func _snap(_name: String) -> void:
+	pass
 
 
 func _press(name: String) -> bool:
@@ -68,7 +78,7 @@ func _story() -> void:
 	check(_main() == "trail_fred", "o capítulo 14 começa no Fred: " + _main())
 	var chips := int(state.get("inventory").call("count", "sweet_potato_chips"))
 	await create_timer(1.0).timeout
-	await _pill_go("trail_fred")
+	await _pill_go()
 	for wait in 80:
 		if state.call("friend_met", "fred"):
 			break
@@ -82,8 +92,10 @@ func _story() -> void:
 	# 2. Um petisco para o Fred: Ir abre a bandeja dele; o guia aponta Dar petisco.
 	await create_timer(1.0).timeout
 	await _pill_go()
-	var guide := await _wait_guide("fred_treat", 2)
-	await _guide_ok(guide, "petisco_fred")
+	for wait in 40:
+		if main.find_child("GiveTreat", true, false) != null:
+			break
+		await create_timer(0.1).timeout
 	var give := main.find_child("GiveTreat", true, false) as Button
 	check(give != null and give.is_visible_in_tree() and not give.disabled, "Dar petisco na bandeja do Fred")
 	if give == null:
@@ -96,27 +108,15 @@ func _story() -> void:
 	check(int(state.get("inventory").call("count", "sweet_potato_chips")) == before - 1, "o petisco saiu da Mochila")
 	check(int(state.call("friend_hearts", "fred")) == 1 and _stat("friend_gift:fred") == 1, "o Fred ganhou o primeiro coração")
 	check(int(state.call("friends_with_hearts", 1)) >= 1, "conta como mais um amigo com coração")
-	check(_progress().claimed_quests.has("trail_fred_treat") and _main() == "trail_guide", "passo entregue sozinho; próximo: a placa do Guia (%s)" % _main())
+	check(_progress().claimed_quests.has("trail_fred_treat") and _main() == "trail_walk", "passo entregue sozinho; próximo: o passeio novo da trilha (%s)" % _main())
+	check(str(db.get("walks").walks.forest_trail.requirements.quests[0]) == "trail_fred_treat", "a trilha espera só o petisco")
 
-	# 3. A placa (Guia): Ir leva até ele.
-	load("res://scripts/ui/frame_panel.gd").call("close_current")
-	await create_timer(1.0).timeout
-	await _pill_go("trail_guide")
-	guide = await _wait_guide("trail_guide", 1)
-	await _guide_ok(guide, "placa_guia")
-	state.call("talk_to", "guide")
-	root.get_node("Events").sheet_close_requested.emit()
-	await create_timer(0.8).timeout
-	_quiet()
-	check(_stat("talk:guide") >= 1 and _progress().claimed_quests.has("guide_meet"), "conversou com o Guia")
-	check(_main() == "trail_walk", "próximo: até o Bosque (%s)" % _main())
-
-	# 4. Até o Bosque: Ir começa o passeio junto pela trilha.
+	# 3. Um passeio novo: Ir começa o passeio junto pela trilha.
 	main.call("show_screen", &"pet")
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
 	await create_timer(0.8).timeout
 	_rest()
-	await _pill_go("trail")
+	await _pill_go()
 	var walk := game()
 	check(walk != null and str(walk.get("route")) == "forest_trail", "o passeio da trilha começa")
 	if walk == null:
@@ -126,7 +126,7 @@ func _story() -> void:
 	_autoplay_walk(walk)
 	await frames(6)
 	check(_stat("leash_walk:forest_trail") == 1 and state.call("has_upgrade", "forest_open"), "a trilha contou e o Bosque abriu")
-	check(_progress().claimed_quests.has("trail_walk") and _main() == "park_forest_tour", "passo entregue sozinho; próximo: conhecer o Bosque (%s)" % _main())
+	check(_progress().claimed_quests.has("trail_walk") and _main() == "park_forest_tour", "passo entregue sozinho; próximo: o Guia no Bosque (%s)" % _main())
 	var entered := false
 	for wait in 40:
 		if _press("EnterWorld"):
@@ -137,9 +137,16 @@ func _story() -> void:
 	await create_timer(1.5).timeout
 	_quiet()
 
-	# 5. Conhecer o Bosque: três Entendi sobre o lugar do Bosque, na Natureza.
+	# 4. O Guia: conhece-se no Bosque (a primeira conversa é a apresentação); depois os três Entendi do lugar.
+	load("res://scripts/ui/places.gd").call("open_npc", "guide")
+	await create_timer(0.5).timeout
+	await _snap("guia_bosque")
+	check(_stat("talk:guide") >= 1 and _progress().claimed_quests.has("guide_meet") and not _progress().claimed_quests.has("park_forest_tour"), "falou com o Guia; a visita ao Bosque ainda falta")
+	root.get_node("Events").sheet_close_requested.emit()
+	await create_timer(0.5).timeout
+	_quiet()
 	for n in 3:
-		guide = await _wait_guide("forest_tour", n, 120)
+		var guide := await _wait_guide("forest_tour", n, 120)
 		await _guide_ok(guide, "bosque_%d" % n)
 		if guide == null:
 			return
@@ -150,10 +157,10 @@ func _story() -> void:
 	check(_stat("forest_tour") == 1, "o tour do Bosque contou")
 	check(_progress().claimed_quests.has("park_forest_tour") and _main() == "trail_wood", "passo entregue sozinho; próximo: madeira (%s)" % _main())
 
-	# 6. Madeira: Ir abre a bandeja do Bosque; o guia aponta Buscar.
+	# 5. Madeira: Ir abre a bandeja do Bosque; o guia aponta Buscar.
 	await create_timer(1.0).timeout
 	await _pill_go()
-	guide = await _wait_guide("wood_gather", 1, 120)
+	var guide := await _wait_guide("wood_gather", 1, 120)
 	await _guide_ok(guide, "madeira")
 	check(main.find_child("SlotTray", true, false) != null, "a bandeja mostra as vagas de busca")
 	check(_press("Material_wood"), "Buscar madeira na bandeja")
@@ -166,7 +173,7 @@ func _story() -> void:
 	_quiet()
 	check(_progress().claimed_quests.has("guide_wood") and _main() == "trail_pebbles", "a madeira entregou sozinha; próximo: pedrinhas (%s)" % _main())
 
-	# 7. Pedrinhas: busca no Bosque; a coragem Valente vem do que já foi feito.
+	# 6. Pedrinhas: busca no Bosque; a coragem Valente vem do que já foi feito.
 	check(str(state.call("start_next_gathering", "trees", "pebbles", "stone")) == "", "busca de pedrinhas")
 	state.call("dev_finish_timers")
 	check(str(state.call("collect_gathering", "trees", 0)) == "", "recolhe as pedrinhas")

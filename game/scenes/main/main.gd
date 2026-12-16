@@ -102,8 +102,9 @@ func _ready() -> void:
 		_queue_modal(func() -> void: _walk_result.show_result(view))
 		_queue_modal(func() -> void: _announce()))
 	Events.trick_learned.connect(func(id: String) -> void:
-		if not GameState.trick_is_lesson(id):
+		if not GameState.trick_is_lesson(id) and find_child("TrickTraining", true, false) == null:
 			# Truque novo da Nina não é marco: aviso dourado pequeno com o ícone do truque (tela grande só para crescer).
+			# Com a folha do treino aberta ela mesma já diz "Aprendeu!": sem aviso repetido.
 			var def: Dictionary = Database.progression.tricks[id]
 			_notice.notify("gold", "Novo truque: %s!" % str(def.name), UiKit.ui_icon(str(def.icon))))
 	Events.silk_up.connect(func(level: int) -> void:

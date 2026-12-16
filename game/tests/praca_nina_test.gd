@@ -376,11 +376,9 @@ func _closed_midway() -> void:
 
 
 
-## Os dois passos novos do fim do capítulo (têm teste próprio): a régua de coragem e a carta da foto do passeio.
+## Os dois passos novos do fim do capítulo (têm teste próprio): a carta da foto do passeio.
 func _finish_chapter_twelve() -> void:
-	check(_main() == "park_courage", "depois do passeio: a coragem do Tiro (%s)" % _main())
-	state.call("finish_courage_tour")
-	check(_main() == "park_photo", "depois da régua: a foto do passeio (%s)" % _main())
+	check(_main() == "park_photo", "depois do passeio: a foto do passeio (%s)" % _main())
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre")
 
 

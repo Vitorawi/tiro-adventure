@@ -45,6 +45,8 @@ A fase do Dentinhos vai do capítulo 12 (a coleira) ao 17 (o mirante, quando o T
    explica os degraus (o que abre cada um). Conta ao tocar na régua (`stat open:courage` ou `seen`).
 7. **A foto do primeiro passeio (Laís, novo):** leva ao Álbum para ver a foto `h_first_walk` (como `lais_photo`).
 
+**ATUALIZADO (16/12/2026): o passo `park_courage` e a lição `courage_strip` saíram (a coragem já aparece no Para crescer e na lição `growth_tour`); o capítulo 12 ficou com 6 passos.**
+
 **FEITO (15/12/2026, local, sem commit):** passos `park_tour` (o 3º, ordem 17), `park_courage` (6º, ordem 40) e
 `park_photo` (7º, ordem 50); `nina_meet` e a Nina só começam depois de `park_tour`. Lições `park_tour` (sequência de 2
 paradas: `@place_walk`, `@place_trail`; o pet shop e o banco ainda não existem na Praça do capítulo 12, então só são
@@ -67,9 +69,9 @@ citados no texto), `courage_go` + `courage_strip` (3 Entendi sobre `CourageStrip
 ## Capítulo 14 — A trilha (proposta)
 
 1. O Fred — existe (+ lição do petisco, 2º amigo).
-2. A placa (Guia) — existe.
-3. Até o Bosque — existe.
-4. **Conhecer o Bosque (Guia, novo):** lição no mundo Natureza: o Bosque, a coleta e as vagas.
+2. **(16/12/2026)** A placa do Guia na Praça saiu. A Nina abre a trilha ("Um passeio novo: a trilha", `trail_walk`, Passear junto).
+3. Até o Bosque — o passeio da trilha (depois do petisco do Fred).
+4. **Conhecer o Guia e o Bosque (`park_forest_tour`):** o Guia só mora na Natureza e se apresenta lá; lição no Bosque: a coleta e as vagas.
 5. Madeira — existe, ganha lição de coleta na bandeja da Natureza.
 6. Pedrinhas — existe.
 

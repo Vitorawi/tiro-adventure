@@ -423,10 +423,29 @@ func _goal_card(id: String, i: int, prefix: String, go_name: String) -> Control:
 		row.add_child(_done_mark("StepDone_%d" % i))
 	elif go_name != "":
 		var place := Places.quest_target(id, goal) if prefix == "StoryGoal_" else Places.goal_target(goal)
-		row.add_child(_go("Ir" if not place.is_empty() else "Como fazer", go_name, func() -> void:
-			if place.is_empty(): TaskHelp.open("quest", id)
-			else: Places.go(place)))
+		var direct := {} if not place.is_empty() else _direct_help(goal)
+		row.add_child(_go("Ir" if not (place.is_empty() and direct.is_empty()) else "Como fazer", go_name, func() -> void:
+			if not place.is_empty(): Places.go(place)
+			elif not direct.is_empty(): TaskHelp._go(direct)
+			else: TaskHelp.open("quest", id)))
 	return step
+
+
+## A ajuda deste passo tem um único caminho (sem ingredientes ou etapas antes)? Então o botão já vai direto,
+## sem abrir o "Como fazer" só para mostrar outro "Ir". Vazio = precisa da ajuda completa.
+func _direct_help(goal: Dictionary) -> Dictionary:
+	var help: Dictionary = TaskHelp._goal(goal, [] as Array[String])
+	# Guia de comida, cuidados, "onde conseguir" ou algo que ainda falta: a ajuda mostra mais que um Ir.
+	for part: String in ["food_guide", "steps", "source_text", "next_target"]:
+		if help.has(part):
+			return {}
+	for need: Dictionary in help.get("ingredients", help.get("needs", [])):
+		if int(need.get("have", 0)) < int(need.get("amount", 1)):
+			return {}
+	var target: Dictionary = help.get("target", {})
+	if target.is_empty() or str(target.get("screen", "")) == "tasks":
+		return {}
+	return target
 
 
 ## Passos da missão na ordem de leitura: por fazer primeiro (o primeiro leva `QuestGo_<id>`, os outros `GoalGo_<i>`), feitos depois.
