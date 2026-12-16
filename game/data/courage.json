@@ -24,7 +24,6 @@
     "trick_learned": 2,
     "first_leash": 3,
     "npc_first": 4,
-    "friend_calm": 2,
     "duo_first": 3
   },
   "npc_first_ids": ["nina", "guide"],

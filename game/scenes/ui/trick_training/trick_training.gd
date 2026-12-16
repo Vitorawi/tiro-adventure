@@ -30,22 +30,22 @@ func _ready() -> void:
 	add_child(_hint)
 	_pad = Control.new()
 	_pad.name = "TrickPad"
-	_pad.custom_minimum_size = Vector2(0, 300)
+	_pad.custom_minimum_size = Vector2(0, 330)
 	_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_pad)
-	var dog := UiKit.icon(null, 190)
+	var dog := UiKit.icon(null, 170)
 	dog.name = "TrickDog"
 	dog.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dog.custom_minimum_size = Vector2(190, 190)
+	dog.custom_minimum_size = Vector2(170, 170)
 	_pad.add_child(dog)
 	dog.anchor_left = 0.5
 	dog.anchor_right = 0.5
 	dog.anchor_top = 1.0
 	dog.anchor_bottom = 1.0
-	dog.offset_left = -95.0
-	dog.offset_right = 95.0
-	dog.offset_top = -196.0
-	dog.offset_bottom = -6.0
+	dog.offset_left = -85.0
+	dog.offset_right = 85.0
+	dog.offset_top = -180.0
+	dog.offset_bottom = -10.0
 	_animator = PetAnimator.new()
 	add_child(_animator)
 	_animator.setup(dog)
@@ -53,6 +53,9 @@ func _ready() -> void:
 	_track.name = "TrickTrack"
 	_track.strip_top = 6.0
 	_track.strip_height = 84.0
+	# Quadro "Desenhe aqui" com o Tiro dentro: mostra onde fazer o gesto.
+	_track.show_box = true
+	_track.box_gesture = str(Database.progression.tricks[trick_id].gesture)
 	_pad.add_child(_track)
 	StepCardUi.stretch(_track)
 	_track.card_resolved.connect(_on_card)
@@ -77,7 +80,7 @@ func _ready() -> void:
 		Events.sheet_requested.emit("Treino", TrickUi.panel(true)))
 	add_child(back)
 	Events.state_changed.connect(_validate)
-	_hint.text = "Desenhe quando o cartão chegar ao anel: %s" % _gesture_name()
+	_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()
 	_refresh_points()
 	var main := get_tree().root.get_node_or_null("Main")
 	if main != null and main.has_method("set_hud_hidden"):

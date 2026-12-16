@@ -45,7 +45,7 @@ func _run() -> void:
 	state.call("finish_leash_training")
 	state.call("talk_to", "nina")
 	_round("park_loop")
-	check(state.get("progress").call("current_main_quest") == "park_pipoca", "próximo passo é a Pipoca")
+	check(state.get("progress").call("current_main_quest") == "park_goal", "próximo passo é o Para crescer")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await create_timer(1.5).timeout

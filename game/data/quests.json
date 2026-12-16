@@ -1571,7 +1571,7 @@
     "order": 10,
     "requirements": {
       "quests": [
-        "trail_fred"
+        "trail_fred_treat"
       ]
     },
     "auto_claim": true
@@ -1594,7 +1594,7 @@
     },
     "requirements": {
       "quests": [
-        "trail_walk"
+        "park_forest_tour"
       ]
     },
     "kind": "line",
@@ -1851,7 +1851,8 @@
     },
     "go": {
       "world": "farm",
-      "place": "workbench"
+      "place": "recipe:reel_rod",
+      "spot": "workbench"
     },
     "auto_claim": true
   },
@@ -1884,10 +1885,34 @@
       "hint": "Sítio → lagoa"
     }
   },
+  "farm_big_fish": {
+    "npc": "bloblo",
+    "name": "Um peixe grande",
+    "dialogue": "Com a vara de molinete e a massa de milho na lagoa, dá para pescar peixe grande. Ele rende um ensopado e tanto!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "fish_big",
+        "target": 1,
+        "label": "Pescar um peixe grande"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 45,
+    "auto_claim": true
+  },
   "lais_fish_stew": {
     "npc": "lais",
     "name": "Ensopado de peixe",
-    "dialogue": "Peixe grande pede prato de gente grande: ensopado com cenoura e batata!",
+    "dialogue": "Peixe grande pede prato de gente grande: ensopado com cenoura e batata! E sobrou banana com leite: fiz picolés. Guarde para um amigo.",
     "goals": [
       {
         "type": "stat",
@@ -1905,7 +1930,10 @@
       }
     ],
     "rewards": {
-      "coins": 20
+      "coins": 20,
+      "items": {
+        "dish_petisco_banana+leite_1": 2
+      }
     },
     "go": {
       "world": "house",
@@ -2078,7 +2106,7 @@
     "order": 10,
     "requirements": {
       "quests": [
-        "park_training"
+        "park_tour"
       ]
     },
     "auto_claim": true
@@ -2086,13 +2114,13 @@
   "nina_walk": {
     "npc": "nina",
     "name": "Primeiro passeio",
-    "dialogue": "Agora é com vocês! Pule, agache e pegue os petiscos do caminho.",
+    "dialogue": "Agora é com vocês! Passeiem juntos ou deixem o Tiro ir sozinho.",
     "goals": [
       {
         "type": "stat",
-        "key": "leash_walk:park_loop",
+        "key": "walk:park_loop",
         "target": 1,
-        "label": "Passear junto: Volta na praça"
+        "label": "Passear na Volta na praça (junto ou deixando ir)"
       }
     ],
     "rewards": {
@@ -2242,21 +2270,13 @@
   "nina_pipoca": {
     "npc": "nina",
     "name": "Amiga da Pipoca",
-    "dialogue": "A Pipoca é doida por passeio. Conheça ela e, se o Tiro ficar tímido, faça carinho nele!",
+    "dialogue": "A Pipoca é doida por passeio. Venha conhecer ela!",
     "goals": [
       {
         "type": "stat",
         "key": "friend_met:pipoca",
         "target": 1,
         "label": "Conhecer a Pipoca"
-      },
-      {
-        "type": "stat",
-        "key": "calm",
-        "target": 1,
-        "fresh": true,
-        "friend": "pipoca",
-        "label": "Fazer carinho no Tiro, tímido perto da Pipoca"
       }
     ],
     "rewards": {
@@ -2295,7 +2315,7 @@
   "nina_trick": {
     "npc": "nina",
     "name": "Fala, Tiro!",
-    "dialogue": "Vou te ensinar o Fala. Toque na hora certa!",
+    "dialogue": "Vou te ensinar o Fala. Desenhe o zigue-zague no quadrado quando o cartão chegar ao anel!",
     "goals": [
       {
         "type": "stat",
@@ -2309,7 +2329,7 @@
     },
     "requirements": {
       "quests": [
-        "park_duo"
+        "park_treat"
       ]
     },
     "kind": "line",
@@ -3794,6 +3814,29 @@
     },
     "auto_claim": true
   },
+  "park_tour": {
+    "npc": "lais",
+    "name": "Conhecer a Praça",
+    "dialogue": "Chegamos! Vem, eu te mostro a Praça: o portão dos passeios e a trilha.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "park_tour",
+        "target": 1,
+        "label": "Conhecer a Praça com a Laís"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 17,
+    "go": {
+      "world": "park"
+    },
+    "auto_claim": true
+  },
   "park_meet_nina": {
     "npc": "nina",
     "name": "Uma amiga na Praça",
@@ -3818,7 +3861,7 @@
   "park_first_walk": {
     "npc": "nina",
     "name": "Primeiro passeio",
-    "dialogue": "Agora é com vocês! Pule, agache e pegue os petiscos do caminho.",
+    "dialogue": "Agora é com vocês! Passeiem juntos ou deixem o Tiro ir sozinho.",
     "goals": [
       {
         "type": "quest",
@@ -3835,10 +3878,80 @@
       "leash": "park_loop"
     }
   },
+  "park_courage": {
+    "npc": "nina",
+    "name": "A coragem do Tiro",
+    "dialogue": "Cada passeio deixa o Tiro mais corajoso. Olha a régua no painel de passeios!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "courage_tour",
+        "target": 1,
+        "label": "Ver a coragem do Tiro no painel de passeios"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 40,
+    "go": {
+      "world": "park",
+      "place": "walk"
+    },
+    "auto_claim": true
+  },
+  "park_photo": {
+    "npc": "lais",
+    "name": "A foto do passeio",
+    "dialogue": "Tirei uma foto do primeiro passeio de vocês! Vamos abrir?",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "photo_open:h_first_walk",
+        "target": 1,
+        "label": "Abrir a foto do primeiro passeio"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 50,
+    "go": {
+      "notebook": "album"
+    },
+    "auto_claim": true
+  },
+  "park_goal": {
+    "npc": "lais",
+    "name": "Rumo ao Aventureiro",
+    "dialogue": "Agora o objetivo é o Tiro virar Aventureiro! Vem ver o que falta para ele crescer.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "growth_tour",
+        "target": 1,
+        "label": "Ver o que falta para o Tiro crescer"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 13,
+    "order": 5,
+    "go": {
+      "growth": true
+    },
+    "auto_claim": true
+  },
   "park_pipoca": {
     "npc": "nina",
     "name": "A Pipoca",
-    "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Toque nela. Se o Tiro tremer, faça carinho.",
+    "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Toque nela para conhecer.",
     "goals": [
       {
         "type": "quest",
@@ -3869,11 +3982,38 @@
       }
     ],
     "rewards": {
-      "coins": 15
+      "coins": 15,
+      "items": {
+        "carrot_snack": 2
+      }
     },
     "kind": "main",
     "chapter": 13,
     "order": 20,
+    "go": {
+      "world": "park",
+      "place": "friend:pipoca"
+    },
+    "auto_claim": true
+  },
+  "park_treat": {
+    "npc": "nina",
+    "name": "Um petisco para a Pipoca",
+    "dialogue": "Quer ser amigo de verdade? Dê um petisco para a Pipoca: ela ganha um coração!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_gift:pipoca",
+        "target": 1,
+        "label": "Dar um petisco à Pipoca"
+      }
+    ],
+    "rewards": {
+      "coins": 15
+    },
+    "kind": "main",
+    "chapter": 13,
+    "order": 25,
     "go": {
       "world": "park",
       "place": "friend:pipoca"
@@ -3934,7 +4074,10 @@
       }
     ],
     "rewards": {
-      "coins": 15
+      "coins": 15,
+      "items": {
+        "sweet_potato_chips": 2
+      }
     },
     "kind": "main",
     "chapter": 14,
@@ -3942,6 +4085,53 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
+    },
+    "auto_claim": true
+  },
+  "trail_fred_treat": {
+    "npc": "nina",
+    "name": "Um petisco para o Fred",
+    "dialogue": "O Fred adora chips de batata-doce. Dê um para ele: o segundo amigo com coração!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_gift:fred",
+        "target": 1,
+        "label": "Dar um petisco ao Fred"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 14,
+    "order": 15,
+    "go": {
+      "world": "park",
+      "place": "friend:fred"
+    },
+    "auto_claim": true
+  },
+  "park_forest_tour": {
+    "npc": "guide",
+    "name": "Conhecer o Bosque",
+    "dialogue": "Chegamos ao Bosque! Deixa eu te mostrar como se busca madeira por aqui.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "forest_tour",
+        "target": 1,
+        "label": "Conhecer o Bosque com o Guia"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 14,
+    "order": 35,
+    "go": {
+      "world": "nature"
     },
     "auto_claim": true
   },
@@ -4054,7 +4244,8 @@
     "order": 20,
     "go": {
       "world": "farm",
-      "place": "workbench"
+      "place": "recipe:plank",
+      "spot": "workbench"
     },
     "auto_claim": true
   },
@@ -4084,7 +4275,8 @@
     "order": 40,
     "go": {
       "world": "farm",
-      "place": "workbench"
+      "place": "recipe:stick_chew",
+      "spot": "workbench"
     },
     "auto_claim": true
   },
@@ -4116,6 +4308,12 @@
       "world": "farm",
       "place": "workbench"
     },
+    "goal_go": {
+      "cart_item:crate": {
+        "world": "farm",
+        "place": "week_cart"
+      }
+    },
     "npc_world": "farm",
     "auto_claim": true
   },
@@ -4137,7 +4335,8 @@
     "shared_with": "merchant_fishing",
     "go": {
       "world": "farm",
-      "place": "workbench"
+      "place": "recipe:reel_rod",
+      "spot": "workbench"
     },
     "auto_claim": true
   },
@@ -4154,7 +4353,10 @@
       }
     ],
     "rewards": {
-      "coins": 15
+      "coins": 15,
+      "items": {
+        "dish_biscoito_aveia+leite_1": 2
+      }
     },
     "kind": "main",
     "chapter": 15,
@@ -4164,7 +4366,31 @@
       "place": "friend:mel"
     },
     "auto_claim": true
+  },  "park_mel_treat": {
+    "npc": "nina",
+    "name": "Um biscoito para a Mel",
+    "dialogue": "A Mel é louca por biscoito de aveia com leite: fiz uns para você. Dê um a ela: o terceiro amigo com coração!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_gift:mel",
+        "target": 1,
+        "label": "Dar um biscoito à Mel"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 15,
+    "order": 75,
+    "go": {
+      "world": "park",
+      "place": "friend:mel"
+    },
+    "auto_claim": true
   },
+
   "farm_cow_barn": {
     "npc": "bloblo",
     "name": "O curral",
@@ -4240,6 +4466,12 @@
       "world": "farm",
       "place": "plots"
     },
+    "goal_go": {
+      "produce:milk": {
+        "world": "farm",
+        "place": "cow_barn"
+      }
+    },
     "auto_claim": true
   },
   "farm_milk_porridge": {
@@ -4275,7 +4507,7 @@
   "park_bolota": {
     "npc": "nina",
     "name": "O Bolota",
-    "dialogue": "O Bolota é medroso igual ao Tiro... e louco por picolé de banana com leite.",
+    "dialogue": "O Bolota é medroso igual ao Tiro e só aparece para quem já é Valente. Ele é louco por picolé de banana com leite: dê um a ele e o Tiro chega a Destemido!",
     "goals": [
       {
         "type": "stat",
@@ -4333,7 +4565,7 @@
   "lookout_walk": {
     "npc": "lais",
     "name": "O mirante",
-    "dialogue": "Lá de cima dá para ver a mata inteira. No caminho pode passar uma bicicleta e assustar o Tiro: é só fazer carinho nele. Vamos subir juntos?",
+    "dialogue": "Lá de cima dá para ver a mata inteira. No caminho pode passar uma bicicleta e assustar o Tiro: segure a coleira (botão Segurar) até ela passar. Vamos subir juntos?",
     "goals": [
       {
         "type": "stat",
@@ -4356,6 +4588,29 @@
     "order": 20,
     "go": {
       "leash": "park_lookout"
+    },
+    "auto_claim": true
+  },
+  "park_check": {
+    "npc": "lais",
+    "name": "Tudo pronto?",
+    "dialogue": "Ele cumpriu o mirante! Vamos ver no Para crescer se falta alguma coisa antes de o Tiro virar um aventureiro.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "growth_check",
+        "target": 1,
+        "label": "Conferir se está tudo pronto para crescer"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 17,
+    "order": 30,
+    "go": {
+      "growth": true
     },
     "auto_claim": true
   },

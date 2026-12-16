@@ -23,6 +23,10 @@ const SETTLE := 0.7
 
 var strip_top := 8.0
 var strip_height := 92.0
+## Quadro tracejado "Desenhe aqui" abaixo do trilho (o treino da Nina liga). Só mostra onde desenhar: o traço continua
+## valendo em qualquer lugar do controle. `box_gesture` = símbolo pequeno ao lado do título do quadro.
+var show_box := false
+var box_gesture := ""
 var running := false
 var time := 0.0
 var combo := 0
@@ -123,6 +127,11 @@ func current_index() -> int:
 
 func strip_rect() -> Rect2:
 	return Rect2(0.0, strip_top, size.x, strip_height)
+
+
+func box_rect() -> Rect2:
+	var top := strip_top + strip_height + 12.0
+	return Rect2(10.0, top, maxf(size.x - 20.0, 0.0), maxf(size.y - top - 4.0, 0.0))
 
 
 func ring_center() -> Vector2:
@@ -326,10 +335,60 @@ func _draw() -> void:
 	draw_texture_rect(ring, Rect2(ring_center() - Vector2(ring_w, ring_h) * 0.5 * pulse, Vector2(ring_w, ring_h) * pulse), false)
 	for i in _cards.size():
 		_draw_card(i, i == active)
+	if show_box:
+		_draw_box(active >= 0 and absf(float(_cards[active].arrive) - time) <= EARLY)
 	if _trail.size() >= 2 and _trail_alpha > 0.0:
 		var shown := _trail
 		draw_polyline(shown, Color(1, 1, 1, 0.55 * _trail_alpha), 9.0, true)
 		draw_polyline(shown, Color(Palette.WOOD_INK, 0.85 * _trail_alpha), 4.0, true)
+
+
+## Quadro de desenhar: borda tracejada (dourada e mais grossa quando é a hora de desenhar), fundo creme bem leve e o
+## título "Desenhe aqui" com o símbolo do gesto.
+func _draw_box(now: bool) -> void:
+	var box := box_rect()
+	if box.size.x < 40.0 or box.size.y < 40.0:
+		return
+	var drawing := _touch != -2
+	var color := Color(Palette.WOOD_INK, 0.55)
+	var width := 3.0
+	if now or drawing:
+		color = Color(Palette.GO, 0.95) if drawing else Color(0.86, 0.62, 0.12, 0.95)
+		width = 4.0
+	draw_rect(box, Color(1.0, 0.98, 0.9, 0.22 if now or drawing else 0.12), true)
+	var corners := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+	for k in 4:
+		_dashed(corners[k], corners[(k + 1) % 4], color, width)
+	var font: Font = _font()
+	var title := "Desenhe aqui"
+	var px := 17
+	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var sym := 22.0 if box_gesture != "" else 0.0
+	var gap := 8.0 if box_gesture != "" else 0.0
+	var x := box.get_center().x - (tw + gap + sym) * 0.5
+	var y := box.position.y + 26.0
+	draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Palette.WOOD_INK, 0.9))
+	if box_gesture != "":
+		draw_symbol(self, box_gesture, Vector2(x + tw + gap + sym * 0.5, y - 6.0), sym * 0.5, Color(Palette.WOOD_INK, 0.9), 2.5)
+
+
+func _dashed(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	var length := a.distance_to(b)
+	if length <= 0.0:
+		return
+	var dir := (b - a) / length
+	var dash := 14.0
+	var space := 9.0
+	var d := 0.0
+	while d < length:
+		draw_line(a + dir * d, a + dir * minf(d + dash, length), color, width, true)
+		d += dash + space
+
+
+func _font() -> Font:
+	if not _tex.has("_font"):
+		_tex["_font"] = load("res://assets/fonts/font_wood.tres")
+	return _tex["_font"]
 
 
 func _draw_card(index: int, current: bool) -> void:

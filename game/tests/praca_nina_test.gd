@@ -209,28 +209,27 @@ func _chapter_twelve() -> void:
 	check(int(_progress().call("stat", "leash_training")) == 1 and int(_progress().call("stat", "leash_walk")) == 0, "a ida conta como treino, não como passeio")
 	check(str(places.call("world_error", "park")) == "", "a Praça abriu")
 	check(worlds.get("current_world") == "park", "o botão viajou para a Praça")
-	check(_main() == "park_meet_nina", "próximo passo: falar com a Nina: " + _main())
+	check(_main() == "park_tour", "próximo passo: conhecer a Praça (o guia faz o passeio): " + _main())
 	check(bool(_progress().claimed_quests.has("park_training")), "o passo Até a Praça foi entregue")
-	# 3. A Nina: 3 falas (a 2ª com os dois cartões) e "Vamos!" abre o passeio direto.
+	state.call("finish_park_tour")  # o guia da Praça tem teste próprio (praca_ch12_test)
+	await frames(2)
+	check(_main() == "park_meet_nina", "depois do passeio pela Praça: falar com a Nina: " + _main())
+	# 3. A Nina: 2 falas, sem botões de escolha na conversa; "Vamos!" abre o painel de passeios, onde o guia ensina.
 	places.call("open_npc", "nina")
 	await frames(4)
 	check((main.get_node("Sheet") as Control).call("is_open"), "a conversa com a Nina abriu")
 	check(_main() == "park_first_walk", "falar com a Nina entrega o passo e abre o primeiro passeio: " + _main())
 	var lines: Array = db.get("npcs").nina.introduction
-	check(lines.size() == 3 and "Pipoca" not in " ".join(lines), "3 falas, sem a Pipoca")
-	for index in 3:
+	check(lines.size() == 2 and "Pipoca" not in " ".join(lines), "2 falas, sem a Pipoca")
+	check(not db.get("npcs").nina.has("introduction_choices") and not db.get("npcs").nina.has("introduction_cards"), "a conversa não ensina os botões: quem ensina é o painel")
+	for index in 2:
 		var found := false
 		for node: Node in main.find_children("*", "Label", true, false):
 			if (node as Label).is_visible_in_tree() and (node as Label).text == str(lines[index]):
 				found = true
 		check(found, "fala %d na tela: %s" % [index + 1, lines[index]])
-		var junto := main.find_child("IntroCard_junto", true, false)
-		var deixar := main.find_child("IntroCard_deixar", true, false)
-		check((junto != null and deixar != null) == (index == 1), "os dois cartões só na 2ª fala (fala %d)" % [index + 1])
-		if index == 1 and junto != null and deixar != null:
-			var area := root.get_visible_rect()
-			check(area.encloses((junto as Control).get_global_rect()) and area.encloses((deixar as Control).get_global_rect()), "cartões inteiros na tela")
-		if index < 2:
+		check(main.find_child("IntroductionLeave", true, false) == null, "sem botão Deixar na conversa (fala %d)" % [index + 1])
+		if index < 1:
 			var next := main.find_child("IntroductionNext", true, false) as Button
 			check(next != null, "botão Continuar na fala %d" % [index + 1])
 			if next == null:
@@ -239,15 +238,40 @@ func _chapter_twelve() -> void:
 			await frames(3)
 	check(int(_progress().call("stat", "leash_walk")) == 0, "ainda nenhum passeio na conversa")
 	var go := main.find_child("IntroductionGo", true, false) as Button
-	check(go != null and go.text == "Vamos!", "botão Vamos! na última fala")
+	check(go != null and go.text == "Vamos!", "última fala: Vamos!")
 	if go == null:
 		return
 	_rest()
 	go.pressed.emit()
+	for wait in 240:  # a seta antes do menu leva um tempo de verdade
+		await frames(1)
+		if main.find_child("LeashGo_park_loop", true, false) != null:
+			break
+	check(game() == null, "Vamos! não começa o joguinho: abre o painel")
+	var junto_button := main.find_child("LeashGo_park_loop", true, false) as Control
+	check(junto_button != null and main.find_child("StartWalk_park_loop", true, false) != null, "o painel de passeios abriu com Passear junto e Deixar")
+	# O guia da Nina ensina os dois botões no próprio painel, um de cada vez, e depois pede para escolher.
+	var guide := main.find_child("WeekTutorial", true, false)
+	var seen_steps: Array = []
+	for round in 3:
+		for wait in 40:  # o guia escolhe a lição a cada 0,08 s de relógio de verdade
+			await create_timer(0.05).timeout
+			if guide != null and guide.visible and str(guide.get("active")) == "walk_choice" and not seen_steps.has(int(guide.get("step"))):
+				break
+		if guide == null or str(guide.get("active")) != "walk_choice":
+			break
+		seen_steps.append(int(guide.get("step")))
+		var accept := guide.find_child("TutorialAccept", true, false) as Button
+		if round < 2 and accept != null and accept.visible:
+			accept.pressed.emit()
+	check(seen_steps == [0, 1, 2], "o guia aponta Passear junto, depois Deixar, depois os dois: %s" % [seen_steps])
+	if junto_button == null:
+		return
+	(junto_button as Button).pressed.emit()
 	await frames(6)
 	# 4. O primeiro passeio: direto, sem treino, calmo e com os três obstáculos.
 	var first := game()
-	check(first != null and not bool(first.get("_training")) and str(first.get("route")) == "park_loop", "Vamos! abre a Volta na praça direto (sem treino)")
+	check(first != null and not bool(first.get("_training")) and str(first.get("route")) == "park_loop", "Passear junto abre a Volta na praça direto (sem treino)")
 	if first == null:
 		return
 	first.set("manual", true)
@@ -266,9 +290,12 @@ func _chapter_twelve() -> void:
 	check(int(_progress().call("stat", "leash_walk")) == 1 and int(_progress().call("stat", "leash_walk:park_loop")) == 1, "entre a Nina e a Pipoca houve UM passeio junto")
 	check(int(_progress().call("stat", "leash_training")) == 1, "e nenhum treino extra")
 	check(_progress().claimed_quests.has("nina_walk") and _progress().claimed_quests.has("park_first_walk"), "o passeio entregou o passo da Nina e o da história")
+	_finish_chapter_twelve()
 	check(12 in chapters, "o capítulo 12 completou")
 	# 5. Fim do capítulo: a história aponta para a Pipoca na Praça.
-	check(_main() == "park_pipoca", "capítulo 13 começa pela Pipoca: " + _main())
+	check(_main() == "park_goal", "capítulo 13 começa pelo Para crescer: " + _main())
+	state.call("finish_growth_tour")  # a lição do Para crescer tem teste próprio (praca_ch13_test)
+	check(_main() == "park_pipoca", "depois do Para crescer: a Pipoca: " + _main())
 	var next_target: Dictionary = places.call("quest_target", "park_pipoca")
 	check(str(next_target.get("world", "")) == "park" and str(next_target.get("place", "")) == "friend:pipoca", "o Ir do fim do capítulo leva à Pipoca na Praça: " + str(next_target))
 	check(bool(_progress().call("npc_visible", "dog_pipoca")), "a Pipoca aparece na Praça depois do passeio")
@@ -282,6 +309,7 @@ func _closed_midway() -> void:
 	state.call("dev_start_praca")
 	state.call("deliver_growth", "first_leash")
 	state.call("finish_leash_training")
+	state.call("finish_park_tour")
 	main.queue_free()
 	await frames(2)
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
@@ -301,34 +329,59 @@ func _closed_midway() -> void:
 	check(str(step_target.get("leash", "")) == "park_loop", "a pílula oferece o mesmo passeio: " + str(step_target))
 	_rest()
 	places.call("go", step_target)
-	await frames(6)
-	var walk := game()
-	check(walk != null and not bool(walk.get("_training")) and str(walk.get("route")) == "park_loop", "o Ir da pílula abre o passeio direto, sem treino")
-	if walk != null:
-		walk.call("cancel")
-		await frames(3)
-	# A conversa de novo mostra a apresentação (ainda não vista) e o "Vamos!" leva ao mesmo lugar.
-	places.call("open_npc", "nina")
+	for wait in 240:  # a viagem até a Praça e a seta antes do menu levam um tempo de verdade
+		await frames(1)
+		if main.find_child("LeashGo_park_loop", true, false) != null:
+			break
+	check(game() == null, "o Ir da pílula não começa sozinho: o passo aceita os dois jeitos")
+	check(main.find_child("LeashGo_park_loop", true, false) != null and main.find_child("StartWalk_park_loop", true, false) != null,
+		"o Ir da pílula abre o menu de passeios com Passear junto e Deixar")
+	root.get_node("Events").sheet_close_requested.emit()
 	await frames(4)
-	for n in 3:
-		var skip := main.find_child("IntroductionNext", true, false) as Button
-		if skip != null:
-			skip.pressed.emit()
-			await frames(3)
+	# No painel, escolhe Deixar: o Tiro sai sozinho e, na volta, o passo da história está feito.
+	places.call("go", step_target)
+	for wait in 240:
+		await frames(1)
+		if main.find_child("StartWalk_park_loop", true, false) != null:
+			break
 	_rest()
-	var go := main.find_child("IntroductionGo", true, false) as Button
-	check(go != null, "Vamos! de novo")
-	if go != null:
-		go.pressed.emit()
+	var leave := main.find_child("StartWalk_park_loop", true, false) as Button
+	check(leave != null, "Deixar no painel de passeios")
+	if leave != null:
+		leave.pressed.emit()
 		await frames(6)
-		check(game() != null and not bool(game().get("_training")), "Vamos! abre o passeio, não o treino")
-		if game() != null:
-			game().call("cancel")
-			await frames(3)
-	check(bool(_progress().seen.get("npc_intro:nina", false)), "apresentação concluída")
+		check(game() == null and bool(state.call("walking")), "Deixar: sem joguinho, o Tiro sai passeando sozinho")
+		state.set("test_time", float(state.get("test_time")) + 3600.0)
+		state.call("return_due_walk")
+		await frames(4)
+		check(int(_progress().call("stat", "walk:park_loop")) == 1 and int(_progress().call("stat", "leash_walk")) == 0, "contou um passeio sozinho, nenhum junto")
+		check(_progress().claimed_quests.has("nina_walk") and _progress().claimed_quests.has("park_first_walk"), "deixar ir também entrega o passo da Nina e o da história")
+		_finish_chapter_twelve()
+		check(_main() == "park_goal", "a história segue para o Para crescer: " + _main())
+		state.call("finish_growth_tour")
+		check(_main() == "park_pipoca", "e depois para a Pipoca: " + _main())
+	await frames(30)
+	_quiet()
 	places.call("open_npc", "nina")
 	await frames(4)
-	check(main.find_child("QuestGo_nina_walk", true, false) != null, "a conversa oferece o passeio como missão da Nina, com o botão Ir")
+	var skip := main.find_child("IntroductionNext", true, false) as Button
+	if skip != null:
+		skip.pressed.emit()
+		await frames(3)
+	var vamos := main.find_child("IntroductionGo", true, false) as Button
+	if vamos != null:
+		vamos.pressed.emit()
+		await frames(6)
+	check(bool(_progress().seen.get("npc_intro:nina", false)), "apresentação concluída")
+
+
+
+## Os dois passos novos do fim do capítulo (têm teste próprio): a régua de coragem e a carta da foto do passeio.
+func _finish_chapter_twelve() -> void:
+	check(_main() == "park_courage", "depois do passeio: a coragem do Tiro (%s)" % _main())
+	state.call("finish_courage_tour")
+	check(_main() == "park_photo", "depois da régua: a foto do passeio (%s)" % _main())
+	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre")
 
 
 ## Uma rodada de treino repetida (já treinou) termina em "Pronto!" e só fecha (não viaja, não conta passeio).

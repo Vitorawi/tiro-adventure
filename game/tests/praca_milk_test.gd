@@ -272,6 +272,11 @@ func _chapter() -> void:
 	check(_make_dish("mingau", ["oat", "banana", "milk"]) == "", "cozinha o mingau com leite")
 	check(state.call("feed", _dish_item("dish_mingau")), "dá o mingau ao Tiro")
 	check(_progress().claimed_quests.has("farm_milk_porridge"), "recebe o mingau: " + str(state.call("quest_error", "farm_milk_porridge")))
+	# Peixe grande (vara de molinete e massa de milho): passo novo antes do ensopado.
+	check(_progress().call("current_main_quest") == "farm_big_fish", "passo do peixe grande: " + str(_progress().call("current_main_quest")))
+	_progress().stats["fish_big"] = 1
+	state.call("_changed")
+	check(_progress().claimed_quests.has("farm_big_fish") and _progress().call("current_main_quest") == "lais_fish_stew", "o peixe grande entregou sozinho")
 	# Ensopado de peixe (vara de molinete).
 	_inv().call("add", "fish_carp", 2)
 	_inv().call("add", "carrot", 2)

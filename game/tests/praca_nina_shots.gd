@@ -3,7 +3,7 @@ extends SceneTree
 ## passeio -> fim do capítulo -> Pipoca). NÃO é teste: roda SEM --headless e grava em build/screenshots/<out>/ (padrão praca_nina),
 ## com a resolução no nome. Rode em 360x780 e 412x915:
 ##   godot --path game --resolution 360x780 -s res://tests/praca_nina_shots.gd -- --out=praca_nina
-## Confere por código: botão "Vamos!" na última fala, "Entrar na Praça" no fim da ida, os dois cartões inteiros, nada fora da tela.
+## Confere por código: o guia ensina "Passear junto" e "Deixar" no painel de passeios (não na conversa), "Entrar na Praça" no fim da ida, os dois cartões inteiros, nada fora da tela.
 
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
@@ -50,8 +50,18 @@ func shot(name: String, wait: float = 0.6) -> void:
 		if control.is_visible_in_tree() and control.get_global_rect().size.x > 1.0 and control.size.x > 20.0:
 			var rect := control.get_global_rect()
 			if rect.position.x < -1.0 or rect.end.x > view.size.x + 1.0 or rect.end.y > view.size.y + 1.0:
-				if control.name != "Art":
+				if control.name != "Art" and not _clipped(control):  # item de lista rolada fica fora de propósito
 					check(false, "%s: %s fora da tela %s" % [name, control.name, rect])
+
+
+## Dentro de uma lista que rola (algum pai recorta o conteúdo): sair da tela é só a rolagem.
+func _clipped(control: Control) -> bool:
+	var parent := control.get_parent()
+	while parent is Control:
+		if (parent as Control).clip_contents:
+			return true
+		parent = parent.get_parent()
+	return false
 
 
 func game() -> Control:
@@ -185,19 +195,13 @@ func _run() -> void:
 	_hide_modals()
 	await shot("d1_praca_depois_de_entrar", 0.5)
 	await _pill("d2_pilula_falar_com_a_nina")
-	# 3. A Nina: três falas (a 2ª com os dois cartões).
+	# 3. A Nina: duas falas, sem botões de escolha; "Vamos!" abre o painel de passeios e o guia ensina ali.
 	places.call("open_npc", "nina")
 	await create_timer(0.8).timeout
-	for index in 3:
+	for index in 2:
 		await shot("e%d_nina_fala%d" % [index + 1, index + 1], 0.5)
-		if index == 1:
-			var junto := main.find_child("IntroCard_junto", true, false) as Control
-			var deixar := main.find_child("IntroCard_deixar", true, false) as Control
-			check(junto != null and deixar != null, "os dois cartões na 2ª fala")
-			if junto != null and deixar != null:
-				var view := root.get_visible_rect()
-				check(view.encloses(junto.get_global_rect()) and view.encloses(deixar.get_global_rect()), "cartões inteiros na tela: %s %s" % [junto.get_global_rect(), deixar.get_global_rect()])
-		if index < 2:
+		check(main.find_child("IntroductionLeave", true, false) == null, "conversa sem botão Deixar")
+		if index < 1:
 			var next := main.find_child("IntroductionNext", true, false) as Button
 			check(next != null, "fala %d tem Continuar" % [index + 1])
 			if next == null:
@@ -211,10 +215,35 @@ func _run() -> void:
 		return
 	_rest()
 	go.pressed.emit()
+	for wait in 40:
+		await create_timer(0.1).timeout
+		if main.find_child("LeashGo_park_loop", true, false) != null:
+			break
+	await create_timer(1.0).timeout
+	var guide := main.find_child("WeekTutorial", true, false)
+	var names := ["e3_guia_passear_junto", "e4_guia_deixar", "e5_guia_escolha"]
+	for n in 3:
+		for wait in 20:
+			if guide != null and guide.visible and str(guide.get("active")) == "walk_choice" and int(guide.get("step")) == n:
+				break
+			await create_timer(0.1).timeout
+		check(guide != null and str(guide.get("active")) == "walk_choice" and int(guide.get("step")) == n, "guia no passo %d do painel" % n)
+		await create_timer(0.4).timeout
+		await shot(names[n], 0.3)
+		var accept := guide.find_child("TutorialAccept", true, false) as Button if guide != null else null
+		if n < 2 and accept != null:
+			accept.pressed.emit()
+			await create_timer(0.3).timeout
+	var junto := main.find_child("LeashGo_park_loop", true, false) as Button
+	check(junto != null, "botão Passear junto no painel")
+	if junto == null:
+		quit(1)
+		return
+	junto.pressed.emit()
 	await create_timer(1.0).timeout
 	# 4. O primeiro passeio: direto, sem treino.
 	var first := game()
-	check(first != null and not bool(first.get("_training")) and str(first.get("route")) == "park_loop", "o Vamos! abre o passeio direto")
+	check(first != null and not bool(first.get("_training")) and str(first.get("route")) == "park_loop", "Passear junto abre o passeio direto")
 	if first == null:
 		quit(1)
 		return

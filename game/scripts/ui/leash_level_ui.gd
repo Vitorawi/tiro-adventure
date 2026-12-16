@@ -1,6 +1,6 @@
 extends RefCounted
 ## Níveis do Passear junto na interface: medalhão (bronze 1-3, prata 4-6, ouro 7-9, estrela no 10), painel "Níveis — <caminho>"
-## (escada dos 10 níveis, prêmio da primeira vez, o que muda, recorde e combo) e a faixa de início do passeio.
+## (agora o detalhe do caminho em `WalkMenuUi`) e a faixa de início do passeio.
 ## Só monta; as regras e os números moram em `leash.json` e no `GameState` (`leash_level*`). Sem `class_name`: carregue com preload.
 
 const BRONZE := Color("c98a52")
@@ -126,107 +126,13 @@ static func change_line(n: int) -> String:
 	return " · ".join(parts)
 
 
-# --- Painel -----------------------------------------------------------------------------------------------------------
+# --- Detalhe -----------------------------------------------------------------------------------------------------------
 
+## Abre o menu Passeios já no detalhe do caminho: trilha dos 10 níveis, o que muda em cada um, como subir, números e achados.
 static func open_panel(route: String) -> void:
-	Events.sheet_requested.emit(str(Database.leash.get("texts", {}).get("level_panel_title", "Níveis")), panel(route))
+	WalkMenuUi.open_detail(route)
 
 
-## Conteúdo do painel (um VBox marcado `frame_card`: a `Sheet` abre pela `PurchaseCard`, que rola se não couber).
+## O menu Passeios aberto no detalhe do caminho (um `LiveBox` marcado `frame_panel`; para a casca ou, em teste, a folha comum).
 static func panel(route: String) -> Control:
-	var texts: Dictionary = Database.leash.get("texts", {})
-	var current := GameState.leash_level(route)
-	var max_level := int(Database.leash.get("game", {}).get("level_rewards", {}).get("max", 10))
-	var box := VBoxContainer.new()
-	box.name = "LevelsPanel"
-	box.add_theme_constant_override("separation", 6)
-	box.set_meta("frame_card", true)
-	var route_name := StepCardUi.wood(str(Database.walks.walks[route].name), 18, Palette.WOOD_INK)
-	route_name.name = "LevelRoute"
-	route_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(route_name)
-	var rule := StepCardUi.wood(str(texts.get("level_rule", "")), 13, Palette.WOOD_INK)
-	rule.name = "LevelRule"
-	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(rule)
-	var record: Dictionary = GameState.park.leash_record.get(route, {})
-	var stats := UiKit.flow(6)
-	stats.name = "LevelStats"
-	stats.alignment = FlowContainer.ALIGNMENT_CENTER
-	var record_text := str(texts.get("level_record", "Recorde %d")) % int(record.get("score", 0))
-	stats.add_child(FrameCard.pill(record_text, UiKit.ui_icon("find_paw"), "gold", "LevelRecord"))
-	var combo_text := str(texts.get("level_combo", "Melhor combo ×%d")) % int(record.get("combo", 0))
-	stats.add_child(FrameCard.pill(combo_text, null, "neutral", "LevelCombo"))
-	box.add_child(stats)
-	for n in range(max_level, 0, -1):
-		box.add_child(_row(route, n, current))
-	var tail := Control.new()
-	tail.custom_minimum_size.y = 4.0
-	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(tail)
-	return box
-
-
-static func _row(route: String, n: int, current: int) -> Control:
-	var texts: Dictionary = Database.leash.get("texts", {})
-	var state := "done" if n < current else ("current" if n == current else "next")
-	var card := FrameCard.card("Level_%d" % n, state == "current", 8.0, 6.0)
-	card.set_meta("state", state)
-	card.custom_minimum_size.y = ROW_H
-	if state == "next":
-		card.modulate = Color(1, 1, 1, 0.62)
-	var row := UiKit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(row)
-	row.add_child(medal(n, 38.0, "LevelMedal_%d" % n))
-	var column := UiKit.vbox(2)
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(column)
-	var head := UiKit.flow(4)
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(head)
-	var title := str(texts.get("level_banner", "Nível %d")) % n
-	if n == 1:
-		title += " · " + str(texts.get("level_start", "Começo"))
-	elif n >= int(Database.leash.get("game", {}).get("level_rewards", {}).get("max", 10)):
-		title += " · " + str(texts.get("level_master", "Mestre"))
-	var title_label := StepCardUi.wood(title, 15, Palette.WOOD_INK)
-	title_label.name = "LevelTitle_%d" % n
-	head.add_child(title_label)
-	if n >= 2:
-		var gift := GameState.leash_level_gift(route, n)
-		head.add_child(StepCardUi.wood_chip(UiKit.ui_icon("coin"), "+%d" % int(gift.coins), "gold"))
-		for item_id: String in gift.get("items", {}):
-			head.add_child(StepCardUi.wood_chip(Database.item_icon(item_id), "×1", ""))
-	var second := UiKit.hbox(6)
-	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(second)
-	if n >= 2:
-		var line := StepCardUi.wood(change_line(n), 12, Palette.WOOD_INK)
-		line.name = "LevelChange_%d" % n
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.custom_minimum_size.x = 60.0
-		second.add_child(line)
-	# Direita: check nos feitos; no atual, as patinhas do melhor resultado do nível.
-	if state == "done":
-		var check := UiKit.icon(FrameCard.check_icon(), 22)
-		check.name = "LevelDone_%d" % n
-		check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(check)
-	elif state == "current":
-		var best := int(GameState.park.leash_best.get(route, 0))
-		var paws := UiKit.hbox(0)
-		paws.name = "LevelPaws"
-		paws.set_meta("paws", best)
-		paws.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		for i in 3:
-			var paw := UiKit.icon(CourageUi.paw_texture(i < best), 18)
-			paw.modulate = Color(1, 1, 1, 1.0 if i < best else 0.7)
-			paws.add_child(paw)
-		second.add_child(paws)
-	return card
+	return WalksUi.detail_board(route)

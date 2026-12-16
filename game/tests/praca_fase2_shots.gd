@@ -141,7 +141,6 @@ func _run() -> void:
 	await pause(1.2)
 	quiet()
 	await shot("d2_cap13_pipoca_timida_com_mao")
-	state.call("calm_friend")
 	await pause(0.8)
 	quiet()
 	await shot("d2b_cap13_depois_do_carinho_bandeja_livre")

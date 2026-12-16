@@ -352,7 +352,7 @@ func _run() -> void:
 	check((story_report.held as Array).has(story_index), "o relatório perfeito segura a história")
 	var story_result: Dictionary = state.call("leash_walk_finish", str(story_plan.id), story_report)
 	check(not story_result.has("error") and str(story_result.story) == "pipoca_meet", "história acalmada: " + str(story_result.get("error", "")))
-	check(int(story_result.courage) == 10, "5 do passeio + 2 da história + 3 da primeira vez com a Pipoca (veio %d)" % int(story_result.courage))
+	check(int(story_result.courage) == 12, "5 do passeio + 2 da história + 5 da primeira vez com a Pipoca (veio %d)" % int(story_result.courage))
 	check(_stat("calm") == 1, "calm conta o acalmado")
 	var story_again := _round("park_loop", true)
 	check(int(story_again.courage) == 0, "a história só paga uma vez (veio %d)" % int(story_again.courage))

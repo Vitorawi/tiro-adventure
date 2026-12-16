@@ -417,6 +417,8 @@ func _praca_step(recipes: Dictionary) -> void:
 					state.call("dev_leash_ready", route)
 					var result: Dictionary = state.call("dev_leash_walk", route, true)
 					check_walk(result, route)
+				elif key == "leash_training":  # "Até a Praça": o treino na coleira só conta ao terminar
+					state.call("finish_leash_training")
 				elif key == "calm":
 					for calm_route: String in ["park_loop", "park_lookout", "forest_trail", "sunset_walk"]:
 						state.call("dev_leash_ready", calm_route)
@@ -444,7 +446,7 @@ func _praca_step(recipes: Dictionary) -> void:
 				elif key.begins_with("rod:"):
 					state.call("give_rod", key.trim_prefix("rod:"))
 					state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), 1)
-				elif key.begins_with("friend_gift:") or key.begins_with("play_duo:") or key.begins_with("cart_item:") or key.begins_with("harvest:") or key.begins_with("feed:") or key.begins_with("feed_named:") or key.begins_with("cook_named:") or key.begins_with("buy_animal:") or key == "friend_level":
+				elif key.begins_with("friend_gift:") or key.begins_with("play_duo:") or key.begins_with("cart_item:") or key.begins_with("harvest:") or key.begins_with("feed:") or key.begins_with("feed_named:") or key.begins_with("cook_named:") or key.begins_with("buy_animal:") or key == "friend_level" or key == "fish_big" or key in ["park_tour", "courage_tour", "growth_tour", "forest_tour", "growth_check"] or key.begins_with("photo_open:"):
 					state.get("progress").stats[key] = maxi(int(state.get("progress").stats.get(key, 0)), int(goal.get("target", 1)))
 	_explorer_fixture()
 	if guard > 0:

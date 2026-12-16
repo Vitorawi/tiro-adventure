@@ -19,6 +19,7 @@
       "name": "Pipoca",
       "breed": "Vira-lata caramelo",
       "always": true,
+      "courage": 5,
       "npc": "dog_pipoca",
       "sprite_dir": "res://assets/sprites/characters/dog_pipoca/",
       "portrait": "res://assets/sprites/characters/dog_pipoca/portrait.png",

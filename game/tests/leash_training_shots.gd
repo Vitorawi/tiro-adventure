@@ -210,13 +210,6 @@ func _run() -> void:
 	print("altura máxima do pulo duplo: ", best)
 	await play_stage(walk, 3)
 	recording = ""
-	# Misturado: um quadro no meio.
-	var seen := 0
-	var guard := 0
-	while int((walk.get("_train") as Dictionary).get("stage", 0)) == 3 and str(walk.get("state")) != "training_done" and guard < 5000:
-		guard += 1
-		await play_stage(walk, 4)
-		break
 	await until(walk, "training_done", "", 200)
 	await pause(0.3)
 	for k in 12:

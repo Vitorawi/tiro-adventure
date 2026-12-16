@@ -255,15 +255,27 @@ func _panel() -> void:
 	check(panel.find_child("WalkCard_to_park", true, false) == null and panel.find_child("WalkCard_forest_trail", true, false) == null, "caminhos só-junto ficam fora da lista")
 	check(panel.find_child("CourageStrip", true, false) != null and panel.find_child("CourageBar", true, false) != null, "régua de coragem no topo")
 	check(panel.find_child("CourageReady", true, false) != null, "selo da coragem cheia do período")
-	var best := panel.find_child("LeashBest_park_loop", true, false)
-	check(best != null and int(best.get_meta("paws")) == 0, "melhores patinhas: nenhuma ainda")
-	state.get("park").leash_best["park_loop"] = 2
+	# As melhores patinhas moram nos números do detalhe do caminho (o cartão da lista mostra o objetivo do nível).
+	check(panel.find_child("LevelGoal_park_loop", true, false) != null and panel.find_child("LevelTrack_park_loop", true, false) != null, "cartão com a barra de níveis e o objetivo")
 	panel.queue_free()
+	await frames(2)
+	var detail: Control = load("res://scripts/ui/walks_ui.gd").call("detail_board", "park_loop")
+	root.add_child(detail)
+	await frames(3)
+	var best := detail.find_child("LeashBest_park_loop", true, false)
+	check(best != null and int(best.get_meta("paws")) == 0, "melhores patinhas: nenhuma ainda")
+	detail.queue_free()
+	await frames(2)
+	state.get("park").leash_best["park_loop"] = 2
+	detail = load("res://scripts/ui/walks_ui.gd").call("detail_board", "park_loop")
+	root.add_child(detail)
+	await frames(3)
+	check(int(detail.find_child("LeashBest_park_loop", true, false).get_meta("paws")) == 2, "melhores patinhas gravadas aparecem (2)")
+	detail.queue_free()
 	await frames(2)
 	panel = load("res://scripts/ui/progression_ui.gd").call("walks_panel")
 	root.add_child(panel)
 	await frames(3)
-	check(int(panel.find_child("LeashBest_park_loop", true, false).get_meta("paws")) == 2, "melhores patinhas gravadas aparecem (2)")
 	# Coragem cheia usada no período: o selo some.
 	state.get("park").courage_period = str(state.call("_leash_period"))
 	panel.queue_free()
@@ -390,9 +402,10 @@ func _full_round() -> void:
 		if bool(paw.get_meta("earned", false)):
 			earned += 1
 	check(earned == int(outcome.paws), "patinhas douradas = resultado (%d de %d)" % [earned, int(outcome.paws)])
-	var gain := main.find_child("CourageGain", true, false) as Label
+	var gain_chip := main.find_child("CourageGain", true, false)
+	var gain := gain_chip.find_child("Text", true, false) as Label if gain_chip != null else null
 	check(gain != null and ((gain.text.begins_with("+") and "coragem" in gain.text) or gain.text.begins_with("Agora ele é")), "ganho de coragem: '%s'" % (gain.text if gain != null else "?"))
-	check(main.find_child("CourageBar", true, false) != null, "régua de coragem na volta")
+	check((main.find_child("CourageBar", true, false) != null) == (gain != null and gain.text.begins_with("Agora ele é")), "régua de coragem só quando mudou de degrau")
 	check(main.find_child("FirstRoute", true, false) != null, "selo de caminho novo na 1ª vez")
 	check(main.find_child("EnterWorld", true, false) == null and main.find_child("CloseResult", true, false) != null, "caminho comum: só 'Oba!'")
 	var ok := main.find_child("CloseResult", true, false) as Control

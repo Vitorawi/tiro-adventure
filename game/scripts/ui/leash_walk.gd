@@ -30,8 +30,9 @@ const LAIS_H := 130.0
 const JUMP_H := 150.0
 ## Quantas vezes JUMP_H o Tiro sobe no pico do pulo duplo (para o balão e os testes saberem o teto).
 const DOUBLE_PEAK := 1.75
-## Altura mínima (px) dos dois botões grandes (cresce com a largura da tela).
-const PAD_H := 96.0
+## Altura mínima (px) dos dois botões grandes (cresce com a largura da tela). Baixos o bastante para não tapar o chão
+## logo abaixo das poças; a área de toque passa do desenho para cima (`PAD_REACH`).
+const PAD_H := 68.0
 ## Folga entre os botões grandes e a barra de abas, e quanto a área de toque deles passa do desenho para cima.
 const PAD_GAP := 12.0
 const PAD_REACH := 22.0
@@ -1378,7 +1379,7 @@ func _train_stage() -> Dictionary:
 
 func _train_need() -> int:
 	var st := _train_stage()
-	return int(st.get("count", 3)) + (0 if str(st.id) == "mixed" else 1)
+	return int(st.get("count", 3)) + 1  # o primeiro (congelado, com a mãozinha) não conta
 
 
 func _train_start() -> void:
@@ -1394,17 +1395,11 @@ func _train_spawn(first: bool) -> void:
 	var cfg := _train_cfg()
 	var st := _train_stage()
 	var pick := st
-	if str(st.id) == "mixed":
-		var order: Array = ["jump", "double", "duck", "jump", "duck", "double"]
-		var want: String = order[int(_train.hits) % order.size()]
-		for other: Dictionary in cfg.stages:
-			if str(other.id) == want:
-				pick = other
 	var ids: Array = pick.get("obstacles", ["puddle"])
 	var t_abs := _clock + float(cfg.get("gap", 3.0 if first else 2.4))
 	var event := {"i": _events.size(), "t": t_abs / _duration, "kind": "obstacle", "id": str(ids[int(_train.hits) % ids.size()]), "fam": str(pick.fam), "need": str(pick.need)}
 	_events.append(event)
-	_ev[int(event.i)] = {"phase": "wait", "freeze": first and str(st.id) != "mixed", "freeze_step": 0}
+	_ev[int(event.i)] = {"phase": "wait", "freeze": first, "freeze_step": 0}
 
 
 func _train_graded(i: int, grade: String) -> void:
@@ -1499,10 +1494,16 @@ func _level_banner() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(row)
-	row.add_child(LevelUi.medal(lvl, 30.0, "LevelBannerMedal"))
+	row.add_child(LevelUi.medal(lvl, 34.0, "LevelBannerMedal"))
 	var title := StepCardUi.wood(str(_texts.get("level_banner", "Nível %d")) % lvl, 20, Palette.WOOD_INK)
 	title.name = "LevelBannerTitle"
 	row.add_child(title)
+	# Objetivo do nível: 3 patinhas no passeio inteiro levam ao próximo (no último, "Mestre do caminho").
+	var goal_text := str(_texts.get("level_max", "Mestre do caminho!")) if GameState.leash_master(route) else str(_texts.get("level_goal", "Faça 3 patinhas para o Nível %d")) % (lvl + 1)
+	var goal := StepCardUi.wood(goal_text, 14, Palette.WOOD_INK)
+	goal.name = "LevelBannerGoal"
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(goal)
 	if news_text != "":
 		var news := StepCardUi.wood(news_text, 14, Palette.GO_INK)
 		news.name = "LevelBannerNews"
@@ -2061,8 +2062,8 @@ func _draw_pad(node: Control, kind: String) -> void:
 		node.draw_style_box(ring, Rect2(-3.0 * k, top - 3.0 * k, w + 6.0 * k, h - depth + 6.0 * k))
 	var names: Dictionary = _texts.get("buttons", {})
 	var label := str(names.get("hold" if holding_mode else kind, ""))
-	var font := HomeUi.theme(24).default_font
-	var px := int(24.0 * minf(k, 1.25))
+	var font := HomeUi.theme(22).default_font
+	var px := int(22.0 * minf(k, 1.25))
 	var text_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var icon_w := 30.0 * k
 	var x0 := (w - (icon_w + 8.0 * k + text_w)) * 0.5

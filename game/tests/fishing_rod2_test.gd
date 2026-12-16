@@ -371,7 +371,7 @@ func _story() -> void:
 	check(str(vara.line) == "angling" and str(vara.npc) == "bloblo" and str(vara.goals[0].key) == "rod:reel_rod", "8: merchant_fishing compra a vara")
 	check(vara.requirements.quests == ["cart_crate"], "8: merchant_fishing vem depois do caixote da carroça (Praça e mata, capítulo 15)")
 	check(int(vara.rewards.coins) == 20 and int(vara.rewards.items.bait_dough) == 4, "8: prêmio 20 moedas + 4 massas")
-	check(str(vara.go.place) == "workbench", "8: Ir leva à bancada (a vara de molinete ainda é do pacote da Vila até a etapa da bancada)")
+	check(str(vara.go.place) == "recipe:reel_rod" and str(vara.go.spot) == "workbench", "8: Ir leva à receita da vara na bancada (a vara de molinete ainda é do pacote da Vila até a etapa da bancada)")
 	check(str(q.merchant_regular.get("line")) == "merchant", "8: a linha do Feirante continua livre (sem travar o comércio)")
 	var carp: Dictionary = q.bloblo_carp
 	check(str(carp.npc) == "bloblo" and str(carp.goals[0].key) == "fish:fish_carp" and int(carp.rewards.coins) == 25, "8: bloblo_carp")

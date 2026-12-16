@@ -380,8 +380,10 @@ const PENDING_PRODUCE: Array[String] = ["crate"]
 
 ## Contadores do plano "Praça e mata": o Passear junto (E01), a coragem (E00) e os que as etapas 04, 06 e 07 criam.
 func _praca_counter(key: String) -> bool:
-	if key == "calm" or key == "routes" or key == "leash_training":
+	if key == "calm" or key == "routes" or key == "leash_training" or key == "park_tour" or key == "courage_tour" or key == "growth_tour" or key == "forest_tour" or key == "growth_check" or key == "gather_started" or key == "fish_big":
 		return true
+	if key.begins_with("photo_open:"):
+		return not db.call("photo", key.trim_prefix("photo_open:")).is_empty()
 	if key.begins_with("leash_walk:"):
 		return not db.get("walks").walks.get(key.trim_prefix("leash_walk:"), {}).get("leash", {}).is_empty()
 	if key.begins_with("route:"):

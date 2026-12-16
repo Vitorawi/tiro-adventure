@@ -181,9 +181,6 @@ func _ready() -> void:
 	PerfRecorder.end("room.spawn_npcs", perf_part)
 	_sync_friends()
 	Events.state_changed.connect(_sync_friends)
-	Events.state_changed.connect(_sync_calm_cue)
-	visibility_changed.connect(_sync_calm_cue)
-	_sync_calm_cue.call_deferred()
 	var friend_timer := Timer.new()
 	friend_timer.wait_time = 60.0
 	friend_timer.autostart = true
@@ -298,21 +295,6 @@ func npc_node(npc_id: String) -> NpcWorld:
 
 
 ## Reutiliza a IA, escala e navegação dos NPCs. Só recria quem entrou/saiu da janela.
-## Tímido no encontro: o Tiro da Praça treme com "!" até receber carinho; a mãozinha aponta para ele na 1ª vez.
-var _calm_pointed := false
-
-
-func _sync_calm_cue() -> void:
-	if world_id != "park" or not is_instance_valid(_dog):
-		return
-	var pending := GameState.calm_friend_pending() != "" and not GameState.dog.sleeping and not GameState.walking()
-	_dog.set_shy(pending)
-	if pending and not _calm_pointed and is_visible_in_tree():
-		_calm_pointed = true  # a mão e a fala vêm da lição `pipoca_calm` (segue o Tiro, que anda)
-	elif not pending:
-		_calm_pointed = false
-
-
 func _sync_friends() -> void:
 	var perf := PerfRecorder.begin()
 	_sync_friends_inner()
@@ -1784,19 +1766,6 @@ func _handle_tap(point: Vector2) -> bool:
 			npc.react()
 			FriendUi.open(npc.friend_id)
 			return true
-	if world_id == "park" and _dog and GameState.calm_friend_pending() != "" and _walker_hit(_dog, point):
-		if world_id == "park" and GameState.calm_friend_pending() != "":
-			# Encontro com a Pipoca: o Tiro está tímido e tremendo; o carinho aqui acalma e conta o objetivo.
-			var friend := GameState.calm_friend_pending()
-			var reason := GameState.calm_friend()
-			if reason == "":
-				for npc: NpcWorld in _npcs:
-					if npc.friend_id == friend and npc.visible:
-						_dog.react_at(&"sniff", npc.position)
-						npc.react()
-			else:
-				Events.toast_requested.emit(reason)
-			return true
 	for region: Node2D in _regions:
 		if region.visible and region.has_node("PurchaseMarker"):
 			var marker := region.get_node("PurchaseMarker") as WorldBalloon
@@ -2247,18 +2216,14 @@ func open_friend_tray(id: String) -> bool:
 			Events.sheet_close_requested.emit()
 			close_tray()
 			clear_pointer()
-			if not GameState.friend_met(id) or GameState.calm_friend_pending() == id:
+			if not GameState.friend_met(id):
 				# 1º encontro: sem bandeja. Aviso "Conheceu...", pulinho do amigo, câmera nos dois e o Tiro tímido com a mão.
 				GameState.greet_friend(id)  # (já conhecido: só conta em silêncio) o carinho no Tiro vem antes da bandeja
 				Motion.bounce(npc)
 				if is_instance_valid(_dog):
 					_tween_camera((_dog.position + npc.position) / 2.0, clampf(maxf(_zoom, 1.3), 0.9, 1.6))
-				_calm_pointed = false
-				_sync_calm_cue()
 				return true
 			FriendUi.tray(self, id, npc.position)
-			_calm_pointed = false  # se o carinho ainda está pendente, a mãozinha mostra o Tiro de novo
-			_sync_calm_cue()
 			return true
 	return false
 
@@ -3440,9 +3405,40 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 			if get_global_rect().grow(-24).has_point(mound):
 				return Rect2(mound - Vector2(36, 36), Vector2(72, 72))
 		return Rect2()
+	if kind.begins_with("place:"):
+		# Lugar tocável (sprite ou zona) com esta ação: a mão do guia aponta para ele.
+		var action := kind
+		for sprite in _objects:
+			if str(sprite.get_meta("action", "")) != action or not sprite.is_visible_in_tree():
+				continue
+			if sprite.has_meta("upgrade") and not GameState.has_upgrade(sprite.get_meta("upgrade")):
+				continue  # ainda é só o "+" de compra: o lugar não existe para tocar
+			var at := world_to_screen(sprite.position)
+			if get_global_rect().grow(-24).has_point(at):
+				return Rect2(at - Vector2(45, 65), Vector2(90, 90))
+		for zone: Dictionary in _room.get("zones", []):
+			if str(zone.get("action", "")) != action or not zone.has("polygon"):
+				continue
+			if not GameState.requirement_error(zone.get("requirements", {})) == "":
+				continue
+			var box := Rect2()
+			var first := true
+			for point: Vector2 in _polygon(zone.polygon):
+				var screen := world_to_screen(point)
+				box = Rect2(screen, Vector2.ZERO) if first else box.expand(screen)
+				first = false
+			if box.has_area() and get_global_rect().grow(-24).has_point(box.get_center()):
+				return box
+		return Rect2()
 	if kind.begins_with("buy:"):
 		# Marcador "+" (compra) do objeto: sprite com `upgrade` ainda não adquirido.
 		var wanted := kind.trim_prefix("buy:")
+		for sign_sprite in _objects:
+			# Compra por placa (bancada, armazém): a placa de compra é o alvo, enquanto ela estiver à vista.
+			if sign_sprite.get_meta("sign_upgrade", "") == wanted and sign_sprite.visible and sign_sprite.is_visible_in_tree() and not GameState.has_upgrade(wanted):
+				var plate := world_to_screen(sign_sprite.position + Vector2(0, -20))
+				if get_global_rect().grow(-24).has_point(plate):
+					return Rect2(plate - Vector2(40, 40), Vector2(80, 80))
 		for sprite in _objects:
 			if sprite.get_meta("upgrade", "") != wanted or GameState.has_upgrade(wanted) or sprite.get_meta("decoration", false):
 				continue

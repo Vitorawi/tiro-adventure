@@ -132,6 +132,7 @@ func _run() -> void:
 		if id.begins_with("nina_") and int(db.get("quests")[id].order) < 40:
 			p.claimed_quests[id] = true
 	p.claimed_quests["park_duo"] = true
+	p.claimed_quests["park_treat"] = true
 	p.claimed_quests["bloblo_chest"] = true  # passo da linha da Nina desde a etapa 08
 	var coins: int = state.get("coins")
 	state.call("_changed")  # a missão tem `auto_claim`: entrega sozinha, uma vez

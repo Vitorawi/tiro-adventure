@@ -44,7 +44,7 @@ func run() -> void:
 			check(int(db.quests[quest].get("chapter", 0)) == int(lesson.day), "a lição %s fica no capítulo do passo %s" % [id, quest])
 	for gone: String in ["eggs", "snack", "tricks", "growth", "soup", "key_dish", "meal_trick", "pair", "paw", "down", "clue", "checklist", "name", "bath"]:
 		check(not ids.has(gone), "lição que repetia saiu: " + gone)
-	check(db.week_tutorials.size() <= 55, "lições enxutas (39 da semana + 16 da Praça e mata: leash_on, leash_training, park_open, leash_first_walk, pipoca_hi, pipoca_calm, duo, fala, walk_menu, trail, trail_fred, trail_guide, wood_order, mel_hi, milk_dish, bolota_hi): %d" % db.week_tutorials.size())
+	check(db.week_tutorials.size() <= 81, "lições enxutas (39 da semana + 42 da Praça e mata, com as seis do capítulo 15, as seis do 16 e as quatro do 17: roll, lookout, growth_check_go, growth_check): %d" % db.week_tutorials.size())
 	# Os dois jeitos de passear: depois do 1º junto, a lição da Rua das flores mostra a coragem e a mão no Passear junto (verde).
 	check(not ids.has("leash_panel") and not ids.has("courage_bar"), "leash_panel e courage_bar saíram (a Nina explica na conversa)")
 	for lesson: Dictionary in db.week_tutorials:
@@ -52,7 +52,8 @@ func run() -> void:
 			var targets: Array = []
 			for tutorial_step: Dictionary in lesson.steps:
 				targets.append(str(tutorial_step.target))
-			check(targets == ["CourageStrip", "LeashGo_flower_street"], "walk_menu: coragem e Passear junto: %s" % [targets])
+			check(targets == ["WalkCard_flower_street", "LeashGo_flower_street"], "walk_menu: o caminho novo e o Passear junto (a coragem tem lição própria no capítulo 12): %s" % [targets])
+			check("nível" in str(lesson.steps[0].say), "a lição diz que cada caminho tem o seu nível")
 			check("sozinho" in str(lesson.steps[1].say) or "Deixar" in str(lesson.steps[1].say), "a lição cita o Deixar")
 	for balloon: String in ["missions", "bag"]:
 		for lesson: Dictionary in db.week_tutorials:

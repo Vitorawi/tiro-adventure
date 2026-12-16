@@ -339,15 +339,13 @@ func _text_hierarchy() -> void:
 			grid = sheet.find_child("SellGrid", true, false)
 			check(not bool(grid.get_child(0).get_meta("selected", false)) and bool(grid.get_child(1).get_meta("selected", false)), "Feira: toque transfere seleção e contorno")
 		if title == "Passeios":
-			var info := sheet.find_child("WalksInfo", true, false)
-			check(info != null and (info as Control).get_global_rect().size.x >= 44.0 and sheet.find_child("WalksFrame", true, false).is_ancestor_of(info), "Passeios: (i) de madeira na moldura, com alvo de 44")
+			var walks_panel: Node = panels[title]
+			check(walks_panel.has_meta("frame_left") and walks_panel.has_meta("sheet_actions"), "Passeios: (i) ao lado da placa da moldura")
 			for label: Node in panels[title].find_children("*", "Label", true, false):
 				if (label as Label).theme_type_variation == &"OverLabel":
 					check((label as Label).size.x >= (label as Label).get_theme_font("font").get_string_size((label as Label).text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, (label as Label).get_theme_font_size("font_size")).x, "Passeios: rótulo de seção cabe em uma linha")
 			for go: Node in sheet.find_children("StartWalk_*", "Button", true, false):
-				var card := go.get_parent().get_parent().get_parent()
-				var finds := card.find_child("WalkExclusives", true, false) as Control
-				check(finds != null and finds.global_position.y < (go as Control).global_position.y, "Passeios: faixa de achados no mesmo cartão, acima do Passear")
+				check((go as Control).get_global_rect().size.y >= 44.0, "Passeios: %s com alvo de 44" % go.name)
 	# Controle negativo: a regra precisa acusar o antigo erro, não apenas passar nas telas novas.
 	var bad := ui_kit.call("vbox") as VBoxContainer
 	var body: VBoxContainer = ui_kit.call("card", bad)

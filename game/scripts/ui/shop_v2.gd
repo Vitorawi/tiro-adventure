@@ -90,7 +90,13 @@ static func body(box: Control, node_name: String) -> Control:
 
 ## Abre a tela como `FramePanel` com o título dado (devolve false sem a casca `Main`: o chamador mostra na `Sheet`).
 static func open_content(title: String, content: Control) -> bool:
+	if main_node() == null:
+		return false
 	var spec := {"name": str(content.get_meta("frame_panel")), "title": str(content.get_meta("frame_title", title)), "content": content, "banner": bool(content.get_meta("banner", false))}
+	# Botões redondos ao lado da placa (fábricas que devolvem os controles): `frame_left` (ex.: o (i)) e `frame_right`.
+	for side: String in ["left", "right"]:
+		if content.has_meta("frame_" + side):
+			spec[side] = (content.get_meta("frame_" + side) as Callable).call()
 	return FramePanel.open(spec) != null
 
 

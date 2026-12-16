@@ -262,11 +262,11 @@ func _story_data() -> void:
 			ch13.append([int(q.order), id])
 	ch12.sort()
 	ch13.sort()
-	check(ch12.map(func(a: Array) -> String: return a[1]) == ["park_leash", "park_training", "park_meet_nina", "park_first_walk"], "capítulo 12: coleira, ida até a Praça, Nina, primeiro passeio (%s)" % [ch12])
-	check(ch13.map(func(a: Array) -> String: return a[1]).slice(0, 1) == ["park_pipoca"], "capítulo 13 começa pela Pipoca (%s)" % [ch13])
+	check(ch12.map(func(a: Array) -> String: return a[1]) == ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_courage", "park_photo"], "capítulo 12: coleira, ida até a Praça, passeio pela Praça, Nina, primeiro passeio, coragem, foto (%s)" % [ch12])
+	check(ch13.map(func(a: Array) -> String: return a[1]).slice(0, 2) == ["park_goal", "park_pipoca"], "capítulo 13 começa pelo Para crescer e pela Pipoca (%s)" % [ch13])
 	check(not quests.has("park_loop_walk") and str(quests.park_training.goals[0].key) == "leash_training" and str(quests.park_training.go.leash) == "training", "a ida a pé até a Praça é o treino (passo Até a Praça)")
 	check(db.get("worlds").park.requirements.stats.leash_training == 1 and not db.get("worlds").park.requirements.stats.has("leash_walk:to_park"), "a Praça abre pela ida (leash_training)")
-	check(str(quests.nina_walk.goals[0].key) == "leash_walk:park_loop" and bool(quests.nina_walk.get("auto_claim", false)), "o passeio é pedido pela Nina e se entrega sozinho")
+	check(str(quests.nina_walk.goals[0].key) == "walk:park_loop" and bool(quests.nina_walk.get("auto_claim", false)), "o passeio é pedido pela Nina (junto ou deixando ir) e se entrega sozinho")
 	check(str(quests.park_first_walk.go.leash) == "park_loop" and str(quests.park_first_walk.shared_with) == "nina_walk", "o passo da história aponta para o passeio da Nina")
 	check(not (db.get("leash").story_events as Dictionary).has("pipoca_meet"), "a Pipoca não pula mais dentro do minijogo")
 	var cfg: Dictionary = db.get("leash")
@@ -424,9 +424,8 @@ func _training_flow() -> void:
 	check(float(walk.get("_vy")) > 0.0 or float(walk.get("_h")) > 1.0, "o segundo toque no ar vira pulo duplo")
 	_autoplay(walk, 3)
 	check(int((walk.get("_train") as Dictionary).stage) >= 3, "lição 3 completa")
-	# Misturado.
-	_autoplay(walk, 4)
-	check(str(walk.get("state")) == "training_done", "treino completo (%s)" % str(walk.get("state")))
+	# Sem a etapa "tudo junto": o pulo duplo já fecha o treino (o primeiro passeio com a Nina vem logo depois).
+	check(str(walk.get("state")) == "training_done", "treino completo depois das três lições (%s)" % str(walk.get("state")))
 	check((walk.get("_tut_button") as Control).visible, "cartão final com o botão verde")
 	check(not (walk.get("_finish") as Control).visible, "no cartão final o X some: só o botão verde")
 	for i in 120:

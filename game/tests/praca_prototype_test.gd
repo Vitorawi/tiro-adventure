@@ -73,7 +73,10 @@ func _play_first_steps() -> void:
 	check(_progress().claimed_quests.has("park_leash"), "passo 1 entregue sozinho")
 	check(_progress().call("current_main_quest") == "park_training", "passo 2 = a ida até a Praça")
 	check(state.call("finish_leash_training") == "", "ida feita (treino)")
-	check(_progress().call("current_main_quest") == "park_meet_nina", "passo 3 = falar com a Nina")
+	check(_progress().call("current_main_quest") == "park_tour", "passo 3 = conhecer a Praça")
+	state.call("finish_park_tour")
+	check(_progress().call("current_main_quest") == "park_meet_nina", "passo 4 = falar com a Nina")
+	_progress().seen["ui:places_entered:park"] = true
 	state.call("talk_to", "nina")
 	check(_progress().call("current_main_quest") == "park_first_walk", "passo 4 aberto")
 	check(state.call("leash_walk_error", "park_loop") == "", "Passear junto na Volta: " + str(state.call("leash_walk_error", "park_loop")))
@@ -118,6 +121,7 @@ func _guide_checks() -> void:
 	check(str(places.call("world_error", "park")) != "" and str(places.call("world_leash_route", "park")) == "training", "a coleira ainda não abre a Praça: falta a ida")
 	check(state.call("finish_leash_training") == "", "ida feita (treino)")
 	check(str(places.call("world_error", "park")) == "", "a ida abre a Praça")
+	state.call("finish_park_tour")  # sem o passeio pela Praça a Nina não aparece
 	state.call("talk_to", "nina")
 	check(state.call("leash_walk_error", "park_loop") == "", "o passeio pode começar: " + str(state.call("leash_walk_error", "park_loop")))
 	var reason := str(_progress().call("requirement_error", {"stats": {"leash_walk:forest_trail": 1}}))

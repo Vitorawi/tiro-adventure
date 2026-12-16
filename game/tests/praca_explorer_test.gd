@@ -163,7 +163,7 @@ func _bike() -> void:
 	check(str(result.get("story", "")) == "bike", "o resultado marca o susto da história")
 	check(bool(state.get("park").calm_story.get("bike", false)), "a bicicleta fica registrada")
 	check(int(state.call("courage")) - courage_before >= 2 + 14, "os 2 da bicicleta e os 14 de chegar lá em cima entram: %d" % (int(state.call("courage")) - courage_before))
-	check(int(state.call("courage")) >= 70 and _progress().call("current_main_quest") == "growth_6_explorer", "o Mirante fecha o Aventureiro (70) e se entrega sozinho: %d" % int(state.call("courage")))
+	check(int(state.call("courage")) >= 70 and _progress().call("current_main_quest") == "park_check", "o Mirante fecha o Aventureiro (70) e se entrega sozinho; próximo: Tudo pronto?: %d" % int(state.call("courage")))
 	check(int((result.get("items", {}) as Dictionary).get("shiny_pebble", 0)) >= 1 and _inv().call("count", "shiny_pebble") >= 1, "1ª vez no mirante dá a pedrinha brilhante: " + str(result.get("items")))
 
 
@@ -356,6 +356,8 @@ func _story() -> void:
 	_progress().stats["courage"] = 70
 	for id in ["lookout_roll", "lookout_walk"]:
 		_progress().claimed_quests[id] = true
+	check(_progress().call("current_main_quest") == "park_check", "o 17 pede conferir o Para crescer: " + str(_progress().call("current_main_quest")))
+	state.call("finish_growth_check")
 	check(_progress().call("current_main_quest") == "growth_6_explorer", "último passo do 17: " + str(_progress().call("current_main_quest")))
 	state.get("growth").phase = "explorer"
 	check(state.call("claim_quest", "growth_6_explorer") == "", "recebe o Aventureiro: " + str(state.call("quest_error", "growth_6_explorer")))

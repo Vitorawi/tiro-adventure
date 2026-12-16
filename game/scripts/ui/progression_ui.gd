@@ -27,9 +27,9 @@ static func npc_introduction(npc_id: String, index: int = 0) -> Control:
 					Events.sheet_close_requested.emit()
 					claim_quest_fx(id, box.get_global_rect().get_center())
 					return
-			# Apresentação que termina levando a outro lugar (a Nina: "Vamos!" começa o primeiro passeio, direto).
+			# Apresentação que termina levando a outro lugar (a Nina: "Vamos!" abre o painel de passeios, onde o guia ensina os dois botões).
 			var after: Dictionary = npc.get("after_intro", {})
-			if not after.is_empty() and (not after.has("leash") or GameState.leash_required(str(after.leash))):
+			if not after.is_empty():
 				Events.sheet_close_requested.emit()
 				Places.go.call_deferred(after)
 				return

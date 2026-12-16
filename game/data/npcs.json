@@ -105,28 +105,13 @@
     "greeting": "Bora passear?",
     "requirements": {
       "quests": [
-        "park_training"
+        "park_tour"
       ]
     },
     "introduction": [
       "Oi! Eu sou a Nina, adestradora da Praça. Vieram a pé até aqui? Que filhote esperto!",
-      "Tem dois jeitos de passear.",
-      "Dessa vez vamos juntos, para usar tudo que você aprendeu!"
+      "Tem dois jeitos de passear: junto, na coleira, ou deixando o Tiro ir sozinho. Vem, que eu te mostro no painel de passeios!"
     ],
-    "introduction_cards": {
-      "1": [
-        {
-          "id": "junto",
-          "icon": "item_first_leash",
-          "text": "Passear junto: você guia e acha mais coisas"
-        },
-        {
-          "id": "deixar",
-          "icon": "ctl:clock",
-          "text": "Deixar: ele vai sozinho e volta depois"
-        }
-      ]
-    },
     "services": [
       "walk",
       "training"

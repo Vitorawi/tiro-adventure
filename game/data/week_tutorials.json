@@ -936,6 +936,34 @@
       "late": true
     },
     {
+      "id": "park_tour",
+      "day": 12,
+      "title": "Conhecer a Praça",
+      "format": "hand",
+      "npc": "lais",
+      "sequence": true,
+      "finish": "park_tour",
+      "text": "O portão leva aos passeios e a trilha, mais para frente, vai ao Bosque. Depois a Praça ganha pet shop e banco.",
+      "steps": [
+        {
+          "target": "@place_walk",
+          "say": "Este é o portão dos passeios. É por aqui que o Tiro sai para passear.",
+          "advance": "tap"
+        },
+        {
+          "target": "@place_trail",
+          "say": "Aqui começa a trilha do Bosque. Ainda está fechada: fica para mais para frente.",
+          "advance": "tap"
+        }
+      ],
+      "done": "park_tour",
+      "quest": "park_tour",
+      "late": true,
+      "resume": {
+        "world": "park"
+      }
+    },
+    {
       "id": "park_open",
       "day": 12,
       "title": "A Praça abriu!",
@@ -957,26 +985,190 @@
       "late": true
     },
     {
+      "id": "walk_choice",
+      "day": 12,
+      "title": "Dois jeitos de passear",
+      "format": "hand",
+      "npc": "nina",
+      "sequence": true,
+      "text": "Passear junto: você guia o Tiro na coleira e ganha mais coragem. Deixar: ele vai sozinho e volta depois com achados.",
+      "steps": [
+        {
+          "target": "LeashGo_park_loop",
+          "say": "Passear junto: você guia o Tiro na coleira, pulando e agachando. Rende mais coragem!",
+          "advance": "tap"
+        },
+        {
+          "target": "StartWalk_park_loop",
+          "say": "Deixar: o Tiro vai sozinho e volta depois com achados. Bom para quando você está sem tempo.",
+          "advance": "tap"
+        },
+        {
+          "target": "LeashGo_park_loop",
+          "also": "StartWalk_park_loop",
+          "say": "Agora escolha um dos dois!"
+        }
+      ],
+      "done": "walk:park_loop",
+      "min_value": 1,
+      "quest": "nina_walk",
+      "late": true
+    },
+    {
       "id": "leash_first_walk",
       "day": 12,
       "title": "O primeiro passeio",
       "format": "hand",
       "npc": "nina",
-      "text": "Dessa vez vocês passeiam juntos, com tudo o que aprenderam. Toque em Ir.",
+      "text": "O painel de passeios mostra os dois jeitos de passear. Toque em Ir.",
       "steps": [
         {
           "target": "NextStep",
-          "say": "Toque aqui e depois em Ir: a volta na Praça com a Nina!"
+          "say": "Toque aqui e depois em Ir: o painel de passeios."
         },
         {
           "target": "StepCardGo",
           "say": "Toque em Ir para começar."
         }
       ],
-      "done": "leash_walk:park_loop",
+      "done": "walk:park_loop",
       "min_value": 1,
-      "quest": "park_first_walk",
+      "quest": "nina_walk",
       "late": true
+    },
+    {
+      "id": "courage_go",
+      "day": 12,
+      "title": "A coragem do Tiro",
+      "format": "hand",
+      "npc": "nina",
+      "text": "No painel de passeios fica a régua de coragem do Tiro.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: o painel de passeios tem a régua de coragem."
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir para abrir o painel de passeios."
+        }
+      ],
+      "done": "courage_tour",
+      "quest": "park_courage",
+      "late": true
+    },
+    {
+      "id": "courage_strip",
+      "day": 12,
+      "title": "A régua de coragem",
+      "format": "hand",
+      "npc": "nina",
+      "sequence": true,
+      "finish": "courage_tour",
+      "text": "Cada passeio dá coragem ao Tiro. Cada degrau da régua abre um passeio novo, e no Aventureiro ele pode crescer.",
+      "steps": [
+        {
+          "target": "CourageStrip",
+          "say": "Esta é a coragem do Tiro. Quanto mais ele passeia, mais corajoso fica.",
+          "advance": "tap"
+        },
+        {
+          "target": "CourageStrip",
+          "say": "Cada degrau abre um passeio: Curioso, a Rua das flores; Corajosinho, a trilha; Valente, o pôr do sol; Destemido, o Mirante.",
+          "advance": "tap"
+        },
+        {
+          "target": "CourageStrip",
+          "say": "No degrau Aventureiro o Tiro está pronto para crescer. Passeie bastante!",
+          "advance": "tap"
+        }
+      ],
+      "done": "courage_tour",
+      "quest": "park_courage",
+      "late": true,
+      "resume": {
+        "world": "park",
+        "place": "walk"
+      }
+    },
+    {
+      "id": "photo_first_walk",
+      "day": 12,
+      "title": "A foto do passeio",
+      "format": "hand",
+      "npc": "lais",
+      "text": "A foto do primeiro passeio chegou fechadinha no Álbum. Toque nela para abrir.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: a foto do passeio está no Álbum."
+        },
+        {
+          "target": "AlbumButton",
+          "say": "Toque no Álbum: a foto do primeiro passeio chegou!"
+        },
+        {
+          "target": "AlbumCard_h_first_walk",
+          "say": "Esta é a foto do passeio, fechadinha. Toque para abrir!"
+        }
+      ],
+      "done": "photo_open:h_first_walk",
+      "quest": "park_photo",
+      "late": true
+    },
+    {
+      "id": "growth_go",
+      "day": 13,
+      "title": "Rumo ao Aventureiro",
+      "format": "hand",
+      "npc": "lais",
+      "text": "O painel Para crescer mostra o que falta para o Tiro virar Aventureiro.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: vamos ver o que falta para o Tiro crescer."
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir para abrir o Para crescer."
+        }
+      ],
+      "done": "growth_tour",
+      "quest": "park_goal",
+      "late": true
+    },
+    {
+      "id": "growth_tour",
+      "day": 13,
+      "title": "Para crescer",
+      "format": "hand",
+      "npc": "lais",
+      "sequence": true,
+      "finish": "growth_tour",
+      "text": "Aqui estão todos os passos para o Tiro virar Aventureiro, por grupo.",
+      "steps": [
+        {
+          "target": "GrowthHeroCard",
+          "say": "Agora o objetivo é o Tiro virar Aventureiro! Aqui ele aparece como é hoje e como vai ficar.",
+          "advance": "tap"
+        },
+        {
+          "target": "GrowthNextCard",
+          "say": "Este é o próximo passo. O botão verde ajuda a fazer.",
+          "advance": "tap"
+        },
+        {
+          "target": "GrowthSteps",
+          "say": "Estes são os passos do Aventureiro, por grupo: comida, cuidados, truques, brincar. Quando todos estiverem prontos, ele cresce!",
+          "advance": "tap"
+        }
+      ],
+      "done": "growth_tour",
+      "quest": "park_goal",
+      "late": true,
+      "resume": {
+        "growth": true
+      }
     },
     {
       "id": "pipoca_hi",
@@ -996,25 +1188,6 @@
         }
       ],
       "done": "friend_met:pipoca",
-      "quest": "nina_pipoca",
-      "late": true
-    },
-    {
-      "id": "pipoca_calm",
-      "day": 13,
-      "title": "Carinho no Tiro",
-      "format": "hand",
-      "npc": "nina",
-      "text": "Ele ficou com vergonha. Faça carinho nele!",
-      "steps": [
-        {
-          "target": "@dog",
-          "say": "Ele ficou com vergonha. Faça carinho nele!",
-          "veil": false
-        }
-      ],
-      "after": "friend_met:pipoca",
-      "done": "calm",
       "quest": "nina_pipoca",
       "late": true
     },
@@ -1040,6 +1213,35 @@
         "place": "friend:pipoca"
       },
       "quest": "park_duo",
+      "late": true
+    },
+    {
+      "id": "pipoca_treat",
+      "day": 13,
+      "title": "Um petisco para a Pipoca",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Toque na Pipoca e dê um petisco: ela ganha um coração.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a Pipoca espera um petisco."
+        },
+        {
+          "target": "@npc_dog_pipoca",
+          "say": "Agora um petisco para a Pipoca. Toque nela!"
+        },
+        {
+          "target": "GiveTreat",
+          "say": "Toque em Dar petisco: ela ganha o primeiro coração!"
+        }
+      ],
+      "done": "friend_gift:pipoca",
+      "resume": {
+        "world": "park",
+        "place": "friend:pipoca"
+      },
+      "quest": "park_treat",
       "late": true
     },
     {
@@ -1073,12 +1275,12 @@
       "title": "Dois jeitos de passear",
       "format": "hand",
       "npc": "nina",
+      "text": "Cada caminho tem o seu próprio nível. Passear junto rende mais coragem e achados; deixar passear: ele vai sozinho e volta depois.",
       "sequence": true,
-      "text": "Passear junto rende mais coragem e achados. Deixar passear: ele vai sozinho e volta depois.",
       "steps": [
         {
-          "target": "CourageStrip",
-          "say": "Cada degrau de coragem abre um caminho novo.",
+          "target": "WalkCard_flower_street",
+          "say": "A Rua das flores é um caminho novo. Cada caminho tem o seu próprio nível: ele sobe quando você passeia por ele.",
           "advance": "tap"
         },
         {
@@ -1155,6 +1357,93 @@
       ],
       "done": "talk:guide",
       "quest": "guide_meet",
+      "late": true
+    },
+    {
+      "id": "fred_treat",
+      "day": 14,
+      "title": "Um petisco para o Fred",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Toque no Fred e dê um petisco: ele ganha um coração.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Fred espera um petisco."
+        },
+        {
+          "target": "@npc_dog_fred",
+          "say": "O Fred gosta de chips de batata-doce. Toque nele!"
+        },
+        {
+          "target": "GiveTreat",
+          "say": "Toque em Dar petisco: o Fred ganha o primeiro coração!"
+        }
+      ],
+      "done": "friend_gift:fred",
+      "resume": {
+        "world": "park",
+        "place": "friend:fred"
+      },
+      "quest": "trail_fred_treat",
+      "late": true
+    },
+    {
+      "id": "forest_tour",
+      "day": 14,
+      "title": "Conhecer o Bosque",
+      "format": "hand",
+      "npc": "guide",
+      "sequence": true,
+      "finish": "forest_tour",
+      "text": "O Bosque é o lugar de buscar madeira. Cada busca leva um tempo e o Bosque tem vagas.",
+      "steps": [
+        {
+          "target": "@place_trees",
+          "say": "Este é o Bosque. É aqui que o Tiro busca madeira e outros materiais.",
+          "advance": "tap"
+        },
+        {
+          "target": "@place_trees",
+          "say": "Você escolhe o que buscar e volta depois: a busca termina mesmo com o jogo fechado, e você recolhe.",
+          "advance": "tap"
+        },
+        {
+          "target": "@place_trees",
+          "say": "No começo o Bosque tem uma vaga: uma busca por vez. Quanto mais você busca, mais vagas ele ganha!",
+          "advance": "tap"
+        }
+      ],
+      "done": "forest_tour",
+      "resume": {
+        "world": "nature"
+      },
+      "quest": "park_forest_tour",
+      "late": true
+    },
+    {
+      "id": "wood_gather",
+      "day": 14,
+      "title": "Buscar madeira",
+      "format": "hand",
+      "npc": "guide",
+      "text": "No Bosque, toque em Buscar para o Tiro juntar madeira.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: vamos buscar madeira no Bosque."
+        },
+        {
+          "target": "Material_wood",
+          "say": "Toque em Buscar: a madeira fica na vaga lá em cima, com o tempo que falta."
+        }
+      ],
+      "done": "gather_started",
+      "resume": {
+        "world": "nature",
+        "place": "trees"
+      },
+      "quest": "guide_wood",
       "late": true
     },
     {
@@ -1293,7 +1582,7 @@
       "title": "O Bolota",
       "format": "hand",
       "npc": "nina",
-      "text": "O Bolota é medroso igual ao Tiro. Toque nele e dê um petisco.",
+      "text": "O Bolota é medroso igual ao Tiro e só aparece para quem já é Valente. Toque nele para conhecer.",
       "steps": [
         {
           "target": "NextStep",
@@ -1301,12 +1590,515 @@
         },
         {
           "target": "@npc_dog_bolota",
-          "say": "O Bolota! Toque nele e depois dê um petisco."
+          "say": "O Bolota! Toque nele para conhecer."
         }
       ],
       "done": "friend_met:bolota",
       "quest": "park_bolota",
       "late": true
+    },
+    {
+      "id": "bench_buy",
+      "day": 15,
+      "title": "Montar a bancada",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "No Sítio, toque na placa de compra da bancada e depois em Construir. É nela que o Tiro e a vovó fazem tábuas.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a bancada fica no Sítio, perto da casa."
+        },
+        {
+          "target": "@buy_workbench",
+          "say": "Toque na placa de compra da bancada."
+        },
+        {
+          "target": "BuildUpgrade",
+          "say": "Agora toque em Construir."
+        },
+        {
+          "target": "@buy_workbench",
+          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "when": "no_coins",
+          "veil": false
+        }
+      ],
+      "upgrade": "workbench",
+      "done": "owned:workbench",
+      "quest": "main_4_bench",
+      "resume": {
+        "world": "farm",
+        "place": "buy:workbench"
+      },
+      "late": true
+    },
+    {
+      "id": "plank_make",
+      "day": 15,
+      "title": "Fazer tábuas",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Na bancada, escolha a tábua e toque em Fazer. Três madeiras viram uma tábua.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: as tábuas se fazem na bancada."
+        },
+        {
+          "target": "Dish_plank",
+          "say": "Escolha a tábua.",
+          "when": "unpicked:Dish_plank"
+        },
+        {
+          "target": "QueueButton",
+          "say": "Toque em Fazer: a tábua fica pronta com o tempo.",
+          "when": "picked:Dish_plank"
+        }
+      ],
+      "done": "queued:plank",
+      "quest": "build_planks",
+      "resume": {
+        "world": "farm",
+        "place": "workbench"
+      },
+      "late": true
+    },
+    {
+      "id": "warehouse_buy",
+      "day": 15,
+      "title": "Montar o armazém",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Madeira, pedra e outros materiais precisam de casa: toque na placa do armazém e em Construir.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o armazém fica no Sítio."
+        },
+        {
+          "target": "@buy_warehouse",
+          "say": "Toque na placa de compra do armazém."
+        },
+        {
+          "target": "BuildUpgrade",
+          "say": "Agora toque em Construir."
+        },
+        {
+          "target": "@buy_warehouse",
+          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "when": "no_coins",
+          "veil": false
+        }
+      ],
+      "upgrade": "warehouse",
+      "done": "owned:warehouse",
+      "quest": "main_4_materials",
+      "resume": {
+        "world": "farm",
+        "place": "buy:warehouse"
+      },
+      "late": true
+    },
+    {
+      "id": "stick_give",
+      "day": 15,
+      "title": "O graveto do Tiro",
+      "format": "hand",
+      "npc": "lais",
+      "text": "O graveto está na Mochila. Toque nele e escolha Dar para o Tiro roer.",
+      "steps": [
+        {
+          "target": "BagTab",
+          "say": "O graveto ficou pronto! Abra a Mochila."
+        },
+        {
+          "target": "Item_stick_chew",
+          "say": "Aqui está o graveto de mastigar. Toque nele."
+        },
+        {
+          "target": "GiveGrowth_stick_chew",
+          "say": "Toque em Dar para o Tiro ganhar o graveto."
+        }
+      ],
+      "done": "delivered:stick_chew",
+      "after": "produce:stick_chew",
+      "quest": "build_chew",
+      "resume": {
+        "world": "farm",
+        "place": "workbench"
+      },
+      "late": true
+    },
+    {
+      "id": "reel_make",
+      "day": 15,
+      "title": "Vara de molinete",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Na bancada, escolha a vara de molinete e toque em Fazer. Ela pega peixe grande.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a vara se faz na bancada."
+        },
+        {
+          "target": "Dish_reel_rod",
+          "say": "Escolha a vara de molinete.",
+          "when": "unpicked:Dish_reel_rod"
+        },
+        {
+          "target": "QueueButton",
+          "say": "Toque em Fazer: a vara fica pronta com o tempo.",
+          "when": "picked:Dish_reel_rod"
+        }
+      ],
+      "done": "queued:reel_rod",
+      "quest": "merchant_fishing",
+      "resume": {
+        "world": "farm",
+        "place": "workbench"
+      },
+      "late": true
+    },
+    {
+      "id": "mel_treat",
+      "day": 15,
+      "title": "Um biscoito para a Mel",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Toque na Mel e dê um biscoito: ela ganha um coração.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a Mel espera um biscoito."
+        },
+        {
+          "target": "@npc_dog_mel",
+          "say": "A Mel adora biscoito de aveia com leite. Toque nela!"
+        },
+        {
+          "target": "GiveTreat",
+          "say": "Toque em Dar petisco: a Mel ganha o terceiro coração!"
+        }
+      ],
+      "done": "friend_gift:mel",
+      "quest": "park_mel_treat",
+      "resume": {
+        "world": "park",
+        "place": "friend:mel"
+      },
+      "late": true
+    },
+    {
+      "id": "cow_barn_buy",
+      "day": 16,
+      "title": "Montar o curral",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "No Sítio, toque na placa de compra do curral e depois em Construir. É lá que as vacas moram e dão leite.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o curral fica no Sítio."
+        },
+        {
+          "target": "@buy_cow_barn",
+          "say": "Toque na placa de compra do curral."
+        },
+        {
+          "target": "BuildUpgrade",
+          "say": "Agora toque em Construir."
+        },
+        {
+          "target": "@buy_cow_barn",
+          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "when": "no_coins",
+          "veil": false
+        }
+      ],
+      "upgrade": "cow_barn",
+      "done": "owned:cow_barn",
+      "quest": "farm_cow_barn",
+      "resume": {
+        "world": "farm",
+        "place": "buy:cow_barn"
+      },
+      "late": true
+    },
+    {
+      "id": "cow_buy",
+      "day": 16,
+      "title": "A primeira vaca",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Toque no curral e em Comprar vaca. A vaca dá leite todo dia.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o curral está vazio. Vamos escolher a primeira vaca."
+        },
+        {
+          "target": "AnimalAction",
+          "say": "Toque em Comprar vaca."
+        },
+        {
+          "target": "Buy_cow_white",
+          "say": "Escolha a vaca pintadinha: ela dá leite."
+        },
+        {
+          "target": "Locked_Buy_cow_white",
+          "say": "Faltam moedas. Venda colheitas e volte aqui.",
+          "veil": false
+        }
+      ],
+      "done": "buy_animal:cow_barn",
+      "quest": "farm_first_cow",
+      "resume": {
+        "world": "farm",
+        "place": "cow_barn"
+      },
+      "late": true
+    },
+    {
+      "id": "wheat_plant",
+      "day": 16,
+      "title": "Plantar trigo",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "A vaca come trigo. Arraste o trigo até um canteiro vazio e, quando crescer, toque nele para colher.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o trigo se planta nos canteiros."
+        },
+        {
+          "target": "@plot",
+          "say": "Toque num canteiro vazio."
+        },
+        {
+          "target": "Tile_wheat",
+          "say": "Arraste o trigo até o canteiro.",
+          "gesture": "plot"
+        },
+        {
+          "target": "@harvest",
+          "say": "O trigo está pronto! Toque nele para colher."
+        }
+      ],
+      "done": "harvest:wheat",
+      "quest": "farm_milk",
+      "resume": {
+        "world": "farm",
+        "place": "look:plots"
+      },
+      "late": true
+    },
+    {
+      "id": "cow_feed",
+      "day": 16,
+      "title": "Dar trigo à vaca",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Toque no curral e em Alimentar. A vaca come o trigo e, com o tempo, dá leite.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a vaca já pode comer o trigo."
+        },
+        {
+          "target": "AnimalAction",
+          "say": "Toque em Alimentar: a vaca come o trigo e dá leite."
+        }
+      ],
+      "after": "harvest:wheat",
+      "done": "queued:milk",
+      "quest": "farm_milk",
+      "resume": {
+        "world": "farm",
+        "place": "cow_barn"
+      },
+      "late": true
+    },
+    {
+      "id": "big_fish",
+      "day": 16,
+      "title": "Peixe grande",
+      "format": "hand",
+      "npc": "bloblo",
+      "text": "Vara de molinete e massa de milho pescam peixe grande. Toque na lagoa, escolha os dois e segure Arremessar.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: a lagoa fica no Sítio."
+        },
+        {
+          "target": "@place_fishing",
+          "say": "Toque na lagoa para pescar."
+        },
+        {
+          "target": "Rod_reel_rod",
+          "say": "Escolha a vara de molinete.",
+          "when": "unpicked:Rod_reel_rod"
+        },
+        {
+          "target": "Bait_bait_dough",
+          "say": "Escolha a massa de milho: ela atrai peixe grande.",
+          "when": "unpicked:Bait_bait_dough"
+        },
+        {
+          "target": "Locked_CastButton",
+          "say": "Falta isca: a massa de milho se faz no fogão, com milho.",
+          "veil": false
+        },
+        {
+          "target": "CastButton",
+          "say": "Segure Arremessar e solte para lançar a linha.",
+          "when": "picked:Bait_bait_dough"
+        }
+      ],
+      "done": "fish_big",
+      "quest": "farm_big_fish",
+      "resume": {
+        "world": "farm",
+        "place": "fishing"
+      },
+      "late": true
+    },
+    {
+      "id": "bolota_treat",
+      "day": 16,
+      "title": "Um picolé para o Bolota",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Toque no Bolota e dê o picolé: ele ganha um coração e o Tiro ganha coragem. Falta pouco para Destemido!",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: o Bolota espera um picolé."
+        },
+        {
+          "target": "@npc_dog_bolota",
+          "say": "O Bolota adora picolé de banana com leite. Toque nele!"
+        },
+        {
+          "target": "GiveTreat",
+          "say": "Toque em Dar petisco: o Bolota ganha um coração!"
+        }
+      ],
+      "after": "friend_met:bolota",
+      "done": "friend_gift:bolota",
+      "quest": "park_bolota",
+      "resume": {
+        "world": "park",
+        "place": "friend:bolota"
+      },
+      "late": true
+    },
+    {
+      "id": "roll",
+      "day": 17,
+      "title": "Rola, Tiro!",
+      "format": "hand",
+      "npc": "nina",
+      "text": "Vou ensinar o Rola. Toque em mim, escolha Treino e desenhe uma roda para a direita quando o cartão chegar ao anel.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir: vou ensinar o Rola."
+        },
+        {
+          "target": "@npc_nina",
+          "say": "Vou ensinar o Rola. Toque em mim!"
+        },
+        {
+          "target": "ServiceGo_training",
+          "say": "Toque em Treino."
+        },
+        {
+          "target": "Train_roll",
+          "say": "Toque em Treinar no Rola."
+        },
+        {
+          "target": "TrickPad",
+          "say": "Quando o cartão chegar ao anel, desenhe uma roda para a direita, no quadrado.",
+          "veil": false
+        }
+      ],
+      "done": "trick_learned:roll",
+      "quest": "lookout_roll",
+      "late": true
+    },
+    {
+      "id": "lookout",
+      "day": 17,
+      "title": "O mirante",
+      "format": "hand",
+      "npc": "lais",
+      "text": "O mirante é um passeio junto. Se passar uma bicicleta e o Tiro se assustar, segure a coleira: aperte e segure o botão Segurar até ela passar.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e em Ir. Se passar uma bicicleta, segure o botão Segurar até ela passar!"
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir: vamos subir ao mirante juntos."
+        }
+      ],
+      "done": "leash_walk:park_lookout",
+      "min_value": 1,
+      "quest": "lookout_walk",
+      "late": true
+    },
+    {
+      "id": "growth_check_go",
+      "day": 17,
+      "title": "Tudo pronto?",
+      "format": "hand",
+      "npc": "lais",
+      "text": "O painel Para crescer mostra se falta alguma coisa antes de o Tiro virar Aventureiro.",
+      "steps": [
+        {
+          "target": "NextStep",
+          "say": "Toque aqui e depois em Ir: vamos ver se está tudo pronto."
+        },
+        {
+          "target": "StepCardGo",
+          "say": "Toque em Ir para abrir o Para crescer."
+        }
+      ],
+      "done": "growth_check",
+      "quest": "park_check",
+      "late": true
+    },
+    {
+      "id": "growth_check",
+      "day": 17,
+      "title": "Tudo pronto?",
+      "format": "hand",
+      "npc": "lais",
+      "sequence": true,
+      "finish": "growth_check",
+      "text": "Veja aqui o que ainda falta. Quando tudo estiver pronto, o Tiro cresce!",
+      "steps": [
+        {
+          "target": "GrowthHeroCard",
+          "say": "Quase lá! Quando todos os passos estiverem feitos, o botão Crescer! aparece.",
+          "advance": "tap"
+        },
+        {
+          "target": "GrowthSteps",
+          "say": "Se ainda falta algum passo, toque nele: ele mostra onde fazer. Tudo feito? Então é só crescer!",
+          "advance": "tap"
+        }
+      ],
+      "done": "growth_check",
+      "quest": "park_check",
+      "late": true,
+      "resume": {
+        "growth": true
+      }
     }
   ]
 }

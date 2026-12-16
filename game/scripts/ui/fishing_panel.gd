@@ -235,6 +235,7 @@ func _rod_row() -> Control:
 		var selected := id == _rod_id()
 		var tile := StationWood.recipe_tile({"icon": _rod_icon(id), "caption": str(def.get("name", id)).replace("Vara de ", "").replace("Vara do ", "")}, "selected" if selected else "normal", null)
 		tile.name = "Rod_" + id
+		tile.set_meta("selected", selected)
 		tile.pressed.connect(_choose_rod.bind(id))
 		row.add_child(tile)
 	return column
@@ -258,6 +259,7 @@ func _bait_row() -> Control:
 			entry["error"] = "Sem " + Database.item_name(id).to_lower()
 		var tile := StationWood.recipe_tile(entry, state, null)
 		tile.name = "Bait_" + id
+		tile.set_meta("selected", state == "selected")
 		tile.pressed.connect(_choose_bait.bind(id, count))
 		row.add_child(tile)
 	return column

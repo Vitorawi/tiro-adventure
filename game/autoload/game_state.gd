@@ -1778,6 +1778,7 @@ func cook_many(recipe_id: String, count: int, stars: int = 1, together: bool = f
 		target.queue.back()["job"] = job
 		if animal:
 			target.queue.back()["animals"] = [roster[animal_slot]]
+	_count("queued:" + recipe_id, count)  # o guia da bancada termina ao pôr na fila (o produzido só conta ao recolher)
 	_changed()
 	if animal:
 		Events.world_activity.emit(&"feed_animal", station_id, -1)
@@ -4265,6 +4266,7 @@ func start_gathering(site: String, index: int, route_id: String = "", resource: 
 	var start := now()
 	jobs[index] = {"id": route_id, "resource": resource, "started_at": start, "ready_at": start + float(data.seconds), "rewards": data.rewards.duplicate(true), "player_xp": int(data.get("player_xp", 5)), "nature_xp": route_nature_xp(route_id)}
 	progress.gathering[site] = jobs
+	_count("gather_started")
 	_changed()
 	return ""
 
@@ -5340,7 +5342,7 @@ func dev_walk_return() -> void:
 	return_due_walk()
 	if walk_state.active() or walk_ready():
 		return
-	for quest: String in ["park_leash", "park_training", "park_meet_nina", "park_first_walk", "nina_meet", "nina_walk"]:
+	for quest: String in ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "nina_meet", "nina_walk"]:
 		progress.claimed_quests[quest] = true
 	progress.stats["leash_training"] = maxi(1, progress.stat("leash_training"))
 	dog.set_sleeping(false, now())
@@ -5718,7 +5720,7 @@ func _dev_complete_quest(id: String) -> void:
 			_dev_complete_quest(goal.key)
 		elif goal.type == "growth" and growth.phase_index() < growth.phase_index(str(goal.key)):
 			dev_set_phase(str(goal.key))
-		elif goal.type == "stat" and (str(goal.key).begins_with("leash_walk:") or str(goal.key) == "leash_training"):
+		elif goal.type == "stat" and (str(goal.key).begins_with("leash_walk:") or str(goal.key) in ["leash_training", "park_tour", "courage_tour", "growth_tour", "forest_tour", "growth_check"] or str(goal.key).begins_with("photo_open:")):
 			# Praça e mata: o atalho DEV também conta o Passear junto que abre a Praça e a trilha.
 			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
@@ -6719,6 +6721,7 @@ func open_photo_card(id: String) -> String:
 	var level := forced if forced > 0 else _roll_rarity(id)
 	album.photos[id]["sealed"] = photo_sealed(id) - 1
 	_count("photo_opens")
+	_count("photo_open:" + id)  # passos da história pedem uma foto em particular (ex.: a do primeiro passeio)
 	_apply_photo_roll(id, level, "tutorial" if forced > 0 else "open", true, "open")
 	return ""
 
@@ -7725,6 +7728,12 @@ func _migrate_leash_training() -> void:
 			progress.stats["leash_training"] = 1
 		if not claimed.has("park_training"):
 			claimed["park_training"] = true
+	if claimed.has("park_first_walk") or claimed.has("nina_meet") or claimed.has("park_meet_nina") or claimed.has("park_loop_walk"):
+		# A Praça já foi conhecida: o passo do passeio guiado não reaparece.
+		if progress.stat("park_tour") < 1:
+			progress.stats["park_tour"] = 1
+		if not claimed.has("park_tour"):
+			claimed["park_tour"] = true
 	var open_route := str(park.leash_open.get("route", ""))
 	if not park.leash_open.is_empty() and not (Database.walks.get("walks", {}) as Dictionary).has(open_route):
 		dog.apply({"energy": float(park.leash_open.get("energy", 0))}, now())
@@ -8602,6 +8611,8 @@ func finish_fishing(result: Dictionary) -> String:
 	_recipe_source("fish")
 	_count("fish_size:" + str(size.class))
 	_count("fish_size:%s:%s" % [size.class, fish_id])
+	if str(def.bait) in ["bait_dough", "bait_lure"]:
+		_count("fish_big")  # peixe de vara melhor (carpa, pacu, tambaqui...): o "peixe grande" do ensopado (capítulo 16)
 	if size.class == "giant":
 		_count("fish_size:large")
 		_count("fish_size:large:" + fish_id)
@@ -10032,38 +10043,6 @@ func _friend_heart_reward(id: String, gifts: int) -> Dictionary:
 	return reward
 
 
-## Amigo cujo encontro está pedindo carinho no Tiro: um passo ativo tem o objetivo `calm` com `friend`, o amigo já foi
-## conhecido e o carinho ainda não foi feito. Devolve "" se nenhum. O Tiro da Praça fica tímido e tremendo até receber o carinho.
-func calm_friend_pending() -> String:
-	var steps: Array = progress.active_steps().values()
-	steps.append(progress.current_main_quest())
-	for quest_id: Variant in steps:
-		for goal: Dictionary in Database.quests.get(str(quest_id), {}).get("goals", []):
-			var friend := str(goal.get("friend", ""))
-			if str(goal.get("type", "")) == "stat" and str(goal.get("key", "")) == "calm" and friend != "" and friend_met(friend) \
-					and goal_value(goal) < int(goal.get("target", 1)):
-				return friend
-	return ""
-
-
-## Carinho no Tiro durante o encontro (Praça). Conta o mesmo `calm` do susto do passeio.
-func calm_friend_error() -> String:
-	return "" if calm_friend_pending() != "" else "Ele não precisa de carinho agora"
-
-
-func calm_friend() -> String:
-	var friend := calm_friend_pending()
-	if friend == "":
-		return calm_friend_error()
-	_count("calm")
-	_gain_courage("friend_calm")
-	dog.apply({"happiness": 4}, now())
-	Events.tiro_said.emit("Ufa! Com carinho passa o medo.")
-	Events.notice_requested.emit("info", "O Tiro relaxou perto d%s %s" % [str(friend_def(friend).get("article", "a")), friend_def(friend).name], "friend:" + friend)
-	_changed()
-	return ""
-
-
 ## Já conheceu esse amigo (cumprimentou no passeio ou ao tocar nele na Praça)?
 func friend_met(id: String) -> bool:
 	return progress.stat("friend_met:" + id) > 0
@@ -10773,6 +10752,46 @@ func finish_home_tour() -> void:
 	if progress.stat("home_tour") > 0:
 		return
 	_count("home_tour")
+	_changed()
+
+
+## Fim do passeio guiado pela Praça (capítulo 12): conta o objetivo do passo "Conhecer a Praça".
+func finish_park_tour() -> void:
+	if progress.stat("park_tour") > 0:
+		return
+	_count("park_tour")
+	_changed()
+
+
+## Fim da lição do Para crescer (capítulo 13): conta o objetivo "Rumo ao Aventureiro".
+func finish_growth_tour() -> void:
+	if progress.stat("growth_tour") > 0:
+		return
+	_count("growth_tour")
+	_changed()
+
+
+## Fim da lição "Tudo pronto?" no Para crescer (capítulo 17): conta o objetivo de conferir o que falta.
+func finish_growth_check() -> void:
+	if progress.stat("growth_check") > 0:
+		return
+	_count("growth_check")
+	_changed()
+
+
+## Fim da lição do Bosque (capítulo 14): conta o objetivo "Conhecer o Bosque".
+func finish_forest_tour() -> void:
+	if progress.stat("forest_tour") > 0:
+		return
+	_count("forest_tour")
+	_changed()
+
+
+## Fim da lição da régua de coragem no painel de passeios (capítulo 12): conta o objetivo "A coragem do Tiro".
+func finish_courage_tour() -> void:
+	if progress.stat("courage_tour") > 0:
+		return
+	_count("courage_tour")
 	_changed()
 
 

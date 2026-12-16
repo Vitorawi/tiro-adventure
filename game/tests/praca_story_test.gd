@@ -11,12 +11,12 @@ var places: GDScript
 var failures := 0
 
 const NEW_STEPS := {
-	12: ["park_leash", "park_training", "park_meet_nina", "park_first_walk"],
-	13: ["park_pipoca", "park_duo", "park_talk", "park_flowers"],
-	14: ["trail_fred", "trail_guide", "trail_walk", "trail_wood", "trail_pebbles"],
-	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel"],
-	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "lais_fish_stew", "park_bolota"],
-	17: ["lookout_roll", "lookout_walk", "growth_6_explorer"],
+	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_courage", "park_photo"],
+	13: ["park_goal", "park_pipoca", "park_duo", "park_treat", "park_talk", "park_flowers"],
+	14: ["trail_fred", "trail_fred_treat", "trail_guide", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"],
+	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"],
+	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"],
+	17: ["lookout_roll", "lookout_walk", "park_check", "growth_6_explorer"],
 }
 
 
@@ -140,7 +140,7 @@ func _integrity() -> void:
 				if str(goal.type) == "owned":
 					var needs := int(data.upgrades[str(goal.key)].get("requirements", {}).get("chapter", 0))
 					check(needs <= chapter, "%s: %s pede o capítulo %d (> %d)" % [id, goal.key, needs, chapter])
-	check(quests.nina_meet.requirements.quests == ["park_training"] and quests.nina_walk.requirements.quests == ["nina_meet"] and quests.nina_pipoca.requirements.quests == ["park_meet_nina", "park_first_walk"] and int(quests.nina_pipoca.order) == 30 and int(quests.nina_sewing.order) == 110, "linha da Nina na ordem nova")
+	check(quests.nina_meet.requirements.quests == ["park_tour"] and quests.nina_walk.requirements.quests == ["nina_meet"] and quests.nina_pipoca.requirements.quests == ["park_meet_nina", "park_first_walk"] and int(quests.nina_pipoca.order) == 30 and int(quests.nina_sewing.order) == 110, "linha da Nina na ordem nova")
 	check(quests.guide_pebbles.line == "guide" and int(quests.guide_pebbles.order) == 21, "guide_pebbles existe na linha do Guia")
 	check(quests.merchant_fishing.npc == "bloblo" and quests.merchant_meet.requirements.chapter == 18, "angling é da vovó e o Feirante vem no capítulo 18")
 
@@ -166,7 +166,9 @@ func _chapter_twelve() -> void:
 	# A coleira NÃO abre a Praça: a ida a pé (o treino) é que abre.
 	check(_world_error("park") != "", "a Praça segue fechada com só a coleira")
 	check(state.call("finish_leash_training") == "", "a caminhada até a Praça (treino na coleira)")
-	check(_progress().call("current_main_quest") == "park_meet_nina", "ida entregue sozinha; passo 3: conhecer a Nina")
+	check(_progress().call("current_main_quest") == "park_tour", "ida entregue sozinha; passo 3: conhecer a Praça")
+	state.call("finish_park_tour")
+	check(_progress().call("current_main_quest") == "park_meet_nina", "passeio pela Praça entregue sozinho; passo 4: conhecer a Nina")
 	check(_world_error("park") == "", "a Praça abriu com a ida")
 	check(bool(_progress().call("npc_visible", "nina")), "a Nina aparece na Praça")
 	check(not bool(_progress().call("npc_visible", "dog_pipoca")), "a Pipoca só aparece depois do primeiro passeio")
@@ -184,9 +186,13 @@ func _chapter_twelve() -> void:
 	coins = state.get("coins")
 	_round("park_loop")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o passeio conta leash_walk:park_loop e é o único")
+	check(_progress().call("current_main_quest") == "park_courage", "depois do passeio: a coragem do Tiro")
+	state.call("finish_courage_tour")
+	check(_progress().call("current_main_quest") == "park_photo", "depois da régua: a foto do passeio")
+	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre (conta photo_open)")
 	check(state.get("coins") >= coins + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios do primeiro passeio e do capítulo 12 entraram sozinhos")
 	check(int(state.call("courage")) >= 6, "coragem chegou a Curioso: %d" % int(state.call("courage")))
-	check(_progress().call("chapter_index") == 13 and _progress().call("current_main_quest") == "park_pipoca", "capítulo 13 ativo, pela Pipoca")
+	check(_progress().call("chapter_index") == 13 and _progress().call("current_main_quest") == "park_goal", "capítulo 13 ativo, pelo Para crescer")
 	check(bool(_progress().call("npc_visible", "dog_pipoca")), "a Pipoca aparece depois do primeiro passeio")
 	check(_world_error("village") != "" and _world_error("nature") != "", "Vila e Natureza seguem fechadas")
 

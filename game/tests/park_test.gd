@@ -51,6 +51,7 @@ func _run() -> void:
 	check(places.call("world_error", "park") != "", "só a coleira não abre a Praça")
 	state.call("finish_leash_training")  # a ida a pé até a Praça
 	progress.claimed_quests["park_training"] = true  # (o passo se entregaria sozinho na história; aqui a história não anda)
+	progress.claimed_quests["park_tour"] = true
 	state.call("_changed")
 	check(places.call("world_error", "park") == "", "Praça abre com a coleira e a ida")
 	var keys: Array = progress.unlocked_keys()
@@ -67,7 +68,7 @@ func _run() -> void:
 	places.call("open_npc", "nina")
 	root.get_node("Events").sheet_requested.disconnect(discard)
 	check(progress.claimed_quests.has("nina_meet"), "conversa conclui e entrega nina_meet sozinha")
-	check((db.get("npcs").nina.introduction as Array).size() == 3, "apresentação com 3 falas")
+	check((db.get("npcs").nina.introduction as Array).size() == 2, "apresentação com 2 falas")
 	check(not progress.claimed_quests.has("nina_walk"), "nina_walk espera o primeiro passeio")
 	check(progress.current_main_quest() != "", "história segue")
 	var target: Dictionary = places.call("goal_target", {"type": "stat", "key": "walk"})
@@ -120,7 +121,7 @@ func _run() -> void:
 	check(not result.is_empty() and result.id == "park_loop" and not state.call("walk_ready"), "bagagem guardada sozinha na volta")
 	check(not state.call("walking"), "Tiro de volta")
 	check(state.get("coins") >= had_coins + 6, "moedas do passeio")
-	check(not progress.claimed_quests.has("nina_walk"), "o passeio de tempo não entrega o passo da Nina (pede o Passear junto)")
+	check(progress.claimed_quests.has("nina_walk"), "o passeio de tempo também entrega o passo da Nina (junto ou deixando ir)")
 	check(state.get("dog").get_need("happiness", state.call("now")) > happy_before - 0.01, "volta mais feliz")
 	check(state.get("dog").get_need("hygiene", state.call("now")) < hygiene_before, "volta sujinho")
 	check(progress.stat("walk") == 1 and progress.stat("walk:park_loop") == 1, "contadores walk")
@@ -251,7 +252,7 @@ func _room_checks() -> void:
 	await process_frame
 	check(panel.find_child("WalkSlot", true, false) == null and panel.find_child("CollectWalk", true, false) == null, "sem bagagem: nem espaço nem botão Guardar")
 	check(panel.find_child("WalkCard_park_loop", true, false) != null, "cartão do passeio")
-	check(panel.find_child("WalksInfo", true, false) != null, "(i) do painel")
+	check(panel.has_meta("frame_left") and panel.has_meta("sheet_actions"), "(i) do painel (botão redondo ao lado da placa)")
 	var walk_error: String = state.call("walk_error", "park_loop")
 	var start := panel.find_child("StartWalk_park_loop", true, false)
 	if walk_error == "":

@@ -226,4 +226,6 @@ func _chapter() -> void:
 	check(state.call("friend_unlocked", "mel"), "Mel liberada")
 	check(str(state.call("greet_friend", "mel")) == "" or state.call("friend_met", "mel"), "conhece a Mel")
 	check(_progress().claimed_quests.has("park_mel"), "recebe park_mel: " + str(state.call("quest_error", "park_mel")))
+	check(_progress().call("current_main_quest") == "park_mel_treat", "passo do biscoito da Mel: " + str(_progress().call("current_main_quest")))
+	check(str(state.call("give_friend", "mel")) == "", "dá o biscoito à Mel: " + str(state.call("give_friend_error", "mel")))
 	check(_progress().call("chapter_index") == 16 and _progress().call("current_main_quest") == "farm_cow_barn", "capítulo 16 ativo: " + str(_progress().call("current_main_quest")))

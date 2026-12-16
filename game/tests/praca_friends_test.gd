@@ -62,7 +62,7 @@ func _chapter_thirteen() -> void:
 	for chapter in range(1, 13):
 		for id: String in _progress().main_quests(chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "park_leash", "park_first_walk"]:
+	for id: String in ["nina_meet", "nina_walk", "park_leash", "park_first_walk", "park_goal"]:
 		_progress().claimed_quests[id] = true
 	state.get("growth").phase = "teething"
 	_progress().stats["leash_walk:park_loop"] = 2
@@ -104,7 +104,7 @@ func _greet() -> void:
 	var error := str(state.call("greet_friend", "pipoca"))
 	check(error == "", "cumprimenta a Pipoca: " + error)
 	check(_stat("friend_greet:pipoca") == 1 and _stat("friend_met:pipoca") == 1, "1ª vez conta greet e met")
-	check(int(state.call("courage")) == courage_before + 3, "encontro dá 3 de coragem: %d" % (int(state.call("courage")) - courage_before))
+	check(int(state.call("courage")) == courage_before + 5, "encontro dá 5 de coragem: %d" % (int(state.call("courage")) - courage_before))
 	check(met_signals == ["pipoca"], "sinal friend_met uma vez")
 	check(state.call("friend_met", "pipoca"), "friend_met é verdadeiro")
 	check(state.call("friend_hearts", "pipoca") == 0 and int(state.get("friend_state").call("entry", "pipoca").gifts) == 0, "cumprimentar não dá coração")
@@ -139,6 +139,7 @@ func _duo() -> void:
 	var settings: Dictionary = db.get("friends").settings
 	check(settings.has("duo") and float(settings.duo.friend_catch) > 0.0, "friends.json tem settings.duo")
 	state.call("dev_content_day", 13)
+	_progress().claimed_quests["park_goal"] = true
 	state.get("dog").needs["happiness"] = 20.0
 	state.get("dog").updated_at = float(state.get("test_time"))
 	check(str(state.call("play_duo_error", "mel")) != "", "Mel trancada não brinca")
@@ -182,6 +183,7 @@ func _forced_friend() -> void:
 	_progress().stats["courage_level:2"] = 1
 	_progress().claimed_quests["park_pipoca"] = true
 	_progress().claimed_quests["park_duo"] = true
+	_progress().claimed_quests["park_treat"] = true
 	_progress().claimed_quests["park_talk"] = true
 	_progress().claimed_quests["park_flowers"] = true
 	check(state.call("friend_unlocked", "fred"), "Fred liberado pela coragem")
@@ -199,12 +201,12 @@ func _chapter() -> void:
 	_chapter_thirteen()
 	met_signals.clear()
 	state.call("dev_content_day", 13)
+	_progress().claimed_quests["park_goal"] = true
 	_advance(8.0 * 3600.0)
 	# park_pipoca = nina_pipoca (shared_with): conhece e acalma.
 	check(_progress().call("current_main_quest") == "park_pipoca", "começa em park_pipoca")
 	check(state.call("greet_friend", "pipoca") == "", "encontro com a Pipoca na Praça")
-	check(state.call("calm_friend") == "", "carinho no Tiro tímido")
-	check(state.call("friend_met", "pipoca") and _stat("calm") >= 1, "Pipoca conhecida e acalmada")
+	check(state.call("friend_met", "pipoca"), "Pipoca conhecida")
 	check(_progress().claimed_quests.has("nina_pipoca"), "nina_pipoca entregue sozinha")
 	check(_progress().call("current_main_quest") == "park_duo", "passo 2: brincar junto: " + str(_progress().call("current_main_quest")))
 	# Bolinha a dois real.
@@ -218,7 +220,12 @@ func _chapter() -> void:
 		state.call("yard_finish_throw", int(round.id), false)
 	check(_stat("play_duo:pipoca") == 1, "play_duo:pipoca = 1")
 	check(_progress().claimed_quests.has("park_duo"), "passo 2 entregue sozinho")
-	check(_progress().call("current_main_quest") == "park_talk", "passo 3: Fala")
+	check(_progress().call("current_main_quest") == "park_treat", "passo 3: um petisco para a Pipoca")
+	check(state.get("inventory").call("count", "carrot_snack") >= 1, "o prêmio da bolinha traz o petisco")
+	check(state.call("give_friend", "pipoca") == "", "dá o petisco à Pipoca")
+	check(state.call("friend_hearts", "pipoca") == 1, "a Pipoca ganha o primeiro coração")
+	check(_progress().claimed_quests.has("park_treat"), "passo do petisco entregue sozinho")
+	check(_progress().call("current_main_quest") == "park_talk", "passo 4: Fala")
 	# Treino da Nina: o truque talk aprende de verdade.
 	var talk: Dictionary = db.get("progression").tricks.talk
 	check(str(state.call("requirement_error", talk.requirements)) == "", "Fala está liberado: " + str(state.call("requirement_error", talk.requirements)))

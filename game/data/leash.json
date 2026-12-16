@@ -1115,15 +1115,6 @@
         "text": "Toque em Pular e, no ar, de novo!",
         "retry": "Quase! Pular, e Pular de novo no ar",
         "ok": "Isso!"
-      },
-      {
-        "id": "mixed",
-        "need": "mixed",
-        "count": 6,
-        "name": "Até a Praça",
-        "text": "Agora tudo junto!",
-        "retry": "Quase! De novo",
-        "ok": "Isso!"
       }
     ],
     "second_tap": "Toque em Pular de novo, no ar!",

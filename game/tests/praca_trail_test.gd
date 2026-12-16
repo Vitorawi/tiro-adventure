@@ -174,6 +174,8 @@ func _chapter() -> void:
 	check("fred" in state.call("friends_present"), "Fred aparece na Praça")
 	check(str(state.call("greet_friend", "fred")) == "" and state.call("friend_met", "fred"), "conhece o Fred")
 	check(_progress().claimed_quests.has("trail_fred"), "trail_fred entregue sozinho")
+	check(_progress().call("current_main_quest") == "trail_fred_treat", "passo 1b: o petisco do Fred")
+	check(str(state.call("give_friend", "fred")) == "" and _progress().claimed_quests.has("trail_fred_treat"), "petisco dado e passo entregue sozinho")
 	# Guia: conversa na Praça; trail_guide acompanha guide_meet (shared_with).
 	check(_progress().call("current_main_quest") == "trail_guide", "passo 2: o Guia: " + str(_progress().call("current_main_quest")))
 	check(str(db.call("npc_world", "guide")) == "park", "o Guia está na Praça (primeiro mundo aberto)")
@@ -191,6 +193,8 @@ func _chapter() -> void:
 	check(str(state.call("requirement_error", db.get("worlds").nature.requirements)) == "", "Natureza aberta pelo passeio")
 	check(_progress().claimed_quests.has("trail_walk"), "trail_walk entregue sozinho")
 	# Madeira (Primeiro caminho, fresh).
+	check(_progress().call("current_main_quest") == "park_forest_tour", "passo 3b: conhecer o Bosque: " + str(_progress().call("current_main_quest")))
+	state.call("finish_forest_tour")
 	check(_progress().call("current_main_quest") == "trail_wood", "passo 4: madeira: " + str(_progress().call("current_main_quest")))
 	check(str(state.call("start_next_gathering", "trees", "lane", "wood")) == "", "busca de madeira")
 	state.call("dev_finish_timers")

@@ -80,15 +80,22 @@ func report_for(plan: Dictionary) -> Dictionary:
 	var results := {}
 	var dug: Array = []
 	var held: Array = []
+	var powers: Array = []
 	var n_scent := 0
 	var n_scare := 0
 	for event: Dictionary in plan.events:
 		var kind := str(event.kind)
 		var i := int(event.i)
-		if kind in ["obstacle", "treat"]:
+		if kind == "power":
+			if float((i * 53) % 100) / 100.0 < float(q.green):
+				powers.append(i)
+		elif kind in ["obstacle", "treat", "bone"]:
 			var roll := float((i * 37) % 100) / 100.0
 			var skill := float(q.green)
-			results[str(i)] = "perfect" if roll < skill * 0.6 else ("good" if roll < skill else "miss")
+			var grade := "perfect" if roll < skill * 0.6 else ("good" if roll < skill else "miss")
+			if kind == "bone" and grade == "miss":
+				continue  # o osso dourado nunca tem nota "miss": quem erra deixa o osso sem nota
+			results[str(i)] = grade
 		elif kind == "scent":
 			n_scent += 1
 			if float(n_scent) <= ceil(float(q.sniff) * 10.0) and (q.sniff >= 1.0 or n_scent % 2 == 1):
@@ -102,7 +109,7 @@ func report_for(plan: Dictionary) -> Dictionary:
 	var greeted: Array = []
 	if bool(q.greet):
 		greeted = _plan_friends(plan)
-	var report := {"elapsed": float(plan.duration) + 2.0, "results": results, "dug": dug, "held": held, "greeted": greeted}
+	var report := {"elapsed": float(plan.duration) + 2.0, "results": results, "dug": dug, "held": held, "powers": powers, "greeted": greeted, "level": int(plan.get("level", 1))}
 	var total: Dictionary = rules.call("tally", plan, report, rules_data())
 	report["score"] = int(total.score)
 	report["max_combo"] = int(total.max_combo)
@@ -440,6 +447,33 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 	if key == "leash_training":
 		action("treino na coleira")
 		return state.finish_leash_training() == ""
+	if key == "park_tour":
+		action("praça")
+		state.finish_park_tour()
+		return true
+	if key == "courage_tour":
+		action("praça")
+		state.finish_courage_tour()
+		return true
+	if key == "growth_tour":
+		action("crescimento")
+		state.finish_growth_tour()
+		return true
+	if key == "forest_tour":
+		action("bosque")
+		state.finish_forest_tour()
+		return true
+	if key == "growth_check":
+		action("crescimento")
+		state.finish_growth_check()
+		return true
+	if key.begins_with("photo_open:"):
+		var photo := key.get_slice(":", 1)
+		if state.photo_sealed(photo) > 0:
+			action("álbum")
+			return state.open_photo_card(photo) == ""
+		stuck_log.append("foto %s ainda não chegou" % photo)
+		return false
 	if key.begins_with("leash_walk:"):
 		return not walk(key.get_slice(":", 1)).is_empty()
 	if key.begins_with("route:"):
@@ -486,6 +520,8 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 		return true
 	if key == "rod:reel_rod":
 		return make("reel_rod")
+	if key == "fish_big":
+		return big_fish()
 	if key.begins_with("cook_named:") or key.begins_with("feed_named:"):
 		return milk_porridge()
 	if key.begins_with("feed:"):
@@ -606,6 +642,27 @@ func milk_porridge() -> bool:
 		return false
 	action("cuidar")
 	return bool(state.feed(item))
+
+
+## Peixe grande (capítulo 16): vara de molinete e massa de milho, tudo pelas ações reais da pesca.
+func big_fish() -> bool:
+	if state.current_rod() != "reel_rod":
+		return make("reel_rod")
+	for guard in 6:
+		if int(state.progress.stat("fish_big")) > 0:
+			return true
+		action("lagoa")
+		if state.inventory.count("bait_dough") == 0:
+			buy("dough_pack")
+		if state.cast("bait_dough", 2, false) != "":
+			return false
+		wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
+		action("lagoa")
+		if state.hook() != "":
+			state.miss_bite()
+			continue
+		state.finish_fishing({"caught": true, "score": 0.9, "perfect": false, "chest": false})
+	return int(state.progress.stat("fish_big")) > 0
 
 
 func fish_stew() -> bool:

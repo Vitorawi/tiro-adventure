@@ -144,6 +144,7 @@ func _run() -> void:
 	# (g) bandeja do Bolota com o favorito e (h) depois de dar o picolé.
 	_chapter_sixteen()
 	state.get("progress").claimed_quests["farm_milk_porridge"] = true
+	state.get("progress").claimed_quests["farm_big_fish"] = true
 	state.get("progress").claimed_quests["lais_fish_stew"] = true
 	state.get("friend_state").visitor = "bolota"
 	state.get("friend_state").visitor_window = state.call("friend_window")

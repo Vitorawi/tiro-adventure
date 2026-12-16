@@ -94,7 +94,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var intro := is_instance_valid(main.get("_intro"))
-	var blocked: bool = (main.call("story_card_pending") and not intro) or CardViewer.is_open() or AnglerTutorial.is_active() or AlbumTutorial.is_active() or LessonGuide.is_active()
+	var blocked: bool = (main.call("story_card_pending") and not intro) or CardViewer.is_open() or AnglerTutorial.is_active() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy()
 	if blocked:
 		hide()
 		return
@@ -207,6 +207,9 @@ func _covered_by_layer(name: String) -> bool:
 	var purchase := PurchaseCard.current()
 	if purchase != null:
 		layers.append(purchase)
+	var album := AlbumPanel.current()
+	if album != null:
+		layers.append(album)
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and ActionTray.is_open(room):
 			layers.append(ActionTray.current)
@@ -289,6 +292,8 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		market_sold = GameState.progress.stat("sold:farm") > int(data.sold_base) or GameState.progress.stat("sold:farm:carrot") >= 4
 	if lesson.id == "wish" and stages.size() >= 5:
 		return _locate_wish()
+	if lesson.id == "wheat_plant" and _wheat_growing() and not _target("@harvest").has_area():
+		return {}  # o trigo já está crescendo: sem mão até ficar pronto
 	if lesson.get("sequence", false) and not stages.is_empty():
 		# Passos em ordem: só o da vez aparece (avança por evento ou por "Entendi").
 		var seq := int(record(lesson.id).get("seq", 0))
@@ -307,6 +312,13 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			continue
 		if target in ["@inv_slot", "@inv_picker", "@inv_cook"] and not GameState.week.tutorial.get("invent_type_chosen", false):
 			continue
+		# "picked:<nó>" / "unpicked:<nó>": o passo só vale com aquele cartão escolhido (ou não) na bandeja ou no painel.
+		var picked_rule := str(stages[i].get("when", ""))
+		if picked_rule.begins_with("picked:") or picked_rule.begins_with("unpicked:"):
+			var picked_node := main.find_child(picked_rule.get_slice(":", 1), true, false)
+			var is_picked: bool = is_instance_valid(picked_node) and picked_node.is_visible_in_tree() and bool(picked_node.get_meta("selected", false))
+			if is_picked != picked_rule.begins_with("picked:"):
+				continue
 		if lesson.has("upgrade"):
 			# Compra de construção (geladeira): sem moedas, só os passos "no_coins" (mostram onde comprar e explicam,
 			# sem véu); com moedas, só os passos normais. Assim o guia não volta sempre ao "+" sem dizer o que falta.
@@ -596,6 +608,13 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var room := main.find_child("World_farm", true, false) as RoomView
 		if is_instance_valid(room) and room.is_visible_in_tree():
 			return room.week_tutorial_rect(id, behind)
+	if id in ["buy_workbench", "buy_warehouse", "buy_cow_barn"]:
+		# A placa de compra da bancada, do armazém ou do curral no Sítio (só com o mapa livre).
+		if not behind and (_sheet_open() or _minigame() or _selector_open() or _modal_open()):
+			return Rect2()
+		var farm_room := main.find_child("World_farm", true, false) as RoomView
+		if is_instance_valid(farm_room) and farm_room.is_visible_in_tree():
+			return farm_room.week_tutorial_rect("buy:" + id.trim_prefix("buy_"))
 	if id in ["buy_bed", "buy_stove", "buy_fridge"]:
 		# O "+" do presente (caminha ou fogão) na Casa (só com o Mapa aberto na Casa e sem folha por cima).
 		if not behind and (_sheet_open() or _minigame() or _selector_open()):
@@ -618,6 +637,16 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var field := main.find_child("World_farm", true, false) as RoomView
 		if is_instance_valid(field) and field.is_visible_in_tree():
 			return field.week_tutorial_rect("dig")
+	if id.begins_with("place_"):
+		# Lugar de um mundo (portão dos passeios, trilha, pet shop, banco): só com o mapa livre.
+		if not behind and (_sheet_open() or _minigame() or _selector_open() or _modal_open()):
+			return Rect2()
+		for room: Node in get_tree().get_nodes_in_group("room_views"):
+			if room is RoomView and room.is_visible_in_tree():
+				var spot: Rect2 = room.week_tutorial_rect("place:" + id.trim_prefix("place_"))
+				if spot.has_area():
+					return spot
+		return Rect2()
 	if id == "trail":
 		# Portãozinho da trilha na Praça (só com a tela livre).
 		if not behind and (_sheet_open() or _minigame() or _selector_open()):
@@ -801,10 +830,15 @@ func _next_sequence_step() -> void:
 	Events.state_changed.emit()  # o botão Cuidar e a pílula do passo se atualizam com o tour
 
 
-## Lições que dão um objetivo ao terminar (ou ao pular): hoje só o tour da casa nova.
+## Lições que dão um objetivo ao terminar (ou ao pular): o tour da casa nova, o da Praça e o da régua de coragem.
 func _finish_extra(lesson: Dictionary) -> void:
-	if str(lesson.get("finish", "")) == "home_tour":
-		GameState.finish_home_tour()
+	match str(lesson.get("finish", "")):
+		"home_tour": GameState.finish_home_tour()
+		"park_tour": GameState.finish_park_tour()
+		"courage_tour": GameState.finish_courage_tour()
+		"growth_tour": GameState.finish_growth_tour()
+		"forest_tour": GameState.finish_forest_tour()
+		"growth_check": GameState.finish_growth_check()
 
 
 func _go_from_tip() -> void:
@@ -832,6 +866,24 @@ func _modal_open() -> bool:
 
 func _minigame() -> bool:
 	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current)
+
+
+## Trigo plantado e ainda crescendo em algum canteiro.
+func _wheat_growing() -> bool:
+	for plot: Dictionary in GameState.plots:
+		if str(plot.get("crop", "")) == "wheat":
+			return true
+	return false
+
+
+## A linha já foi lançada (espera, mordida, minigame ou resultado): a lição da pesca espera.
+func _fishing_busy() -> bool:
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree():
+			var flow: FishingFlow = (room as RoomView).fishing_flow()
+			if flow != null and flow.state in ["waiting", "fighting", "result"]:
+				return true
+	return false
 
 
 func _minigame_root() -> Node:

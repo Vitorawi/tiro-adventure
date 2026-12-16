@@ -900,7 +900,11 @@ func _runner_pad_touch() -> void:
 	var jump_pad := walk.find_child("PadJump", true, false) as Control
 	var duck_pad := walk.find_child("PadDuck", true, false) as Control
 	check(jump_pad != null and duck_pad != null, "os dois botões existem")
-	check(jump_pad.size.x >= 72.0 and jump_pad.size.y >= 72.0 and duck_pad.size.x >= 72.0 and duck_pad.size.y >= 72.0, "botões grandes (>= 72 px): %s e %s" % [jump_pad.size, duck_pad.size])
+	check(jump_pad.size.x >= 120.0 and jump_pad.size.y >= 64.0 and duck_pad.size.x >= 120.0 and duck_pad.size.y >= 64.0, "botões grandes (>= 120 × 64 px): %s e %s" % [jump_pad.size, duck_pad.size])
+	# Baixos o bastante para não tapar o chão: entre a linha das poças e o topo dos botões sobra grama (>= 36 px).
+	var stage := walk.get("_stage") as Control
+	var ground := stage.global_position.y + float(walk.call("_ground_y"))
+	check(minf(jump_pad.global_position.y, duck_pad.global_position.y) - ground >= 36.0, "botões abaixo do chão das poças (folga %.0f px)" % (minf(jump_pad.global_position.y, duck_pad.global_position.y) - ground))
 	check(duck_pad.global_position.x < jump_pad.global_position.x, "Agachar à esquerda, Pular à direita")
 	var tab_top := float(walk.call("_tab_top"))
 	check(jump_pad.global_position.y + jump_pad.size.y <= tab_top and duck_pad.global_position.y + duck_pad.size.y <= tab_top, "os botões ficam acima da barra de abas")
@@ -1071,6 +1075,7 @@ func _levels_ui() -> void:
 	_runner_fresh(3)
 	state.get("progress").stats["leash_walk:park_loop"] = 2
 	(state.get("park") as RefCounted).get("leash_level")["park_loop"] = 6
+	(state.get("park") as RefCounted).get("leash_record")["park_loop"] = {"score": 420, "combo": 4}
 	var menu: Control = walks_ui.call("build")
 	root.get_node("Events").emit_signal("sheet_requested", "Passeios", menu)
 	await frames(4)
@@ -1080,17 +1085,19 @@ func _levels_ui() -> void:
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	await frames(2)
 	var panel: Control = level_ui.call("panel", "park_loop")
+	root.add_child(panel)
+	await frames(3)
 	var rows := 0
 	var done := 0
 	var current := 0
-	for child: Node in panel.get_children():
-		if str(child.name).begins_with("Level_"):
+	for child: Node in panel.find_children("Level_*", "Button", true, false):
+		if str(child.name).trim_prefix("Level_").is_valid_int():
 			rows += 1
 			match str(child.get_meta("state")):
 				"done": done += 1
 				"current": current += 1
-	check(rows == 10 and done == 5 and current == 1, "o painel tem 10 degraus: 5 feitos e 1 atual (%d/%d/%d)" % [rows, done, current])
-	check(panel.find_child("LevelRule", true, false) != null and panel.find_child("LevelRecord", true, false) != null and panel.find_child("LevelCombo", true, false) != null, "regra, recorde e combo no painel")
+	check(rows == 10 and done == 5 and current == 1, "o detalhe tem 10 degraus: 5 feitos e 1 atual (%d/%d/%d)" % [rows, done, current])
+	check(panel.find_child("LevelHow", true, false) != null and panel.find_child("LevelRecord", true, false) != null and panel.find_child("LevelCombo", true, false) != null, "como subir, recorde e combo no detalhe")
 	check(str(level_ui.call("change_line", 4)).contains("susto") and str(level_ui.call("change_line", 6)).contains("Aviso"), "o que muda sai dos dados (%s | %s)" % [level_ui.call("change_line", 4), level_ui.call("change_line", 6)])
 	check(int(level_ui.call("band", 3)) == 0 and int(level_ui.call("band", 7)) == 2 and int(level_ui.call("band", 10)) == 3, "faixas bronze, ouro e estrela")
 	panel.free()
@@ -1157,8 +1164,9 @@ func _levels_ui() -> void:
 	var up := main.find_child("LevelUpBanner", true, false)
 	check(up != null and int(up.get_meta("level")) == 3, "o cartão ao subir tem a faixa dourada do nível 3")
 	check(up != null and (up.find_child("LevelUpTitle", true, false) as Label).text == "Nível 3!", "faixa diz Nível 3!")
-	check(up != null and up.find_child("LevelGift", true, false) != null and up.find_child("LevelGift", true, false).get_child_count() >= 1, "faixa com o presente")
-	check(main.find_child("ScoreLine", true, false) == null, "a faixa substitui a linha de pontos")
+	var gift_row := main.find_child("LevelGift", true, false)
+	check(up != null and gift_row != null and gift_row.get_child_count() >= 1, "faixa com o presente")
+	check(main.find_child("ResultLevelLine", true, false) == null, "ao subir não há linha de falta de pontos")
 	var close := main.find_child("CloseResult", true, false) as Control
 	check(close != null and close.get_global_rect().end.y <= 780.0, "o botão do cartão cabe em 360x780 (%s)" % [close.get_global_rect() if close != null else "?"])
 	if close != null:
@@ -1175,8 +1183,8 @@ func _levels_ui() -> void:
 	_clear_results()
 	walk.call("complete")
 	await _wait_node("CloseResult")
-	var line := main.find_child("ScoreLine", true, false) as Label
-	check(line != null and (line.text.contains("nível 2") or line.text.contains("sobem de nível")) and main.find_child("LevelUpBanner", true, false) == null, "sem subir: a linha curta do próximo nível (%s)" % [line.text if line != null else "sem linha"])
+	var line := main.find_child("ResultLevelLine", true, false) as Label
+	check(line != null and (line.text.contains("3 patinhas")) and main.find_child("LevelUpBanner", true, false) == null, "sem subir: a linha curta do próximo nível (%s)" % [line.text if line != null else "sem linha"])
 	close = main.find_child("CloseResult", true, false) as Control
 	if close != null:
 		(close as Button).pressed.emit()
