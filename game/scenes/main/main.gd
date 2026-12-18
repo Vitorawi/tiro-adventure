@@ -167,6 +167,8 @@ func _ready() -> void:
 	Events.keepsake_given.connect(_on_keepsake_given)
 	Events.chapter_completed.connect(_on_chapter_completed)
 	Events.state_changed.connect(_refresh_guide)
+	_gifts_known.assign(GameState.deliverable_gifts())  # o que já estava à espera ao abrir o jogo não vira cartão
+	Events.state_changed.connect(_schedule_gift_check)
 	_build_tasks_badge()
 	_refresh_guide()
 	Events.moment_gained.connect(_on_moment_gained)
@@ -737,8 +739,41 @@ func _on_quest_completed(id: String) -> void:
 				break
 		for item: String in quest.get("rewards", {}).get("items", {}):
 			if Database.items.get(item, {}).get("category", "") == "keepsake":
+				_gifts_carded.append(item)  # o cartão do presente já cuida do "Dar ao Tiro": a checagem não repete
 				_queue_modal(_celebration.show_gift.bind(item, str(quest.get("npc", ""))))
 	_schedule_announce()
+
+
+## Itens que o crescimento pede e já estão na mão: quando UM chega (colhido da bancada, prêmio...), abre o cartão com
+## "Dar ao Tiro". Chegou junto com cerimônia de crescimento, fim de capítulo ou passo concluído: sem cartão
+## (o botão "Dar" da tela do Tiro já o mostra), para não empilhar telas.
+var _gifts_known: Array[String] = []
+var _gifts_carded: Array[String] = []
+var _gift_check_pending := false
+
+
+func _schedule_gift_check() -> void:
+	if _gift_check_pending: return
+	_gift_check_pending = true
+	_check_gifts.call_deferred()
+
+
+func _check_gifts() -> void:
+	_gift_check_pending = false
+	var now: Array[String] = GameState.deliverable_gifts()
+	var busy := _growth_pending() or _chapter_done > 0 or not _quest_rewards.is_empty()
+	for item: String in now:
+		if item in _gifts_known: continue
+		if item in _gifts_carded:
+			_gifts_carded.erase(item)
+		elif not busy:
+			_queue_modal(_gift_card.bind(item))
+	_gifts_known = now
+
+
+func _gift_card(item: String) -> void:
+	if GameState.deliverable_gifts().has(item):  # ainda vale: pode ter sido dado enquanto o cartão esperava na fila
+		_celebration.show_for_tiro(item)
 
 ## Tira o aviso "Passo concluído" de um passo (o painel de crescimento entrega e cresce no mesmo toque).
 func drop_quest_reward(id: String) -> void:
@@ -753,8 +788,9 @@ func _on_keepsake_given(item: String, advanced: bool) -> void:
 	if advanced and next != "" and Places.quest_target(next).has("leash"):
 		_close_for_card()
 		_queue_modal(_celebration.show_given.bind(item, next))
-	elif GameState.inventory.count(item) == 0 and bool(get_node("Sheet").call("is_open")):
-		Events.sheet_close_requested.emit()
+	else:
+		if GameState.inventory.count(item) == 0 and bool(get_node("Sheet").call("is_open")):
+			Events.sheet_close_requested.emit()
 		_notice.notify("gold", "%s: o Tiro adorou!" % Database.item_name(item), Database.item_icon(item))
 
 

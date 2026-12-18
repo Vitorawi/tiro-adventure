@@ -1212,11 +1212,16 @@ static func _date(at: float) -> String:
 
 
 static func _deliver(item: String) -> void:
+	give(item)
+
+
+## Caminho ÚNICO de entrega de um presente do crescimento (painel, Mochila, botão "Dar" da tela do Tiro e cartão).
+## `from` (opcional) = de onde o ícone sai; sem ele, usa o controle focado ou o Tiro.
+static func give(item: String, from: Vector2 = Vector2.ZERO) -> void:
 	# Origem e destino do ícone são lidos antes: o painel se refaz quando o item é entregue.
 	var root := Engine.get_main_loop().root as Window
-	var from := Vector2.ZERO
 	var focus := root.gui_get_focus_owner() if root != null else null
-	if focus != null: from = focus.get_global_rect().get_center()
+	if from == Vector2.ZERO and focus != null: from = focus.get_global_rect().get_center()
 	var step := GameState.progress.displayed_main_quest()
 	var error := GameState.deliver_growth(item)
 	if error != "":
@@ -1224,15 +1229,28 @@ static func _deliver(item: String) -> void:
 		return
 	Haptics.tap()
 	_fly_to_tiro(root, Database.item_icon(item), from)
+	if root != null:
+		var pet := root.find_child("PetScreen", true, false)
+		if pet != null and pet.has_method("gift_reaction"): pet.call("gift_reaction")
 	Events.keepsake_given.emit(item, GameState.progress.displayed_main_quest() != step)
 
 
-## O ícone entregue voa até o Tiro do painel (some na hora com "Menos animação" ou sem painel aberto).
+## O ícone entregue voa até o Tiro do painel ou da tela do Tiro (some na hora com "Menos animação" ou sem Tiro à vista).
 static func _fly_to_tiro(root: Window, icon: Texture2D, from: Vector2) -> void:
 	if root == null or Motion.reduced or icon == null: return
 	var dog := root.find_child("CurrentDog", true, false) as Control
-	if dog == null or not dog.is_inside_tree(): return
+	if dog == null or not dog.is_inside_tree() or not dog.is_visible_in_tree():
+		var pet := root.find_child("PetScreen", true, false) as Control
+		if pet == null or not pet.is_visible_in_tree(): return
+		var target: Rect2 = pet.call("head_rect")
+		if from == Vector2.ZERO: from = target.get_center() + Vector2(0, 140)
+		_fly_token(root, icon, from, target.get_center())
+		return
 	if from == Vector2.ZERO: from = dog.get_global_rect().get_center() + Vector2(0, 160)
+	_fly_token(root, icon, from, dog.get_global_rect().get_center())
+
+
+static func _fly_token(root: Window, icon: Texture2D, from: Vector2, to: Vector2) -> void:
 	var token := DragGhost.make_token(icon)
 	token.name = "FlyingKeepsake"
 	token.z_index = 200
@@ -1240,7 +1258,7 @@ static func _fly_to_tiro(root: Window, icon: Texture2D, from: Vector2) -> void:
 	var half := token.size / 2.0
 	token.global_position = from - half
 	var tween := token.create_tween()
-	tween.tween_property(token, "global_position", dog.get_global_rect().get_center() - half, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(token, "global_position", to - half, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(token.queue_free)
 
 

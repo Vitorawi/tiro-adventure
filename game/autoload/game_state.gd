@@ -6544,6 +6544,31 @@ func mark_growth_ready_seen() -> void:
 		_changed()
 
 
+## Itens que o crescimento pede AGORA e que já estão na mão (mesma conta de `deliver_growth_error`, sem montar o
+## `growth_info` inteiro): na ordem dos requisitos, sem repetir. Consulta pura e barata.
+func deliverable_gifts() -> Array[String]:
+	var result: Array[String] = []
+	var phases: Array = Database.growth.get("phases", [])
+	var index := growth.phase_index()
+	if index < 0 or index + 1 >= phases.size():
+		return result
+	var next: Dictionary = phases[index + 1]
+	var target := str(next.id)
+	for req: Dictionary in next.get("requirements", []):
+		if str(req.get("type", "")) != "deliver":
+			continue
+		if req.has("hook") and not growth_hook_live(str(req.hook)):
+			continue
+		var item := str(req.item)
+		if item in result or inventory.count(item) <= 0:
+			continue
+		var have := _growth_have(req, target)
+		if bool(growth.done.get(target, {}).get(str(req.id), false)) or have >= int(req.get("qty", 1)):
+			continue
+		result.append(item)
+	return result
+
+
 func deliver_growth_error(item: String) -> String:
 	for row: Dictionary in growth_info().requirements:
 		if str(row.type) == "deliver" and str(row.item) == item:

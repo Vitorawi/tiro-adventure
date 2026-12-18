@@ -32,6 +32,7 @@
     "praca_ch13_test",
     "praca_ch14_test",
     "praca_ch15_test",
+    "give_gift_test",
     "praca_ch16_test",
     "praca_ch17_test",
     "praca_trail_test",
@@ -308,6 +309,7 @@
         "game/scripts/ui/hide_seek_ui.gd"
       ],
       "tests": [
+"give_gift_test",
         "growth_test",
         "growth_week_test",
         "food_lesson_test",
@@ -445,6 +447,7 @@
         "game/scripts/ui/week_story_ui.gd"
       ],
       "tests": [
+"give_gift_test",
         "growth_story_test",
         "praca_story_test",
         "praca_ch12_test",

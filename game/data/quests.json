@@ -2891,7 +2891,8 @@
     },
     "goal_go": {
       "chew_ring": {
-        "growth": true
+        "screen": "pet",
+        "hint": "Tiro → Dar"
       }
     }
   },
@@ -3761,8 +3762,8 @@
     "chapter": 12,
     "order": 10,
     "go": {
-      "screen": "bag",
-      "hint": "Mochila → Para o Tiro"
+      "screen": "pet",
+      "hint": "Tiro → Dar"
     },
     "auto_claim": true
   },

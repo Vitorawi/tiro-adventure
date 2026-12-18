@@ -11,6 +11,7 @@ var _anchor_name := ""
 ## Algo já estava aberto quando o balão atual apareceu (não é resposta ao toque da pessoa).
 var _open_when_shown := false
 ## Depois do carinho do tour, segura o próximo balão até o Tiro levantar (mínimo de segundos para a animação começar).
+const TAB_SCREENS := {"PetTab": "pet", "MapTab": "map", "TasksTab": "tasks", "BagTab": "bag"}
 const TIRO_SETTLE := 0.8
 var _waiting_tiro := false
 var _wait_tiro := 0.0
@@ -364,6 +365,9 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		if target in tapped:
 			continue  # já tocou ali uma vez: o foco não volta
 		if target in ["@cart_shop", "YardName"]:
+			continue
+		# Botão de aba cuja tela já está aberta: o passo já foi cumprido, nunca prende o guia (ex.: "Abra a Mochila" com ela aberta).
+		if TAB_SCREENS.has(target) and str(main.get("_current_screen")) == str(TAB_SCREENS[target]):
 			continue
 		if lesson.id == "market" and ((target == "NotebookTab_buy" and not market_sold) or (target in ["Sell_carrot", "QuantityRow"] and market_sold)):
 			continue

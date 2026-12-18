@@ -53,7 +53,7 @@ func _data() -> void:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 15, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main" or str(quests[pair[1]].get("kind", "")) == "line", "%s é uma missão que o guia aceita" % pair[1])
-	check(str(by_id.stick_give.steps[2].target) == "GiveGrowth_stick_chew", "a lição do graveto termina no Dar")
+	check(str(by_id.stick_give.steps[1].target) == "GiveGift" and str(by_id.stick_give.steps[0].target) == "PetTab", "a lição do graveto vai à aba Tiro e termina no Dar")
 	check(str(by_id.plank_make.steps[0].target) == "Dish_plank" and str(by_id.reel_make.steps[0].target) == "Dish_reel_rod", "as lições da bancada escolhem a receita")
 
 
@@ -225,32 +225,29 @@ func _story() -> void:
 	check(int(state.get("inventory").call("count", "plank")) == 3, "o armazém gastou 3 tábuas e sobraram 3 para o caixote")
 	check(_progress().claimed_quests.has("main_4_materials") and _main() == "build_chew", "o armazém entregou sozinho; próximo: o graveto (%s)" % _main())
 
-	# 4. O graveto: o motor faz (a bancada já foi ensinada); o guia leva Mochila -> graveto -> Dar.
+	# 4. O graveto: o motor faz (a bancada já foi ensinada); o guia leva à aba Tiro -> Dar (botão ao lado dele).
+	state.get("inventory").counts.erase("first_leash")  # a coleira do atalho do teste não entra na frente do graveto
 	state.get("inventory").call("add", "stick", 3)
 	state.get("inventory").call("add", "wood", 1)
 	check(str(state.call("cook_many", "stick_chew", 1)) == "", "faz o graveto de mastigar")
 	state.call("dev_finish_timers")
 	state.call("collect", "workbench")
-	main.call("show_screen", &"pet")
+	# Mochila aberta (com qualquer filtro): o guia nunca fica preso em "Abra a Mochila".
+	main.call("show_screen", &"bag")
 	await frames(6)
 	_quiet()
 	var guide := await _wait_guide("stick_give", 0)
-	await _guide_ok(guide, "graveto mochila")
-	if guide == null:
-		return
-	main.call("show_screen", &"bag")
+	check(guide != null and str(guide.get("_shown").steps[0].target) == "PetTab", "com a Mochila aberta o guia leva à aba Tiro, não à Mochila")
+	main.call("show_screen", &"pet")
 	await frames(6)
+	_quiet()
 	guide = await _wait_guide("stick_give", 1)
-	await _guide_ok(guide, "graveto item")
-	var tile := main.find_child("Item_stick_chew", true, false) as Control
-	check(tile != null, "o graveto aparece na Mochila")
-	if tile == null:
-		return
-	await _tap(tile)
-	await create_timer(0.8).timeout
-	guide = await _wait_guide("stick_give", 2, 120)
 	await _guide_ok(guide, "graveto dar")
-	check(_press("GiveGrowth_stick_chew"), "Dar o graveto ao Tiro")
+	var gift := _visible("GiveGift")
+	check(gift != null and str(gift.get_meta("item", "")) == "stick_chew", "o botão Dar está ao lado do Tiro com o graveto")
+	if gift == null:
+		return
+	await _tap(gift)
 	await create_timer(0.8).timeout
 	_quiet()
 	check(_stat("week_delivered:stick_chew") >= 1 or _progress().claimed_quests.has("build_chew"), "o Tiro ganhou o graveto")

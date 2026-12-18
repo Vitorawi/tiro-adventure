@@ -894,18 +894,14 @@
       "title": "A primeira coleira",
       "format": "hand",
       "npc": "lais",
-      "text": "A coleira está na Mochila. Toque nela e escolha Dar para pôr no Tiro.",
+      "text": "Na tela do Tiro, toque em Dar para pôr a coleira nele.",
       "steps": [
         {
-          "target": "BagTab",
-          "say": "Trouxe uma coleira só dele! Abra a Mochila."
+          "target": "PetTab",
+          "say": "Trouxe uma coleira só dele! Vamos até o Tiro."
         },
         {
-          "target": "Item_first_leash",
-          "say": "Aqui está a coleira. Toque nela."
-        },
-        {
-          "target": "GiveGrowth_first_leash",
+          "target": "GiveGift",
           "say": "Toque em Dar para pôr a coleira no Tiro."
         }
       ],
@@ -1374,19 +1370,15 @@
       "title": "O graveto do Tiro",
       "format": "hand",
       "npc": "lais",
-      "text": "O graveto está na Mochila. Toque nele e escolha Dar para o Tiro roer.",
+      "text": "Na tela do Tiro, toque em Dar para ele ganhar o graveto.",
       "steps": [
         {
-          "target": "BagTab",
-          "say": "O graveto ficou pronto! Abra a Mochila."
+          "target": "PetTab",
+          "say": "O graveto ficou pronto! Vamos até o Tiro."
         },
         {
-          "target": "Item_stick_chew",
-          "say": "Aqui está o graveto de mastigar. Toque nele."
-        },
-        {
-          "target": "GiveGrowth_stick_chew",
-          "say": "Toque em Dar para o Tiro ganhar o graveto."
+          "target": "GiveGift",
+          "say": "Toque para dar o graveto a ele."
         }
       ],
       "done": "delivered:stick_chew",

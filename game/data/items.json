@@ -961,28 +961,28 @@
     "category": "keepsake",
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_chew_ring.png",
-    "note": "Costurada pela vovó Bloblo. Dê ao Tiro no painel de crescimento."
+    "note": "Costurada pela vovó Bloblo. Toque em Dar ao lado do Tiro."
   },
   "stick_chew": {
     "name": "Mordedor de graveto",
     "category": "keepsake",
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_stick_chew.png",
-    "note": "Feito na bancada. Dê ao Tiro no painel de crescimento."
+    "note": "Feito na bancada. Toque em Dar ao lado do Tiro."
   },
   "soft_brush": {
     "name": "Escova macia",
     "category": "keepsake",
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_soft_brush.png",
-    "note": "Feita na bancada. Dê ao Tiro no painel de crescimento."
+    "note": "Feita na bancada. Toque em Dar ao lado do Tiro."
   },
   "courage_medal": {
     "name": "Medalhinha de coragem",
     "category": "keepsake",
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_courage_medal.png",
-    "note": "Lembrança da festa da turma. Dê ao Tiro no painel de crescimento."
+    "note": "Lembrança da festa da turma. Toque em Dar ao lado do Tiro."
   },
   "basic_brush": {
     "name": "Escovinha",

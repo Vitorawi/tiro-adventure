@@ -255,8 +255,30 @@ func show_gift(item: String, npc: String) -> void:
 	var giver := str(Database.npcs.get(npc, {}).get("name", ""))
 	if giver != "":
 		card.add_text("%s te deu" % giver, &"SmallLabel")
-	card.add_primary("Oba!", hide)
+	if GameState.deliverable_gifts().has(item):
+		_add_give_buttons(card, item)  # o item é do Tiro: um toque e ele ganha
+	else:
+		card.add_primary("Oba!", hide)
 	show()
+
+
+## Item que o crescimento pede acabou de chegar às suas mãos (graveto pronto, escova...): o cartão leva direto ao "Dar".
+func show_for_tiro(item: String) -> void:
+	var card := _open({"title": "Para o Tiro!", "icon": Database.item_icon(item), "icon_px": 96,
+		"scroll_name": "CelebrationScroll", "haptic": "success"})
+	card.add_text(Database.item_name(item), &"StrongLabel")
+	card.add_text("Ele precisa disso para crescer.", &"SmallLabel")
+	_add_give_buttons(card, item)
+	show()
+
+
+## "Depois" + "Dar ao Tiro": fecha o cartão, vai para a aba Tiro e entrega pelo caminho único (`GrowthUi.give`).
+func _add_give_buttons(card: ModalCard, item: String) -> void:
+	card.add_pair("Depois", hide, "Dar ao Tiro", "Dar", func() -> void:
+		hide()
+		Events.sheet_close_requested.emit()
+		Events.screen_requested.emit(&"pet")
+		GrowthUi.give.call_deferred(item))
 
 
 ## Item posto no Tiro que abre o próximo passo (a coleira): o Tiro usando, o convite de quem pede o passo e o botão que

@@ -225,14 +225,14 @@ func _data() -> void:
 func _story() -> void:
 	# 1. Coleira e ida a pé até a Praça.
 	check(_main() == "park_leash", "começa pela coleira: " + _main())
-	main.call("show_screen", &"bag")
-	root.get_node("Events").sheet_requested.emit("Coleira", load("res://scripts/ui/sheet_builder.gd").call("item_detail", "first_leash"))
-	await frames(6)
-	var give := main.find_child("GiveGrowth_first_leash", true, false) as Button
-	check(give != null, "Dar a coleira")
+	main.call("show_screen", &"pet")
+	await frames(8)
+	var give := main.find_child("GiveGift", true, false) as Button
+	check(give != null and give.is_visible_in_tree() and str(give.get_meta("item", "")) == "first_leash", "a coleira espera ao lado do Tiro, com o Dar")
 	if give == null:
 		return
-	give.pressed.emit()
+	await _tap(give)
+	check(int(state.get("inventory").call("count", "first_leash")) == 0, "um toque põe a coleira")
 	var celebration := main.get("_celebration") as CanvasLayer
 	var waited := 0
 	while not celebration.visible and waited < 40:

@@ -736,7 +736,7 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 			"deliver":
 				result = describe("item", str(row.item), int(row.need) - int(row.have), trail)
 				if GameState.inventory.count(str(row.item)) > 0:
-					result = _base(str(row.label), "Você já tem. Volte ao crescimento e toque em Dar.", {"growth": true}, "Ir")
+					result = _base(str(row.label), "Você já tem. Vá até o Tiro e toque em Dar.", {"screen": "pet"}, "Ir")
 			"feed":
 				result.detail = "Dê comida ao Tiro nesta fase."
 				if row.item == "any":

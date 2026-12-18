@@ -29,6 +29,12 @@ var _animator: PetAnimator
 var _wish_bubble: Button
 var _meal_bubble: Button
 var _hunger_bowl: TextureRect
+## Botão "Dar" (presente que o crescimento pede) ao lado esquerdo da cabeça.
+const GIFT_SIZE := Vector2(84, 108)
+const GIFT_PLATE := 72.0
+var _gift_button: Button
+var _gift_item := ""
+var _gift_tween: Tween
 var _hunger_tween: Tween
 var _hunger_age := 0.0
 var _wish_icon: TextureRect
@@ -75,6 +81,7 @@ var lift := 0.0:
 	set(value):
 		lift = maxf(0.0, value)
 		_layout_corner()
+		_sync_gift()
 var _lift_tween: Tween
 ## Apenas apresentação: testes/capturas podem forçar a hora, sem tocar no relógio do jogo.
 var preview_hour := -1
@@ -117,6 +124,7 @@ func _ready() -> void:
 	_mood_bubble.add_child(_mood_label)
 	add_child(_mood_bubble)
 	_build_wish_widgets()
+	_build_gift_button()
 	_manual = UiKit.icon_button(null, PetNotebook.open, 52)
 	_manual.name = "ManualButton"
 	for style: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
@@ -281,6 +289,7 @@ func wheel_changed(open: bool) -> void:
 	_album.visible = not open and AlbumScreen.available()
 	_away_collect.visible = not open and not GameState.walking() and GameState.walk_ready()
 	if open: _mood_bubble.hide()
+	_sync_gift()
 
 
 func _exit_tree() -> void:
@@ -368,6 +377,10 @@ func _place_bubble() -> void:
 	if _hunger_bowl:
 		var head := head_rect()
 		_hunger_bowl.position = Vector2(clampf(head.end.x + 4.0, 12.0, size.x - 120.0), head.get_center().y + 36.0) - global_position
+	if _gift_button:
+		var gift_head := head_rect()
+		var gift_x := maxf(6.0, gift_head.position.x - GIFT_SIZE.x - 4.0 - global_position.x)
+		_gift_button.position = Vector2(gift_x, gift_head.get_center().y + 36.0 - global_position.y)
 	if _mood_bubble:
 		_mood_bubble.size =_mood_bubble.get_combined_minimum_size()
 		var feet := _corner.position + _corner.pet_feet()
@@ -450,6 +463,7 @@ func _refresh_inner() -> void:
 		_meal_bubble.text = MealUi.meal_title(meal_asking) + "!"  # curto: a tela do Tiro tem teto de palavras
 		_meal_bubble.icon = UiKit.ctl_icon(MealUi.period_icon(meal_asking))
 	_sync_hunger(meal_asking != "" and not (_care.get("_row") as Control).visible)
+	_sync_gift()
 	_wish_badge.visible = _wish_bubble.visible and GameState.fulfillable_wish_count() > 0
 	if not _wish_bubble.visible and _care.get("_pointed_item") == "wish": _care.clear_pointer()
 	_wish_icon.texture = WishUi.icon(wish_id) if wish_id != "" else null
@@ -640,18 +654,79 @@ func _on_taste(_item: String, reaction: String) -> void:
 	var texts := {"loved": "Amou!", "liked": "Gostou!", "odd": "Hmm...", "grimace": "Eca!"}
 	Motion.float_text(self, head_rect().get_center() - global_position - Vector2(24, 40), str(texts.get(reaction, "")), Palette.HONEY)
 	if reaction == "loved":
-		for i in 3:
-			var heart := UiKit.icon(UiKit.ui_icon("heart"), 16)
-			heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			heart.z_as_relative = false
-			heart.z_index = Motion.WORLD_FX_Z
-			add_child(heart)
-			heart.global_position = head_rect().get_center() + Vector2((i - 1) * 24, -30)
-			var tween := heart.create_tween().set_parallel()
-			var seconds := 0.0 if Motion.reduced else Motion.FLOAT
-			tween.tween_property(heart, "position:y", heart.position.y - 48, seconds)
-			tween.tween_property(heart, "modulate:a", 0.0, seconds)
-			tween.chain().tween_callback(heart.queue_free)
+		love_hearts()
+
+
+## Três coraçõezinhos sobem da cabeça (comida amada, presente entregue).
+func love_hearts() -> void:
+	for i in 3:
+		var heart := UiKit.icon(UiKit.ui_icon("heart"), 16)
+		heart.name = "LoveHeart"
+		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		heart.z_as_relative = false
+		heart.z_index = Motion.WORLD_FX_Z
+		add_child(heart)
+		heart.global_position = head_rect().get_center() + Vector2((i - 1) * 24, -30)
+		var tween := heart.create_tween().set_parallel()
+		var seconds := 0.0 if Motion.reduced else Motion.FLOAT
+		tween.tween_property(heart, "position:y", heart.position.y - 48, seconds)
+		tween.tween_property(heart, "modulate:a", 0.0, seconds)
+		tween.chain().tween_callback(heart.queue_free)
+
+
+## Presente entregue: abana o rabo e solta corações.
+func gift_reaction() -> void:
+	if not is_visible_in_tree(): return
+	_animator.scrub()
+	love_hearts()
+
+
+## O botão "Dar" ao lado do Tiro: um toque entrega o item que o crescimento pede (o primeiro da lista).
+func _build_gift_button() -> void:
+	_gift_button = BagUi.plain_button(func() -> void:
+		if _gift_item != "": GrowthUi.give(_gift_item))
+	_gift_button.name = "GiveGift"
+	_gift_button.focus_mode = Control.FOCUS_NONE
+	_gift_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_gift_button.custom_minimum_size = GIFT_SIZE
+	_gift_button.size = GIFT_SIZE
+	_gift_button.visible = false
+	# O item num pratinho e, embaixo, a pílula verde "Dar"; o botão inteiro recebe o toque.
+	var pill := StepCardUi.go_button("Dar", func() -> void: pass)
+	pill.name = "GivePill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.position = Vector2(0, GIFT_SIZE.y - 44.0)
+	pill.size = Vector2(GIFT_SIZE.x, 44)
+	_gift_button.add_child(pill)
+	add_child(_gift_button)
+
+
+## Mostra/esconde o botão conforme o que dá para entregar; some com passeio, roleta, faixa de comida ou Tiro levantado.
+func _sync_gift() -> void:
+	if _gift_button == null: return
+	var gifts := GameState.deliverable_gifts()
+	var wheel := _care.find_child("CareWheelOpen", true, false) as Control if _care != null else null
+	var open := not gifts.is_empty() and not GameState.walking() and lift < 0.5 and not (wheel != null and wheel.visible) and not (_care != null and (_care.get("_row") as Control).visible)
+	if open:
+		if gifts[0] != _gift_item:
+			_gift_item = gifts[0]
+			_gift_button.set_meta("item", _gift_item)
+			var old := _gift_button.get_node_or_null("GiftPlate")
+			if old != null: old.free()
+			var plate := WelcomeSheet._plate(GIFT_PLATE, Database.item_icon(_gift_item), "GiftPlate", 64.0)
+			_gift_button.add_child(plate)
+			_gift_button.move_child(plate, 0)
+			plate.position = Vector2((GIFT_SIZE.x - GIFT_PLATE) / 2.0, 0)
+			plate.size = Vector2.ONE * GIFT_PLATE
+	if open == _gift_button.visible: return
+	_gift_button.visible = open
+	if _gift_tween != null and _gift_tween.is_valid(): _gift_tween.kill()
+	_gift_button.scale = Vector2.ONE
+	if open and not Motion.reduced:
+		_gift_button.pivot_offset = GIFT_SIZE / 2.0
+		_gift_tween = create_tween().set_loops()
+		_gift_tween.tween_property(_gift_button, "scale", Vector2.ONE * 1.07, 0.7).set_trans(Tween.TRANS_SINE)
+		_gift_tween.tween_property(_gift_button, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
 
 
 func food_effects(id: String) -> void:

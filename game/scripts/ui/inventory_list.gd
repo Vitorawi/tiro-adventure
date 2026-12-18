@@ -24,8 +24,12 @@ var _gifts_open := false
 var _body: SheetBuilder.LiveBox
 
 
+var _home := true  # sem depósito fixo (a aba Mochila)
+
+
 func _init(only: String = "") -> void:
 	storage = only
+	_home = only == ""
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name = "InventoryList"
 
@@ -43,6 +47,10 @@ func _visibility() -> void:
 		return
 	if _opened: return
 	_opened = true
+	# A Mochila (sem depósito fixo) sempre reabre em "Tudo": um filtro esquecido escondia itens e prendia o guia.
+	if wood and _home:
+		storage = ""
+		category = "all"
 	fresh.clear()
 	var keys: Array[String] = []
 	for id: String in GameState.inventory.counts:

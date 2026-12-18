@@ -88,7 +88,7 @@ func run() -> void:
  check(state.coins-coins==10,'dez moedas')
  state.growth.phase = 'puppy'
  origin = help.call('describe','growth_req','key')
- check('Você já tem' in str(origin.detail) and origin.target.has('growth'),'depois de receber orienta Dar no crescimento')
+ check('Você já tem' in str(origin.detail) and origin.target.get('screen','')=='pet','depois de receber orienta Dar no Tiro')
  var rewards: Control = load('res://scripts/ui/progression_ui.gd').reward_chips(db.quests.bloblo_chew_ring.rewards)
  root.add_child(rewards)
  var named_reward := false

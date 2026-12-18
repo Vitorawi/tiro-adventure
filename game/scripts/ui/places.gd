@@ -852,6 +852,10 @@ static func _panel_target(panel: String) -> Dictionary:
 ## Primeiro objetivo pendente, com substituições opcionais do conteúdo.
 static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	var quest: Dictionary = Database.quests[id]
+	# Presente do crescimento já na mão: o destino é o Tiro (botão "Dar"), não a Mochila nem o painel.
+	var gift_goal: Dictionary = objective if not objective.is_empty() else ProgressionUi.current_goal(id)
+	if str(gift_goal.get("type", "")) == "week_delivered" and GameState.deliverable_gifts().has(str(gift_goal.get("key", ""))):
+		return {"screen": "pet", "hint": "Tiro → Dar"}
 	if not objective.is_empty() and GameState.week_quest_day(id) == 0:
 		var own := goal_target(objective)
 		# Objetivo sem destino próprio (abrir a foto, passeios guiados, "Tudo pronto?"): usa o "go" da missão.

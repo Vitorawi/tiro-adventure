@@ -62,6 +62,7 @@ func _run() -> void:
 	state.call("reset")
 	state.get("progress").seen.intro = true
 	main = load("res://scenes/main/main.tscn").instantiate()
+	main.set("_gift_check_pending", true)  # o cartão "Dar ao Tiro" não é assunto deste teste: nada de cartão sobre o painel
 	root.add_child(main)
 	await frames()
 	for member: String in ["_celebration", "_welcome", "_walk_result"]: main.get(member).hide()
