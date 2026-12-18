@@ -70,7 +70,8 @@
     "introduction": [
       "Oi! Eu sou o Guia da trilha. Cuido do Bosque e de tudo que cresce por aqui.",
       "Cada busca no Bosque leva um tempo, e dá para buscar madeira, pedras e fibras. Vem, que eu te mostro!"
-    ]
+    ],
+    "close_after_intro": true
   },
   "merchant": {
     "name": "Feirante",

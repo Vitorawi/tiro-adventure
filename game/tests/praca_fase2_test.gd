@@ -245,7 +245,7 @@ func _chapter_fourteen() -> void:
 	check(_stat("leash_walk:forest_trail") == 1, "a Trilha contou")
 	check(_main() == "park_forest_tour", "a Trilha se entregou sozinha; próximo: conhecer o Guia e o Bosque: " + _main())
 	state.call("talk_to", "guide")  # o Guia se apresenta no Bosque
-	check(_main() == "park_forest_tour" and _progress().claimed_quests.has("guide_meet"), "falar com o Guia não fecha a visita ao Bosque")
+	check(_main() == "park_forest_tour" and _stat("talk:guide") >= 1, "falar com o Guia não fecha a visita ao Bosque")
 	state.call("finish_forest_tour")  # a lição tem teste próprio (praca_ch14_test)
 	check(_main() == "trail_wood", "o Bosque entregou sozinho: " + _main())
 	# Madeira e pedrinhas: busca na Natureza (contadores reais das buscas).

@@ -348,7 +348,9 @@ static func queue_slot(entry: Dictionary, now: float) -> Slot:
 	var output: String = Database.entry_output(entry)
 	var icon := Database.item_icon(output)
 	if remaining <= 0.0:
-		return Slot.new("ready", output, icon, 1.0)
+		# Retirada parcial: o lote continua pronto e mostra quantos faltam pegar.
+		var rest := entry.get("job", {}) as Dictionary
+		return Slot.new("ready", output, icon, 1.0, "×%d" % int(rest.get("qty", 1)) if bool(rest.get("partial", false)) else "")
 	if remaining > seconds:
 		return Slot.new("queued", output, icon, 0.0, "Na fila")
 	return Slot.new("busy", output, icon, 1.0 - remaining / seconds, TimeText.short(int(ceil(remaining))))
@@ -963,7 +965,8 @@ static func nature_slot(site: String, index: int) -> Control:
 	var duration := maxf(1.0, float(entry.ready_at) - float(entry.started_at))
 	var slot: Slot
 	if remaining == 0:
-		slot = Slot.new("ready", item, Database.item_icon(item), 1.0)
+		# Retirada parcial: a vaga continua pronta e mostra quantos faltam pegar.
+		slot = Slot.new("ready", item, Database.item_icon(item), 1.0, "×%d" % int(items.get(item, 0)) if bool(entry.get("partial", false)) else "")
 	else:
 		slot = Slot.new("busy", item, Database.item_icon(item), 1.0 - remaining / duration, TimeText.short(remaining))
 	slot.icon_rect.name = "GatherItem_%s_%d" % [site, index]

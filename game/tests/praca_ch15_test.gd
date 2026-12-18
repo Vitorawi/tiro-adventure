@@ -18,7 +18,7 @@ func _finish_chapter_twelve() -> void:
 	for chapter in [12, 13, 14]:
 		for id: String in _progress().call("main_quests", chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_meet", "guide_wood", "guide_pebbles"]:
+	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_wood", "guide_pebbles"]:
 		_progress().claimed_quests[id] = true
 	for key: String in ["leash_training", "park_tour", "courage_tour", "growth_tour", "forest_tour", "gather_started", "photo_open:h_first_walk", "leash_walk", "leash_walk:park_loop", "walk:park_loop", "leash_walk:forest_trail", "friend_met:pipoca", "friend_gift:pipoca", "friend_met:fred", "friend_gift:fred", "route:flower_street", "week_farewell"]:
 		_progress().stats[key] = 1
@@ -54,7 +54,7 @@ func _data() -> void:
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 15, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main" or str(quests[pair[1]].get("kind", "")) == "line", "%s é uma missão que o guia aceita" % pair[1])
 	check(str(by_id.stick_give.steps[2].target) == "GiveGrowth_stick_chew", "a lição do graveto termina no Dar")
-	check(str(by_id.plank_make.steps[1].target) == "Dish_plank" and str(by_id.reel_make.steps[1].target) == "Dish_reel_rod", "as lições da bancada escolhem a receita")
+	check(str(by_id.plank_make.steps[0].target) == "Dish_plank" and str(by_id.reel_make.steps[0].target) == "Dish_reel_rod", "as lições da bancada escolhem a receita")
 
 
 ## Toque de verdade (pressionar e soltar) no meio de um controle.
@@ -116,14 +116,14 @@ func _lesson_done(id: String) -> bool:
 func _buy_by_plate(lesson: String, upgrade: String, name: String) -> void:
 	await create_timer(1.0).timeout
 	await _pill_go(lesson)
-	var guide := await _wait_any(lesson, [1, 2])
+	var guide := await _wait_any(lesson, [0, 1])
 	await _guide_ok(guide, name + " placa")
 	if guide == null:
 		return
-	if int(guide.get("step")) == 1:
+	if int(guide.get("step")) == 0:
 		var anchor: Rect2 = guide.get("_anchor_rect")
 		await _tap_at(anchor.get_center())
-		guide = await _wait_any(lesson, [2])
+		guide = await _wait_any(lesson, [1])
 		await _guide_ok(guide, name + " construir")
 		if guide == null:
 			return
@@ -139,17 +139,17 @@ func _bench_make(lesson: String, recipe: String, name: String) -> void:
 	await create_timer(1.0).timeout
 	await _pill_go(lesson)
 	# O Ir já abre a bancada com a receita escolhida (e rolada até ela): o guia vai direto ao Fazer.
-	var guide := await _wait_any(lesson, [1, 2], 120)
+	var guide := await _wait_any(lesson, [0, 1], 120)
 	await _guide_ok(guide, name + " receita")
 	if guide == null:
 		return
-	if int(guide.get("step")) == 1:
+	if int(guide.get("step")) == 0:
 		var card := _visible("Dish_" + recipe)
 		check(card != null, "o cartão da receita " + recipe)
 		if card == null:
 			return
 		await _tap(card)
-		guide = await _wait_any(lesson, [2])
+		guide = await _wait_any(lesson, [1])
 	await _guide_ok(guide, name + " fazer")
 	check(not _lesson_done(lesson), "a lição só termina no Fazer")
 	var queue := _visible("QueueButton")
@@ -164,7 +164,41 @@ func _bench_make(lesson: String, recipe: String, name: String) -> void:
 func _story() -> void:
 	# 1. Montar a bancada: Ir -> placa de compra -> Construir.
 	check(_main() == "main_4_bench", "o capítulo 15 começa pela bancada: " + _main())
-	await _buy_by_plate("bench_buy", "workbench", "bancada")
+	# Sem madeira para a bancada: a lição aponta a placa desenhada; abrir a janela e fechar sem comprar a termina.
+	state.get("inventory").counts.erase("wood")
+	await create_timer(1.0).timeout
+	# Sem usar o Ir (ele abre a compra sozinho): só mostra a placa; o guia a aponta.
+	root.get_node("Events").world_requested.emit("farm", "look:buy:workbench")
+	await create_timer(1.5).timeout
+	_quiet()
+	var plate_guide := await _wait_any("bench_buy", [0])
+	await _guide_ok(plate_guide, "bancada placa")
+	if plate_guide == null:
+		return
+	var plate_rect: Rect2 = plate_guide.get("_anchor_rect")
+	check(plate_rect.size.x <= 90.0 and plate_rect.size.y <= 90.0, "o recorte da placa é do tamanho da placa (%s)" % plate_rect.size)
+	var plate_center := Vector2.ZERO
+	for room: Node in root.get_tree().get_nodes_in_group("room_views"):
+		if not (room.is_visible_in_tree() and room.get("_objects") != null):
+			continue
+		for sprite: Node in room.get("_objects"):
+			if sprite.get_meta("sign_upgrade", "") == "workbench" and (sprite as CanvasItem).is_visible_in_tree():
+				var drawn: Rect2 = (sprite as Node2D).get_transform() * (sprite as Sprite2D).get_rect()
+				plate_center = (room.call("world_to_screen", drawn.get_center()) as Vector2)
+				break
+	check(plate_center != Vector2.ZERO and plate_rect.has_point(plate_center), "o recorte contém o centro da placa desenhada (%s em %s)" % [plate_center, plate_rect])
+	await _tap_at(plate_rect.get_center())
+	await create_timer(0.8).timeout
+	check(main.find_child("BuildUpgrade", true, false) != null or main.find_child("PurchaseCard", true, false) != null, "a janela de compra abriu")
+	root.get_node("Events").sheet_close_requested.emit()
+	await create_timer(1.5).timeout
+	var after := main.find_child("WeekTutorial", true, false)
+	check(after == null or not after.visible or str(after.get("active")) != "bench_buy", "depois de abrir e fechar a compra a lição não volta à placa")
+	check(_lesson_done("bench_buy"), "a lição da bancada terminou")
+	state.get("inventory").call("add", "wood", 6)
+	check(str(state.call("buy_upgrade", "workbench")) == "", "bancada comprada com as seis madeiras")
+	await frames(4)
+	_quiet()
 	check(_progress().claimed_quests.has("main_4_bench") and _main() == "build_planks", "a bancada entregou sozinha; próximo: tábuas (%s)" % _main())
 
 	# 2. Fazer tábuas: a primeira pelo guia, as outras pelo motor (cada uma com a madeira que gasta).
@@ -184,9 +218,11 @@ func _story() -> void:
 	check(_progress().claimed_quests.has("build_planks") and _main() == "main_4_materials", "seis tábuas; próximo: o armazém (%s)" % _main())
 
 	# 3. O armazém.
-	state.get("inventory").call("add", "wood", 4)
+	# O armazém usa tábuas: com SÓ as seis do passo ele é comprado e sobram três para o caixote.
 	state.get("inventory").call("add", "stone", 2)
+	check(int(state.get("inventory").call("count", "plank")) == 6, "seis tábuas na mochila antes do armazém")
 	await _buy_by_plate("warehouse_buy", "warehouse", "armazém")
+	check(int(state.get("inventory").call("count", "plank")) == 3, "o armazém gastou 3 tábuas e sobraram 3 para o caixote")
 	check(_progress().claimed_quests.has("main_4_materials") and _main() == "build_chew", "o armazém entregou sozinho; próximo: o graveto (%s)" % _main())
 
 	# 4. O graveto: o motor faz (a bancada já foi ensinada); o guia leva Mochila -> graveto -> Dar.
@@ -224,8 +260,7 @@ func _story() -> void:
 	await frames(4)
 
 	# 5. O caixote: feito na bancada (motor), entregue na carroça pelo guia existente.
-	state.get("inventory").call("add", "plank", 3)
-	check(str(state.call("cook_many", "crate", 1)) == "", "faz o caixote")
+	check(str(state.call("cook_many", "crate", 1)) == "", "faz o caixote com as 3 tábuas que sobraram do armazém")
 	state.call("dev_finish_timers")
 	state.call("collect", "workbench")
 	main.call("show_screen", &"pet")
@@ -233,7 +268,7 @@ func _story() -> void:
 	_quiet()
 	await create_timer(1.0).timeout
 	await _pill_go()
-	guide = await _wait_guide("wood_order", 1, 120)
+	guide = await _wait_guide("wood_order", 0, 120)
 	await _guide_ok(guide, "pedido do caixote")
 	var order := main.find_child("Order_cart_wood_crate", true, false) as Control
 	check(order != null, "o pedido de madeira da carroça")
@@ -283,7 +318,7 @@ func _story() -> void:
 	# 8. Um biscoito para a Mel: Ir abre a bandeja dela; o guia aponta Dar petisco.
 	await create_timer(1.0).timeout
 	await _pill_go()
-	guide = await _wait_guide("mel_treat", 2, 120)
+	guide = await _wait_guide("mel_treat", 1, 120)
 	await _guide_ok(guide, "biscoito_mel")
 	var give := main.find_child("GiveTreat", true, false) as Button
 	check(give != null and give.is_visible_in_tree() and not give.disabled, "Dar petisco na bandeja da Mel")

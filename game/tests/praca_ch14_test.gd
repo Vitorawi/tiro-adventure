@@ -46,8 +46,8 @@ func _data() -> void:
 	check(int(quests.trail_fred.rewards.items.get("sweet_potato_chips", 0)) >= 1, "o prêmio do Fred traz o petisco que ele gosta")
 	check(str(db.get("friends").friends.fred.likes) == "sweet_potato_chips", "o Fred gosta de chips de batata-doce")
 	for id: String in ["trail_fred_treat", "park_forest_tour"]:
-		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
-	check(quests.guide_meet.requirements.quests == ["trail_walk"] and quests.guide_wood.requirements.quests == ["park_forest_tour"], "o Guia espera o passeio da trilha; a madeira espera o Bosque")
+		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 26), "%s: entrega sozinho, prêmio pequeno" % id)
+	check(not quests.has("guide_meet") and int(quests.park_forest_tour.rewards.coins) == 25 and quests.guide_wood.requirements.quests == ["park_forest_tour"], "conhecer o Guia e o Bosque é uma missão só, com um prêmio; a madeira espera o Bosque")
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
@@ -57,7 +57,7 @@ func _data() -> void:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 14, "lição %s presa a %s" % [pair[0], pair[1]])
 	check(by_id.forest_tour.steps.size() == 3 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem três Entendi no lugar do Bosque")
-	check(str(by_id.wood_gather.steps[1].target) == "Material_wood", "a lição da madeira aponta Buscar")
+	check(str(by_id.wood_gather.steps[0].target) == "Material_wood", "a lição da madeira aponta Buscar")
 
 
 ## Gancho das capturas (o arquivo de capturas sobrescreve).
@@ -141,9 +141,20 @@ func _story() -> void:
 	load("res://scripts/ui/places.gd").call("open_npc", "guide")
 	await create_timer(0.5).timeout
 	await _snap("guia_bosque")
-	check(_stat("talk:guide") >= 1 and _progress().claimed_quests.has("guide_meet") and not _progress().claimed_quests.has("park_forest_tour"), "falou com o Guia; a visita ao Bosque ainda falta")
-	root.get_node("Events").sheet_close_requested.emit()
-	await create_timer(0.5).timeout
+	check(_stat("talk:guide") >= 1 and not _progress().claimed_quests.has("park_forest_tour"), "falou com o Guia; a visita ao Bosque ainda falta")
+	# Continuar e Vamos! fecham a conversa e a lição começa; a folha não volta por cima dela.
+	for button_name: String in ["IntroductionNext", "IntroductionGo"]:
+		check(_press(button_name), "a apresentação tem %s" % button_name)
+		await create_timer(0.4).timeout
+	check(not main.get_node("Sheet").call("is_open"), "Vamos! fecha a conversa do Guia")
+	var tour := await _wait_guide("forest_tour", 0, 120)
+	check(tour != null and tour.visible and (tour.get("_anchor_rect") as Rect2).has_area(), "a lição do Bosque aparece e é visível na tela")
+	# Falar de novo com ele e tocar em Ir também leva à lição, sem reabrir a conversa.
+	load("res://scripts/ui/places.gd").call("open_npc", "guide")
+	await create_timer(0.6).timeout
+	check(_press("QuestGo_park_forest_tour"), "a conversa tem Ir")
+	await create_timer(2.5).timeout
+	check(not main.get_node("Sheet").call("is_open"), "o Ir não reabre a conversa do Guia")
 	_quiet()
 	for n in 3:
 		var guide := await _wait_guide("forest_tour", n, 120)
@@ -160,7 +171,7 @@ func _story() -> void:
 	# 5. Madeira: Ir abre a bandeja do Bosque; o guia aponta Buscar.
 	await create_timer(1.0).timeout
 	await _pill_go()
-	var guide := await _wait_guide("wood_gather", 1, 120)
+	var guide := await _wait_guide("wood_gather", 0, 120)
 	await _guide_ok(guide, "madeira")
 	check(main.find_child("SlotTray", true, false) != null, "a bandeja mostra as vagas de busca")
 	check(_press("Material_wood"), "Buscar madeira na bandeja")

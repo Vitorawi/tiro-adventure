@@ -21,6 +21,8 @@ var plots: Array[Dictionary] = []
 ## Terrenos comprados (em ordem fixa). Só valem depois da escritura do sítio ("farm").
 var unlocked_plots: int = 0
 var coins: int = 0
+## Quando saiu o último aviso de retirada parcial (não salvo): avisos seguidos viram um só.
+var _partial_notice_at := -100000
 ## Último recolhimento de coletas da Natureza (não salvo): alimenta a animação de recolher.
 var last_gain: Dictionary = {}
 var last_coins: int = 0
@@ -756,17 +758,18 @@ func _add_amounts(target: Dictionary, amounts: Dictionary) -> void:
 		target[item] = int(target.get(item, 0)) + int(amounts[item])
 
 
-## Quanto da bagagem cabe agora, por parcelas, sem alterar nada: { moved: {item: qtd}, blocked: depósito,
-## item e missing: o primeiro item que não coube e quantas unidades faltam de espaço }.
-func walk_baggage_plan() -> Dictionary:
+## Quanto de `items` cabe agora, por parcelas, sem alterar nada (vários itens no mesmo depósito dividem o espaço):
+## { moved: {item: qtd}, left: {item: qtd}, blocked: depósito, item e missing: o primeiro item que não coube e
+## quantas unidades faltam de espaço }. Consulta pura: é a conta única da bagagem, das coletas e das colheitas.
+func fitting_items(items: Dictionary) -> Dictionary:
 	var moved := {}
+	var left := {}
 	var blocked := ""
 	var blocked_item := ""
 	var missing := 0
 	var space := {}
-	var left: Dictionary = walk_state.baggage_left()
-	for item_id: String in left:
-		var amount := int(left[item_id])
+	for item_id: String in items:
+		var amount := int(items[item_id])
 		var depot := storage_of(item_id)
 		var fits := amount
 		if depot != "" and storage_active(depot):
@@ -774,11 +777,40 @@ func walk_baggage_plan() -> Dictionary:
 			space[depot] = int(space.get(depot, storage_space(depot))) - fits
 		if fits > 0:
 			moved[item_id] = fits
-		if fits < amount and blocked == "":
-			blocked = depot
-			blocked_item = item_id
-			missing = amount - fits + storage_excess(depot)
-	return {"moved": moved, "blocked": blocked, "item": blocked_item, "missing": missing}
+		if fits < amount:
+			left[item_id] = amount - fits
+			if blocked == "":
+				blocked = depot
+				blocked_item = item_id
+				missing = amount - fits + storage_excess(depot)
+	return {"moved": moved, "left": left, "blocked": blocked, "item": blocked_item, "missing": missing}
+
+
+## Quanto da bagagem cabe agora, por parcelas, sem alterar nada: { moved: {item: qtd}, blocked: depósito,
+## item e missing: o primeiro item que não coube e quantas unidades faltam de espaço }.
+func walk_baggage_plan() -> Dictionary:
+	return fitting_items(walk_state.baggage_left())
+
+
+## Aviso único da retirada parcial: "Pegou 5 de 8. Pilha de materiais sem espaço: o resto fica aqui."
+## Vários avisos seguidos (foice em muitos canteiros, "Tudo" da Natureza) viram um só.
+func _partial_text(moved: Dictionary, left: Dictionary, depot: String) -> String:
+	var got := 0
+	var total := 0
+	for item_id: String in moved:
+		got += int(moved[item_id])
+		total += int(moved[item_id])
+	for item_id: String in left:
+		total += int(left[item_id])
+	return "Pegou %d de %d. %s sem espaço: o resto fica aqui." % [got, total, storage_name(depot)]
+
+
+func _notify_partial(text: String) -> void:
+	var tick := Time.get_ticks_msec()
+	if tick - _partial_notice_at < 1500:
+		return
+	_partial_notice_at = tick
+	Events.toast_requested.emit(text)
 
 
 ## "Baú sem espaço: abra lugar para Graveto ×3" ("" se tudo cabe ou não há bagagem).
@@ -2351,6 +2383,8 @@ func collect(station_id: String) -> Dictionary:
 	var specialty := false
 	var received := {}
 	var blocked := ""
+	var partial_text := ""
+	var kept: Array[Dictionary] = []
 	for entry: Dictionary in station(station_id).take_ready_batches(now()):
 		var recipe_id: String = entry.recipe
 		# O contrato do lote vale o que foi pago ao começar; sem snapshot (entrada montada à mão), a receita atual.
@@ -2384,40 +2418,64 @@ func collect(station_id: String) -> Dictionary:
 				_changed()
 			continue
 		var qty := int(job.qty)
-		# Panelão: a cada 5 pratos do fogão recolhidos, uma porção extra (o contador só anda quando o lote entra).
-		var big_pot := station_id == "stove" and job.has("dish") and chef_skill("big_pot") 			and (int(_chef_data().get("pot_count", 0)) + 1) % int(Database.recipe_book.get("pot_every", 5)) == 0
-		var full := storage_error({output: qty + int(big_pot)})
-		if full != "":
-			# Não cabe: o lote continua pronto na fila, nada se perde.
-			station(station_id).queue.append(entry)
-			blocked = full
+		# Leva o que couber; o resto fica na fila como lote pronto (`job.qty` = o que falta, `job.partial`).
+		# O que vale "por lote" (XP, maestria, descoberta, produção) sai UMA vez, na primeira retirada.
+		var first := not bool(job.get("partial", false))
+		var plan := fitting_items({output: qty})
+		if int(plan.moved.get(output, 0)) <= 0:
+			kept.append(entry)
+			blocked = storage_error({output: qty})
 			continue
-		if station_id == "stove" and job.has("dish") and chef_skill("big_pot"):
+		var moved_qty := int(plan.moved[output])
+		var extra := 0
+		# Panelão: a cada 5 pratos do fogão recolhidos, uma porção extra; só entra se couber junto, sem travar o lote.
+		if first and station_id == "stove" and job.has("dish") and chef_skill("big_pot"):
+			var every := int(Database.recipe_book.get("pot_every", 5))
+			var due := (int(_chef_data().get("pot_count", 0)) + 1) % every == 0
 			_chef_data()["pot_count"] = int(_chef_data().get("pot_count", 0)) + 1
-		if big_pot:
-			qty += 1
-		inventory.add(output, qty)
-		specialty = specialty or bool(job.get("dish", {}).get("specialty", false))
-		if output == "egg" and station_id == "chicken_coop":
+			if due and plan.left.is_empty() and fitting_items({output: qty + 1}).left.is_empty():
+				extra = 1
+		var got := moved_qty + extra
+		inventory.add(output, got)
+		if not plan.left.is_empty():
+			var rest := entry.duplicate(true)
+			var rest_job := job.duplicate(true)
+			rest_job["qty"] = qty - moved_qty
+			rest_job["partial"] = true
+			rest["job"] = rest_job
+			if rest.has("qty"):
+				rest["qty"] = qty - moved_qty
+			kept.append(rest)
+			partial_text = _partial_text(plan.moved, plan.left, str(plan.blocked))
+		specialty = specialty or (first and bool(job.get("dish", {}).get("specialty", false)))
+		if first and output == "egg" and station_id == "chicken_coop":
 			_recipe_source("eggs")
-		_count("produce:" + output, qty)
-		_count("produce", qty)
+		_count("produce:" + output, got)
+		_count("produce", got)
 		var dish := dish_of_item(output)
-		_link_key_quests(dish, output, "produce")
+		if first:
+			_link_key_quests(dish, output, "produce")
 		if not dish.is_empty():
-			_count("dish_ready", qty)  # prato pronto recolhido (o pedido da carroça pede um prato feito na hora)
+			_count("dish_ready", got)  # prato pronto recolhido (o pedido da carroça pede um prato feito na hora)
 		if dish.get("type") == "biscoito" and "aveia" in dish.ingredients:
-			_count("week_oat_biscuit", qty)
+			_count("week_oat_biscuit", got)
 		if dish.get("type") == "sopinha":
-			_count("week_soup", qty)
-		_count("production_jobs")  # um lote = 1, mesmo que saiam 2 ou 3 unidades
-		if int(job.get("dish", {}).get("stars", 1)) >= 2:
-			_count("dish_stars:2")  # lote com 2+ estrelas recolhido (pedido "Capricha no tempero" da vovó)
-		_count_station_job(station_id, recipe_id)
-		_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
-		received[output] = int(received.get(output, 0)) + qty
-		_add_player_xp(int(job.player_xp))
-	if blocked != "":
+			_count("week_soup", got)
+		if first:
+			_count("production_jobs")  # um lote = 1, mesmo que saiam 2 ou 3 unidades
+			if int(job.get("dish", {}).get("stars", 1)) >= 2:
+				_count("dish_stars:2")  # lote com 2+ estrelas recolhido (pedido "Capricha no tempero" da vovó)
+			_count_station_job(station_id, recipe_id)
+			_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
+			_add_player_xp(int(job.player_xp))
+		received[output] = int(received.get(output, 0)) + got
+	# Os restos voltam NA FRENTE, na ordem: o próximo lote enfileirado continua contando depois do que ainda cozinha.
+	var line: Array[Dictionary] = station(station_id).queue
+	for i in kept.size():
+		line.insert(i, kept[i])
+	if partial_text != "":
+		_notify_partial(partial_text)
+	elif blocked != "":
 		Events.toast_requested.emit(blocked)
 	if not received.is_empty():
 		_changed()
@@ -2855,76 +2913,88 @@ func plot_job(index: int) -> Dictionary:
 	return target.job
 
 
-## Por que não dá para colher agora ("" = pode): não está pronto ou o depósito não comporta a colheita.
+## Por que não dá para colher agora ("" = pode): não está pronto ou NADA da colheita cabe no depósito
+## (se couber ao menos uma parte, colhe o que dá e o resto espera no canteiro).
 func harvest_error(index: int) -> String:
 	if plot_status(index) != "ready":
 		return "Ainda não está pronto"
 	var yield_items: Dictionary = plot_job(index).get("yield", {})
-	var shortage := storage_shortage(yield_items)
-	if shortage.is_empty():
+	var plan := fitting_items(yield_items)
+	if not plan.moved.is_empty() or plan.left.is_empty():
 		return ""
 	# "Cesto da horta sem espaço: abra lugar para Cenoura ×4": a falta real, não o tamanho do lote.
-	var item_id := ""
-	for candidate: String in yield_items:
-		if storage_of(candidate) == str(shortage.depot):
-			item_id = candidate
-			break
-	return "%s sem espaço: abra lugar para %s ×%d" % [storage_name(str(shortage.depot)), Database.item_name(item_id), int(shortage.missing)]
+	return "%s sem espaço: abra lugar para %s ×%d" % [storage_name(str(plan.blocked)), Database.item_name(str(plan.item)), int(plan.missing)]
 
 
-## Colhe um canteiro pronto. Retorna os itens recebidos (vazio se não estava pronto).
+## Colhe um canteiro pronto. Retorna os itens recebidos (vazio se não estava pronto). O que não couber fica no canteiro
+## (`job.yield` = o resto, `job.partial`); moedas, XP, contadores e bônus saem UMA vez, na primeira retirada.
 func harvest(index: int) -> Dictionary:
 	if plot_status(index) != "ready":
 		return {}
 	var crop_id: String = plot(index)["crop"]
 	var job := plot_job(index)
+	var first := not bool(job.get("partial", false))
 	var received: Dictionary = job.get("yield", {}).duplicate()
 	var full := harvest_error(index)
 	if full != "":
 		Events.toast_requested.emit(full)
 		return {}
-	# Semente fixa do plantio: esperar, lotar o silo ou recarregar não refaz o sorteio.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("harvest:%s:%s:%s" % [growth.taste_seed, index, int(float(plot(index).get("planted_at", 0)) * 1000)])
-	if tiro_animated() and rng.randf() < float(Database.mood.animated.harvest_chance):
-		var extra := received.duplicate()
-		var product := str(Database.crops[crop_id].get("item", crop_id))
-		if not received.has(product) and not received.is_empty(): product = str(received.keys()[0])
-		extra[product] = int(extra.get(product, 0)) + 1
-		if storage_error(extra) == "":
-			received = extra
-			Events.tiro_said.emit("Ajudou na colheita!")
-	# Minhoca na terra: só com a vara de bambu; mesma semente do plantio (recarregar não refaz o sorteio).
-	if fishing.has_rod("bamboo_rod") and rng.randf() < float(Database.fishing.get("harvest_worm_chance", 0.0)):
-		var with_worm := received.duplicate()
-		with_worm["bait_worm"] = int(with_worm.get("bait_worm", 0)) + 1
-		if storage_error(with_worm) == "":
-			received = with_worm
 	var product_id := str(Database.crops[crop_id].get("item", crop_id))
-	var seed_bonus := int(job.get("routine_seed_bonus", 0))
 	var seed_pending := 0
-	if seed_bonus > 0:
-		var with_seed := received.duplicate()
-		with_seed[product_id] = int(with_seed.get(product_id, 0)) + seed_bonus
-		if storage_error(with_seed) == "":
-			received = with_seed
-		else:
-			seed_pending = seed_bonus
-	_count("routine_harvest", int(received.get(product_id, 0)))
-	_count("harvest")
-	_count("harvest:" + crop_id)
-	_album_event("harvested", {"crop": crop_id})
-	_discover("crop:" + crop_id, str(job.get("skill", "agriculture")), int(job.get("skill_xp", 10)))
-	coins += int(job.get("coins", 0))
-	for item_id: String in received:
-		inventory.add(item_id, int(received[item_id]))
+	if first:
+		# Semente fixa do plantio: esperar, lotar o silo ou recarregar não refaz o sorteio.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("harvest:%s:%s:%s" % [growth.taste_seed, index, int(float(plot(index).get("planted_at", 0)) * 1000)])
+		if tiro_animated() and rng.randf() < float(Database.mood.animated.harvest_chance):
+			var extra := received.duplicate()
+			var product := product_id
+			if not received.has(product) and not received.is_empty(): product = str(received.keys()[0])
+			extra[product] = int(extra.get(product, 0)) + 1
+			if storage_error(extra) == "":
+				received = extra
+				Events.tiro_said.emit("Ajudou na colheita!")
+		# Minhoca na terra: só com a vara de bambu; mesma semente do plantio (recarregar não refaz o sorteio).
+		if fishing.has_rod("bamboo_rod") and rng.randf() < float(Database.fishing.get("harvest_worm_chance", 0.0)):
+			var with_worm := received.duplicate()
+			with_worm["bait_worm"] = int(with_worm.get("bait_worm", 0)) + 1
+			if storage_error(with_worm) == "":
+				received = with_worm
+		var seed_bonus := int(job.get("routine_seed_bonus", 0))
+		if seed_bonus > 0:
+			var with_seed := received.duplicate()
+			with_seed[product_id] = int(with_seed.get(product_id, 0)) + seed_bonus
+			if storage_error(with_seed) == "":
+				received = with_seed
+			else:
+				seed_pending = seed_bonus
+	var plan := fitting_items(received)
+	var moved: Dictionary = plan.moved
+	_count("routine_harvest", int(moved.get(product_id, 0)))
+	if first:
+		_count("harvest")
+		_count("harvest:" + crop_id)
+		_album_event("harvested", {"crop": crop_id})
+		_discover("crop:" + crop_id, str(job.get("skill", "agriculture")), int(job.get("skill_xp", 10)))
+		coins += int(job.get("coins", 0))
+		_add_player_xp(int(job.get("player_xp", 0)))
+	for item_id: String in moved:
+		inventory.add(item_id, int(moved[item_id]))
 	if seed_pending > 0:
 		_grant_automatic("week_seed:%s:%s" % [index, plot(index).get("planted_at", 0)], {"items": {product_id: seed_pending}})
-	plots[index] = { "crop": "", "ready_at": 0.0 }
-	_add_player_xp(int(job.get("player_xp", 0)))
+	if plan.left.is_empty():
+		plots[index] = { "crop": "", "ready_at": 0.0 }
+	else:
+		var rest := plot(index).duplicate(true)
+		var rest_job := job.duplicate(true)
+		rest_job["yield"] = (plan.left as Dictionary).duplicate()
+		rest_job["partial"] = true
+		rest_job["routine_seed_bonus"] = 0
+		rest["job"] = rest_job
+		plots[index] = rest
+		_notify_partial(_partial_text(moved, plan.left, str(plan.blocked)))
 	_changed()
 	Events.world_activity.emit(&"harvest", crop_id, index)
-	return received
+	return received if plan.left.is_empty() else moved
 
 
 ## Progresso calculado por timestamps; continua com o jogo fechado.
@@ -4312,25 +4382,48 @@ func collect_gathering_error(site: String, index: int) -> String:
 		return "Ainda não terminou"
 	var entry := gathering_entry(site, index)
 	var data: Dictionary = Database.progression.activities.get(entry.get("id", ""), {})
-	return storage_error(entry.get("rewards", data.get("rewards", {})).get("items", {}))
+	var items: Dictionary = entry.get("rewards", data.get("rewards", {})).get("items", {})
+	# Só bloqueia se NADA couber: o que sobrar espera na vaga.
+	if not fitting_items(items).moved.is_empty():
+		return ""
+	return storage_error(items)
 
 
+## Recolhe o que cabe. Sobrou? A vaga continua ocupada e pronta com o resto (`rewards.items`, `partial`); moedas, XP e
+## contadores saem UMA vez, na primeira retirada.
 func collect_gathering(site: String, index: int) -> String:
 	var error := collect_gathering_error(site, index)
 	if error != "":
 		return error
 	var entry := gathering_entry(site, index).duplicate(true)
 	var data: Dictionary = Database.progression.activities[entry.id]
-	progress.gathering[site][index] = {}
-	_count("activity:" + str(entry.id))
-	_count("explore")
 	var rewards: Dictionary = entry.get("rewards", data.rewards)
-	for id: String in rewards.get("items", {}):
-		last_gain[id] = int(last_gain.get(id, 0)) + int(rewards.items[id])
-	last_coins += int(rewards.get("coins", 0))
-	_apply_rewards(rewards)
-	_award_nature_xp(site, int(entry.get("nature_xp", Database.progression.nature_sites[site].xp_per_collection)))
-	_add_player_xp(int(entry.get("player_xp", data.get("player_xp", 5))))
+	var first := not bool(entry.get("partial", false))
+	var plan := fitting_items(rewards.get("items", {}))
+	if plan.left.is_empty():
+		progress.gathering[site][index] = {}
+	else:
+		var rest := entry.duplicate(true)
+		rest["rewards"] = {"items": (plan.left as Dictionary).duplicate()}
+		rest["partial"] = true
+		progress.gathering[site][index] = rest
+	if first:
+		_count("activity:" + str(entry.id))
+		_count("explore")
+	for id: String in plan.moved:
+		last_gain[id] = int(last_gain.get(id, 0)) + int(plan.moved[id])
+	var paid: Dictionary = rewards.duplicate(true)
+	paid["items"] = plan.moved
+	if first:
+		last_coins += int(rewards.get("coins", 0))
+	else:
+		paid = {"items": plan.moved}
+	_apply_rewards(paid)
+	if first:
+		_award_nature_xp(site, int(entry.get("nature_xp", Database.progression.nature_sites[site].xp_per_collection)))
+		_add_player_xp(int(entry.get("player_xp", data.get("player_xp", 5))))
+	if not plan.left.is_empty():
+		_notify_partial(_partial_text(plan.moved, plan.left, str(plan.blocked)))
 	_changed()
 	return ""
 
@@ -8943,6 +9036,11 @@ func orchard_remaining(item: String) -> int:
 	return maxi(0, ceili(float(week.orchard_ready.get(item, 0.0)) - now()))
 
 
+## Quanto ainda há para pegar da fruta: o resto de uma retirada parcial, ou a safra inteira.
+func orchard_amount(item: String) -> int:
+	return int(week.orchard_left.get(item, Database.farm.orchard_fruit.get(item, 0)))
+
+
 func orchard_harvest_error(item: String) -> String:
 	if not Database.farm.orchard_fruit.has(item):
 		return "Fruta desconhecida"
@@ -8951,20 +9049,32 @@ func orchard_harvest_error(item: String) -> String:
 	var remaining := orchard_remaining(item)
 	if remaining > 0:
 		return "Fica pronto em " + TimeText.short(remaining)
-	return storage_error({item: Database.farm.orchard_fruit[item]})
+	var wanted := {item: orchard_amount(item)}
+	# Só bloqueia se NADA couber: o resto espera na árvore.
+	if not fitting_items(wanted).moved.is_empty():
+		return ""
+	return storage_error(wanted)
 
 
 func harvest_orchard(item: String, origin: Vector2 = Vector2(-1, -1)) -> String:
 	var error := orchard_harvest_error(item)
 	if error != "":
 		return error
-	var amount := int(Database.farm.orchard_fruit[item])
-	week.orchard_ready[item] = now() + float(Database.farm.orchard_seconds)
+	var first := not week.orchard_left.has(item)
+	var plan := fitting_items({item: orchard_amount(item)})
+	var amount := int(plan.moved.get(item, 0))
 	inventory.add(item, amount)
 	_count("routine_harvest", amount)
 	_count("harvest:" + item, amount)
-	_count("orchard:" + item)
-	_recipe_source("orchard")
+	if first:
+		_count("orchard:" + item)
+		_recipe_source("orchard")
+	if plan.left.is_empty():
+		week.orchard_ready[item] = now() + float(Database.farm.orchard_seconds)
+		week.orchard_left.erase(item)
+	else:
+		week.orchard_left[item] = int(plan.left[item])
+		_notify_partial(_partial_text(plan.moved, plan.left, str(plan.blocked)))
 	_changed()
 	Events.items_gained.emit({item: amount}, 0, origin)
 	return ""

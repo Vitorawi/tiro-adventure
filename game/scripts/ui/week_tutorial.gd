@@ -7,6 +7,9 @@ var active := ""
 var step := -1
 var _shown: Dictionary = {}
 var _anchor_rect := Rect2()
+var _anchor_name := ""
+## Algo já estava aberto quando o balão atual apareceu (não é resposta ao toque da pessoa).
+var _open_when_shown := false
 ## Depois do carinho do tour, segura o próximo balão até o Tiro levantar (mínimo de segundos para a animação começar).
 const TIRO_SETTLE := 0.8
 var _waiting_tiro := false
@@ -153,6 +156,7 @@ func _pick(intro: bool) -> void:
 			_resume()
 		else:
 			return
+	_note_map_tap()
 	var day := GameState.content_day()
 	for lesson: Dictionary in Database.week_tutorials:
 		if lesson.day > day or lesson.get("native", false) or record(lesson.id).get("done", false):
@@ -166,6 +170,8 @@ func _pick(intro: bool) -> void:
 		if quest != "" and not GameState.quest_unlocked(quest):
 			continue
 		if lesson.has("after_quest") and not GameState.progress.claimed_quests.has(str(lesson.after_quest)):
+			continue
+		if _purchase_seen(lesson):
 			continue
 		if lesson.has("idle") and not _idle_ready(lesson):
 			continue  # só ajuda quem demora: o gesto já foi ensinado antes
@@ -191,6 +197,54 @@ func _pick(intro: bool) -> void:
 			_present(lesson, candidate.step, candidate.target)
 			return
 	hide()
+
+
+## Lição tardia no mapa: a pessoa tocou no alvo e algo abriu (bandeja, folha, canteiro, lagoa). Já viu onde fica: esse alvo
+## não volta a ficar em foco quando ela fechar.
+func _note_map_tap() -> void:
+	if not visible or active == "" or not bool(_shown.get("late", false)) or _shown.get("sequence", false) or not _anchor_name.begins_with("@"):
+		return
+	# Só vale o que abriu DEPOIS que o balão apareceu (a barra da horta já aberta de antes não conta como toque).
+	var opened := _map_opened()
+	if not opened:
+		_open_when_shown = false  # fechou: a próxima abertura é do toque
+		return
+	if _open_when_shown:
+		return
+	var data := record(active)
+	var seen: Array = data.get("tapped", [])
+	if _anchor_name not in seen:
+		seen.append(_anchor_name)
+		data.tapped = seen
+		GameState.week.tutorial[active] = data
+
+
+## Algo abriu por cima do mapa (folha, compra, barra da horta, bandeja, lagoa).
+func _map_opened() -> bool:
+	var opened := _sheet_open() or PurchaseCard.current() != null or FarmDock.current() != null
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree():
+			var flow: FishingFlow = (room as RoomView).fishing_flow()
+			opened = opened or ActionTray.is_open(room) or (flow != null and flow.state != "idle")
+	return opened
+
+
+## Lição tardia de compra (bancada, armazém, curral): abriu a janela e fechou sem comprar (falta madeira, moedas), acabou.
+## Devolve true se a lição terminou agora.
+func _purchase_seen(lesson: Dictionary) -> bool:
+	if not bool(lesson.get("late", false)) or not lesson.has("upgrade"):
+		return false
+	var data := record(lesson.id)
+	var card := PurchaseCard.current()
+	if card != null:
+		if str(card.content.get_meta("purchase", "")) == str(lesson.upgrade):
+			data.opened = true
+			GameState.week.tutorial[lesson.id] = data
+		return false
+	if not data.get("opened", false):
+		return false
+	finish(lesson.id)
+	return true
 
 
 ## Há folha, painel, cartão ou bandeja aberto e o alvo NÃO está dentro dele (a mão apontaria por baixo/por cima do errado).
@@ -304,8 +358,11 @@ func _locate(lesson: Dictionary) -> Dictionary:
 	if stages.is_empty():
 		var anchor := str(lesson.get("anchor", ""))
 		return {"step": 0, "target": anchor} if _target(anchor).has_area() else {}
+	var tapped: Array = record(lesson.id).get("tapped", [])
 	for i in range(stages.size() - 1, -1, -1):
 		var target := str(stages[i].target)
+		if target in tapped:
+			continue  # já tocou ali uma vez: o foco não volta
 		if target in ["@cart_shop", "YardName"]:
 			continue
 		if lesson.id == "market" and ((target == "NotebookTab_buy" and not market_sold) or (target in ["Sell_carrot", "QuantityRow"] and market_sold)):
@@ -352,6 +409,9 @@ func _locate(lesson: Dictionary) -> Dictionary:
 
 func _present(lesson: Dictionary, index: int, anchor: String) -> void:
 	_anchor_rect = _target(anchor)
+	if _anchor_name != anchor or active != lesson.id or step != index:
+		_open_when_shown = _map_opened()
+	_anchor_name = anchor
 	if active != lesson.id or step != index or not visible:
 		_reset_hand()
 	if active != lesson.id or step != index:

@@ -34,5 +34,12 @@ func refresh() -> void:
 	progress = GameState.plot_progress(plot_index)
 	caption = TimeText.short(maxi(0, ceili(float(GameState.plot(plot_index).ready_at) - GameState.now())))
 	show_caption = state != "ready" and (room_zoom >= 1.2 or Time.get_ticks_msec() / 1000.0 < _caption_until)
+	if status == "ready" and bool(GameState.plot_job(plot_index).get("partial", false)):
+		# Colheita parcial: o canteiro continua pronto e mostra quantas faltam pegar.
+		var left := 0
+		for item_id: String in GameState.plot_job(plot_index).get("yield", {}):
+			left += int(GameState.plot_job(plot_index).yield[item_id])
+		caption = "×%d" % left
+		show_caption = true
 	corner_texture = UiKit.ui_icon("action_water") if GameState.water_error(plot_index) == "" else null
 	super.refresh()

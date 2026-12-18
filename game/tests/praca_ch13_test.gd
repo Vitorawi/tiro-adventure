@@ -115,9 +115,11 @@ func _pill_go(lesson: String = "") -> void:
 	main.call("show_screen", &"pet")  # a pílula do passo só aparece na aba do Tiro
 	await create_timer(0.6).timeout
 	_quiet()
-	if lesson != "":
-		var hand := await _wait_guide(lesson, 0)
-		await _guide_ok(hand, "pílula (%s)" % lesson)
+	# A pílula não tem mais mão: nenhuma lição pode apontar para ela.
+	var pill := main.find_child("NextStep", true, false) as Control
+	var tutorial := main.find_child("WeekTutorial", true, false)
+	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
+		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	var button := main.find_child("NextStep", true, false) as Button
 	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela")
 	if button == null:
@@ -206,11 +208,11 @@ func _data() -> void:
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
-	for pair: Array in [["growth_tour", "park_goal"], ["pipoca_treat", "park_treat"], ["walk_menu", "nina_routes"]]:
+	for pair: Array in [["growth_tour", "park_goal"], ["pipoca_treat", "park_treat"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 13, "lição %s presa a %s" % [pair[0], pair[1]])
 	check(str(by_id.growth_tour.steps[0].target) == "GrowthHeroCard" and str(by_id.growth_tour.steps[2].target) == "GrowthSteps", "o tour do Para crescer aponta o herói e a lista")
-	check(str(by_id.walk_menu.steps[0].target) == "WalkCard_flower_street", "a lição da Rua das flores mostra o caminho novo")
+	check(not by_id.has("walk_menu"), "a Rua das flores não tem lição: o menu de passeios já se explica")
 
 
 func _story() -> void:
@@ -240,7 +242,15 @@ func _story() -> void:
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
 	await frames(6)
 	await create_timer(0.6).timeout
+	# Na tela do Tiro, com a missão da Pipoca ativa, nenhuma lição aparece; na Praça a lição aponta a Pipoca.
+	main.call("show_screen", &"pet")
+	await create_timer(1.0).timeout
+	_quiet()
+	var quiet := main.find_child("WeekTutorial", true, false)
+	check(quiet == null or not quiet.visible or str(quiet.get("active")) == "", "na tela do Tiro nenhuma lição está visível")
 	await _pill_go("pipoca_hi")
+	var pipoca_guide := await _wait_guide("pipoca_hi", 0, 80)
+	await _guide_ok(pipoca_guide, "pipoca_hi aponta a Pipoca")
 	for wait in 80:
 		if state.call("friend_met", "pipoca"):
 			break
@@ -262,7 +272,7 @@ func _story() -> void:
 	# 4. Um petisco para a Pipoca: Ir abre a bandeja dela; o guia aponta Dar petisco e os corações.
 	await create_timer(1.0).timeout
 	await _pill_go()
-	guide = await _wait_guide("pipoca_treat", 2)
+	guide = await _wait_guide("pipoca_treat", 1)
 	await _guide_ok(guide, "petisco")
 	var give := main.find_child("GiveTreat", true, false) as Button
 	check(give != null and give.is_visible_in_tree() and not give.disabled, "Dar petisco na bandeja da Pipoca")
@@ -293,13 +303,9 @@ func _story() -> void:
 		if main.find_child("WalkCard_flower_street", true, false) != null:
 			break
 	check(main.find_child("WalkCard_flower_street", true, false) != null, "o Ir abriu o menu de passeios no caminho novo")
-	guide = await _wait_guide("walk_menu", 0)
-	await _guide_ok(guide, "flores_nivel")
-	if guide == null:
-		return
-	_accept(guide)
-	guide = await _wait_guide("walk_menu", 1)
-	await _guide_ok(guide, "flores_junto")
+	await create_timer(1.5).timeout
+	var menu_guide := main.find_child("WeekTutorial", true, false)
+	check(menu_guide == null or not menu_guide.visible or str(menu_guide.get("active")) == "", "o menu de passeios da Rua das flores não tem lição")
 	var junto := main.find_child("LeashGo_flower_street", true, false) as Button
 	check(junto != null, "Passear junto na Rua das flores")
 	if junto == null:

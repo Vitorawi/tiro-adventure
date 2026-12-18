@@ -47,14 +47,7 @@ func run() -> void:
 	check(db.week_tutorials.size() <= 72, "lições enxutas (39 da semana + 33 da Praça e mata: os capítulos 12 a 14 ficaram só com as lições que explicam telas novas; mais as seis do 15, as seis do 16 e as quatro do 17): %d" % db.week_tutorials.size())
 	# Os dois jeitos de passear: depois do 1º junto, a lição da Rua das flores mostra a coragem e a mão no Passear junto (verde).
 	check(not ids.has("leash_panel") and not ids.has("courage_bar"), "leash_panel e courage_bar saíram (a Nina explica na conversa)")
-	for lesson: Dictionary in db.week_tutorials:
-		if lesson.id == "walk_menu":
-			var targets: Array = []
-			for tutorial_step: Dictionary in lesson.steps:
-				targets.append(str(tutorial_step.target))
-			check(targets == ["WalkCard_flower_street", "LeashGo_flower_street"], "walk_menu: o caminho novo e o Passear junto (a coragem tem lição própria no capítulo 12): %s" % [targets])
-			check("nível" in str(lesson.steps[0].say), "a lição diz que cada caminho tem o seu nível")
-			check("sozinho" in str(lesson.steps[1].say) or "Deixar" in str(lesson.steps[1].say), "a lição cita o Deixar")
+	check(not ids.has("walk_menu"), "a Rua das flores não tem lição: o menu de passeios já se explica")
 	for balloon: String in ["missions", "bag"]:
 		for lesson: Dictionary in db.week_tutorials:
 			if lesson.id == balloon:

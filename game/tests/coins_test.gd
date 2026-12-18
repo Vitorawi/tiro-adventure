@@ -84,16 +84,23 @@ func _harvest_without_coins() -> void:
 	(state.get("plots") as Array)[1]["job"]["coins"] = 3
 	state.call("harvest", 1)
 	check(int(state.get("coins")) == 3, "plantio antigo paga o snapshot (3)")
-	# Depósito cheio: nenhuma recompensa parcial.
+	# Depósito sem NENHUM lugar: recusa sem pagar nada.
 	_fresh()
-	state.get("inventory").add("carrot", 15)
+	state.get("inventory").add("carrot", 16)
 	_ready_plot(0, "carrot")
 	(state.get("plots") as Array)[0]["job"]["coins"] = 3
 	var skill := int(_p().skills.get("agriculture", 0))
 	var harvests := int(_p().stat("harvest"))
-	check((state.call("harvest", 0) as Dictionary).is_empty(), "lote que não cabe é recusado")
-	check(int(state.get("coins")) == 0 and _inv("carrot") == 15 and int(_p().skills.get("agriculture", 0)) == skill and int(_p().stat("harvest")) == harvests, "recusa não paga moeda, item, XP nem contador")
+	check((state.call("harvest", 0) as Dictionary).is_empty(), "sem nenhum lugar a colheita é recusada")
+	check(int(state.get("coins")) == 0 and _inv("carrot") == 16 and int(_p().skills.get("agriculture", 0)) == skill and int(_p().stat("harvest")) == harvests, "recusa não paga moeda, item, XP nem contador")
 	check(state.call("plot_status", 0) == "ready", "planta continua pronta")
+	# Cabe só parte: leva o que dá e paga moeda, XP e contador UMA vez; o resto espera sem pagar de novo.
+	state.get("inventory").remove("carrot", 1)
+	check(not (state.call("harvest", 0) as Dictionary).is_empty() and _inv("carrot") == 16, "leva o que cabe")
+	check(int(state.get("coins")) == 3 and int(_p().stat("harvest")) == harvests + 1 and state.call("plot_status", 0) == "ready", "pagou uma vez e a planta continua pronta com o resto")
+	state.get("inventory").remove("carrot", 1)
+	state.call("harvest", 0)
+	check(int(state.get("coins")) == 3 and int(_p().stat("harvest")) == harvests + 1 and state.call("plot_status", 0) == "empty", "o resto não paga de novo")
 
 
 func _routes_without_coins() -> void:

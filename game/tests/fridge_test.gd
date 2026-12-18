@@ -192,16 +192,23 @@ func _batch_does_not_fit() -> void:
 	var xp := int(state.get("player_xp")) if state.get("player_xp") != null else 0
 	toasts.clear()
 	var got: Dictionary = state.call("collect", "stove")
-	check(got.is_empty(), "lote de 2 em 1 vaga não é coletado")
-	check(_inv("apple_biscuit") == 0 and int(_progress().skills.get("cooking", 0)) == cooking, "sem item nem XP de habilidade")
-	check(int(_progress().stat("produce")) == produced and (state.get("player_xp") == null or int(state.get("player_xp")) == xp), "sem contador nem XP do jogador")
-	check(state.call("station", "stove").queue.size() == 1, "o lote continua pronto na fila")
+	check(int(got.get("apple_biscuit", 0)) == 1 and _inv("apple_biscuit") == 1, "lote de 2 em 1 vaga: entra 1")
+	var queue: Array = state.call("station", "stove").queue
+	check(queue.size() == 1 and bool(queue[0].job.get("partial", false)) and int(queue[0].job.qty) == 1, "o resto continua como lote pronto na fila")
+	var cooking_first := int(_progress().skills.get("cooking", 0))
+	check(cooking_first > cooking, "o XP de habilidade do lote saiu na primeira retirada")
+	check(int(_progress().stat("produce")) == produced + 1, "a produção conta o que entrou")
+	check(toasts.size() == 1 and str(toasts[0]).begins_with("Pegou 1 de 2"), "um aviso curto da retirada parcial (%s)" % str(toasts))
+	# Geladeira cheia de novo: nada entra e nada muda.
+	toasts.clear()
+	got = state.call("collect", "stove")
+	check(got.is_empty() and _inv("apple_biscuit") == 1 and state.call("station", "stove").queue.size() == 1, "sem nenhum lugar nada entra")
 	check(toasts.size() == 1 and toasts[0] == "Geladeira sem espaço", "um aviso com o motivo (%s)" % str(toasts))
-	# Liberar espaço (vender não é automático): o jogador usa um petisco e o lote entra inteiro.
+	# Liberar espaço (vender não é automático): o jogador usa um petisco e o resto entra.
 	state.get("inventory").remove("carrot_snack", 1)
 	got = state.call("collect", "stove")
-	check(int(got.get("apple_biscuit", 0)) == 2 and _inv("apple_biscuit") == 2, "com espaço, o lote entra inteiro")
-	check(int(_progress().stat("produce")) == produced + 2, "o contador conta uma vez")
+	check(int(got.get("apple_biscuit", 0)) == 1 and _inv("apple_biscuit") == 2, "com espaço, o resto entra")
+	check(int(_progress().stat("produce")) == produced + 2 and int(_progress().skills.get("cooking", 0)) == cooking_first, "o lote não pagou XP de novo")
 	# Nada de vender nem iniciar receita sozinho para abrir espaço.
 	check(_inv("carrot_snack") == 22, "nada foi vendido nem gasto sozinho")
 

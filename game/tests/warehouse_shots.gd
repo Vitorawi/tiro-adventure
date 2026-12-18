@@ -55,13 +55,13 @@ func _run() -> void:
 		storage["base"] = 40
 		var warehouse: Dictionary = database.get("progression").upgrades.warehouse
 		warehouse["cost"] = 150
-		warehouse["materials"] = {"wood": 8, "stone": 4}
+		warehouse["materials"] = {"plank": 6, "stone": 4}
 		warehouse["requirements"] = {"quests": ["week_plots"]}
 	state.call("reset")
 	var progress: Object = state.get("progress")
 	progress.seen["intro"] = true
 	state.call("dev_jump_to_chapter", 8)
-	for id: String in ["trail_walk", "guide_meet", "guide_wood", "guide_open_cave"]:
+	for id: String in ["trail_walk", "guide_wood", "guide_open_cave"]:
 		if root.get_node("Database").get("quests").has(id):
 			state.call("dev_complete_quest", id)
 	progress.owned["farm"] = true
@@ -72,6 +72,7 @@ func _run() -> void:
 	var inventory: Object = state.get("inventory")
 	inventory.counts.clear()
 	inventory.add("wood", 5)
+	inventory.add("plank", 6)
 	inventory.add("stone", 3)
 	inventory.add("fiber", 2)
 	inventory.add("bolt", 1)

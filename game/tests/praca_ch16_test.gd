@@ -18,7 +18,7 @@ func _finish_chapter_twelve() -> void:
 	for chapter in [12, 13, 14, 15]:
 		for id: String in _progress().call("main_quests", chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_meet", "guide_wood", "guide_pebbles", "merchant_fishing"]:
+	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_wood", "guide_pebbles", "merchant_fishing"]:
 		_progress().claimed_quests[id] = true
 	for key: String in ["leash_training", "park_tour", "courage_tour", "growth_tour", "forest_tour", "gather_started", "photo_open:h_first_walk", "leash_walk", "leash_walk:park_loop", "walk:park_loop", "leash_walk:forest_trail", "friend_met:pipoca", "friend_gift:pipoca", "friend_met:fred", "friend_gift:fred", "friend_met:mel", "friend_gift:mel", "route:flower_street", "week_farewell", "rod:reel_rod", "produce:plank", "produce:crate", "cart_item:crate"]:
 		_progress().stats[key] = 1
@@ -60,8 +60,8 @@ func _data() -> void:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 16, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main", "%s é passo principal" % pair[1])
-	check(str(by_id.cow_buy.steps[1].target) == "AnimalAction" and str(by_id.cow_buy.steps[2].target) == "Buy_cow_white", "a lição da vaca vai do cercadinho à loja")
-	check(str(by_id.big_fish.steps[2].target) == "Rod_reel_rod" and str(by_id.big_fish.steps[5].target) == "CastButton", "a lição do peixe escolhe a vara e arremessa")
+	check(str(by_id.cow_buy.steps[0].target) == "AnimalAction" and str(by_id.cow_buy.steps[1].target) == "Buy_cow_white", "a lição da vaca vai do cercadinho à loja")
+	check(str(by_id.big_fish.steps[1].target) == "Rod_reel_rod" and str(by_id.big_fish.steps[4].target) == "CastButton", "a lição do peixe escolhe a vara e arremessa")
 
 
 func _plant_wheat() -> void:
@@ -88,7 +88,7 @@ func _story() -> void:
 	# 2. A primeira vaca: Ir abre o curral vazio -> Comprar vaca -> loja -> escolher. Sem moedas o guia explica.
 	await create_timer(1.0).timeout
 	await _pill_go("cow_buy")
-	var guide := await _wait_any("cow_buy", [1])
+	var guide := await _wait_any("cow_buy", [0])
 	await _guide_ok(guide, "curral vazio")
 	check(_visible("AnimalAction") != null and _visible("EmptyShelter") != null, "o curral vazio convida a comprar a primeira vaca")
 	var coins := int(state.get("coins"))
@@ -96,17 +96,17 @@ func _story() -> void:
 	if action == null:
 		return
 	await _tap(action)
-	guide = await _wait_any("cow_buy", [2, 3])
+	guide = await _wait_any("cow_buy", [1, 2])
 	await _guide_ok(guide, "loja de animais")
 	check(_visible("AnimalGrid") != null, "a loja de animais abriu")
 	state.set("coins", 10)
 	state.call("_changed")
-	guide = await _wait_any("cow_buy", [3])
+	guide = await _wait_any("cow_buy", [2])
 	await _guide_ok(guide, "faltam moedas da vaca")
 	check(_visible("Locked_Buy_cow_white") != null, "sem moedas a vaca fica bloqueada")
 	state.set("coins", coins)
 	state.call("_changed")
-	guide = await _wait_any("cow_buy", [2])
+	guide = await _wait_any("cow_buy", [1])
 	await _guide_ok(guide, "escolher a vaca")
 	var card := _visible("Buy_cow_white")
 	check(card != null, "o cartão da vaca pintadinha")
@@ -124,12 +124,12 @@ func _story() -> void:
 	# 3. Trigo: Ir aos canteiros -> canteiro vazio -> arrastar o trigo -> (espera) -> colher.
 	await create_timer(1.0).timeout
 	await _pill_go("wheat_plant")
-	guide = await _wait_any("wheat_plant", [1])
+	guide = await _wait_any("wheat_plant", [0])
 	await _guide_ok(guide, "canteiro vazio do trigo")
 	if guide == null:
 		return
 	await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
-	guide = await _wait_any("wheat_plant", [2])
+	guide = await _wait_any("wheat_plant", [1])
 	await _guide_ok(guide, "semente de trigo")
 	_plant_wheat()
 	await create_timer(0.8).timeout
@@ -140,7 +140,7 @@ func _story() -> void:
 	check(hidden != null and not (hidden.visible and str(hidden.get("active")) == "wheat_plant"), "com o trigo crescendo o guia fica quieto")
 	state.call("dev_finish_timers")
 	await frames(4)
-	guide = await _wait_any("wheat_plant", [3])
+	guide = await _wait_any("wheat_plant", [2])
 	await _guide_ok(guide, "colher o trigo")
 	if guide == null:
 		return
@@ -154,7 +154,7 @@ func _story() -> void:
 	main.call("show_screen", &"pet")
 	await create_timer(1.0).timeout
 	await _pill_go("cow_feed")
-	guide = await _wait_any("cow_feed", [1])
+	guide = await _wait_any("cow_feed", [0])
 	await _guide_ok(guide, "alimentar a vaca")
 	check(_visible("AnimalAction") != null and str((_visible("AnimalAction") as Button).text).begins_with("Alimentar"), "o botão diz Alimentar")
 	check(_press("AnimalAction"), "Alimentar a vaca")
@@ -192,27 +192,27 @@ func _story() -> void:
 	state.get("inventory").call("add", "bait_worm", 3)
 	await create_timer(1.0).timeout
 	await _pill_go("big_fish")
-	guide = await _wait_any("big_fish", [2, 1], 160)
+	guide = await _wait_any("big_fish", [1, 0], 160)
 	await _guide_ok(guide, "vara do peixe grande")
 	if guide == null:
 		return
-	if int(guide.get("step")) == 1:
+	if int(guide.get("step")) == 0:
 		await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
-		guide = await _wait_any("big_fish", [2], 160)
+		guide = await _wait_any("big_fish", [1], 160)
 		await _guide_ok(guide, "vara do peixe grande")
 	var rod := _visible("Rod_reel_rod")
 	check(rod != null, "a vara de molinete na bandeja da pesca")
 	if rod == null:
 		return
 	await _tap(rod)
-	guide = await _wait_any("big_fish", [3])
+	guide = await _wait_any("big_fish", [2])
 	await _guide_ok(guide, "massa de milho")
 	var bait := _visible("Bait_bait_dough")
 	check(bait != null, "a massa de milho na bandeja")
 	if bait == null:
 		return
 	await _tap(bait)
-	guide = await _wait_any("big_fish", [5])
+	guide = await _wait_any("big_fish", [4])
 	await _guide_ok(guide, "arremessar")
 	var cast := _visible("CastButton") as Button
 	check(cast != null, "o botão Arremessar")
@@ -285,7 +285,7 @@ func _story() -> void:
 	check(not _progress().claimed_quests.has("park_bolota"), "o passo do Bolota espera o picolé")
 	await create_timer(1.0).timeout
 	await _pill_go()
-	guide = await _wait_guide("bolota_treat", 2, 120)
+	guide = await _wait_guide("bolota_treat", 1, 120)
 	await _guide_ok(guide, "picolé do Bolota")
 	var give := main.find_child("GiveTreat", true, false) as Button
 	check(give != null and give.is_visible_in_tree() and not give.disabled, "Dar petisco na bandeja do Bolota")

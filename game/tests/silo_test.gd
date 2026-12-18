@@ -114,18 +114,22 @@ func _full_harvest() -> void:
 	var harvests := int(_progress().stat("harvest"))
 	var xp := int(state.get("player_xp")) if state.get("player_xp") != null else 0
 	var error: String = state.call("harvest_error", 0)
+	check(error == "", "colheita de 2 com 15/16: dá para pegar 1 (o resto espera na planta)")
+	var first_harvest: Dictionary = state.call("harvest", 0)
+	check(int(first_harvest.get("carrot", 0)) == 1 and _inv("carrot") == 16, "entra 1 cenoura (16/16)")
+	check(state.call("plot_status", 0) == "ready" and int(state.call("plot_job", 0).yield.carrot) == 1, "planta madura continua pronta com 1 esperando")
+	check(toasts.size() == 1 and str(toasts[0]).begins_with("Pegou 1 de 2"), "um aviso curto da retirada parcial (%s)" % str(toasts))
+	check(int(_progress().stat("harvest")) == harvests + 1, "a colheita contou uma vez")
+	var coins_after_first := int(state.get("coins"))
+	error = state.call("harvest_error", 0)
 	check(error == "Cesto da horta sem espaço: abra lugar para Cenoura ×1", "mensagem com a falta real (%s)" % error)
-	check((state.call("harvest", 0) as Dictionary).is_empty(), "lote+1 não é colhido")
-	check(state.call("plot_status", 0) == "ready", "planta madura continua pronta")
-	check(_inv("carrot") == 15 and int(state.get("coins")) == coins and int(_progress().stat("harvest")) == harvests, "colheita rejeitada: sem item, moeda nem contador")
-	check(toasts.size() == 1 and toasts[0] == error, "um aviso com o motivo")
-	if state.get("player_xp") != null:
-		check(int(state.get("player_xp")) == xp, "colheita rejeitada: sem XP")
-	# Lote exato: 14 + 2 = 16 cabe.
+	check((state.call("harvest", 0) as Dictionary).is_empty() and _inv("carrot") == 16 and int(state.get("coins")) == coins_after_first, "cesto cheio: nada muda")
 	state.get("inventory").remove("carrot", 1)
-	check(state.call("harvest_error", 0) == "", "lote exato cabe")
-	check(not (state.call("harvest", 0) as Dictionary).is_empty() and _inv("carrot") == 16, "colhe o lote exato")
-	check(int(_progress().stat("harvest")) == harvests + 1, "colheita aceita conta uma vez")
+	check(state.call("harvest_error", 0) == "", "com 1 lugar o resto cabe")
+	check(not (state.call("harvest", 0) as Dictionary).is_empty() and _inv("carrot") == 16 and state.call("plot_status", 0) == "empty", "colhe o resto e o canteiro esvazia")
+	check(int(_progress().stat("harvest")) == harvests + 1 and int(state.get("coins")) == coins_after_first, "nada foi pago nem contado de novo")
+	if state.get("player_xp") != null:
+		check(int(state.get("player_xp")) >= xp, "o XP não regrediu")
 	# Vender libera espaço e a colheita volta a ser permitida.
 	_ready_plot(1)
 	check(state.call("harvest_error", 1) != "", "cheio de novo")

@@ -92,17 +92,21 @@ func _projected_transactions() -> void:
 	_check(state.call("storage_error", {"milk": 2}) == "", "cabem exatamente 2 na geladeira")
 	_check(state.call("storage_error", {"milk": 2, "egg": 1}) != "", "soma por depósito")
 	_check(state.call("storage_error", {"milk": 2, "egg": 1}, {"egg": 1}) == "", "o que sai libera espaço")
-	# Colheita e lote: indivisíveis, continuam prontos.
+	# Colheita parcial: leva o que couber e o resto espera no canteiro; sem NENHUM lugar, erro e nada muda.
 	_fresh()
 	state.get("progress").owned["silo"] = true
 	state.get("inventory").add("carrot", 31)
 	state.call("plant", 0, "carrot")
 	state.get("plots")[0]["ready_at"] = 0.0
-	_check((state.call("harvest", 0) as Dictionary).is_empty(), "colheita de 2 não cabe em 31/32")
-	_check(state.call("plot_status", 0) == "ready", "continua pronta")
-	_check(state.call("harvest_error", 0) != "", "harvest_error igual")
+	_check(state.call("harvest_error", 0) == "", "colheita de 2 com 31/32: dá para pegar 1")
+	var first_harvest: Dictionary = state.call("harvest", 0)
+	_check(int(first_harvest.get("carrot", 0)) == 1 and _inv("carrot") == 32, "entra 1 cenoura (32/32)")
+	_check(state.call("plot_status", 0) == "ready" and int(state.call("plot_job", 0).yield.carrot) == 1, "continua pronta com 1 esperando")
+	_check(state.call("harvest_error", 0) != "", "silo cheio: harvest_error igual ao erro de antes")
+	_check((state.call("harvest", 0) as Dictionary).is_empty() and _inv("carrot") == 32, "sem lugar nenhum nada muda")
 	state.get("inventory").remove("carrot", 1)
-	_check(not (state.call("harvest", 0) as Dictionary).is_empty(), "colhe quando abre espaço")
+	_check(not (state.call("harvest", 0) as Dictionary).is_empty() and state.call("plot_status", 0) == "empty", "colhe o resto quando abre espaço")
+	_check(_inv("carrot") == 32, "2 cenouras no total, sem perder nem duplicar")
 	orders.erase("__tx_swap")
 	orders.erase("__tx_big")
 	# Missão: entrega + prêmio juntos, com erro puro.

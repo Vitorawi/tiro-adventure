@@ -32,6 +32,8 @@ var recipe_book: Dictionary = {}
 ## Dia civil do último presente de iscas e término por árvore do pomar.
 var bait_day: int = -1
 var orchard_ready: Dictionary = {}
+## Fruta que sobrou de uma retirada parcial (o pomar fica pronto até esvaziar). Campo opcional do save.
+var orchard_left: Dictionary = {}
 ## Último dia do jogo em que a plateia premiou um show.
 var last_trick_show_day: int = -1
 ## Uso por período e recordes da Bolinha. A partida aberta vive somente na sessão.
@@ -67,6 +69,7 @@ func reset() -> void:
 	recipe_book = {}
 	bait_day = -1
 	orchard_ready = {}
+	orchard_left = {}
 	settled = -1
 	stored = []
 	served = []
@@ -97,6 +100,7 @@ func to_dict() -> Dictionary:
 		"recipe_book": recipe_book.duplicate(true),
 		"bait_day": bait_day,
 		"orchard_ready": orchard_ready.duplicate(),
+		"orchard_left": orchard_left.duplicate(),
 		"last_trick_show_day": last_trick_show_day,
 		"play": play.duplicate(true),
 		"cart_deliveries": cart_deliveries.duplicate(),
@@ -128,6 +132,9 @@ func from_dict(data: Dictionary) -> void:
 	var orchard: Variant = data.get("orchard_ready", {})
 	if orchard is Dictionary:
 		orchard_ready = (orchard as Dictionary).duplicate()
+	var orchard_rest: Variant = data.get("orchard_left", {})
+	if orchard_rest is Dictionary:
+		orchard_left = (orchard_rest as Dictionary).duplicate()
 	var deliveries: Variant = data.get("cart_deliveries", {})
 	if deliveries is Dictionary:
 		cart_deliveries = deliveries.duplicate()

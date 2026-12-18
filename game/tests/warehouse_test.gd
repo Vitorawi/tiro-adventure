@@ -78,7 +78,7 @@ func _capacities() -> void:
 	var upgrades: Dictionary = database.get("progression").upgrades
 	check(int(upgrades.warehouse_2.storage_capacity) == 24 and int(upgrades.warehouse_3.storage_capacity) == 32, "ampliações somam só a diferença (24 e 32)")
 	var base: Dictionary = upgrades.warehouse
-	check(int(base.cost) == 40 and _materials(base) == "stone2wood4", "armazém: 40 moedas, madeira 4, pedra 2")
+	check(int(base.cost) == 40 and _materials(base) == "plank3stone2", "armazém: 40 moedas, tábua 3, pedra 2")
 	check(base.requirements.quests == ["main_4_bench"], "armazém pede main_4_bench (Praça e mata; antes lais_forest)")
 	check(not base.requirements.has("owned"), "armazém não pede a caverna comprada")
 	check(int(upgrades.warehouse_2.cost) == 90 and _materials(upgrades.warehouse_2) == "bolt1plank2", "warehouse_2: 90, tábua 2, parafuso 1")
@@ -151,8 +151,8 @@ func _chapter_five() -> void:
 	check(state.call("has_upgrade", "forest_open"), "o Bosque já abriu sozinho pela trilha (auto_grant)")
 	state.get("inventory").counts.clear()
 	state.set("coins", 0)
-	# Guia: meet/wood/pebbles já vieram pelos aliases da trilha; segue open_cave → warehouse → stone → fibers → treasure.
-	check(_progress().claimed_quests.has("guide_meet") and _progress().claimed_quests.has("guide_wood"), "guide_meet e guide_wood foram entregues pelos passos da trilha")
+	# Guia: wood/pebbles já vieram pelos aliases da trilha; segue open_cave → warehouse → stone → fibers → treasure.
+	check(_progress().claimed_quests.has("guide_wood"), "guide_wood foi entregue pelo passo da trilha")
 	check(_progress().current_line_quest("guide") == "guide_open_cave", "guia: caverna entra depois da madeira e das pedrinhas")
 	_gather("trees", "lane", 1)
 	var cave: Dictionary = database.get("progression").upgrades.cave_open
@@ -184,8 +184,9 @@ func _chapter_five() -> void:
 	# main_4_bench entrega sozinho (auto_claim): os 20 moedas já entram na compra.
 	check(_inv("wood") == 4 and int(state.get("coins")) == 260, "gastou 6 madeiras e 160 moedas (+20 do passo)")
 	check(_progress().claimed_quests.has("main_4_bench"), "main_4_bench entregue sozinho")
-	check(state.call("buy_upgrade", "warehouse") == "", "constrói o armazém (40 moedas, madeira 4, pedra 2)")
-	check(_inv("wood") == 0 and _inv("stone") == 4 and int(state.get("coins")) == 220, "gastou 4 madeiras, 2 pedras e 40 moedas (260 com os 20 da bancada)")
+	state.get("inventory").add("plank", 3)  # o armazém usa tábuas (3), não madeira crua
+	check(state.call("buy_upgrade", "warehouse") == "", "constrói o armazém (40 moedas, 3 tábuas, pedra 2)")
+	check(_inv("wood") == 4 and _inv("plank") == 0 and _inv("stone") == 4 and int(state.get("coins")) == 220, "gastou 3 tábuas, 2 pedras e 40 moedas e deixou a madeira (260 com os 20 da bancada)")
 	check(int(state.call("storage_capacity", "warehouse")) == 32, "armazém = 32")
 	check(state.call("claim_quest", "bloblo_warehouse") == "", "o Guia recebe o armazém")
 	check(_progress().current_line_quest("guide") == "guide_stone", "guia: pedra depois do armazém")

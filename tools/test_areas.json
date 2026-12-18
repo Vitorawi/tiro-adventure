@@ -86,6 +86,7 @@
     "npc_lines_test",
     "saves_test",
     "storage_test",
+    "partial_collect_test",
     "loot_test",
     "welcome_test",
     "onboarding_test",
@@ -580,7 +581,8 @@
         "game/tests/tray_test.gd",
         "game/tests/flavors_test.gd",
         "game/tests/farm_market_label_test.gd",
-        "game/tests/farm_walk_test.gd"
+        "game/tests/farm_walk_test.gd",
+        "game/tests/partial_collect_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -596,7 +598,8 @@
         "tray_test",
         "flavors_test",
         "farm_market_label_test",
-        "farm_walk_test"
+        "farm_walk_test",
+        "partial_collect_test"
       ]
     },
     "park": {
@@ -856,7 +859,8 @@
         "game/tests/fridge_test.gd",
         "game/tests/warehouse_test.gd",
         "game/tests/chest_test.gd",
-        "game/tests/pending_gifts_test.gd"
+        "game/tests/pending_gifts_test.gd",
+        "game/tests/partial_collect_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -867,7 +871,8 @@
         "fridge_test",
         "warehouse_test",
         "chest_test",
-        "pending_gifts_test"
+        "pending_gifts_test",
+        "partial_collect_test"
       ]
     },
     "stations": {
@@ -894,7 +899,8 @@
         "game/tests/animals_test.gd",
         "game/tests/animals_slots_test.gd",
         "game/tests/animals_chain_test.gd",
-        "game/tests/expansion_test.gd"
+        "game/tests/expansion_test.gd",
+        "game/tests/partial_collect_test.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -910,7 +916,8 @@
         "animals_chain_test",
         "expansion_test",
         "praca_milk_test",
-        "praca_explorer_test"
+        "praca_explorer_test",
+        "partial_collect_test"
       ]
     },
     "nature": {
@@ -921,13 +928,15 @@
         "game/tests/nature_test.gd",
         "game/tests/nature_routes_test.gd",
         "game/tests/praca_trail_test.gd",
-        "game/tests/loot_test.gd"
+        "game/tests/loot_test.gd",
+        "game/tests/partial_collect_test.gd"
       ],
       "tests": [
         "nature_test",
         "nature_routes_test",
         "praca_trail_test",
-        "loot_test"
+        "loot_test",
+        "partial_collect_test"
       ]
     },
     "world": {

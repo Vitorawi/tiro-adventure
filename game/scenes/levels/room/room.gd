@@ -3436,9 +3436,12 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 		for sign_sprite in _objects:
 			# Compra por placa (bancada, armazém): a placa de compra é o alvo, enquanto ela estiver à vista.
 			if sign_sprite.get_meta("sign_upgrade", "") == wanted and sign_sprite.visible and sign_sprite.is_visible_in_tree() and not GameState.has_upgrade(wanted):
-				var plate := world_to_screen(sign_sprite.position + Vector2(0, -20))
-				if get_global_rect().grow(-24).has_point(plate):
-					return Rect2(plate - Vector2(40, 40), Vector2(80, 80))
+				# O recorte é a placa desenhada (com o mínimo de 64 px para o dedo), não o chão em volta.
+				var drawn: Rect2 = sign_sprite.get_transform() * sign_sprite.get_rect()
+				var plate := Rect2(world_to_screen(drawn.position), Vector2.ZERO).expand(world_to_screen(drawn.end))
+				if get_global_rect().grow(-24).has_point(plate.get_center()):
+					var side := Vector2(maxf(plate.size.x, 64.0), maxf(plate.size.y, 64.0))
+					return Rect2(plate.get_center() - side * 0.5, side)
 		for sprite in _objects:
 			if sprite.get_meta("upgrade", "") != wanted or GameState.has_upgrade(wanted) or sprite.get_meta("decoration", false):
 				continue

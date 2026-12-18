@@ -120,10 +120,11 @@ func _pill_go(lesson: String = "") -> void:
 	main.call("show_screen", &"pet")  # a pílula do passo só aparece na aba do Tiro
 	await create_timer(0.6).timeout
 	_quiet()
-	if lesson != "":
-		var hand := await _wait_guide(lesson, 0)
-		_guide_ok(hand, "pílula (%s)" % lesson)
-		await shot("b0_pilula_" + lesson)
+	# A pílula não tem mais mão: nenhuma lição pode apontar para ela.
+	var pill := main.find_child("NextStep", true, false) as Control
+	var tutorial := main.find_child("WeekTutorial", true, false)
+	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
+		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	var button := main.find_child("NextStep", true, false) as Button
 	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela (%s)" % [str(main.find_child("NextStep", true, false))])
 	if button == null:
@@ -229,8 +230,7 @@ func _data() -> void:
 	for pair: Array in [["park_tour", "park_tour"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 12, "lição %s presa a %s" % [pair[0], pair[1]])
-	var menu: Dictionary = by_id.walk_menu
-	check(str(menu.steps[menu.steps.size() - 1].target) == "LeashGo_flower_street", "walk_menu não repete mais a coragem")
+	check(not by_id.has("walk_menu"), "sem lição walk_menu")
 	check(str(by_id.park_tour.steps[0].target) == "@place_walk" and str(by_id.park_tour.steps[1].target) == "@place_trail", "o tour aponta o portão e a trilha")
 
 

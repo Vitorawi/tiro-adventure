@@ -379,7 +379,7 @@
   "main_4_materials": {
     "npc": "bloblo",
     "name": "O armazém",
-    "dialogue": "Tanto material precisa de casa: vamos levantar um armazém.",
+    "dialogue": "Tanto material precisa de casa: com três tábuas a gente levanta o armazém.",
     "goals": [
       {
         "type": "owned",
@@ -1550,31 +1550,6 @@
       "world": "village",
       "place": "orders"
     }
-  },
-  "guide_meet": {
-    "npc": "guide",
-    "name": "Além do portão",
-    "dialogue": "Sou o guia daqui. Vamos conhecer os caminhos com calma?",
-    "goals": [
-      {
-        "type": "stat",
-        "key": "talk:guide",
-        "target": 1,
-        "label": "Falar com o Guia da trilha"
-      }
-    ],
-    "rewards": {
-      "coins": 15
-    },
-    "kind": "line",
-    "line": "guide",
-    "order": 10,
-    "requirements": {
-      "quests": [
-        "trail_walk"
-      ]
-    },
-    "auto_claim": true
   },
   "guide_wood": {
     "npc": "guide",
@@ -4107,11 +4082,17 @@
       }
     ],
     "rewards": {
-      "coins": 10
+      "coins": 25
     },
     "kind": "main",
     "chapter": 14,
     "order": 35,
+    "goal_go": {
+      "forest_tour": {
+        "world": "nature",
+        "place": "look:trees"
+      }
+    },
     "go": {
       "world": "nature",
       "place": "npc:guide"
@@ -4186,7 +4167,7 @@
   "build_planks": {
     "npc": "bloblo",
     "name": "Tábuas",
-    "dialogue": "Três madeiras viram uma tábua. Faz seis para a gente começar.",
+    "dialogue": "Três madeiras viram uma tábua. Faz seis: com elas a gente levanta o armazém!",
     "goals": [
       {
         "type": "stat",

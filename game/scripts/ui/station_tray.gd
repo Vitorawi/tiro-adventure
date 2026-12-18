@@ -747,9 +747,9 @@ static func orchard(room: RoomView, anchor: Dictionary) -> ActionTray:
 
 static func orchard_detail(item: String, origin: Vector2) -> Control:
 	var panel := UiKit.vbox(8)
-	var amount := int(Database.farm.orchard_fruit.get(item, 0))
+	var amount := GameState.orchard_amount(item)  # a safra, ou só o que sobrou de uma colheita parcial
 	var name_text := "Macieira" if item == "apple" else "Bananeira"
-	var title := StationWood.text("%s · %d frutas" % [name_text, amount], 20)
+	var title := StationWood.text("%s · %d %s" % [name_text, amount, "fruta" if amount == 1 else "frutas"], 20)
 	title.name = "OrchardTree"
 	panel.add_child(title)
 	var actions := UiKit.vbox(6)

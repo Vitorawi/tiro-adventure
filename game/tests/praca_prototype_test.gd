@@ -139,7 +139,7 @@ func _guide_checks() -> void:
 	check(_progress().claimed_quests.has("bloblo_meet") and _progress().claimed_quests.has("bloblo_stew"), "pedidos antigos recebidos")
 	var lessons: Array = root.get_node("Database").get("week_tutorials")
 	var ids: Array = lessons.map(func(row: Dictionary) -> String: return row.id)
-	for id: String in ["leash_on", "park_open", "walk_menu"]:
+	for id: String in ["leash_on", "park_open"]:
 		check(ids.has(id), "lição " + id)
 
 

@@ -62,7 +62,7 @@ citados no texto), `courage_go` + `courage_strip` (3 Entendi sobre `CourageStrip
 4. **Um petisco para a Pipoca (Nina, novo):** ensina "Dar petisco" na bandeja do amigo e o coração (requisito
    "3 amigos").
 5. Fala, Tiro! — existe (com o quadrado de desenhar).
-6. Rua das flores — existe; a lição `walk_menu` deixa de repetir a coragem e mostra o caminho novo e o nível dele.
+6. Rua das flores — existe; sem lição própria (a `walk_menu` saiu em 18/12/2026: o menu de passeios já se explica).
 
 **FEITO (15/12/2026, local, sem commit):** passos `park_goal` (o 1º, Laís, ordem 5) e `park_treat` (o 4º, Nina, ordem 25); lições `growth_go` + `growth_tour` (três Entendi no Para crescer), `pipoca_treat` (aponta a Pipoca e o Dar petisco) e `walk_menu` com o cartão do caminho e o nível dele. O prêmio da bolinha (`park_duo`) traz 2 petiscos de cenoura. Teste `praca_ch13_test`, capturas `tests/praca_ch13_shots.gd` → `build/screenshots/praca_ch13/`. Ver `docs/ROADMAP.md`.
 

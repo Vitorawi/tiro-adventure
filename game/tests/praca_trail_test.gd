@@ -190,7 +190,7 @@ func _chapter() -> void:
 	check(_progress().call("current_main_quest") == "park_forest_tour", "passo 3b: conhecer o Bosque: " + str(_progress().call("current_main_quest")))
 	check(str(db.call("npc_world", "guide")) == "nature" and _progress().call("npc_visible", "guide"), "o Guia aparece no Bosque")
 	state.call("talk_to", "guide")
-	check(_stat("talk:guide") == 1 and _progress().claimed_quests.has("guide_meet"), "conversou com o Guia")
+	check(_stat("talk:guide") == 1, "conversou com o Guia")
 	state.call("finish_forest_tour")
 	check(_progress().call("current_main_quest") == "trail_wood", "passo 4: madeira: " + str(_progress().call("current_main_quest")))
 	check(str(state.call("start_next_gathering", "trees", "lane", "wood")) == "", "busca de madeira")

@@ -45,7 +45,7 @@ func _chapter_sixteen() -> void:
 	for chapter in range(1, 16):
 		for id: String in _progress().main_quests(chapter):
 			_progress().claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_meet"]:
+	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes"]:
 		_progress().claimed_quests[id] = true
 	state.get("growth").phase = "teething"
 	state.call("dev_add_coins", 5000)

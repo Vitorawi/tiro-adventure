@@ -525,6 +525,8 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		check(db.get("recipes").has(place.trim_prefix("recipe:")), id + ": receita inexistente")
 	elif place.begins_with("shop:"):
 		check(db.get("progression").shop_items.has(place.trim_prefix("shop:")), id + ": pacote da banca inexistente")
+	elif place.begins_with("look:"):
+		check(w.places.has(place.trim_prefix("look:")), id + ": lugar para olhar inexistente")
 	elif place == "find":
 		pass
 	elif place == "":

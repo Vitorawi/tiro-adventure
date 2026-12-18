@@ -16,7 +16,7 @@ func fresh() -> void:
 	for chapter in range(1, 17):
 		for id: String in progress.main_quests(chapter):
 			progress.claimed_quests[id] = true
-	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes", "guide_meet"]:
+	for id: String in ["nina_meet", "nina_walk", "nina_pipoca", "nina_trick", "nina_routes"]:
 		progress.claimed_quests[id] = true
 	for upgrade in ["stove", "chicken_coop", "cow_barn", "farm", "workbench", "warehouse", "forest_open"]:
 		progress.owned[upgrade] = true

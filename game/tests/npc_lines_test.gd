@@ -27,7 +27,7 @@ func _run() -> void:
 	check(state.get("progress").current_line_quest("guide") == "", "Guia espera a trilha (capítulo 14)")
 	state.call("dev_jump_to_chapter", 17)
 	check(state.get("progress").current_line_quest("merchant") == "merchant_meet", "Vila abre linha do Feirante")
-	check(state.get("progress").current_line_quest("guide") == "guide_open_cave", "Guia já avançou pela trilha (guide_meet/guide_wood/guide_pebbles são aliases dos capítulos 14)")
+	check(state.get("progress").current_line_quest("guide") == "guide_open_cave", "Guia já avançou pela trilha (guide_wood/guide_pebbles são aliases dos capítulos 14)")
 	state.call("note_screen_opened", "village")
 	check(state.call("claim_quest", "lais_village") == "", "Visita a Vila antes da venda")
 	state.call("talk_to", "merchant")

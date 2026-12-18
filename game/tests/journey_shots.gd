@@ -98,10 +98,8 @@ func _run() -> void:
 	await _card("01_capitulo_1", "welcome")
 	# 2. Capítulo 6: a história aponta para a linha do Guia (principal só orienta).
 	await _card("02_cap6_guia_caverna", "main_5_pickaxe", func(p: Object) -> void:
-		p.claimed_quests["guide_meet"] = true
 		p.claimed_quests["guide_wood"] = true)
 	await _card("03_cap6_guia_pedreira", "stone_path", func(p: Object) -> void:
-		p.claimed_quests["guide_meet"] = true
 		p.claimed_quests["guide_wood"] = true
 		p.owned["cave_open"] = true)
 	await _card("04_cap6_cozinha", "main_5_cooking", func(p: Object) -> void:

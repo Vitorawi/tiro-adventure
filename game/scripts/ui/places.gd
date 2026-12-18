@@ -856,7 +856,7 @@ static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 		var own := goal_target(objective)
 		# Objetivo sem destino próprio (abrir a foto, passeios guiados, "Tudo pronto?"): usa o "go" da missão.
 		if own.is_empty() and quest.has("go"):
-			own = (quest.go as Dictionary).duplicate()
+			own = (quest.get("goal_go", {}).get(str(objective.get("key", "")), quest.go) as Dictionary).duplicate()
 		return own
 	var goal: Dictionary = objective
 	if goal.is_empty():

@@ -494,7 +494,7 @@
       "description": "Guarda madeira, pedra e outros materiais.",
       "cost": 40,
       "materials": {
-        "wood": 4,
+        "plank": 3,
         "stone": 2
       },
       "requirements": {

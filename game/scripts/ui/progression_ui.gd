@@ -309,6 +309,7 @@ static func purchase(id: String) -> Control:
 	if not unlock.is_empty():
 		return NatureUi.panel(str(unlock.site))
 	var panel := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void: _v2_upgrade_card(box, id, Database.progression.upgrades[id]))
+	panel.set_meta("purchase", id)
 	_mark_card(panel)
 	return panel
 
