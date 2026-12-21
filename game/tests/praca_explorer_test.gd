@@ -122,7 +122,7 @@ func _data() -> void:
 	for req: Dictionary in db.get("growth").phases[3].requirements:
 		ids.append(str(req.id))
 	check(str(db.get("growth").phases[3].id) == "explorer", "a fase 3 é o Aventureiro")
-	check(ids == ["leash", "courage", "walks", "routes", "friends", "tricks", "care_smart", "meals", "milk_meal", "fish_meal", "days", "key"], "requisitos do Aventureiro: %s" % str(ids))
+	check(ids == ["leash", "courage", "walks", "routes", "friends", "tricks", "run", "care_smart", "meals", "milk_meal", "fish_meal", "days", "key"], "requisitos do Aventureiro: %s" % str(ids))
 	check(db.get("walks").walks.creek_walk.name == "Caminho do Prado", "creek_walk virou o Caminho do Prado")
 	check(db.get("items").has("lantern") and FileAccess.file_exists("res://assets/sprites/ui/icons/item_lantern.png"), "lanterna existe com ícone")
 	var lantern: Dictionary = db.get("recipes").lantern
@@ -298,6 +298,9 @@ func _growth() -> void:
 	check(_row("friends").done, "3 amigos com coração")
 	_progress().stats["trick_learned"] = 5
 	check(_row("tricks").done, "5 truques")
+	check(not _row("run").done, "a Corrida é do Aventureiro e ainda falta")
+	_progress().stats["play_run"] = 1  # a partida real é coberta em play_week_test
+	check(_row("run").done, "Corrida no quintal")
 	for i in 3:
 		state.call("_gain_moment", "smart", "test", false)
 	check(_row("care_smart").done, "3 momentos de Esperteza")

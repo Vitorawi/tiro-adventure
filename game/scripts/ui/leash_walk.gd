@@ -1377,46 +1377,50 @@ func _train_stage() -> Dictionary:
 	return stages[mini(int(_train.get("stage", 0)), stages.size() - 1)]
 
 
+## Obstáculos de cada lição, errando ou acertando: o 1º com a mãozinha e o 2º sozinho.
 func _train_need() -> int:
-	var st := _train_stage()
-	return int(st.get("count", 3)) + 1  # o primeiro (congelado, com a mãozinha) não conta
+	return maxi(1, int(_train_stage().get("count", 2)))
 
 
 func _train_start() -> void:
-	_train = {"stage": 0, "hits": 0, "frozen": -1, "spawn_at": -1.0}
+	_train = {"stage": 0, "hits": 0, "tries": 0, "frozen": -1, "spawn_at": -1.0}
 	_score.hide()
 	_tut_label.text = str(_train_stage().get("text", ""))
 	_tut_panel.show()
 	_train_spawn(true)
 
 
-## Põe o próximo obstáculo a caminho (devagar). `first` = o primeiro da lição, que congela o jogo na hora certa.
-func _train_spawn(first: bool) -> void:
+## Põe o próximo obstáculo a caminho (devagar). `guided` = congela o jogo na hora certa, com a mãozinha.
+func _train_spawn(guided: bool) -> void:
 	var cfg := _train_cfg()
 	var st := _train_stage()
 	var pick := st
 	var ids: Array = pick.get("obstacles", ["puddle"])
-	var t_abs := _clock + float(cfg.get("gap", 3.0 if first else 2.4))
-	var event := {"i": _events.size(), "t": t_abs / _duration, "kind": "obstacle", "id": str(ids[int(_train.hits) % ids.size()]), "fam": str(pick.fam), "need": str(pick.need)}
+	var t_abs := _clock + float(cfg.get("gap", 3.0) if int(_train.tries) == 0 else cfg.get("next_gap", 2.4))
+	var event := {"i": _events.size(), "t": t_abs / _duration, "kind": "obstacle", "id": str(ids[int(_train.tries) % ids.size()]), "fam": str(pick.fam), "need": str(pick.need)}
 	_events.append(event)
-	_ev[int(event.i)] = {"phase": "wait", "freeze": first, "freeze_step": 0}
+	_ev[int(event.i)] = {"phase": "wait", "freeze": guided, "freeze_step": 0}
 
 
 func _train_graded(i: int, grade: String) -> void:
 	var st := _train_stage()
-	if grade == "miss":
+	var missed := grade == "miss"
+	_train["tries"] = int(_train.tries) + 1
+	if missed:
 		_pop(str(st.get("retry", "Quase!")), "missing")
-		_train_spawn(false)
+	else:
+		_train["hits"] = int(_train.hits) + 1
+		_pop(str(st.get("ok", "Isso!")), "gold")
+		Haptics.success()
+		_sparkle(_tiro_foot() + Vector2(0, -50.0 * _k()), 8, "spark")
+	if int(_train.tries) < _train_need():
+		_tut_label.text = str(st.get("text", ""))  # o 2º é sozinho: volta a instrução inteira
+		_train_spawn(missed)  # errou com a mãozinha: ela volta no segundo
 		return
-	_train["hits"] = int(_train.hits) + 1
-	_pop(str(st.get("ok", "Isso!")), "gold")
-	Haptics.success()
-	_sparkle(_tiro_foot() + Vector2(0, -50.0 * _k()), 8, "spark")
-	if int(_train.hits) < _train_need():
-		_train_spawn(false)
-		return
+	# Errar não prende ninguém: depois de `count` obstáculos a lição segue (o primeiro passeio de verdade é calmo).
 	_train["stage"] = int(_train.stage) + 1
 	_train["hits"] = 0
+	_train["tries"] = 0
 	if int(_train.stage) >= (_train_cfg().stages as Array).size():
 		_train_done()
 		return
@@ -1804,10 +1808,19 @@ func _layout_buddy(k: float, ground: float) -> void:
 	_buddy.size = Vector2(64.0 * s, 64.0 * s)
 	var bob := 0.0 if Motion.reduced or state in ["standoff", "tutorial", "ending"] else absf(sin(_phase * 1.4 + 1.0)) * 4.0 * k
 	_buddy.position = Vector2(_tiro_foot().x - 62.0 * k - _buddy.size.x * 0.5, ground + 12.0 * k - _buddy.size.y - bob)
+	if _leash_tex("friend_%s_walk_0" % str(_buddy.get_meta("id", ""))) != null:
+		_buddy.size = Vector2(150.0 * k, 104.0 * k)
+		_buddy.position = Vector2(_tiro_foot().x - 58.0 * k - _buddy.size.x * 0.5, ground + 4.0 * k - _buddy.size.y - bob)
 
 
 func _draw_buddy() -> void:
 	var id := str(_buddy.get_meta("id", ""))
+	var idle := Motion.reduced or state in ["standoff", "tutorial", "ending"]
+	var walk := _leash_tex("friend_%s_walk_%d" % [id, 0 if idle else int(_time * 7.0) % 2])
+	if walk != null:
+		_buddy.texture_filter = SOFT  # arte ilustrada, a mesma do encontro no caminho
+		_blit(_buddy, walk)
+		return
 	for side: String in ["east", "west"]:
 		var path := "res://assets/sprites/characters/dog_%s/rotations/%s.png" % [id, side]
 		if ResourceLoader.exists(path):
@@ -2634,7 +2647,7 @@ func _draw_train_track() -> void:
 		_track.draw_rect(box.grow(2.0), Palette.WOOD_INK)
 		_track.draw_rect(box, Palette.GO if done else (Palette.WOOD_CREAM if not current else Color(1.0, 0.95, 0.75)))
 		if current:
-			var fraction := clampf(float(_train.get("hits", 0)) / float(maxi(1, _train_need())), 0.0, 1.0)
+			var fraction := clampf(float(_train.get("tries", 0)) / float(maxi(1, _train_need())), 0.0, 1.0)
 			_track.draw_rect(Rect2(box.position, Vector2(box.size.x * fraction, box.size.y)), Palette.HONEY)
 		var st: Dictionary = stages[n]
 		var label := str(st.get("name", ""))

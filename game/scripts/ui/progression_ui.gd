@@ -1208,6 +1208,10 @@ static func _clothing_source(id: String) -> Control:
 		note = "Lendário de passeio" if source.begins_with("legendary:") else "Raro de passeio: " + str(GameState.walk_def(source.trim_prefix("walk:")).get("name", ""))
 		go_name = "Ir"
 		go_target = {"world": "park", "place": "walk"}
+	elif source == "friends":
+		note = "Os seis amigos no 3º coração"
+		go_name = "Ir"
+		go_target = {"world": "park", "place": "friends"}
 	elif source.begins_with("friend:"):
 		var friend_id := source.trim_prefix("friend:")
 		note = str(GameState.friend_def(friend_id).name) + " ♥3"
@@ -1537,7 +1541,7 @@ static func stat_icon(key: String) -> Texture2D:
 	var arg := key.get_slice(":", 1) if ":" in key else ""
 	if prefix in ["trick", "trick_learned"]:
 		return UiKit.ui_icon("trick_" + (arg if arg != "" else "paw"))
-	if prefix in ["friend_gift", "friend_level", "friend_met", "play_duo"]:
+	if prefix in ["friend_gift", "friend_level", "friend_met", "play_duo", "friend_hearts"]:
 		return UiKit.ui_icon(str(GameState.friend_def(arg if arg != "" else "pipoca").get("icon", "heart")))
 	if arg != "" and prefix in ["harvest", "produce"]:
 		return Database.item_icon(arg)

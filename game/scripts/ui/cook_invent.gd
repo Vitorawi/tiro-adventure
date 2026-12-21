@@ -20,6 +20,9 @@ const DARK_TAGS: Array[String] = ["legume", "fruit", "protein", "dairy"]
 ## Escolhas da sessão: id do tipo -> lista de ingredientes por espaço ("" = vazio). Cozinhar esvazia o tipo.
 static var chosen: Dictionary = {}
 static var type_id := ""
+## Vindo do "Cozinhar" de um amigo: espaço -> ingrediente que falta (o espaço mostra o ingrediente apagado e os botões ficam
+## trancados com "Falta <item>"). Qualquer mexida da pessoa nos ingredientes (ou outro tipo) volta ao Inventar normal.
+static var friend_missing: Dictionary = {}
 
 var geo: CookV2.Geo
 var picker: CookInventPicker
@@ -74,6 +77,7 @@ static func type_open(id: String) -> bool:
 func reset_choices() -> void:
 	chosen = {}
 	type_id = ""
+	friend_missing = {}
 	refresh()
 
 
@@ -283,6 +287,8 @@ func choose_type(id: String) -> void:
 	if not type_open(id):
 		Events.toast_requested.emit("Continue a História")
 		return
+	if id != type_id:
+		friend_missing = {}
 	type_id = id
 	if WeekTutorial.enrolled() and not WeekTutorial.record("invent").get("done", false):
 		GameState.week.tutorial.invent_type_chosen = true
@@ -352,9 +358,16 @@ func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: fl
 	var card := _node("InvSlot_%d" % index, pos, Vector2(island, island))
 	CookV2.square(card, "slot" if item != "" else "slot_free", Vector2.ZERO, island, "Art")
 	var center_x := island / 2.0
+	var missing_key := str(friend_missing.get(index, ""))
 	if item != "":
 		CookV2.item(card, item, Vector2(center_x, island / 2.0 - 5.0), 32.0, "Figure")
 		CookV2.at(card, Database.item_name(item), center_x, island - 12.0, 10, INK, "c", 8, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
+	elif missing_key != "":
+		# O ingrediente que falta para o prato do amigo: apagado, com "Falta" (tocar leva de onde ele vem).
+		var figure := CookV2.item(card, DishRules.main_item(missing_key), Vector2(center_x, island / 2.0 - 5.0), 32.0, "Figure")
+		if figure != null:
+			figure.modulate = Color(1, 1, 1, 0.38)
+		CookV2.at(card, "Falta", center_x, island - 12.0, 10, CookPanel.ORANGE.darkened(0.45), "c", 8, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
 	var kind_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("name", kind))
 	var tag_width := maxf(46.0, CookPanel.text_width(kind_name, 10) + 18.0)
 	var tag := CookV2.box(card, "tag_" + kind, Rect2(center_x - tag_width / 2.0, -8.0, tag_width, 16.0), 38, 16.0 / 78.0, "Tag")
@@ -362,7 +375,11 @@ func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: fl
 	CookV2.at(card, kind_name, center_x, 0.0, 10, CookV2.WHITE if kind in DARK_TAGS else INK, "c", 8, tag_width - 4.0, Color(0, 0, 0, 0), 0, "TagText")
 	card.set_meta("item", item)
 	card.set_meta("kind", kind)
-	CookPanel.tappable(card, open_picker.bind(index))
+	if missing_key != "" and item == "":
+		card.set_meta("missing", missing_key)
+		CookPanel.tappable(card, TaskHelp.open.bind("item", DishRules.main_item(missing_key)))
+	else:
+		CookPanel.tappable(card, open_picker.bind(index))
 	return card
 
 
@@ -494,24 +511,51 @@ static func _pillar_of(nutrient: String) -> String:
 	return str(Database.dishes.nutrients[nutrient].get("pillar", nutrient))
 
 
+## "Falta banana" enquanto sobrar ingrediente do pedido de um amigo sem ter na mochila ("" se nada falta).
+static func friend_missing_text() -> String:
+	var names: PackedStringArray = []
+	for index: Variant in friend_missing:
+		names.append(Database.item_name(DishRules.main_item(str(friend_missing[index]))).to_lower())
+	return "Falta " + ", ".join(names) if not names.is_empty() else ""
+
+
+## Se o ingrediente que faltava chegou à mochila, ele entra sozinho no espaço dele.
+static func _resolve_friend_missing() -> void:
+	if friend_missing.is_empty():
+		return
+	var list := slot_items()
+	var used := multiset()
+	for index: Variant in friend_missing.keys():
+		for item: String in DishRules.ingredient(str(friend_missing[index])).get("items", []):
+			if GameState.inventory.count(item) > int(used.get(item, 0)) and int(index) < list.size():
+				list[int(index)] = item
+				used[item] = int(used.get(item, 0)) + 1
+				friend_missing.erase(index)
+				break
+
+
 func _queue_locked(state: String) -> bool:
-	return state in ["empty", "incomplete", "blocked"] or CookPanel.together_first()
+	return state in ["empty", "incomplete", "blocked"] or CookPanel.together_first() or not friend_missing.is_empty()
 
 
 func _cook_locked(state: String) -> bool:
-	return state in ["empty", "incomplete", "blocked"]
+	return state in ["empty", "incomplete", "blocked"] or not friend_missing.is_empty()
 
 
 func _buttons(state: String) -> Array[Control]:
 	var g := geo
 	var pair := CookV2.two_buttons(_card_box, g.px0, g.px1, g.btn_y,
-		{"name": "InvQueueButton", "text": "Colocar na fila", "locked": _queue_locked(state), "icon": "hat", "action": queue_cook},
-		{"name": "InvCookButton", "text": "Cozinhar junto", "locked": _cook_locked(state), "icon": "heart", "action": cook_together})
+		{"name": "InvQueueButton", "text": friend_missing_text() if not friend_missing.is_empty() else "Colocar na fila", "locked": _queue_locked(state), "icon": "hat", "action": queue_cook},
+		{"name": "InvCookButton", "text": friend_missing_text() if not friend_missing.is_empty() else "Cozinhar junto", "locked": _cook_locked(state), "icon": "heart", "action": cook_together})
 	return pair
 
 
 ## "Colocar na fila": cozinha o prato da panela como o botão normal (1 estrela, sem minigame). Devolve "" ou o motivo.
 func queue_cook() -> String:
+	if not friend_missing.is_empty():
+		Events.toast_requested.emit(friend_missing_text())
+		_shake("InvQueueButton")
+		return friend_missing_text()
 	var items := multiset()
 	if items.is_empty():
 		Events.toast_requested.emit("Escolha os ingredientes")
@@ -543,6 +587,10 @@ func queue_cook() -> String:
 ## ingrediente): antes ela ia direto para a fila e parecia que os ingredientes tinham sumido.
 ## Devolve "" ou o motivo (que também vira aviso).
 func cook_together() -> String:
+	if not friend_missing.is_empty():
+		Events.toast_requested.emit(friend_missing_text())
+		_shake("InvCookButton")
+		return friend_missing_text()
 	var items := multiset()
 	if items.is_empty():
 		Events.toast_requested.emit("Escolha os ingredientes")
@@ -584,6 +632,7 @@ func _shake(node_name: String) -> void:
 
 ## Depois de cozinhar: os espaços do tipo esvaziam.
 func _cooked(type: String) -> void:
+	friend_missing = {}
 	chosen[type] = []
 	refresh()
 
@@ -608,6 +657,7 @@ func picker_open() -> bool:
 
 ## Põe (ou, com "", tira) o ingrediente do espaço.
 func set_slot(index: int, item: String) -> void:
+	friend_missing = {}  # a pessoa mexeu nos ingredientes por conta própria: volta ao Inventar normal
 	var list := slot_items()
 	if index >= 0 and index < list.size():
 		list[index] = item
@@ -620,6 +670,7 @@ func set_slot(index: int, item: String) -> void:
 func refresh() -> void:
 	if _middle == null or geo == null:
 		return
+	_resolve_friend_missing()
 	_style_types()
 	_build_middle()
 	_card()
@@ -630,7 +681,7 @@ func refresh() -> void:
 
 ## Assinatura do que muda a tela sem mudar a escolha: o que tem de cada ingrediente e a escolha do tipo.
 func _signature() -> String:
-	var key := str(current_def().get("id", "")) + "|" + ",".join(PackedStringArray(slot_items())) + "|"
+	var key := str(current_def().get("id", "")) + "|%s|" % [friend_missing.keys()] + "" + ",".join(PackedStringArray(slot_items())) + "|"
 	for item: String in Database.invent.get("items", {}):
 		key += "%d," % GameState.inventory.count(item)
 	return key + "%d|%d|%d|%d|%s" % [GameState.station("stove").queue.size(), GameState.station_slots("stove"), GameState.content_day(), GameState.week.dishes.size(), "T" if CookPanel.together_first() else ""]

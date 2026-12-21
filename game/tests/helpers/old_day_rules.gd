@@ -30,6 +30,8 @@ func apply(db: Node) -> void:
 	db.farm["fishing_chapter"] = 3
 	db.farm["orchard_chapter"] = 4
 	var days: Dictionary = db.growth.week_play.days
+	for gated: String in ["run", "air"]:
+		(db.growth.week_play.opens as Dictionary).erase(gated)  # as regras antigas abriam por dia
 	for pair: Array in [["ball", 1], ["catch", 1], ["fetch", 2], ["run", 4], ["squeak", 5], ["lake", 6], ["air", 6]]:
 		days[pair[0]] = pair[1]
 	var places: Dictionary = db.worlds.farm.places

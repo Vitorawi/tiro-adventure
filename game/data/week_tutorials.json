@@ -871,10 +871,10 @@
     },
     {
       "id": "air",
-      "day": 10,
+      "day": 15,
       "title": "Pega no ar!",
       "format": "hand",
-      "text": "A vovó joga coisas para o alto. Toque em Pula! quando estiverem lá em cima. Sapato não!",
+      "text": "A vovó joga o graveto e outras coisas para o alto. Toque em Pula! quando estiverem lá em cima. Sapato não!",
       "steps": [
         {
           "target": "YardJump",
@@ -886,7 +886,8 @@
         "world": "farm",
         "place": "week_yard"
       },
-      "quest": "week_hide"
+      "quest": "week_hide",
+      "late": true
     },
     {
       "id": "leash_on",

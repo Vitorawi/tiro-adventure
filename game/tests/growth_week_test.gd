@@ -140,7 +140,7 @@ func _first_phase() -> void:
 
 
 func _second_phase() -> void:
-	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "play", "catch", "run", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
+	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "play", "catch", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
 	check(int(row("days").need) == 6 and int(row("dishes").need) == 8 and int(row("play").need) == 8, "números 6 dias, 8 pratos, 8 brincadeiras")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
 	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
@@ -196,7 +196,6 @@ func _second_phase() -> void:
 		state.call("dev_week_meal", "moon")
 	check(row("days").done and int(row("days").have) == 6, "seis dias bem alimentados, contando o da chegada")
 	play_times(8)
-	state.get("progress").stats["play_run"] = 1 # A partida real é coberta em play_week_test.
 	state.get("progress").stats["play_catch"] = 1 # A partida real é coberta em play_week_test.
 	check(row("play").done and row("catch").done, "8 brincadeiras e a Chuva")
 	state.get("progress").stats["trick:sit"] = 8

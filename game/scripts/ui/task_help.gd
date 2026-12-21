@@ -214,10 +214,10 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 		return _base(str(goal.get("label", "Truques")), "Treine 3 acertos na Praça." if key == "trick_learned" else "Peça um truque; recarga por truque.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key.begins_with("trick_learned:"):
 		return _base(str(goal.get("label", "Truques")), "Treine na Praça com a Nina.", Places.goal_target(goal), "Ir")
-	if type == "stat" and (key == "friend_level" or key.begins_with("friend_gift")):
-		var id := key.trim_prefix("friend_gift:") if key.begins_with("friend_gift:") else "pipoca"
+	if type == "stat" and (key == "friend_level" or key.begins_with("friend_gift") or key.begins_with("friend_hearts:")):
+		var id := key.get_slice(":", 1) if ":" in key else "pipoca"
 		var def := GameState.friend_def(id)
-		var result := _base(str(goal.get("label", "Amigos do Tiro")), "Um petisco por amigo a cada 3 horas.", Places.goal_target(goal), "Ir")
+		var result := _base(str(goal.get("label", "Amigos do Tiro")), "Um presente por amigo a cada 3 horas.", Places.goal_target(goal), "Ir")
 		if GameState.friend_like_count(id) == 0:
 			return describe("item", GameState.friend_like_item(id), 1, trail)
 		return result
@@ -770,7 +770,10 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 						"play_catch": "No quintal, abra a Chuva de petiscos e arraste o Tiro para pegar o que cai.",
 						"play_run": "No quintal, abra a Corrida e deslize para trocar de faixa.",
 					}
-					result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "week_yard"}, "Ir")
+					if counter == "play_run" and not GameState.yard_open("run"):
+						result = _base(str(row.label), "A Corrida abre com o primeiro leite da vaca. Depois, no quintal, deslize para trocar de faixa.", {"world": "farm", "place": "cow_barn"}, "Ir")
+					else:
+						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "week_yard"}, "Ir")
 				elif counter.begins_with("together:"):
 					var dish := counter.trim_prefix("together:")
 					result = _base(str(row.label), "Faça %s no fogão com o Cozinhar junto." % Database.item_name(dish).to_lower(),

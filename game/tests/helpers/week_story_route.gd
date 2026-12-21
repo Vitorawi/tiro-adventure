@@ -490,7 +490,6 @@ func day_six() -> void:
 	claim("week_fetch")
 	arcade("catch")
 	arcade("catch")
-	arcade("run")
 	claim("week_rope")
 	lesson("paw")
 	lesson("sit")
@@ -498,9 +497,9 @@ func day_six() -> void:
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
-	arcade("air")
-	arcade("air")
-	claim("week_hide")
+	# O Pega no ar! e a Corrida agora abrem por objeto (capítulos 15 e 16): as brincadeiras que faltam vêm do Cuidar.
+	for i in 3:
+		state.play()
 	serve(recipe("puppy_mash"))
 	ball()
 	ball()

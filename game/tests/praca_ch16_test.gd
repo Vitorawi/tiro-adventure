@@ -4,7 +4,7 @@ extends "res://tests/praca_ch15_test.gd"
 ## ensopado -> o Bolota (picolé) -> o capítulo 17 começa.
 ##   godot --headless --path game -s res://tests/praca_ch16_test.gd
 
-const ORDER16 := ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"]
+const ORDER16 := ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_run", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"]
 const POPSICLE := "dish_petisco_banana+leite_1"
 
 
@@ -165,7 +165,12 @@ func _story() -> void:
 	check(str(state.call("collect", "cow_barn").get("error", "")) == "", "recolhe o leite")
 	await frames(4)
 	_quiet()
-	check(_progress().claimed_quests.has("farm_milk") and _main() == "farm_milk_porridge", "o leite entregou sozinho; próximo: o mingau (%s)" % _main())
+	check(_progress().claimed_quests.has("farm_milk") and _main() == "farm_run", "o leite entregou sozinho; próximo: a Corrida (%s)" % _main())
+	check(state.call("yard_open", "run"), "o primeiro leite abriu a Corrida")
+	state.call("yard_arcade_rules", "run").min_seconds = 0.0  # partida curta só no teste
+	var run_round: Dictionary = state.call("start_yard_round", "run")
+	check(run_round.has("id") and state.call("yard_arcade_finish", int(run_round.get("id", -1)), 8).get("done", false), "uma partida da Corrida")
+	check(_progress().claimed_quests.has("farm_run") and _main() == "farm_milk_porridge", "jogou; próximo: o mingau (%s)" % _main())
 
 	# 5. Mingau com leite: o motor cozinha (a lição do Inventar já existia); dar ao Tiro.
 	load("res://scripts/ui/frame_panel.gd").call("close_current")

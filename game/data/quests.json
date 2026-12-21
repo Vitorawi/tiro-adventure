@@ -3671,23 +3671,26 @@
   "week_hide": {
     "npc": "lais",
     "name": "Pega no ar!",
-    "dialogue": "A vovó vai jogar coisas para o alto. Ajude o Tiro a pegar no pulo!",
+    "dialogue": "O graveto novo ficou ótimo! A vovó vai jogar ele para o alto, junto com outras coisas. Ajude o Tiro a pegar no pulo!",
     "goals": [
       {
         "type": "stat",
         "key": "play_air",
-        "target": 2,
-        "label": "Jogar o Pega no ar! duas vezes"
+        "target": 1,
+        "label": "Jogar o Pega no ar!"
       }
     ],
-    "rewards": {},
+    "rewards": {
+      "coins": 10
+    },
     "kind": "main",
-    "chapter": 10,
-    "order": 50,
+    "chapter": 15,
+    "order": 45,
     "go": {
       "world": "farm",
       "place": "week_yard"
-    }
+    },
+    "auto_claim": true
   },
   "bloblo_secret": {
     "npc": "bloblo",
@@ -4416,6 +4419,30 @@
     },
     "auto_claim": true
   },
+  "farm_run": {
+    "npc": "bloblo",
+    "name": "Corrida no quintal",
+    "dialogue": "O balde encheu! Ele ficou doido para correr, vá brincar de Corrida com ele.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "play_run",
+        "target": 1,
+        "label": "Jogar a Corrida no quintal"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 16,
+    "order": 35,
+    "go": {
+      "world": "farm",
+      "place": "week_yard"
+    },
+    "auto_claim": true
+  },
   "farm_milk_porridge": {
     "npc": "bloblo",
     "name": "Mingau com leite",
@@ -4588,6 +4615,267 @@
     "kind": "line",
     "line": "guide",
     "order": 21,
+    "auto_claim": true
+  },
+  "turma_pipoca2": {
+    "npc": "nina",
+    "name": "Pipoca: 2º coração",
+    "dialogue": "A Pipoca já é de casa! Cozinhe o que ela pede e ela vai gostar ainda mais.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_hearts:pipoca",
+        "target": 2,
+        "label": "Pipoca no 2º coração"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "dog_food": 2
+      }
+    },
+    "requirements": {
+      "stats": {
+        "friend_met:pipoca": 1
+      },
+      "quests": [
+        "park_treat"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 10,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_pipoca3": {
+    "npc": "nina",
+    "name": "Pipoca: melhor amiga",
+    "dialogue": "Mais uns presentes e a Pipoca vira sua melhor amiga.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_hearts:pipoca",
+        "target": 3,
+        "label": "Pipoca no 3º coração"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "ribbon": 2
+      }
+    },
+    "requirements": {
+      "quests": [
+        "turma_pipoca2"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 20,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_pacoca": {
+    "npc": "nina",
+    "name": "Conhecer a Paçoca",
+    "dialogue": "A Pipoca trouxe uma amiga! É pequena, mas corre muito. Vá dizer oi.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_met:pacoca",
+        "target": 1,
+        "label": "Conhecer a Paçoca"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "strawberry": 2
+      }
+    },
+    "requirements": {
+      "quests": [
+        "turma_pipoca3"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 25,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_fred": {
+    "npc": "nina",
+    "name": "Fred: melhor amigo",
+    "dialogue": "O Fred é calado, mas adora um prato bem feito.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_hearts:fred",
+        "target": 3,
+        "label": "Fred no 3º coração"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "bird_feather": 2,
+        "smooth_pebble": 2
+      }
+    },
+    "requirements": {
+      "stats": {
+        "friend_met:fred": 1
+      },
+      "quests": [
+        "turma_pacoca"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 30,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_nuvem": {
+    "npc": "nina",
+    "name": "Conhecer o Nuvem",
+    "dialogue": "O Fred trouxe um amigo grandão e calmo. Vá dizer oi ao Nuvem.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_met:nuvem",
+        "target": 1,
+        "label": "Conhecer o Nuvem"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "smooth_pebble": 2
+      }
+    },
+    "requirements": {
+      "quests": [
+        "turma_fred"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 35,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_mel": {
+    "npc": "nina",
+    "name": "Mel: melhor amiga",
+    "dialogue": "A Mel cheira tudo! Descubra os pratos que ela mais gosta.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_hearts:mel",
+        "target": 3,
+        "label": "Mel no 3º coração"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "wildflower": 3
+      }
+    },
+    "requirements": {
+      "stats": {
+        "friend_met:mel": 1
+      },
+      "quests": [
+        "turma_nuvem"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 40,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_bolota": {
+    "npc": "nina",
+    "name": "Bolota: melhor amigo",
+    "dialogue": "O Bolota é bem medroso. Com carinho (e comida), ele vira seu melhor amigo!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_hearts:bolota",
+        "target": 3,
+        "label": "Bolota no 3º coração"
+      }
+    ],
+    "rewards": {
+      "items": {
+        "color_button": 3
+      }
+    },
+    "requirements": {
+      "stats": {
+        "friend_met:bolota": 1
+      },
+      "quests": [
+        "turma_mel"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 50,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
+    "auto_claim": true
+  },
+  "turma_all": {
+    "npc": "nina",
+    "name": "A turma completa",
+    "dialogue": "Os seis são seus melhores amigos! Esse lenço é de toda a turma.",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "friend_level",
+        "target": 18,
+        "label": "Os seis amigos no 3º coração"
+      }
+    ],
+    "rewards": {
+      "collections": [
+        "friends_scarf"
+      ]
+    },
+    "requirements": {
+      "quests": [
+        "turma_bolota"
+      ]
+    },
+    "kind": "line",
+    "line": "turma",
+    "order": 60,
+    "go": {
+      "world": "park",
+      "place": "friends"
+    },
     "auto_claim": true
   }
 }

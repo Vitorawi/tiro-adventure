@@ -716,7 +716,7 @@ func _roll_walk(trip: Dictionary) -> Dictionary:
 	if not rare_def.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed + 999331
-		if rng.randf() < float(rare_def.get("chance", 0.0)) or int(walk_state.pity.get(id, 0)) + 1 >= int(rare_def.get("pity", 1)):
+		if rng.randf() < float(rare_def.get("chance", 0.0)) + friend_rare_bonus() or int(walk_state.pity.get(id, 0)) + 1 >= int(rare_def.get("pity", 1)):
 			rare = str(rare_def.collection)
 			rare_item = rare
 			duplicate = progress.collection.has(rare)
@@ -1358,13 +1358,28 @@ func yard_rules() -> Dictionary:
 	return Database.growth.week_play
 
 
+## Brincadeiras ligadas a um objeto (`week_play.opens`): abrem por algo que o Tiro ganhou, não pelo capítulo.
 func yard_open(kind: String) -> bool:
+	var opens: Dictionary = yard_rules().get("opens", {})
+	if opens.has(kind):
+		var rule: Dictionary = opens[kind]
+		if rule.has("delivered"):
+			return goal_value({"type": "week_delivered", "key": str(rule.delivered)}) >= 1
+		if rule.has("stat"):
+			return progress.stat(str(rule.stat)) >= int(rule.get("min", 1))
+		return false
 	return content_day() >= int(yard_rules().days.get(kind, 999999))
+
+
+## Por que a brincadeira ainda está trancada (curto, para o cartão e o aviso).
+func yard_lock_text(kind: String) -> String:
+	var rule: Dictionary = yard_rules().get("opens", {}).get(kind, {})
+	return str(rule.get("reason", "Continue a História"))
 
 
 func yard_error(kind: String) -> String:
 	if kind not in ["ball", "catch", "run", "air"]: return "Brincadeira desconhecida."
-	if not yard_open(kind): return "Continue a História"
+	if not yard_open(kind): return yard_lock_text(kind)
 	if walking(): return away_text()
 	if dog.sleeping: return "Shh... ele está dormindo."
 	return ""
@@ -3704,6 +3719,11 @@ func requirement_error(requirements: Dictionary) -> String:
 		return "Coragem: faltam %d" % (int(requirements.courage) - courage())
 	if requirements.has("courage_level") and courage_level() < int(requirements.courage_level):
 		return "Coragem: " + courage_name(int(requirements.courage_level))
+	# Amigo apresentado por outro: o outro precisa estar com todos os corações (`friends.json → <amigo>.introduces`).
+	if requirements.has("introduced_by"):
+		var introducer := str(requirements.introduced_by)
+		if friend_hearts(introducer) < Database.friends.settings.hearts.size():
+			return "%s apresenta" % str(friend_def(introducer).get("name", introducer))
 	if requirements.has("fishing_level") and fishing_level() < int(requirements.fishing_level):
 		return "Pesca nível %d" % int(requirements.fishing_level)
 	if requirements.has("growth"):
@@ -5608,7 +5628,6 @@ func _dev_teething_requirements() -> void:
 		week.dishes["dish:" + key] = {"stars": 2 if i == 0 else 1, "made": 1, "day": 1}
 	progress.stats["play"] = progress.stat("play") + 8
 	progress.stats["play_catch"] = progress.stat("play_catch") + 1
-	progress.stats["play_run"] = progress.stat("play_run") + 1
 	progress.stats["trick_learned"] = maxi(progress.stat("trick_learned"), 3)
 	progress.stats["trick:sit"] = maxi(progress.stat("trick:sit"), 8)
 	# Almoço de despedida servido (vovó, Laís e Tiro).
@@ -7773,6 +7792,9 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	plan["id"] = id
 	plan["route"] = route
 	plan["tutorial"] = tutorial
+	var aids := friend_leash_aids()  # ajudas dos amigos de ♥♥ (Mel, Bolota): gravadas no plano, valem na tela, no tally e no validate
+	if not aids.is_empty():
+		plan["aids"] = aids
 	park.leash_open = {"id": id, "route": route, "seed": seed, "started_at": now(), "plan": plan.duplicate(true), "energy": energy, "story": plan.story.duplicate(true)}
 	_changed()
 	return plan
@@ -7839,6 +7861,12 @@ func dev_skip_leash_hints() -> void:
 ## Saves das versões em que a ida à Praça era um passeio (`to_park`) ou em que a Nina/o primeiro passeio já tinham vindo:
 ## a ida já aconteceu (`leash_training` conta e o passo "Até a Praça" fica recebido, sem prêmio), então a Praça segue aberta
 ## e o capítulo 12 não reaparece. Rodada aberta de um caminho que não existe mais é desfeita (a energia volta). Idempotente.
+## Saves que já passaram do mingau com leite: o passo novo da Corrida (`farm_run`) não reaparece nem volta o capítulo.
+func _migrate_yard_objects() -> void:
+	if progress.claimed_quests.has("farm_milk_porridge") and not progress.claimed_quests.has("farm_run"):
+		progress.claimed_quests["farm_run"] = true
+
+
 func _migrate_leash_training() -> void:
 	var claimed: Dictionary = progress.claimed_quests
 	if progress.stat("leash_walk:to_park") > 0 or claimed.has("park_first_walk") or claimed.has("nina_meet") or claimed.has("park_meet_nina") or claimed.has("park_loop_walk"):
@@ -7945,6 +7973,9 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	# Coragem cheia só para a 1ª rodada do período; as outras rendem só achados.
 	# Terminar cedo só gasta a coragem cheia do período a partir de `full_courage_from`; antes disso o período fica livre.
 	var period := _leash_period()
+	var first_of_period := park.courage_period != period
+	# Moedas cheias no 1º passeio do período (a mesma conta da coragem) e na 1ª vez em cada caminho; repetir rende `repeat_coins`.
+	var coins_full := tutorial or park.courage_period != period or progress.stat("leash_walk:" + route) == 0
 	if park.courage_period != period and (not early or walked >= float(early_rules.get("full_courage_from", 0.5))):
 		park.courage_period = period
 		if early:
@@ -7993,6 +8024,11 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 		for item: String in found:
 			items[item] = int(items.get(item, 0)) + int(found[item])
 	park.leash_day = day
+	# Ajuda da Paçoca (♥♥): traz 1 ingrediente da horta no 1º passeio inteiro de cada período (gravada no plano ao começar).
+	var carried: Array = plan.get("aids", {}).get("ingredient", []) if plan.get("aids", {}) is Dictionary else []
+	if not carried.is_empty() and not early and not tutorial and first_of_period:
+		var brought := str(carried[posmod(int(open.seed), carried.size())])
+		items[brought] = int(items.get(brought, 0)) + 1
 	# Achado garantido da 1ª vez no caminho (ex.: a pedrinha brilhante do Mirante).
 	if progress.stat("leash_walk:" + route) == 0 and (not early or walked >= float(early_rules.get("first_finds_from", 0.5))):
 		for item_id: String in block.get("first_finds", {}):
@@ -8029,6 +8065,8 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var bonus_ratio := float(rules.get("game", {}).get("score_bonus", {}).get("coins_ratio", 0.0))
 	if not tutorial and bonus_ratio > 0.0:
 		walk_rewards["coins"] = int(walk_rewards.get("coins", 0)) + roundi(float(walk_rewards.get("coins", 0)) * bonus_ratio * fraction)
+	if not coins_full:
+		walk_rewards["coins"] = roundi(float(walk_rewards.get("coins", 0)) * float(rules.get("repeat_coins", 1.0)))
 	var walk_needs: Dictionary = def.get("needs", {}).duplicate(true)
 	if early:
 		_count("leash_early")
@@ -8059,7 +8097,7 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 	var level_after := courage_level()
 	var result := {"route": route, "paws": paws, "best": best, "courage": courage() - courage_before, "courage_before": courage_before,
 			"items": items, "greeted": greeted, "buddy": str(plan.get("buddy", {}).get("id", "")), "first_route": first_route, "level_up": level_after if level_after > level_before else 0,
-			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "needs": walk_needs,
+			"end_world": str(block.get("end_world", "")), "story": story_calmed, "coins": int(walk_rewards.get("coins", 0)), "coins_full": coins_full, "needs": walk_needs,
 			"early": early, "progress": walked, "skipped": false,
 			"score": int(tally.score), "max_score": int(tally.max_score), "max_combo": int(tally.max_combo),
 			"record": int(park.leash_record.get(route, {}).get("score", 0)), "new_record": new_record, "prev_record": prev_record,
@@ -9948,6 +9986,7 @@ func from_dict(data: Dictionary) -> void:
 	economy.from_dict(data.get("economy", {}))
 	_seed_mastery()
 	_migrate_leash_training()
+	_migrate_yard_objects()
 	_recover_projects()
 	_sync_friend_level()
 	# Fechamento abrupto: sem início de ausência salvo, o último instante ativo gravado é o início estimado.
@@ -10099,26 +10138,43 @@ func _forced_friend() -> String:
 	return ""
 
 
+## Visitante da janela. A história manda primeiro; depois, quem já conheceu e tem o prato que o amigo quer (e ainda não
+## ganhou presente nesta janela) o chama para a Praça. Sem prato à mão, o rodízio de sempre. Quem já está e continua
+## servindo fica (nada de trocar à toa); quem já ganhou cede o lugar a outro que tem o que ele quer.
 func _friend_visitor() -> String:
 	var forced := _forced_friend()
 	if forced != "":
 		return forced
-	if friend_state.visitor_window == friend_window() and friend_state.visitor != "":
-		return friend_state.visitor
+	# Amigo recém-apresentado por outro (Paçoca, Nuvem): é o visitante garantido da Praça até ser conhecido.
+	for id: String in Database.friends.friends:
+		var intro: Dictionary = friend_def(id)
+		if intro.get("requirements", {}).has("introduced_by") and not bool(intro.get("always", false)) and friend_unlocked(id) and not friend_met(id):
+			return id
+	var window := friend_window()
+	var current: String = friend_state.visitor if friend_state.visitor_window == window else ""
 	var ids: Array[String] = []
 	for id: String in Database.friends.friends:
 		if not bool(friend_def(id).get("always", false)) and friend_unlocked(id):
 			ids.append(id)
 	ids.sort()
+	var ready: Array[String] = []
+	for id: String in ids:
+		if friend_gift_ready(id):
+			ready.append(id)
+	if current != "":
+		return current if current in ready or ready.is_empty() else ready[0]
+	if not ready.is_empty():
+		return ready[0]
 	return ids[posmod(friend_window_index(), ids.size())] if not ids.is_empty() else ""
 
 
-## Fixa o visitante inclusive se novos requisitos forem cumpridos durante a janela.
+## Fixa o visitante inclusive se novos requisitos forem cumpridos durante a janela (ou se um prato novo o trocou).
 func sync_friend_window() -> bool:
 	var window := friend_window()
-	if friend_state.visitor_window == window and (friend_state.visitor != "" or _friend_visitor() == ""):
+	var visitor := _friend_visitor()
+	if friend_state.visitor_window == window and visitor == friend_state.visitor:
 		return false
-	friend_state.visitor = _friend_visitor()
+	friend_state.visitor = visitor
 	friend_state.window_index = friend_window_index()
 	friend_state.visitor_window = window
 	return true
@@ -10161,6 +10217,7 @@ func _sync_friend_level() -> void:
 	var total := 0
 	for id: String in Database.friends.friends:
 		total += friend_hearts(id)
+		progress.stats["friend_hearts:" + id] = friend_hearts(id)
 	progress.stats["friend_level"] = total
 
 
@@ -10271,30 +10328,63 @@ func duo_finish(id: String, friend_score: int, result: Dictionary) -> void:
 	result["friend_score"] = friend_score
 
 
-## Favorito do amigo: um item comum ("carrot_snack") ou a chave de um prato do motor ("dish:petisco:banana+leite").
+## Vontades do amigo (as 6 de `friends.json → wishes`). A da vez sai de quantos presentes ele já ganhou (sem campo
+## novo no save): a 1ª, 2ª... 6ª; depois do 6º giram a 2ª até a última.
+func friend_wishes(id: String) -> Array:
+	return friend_def(id).get("wishes", [])
+
+
+func friend_wish_index(id: String) -> int:
+	var list := friend_wishes(id)
+	if list.is_empty():
+		return -1
+	var gifts := int(friend_state.entry(id).gifts)
+	if gifts < list.size() or list.size() < 2:
+		return mini(gifts, list.size() - 1)
+	return 1 + (gifts - list.size()) % (list.size() - 1)
+
+
+## A vontade da vez: {likes, stars?}. Vazia se o amigo não tem vontades.
+func friend_wish(id: String) -> Dictionary:
+	var index := friend_wish_index(id)
+	return friend_wishes(id)[index] if index >= 0 else {}
+
+
+## Estrelas mínimas da vontade da vez (1 = qualquer; 2 = só prato feito junto no Cozinhar junto).
+func friend_wish_stars(id: String) -> int:
+	return maxi(1, int(friend_wish(id).get("stars", 1)))
+
+
+## Favorito do amigo agora: um item comum ("carrot_snack") ou a chave de um prato do motor ("dish:petisco:banana+leite").
 ## Devolve a chave do prato (sem o "dish:") ou "" quando o favorito é um item.
 func friend_like_key(id: String) -> String:
-	var likes := str(friend_def(id).get("likes", ""))
+	var likes := str(friend_wish(id).get("likes", ""))
 	return likes.trim_prefix("dish:") if likes.begins_with("dish:") else ""
 
 
-## Itens da mochila que servem de favorito, os de mais estrelas primeiro (as estrelas não contam para a chave).
-func _friend_like_items(id: String) -> Array[String]:
+## Estrelas do item (só o prato do motor guarda estrelas; o resto vale 1).
+func _item_stars(item_id: String) -> int:
+	return int(DishRules.parse(item_id).get("stars", 1)) if DishRules.is_dish_id(item_id) else 1
+
+
+## Itens da mochila que servem de favorito, os de mais estrelas primeiro. `any_stars` ignora o mínimo de estrelas da vontade.
+func _friend_like_items(id: String, any_stars: bool = false) -> Array[String]:
 	var found: Array[String] = []
 	var key := friend_like_key(id)
-	var likes := str(friend_def(id).get("likes", ""))
+	var likes := str(friend_wish(id).get("likes", ""))
+	var need := 1 if any_stars else friend_wish_stars(id)
 	if key == "":
 		if likes != "" and inventory.count(likes) > 0:
 			found.append(likes)
 		return found
 	for item_id: String in inventory.counts:
-		if inventory.count(item_id) < 1:
+		if inventory.count(item_id) < 1 or _item_stars(item_id) < need:
 			continue
 		var dish := dish_of_item(item_id)
 		if not dish.is_empty() and str(dish.key) == key:
 			found.append(item_id)
 	found.sort_custom(func(a: String, b: String) -> bool:
-		return int(DishRules.parse(a).get("stars", 1)) > int(DishRules.parse(b).get("stars", 1)))
+		return _item_stars(a) > _item_stars(b))
 	return found
 
 
@@ -10305,9 +10395,9 @@ func friend_like_item(id: String) -> String:
 		return owned[0]
 	var key := friend_like_key(id)
 	if key == "":
-		return str(friend_def(id).get("likes", ""))
+		return str(friend_wish(id).get("likes", ""))
 	var info := DishRules.parse_key(key)
-	var made := DishRules.make_id(str(info.get("type", "")), info.get("ingredients", []), 1)
+	var made := DishRules.make_id(str(info.get("type", "")), info.get("ingredients", []), friend_wish_stars(id))
 	Database.ensure_dish(made)
 	return made
 
@@ -10323,6 +10413,88 @@ func friend_like_name(id: String) -> String:
 	return Database.item_name(friend_like_item(id))
 
 
+## O amigo (já conhecido) tem agora o que quer e ainda não ganhou presente nesta janela?
+func friend_gift_ready(id: String) -> bool:
+	if friend_def(id).is_empty() or not friend_unlocked(id) or not friend_met(id):
+		return false
+	if str(friend_state.entry(id).last_window) == friend_window():
+		return false
+	return not _friend_like_items(id).is_empty()
+
+
+## Amigos na Praça que podem ganhar o presente agora (selo do botão Amigos).
+func friends_gift_ready() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in friends_present():
+		if give_friend_error(id) == "":
+			ids.append(id)
+	return ids
+
+
+## Achado pequeno que o amigo devolve quando o prato tem 3 estrelas (da tabela de visita dele, sem moedas). Determinístico.
+func _friend_star_gift(id: String, item_id: String, gifts: int) -> Dictionary:
+	if _item_stars(item_id) < 3:
+		return {}
+	var loot: Array = friend_def(id).get("visit_gift", {}).get("loot", [])
+	return (Loot.roll(loot, 1, hash("%s:star:%d" % [id, gifts])).get("items", {}) as Dictionary).duplicate()
+
+
+## Segundos até a próxima janela de presentes do amigo (de 3 em 3 horas).
+func friend_next_window_seconds() -> int:
+	return _duo_wait_seconds()
+
+
+## Como conhecer um amigo que ainda não apareceu: a dica dele ou, se outro amigo o apresenta, quem.
+func friend_hint(id: String) -> String:
+	if friend_def(id).get("requirements", {}).has("introduced_by") and str(friend_def(id).get("hint", "")) != "":
+		return str(friend_def(id).hint)
+	for other: String in Database.friends.friends:
+		if str(friend_def(other).get("introduces", "")) == id:
+			return "%s apresenta" % str(friend_def(other).name)
+	return str(friend_def(id).get("hint", "Na Praça"))
+
+
+## Para onde o "Cozinhar" leva no fogão: "recipe:<id>" (receita fixa que dá o item), "dish:<tipo>:<ingredientes>" (prato já
+## conhecido) ou "invent:<tipo>:<ingredientes>" (ainda desconhecido: abre o Inventar com o que você tem já nos espaços).
+## Vontade de 2 estrelas sempre vai pelo motor (a receita fixa não guarda estrelas).
+func friend_cook_focus(id: String) -> String:
+	var likes := str(friend_wish(id).get("likes", ""))
+	if likes == "":
+		return ""
+	if not likes.begins_with("dish:"):
+		for recipe_id: String in Database.recipes:
+			if Database.recipe_output(Database.recipes[recipe_id]) == likes and not bool(Database.recipes[recipe_id].get("hidden", false)):
+				return "recipe:" + recipe_id
+		return ""
+	var info := DishRules.parse_key(likes.trim_prefix("dish:"))
+	var type_id := str(info.get("type", ""))
+	var ingredients: Array = info.get("ingredients", [])
+	if friend_wish_stars(id) < 2:
+		for recipe_id: String in Database.recipes:
+			var recipe: Dictionary = Database.recipes[recipe_id]
+			if bool(recipe.get("hidden", false)) or str(recipe.get("dish_type", "")) != type_id:
+				continue
+			if str(dish_of_item(Database.recipe_output(recipe)).get("key", "")) == likes.trim_prefix("dish:") and content_error("recipe", recipe_id, recipe) == "":
+				return "recipe:" + recipe_id
+	if dish_known(type_id, ingredients):
+		return "dish:%s:%s" % [type_id, "+".join(PackedStringArray(ingredients))]
+	return "invent:%s:%s" % [type_id, "+".join(PackedStringArray(ingredients))]
+
+
+## Texto do prêmio do próximo coração ("Passeia junto", "Visita a Casa com presente"...) ou "" se já tem todos.
+func friend_next_heart_text(id: String) -> String:
+	var hearts := friend_hearts(id)
+	var texts: Array = friend_def(id).get("heart_texts", [])
+	return str(texts[hearts]) if hearts < texts.size() else ""
+
+
+## Quantos presentes faltam para o próximo coração (0 se já tem todos).
+func friend_gifts_to_heart(id: String) -> int:
+	var hearts := friend_hearts(id)
+	var thresholds: Array = Database.friends.settings.hearts
+	return int(thresholds[hearts]) - int(friend_state.entry(id).gifts) if hearts < thresholds.size() else 0
+
+
 func give_friend_error(id: String) -> String:
 	if not friend_unlocked(id):
 		return requirement_error(friend_def(id).get("requirements", {})) if not friend_def(id).is_empty() else "Amigo desconhecido"
@@ -10330,11 +10502,15 @@ func give_friend_error(id: String) -> String:
 		return str(friend_def(id).name) + " não está na praça agora"
 	var entry := friend_state.entry(id)
 	if str(entry.last_window) == friend_window():
-		return "Já ganhou petisco nesta janela"
+		return "Já ganhou presente nesta janela"
 	var owned := _friend_like_items(id)
 	if owned.is_empty():
+		if friend_wish_stars(id) > 1 and not _friend_like_items(id, true).is_empty():
+			return "Ele quer um feito junto: %d estrelas" % friend_wish_stars(id)
 		return "Falta " + friend_like_name(id)
-	return storage_error(_friend_heart_reward(id, int(entry.gifts) + 1).items, {owned[0]: 1})
+	var coming: Dictionary = (_friend_heart_reward(id, int(entry.gifts) + 1).items as Dictionary).duplicate()
+	_add_amounts(coming, _friend_star_gift(id, owned[0], int(entry.gifts) + 1))
+	return storage_error(coming, {owned[0]: 1})
 
 
 func give_friend(id: String) -> String:
@@ -10343,7 +10519,11 @@ func give_friend(id: String) -> String:
 		return reason
 	var entry := friend_state.entry(id).duplicate(true)
 	var reward := _friend_heart_reward(id, int(entry.gifts) + 1)
-	inventory.remove(_friend_like_items(id)[0])
+	var given := _friend_like_items(id)[0]
+	var bonus := _friend_star_gift(id, given, int(entry.gifts) + 1)
+	_add_amounts(reward.items, bonus)
+	var hearts_before := friend_hearts(id)
+	inventory.remove(given)
 	entry.gifts = int(entry.gifts) + 1
 	entry.last_window = friend_window()
 	friend_state.friends[id] = entry
@@ -10358,7 +10538,47 @@ func give_friend(id: String) -> String:
 	_sync_friend_level()
 	_changed()
 	Events.items_gained.emit(reward.items, int(reward.coins), Vector2(-1, -1))
+	var new_heart := friend_hearts(id) > hearts_before
+	Events.friend_gifted.emit(id, {"new_heart": new_heart, "hearts": friend_hearts(id), "bonus": bonus, "item": given})
+	if new_heart:
+		var texts: Array = friend_def(id).get("heart_texts", [])
+		var line := str(texts[friend_hearts(id) - 1]) if friend_hearts(id) - 1 < texts.size() else ""
+		Events.notice_requested.emit("gold", "%s: %dº coração! %s" % [str(friend_def(id).name), friend_hearts(id), line], "")
+		if friend_hearts(id) >= Database.friends.settings.hearts.size():
+			var introduced := str(friend_def(id).get("introduces", ""))
+			if introduced != "" and not friend_met(introduced):
+				var text := str(friend_def(introduced).get("introduced_notice", ""))
+				if text != "":
+					Events.notice_requested.emit("gold", text, "friend:" + introduced)
 	return ""
+
+
+## Ajudas do Passear junto dos amigos com coração suficiente: {treat_mult, forgive}. Gravadas no plano ao começar o passeio.
+func friend_leash_aids() -> Dictionary:
+	var aids := {}
+	for id: String in Database.friends.friends:
+		var aid: Dictionary = friend_def(id).get("leash_aid", {})
+		if aid.is_empty() or friend_hearts(id) < int(aid.get("hearts", 99)):
+			continue
+		if aid.has("treat_mult"):
+			aids["treat_mult"] = maxf(float(aids.get("treat_mult", 1.0)), float(aid.treat_mult))
+		if aid.has("forgive"):
+			aids["forgive"] = int(aids.get("forgive", 0)) + int(aid.forgive)
+		if aid.has("forgive_scare"):
+			aids["forgive_scare"] = int(aids.get("forgive_scare", 0)) + int(aid.forgive_scare)
+		if aid.has("ingredient"):
+			aids["ingredient"] = (aid.ingredient as Array).duplicate()
+	return aids
+
+
+## Chance extra de achado raro no Deixar passear (Fred com coração suficiente). A garantia de sempre continua valendo.
+func friend_rare_bonus() -> float:
+	var total := 0.0
+	for id: String in Database.friends.friends:
+		var bonus: Dictionary = friend_def(id).get("rare_bonus", {})
+		if not bonus.is_empty() and friend_hearts(id) >= int(bonus.get("hearts", 99)):
+			total += float(bonus.get("chance", 0.0))
+	return total
 
 
 ## O app saiu de cena (segundo plano/fechar): fixa o Tiro e abre a ausência protegida. Idempotente.

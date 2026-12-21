@@ -105,6 +105,7 @@ signal courage_level_up(level: int)
 ## Passear junto terminou: {route, paws, best, courage, courage_before, items, greeted, first_route, level_up, end_world, story}.
 signal leash_walk_finished(result: Dictionary)
 signal friend_met(id: String)
+signal friend_gifted(id: String, info: Dictionary)
 signal favorite_spot_loved(zone: String, first: bool)
 signal photo_taken(id: String)
 ## Uma carta fechada nova (retomada natural de foto repetível) está esperando para abrir.

@@ -757,8 +757,20 @@ func _ball_tick(_delta: float) -> void:
 
 func _yard_tex(file: String) -> Texture2D:
 	if not _tex.has(file):
-		_tex[file] = load(YARD_DIR + file + ".png")
+		_tex[file] = _stick_tex() if file == "stick" else load(YARD_DIR + file + ".png")
 	return _tex[file]
+
+
+## O graveto de mastigar usa o ícone do próprio item (pixel 32 px): dobrado em escala inteira, sem borrar, para a vovó jogar.
+func _stick_tex() -> Texture2D:
+	var icon := Database.item_icon("stick_chew")
+	if icon == null or not UiKit.is_pixel(icon):
+		return icon
+	var image := icon.get_image()
+	if image == null or image.is_compressed():
+		return icon
+	image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(image)
 
 
 func _draw_field() -> void:
@@ -1525,7 +1537,7 @@ func _air_step(_delta: float, rules: Dictionary) -> void:
 
 
 func _air_file(id: String) -> String:
-	return {"ball": "ball_red", "bone": "treat_bone", "frisbee": "frisbee", "shoe": "bad_shoe"}.get(id, "treat_bone")
+	return {"ball": "ball_red", "bone": "treat_bone", "stick": "stick", "frisbee": "frisbee", "shoe": "bad_shoe"}.get(id, "treat_bone")
 
 
 func _draw_air() -> void:
@@ -1555,7 +1567,7 @@ func _draw_air() -> void:
 		if _arc_t < float(item.t0): continue
 		var at := _air_pos(item, _arc_t) * extent
 		_shadow(Vector2(at.x, AIR_Y * extent.y + 44.0 * k), 30.0 * k)
-		var width := {"frisbee": 64.0, "ball": 40.0, "bone": 54.0, "shoe": 56.0}.get(str(item.id), 48.0) as float
+		var width := {"frisbee": 64.0, "ball": 40.0, "bone": 54.0, "stick": 58.0, "shoe": 56.0}.get(str(item.id), 48.0) as float
 		var spin := 0.0 if Motion.reduced else (_arc_t - float(item.t0)) * (9.0 if item.id == "frisbee" else 5.0)
 		_stage.draw_set_transform(at, spin if item.id != "frisbee" else sin(spin) * 0.25, Vector2.ONE)
 		var tex := _yard_tex(_air_file(str(item.id)))

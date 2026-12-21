@@ -206,6 +206,9 @@ func _chapter() -> void:
 	if chew != "":
 		_progress().stats["week_delivered:stick_chew"] = 1
 	check(_progress().claimed_quests.has("build_chew"), "recebe build_chew: " + str(state.call("quest_error", "build_chew")))
+	_progress().stats["play_air"] = 1  # o Pega no ar! é o passo seguinte ao graveto (partida real em yard_unlock_test)
+	state.call("_changed")
+	check(_progress().claimed_quests.has("week_hide"), "recebe week_hide (Pega no ar!)")
 	check(_make("crate") == "", "faz o caixote")
 	check(str(state.call("fulfill_order", "cart_wood_crate")) == "", "entrega o caixote: " + str(state.call("order_error", "cart_wood_crate")))
 	check(_progress().claimed_quests.has("cart_crate"), "recebe cart_crate: " + str(state.call("quest_error", "cart_crate")))

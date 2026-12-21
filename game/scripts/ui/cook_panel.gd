@@ -195,7 +195,10 @@ func _build(focus: String) -> void:
 	elif book_focus.begins_with("dish:"):
 		selected = "k_%s_%s" % [book_focus.get_slice(":", 1), book_focus.get_slice(":", 2)]
 	if not crafting:
-		_set_mode((focus == "invent" or invent_mode) and GameState.invent_open())
+		var picks_dish := book_focus.begins_with("recipe:") or book_focus.begins_with("dish:")  # pedir um prato volta à aba Pratos
+		_set_mode((focus == "invent" or focus.begins_with("invent:") or (invent_mode and not picks_dish)) and GameState.invent_open())
+		if focus.begins_with("invent:") and GameState.invent_open():
+			_prefill_invent(focus.trim_prefix("invent:"))
 	if not crafting and focus.begins_with("together:") and selected != "":
 		_set_mode(false)
 		_together_selected.call_deferred()
@@ -215,6 +218,39 @@ func _build(focus: String) -> void:
 	if not Motion.reduced:
 		modulate.a = 0.0
 		create_tween().tween_property(self, "modulate:a", 1.0, 0.14)
+
+
+## "Cozinhar" de um amigo: abre o Inventar no tipo do prato com os ingredientes que você já tem nos espaços;
+## os que faltam ficam vazios e um aviso diz quais.
+func _prefill_invent(key: String) -> void:
+	var info := DishRules.parse_key(key)
+	if info.is_empty():
+		return
+	var type_id := str(info.type)
+	CookInvent.type_id = type_id
+	var used: Dictionary = {}
+	var picks: Array = []
+	var missing: PackedStringArray = []
+	for ingredient: String in info.ingredients:
+		var chosen_item := ""
+		for item: String in DishRules.ingredient(ingredient).get("items", []):
+			if GameState.inventory.count(item) > int(used.get(item, 0)):
+				chosen_item = item
+				break
+		if chosen_item == "":
+			missing.append(Database.item_name(DishRules.main_item(ingredient)))
+		else:
+			used[chosen_item] = int(used.get(chosen_item, 0)) + 1
+		picks.append(chosen_item)
+	CookInvent.chosen[type_id] = picks
+	CookInvent.friend_missing = {}
+	for i in picks.size():
+		if str(picks[i]) == "":
+			CookInvent.friend_missing[i] = str(info.ingredients[i])
+	if _invent != null:
+		_invent.refresh()
+	if not missing.is_empty():
+		Events.toast_requested.emit("Falta: " + ", ".join(missing))
 
 
 func _find_main() -> Node:

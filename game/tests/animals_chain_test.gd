@@ -7,7 +7,7 @@ extends SceneTree
 const T0 := 1791936000.0
 const COSTS := {
 	"farm": [220, {}], "workbench": [160, {"wood": 6}], "chicken_coop": [0, {}],
-	"cow_barn": [320, {"plank": 6}], "mill": [300, {"plank": 3, "stone": 6}],
+	"cow_barn": [260, {"plank": 6}], "mill": [300, {"plank": 3, "stone": 6}],
 	"dairy": [420, {"plank": 4, "brick": 3}], "orchard": [0, {}],
 	"stall": [500, {"plank": 5, "brick": 3}], "greenhouse": [850, {"plank": 6, "brick": 6, "crystal": 2}],
 	"atelier": [1000, {"plank": 8, "copper": 6}],
@@ -188,7 +188,7 @@ func _data() -> void:
 	var rewards := 0
 	for id: String in order.slice(1):
 		rewards += int(quests[id].rewards.get("coins", 0))
-	check(rewards < 320 + 260, "Prêmios da linha (%d) não pagam os abrigos" % rewards)
+	check(rewards < 260 + 260, "Prêmios da linha (%d) não pagam os abrigos" % rewards)
 	# A ração tem origem renovável: plantas não dependem de produto de animal.
 	for crop: String in ["corn", "wheat"]:
 		var req: Dictionary = db.get("crops")[crop].get("requirements", {})
@@ -247,7 +247,7 @@ func _chain() -> void:
 	# Elo 3: curral e leite.
 	coins = _coins()
 	check(state.call("buy_upgrade", "cow_barn") == "", "Comprar curral")
-	check(_coins() == coins - 320, "Curral custa 320")
+	check(_coins() == coins - 260, "Curral custa 260")
 	check(state.call("animal_count", "cow_barn") == 0 and state.call("buy_animal", "cow_white") == "", "Curral vazio: a primeira vaca se compra")
 	_claim("main_9_cows")
 	_claim("bloblo_first_cow")

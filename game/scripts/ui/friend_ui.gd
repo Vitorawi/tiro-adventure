@@ -30,58 +30,38 @@ static func _progress_text(id: String) -> String:
 	var hearts := GameState.friend_hearts(id)
 	if hearts >= Database.friends.settings.hearts.size():
 		return "Melhor amigo · Visita a casa"
-	return "%d/%d petiscos · próximo coração" % [int(GameState.friend_state.entry(id).gifts), int(Database.friends.settings.hearts[hearts])]
+	return "%d/%d presentes · próximo coração" % [int(GameState.friend_state.entry(id).gifts), int(Database.friends.settings.hearts[hearts])]
 
 
 ## Petisco direto no mundo, no mesmo modo de seleção das estações (bandeja de madeira).
 static func tray(room: RoomView, id: String, anchor: Vector2) -> ActionTray:
 	var def := GameState.friend_def(id)
-	var item := GameState.friend_like_item(id)
 	GameState.greet_friend(id)  # abrir a bandeja é o encontro: só avisa na 1ª vez, o resto é contador silencioso
+	# O mesmo conteúdo do cartão da tela Amigos: rosto, corações, "Quer: ..." e os botões (Dar ou Cozinhar, e Brincar).
 	var header := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
-		var row := UiKit.hbox(10)
-		var face := UiKit.icon(load(str(def.portrait)), 48)
+		var row := UiKit.hbox(12)
+		var face := MissionUi.portrait(FriendsUi.face(id), 64.0)
+		face.name = "FriendFace"
 		row.add_child(face)
-		var text := UiKit.vbox(2)
-		text.alignment = BoxContainer.ALIGNMENT_CENTER
-		text.add_child(_hearts(id))
-		var progress := StationWood.text(_progress_text(id), 14)
-		progress.name = "FriendProgress"
-		text.add_child(progress)
+		var text := UiKit.vbox(4)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text.add_child(_hearts(id, 20))
 		text.add_child(_likes_line(id))
 		row.add_child(text)
 		box.add_child(row))
-	var entries: Array[Dictionary] = [{
-		"id": item, "icon": Database.item_icon(item),
-		"caption_fn": func() -> String: return "%d/1" % GameState.friend_like_count(id),
-	}]
+	var entries: Array[Dictionary] = []
 	return ActionTray.open(room, anchor - Vector2(0, 28), entries, {
-		"mode": "pick", "title": str(def.name), "header": header,
-		"selected": item, "below": anchor + Vector2(0, 10),
+		"mode": "pick", "title": str(def.name), "header": header, "icon": UiKit.ui_icon("find_paw"),
+		"selected": "friend", "below": anchor + Vector2(0, 10),
 		"detail": func(_item: String) -> Control: return _treat_detail(id, room),
 	})
 
 
-## O petisco preferido do amigo: ícone + nome numa linha só.
+## A vontade da vez do amigo: ícone + nome numa linha só (com as estrelas quando pede feito junto).
 static func _likes_line(id: String) -> Control:
-	var item := GameState.friend_like_item(id)
-	var row := UiKit.hbox(4)
+	var row := FriendsUi.wish_row(id, 13)
 	row.name = "FriendLikes_" + id
-	var icon := UiKit.icon(Database.item_icon(item), 20)
-	if GameState.friend_like_key(id) != "":
-		# Prato com leite: o ícone do tipo de prato e, por cima, a gota de leite (provisório até a arte final).
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(26, 22)
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(icon)
-		var drop := UiKit.icon(Database.item_icon("milk"), 12)
-		drop.name = "MilkDrop"
-		drop.position = Vector2(14, 10)
-		holder.add_child(drop)
-		row.add_child(holder)
-	else:
-		row.add_child(icon)
-	row.add_child(StationWood.text(Database.item_name(item), 13, Color(Palette.WOOD_INK, 0.85)))
 	return row
 
 
@@ -100,28 +80,22 @@ static func _duo_button(id: String, room: RoomView) -> Control:
 		if room != null:
 			room.close_tray()
 		YardPlay.start("ball", id)
-	var button: Button = ProjectUi.green("Brincar", play) if duo_story_active() else WelcomeSheet._button("Brincar", false, 150.0, "PlayDuo_" + id, play)
-	button.name = "PlayDuo_" + id
-	return ProjectUi.action_or_note(button, GameState.play_duo_error(id))
+	var reason := GameState.play_duo_error(id)
+	var kind := "locked" if reason != "" else ("green" if duo_story_active() else "yellow")
+	var button := FrameCard.button("Brincar", kind, 120.0, "PlayDuo_" + id, play)
+	if reason != "":
+		button.set_meta("reason", reason)  # tocar explica (o aviso sai no `play`)
+	return button
 
 
 static func _treat_detail(id: String, room: RoomView = null) -> Control:
 	var box := UiKit.vbox(6)
-	var item := GameState.friend_like_item(id)
-	var name_label := StationWood.text(Database.item_name(item), 17)
-	box.add_child(name_label)
-	var hint := StationWood.text("Um petisco a cada %d horas" % int(Database.friends.settings.window_hours), 13, Color(Palette.WOOD_INK, 0.8))
-	box.add_child(hint)
-	# O rodapé da bandeja leva o nó "Actions" (o único botão verde ou o motivo do bloqueio).
-	var actions := UiKit.vbox(6)
+	# O rodapé da bandeja leva o nó "Actions": Dar (ou Cozinhar, ou o tempo de espera) e Brincar lado a lado.
+	var actions := UiKit.hbox(8)
 	actions.name = "Actions"
-	var give_it := func() -> void:
-		var error := GameState.give_friend(id)
-		if error != "":
-			Events.toast_requested.emit(error)
-	var give: Button = WelcomeSheet._button("Dar petisco", false, 150.0, "GiveTreat", give_it) if duo_story_active() else ProjectUi.green("Dar petisco", give_it)
-	give.name = "GiveTreat"
-	actions.add_child(ProjectUi.action_or_note(give, GameState.give_friend_error(id), TaskHelp.open.bind("item", item), Database.item_icon(item) if GameState.inventory.count(item) == 0 else null))
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var left := FriendsUi.action(id, not duo_story_active(), 140.0, "GiveTreat")
+	actions.add_child(left)
 	actions.add_child(_duo_button(id, room))
 	box.add_child(actions)
 	return box
@@ -137,7 +111,7 @@ static func panel(id: String = "") -> Control:
 			ids = GameState.friends_present()
 		for key: String in ids:
 			_card(box, key)
-		var note := StepCardUi.wood("Um petisco por amigo a cada %d horas" % int(Database.friends.settings.window_hours), 14, Color(Palette.WOOD_INK, 0.8))
+		var note := StepCardUi.wood("Um presente por amigo a cada %d horas" % int(Database.friends.settings.window_hours), 14, Color(Palette.WOOD_INK, 0.8))
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(note)))
@@ -180,7 +154,7 @@ static func _card(box: VBoxContainer, id: String, album: bool = false) -> void:
 	inner.add_child(StepCardUi.wood_chip(Database.item_icon(item), "%s %d/1" % [Database.item_name(item), have], "have" if have >= 1 else "missing", TaskHelp.open.bind("item", item)))
 	var reason := GameState.give_friend_error(id)
 	if reason == "" and (not album or id in GameState.friends_present()):
-		var give := ProjectUi.green("Dar petisco", func() -> void:
+		var give := ProjectUi.green("Dar", func() -> void:
 			var error := GameState.give_friend(id)
 			if error != "":
 				Events.toast_requested.emit(error))

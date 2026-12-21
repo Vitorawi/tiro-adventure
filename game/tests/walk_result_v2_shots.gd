@@ -95,25 +95,61 @@ func _show(shot_name: String, result: Dictionary) -> void:
 	await create_timer(0.3).timeout
 
 
-## Medidas próprias: tudo do corpo dentro da moldura, botões de ação visíveis, uma única ação verde.
+## Medidas próprias: tudo do corpo dentro da moldura, botões visíveis, uma ação verde, UMA frase, ganhos iguais e centralizados.
 func _extra_checks(shot_name: String, frame: Control) -> void:
 	if frame == null:
 		return
 	var rect := frame.get_global_rect()
 	var close := frame.find_child("CloseResult", true, false) as Control
 	_check(close != null and rect.encloses(close.get_global_rect()), "[%s] CloseResult fora da moldura" % shot_name)
-	for node_name: String in ["ResultPaws", "ResultLevel", "ResultGains", "ResultFinds", "ResultNews", "ResultHeader"]:
+	var scroll := frame.find_child("WalkResultScroll", true, false) as Control
+	var clip := scroll.get_global_rect() if scroll != null else rect
+	var scroll_container := scroll as ScrollContainer
+	var scrolls := scroll_container != null and scroll_container.get_v_scroll_bar().max_value - scroll_container.get_v_scroll_bar().page > 1.0
+	for node_name: String in ["ResultName", "ResultPaws", "ResultHero", "ResultMessageBox", "ResultGains", "ResultHint", "Leftover"]:
 		var section := frame.find_child(node_name, true, false) as Control
 		if section == null:
 			continue
-		var scroll := frame.find_child("WalkResultScroll", true, false) as Control
-		var clip := scroll.get_global_rect() if scroll != null else rect
 		var sr := section.get_global_rect()
-		var scroll_container := scroll as ScrollContainer
-		var scrolls := scroll_container != null and scroll_container.get_v_scroll_bar().max_value - scroll_container.get_v_scroll_bar().page > 1.0
+		if node_name == "ResultGains" and frame.find_child("ResultGainsScroll", true, false) != null:
+			section = frame.find_child("ResultGainsScroll", true, false) as Control
+			sr = section.get_global_rect()
 		if not scrolls:
 			_check(clip.grow(1.0).encloses(sr), "[%s] %s sai da área do cartão (%s fora de %s)" % [shot_name, node_name, sr, clip])
 		_check(sr.size.x <= rect.size.x, "[%s] %s mais larga que a moldura" % [shot_name, node_name])
+	# Só uma frase; nada de pontos, recorde, combo, nível "N de 10", cuidados ou cartões dentro do cartão.
+	var messages := 0
+	for node: Node in frame.find_children("ResultMessage", "", true, false):
+		messages += 1
+	_check(messages == 1, "[%s] deve haver UMA ResultMessage (%d)" % [shot_name, messages])
+	for gone: String in ["ResultScore", "RecordPill", "ComboPill", "NewRecord", "ResultLevel", "ResultLevelLine", "ResultFinds", "ResultNews", "Gain_happiness", "Gain_hygiene", "CourageUsed", "CourageBar", "EarlyChip", "FirstRoute", "CoinsAgain"]:
+		_check(frame.find_child(gone, true, false) == null, "[%s] %s não deveria existir" % [shot_name, gone])
+	var hero_paws := frame.find_child("ResultPaws", true, false)
+	var hero_post := frame.find_child("ResultPostcard", true, false)
+	_check((hero_paws == null) != (hero_post == null), "[%s] herói: patinhas OU postal (nunca os dois, nunca nenhum)" % shot_name)
+	# Ganhos: quadradinhos iguais, centralizados na moldura (primeira linha).
+	var gains := frame.find_child("ResultGains", true, false)
+	if gains != null:
+		var first_y := -1.0
+		var left := INF
+		var right := -INF
+		var size0 := Vector2.ZERO
+		for cell: Node in gains.get_children():
+			var c := cell as Control
+			if size0 == Vector2.ZERO:
+				size0 = c.size
+			_check(c.size.is_equal_approx(size0), "[%s] quadradinho %s com tamanho diferente" % [shot_name, c.name])
+			var cr := c.get_global_rect()
+			if first_y < 0.0:
+				first_y = cr.position.y
+			if absf(cr.position.y - first_y) < 2.0:
+				left = minf(left, cr.position.x)
+				right = maxf(right, cr.end.x)
+			var amount := c.find_child("Amount", true, false) as Label
+			_check(amount != null and amount.get_theme_font_size("font_size") >= 15, "[%s] número do quadradinho %s pequeno" % [shot_name, c.name])
+		if not scrolls and left < INF:
+			var middle := (left + right) / 2.0
+			_check(absf(middle - rect.get_center().x) <= 6.0, "[%s] fileira de ganhos fora do centro (%.1f x %.1f)" % [shot_name, middle, rect.get_center().x])
 	print("  [%s] moldura %s" % [shot_name, rect])
 
 
@@ -136,25 +172,33 @@ func _run() -> void:
 	var name_of: String = str(state.call("walk_def", "park_loop").get("name", "Volta na praça"))
 	_hide_modals()
 
-	# (a) subiu do nível 3 para o 4.
-	await _show("a_subiu_3_4", _view(_leash({"level_new": 4, "level_after": 4, "level_gift": {"coins": 32}, "score": 1010, "record": 1010, "new_record": true, "prev_record": 900, "items": {"stick": 2}, "new": ["stick"]})))
-	# (b) subiu para o nível 5 com achado no presente e novidades.
-	await _show("b_subiu_5_achado", _view(_leash({"level": 4, "level_new": 5, "level_after": 5, "level_gift": {"coins": 40, "items": {"smooth_pebble": 1}},
+	# (a) subiu do nível 3 para o 4 (nada além do presente).
+	await _show("a_subiu_3_4", _view(_leash({"level_new": 4, "level_after": 4, "level_gift": {"coins": 20}, "score": 1010, "record": 1010, "new_record": true, "prev_record": 900})))
+	# (a2) subiu com achado.
+	await _show("a2_subiu_achado", _view(_leash({"level_new": 4, "level_after": 4, "level_gift": {"coins": 20}, "items": {"stick": 2}, "new": ["stick"]})))
+	# (b) subiu + degrau de coragem + achados e presente em item.
+	await _show("b_subiu_degrau", _view(_leash({"level": 4, "level_new": 5, "level_after": 5, "level_gift": {"coins": 25, "items": {"smooth_pebble": 1}},
 			"items": {"stick": 2, "ribbon": 1, "wildflower": 3}, "first_route": true, "greeted": ["pipoca"], "level_up": 2, "courage": 14})))
-	# (c) não subiu: faltaram pontos.
-	await _show("c_nao_subiu", _view(_leash({"paws": 2, "score": 640, "record": 900, "items": {"stick": 1}})))
+	# (c) faltou pouco para os 3 patinhas; (c2) faltou bastante; (c3) uma patinha só.
+	await _show("c_faltou_pouco", _view(_leash({"paws": 2, "score": 780, "items": {"stick": 1}})))
+	await _show("c2_tres_patinhas_sobem", _view(_leash({"paws": 2, "score": 500, "items": {"stick": 1}})))
+	await _show("c3_uma_patinha", _view(_leash({"paws": 1, "score": 300, "coins": 22, "courage": 3})))
 	# (d) terminou cedo.
-	await _show("d_terminou_cedo", _view(_leash({"early": true, "progress": 0.55, "paws": 2, "score": 380, "record": 900, "coins": 20, "courage": 3})))
-	# (e) primeira vez no caminho, com novidades (caminho novo + conheceu amigo).
-	await _show("e_primeira_vez_novidades", _view(_leash({"first_route": true, "greeted": ["pipoca"], "level": 1, "level_after": 1, "paws": 2, "score": 700, "max_combo": 6,
-			"record": 700, "prev_record": 0, "new_record": true, "courage": 5, "items": {"stick": 1, "ribbon": 1}, "new": ["stick", "ribbon"]})))
-	# (f) novo recorde sem subir.
-	await _show("f_novo_recorde", _view(_leash({"paws": 3, "level": 2, "level_after": 2, "score": 1100, "record": 1100, "new_record": true, "prev_record": 950, "max_combo": 16})))
-	# (g) Mestre do caminho.
-	await _show("g_mestre", _view(_leash({"paws": 3, "level": 10, "level_after": 10, "score": 1170, "record": 1170, "max_combo": 20})))
-	# (g2) subiu ao nível 10.
-	await _show("g2_subiu_mestre", _view(_leash({"paws": 3, "level": 9, "level_new": 10, "level_after": 10, "level_gift": {"coins": 80, "items": {"smooth_pebble": 1}}, "score": 1170})))
-	# (h) Deixar comum e (i) Deixar com sobra na sacola.
+	await _show("d_terminou_cedo", _view(_leash({"early": true, "progress": 0.55, "paws": 2, "score": 380, "coins": 20, "courage": 3})))
+	# (e) caminho novo e (e2) amigo novo.
+	await _show("e_caminho_novo", _view(_leash({"first_route": true, "level": 1, "level_after": 1, "paws": 2, "score": 700, "courage": 5, "items": {"stick": 1, "ribbon": 1}, "new": ["stick", "ribbon"]})))
+	await _show("e2_amigo_novo", _view(_leash({"greeted": ["pipoca"], "paws": 3, "courage": 5})))
+	# (g) Mestre do caminho, sem subir; (g2) subiu ao nível 10.
+	await _show("g_mestre", _view(_leash({"paws": 3, "level": 10, "level_after": 10, "score": 1170, "max_combo": 20})))
+	await _show("g2_subiu_mestre", _view(_leash({"paws": 3, "level": 9, "level_new": 10, "level_after": 10, "level_gift": {"coins": 50, "items": {"smooth_pebble": 1}}, "score": 1170})))
+	# (g3) repetiu no mesmo período: moedas menores e a dica de quando voltam a ser cheias.
+	await _show("g3_repetiu", _view(_leash({"coins": 5, "coins_full": false, "courage": 0})))
+	# (g4) 8 achados no Passear junto.
+	var eight := {}
+	for item in ["stick", "ribbon", "wildflower", "yarn", "color_button", "smooth_pebble", "river_shell", "bird_feather"]:
+		eight[item] = 2
+	await _show("g4_oito_achados", _view(_leash({"items": eight, "new": ["river_shell", "bird_feather"]})))
+	# (h) Deixar comum (caminho novo), (h2) muitos achados e (i) com sobra na sacola.
 	var common := {"id": "park_loop", "name": name_of, "postcard": state.call("walk_postcard", "park_loop"), "items": {"stick": 2, "ribbon": 1}, "new": ["ribbon"], "first": true, "coins": 14, "needs": {"happiness": 20, "hygiene": -10}}
 	await _show("h_deixar_comum", common)
 	var many_items := {}

@@ -403,10 +403,11 @@ func _full_round() -> void:
 			earned += 1
 	check(earned == int(outcome.paws), "patinhas douradas = resultado (%d de %d)" % [earned, int(outcome.paws)])
 	var gain_chip := main.find_child("CourageGain", true, false)
-	var gain := gain_chip.find_child("Text", true, false) as Label if gain_chip != null else null
-	check(gain != null and ((gain.text.begins_with("+") and "coragem" in gain.text) or gain.text.begins_with("Agora ele é")), "ganho de coragem: '%s'" % (gain.text if gain != null else "?"))
-	check((main.find_child("CourageBar", true, false) != null) == (gain != null and gain.text.begins_with("Agora ele é")), "régua de coragem só quando mudou de degrau")
-	check(main.find_child("FirstRoute", true, false) != null, "selo de caminho novo na 1ª vez")
+	var gain := gain_chip.find_child("Amount", true, false) as Label if gain_chip != null else null
+	check(gain != null and gain.text.begins_with("+"), "ganho de coragem: '%s'" % (gain.text if gain != null else "?"))
+	var message := main.find_child("ResultMessage", true, false) as Label
+	check(message != null and message.text != "", "o cartão diz uma frase só")
+	check(main.find_child("CourageBar", true, false) == null and main.find_child("ResultScore", true, false) == null, "sem régua de coragem nem pontos no cartão")
 	check(main.find_child("EnterWorld", true, false) == null and main.find_child("CloseResult", true, false) != null, "caminho comum: só 'Oba!'")
 	var ok := main.find_child("CloseResult", true, false) as Control
 	check(ok.size.y >= 44.0, "botão da volta com alvo >= 44")
@@ -420,7 +421,7 @@ func _full_round() -> void:
 	quiet_modals()
 	await play_round(again, false)
 	var sheet_two := await wait_for("LeashPaws")
-	check(sheet_two != null and main.find_child("CourageUsed", true, false) != null, "2ª rodada do período: 'Coragem já contou'")
+	check(sheet_two != null and main.find_child("ResultHint", true, false) != null and main.find_child("CourageGain", true, false) == null, "2ª rodada do período: sem coragem e com a dica de moedas")
 	var ok_two := main.find_child("CloseResult", true, false) as Control
 	if ok_two != null:
 		await click(ok_two)
@@ -588,7 +589,8 @@ func _finish_early() -> void:
 	check(int(state.get("progress").call("stat", "leash_walk:park_loop")) == 1, "o caminho conta")
 	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "a tela fecha")
 	var sheet := await wait_for("LeashPaws")
-	check(sheet != null and main.find_child("EarlyChip", true, false) != null, "o cartão de volta mostra 'Terminou cedo'")
+	var early_message := main.find_child("ResultMessage", true, false) as Label
+	check(sheet != null and early_message != null and ("cedo" in early_message.text or "Caminho novo" in early_message.text or "Agora ele" in early_message.text), "o cartão de volta traz uma frase (%s)" % [early_message.text if early_message != null else "?"])
 	var ok := main.find_child("CloseResult", true, false) as Control
 	if ok != null:
 		await click(ok)

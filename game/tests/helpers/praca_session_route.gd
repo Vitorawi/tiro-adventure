@@ -444,6 +444,15 @@ func pursue(goal: Dictionary, qid: String) -> bool:
 		"quest", "growth":
 			return false
 	# stat
+	if key in ["play_air", "play_run"]:
+		var arcade_kind := key.trim_prefix("play_")
+		action("quintal")
+		var arcade_round: Dictionary = state.start_yard_round(arcade_kind)
+		if arcade_round.has("error"):
+			stuck_log.append("quintal %s: %s" % [arcade_kind, str(arcade_round.error)])
+			return false
+		state.advance_clock(float(state.yard_arcade_rules(arcade_kind).seconds))
+		return bool(state.yard_arcade_finish(int(arcade_round.get("id", -1)), 20).get("done", false))
 	if key == "leash_training":
 		action("treino na coleira")
 		return state.finish_leash_training() == ""

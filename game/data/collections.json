@@ -279,6 +279,14 @@
     "source": "project:village_festival",
     "overlay": "res://assets/sprites/characters/tiro_pet/overlays/community_ribbon.png"
   },
+  "friends_scarf": {
+    "name": "Lenço da turma",
+    "slot": "neck",
+    "description": "De toda a turma da Praça: os seis amigos são melhores amigos do Tiro.",
+    "icon": "outfit_friends_scarf",
+    "source": "friends",
+    "overlay": "res://assets/sprites/characters/tiro_pet/overlays/friends_scarf.png"
+  },
   "week_chef_hat": {
     "name": "Chapéu de cozinheiro",
     "slot": "head",

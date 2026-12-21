@@ -293,6 +293,10 @@ func _refresh_header_inner() -> void:
 	var active := Places.active_step_set()
 	for npc_id: String in npcs:
 		key += "|%s:%s" % [npc_id, Places.npc_badge(npc_id, active)]
+	# Botão da turma (patinha): só na Praça e depois de conhecer o primeiro amigo; o "!" avisa que alguém pode ganhar presente.
+	var friends_on := current_world == "park" and FriendsUi.available()
+	if friends_on:
+		key += "|friends:%d" % GameState.friends_gift_ready().size()
 	if key == _header_key:
 		return
 	_header_key = key
@@ -300,16 +304,21 @@ func _refresh_header_inner() -> void:
 	(%MapButton as WorldPill).set_world(current_world)
 	(%MapButton as Control).visible = worlds > 1
 	for child in %NpcRow.get_children():
+		%NpcRow.remove_child(child)  # sai da árvore já: um botão novo com o mesmo nome (Amigos) não ganha número no nome
 		child.queue_free()
-	%NpcRow.visible = not npcs.is_empty()
+	%NpcRow.visible = not npcs.is_empty() or friends_on
 	for npc_id: String in npcs:
 		var face := NpcFace.new()
 		face.pressed.connect(Places.open_npc.bind(npc_id))
 		%NpcRow.add_child(face)
 		face.setup(npc_id, Places.npc_badge(npc_id, active))
 		Motion.pop_in(face)
+	if friends_on:
+		var friends_button := FriendsUi.button(FriendsUi.open)
+		%NpcRow.add_child(friends_button)
+		Motion.pop_in(friends_button)
 	# O botão Lugares desce para baixo dos rostos (nunca sobrepõe).
-	var faces_count := npcs.size()
+	var faces_count := npcs.size() + (1 if friends_on else 0)
 	var places_top := BAR_TOP + faces_count * (NpcFace.SIZE + 8.0)
 	%PlacesButton.offset_top = places_top
 	%PlacesButton.offset_bottom = places_top + NpcFace.SIZE

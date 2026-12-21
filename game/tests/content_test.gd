@@ -56,7 +56,7 @@ func _run() -> void:
 		var ids: Array = progress.main_quests(c)
 		# O capítulo 1 junta o Ato 1 (oito passos em casa) e o Ato 2 (seis com a vovó); do 2 ao 11 cada capítulo apresenta um
 		# sistema (F04) e pode ter só um passo (o desejo do Tiro); o limite de passos é 8 (o quintal tem 6).
-		var limit := 14 if c == 1 else 8
+		var limit := 14 if c == 1 else (9 if c == 15 else 8)  # o 15 ganhou o Pega no ar! (graveto)
 		check(ids.size() >= (2 if c == 1 else 1) and ids.size() <= limit, "capítulo %d deve ter 1–%d passos" % [c, limit])
 		for i in ids.size():
 			check(int(quests[ids[i]].get("order", 0)) > (int(quests[ids[i - 1]].order) if i > 0 else 0), "ordem positiva, crescente e única: " + ids[i])
@@ -84,7 +84,7 @@ func _run() -> void:
 				"owned": check(data.upgrades.has(key), id + ": construção " + key)
 				"skill": check(data.skills.has(key), id + ": atributo " + key)
 				"stat":
-					check(_week_counter(key) or key in ["feed", "play", "bathe", "pet", "harvest", "water", "produce", "trade", "sold", "sold:village", "sold:farm", "orders", "contracts", "storage_upgrades", "explore", "build", "quests", "open:bag", "open:album", "open:growth", "album_tutorial", "growth_lesson", "home_tour", "find", "walk", "walk_item", "walk_rare", "equip", "sew", "friend_gift", "friend_level", "trick", "trick_learned", "shampoo_bath", "wish"] or (key.begins_with("friend_gift:") and db.get("friends").friends.has(key.trim_prefix("friend_gift:"))) or (key.begins_with("trick_learned:") and db.get("progression").tricks.has(key.trim_prefix("trick_learned:"))) or key.begins_with("walk:") or (key.begins_with("talk:") and db.get("npcs").has(key.trim_prefix("talk:"))) or (key.begins_with("open:") and db.get("worlds").has(key.trim_prefix("open:"))) or key.begins_with("produce:") or key == "buy_animal" or key.begins_with("buy_animal:") or key.begins_with("activity:") or key.begins_with("order:") or key.begins_with("harvest:") or key.begins_with("find:") or key.begins_with("find_item:") or key.begins_with("feed:")or key == "fish" or (key.begins_with("rod:") and db.get("fishing").rods.has(key.trim_prefix("rod:"))) or (key.begins_with("fish_size:") and db.get("fishing").fish.has(key.get_slice(":", 2))) or (key.begins_with("fish:") and db.get("fishing").fish.has(key.trim_prefix("fish:"))) or (key.begins_with("bought:") and db.get("items").has(key.trim_prefix("bought:"))) or (key.begins_with("project_use:") and not db.call("project", key.trim_prefix("project_use:")).is_empty()) or _praca_counter(key), id + ": contador desconhecido " + key)
+					check(_week_counter(key) or key in ["feed", "play", "bathe", "pet", "harvest", "water", "produce", "trade", "sold", "sold:village", "sold:farm", "orders", "contracts", "storage_upgrades", "explore", "build", "quests", "open:bag", "open:album", "open:growth", "album_tutorial", "growth_lesson", "home_tour", "find", "walk", "walk_item", "walk_rare", "equip", "sew", "friend_gift", "friend_level", "trick", "trick_learned", "shampoo_bath", "wish"] or (key.begins_with("friend_gift:") and db.get("friends").friends.has(key.trim_prefix("friend_gift:"))) or (key.begins_with("friend_hearts:") and db.get("friends").friends.has(key.trim_prefix("friend_hearts:"))) or (key.begins_with("trick_learned:") and db.get("progression").tricks.has(key.trim_prefix("trick_learned:"))) or key.begins_with("walk:") or (key.begins_with("talk:") and db.get("npcs").has(key.trim_prefix("talk:"))) or (key.begins_with("open:") and db.get("worlds").has(key.trim_prefix("open:"))) or key.begins_with("produce:") or key == "buy_animal" or key.begins_with("buy_animal:") or key.begins_with("activity:") or key.begins_with("order:") or key.begins_with("harvest:") or key.begins_with("find:") or key.begins_with("find_item:") or key.begins_with("feed:")or key == "fish" or (key.begins_with("rod:") and db.get("fishing").rods.has(key.trim_prefix("rod:"))) or (key.begins_with("fish_size:") and db.get("fishing").fish.has(key.get_slice(":", 2))) or (key.begins_with("fish:") and db.get("fishing").fish.has(key.trim_prefix("fish:"))) or (key.begins_with("bought:") and db.get("items").has(key.trim_prefix("bought:"))) or (key.begins_with("project_use:") and not db.call("project", key.trim_prefix("project_use:")).is_empty()) or _praca_counter(key), id + ": contador desconhecido " + key)
 					if key.begins_with("harvest:"):
 						check(db.get("crops").has(key.trim_prefix("harvest:")) or db.get("farm").orchard_fruit.has(key.trim_prefix("harvest:")), id + ": cultura " + key)
 					if key.begins_with("produce:") and not key.trim_prefix("produce:") in PENDING_PRODUCE:
@@ -317,13 +317,15 @@ func _run() -> void:
 		check("lais_first_crops" in data.orders[id].requirements.get("quests", []), id + ": pedido reconhece a horta da primeira semana")
 	for friend_id: String in db.get("friends").friends:
 		var friend: Dictionary = db.get("friends").friends[friend_id]
-		var likes := str(friend.likes)
-		if likes.begins_with("dish:"):
-			# Favorito = prato do motor: a chave existe e o prato tem nome/ícone.
-			var info: Dictionary = (load("res://scripts/state/dish_rules.gd") as GDScript).call("parse_key", likes.trim_prefix("dish:"))
-			check(not info.is_empty() and not db.get("dishes").named.filter(func(e: Dictionary) -> bool: return str(e.type) == str(info.type)).is_empty(), friend_id + ": prato favorito existe")
-		else:
-			check(db.get("items").has(likes), friend_id + ": petisco existente")
+		check((friend.wishes as Array).size() == 6, friend_id + ": seis vontades")
+		for wish: Dictionary in friend.wishes:
+			var likes := str(wish.likes)
+			if likes.begins_with("dish:"):
+				# Favorito = prato do motor: a chave existe e o prato tem nome/ícone.
+				var info: Dictionary = (load("res://scripts/state/dish_rules.gd") as GDScript).call("parse_key", likes.trim_prefix("dish:"))
+				check(not info.is_empty() and not db.get("dishes").named.filter(func(e: Dictionary) -> bool: return str(e.type) == str(info.type)).is_empty(), friend_id + ": prato favorito existe")
+			else:
+				check(db.get("items").has(likes), friend_id + ": petisco existente")
 		check(ResourceLoader.exists(friend.portrait), friend_id + ": retrato existe")
 		check(ResourceLoader.exists("res://assets/sprites/ui/icons/%s.png" % friend.icon), friend_id + ": ícone existe")
 		for quest: String in friend.get("requirements", {}).get("quests", []):

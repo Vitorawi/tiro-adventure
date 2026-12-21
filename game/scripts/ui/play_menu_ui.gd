@@ -33,12 +33,12 @@ static func _label(text: String, px: int, color: Color = Palette.WOOD_INK) -> La
 
 
 ## Botão invisível do tamanho do cartão: o cartão inteiro é tocável e o nó mantém o nome que os testes e o tutorial usam.
-static func _tap_card(node_name: String, card: Control, on_pressed: Callable, locked: bool) -> Button:
+static func _tap_card(node_name: String, card: Control, on_pressed: Callable, locked: bool, reason: String = "") -> Button:
 	var button := Button.new()
 	button.name = node_name
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
-	button.disabled = locked
+	button.set_meta("reason", reason)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -47,7 +47,12 @@ static func _tap_card(node_name: String, card: Control, on_pressed: Callable, lo
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.custom_minimum_size = card.get_combined_minimum_size()
 	card.minimum_size_changed.connect(func() -> void: button.custom_minimum_size = card.get_combined_minimum_size())
-	if not locked:
+	if locked:
+		# Trancado também recebe o toque: explica o que falta (o cartão fica apagado, com cadeado).
+		button.pressed.connect(func() -> void:
+			Haptics.error()
+			Events.toast_requested.emit(reason if reason != "" else "Continue a História"))
+	else:
 		button.pressed.connect(on_pressed)
 		button.button_down.connect(func() -> void: Motion.press(button))
 	return button
@@ -83,7 +88,9 @@ static func _yard_card(mode: Array) -> Control:
 	icon.name = "MenuIcon"
 	inside.add_child(icon)
 	inside.add_child(_label(str(mode[1]), 17))
-	var hint := _label("Continue a História" if locked else str(mode[3]), 13, Palette.WOOD_INK.lerp(Color.WHITE, 0.3))
+	var reason := GameState.yard_lock_text(id) if locked else ""
+	var hint := _label(reason if locked else str(mode[3]), 13, Palette.WOOD_INK.lerp(Color.WHITE, 0.3))
+	hint.name = "Hint"
 	inside.add_child(hint)
 	var line := UiKit.hbox(4)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -104,7 +111,7 @@ static func _yard_card(mode: Array) -> Control:
 			var prize := StepCardUi.wood("×%d" % left, 14, Palette.GO_INK)
 			prize.name = "Prize_" + id
 			line.add_child(prize)
-	return _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked)
+	return _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked, reason)
 
 
 # --- Caderno de truques ---------------------------------------------------------------------------------------------

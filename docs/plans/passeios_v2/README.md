@@ -85,6 +85,8 @@ Nível 4" e mostre o medalhão. (Opcional, só se simples: duas marquinhas na ba
 
 ## Tela 4 — Cartão "Voltou do passeio!" (Passear junto) — `FrameCard` v2
 
+> SUBSTITUÍDO em 18/12/2026: o cartão ficou limpo (patinhas grandes, UMA frase, uma fileira de ganhos, dica opcional e botões). O desenho abaixo é histórico; veja o parágrafo "Cartão Voltou do passeio limpo e direto" em `docs/ROADMAP.md`.
+
 Uma janela só, com ordem fixa e o mesmo estilo de pílula em tudo (`FrameCard.pill`):
 1. Placa "Voltou do passeio!", X.
 2. **Cabeçalho**: postal pequeno (escala inteira) + nome do caminho + selo pequeno "Primeira vez" quando for.

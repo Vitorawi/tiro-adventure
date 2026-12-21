@@ -257,7 +257,7 @@ func _blocked_actions() -> void:
 	var tray_detail: Control = load("res://scripts/ui/friend_ui.gd").call("_treat_detail", "pipoca")
 	root.add_child(tray_detail)
 	await process_frame
-	check(_disabled_text(tray_detail) == "" and tray_detail.find_child("Locked_GiveTreat", true, false) != null, "bandeja de amigo: motivo consultável sem ação proibida")
+	check(_disabled_text(tray_detail) == "" and tray_detail.find_child("CookFriend_pipoca", true, false) != null, "bandeja de amigo: sem o prato, o Cozinhar (sem ação proibida)")
 	tray_detail.queue_free()
 	# Controle negativo em cada tipo de superfície; detectar descendentes, sem depender de cor/fonte.
 	for surface_name: String in ["Sheet", "ActionTray", "ModalCard", "RewardSheet"]:

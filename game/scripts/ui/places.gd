@@ -73,7 +73,7 @@ static func _panel(kind: String, arg: String, world_id: String = "village") -> C
 		"week_yard":
 			return YardPlay.menu()
 		"friends":
-			return FriendUi.panel()
+			return FriendsUi.panel()
 		"community":
 			return ProjectUi.community(arg if arg != "" else "park")
 		"project":
@@ -739,7 +739,7 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return {"screen": "pet", "hint": "Tiro → Truques"}
 			if key.begins_with("friend_gift:"):
 				return {"world": "park", "place": "friend:" + key.trim_prefix("friend_gift:")}
-			if key in ["friend_gift", "friend_level"]:
+			if key in ["friend_gift", "friend_level"] or key.begins_with("friend_hearts:"):
 				return _panel_target("friends")
 			# Contadores da fase da Praça (encontro, calma, caminho, pratos com nome, pedidos de itens).
 			if key.begins_with("friend_met:") or key.begins_with("play_duo:"):

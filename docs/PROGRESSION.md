@@ -551,6 +551,7 @@ O presente é sorteado uma vez com Loot e salvo em `visit_gift`; só sai após c
 Armazenamento cheio preserva visita, horário e prêmio. Sem reset ou aumento de SAVE_VERSION.
 
 Nina: `nina_pipoca` (ordem 80), `nina_friends` (100, quatro corações somados).
+**A turma da Praça (18/12/2026):** 6 vontades por amigo em `friends.json → wishes` (3ª e 6ª pedem 2 estrelas), ajuda do segundo coração no passeio (`plan.aids`), Paçoca e Nuvem apresentados por `introduces`/`introduced_by`, tela Amigos (`FriendsUi`) e linha `turma_*` da Nina com o `friends_scarf`; ver `docs/ROADMAP.md`.
 Feature `friends`, desejo `friend`, diária `friend` e semanal `pack_week` usam os mesmos contadores
 e navegação. `FriendUi` monta cartão e Coleção → Amigos no Sheet com rolagem existente.
 `friends_test` testa calendário/fuso, requisitos, recompensas, persistência, ciclo real do SaveManager,

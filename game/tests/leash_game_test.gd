@@ -1012,7 +1012,7 @@ func _levels() -> void:
 	var up := _round_at("park_loop", 1)
 	check(int(up.paws) == 3 and int(up.level_new) == 2 and int(state.call("leash_level", "park_loop")) == 2, "3 patinhas inteiro sobe para o 2")
 	var gift: Dictionary = up.level_gift
-	check(int(gift.coins) == 16, "presente: 8 x nível novo (%s)" % [gift])
+	check(int(gift.coins) == 10, "presente: 5 x nível novo (%s)" % [gift])
 	check((state.get("economy") as RefCounted).get("granted").has("leash_level:park_loop:2"), "presente registrado")
 	# Cai o presente só uma vez.
 	var coins_now := int(state.get("coins"))
@@ -1034,7 +1034,7 @@ func _levels() -> void:
 	var top := _round_at("park_loop", 10)
 	check(int(top.level_new) == 0 and int(state.call("leash_level", "park_loop")) == 10 and bool(state.call("leash_master", "park_loop")), "teto no nível 10 (Mestre)")
 	var nine := _round_at("park_loop", 9)
-	check(int(nine.level_new) == 10 and (nine.level_gift as Dictionary).has("items") and int(nine.level_gift.coins) == 80, "o 10 vale 80 moedas e um achado")
+	check(int(nine.level_new) == 10 and (nine.level_gift as Dictionary).has("items") and int(nine.level_gift.coins) == 50, "o 10 vale 50 moedas e um achado")
 	# Cancelar não mexe no nível.
 	_fresh()
 	state.get("progress").stats["leash_walk:park_loop"] = 1
@@ -1060,6 +1060,27 @@ func _levels() -> void:
 	expect += roundi(float(expect) * float(db.get("leash").game.score_bonus.coins_ratio) * 1.0)
 	check(int(high.coins) > low_coins and absi(int(high.coins) - expect) <= 2, "moedas do passeio +8%% por nível (%d, esperado ~%d)" % [int(high.coins), expect])
 	check(int(high.courage) == low_courage, "a coragem não muda com o nível (%d x %d)" % [int(high.courage), low_courage])
+	# Moedas cheias no 1º passeio do período e na 1ª vez em cada caminho; repetir rende 40%. Muda o período, volta a cheia.
+	check(bool(high.coins_full), "o 1º passeio do período paga cheio")
+	_rest()
+	(state.get("park") as RefCounted).get("leash_level")["park_loop"] = 6
+	var repeat: Dictionary = _walk_now("park_loop")
+	check(not bool(repeat.coins_full) and int(repeat.coins) == roundi(float(high.coins) * float(db.get("leash").repeat_coins)), "repetir no mesmo período paga 40%% (%d de %d)" % [int(repeat.coins), int(high.coins)])
+	_rest()
+	var fresh_route: Dictionary = _walk_now("flower_street")
+	check(bool(fresh_route.coins_full) and int(fresh_route.coins) > int(db.get("walks").walks.flower_street.rewards.coins), "a 1ª vez num caminho paga cheio, mesmo no mesmo período")
+	state.set("test_time", float(state.get("test_time")) + 8.0 * 3600.0)
+	_rest()
+	(state.get("park") as RefCounted).get("leash_level")["park_loop"] = 6
+	var later: Dictionary = _walk_now("park_loop")
+	check(bool(later.coins_full) and int(later.coins) == int(high.coins), "no período seguinte volta a pagar cheio")
+
+
+func _walk_now(route: String) -> Dictionary:
+	var plan: Dictionary = state.call("start_leash_walk", route)
+	check(not plan.has("error"), "começa %s: %s" % [route, plan.get("error", "")])
+	state.set("test_time", float(state.get("test_time")) + 50.0)
+	return state.call("leash_walk_finish", str(plan.id), rules.call("report_for", plan, db.get("leash"), "perfect", 50.0))
 
 
 func _plan_for_level(route: String, seed: int, level: int) -> Dictionary:
@@ -1163,9 +1184,9 @@ func _levels_ui() -> void:
 	await _wait_node("CloseResult")
 	var up := main.find_child("LevelUpBanner", true, false)
 	check(up != null and int(up.get_meta("level")) == 3, "o cartão ao subir tem a faixa dourada do nível 3")
-	check(up != null and (up.find_child("LevelUpTitle", true, false) as Label).text == "Nível 3!", "faixa diz Nível 3!")
-	var gift_row := main.find_child("LevelGift", true, false)
-	check(up != null and gift_row != null and gift_row.get_child_count() >= 1, "faixa com o presente")
+	check(up != null and (up.find_child("ResultMessage", true, false) as Label).text == "Subiu para o nível 3!", "a frase diz Subiu para o nível 3!")
+	var gains_row := main.find_child("ResultGains", true, false)
+	check(gains_row != null and main.find_child("GainCoins", true, false) != null, "o presente do nível soma nas moedas dos ganhos")
 	check(main.find_child("ResultLevelLine", true, false) == null, "ao subir não há linha de falta de pontos")
 	var close := main.find_child("CloseResult", true, false) as Control
 	check(close != null and close.get_global_rect().end.y <= 780.0, "o botão do cartão cabe em 360x780 (%s)" % [close.get_global_rect() if close != null else "?"])
@@ -1183,8 +1204,8 @@ func _levels_ui() -> void:
 	_clear_results()
 	walk.call("complete")
 	await _wait_node("CloseResult")
-	var line := main.find_child("ResultLevelLine", true, false) as Label
-	check(line != null and (line.text.contains("3 patinhas")) and main.find_child("LevelUpBanner", true, false) == null, "sem subir: a linha curta do próximo nível (%s)" % [line.text if line != null else "sem linha"])
+	var line := main.find_child("ResultMessage", true, false) as Label
+	check(line != null and (line.text.contains("3 patinhas") or line.text.contains("Faltou pouco") or line.text.contains("Caminho novo")) and main.find_child("LevelUpBanner", true, false) == null, "sem subir: a frase do próximo nível (%s)" % [line.text if line != null else "sem frase"])
 	close = main.find_child("CloseResult", true, false) as Control
 	if close != null:
 		(close as Button).pressed.emit()

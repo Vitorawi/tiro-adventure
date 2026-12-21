@@ -92,7 +92,7 @@ static var last_tab := "sell"
 
 ## Rolagem com a barra fina da madeira numa coluna fixa à direita (`GUTTER`): a largura não muda com o conteúdo. `model.scroll`
 ## guarda a posição entre as reconstruções. Compartilhada pela venda e pelas encomendas.
-static func scrolled(holder: Control, inner_w: float, height: float, needs_bar: bool, model: Dictionary, scroll_name: String, bar_name: String, gutter_w: float = GUTTER) -> Control:
+static func scrolled(holder: Control, inner_w: float, height: float, needs_bar: bool, model: Dictionary, scroll_name: String, bar_name: String, gutter_w: float = GUTTER, dynamic_gutter: bool = false) -> Control:
 	var row := UiKit.hbox(0)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var scroll := ScrollContainer.new()
@@ -126,7 +126,11 @@ static func scrolled(holder: Control, inner_w: float, height: float, needs_bar: 
 		bar.max_value = inner.max_value
 		bar.page = inner.page
 		bar.set_value_no_signal(inner.value)
-		bar.modulate.a = 1.0 if inner.max_value - inner.page > 1.0 else 0.0
+		var rolls := inner.max_value - inner.page > 1.0
+		bar.modulate.a = 1.0 if rolls else 0.0
+		if dynamic_gutter:  # sem rolagem, a coluna da barra some e o conteúdo fica centrado
+			gutter.custom_minimum_size.x = bar_w if rolls else 0.0
+			gutter.visible = rolls
 	inner.changed.connect(sync)
 	inner.value_changed.connect(func(value: float) -> void:
 		bar.set_value_no_signal(value)

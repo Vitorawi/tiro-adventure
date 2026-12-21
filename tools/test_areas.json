@@ -27,6 +27,7 @@
     "praca_story_test",
     "praca_fase2_test",
     "praca_friends_test",
+    "friends_club_test",
     "praca_nina_test",
     "praca_ch12_test",
     "praca_ch13_test",
@@ -38,6 +39,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
+    "yard_unlock_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_physics_test",
@@ -479,7 +481,8 @@
         "ato3_help_test",
         "week_story_test",
         "week_routine_test",
-        "week_tutorial_test"
+        "week_tutorial_test",
+        "yard_unlock_test"
       ]
     },
     "walks": {
@@ -519,10 +522,12 @@
         "game/data/friends.json",
         "game/scripts/state/friend*",
         "game/scripts/ui/friend*",
-        "game/tests/friends_test.gd"
+        "game/tests/friends_test.gd",
+        "game/tests/friends_club_test.gd"
       ],
       "tests": [
         "friends_test",
+        "friends_club_test",
         "praca_milk_test",
         "praca_explorer_test"
       ]
@@ -602,7 +607,8 @@
         "flavors_test",
         "farm_market_label_test",
         "farm_walk_test",
-        "partial_collect_test"
+        "partial_collect_test",
+        "yard_unlock_test"
       ]
     },
     "park": {

@@ -1297,7 +1297,7 @@
         "crystal": 2
       },
       "requirements": {
-        "growth": "teething",
+        "growth": "explorer",
         "owned": [
           "farm"
         ]
@@ -1404,7 +1404,7 @@
       "name": "Curral",
       "world": "farm",
       "description": "Chega vazio: compre as vacas uma por uma. Trigo vira leite.",
-      "cost": 320,
+      "cost": 260,
       "materials": {
         "plank": 6
       },

@@ -83,7 +83,7 @@ func _run() -> void:
 
 func _data() -> void:
 	check(db.album_problems().is_empty(), "album.json válido: " + str(db.album_problems()))
-	check(db.album.photos.size() == 51, "51 fotos no catálogo (só marcos)")
+	check(db.album.photos.size() == 52, "52 fotos no catálogo (só marcos)")
 	for entry: Dictionary in db.album.photos:
 		var art := str(entry.photo.get("illustration", ""))
 		if entry.id == "h_week_group":
@@ -93,7 +93,7 @@ func _data() -> void:
 	var per := {}
 	for entry: Dictionary in db.album.photos:
 		per[entry.section] = int(per.get(entry.section, 0)) + 1
-	check(per == {"story": 14, "firsts": 4, "tricks": 14, "sleep": 8, "friends": 6, "dates": 5}, "seções 14/4/14/8/6/5: " + str(per))
+	check(per == {"story": 14, "firsts": 4, "tricks": 14, "sleep": 8, "friends": 7, "dates": 5}, "seções 14/4/14/8/7/5: " + str(per))
 	for entry: Dictionary in db.album.photos:
 		check(entry.when.size() <= 3, "no máximo 3 condições: " + str(entry.id))
 	# Dado quebrado é rejeitado.
@@ -399,7 +399,7 @@ func _interface() -> void:
 	check(panel.find_child("AlbumCard_f_tooth", true, false).find_child("NewBadge", true, false) == null, "foto que falta não tem selo")
 	check(panel.find_child("CardBack", true, false) != null, "fechadas mostram o verso sem antecipar a arte")
 	var counter := "%d/%d" % [album_view.taken_count(), album_view.total_count()]
-	check(album_view.total_count() == 51, "contador usa as seis seções ativas (51)")
+	check(album_view.total_count() == 52, "contador usa as seis seções ativas (52)")
 	check(counter != "", "contador " + counter)
 	var secret: Control = photo_card.make("s_foam_ghost", 98.0, {"secret": true})
 	root.add_child(secret)

@@ -376,8 +376,7 @@ func _training_flow() -> void:
 	await _leave_button(walk)
 	walk.call("jump_press")
 	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou em Pular: volta a andar e o Tiro pula")
-	# Errar não castiga: o obstáculo volta ("Quase!") e o treino segue.
-	var events_before := (walk.get("_events") as Array).size()
+	# Errar não castiga nem repete sem fim: no máximo dois obstáculos por lição.
 	var guard := 0
 	while int((walk.get("_train") as Dictionary).hits) < 1 and guard < 400:
 		guard += 1
@@ -389,12 +388,10 @@ func _training_flow() -> void:
 	while (walk.get("_events") as Array).size() == missed_before and guard < 600:
 		guard += 1
 		step(walk)
-	check((walk.get("_events") as Array).size() == missed_before + 1 and int((walk.get("_train") as Dictionary).hits) == 1, "errou: o obstáculo volta e o treino não perde nada")
+	check(missed_before == 2, "a lição 1 tem dois obstáculos (%d)" % missed_before)
+	check(int((walk.get("_train") as Dictionary).stage) == 1, "errou o segundo: a lição segue, sem terceiro obstáculo (%s)" % str(walk.get("_train")))
 	check(not bool(walk.get("finished")) and str(walk.get("state")) in ["walk", "tutorial"], "errar não encerra nem trava")
 	check((walk.get("_results") as Dictionary).is_empty(), "o treino não pontua")
-	# Lições 1 a 3 + o misturado pelo robô.
-	_autoplay(walk, 1)
-	check(int((walk.get("_train") as Dictionary).stage) >= 1, "lição 1 completa (%s)" % str(walk.get("_train")))
 	# Lição 2: agachar congela esperando o botão Agachar (Pular sozinho não adianta) e só vale segurando até passar.
 	check(_wait_state(walk, "tutorial", "duck"), "o primeiro galho congela esperando o Agachar")
 	for n in 12:
@@ -411,6 +408,7 @@ func _training_flow() -> void:
 		guard += 1
 		step(walk)
 	check((walk.get("_events") as Array).size() == before_retry + 1 and int((walk.get("_train") as Dictionary).hits) == 0, "soltou o Agachar antes do galho passar: não vale e volta")
+	check(_wait_state(walk, "tutorial", "duck"), "errou com a mãozinha: ela volta no segundo")
 	_autoplay(walk, 2)
 	check(int((walk.get("_train") as Dictionary).stage) >= 2, "lição 2 completa")
 	# Lição 3: pulo duplo congela duas vezes (primeiro toque, depois o toque no ar).
@@ -426,6 +424,7 @@ func _training_flow() -> void:
 	check(int((walk.get("_train") as Dictionary).stage) >= 3, "lição 3 completa")
 	# Sem a etapa "tudo junto": o pulo duplo já fecha o treino (o primeiro passeio com a Nina vem logo depois).
 	check(str(walk.get("state")) == "training_done", "treino completo depois das três lições (%s)" % str(walk.get("state")))
+	check((walk.get("_events") as Array).size() == 6, "dois obstáculos por lição, seis no total, mesmo errando (%d)" % (walk.get("_events") as Array).size())
 	check((walk.get("_tut_button") as Control).visible, "cartão final com o botão verde")
 	check(not (walk.get("_finish") as Control).visible, "no cartão final o X some: só o botão verde")
 	for i in 120:

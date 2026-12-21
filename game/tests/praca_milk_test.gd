@@ -104,8 +104,8 @@ func _data() -> void:
 	var cart: Dictionary = db.get("progression").cart_catalog
 	for id in ["cart_milk_porridge", "cart_milk_treats", "cart_special_stew"]:
 		check(cart.has(id), "pedido " + id)
-	check(db.get("friends").friends.mel.likes == "dish:biscoito:aveia+leite", "Mel gosta do biscoitinho de leite")
-	check(db.get("friends").friends.bolota.likes == "dish:petisco:banana+leite", "Bolota gosta do picolé")
+	check(db.get("friends").friends.mel.wishes[0].likes == "dish:biscoito:aveia+leite", "Mel gosta do biscoitinho de leite")
+	check(db.get("friends").friends.bolota.wishes[0].likes == "dish:petisco:banana+leite", "Bolota gosta do picolé")
 
 
 ## 1. Motor: leite no máximo 1 por prato, só em papinha, mingau, petisco e biscoito.
@@ -206,10 +206,10 @@ func _friends() -> void:
 	_inv().call("add", "dish_biscoito_aveia+banana_1", 1)
 	check(str(state.call("give_friend_error", "mel")) == "Falta Biscoitinho de leite", "outro biscoito não serve: " + str(state.call("give_friend_error", "mel")))
 	_inv().call("add", "dish_biscoito_aveia+leite_1", 1)
+	check(str(state.call("friend_like_name", "mel")) == "Biscoitinho de leite", "nome da vontade da Mel (a 1ª)")
 	check(str(state.call("give_friend", "mel")) == "", "Mel aceita o biscoitinho de leite: " + str(state.call("give_friend_error", "mel")))
 	check(_stat("friend_gift:mel") == 1, "conta friend_gift:mel")
 	# Carinha da lista de petiscos: ícone e nome vêm do prato.
-	check(str(state.call("friend_like_name", "mel")) == "Biscoitinho de leite", "nome do favorito da Mel")
 	check(str(state.call("friend_like_name", "pipoca")) != "", "nome do favorito de item comum")
 	check(str(state.call("friend_like_item", "pipoca")) == "carrot_snack", "favorito comum continua sendo o item")
 
@@ -267,6 +267,10 @@ func _chapter() -> void:
 	state.call("collect", "cow_barn")
 	check(_stat("produce:milk") >= 1 and int(_inv().call("count", "milk")) >= 2, "leite recolhido")
 	check(_progress().claimed_quests.has("farm_milk"), "recebe o trigo e leite: " + str(state.call("quest_error", "farm_milk")))
+	check(_progress().call("current_main_quest") == "farm_run" and state.call("yard_open", "run"), "o leite abriu a Corrida: " + str(_progress().call("current_main_quest")))
+	_progress().stats["play_run"] = 1  # a partida real é coberta em yard_unlock_test e play_week_test
+	state.call("_changed")
+	check(_progress().claimed_quests.has("farm_run"), "a Corrida entregou sozinha")
 	_inv().call("add", "oat", 2)
 	_inv().call("add", "banana", 2)
 	check(_make_dish("mingau", ["oat", "banana", "milk"]) == "", "cozinha o mingau com leite")

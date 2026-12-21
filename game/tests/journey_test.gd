@@ -130,7 +130,7 @@ func _pairs() -> void:
 		var order := int(quests[str(quests[id].shared_with)].order)
 		check(order > int(last.get(line, -1)), id + ": ordem da canônica cresce na linha " + line)
 		last[line] = order
-	check(pairs.size() == 19, "dezenove pares shared_with (11 anteriores + 8 da Praça e mata: Nina, Guia, vara, mirante); hoje: %s" % str(pairs))
+	check(pairs.size() == 18, "dezoito pares shared_with (11 anteriores + 7 da Praça e mata: Nina, Guia, vara, mirante); hoje: %s" % str(pairs))
 	for required: String in ["explorer_6_eggs→main_9_eggs", "young_9_milk→main_9_flour", "main_5_pickaxe→guide_open_cave", "stone_path→guide_stone", "main_6_commerce→merchant_variety", "market_day→merchant_regular", "own_business→merchant_stall"]:
 		check(pairs.has(required), "par " + required)
 	report.append("Pares shared_with (%d): %s" % [pairs.size(), ", ".join(pairs)])

@@ -73,7 +73,7 @@ func _run() -> void:
 		var visitor: String = state.call("friends_present")[1]
 		main.call("_on_world_requested", "park", "look:friend:" + visitor)
 		await shot("09_visitante_" + visitor)
-		state.get("inventory").add(str(state.call("friend_def", visitor).likes), 1)
+		state.get("inventory").add(str(state.call("friend_like_item", visitor)), 1)
 		state.call("give_friend", visitor)
 		friend_ui.call("open", visitor)
 		await shot("10_cartao_" + visitor)

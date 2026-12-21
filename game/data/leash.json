@@ -4,6 +4,7 @@
   "min_seconds": 25,
   "free_xp_factor": 0.5,
   "energy": 8,
+  "repeat_coins": 0.4,
   "early": {
     "min": 0.2,
     "full_courage_from": 0.5,
@@ -68,6 +69,14 @@
     "bolota": {
       "effect": "longer_warn",
       "value": 0.6
+    },
+    "pacoca": {
+      "effect": "early_scents",
+      "value": 0.2
+    },
+    "nuvem": {
+      "effect": "longer_warn",
+      "value": 0.8
     }
   },
   "buddy_hearts": 1,
@@ -170,7 +179,7 @@
     "level_combo": "Melhor combo ×%d",
     "level_three": "3 patinhas! Termine e suba de nível",
     "level_banner": "Nível %d",
-    "level_info": "Cada caminho tem nível de 1 a 10. Passeio inteiro com 3 patinhas sobe de nível: fica mais rápido e mais difícil, e dá presente. Toque no medalhão para ver os níveis.",
+    "level_info": "Cada caminho tem nível de 1 a 10. Passeio inteiro com 3 patinhas sobe de nível: fica mais rápido e mais difícil, e dá presente. Toque no medalhão para ver os níveis. O primeiro passeio da manhã, da tarde e da noite rende mais moedas.",
     "level_bands": [
       1,
       4,
@@ -1035,7 +1044,7 @@
       }
     ],
     "level_rewards": {
-      "coins_per_level": 8,
+      "coins_per_level": 5,
       "find_levels": [
         5,
         10
@@ -1075,7 +1084,7 @@
     "speed": 0.7,
     "hit_window": 0.14,
     "gap": 3.0,
-    "retry_gap": 2.4,
+    "next_gap": 2.4,
     "stages": [
       {
         "id": "jump",
@@ -1084,7 +1093,7 @@
         "obstacles": [
           "puddle"
         ],
-        "count": 3,
+        "count": 2,
         "name": "Pular",
         "text": "Toque em Pular!",
         "retry": "Quase! Toque em Pular mais cedo",
@@ -1097,7 +1106,7 @@
         "obstacles": [
           "clothesline"
         ],
-        "count": 3,
+        "count": 2,
         "name": "Agachar",
         "text": "Segure Agachar até passar!",
         "retry": "Segure até passar!",
@@ -1110,7 +1119,7 @@
         "obstacles": [
           "bench"
         ],
-        "count": 3,
+        "count": 2,
         "name": "Pulo duplo",
         "text": "Toque em Pular e, no ar, de novo!",
         "retry": "Quase! Pular, e Pular de novo no ar",

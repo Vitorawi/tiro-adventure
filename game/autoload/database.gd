@@ -130,8 +130,8 @@ func album_problems() -> Array[String]:
 				problems.append(id + ": foto de comparação inexistente " + str(ref))
 		if str(entry.get("section", "")) in ["tricks", "sleep"] and str(entry.get("hint", "")) == "":
 			problems.append(id + ": dica ausente")
-	if album.get("photos", []).size() != 51:
-		problems.append("album: esperadas 51 fotos")
+	if album.get("photos", []).size() != 52:
+		problems.append("album: esperadas 52 fotos")
 	return problems
 
 
@@ -646,8 +646,10 @@ func uses_of(item_id: String) -> PackedStringArray:
 	if item_id == "herb_shampoo":
 		lines.append("Tiro → Banho → Com xampu")
 	for id: String in friends.get("friends", {}):
-		if friends.friends[id].get("likes", "") == item_id:
-			lines.append("Petisco favorito: " + str(friends.friends[id].name))
+		for wish: Dictionary in friends.friends[id].get("wishes", []):
+			if str(wish.get("likes", "")) == item_id:
+				lines.append("Petisco favorito: " + str(friends.friends[id].name))
+				break
 	return lines
 
 

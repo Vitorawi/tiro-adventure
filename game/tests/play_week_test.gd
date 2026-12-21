@@ -54,6 +54,9 @@ func day(date: int, hour: int) -> void:
 	var chapter := 3 if date < 5 else 10  # o quintal abre no capítulo 10 (a carroça, no 9)
 	state.call("dev_content_day", chapter)
 	var days: Dictionary = state.call("yard_rules").days
+	# Este teste escalona as brincadeiras pelo dia: Corrida e Pega no ar! voltam a abrir por dia (hoje abrem por objeto).
+	for gated: String in ["run", "air"]:
+		(state.call("yard_rules").opens as Dictionary).erase(gated)
 	for kind: String in STAGGER:
 		days[kind] = chapter if int(STAGGER[kind]) <= date else 99
 	# Com o capítulo 10 aberto todas as lições da semana chegariam juntas e cobririam a brincadeira.
@@ -188,7 +191,7 @@ func _run() -> void:
 	tap("YardExit")
 	yard.call("open")
 	await pause(0.4)
-	check(button("YardRun").disabled and button("YardAir").disabled, "menu mostra os dias de abertura")
+	check(str(button("YardRun").get_meta("reason", "")) != "" and str(button("YardAir").get_meta("reason", "")) != "", "menu mostra o motivo das trancadas")
 	await shot("01_quintal")
 	tap("YardBall")
 	await pause(0.24)
@@ -319,7 +322,7 @@ func _run() -> void:
 	while game.get("result").is_empty() and Time.get_ticks_msec() < run_deadline:
 		await process_frame
 	rules_run.seconds = run_seconds
-	check(game.get("result").get("done", false) and stat("play_run") == 1 and row("run").done, "a Corrida termina e conta no Para crescer")
+	check(game.get("result").get("done", false) and stat("play_run") == 1, "a Corrida termina e conta (no Para crescer ela é do Aventureiro)")
 	tap("YardExit")
 	await process_frame
 	var normal: Dictionary = state.call("start_yard_round", "ball")

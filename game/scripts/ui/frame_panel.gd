@@ -203,7 +203,7 @@ func _mount_content(g: CookV2.Geo) -> void:
 	holder.custom_minimum_size.x = g.iw - 12.0
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.add_child(body)
-	var area := SellUi.scrolled(holder, g.iw - 4.0, height, true, scroll_model, "FrameScroll", "FrameBar", 8.0)
+	var area := SellUi.scrolled(holder, g.iw - 4.0, height, true, scroll_model, "FrameScroll", "FrameBar", 8.0, body.has_meta("dynamic_gutter"))
 	area.name = "FrameArea"
 	area.position = Vector2(g.ix0, top)
 	area.custom_minimum_size = Vector2(g.iw, height)

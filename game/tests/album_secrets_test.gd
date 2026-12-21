@@ -179,7 +179,7 @@ func _case(id: String, yes: bool) -> void:
 			_friend("pipoca", 5 if yes else 0)
 			state.friend_state.visitor = "pipoca"
 			state.friend_state.visitor_window = state.friend_window()
-			state.inventory.add("carrot_snack", 5)
+			state.inventory.add(state.friend_like_item("pipoca"), 5)  # a vontade da vez (a 6ª pede 2 estrelas)
 			_photo(id, func() -> void: state.give_friend("pipoca"), yes)
 		"a_nina_class":
 			state.growth.phase = "young"
@@ -204,7 +204,7 @@ func _case(id: String, yes: bool) -> void:
 			_friend("pipoca", 0)
 			state.friend_state.visitor = "pipoca"
 			state.friend_state.visitor_window = state.friend_window()
-			state.inventory.add("carrot_snack", 5)
+			state.inventory.add(state.friend_like_item("pipoca"), 5)  # a vontade da vez (a 6ª pede 2 estrelas)
 			_photo(id, func() -> void: state.give_friend("pipoca"), yes)
 		"d_month":
 			state.progress.started_at = state.now() - (31 if yes else 20) * 86400

@@ -77,6 +77,28 @@ static func wood_button(icon_name: String, on_pressed: Callable) -> Button:
 	return result
 
 
+## Botão redondo de madeira com uma figura colorida dentro (ex.: a patinha dos Amigos).
+static func texture_button(picture: Texture2D, on_pressed: Callable) -> Button:
+	var result := wood_button("list", on_pressed)
+	var icon := result.get_child(1) as Control
+	if icon != null:
+		icon.queue_free()
+	var figure := TextureRect.new()
+	figure.name = "Figure"
+	figure.texture = picture
+	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	figure.texture_filter = UiKit.filter_for(picture)
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_child(figure)
+	figure.set_anchors_preset(Control.PRESET_CENTER)
+	figure.offset_left = -14.0
+	figure.offset_right = 14.0
+	figure.offset_top = -14.0
+	figure.offset_bottom = 14.0
+	return result
+
+
 func _start_pulse() -> void:
 	if is_inside_tree() and _pulse == null:
 		_pulse = Motion.pulse(self)

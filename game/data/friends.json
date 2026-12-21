@@ -7,6 +7,7 @@
       6
     ],
     "visit_hours": 8,
+    "order": ["pipoca", "fred", "mel", "bolota", "pacoca", "nuvem"],
     "visitors_per_window": 1,
     "duo": {
       "window_hours": 3,
@@ -24,7 +25,18 @@
       "sprite_dir": "res://assets/sprites/characters/dog_pipoca/",
       "portrait": "res://assets/sprites/characters/dog_pipoca/portrait.png",
       "icon": "friend_pipoca",
-      "likes": "carrot_snack",
+      "hint": "Na Praça, com a Nina",
+      "face_crop": [38, 0, 92, 92],
+      "introduces": "pacoca",
+      "heart_texts": ["Passeia junto", "Acha mais coisas quando passeia", "Visita a Casa com presente"],
+      "wishes": [
+        {"likes": "carrot_snack"},
+        {"likes": "dish:petisco:maca+banana"},
+        {"likes": "dish:biscoito:aveia+maca", "stars": 2},
+        {"likes": "dish:mingau:aveia+banana"},
+        {"likes": "dish:papinha:cenoura+abobora"},
+        {"likes": "dish:sopinha:cenoura+abobora+ovo", "stars": 2}
+      ],
       "requirements": {
         "courage_level": 1
       },
@@ -78,7 +90,18 @@
       "sprite_dir": "res://assets/sprites/characters/dog_mel/",
       "portrait": "res://assets/sprites/characters/dog_mel/portrait.png",
       "icon": "friend_mel",
-      "likes": "dish:biscoito:aveia+leite",
+      "hint": "No passeio da Rua das flores",
+      "face_crop": [44, 0, 90, 90],
+      "heart_texts": ["Passeia junto", "Petiscos do passeio valem mais pontos", "Visita a Casa com presente"],
+      "leash_aid": {"hearts": 2, "treat_mult": 1.25},
+      "wishes": [
+        {"likes": "dish:biscoito:aveia+leite"},
+        {"likes": "dish:mingau:aveia+maca"},
+        {"likes": "dish:petisco:maca+banana", "stars": 2},
+        {"likes": "dish:biscoito:abobora+aveia"},
+        {"likes": "dish:papinha:abobora+aveia"},
+        {"likes": "dish:mingau:aveia+banana+leite", "stars": 2}
+      ],
       "requirements": {
         "courage_level": 3
       },
@@ -129,7 +152,18 @@
       "sprite_dir": "res://assets/sprites/characters/dog_bolota/",
       "portrait": "res://assets/sprites/characters/dog_bolota/portrait.png",
       "icon": "friend_bolota",
-      "likes": "dish:petisco:banana+leite",
+      "hint": "No passeio do Pôr do sol",
+      "face_crop": [44, 0, 92, 92],
+      "heart_texts": ["Passeia junto", "Um erro por passeio não quebra o combo", "Visita a Casa com presente"],
+      "leash_aid": {"hearts": 2, "forgive": 1},
+      "wishes": [
+        {"likes": "dish:petisco:banana+leite"},
+        {"likes": "dish:papinha:batata+abobora"},
+        {"likes": "dish:mingau:aveia+maca", "stars": 2},
+        {"likes": "dish:petisco:ovo"},
+        {"likes": "dish:sopinha:cenoura+batata+abobora"},
+        {"likes": "dish:papinha:abobora+milho+ovo", "stars": 2}
+      ],
       "requirements": {
         "courage_level": 3,
         "quests": [
@@ -183,7 +217,19 @@
       "sprite_dir": "res://assets/sprites/characters/dog_fred/",
       "portrait": "res://assets/sprites/characters/dog_fred/portrait.png",
       "icon": "friend_fred",
-      "likes": "sweet_potato_chips",
+      "hint": "No passeio da trilha",
+      "face_crop": [40, 0, 92, 92],
+      "introduces": "nuvem",
+      "heart_texts": ["Passeia junto", "Acha coisas raras com mais facilidade", "Visita a Casa com presente"],
+      "rare_bonus": {"hearts": 2, "chance": 0.04},
+      "wishes": [
+        {"likes": "sweet_potato_chips"},
+        {"likes": "dish:papinha:batata+ovo"},
+        {"likes": "dish:sopinha:cenoura+batata+abobora", "stars": 2},
+        {"likes": "dish:papinha:batata+peixe"},
+        {"likes": "dish:biscoito:aveia+aveia"},
+        {"likes": "dish:sopinha:cenoura+batata_doce+peixe_grande", "stars": 2}
+      ],
       "requirements": {
         "courage_level": 2
       },
@@ -226,6 +272,132 @@
       },
       "greet": "Hum... cheiro de aventura.",
       "article": "o"
+    },
+    "pacoca": {
+      "name": "Paçoca",
+      "breed": "Salsichinha",
+      "sprite_dir": "res://assets/sprites/characters/dog_pacoca/",
+      "portrait": "res://assets/sprites/characters/dog_pacoca/portrait.png",
+      "icon": "friend_pacoca",
+      "hint": "A Pipoca conhece alguém...",
+      "face_crop": [30, 0, 86, 86],
+      "heart_texts": ["Passeia junto", "Traz um ingrediente do passeio", "Visita a Casa com presente"],
+      "leash_aid": {"hearts": 2, "ingredient": ["carrot", "potato", "corn"]},
+      "introduced_notice": "A Pipoca trouxe uma amiga!",
+      "wishes": [
+        {"likes": "dish:papinha:cenoura+batata"},
+        {"likes": "dish:mingau:milho+banana"},
+        {"likes": "dish:mingau:batata_doce+aveia+banana", "stars": 2},
+        {"likes": "dish:papinha:abobora+milho"},
+        {"likes": "dish:biscoito:milho+leite"},
+        {"likes": "dish:mingau:arroz+maca+leite", "stars": 2}
+      ],
+      "requirements": {
+        "introduced_by": "pipoca"
+      },
+      "heart_rewards": [
+        {
+          "coins": 12
+        },
+        {
+          "coins": 25,
+          "items": {
+            "strawberry": 3
+          }
+        },
+        {
+          "coins": 40,
+          "items": {
+            "ribbon": 2
+          }
+        }
+      ],
+      "visit_gift": {
+        "coins": [
+          10,
+          18
+        ],
+        "loot": [
+          {
+            "weight": 1,
+            "items": {
+              "wildflower": 2
+            }
+          },
+          {
+            "weight": 1,
+            "items": {
+              "corn": 3
+            }
+          }
+        ]
+      },
+      "greet": "Oi! Eu sou pequena, mas corro muito!",
+      "article": "a",
+      "courage": 3
+    },
+    "nuvem": {
+      "name": "Nuvem",
+      "breed": "Samoieda",
+      "sprite_dir": "res://assets/sprites/characters/dog_nuvem/",
+      "portrait": "res://assets/sprites/characters/dog_nuvem/portrait.png",
+      "icon": "friend_nuvem",
+      "hint": "O Fred conhece alguém...",
+      "face_crop": [34, 0, 92, 92],
+      "heart_texts": ["Passeia junto", "Um susto não segurado não quebra o combo", "Visita a Casa com presente"],
+      "leash_aid": {"hearts": 2, "forgive_scare": 1},
+      "introduced_notice": "O Fred trouxe um amigo!",
+      "wishes": [
+        {"likes": "dish:papinha:cenoura+peixe"},
+        {"likes": "dish:papinha:cenoura+ovo+peixe"},
+        {"likes": "dish:sopinha:cenoura+batata+peixe", "stars": 2},
+        {"likes": "dish:papinha:abobrinha+arroz+peixe"},
+        {"likes": "dish:papinha:abobora+peixe_grande"},
+        {"likes": "dish:biscoito:aveia+peixe_grande", "stars": 2}
+      ],
+      "requirements": {
+        "introduced_by": "fred"
+      },
+      "heart_rewards": [
+        {
+          "coins": 15
+        },
+        {
+          "coins": 30,
+          "items": {
+            "smooth_pebble": 3
+          }
+        },
+        {
+          "coins": 50,
+          "items": {
+            "yarn": 3
+          }
+        }
+      ],
+      "visit_gift": {
+        "coins": [
+          12,
+          20
+        ],
+        "loot": [
+          {
+            "weight": 1,
+            "items": {
+              "smooth_pebble": 2
+            }
+          },
+          {
+            "weight": 1,
+            "items": {
+              "wild_mint": 2
+            }
+          }
+        ]
+      },
+      "greet": "Oi... que calma boa por aqui.",
+      "article": "o",
+      "courage": 3
     }
   }
 }

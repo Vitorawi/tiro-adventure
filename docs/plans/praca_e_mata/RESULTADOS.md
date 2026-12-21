@@ -130,3 +130,17 @@ criado.
 2. **Moedas do curral** já ficaram sem espera na semente 1 e com 2–3 dias nas outras; baixar mais
    `cow_barn.cost` (320 → 250) ou subir os pedidos de madeira resolve.
 3. Preços e prêmios alterados nesta etapa estão na tabela da seção 3; reverter é trocar o número.
+
+## 8. Revisão da economia (18/12/2026)
+
+Mesmo robô (`-Until praca`, sementes 1–3 por perfil), antes `build/economy/dentinhos_base`, depois `build/economy/dentinhos_final`.
+
+| perfil | moedas só de passeio | moedas no fim da fase | espera pelo curral | Aventureiro (dia) |
+|---|---|---|---|---|
+| muito | 2.552–3.670 → 1.464–1.701 | 2.701–3.646 → 1.673–2.063 | 0 → 0 | 5–6 → 5–6 |
+| regular | 392–409 → 393–409 | 218–463 → 62–358 | 0–3 d → 0–1 d | 7–9 → 7–8 |
+| perde_dia | 427–487 → 417–487 | 81–356 → 76–187 | 0–1 d → 0 | 8–9 → 8–9 |
+
+Mudanças: repetir o Passear junto no mesmo período rende 40% das moedas (`leash.json → repeat_coins`; a 1ª vez em cada caminho
+paga cheio), presente de nível 5 × nível (era 8), curral 260 (era 320), estufa só no Aventureiro (pede cristal da Caverna).
+O robô não compra segunda vaca, galinheiro maior, pet shop, costura nem filas extras: a sobra do perfil `muito` inclui esse dinheiro.

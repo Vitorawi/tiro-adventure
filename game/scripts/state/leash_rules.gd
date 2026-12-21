@@ -744,7 +744,7 @@ static func _check_inputs(plan: Dictionary, report: Dictionary, rules: Dictionar
 
 ## Estado de pontuação de uma "linha do tempo" (a real ou a perfeita): combo, modo empolgado e acertos no ×máximo.
 static func _new_run() -> Dictionary:
-	return {"score": 0, "streak": 0, "max_streak": 0, "until": -1.0, "at_max": 0}
+	return {"score": 0, "streak": 0, "max_streak": 0, "until": -1.0, "at_max": 0, "forgiven": 0, "forgiven_scare": 0}
 
 
 static func _mult(run: Dictionary, game: Dictionary) -> int:
@@ -765,7 +765,11 @@ static func _hit(run: Dictionary, game: Dictionary, base: int, now: float) -> vo
 	run.max_streak = maxi(int(run.max_streak), int(run.streak))
 
 
-static func _miss(run: Dictionary) -> void:
+static func _miss(run: Dictionary, forgive: int = 0) -> void:
+	# Ajuda do Bolota (♥♥): os primeiros `forgive` erros do passeio não quebram o combo (o ponto do erro continua perdido).
+	if int(run.forgiven) < forgive:
+		run.forgiven = int(run.forgiven) + 1
+		return
 	run.streak = 0
 	run.at_max = 0
 
@@ -778,6 +782,11 @@ static func tally(plan: Dictionary, report: Dictionary, rules: Dictionary, limit
 	var points: Dictionary = game.get("points", {})
 	var powers_cfg: Dictionary = game.get("powers", {})
 	var hard_mult := float(points.get("hard_mult", 1.0))
+	# Ajudas dos amigos de ♥♥ gravadas no plano ao começar (a MESMA conta vale na tela, aqui e no `validate`).
+	var aids: Dictionary = plan.get("aids", {}) if plan.get("aids", {}) is Dictionary else {}
+	var treat_mult := float(aids.get("treat_mult", 1.0))
+	var forgive := int(aids.get("forgive", 0))
+	var forgive_scare := int(aids.get("forgive_scare", 0))  # Nuvem (♥♥): um susto não segurado por passeio não quebra o combo
 	var results: Dictionary = report.get("results", {}) if report.get("results", {}) is Dictionary else {}
 	var dug := _ints(report.get("dug", []))
 	var held := _ints(report.get("held", []))
@@ -806,13 +815,14 @@ static func tally(plan: Dictionary, report: Dictionary, rules: Dictionary, limit
 		match kind:
 			"obstacle", "treat":
 				var pair: Array = points.get(kind, [10, 6])
-				base_perfect = roundi(float(pair[0]) * factor)
+				var scale := factor * (treat_mult if kind == "treat" else 1.0)
+				base_perfect = roundi(float(pair[0]) * scale)
 				var result := str(results.get(str(index), results.get(index, "miss")))
 				if result == "shield":
 					outcome = "skip"
 				else:
 					outcome = "hit" if result in ["perfect", "good"] else "miss"
-					base_got = base_perfect if result == "perfect" else (roundi(float(pair[1]) * factor) if result == "good" else 0)
+					base_got = base_perfect if result == "perfect" else (roundi(float(pair[1]) * scale) if result == "good" else 0)
 			"bone":
 				base_perfect = int(points.get("bone", 40))
 				var result := str(results.get(str(index), results.get(index, "")))
@@ -837,7 +847,10 @@ static func tally(plan: Dictionary, report: Dictionary, rules: Dictionary, limit
 			"hit":
 				_hit(run, game, base_got, now)
 			"miss":
-				_miss(run)
+				if kind == "scare" and int(run.forgiven_scare) < forgive_scare:
+					run.forgiven_scare = int(run.forgiven_scare) + 1
+				else:
+					_miss(run, forgive)
 	return {"score": int(run.score), "max_score": int(best.score), "max_combo": int(run.max_streak), "excited_until": float(run.until), "streak": int(run.streak), "mult": _mult(run, game)}
 
 

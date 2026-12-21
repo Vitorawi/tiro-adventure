@@ -4,7 +4,7 @@ extends "res://tests/praca_ch14_test.gd"
 ## um biscoito para a Mel -> o capítulo 16 começa.
 ##   godot --headless --path game -s res://tests/praca_ch15_test.gd
 
-const ORDER15 := ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"]
+const ORDER15 := ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "week_hide", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"]
 const BISCUIT := "dish_biscoito_aveia+leite_1"
 
 
@@ -251,7 +251,12 @@ func _story() -> void:
 	await create_timer(0.8).timeout
 	_quiet()
 	check(_stat("week_delivered:stick_chew") >= 1 or _progress().claimed_quests.has("build_chew"), "o Tiro ganhou o graveto")
-	check(_progress().claimed_quests.has("build_chew") and _main() == "cart_crate", "o graveto entregou sozinho; próximo: o caixote (%s)" % _main())
+	check(_progress().claimed_quests.has("build_chew") and _main() == "week_hide", "o graveto entregou sozinho; próximo: o Pega no ar! (%s)" % _main())
+	check(state.call("yard_open", "air") and not state.call("yard_open", "run"), "o graveto dado abre o Pega no ar!, não a Corrida")
+	state.call("yard_arcade_rules", "air").min_seconds = 0.0  # partida curta só no teste
+	var air_round: Dictionary = state.call("start_yard_round", "air")
+	check(air_round.has("id") and state.call("yard_arcade_finish", int(air_round.get("id", -1)), 8).get("done", false), "uma partida do Pega no ar!")
+	check(_progress().claimed_quests.has("week_hide") and _main() == "cart_crate", "jogou; entregou sozinho; próximo: o caixote (%s)" % _main())
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(4)

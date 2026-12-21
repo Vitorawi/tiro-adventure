@@ -14,8 +14,8 @@ const NEW_STEPS := {
 	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"],
 	13: ["park_goal", "park_pipoca", "park_duo", "park_treat", "park_talk", "park_flowers"],
 	14: ["trail_fred", "trail_fred_treat", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"],
-	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"],
-	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"],
+	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "week_hide", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"],
+	16: ["farm_cow_barn", "farm_first_cow", "farm_milk", "farm_run", "farm_milk_porridge", "farm_big_fish", "lais_fish_stew", "park_bolota"],
 	17: ["lookout_roll", "lookout_walk", "park_check", "growth_6_explorer"],
 }
 

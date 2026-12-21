@@ -191,15 +191,6 @@
           "hook": "play_catch"
         },
         {
-          "id": "run",
-          "explain": "Jogue a Corrida no quintal: deslize para trocar de faixa e desviar.",
-          "type": "stat",
-          "counter": "play_run",
-          "qty": 1,
-          "label": "Corrida no quintal",
-          "hook": "play_run"
-        },
-        {
           "id": "tricks",
           "explain": "Ensine {need} truques na Aula do Tiro.",
           "type": "stat",
@@ -290,6 +281,15 @@
           "qty": 5,
           "label": "Fala e Rola",
           "total": true
+        },
+        {
+          "id": "run",
+          "explain": "Jogue a Corrida no quintal: deslize para trocar de faixa e desviar. Ela abre com o primeiro leite.",
+          "type": "stat",
+          "counter": "play_run",
+          "qty": 1,
+          "label": "Corrida no quintal",
+          "hook": "play_run"
         },
         {
           "id": "care_smart",
@@ -488,10 +488,20 @@
       "ball": 10,
       "catch": 10,
       "fetch": 10,
-      "run": 10,
       "squeak": 10,
-      "lake": 10,
-      "air": 10
+      "lake": 10
+    },
+    "opens": {
+      "_nota": "Brincadeiras ligadas a um objeto: air abre quando o graveto de mastigar é entregue ao Tiro (qualquer fase), run com o primeiro leite recolhido.",
+      "air": {
+        "delivered": "stick_chew",
+        "reason": "Dê o graveto ao Tiro"
+      },
+      "run": {
+        "stat": "produce:milk",
+        "min": 1,
+        "reason": "Pegue o primeiro leite"
+      }
     },
     "limit": 3,
     "throws": 5,
@@ -685,6 +695,7 @@
       "items": {
         "ball": 1,
         "bone": 1,
+        "stick": 2,
         "frisbee": 2
       },
       "bad": [

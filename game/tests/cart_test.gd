@@ -52,6 +52,9 @@ func day(number: int, hour: int = 9) -> void:
 	state.call("dev_week_goto", number)
 	state.call("dev_content_day", int(CHAPTER.get(number, 10)))
 	var days: Dictionary = state.call("yard_rules").days
+	# Este teste escalona as brincadeiras pelo dia: Corrida e Pega no ar! voltam a abrir por dia (hoje abrem por objeto).
+	for gated: String in ["run", "air"]:
+		(state.call("yard_rules").opens as Dictionary).erase(gated)
 	for kind: String in STAGGER:
 		days[kind] = state.call("content_day") if int(STAGGER[kind]) <= number else 99
 	state.call("dev_week_hour", hour)

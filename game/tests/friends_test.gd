@@ -64,6 +64,7 @@ func _run() -> void:
 	for n in range(2, 7):
 		state.set("test_time", state.get("test_time") + 10800)
 		state.call("_changed")
+		state.get("inventory").add(str(state.call("friend_like_item", "pipoca")), 1)  # a vontade da vez muda a cada presente
 		check(state.call("give_friend", "pipoca") == "", "petisco em janela nova %d" % n)
 		check(state.call("friend_hearts", "pipoca") == (1 if n < 3 else (2 if n < 6 else 3)), "limiares 1/3/6")
 	p = state.get("progress")
@@ -222,12 +223,15 @@ func _ui() -> void:
 			visitors += 1
 	check(visitors == 1, "um NpcWorld visitante na Praça")
 	var friend_ui: Script = load("res://scripts/ui/friend_ui.gd")
+	state.get("inventory").add(str(state.call("friend_like_item", "pipoca")), 1)  # a vontade da vez (muda a cada presente)
+	state.set("test_time", state.get("test_time") + 10800)
+	state.call("_changed")
 	friend_ui.call("open", "pipoca")
 	await process_frame
 	var tray: Control = room.find_child("ActionTray", true, false)
 	check(tray != null, "amigo no mapa abre bandeja de petisco")
 	if tray != null:
-		check(tray.call("entry_ids") == ["carrot_snack"], "petisco preferido disponível direto")
+		check(tray.call("entry_ids").is_empty() and tray.call("find_in_panel", "FriendLikes_pipoca") != null, "a bandeja mostra o que ele quer (sem repetir a comida)")
 		check(tray.call("find_in_panel", "GiveTreat") != null, "Dar petisco na própria bandeja")
 	room.call("close_tray")
 	room.queue_free()

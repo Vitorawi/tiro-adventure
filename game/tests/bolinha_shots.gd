@@ -121,6 +121,7 @@ func _run() -> void:
 	state.call("dev_content_day", 10)
 	for kind: String in ["ball", "name", "fetch", "rope", "squeak", "lake", "hide"]:
 		state.call("yard_rules").days[kind] = 10
+		(state.call("yard_rules").opens as Dictionary).erase(kind)
 	for lesson: Dictionary in root.get_node("Database").week_tutorials:
 		state.week.tutorial[str(lesson.id)] = {"done": true}
 	state.call("_mark_all_seen")

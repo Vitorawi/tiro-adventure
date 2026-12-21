@@ -93,7 +93,7 @@ func _run() -> void:
 			check(action != null and action.get_parent().name == "Frame", "consulta ao lado da placa: " + action_name)
 		check(screen.find_children("CloseButton", "Button", true, false).size() == 1, "um único X ao reconstruir/abrir")
 		# Sem rolagem nas fases com próxima fase: cabe nos 360x780 do celular.
-		# (a lista longa do Dentinhos, 13 passos, rola por desenho: a cartela de patinhas fica abaixo da dobra)
+		# (a lista longa do Dentinhos, 12 passos, rola por desenho: a cartela de patinhas fica abaixo da dobra)
 		if not state.call("growth_info").next.is_empty() and state.call("growth_info").requirements.size() <= 8:
 			var sheet_scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 			var bar := sheet_scroll.get_v_scroll_bar()
@@ -163,10 +163,10 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(shots)
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(shots.path_join("care_%d.png" % root.size.x)) == OK, "salva captura dos cuidados")
-	# Filhotinho → Dentinhos com 12 de 13 passos feitos e 2 pratos de 8: a ação recomendada é cozinhar.
+	# Filhotinho → Dentinhos com 11 de 12 passos feitos e 2 pratos de 8: a ação recomendada é cozinhar.
 	state.call("dev_set_phase", "puppy")
 	state.get("growth").phase_moments = {}
-	state.get("growth").done = {"teething": {"key": true, "days": true, "star_dish": true, "invented": true, "key_egg": true, "key_fruit": true, "key_fish": true, "play": true, "catch": true, "run": true, "tricks": true, "sit_good": true}}
+	state.get("growth").done = {"teething": {"key": true, "days": true, "star_dish": true, "invented": true, "key_egg": true, "key_fruit": true, "key_fish": true, "play": true, "catch": true, "tricks": true, "sit_good": true}}
 	state.get("growth").phase_dishes = {"papinha:cenoura": {"type": "papinha", "ingredients": ["cenoura"], "meal": true}, "petisco:cenoura": {"type": "petisco", "ingredients": ["cenoura"], "meal": false}}
 	state.call("_changed")
 	ui.call("open")
@@ -180,14 +180,14 @@ func _run() -> void:
 	await click(panel.find_child("GrowthReq_dishes", true, false))
 	var pop := main.find_child("GrowthStepPop", true, false)
 	check(pop != null and pop.find_child("GrowthAct_dishes", true, false) != null, "tocar abre a janelinha com a ação")
-	check(text(panel, "2/8") and text(panel.find_child("GrowthMeter", true, false), "12/13") and not text(panel, "de 13 passos"), "quantidade e único resumo dos passos visíveis")
+	check(text(panel, "2/8") and text(panel.find_child("GrowthMeter", true, false), "11/12") and not text(panel, "de 12 passos"), "quantidade e único resumo dos passos visíveis")
 	check(main.find_child("GrowthNextAction", true, false).text == "Cozinhar", "próxima ação nomeada")
 	check(text(pop, "pratos diferentes") and text(pop, "2/8") and pop.find_child("StepBar", true, false) != null, "janelinha explica e mostra o progresso")
 	check(text(pop, "papinha"), "a explicação cita os tipos")
 	check(panel.find_child("PillarRing_body", true, false) == null, "não repete pontos e anéis no painel principal")
-	check(main.find_child("ProfileCount", true, false).text == "12/13" and main.find_child("ProfileCount", true, false).is_visible_in_tree(), "HUD mostra que falta um dos treze requisitos (%s)" % main.find_child("ProfileCount", true, false).text)
+	check(main.find_child("ProfileCount", true, false).text == "11/12" and main.find_child("ProfileCount", true, false).is_visible_in_tree(), "HUD mostra que falta um dos doze requisitos (%s)" % main.find_child("ProfileCount", true, false).text)
 	var shadow: ShaderMaterial = panel.find_child("NextSilhouette", true, false).get_child(0).material
-	check(shadow.shader.resource_path.ends_with("silhouette.gdshader") and int(shadow.get_shader_parameter("stage")) == 12, "estágio por requisitos")
+	check(shadow.shader.resource_path.ends_with("silhouette.gdshader") and int(shadow.get_shader_parameter("stage")) == 11, "estágio por requisitos")
 	for future: Control in panel.find_children("Future_*", "", true, false):
 		check(future.get_child(0).material.shader.resource_path.ends_with("silhouette.gdshader"), "cartão futuro sempre mascarado")
 	var list_scroll := main.find_child("FrameScroll", true, false) as ScrollContainer

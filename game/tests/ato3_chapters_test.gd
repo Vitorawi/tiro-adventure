@@ -51,7 +51,7 @@ func run() -> void:
 		2: ["week_market", "week_plots", "week_silo", "lais_photo", "week_fridge", "week_soup"], 3: ["lais_first_wish"], 4: ["week_coop", "week_hen", "week_eggs", "week_egg_dish", "week_cart_order"],
 		5: ["week_biscuits", "week_sit"], 6: ["week_bridge", "week_fish", "week_fish_dish"], 7: ["week_orchard", "week_fruit_dish"],
 		8: ["week_invent", "week_book"], 9: ["week_cart_special", "week_bath"],
-		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_hide", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
+		10: ["week_fetch", "week_rope", "week_paw", "week_down", "week_show"], 11: ["teeth_3_ring", "growth_3_teething"],
 		12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"],
 	}
 	for chapter: int in expected:
@@ -86,7 +86,8 @@ func run() -> void:
 	state.dev_content_day(9)
 	check(not state.yard_open("ball") and not state.yard_open("catch") and not state.yard_open("air"), "quintal fechado no capítulo 9")
 	state.dev_content_day(10)
-	check(state.yard_open("ball") and state.yard_open("catch") and state.yard_open("air"), "quintal abre no capítulo 10")
+	check(state.yard_open("ball") and state.yard_open("catch"), "duas brincadeiras abrem no capítulo 10")
+	check(not state.yard_open("air") and not state.yard_open("run"), "Pega no ar! e Corrida abrem por objeto, não pelo capítulo")
 	check(int(prog.trick_settings.show.day) == 10, "show no capítulo 10")
 	_story_day_opens(prog.shop_items.week_teether.requirements, 11, "mordedor")
 

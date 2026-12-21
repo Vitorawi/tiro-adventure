@@ -1713,6 +1713,39 @@
       }
     },
     {
+      "id": "a_whole_turma",
+      "section": "friends",
+      "title": "A turma completa",
+      "on": "friend_heart",
+      "when": {
+        "friend_hearts": {
+          "pipoca": 3,
+          "fred": 3,
+          "mel": 3,
+          "bolota": 3,
+          "pacoca": 3,
+          "nuvem": 3
+        }
+      },
+      "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/a_whole_turma.png",
+        "scene": "park",
+        "pose": {
+          "clip": "wag_excited",
+          "frame": 1
+        },
+        "props": []
+      },
+      "goal_hint": {
+        "text": "Ganhe o terceiro coração dos seis amigos.",
+        "icon": "album_friends",
+        "go": {
+          "world": "park",
+          "place": "friends"
+        }
+      }
+    },
+    {
       "id": "d_month",
       "section": "dates",
       "title": "Um mês juntos",
