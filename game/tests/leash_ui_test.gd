@@ -217,6 +217,9 @@ func _run() -> void:
 	quiet_modals()
 	check((db.call("leash_problems") as Array).is_empty(), "leash.json coerente: %s" % [db.call("leash_problems")])
 	await _panel()
+	# A tela antiga é provada na Rua das flores (a Volta na praça virou percurso; a tela dela é outra etapa).
+	for key: String in ["courage_level", "quests"]:
+		(db.get("walks").walks.flower_street.requirements as Dictionary).erase(key)
 	await _open_by_button()
 	await _touch_jump()
 	await _full_round()
@@ -319,7 +322,7 @@ func _open_by_button() -> void:
 	var panel: Control = load("res://scripts/ui/progression_ui.gd").call("walks_panel")
 	root.add_child(panel)
 	await frames(3)
-	var button := panel.find_child("LeashGo_park_loop", true, false) as Button
+	var button := panel.find_child("LeashGo_flower_street", true, false) as Button
 	var energy_before := float(state.get("dog").call("get_need", "energy", state.call("now")))
 	button.pressed.emit()
 	await frames(2)
@@ -345,7 +348,7 @@ func _open_by_button() -> void:
 
 func _touch_jump() -> void:
 	_fresh()
-	var walk := await open_manual("park_loop")
+	var walk := await open_manual("flower_street")
 	if walk == null:
 		return
 	steps(walk, DT)
@@ -383,7 +386,7 @@ func _touch_jump() -> void:
 
 func _full_round() -> void:
 	_fresh()
-	var walk := await open_manual("park_loop")
+	var walk := await open_manual("flower_street")
 	if walk == null:
 		return
 	quiet_modals()
@@ -415,7 +418,7 @@ func _full_round() -> void:
 	await frames(8)
 	# A mesma coisa de novo no mesmo período: a coragem já contou.
 	state.set("test_time", float(state.get("test_time")) + 120.0)
-	var again := await open_manual("park_loop")
+	var again := await open_manual("flower_street")
 	if again == null:
 		return
 	quiet_modals()
@@ -432,7 +435,7 @@ func _full_round() -> void:
 
 func _scare_hold() -> void:
 	_fresh()
-	var walk := await open_manual("park_loop")
+	var walk := await open_manual("flower_street")
 	if walk == null:
 		return
 	quiet_modals()
@@ -475,7 +478,7 @@ func _scare_hold() -> void:
 func _cancel_by_tab() -> void:
 	_fresh()
 	var energy_before := float(state.get("dog").call("get_need", "energy", state.call("now")))
-	var opened: Variant = leash.call("open", main, "park_loop", {})
+	var opened: Variant = leash.call("open", main, "flower_street", {})
 	await frames(3)
 	check(opened != null and game() != null, "abre com o relógio de verdade")
 	check(float(state.get("dog").call("get_need", "energy", state.call("now"))) < energy_before, "energia gasta enquanto joga")
@@ -490,7 +493,7 @@ func _cancel_by_tab() -> void:
 	await frames(2)
 	# Esc também sai.
 	_rest()
-	leash.call("open", main, "park_loop", {})
+	leash.call("open", main, "flower_street", {})
 	await frames(2)
 	var key := InputEventKey.new()
 	key.keycode = KEY_ESCAPE
@@ -502,7 +505,7 @@ func _cancel_by_tab() -> void:
 	var tab := main.find_child("MapTab", true, false) as Button
 	for training: bool in [false, true]:
 		_fresh()
-		leash.call("open", main, "training" if training else "park_loop", {"manual": true, "training": training})
+		leash.call("open", main, "training" if training else "flower_street", {"manual": true, "training": training})
 		await frames(3)
 		quiet_modals()
 		var walk := game()
@@ -535,7 +538,7 @@ func _cancel_by_tab() -> void:
 
 func _finish_early() -> void:
 	_fresh()
-	var walk := await open_manual("park_loop")
+	var walk := await open_manual("flower_street")
 	if walk == null:
 		return
 	quiet_modals()
@@ -570,7 +573,7 @@ func _finish_early() -> void:
 	check(not toasts.is_empty() and "cedo" in toasts[toasts.size() - 1], "e avisa (%s)" % [toasts])
 	# No meio: conta o caminho, mostra o cartão com o selo "Terminou cedo".
 	_fresh()
-	walk = await open_manual("park_loop")
+	walk = await open_manual("flower_street")
 	if walk == null:
 		return
 	quiet_modals()
@@ -586,7 +589,7 @@ func _finish_early() -> void:
 	await click(walk.find_child("ConfirmEnd", true, false) as Control)
 	var outcome: Dictionary = seen[0] if not seen.is_empty() else {}
 	check(not outcome.is_empty() and not outcome.has("error") and bool(outcome.get("early", false)), "Terminar no meio conclui: %s" % [outcome])
-	check(int(state.get("progress").call("stat", "leash_walk:park_loop")) == 1, "o caminho conta")
+	check(int(state.get("progress").call("stat", "leash_walk:flower_street")) == 1, "o caminho conta")
 	check(game() == null and (state.get("park").leash_open as Dictionary).is_empty(), "a tela fecha")
 	var sheet := await wait_for("LeashPaws")
 	var early_message := main.find_child("ResultMessage", true, false) as Label
@@ -613,7 +616,7 @@ func _ir_opens_menu() -> void:
 ## A confirmação do Terminar (visual v2): texto, botões Continuar (verde) e Terminar (amarelo), alvos >= 44, dentro da tela.
 func _confirm_screen() -> void:
 	_fresh()
-	var walk := await open_manual("park_loop")
+	var walk := await open_manual("flower_street")
 	if walk == null:
 		return
 	quiet_modals()

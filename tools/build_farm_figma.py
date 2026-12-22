@@ -48,6 +48,12 @@ PLAY_PIECES = {
 }
 PLAY_INSET = 0.93  # folga entre as faixas e a beira do lote
 PLAY_SRC = os.path.join(ROOT, "tools", "art", "sitio_vovo", "brincar", "fonte")
+# Bancada provisória: desenho, largura na sala, losango do chão (px do desenho: esquerda, fundo, direita, frente) e o centro do
+# lote de grama vazio atrás da casa (px da sala).
+BENCH_SRC = os.path.join(ROOT, "tools", "art", "sitio_vovo", "isometrico", "scenario", "pecas", "bancada_hr.png")
+BENCH_W = 210
+BENCH_BASE = [[16, 188], [122, 134], [230, 188], [128, 242]]
+BENCH_LOT = (1347, 620)
 # as sete placas "$" do Figma (224x224), cada uma sobre um canteiro fechado
 SIGNS = [(-1053, 1040), (-886, 1126), (-886, 953), (-403, 1036), (-728, 1040), (-570, 1126), (-728, 1238)]
 SIGN_SIZE = 224
@@ -61,12 +67,12 @@ BED_HW, BED_HH = 48, 26
 PLOT_ORDER = ["top", "ur", "ul", "c", "l", "r", "bl", "br", "b"]
 # Coisas PINTADAS na ilha (px da ilha). O fundo fica atrás de tudo: se o Tiro andasse atrás de uma coisa alta pintada, ele
 # seria desenhado por cima dela. Por isso cada uma bloqueia a SILHUETA INTEIRA (base + o chão atrás do telhado/copa).
-HOUSE_BASE_PX = [[516, 500], [560, 462], [640, 436], [724, 488], [722, 534], [650, 553], [600, 560], [522, 536]]  # base (bancada); as floreiras da frente ficam fora (o Tiro passa rente)
+HOUSE_BASE_PX = [[516, 500], [560, 462], [640, 436], [724, 488], [722, 534], [650, 553], [600, 560], [522, 536]]  # base da casa; as floreiras da frente ficam fora (o Tiro passa rente)
 # contorno colado no desenho da casa (telhado, chaminé, paredes, varanda) e da banca (toldo, caixotes, barris): o
 # recorte não pode levar estrada nem grama, senão o Tiro "some" num pedaço de chão ao passar atrás
 HOUSE_PX = [[522, 530], [516, 492], [558, 433], [568, 426], [614, 399], [617, 391], [649, 391], [649, 414], [681, 449], [717, 486],
             [719, 500], [717, 546], [690, 552], [645, 556], [606, 558], [580, 553], [540, 546], [524, 540]]
-# zona da vovó: a casa + a escadinha e o quintalzinho da frente (fora do desenho da bancada, que cobre a casa quando comprada)
+# zona da vovó: a casa + a escadinha e o quintalzinho da frente
 HOUSE_ZONE_PX = [[514, 488], [560, 430], [612, 390], [650, 390], [692, 438], [724, 488], [726, 542], [620, 575], [600, 630], [540, 640], [505, 600], [512, 545]]
 STALL_PX = [[707, 500], [737, 487], [796, 512], [794, 532], [788, 545], [776, 551], [818, 554], [817, 578], [776, 582], [760, 576], [710, 551], [706, 530]]
 CRATE_PX = [[503, 718], [540, 698], [580, 716], [580, 753], [540, 770], [503, 751]]
@@ -322,24 +328,21 @@ def main() -> None:
     sign_img.save(os.path.join(ART, "figma_compra.png"), optimize=True)
     # parte visível da placa (para a placa das construções ficar com a base no chão)
     sbx = sign_img.split()[3].getbbox()
-    # bancada = a própria casa (decisão do Vitor): sem peça no Figma, o objeto é um recorte da casa idêntico ao fundo (nada novo
-    # aparece ao comprar), que serve para o toque, a bandeja, o balão e para o Tiro passar atrás dela.
-    hx = [q[0] for q in HOUSE_PX]
-    hy = [q[1] for q in HOUSE_PX]
-    bx0, by0, bx1, by1 = min(hx), min(hy), max(hx), max(hy)
     room_scale = SI * K
-    btl = P(bx0, by0)
-    bsw, bsh = round((bx1 - bx0) * room_scale), round((by1 - by0) * room_scale)
     full_ilha = ilha.resize((iw, ih), Image.LANCZOS)
     itl = R(ILHA[0], ILHA[1])
-    bench = full_ilha.crop((btl[0] - itl[0], btl[1] - itl[1], btl[0] - itl[0] + bsw, btl[1] - itl[1] + bsh))
-    from PIL import ImageDraw
-    mask = Image.new("L", bench.size, 0)
-    sil = [((q[0] - bx0) * room_scale, (q[1] - by0) * room_scale) for q in HOUSE_PX]
-    ImageDraw.Draw(mask).polygon(sil, fill=255)
-    bench.putalpha(Image.composite(bench.split()[3], Image.new("L", bench.size, 0), mask))
+    # bancada: PROVISÓRIA (18/12/2026, pedido do Vitor). Telheiro com lenha e ferramentas que já existia em
+    # tools/art/sitio_vovo/isometrico/scenario/pecas/, no lote de grama vazio atrás da casa. Para trocar pela arte final,
+    # mude só BENCH_SRC/BENCH_W/BENCH_BASE.
+    bench = Image.open(BENCH_SRC).convert("RGBA")
+    bf = BENCH_W / bench.width
+    bench = bench.resize((BENCH_W, round(bench.height * bf)), Image.LANCZOS)
     bench.save(os.path.join(ART, "figma_bancada.png"), optimize=True)
-    info["bancada"] = dict(w=bsw, h=bsh, tl=btl, pos=[btl[0] + bsw // 2, btl[1] + bsh])
+    bcx = sum(q[0] for q in BENCH_BASE) / 4 * bf
+    bcy = sum(q[1] for q in BENCH_BASE) / 4 * bf
+    btl = [round(BENCH_LOT[0] - bcx), round(BENCH_LOT[1] - bcy)]
+    bench_fp = [[round(btl[0] + q[0] * bf), round(btl[1] + q[1] * bf)] for q in BENCH_BASE]
+    info["bancada"] = dict(w=bench.width, h=bench.height, tl=btl, pos=[btl[0] + bench.width // 2, btl[1] + bench.height])
     bed_w, bed_h = round((2 * BED_HW + 4) * room_scale), round((2 * BED_HH + 4) * room_scale)
     Image.new("RGBA", (bed_w, bed_h), (0, 0, 0, 0)).save(os.path.join(ART, "figma_canteiro_vazio.png"), optimize=True)
 
@@ -427,7 +430,7 @@ def main() -> None:
         oid = ids[nm]
         o = {k: v for k, v in old_obj[oid].items() if k in ("id", "action", "upgrade", "station", "label", "detail_label")}
         if nm == "bancada":
-            fp = [P(*q) for q in HOUSE_BASE_PX]
+            fp = bench_fp
         else:
             fp = simplify([[round(p[0]), round(p[1])] for p in base_polygon(t["im"], t["tl"], BAND[nm])])
         bases[nm] = fp
@@ -436,9 +439,6 @@ def main() -> None:
             o["greenhouse_indicator"] = True
         o["buy_sign"] = True
         o["pos"] = t["pos"]
-        if nm == "bancada":
-            o["footprint"] = fp
-            o["sort_shift"] = sort_shift_for(o)
         o["footprint"] = fp
         o["label_pos"] = [t["pos"][0], t["tl"][1] + round(t["h"] * 0.25)]
         cx = sum(p[0] for p in fp) / len(fp)
@@ -455,9 +455,6 @@ def main() -> None:
         # placa no lugar da construção (centro da base, um pouco à frente)
         miny = min(p[1] for p in fp)
         sp_ = [round(cx), round((miny + maxy) / 2 + 14 + sign_bottom)]
-        if nm == "bancada":
-            sp_ = P(500, 560)  # a casa é a bancada: a placa fica ao lado, à esquerda da escadinha
-            sp_[1] += sign_bottom
         objects.append({"id": f"sign_{oid}", "action": "buy_sign", "sign_upgrade": oid, "sprite": RES + "figma_compra.png", "pos": sp_, "footprint": diamond(sp_[0], sp_[1] - 6 - sign_bottom, 14, 9)})
 
     # Construções coladas no mesmo lote: no vão entre as duas o Tiro ficaria na frente de uma e atrás da outra ao mesmo

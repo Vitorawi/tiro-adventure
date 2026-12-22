@@ -253,6 +253,9 @@ func _cells(result: Dictionary, leash: Dictionary) -> Array[Control]:
 		cells.append(_cell("GainCoins", UiKit.ui_icon("coin"), "+%d" % coins, false))
 	if live and int(leash.get("courage", 0)) > 0:
 		cells.append(_cell("CourageGain", UiKit.ui_icon("find_paw"), "+%d" % int(leash.courage), false))
+	# Ossos dourados do percurso de plataforma.
+	if live and int(leash.get("bones_total", 0)) > 0:
+		cells.append(_cell("BoneGain", load("res://assets/sprites/ui/leash/course/bone.png"), "%d/%d" % [int(leash.get("bones", 0)), int(leash.bones_total)], false))
 	var items: Dictionary = (result.get("items", {}) as Dictionary).duplicate()
 	for item_id: String in gift.get("items", {}):
 		items[item_id] = int(items.get(item_id, 0)) + int(gift.items[item_id])

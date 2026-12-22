@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "enabled": true,
+  "routes": {
+    "park_loop": {"theme": "park", "seconds": 42, "speed": [165, 200], "bones": 3, "powers": 2, "first": ["aquecimento", "pulinho", "degrau", "banco", "lago", "deslize", "toldo", "respiro", "arrancada"]}
+  },
+  "tile": {"w": 40, "row": 35, "speed_exp": 0.85},
+  "physics": {
+    "jump_v": 555, "gravity_up": 1543, "gravity_down": 2080, "jump_cut": 0.45, "double_v": 470, "bounce_v": 760, "launch_v": 900,
+    "fall_fast_v": -900, "fall_max_v": -1000, "coyote": 0.09, "buffer": 0.12, "duck_min": 0.25,
+    "body": {"half_w": 15, "h": 40, "duck_h": 20}, "pick_r": 28, "magnet_r": 110, "hurt_seconds": 0.9, "rescue_min": 0.7, "rescue_h": 130, "water_y": -45, "min_hold": 0.07, "forgive": 6, "pigeon_warn": 1.2
+  },
+  "points": {"treat": 2, "puff": 5, "trail": 40, "bone": 60, "hazard": 10, "scare": 20, "friend": 15, "launch": 15, "mult_every": 14, "mult_max": 5},
+  "powers": {"magnet_seconds": 7, "turbo_seconds": 5, "turbo_mult": 2},
+  "scent_need": 4,
+  "friend_seconds": 9,
+  "paws": [0.25, 0.5],
+  "levels": [
+    {"speed": 1.0, "max_d": 1, "hard": 0.0, "scares": 1},
+    {"speed": 1.03, "max_d": 2, "hard": 0.3, "scares": 1},
+    {"speed": 1.06, "max_d": 2, "hard": 0.5, "scares": 1},
+    {"speed": 1.09, "max_d": 2, "hard": 0.7, "scares": 1},
+    {"speed": 1.12, "max_d": 3, "hard": 0.35, "scares": 2},
+    {"speed": 1.15, "max_d": 3, "hard": 0.45, "scares": 2},
+    {"speed": 1.19, "max_d": 3, "hard": 0.55, "scares": 2},
+    {"speed": 1.23, "max_d": 3, "hard": 0.65, "scares": 2},
+    {"speed": 1.27, "max_d": 3, "hard": 0.75, "scares": 2},
+    {"speed": 1.32, "max_d": 3, "hard": 0.9, "scares": 2}
+  ],
+  "chunks": [
+    {"id": "aquecimento", "role": "start", "d": 0, "w": 9, "ground": "000000000", "rows": {"0": "....ooooo"}},
+    {"id": "respiro", "role": "rest", "d": 0, "w": 11, "ground": "00000000000", "arcs": [[2.8, 0, "full"], [7.6, 0, "double"]]},
+    {"id": "pulinho", "role": "play", "d": 1, "w": 9, "ground": "000000000", "rows": {"0": "....^...."}, "arcs": [[4.5, 0, "full"]]},
+    {"id": "degrau", "role": "play", "d": 1, "w": 13, "ground": "0000222222000", "rows": {"2": ".....:::....."}, "arcs": [[3.2, 0, "full"]]},
+    {"id": "banco", "role": "play", "d": 1, "w": 14, "ground": "00000000000000", "plats": [["bench", 4, 10, 2]], "rows": {"2": ".....::::.....", "0": ".....o.^..o..."}, "arcs": [[3.1, 0, "full"]]},
+    {"id": "lago", "role": "play", "d": 1, "w": 10, "ground": "0000~~0000", "arcs": [[5.0, 0, "full"]]},
+    {"id": "deslize", "role": "play", "d": 1, "w": 10, "ground": "0000000000", "rows": {"0": "...::T::.."}},
+    {"id": "toldo", "role": "bone", "d": 1, "w": 14, "ground": "00000000000000", "plats": [["awning", 3.4, 5.4, 1], ["leaf", 7.2, 12, 5]], "rows": {"5": "........:B:...", "0": ".......ooo^..."}, "arcs": [[2.6, 0, "tap"], [6.4, 1, "bounce"]]},
+    {"id": "osso_duplo", "role": "bone", "d": 1, "w": 11, "ground": "0000~~00000", "rows": {"4": ".....B....."}, "arcs": [[5.0, 0, "double"]]},
+    {"id": "osso_andares", "role": "bone", "d": 1, "w": 14, "ground": "00000000000000", "plats": [["bench", 3.6, 5.8, 2], ["leaf", 7.0, 11.4, 4]], "rows": {"4": "........:B:...", "0": ".......oo.^..."}, "arcs": [[2.7, 0, "full"], [6.3, 2, "full"]]},
+    {"id": "osso_tunel", "role": "bone", "d": 1, "w": 12, "ground": "000000000000", "rows": {"0": "...oToBoTo.."}},
+    {"id": "gangorra", "role": "friend", "d": 1, "w": 17, "ground": "00000000000000000", "plats": [["seesaw", 4, 6, 0], ["leaf", 7.6, 15, 6]], "rows": {"6": "........::::::...", "0": "..F......oo...oo."}, "arcs": [[7.0, 0, "launch"]]},
+    {"id": "pombos", "role": "scare", "d": 1, "w": 9, "ground": "000000000", "rows": {"0": "......!.."}},
+    {"id": "cheiro_banco", "role": "find", "d": 1, "w": 15, "ground": "000000000000000", "plats": [["bench", 5, 9, 2]], "scent": [[2.4, 0], [4.0, 2.3], [6.6, 2], [9.2, 2.6], [11.4, 0]], "dig": [13.6, 0], "rows": {"0": "......oo......."}},
+    {"id": "cheiro_deslize", "role": "find", "d": 1, "w": 15, "ground": "000000000000000", "rows": {"0": "......T........"}, "scent": [[3.0, 0], [5.4, 0], [7.4, 0], [9.6, 2.6], [11.4, 0.4]], "dig": [13.6, 0], "arcs": []},
+    {"id": "tabuas", "role": "play", "d": 2, "w": 16, "ground": "000~~~~~~~~~~000", "plats": [["raft", 3.8, 6.0, 1], ["plank", 7.4, 9.4, 2], ["raft", 11.0, 12.9, 1]], "arcs": [[3.0, 0, "full"], [6.9, 1, "full"], [10.5, 2, "tap"]]},
+    {"id": "dois_andares", "role": "play", "d": 2, "w": 19, "ground": "0000000000000000000", "plats": [["bench", 3.6, 5.6, 2], ["leaf", 7.0, 16, 4]], "rows": {"4": "........:::::::....", "0": "......o.T:o^.oT:o.."}, "arcs": [[2.7, 0, "full"], [6.2, 2, "full"]]},
+    {"id": "ourico", "role": "play", "d": 2, "w": 11, "ground": "00000000000", "rows": {"0": "......h...."}, "arcs": [[5.6, 0, "full"]]},
+    {"id": "bola", "role": "play", "d": 2, "w": 12, "ground": "000000000000", "rows": {"0": "......b....."}, "arcs": [[5.0, 0, "full"], [9.0, 0, "tap"]]},
+    {"id": "escada", "role": "play", "d": 2, "w": 15, "ground": "000112233330000", "rows": {"3": "........:::...."}, "arcs": [[2.6, 0, "tap"], [4.6, 1, "tap"], [6.6, 2, "tap"]]},
+    {"id": "lago_grande", "role": "play", "d": 2, "w": 12, "ground": "0000~~~00000", "arcs": [[5.6, 0, "double"]]},
+    {"id": "pula_desliza", "role": "play", "d": 2, "w": 13, "ground": "0000000000000", "rows": {"0": "...^...T::..."}, "arcs": [[3.5, 0, "full"]]},
+    {"id": "balsa", "role": "bone", "d": 2, "w": 15, "ground": "000~~~~~~~~~000", "movers": [["raft", 3.8, 6.6, 0, 2, 2.4], ["raft", 8.6, 11.4, 2, 0, 2.4]], "rows": {"5": ".......B......."}, "arcs": [[3.0, 0, "full"]]},
+    {"id": "cheiro_alto", "role": "find", "d": 2, "w": 17, "ground": "00000000000000000", "plats": [["awning", 3.4, 5.4, 1], ["leaf", 7.2, 11.5, 5]], "scent": [[4.4, 1.2], [6.2, 5.6], [8.6, 5], [11.0, 5], [13.6, 1.4]], "dig": [15.6, 0], "rows": {"0": ".......^..o......"}},
+    {"id": "cheiro_lago", "role": "find", "d": 2, "w": 16, "ground": "000~~~~~~~~00000", "plats": [["lily", 3.8, 5.4, 0], ["lily", 6.8, 8.4, 0], ["lily", 9.4, 10.9, 0]], "scent": [[3.0, 2.2], [4.6, 0.3], [6.0, 2.2], [7.6, 0.3], [9.0, 1.6]], "dig": [14.6, 0]},
+    {"id": "vitorias", "role": "play", "d": 3, "w": 17, "ground": "000~~~~~~~~~~~000", "plats": [["lily", 3.9, 5.4, 0], ["lily", 6.9, 8.4, 0], ["lily", 9.9, 11.4, 0], ["lily", 12.6, 14.0, 0]], "arcs": [[3.2, 0, "full"], [6.1, 0, "full"], [9.1, 0, "full"], [12.0, 0, "tap"]]},
+    {"id": "copas", "role": "bone", "d": 3, "w": 20, "ground": "00000000000000000000", "plats": [["awning", 2.6, 4.4, 1], ["leaf", 5.8, 8.8, 4], ["leaf", 10.8, 13.4, 5], ["leaf", 15.4, 19, 4]], "rows": {"4": "......::........:::.", "7": "..............B.....", "0": ".......o^o...T:.o^o."}, "arcs": [[5.6, 1, "bounce"], [9.9, 4, "full"]]},
+    {"id": "zigue_zague", "role": "play", "d": 3, "w": 16, "ground": "0000000000~~0000", "rows": {"0": "..^...T:........"}, "arcs": [[2.5, 0, "full"], [11.0, 0, "full"]]},
+    {"id": "ladeira", "role": "play", "d": 3, "w": 18, "ground": "0000222~~222~~0000", "rows": {"2": ".....o....o......."}, "arcs": [[3.0, 0, "full"], [8.0, 2, "full"], [13.0, 2, "full"]]},
+    {"id": "ourico_banco", "role": "play", "d": 3, "w": 16, "ground": "0000000000000000", "plats": [["bench", 5, 12, 2]], "rows": {"2": "........:^:.....", "0": ".......h..T:...."}, "arcs": [[4.0, 0, "full"], [9.5, 2, "full"]]},
+    {"id": "cheiro_copas", "role": "find", "d": 3, "w": 18, "ground": "0000000~~000000000", "plats": [["bench", 2.8, 4.6, 2], ["leaf", 6.2, 9.0, 4], ["plank", 11.0, 13.2, 3]], "scent": [[3.6, 2], [5.4, 4.8], [7.6, 4], [10.0, 5.6], [12.2, 3]], "dig": [17.0, 0]},
+    {"id": "arrancada", "role": "final", "d": 1, "w": 16, "ground": "0000000000000000", "rows": {"0": "..:::..::::....."}, "arcs": [[5.6, 0, "double"], [12.2, 0, "full"]]}
+  ],
+  "texts": {
+    "hints": {
+      "hold": "Segure Pular para ir mais alto!",
+      "awning": "Pule no toldo!",
+      "scent": "Siga as patinhas cor-de-rosa!",
+      "scare": "Pombos! Agache!",
+      "seesaw": "Suba na gangorra!",
+      "bone": "Osso dourado lá no alto!"
+    },
+    "trail": "Achou!", "splash": "Tchibum!", "bone": "Osso dourado!", "launch": "Voando!", "scare_ok": "Bom garoto!", "scare_miss": "Que susto!", "all_bones": "Os 3 ossos!", "final": "Reta final!", "turbo": "Turbo!", "magnet": "Ímã!", "bandana": "Protegido!", "shield": "A bandana salvou!"
+  }
+}

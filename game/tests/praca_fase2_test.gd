@@ -176,7 +176,7 @@ func _chapter_twelve() -> void:
 	check(not plan.has("error") and not bool(plan.get("tutorial", false)), "começa o primeiro passeio, calmo")
 	check(int(plan.duration) <= 30, "o primeiro passeio é curto (%d s)" % int(plan.duration))
 	for event: Dictionary in plan.get("events", []):
-		check(str(event.kind) in ["obstacle", "treat"], "o primeiro passeio só tem obstáculos e petiscos (%s)" % event.kind)
+		check(str(event.kind) == "bone", "o primeiro passeio não tem cheiro, susto nem amigo (%s)" % event.kind)
 	state.call("cancel_leash_walk", str(plan.id))
 	_round("park_loop")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o primeiro passeio contou, e é o único")

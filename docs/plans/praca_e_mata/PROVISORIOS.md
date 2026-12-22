@@ -20,6 +20,7 @@ passada única depois, pelas folhas P6/P7/P8/P9 de `02_INTERFACE_E_ARTE.md` (par
   `picnic_*`, `trail_gate`); falta a cena única no padrão do Sítio (mirante, entrada da trilha, portão dos
   passeios, pet shop, costura, treino, banco, piquenique), `tools/build_park.py`, `park_walk_test` e as
   miniaturas `ui/worlds/park*.png` (`tools/world_thumbs.gd`). Manter ids de objetos/zonas/pontos do `park.json`.
+- **Bancada do Sítio**: `figma_bancada.png` é um telheiro provisório (18/12/2026); arte final em `tools/build_farm_figma.py → BENCH_SRC`.
 - **P9 (vacas)**: nada a fazer, `areas/farm/cow*.png` já são ilustrações (milhares de cores, arte da primeira fase).
 
 ## Tabela completa

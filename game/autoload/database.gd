@@ -46,6 +46,8 @@ var fishing: Dictionary = {}
 var courage: Dictionary = {}
 ## Passear junto (data/leash.json): regras do minijogo, sustos e eventos de história.
 var leash: Dictionary = {}
+## Passeio de plataforma (data/leash_course.json): percursos, física e trechos (motor em `LeashCourse`).
+var leash_course: Dictionary = {}
 ## Obras comunitárias (data/projects.json): fases, taxa, prêmio. Vazio até as etapas 20–22.
 var projects: Dictionary = {}
 ## Aba Inventar do fogão (data/invent.json): tipos de espaço, ingredientes, tipos de prato e o prato inventado.
@@ -217,6 +219,51 @@ func courage_problems() -> Array[String]:
 	for key: String in courage.get("sources", {}):
 		if int(courage.sources[key]) < 0:
 			problems.append("courage: fonte negativa " + key)
+	return problems
+
+
+## Passeio de plataforma: trechos bem formados e rotas que só citam trechos que existem.
+func leash_course_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(leash_course.get("schema", 0)) != 1:
+		problems.append("leash_course: schema inválido")
+	var ids := {}
+	var roles := {}
+	for chunk: Dictionary in leash_course.get("chunks", []):
+		var id := str(chunk.get("id", ""))
+		var width := int(chunk.get("w", 0))
+		if id == "" or ids.has(id):
+			problems.append("leash_course: trecho sem id ou repetido " + id)
+		ids[id] = true
+		roles[str(chunk.get("role", ""))] = true
+		if str(chunk.get("ground", "")).length() != width:
+			problems.append("leash_course: %s com chão fora da largura" % id)
+		for key: String in chunk.get("rows", {}):
+			var line := str(chunk.rows[key])
+			if line.length() != width:
+				problems.append("leash_course: %s fileira %s fora da largura" % [id, key])
+			for c in line:
+				if c not in ".o:B^hbT!F":
+					problems.append("leash_course: %s com símbolo desconhecido %s" % [id, c])
+		for arc: Array in chunk.get("arcs", []):
+			if arc.size() != 3 or str(arc[2]) not in ["tap", "full", "double", "bounce", "launch"]:
+				problems.append("leash_course: %s com arco inválido" % id)
+		if chunk.has("scent") and ((chunk.scent as Array).size() != 5 or not chunk.has("dig")):
+			problems.append("leash_course: %s com trilha sem 5 patinhas ou sem montinho" % id)
+	for role: String in ["start", "final", "rest", "play", "bone", "friend", "scare", "find"]:
+		if not roles.has(role):
+			problems.append("leash_course: falta trecho do tipo " + role)
+	for route: String in leash_course.get("routes", {}):
+		if not walks.get("walks", {}).has(route):
+			problems.append("leash_course: rota inexistente " + route)
+		var cfg: Dictionary = leash_course.routes[route]
+		if (cfg.get("speed", []) as Array).size() != 2 or float(cfg.get("seconds", 0)) < 20.0:
+			problems.append("leash_course: %s sem speed/seconds" % route)
+		for id: String in cfg.get("first", []):
+			if not ids.has(id):
+				problems.append("leash_course: %s cita trecho inexistente %s" % [route, id])
+	if (leash_course.get("levels", []) as Array).size() != 10:
+		problems.append("leash_course: precisa de 10 níveis")
 	return problems
 
 
@@ -436,6 +483,7 @@ func _init() -> void:
 	fishing = _load("res://data/fishing.json")
 	courage = _load("res://data/courage.json")
 	leash = _load("res://data/leash.json")
+	leash_course = _load("res://data/leash_course.json")
 	projects = _load("res://data/projects.json")
 	invent = _load("res://data/invent.json")
 	dishes = _load("res://data/dishes.json")

@@ -222,6 +222,7 @@ func _buddy() -> void:
 		total += int(result.items[item])
 	check(str(result.get("buddy", "")) == "mel" and total == scents * 2, "achados em dobro: %d achados em %d cheiros" % [total, scents])
 	# Pipoca: um cheiro a mais.
+	state.get("progress").stats["leash_walk:park_loop"] = maxi(1, int(state.get("progress").call("stat", "leash_walk:park_loop")))  # a 1ª vez é calma
 	_rest()
 	var plain_plan: Dictionary = state.call("start_leash_walk", "park_loop")
 	var plain_scents := 0

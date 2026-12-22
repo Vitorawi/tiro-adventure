@@ -495,11 +495,13 @@ func _first_walk_calm() -> void:
 	var kinds := {}
 	for event: Dictionary in plan.get("events", []):
 		kinds[str(event.kind)] = true
-	check(kinds.has("obstacle") and kinds.has("treat"), "tem obstáculos e petiscos")
-	for bad: String in ["scent", "scare", "story", "friend", "power", "bone"]:
+	# A Volta na praça é um percurso de plataforma: a 1ª vez é a lista fixa e calma (só o osso dourado do toldo).
+	check(plan.has("course") and plan.course.chunks.size() == db.get("leash_course").routes.park_loop.first.size(), "a 1ª vez é a lista fixa")
+	for bad: String in ["scent", "scare", "story", "friend"]:
 		check(not kinds.has(bad), "primeiro passeio sem %s" % bad)
-	check(int(plan.duration) <= 32 and int(plan.duration) >= 28, "primeiro passeio curto (%s s)" % plan.duration)
-	check(float(plan.speed[1]) <= 1.0, "e lento (%s)" % [plan.speed])
+	check((plan.course.powers as Array).is_empty(), "primeiro passeio sem poderes")
+	check(int(plan.duration) <= 32 and int(plan.duration) >= 24, "primeiro passeio curto (%s s)" % plan.duration)
+	check(float(plan.speed[0]) < float(db.get("leash_course").routes.park_loop.speed[0]), "e calmo (%s)" % [plan.speed])
 	state.call("cancel_leash_walk", str(plan.id))
 	# Poderes só do 3º passeio em diante.
 	state.get("progress").stats["leash_walk"] = 1

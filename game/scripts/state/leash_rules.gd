@@ -613,6 +613,8 @@ const SHIELDABLE := ["obstacle", "treat", "scare", "story"]
 ## Confere o relatório contra o plano. "" = válido; senão o motivo. Não olha o relógio (isso é do GameState).
 ## `tutorial`: relatório incompleto é aceito (o primeiro passeio não falha), mas índices ainda precisam existir.
 static func validate(plan: Dictionary, report: Dictionary, rules: Dictionary, tutorial: bool = false) -> String:
+	if plan.has("course"):
+		return LeashCourse.validate(plan, report, rules, tutorial)
 	var events: Array = plan.get("events", [])
 	var early := is_early(report)
 	if early and tutorial:
@@ -778,6 +780,8 @@ static func _miss(run: Dictionary, forgive: int = 0) -> void:
 ## Acertar sobe o combo (×1 a ×4, de 3 em 3 acertos); errar zera; bandana (`shield`) e osso perdido não mexem no combo.
 ## Empolgado (petisco turbo, ou 6 acertos no ×4) dobra os pontos por `powers.excited_seconds`. O teto assume tudo perfeito.
 static func tally(plan: Dictionary, report: Dictionary, rules: Dictionary, limit: float = 2.0) -> Dictionary:
+	if plan.has("course"):
+		return LeashCourse.tally(plan, report, rules, limit)
 	var game: Dictionary = rules.get("game", {})
 	var points: Dictionary = game.get("points", {})
 	var powers_cfg: Dictionary = game.get("powers", {})
@@ -857,6 +861,8 @@ static func tally(plan: Dictionary, report: Dictionary, rules: Dictionary, limit
 ## Relatório pronto para um jogador "perfeito" (`perfect`), que só segura a história (`story`) ou que não aperta nada (`none`).
 ## Serve ao DEV, ao robô e aos testes; `early` (0..1) corta no trecho andado.
 static func report_for(plan: Dictionary, rules: Dictionary, mode: String = "perfect", elapsed: float = -1.0, early: float = -1.0) -> Dictionary:
+	if plan.has("course"):
+		return LeashCourse.report_for(plan, rules, mode, elapsed, early)
 	var limit := early + EARLY_MARGIN if early >= 0.0 else 2.0
 	var results := {}
 	var dug: Array = []
@@ -913,6 +919,8 @@ static func plan_friends(plan: Dictionary, limit: float = 2.0) -> Array[String]:
 ## Patinhas (1 a 3) pela fração da pontuação possível (`game.paws`: 45% = 2, 75% = 3). Quem não aperta nada leva 1.
 ## Relatório já validado.
 static func paws(plan: Dictionary, report: Dictionary, rules: Dictionary) -> int:
+	if plan.has("course"):
+		return LeashCourse.paws(plan, report, rules)
 	var early := is_early(report)
 	var limit := early_progress(report) + EARLY_MARGIN if early else 2.0
 	var total := tally(plan, report, rules, limit)
@@ -932,6 +940,8 @@ static func paws(plan: Dictionary, report: Dictionary, rules: Dictionary) -> int
 
 ## Fração da pontuação possível (0..1) do relatório, para o bônus de moedas e a barra das patinhas.
 static func score_fraction(plan: Dictionary, report: Dictionary, rules: Dictionary) -> float:
+	if plan.has("course"):
+		return LeashCourse.score_fraction(plan, report, rules)
 	var early := is_early(report)
 	var total := tally(plan, report, rules, early_progress(report) + EARLY_MARGIN if early else 2.0)
 	return clampf(float(total.score) / float(total.max_score), 0.0, 1.0) if int(total.max_score) > 0 else 0.0

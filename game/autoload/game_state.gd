@@ -7788,7 +7788,11 @@ func start_leash_walk(route: String, buddy: String = "") -> Dictionary:
 	var level := 1 if tutorial or not story.is_empty() or progress.stat("leash_walk:" + route) == 0 else leash_level(route)
 	# O amigo só entra no passeio depois de a Nina apresentá-lo na Praça (nada de Pipoca surpresa no minijogo).
 	var friend_ready := friend != "" and friend_unlocked(friend) and progress.stat("friend_met:" + friend) > 0
-	var plan := LeashRules.plan(block, rules, seed, story, friend_ready, buddy_data, tutorial, route, progress.stat("leash_walk"), level)
+	var plan: Dictionary
+	if LeashCourse.has_route(route):  # percurso de plataforma (passeio v4)
+		plan = LeashCourse.plan(route, block, seed, level, story, friend if friend_ready else "", buddy_data, progress.stat("leash_walk"))
+	else:
+		plan = LeashRules.plan(block, rules, seed, story, friend_ready, buddy_data, tutorial, route, progress.stat("leash_walk"), level)
 	plan["id"] = id
 	plan["route"] = route
 	plan["tutorial"] = tutorial
@@ -7881,7 +7885,9 @@ func _migrate_leash_training() -> void:
 		if not claimed.has("park_tour"):
 			claimed["park_tour"] = true
 	var open_route := str(park.leash_open.get("route", ""))
-	if not park.leash_open.is_empty() and not (Database.walks.get("walks", {}) as Dictionary).has(open_route):
+	# Também desfaz a rodada antiga (sem percurso) de um caminho que virou percurso de plataforma.
+	if not park.leash_open.is_empty() and (not (Database.walks.get("walks", {}) as Dictionary).has(open_route) \
+			or (LeashCourse.has_route(open_route) and not (park.leash_open.get("plan", {}) as Dictionary).has("course"))):
 		dog.apply({"energy": float(park.leash_open.get("energy", 0))}, now())
 		park.leash_open = {}
 
@@ -8101,6 +8107,7 @@ func leash_walk_finish(id: String, report: Dictionary) -> Dictionary:
 			"early": early, "progress": walked, "skipped": false,
 			"score": int(tally.score), "max_score": int(tally.max_score), "max_combo": int(tally.max_combo),
 			"record": int(park.leash_record.get(route, {}).get("score", 0)), "new_record": new_record, "prev_record": prev_record,
+			"bones": int(report.get("course", {}).get("bones", 0)), "bones_total": events.filter(func(e: Dictionary) -> bool: return str(e.kind) == "bone").size() if plan.has("course") else 0, "treats": int(report.get("course", {}).get("treats", 0)),
 			"level": played_level, "level_new": level_new, "level_gift": level_gift, "level_after": leash_level(route), "level_hint": level_hint, "tutorial": tutorial}
 	park.leash_open = {}
 	Events.leash_walk_finished.emit(result)

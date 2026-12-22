@@ -193,7 +193,8 @@ static func open(host: Node, route_id: String, options: Dictionary = {}) -> Leas
 		Events.toast_requested.emit(str(plan_data.error))
 		return null
 	Events.sheet_close_requested.emit()
-	var game := LeashWalk.new()
+	# Percurso de plataforma (passeio v4) tem tela própria; as outras rotas e o treino seguem nesta.
+	var game: LeashWalk = load("res://scripts/ui/leash_run.gd").new() if plan_data.has("course") else LeashWalk.new()
 	game.route = route_id
 	game.plan = plan_data
 	game.manual = bool(options.get("manual", false))

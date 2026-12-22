@@ -131,6 +131,7 @@ try {
                 $png = (Send-Cdp "Page.captureScreenshot" @{ format = "png" }).data
                 [IO.File]::WriteAllBytes((Join-Path $Out "$($s.name).png"), [Convert]::FromBase64String($png))
             }
+            "cpu" { Send-Cdp "Emulation.setCPUThrottlingRate" @{ rate = $s.rate } | Out-Null }  # rate 4 = processador 4x mais lento
             "perf_start" {
                 # Registra o intervalo entre quadros (requestAnimationFrame) até o próximo perf_stop.
                 Send-Cdp "Runtime.evaluate" @{ expression = "window.__t=[];window.__p=performance.now();window.__run=true;(function f(n){if(!window.__run)return;window.__t.push(n-window.__p);window.__p=n;requestAnimationFrame(f)})(performance.now());1" } | Out-Null
