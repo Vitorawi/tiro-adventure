@@ -441,6 +441,24 @@ func hud_hidden() -> bool:
 	return not _hud_blockers.is_empty()
 
 
+## O passeio de plataforma ocupa a tela toda: a barra de abas some (só o desenho; a casca não se rearruma).
+var _tab_blockers: Dictionary = {}
+
+
+func set_tabs_hidden(key: String, on: bool) -> void:
+	if on:
+		_tab_blockers[key] = true
+	else:
+		_tab_blockers.erase(key)
+	var shown := _tab_blockers.is_empty()
+	(get_node("Layout/TabBar") as Control).modulate.a = 1.0 if shown else 0.0
+	_tab_art.visible = shown
+
+
+func tabs_hidden() -> bool:
+	return not _tab_blockers.is_empty()
+
+
 ## Linha 2 do HUD: esconde por uma chave (a roleta, a barra da horta... pedem por aqui) ou pelos bloqueios
 ## automáticos de `_check_row2`.
 func set_row2_blocker(key: String, on: bool) -> void:

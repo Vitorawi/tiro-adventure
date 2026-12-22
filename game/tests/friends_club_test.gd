@@ -388,11 +388,11 @@ func _aids_new() -> void:
 	_progress().stats["leash_walk:to_park"] = 1
 	# A conta de pontos do Passear junto antigo é provada na Rua das flores (a da Volta na praça é a corrida do percurso).
 	for key: String in ["courage_level", "quests"]:
-		(db.get("walks").walks.flower_street.requirements as Dictionary).erase(key)
-	_progress().stats["leash_walk:flower_street"] = 3
+		(db.get("walks").walks.sunset_walk.requirements as Dictionary).erase(key)
+	_progress().stats["leash_walk:sunset_walk"] = 3
 	state.get("dog").needs["energy"] = 100.0
 	state.get("dog").updated_at = float(state.get("test_time"))
-	var plan: Dictionary = state.call("start_leash_walk", "flower_street")
+	var plan: Dictionary = state.call("start_leash_walk", "sunset_walk")
 	check(not plan.has("error") and (plan.aids.ingredient as Array) == ["zucchini"] and int(plan.aids.forgive_scare) == 1, "o plano grava as ajudas: %s" % [plan.get("aids", plan.get("error"))])
 	if plan.has("error"):
 		friends.pacoca.leash_aid["ingredient"] = original
@@ -427,7 +427,7 @@ func _aids_new() -> void:
 	check(_inventory().count("zucchini") - count_before == 1, "a Paçoca trouxe 1 ingrediente (%d)" % (_inventory().count("zucchini") - count_before))
 	check(int((done.items as Dictionary).get("zucchini", 0)) == 1, "o cartão de volta mostra o ingrediente")
 	state.get("dog").needs["energy"] = 100.0
-	var plan2: Dictionary = state.call("start_leash_walk", "flower_street")
+	var plan2: Dictionary = state.call("start_leash_walk", "sunset_walk")
 	if not plan2.has("error"):
 		_advance(120.0)
 		var count2: int = _inventory().count("zucchini")

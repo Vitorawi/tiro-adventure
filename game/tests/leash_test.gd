@@ -117,14 +117,16 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
 	var park_first: Dictionary = (db.get("walks").walks.park_loop.leash.first as Dictionary).duplicate(true)
-	(db.get("walks").walks.flower_street.leash as Dictionary).erase("first")  # as voltas deste teste são as completas; a calma da 1ª vez é o caso 16
+	(db.get("walks").walks.forest_trail.leash as Dictionary).erase("first")  # as voltas deste teste são as completas; a calma da 1ª vez é o caso 16
 	state.set_script(load("res://tests/friend_clock.gd"))
 	rules = load("res://scripts/state/leash_rules.gd")
 	root.get_node("Events").connect("leash_walk_finished", func(result: Dictionary) -> void: finished.append(result))
 
-	# Praça e mata (etapa 03): sunset_walk/flower_street/forest_trail/park_lookout pedem degraus de coragem e
+	# Praça e mata (etapa 03): sunset_walk/forest_trail/forest_trail/park_lookout pedem degraus de coragem e
 	# a trilha pede o Guia; este teste mede o motor do passeio, não a porta, então tira esses requisitos em memória.
-	for route: String in ["flower_street", "sunset_walk", "forest_trail", "park_lookout"]:
+	# A trilha tem 2 sustos; este teste usa um só (a história substitui o susto do caminho).
+	db.get("walks").walks.forest_trail.leash["scare_count"] = 1
+	for route: String in ["forest_trail", "sunset_walk", "park_lookout"]:
 		var requirements: Dictionary = db.get("walks").walks[route].requirements
 		requirements.erase("courage_level")
 		requirements.erase("quests")
@@ -135,7 +137,7 @@ func _run() -> void:
 	check(str(rules.call("period_key", T0 + 8 * 3600.0, db.get("growth").moments.periods)).ends_with(":morning"), "8h é manhã")
 
 	# 1. Plano determinístico e dentro dos limites
-	for route: String in ["flower_street", "flower_street", "forest_trail", "sunset_walk", "park_lookout"]:
+	for route: String in ["forest_trail", "forest_trail", "sunset_walk", "park_lookout"]:
 		var block := _leash(route)
 		for seed in [1, 7, 4242, 99999]:
 			var a: Dictionary = rules.call("plan", block, db.get("leash"), seed, {}, true)
@@ -167,10 +169,10 @@ func _run() -> void:
 			for x in scents.size():
 				for y in range(x + 1, scents.size()):
 					check(absf(scents[x] - scents[y]) >= 1.2 / float(a.duration) - 0.001, "%s: achados afastados" % route)
-	var other: Dictionary = rules.call("plan", _leash("flower_street"), db.get("leash"), 12, {}, true)
-	var same: Dictionary = rules.call("plan", _leash("flower_street"), db.get("leash"), 13, {}, true)
+	var other: Dictionary = rules.call("plan", _leash("forest_trail"), db.get("leash"), 12, {}, true)
+	var same: Dictionary = rules.call("plan", _leash("forest_trail"), db.get("leash"), 13, {}, true)
 	check(JSON.stringify(other) != JSON.stringify(same), "semente diferente muda o plano")
-	var no_friend: Dictionary = rules.call("plan", _leash("flower_street"), db.get("leash"), 12, {}, false)
+	var no_friend: Dictionary = rules.call("plan", _leash("forest_trail"), db.get("leash"), 12, {}, false)
 	check(not no_friend.events.any(func(e: Dictionary) -> bool: return e.kind == "friend"), "amigo não liberado não aparece")
 
 	# 2. Erros de começar
@@ -183,20 +185,20 @@ func _run() -> void:
 	state.get("progress").claimed_quests["nina_meet"] = true
 	check(str(state.call("leash_walk_error", "park_loop")) == "", "liberada")
 	state.get("dog").sleeping = true
-	check(str(state.call("leash_walk_error", "flower_street")) == "Tiro está dormindo", "dormindo")
+	check(str(state.call("leash_walk_error", "forest_trail")) == "Tiro está dormindo", "dormindo")
 	state.get("dog").sleeping = false
 	state.get("dog").needs["energy"] = 10.0
-	check(str(state.call("leash_walk_error", "flower_street")).begins_with("Tiro está cansado"), "sem energia")
+	check(str(state.call("leash_walk_error", "forest_trail")).begins_with("Tiro está cansado"), "sem energia")
 	_rest()
-	check(str(state.call("start_walk", "flower_street")) == "", "sai para passear por tempo")
-	check(str(state.call("leash_walk_error", "flower_street")) == str(state.call("away_text")), "viagem em andamento bloqueia")
+	check(str(state.call("start_walk", "forest_trail")) == "", "sai para passear por tempo")
+	check(str(state.call("leash_walk_error", "forest_trail")) == str(state.call("away_text")), "viagem em andamento bloqueia")
 	check(str(state.call("start_walk", "park_trail_only")) != "", "caminho inexistente não sai por tempo")
 	_fresh()
-	var open_plan: Dictionary = state.call("start_leash_walk", "flower_street")
-	check(str(state.call("leash_walk_error", "flower_street")) == "Já tem um passeio junto aberto", "uma rodada por vez")
-	check(str(state.call("start_leash_walk", "flower_street").get("error", "")) != "", "segunda rodada recusada")
+	var open_plan: Dictionary = state.call("start_leash_walk", "forest_trail")
+	check(str(state.call("leash_walk_error", "forest_trail")) == "Já tem um passeio junto aberto", "uma rodada por vez")
+	check(str(state.call("start_leash_walk", "forest_trail").get("error", "")) != "", "segunda rodada recusada")
 	_advance(601.0)
-	check(str(state.call("leash_walk_error", "flower_street")) == "", "rodada aberta há mais de 10 min é descartada")
+	check(str(state.call("leash_walk_error", "forest_trail")) == "", "rodada aberta há mais de 10 min é descartada")
 	check(open_plan.has("id"), "plano tem id")
 
 	# 3. Rodada perfeita (sunset_walk: 5 cheiros, 2 sustos)
@@ -248,8 +250,8 @@ func _run() -> void:
 
 	# 6. Rodada ruim
 	_fresh()
-	state.get("park").routes["flower_street"] = 1  # já passeada: sem os 3 de "caminho novo"
-	var bad := _round("flower_street", false)
+	state.get("park").routes["forest_trail"] = 1  # já passeada: sem os 3 de "caminho novo"
+	var bad := _round("forest_trail", false)
 	check(int(bad.paws) == 1, "ruim ainda dá 1 patinha (veio %d)" % int(bad.paws))
 	check(int(bad.courage) == 5, "ruim: coragem base 5 (veio %d)" % int(bad.courage))
 	check(bad.items.is_empty(), "ruim: nada de achado")
@@ -323,7 +325,7 @@ func _run() -> void:
 	check(finished.is_empty() and _courage() == 0, "nada foi pago")
 	# O relógio de parede também vale: terminar antes do mínimo é recusado mesmo com relatório "bom".
 	_fresh()
-	var rush: Dictionary = state.call("start_leash_walk", "flower_street")
+	var rush: Dictionary = state.call("start_leash_walk", "forest_trail")
 	_advance(5.0)
 	check((state.call("leash_walk_finish", str(rush.id), _report(rush, true)) as Dictionary).has("error"), "terminar em 5 s é recusado")
 	_advance(25.0)
@@ -334,9 +336,9 @@ func _run() -> void:
 	var active: Array = state.get("progress").call("active_steps").values()
 	check(not active.is_empty(), "há um passo ativo para a fixture")
 	# O evento da Pipoca saiu do jogo (ela é apresentada na Praça); a fixture o recria só para testar o motor.
-	db.get("leash").story_events["pipoca_meet"] = {"quest": str(active[0]), "route": "flower_street", "friend": "pipoca", "scare": "friend_jump", "at": 0.35, "courage": 2, "forced_calm": true}
-	state.get("park").routes["flower_street"] = 1
-	var story_plan: Dictionary = state.call("start_leash_walk", "flower_street")
+	db.get("leash").story_events["pipoca_meet"] = {"quest": str(active[0]), "route": "forest_trail", "friend": "pipoca", "scare": "friend_jump", "at": 0.35, "courage": 2, "forced_calm": true}
+	state.get("park").routes["forest_trail"] = 1
+	var story_plan: Dictionary = state.call("start_leash_walk", "forest_trail")
 	var story_index := -1
 	var scares_left := 0
 	for event: Dictionary in story_plan.events:
@@ -354,17 +356,17 @@ func _run() -> void:
 	check(not story_result.has("error") and str(story_result.story) == "pipoca_meet", "história acalmada: " + str(story_result.get("error", "")))
 	check(int(story_result.courage) == 12, "5 do passeio + 2 da história + 5 da primeira vez com a Pipoca (veio %d)" % int(story_result.courage))
 	check(_stat("calm") == 1, "calm conta o acalmado")
-	var story_again := _round("flower_street", true)
+	var story_again := _round("forest_trail", true)
 	check(int(story_again.courage) == 0, "a história só paga uma vez (veio %d)" % int(story_again.courage))
 	db.get("leash").story_events.erase("pipoca_meet")
 	_fresh()
-	var plain: Dictionary = state.call("start_leash_walk", "flower_street")
+	var plain: Dictionary = state.call("start_leash_walk", "forest_trail")
 	check(not plain.events.any(func(e: Dictionary) -> bool: return e.kind == "story"), "sem a missão ativa, o evento é ignorado")
 
 	# 9. Cancelar devolve a energia e não conta nada
 	_fresh()
 	var energy_start := float(state.get("dog").call("get_need", "energy", T0))
-	var cancel_plan: Dictionary = state.call("start_leash_walk", "flower_street")
+	var cancel_plan: Dictionary = state.call("start_leash_walk", "forest_trail")
 	check(float(state.get("dog").call("get_need", "energy", T0)) < energy_start, "energia gasta")
 	check(str(state.call("cancel_leash_walk", "outro")) != "", "cancelar com id errado")
 	check(str(state.call("cancel_leash_walk", str(cancel_plan.id))) == "", "cancela")
@@ -401,39 +403,39 @@ func _run() -> void:
 
 	# 13. DEV
 	_fresh()
-	var dev_good: Dictionary = state.call("dev_leash_walk", "flower_street", true)
+	var dev_good: Dictionary = state.call("dev_leash_walk", "forest_trail", true)
 	check(not dev_good.has("error") and int(dev_good.paws) >= 2, "DEV perfeito: " + str(dev_good.get("error", "")))
 	_rest()
-	var dev_bad: Dictionary = state.call("dev_leash_walk", "flower_street", false)
+	var dev_bad: Dictionary = state.call("dev_leash_walk", "forest_trail", false)
 	check(not dev_bad.has("error") and int(dev_bad.paws) == 1, "DEV ruim: " + str(dev_bad.get("error", "")))
 
 	# 14. Cheiro sem nada na 1ª rodada do dia vira momento de Coragem (fixture: tabela só com "nada")
 	_fresh()
-	var original_finds: Array = (db.get("walks").walks.flower_street.leash.finds as Array).duplicate(true)
-	db.get("walks").walks.flower_street.leash["finds"] = [["", 1]]
-	state.get("park").routes["flower_street"] = 1  # sem coragem de caminho novo: nenhum degrau e nenhum momento por isso
+	var original_finds: Array = (db.get("walks").walks.forest_trail.leash.finds as Array).duplicate(true)
+	db.get("walks").walks.forest_trail.leash["finds"] = [["", 1]]
+	state.get("park").routes["forest_trail"] = 1  # sem coragem de caminho novo: nenhum degrau e nenhum momento por isso
 	var moments_before := int(state.get("growth").moments.get("brave", 0))
-	var empty_round := _round("flower_street", true)
+	var empty_round := _round("forest_trail", true)
 	check(empty_round.items.is_empty(), "tabela vazia não dá item")
 	check(int(state.get("growth").moments.get("brave", 0)) > moments_before, "mas dá um momento de Coragem na 1ª do dia")
 	var moments_after := int(state.get("growth").moments.get("brave", 0))
-	_round("flower_street", true)
+	_round("forest_trail", true)
 	check(int(state.get("growth").moments.get("brave", 0)) == moments_after, "só na primeira rodada do dia")
-	db.get("walks").walks.flower_street.leash["finds"] = original_finds
+	db.get("walks").walks.forest_trail.leash["finds"] = original_finds
 
 	# 15. Decisão do Vitor (08/12): Passear junto rende o passeio cheio; Deixar passear, metade da experiência.
 	_fresh()
-	var park_def: Dictionary = db.get("walks").walks.flower_street
+	var park_def: Dictionary = db.get("walks").walks.forest_trail
 	var full_xp := int(park_def.rewards.skill_xp.adventure)
 	var xp_before := int(state.get("progress").skills.get("adventure", 0))
 	var coins_before := int(state.get("coins"))
-	var together := _round("flower_street", true)
+	var together := _round("forest_trail", true)
 	check(int(state.get("progress").skills.get("adventure", 0)) - xp_before == full_xp, "junto dá a experiência cheia (%d)" % full_xp)
 	var coin_bonus := roundi(float(park_def.rewards.coins) * float(db.get("leash").game.score_bonus.coins_ratio))
 	check(coin_bonus > 0 and int(together.coins) == int(park_def.rewards.coins) + coin_bonus and int(state.get("coins")) - coins_before == int(together.coins) + int(together.get("level_gift", {}).get("coins", 0)), "junto dá as moedas do caminho e o bônus da pontuação (%d)" % int(together.coins))
 	_rest()
 	xp_before = int(state.get("progress").skills.get("adventure", 0))
-	var start_error := str(state.call("start_walk", "flower_street"))
+	var start_error := str(state.call("start_walk", "forest_trail"))
 	check(start_error == "", "Deixar passear começa: " + start_error)
 	_advance(float(park_def.get("seconds", park_def.get("minutes", 120))) + 5.0)
 	state.call("return_due_walk", false)
@@ -443,29 +445,29 @@ func _run() -> void:
 
 	# 16. Primeiro passeio da Volta curto e calmo (`leash.first`), Pular e Terminar no meio
 	_fresh()
-	var first_block: Dictionary = _leash("flower_street").merged(park_first, true)
+	var first_block: Dictionary = _leash("forest_trail").merged(park_first, true)
 	var short_plan: Dictionary = rules.call("plan", first_block, db.get("leash"), 5, {}, false)
 	check(int(short_plan.duration) <= 30 and int(short_plan.duration) < int(db.get("leash").duration), "o primeiro passeio é curto (%d s)" % int(short_plan.duration))
 	check(not short_plan.events.any(func(e: Dictionary) -> bool: return e.kind in ["scent", "scare", "friend", "story"]), "o primeiro passeio não tem cheiro, susto nem amigo")
-	(db.get("walks").walks.flower_street.leash as Dictionary)["first"] = park_first
-	var real_first: Dictionary = state.call("start_leash_walk", "flower_street")
+	(db.get("walks").walks.forest_trail.leash as Dictionary)["first"] = park_first
+	var real_first: Dictionary = state.call("start_leash_walk", "forest_trail")
 	check(int(real_first.duration) == int(short_plan.duration) and not real_first.events.any(func(e: Dictionary) -> bool: return e.kind in ["scent", "scare"]), "o motor usa o bloco calmo só na 1ª vez")
 	state.call("cancel_leash_walk", str(real_first.id))
-	state.get("progress").stats["leash_walk:flower_street"] = 1
-	var real_second: Dictionary = state.call("start_leash_walk", "flower_street")
+	state.get("progress").stats["leash_walk:forest_trail"] = 1
+	var real_second: Dictionary = state.call("start_leash_walk", "forest_trail")
 	check(int(real_second.duration) == int(db.get("leash").duration) and real_second.events.any(func(e: Dictionary) -> bool: return e.kind == "scare"), "a 2ª volta já é a completa, com susto")
 	state.call("cancel_leash_walk", str(real_second.id))
-	(db.get("walks").walks.flower_street.leash as Dictionary).erase("first")
+	(db.get("walks").walks.forest_trail.leash as Dictionary).erase("first")
 	_fresh()
-	check(int((rules.call("plan", _leash("flower_street"), db.get("leash"), 5, {}, false) as Dictionary).duration) == int(db.get("leash").duration), "outros caminhos seguem no tempo padrão")
+	check(int((rules.call("plan", _leash("forest_trail"), db.get("leash"), 5, {}, false) as Dictionary).duration) == int(db.get("leash").duration), "outros caminhos seguem no tempo padrão")
 	# Terminar no meio: valendo o trecho andado, nunca mais que o passeio todo
 	_fresh()
-	var full_def: Dictionary = db.get("walks").walks.flower_street
-	var full_run := _round("flower_street", true)
+	var full_def: Dictionary = db.get("walks").walks.forest_trail
+	var full_run := _round("forest_trail", true)
 	var full_courage_gain := int(full_run.courage)
 	_fresh()
 	_rest()
-	var early_plan: Dictionary = state.call("start_leash_walk", "flower_street")
+	var early_plan: Dictionary = state.call("start_leash_walk", "forest_trail")
 	var dur := float(early_plan.duration)
 	var half_report: Dictionary = rules.call("report_for", early_plan, db.get("leash"), "perfect", dur * 0.6, 0.6)
 	var courage_before_early := _courage()
@@ -494,7 +496,7 @@ func _run() -> void:
 	var early_run: Dictionary = state.call("leash_walk_finish", str(early_plan.id), half_report)
 	check(not early_run.has("error"), "Terminar no meio passa no validate: " + str(early_run.get("error", "")))
 	check(bool(early_run.early) and absf(float(early_run.progress) - 0.6) < 0.001, "resultado marca o fim antecipado")
-	check(_stat("leash_walk:flower_street") == 1 and _stat("route:flower_street") == 1, "Terminar cedo conta o caminho")
+	check(_stat("leash_walk:forest_trail") == 1 and _stat("route:forest_trail") == 1, "Terminar cedo conta o caminho")
 	var full_with_bonus := int(full_def.rewards.coins) + roundi(float(full_def.rewards.coins) * float(db.get("leash").game.score_bonus.coins_ratio))
 	check(int(early_run.coins) == roundi(float(full_with_bonus) * 0.6) and int(early_run.coins) < full_with_bonus, "moedas proporcionais ao trecho (%d)" % int(early_run.coins))
 	check(int(state.get("coins")) - coins_before_early == int(early_run.coins), "só as moedas proporcionais entram")
@@ -507,8 +509,8 @@ func _run() -> void:
 	# Antes de metade: não gasta a coragem cheia do período
 	_fresh()
 	_rest()
-	state.get("park").routes["flower_street"] = 1  # sem a coragem de caminho novo: só a do passeio conta aqui
-	var quick_plan: Dictionary = state.call("start_leash_walk", "flower_street")
+	state.get("park").routes["forest_trail"] = 1  # sem a coragem de caminho novo: só a do passeio conta aqui
+	var quick_plan: Dictionary = state.call("start_leash_walk", "forest_trail")
 	_advance(float(quick_plan.duration) * 0.3)
 	var quick: Dictionary = state.call("leash_walk_finish", str(quick_plan.id), rules.call("report_for", quick_plan, db.get("leash"), "none", float(quick_plan.duration) * 0.3, 0.3))
 	check(not quick.has("error") and int(quick.courage) == 0 and int(quick.paws) == 1, "a 30%%: 1 patinha e sem coragem cheia (%s)" % str(quick))

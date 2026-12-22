@@ -34,9 +34,39 @@ static func chunk_def(id: String, d: Dictionary = {}) -> Dictionary:
 	return {}
 
 
-static func level_cfg(level: int, d: Dictionary) -> Dictionary:
+## Nível `level` da tabela geral, com o que o caminho troca por cima (`routes.<rota>.levels`).
+static func level_cfg(level: int, d: Dictionary, route: String = "") -> Dictionary:
 	var table: Array = d.get("levels", [])
-	return table[clampi(level, 1, table.size()) - 1] if not table.is_empty() else {"speed": 1.0, "max_d": 3, "hard": 0.0, "scares": 1}
+	if table.is_empty():
+		return {"speed": 1.0, "mix": [100, 0, 0, 0, 0], "scares": 1}
+	var index := clampi(level, 1, table.size()) - 1
+	var result: Dictionary = table[index]
+	var own: Array = d.get("routes", {}).get(route, {}).get("levels", [])
+	if index < own.size():
+		result = result.merged(own[index] as Dictionary, true)
+	return result
+
+
+## Tema do caminho (desenhos): {id, skins (nome genérico -> desenho), overhead, scare, scare_hint}.
+static func theme_of(route: String, d: Dictionary = {}) -> Dictionary:
+	if d.is_empty():
+		d = data()
+	var id := str(d.get("routes", {}).get(route, {}).get("theme", "park"))
+	var result: Dictionary = (d.get("themes", {}).get(id, {}) as Dictionary).duplicate(true)
+	result["id"] = id
+	return result
+
+
+## O trecho existe neste caminho (sem `routes` = em todos) e já neste nível (`from`)?
+static func chunk_fits(def: Dictionary, route: String, level: int) -> bool:
+	return (not def.has("routes") or route in (def.routes as Array)) and int(def.get("from", 1)) <= level
+
+
+## Cortes das patinhas (2 e 3) deste plano: os do nível, senão os gerais.
+static func paw_thresholds(p: Dictionary) -> Array:
+	var d := data()
+	var route := str((p.get("course", {}) as Dictionary).get("route", p.get("route", "")))
+	return level_cfg(int(p.get("level", 1)), d, route).get("paws", d.get("paws", [0.22, 0.42]))
 
 
 # --- Plano ------------------------------------------------------------------------------------------------------------
@@ -61,22 +91,24 @@ static func plan(route: String, leash_block: Dictionary, seed: int, level: int =
 		for id: String in cfg.first:
 			ids.append(id)
 	else:
-		ids = _compose(d, cfg, leash_block, rng, level, story, friend, buddy)
+		ids = _compose(d, route, leash_block, rng, level, story, friend, buddy, walks)
 	var powers: Array = []
 	if not first and walks >= 2:
 		powers = _place_powers(d, ids, rng, int(cfg.get("powers", 2)))
-	var result := plan_from_ids(route, ids, level, {"seed": seed, "story": story, "friend": friend, "buddy": buddy, "powers": powers, "pace": 0.92 if first else 1.0})
+	var scares: Array = leash_block.get("scares", [])
+	var result := plan_from_ids(route, ids, level, {"seed": seed, "story": story, "friend": friend, "buddy": buddy, "powers": powers, "pace": 0.92 if first else 1.0,
+			"scare_id": str(scares[0]) if not scares.is_empty() else ""})
 	(result.unlocks as Dictionary)["powers"] = walks >= 2
 	return result
 
 
 ## Plano de uma lista fixa de trechos (a 1ª vez, os testes e as capturas). `opts`: {seed, story, friend, buddy, powers,
-## pace (ritmo), frac (usa esta fração da rodada para a velocidade de TODOS os trechos)}.
+## pace (ritmo), frac (usa esta fração da rodada para a velocidade de TODOS os trechos), scare_id}.
 static func plan_from_ids(route: String, ids: Array, level: int = 1, opts: Dictionary = {}) -> Dictionary:
 	var d := data()
 	var cfg: Dictionary = d.routes[route]
 	level = clampi(level, 1, (d.levels as Array).size())
-	var lv := level_cfg(level, d)
+	var lv := level_cfg(level, d, route)
 	var base: Array = cfg.speed
 	var pace := float(opts.get("pace", 1.0))
 	var total := float(cfg.seconds)
@@ -111,6 +143,9 @@ static func plan_from_ids(route: String, ids: Array, level: int = 1, opts: Dicti
 		if str(buddy.get("effect", "")) == "longer_warn":
 			result["warn_seconds"] = 1.0 + float(buddy.get("value", 0))
 	var w := world(result)
+	var scare_id := str(opts.get("scare_id", ""))
+	if scare_id == "":
+		scare_id = str(theme_of(route, d).get("scare", "pigeons"))
 	var events: Array = []
 	for dig: Dictionary in w.digs:
 		events.append({"t": _time_at(w, float(dig.x)), "kind": "scent", "id": "scent"})
@@ -118,7 +153,7 @@ static func plan_from_ids(route: String, ids: Array, level: int = 1, opts: Dicti
 	for hazard: Dictionary in w.hazards:
 		if str(hazard.kind) != "pigeons":
 			continue
-		var event := {"t": float(hazard.t_col), "kind": "scare", "id": "pigeons"}
+		var event := {"t": float(hazard.t_col), "kind": "scare", "id": scare_id}
 		if first_pigeons and not story.is_empty():
 			event = {"t": float(hazard.t_col), "kind": "story", "id": str(story.get("id", "")), "scare": str(story.get("scare", "")),
 					"friend": str(story.get("friend", "")), "forced_calm": bool(story.get("forced_calm", false))}
@@ -136,135 +171,311 @@ static func plan_from_ids(route: String, ids: Array, level: int = 1, opts: Dicti
 	return result
 
 
-## Monta a ordem dos trechos: começo, miolo (cheiros, ossos, sustos, amigo, brincadeira e respiro) e reta final.
-static func _compose(d: Dictionary, cfg: Dictionary, block: Dictionary, rng: RandomNumberGenerator, level: int, story: Dictionary, friend: String, buddy: Dictionary) -> Array[String]:
-	var lv := level_cfg(level, d)
-	var max_d := int(lv.max_d)
+## O treino da coleira no percurso: trechos fixos de `training` com as paradas em `world.lessons`. Mesmas chaves que
+## `GameState.start_leash_training` devolve (rota vazia; o desenho usa `course.route`), sem relógio de prêmio.
+static func training_plan() -> Dictionary:
+	var d := data()
+	var cfg: Dictionary = d.training
+	var result := plan_from_ids(str(cfg.route), cfg.chunks, 1, {"seed": 1, "frac": 0.0, "pace": float(cfg.speed)})
+	result["id"] = "training"
+	result["route"] = ""
+	result["training"] = true
+	result["tutorial"] = false
+	result["hit_window"] = 0.3
+	result.unlocks = {"double": true, "duck": true, "powers": false, "bone": true}
+	return result
+
+
+## Monta a ordem dos trechos: começo, miolo (novidade do nível, cheiros, ossos, sustos, amigo, respiro e brincadeira) e
+## reta final. A escolha roda pelo contador de passeios (`walks`): passeios seguidos pegam trechos diferentes.
+static func _compose(d: Dictionary, route: String, block: Dictionary, rng: RandomNumberGenerator, level: int, story: Dictionary, friend: String, buddy: Dictionary, walks: int) -> Array[String]:
+	var cfg: Dictionary = d.routes[route]
+	var lv := level_cfg(level, d, route)
+	var mix: Array = lv.mix
+	var novelty := str(lv.get("new", ""))
 	var roles := {}
+	var intros: Array = []
 	for chunk: Dictionary in d.chunks:
+		if not chunk_fits(chunk, route, level):
+			continue
+		if novelty != "" and str(chunk.get("intro", "")) == novelty:
+			intros.append(chunk)
+			continue
 		if not roles.has(str(chunk.role)):
 			roles[str(chunk.role)] = []
 		(roles[str(chunk.role)] as Array).append(chunk)
 	var effect := str(buddy.get("effect", ""))
-	var body: Array = []  # [{id, role}]
-	# Cheiros: exatamente os do caminho, todos diferentes; os fáceis primeiro, os difíceis só se faltar.
-	var finds: Array = _shuffled(roles.find, rng)
-	var ranked: Array = []
-	for hard in [0, 1, 2, 3]:
-		for chunk: Dictionary in finds:
-			if maxi(0, int(chunk.d) - max_d) == hard:
-				ranked.append(chunk)
+	var used := {}
+	var take := func(role: String, count: int, only: Array = []) -> Array:
+		var pool: Array = roles.get(role, []) if only.is_empty() else only
+		return _pick(route, role, pool, count, mix, level, walks, used)
+	var body: Array = []  # defs
+	var intro: Dictionary = {}
+	if not intros.is_empty():
+		intro = intros[walks % intros.size()]
+		used[str(intro.id)] = true
 	var scents := int(block.get("scents", 0)) + (int(buddy.get("value", 0)) if effect == "more_scents" else 0)
-	for i in mini(scents, ranked.size()):
-		body.append({"id": str(ranked[i].id), "role": "find"})
-	# Três ossos: um trecho de osso por osso (repete se a dificuldade não dá três).
-	var bones: Array = []
-	for chunk: Dictionary in _shuffled(roles.bone, rng):
-		if int(chunk.d) <= max_d:
-			bones.append(chunk)
-	for i in int(cfg.get("bones", 3)):
-		if not bones.is_empty():
-			body.append({"id": str(bones[i % bones.size()].id), "role": "bone"})
+	var bones := int(cfg.get("bones", 3))
+	# A novidade pode ser ela mesma um cheiro ou um osso: conta na cota.
+	if not intro.is_empty() and str(intro.role) == "find":
+		scents -= 1
+	if not intro.is_empty() and str(intro.role) == "bone":
+		bones -= 1
+	body.append_array(take.call("find", scents))
+	body.append_array(take.call("bone", bones))
 	var scares := 0
 	if int(block.get("scare_count", 0)) > 0:
 		scares = mini(int(block.scare_count) + (1 if level >= 5 else 0), int(lv.get("scares", 1)))
 	if not story.is_empty():
 		scares = maxi(1, scares)
-	for i in scares:
-		body.append({"id": str(roles.scare[i % (roles.scare as Array).size()].id), "role": "scare"})
+	body.append_array(take.call("scare", scares))
 	if friend != "" or not buddy.is_empty():
-		body.append({"id": str(roles.friend[0].id), "role": "friend"})
-	# Brincadeira (e um respiro a cada ~5 trechos) até completar o tempo do caminho.
+		body.append_array(take.call("friend", 1))
+	var start: Dictionary = take.call("start", 1)[0]
+	var final: Dictionary = take.call("final", 1)[0]
+	var rest: Dictionary = take.call("rest", 1)[0]
+	# Brincadeira até completar o tempo do caminho (preferindo plataforma enquanto a cota não fecha).
+	var speed := lerpf(float(cfg.speed[0]), float(cfg.speed[1]), 0.5) * float(lv.speed)
+	var sec_per_col := float(d.tile.w) * pow(speed / float(cfg.speed[0]), float(d.tile.speed_exp)) / speed
 	var seconds := float(cfg.seconds)
-	var speed := 1.1 * float(lv.speed)
-	var sec_per_col := float(d.tile.w) * pow(speed, float(d.tile.speed_exp)) / (float(cfg.speed[0]) * speed)
-	var cols := float((roles.start as Array)[0].w) + float((roles.final as Array)[0].w)
-	for item: Dictionary in body:
-		cols += float(chunk_def(item.id, d).w)
-	var plays: Array = []
-	for chunk: Dictionary in roles.play:
-		if int(chunk.d) <= max_d:
-			plays.append(chunk)
-	var used := {}
-	var added := 0
-	var rested := false
-	while added < 20:
-		var chunk: Dictionary
-		if not rested and body.size() >= 8 and added >= 1:
-			chunk = (roles.rest as Array)[0]
-			rested = true
-		else:
-			var pool: Array = []
-			var top: Array = []
-			for option: Dictionary in plays:
-				if used.has(str(option.id)):
-					continue
-				pool.append(option)
-				if int(option.d) == max_d:
-					top.append(option)
-			if pool.is_empty():
-				used.clear()
-				continue
-			var from: Array = top if not top.is_empty() and rng.randf() < float(lv.get("hard", 0.0)) else pool
-			chunk = from[rng.randi() % from.size()]
-		var estimate := (cols + float(chunk.w)) * sec_per_col
-		if added >= 1 and (cols * sec_per_col >= seconds - 0.5 or estimate > seconds + 3.5):
+	var want := float(lv.get("plat", 0.45))
+	var fixed: Array = body.duplicate()
+	fixed.append_array([start, final, rest])
+	if not intro.is_empty():
+		fixed.append(intro)
+	var plays: Array = roles.get("play", [])
+	for n in 12:
+		var cols := _cols(fixed)
+		if cols * sec_per_col >= seconds - 1.0:
 			break
-		if added == 0 and estimate > seconds + 5.6:
+		var pool: Array = plays
+		if _plat_fraction(fixed) < want:
+			var high := plays.filter(func(c: Dictionary) -> bool: return _has_plat(c))
+			if not high.is_empty():
+				pool = high
+		var picked: Array = _pick(route, "play", pool, 1, mix, level, walks, used, 4)
+		if picked.is_empty():
 			break
-		used[str(chunk.id)] = true
-		body.append({"id": str(chunk.id), "role": str(chunk.role)})
-		cols += float(chunk.w)
-		added += 1
-	var order := _order(body, rng, effect == "early_scents")
-	var result: Array[String] = [str((roles.start as Array)[0].id)]
+		if (cols + float(picked[0].w)) * sec_per_col > seconds + 3.5:
+			used.erase(str(picked[0].id))
+			break
+		fixed.append(picked[0])
+		body.append(picked[0])
+	# Cota de plataforma: troca trechos sem plataforma por outros do mesmo tipo com ela.
+	for i in body.size():
+		if _plat_fraction(fixed) >= want:
+			break
+		var old: Dictionary = body[i]
+		if _has_plat(old):
+			continue
+		var options: Array = (roles.get(str(old.role), []) as Array).filter(func(c: Dictionary) -> bool: return _has_plat(c))
+		var picked: Array = take.call(str(old.role), 1, options) if not options.is_empty() else []
+		if picked.is_empty():
+			continue
+		body[i] = picked[0]
+		fixed[fixed.find(old)] = picked[0]
+	var order := _order(body, intro, rest, rng, effect == "early_scents")
+	var result: Array[String] = [str(start.id)]
 	for item: Dictionary in order:
 		result.append(str(item.id))
-	result.append(str((roles.final as Array)[0].id))
+	result.append(str(final.id))
 	return result
 
 
-## Ordena o miolo: nunca o mesmo trecho seguido, nunca dois cheiros seguidos, ossos repetidos com 3 trechos no meio.
-static func _order(body: Array, rng: RandomNumberGenerator, early: bool) -> Array:
-	var best: Array = body
-	for gap in [3, 2, 1]:
-		for attempt in 200:
-			var left: Array = _shuffled(body, rng)
-			var out: Array = []
-			while not left.is_empty():
-				var options: Array = []
-				var finds_left := 0
-				for item: Dictionary in left:
-					if str(item.role) == "find":
-						finds_left += 1
-				for item: Dictionary in left:
-					var ok := true
-					if not out.is_empty():
-						var before: Dictionary = out[-1]
-						if str(before.id) == str(item.id) or (str(before.role) == "find" and str(item.role) == "find"):
-							ok = false
-					if ok and str(item.role) == "bone":
-						for back in mini(gap, out.size()):
-							if str((out[out.size() - 1 - back] as Dictionary).id) == str(item.id):
-								ok = false
-					if ok:
-						options.append(item)
-				if options.is_empty():
-					break
-				# Cheiros não podem sobrar para o fim: quando faltam separadores, o cheiro entra já.
-				var forced: Array = []
-				if finds_left > 0 and (early or finds_left * 2 - 1 >= left.size()):
-					for item: Dictionary in options:
-						if str(item.role) == "find":
-							forced.append(item)
-				var from: Array = forced if not forced.is_empty() else options
-				var pick: Dictionary = from[rng.randi() % from.size()]
-				left.erase(pick)
-				out.append(pick)
-			if left.is_empty():
-				return out
-			best = out + left
+static func _has_plat(def: Dictionary) -> bool:
+	return def.has("plats") or def.has("movers")
+
+
+static func _cols(list: Array) -> float:
+	var total := 0.0
+	for def: Dictionary in list:
+		total += float(def.w)
+	return total
+
+
+static func _plat_fraction(list: Array) -> float:
+	var high := 0.0
+	for def: Dictionary in list:
+		if _has_plat(def):
+			high += float(def.w)
+	return high / maxf(1.0, _cols(list))
+
+
+## `count` trechos de um tipo para este passeio. Entram os de dificuldade com peso no `mix` (d0 sempre); se forem poucos
+## para variar, somam-se os vizinhos (nunca abaixo de d3 do nível 8 em diante). A lista tem uma ordem fixa por caminho e a
+## janela anda um terço dela a cada passeio: três passeios seguidos repetem pouco.
+static func _pick(route: String, role: String, pool: Array, count: int, mix: Array, level: int, walks: int, used: Dictionary, wanted: int = 0) -> Array:
+	var result: Array = []
+	if count <= 0 or pool.is_empty():
+		return result
+	var mean := 0.0
+	var sum := 0.0
+	for k in mix.size():
+		mean += float(k + 1) * float(mix[k])
+		sum += float(mix[k])
+	mean /= maxf(1.0, sum)
+	var order := RandomNumberGenerator.new()
+	order.seed = hash("%s:%s" % [route, role])
+	var shuffled: Array = _shuffled(pool, order)
+	var ring: Array = shuffled.filter(func(c: Dictionary) -> bool: return int(c.d) == 0 or float(mix[int(c.d) - 1]) > 0.0)
+	var rest: Array = shuffled.filter(func(c: Dictionary) -> bool: return not ring.has(c) and (level < 8 or int(c.d) >= 3))
+	var goal := maxi(count, wanted) * 2 + 1
+	while ring.size() < goal and not rest.is_empty():
+		var nearest: Dictionary = rest[0]
+		for c: Dictionary in rest:
+			if absf(float(c.d) - mean) < absf(float(nearest.d) - mean):
+				nearest = c
+		rest.erase(nearest)
+		ring.append(nearest)
+	if ring.is_empty():
+		ring = shuffled
+	var from := walks * maxi(1, roundi(float(ring.size()) / 3.0))
+	for k in ring.size():
+		if result.size() >= count:
+			break
+		var def: Dictionary = ring[(from + k) % ring.size()]
+		if not used.has(str(def.id)):
+			used[str(def.id)] = true
+			result.append(def)
+	return result
+
+
+static func _order(body: Array, intro: Dictionary, rest: Dictionary, rng: RandomNumberGenerator, early: bool) -> Array:
+	var size := body.size() + 1 + (0 if intro.is_empty() else 1)
+	var best: Array = []
+	var best_score := 1.0e12
+	for attempt in 80:
+		var intro_at := rng.randi() % 3 if not intro.is_empty() else -1
+		var rest_at := clampi(roundi(float(size) * 0.6) + rng.randi() % 2 - 1, 3, size - 2)
+		var slots: Array = []
+		for i in size:
+			if i == intro_at or i == rest_at:
+				continue
+			var at := (float(i) + 0.5) / float(size)
+			var shape := 1.0 + 2.0 * at + 0.6 * sin(at * TAU * 2.2)
+			if at >= 0.65 and at <= 0.92:
+				shape += 1.6
+			slots.append([shape + rng.randf() * 0.3, i])
+		slots.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		var items: Array = []
+		for def: Dictionary in body:
+			var weight := float(def.d) + rng.randf() * 0.9
+			if early and str(def.role) == "find":
+				weight -= 2.0
+			items.append([weight, def])
+		items.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		var order: Array = []
+		order.resize(size)
+		order[rest_at] = rest
+		if intro_at >= 0:
+			order[intro_at] = intro
+		for n in mini(items.size(), slots.size()):
+			order[int(slots[n][1])] = items[n][1]
+		_split_finds(order, intro_at, rest_at)
+		var score := _order_score(order, early)
+		if score < best_score:
+			best_score = score
+			best = order
+	_raise_end(best, intro, rest)
 	return best
+
+
+## Garantia da curva: se o terço final não ficou mais difícil que o primeiro, troca um trecho difícil do começo por um
+## fácil do fim (sem mexer na novidade nem no respiro e sem juntar dois cheiros).
+static func _raise_end(order: Array, intro: Dictionary, rest: Dictionary) -> void:
+	for pass_index in 4:
+		var spots: Array = []
+		for i in order.size():
+			if order[i] != rest and int(order[i].d) > 0:
+				spots.append(i)
+		var third := spots.size() / 3
+		var first := 0
+		var last := 0
+		for k in third:
+			first += int(order[spots[k]].d)
+			last += int(order[spots[spots.size() - 1 - k]].d)
+		if third == 0 or last > first:
+			return
+		var done := false
+		for a in spots.size() - third:
+			for b in third:
+				var i: int = spots[a]
+				var j: int = spots[spots.size() - 1 - b]
+				if done or order[i] == intro or order[j] == intro or int(order[i].d) <= int(order[j].d):
+					continue
+				var swap: Dictionary = order[i]
+				order[i] = order[j]
+				order[j] = swap
+				if _finds_apart(order):
+					done = true
+				else:
+					order[j] = order[i]
+					order[i] = swap
+		if not done:
+			return
+
+
+static func _finds_apart(order: Array) -> bool:
+	for i in range(1, order.size()):
+		if str(order[i].role) == "find" and str(order[i - 1].role) == "find":
+			return false
+	return true
+
+
+## Separa cheiros vizinhos trocando um deles com o trecho de dificuldade mais parecida.
+static func _split_finds(order: Array, intro_at: int, rest_at: int) -> void:
+	for pass_index in 3:
+		for i in range(1, order.size()):
+			if str(order[i].role) != "find" or str(order[i - 1].role) != "find":
+				continue
+			var best := -1
+			var gap := 999.0
+			for j in order.size():
+				if j == intro_at or j == rest_at or str(order[j].role) == "find" or j == i or j == i - 1:
+					continue
+				if (j > 0 and str(order[j - 1].role) == "find") or (j + 1 < order.size() and str(order[j + 1].role) == "find"):
+					continue
+				var diff := absf(float(order[j].d) - float(order[i].d)) + absf(float(j - i)) * 0.01
+				if diff < gap:
+					gap = diff
+					best = j
+			if best >= 0:
+				var swap: Dictionary = order[i]
+				order[i] = order[best]
+				order[best] = swap
+
+
+static func _order_score(order: Array, early: bool) -> float:
+	var score := 0.0
+	var list: Array = []
+	for i in order.size():
+		var def: Dictionary = order[i]
+		if i > 0 and str(def.role) == "find" and str(order[i - 1].role) == "find":
+			score += 1000.0
+		if early and str(def.role) == "find" and i * 2 > order.size():
+			score += 5.0
+		if str(def.role) != "rest":
+			list.append(float(def.d))
+	var third := maxi(1, list.size() / 3)
+	var first := 0.0
+	var last := 0.0
+	var peak := 0.0
+	var peak_n := 0
+	var mean := 0.0
+	for i in list.size():
+		var value: float = list[i]
+		mean += value / float(list.size())
+		if i < third:
+			first += value / float(third)
+		if i >= list.size() - third:
+			last += value / float(third)
+		var at := (float(i) + 0.5) / float(list.size())
+		if at >= 0.62 and at <= 0.92:
+			peak += value
+			peak_n += 1
+	if last <= first + 0.01:
+		score += 500.0 + (first - last) * 20.0
+	return score - (last - first) * 4.0 - (peak / maxf(1.0, float(peak_n)) - mean) * 3.0
 
 
 static func _place_powers(d: Dictionary, ids: Array, rng: RandomNumberGenerator, count: int) -> Array:
@@ -300,17 +511,24 @@ static func _shuffled(list: Array, rng: RandomNumberGenerator) -> Array:
 # --- Mundo ------------------------------------------------------------------------------------------------------------
 
 ## Mundo do plano em unidades, listas ordenadas por x:
-## chunks {id,x0,x1,t0,t1,speed,tile}, blocks {x0,x1,top}, waters {x0,x1}, plats {i,x0,x1,top,skin,bounce,launch},
-## movers {i,x0,x1,a,b,top,period,t0,skin}, hazards {i,kind,x,y,box,w,y0,y1,vx,t_start,t_col,sign,event?}, treats {i,x,y},
-## puffs {i,trail,n,x,y}, digs {trail,event,x,y}, bones {i,event,x,y}, friends {event,id,x,y}, powers {i,id,x,y}, end, seconds.
+## theme, chunks {id,x0,x1,t0,t1,speed,tile}, blocks {x0,x1,top}, waters {x0,x1},
+## plats {i,x0,x1,top,skin,kind,bounce,power,launch,drop}, movers {i,x0,x1,a,b,top,period,t0,skin,kind},
+## hazards {i,kind (física),skin (desenho),x,y,box,w,y0,y1,vx,t_start,t_col,sign,event?; abelhão: amp,period,high},
+## winds {i,x0,x1,top}, lessons {i,x,t,need,stop,text,dot,item,item_x,item_y,until_x,done_x,slow},
+## treats {i,x,y}, puffs {i,trail,n,x,y}, digs {trail,event,x,y}, bones {i,event,x,y}, friends {event,id,x,y},
+## powers {i,id,x,y}, end, seconds. `skin` já vem traduzido pelo tema do caminho.
 ## `event` = índice em `plan.events` (preenchido quando o plano já os tem).
 static func world(p: Dictionary) -> Dictionary:
 	var d := data()
 	var course: Dictionary = p.course
 	var phys: Dictionary = d.physics
 	var row := float(d.tile.row)
-	var out := {"chunks": [], "blocks": [], "waters": [], "plats": [], "movers": [], "hazards": [], "treats": [], "puffs": [],
-			"digs": [], "bones": [], "friends": [], "powers": [], "end": float(course.length), "seconds": float(course.seconds)}
+	var theme := theme_of(str(course.route), d)
+	var names: Dictionary = theme.get("skins", {})
+	var overhead: Array = theme.get("overhead", ["bunting", "branch", "hive"])
+	var table: Dictionary = d.get("skins", {})
+	var out := {"theme": str(theme.id), "chunks": [], "blocks": [], "waters": [], "plats": [], "movers": [], "hazards": [], "winds": [], "lessons": [],
+			"treats": [], "puffs": [], "digs": [], "bones": [], "friends": [], "powers": [], "end": float(course.length), "seconds": float(course.seconds)}
 	var t := 0.0
 	var trail := 0
 	var forgive := float(phys.get("forgive", 6.0))
@@ -338,11 +556,27 @@ static func world(p: Dictionary) -> Dictionary:
 			else:
 				out.blocks.append({"x0": cx0, "x1": cx1, "top": top})
 		for plat: Array in def.get("plats", []):
+			var kind := str(plat[0])
+			var traits: Dictionary = table.get(kind, {})
 			out.plats.append({"x0": x0 + float(plat[1]) * tile, "x1": x0 + float(plat[2]) * tile, "top": float(plat[3]) * row,
-					"skin": str(plat[0]), "bounce": str(plat[0]) == "awning", "launch": str(plat[0]) == "seesaw"})
+					"skin": str(names.get(kind, kind)), "kind": kind, "bounce": traits.has("bounce"),
+					"power": float(phys[traits.bounce]) if traits.has("bounce") else 0.0,
+					"launch": bool(traits.get("launch", false)), "drop": bool(traits.get("drop", false))})
 		for mover: Array in def.get("movers", []):
 			out.movers.append({"x0": x0 + float(mover[1]) * tile, "x1": x0 + float(mover[2]) * tile, "a": float(mover[3]) * row,
-					"b": float(mover[4]) * row, "top": float(mover[3]) * row, "period": float(mover[5]), "t0": t, "skin": str(mover[0])})
+					"b": float(mover[4]) * row, "top": float(mover[3]) * row, "period": float(mover[5]), "t0": t,
+					"skin": str(names.get(str(mover[0]), mover[0])), "kind": str(mover[0])})
+		for wind: Array in def.get("winds", []):
+			out.winds.append({"x0": x0 + float(wind[0]) * tile, "x1": x0 + float(wind[1]) * tile, "top": float(wind[2]) * row})
+		var lessons: Variant = def.get("lesson", [])
+		for lesson: Dictionary in (lessons if lessons is Array else [lessons]):
+			var need := str(lesson.get("need", "none"))
+			var lx := x0 + float(lesson.col) * tile
+			var ring: Array = lesson.get("ring", [])
+			out.lessons.append({"x": lx, "t": t + (lx - x0) / speed, "need": need, "stop": need != "none", "text": str(lesson.get("text", "")),
+					"dot": str(lesson.get("dot", "")), "item": str(lesson.get("item", "")), "slow": bool(lesson.get("slow", false)),
+					"item_x": x0 + float(ring[0]) * tile if ring.size() == 2 else lx, "item_y": float(ring[1]) * row + 20.0 if ring.size() == 2 else 0.0,
+					"until_x": x0 + float(lesson.get("until", lesson.col)) * tile, "done_x": x0 + float(lesson.get("done", lesson.get("until", lesson.col))) * tile})
 		for key: String in def.get("rows", {}):
 			var line := str(def.rows[key])
 			var y := float(key.to_int()) * row
@@ -362,15 +596,21 @@ static func world(p: Dictionary) -> Dictionary:
 							out.friends.append({"id": str(course.friend), "x": x, "y": y})
 					"^":
 						out.hazards.append(_hazard("pot", x, y, 26.0 - forgive, y, y + 24.0, 0.0, 0.0, t_col))
+					"v", "V":
+						var bee := _hazard("bee", x, y, 26.0 - forgive, y, y + 24.0, 0.0, 0.0, t_col)
+						bee.merge({"amp": float(phys.bee_rows) * row, "period": float(phys.bee_period), "high": line[col] == "V"})
+						out.hazards.append(bee)
 					"h":
 						out.hazards.append(_hazard("hedgehog", x, y, 26.0 - forgive, y, y + 24.0, -25.0, t_col - 1.6, t_col))
 					"b":
 						out.hazards.append(_hazard("ball", x, y, 26.0 - forgive, y, y + 24.0, -80.0, t_col - 1.0, t_col))
 					"T":
 						var kinds := ["bunting", "branch", "hive"]
-						var kind: String = kinds[absi(hash("%d:%d:%d" % [int(p.seed), out.chunks.size(), col])) % 3]
-						var high := 70.0 if kind == "bunting" else 116.0
-						out.hazards.append(_hazard(kind, x, y, 30.0 - forgive, y + 26.0, y + high, 0.0, 0.0, t_col))
+						var pick := absi(hash("%d:%d:%d" % [int(p.seed), out.chunks.size(), col])) % 3
+						var high := 70.0 if pick == 0 else 116.0
+						var top_hazard := _hazard(str(kinds[pick]), x, y, 30.0 - forgive, y + 26.0, y + high, 0.0, 0.0, t_col)
+						top_hazard["skin"] = str(overhead[pick])
+						out.hazards.append(top_hazard)
 					"!":
 						out.hazards.append(_hazard("pigeons", x, y, 36.0 - forgive, y + 24.0, y + 120.0, -0.5 * speed, t_col - warn, t_col))
 		for arc: Array in def.get("arcs", []):
@@ -387,9 +627,12 @@ static func world(p: Dictionary) -> Dictionary:
 				var col := int(power.col)
 				out.powers.append({"id": str(power.id), "x": x0 + (float(col) + 0.5) * tile, "y": float(int(ground[col])) * row + 60.0})
 		t += span
-	for key: String in ["plats", "movers", "hazards", "treats", "puffs", "digs", "bones", "friends", "powers"]:
+	for hazard: Dictionary in out.hazards:
+		if not hazard.has("skin"):
+			hazard["skin"] = str(names.get(str(hazard.kind), hazard.kind))
+	for key: String in ["plats", "movers", "hazards", "winds", "lessons", "treats", "puffs", "digs", "bones", "friends", "powers"]:
 		var list: Array = out[key]
-		if key in ["plats", "movers"]:
+		if key in ["plats", "movers", "winds"]:
 			list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.x0) < float(b.x0))
 		else:
 			list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.x) < float(b.x))
@@ -417,6 +660,14 @@ static func hazard_x(h: Dictionary, t: float) -> float:
 	if str(h.kind) == "pigeons":
 		return float(h.x) + vx * (maxf(t, float(h.t_start)) - float(h.t_col))
 	return float(h.x) + vx * maxf(0.0, t - float(h.t_start))
+
+
+## Base da caixa do obstáculo no relógio `t` (o abelhão sobe e desce: baixo ou alto, `high`, quando o Tiro passa).
+static func hazard_y(h: Dictionary, t: float) -> float:
+	if str(h.kind) != "bee":
+		return float(h.y0)
+	var swing := 0.5 * cos(TAU * (t - float(h.t_col)) / float(h.period))
+	return float(h.y) + float(h.amp) * (0.5 + swing if bool(h.high) else 0.5 - swing)
 
 
 static func mover_top(m: Dictionary, t: float) -> float:
@@ -451,44 +702,43 @@ static func _link_events(w: Dictionary, events: Array) -> void:
 		n += 1
 
 
-## Biscoitos na trajetória REAL do salto, em torno da coluna do ponto alto (mesma integração da `Run`).
+## Biscoitos na trajetória REAL do salto, em torno da coluna do ponto alto (mesma integração da `Run`). Tipos: tap, full,
+## double, bounce (toldo/girassol mais perto), launch (gangorra) e glide (salto da mola e planada no vento).
 static func _arc(out: Dictionary, def: Dictionary, arc: Array, x0: float, tile: float, speed: float, d: Dictionary) -> void:
 	var phys: Dictionary = d.physics
 	var apex_col := float(arc[0])
 	var from := float(arc[1]) * float(d.tile.row)
 	var kind := str(arc[2])
-	var y := from
-	var vy := float(phys.jump_v)
-	if kind == "bounce":
-		vy = float(phys.bounce_v)
-	elif kind == "launch":
-		vy = float(phys.launch_v)
-	var ys: Array[float] = [y]
-	var apex := 0
-	var second := kind == "double"
-	var cut := kind == "tap"
-	for step in 120:
-		if cut and float(step) * STEP >= float(phys.min_hold) and vy > 0.0:
-			vy *= float(phys.jump_cut)
-			cut = false
-		if second and vy <= 0.0:
-			vy = float(phys.double_v)
-			second = false
-		vy -= float(phys.gravity_up if vy > 0.0 else phys.gravity_down) * STEP
-		y += vy * STEP
-		ys.append(y)
-		if y > ys[apex]:
-			apex = ys.size() - 1
-		if y < from - 40.0:
-			break
-	var apex_x := x0 + apex_col * tile
-	# Saltos de toldo/gangorra: o salto real parte do meio da plataforma.
-	if kind in ["bounce", "launch"]:
-		var skin := "awning" if kind == "bounce" else "seesaw"
+	var table: Dictionary = d.get("skins", {})
+	var spring: Array = []
+	var power := float(phys.jump_v)
+	if kind == "launch":
+		power = float(phys.launch_v)
+	if kind in ["bounce", "launch", "glide"]:
 		for plat: Array in def.get("plats", []):
-			if str(plat[0]) == skin:
-				apex_x = x0 + (float(plat[1]) + float(plat[2])) * 0.5 * tile + float(apex) * STEP * speed
-				break
+			var traits: Dictionary = table.get(str(plat[0]), {})
+			if not (traits.has("launch") if kind == "launch" else traits.has("bounce")):
+				continue
+			var middle := (float(plat[1]) + float(plat[2])) * 0.5
+			if spring.is_empty() or absf(middle - apex_col) < absf(float(spring[0]) - apex_col):
+				spring = [middle, float(plat[1]), float(plat[2])]
+				if kind != "launch":
+					power = float(phys[traits.bounce])
+	var path := _trajectory(phys, from, power, kind, [], 0.0, 0.0)
+	var apex := 0
+	for i in path.size():
+		if path[i] > path[apex]:
+			apex = i
+	var apex_x := x0 + apex_col * tile
+	# Saltos de mola/gangorra: o salto real parte da plataforma.
+	if not spring.is_empty():
+		var takeoff: float = x0 + float(spring[0]) * tile if kind == "launch" else x0 + (float(spring[1]) * tile - FEET + speed * 0.04)
+		apex_x = takeoff + float(apex) * STEP * speed
+	if kind == "glide":
+		var winds: Array = []
+		for wind: Array in def.get("winds", []):
+			winds.append([x0 + float(wind[0]) * tile, x0 + float(wind[1]) * tile, float(wind[2]) * float(d.tile.row)])
+		path = _trajectory(phys, from, power, kind, winds, apex_x - float(apex) * STEP * speed, speed)
 	var offsets: Array[float] = []
 	var count := 5
 	var gap := float(apex) * STEP * 0.34
@@ -502,11 +752,51 @@ static func _arc(out: Dictionary, def: Dictionary, arc: Array, x0: float, tile: 
 		"launch":
 			count = 7
 			gap = 0.13
+		"glide":
+			count = 9
+			gap = 0.13
 	for k in count:
-		offsets.append((float(k) - float(count - 1) * 0.5) * gap)
+		offsets.append(float(k) * gap if kind == "glide" else (float(k) - float(count - 1) * 0.5) * gap)
 	for off in offsets:
-		var index := clampi(apex + roundi(off / STEP), 0, ys.size() - 1)
-		out.treats.append({"x": apex_x + float(index - apex) * STEP * speed, "y": ys[index] + 20.0})
+		var index := clampi(apex + roundi(off / STEP), 0, path.size() - 1)
+		out.treats.append({"x": apex_x + float(index - apex) * STEP * speed, "y": path[index] + 20.0})
+
+
+static func _trajectory(phys: Dictionary, from: float, power: float, kind: String, winds: Array, start_x: float, speed: float) -> Array[float]:
+	var y := from
+	var vy := power
+	var ys: Array[float] = [y]
+	var second := kind == "double"
+	var cut := kind == "tap"
+	var hang := kind in ["full", "double"]
+	for step in 200:
+		if cut and float(step) * STEP >= float(phys.min_hold) and vy > 0.0:
+			vy *= float(phys.jump_cut)
+			cut = false
+		if second and vy <= 0.0:
+			vy = double_speed(phys, vy)
+			second = false
+		var g := float(phys.gravity_up if vy > 0.0 else phys.gravity_down)
+		if hang and absf(vy) < float(phys.hang_v):
+			g *= float(phys.hang_scale)
+		var floating := false
+		var x := start_x + float(step) * STEP * speed
+		for wind: Array in winds:
+			if vy <= 0.0 and x >= float(wind[0]) and x <= float(wind[1]) and y < float(wind[2]):
+				floating = true
+		vy -= g * (float(phys.wind_gravity) if floating else 1.0) * STEP
+		if floating:
+			vy = maxf(vy, -float(phys.wind_fall))
+		y += vy * STEP
+		ys.append(y)
+		if y < from - 40.0:
+			break
+	return ys
+
+
+## Velocidade depois do pulo duplo: nunca menos que um pulo, somando o que ainda subia.
+static func double_speed(phys: Dictionary, vy: float) -> float:
+	return minf(float(phys.double_max), maxf(float(phys.double_v), vy + float(phys.double_add)))
 
 
 static func x_at(w: Dictionary, t: float) -> float:
@@ -573,7 +863,11 @@ class Run:
 
 	var jump_held := false
 	var duck_held := false
-	var _want_jump := false
+	var drops := {}  ## plataforma que cai (índice) -> instante do pouso
+	var in_wind := false
+	var _jumps := 0  ## toques de Pular ainda não processados
+	var _tapped := false  ## soltou antes de o toque ser processado
+	var _hang := false  ## o salto atual fica leve no alto (pulo ou duplo)
 	var _want_duck := false
 	var _cut := false
 	var _can_cut := false
@@ -621,11 +915,13 @@ class Run:
 
 	func press_jump() -> void:
 		jump_held = true
-		_want_jump = true
+		_jumps += 1
 
 	func release_jump() -> void:
 		jump_held = false
 		_cut = true
+		if _jumps > 0:
+			_tapped = true
 
 	func press_duck() -> void:
 		duck_held = true
@@ -667,7 +963,11 @@ class Run:
 		c.bone_events = bone_events.duplicate()
 		c.jump_held = jump_held
 		c.duck_held = duck_held
-		c._want_jump = _want_jump
+		c._jumps = _jumps
+		c._tapped = _tapped
+		c._hang = _hang
+		c.drops = drops.duplicate()
+		c.in_wind = in_wind
 		c._want_duck = _want_duck
 		c._cut = _cut
 		c._can_cut = _can_cut
@@ -720,6 +1020,10 @@ class Run:
 			turbo_left -= dt
 		if friend_left > 0.0:
 			friend_left -= dt
+		for index: int in drops:
+			var falls := float(drops[index]) + float(phys.drop_delay)
+			if t >= falls and t - dt < falls:
+				out.append({"kind": "drop", "i": index})
 		if state == "rescue":
 			_step_rescue(dt, phys)
 		else:
@@ -742,8 +1046,8 @@ class Run:
 			_coyote -= dt
 		if _duck_min > 0.0:
 			_duck_min -= dt
-		if _want_jump:
-			_want_jump = false
+		if _jumps > 0:
+			_jumps -= 1
 			_jump_press(phys)
 		if _want_duck:
 			_want_duck = false
@@ -758,8 +1062,15 @@ class Run:
 				if vy > 0.0:
 					vy *= float(phys.jump_cut)
 				_can_cut = false
-			vy -= float(phys.gravity_up if vy > 0.0 else phys.gravity_down) * dt
-			vy = maxf(vy, float(phys.fall_max_v))
+			var g := float(phys.gravity_up if vy > 0.0 else phys.gravity_down)
+			if _hang and jump_held and absf(vy) < float(phys.hang_v):
+				g *= float(phys.hang_scale)
+			var floating := vy <= 0.0 and not duck_held and _wind_here()
+			if floating and not in_wind:
+				out.append({"kind": "wind", "x": x, "y": y})
+			in_wind = floating
+			vy -= g * (float(phys.wind_gravity) if floating else 1.0) * dt
+			vy = maxf(vy, -float(phys.wind_fall) if floating else float(phys.fall_max_v))
 			y += vy * dt
 			_step_land(was, dt, phys)
 		if y < float(phys.water_y):
@@ -767,25 +1078,62 @@ class Run:
 		ducking = grounded and (duck_held or _duck_min > 0.0)
 		state = "run" if grounded else ("rescue" if state == "rescue" else "air")
 
+	func _wind_here() -> bool:
+		for wind: Dictionary in world.winds:
+			if x >= float(wind.x0) and x <= float(wind.x1) and y < float(wind.top):
+				return true
+		return false
+
+	## Plataforma que cai: já saiu do lugar?
+	func _gone_plat(i: int) -> bool:
+		return drops.has(i) and t >= float(drops[i]) + float(rules.physics.drop_delay)
+
+	## Quanto a plataforma `i` já caiu (u); 0 enquanto está no lugar.
+	func plat_fall(i: int) -> float:
+		if not drops.has(i):
+			return 0.0
+		var dt := maxf(0.0, t - float(drops[i]) - float(rules.physics.drop_delay))
+		return 0.5 * float(rules.physics.gravity_down) * dt * dt
+
+	## "" (parada), "shake" (pisada, tremendo) ou "fall".
+	func plat_state(i: int) -> String:
+		if not drops.has(i):
+			return ""
+		return "fall" if _gone_plat(i) else "shake"
+
+	func _step_on(i: int) -> void:
+		if bool((world.plats[i] as Dictionary).drop) and not drops.has(i):
+			drops[i] = t
+			out.append({"kind": "crack", "i": i, "x": x, "y": y})
+
 	func _jump_press(phys: Dictionary) -> void:
 		if grounded or _coyote > 0.0:
 			_jump(float(phys.jump_v), "jump", true)
 			return
+		if air_jumps <= 0:
+			_tapped = false
+			_buffer = float(phys.buffer)
+			return
+		# Quase no chão: guarda o toque só se ainda houver chão no x do pouso; senão é pulo duplo.
 		if vy < 0.0:
-			var top := _surface_below()
+			var top := _surface_below(x)
 			if top > -9000.0:
 				var h := maxf(y - top, 0.0)
 				var g := float(phys.gravity_down)
-				if (vy + sqrt(vy * vy + 2.0 * g * h)) / g <= float(phys.buffer):
-					_buffer = float(phys.buffer)
-					return
-		if air_jumps > 0:
-			air_jumps -= 1
-			vy = float(phys.double_v)
-			_can_cut = false
-			out.append({"kind": "double"})
-		else:
-			_buffer = float(phys.buffer)
+				var falling := (vy + sqrt(vy * vy + 2.0 * g * h)) / g
+				if falling <= float(phys.buffer_air):
+					var ahead := _surface_below(x + float((world.chunks[_chunk] as Dictionary).speed) * falling)
+					if ahead > -9000.0 and absf(ahead - top) <= LeashCourse.CLIMB:
+						_buffer = float(phys.buffer)
+						return
+		air_jumps -= 1
+		vy = LeashCourse.double_speed(phys, vy)
+		_can_cut = false
+		_cut = false
+		_tapped = false
+		_hang = true
+		_jump_age = 0.0
+		out.append({"kind": "double", "x": x, "y": y})
 
 	func _jump(speed: float, kind: String, cuttable: bool) -> void:
 		vy = speed
@@ -797,8 +1145,10 @@ class Run:
 		_duck_min = 0.0
 		_jump_age = 0.0
 		_can_cut = cuttable
+		_hang = cuttable
 		if cuttable:
-			_cut = not jump_held
+			_cut = not jump_held or _tapped
+		_tapped = false
 		out.append({"kind": kind, "x": x, "y": y})
 
 	func _step_ground(phys: Dictionary) -> void:
@@ -816,7 +1166,7 @@ class Run:
 			var i := _lo_plat
 			while i < plats.size() and float(plats[i].x0) - LeashCourse.FEET <= x:
 				var plat: Dictionary = plats[i]
-				if x <= float(plat.x1) + LeashCourse.FEET and absf(float(plat.top) - y) <= 4.0 and float(plat.top) > support:
+				if x <= float(plat.x1) + LeashCourse.FEET and absf(float(plat.top) - y) <= 4.0 and float(plat.top) > support and not _gone_plat(i):
 					support = float(plat.top)
 					found = i
 				i += 1
@@ -862,15 +1212,20 @@ class Run:
 			return
 		y = support
 		on = found
-		# Correndo para cima da gangorra: o amigo pula do outro lado.
-		var seesaws: Array = world.plats
+		if found >= 0 and found < 10000:
+			_step_on(found)
+		# Correndo por cima da gangorra (o amigo pula do outro lado) ou de uma mola no chão (girassol): no meio, voa.
+		var springs: Array = world.plats
 		var s := _lo_plat
-		while s < seesaws.size() and float(seesaws[s].x0) <= x:
-			var plank: Dictionary = seesaws[s]
+		while s < springs.size() and float(springs[s].x0) <= x:
+			var plank: Dictionary = springs[s]
 			var middle := (float(plank.x0) + float(plank.x1)) * 0.5
-			if bool(plank.launch) and x >= middle and x - float((world.chunks[_chunk] as Dictionary).speed) * LeashCourse.STEP < middle and absf(float(plank.top) - y) < 1.0:
-				_award(int(rules.points.launch), false)
-				_jump(float(phys.launch_v), "launch", false)
+			if (bool(plank.launch) or bool(plank.bounce)) and x >= middle and x - float((world.chunks[_chunk] as Dictionary).speed) * LeashCourse.STEP < middle and absf(float(plank.top) - y) < 1.0:
+				if bool(plank.launch):
+					_award(int(rules.points.launch), false)
+					_jump(float(phys.launch_v), "launch", false)
+				else:
+					_jump(float(plank.power), "bounce", false)
 				return
 			s += 1
 
@@ -902,7 +1257,7 @@ class Run:
 			while i < plats.size() and float(plats[i].x0) - LeashCourse.FEET <= x:
 				var plat: Dictionary = plats[i]
 				var top := float(plat.top)
-				if x <= float(plat.x1) + LeashCourse.FEET and y <= top and was >= top - 6.0 and top >= best:
+				if x <= float(plat.x1) + LeashCourse.FEET and y <= top and was >= top - 6.0 and top >= best and not _gone_plat(i):
 					best = top
 					found = i
 				i += 1
@@ -931,13 +1286,15 @@ class Run:
 		if found >= 0 and found < 10000:
 			var plat: Dictionary = world.plats[found]
 			if bool(plat.bounce):
-				_jump(float(phys.bounce_v), "bounce", false)
+				_jump(float(plat.power), "bounce", false)
 				return
 			if bool(plat.launch):
 				_award(int(rules.points.launch), false)
 				_jump(float(phys.launch_v), "launch", false)
 				return
 		out.append({"kind": "land", "x": x, "y": y, "on": found})
+		if found >= 0 and found < 10000:
+			_step_on(found)
 		if _buffer > 0.0:
 			_jump(float(phys.jump_v), "jump", true)
 
@@ -964,7 +1321,9 @@ class Run:
 		out.append({"kind": "splash", "x": x, "y": float(phys.water_y)})
 
 	func _step_rescue(dt: float, phys: Dictionary) -> void:
-		_want_jump = false
+		_jumps = 0
+		_tapped = false
+		in_wind = false
 		_want_duck = false
 		_rescue += dt
 		y = move_toward(y, float(phys.rescue_h), 450.0 * dt)
@@ -984,19 +1343,26 @@ class Run:
 				return
 			i += 1
 
-	func _surface_below() -> float:
+	func _surface_below(at: float) -> float:
 		var best := -9999.0
 		var blocks: Array = world.blocks
 		var i := _lo_block
-		while i < blocks.size() and float(blocks[i].x0) - LeashCourse.FEET <= x:
-			if x <= float(blocks[i].x1) + LeashCourse.FEET and float(blocks[i].top) <= y + 1.0:
+		while i < blocks.size() and float(blocks[i].x0) - LeashCourse.FEET <= at:
+			if at <= float(blocks[i].x1) + LeashCourse.FEET and float(blocks[i].top) <= y + 1.0:
 				best = maxf(best, float(blocks[i].top))
 			i += 1
 		var plats: Array = world.plats
 		i = _lo_plat
-		while i < plats.size() and float(plats[i].x0) - LeashCourse.FEET <= x:
-			if x <= float(plats[i].x1) + LeashCourse.FEET and float(plats[i].top) <= y + 1.0:
+		while i < plats.size() and float(plats[i].x0) - LeashCourse.FEET <= at:
+			if at <= float(plats[i].x1) + LeashCourse.FEET and float(plats[i].top) <= y + 1.0 and not _gone_plat(i):
 				best = maxf(best, float(plats[i].top))
+			i += 1
+		var movers: Array = world.movers
+		i = _lo_mover
+		while i < movers.size() and float(movers[i].x0) - LeashCourse.FEET <= at:
+			var mtop := LeashCourse.mover_top(movers[i], t)
+			if at <= float(movers[i].x1) + LeashCourse.FEET and mtop <= y + 1.0:
+				best = maxf(best, mtop)
 			i += 1
 		return best
 
@@ -1147,7 +1513,12 @@ class Run:
 					_award(int(rules.points.hazard), true)
 					out.append({"kind": "clear", "i": h.i})
 				continue
-			var hit := y < float(h.y1) and top > float(h.y0)
+			var y0 := float(h.y0)
+			var y1 := float(h.y1)
+			if str(h.kind) == "bee":
+				y0 = LeashCourse.hazard_y(h, t)
+				y1 = y0 + 24.0
+			var hit := y < y1 and top > y0
 			if pigeons:
 				if ducking:
 					_duck_seen[key] = true
@@ -1380,7 +1751,7 @@ static func score_fraction(p: Dictionary, report: Dictionary, rules: Dictionary)
 static func paws(p: Dictionary, report: Dictionary, rules: Dictionary) -> int:
 	var fraction := score_fraction(p, report, rules)
 	var result := 1
-	for threshold: Variant in data().get("paws", [0.22, 0.42]):
+	for threshold: Variant in paw_thresholds(p):
 		if fraction >= float(threshold) - 0.0001:
 			result += 1
 	result = mini(3, result)

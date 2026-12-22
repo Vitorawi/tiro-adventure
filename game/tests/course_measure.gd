@@ -1,6 +1,7 @@
 extends SceneTree
 ## Medida (não é teste): patinhas do percurso por nível para um jogador bom e um médio (robô com erro de tempo), para
-## calibrar `paws` em leash_course.json. COURSE_PLANS = planos por nível (6).
+## calibrar `paws` em leash_course.json. COURSE_PLANS = planos por nível (6),
+## COURSE_ROUTE = caminho (park_loop), COURSE_LEVELS = níveis.
 ##   godot --headless --path game -s res://tests/course_measure.gd
 
 const PLAYERS := [["bom", 0.04, 0.02], ["médio", 0.08, 0.08]]  # [nome, erro de tempo (s), esquecimento]
@@ -18,14 +19,15 @@ func _run() -> void:
 	var cost := float(OS.get_environment("COURSE_COST")) if OS.get_environment("COURSE_COST") != "" else 14.0  # evita pulos à toa: toques frágeis
 	var levels: Array = Array(OS.get_environment("COURSE_LEVELS").split_floats(",", false)) if OS.get_environment("COURSE_LEVELS") != "" else [1, 5, 10]
 	var plans := int(OS.get_environment("COURSE_PLANS")) if OS.get_environment("COURSE_PLANS") != "" else 6
-	var thresholds: Array = db.get("leash_course").paws
-	var block: Dictionary = db.get("walks").walks.park_loop.leash
+	var route := OS.get_environment("COURSE_ROUTE") if OS.get_environment("COURSE_ROUTE") != "" else "park_loop"
+	var block: Dictionary = db.get("walks").walks[route].leash
+	var friend := str(block.get("friend", ""))
 	for level: int in levels:
 		var fractions := {"bom": [], "médio": []}
 		var ideal := 0.0
 		var idle_top := 0.0
 		for n in plans:
-			var plan: Dictionary = course.call("plan", "park_loop", block, 1000 + n * 31, level, {}, "pipoca", {}, 5)
+			var plan: Dictionary = course.call("plan", route, block, 1000 + n * 31, level, {}, friend, {}, 5 + n)
 			var world: Dictionary = course.call("world", plan)
 			var res: Dictionary = bot.call("solve", plan, world, 24, cost)
 			var par := float(course.call("par", plan))
@@ -38,17 +40,14 @@ func _run() -> void:
 				for i in ROUNDS:
 					var run: Object = bot.call("play", plan, res.inputs, player[1], player[2], rng, world)
 					(fractions[player[0]] as Array).append(float(run.score) / par)
-		print("  parado L%d: no máximo %.2f" % [level, idle_top])
+		var thresholds: Array = course.call("paw_thresholds", {"route": route, "level": level})
+		print("%s L%d parado: no máximo %.2f" % [route, level, idle_top])
 		for player: Array in PLAYERS:
 			var list: Array = fractions[player[0]]
 			list.sort()
 			var two := list.filter(func(f: float) -> bool: return f >= float(thresholds[0])).size()
 			var three := list.filter(func(f: float) -> bool: return f >= float(thresholds[1])).size()
-			var table: PackedStringArray = []
-			for cut: float in [0.3, 0.35, 0.4, 0.42, 0.45, 0.5, 0.65, 0.7]:
-				table.append("%.2f=%d%%" % [cut, 100 * list.filter(func(f: float) -> bool: return f >= cut).size() / list.size()])
-			print("  passa de: ", " ".join(table))
 			var q := func(p: float) -> float: return list[clampi(int(p * list.size()), 0, list.size() - 1)]
-			print("L%d %s: 1p %d%% 2p %d%% 3p %d%% | fração p15 %.2f p35 %.2f p50 %.2f p80 %.2f | robô perfeito %.2f" % [level, player[0],
-					100 - 100 * two / list.size(), 100 * (two - three) / list.size(), 100 * three / list.size(), q.call(0.15), q.call(0.35), q.call(0.5), q.call(0.8), ideal])
+			print("%s L%d %s: 3p %d%% 2p+ %d%% (cortes %s) | p10 %.3f p25 %.3f p33 %.3f p37 %.3f p45 %.3f p55 %.3f p62 %.3f p67 %.3f p75 %.3f p85 %.3f | perfeito %.2f" % [route, level, player[0],
+					100 * three / list.size(), 100 * two / list.size(), thresholds, q.call(0.1), q.call(0.25), q.call(0.33), q.call(0.37), q.call(0.45), q.call(0.55), q.call(0.625), q.call(0.67), q.call(0.75), q.call(0.85), ideal])
 	quit()

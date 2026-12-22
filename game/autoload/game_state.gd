@@ -7906,16 +7906,12 @@ func leash_training_error() -> String:
 	return ""
 
 
-## Plano do treino: sem relógio, sem energia, sem prêmio. Os obstáculos nascem um a um na tela (errou, volta).
+## Plano do treino (percurso de plataforma com paradas, `LeashCourse.training_plan`): sem energia, sem prêmio.
 func start_leash_training() -> Dictionary:
 	var error := leash_training_error()
 	if error != "":
 		return {"error": error}
-	var cfg: Dictionary = Database.leash.get("training", {})
-	var speed := float(cfg.get("speed", 0.7))
-	return {"id": "training", "route": "", "training": true, "tutorial": false, "seed": 1, "duration": int(cfg.get("duration", 3600)), "events": [],
-			"story": {}, "segments": [], "level": 1, "speed": [speed, speed], "hit_window": float(cfg.get("hit_window", 0.3)),
-			"unlocks": {"double": true, "duck": true, "powers": false, "bone": false}}
+	return LeashCourse.training_plan()
 
 
 ## Fim do treino: conta `leash_training` (a missão "Treino na coleira") e as dicas de pulo duplo e abaixar já foram ensinadas.

@@ -813,6 +813,8 @@ static func _level_info(parent: Control, y: float, w: float, id: String, level: 
 	var state_text := "Feito" if state == "done" else ("Você está aqui" if state == "current" else ("Próximo" if n == level + 1 else "Mais adiante"))
 	var tone := "have" if state == "done" else ("gold" if state == "current" else "neutral")
 	var change := str(texts.get("level_start", "Começo")) + " do caminho" if n == 1 else LevelUi.change_line(n)
+	if LeashCourse.has_route(id):  # percurso de plataforma: a novidade de cada nível vem dos textos dele
+		change = str(LeashCourse.level_cfg(n, LeashCourse.data(), id).get("text", change))
 	var inner := w - 20.0
 	var lines := CookV2.line_count(change, inner, 13)
 	var h := 10.0 + 24.0 + 6.0 + (24.0 + 6.0 if n >= 2 else 0.0) + float(lines) * 17.0 + 10.0
@@ -835,6 +837,8 @@ static func _level_info(parent: Control, y: float, w: float, id: String, level: 
 ## Como subir de nível: o que vale cada patinha.
 static func _how(parent: Control, y: float, w: float, id: String, level: int) -> float:
 	var cuts: Array = Database.leash.get("game", {}).get("paws", [0.45, 0.75])
+	if LeashCourse.has_route(id):
+		cuts = LeashCourse.paw_thresholds({"level": level, "route": id})
 	var two := int(round(float(cuts[0]) * 100.0))
 	var three := int(round(float(cuts[1]) * 100.0))
 	var rows: Array[Array] = [

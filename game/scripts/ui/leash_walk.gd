@@ -1479,6 +1479,15 @@ var _three_said := false
 var _final_said := false
 
 
+## A novidade do nível e a altura da faixa (a tela de plataforma troca as duas).
+func _level_news(lvl: int) -> String:
+	return LevelUi.news(lvl)
+
+
+func _banner_y() -> float:
+	return 84.0 * _k()
+
+
 ## Faixa rápida (~1 s, não bloqueia) com o medalhão do nível e a novidade principal. Nada no tutorial nem na primeira vez no nível 1.
 func _level_banner() -> void:
 	if finished or _training or not is_instance_valid(_stage):
@@ -1489,7 +1498,7 @@ func _level_banner() -> void:
 		return
 	var news_text := ""
 	if lvl >= 2 and GameState.see_leash_level(route, lvl):
-		news_text = LevelUi.news(lvl)
+		news_text = _level_news(lvl)
 	var card := FrameCard.card("LevelBanner", true, 10.0, 6.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var column := UiKit.vbox(0)
@@ -1516,7 +1525,7 @@ func _level_banner() -> void:
 		column.add_child(news)
 	_stage.add_child(card)
 	card.reset_size()
-	card.position = Vector2((_stage.size.x - card.size.x) * 0.5, 84.0 * _k())
+	card.position = Vector2((_stage.size.x - card.size.x) * 0.5, _banner_y())
 	if Motion.reduced:
 		get_tree().create_timer(1.2).timeout.connect(card.queue_free)
 		return

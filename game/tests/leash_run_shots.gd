@@ -86,8 +86,8 @@ func _run() -> void:
 		(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
 	if walk_mode:
-		for level: int in [1, 5]:
-			await _real_walk(level)
+		for pair: Array in [["park_loop", 1], ["park_loop", 10], ["flower_street", 1], ["flower_street", 5], ["flower_street", 10]]:
+			await _real_walk(int(pair[1]), str(pair[0]))
 	elif gif:
 		await _gif()
 	elif strip:
@@ -280,15 +280,18 @@ func _report() -> void:
 
 ## Passeio REAL (o plano do `GameState`, semente pelo relógio do teste), jogado pelo robô do começo ao fim:
 ## mede cada quadro (parede, sem vsync: jogo + desenho), grava 24 quadros espaçados e, no nível 1, os quadros do GIF.
-func _real_walk(level: int) -> void:
+func _real_walk(level: int, route: String = "park_loop") -> void:
+	var short := "praca" if route == "park_loop" else "rua"
+	var film := (route == "park_loop" and level == 10) or (route == "flower_street" and level == 5)
+	((root.get_node("Database").get("walks") as Dictionary).walks[route] as Dictionary).erase("requirements")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	state.set("test_time", T0 + 600.0 * level)
-	state.get("progress").stats["leash_walk:park_loop"] = 3
-	(state.get("park") as RefCounted).get("leash_level")["park_loop"] = level
+	state.get("progress").stats["leash_walk:" + route + ""] = 3
+	(state.get("park") as RefCounted).get("leash_level")[route] = level
 	state.get("dog").needs["energy"] = 100.0
 	state.get("dog").updated_at = float(state.get("test_time"))
 	var leash: GDScript = load("res://scripts/ui/leash_walk.gd")
-	var walk: Control = leash.call("open", main, "park_loop", {"manual": true})
+	var walk: Control = leash.call("open", main, route, {"manual": true})
 	for i in 40:
 		await process_frame
 	if "--notimers" in OS.get_cmdline_user_args():
@@ -301,7 +304,7 @@ func _real_walk(level: int) -> void:
 	var ids: Array = []
 	for chunk: Dictionary in (walk.call("world_data") as Dictionary).chunks:
 		ids.append(str(chunk.id))
-	print("nível ", level, " (", total / 60.0, " s): ", ids)
+	print(short, " nível ", level, " (", total / 60.0, " s): ", ids)
 	# 1ª passada: só medir (sem fotos, que custam dezenas de ms).
 	var worst := 0.0
 	var worst_what := ""
@@ -338,7 +341,7 @@ func _real_walk(level: int) -> void:
 	for value in sorted:
 		if value > 6.0:
 			over += 1
-	print("nível %d quadro inteiro (ms): mediana %.2f, p99 %.2f, pior %.2f, acima de 6 ms: %d de %d" % [level, sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.99)], worst, over, sorted.size()])
+	print(short, " "); print("nível %d quadro inteiro (ms): mediana %.2f, p99 %.2f, pior %.2f, acima de 6 ms: %d de %d" % [level, sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.99)], worst, over, sorted.size()])
 	print("pior: ", worst_what)
 	walk.call("cancel")
 	await process_frame
@@ -348,11 +351,11 @@ func _real_walk(level: int) -> void:
 	for attempt in 40:
 		state.get("dog").needs["energy"] = 100.0
 		state.get("dog").updated_at = float(state.get("test_time"))
-		walk = leash.call("open", main, "park_loop", {"manual": true})
+		walk = leash.call("open", main, route, {"manual": true})
 		var found: Array = []
 		for chunk: Dictionary in (walk.call("world_data") as Dictionary).chunks:
 			found.append(str(chunk.id))
-		if level != 5 or ("balsa" in found and ("toldo" in found or "cheiro_alto" in found)) or attempt == 39:
+		if not film or route != "park_loop" or ("balsa" in found and ("toldo" in found or "cheiro_alto" in found)) or attempt == 39:
 			ids = found
 			break
 		walk.call("cancel")
@@ -385,7 +388,7 @@ func _real_walk(level: int) -> void:
 	var steps := 0
 	var shot := 0
 	var movie := 0
-	var sheet_name := "quadros_n%d" % level
+	var sheet_name := "quadros_%s_n%d" % [short, level]
 	while str(walk.get("state")) == "walk" and steps < 6000:
 		_apply(walk, inputs, cursor)
 		walk.call("tick", STEP)
@@ -393,8 +396,8 @@ func _real_walk(level: int) -> void:
 		if steps >= int((shot + 0.5) * total / 24.0) and shot < 24:
 			await save("q_%02d" % shot, sheet_name)
 			shot += 1
-		if level == 5 and steps % 3 == 0 and movie < 280 and float(run.t) >= window:
-			await save("f_%04d" % movie, "gif_passeio")
+		if film and steps % 3 == 0 and movie < 280 and float(run.t) >= window:
+			await save("f_%04d" % movie, "gif_%s" % short)
 			movie += 1
 	print("fim nível %d: %d pontos, %d tropeços, %d quedas, %d ossos" % [level, run.score, run.hurts, run.splashes, run.bones])
 	walk.call("cancel")

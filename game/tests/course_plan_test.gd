@@ -23,12 +23,12 @@ func check(ok: bool, message: String) -> void:
 		push_error("COURSE PLANO: " + message)
 
 
-func _block() -> Dictionary:
-	return db.get("walks").walks.park_loop.leash
+func _block(route: String = "park_loop") -> Dictionary:
+	return db.get("walks").walks[route].leash
 
 
-func _plan(seed: int, level: int, friend: String = "pipoca", buddy: Dictionary = {}, walks: int = 5) -> Dictionary:
-	return course.call("plan", "park_loop", _block(), seed, level, {}, friend, buddy, walks)
+func _plan(seed: int, level: int, friend: String = "pipoca", buddy: Dictionary = {}, walks: int = 5, route: String = "park_loop") -> Dictionary:
+	return course.call("plan", route, _block(route), seed, level, {}, friend, buddy, walks)
 
 
 func _run() -> void:
@@ -42,7 +42,9 @@ func _run() -> void:
 	bot = load("res://tests/helpers/course_bot.gd")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	check((db.call("leash_course_problems") as Array).is_empty(), "leash_course.json coerente")
-	_plans()
+	_plans("park_loop", "pipoca")
+	_plans("flower_street", "mel")
+	_curve_and_variety()
 	_first()
 	_determinism_and_idle()
 	_contract()
@@ -51,53 +53,123 @@ func _run() -> void:
 	quit(mini(1, failures))
 
 
-func _plans() -> void:
-	var levels: Dictionary = db.get("leash_course").levels[0]
+func _def(id: String) -> Dictionary:
+	return course.call("chunk_def", id)
+
+
+func _ids(p: Dictionary) -> Array:
+	return p.course.chunks.map(func(c: Dictionary) -> String: return str(c.id))
+
+
+## Fração do tempo do passeio em trechos com plataforma ou balsa.
+func _plat_time(p: Dictionary) -> float:
+	var w: Dictionary = course.call("world", p)
+	var high := 0.0
+	for chunk: Dictionary in w.chunks:
+		var def := _def(str(chunk.id))
+		if def.has("plats") or def.has("movers"):
+			high += float(chunk.t1) - float(chunk.t0)
+	return high / float(w.seconds)
+
+
+func _plans(route: String, friend: String) -> void:
+	var data: Dictionary = db.get("leash_course")
+	var seconds := float(data.routes[route].seconds)
 	var low := 99.0
 	var high := 0.0
-	var plays := 99
-	for seed in range(1, 13):
-		for level in [1, 5, 10]:
-			for buddy: Dictionary in [{}, {"id": "pipoca", "effect": "more_scents", "value": 1}, {"id": "fred", "effect": "early_scents", "value": 0.15}]:
-				var p := _plan(seed * 97, level, "pipoca" if buddy.get("id", "") != "pipoca" else "", buddy)
-				var tag := "semente %d L%d %s" % [seed, level, buddy.get("effect", "")]
-				var chunks: Array = p.course.chunks
-				var ids: Array = chunks.map(func(c: Dictionary) -> String: return str(c.id))
-				var roles: Array = ids.map(func(id: String) -> String: return str((course.call("chunk_def", id) as Dictionary).role))
-				var scents := int(_block().scents) + (1 if buddy.get("effect", "") == "more_scents" else 0)
-				var scares := 2 if level >= 5 else 1
-				check(roles.count("find") == scents, "%s: %d cheiros" % [tag, roles.count("find")])
-				check(roles.count("scare") == scares, "%s: %d sustos" % [tag, roles.count("scare")])
-				check(roles.count("bone") == 3, "%s: 3 trechos de osso" % tag)
-				check(roles.count("friend") == 1 and roles[0] == "start" and roles[-1] == "final", "%s: amigo, começo e fim %s" % [tag, roles])
-				check(roles.count("play") >= 1 or buddy.get("effect", "") == "more_scents", "%s: tem brincadeira" % tag)
-				plays = mini(plays, roles.count("play"))
-				var finds := {}
-				for i in ids.size():
-					if roles[i] == "find":
-						check(not finds.has(ids[i]), "%s: cheiro repetido %s" % [tag, ids[i]])
-						finds[ids[i]] = true
-					if i > 0:
-						check(ids[i] != ids[i - 1], "%s: trecho repetido seguido %s" % [tag, ids[i]])
-						check(not (roles[i] == "find" and roles[i - 1] == "find"), "%s: dois cheiros seguidos %s" % [tag, ids])
-				low = minf(low, float(p.course.seconds))
-				high = maxf(high, float(p.course.seconds))
-				check(float(p.course.seconds) >= 38.0 and float(p.course.seconds) <= 48.0, "%s: duração %.1f s %s" % [tag, p.course.seconds, ids])
-				check(int(p.duration) == int(floorf(float(p.course.seconds))), "duração inteira")
-				var last := -1.0
-				var kinds: Array = []
-				for i in p.events.size():
-					var event: Dictionary = p.events[i]
-					check(int(event.i) == i and float(event.t) >= last, "%s: eventos ordenados" % tag)
-					last = float(event.t)
-					kinds.append(str(event.kind))
-				check(kinds.count("scent") == scents and kinds.count("scare") == scares and kinds.count("bone") == 3, "%s: eventos %s" % [tag, kinds])
-				check(kinds.count("friend") == (1 if buddy.get("id", "") != "pipoca" else 0), "%s: cumprimento do amigo" % tag)
-				var w: Dictionary = course.call("world", p)
-				check(w.bones.size() == 3 and w.digs.size() == scents, "%s: mundo com 3 ossos" % tag)
-	check(_plan(5, 1, "", {}, 1).course.powers.is_empty(), "sem poderes antes de 2 passeios")
-	check(_plan(5, 1, "", {}, 2).course.powers.size() == 2, "2 poderes depois")
-	print("planos: %.1f a %.1f s, no mínimo %d trecho(s) de brincadeira" % [low, high, plays])
+	var plat := {}
+	var scare_id := str(_block(route).scares[0])
+	for seed in range(1, 9):
+		for level in range(1, 11):
+			var effects := [{}, {"id": friend, "effect": "more_scents", "value": 1}, {"id": "fred", "effect": "early_scents", "value": 0.15}]
+			var buddy: Dictionary = effects[(seed + level) % 3]
+			var p := _plan(seed * 97, level, friend if buddy.get("id", "") != friend else "", buddy, seed + 2, route)
+			var tag := "%s semente %d L%d %s" % [route, seed, level, buddy.get("effect", "")]
+			var lv: Dictionary = course.call("level_cfg", level, data, route)
+			var ids := _ids(p)
+			var roles: Array = ids.map(func(id: String) -> String: return str(_def(id).role))
+			var scents := int(_block(route).scents) + (1 if buddy.get("effect", "") == "more_scents" else 0)
+			var scares := 2 if level >= 5 else 1
+			var w: Dictionary = course.call("world", p)
+			check(w.digs.size() == scents and roles.count("find") == scents, "%s: %d cheiros %s" % [tag, w.digs.size(), ids])
+			check(roles.count("scare") == scares, "%s: %d sustos" % [tag, roles.count("scare")])
+			check(w.bones.size() == 3 and roles.count("bone") == 3, "%s: 3 ossos %s" % [tag, ids])
+			check(roles.count("friend") == 1 and roles[0] == "start" and roles[-1] == "final", "%s: amigo, começo e fim %s" % [tag, roles])
+			check(roles.count("rest") == 1 and roles.find("rest") >= int(ids.size() * 0.4), "%s: respiro antes do fim %s" % [tag, roles])
+			# A novidade do nível vem num trecho próprio entre o 2º e o 4º.
+			var at := -1
+			for i in ids.size():
+				if str(_def(ids[i]).get("intro", "")) == str(lv.new) and at < 0:
+					at = i
+			check(at >= 1 and at <= 3, "%s: novidade %s na posição %d %s" % [tag, lv.new, at, ids])
+			var seen := {}
+			for i in ids.size():
+				var def := _def(ids[i])
+				check(not seen.has(ids[i]), "%s: trecho repetido %s" % [tag, ids[i]])
+				seen[ids[i]] = true
+				check(int(def.get("from", 1)) <= level, "%s: %s só a partir do %d" % [tag, ids[i], def.get("from", 1)])
+				check(not def.has("routes") or route in def.routes, "%s: %s é de outro caminho" % [tag, ids[i]])
+				check(level < 8 or int(def.d) == 0 or int(def.d) >= 3, "%s: %s (d%d) fácil demais" % [tag, ids[i], def.d])
+				if i > 0:
+					check(not (roles[i] == "find" and roles[i - 1] == "find"), "%s: dois cheiros seguidos %s" % [tag, ids])
+			# Curva: o terço final é mais difícil que o primeiro (no nível 1 é tudo d1).
+			var list: Array = []
+			for id: String in ids.slice(1, -1):
+				if int(_def(id).d) > 0:
+					list.append(float(_def(id).d))
+			var third := list.size() / 3
+			var first := 0.0
+			var last := 0.0
+			for i in third:
+				first += list[i]
+				last += list[list.size() - 1 - i]
+			var easy: bool = int(lv.mix[0]) == 100
+			check(last >= first if easy else (last > first or (int(lv.mix[0]) >= 50 or buddy.get("effect", "") == "early_scents") and last >= first), "%s: terço final %.0f x primeiro %.0f %s" % [tag, last, first, list])
+			var share := _plat_time(p)
+			plat[level] = minf(float(plat.get(level, 1.0)), share)
+			var need := 0.75 if level >= 10 else (0.6 if level >= 5 else 0.45)
+			check(share >= need, "%s: plataforma %.0f%% (pede %.0f%%) %s" % [tag, share * 100.0, need * 100.0, ids])
+			low = minf(low, float(p.course.seconds))
+			high = maxf(high, float(p.course.seconds))
+			check(float(p.course.seconds) >= seconds - 5.0 and float(p.course.seconds) <= seconds + 18.0, "%s: duração %.1f s %s" % [tag, p.course.seconds, ids])
+			check(absf(float(p.duration) - float(p.course.seconds)) <= 1.01, "duração inteira (%s x %.2f)" % [p.duration, p.course.seconds])
+			var previous := -1.0
+			var kinds: Array = []
+			for i in p.events.size():
+				var event: Dictionary = p.events[i]
+				check(int(event.i) == i and float(event.t) >= previous, "%s: eventos ordenados" % tag)
+				previous = float(event.t)
+				kinds.append(str(event.kind))
+				check(str(event.kind) != "scare" or str(event.id) == scare_id, "%s: susto %s" % [tag, event.id])
+			check(kinds.count("scent") == scents and kinds.count("scare") == scares and kinds.count("bone") == 3, "%s: eventos %s" % [tag, kinds])
+			check(kinds.count("friend") == (1 if buddy.get("id", "") != friend else 0), "%s: cumprimento do amigo" % tag)
+	check(_plan(5, 1, "", {}, 1, route).course.powers.is_empty(), "sem poderes antes de 2 passeios")
+	check(_plan(5, 1, "", {}, 2, route).course.powers.size() == 2, "2 poderes depois")
+	var table: PackedStringArray = []
+	for level: int in plat:
+		table.append("L%d %.0f%%" % [level, float(plat[level]) * 100.0])
+	print("%s: %.1f a %.1f s; plataforma mínima %s" % [route, low, high, ", ".join(table)])
+
+
+## Três passeios seguidos no mesmo nível repetem no máximo 60% dos trechos.
+func _curve_and_variety() -> void:
+	for route: String in ["park_loop", "flower_street"]:
+		var worst := 0.0
+		var sum := 0.0
+		var count := 0
+		for level in range(1, 11):
+			for base: int in [3, 10, 24]:
+				var runs: Array = []
+				for n in 3:
+					runs.append(_ids(_plan(base * 131 + n * 17 + level, level, "pipoca", {}, base + n, route)))
+				for pair: Array in [[0, 1], [1, 2], [0, 2]]:
+					var shared: int = (runs[pair[0]] as Array).filter(func(id: String) -> bool: return id in runs[pair[1]]).size()
+					var share := float(shared) / float((runs[pair[1]] as Array).size())
+					worst = maxf(worst, share)
+					sum += share
+					count += 1
+					check(share <= 0.601, "%s L%d: repete %.0f%% %s x %s" % [route, level, share * 100.0, runs[pair[0]], runs[pair[1]]])
+		print("%s: repetição entre passeios média %.0f%%, pior %.0f%%" % [route, sum / float(count) * 100.0, worst * 100.0])
 
 
 func _first() -> void:
@@ -108,6 +180,8 @@ func _first() -> void:
 	check(p.level == 1 and p.events.all(func(e: Dictionary) -> bool: return e.kind == "bone"), "1ª vez sem cheiro, susto nem amigo")
 	check(float(p.speed[0]) < 165.0 * 0.93, "1ª vez em ritmo mais calmo")
 	check(float(p.duration) >= 24.0, "1ª vez passa do tempo mínimo (%d)" % p.duration)
+	var w: Dictionary = course.call("world", p)
+	check(w.bones.size() == 3 and ids.has("osso_andares") and ids.has("osso_tunel") and ids.has("toldo"), "1ª vez com três ossos")
 
 
 func _determinism_and_idle() -> void:

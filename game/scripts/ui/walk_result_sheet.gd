@@ -189,6 +189,9 @@ func _message_data(result: Dictionary, leash: Dictionary) -> Dictionary:
 	var after := int(leash.get("level_after", 1))
 	if int(leash.get("paws", 1)) < 3 and not bool(leash.get("tutorial", false)) and after < max_level:
 		var thresholds: Array = Database.leash.get("game", {}).get("paws", [0.45, 0.75])
+		var route := str(leash.get("route", ""))
+		if LeashCourse.has_route(route):
+			thresholds = LeashCourse.paw_thresholds({"level": int(leash.get("level", 1)), "route": route})
 		var need_score := float(thresholds[thresholds.size() - 1]) * float(leash.get("max_score", 0))
 		var missing := ceili(need_score - 0.0001 * need_score) - int(leash.get("score", 0))
 		if missing > 0 and float(missing) <= 0.15 * need_score:

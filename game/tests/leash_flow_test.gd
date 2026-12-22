@@ -269,14 +269,14 @@ func _screen_never_stops() -> void:
 		state.get("progress").claimed_quests[id] = true
 	state.get("progress").stats["walk"] = 10
 	state.get("progress").stats["leash_walk"] = 6
-	state.get("progress").stats["leash_walk:flower_street"] = 3  # a primeira vez no caminho é sempre nível 1
+	state.get("progress").stats["leash_walk:sunset_walk"] = 3  # a primeira vez no caminho é sempre nível 1
 	state.get("progress").stats["leash_training"] = 1
 	state.call("dev_add_courage", 6)
 	# A tela antiga é provada na Rua das flores (a Volta na praça virou percurso; a dela é o leash_run_test).
 	for key: String in ["courage_level", "quests"]:
-		(db.get("walks").walks.flower_street.requirements as Dictionary).erase(key)
+		(db.get("walks").walks.sunset_walk.requirements as Dictionary).erase(key)
 	state.call("dev_skip_leash_hints")
-	(db.get("walks").walks.flower_street.leash as Dictionary).erase("first")
+	(db.get("walks").walks.sunset_walk.leash as Dictionary).erase("first")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await frames(4)
@@ -287,8 +287,8 @@ func _screen_never_stops() -> void:
 	for level in [1, 6, 10]:
 		state.get("dog").needs["energy"] = 100.0
 		state.get("dog").updated_at = float(state.get("test_time"))
-		(state.get("park") as RefCounted).get("leash_level")["flower_street"] = level
-		leash.call("open", main, "flower_street", {"manual": true})
+		(state.get("park") as RefCounted).get("leash_level")["sunset_walk"] = level
+		leash.call("open", main, "sunset_walk", {"manual": true})
 		await frames(2)
 		var walk := leash.call("running") as Control
 		check(walk != null, "a rodada abre no nível %d" % level)
@@ -345,8 +345,8 @@ func _screen_never_stops() -> void:
 func _hold_becomes_duck(leash: GDScript) -> void:
 	state.get("dog").needs["energy"] = 100.0
 	state.get("dog").updated_at = float(state.get("test_time"))
-	(state.get("park") as RefCounted).get("leash_level")["flower_street"] = 6
-	leash.call("open", main, "flower_street", {"manual": true})
+	(state.get("park") as RefCounted).get("leash_level")["sunset_walk"] = 6
+	leash.call("open", main, "sunset_walk", {"manual": true})
 	await frames(2)
 	var walk := leash.call("running") as Control
 	var pressed := false

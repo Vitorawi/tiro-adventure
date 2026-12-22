@@ -903,10 +903,19 @@ def backgrounds() -> None:
     meta["mid"] = {"size": list(tile.size), "file": "mid.webp", "foot": [tile.width // 2, tile.height], "px_per_unit": 2}
 
 
-def write_meta() -> None:
-    head = ('{\n  "_": "Gerado por tools/passeio_art.py. Pixels de cada imagem; 3 px = 1 unidade (mid: 2).",\n'
-            '  "scale": 3,\n  "dir": "res://assets/sprites/ui/leash/course/",\n  "images": {\n')
-    body = ",\n".join(f"    {json.dumps(k)}: {json.dumps(meta[k], ensure_ascii=False)}" for k in sorted(meta))
+# Peças gravadas por outro script no mesmo JSON (tools/passeio_flores_art.py): este não as apaga.
+def foreign(key: str) -> bool:
+    return key.startswith(("flores/", "cracked_", "bee_"))
+
+
+def write_meta(owned=lambda key: not foreign(key)) -> None:
+    """Grava `meta` mantendo as entradas do arquivo que não são deste script (`owned(chave)` falso)."""
+    old = json.loads(META.read_text(encoding="utf-8"))["images"] if META.exists() else {}
+    merged = {k: v for k, v in old.items() if not owned(k)}
+    merged.update(meta)
+    head = ('{\n  "_": "Gerado por tools/passeio_art.py e tools/passeio_flores_art.py. Pixels de cada imagem; '
+            '3 px = 1 unidade (mid: 2).",\n  "scale": 3,\n  "dir": "res://assets/sprites/ui/leash/course/",\n  "images": {\n')
+    body = ",\n".join(f"    {json.dumps(k)}: {json.dumps(merged[k], ensure_ascii=False)}" for k in sorted(merged))
     META.write_text(head + body + "\n  }\n}\n", encoding="utf-8", newline="\n")
 
 

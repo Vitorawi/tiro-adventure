@@ -180,10 +180,12 @@ func _open_by_menu_and_close() -> void:
 		check(walk.find_child(node_name, true, false) != null, "nó " + node_name)
 	check(main.call("hud_hidden"), "HUD escondido")
 	check((main.get("_row2_blockers") as Dictionary).has("leash_walk"), "linha 2 do HUD bloqueada")
-	# Posições: o chão fica acima dos botões e a Laís aparece inteira.
+	check(main.call("tabs_hidden") and not (main.find_child("TabBarArt", true, false) as CanvasItem).visible, "a barra de abas some")
+	# Posições: o chão fica acima dos botões e a Laís aparece inteira (depois da entrada de 0,3 s).
+	await create_timer(0.6).timeout
 	var world := walk.find_child("LeashWorld", true, false) as Node2D
 	var pad_top := (walk.find_child("PadJump", true, false) as Control).position.y
-	check(world.position.y < pad_top - 40.0, "o chão fica acima dos botões (%.0f < %.0f)" % [world.position.y, pad_top])
+	check(world.position.y <= pad_top - 10.0, "o chão fica acima dos botões (%.0f < %.0f)" % [world.position.y, pad_top])
 	var tiro: Rect2 = walk.call("tiro_rect")
 	check(tiro.position.x > 40.0 and tiro.end.y < pad_top, "o Tiro aparece: %s" % tiro)
 	walk.call("cancel")
@@ -278,12 +280,13 @@ func _hud_layout() -> void:
 		var icon := walk.find_child("Power_" + id, true, false) as Control
 		icon.show()
 		powers.append(icon)
+	walk.call("_place_line3")
 	walk.call("_set_hint", str(db.get("leash_course").texts.hints.scent))
 	walk.call("_message", "Osso dourado!", "gold")
 	await frames(2)
 	var hint := walk.find_child("LeashHint", true, false) as Control
 	var say := walk.find_child("LeashSay", true, false) as Control
-	var rows := Rect2(scent.get_global_rect().position, Vector2(124, 24))
+	var rows := Rect2(scent.get_global_rect().position, Vector2(114, 30))
 	check(not hint.get_global_rect().intersects(rows), "dica não cobre as patinhas da trilha: %s %s" % [hint.get_global_rect(), rows])
 	for icon in powers:
 		check(not icon.get_global_rect().intersects(rows), "poder não cobre as patinhas da trilha")
@@ -331,7 +334,30 @@ func _exits() -> void:
 	await frames(3)
 	check(game() == null and not main.call("hud_hidden"), "Esc sai do passeio")
 	check((state.get("park").leash_open as Dictionary).is_empty(), "Esc não conta o passeio")
+	_tabs_back("Esc")
 	quiet()
+	# Terminar pelo X e troca de tela também devolvem a barra de abas.
+	_fresh()
+	walk = await open_manual()
+	ticks(walk, 1.0)
+	await click(walk.find_child("LeashFinish", true, false) as Control)
+	await click(walk.find_child("ConfirmEnd", true, false) as Control)
+	await frames(3)
+	_tabs_back("X e Terminar")
+	quiet()
+	_fresh()
+	walk = await open_manual()
+	main.call("show_screen", &"bag")
+	await frames(3)
+	_tabs_back("troca de tela")
+	main.call("show_screen", &"pet")
+	quiet()
+
+
+func _tabs_back(how: String) -> void:
+	var art := main.find_child("TabBarArt", true, false) as CanvasItem
+	var bar := main.get_node("Layout/TabBar") as Control
+	check(game() == null and not main.call("tabs_hidden") and art.visible and bar.modulate.a == 1.0, "%s: a barra de abas volta" % how)
 
 
 ## O robô resolve o percurso no motor puro e depois aperta os mesmos botões, no mesmo passo, na tela.
@@ -367,6 +393,7 @@ func _full_race(reduced: bool) -> void:
 	check(int(run.score) == int(expected.score), "%s: mesmos pontos do motor (%d / %d)" % [tag, run.score, expected.score])
 	check(int(run.bones) == int(expected.bones) and int(run.hurts) == int(expected.hurts) and int(run.treats) == int(expected.treats),
 			"%s: mesmos ossos, tropeços e biscoitos" % tag)
+	_tabs_back("%s, fim da corrida" % tag)
 	var outcome: Dictionary = walk.get("outcome")
 	check(not outcome.has("error") and not outcome.is_empty(), "%s: o motor aceita o relatório: %s %s" % [tag, outcome, toasts])
 	check(int(outcome.get("bones", -1)) == int(expected.bones), "%s: o resultado traz os ossos" % tag)

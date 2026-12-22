@@ -243,13 +243,29 @@ func leash_course_problems() -> Array[String]:
 			if line.length() != width:
 				problems.append("leash_course: %s fileira %s fora da largura" % [id, key])
 			for c in line:
-				if c not in ".o:B^hbT!F":
+				if c not in ".o:B^hbT!FvV":
 					problems.append("leash_course: %s com símbolo desconhecido %s" % [id, c])
 		for arc: Array in chunk.get("arcs", []):
-			if arc.size() != 3 or str(arc[2]) not in ["tap", "full", "double", "bounce", "launch"]:
+			if arc.size() != 3 or str(arc[2]) not in ["tap", "full", "double", "bounce", "launch", "glide"]:
 				problems.append("leash_course: %s com arco inválido" % id)
 		if chunk.has("scent") and ((chunk.scent as Array).size() != 5 or not chunk.has("dig")):
 			problems.append("leash_course: %s com trilha sem 5 patinhas ou sem montinho" % id)
+	var themes: Dictionary = leash_course.get("themes", {})
+	for chunk: Dictionary in leash_course.get("chunks", []):
+		if str(chunk.get("role", "")) != "tutorial" and str(chunk.get("role", "")) not in ["start", "rest"] and (int(chunk.get("d", 0)) < 1 or int(chunk.d) > 5):
+			problems.append("leash_course: %s com dificuldade fora de 1 a 5" % chunk.id)
+		for wind: Array in chunk.get("winds", []):
+			if wind.size() != 3:
+				problems.append("leash_course: %s com vento inválido" % chunk.id)
+	var training: Dictionary = leash_course.get("training", {})
+	if not leash_course.get("routes", {}).has(str(training.get("route", ""))):
+		problems.append("leash_course: treino sem caminho")
+	for id: String in training.get("chunks", []):
+		if not ids.has(id):
+			problems.append("leash_course: treino cita trecho inexistente " + id)
+	for route: String in leash_course.get("routes", {}):
+		if not themes.has(str(leash_course.routes[route].get("theme", ""))):
+			problems.append("leash_course: %s sem tema" % route)
 	for role: String in ["start", "final", "rest", "play", "bone", "friend", "scare", "find"]:
 		if not roles.has(role):
 			problems.append("leash_course: falta trecho do tipo " + role)
@@ -264,6 +280,20 @@ func leash_course_problems() -> Array[String]:
 				problems.append("leash_course: %s cita trecho inexistente %s" % [route, id])
 	if (leash_course.get("levels", []) as Array).size() != 10:
 		problems.append("leash_course: precisa de 10 níveis")
+		return problems
+	# A novidade de cada nível tem um trecho próprio em cada caminho.
+	for route: String in leash_course.get("routes", {}):
+		var own: Array = leash_course.routes[route].get("levels", [])
+		for i in 10:
+			var level: Dictionary = leash_course.levels[i]
+			if i < own.size():
+				level = level.merged(own[i] as Dictionary, true)
+			if (level.get("mix", []) as Array).size() != 5 or str(level.get("text", "")).length() > 26:
+				problems.append("leash_course: %s nível %d com mix ou texto inválido" % [route, i + 1])
+			var intro := str(level.get("new", ""))
+			if intro != "" and not (leash_course.chunks as Array).any(func(c: Dictionary) -> bool:
+					return str(c.get("intro", "")) == intro and int(c.get("from", 1)) <= i + 1 and (not c.has("routes") or route in (c.routes as Array))):
+				problems.append("leash_course: %s sem trecho para a novidade %s" % [route, intro])
 	return problems
 
 

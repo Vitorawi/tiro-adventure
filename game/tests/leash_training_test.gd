@@ -291,41 +291,25 @@ func _story_data() -> void:
 	check(missing == 0, "toda semente tem os três tipos de obstáculo (%d sem)" % missing)
 
 
-# --- Treino na tela ------------------------------------------------------------------------------------------------
+# --- Treino na tela (percurso de plataforma, paradas com a mãozinha) ------------------------------------------------
 
-func _wait_state(walk: Control, wanted: String, wait: String = "", limit: int = 900) -> bool:
-	var guard := 0
-	while is_instance_valid(walk) and guard < limit:
-		guard += 1
-		if str(walk.get("state")) == wanted and (wait == "" or str(walk.get("_tut_wait")) == wait):
-			return true
-		step(walk)
-	return false
+func _point(target: Control) -> Vector2:
+	return root.get_final_transform() * (target.get_global_transform_with_canvas() * (target.size * 0.5))
 
 
-## Joga o treino como um bom jogador: responde aos congelamentos e toca nos instantes certos (robô do Passear junto).
-func _autoplay(walk: Control, until_stage: int, extra: Array = []) -> void:
-	var bot: GDScript = load("res://tests/helpers/leash_bot.gd")
-	var done := {}
-	var guard := 0
-	while is_instance_valid(walk) and guard < 12000 and int((walk.get("_train") as Dictionary).get("stage", 0)) < until_stage and str(walk.get("state")) != "training_done":
-		guard += 1
-		var wait := str(walk.get("_tut_wait"))
-		if str(walk.get("state")) == "tutorial":
-			if wait == "duck":
-				walk.call("duck_press")
-			else:
-				walk.call("jump_press")
-		elif str(walk.get("state")) == "walk":
-			bot.call("apply_due", walk, float(walk.get("_clock")), done, extra)
-		step(walk)
+func _touch(walk: Control, kind: String, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 0 if kind == "jump" else 1
+	event.pressed = down
+	event.position = _point(walk.get("_pad_jump" if kind == "jump" else "_pad_duck") as Control)
+	root.push_input(event, true)
 
 
 func _click(target: Control) -> void:
 	check(target != null and target.is_visible_in_tree(), "alvo do toque na tela")
 	if target == null:
 		return
-	var point := root.get_final_transform() * (target.get_global_transform_with_canvas() * (target.size * 0.5))
+	var point := _point(target)
 	for down: bool in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -336,17 +320,37 @@ func _click(target: Control) -> void:
 	await frames(2)
 
 
-## O X do canto de cima existe no treino: pergunta antes, e Continuar volta ao mesmo ponto.
+func _open_training() -> Control:
+	leash.call("start_training")
+	await frames(3)
+	var walk := game()
+	if walk != null:
+		walk.set("manual", true)
+		walk.set_process(false)
+		walk.call("tick", 0.0)
+	return walk
+
+
+func _until_stop(walk: Control, limit: int = 1500) -> bool:
+	for i in limit:
+		if str(walk.get("state")) == "tutorial":
+			return true
+		if str(walk.get("state")) == "training_done":
+			return false
+		step(walk)
+	return false
+
+
+## O X do canto pergunta antes, e Continuar volta à mesma parada.
 func _leave_button(walk: Control) -> void:
 	var finish := walk.get("_finish") as Control
 	check(finish.visible and finish.size.x >= 44.0 and finish.size.y >= 44.0, "no treino tem o X para sair")
-	var track := walk.get("_track") as Control
-	check(not track.get_global_rect().intersects(finish.get_global_rect()), "as lições não ficam embaixo do X")
-	check(not (walk.get("_tut_panel") as Control).get_global_rect().intersects(finish.get_global_rect()), "o cartão da Laís não cobre o X")
+	check(not (walk.get("_tut_panel") as Control).get_global_rect().intersects(finish.get_global_rect()), "o balão não cobre o X")
 	await _click(finish)
-	check(bool(walk.get("confirming")) and str(walk.get("state")) == "tutorial", "o X pergunta antes de sair")
+	check(bool(walk.get("confirming")), "o X pergunta antes de sair")
+	check("treino" in (walk.find_child("ConfirmTitle", true, false) as Label).text, "Parar o treino?")
 	await _click(walk.find_child("ConfirmKeep", true, false) as Control)
-	check(game() == walk and not bool(walk.get("confirming")) and str(walk.get("_tut_wait")) == "jump", "Continuar volta ao mesmo ponto do treino")
+	check(game() == walk and not bool(walk.get("confirming")) and str(walk.get("state")) == "tutorial", "Continuar volta à mesma parada")
 	for n in 30:
 		step(walk)
 
@@ -355,125 +359,129 @@ func _training_flow() -> void:
 	_fresh()
 	var energy_before := float(state.get("dog").needs.energy)
 	check(not bool(state.call("leash_training_done")), "treino ainda não feito")
-	# A primeira vez do treino é a caminhada até a Praça.
-	var walk: Control = leash.call("start_training") as Control
-	await frames(2)
-	walk = game()
+	var walk := await _open_training()
 	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "a primeira vez é a ida até a Praça")
 	if walk == null:
 		return
-	walk.set("manual", true)
-	walk.set_process(false)
 	check(float(state.get("dog").needs.energy) == energy_before, "o treino não gasta energia")
-	check(str(walk.get("state")) == "walk" and int((walk.get("_train") as Dictionary).stage) == 0, "começa na lição 1")
-	# Lição 1: o primeiro pulo congela, com a mão, até o toque.
-	check(_wait_state(walk, "tutorial", "jump"), "o primeiro obstáculo congela esperando o pulo")
-	var frozen_clock := float(walk.get("_clock"))
-	for n in 20:
-		step(walk)
-	check(float(walk.get("_clock")) == frozen_clock, "o relógio espera o toque")
-	check((walk.get("_hand") as Control).visible and (walk.get("_tut_panel") as Control).visible, "mão e texto na tela")
-	await _leave_button(walk)
-	walk.call("jump_press")
-	check(str(walk.get("state")) == "walk" and float(walk.get("_h")) > 0.0, "tocou em Pular: volta a andar e o Tiro pula")
-	# Errar não castiga nem repete sem fim: no máximo dois obstáculos por lição.
+	check(walk.find_child("TutorialDots", true, false) != null, "bolinhas das lições no alto")
+	check(not (walk.find_child("Paw_0", true, false) as CanvasItem).visible, "o placar do passeio fica de fora")
+	var run: RefCounted = walk.get("run")
+	var lessons: Array = walk.call("world_data").lessons
+	var needs: Array[String] = []
+	var texts: Array[String] = []
+	var stops := 0
+	var guided_hurts := 0
+	var guided_until := -1.0
+	var quase := false
 	var guard := 0
-	while int((walk.get("_train") as Dictionary).hits) < 1 and guard < 400:
+	while is_instance_valid(walk) and str(walk.get("state")) != "training_done" and guard < 9000:
 		guard += 1
-		step(walk)
-	check(int((walk.get("_train") as Dictionary).hits) == 1, "o pulo congelado vale")
-	var missed_before := (walk.get("_events") as Array).size()
-	# Segundo obstáculo: não toca em nada.
-	guard = 0
-	while (walk.get("_events") as Array).size() == missed_before and guard < 600:
-		guard += 1
-		step(walk)
-	check(missed_before == 2, "a lição 1 tem dois obstáculos (%d)" % missed_before)
-	check(int((walk.get("_train") as Dictionary).stage) == 1, "errou o segundo: a lição segue, sem terceiro obstáculo (%s)" % str(walk.get("_train")))
-	check(not bool(walk.get("finished")) and str(walk.get("state")) in ["walk", "tutorial"], "errar não encerra nem trava")
-	check((walk.get("_results") as Dictionary).is_empty(), "o treino não pontua")
-	# Lição 2: agachar congela esperando o botão Agachar (Pular sozinho não adianta) e só vale segurando até passar.
-	check(_wait_state(walk, "tutorial", "duck"), "o primeiro galho congela esperando o Agachar")
-	for n in 12:
-		step(walk)
-	walk.call("jump_press")
-	check(str(walk.get("state")) == "tutorial", "só tocar em Pular não resolve o agachar")
-	walk.call("duck_press")
-	check(str(walk.get("state")) == "walk" and bool(walk.call("ducking")), "apertou Agachar: agacha e o jogo volta")
-	# Soltar cedo: o galho bate, o treino mostra "Segure até passar!" e devolve o obstáculo.
-	walk.call("duck_release")
-	var before_retry := (walk.get("_events") as Array).size()
-	guard = 0
-	while (walk.get("_events") as Array).size() == before_retry and guard < 900:
-		guard += 1
-		step(walk)
-	check((walk.get("_events") as Array).size() == before_retry + 1 and int((walk.get("_train") as Dictionary).hits) == 0, "soltou o Agachar antes do galho passar: não vale e volta")
-	check(_wait_state(walk, "tutorial", "duck"), "errou com a mãozinha: ela volta no segundo")
-	_autoplay(walk, 2)
-	check(int((walk.get("_train") as Dictionary).stage) >= 2, "lição 2 completa")
-	# Lição 3: pulo duplo congela duas vezes (primeiro toque, depois o toque no ar).
-	check(_wait_state(walk, "tutorial", "double"), "o primeiro banco congela esperando o 1º toque")
-	for n in 12:
-		step(walk)  # o toque logo depois de congelar é ignorado (0,3 s), para não resolver sem querer
-	walk.call("jump_press")
-	check(_wait_state(walk, "tutorial", "double2"), "no ar congela de novo esperando o 2º toque")
-	check(float(walk.get("_h")) > 0.5, "congelado lá em cima (%s)" % walk.get("_h"))
-	walk.call("jump_press")
-	check(float(walk.get("_vy")) > 0.0 or float(walk.get("_h")) > 1.0, "o segundo toque no ar vira pulo duplo")
-	_autoplay(walk, 3)
-	check(int((walk.get("_train") as Dictionary).stage) >= 3, "lição 3 completa")
-	# Sem a etapa "tudo junto": o pulo duplo já fecha o treino (o primeiro passeio com a Nina vem logo depois).
-	check(str(walk.get("state")) == "training_done", "treino completo depois das três lições (%s)" % str(walk.get("state")))
-	check((walk.get("_events") as Array).size() == 6, "dois obstáculos por lição, seis no total, mesmo errando (%d)" % (walk.get("_events") as Array).size())
-	check((walk.get("_tut_button") as Control).visible, "cartão final com o botão verde")
-	check(not (walk.get("_finish") as Control).visible, "no cartão final o X some: só o botão verde")
-	for i in 120:
-		walk.call("tick", 1.0 / 60.0)
-	check(float((walk.get("_m") as Dictionary).h) == 0.0, "na chegada o Tiro pousa do último pulo")
-	check(str((walk.get("_tut_button") as Button).text) == "Entrar na Praça", "botão: Entrar na Praça (%s)" % str((walk.get("_tut_button") as Button).text))
+		if str(walk.get("state")) == "tutorial":
+			stops += 1
+			var need := str(walk.get("_tut_wait"))
+			needs.append(need)
+			var panel := walk.get("_tut_panel") as Control
+			var hand := walk.get("_hand") as Control
+			var label := walk.get("_tut_label") as Label
+			texts.append(label.text)
+			check(panel.visible and hand.visible and label.text != "", "parada %d: balão e mão na tela" % stops)
+			check(label.get_global_rect().size.y <= panel.get_global_rect().size.y + 1.0, "o texto cabe no balão")
+			check(panel.get_global_rect().position.x >= 0.0 and panel.get_global_rect().end.x <= 360.0, "balão dentro da tela")
+			check(not panel.get_global_rect().intersects((walk.find_child("TutorialDots", true, false) as Control).get_global_rect()), "balão abaixo das bolinhas")
+			var at := float(run.x)
+			for n in 20:
+				step(walk)
+			check(is_equal_approx(float(run.x), at), "o mundo espera o gesto (parada %d)" % stops)
+			if stops == 1:
+				_touch(walk, "duck", true)
+				step(walk)
+				_touch(walk, "duck", false)
+				step(walk)
+				check(str(walk.get("state")) == "tutorial" and not bool(run.get("duck_held")), "o botão errado não faz nada")
+				await _leave_button(walk)
+			var kind := "duck" if need == "duck" else "jump"
+			var lesson: Dictionary = lessons.filter(func(l: Dictionary) -> bool: return bool(l.stop))[stops - 1]
+			guided_until = float(lesson.until_x) + 60.0
+			# Toque curto: o SOLTAR só chega ao motor depois de `until_x`, então a vez guiada não dá para errar.
+			if need == "tap":
+				var pads: Array = [walk.get("_pad_jump"), walk.get("_pad_duck")]
+				check(pads.all(func(c: Control) -> bool: return c.modulate.r < 0.8), "parada de toque: os dois botões apagados")
+				check((walk.find_child("TutorialMore", true, false) as Control).is_visible_in_tree(), "o balão diz Toque para seguir")
+				await _click(panel)
+				step(walk)
+			else:
+				_touch(walk, kind, true)
+				step(walk)
+				_touch(walk, kind, false)
+			check(str(walk.get("state")) == "walk", "o botão certo faz o mundo andar (parada %d, %s)" % [stops, need])
+			if need in ["hold", "jump", "duck", "double"] and run.x < float(lesson.until_x) - 5.0:
+				check(bool(run.get("duck_held" if kind == "duck" else "jump_held")), "o motor segue segurando até o ponto certo")
+		else:
+			step(walk)  # nas vezes sozinhas ninguém toca: erra e segue
+			for ev: Dictionary in run.get("out"):
+				if str(ev.kind) in ["hurt", "splash"]:
+					if run.x < guided_until:
+						guided_hurts += 1
+					var say := walk.find_child("LeashSay", true, false) as Control
+					quase = quase or (say.visible and (say.find_child("Text", true, false) as Label).text == "Quase!")
+	check(stops == 7 and "duck" in needs and "double" in needs and "tap" in needs, "sete paradas: %s" % [needs])
+	check("Toque em Pular!" in texts and "Segure Agachar!" in texts, "textos das paradas: %s" % [texts])
+	check(guided_hurts == 0, "a vez guiada nunca erra (%d)" % guided_hurts)
+	check(int(run.get("hurts")) + int(run.get("splashes")) > 0, "sem tocar nas vezes sozinhas, o Tiro tropeça")
+	check(quase, "errou sozinho: aparece Quase!")
+	check(str(walk.get("state")) == "training_done", "errar não prende: o treino termina (%s)" % str(walk.get("state")))
+	var lit: Dictionary = walk.get("_tut").get("lit")
+	for dot: String in ["jump", "high", "duck", "double", "bone", "scent"]:
+		check(lit.has(dot), "bolinha %s acesa" % dot)
+	check(not (walk.get("_finish") as Control).visible, "no cartão final o X some")
+	var button := walk.get("_tut_button") as Button
+	check(button.visible and button.text == "Entrar na Praça", "botão: Entrar na Praça (%s)" % button.text)
 	check((walk.get("_tut_label") as Label).text.begins_with("Chegamos na Praça!"), "texto: Chegamos na Praça!")
-	check(not bool(state.call("leash_training_done")), "só conta quando termina")
+	for i in 90:
+		walk.call("tick", DT)
+	check(not bool(state.call("leash_training_done")), "só conta quando toca no botão")
 	var travel: Array = []
 	root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: travel.append([world, place]))
-	walk.call("_tutorial_next")
-	await frames(3)
+	await _click(button)
+	await frames(2)
 	check(travel == [["park", ""]], "o botão viaja para a Praça: %s" % [travel])
 	check(bool(state.call("leash_training_done")) and int(state.get("progress").call("stat", "leash_training")) == 1, "terminou: leash_training = 1")
-	check(bool(state.call("leash_hint_seen", "double")) and bool(state.call("leash_hint_seen", "duck")), "as dicas de duplo e agachar já foram ensinadas")
-	check(game() == null, "o treino fechou (o passeio vem da Nina)")
-	# Repetir: sem custo, termina em "Pronto!"/"Voltar" e não viaja.
+	for id: String in ["course_hold", "course_awning", "course_bone", "course_scent", "double", "duck"]:
+		check(bool(state.call("leash_hint_seen", id)), "dica vista: " + id)
+	check(int(state.get("progress").call("stat", "leash_walk")) == 0 and game() == null, "não é um passeio e a tela fechou")
+	# Repetir: sem custo, sem viagem, termina em "Pronto!"/"Voltar".
 	_rest()
-	var again: Control = leash.call("start_training") as Control
-	await frames(2)
-	again = game()
-	check(again != null and bool(again.get("_training")), "o treino se repete")
+	var again := await _open_training()
+	check(again != null and bool(again.get("_training")) and not bool(again.get("_arrival")), "o treino se repete")
 	if again != null:
-		again.set("manual", true)
-		again.call("tick", 0.0)
-		check(not bool(again.get("_arrival")), "repetir não é a chegada")
-		again.call("cancel")
+		for i in 9000:
+			if str(again.get("state")) == "training_done":
+				break
+			if str(again.get("state")) == "tutorial" and i % 12 == 0:
+				var kind := "duck" if str(again.get("_tut_wait")) == "duck" else "jump"
+				_touch(again, kind, true)
+				_touch(again, kind, false)
+			step(again)
+		check((again.get("_tut_button") as Button).text == "Voltar", "repetido termina em Voltar")
+		travel.clear()
+		await _click(again.get("_tut_button") as Button)
 		await frames(2)
-		check(game() == null and int(state.get("progress").call("stat", "leash_training")) == 1, "sair do treino repetido não conta de novo")
-	# Sair no meio pelo X: toque de verdade, com o jogo congelado na primeira lição.
+		check(travel.is_empty() and game() == null, "Voltar só fecha")
+	# Sair no meio pelo X não conta, e a próxima recomeça do início.
 	_fresh()
-	leash.call("start_training")
-	await frames(2)
-	var leaving := game()
+	var leaving := await _open_training()
 	check(leaving != null, "o treino abre para sair no meio")
 	if leaving != null:
-		leaving.set("manual", true)
-		leaving.set_process(false)
-		check(_wait_state(leaving, "tutorial", "jump"), "congelado na lição 1")
+		check(_until_stop(leaving), "parou na primeira lição")
 		await _click(leaving.get("_finish") as Control)
 		await _click(leaving.find_child("ConfirmEnd", true, false) as Control)
 		await frames(3)
-		check(game() == null, "X e Parar: saiu do treino")
-		check(not bool(state.call("leash_training_done")), "sair no meio não conta como treino feito")
-		leash.call("start_training")
-		await frames(2)
-		check(game() != null and int((game().get("_train") as Dictionary).stage) == 0, "voltou: recomeça do início")
-		if game() != null:
-			game().call("cancel")
+		check(game() == null and not bool(state.call("leash_training_done")), "X e Parar: saiu sem contar")
+		var fresh := await _open_training()
+		check(fresh != null and float((fresh.get("run") as RefCounted).get("t")) < 1.0, "voltou: recomeça do início")
+		if fresh != null:
+			fresh.call("cancel")
 			await frames(2)
 	# O "Ir" do passo da história abre o treino.
 	_fresh()
