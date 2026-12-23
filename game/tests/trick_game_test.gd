@@ -355,6 +355,7 @@ func _show() -> void:
 	var game := _game()
 	check(game != null and game.name == "TrickShow" and _paused(), "abre o show em tela cheia")
 	_manual(game)
+	_grounded(_game().get("_stage"))
 	_adv(1.6)
 	check((game.call("tutorial_rect", "show") as Rect2).has_area(), "tutorial_rect do show")
 	for i in 2500:
@@ -374,6 +375,29 @@ func _show() -> void:
 	game.call("_back")
 	await frames(4)
 	check(_game() == null and _restored(), "sair do show devolve tudo")
+
+
+## Ninguém flutua: comemorando, a vovó não sai da grama, a Laís pula e volta, e o Tiro empolgado fica no tapete.
+func _grounded(stage: Node) -> void:
+	var crowd: Array = stage.get("_crowd")
+	stage.set("_excited", true)
+	stage.call("_crowd_act", "cheer", 0.9)
+	var top := 0.0
+	var tiro := 0.0
+	for i in 150:
+		stage.call("_step_crowd", 1.0 / 60.0)
+		stage.call("_step_tiro", 1.0 / 60.0)
+		tiro = maxf(tiro, float(stage.call("tiro_height")))
+		for entry: Dictionary in crowd:
+			var up: float = (entry.base as Vector2).y - (entry.sprite as Sprite2D).position.y
+			if entry.who == "bloblo":
+				check(is_zero_approx(up), "a vovó não sai do chão")
+			else:
+				top = maxf(top, up)
+	var lais: Dictionary = crowd[1]
+	check(top > 5.0 and float(lais.jump) < 0.0 and (lais.sprite as Sprite2D).position == lais.base, "a Laís pula e pousa no mesmo lugar")
+	check(is_zero_approx(tiro), "o Tiro empolgado fica no tapete")
+	stage.set("_excited", false)
 
 
 func _offer(extra: Dictionary) -> Control:

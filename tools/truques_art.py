@@ -9,7 +9,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import passeio_art as pa          # só as funções; nada é gravado por importar
 
@@ -223,30 +223,52 @@ def tiro() -> float:
 # ---------------------------------------------------------------- plateia
 
 PEOPLE_SCALE = 0.9
+# Na folha a Laís olha para o lado certo (esquerda, para o palco) em todos os desenhos menos o primeiro.
+LAIS_FLIP = (0,)
+# Encaixe de cada desenho no primeiro da mesma pessoa (px), medido pelas pernas/cintura: sem isso o corpo pula de lado.
+FIT = {"bloblo_1": (-2, 0), "bloblo_2": (-26, -4), "bloblo_3": (0, -4), "lais_1": (0, 0), "lais_2": (32, 0), "lais_3": (32, 4)}
+LAIS_WAIST = (156, 325)           # botão da calça em lais_0
+LAIS_CLAP = (115, 327)            # o mesmo botão em lais_1
+LAIS_LEAN = 13 / 206              # lais_1 inclina a cabeça para trás: endireita para casar com lais_0
+LAIS_HIP = 236                    # à direita daqui, na altura da cintura, é cabelo
+
+
+def lais_clap(open_arms: Image.Image, closed: Image.Image) -> Image.Image:
+    """Mãos juntas com as pernas de lais_0: na palma só mexem os braços e o rosto."""
+    (wx, wy), (cx, cy) = LAIS_WAIST, LAIS_CLAP
+    # saída (x, y) -> lais_1: a cintura coincide e a cabeça desentorta em volta dela
+    top = closed.convert("RGBa").transform(open_arms.size, Image.AFFINE,
+                                           (1, LAIS_LEAN, cx - wx - LAIS_LEAN * wy, 0, 1, cy - wy), Image.BICUBIC).convert("RGBA")
+    legs = Image.new("L", open_arms.size, 255)
+    draw = ImageDraw.Draw(legs)
+    draw.rectangle((0, 0, legs.width, wy - 6), fill=0)
+    draw.rectangle((LAIS_HIP, 0, legs.width, wy + 30), fill=0)
+    legs = legs.filter(ImageFilter.GaussianBlur(1.5))
+    return Image.composite(open_arms.convert("RGBa"), top.convert("RGBa"), legs).convert("RGBA")
 
 
 def audience() -> None:
     src = sheet("plateia.png")
     parts = pa.cut_parts(src, pa.grid(*src.size, 4, 2), 200)
     for row, who in enumerate(("bloblo", "lais")):
-        ground = max(p["origin"][1] + bounds(p["img"], 128)[3] for p in parts[row * 4:row * 4 + 4])
-        frames = []
+        cut = []
         for i in range(4):
-            p = parts[row * 4 + i]
-            img = pa.resize(p["img"], PEOPLE_SCALE)
-            b = bounds(p["img"], 128)
-            shoes = p["img"].crop((0, b[3] - 70, p["img"].width, b[3]))
-            sb = bounds(shoes, 128)
-            x = (sb[0] + sb[2]) / 2 * img.width / p["img"].width
-            y = (ground - p["origin"][1]) * img.height / p["img"].height
-            if who == "lais":                         # ela fica à direita: olha para a esquerda
+            img = pa.resize(parts[row * 4 + i]["img"], PEOPLE_SCALE)
+            if who == "lais" and i in LAIS_FLIP:
                 img = img.transpose(Image.FLIP_LEFT_RIGHT)
-                x = img.width - x
-            frames.append({"name": f"{who}_{i}", "img": img, "anchor": (round(x), round(y))})
-        for f in frames:
-            img, (foot,) = trim(f["img"], f["anchor"])
-            write_png(f["name"], img)
-            images[f["name"]] = {"size": list(img.size), "foot": list(foot)}
+            img, = trim(img)[:1]
+            cut.append(img)
+        # chão = sola do primeiro desenho; o mesmo ponto do corpo em todos os outros
+        b = bounds(cut[0], 128)
+        shoes = bounds(cut[0].crop((0, b[3] - 70, cut[0].width, b[3])), 128)
+        foot = ((shoes[0] + shoes[2]) / 2, b[3])
+        if who == "lais":
+            cut[1] = lais_clap(cut[0], cut[1])
+        for i, img in enumerate(cut):
+            dx, dy = FIT.get(f"{who}_{i}", (0, 0))
+            img, (at,) = trim(img, (round(foot[0] - dx), round(foot[1] - dy)))
+            write_png(f"{who}_{i}", img)
+            images[f"{who}_{i}"] = {"size": list(img.size), "foot": list(at)}
 
 
 # ---------------------------------------------------------------- peças
@@ -378,7 +400,7 @@ SHARED = {
     "hen_sit": ["res://assets/sprites/ui/yard/ball/hen_sit_%d.png" % i for i in range(2)],
     "squirrel_cheer": ["res://assets/sprites/ui/yard/rain/squirrel_cheer.png"],
     "squirrel_wave": ["res://assets/sprites/ui/yard/rain/squirrel_wave.png"],
-    "cat_peek": ["res://assets/sprites/ui/yard/ball/cat_peek.png"],
+    "cat_watch": ["res://assets/sprites/ui/yard/ball/cat_run_1.png"],
     "treat_bone": ["res://assets/sprites/ui/yard/rain/treat_bone.png"],
 }
 

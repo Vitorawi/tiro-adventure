@@ -157,3 +157,6 @@ Prova do reconhecimento: 7 formas × 200 desenhos tortos (tamanho 0,6 a 1,5, gir
 - Não testado: celular de verdade (toque, vibração, área segura).
 - Patinha quase cheia para em 80% no placar: só fica inteira quando é ganha.
 - **Proporção no show (pedido do Vitor, 23/12):** o Tiro é um filhote perto de gente. Ele fica com 0,6 do tamanho da aula (`SHOW_UNIT`), no palco; a vovó e a Laís têm 250 u (`CROWD_HEIGHT`), nas laterais e na frente do palco, mais perto da câmera. Vale sobre os tamanhos da seção 2. O focinho e o corpo do Tiro no motor acompanham (`butterfly.show` em `trick_play.json`).
+- **Pés no chão (pedido do Vitor, 23/12):** a plateia fica na grama na frente dos canteiros (`CROWD_FEET` 508), com sombra; o Tiro no meio do tapete (`SHOW_FEET` 423) e, empolgado, balança sem flutuar.
+  Os quatro desenhos de cada pessoa encaixam no mesmo ponto do corpo (`FIT` em `tools/truques_art.py`): na palma só mexem braços e rosto (a Laís estava espelhada em três deles). Só a Laís pula
+  (`JUMP_*`, sai do chão e pousa, com palmas entre um pulo e outro); a vovó comemora sem tirar os pés. O gatinho virou de corpo inteiro (`cat_watch`).

@@ -22,7 +22,17 @@ const JUMP_LIFT: Array[float] = [0.0, 0.0, 26.0, 36.0, 40.0, 30.0, 0.0, 0.0]
 ## No show o Tiro é um filhote perto de gente: menor no palco, com a plateia na frente, maior e mais perto da câmera.
 const SHOW_UNIT := 0.6
 const CROWD_HEIGHT := 250.0
-const CROWD_FEET := 484.0
+## Pés na grama, na frente dos canteiros de flores (que terminam perto de 498).
+const CROWD_FEET := 508.0
+## Meio do tapete redondo do palco: as patas da frente ficam no centro dele.
+const SHOW_FEET := 423.0
+const CLAPS_PER_SECOND := 3.0
+const JUMP_SECONDS := 0.54
+const JUMP_HEIGHT := 27.0
+## No desenho do pulo os pés já estão encolhidos esta altura acima do chão.
+const JUMP_TUCK := 15.0
+## Palmas entre um pulo e outro.
+const JUMP_REST := 0.6
 const CROWD_X := 34.0
 
 ## Camadas do mundo, na ordem de desenho (nós, não z_index: a lição, o aviso e a folha continuam por cima do jogo).
@@ -168,7 +178,7 @@ func setup(run_ref: TrickPlay.Run, extra_u: float, hat: String, meal_item: Textu
 		var layer := Node2D.new()
 		add_child(layer)
 		_layers[z] = layer
-	feet_y = (412.0 if show_mode else 415.0) + extra
+	feet_y = (SHOW_FEET if show_mode else 415.0) + extra
 	unit = SHOW_UNIT if show_mode else 1.0
 	_build_field()
 	if show_mode:
@@ -253,16 +263,19 @@ func _build_show() -> void:
 	_put(veil, Z_VEIL)
 	for who: String in ["bloblo", "lais"]:
 		var x := CROWD_X if who == "bloblo" else 360.0 - CROWD_X
+		var ground := _sprite(DISC.soft(), Vector2(x, CROWD_FEET + extra - 3.0), Z_CROWD, "CrowdShadow_" + who)
+		ground.modulate = Color(0.05, 0.1, 0.0, 0.95)
 		var sprite := _sprite(_tex(PLAY + who + "_0.png"), Vector2(x, CROWD_FEET + extra), Z_CROWD, "Crowd_" + who)
 		sprite.centered = false
 		sprite.scale = Vector2.ONE * CROWD_HEIGHT / float(_art.images[who + "_0"].size[1])
-		_crowd.append({"sprite": sprite, "who": who, "base": sprite.position, "act": "", "t": 0.0, "pose": ""})
+		_crowd.append({"sprite": sprite, "who": who, "base": sprite.position, "act": "", "t": 0.0, "pose": "",
+				"shadow": ground, "jump": -1.0, "rest": 0.0})
 		_crowd_pose(_crowd[-1], 0)
-	for spec: Array in [["squirrel_cheer", Vector2(122, 424), 40.0, false], ["hen_sit", Vector2(240, 426), 42.0, true], ["cat_peek", Vector2(0, 470), 50.0, false]]:
+	for spec: Array in [["squirrel_cheer", Vector2(122, 424), 40.0, false], ["hen_sit", Vector2(240, 426), 42.0, true], ["cat_watch", Vector2(100, 503), 46.0, false]]:
 		var texture := _tex(_shared[spec[0]][0])
 		var sprite := _sprite(texture, Vector2(spec[1].x, spec[1].y + extra), Z_CRITTER, "Critter_" + str(spec[0]))
 		sprite.centered = false
-		sprite.offset = Vector2(0.0 if spec[0] == "cat_peek" else -texture.get_width() * 0.5, -texture.get_height())
+		sprite.offset = Vector2(-texture.get_width() * 0.5, -texture.get_height())
 		sprite.flip_h = bool(spec[3])
 		sprite.visible = false
 		_critters.append({"sprite": sprite, "k": float(spec[2]) / texture.get_height(), "t": -1.0, "base": sprite.position})
@@ -300,8 +313,8 @@ func _crowd_pose(entry: Dictionary, frame: int) -> void:
 
 
 func _build_tiro(hat: String) -> void:
-	_shadow = _sprite(DISC.soft(), Vector2(180.0, feet_y), Z_SHADOW)
-	_shadow.modulate = Color(0.12, 0.2, 0.02, 0.5)
+	_shadow = _sprite(DISC.soft(), Vector2(180.0, feet_y + (1.0 if show_mode else 0.0)), Z_SHADOW)
+	_shadow.modulate = Color(0.2, 0.06, 0.02, 0.5) if show_mode else Color(0.12, 0.2, 0.02, 0.5)
 	tiro = TiroFigure.new("sit_0", hat, unit)
 	tiro.name = "Tiro"
 	tiro.position = Vector2(180.0, feet_y)
@@ -563,8 +576,10 @@ func _step_tiro(delta: float) -> void:
 			squash = Vector2(1.0 - breath * 0.6, 1.0 + breath)
 			rotation_to = _look
 			if _excited and not reduced:
-				rotation_to = sin(time * 15.0) * 0.045
-				_lift = absf(sin(time * 7.5)) * 7.0
+				# Empolgado, ele balança sem tirar as patas do tapete.
+				var beat := sin(time * 13.0)
+				rotation_to = beat * 0.02
+				squash = Vector2(1.0 + absf(beat) * 0.02, 1.0 - absf(beat) * 0.035)
 	else:
 		var step: Dictionary = _queue[0]
 		var t := clampf(_step_t / float(step.d), 0.0, 1.0)
@@ -585,7 +600,7 @@ func _step_tiro(delta: float) -> void:
 	var up := _air(pose) + _lift * unit
 	var width := 150.0 * unit * (1.0 - clampf(up / 140.0, 0.0, 0.45))
 	_shadow.scale = Vector2(width / 64.0, width * 0.24 / 64.0)
-	_shadow.modulate.a = 0.55 * (1.0 - clampf(up / 120.0, 0.0, 0.6))
+	_shadow.modulate.a = (0.85 if show_mode else 0.55) * (1.0 - clampf(up / 120.0, 0.0, 0.6))
 
 
 ## Quanto o Tiro está acima do chão (u), para testes e capturas.
@@ -657,28 +672,53 @@ func _step_crowd(delta: float) -> void:
 		entry.t = maxf(0.0, float(entry.t) - delta)
 		if float(entry.t) <= 0.0:
 			entry.act = ""
+		var act := "cheer" if _finale else str(entry.act)
+		if act == "" and _excited:
+			act = "clap"
+		# Os pés não saem da grama: a palma só mexe os braços. Quem pula é a Laís; a vovó comemora esticando o corpo.
 		var frame := 0
-		var hop := 0.0
-		match str(entry.act):
-			"clap":
-				frame = 1 if fposmod(float(entry.t) * 7.0 + i * 0.5, 1.0) > 0.5 else 0
-				hop = absf(sin(float(entry.t) * 14.0)) * 5.0
-			"cheer":
+		var hop := 0.0      # quanto o desenho sobe
+		var height := 0.0   # pés acima da grama
+		entry.rest = maxf(0.0, float(entry.rest) - delta)
+		var stretch := sin(time * 2.2 + i * 1.7) * 0.005
+		if entry.who == "lais" and act == "cheer" and float(entry.jump) < 0.0 and float(entry.rest) <= 0.0 and not reduced:
+			entry.jump = 0.0
+		if float(entry.jump) >= 0.0:
+			# O pulo começado sempre termina no chão, mesmo que a comemoração acabe antes.
+			entry.jump = float(entry.jump) + delta
+			var p := float(entry.jump) / JUMP_SECONDS
+			if p >= 1.0:
+				entry.jump = -1.0
+				entry.rest = JUMP_REST
+			elif p < 0.28:
+				frame = 1
+				stretch = -0.05 * sin(p / 0.28 * PI)
+			else:
 				frame = 2
-				hop = absf(sin(float(entry.t) * 9.0 + i)) * 15.0
-			"shy":
-				frame = 3
-			_:
-				if _excited:
-					frame = 1 if fposmod(time * 4.0 + i * 0.5, 1.0) > 0.5 else 0
-					hop = absf(sin(time * 8.0 + i)) * 6.0
-		if _finale:
-			hop = maxf(hop, absf(sin(time * 9.0 + i * 1.3)) * 10.0)
+				height = JUMP_HEIGHT * sin((p - 0.28) / 0.72 * PI)
+				hop = height - JUMP_TUCK
+		if float(entry.jump) < 0.0:
+			if entry.who == "lais" and act == "cheer":
+				act = "clap"
+			match act:
+				"clap":
+					var beat := fposmod(time * CLAPS_PER_SECOND + i * 0.4, 1.0)
+					frame = 1 if beat < 0.45 else 0
+					stretch = -0.012 * sin(clampf(beat / 0.45, 0.0, 1.0) * PI)
+				"cheer":
+					frame = 2
+					stretch = 0.022 * absf(sin(time * 7.0))
+				"shy":
+					frame = 3
+		if reduced:
+			stretch = 0.0
 		_crowd_pose(entry, frame)
 		var sprite: Sprite2D = entry.sprite
-		var sway := 0.0 if reduced else sin(time * 2.0 + i * 2.0) * 0.012
-		sprite.rotation = sway
-		sprite.position = (entry.base as Vector2) + Vector2(0, 0.0 if reduced else -hop)
+		var size_k := CROWD_HEIGHT / float(_art.images[str(entry.who) + "_0"].size[1])
+		sprite.scale = Vector2(1.0 - stretch * 0.5, 1.0 + stretch) * size_k
+		sprite.position = (entry.base as Vector2) + Vector2(0, -hop)
+		var near := 1.0 - height / 70.0
+		(entry.shadow as Sprite2D).scale = Vector2(132.0, 26.0) * near / 64.0
 	for critter: Dictionary in _critters:
 		if float(critter.t) < 0.0:
 			continue

@@ -13,7 +13,7 @@
   "disc": {"y":600,"r":112,"pair_r":84,"pair_x":86,"gold_r":124,"draw":0.75,"draw_pair":0.66,"draw_double":0.72,"in_seconds":0.15,"out_seconds":0.4,"jitter":26,"pick_reach":1.0},
   "paint": {"window":0.2,"complete":0.88,"drain":0.35,"near_paw":60,"stale_move":20,"min_size":40,"release_fit":0.29,"live_fit":0.34,"release_size":0.55,"max_turn_deg":25,"grace":0.25,"wrong_below":0.4},
   "stay": {"seconds":1.0,"reach":24},
-  "butterfly": {"x":0,"y":300,"reach":48,"tiro_y":345,"tiro_reach":80,"leave":3.5,"lesson_leave":9.0,"show":{"y":346,"tiro_y":366,"tiro_reach":66}},
+  "butterfly": {"x":0,"y":300,"reach":48,"tiro_y":345,"tiro_reach":80,"leave":3.5,"lesson_leave":9.0,"show":{"y":357,"tiro_y":377,"tiro_reach":66}},
   "hen": {"y":405,"from_x":230,"walk":0.7,"reach":58,"stay":4.0},
   "memory": {"show":0.9},
   "drift": {"speed":20,"limit":46},
