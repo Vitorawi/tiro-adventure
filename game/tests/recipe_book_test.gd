@@ -339,6 +339,8 @@ func test_ui() -> void:
 	load("res://scripts/ui/pet_notebook.gd").call("open", "recipes")
 	await pause(0.5)
 	check(node("RecipeBookScreen") != null and node("ChefCard") != null, "Livro em tela própria")
+	check(bool(main.call("hud_hidden")) and not bool(main.call("minigame_running")), "o livro cobre o HUD sem virar minijogo")
+	check(node("BookTitle") != null, "pílula do título no lugar da placa")
 	check(node("NotebookTab_resources") == null, "sem as abas do caderninho")
 	check(node("BookPot") == null and node("BookIngredients") == null, "sem Panela e sem barra de ingredientes")
 	var dish := node("BookDish_dish_papinha_cenoura+milho")

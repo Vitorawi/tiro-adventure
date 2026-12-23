@@ -65,7 +65,7 @@ func _ready() -> void:
 	_notice.blocked = notice_blocked
 	_notice.bottom_y = notice_bottom
 	_notice.on_pet_screen = func() -> bool: return _current_screen == &"pet"
-	_notice.in_minigame = hud_hidden
+	_notice.in_minigame = minigame_running
 	_build_tab_art()
 	for id: StringName in _tabs:
 		_tabs[id].pressed.connect(_on_tab_pressed.bind(id))
@@ -428,7 +428,7 @@ func notice_bottom(height: float) -> float:
 	return limit
 
 
-## Minijogos de tela cheia (quintal, aula do Tiro) escondem o HUD inteiro para o jogo ganhar o topo da tela.
+## Minijogos de tela cheia (quintal, aula do Tiro) e a cozinha/Livro escondem o HUD inteiro para ganhar o topo da tela.
 var _hud_blockers: Dictionary = {}
 
 
@@ -448,6 +448,17 @@ func _sync_update_banner() -> void:
 
 func hud_hidden() -> bool:
 	return not _hud_blockers.is_empty()
+
+
+## Painéis que só COBREM o HUD (cozinha e Livro de receitas): não são minijogo, os avisos de info continuam saindo.
+const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book"]
+
+
+func minigame_running() -> bool:
+	for key: String in _hud_blockers:
+		if key not in HUD_COVER_KEYS:
+			return true
+	return false
 
 
 ## O passeio de plataforma ocupa a tela toda: a barra de abas some (só o desenho; a casca não se rearruma).

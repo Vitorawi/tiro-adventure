@@ -101,3 +101,24 @@ com fim exclusivo, conferido por `cook_v2_test` contra o alfa > 200 do PNG).
   painel ampliado (as montagens de 390/412 assumem largura nativa).
 - Testes: `cook_v2_test`, `cook_panel_test`, `cook_invent_test`, `cook_dishes_test`, `cook_together_test`; capturas
   `tests/cook_panel_shots.gd` e `tests/cook_invent_shots.gd` (`-- --out=cook_v2`).
+
+## Compacta (23/12/2026; publicado a pedido do Vitor)
+
+Pedido do Vitor: no celular só aparecia uma fileira de pratos. Especificação em `COMPACTO.md`; vale sobre as medidas acima
+para o fogão (Pratos, Inventar, janelinha) e o Livro de receitas. As estações (`crafting`) e as outras telas do
+`CookV2.shell_geo` não mudaram.
+
+- Casca: `CookV2.compact_shell_geo/compact_geo/build_compact_frame/header_button` (campos `compact/disc/btn_h/p_in/shelf_k/
+  header_y/list_top` do `Geo`; os valores antigos são o padrão). Moldura `cv_frame_slim.png`, botão do livro `cv_book.png`
+  (`tools/cook_book_icon_art.py`). O HUD some (`main.set_hud_hidden("cook_panel"/"recipe_book")`), volta ao fechar e durante o
+  Cozinhar junto. `main.minigame_running()` separa minijogo de HUD coberto (os avisos de info continuam).
+- Fogão em 360 de largura: cabeçalho y 6, fila y 49, bolinhas y 116, filtro y 176, lista y 206, tábua 110 px embaixo.
+  Lista de 3 colunas, cartão de 90 px; ordem congelada (trancados no fim; "Para crescer" primeiro); patinha no lugar da faixa
+  "Para crescer"; `Variant` nos pratos de mesmo nome.
+- Bolinhas de tipo de 56 px (nome 13 px, mín. 12; seta 30 px; 5 inteiras, a 9 px da madeira; ~51 px na tela lógica de 360) no fogão e no Livro (`CookV2.tab_layout`).
+- Inventar: título e regra numa linha, panela com espaços grandes e bandeja "que você já inventou" até a tábua, contando
+  como o Livro (`CookInvent.known_of` → `recipe_book_entries`).
+- Nomes de 3 ingredientes do Inventar passam de 2 linhas: o cartão encolhe a comida e usa 3 ou 4 linhas de 12 px (nunca corta).
+- Testes: `cook_v2_test` (inclui 360×737, HUD, 9 pratos inteiros, ordem, aviso, Cozinhar junto); capturas
+  `-- --out=cozinha_compacta`.
+- Com o stretch `expand`, uma janela de 360×737 vira tela lógica de 381×780 (nunca menos de 360×780).

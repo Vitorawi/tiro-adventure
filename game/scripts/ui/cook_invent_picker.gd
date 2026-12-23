@@ -12,8 +12,9 @@ extends Control
 
 const INK := CookV2.INK
 const COLS := 4
-const GAP := 6.0
-const CELL_H := 66.0
+const GAP := 4.0
+const CELL_H := 70.0
+const PANEL_IN := 12.0  # folga interna da tábua (a célula precisa caber "Batata-doce" em 11 px)
 const HEAD_H := 22.0
 const LANE := 14.0  # a mesma faixa da barra de rolagem da lista de pratos
 const PAD_TOP := 10.0  # folga em cima do conteúdo: a etiqueta "Na panela" e o brilho da célula escolhida não cortam
@@ -61,8 +62,8 @@ func _ready() -> void:
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	dim.color = Color8(60, 30, 10, 90)
-	dim.position = Vector2(0, g.fy)
-	dim.size = Vector2(g.w, g.cream_bot + 3.0 - g.fy)
+	dim.position = Vector2(0, CookV2.dim_top(g))
+	dim.size = Vector2(g.w, g.cream_bot + 3.0 - CookV2.dim_top(g))
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var plank := Rect2(g.ix0 - 3.0, g.types_bot, g.iw + 6.0, g.cream_bot - 4.0 - g.types_bot)
@@ -73,24 +74,24 @@ func _ready() -> void:
 	backing.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(backing)
 	CookV2.box(self, "plank", plank, 48, 0.40, "Panel")
-	var x0 := plank.position.x + CookV2.Geo.P_IN
-	var x1 := plank.position.x + plank.size.x - CookV2.Geo.P_IN
-	var top := plank.position.y + CookV2.Geo.P_IN
-	var bottom := plank.end.y - CookV2.Geo.P_IN
+	var x0 := plank.position.x + PANEL_IN
+	var x1 := plank.position.x + plank.size.x - PANEL_IN
+	var top := plank.position.y + PANEL_IN
+	var bottom := plank.end.y - PANEL_IN
 	# Cabeçalho: etiqueta da categoria + título + X.
 	var kind_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("name", kind))
 	var tag_piece := "tag_" + kind if kind != "free" and CookV2.CORE.has("tag_" + kind) else "tag_free"
 	CookV2.box(self, tag_piece, Rect2(x0, top + 6.0, 62.0, 18.0), 38, 18.0 / 78.0, "Tag")
-	CookV2.at(self, kind_name, x0 + 31.0, top + 15.0, 10, CookV2.WHITE if kind in CookInvent.DARK_TAGS else INK, "c", 8, 58.0, Color(0, 0, 0, 0), 0, "TagText")
-	CookV2.txt(self, "Escolha o ingrediente", Rect2(x0 + 70.0, top, x1 - x0 - 70.0 - 36.0, 30.0), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 10, 1, Color(0, 0, 0, 0), 0, "Title")
+	CookV2.at(self, kind_name, x0 + 31.0, top + 15.0, 11, CookV2.WHITE if kind in CookInvent.DARK_TAGS else INK, "c", 11, 58.0, Color(0, 0, 0, 0), 0, "TagText")
+	CookV2.txt(self, "Escolha o ingrediente", Rect2(x0 + 70.0, top, x1 - x0 - 70.0 - 36.0, 30.0), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 1, Color(0, 0, 0, 0), 0, "Title")
 	var close_rect := Rect2(x1 - 28.0, top + 1.0, 28.0, 28.0)
 	var close_node := CookV2.button(self, "InvPickerClose", close_rect, close)
 	CookV2.contained(close_node, "close", close_rect.size / 2.0, 28.0, "Art")
 	# Botões.
-	var button_y := bottom - CookV2.Geo.BTN_H
-	var pair := CookV2.two_buttons(self, x0, x1, button_y,
+	var button_y := bottom - g.btn_h
+	var pair := CookV2.two_buttons(self, g.px0, g.px1, button_y,  # os mesmos lados dos botões da tábua
 		{"name": "InvSelect", "text": "Selecionar", "icon": "hat", "action": _confirm},
-		{"name": "InvRemove", "text": "Remover", "icon": "heart", "action": _clear_slot})
+		{"name": "InvRemove", "text": "Remover", "icon": "heart", "action": _clear_slot}, g.btn_h)
 	_select = pair[0]
 	# Lista que rola (acaba ACIMA dos botões) e a barra: mesma faixa de 14 px da lista de pratos.
 	var list_top := top + 34.0
@@ -197,7 +198,7 @@ func refresh() -> void:
 func _heading(text: String, node_name: String, top: float, width: float) -> float:
 	var box := CookInvent._node(node_name, Vector2(PAD_SIDE, top), Vector2(width, HEAD_H))
 	_scroll.content.add_child(box)
-	CookV2.at(box, text, 2.0, 9.0, 12, INK, "l", 9, width - 4.0)
+	CookV2.at(box, text, 2.0, 9.0, 12, INK, "l", 11, width - 4.0)
 	var line := ColorRect.new()
 	line.color = CookV2.LINE
 	line.position = Vector2(0, HEAD_H - 2.0)
@@ -230,19 +231,20 @@ func _cell(item: String, is_recommended: bool, cell_w: float) -> Control:
 	var piece := "card_out" if out else ("card_on" if on else "card")
 	CookV2.box(cell, "card_out" if out else ("card_on" if on else "card"), Rect2(0, 0, cell_w, CELL_H), 40, 0.25, "Art")
 	CookV2.item(cell, item, Vector2(cell_w / 2.0, 20.0), 28.0, "Figure")
-	var name_w := cell_w - 10.0
-	CookV2.txt(cell, Database.item_name(item), Rect2(5.0, 33.0, name_w, 14.0), 10, INK if not out else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "Name")
+	var name_w := cell_w - 2.0
+	CookV2.txt(cell, Database.item_name(item), Rect2(1.0, 35.0, name_w, 15.0), 11, INK if not out else CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "Name")
 	var pill_w := cell_w - 16.0
-	var pill_y := CELL_H - 13.0 - 5.0
+	var pill_y := CELL_H - 14.0 - 4.0
 	if out:
-		CookV2.box(cell, "pill_missing", Rect2(8.0, pill_y, pill_w, 13.0), 34, 13.0 / 75.0, "OutPill")
-		CookV2.txt(cell, "Só 1" if limit != "" and left > 0 else "Acabou", Rect2(8.0, pill_y, pill_w, 13.0), 9, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "OutText")
+		CookV2.box(cell, "pill_missing", Rect2(8.0, pill_y, pill_w, 14.0), 34, 14.0 / 75.0, "OutPill")
+		CookV2.txt(cell, "Só 1" if limit != "" and left > 0 else "Acabou", Rect2(6.0, pill_y, cell_w - 12.0, 14.0), 11, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "OutText")
 	else:
-		CookV2.box(cell, "pill_neutral", Rect2(8.0, pill_y, pill_w, 13.0), 38, 13.0 / 78.0, "QtyPill")
-		CookV2.txt(cell, "×%d" % left, Rect2(8.0, pill_y, pill_w, 13.0), 10, INK, HORIZONTAL_ALIGNMENT_CENTER, 8, 1, Color(0, 0, 0, 0), 0, "Qty")
+		CookV2.box(cell, "pill_neutral", Rect2(8.0, pill_y, pill_w, 14.0), 38, 14.0 / 78.0, "QtyPill")
+		CookV2.txt(cell, "×%d" % left, Rect2(8.0, pill_y, pill_w, 14.0), 11, INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "Qty")
 	if in_pot:
-		CookV2.box(cell, "pill_gold", Rect2(1.0, -7.0, minf(52.0, cell_w - 2.0), 14.0), 38, 14.0 / 77.0, "PotTag")
-		CookV2.txt(cell, "Na panela", Rect2(1.0, -7.0, minf(52.0, cell_w - 2.0), 14.0), 9, INK, HORIZONTAL_ALIGNMENT_CENTER, 7, 1, Color(0, 0, 0, 0), 0, "PotText")
+		var tag_w := minf(62.0, cell_w - 2.0)
+		CookV2.box(cell, "pill_gold", Rect2(1.0, -8.0, tag_w, 15.0), 38, 15.0 / 77.0, "PotTag")
+		CookV2.txt(cell, "Na panela", Rect2(1.0, -8.0, tag_w, 15.0), 11, INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "PotText")
 	cell.set_meta("item", item)
 	cell.set_meta("selected", on)
 	cell.set_meta("recommended", is_recommended)

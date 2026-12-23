@@ -342,6 +342,42 @@ func _run() -> void:
 	check(root.find_child("CookTogether", true, false) == null, "colocar na fila não abre minigame")
 	check(queue_size() == 1 and str(state.call("station", "stove").queue[0].recipe) == "puppy_mash", "a fila recebe a receita (%d)" % queue_size())
 	check(str(slot(0).get_meta("item")) == "" and card_state() == "empty", "os espaços esvaziam")
+
+	# 9. Prato conhecido por receita fixa (sem prato do motor guardado) entra na conta e nas bolinhas, igual ao Livro.
+	state.get("week").dishes.clear()
+	state.call("_note_recipe", "puppy_mash", 1)
+	node("InventView").call("reset_choices")
+	await frames(2)
+	node("InventView").call("set_slot", 0, "carrot")
+	node("InventView").call("set_slot", 1, "potato")
+	await frames(2)
+	check(card_state() == "known", "a receita fixa já feita aparece como conhecida (%s)" % card_state())
+	check((node("KnownCount") as Label).text.begins_with("1 de "), "e conta na bandeja (%s)" % (node("KnownCount") as Label).text)
+	check(node("KnownDish0") != null and node("KnownDish1") == null, "com o prato numa bolinha só")
+	var in_book := 0
+	for row: Dictionary in state.call("recipe_book_rows", []):
+		if str(row.type) == "papinha":
+			in_book += 1
+	check(in_book == 1, "o Livro conta o mesmo (%d)" % in_book)
+	state.call("_note_dish", "papinha", ["batata", "cenoura"], 1)  # o mesmo prato pelos dois caminhos não conta duas vezes
+	node("InventView").call("refresh")
+	await frames(2)
+	check((node("KnownCount") as Label).text.begins_with("1 de "), "sem repetir o mesmo prato (%s)" % (node("KnownCount") as Label).text)
+
+	# 10. Tipo sem combinações próprias (o "Livre" das capturas): mostra os pratos de todos os tipos, nunca "0 de 0".
+	var all_types_list := db.get("invent").dish_types as Array
+	all_types_list.append({"id": "livre", "name": "Livre", "dish": "carrot_snack", "title": "Seu Prato", "slots": ["free", "free", "free", "free"], "hint": "Qualquer mistura.", "hint_long": "Quatro espaços livres."})
+	node("InventView").set("type_id", "livre")
+	panel().call("close", true)
+	await frames(2)
+	await open(house)
+	node("InventView").call("choose_type", "livre")
+	await frames(2)
+	check((node("KnownTitle") as Label).text == "Pratos que você já inventou", "título de todos os pratos (%s)" % (node("KnownTitle") as Label).text)
+	var count_text := (node("KnownCount") as Label).text
+	check(count_text.begins_with("1 de ") and not count_text.ends_with("de 0") and int(count_text.get_slice(" de ", 1)) > 100, "total de todos os tipos (%s)" % count_text)
+	node("InventView").call("choose_type", "papinha")
+	all_types_list.pop_back()
 	panel().call("close", true)
 	await frames(2)
 	rec_legume.append("sweet_potato")

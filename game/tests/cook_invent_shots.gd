@@ -129,12 +129,14 @@ func _measure(label: String) -> void:
 	var kf := float(g.get("kf"))
 	var pill := main.find_child("MapButton", true, false) as Control
 	var tabs := main.find_child("TabBarArt", true, false) as Control
-	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	var compact := bool(g.get("compact"))  # fogão: cobre o HUD; estações: a placa fica abaixo da linha 1
+	var slim := 14.0 if compact else 4.0
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + slim * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - slim * kf))
 	print("[%s] tela %s moldura %s" % [label, screen, frame])
 	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5, "[%s] painel fora da tela na largura" % label)
 	_check(pill == null or not pill.is_visible_in_tree(), "[%s] a pílula do mundo some com o painel aberto" % label)
 	_check(float(g.get("cream_bot")) <= grect(tabs).position.y - 9.0 + 0.5, "[%s] o creme invade o círculo da aba" % label)
-	_check(frame.position.y >= 96.0, "[%s] painel sob o HUD" % label)
+	_check(frame.position.y <= 3.0 and bool(main.call("hud_hidden")), "[%s] o fogão cobre o HUD" % label)
 	_check(absf(float(g.get("mid")) - screen.x / 2.0) <= 0.6, "[%s] coluna central fora do meio" % label)
 	var inv := view()
 	# tudo que é peça do Inventar fica dentro da tela

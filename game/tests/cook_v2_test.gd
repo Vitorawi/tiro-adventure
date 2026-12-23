@@ -1,10 +1,11 @@
 extends SceneTree
-## Cozinha v2: (1) cada PNG `cv_*` tem a borda desenhada (alpha > 200) onde `CookV2.CORE` diz; (2) o painel aberto no fogão fica
+## Cozinha v2 compacta (o fogão cobre o HUD; 3 colunas): (1) cada PNG `cv_*` tem a borda desenhada (alpha > 200) onde `CookV2.CORE` diz; (2) o painel aberto no fogão fica
 ## reto e simétrico nas três resoluções (coluna centrada, bordas comuns, botões iguais, nada fora da tela, alvos >= 44, texto sem
-## estourar), nas duas abas e com a janelinha de ingredientes.
+## estourar nem abaixo de 11 px), nas duas abas e com a janelinha de ingredientes; (3) HUD some/volta (fechar e Cozinhar junto),
+## aviso de info continua aparecendo, 9 pratos inteiros à vista e a ordem da lista (trancados no fim, congelada ao cozinhar).
 ## --headless --path game -s res://tests/cook_v2_test.gd
 
-const SIZES: Array[Vector2i] = [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]
+const SIZES: Array[Vector2i] = [Vector2i(360, 737), Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]
 const EPS := 0.6
 
 var failures := 0
@@ -165,7 +166,13 @@ func _audit(label: String, size: Vector2i, allow_clip: Array[String]) -> void:
 	var plank := g.get("plank") as Rect2
 	_near(plank.position.x + plank.size.x / 2.0, size.x / 2.0, "%s: tábua centrada" % label)
 	check(float(g.get("cream_bot")) <= float(size.y) - round(size.x * 311.0 / 1080.0) - 9.0, "%s: o creme termina acima do círculo da aba ativa" % label)
-	check(float(g.get("fy")) + 86.0 * float(g.get("kf")) >= 96.0, "%s: a placa não invade a linha 1 do HUD" % label)
+	check(float(g.get("fy")) + 14.0 * float(g.get("kf")) <= 3.0, "%s: a moldura enxuta começa no alto" % label)
+	check(bool(main.call("hud_hidden")), "%s: HUD escondido com o fogão aberto" % label)
+	check(panel().find_child("Title", true, false) == null or label.contains("janelinha"), "%s: sem a placa Fogão" % label)
+	for each in panel().find_children("*", "Label", true, false):
+		var any_text := each as Label
+		if any_text.text != "" and any_text.is_visible_in_tree():
+			check(any_text.get_theme_font_size("font_size") >= 11, "%s: texto \"%s\" com %d px" % [label, any_text.text, any_text.get_theme_font_size("font_size")])
 	# Botões da tábua: mesma largura, bordas coincidentes com a tábua.
 	for pair: Array in [["QueueButton", "TogetherButton"], ["InvQueueButton", "InvCookButton"], ["InvSelect", "InvRemove"]]:
 		var left := node(pair[0])
@@ -255,6 +262,11 @@ func _run() -> void:
 		await _audit_invent(label, size)
 		panel().call("close", true)
 		await frames(2)
+		check(not bool(main.call("hud_hidden")), "%s: o HUD volta ao fechar" % label)
+		await _audit_behavior(label, house)
+		await _audit_book_tabs(label)
+		if size == SIZES[-1]:  # por último: o mundo volta ao começo
+			await _audit_invent_day_one(label, house)
 		main.queue_free()
 		await frames(3)
 	print("COOK V2: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -272,7 +284,14 @@ func _audit_pratos(label: String, size: Vector2i) -> void:
 	for card in panel().find_children("Dish_*", "Control", true, false):
 		if card.is_visible_in_tree():
 			xs[snappedf(card.position.x, 0.1)] = true
-	check(xs.size() <= 2, "%s: cartões da lista em %d colunas" % [label, xs.size()])
+	check(xs.size() == 3, "%s: cartões da lista em %d colunas" % [label, xs.size()])
+	_audit_tabs(label, "Cat_*", "CatScroll")
+	var area := _rect(node("DishList"))
+	var full := 0
+	for card in panel().find_children("Dish_*", "Control", true, false):
+		if area.grow(0.5).encloses(_rect(card as Control)):
+			full += 1
+	check(full >= 9, "%s: só %d pratos inteiros à vista" % [label, full])
 	check(node("Filter_all") != null and node("Filter_can") != null and node("Filter_tiro") != null, "%s: três filtros" % label)
 	var slot_rects: Array[Rect2] = []
 	for i in 4:
@@ -286,6 +305,7 @@ func _audit_pratos(label: String, size: Vector2i) -> void:
 
 func _audit_invent(label: String, size: Vector2i) -> void:
 	_audit(label + " inventar vazio", size, [])
+	_audit_tabs(label + " inventar", "InvType_*", "InvTypes")
 	var view := node("InventView")
 	view.call("set_slot", 0, "carrot")
 	view.call("set_slot", 1, "potato")
@@ -307,6 +327,127 @@ func _audit_invent(label: String, size: Vector2i) -> void:
 	await frames(2)
 	view.call("reset_choices")
 	await frames(2)
+	await _audit_invent_fill(label, view)
+
+
+## Bolinhas de tipo grandes (56 px; na tela lógica de 360, pelo menos 50; o mesmo passo nas três telas): cinco inteiras à vista, sem encostar uma na outra.
+var tab_steps := {}
+
+
+func _audit_tabs(label: String, pattern: String, scroll_name: String, root_node: Control = null) -> void:
+	var host: Control = root_node if root_node != null else panel()
+	var clip := _rect(host.find_child(scroll_name, true, false) as Control)
+	var cards: Array = host.find_children(pattern, "Control", true, false)
+	cards.sort_custom(func(a: Control, b: Control) -> bool: return a.position.x < b.position.x)
+	var full := 0
+	for card: Control in cards:
+		var disc := _rect(card.get_node("Art") as Control)
+		check(card.size.x >= (55.0 if root.get_visible_rect().size.x >= 380.0 else 50.0), "%s: bolinha de %.1f px" % [label, card.size.x])
+		if clip.grow(0.5).encloses(Rect2(card.global_position, Vector2(card.size.x, card.size.x))):
+			full += 1
+		var name_label := card.get_node("Name") as Label
+		check(name_label.get_theme_font_size("font_size") >= 12, "%s: nome %s com %d px" % [label, name_label.text, name_label.get_theme_font_size("font_size")])
+		check(disc.size.x > 0.0, "%s: bolinha sem arte" % label)
+	check(full >= mini(5, cards.size()), "%s: só %d bolinhas inteiras" % [label, full])
+	# A primeira bolinha e a seta ficam longe da madeira, com a mesma folga dos dois lados.
+	var g: Object = (root_node if root_node != null else panel()).get("geo")
+	var arrow_name: String = {"CatScroll": "CatArrow", "InvTypes": "InvTypeArrow", "BookTypes": "BookTypeArrow"}[scroll_name]
+	var arrow_node := host.find_child(arrow_name, true, false) as Control
+	var left_gap := _rect(cards[0] as Control).position.x - float(g.get("cream_l"))
+	check(left_gap >= 8.0, "%s: bolinhas a %.1f px da madeira" % [label, left_gap])
+	if arrow_node != null and arrow_node.visible:
+		_near(float(g.get("cream_r")) - _rect(arrow_node).end.x, left_gap, "%s: seta com a mesma folga das bolinhas" % label)
+	if cards.size() > 1:
+		var step: float = (cards[1] as Control).position.x - (cards[0] as Control).position.x
+		check(step - (cards[0] as Control).size.x >= 3.0, "%s: bolinhas encostadas (passo %.1f)" % [label, step])
+		var width := str(snappedf(root.get_visible_rect().size.x, 1.0))
+		if not tab_steps.has(width):
+			tab_steps[width] = step
+		if cards.size() >= 5:
+			check(absf(float(tab_steps[width]) - step) < 0.6, "%s: passo %.1f diferente do das outras telas (%.1f)" % [label, step, tab_steps[width]])
+
+
+## O Livro de receitas usa a mesma fileira.
+func _audit_book_tabs(label: String) -> void:
+	var book: Script = load("res://scripts/ui/recipe_book_panel.gd")
+	book.call("open", "")
+	await frames(4)
+	var screen := main.find_child("RecipeBookScreen", true, false) as Control
+	check(screen != null, "%s: livro abre" % label)
+	if screen != null:
+		_audit_tabs(label + " livro", "BookType_*", "BookTypes", screen)
+	book.call("close_current", true)
+	await frames(3)
+
+
+## Começo do jogo (2 vagas na papinha, poucos tipos abertos): a mesma medida de buracos.
+func _audit_invent_day_one(label: String, house: Control) -> void:
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	state.get("progress").owned["stove"] = true
+	state.call("_mark_all_seen")
+	cook.set("invent_mode", true)
+	house.call("open_station_tray", "stove", "")
+	await frames(4)
+	var view := node("InventView")
+	check(view != null, "%s: Inventar no dia 1" % label)
+	if view != null:
+		view.call("reset_choices")
+		await frames(2)
+		await _audit_invent_fill(label + " começo", view)
+	panel().call("close", true)
+	await frames(2)
+
+
+## Borda desenhada de uma peça `cv_*` (sem a sombra/folga transparente), em coordenadas da tela.
+func _core_rect(holder: Control) -> Rect2:
+	var c: Array = load("res://scripts/ui/cook_v2.gd").CORE[str(holder.get_meta("piece"))]
+	var k := float(holder.get_meta("k"))
+	var rect := _rect(holder)
+	return Rect2(rect.position + Vector2(float(c[2]), float(c[3])) * k, rect.size - Vector2(float(c[2] + c[0] - c[4]), float(c[3] + c[1] - c[5])) * k)
+
+
+## Inventar sem buracos: para cada tipo aberto, vazio e com ingredientes, nenhum vão vertical entre blocos passa de 14 px.
+func _audit_invent_fill(label: String, view: Control) -> void:
+	var day := int(state.call("content_day"))
+	for def: Dictionary in view.call("dish_types"):
+		var id := str(def.id)
+		if not bool(state.call("dish_type_open", id)):
+			continue
+		view.call("choose_type", id)
+		for filled in [false, true]:
+			if filled:
+				view.call("set_slot", 0, "carrot")
+				view.call("set_slot", 1, "carrot")
+			await frames(2)
+			var where := "%s %s%s (dia %d)" % [label, id, " cheio" if filled else "", day]
+			var note := node("BoxNote")
+			var header := _rect(note if note != null else node("InvTitle")).end.y
+			var tray := _core_rect(node("InvTray"))
+			var known := _core_rect(node("KnownTray"))
+			var tabs_bottom := 0.0
+			for text in node("InvTypes").find_children("*", "Label", true, false):
+				tabs_bottom = maxf(tabs_bottom, _rect(text as Control).end.y)
+			var gaps := {"bolinhas-título": _rect(node("InvTitle")).position.y - tabs_bottom, "regra-panela": tray.position.y - header, "panela-inventados": known.position.y - tray.end.y, "inventados-tábua": float(panel().get("geo").plank.position.y) + panel().global_position.y - known.end.y}
+			var discs := panel().find_children("KnownDisc*", "Control", true, false)
+			var first := 100000.0
+			var last := 0.0
+			for disc in discs:
+				var rect := _core_rect(disc as Control)
+				first = minf(first, rect.position.y)
+				last = maxf(last, rect.end.y)
+				check(known.grow(0.5).encloses(rect), "%s: bolinha fora da bandeja" % where)
+			gaps["título-bolinhas"] = first - _rect(node("KnownTitle")).end.y
+			gaps["bolinhas-fundo"] = known.end.y - last
+			for key: String in gaps:
+				check(float(gaps[key]) <= 14.0 and float(gaps[key]) >= -1.0, "%s: vão %s de %.1f px" % [where, key, float(gaps[key])])
+			for i in int(view.call("slot_total")):
+				var space := _rect(node("InvSlot_%d" % i))
+				check(space.size.x >= 64.0 and tray.encloses(space), "%s: espaço %d pequeno ou fora da panela (%s)" % [where, i, space])
+			if label.begins_with("381x"):
+				print("  [%s] espaços %d × %d · panela y %d h %d · inventados y %d h %d · vãos %s" % [where, int(view.call("slot_total")), int(_rect(node("InvSlot_0")).size.x), int(tray.position.y), int(tray.size.y), int(known.position.y), int(known.size.y), gaps])
+		view.call("reset_choices")
+		await frames(2)
 
 
 func _audit_picker(label: String) -> void:
@@ -349,3 +490,85 @@ func _audit_picker(label: String) -> void:
 			if tag != null:
 				check(rect.position.y + tag.position.y >= view_rect.position.y, "%s: etiqueta Na panela cortada" % label)
 				check(tag.position.x >= -0.5 and tag.position.x + tag.size.x <= cell.size.x + 0.5, "%s: etiqueta Na panela fora da célula" % label)
+
+
+## Ids dos cartões na ordem em que aparecem (linha, coluna).
+func _order() -> Array[String]:
+	var cards: Array = panel().find_children("Dish_*", "Control", true, false)
+	cards.sort_custom(func(a: Control, b: Control) -> bool: return a.position.y < b.position.y if absf(a.position.y - b.position.y) > 1.0 else a.position.x < b.position.x)
+	var result: Array[String] = []
+	for card: Control in cards:
+		result.append(str(card.name))
+	return result
+
+
+func _toast_text() -> String:
+	var toast := main.find_child("Toast", true, false) as Control
+	if toast == null or not toast.is_visible_in_tree():
+		return ""
+	var text := toast.find_child("ToastText", true, false) as Label
+	return text.text if text != null else ""
+
+
+func _audit_behavior(label: String, house: Control) -> void:
+	var database: Node = root.get_node("Database")
+	var recipe: Dictionary = database.get("recipes")["carrot_snack"]
+	var had: Variant = recipe.get("requirements")
+	recipe["requirements"] = {"stats": {"zz_never": 99}}
+	state.get("stations")["stove"].queue.clear()
+	state.get("inventory").call("add", "carrot", 3)
+	state.get("inventory").call("add", "potato", 3)
+	cook.set("invent_mode", false)
+	house.call("open_station_tray", "stove", "")
+	await frames(4)
+	var order := _order()
+	var locked_from := order.size()
+	var unlocked_after: Array[String] = []
+	for i in order.size():
+		if node(order[i]).find_child("LockIcon", false, false) != null:
+			locked_from = mini(locked_from, i)
+		elif i > locked_from:
+			unlocked_after.append(order[i])
+	check(order.size() > 9 and unlocked_after.is_empty() and order.find("Dish_carrot_snack") >= locked_from, "%s: os trancados vão para o fim (%s depois de um trancado)" % [label, unlocked_after])
+	check(node("Dish_carrot_snack").find_child("LockIcon", true, false) != null, "%s: o trancado tem cadeado" % label)
+	var can_before := 0
+	var seen_missing := false
+	for card_name in order:
+		var badge := node(card_name).find_child("Badge", false, false)
+		if badge == null or node(card_name).find_child("GrowBadge", false, false) != null:
+			continue
+		if bool(badge.get_meta("ok")):
+			check(not seen_missing, "%s: %s (dá para fazer) depois de um que falta" % [label, card_name])
+			can_before += 1
+		else:
+			seen_missing = true
+	check(can_before > 0, "%s: há pratos que dá para fazer" % label)
+	# Cozinhar não embaralha a lista.
+	state.call("cook_many", "potato_puree", 1)
+	state.get("inventory").call("from_dict", {})
+	events.emit_signal("state_changed")
+	await frames(3)
+	check(_order() == order, "%s: a ordem não muda ao cozinhar" % label)
+	# Aviso de info continua aparecendo com o fogão aberto.
+	check(not bool(main.call("minigame_running")), "%s: fogão aberto não é minijogo" % label)
+	events.emit_signal("toast_requested", "Aviso de teste")
+	await frames(4)
+	check(_toast_text() == "Aviso de teste", "%s: o aviso aparece com o fogão aberto (\"%s\")" % [label, _toast_text()])
+	# Cozinhar junto por cima: o HUD volta e some de novo.
+	state.get("stations")["stove"].queue.clear()
+	state.get("inventory").call("add", "potato", 6)
+	panel().call("start_together", {"name": "Teste", "output": "potato_puree", "items": ["potato"], "check": func() -> String: return "", "cook": func(_stars: int, _together: bool) -> String: return ""})
+	await frames(3)
+	var together: Script = load("res://scripts/ui/cook_together.gd")
+	var game: Control = together.call("current")
+	check(game != null and not bool(main.call("hud_hidden")), "%s: o HUD volta no Cozinhar junto" % label)
+	if game != null:
+		game.call("cancel")
+	await frames(3)
+	check(panel() != null and bool(main.call("hud_hidden")), "%s: o HUD some de novo depois do Cozinhar junto" % label)
+	panel().call("close", true)
+	await frames(2)
+	if had == null:
+		recipe.erase("requirements")
+	else:
+		recipe["requirements"] = had

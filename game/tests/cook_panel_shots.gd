@@ -100,15 +100,19 @@ func _measure(label: String) -> void:
 	var kf := float(g.get("kf"))
 	var pill := main.find_child("MapButton", true, false) as Control
 	var tabs := main.find_child("TabBarArt", true, false) as Control
-	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	var compact := bool(g.get("compact"))  # fogão: cobre o HUD; estações: a placa fica abaixo da linha 1
+	var slim := 14.0 if compact else 4.0
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + slim * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - slim * kf))
 	print("[%s] tela %s moldura %s abas y=%.1f" % [label, screen, frame, grect(tabs).position.y])
-	var book_label := current.find_child("BookLabel", true, false) as Label
-	if book_label != null:
-		print("  BookLabel size ", book_label.size, " pos ", book_label.position, " parent ", book_label.get_parent().name, " scale ", book_label.get_global_transform_with_canvas().get_scale(), " ", grect(book_label), " min ", book_label.get_minimum_size(), " fonte ", book_label.get_theme_font_size("font_size"), " ix1 ", g.get("ix1"))
 	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5, "[%s] painel fora da tela na largura" % label)
 	_check(pill == null or not pill.is_visible_in_tree(), "[%s] a pílula do mundo some com o painel aberto" % label)
 	_check(float(g.get("cream_bot")) <= grect(tabs).position.y - 9.0 + 0.5, "[%s] o creme invade o círculo da aba (fim %.1f, abas %.1f)" % [label, float(g.get("cream_bot")), grect(tabs).position.y])
-	_check(frame.position.y >= 96.0, "[%s] painel sob o HUD (topo %.1f)" % [label, frame.position.y])
+	if compact:
+		_check(frame.position.y <= 3.0, "[%s] a moldura começa no alto (%.1f)" % [label, frame.position.y])
+		_check(bool(main.call("hud_hidden")), "[%s] o HUD some com o fogão aberto" % label)
+		_blocks(label, current)
+	else:
+		_check(frame.position.y >= 96.0, "[%s] painel sob o HUD (topo %.1f)" % [label, frame.position.y])
 	_check(absf(float(g.get("mid")) - screen.x / 2.0) <= 0.6, "[%s] coluna central fora do meio" % label)
 	# cartões de prato idênticos
 	var sizes: Dictionary = {}
@@ -144,10 +148,37 @@ func _measure(label: String) -> void:
 		var px := text.get_theme_font_size("font_size")
 		var wraps := text.autowrap_mode != TextServer.AUTOWRAP_OFF
 		var measured := font.get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, text.size.x if wraps else -1.0, px)
+		if wraps:  # a entrelinha apertada dos nomes de 3 e 4 linhas conta na altura
+			measured.y += (roundf(measured.y / maxf(1.0, font.get_height(px))) - 1.0) * text.get_theme_constant("line_spacing")
 		if measured.y > text.size.y + 1.0 or measured.x > text.size.x + 1.0:
 			_check(false, "[%s] texto estoura a caixa: '%s' (%.1fx%.1f em %.1fx%.1f, fonte %d)" % [label, text.text, measured.x, measured.y, text.size.x, text.size.y, px])
-		if px < 9:
+		if compact and px < 11:
+			_check(false, "[%s] fonte pequena (%d px): '%s'" % [label, px, text.text])
+		elif px < 9:
 			print("  AVISO: fonte pequena (%d px): '%s'" % [px, text.text])
+
+
+## Alturas de cada bloco do fogão e quantos pratos inteiros estão à vista.
+func _blocks(label: String, current: Control) -> void:
+	var line := "  blocos:"
+	for node_name: String in ["CookToggle", "Shelf", "CatScroll", "Filters", "DishList", "InventView", "Plank"]:
+		var node := current.find_child(node_name, true, false) as Control
+		if node != null and node.is_visible_in_tree() and node_name != "InventView":
+			var r := grect(node)
+			line += " %s y=%.0f h=%.0f;" % [node_name, r.position.y, r.size.y]
+	var list := current.find_child("DishList", true, false) as Control
+	if list != null and list.is_visible_in_tree():
+		var area := grect(list)
+		var full := 0
+		var total := 0
+		for node in current.find_children("Dish_*", "Control", true, false):
+			total += 1
+			if area.grow(0.5).encloses(grect(node as Control)):
+				full += 1
+		line += " pratos inteiros %d de %d" % [full, total]
+		if label == "a_sem_prato" or label == "d_quatro_ocupados":
+			_check(full >= mini(9, total), "[%s] só %d pratos inteiros à vista" % [label, full])
+	print(line)
 
 
 ## Janelas de rolagem escondem o que passa da borda: só confere o que está à vista.
@@ -269,6 +300,24 @@ func _run() -> void:
 	await shot("g2_prato_conhecido_selecionado", 0.3)
 	panel().call("_select_category", "papinha")
 	await shot("g3_categoria_papinhas", 0.4)
+
+	# (h) nomes compridos (3 ingredientes), peixes de mesmo nome e prato escolhido com 3 linhas.
+	_fresh()
+	for item: String in ["sweet_potato", "zucchini", "oat", "rice", "watermelon", "milk", "egg"]:
+		_add(item, 6)
+	state.call("cook_invented", {"sweet_potato": 1, "rice": 1, "watermelon": 1}, "mingau")
+	state.call("cook_invented", {"zucchini": 1, "sweet_potato": 1, "oat": 1}, "sopinha")
+	state.call("cook_invented", {"oat": 1, "watermelon": 1, "milk": 1}, "mingau")
+	state.get("stations")["stove"].queue.clear()
+	await _open()
+	await shot("h_nomes_compridos")
+	for id: String in panel().get("_dish_nodes"):
+		if str(id).begins_with("k_mingau"):
+			panel().call("_select_dish", id)
+	panel().call("_scroll_to_selected")
+	await shot("h2_nome_comprido_escolhido", 0.3)
+	panel().call("_select_category", "sopinha")
+	await shot("h3_sopinhas", 0.4)
 
 	panel().call("close", true)
 	print("COOK PANEL SHOTS: ", "PASS" if failures == 0 else "FALHOU (%d)" % failures)

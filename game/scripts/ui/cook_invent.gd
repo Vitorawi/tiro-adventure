@@ -1,8 +1,8 @@
 class_name CookInvent
 extends Control
 ## Aba "Inventar" do painel do fogão (cozinha v2): bolinhas de tipo de prato (rolam de lado, seta na ponta), título + regra do tipo,
-## a panela (bandeja com 1 a 4 espaços de ingrediente, etiqueta de categoria na borda de cada um) e, quando sobra altura, a fileira
-## "N que você já inventou"; embaixo, na MESMA tábua da aba Pratos, a prévia do que sai da panela e os dois botões grandes
+## a panela (bandeja com 1 a 4 espaços grandes de ingrediente, etiqueta de categoria na borda de cada um) e a bandeja
+## "N que você já inventou" ocupando o resto até a tábua; embaixo, na MESMA tábua da aba Pratos, a prévia do que sai da panela e os dois botões grandes
 ## ("Colocar na fila" e "Cozinhar junto"). Tudo vem de `data/invent.json` (tipos de espaço, ingredientes, recomendados, tipos de
 ## prato): qualquer número de tipos, 1 a 4 espaços, qualquer quantidade de ingredientes. A geometria é a do `CookV2.Geo` do painel;
 ## a janelinha de ingredientes é o `CookInventPicker`.
@@ -14,7 +14,11 @@ extends Control
 ## (verde), `InvCookButton` (amarelo, "Cozinhar junto"), `InvPicker` (ver CookInventPicker).
 
 const INK := CookV2.INK
-const RIGHT_W := 160.0  # coluna da direita da tábua: três cartões de ingrediente de 50 px com 5 px entre eles
+const RIGHT_W := 160.0  # coluna da direita da tábua
+const FRAME := 46.0  # quadro do prato na tábua
+const GAP := 8.0  # vão entre os blocos do meio (título, panela, já inventados, tábua)
+const TRAY_TOP := 17.0  # folga da bandeja acima do espaço (onde fica a etiqueta)
+const TRAY_BOTTOM := 10.0
 const DARK_TAGS: Array[String] = ["legume", "fruit", "protein", "dairy"]
 
 ## Escolhas da sessão: id do tipo -> lista de ingredientes por espaço ("" = vazio). Cozinhar esvazia o tipo.
@@ -227,26 +231,26 @@ func _build_types() -> void:
 	_types = CookScroll.new()
 	_types.name = "InvTypes"
 	_types.vertical = false
-	_types.position = Vector2(g.ix0 - 3.0, g.tabs_y)
-	_types.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0)
-	_types.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(maxi(defs.size() - 1, 0)) * _tabs_step, CookV2.Geo.DISC + 20.0)
+	_types.position = Vector2(float(lay.x), g.tabs_y)
+	_types.size = Vector2(float(lay.avail) + float(lay.pad) * 2.0, geo.disc + 20.0)
+	_types.content.size = Vector2(float(lay.pad) * 2.0 + geo.disc + float(maxi(defs.size() - 1, 0)) * _tabs_step, geo.disc + 20.0)
 	add_child(_types)
 	for i in defs.size():
 		var card := _type_card(defs[i], i)
 		_types.content.add_child(card)
 		_type_nodes[str(defs[i].id)] = card
-	var arrow := CookV2.button(self, "InvTypeArrow", Rect2(g.ix1 - CookV2.Geo.ARROW, g.tabs_y + CookV2.Geo.DISC / 2.0 - CookV2.Geo.ARROW / 2.0, CookV2.Geo.ARROW, CookV2.Geo.ARROW), _scroll_types)
-	CookV2.contained(arrow, "arrow", Vector2(CookV2.Geo.ARROW, CookV2.Geo.ARROW) / 2.0, CookV2.Geo.ARROW, "Art")
+	var arrow := CookV2.button(self, "InvTypeArrow", Rect2(float(lay.arrow_x), g.tabs_y + geo.disc / 2.0 - g.arrow / 2.0, g.arrow, g.arrow), _scroll_types)
+	CookV2.contained(arrow, "arrow", Vector2(g.arrow, g.arrow) / 2.0, g.arrow, "Art")
 
 
 ## Bolinha de tipo de prato (igual para todos): fundo escolhido/não, tigela e nome; fechado no dia = apagada com cadeado.
 func _type_card(def: Dictionary, index: int) -> Control:
 	var id := str(def.id)
 	var locked := not type_open(id)
-	var label_width := minf(maxf(_tabs_step, CookV2.Geo.DISC), 64.0) - 2.0
+	var label_width := float(CookV2.tab_layout(geo, dish_types().size()).label)
 	var bowl := CookV2.bowl_texture(id)
-	var card := CookV2.tab_card("InvType_" + id, str(def.name), bowl, str(def.dish) if bowl == null else "", locked, id == str(current_def().get("id", "")) and not locked, label_width)
-	card.position = Vector2(3.0 + _tabs_step * index, 0)
+	var card := CookV2.tab_card("InvType_" + id, str(def.name), bowl, str(def.dish) if bowl == null else "", locked, id == str(current_def().get("id", "")) and not locked, label_width, geo.name_px, geo.disc, geo.name_min)
+	card.position = Vector2(float(CookV2.tab_layout(geo, dish_types().size()).pad) + _tabs_step * index, 0)
 	card.set_meta("on_tap", choose_type.bind(id))
 	return card
 
@@ -308,49 +312,45 @@ func _build_middle() -> void:
 	var kinds: Array = def.get("slots", [])
 	var items := slot_items()
 	var total := items.size()
-	var island := g.slot + 4.0
-	var tray_pad_top := 16.0
-	var tray_pad_bottom := 9.0
-	var space := g.plank.position.y - 6.0 - g.mid_top
-	var header_h := 46.0 if space >= 46.0 + tray_pad_top + island + tray_pad_bottom else 34.0  # 12 px a mais para a linha de aviso
-	var block_h := header_h + tray_pad_top + island + tray_pad_bottom
-	var known_disc := 36.0
-	var known_h := 14.0 + 18.0 + known_disc
-	var show_known := space - block_h >= known_h + 16.0
-	var total_h := block_h + (known_h if show_known else 0.0)
-	var top := g.mid_top + maxf(0.0, (space - total_h) / 2.0)
-	CookV2.at(_middle, str(def.get("title", "")), g.ix0 + 2.0, top + 8.0, 15, INK, "l", 11, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvTitle")
+	# De cima para baixo, sem centralizar: título + regra (+ aviso), panela e o que já foi inventado até a tábua.
+	var top := g.mid_top + 4.0
+	var title := str(def.get("title", ""))
+	CookV2.at(_middle, title, g.ix0 + 2.0, top + 10.0, 15, INK, "l", 11, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvTitle")
+	# A regra do tipo vai ao lado do título; encolhe até 11 px e, se nem assim couber, fica só o título.
+	var hint := str(def.get("hint", ""))
+	var hint_x := g.ix0 + 2.0 + CookPanel.text_width(title, 15) + 8.0
+	var hint_w := g.ix1 - 2.0 - hint_x
+	if hint_w >= CookPanel.text_width(hint, 11) + 1.0:
+		CookV2.at(_middle, hint, hint_x, top + 11.0, 12, CookV2.INK_SOFT, "l", 11, hint_w, Color(0, 0, 0, 0), 0, "InvRule")
 	var note := ""
-	var state := str(view.state)
-	if state == "gororoba":
+	if str(view.state) == "gororoba":
 		for item: String in view.refund:
 			note = "Devolve %s" % Database.item_name(item)
 	elif not (view.notes as Array).is_empty():
 		note = str(view.notes[0])
-	var note_color: Color = CookPanel.ORANGE.darkened(0.45)
-	if header_h > 34.0:
-		CookV2.at(_middle, str(def.get("hint", "")), g.ix0 + 2.0, top + 25.0, 11, CookV2.INK_SOFT, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvRule")
-		if note != "":
-			CookV2.at(_middle, note, g.ix0 + 2.0, top + 38.0, 10, note_color, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "BoxNote")
-	elif note != "":
-		CookV2.at(_middle, note, g.ix0 + 2.0, top + 25.0, 11, note_color, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "BoxNote")
-	else:
-		CookV2.at(_middle, str(def.get("hint", "")), g.ix0 + 2.0, top + 25.0, 11, CookV2.INK_SOFT, "l", 9, g.iw - 4.0, Color(0, 0, 0, 0), 0, "InvRule")
-	var tray_top := top + header_h
-	var tray_h := tray_pad_top + island + tray_pad_bottom
+	var header_h := 20.0
+	if note != "":
+		CookV2.at(_middle, note, g.ix0 + 2.0, top + 27.0, 11, CookPanel.ORANGE.darkened(0.45), "l", 11, g.iw - 4.0, Color(0, 0, 0, 0), 0, "BoxNote")
+		header_h = 35.0
+	# A panela: espaços do maior tamanho que cabe na largura, agrupados no meio.
+	var inner := g.iw - 14.0  # 10 px de folga de cada lado dentro da bandeja
+	var min_gap := 8.0 if total >= 4 else 14.0
+	var cap := 100.0 if total == 1 else (92.0 if total == 2 else 88.0)
+	var island := floorf(minf(cap, (inner - min_gap * (total - 1)) / float(maxi(total, 1))))
+	var gap := 0.0
+	if total > 1:
+		gap = minf((inner - total * island) / float(total - 1), 30.0)
+	var tray_top := top + header_h + GAP
+	var tray_h := TRAY_TOP + island + TRAY_BOTTOM
 	CookV2.box(_middle, "tray", Rect2(g.ix0 - 3.0, tray_top, g.iw + 6.0, tray_h), 40, 0.30, "InvTray")
-	var inner_left := g.ix0 + 6.0
-	var inner_right := g.ix1 - 6.0
-	var gap := (inner_right - inner_left - total * island) / float(total - 1) if total > 1 else 0.0
+	var left := g.mid - (total * island + (total - 1) * gap) / 2.0
 	for i in total:
-		var slot_x := inner_left + i * (island + gap)
-		if total == 1:
-			slot_x = (inner_left + inner_right - island) / 2.0
-		_middle.add_child(_slot_card(i, str(kinds[i]), str(items[i]), Vector2(slot_x, tray_top + tray_pad_top), island))
+		var slot_x := left + i * (island + gap)
+		_middle.add_child(_slot_card(i, str(kinds[i]), str(items[i]), Vector2(slot_x, tray_top + TRAY_TOP), island))
 		if i < total - 1:
-			CookV2.at(_middle, "+", slot_x + island + gap / 2.0, tray_top + tray_pad_top + island / 2.0, 22, CookV2.INK_SOFT, "c", 14, 24.0, Color(0, 0, 0, 0), 0, "Plus%d" % i)
-	if show_known:
-		_build_known(tray_top + tray_h + 14.0, known_disc, str(def.get("id", "")), str(def.get("plural", def.get("name", ""))))
+			CookV2.at(_middle, "+", slot_x + island + gap / 2.0, tray_top + TRAY_TOP + island / 2.0, 22 if gap >= 15.0 else 16, CookV2.INK_SOFT, "c", 14, maxf(gap, 12.0), Color(0, 0, 0, 0), 0, "Plus%d" % i)
+	var known_top := tray_top + tray_h + GAP
+	_build_known(Rect2(g.ix0 - 3.0, known_top, g.iw + 6.0, g.plank.position.y - GAP - known_top), str(def.get("id", "")), str(def.get("plural", def.get("name", ""))))
 
 
 ## Espaço de ingrediente (um só jeito): peça do espaço (cheio × livre) + ingrediente e nome; etiqueta da categoria na borda de cima.
@@ -359,20 +359,22 @@ func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: fl
 	CookV2.square(card, "slot" if item != "" else "slot_free", Vector2.ZERO, island, "Art")
 	var center_x := island / 2.0
 	var missing_key := str(friend_missing.get(index, ""))
+	var figure_size := 52.0 if island >= 84.0 else 42.0
+	var figure_y := (island - 16.0) / 2.0 + 2.0
 	if item != "":
-		CookV2.item(card, item, Vector2(center_x, island / 2.0 - 5.0), 32.0, "Figure")
-		CookV2.at(card, Database.item_name(item), center_x, island - 12.0, 10, INK, "c", 8, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
+		_figure(card, item, Vector2(center_x, figure_y), figure_size, island)
+		CookV2.at(card, Database.item_name(item), center_x, island - 13.0, 12, INK, "c", 11, island - 2.0, Color(0, 0, 0, 0), 0, "Name")
 	elif missing_key != "":
 		# O ingrediente que falta para o prato do amigo: apagado, com "Falta" (tocar leva de onde ele vem).
-		var figure := CookV2.item(card, DishRules.main_item(missing_key), Vector2(center_x, island / 2.0 - 5.0), 32.0, "Figure")
+		var figure := _figure(card, DishRules.main_item(missing_key), Vector2(center_x, figure_y), figure_size, island)
 		if figure != null:
 			figure.modulate = Color(1, 1, 1, 0.38)
-		CookV2.at(card, "Falta", center_x, island - 12.0, 10, CookPanel.ORANGE.darkened(0.45), "c", 8, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
+		CookV2.at(card, "Falta", center_x, island - 13.0, 12, CookPanel.ORANGE.darkened(0.45), "c", 11, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
 	var kind_name := str(Database.invent.get("slot_kinds", {}).get(kind, {}).get("name", kind))
-	var tag_width := maxf(46.0, CookPanel.text_width(kind_name, 10) + 18.0)
-	var tag := CookV2.box(card, "tag_" + kind, Rect2(center_x - tag_width / 2.0, -8.0, tag_width, 16.0), 38, 16.0 / 78.0, "Tag")
+	var tag_width := maxf(54.0, CookPanel.text_width(kind_name, 12) + 20.0)
+	var tag := CookV2.box(card, "tag_" + kind, Rect2(center_x - tag_width / 2.0, -9.0, tag_width, 18.0), 38, 18.0 / 78.0, "Tag")
 	tag.set_meta("kind", kind)
-	CookV2.at(card, kind_name, center_x, 0.0, 10, CookV2.WHITE if kind in DARK_TAGS else INK, "c", 8, tag_width - 4.0, Color(0, 0, 0, 0), 0, "TagText")
+	CookV2.at(card, kind_name, center_x, 0.0, 12, CookV2.WHITE if kind in DARK_TAGS else INK, "c", 11, tag_width - 4.0, Color(0, 0, 0, 0), 0, "TagText")
 	card.set_meta("item", item)
 	card.set_meta("kind", kind)
 	if missing_key != "" and item == "":
@@ -383,34 +385,74 @@ func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: fl
 	return card
 
 
-## "<Plural> que você já inventou · N de M": bolinhas com os pratos do tipo que já fez e "?" apagado nos que faltam.
-func _build_known(top: float, disc: float, type: String, plural: String) -> void:
+## Ingrediente dentro do espaço. Ícone pixel pequeno fica em escala inteira: dobra só quando o espaço tem folga.
+func _figure(card: Control, item: String, center: Vector2, figure_size: float, island: float) -> TextureRect:
+	var icon := Database.item_icon(item)
+	if StationWood.food_texture(item) == null and icon != null and icon.get_width() <= 32 and island < 84.0:
+		figure_size = 32.0
+	return CookV2.item(card, item, center, figure_size, "Figure")
+
+
+## Pratos do tipo que o jogador já conhece, pela mesma conta do Livro de receitas (`recipe_book_entries`: os inventados e as
+## receitas fixas equivalentes), sem repetir o mesmo prato. `type` vazio = todos os tipos.
+static func known_of(type: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var seen := {}
+	for entry: Dictionary in GameState.recipe_book_entries():
+		var key := GameState.dish_key(str(entry.type), entry.ingredients)
+		if key == "" or seen.has(key) or (type != "" and str(entry.type) != type):
+			continue
+		seen[key] = true
+		result.append(entry)
+	return result
+
+
+## "<Plural> que você já inventou · N de M" numa bandeja igual à da panela, até a tábua: os pratos do tipo que já fez e "?"
+## apagado nos que faltam. O número de fileiras e o tamanho das bolinhas saem da altura; a sobra é dividida entre as fileiras.
+## Um tipo sem combinações próprias (fora de `dishes.json`) mostra os pratos e o total de todos os tipos.
+func _build_known(area: Rect2, type: String, plural: String) -> void:
 	var g := geo
-	var known: Array[Dictionary] = []
-	for entry: Dictionary in GameState.known_dishes():
-		if str(entry.type) == type:
-			known.append(entry)
 	var total := 0
+	var all_total := 0
 	for combo: Dictionary in DishRules.combinations(GameState.content_day()):
+		all_total += 1
 		if str(combo.type) == type:
 			total += 1
+	if total == 0:
+		type = ""
+		plural = "Pratos"
+		total = all_total
+	var known := known_of(type)
 	var row := _node("InvKnown", Vector2.ZERO, size)
 	_middle.add_child(row)
-	CookV2.at(row, "%s que você já inventou" % plural, g.ix0 + 2.0, top + 7.0, 12, INK, "l", 9, g.iw * 0.7)
-	CookV2.at(row, "%d de %d" % [known.size(), maxi(total, known.size())], g.ix1 - 2.0, top + 7.0, 12, CookV2.INK_SOFT, "r", 9, g.iw * 0.28, Color(0, 0, 0, 0), 0, "KnownCount")
-	var disc_top := top + 18.0
-	var per_row := int((g.iw + 8.0) / (disc + 8.0))
-	var step := (g.iw - disc) / float(maxi(per_row - 1, 1))
-	for k in per_row:
-		var center := Vector2(g.ix0 + disc / 2.0 + k * step, disc_top + disc / 2.0)
-		CookV2.contained(row, "tab", center, disc, "KnownDisc%d" % k)
-		if k < known.size():
-			var output := DishRules.make_id(str(known[k].type), known[k].ingredients, 1)
-			Database.ensure_dish(output)
-			CookV2.item(row, output, center, 24.0, "KnownDish%d" % k)
+	CookV2.box(row, "tray", area, 40, 0.30, "KnownTray")
+	var x0 := g.ix0 + 9.0
+	var width := g.iw - 18.0
+	CookV2.at(row, "%s que você já inventou" % plural, x0, area.position.y + 19.0, 12, INK, "l", 11, width * 0.74, Color(0, 0, 0, 0), 0, "KnownTitle")
+	CookV2.at(row, "%d de %d" % [known.size(), maxi(total, known.size())], x0 + width, area.position.y + 19.0, 12, CookV2.INK_SOFT, "r", 11, width * 0.25, Color(0, 0, 0, 0), 0, "KnownCount")
+	var discs_top := area.position.y + 29.0
+	var height := area.end.y - 5.0 - discs_top
+	var rows := maxi(1, int((height + 4.0) / (44.0 + 4.0)))
+	var disc := floorf(clampf((height - 4.0 * (rows - 1)) / float(rows), 30.0, 56.0 if rows <= 2 else (52.0 if rows == 3 else 50.0)))
+	var per_row := maxi(1, int((width + 4.0) / (disc + 4.0)))
+	var step := (width - disc) / float(maxi(per_row - 1, 1))
+	var vgap := (height - rows * disc) / float(rows + 1)
+	var dishes := maxi(total, known.size())
+	for k in per_row * rows:
+		var center := Vector2(x0 + disc / 2.0 + (k % per_row) * step, discs_top + vgap + disc / 2.0 + (k / per_row) * (disc + vgap))
+		var socket := CookV2.contained(row, "tab", center, disc, "KnownDisc%d" % k)
+		if k >= dishes:
+			socket.modulate = Color(1, 1, 1, 0.4)  # tipo com poucos pratos: o resto da bandeja fica de lugar vazio
+		elif k < known.size():
+			var output := str(known[k].get("item", ""))  # receita fixa já traz o item dela
+			if output == "":
+				output = DishRules.make_id(str(known[k].type), known[k].ingredients, 1)
+				Database.ensure_dish(output)
+			CookV2.item(row, output, center, roundf(disc * 0.7), "KnownDish%d" % k)
 		else:
 			var bowl := CookV2.tex("mystery_bowl")
-			CookV2.picture(row, bowl, center, Vector2(22, 22.0 * bowl.get_height() / bowl.get_width()), "KnownMystery%d" % k, 0.35)
+			var bowl_width := roundf(disc * 0.62)
+			CookV2.picture(row, bowl, center, Vector2(bowl_width, bowl_width * bowl.get_height() / bowl.get_width()), "KnownMystery%d" % k, 0.35)
 
 
 # --- Tábua: prévia do que sai da panela ------------------------------------------------------
@@ -425,24 +467,24 @@ func _card() -> void:
 	var view := preview()
 	var state := str(view.state)
 	_card_box.set_meta("state", state)
-	var name_left := g.px0 + 48.0 + 7.0
+	var name_left := g.px0 + FRAME + 7.0
 	var right_left := g.px1 - RIGHT_W
-	CookV2.box(_card_box, "ingredient", Rect2(g.px0, g.py, 48, 48), 30, 0.2, "Frame")
+	CookV2.box(_card_box, "ingredient", Rect2(g.px0, g.py, FRAME, FRAME), 30, 0.2, "Frame")
 	var plain_width := g.px1 - name_left
 	match state:
 		"empty", "incomplete", "blocked":
 			var bowl := CookV2.tex("mystery_bowl")
-			CookV2.picture(_card_box, bowl, Vector2(g.px0 + 24.0, g.py + 24.0), Vector2(38, 38.0 * bowl.get_height() / bowl.get_width()), "Bowl")
+			CookV2.picture(_card_box, bowl, Vector2(g.px0 + FRAME / 2.0, g.py + FRAME / 2.0), Vector2(36, 36.0 * bowl.get_height() / bowl.get_width()), "Bowl")
 			var title_text := "Escolha os ingredientes"
 			var hint := "Dá para inventar algo novo" if GameState.recipe_can_sniff() else "Toque num espaço vazio da panela."
 			if state != "empty":
 				title_text = "Falta pouco" if state == "incomplete" else "Ainda não dá"
 				hint = str(view.reason)
 			CookV2.at(_card_box, title_text, name_left, g.py + 12.0, 13, INK, "l", 11, plain_width, Color(0, 0, 0, 0), 0, "InvCardName")
-			CookV2.txt(_card_box, hint, Rect2(name_left, g.py + 22.0, plain_width, 30.0), 11, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 2, Color(0, 0, 0, 0), 0, "Hint").vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			CookV2.txt(_card_box, hint, Rect2(name_left, g.py + 19.0, plain_width, 30.0), 11, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 2, Color(0, 0, 0, 0), 0, "Hint").vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		_:
-			CookV2.item(_card_box, str(view.output), Vector2(g.px0 + 24.0, g.py + 24.0), 38.0, "Dish")
-			var title := CookV2.txt(_card_box, str(view.name), Rect2(name_left, g.py + 1.0, right_left - 6.0 - name_left, 48.0), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 3, Color(0, 0, 0, 0), 0, "InvCardName")
+			CookV2.item(_card_box, str(view.output), Vector2(g.px0 + FRAME / 2.0, g.py + FRAME / 2.0), 36.0, "Dish")
+			var title := CookV2.txt(_card_box, str(view.name), Rect2(name_left, g.py, right_left - 6.0 - name_left, 48.0), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 3, Color(0, 0, 0, 0), 0, "InvCardName")
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_right_column(view, state, right_left)
 	var pair := _buttons(state)
@@ -546,7 +588,7 @@ func _buttons(state: String) -> Array[Control]:
 	var g := geo
 	var pair := CookV2.two_buttons(_card_box, g.px0, g.px1, g.btn_y,
 		{"name": "InvQueueButton", "text": friend_missing_text() if not friend_missing.is_empty() else "Colocar na fila", "locked": _queue_locked(state), "icon": "hat", "action": queue_cook},
-		{"name": "InvCookButton", "text": friend_missing_text() if not friend_missing.is_empty() else "Cozinhar junto", "locked": _cook_locked(state), "icon": "heart", "action": cook_together})
+		{"name": "InvCookButton", "text": friend_missing_text() if not friend_missing.is_empty() else "Cozinhar junto", "locked": _cook_locked(state), "icon": "heart", "action": cook_together}, g.btn_h)
 	return pair
 
 

@@ -158,10 +158,15 @@ func _measure(label: String) -> void:
 		return
 	var g: Object = book.get("geo")
 	var kf := float(g.get("kf"))
-	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 4.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 4.0 * kf))
+	var frame := Rect2(Vector2(4.0, float(g.get("fy")) + 14.0 * kf), Vector2(screen.x - 8.0, float(g.get("frame_bottom")) - float(g.get("fy")) - 14.0 * kf))
 	var pill := main.find_child("MapButton", true, false) as Control
 	var tabs := main.find_child("TabBarArt", true, false) as Control
-	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5 and frame.position.y >= 96.0, "moldura fora da tela ou sob o HUD %s" % frame)
+	_check(frame.position.x >= -0.5 and frame.end.x <= screen.x + 0.5 and frame.position.y <= 3.0, "moldura fora da tela ou não começa no alto %s" % frame)
+	_check(bool(main.call("hud_hidden")), "o HUD some com o livro aberto")
+	var title := _node("BookTitle")
+	_check(title != null, "falta a pílula do título")
+	if title != null:
+		_near(_grect(title).get_center().x, screen.x / 2.0, 0.6, "pílula do título no meio")
 	_check(pill == null or not pill.is_visible_in_tree(), "a pílula do mundo some com o livro aberto")
 	_check(float(g.get("cream_bot")) <= _grect(tabs).position.y - 9.0 + 0.5, "o creme invade o círculo da aba")
 	_near(float(g.get("mid")), screen.x / 2.0, 0.6, "coluna central fora do meio")
@@ -175,7 +180,7 @@ func _measure(label: String) -> void:
 			_near(_grect(control).end.x, ix1, 0.6, id + " termina na coluna")
 	var types := _node("BookTypes")
 	if types != null:
-		_check(_grect(types).position.x >= ix0 - 3.6 and _grect(types).end.x <= ix1 + 0.6, "abas fora da coluna %s" % _grect(types))
+		_check(_grect(types).position.x >= float(g.get("cream_l")) - 1.5 and _grect(types).end.x <= float(g.get("cream_r")) + 0.5, "abas fora do creme %s" % _grect(types))  # as bolinhas grandes usam o creme todo
 	# Alvos de toque, texto e cartões.
 	var lane := _node("BookGrid")
 	var bar := _node("BookBar")

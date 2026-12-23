@@ -15,6 +15,7 @@ const CORE := {
 	"alert": [142, 143, 2, 1, 141, 142],
 	"bar_fill": [607, 106, 1, 2, 606, 105],
 	"bar_trough": [965, 125, 1, 2, 964, 124],
+	"book": [149, 149, 2, 3, 147, 147],
 	"chef_badge": [215, 210, 2, 1, 213, 209],
 	"page": [229, 264, 1, 1, 228, 263],
 	"page_empty": [228, 266, 2, 1, 227, 265],
@@ -30,6 +31,7 @@ const CORE := {
 	"filter": [603, 99, 1, 2, 601, 98],
 	"filter_on": [314, 99, 1, 2, 313, 98],
 	"frame": [618, 1401, 0, 4, 618, 1400],
+	"frame_slim": [618, 1401, 0, 14, 618, 1400],
 	"ingredient": [169, 168, 1, 3, 168, 167],
 	"mystery_bowl": [267, 252, 1, 1, 266, 251],
 	"pill_gold": [163, 81, 1, 2, 163, 79],
@@ -73,6 +75,13 @@ const SHELF_TRAY_TOP := 6
 const SHELF_TRAY_BOT := 87
 const SHELF_LIP_BOT := 136
 const SHELF_K := 0.42
+## Casca enxuta (fogão e Livro de receitas, `compact_shell_geo`): moldura `cv_frame_slim` sem placa (folhas em y 2, viga nas
+## linhas 36..66 da fonte, creme logo depois) e o cabeçalho numa linha só montado sobre a viga.
+const SLIM_CREAM_TOP := 66
+const COMPACT_TOP := 2.0  # as folhas começam aqui
+const COMPACT_HEADER_Y := 24.0  # meio da linha do cabeçalho
+const COMPACT_DISC := 38.0  # bolinhas do livro e do X no cabeçalho
+const PAW_GREEN := Palette.GO
 const TAB_SIDE := 7.0  # folga entre a borda do miolo creme e as linhas de conteúdo
 
 # --- Cores ---
@@ -87,12 +96,15 @@ const PLAQUE_OUTLINE := Color8(92, 48, 18)
 const CREAM_BG := Color8(253, 245, 230)  # cor do miolo da moldura (para o esmaecer da lista)
 
 const MIN_TAP := 44.0
+const TYPES_IN := 2.0  # folga da fileira de tipos (casca enxuta) para dentro da coluna de conteúdo
+const TYPES_GAP := 4.0  # vão mínimo entre as bolinhas de tipo
 const BANNER_OVERLAP := 30.0  # a placa da moldura fica 30 px sobre o banner e o resto sobre a moldura
 const TAB_LIFT := 9.0  # o miolo creme termina 9 px acima do topo da tábua de abas
 
 static var _tex: Dictionary = {}
 static var _crop: Dictionary = {}
 static var _heart: Texture2D
+static var _paw: Texture2D
 
 
 static func tex(piece: String) -> Texture2D:
@@ -414,7 +426,7 @@ static func button(parent: Node, node_name: String, rect: Rect2, action: Callabl
 ## Os dois botões grandes (sempre do mesmo tamanho, lado a lado, 8 px entre eles) em `x0..x1` com o topo em `y`.
 ## Cada descrição: `{name, text, action, locked, icon}` (`icon` = "hat" ou "heart" ou ""). Trancado = peça apagada (não é `disabled`:
 ## o toque chama a ação, que diz o motivo). Devolve [esquerdo, direito].
-static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dictionary, right: Dictionary) -> Array[Control]:
+static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dictionary, right: Dictionary, height: float = Geo.BTN_H) -> Array[Control]:
 	var width := (x1 - x0 - 8.0) / 2.0
 	var result: Array[Control] = []
 	for side in 2:
@@ -424,16 +436,16 @@ static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dict
 		node.name = str(data.name)
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		node.position = Vector2(x0 + side * (width + 8.0), y)
-		node.size = Vector2(width, Geo.BTN_H)
+		node.size = Vector2(width, height)
 		node.set_meta("locked", locked)
 		parent.add_child(node)
 		var rect := Rect2(Vector2.ZERO, node.size)
 		if locked:
-			box(node, "button_locked", rect, 70, Geo.BTN_H / 141.0, "Art")
+			box(node, "button_locked", rect, 70, height / 141.0, "Art")
 		elif side == 0:
-			box(node, "button_green", rect, 57, Geo.BTN_H / 111.0, "Art")
+			box(node, "button_green", rect, 57, height / 111.0, "Art")
 		else:
-			box(node, "button_yellow", rect, 57, Geo.BTN_H / 111.0, "Art")
+			box(node, "button_yellow", rect, 57, height / 111.0, "Art")
 		var icon_left := 22.0 if side == 0 else 20.0
 		var icon_width := 24.0 if side == 0 else 20.0
 		var texture: Texture2D = null
@@ -445,13 +457,13 @@ static func two_buttons(parent: Node, x0: float, x1: float, y: float, left: Dict
 		var text_left := 12.0
 		if texture != null:
 			var icon_size := Vector2(icon_width, icon_width * texture.get_height() / texture.get_width())
-			picture(node, texture, Vector2(icon_left, Geo.BTN_H / 2.0), icon_size, "Icon")
+			picture(node, texture, Vector2(icon_left, height / 2.0), icon_size, "Icon")
 			text_left = 34.0 if side == 0 else 32.0
 		var color := INK if locked else (WHITE if side == 0 else INK)
 		var outline := GREEN_OUTLINE if side == 0 and not locked else Color(0, 0, 0, 0)
 		# Sem ícone o texto fica no meio do botão (mesma folga dos dois lados).
 		var text_right := 12.0 if texture == null else 0.0
-		txt(node, str(data.text), Rect2(text_left, 0, width - text_left - text_right, Geo.BTN_H), 13, color, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, outline, 2 if outline.a > 0.0 else 0, "Text")
+		txt(node, str(data.text), Rect2(text_left, 0, width - text_left - text_right, height), 13, color, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, outline, 2 if outline.a > 0.0 else 0, "Text")
 		tap_target(node, data.action as Callable)
 		result.append(node)
 	return result
@@ -464,27 +476,31 @@ static func tab_label_wraps(label: String, label_width: float, name_px: int = 11
 	return label.contains(" ") and CookPanel.text_width(label, name_px) > label_width - 10.0
 
 
-static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id: String, locked: bool, on: bool, label_width: float, name_px: int = 11) -> Control:
+static func tab_card(node_name: String, label: String, bowl: Texture2D, item_id: String, locked: bool, on: bool, label_width: float, name_px: int = 11, disc: float = Geo.DISC, min_px: int = 0) -> Control:
 	var card := Control.new()
 	card.name = node_name
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.size = Vector2(Geo.DISC, Geo.DISC + 20.0)
-	var center := Vector2(Geo.DISC / 2.0, Geo.DISC / 2.0)
+	card.size = Vector2(disc, disc + 20.0)
+	var center := Vector2(disc / 2.0, disc / 2.0)
+	var scale := disc / Geo.DISC  # a tigela e o cadeado acompanham a bolinha
+	card.set_meta("disc", disc)
+	if disc < MIN_TAP:
+		card.set_meta("hit_pad", Vector2((MIN_TAP - disc) / 2.0, 0.0))  # o toque continua com 44 px
 	set_tab_art(card, on)
 	if bowl != null:
-		picture(card, bowl, center + Vector2(0, 1), Vector2(34, 34.0 * bowl.get_height() / bowl.get_width()), "Bowl", 0.4 if locked else 1.0)
+		picture(card, bowl, center + Vector2(0, 1), Vector2(34, 34.0 * bowl.get_height() / bowl.get_width()) * scale, "Bowl", 0.4 if locked else 1.0)
 	elif item_id != "":
-		var icon := item(card, item_id, center + Vector2(0, 1), 34, "Bowl")
+		var icon := item(card, item_id, center + Vector2(0, 1), 34.0 * scale, "Bowl")
 		icon.modulate.a = 0.4 if locked else 1.0
 	if locked:
 		var lock := file_texture(HomeUi.DIR + "farm_lock.png")
-		picture(card, lock, center + Vector2(0, 2), Vector2(20, 20.0 * lock.get_height() / lock.get_width()), "LockIcon")
+		picture(card, lock, center + Vector2(0, 2), Vector2(20, 20.0 * lock.get_height() / lock.get_width()) * scale, "LockIcon")
 	if tab_label_wraps(label, label_width, name_px):
 		# Nome com espaço que não cabe numa linha ("Para vender"): duas linhas de 12 px, sem encolher nem cortar.
-		card.size.y = Geo.DISC + 30.0
-		txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 28), 12, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 2, Color(0, 0, 0, 0), 0, "Name")
+		card.size.y = disc + 30.0
+		txt(card, label, Rect2(disc / 2.0 - label_width / 2.0, disc + 1.0, label_width, 28), 12, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 2, Color(0, 0, 0, 0), 0, "Name")
 	else:
-		txt(card, label, Rect2(Geo.DISC / 2.0 - label_width / 2.0, Geo.DISC + 1.0, label_width, 16), name_px, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, 9 if name_px <= 11 else name_px, 1, Color(0, 0, 0, 0), 0, "Name")
+		txt(card, label, Rect2(disc / 2.0 - label_width / 2.0, disc + (1.0 if name_px <= 12 else 0.0), label_width, 16.0 if name_px <= 12 else 19.0), name_px, INK_SOFT if locked else INK, HORIZONTAL_ALIGNMENT_CENTER, min_px if min_px > 0 else (9 if name_px <= 11 and disc >= Geo.DISC else name_px), 1, Color(0, 0, 0, 0), 0, "Name")
 	card.set_meta("selected", on)
 	card.set_meta("locked", locked)
 	return card
@@ -496,7 +512,8 @@ static func set_tab_art(card: Control, on: bool) -> void:
 	if old != null:
 		card.remove_child(old)
 		old.queue_free()
-	var art := contained(card, "tab_on" if on else "tab", Vector2(Geo.DISC / 2.0, Geo.DISC / 2.0), Geo.DISC, "Art")
+	var disc := float(card.get_meta("disc", Geo.DISC))
+	var art := contained(card, "tab_on" if on else "tab", Vector2(disc / 2.0, disc / 2.0), disc, "Art")
 	card.move_child(art, 0)
 	card.set_meta("selected", on)
 
@@ -550,6 +567,92 @@ static func build_close(layer: Control, g: Geo, action: Callable) -> Control:
 	contained(button, "close", Vector2(MIN_TAP, MIN_TAP) / 2.0, 36.0, "Art")
 	layer.add_child(button)
 	return button
+
+
+## Casca enxuta do fogão e do Livro de receitas: o painel cobre o HUD (que some enquanto ele está aberto), moldura sem placa
+## e cabeçalho numa linha só. O fundo segue igual ao da casca comum (`TAB_LIFT` acima da tábua de abas).
+static func compact_shell_geo(host: Control) -> Geo:
+	var origin := host.get_global_rect().position
+	var tab_art := host.get_tree().root.find_child("TabBarArt", true, false) as Control
+	var art_top := (tab_art.get_global_rect().position.y - origin.y) if tab_art != null else host.size.y - 104.0
+	return compact_geo(host.size.x, COMPACT_TOP - origin.y, art_top - TAB_LIFT)
+
+
+## Onde começa o escurecido das janelinhas/painéis de baixo: no alto da moldura visível.
+static func dim_top(g: Geo) -> float:
+	return g.fy + (float(CORE["frame_slim"][3]) * g.kf if g.compact else 0.0)
+
+
+## Moldura enxuta (nós `Backdrop`, `Frame`): as folhas começam no topo; não há placa nem título.
+static func build_compact_frame(layer: Control, g: Geo) -> void:
+	var slim_top := float(CORE["frame_slim"][3])
+	var top := g.fy + slim_top * g.kf
+	var backdrop := Control.new()
+	backdrop.name = "Backdrop"
+	backdrop.position = Vector2(4, top)
+	backdrop.size = Vector2(g.w - 8.0, g.frame_bottom - top)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(backdrop)
+	box(layer, "frame_slim", Rect2(g.fx, top, float(CORE["frame_slim"][0]) * g.kf, g.frame_bottom - g.fy - (slim_top + 1.0) * g.kf),
+		[0, F_TOP_BAND, 0, F_BOT_BAND], g.kf, "Frame")
+
+
+## Botão redondo de madeira do cabeçalho enxuto (`piece` = "close" ou "book"), 38 px desenhados e toque de 48, centrado em `center`.
+static func header_button(layer: Control, node_name: String, piece: String, center: Vector2, action: Callable) -> Control:
+	var button := BagUi.plain_button(action)
+	button.name = node_name
+	button.custom_minimum_size = Vector2(48, 48)
+	button.size = Vector2(48, 48)
+	button.position = center - button.size / 2.0
+	contained(button, piece, button.size / 2.0, COMPACT_DISC, "Art")
+	layer.add_child(button)
+	return button
+
+
+## X do cabeçalho enxuto (mesmo nome `CloseButton` do X comum).
+static func build_compact_close(layer: Control, g: Geo, action: Callable) -> Control:
+	return header_button(layer, "CloseButton", "close", Vector2(g.w - 36.0, g.header_y), action)
+
+
+## Patinha creme (a pata do faro recolorida: o `modulate` sozinho não clareia o marrom).
+static func paw_texture() -> Texture2D:
+	if _paw != null:
+		return _paw
+	var image := (load("res://assets/sprites/ui/icons/find_paw.png") as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGBA8)
+	var cream: Color = Palette.WOOD_CREAM
+	for y in image.get_height():
+		for x in image.get_width():
+			image.set_pixel(x, y, Color(cream, image.get_pixel(x, y).a))
+	var region := image.get_region(image.get_used_rect())
+	region.generate_mipmaps()
+	_paw = ImageTexture.create_from_image(region)
+	return _paw
+
+
+## Selo "Para crescer" enxuto: bolinha verde com a patinha, centrada em `center`.
+static func paw_badge(parent: Node, center: Vector2, size: float, node_name: String = "GrowBadge") -> Control:
+	var badge := Panel.new()
+	badge.name = node_name
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = PAW_GREEN
+	style.set_corner_radius_all(int(ceilf(size / 2.0)))
+	style.border_color = Palette.WOOD_CREAM
+	style.set_border_width_all(1)
+	style.anti_aliasing = true
+	badge.add_theme_stylebox_override("panel", style)
+	badge.custom_minimum_size = Vector2(size, size)
+	badge.size = Vector2(size, size)
+	badge.position = center - badge.size / 2.0
+	parent.add_child(badge)
+	var paw := paw_texture()
+	var paw_w := size * 0.68
+	picture(badge, paw, badge.size / 2.0, Vector2(paw_w, paw_w * paw.get_height() / paw.get_width()), "Paw")
+	return badge
 
 
 ## Pega o toque fora do painel (tela cheia, z 4 absoluto): soltar o dedo chama `action` e o toque nunca chega ao mapa.
@@ -652,6 +755,17 @@ class Geo extends RefCounted:
 	var py := 0.0
 	var btn_y := 0.0
 	var key := ""
+	# Só a casca enxuta muda o que vem abaixo (as outras telas ficam com os valores de sempre).
+	var compact := false
+	var disc := DISC
+	var arrow := ARROW
+	var name_px := 11  # nome embaixo da bolinha de tipo
+	var name_min := 11
+	var btn_h := BTN_H
+	var p_in := P_IN
+	var header_y := 0.0
+	var shelf_k := 0.42
+	var list_top := 0.0
 
 	const DISC := 48.0
 	const ARROW := 30.0
@@ -709,14 +823,83 @@ static func geo(w: float, plaque_top: float, tab_top: float) -> Geo:
 	return g
 
 
+## Geometria enxuta para uma tela de largura `w`: folhas em `screen_top`, abas em `tab_top`. Blocos fixos ancorados no alto
+## (cabeçalho, fila, bolinhas, filtro) e a tábua ancorada embaixo: a lista fica com toda a altura que sobrar.
+static func compact_geo(w: float, screen_top: float, tab_top: float) -> Geo:
+	var g := Geo.new()
+	g.compact = true
+	g.arrow = 30.0
+	g.name_px = 13
+	g.name_min = 12
+	g.btn_h = 40.0
+	g.p_in = 10.0
+	g.shelf_k = 0.30
+	g.w = w
+	g.kf = (w - 8.0) / float(F_WOOD_R - F_WOOD_L + 1)
+	g.fx = 4.0 - F_WOOD_L * g.kf
+	g.fy = screen_top - float(CORE["frame_slim"][3]) * g.kf
+	g.cream_bot = tab_top - 3.0
+	g.frame_bottom = g.cream_bot + (float(CORE["frame_slim"][1]) - F_CREAM_BOT) * g.kf
+	g.cream_l = g.fx + F_CREAM_L * g.kf
+	g.cream_r = g.fx + (F_CREAM_R + 1) * g.kf
+	g.cream_top = g.fy + SLIM_CREAM_TOP * g.kf
+	g.mid = (g.cream_l + g.cream_r) / 2.0
+	g.ix0 = g.cream_l + TAB_SIDE
+	g.ix1 = g.cream_r - TAB_SIDE
+	g.iw = g.ix1 - g.ix0
+	# Cinco bolinhas inteiras + a seta dentro da coluna (com folga para a madeira): até 56 px, um pouco menos na tela mais estreita.
+	g.disc = floorf(minf(56.0, (g.iw - 2.0 * TYPES_IN - g.arrow - 4.0 - 4.0 * TYPES_GAP) / 5.0))
+	g.header_y = screen_top + COMPACT_HEADER_Y - COMPACT_TOP
+	g.toggle = Rect2(g.mid - 105.0, g.header_y - 18.0, 210.0, 36.0)
+	g.label_y = g.header_y
+	g.slot = 46.0
+	var tray_top := SHELF_TRAY_TOP * g.shelf_k
+	var lip := (SHELF_LIP_BOT - SHELF_TRAY_BOT) * g.shelf_k
+	var shelf_w := g.iw + 6.0
+	g.shelf = Rect2(g.ix0 - 3.0, screen_top + 48.0, shelf_w, roundf(tray_top + 4.0 + g.slot - 3.0 + lip))
+	var inner_l := g.shelf.position.x + 26.0 * g.shelf_k + 10.0
+	var inner_r := g.shelf.end.x - 26.0 * g.shelf_k - 10.0
+	var gap := (inner_r - inner_l - 4.0 * g.slot) / 3.0
+	g.slot_y = g.shelf.position.y + tray_top + 4.0
+	for i in 4:
+		g.slot_xs.append(inner_l + i * (g.slot + gap))
+	g.tabs_y = screen_top + 116.0
+	g.mid_top = g.tabs_y + g.disc + 20.0
+	g.types_bot = g.tabs_y + g.disc + 18.0
+	g.list_top = g.mid_top + 34.0
+	var plank_h := 110.0
+	g.plank = Rect2(g.ix0 - 3.0, g.cream_bot - 4.0 - plank_h, g.iw + 6.0, plank_h)
+	g.px0 = g.plank.position.x + g.p_in
+	g.px1 = g.plank.end.x - g.p_in
+	g.py = g.plank.position.y + g.p_in
+	g.btn_y = g.plank.end.y - g.p_in - g.btn_h
+	g.key = "c|%.2f|%.2f|%.2f" % [w, screen_top, tab_top]
+	return g
+
+
 ## Quantas bolinhas INTEIRAS cabem na fileira de tipos (com a seta) e a distância entre elas, para `total` bolinhas.
+## `x`/`pad`: onde a rolagem começa e a folga antes da 1ª bolinha; `arrow_x`: canto da seta; `label`: largura do nome.
+## Na casca enxuta as bolinhas são grandes (cinco inteiras) e a fileira fica dentro da coluna, longe da madeira dos lados.
 static func tab_layout(g: Geo, total: int, inset: float = 0.0) -> Dictionary:
-	var avail := g.iw - inset * 2.0 - Geo.ARROW - 6.0
-	var count := mini(total, int((avail - Geo.DISC) / (Geo.DISC + 8.0)) + 1)
+	var left := g.ix0 + inset
+	var right := g.ix1 - inset
+	var x := left - 3.0
+	var pad := 3.0
+	var avail := right - left - g.arrow - 6.0
+	var min_gap := 8.0
+	if g.compact:
+		left += TYPES_IN
+		right -= TYPES_IN
+		x = left - 4.0
+		pad = 4.0
+		avail = right - left - g.arrow - 4.0
+		min_gap = TYPES_GAP
+	var count := mini(total, int((avail - g.disc) / (g.disc + min_gap)) + 1)
 	count = maxi(count, 1)
 	var step := 0.0
 	if count > 1:
-		step = (avail - Geo.DISC) / float(count - 1)
+		step = (avail - g.disc) / float(count - 1)
 		if count == total:
-			step = minf(step, 68.0)  # poucas bolinhas não se espalham pela largura toda
-	return {"avail": avail, "count": count, "step": step, "total": total}
+			step = minf(step, 72.0 if g.compact else 68.0)  # poucas bolinhas não se espalham pela largura toda
+	var label := minf(maxf(step, g.disc), 66.0) - 1.0 if g.compact else minf(maxf(step, g.disc), 64.0) - 2.0
+	return {"avail": avail, "count": count, "step": step, "total": total, "x": x, "pad": pad, "arrow_x": right - g.arrow, "label": label}

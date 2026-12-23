@@ -1,7 +1,8 @@
 class_name RecipeBookPanel
 extends Control
-## Livro de receitas no molde da cozinha v2 (refeito em 03/12/2026): a mesma moldura de madeira entre a linha 1 do HUD e a tábua de
-## abas, a mesma coluna de conteúdo (`g.ix0`..`g.ix1`) e as mesmas peças `cv_*` do fogão (`CookV2`). Não é uma folha (`Sheet`):
+## Livro de receitas no molde da cozinha v2 (refeito em 03/12/2026): a mesma casca enxuta do fogão (`CookV2.compact_shell_geo`:
+## cobre o HUD, que some enquanto ele está aberto; moldura sem placa; uma pílula "Livro de receitas" (`BookTitle`) e o X sobre a
+## viga), a mesma coluna de conteúdo (`g.ix0`..`g.ix1`) e as mesmas peças `cv_*` do fogão (`CookV2`). Não é uma folha (`Sheet`):
 ## é um Control filho da casca (`Main`), z 4 absoluto (abaixo do HUD e das abas), com a linha 2 do HUD e a pílula do mundo
 ## escondidas enquanto aberto. Toque fora, X, Esc, abrir outra folha, trocar de aba ou viajar fecham.
 ##
@@ -106,6 +107,8 @@ func close(immediate: bool = false) -> void:
 		_host.resized.disconnect(_apply_layout)
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "recipe_book", false)
+		if _blocked_main.has_method("set_hud_hidden"):
+			_blocked_main.call("set_hud_hidden", "recipe_book", false)
 	if is_instance_valid(_world_bar) and _world_bar_was:
 		_world_bar.visible = true  # a pílula do mundo e os rostos voltam
 	_world_bar = null
@@ -168,6 +171,8 @@ func _build(host: Control, filter_value: String) -> void:
 	if host.has_method("set_row2_blocker"):
 		_blocked_main = host
 		host.call("set_row2_blocker", "recipe_book", true)  # a linha 2 do HUD dá lugar ao livro
+		if host.has_method("set_hud_hidden"):
+			host.call("set_hud_hidden", "recipe_book", true)  # o livro cobre o HUD inteiro
 	_world_bar = host.find_child("WorldBar", true, false) as CanvasItem
 	if _world_bar != null:
 		_world_bar_was = _world_bar.visible
@@ -195,7 +200,7 @@ func _seed(filter_value: String) -> void:
 func _apply_layout() -> void:
 	if closing or not is_instance_valid(_host):
 		return
-	var g := CookV2.shell_geo(_host)
+	var g := CookV2.compact_shell_geo(_host)
 	if g.key == _layout_key:
 		return
 	_layout_key = g.key
@@ -207,10 +212,20 @@ func _apply_layout() -> void:
 		_layer.queue_free()
 	_layer = _plain("RecipeBook", Vector2.ZERO, size)
 	add_child(_layer)
-	CookV2.build_frame(_layer, g, "Livro de receitas")
+	CookV2.build_compact_frame(_layer, g)
+	_build_title(g)
 	_content = null
 	_rebuild_content()
-	CookV2.build_close(_layer, g, func() -> void: close())
+	CookV2.build_compact_close(_layer, g, func() -> void: close())
+
+
+## Pílula do cabeçalho (do tamanho do alternador do fogão), sobre a viga.
+func _build_title(g: CookV2.Geo) -> void:
+	var tg := g.toggle
+	var title := _plain("BookTitle", tg.position, tg.size)
+	_layer.add_child(title)
+	CookV2.box(title, "filter", Rect2(Vector2.ZERO, tg.size), 50, tg.size.y / 96.0, "Track")
+	CookV2.txt(title, "Livro de receitas", Rect2(Vector2.ZERO, tg.size), 16, INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NO_TEXT, 0, "BookTitleText")
 
 
 ## Linhas, grade e painel de baixo (a moldura e o X ficam). Guarda a rolagem antes e a devolve depois.
@@ -223,14 +238,14 @@ func _rebuild_content() -> void:
 		_content.queue_free()
 	_content = _plain("BookContent", Vector2.ZERO, size)
 	_layer.add_child(_content)
-	_layer.move_child(_content, 2)  # depois do fundo e da moldura, antes do X
+	_layer.move_child(_content, 2)  # depois do fundo e da moldura, antes do título e do X
 	var g := geo
-	var y := g.cream_top + 6.0
+	var y := g.shelf.position.y
 	_chef_strip(Rect2(g.ix0, y, g.iw, CHEF_H))
 	y += CHEF_H + ROW_GAP
 	_tabs_y = y
 	_type_tabs(y)
-	y += CookV2.Geo.DISC + 20.0
+	y += g.disc + 20.0
 	_filters(y)
 	var grid_top := y + FILTER_H + 8.0
 	_grid(grid_top, g.cream_bot - 6.0)
@@ -338,22 +353,22 @@ func _type_tabs(y: float) -> void:
 	var tabs := CookScroll.new()
 	tabs.name = "BookTypes"
 	tabs.vertical = false
-	tabs.position = Vector2(g.ix0 - 3.0, y)
-	tabs.size = Vector2(float(lay.avail) + 6.0, CookV2.Geo.DISC + 20.0)
-	tabs.content.size = Vector2(6.0 + CookV2.Geo.DISC + float(types.size() - 1) * _tabs_step, CookV2.Geo.DISC + 20.0)
+	tabs.position = Vector2(float(lay.x), y)
+	tabs.size = Vector2(float(lay.avail) + float(lay.pad) * 2.0, g.disc + 20.0)
+	tabs.content.size = Vector2(float(lay.pad) * 2.0 + g.disc + float(types.size() - 1) * _tabs_step, g.disc + 20.0)
 	_content.add_child(tabs)
 	_tabs_scroll = tabs
-	var label_width := minf(maxf(_tabs_step, CookV2.Geo.DISC), 64.0) - 2.0
+	var label_width := float(lay.label)
 	for i in types.size():
 		var id := types[i]
 		var locked := not GameState.dish_type_open(id)
 		var def := DishRules.type_def(id)
-		var card := CookV2.tab_card("BookType_" + id, str(def.name), CookV2.bowl_texture(id), str(def.get("icon_item", "")), locked, id == type_id and not locked, label_width)
-		card.position = Vector2(3.0 + i * _tabs_step, 0)
+		var card := CookV2.tab_card("BookType_" + id, str(def.name), CookV2.bowl_texture(id), str(def.get("icon_item", "")), locked, id == type_id and not locked, label_width, g.name_px, g.disc, g.name_min)
+		card.position = Vector2(float(lay.pad) + i * _tabs_step, 0)
 		card.set_meta("on_tap", _pick_type.bind(id, locked))
 		tabs.content.add_child(card)
-	var arrow := CookV2.button(_content, "BookTypeArrow", Rect2(g.ix1 - CookV2.Geo.ARROW, y + CookV2.Geo.DISC / 2.0 - CookV2.Geo.ARROW / 2.0, CookV2.Geo.ARROW, CookV2.Geo.ARROW), _scroll_types)
-	CookV2.contained(arrow, "arrow", Vector2(CookV2.Geo.ARROW, CookV2.Geo.ARROW) / 2.0, CookV2.Geo.ARROW, "Art")
+	var arrow := CookV2.button(_content, "BookTypeArrow", Rect2(float(lay.arrow_x), y + g.disc / 2.0 - g.arrow / 2.0, g.arrow, g.arrow), _scroll_types)
+	CookV2.contained(arrow, "arrow", Vector2(g.arrow, g.arrow) / 2.0, g.arrow, "Art")
 
 
 func _pick_type(id: String, locked: bool) -> void:
@@ -581,12 +596,13 @@ func _sheet(shrink: float = 0.0) -> void:
 	var dim := ColorRect.new()
 	dim.name = "BookDim"
 	dim.color = Color8(60, 30, 10, 90)
-	dim.position = Vector2(0, g.fy)
-	dim.size = Vector2(g.w, g.cream_bot + 3.0 - g.fy)
+	dim.position = Vector2(0, CookV2.dim_top(g))
+	dim.size = Vector2(g.w, g.cream_bot + 3.0 - CookV2.dim_top(g))
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiKit.on_tap(dim, close_sheet)
 	_content.add_child(dim)
-	var plank := Rect2(g.ix0 - 3.0, _tabs_y + CookV2.Geo.DISC + 20.0 - 4.0 + shrink, g.iw + 6.0, g.cream_bot - 4.0 - (_tabs_y + CookV2.Geo.DISC + 20.0 - 4.0) - shrink)
+	var sheet_top := _tabs_y + g.disc + 16.0
+	var plank := Rect2(g.ix0 - 3.0, sheet_top + shrink, g.iw + 6.0, g.cream_bot - 4.0 - sheet_top - shrink)
 	var sheet := _plain({"dish": "BookDishSheet", "chef": "ChefPath", "secret": "BookSecretSheet"}[panel_kind], plank.position, plank.size)
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP  # o toque dentro da tábua nunca chega ao fundo escurecido
 	_content.add_child(sheet)
@@ -661,7 +677,7 @@ func _dish_sheet(sheet: Control, x0: float, x1: float, top: float, bottom: float
 	CookV2.txt(sheet, taste, Rect2(name_left, top + name_h + 1.0, name_w, 14.0 * taste_lines), 11, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, taste_lines, NO_TEXT, 0, "BookDishTaste")
 	var head_h := maxf(48.0, name_h + 2.0 + 14.0 * taste_lines)
 	# Botões fixos embaixo.
-	var button_y := bottom - CookV2.Geo.BTN_H
+	var button_y := bottom - geo.btn_h
 	var pair_ref: Array = []
 	var shake := func(index: int) -> void:
 		if pair_ref.size() > index:
@@ -684,7 +700,7 @@ func _dish_sheet(sheet: Control, x0: float, x1: float, top: float, bottom: float
 		right = {"name": "BookCookTogether", "text": "Cozinhar junto", "icon": "heart", "locked": true, "action": func() -> void:
 			Events.toast_requested.emit(missing_reason)
 			shake.call(1)}
-	var pair := CookV2.two_buttons(sheet, x0, x1, button_y, left, right)
+	var pair := CookV2.two_buttons(sheet, x0, x1, button_y, left, right, geo.btn_h)
 	pair_ref.assign(pair)
 	# Lista do meio (rola só se não couber): maestria, ganho do próximo nível e ingredientes.
 	var lane := _sheet_lane_in(sheet, x0, x1, top + head_h + 6.0, button_y - 6.0, 60.0)
