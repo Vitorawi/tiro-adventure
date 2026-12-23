@@ -136,8 +136,6 @@ func _pipoca_walk() -> void:
 
 ## 4. Bolinha a dois.
 func _duo() -> void:
-	var settings: Dictionary = db.get("friends").settings
-	check(settings.has("duo") and float(settings.duo.friend_catch) > 0.0, "friends.json tem settings.duo")
 	state.call("dev_content_day", 13)
 	_progress().claimed_quests["park_goal"] = true
 	state.get("dog").needs["happiness"] = 20.0
@@ -148,22 +146,9 @@ func _duo() -> void:
 	var round: Dictionary = state.call("start_duo", "pipoca")
 	check(not round.has("error") and round.get("duo") == "pipoca", "começa a Bolinha a dois: " + str(round.get("error", "")))
 	check(str(state.call("play_duo_error", "pipoca")) != "", "rodada aberta bloqueia outra")
-	# Cinco arremessos longos, amigo sempre pega (friend_catch = 1) e depois nunca (0).
-	settings.duo.friend_catch = 1.0
-	var friend_total := 0
-	var last := {}
-	for turn in 5:
-		var landing: Dictionary = state.call("yard_throw", int(round.id), Vector2(0.0, -0.32))
-		check(not landing.is_empty(), "arremesso %d" % turn)
-		check(bool(landing.get("friend", false)), "amigo pega o arremesso longo %d" % turn)
-		# a rodada mede o tempo de parede: pula direto para depois da janela do pulo
-		state.get("_yard_round").landing["since"] = float(state.call("_yard_seconds")) - 10.0
-		last = state.call("yard_finish_throw", int(round.id), false)
-		check(not last.is_empty(), "termina o arremesso %d" % turn)
-		friend_total += int(last.get("friend_points", 0))
+	var last: Dictionary = load("res://tests/helpers/yard_ball_bot.gd").play(state, int(round.id), "good")
 	check(bool(last.get("done", false)) and last.get("duo") == "pipoca", "fim da rodada marca duo")
-	check(int(last.score) == 0, "o Tiro não pontua quando o amigo pega")
-	check(friend_total == int(last.friend_score), "placar do amigo soma")
+	check(int(last.friend_score) > 0 and int(last.brought) > 0, "o Tiro e o amigo trazem bolinhas (%d x %d)" % [int(last.get("brought", 0)), int(last.get("friend_score", 0))])
 	check(_stat("play_duo") == 1 and _stat("play_duo:pipoca") == 1, "conta play_duo e play_duo:pipoca")
 	check(_stat("yard:ball") == 1, "usa o mesmo contador da Bolinha")
 	var next := str(state.call("play_duo_error", "pipoca"))
@@ -173,7 +158,6 @@ func _duo() -> void:
 	# Limite do período: o duo gasta o mesmo limite da Bolinha.
 	var used := int(state.get("week").play.used.values()[0].get("ball", 0))
 	check(used >= 1 and used <= int(db.get("growth").week_play.limit), "uso da Bolinha contado (%d)" % used)
-	settings.duo.friend_catch = 0.33
 
 
 ## 6. Amigo forçado pela história.
@@ -212,12 +196,7 @@ func _chapter() -> void:
 	# Bolinha a dois real.
 	var round: Dictionary = state.call("start_duo", "pipoca")
 	check(not round.has("error"), "duo começa: " + str(round.get("error", "")))
-	for turn in 5:
-		var landing: Dictionary = state.call("yard_throw", int(round.id), Vector2(0.0, -0.12))
-		if landing.is_empty():
-			continue
-		state.get("_yard_round").landing["since"] = float(state.call("_yard_seconds")) - 10.0
-		state.call("yard_finish_throw", int(round.id), false)
+	load("res://tests/helpers/yard_ball_bot.gd").play(state, int(round.id), "good")
 	check(_stat("play_duo:pipoca") == 1, "play_duo:pipoca = 1")
 	check(_progress().claimed_quests.has("park_duo"), "passo 2 entregue sozinho")
 	check(_progress().call("current_main_quest") == "park_treat", "passo 3: um petisco para a Pipoca")

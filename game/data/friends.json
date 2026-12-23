@@ -8,12 +8,7 @@
     ],
     "visit_hours": 8,
     "order": ["pipoca", "fred", "mel", "bolota", "pacoca", "nuvem"],
-    "visitors_per_window": 1,
-    "duo": {
-      "window_hours": 3,
-      "friend_catch": 0.33,
-      "far_ratio": 0.6
-    }
+    "visitors_per_window": 1
   },
   "friends": {
     "pipoca": {

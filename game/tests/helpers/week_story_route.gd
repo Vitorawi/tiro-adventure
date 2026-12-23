@@ -191,12 +191,9 @@ func ball() -> void:
 	action("quintal")
 	var round: Dictionary = state.start_yard_round("ball")
 	verify.call(round.has("id"), "Abrir Bolinha")
-	for i in int(state.yard_rules().throws):
-		action("quintal")
-		state.yard_throw(int(round.get("id", -1)), Vector2(8.0, -45.0))
-		state.advance_clock(1.6)
-		state.yard_finish_throw(int(round.get("id", -1)), false)
-
+	state.advance_clock(51.0)
+	action("quintal")
+	verify.call(load("res://tests/helpers/yard_ball_bot.gd").play(state, int(round.get("id", -1)), "medium").get("done", false), "Partida de Bolinha")
 
 ## Uma partida inteira da Chuva de petiscos ou da Corrida no quintal (o relógio injetado anda o tempo da partida).
 func arcade(kind: String) -> void:

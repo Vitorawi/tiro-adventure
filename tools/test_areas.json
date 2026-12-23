@@ -44,7 +44,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
-    "yard_unlock_test",
+    "yard_unlock_test", "yard_ball_test", "yard_ball_ui_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_physics_test",
@@ -487,7 +487,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
-        "yard_unlock_test"
+        "yard_unlock_test", "yard_ball_test", "yard_ball_ui_test"
       ]
     },
     "walks": {
@@ -625,7 +625,7 @@
         "farm_market_label_test",
         "farm_walk_test",
         "partial_collect_test",
-        "yard_unlock_test"
+        "yard_unlock_test", "yard_ball_test", "yard_ball_ui_test"
       ]
     },
     "park": {

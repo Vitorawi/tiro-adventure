@@ -48,6 +48,8 @@ var courage: Dictionary = {}
 var leash: Dictionary = {}
 ## Passeio de plataforma (data/leash_course.json): percursos, física e trechos (motor em `LeashCourse`).
 var leash_course: Dictionary = {}
+## Bolinha "Vai buscar!" (data/yard_ball.json): física, cenas, níveis (motor em `YardBall`, que lê o mesmo arquivo).
+var yard_ball: Dictionary = {}
 ## Obras comunitárias (data/projects.json): fases, taxa, prêmio. Vazio até as etapas 20–22.
 var projects: Dictionary = {}
 ## Aba Inventar do fogão (data/invent.json): tipos de espaço, ingredientes, tipos de prato e o prato inventado.
@@ -132,8 +134,8 @@ func album_problems() -> Array[String]:
 				problems.append(id + ": foto de comparação inexistente " + str(ref))
 		if str(entry.get("section", "")) in ["tricks", "sleep"] and str(entry.get("hint", "")) == "":
 			problems.append(id + ": dica ausente")
-	if album.get("photos", []).size() != 52:
-		problems.append("album: esperadas 52 fotos")
+	if album.get("photos", []).size() != 53:
+		problems.append("album: esperadas 53 fotos")
 	return problems
 
 
@@ -299,6 +301,58 @@ func leash_course_problems() -> Array[String]:
 
 ## Passear junto: caminhos com bloco `leash` citam sustos e achados que existem; eventos de história
 ## cujo passo ainda não está em quests.json são ignorados (a etapa 03 cria as missões), sem erro.
+func yard_ball_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(yard_ball.get("schema", 0)) != 1:
+		problems.append("yard_ball: schema inválido")
+		return problems
+	var targets: Dictionary = yard_ball.targets
+	var levels: Array = yard_ball.levels
+	if levels.size() != 10:
+		problems.append("yard_ball: precisa de 10 níveis")
+	for row: Dictionary in levels:
+		var text := str(row.get("text", ""))
+		if text == "" or text.length() > 28:
+			problems.append("yard_ball: texto do nível %d vazio ou longo" % int(row.level))
+		if float(row.tramp) <= 0.0 or (row.paws as Array).size() != 2 or float(row.paws[0]) >= float(row.paws[1]):
+			problems.append("yard_ball: nível %d sem trampolim ou patinhas em ordem" % int(row.level))
+	var ids := {}
+	var covered := 0
+	for band: Dictionary in yard_ball.bands:
+		covered += int(band.to) - int(band.from) + 1
+		if (band.scenes as Array).size() < 6:
+			problems.append("yard_ball: faixa %d com menos de 6 cenas" % int(band.from))
+		for scene: Dictionary in band.scenes:
+			if ids.has(scene.id):
+				problems.append("yard_ball: cena repetida " + str(scene.id))
+			ids[scene.id] = true
+			# Perto: no máximo um grupo, na beirada (ou a galinha). Meio: anda. Fundo: 3 coisas ou mais sempre.
+			var near := 0
+			var mid := 0
+			var far := 0
+			for item: Array in scene.items:
+				var kind := str(item[0])
+				var lane := int(item[1])
+				if not targets.has(kind) or lane < 1 or lane > 3:
+					problems.append("yard_ball: %s com item inválido %s" % [scene.id, kind])
+					continue
+				if lane == 1:
+					near += 1
+					if absf(float(item[2])) < 140.0 or kind not in ["blocks", "bear"]:
+						problems.append("yard_ball: %s com %s na frente do trampolim" % [scene.id, kind])
+				elif lane == 2 and kind in ["ducks", "train"]:
+					mid += 1
+				elif lane == 3 and kind != "star":
+					far += 1
+			if near > 1:
+				problems.append("yard_ball: %s com mais de um grupo perto" % scene.id)
+			if mid < 1 or far < 3 or far > 5:
+				problems.append("yard_ball: %s sem movimento no meio ou com o fundo vazio" % scene.id)
+	if covered != 10:
+		problems.append("yard_ball: faixas não cobrem os 10 níveis")
+	return problems
+
+
 func leash_problems() -> Array[String]:
 	var problems: Array[String] = []
 	if int(leash.get("schema", 0)) != 2:
@@ -514,6 +568,7 @@ func _init() -> void:
 	courage = _load("res://data/courage.json")
 	leash = _load("res://data/leash.json")
 	leash_course = _load("res://data/leash_course.json")
+	yard_ball = _load("res://data/yard_ball.json")
 	projects = _load("res://data/projects.json")
 	invent = _load("res://data/invent.json")
 	dishes = _load("res://data/dishes.json")

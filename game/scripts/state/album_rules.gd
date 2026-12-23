@@ -7,13 +7,13 @@ const EVENTS: Array[String] = [
 	"fed", "bathed", "petted", "played", "brushed", "slept", "woke", "walk_returned", "dug", "harvested", "watered",
 	"tapped_dog", "tapped_object", "equipped", "grew", "quest_claimed", "project_used", "project_gathered",
 	"friend_heart", "friend_visit", "trick_learned", "world_entered", "album_opened", "app_opened",
-	"intro_done", "chapter_done", "customer_delivery", "trick_show", "week_farewell", "week_line_done", "fished",
+	"intro_done", "chapter_done", "customer_delivery", "trick_show", "week_farewell", "week_line_done", "fished", "ball_level",
 ]
 const CONDITIONS: Array[String] = [
 	"phase_min", "phase_in", "hour", "months", "full_moon", "world", "world_in", "dog_in_world", "need_below", "need_min",
 	"sleeping", "sleep_spot", "equipped", "owned", "house_item", "stat_min", "friend_hearts", "within",
 	"item", "crop", "route", "count_in_window", "quests", "quest_is", "grew_to", "trick", "tricks_min", "growth_food",
-	"rare", "chapter_last", "object", "project_done", "start_days", "anniversary", "after_days", "chance",
+	"rare", "chapter_last", "object", "project_done", "start_days", "anniversary", "after_days", "chance", "ball_level",
 ]
 const SECTIONS: Array[String] = ["story", "firsts", "tricks", "sleep", "friends", "dates"]
 const SYNODIC := 29.530588853
@@ -41,6 +41,8 @@ static func events_of(entry: Dictionary) -> Array:
 static func holds(key: String, value: Variant, ctx: Dictionary, event: String, at: float) -> bool:
 	var growth: GrowthState = GameState.growth
 	match key:
+		"ball_level":
+			return int(ctx.get("ball_level", GameState.yard_ball_level())) >= int(value)
 		"phase_min":
 			return growth.phase_index() >= growth.phase_index(str(value))
 		"phase_in":

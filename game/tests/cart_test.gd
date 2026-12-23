@@ -135,7 +135,7 @@ func coins() -> int:
 func run_farm_intro() -> void:
 	day(1)
 	var cloth: Dictionary = state.call("start_yard_round", "ball")
-	check(not cloth.variant.fetch and not cloth.variant.squeak and not cloth.variant.lake, "dia 1: bolinha de pano no Quintal")
+	check(not cloth.variant.squeak and int(cloth.plan.balls) == 1, "dia 1: bolinha de pano no Quintal")
 	state.call("cancel_yard_round", int(cloth.id))
 	check(state.call("buy_shop_item", "week_plot") == "", "dia 1: canteiro pela banca da vovó")
 	day(2, 12)
@@ -203,7 +203,7 @@ func run_cart_rules() -> void:
 	var inventory: Variant = state.get("inventory")
 	inventory.add("puppy_mash", 1)
 	var round_before: Dictionary = state.call("start_yard_round", "ball")
-	check(round_before.variant.fetch and not round_before.variant.squeak, "sem empréstimo no dia 5")
+	check(not round_before.variant.squeak, "sem empréstimo no dia 5")
 	state.call("cancel_yard_round", int(round_before.id))
 	check(state.call("cart_order_offer", "cart_papinha").get("tip") == 5, "Senta habilita gorjeta depois da aula")
 
@@ -354,7 +354,7 @@ func _run() -> void:
 	check(state.call("buy_shop_item", "cart_ball") == "" and stock("squeaky_ball") == 1 and coins() == before - price - 80, "bolinha custa 35 e entra na Mochila")
 	check(state.call("buy_shop_item", "cart_ball") != "" and state.call("buy_shop_item", "cart_bow") != "", "acessórios só uma vez")
 	var variant: Dictionary = state.call("start_yard_round", "ball")
-	check(variant.variant.squeak and not variant.variant.lake, "Quintal usa a compra no dia 5")
+	check(variant.variant.squeak and int(variant.plan.balls) == 2, "a bolinha que apita dá a segunda bolinha")
 	state.call("cancel_yard_round", int(variant.id))
 	if not discounted:
 		check(state.call("buy_shop_item", "cart_offer") == "", "compra oferta distinta do xampu")
@@ -378,23 +378,12 @@ func _run() -> void:
 	before = coins()
 	check(state.call("cart_order_offer", "cart_fruit_snacks").is_empty(), "cliente não oferece gesto desconhecido")
 	check(state.call("fulfill_order", "cart_fruit_snacks") == "" and coins() == before + 55, "cliente recebe pedido mesmo sem aprender Dá a pata")
-	day(6)  # a lagoa do Quintal vem depois da bolinha que apita, no quintal (capítulo 10)
+	day(6)
 	var lake: Dictionary = state.call("start_yard_round", "ball")
-	check(lake.variant.lake and lake.variant.squeak, "lagoa abre no capítulo 6 e mantém a bolinha comprada")
+	check(lake.variant.squeak, "a bolinha comprada continua")
 	state.call("cancel_yard_round", int(lake.id))
-	await pause(0.6)
-	# A terceira encomenda da E11 abre Achado! antes de entrar no Quintal.
+	# A tela da Bolinha nova ainda não existe: a rodada é conferida pelo GameState (acima).
 	hide_modals()
-	load("res://scripts/ui/yard_play.gd").call("open")
-	await pause(0.45)
-	tap("YardBall")
-	await pause(0.4)
-	var yard := main.get_node_or_null("YardPlay")
-	check(yard != null and yard.get("round_data").variant.squeak and yard.get("round_data").variant.lake, "Quintal abre com a bolinha comprada e a lagoa")
-	if yard != null:
-		await shot("08_quintal")
-		tap("YardExit", yard)
-		await pause()
 	main.call("show_screen", &"pet")
 	await pause(0.8)
 	hide_modals()

@@ -756,11 +756,9 @@ func duo(friend: String) -> bool:
 	if plan.has("error"):
 		stuck_log.append("duo %s: %s" % [friend, str(plan.error)])
 		return false
-	for i in int(state.yard_rules().throws):
-		action("quintal")
-		state.yard_throw(int(plan.id), Vector2(8.0, -45.0))
-		state.advance_clock(1.6)
-		state.yard_finish_throw(int(plan.id), false)
+	action("quintal")
+	state.advance_clock(51.0)
+	load("res://tests/helpers/yard_ball_bot.gd").play(state, int(plan.id), "medium")
 	duo_done += 1
 	return true
 

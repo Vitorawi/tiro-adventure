@@ -1354,12 +1354,17 @@ func play_growth_info() -> Dictionary:
 	return _care_moment_info("smart", "Brincar", "happiness")
 
 
+var _dev_ball_open := false
+
+
 func yard_rules() -> Dictionary:
 	return Database.growth.week_play
 
 
 ## Brincadeiras ligadas a um objeto (`week_play.opens`): abrem por algo que o Tiro ganhou, não pelo capítulo.
 func yard_open(kind: String) -> bool:
+	if _dev_ball_open and kind == "ball":
+		return true
 	var opens: Dictionary = yard_rules().get("opens", {})
 	if opens.has(kind):
 		var rule: Dictionary = opens[kind]
@@ -1395,7 +1400,161 @@ func yard_rewards_left(kind: String) -> int:
 
 
 func yard_record(kind: String = "ball") -> int:
+	# A Bolinha nova tem outra escala de pontos: o recorde antigo não vale.
+	if kind == "ball" and int(week.play.get("ball_v", 0)) < 3:
+		return 0
 	return int(week.play.get("best" if kind == "ball" else "best_" + kind, 0))
+
+
+## Nível da Bolinha (1 a 10); 3 patinhas sobem, nunca desce.
+func yard_ball_level() -> int:
+	return clampi(int(week.play.get("ball_level", 1)), 1, (YardBall.data().levels as Array).size())
+
+
+func yard_ball_tutorial_seen() -> bool:
+	return bool(progress.seen.get("yard_ball_tutorial", false))
+
+
+func see_yard_ball_tutorial() -> void:
+	mark_seen(["yard_ball_tutorial"] as Array[String])
+
+
+# --- Bolinha: barra de nível, coleção de bolinhas e desafio do dia ---
+
+func _ball_xp() -> int:
+	return clampi(int(week.play.get("ball_xp", 0)), 0, 99)
+
+
+func _ball_seals() -> int:
+	return maxi(0, int(week.play.get("ball_seals", 0)))
+
+
+func _ball_master() -> bool:
+	return bool(week.play.get("ball_master", false))
+
+
+func _ball_master_score() -> int:
+	return int(YardBall.data().progress.master_score)
+
+
+## {level, xp (0 a 99), max, next_text, master, master_score}.
+func ball_progress() -> Dictionary:
+	var levels: Array = YardBall.data().levels
+	var level := yard_ball_level()
+	var top := level >= levels.size()
+	var next_text := ""
+	if not top:
+		next_text = str(levels[level].text)
+	elif _ball_master():
+		next_text = "Mestre das bolinhas!"
+	else:
+		next_text = "Mestre: %d pontos" % _ball_master_score()
+	return {"level": level, "xp": 0 if top else _ball_xp(), "max": top, "next_text": next_text,
+			"master": _ball_master(), "master_score": _ball_master_score()}
+
+
+## Desafio de hoje, sorteado uma vez por dia do Tiro (relógio atrasado não reabre).
+func _ball_challenge_entry() -> Dictionary:
+	var saved: Dictionary = week.play.get("ball_challenge", {})
+	var day := week_day_number()
+	if not saved.is_empty() and day <= int(saved.get("day", 0)) and not _ball_challenge_def(str(saved.get("kind", ""))).is_empty():
+		return saved
+	var pool: Array = []
+	for def: Dictionary in YardBall.data().challenge.list:
+		if yard_ball_level() >= int(def.min_level):
+			pool.append(str(def.kind))
+	var salt := int(week.play.get("ball_salt", 0))
+	saved = {"day": day, "kind": pool[absi(hash("ball:%d:%d:%d" % [growth.taste_seed, day, salt])) % pool.size()], "have": 0, "done": false}
+	week.play["ball_challenge"] = saved
+	return saved
+
+
+func _ball_challenge_def(kind: String) -> Dictionary:
+	for def: Dictionary in YardBall.data().challenge.list:
+		if str(def.kind) == kind:
+			return def
+	return {}
+
+
+## {kind, text, icon (imagem de yard_ball_art.json), have, need, done, seals}.
+func ball_challenge() -> Dictionary:
+	var saved := _ball_challenge_entry()
+	var def := _ball_challenge_def(str(saved.kind))
+	return {"kind": str(def.kind), "text": "%d %s" % [int(def.need), str(def.text)], "icon": str(def.icon),
+			"have": int(saved.have), "need": int(def.need), "done": bool(saved.done), "seals": _ball_seals()}
+
+
+func _ball_skin_def(id: String) -> Dictionary:
+	for skin: Dictionary in YardBall.data().skins:
+		if str(skin.id) == id:
+			return skin
+	return {}
+
+
+## [have, need] de uma bolinha; é dela quando have >= need.
+func _ball_skin_goal(skin: Dictionary) -> Array[int]:
+	var unlock: Dictionary = skin.get("unlock", {})
+	if unlock.has("level"):
+		return [mini(yard_ball_level(), int(unlock.level)), int(unlock.level)]
+	if unlock.has("seals"):
+		return [mini(_ball_seals(), int(unlock.seals)), int(unlock.seals)]
+	if unlock.has("master"):
+		return [1 if _ball_master() else 0, 1]
+	return [1, 1]
+
+
+func _ball_skin_owned(id: String) -> bool:
+	var skin := _ball_skin_def(id)
+	if skin.is_empty():
+		return false
+	var goal := _ball_skin_goal(skin)
+	return goal[0] >= goal[1]
+
+
+func _ball_owned_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for skin: Dictionary in YardBall.data().skins:
+		if _ball_skin_owned(str(skin.id)):
+			ids.append(str(skin.id))
+	return ids
+
+
+## [{id, name, owned, how_text, have, need, new}] na ordem da grade.
+func ball_skins() -> Array:
+	var list := []
+	var seen: Array = week.play.get("ball_seen", [])
+	for skin: Dictionary in YardBall.data().skins:
+		var id := str(skin.id)
+		var goal := _ball_skin_goal(skin)
+		var owned := goal[0] >= goal[1]
+		var how := str(skin.how)
+		if not owned and (skin.unlock as Dictionary).has("seals"):
+			how = "Desafios do dia: %d/%d" % [goal[0], goal[1]]
+		list.append({"id": id, "name": str(skin.name), "owned": owned, "how_text": how, "have": goal[0], "need": goal[1],
+				"new": owned and id != "red" and id not in seen})
+	return list
+
+
+## Bolinha em uso (escolha inválida ou perdida = a vermelhinha).
+func ball_skin() -> String:
+	var id := str(week.play.get("ball_skin", "red"))
+	return id if _ball_skin_owned(id) else "red"
+
+
+func use_ball_skin(id: String) -> String:
+	if _ball_skin_def(id).is_empty():
+		return "Essa bolinha não existe."
+	for skin: Dictionary in ball_skins():
+		if skin.id == id and not bool(skin.owned):
+			return str(skin.how_text)
+	week.play["ball_skin"] = id
+	_changed()
+	return ""
+
+
+func see_ball_skins() -> void:
+	week.play["ball_seen"] = _ball_owned_ids()
+	_changed()
 
 
 func start_yard_round(kind: String) -> Dictionary:
@@ -1403,13 +1562,115 @@ func start_yard_round(kind: String) -> Dictionary:
 	if error != "": return {"error": error}
 	if not _yard_round.is_empty(): return {"error": "Termine a brincadeira aberta."}
 	_yard_serial += 1
-	var variant_day := {"fetch": yard_open("fetch"), "squeak": yard_open("squeak") and inventory.count("squeaky_ball") > 0, "lake": yard_open("lake")}
+	var variant_day := {"squeak": yard_open("squeak") and inventory.count("squeaky_ball") > 0}
 	_yard_round = {
 		"id": _yard_serial, "kind": kind, "variant": variant_day, "turn": 0, "score": 0,
-		"landing": {}, "hold_at": -1.0, "hideout": randi_range(0, yard_rules().hideouts.size() - 1),
+		"hideout": randi_range(0, yard_rules().hideouts.size() - 1),
 		"since": _yard_seconds(),
 	}
+	if kind == "ball":
+		_plan_yard_ball("")
 	return _yard_round.duplicate(true)
+
+
+## Sorteia a partida da Bolinha (nível atual, semente nova) e guarda na rodada: `level`, `seed`, `plan` e `tutorial`.
+func _plan_yard_ball(friend: String) -> void:
+	var balls: Dictionary = YardBall.data().balls
+	var opts := {"balls": int(balls.squeak if _yard_round.variant.squeak else balls.normal), "duo": friend,
+			"avoid": str(week.play.get("ball_scene", ""))}
+	_yard_round["level"] = yard_ball_level()
+	_yard_round["seed"] = randi() % 1000000000
+	_yard_round["plan"] = YardBall.plan(int(_yard_round.level), int(_yard_round.seed), opts)
+	_yard_round["tutorial"] = not yard_ball_tutorial_seen()
+
+
+## Plano da rodada aberta ({} se o id não é a Bolinha aberta).
+func yard_ball_plan(id: int) -> Dictionary:
+	if _yard_round.get("id") != id or _yard_round.get("kind") != "ball":
+		return {}
+	return (_yard_round.plan as Dictionary).duplicate(true)
+
+
+## Fecha a Bolinha: refaz a partida pelo relatório (`YardBall.Run.report()`) sobre o plano da rodada. Relatório vazio =
+## 0 ponto; de outra semente ou nível é recusado ({}). Devolve {done, score, record, new_record, paws, level, level_up,
+## coins (todas as ganhas), level_coins, happiness, smart, rewarded, brought, friend_brought, xp_before, xp_after,
+## xp_gain, missing (pontos para a próxima patinha; 0 com 3), challenge {before, after, need, done_now},
+## challenge_coins, new_skins, master_now}.
+func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) -> Dictionary:
+	if _yard_round.get("id") != id or not _yard_valid(id, "ball"):
+		return {}
+	if not report.is_empty() and (int(report.get("seed", -1)) != int(_yard_round.seed) or int(report.get("level", -1)) != int(_yard_round.level)):
+		return {}
+	var plan: Dictionary = _yard_round.plan
+	# A tela entrega a partida que acabou de rodar (`live`, mesmo motor): refazer tudo aqui congelaria um celular fraco
+	# por mais de um segundo. Sem ela (robô, testes), a partida é refeita pelos toques.
+	var run := live
+	if run == null or not run.done or int(run.plan.get("seed", -1)) != int(_yard_round.seed) or run.level != int(_yard_round.level):
+		run = YardBall.replay(plan, report)
+	var level := int(_yard_round.level)
+	_yard_round.score = run.score
+	_yard_round.turn = run.throws
+	if _yard_round.has("duo"):
+		_yard_round["friend_score"] = run.friend_brought
+	# A primeira partida nova zera o recorde antigo.
+	if int(week.play.get("ball_v", 0)) < 3:
+		week.play.erase("best")
+		week.play.erase("daily")
+		week.play["ball_v"] = 3
+	var previous := yard_record()
+	var owned_before := _ball_owned_ids()
+	var paws := YardBall.paws_for(level, run.score)
+	var top := (YardBall.data().levels as Array).size()
+	var progression: Dictionary = YardBall.data().progress
+	# Desafio antes de subir de nível (é o que valia na partida).
+	var challenge := _ball_challenge_entry()
+	var goal := _ball_challenge_def(str(challenge.kind))
+	var challenge_result := {"before": int(challenge.have), "after": int(challenge.have), "need": int(goal.need), "done_now": false}
+	var challenge_coins := 0
+	if not bool(challenge.done):
+		challenge["have"] = mini(int(goal.need), int(challenge.have) + int(run.tally().get(str(challenge.kind), 0)))
+		challenge_result.after = int(challenge.have)
+		if int(challenge.have) >= int(goal.need):
+			challenge["done"] = true
+			challenge_result.done_now = true
+			challenge_coins = int(YardBall.data().challenge.coins)
+			week.play["ball_seals"] = _ball_seals() + 1
+			coins += challenge_coins
+	# Barra do nível: 3 patinhas sobem na hora; 2 e 1 enchem a barra (partida completa).
+	var xp_before := 0 if yard_ball_level() >= top else _ball_xp()
+	var xp_gain := 0
+	if level < top and level >= yard_ball_level():
+		if paws >= 3:
+			xp_gain = 100 - xp_before
+		elif run.done and (paws == 2 or run.hits >= int(progression.min_hits)):
+			xp_gain = int(progression.paws_xp[paws - 1])
+	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
+	var level_coins := 0
+	if level_up:
+		week.play["ball_level"] = level + 1
+		week.play["ball_xp"] = 0
+		level_coins = (level + 1) * int(YardBall.data().rewards.level_coins)
+		coins += level_coins
+	elif xp_gain > 0:
+		week.play["ball_xp"] = xp_before + xp_gain
+	var master_now := level >= top and run.done and run.score >= _ball_master_score() and not _ball_master()
+	if master_now:
+		week.play["ball_master"] = true
+	if yard_ball_level() >= top:
+		_album_event("ball_level", {"ball_level": yard_ball_level()})
+	var new_skins: Array[String] = []
+	for owned_id: String in _ball_owned_ids():
+		if owned_id not in owned_before:
+			new_skins.append(owned_id)
+	week.play["ball_scene"] = str(plan.waves[0].scene)
+	var result := _finish_yard_round()
+	result.coins = int(result.coins) + level_coins + challenge_coins
+	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_ball_level() >= top else _ball_xp(), "xp_gain": xp_gain,
+			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.level_cfg(level).paws[paws - 1]) - run.score),
+			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
+			"paws": paws, "level": yard_ball_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
+			"new_record": run.score > previous, "brought": run.tiro_brought, "friend_brought": run.friend_brought, "throws": run.throws}, true)
+	return result
 
 
 func cancel_yard_round(id: int) -> void:
@@ -1423,90 +1684,6 @@ func _yard_valid(id: int, kind: String) -> bool:
 
 func _yard_seconds() -> float:
 	return Time.get_ticks_msec() / 1000.0
-
-
-func yard_flight(id: int, drag: Vector2) -> Dictionary:
-	if _yard_round.get("id") != id or not drag.is_finite(): return {}
-	var launch: Dictionary = yard_rules().launch
-	var origin := Vector2(float(launch.origin[0]), float(launch.origin[1]))
-	var variant_day: Dictionary = _yard_round.variant
-	if drag.length() < 0.025:
-		if variant_day.fetch: return {}
-		drag = Vector2(float(launch.tap[0]), float(launch.tap[1]))
-	if drag.y > -0.02: return {}
-	var reach := float(launch.squeak_range if variant_day.squeak else launch.range)
-	var end := (origin + drag.limit_length(float(launch.drag)) * reach / float(launch.drag)).clamp(Vector2(0.06, 0.09), Vector2(0.94, 0.79))
-	var bridge: Array = yard_rules().bridge
-	var bridge_rect := Rect2(bridge[0], bridge[1], bridge[2], bridge[3])
-	var bounce := bool(variant_day.lake) and bridge_rect.has_point(end)
-	var point := end + Vector2(0, -0.15) if bounce else end
-	return {"end": point, "bounce": bounce, "bridge": end}
-
-
-func yard_throw(id: int, drag: Vector2) -> Dictionary:
-	if not _yard_valid(id, "ball") or not _yard_round.landing.is_empty(): return {}
-	var flight := yard_flight(id, drag)
-	if flight.is_empty(): return {}
-	# A mira mostra só o começo do voo; a bolinha ainda desvia um pouquinho (vento, quique), então o pouso não é exato.
-	var scatter := float(yard_rules().launch.get("scatter", 0.0))
-	if scatter > 0.0 and not flight.bounce:
-		flight.end = (flight.end as Vector2) + Vector2(randf_range(-scatter, scatter), randf_range(-scatter, scatter) * 0.6)
-	var base := 0
-	var hit := ""
-	var label := "Tiro foi atrás da bolinha!"
-	if _yard_round.variant.fetch:
-		for band: float in yard_rules().bands:
-			if flight.end.y <= band: base += 1
-		for target: Dictionary in yard_rules().targets:
-			var at := Vector2(float(target.at[0]), float(target.at[1]))
-			if at.distance_to(flight.end) > float(target.radius): continue
-			hit = str(target.id)
-			label = str(target.label)
-			base = int(target.get("points", base))
-			break
-		if flight.bounce: label = "A bolinha quicou na ponte!"
-	var landing := flight.merged({"base": base, "hit": hit, "label": label, "since": _yard_seconds(), "friend": false})
-	if _yard_round.has("duo"):
-		# Bolinha a dois: nos pousos longos o amigo pode chegar antes do Tiro (sorteio pela rodada e o arremesso).
-		var duo := duo_settings()
-		var origin_y := float(yard_rules().launch.origin[1])
-		var reach := (origin_y - float(flight.end.y)) / maxf(origin_y - 0.09, 0.01)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash("%d:%d" % [int(_yard_round.id), int(_yard_round.turn)])
-		if reach >= float(duo.get("far_ratio", 0.6)) and rng.randf() < float(duo.get("friend_catch", 0.0)):
-			landing["friend"] = true
-			landing["label"] = "%s pegou primeiro!" % friend_def(str(_yard_round.duo)).name
-	_yard_round.landing = landing
-	return landing.duplicate()
-
-
-func yard_jump_elapsed(id: int) -> float:
-	if _yard_round.get("id") != id or _yard_round.landing.is_empty(): return -1.0
-	return _yard_seconds() - float(_yard_round.landing.since)
-
-
-func yard_finish_throw(id: int, jump: bool) -> Dictionary:
-	if not _yard_valid(id, "ball") or _yard_round.landing.is_empty(): return {}
-	var elapsed := yard_jump_elapsed(id)
-	var timing: Dictionary = yard_rules().jump
-	var fetching := bool(_yard_round.variant.fetch)
-	if jump and (not fetching or elapsed < float(timing.opens) or elapsed > float(timing.closes) or bool(_yard_round.landing.get("friend", false))):
-		return {}
-	if not jump and elapsed < (float(timing.closes) if fetching else float(timing.opens)):
-		return {}
-	var landed: Dictionary = _yard_round.landing
-	var friend_caught := bool(landed.get("friend", false))
-	var points := 0 if friend_caught else int(landed.base) * (int(timing.multiplier) if jump else 1)
-	var friend_points := int(landed.base) if friend_caught else 0
-	_yard_round.score += points
-	_yard_round.friend_score = int(_yard_round.get("friend_score", 0)) + friend_points
-	_yard_round.turn += 1
-	_yard_round.landing = {}
-	var result := {"score": _yard_round.score, "turn": _yard_round.turn, "points": points, "jump": jump, "hit": landed.hit, "label": landed.label,
-			"friend": friend_caught, "friend_points": friend_points, "friend_score": _yard_round.friend_score}
-	if int(_yard_round.turn) == int(yard_rules().throws):
-		result.merge(_finish_yard_round())
-	return result
 
 
 ## Chuva de petiscos, Corrida no quintal e Pega no ar!: a partida roda na tela (sorteio pela semente da rodada) e termina aqui. O placar
@@ -8154,6 +8331,38 @@ func dev_leash_ready(route: String) -> void:
 	_changed()
 
 
+## DEV: deixa a Bolinha pronta no nível pedido, sem mexer na história (a abertura vale até fechar o jogo).
+func dev_ball_ready(level: int) -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_ball_open = true
+	week.play["ball_level"] = clampi(level, 1, (YardBall.data().levels as Array).size())
+	dog.sleeping = false
+	_changed()
+
+
+## DEV: nível 10, 8 selos e mestre = todas as bolinhas (voltam a contar como novas).
+func dev_ball_all_skins() -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_ball_open = true
+	week.play["ball_level"] = (YardBall.data().levels as Array).size()
+	week.play["ball_seals"] = maxi(_ball_seals(), 8)
+	week.play["ball_master"] = true
+	week.play.erase("ball_seen")
+	_changed()
+
+
+## DEV: sorteia outro desafio do dia.
+func dev_ball_new_challenge() -> void:
+	if not BuildInfo.is_dev():
+		return
+	week.play["ball_salt"] = int(week.play.get("ball_salt", 0)) + 1
+	week.play.erase("ball_challenge")
+	ball_challenge()
+	_changed()
+
+
 func dev_add_courage(amount: int) -> void:
 	if not BuildInfo.is_dev():
 		return
@@ -10275,10 +10484,6 @@ func greet_friend(id: String) -> String:
 
 # --- Bolinha a dois (Praça e mata, etapa 04) ---
 
-func duo_settings() -> Dictionary:
-	return Database.friends.settings.get("duo", {})
-
-
 ## Quanto falta para a próxima janela de 3 h, em segundos.
 func _duo_wait_seconds() -> int:
 	var hours := int(Database.friends.settings.window_hours)
@@ -10314,6 +10519,8 @@ func start_duo(id: String) -> Dictionary:
 		return round
 	_yard_round["duo"] = id
 	_yard_round["friend_score"] = 0
+	_plan_yard_ball(id)
+	_yard_round.tutorial = false
 	return _yard_round.duplicate(true)
 
 

@@ -84,7 +84,9 @@ static func _yard_card(mode: Array) -> Control:
 	var inside := UiKit.vbox(2)
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(inside)
-	var icon := _icon(YARD_DIR + "menu_%s.png" % id, 82.0)
+	var fetch := id == "ball" and not locked
+	# A Bolinha mostra a escolhida na coleção.
+	var icon := _icon(YardBallUi.DIR + "ball_%s.png" % GameState.ball_skin(), 70.0) if fetch else _icon(YARD_DIR + "menu_%s.png" % id, 82.0)
 	icon.name = "MenuIcon"
 	inside.add_child(icon)
 	inside.add_child(_label(str(mode[1]), 17))
@@ -92,6 +94,9 @@ static func _yard_card(mode: Array) -> Control:
 	var hint := _label(reason if locked else str(mode[3]), 13, Palette.WOOD_INK.lerp(Color.WHITE, 0.3))
 	hint.name = "Hint"
 	inside.add_child(hint)
+	if fetch:
+		hint.hide()   # o nível e o desafio dizem mais que a dica
+		YardBallUi.menu_lines(inside)
 	var line := UiKit.hbox(4)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,7 +116,19 @@ static func _yard_card(mode: Array) -> Control:
 			var prize := StepCardUi.wood("×%d" % left, 14, Palette.GO_INK)
 			prize.name = "Prize_" + id
 			line.add_child(prize)
-	return _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked, reason)
+	var tap := _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked, reason)
+	if fetch:
+		var skins := YardBallUi.skins_button(open_ball_collection)
+		tap.add_child(skins)
+		skins.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+		skins.position = Vector2(-4, -4)
+		tap.resized.connect(func() -> void: skins.position = Vector2(tap.size.x - 46.0, -4.0))
+	return tap
+
+
+static func open_ball_collection() -> void:
+	Events.sheet_requested.emit("Bolinhas", YardBallUi.collection(func() -> void:
+		Events.sheet_requested.emit("Quintal", yard_menu())))
 
 
 # --- Caderno de truques ---------------------------------------------------------------------------------------------

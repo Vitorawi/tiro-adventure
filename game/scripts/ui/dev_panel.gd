@@ -160,6 +160,21 @@ static func _park(box: VBoxContainer) -> void:
 		_teething_armed_until = Time.get_ticks_msec() / 1000.0 + 4.0
 		(box as SheetBuilder.LiveBox).refresh()
 		return "Toque de novo em 4 s para confirmar")
+	_section(box, "Bolinha do quintal", "Abre a partida no nível escolhido")
+	var ball := _grid(box, 5)
+	for level in range(1, 11):
+		_tool(ball, str(level), func() -> String:
+			GameState.dev_ball_ready(level)
+			Events.sheet_close_requested.emit()
+			YardPlay.start("ball")
+			return "Aberto")
+	var balls := _grid(box)
+	_tool(balls, "Ganhar todas as bolinhas", func() -> String:
+		GameState.dev_ball_all_skins()
+		return "Coleção completa")
+	_tool(balls, "Novo desafio do dia", func() -> String:
+		GameState.dev_ball_new_challenge()
+		return str(GameState.ball_challenge().text))
 	_section(box, "Passear junto", "Roda a rodada inteira com um relatório montado do plano")
 	var leash := _grid(box)
 	_tool(leash, "Passeio junto perfeito (Volta na praça)", func() -> String: return str(GameState.dev_leash_walk("park_loop", true).get("error", "")))

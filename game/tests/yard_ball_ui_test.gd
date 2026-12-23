@@ -1,0 +1,387 @@
+extends SceneTree
+## Tela da Bolinha "Vai buscar!" (`YardBallGame`) com toques de verdade: menu do quintal, aula inteira, partida, mira
+## sem a bolinha, fim e "Jogar de novo", X com confirmação, todas as saídas devolvendo abas e HUD e a Bolinha a dois.
+
+const T0 := 1791936000.0
+const STEP := 1.0 / 60.0
+
+var state: Node
+var main: Node
+var yard: GDScript
+var bot: GDScript
+var failures := 0
+var rng := RandomNumberGenerator.new()
+
+
+func _initialize() -> void:
+	create_timer(240).timeout.connect(func() -> void:
+		push_error("YARD BALL UI: tempo excedido")
+		quit(1))
+	_run.call_deferred()
+
+
+func check(value: bool, label: String) -> void:
+	if not value:
+		failures += 1
+		push_error("FALHOU: " + label)
+
+
+func frames(count: int = 2) -> void:
+	for i in count:
+		await process_frame
+
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	root.size = Vector2i(360, 780)
+	state = root.get_node("GameState")
+	state.set_script(load("res://tests/friend_clock.gd"))
+	yard = load("res://scripts/ui/yard_play.gd")
+	bot = load("res://tests/helpers/yard_ball_bot.gd")
+	rng.seed = 5
+	_fresh()
+	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await frames(8)
+	_clear_modals()
+
+	_wish_icons()
+	for skin: Dictionary in (load("res://scripts/state/yard_ball.gd") as GDScript).call("data").skins:
+		check(ResourceLoader.exists("res://assets/sprites/ui/yard/ball/ball_%s.png" % str(skin.id)), "bolinha sem arte: " + str(skin.id))
+	await _menu_and_tutorial()
+	await _match_and_again()
+	await _exits()
+	await _duo()
+
+	print("YARD BALL UI: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+## Todo tipo de pedido do motor tem um desenho que existe (senão a plaquinha fica só com o número).
+func _wish_icons() -> void:
+	var motor: GDScript = load("res://scripts/state/yard_ball.gd")
+	var icons: Dictionary = load("res://scripts/ui/yard_ball_game.gd").get("WISH_ICON")
+	var art: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/yard_ball_art.json")) as Dictionary).images
+	for kind: String in ((motor.call("data") as Dictionary).wish.need as Dictionary):
+		var name := str(icons.get(kind, ""))
+		check(art.has(name) and ResourceLoader.exists("res://assets/sprites/ui/yard/ball/%s.png" % name), "pedido sem ícone: " + kind)
+
+
+func _fresh() -> void:
+	state.set("test_time", T0)
+	state.call("reset")
+	state.set("test_time", T0)
+	state.get("progress").seen["intro"] = true
+	state.call("finish_fishing_tutorial")
+	state.get("growth").phase = "puppy"
+	state.call("dev_content_day", 15)
+
+
+func _clear_modals() -> void:
+	for member: String in ["_celebration", "_welcome", "_walk_result"]:
+		(main.get(member) as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+
+
+func _game() -> Control:
+	var current: Variant = yard.get("current")
+	return current as Control if is_instance_valid(current) else null
+
+
+func _mouse(point: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = point
+	event.global_position = point
+	root.push_input(event, true)
+
+
+func _motion(point: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.position = point
+	event.global_position = point
+	root.push_input(event, true)
+
+
+func _click(control: Control) -> void:
+	if control == null:
+		check(false, "botão ausente para clicar")
+		return
+	var point := control.get_global_rect().get_center()
+	_mouse(point, true)
+	await frames(1)
+	_mouse(point, false)
+	await frames(2)
+
+
+## Puxão de verdade: aperta embaixo, arrasta `drag` (u do motor = px numa tela de 360) e solta.
+func _drag(drag: Vector2, release: bool = true) -> void:
+	var start := Vector2(180, 640)
+	_mouse(start, true)
+	await frames(1)
+	_motion(start + drag * 0.5)
+	_motion(start + drag)
+	await frames(1)
+	if release:
+		_mouse(start + drag, false)
+		await frames(1)
+
+
+func _advance(game: Control, seconds: float) -> void:
+	game.call("advance", seconds)
+
+
+## Avança até a bolinha estar na almofada de novo (ou acabar o tempo dado).
+func _until_ready(game: Control, limit: float = 8.0) -> void:
+	var left := limit
+	while left > 0.0:
+		var run: RefCounted = game.get("run")
+		if run.call("can_throw") and str(game.get("state")) in ["play", "tutorial"]:
+			return
+		game.call("advance", 0.1)
+		left -= 0.1
+
+
+func _manual(game: Control) -> void:
+	game.set("manual", true)
+	game.set_process(false)
+
+
+func _hidden() -> bool:
+	return bool(main.call("tabs_hidden")) and bool(main.call("hud_hidden"))
+
+
+func _restored() -> bool:
+	return not bool(main.call("tabs_hidden")) and not bool(main.call("hud_hidden"))
+
+
+func _menu_and_tutorial() -> void:
+	var places: GDScript = load("res://scripts/ui/places.gd")
+	places.call("open", "farm", "week_yard")
+	await frames(10)
+	await create_timer(0.6).timeout
+	var card := main.find_child("YardBall", true, false) as Button
+	check(card != null, "cartão da Bolinha no menu do quintal")
+	await _collection_from_menu()
+	card = main.find_child("YardBall", true, false) as Button
+	await _click(card)
+	await frames(6)
+	var game := _game()
+	check(game != null and game.find_child("BallStage", true, false) != null, "o cartão abre a tela nova")
+	if game == null:
+		return
+	_manual(game)
+	check(_hidden(), "sem abas e sem HUD durante a brincadeira")
+	check(str(game.get("state")) == "tutorial", "primeira vez começa pela aula")
+	check(bool(game.find_child("BallTutorial", true, false).visible), "balão da aula")
+	_advance(game, 1.0)
+	var run: RefCounted = game.get("run")
+	for step: int in [0, 2]:
+		_until_ready(game, 12.0)
+		run = game.get("run")
+		var tries := 0
+		while int(run.tutorial_step) == step and tries < 5:
+			tries += 1
+			await _drag(game.call("_demo_drag", step == 2))
+			_advance(game, 1.0)
+			_until_ready(game, 8.0)
+		check(int(run.tutorial_step) > step, "aula: passo %d cumprido com um puxão" % step)
+	var guard := 0
+	while str(game.get("state")) == "tutorial" and guard < 200:
+		guard += 1
+		_advance(game, 0.1)
+	check(bool(state.call("yard_ball_tutorial_seen")), "a aula fica vista")
+	check(str(game.get("state")) in ["banner", "play"], "depois da aula vem a partida: " + str(game.get("state")))
+	check((game.find_child("BallScore", true, false) as Control).visible, "placar da partida")
+
+
+## Cartão do quintal (nível, desafio, botão) e a janela da coleção.
+func _collection_from_menu() -> void:
+	check(main.find_child("BallLevel", true, false) != null and main.find_child("ChallengeCount", true, false) != null,
+			"o cartão mostra nível e desafio de hoje")
+	var skins := main.find_child("BallSkins", true, false) as Button
+	check(skins != null and skins.size.x >= 44.0 and skins.size.y >= 44.0, "botão Bolinhas com alvo de 44")
+	await _click(skins)
+	await create_timer(0.5).timeout
+	var grid := main.find_child("BallGrid", true, false) as GridContainer
+	check(grid != null and grid.get_child_count() == 8, "coleção com as 8 bolinhas")
+	if grid == null:
+		return
+	check(bool(grid.get_child(0).get_meta("selected")), "a vermelhinha começa escolhida")
+	for tile: Control in grid.get_children():
+		check(tile.size.x >= 44.0 and tile.size.y >= 44.0, "quadrado tocável: " + tile.name)
+	await _click(main.find_child("Skin_galaxy", true, false) as Control)
+	check(str(state.call("ball_skin")) == "red", "bolinha que falta não é usada")
+	await _click(main.find_child("BallSkinsBack", true, false) as Control)
+	await create_timer(0.5).timeout
+	check(main.find_child("YardBall", true, false) != null, "Voltar leva ao quintal")
+
+
+## Fecha os cartões "Bolinha nova!" que estejam na frente do fim da partida.
+func _dismiss_new_balls(game: Control) -> void:
+	var guard := 0
+	while game.find_child("NewBallFrame", true, false) != null and guard < 10:
+		guard += 1
+		var frame := game.find_child("BallResultFrame", true, false) as Control
+		check(not frame.visible, "a bolinha nova aparece sozinha")
+		await _click(game.find_child("NewBallLater", true, false) as Control)
+		await frames(6)
+
+
+func _match_and_again() -> void:
+	var game := _game()
+	if game == null:
+		return
+	_advance(game, 2.0)
+	var run: RefCounted = game.get("run")
+	check(str(game.get("state")) == "play", "a faixa do nível some e o jogo anda")
+	# Puxar para cima cancela sem gastar.
+	await _drag(Vector2(0, -90))
+	check(int(run.throws) == 0 and run.call("can_throw"), "puxar para cima cancela")
+	await _drag(Vector2(10, 60))
+	check(int(run.throws) == 1, "o soltar joga no mesmo quadro")
+	_advance(game, 0.4)
+	check(not run.call("can_throw"), "almofada vazia enquanto o Tiro busca")
+	await _drag(Vector2(0, 60), false)
+	_advance(game, STEP)
+	var aim_layer: Node2D = game.find_child("BallStage", true, false).get("_aim_layer")
+	check(aim_layer.modulate.a < 0.6, "mira a 45% sem a bolinha")
+	_mouse(Vector2(180, 700), false)
+	await frames(1)
+	check(int(run.throws) == 1, "soltar sem bolinha não joga")
+	var wait := 0.5
+	guard_loop(game, run, wait)
+	check(run.done, "a partida chega ao fim")
+	var left := 4.0
+	while str(game.get("state")) != "done" and left > 0.0:
+		_advance(game, 0.1)
+		left -= 0.1
+	check(str(game.get("state")) == "done" and game.find_child("BallResultFrame", true, false) != null, "cartão do fim")
+	check(int(state.call("yard_record", "ball")) > 0, "recorde salvo")
+	check(_hidden(), "o cartão do fim continua em tela cheia")
+	check(game.find_child("ResultLevelBar", true, false) != null, "barra de nível no fim")
+	await frames(6)
+	await _dismiss_new_balls(game)
+	var again := game.find_child("BallAgain", true, false) as Button
+	check(again != null, "Jogar de novo")
+	await _click(again)
+	await frames(3)
+	check(_game() == game and str(game.get("state")) == "banner", "Jogar de novo abre outra partida")
+	check(int((game.get("run") as RefCounted).score) == 0 and game.find_child("BallResult", true, false) == null, "placar zerado")
+
+
+## O resto da partida pelo robô (direto no motor, a tela só avança).
+func guard_loop(game: Control, run: RefCounted, wait: float) -> void:
+	var guard := 0
+	while not run.done and guard < 4000:
+		guard += 1
+		wait -= STEP * 2.0
+		if wait <= 0.0 and run.call("can_throw"):
+			var choice: Dictionary = bot.call("choose", run, bot.get("PROFILES").good, rng)
+			if not choice.is_empty():
+				run.call("throw", choice.drag)
+			wait = 0.4
+		_advance(game, STEP * 2.0)
+
+
+func _open_ball(friend: String = "") -> Control:
+	yard.call("start", "ball", friend)
+	await frames(3)
+	var game := _game()
+	check(game != null, "abre a Bolinha " + friend)
+	if game != null:
+		_manual(game)
+	return game
+
+
+func _exits() -> void:
+	var game := _game()
+	if game == null:
+		return
+	_advance(game, 2.0)
+	var time := float(game.get("run").time)
+	await _click(game.find_child("YardExit", true, false) as Control)
+	check(game.find_child("BallConfirm", true, false) != null, "o X pergunta antes")
+	_advance(game, 1.0)
+	check(is_equal_approx(float(game.get("run").time), time), "parado enquanto pergunta")
+	await frames(4)
+	await _click(game.find_child("ConfirmKeep", true, false) as Control)
+	_advance(game, 0.5)
+	check(_game() == game and float(game.get("run").time) > time, "Continuar volta a andar")
+	await _click(game.find_child("YardExit", true, false) as Control)
+	await frames(4)
+	await _click(game.find_child("ConfirmEnd", true, false) as Control)
+	await frames(3)
+	check(_game() == null and _restored(), "Parar fecha e devolve abas e HUD")
+	check((state.get("_yard_round") as Dictionary).is_empty(), "rodada cancelada")
+
+	game = await _open_ball()
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	root.push_input(key, true)
+	await frames(3)
+	check(_game() == null and _restored(), "Esc fecha e devolve")
+
+	game = await _open_ball()
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(3)
+	check(_game() == null and _restored(), "voltar do celular fecha e devolve")
+
+	game = await _open_ball()
+	main.call("show_screen", "pet")
+	await frames(3)
+	check(_game() == null and _restored(), "trocar de tela fecha e devolve")
+
+	# Fim de partida -> Fechar.
+	game = await _open_ball()
+	if game == null:
+		return
+	_advance(game, 2.0)
+	guard_loop(game, game.get("run"), 0.3)
+	_advance(game, 3.0)
+	await frames(6)
+	await _dismiss_new_balls(game)
+	await _click(game.find_child("BallClose", true, false) as Control)
+	await frames(3)
+	check(_game() == null and _restored(), "Fechar no cartão do fim devolve abas e HUD")
+
+
+func _duo() -> void:
+	_fresh()
+	var progress: RefCounted = state.get("progress")
+	for chapter in range(1, 13):
+		for id: String in progress.call("main_quests", chapter):
+			progress.claimed_quests[id] = true
+	for id: String in ["nina_meet", "nina_walk", "park_leash", "park_first_walk", "park_goal"]:
+		progress.claimed_quests[id] = true
+	state.get("growth").phase = "teething"
+	progress.stats["leash_walk:park_loop"] = 2
+	progress.stats["courage"] = 6
+	progress.stats["courage_level:1"] = 1
+	progress.stats["week_farewell"] = 1
+	progress.stats["friend_met:pipoca"] = 1
+	state.call("dev_content_day", 13)
+	state.get("dog").updated_at = T0
+	state.call("see_yard_ball_tutorial")
+	_clear_modals()
+	check(str(state.call("play_duo_error", "pipoca")) == "", "Pipoca pode brincar: " + str(state.call("play_duo_error", "pipoca")))
+	var game := await _open_ball("pipoca")
+	if game == null:
+		return
+	_advance(game, 2.0)
+	var label := game.find_child("BallDuo", true, false) as Label
+	check(label.visible and "Pipoca" in label.text, "placar a dois: " + label.text)
+	guard_loop(game, game.get("run"), 0.3)
+	_advance(game, 3.0)
+	await frames(4)
+	var result: Dictionary = game.get("result")
+	check(str(result.get("duo", "")) == "pipoca" and int(result.get("friend_brought", 0)) > 0, "os dois trazem a bolinha")
+	check(game.find_child("BallAgain", true, false) == null, "a dois não repete na mesma janela")
+	game.call("cancel")
+	await frames(2)
+	check(_game() == null and _restored(), "fecha a Bolinha a dois")

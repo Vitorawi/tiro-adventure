@@ -341,7 +341,7 @@ func _run() -> void:
 		check(false, problem)
 	for problem: String in db.call("leash_problems"):
 		check(false, problem)
-	for problem: String in db.call("leash_course_problems"):
+	for problem: String in db.call("leash_course_problems") + db.call("yard_ball_problems"):
 		check(false, problem)
 	for problem: String in db.call("courage_problems"):
 		check(false, problem)

@@ -504,7 +504,6 @@
       }
     },
     "limit": 3,
-    "throws": 5,
     "happiness": {
       "ball": 10,
       "squeak": 14,
@@ -513,88 +512,6 @@
       "air": 10
     },
     "record_coins": 5,
-    "jump": {
-      "opens": 0.7,
-      "closes": 1.45,
-      "multiplier": 2
-    },
-    "launch": {
-      "origin": [
-        0.5,
-        0.82
-      ],
-      "drag": 0.32,
-      "range": 0.71,
-      "squeak_range": 0.86,
-      "tap": [
-        0.0,
-        -0.15
-      ],
-      "scatter": 0.035
-    },
-    "bands": [
-      0.68,
-      0.5,
-      0.32
-    ],
-    "targets": [
-      {
-        "id": "arch",
-        "label": "Arco de flores",
-        "at": [
-          0.27,
-          0.34
-        ],
-        "radius": 0.092,
-        "points": 5
-      },
-      {
-        "id": "bucket",
-        "label": "Balde",
-        "at": [
-          0.73,
-          0.48
-        ],
-        "radius": 0.086,
-        "points": 4
-      },
-      {
-        "id": "mud",
-        "label": "Tiro voltou todo enlameado!",
-        "at": [
-          0.17,
-          0.66
-        ],
-        "radius": 0.09,
-        "points": 0
-      },
-      {
-        "id": "hen",
-        "label": "Tiro parou para latir para a galinha!",
-        "at": [
-          0.81,
-          0.28
-        ],
-        "radius": 0.08,
-        "points": 0
-      },
-      {
-        "id": "pot",
-        "label": "Tiro escondeu a bolinha atrás do vaso!",
-        "at": [
-          0.85,
-          0.68
-        ],
-        "radius": 0.09,
-        "points": 0
-      }
-    ],
-    "bridge": [
-      0.4,
-      0.29,
-      0.2,
-      0.12
-    ],
     "hideouts": [
       "Vaso",
       "Casinha",

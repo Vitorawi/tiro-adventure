@@ -1713,6 +1713,34 @@
       }
     },
     {
+      "id": "p_ball_king",
+      "section": "firsts",
+      "title": "Rei das bolinhas",
+      "on": "ball_level",
+      "when": {
+        "ball_level": 10
+      },
+      "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/p_ball_king.png",
+        "scene": "farm",
+        "pose": {
+          "clip": "wag_excited",
+          "frame": 1
+        },
+        "props": [
+          "ball"
+        ]
+      },
+      "goal_hint": {
+        "text": "Chegue ao nível 10 na Bolinha do quintal.",
+        "icon": "item_lost_ball",
+        "go": {
+          "world": "farm",
+          "place": "week_yard"
+        }
+      }
+    },
+    {
       "id": "a_whole_turma",
       "section": "friends",
       "title": "A turma completa",

@@ -693,16 +693,12 @@
       "day": 10,
       "title": "Buscar",
       "format": "hand",
-      "text": "Arraste para lançar a bolinha. Toque em Pular quando ela chegar perto do Tiro.",
+      "text": "Puxe a bolinha e solte. O Tiro busca!",
       "steps": [
         {
           "target": "@ball",
-          "say": "Arraste a bolinha para lançar.",
+          "say": "Puxe a bolinha e solte.",
           "gesture": "slide"
-        },
-        {
-          "target": "YardJump",
-          "say": "Toque em Pular quando a bola chegar perto."
         }
       ],
       "quest": "week_fetch",
