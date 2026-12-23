@@ -38,6 +38,12 @@ const GALLOP_STEP := 27.0
 const POUCH_W := 27.0           # meia largura do berço do elástico
 const POUCH_Y := 7.0
 const SQUASH_TIME := 0.3
+const SHAKE_TIME := 0.55
+const GOLD_RIM := Color("ffc400")      # alvo dourado (vale o dobro)
+const GOLD_EDGE := Color("7a4a00")
+const GOLD_TEXT := 17                  # "×2" em u (>= 14 px nos celulares)
+const KICK_TIME := 0.34       # o quique para o lado depois de bater no alto
+const KICK_SIDE := 34.0
 ## Ritmo das patas (quadros por segundo): o galope segue o chão percorrido, sem passar do teto; freando, vira trote.
 const GALLOP_FPS := 12.0
 const TROT_FPS := 10.0
@@ -100,6 +106,9 @@ var _halo: Node2D
 var _silhouette_light: ShaderMaterial
 ## Área do recado no alto (coordenadas do mundo): nenhum número passa por cima dele.
 var text_block := Rect2()
+## Chamada do pedido novo: por este tempo os alvos pulam juntos, com um anel dourado.
+var _call_left := 0.0
+var _call_time := 0.0
 var _text_rects: Array[Rect2] = []
 var _popup_born := 0
 const TEXT_EDGE := 8.0
@@ -406,10 +415,10 @@ func _build_pools() -> void:
 		add_child(label)
 		_popups.append({"node": label, "life": 0.0})
 	# Desenha os números uma vez fora da tela: a primeira explosão de pontos não engasga rasterizando a fonte.
-	for px: int in [24, 26, 30, 31, 32, 34, 38, 40]:
+	for px: int in [GOLD_TEXT, 24, 26, 30, 31, 32, 34, 38, 40]:
 		var warm := Label.new()
 		warm.theme = HomeUi.theme(px, Color("ffffff"), Color("6b3a12"), 7)
-		warm.text = "+0123456789×.! Trampolim! Boa! Ops!"
+		warm.text = "+0123456789×.! Trampolim! Boa! Ops! Dourado vale o dobro!"
 		warm.position = Vector2(-600, -600)
 		warm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(warm)
@@ -458,6 +467,8 @@ func render(alpha: float, delta: float) -> void:
 		if _warm_frames <= 0:
 			_warm.queue_free()
 			_warm = null
+	_call_left = maxf(0.0, _call_left - delta)
+	_call_time += delta
 	_render_objects(alpha, delta)
 	_render_fetcher(_dog, run.dog, alpha, delta)
 	if not _friend.is_empty():
@@ -533,7 +544,56 @@ func _outline(sprite: Sprite2D) -> Array:
 ## É do tipo que o Tiro está pedindo agora?
 func _wished(o: Dictionary) -> bool:
 	var wish: Dictionary = run.wish
-	return not wish.is_empty() and not bool(wish.get("done", false)) and str(o.get("kind", "")) == str(wish.kind)
+	if wish.is_empty() or bool(wish.get("done", false)):
+		return false
+	var kind := str(o.get("kind", ""))
+	return ("balloon" if kind == "party" else kind) == str(wish.kind)
+
+
+func call_wish(seconds: float) -> void:
+	_call_left = seconds
+	_call_time = 0.0
+
+
+## O desenho do alvo acertado, para o lugar da placa: a cor do balão ou a peça do bloco que caiu.
+## Chamar antes de desenhar o quadro do acerto (as peças da torre ainda estão todas à vista).
+func hit_art(id: int, kind: String) -> String:
+	var entry: Dictionary = _objects.get(id, {})
+	match kind:
+		"balloon", "party":
+			return str(entry.get("skin", BALLOONS[maxi(0, id) % 3]))
+		"blocks":
+			var shown := 0
+			for part: Sprite2D in entry.get("parts", []):
+				shown += 1 if part.visible else 0
+			return str(BLOCKS[clampi(shown - 1, 0, BLOCKS.size() - 1)])
+		"ducks":
+			return "duck"
+	return kind
+
+
+## A bolinha bateu no alto: quica um tico para o lado enquanto cai (só o desenho).
+func kick_ball(id: int) -> void:
+	if reduced or not _balls.has(id):
+		return
+	var view: Dictionary = _balls[id]
+	for ball: Dictionary in run.balls:
+		if int(ball.id) == id:
+			view["kick_side"] = -1.0 if float(ball.x) > 100.0 or (float(ball.x) >= -100.0 and id % 2 == 0) else 1.0
+	view["kick"] = 0.0
+
+
+## A locomotiva não cai: balança, apita uma fumacinha e segue.
+func loco_hit(id: int) -> void:
+	if not _objects.has(id):
+		return
+	var entry: Dictionary = _objects[id]
+	entry["shake"] = 0.0 if reduced else SHAKE_TIME
+	var node: Node2D = entry.node
+	var s := node.scale.x
+	var chimney := node.position + Vector2(-16.0 if bool(entry.flip) else 16.0, -72.0) * s
+	for i in 4:
+		particle(chimney, tex("puff"), Color.WHITE, (22.0 + 6.0 * i) * s, Vector2(randf_range(-30, 30), -50.0 - 24.0 * i), 0.7, -20.0)
 
 
 func _light_material() -> ShaderMaterial:
@@ -547,7 +607,7 @@ func _light_material() -> ShaderMaterial:
 
 ## Contorno claro em volta do alvo inteiro (a torre de blocos toda): as cópias ficam atrás de todas as peças dele.
 ## `pace` maior = pulsa mais devagar.
-func _sync_light(entry: Dictionary, parts: Array, color: Color, pace: float) -> void:
+func _sync_light(entry: Dictionary, parts: Array, color: Color, pace: float, width: float = 4.4) -> void:
 	var node: Node2D = entry.node
 	if not entry.has("light"):
 		var copies: Array = []
@@ -560,7 +620,7 @@ func _sync_light(entry: Dictionary, parts: Array, color: Color, pace: float) -> 
 			copies.append(copy)
 		entry["light"] = copies
 	var pulse := 0.0 if reduced else sin(time * 6.0 / pace)
-	var spread := (4.4 + pulse * 1.4) / maxf(0.05, node.scale.x)
+	var spread := (width + pulse * 1.4) / maxf(0.05, node.scale.x)
 	var all: Array = entry.light
 	for i in all.size():
 		var copy: Sprite2D = all[i]
@@ -575,6 +635,98 @@ func _sync_light(entry: Dictionary, parts: Array, color: Color, pace: float) -> 
 		copy.rotation = part.rotation
 		copy.position = part.position + Vector2.from_angle(TAU * float(i % 8) / 8.0) * spread
 		copy.modulate = Color(color, 0.82 + 0.18 * pulse)
+
+
+## Contorno dourado grosso, com beirada escura, colado no desenho (parado: não pulsa, para não parecer o brilho do pedido).
+## Só há um dourado por vez; as cópias são criadas na primeira vez dele.
+func _sync_gold(entry: Dictionary, parts: Array, on: bool) -> void:
+	if not on:
+		for copy: Sprite2D in entry.get("gold_rim", []):
+			copy.visible = false
+		return
+	var node: Node2D = entry.node
+	if not entry.has("gold_rim"):
+		var copies: Array = []
+		for i in parts.size() * 20:
+			var copy := Sprite2D.new()
+			copy.centered = false
+			copy.material = _light_material()
+			node.add_child(copy)
+			node.move_child(copy, (parts[0] as Sprite2D).get_index())
+			copies.append(copy)
+		entry["gold_rim"] = copies
+	var all: Array = entry.gold_rim
+	var unit := 1.0 / maxf(0.05, node.scale.x)
+	# Cada cópia entra logo antes da peça, por cima das anteriores: as primeiras (beirada escura) ficam atrás.
+	for i in all.size():
+		var copy: Sprite2D = all[i]
+		var part: Sprite2D = parts[i / 20]
+		var n := i % 20
+		var edge := n < 10
+		copy.visible = part.visible
+		copy.texture = part.texture
+		copy.offset = part.offset
+		copy.flip_h = part.flip_h
+		copy.scale = part.scale
+		copy.rotation = part.rotation
+		copy.position = part.position + Vector2.from_angle(TAU * float(n % 10) / 10.0) * (6.8 if edge else 4.8) * unit
+		copy.modulate = GOLD_EDGE if edge else GOLD_RIM
+
+
+## Estrelinhas girando em volta do dourado e a plaquinha "×2" em cima.
+func _paint_gold(node: Node2D) -> void:
+	for entry: Dictionary in _objects.values():
+		var o: Dictionary = entry.o
+		if not bool(o.get("gold", false)) or str(o.state) in ["hit", "leave", "fallen", "hide"] or float(entry.get("sink", 0.0)) > 0.5:
+			continue
+		var holder: Node2D = entry.node
+		var s := YardBall.scale_at(float(o.z))
+		var shape: Dictionary = run.body(o, run.time)
+		var top := (float(shape.hi) - float(o.h)) * s
+		var bottom := (float(shape.lo) - float(o.h)) * s
+		var middle := holder.position - Vector2(0.0, (top + bottom) * 0.5)
+		var rx := float(shape.half) * s + 11.0
+		var ry := (top - bottom) * 0.5 + 6.0
+		for i in 3:
+			var turn := (0.0 if reduced else time * 2.6) + TAU * float(i) / 3.0 + 0.5
+			var at := middle + Vector2(cos(turn) * rx, sin(turn) * ry)
+			var radius := 7.0 if i == 0 else 5.6
+			node.draw_colored_polygon(_star(at, radius + 2.6, turn), GOLD_EDGE)
+			node.draw_colored_polygon(_star(at, radius, turn), Color("fff06a"))
+		var box := Rect2(holder.position + Vector2(-17.0, -top - 27.0), Vector2(34.0, 21.0))
+		node.draw_style_box(_gold_plate(), box)
+		node.draw_string(_font(), box.position + Vector2(0.0, 16.0), "×2", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, GOLD_TEXT, Color("5a3300"))
+
+
+var _gold_box: StyleBoxFlat
+var _house_font: Font
+
+
+func _gold_plate() -> StyleBoxFlat:
+	if _gold_box == null:
+		_gold_box = StyleBoxFlat.new()
+		_gold_box.bg_color = Color("ffd838")
+		_gold_box.border_color = GOLD_EDGE
+		_gold_box.set_border_width_all(2)
+		_gold_box.set_corner_radius_all(10)
+		_gold_box.anti_aliasing = true
+	return _gold_box
+
+
+func _font() -> Font:
+	if _house_font == null:
+		_house_font = load(HomeUi.FONT) as Font
+	return _house_font
+
+
+## Estouro dourado do acerto no dourado.
+func gold_burst(at: Vector2, size_px: float) -> void:
+	sparkle(at, 18, 24.0, GOLD_RIM)
+	ring(at, size_px, 1.0)
+	ring(at, size_px * 0.55, 1.0)
+	for i in 10:
+		var dir := Vector2.from_angle(TAU * float(i) / 10.0)
+		particle(at + dir * 12.0, tex("star"), GOLD_RIM.lerp(Color.WHITE, 0.25 * float(i % 2)), 17.0, dir * 150.0 + Vector2(0, -60), 0.65, 300.0, randf_range(-6.0, 6.0))
 
 
 ## `pace` menor = pulsa mais depressa.
@@ -595,6 +747,9 @@ func _sync_outline(entry: Dictionary, sprite: Sprite2D, color: Color = CORAL, pa
 
 ## Plaquinhas "!" dos perigos que acabaram de entrar ou vão agir.
 func _paint_marks(node: Node2D) -> void:
+	if _call_left > 0.0:
+		_paint_call(node)
+	_paint_gold(node)
 	for entry: Dictionary in _objects.values():
 		var o: Dictionary = entry.o
 		if not is_danger(o) or str(o.state) in ["hit", "leave", "off", "flee", "fallen"]:
@@ -607,7 +762,7 @@ func _paint_marks(node: Node2D) -> void:
 		if not on and float(entry.get("age", 9.0)) > 1.6:
 			continue
 		var holder: Node2D = entry.node
-		var height := float(o.get("height", 60.0)) * holder.scale.x
+		var height := float(o.get("height", 60.0)) * YardBall.scale_at(float(o.z))
 		var at := holder.position + Vector2(0, -height - 16.0)
 		if str(entry.kind) == "cloth":
 			at = holder.position + Vector2(0, -16.0)
@@ -616,6 +771,25 @@ func _paint_marks(node: Node2D) -> void:
 		node.draw_circle(at, 11.4, CORAL, true, -1.0, true)
 		node.draw_line(at + Vector2(0, -6.0), at + Vector2(0, 1.5), Color.WHITE, 3.6, true)
 		node.draw_circle(at + Vector2(0, 6.0), 2.1, Color.WHITE, true, -1.0, true)
+
+
+## Anel dourado em volta de cada alvo que vale para o pedido que acabou de entrar.
+func _paint_call(node: Node2D) -> void:
+	for entry: Dictionary in _objects.values():
+		var o: Dictionary = entry.o
+		if not _wished(o) or str(o.state) in ["hit", "leave", "fallen"]:
+			continue
+		var holder: Node2D = entry.node
+		var s := YardBall.scale_at(float(o.z))
+		var height := float(o.get("height", 60.0))
+		var middle := holder.position
+		if not str(entry.kind) in ["balloon", "party"]:
+			middle.y -= height * 0.5 * s
+		var radius := maxf(float(o.get("width", 60.0)), height) * 0.6 * s + 5.0
+		if not reduced:
+			radius *= 1.0 + 0.08 * sin(_call_time * 10.0)
+		node.draw_arc(middle, radius, 0.0, TAU, 48, Color("8a5a12"), 6.5, true)
+		node.draw_arc(middle, radius, 0.0, TAU, 48, Color("ffd34d"), 4.0, true)
 
 
 ## A peça do varal que leva a plaquinha: a do meio, ou a primeira que ainda está presa.
@@ -807,7 +981,9 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 	var at := project(x + shift / maxf(s, 0.3), lane, 0.0)
 	var up := project(x, lane, h).y - project(x, lane, 0.0).y
 	node.position = at + Vector2(0, up)
-	node.scale = Vector2(s, s) * (1.0 - 0.45 * smoothstep(0.0, 1.0, fade))
+	# `size` encolhe o desenho inteiro (rodas, bonequinho, brilho e contorno são filhos), com o pé no mesmo chão.
+	var shrink := float(o.get("size", 1.0))
+	node.scale = Vector2(s, s) * (1.0 - 0.45 * smoothstep(0.0, 1.0, fade)) * shrink
 	# Atingido: achata e volta de mola.
 	var squashed := float(entry.get("squash", 0.0))
 	if squashed > 0.0:
@@ -816,6 +992,14 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 		var k := exp(-14.0 * since_hit) * cos(30.0 * since_hit) * clampf(squashed / 0.05, 0.0, 1.0)
 		node.scale *= Vector2(1.0 + 0.3 * k, 1.0 - 0.3 * k)
 	node.z_index = depth(lane)
+	if _call_left > 0.0 and not reduced and _wished(o) and state not in ["hit", "leave", "fallen"]:
+		node.position.y -= absf(sin(_call_time * PI * 2.5)) * 18.0 * s
+	var shake := float(entry.get("shake", 0.0))
+	if shake > 0.0:
+		entry["shake"] = shake - delta
+		node.rotation = sin((SHAKE_TIME - shake) * 38.0) * 0.16 * (shake / SHAKE_TIME)
+	elif kind == "loco":
+		node.rotation = 0.0
 	var parts: Array = entry.parts
 	var hit := state == "hit"
 	if hit and not bool(entry.hit):
@@ -823,7 +1007,7 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 		if not reduced:
 			entry["squash"] = SQUASH_TIME
 		_burst_for(entry, o)
-	var shadow_width := float(o.width) * s * 1.1
+	var shadow_width := float(o.width) * s * 1.1   # width/height do motor já vêm encolhidos
 	match kind:
 		"trampoline":
 			node.z_index = depth(lane) - 30
@@ -1014,10 +1198,13 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 	node.modulate.a = alpha
 	var aimed := _aiming and int(_path.get("target", -1)) == int(o.get("id", -2))
 	var wished := _wished(o) and state not in ["hit", "leave", "fallen"]
+	var gold := bool(o.get("gold", false)) and state not in ["hit", "leave", "fallen", "hide"]
+	_sync_gold(entry, parts, gold)
 	if is_danger(o) and state not in ["hit", "leave", "fallen"]:
 		_sync_outline(entry, parts[parts.size() - 1])
 	if (aimed or wished) and not (is_danger(o) and state not in ["hit", "leave", "fallen"]):
-		_sync_light(entry, parts, Color.WHITE if aimed else Color(1.0, 0.98, 0.72), 1.0 if aimed else 2.4)
+		# No dourado o brilho do pedido fica branco e por fora do contorno: os dois aparecem.
+		_sync_light(entry, parts, Color.WHITE if aimed or gold else Color(1.0, 0.98, 0.72), 1.0 if aimed else 2.4, 11.5 if gold else 4.4)
 	elif entry.has("light"):
 		for copy: Sprite2D in entry.light:
 			copy.visible = false
@@ -1324,6 +1511,15 @@ func _render_balls(alpha: float, delta: float) -> void:
 			# Logo depois de soltar, sai de onde o elástico estava.
 			if state == "fly" and float(ball.get("age", 1.0)) < 0.12:
 				at += _release * (1.0 - float(ball.get("age", 1.0)) / 0.12)
+			var aside := 0.0
+			if state in ["ground", "hen", "cat"] and view.has("kick"):
+				view["kick"] = float(view.kick) + delta
+				var p := clampf(float(view.kick) / KICK_TIME, 0.0, 1.0)
+				aside = float(view.get("kick_side", 1.0)) * KICK_SIDE * YardBall.scale_at(z) * (1.0 - (1.0 - p) * (1.0 - p))
+				at += Vector2(aside, -sin(p * PI) * 24.0 * YardBall.scale_at(z))
+				view["spin"] = float(view.get("spin", 0.0)) + delta * 14.0 * float(view.get("kick_side", 1.0)) * (1.0 - p)
+			elif state != "ground":
+				view.erase("kick")
 			if state == "roll" and not reduced:
 				view["spin"] = float(view.get("spin", 0.0)) + delta * 9.0
 			node.position = at
@@ -1333,7 +1529,7 @@ func _render_balls(alpha: float, delta: float) -> void:
 			shadow.visible = true
 			shadow.z_index = depth(z) - 2
 			var height_fade := clampf(1.0 - h / 170.0, 0.25, 1.0)
-			_place_shadow(shadow, project(x, z, 0.0), 30.0 * size_fit * (0.55 + 0.45 * height_fade), height_fade)
+			_place_shadow(shadow, project(x, z, 0.0) + Vector2(aside, 0.0), 30.0 * size_fit * (0.55 + 0.45 * height_fade), height_fade)
 		node.visible = visible_ball
 		if not visible_ball:
 			shadow.visible = false
@@ -1579,8 +1775,9 @@ func _paint_halo(node: Node2D) -> void:
 		if not _wished(wanted) or str(wanted.state) in ["hit", "leave", "fallen"]:
 			continue
 		var holder: Node2D = entry.node
-		var side := (maxf(46.0, float(wanted.get("height", 60.0))) + 34.0) * holder.scale.x * (1.0 if reduced else 1.0 + 0.1 * sin(time * 3.0))
-		var middle := holder.position - Vector2(0.0, 0.0 if str(entry.kind).begins_with("balloon") else float(wanted.get("height", 60.0)) * 0.45 * holder.scale.x)
+		var far := YardBall.scale_at(float(wanted.z))
+		var side := (maxf(46.0, float(wanted.get("height", 60.0))) + 34.0) * far * (1.0 if reduced else 1.0 + 0.1 * sin(time * 3.0))
+		var middle := holder.position - Vector2(0.0, 0.0 if str(entry.kind).begins_with("balloon") else float(wanted.get("height", 60.0)) * 0.45 * far)
 		node.draw_texture_rect(tex("glow"), Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1.0, 1.0, 0.85, 0.85))
 	for o: Dictionary in run.objects:
 		if str(o.kind) != "trampoline" or str(o.state) in ["leave", "hide"]:
@@ -1690,10 +1887,15 @@ func _paint_aim(node: Node2D) -> void:
 			node.draw_circle(at, 3.0 - 0.4 * n, Color(1, 1, 1, 0.95), true, -1.0, true)
 	var first: Vector3 = legs[0].to
 	var color := CORAL if bad != null else GOLD if bounced else Color("52e04a") if int(_path.target) >= 0 else Color(1, 1, 1, 0.95)
-	_ring_at(node, first, color, 1.35 if bounced else 1.0)
-	if legs.size() > 1 and (bounced or _preview_share() >= 1.0):
-		var last: Vector3 = legs[-1].to
-		_ring_at(node, last, CORAL if bad != null else GOLD if bounced else Color(1, 1, 1, 0.9))
+	var touch := int(_path.get("contact_lane", 0)) > 0 and not bounced
+	if touch:
+		# Vai encostar em algo: o anel fica no ponto e na altura do contato, de frente.
+		_ring_touch(node, Vector3(float(_path.end_x), float(_path.end_z), float(_path.end_h)), color)
+	else:
+		_ring_at(node, first, color, 1.35 if bounced else 1.0)
+		if legs.size() > 1 and (bounced or _preview_share() >= 1.0):
+			var last: Vector3 = legs[-1].to
+			_ring_at(node, last, CORAL if bad != null else GOLD if bounced else Color(1, 1, 1, 0.9))
 	if bad != null:
 		for pass_n: Array in [[Color.WHITE, 14.0], [DOT_EDGE, 11.0], [CORAL, 6.5]]:
 			node.draw_line(cross + Vector2(-12, -12), cross + Vector2(12, 12), pass_n[0], pass_n[1], true)
@@ -1712,6 +1914,16 @@ func _paint_aim(node: Node2D) -> void:
 						Color("8a5a10", 0.7), 8.0 * s, true)
 				node.draw_polyline(PackedVector2Array([Vector2(at.x - 13.0 * s, y + 9.0 * s), Vector2(at.x, y), Vector2(at.x + 13.0 * s, y + 9.0 * s)]),
 						Color("ffe25a"), 4.5 * s, true)
+
+
+## Anel redondo em volta de onde a bolinha vai encostar (o mesmo centro em que ela é desenhada).
+func _ring_touch(node: Node2D, spot: Vector3, color: Color) -> void:
+	var at := project(spot.x, spot.y, spot.z + 13.0 * _ball_scale(spot.y, run.giant_ready) / YardBall.scale_at(spot.y) * 0.8)
+	var s := YardBall.scale_at(spot.y)
+	var radius := maxf(19.0 * s, 13.0) * (1.0 + (0.0 if reduced else 0.1 * sin(time * 9.0)))
+	node.draw_circle(at, radius, Color(color, 0.28), true, -1.0, true)
+	node.draw_arc(at, radius, 0.0, TAU, 40, Color(DOT_EDGE, 0.85), maxf(7.0 * s, 5.5), true)
+	node.draw_arc(at, radius, 0.0, TAU, 40, color, maxf(3.8 * s, 3.0), true)
 
 
 ## Anel achatado no chão (ou no alto, para alvos voando), onde a bolinha cai.
@@ -1920,7 +2132,7 @@ func _clear_above(at: Vector2, box: Vector2) -> Vector2:
 	for entry: Dictionary in _objects.values():
 		if entry.kind == "trampoline":
 			var node: Node2D = entry.node
-			var half := float(entry.o.width) * 0.5 * node.scale.x
+			var half := float(entry.o.width) * 0.5 * YardBall.scale_at(float(entry.o.z))
 			taken.append(Rect2(node.position + Vector2(-half, -44.0 * node.scale.x), Vector2(half * 2.0, 46.0 * node.scale.x)))
 	for i in 3:
 		for rect: Rect2 in taken:
@@ -1982,7 +2194,7 @@ func _burst_for(entry: Dictionary, o: Dictionary) -> void:
 	var node: Node2D = entry.node
 	var s := node.scale.x
 	var ground := node.position
-	var mid := ground + Vector2(0, -float(o.height) * 0.5 * s)
+	var mid := ground + Vector2(0, -float(o.height) * 0.5 * YardBall.scale_at(float(o.z)))
 	match str(entry.kind):
 		"train":
 			var cargo := "bear" if str(entry.cargo) == "wagon_blue" else ""

@@ -27,26 +27,17 @@ func _run() -> void:
 	bot = load("res://tests/helpers/yard_ball_bot.gd")
 	var db := root.get_node("Database")
 	check((db.call("yard_ball_problems") as Array).is_empty(), "dados válidos: " + str(db.call("yard_ball_problems")))
-	_projection_and_aim()
-	_force_windows()
-	_bonus()
-	_one_ball()
-	_puppy_pace()
-	_combo_and_catch()
-	_obstacles()
-	_invariants()
-	_wishes()
-	_party()
-	_rare_cases()
-	_spam()
-	_dangers()
-	_reading()
-	_tutorial()
-	_determinism()
-	_game_state()
-	_progression()
+	for part: Callable in _parts():
+		part.call()
 	print("YARD BALL: %d verificações, %s" % [checks, "PASS" if failures == 0 else "FAIL (%d)" % failures])
 	quit(0 if failures == 0 else 1)
+
+
+## A suíte é dividida em quatro arquivos para rodarem em paralelo (cada um troca só esta lista):
+## yard_ball_test (mira e regras), yard_ball_bots_test, yard_ball_state_test e yard_ball_levels_test.
+func _parts() -> Array[Callable]:
+	return [_projection_and_aim, _force_windows, _contact, _bonus, _one_ball, _puppy_pace, _combo_and_catch, _obstacles,
+			_wishes, _party, _rare_cases, _tutorial]
 
 
 ## Corrida sem alvos nem trampolim no caminho, para testar uma regra de cada vez.
@@ -146,7 +137,7 @@ func _force_windows() -> void:
 	var short: Dictionary = run.aim(_drag(0.0, 1.75))
 	check(short.target == int(bear.id) and not short.roll.is_empty() and is_equal_approx(float(short.end_z), 2.0), "curto um pouco: rola e acerta")
 	check(run.aim(_drag(0.0, 2.1)).target == int(bear.id) and run.aim(_drag(0.0, 2.1)).roll.is_empty(), "um pouco longo ainda pega")
-	check(run.aim(_drag(0.0, 2.3)).target == -1 and run.aim(_drag(0.0, 1.55)).target == -1, "longo demais passa por cima; curto demais não chega")
+	check(run.aim(_drag(0.0, 2.6)).target == int(bear.id) and run.aim(_drag(0.0, 1.35)).target == -1, "mais longo encosta no voo; curto demais não chega")
 	run.throw(_drag(0.0, 1.75))
 	var seen := _event_types(run, float(short.seconds) + 0.03)
 	check(seen.has("roll") and seen.has("hit") and run.hits == 1, "rolou e acertou")
@@ -168,6 +159,84 @@ func _force_windows() -> void:
 		run.throw(found.drag)
 		_steps(run, float(found.path.seconds) + 0.03)
 		check(run.hits == 1, "e a previsão vale no voo")
+
+
+## Encostou, acertou: o anel no meio do desenho de cada tipo acerta em cada fileira; o primeiro do caminho segura.
+func _contact() -> void:
+	for level: int in [1, 5]:
+		for kind: String in ["blocks", "bear", "ducks", "train", "loco", "balloon", "gift", "star"]:
+			for lane: int in [1, 2, 3]:
+				var run := _empty(level)
+				var toy := _drawn(run, kind, lane, 40.0)
+				var middle: float = bot.call("drawn_middle", run, toy)
+				var point: Vector2 = motor.call("project", 40.0, float(lane), middle)
+				var path: Dictionary = run.aim(bot.call("drag_to", run, point))
+				check(path.target == int(toy.id), "nível %d: anel no meio do desenho de %s na fileira %d acerta (%s z %.2f)" % [level, kind, lane, str(path.target), float(path.z)])
+	var run := _empty(5)
+	var tower := _drawn(run, "blocks", 1, 0.0)
+	_drawn(run, "bear", 3, 0.0)
+	var low: Dictionary = run.aim(_drag(0.0, 1.8))
+	check(low.target == int(tower.id) and is_equal_approx(float(low.end_z), 1.0) and float(low.end_h) > 0.0, "a torre alta segura o que passa baixo")
+	check(run.aim(_drag(0.0, 3.0)).target != int(tower.id), "bem por cima passa")
+	run = _empty()
+	var loco := _drawn(run, "loco", 2, 0.0)
+	run.throw(_drag(0.0, 2.0))
+	var seen := _event_types(run, 1.2)
+	check(seen.has("toot") and seen.has("hit") and run.hits == 1 and run.score > 0 and str(loco.state) == "idle" and run.objects.has(loco), "a locomotiva vale um acerto, apita e segue")
+
+
+## Alvo de teste com a altura que o desenho tem no jogo.
+func _drawn(run: Object, kind: String, lane: int, x: float) -> Dictionary:
+	var rules: Dictionary = run.d.targets["train" if kind == "loco" else kind]
+	var o := _put(run, kind, lane, x, float(rules.loco_width if kind == "loco" else rules.width))
+	o.h = float(run.d.flight.star_h) if kind == "star" else float(rules.get("h", 0.0))
+	if kind == "balloon" and run.level >= int(rules.rise_from):
+		o.h = float(rules.h) + float(rules.rise) * sin(run.time * 1.7)
+	o.hp = int(rules.get("hp", 1))
+	return o
+
+
+## A mira e o voo usam a mesma conta: o que a prévia diz é o que acontece, com alvos parados e andando.
+func _preview_matches() -> void:
+	_preview_levels([1, 5, 10])
+
+
+func _preview_levels(levels: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var wrong := 0
+	var hits := 0
+	var total := 2500
+	var run: Object
+	for n in total:
+		run = _empty(levels[n % levels.size()])
+		run.dangers = []
+		var made: Array = []
+		for i in 4:
+			var kind: String = ["blocks", "bear", "gift", "balloon", "star"][rng.randi() % 5]
+			var o := _drawn(run, kind, 1 + rng.randi() % 3, rng.randf_range(-90.0, 90.0))
+			run._shrink(o)
+			o.speed = 30.0 if i % 2 == 0 else 0.0
+			o.range = 40.0 if i % 2 == 0 else 0.0
+			o.phase = rng.randf()
+		var drag := Vector2(rng.randf_range(-45.0, 45.0), rng.randf_range(16.0, 130.0))
+		var path: Dictionary = run.aim(drag)
+		if not bool(path.ok) or not run.throw(drag):
+			continue
+		var got := -1
+		var where := Vector2.ZERO
+		for step in 200:
+			run.step()
+			run._spawns.clear()
+			var events: Array = run.take_events().filter(func(e: Dictionary) -> bool: return e.type in ["hit", "land", "miss", "catch_air"])
+			if not events.is_empty():
+				got = int(events[0].get("object", -1))
+				where = Vector2(float(events[0].x), float(events[0].z))
+				break
+		hits += 1 if got >= 0 else 0
+		if got != int(path.target) or where.distance_to(Vector2(float(path.end_x), float(path.end_z))) > 0.01:
+			wrong += 1
+	check(wrong == 0 and hits > total / 4, "níveis %s: prévia == resultado em %d arremessos (%d diferentes, %d acertos)" % [str(levels), total, wrong, hits])
 
 
 ## Trampolim: bônus de pontaria, salta sozinho ao melhor alvo do fundo, vale o dobro e depois some um tempo.
@@ -398,23 +467,36 @@ func _obstacles() -> void:
 		check(not taken.bonus and str(taken.danger.get("kind", "")) == "hen", "e não há salto")
 	else:
 		check(false, "a galinha senta no trampolim nas ondas em que ele existe")
-	# Varal barra quem vai ao meio e quem passa baixo para o fundo; a roupa cai, abrindo o vão por 5 s.
+	# Varal: bate quando o desenho encosta na roupa; rasteiro passa por baixo, bem alto por cima; a roupa cai por 5 s.
 	run = _empty(4)
 	_face(run, "cloth")
-	var cloth_at: float = run.cloth_x(run.time + 0.7)
-	var blocked: Dictionary = run.aim(_drag(cloth_at, 2.0))
-	check(blocked.blocked and str(blocked.danger.get("kind", "")) == "cloth" and int(blocked.cloth) >= 0, "varal barra o arremesso ao meio")
-	check(not run.aim(_drag(cloth_at + float(run.d.obstacles.cloth.gap) * 0.5, 2.0)).blocked, "o vão deixa passar")
-	check(run.aim(_drag(cloth_at * 1.3, 2.4)).blocked and not run.aim(_drag(cloth_at * 1.5, 3.1)).blocked, "passando baixo bate; bem alto passa por cima")
+	var early: float = run.time + 0.2
+	check(run.contact(2, run.cloth_x(early), 70.0, early, false).is_empty(), "a roupa ainda aparecendo não segura ninguém")
+	_steps(run, 1.0)
+	run.objects.clear()
+	var hung := {}
+	var z_hit := 0.0
+	for step in 14:
+		var z := 2.0 + 0.1 * step
+		var at_lane: Dictionary = run.aim(_drag(run.cloth_x(run.time + 0.6) * z / 2.0, z))
+		if at_lane.blocked and hung.is_empty():
+			hung = at_lane
+			z_hit = z
+	check(not hung.is_empty() and str(hung.danger.get("kind", "")) == "cloth" and int(hung.cloth) >= 0 and hung.target == -1 and is_equal_approx(float(hung.end_z), 2.0)
+			and float(hung.end_h) > 30.0, "a roupa segura a bolinha onde encosta (%.1f)" % z_hit)
+	check(not run.aim(_drag(run.cloth_x(run.time + 0.6), 1.9)).blocked and not run.aim(_drag(run.cloth_x(run.time + 0.6) * 1.6, 3.25)).blocked, "rasteiro passa por baixo; bem alto, por cima")
 	run.combo = 5
-	run.throw(_drag(cloth_at, 2.0))
-	seen = _event_types(run, 0.8)
-	check(seen.has("cloth_fall") and run.combo == 0 and run.dangered == 1, "bateu na roupa: ela cai e o combo zera")
-	check(run._cloth_at(run.cloth_x(run.time), run.time) == -1 and run._cloth_at(run.cloth_x(run.time + 6.0), run.time + 6.0) >= 0, "vão aberto por 5 s")
+	var drag_cloth := _drag(run.cloth_x(run.time + 0.6) * z_hit / 2.0, z_hit)
+	run.throw(drag_cloth)
+	var fell := _event_types(run, 0.8)
+	check(fell.has("cloth_fall") and run.combo == 0 and run.dangered == 1, "bateu na roupa: ela cai e o combo zera")
+	check((run._cloth_down as Dictionary).values().any(func(v: float) -> bool: return v > run.time + 3.0), "vão aberto por 5 s")
 	# Cata-vento puxa para o lado mostrado, quem cai no meio e quem passa por cima.
-	for z: float in [2.0, 2.8]:
+	for z: float in [2.0, 2.5]:
 		run = _empty(7)
 		_face(run, "wind", 80.0)
+		_steps(run, 1.0)
+		run.objects.clear()
 		var aimed := 65.0 * z / 2.0
 		var turned: Dictionary = run.aim(_drag(aimed, z))
 		check(turned.wind and turned.legs.size() == 2 and not turned.deflect.is_empty() and is_equal_approx(float(turned.end_x), float(turned.deflect.to_x)), "o vento desvia (z %.1f)" % z)

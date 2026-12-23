@@ -12,7 +12,12 @@ const CLOCK := "res://assets/sprites/ui/home/station_clock.png"
 const HAND_TEX := "res://assets/sprites/ui/cook_together/hand.png"
 const WISH_ICON := {"ducks": "duck", "blocks": "block_star", "bear": "bear", "train": "wagon_pink", "balloon": "balloon_pink"}
 const CREAM := Color("fff3d6")
-const WISH_ENTER := 0.7        # segundos do pedido novo grande
+const WISH_NAME := {"ducks": "Patinhos", "blocks": "Bloquinhos", "bear": "Ursinhos", "train": "Vagões", "balloon": "Qualquer balão"}
+## Desenhos do grupo na plaquinha (o cacho e a torrinha são montados na própria placa).
+const WISH_GROUP := {"ducks": ["duck"], "blocks": ["block_arch", "block_heart", "block_star"], "bear": ["bear"],
+		"balloon": ["balloon_blue", "balloon_yellow", "balloon_pink"]}
+const GOLD_NEWS := "Dourado vale o dobro!"   # a dica única do primeiro alvo dourado
+const WISH_ENTER := 1.2        # segundos do pedido novo grande
 var _waiting_ball := false       # puxando antes de a bolinha chegar
 const CREAM_EDGE := Color("8a5a2c")
 const HUD_Z := 2000
@@ -49,11 +54,14 @@ var _medal_art: TextureRect
 var _exit: Button
 var _wish_plate: WishPlate
 var _wish_have := 0
+var _gold_told := false
 var _wish_enter := 0.0          # o pedido novo fica grande no meio por um instante
 var _wish_home := Vector2.ZERO
 var _row := -1                  # fileira sob o anel: vibra ao cruzar
 var _bonus_balls: Dictionary = {}
-var _wish_rect := Rect2()
+var _wish_ref: Dictionary = {}  # o pedido que a placa está mostrando
+var _wish_shown: Dictionary = {} # o que já fez a entrada grande
+var _wish_fill: Array[String] = []  # o desenho do que encheu cada lugar
 var _duo_label: Label
 var _duo_rect := Rect2()
 var _message: Label
@@ -123,6 +131,10 @@ func _start_match(tutorial: bool) -> void:
 	_bonus_balls.clear()
 	_wish_have = 0
 	_wish_enter = 0.0
+	_wish_ref = {}
+	_wish_shown = {}
+	_gold_told = false
+	_wish_fill = []
 	var plan: Dictionary = YardBall.tutorial_plan() if tutorial else GameState.yard_ball_plan(int(round_data.id))
 	if plan.is_empty():
 		_close()
@@ -308,7 +320,7 @@ func _build_hud() -> void:
 
 ## Plaquinhas creme arredondadas atrás dos números.
 func _draw_plates() -> void:
-	var rects: Array[Rect2] = [_wish_rect, _duo_rect]
+	var rects: Array[Rect2] = [_duo_rect]
 	if state != "tutorial":
 		rects.append_array(_plates)
 	for plate: Rect2 in rects:
@@ -357,7 +369,7 @@ func _layout() -> void:
 		_medals[i].pivot_offset = _medals[i].size * 0.5
 	_medal_art.size = Vector2(28, 28) * k
 	_hud_fill = -1.0
-	_message.position = Vector2(0, top + 98.0 * k)
+	_message.position = Vector2(0, top + 118.0 * k)
 	_tut_panel.position.y = top + 58.0 * k
 	_tut_step = -1
 	_hud_wish = "-"
@@ -452,36 +464,66 @@ func _refresh_hud() -> void:
 			_medal_art.position = Vector2(0, fill - side)
 	_refresh_wish()
 	_refresh_duo()
+	_gold_hint()
+
+
+## Um pedido novo zera os lugares. Chamado antes de contar um acerto e antes de desenhar a placa.
+func _sync_wish() -> bool:
+	if is_same(run.wish, _wish_ref):
+		return false
+	_wish_ref = run.wish
+	_wish_fill = []
+	_wish_have = 0
+	_hud_wish = "-"
+	return true
+
+
+## Guarda o desenho do que foi acertado para o lugar da placa (a cor do balão, a peça do bloco).
+func _fill_wish(kind: String, object_id: int) -> void:
+	_sync_wish()
+	if _wish_ref.is_empty():
+		return
+	var group := "balloon" if kind == "party" else kind
+	if group != str(_wish_ref.kind) or _wish_fill.size() >= int(_wish_ref.need):
+		return
+	_wish_fill.append(str(_world.call("hit_art", object_id, kind)))
+	_hud_wish = "-"
 
 
 func _refresh_wish() -> void:
+	_sync_wish()
 	var wish := run.wish
-	var key := "" if wish.is_empty() or state == "tutorial" else "%s %d %s" % [str(wish.kind), int(wish.have), str(wish.done)]
+	# O pedido entra grande assim que a partida está valendo (o primeiro também).
+	if state == "play" and not wish.is_empty() and not bool(wish.done) and not is_same(wish, _wish_shown):
+		_wish_shown = wish
+		_wish_enter = 0.0 if Motion.reduced else WISH_ENTER
+		_world.call("call_wish", WISH_ENTER)
+		_hud_wish = "-"
+	var key := "" if wish.is_empty() or state == "tutorial" else "%s %d %s %d" % [str(wish.kind), int(wish.have), str(wish.done), _wish_fill.size()]
 	if key == _hud_wish:
 		return
 	_hud_wish = key
 	_wish_plate.visible = key != ""
-	_wish_rect = Rect2()
 	if key == "":
-		_plates_node.queue_redraw()
 		return
 	var k := _k_ui()
+	var kind := str(wish.kind)
 	var need := int(wish.need)
-	var box := Vector2((12.0 + 36.0 * need + 4.0 * (need - 1)) * k, 44.0 * k)
-	var y := Hud.ROW1_TOP + 47.0 * k
-	_wish_home = Vector2(9.0 * k if duo != "" else (size.x - box.x) * 0.5, y)
+	var have := mini(int(wish.have), need)
+	var fill: Array[String] = _wish_fill.duplicate()
+	while fill.size() < have:
+		fill.append(str((WISH_GROUP.get(kind, [WISH_ICON.get(kind, "star")]) as Array).back()))
+	var box := Vector2((58.0 + maxf(116.0, 34.0 * need + 4.0)) * k, 62.0 * k)
+	_wish_home = Vector2(9.0 * k if duo != "" else (size.x - box.x) * 0.5, Hud.ROW1_TOP + 47.0 * k)
 	_wish_plate.size = box
 	_wish_plate.pivot_offset = box * 0.5
-	_wish_plate.setup(load(BALL_DIR + str(WISH_ICON.get(str(wish.kind), "star")) + ".png") as Texture2D, mini(int(wish.have), need), need, bool(wish.done), k)
-	if int(wish.have) > _wish_have:
+	_wish_plate.setup(kind, str(WISH_NAME.get(kind, "")), WISH_GROUP.get(kind, [WISH_ICON.get(kind, "star")]), fill, need, bool(wish.done), k)
+	if have > _wish_have:
 		_wish_bump = 0.4
-	_wish_have = int(wish.have)
+	_wish_have = have
 	if _wish_enter <= 0.0:
 		_wish_plate.position = _wish_home
 		_wish_plate.scale = Vector2.ONE
-	# Enquanto o pedido novo está no meio, o lugar dele fica sem a pastilha vazia.
-	_wish_rect = Rect2() if _wish_enter > 0.0 else Rect2(_wish_home, box)
-	_plates_node.queue_redraw()
 
 
 func _refresh_duo() -> void:
@@ -496,11 +538,11 @@ func _refresh_duo() -> void:
 	if text != "":
 		var k := _k_ui()
 		_duo_label.text = text
-		var width := 190.0 * k
-		_duo_rect = Rect2(size.x - 9.0 * k - width, Hud.ROW1_TOP + 47.0 * k, width, 36.0 * k)
+		var width := 154.0 * k
+		_duo_rect = Rect2(size.x - 9.0 * k - width, Hud.ROW1_TOP + 60.0 * k, width, 36.0 * k)
 		_duo_label.position = _duo_rect.position
 		_duo_label.size = _duo_rect.size
-		_duo_label.theme = HomeUi.theme(int(16.0 * k))
+		_duo_label.theme = HomeUi.theme(int(15.0 * k))
 	_plates_node.queue_redraw()
 
 
@@ -541,6 +583,8 @@ func _tick(delta: float) -> void:
 		_wish_plate.scale = Vector2.ONE * lerpf(1.7 * (0.5 + 0.5 * pop), 1.0, smoothstep(0.0, 1.0, back))
 		if _wish_enter <= 0.0:
 			_hud_wish = "-"
+	# A frase fica sempre abaixo da plaquinha, grande ou no lugar.
+	_message.position.y = Hud.ROW1_TOP + (190.0 if _wish_enter > 0.0 else 118.0) * _k_ui()
 	_step_camera(delta)
 	if state == "banner":
 		_banner_left -= delta
@@ -665,6 +709,20 @@ func _check_hints() -> void:
 		return
 
 
+## Primeira vez com um dourado em campo: a frase aparece uma vez por save, sem parar o jogo.
+func _gold_hint() -> void:
+	if state != "play" or _gold_told or _message_left > 0.0:
+		return
+	for o: Dictionary in run.objects:
+		if bool(o.get("gold", false)) and str(o.state) == "idle":
+			_gold_told = true
+			if not GameState.progress.seen.has("yard_ball_hint:gold"):
+				GameState.mark_seen(["yard_ball_hint:gold"] as Array[String])
+				say(GOLD_NEWS)
+				_message_left = 2.4
+			return
+
+
 func _handle(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		var x := float(event.x)
@@ -686,7 +744,11 @@ func _handle(events: Array[Dictionary]) -> void:
 					_world.call("sparkle", ground + Vector2(0, -20.0 * s), 8, 14.0)
 					Haptics.tap()
 			"land":
-				_world.call("dust", ground, 4, 26.0 * s)
+				# Bateu num perigo no alto: quica para o lado antes de cair.
+				if float(event.h) > 6.0:
+					_world.call("kick_ball", int(event.get("id", -1)))
+				else:
+					_world.call("dust", ground, 4, 26.0 * s)
 			"roll":
 				_world.call("dust", ground, 2, 18.0 * s)
 			"bonus":
@@ -700,10 +762,17 @@ func _handle(events: Array[Dictionary]) -> void:
 				var bounces := int(event.get("bounces", 0))
 				var points := int(event.points)
 				var burst: Texture2D = _world.call("tex", "hit")
+				_fill_wish(str(event.get("kind", "")), int(event.get("object", -1)))
+				if float(event.h) > 6.0:
+					_world.call("kick_ball", int(event.get("id", -1)))
 				_world.call("particle", at + Vector2(0, -20.0 * s), burst, Color.WHITE, (74.0 + 20.0 * bounces) * s, Vector2.ZERO, 0.2)
 				# Número e multiplicador numa palavra só: nunca um cobre o outro.
 				var words := "+%d" % points   # o ×2 do trampolim sai escrito por cima
-				_world.call("popup", at + Vector2(0, -34.0 * s), words, 24 + 7 * bounces, Color("ffd84a") if bounces > 0 else Color.WHITE)
+				var golden := bool(event.get("gold", false))
+				_world.call("popup", at + Vector2(0, -34.0 * s), words, 38 if golden else 24 + 7 * bounces,
+						Color("ffd84a") if bounces > 0 or golden else Color.WHITE)
+				if golden:
+					_world.call("gold_burst", at, 56.0 * s + 14.0)
 				if bounces > 0:
 					_world.call("sparkle", at, 12, 18.0)
 				var ball_id := int(event.get("id", event.get("ball", -1)))
@@ -711,24 +780,21 @@ func _handle(events: Array[Dictionary]) -> void:
 					_bonus_balls.erase(ball_id)
 					_world.call("popup", at + Vector2(0, -74.0 * s), "Trampolim! ×2", 26, Color("ffd84a"))
 					_world.call("confetti", 30)
-				if bounces > 0 or str(event.get("kind", "")) in ["star", "gift"] or bool(event.get("giant", false)):
+				if golden or bounces > 0 or str(event.get("kind", "")) in ["star", "gift"] or bool(event.get("giant", false)):
 					Haptics.success()
 				else:
 					Haptics.tap()
 				# Peso do acerto: pausa curtinha do desenho e um zoom que volta de mola; trampolim bate mais forte.
-				var strong := bounces > 0 or bool(event.get("bonus", false))
+				var strong := golden or bounces > 0 or bool(event.get("bonus", false))
 				_punch(0.06 if strong else 0.045, 0.022 if strong else 0.015)
+			"toot":
+				_world.call("loco_hit", int(event.get("object", -1)))
 			"combo_up":
 				_world.call("combo_badge", at, "×%s" % String.num(float(event.mult), 1).trim_suffix(".0"))
 			"giant":
 				say("Bolona!")
 				_world.call("sparkle", _world.call("seat"), 14, 22.0)
 				_world.call("ring", _world.call("seat"), 70.0, 1.0)
-			"wish_new":
-				# O pedido novo entra grande no meio e vai para o lugar.
-				_wish_enter = 0.0 if Motion.reduced else WISH_ENTER
-				_wish_have = 0
-				_hud_wish = "-"
 			"wish_done":
 				say("Isso!")
 				_punch(0.06, 0.022)
@@ -754,10 +820,8 @@ func _handle(events: Array[Dictionary]) -> void:
 			"block_fall":
 				_world.call("block_fall", int(event.object), int(event.left))
 			"hen_grab":
-				_shake = 0.0 if Motion.reduced else 0.3
-				_world.call("popup", at + Vector2(0, -40), "Ops!", 30, Color("ff8a7a"))
+				# O "Ops!" sai no "steal", que o motor manda junto.
 				_world.call("feathers", ground)
-				Haptics.error()
 			"hen_drop":
 				_world.call("hen_scared")
 				_world.call("feathers", ground)
@@ -930,44 +994,98 @@ func _tutorial_tick(delta: float) -> void:
 
 # --- Sair e fim ------------------------------------------------------------------------------------------------------
 
-## Os três lugares do pedido: cada acerto enche um com o próprio desenho.
+## A plaquinha do pedido: à esquerda o desenho do grupo, à direita o nome e os lugares que os acertos enchem.
 class WishPlate extends Control:
-	var _icon: Texture2D
-	var _have := 0
+	var _group: Array[Texture2D] = []
+	var _fill: Array[Texture2D] = []
+	var _kind := ""
+	var _title := ""
 	var _need := 3
 	var _done := false
 	var _k := 1.0
 
-	func setup(icon: Texture2D, have: int, need: int, done: bool, k: float) -> void:
-		_icon = icon
-		_have = have
+	func setup(kind: String, title: String, group: Array, fill: Array[String], need: int, done: bool, k: float) -> void:
+		_kind = kind
+		_title = title
 		_need = need
 		_done = done
 		_k = k
+		_group = []
+		for name: String in group:
+			_group.append(load("res://assets/sprites/ui/yard/ball/%s.png" % name) as Texture2D)
+		_fill = []
+		for name: String in fill:
+			_fill.append(load("res://assets/sprites/ui/yard/ball/%s.png" % name) as Texture2D)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		set_meta("have", have)
+		set_meta("have", fill.size())
 		set_meta("need", need)
+		set_meta("art", fill.duplicate())
+		set_meta("group", kind)
+		set_meta("title", title)
+		set_meta("font_px", _font_px())
 		queue_redraw()
 
+	func _font_px() -> int:
+		return maxi(12, roundi(15.0 * _k))
+
+	## Desenha inteiro dentro de um quadrado, sem deformar; `turn` inclina pelo meio.
+	func _fit(texture: Texture2D, center: Vector2, side: float, turn: float = 0.0) -> void:
+		var full := texture.get_size()
+		var box := full * (side / maxf(full.x, full.y))
+		draw_set_transform(center, turn, Vector2.ONE)
+		draw_texture_rect(texture, Rect2(-box * 0.5, box), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _draw_group() -> void:
+		var center := Vector2(30.0 * _k, size.y * 0.5)
+		if _kind == "balloon" and _group.size() == 3:
+			# Cacho: azul e amarelo atrás, abertos; rosa na frente.
+			_fit(_group[0], center + Vector2(-13.0, -4.0) * _k, 42.0 * _k, -0.3)
+			_fit(_group[1], center + Vector2(13.0, -4.0) * _k, 42.0 * _k, 0.3)
+			_fit(_group[2], center + Vector2(0.0, 4.0) * _k, 46.0 * _k)
+		elif _kind == "blocks" and _group.size() == 3:
+			# Torrinha: cada peça apoiada na de baixo.
+			var unit := 0.19 * _k
+			var base := size.y - 5.0 * _k
+			var rise: Array[float] = [0.0, 74.0, 159.0]
+			for i in 3:
+				var box := _group[i].get_size() * unit
+				draw_texture_rect(_group[i], Rect2(Vector2(center.x - box.x * 0.5, base - rise[i] * unit - box.y), box), false)
+		elif not _group.is_empty():
+			_fit(_group[0], center, 50.0 * _k)
+
 	func _draw() -> void:
-		if _icon == null:
+		if _group.is_empty():
 			return
 		var back := StyleBoxFlat.new()
 		back.bg_color = Color("fff3d6")
 		back.border_color = Color("8a5a2c")
-		back.set_border_width_all(2)
-		back.set_corner_radius_all(int(size.y * 0.5))
+		back.set_border_width_all(maxi(2, roundi(3.0 * _k)))
+		back.set_corner_radius_all(roundi(18.0 * _k))
 		back.anti_aliasing = true
 		draw_style_box(back, Rect2(Vector2.ZERO, size))
+		_draw_group()
+		var left := 56.0 * _k
+		var width := size.x - left - 6.0 * _k
+		var font := load(HomeUi.FONT) as Font
+		draw_string(font, Vector2(left, 20.0 * _k), _title, HORIZONTAL_ALIGNMENT_CENTER, width, _font_px(), Color("5a3310"))
+		var step := 34.0 * _k
+		var first := left + width * 0.5 - step * float(_need - 1) * 0.5
 		for i in _need:
-			var center := Vector2((6.0 + 18.0 + 40.0 * i) * _k, size.y * 0.5)
-			var full := i < _have
-			draw_circle(center, 18.0 * _k, Color("ffd34d") if full else Color("ead9b4"), true, -1.0, true)
-			draw_arc(center, 18.0 * _k, 0.0, TAU, 40, Color("b07c2c") if full else Color("cfae78"), 2.0 * _k, true)
-			var icon_size := _icon.get_size()
-			var fit := icon_size * (34.0 * _k / maxf(icon_size.x, icon_size.y))
-			draw_texture_rect(_icon, Rect2(center - fit * 0.5, fit), false, Color.WHITE if full else Color(1, 1, 1, 0.45))
+			var center := Vector2(first + step * float(i), 42.0 * _k)
+			var full := i < _fill.size()
+			draw_circle(center, 15.0 * _k, Color.WHITE if full else Color("f1e2bd"), true, -1.0, true)
+			draw_arc(center, 15.0 * _k, 0.0, TAU, 40, Color("f0ae1c") if full else Color("d9bd8a"), (3.0 if full else 2.0) * _k, true)
+			if not full:
+				continue
+			if _kind == "balloon":
+				# Só o corpo do balão: sem o barbante ele fica grande e a cor aparece.
+				var part := Vector2(_fill[i].get_width(), _fill[i].get_height() * 0.72)
+				var box := part * (26.0 * _k / part.y)
+				draw_texture_rect_region(_fill[i], Rect2(center - box * 0.5, box), Rect2(Vector2.ZERO, part))
+			else:
+				_fit(_fill[i], center, 27.0 * _k)
 		if _done:
 			var check := UiKit.ctl_icon("check")
 			draw_circle(Vector2(size.x - 4.0 * _k, size.y - 6.0 * _k), 10.0 * _k, Color("3faa46"), true, -1.0, true)

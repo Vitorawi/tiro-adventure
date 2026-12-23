@@ -32,7 +32,7 @@ func _initialize() -> void:
 			mode = arg.trim_prefix("--mode=")
 	folder = ProjectSettings.globalize_path("res://../build/screenshots/" + out)
 	DirAccess.make_dir_recursive_absolute(folder)
-	create_timer(600).timeout.connect(func() -> void:
+	create_timer(900).timeout.connect(func() -> void:
 		push_error("BOLINHA SHOTS: tempo excedido")
 		quit(1))
 	_run.call_deferred()
@@ -67,6 +67,18 @@ func _run() -> void:
 		await process_frame
 	_clear_modals()
 	match mode:
+		"corpos":
+			await _body_shots()
+		"v9":
+			await _gif_v9()
+		"v8":
+			await _gif_v8()
+		"quadros":
+			await _hit_frames()
+		"dourado":
+			await _gold_shots()
+		"pedido":
+			await _wish_shots()
 		"v7":
 			await _gif_v7()
 		"adiantada":
@@ -753,6 +765,526 @@ func _ajuste_shots() -> void:
 	for i in 22:
 		game.call("advance", STEP)
 	await save("c_pedido_novo")
+
+
+## Depuração (17.1): os corpos da conta de colisão por cima dos desenhos, e a diferença em u por tipo.
+func _body_shots() -> void:
+	var seen_kinds := {}
+	var worst := {}
+	for level: int in [6, 10]:
+		var game := await _open(level, "")
+		var run: RefCounted = game.get("run")
+		var stage := game.find_child("BallStage", true, false) as Node2D
+		for wave: Dictionary in (run.plan.waves as Array):
+			wave["tramp_on"] = true
+		var overlay := Node2D.new()
+		overlay.z_index = 3000
+		stage.add_child(overlay)
+		overlay.draw.connect(func() -> void:
+			var shapes := _bodies(run)
+			for shape: Array in shapes:
+				var z := float(shape[1])
+				var a: Vector2 = stage.call("project", float(shape[2]) - float(shape[3]), z, float(shape[5]))
+				var b: Vector2 = stage.call("project", float(shape[2]) + float(shape[3]), z, float(shape[4]))
+				overlay.draw_rect(Rect2(a, b - a), Color(1, 0, 0.6), false, 2.0))
+		var shot := 0
+		for n in 2400:
+			game.call("advance", STEP)
+			if str(game.get("state")) != "play":
+				continue
+			var fresh := false
+			for shape: Array in _bodies(run):
+				var kind := str(shape[0])
+				var entry: Dictionary = (stage.get("_objects") as Dictionary).get(int(shape[6]), {})
+				if entry.is_empty() or str(shape[7]) != "idle" or float(entry.get("sink", 0.0)) > 0.02:
+					continue
+				var drawn := _drawn(stage, entry, float(shape[1]))
+				if drawn.size == Vector2.ZERO:
+					continue
+				var s: float = motor.call("scale_at", float(shape[1]))
+				var base: Vector2 = stage.call("project", float(shape[2]), float(shape[1]), 0.0)
+				var half := drawn.size.x * 0.5 / s
+				var shift := (drawn.get_center().x - base.x) / s
+				var lo := (base.y - drawn.end.y) / s
+				var hi := (base.y - drawn.position.y) / s
+				var diff := [half - float(shape[3]), lo - float(shape[4]), hi - float(shape[5]), shift]
+				if (kind == "cloth" or kind == "wind") and not worst.has(kind):
+					print("DBG ", kind, " x da conta ", shape[2], " x do objeto ", (entry.o as Dictionary).x, " no ", (entry.node as Node2D).position, " t ", run.time)
+				if not worst.has(kind):
+					worst[kind] = [diff, [snappedf(half, 1), snappedf(lo, 1), snappedf(hi, 1)], [shape[3], shape[4], shape[5]]]
+				if not seen_kinds.has(kind) and absf(float(shape[2])) < 130.0:
+					seen_kinds[kind] = true
+					fresh = true
+			if fresh or n % 800 == 400:
+				overlay.queue_redraw()
+				stage.queue_redraw()
+				game.call("advance", STEP)
+				overlay.queue_redraw()
+				await save("corpos_%02d_%d" % [level, shot], "corpos")
+				shot += 1
+	for kind: String in worst:
+		var d: Array = worst[kind][0]
+		print("CORPO %s desenho %s conta %s dif meia %.0f baixo %.0f alto %.0f desvio %.0f" % [kind, str(worst[kind][1]), str(worst[kind][2]), d[0], d[1], d[2], d[3]])
+
+
+## [tipo, z, x, meia, baixo, alto, id, estado] de cada corpo em campo, pela mesma conta do motor.
+func _bodies(run: RefCounted) -> Array:
+	var all: Array = []
+	var bodies: Dictionary = (run.d as Dictionary).bodies
+	for o: Dictionary in run.objects:
+		var kind := str(o.kind)
+		if kind in ["trampoline", "cat"] or str(o.state) in ["hit", "leave", "off", "fallen", "hide"]:
+			continue
+		if kind == "cloth":
+			var c: Array = bodies.cloth
+			var rules: Dictionary = (run.d as Dictionary).obstacles.cloth
+			var at := float(run.call("cloth_x", run.time)) + (int(o.index) - (int(rules.count) - 1) * 0.5) * float(rules.gap)
+			all.append([kind, 2.0, at, c[0], c[1], c[2], o.id, "idle"])
+		elif kind in ["hen", "wind"]:
+			var b: Array = bodies[kind]
+			var z := float(o.z)
+			all.append([kind, z, float(o.x), b[0], b[1], b[2], o.id, "idle" if str(o.state) != "sit" else "sit"])
+		else:
+			var shape: Dictionary = run.call("body", o, run.time)
+			var name := kind if kind != "train" else ("train_blue" if int(o.id) % 2 == 0 else "train_pink")
+			if kind == "blocks":
+				name = "blocks_hp%d" % int(o.hp)
+			all.append([name, float(o.lane), shape.x, shape.half, shape.lo, shape.hi, o.id, str(o.state)])
+	return all
+
+
+## O retângulo do que está desenhado do objeto, nas coordenadas do palco.
+func _drawn(stage: Node2D, entry: Dictionary, _z: float) -> Rect2:
+	var sprites: Array = (entry.parts as Array).duplicate()
+	sprites.append_array(entry.get("wheels", []))
+	if entry.has("rider"):
+		sprites.append(entry.rider)
+	var box := Rect2()
+	var inverse := stage.get_global_transform().affine_inverse()
+	for sprite: Sprite2D in sprites:
+		if not sprite.visible or sprite.texture == null or sprite.texture == stage.call("tex", "glow"):
+			continue
+		var rect := (inverse * sprite.get_global_transform()) * sprite.get_rect()
+		box = rect if box.size == Vector2.ZERO else box.merge(rect)
+	return box
+
+
+## Nível 10 em velocidade real: o pedido anda, um acerto no dourado e um perigo batendo.
+func _gif_v9() -> void:
+	var done := false
+	var attempt := 0
+	var deadline := Time.get_ticks_msec() + 420000
+	while not done and attempt < 16 and Time.get_ticks_msec() < deadline:
+		done = await _take_v9(attempt)
+		attempt += 1
+	if not done:
+		print("nenhuma tentativa completa; ficou a última")
+	var dir := folder.path_join("gif_v9")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	for i in _images.size():
+		_images[i].save_png(dir.path_join("f_%04d.png" % i))
+
+
+## Uma puxada para o v9: o dourado, um alvo do pedido ou um perigo.
+func _v9_drag(game: Control, what: String) -> Vector2:
+	var run: RefCounted = game.get("run")
+	if what == "gold":
+		return _find_gold(run)
+	if what == "danger":
+		return _v8_drag(game, "danger", [])
+	var kind := str((run.wish as Dictionary).get("kind", ""))
+	for name: String in [kind, "balloon", "ducks", "blocks", "bear", "train"]:
+		var drag := _find_contact(run, name)
+		if drag != Vector2.ZERO:
+			return drag
+	return Vector2.ZERO
+
+
+func _v9_throw(game: Control, what: String, patience: int) -> bool:
+	var run: RefCounted = game.get("run")
+	var drag := _v9_drag(game, what)
+	var guard := 0
+	while drag == Vector2.ZERO and guard < patience:
+		guard += 1
+		await _frames(game, 1)
+		drag = _v9_drag(game, what)
+	if drag == Vector2.ZERO:
+		return false
+	await _aim_to(game, drag, 8)
+	guard = 0
+	while not run.can_throw() and guard < 60:
+		guard += 1
+		await _frames(game, 1)
+	await _frames(game, 2)
+	var again := _v9_drag(game, what)
+	if again == Vector2.ZERO:
+		return false
+	await _aim_to(game, again, 2)
+	_let_go(game)
+	await _frames(game, 6)
+	return true
+
+
+func _take_v9(attempt: int) -> bool:
+	var game := await _open_quiet(10)
+	var run: RefCounted = game.get("run")
+	for node: Node in game.find_child("BallStage", true, false).get_children():
+		if node is Sprite2D and (node as Sprite2D).material is ShaderMaterial:
+			(node as Sprite2D).material = null
+	pending = {}
+	await _play(game, 5.0 + attempt * 2.7)
+	var guard := 0
+	while not run.can_throw() and guard < 900:
+		guard += 1
+		game.call("advance", STEP)
+	pending = {}
+	guard = 0
+	while guard < 60 and (_v9_drag(game, "gold") == Vector2.ZERO or _v9_drag(game, "danger") == Vector2.ZERO):
+		guard += 1
+		for i in 20:
+			game.call("advance", STEP)
+	if str(game.get("state")) != "play" or _v9_drag(game, "gold") == Vector2.ZERO or _v9_drag(game, "danger") == Vector2.ZERO:
+		print("tentativa ", attempt, ": sem dourado ou perigo")
+		return false
+	_images.clear()
+	_frame = 0
+	var score := int(run.score)
+	var wish: Dictionary = run.wish
+	var had := int(wish.get("have", 0))
+	var done_before := int(run.wishes_done)
+	await _frames(game, 12)
+	if not await _v9_throw(game, "gold", 30):
+		print("tentativa ", attempt, ": dourado fugiu")
+		return false
+	await _frames(game, 12)
+	var gold_ok := int(run.score) > score
+	var wished := await _v9_throw(game, "wish", 30)
+	await _frames(game, 6)
+	var bad := await _v9_throw(game, "danger", 45)
+	var tail := clampi(210 - _frame, 18, 80)
+	await _frames(game, tail)
+	var progressed := int(run.wishes_done) > done_before or int((run.wish as Dictionary).get("have", 0)) > had
+	print("tentativa ", attempt, ": dourado ", gold_ok, " pedido ", progressed, " perigo ", bad, " quadros ", _frame, " (", snappedf(_frame / 15.0, 0.1), " s)")
+	return gold_ok and progressed and bad and _frame <= 240
+
+
+## Puxada que encosta em `kind` (alvo ou perigo) se soltar agora; a do meio das que servem.
+func _find_contact(run: RefCounted, kind: String, air: bool = false) -> Vector2:
+	var found: Array[Vector2] = []
+	for length_i in 34:
+		for angle_i in 45:
+			var angle := deg_to_rad(-55.0 + 2.5 * angle_i)
+			var drag := Vector2(sin(angle), cos(angle)) * (14.0 + 3.6 * length_i)
+			var path: Dictionary = run.call("aim", drag)
+			if not bool(path.ok) or bool(path.bonus) or int(path.contact_lane) == 0 or (air and float(path.end_h) < 30.0):
+				continue
+			var danger := str((path.danger as Dictionary).get("kind", ""))
+			if kind in ["cloth", "hen"]:
+				if danger == kind:
+					found.append(drag)
+				continue
+			if danger != "":
+				continue
+			for o: Dictionary in run.objects:
+				if int(o.id) == int(path.target) and (kind == "" or str(o.kind) == kind):
+					found.append(drag)
+	return Vector2.ZERO if found.is_empty() else found[found.size() / 2]
+
+
+## Quadro a quadro (a cada 2 passos) do instante do contato, um tipo por tira: conferir que a bolinha para no corpo.
+func _hit_frames() -> void:
+	for kind: String in ["balloon", "blocks", "bear", "ducks", "train", "loco", "cloth", "hen"]:
+		var drag := Vector2.ZERO
+		var game: Control
+		for level: int in [5, 10, 3, 8]:
+			game = await _open(level, "")
+			var run_try: RefCounted = game.get("run")
+			for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat"]:
+				state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+			for n in 260:
+				for i in 12:
+					game.call("advance", STEP)
+				if str(game.get("state")) == "play" and bool(run_try.call("can_throw")):
+					drag = _find_contact(run_try, kind)
+					if drag != Vector2.ZERO:
+						break
+			if drag != Vector2.ZERO:
+				break
+		if drag == Vector2.ZERO:
+			print("QUADROS sem chance para ", kind)
+			continue
+		var run: RefCounted = game.get("run")
+		var path: Dictionary = run.call("aim", drag)
+		var stage := game.find_child("BallStage", true, false) as Node2D
+		var unit := float(game.get("_unit"))
+		var spot: Vector2 = game.call("_on_screen", stage.call("project", float(path.end_x), float(path.end_z), float(path.end_h) + 20.0))
+		game.call("_touch_down", _origin(game))
+		game.set("_finger", _origin(game) + drag * unit)
+		game.call("advance", STEP)
+		game.call("_touch_up", _origin(game) + drag * unit)
+		var hit_in := int(round((float(path.hit_at) - float(run.time)) / STEP))
+		for i in maxi(0, hit_in - 7):
+			game.call("advance", STEP)
+		var strip: Image = null
+		for n in 10:
+			game.call("advance", STEP)
+			if n % 2 == 1:
+				game.call("advance", STEP)
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			if strip == null:
+				strip = Image.create(5 * 200, 2 * 220, false, image.get_format())
+			var from := Vector2i(clampi(int(spot.x) - 100, 0, image.get_width() - 200), clampi(int(spot.y) - 110, 0, image.get_height() - 220))
+			strip.blit_rect(image, Rect2i(from, Vector2i(200, 220)), Vector2i((n % 5) * 200, (n / 5) * 220))
+		strip.save_png(folder.path_join("quadros_%s.png" % kind))
+		print("QUADROS ", kind, " contato em ", snappedf(float(path.end_h), 1), " u, fileira ", path.contact_lane)
+
+
+## Dourado (18), o que o motor doura: sozinho, também pedido, o acerto e na frente do varal, nos níveis 6 e 10.
+func _gold_shots() -> void:
+	for level: int in [6, 10]:
+		var game := await _open_quiet(level)
+		var run: RefCounted = game.get("run")
+		run.wish = {"kind": "bear", "need": 3, "have": 0, "done": false, "points": 60}
+		for i in 200:
+			game.call("advance", STEP)
+		var chosen := _wait_gold(game, false)
+		if chosen.is_empty():
+			print("DOURADO sem alvo no nível ", level)
+			continue
+		var tag := "g_l%d_" % level
+		await save(tag + "a_sozinho")
+		run.wish = {"kind": str(chosen.kind), "need": 3, "have": 0, "done": false, "points": 60}
+		for i in 110:
+			game.call("advance", STEP)
+		_wait_gold(game, false)
+		await save(tag + "b_pedido")
+		var drag := Vector2.ZERO
+		for n in 300:
+			chosen = _wait_gold(game, false)
+			drag = _find_gold(run)
+			if drag != Vector2.ZERO and bool(run.call("can_throw")):
+				break
+			for i in 8:
+				game.call("advance", STEP)
+		if drag == Vector2.ZERO:
+			print("DOURADO sem puxada no nível ", level)
+			continue
+		var unit := float(game.get("_unit"))
+		game.call("_touch_down", _origin(game))
+		game.set("_finger", _origin(game) + drag * unit)
+		game.call("advance", STEP)
+		game.call("_touch_up", _origin(game) + drag * unit)
+		var score := int(run.score)
+		for i in 120:
+			game.call("advance", STEP)
+			if int(run.score) != score:
+				break
+		for i in 8:
+			game.call("advance", STEP)
+		await save(tag + "c_acerto")
+		game = await _open_quiet(level)
+		run = game.get("run")
+		for i in 200:
+			game.call("advance", STEP)
+		if _wait_gold(game, true).is_empty():
+			print("DOURADO sem varal no nível ", level)
+			continue
+		await save(tag + "d_varal")
+
+
+func _open_quiet(level: int) -> Control:
+	var game := await _open(level, "")
+	for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat", "gold"]:
+		state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+	return game
+
+
+## Anda até haver um dourado parado à vista no campo (e, se pedido, o varal em pé).
+func _wait_gold(game: Control, cloth: bool) -> Dictionary:
+	var run: RefCounted = game.get("run")
+	for n in 3000:
+		if str(game.get("state")) == "play" and (not cloth or (run.plan.waves[run.wave] as Dictionary).has("cloth")):
+			for o: Dictionary in run.objects:
+				if bool(o.get("gold", false)) and str(o.state) == "idle" and absf(float(o.x)) < 120.0:
+					return o
+		game.call("advance", STEP)
+	return {}
+
+
+## Puxada que acerta o dourado se soltar agora.
+func _find_gold(run: RefCounted) -> Vector2:
+	var found: Array[Vector2] = []
+	for length_i in 34:
+		for angle_i in 45:
+			var angle := deg_to_rad(-55.0 + 2.5 * angle_i)
+			var drag := Vector2(sin(angle), cos(angle)) * (14.0 + 3.6 * length_i)
+			var path: Dictionary = run.call("aim", drag)
+			if not bool(path.ok) or bool(path.bonus) or not (path.danger as Dictionary).is_empty():
+				continue
+			for o: Dictionary in run.objects:
+				if int(o.id) == int(path.target) and bool(o.get("gold", false)):
+					found.append(drag)
+	return Vector2.ZERO if found.is_empty() else found[found.size() / 2]
+
+
+## Pedido (17.2): entrada grande, 0/3 e 2/3 de cada tipo, e a dois.
+func _wish_shots() -> void:
+	var fills := {"balloon": ["balloon_blue", "balloon_yellow"], "blocks": ["block_roof", "block_star"],
+			"bear": ["bear", "bear"], "ducks": ["duck", "duck"]}
+	for duo: String in ["", "pipoca"]:
+		var game := await _open(5, duo)
+		var run: RefCounted = game.get("run")
+		for i in 60:
+			game.call("advance", STEP)
+		for kind: String in (fills if duo == "" else {"balloon": fills.balloon}):
+			var tag := kind + ("_duo" if duo != "" else "")
+			run.wish = {"kind": kind, "need": 3, "have": 0, "done": false, "points": 60}
+			for i in 24:
+				game.call("advance", STEP)
+			await save("p_" + tag + "_a_entrada")
+			for i in 70:
+				game.call("advance", STEP)
+			await save("p_" + tag + "_b_0de3")
+			run.wish.have = 2
+			game.set("_wish_fill", Array(fills[kind], TYPE_STRING, &"", null))
+			game.set("_hud_wish", "-")
+			for i in 40:
+				game.call("advance", STEP)
+			await save("p_" + tag + "_c_2de3")
+		game.call("cancel")
+		await process_frame
+
+
+## A puxada para o roteiro do v8: um balão de cor ainda não usada (o mais alto no ar), uma torre ou um perigo.
+func _v8_drag(game: Control, what: String, used: Array) -> Vector2:
+	var run: RefCounted = game.get("run")
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	var found: Array = []
+	for length_i in 34:
+		for angle_i in 45:
+			var angle := deg_to_rad(-55.0 + 2.5 * angle_i)
+			var drag := Vector2(sin(angle), cos(angle)) * (14.0 + 3.6 * length_i)
+			var path: Dictionary = run.call("aim", drag)
+			if not bool(path.ok) or bool(path.bonus) or int(path.contact_lane) == 0:
+				continue
+			var danger := str((path.danger as Dictionary).get("kind", ""))
+			if what == "danger":
+				if danger in ["cloth", "hen"]:
+					found.append([float(path.end_h) + (100.0 if danger == "cloth" else 0.0), drag])
+				continue
+			if danger != "":
+				continue
+			for o: Dictionary in run.objects:
+				if int(o.id) != int(path.target) or str(o.kind) != what:
+					continue
+				if what == "balloon" and str(stage.call("hit_art", int(o.id), "balloon")) in used:
+					continue
+				found.append([float(path.end_h), drag])
+	if found.is_empty():
+		return Vector2.ZERO
+	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	# Entre os mais altos, o do meio (o menos apertado).
+	return found[found.size() / 6][1]
+
+
+## Espera a puxada existir (filmando), mira, ajusta e solta. Devolve a altura do contato (-1 = não deu).
+func _v8_throw(game: Control, what: String, used: Array, patience: int) -> float:
+	var run: RefCounted = game.get("run")
+	var guard := 0
+	var drag := _v8_drag(game, what, used)
+	while drag == Vector2.ZERO and guard < patience:
+		guard += 1
+		await _frames(game, 1)
+		drag = _v8_drag(game, what, used)
+	if drag == Vector2.ZERO:
+		return -1.0
+	await _aim_to(game, drag, 8)
+	guard = 0
+	while not run.can_throw() and guard < 60:
+		guard += 1
+		await _frames(game, 1)
+	await _frames(game, 2)
+	var again := _v8_drag(game, what, used)
+	if again == Vector2.ZERO:
+		return -1.0
+	await _aim_to(game, again, 2)
+	var path: Dictionary = run.call("aim", again)
+	if what == "balloon":
+		used.append(str((game.find_child("BallStage", true, false) as Node2D).call("hit_art", int(path.target), "balloon")))
+	_let_go(game)
+	await _frames(game, 6)
+	return float(path.end_h)
+
+
+func _gif_v8() -> void:
+	var done := false
+	var attempt := 0
+	var deadline := Time.get_ticks_msec() + 420000
+	while not done and attempt < 16 and Time.get_ticks_msec() < deadline:
+		done = await _take_v8(attempt)
+		attempt += 1
+	if not done:
+		print("nenhuma tentativa completa; ficou a última")
+	var dir := folder.path_join("gif_v8")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	for i in _images.size():
+		_images[i].save_png(dir.path_join("f_%04d.png" % i))
+
+
+func _take_v8(attempt: int) -> bool:
+	var game := await _open([5, 8, 5, 10][attempt % 4], "")
+	var run: RefCounted = game.get("run")
+	for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat"]:
+		state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+	for node: Node in game.find_child("BallStage", true, false).get_children():
+		if node is Sprite2D and (node as Sprite2D).material is ShaderMaterial:
+			(node as Sprite2D).material = null
+	pending = {}
+	await _play(game, 6.0 + attempt * 2.9)
+	var guard := 0
+	while not run.can_throw() and guard < 900:
+		guard += 1
+		game.call("advance", STEP)
+	pending = {}
+	# Só tenta quando as três coisas estão ao alcance.
+	guard = 0
+	while guard < 60 and (_v8_drag(game, "balloon", []) == Vector2.ZERO or _v8_drag(game, "blocks", []) == Vector2.ZERO
+			or _v8_drag(game, "danger", []) == Vector2.ZERO):
+		guard += 1
+		for i in 20:
+			game.call("advance", STEP)
+		if str(game.get("state")) != "play" or not run.can_throw():
+			guard += 1
+	if str(game.get("state")) != "play" or _v8_drag(game, "danger", []) == Vector2.ZERO:
+		print("tentativa ", attempt, ": sem perigo ao alcance")
+		return false
+	_images.clear()
+	_frame = 0
+	run.wish = {"kind": "balloon", "need": 3, "have": 1, "done": false, "points": 60}
+	game.call("_sync_wish")
+	game.set("_wish_fill", Array(["balloon_pink"], TYPE_STRING, &"", null))
+	var before := int(run.wishes_done)
+	var used: Array = ["balloon_pink"]
+	await _frames(game, 18)
+	var heights: Array = []
+	for n in 2:
+		var h: float = await _v8_throw(game, "balloon", used, 30)
+		if h < 0.0:
+			print("tentativa ", attempt, ": sem balão ", n)
+			return false
+		heights.append(snappedf(h, 1.0))
+	var tower: float = await _v8_throw(game, "blocks", [], 30)
+	var bad: float = await _v8_throw(game, "danger", [], 30)
+	var fill_now: Array = (game.get("_wish_fill") as Array).duplicate()
+	await _frames(game, 18)
+	var wished := int(run.wishes_done) > before
+	print("tentativa ", attempt, ": balões ", heights, " torre ", tower, " perigo ", bad, " pedido ", wished, " miradas ", used, " na placa ", fill_now, " quadros ", _frame, " (", snappedf(_frame / 15.0, 0.1), " s)")
+	return wished and used.size() >= 3 and used[1] != used[2] and tower >= 0.0 and bad >= 0.0 and heights.max() >= 25.0 and _frame <= 260
 
 
 ## Velocidade real (um quadro a cada 4 passos = 15 por segundo, nada acelerado): acerto no fundo, mira adiantada,

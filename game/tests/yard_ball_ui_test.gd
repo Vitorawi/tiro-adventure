@@ -268,6 +268,8 @@ func _match_and_again() -> void:
 	check(seat.y + 130.0 * unit <= game.size.y - 12.0 * unit, "puxada inteira cabe: %.0f de %.0f" % [seat.y + 130.0 * unit, game.size.y])
 	var plate := game.find_child("WishPlate", true, false) as Control
 	check(plate != null and (run.wish.is_empty() or (plate.visible and int(plate.get_meta("need")) == int(run.wish.need))), "plaquinha do pedido com os lugares")
+	_wish_call(game, run, plate)
+	_gold_target(game, run)
 	_edge_texts(game)
 	# Puxar para cima cancela sem gastar.
 	await _drag(Vector2(0, -90))
@@ -389,6 +391,72 @@ func _exits() -> void:
 	check(_game() == null and _restored(), "Fechar no cartão do fim devolve abas e HUD")
 
 
+## Pedido claro (17.2): nome, lugares cheios com o que foi acertado e a chamada dos alvos.
+func _wish_call(game: Control, run: RefCounted, plate: Control) -> void:
+	var real: Dictionary = run.wish
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	var names := {"balloon": "Qualquer balão", "blocks": "Bloquinhos", "bear": "Ursinhos", "ducks": "Patinhos"}
+	for kind: String in names:
+		run.wish = {"kind": kind, "need": 3, "have": 0, "done": false, "points": 60}
+		_advance(game, 0.2)
+		check(str(plate.get_meta("title")) == names[kind] and int(plate.get_meta("have")) == 0, "placa de " + kind)
+		check(int(plate.get_meta("font_px")) >= 12, "nome legível")
+		check(plate.scale.x > 1.3 and float(stage.get("_call_left")) > 0.5, "o pedido entra grande e chama os alvos: " + kind)
+		var big := plate.get_global_rect()
+		check(big.position.x >= 0.0 and big.end.x <= game.size.x, "placa grande cabe na tela: " + kind)
+		_advance(game, 1.4)
+		check(is_equal_approx(plate.scale.x, 1.0) and float(stage.get("_call_left")) <= 0.0, "a placa vai para o lugar")
+		check(plate.position.x >= 0.0 and plate.position.x + plate.size.x <= game.size.x, "placa cabe na tela: " + kind)
+	run.wish = {"kind": "balloon", "need": 3, "have": 0, "done": false, "points": 60}
+	_advance(game, 1.6)
+	# Cada acerto guarda o desenho do próprio balão (a festa também conta).
+	var expected: Array = []
+	for id: int in [900, 901]:
+		run.wish.have = int(run.wish.have) + 1
+		game.call("_fill_wish", "party" if id == 901 else "balloon", id)
+		expected.append(str(stage.call("hit_art", id, "balloon")))
+		_advance(game, STEP)
+	check(plate.get_meta("art") == expected and expected[0] != expected[1], "lugares com as cores acertadas: " + str(plate.get_meta("art")))
+	run.wish = real
+	_advance(game, 1.6)
+
+
+## Dourado e alvos menores (18): o desenho encolhe com o pé no chão, o contorno e o "×2" aparecem e o acerto estoura.
+func _gold_target(game: Control, run: RefCounted) -> void:
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	var target: Dictionary = {}
+	for o: Dictionary in run.objects:
+		if str(o.kind) in ["balloon", "ducks", "bear", "train"] and str(o.state) == "idle":
+			target = o
+	if target.is_empty():
+		check(false, "havia um alvo para dourar")
+		return
+	var before := target.duplicate()
+	for o: Dictionary in run.objects:
+		o["gold"] = false
+	_advance(game, STEP)
+	var node: Node2D = (stage.get("_objects") as Dictionary)[target.id].node
+	var full := node.scale.x
+	target["size"] = 0.88
+	target["gold"] = true
+	_advance(game, STEP)
+	var entry: Dictionary = (stage.get("_objects") as Dictionary)[target.id]
+	check(node.scale.x < full * 0.93, "o desenho encolhe junto")
+	check(entry.has("gold_rim") and (entry.gold_rim[0] as Sprite2D).visible, "contorno dourado")
+	check(load("res://assets/fonts/font_wood.tres").has_char(0x00D7), "a fonte da casa tem o ×")
+	check(int(stage.get("GOLD_TEXT")) >= 14, "plaquinha ×2 legível")
+	game.call("_handle", [{"type": "hit", "x": float(target.x), "z": float(target.z), "h": float(target.h), "id": 999,
+			"points": 100, "bounces": 0, "bonus": false, "giant": false, "gold": true, "kind": str(target.kind), "object": int(target.id)}] as Array[Dictionary])
+	check(str(load("res://scripts/state/yard_ball.gd").call("level_cfg", 6).text) == "Dourado vale o dobro!", "texto do nível 6")
+	target["gold"] = false
+	_advance(game, STEP)
+	check(not (entry.gold_rim[0] as Sprite2D).visible, "sem dourado, sem contorno")
+	if before.has("size"):
+		target["size"] = before.size
+	else:
+		target["size"] = 1.0
+
+
 func _duo() -> void:
 	_fresh()
 	var progress: RefCounted = state.get("progress")
@@ -414,6 +482,10 @@ func _duo() -> void:
 	_advance(game, 2.0)
 	var label := game.find_child("BallDuo", true, false) as Label
 	check(label.visible and "Pipoca" in label.text, "placar a dois: " + label.text)
+	_advance(game, 1.6)
+	var plate := game.find_child("WishPlate", true, false) as Control
+	var pill: Rect2 = game.get("_duo_rect")
+	check(plate.visible and plate.position.x + plate.size.x < pill.position.x, "a dois: placa e placar lado a lado")
 	guard_loop(game, game.get("run"), 0.3)
 	_advance(game, 3.0)
 	await frames(4)

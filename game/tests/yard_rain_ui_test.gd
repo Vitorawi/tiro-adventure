@@ -49,6 +49,7 @@ func _run() -> void:
 
 	await _tutorial()
 	await _control()
+	_poses()
 	await _match()
 	await _exits()
 
@@ -233,6 +234,72 @@ func _control() -> void:
 	root.push_input(motion, true)
 	check(is_equal_approx(float(game.get("target")), before), "mouse emulado ignorado")
 	_mouse(Vector2(180, 700), false)
+
+
+## Avança `count` quadros com o dedo em `from + path(i)` (px) e conta trocas de lado e de tipo de pose.
+func _pose_changes(game: Control, count: int, path: Callable) -> Dictionary:
+	var stage: Node2D = game.find_child("RainStage", true, false)
+	var from := Vector2(180, 700)
+	_touch(from, true)
+	var face := float(stage.get("_face"))
+	var kind := str(stage.get("_pose")).get_slice("_", 1)
+	var result := {"faces": 0, "poses": 0, "kinds": {}}
+	for i in count:
+		_drag(from + Vector2(float(path.call(i)), 0))
+		game.call("advance", STEP)
+		var now := str(stage.get("_pose")).get_slice("_", 1)
+		result.kinds[now] = int(result.kinds.get(now, 0)) + 1
+		if now != kind:
+			result.poses += 1
+			kind = now
+		if float(stage.get("_face")) != face:
+			result.faces += 1
+			face = float(stage.get("_face"))
+	_touch(from, false)
+	return result
+
+
+## Dedo quase parado não pode fazer o Tiro virar e trocar de pose sem parar; movimento de verdade vira na hora.
+func _poses() -> void:
+	var game := _game()
+	if game == null:
+		return
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 5
+	var shake := func(_i: int) -> float: return noise.randf_range(-2.0, 2.0)
+	var run: RefCounted = game.get("run")
+	var still := func() -> void:
+		run.falls.clear()
+		run.tower.clear()
+	for place: float in [0.0, 195.0, -195.0]:
+		still.call()
+		game.set("target", place)
+		game.call("advance", 0.6)
+		var seen := _pose_changes(game, 90, shake)
+		print("dedo tremendo em %d: %s" % [place, seen])
+		check(int(seen.faces) <= 1 and int(seen.poses) <= 6, "dedo quase parado em %d não fica virando: %s" % [place, seen])
+	# Entregando com o dedo tremendo em cima do pote.
+	still.call()
+	game.set("target", signf(float(run.pot.side)) * 120.0)
+	game.call("advance", 0.6)
+	for i in 6:
+		run.tower.append({"id": 9000 + i, "kind": "bone"})
+	var side := float(run.pot.side)
+	var pour := _pose_changes(game, 60, func(i: int) -> float: return side * minf(i * 5.0, 45.0) + noise.randf_range(-2.0, 2.0))
+	print("entregando: ", pour)
+	check(pour.kinds.has("pour") and int(pour.faces) <= 2 and int(pour.poses) <= 7, "entrega sem trocar de pose à toa: %s" % [pour])
+	# Zigue-zague de propósito: 4 idas e voltas, vira em todas.
+	still.call()
+	game.set("target", 0.0)
+	game.call("advance", 0.6)
+	var zigzag := _pose_changes(game, 144, func(i: int) -> float: return 40.0 * sin(TAU * i / 36.0))
+	print("zigue-zague: ", zigzag)
+	check(int(zigzag.faces) >= 7 and int(zigzag.faces) <= 9 and int(zigzag.kinds.get("run", 0)) > 90, "zigue-zague vira sempre: %s" % [zigzag])
+	# Arrasto devagar, com o toque chegando quadro sim, quadro não: corre sem piscar.
+	still.call()
+	var slow := _pose_changes(game, 90, func(i: int) -> float: return floorf(i / 2.0) * 0.9)
+	print("devagar: ", slow)
+	check(int(slow.faces) <= 1 and int(slow.poses) <= 4 and int(slow.kinds.get("run", 0)) > 60, "arrasto devagar corre sem piscar: %s" % [slow])
 
 
 func _match() -> void:

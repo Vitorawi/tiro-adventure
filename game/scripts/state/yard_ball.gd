@@ -4,12 +4,13 @@ extends RefCounted
 ## Mundo em unidades `u` (px a 360 de largura): `x` de lado (0 no centro), `z` distância (1 perto, 2 meio, 3 fundo), `h` altura.
 ## Conteúdo e números em `data/yard_ball.json`. Sem estado global, sem tela; a tela e o robô usam a MESMA `Run`.
 ## A força da puxada manda na distância (linear na tela, z 0,75 a 3,25); a bolinha cai e rola um pouco para a frente.
+## Colisão "encostou, acertou": em cada fileira a bolinha é comparada com o corpo DESENHADO (`bodies`), por `contact` (mira e jogo).
 ## Nada é sorteado depois do plano: trampolim, alvos, varal e cata-vento são funções do relógio, então a mira é exata.
 
 const STEP := 1.0 / 60.0
 const CONFIG := "res://data/yard_ball.json"
 const MAX_STEPS := 6000
-const TARGET_KINDS := ["blocks", "bear", "ducks", "train", "balloon", "gift", "star", "party"]
+const TARGET_KINDS := ["blocks", "bear", "ducks", "train", "loco", "balloon", "gift", "star", "party"]
 
 static var _data: Dictionary = {}
 
@@ -187,7 +188,10 @@ static func _wave(scene: Dictionary, level: int, rng: RandomNumberGenerator, opt
 static func _item(kind: String, lane: int, x: float, amplitude: float, speed: float, level: int, phase: float) -> Dictionary:
 	var d := data()
 	var rules: Dictionary = d.targets[kind]
-	var pace := 0.0 if lane == 1 else (maxf(speed, float(d.field.mid_speed)) if lane == 2 else maxf(speed * float(d.field.far_scale), float(d.targets.balloon.far_speed)))
+	var cfg := level_cfg(level)
+	var far_scale := float(cfg.get("far_scale", d.field.far_scale))
+	var pace := 0.0 if lane == 1 else (maxf(speed, float(d.field.mid_speed)) if lane == 2 else maxf(speed * far_scale, float(d.targets.balloon.far_speed)))
+	pace *= float(cfg.get("faster", 1.0))
 	# A coisa inteira fica à vista: metade visível da fileira menos a meia largura do grupo.
 	var reach := float(rules.width) * 0.5 + (int(rules.get("count", 1)) - 1) * float(rules.get("gap", 0.0)) * 0.5
 	if kind == "train":
@@ -297,6 +301,10 @@ class Run extends RefCounted:
 	var friend_brought := 0
 
 	var _serial := 0
+	var _gold_id := -1
+	var _gold_wait := 1.0
+	var _gold_from := -1000.0
+	var _gold_count := 0
 	var _cooldown := 0.0
 	var _distract_at := 0
 	## Medidas dos perigos: bolinhas que um perigo pegou, segundos que ele custou e passos com o trampolim tomado.
@@ -427,18 +435,6 @@ class Run extends RefCounted:
 		var rules: Dictionary = d.obstacles.cloth
 		return float(w.cloth) + float(rules.sway) * sin(TAU * at / float(rules.period))
 
-	## Qual roupa barra quem chega em (x) no instante `at` (-1 = vão, ou a roupa está caída).
-	func _cloth_at(x: float, at: float) -> int:
-		var center := cloth_x(at)
-		if is_nan(center):
-			return -1
-		var rules: Dictionary = d.obstacles.cloth
-		var count := int(rules.count)
-		for i in count:
-			if absf(x - center - (i - (count - 1) * 0.5) * float(rules.gap)) <= float(rules.width) * 0.5:
-				return -1 if at < float(_cloth_down.get(i, 0.0)) else i
-		return -1
-
 	# --- Galinha: a posição é função do relógio (só um susto a muda), então a mira é exata ---
 
 	## Onde a galinha estará em `at`: {present, x, lane, on_tramp, state, warn}.
@@ -501,12 +497,6 @@ class Run extends RefCounted:
 		_hen_spots[key] = spot
 		return spot
 
-	func _hen_catches(lane: int, x: float, at: float) -> bool:
-		var hen := hen_at(at)
-		var real := _one("hen")
-		return bool(hen.present) and lane == int(hen.lane) and str(hen.state) != "off" and (real.is_empty() or int(real.ball) < 0) \
-				and absf(x - float(hen.x)) <= float(d.obstacles.hen.width) * 0.5 + float(d.obstacles.hen.reach)
-
 	## Lado para onde o cata-vento está jogando no instante `at` (-1 ou 1).
 	func wind_side(at: float) -> float:
 		return 1.0 if fposmod(at / float(d.obstacles.wind.turn), 2.0) < 1.0 else -1.0
@@ -564,7 +554,7 @@ class Run extends RefCounted:
 		return {"x": clampf(x, -limit, limit), "z": z, "lane": _lane_of(z), "tap": tap, "power": power}
 
 	## Caminho inteiro previsto agora (o que acontece se soltar já): {ok, tap, power (0..1), x, z (queda), lane (fileira que
-	## alcança; 0 = entre fileiras), legs: [{from: Vector3(x, z, h), to, seconds, peak}] (voo; 2 com vento ou trampolim),
+	## alcança; 0 = entre fileiras; o voo/rolagem TERMINA no primeiro contato), end_h, contact_lane (0 = nada no caminho), legs: [{from: Vector3(x, z, h), to, seconds, peak}] (voo; 2 com vento ou trampolim),
 	## roll: {from, to} ({} = não rola), bonus (vai ao trampolim), bounce, hits_trampoline, bounces, end_x, end_z, end_lane,
 	## high, blocked, wind, seconds, target (id do alvo previsto, -1 = nada), danger: {kind, x, z, h, leg, s} ({} = livre),
 	## deflect: {x, z, side, to_x} do cata-vento ({} = não), land_at, hit_at}. `blind` (robô distraído) ignora galinha e varal.
@@ -581,8 +571,8 @@ class Run extends RefCounted:
 		var seconds := lerpf(float(flight.near), float(flight.far), reach)
 		var peak := lerpf(float(flight.peak), float(flight.peak_far), reach)
 		var from := Vector3(0.0, 0.0, 30.0)
-		var legs: Array = []
-		var at := time
+		var legs: Array = [{"from": from, "to": Vector3(x, z, 0.0), "seconds": seconds, "peak": peak, "t0": time}]
+		var at := time + seconds
 		var blocked := false
 		var wind := false
 		var bonus := false
@@ -590,49 +580,37 @@ class Run extends RefCounted:
 		var danger := {}
 		var deflect := {}
 		var cloth := -1
-		# Perigos do meio: a queda lá ou o voo para o fundo passando por cima.
-		var past := z > 2.0 + float(d.aim.window_back)
-		var s := clampf(2.0 / z, 0.0, 1.0) if past else 1.0
-		var cross_h := lerpf(30.0, 0.0, s) + peak * 4.0 * s * (1.0 - s)
-		var mid_x := x * s
-		if not giant and not blind and (lane == 2 or past):
-			var rules: Dictionary = d.obstacles.cloth
-			if lane == 2 or cross_h < float(rules.h) + float(rules.height) * 0.5:
-				cloth = _cloth_at(mid_x, time + seconds * s)
-		if cloth >= 0:
-			blocked = true
-			x = mid_x
-			z = 2.0
-			lane = 2
-			seconds *= s
-			peak *= s * s
-			legs.append({"from": from, "to": Vector3(x, z, cross_h if past else 0.0), "seconds": seconds, "peak": peak})
-			at += seconds
-			danger = {"kind": "cloth", "x": x, "z": 2.0, "h": float(d.obstacles.cloth.h), "leg": 0, "s": 1.0}
-		else:
-			var w: Dictionary = plan.waves[_wave_at(time + seconds * s)]
-			if (lane == 2 or past) and w.has("wind") and not _is_party(time + seconds * s) \
-					and absf(mid_x - float(w.wind)) <= float(d.obstacles.wind.radius):
-				wind = true
-				var mid := Vector3(mid_x, z * s, cross_h if past else 40.0)
-				legs.append({"from": from, "to": mid, "seconds": seconds * s, "peak": peak * s * s})
-				at += seconds * s
-				x = wind_exit(at)
-				deflect = {"x": mid_x, "z": 2.0, "side": wind_side(at), "to_x": x}
-				legs.append({"from": mid, "to": Vector3(x, z, 0.0), "seconds": float(flight.bounce), "peak": float(flight.peak), "kind": "wind"})
-				at += float(flight.bounce)
-			else:
-				legs.append({"from": from, "to": Vector3(x, z, 0.0), "seconds": seconds, "peak": peak})
-				at += seconds
-		var land_at := at
+		var roll := {}
+		var contact_lane := 0
 		var hit_at := at
-		if not blocked and lane == 2:
+		var found := _trace(legs[0], giant, blind)
+		if not found.is_empty() and str(found.contact.kind) == "wind":
+			# O vento pega no meio do caminho e joga de lado: o resto do voo vai para a saída.
+			wind = true
+			_cut(legs[0], float(found.s))
+			var mid: Vector3 = legs[0].to
+			x = wind_exit(float(found.at))
+			z = maxf(z, mid.y + 0.05)
+			deflect = {"x": mid.x, "z": mid.y, "side": wind_side(float(found.at)), "to_x": x}
+			legs.append({"from": mid, "to": Vector3(x, z, 0.0), "seconds": float(flight.bounce), "peak": float(flight.peak), "kind": "wind",
+					"t0": float(found.at)})
+			at = float(found.at) + float(flight.bounce)
+			found = _trace(legs[1], giant, blind)
+		var land_at := at
+		hit_at = at
+		if not found.is_empty():
+			# Parou no ar: a última perna termina no contato.
+			_cut(legs[-1], float(found.s))
+			var stop: Vector3 = legs[-1].to
+			x = stop.x
+			z = stop.y
+			land_at = float(found.at)
+		else:
 			var width := tramp_width(2, at)
-			if width > 0.0 and absf(x - tramp_x(2, at)) <= width * 0.5 + float(d.hit.tramp_extra):
-				var hen := hen_at(at)
-				if not blind and bool(hen.on_tramp):
+			if lane == 2 and not wind and width > 0.0 and absf(x - tramp_x(2, at)) <= width * 0.5 + float(d.hit.tramp_extra):
+				if not blind and bool(hen_at(at).on_tramp):
 					danger = {"kind": "hen", "x": x, "z": 2.0, "h": 0.0, "leg": legs.size() - 1, "s": 1.0}
-				elif not wind:
+				else:
 					bonus = true
 					var up := float(flight.bonus)
 					var best := _best_far(at + up)
@@ -640,54 +618,70 @@ class Run extends RefCounted:
 					if not best.is_empty():
 						target = int(best.id)
 						goal = Vector3(_object_x(best, at + up), 3.0, float(best.h))
-					legs.append({"from": Vector3(x, z, 0.0), "to": goal, "seconds": up, "peak": float(flight.bonus_peak), "kind": "bonus"})
+					legs.append({"from": Vector3(x, z, 0.0), "to": goal, "seconds": up, "peak": float(flight.bonus_peak), "kind": "bonus", "t0": at})
 					x = goal.x
 					z = 3.0
 					lane = 3
 					hit_at = at + up
-		var roll := {}
-		if not blocked and not bonus and danger.is_empty():
-			if not blind and _hen_catches(lane, x, land_at):
-				danger = {"kind": "hen", "x": x, "z": float(lane), "h": 0.0, "leg": legs.size() - 1, "s": 1.0}
 			else:
-				var forward := float(flight.roll_z)
-				var height := 0.0
-				if lane > 0:
-					var to_lane := maxf(0.0, lane - z)
-					hit_at = land_at + float(flight.roll_seconds) * to_lane / float(flight.roll_z)
-					var found := _find_targets(lane, x, giant, hit_at)
-					if not found.is_empty():
-						var o: Dictionary = found[0]
-						target = int(o.id)
-						forward = to_lane
-						height = float(o.h)
-				if forward > 0.001:
-					roll = {"from": Vector3(x, z, 0.0), "to": Vector3(x, z + forward, height)}
-				else:
-					(legs[-1] as Dictionary).to = Vector3(x, z, height)
+				# Caiu curto: rola até `roll_reach` para alcançar o que está logo adiante.
+				var speed := float(flight.roll_z) / float(flight.roll_seconds)
+				var ground := {"from": Vector3(x, z, 0.0), "to": Vector3(x, z + float(flight.roll_reach), 0.0),
+						"seconds": float(flight.roll_reach) / speed, "peak": 0.0, "t0": at}
+				found = _trace(ground, giant, blind)
+				if not found.is_empty():
+					_cut(ground, float(found.s))
+				elif danger.is_empty():
+					_cut(ground, float(flight.roll_z) / float(flight.roll_reach))
+				roll = ground
+		var end_h := 0.0
+		if not found.is_empty():
+			contact_lane = int(found.lane)
+			lane = contact_lane
+			hit_at = float(found.at)
+			var last: Dictionary = roll if not roll.is_empty() else legs[-1]
+			var stop: Vector3 = last.to
+			x = stop.x
+			z = stop.y
+			end_h = stop.z
+			var what: Dictionary = found.contact
+			match str(what.kind):
+				"hit":
+					target = int(what.found[0].id)
+				"cloth":
+					blocked = true
+					cloth = int(what.index)
+					danger = {"kind": "cloth", "x": x, "z": z, "h": end_h, "leg": legs.size() - 1, "s": 1.0}
+				"hen":
+					danger = {"kind": "hen", "x": x, "z": z, "h": end_h, "leg": legs.size() - 1, "s": 1.0}
+				"wind":
+					# Rolando no cabinho do cata-vento: para ali.
+					danger = {"kind": "wind", "x": x, "z": z, "h": end_h, "leg": legs.size() - 1, "s": 1.0}
+		elif not bonus:
+			if not roll.is_empty():
+				z = (roll.to as Vector3).y
+			lane = _lane_of(z) if danger.is_empty() else lane
 		var total := 0.0
 		for leg: Dictionary in legs:
 			total += float(leg.seconds)
 		var end_z := z
 		if not roll.is_empty():
-			end_z = (roll.to as Vector3).y
-			roll["seconds"] = float(flight.roll_seconds) * (end_z - z) / float(flight.roll_z)
 			total += float(roll.seconds)
 		var after: Array = []
 		for i in range(1, legs.size()):
 			after.append(legs[i].to)
 		return {"ok": true, "tap": first.tap, "power": first.power, "x": first.x, "z": first.z, "raw_z": first.z, "lane": first.lane,
 				"legs": legs, "roll": roll, "bonus": bonus, "bounce": after, "hits_trampoline": bonus, "bounces": int(bonus or wind),
-				"end_x": x, "end_z": end_z, "end_lane": lane, "high": false, "blocked": blocked, "wind": wind, "seconds": total,
-				"target": target, "giant": giant, "ready": can_throw(), "danger": danger, "deflect": deflect, "cloth": cloth,
-				"land_at": land_at, "hit_at": hit_at}
+				"end_x": x, "end_z": end_z, "end_h": end_h, "end_lane": lane, "contact_lane": contact_lane, "high": false, "blocked": blocked,
+				"wind": wind, "seconds": total, "target": target, "giant": giant, "ready": can_throw(), "danger": danger, "deflect": deflect,
+				"cloth": cloth, "land_at": land_at, "hit_at": hit_at}
 
 	## O melhor alvo do fundo no instante `at` (para onde o trampolim joga).
 	func _best_far(at: float) -> Dictionary:
 		var best := {}
 		var value := -1.0
 		for o: Dictionary in objects:
-			if int(o.lane) != 3 or not hittable(o) or absf(_object_x(o, at)) > YardBall.half_visible(3.0) - 10.0:
+			if int(o.lane) != 3 or not hittable(o) or o.kind == "loco" or absf(_object_x(o, at)) > YardBall.half_visible(3.0) - 10.0:
 				continue
 			var worth := float(d.targets[str(o.kind)].get("factor", 0.1))
 			if worth > value:
@@ -703,32 +697,138 @@ class Run extends RefCounted:
 		p.z += float(leg.peak) * 4.0 * s * (1.0 - s)
 		return p
 
-	## Alvos que uma bolinha chegando em (lane, x) no instante `at` acerta; o primeiro é o mais perto. Gigante pega todos.
-	func _find_targets(lane: int, x: float, giant: bool, at: float) -> Array:
-		if lane <= 0:
-			return []
-		var tolerance := float(d.hit.tolerance) + (float(d.hit.easy_extra) if level <= int(d.hit.easy_until) else 0.0)
-		if giant:
-			tolerance += float(d.hit.giant_extra)
-		if lane == 3:
-			tolerance += float(d.hit.far_extra)
-		var best: Array = []
-		var best_distance := 1.0e9
-		var all: Array = []
+	## Onde o desenho do objeto está em `at`: {x, lo, hi (alturas sobre o chão), half}.
+	func body(o: Dictionary, at: float) -> Dictionary:
+		var bodies: Dictionary = d.bodies
+		var kind := str(o.kind)
+		var key := kind if kind != "train" else ("train_blue" if int(o.id) % 2 == 0 else "train_pink")
+		var b: Array = bodies[key]
+		var x := float(o.x) if kind in ["hen", "wind", "cat"] else _object_x(o, at)
+		var h := float(o.h)
+		var top := float(b[2])
+		match kind:
+			"bear":
+				var room := YardBall.half_visible(float(o.lane)) - float(o.width) * 0.5 - 4.0
+				x = clampf(x, -room, room)
+			"balloon":
+				var rules: Dictionary = d.targets.balloon
+				if level >= int(rules.rise_from):
+					h = float(rules.h) + float(rules.rise) * sin(at * 1.7 + float(o.get("phase", 0.0)) * TAU)
+			"blocks":
+				top = float((bodies.block_tops as Array)[clampi(int(o.hp), 1, 3)])
+		var size := float(o.get("size", 1.0))
+		# Encolhe em volta do ponto em que o desenho se apoia (o chão, ou o meio do balão e da estrela).
+		var anchor := h + (46.0 if kind == "party" else 0.0)
+		var shift := 46.0 if kind == "party" else 0.0
+		return {"x": x, "half": float(b[0]) * size, "lo": anchor + (float(b[1]) - shift) * size, "hi": anchor + (top - shift) * size}
+
+	## A ÚNICA conta de colisão (mira e jogo): bolinha com centro na altura `h` + 0,8 raio, em (x, fileira), no instante `at`.
+	## {} = passa; {kind: "cloth", index}, {kind: "hen"}, {kind: "wind"} ou {kind: "hit", found: [alvos, o primeiro vale]}.
+	## Perigo vem na frente do alvo da mesma fileira e só bate se o desenho encosta; alvo tem folga generosa.
+	func contact(lane: int, x: float, h: float, at: float, giant: bool, blind: bool = false) -> Dictionary:
+		var hit_rules: Dictionary = d.hit
+		var radius := float(hit_rules.radius) * (2.0 if giant else 1.0)
+		var centre := Vector2(x, h + radius * 0.8)
+		var bodies: Dictionary = d.bodies
+		# Alvo acertado em cheio (centro da bolinha no desenho) ganha do perigo em que ela só raspa.
+		var full := false
+		for o: Dictionary in objects:
+			if int(o.lane) == lane and hittable(o):
+				var solid := body(o, at)
+				full = full or _touches(centre, float(solid.x), float(solid.half), float(solid.lo), float(solid.hi), 0.0)
+		var near := 0.0 if full else radius + float(hit_rules.danger_slack)
+		if not blind:
+			var hen := hen_at(at)
+			var real := _one("hen")
+			if bool(hen.present) and int(hen.lane) == lane and str(hen.state) != "off" and (real.is_empty() or int(real.ball) < 0):
+				var b: Array = bodies.hen
+				if _touches(centre, float(hen.x), float(b[0]), float(b[1]), float(b[2]), near):
+					return {"kind": "hen"}
+		# Varal e cata-vento só batem depois de aparecer inteiros na troca de cena.
+		var shown := fposmod(at, float(d.match.wave_seconds)) >= float(d.match.enter)
+		if lane == 2 and shown and not giant and not _is_party(at):
+			var w: Dictionary = plan.waves[_wave_at(at)]
+			if not blind and w.has("cloth"):
+				var rules: Dictionary = d.obstacles.cloth
+				var b: Array = bodies.cloth
+				var count := int(rules.count)
+				for i in count:
+					var at_x := cloth_x(at) + (i - (count - 1) * 0.5) * float(rules.gap)
+					if at >= float(_cloth_down.get(i, 0.0)) and _touches(centre, at_x, float(b[0]), float(b[1]), float(b[2]), near):
+						return {"kind": "cloth", "index": i}
+			if w.has("wind"):
+				var wheel: Array = bodies.wind
+				var stick: Array = bodies.stick
+				var middle := Vector2(float(w.wind), float(d.obstacles.wind.h))
+				if centre.distance_to(middle) <= float(wheel[0]) + near or _touches(centre, middle.x, float(stick[0]), float(stick[1]), float(stick[2]), near):
+					return {"kind": "wind"}
+		var slack := float(hit_rules.slack_easy if level <= int(hit_rules.easy_until) else hit_rules.slack)
+		var old := float(hit_rules.tolerance) + (float(hit_rules.easy_extra) if level <= int(hit_rules.easy_until) else 0.0)
+		var wanted := str(wish.get("kind", ""))
+		var found: Array = []
+		var best := 1.0e9
+		var first := -1
 		for o: Dictionary in objects:
 			if int(o.lane) != lane or not hittable(o):
 				continue
-			var distance := absf(x - _object_x(o, at))
-			if distance > float(o.width) * 0.5 + tolerance:
+			var shape := body(o, at)
+			var side := maxf(float(shape.half) + radius + slack, float(o.width) * 0.5 + old)
+			if giant:
+				side += float(hit_rules.giant_extra)
+			var distance := absf(x - float(shape.x))
+			if distance > side or centre.y < float(shape.lo) - radius - slack or centre.y > float(shape.hi) + radius + slack:
 				continue
-			all.append(o)
-			if distance < best_distance:
-				best_distance = distance
-				best = [o]
-		if giant and not all.is_empty():
-			all.erase(best[0])
-			best.append_array(all)
-		return best
+			# Dois encostados: o que a bolinha encosta mais (no balão, o próprio balão antes do barbante); quase empate, o do pedido.
+			var lo := float(shape.hi) - 46.0 * float(o.size) if str(o.kind) == "balloon" else float(shape.lo)
+			var core := centre.clamp(Vector2(float(shape.x) - float(shape.half), lo), Vector2(float(shape.x) + float(shape.half), float(shape.hi)))
+			var value := centre.distance_to(core) + distance * 0.1 - (3.0 if str(o.kind) == wanted else 0.0)
+			if value < best:
+				best = value
+				first = found.size()
+			found.append(o)
+		if found.is_empty():
+			return {}
+		# Balão escondido atrás de outro alvo que a bolinha encostou: vale quem está na frente.
+		if str(found[first].kind) == "balloon":
+			var hidden := body(found[first], at)
+			var middle := Vector2(float(hidden.x), float(hidden.hi) - 23.0 * float(found[first].size))
+			for i in found.size():
+				var front := body(found[i], at)
+				if str(found[i].kind) not in ["balloon", "party", "star"] \
+						and _touches(centre, float(front.x), float(front.half), float(front.lo), float(front.hi), radius) \
+						and _touches(middle, float(front.x), float(front.half), float(front.lo), float(front.hi), 8.0):
+					first = i
+					break
+		var chosen: Dictionary = found[first]
+		found.remove_at(first)
+		found.push_front(chosen)
+		return {"kind": "hit", "found": found if giant else [chosen]}
+
+	## A bolinha encosta (até `reach`) no retângulo desenhado?
+	func _touches(centre: Vector2, x: float, half: float, lo: float, hi: float, reach: float) -> bool:
+		return centre.distance_to(centre.clamp(Vector2(x - half, lo), Vector2(x + half, hi))) <= reach
+
+	## Primeiro contato ao longo de uma perna que começa no instante `leg.t0`: {} ou {s, lane, at, contact}.
+	func _trace(leg: Dictionary, giant: bool, blind: bool) -> Dictionary:
+		var a: Vector3 = leg.from
+		var b: Vector3 = leg.to
+		for lane in [1, 2, 3]:
+			if lane - a.y <= 0.0001 or lane - b.y > 0.0001:
+				continue
+			var s := clampf((lane - a.y) / (b.y - a.y), 0.0, 1.0)
+			var p := arc(leg, s)
+			var at := float(leg.t0) + s * float(leg.seconds)
+			var found := contact(lane, p.x, p.z, at, giant, blind)
+			if not found.is_empty():
+				return {"s": s, "lane": lane, "at": at, "contact": found}
+		return {}
+
+	## Encurta a perna na fração `s` sem mudar o desenho do arco.
+	static func _cut(leg: Dictionary, s: float) -> void:
+		var end := arc(leg, s)
+		leg.to = end
+		leg.peak = float(leg.peak) * s * s
+		leg.seconds = float(leg.seconds) * s
 
 	func _object_x(o: Dictionary, at: float) -> float:
 		if bool(o.get("cross", false)):
@@ -771,7 +871,7 @@ class Run extends RefCounted:
 		ball.path = path
 		var legs: Array = (path.legs as Array).duplicate()
 		if not (path.roll as Dictionary).is_empty():
-			legs.append({"from": path.roll.from, "to": path.roll.to, "seconds": path.roll.seconds, "peak": 0.0, "kind": "roll"})
+			legs.append({"from": path.roll.from, "to": path.roll.to, "seconds": path.roll.seconds, "peak": 0.0, "kind": "roll", "t0": path.roll.t0})
 		ball.legs = legs
 		ball.leg = 0
 		ball.lt = 0.0
@@ -841,6 +941,7 @@ class Run extends RefCounted:
 		_step_waves()
 		_step_wish()
 		_step_objects()
+		_step_gold()
 		_step_balls()
 		_step_fetcher(dog)
 		if not friend.is_empty():
@@ -944,7 +1045,7 @@ class Run extends RefCounted:
 	func _add(kind: String, lane: int, x: float, h: float, width: float, height: float) -> Dictionary:
 		_serial += 1
 		var o := {"id": _serial, "kind": kind, "lane": lane, "x": x, "z": float(lane), "h": h, "width": width, "height": height,
-				"state": "enter", "t": 0.0, "base_x": x, "hp": 1}
+				"state": "enter", "t": 0.0, "base_x": x, "hp": 1, "size": 1.0, "gold": false}
 		objects.append(o)
 		return o
 
@@ -958,6 +1059,7 @@ class Run extends RefCounted:
 		var group := str(item.get("group", "%s-%d" % [kind, objects.size() + _serial]))
 		if kind == "train" and not item.has("offset"):
 			var loco := _add("loco", int(item.lane), float(item.x), 0.0, float(rules.loco_width), float(rules.loco_height))
+			_shrink(loco)
 			loco["speed"] = float(item.speed)
 			_set_cross(loco, rules, item)
 			loco["range"] = float(item.range)
@@ -967,6 +1069,7 @@ class Run extends RefCounted:
 			loco.x = _object_x(loco, time)
 		for i in count:
 			var o := _add(kind, int(item.lane), float(item.x), float(rules.get("h", 0.0)), float(rules.width), float(rules.height))
+			_shrink(o)
 			o["speed"] = float(item.speed)
 			o["range"] = float(item.range)
 			o["phase"] = float(item.phase)
@@ -979,6 +1082,88 @@ class Run extends RefCounted:
 				o.h = float(d.flight.star_h)
 			o.x = _object_x(o, time)
 
+	## Níveis difíceis: alvo um pouco menor (desenho e corpo juntos, pé no mesmo chão). Perigos e trampolim não.
+	func _shrink(o: Dictionary) -> void:
+		o.size = float(cfg.get("size", 1.0))
+		o.width = float(o.width) * float(o.size)
+		o.height = float(o.height) * float(o.size)
+
+	# --- Alvo dourado ---
+
+	## Um por vez, entre os que ANDAM: vale o dobro até ser acertado ou sair de cena; o próximo vem um pouco depois, longe.
+	func _step_gold() -> void:
+		if not bool(cfg.get("gold", false)) or bool(plan.tutorial):
+			return
+		var rules: Dictionary = d.gold
+		if _gold_id >= 0:
+			for o: Dictionary in objects:
+				if int(o.id) == _gold_id:
+					if o.state == "hit" or o.state == "leave":
+						break
+					_gold_from = YardBall.project(float(o.x), float(o.lane), 0.0).x
+					return
+			_gold_id = -1
+			_gold_wait = float(rules.wait)
+		_gold_wait -= YardBall.STEP
+		if _gold_wait > 0.0 or entering > 0.0 or phase != "onda" or _ball_flying() or steps % 6 != 0:
+			return
+		var near: Array = []
+		var far: Array = []
+		for o: Dictionary in objects:
+			if not _may_gold(o):
+				continue
+			var at := YardBall.project(float(o.x), float(o.lane), 0.0).x
+			(far if absf(at - _gold_from) >= float(rules.apart) else near).append(o)
+		var chosen := {}
+		for pool: Array in [far, near]:
+			for i in pool.size():
+				var o: Dictionary = pool[(int(plan.seed) + _gold_count * 7 + i) % pool.size()]
+				if chosen.is_empty() and _stays_clear(o):
+					chosen = o
+		if chosen.is_empty():
+			return
+		_gold_count += 1
+		_gold_id = int(chosen.id)
+		chosen.gold = true
+		_emit("gold_on", chosen.x, float(chosen.lane), float(chosen.h), {"object": chosen.id})
+
+	## Anda, está à vista e nada na frente o esconde.
+	func _may_gold(o: Dictionary) -> bool:
+		if str(o.kind) not in (d.gold.kinds as Array) or str(o.state) != "idle":
+			return false
+		if float(o.speed) <= 0.0 or (not bool(o.get("cross", false)) and float(o.range) <= 0.0):
+			return false
+		if absf(float(o.x)) > YardBall.half_visible(float(o.lane)) - 20.0:
+			return false
+		return true
+
+	## Nem agora nem no próximo instante pode ficar atrás de alguma coisa (com margem sobre `cover`).
+	func _stays_clear(o: Dictionary) -> bool:
+		var ahead := 0.0
+		while ahead <= float(d.gold.clear) + 0.001:
+			for other: Dictionary in objects:
+				if hides(other, o, time + ahead, float(d.gold.cover) * 0.5):
+					return false
+			ahead += 0.1
+		return true
+
+	## `front` (estrela ou alvo da mesma fileira ou mais perto) cobre um bom pedaço do desenho de `o` no instante `at`?
+	func hides(front: Dictionary, o: Dictionary, at: float, share: float = -1.0) -> bool:
+		if int(front.id) == int(o.id) or int(front.lane) > int(o.lane) or str(front.kind) not in YardBall.TARGET_KINDS \
+				or str(front.state) in ["hit", "leave"]:
+			return false
+		var mine := _screen_box(o, at)
+		var common := mine.intersection(_screen_box(front, at))
+		return common.get_area() > mine.get_area() * (share if share >= 0.0 else float(d.gold.cover))
+
+	## Retângulo desenhado na tela (no balão, só o próprio balão, sem o barbante).
+	func _screen_box(o: Dictionary, at: float) -> Rect2:
+		var shape := body(o, at)
+		var low := float(shape.lo) if str(o.kind) != "balloon" else float(shape.hi) - 46.0 * float(o.size)
+		var a := YardBall.project(float(shape.x) - float(shape.half), float(o.lane), float(shape.hi))
+		var b := YardBall.project(float(shape.x) + float(shape.half), float(o.lane), low)
+		return Rect2(a, b - a)
+
 	## Quem atravessa (patos, trem) sai por um lado e entra outro pelo oposto.
 	func _set_cross(o: Dictionary, rules: Dictionary, item: Dictionary) -> void:
 		if bool(rules.get("cross", false)) and float(item.speed) > 0.0:
@@ -988,7 +1173,7 @@ class Run extends RefCounted:
 	func _alive(lane: int) -> int:
 		var n := 0
 		for o: Dictionary in objects:
-			if hittable(o) and int(o.lane) == lane:
+			if hittable(o) and o.kind != "loco" and int(o.lane) == lane:
 				n += 1
 		return n
 
@@ -1028,7 +1213,8 @@ class Run extends RefCounted:
 				"bear":
 					var rules: Dictionary = d.targets.bear
 					var far := int(o.lane) == 3
-					if (far or level >= int(rules.peek_from)) and o.state != "enter":
+					# Com bolinha no ar (ou rolando) o urso fica como está: o que a mira mostrou é o que acontece.
+					if (far or level >= int(rules.peek_from)) and o.state != "enter" and not _ball_flying():
 						var up: bool = fposmod(time + float(o.phase) * float(rules.peek_period), float(rules.peek_period)) < float(rules.peek_up) \
 								or _ball_coming(int(o.id)) or (not far and o.state == "idle" and _alive(1) <= 1) or str(wish.get("kind", "")) == "bear"
 						if far and up and o.state == "hide":
@@ -1055,6 +1241,9 @@ class Run extends RefCounted:
 				_spawn(_spawns[i][1])
 				_spawns.remove_at(i)
 
+	func _ball_flying() -> bool:
+		return balls.any(func(b: Dictionary) -> bool: return b.state == "fly")
+
 	func _ball_coming(object_id: int) -> bool:
 		for ball: Dictionary in balls:
 			if ball.state == "fly" and int(ball.path.target) == object_id:
@@ -1079,6 +1268,10 @@ class Run extends RefCounted:
 					ball.spin = float(ball.spin) + YardBall.STEP * 9.0
 					var leg: Dictionary = ball.legs[int(ball.leg)]
 					var p := arc(leg, clampf(float(ball.lt) / float(leg.seconds), 0.0, 1.0))
+					if _step_contact(ball, leg, float(ball.z), p):
+						if bool(ball.party) and ball.state == "ground":
+							gone.append(ball)
+						continue
 					ball.x = p.x
 					ball.z = p.y
 					ball.h = p.z
@@ -1123,6 +1316,33 @@ class Run extends RefCounted:
 		for ball: Dictionary in gone:
 			balls.erase(ball)
 
+	## O campo muda no voo (alvo que nasceu, urso que subiu): o que o desenho encostar agora também vale.
+	## As fileiras do caminho usam o mesmo instante da mira, então sem mudança o resultado é o previsto.
+	func _step_contact(ball: Dictionary, leg: Dictionary, from_z: float, to: Vector3) -> bool:
+		var path: Dictionary = ball.path
+		if str(leg.get("kind", "")) == "bonus":
+			return false
+		var a: Vector3 = leg.from
+		var b: Vector3 = leg.to
+		for lane in [1, 2, 3]:
+			if lane - from_z <= 0.0001 or lane - to.y > 0.0001 or lane == int(path.contact_lane) or lane - a.y <= 0.0001:
+				continue
+			var s := clampf((lane - a.y) / (b.y - a.y), 0.0, 1.0)
+			var p := arc(leg, s)
+			var at := float(leg.t0) + s * float(leg.seconds)
+			var found := contact(lane, p.x, p.z, at, bool(ball.giant))
+			if str(found.get("kind", "")) not in ["hit", "hen", "cloth"]:
+				continue
+			path = path.duplicate()
+			path.merge({"end_x": p.x, "end_z": p.y, "end_h": p.z, "end_lane": lane, "contact_lane": lane, "hit_at": at, "land_at": at,
+					"bonus": false, "blocked": found.kind == "cloth", "cloth": int(found.get("index", -1)),
+					"danger": {"kind": found.kind} if found.kind != "hit" else {},
+					"target": int(found.found[0].id) if found.kind == "hit" else -1}, true)
+			ball.path = path
+			_arrive(ball)
+			return true
+		return false
+
 	func _squash(lane: int, x: float) -> void:
 		for o: Dictionary in objects:
 			if o.kind == "trampoline" and int(o.lane) == lane and o.state != "leave" and absf(float(o.x) - x) <= float(o.width) * 0.6:
@@ -1136,15 +1356,20 @@ class Run extends RefCounted:
 		var z := float(path.end_z)
 		var bonus := bool(path.bonus)
 		var blocked := bool(path.blocked)
+		var h := float(path.end_h)
+		var at := float(path.hit_at)
+		var reached := int(path.contact_lane)
 		ball.x = x
 		ball.z = z
 		ball.state = "ground"
-		ball.h = 0.0
+		ball.h = h
 		_record_row(ball)
 		_cat_hit(lane, x, z)
+		var touched := contact(reached, x, h, at, bool(ball.giant)) if reached > 0 and not bonus else {}
 		var hen := _one("hen")
-		if not bonus and not blocked and not bool(ball.party) and not hen.is_empty() and _hen_catches(lane, x, float(path.land_at)):
-			_emit("land", x, z, 0.0, {"id": ball.id, "blocked": false})
+		if not bonus and not bool(ball.party) and not hen.is_empty() and str((path.danger as Dictionary).get("kind", "")) == "hen" \
+				and bool(hen_at(float(path.land_at)).present) and int(hen.ball) < 0:
+			_emit("land", x, z, h, {"id": ball.id, "blocked": false})
 			_hen_takes(hen, ball)
 			return
 		var found: Array = []
@@ -1154,15 +1379,15 @@ class Run extends RefCounted:
 					found = [o]
 			if found.is_empty() and not _best_far(time).is_empty():
 				found = [_best_far(time)]
-		elif not blocked and lane > 0:
-			found = _find_targets(lane, x, bool(ball.giant), float(path.hit_at))
+		elif str(touched.get("kind", "")) == "hit":
+			found = touched.found
 		if found.is_empty():
 			_emit("land", x, z, 0.0, {"id": ball.id, "blocked": blocked})
 			if blocked:
 				_cloth_fall(int(path.cloth), x)
 				_miss(ball, lane, "cloth")
 				return
-			_miss(ball, lane, "wind" if bool(path.wind) else "")
+			_miss(ball, lane, "wind" if bool(path.wind) or str((path.danger as Dictionary).get("kind", "")) == "wind" else "")
 			return
 		_last_x = x
 		var points := 0
@@ -1181,9 +1406,10 @@ class Run extends RefCounted:
 		if bonus:
 			bonus_hits += 1
 			bounce_points += total
-		ball.h = float(found[0].h)
+		if bonus:
+			ball.h = float(found[0].h)
 		_emit("hit", x, z, ball.h, {"id": ball.id, "points": total, "bounces": int(bonus), "bonus": bonus, "giant": ball.giant,
-				"kind": str(found[0].kind), "object": int(found[0].id)})
+				"kind": str(found[0].kind), "object": int(found[0].id), "gold": bool(found[0].get("gold", false))})
 		if combo_mult() > combo_mult(before):
 			_emit("combo_up", x, z, ball.h, {"combo": combo, "mult": combo_mult()})
 		if combo % int(d.giant_every) == 0:
@@ -1203,9 +1429,14 @@ class Run extends RefCounted:
 	## Acerto num alvo: devolve os pontos (antes dos multiplicadores) e tira/troca o objeto.
 	func _hit(o: Dictionary) -> int:
 		var kind := str(o.kind)
+		if kind == "loco":
+			# A locomotiva vale um vagão: apita, balança e segue andando.
+			o["toot"] = time
+			_emit("toot", o.x, o.z, 40.0, {"object": o.id})
+			return _points("loco", int(o.lane))
 		var rules: Dictionary = d.targets[kind]
 		var row_points := float(d.row_points[int(o.lane) - 1])
-		var points := int(rules.points) if rules.has("points") else roundi(row_points * float(rules.factor))
+		var points := _points(kind, int(o.lane))
 		var gone := true
 		if kind == "blocks":
 			if absf(float(o.x) - _last_x) <= float(d.hit.base_center):
@@ -1220,6 +1451,8 @@ class Run extends RefCounted:
 			balloon_hits += 1
 		elif kind == "ducks":
 			duck_hits += 1
+		if bool(o.get("gold", false)):
+			points = roundi(float(points) * float(d.gold.mult))
 		if rules.has("all") and int(rules.get("count", 1)) > 1:
 			var key := str(o.group)
 			_group[key] = int(_group.get(key, 0)) + 1
@@ -1248,6 +1481,14 @@ class Run extends RefCounted:
 		else:
 			_spawns.append([time + float(d.match.respawn), item])
 		return points
+
+	## Pontos de um alvo: nos níveis difíceis pela dificuldade (`hard_points`), antes pela fileira.
+	func _points(kind: String, lane: int) -> int:
+		if bool(cfg.get("hard", false)) and (d.hard_points as Dictionary).has(kind):
+			var value: Variant = d.hard_points[kind]
+			return int(value[lane - 1]) if value is Array else int(value)
+		var rules: Dictionary = d.targets["train" if kind == "loco" else kind]
+		return int(rules.points) if rules.has("points") else roundi(float(d.row_points[lane - 1]) * float(rules.factor))
 
 	func _count_wish(kind: String, o: Dictionary) -> void:
 		if kind == "party":

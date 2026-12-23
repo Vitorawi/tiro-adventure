@@ -4,6 +4,13 @@ extends Node2D
 ## (440 u de largura): `sx/sy` convertem. O `sy` é por trechos para a boca do motor (688) cair exatamente na boca do cesto
 ## desenhado e o chão (782) nas patas; telas mais altas ganham céu (`extra`), o campo desce junto.
 
+## Folgas da pose do Tiro (px de uma tela de 360): quanto anda para sair correndo, quanto volta para virar, e quando parou.
+const START_PX := 9.0
+const TURN_PX := 12.0
+const STOP_SPEED := 22.0
+const STOP_SECONDS := 0.12
+const STAY_PX := 6.0
+const STAY_SECONDS := 0.25
 const DIR := "res://assets/sprites/ui/yard/rain/"
 const ART := "res://data/yard_rain_art.json"
 const A := 360.0 / 440.0          # px360 por u, de lado
@@ -96,7 +103,16 @@ var _pose := "tiro_idle_0"
 var _face := 1.0
 var _turn_left := 0.0
 var _phase := 0.0
-var _was_moving := false
+var _running := false
+var _rest_px := 180.0               # onde ele parou: só sai correndo ao passar de START_PX dali
+var _turn_from := 180.0             # ponto mais adiantado no sentido em que olha: só vira ao voltar TURN_PX dali
+var _turn_wait := 0.0
+var _slow := 0.0
+var _stay := 0.0
+var _stay_px := 180.0
+var _gait := 0.0
+var _pouring := false
+var _open_left := 0.0
 var _last_px := 180.0
 var _speed := 0.0
 var _tilt := 0.0
@@ -186,6 +202,8 @@ func setup(run_ref: YardRain.Run, extra_px: float, skin_id: String) -> void:
 	_build_pools()
 	_pot_prev = float(run.pot.x)
 	_last_px = sx(run.x)
+	_rest_px = _last_px
+	_turn_from = _last_px
 	_basket_x = _last_px
 	_pot_last_px = _pot_px(float(run.pot.x), float(run.pot.side))
 	snapshot()
@@ -714,8 +732,54 @@ func _catching_soon() -> bool:
 	return false
 
 
-func _near_pot() -> bool:
-	return str(run.pot.state) == "in" and absf(run.x - float(run.pot.x)) < float(run.d.pot.reach) + 25.0
+## Despejando: entra perto do pote e segue até acabar (ou ele se afastar de verdade), mesmo com o dedo tremendo ali.
+func _pour_now() -> bool:
+	if run.delivering.is_empty() or str(run.pot.state) != "in":
+		return false
+	return absf(run.x - float(run.pot.x)) < float(run.d.pot.reach) + (60.0 if _pouring else 25.0)
+
+
+## Correndo ou parado, e para que lado: só movimento de verdade troca a pose. Sem estas folgas, um dedo quase parado
+## fazia o Tiro virar para lá e para cá a cada quadro. A posição na tela não passa por aqui: segue o dedo na hora.
+func _update_gait(px: float, delta: float) -> void:
+	_turn_left = maxf(0.0, _turn_left - delta)
+	_turn_wait = maxf(0.0, _turn_wait - delta)
+	if not _running:
+		_rest_px = move_toward(_rest_px, px, 12.0 * delta)
+		if absf(px - _rest_px) < START_PX:
+			return
+		_running = true
+		_slow = 0.0
+		_stay = 0.0
+		_stay_px = px
+		_turn_from = px
+		var side := signf(px - _rest_px)
+		if side != _face:
+			_turn_to(side, px)
+		else:
+			_dust(px - _face * 24.0, 2)
+		return
+	if (px - _turn_from) * _face > 0.0:
+		_turn_from = px
+	elif absf(px - _turn_from) >= TURN_PX and _turn_wait <= 0.0:
+		_turn_to(-_face, px)
+	_slow = _slow + delta if absf(_gait) < STOP_SPEED else 0.0
+	# Tremendo no mesmo lugar também é estar parado, por mais rápido que o dedo trema.
+	_stay = _stay + delta
+	if absf(px - _stay_px) > STAY_PX:
+		_stay_px = px
+		_stay = 0.0
+	if _slow >= STOP_SECONDS or _stay >= STAY_SECONDS:
+		_running = false
+		_rest_px = px
+
+
+func _turn_to(side: float, px: float) -> void:
+	_face = side
+	_turn_from = px
+	_turn_left = 0.08
+	_turn_wait = 0.12
+	_dust(px - _face * 20.0, 3)
 
 
 func _render_tiro(alpha: float, delta: float) -> void:
@@ -725,15 +789,10 @@ func _render_tiro(alpha: float, delta: float) -> void:
 	var velocity := moved / delta if delta > 0.0 else 0.0
 	var before := _speed
 	_speed = velocity if reduced else lerpf(_speed, velocity, 1.0 - exp(-30.0 * delta))
-	var moving := absf(moved) > 0.15 or absf(_speed) > 24.0
-	_turn_left = maxf(0.0, _turn_left - delta)
-	if moving and absf(velocity) > 30.0 and signf(velocity) != _face:
-		_face = signf(velocity)
-		_turn_left = 0.08
-		_dust(px - _face * 20.0, 3)
-	elif moving and not _was_moving:
-		_dust(px - _face * 24.0, 2)
-	_was_moving = moving
+	_gait = lerpf(_gait, velocity, 1.0 - exp(-12.0 * delta))
+	_update_gait(px, delta)
+	_pouring = _pour_now()
+	_open_left = 0.15 if _catching_soon() else maxf(0.0, _open_left - delta)
 	var pose := "tiro_idle_0"
 	var front := true
 	var squash := Vector2.ONE
@@ -741,25 +800,27 @@ func _render_tiro(alpha: float, delta: float) -> void:
 		pose = "tiro_dizzy"
 	elif _ouch > 0.0:
 		pose = "tiro_ouch"
+	elif _pouring:
+		pose = "tiro_pour"
+		front = false
+		_face = signf(float(run.pot.side))
+		_turn_from = px
+		_rest_px = px
 	elif _turn_left > 0.0 and not reduced:
 		pose = "tiro_turn"
 		front = false
-	elif moving:
+	elif _running:
 		# Quadro pela distância andada (as patas não patinam), com teto para não virar borrão.
-		_phase += minf(absf(moved) / 12.0, delta * 17.0)
+		_phase += minf(absf(_speed) * delta / 12.0, delta * 17.0)
 		pose = "tiro_run_%d" % (int(_phase) % 8)
 		front = false
 		_dust_wait -= delta
 		if absf(_speed) > 300.0 and _dust_wait <= 0.0:
 			_dust_wait = 0.14
 			_dust(px - _face * 28.0, 1)
-	elif not run.delivering.is_empty() and _near_pot():
-		pose = "tiro_pour"
-		front = false
-		_face = signf(float(run.pot.side))
 	elif _joy > 0.0 or finished:
 		pose = "tiro_joy"
-	elif _catching_soon():
+	elif _open_left > 0.0:
 		pose = "tiro_open"
 	else:
 		pose = "tiro_idle_%d" % (int(time / 1.1) % 2)
