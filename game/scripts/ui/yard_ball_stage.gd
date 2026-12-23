@@ -35,6 +35,13 @@ void fragment() {
 """
 ## Passos do galope: u percorridas (na escala 1) por quadro, com teto e piso de quadros por segundo.
 const GALLOP_STEP := 27.0
+const POUCH_W := 27.0           # meia largura do berço do elástico
+const POUCH_Y := 7.0
+const SQUASH_TIME := 0.3
+## Ritmo das patas (quadros por segundo): o galope segue o chão percorrido, sem passar do teto; freando, vira trote.
+const GALLOP_FPS := 12.0
+const TROT_FPS := 10.0
+const TROT_STEP := 17.0        # passada curta do trote (u de chão por quadro)
 const ROPE := Color("a9713f")
 const ROPE_DARK := Color("5a3418")
 const Z_AIM := 960           # a mira fica por cima de tudo do campo
@@ -44,6 +51,8 @@ const CREAM := Color("fff3d6")
 const CORAL := Color("ff5a4e")
 const DANGERS := ["hen", "cat", "cloth", "wind"]
 const SILHOUETTE := "shader_type canvas_item;\nrender_mode unshaded;\nvoid fragment() {\n\tCOLOR = vec4(COLOR.rgb, texture(TEXTURE, UV).a * COLOR.a);\n}\n"
+## Contorno claro: a cor é só a do `modulate` (a silhueta comum multiplica pela cor do desenho e o claro sumia).
+const SILHOUETTE_LIGHT := "shader_type canvas_item;\nrender_mode unshaded;\nvarying vec4 tint;\nvoid vertex() {\n\ttint = COLOR;\n}\nvoid fragment() {\n\tCOLOR = vec4(tint.rgb, texture(TEXTURE, UV).a * tint.a);\n}\n"
 const DOT_EDGE := Color("6b3f16")
 const Z_CUSHION := 900
 const Z_HAND := 910
@@ -79,6 +88,21 @@ var _rope_layer: Node2D
 var _path: Dictionary = {}
 var _drag := Vector2.ZERO
 var _aiming := false
+var _release := Vector2.ZERO    # puxada que acabou de soltar: o elástico volta em 0,12 s
+var _release_left := 0.0
+const TWANG := 0.25            # s que o elástico balança depois de solto
+var _hold_left := 0.0          # pausa só de desenho no acerto (o motor segue)
+var _hold_blend := 0.0         # alcançando o motor depois da pausa
+var _held: Dictionary = {}     # nó -> posição segurada
+const CATCH_UP := 0.09
+var _band: Node2D
+var _halo: Node2D
+var _silhouette_light: ShaderMaterial
+## Área do recado no alto (coordenadas do mundo): nenhum número passa por cima dele.
+var text_block := Rect2()
+var _text_rects: Array[Rect2] = []
+var _popup_born := 0
+const TEXT_EDGE := 8.0
 var _soft: Texture2D
 var _white: Texture2D
 var _particles: Array[Dictionary] = []
@@ -143,6 +167,8 @@ func setup(run_ref: YardBall.Run, extra_u: float, duo_id: String, has_squeak: bo
 	_aim_layer = _painter(_paint_aim, Z_AIM)
 	_rings_layer = _painter(_paint_rings, Z_FX)
 	_trail_fx = _painter(_paint_trails, Z_FX - 1)
+	_band = _painter(_paint_band, Z_HAND - 1)
+	_halo = _painter(_paint_halo, 1)
 	_build_home()
 	_dog = _new_fetcher("tiro")
 	if duo != "":
@@ -183,6 +209,9 @@ func _warm_up() -> void:
 	tinted.modulate = CORAL
 	tinted.scale = Vector2(0.1, 0.1)
 	_warm.add_child(tinted)
+	var lit := tinted.duplicate() as Sprite2D
+	lit.material = _light_material()   # o programa do contorno claro é montado agora, não no primeiro alvo
+	_warm.add_child(lit)
 	var trail := Line2D.new()
 	trail.joint_mode = Line2D.LINE_JOINT_ROUND
 	trail.width = 8.0
@@ -377,10 +406,10 @@ func _build_pools() -> void:
 		add_child(label)
 		_popups.append({"node": label, "life": 0.0})
 	# Desenha os números uma vez fora da tela: a primeira explosão de pontos não engasga rasterizando a fonte.
-	for px: int in [24, 26, 30, 32, 40]:
+	for px: int in [24, 26, 30, 31, 32, 34, 38, 40]:
 		var warm := Label.new()
 		warm.theme = HomeUi.theme(px, Color("ffffff"), Color("6b3a12"), 7)
-		warm.text = "+0123456789×.!"
+		warm.text = "+0123456789×.! Trampolim! Boa! Ops!"
 		warm.position = Vector2(-600, -600)
 		warm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(warm)
@@ -435,10 +464,52 @@ func render(alpha: float, delta: float) -> void:
 		_render_fetcher(_friend, run.friend, alpha, delta)
 	_render_balls(alpha, delta)
 	_marks.queue_redraw()
+	_band.queue_redraw()
+	_halo.queue_redraw()
+	_release_left = maxf(0.0, _release_left - delta)
 	if not reduced:
 		_sky.queue_redraw()
 	_wind_layer.queue_redraw()
+	_hold_frame(delta)
 	_update_fx(delta)
+
+
+## Peso do acerto: segura o desenho do que se mexe por um instante e depois alcança o motor sem pulo.
+func punch(seconds: float) -> void:
+	if reduced:
+		return
+	_held.clear()
+	var nodes: Array = []
+	for entry: Dictionary in _objects.values():
+		nodes.append(entry.node)
+	for view: Dictionary in [_dog, _friend]:
+		if not view.is_empty():
+			nodes.append(view.node)
+	# Só as bolinhas no ar: a da mão segue o dedo, sem atraso.
+	for ball: Dictionary in run.balls:
+		if str(ball.state) in ["fly", "roll", "ground"] and _balls.has(int(ball.id)):
+			var view: Dictionary = _balls[int(ball.id)]
+			nodes.append_array([view.node, view.shadow, view.glow])
+	for node: Node2D in nodes:
+		_held[node] = node.position
+	_hold_left = seconds
+	_hold_blend = CATCH_UP
+
+
+func _hold_frame(delta: float) -> void:
+	if _held.is_empty():
+		return
+	var k := 0.0
+	if _hold_left > 0.0:
+		_hold_left -= delta
+	else:
+		_hold_blend -= delta
+		k = 1.0 - clampf(_hold_blend / CATCH_UP, 0.0, 1.0)
+	for node: Variant in _held:
+		if is_instance_valid(node):
+			(node as Node2D).position = (_held[node] as Vector2).lerp((node as Node2D).position, k)
+	if _hold_left <= 0.0 and _hold_blend <= 0.0:
+		_held.clear()
 
 
 ## Perigo: o motor marca (`danger`); sem a marca, valem os quatro tipos que atrapalham.
@@ -459,10 +530,58 @@ func _outline(sprite: Sprite2D) -> Array:
 	return copies
 
 
-func _sync_outline(entry: Dictionary, sprite: Sprite2D) -> void:
+## É do tipo que o Tiro está pedindo agora?
+func _wished(o: Dictionary) -> bool:
+	var wish: Dictionary = run.wish
+	return not wish.is_empty() and not bool(wish.get("done", false)) and str(o.get("kind", "")) == str(wish.kind)
+
+
+func _light_material() -> ShaderMaterial:
+	if _silhouette_light == null:
+		var shader := Shader.new()
+		shader.code = SILHOUETTE_LIGHT
+		_silhouette_light = ShaderMaterial.new()
+		_silhouette_light.shader = shader
+	return _silhouette_light
+
+
+## Contorno claro em volta do alvo inteiro (a torre de blocos toda): as cópias ficam atrás de todas as peças dele.
+## `pace` maior = pulsa mais devagar.
+func _sync_light(entry: Dictionary, parts: Array, color: Color, pace: float) -> void:
+	var node: Node2D = entry.node
+	if not entry.has("light"):
+		var copies: Array = []
+		for i in parts.size() * 8:
+			var copy := Sprite2D.new()
+			copy.centered = false
+			copy.material = _light_material()
+			node.add_child(copy)
+			node.move_child(copy, 0)
+			copies.append(copy)
+		entry["light"] = copies
+	var pulse := 0.0 if reduced else sin(time * 6.0 / pace)
+	var spread := (4.4 + pulse * 1.4) / maxf(0.05, node.scale.x)
+	var all: Array = entry.light
+	for i in all.size():
+		var copy: Sprite2D = all[i]
+		var part: Sprite2D = parts[i / 8] if i / 8 < parts.size() else null
+		copy.visible = part != null and part.visible
+		if part == null:
+			continue
+		copy.texture = part.texture
+		copy.offset = part.offset
+		copy.flip_h = part.flip_h
+		copy.scale = part.scale
+		copy.rotation = part.rotation
+		copy.position = part.position + Vector2.from_angle(TAU * float(i % 8) / 8.0) * spread
+		copy.modulate = Color(color, 0.82 + 0.18 * pulse)
+
+
+## `pace` menor = pulsa mais depressa.
+func _sync_outline(entry: Dictionary, sprite: Sprite2D, color: Color = CORAL, pace: float = 1.0) -> void:
 	if not entry.has("outline"):
 		entry["outline"] = _outline(sprite)
-	var pulse := 0.0 if reduced else sin(time * 6.0)
+	var pulse := 0.0 if reduced else sin(time * 6.0 / pace)
 	var spread := (3.2 + pulse * 0.9) / maxf(0.05, absf(sprite.scale.x) * (entry.node as Node2D).scale.x)
 	var copies: Array = entry.outline
 	for i in 8:
@@ -471,7 +590,7 @@ func _sync_outline(entry: Dictionary, sprite: Sprite2D) -> void:
 		copy.offset = sprite.offset
 		copy.flip_h = sprite.flip_h
 		copy.position = Vector2.from_angle(TAU * i / 8.0) * spread
-		copy.modulate = Color(CORAL, 0.82 + 0.18 * pulse)
+		copy.modulate = Color(color, 0.82 + 0.18 * pulse)
 
 
 ## Plaquinhas "!" dos perigos que acabaram de entrar ou vão agir.
@@ -677,15 +796,32 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 		var p := clampf(t / enter, 0.0, 1.0)
 		shift = side * p * p * 280.0
 		alpha = 1.0 - p
+	var fade := 0.0
+	if kind == "trampoline":
+		# Usado: some encolhendo e volta do mesmo jeito.
+		var target := 1.0 if state == "hide" else 0.0
+		fade = target if reduced else move_toward(float(entry.get("gone", target)), target, delta * 2.2)
+		entry["gone"] = fade
+		alpha *= 1.0 - fade
+		node.visible = fade < 0.99
 	var at := project(x + shift / maxf(s, 0.3), lane, 0.0)
 	var up := project(x, lane, h).y - project(x, lane, 0.0).y
 	node.position = at + Vector2(0, up)
-	node.scale = Vector2(s, s)
+	node.scale = Vector2(s, s) * (1.0 - 0.45 * smoothstep(0.0, 1.0, fade))
+	# Atingido: achata e volta de mola.
+	var squashed := float(entry.get("squash", 0.0))
+	if squashed > 0.0:
+		entry["squash"] = squashed - delta
+		var since_hit := SQUASH_TIME - squashed
+		var k := exp(-14.0 * since_hit) * cos(30.0 * since_hit) * clampf(squashed / 0.05, 0.0, 1.0)
+		node.scale *= Vector2(1.0 + 0.3 * k, 1.0 - 0.3 * k)
 	node.z_index = depth(lane)
 	var parts: Array = entry.parts
 	var hit := state == "hit"
 	if hit and not bool(entry.hit):
 		entry.hit = true
+		if not reduced:
+			entry["squash"] = SQUASH_TIME
 		_burst_for(entry, o)
 	var shadow_width := float(o.width) * s * 1.1
 	match kind:
@@ -876,8 +1012,15 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 			shadow_width = 60.0 * cs
 			at = ground
 	node.modulate.a = alpha
+	var aimed := _aiming and int(_path.get("target", -1)) == int(o.get("id", -2))
+	var wished := _wished(o) and state not in ["hit", "leave", "fallen"]
 	if is_danger(o) and state not in ["hit", "leave", "fallen"]:
 		_sync_outline(entry, parts[parts.size() - 1])
+	if (aimed or wished) and not (is_danger(o) and state not in ["hit", "leave", "fallen"]):
+		_sync_light(entry, parts, Color.WHITE if aimed else Color(1.0, 0.98, 0.72), 1.0 if aimed else 2.4)
+	elif entry.has("light"):
+		for copy: Sprite2D in entry.light:
+			copy.visible = false
 	# Ar: o que está lá no fundo fica um tico mais claro.
 	if lane >= 2.5 and kind not in ["balloon", "party"] and not entry.has("air"):
 		entry["air"] = true
@@ -949,7 +1092,9 @@ func _render_fetcher(view: Dictionary, fetcher: Dictionary, alpha: float, delta:
 	# Quadro pelo chão percorrido: a pata não patina. Parado, a fase segue o relógio.
 	var ground_move := (move.length() / maxf(0.2, s)) if move.length() < 80.0 else 0.0
 	if moving:
-		view.phase = float(view.phase) + clampf(ground_move / GALLOP_STEP, 14.0 * delta, 18.0 * delta)
+		var trot := float(fetcher.get("speed", 999.0)) < float(YardBall.data().run.trot) * 1.9
+		view.phase = float(view.phase) + clampf(ground_move / (TROT_STEP if trot else GALLOP_STEP),
+				7.0 * delta, (TROT_FPS if trot else GALLOP_FPS) * delta)
 	else:
 		view.phase = float(view.phase) + delta * (20.0 if float(view.cheer) > 0.0 else 10.0)
 	if moving != bool(view.get("was_moving", false)):
@@ -1142,7 +1287,7 @@ func _render_balls(alpha: float, delta: float) -> void:
 		if id == first_hand:
 			giant = run.giant_ready
 			at = seat()
-			var pull := _drag.limit_length(70.0) * 0.42 if _aiming else Vector2.ZERO
+			var pull := pull_offset()
 			at += pull
 			at.y -= absf(sin(time * 3.2)) * (0.0 if _aiming or reduced else 3.0)
 			var size_fit := _ball_scale(0.0, giant)
@@ -1152,7 +1297,7 @@ func _render_balls(alpha: float, delta: float) -> void:
 			if t < seconds:
 				var p := t / seconds
 				# Sai da boca, pela frente dele, num arquinho baixo; cresce até o tamanho da almofada.
-				at = (_drop.from as Vector2).lerp(seat(), p) - Vector2(0, sin(p * PI) * 9.0)
+				at = (_drop.from as Vector2).lerp(seat() + pull, p) - Vector2(0, sin(p * PI) * 9.0)
 				squash = Vector2.ONE * lerpf(0.55 if giant else 0.85, 1.0, p * p)
 			elif t < seconds + 0.3 and not reduced:
 				# Quiquinho ao pousar.
@@ -1176,9 +1321,14 @@ func _render_balls(alpha: float, delta: float) -> void:
 			var size_fit := _ball_scale(z, giant)
 			radius_h = 13.0 * size_fit / YardBall.scale_at(z)
 			at = project(x, z, h + radius_h * 0.8)
+			# Logo depois de soltar, sai de onde o elástico estava.
+			if state == "fly" and float(ball.get("age", 1.0)) < 0.12:
+				at += _release * (1.0 - float(ball.get("age", 1.0)) / 0.12)
+			if state == "roll" and not reduced:
+				view["spin"] = float(view.get("spin", 0.0)) + delta * 9.0
 			node.position = at
 			node.scale = Vector2.ONE * size_fit * BALL_FIT / PPU
-			node.rotation = float(ball.spin)
+			node.rotation = float(ball.spin) + float(view.get("spin", 0.0))
 			node.z_index = depth(z) + 16
 			shadow.visible = true
 			shadow.z_index = depth(z) - 2
@@ -1193,6 +1343,15 @@ func _render_balls(alpha: float, delta: float) -> void:
 			glow.z_index = node.z_index - 1
 			glow.scale = Vector2.ONE * node.scale.x / BALL_FIT * PPU * (1.0 + 0.12 * sin(time * 8.0))
 		var trail: Line2D = view.trail
+		var golden := bool(view.get("golden", false))
+		if golden and (state == "hand" or state == "back"):
+			golden = false
+			view["golden"] = false
+			trail.gradient.set_color(0, Color(TRAILS[skin], 0.0))
+			trail.gradient.set_color(1, TRAILS[skin])
+		if golden and state == "fly" and not reduced:
+			particle(node.position, tex("star"), GOLD.lerp(Color.WHITE, randf() * 0.4), randf_range(9.0, 15.0),
+					Vector2(randf_range(-30, 30), randf_range(-10, 40)), 0.45, 60.0, randf_range(-6.0, 6.0))
 		if state == "fly" and not reduced:
 			trail.z_index = node.z_index - 1
 			trail.width = 15.0 * node.scale.x / BALL_FIT * PPU * 0.75
@@ -1212,7 +1371,7 @@ func _render_balls(alpha: float, delta: float) -> void:
 	_dent.modulate.a = move_toward(_dent.modulate.a, 0.0 if first_hand >= 0 and float(_drop.t) >= float(_drop.seconds) else 0.75, delta * 5.0)
 	_cushion.scale = Vector2(1.3, 1.3) / PPU
 	if _aiming:
-		var pull := clampf(_drag.length() / 130.0, 0.0, 1.0)
+		var pull := pull_power()
 		_cushion.scale = Vector2(1.3 + pull * 0.14, 1.3 - pull * 0.22) / PPU
 
 
@@ -1318,10 +1477,147 @@ func _sparkle_shape(at: Vector2, radius: float) -> PackedVector2Array:
 func aim(path: Dictionary, drag: Vector2) -> void:
 	_ready_aim = bool(path.get("ready", run.can_throw()))
 	_aim_layer.modulate.a = 1.0 if _ready_aim else 0.45
+	if path.is_empty() and _aiming:
+		_release = pull_offset()
+		_release_left = TWANG
 	_aiming = not path.is_empty()
 	_drag = drag
 	_path = path if bool(path.get("ok", false)) else {}
 	_aim_layer.queue_redraw()
+
+
+## Onde a bolinha está no elástico: segue o dedo (até os 130 u) e volta num instante quando solta.
+func pull_offset() -> Vector2:
+	if _aiming:
+		var at := _drag.limit_length(130.0)
+		at.y = maxf(at.y, -8.0)
+		return at
+	if _release_left <= 0.0:
+		return Vector2.ZERO
+	# Volta de mola: passa do ponto e amortece.
+	var t := TWANG - _release_left
+	return _release * exp(-13.0 * t) * cos(42.0 * t) * clampf(_release_left / 0.06, 0.0, 1.0)
+
+
+## Força da puxada, 0 a 1 (a do motor quando ele informa).
+func pull_power() -> float:
+	return clampf(float(_path.get("power", (_drag.length() - 14.0) / 116.0)), 0.0, 1.0)
+
+
+## O elástico: duas tiras da borda da boia até a bolinha, mais grossas e quentes com a força.
+func _paint_band(node: Node2D) -> void:
+	var pull := pull_offset()
+	var twanging := not _aiming and _release_left > 0.0
+	if pull.length() < 4.0 and not twanging:
+		return
+	var start := seat()
+	var ball_at := start + pull
+	var power := pull_power() if _aiming else 0.3
+	var width := lerpf(4.0, 9.0, power)
+	var color := Color("fff0c4").lerp(Color("ff8a2e"), power)
+	# Solto, o berço volta vazio (a bolinha já saiu) e as tiras balançam.
+	for side: float in [-1.0, 1.0]:
+		var anchor := start + Vector2(36.0 * side, 16.0)
+		var grip := ball_at + Vector2(POUCH_W * side, POUCH_Y + 3.0)
+		node.draw_line(anchor, grip, DOT_EDGE, width + 3.4, true)
+		node.draw_line(anchor, grip, color.darkened(0.18), width, true)
+		node.draw_line(anchor, grip, color, width * 0.68, true)
+		var lift := (grip - anchor).orthogonal().normalized() * width * 0.2
+		if lift.y > 0.0:
+			lift = -lift
+		node.draw_line(anchor.lerp(grip, 0.08) + lift, anchor.lerp(grip, 0.92) + lift, Color(1, 1, 1, 0.65), 1.4, true)
+		node.draw_circle(anchor, width * 0.5 + 3.0, DOT_EDGE, true, -1.0, true)
+		node.draw_circle(anchor, width * 0.5 + 1.0, color, true, -1.0, true)
+		node.draw_circle(anchor + Vector2(-1.2, -1.4), width * 0.18, Color(1, 1, 1, 0.8), true, -1.0, true)
+	_paint_pouch(node, ball_at)
+	# Onde começou: um ponto na boia, para ver o quanto já puxou.
+	if _aiming:
+		node.draw_circle(start, 5.0, Color(1, 1, 1, 0.75), true, -1.0, true)
+
+
+## Berço de couro curvo, que abraça a bolinha por baixo: contorno escuro, costura e um fio de luz.
+func _paint_pouch(node: Node2D, at: Vector2) -> void:
+	const STEPS := 14
+	var top := PackedVector2Array()
+	var bottom := PackedVector2Array()
+	var stitch := PackedVector2Array()
+	var shine := PackedVector2Array()
+	for i in STEPS + 1:
+		var t := float(i) / STEPS
+		var x := lerpf(-POUCH_W, POUCH_W, t)
+		var bend := sin(t * PI)
+		var upper := at + Vector2(x, POUCH_Y + 16.0 * bend)
+		var lower := at + Vector2(x, POUCH_Y + 7.0 + 27.0 * bend)
+		top.append(upper)
+		bottom.append(lower)
+		if i > 0 and i < STEPS:
+			stitch.append(upper.lerp(lower, 0.62))
+			shine.append(upper.lerp(lower, 0.24))
+	var shape := top.duplicate()
+	for i in range(STEPS, -1, -1):
+		shape.append(bottom[i])
+	node.draw_colored_polygon(shape, Color("b06a36"))
+	node.draw_polyline(shine, Color("d9995c"), 3.0, true)
+	for i in range(0, stitch.size() - 1, 2):
+		node.draw_line(stitch[i], stitch[i].lerp(stitch[i + 1], 0.75), Color("ffe7c2"), 1.5, true)
+	shape.append(shape[0])
+	node.draw_polyline(shape, DOT_EDGE, 2.2, true)
+	# Pontas costuradas, onde as tiras prendem.
+	for side: float in [-1.0, 1.0]:
+		var tip := at + Vector2(POUCH_W * side, POUCH_Y + 3.5)
+		node.draw_circle(tip, 5.6, DOT_EDGE, true, -1.0, true)
+		node.draw_circle(tip, 4.0, Color("8d5028"), true, -1.0, true)
+		node.draw_line(tip + Vector2(-2.2, -2.2), tip + Vector2(2.2, 2.2), Color("ffe7c2"), 1.3, true)
+		node.draw_line(tip + Vector2(-2.2, 2.2), tip + Vector2(2.2, -2.2), Color("ffe7c2"), 1.3, true)
+
+
+## Trampolim de bônus: um brilho dourado pulsando embaixo dele chama o olho.
+func _paint_halo(node: Node2D) -> void:
+	# Luz suave atrás de cada alvo do pedido.
+	for entry: Dictionary in _objects.values():
+		var wanted: Dictionary = entry.o
+		if not _wished(wanted) or str(wanted.state) in ["hit", "leave", "fallen"]:
+			continue
+		var holder: Node2D = entry.node
+		var side := (maxf(46.0, float(wanted.get("height", 60.0))) + 34.0) * holder.scale.x * (1.0 if reduced else 1.0 + 0.1 * sin(time * 3.0))
+		var middle := holder.position - Vector2(0.0, 0.0 if str(entry.kind).begins_with("balloon") else float(wanted.get("height", 60.0)) * 0.45 * holder.scale.x)
+		node.draw_texture_rect(tex("glow"), Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1.0, 1.0, 0.85, 0.85))
+	for o: Dictionary in run.objects:
+		if str(o.kind) != "trampoline" or str(o.state) in ["leave", "hide"]:
+			continue
+		var at := project(float(o.x), float(o.z), 0.0)
+		var s := YardBall.scale_at(float(o.z))
+		var pulse := 0.0 if reduced else 0.5 + 0.5 * sin(time * 4.0)
+		var soft := tex("glow")
+		var box := Vector2(float(o.width) * 1.25, float(o.width) * 0.62) * s * (1.0 + 0.08 * pulse)
+		node.draw_texture_rect(soft, Rect2(at + Vector2(0, -16.0 * s) - box * 0.5, box), false, Color(1.0, 0.85, 0.25, 0.5 + 0.2 * pulse))
+		if reduced:
+			continue
+		for i in 4:
+			var turn := time * 1.6 + TAU * float(i) / 4.0
+			var spot := at + Vector2(cos(turn) * float(o.width) * 0.6 * s, sin(turn) * float(o.width) * 0.2 * s - 22.0 * s)
+			node.draw_colored_polygon(_sparkle_shape(spot, (5.0 + 3.0 * pulse) * s), Color(1.0, 0.95, 0.6, 0.95))
+
+
+## A bolinha que bateu no trampolim sobe com rastro dourado.
+func bonus_ball(id: int) -> void:
+	if not _balls.has(id):
+		return
+	var view: Dictionary = _balls[id]
+	view["golden"] = true
+	var trail: Line2D = view.trail
+	trail.gradient.set_color(0, Color(GOLD, 0.0))
+	trail.gradient.set_color(1, Color(GOLD, 0.95))
+
+
+## Aceita o ponto do rolar do motor como Vector3 (x, z, h), Vector2 (x, z) ou {x, z}.
+func _spot_of(value: Variant) -> Vector3:
+	if value is Vector3:
+		return value
+	if value is Vector2:
+		return Vector3((value as Vector2).x, (value as Vector2).y, 0.0)
+	var d: Dictionary = value
+	return Vector3(float(d.get("x", 0.0)), float(d.get("z", 1.0)), 0.0)
 
 
 ## Quanto do caminho a mira mostra depois do primeiro toque no chão.
@@ -1335,7 +1631,7 @@ func _paint_aim(node: Node2D) -> void:
 	if _path.is_empty():
 		return
 	var legs: Array = _path.legs
-	var bounced := bool(_path.hits_trampoline)
+	var bounced := bool(_path.get("bonus", _path.get("hits_trampoline", false)))
 	var bad: Variant = _path.get("danger", null)
 	if not (bad is Dictionary) or (bad as Dictionary).is_empty():
 		bad = null
@@ -1350,8 +1646,8 @@ func _paint_aim(node: Node2D) -> void:
 	var tramp_target := {}
 	for i in legs.size():
 		# Até o perigo a mira aparece inteira, mesmo nos níveis que mostram pouco.
-		var share := 1.0 if i == 0 or (bad != null and i <= _red_leg) else _preview_share()
-		if i > 1 and run.level > 2 and not bool(run.plan.tutorial) and (bad == null or i > _red_leg):
+		var share := 1.0 if i == 0 or bounced or (bad != null and i <= _red_leg) else _preview_share()
+		if i > 1 and not bounced and run.level > 2 and not bool(run.plan.tutorial) and (bad == null or i > _red_leg):
 			break
 		var leg: Dictionary = legs[i]
 		var from := project((leg.from as Vector3).x, (leg.from as Vector3).y, (leg.from as Vector3).z)
@@ -1381,10 +1677,21 @@ func _paint_aim(node: Node2D) -> void:
 		for pass_n: Array in [[DOT_EDGE, 8.0], [Color("8fd8ff"), 4.5]]:
 			node.draw_line(from, to, pass_n[0], pass_n[1], true)
 			node.draw_polyline(PackedVector2Array([to - dir.rotated(0.6) * 13.0, to, to - dir.rotated(-0.6) * 13.0]), pass_n[0], pass_n[1], true)
+	# Cai e rola: pontinhos no chão até onde a bolinha ainda vai.
+	var roll: Variant = _path.get("roll", null)
+	if roll is Dictionary and not (roll as Dictionary).is_empty():
+		var from3 := _spot_of((roll as Dictionary).get("from"))
+		var to3 := _spot_of((roll as Dictionary).get("to"))
+		var from := project(from3.x, from3.y, 4.0)
+		var to := project(to3.x, to3.y, 4.0)
+		for n in 4:
+			var at := from.lerp(to, float(n + 1) / 4.0)
+			node.draw_circle(at, 4.6 - 0.5 * n, Color(DOT_EDGE, 0.8), true, -1.0, true)
+			node.draw_circle(at, 3.0 - 0.4 * n, Color(1, 1, 1, 0.95), true, -1.0, true)
 	var first: Vector3 = legs[0].to
 	var color := CORAL if bad != null else GOLD if bounced else Color("52e04a") if int(_path.target) >= 0 else Color(1, 1, 1, 0.95)
 	_ring_at(node, first, color, 1.35 if bounced else 1.0)
-	if legs.size() > 1 and _preview_share() >= 1.0:
+	if legs.size() > 1 and (bounced or _preview_share() >= 1.0):
 		var last: Vector3 = legs[-1].to
 		_ring_at(node, last, CORAL if bad != null else GOLD if bounced else Color(1, 1, 1, 0.9))
 	if bad != null:
@@ -1504,7 +1811,8 @@ func ring(at: Vector2, radius: float, flat: float = 0.45) -> void:
 	_rings.append({"at": at, "radius": radius, "life": 0.35, "flat": flat})
 
 
-func popup(at: Vector2, text: String, size_px: int, color: Color) -> void:
+## Número ou palavra que sobe do acerto. `fly_to` finito = depois de um instante, voa até lá (o placar).
+func popup(at: Vector2, text: String, size_px: int, color: Color, fly_to: Vector2 = Vector2.INF) -> void:
 	var entry := _popups[_popup_next]
 	_popup_next = (_popup_next + 1) % _popups.size()
 	var label: Label = entry.node
@@ -1512,23 +1820,71 @@ func popup(at: Vector2, text: String, size_px: int, color: Color) -> void:
 	label.theme = HomeUi.theme(size_px, color, Color("6b3a12"), 7)
 	at.x = clampf(at.x, 60.0, 300.0)
 	at = _clear_above(at, Vector2(70, 34))
-	# Nunca em cima de um número ou palavra de antes que ainda está na tela.
-	for pass_n in 3:
-		for other: Dictionary in _popups:
-			if float(other.life) <= 0.0 or float(other.life) > 0.85:
-				continue
-			var live: Label = other.node
-			var middle := live.position + live.size * 0.5
-			if absf(middle.x - at.x) < 66.0 and absf(middle.y - at.y) < 32.0:
-				at.y = middle.y - 34.0
-	# Dois números do mesmo acerto ficam lado a lado; a pastilha do combo se mede por aqui.
 	if time - _popup_at > 0.05 or at.y < _last_popup.y:
 		_last_popup = at
 	_popup_at = time
-	entry.from = at - Vector2(80, 30)
-	entry.life = 0.9
-	label.position = entry.from
+	_popup_born += 1
+	var font := label.get_theme_font("font")
+	var px := label.get_theme_font_size("font_size")
+	entry.box = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px) + Vector2(14.0, 0.0)
+	entry.from = at
+	entry.born = _popup_born
+	entry.push = 0.0
+	entry.fly = fly_to
+	entry.total = 0.95 if fly_to.is_finite() else 0.9
+	entry.life = entry.total
 	label.visible = true
+	_layout_texts(0.0)
+
+
+## Onde cada número está agora: presos à tela com folga e um abaixo do outro, nunca por cima. O mais velho fica onde está.
+func _layout_texts(delta: float) -> void:
+	_text_rects.clear()
+	if text_block.size.x > 0.0:
+		_text_rects.append(text_block)
+	var fixed := _text_rects.size()
+	var view_w := float(YardBall.data().screen.width)
+	if _combo_left > 0.0:
+		var box := _combo.get_combined_minimum_size()
+		_combo.position.x = clampf(_combo.position.x, TEXT_EDGE, view_w - TEXT_EDGE - box.x)
+		_text_rects.append(Rect2(_combo.position, box))
+	var live := _popups.filter(func(e: Dictionary) -> bool: return float(e.life) > 0.0)
+	live.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.born) < int(b.born))
+	for entry: Dictionary in live:
+		var label: Label = entry.node
+		var total := float(entry.total)
+		var p := 1.0 - float(entry.life) / total
+		var scale_now := 1.0 + 0.45 * maxf(0.0, 1.0 - p * 5.0) if not reduced else 1.0
+		var at: Vector2 = entry.from
+		var fly: Vector2 = entry.fly
+		if fly.is_finite():
+			var go := smoothstep(0.0, 1.0, clampf((total - float(entry.life) - 0.35) / 0.55, 0.0, 1.0))
+			at = (at - Vector2(0, 30.0 * minf(1.0, p * 3.0))).lerp(fly, go)
+		else:
+			at -= Vector2(0, 44.0 * (1.0 - (1.0 - p) * (1.0 - p)))
+		var half: Vector2 = (entry.box as Vector2) * scale_now * 0.5
+		at.x = clampf(at.x, TEXT_EDGE + half.x, view_w - TEXT_EDGE - half.x)
+		at.y += float(entry.push)
+		var moved := true
+		var guard := 0
+		while moved and guard < 12:
+			moved = false
+			guard += 1
+			for other: Rect2 in _text_rects:
+				if other.intersects(Rect2(at - half, half * 2.0)):
+					var down := other.end.y + half.y + 1.0 - at.y
+					at.y += down
+					entry.push = float(entry.push) + down
+					moved = true
+		_text_rects.append(Rect2(at - half, half * 2.0))
+		label.scale = Vector2.ONE * scale_now
+		label.position = at - label.size * 0.5
+		label.modulate.a = 1.0 if fly.is_finite() and float(entry.life) > 0.12 else clampf(float(entry.life) * 3.0, 0.0, 1.0)
+
+
+## Retângulos dos textos flutuantes agora (para o teste).
+func text_rects() -> Array[Rect2]:
+	return _text_rects.slice(1 if text_block.size.x > 0.0 else 0)
 
 
 ## Pastilha do multiplicador junto do último acerto.
@@ -1695,15 +2051,8 @@ func _update_fx(delta: float) -> void:
 		if float(entry.life) <= 0.0:
 			continue
 		entry.life = float(entry.life) - delta
-		var label: Label = entry.node
 		if float(entry.life) <= 0.0:
-			label.visible = false
-			continue
-		var p := 1.0 - float(entry.life) / 0.9
-		var pop := 1.0 + 0.45 * maxf(0.0, 1.0 - p * 5.0) if not reduced else 1.0
-		label.position = (entry.from as Vector2) + Vector2(0, -44.0 * (1.0 - (1.0 - p) * (1.0 - p)))
-		label.scale = Vector2.ONE * pop
-		label.modulate.a = clampf(float(entry.life) * 3.0, 0.0, 1.0)
+			(entry.node as Label).visible = false
 	if not _rings.is_empty():
 		for i in range(_rings.size() - 1, -1, -1):
 			_rings[i].life = float(_rings[i].life) - delta
@@ -1715,5 +2064,6 @@ func _update_fx(delta: float) -> void:
 		_combo.modulate.a = clampf(_combo_left * 3.0, 0.0, 1.0)
 		if _combo_left <= 0.0:
 			_combo.visible = false
+	_layout_texts(delta)
 	if _aiming:
 		_aim_layer.queue_redraw()

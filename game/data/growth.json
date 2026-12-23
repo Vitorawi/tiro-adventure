@@ -183,7 +183,7 @@
         },
         {
           "id": "catch",
-          "explain": "Jogue a Chuva de petiscos no quintal: arraste o Tiro para pegar o que cai.",
+          "explain": "Jogue a Chuva de petiscos no quintal: empilhe os petiscos e leve ao pote.",
           "type": "stat",
           "counter": "play_catch",
           "qty": 1,
@@ -517,39 +517,6 @@
       "Casinha",
       "Arbusto"
     ],
-    "catch": {
-      "_nota": "Chuva de petiscos: o Tiro desliza com o dedo e pega o que cai. Tempos em segundos; velocidades em alturas do palco por segundo.",
-      "seconds": 30,
-      "hearts": 3,
-      "min_seconds": 3,
-      "max_per_second": 3,
-      "spawn_every": [
-        0.85,
-        0.42
-      ],
-      "fall_speed": [
-        0.36,
-        0.7
-      ],
-      "bad_chance": [
-        0.16,
-        0.32
-      ],
-      "gold_chance": 0.06,
-      "combo_every": 3,
-      "combo_max": 3,
-      "items": {
-        "bone": 1,
-        "apple": 1,
-        "carrot": 1,
-        "gold": 3
-      },
-      "bad": [
-        "pinecone",
-        "shoe",
-        "bee"
-      ]
-    },
     "run": {
       "_nota": "Corrida no quintal: três faixas, o Tiro troca de faixa deslizando e pula tocando. Velocidade em alturas do palco por segundo.",
       "seconds": 40,

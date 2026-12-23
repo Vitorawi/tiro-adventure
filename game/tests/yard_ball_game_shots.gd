@@ -32,7 +32,7 @@ func _initialize() -> void:
 			mode = arg.trim_prefix("--mode=")
 	folder = ProjectSettings.globalize_path("res://../build/screenshots/" + out)
 	DirAccess.make_dir_recursive_absolute(folder)
-	create_timer(540).timeout.connect(func() -> void:
+	create_timer(600).timeout.connect(func() -> void:
 		push_error("BOLINHA SHOTS: tempo excedido")
 		quit(1))
 	_run.call_deferred()
@@ -67,6 +67,31 @@ func _run() -> void:
 		await process_frame
 	_clear_modals()
 	match mode:
+		"v7":
+			await _gif_v7()
+		"adiantada":
+			var game := await _open(2, "")
+			var unit := float(game.get("_unit"))
+			for i in 30:
+				game.call("advance", STEP)
+			for drag: Vector2 in [Vector2(0, 90), Vector2(25, 80)]:
+				game.call("_touch_down", _origin(game))
+				game.set("_finger", _origin(game) + drag * unit)
+				for i in 4:
+					game.call("advance", STEP)
+				if (game.get("run") as RefCounted).call("can_throw"):
+					game.call("_touch_up", _origin(game) + drag * unit)
+					for i in 40:
+						game.call("advance", STEP)
+			await save("d_mira_adiantada")
+		"frio":
+			await _cold_probe()
+		"ajuste":
+			await _ajuste_shots()
+		"v5":
+			await _gif_v5()
+		"mira":
+			await _aim_shots()
 		"bolinhas":
 			await _gif_skins()
 		"telas":
@@ -491,6 +516,444 @@ func _screens() -> void:
 		await create_timer(0.3).timeout
 	await save("t_dois_eventos_fim")
 	both.call("cancel")
+
+
+## Três forças na mesma direção, segurando o dedo, e a plaquinha do pedido sendo cumprida.
+func _aim_shots() -> void:
+	var game := await _open(5, "")
+	for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat"]:
+		state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+	await _play(game, 2.0)
+	var run: RefCounted = game.get("run")
+	var guard := 0
+	while not run.can_throw() and guard < 600:
+		guard += 1
+		game.call("advance", STEP)
+	var unit := root.size.x / 360.0
+	var size: Vector2 = game.size
+	for power: float in [25.0, 70.0, 128.0]:
+		var start := Vector2(size.x * 0.5, size.y * 0.79)
+		game.set("_dragging", true)
+		game.set("_start", start)
+		game.set("_finger", start + Vector2(0, power) * unit)
+		game.call("advance", STEP)
+		await save("m_forca_%03d" % int(power))
+	game.set("_dragging", false)
+	(game.get("_world") as Node).call("aim", {}, Vector2.ZERO)
+	var wish: Dictionary = run.get("wish")
+	if not wish.is_empty():
+		wish.have = int(wish.need) - 1
+		game.call("advance", STEP)
+		await save("m_pedido_quase")
+		wish.have = int(wish.need)
+		wish.done = true
+		game.call("advance", STEP)
+		await save("m_pedido_cheio")
+
+
+var _held := Vector2.ZERO    # puxada atual, em u
+var _images: Array[Image] = []
+
+
+func _origin(game: Control) -> Vector2:
+	return Vector2(game.size.x * 0.5, game.size.y * 0.78)
+
+
+func _frames(game: Control, count: int, per_image: int = 4) -> void:
+	var run: RefCounted = game.get("run")
+	for n in count:
+		for i in per_image:
+			if str(run.dog.distract) != "":
+				seen += STEP
+				if seen > 0.6:
+					var point: Vector2 = motor.call("project", float(run.dog.x), float(run.dog.z), 20.0)
+					run.call("tap", point.x, point.y + float(run.view_extra))
+					seen = 0.0
+			game.call("advance", STEP)
+		# Guarda na memória: só grava a tentativa que der certo (gravar PNG é o que demora).
+		await RenderingServer.frame_post_draw
+		_images.append(root.get_texture().get_image())
+		_frame += 1
+
+
+## Leva o dedo da puxada atual até `drag` em `count` quadros.
+func _aim_to(game: Control, drag: Vector2, count: int) -> void:
+	var unit := float(game.get("_unit"))
+	if not bool(game.get("_dragging")):
+		_held = Vector2.ZERO
+		game.call("_touch_down", _origin(game))
+	var from := _held
+	for n in count:
+		_held = from.lerp(drag, smoothstep(0.0, 1.0, float(n + 1) / count))
+		game.set("_finger", _origin(game) + _held * unit)
+		await _frames(game, 1)
+
+
+func _let_go(game: Control) -> void:
+	game.call("_touch_up", _origin(game) + _held * float(game.get("_unit")))
+
+
+## Espera (filmando, ao dobro da velocidade) a bolinha voltar para a boia.
+func _wait_ball(game: Control, most: int = 60) -> void:
+	var run: RefCounted = game.get("run")
+	var n := 0
+	while n < most and not run.can_throw():
+		await _frames(game, 1, 8)
+		n += 1
+
+
+## A puxada que acerta o que se quer: `kind` do alvo ("" = qualquer) ou o bônus do trampolim.
+func _find_drag(game: Control, kind: String, bonus: bool) -> Vector2:
+	var run: RefCounted = game.get("run")
+	var found: Array[Vector2] = []
+	for length_i in 30:
+		for angle_i in 45:
+			var angle := deg_to_rad(-55.0 + 2.5 * angle_i)
+			var drag := Vector2(sin(angle), cos(angle)) * (16.0 + 3.9 * length_i)
+			var path: Dictionary = run.call("aim", drag)
+			if not bool(path.ok) or int(path.target) < 0 or bool(path.bonus) != bonus or not (path.danger as Dictionary).is_empty():
+				continue
+			for o: Dictionary in run.objects:
+				if int(o.id) == int(path.target) and (kind == "" or str(o.kind) == kind):
+					found.append(drag)
+	# O do meio dos que servem: o menos apertado.
+	return Vector2.ZERO if found.is_empty() else found[found.size() / 2]
+
+
+## Medida (processo novo, com --disable-vsync): o quadro mais lento de cada coisa que aparece pela primeira vez.
+func _cold_probe() -> void:
+	var t0 := Time.get_ticks_usec()
+	var game := await _open(3, "")
+	print("FRIO abrir %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	var run: RefCounted = game.get("run")
+	for wave: Dictionary in (run.plan.waves as Array):
+		wave["tramp_on"] = true
+	var all: Array[float] = []
+	var unit := float(game.get("_unit"))
+	var recorder := root.get_node("PerfRecorder")
+	recorder.call("start_recording")
+	node_added.connect(func(node: Node) -> void:
+		var parent := node.get_parent()
+		_added.append("%s:%s<%s>" % [node.get_class(), node.name, parent.name if parent != null else ""]))
+	_scan("res://assets")
+	await _probe(game, "parado", 90, all)
+	for n in 8:
+		var drag := _find_drag(game, "", n == 4)
+		if drag == Vector2.ZERO:
+			drag = Vector2(-30 + 10 * n, 60 + 6 * n)
+		game.call("_touch_down", _origin(game))
+		for i in 12:
+			game.set("_finger", _origin(game) + drag * unit * (float(i + 1) / 12.0))
+			await _probe(game, "mira %d" % n, 1, all)
+		game.call("_touch_up", _origin(game) + drag * unit)
+		await _probe(game, "voo %d" % n, 100, all)
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	stage.call("popup", Vector2(180, 300), "Trampolim! ×2", 26, Color.WHITE)
+	stage.call("popup", Vector2(180, 300), "+104", 38, Color.WHITE)
+	stage.call("combo_badge", Vector2(180, 300), "×2.5")
+	await _probe(game, "textos", 20, all)
+	var wish: Dictionary = run.wish
+	wish["kind"] = "blocks"
+	game.set("_wish_enter", 0.7)
+	game.set("_hud_wish", "-")
+	await _probe(game, "pedido", 50, all)
+	print("FRIO GRAVOU ", recorder.call("stop_recording", "frio"))
+	all.sort()
+	print("FRIO mediana %.1f p95 %.1f max %.1f ms" % [all[all.size() / 2], all[int(all.size() * 0.95)], all[-1]])
+
+
+var _last_state := ""
+var _last_tex := 0.0
+var _uncached: Array[String] = []
+
+
+func _scan(dir: String) -> void:
+	for sub: String in DirAccess.get_directories_at(dir):
+		_scan(dir + "/" + sub)
+	for file: String in DirAccess.get_files_at(dir):
+		if file.ends_with(".import") and not file.trim_suffix(".import").ends_with(".ttf"):
+			var path := dir + "/" + file.trim_suffix(".import")
+			if not ResourceLoader.has_cached(path):
+				_uncached.append(path)
+var _added: Array[String] = []
+
+
+func _probe(game: Control, what: String, count: int, all: Array[float]) -> void:
+	for i in count:
+		_added.clear()
+		var t0 := Time.get_ticks_usec()
+		game.call("advance", STEP)
+		var cpu := (Time.get_ticks_usec() - t0) / 1000.0
+		await RenderingServer.frame_pre_draw
+		var pre := (Time.get_ticks_usec() - t0) / 1000.0
+		var objects := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		await RenderingServer.frame_post_draw
+		var total := (Time.get_ticks_usec() - t0) / 1000.0
+		if total > 25.0:
+			print("FRIO    nodes added ", _added.slice(0, 30), " total ", _added.size())
+			print("FRIO    pre %.0f draw %.0f calls %d mem %.0f tex %.0f nodes %d" % [pre, total - pre, int(objects), Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+		var mem := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6
+		if absf(mem - _last_tex) > 0.05:
+			print("FRIO   tex %.1f -> %.1f no %s q%d (%.0f ms) wall %.2f hits %d t %.1f" % [_last_tex, mem, what, i, total, Time.get_ticks_msec() / 1000.0, int((game.get("run") as RefCounted).get("hits")), float((game.get("run") as RefCounted).get("time"))])
+			_last_tex = mem
+			for n: Node in root.find_children("*", "Node", true, false):
+				var sc: Script = n.get_script()
+				if sc != null and sc.resource_path.ends_with("pet_animator.gd"):
+					var up := n
+					while up != null and not up is CanvasItem:
+						up = up.get_parent()
+					print("FRIO     animador ", n.get_path(), " clipe ", n.get("_clip"), " visivel ", (up as CanvasItem).is_visible_in_tree() if up != null else false)
+			for path: String in _uncached.duplicate():
+				if ResourceLoader.has_cached(path):
+					print("FRIO     carregou ", path)
+					_uncached.erase(path)
+		all.append(total)
+		var stage := game.find_child("BallStage", true, false)
+		var run: RefCounted = game.get("run")
+		var state := "hits %d bonus %d wish %s/%s t %.0f" % [run.hits, run.bonus_hits, str((run.wish as Dictionary).get("kind", "")), str((run.wish as Dictionary).get("have", "")), run.time]
+		for entry: Dictionary in (stage.get("_popups") as Array):
+			if float(entry.life) > 0.0:
+				state += " [%s]" % (entry.node as Label).text
+		if (stage.get("_combo") as Control).visible:
+			state += " combo " + (stage.get("_combo_label") as Label).text
+		if state.split(" t ")[0] != _last_state.split(" t ")[0]:
+			print("FRIO   . %s q%d %s (%.0f ms)" % [what, i, state, total])
+			_last_state = state
+		if total > 25.0:
+			print("FRIO  %s q%d: %.0f ms (cpu %.0f)" % [what, i, total, cpu])
+
+
+## Ajustes da v5: trampolim, acerto na borda (textos empilhados) e o pedido novo entrando.
+func _ajuste_shots() -> void:
+	var game := await _open(3, "")
+	var run: RefCounted = game.get("run")
+	for wave: Dictionary in (run.plan.waves as Array):
+		wave["tramp_on"] = true
+		wave["tramp"] = 0.0
+	if (run.call("trampolines") as Array).is_empty():
+		run.call("_add", "trampoline", 2, 0.0, 0.0, float(run.call("tramp_width", 2)), 46.0)
+	for i in 40:
+		game.call("advance", STEP)
+	await save("a_trampolim")
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	var at: Vector2 = stage.call("project", 150.0, 3.0, 40.0)
+	stage.call("popup", at + Vector2(0, -20), "+104", 31, Color("ffd84a"))
+	stage.call("popup", at + Vector2(0, -50), "Trampolim! ×2", 26, Color("ffd84a"))
+	stage.call("popup", at + Vector2(0, -50), "+60", 34, Color("ffd84a"), Vector2(250, 40))
+	stage.call("combo_badge", at, "×2")
+	for i in 14:
+		game.call("advance", STEP)
+	await save("b_acerto_borda")
+	for i in 120:
+		game.call("advance", STEP)
+	var wish: Dictionary = run.wish
+	wish["kind"] = "blocks"
+	game.set("_wish_enter", 0.7)
+	game.set("_hud_wish", "-")
+	for i in 22:
+		game.call("advance", STEP)
+	await save("c_pedido_novo")
+
+
+## Velocidade real (um quadro a cada 4 passos = 15 por segundo, nada acelerado): acerto no fundo, mira adiantada,
+## trampolim e o pedido do Tiro se completando.
+func _gif_v7() -> void:
+	var done := false
+	var attempt := 7
+	var deadline := Time.get_ticks_msec() + 380000
+	while not done and attempt < 14 and Time.get_ticks_msec() < deadline:
+		done = await _take_v7(attempt)
+		attempt += 1
+	if not done:
+		print("nenhuma tentativa completa; ficou a última")
+	var dir := folder.path_join("gif_v7")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	for i in _images.size():
+		_images[i].save_png(dir.path_join("f_%04d.png" % i))
+
+
+func _take_v7(attempt: int) -> bool:
+	var game := await _open(5, "")
+	var run: RefCounted = game.get("run")
+	for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat"]:
+		state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+	# Sem o vento na grama: o GIF só tem paleta e o gramado parado cabe em poucos MB.
+	for node: Node in game.find_child("BallStage", true, false).get_children():
+		if node is Sprite2D and (node as Sprite2D).material is ShaderMaterial:
+			(node as Sprite2D).material = null
+	# Até a onda do trampolim (a do meio), jogando com o robô sem gravar.
+	await _play(game, 23.0 + attempt * 1.3)
+	var guard := 0
+	while not run.can_throw() and guard < 900:
+		guard += 1
+		game.call("advance", STEP)
+	pending = {}
+	var wish: Dictionary = run.wish
+	if not wish.is_empty():
+		wish["have"] = int(wish.need) - 1
+	_images.clear()
+	_frame = 0
+	await _frames(game, 12)
+	# 1: no fundo.
+	var far := _find_lane(game, 3, "")
+	if far == Vector2.ZERO:
+		far = Vector2(-18, 112)
+	await _aim_to(game, far, 10)
+	await _frames(game, 4)
+	var again := _find_lane(game, 3, "")
+	if again != Vector2.ZERO:
+		await _aim_to(game, again, 2)
+	_let_go(game)
+	# 2: mira adiantada enquanto ele traz a bolinha.
+	await _frames(game, 16)
+	var kind := str((run.wish as Dictionary).get("kind", ""))
+	var drag := _find_drag(game, kind, false)
+	if drag == Vector2.ZERO:
+		drag = Vector2(20, 80)
+	await _aim_to(game, drag, 10)
+	guard = 0
+	while not run.can_throw() and guard < 90:
+		guard += 1
+		await _frames(game, 1)
+	await _frames(game, 5)
+	var before := int(run.wishes_done)
+	again = _find_drag(game, str((run.wish as Dictionary).get("kind", "")), false)
+	if again != Vector2.ZERO:
+		await _aim_to(game, again, 3)
+	_let_go(game)
+	await _frames(game, 6)
+	# 3: trampolim.
+	guard = 0
+	while not run.can_throw() and guard < 75:
+		guard += 1
+		await _frames(game, 1)
+	var jump := _find_drag(game, "", true)
+	guard = 0
+	while jump == Vector2.ZERO and guard < 12:
+		guard += 1
+		await _frames(game, 1)
+		jump = _find_drag(game, "", true)
+	if jump != Vector2.ZERO:
+		await _aim_to(game, jump, 8)
+		await _frames(game, 2)
+		again = _find_drag(game, "", true)
+		if again != Vector2.ZERO:
+			await _aim_to(game, again, 2)
+		_let_go(game)
+	var tail := clampi(240 - _frame, 24, 60)
+	await _frames(game, tail)
+	var wished := int(run.wishes_done) > before
+	print("tentativa ", attempt, ": bônus ", run.bonus_hits, ", pedido ", wished, ", fundo ", run.row_hits, ", quadros ", _frame, " (", snappedf(_frame / 15.0, 0.1), " s)")
+	return int(run.bonus_hits) > 0 and wished and _frame <= 270
+
+
+func _find_lane(game: Control, lane: int, kind: String) -> Vector2:
+	var run: RefCounted = game.get("run")
+	var found: Array[Vector2] = []
+	for length_i in 30:
+		for angle_i in 45:
+			var angle := deg_to_rad(-55.0 + 2.5 * angle_i)
+			var drag := Vector2(sin(angle), cos(angle)) * (16.0 + 3.9 * length_i)
+			var path: Dictionary = run.call("aim", drag)
+			if not bool(path.ok) or int(path.target) < 0 or bool(path.bonus) or not (path.danger as Dictionary).is_empty():
+				continue
+			for o: Dictionary in run.objects:
+				if int(o.id) == int(path.target) and int(o.lane) == lane and (kind == "" or str(o.kind) == kind):
+					found.append(drag)
+	return Vector2.ZERO if found.is_empty() else found[found.size() / 2]
+
+
+## Mesma direção com três forças, um trampolim bônus e um pedido cumprido inteiro. Os alvos andam, então tenta
+## outras partidas até a sequência toda dar certo num GIF curto.
+func _gif_v5() -> void:
+	var done := false
+	var deadline := Time.get_ticks_msec() + 420000
+	var attempt := 0
+	while not done and attempt < 12 and Time.get_ticks_msec() < deadline:
+		done = await _take_v5(attempt)
+		attempt += 1
+	if not done:
+		print("nenhuma tentativa completa; ficou a última")
+	var dir := folder.path_join("gif_v5")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	for i in _images.size():
+		_images[i].save_png(dir.path_join("f_%04d.png" % i))
+
+
+func _take_v5(attempt: int) -> bool:
+	var game: Control
+	var run: RefCounted
+	for open_try in 30:
+		game = await _open(5, "")
+		run = game.get("run")
+		for kind_id: String in ["tramp", "hen", "cloth", "wind", "cat"]:
+			state.get("progress").seen["yard_ball_hint:" + kind_id] = true
+		await _play(game, 2.2)
+		var has_tramp: bool = run.objects.any(func(o: Dictionary) -> bool: return str(o.kind) == "trampoline")
+		if has_tramp and not (run.wish as Dictionary).is_empty():
+			break
+	var guard := 0
+	while not run.can_throw() and guard < 600:
+		guard += 1
+		game.call("advance", STEP)
+	_images.clear()
+	_frame = 0
+	# Três forças na mesma direção (um pouco de lado, para não cair no trampolim).
+	var dir := Vector2(sin(deg_to_rad(-22.0)), cos(deg_to_rad(-22.0)))
+	await _aim_to(game, dir * 30.0, 8)
+	await _frames(game, 4)
+	await _aim_to(game, dir * 75.0, 9)
+	await _frames(game, 4)
+	await _aim_to(game, dir * 128.0, 9)
+	await _frames(game, 5)
+	_let_go(game)
+	await _wait_ball(game)
+	# Trampolim bônus.
+	var jump := _find_drag(game, "", true)
+	var waited := 0
+	while jump == Vector2.ZERO and waited < 10 and not run.done:
+		waited += 1
+		await _frames(game, 1)
+		jump = _find_drag(game, "", true)
+	if jump == Vector2.ZERO:
+		print("tentativa ", attempt, ": sem trampolim alcançável")
+		return false
+	await _aim_to(game, jump, 7)
+	await _frames(game, 2)
+	var again := _find_drag(game, "", true)
+	if again != Vector2.ZERO:
+		await _aim_to(game, again, 1)
+	var thrown := int(run.throws)
+	_let_go(game)
+	await _frames(game, 28)
+	var bonus := int(run.bonus_hits)
+	print("salto jogado ", int(run.throws) > thrown)
+	# O pedido do Tiro, inteiro.
+	var before := int(run.wishes_done)
+	var tries := 0
+	while int(run.wishes_done) == before and tries < 5 and not run.done:
+		tries += 1
+		await _wait_ball(game)
+		var kind := str((run.wish as Dictionary).get("kind", ""))
+		var drag := _find_drag(game, kind, false)
+		if drag == Vector2.ZERO:
+			drag = _find_drag(game, "", false)
+		if drag == Vector2.ZERO:
+			drag = dir * 60.0
+		await _aim_to(game, drag, 6)
+		# O alvo anda enquanto o dedo vai: refaz a puxada na hora de soltar.
+		again = _find_drag(game, kind, false)
+		if again != Vector2.ZERO:
+			await _aim_to(game, again, 1)
+		_let_go(game)
+		await _frames(game, 6)
+	await _frames(game, 18)
+	print("tentativa ", attempt, ": bônus ", bonus, ", pedidos ", run.wishes_done, ", quadros ", _frame, ", pontos ", run.score)
+	return bonus > 0 and int(run.wishes_done) > before and _frame <= 260
 
 
 func _quick() -> void:

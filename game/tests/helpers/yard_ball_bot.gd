@@ -11,7 +11,7 @@ const PROFILES := {
 	"direct": {"tap": true, "aware": 0.6, "cheer": 0.6, "sigma": 7.5, "think": 1.0, "jitter": 0.13, "bank": 0.0, "react": 0.8, "hopeful": 0.1, "straight": true},
 	# Joga como o bom, mas ignora os perigos: não desvia nem toca neles.
 	"careless": {"tap": false, "aware": 0.0, "cheer": 0.6, "sigma": 4.0, "think": 0.9, "jitter": 0.07, "bank": 0.4, "react": 0.45, "hopeful": 0.05},
-	"medium": {"tap": true, "aware": 0.15, "cheer": 0.3, "sigma": 7.5, "think": 1.0, "jitter": 0.13, "bank": 0.6, "react": 0.8, "hopeful": 0.15},
+	"medium": {"wishing": 1.0, "tap": true, "aware": 0.15, "cheer": 0.3, "sigma": 7.5, "think": 1.0, "jitter": 0.13, "bank": 0.6, "react": 0.8, "hopeful": 0.15},
 	# Atira a cada chance, para qualquer lado, sem olhar nem tocar em nada.
 	"spam": {"tap": false, "aware": 0, "cheer": 0, "sigma": 0.0, "think": 0.0, "jitter": 0.0, "bank": 0.0, "react": 1.0e9, "hopeful": 1.0},
 	"bad": {"tap": true, "aware": 0.3, "cheer": 0.1, "sigma": 15.0, "think": 1.3, "jitter": 0.22, "bank": 0.3, "react": 1.3, "hopeful": 0.4},
@@ -26,11 +26,11 @@ static func _motor() -> GDScript:
 
 static func _candidates() -> Array:
 	if _grid.is_empty():
-		for length: float in [24.0, 36.0, 52.0, 66.0, 101.0, 112.0, 124.0]:
-			var y := length
-			for i in 27:
-				var angle := deg_to_rad(-52.0 + 4.0 * i)
-				_grid.append(Vector2(sin(angle), cos(angle)) * y)
+		for step in 20:
+			var length := 14.0 + 6.0 * step
+			for i in 23:
+				var angle := deg_to_rad(-44.0 + 4.0 * i)
+				_grid.append(Vector2(sin(angle), cos(angle)) * length)
 	return _grid
 
 
@@ -45,7 +45,7 @@ static func choose(run: Object, profile: Dictionary, rng: RandomNumberGenerator)
 		var path: Dictionary = run.aim(drag, false, blind)
 		if bool(path.ok) and aware and not (path.danger as Dictionary).is_empty():
 			continue
-		if not bool(path.ok) or int(path.target) < 0 or (bool(profile.get("straight", false)) and int(path.bounces) > 0):
+		if not bool(path.ok) or int(path.target) < 0 or (bool(profile.get("straight", false)) and bool(path.bonus)):
 			continue
 		var key := int(path.target) * 10 + int(path.bounces)
 		if not options.has(key):
@@ -55,31 +55,64 @@ static func choose(run: Object, profile: Dictionary, rng: RandomNumberGenerator)
 				if int(o.id) == int(path.target):
 					kind = str(o.kind)
 					break
-			var value: float = float(d.targets[kind].points) if d.targets.has(kind) else 20.0
+			var rules: Dictionary = d.targets.get(kind, {})
+			var value: float = float(rules.points) if rules.has("points") else float(d.row_points[_row_of(run, int(path.target))]) * float(rules.get("factor", 1.0))
 			if not run.wish.is_empty() and not bool(run.wish.done) and str(run.wish.kind) == kind:
-				value += 25.0
-			var bank := 1.0 + float(path.bounces) * float(profile.bank)
+				value += float(run.wish.points) * float(profile.get("wishing", 1.5))
+			var bank := 1.0 + (float(profile.bank) if bool(path.bonus) else 0.0)
 			values[key] = value * bank
 		(options[key] as Array).append(drag)
-	var best := {}
-	var best_value := 0.0
+	var rows := {}  # fileira -> melhor opção dela
 	for key: int in options:
 		var list: Array = options[key]
-		# Quanto mais puxões diferentes acertam, mais fácil: quem erra muito prefere o alvo largo.
-		var ease := clampf(float(list.size()) / (1.0 + float(profile.sigma) * 3.0), 0.1, 1.0)
-		var value: float = float(values[key]) * ease * rng.randf_range(0.8, 1.2)
-		if value > best_value:
-			best_value = value
-			var centre := Vector2.ZERO
-			for drag: Vector2 in list:
-				centre += drag
-			centre /= float(list.size())
-			var near: Vector2 = list[0]
-			for drag: Vector2 in list:
-				if drag.distance_squared_to(centre) < near.distance_squared_to(centre):
-					near = drag
-			best = {"drag": near, "value": value}
-	return best
+		var centre := Vector2.ZERO
+		for drag: Vector2 in list:
+			centre += drag
+		centre /= float(list.size())
+		var near: Vector2 = list[0]
+		for drag: Vector2 in list:
+			if drag.distance_squared_to(centre) < near.distance_squared_to(centre):
+				near = drag
+		# Chance de acertar com o próprio erro de dedo (sorteios em volta do melhor puxão).
+		var chance := 1.0
+		if float(profile.sigma) > 0.0:
+			var got := 0
+			for i in 10:
+				var off := near + Vector2(rng.randfn(0.0, float(profile.sigma)), rng.randfn(0.0, float(profile.sigma)))
+				var path: Dictionary = run.aim(off, false, true)
+				if bool(path.ok) and int(path.target) >= 0:
+					got += 1
+			chance = got / 10.0
+		# Errar zera o combo: quanto maior a sequência, mais vale o seguro.
+		var risk := float(run.combo_mult()) - 1.0
+		var value: float = (float(values[key]) * chance - (1.0 - chance) * risk * 90.0) * rng.randf_range(0.8, 1.2)
+		var row := _row_of(run, key / 10)
+		if not rows.has(row) or value > float(rows[row].value):
+			rows[row] = {"drag": near, "value": value}
+	if rows.is_empty():
+		return {}
+	# Gente não joga sempre no que vale mais: sorteia a fileira pelo quadrado do valor (o robô perfeito pega o maior).
+	var top := {}
+	var total := 0.0
+	for row: int in rows:
+		total += pow(maxf(1.0, float(rows[row].value)), 2.0)
+		if top.is_empty() or float(rows[row].value) > float(top.value):
+			top = rows[row]
+	if float(profile.sigma) <= 0.0:
+		return top
+	var roll := rng.randf() * total
+	for row: int in rows:
+		roll -= pow(maxf(1.0, float(rows[row].value)), 2.0)
+		if roll <= 0.0:
+			return rows[row]
+	return top
+
+
+static func _row_of(run: Object, id: int) -> int:
+	for o: Dictionary in run.objects:
+		if int(o.id) == id:
+			return int(o.lane) - 1
+	return 0
 
 
 ## Joga a partida inteira do plano e devolve a `Run` no fim. `log` (opcional) recebe medidas a cada passo.
@@ -136,7 +169,10 @@ static func run_match(plan: Dictionary, skill: String = "good", seed: int = 1) -
 				wait = float(profile.think) * rng.randf_range(0.7, 1.4)
 		elif wait <= 0.0 and run.can_throw():
 			if rng.randf() < float(profile.hopeful):
-				pending = {"drag": Vector2(rng.randf_range(-45.0, 45.0), rng.randf_range(24.0, 120.0))}
+				# A metralhadora puxa sempre com a mesma força, para qualquer lado.
+				var angle := deg_to_rad(rng.randf_range(-40.0, 40.0))
+				var length := 70.0 if skill == "spam" else rng.randf_range(20.0, 130.0)
+				pending = {"drag": Vector2(sin(angle), cos(angle)) * length}
 			else:
 				pending = choose(run, profile, rng)
 			release = absf(rng.randfn(0.0, float(profile.jitter)))

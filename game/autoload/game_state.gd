@@ -1355,6 +1355,7 @@ func play_growth_info() -> Dictionary:
 
 
 var _dev_ball_open := false
+var _dev_rain_open := false
 
 
 func yard_rules() -> Dictionary:
@@ -1364,6 +1365,8 @@ func yard_rules() -> Dictionary:
 ## Brincadeiras ligadas a um objeto (`week_play.opens`): abrem por algo que o Tiro ganhou, não pelo capítulo.
 func yard_open(kind: String) -> bool:
 	if _dev_ball_open and kind == "ball":
+		return true
+	if _dev_rain_open and kind == "catch":
 		return true
 	var opens: Dictionary = yard_rules().get("opens", {})
 	if opens.has(kind):
@@ -1401,7 +1404,10 @@ func yard_rewards_left(kind: String) -> int:
 
 func yard_record(kind: String = "ball") -> int:
 	# A Bolinha nova tem outra escala de pontos: o recorde antigo não vale.
-	if kind == "ball" and int(week.play.get("ball_v", 0)) < 3:
+	if kind == "ball" and int(week.play.get("ball_v", 0)) < 4:
+		return 0
+	# A Chuva nova também.
+	if kind == "catch" and int(week.play.get("rain_v", 0)) < 1:
 		return 0
 	return int(week.play.get("best" if kind == "ball" else "best_" + kind, 0))
 
@@ -1570,6 +1576,8 @@ func start_yard_round(kind: String) -> Dictionary:
 	}
 	if kind == "ball":
 		_plan_yard_ball("")
+	elif kind == "catch":
+		_plan_yard_rain()
 	return _yard_round.duplicate(true)
 
 
@@ -1613,10 +1621,10 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 	if _yard_round.has("duo"):
 		_yard_round["friend_score"] = run.friend_brought
 	# A primeira partida nova zera o recorde antigo.
-	if int(week.play.get("ball_v", 0)) < 3:
+	if int(week.play.get("ball_v", 0)) < 4:
 		week.play.erase("best")
 		week.play.erase("daily")
-		week.play["ball_v"] = 3
+		week.play["ball_v"] = 4
 	var previous := yard_record()
 	var owned_before := _ball_owned_ids()
 	var paws := YardBall.paws_for(level, run.score)
@@ -1686,7 +1694,247 @@ func _yard_seconds() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-## Chuva de petiscos, Corrida no quintal e Pega no ar!: a partida roda na tela (sorteio pela semente da rodada) e termina aqui. O placar
+# --- Chuva de petiscos "A torre do Tiro" (motor `YardRain`, docs/plans/chuva) ---
+
+func yard_rain_level() -> int:
+	return clampi(int(week.play.get("rain_level", 1)), 1, (YardRain.data().levels as Array).size())
+
+
+func yard_rain_tutorial_seen() -> bool:
+	return bool(progress.seen.get("yard_rain_tutorial", false))
+
+
+func see_yard_rain_tutorial() -> void:
+	mark_seen(["yard_rain_tutorial"] as Array[String])
+
+
+## Sorteia a partida da Chuva (nível atual, semente nova) e guarda na rodada: `level`, `seed`, `plan` e `tutorial`.
+func _plan_yard_rain() -> void:
+	_yard_round["level"] = yard_rain_level()
+	_yard_round["seed"] = randi() % 1000000000
+	_yard_round["plan"] = YardRain.plan(int(_yard_round.level), int(_yard_round.seed))
+	_yard_round["tutorial"] = not yard_rain_tutorial_seen()
+
+
+## Plano da rodada aberta ({} se o id não é a Chuva aberta).
+func yard_rain_plan(id: int) -> Dictionary:
+	if _yard_round.get("id") != id or _yard_round.get("kind") != "catch":
+		return {}
+	return (_yard_round.plan as Dictionary).duplicate(true)
+
+
+func _rain_xp() -> int:
+	return clampi(int(week.play.get("rain_xp", 0)), 0, 99)
+
+
+func _rain_seals() -> int:
+	return maxi(0, int(week.play.get("rain_seals", 0)))
+
+
+func _rain_master() -> bool:
+	return bool(week.play.get("rain_master", false))
+
+
+func _rain_master_score() -> int:
+	return int(YardRain.data().progress.master_score)
+
+
+## {level, xp (0 a 99), max, next_text, master, master_score}.
+func rain_progress() -> Dictionary:
+	var levels: Array = YardRain.data().levels
+	var level := yard_rain_level()
+	var top := level >= levels.size()
+	var next_text := ""
+	if not top:
+		next_text = str(levels[level].text)
+	elif _rain_master():
+		next_text = "Mestre dos petiscos!"
+	else:
+		next_text = "Mestre: %d pontos" % _rain_master_score()
+	return {"level": level, "xp": 0 if top else _rain_xp(), "max": top, "next_text": next_text,
+			"master": _rain_master(), "master_score": _rain_master_score()}
+
+
+func _rain_challenge_def(kind: String) -> Dictionary:
+	for def: Dictionary in YardRain.data().challenge.list:
+		if str(def.kind) == kind:
+			return def
+	return {}
+
+
+## Desafio de hoje, sorteado uma vez por dia do Tiro (relógio atrasado não reabre).
+func _rain_challenge_entry() -> Dictionary:
+	var saved: Dictionary = week.play.get("rain_challenge", {})
+	var day := week_day_number()
+	if not saved.is_empty() and day <= int(saved.get("day", 0)) and not _rain_challenge_def(str(saved.get("kind", ""))).is_empty():
+		return saved
+	var pool: Array = []
+	for def: Dictionary in YardRain.data().challenge.list:
+		if yard_rain_level() >= int(def.min_level):
+			pool.append(str(def.kind))
+	saved = {"day": day, "kind": pool[absi(hash("rain:%d:%d" % [growth.taste_seed, day])) % pool.size()], "have": 0, "done": false}
+	week.play["rain_challenge"] = saved
+	return saved
+
+
+## {kind, text, icon, have, need, done, seals}.
+func rain_challenge() -> Dictionary:
+	var saved := _rain_challenge_entry()
+	var def := _rain_challenge_def(str(saved.kind))
+	return {"kind": str(def.kind), "text": "%d %s" % [int(def.need), str(def.text)], "icon": str(def.icon),
+			"have": int(saved.have), "need": int(def.need), "done": bool(saved.done), "seals": _rain_seals()}
+
+
+func _rain_skin_def(id: String) -> Dictionary:
+	for skin: Dictionary in YardRain.data().skins:
+		if str(skin.id) == id:
+			return skin
+	return {}
+
+
+## [have, need] de um cestinho; é dele quando have >= need.
+func _rain_skin_goal(skin: Dictionary) -> Array[int]:
+	var unlock: Dictionary = skin.get("unlock", {})
+	if unlock.has("level"):
+		return [mini(yard_rain_level(), int(unlock.level)), int(unlock.level)]
+	if unlock.has("seals"):
+		return [mini(_rain_seals(), int(unlock.seals)), int(unlock.seals)]
+	if unlock.has("master"):
+		return [1 if _rain_master() else 0, 1]
+	return [1, 1]
+
+
+func _rain_skin_owned(id: String) -> bool:
+	var skin := _rain_skin_def(id)
+	if skin.is_empty():
+		return false
+	var goal := _rain_skin_goal(skin)
+	return goal[0] >= goal[1]
+
+
+func _rain_owned_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for skin: Dictionary in YardRain.data().skins:
+		if _rain_skin_owned(str(skin.id)):
+			ids.append(str(skin.id))
+	return ids
+
+
+## [{id, name, owned, how_text, have, need, new}] na ordem da grade.
+func rain_skins() -> Array:
+	var list := []
+	var seen: Array = week.play.get("rain_seen", [])
+	for skin: Dictionary in YardRain.data().skins:
+		var id := str(skin.id)
+		var goal := _rain_skin_goal(skin)
+		var owned := goal[0] >= goal[1]
+		var how := str(skin.how)
+		if not owned and (skin.unlock as Dictionary).has("seals"):
+			how = "Desafios do dia: %d/%d" % [goal[0], goal[1]]
+		list.append({"id": id, "name": str(skin.name), "owned": owned, "how_text": how, "have": goal[0], "need": goal[1],
+				"new": owned and id != "wicker" and id not in seen})
+	return list
+
+
+## Cestinho em uso (escolha inválida ou perdida = o de palha trançada).
+func rain_skin() -> String:
+	var id := str(week.play.get("rain_skin", "wicker"))
+	return id if _rain_skin_owned(id) else "wicker"
+
+
+func use_rain_skin(id: String) -> String:
+	if _rain_skin_def(id).is_empty():
+		return "Esse cestinho não existe."
+	for skin: Dictionary in rain_skins():
+		if skin.id == id and not bool(skin.owned):
+			return str(skin.how_text)
+	week.play["rain_skin"] = id
+	_changed()
+	return ""
+
+
+func see_rain_skins() -> void:
+	week.play["rain_seen"] = _rain_owned_ids()
+	_changed()
+
+
+## Fecha a Chuva: refaz a partida pelo relatório (`YardRain.Run.report()`) sobre o plano da rodada. Relatório vazio =
+## 0 ponto; de outra semente ou nível é recusado ({}). Devolve {done, score, record, new_record, paws, level,
+## played_level, level_up, coins (todas as ganhas), level_coins, happiness, smart, rewarded, xp_before, xp_after,
+## xp_gain, missing (pontos para a próxima patinha; 0 com 3), challenge {before, after, need, done_now},
+## challenge_coins, new_skins, master_now, pot (coisas no pote), deliveries}.
+func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) -> Dictionary:
+	if _yard_round.get("id") != id or not _yard_valid(id, "catch"):
+		return {}
+	if not report.is_empty() and (int(report.get("seed", -1)) != int(_yard_round.seed) or int(report.get("level", -1)) != int(_yard_round.level)):
+		return {}
+	var plan: Dictionary = _yard_round.plan
+	var run := live
+	if run == null or not run.done or int(run.plan.get("seed", -1)) != int(_yard_round.seed) or run.level != int(_yard_round.level) \
+			or bool(run.plan.get("tutorial", false)):
+		run = YardRain.replay(plan, report)
+	var level := int(_yard_round.level)
+	_yard_round.score = run.score
+	_yard_round.turn = run.deliveries
+	# A primeira partida nova zera o recorde antigo (outra escala).
+	if int(week.play.get("rain_v", 0)) < 1:
+		week.play.erase("best_catch")
+		week.play.erase("daily_catch")
+		week.play["rain_v"] = 1
+	var previous := yard_record("catch")
+	var owned_before := _rain_owned_ids()
+	var paws := YardRain.paws_for(level, run.score)
+	var top := (YardRain.data().levels as Array).size()
+	var progression: Dictionary = YardRain.data().progress
+	# Desafio antes de subir de nível (é o que valia na partida).
+	var challenge := _rain_challenge_entry()
+	var goal := _rain_challenge_def(str(challenge.kind))
+	var challenge_result := {"before": int(challenge.have), "after": int(challenge.have), "need": int(goal.need), "done_now": false}
+	var challenge_coins := 0
+	if not bool(challenge.done):
+		challenge["have"] = mini(int(goal.need), int(challenge.have) + int(run.tally().get(str(challenge.kind), 0)))
+		challenge_result.after = int(challenge.have)
+		if int(challenge.have) >= int(goal.need):
+			challenge["done"] = true
+			challenge_result.done_now = true
+			challenge_coins = int(YardRain.data().challenge.coins)
+			week.play["rain_seals"] = _rain_seals() + 1
+			coins += challenge_coins
+	# Barra do nível: 3 patinhas sobem na hora; 2 e 1 enchem a barra (1 só com coisas no pote).
+	var xp_before := 0 if yard_rain_level() >= top else _rain_xp()
+	var xp_gain := 0
+	if level < top and level >= yard_rain_level():
+		if paws >= 3:
+			xp_gain = 100 - xp_before
+		elif run.done and (paws == 2 or run.pot_items >= int(progression.min_pot)):
+			xp_gain = int(progression.paws_xp[paws - 1])
+	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
+	var level_coins := 0
+	if level_up:
+		week.play["rain_level"] = level + 1
+		week.play["rain_xp"] = 0
+		level_coins = (level + 1) * int(YardRain.data().rewards.level_coins)
+		coins += level_coins
+	elif xp_gain > 0:
+		week.play["rain_xp"] = xp_before + xp_gain
+	var master_now := level >= top and run.done and run.score >= _rain_master_score() and not _rain_master()
+	if master_now:
+		week.play["rain_master"] = true
+	var new_skins: Array[String] = []
+	for owned_id: String in _rain_owned_ids():
+		if owned_id not in owned_before:
+			new_skins.append(owned_id)
+	var result := _finish_yard_round()
+	result.coins = int(result.coins) + level_coins + challenge_coins
+	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_rain_level() >= top else _rain_xp(), "xp_gain": xp_gain,
+			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.level_cfg(level).paws[paws - 1]) - run.score),
+			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
+			"paws": paws, "level": yard_rain_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
+			"new_record": run.score > previous, "pot": run.pot_items, "deliveries": run.deliveries}, true)
+	return result
+
+
+## Corrida no quintal e Pega no ar!: a partida roda na tela (sorteio pela semente da rodada) e termina aqui. O placar
 ## é limitado pelo tempo jogado (`max_per_second`), e a rodada precisa de pelo menos `min_seconds`.
 func yard_arcade_rules(kind: String) -> Dictionary:
 	return yard_rules().get(kind, {})
@@ -1694,7 +1942,7 @@ func yard_arcade_rules(kind: String) -> Dictionary:
 
 func yard_arcade_finish(id: int, score: int) -> Dictionary:
 	var kind := str(_yard_round.get("kind", ""))
-	if kind not in ["catch", "run", "air"] or not _yard_valid(id, kind): return {}
+	if kind not in ["run", "air"] or not _yard_valid(id, kind): return {}
 	var rules := yard_arcade_rules(kind)
 	var elapsed := _yard_seconds() - float(_yard_round.since)
 	if elapsed < float(rules.get("min_seconds", 3.0)): return {}
@@ -8338,6 +8586,41 @@ func dev_ball_ready(level: int) -> void:
 	_dev_ball_open = true
 	week.play["ball_level"] = clampi(level, 1, (YardBall.data().levels as Array).size())
 	dog.sleeping = false
+	_changed()
+
+
+## DEV: deixa a Chuva de petiscos pronta no nível pedido, sem mexer na história (a abertura vale até fechar o jogo).
+func dev_rain_ready(level: int) -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_rain_open = true
+	week.play["rain_level"] = clampi(level, 1, (YardRain.data().levels as Array).size())
+	dog.sleeping = false
+	_changed()
+
+
+## DEV: nível 10, 8 selos e mestre = todos os cestinhos (voltam a contar como novos).
+func dev_rain_all_skins() -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_rain_open = true
+	week.play["rain_level"] = (YardRain.data().levels as Array).size()
+	week.play["rain_seals"] = maxi(_rain_seals(), 8)
+	week.play["rain_master"] = true
+	week.play.erase("rain_seen")
+	_changed()
+
+
+## DEV: passa o desafio do dia da Chuva para o próximo tipo liberado.
+func dev_rain_new_challenge() -> void:
+	if not BuildInfo.is_dev():
+		return
+	var current := str(_rain_challenge_entry().kind)
+	var pool: Array = []
+	for def: Dictionary in YardRain.data().challenge.list:
+		if yard_rain_level() >= int(def.min_level):
+			pool.append(str(def.kind))
+	week.play["rain_challenge"] = {"day": week_day_number(), "kind": pool[(pool.find(current) + 1) % pool.size()], "have": 0, "done": false}
 	_changed()
 
 

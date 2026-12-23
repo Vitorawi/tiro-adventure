@@ -8,7 +8,7 @@ const TRICK_DIR := "res://assets/sprites/ui/trick/"
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const MODES := [
 	["ball", "Bolinha", "YardBall", "Jogue e veja ele buscar"],
-	["catch", "Chuva de petiscos", "YardCatch", "Pegue o que cai do céu"],
+	["catch", "Chuva de petiscos", "YardCatch", "Empilhe e leve ao pote"],
 	["run", "Corrida", "YardRun", "Desvie e junte T-I-R-O"],
 	["air", "Pega no ar!", "YardAir", "Pule na hora certa"],
 ]
@@ -85,11 +85,18 @@ static func _yard_card(mode: Array) -> Control:
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(inside)
 	var fetch := id == "ball" and not locked
-	# A Bolinha mostra a escolhida na coleção.
-	var icon := _icon(YardBallUi.DIR + "ball_%s.png" % GameState.ball_skin(), 70.0) if fetch else _icon(YARD_DIR + "menu_%s.png" % id, 82.0)
+	var rain := id == "catch" and not locked
+	# A Bolinha e a Chuva mostram o escolhido na coleção.
+	var icon: Control
+	if rain:
+		icon = YardRainUi.Basket.new(GameState.rain_skin(), true, Vector2(84, 70))
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	else:
+		icon = _icon(YardBallUi.DIR + "ball_%s.png" % GameState.ball_skin(), 70.0) if fetch else _icon(YARD_DIR + "menu_%s.png" % id, 82.0)
 	icon.name = "MenuIcon"
 	inside.add_child(icon)
-	inside.add_child(_label(str(mode[1]), 17))
+	# A Bolinha e a Chuva têm o mesmo miolo: o nome numa linha só mantém as duas alinhadas.
+	inside.add_child(_label(str(mode[1]), 15 if fetch or rain else 17))
 	var reason := GameState.yard_lock_text(id) if locked else ""
 	var hint := _label(reason if locked else str(mode[3]), 13, Palette.WOOD_INK.lerp(Color.WHITE, 0.3))
 	hint.name = "Hint"
@@ -97,6 +104,9 @@ static func _yard_card(mode: Array) -> Control:
 	if fetch:
 		hint.hide()   # o nível e o desafio dizem mais que a dica
 		YardBallUi.menu_lines(inside)
+	elif rain:
+		hint.hide()
+		YardRainUi.menu_lines(inside)
 	var line := UiKit.hbox(4)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,8 +127,8 @@ static func _yard_card(mode: Array) -> Control:
 			prize.name = "Prize_" + id
 			line.add_child(prize)
 	var tap := _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked, reason)
-	if fetch:
-		var skins := YardBallUi.skins_button(open_ball_collection)
+	if fetch or rain:
+		var skins := YardBallUi.skins_button(open_ball_collection) if fetch else YardRainUi.skins_button(open_rain_collection)
 		tap.add_child(skins)
 		skins.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
 		skins.position = Vector2(-4, -4)
@@ -128,6 +138,11 @@ static func _yard_card(mode: Array) -> Control:
 
 static func open_ball_collection() -> void:
 	Events.sheet_requested.emit("Bolinhas", YardBallUi.collection(func() -> void:
+		Events.sheet_requested.emit("Quintal", yard_menu())))
+
+
+static func open_rain_collection() -> void:
+	Events.sheet_requested.emit("Cestinhos", YardRainUi.collection(func() -> void:
 		Events.sheet_requested.emit("Quintal", yard_menu())))
 
 

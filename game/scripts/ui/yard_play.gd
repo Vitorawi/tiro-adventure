@@ -1,14 +1,13 @@
 class_name YardPlay
 extends Control
-## Brincadeiras do quintal do Sítio: Chuva de petiscos, Corrida no quintal e Pega no ar!, com a mesma casca (fundo,
-## placar de madeira, fita, Sair e o cartão do fim). A Bolinha tem tela própria (`YardBallGame`, que estende esta classe
-## para a casca do jogo tratar as brincadeiras do mesmo jeito).
+## Brincadeiras do quintal do Sítio: Corrida no quintal e Pega no ar!, com a mesma casca (fundo, placar de madeira, fita,
+## Sair e o cartão do fim). A Bolinha e a Chuva de petiscos têm telas próprias (`YardBallGame` e `YardRainGame`, que
+## estendem esta classe para a casca do jogo tratar as brincadeiras do mesmo jeito).
 
 const YARD_DIR := "res://assets/sprites/ui/yard/"
 const TOP_DIR := "res://assets/sprites/ui/cook_together/"
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-## Chuva de petiscos: linha (fração do palco) onde fica a boca do Tiro. Corrida: centro das três faixas do `run_lanes.png`.
-const CATCH_Y := 0.86
+## Corrida: centro das três faixas do `run_lanes.png`.
 const LANES := [0.205, 0.49, 0.78]
 const RUN_Y := 0.84
 const AIR_Y := 0.86
@@ -47,7 +46,7 @@ var _main: Node
 var _tex: Dictionary = {}
 var _boxes: Dictionary = {}
 var _time := 0.0
-# Chuva de petiscos e Corrida: a partida roda aqui (sorteio pela semente da rodada) e o placar vai para o GameState no fim.
+# Corrida e Pega no ar!: a partida roda aqui (sorteio pela semente da rodada) e o placar vai para o GameState no fim.
 var _rng := RandomNumberGenerator.new()
 var _arc_t := 0.0
 var _arc_over := false
@@ -58,7 +57,6 @@ var _objs: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 var _next_spawn := 0.6
 var _dog_x := 0.5
-var _target_x := 0.5
 var _dizzy_until := -1.0
 var _chomp_until := -1.0
 var _safe_until := -1.0
@@ -78,12 +76,27 @@ var _throw_at := -9.0
 var _held := ""
 
 
+static var _warmed: Array = []   # scripts já carregados das telas pesadas
+
+
 static func open() -> void:
 	Places.open("farm", "week_yard")
 
 
 static func menu() -> Control:
+	_warm_screens()
 	return PlayMenuUi.yard_menu()
+
+
+## A Chuva compila a tela e o mundo (~0,2 s na Web): com o menu parado ninguém vê; no toque, via-se um engasgo.
+static func _warm_screens() -> void:
+	if not _warmed.is_empty():
+		return
+	_warmed.append(null)
+	await GameState.get_tree().create_timer(0.35).timeout
+	for path: String in ["res://scripts/ui/yard_rain_game.gd", "res://scripts/ui/yard_rain_stage.gd"]:
+		_warmed.append(load(path))
+		await GameState.get_tree().process_frame
 
 
 ## `duo` = id do amigo da Bolinha a dois (só no modo "ball", aberto na `YardBallGame`).
@@ -93,8 +106,9 @@ static func start(mode: String, duo: String = "") -> void:
 	if round.has("error"):
 		Events.toast_requested.emit(str(round.error))
 		return
-	# A Bolinha tem tela própria (`YardBallGame`, motor `YardBall`).
-	var game: YardPlay = load("res://scripts/ui/yard_ball_game.gd").new() if mode == "ball" else YardPlay.new()
+	# A Bolinha e a Chuva têm tela própria (motores `YardBall` e `YardRain`).
+	var screens := {"ball": "res://scripts/ui/yard_ball_game.gd", "catch": "res://scripts/ui/yard_rain_game.gd"}
+	var game: YardPlay = load(str(screens[mode])).new() if screens.has(mode) else YardPlay.new()
 	game.kind = mode
 	game.duo = duo
 	game.round_data = round
@@ -216,17 +230,12 @@ func _draw_stage() -> void:
 
 func _draw_stage_inner() -> void:
 	match kind:
-		"catch": _draw_catch()
 		"run": _draw_run()
 		"air": _draw_air()
 
 
 func tutorial_rect() -> Rect2:
-	var at := _stage.get_global_rect()
-	if kind == "catch":
-		var dog := at.position + Vector2(_dog_x, CATCH_Y) * _stage.size
-		return Rect2(dog - Vector2(60, 90), Vector2(120, 110))
-	return at
+	return _stage.get_global_rect()
 
 
 # --- Casca no quintal: arte do Scenario (tools/bolinha_art.py) ----------------------------------------------------
@@ -385,7 +394,7 @@ func _banner_text_rect() -> Rect2:
 	return Rect2(left, mid - 15.0 * _k(), right - left, 30.0 * _k())
 
 
-## Durante a Chuva e a Corrida a fita mostra o tempo, com o reloginho ao lado.
+## Durante a Corrida e o Pega no ar! a fita mostra o tempo, com o reloginho ao lado.
 func _show_clock() -> bool:
 	return not _arc_over and _hint.text.length() > 0 and _hint.text[0].is_valid_int()
 
@@ -478,7 +487,7 @@ func _draw_field() -> void:
 	if kind == "run":
 		_draw_lanes()
 		return
-	var tex := _yard_tex("catch_field" if kind in ["catch", "air"] else "yard_field")
+	var tex := _yard_tex("catch_field" if kind == "air" else "yard_field")
 	var tall := _tab_top() + 30.0 * _k()
 	var k := maxf(size.x / tex.get_width(), tall / tex.get_height())
 	var dest := tex.get_size() * k
@@ -540,7 +549,7 @@ func _shadow(at: Vector2, width: float) -> void:
 	_stage.draw_set_transform(Vector2.ZERO)
 
 
-# --- Chuva de petiscos e Corrida no quintal ---------------------------------------------------------------------------
+# --- Corrida no quintal e Pega no ar! ---------------------------------------------------------------------------
 func _arcade_rules() -> Dictionary:
 	return GameState.yard_arcade_rules(kind)
 
@@ -556,7 +565,6 @@ func _arcade_reset() -> void:
 	_pops.clear()
 	_next_spawn = 0.8
 	_dog_x = 0.5
-	_target_x = 0.5
 	_dizzy_until = -1.0
 	_chomp_until = -1.0
 	_safe_until = -1.0
@@ -569,7 +577,7 @@ func _arcade_reset() -> void:
 	_throw_at = -9.0
 	_held = ""
 	_jump.visible = kind == "air"
-	_hint.text = {"catch": "Arraste para pegar os petiscos", "run": "Deslize para trocar de faixa", "air": "Toque em Pula! no alto"}.get(kind, "")
+	_hint.text = {"run": "Deslize para trocar de faixa", "air": "Toque em Pula! no alto"}.get(kind, "")
 
 
 func _arcade_score() -> int:
@@ -601,9 +609,6 @@ func _arcade_input(event: InputEvent) -> void:
 	if point == Vector2.INF: return
 	if kind == "air":
 		if pressed: _air_jump()
-		return
-	if kind == "catch":
-		if not released: _target_x = clampf(point.x / maxf(_stage.size.x, 1.0), 0.1, 0.9)
 		return
 	if pressed:
 		_start = point
@@ -640,10 +645,6 @@ func _arcade_tick(delta: float) -> void:
 		_next_spawn = lerpf(float(every[0]), float(every[1]), p) * _rng.randf_range(0.85, 1.15)
 	if kind == "air":
 		_air_step(delta, rules)
-	elif kind == "catch":
-		_glide(_target_x, 3.0, delta)
-		_phase += delta * (7.0 + 9.0 * minf(absf(_dog_vx) / 2.0, 1.0))
-		_catch_step(delta, rules)
 	else:
 		var speed := lerpf(float(rules.speed[0]), float(rules.speed[1]), p)
 		_scroll += speed * delta * _stage.size.y
@@ -656,7 +657,7 @@ func _arcade_tick(delta: float) -> void:
 	var left := maxf(0.0, float(rules.seconds) - _arc_t)
 	if _arc_t > 2.5:
 		var clock := "0:%02d" % ceili(left)
-		_hint.text = clock + ("  ·  Combo x%d" % _combo() if kind in ["catch", "air"] and _combo() > 1 else "")
+		_hint.text = clock + ("  ·  Combo x%d" % _combo() if kind == "air" and _combo() > 1 else "")
 	_sync_score()
 	if left <= 0.0 or _hearts <= 0:
 		_end_arcade()
@@ -696,29 +697,16 @@ func _spawn(p: float) -> void:
 	if kind == "air":
 		_air_spawn(p, rules, item)
 		return
-	if kind == "catch":
-		var bad_chance := lerpf(float(rules.bad_chance[0]), float(rules.bad_chance[1]), p)
-		if _rng.randf() < bad_chance:
-			item.id = str(rules.bad[_rng.randi_range(0, rules.bad.size() - 1)])
-			item.bad = true
-		elif _rng.randf() < float(rules.gold_chance):
-			item.id = "gold"
-		else:
-			item.id = ["bone", "apple", "carrot"][_rng.randi_range(0, 2)]
-		item.x = _rng.randf_range(0.12, 0.88)
-		item.base_x = item.x
-		item.speed = lerpf(float(rules.fall_speed[0]), float(rules.fall_speed[1]), p) * _rng.randf_range(0.9, 1.15)
+	item.lane = _rng.randi_range(0, LANES.size() - 1)
+	var r := _rng.randf()
+	if r < float(rules.bad_chance):
+		item.id = str(rules.bad[_rng.randi_range(0, rules.bad.size() - 1)])
+		item.bad = true
+	elif r < float(rules.bad_chance) + float(rules.letter_chance):
+		item.id = "letter"
+		item.letter = _letters
 	else:
-		item.lane = _rng.randi_range(0, LANES.size() - 1)
-		var r := _rng.randf()
-		if r < float(rules.bad_chance):
-			item.id = str(rules.bad[_rng.randi_range(0, rules.bad.size() - 1)])
-			item.bad = true
-		elif r < float(rules.bad_chance) + float(rules.letter_chance):
-			item.id = "letter"
-			item.letter = _letters
-		else:
-			item.id = "treat"
+		item.id = "treat"
 	_objs.append(item)
 
 
@@ -733,31 +721,7 @@ func _hurt() -> void:
 	_dizzy_until = _arc_t + 0.8
 	_safe_until = _arc_t + 1.2
 	Haptics.error()
-	_pop("Ai!", Vector2(_dog_x, ({"catch": CATCH_Y, "air": AIR_Y}.get(kind, RUN_Y) as float) - 0.2), Color("ff8d7a"))
-
-
-func _catch_step(delta: float, rules: Dictionary) -> void:
-	for item: Dictionary in _objs:
-		item.y = float(item.y) + float(item.speed) * delta
-		if item.id == "bee":
-			item.x = clampf(float(item.base_x) + sin(_arc_t * 3.2 + float(item.seed)) * 0.12, 0.06, 0.94)
-		if item.done or float(item.y) < CATCH_Y - 0.13 or float(item.y) > CATCH_Y - 0.02: continue
-		if absf(float(item.x) - _dog_x) > 0.11: continue
-		item.done = true
-		if item.get("bad", false):
-			_hurt()
-			continue
-		var before := _combo()
-		_streak += 1
-		var got := int(rules.items.get(item.id, 1)) * _combo()
-		_points += got
-		_chomp_until = _arc_t + 0.35
-		_pop("+%d" % got, Vector2(float(item.x), float(item.y) - 0.06), Color("ffd34d") if item.id == "gold" else Palette.WOOD_CREAM)
-		if _combo() > before: _feedback.text = "Combo x%d!" % _combo()
-	for item: Dictionary in _objs:
-		if not item.done and float(item.y) > 1.05 and not item.get("bad", false):
-			_streak = 0  # deixou cair: o combo recomeça
-	_objs = _objs.filter(func(item: Dictionary) -> bool: return not item.done and float(item.y) < 1.08)
+	_pop("Ai!", Vector2(_dog_x, (AIR_Y if kind == "air" else RUN_Y) - 0.2), Color("ff8d7a"))
 
 
 func _run_step(delta: float, rules: Dictionary, speed: float) -> void:
@@ -832,36 +796,7 @@ func _tiro_alpha() -> float:
 	return 0.45 if _arc_t < _safe_until and fmod(_arc_t, 0.2) < 0.1 and not _arc_over else 1.0
 
 
-func _draw_catch() -> void:
-	var k := _k()
-	var extent := _stage.size
-	for item: Dictionary in _objs:
-		var file := "treat_" + str(item.id) if not item.get("bad", false) else "bad_" + str(item.id)
-		var width := (60.0 if item.id == "gold" else 52.0) * k
-		var at := Vector2(float(item.x), float(item.y)) * extent
-		if item.id == "gold" and not Motion.reduced:
-			_stage.draw_circle(at, 26.0 * k, Color(1.0, 0.86, 0.3, 0.25 + 0.1 * sin(_time * 8.0)))
-		_draw_item(file, at, width, item.id == "bee" and cos(_arc_t * 3.2 + float(item.seed)) > 0.0)
-	var base := Vector2(_dog_x, CATCH_Y) * extent
-	var pose := ""
-	if _arc_t < _dizzy_until: pose = "tiro_dizzy"
-	elif _arc_t < _chomp_until: pose = "tiro_chomp"
-	_shadow(base + Vector2(0, 52.0 * k), 70.0 * k)
-	var height := 108.0 * k
-	if pose == "":
-		# Pulinhos no lugar olhando para cima; corre mais rápido e inclina para o lado em que está indo.
-		var tilt := 0.0 if Motion.reduced else clampf(_dog_vx * 0.09, -0.22, 0.22)
-		var tex := _frame("catch", 0 if Motion.reduced else int(_phase))
-		_draw_frame(tex, base + Vector2(0, height * 0.68), height * 1.04, false, tilt, Vector2.ONE, _tiro_alpha())
-	else:
-		var tex := _yard_tex(pose)
-		var dest := Vector2(height * tex.get_width() / tex.get_height(), height)
-		_stage.draw_texture_rect(tex, Rect2(base + Vector2(-dest.x * 0.5, -dest.y * 0.32), dest), false, Color(1, 1, 1, _tiro_alpha()))
-	_draw_pops(k)
-	_draw_slide_hint(k, base)
-
-
-## Mãozinha de dica nos primeiros segundos: arrasta de um lado para o outro (Chuva) ou desliza e toca (Corrida).
+## Mãozinha de dica nos primeiros segundos da Corrida: desliza de um lado para o outro e toca.
 func _draw_slide_hint(k: float, base: Vector2) -> void:
 	if _arc_t > 2.4 or _arc_over or Motion.reduced: return
 	var tex := _yard_tex("hand")

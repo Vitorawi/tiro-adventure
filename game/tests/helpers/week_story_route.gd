@@ -199,6 +199,12 @@ func ball() -> void:
 func arcade(kind: String) -> void:
 	action("quintal")
 	var round: Dictionary = state.start_yard_round(kind)
+	if kind == "catch":
+		# A Chuva nova é refeita pelo motor: relatório vazio = 0 ponto, só conta a partida.
+		state.advance_clock(45.0)
+		action("quintal")
+		verify.call(state.yard_rain_finish(int(round.get("id", -1)), {}).get("done", false), "Partida de " + kind)
+		return
 	state.advance_clock(float(state.yard_arcade_rules(kind).seconds))
 	action("quintal")
 	verify.call(state.yard_arcade_finish(int(round.get("id", -1)), 20).get("done", false), "Partida de " + kind)

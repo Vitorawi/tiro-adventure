@@ -175,6 +175,21 @@ static func _park(box: VBoxContainer) -> void:
 	_tool(balls, "Novo desafio do dia", func() -> String:
 		GameState.dev_ball_new_challenge()
 		return str(GameState.ball_challenge().text))
+	_section(box, "Chuva de petiscos", "Abre a partida no nível escolhido")
+	var rain := _grid(box, 5)
+	for level in range(1, 11):
+		_tool(rain, str(level), func() -> String:
+			GameState.dev_rain_ready(level)
+			Events.sheet_close_requested.emit()
+			YardPlay.start("catch")
+			return "Aberto")
+	var rain_extra := _grid(box)
+	_tool(rain_extra, "Ganhar todos os cestinhos", func() -> String:
+		GameState.dev_rain_all_skins()
+		return "Coleção completa")
+	_tool(rain_extra, "Novo desafio da Chuva", func() -> String:
+		GameState.dev_rain_new_challenge()
+		return str(GameState.rain_challenge().text))
 	_section(box, "Passear junto", "Roda a rodada inteira com um relatório montado do plano")
 	var leash := _grid(box)
 	_tool(leash, "Passeio junto perfeito (Volta na praça)", func() -> String: return str(GameState.dev_leash_walk("park_loop", true).get("error", "")))

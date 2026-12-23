@@ -804,11 +804,11 @@
       "day": 10,
       "title": "Chuva de petiscos",
       "format": "hand",
-      "text": "Arraste o dedo para os lados e o Tiro vai junto. Pegue os petiscos e desvie da pinha, do sapato e da abelha.",
+      "text": "Arraste embaixo para andar. Empilhe os petiscos e leve ao pote.",
       "steps": [
         {
           "target": "@catch",
-          "say": "Arraste para os lados para pegar.",
+          "say": "Empilhe e leve ao pote!",
           "gesture": "slide"
         }
       ],

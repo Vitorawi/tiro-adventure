@@ -229,3 +229,75 @@ Chegar ao nível 10 tira a foto `p_ball_king` "Rei das bolinhas" no Álbum (even
 Partidas médias do nível 1 ao 10, antes → depois da barra (robô): bom 9,6 → 9,4; médio 28 → 18; distraído trava no 9 → 14;
 metralhadora trava no 1 → 60. Foto `p_ball_king` em "Primeiras vezes" (53 fotos). Saves já no nível 10 ganham a foto na
 próxima partida. DEV → Praça: "Ganhar todas as bolinhas" e "Novo desafio do dia".
+
+## 16. A FORÇA MANDA NA DISTÂNCIA (o Vitor jogou, 23/12/2026; vale sobre 2, 3, 8, 9 e o que 13 diz do trampolim)
+"Praticamente eu só tenho que jogar no trampolim. E no trampolim eu não consigo mirar se vai mais longe, um pouco mais perto. Ficou meio
+travado... tem que deixar regular pra chegar até mais lá longe." Causa: `aim.pull` parava em z 2,1, tinha trechos em que puxar mais quase não
+mudava nada, a mira grudava nas fileiras e o fundo só existia pelo trampolim, com destino fixo.
+
+### Mira
+- Puxada de 14 a 130 u cobre o campo INTEIRO, de z 0,75 a 3,25, sem degrau nem trecho morto: cada u de puxada move o anel o mesmo tanto NA TELA
+  (linear em y de tela, não em z). Direção lateral como hoje. O anel nunca gruda; anda liso junto com o dedo, também de volta.
+- Voo direto a qualquer distância: 0,5 s perto a 0,85 s no fundo; arco mais alto quanto mais longe.
+- **Cai e rola:** ao cair, a bolinha rola um pouco para a frente (z +0,35, 0,25 s) e acerta o que estiver no caminho. Vale um alvo entre z −0,15 e
+  z +0,35 do ponto da queda e na largura dele. Curto um pouco ainda acerta; longo demais passa por cima. É isso que dá graça à força.
+- A previsão mostra o alvo que será atingido (contorno claro nele, anel verde) já contando o movimento dele. Nada mais ajuda.
+- Voo direto para o fundo passa por cima do meio: só o varal (altura) e o cata-vento (vento) mexem nele, com o aviso da mira de hoje.
+
+### Pontos e combo
+Perto 20, meio 35, fundo 60 (blocos, urso, balão etc. ajustam em torno disso). Combo sobe a cada acerto seguido de QUALQUER tipo e
+errar zera. Tem de valer a pena variar: o pedido do Tiro e as ondas pedem alvos em distâncias diferentes, com pelo menos um alvo bom em
+cada fileira o tempo todo.
+
+### Trampolim = bônus
+- Existe só em algumas ondas (nível 3+, no máximo 1 de cada 3), um só, na fileira do meio, pequeno e andando. Nenhum objetivo depende dele.
+- Acertou: a bolinha sobe alto e cai sozinha no melhor alvo do fundo (estrela, presente ou balão, o mais valioso), valendo o DOBRO. É prêmio
+  por pontaria, então não há o que mirar depois. A mira mostra o salto inteiro com brilho dourado.
+- Sai o "dois quiques". Estrela e presente podem ser acertados direto, com a força certa.
+- No robô bom, trampolim ≤ 25% dos pontos; no médio ≤ 15%.
+
+### Perigos sem depender do trampolim
+- **Galinha:** passeia pela fileira de perto ou do meio, para e cisca NA FRENTE de um alvo bom; bolinha que cai ou rola nela é levada. Tocar espanta.
+  Só senta no trampolim nas ondas em que ele existe.
+- Varal, cata-vento e gatinho como estão.
+
+### Níveis (texto do nível)
+1 "Puxe mais para ir longe!" · 2 galinha · 3 trampolim bônus · 4 varal · 5 trenzinho · 6 estrela lá no fundo, andando · 7 cata-vento ·
+8 gatinho · 9 galinha e gatinho · 10 tudo junto. Dificuldade = velocidade e tamanho dos alvos, não mira escondida.
+
+### Tutorial (3 passos, sem prender)
+"Puxe e solte!" (alvo perto) → "O Tiro busca!" → "Puxe mais para ir longe!" (balão no fundo; a mãozinha puxa mais) → "Agora é com você!".
+
+### Metas do robô (iguais às de antes, 3 patinhas médio/bom nos níveis 1/5/10: 65/40/18 e 95/80/50)
+Distribuição dos acertos do robô bom: perto 20–35%, meio 30–40%, fundo 30–45%. Metralhadora (mesma força sempre) ≤ 45% do médio.
+Tempo sem poder jogar: mediana ≤ 1,9 s, fundo ≤ 2,5 s. Recalibrar cortes, `master_score` e desafio `bounce` (vira `far`: "5 no fundo").
+Quem já tem nível, barra, selos e bolinhas mantém tudo; recorde recomeça (`ball_v` 4).
+
+### 16.1 Pedido do Tiro fica até cumprir (o Vitor, 23/12/2026)
+"Gostei da ideia de ter que acertar 3 coisas específicas, porém acho que está muito rápido que muda."
+- O pedido NUNCA troca por tempo nem por onda: só quando é cumprido. A contagem (1/3) nunca se perde. O próximo entra 1,5 s depois do prêmio.
+- O tipo pedido está sempre em campo, com pelo menos um alvo livre e alcançável; ao trocar de onda a cena nova também o traz
+  (tipos que só existem em algumas ondas não são pedidos). Na festa o pedido continua valendo se o tipo existir nela, senão fica guardado.
+- Partida com 2 ondas de 18 s em vez de 3 de 12 s (+ festa): menos troca, mais tempo para mirar. A troca de onda é suave: o que é do
+  pedido fica, o resto sai e entra aos poucos.
+- Prêmio maior, é o centro da partida: 1º pedido 60, 2º 90, 3º em diante 120 (sem multiplicador). Médio cumpre 2 por partida, bom 3 a 4.
+- Tela: plaquinha maior (ícone 34 u), os 3 lugares como bolinhas que se enchem com o próprio desenho, brilho no alvo pedido em campo
+  (contorno claro pulsando devagar), e no terceiro acerto uma festa curta: "Isso!" + pontos voando ao placar. O pedido novo entra com um
+  pulinho e fica grande por 1 s no meio antes de ir para o lugar.
+
+**Motor feito (23/12/2026), ajustes sobre o texto acima.** Pontos por fileira 28/42/52 (em torno de 20/35/60, que deixava o robô
+só no fundo). O trampolim some 9 s depois de usado e tem 40–46 de largura. O erro pego no ar também zera o combo
+(`catch_reach` 0,46, porque a bolinha rola). Volta: 1,3 / 1,75 / 2,35 s por fileira. Cortes em `levels[].paws`; `master_score` 2950.
+
+### 16.2 O Tiro corre como filhote (o Vitor, 23/12/2026)
+"Só estou achando o Tiro muito rápido, aí ficou estranho." Hoje a volta inteira leva 1,3/1,75/2,35 s (perto/meio/fundo).
+- Volta inteira 1,8/2,5/3,3 s, com arrancada e freada; teto 4,0 s (roubada 4,6). Nunca acima de ~70% da velocidade de antes em nenhum trecho,
+  inclusive ao pegar no ar, perseguir ladrão e com a torcida (o toque acelera 20%, não 30%).
+- Patas no ritmo do movimento: galope 10 a 13 quadros/s no máximo; perto da boia ele desacelera e dá os últimos passos em trote.
+- Para não virar espera: ondas de 22 s (partida ~50 s) e **mirar adiantado**: enquanto ele volta já dá para puxar e ver a mira inteira;
+  a bolinha chega, encaixa no elástico e aí é só soltar. Soltar antes de ela chegar não joga nada, só recolhe o elástico.
+- Metas: 17 a 22 arremessos por partida, mesmas patinhas por perfil (recalibrar cortes, `master_score` e desafio se preciso).
+
+**16.2 feito (23/12/2026).** Corrida em `yard_ball.json → run` (330 u/s, 396 com a torcida, arranque 1300 u/s², trote 90), na
+tela; voltas 1,8/2,5/3,2 s, ondas de 22 s. O pegar no ar não teleporta mais. Fileira do meio 36 pontos; cortes e `master_score`
+(2200) recalibrados. Cada bicho expõe `speed` (u/s) para a tela escolher galope ou trote.

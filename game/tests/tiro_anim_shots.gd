@@ -151,16 +151,14 @@ func _run() -> void:
 	main.call("show_screen", &"worlds")
 	await pause(0.4)
 	var rules: Dictionary = state.call("yard_rules")
-	rules.catch.seconds = 60
+	# Corrida e Pega no ar! abrem por objetos; nas capturas valem desde já.
+	rules["opens"] = {}
+	rules.days["run"] = 10
+	rules.days["air"] = 10
 	rules.run.seconds = 60
 	rules.air.seconds = 60
 
-	var game := await open_mode("catch")
-	await pause(0.6)
-	await record("catch", 40, func(i: int) -> void:
-		game.set("_target_x", 0.2 if (i / 12) % 2 == 0 else 0.8))
-
-	game = await open_mode("run")
+	var game := await open_mode("run")
 	await pause(0.6)
 	await record("run", 40, func(i: int) -> void:
 		if i == 8: game.set("_lane", 0)

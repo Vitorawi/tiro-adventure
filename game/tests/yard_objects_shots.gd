@@ -79,6 +79,7 @@ func _run() -> void:
 	state.call("_mark_all_seen")
 	state.call("dev_week_hour", 10)
 	state.get("week").play["best"] = 12
+	state.get("week").play["rain_v"] = 1
 	state.get("week").play["best_catch"] = 30
 	main.call("show_screen", &"worlds")
 	await create_timer(0.4).timeout

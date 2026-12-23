@@ -232,6 +232,29 @@ func _dismiss_new_balls(game: Control) -> void:
 		await frames(6)
 
 
+## Acertos nas duas bordas: todo número fica na tela com 8 u de folga e nenhum cobre outro.
+func _edge_texts(game: Control) -> void:
+	var stage := game.find_child("BallStage", true, false) as Node2D
+	for x: float in [-150.0, 150.0]:
+		var at: Vector2 = stage.call("project", x, 3.0, 40.0)
+		stage.call("popup", at, "+104", 31, Color.WHITE)
+		stage.call("popup", at + Vector2(0, -30), "Trampolim! ×2", 26, Color.YELLOW)
+		stage.call("popup", at + Vector2(0, -40), "+60", 34, Color.YELLOW, Vector2(180, 30))
+		stage.call("combo_badge", at, "×2.5")
+		var worst := 999.0
+		var crossed := 0
+		for step: int in 8:
+			_advance(game, 0.05)
+			var rects: Array = stage.call("text_rects")
+			for i in rects.size():
+				var r: Rect2 = rects[i]
+				worst = minf(worst, minf(r.position.x, 360.0 - r.end.x))
+				for j in range(i + 1, rects.size()):
+					crossed += 1 if r.grow(-0.5).intersects(rects[j]) else 0
+		check(worst >= 7.9 and crossed == 0, "textos em x=%d: folga %.1f, sobrepostos %d" % [int(x), worst, crossed])
+		_advance(game, 1.5)
+
+
 func _match_and_again() -> void:
 	var game := _game()
 	if game == null:
@@ -239,6 +262,13 @@ func _match_and_again() -> void:
 	_advance(game, 2.0)
 	var run: RefCounted = game.get("run")
 	check(str(game.get("state")) == "play", "a faixa do nível some e o jogo anda")
+	# Os 130 u de puxada cabem para baixo da bolinha, com 12 u de folga da borda.
+	var unit := float(game.get("_unit"))
+	var seat: Vector2 = game.call("_on_screen", game.find_child("BallStage", true, false).call("seat"))
+	check(seat.y + 130.0 * unit <= game.size.y - 12.0 * unit, "puxada inteira cabe: %.0f de %.0f" % [seat.y + 130.0 * unit, game.size.y])
+	var plate := game.find_child("WishPlate", true, false) as Control
+	check(plate != null and (run.wish.is_empty() or (plate.visible and int(plate.get_meta("need")) == int(run.wish.need))), "plaquinha do pedido com os lugares")
+	_edge_texts(game)
 	# Puxar para cima cancela sem gastar.
 	await _drag(Vector2(0, -90))
 	check(int(run.throws) == 0 and run.call("can_throw"), "puxar para cima cancela")
@@ -253,6 +283,14 @@ func _match_and_again() -> void:
 	_mouse(Vector2(180, 700), false)
 	await frames(1)
 	check(int(run.throws) == 1, "soltar sem bolinha não joga")
+	# Mirar adiantado: segurando, a bolinha chega, encaixa no elástico puxado e aí o soltar joga.
+	await _drag(Vector2(0, 60), false)
+	_until_ready(game)
+	_advance(game, 0.5)
+	check(run.call("can_throw") and aim_layer.modulate.a > 0.9 and int(run.throws) == 1, "a bolinha chega e a mira acende")
+	_mouse(Vector2(180, 700), false)
+	await frames(1)
+	check(int(run.throws) == 2, "soltar joga a que chegou")
 	var wait := 0.5
 	guard_loop(game, run, wait)
 	check(run.done, "a partida chega ao fim")

@@ -153,28 +153,28 @@ func _run() -> void:
 	day(1, 9)
 	check(not state.call("yard_open", "fetch") and not state.call("yard_open", "run"), "dia 1 só bolinha de pano e Chuva de petiscos")
 	check(not row("catch").is_empty() and not row("catch").done, "gancho da Chuva pendente")
-	var rules_catch: Dictionary = state.call("yard_rules").catch
-	var catch_seconds := float(rules_catch.seconds)
-	rules_catch.seconds = 3.2  # partida curta só no teste (o placar vale pelo tempo jogado)
+	# A tela da Chuva (`YardRainGame`): o dedo arrasta de qualquer lugar; a partida contada é fechada pelo motor.
 	var game := await open_mode("YardCatch")
 	if game == null:
 		quit(1)
 		return
-	var catch_stage := game.find_child("YardStage", true, false) as Control
-	var lane := catch_stage.get_global_rect().position + catch_stage.size * Vector2(0.3, 0.8)
+	game.call("finish_load")
+	check(game.find_child("RainStage", true, false) != null, "a Chuva abre a tela nova")
+	var lane := (game as Control).get_global_rect().position + (game as Control).size * Vector2(0.3, 0.85)
 	touch(lane, true)
 	drag(lane, lane + Vector2(120, 0))
 	await pause(0.5)
-	check(float(game.get("_target_x")) > 0.5, "arrastar leva o Tiro para o lado")
+	check(float(game.get("target")) > 0.5, "arrastar leva o Tiro para o lado")
 	touch(lane + Vector2(120, 0), false)
 	await shot("02_chuva")
-	var catch_deadline := Time.get_ticks_msec() + 6000
-	while game.get("result").is_empty() and Time.get_ticks_msec() < catch_deadline:
-		await process_frame
-	rules_catch.seconds = catch_seconds
-	check(game.get("result").get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
-	check(state.call("yard_arcade_finish", 999, 50).is_empty(), "rodada encerrada não aceita placar")
 	tap("YardExit")
+	await pause(0.3)
+	tap("ConfirmEnd")
+	await pause(0.2)
+	var catch_round: Dictionary = state.call("start_yard_round", "catch")
+	var catch_result: Dictionary = state.call("yard_rain_finish", int(catch_round.get("id", -1)), {})
+	check(catch_result.get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
+	check(state.call("yard_rain_finish", int(catch_round.get("id", -1)), {}).is_empty(), "rodada encerrada não aceita outro fim")
 	yard.call("open")
 	await pause(0.4)
 	check(str(button("YardRun").get_meta("reason", "")) != "" and str(button("YardAir").get_meta("reason", "")) != "", "menu mostra o motivo das trancadas")

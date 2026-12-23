@@ -3489,7 +3489,7 @@
   "week_rope": {
     "npc": "lais",
     "name": "Chuva de petiscos",
-    "dialogue": "Olha a macieira soltando petiscos! Brinquem duas vezes de pegar.",
+    "dialogue": "Olha o esquilo soltando petiscos! Empilhem e levem ao pote, duas vezes.",
     "goals": [
       {
         "type": "stat",

@@ -140,39 +140,14 @@ func _run() -> void:
 	main.call("show_screen", &"worlds")
 	await pause(0.4)
 	var rules: Dictionary = state.call("yard_rules")
-	rules.catch.seconds = 12
+	# Corrida e Pega no ar! abrem por objetos; nas capturas valem desde já.
+	rules["opens"] = {}
+	rules.days["run"] = 10
+	rules.days["air"] = 10
 	rules.run.seconds = 12
 	rules.air.seconds = 14
 
-	var game := await open_mode("catch")
-	check(game != null, "a Chuva abriu")
-	if game == null:
-		quit(1)
-		return
-	await pause(1.0)
-	measure(game, "chuva inicio")
-	await shot("c1_chuva_inicio")
-	var at := stage_point(game, Vector2(0.5, 0.8))
-	touch(at, true)
-	for i in 50:
-		var x := 0.5 + 0.35 * sin(i * 0.12)
-		drag(at, stage_point(game, Vector2(x, 0.8)))
-		await process_frame
-		await process_frame
-	await pause(2.5)
-	await shot("c2_chuva_meio")
-	var deadline := Time.get_ticks_msec() + 15000
-	while game.get("result").is_empty() and Time.get_ticks_msec() < deadline:
-		drag(at, stage_point(game, Vector2(0.5 + 0.35 * sin(Time.get_ticks_msec() * 0.002), 0.8)))
-		await process_frame
-	touch(at, false)
-	check(game.get("result").get("done", false), "a Chuva terminou")
-	await pause(0.5)
-	measure(game, "chuva fim")
-	await shot("c3_chuva_fim")
-	check(state.get("progress").stat("play_catch") == 1, "a Chuva conta para crescer")
-
-	game = await open_mode("run")
+	var game := await open_mode("run")
 	check(game != null, "a Corrida abriu")
 	await pause(1.0)
 	measure(game, "corrida inicio")
@@ -188,7 +163,7 @@ func _run() -> void:
 	touch(tap, false)
 	await pause(0.15)
 	await shot("r3_corrida_pulo")
-	deadline = Time.get_ticks_msec() + 15000
+	var deadline := Time.get_ticks_msec() + 15000
 	while game.get("result").is_empty() and Time.get_ticks_msec() < deadline:
 		await pause(0.6)
 		await swipe(game, 60 if randf() < 0.5 else -60)
