@@ -91,10 +91,7 @@ func run() -> void:
 	state.inventory.add("apple_biscuit", 2)
 	for round in 2:
 		check(state.trick_lesson_error("sit") == "", "aula %d liberada" % (round + 1))
-		check(state.start_trick_lesson("sit") == "", "aula %d começa" % (round + 1))
-		var result: Dictionary = {}
-		for step in int(db.progression.trick_settings.lesson.cards):
-			result = state.trick_lesson_card("sit", 2)
+		var result: Dictionary = load("res://tests/helpers/trick_round.gd").call("lesson", state, "sit")
 		check(result.has("stars"), "aula %d terminou: %s" % [round + 1, str(result)])
 	check(state.inventory.count("apple_biscuit") == 0, "só os biscoitos seguram")
 	check(state.trick_lesson_error("sit") == "Falta Biscoito ×1", "sem biscoito é o único motivo")

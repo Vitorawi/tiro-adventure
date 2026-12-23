@@ -713,10 +713,9 @@ func chapter_ten() -> void:
 	ball()
 	ball()
 	action("show")
-	var show: Dictionary = state.start_trick_show(5)
-	for id: String in show.get("sequence", []):
+	for i in 10:
 		action("show")
-		state.trick_show_card(id, 2)
+	verify.call(TrickRound.show(state).has("paws"), "Faz o show")
 	claim("week_show")
 
 

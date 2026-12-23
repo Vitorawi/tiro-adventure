@@ -190,6 +190,30 @@ static func _park(box: VBoxContainer) -> void:
 	_tool(rain_extra, "Novo desafio da Chuva", func() -> String:
 		GameState.dev_rain_new_challenge()
 		return str(GameState.rain_challenge().text))
+	_section(box, "Show de truques", "Abre o show no nível escolhido")
+	var show := _grid(box, 5)
+	for level in range(1, 11):
+		_tool(show, str(level), func() -> String:
+			GameState.dev_show_ready(level)
+			Events.sheet_close_requested.emit()
+			TrickUi.open_show_panel()
+			return "Aberto")
+	var show_extra := _grid(box)
+	_tool(show_extra, "Ganhar todas as fantasias", func() -> String:
+		GameState.dev_show_all_hats()
+		return "Coleção completa")
+	_tool(show_extra, "Novo desafio do Show", func() -> String:
+		GameState.dev_show_new_challenge()
+		return str(GameState.show_challenge().text))
+	_section(box, "Aula do Tiro", "Abre a aula de qualquer truque")
+	var lessons := _grid(box)
+	for trick: String in Database.progression.tricks:
+		if GameState.trick_is_lesson(trick):
+			_tool(lessons, str(Database.progression.tricks[trick].name), func() -> String:
+				GameState.dev_lesson_ready(trick)
+				Events.sheet_close_requested.emit()
+				TrickUi.start_lesson(trick)
+				return "Aberto")
 	_section(box, "Passear junto", "Roda a rodada inteira com um relatório montado do plano")
 	var leash := _grid(box)
 	_tool(leash, "Passeio junto perfeito (Volta na praça)", func() -> String: return str(GameState.dev_leash_walk("park_loop", true).get("error", "")))

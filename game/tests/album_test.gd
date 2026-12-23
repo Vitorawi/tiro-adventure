@@ -240,9 +240,7 @@ func _teach_paw() -> void:
 	state.dev_week_goto(4)
 	state.dev_week_hour(12)
 	state.inventory.add("apple_biscuit")
-	check(state.start_trick_lesson("paw") == "", "começa Aula de Dá a pata")
-	for i in 10:
-		state.trick_lesson_card("paw", 2)
+	check(load("res://tests/helpers/trick_round.gd").call("lesson", state, "paw").has("stars"), "Aula de Dá a pata")
 
 
 func _dig_any() -> void:

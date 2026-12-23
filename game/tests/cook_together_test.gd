@@ -374,6 +374,12 @@ func _perfect_run() -> void:
 	var fed_before: int = int(state.get("progress").call("stat", "feed:puppy_mash"))
 	give_button.pressed.emit()
 	await frames(2)
+	var trick := main.find_child("MealTrick", true, false)
+	if trick != null:  # o botão de pular só existe depois do carregamento da tela
+		trick.set("manual", true)
+		trick.call("finish_load")
+		trick.call("advance", 0.5)
+		await frames(2)
 	var skip := main.find_child("MealTrickSkip", true, false) as Button
 	check(skip != null and count("puppy_mash") == 1, "prato pronto também abre o pedido e espera para servir")
 	if skip != null:

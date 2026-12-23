@@ -110,6 +110,8 @@ func reset() -> void:
 	_yard_round.clear()
 	_trick_lesson.clear()
 	_trick_show.clear()
+	_dev_show_open = false
+	_dev_lesson_open = false
 	_dev_moment_offset = 0.0
 	hide_pending = false
 	album_world = "house"
@@ -911,6 +913,8 @@ func walk_postcard(id: String) -> String:
 
 var _trick_lesson: Dictionary = {}
 var _trick_show: Dictionary = {}
+var _dev_show_open := false
+var _dev_lesson_open := false
 
 
 func trick_is_lesson(id: String) -> bool:
@@ -936,33 +940,34 @@ func trick_lesson_error(id: String) -> String:
 	if not trick_is_lesson(id):
 		return "Truque desconhecido"
 	var error := trick_available_error(id)
-	if error != "":
+	if error != "" and not (_dev_lesson_open and not walking() and not dog.sleeping):
 		return error
 	return "Falta Biscoito ×1" if trick_lesson_cookies().is_empty() else ""
 
 
+## A aula é uma partida do motor (`TrickPlay`): o plano sai aqui e o relatório volta em `trick_lesson_finish`.
+## Sair no meio não gasta nada e a aula recomeça do primeiro gesto.
 func start_trick_lesson(id: String) -> String:
 	if not _trick_lesson.is_empty() or not _trick_show.is_empty():
 		return "Já tem um treino ou show em andamento"
 	var error := trick_lesson_error(id)
 	if error == "":
-		_trick_lesson = {"id": id, "step": 0, "points": 0}
-		var saved: Dictionary = week.tutorial.get("lesson", {})
-		if saved.get("id") == id and int(saved.get("period", -1)) == trick_lesson_period():
-			_trick_lesson.step = clampi(int(saved.step), 0, int(Database.progression.trick_settings.lesson.cards) - 1)
-			_trick_lesson.points = clampi(int(saved.points), 0, 2 * int(Database.progression.trick_settings.lesson.cards))
+		var seed := randi() % 1000000000
+		_trick_lesson = {"id": id, "plan": TrickPlay.plan("lesson", 1, seed, {"trick": id,
+				"sequence": trick_lesson_sequence(id), "fresh": trick_level(id) == 0,
+				"veteran": trick_level(id) >= 2, "first_ever": learned_lesson_tricks().is_empty()})}
 	return error
 
 
-## Quantos cartões já foram resolvidos na aula em andamento.
-func trick_lesson_position() -> int:
-	return int(_trick_lesson.get("step", 0))
+## Plano da aula aberta ({} sem aula).
+func trick_lesson_plan() -> Dictionary:
+	return (_trick_lesson.get("plan", {}) as Dictionary).duplicate(true)
 
 
-## Os cartões da aula (ids de truques), sempre os mesmos no mesmo período: cerca de metade é o truque da aula (mais no
+## Os gestos da aula (ids de truques), sempre os mesmos no mesmo período: cerca de metade é o truque da aula (mais no
 ## começo) e o resto mistura o que o Tiro já aprendeu. Sem nada aprendido, todos são o truque da aula.
 func trick_lesson_sequence(id: String) -> Array[String]:
-	var cards := int(Database.progression.trick_settings.lesson.cards)
+	var cards := int(TrickPlay.data().lesson.cards)
 	var others: Array[String] = []
 	for learned in learned_lesson_tricks():
 		if learned != id:
@@ -997,30 +1002,34 @@ func cancel_trick_lesson(id: String) -> void:
 		_trick_lesson.clear()
 
 
-## Cada cartão resolvido avança um passo: `result` 0 errou/passou, 1 Boa, 2 Perfeito (soma 0, 1 ou 2 pontos).
-## O último cartão fecha a aula (gasta 1 biscoito uma vez, conta os acertos pelas estrelas).
-func trick_lesson_card(id: String, result: int) -> Dictionary:
-	if _trick_lesson.get("id", "") != id or result < 0 or result > 2:
-		return {"error": "Esse cartão ainda não está pronto"}
+## Confere o relatório e refaz a partida (usa a `Run` da tela só se for a mesma semente e estiver terminada).
+func _trick_replay(plan: Dictionary, report: Dictionary, live: TrickPlay.Run) -> TrickPlay.Run:
+	if TrickPlay.validate(plan, report) != "" or not bool(report.get("done", false)):
+		return null
+	if live != null and live.done and int(live.plan.get("seed", -1)) == int(plan.seed) and live.mode == str(plan.mode) \
+			and live.level == int(plan.level):
+		return live
+	return TrickPlay.replay(plan, report)
+
+
+## Fecha a aula: gasta 1 biscoito (só aqui), conta os acertos pelas estrelas e ensina o truque.
+## Devolve {stars, points, level, level_up, learned, have, need, results} ou {error}.
+func trick_lesson_finish(id: String, report: Dictionary, live: TrickPlay.Run = null) -> Dictionary:
+	if _trick_lesson.get("id", "") != id:
+		return {"error": "A aula ainda não começou"}
 	var error := trick_lesson_error(id)
 	if error != "":
 		cancel_trick_lesson(id)
 		return {"error": error}
-	var rules: Dictionary = Database.progression.trick_settings.lesson
-	var points := result
-	_trick_lesson.points += points
-	_trick_lesson.step += 1
-	if int(_trick_lesson.step) < int(rules.cards):
-		var tutorial_id: String = {"sit": "sit", "paw": "paw", "lie_down": "down"}.get(id, "")
-		if tutorial_id != "" and week.tutorial.get("arrival", {}).get("done", false) and not week.tutorial.get(tutorial_id, {}).get("done", false):
-			week.tutorial.lesson = _trick_lesson.merged({"period": trick_lesson_period()})
-			week.tutorial.resume = tutorial_id
-			Events.week_tutorial_changed.emit()
-		return {"points": points}
-	week.tutorial.erase("lesson")
-	var stars := 0
-	for threshold: Variant in rules.star_points:
-		stars += int(int(_trick_lesson.points) >= int(threshold))
+	var plan: Dictionary = _trick_lesson.plan
+	var run := _trick_replay(plan, report, live)
+	if run == null:
+		return {"error": "Essa aula não valeu. Tente de novo."}
+	var stars := TrickPlay.paws(plan, run)
+	var points := 0
+	for value: int in run.results:
+		points += maxi(value, 0)
+	var results := run.results.duplicate()
 	_trick_lesson.clear()
 	var items := trick_lesson_cookies()
 	if items.is_empty() or not inventory.remove(items[0]):
@@ -1038,7 +1047,10 @@ func trick_lesson_card(id: String, result: int) -> Dictionary:
 		_changed()
 	if learned:
 		Events.trick_learned.emit(id)
-	return {"points": points, "stars": stars, "level": level, "level_up": previous < level}
+	var thresholds: Array = Database.growth.trick_levels.thresholds
+	var need := int(thresholds[mini(level, thresholds.size() - 1)])
+	return {"stars": stars, "points": points, "level": level, "level_up": previous < level, "learned": learned,
+			"have": mini(progress.stat("trick:" + id), need), "need": need, "results": results}
 
 
 func learned_lesson_tricks() -> Array[String]:
@@ -1064,76 +1076,295 @@ func meal_trick_offer(item_id: String) -> Dictionary:
 	return {"id": learned[index], "day": week_day(), "period": period, "item": item_id}
 
 
-func trick_show_error(length: int) -> String:
+## Todos os truques que o Tiro já sabe (os da aula e os da Nina), na ordem do `progression.json`.
+func trick_show_tricks() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in Database.progression.tricks:
+		if bool(progress.tricks.get(id, false)):
+			ids.append(id)
+	if _dev_show_open and ids.size() < 3:
+		ids.assign(Database.progression.tricks.keys())
+	return ids
+
+
+## "" se dá para fazer show (o argumento antigo, o tamanho, não vale mais).
+func trick_show_error(_length: int = 0) -> String:
 	var rules: Dictionary = Database.progression.trick_settings.show
-	if content_day() < int(rules.day):
-		return "Continue a História"
-	if has_upgrade("dairy"):
-		return "O tapete deu lugar à queijaria"
+	if not _dev_show_open:
+		if content_day() < int(rules.day):
+			return "Continue a História"
+		if has_upgrade("dairy"):
+			return "O tapete deu lugar à queijaria"
 	if walking(): return away_text()
 	if dog.sleeping: return "Shh... ele está dormindo."
-	if int(week.last_trick_show_day) >= week_day():
-		return "Já teve show hoje. Volte amanhã!"
-	if learned_lesson_tricks().size() < int(rules.learned):
+	if not _dev_show_open and learned_lesson_tricks().size() < int(rules.learned):
 		return "Aprenda Senta, Dá a pata e Deita"
-	if length < int(rules.min_length) or length > int(rules.max_length):
-		return "Escolha de 3 a 5 truques"
 	return ""
 
 
-func start_trick_show(length: int) -> Dictionary:
+## {plan, level, first_today} ou {error}.
+func start_trick_show(_length: int = 0) -> Dictionary:
 	if not _trick_show.is_empty() or not _trick_lesson.is_empty():
 		return {"error": "Já tem um treino ou show em andamento"}
-	var error := trick_show_error(length)
+	var error := trick_show_error()
 	if error != "":
 		return {"error": error}
-	var learned := learned_lesson_tricks()
-	var sequence: Array[String] = []
-	for i in length:
-		sequence.append(learned[i % learned.size()])
-	_trick_show = {"sequence": sequence, "index": 0, "day": week_day(), "perfect": true}
-	return {"sequence": sequence.duplicate()}
+	var level := trick_show_level()
+	var teach: Array[String] = []
+	for kind: String in ["butterfly", "pair", "stay", "double", "hen", "memory"]:
+		if not bool(progress.seen.get("trick_teach:" + kind, false)):
+			teach.append(kind)
+	var plan := TrickPlay.plan("show", level, randi() % 1000000000, {"tricks": trick_show_tricks(), "teach": teach})
+	_trick_show = {"plan": plan}
+	return {"plan": plan.duplicate(true), "level": level, "first_today": _show_first_today()}
 
 
 func cancel_trick_show() -> void:
 	_trick_show.clear()
 
 
-## Resolve o próximo cartão do show (`result` 0 errou, 1 Boa, 2 Perfeito). Errar não repete: o show segue, só deixa de
-## ser perfeito (sem nenhum erro).
-func trick_show_card(id: String, result: int) -> Dictionary:
+func _show_first_today() -> bool:
+	return int(week.last_trick_show_day) < week_day()
+
+
+## Fecha o show: refaz a partida pelo relatório. O primeiro completo do dia paga as moedas de hoje; repetir vale
+## recorde, barra do nível e desafio. Devolve {score, best, new_record, paws, played_level, level, level_up,
+## level_coins, first_today, coins (todas), show_coins, biscuits, photo, xp_before, xp_after, xp_gain, missing
+## (pontos para a próxima patinha), challenge {kind, text, icon, before, after, need, done_now}, challenge_coins,
+## new_hats, master_now, counts} ou {error}.
+func trick_show_finish(report: Dictionary, live: TrickPlay.Run = null) -> Dictionary:
 	if _trick_show.is_empty():
 		return {"error": "O show ainda não começou"}
-	var sequence: Array = _trick_show.sequence
-	var index := int(_trick_show.index)
-	var error := trick_show_error(sequence.size())
-	if error != "" or int(_trick_show.day) != week_day():
-		cancel_trick_show()
-		return {"error": error if error != "" else "Comece o show de hoje"}
-	if id != sequence[index] or result < 0 or result > 2:
-		return {"error": "Esse cartão ainda não está pronto"}
-	if result == 0:
-		_trick_show.perfect = false
-	_trick_show.index += 1
-	if index + 1 < sequence.size():
-		return {"index": index + 1}
-	var rules: Dictionary = Database.progression.trick_settings.show
-	var perfect := bool(_trick_show.perfect) and sequence.size() == int(rules.max_length)
+	var plan: Dictionary = _trick_show.plan
+	var run := _trick_replay(plan, report, live)
+	if run == null:
+		return {"error": "Esse show não valeu. Tente de novo."}
 	cancel_trick_show()
-	week.last_trick_show_day = week_day()
-	for used: String in sequence:
+	var rules: Dictionary = Database.progression.trick_settings.show
+	var data := TrickPlay.data()
+	var level := int(plan.level)
+	var paws := TrickPlay.paws(plan, run)
+	var cuts: Array = TrickPlay.level_cfg(level).paws
+	var first_today := _show_first_today()
+	var owned_before := _show_owned_ids()
+	var best := int(week.play.get("show_best", 0))
+	var new_record := run.score > best
+	week.play["show_best"] = maxi(best, run.score)
+	for kind: Variant in run.get("_taught"):
+		progress.seen["trick_teach:" + str(kind)] = true
+	# Desafio antes de subir de nível (é o que valia na partida).
+	var entry := _show_challenge_entry()
+	var goal := _show_challenge_def(str(entry.kind))
+	var moved := {"kind": str(entry.kind), "text": _show_challenge_text(goal), "icon": str(entry.kind),
+			"before": int(entry.have), "after": int(entry.have), "need": int(goal.need), "done_now": false}
+	var challenge_coins := 0
+	if not bool(entry.done):
+		var made := int(run.counts.get(str(entry.kind), 0))
+		# "Seguidos" é a melhor sequência de um show; os outros somam entre shows.
+		entry["have"] = mini(int(goal.need), maxi(int(entry.have), made) if str(entry.kind) == "chain" else int(entry.have) + made)
+		moved.after = int(entry.have)
+		if int(entry.have) >= int(goal.need):
+			entry["done"] = true
+			moved.done_now = true
+			challenge_coins = int(data.challenge.coins)
+			week.play["show_seals"] = _show_seals() + 1
+			coins += challenge_coins
+	# Barra do nível: 3 patinhas sobem na hora; 2 e 1 enchem a barra (1 só com acertos suficientes). Nunca desce.
+	var top := (data.levels as Array).size()
+	var xp_before := 0 if trick_show_level() >= top else _show_xp()
+	var xp_gain := 0
+	if level < top and level >= trick_show_level():
+		if paws >= 3:
+			xp_gain = 100 - xp_before
+		elif paws == 2 or (paws == 1 and int(run.counts.hits) >= int(data.progress.min_hits)):
+			xp_gain = int(data.progress.paws_xp[paws - 1])
+	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
+	var level_coins := 0
+	if level_up:
+		week.play["show_level"] = level + 1
+		week.play["show_xp"] = 0
+		level_coins = (level + 1) * int(data.rewards.level_coins)
+		coins += level_coins
+	elif xp_gain > 0:
+		week.play["show_xp"] = xp_before + xp_gain
+	var master_now := level >= top and run.score >= _show_master_score() and not _show_master()
+	if master_now:
+		week.play["show_master"] = true
+	for used: String in plan.tricks:
 		_count("trick_show_use:" + used)
 	_count("trick_show")
-	var coins := int(rules.rewards.coins)
-	_grant_automatic("trick_show:%d" % week_day(), rules.rewards)
+	var show_coins := 0
+	var photo := false
+	if first_today:
+		week.last_trick_show_day = week_day()
+		show_coins = int(rules.rewards.coins)
+		_grant_automatic("trick_show:%d" % week_day(), rules.rewards)
+		photo = not _album_event("trick_show", {"world": "farm"}).is_empty()
 	var biscuits := 0
-	if perfect:
+	if paws >= 3:
 		_count("trick_show_perfect")
 		if _grant_automatic("trick_show_perfect", rules.perfect_rewards).paid:
 			biscuits = int(rules.perfect_rewards.items.apple_biscuit)
-	var photos := _album_event("trick_show", {"world": "farm"})
+	var new_hats: Array[String] = []
+	for owned: String in _show_owned_ids():
+		if owned not in owned_before:
+			new_hats.append(owned)
 	_changed()
-	return {"coins": coins, "biscuits": biscuits, "photo": not photos.is_empty()}
+	return {"score": run.score, "best": int(week.play.show_best), "new_record": new_record, "paws": paws,
+			"played_level": level, "level": trick_show_level(), "level_up": level_up, "level_coins": level_coins,
+			"first_today": first_today, "coins": show_coins + level_coins + challenge_coins, "show_coins": show_coins,
+			"biscuits": biscuits, "photo": photo, "xp_before": xp_before,
+			"xp_after": 0 if level_up or trick_show_level() >= top else _show_xp(), "xp_gain": xp_gain,
+			"missing": 0 if paws >= 3 else maxi(0, int(cuts[paws]) - run.score), "challenge": moved,
+			"challenge_coins": challenge_coins, "new_hats": new_hats, "master_now": master_now,
+			"counts": run.counts.duplicate()}
+
+
+# --- Show: barra de nível, desafio do dia e fantasias (mesmo molde da Chuva) ---
+
+func trick_show_level() -> int:
+	return clampi(int(week.play.get("show_level", 1)), 1, (TrickPlay.data().levels as Array).size())
+
+
+func trick_show_best() -> int:
+	return maxi(0, int(week.play.get("show_best", 0)))
+
+
+func _show_xp() -> int:
+	return clampi(int(week.play.get("show_xp", 0)), 0, 99)
+
+
+func _show_seals() -> int:
+	return maxi(0, int(week.play.get("show_seals", 0)))
+
+
+func _show_master() -> bool:
+	return bool(week.play.get("show_master", false))
+
+
+func _show_master_score() -> int:
+	return int(TrickPlay.data().progress.master_score)
+
+
+## {level, xp (0 a 99), max, next_text, master, master_score}.
+func show_progress() -> Dictionary:
+	var levels: Array = TrickPlay.data().levels
+	var level := trick_show_level()
+	var top := level >= levels.size()
+	var next_text := ""
+	if not top:
+		next_text = str(levels[level].text)
+	elif _show_master():
+		next_text = "Mestre do palco!"
+	else:
+		next_text = "Mestre: %d pontos" % _show_master_score()
+	return {"level": level, "xp": 0 if top else _show_xp(), "max": top, "next_text": next_text,
+			"master": _show_master(), "master_score": _show_master_score()}
+
+
+func _show_challenge_def(kind: String) -> Dictionary:
+	for def: Dictionary in TrickPlay.data().challenge.list:
+		if str(def.kind) == kind:
+			return def
+	return {}
+
+
+func _show_challenge_text(def: Dictionary) -> String:
+	return "%d %s" % [int(def.need), str(def.text)]
+
+
+func _show_challenge_pool() -> Array:
+	var pool: Array = []
+	for def: Dictionary in TrickPlay.data().challenge.list:
+		if trick_show_level() >= int(def.min_level):
+			pool.append(str(def.kind))
+	return pool
+
+
+## Desafio de hoje, sorteado uma vez por dia do Tiro entre o que o nível já tem (relógio atrasado não reabre).
+func _show_challenge_entry() -> Dictionary:
+	var saved: Dictionary = week.play.get("show_challenge", {})
+	var day := week_day_number()
+	if not saved.is_empty() and day <= int(saved.get("day", 0)) and not _show_challenge_def(str(saved.get("kind", ""))).is_empty():
+		return saved
+	var pool := _show_challenge_pool()
+	saved = {"day": day, "kind": pool[absi(hash("show:%d:%d" % [growth.taste_seed, day])) % pool.size()], "have": 0, "done": false}
+	week.play["show_challenge"] = saved
+	return saved
+
+
+## {kind, text, icon, have, need, done, seals}.
+func show_challenge() -> Dictionary:
+	var saved := _show_challenge_entry()
+	var def := _show_challenge_def(str(saved.kind))
+	return {"kind": str(def.kind), "text": _show_challenge_text(def), "icon": str(def.kind),
+			"have": int(saved.have), "need": int(def.need), "done": bool(saved.done), "seals": _show_seals()}
+
+
+func _show_hat_def(id: String) -> Dictionary:
+	for hat: Dictionary in TrickPlay.data().hats:
+		if str(hat.id) == id:
+			return hat
+	return {}
+
+
+## [have, need] de uma fantasia; é dele quando have >= need.
+func _show_hat_goal(hat: Dictionary) -> Array[int]:
+	if hat.has("level"):
+		return [mini(trick_show_level(), int(hat.level)), int(hat.level)]
+	if hat.has("seals"):
+		return [mini(_show_seals(), int(hat.seals)), int(hat.seals)]
+	if hat.has("master"):
+		return [1 if _show_master() else 0, 1]
+	return [1, 1]
+
+
+func _show_owned_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for hat: Dictionary in TrickPlay.data().hats:
+		var goal := _show_hat_goal(hat)
+		if goal[0] >= goal[1]:
+			ids.append(str(hat.id))
+	return ids
+
+
+## [{id, name, owned, how_text, have, need, new}] na ordem da grade.
+func show_hats() -> Array:
+	var list := []
+	var seen: Array = week.play.get("show_seen", [])
+	for hat: Dictionary in TrickPlay.data().hats:
+		var id := str(hat.id)
+		var goal := _show_hat_goal(hat)
+		var owned := goal[0] >= goal[1]
+		var how := str(hat.how)
+		if not owned and hat.has("seals"):
+			how = "Desafios do dia: %d/%d" % [goal[0], goal[1]]
+		list.append({"id": id, "name": str(hat.name), "owned": owned, "how_text": how, "have": goal[0], "need": goal[1],
+				"new": owned and id != "bow" and id not in seen})
+	return list
+
+
+## Fantasia em uso: "none" = sem fantasia; escolha inválida ou perdida = o lacinho.
+func show_hat() -> String:
+	var id := str(week.play.get("show_hat", "bow"))
+	return id if id == "none" or id in _show_owned_ids() else "bow"
+
+
+func use_show_hat(id: String) -> String:
+	if id != "none":
+		if _show_hat_def(id).is_empty():
+			return "Essa fantasia não existe."
+		for hat: Dictionary in show_hats():
+			if hat.id == id and not bool(hat.owned):
+				return str(hat.how_text)
+	week.play["show_hat"] = id
+	_changed()
+	return ""
+
+
+func see_show_hats() -> void:
+	week.play["show_seen"] = _show_owned_ids()
+	_changed()
 
 
 func trick_available_error(id: String) -> String:
@@ -8596,6 +8827,51 @@ func dev_rain_ready(level: int) -> void:
 	_dev_rain_open = true
 	week.play["rain_level"] = clampi(level, 1, (YardRain.data().levels as Array).size())
 	dog.sleeping = false
+	_changed()
+
+
+## DEV: deixa o Show pronto no nível pedido, sem mexer na história (a abertura vale até fechar o jogo).
+func dev_show_ready(level: int) -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_show_open = true
+	week.play["show_level"] = clampi(level, 1, (TrickPlay.data().levels as Array).size())
+	week.play.erase("show_xp")
+	dog.sleeping = false
+	_changed()
+
+
+## DEV: deixa a Aula de qualquer truque pronta (com um biscoito na mochila).
+func dev_lesson_ready(id: String) -> void:
+	if not BuildInfo.is_dev() or not trick_is_lesson(id):
+		return
+	_dev_lesson_open = true
+	_trick_lesson.clear()
+	dog.sleeping = false
+	if trick_lesson_cookies().is_empty():
+		inventory.add("apple_biscuit", 1)
+	_changed()
+
+
+## DEV: nível 10, 8 selos e mestre = todas as fantasias (voltam a contar como novas).
+func dev_show_all_hats() -> void:
+	if not BuildInfo.is_dev():
+		return
+	_dev_show_open = true
+	week.play["show_level"] = (TrickPlay.data().levels as Array).size()
+	week.play["show_seals"] = maxi(_show_seals(), 8)
+	week.play["show_master"] = true
+	week.play.erase("show_seen")
+	_changed()
+
+
+## DEV: passa o desafio do dia do Show para o próximo tipo liberado.
+func dev_show_new_challenge() -> void:
+	if not BuildInfo.is_dev():
+		return
+	var current := str(_show_challenge_entry().kind)
+	var pool := _show_challenge_pool()
+	week.play["show_challenge"] = {"day": week_day_number(), "kind": pool[(pool.find(current) + 1) % pool.size()], "have": 0, "done": false}
 	_changed()
 
 

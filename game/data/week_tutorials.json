@@ -672,11 +672,11 @@
       "day": 5,
       "title": "Treino do Senta",
       "format": "hand",
-      "text": "Na Aula do Tiro, cartões correm até o anel. Quando chegar, desenhe o gesto do cartão. O Tiro ganha o biscoito sozinho e a aula usa um biscoito.",
+      "text": "O gesto aparece na tela: passe o dedo por cima. A aula usa um biscoito.",
       "steps": [
         {
           "target": "@lesson_gesture_sit",
-          "say": "Quando o cartão chegar ao anel, deslize o dedo para cima, em qualquer lugar.",
+          "say": "O gesto aparece na tela: passe o dedo por cima.",
           "gesture": "up",
           "veil": false
         }
@@ -850,11 +850,11 @@
       "day": 10,
       "title": "Show de truques",
       "format": "hand",
-      "text": "Escolha quantos truques o Tiro vai mostrar. No palco, desenhe o gesto de cada cartão quando ele chegar ao anel.",
+      "text": "Toque em Começar o show. O gesto aparece na tela: passe o dedo por cima.",
       "steps": [
         {
-          "target": "ShowLength_3",
-          "say": "Escolha quantos truques o Tiro vai mostrar. No palco, desenhe o gesto de cada cartão quando ele chegar ao anel.",
+          "target": "ShowStart",
+          "say": "Comece o show! O gesto aparece na tela: passe o dedo por cima.",
           "veil": false
         }
       ],

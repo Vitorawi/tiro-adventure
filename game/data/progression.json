@@ -3665,7 +3665,7 @@
         "story_day": 5
       },
       "lesson": {
-        "hint": "Deslize o dedo para cima."
+        "hint": "Passe o dedo para cima."
       },
       "gesture": "up"
     },
@@ -3677,7 +3677,7 @@
         "story_day": 10
       },
       "lesson": {
-        "hint": "Faça um gancho: para baixo e para o lado.",
+        "hint": "Desça o dedo e vire para o lado.",
         "puppy_clip": "lick_paw"
       },
       "gesture": "hook"
@@ -3690,7 +3690,7 @@
         "story_day": 10
       },
       "lesson": {
-        "hint": "Deslize o dedo para baixo.",
+        "hint": "Passe o dedo para baixo.",
         "puppy_clip": "roll_over"
       },
       "gesture": "down"
@@ -3767,14 +3767,8 @@
   },
   "trick_settings": {
     "lesson": {
-      "cards": 10,
       "cookie_type": "biscoito",
-      "cookie_icon": "apple_biscuit",
-      "star_points": [
-        0,
-        8,
-        15
-      ]
+      "cookie_icon": "apple_biscuit"
     },
     "meal": {
       "day": 6,
@@ -3789,8 +3783,6 @@
     "show": {
       "day": 10,
       "learned": 3,
-      "min_length": 3,
-      "max_length": 5,
       "rewards": {
         "coins": 10
       },

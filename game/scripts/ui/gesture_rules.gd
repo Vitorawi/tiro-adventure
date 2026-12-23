@@ -174,3 +174,61 @@ static func matches(gesture: String, strokes: Array) -> bool:
 		var before: Dictionary = strokes[strokes.size() - 2]
 		return is_short_up(before.points) and is_short_up(last.points) and float(last.t0) - float(before.t1) <= DOUBLE_GAP
 	return classify(last.points) == gesture
+
+
+## Quão parecido o traço é com o molde, na MESMA ordem do dedo (0 = idêntico; usado pelo `TrickPlay`).
+## Posição e tamanho são livres; o giro é corrigido só até `max_turn` radianos. INF = não dá para comparar.
+static func shape_score(points: PackedVector2Array, template: PackedVector2Array, max_turn: float = 0.44) -> float:
+	const COUNT := 32
+	var a := _by_count(points, COUNT)
+	var b := _by_count(template, COUNT)
+	if a.is_empty() or b.is_empty():
+		return INF
+	var ca := Vector2.ZERO
+	var cb := Vector2.ZERO
+	for i in COUNT:
+		ca += a[i]
+		cb += b[i]
+	ca /= COUNT
+	cb /= COUNT
+	var dots := 0.0
+	var crosses := 0.0
+	var norm := 0.0
+	var mine := 0.0
+	for i in COUNT:
+		var p := a[i] - ca
+		var t := b[i] - cb
+		dots += t.dot(p)
+		crosses += t.cross(p)
+		norm += t.length_squared()
+		mine += p.length_squared()
+	if norm < 0.001 or mine < 0.001:
+		return INF
+	var angle := clampf(atan2(crosses, dots), -max_turn, max_turn)
+	var along := cos(angle) * dots + sin(angle) * crosses
+	if along <= 0.0:
+		return INF
+	var scale := along / norm
+	var residual := maxf(0.0, mine - 2.0 * scale * along + scale * scale * norm)
+	return sqrt(residual / (scale * scale * norm))
+
+
+## `count` pontos igualmente espaçados pelo comprimento do traço; vazio se o traço não tem comprimento.
+static func _by_count(points: PackedVector2Array, count: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var total := path_length(points)
+	if points.size() < 2 or total < 0.001:
+		return out
+	var gap := total / float(count - 1)
+	out.append(points[0])
+	var walked := 0.0
+	var next := gap
+	for i in range(1, points.size()):
+		var length := points[i - 1].distance_to(points[i])
+		while out.size() < count - 1 and walked + length >= next and length > 0.0:
+			out.append(points[i - 1].lerp(points[i], (next - walked) / length))
+			next += gap
+		walked += length
+	while out.size() < count:
+		out.append(points[points.size() - 1])
+	return out

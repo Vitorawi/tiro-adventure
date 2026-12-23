@@ -58,28 +58,17 @@ static func open_show_panel() -> void:
 static func show_panel() -> Control:
 	return PlayMenuUi.framed(SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		box.name = "TrickShowPanel"
-		ProgressionUi.npc_header(box, "bloblo", "Eu e a Laís queremos ver seus truques!", false, true)
-		var stage := PlayMenuUi._icon(PlayMenuUi.TRICK_DIR + "menu_show.png", 110.0)
-		stage.name = "ShowStage"
-		box.add_child(stage)
-		var rules: Dictionary = Database.progression.trick_settings.show
-		var reason := GameState.trick_show_error(int(rules.min_length))
-		if reason != "":
-			var note := StepCardUi.wood(reason, 17)
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			box.add_child(note)
-			return
-		var row := UiKit.hbox(6)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		box.add_child(row)
-		for length in range(int(rules.min_length), int(rules.max_length) + 1):
-			row.add_child(FrameCard.button("%d truques" % length, "green" if length == int(rules.max_length) else "yellow", 92.0, "ShowLength_%d" % length, _start_show.bind(length)))))
+		TrickGameUi.show_content(box, _start_show, open_hats)))
 
 
-static func _start_show(length: int) -> void:
+static func open_hats() -> void:
+	Events.sheet_requested.emit("Fantasias", TrickGameUi.collection(open_show_panel))
+
+
+static func _start_show() -> void:
 	var root := GameState.get_tree().root
 	var host := root.get_node_or_null("Main")
-	TrickLesson.open_show(host if host != null else root, length)
+	TrickLesson.open_show(host if host != null else root, 0)
 
 
 static func panel(training: bool = false) -> Control:

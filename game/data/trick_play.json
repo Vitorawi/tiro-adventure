@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "screen": {"width":360,"height":780},
+  "tricks": {
+    "sit": {"gesture":"up","color":"#4FB34A"},
+    "lie_down": {"gesture":"down","color":"#2F8BE6"},
+    "paw": {"gesture":"hook","color":"#EC3F9B"},
+    "roll": {"gesture":"cw","color":"#F47A1F"},
+    "spin": {"gesture":"ccw","color":"#8E55D9"},
+    "talk": {"gesture":"zigzag","color":"#E0453A"},
+    "jump": {"gesture":"double_up","color":"#F2B01E"}
+  },
+  "disc": {"y":600,"r":112,"pair_r":84,"pair_x":86,"gold_r":124,"draw":0.75,"draw_pair":0.66,"draw_double":0.72,"in_seconds":0.15,"out_seconds":0.4,"jitter":26,"pick_reach":1.0},
+  "paint": {"window":0.2,"complete":0.88,"drain":0.35,"near_paw":60,"stale_move":20,"min_size":40,"release_fit":0.29,"live_fit":0.34,"release_size":0.55,"max_turn_deg":25,"grace":0.25,"wrong_below":0.4},
+  "stay": {"seconds":1.0,"reach":24},
+  "butterfly": {"x":0,"y":300,"reach":48,"tiro_y":345,"tiro_reach":80,"leave":3.5,"lesson_leave":9.0,"show":{"y":346,"tiro_y":366,"tiro_reach":66}},
+  "hen": {"y":405,"from_x":230,"walk":0.7,"reach":58,"stay":4.0},
+  "memory": {"show":0.9},
+  "drift": {"speed":20,"limit":46},
+  "dark": {"from":6,"seconds":6,"ring":0.9},
+  "show": {"start":0.4,"act_seconds":18,"final_seconds":9,"final_gap":0.18,"final_ring":0.9,"first_plain":3},
+  "points": {"good":10,"perfect":15,"wish":20,"gold":2,"final":2,"memory":2,"double":2,"chain":[[0,1],[4,1.5],[8,2],[14,3]]},
+  "crowd": [0.25,0.5,0.75],
+  "lesson": {"cards":10,"free_cards":3,"butterfly_cards":[7,8],"ring":4.2,"gap":0.25,"tolerance":46,"star_points":[0,8,15],"single_limit":12},
+  "levels": [
+    {"level":1,"text":"Passe o dedo na trilha!","ring":2.6,"gap":0.55,"tolerance":46,"paws":[200,840,1400]},
+    {"level":2,"text":"Olha a borboleta!","ring":2.4,"gap":0.52,"tolerance":45,"butterfly":0.14,"paws":[200,900,1500]},
+    {"level":3,"text":"A plateia pede!","ring":2.25,"gap":0.48,"tolerance":44,"butterfly":0.12,"pair":0.3,"paws":[200,980,1620]},
+    {"level":4,"text":"Fica!","ring":2.1,"gap":0.45,"tolerance":43,"butterfly":0.1,"pair":0.26,"stay":0.16,"paws":[200,1060,1760]},
+    {"level":5,"text":"Discos que passeiam!","ring":1.95,"gap":0.41,"tolerance":41,"butterfly":0.1,"pair":0.26,"stay":0.12,"drift":0.55,"paws":[200,1120,1880]},
+    {"level":6,"text":"Um atrás do outro!","ring":1.8,"gap":0.38,"tolerance":40,"butterfly":0.1,"pair":0.24,"stay":0.12,"drift":0.45,"double":0.18,"paws":[200,1180,1960]},
+    {"level":7,"text":"A galinha invadiu!","ring":1.68,"gap":0.34,"tolerance":39,"butterfly":0.09,"pair":0.24,"stay":0.1,"drift":0.45,"double":0.15,"hen":0.11,"paws":[200,1100,1820]},
+    {"level":8,"text":"De cabeça!","ring":1.55,"gap":0.31,"tolerance":37,"butterfly":0.08,"pair":0.22,"stay":0.1,"drift":0.4,"double":0.14,"hen":0.09,"memory":0.2,"paws":[200,1220,2020]},
+    {"level":9,"text":"Luzes apagadas!","ring":1.45,"gap":0.28,"tolerance":36,"butterfly":0.08,"pair":0.22,"stay":0.1,"drift":0.4,"double":0.14,"hen":0.09,"memory":0.18,"dark":true,"paws":[200,1220,2040]},
+    {"level":10,"text":"O grande espetáculo!","ring":1.35,"gap":0.25,"tolerance":34,"butterfly":0.09,"pair":0.24,"stay":0.11,"drift":0.45,"double":0.16,"hen":0.1,"memory":0.2,"dark":true,"paws":[200,1260,2100]}
+  ],
+  "rewards": {"level_coins":3,"daily_coins":10},
+  "progress": {"paws_xp":[15,50,100],"min_hits":8,"master_score":2750},
+  "challenge": {"coins":10,"list":[
+    {"kind":"perfect","need":12,"text":"Perfeitos","min_level":1},
+    {"kind":"chain","need":10,"text":"seguidos","min_level":1},
+    {"kind":"gold","need":3,"text":"dourados","min_level":1},
+    {"kind":"wish","need":4,"text":"pedidos da plateia","min_level":3},
+    {"kind":"stay","need":3,"text":"\"Fica!\"","min_level":4},
+    {"kind":"shoo","need":3,"text":"visitas espantadas","min_level":2}
+  ]},
+  "hats": [
+    {"id":"bow","name":"Lacinho","how":"Desde o começo"},
+    {"id":"party","name":"Festinha","how":"Nível 3","level":3},
+    {"id":"sailor","name":"Marinheiro","how":"3 desafios do dia","seals":3},
+    {"id":"tophat","name":"Cartola","how":"Nível 5","level":5},
+    {"id":"cowboy","name":"Vaqueiro","how":"Nível 7","level":7},
+    {"id":"jester","name":"Bobo da corte","how":"8 desafios do dia","seals":8},
+    {"id":"crown","name":"Coroa","how":"Nível 10","level":10},
+    {"id":"wizard","name":"Mago","how":"Mestre no nível 10","master":true}
+  ]
+}

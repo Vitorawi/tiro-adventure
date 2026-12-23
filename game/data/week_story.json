@@ -126,7 +126,7 @@
       "trigger": "week_show",
       "surprise": "No meio do show, ele trocou o truque e espiou a plateia.",
       "say": "Trocou o truque!",
-      "label": "Fazer um show de cinco truques sem errar",
+      "label": "Fazer um show de 3 patinhas",
       "counter": "trick_show_perfect",
       "target": 1,
       "rewards": {

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Percurso usado pelo teste da semana e como abertura da campanha. Só o tempo é injetado.
 
+const TrickRound := preload("res://tests/helpers/trick_round.gd")
+
 var state: Node
 var db: Node
 var verify: Callable
@@ -214,10 +216,9 @@ func lesson(id: String) -> void:
 	if state.trick_lesson_cookies().is_empty():
 		recipe("week_oat_biscuit")
 	action("aula")
-	ok(state.start_trick_lesson(id), "Aula de " + id)
 	for i in 10:
 		action("aula")
-		state.trick_lesson_card(id, 2)
+	verify.call(TrickRound.lesson(state, id).has("stars"), "Aula de " + id)
 
 
 func catch_fish() -> String:
@@ -507,11 +508,9 @@ func day_six() -> void:
 	ball()
 	ball()
 	action("show")
-	var show: Dictionary = state.start_trick_show(5)
-	verify.call(show.has("sequence"), "Abre o show")
-	for id: String in show.get("sequence", []):
+	for i in 10:
 		action("show")
-		state.trick_show_card(id, 2)
+	verify.call(TrickRound.show(state).has("paws"), "Faz o show")
 	claim("week_show")
 	meal(6, 19, dish("papinha", {"pumpkin": 1, "carrot": 1}))
 

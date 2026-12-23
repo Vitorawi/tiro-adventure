@@ -1,6 +1,7 @@
 extends SceneTree
 ## E08 pelo calendário DEV e entradas reais. Use -- --screenshots para gravar o viewport.
 
+const TrickRound := preload("res://tests/helpers/trick_round.gd")
 const FOOD := "puppy_mash"
 const TRICKS := ["sit", "paw", "lie_down"]
 var state: Node
@@ -71,11 +72,8 @@ func _caderno() -> Array[int]:
 
 
 func _lesson(id: String) -> void:
-	check(state.call("start_trick_lesson", id) == "", "abre aula " + id)
-	var outcome: Dictionary
-	for i in 10:
-		outcome = state.call("trick_lesson_card", id, 2)
-	check(outcome.get("stars") == 3, "conclui aula " + id)
+	var outcome: Dictionary = TrickRound.lesson(state, id)
+	check(outcome.get("stars") == 3, "conclui aula " + id + ": " + str(outcome))
 
 
 func _button(id: String) -> Button:
@@ -101,31 +99,9 @@ func _tap(id: String) -> void:
 		root.push_input(touch, true)
 
 
-func _screen_touch(point: Vector2, pressed: bool) -> void:
-	var touch := InputEventScreenTouch.new()
-	touch.position = point
-	touch.pressed = pressed
-	root.push_input(touch, true)
-
-
-## Desenha o gesto do cartão atual (ou um gesto errado) quando ele chega ao anel.
+## Traça o gesto do disco na tigela (ou risca qualquer coisa e deixa o tempo acabar).
 func _gesture(overlay: Node, success: bool = true) -> void:
-	var track := overlay.find_child("LessonTrack", true, false)
-	var index: int = track.call("current_index")
-	var card: Dictionary = track.call("cards")[index]
-	var guard := 0
-	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
-		track.call("tick", 0.05)
-		guard += 1
-	var gesture := str(card.gesture)
-	if not success:
-		gesture = "down" if gesture != "down" else "up"
-	var now := float(track.get("time"))
-	var samples: Array = load("res://tests/helpers/gesture_samples.gd").call("strokes", gesture)
-	var step := 0.0
-	for points: PackedVector2Array in samples:
-		track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
-		step += 0.15
+	TrickRound.swipe(overlay as Control, success)
 	await process_frame
 	await process_frame
 
@@ -183,11 +159,9 @@ func _run() -> void:
 	if overlay == null:
 		quit(1)
 		return
-	var offer: Dictionary = overlay.get("_meal")
+	var offer: Dictionary = overlay.get("meal")
 	check(offer.period == "sun" and _stock() == food, "a comidinha do dia aguarda o gesto")
 	await shot("01_pedido_almoco")
-	_tap("MealTrickAsk")
-	await pause()
 	await shot("02_gesto_tigela")
 	await _gesture(overlay)
 	await pause(1.0)
@@ -204,10 +178,8 @@ func _run() -> void:
 	if overlay == null:
 		quit(1)
 		return
-	check(overlay.get("_meal").period == "moon", "pedido na comidinha da noite")
+	check(overlay.get("meal").period == "moon", "pedido na comidinha da noite")
 	await shot("03_pedido_jantar")
-	_tap("MealTrickAsk")
-	await pause()
 	await _gesture(overlay, false)
 	await pause(1.0)
 	check(not state.call("meal_info").done.moon.has("trick") and _stat("trick_meal") == 1, "erro serve a da noite sem bônus")
@@ -218,6 +190,10 @@ func _run() -> void:
 	if overlay == null:
 		quit(1)
 		return
+	overlay.set("manual", true)
+	overlay.call("finish_load")
+	overlay.call("advance", 0.5)
+	await pause(0.1)
 	_tap("MealTrickSkip")
 	await pause(0.45)
 	check(state.call("meal_info").done.sun.on_time and _stat("trick_meal") == 1, "Só dar alimenta na hora")
@@ -226,8 +202,6 @@ func _run() -> void:
 	if overlay == null:
 		quit(1)
 		return
-	_tap("MealTrickAsk")
-	await pause()
 	await _gesture(overlay)
 	await pause(1.0)
 	check(state.call("meal_info").done.moon.has("trick") and _stat("trick_meal") == 2 and _stat("moment:smart") == smart + 2, "a noite também premia acerto")
@@ -245,47 +219,30 @@ func _show() -> void:
 	main.call("_on_world_requested", "farm", "week_show")
 	await pause(1.0)
 	_hide_modals()
-	await shot("04_escolha_show")
-	_tap("ShowLength_3")
+	await shot("04_janela_show")
+	_tap("ShowStart")
 	await pause(0.4)
 	var overlay := main.get_node_or_null("TrickShow")
-	check(overlay != null, "show abriu com a plateia no dia 6")
+	check(overlay != null, "o botão Começar o show abre o palco no capítulo 10")
 	if overlay == null:
 		return
-	var sequence: Array = overlay.get("_sequence")
-	check(sequence == TRICKS and (overlay.get("_crowd") as Array).size() == 2, "fila inicial e público")
-	check(state.call("trick_show_card", "paw", 2).has("error"), "cartão fora de ordem não avança")
-	await shot("05_palco")
-	for id: String in sequence:
-		check(overlay.get("trick_id") == id, "próximo truque " + id)
-		await _gesture(overlay)
-	await pause(1.0)
-	await shot("06_aplausos")
-	var result: Dictionary = overlay.get("result")
-	check(result.get("photo") == false and not state.get("album").has_photo("h_trick_show"), "o show não rende foto (fotos só de marcos)")
-	check(_stat("trick_show") == 1 and _stat("trick_show_use:lie_down") == 1, "contadores próprios do show")
-	check(state.get("coins") == coins + int(result.get("coins", 0)) and _stock("apple_biscuit") == cookie, "moedas uma vez e sem custo de aula")
-	check(state.call("start_trick_show", 5).has("error"), "segundo show no mesmo dia bloqueado")
-	_tap("ShowDone")
-	await pause(0.45)
-	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
-	state.call("from_dict", saved)
-	check(state.call("start_trick_show", 3).has("error"), "prêmio diário persiste ao carregar")
-	_day(7, 12)
-	check(state.call("start_trick_show", 2).has("error"), "comprimento fora da faixa é rejeitado")
-	var four: Dictionary = state.call("start_trick_show", 4)
-	check(four.get("sequence", []).size() == 4, "quatro truques no segundo dia")
-	state.call("cancel_trick_show")
-	var five: Dictionary = state.call("start_trick_show", 5)
-	check(five.get("sequence", []).size() == 5, "cinco truques no desafio")
-	var next: Dictionary
-	for id: String in five.get("sequence", []):
-		next = state.call("trick_show_card", id, 2)
+	overlay.call("cancel")
+	await pause(0.3)
+	check(_stat("trick_show") == 0 and state.get("coins") == coins, "sair do palco não paga nem conta")
+	var result: Dictionary = TrickRound.show(state)
+	check(result.get("first_today") and result.get("show_coins") == 10, "primeiro show do dia paga: " + str(result))
+	check(_stat("trick_show") == 1 and _stat("trick_show_use:lie_down") > 0, "contadores próprios do show")
+	check(state.get("coins") == coins + int(result.get("coins", 0)), "moedas uma vez")
 	var pending: Dictionary = state.get("economy").pending.get("trick_show_perfect", {})
 	var reserved := int(pending.get("items", {}).get("apple_biscuit", 0))
-	check(_stat("trick_show") == 2 and _stat("trick_show_perfect") == 1 and _stock("apple_biscuit") + reserved == cookie + 3, "dia seguinte paga três biscoitos, inclusive com a Despensa cheia")
-	check(next.get("photo") == false and _stat("trick_show_use:sit") == 3, "foto não duplica e fila pode repetir truques")
-	check(state.call("trick_show_card", "sit", 2).has("error"), "conclusão repetida não paga")
+	check(_stat("trick_show_perfect") == 1 and _stock("apple_biscuit") + reserved == cookie + 3, "3 patinhas pagam três biscoitos, sem custo de aula")
+	var again: Dictionary = TrickRound.show(state)
+	check(not again.get("first_today") and again.get("show_coins") == 0 and _stat("trick_show") == 2, "repetir no dia é livre e sem moedas de show")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
+	state.call("from_dict", saved)
+	check(TrickRound.show(state).get("show_coins") == 0, "prêmio diário persiste ao carregar")
+	_day(7, 12)
+	check(TrickRound.show(state).get("show_coins") == 10, "dia seguinte paga de novo")
 
 
 func _wish() -> void:

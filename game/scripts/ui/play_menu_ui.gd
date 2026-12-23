@@ -179,7 +179,17 @@ static func trick_header(box: VBoxContainer) -> void:
 		box.add_child(card)
 
 
-## Uma linha por truque: ícone no disco, nome + gesto, estrelas + nível, barrinha e o Treinar ao lado.
+## O truque que leva o botão verde (um só por janela): o menos treinado dos que dá para treinar agora.
+static func _next_lesson() -> String:
+	var best := ""
+	for id: String in Database.progression.tricks:
+		if GameState.trick_is_lesson(id) and GameState.trick_lesson_error(id) == "" \
+				and (best == "" or GameState.trick_level(id) < GameState.trick_level(best)):
+			best = id
+	return best
+
+
+## Uma linha por truque: ícone no disco, nome + gesto na cor do truque, estrelas + nível, barrinha e o Treinar ao lado.
 static func trick_card(box: VBoxContainer, id: String) -> void:
 	var def: Dictionary = Database.progression.tricks[id]
 	var opened := GameState.content_day() >= int(def.requirements.story_day)
@@ -198,7 +208,7 @@ static func trick_card(box: VBoxContainer, id: String) -> void:
 	var head := UiKit.hbox(4)
 	text.add_child(head)
 	head.add_child(StepCardUi.wood(str(def.name), 16))
-	head.add_child(_gesture_chip(str(def.get("gesture", "up"))))
+	head.add_child(TrickGameUi.gesture_chip(id))
 	var stars := UiKit.hbox(1)
 	stars.name = "TrickStars_" + id
 	text.add_child(stars)
@@ -212,7 +222,7 @@ static func trick_card(box: VBoxContainer, id: String) -> void:
 		var need := float(thresholds[mini(level, thresholds.size() - 1)])
 		text.add_child(StepCardUi.bar(float(GameState.progress.stat("trick:" + id)) / need, 6, "LessonProgress_" + id))
 	var reason := GameState.trick_lesson_error(id)
-	var action := FrameCard.button("Treinar", "green", 84.0, "LessonTrain_" + id, TrickUi.start_lesson.bind(id))
+	var action := FrameCard.button("Treinar", "green" if id == _next_lesson() else "yellow", 84.0, "LessonTrain_" + id, TrickUi.start_lesson.bind(id))
 	if reason == "":
 		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(action)
@@ -223,16 +233,3 @@ static func trick_card(box: VBoxContainer, id: String) -> void:
 		note.size_flags_horizontal = Control.SIZE_SHRINK_END
 		line.add_child(note)
 	box.add_child(card)
-
-
-## Quadradinho creme com o desenho do gesto do truque (o mesmo do trilho da aula).
-static func _gesture_chip(gesture: String) -> Control:
-	var chip := Control.new()
-	chip.name = "Gesture"
-	chip.custom_minimum_size = Vector2(24.0, 24.0)
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.draw.connect(func() -> void:
-		var rect := Rect2(Vector2.ZERO, chip.size)
-		chip.draw_style_box(UiKit.surface(Color(1.0, 0.96, 0.86), 10), rect)
-		GestureTrack.draw_symbol(chip, gesture, rect.get_center(), chip.size.x * 0.32, Palette.WOOD_INK, 3.0))
-	return chip

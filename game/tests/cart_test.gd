@@ -103,23 +103,6 @@ func touch(point: Vector2, pressed: bool) -> void:
 	root.push_input(event, true)
 
 
-func gesture(overlay: Node, success: bool = true) -> void:
-	var track := overlay.find_child("LessonTrack", true, false)
-	var card: Dictionary = track.call("cards")[track.call("current_index")]
-	var guard := 0
-	while float(card.arrive) - float(track.get("time")) > 0.1 and guard < 400:
-		track.call("tick", 0.05)
-		guard += 1
-	var kind := str(card.gesture)
-	if not success:
-		kind = "down" if kind != "down" else "up"
-	var now := float(track.get("time"))
-	var step := 0.0
-	for points: PackedVector2Array in load("res://tests/helpers/gesture_samples.gd").call("strokes", kind):
-		track.call("draw_stroke", points, now - 0.3 + step, now - 0.05 + step)
-		step += 0.15
-
-
 func cart_open() -> void:
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_cart")
 
@@ -152,10 +135,7 @@ func run_farm_intro() -> void:
 	inventory.add("apple_biscuit", 1)
 	inventory.add("puppy_mash", 1)
 	state.call("feed", "puppy_mash")
-	check(state.call("start_trick_lesson", "sit") == "", "dia 2: abre aula com a vovó")
-	var result: Dictionary
-	for i in 10:
-		result = state.call("trick_lesson_card", "sit", 2)
+	var result: Dictionary = load("res://tests/helpers/trick_round.gd").call("lesson", state, "sit")
 	check(result.get("level_up", false), "Senta aprendido na Aula")
 	day(3)
 	check(state.call("current_rod") == "bamboo_rod" and state.call("cast_error", "bait_worm", 1) == "", "dia 3: lagoa e vara de bambu")
@@ -299,10 +279,8 @@ func _run() -> void:
 	check(overlay != null, "Entregar oferece Senta pela gorjeta")
 	if overlay != null:
 		await shot("03_gorjeta")
-		tap("MealTrickAsk", overlay)
-		await pause()
-		gesture(overlay)
-		await pause(1.15)
+		load("res://tests/helpers/trick_round.gd").call("swipe", overlay, true)
+		await pause(0.4)
 	check(coins() == before + 30 and stock("puppy_mash") == 0, "acertar paga 25 + 5 e baixa a papinha")
 	before = coins()
 	state.get("inventory").add("puppy_mash", 1)

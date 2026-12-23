@@ -971,11 +971,6 @@ func _resume() -> void:
 			if _action_done(lesson):
 				finish(id)
 				return
-			if id in ["sit", "paw", "down"] and GameState.week.tutorial.has("lesson"):
-				var trick := str(GameState.week.tutorial.lesson.id)
-				main.call("_on_world_requested", "farm", "")
-				TrickLesson.open(main, trick)
-				return
 			if id == "garden" and record(id).get("step") == 1:
 				main.call("_on_world_requested", "farm", "")
 				var room := main.find_child("World_farm", true, false) as RoomView

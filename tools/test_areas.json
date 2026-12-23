@@ -44,7 +44,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
-    "yard_unlock_test", "yard_ball_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test",
+    "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_physics_test",
@@ -487,7 +487,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
-        "yard_unlock_test", "yard_ball_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "walks": {
@@ -566,16 +566,32 @@
     "tricks": {
       "paths": [
         "game/scripts/ui/trick_ui.gd",
+        "game/scripts/state/trick_play.gd",
+        "game/data/trick_play.json",
+        "game/scripts/ui/gesture_rules.gd",
         "game/scripts/ui/trick_lesson.gd",
         "game/scenes/ui/trick_training/*",
         "game/tests/tricks_test.gd",
         "game/tests/trick_lesson_test.gd",
-        "game/tests/trick_use_test.gd"
+        "game/tests/trick_use_test.gd",
+        "game/tests/trick_play*",
+        "game/tests/helpers/trick_play_bot.gd",
+        "game/scripts/ui/trick_game*.gd",
+        "game/scripts/ui/trick_disc.gd",
+        "game/scripts/ui/tiro_figure.gd",
+        "game/tests/trick_game*",
+        "game/tests/trick_rules_test.gd",
+        "game/tests/trick_menu*",
+        "game/tests/helpers/trick_round.gd"
       ],
       "tests": [
         "tricks_test",
         "trick_lesson_test",
-        "trick_use_test"
+        "trick_use_test",
+        "trick_play_test",
+        "trick_rules_test",
+        "trick_menu_test",
+        "trick_game_test"
       ]
     },
     "finds": {
@@ -625,7 +641,7 @@
         "farm_market_label_test",
         "farm_walk_test",
         "partial_collect_test",
-        "yard_unlock_test", "yard_ball_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "park": {
