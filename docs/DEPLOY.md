@@ -81,10 +81,16 @@ Imagens ilustradas grandes (álbum e clipes Animaref do bebê) entram no pacote 
 O service worker do Godot serve o jogo **do cache primeiro**. Uma versão nova é baixada em
 segundo plano mas fica esperando o app fechar de vez — o que quase nunca acontece num PWA
 no iPhone. Por isso existe o autoload `PwaUpdater` (`game/autoload/pwa_updater.gd`):
-- procura atualização ao abrir, ao voltar para o app e a cada 5 min;
+- compara a versão que está rodando com o `version.json` do site (copiado para o lado do
+  `index.html` por `tools/package_web_loading.py`, nunca no cache do SW) ao abrir, sempre que o app
+  volta para a tela (`visibilitychange`/`pageshow`/`focus`/`online`) e a cada 5 min, com até 3
+  novas tentativas se a rede ainda não acordou. O Godot não avisa a volta do app na Web e o sinal do
+  service worker falha logo depois de uma atualização, por isso a comparação direta (23/12/2026);
 - quando há versão nova, emite `Events.update_available` e a tela principal mostra a faixa
-  **"Nova versão! Toque para atualizar"**;
-- o toque salva o jogo e chama `JavaScriptBridge.pwa_update()` (ativa a versão nova e recarrega).
+  **"Nova versão! Tocar para atualizar"** (escondida durante os minijogos de tela cheia);
+- o toque salva o jogo e chama `PwaUpdater.apply_update()` (ver "Aplicar a atualização").
+
+Teste de ponta a ponta no Chrome: `py tools/update_test.py` (precisa de `build/web` exportado).
 
 Dois ajustes no build (no workflow e em `tools/export_web.ps1`):
 - **Service worker sem cache HTTP:** o SW do Godot instala a versão nova com

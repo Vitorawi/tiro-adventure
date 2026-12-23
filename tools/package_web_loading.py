@@ -17,6 +17,8 @@ def package(output):
     html_text = html.read_text(encoding='utf-8')
     if '<script src="index.js"' in html_text:
         html.write_text(html_text.replace('<script src="index.js"', '<script src="' + engine_url + '"'), encoding='utf-8')
+    # O PwaUpdater compara este arquivo com a versão que está rodando (fora do cache do SW).
+    shutil.copy2(source.parent / 'data' / 'version.json', output / 'version.json')
     shutil.copytree(source / 'loading', output / 'loading', dirs_exist_ok=True)
     shutil.copy2(source / 'loading.js', output / 'loading.js')
     worker = output / 'index.service.worker.js'

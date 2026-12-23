@@ -180,9 +180,12 @@ func _ready() -> void:
 	Events.sheet_requested.connect(func(_title: String, _content: Control) -> void: _check_row2.call_deferred())
 	Events.sheet_close_requested.connect(func() -> void: _check_row2.call_deferred())
 	Events.state_changed.connect(_refresh_top_bar)
-	Events.update_available.connect(%UpdateBanner.show)
-	%UpdateBanner.pressed.connect(PwaUpdater.apply_update)
-	%UpdateBanner.visible = PwaUpdater.update_ready
+	Events.update_available.connect(_sync_update_banner)
+	%UpdateBanner.pressed.connect(func() -> void:
+		# São centenas de MB: o botão diz que o toque valeu enquanto baixa.
+		%UpdateBanner.text = "Baixando a versão nova..."
+		PwaUpdater.apply_update())
+	_sync_update_banner()
 	# Versão dev: selo DEV abre as ferramentas de teste (BuildInfo / DevPanel).
 	# (A versão e o atalho de atualização moraram no HUD; agora ficam no rodapé das Configurações.)
 	_hud.dev_button.visible = BuildInfo.is_dev()
@@ -435,6 +438,12 @@ func set_hud_hidden(key: String, on: bool) -> void:
 	else:
 		_hud_blockers.erase(key)
 	_hud.visible = _hud_blockers.is_empty()
+	_sync_update_banner()
+
+
+## No meio de um minijogo de tela cheia o botão espera: tocar nele sem querer recarregaria o jogo.
+func _sync_update_banner() -> void:
+	%UpdateBanner.visible = PwaUpdater.update_ready and not hud_hidden()
 
 
 func hud_hidden() -> bool:

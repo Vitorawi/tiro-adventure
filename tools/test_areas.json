@@ -92,6 +92,7 @@
     "worlds_test",
     "intro_test",
     "npc_lines_test",
+    "pwa_updater_test",
     "saves_test",
     "storage_test",
     "partial_collect_test",
@@ -918,6 +919,7 @@
       ],
       "tests": [
         "recipe_book_test",
+        "pwa_updater_test",
         "saves_test",
         "economy_transactions_test",
         "storage_test",
