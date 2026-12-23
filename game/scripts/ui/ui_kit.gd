@@ -31,13 +31,13 @@ static func icon(texture: Texture2D, px: int = 32) -> TextureRect:
 
 ## Regra única "pixel × ilustração": pixel fica NEAREST, ilustração fica suave.
 ## Ícones de `ui/icons/` até 48 px são pixel; os de 64 são ilustrados. Retratos em `ui/portraits/`,
-## arte de `ui/home/`, `ui/stage/` e o Tiro ilustrado são sempre suaves; `characters/` segue pixel.
+## arte de `ui/home/`, `ui/stage/`, `ui/lake/` e o Tiro ilustrado são sempre suaves; `characters/` segue pixel.
 static func is_pixel(texture: Texture2D) -> bool:
 	if texture == null: return true
 	if texture is AtlasTexture and texture.atlas != null: return is_pixel(texture.atlas)
 	var path := texture.resource_path
 	if DogLook.is_illustrated(texture): return false
-	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/"]:
+	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/", "/ui/lake/"]:
 		if path.contains(folder): return false
 	if path.contains("/ui/icons/"): return texture.get_width() <= 48
 	if path.contains("/ui/fishing/"): return texture.get_width() <= 64
