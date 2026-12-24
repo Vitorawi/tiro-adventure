@@ -85,54 +85,26 @@ func _filter() -> void:
 	check(not ("feature:fish_book" in state.call("new_unlocks")), "1: Novo! só uma vez")
 
 
-# 2/3. Nove tiles, recorde, sombra, vara não obtida apagada; detalhe.
+# 2/3. O filtro mostra um cartão só, o livro, com a contagem; tocar (ou abrir um peixe) leva ao almanaque.
 func _tiles_and_detail() -> void:
 	_fresh()
 	state.call("give_rod", "bamboo_rod")
 	var view := _view("fish")
-	check(str(view.filter) == "fish" and view.blocks.size() == 3, "2: três blocos de vara")
-	var tiles := _tiles(view)
-	check(tiles.size() == 9, "2: nove espécies: %d" % tiles.size())
-	for tile: Dictionary in tiles:
-		check(bool(tile.dim) and str(tile.caption) == "?", "2: ninguém pego é sombra com ?: " + str(tile.name))
-	check(bool(view.blocks[1].get("dim", false)) and str(view.blocks[1].lines[0]).begins_with("Ganhe"), "2: molinete apagado com dica")
-	check(not bool(view.blocks[0].get("dim", false)), "2: bambu não apagado")
+	check(str(view.filter) == "fish" and view.blocks.size() == 1 and bool(view.blocks[0].get("almanac", false)), "2: um cartão do almanaque")
+	check(int(view.blocks[0].caught) == 0 and int(view.blocks[0].total) == 18 and not bool(view.blocks[0]["new"]), "2: 0 de 18, sem novidade")
 	_f().records["fish_lambari"] = {"best_cm": 12.5, "best_class": "large", "count": 3, "gigantes": 1, "perfects": 2, "first_at": 1.0}
-	_f().records["fish_cara"] = {"best_cm": 9.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 1.0}
-	tiles = _tiles(_view("fish"))
-	var lambari: Dictionary = tiles[0]
-	check(str(lambari.name) == "Fish_fish_lambari" and not bool(lambari.dim) and str(lambari.record) == "12,5 cm", "2: lambari pego com recorde")
-	check(str(lambari.get("mark", "")) == "star", "2: Gigante tem a estrela")
-	check(str(tiles[1].get("mark", "")) == "" and str(tiles[1].record) == "9,0 cm", "2: cará sem estrela")
-	check(bool(tiles[2].dim), "2: tilápia ainda sombra")
-	# Detalhe.
-	state.call("dev_complete_quest", "growth_1_puppy")
-	var detail: Control = sections.call("fish_detail", "fish_lambari")
-	root.add_child(detail)
-	check(detail.find_child("FishRuler", true, false) != null, "3: régua")
-	check(detail.find_child("FishRecord", true, false) != null and detail.find_child("FishGiants", true, false) != null, "3: recorde e Gigantes")
-	var count := detail.find_child("FishCount", true, false)
-	check(count != null and "3" in _all_text(count), "3: pegou 3")
-	check(detail.find_child("FishBait", true, false) != null and detail.find_child("FishRod", true, false) != null, "3: isca e vara")
-	var go: Button = detail.find_child("FishGo", true, false) as Button
-	check(go != null, "3: botão Ir pescar")
-	detail.queue_free()
-	var unknown: Control = sections.call("fish_detail", "fish_tilapia")
-	root.add_child(unknown)
-	check(unknown.find_child("FishNever", true, false) != null and unknown.find_child("FishRecord", true, false) == null, "3: não pego mostra só 'Ainda não pegou'")
-	check(unknown.find_child("FishRuler", true, false) != null, "3: não pego ainda mostra a faixa")
-	unknown.queue_free()
-	var target: Dictionary = {"world": "farm", "place": "fishing"}
-	check(db.get("worlds").farm.places.has("fishing") and str(target.place) == "fishing", "3: Ir leva à lagoa")
-
-
-func _all_text(node: Node) -> String:
-	var text := ""
-	if node is Label:
-		text += (node as Label).text + " "
-	for child in node.get_children():
-		text += _all_text(child)
-	return text
+	view = _view("fish")
+	check(int(view.blocks[0].caught) == 1 and bool(view.blocks[0]["new"]), "2: pegou 1 e há novidade")
+	sections.call("fish_open", "fish_lambari")
+	var almanac_script: GDScript = load("res://scripts/ui/fish_almanac.gd")
+	var almanac: Node = almanac_script.call("current")
+	check(almanac != null and str(almanac.get("page_id")) == "fish_lambari", "3: abrir um peixe leva à página dele")
+	almanac_script.call("close")
+	sections.call("fish_open", "")
+	almanac = almanac_script.call("current")
+	check(almanac != null and str(almanac.get("page_id")) == "", "3: o cartão abre o índice")
+	almanac_script.call("close")
+	check(almanac_script.call("current") == null, "3: fechou")
 
 
 # 4. Rotinas.

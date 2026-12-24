@@ -13,8 +13,8 @@ extends Control
 ##
 ## Nós para teste: `PetNotebook` (esta), `Notebook` (camada), `NotebookTabs`, `NotebookTab_<id>` (metas `selected`, `locked`),
 ## `NotebookFilters`, `NotebookHeader`, `NotebookGrid`, cartões com o nome do tile (`Resource_`, `Station_`, `Crop_`, `Route_`,
-## `Pillar_`, `Taste_`, `Equip_`, `Find_`, `Friend_`, `Fish_`, `Trick_`...), `NotebookDim`, `NotebookDetail` (`DetailTitle`,
-## `DetailChips`, `DetailLink_<i>`, `ManualGo_*`, `FishGo`, `FishRuler`...) e `NotebookDetailClose`.
+## `Pillar_`, `Taste_`, `Equip_`, `Find_`, `Friend_`, `AlmanacBook`, `Trick_`...), `NotebookDim`, `NotebookDetail` (`DetailTitle`,
+## `DetailChips`, `DetailLink_<i>`, `ManualGo_*`...) e `NotebookDetailClose`.
 
 const INK := CookV2.INK
 const SOFT := CookV2.INK_SOFT
@@ -624,8 +624,6 @@ func _style() -> Dictionary:
 		"collection":
 			if filter == "friends":
 				return {"kind": "wide", "cols": 2, "h": 66.0}
-			if filter == "fish":
-				return {"kind": "small", "cols": 3, "h": 106.0}
 			return {"kind": "small", "cols": 3, "h": 100.0}
 		"tricks":
 			return {"kind": "row", "cols": 1, "h": 58.0}
@@ -654,8 +652,29 @@ func _grid(top: float, bottom: float, view: Dictionary) -> void:
 	lane.sync()
 
 
+## Coleção → Peixes: o livro do almanaque, um cartão grande que o abre.
+func _almanac_card(content: Control, block: Dictionary, y: float, grid_w: float) -> float:
+	var height := 236.0
+	var card := _plain("AlmanacBook", Vector2(2, y + 2.0), Vector2(grid_w - 4.0, height))
+	content.add_child(card)
+	CookV2.box(card, "card_on", Rect2(Vector2.ZERO, card.size), 40, 0.30, "Art")
+	_icon_pic(card, LakeArt.tex("book"), Vector2(card.size.x / 2.0, 66), 104.0, false, "Picture")
+	_t(card, "Almanaque dos peixes", Rect2(10, 124, card.size.x - 20.0, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER, 14, 1, "Caption")
+	var row := Vector2(card.size.x / 2.0, 168.0)
+	_icon_pic(card, LakeArt.tex("fish_tucunare"), row + Vector2(-32, 0), 52.0, false, "FishIcon")
+	_t(card, "%d/%d" % [int(block.caught), int(block.total)], Rect2(row.x, row.y - 13.0, 70, 26), 18, INK, HORIZONTAL_ALIGNMENT_LEFT, 14, 1, "Quantity")
+	CookV2.box(card, "pill_gold", Rect2(card.size.x / 2.0 - 52.0, 192, 104, 30), 38, 30.0 / 77.0, "OpenPill")
+	_t(card, "Abrir", Rect2(card.size.x / 2.0 - 52.0, 192, 104, 30), 15, INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, "OpenText")
+	if bool(block.get("new", false)):
+		CookV2.contained(card, "alert", Vector2(card.size.x - 16.0, 16.0), 14.0, "NewBadge")
+	card.set_meta("on_tap", block.on_tap)
+	return y + height + 10.0
+
+
 ## Um bloco: título + contagem (+ ação), linhas de texto e a grade de cartões. Devolve o y seguinte.
 func _block(content: Control, block: Dictionary, y: float, grid_w: float) -> float:
+	if block.has("almanac"):
+		return _almanac_card(content, block, y, grid_w)
 	var title := str(block.get("title", ""))
 	if title != "":
 		var count := str(block.get("count", ""))
@@ -1009,8 +1028,6 @@ func _detail_body(content: Control, model: Dictionary, x: float, width: float) -
 		_dots(holder, Vector2(0, 2), int(dots.need), int(dots.have))
 		_t(holder, "%d/%d" % [int(dots.have), int(dots.need)], Rect2(int(dots.need) * 14.0 + 6.0, 0, 70, 18), 12, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 9, 1, "DotsCount")
 		y += 22.0
-	if model.has("ruler"):
-		y = _ruler(content, model.ruler as Dictionary, x, y, width)
 	if model.has("dest"):
 		var dest: Dictionary = model.dest
 		var row := _plain("DetailDest", Vector2(x, y), Vector2(width, 40))
@@ -1109,37 +1126,6 @@ func _chips(content: Control, chips: Array, x: float, y: float, width: float, no
 	return y + cy + row_h + 8.0
 
 
-## Régua com a faixa real do peixe (min–max cm) e a marca do recorde.
-func _ruler(content: Control, data: Dictionary, x: float, y: float, width: float) -> float:
-	var low := float(data.low)
-	var high := float(data.high)
-	var best := float(data.best)
-	var ruler := Control.new()
-	ruler.name = "FishRuler"
-	ruler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ruler.position = Vector2(x, y)
-	ruler.size = Vector2(width, 44)
-	ruler.draw.connect(func() -> void:
-		var w := ruler.size.x
-		var line_y := 22.0
-		ruler.draw_rect(Rect2(8, line_y, w - 16, 10), Palette.WOOD_INSET, true)
-		ruler.draw_rect(Rect2(8, line_y, w - 16, 10), Palette.WOOD_INK, false, 1.5)
-		for i in 11:
-			var tick_x := 8.0 + (w - 16.0) * float(i) / 10.0
-			ruler.draw_line(Vector2(tick_x, line_y), Vector2(tick_x, line_y + (10.0 if i % 5 == 0 else 5.0)), Palette.WOOD_INK, 1.0)
-		var font := ThemeDB.fallback_font
-		ruler.draw_string(font, Vector2(8, 15), CodexSections.fish_cm(low).replace(",0", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Palette.WOOD_INK)
-		ruler.draw_string(font, Vector2(0, 15), CodexSections.fish_cm(high).replace(",0", ""), HORIZONTAL_ALIGNMENT_RIGHT, w - 8.0, 12, Palette.WOOD_INK)
-		if best > 0.0:
-			var fraction := clampf((best - low) / maxf(0.1, high - low), 0.0, 1.0)
-			var mark_x := 8.0 + (w - 16.0) * fraction
-			var shape := PackedVector2Array([Vector2(mark_x - 6, line_y + 22), Vector2(mark_x + 6, line_y + 22), Vector2(mark_x, line_y + 10), Vector2(mark_x - 6, line_y + 22)])
-			ruler.draw_colored_polygon(shape, Palette.HONEY)
-			ruler.draw_polyline(shape, Palette.WOOD_INK, 1.5))
-	content.add_child(ruler)
-	return y + 48.0
-
-
 # --- Modelos do detalhe ---------------------------------------------------------------------------
 
 ## Monta o que cada detalhe mostra (só lê o estado): `{title, sub, icon|item, note, chips, dots, ruler, dest, lock, sections,
@@ -1157,8 +1143,6 @@ class DetailModels:
 				return _route(id)
 			"pillar":
 				return _pillar(id)
-			"fish":
-				return _fish(id)
 		return {}
 
 
@@ -1307,36 +1291,6 @@ class DetailModels:
 		return model
 
 
-	static func _fish(id: String) -> Dictionary:
-		var def: Dictionary = Database.fishing.fish[id]
-		var record: Dictionary = GameState.fishing.record(id)
-		var got := not record.is_empty()
-		var model := {"icon": CodexSections.item_icon(id), "title": Database.item_name(id) if got else "Peixe da lagoa"}
-		if got:
-			model["sub"] = CodexSections._fish_motion_line(str(def.motion))
-		model["ruler"] = {"low": float(def.cm[0]), "high": float(def.cm[1]), "best": float(record.get("best_cm", 0.0))}
-		var chips: Array = []
-		if got:
-			chips.append({"icon": UiKit.ui_icon("rare_star"), "text": "Recorde " + CodexSections.fish_cm(float(record.best_cm)), "name": "FishRecord"})
-			chips.append({"icon": CodexSections.item_icon(id), "text": "Pegou %d" % int(record.count), "name": "FishCount"})
-			chips.append({"icon": UiKit.ui_icon("rare_star"), "text": "Gigantes %d" % int(record.gigantes), "name": "FishGiants"})
-			chips.append({"icon": UiKit.ui_icon("item_fish_tilapia"), "text": "Perfeitas %d" % int(record.perfects), "name": "FishPerfects"})
-		else:
-			chips.append({"icon": UiKit.ctl_icon("clock"), "text": "Ainda não pegou", "name": "FishNever"})
-		var rod_id := CodexSections.fish_rod(id)
-		var bait := str(def.bait)
-		chips.append({"icon": Database.item_icon(bait), "text": Database.item_name(bait), "tap": NotebookPanel._tap_item.bind(bait), "name": "FishBait"})
-		chips.append({"icon": load(str(Database.fishing.rods[rod_id].icon)) as Texture2D, "text": str(Database.fishing.rods[rod_id].name), "name": "FishRod"})
-		model["chips"] = chips
-		var error := Places.world_error("farm")
-		if error == "" and GameState.current_rod() == "":
-			error = "Você ainda não tem uma vara"
-		if error != "":
-			model["buttons"] = [{"name": "Locked_FishGo", "text": "Ir pescar", "locked": true, "action": func() -> void:
-				Events.toast_requested.emit(error)}]
-		else:
-			model["buttons"] = [{"name": "FishGo", "text": "Ir pescar", "action": Places.go.bind({"world": "farm", "place": "fishing"})}]
-		return model
 
 
 ## Toque num item de chip/cartão: abre o detalhe dele aqui mesmo (se o caderninho está aberto).

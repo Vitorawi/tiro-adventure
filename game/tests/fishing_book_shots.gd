@@ -1,5 +1,5 @@
 extends SceneTree
-## Capturas e MEDIDAS da etapa 09 da pesca: caderno de peixes (Caderninho → Coleção → Peixes) e detalhe da espécie. NÃO é teste da suíte;
+## Capturas e MEDIDAS da etapa 09 da pesca: o cartão do Almanaque em Caderninho → Coleção → Peixes. NÃO é teste da suíte;
 ## imprime FAIL e sai com 1
 ## se a geometria sair torta. Rodar SEM --headless, uma resolução por vez:
 ##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/fishing_book_shots.gd -- --out=fishing_09
@@ -134,13 +134,10 @@ func _check_book(label: String) -> void:
 	_check(book != null, label + ": caderninho aberto")
 	if book == null:
 		return
-	_measure(book, label + " caderninho", false, false)
-	var sizes := {}
-	for tile in book.find_children("Fish_*", "Button", true, false):
-		var rect := (tile as Control).get_global_rect()
-		sizes[Vector2(roundf(rect.size.x), roundf(rect.size.y))] = true
-		_check(rect.position.x >= -0.5 and rect.end.x <= root.get_visible_rect().end.x + 0.5, label + " " + tile.name + " dentro da tela")
-	_check(sizes.size() == 1, label + ": quadradinhos iguais " + str(sizes.keys()))
+	var card := book.find_child("AlmanacBook", true, false) as Control
+	_check(card != null, label + ": cartão do almanaque")
+	if card != null:
+		_measure(card, label + " cartão do almanaque", true, false)
 	_clipped(book)
 
 
@@ -190,26 +187,6 @@ func _run() -> void:
 	_open_book()
 	await _check_book("completo")
 	await _snap("c_completo")
-
-	# 4) Detalhe de um pego e de um não pego.
-	await _fresh(["bamboo_rod"])
-	_record("fish_lambari", 13.2, 5, 1)
-	state.call("_changed")
-	load("res://scripts/ui/codex_sections.gd").call("fish_open", "fish_lambari")
-	await create_timer(0.8).timeout
-	var detail := main.find_child("CodexDetail", true, false) as Control
-	_check(detail != null, "detalhe do pego aberto")
-	if detail != null:
-		_measure(detail, "detalhe pego", false, false)
-		_clipped(detail)
-		var go := detail.find_child("FishGo", true, false) as Control
-		_measure(go, "Ir pescar", true, false)
-	await _snap("d_detalhe_pego")
-	load("res://scripts/ui/codex_sections.gd").call("fish_open", "fish_cara")
-	await create_timer(0.8).timeout
-	detail = main.find_child("CodexDetail", true, false) as Control
-	_check(detail != null and detail.find_child("FishNever", true, false) != null, "detalhe do não pego")
-	await _snap("e_detalhe_nao_pego")
 
 	print("FISHING BOOK SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
