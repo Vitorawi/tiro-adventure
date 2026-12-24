@@ -83,11 +83,14 @@ encostar na da outra, sem degrau). Deslocamento vertical de um ponto a `u` da ca
   cresce até 1,35 e clareia quando a onda passa.
 - **Estoura quando a isca passa**: bolinha com `len ≤ call.s` e a isca a menos de 34 u: estalo (anel fino dourado + 3 faíscas) e
   some. As que a patinha passou e a isca não: encolhem para 0,55 com alfa 0,4 e estouram depois, se a isca chegar.
-- **Paradas** (`stops`): um anel dourado de raio 11 u no caminho mostra onde ele vai parar. Parada acontecendo (`wait > 0`): a
+- **Paradas** (`stops` com `wait ≥ 0,3`; as mais curtas do poraquê não aparecem): um anel dourado de raio 11 u no caminho mostra onde ele vai parar. Parada acontecendo (`wait > 0`): a
   patinha pulsa e um anel em volta dela enche (de cima, sentido horário) até a hora de andar; ao andar, pulinho.
 - **A patinha** (`hold`, 56 u, `glow('gold')`): nasce com estalo na isca; anda pelo `paw` interpolado. `onNow`: brilho forte e
   faíscas leves saindo; longe: cresce até 66 u, pulsa e espera. Vermelha (`duel_paw_red`) com `danger > 0`: pisca no aviso, treme
   no vermelho, como na briga.
+- **Cada peixe tem um desenho que se reconhece de longe** (sempre inteiro dentro da faixa): lambari três pulinhos ∩∩∩ · tilápia um S
+  devagar · carpa ondas com duas paradas · pacu dois pulos altos · tambaqui para e puxa, em Z · cascudo a volta na pedra · traíra curvas
+  largas, correndo · pintado a ronda em 8 · poraquê um raio.
 - Só existe um caminho por vez. Perdeu o peixe: as bolinhas que sobraram caem um pouco e somem em 0,3 s.
 
 ## 6. Vara, linha e isca

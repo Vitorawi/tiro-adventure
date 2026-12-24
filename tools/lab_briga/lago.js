@@ -33,13 +33,13 @@ const DIFF = {
 // pace: u por segundo da patinha · stare: em que pedaço do caminho ele encara · cruise e swim: velocidade e jeito de nadar
 const FISH = {
   lambari: { band: 'raso', dance: 'pulinhos', pace: 158, cruise: 62, swim: 'dart', stare: [] },
-  tilapia: { band: 'raso', dance: 'sobe devagar', pace: 70, cruise: 34, swim: 'calm', stare: [] },
+  tilapia: { band: 'raso', dance: 'devagarinho', pace: 70, cruise: 34, swim: 'calm', stare: [] },
   carpa: { band: 'meio', dance: 'anda e para', pace: 104, cruise: 26, swim: 'calm', stare: [0.6] },
   pacu: { band: 'meio', dance: 'pulos altos', pace: 236, cruise: 48, swim: 'calm', stare: [] },
   tambaqui: { band: 'meio', dance: 'para e puxa', pace: 320, cruise: 30, swim: 'calm', stare: [] },
   cascudo: { band: 'meio', dance: 'volta na pedra', pace: 142, cruise: 20, swim: 'calm', stare: [0.6] },
-  traira: { band: 'fundo', dance: 'fuga', pace: 246, cruise: 40, swim: 'lurk', stare: [] },
-  pintado: { band: 'fundo', dance: 'ronda no escuro', pace: 124, cruise: 30, swim: 'weave', stare: [0.5] },
+  traira: { band: 'fundo', dance: 'curvas largas', pace: 246, cruise: 40, swim: 'lurk', stare: [] },
+  pintado: { band: 'fundo', dance: 'ronda em 8', pace: 150, cruise: 30, swim: 'weave', stare: [0.5] },
   poraque: { band: 'fundo', dance: 'raio', pace: 240, cruise: 28, swim: 'snake', stare: [0.55] },
 };
 const BAITS = { worm: 'raso', dough: 'meio', lure: 'fundo' };
@@ -51,35 +51,46 @@ function mulberry(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-// ---------------------------------------------------------------- as danças: cada uma devolve pontos e paradas [distância, segundos]
+// ---------------------------------------------------------------- as danças
 
-/** Caminho a partir de `o`, para o lado que tem mais água. Os pontos nunca saem da faixa: batem na borda e voltam. */
-function dancePath(id, o, box, rock) {
-  const side = o.x < 180 ? 1 : -1, high = o.y - box.top, up = high > 110 || high > box.bottom - o.y ? -1 : 1;
-  const raw = [], stops = [];
-  const at = (x, y) => raw.push([x, y]);
-  const curve = (n, f) => { for (let i = raw.length ? 1 : 0; i <= n; i++) { const p = f(i / n); at(p[0], p[1]); } };
-  const span = () => { let s = 0; for (let i = 1; i < raw.length; i++) s += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]); return s; };
-  const end = () => raw[raw.length - 1] || [0, 0];
+/** Desenho da dança a partir de (0, 0): pontos e paradas [índice do ponto, segundos]. `side` e `up` = para que lado vai. */
+function danceShape(id, side, up) {
+  const raw = [[0, 0]], stops = [], end = () => raw[raw.length - 1], stop = (wait) => stops.push([raw.length - 1, wait]);
+  const curve = (n, f) => { for (let i = 1; i <= n; i++) raw.push(f(i / n)); };
   const line = (x, y) => { const a = end(); curve(Math.max(2, Math.round(Math.hypot(x, y) / 5)), (k) => [a[0] + x * k, a[1] + y * k]); };
-  if (id === 'lambari') for (let h = 0; h < 4; h++) { const a = end(); curve(22, (k) => [a[0] + side * 36 * k, up * 46 * Math.sin(Math.PI * k)]); }
-  else if (id === 'tilapia') curve(40, (k) => [side * 26 * Math.sin(k * Math.PI * 2), up * 152 * k]);
-  else if (id === 'carpa') for (let h = 0; h < 3; h++) { const a = end(); curve(18, (k) => [a[0] + side * 70 * k, a[1] + (h % 2 ? -1 : 1) * 20 * Math.sin(Math.PI * k)]); if (h < 2) stops.push([span(), 0.7]); }
-  else if (id === 'pacu') for (let h = 0; h < 2; h++) { const a = end(); curve(34, (k) => [a[0] + side * 82 * k, up * 104 * Math.sin(Math.PI * k)]); if (!h) stops.push([span(), 0.3]); }
-  else if (id === 'tambaqui') for (let h = 0; h < 3; h++) { stops.push([h ? span() : 0.5, 0.6]); line(side * 92 * (h === 1 ? -0.35 : 1), up * 62 * (h === 1 ? 1.4 : 0.7)); }
-  else if (id === 'cascudo') {
-    const c = rock ? [rock.x - o.x, rock.y - o.y] : [side * 70, 0], rx = 84, ry = 66, from = Math.atan2(-c[1] / ry, -c[0] / rx);
-    line(c[0] + Math.cos(from) * rx, c[1] + Math.sin(from) * ry); curve(72, (k) => { const a = from + side * k * Math.PI * 2; return [c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * ry]; });
-  } else if (id === 'traira') { let dir = side; for (let h = 0; h < 5; h++) { const a = end(), y = up * (h % 2 ? 30 : 46); curve(18, (k) => [a[0] + dir * 86 * k, a[1] + y * (k * k * (3 - 2 * k))]); if (h % 2) dir = -dir; } }
-  else if (id === 'pintado') curve(110, (k) => { const a = -Math.PI / 2 + side * k * Math.PI * 2.5; return [side * 0 + 76 * Math.cos(a), 42 + 42 * Math.sin(a)]; });
-  else if (id === 'poraque') for (let h = 0; h < 6; h++) { line(side * (h % 2 ? -26 : 58), up * 34); if (h < 5) stops.push([span(), 0.16]); }
-  // dobra nas bordas e mede
-  const fold = (v, a, b) => { for (let i = 0; i < 4 && (v < a || v > b); i++) v = v < a ? 2 * a - v : 2 * b - v; return clamp(v, a, b); };
-  const ox = clamp(o.x, 44, 316), oy = clamp(o.y, box.top + 12, box.bottom - 12);
-  const pts = raw.map(([x, y]) => ({ x: fold(ox + x, 40, 320), y: fold(oy + y, box.top + 6, box.bottom - 4) })), len = [0];
-  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-  const total = len[len.length - 1], scale = total / Math.max(1, span());
-  return { pts, len, total, stops: stops.map(([d, w]) => ({ at: d * scale, wait: w })) };
+  const hop = (w, h) => { const a = end(); curve(Math.round((w + 2 * h) / 6), (k) => [a[0] + side * w * k, a[1] - h * Math.sin(Math.PI * k)]); };
+  if (id === 'lambari') for (let h = 0; h < 3; h++) hop(56, 46);                                                            // pulinhos
+  else if (id === 'tilapia') curve(40, (k) => [side * 30 * Math.sin(k * Math.PI * 2), up * 156 * k]);                       // um S, devagar
+  else if (id === 'carpa') for (let h = 0; h < 3; h++) { const a = end(); curve(18, (k) => [a[0] + side * 72 * k, a[1] + (h % 2 ? -1 : 1) * 22 * Math.sin(Math.PI * k)]); if (h < 2) stop(0.7); }
+  else if (id === 'pacu') { hop(84, 108); stop(0.3); hop(84, 108); }                                                        // pulos altos
+  else if (id === 'tambaqui') { stop(0.6); line(side * 96, up * 40); stop(0.6); line(side * -30, up * 86); stop(0.6); line(side * 96, up * 40); }   // para e puxa
+  else if (id === 'traira') curve(110, (k) => [side * 62 * (1 - Math.cos(k * Math.PI * 4)), up * 176 * k]);                 // curvas largas, fugindo
+  else if (id === 'poraque') for (let h = 0; h < 6; h++) { line(side * (h % 2 ? -30 : 60), up * 33); if (h < 5) stop(0.16); }                       // raio
+  return { raw, stops };
+}
+
+/** Caminho da dança a partir da isca `o`. Cabe inteiro na faixa: escolhe o lado com mais água e, se faltar, chega um pouco para lá antes. */
+function dancePath(id, o, box, rock) {
+  const x0 = 46, x1 = 314, y0 = box.top + 8, y1 = box.bottom - 6, side0 = o.x < 180 ? 1 : -1;
+  let best = null;
+  if (id === 'cascudo' || id === 'pintado') {                                                                              // voltas fechadas: entram pelo ponto mais perto
+    const eight = id === 'pintado', rx = eight ? 96 : 84, ry = eight ? 44 : 64, c = rock || { x: clamp(eight ? o.x : o.x + side0 * 70, x0 + rx, x1 - rx), y: clamp(o.y, y0 + ry, y1 - ry) }, raw = [];
+    const at = (a) => (eight ? [c.x + rx * Math.sin(a), c.y + ry * Math.sin(2 * a)] : [c.x + rx * Math.cos(a), c.y + ry * Math.sin(a)]);      // pedra: círculo; ronda: 8
+    let from = 0, near = 1e9; for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, q = at(a), d = Math.hypot(q[0] - o.x, q[1] - o.y); if (d < near) { near = d; from = a; } }
+    const dir = at(from + 0.05)[1] < at(from)[1] ? 1 : -1;                                                                 // sai subindo
+    for (let i = 0; i <= 110; i++) { const q = at(from + dir * i / 110 * Math.PI * 2); raw.push([q[0] - o.x, q[1] - o.y]); }
+    best = { raw, stops: [], dx: 0, dy: 0 };
+  } else for (const side of [side0, -side0]) for (const up of ['lambari', 'pacu', 'carpa'].includes(id) ? [-1] : [-1, 1]) {
+    const { raw, stops } = danceShape(id, side, up); let a = 0, b = 0, c = 0, d = 0;
+    for (const [x, y] of raw) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
+    const dx = clamp(o.x, x0 - a, x1 - b) - o.x, dy = clamp(o.y, y0 - c, y1 - d) - o.y, cost = Math.hypot(dx, dy) + (side === side0 ? 0 : 10) + (up < 0 ? 0 : 6);
+    if (!best || cost < best.cost) best = { raw, stops, dx, dy, cost };
+  }
+  const { raw, stops, dx, dy } = best, first = [o.x + dx + raw[0][0], o.y + dy + raw[0][1]], far = Math.hypot(first[0] - o.x, first[1] - o.y), pts = [], n = far > 6 ? Math.round(far / 5) : 0;
+  for (let i = 0; i < n; i++) { const k = i / n; pts.push({ x: lerp(o.x, first[0], k), y: lerp(o.y, first[1], k) }); }
+  for (const [x, y] of raw) pts.push({ x: o.x + dx + x, y: o.y + dy + y });
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  return { pts, len, total: len[len.length - 1], stops: stops.map(([i, wait]) => ({ at: Math.max(0.5, len[i + n]), wait })) };
 }
 
 // ---------------------------------------------------------------- a lagoa
@@ -118,7 +129,7 @@ class Lake {
       const rows = pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
       pick.forEach((id, i) => {
         const f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], band === this.band);
-        if (id === 'cascudo') { f.hy = f.y = f.py = Math.min(f.y, bottom - 70); f.rock = { x: clamp(f.x, 128, 232), y: f.y + 34 }; f.hx = f.rock.x; this.rocks.push(f.rock); }
+        if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
       });
     }
     for (let i = 0; i < BASE.prizes; i++) this.prizes.push({ x: this.rnd(44, 316), y: 90 + (i + this.rng()) * 860 / BASE.prizes, got: false });
@@ -294,7 +305,7 @@ class Lake {
 
   // --- a dança
   begin(i) {
-    const f = this.fish[i], def = FISH[f.id], start = { x: this.bait.x, y: this.bait.y + 14 }, path = dancePath(f.id, start, this.box, f.rock);
+    const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + 14 }, path = dancePath(f.id, start, this.box, f.rock);
     const stare = def.stare.concat(this.d.stares ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
     this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare });
     f.mood = 'dance'; f.moodLeft = 0; this.phase = 'call'; this.nearFor = 0; this.stats.calls++; if (this.stats.callAt === null) this.stats.callAt = +this.time.toFixed(2);

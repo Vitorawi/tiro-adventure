@@ -7,7 +7,7 @@ const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN), f
 const count = (list) => { const o = {}; for (const k of list) if (k) o[k] = (o[k] || 0) + 1; return JSON.stringify(o); };
 const group = (list) => { const o = {}; for (const r of list) (o[`v${r.v || 1} ${r.diff} ${r.fish}`] ||= []).push(r); return Object.entries(o); };
 const line = (list, key) => { const a = list.flatMap((r) => r[key] || []).filter(Number.isFinite).sort((x, y) => x - y), q = (p) => a[Math.floor(p * (a.length - 1))]; if (a.length) console.log(`  ${key.padEnd(10)} n ${a.length}  mediana ${f(q(0.5))}  ${f(q(0.1))} a ${f(q(0.9))}`); };
-const calls = rows.filter((r) => r.kind === 'call'), fights = rows.filter((r) => r.kind !== 'call');
+const calls = rows.filter((r) => r.kind === 'lake'), fights = rows.filter((r) => !r.kind || r.kind === 'fight');
 
 console.log(`${fights.length} brigas`);
 for (const [k, l] of group(fights)) {
@@ -16,6 +16,6 @@ for (const [k, l] of group(fights)) {
 }
 for (const key of ['reactRed', 'reactGrab', 'reactPull']) line(fights, key);
 
-console.log(`\n${calls.length} chamadas`);
-for (const [k, l] of group(calls)) console.log(`${k.padEnd(20)} ${l.length}x  mordeu ${l.filter((r) => r.hooked).length}  sem susto ${l.filter((r) => r.clean).length}  sustos ${f(avg(l.map((r) => r.scares)), 1)}  olhares ${f(avg(l.map((r) => r.looks)), 1)}  ${f(avg(l.map((r) => r.seconds)), 0)}s  perdeu a mordida ${f(avg(l.map((r) => r.spat || 0)), 1)}  fim ${count(l.map((r) => r.reason))}  voto ${count(l.map((r) => r.vote))}`);
-for (const key of ['reactRed', 'reactGrab', 'reactBite']) line(calls, key);
+console.log(`\n${calls.length} idas à lagoa`);
+for (const [k, l] of group(calls)) console.log(`${k.padEnd(20)} ${l.length}x  mordeu ${l.filter((r) => r.hooked).length}  sem susto ${l.filter((r) => r.clean).length}  ${f(avg(l.map((r) => r.seconds)), 0)}s  molhou em ${f(avg(l.map((r) => r.wetAt).filter(Number.isFinite)), 1)}s  chamou em ${f(avg(l.map((r) => r.callAt).filter(Number.isFinite)), 1)}s  danças ${f(avg(l.map((r) => r.calls)), 1)}  perdeu ${f(avg(l.map((r) => r.lost)), 1)}  na patinha ${f(avg(l.map((r) => r.on)) * 100, 0)}%  sustos ${f(avg(l.map((r) => r.scares)), 1)}  moedas ${f(avg(l.map((r) => r.prizes)), 1)}  voto ${count(l.map((r) => r.vote))}`);
+for (const key of ['reactRed', 'reactBite']) line(calls, key);

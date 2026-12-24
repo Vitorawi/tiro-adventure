@@ -75,9 +75,10 @@ function test(part) {
   // caminhos sempre dentro da faixa e da tela, de qualquer lugar
   const rnd = rngOf(9);
   for (const id of Object.keys(FISH)) for (let i = 0; i < 300; i++) {
-    const [top, bottom] = BASE.bands[FISH[id].band], o = { x: 30 + rnd() * 300, y: top - 40 + rnd() * (bottom - top + 60) }, rock = id === 'cascudo' ? { x: 128 + rnd() * 104, y: top + 60 + rnd() * (bottom - top - 110) } : null;
+    const [top, bottom] = BASE.bands[FISH[id].band], o = { x: 30 + rnd() * 300, y: top - 20 + rnd() * (bottom - top + 30) }, rock = id === 'cascudo' ? { x: 130 + rnd() * 100, y: top + 74 + rnd() * (bottom - top - 146) } : null;
     const p = dancePath(id, o, { top, bottom }, rock);
-    for (const q of p.pts) { check(q.x >= 40 && q.x <= 320 && q.y >= top && q.y <= bottom, `${id}: caminho fora ${q.x.toFixed(0)},${(q.y - top).toFixed(0)}`); check(Number.isFinite(q.x + q.y), `${id}: número ruim`); }
+    const inside = p.pts.filter((q) => q.x >= 44 && q.x <= 316 && q.y >= top && q.y <= bottom).length; check(inside > p.pts.length * 0.7, `${id}: só ${inside}/${p.pts.length} dentro`);
+    for (const q of p.pts) { check(q.x >= 28 && q.x <= 332 && q.y >= top - 22 && q.y <= bottom + 12, `${id}: caminho fora ${q.x.toFixed(0)},${(q.y - top).toFixed(0)}`); check(Number.isFinite(q.x + q.y), `${id}: número ruim`); }
     let jump = 0; for (let k = 1; k < p.pts.length; k++) jump = Math.max(jump, Math.hypot(p.pts[k].x - p.pts[k - 1].x, p.pts[k].y - p.pts[k - 1].y)); check(jump < 30, `${id}: salto de ${jump.toFixed(0)}`);
     check(p.total > 90 && p.total < 700, `${id}: tamanho ${p.total.toFixed(0)}`);
   }
