@@ -868,7 +868,7 @@ class Run:
 
 	## A isca está se mexendo do jeito que este peixe gosta?
 	func _likes(one: Swimmer, dt: float) -> bool:
-		var still := _still_since >= 0.0 and _touched and absf(_moved(1.0).y) < 15.0 and _dip(1.2) < 18.0
+		var still := _still_since >= 0.0 and _touched and absf(_moved(1.5).y) < 14.0 and _dip(1.2) < 18.0 and time - _move_x_time > 0.5
 		if not _touched:
 			return false  # isca largada nunca agrada ninguém
 		var chasing := one.likes == "flee" or one.likes == "fast_flee"
@@ -896,7 +896,7 @@ class Run:
 				return still and _near(plan.rocks, 60.0)
 			"slow_rise":
 				var rise := -_moved(1.5).y
-				return rise >= 14.0 and rise <= 110.0 and time - _fast_up > 1.0 and _dip(1.2) < 14.0
+				return rise >= 22.0 and rise <= 110.0 and absf(_moved(1.5).x) < 60.0 and time - _fast_up > 1.0 and _dip(1.2) < 14.0
 			"still_bottom":
 				return still and lure.y >= _floor(one) - 30.0 and not _near(plan.rocks, 62.0) and not _near(_woods(one.band), 60.0)
 			"drag_bottom":
@@ -1006,7 +1006,7 @@ class Run:
 			return false
 		if one.ready:
 			return true
-		var like := float(cfg.like)
+		var like := float((d.species.get(one.id, {}) as Dictionary).get("like", cfg.like))
 		if one.piece == str(plan.piece) and str(plan.piece) != "":
 			like *= float(cfg.piece)
 		if str(plan.piece) == "tiny_hook" and one.band == "raso":

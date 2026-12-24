@@ -158,6 +158,8 @@ class Brain extends RefCounted:
 							want_x = clampf(float(spot[0]) + (95.0 if one.home.x >= float(spot[0]) else -95.0), -135.0, 160.0)
 			"fast_side":
 				want_y = minf(want_y, floor_y - 140.0)
+			"still_then_pull":
+				want_y = minf(want_y, floor_y - 100.0)
 		# Primeiro chega até o lugar (um trecho longo é só viagem).
 		if not _there:
 			if absf(run.lure.x - want_x) < 30.0 and absf(run.lure.y - want_y) < 35.0:
