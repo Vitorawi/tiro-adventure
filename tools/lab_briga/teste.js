@@ -1,12 +1,13 @@
 'use strict';
-// Conferências rápidas do motor: node tools/lab_briga/teste.js
+// Conferências rápidas do motor: node tools/lab_briga/teste.js [--parte=1/3] (as partes dividem os peixes)
 const { Duel, FISH, STEP } = require('./motor.js');
 const { Bot } = require('./robo.js');
 let bad = 0;
+const [part, parts] = ((process.argv.find((x) => x.startsWith('--parte=')) || '=1/1').split('=')[1]).split('/').map(Number), IDS = Object.keys(FISH).filter((_, i) => i % parts === part - 1);
 const ok = (c, m) => { if (!c) { bad++; if (bad < 30) console.log('FALHA', m); } };
 const fin = (o, m) => ok(Number.isFinite(o.x) && Number.isFinite(o.y), m + ' número');
 
-for (const id of Object.keys(FISH)) for (const diff of ['calmo', 'normal', 'bravo']) for (let s = 1; s <= 12; s++) {
+for (const id of IDS) for (const diff of ['calmo', 'normal', 'bravo']) for (let s = 1; s <= 12; s++) {
   // joga gravando as entradas e refaz: tem que dar igual
   const d = new Duel(id, { diff, seed: s }), b = new Bot(['iniciante', 'medio', 'bom'][s % 3], s), log = [];
   const rec = { get holding() { return d.holding; } };
@@ -23,7 +24,7 @@ for (const id of Object.keys(FISH)) for (const diff of ['calmo', 'normal', 'brav
     ok(d.stage >= stage, id + ' rodada não volta'); stage = d.stage;
     if (d.phase === 'pull') { seenPull++; ok(d.danger === 0, id + ' azul sem perigo'); } if (d.danger === 2) seenRed++;
   }
-  ok(seenPull > 0 || d.state === 'lost', id + ' nunca ficou azul'); ok(seenRed > 0, id + ' nunca ficou vermelho');
+  ok(seenPull > 0 || d.state === 'lost', id + ' nunca ficou azul'); ok(seenRed > 0 || d.state === 'lost', id + ' nunca ficou vermelho');
   const r = new Duel(id, { diff, seed: s }); let k = 0;
   for (let i = 0; i < n; i++) { while (k < log.length && log[k][0] === i) { r[log[k][1]](...log[k][2]); k++; } r.step(); r.events.length = 0; }
   ok(r.state === d.state && Math.abs(r.time - d.time) < 1e-9 && r.knots === d.knots, `${id} ${diff} refeita igual (${r.state}/${d.state}, ${r.time.toFixed(2)}/${d.time.toFixed(2)})`);

@@ -254,7 +254,7 @@ function sparks(x, y, color, n, from = 36, speed = 110) {
 function burst(color, n = 8, x = 180 + duel.paw.x, y = geo.mid + duel.paw.y) {
   if (reduced || clock - fx.burstAt < 0.36) return;
   fx.burstAt = clock;
-  const from = duel.phase === 'pull' ? 100 : (SIZES[duel.fish.trick] || [80, 118])[1] * duel.d.reach / 2 + 16;
+  const from = duel.phase === 'pull' ? 100 : (SIZES[duel.style] || [80, 118])[1] * duel.d.reach / 2 + 16;
   for (let i = 0; i < n; i++) {
     const a = Math.PI * 2 * i / n + Math.random() * 0.4;
     const v = 80 + Math.random() * 40;
@@ -320,7 +320,7 @@ function start(fish, diff, seed, going) {
   fx.rod = RODS[WATER[fish]];
   if (!going) pup.reset('mouth', 'pull_3');
   fx.fishY = fishDepth();
-  fx.wide = (SIZES[duel.fish.trick] || [80])[0];
+  fx.wide = (SIZES[duel.style] || [80])[0];
   fx.first = !store.get('lab.v2.lutou', false);
   dropFinger(false);
   view$('comeco').hidden = true; view$('resultado').hidden = true; view$('voltar').hidden = false;
@@ -380,7 +380,7 @@ function events() {
   for (const e of list) {
     switch (e.type) {
       case 'round': fx.ringPop = 1; pup.kick(6); pup.hop(9); if (fx.begunAt < 0) { fx.begunAt = d.time; store.set('lab.v2.lutou', true); } break;
-      case 'on': if (d.fish.trick !== 'tug') { burst(GOOD, 8); fx.ringPop = 1; fx.squashV += 3; } break;
+      case 'on': if (d.style !== 'tug') { burst(GOOD, 8); fx.ringPop = 1; fx.squashV += 3; } break;
       case 'gold': fx.ringPop = 0.8; break;
       case 'hop': fx.squashV -= 7; fx.moves++; break;
       case 'land': fx.squashV += 7; if (!reduced) for (let i = 0; i < 6; i++) add({ kind: 'dot', x: px + (i < 3 ? -48 : 48), y: py + 34, vx: (i < 3 ? -1 : 1) * (30 + i % 3 * 28), vy: -10, color: 'rgba(235,250,255,.8)', r: 4, life: 0.35 }); break;
@@ -496,7 +496,7 @@ function starsInto(el, n) {
 function buildCards() {
   const grid = view$('grade');
   grid.textContent = '';
-  for (const [id, f] of Object.entries(FISH)) {
+  for (const [id, f] of Object.entries(FISH).filter((e) => !e[1].extra)) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'cartao'; b.dataset.fish = id;
     b.innerHTML = `<span class="foto"><img data-art="peixe_${id}" src="${artSrc(`peixe_${id}`)}" alt=""></span><b></b><small></small><span class="estrelas"></span>`;
@@ -809,7 +809,7 @@ function chooseWord(dt) {
   if (d.phase === 'play' && d.holding && !freeze) fx.playFor += dt;
   const on = d.holding && d.on;
   fx.offFor = d.holding && !d.on && d.phase === 'play' ? fx.offFor + dt : 0;
-  const trick = d.fish.trick;
+  const trick = d.style;
   if (d.phase === 'play') {
     if (trick === 'orbit' && on && !freeze) { fx.turned += dt; if (fx.turned > 1.6) fx.learned.orbit = true; }
     if (trick === 'tug' && d.good) fx.learned.tug = true;
@@ -876,7 +876,7 @@ function update(dt) {
   const cheer = d.phase === 'cheer';
   const blue = (d.phase === 'pull' || cheer) && mode === 'fight';
   fx.btn = reduced ? +blue : toward(fx.btn, blue ? 1 : 0, dt / 0.18);
-  const wide = blue ? (cheer ? 96 : 132) : d.fury ? 96 : (SIZES[d.fish.trick] || [80])[0];
+  const wide = blue ? (cheer ? 96 : 132) : d.fury ? 96 : (SIZES[d.style] || [80])[0];
   [fx.wide, fx.wideV] = spring(fx.wide, fx.wideV, wide, 420, 22, small);
   if (reduced) fx.wide = wide;
   fx.jolt = Math.max(0, fx.jolt - dt / 0.18); fx.white = Math.max(0, fx.white - dt); fx.touchPop = Math.max(0, fx.touchPop - dt);
@@ -1122,11 +1122,11 @@ function drawTrack() {
   if (a <= 0) return;
   // lugares onde ele pode parar
   for (const p of d.places) {
-    if (d.fish.trick === 'stuck') piece('pedra', 180 + p.x, mid + p.y + 42, 120, 0.35 * a);
+    if (d.style === 'stuck') piece('pedra', 180 + p.x, mid + p.y + 42, 120, 0.35 * a);
     else { ctx.globalAlpha = 0.16 * a; circle(180 + p.x, mid + p.y, 29, '#fff'); ctx.globalAlpha = 1; }
   }
-  if (d.fish.trick === 'tug') { drawRail(mid + 4, 300, a); return; }
-  if (d.fish.trick !== 'orbit') return;
+  if (d.style === 'tug') { drawRail(mid + 4, 300, a); return; }
+  if (d.style !== 'orbit') return;
   const rx = d.rx > 8 ? d.rx : d.t.rx, ry = d.ry > 8 ? d.ry : d.t.ry;
   ctx.globalAlpha = 0.45 * a; ctx.beginPath(); ctx.ellipse(180, mid, rx, ry, 0, 0, Math.PI * 2); ctx.lineWidth = 13; ctx.strokeStyle = '#08243f'; ctx.stroke();
   ctx.globalAlpha = a;
@@ -1148,7 +1148,7 @@ function drawTrack() {
 function drawGhosts() {
   const d = duel, mid = geo.mid;
   if (!d.ghosts.length || mode !== 'fight') return;
-  const wide = (SIZES[d.fish.trick] || [80])[0];
+  const wide = (SIZES[d.style] || [80])[0];
   let from = [180 + d.paw.x, mid + d.paw.y];
   d.ghosts.forEach((g, i) => {
     const x = 180 + g.x, y = mid + g.y, a = [0.4, 0.26, 0.18][i] ?? 0.18;
@@ -1255,7 +1255,7 @@ function drawPaw(x, y) {
   if (blue) id = 'duel_paw_tired';
   else if (danger === 2 || (danger === 1 && (reduced || Math.floor(clock * 16) % 2 === 0))) id = 'duel_paw_red';
 
-  if (d.stuck || (d.fish.trick === 'stuck' && !blue && d.rock && mode === 'fight')) {
+  if (d.stuck || (d.style === 'stuck' && !blue && d.rock && mode === 'fight')) {
     const rx = 180 + d.rock.x, k = fx.rockShake > 0 && !reduced ? Math.sin(clock * 75) * 5 : 0;
     if (d.stuck) piece('pedra', rx + k, mid + d.rock.y + 42, 136);
   }
@@ -1288,7 +1288,7 @@ function drawPaw(x, y) {
 function drawTireRing(x, y) {
   const d = duel;
   if (d.danger === 2 || mode !== 'fight' || d.hidden || d.phase === 'pull' || d.phase === 'cheer') return;
-  const r = (SIZES[d.fish.trick] || [80, 118])[1] * d.d.reach / 2 + 9;
+  const r = (SIZES[d.style] || [80, 118])[1] * d.d.reach / 2 + 9;
   ring(x, y, r, 9, 'rgba(5,28,55,.42)');
   const k = clamp(d.tire, 0, 1);
   if (k <= 0.004) return;
@@ -1358,13 +1358,13 @@ function drawArgola(px, py) {
   if (fx.ringShow <= 0 || mode !== 'fight' || d.phase === 'pull' || d.phase === 'cheer') return;
   const attached = d.attached;
   const x = attached ? px : 180 + d.ring.x, y = attached ? py : geo.mid + d.ring.y;
-  const across = (SIZES[d.fish.trick] || [80, 118])[1] * d.d.reach;
+  const across = (SIZES[d.style] || [80, 118])[1] * d.d.reach;
   const pop = reduced ? 0 : fx.ringPop * fx.ringPop;
   const scale = 1 + 0.15 * pop + (reduced ? 0 : (1 - fx.ringShow) * 0.25);
   const a = ARTE.duel_ring, unit = across / a.w * scale;
   const loop = [x + (a.loop[0] - a.center[0]) * unit, y + (a.loop[1] - a.center[1]) * unit];
   const hand = finger.id !== null ? [finger.x, finger.y] : [x, y + 112];
-  drawRope(loop, hand, d.phase === 'play' && (d.fish.trick === 'tug' || d.stuck), fx.ringShow);
+  drawRope(loop, hand, d.phase === 'play' && (d.style === 'tug' || d.stuck), fx.ringShow);
   if (fx.ok > 0) { ctx.globalAlpha = 0.36 * fx.ok * fx.ringShow; ring(x, y, across * 0.47 * scale, 15, '#a6ff66'); ctx.globalAlpha = 1; }
   if (fx.gold > 0) { ctx.globalAlpha = 0.28 * fx.gold * fx.ringShow; ring(x, y, across * 0.47 * scale, 13, '#ffe15a'); ctx.globalAlpha = 1; }
   const layer = (name, al) => {

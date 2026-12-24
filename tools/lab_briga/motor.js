@@ -37,7 +37,16 @@ const DIFF = {
   bravo: { speed: 1.25, heat: 1.25, warn: 0.88, breath: 1.08, radius: 0.94, pull: 0.9 },
 };
 
+/** Dificuldade por nome ou por número: 0 = calmo, 1 = normal, 2 = bravo (o jogo manda o número do nível). */
+function diffOf(v) {
+  if (typeof v === 'string') return DIFF[v];
+  const all = [DIFF.calmo, DIFF.normal, DIFF.bravo], i = v < 1 ? 0 : 1, k = Math.min(1, Math.max(0, v - i)), out = {};
+  for (const key of Object.keys(DIFF.normal)) out[key] = all[i][key] + (all[i + 1][key] - all[i][key]) * k;
+  return out;
+}
+
 // ---------------------------------------------------------------- os peixes: jeito, rodadas e puxões
+// Uma rodada pode ter jeito próprio (`trick`). `extra`: só no jogo (o laboratório mostra só os outros).
 
 const FISH = {
   lambari: {
@@ -75,6 +84,58 @@ const FISH = {
   poraque: {
     name: 'Poraquê', nick: 'o elétrico', style: 'Conta e dá choque', trick: 'shock', pumps: 5, heat: 1.3,
     rounds: [{ breath: 4.0 }, { breath: 4.8, beats: [2, 3], beat: 0.42, twice: 0.4, speed: 148, accel: 760, wave: 20 }, { breath: 5.4, beats: [2, 4], beat: 0.36, twice: 0.6, calm: [0.7, 1.1], speed: 184, accel: 1000, flip: 0.45, wave: 24 }],
+  },
+  barrigudinho: {
+    name: 'Barrigudinho', nick: 'o comilão', style: 'Rebola', trick: 'sweep', pumps: 4, heat: 0.6, extra: true,
+    rounds: [{ breath: 3.8, ends: 70, speed: 104, wave: 20 }, { breath: 5.0, ends: 96, speed: 168, accel: 1200, wave: 30, flip: 0.45 }],
+  },
+  cara: {
+    name: 'Cará', nick: 'o tímido', style: 'Se esconde nas plantas', trick: 'mud', pumps: 5, heat: 0.8, extra: true,
+    rounds: [{ breath: 4.4, clouds: [[-74, 42]], speed: 116 }, { breath: 5.8, clouds: [[-68, 50], [68, 50]], speed: 178, accel: 900, stop: 0.35, stopAt: [56, 84], wave: 24 }],
+  },
+  piau: {
+    name: 'Piau', nick: 'o dentucinho', style: 'Pulinhos miúdos', trick: 'hops', pumps: 5, heat: 0.7, extra: true,
+    rounds: [{ breath: 4.4, use: [1, 2, 3], stay: [0.4, 0.65], hop: 0.28, height: 24 }, { breath: 5.0, use: [0, 1, 2, 3, 4], stay: [0.42, 0.7], crouch: 0.28, hop: 0.29, height: 24, chain: [1, 3], chainStay: 0.13 }],
+  },
+  mandi: {
+    name: 'Mandi', nick: 'o chorão', style: 'Para e chora', trick: 'sweep', pumps: 5, heat: 0.8, extra: true,
+    rounds: [{ breath: 5.0, stop: 0.75, stopRest: [0.8, 1.2], cry: 1.5, speed: 150 }, { breath: 6.2, stop: 0.6, flip: 0.3, stopRest: [0.6, 1.0], cry: 1.5, speed: 212, accel: 1300, wave: 18 }],
+  },
+  golden: {
+    name: 'Peixe Dourado', nick: 'a lenda da vovó', style: 'Faz de tudo um pouco', trick: 'hops', pumps: 5, heat: 0.7, extra: true,
+    rounds: [{ breath: 4.8, use: [0, 1, 2, 3, 4], stay: [0.42, 0.7], chain: [1, 2] }, { trick: 'orbit', breath: 5.6, tps: 0.36, turns: [0.6, 1.1] }, { trick: 'leap', breath: 4.0, calm: [0.7, 1.1], twice: 0.6, fly: 0.58, crouch: 0.54, sway: 58, swaySpeed: 0.62 }],
+  },
+  curimbata: {
+    name: 'Curimbatá', nick: 'o faxineiro', style: 'Levanta poeira', trick: 'mud', pumps: 5, heat: 0.9, extra: true,
+    rounds: [{ breath: 4.6, clouds: [[0, 52]], clouddrift: 44, speed: 126 }, { breath: 5.4, clouds: [[-60, 48], [60, 48]], clouddrift: 34, speed: 162 }, { breath: 5.6, clouds: [[-60, 52], [60, 52]], clouddrift: 38, speed: 176, accel: 1000, flip: 0.35 }],
+  },
+  matrinxa: {
+    name: 'Matrinxã', nick: 'a exibida', style: 'Corre e salta', trick: 'leap', pumps: 5, heat: 1.2, extra: true,
+    rounds: [{ breath: 3.4, sway: 66, swaySpeed: 0.56 }, { breath: 3.9, sway: 84, swaySpeed: 0.6, fly: 0.58, wave: 20 }, { breath: 4.3, sway: 92, swaySpeed: 0.68, calm: [0.7, 1.15], twice: 0.4, fly: 0.52, crouch: 0.54, wave: 24 }],
+  },
+  tucunare: {
+    name: 'Tucunaré', nick: 'o craque', style: 'Dribla e salta', trick: 'sweep', pumps: 5, heat: 1.05, extra: true,
+    rounds: [{ breath: 4.6, speed: 186, accel: 1200, flip: 0.3 }, { trick: 'leap', breath: 3.8, twice: 0.7, fly: 0.56, crouch: 0.52, sway: 64, swaySpeed: 0.66, wave: 20 }, { breath: 5.0, speed: 206, accel: 1400, flip: 0.45, stop: 0.2, wave: 20, reds: 1 }],
+  },
+  aruana: {
+    name: 'Aruanã', nick: 'a bailarina', style: 'Salta e rodopia', trick: 'leap', pumps: 5, heat: 1.1, extra: true,
+    rounds: [{ breath: 3.4, height: 96, fly: 0.78, crouch: 0.62 }, { trick: 'orbit', breath: 5.4, tps: 0.36, turns: [0.8, 1.3] }, { breath: 4.0, height: 94, fly: 0.68, twice: 0.75, calm: [0.7, 1.1], sway: 64, swaySpeed: 0.7, wave: 22 }],
+  },
+  pirarara: {
+    name: 'Pirarara', nick: 'a roncadora', style: 'Cochila e dispara', trick: 'tug', pumps: 5, heat: 1.5, extra: true,
+    rounds: [{ breath: 2.2, nap: true, weak: 1.0, strong: 0.8, force: [24, 215] }, { breath: 2.5, nap: true, weak: 0.9, strong: 0.85, force: [24, 275], goals: [-54, 54] }, { breath: 2.5, nap: true, weak: 0.85, strong: 0.85, force: [30, 285], goals: [-64, 0, 64], goalRadius: 26, drift: 12, reds: 1 }],
+  },
+  legend_barriguda: {
+    name: 'Dona Barriguda', nick: 'a rainha da lagoa', style: 'Força e lodo', trick: 'tug', pumps: 6, heat: 1.25, extra: true, legend: true,
+    rounds: [{ breath: 2.5, goals: [-54, 54], force: [160, 260] }, { trick: 'mud', breath: 5.8, clouds: [[-58, 58], [58, 58]], speed: 182, accel: 1000, flip: 0.45, clouddrift: 18 }, { breath: 2.9, goals: [-72, 0, 72], goalRadius: 25, force: [180, 300], drift: 24, reds: 1 }],
+  },
+  legend_relampago: {
+    name: 'Relâmpago', nick: 'piscou, perdeu', style: 'Dribla, salta e dá choque', trick: 'sweep', pumps: 6, heat: 1.05, extra: true, legend: true,
+    rounds: [{ breath: 5.2, speed: 206, accel: 1400, flip: 0.5, stop: 0.2, wave: 18 }, { trick: 'leap', breath: 4.0, twice: 0.8, fly: 0.52, crouch: 0.5, sway: 72, swaySpeed: 0.76, wave: 24 }, { trick: 'shock', breath: 5.6, beats: [2, 4], beat: 0.36, twice: 0.6, calm: [0.7, 1.1], speed: 206, accel: 1200, flip: 0.45, wave: 24 }],
+  },
+  legend_vovo: {
+    name: 'Vovô do Fundo', nick: 'o mais velho', style: 'Roda, cochila e some no escuro', trick: 'orbit', pumps: 6, heat: 1.05, extra: true, legend: true,
+    rounds: [{ breath: 5.8, tps: 0.4, turns: [0.6, 1.0], brake: 0.28, wobble: [0.55, 1.08, 2.2] }, { trick: 'tug', breath: 2.7, nap: true, weak: 0.9, strong: 0.85, force: [26, 285], goals: [-58, 58] }, { trick: 'fake', breath: 5.6, fake: 0.6, crouch: 0.4, stay: [0.22, 0.4], hop: 0.3, dark: true, reds: 1 }],
   },
 };
 
@@ -149,16 +210,17 @@ const TRICKS = {
 
   // Tilápia: desliza de um lado ao outro; depois vira no meio do caminho ou para de repente.
   sweep: {
-    def: { ends: 112, speed: 146, accel: 1000, rest: [0.12, 0.3], flip: 0, stop: 0, wave: 0, reds: 0 },
-    begin(d) { d.m = { v: 0, dir: d.rng() < 0.5 ? 1 : -1, pause: 0, flipAt: null, stopAt: null }; this.plan(d); },
+    def: { ends: 112, speed: 146, accel: 1000, rest: [0.12, 0.3], flip: 0, stop: 0, stopAt: null, stopRest: [0.45, 0.8], cry: 0, wave: 0, reds: 0 },
+    begin(d) { d.m = { v: 0, dir: d.rng() < 0.5 ? 1 : -1, pause: 0, flipAt: null, stopAt: null, halt: false }; this.plan(d); },
     plan(d) {
       const m = d.m, roll = d.rng();
       m.flipAt = roll < d.t.flip ? d.rnd([-46, 46]) : null;
-      m.stopAt = m.flipAt === null && roll < d.t.flip + d.t.stop ? d.rnd([-54, 54]) : null;
+      m.stopAt = m.flipAt !== null || roll >= d.t.flip + d.t.stop ? null : d.t.stopAt ? m.dir * d.rnd(d.t.stopAt) : d.rnd([-54, 54]);
     },
     step(d, dt, s) {
       const m = d.m, t = d.t;
-      m.pause -= dt * s;
+      m.pause -= dt * s; if (m.pause <= 0) m.halt = false;
+      d.cry = t.cry > 0 && m.halt;
       m.v = toward(m.v, m.pause > 0 ? 0 : m.dir * t.speed * s, t.accel * dt);
       d.paw.x += m.v * dt;
       d.paw.y = toward(d.paw.y, t.wave * Math.sin(d.paw.x / 36), 260 * dt);
@@ -170,7 +232,7 @@ const TRICKS = {
       } else if (m.flipAt !== null && m.dir * (d.paw.x - m.flipAt) >= 0) {
         m.dir = -m.dir; m.flipAt = null; d.emit('turn', { spin: m.dir });
       } else if (m.stopAt !== null && m.dir * (d.paw.x - m.stopAt) >= 0) {
-        m.pause = d.rnd([0.45, 0.8]); m.stopAt = null; d.emit('halt');
+        m.pause = d.rnd(t.stopRest); m.stopAt = null; m.halt = true; d.emit('halt');
       }
     },
     calm: (d) => Math.abs(d.paw.x) < 96,
@@ -178,7 +240,7 @@ const TRICKS = {
 
   // Carpa: nada devagar e some dentro do lodo; só as bolhas contam onde ela está.
   mud: {
-    def: { ends: 114, speed: 128, accel: 640, rest: [0.05, 0.2], flip: 0, stop: 0, wave: 16, clouds: [[0, 58]], clouddrift: 0, hiddenHeat: 0.55, reds: 0 },
+    def: { ends: 114, speed: 128, accel: 640, rest: [0.05, 0.2], flip: 0, stop: 0, stopAt: null, stopRest: [0.45, 0.8], cry: 0, wave: 16, clouds: [[0, 58]], clouddrift: 0, hiddenHeat: 0.55, reds: 0 },
     begin(d) { TRICKS.sweep.begin.call(TRICKS.sweep, d); d.m.clock = 0; this.place(d); },
     place(d) {
       const sway = d.t.clouddrift * Math.sin(d.m.clock * 1.1);
@@ -224,7 +286,7 @@ const TRICKS = {
 
   // Tambaqui: a argola vai presa; o dedo puxa contra o peixe para a patinha ficar no verde.
   tug: {
-    def: { goals: [0], goalRadius: 27, goalGold: 11, flip: 0.8, strong: 0.7, weak: 0.6, force: [110, 180], forceAccel: 460, pullSpeed: 330, kick: 420, reach: 60, accel: 720, edge: 110, edgeSeconds: 0.25, edgeHeat: 1.0, drift: 0, reds: 0 },
+    def: { goals: [0], goalRadius: 27, goalGold: 11, flip: 0.8, strong: 0.7, weak: 0.6, force: [110, 180], forceAccel: 460, pullSpeed: 330, kick: 420, reach: 60, accel: 720, edge: 110, edgeSeconds: 0.25, edgeHeat: 1.0, drift: 0, nap: false, reds: 0 },
     begin(d) {
       const at = d.t.goals[Math.floor(d.rng() * d.t.goals.length)];
       d.m = { side: d.rng() < 0.5 ? 1 : -1, vel: 0, force: 0, pulse: 0, strong: true, armed: false, inside: 0, edge: 0, goal: at, since: 0, clock: 0 };
@@ -235,7 +297,8 @@ const TRICKS = {
     step(d, dt, s) {
       const m = d.m, t = d.t;
       m.since += dt; m.clock += dt; m.pulse += dt * s;
-      if (m.pulse >= (m.strong ? t.strong : t.weak)) { m.pulse = 0; m.strong = !m.strong; }
+      if (m.pulse >= (m.strong ? t.strong : t.weak)) { m.pulse = 0; m.strong = !m.strong; if (t.nap && m.strong) { m.vel = m.side * t.kick * 0.85; m.since = 0; d.emit('wake'); } }
+      d.asleep = t.nap && !m.strong; d.crouch = d.asleep ? clamp((m.pulse - t.weak + 0.3) / 0.3, 0, 1) : 0;
       const ease = s < 0.6 ? s : 1 + (s - 1) * 0.5;      // com a "Força!" ele fica fraco de verdade
       m.force = toward(m.force, Math.min((m.strong ? t.force[1] : t.force[0]) * ease, t.pullSpeed * 0.9), t.forceAccel * dt);
       d.pull = clamp((m.force - t.force[0] * 0.5) / (t.force[1] - t.force[0] * 0.5), 0, 1);
@@ -253,7 +316,7 @@ const TRICKS = {
           m.inside = 0; m.side = -m.side;
           const other = t.goals.filter((x) => x !== m.goal);
           if (other.length) m.goal = other[Math.floor(d.rng() * other.length)];
-          d.emit('goal'); this.kick(d);
+          d.emit('goal'); if (d.asleep) m.since = 0; else this.kick(d);
         }
       }
       m.edge = Math.abs(d.paw.x) >= t.edge ? m.edge + dt : 0;
@@ -303,11 +366,11 @@ const TRICKS = {
 
   // Traíra: mostra para onde vai pular; com "?" ela está mentindo (vai para o outro lado, ou nem vai).
   fake: {
-    def: { spots: [-108, 0, 108], low: [16, -22, 16], stay: [0.5, 0.8], crouch: 0.52, hop: 0.38, height: 44, fake: 0.5, reds: 0 },
+    def: { spots: [-108, 0, 108], low: [16, -22, 16], stay: [0.5, 0.8], crouch: 0.52, hop: 0.38, height: 44, fake: 0.5, dark: false, reds: 0 },
     begin(d) { d.m = { mode: 'stay', spot: 1, from: 1, to: 1, clock: 0, dur: d.rnd(d.t.stay), lie: false, show: 1, run: 0 }; d.places = d.t.spots.map((x, i) => ({ x, y: d.t.low[i] })); },
     step(d, dt, s) {
       const m = d.m, t = d.t;
-      m.clock += dt * s;
+      m.clock += dt * s; d.dark = t.dark;
       if (m.mode === 'stay') {
         d.pull = 0.3; d.crouch = 0; d.lean = 0;
         pointToward(d.paw, { x: t.spots[m.spot], y: t.low[m.spot] }, 260 * dt);
@@ -354,7 +417,7 @@ const TRICKS = {
 
   // Poraquê: anda devagar, acende 1, 2 ou 3 faíscas no ritmo e dá o choque (solte na hora).
   shock: {
-    def: { ends: 104, speed: 104, accel: 520, rest: [0.05, 0.2], flip: 0, stop: 0, wave: 16, calm: [0.8, 1.3], beats: [2, 3], beat: 0.48, shock: 0.45, twice: 0, gap: 0.5, tolerance: 0.18, heat: 1.5, bonus: 0.12, reds: 0 },
+    def: { ends: 104, speed: 104, accel: 520, rest: [0.05, 0.2], flip: 0, stop: 0, stopAt: null, stopRest: [0.45, 0.8], cry: 0, wave: 16, calm: [0.8, 1.3], beats: [2, 3], beat: 0.48, shock: 0.45, twice: 0, gap: 0.5, tolerance: 0.18, heat: 1.5, bonus: 0.12, reds: 0 },
     begin(d) { TRICKS.sweep.begin.call(TRICKS.sweep, d); Object.assign(d.m, { mode: 'calm', clock: 0, dur: d.rnd(d.t.calm), again: false }); },
     step(d, dt, s) {
       const m = d.m, t = d.t;
@@ -386,19 +449,19 @@ const TRICKS = {
 class Duel {
   constructor(id, opts = {}) {
     const f = FISH[id];
-    this.id = id; this.fish = f; this.diff = opts.diff || 'normal'; this.seed = opts.seed || 1;
+    this.id = id; this.fish = f; this.diff = opts.diff ?? 'normal'; this.seed = opts.seed || 1; this.safe = !!opts.safe;      // safe: a aula, em que a linha não arrebenta
     // a ajuda da vez (ajudas.js): argola maior, aviso mais longo, mais tempo no azul ou um nó a mais
-    const h = HELPS[opts.help] && HELPS[opts.help].duel || {}, base = DIFF[this.diff]; this.help = HELPS[opts.help] ? opts.help : '';
-    this.d = { ...base, radius: base.radius * (h.radius || 1), warn: base.warn * (h.warn || 1), heat: base.heat * (h.heat || 1), blue: h.blue || 0, knots: h.knots || 0, reach: h.radius || 1 };
+    const h = HELPS[opts.help] && HELPS[opts.help].duel || {}, base = diffOf(this.diff); this.help = HELPS[opts.help] ? opts.help : '';
+    this.d = { ...base, radius: base.radius * (h.radius || 1), warn: base.warn * (h.warn || 1) * (opts.warn || 1), heat: base.heat * (h.heat || 1), blue: h.blue || 0, knots: (h.knots || 0) + (opts.knots || 0), reach: h.radius || 1 };
     this.rng = mulberry(this.seed * 7919 + 13);
-    this.trick = TRICKS[f.trick]; this.rounds = f.rounds.length; this.pumps = f.pumps;
+    this.rounds = f.rounds.length; this.pumps = f.pumps;
     this.total = this.pumps * this.rounds; this.length = this.total;
     this.knotsMax = (f.knots || BASE.knots) + this.d.knots; this.knots = this.knotsMax;
     this.state = 'fight'; this.reason = ''; this.lastFail = '';
     this.phase = 'wait'; this.phaseLeft = 0; this.phaseDur = 0; this.stage = 0; this.fury = false;
     this.paw = { x: 0, y: 0 }; this.pawPrev = { x: 0, y: 0 }; this.ring = { x: 0, y: 0 }; this.ringPrev = { x: 0, y: 0 };
     this.holding = false; this.on = false; this.good = false; this.gold = false;
-    this.tire = 0; this.heat = 0; this.grace = 0; this.power = 0; this.powerLeft = 0;
+    this.tire = 0; this.heat = 0; this.grace = 0; this.power = opts.power || 0; this.powerLeft = 0;
     this.pumpCount = 0; this.lastTaps = 0; this.pumpAge = 9; this.pulling = false;
     this.prize = null; this.prizes = 0; this.time = 0; this.events = [];
     this.offTime = 0; this.freeTime = 0; this.redHold = 0; this.far = 0; this.chunk = 0; this.chunkRate = 0; this.landAt = -9;
@@ -413,11 +476,15 @@ class Duel {
   emit(type, extra) { this.events.push(Object.assign({ type }, extra)); }
   rnd(span) { return span[0] + (span[1] - span[0]) * this.rng(); }
   rndInt(span) { return span[0] + Math.floor(this.rng() * (span[1] - span[0] + 1)); }
-  merged(i) { return Object.assign({}, this.trick.def, this.fish.rounds[Math.min(i, this.rounds - 1)]); }
+  /** Números da rodada `i`, com o jeito dela por baixo. */
+  merged(i) {
+    const round = this.fish.rounds[Math.min(i, this.rounds - 1)]; this.style = round.trick || this.fish.trick; this.trick = TRICKS[this.style];
+    return Object.assign({}, this.trick.def, round);
+  }
   clearTrick() {
     this.m = {}; this.ghosts = []; this.goal = null; this.goalR = 0; this.center = null; this.rx = 0; this.ry = 0; this.places = []; this.spin = 0; this.crouch = 0; this.lean = 0; this.pull = 0;
     this.attached = false; this.stuck = false; this.rock = null; this.clouds = []; this.hidden = false; this.charge = null; this.airborne = false;
-    this.tDanger = 0; this.edge = false; this.idle = false; this.good = false; this.gold = false;
+    this.tDanger = 0; this.edge = false; this.idle = false; this.cry = false; this.asleep = false; this.dark = false; this.good = false; this.gold = false;
   }
   /** 0 nada, 1 aviso (pisca), 2 vermelho. */
   get danger() { return this.phase === 'warn' ? 1 : this.phase === 'red' ? 2 : this.phase === 'play' ? this.tDanger : 0; }
@@ -600,12 +667,12 @@ class Duel {
         if (this.freeTime > BASE.freeGrace) { flee = BASE.freeFlee; this.addTire(-BASE.freeDrain / breath * dt); this.lastFail = 'free'; }
       } else if (this.good) {
         this.stats.on += dt; if (this.gold) this.stats.gold += dt;
-        if (this.fish.trick !== 'stuck') this.addTire(dt / breath * (this.gold ? BASE.goldMult : 1));
+        if (this.style !== 'stuck') this.addTire(dt / breath * (this.gold ? BASE.goldMult : 1) * (this.cry ? this.t.cry : 1));
         cooling = this.gold ? BASE.coolGold : BASE.coolOn; this.offTime = 0;
         if (this.gold) this.power = Math.min(1, this.power + BASE.goldPower * dt);
-      } else if (this.fish.trick === 'tug') {
+      } else if (this.style === 'tug') {
         if (this.edge) { heating = this.t.edgeHeat; flee = BASE.offFlee; this.lastFail = 'edge'; } else cooling = BASE.coolOn;
-      } else if (this.fish.trick === 'stuck') {
+      } else if (this.style === 'stuck') {
         if (this.idle) { heating = this.t.idleHeat; flee = BASE.offFlee; this.lastFail = 'idle'; }
       } else if (danger === 0) {
         this.offTime += dt;
@@ -629,9 +696,9 @@ class Duel {
 
     if (this.length <= 0.02) { if (this.phase === 'pull') { this.lastTaps = this.pumpCount; this.stats.windows.push(this.pumpCount); } this.length = 0; this.state = 'won'; this.emit('won'); return; }
     if (this.heat >= 1) { this.snap(); if (this.state !== 'fight') return; }
-    this.far = this.length >= this.total * BASE.lineMax - 0.05 ? this.far + dt : 0;
+    this.far = this.length >= this.total * BASE.lineMax - 0.05 && !this.safe ? this.far + dt : 0;
     if (this.far >= BASE.farSeconds) return this.lose('far');
-    if (this.time >= BASE.maxSeconds) return this.lose('time');
+    if (this.time >= BASE.maxSeconds && !this.safe) return this.lose('time');
 
     if (this.phase === 'pull') {
       if (this.phaseLeft <= 0) this.endPull();
@@ -642,6 +709,7 @@ class Duel {
   }
 
   snap() {
+    if (this.safe) { this.heat = 0.5; this.grace = BASE.snapGrace; return; }
     this.knots--; this.stats.snaps.push(this.lastFail); this.heat = BASE.snapHeat; this.grace = BASE.snapGrace; this.length = Math.min(this.total * BASE.lineMax, this.length + 1);
     this.emit('snap', { knots: this.knots, why: this.lastFail });
     if (this.knots <= 0) this.lose('line');
@@ -673,6 +741,6 @@ class Duel {
   }
 }
 
-const api = { Duel, FISH, DIFF, BASE, STEP, TRICKS };
+const api = { Duel, FISH, DIFF, BASE, STEP, TRICKS, diffOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else self.Briga = api;
 }

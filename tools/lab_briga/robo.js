@@ -83,11 +83,11 @@ class Bot {
     if (d.time > this.blinkAt) { this.blinkEnd = d.time + c.gap * (0.6 + 0.8 * this.r()); this.blinkAt = this.blinkEnd + c.blink * (0.5 + this.r()); }
     if (d.time < this.blinkEnd) return;
     let goal;
-    if (d.fish.trick === 'stuck') {
+    if (d.style === 'stuck') {
       if (seen.stuck) { this.swipe += STEP * c.shake / 2; const s = Math.sin(this.swipe * Math.PI * 2); d.move(s * 30 * c.shake * STEP * 3.1, 0); } else d.move((0 - d.ring.x) * 0.1, 0);
       return;
     }
-    if (d.fish.trick === 'tug') {
+    if (d.style === 'tug') {
       // puxa contra a sobra: posição + velocidade + a força do peixe que ele foi sentindo
       const target = seen.goal || 0, off = seen.x + seen.vx * c.delay * c.predict - target;
       this.bias = Math.max(-46, Math.min(46, this.bias + off * STEP * 2.2));
@@ -95,21 +95,21 @@ class Bot {
     } else {
       goal = { x: seen.x + seen.vx * c.delay * c.predict, y: seen.y + seen.vy * c.delay * c.predict };
       this.hist.push({ x: d.paw.x, y: d.paw.y }); if (this.hist.length > 5) this.hist.shift();
-      if (d.fish.trick === 'hops') {
+      if (d.style === 'hops') {
         // viu o fantasma e pula junto (com um tiquinho de atraso), ou é pego de surpresa
         const air = d.m.mode === 'hop';
         if (air && !this.wasAir) this.sync = this.r() < c.early;
         this.wasAir = air;
         if (this.sync && (air || seen.air)) goal = { ...this.hist[0] };
       }
-      if (d.fish.trick === 'fake' && seen.ghosts.length) {
+      if (d.style === 'fake' && seen.ghosts.length) {
         const g = seen.ghosts[0]; const key = g.x + ':' + g.fake;
         if (!this.lie || this.lie.key !== key) this.lie = { key, wrong: this.r() < c.lieMiss };
         const honest = g.fake === !!this.lie.wrong;     // o que ele acha que vai acontecer
         let to = honest ? g.x : (Math.abs(seen.x) < 28 ? -g.x : seen.x);
         this.lieTo = to;
         goal = { x: seen.x + Math.sign(to - seen.x) * 9, y: seen.y };
-      } else if (d.fish.trick === 'fake' && this.lie && d.m.mode === 'hop') {
+      } else if (d.style === 'fake' && this.lie && d.m.mode === 'hop') {
         // no ar: quem leu certo vai junto; quem caiu na mentira vai para o lado errado até perceber
         goal = !this.lie.wrong ? { ...this.hist[0] } : { x: this.lieTo, y: seen.y };
       } else if (!d.ghosts.length && d.m.mode !== 'hop') this.lie = null;
@@ -151,7 +151,7 @@ function measure(id, bot, diff, n) {
 
 if (require.main === module) {
   const arg = (k, v) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split('=')[1] : v; };
-  const n = +arg('rounds', 120), diff = arg('diff', 'normal');
+  const n = +arg('rounds', 120), named = arg('diff', 'normal'), diff = Number.isNaN(+named) ? named : +named;      // nome ou número (0 calmo a 2 bravo)
   for (const id of arg('fish', Object.keys(FISH).join(',')).split(',')) for (const bot of arg('bot', 'iniciante,medio,bom').split(',')) console.log(measure(id, bot, diff, n));
 }
 module.exports = { Bot, play, measure };
