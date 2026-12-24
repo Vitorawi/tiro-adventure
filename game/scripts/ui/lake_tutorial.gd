@@ -15,6 +15,7 @@ const DIM := Color(0.01, 0.05, 0.1, 0.55)
 const MOUSE_ID := -2
 const PERSONALITY := "lake_tip:personality"
 const PARTS := 9
+const TIP_MAX := 6.0
 
 ## passo -> [parte (bolinhas), frase, toca para continuar?]
 const STEPS := {
@@ -193,9 +194,11 @@ func _tip_done(run: LakeFishing.Run) -> bool:
 			done = run.holding and _moved > 40.0
 		_:
 			done = _pressed
-	if done:
+	# Ninguém fica preso numa dica: depois de alguns segundos o jogo anda.
+	if done or _since > TIP_MAX:
 		tip = ""
-	return done
+		return true
+	return false
 
 
 # --- Ganchos da tela ------------------------------------------------------------------------------------------------
