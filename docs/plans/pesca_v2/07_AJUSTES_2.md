@@ -52,3 +52,39 @@ Um cartãozinho só, ligado ao peixe interessado (nunca dois ao mesmo tempo), co
 ## D. Medida e testes
 Robôs: nunca mais de 3 na água; distribuição de 2.000 sorteios dentro de ±2 pontos da tabela; garantia aos 20; tempo até a mordida com o gesto certo ≤ 15 s; "faz nada"/"reposiciona" 0; replay igual com chegadas.
 Só os testes do que mudou.
+
+## E. Controle novo da isca e da fisgada — PRIORIDADE 1 (vale sobre 01_JOGO e 06, seção G)
+Pedido do Vitor: "tá muito difícil, não consigo pegar ninguém; o subir e descer tá muito misturado com o puxar, aí fica dando cedo demais, porém eu estava tentando manter ela no padrão". Causa: o mesmo toque sobe a isca, segura a altura e fisga; e a isca afunda sozinha.
+
+**1. A isca anda com o dedo.** Arrastar em qualquer lugar da tela leva a isca junto, nos dois eixos (relativo, ganho ~1,5; encostar nunca move). **Sem gravidade:** soltou ou parou, ela fica onde está. Nada de tocar para subir.
+**2. Desce sozinha até a altura certa.** Depois do lançamento a isca desce em ~1,2 s até o meio da faixa da isca (raso, meio, fundo) e para, com um "plim". A pessoa mexe nela dentro da faixa (folga de ~60 u); a câmera acompanha.
+   Tocar durante a descida para ali mesmo.
+**3. Nunca mais "cedo demais".** Beliscadas são só aviso: a isca treme, e tocar, mexer ou parar **não espanta ninguém**. Quando ele começa a beliscar, o gesto já valeu: não precisa manter o padrão, a dica vira "Espere..." e a isca fica presa ao lugar com folga.
+**4. Fisgar é puxar para cima.** Mordeu: "!" grande, vibração e o anel. Vale **deslizar para cima ou tocar**, o que a pessoa fizer primeiro. Quem estava dando pulinhos fisga no próximo pulinho, sem querer. Janela de **2,2 s** (1,6 s no nível 10); os primeiros 0,6 s valem "Perfeito!".
+   Passou o tempo: ele solta e **continua ali**, com o "?" pela metade, e volta a morder; só na terceira vez vai embora.
+**5. Gestos com folga, um truque simples cada** (números de partida):
+   | Gesto | Vale quando |
+   |---|---|
+   | Dê pulinhos | sobe e desce ≥ 12 u, duas vezes em 2 s (qualquer tamanho até 70 u) |
+   | Fique em cima | na faixa de cima (faixa clara desenhada na água) |
+   | Suba devagar | sobe sem parar por ~1 s; só não vale se for um puxão |
+   | Pare no chão / planta / pedra / tronco | a isca dentro da área marcada e parada por 0,5 s (tremida do dedo até 14 u não conta) |
+   | Arraste no chão | na faixa do chão, andando de lado |
+   | Vai e vem rápido | duas idas e voltas de ≥ 25 u em 2 s |
+   | Fuja dele | afastar a isca do peixe por ~0,6 s; ele vem atrás |
+   | Pare e puxe | parada 0,6 s e um puxão para cima |
+   - Fazendo certo, o "?" enche em **~2 s**; parou de fazer, **não esvazia** por 1,5 s, depois bem devagar. O que ele detesta só trava o "?" e avisa; espanta só depois de 3 s seguidos.
+   - **Lugar marcado:** planta, pedra, tronco, chão ou faixa de cima brilha na cor da dica enquanto o peixe quer aquilo.
+   - **Mão fantasma:** até pegar a espécie pela primeira vez, uma mãozinha transparente faz o gesto ao lado da isca, em laço, até a pessoa acertar.
+   - Viagem continua segura: arrasto longo de um lado para o outro (> 90 u sem voltar) não atrai nem espanta.
+**6. Briga mais mansa no começo.** Metas de peixe na rede depois de fisgado:
+   | Robô | Raso | Meio | Fundo | Lendas |
+   |---|---|---|---|---|
+   | iniciante (reage em 0,45 s, erra o lado 15%) | ≥ 92% | ≥ 78% | ≥ 60% | ≥ 25% |
+   | médio | ≥ 99% | ≥ 93% | ≥ 82% | ≥ 60% |
+   E **do lançamento até a mordida: ≥ 95%** para o iniciante em todas as espécies, em 5 a 12 s. Os níveis 1 a 3 são ainda mais mansos (linha esquenta ~25% menos).
+**7. Robô novo "mão real":** dedo com tremida, anda em passos de 1/60 s, faz o gesto torto (±30% de tamanho e ritmo), às vezes solta e reposiciona, e reage com 0,3 a 0,6 s. É com ele que se medem as metas; robô perfeito não serve para provar que é fácil.
+   "Faz nada" segue 0; "reposiciona" ≤ 2%.
+**8. Tela:** o botão redondo com setas (`hold`/`let_go`) sai da fase da isca; no lugar, só um rastro discreto do dedo. Tutorial refeito nesses passos: arraste a isca → faça os pulinhos (mão fantasma) → espere → **puxe para cima!** Quem já fez a aula vê uma folha curta "Mudou: agora a isca segue o seu dedo", com a mão fazendo os dois gestos, uma vez (`progress.seen["ui:lake_control_2"]`).
+
+API: `run.move(dx, dy)` no lugar de `drag(dx)` na fase da isca (na briga só o `dx` conta); `press()/release()` continuam; fisgada por toque ou por subida ≥ 14 u em 0,2 s decidida no motor; `inputs` guarda os dois eixos e o replay dá o mesmo resultado.
