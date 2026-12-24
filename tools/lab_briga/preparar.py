@@ -183,7 +183,7 @@ def rods() -> None:
 WOOD = {
     "caixa": ("cv_plank", (7, 2, 404, 149), 34), "cartao": ("cv_card", (4, 1, 219, 274), 32), "cartao_on": ("cv_card_on", (4, 4, 222, 285), 36),
     "pilula": ("cv_pill_neutral", (1, 2, 156, 79), 38), "certo": ("cv_check", (1, 2, 140, 142), 0), "disco": ("cv_tab", (2, 2, 200, 200), 0), "disco_on": ("cv_tab_on", (0, 0, 210, 211), 0),
-    "fechar": ("cv_close", (2, 3, 147, 147), 0), "verde": ("cv_button_green", (1, 1, 459, 112), 56), "amarelo": ("cv_button_yellow", (0, 2, 444, 113), 56),
+    "fechar": ("cv_close", (2, 3, 147, 147), 0),
 }
 
 
@@ -205,8 +205,8 @@ def windows() -> None:
 def main() -> None:
     ART.mkdir(parents=True, exist_ok=True)
     for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
-                 "duel_knob", "hand", "mark_x", "mark_ok", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off",
-                 "bait_worm", "bait_dough", "bait_lure", "card", "card_gold", "rod_holder"]:
+                 "duel_knob", "hand", "mark_x", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off",
+                 "bait_worm", "bait_dough", "bait_lure", "rod_holder"]:
         from_game(name)
     puppy()
     rods()
