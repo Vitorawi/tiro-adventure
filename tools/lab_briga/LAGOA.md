@@ -1,83 +1,158 @@
-# Antes da briga: a lagoa (escolher, jogar, chamar, fisgar)
+# A lagoa viva (o que vem antes da briga)
 
-Pedido do Vitor (24/12): "está estranha a forma como joga a vara e aparecem [coisas] no meio. Não está claro o que tem que fazer com os peixes em alguns casos."
-No jogo de hoje, entre jogar e fisgar, havia até seis sinais soltos no meio (cartão do gesto, "?", mãozinha, área marcada, "Espere...", "!" com seta e anel) e onze gestos para decorar.
-**Agora é "batatinha frita 1, 2, 3": segure e ele vem; ele virou de frente e te encarou, solte; mordeu, toque.** Mesmas cores da briga. Nada flutua no meio: só o peixe, a isca e as migalhas.
+Vale sobre qualquer versão anterior deste arquivo. A ideia de "escolher o peixe tocando" foi recusada pelo Vitor.
+As palavras dele: *"eu gostava deles nadando e eu podendo interagir; o meu ponto era mais na questão de ficar fluida descer a
+vara e mais claro como chamar eles"*. Prévia mandada para ele: `docs/plans/pesca_v2/img/alvo_lagoa.png`.
 
-Alvo visual (siga de perto): `docs/plans/pesca_v2/img/alvo_chamar.png`, cinco telas a 360 × 694 u. Motor pronto e testado: `chamar.js` (`self.Chamar`), não editar; robôs em `robo_chamar.js`.
-Ordem dos scripts: `art.js`, `motor.js`, `chamar.js`, `tela.js` (se dividir a tela em mais um arquivo, inclua em `index.html` e na lista de `preparar.py`).
-Arte nova em `self.ARTE`: `frente_<peixe>` (de frente, encarando; âncora `center`), `olhos_fechados`, `olhos_abertos`, `migalha`, `bait_worm|dough|lure` (âncora `ring` = argola do anzol, onde a linha amarra), `card`, `card_gold`, `tiro_reach_0|1`, `tiro_wag`, `tiro_curious`.
+**Em uma frase:** a isca pende da vara e é da pessoa desde o começo; ela arrasta, a isca desce macia e passeia no meio dos
+peixes; perto de um deles aparece na água a dança daquele peixe, um caminho de bolinhas douradas com a patinha dourada na
+frente; leva a isca atrás da patinha até o fim, ele morde: toque!
 
-## Caminho da partida
-Começo → **Lagoa (escolher)** → jogar → chamar → fisgar → briga (a que já existe, sem mudar nada nela) → resultado → "Pescar de novo" volta para a Lagoa.
-Treino: no Começo dá para ir direto a um peixe, começando em "Chamar" ou em "Brigar".
+## 1. O que não pode acontecer
 
-## Lugares (u; valem para H de 560 a 860)
-`pata = H − 104 − reserva de baixo` · `palavra = pata − 84` (no azul, − 96) · cena entre `S` e `palavra − 26` · isca parada em `x = 104`, `y = S + (palavra − 26 − S) × 0,47`.
-Boca do peixe em `x = 116 + far × 170`; altura = a da isca + 14 × far + balanço de nado; tamanho `lerp(1, 0,72, far)`, sempre olhando para a isca (espelhado, nada para a esquerda).
+- Nenhum momento em que o dedo não responde (nada de mirar, arremessar, esperar a isca cair).
+- Nada solto no meio da tela sem explicação: sem setas, sem anel de mira, sem cartãozinho, sem "?" nem "!" no meio.
+- Nada andando aos trancos: isca, linha, câmera e peixes usam mola ou curva, sempre interpolados entre passos do motor.
+- O dedo nunca tampa: a pessoa arrasta em qualquer lugar da tela (relativo) e a isca anda 1,45×.
+- Cores da briga valem aqui: **dourada = siga · azul = toque · vermelha = solte**. Toda palavra é um verbo do dedo.
+- Um texto só na tela por vez, embaixo. No máximo uma mãozinha por vez.
 
-## 1. Escolher
-- A mesma cena da briga (margem, deque, Tiro `tiro_watch`, vara com a linha curta e a isca pendurada no ar).
-- **Três peixes** da isca atual, cada um na sua faixa (`S + 0,17`, `0,47` e `0,77` da altura entre S e H − 150), tamanho 0,86, nadando devagar de um lado ao outro sem nunca se cobrirem, com um brilho dourado macio pulsando atrás (dourado = pode tocar).
-  Minhoca → raso: lambari, tilápia (repete um dos dois) · Massa → meio: carpa, pacu, tambaqui, cascudo (três diferentes) · Isquinha → fundo: traíra, pintado, poraquê.
-- Palavra "Escolha um peixe!" em `H − 136`. Mãozinha tocando num dos peixes na primeira vez da vida e sempre que a pessoa ficar 4 s parada.
-- **Embaixo só a isca:** três cartões de 108 × 104 u (`card`; a escolhida em `card_gold`, 5 u mais alta) com o desenho, o nome (15 px) e o fundo (Raso, Meio, Fundo; 13 px). A vara acompanha a isca sozinha: bambu amarelado, molinete avermelhado, pescador azul (só a cor da vara desenhada).
-  Tocar noutra isca: a água desce (o fundo novo entra por baixo em 0,45 s, bolhas subindo), os peixes de antes saem pelos lados e os novos entram; a isca na linha troca.
-- Tocar num peixe (o mais perto do dedo, até 80 u): ele dá um pulinho, um anel branco se fecha nele, os outros vão embora nadando pelas bordas, e o Tiro joga.
+## 2. O motor (`lago.js`, pronto; não mudar regra sem falar comigo)
 
-## 2. Jogar (1,15 s, automático)
-A palavra vira o nome do peixe em dourado ("Pacu!"). Os cartões descem para fora.
-0 a 0,28 s: o Tiro toma impulso (`tiro_pull_2`, corpo achatado), a ponta da vara vai para trás por cima dele. 0,28 a 0,42 s: chicoteia para a frente (`tiro_reach_0`). 0,42 a 0,80 s: a isca voa em arco girando, com a linha atrás.
-0,80 s: ploc (`splash`, anel, gotas) e `tiro_wag`. Até 1,15 s: ela afunda até o lugar com bolhinhas e balança; o peixe escolhido nada até a posição de longe e olha para ela.
-Com menos animação: 0,4 s, sem arco.
+`self.Lago = { Lake, FISH, BAITS, BASE, DIFF, STEP, Rope, Camera }`, passo fixo `STEP` (1/60). Mundo em u: x 0 a 360, y para
+baixo com 0 na superfície, até 1200 (desenho da água). Tela: `sy = geo.S + y − cam`.
 
-## 3. Chamar (`const c = new Chamar.Call(peixe, { diff, seed })`)
-Passos de 1/60 como na briga. O dedo encosta em **qualquer lugar da tela**: `press()`, `release()`; no azul (`c.blue`) cada toque é `press()` e os outros dedos `tap()`.
-Ler: `phase` (`wait|go|warn|look|scared|rock|bite`), `phaseLeft/phaseDur`, `danger` (0, 1 vai olhar, 2 olhando), `blue`, `far` (1 longe, 0 na isca, até 1,2 depois de susto), `speed`, `embalo` (0..1), `holding`, `lift` (0..1, altura do pulo do pacu), `beatNow` (tilápia), `taps`, `stats.scares`, `state` (`call|hooked|fled`), `def.way`, `report()`.
-Eventos: `go warn look calm{again} letgo scare{why} fled bored bite hooked{perfect,clean} spit stuck knock{n} unstuck{n} beat{n} jump land blink hehe`.
+- `new Lake({ diff, seed, bait, fish })`: `fish` = treino (dois daquela espécie, a isca certa vai sozinha).
+- Entradas: `press()`, `move(dx, dy)` em u de tela, `release()`, `drop()` (solta sem efeito), `tap()` (azul; `press()` no azul já é
+  um toque), `poke(x, y)` em u do mundo (tocou num peixe: ele vira de frente), `setBait(id)`, `reel()`.
+- Leitura: `phase` 'air' (fora da água) | 'water' | 'call' (dançando) | 'bite' (azul); `state` 'lake' | 'hooked'; `danger` 0 | 1
+  (vai virar) | 2 (está encarando); `bait {x,y,px,py}`; `vel`; `holding`; `reeling`; `arrived`; `phaseLeft/phaseDur` (azul);
+  `fish[] {id, front, x, y, px, py, vx, vy, face, mood, rock}` com `mood` swim | look | dance | dodge | stare | scared | leave;
+  `rocks[]`; `prizes[] {x, y, got}`; `call {i, id, pts[], len[], total, s, paw{x,y,px,py}, stops[{at,wait}], wait, waitDur, lead,
+  onNow, nearNow, danger, phaseLeft, phaseDur, scares, armed}`.
+- `events` (consumir a cada passo): `plop {x, v}`, `out {x}`, `reel`, `bait {id}`, `prize {x, y}`, `look {i}`, `dodge {i}`,
+  `stare {i}`, `call {i, id}`, `wait`, `go`, `warn`, `red`, `safe`, `letgo`, `scare {i, gone}`, `lost {why: far|scare|spit, i}`,
+  `bite {i, id}`, `spit {i}`, `hooked {id, perfect, clean}`.
+- `Rope(18)`: `step(ponta, fim)` por passo, coordenadas do mundo; `p[]` com `x, y` e `ox, oy` (passo anterior).
+- `Camera`: `step(bait, vel, H, geo.S, at)` por passo; `y` e `py`. `at` normal 0,43; no azul 0,36.
+- `report()` para o registro. Robôs: `node tools/lab_briga/robo_lago.js --teste --parte=fisica`.
 
-- **A patinha é a mesma da briga**, 96 u, parada em `pata`: dourada `hold`, vermelha `duel_paw_red`, azul `duel_paw_tired` como botão (reaproveite o botão, a base, o anel do tempo, a mãozinha batendo e o número dos toques). Apertada, afunda 8%. Dedo fora na dourada: mãozinha encostando nela.
-- **Migalhas:** sete `migalha` de 13 u em fila da isca até onde ele começou, com ondinha leve; a boca passa e come cada uma ("nhac": some com 4 faíscas). É o que mostra quanto falta.
-- **Segurando:** a isca dança (o Tiro mexe a vara, `tiro_pull_0,1`), o peixe vem nadando, bolhas atrás dele quando `embalo > 0,7`. Solto: ele para e fica nadando no lugar. `bored`: vira de costas e se afasta devagar.
-- **Vai olhar (`warn`):** ele freia e gira o corpo (largura de 1 a 0,15 no tempo do aviso). A patinha já fica vermelha, piscando, com a mão + X da briga.
-- **Olhando (`look`):** `frente_<peixe>` estoura no lugar dele (0,5 → 1,14 → 1 em 0,16 s; tamanho 1,1 × o da arte), inclina devagar de um lado para o outro desconfiado; banho vermelho subindo de baixo; Tiro `tiro_alert`. Acabou (`calm`): vira de lado de novo em 0,16 s.
-- **Susto (`scare`):** a cara dá um tranco, tremida curta, ele dispara para longe com bolhas e ganha uma marca `raiva` em cima da cabeça (uma por susto; no terceiro ele foge).
-- **Fugiu:** sai pela borda, Tiro triste, 1,3 s, e a lagoa volta com peixes novos (no treino: o mesmo peixe de novo).
-- **Palavra** (uma, sempre em `palavra`; mesma letra e cores da briga), nesta ordem: perigo "Solte!" com o dedo na tela, "Não toque!" fora · susto "Assustou!" (0,9 s) · fugiu "Fugiu!" · mordeu "Toque!" · pedra "Toque rápido!" · mentira "Mentira!" (roxo, 0,7 s) · `spit` "Demorou!" (0,9 s) · dourada com o dedo fora "Segure!" · segurando: nada (só na primeira vez da vida, "Ele está vindo!" por 1,2 s).
+## 3. A cena, de trás para a frente (`lagoa.js`, `self.Lagoa = function (T)`)
 
-### O jeito de cada um (`def.way`): só muda o corpo e o ritmo, nunca a regra
-| Peixe | Como aparece |
-|---|---|
-| lambari `dash` | corridinhas: estica quando dispara, quase para entre elas; olhada curta |
-| tilápia `count` | a cada `beat` pula um número grande em cima da cabeça dela, "1", "2", "3" (dourado, 34 px, contorno marrom); depois vira |
-| carpa `double` | `calm{again: true}`: vira só até a metade e olha de novo |
-| pacu `hop` | anda em pulos (sobe `lift` × 40 u); no aviso o pulo é mais alto (64 u) e lento, e ele **cai encarando** |
-| tambaqui `heavy` | arranca devagar e embala; com `embalo` alto, risquinhos de velocidade e água empurrada; quando solta ele ainda escorrega |
-| cascudo `rock` | `stuck`: `pedra` de 96 u aparece embaixo da boca dele e ele gruda; patinha azul "Toque rápido!"; cada `knock` treme a pedra, solta lascas e ele avança; `unstuck`: solta, a pedra fica para trás |
-| traíra `fake` | `hehe`: começou a virar e voltou, rindo, com faíscas roxas |
-| pintado `dark` | a água escurece (azul-noite a 80%, só na cena, borda macia); do peixe só se vê `olhos_fechados` brilhando e uma sombra a 12%; no olhar, `olhos_abertos` com a cara a 35%. A isca tem uma luzinha dourada e as migalhas aparecem fraquinhas |
-| poraquê `shock` | no aviso, `spark` crescendo em volta e o anel de luz fechando; no olhar, a cara com brilho amarelo e um clarão curto e macio (no máximo 2 por segundo, 35%); `blink`: apaga e carrega outra vez |
+1. **Água inteira** `agua` (360 × 1200 u) em `geo.S − cam`; só a parte visível (drawImage com recorte). Abaixo dela, se faltar,
+   cor `#0b2c57`.
+2. **Escuro do fundo**: véu `rgba(3,14,44,a)`, `a = clamp((d − 0,5) × 0,6, 0, 0,42)`, `d = (cam + H/2 − S) / 1000`. Com `a > 0,05`, um
+   halo morno (`glow`) de raio 130 em volta da isca, força `a × 1,4`.
+3. **Vultos** (`front` falso): silhueta do peixe em `#0c4678`, alfa 0,34, tamanho 0,66, macia (prepare um canvas pequeno por
+   espécie, uma vez). Trocou a isca: `f.k` vai de 0 a 1 em 0,35 s e o vulto vira o peixe colorido no mesmo lugar (e o contrário).
+4. **Margem, deque, balde e Tiro**, tudo em `translate(0, −cam)`, só enquanto `cam < geo.S + 70`. A linha d'água ondula de leve
+   (duas senoides claras de 1,5 u, como na briga se já houver).
+5. **Bolhas de prêmio**: `bubble` 40 u com `moeda` 20 u dentro, balançando 4 u. Pegou: a bolha estoura, a moeda voa para cima e
+   some com "+1" no estilo do placar da briga.
+6. **Pedras** dos cascudos: `pedra` 104 u, centro em `rock`.
+7. **Véu da dança**: durante a chamada, escurece a água em `rgba(4,26,64,.22)` (0,25 s) por trás do caminho; os outros peixes da
+   frente vão para alfa 0,5 e as bolhas de prêmio para 0,35.
+8. **O caminho** (item 5).
+9. **Peixes da frente** (item 4); quem dança por último.
+10. **Vara, linha e isca** (item 6), com a patinha dourada logo atrás da isca.
+11. Banho vermelho (`T.redBath`), palavra, cartões ou patinha azul, mãozinha, partículas.
 
-## 4. Fisgar
-`bite`: a isca some na boca, a vara enverga, `splash`, Tiro `tiro_alert`. A patinha vira o botão azul de 124 u com o anel do tempo se fechando e a mãozinha tocando.
-`hooked`: pausa de 0,1 s, faíscas, "Perfeito!" (`perfect`) ou "Fisgou!" por 0,5 s enquanto a patinha sobe para o meio do quadro, o cercado de boias abre e a briga começa esperando o dedo ("Segure!"). O peixe vai da isca para o lugar dele na briga, sem corte.
-Chamou sem nenhum susto (`clean`): faíscas douradas voam do peixe para a patinha do placar e a briga começa com `duel.power = 0,5`.
+## 4. O peixe tem que parecer que nada
 
-## Primeira vez congela (`localStorage`: `lab.v3.solte`, `lab.v3.toque`)
-Solte: no primeiro aviso com o dedo na tela, o motor para 0,1 s antes de ele olhar, com a mãozinha levantando do botão em laço, até a pessoa soltar. Toque: na primeira mordida, para 0,15 s depois, até o toque.
+Desenhar o corpo em 10 fatias verticais emendadas (cada fatia com `transform(1, inclinação, 0, 1, …)`, para a borda de uma
+encostar na da outra, sem degrau). Deslocamento vertical de um ponto a `u` da cabeça (0) até a cauda (1):
+`amp × u^1,7 × sen(fase − 3,2 u)`. `fase += dt × (3 + velocidade × 0,075)`; `amp = 2,2 + min(5, velocidade × 0,03)` u. Fatia sobreposta
+0,4 u. Com movimento reduzido, corpo inteiro parado e sem onda.
 
-## Começo (HTML)
-Título; as três cores ("Segure" dourada, "Toque" azul, "Solte" vermelha); botão grande verde **"Ir para a lagoa"**; "Ou treine com um peixe:" com um seletor de dois (**Chamar** | **Brigar**, lembra o último, padrão Chamar) e a grade dos nove (o texto curto é `CALLS[id].style` em Chamar e `FISH[id].style` em Brigar; estrelas como hoje); Calmo, Normal, Bravo; a linha pequena das partidas.
-Tudo cabe em 428 × 825 e 390 × 844 sem rolar. O botão de voltar aparece em todas as telas da partida e leva ao Começo.
+- Inclina no rumo: `rot = clamp(vy / (|vx| + 60), −0,45, 0,45)`, suavizado (mola 8/s). `look` e `dance`: a cabeça mira a isca.
+- Virar de lado: escala em x de 1 a −1 em 0,16 s, passando por 0,12 (nunca some).
+- `look`: pulinho de 5 u e duas bolhinhas; o corpo chega um tiquinho para a frente (1,04). `dodge`: seis bolhas e corpo esticado
+  1,12 × 0,9. `leave`: some para o lado com rastro de bolhas.
+- `stare` e `danger = 2`: vira **de frente** (`frente_<id>`): o corpo de lado encolhe em x até 0,15 em 0,09 s e a cara estoura 0,5 → 1,14
+  → 1, com gelatina (já existe no `drawCallFish` antigo). No fundo (pintado) os olhos brilham (`olhos_abertos` por cima, halo).
+- `danger = 1`: ele freia e vai girando (escala em x de 1 a 0,2 acompanhando `phaseLeft`).
+- `scared`: tremida e raivinha (`raiva`) perto da cabeça.
+- Nada de texto nem ícone em cima dos peixes que só estão nadando.
 
-## Resultado
-O de hoje, com "Chamou sem susto!" ou "2 sustos" numa linha pequena quando houve chamada, e a pergunta "Como foi?" em **duas linhas**: "Chamar" e "Brigar", cada uma com Fácil, Na medida, Difícil (só a parte que ele jogou). "Pescar de novo" (verde) volta à lagoa com a mesma isca; no treino, "De novo" repete o mesmo começo.
+## 5. O caminho dourado (a parte mais importante)
 
-## Guardar
-Cada chamada terminada (mordeu, fugiu ou desistiu depois de 2 s) vira `chamadas/<id>`: `c.report()` + `{ vote, at, w, h, fps, flow: 'lagoa' | 'treino' }`, com as mesmas regras de `brigas` (que ganha `flow` e `callId`). `v` da briga continua o do motor.
+- Bolinhas a cada 13 u ao longo de `call.pts`, raio 4,6 u, miolo `#ffd640`, contorno de tinta de 1,6 u, brilho claro pequeno no alto.
+  A última é maior (raio 8).
+- **Nasce** da isca para a frente em 0,4 s (`lead`), uma bolinha atrás da outra, cada uma com estalo de escala.
+- **Mostra o rumo sem seta**: uma onda de brilho corre pelo caminho no sentido da dança (180 u/s, uma a cada 0,9 s): a bolinha
+  cresce até 1,35 e clareia quando a onda passa.
+- **Estoura quando a isca passa**: bolinha com `len ≤ call.s` e a isca a menos de 34 u: estalo (anel fino dourado + 3 faíscas) e
+  some. As que a patinha passou e a isca não: encolhem para 0,55 com alfa 0,4 e estouram depois, se a isca chegar.
+- **Paradas** (`stops`): um anel dourado de raio 11 u no caminho mostra onde ele vai parar. Parada acontecendo (`wait > 0`): a
+  patinha pulsa e um anel em volta dela enche (de cima, sentido horário) até a hora de andar; ao andar, pulinho.
+- **A patinha** (`hold`, 56 u, `glow('gold')`): nasce com estalo na isca; anda pelo `paw` interpolado. `onNow`: brilho forte e
+  faíscas leves saindo; longe: cresce até 66 u, pulsa e espera. Vermelha (`duel_paw_red`) com `danger > 0`: pisca no aviso, treme
+  no vermelho, como na briga.
+- Só existe um caminho por vez. Perdeu o peixe: as bolinhas que sobraram caem um pouco e somem em 0,3 s.
 
-## Regras de sempre
-Um alvo por vez, palavra = verbo do dedo, nada de seta nem texto solto no meio. 60 quadros por segundo, partículas até ~80, nada de `shadowBlur`/`filter`. `prefers-reduced-motion`: sem tremor, sem clarão, troca na hora. Alvos ≥ 44 px, texto ≥ 13 px. Textos em português simples, sem travessão e sem emoji.
+## 6. Vara, linha e isca
 
-## Para testar
-`self.Lab` ganha: `lake(isca)`, `choose(i)`, `callFish(id, diff, seed)`, `get call()`, `get mode()`, `stepCall(n, before)`; `finger(tipo, x, y)` vale em todas as telas (u de tela).
+- A linha é a `Rope`, desenhada como curva contínua (Catmull-Rom ou quadráticas pelos pontos médios), 1,9 u creme com contorno de
+  tinta 3,6 u (alfa 0,55). Ponta em coordenada do mundo: `tipBase()[1] − geo.S`.
+- A ponta da vara verga com mola: para baixo com a velocidade da isca (`clamp(vel.y × 0,035, −10, 30)`), tremidinha no `plop`.
+- No ar a isca balança como pêndulo (±5 u, 1,8 rad/s) e o corpo dela inclina com `vel.x` (`clamp(vel.x × 0,0011, −0,6, 0,6)`, mola).
+- `plop`: `splash` na superfície (tamanho pela velocidade, 56 a 104 u), anel que abre, 9 gotas; o Tiro dá um pulinho e fica
+  olhando a água. `out`: gotas caindo.
+- Na água, com velocidade > 160 u/s, bolhas saem da isca (até 26 por segundo).
+- Tiro: `tiro_watch` parado; `tiro_reach_0` enquanto a pessoa puxa com a isca no ar; `tiro_alert` no plop; `tiro_curious` na água.
+
+## 7. Embaixo da tela
+
+- **Cartões das iscas** (os do `drawCards` antigo: Minhoca/Raso, Massa/Meio, Isquinha/Fundo) só com a isca no ar e sem dedo
+  arrastando: descem 150 u em 0,2 s quando o arrasto passa de 10 u e voltam quando a isca volta. Tocar num cartão: `setBait` (e
+  `drop()` no lugar de `release()`). Arrastar começando em cima de um cartão também desce a isca.
+- **Trocar isca**: com a isca na água, sem chamada, há mais de 0,6 s: um cartão pequeno (66 × 66 u) no canto de baixo à esquerda,
+  com a isca atual e "Trocar" (14 px). Tocar: `reel()`. Some na chamada e no azul.
+- **Azul**: a patinha voa de onde estava até `x 180, y H − 104 − safeBottom`, crescendo para 124 u e virando azul no caminho (0,18 s).
+  Daí em diante igual à briga: `buttonBase`, `timeRing` com `phaseLeft / phaseDur`, mãozinha batendo. Vale tocar em qualquer lugar.
+- **Palavra** em `H − 62 − safeBottom` (no ar, logo acima dos cartões; no azul, 96 u acima da patinha), com o estalo da briga:
+
+| Quando | Palavra | Cor |
+|---|---|---|
+| isca no ar, sem dedo | Desça a isca! | verde |
+| na faixa, sem chamada, nas primeiras vezes ou 3,5 s sem chamar ninguém | Chegue perto de um peixe! | verde |
+| chamada, 1,2 s iniciais (primeiras 3 chamadas) ou longe da patinha há 0,6 s | Siga a patinha! | verde |
+| `wait > 0` nas primeiras 3 paradas | Espere! | verde |
+| `danger > 0` | Solte! (segurando) · Não toque! (sem dedo) | vermelha |
+| `scare` | Assustou! | vermelha |
+| azul | Toque! | azul |
+| `lost` far · spit | Foi embora! · Demorou! | vermelha |
+| fisgou | Perfeito! · Fisgou! | dourada |
+
+Fora desses casos, nenhuma palavra.
+
+## 8. A mãozinha (só ensina; some assim que a pessoa faz)
+
+- Isca no ar, primeira vez ou 2,5 s parado: desliza para baixo do lado da isca, 130 u em 1,1 s, com rastro de 7 pontinhos brancos.
+- Na água sem chamada, primeira vez ou 3,5 s: desliza da isca até o peixe da frente mais perto, que ganha um brilho dourado suave.
+- Chamada, primeira vez, ou patinha esperando há 0,6 s: desliza sobre o caminho, da isca até 120 u à frente.
+- Vermelho na primeira vez: o jogo congela (`freeze 'solte'`) com a mão levantando, até a pessoa soltar. Azul na primeira vez:
+  congela 0,15 s depois da mordida com a mão batendo, até tocar. (Já existem no arquivo antigo.)
+
+## 9. Fisgou: sobe e vira briga, sem corte
+
+`hooked`: 0,1 s de pausa com estalo, a câmera sobe de `cam` até 0 em 0,5 s (entrada e saída macias; 0,2 s se já estava em cima), o
+peixe vem na linha esticada, no jeito de esforço (`_forca`), com bolhas ficando para trás; lá em cima o Tiro já aparece puxando.
+Chegou: `T.enterFight(...)` como está, e a água da lagoa se dissolve na água da briga em 0,25 s (só abaixo da superfície), enquanto o
+cercado abre. Seguiu bem (`clean`): as faíscas douradas levam meia força para o placar, como já está. Movimento reduzido: troca
+direta com 0,2 s de dissolver.
+
+## 10. Começo, treino e registro
+
+- `index.html`: volta a regra aprovada (Siga · Toque rápido · Solte). "Ir para a lagoa" abre livre com a última isca usada
+  (padrão: Minhoca). "Treine com um peixe": **Chamar** abre `toLake(id)` com aquela espécie; **Brigar** igual a hoje.
+- Cartões do treino no modo Chamar mostram `Lago.FISH[id].dance`.
+- "Pescar de novo" volta para a lagoa com a mesma isca. Voltar (canto) durante a lagoa vai para o começo.
+- `saveCall(lake.report())` na fisgada, e ao sair se passou de 4 s. Mesmos votos de antes.
+- Ganchos de teste em `Lab`: `lake(bait, seed)`, `callFish(id, diff, seed)`, `lago` (o motor), `cam`, `word`, `freeze`, `mode`
+  ('lake' enquanto na lagoa, 'fight' na briga), `stepLake(n, antes)`.
+
+## 11. Capricho
+
+Desenho em no máximo 4 ms por quadro no computador, sem `shadowBlur` nem filtro durante o jogo, sem criar objeto grande por
+quadro. Textos ≥ 14 px, alvos ≥ 44 px. Telas 360×780, 390×844, 428×825 e 412×915. Movimento reduzido respeitado. Sem erro no console.
