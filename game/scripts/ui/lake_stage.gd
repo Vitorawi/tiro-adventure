@@ -596,7 +596,7 @@ func _step_dog(delta: float) -> void:
 	var feet := TIRO_FEET
 	match run.state:
 		"aim":
-			pose = "tiro_wag" if fmod(time, 5.0) > 3.2 else "tiro_watch"
+			pose = "tiro_alert" if alert_left > 0.0 else ("tiro_wag" if fmod(time, 5.0) > 3.2 else "tiro_watch")
 		"cast":
 			pose = "tiro_reach_0"
 		"lure":
