@@ -139,11 +139,14 @@ func _run() -> void:
 	var gif := false
 	var perf := false
 	var setas := false
+	var aula := false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
 		elif arg == "--gif":
 			gif = true
+		elif arg == "--aula":
+			aula = true
 		elif arg == "--setas":
 			setas = true
 		elif arg == "--perf":
@@ -159,6 +162,10 @@ func _run() -> void:
 	state.call("_mark_all_seen")
 	state.call("dev_week_hour", 14)
 	state.call("dev_know_all_fish")
+	var tips: Array[String] = ["lake_tip:personality"]
+	for key: String in (load("res://scripts/ui/lake_tutorial.gd") as GDScript).get_script_constant_map().TIPS:
+		tips.append("lake_tip:" + key)
+	state.call("mark_seen", tips)
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await _frames(4)
@@ -174,6 +181,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	if perf:
 		await _perf()
+	elif aula:
+		await _lesson(true)
 	elif setas:
 		await _setas()
 	elif gif:
@@ -244,6 +253,10 @@ func _stills() -> void:
 	await _card("f6_cartao_lenda", false, "legend")
 	await _moment("g1_escapou", 6, "bamboo_rod", "bait_worm", _state_is("escaped"), 0.8, "holder", 30)
 	await _bench_shots()
+	if _want("t"):
+		await _lesson(false)
+	if _want("u") or _want("v"):
+		await _meet_shots()
 	if _want("i1"):
 		await _open(10, "angler_rod", "bait_lure", "medium", "", "legend_relampago")
 		await _until(_state_is("lure"))
@@ -294,7 +307,6 @@ func _stills() -> void:
 				game.call("advance", 0.02)
 				await _shot("k4_seta_%s_dedo_em_cima" % tag)
 				break
-	await _tutorial()
 
 
 ## Cartão do peixe: pesca de verdade e, para Gigante/geladeira, ajusta o resultado mostrado.
@@ -331,54 +343,6 @@ func _card(file: String, fresh: bool, kind: String) -> void:
 	await _shot(file)
 
 
-func _tutorial() -> void:
-	if not only.is_empty() and not Array(only).any(func(p: String) -> bool: return p.begins_with("t")):
-		return
-	await _close()
-	state.call("cancel_lake")
-	state.call("dev_lake_ready", 1, "bamboo_rod", "bait_worm", "", "")
-	var fishing: RefCounted = state.get("fishing")
-	fishing.set("tutorial", {"step": 0, "done": false})
-	(fishing.get("records") as Dictionary).clear()
-	game = (load(GAME) as GDScript).call("open", main, {"manual": true})
-	await _frames(2)
-	_brain("")
-	game.call("advance", 1.2)
-	await _shot("t1_arraste")
-	_brain("good")
-	await _until(_state_is("lure"))
-	game.call("advance", 1.0)
-	await _shot("t2_pulinhos")
-	await _until(_state_is("bite"))
-	_brain("")
-	game.call("advance", 0.6)
-	await _shot("t3_toque")
-	_brain("good")
-	await _until(func(run: RefCounted) -> bool: return str(game.get("guide").get("phase")) == "pull")
-	_brain("")
-	_run_of().call("release")
-	game.call("advance", 1.0)
-	await _shot("t4_puxe")
-	# O peixe espera (o relógio dele parou, o robô também): o puxão é feito na mão.
-	var run := _run_of()
-	var fight: RefCounted = run.get("fight")
-	var side := int(fight.get("warn_dir")) if float(fight.get("warn_left")) > 0.0 else int(fight.get("run_dir"))
-	run.call("press", 0.0)
-	run.call("drag", -float(side) * 200.0)
-	game.call("advance", 0.6)
-	_brain("good")
-	await _until(_fight_mood("tired"))
-	game.call("advance", 0.4)
-	await _shot("t5_recolha")
-	await _until(_state_is("net"))
-	_brain("")
-	game.call("advance", 0.5)
-	await _shot("t6_rede")
-
-
-## Uma pescaria inteira a 15 quadros por segundo (para o GIF).
-## Quadros de uma fisgada no Fundo em velocidade real (10 quadros por segundo). Uma briga de Fundo passa dos 30 s:
-## entram o fim da atração com os primeiros segundos (11 s) e o final na rede (3 s), com um corte no meio.
 func _gif() -> void:
 	var dir := out.path_join("../gif").simplify_path()
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -425,6 +389,170 @@ func _gif() -> void:
 			print("gif frames ", keep.size(), " de ", frames.size())
 			return
 	print("FALTOU gif")
+
+
+# --- Aula da vovó, apresentação do peixe e dicas ---------------------------------------------------------------
+
+var _down := false
+var _at := Vector2(180, 620)
+
+
+func _touch(at: Vector2, down: bool) -> void:
+	_down = down
+	_at = at
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.pressed = down
+	event.position = at
+	root.push_input(event, true)
+
+
+func _hold(at := Vector2(180, 620)) -> void:
+	if not _down:
+		_touch(at, true)
+
+
+func _lift() -> void:
+	if _down:
+		_touch(_at, false)
+
+
+func _tap(at: Vector2) -> void:
+	_lift()
+	_touch(at, true)
+	_touch(at, false)
+
+
+func _drag(dx: float) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = 0
+	_at.x += dx
+	event.position = _at
+	event.relative = Vector2(dx, 0.0)
+	root.push_input(event, true)
+
+
+## Joga a aula pelo toque, fotografando cada passo (`gif` = grava em velocidade real, em vez das fotos).
+func _lesson(gif: bool) -> void:
+	await _close()
+	var fishing: RefCounted = state.get("fishing")
+	(state.get("progress").seen as Dictionary).erase("lake_tip:personality")
+	(fishing.get("known") as Dictionary).clear()
+	(fishing.get("records") as Dictionary).clear()
+	state.call("dev_lake_ready", 1, "bamboo_rod", "bait_worm", "", "")
+	fishing.set("tutorial", {"step": 0, "done": false})
+	(fishing.get("pieces") as Array).clear()
+	state.call("give_piece", "tiny_hook")
+	game = (load(GAME) as GDScript).call("open", main, {"manual": true})
+	await _frames(2)
+	var guide: Node = game.get("guide")
+	var dir := out.path_join("../gif_tutorial").simplify_path()
+	if gif:
+		DirAccess.make_dir_recursive_absolute(dir)
+		for file: String in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(file))
+	var last := ""
+	var age := 0
+	var count := 0
+	var number := 0
+	var beat := 0
+	for i in 60 * 110:
+		if not bool(guide.get("active")):
+			break
+		var step := str(guide.get("phase"))
+		var run := _run_of()
+		var now := str(run.get("state"))
+		if step != last:
+			last = step
+			age = 0
+		age += 1
+		beat += 1
+		if not gif and step != "" and age == 45:
+			number += 1
+			await _frames(2)
+			await _shot("t%02d_%s" % [number, step])
+		if bool(guide.call("_tap_step")):
+			_lift()
+			if age > 110:
+				_tap(Vector2(14, 420))
+		elif age < 50 and step != "" and step not in ["pull", "net"]:
+			pass  # tempo de ler o balão
+		else:
+			match step:
+				"aim":
+					if age == 50:
+						_touch(Vector2(180, 560), true)
+					elif age < 90:
+						_drag(1.0)
+					else:
+						_lift()
+				"hold", "haul", "reel":
+					_hold()
+				"release", "heat":
+					_lift()
+				"bite":
+					_tap(Vector2(180, 620))
+				"pull":
+					if age > 60:
+						_hold()
+						var side := int(guide.call("_side", run))
+						if side != 0 and float((run.get("fight") as RefCounted).get("lean")) * side > -0.9:
+							_drag(-side * 6.0)
+				"net":
+					if bool(run.call("in_net")):
+						_tap(Vector2(180, 620))
+				_:
+					if now == "lure":
+						if beat % 40 < 18:
+							_hold()
+						else:
+							_lift()
+					elif now == "fight":
+						var fight: RefCounted = run.get("fight")
+						if str(fight.get("mood")) in ["dive", "jump", "shock"] or float((run.get("line") as RefCounted).get("heat")) > 0.8:
+							_lift()
+						else:
+							_hold()
+					else:
+						_lift()
+		game.call("advance", 1.0 / 60.0)
+		if i % 6 == 0:
+			await _frames(1)
+			if gif:
+				await RenderingServer.frame_post_draw
+				var image := root.get_texture().get_image()
+				image.resize(240, int(240.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+				image.save_png(dir.path_join("f%04d.png" % count))
+				count += 1
+	print("aula: fim, ativo=", guide.get("active"), " quadros=", count)
+
+
+## Primeiro encontro (faixa), peixe já conhecido (nome pequeno) e cada dica de golpe.
+func _meet_shots() -> void:
+	await _close()
+	(state.get("fishing").get("known") as Dictionary).clear()
+	(state.get("fishing").get("records") as Dictionary).clear()
+	await _open(8, "reel_rod", "bait_dough", "medium")
+	if await _until(_state_is("fight")):
+		await _frames(2)
+		for i in 30:
+			game.call("advance", 1.0 / 60.0)
+		await _shot("u1_primeiro_encontro")
+	var guide: Node = game.get("guide")
+	guide.set("_banner", {})
+	guide.set("_small", "Carpa, a mandona")
+	guide.set("_small_left", 1.0)
+	game.call("advance", 0.05)
+	await _shot("u2_ja_conhece")
+	guide.set("_small_left", 0.0)
+	_brain("")
+	var keys: Array = (guide.get_script() as GDScript).get_script_constant_map().TIPS.keys()
+	for key: String in keys:
+		guide.set("tip", key)
+		guide.set("_since", 0.4)
+		(guide as Node).call("tick", 0.0)
+		await _shot("v_dica_" + key)
+	guide.set("tip", "")
 
 
 ## Bancadinha com e sem isca, as três folhas (em uso, trancados, sugestão) e "Quem pode aparecer" mudando.

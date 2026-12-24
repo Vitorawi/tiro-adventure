@@ -35,6 +35,9 @@ var box: Control
 var bench: Control
 var card: Control
 var guide: Node
+## Aula revista pelo "?": linha de treino, sem prêmio e sem risco.
+var practice := false
+var _practice_next := false
 ## O X fica por cima de tudo (cartão, caixa, aula): sai sempre.
 var exit_button: Button
 ## "loading", "box", "play", "landed" (pegou/escapou, esperando), "card", "closing".
@@ -249,6 +252,11 @@ func new_round() -> void:
 	_close_box()
 	outcome = {}
 	_ensure_bait()
+	if _practice_next:
+		_practice_next = false
+		_practice_round()
+		return
+	practice = false
 	var piece := GameState.fishing.piece
 	var error := GameState.lake_cast_error(piece)
 	if error != "":
@@ -272,6 +280,23 @@ func new_round() -> void:
 		hud.call("hold_challenge", 3.2)
 
 
+## "?" da folha: a aula de novo na próxima linha.
+func replay_lesson() -> void:
+	_close_box()
+	_practice_next = true
+	new_round()
+
+
+## Linha de treino: o plano é montado aqui, o `GameState` não fica sabendo (nada gasta, nada entra).
+func _practice_round() -> void:
+	var plan := LakeFishing.plan({"level": GameState.fishing_level(), "seed": _preview_seed + int(_screen_time * 60.0),
+			"rod": GameState.current_rod(), "bait": "bait_worm", "hour": GameState.lake_hour(), "tutorial": true})
+	practice = true
+	tutorial = true
+	_start(plan)
+	phase = "play"
+
+
 ## Lagoa só de vitrine (sem isca): a cena aparece atrás da caixa de pesca.
 func _preview_round() -> void:
 	var bait := GameState.fishing.bait
@@ -292,7 +317,8 @@ func _start(plan: Dictionary) -> void:
 	var known := {}
 	for row: Dictionary in plan.fish:
 		var id := str(row.id)
-		known[id] = GameState.fish_known(id) >= 2 or bool(plan.tutorial)
+		known[id] = GameState.fish_known(id) >= 2 or bool(plan.get("tutorial", false))
+	stage.heat_show = -1.0
 	stage.reduced = Motion.reduced
 	stage.setup(run, _height_u, known, str(plan.get("hour", GameState.lake_hour())), GameState.lake_float())
 	hud.call("refresh")
@@ -325,7 +351,10 @@ func time_scale() -> float:
 
 
 func _tick(delta: float) -> void:
-	if stage == null or run == null or phase == "closing" or almanac_open():
+	if stage == null or run == null or phase == "closing":
+		return
+	if almanac_open():
+		guide.call("tick", delta)  # a parte do livro da aula corre por cima dele
 		return
 	_screen_time += delta
 	var paused := confirming or is_instance_valid(box)
@@ -351,7 +380,7 @@ func _tick(delta: float) -> void:
 	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
 	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
-	stage.fx.set("hush", bool((guide as CanvasItem).visible))
+	stage.fx.set("hush", bool(guide.call("showing")))
 	if phase == "landed" and not confirming:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -407,6 +436,7 @@ func _say(text: String, color := Color.WHITE, life := 1.0) -> void:
 
 func _on_event(event: Dictionary) -> void:
 	var fx := stage.fx
+	guide.call("event", event)
 	match str(event.type):
 		"splash":
 			fx.call("splash", Vector2(float(event.x), 0.0), 1.0)
@@ -447,11 +477,14 @@ func _on_event(event: Dictionary) -> void:
 				stage.zoom_focus = Vector2(stage.to_view(run.fish[run.hooked].pos).x, stage.surface * 0.3)
 				stage.shake = 0.18
 			Haptics.success()
-			var error := GameState.lake_hook(run.hooked)
+			var species: String = run.fish[run.hooked].id
+			var known := GameState.fish_known(species)
+			var error := "" if practice else GameState.lake_hook(run.hooked)
 			if error != "":
 				Events.toast_requested.emit(error)
 				leave()
 				return
+			guide.call("hooked", species, known, bool(run.fish[run.hooked].legend))
 			hud.call("refresh")
 		"warn":
 			match str(event.kind):
@@ -580,7 +613,7 @@ func _land(seconds: float) -> void:
 	hud.call("finger", Vector2.ZERO, false)
 	var before := GameState.fish_known(run.fish[run.hooked].id) if run.hooked >= 0 else 2
 	outcome = {}
-	if run.state == "escaped":
+	if run.state == "escaped" and not practice:
 		var legend: bool = run.fish[run.hooked].legend
 		outcome = GameState.lake_finish(run.report(), run)
 		# Primeira vez que escapa: o caderninho aprendeu o truque.
@@ -590,7 +623,13 @@ func _land(seconds: float) -> void:
 
 func _after_landing() -> void:
 	if run.state == "escaped":
+		if practice:
+			_practice_next = true
 		new_round()
+		return
+	if practice:
+		phase = "lesson"
+		guide.call("card", run.fish[run.hooked].id)
 		return
 	if outcome.is_empty():
 		outcome = GameState.lake_finish(run.report(), run)
@@ -615,6 +654,8 @@ func _show_card() -> void:
 	card.call("setup", self, outcome, _k, _height_u)
 	_raise_exit()
 	hud.call("refresh")
+	if bool(outcome.get("caught", false)) and str(outcome.get("full", "")) == "" and not bool(outcome.get("legend", false)):
+		guide.call("card", str(outcome.fish))
 
 
 func _close_card() -> void:
@@ -709,6 +750,9 @@ func fly(icon: Texture2D, from: Vector2, kind: String) -> void:
 
 ## Responde no mesmo quadro. Um dedo só (o segundo é ignorado) e o mouse emulado do toque não duplica.
 func _input(event: InputEvent) -> void:
+	if guide != null and stage != null and bool(guide.call("feed", event)):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:

@@ -1,67 +1,175 @@
-extends Control
-## A primeira pesca com a vovó: uma frase por passo, mãozinha mostrando o gesto e o peixe esperando na hora do puxão.
-## Passos salvos em `fishing.tutorial` (2 lançar, 3 pulinhos, 6 fisgar, 10 puxar, 11 recolher, 12 rede).
-## Nós (testes): `GuideBalloon` (meta `text`, `phase`).
+extends CanvasLayer
+## A aula da vovó, aprender fazendo: o tempo congela em cada passo até a pessoa fazer, o resto da tela escurece e sobra
+## um buraco no que importa. Também a apresentação do peixe fisgado e a primeira vez de cada golpe. Nada aqui entra no
+## relatório do motor. Camada própria, por cima do almanaque. Passos salvos em `fishing.tutorial`; a parte do
+## personagem e cada dica ficam em `progress.seen["lake_tip:<id>"]`.
+## Nós (testes): `GuideBalloon` (metas `text`, `phase`, `tap`), `GuideSkip` (retângulo em `skip_rect`).
 
 const FONT := "res://assets/fonts/font_wood.tres"
-const PHRASES := {"aim": "Arraste e solte", "lure": "Dê pulinhos com a isca", "bite": "Toque agora!",
-		"pull": "Puxe para o lado contrário", "reel": "Ele cansou: recolha!", "net": "Toque na rede!"}
-const STEPS := {"aim": 2, "lure": 3, "bite": 6, "pull": 10, "reel": 11, "net": 12}
+const ALMANAC := "res://scripts/ui/fish_almanac.gd"
+const INK := Color("4a2408")
+const SOFT := Color("8a5a2c")
+const CREAM := Color("fff6dc")
+const SUN := Color("ffd93b")
+const DIM := Color(0.01, 0.05, 0.1, 0.55)
+const MOUSE_ID := -2
+const PERSONALITY := "lake_tip:personality"
+const PARTS := 9
+
+## passo -> [parte (bolinhas), frase, toca para continuar?]
+const STEPS := {
+	"rod": [1, "A vara diz até onde a isca vai.", true],
+	"bait": [1, "A isca chama o peixe certo.", true],
+	"piece": [1, "A ajuda é um truque a mais.", true],
+	"aim": [1, "Arraste para escolher onde a isca cai. Solte!", false],
+	"hold": [2, "Segure: a isca sobe.", false],
+	"release": [2, "Solte: ela desce.", false],
+	"wiggle": [2, "Suba e desça: ele acha que ela está viva!", false],
+	"ring": [3, "Olha o ?: ele está gostando!", true],
+	"bite": [4, "Apareceu o ! Toque!", false],
+	"haul": [5, "Segure para puxar ele para cima.", false],
+	"heat": [5, "Linha vermelha? Solte um pouquinho!", false],
+	"knots": [5, "São três nós. Se soltarem todos, ele foge.", true],
+	"pull": [6, "Ele correu para lá? Puxe para o outro lado!", false],
+	"reel": [7, "Ele cansou! Segure e recolha.", false],
+	"net": [8, "Toque quando ele passar no aro.", false],
+	"nature": [9, "", true],
+	"book": [9, "O livro guarda tudo. Toque nele!", true],
+	"page": [9, "Aqui fica o truque de cada um. Já vem quando o peixe aparece!", true],
+	"trio": [9, "Uns correm, uns se escondem, uns até fingem. Descubra!", true],
+}
+## dica -> [frase, o que a pessoa faz]
+const TIPS := {
+	"jump": ["Pulou? Solte!", "release"],
+	"jerk": ["Tranco! Puxe para o outro lado.", "lean"],
+	"mud": ["Lodo: siga a linha.", "tap"],
+	"wrap": ["Enrolou? Puxe para o meio.", "lean"],
+	"stuck": ["Grudou! Puxe de um lado e do outro.", "drag"],
+	"shock": ["Brilhou? Solte antes do choque!", "release"],
+	"cry": ["Ele chora só para dar pena. Puxe!", "hold"],
+	"sleep": ["Dormiu? Recolha rápido!", "hold"],
+	"feint": ["Era fingimento! Espere ele correr de verdade.", "tap"],
+	"turtle": ["Toque nela, senão rói a linha!", "press"],
+	"otter": ["Espante a lontra!", "press"],
+}
+const TRIO := [["fish_mandi", "Buááá!"], ["fish_cascudo", "Daqui eu não saio!"], ["fish_pirarara", "Zzz..."]]
 
 var game: LakeGame
+## Aula da primeira pesca (ou revista pelo "?") em andamento.
 var active := false
 var phase := ""
-## O puxão para o lado já foi aprendido nesta pescaria.
-var pulled := false
+var tip := ""
+var skip_rect := Rect2()
 
+var _view: Control
 var _balloon: Control
 var _font: Font
 var _face: Texture2D
 var _time := 0.0
 var _since := 0.0
+var _progress := 0.0
+var _done := {}
+var _fish := ""
+var _banner := {}
+var _banner_left := 0.0
+var _small := ""
+var _small_left := 0.0
+var _card_wait := -1.0
+var _moved := 0.0
+var _pressed := false
+var _taps := {}  ## dedos engolidos (para engolir também a saída deles)
 
 
 func setup(p_game: LakeGame) -> void:
 	game = p_game
+	layer = 27
 	_font = load(FONT) as Font
 	_face = ProgressionUi.npc_portrait("bloblo")
-	z_index = 45
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_view = Control.new()
+	_view.name = "GuideView"
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_view.draw.connect(_draw)
+	add_child(_view)
 	_balloon = Control.new()
 	_balloon.name = "GuideBalloon"
 	_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_balloon)
+	_view.add_child(_balloon)
 	visible = false
 
 
+## Começo de cada linha.
 func start(on: bool) -> void:
 	active = on
-	pulled = false
 	phase = ""
+	tip = ""
+	_done = {}
+	_banner = {}
+	_small_left = 0.0
+	_card_wait = -1.0
+	_progress = 0.0
 	visible = false
+	if on:
+		var steps: Array[String] = ["rod", "bait"]
+		if not GameState.fishing.pieces.is_empty():
+			steps.append("piece")
+		_go(steps[0])
 
 
-## O dedo encostou: a mãozinha some por um instante.
-func touched() -> void:
+func showing() -> bool:
+	return visible
+
+
+func _go(next: String) -> void:
+	if next == phase:
+		return
+	if phase != "":
+		_done[phase] = true
+	phase = next
 	_since = 0.0
+	_progress = 0.0
+	_moved = 0.0
+	if next == "":
+		return
+	var saved: Dictionary = {"aim": 2, "hold": 3, "bite": 6, "pull": 10, "reel": 11, "net": 12}
+	if saved.has(next):
+		GameState.advance_fishing_tutorial(int(saved[next]))
 
 
-## O peixe espera enquanto o puxão para o lado não for feito.
+## O dedo encostou num passo de fazer: a mãozinha some por um instante.
+func touched() -> void:
+	_pressed = true
+
+
+# --- O que congela ------------------------------------------------------------------------------------------------
+
 func frozen(run: LakeFishing.Run) -> bool:
-	if not active or pulled or run.state != "fight":
+	if not _banner.is_empty():
+		return true
+	if tip != "":
+		return not _tip_done(run)
+	if not active:
 		return false
-	var dir := _side(run)
-	if dir == 0:
-		return false
-	if run.holding and run.fight.lean * float(dir) <= -0.5:
-		pulled = true
-		return false
-	return true
+	match phase:
+		"hold":
+			return not run.holding
+		"release":
+			return run.holding
+		"ring", "knots":
+			return true
+		"bite":
+			return not run.holding and not _pressed
+		"haul", "reel":
+			return not run.holding
+		"heat":
+			return run.holding
+		"pull":
+			var dir := _side(run)
+			return dir != 0 and not (run.holding and run.fight.lean * float(dir) <= -0.5)
+	return false
 
 
 func _side(run: LakeFishing.Run) -> int:
-	# No aviso o peixe já espera: dá tempo de ler e puxar.
 	if run.fight.warn_left > 0.0 and run.fight.warn_kind in ["run", "jerk", "wrap"]:
 		return run.fight.warn_dir
 	if run.fight.run_dir != 0 and run.fight.mood in ["run", "jerk", "wrap"]:
@@ -69,105 +177,584 @@ func _side(run: LakeFishing.Run) -> int:
 	return 0
 
 
-func _phase_of(run: LakeFishing.Run) -> String:
+func _tip_done(run: LakeFishing.Run) -> bool:
+	if _since < 0.7 or run.state != "fight":
+		return run.state != "fight"
+	var done := false
+	match str(TIPS[tip][1]):
+		"release":
+			done = not run.holding
+		"hold":
+			done = run.holding
+		"lean":
+			var dir := run.fight.warn_dir if run.fight.warn_left > 0.0 else run.fight.run_dir
+			done = run.holding and run.fight.lean * float(dir) <= -0.4
+		"drag":
+			done = run.holding and _moved > 40.0
+		_:
+			done = _pressed
+	if done:
+		tip = ""
+	return done
+
+
+# --- Ganchos da tela ------------------------------------------------------------------------------------------------
+
+## Fisgou: quem é este? Quem nunca foi pego para a cena com o nome, a fala e a dica da briga.
+func hooked(species: String, known: int, legend: bool) -> void:
+	_fish = species
+	_banner = {}
+	if active or legend:
+		return
+	var def: Dictionary = Database.fishing.fish.get(species, {})
+	if def.is_empty():
+		return
+	var title := "%s, %s" % [Database.item_name(species), str(def.get("nick", ""))]
+	if known < 2:
+		_banner = {"id": species, "title": title, "says": str(def.get("says", "")), "tip": str(def.get("tip_fight", ""))}
+		_banner_left = 2.6
+		_since = 0.0
+	else:
+		_small = title
+		_small_left = 1.5
+
+
+func event(data: Dictionary) -> void:
+	var run := game.run
+	var key := ""
+	match str(data.type):
+		"warn":
+			var kind := str(data.kind)
+			key = "mud" if kind == "dive" else kind
+		"mud":
+			key = "mud"
+		"critter":
+			key = str(data.get("kind", "turtle"))
+	if active or not TIPS.has(key) or tip != "" or not _banner.is_empty():
+		return
+	if run == null or (run.state != "fight" and key not in ["turtle", "otter"]):
+		return
+	var seen := "lake_tip:" + key
+	if GameState.progress.seen.has(seen):
+		return
+	GameState.mark_seen([seen] as Array[String])
+	if key in ["turtle", "otter"] and run.state != "fight":
+		_small = str(TIPS[key][0])
+		_small_left = 2.6
+		return
+	tip = key
+	_since = 0.0
+	_moved = 0.0
+	_pressed = false
+
+
+## O cartão do peixe apareceu (ou o treino acabou): a parte da personalidade, uma vez.
+func card(species: String) -> void:
+	_fish = species
+	if game.practice or not GameState.progress.seen.has(PERSONALITY):
+		_card_wait = 0.0 if game.practice else 1.3
+		active = true
+		phase = ""
+
+
+# --- Entrada --------------------------------------------------------------------------------------------------------
+
+func _tap_step() -> bool:
+	return visible and (not _banner.is_empty() or (active and STEPS.has(phase) and bool(STEPS[phase][2])))
+
+
+## Verdadeiro = o toque é da aula (ninguém mais recebe). O X de cima passa sempre.
+func feed(input: InputEvent) -> bool:
+	var id := 0
+	var point := Vector2.ZERO
+	var down := false
+	var up := false
+	if input is InputEventScreenTouch:
+		var touch := input as InputEventScreenTouch
+		id = touch.index
+		point = touch.position
+		down = touch.pressed
+		up = not touch.pressed
+	elif input is InputEventMouseButton:
+		var button := input as InputEventMouseButton
+		if button.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		id = MOUSE_ID
+		point = button.position
+		down = button.pressed
+		up = not button.pressed
+	elif input is InputEventScreenDrag:
+		_moved += absf((input as InputEventScreenDrag).relative.x) / game.stage.base_scale
+		return _taps.has((input as InputEventScreenDrag).index)
+	else:
+		return false
+	if up:
+		if not _taps.has(id):
+			return false
+		var what: String = _taps[id]
+		_taps.erase(id)
+		if what == "skip":
+			skip()
+		elif what == "tap":
+			_next()
+		return true
+	if not down or not visible or game.confirming:
+		return false
+	var at := point / game.stage.base_scale
+	if LakeGame.EXIT_RECT.grow(4.0).has_point(at):
+		return false
+	if active and skip_rect.has_point(at):
+		_taps[id] = "skip"
+		return true
+	if _tap_step():
+		# A tela só muda quando o dedo sai. O mouse emulado do toque só é engolido (não conta outra vez).
+		_taps[id] = "held" if input.device == InputEvent.DEVICE_ID_EMULATION else "tap"
+		return true
+	return false
+
+
+func _next() -> void:
+	if not _banner.is_empty():
+		_banner = {}
+		return
+	if _since < 0.25:
+		return
+	match phase:
+		"rod":
+			_go("bait")
+		"bait":
+			_go("piece" if not GameState.fishing.pieces.is_empty() else "aim")
+		"piece":
+			_go("aim")
+		"ring", "knots":
+			_go("")
+		"nature":
+			_go("book")
+		"book":
+			_go("page")
+			game.open_almanac(_fish)
+		"page":
+			_go("trio")
+		"trio":
+			_finish()
+
+
+func skip() -> void:
+	if not game.practice:
+		GameState.finish_fishing_tutorial()
+		GameState.mark_seen([PERSONALITY] as Array[String])
+	var was_card := phase in ["nature", "book", "page", "trio"] or _card_wait >= 0.0
+	_end()
+	if was_card:
+		_leave_book()
+
+
+func _finish() -> void:
+	if not game.practice:
+		GameState.mark_seen([PERSONALITY] as Array[String])
+	_end()
+	_leave_book()
+
+
+func _end() -> void:
+	active = false
+	phase = ""
+	tip = ""
+	_card_wait = -1.0
+	visible = false
+	game.stage.heat_show = -1.0
+
+
+func _leave_book() -> void:
+	if game.almanac_open():
+		(load(ALMANAC) as GDScript).call("close")
+	if game.phase in ["card", "lesson"]:
+		if game.phase == "lesson":
+			game.new_round()
+		else:
+			game.again()
+
+
+# --- Quadro ---------------------------------------------------------------------------------------------------------
+
+func _advance_step(delta: float, run: LakeFishing.Run) -> void:
+	if phase in ["rod", "bait", "piece"]:
+		return
+	if _card_wait >= 0.0:
+		_card_wait -= delta
+		if _card_wait < 0.0:
+			_go("nature")
+		return
+	if phase in ["nature", "book", "page", "trio"] or game.phase != "play":
+		if phase not in ["nature", "book", "page", "trio"]:
+			_go("")
+		return
 	match run.state:
 		"aim":
-			return "aim"
+			_go("aim")
+		"cast":
+			_go("")
 		"lure", "nibble":
-			return "lure"
+			_lure_step(delta, run)
 		"bite":
-			return "bite"
+			if phase != "bite":
+				_pressed = false
+			_go("bite")
 		"fight":
-			if _side(run) != 0:
-				return "pull"
-			return "reel" if run.fight.mood == "tired" else ""
+			_fight_step(delta, run)
 		"net":
-			return "net"
-	return ""
+			_go("net")
+		_:
+			_go("")
+
+
+func _lure_step(delta: float, run: LakeFishing.Run) -> void:
+	var interest := 0.0
+	if run.suitor >= 0:
+		interest = run.fish[run.suitor].interest
+	if not _done.has("hold"):
+		_go("hold")
+		if run.holding:
+			_progress += delta
+		if _progress >= 0.7:
+			_go("release")
+	elif not _done.has("release"):
+		_go("release")
+		if not run.holding:
+			_progress += delta
+		if _progress >= 0.7:
+			_go("wiggle")
+	elif not _done.has("ring"):
+		if phase != "ring":
+			_go("wiggle")
+			if interest >= 0.34:
+				_go("ring")
+	elif interest < 0.34:
+		_go("wiggle")
+	else:
+		_go("")
+
+
+func _fight_step(delta: float, run: LakeFishing.Run) -> void:
+	game.stage.heat_show = 0.95 if phase == "heat" else -1.0
+	if phase == "knots":
+		return
+	if not _done.has("haul"):
+		if _side(run) == 0 or phase == "haul":
+			_go("haul")
+			if run.holding:
+				_progress += delta
+			if _progress >= 1.0:
+				_go("heat")
+		return
+	if not _done.has("heat"):
+		_go("heat")
+		if not run.holding:
+			_progress += delta
+		if _progress >= 0.5:
+			_go("knots")
+		return
+	if _side(run) != 0 and not _done.has("pull"):
+		_go("pull")
+		if run.holding and run.fight.lean * float(_side(run)) <= -0.5:
+			_progress += delta
+		if _progress >= 0.6:
+			_go("")
+	elif phase == "pull":
+		_go("")
+	elif run.fight.mood == "tired":
+		_go("reel")
+	else:
+		_go("")
 
 
 func tick(delta: float) -> void:
-	if not active or game.run == null or game.stage == null or game.phase != "play" or game.confirming:
+	var run := game.run
+	if run == null or game.stage == null or game.confirming:
 		visible = false
 		return
 	_time += delta
 	_since += delta
-	var next := _phase_of(game.run)
-	if next != phase:
-		phase = next
-		_since = 0.0
-		if phase != "":
-			GameState.advance_fishing_tutorial(int(STEPS[phase]))
-	visible = phase != ""
+	_small_left = maxf(0.0, _small_left - delta)
+	if not _banner.is_empty():
+		_banner_left -= delta
+		if _banner_left <= 0.0:
+			_banner = {}
+	if active:
+		_advance_step(delta, run)
+	var talking := (active and phase != "") or tip != ""
+	visible = game.phase != "box" and (talking or not _banner.is_empty() or _small_left > 0.0)
+	_pressed = _pressed and (tip != "" or phase == "bite")
 	if not visible:
 		return
-	scale = Vector2.ONE * game.stage.base_scale
-	size = Vector2(360.0, game.stage.height_u)
-	_balloon.set_meta("phase", phase)
-	_balloon.set_meta("text", str(PHRASES[phase]))
-	queue_redraw()
+	var k := game.stage.base_scale
+	_view.scale = Vector2.ONE * k
+	_view.size = Vector2(360.0, game.stage.height_u)
+	_balloon.set_meta("phase", phase if active else tip)
+	_balloon.set_meta("text", _text())
+	_balloon.set_meta("tap", _tap_step())
+	_view.queue_redraw()
+
+
+func _text() -> String:
+	if tip != "":
+		return str(TIPS[tip][0])
+	if not active or phase == "":
+		return ""
+	if phase == "nature":
+		var def: Dictionary = Database.fishing.fish.get(_fish, {})
+		var nick := str(def.get("nick", "o peixe"))
+		var article := "Essa é a" if nick.begins_with("a ") else "Esse é o"
+		return "%s %s, %s. Cada peixe tem um jeito!" % [article, Database.item_name(_fish), nick]
+	return str(STEPS[phase][1])
+
+
+# --- Desenho --------------------------------------------------------------------------------------------------------
+
+## O que fica aceso (u). Vazio = sem escurecer (a pessoa precisa ver a lagoa toda).
+func _hole() -> Rect2:
+	if not active:
+		return Rect2()
+	var run := game.run
+	match phase:
+		"rod", "bait", "piece":
+			return (game.bench.call("rect_u", phase) as Rect2).grow(5.0)
+		"ring":
+			if run.suitor >= 0:
+				return Rect2(game.stage.to_view(run.fish[run.suitor].pos) - Vector2(70, 80), Vector2(140, 130))
+		"bite":
+			return Rect2(game.stage.to_view(run.lure) - Vector2(70, 112), Vector2(140, 172))
+		"knots":
+			return Rect2(4, 6, 122, 52)
+		"book":
+			return _node_rect(game.card, "ResultAlmanac").grow(6.0)
+		"page":
+			var book: Node = (load(ALMANAC) as GDScript).call("current")
+			var top := _node_rect(book, "CallCard")
+			if top.has_area():
+				return top.merge(_node_rect(book, "FightCard")).grow(5.0)
+	return Rect2()
+
+
+func _node_rect(root_node: Node, node_name: String) -> Rect2:
+	if root_node == null or not is_instance_valid(root_node):
+		return Rect2()
+	var found := root_node.find_children(node_name, "", true, false)
+	if found.is_empty():
+		return Rect2()
+	var rect := (found.back() as Control).get_global_rect()
+	var k := game.stage.base_scale
+	return Rect2(rect.position / k, rect.size / k)
 
 
 func _draw() -> void:
-	if phase == "":
+	var h := _view.size.y
+	if not _banner.is_empty():
+		_draw_banner(h)
 		return
-	var h := size.y
-	var text := str(PHRASES[phase])
-	var width := minf(346.0, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 92.0)
-	var y := h - 214.0
-	if phase in ["pull", "reel"]:
-		y = h - 196.0
-	elif phase == "net":
-		y = h - 150.0
-	var rect := Rect2(180.0 - width * 0.5, y, width, 56.0)
+	if _small_left > 0.0 and tip == "" and (not active or phase == ""):
+		_draw_small()
+		return
+	var text := _text()
+	if text == "":
+		return
+	var hole := _hole()
+	if hole.has_area():
+		_view.draw_rect(Rect2(0, 0, 360, hole.position.y), DIM)
+		_view.draw_rect(Rect2(0, hole.end.y, 360, h - hole.end.y), DIM)
+		_view.draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), DIM)
+		_view.draw_rect(Rect2(hole.end.x, hole.position.y, 360 - hole.end.x, hole.size.y), DIM)
+		var beat := 0.0 if Motion.reduced else 2.0 * sin(_time * 6.0)
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.border_color = SUN
+		ring.set_border_width_all(4)
+		ring.set_corner_radius_all(18)
+		_view.draw_style_box(ring, hole.grow(beat))
+	var tap := _tap_step()
+	var extra := 66.0 if active and phase == "trio" else 0.0
+	var tall := 92.0 + extra + (28.0 if active else 0.0)
+	var y := _balloon_y(hole, tall, h)
+	var rect := Rect2(10, y, 340, tall)
 	_balloon.position = rect.position
 	_balloon.size = rect.size
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("fff6dc")
-	box.border_color = Color("8a5a2c")
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(24)
-	box.shadow_color = Color(0.05, 0.03, 0.0, 0.35)
-	box.shadow_size = 4
-	draw_style_box(box, rect)
-	var face_at := rect.position + Vector2(30, 28)
-	draw_circle(face_at, 27.0, Color("8a5a2c"), true, -1.0, true)
-	draw_circle(face_at, 24.5, Color("ffe9b8"), true, -1.0, true)
-	draw_texture_rect(_face, Rect2(face_at - Vector2(24, 24), Vector2(48, 48)), false)
-	draw_string(_font, rect.position + Vector2(68, 35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("4a2408"))
+	_draw_paper(rect)
+	var face_at := rect.position + Vector2(36, 46)
+	_view.draw_circle(face_at, 31.0, SOFT, true, -1.0, true)
+	_view.draw_circle(face_at, 28.0, Color("ffe9b8"), true, -1.0, true)
+	_view.draw_texture_rect(_face, Rect2(face_at - Vector2(28, 28), Vector2(56, 56)), false)
+	var size_px := 18
+	var area := 250.0
+	var lines := _wrap(text, size_px, area)
+	while lines.size() > 3 and size_px > 15:
+		size_px -= 1
+		lines = _wrap(text, size_px, area)
+	var top := rect.position.y + 46.0 - (lines.size() - 1) * 11.0
+	for i in lines.size():
+		_view.draw_string(_font, Vector2(rect.position.x + 76.0, top + i * 22.0 + 6.0), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
+	if extra > 0.0:
+		_draw_trio(rect.position + Vector2(0, 86))
+	if active:
+		_draw_footer(rect, int(STEPS[phase][0]) if tip == "" else 0, tap)
+	else:
+		skip_rect = Rect2()
 	_draw_hand()
 
 
-## A mãozinha faz o gesto em laço; some enquanto a pessoa está mexendo.
+## Longe do que está aceso; sem buraco, acima da bancadinha.
+func _balloon_y(hole: Rect2, tall: float, h: float) -> float:
+	if hole.has_area():
+		if hole.get_center().y > h * 0.5:
+			return maxf(70.0, hole.position.y - tall - 16.0)
+		return minf(h - tall - 30.0, hole.end.y + 20.0)
+	if phase == "nature":
+		return 70.0
+	if phase in ["trio", "hold", "release", "wiggle"]:
+		return h - tall - 30.0
+	if phase in ["pull", "reel", "haul", "heat"] or tip != "":
+		return 70.0
+	return h - tall - 126.0
+
+
+func _draw_paper(rect: Rect2) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = CREAM
+	box.border_color = SOFT
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(22)
+	box.shadow_color = Color(0.05, 0.03, 0.0, 0.4)
+	box.shadow_size = 5
+	_view.draw_style_box(box, rect)
+
+
+func _wrap(text: String, size_px: int, width: float) -> Array[String]:
+	var lines: Array[String] = []
+	var line := ""
+	for word: String in text.split(" "):
+		var next := word if line == "" else line + " " + word
+		if line != "" and _font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > width:
+			lines.append(line)
+			line = word
+		else:
+			line = next
+	lines.append(line)
+	return lines
+
+
+func _draw_footer(rect: Rect2, part: int, tap: bool) -> void:
+	var y := rect.end.y - 18.0
+	for i in PARTS:
+		var at := Vector2(rect.position.x + 20.0 + i * 13.0, y)
+		_view.draw_circle(at, 4.6 if i == part - 1 else 3.6, Color("f59a23") if i < part else Color("e3cfa3"), true, -1.0, true)
+	skip_rect = Rect2(rect.end.x - 80.0, rect.end.y - 38.0, 72.0, 44.0)
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color("f1dfb5")
+	pill.set_corner_radius_all(12)
+	_view.draw_style_box(pill, Rect2(rect.end.x - 72.0, rect.end.y - 30.0, 62.0, 24.0))
+	_view.draw_string(_font, Vector2(rect.end.x - 62.0, rect.end.y - 13.0), "Pular", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, SOFT)
+	if tap:
+		var x := rect.end.x - 92.0
+		var bob := 0.0 if Motion.reduced else 3.0 * sin(_time * 7.0)
+		_view.draw_string(_font, Vector2(x - 92.0, y + 5.0), "Toque", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("2c8a3a"))
+		_view.draw_colored_polygon(PackedVector2Array([Vector2(x - 44.0 + bob, y - 7), Vector2(x - 32.0 + bob, y), Vector2(x - 44.0 + bob, y + 7)]), Color("2c8a3a"))
+
+
+## Três peixinhos, cada um com a sua mania.
+func _draw_trio(at: Vector2) -> void:
+	for i in TRIO.size():
+		var center := at + Vector2(64.0 + i * 106.0, 14.0)
+		var texture := LakeArt.tex(LakeArt.fish_piece(str(TRIO[i][0])))
+		var box := texture.get_size() * (66.0 / texture.get_width())
+		var bob := 0.0 if Motion.reduced else 2.0 * sin(_time * 4.0 + i * 2.0)
+		_view.draw_texture_rect(texture, Rect2(center - box * 0.5 + Vector2(0, bob), box), false)
+		var text := str(TRIO[i][1])
+		var size_px := 14
+		while size_px > 12 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > 102.0:
+			size_px -= 1
+		var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+		_view.draw_string(_font, Vector2(center.x - width * 0.5, at.y + 45.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, SOFT)
+
+
+## Primeiro encontro: o nome, a fala e a dica da briga.
+func _draw_banner(h: float) -> void:
+	var pop := 1.0 if Motion.reduced else clampf(_since / 0.2, 0.0, 1.0)
+	_view.draw_rect(Rect2(0, 0, 360, h), Color(DIM, 0.4 * pop))
+	var tip_lines := _wrap(str(_banner.tip), 16, 300.0)
+	var tall := 172.0 + tip_lines.size() * 20.0
+	var rect := Rect2(14, h * 0.5 - 60.0, 332, tall)
+	_balloon.position = rect.position
+	_balloon.size = rect.size
+	_draw_paper(rect)
+	var texture := LakeArt.tex(LakeArt.fish_piece(str(_banner.id)))
+	var box := texture.get_size() * (110.0 / texture.get_width())
+	_view.draw_texture_rect(texture, Rect2(Vector2(180.0 - box.x * 0.5, rect.position.y + 48.0 - box.y * 0.5), box), false)
+	_center_text(str(_banner.title), rect.position.y + 108.0, 23, INK, 310.0)
+	_center_text("\"%s\"" % str(_banner.says), rect.position.y + 134.0, 17, Color("a9500a"), 310.0)
+	_view.draw_line(Vector2(rect.position.x + 30, rect.position.y + 146), Vector2(rect.end.x - 30, rect.position.y + 146), Color("e3cfa3"), 2.0)
+	for i in tip_lines.size():
+		_center_text(tip_lines[i], rect.position.y + 168.0 + i * 20.0, 16, INK, 320.0)
+
+
+func _center_text(text: String, baseline: float, size_px: int, color: Color, room: float) -> void:
+	while size_px > 12 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > room:
+		size_px -= 1
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	_view.draw_string(_font, Vector2(180.0 - width * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+
+
+## Peixe já conhecido: só o nome e o apelido, pequenos, sob o placar.
+func _draw_small() -> void:
+	var width := minf(340.0, _font.get_string_size(_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 32.0)
+	var rect := Rect2(180.0 - width * 0.5, 66, width, 32)
+	_balloon.position = rect.position
+	_balloon.size = rect.size
+	_draw_paper(rect)
+	_center_text(_small, rect.position.y + 22.0, 17, INK, 320.0)
+
+
+## A mãozinha faz o gesto em laço; some enquanto a pessoa está fazendo.
 func _draw_hand() -> void:
 	var run := game.run
-	if run.holding and phase != "pull":
-		return
-	if _since < 0.35:
+	var which := phase if tip == "" else str(TIPS[tip][1])
+	if _since < 0.35 or (run.holding and which not in ["pull", "lean", "release", "heat", "drag"]):
 		return
 	var k := 0.5 if Motion.reduced else fposmod(_time / 1.5, 1.0)
-	var at := Vector2(180.0, size.y - 120.0)
+	var h := _view.size.y
+	var at := Vector2(180.0, h - 190.0)
 	var press := 1.0
-	match phase:
+	match which:
 		"aim":
 			var target := game.stage.to_view(Vector2(run.aim_x, 0.0))
-			at = Vector2(100.0 + 140.0 * minf(1.0, k * 1.5), target.y + 110.0)
+			at = Vector2(100.0 + 140.0 * minf(1.0, k * 1.5), target.y + 130.0)
 			press = 1.0 if k < 0.72 else 0.35
-		"lure":
-			at = Vector2(250.0, size.y - 330.0 - absf(sin(k * TAU)) * 46.0)
+		"haul", "reel":
+			at.y += 8.0 if k < 0.8 else -20.0
+		"hold":
+			at.y = h - 230.0 + (8.0 if k < 0.8 else -20.0)
+		"release":
+			at.y = h - 230.0 - 36.0 * minf(1.0, k * 1.6)
+			press = 1.0 - k * 0.7
+		"heat":
+			at.y -= 36.0 * minf(1.0, k * 1.6)
+			press = 1.0 - k * 0.7
+		"wiggle":
+			at = Vector2(270.0, h - 250.0 - absf(sin(k * TAU)) * 50.0)
 		"bite":
 			at = game.stage.to_view(run.lure) + Vector2(26.0, 26.0 + (10.0 if k < 0.5 else 0.0))
 			press = 0.8
-		"pull":
-			var want := -float(_side(run))
-			at = Vector2(180.0 - want * 50.0 + want * 120.0 * minf(1.0, k * 1.4), size.y - 120.0)
-		"reel":
-			at = Vector2(196.0, size.y - 120.0 + (8.0 if k < 0.8 else 0.0))
+		"pull", "lean":
+			var dir := _side(run) if _side(run) != 0 else (run.fight.warn_dir if run.fight.warn_dir != 0 else 1)
+			var want := -float(dir)
+			at = Vector2(180.0 - want * 50.0 + want * 120.0 * minf(1.0, k * 1.4), h - 100.0)
+		"drag":
+			at = Vector2(180.0 + 80.0 * sin(k * TAU), h - 110.0)
 		"net":
 			at = game.stage.to_view(Vector2(run.net.center, 0.0)) + Vector2(8.0, 14.0 + (12.0 if k < 0.5 else 0.0))
+		_:
+			return
 	var texture := LakeArt.tex("hand")
 	var unit := LakeArt.size("hand")
 	var finger := LakeArt.anchor("hand", "finger")
-	draw_texture_rect(texture, Rect2(at - finger * 0.9, unit * 0.9), false, Color(1, 1, 1, press))
+	_view.draw_texture_rect(texture, Rect2(at - finger * 0.9, unit * 0.9), false, Color(1, 1, 1, press))
 	if press > 0.9:
-		draw_arc(at, 16.0 + k * 8.0, 0.0, TAU, 28, Color(1, 1, 1, 1.0 - k), 3.0, true)
+		_view.draw_arc(at, 16.0 + k * 8.0, 0.0, TAU, 28, Color(1, 1, 1, 1.0 - k), 3.0, true)

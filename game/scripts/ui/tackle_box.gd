@@ -149,6 +149,14 @@ func _fill() -> void:
 	close.size = Vector2(44, 44)
 	_picture(close, LakeArt.tex("btn_close"), Rect2(3, 3, 38, 38))
 	head.add_child(close)
+	# "?": rever a aula da vovó na próxima linha.
+	var help := BagUi.plain_button(game.replay_lesson)
+	help.name = "BoxHelp"
+	help.position = Vector2(0, 0)
+	help.size = Vector2(44, 44)
+	_back(help, Rect2(4, 4, 36, 36), _style(Color("ffe27a"), GOLD_EDGE, 18, 2, 0, 0))
+	_label(help, "?", 24, Rect2(0, 2, 44, 40), INK)
+	head.add_child(help)
 	if game.wants_big() and kind != "piece":
 		var hint := _label(_row(20.0), "Peixe grande: molinete e massa!", 15, Rect2(0, 0, 312, 20), Color("a9500a"), "BigHint")
 		hint.custom_minimum_size = hint.size

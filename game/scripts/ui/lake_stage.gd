@@ -194,6 +194,14 @@ func _seed_bubbles() -> void:
 
 # --- Conversões ----------------------------------------------------------------------------------------------------
 
+## Aula da vovó: a linha aparece vermelha sem mexer no motor (-1 = a tensão de verdade).
+var heat_show := -1.0
+
+
+func _heat() -> float:
+	return maxf(run.line.heat, heat_show)
+
+
 ## Ponto do mundo (u do motor) -> u de tela deste nó.
 func to_view(at: Vector2) -> Vector2:
 	# Debaixo d'água o ponto rola também com o mergulho; o que está na superfície ou acima, não.
@@ -389,7 +397,7 @@ func _step_fish(delta: float) -> void:
 		view.facing = float(one.dir)
 		var pulling := false
 		if hooked and run.state == "fight":
-			pulling = run.fight.mood in ["run", "jerk", "wrap", "dive", "jump", "stuck", "shock"] or run.line.heat > 0.6
+			pulling = run.fight.mood in ["run", "jerk", "wrap", "dive", "jump", "stuck", "shock"] or _heat() > 0.6
 		elif hooked:
 			pulling = run.state == "net"
 		view.pull = pulling
@@ -600,7 +608,7 @@ func _step_dog(delta: float) -> void:
 			var f := run.fight
 			if f.power_left > 0.0:
 				pose = "tiro_super"
-			elif run.line.heat > 0.7:
+			elif _heat() > 0.7:
 				pose = "tiro_drag"
 				feet.x += 12.0 + (0.0 if reduced else sin(time * 40.0) * 2.0)
 			elif run.holding:
@@ -658,9 +666,9 @@ func _step_rod(delta: float) -> void:
 			bend = 0.8
 		"fight":
 			butt = _mouth_world() + Vector2(-4.0, 3.0)
-			bend = clampf(0.25 + run.line.heat, 0.25, 1.2) if run.holding or run.fight.mood == "run" else 0.14
+			bend = clampf(0.25 + _heat(), 0.25, 1.2) if run.holding or run.fight.mood == "run" else 0.14
 			tip = Vector2(-10.0, -172.0) + Vector2(18.0, 74.0) * bend + Vector2(run.fight.lean * 16.0, 0.0)
-			if run.line.heat > 0.74 and not reduced:
+			if _heat() > 0.74 and not reduced:
 				tip += Vector2(sin(time * 63.0), cos(time * 49.0)) * 3.2
 			ctrl = Vector2(lerpf(butt.x, tip.x, 0.55) - 6.0, tip.y - 26.0 + 2.0 * bend)
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 16.0)
@@ -712,7 +720,7 @@ func _step_line() -> void:
 			if i >= 0:
 				to = _views[i].mouth()
 			if run.state == "fight":
-				var slack := 1.0 - clampf(run.line.heat * 1.6, 0.0, 1.0)
+				var slack := 1.0 - clampf(_heat() * 1.6, 0.0, 1.0)
 				sag = Vector2(run.fight.lean * -10.0, slack * (16.0 if run.holding else 64.0))
 				if not run.holding:
 					sag.x += 26.0
@@ -725,7 +733,7 @@ func _step_line() -> void:
 	var ctrl := (from + to) * 0.5 + sag
 	for i in LINE_POINTS:
 		_line_pts[i] = _bezier(from, ctrl, to, float(i) / (LINE_POINTS - 1))
-	if run.state == "fight" and run.line.heat > 0.8 and not reduced:
+	if run.state == "fight" and _heat() > 0.8 and not reduced:
 		for i in range(1, LINE_POINTS - 1):
 			_line_pts[i].x += sin(time * 70.0 + i * 1.7) * 2.2 * sin(PI * float(i) / (LINE_POINTS - 1))
 	_float_at = Vector2.INF
@@ -984,7 +992,7 @@ func _draw_surface(sy: float) -> void:
 
 
 func _draw_line() -> void:
-	var heat := run.line.heat if run.state == "fight" else 0.0
+	var heat := _heat() if run.state == "fight" else 0.0
 	var color := _line_color(heat)
 	var width := 1.8 + (1.2 * clampf(heat * 1.4, 0.0, 1.0))
 	_gear.draw_polyline(_line_pts, Color(0.05, 0.14, 0.25, 0.45), width + 2.0, true)
