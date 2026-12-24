@@ -42,7 +42,7 @@ Fora da aula: apresentação do peixe nunca pego (nome, fala e dica da briga) e 
 
 ## Dicas antes de pegar (06_AJUSTES_1.md, seção F)
 Peixe visto ~1 s: ganha cor e etiqueta. Ao lado do "?": disco do gesto (cinza parado, verde certo, vermelho detesta) com o nome do jeito até ser pego.
-Tocar num peixe mirando: plaquinha (`lake_plate.gd`). Escapou: o motivo no balão do Tiro e "Ver dica". Almanaque: visto abre "Para chamar", tentado abre
+Tocar num peixe mirando: a página dele no almanaque (voltar devolve à mesma mira). Escapou: o motivo no balão do Tiro e "Ver dica". Almanaque: visto abre "Para chamar", tentado abre
 "Para vencer", "Da última vez" com o motivo, "Usar" prepara vara, isca e ajuda.
 
 ## Almanaque (alvo: `alvo_almanaque.png`)

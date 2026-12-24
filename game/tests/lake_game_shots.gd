@@ -509,7 +509,7 @@ func _dica_shots() -> void:
 	other.set("right_bait", "bait_lure")
 	other.set("right_rod", "angler_rod")
 	await _still("a6_vara_errada")
-	# Na mira: X pequeno em quem não quer a isca; tocar abre a plaquinha.
+	# Na mira: X pequeno em quem não quer a isca; tocar abre a página dele no almanaque.
 	await _open(6, "bamboo_rod", "bait_worm", "")
 	for i in 90:
 		game.call("advance", 1.0 / 60.0)
@@ -526,10 +526,12 @@ func _dica_shots() -> void:
 		wrong.set("right_bait", "bait_dough")
 		(stage.call("fish_view", int(wrong.get("i"))) as Node).queue_redraw()
 	await _still("a7_mira_x")
-	game.call("_open_plate", int(wrong.get("i")))
-	await _frames(20)
-	await _still("a8_plaquinha")
-	game.call("close_plate")
+	(fishing.get("met") as Dictionary)[str(wrong.get("id"))] = {"seen": true, "tried": 1, "lost": 0, "why": ""}
+	game.call("_open_fish_page", int(wrong.get("i")))
+	await _frames(30)
+	await _still("a8_pagina_do_peixe")
+	(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
+	await _frames(4)
 	# Lugar marcado, beliscada ("Espere...") e mordida ("Puxe!").
 	await _open(6, "bamboo_rod", "bait_worm", "good")
 	await _until(func(run: RefCounted) -> bool: return str(run.get("state")) == "lure", 20.0)
@@ -823,7 +825,7 @@ func _lesson(gif: bool) -> void:
 	print("aula: fim, ativo=", guide.get("active"), " quadros=", count)
 
 
-## As dicas antes de pegar: etiqueta do avistamento, gesto ao lado do "?", plaquinha, motivo da fuga e a página.
+## As dicas antes de pegar: etiqueta do avistamento, gesto ao lado do "?", motivo da fuga e a página.
 func _hint_shots() -> void:
 	await _close()
 	var fishing: RefCounted = state.get("fishing")
@@ -838,15 +840,6 @@ func _hint_shots() -> void:
 	await _shot("w1_avistou")
 	for i in 120:
 		game.call("advance", 1.0 / 60.0)
-	var stage: Node = game.get("stage")
-	for i in (_run_of().get("fish") as Array).size():
-		var view: Node2D = stage.call("fish_view", i)
-		if view.visible and int(game.call("_fish_at", view.position)) == i:
-			game.call("_open_plate", i)
-			break
-	await _frames(3)
-	await _shot("w2_plaquinha")
-	game.call("close_plate")
 	# Gesto cinza, verde e vermelho ao lado do "?".
 	var want := {"w3_gesto_cinza": [false, false], "w4_gesto_verde": [true, false], "w5_gesto_vermelho": [false, true]}
 	for file: String in want:

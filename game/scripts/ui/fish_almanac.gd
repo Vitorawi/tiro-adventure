@@ -53,6 +53,7 @@ var _press := Vector2.ZERO
 var _drag := 0.0
 var _height := BASE_H
 var _closed := false
+var _to_lake := false  ## aberto por um toque num peixe da lagoa: o voltar fecha o livro
 
 
 # --- API --------------------------------------------------------------------------------------------------------
@@ -402,6 +403,12 @@ func turn(dir: int) -> void:
 
 # --- Trocar de tela ---------------------------------------------------------------------------------------------
 
+## O voltar da página passa a devolver à lagoa (na mesma mira), em vez de ir ao índice.
+func back_to_lake() -> void:
+	_to_lake = true
+	_build_chrome()
+
+
 func show_index(to_band: String) -> void:
 	_finish_turn()
 	_drop_other()
@@ -467,7 +474,11 @@ func _build_chrome() -> void:
 	close_button.set_meta("on_tap", _shut)
 	if page_id == "":
 		return
-	_round(_chrome, "AlmanacBack", "btn_back", Vector2(26, 32)).set_meta("on_tap", func() -> void: show_index(band))
+	_round(_chrome, "AlmanacBack", "btn_back", Vector2(26, 32)).set_meta("on_tap", func() -> void:
+		if _to_lake:
+			_shut()
+		else:
+			show_index(band))
 	if _neighbor(-1) != "":
 		_chevron("PagePrev", Vector2(24, 128), -1)
 	if _neighbor(1) != "":
@@ -717,6 +728,7 @@ func use_kit(id: String, at: Vector2) -> void:
 	if LakeGame.running() and lake.phase in ["play", "box"] and lake.run != null and lake.run.state == "aim" \
 			and GameState.inventory.count(GameState.fishing.bait) > 0:
 		lake.new_round()
+	show_page(page_id)  # os certos e errados mudam na hora
 	if missing.is_empty():
 		_show_where("Pronto!", "Vara, isca e ajuda na linha.", at + Vector2(100, 0))
 	else:
@@ -779,10 +791,26 @@ func _takes(page: Control, entry: Dictionary, level: int, y: float) -> void:
 					_round_box(seal, Color("ffd45a"), 10, Color("8a5a12"))
 					_label(seal, "ajuda", Rect2(0, 1, 46, 17), 12, INK, 1, "Text")
 		var two := _font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 82.0
+		_gear_mark(holder, slot, rod if slot == "rod" else (bait if slot == "bait" else piece), bait)
 		_label(holder, text, Rect2(3, 54.0 if two else 60.0, 83, 30.0 if two else 22.0), 12 if two else 13, INK, 1, "Caption", 12, 2 if two else 1)
 		if where != "":
 			holder.set_meta("where", where)
 			holder.set_meta("on_tap", _show_where.bind(where_name, where, Vector2(27.0 + i * 94.5 + 44.5, y)))
+
+
+## Certo ou errado agora, comparando com o que está na linha (sem peça não há o que marcar).
+func _gear_mark(holder: Control, slot: String, id: String, bait: String) -> void:
+	if id == "":
+		return
+	var ok := false
+	match slot:
+		"rod":
+			ok = GameState.current_rod() != "" and GameState.bait_allowed(GameState.current_rod(), bait)
+		"bait":
+			ok = GameState.fishing.bait == id and GameState.inventory.count(id) > 0
+		"piece":
+			ok = GameState.fishing.piece == id
+	_pic(holder, LakeArt.tex("mark_ok" if ok else "mark_x"), Rect2(-3, -5, 24, 24), "Mark_ok" if ok else "Mark_x")
 
 
 func _show_where(title: String, where: String, at: Vector2) -> void:

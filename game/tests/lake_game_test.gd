@@ -591,12 +591,17 @@ func _test_tips_screen() -> void:
 	_press(at)
 	_lift()
 	await _frames()
-	check(game.find_child("FishPlate", true, false) != null and _now() == "aim", "tocar no peixe mostra a plaquinha e não lança")
+	var almanac := load("res://scripts/ui/fish_almanac.gd") as GDScript
+	var book: Node = almanac.call("current")
+	check(book != null and _now() == "aim", "tocar no peixe abre o almanaque e não lança")
+	if book == null:
+		return
+	check(str(book.get("page_id")) == str(((_run_of().get("fish") as Array)[index] as RefCounted).get("id")), "direto na página dele")
 	_advance(0.5)
-	check(_now() == "aim", "a lagoa espera a plaquinha")
-	_click_at(Vector2(30, 700))
+	check(_now() == "aim", "a lagoa espera o livro")
+	(book.find_child("AlmanacBack", true, false).get_meta("on_tap") as Callable).call()
 	await _frames()
-	check(game.find_child("FishPlate", true, false) == null, "tocar fora fecha")
+	check(almanac.call("current") == null and _now() == "aim", "o voltar devolve à mesma mira")
 	# Arrastar a partir de um peixe continua mirando.
 	_advance(0.1)
 	var view: Node2D = stage.call("fish_view", index)
@@ -614,8 +619,8 @@ func _test_tips_screen() -> void:
 	check(see.visible, "Ver dica aparece")
 	see.pressed.emit()
 	await _frames(4)
-	var book: Node = (load("res://scripts/ui/fish_almanac.gd") as GDScript).call("current")
-	check(book != null and str(book.get("page_id")) == "fish_lambari", "Ver dica abre a página")
+	var opened: Node = (load("res://scripts/ui/fish_almanac.gd") as GDScript).call("current")
+	check(opened != null and str(opened.get("page_id")) == "fish_lambari", "Ver dica abre a página")
 	(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
 	await _frames(4)
 	_click("LakeExit")

@@ -347,6 +347,8 @@ func _draw_sighted() -> void:
 	var width := _font.get_string_size(_sight_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 54.0
 	var at := view.position + Vector2(-width * 0.5, -view.length * 0.3 - 40.0)
 	var rect := Rect2(clampf(at.x, 8.0, 352.0 - width), maxf(game.stage.surface + 6.0, at.y), width, 30.0)
+	if _challenge_left > 0.0 and rect.position.y < game.stage.surface + 54.0:
+		rect.position.y = game.stage.surface + 54.0  # a placa do desafio fica inteira
 	for i in 6:
 		var spark := view.position + Vector2.from_angle(TAU * i / 6.0 + _time * 2.0) * view.length * 0.55
 		var r := 5.0 * a

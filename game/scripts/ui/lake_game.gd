@@ -20,8 +20,7 @@ const MOUSE_ID := -2
 const CATCH_WAIT := 1.25
 const ESCAPE_WAIT := 2.6
 const COIN_ICON := "res://assets/sprites/ui/home/step_coin.png"
-const PLATE := "res://scripts/ui/lake_plate.gd"
-const HOLD_PLATE := 0.35
+const HOLD_BOOK := 0.35
 
 static var current: LakeGame
 ## Peixe que a pessoa abriu no almanaque: a bancadinha sugere o que levar para ele.
@@ -69,12 +68,11 @@ var _preview_seed := 1
 var _critter_talk := false
 ## Primeiro avistamento (segundos na tela por peixe) e o toque num peixe enquanto mira.
 var _sight := {}
-var _rare_hold := 0.0  ## enquanto o "Raro!" está na tela, a plaquinha de avistado espera
+var _rare_hold := 0.0  ## enquanto o "Raro!" está na tela, a etiqueta de avistado espera
 var _announced := {}  ## raros já anunciados nesta pescaria
 var _tap_fish := -1
 var _tap_start := Vector2.ZERO
 var _tap_time := 0.0
-var plate: Control
 
 
 static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
@@ -332,7 +330,6 @@ func _start(plan: Dictionary) -> void:
 	_sight = {}
 	_announced = {}
 	_tap_fish = -1
-	_close_plate()
 	var known := {}
 	for row: Dictionary in plan.fish:
 		var id := str(row.id)
@@ -376,11 +373,11 @@ func _tick(delta: float) -> void:
 		guide.call("tick", delta)  # a parte do livro da aula corre por cima dele
 		return
 	_screen_time += delta
-	var paused := confirming or is_instance_valid(box) or is_instance_valid(plate)
+	var paused := confirming or is_instance_valid(box)
 	if _tap_fish >= 0:
 		_tap_time += delta
-		if _tap_time >= HOLD_PLATE:
-			_open_plate(_tap_fish)
+		if _tap_time >= HOLD_BOOK:
+			_open_fish_page(_tap_fish)
 	var frozen := paused or bool(guide.call("frozen", run))
 	if not paused:
 		_time += delta
@@ -402,7 +399,7 @@ func _tick(delta: float) -> void:
 	if is_instance_valid(card):
 		card.call("tick", delta)
 	guide.call("tick", delta)
-	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming and not is_instance_valid(plate)
+	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
 	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
 	stage.fx.set("hush", bool(guide.call("showing")))
@@ -845,41 +842,15 @@ func _fish_at(at: Vector2) -> int:
 	return -1
 
 
-func _open_plate(i: int) -> void:
+## Toque num peixe durante a mira: o almanaque abre na página dele, e o voltar devolve à mesma mira.
+func _open_fish_page(i: int) -> void:
 	_tap_fish = -1
 	_finger = -1
-	_close_plate()
 	hud.call("finger", Vector2.ZERO, false)
-	plate = (load(PLATE) as GDScript).new()
-	plate.name = "FishPlate"
-	plate.z_index = 55
-	add_child(plate)
-	plate.call("setup", self, run.fish[i].id, _k, _height_u)
-	_raise_exit()
-
-
-func _close_plate() -> void:
-	if is_instance_valid(plate):
-		remove_child(plate)
-		plate.queue_free()
-	plate = null
-
-
-func close_plate() -> void:
-	_close_plate()
-
-
-## "Trocar" na plaquinha: põe a isca (e a vara) certa e relança.
-func use_bait(id: String) -> void:
-	_close_plate()
-	var bait := str(Database.fishing.fish[id].bait)
-	if not GameState.bait_allowed(GameState.current_rod(), bait):
-		for rod: String in Database.fishing.rods:
-			if GameState.fishing.has_rod(rod) and GameState.bait_allowed(rod, bait):
-				GameState.choose_rod(rod)
-				break
-	if GameState.choose_bait(bait) == "" and GameState.inventory.count(bait) > 0:
-		new_round()
+	open_almanac(run.fish[i].id)
+	var book: Object = (load(ALMANAC) as GDScript).call("current")
+	if book != null:
+		book.call("back_to_lake")
 
 
 # --- Entrada -------------------------------------------------------------------------------------------------------
@@ -913,7 +884,7 @@ func _local_u(point: Vector2) -> Vector2:
 
 
 func _finger_down(index: int, point: Vector2) -> void:
-	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open() or is_instance_valid(plate):
+	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open():
 		return
 	var at := _local_u(point)
 	if bool(hud.call("blocks", at)) or bool(bench.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):
@@ -936,7 +907,7 @@ func _finger_down(index: int, point: Vector2) -> void:
 			return
 	_finger = index
 	_finger_at = point
-	# Mirando, tocar num peixe mostra a plaquinha; arrastar continua mirando.
+	# Mirando, tocar num peixe abre a página dele no almanaque; arrastar continua mirando.
 	if run.state == "aim" and not tutorial and not run.holding:
 		_tap_fish = _fish_at(at)
 		if _tap_fish >= 0:
@@ -969,7 +940,7 @@ func _finger_up(index: int) -> void:
 		return
 	_finger = -1
 	if _tap_fish >= 0:
-		_open_plate(_tap_fish)
+		_open_fish_page(_tap_fish)
 		return
 	if stage != null:
 		hud.call("finger", _local_u(_finger_at), false)
@@ -999,9 +970,7 @@ func _notification(what: int) -> void:
 
 ## Voltar/Esc: fecha primeiro a folha aberta; senão é o X.
 func _back() -> void:
-	if is_instance_valid(plate):
-		_close_plate()
-	elif is_instance_valid(box):
+	if is_instance_valid(box):
 		close_box(false)
 	else:
 		ask_exit()
