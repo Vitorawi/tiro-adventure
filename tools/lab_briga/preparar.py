@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "game" / "assets" / "sprites" / "ui"
@@ -115,13 +115,103 @@ def scenery() -> None:
     save("pier", pier, 90, end=(375, 75))
 
 
+# O rabo de cada pose vira peça solta, para abanar: contorno (px da arte) que separa o rabo do corpo. Os dois últimos pontos são o corte.
+TAILS = {
+    "watch": [(0, 150), (146, 150), (155, 214), (141, 271)],
+    "wag": [(0, 95), (163, 95), (162, 148), (170, 185), (139, 221)],
+    "curious": [(0, 179), (148, 179), (153, 221), (141, 277)],
+    "alert": [(0, 140), (137, 140), (157, 196), (129, 243)],
+    "sad": [(0, 196), (157, 196), (162, 229), (154, 287)],
+    "proud": [(0, 152), (139, 152), (151, 208), (133, 268)],
+    "joy": [(0, 94), (188, 94), (203, 130), (213, 156), (172, 189)],
+    "pull_0": [(0, 60), (152, 60), (152, 110), (160, 147), (129, 180)],
+    "pull_1": [(0, 55), (149, 55), (149, 110), (156, 146), (119, 170)],
+    "pull_2": [(0, 80), (164, 80), (156, 130), (161, 164), (119, 196)],
+    "pull_3": [(0, 65), (182, 65), (178, 100), (174, 130), (176, 150), (140, 179)],
+    "super": [(0, 70), (145, 70), (163, 110), (174, 147), (117, 199)],
+    "drag": [(0, 110), (107, 110), (107, 137), (92, 149), (89, 168), (50, 192)],
+}
+
+
+def puppy() -> None:
+    """Cada pose do Tiro em duas peças: corpo sem rabo (`tiro_*`) e rabo (`rabo_*`, gira no `pivot`, preso em `at` do corpo)."""
+    for pose, shape in TAILS.items():
+        img = Image.open(LAKE / f"tiro_{pose}.png").convert("RGBA")
+        meta = META[f"tiro_{pose}"]
+        a = img.getchannel("A")
+        up, low = shape[-2], shape[-1]
+        cut = Image.new("L", (img.width * 4, img.height * 4), 0)
+        ImageDraw.Draw(cut).polygon([(x * 4, y * 4) for x, y in [*shape, (0, low[1])]], fill=255)
+        cut = cut.resize(img.size, Image.LANCZOS)
+        body = img.copy()
+        body.putalpha(ImageChops.multiply(a, ImageChops.invert(cut)))
+        # o rabo entra um pouco por baixo do corpo, para a emenda nunca abrir quando ele gira
+        dx, dy = low[1] - up[1], up[0] - low[0]
+        n = (dx * dx + dy * dy) ** 0.5
+        deep = [(x + dx / n * 16, y + dy / n * 16) for x, y in (up, low)]
+        wide = Image.new("L", (img.width * 4, img.height * 4), 0)
+        ImageDraw.Draw(wide).polygon([(x * 4, y * 4) for x, y in [*shape[:-2], up, *deep, low, (0, low[1])]], fill=255)
+        tail = img.copy()
+        tail.putalpha(ImageChops.multiply(a, wide.resize(img.size, Image.LANCZOS)))
+        box = tail.getchannel("A").getbbox()
+        px, py = (up[0] + low[0]) / 2 + dx / n * 6, (up[1] + low[1]) / 2 + dy / n * 6
+        save(f"tiro_{pose}", body, feet=meta["feet"], mouth=meta["mouth"], pivot=(px, py))
+        save(f"rabo_{pose}", tail.crop(box), pivot=(px - box[0], py - box[1]))
+
+
+# A linha do meio de cada vara (px da arte): endireitada aqui para a curva nascer só no desenho. O molinete fica pendurado.
+ROD_AXIS = {
+    "worm": ("rod_bamboo_rod", [(0, 33), (60, 32), (150, 31), (200, 26), (240, 23), (300, 20), (460, 19), (620, 18), (700, 17), (1103, 17)]),
+    "dough": ("rod_reel_rod", [(0, 43), (60, 41), (112, 39), (190, 35), (256, 31), (540, 31), (700, 33), (860, 34), (1103, 38)]),
+    "lure": ("rod_angler_rod", [(0, 30), (60, 29), (100, 27), (130, 26), (180, 25), (380, 24), (460, 25), (620, 26), (780, 27), (1103, 30)]),
+}
+
+
+def rods() -> None:
+    for bait, (name, axis) in ROD_AXIS.items():
+        img = Image.open(LAKE / f"{name}.png").convert("RGBA")
+        flat = Image.new("RGBA", (img.width, 140), (0, 0, 0, 0))
+        for x in range(img.width):
+            i = next(k for k in range(1, len(axis)) if x <= axis[k][0])
+            (x0, y0), (x1, y1) = axis[i - 1], axis[i]
+            flat.paste(img.crop((x, 0, x + 1, img.height)), (x, 40 - round(y0 + (y1 - y0) * (x - x0) / (x1 - x0))))
+        flat = flat.convert("RGBa").resize((736, round(140 * 736 / img.width)), Image.LANCZOS).convert("RGBA")
+        save(f"vara_{bait}", flat, 90, tip=(733, 40 * 736 / img.width))
+
+
+# Peças de madeira do jogo (cook_v2): nome novo, arquivo, caixa desenhada (sem a sobra em volta) e borda que não estica.
+WOOD = {
+    "caixa": ("cv_plank", (7, 2, 404, 149), 34), "cartao": ("cv_card", (4, 1, 219, 274), 32), "cartao_on": ("cv_card_on", (4, 4, 222, 285), 36),
+    "pilula": ("cv_pill_neutral", (1, 2, 156, 79), 38), "certo": ("cv_check", (1, 2, 140, 142), 0), "disco": ("cv_tab", (2, 2, 200, 200), 0), "disco_on": ("cv_tab_on", (0, 0, 210, 211), 0),
+    "fechar": ("cv_close", (2, 3, 147, 147), 0), "verde": ("cv_button_green", (1, 1, 459, 112), 56), "amarelo": ("cv_button_yellow", (0, 2, 444, 113), 56),
+}
+
+
+def wood() -> None:
+    for name, (src, box, margin) in WOOD.items():
+        img = Image.open(SRC / "cook_v2" / f"{src}.png").convert("RGBA").crop(box)
+        save(name, img, 90, **({"margins": (margin, margin)} if margin else {}))
+
+
+def windows() -> None:
+    """Janelinhas da água de cada fundo, para os cartões das iscas e os cartões das ajudas."""
+    for name, box in {"raso": (70, 40, 560, 470), "meio": (400, 60, 890, 490), "fundo": (430, 70, 920, 500)}.items():
+        img = Image.open(LAKE / f"vignette_{name}.webp").convert("RGBA").crop(box)
+        back = Image.new("RGBA", img.size, (24, 96, 140, 255))
+        back.alpha_composite(img)
+        save(f"janela_{name}", back.convert("RGB").resize((342, 300), Image.LANCZOS), 84)
+
+
 def main() -> None:
     ART.mkdir(parents=True, exist_ok=True)
     for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
-                 "duel_knob", "hand", "mark_x", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
-                 "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert",
-                 "tiro_reach_0", "tiro_reach_1", "tiro_wag", "tiro_curious", "bait_worm", "bait_dough", "bait_lure", "card", "card_gold"]:
+                 "duel_knob", "hand", "mark_x", "mark_ok", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off",
+                 "bait_worm", "bait_dough", "bait_lure", "card", "card_gold", "rod_holder"]:
         from_game(name)
+    puppy()
+    rods()
+    wood()
+    windows()
     for help_id in ["float", "sinker", "tiny_hook", "glow", "swivel", "steel_line"]:
         from_game("piece_" + help_id, "ajuda_" + help_id)
     for fish, src in {"lambari": "fish_lambari", "tilapia": "fish_tilapia", "carpa": "fish_carp", "pacu": "fish_pacu", "tambaqui": "fish_tambaqui",
@@ -140,7 +230,7 @@ def main() -> None:
     CACHE.write_text(json.dumps(cache), encoding="utf-8")
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
-        if f.name in ("index.html", "tela.js", "ajudas.js", "motor.js", "lago.js", "lagoa.js"):
+        if f.name in ("index.html", "tela.js", "ajudas.js", "motor.js", "lago.js", "tiro.js", "banca.js", "demos.js", "lagoa.js"):
             shutil.copy2(f, OUT / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")

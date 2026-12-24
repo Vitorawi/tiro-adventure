@@ -75,15 +75,29 @@
   .tres.quatro { grid-template-columns: repeat(4, 1fr); }
   #ajuda { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; padding: 2px; line-height: 1; }
   #ajuda img { height: 24px; max-width: 34px; object-fit: contain; }
-  #ajudas { background: rgba(6, 26, 56, .55); justify-content: flex-end; }
-  #ajudas .papel { margin-top: auto; text-align: center; animation: sobe .3s cubic-bezier(.2, 1.2, .45, 1) both; }
-  #ajudas h2 { margin: 2px 0 10px; font-size: 24px; }
-  .ajudas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
-  .ajuda { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 74px; padding: 6px 8px; background: var(--papel); }
-  .ajuda[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
-  .ajuda img { width: 40px; height: 48px; object-fit: contain; flex: 0 0 auto; }
-  .ajuda b { display: block; font-size: 16px; }
-  .ajuda small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
+  #ajudas { background: rgba(6, 26, 56, .6); justify-content: flex-end; }
+  #ajudas .caixa { position: relative; margin: auto 6px calc(env(safe-area-inset-bottom) + 6px); padding: 12px 1px 2px; text-align: center;
+    border: 13px solid transparent; border-image: url(art/caixa.webp) 34 fill / 13px / 0 stretch; animation: sobe .32s cubic-bezier(.2, 1.2, .45, 1) both; }
+  #ajudas h2 { margin: 0 0 10px; font-size: 23px; line-height: 1; }
+  #a-fechar { position: absolute; right: -16px; top: -18px; width: 48px; height: 48px; min-height: 48px; padding: 0; border: 0; box-shadow: none; background: none; }
+  #a-fechar img { width: 44px; height: 44px; }
+  .ajudas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ajuda { position: relative; display: block; min-height: 0; padding: 0 0 3px; text-align: center; background: none; border: 0; box-shadow: none;
+    border: 8px solid transparent; border-image: url(art/cartao.webp) 32 fill / 10px / 0 stretch; border-radius: 0; }
+  .ajuda canvas { display: block; width: 100%; aspect-ratio: 156 / 74; border-radius: 9px; background: #0b4a74; box-shadow: 0 0 0 1.6px #8a5a33; }
+  .ajuda .linha { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 6px; height: 26px; }
+  .ajuda .linha img { height: 26px; max-width: 26px; object-fit: contain; }
+  .ajuda b { font-size: 16.5px; font-weight: 700; }
+  .ajuda small { display: block; margin-top: 1px; font-size: 13px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
+  .ajuda .certo { position: absolute; right: -10px; top: -10px; display: none; }
+  .ajuda .certo img { width: 30px; height: 30px; }
+  .ajuda[aria-pressed="true"] { border-image-source: url(art/cartao_on.webp); border-image-slice: 36 fill; }
+  .ajuda[aria-pressed="true"] .certo { display: block; animation: estoura .3s cubic-bezier(.2, 1.8, .4, 1) both; }
+  #a-tirar { margin: 10px 0 2px; }
+  .sugere { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 64px; padding: 6px 10px; }
+  .sugere img { width: 40px; height: 48px; object-fit: contain; flex: 0 0 auto; }
+  .sugere b { display: block; font-size: 16px; }
+  .sugere small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
   #r-ajuda { margin: 8px auto 0; width: 100%; justify-content: center; border-color: #2f6a12; background: #eaf7d4; }
   .nota { margin: 8px 0 0; text-align: center; font-size: 13px; font-weight: 500; color: #7a4a1c; }
 
@@ -174,7 +188,7 @@
     <p id="r-tempo"></p>
     <p id="r-chamada"></p>
     <p id="r-dica"></p>
-    <button type="button" class="ajuda" id="r-ajuda" hidden><img alt=""><span><b></b><small></small></span></button>
+    <button type="button" class="sugere" id="r-ajuda" hidden><img alt=""><span><b></b><small></small></span></button>
     <h3>Como foi?</h3>
     <div class="voto" id="voto-chamar">
       <span>Chamar</span>
@@ -207,10 +221,11 @@
 </div>
 
 <div id="ajudas" class="folha" hidden>
-  <div class="papel" role="dialog" aria-labelledby="a-titulo">
+  <div class="caixa" role="dialog" aria-labelledby="a-titulo">
     <h2 id="a-titulo">Leve uma ajuda</h2>
+    <button type="button" id="a-fechar" aria-label="Fechar"><img data-art="fechar" src="art/fechar.webp" alt=""></button>
     <div class="ajudas" id="a-grade"></div>
-    <button type="button" id="a-fechar">Fechar</button>
+    <button type="button" id="a-tirar">Ir sem ajuda</button>
   </div>
 </div>
 
@@ -218,6 +233,9 @@
 <script src="ajudas.js"></script>
 <script src="motor.js"></script>
 <script src="lago.js"></script>
+<script src="tiro.js"></script>
+<script src="banca.js"></script>
+<script src="demos.js"></script>
 <script src="lagoa.js"></script>
 <script src="tela.js"></script>
 </body>

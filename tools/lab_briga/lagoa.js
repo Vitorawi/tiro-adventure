@@ -9,11 +9,6 @@ const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k
 const toward = (v, goal, step) => (v < goal ? Math.min(goal, v + step) : Math.max(goal, v - step));
 const backOut = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
 
-const BAITS = {
-  worm: { name: 'Minhoca', deep: 'Raso', art: 'bait_worm', rod: ['#c99a35', '#f6dd85'] },
-  dough: { name: 'Massa', deep: 'Meio', art: 'bait_dough', rod: ['#b4452c', '#f08f6c'] },
-  lure: { name: 'Isquinha', deep: 'Fundo', art: 'bait_lure', rod: ['#3a6fb4', '#93c6f0'] },
-};
 // quanto cada peixe mede na lagoa, sobre o tamanho da arte
 const SIZE = { lambari: 0.64, tilapia: 0.7, carpa: 0.7, pacu: 0.68, tambaqui: 0.72, cascudo: 0.64, traira: 0.7, pintado: 0.72, poraque: 0.72 };
 // joystick: curso do dedo, raio do prato e raio do botão (u)
@@ -22,10 +17,10 @@ const DOT_STEP = 13, SLICES = 10, FACE = 0.88;           // FACE: tamanho da car
 
 self.Lagoa = function (T) {
   const { Lake, Rope, Camera, STEP, BASE } = self.Lago, HELPS = self.Ajudas;
-  const { ctx, ARTE, IMG, ready, piece, glow, circle, ring, path, stroke, add, sparks, drops, chips, geo, view, store, hand, INK, CREAM, GOOD, BAD, SKY, SUN, FONT } = T;
+  const { ctx, ARTE, IMG, pup, bench, ready, piece, glow, circle, ring, path, stroke, add, sparks, drops, chips, geo, view, store, hand, INK, CREAM, GOOD, BAD, SKY, SUN, FONT } = T;
   let lake = null, rope = null, cam = null, flow = 'lagoa';
   let clock = 0, acc = 0, alpha = 1;
-  const S = {};                                        // tudo o que é só desta tela
+  const S = {}, BAITS = bench.BAITS;                   // S: tudo o que é só desta tela
   const fishView = new Map();                          // enfeite de cada peixe: onda, virada, cara de frente
   let dots = [], falling = [], coins = [];
 
@@ -36,14 +31,15 @@ self.Lagoa = function (T) {
     fishView.clear(); dots = []; falling = []; coins = [];
     Object.assign(S, {
       stage: 'lake', t: 0, age: 0, freeze: null, record: null, hit: 0,
-      word: '', color: CREAM, wordAge: 0, scareT: 0, lostT: 0, lostWord: '', plopT: 0, hop: 9, shakeRod: 0,
-      bend: 0, bendV: 0, baitRot: 0, baitRotV: 0, cardsDrop: 0, veil: 0, red: 0, idleAir: 0, idleWater: 0, far: 0,
+      word: '', color: CREAM, wordAge: 0, scareT: 0, lostT: 0, lostWord: '', plopT: 0, heave: 0,
+      baitRot: 0, baitRotV: 0, cardsDrop: 0, veil: 0, red: 0, idleAir: 0, idleWater: 0, far: 0,
       pressedOn: null, travel: 0, x: 0, y: 0, holding: false, callAge: 9, blueAge: -1, pawFrom: null, tapAt: -9, pawBorn: 9, pawHop: 9, waitSeen: false,
-      bubbleWait: 0, flashEye: 0, rise: null, score: 0, demo: null,
+      bubbleWait: 0, flashEye: 0, rise: null, score: 0, demo: null, fly: null, baitPop: 9,
       joy: { x: 180, y: 0, kx: 0, ky: 0, on: false, press: 0, a: 0, placed: false },
     });
-    const tip = tipWorld();
-    rope.reset(tip, lake.bait);
+    bench.reset(lake.baitId, lake.help); S.stock = Object.assign({ worm: 12, dough: 12, lure: 12 }, store.get('lab.v6.iscas', {}));
+    pup.reset('holder', 'wag'); pup.update(0, { hold: 'holder', pose: 'wag', rod: lake.baitId });
+    rope.reset(tipWorld(), lake.bait);
   }
   function open(bait, seed) {
     flow = 'lagoa';
@@ -59,12 +55,10 @@ self.Lagoa = function (T) {
 
   const sy = (y) => geo.S + y - cam.drawY;
   const pawHome = () => ({ x: 180, y: view.H - 104 - geo.safeBottom });
-  const cardsTop = () => view.H - geo.safeBottom - 102;
   /** O joystick mora embaixo, onde o polegar alcança; com os cartões na tela, em cima deles. */
-  const joyHome = () => ({ x: 180, y: lake.phase === 'air' && !lake.reeling ? cardsTop() - 74 : pawHome().y });
-  const tipBase = () => [170, Math.max(geo.S - 172, geo.top + 56)];
-  const tipPoint = () => { const t = tipBase(); return [t[0] + S.bend * 0.4, t[1] + S.bend + Math.sin(clock * 34) * S.shakeRod * 5]; };
-  const tipWorld = () => { const t = tipBase(); return { x: t[0] + (S.bend || 0) * 0.4, y: t[1] + (S.bend || 0) - geo.S }; };
+  const joyHome = () => ({ x: 180, y: lake.phase === 'air' && !lake.reeling ? bench.top() - 68 : pawHome().y });
+  /** A ponta da vara no mundo (a corda nasce aqui). */
+  const tipWorld = () => ({ x: pup.tip[0], y: pup.tip[1] - geo.S });
   const swayNow = () => (lake.phase === 'air' && !T.reduced() ? Math.sin(clock * 1.8) * 5 * (S.holding ? 0.3 : 1) : 0);
   /** A isca entre um passo e outro do motor. */
   const baitNow = () => ({ x: lerp(lake.bait.px, lake.bait.x, alpha) + swayNow(), y: lerp(lake.bait.py, lake.bait.y, alpha) });
@@ -87,7 +81,7 @@ self.Lagoa = function (T) {
           add({ kind: 'splash', x: e.x, y, r: size, life: 0.55 }); add({ kind: 'ring', x: e.x, y, life: 0.45 });
           if (!T.reduced()) for (let i = 0; i < 9; i++) add({ kind: 'dot', x: e.x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 190, vy: -90 - Math.random() * 130, g: 620, color: '#eafcff', r: 2.4 + Math.random() * 2.6, life: 0.5 });
           drops(e.x, y + 34, 8, 36);
-          S.plopT = 0.7; S.hop = 0; S.shakeRod = 1;
+          S.plopT = 0.7; pup.hop(12); pup.kick(-6);
           store.set('lab.v5.desceu', true);
           break;
         }
@@ -100,7 +94,7 @@ self.Lagoa = function (T) {
         case 'warn': break;
         case 'red': T.shake(0.12); break;
         case 'letgo': if (lake.call) sparks(lake.call.paw.x, sy(lake.call.paw.y), SUN, 9, 34, 90); break;
-        case 'scare': S.scareT = 0.9; T.shake(0.28); drops(bx, byS, 12, 90); break;
+        case 'scare': S.scareT = 0.9; pup.hop(9); T.shake(0.28); drops(bx, byS, 12, 90); break;
         case 'lost':
           if (e.why !== 'scare') { S.lostT = 1.4; S.lostWord = e.why === 'spit' ? 'Demorou!' : 'Foi embora!'; }
           dropPath();
@@ -393,7 +387,7 @@ self.Lagoa = function (T) {
     }
   }
 
-  function drawShore(mouthOut) {
+  function drawShore() {
     if (cam.drawY >= geo.S + 70) return;
     ctx.save();
     ctx.translate(0, -cam.drawY);
@@ -407,31 +401,30 @@ self.Lagoa = function (T) {
     }
     ctx.globalAlpha = 1;
     if (ready('pier')) ctx.drawImage(IMG.pier, 122 - ARTE.pier.end[0], geo.S - 62 - ARTE.pier.end[1], ARTE.pier.w, ARTE.pier.h);
-    if (ready('bucket')) { const b = ARTE.bucket; ctx.drawImage(IMG.bucket, 4, geo.S - 62 - b.h * 0.82 + 2, b.w * 0.82, b.h * 0.82); }
-    let pose = 'tiro_watch', sq = 1;
-    if (lake.state === 'hooked') pose = Math.floor(clock * 7) % 2 ? 'tiro_pull_1' : 'tiro_pull_2';
-    else if (S.plopT > 0) pose = 'tiro_alert';
-    else if (lake.phase === 'air' && S.holding) pose = 'tiro_reach_0';
-    else if (lake.phase !== 'air') pose = 'tiro_curious';
-    else if (!T.reduced()) sq = 1 + Math.sin(clock * 2.6) * 0.012;
-    ctx.save();
-    if (S.hop < 0.3 && !T.reduced()) ctx.translate(0, -Math.sin(Math.PI * S.hop / 0.3) * 12);
-    const mouth = T.drawTiro(pose, 1, sq);
+    pup.draw();
     ctx.restore();
-    const tip = tipPoint(), [main, light] = BAITS[lake.baitId].rod;
-    const hopY = S.hop < 0.3 && !T.reduced() ? -Math.sin(Math.PI * S.hop / 0.3) * 12 : 0;
-    const from = [mouth[0] - 9, mouth[1] + 5 + hopY];
-    const ctrl = [lerp(mouth[0], tip[0], 0.45) - 4, Math.min(mouth[1], tip[1]) - 22 + S.bend * 0.25];
-    const rod = () => { ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo(ctrl[0], ctrl[1], tip[0], tip[1]); };
-    ctx.lineCap = 'round';
-    rod(); stroke(7, INK); rod(); stroke(3.8, main); rod(); stroke(1.1, light);
-    ctx.restore();
-    void mouthOut;
+  }
+
+  /** O Tiro acompanha: olha a isca no ar, olha a água quando ela desce, pula no "tchibum" e corre para a vara quando fisga. */
+  function puppy(dt) {
+    const air = lake.phase === 'air';
+    let w = { hold: 'holder', pose: 'watch', tail: [4, 6, 0], soft: true };
+    if (lake.state === 'hooked') {
+      S.heave += dt * 9; const p = 0.5 - 0.5 * Math.cos(S.heave);
+      w = { hold: 'mouth', pose: p < 0.4 ? 'pull_1' : 'pull_2', load: 0.6 + 0.4 * p, dx: -4 * p, tail: [14, 8, 10], swap: 0.07 };
+    } else if (S.scareT > 0) w = { hold: 'holder', pose: 'alert', tail: [2, 3, 10] };
+    else if (lake.phase === 'bite') w = { hold: 'holder', pose: 'alert', tail: [18, 12, 4] };
+    else if (S.lostT > 0) w = { hold: 'holder', pose: 'sad', tail: [1.5, 3, -8] };
+    else if (S.plopT > 0) w = { hold: 'holder', pose: 'alert', tail: [14, 11, 0] };
+    else if (air) w = pup.idle(dt, S.holding || lake.reeling ? 2 : undefined);
+    if (lake.state !== 'hooked') w.load = clamp(lake.vel.y * 0.0013, -0.35, 1.1) + (air ? 0 : 0.05);
+    w.rod = lake.baitId;
+    pup.update(dt, w);
   }
 
   /** A linha: uma curva contínua pelos pontos da corda. */
   function drawLine(end) {
-    const p = rope.p, n = p.length - 1, tip = tipPoint();
+    const p = rope.p, n = p.length - 1, tip = pup.tip;
     const at = (i) => (i === 0 ? [tip[0], tip[1] - cam.drawY] : i === n ? end : [lerp(p[i].ox, p[i].x, alpha), sy(lerp(p[i].oy, p[i].y, alpha))]);
     const line = () => {
       ctx.beginPath();
@@ -446,7 +439,7 @@ self.Lagoa = function (T) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.globalAlpha = 0.55; line(); stroke(3.6, INK); ctx.globalAlpha = 1;
     line(); stroke(1.9, lake.phase === 'bite' || lake.state === 'hooked' ? '#ffd93b' : '#fff3d6');
-    if (cam.drawY < tip[1] + 8) { circle(tip[0], tip[1] - cam.drawY, 3.4, INK); circle(tip[0], tip[1] - cam.drawY, 1.8, SUN); }
+    if (cam.drawY < tip[1] + 8) pup.drawTip(cam.drawY);
   }
 
   function drawBait(x, y, k = 1) {
@@ -494,45 +487,30 @@ self.Lagoa = function (T) {
 
   // ---------------------------------------------------------------- embaixo: cartões, trocar, patinha azul
 
-  const cards = () => ['worm', 'dough', 'lure', 'help'].map((id, i) => ({ id, x: 7 + i * 87.3, y: cardsTop() - (id === lake.baitId ? 5 : 0) + S.cardsDrop, w: 84, h: 94 }));
-  const cardAt = (x, y) => (S.cardsDrop < 40 && lake.phase === 'air' ? cards().find((c) => x >= c.x - 4 && x <= c.x + c.w + 4 && y >= c.y - 6 && y <= c.y + c.h + 10)?.id : null);
+  const cardAt = (x, y) => (S.cardsDrop < 40 && lake.phase === 'air' ? bench.at(x, y) : null);
   const swapBox = () => ({ x: 8, y: view.H - geo.safeBottom - 74, w: 66, h: 66 });
   const swapShown = () => lake.state === 'lake' && lake.phase === 'water' && !lake.call && !lake.reeling && S.wetFor > 0.6;
   const onSwap = (x, y) => { const b = swapBox(); return swapShown() && x >= b.x - 4 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 8; };
 
-  /** Cartão de madeira esticado só no meio (as bordas ficam no tamanho natural). */
-  function slice(name, x, y, w, h) {
-    if (!ready(name)) return;
-    const a = ARTE[name], img = IMG[name], px = img.naturalWidth / a.w, m = a.margins[0];
-    const xs = [0, m, a.w - m, a.w], ys = [0, m, a.h - m, a.h], dx = [x, x + m, x + w - m, x + w], dy = [y, y + m, y + h - m, y + h];
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      ctx.drawImage(img, xs[i] * px, ys[j] * px, (xs[i + 1] - xs[i]) * px, (ys[j + 1] - ys[j]) * px, dx[i], dy[j], dx[i + 1] - dx[i] + 0.4, dy[j + 1] - dy[j] + 0.4);
-    }
-  }
-
-  function text(t, x, y, px, weight, color) { ctx.font = `${weight} ${px}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(t, x, y); }
-
-  function drawCards() {
-    if (S.cardsDrop > 140) return;
-    for (const c of cards()) {
-      const help = c.id === 'help' ? HELPS[lake.help] : null, b = c.id === 'help' ? { name: help ? help.name : 'Ajuda', deep: 'Ajuda', art: help ? help.art : 'ajuda_mais' } : BAITS[c.id];
-      const on = c.id === lake.baitId, mid = c.x + c.w / 2;
-      if (on) glow('gold', mid, c.y + 47, 62, 0.4);
-      slice(on ? 'card_gold' : 'card', c.x, c.y, c.w, c.h);
-      if (b.art === 'ajuda_mais') { circle(mid, c.y + 34, 17, INK); circle(mid, c.y + 34, 14.4, SUN); ctx.lineCap = 'round'; path([[mid - 7, c.y + 34], [mid + 7, c.y + 34]]); stroke(4, INK); path([[mid, c.y + 27], [mid, c.y + 41]]); stroke(4, INK); }
-      else if (ready(b.art)) { const a = ARTE[b.art], k = Math.min(46 / a.h, 52 / a.w); ctx.drawImage(IMG[b.art], mid - a.w * k / 2, c.y + 32 - a.h * k / 2, a.w * k, a.h * k); }
-      text(b.name, mid, c.y + 65, b.name.length > 11 ? 12.6 : 14, 700, INK);
-      text(c.id === 'help' && !help ? 'nenhuma' : b.deep, mid, c.y + 80, 12.6, 600, '#7a4a1c');
-    }
+  /** A isca escolhida voa da caixa até o anzol; a ajuda voa até a linha. */
+  function flyTo(kind, from, art) { S.fly = { kind, x: from[0], y: from[1], art, t: 0, dur: T.reduced() ? 0.01 : 0.36 }; }
+  function drawFly(dt, end) {
+    const f = S.fly;
+    if (!f) return;
+    f.t += dt / f.dur;
+    const k = clamp(f.t, 0, 1), e = k * k * (3 - 2 * k), a = ARTE[f.art], to = f.kind === 'help' ? [end[0], end[1] - 24] : [end[0], end[1] + 12], x = lerp(f.x, to[0], e) + Math.sin(Math.PI * k) * 34, y = lerp(f.y, to[1], e) - Math.sin(Math.PI * k) * 40;
+    if (!T.reduced() && k < 1) for (let i = 0; i < 2; i++) add({ kind: 'dot', x: x + (Math.random() - 0.5) * 14, y: y + (Math.random() - 0.5) * 14, vy: 20, color: '#ffe680', r: 1.6 + Math.random() * 1.8, life: 0.35 });
+    if (ready(f.art)) { const s = (f.kind === 'help' ? 34 / Math.max(a.w, a.h) : 1) * (1 + 0.35 * Math.sin(Math.PI * k)); glow('gold', x, y, 40, 0.6); ctx.save(); ctx.translate(x, y); ctx.rotate((1 - e) * -0.7); ctx.scale(s, s); ctx.drawImage(IMG[f.art], -a.w / 2, -a.h / 2, a.w, a.h); ctx.restore(); }
+    if (k >= 1) { S.fly = null; S.baitPop = 0; sparks(to[0], to[1], SUN, 12, 16, 110); add({ kind: 'ring', x: to[0], y: to[1], life: 0.3 }); pup.hop(8); pup.kick(3); }
   }
 
   function drawSwap() {
     if (!swapShown()) return;
     const b = swapBox(), art = BAITS[lake.baitId].art, a = ARTE[art], k = T.reduced() ? 1 : backOut(clamp((S.wetFor - 0.6) / 0.22, 0, 1));
     ctx.save(); ctx.translate(b.x + 33, b.y + 33); ctx.scale(k, k);
-    slice('card', -33, -33, 66, 66);
+    bench.nine('cartao', -33, -33, 66, 66, 0.8);
     if (ready(art)) ctx.drawImage(IMG[art], -a.w * 0.38, -30, a.w * 0.76, a.h * 0.76);
-    text('Trocar', 0, 19, 14, 700, INK);
+    bench.text('Trocar', 0, 20, 14, 700, INK);
     ctx.restore();
   }
 
@@ -699,6 +677,7 @@ self.Lagoa = function (T) {
     sparks(pawHome().x, pawHome().y, SUN, 16, 58, 150);
     const p = fishAt(f);
     sparks(p.x, p.y, '#fff', 8, 30, 90);
+    S.stock[lake.baitId] = S.stock[lake.baitId] > 1 ? S.stock[lake.baitId] - 1 : 12; store.set('lab.v6.iscas', S.stock);
     S.record = T.saveCall(lake, flow);
     S.holding = false;
   }
@@ -722,7 +701,7 @@ self.Lagoa = function (T) {
     rope.step(tipWorld(), { x: p.mx, y: p.my - geo.S + cam.y }, 1.0);
     if (k >= 1 && S.stage !== 'gone') {
       S.stage = 'gone';                                   // daqui em diante é a briga
-      T.enterFight({ id: lake.hooked, diff: lake.diff }, { x: p.x, y: p.y, size: p.size, face: -1, perfect: S.perfect, clean: S.clean, flow, rod: BAITS[lake.baitId].rod, record: S.record });
+      T.enterFight({ id: lake.hooked, diff: lake.diff }, { x: p.x, y: p.y, size: p.size, face: -1, perfect: S.perfect, clean: S.clean, flow, rod: lake.baitId, record: S.record });
     }
   }
 
@@ -743,7 +722,7 @@ self.Lagoa = function (T) {
   function update(dt) {
     if (!lake) return;
     clock += dt;
-    if (lake.state === 'hooked') { updateRise(dt); if (S.stage !== 'gone') chooseWord(dt); return; }
+    if (lake.state === 'hooked') { puppy(dt); updateRise(dt); if (S.stage !== 'gone') chooseWord(dt); return; }
     // vermelho e azul congelam na primeira vez
     const c = lake.call;
     if (S.freeze === 'toque' && lake.phase !== 'bite') { S.freeze = null; store.set('lab.v3.toque', true); }
@@ -766,7 +745,7 @@ self.Lagoa = function (T) {
     S.age += dt;
     S.callAge += slow; S.pawBorn += slow; S.pawHop += slow;
     S.scareT = Math.max(0, S.scareT - slow); S.lostT = Math.max(0, S.lostT - slow); S.plopT = Math.max(0, S.plopT - slow);
-    S.hop += dt; S.shakeRod = Math.max(0, S.shakeRod - dt / 0.4);
+    if (!S.freeze) puppy(dt);
     if (S.blueAge >= 0) { S.blueAge += dt; if (lake.phase !== 'bite') S.blueAge = -1; }
     if (lake.phase === 'bite') S.joy.on = false;
     updateJoy(dt);
@@ -774,13 +753,12 @@ self.Lagoa = function (T) {
     S.idleAir = lake.phase === 'air' && !S.holding ? S.idleAir + slow : 0;
     S.idleWater = lake.phase === 'water' && !lake.call ? S.idleWater + slow : 0;
     S.far = lake.phase === 'call' && c && c.lead <= 0 && c.danger === 0 && !c.nearNow ? S.far + slow : 0;
-    // vara, isca e cartões em mola
-    const bendTo = clamp(lake.vel.y * 0.035, -10, 30);
-    S.bendV += (bendTo - S.bend) * 160 * Math.min(dt, 0.03); S.bendV *= Math.exp(-11 * dt); S.bend += S.bendV * Math.min(dt, 0.03);
+    // isca e cartões em mola
     const rotTo = lake.phase === 'bite' ? 0 : clamp(lake.vel.x * 0.0011, -0.6, 0.6) + (T.reduced() ? 0 : Math.sin(clock * 1.8) * 0.06);
     S.baitRotV += (rotTo - S.baitRot) * 130 * Math.min(dt, 0.03); S.baitRotV *= Math.exp(-9 * dt); S.baitRot += S.baitRotV * Math.min(dt, 0.03);
     const hide = lake.phase !== 'air' || lake.reeling || (S.holding && S.travel > 10);
-    S.cardsDrop = toward(S.cardsDrop, hide ? 150 : 0, dt * 750);
+    S.cardsDrop = toward(S.cardsDrop, hide ? 170 : 0, dt * 850); S.baitPop += dt;
+    bench.update(dt, lake.baitId, lake.help);
     S.veil = toward(S.veil, lake.phase === 'call' ? 1 : 0, dt / 0.25);
     const red = lake.phase === 'call' && c && c.danger === 2;
     S.red = toward(S.red, red ? 1 : 0, dt / (red ? 0.14 : 0.22));
@@ -813,10 +791,11 @@ self.Lagoa = function (T) {
       end = [p.mx, p.my];
     }
     drawLine(end);
-    if (!bite) { drawHelp(end[0], end[1]); drawBait(end[0], end[1]); }
+    if (!bite) { if (S.fly?.kind !== 'help') drawHelp(end[0], end[1]); if (S.fly?.kind !== 'bait') drawBait(end[0], end[1], S.baitPop < 0.24 && !T.reduced() ? 1 + 0.32 * Math.sin(Math.PI * S.baitPop / 0.24) : 1); }
     drawCoins(dt);
     if (S.red > 0.01) T.redBath(S.red);
-    drawCards();
+    bench.draw(S.cardsDrop, { stock: S.stock, gone: S.fly ? (S.fly.kind === 'help' ? 'help' : lake.baitId) : '' });
+    drawFly(dt, end);
     drawSwap();
     drawHandHint();
     drawJoy();
@@ -844,7 +823,7 @@ self.Lagoa = function (T) {
     S.x = x; S.y = y; S.travel = 0;
     if (lake.phase === 'bite') { S.holding = true; S.tapAt = clock; lake.press(); events(); return; }
     if (onSwap(x, y)) { S.pressedOn = 'swap'; S.holding = false; return; }
-    S.pressedOn = cardAt(x, y);
+    S.pressedOn = cardAt(x, y); bench.press(S.pressedOn);
     S.holding = true;
     if (!S.pressedOn) grabJoy(x, y);
     lake.press(); events();
@@ -859,7 +838,7 @@ self.Lagoa = function (T) {
     if (S.pressedOn === 'swap') return;
     S.travel += Math.hypot(dx, dy);
     const j = S.joy;
-    if (!j.on && S.holding && S.travel > 10 && lake.phase !== 'bite') grabJoy(S.x, S.y);       // começou em cima de um cartão e arrastou
+    if (!j.on && S.holding && S.travel > 10 && lake.phase !== 'bite') { bench.press(''); grabJoy(S.x, S.y); }       // começou em cima de um cartão e arrastou
     if (!j.on) return;
     if (!lake.holding && lake.danger === 0 && S.scareT < 0.4 && lake.phase !== 'bite') lake.press();       // assustou e o dedo continuou na tela: volta a mandar
     let vx = S.x - j.x, vy = S.y - j.y; const l = Math.hypot(vx, vy);
@@ -872,18 +851,14 @@ self.Lagoa = function (T) {
     if (S.joy) S.joy.on = false;
     if (!lake || lake.state !== 'lake') { S.holding = false; return; }
     const on = S.pressedOn;
-    S.pressedOn = null; S.holding = false;
+    S.pressedOn = null; S.holding = false; bench.press('');
     if (on === 'swap') { if (S.travel < 10) { lake.reel(); add({ kind: 'ring', x: swapBox().x + 33, y: swapBox().y + 33, life: 0.3 }); } events(); return; }
     if (S.travel < 10 && on === 'help') { lake.drop(); T.openHelps(); }
-    else if (S.travel < 10 && on) { lake.drop(); lake.setBait(on); bubblesUp(); }
+    else if (S.travel < 10 && on) { lake.drop(); if (on !== lake.baitId) { lake.setBait(on); flyTo('bait', bench.spot(on), BAITS[on].art); } }
     else if (S.travel < 10 && lake.phase !== 'bite' && lake.poke(S.x, S.y - geo.S + cam.drawY)) lake.drop();
     else lake.release();
     if (S.freeze === 'solte') { S.freeze = null; store.set('lab.v3.solte', true); }
     events();
-  }
-
-  function bubblesUp() {
-    for (let i = 0; i < 12; i++) add({ kind: 'bub', x: 20 + Math.random() * 320, y: geo.S + 60 + Math.random() * (view.H - geo.S - 180), vy: -70 - Math.random() * 90, r: 2 + Math.random() * 5, life: 0.8 });
   }
 
   return {
@@ -903,7 +878,8 @@ self.Lagoa = function (T) {
     get freeze() { return S.freeze; },
     get baitId() { return lake ? lake.baitId : store.get('lab.v3.isca', 'worm'); },
     get joy() { return S.joy; },
-    setHelp(id) { if (lake && lake.state === 'lake') lake.setHelp(id); },
+    /** `from`: de onde ela sai voando (u). */
+    setHelp(id, from) { if (!lake || lake.state !== 'lake') return; lake.setHelp(id); if (id && lake.phase === 'air') flyTo('help', from || bench.spot('help'), HELPS[id].art); },
     screenY: (y) => sy(y),
   };
 };

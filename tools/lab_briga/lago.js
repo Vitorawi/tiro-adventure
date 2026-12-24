@@ -34,7 +34,16 @@ const DIFF = {
   bravo: { pace: 1.2, tolerance: 0.88, warn: 0.9, bite: 0.8, stares: 1, assist: 0.18 },
 };
 
+/** Dificuldade por nome ou por número: 0 = calmo, 1 = normal, 2 = bravo (o jogo manda o número do nível). */
+function diffOf(v) {
+  if (typeof v === 'string') return DIFF[v];
+  const all = [DIFF.calmo, DIFF.normal, DIFF.bravo], i = v < 1 ? 0 : 1, k = Math.min(1, v - i), out = {};
+  for (const key of Object.keys(DIFF.normal)) out[key] = all[i][key] + (all[i + 1][key] - all[i][key]) * k;
+  return out;
+}
+
 // pace: u por segundo da patinha · stare: em que pedaço do caminho ele encara · cruise e swim: velocidade e jeito de nadar
+// `extra`: só no jogo (o laboratório sorteia só os outros)
 const FISH = {
   lambari: { band: 'raso', dance: 'pulinhos', pace: 158, cruise: 62, swim: 'dart', stare: [] },
   tilapia: { band: 'raso', dance: 'devagarinho', pace: 70, cruise: 34, swim: 'calm', stare: [] },
@@ -45,6 +54,19 @@ const FISH = {
   traira: { band: 'fundo', dance: 'curvas largas', pace: 246, cruise: 40, swim: 'lurk', stare: [] },
   pintado: { band: 'fundo', dance: 'ronda em 8', pace: 150, cruise: 30, swim: 'weave', stare: [0.5] },
   poraque: { band: 'fundo', dance: 'raio', pace: 240, cruise: 28, swim: 'snake', stare: [0.55] },
+  barrigudinho: { band: 'raso', dance: 'rebolado', pace: 112, cruise: 40, swim: 'dart', stare: [], extra: true },
+  cara: { band: 'raso', dance: 'vai e volta', pace: 128, cruise: 30, swim: 'calm', stare: [0.5], extra: true },
+  piau: { band: 'raso', dance: 'beliscadas', pace: 176, cruise: 46, swim: 'dart', stare: [], extra: true },
+  mandi: { band: 'raso', dance: 'lágrima', pace: 134, cruise: 26, swim: 'weave', stare: [0.5], extra: true },
+  golden: { band: 'raso', dance: 'estrela', pace: 186, cruise: 44, swim: 'calm', stare: [0.42], extra: true },
+  curimbata: { band: 'meio', dance: 'varrendo', pace: 196, cruise: 30, swim: 'calm', stare: [], extra: true },
+  matrinxa: { band: 'meio', dance: 'corrida com laço', pace: 268, cruise: 54, swim: 'dart', stare: [], extra: true },
+  tucunare: { band: 'fundo', dance: 'drible', pace: 292, cruise: 52, swim: 'lurk', stare: [], extra: true },
+  aruana: { band: 'fundo', dance: 'caracol', pace: 210, cruise: 36, swim: 'weave', stare: [], extra: true },
+  pirarara: { band: 'fundo', dance: 'cochila e dispara', pace: 330, cruise: 22, swim: 'calm', stare: [], extra: true },
+  legend_barriguda: { band: 'meio', dance: 'ondas lentas', pace: 214, cruise: 26, swim: 'calm', stare: [0.55], extra: true },
+  legend_relampago: { band: 'fundo', dance: 'raio comprido', pace: 330, cruise: 50, swim: 'lurk', stare: [0.5], extra: true },
+  legend_vovo: { band: 'fundo', dance: 'ronda com cochilo', pace: 176, cruise: 24, swim: 'weave', stare: [0.72], extra: true },
 };
 const BAITS = { worm: 'raso', dough: 'meio', lure: 'fundo' };
 
@@ -70,21 +92,35 @@ function danceShape(id, side, up) {
   else if (id === 'tambaqui') { stop(0.6); line(side * 96, up * 40); stop(0.6); line(side * -30, up * 86); stop(0.6); line(side * 96, up * 40); }   // para e puxa
   else if (id === 'traira') curve(110, (k) => [side * 62 * (1 - Math.cos(k * Math.PI * 4)), up * 176 * k]);                 // curvas largas, fugindo
   else if (id === 'poraque') for (let h = 0; h < 5; h++) { line(side * (h % 2 ? -50 : 88), up * 40); if (h < 4) stop(0.16); }                       // raio
+  else if (id === 'barrigudinho') curve(56, (k) => [side * 168 * k, 15 * Math.sin(k * Math.PI * 6)]);                       // ondinhas
+  else if (id === 'cara') { line(side * 78, up * 16); stop(0.5); line(side * -56, up * 34); stop(0.5); line(side * 96, up * 22); }                  // sai, volta para a planta, sai
+  else if (id === 'piau') for (let h = 0; h < 5; h++) { const a = end(); curve(9, (k) => [a[0] + side * 40 * k, a[1] + (h % 2 ? 8 : -8) - 14 * Math.sin(Math.PI * k) - (h % 2 ? 8 : -8) * (1 - k)]); if (h < 4) stop(0.3); }
+  else if (id === 'mandi') curve(76, (k) => { const a = k * Math.PI * 2; return [side * 82 * Math.sin(a) * Math.sin(a / 2), 66 * (1 - Math.cos(a))]; });                  // lágrima: desce, dá a volta e sobe
+  else if (id === 'golden') { const r = 58, p = (i) => [side * r * Math.sin(i * Math.PI * 0.8), r - r * Math.cos(i * Math.PI * 0.8)]; for (let i = 1; i <= 5; i++) { const a = p(i - 1), b = p(i); line(b[0] - a[0], b[1] - a[1]); } }   // estrela
+  else if (id === 'curimbata') { line(side * 128, 5); line(side * -88, 7); line(side * 118, 5); }                           // varre o chão
+  else if (id === 'matrinxa') { line(side * 92, 0); const a = end(); curve(40, (k) => [a[0] + side * 40 * Math.sin(k * Math.PI * 2), a[1] - 40 * (1 - Math.cos(k * Math.PI * 2))]); line(side * 100, 0); }   // corrida com um laço no meio
+  else if (id === 'tucunare') for (const [x, y] of [[70, 26], [-44, 30], [104, 26], [-58, 34], [84, 30]]) line(side * x, up * y);                   // drible
+  else if (id === 'aruana') curve(120, (k) => { const a = k * Math.PI * 4.4, r = 6 + 66 * k; return [side * r * Math.sin(a), 6 - r * Math.cos(a)]; });                    // caracol
+  else if (id === 'pirarara') { stop(0.9); line(side * 116, up * 34); stop(0.9); line(side * -84, up * 70); stop(0.9); line(side * 92, up * 34); }                         // cochila e dispara
+  else if (id === 'legend_barriguda') { curve(46, (k) => [side * 132 * k, 26 * Math.sin(k * Math.PI * 2)]); stop(0.6); line(side * -96, up * 62); stop(0.6); line(side * 118, up * 24); }
+  else if (id === 'legend_relampago') for (let h = 0; h < 7; h++) { line(side * (h % 2 ? -62 : 88), up * 28); if (h < 6) stop(0.14); }
   return { raw, stops };
 }
+
+const FLAT = ['lambari', 'pacu', 'carpa', 'barrigudinho', 'piau', 'mandi', 'golden', 'curimbata', 'matrinxa', 'aruana'];       // o desenho não muda virado para cima ou para baixo
 
 /** Caminho da dança a partir da isca `o`. Cabe inteiro na faixa e vai para longe do peixe (`fish`), que assim vem atrás; se faltar água, chega um pouco para lá antes. */
 function dancePath(id, o, box, rock, fish) {
   const x0 = 46, x1 = 314, y0 = box.top + 8, y1 = box.bottom - 6, side0 = o.x < 180 ? 1 : -1, away = fish && Math.abs(o.x - fish.x) > 14 ? Math.sign(o.x - fish.x) : side0;
   let best = null;
-  if (id === 'cascudo' || id === 'pintado') {                                                                              // voltas fechadas: entram pelo ponto mais perto
-    const eight = id === 'pintado', rx = eight ? 96 : 84, ry = eight ? 44 : 64, c = rock || { x: clamp(eight ? o.x : o.x + side0 * 70, x0 + rx, x1 - rx), y: clamp(o.y, y0 + ry, y1 - ry) }, raw = [];
+  if (id === 'cascudo' || id === 'pintado' || id === 'legend_vovo') {                                                      // voltas fechadas: entram pelo ponto mais perto
+    const eight = id !== 'cascudo', rx = eight ? 96 : 84, ry = eight ? 44 : 64, c = rock || { x: clamp(eight ? o.x : o.x + side0 * 70, x0 + rx, x1 - rx), y: clamp(o.y, y0 + ry, y1 - ry) }, raw = [];
     const at = (a) => (eight ? [c.x + rx * Math.sin(a), c.y + ry * Math.sin(2 * a)] : [c.x + rx * Math.cos(a), c.y + ry * Math.sin(a)]);      // pedra: círculo; ronda: 8
     let from = 0, near = 1e9; for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, q = at(a), d = Math.hypot(q[0] - o.x, q[1] - o.y); if (d < near) { near = d; from = a; } }
     const p = at(from), q = at(from + 0.05), dir = fish ? ((q[0] - p[0]) * (o.x - fish.x) + (q[1] - p[1]) * (o.y - fish.y) >= 0 ? 1 : -1) : q[1] < p[1] ? 1 : -1;
     for (let i = 0; i <= 110; i++) { const q = at(from + dir * i / 110 * Math.PI * 2); raw.push([q[0] - o.x, q[1] - o.y]); }
-    best = { raw, stops: [], dx: 0, dy: 0 };
-  } else for (const side of [side0, -side0]) for (const up of ['lambari', 'pacu', 'carpa'].includes(id) ? [-1] : [-1, 1]) {
+    best = { raw, stops: id === 'legend_vovo' ? [[36, 0.9], [78, 0.9]] : [], dx: 0, dy: 0 };
+  } else for (const side of [side0, -side0]) for (const up of FLAT.includes(id) ? [-1] : [-1, 1]) {
     const { raw, stops } = danceShape(id, side, up); let a = 0, b = 0, c = 0, d = 0;
     for (const [x, y] of raw) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
     const dx = clamp(o.x, x0 - a, x1 - b) - o.x, dy = clamp(o.y, y0 - c, y1 - d) - o.y, cost = Math.hypot(dx, dy) + (side === away ? 0 : 44) + (side === side0 ? 0 : 8) + (up < 0 ? 0 : 6);
@@ -101,7 +137,7 @@ function dancePath(id, o, box, rock, fish) {
 
 class Lake {
   constructor(opts = {}) {
-    this.diff = opts.diff || 'normal'; this.setHelp(opts.help); this.seed = opts.seed || 1; this.rng = mulberry(this.seed * 3571 + 17);
+    this.diff = opts.diff ?? 'normal'; this.setHelp(opts.help); this.seed = opts.seed || 1; this.rng = mulberry(this.seed * 3571 + 17);
     this.control = opts.control === 'drag' ? 'drag' : 'stick'; this.push = { x: 0, y: 0, m: 0 }; this.stickV = { x: 0, y: 0 };
     this.want = opts.fish || ''; this.baitId = opts.bait || (this.want ? Object.keys(BAITS).find((b) => BAITS[b] === FISH[this.want].band) : 'worm');
     this.state = 'lake';                                   // 'lake' | 'hooked'
@@ -111,11 +147,11 @@ class Lake {
     this.holding = false; this.time = 0; this.sinkV = 0; this.arrived = false; this.events = []; this.trail = [];
     this.call = null; this.hooked = null; this.nearFor = 0; this.nearId = -1; this.restCall = 0; this.biteAt = -9; this.phaseLeft = 0; this.phaseDur = 0;
     this.stats = { calls: 0, lost: 0, scares: 0, redOk: 0, redLate: 0, reactRed: [], reactBite: [], spat: 0, on: 0, dance: 0, prizes: 0, wetAt: null, bandAt: null, callAt: null, dodges: 0, held: 0 };
-    this.stock();
+    this.queue = (opts.stock && opts.stock.queue || []).slice(); this.stock(opts.stock);
   }
   /** A ajuda da vez mexe só nos números dela (ajudas.js). */
   setHelp(id) {
-    const h = HELPS[id] && HELPS[id].lake || {}, d = DIFF[this.diff]; this.help = HELPS[id] ? id : '';
+    const h = HELPS[id] && HELPS[id].lake || {}, d = diffOf(this.diff); this.help = HELPS[id] ? id : '';
     this.d = { ...d, pace: d.pace * (h.pace || 1), tolerance: d.tolerance * (h.tolerance || 1), warn: d.warn * (h.warn || 1), bite: d.bite * (h.bite || 1), assist: d.assist + (h.assist || 0), lost: h.lost || 1, perfect: BASE.perfect * (h.perfect || 1) };
   }
   get band() { return BAITS[this.baitId]; }
@@ -129,18 +165,29 @@ class Lake {
     const f = { id, front, x, y, px: x, py: y, vx: 0, vy: 0, hx: x, hy: y, tx: x, ty: y, next: this.rnd(0.5, 3), face: this.rng() < 0.5 ? 1 : -1, mood: 'swim', moodLeft: 0, rest: 0, dodgeRest: 0, seed: this.rng() * 6 };
     this.fish.push(f); return f;
   }
-  /** A lagoa tem sempre peixe nas três faixas, bem separados. Quem gosta da isca fica na frente (`front`); os outros são vultos. */
-  stock() {
+  /** Põe de 1 a 3 peixes numa faixa, um de cada lado e bem separados. */
+  place(band, pick, front) {
+    const [top, bottom] = BASE.bands[band], rows = pick.length === 1 ? [0.45] : pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
+    pick.forEach((who, i) => {
+      const id = who.id, f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], front);
+      f.plan = who.plan ?? -1; f.keep = !!who.keep; f.stay = this.queue.length && front ? this.rnd(14, 24) : 0;
+      if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
+    });
+  }
+  /** A lagoa tem sempre peixe nas três faixas. Quem gosta da isca fica na frente (`front`); os outros são vultos.
+   *  `given` (o jogo): { front: [{id, plan, keep}], back: {faixa: [{id}]}, queue: [{id, plan}], prizes: [{x, y}] }; sem ele, sorteio. */
+  stock(given) {
     this.fish = []; this.rocks = []; this.prizes = [];
+    if (given) {
+      for (const band of Object.keys(BASE.bands)) this.place(band, band === this.band ? given.front : given.back[band] || [], band === this.band);
+      this.prizes = given.prizes.map((p) => ({ x: p.x, y: p.y, got: false }));
+      return;
+    }
     for (const band of Object.keys(BASE.bands)) {
-      const [top, bottom] = BASE.bands[band], all = Object.keys(FISH).filter((id) => FISH[id].band === band);
+      const all = Object.keys(FISH).filter((id) => FISH[id].band === band && !FISH[id].extra);
       for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
       const pick = this.want && band === this.band ? (this.want === 'cascudo' ? [this.want] : [this.want, this.want]) : [all[0], all[1], all[2] || all[Math.floor(this.rng() * all.length)]];   // treino: dois do escolhido (o cascudo tem a pedra dele, então um)
-      const rows = pick.length === 1 ? [0.45] : pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
-      pick.forEach((id, i) => {
-        const f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], band === this.band);
-        if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
-      });
+      this.place(band, pick.map((id) => ({ id })), band === this.band);
     }
     const first = this.rng() < 0.5 ? 0 : 1;                                                  // um de cada lado, nunca empilhados
     for (let i = 0; i < BASE.prizes; i++) this.prizes.push({ x: (i + first) % 2 ? this.rnd(236, 312) : this.rnd(48, 124), y: 100 + (i + 0.15 + this.rng() * 0.7) * 850 / BASE.prizes, got: false });
@@ -271,6 +318,19 @@ class Lake {
   /** Onde a isca estava há `seconds`. */
   past(seconds) { const n = this.trail.length / 2, i = Math.max(0, n - 1 - Math.round(seconds / STEP)) * 2; return { x: this.trail[i] ?? this.bait.x, y: this.trail[i + 1] ?? this.bait.y }; }
 
+  /** Com fila (só no jogo): quem está longe da isca há um tempo vai embora pela borda e o próximo entra pelo outro lado. */
+  turnover(f, i, dist) {
+    if (f.mood === 'exit') {
+      if (f.x > -76 && f.x < 436) return;
+      const next = this.queue.shift(), side = f.away, n = this.add(next.id, side < 0 ? 430 : -70, f.hy, true); this.fish.pop();
+      n.hx = f.hx; n.plan = next.plan ?? -1; n.keep = !!next.keep; n.stay = this.rnd(14, 24); n.mood = 'enter'; n.face = side < 0 ? -1 : 1;
+      this.fish[i] = n; this.emit('enter', { i, id: n.id }); return;
+    }
+    if (f.keep || f.rock || !this.queue.length || this.call || f.mood !== 'swim' || dist < 200) return;
+    f.stay -= STEP;
+    if (f.stay <= 0 && !this.fish.some((o) => o.mood === 'exit' || o.mood === 'enter')) { f.mood = 'exit'; f.away = f.x < 180 ? -1 : 1; }
+  }
+
   // --- peixes nadando e reagindo
   swimAll() {
     const b = this.bait, fast = Math.hypot(this.vel.x, this.vel.y), c = this.call;
@@ -287,7 +347,9 @@ class Lake {
         if (f.mood === 'scared') { gx = s * 320; gy = 30; speed = 320; pull = 9; if (f.moodLeft <= 0) f.mood = 'dance'; }
         else if (this.phase === 'bite') { gx = (b.x + s * 6 - f.x) * 9; gy = (b.y + 14 - f.y) * 9; speed = 420; pull = 14; faceTo = -s; }
         else { gx = (p.x - f.x) * 6; gy = (p.y - f.y) * 6; speed = 380; pull = 9; faceTo = Math.abs(b.x - f.x) > 10 ? Math.sign(b.x - f.x) : 0; if (c.danger === 2) { gx = gy = 0; pull = 12; } }
-      } else if (f.front && wet && f.mood !== 'dodge' && fast > BASE.dodgeSpeed && dist < BASE.dodge && f.dodgeRest <= 0) {
+      } else if (f.mood === 'exit') { gx = f.away * 150; speed = 150; pull = 4; }
+      else if (f.mood === 'enter') { gx = (f.hx - f.x) * 3; gy = (f.hy - f.y) * 2; speed = 130; pull = 5; if (Math.abs(f.hx - f.x) < 24) f.mood = 'swim'; }
+      else if (f.front && wet && f.mood !== 'dodge' && fast > BASE.dodgeSpeed && dist < BASE.dodge && f.dodgeRest <= 0) {
         f.mood = 'dodge'; f.moodLeft = 0.36; f.dodgeRest = 1.4; f.away = Math.atan2(-dy, -dx); this.stats.dodges++; this.emit('dodge', { i });
       } else if (f.mood === 'dodge') {
         gx = Math.cos(f.away) * 250; gy = Math.sin(f.away) * 150; speed = 250; pull = 10;
@@ -320,10 +382,11 @@ class Lake {
       const l = Math.hypot(gx, gy), m = l > speed ? speed / l : 1, k = 1 - Math.exp(-pull * STEP);
       f.vx += (gx * m - f.vx) * k; f.vy += (gy * m - f.vy) * k;
       f.x += f.vx * STEP; f.y += f.vy * STEP;
-      if (f.mood !== 'leave') f.x = clamp(f.x, 30, 330);
+      if (f.mood !== 'leave' && f.mood !== 'exit' && f.mood !== 'enter') f.x = clamp(f.x, 30, 330);
       const bandOf = BASE.bands[def.band]; f.y = clamp(f.y, bandOf[0] - 10, bandOf[1] + 14);
       const want = faceTo || (Math.abs(f.vx) > 7 ? Math.sign(f.vx) : 0);
       if (want && want !== f.face) { f.turn = (f.turn || 0) + STEP; if (f.turn > 0.09) { f.face = want; f.turn = 0; } } else f.turn = 0;
+      if (f.front && (this.queue.length || f.mood === 'exit')) this.turnover(f, i, dist);
     });
   }
   /** Tocar num peixe (sem arrastar): ele vira e encara. */
@@ -337,7 +400,7 @@ class Lake {
     this.restCall = Math.max(0, this.restCall - STEP);
     const b = this.bait; if (this.restCall > 0 || this.reeling || b.y < this.box.top - 40 || Math.hypot(this.vel.x, this.vel.y) > BASE.nearSpeed) { this.nearFor = 0; return; }
     let best = -1, d0 = BASE.near;
-    this.fish.forEach((f, i) => { if (!f.front || f.rest > 0 || f.mood === 'dodge' || f.mood === 'leave') return; const d = Math.hypot(f.x - b.x, f.y - b.y - 14); if (d < d0) { d0 = d; best = i; } });
+    this.fish.forEach((f, i) => { if (!f.front || f.rest > 0 || f.mood === 'dodge' || f.mood === 'leave' || f.mood === 'exit' || f.mood === 'enter') return; const d = Math.hypot(f.x - b.x, f.y - b.y - 14); if (d < d0) { d0 = d; best = i; } });
     if (best < 0) { this.nearFor = 0; return; }
     if (best !== this.nearId) { this.nearId = best; this.nearFor = 0; }
     this.nearFor += STEP;
@@ -347,7 +410,7 @@ class Lake {
   // --- a dança
   begin(i) {
     const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + BASE.hang }, path = dancePath(f.id, start, this.box, f.rock, f);
-    const stare = def.stare.concat(this.d.stares ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
+    const stare = def.stare.concat(this.d.stares >= 0.5 ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
     this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare, tail: -88 });
     const a = this.point(0), b = this.point(Math.min(36, path.total)), l = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)); this.call.back = { x: (a.x - b.x) / l, y: (a.y - b.y) / l * 0.6 }; this.call.k = 1;
     f.mood = 'dance'; f.moodLeft = 0; this.phase = 'call'; this.nearFor = 0; this.stats.calls++; if (this.stats.callAt === null) this.stats.callAt = +this.time.toFixed(2);
@@ -450,7 +513,7 @@ class Camera {
   }
 }
 
-const api = { Lake, FISH, BAITS, BASE, DIFF, STEP, Rope, Camera, dancePath };
+const api = { Lake, FISH, BAITS, BASE, DIFF, STEP, Rope, Camera, dancePath, danceShape, diffOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof self !== 'undefined') self.Lago = api;
 }
