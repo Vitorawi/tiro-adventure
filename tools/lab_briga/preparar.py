@@ -1,6 +1,7 @@
 # Monta build/lab_briga/ (o que vai para a página do laboratório da briga): copia tools/lab_briga/*.html|js|css e
 # converte a arte do jogo em webp, com tamanhos e âncoras em u (3 px = 1 u) em art.js.
 # Rodar: py -X utf8 tools/lab_briga/preparar.py
+import hashlib
 import json
 import shutil
 import sys
@@ -17,11 +18,17 @@ META = json.loads((ROOT / "game" / "data" / "lake_art.json").read_text(encoding=
 SHEET = ROOT / "tools" / "art" / "pesca_v2" / "fonte" / "duelo2.png"
 PX = 3.0
 out: dict = {}
+CACHE = ROOT / "build" / "lab_briga_cache.json"
+cache: dict = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
 
 
 def save(name: str, img: Image.Image, quality: int = 88, **anchors) -> None:
     img = img.convert("RGBa").convert("RGBA") if img.mode == "RGBA" else img
-    img.save(ART / f"{name}.webp", quality=quality, method=6)
+    key = hashlib.md5(img.tobytes() + str((img.size, quality)).encode()).hexdigest()     # só regrava o que mudou
+    file = ART / f"{name}.webp"
+    if cache.get(name) != key or not file.exists():
+        img.save(file, quality=quality, method=5)
+        cache[name] = key
     entry = {"w": round(img.width / PX, 2), "h": round(img.height / PX, 2)}
     entry.update({k: [round(v[0] / PX, 2), round(v[1] / PX, 2)] for k, v in anchors.items()})
     out[name] = entry
@@ -58,6 +65,22 @@ def sheet_pieces() -> None:
         save(name, part)
 
 
+def region() -> None:
+    """Cercado de corda com boias. O vermelho vira cortiça: vermelho na briga só quer dizer "não toque"."""
+    img = Image.open(SHEET.parent / "regiao.png").convert("RGBA")
+    img.putalpha(img.getchannel("A").point(lambda q: 0 if q < 24 else min(255, round((q - 24) * 255 / 220))))
+    img = img.crop(img.getchannel("A").getbbox()).resize((1044, 660), Image.LANCZOS)
+    a = img.getchannel("A")
+    h, s, v = img.convert("RGB").convert("HSV").split()
+    red = Image.merge("RGB", (h, s, v)).split()
+    mask = Image.new("L", img.size)
+    mask.putdata([255 if (q < 12 or q > 240) and w > 120 else 0 for q, w in zip(red[0].getdata(), red[1].getdata())])
+    cork = (Image.new("L", img.size, 19), s.point(lambda q: int(q * 0.66)), v.point(lambda q: int(q * 0.86)))
+    img2 = Image.merge("HSV", tuple(Image.composite(n, o, mask) for n, o in zip(cork, (h, s, v)))).convert("RGB").convert("RGBA")
+    img2.putalpha(a)
+    save("regiao", img2, 86, center=(522, 330))
+
+
 def scenery() -> None:
     shore = Image.open(LAKE / "shore.webp").convert("RGB").crop((0, 0, 1536, 890))
     unit = 330 / 890
@@ -77,9 +100,7 @@ def scenery() -> None:
 
 
 def main() -> None:
-    if ART.exists():
-        shutil.rmtree(ART)
-    ART.mkdir(parents=True)
+    ART.mkdir(parents=True, exist_ok=True)
     for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
                  "duel_knob", "hand", "mark_x", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
                  "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert"]:
@@ -91,7 +112,12 @@ def main() -> None:
     save("moeda", Image.open(SRC / "icons" / "coin.png").convert("RGBA"))
     gold_ring()
     sheet_pieces()
+    region()
     scenery()
+    for old in ART.glob("*.webp"):
+        if old.stem not in out:
+            old.unlink()
+    CACHE.write_text(json.dumps(cache), encoding="utf-8")
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
         if f.name in ("index.html", "tela.js", "motor.js"):
@@ -100,4 +126,5 @@ def main() -> None:
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -10,6 +10,8 @@ const BOTS = {
   iniciante: { delay: 0.30, predict: 0.66, tremor: 12, speed: 330, noise: 0.16, blink: 4.5, gap: 0.4, red: [0.66, 0.14], lapse: 0.12, rate: 4.0, blue: 0.75, grab: 0.6, bubble: 0.2, early: 0.45, lieMiss: 0.35, shake: 4.4 },
   medio: { delay: 0.23, predict: 0.82, tremor: 8, speed: 460, noise: 0.11, blink: 8, gap: 0.32, red: [0.52, 0.10], lapse: 0.07, rate: 5.4, blue: 0.5, grab: 0.42, bubble: 0.5, early: 0.72, lieMiss: 0.15, shake: 5.8 },
   bom: { delay: 0.18, predict: 0.92, tremor: 5, speed: 620, noise: 0.07, blink: 16, gap: 0.25, red: [0.38, 0.07], lapse: 0.025, rate: 7.0, blue: 0.35, grab: 0.28, bubble: 0.8, early: 0.9, lieMiss: 0.05, shake: 7.4 },
+  // ajustado às partidas reais do Vitor no laboratório (24/12): na patinha 46 a 61%, vermelho 0,6 s, 6 toques por segundo
+  vitor: { delay: 0.28, predict: 0.68, tremor: 11, speed: 360, noise: 0.15, blink: 5, gap: 0.38, red: [0.6, 0.13], lapse: 0.08, rate: 6.2, blue: 0.35, grab: 0.45, bubble: 0.4, early: 0.5, lieMiss: 0.25, shake: 5.2 },
   so_segura: { hold: true }, nunca: { none: true },
 };
 
@@ -39,7 +41,7 @@ class Bot {
     if (c.none) return;
     if (c.hold) { if (!d.holding) d.press(); return; }
     // o que ele viu (com atraso)
-    this.mem.push({ x: d.paw.x, y: d.paw.y, vx: (d.paw.x - d.pawPrev.x) / STEP, vy: (d.paw.y - d.pawPrev.y) / STEP, ghosts: d.ghosts.map((g) => ({ ...g })), hidden: d.hidden, goal: d.goal && d.goal.x, stuck: d.stuck, phase: d.phase, prize: d.prize && { x: d.prize.x, y: d.prize.y }, air: d.paw.y < -6 });
+    this.mem.push({ x: d.paw.x, y: d.paw.y, vx: (d.paw.x - d.pawPrev.x) / STEP, vy: (d.paw.y - d.pawPrev.y) / STEP, ghosts: d.ghosts.map((g) => ({ ...g })), hidden: d.hidden, goal: d.goal && d.goal.x, stuck: d.stuck, phase: d.phase, prize: d.prize && { x: d.prize.x, y: d.prize.y }, air: d.m.mode === 'hop' });
     const late = Math.round(c.delay / STEP);
     if (this.mem.length > late + 1) this.mem.shift();
     const seen = this.mem[0];
@@ -95,7 +97,7 @@ class Bot {
       this.hist.push({ x: d.paw.x, y: d.paw.y }); if (this.hist.length > 5) this.hist.shift();
       if (d.fish.trick === 'hops') {
         // viu o fantasma e pula junto (com um tiquinho de atraso), ou é pego de surpresa
-        const air = d.paw.y < -1;
+        const air = d.m.mode === 'hop';
         if (air && !this.wasAir) this.sync = this.r() < c.early;
         this.wasAir = air;
         if (this.sync && (air || seen.air)) goal = { ...this.hist[0] };
@@ -104,13 +106,13 @@ class Bot {
         const g = seen.ghosts[0]; const key = g.x + ':' + g.fake;
         if (!this.lie || this.lie.key !== key) this.lie = { key, wrong: this.r() < c.lieMiss };
         const honest = g.fake === !!this.lie.wrong;     // o que ele acha que vai acontecer
-        let to = honest ? g.x : (Math.abs(seen.x) < 20 ? -g.x : seen.x);
+        let to = honest ? g.x : (Math.abs(seen.x) < 28 ? -g.x : seen.x);
         this.lieTo = to;
-        goal = { x: seen.x + Math.sign(to - seen.x) * 9, y: 0 };
-      } else if (d.fish.trick === 'fake' && this.lie && d.paw.y < -1) {
+        goal = { x: seen.x + Math.sign(to - seen.x) * 9, y: seen.y };
+      } else if (d.fish.trick === 'fake' && this.lie && d.m.mode === 'hop') {
         // no ar: quem leu certo vai junto; quem caiu na mentira vai para o lado errado até perceber
-        goal = Math.sign(this.lieTo - seen.x) === Math.sign(d.paw.x - d.m.from || 1) || !this.lie.wrong ? { ...this.hist[0] } : { x: this.lieTo, y: 0 };
-      } else if (!d.ghosts.length && d.paw.y >= 0) this.lie = null;
+        goal = !this.lie.wrong ? { ...this.hist[0] } : { x: this.lieTo, y: seen.y };
+      } else if (!d.ghosts.length && d.m.mode !== 'hop') this.lie = null;
       if (d.hidden) {
         // no lodo só vê as bolhas: um pouco mais atrasado e com erro que passeia
         this.fog.left -= STEP; if (this.fog.left <= 0) { this.fog.left = 0.35; this.fog.x = (this.r() * 2 - 1) * (10 + c.tremor * 1.4); }
@@ -139,11 +141,11 @@ function measure(id, bot, diff, n) {
     const d = play(id, bot, diff, s * 31 + id.length), r = d.report();
     if (r.won) { won++; secs.push(r.seconds); } else { lostAt[r.stage]++; why[r.reason + '/' + r.lastFail] = (why[r.reason + '/' + r.lastFail] || 0) + 1; }
     knots += d.knotsMax - r.knots; three += r.stars === 3; prizes += r.prizes; late += r.redLate; ok += r.redOk; onSum += r.on; goldSum += r.gold; if (r.err !== null) { err += r.err; errN++; }
-    for (const [a, b] of r.windows) { pumps += a; windows++; full += a >= b; }
+    for (const a of r.windows) { pumps += a; windows++; full += a; }
   }
   secs.sort((a, b) => a - b);
   const q = (k) => (secs.length ? secs[Math.floor(k * (secs.length - 1))].toFixed(0) : '-');
-  return `${id.padEnd(9)} ${bot.padEnd(9)} ganha ${String(Math.round(100 * won / n)).padStart(3)}%  3★ ${String(Math.round(100 * three / n)).padStart(3)}%  ${q(.5)}s (${q(.1)}-${q(.9)})  nós ${(knots / n).toFixed(2)}  janelas ${(windows / n).toFixed(1)} cheias ${Math.round(100 * full / Math.max(1, windows))}%  contato ${Math.round(100 * onSum / n)}% ouro ${Math.round(100 * goldSum / n)}% erro ${errN ? (err / errN).toFixed(0) : '-'}u  tarde ${(late / n).toFixed(2)}/${((late + ok) / n).toFixed(1)}  bolhas ${(prizes / n).toFixed(1)}  perdeu na rodada ${lostAt.map((x) => Math.round(100 * x / n)).join('/')}%  ${JSON.stringify(why)}`;
+  return `${id.padEnd(9)} ${bot.padEnd(9)} ganha ${String(Math.round(100 * won / n)).padStart(3)}%  3★ ${String(Math.round(100 * three / n)).padStart(3)}%  ${q(.5)}s (${q(.1)}-${q(.9)})  nós ${(knots / n).toFixed(2)}  janelas ${(windows / n).toFixed(1)} toques ${(full / Math.max(1, windows)).toFixed(0)}  contato ${Math.round(100 * onSum / n)}% ouro ${Math.round(100 * goldSum / n)}% erro ${errN ? (err / errN).toFixed(0) : '-'}u  tarde ${(late / n).toFixed(2)}/${((late + ok) / n).toFixed(1)}  bolhas ${(prizes / n).toFixed(1)}  perdeu na rodada ${lostAt.map((x) => Math.round(100 * x / n)).join('/')}%  ${JSON.stringify(why)}`;
 }
 
 if (require.main === module) {

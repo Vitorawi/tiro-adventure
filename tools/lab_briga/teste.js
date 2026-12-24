@@ -17,9 +17,9 @@ for (const id of Object.keys(FISH)) for (const diff of ['calmo', 'normal', 'brav
     d.step(); n++;
     for (const e of d.events) types[e.type] = (types[e.type] || 0) + 1; d.events.length = 0;
     fin(d.paw, id + ' patinha'); fin(d.ring, id + ' argola'); fin(d.grip, id + ' presa');
-    ok(Math.abs(d.paw.x) <= 96 && Math.abs(d.paw.y) <= 90, `${id} patinha fora ${d.paw.x.toFixed(0)},${d.paw.y.toFixed(0)}`);
+    ok(Math.abs(d.paw.x) <= 120 && d.paw.y >= -112 && d.paw.y <= 70, `${id} patinha fora ${d.paw.x.toFixed(0)},${d.paw.y.toFixed(0)}`);
     ok(d.tire >= 0 && d.tire <= 1 && d.heat >= 0 && d.power >= 0 && d.power <= 1, id + ' medidas');
-    ok(d.pumpCount <= d.pumpNeed && d.length <= d.total * 1.5 + 0.01, id + ' puxões');
+    ok(d.length <= d.total * 1.5 + 0.01, id + ' linha');
     ok(d.stage >= stage, id + ' rodada não volta'); stage = d.stage;
     if (d.phase === 'pull') { seenPull++; ok(d.danger === 0, id + ' azul sem perigo'); } if (d.danger === 2) seenRed++;
   }
@@ -34,14 +34,17 @@ for (const id of Object.keys(FISH)) for (const diff of ['calmo', 'normal', 'brav
   let d = blue(); const left = d.phaseLeft;
   for (let i = 0; i < 40; i++) d.step(); ok(d.phaseLeft === left && !d.pulling, 'o tempo espera o primeiro toque');
   ok(d.press() === true && d.pumpCount === 1, 'encostar é um toque'); ok(d.tap() === true && d.pumpCount === 2, 'segundo dedo conta');
-  for (let i = 0; i < 12; i++) d.step(); ok(Math.abs(d.length - 7) < 0.05, 'dois toques puxam um pedaço (' + d.length.toFixed(2) + ')'); ok(d.phaseLeft < left, 'depois do toque o tempo corre');
+  const from = d.length; for (let i = 0; i < 12; i++) d.step(); ok(Math.abs(from - d.length - 0.72) < 0.05, 'dois toques puxam 0,72 (' + (from - d.length).toFixed(2) + ')'); ok(d.phaseLeft < left, 'depois do toque o tempo corre');
   for (const [dx, dy] of [[0, 5], [0, -5], [5, 0], [-5, 0]]) { const n = d.pumpCount; for (let i = 0; i < 10; i++) d.move(dx, dy); ok(d.pumpCount === n + 1, `riscar ${dx},${dy} conta um`); }
-  const n = d.pumpCount; while (d.pumpCount < d.pumpNeed) d.tap(); ok(d.tap() === false && d.pumpCount === d.pumpNeed, 'cheio não passa (' + n + ')');
-  d.release(); for (let i = 0; i < 20; i++) d.step(); ok(d.phase === 'warn', 'depois do azul vem o aviso');
+  // sem limite: enquanto houver tempo, todo toque conta; o tempo é que acaba
+  d = blue(); let n = 0; while (d.phase === 'pull') { if (n < 40 && Math.floor(d.pullClock * 9) > n) { ok(d.tap() === true, 'toque ' + n + ' conta'); n++; } d.step(); }
+  ok(n > 14 && d.lastTaps === n && d.phase === 'cheer' && d.danger === 0, `acabou no tempo com ${n} toques`);
+  d.release(); d.press(); d.release(); ok(d.heat === 0 && d.stats.redLate === 0, 'tocar no respiro não é erro'); while (d.phase === 'cheer') d.step(); ok(d.phase === 'warn', 'depois vem o aviso');
+  d.press(); d.release(); d.step(); ok(d.heat === 0 && d.stats.redLate === 0, 'tocar no aviso não é erro');
 }
 // vermelho: quem para de bater ganha a força; quem toca no vermelho esquenta a linha, sem perder um nó de uma vez
 {
-  const red = (touches) => { const d = new Duel('lambari', { seed: 3 }); d.press(); for (let i = 0; i < 30; i++) d.step(); d.release(); d.beginPull(); while (d.pumpCount < d.pumpNeed) d.tap(); while (d.phase !== 'red') d.step(); for (let i = 0; i < 16; i++) d.step(); for (let i = 0; i < touches; i++) { d.press(); d.step(); d.release(); d.step(); } const hot = d.heat; while (d.phase === 'red') d.step(); return [d, hot]; };
+  const red = (touches) => { const d = new Duel('lambari', { seed: 3 }); d.press(); for (let i = 0; i < 30; i++) d.step(); d.release(); d.beginPull(); for (let i = 0; i < 8; i++) d.tap(); while (d.phase !== 'red') d.step(); for (let i = 0; i < 16; i++) d.step(); for (let i = 0; i < touches; i++) { d.press(); d.step(); d.release(); d.step(); } const hot = d.heat; while (d.phase === 'red') d.step(); return [d, hot]; };
   const [calm, cool] = red(0), [bad1, h1] = red(1), [, h3] = red(3);
   ok(cool === 0 && calm.stats.redOk === 1 && calm.stats.redLate === 0, 'parar na hora vale'); ok(h1 > 0.05 && h1 < 0.5 && bad1.stats.redLate === 1 && bad1.stats.redOk === 0, 'um toque esquenta um pouco (' + h1.toFixed(2) + ')'); ok(h3 > h1 * 2, 'três toques esquentam mais (' + h3.toFixed(2) + ')');
 }
