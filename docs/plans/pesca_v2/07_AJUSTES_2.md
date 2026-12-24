@@ -8,7 +8,10 @@ Arte em `tools/art/pesca_v2/fonte/gestos.png` (4×3) e `raridades.png` (4×2), r
 `want_hops, want_near_top, want_slow_rise, want_still_bottom / want_drag_bottom, want_still_plants, want_still_rock, want_still_wood / want_fast_side, want_flee, want_still_then_pull, mark_x`;
 `rare_0..3 / medal_idle, medal_ok, medal_bad, mark_ok`. `fast_flee` usa `want_flee`. **Sai todo desenho de gesto feito em código (`draw_gesture`).**
 
-Um medalhão só, de **54 u**, ligado ao peixe interessado (nunca dois ao mesmo tempo), com uma etiqueta creme embaixo que diz a ação:
+**Alvo visual: `img/alvo_dicas.png`** (3 px = 1 u). O gesto vai num **cartãozinho arredondado de 82×58 u** (desenho até 68×46; borda bege, verde ou coral; miolo creme, menta ou rosa), não num círculo; os medalhões
+redondos (50 u) servem só para a troca de isca/vara. Onde a tabela diz medalhão do gesto, leia cartãozinho. Etiqueta na fonte da madeira, 14 u, sobre a borda de baixo.
+
+Um cartãozinho só, ligado ao peixe interessado (nunca dois ao mesmo tempo), com uma etiqueta creme embaixo que diz a ação:
 
 | Estado | Medalhão | Etiqueta |
 |---|---|---|
