@@ -31,6 +31,8 @@ var hud: Control
 var box: Control
 var card: Control
 var guide: Node
+## O X fica por cima de tudo (cartão, caixa, aula): sai sempre.
+var exit_button: Button
 ## "loading", "box", "play", "landed" (pegou/escapou, esperando), "card", "closing".
 var phase := "loading"
 var confirming := false
@@ -134,6 +136,7 @@ func _build() -> void:
 	guide.name = "LakeGuide"
 	add_child(guide)
 	guide.call("setup", self)
+	_build_exit()
 	_first_round()
 	move_child(_cover, -1)
 	if manual or Motion.reduced:
@@ -158,6 +161,33 @@ func _on_resized() -> void:
 		stage.height_u = _height_u
 		stage.surface = LakeStage.surface_for(_height_u)
 	hud.call("setup", self, _k, _height_u)
+	_place_exit()
+
+
+const EXIT_RECT := Rect2(306.0, Hud.ROW1_TOP - 2.0, 48.0, 50.0)
+
+func _build_exit() -> void:
+	exit_button = BagUi.plain_button(ask_exit)
+	exit_button.name = "LakeExit"
+	exit_button.z_index = 70
+	exit_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	exit_button.draw.connect(func() -> void:
+		var side := 46.0 * _k
+		exit_button.draw_texture_rect(LakeArt.tex("btn_close"), Rect2((exit_button.size - Vector2(side, side)) * 0.5, Vector2(side, side)), false))
+	add_child(exit_button)
+	_place_exit()
+
+
+func _place_exit() -> void:
+	exit_button.position = EXIT_RECT.position * _k
+	exit_button.custom_minimum_size = EXIT_RECT.size * _k
+	exit_button.size = exit_button.custom_minimum_size
+
+
+## O X por último na árvore: o toque é dele mesmo com o cartão, a caixa ou a aula abertos.
+func _raise_exit() -> void:
+	if is_instance_valid(exit_button):
+		move_child(exit_button, -1)
 
 
 # --- Rodadas -------------------------------------------------------------------------------------------------------
@@ -569,6 +599,7 @@ func _show_card() -> void:
 	card.z_index = 60
 	add_child(card)
 	card.call("setup", self, outcome, _k, _height_u)
+	_raise_exit()
 	hud.call("refresh")
 
 
@@ -616,6 +647,7 @@ func open_box() -> void:
 	box.z_index = 55
 	add_child(box)
 	box.call("setup", self, _k, _height_u)
+	_raise_exit()
 	hud.call("refresh")
 
 
@@ -680,7 +712,7 @@ func _finger_down(index: int, point: Vector2) -> void:
 	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open():
 		return
 	var at := _local_u(point)
-	if bool(hud.call("blocks", at)):
+	if bool(hud.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):
 		return
 	var world := stage.to_world(at)
 	for critter in run.critters:
@@ -734,23 +766,27 @@ func _drop_finger() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE and not almanac_open():
-		ask_exit()
+		_back()
 		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree() and not almanac_open():
-		ask_exit()
+		_back()
 
 
 # --- Sair ----------------------------------------------------------------------------------------------------------
 
+## Voltar/Esc: fecha primeiro a folha aberta; senão é o X.
+func _back() -> void:
+	if is_instance_valid(box):
+		close_box(false)
+	else:
+		ask_exit()
+
 ## X / voltar: fora da briga sai na hora; na briga pergunta.
 func ask_exit() -> void:
 	if phase == "closing":
-		return
-	if is_instance_valid(box):
-		close_box(false)
 		return
 	if phase == "play" and run != null and run.state in ["fight", "net"]:
 		if not confirming:

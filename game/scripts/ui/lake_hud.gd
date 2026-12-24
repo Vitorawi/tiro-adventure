@@ -17,7 +17,6 @@ var _font: Font
 var _plates: Control
 var _bait: Button
 var _book: Button
-var _exit: Button
 var _finger := Vector2.ZERO
 var _finger_on := false
 var _finger_alpha := 0.0
@@ -47,7 +46,6 @@ func setup(p_game: LakeGame, k: float, height_u: float) -> void:
 	add_child(_plates)
 	_bait = _button("BaitPill", Rect2(8, TOP, 94, 48), game.open_box)
 	_book = _button("LakeBook", Rect2(256, TOP - 2, 48, 50), func() -> void: game.open_almanac())
-	_exit = _button("LakeExit", Rect2(306, TOP - 2, 48, 50), game.ask_exit)
 
 
 func _button(node_name: String, rect: Rect2, action: Callable) -> Button:
@@ -82,7 +80,7 @@ func _fight() -> bool:
 
 ## Toque em cima de um botão do placar (o jogo não age).
 func blocks(at: Vector2) -> bool:
-	for button: Button in [_bait, _book, _exit]:
+	for button: Button in [_bait, _book]:
 		if button.visible and Rect2(button.position, button.size).grow(4.0).has_point(at):
 			return true
 	return false
@@ -152,8 +150,6 @@ func _draw_plates() -> void:
 		return
 	_draw_finger()
 	_draw_cue()
-	var exit_at := Vector2(330.0, TOP + PILL * 0.5 + 1.0)
-	_icon("btn_close", exit_at, 46.0)
 	if game.phase == "card":
 		return
 	if _fight():

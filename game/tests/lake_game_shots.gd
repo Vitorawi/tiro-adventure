@@ -236,6 +236,7 @@ func _stills() -> void:
 	await _card("f3_cartao_gigante", false, "giant")
 	await _card("f4_geladeira_cheia", false, "full")
 	await _card("f5_cartao_premios", false, "prizes")
+	await _card("f6_cartao_lenda", false, "legend")
 	await _moment("g1_escapou", 6, "bamboo_rod", "bait_worm", _state_is("escaped"), 0.8, "holder", 30)
 	# Caixa de pesca, com e sem isca.
 	if _want("h1") or _want("h2"):
@@ -299,6 +300,9 @@ func _card(file: String, fresh: bool, kind: String) -> void:
 			# Almanaque de um fundo completo e desafio do dia na mesma pescaria.
 			data.merge({"almanac": ["raso"], "coins": 70, "xp": 10, "qty": 1, "first": true,
 					"challenge": {"have": 3, "need": 3, "done_now": true}}, true)
+		elif kind == "legend":
+			data.merge({"legend": true, "fish": "legend_vovo", "cm": 98.0, "previous_cm": 0.0, "first": true, "record": true,
+					"paws": 3, "perfect": true, "qty": 1, "xp": 80, "coins": 150, "class": "giant"}, true)
 		else:
 			data.merge({"full": "Geladeira cheia", "first": false}, true)
 		game.set("outcome", data)

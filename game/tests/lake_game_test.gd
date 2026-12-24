@@ -302,6 +302,7 @@ func _test_catch_and_exit() -> void:
 		check(game.find_child(node_name, true, false) != null, "cartão sem " + node_name)
 	_advance(1.0)
 	check(_fish_total() == before + int(out.qty), "o cartão aberto não entrega de novo")
+	await _tap_exit_on_card()
 	_click("ResultAgain")
 	await _frames()
 	_advance(0.2)
@@ -326,6 +327,34 @@ func _test_catch_and_exit() -> void:
 	await _open()
 	_click("LakeExit")
 	await _restored()
+
+
+## O X com o cartão aberto está por cima: o toque dele cai no X (e não no cartão).
+func _tap_exit_on_card() -> void:
+	var exit := game.get("exit_button") as Button
+	var hit := {"n": 0}
+	var mark := func() -> void: hit.n += 1
+	var others := exit.pressed.get_connections()
+	for row: Dictionary in others:
+		exit.pressed.disconnect(row.callable)
+	exit.pressed.connect(mark)
+	_click_at(exit.get_global_rect().get_center())
+	await _frames()
+	check(hit.n == 1, "o X recebe o toque com o cartão aberto")
+	exit.pressed.disconnect(mark)
+	for row: Dictionary in others:
+		exit.pressed.connect(row.callable)
+
+
+## Toque de mouse (os botões usam a interface; o toque do celular vira mouse).
+func _click_at(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
 
 
 ## O livro aberto de dentro da lagoa: a pescaria para, e fechando volta de onde estava.
