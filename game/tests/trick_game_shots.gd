@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capturas do jogo de truques "Passe o dedo e ele faz" (NÃO é teste). Sem --headless, com --resolution 360x780:
-## `-s res://tests/trick_game_shots.gd -- [--out=truques_v3] [--only=aula,show,refeicao] [--gif]`
+## `-s res://tests/trick_game_shots.gd -- [--out=truques_v3] [--only=aula,show,refeicao] [--gif] [--gif-level=5]`
 ## Saída: build/screenshots/<out>/<largura>x<altura>/*.png (e `gif/` com quadros a 20 por segundo do show jogado pelo robô).
 
 const T0 := 1791936000.0
@@ -69,6 +69,8 @@ func _run() -> void:
 		await _show_shots()
 	if _want("refeicao"):
 		await _meal_shots()
+	if only.has("variedade"):
+		await _variety_shots()
 	if gif:
 		await _gif()
 	if not costs.is_empty():
@@ -373,6 +375,111 @@ func _bot(profile: String) -> void:
 	_game().set("robot", func(run: Object) -> void: brain.call("act", run))
 
 
+## Uma jogada de toque no lugar do disco atual.
+func force_touch(kind: String, cross: bool = false) -> Dictionary:
+	force([])
+	var run := _run_of()
+	var disc: Dictionary = run.call("_make_touch", kind)
+	disc.duration = 30.0
+	if kind == "cat":
+		run.call("_setup_cat", disc, 2, cross)
+	else:
+		run.call("_setup_touch", disc, false)
+	(run.get("discs") as Array).append(disc)
+	(_game().get("_stage") as Node).call("on_event", {"type": "spawn", "disc": disc.id, "kind": kind})
+	return disc
+
+
+func tap(at: Vector2) -> void:
+	var run := _run_of()
+	run.call("finger_down", at)
+	run.call("finger_up", at)
+	adv(STEP)
+
+
+## Tap, gatinho (canto, pego, correndo), escova, bolhas e cada desenho novo (`--only=variedade`).
+func _variety_shots() -> void:
+	state.call("dev_show_ready", 8)
+	state.get("week").play["show_hat"] = "bandana"
+	lesson_api.call("open_show", main, 0)
+	await frames(2)
+	_manual(_game())
+	adv(1.6)
+	wait_disc()
+	var disc := force_touch("tap")
+	adv(0.5)
+	await shot("v01_tap")
+	tap(Vector2(disc.x, disc.y))
+	adv(0.06)
+	await shot("v02_tap_patada")
+	disc = force_touch("cat")
+	adv(0.5)
+	await shot("v03_gato_canto")
+	tap(Vector2(disc.x, disc.y))
+	adv(0.1)
+	await shot("v04_gato_pulou")
+	adv(0.5)
+	tap(Vector2(disc.x, disc.y))
+	adv(0.4)
+	tap(Vector2(disc.x, disc.y))
+	adv(0.14)
+	await shot("v05_gato_pego_osso_voando")
+	adv(0.36)
+	await shot("v06_gato_fugindo")
+	adv(1.4)
+	disc = force_touch("cat", true)
+	for i in 200:
+		if absf(float(disc.x)) < 80.0:
+			break
+		adv(STEP * 2)
+	await shot("v07_gato_atravessando")
+	disc = force_touch("rub")
+	adv(0.5)
+	await shot("v08_escova")
+	var run := _run_of()
+	var center := Vector2(disc.x, disc.y)
+	run.call("finger_down", center)
+	adv(STEP)
+	for i in 5:
+		run.call("finger_move", center + Vector2(60 if i % 2 == 0 else -60, 0))
+		adv(0.08)
+	await shot("v09_escovando")
+	run.call("finger_move", center + Vector2(-100, 60))
+	adv(0.1)
+	await shot("v09b_escova_na_borda")
+	lift()
+	adv(1.2)
+	disc = force_touch("pops")
+	adv(0.6)
+	await shot("v10_bolhas")
+	tap(Vector2(disc.targets[2].x, disc.targets[2].y))
+	adv(0.08)
+	await shot("v11_bolha_estourada")
+	adv(1.0)
+	for row: Array in [["sit", "up_slant"], ["sit", "up_arc"], ["lie_down", "down_slant"], ["lie_down", "down_arc"],
+			["paw", "hook_left"], ["paw", "smile"], ["roll", "cw_spiral"], ["spin", "ccw_spiral"], ["talk", "wave"],
+			["talk", "zigzag_down"], ["jump", "hop"]]:
+		force([])
+		var made: Dictionary = _run_of().call("_make", "trick", row[0], 0.0, 112.0, row[1])
+		made.duration = 30.0
+		(_run_of().get("discs") as Array).append(made)
+		(_game().get("_stage") as Node).call("on_event", {"type": "spawn", "disc": made.id, "kind": "trick"})
+		adv(0.45)
+		await shot("g_%s" % row[1])
+		draw(made, 0.62, 4)
+		await shot("g_%s_pintando" % row[1])
+		lift()
+		adv(0.3)
+	await _close()
+	# Aula com o gatinho e a tela baixa.
+	await _open_lesson("sit")
+	_lesson_plan("sit", {"veteran": true, "start": 5, "previous": [2, 2, 2, 1, 2]})
+	wait_disc()
+	adv(0.5)
+	await shot("v12_aula_gato")
+	await _close()
+
+
 func _meal_shots() -> void:
 	state.call("dev_lesson_ready", "sit")
 	var item := "apple_biscuit"
@@ -394,20 +501,27 @@ func _meal_shots() -> void:
 		await _close()
 
 
+## Com `--gif-level=N` grava só o show daquele nível, de bandana, por 16 s.
 func _gif() -> void:
 	var folder := out.path_join("gif")
 	DirAccess.make_dir_recursive_absolute(folder)
-	for kind: String in ["show", "aula"]:
+	var level := 0
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--gif-level="):
+			level = int(arg.trim_prefix("--gif-level="))
+	for kind: String in (["show", "aula"] if level == 0 else ["show"]):
 		if kind == "show":
-			await _open_show(5)
+			await _open_show(5 if level == 0 else level)
+			if level > 0:
+				_game().get("_stage").get("tiro").call("set_hat", "bandana")
 			_bot("bom")
-			adv(4.0)
+			adv(4.0 if level == 0 else 1.5)
 		else:
 			await _open_lesson("paw")
 			_lesson_plan("paw", {"veteran": true})
 			_bot("bom")
 			adv(0.6)
-		for i in 120:
+		for i in (120 if level == 0 else 320):
 			adv(0.05)
 			await process_frame
 			await RenderingServer.frame_post_draw

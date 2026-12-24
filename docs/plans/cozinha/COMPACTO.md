@@ -47,6 +47,15 @@ Mesma casca, fila e bolinhas (56 px nas três telas). Sem centralizar nada e sem
 tamanho das bolinhas saem da altura). A conta é a do Livro (`recipe_book_entries`, inclui receitas fixas equivalentes); um
 tipo sem combinações próprias mostra "Pratos que você já inventou" com todos. Mesma tábua; a janelinha ganha a altura extra.
 
+### Prato já inventado escolhido (local, sem commit)
+Cada bolinha conhecida é tocável (`Known_<k>`, meta `key`/`selected`; o "?" só avisa "Você ainda não inventou esse"). Escolhida =
+peça `tab_on`. A panela mostra como o prato é feito (`CookInvent.pot_layout`: tipo de cada espaço, quantidade da receita, o que
+falta apagado com "Falta"; o que não couber fica só na tábua). A tábua é a da aba Pratos (`CookPanel.build_dish_board`) com nome,
+tempo, estrelas e ingredientes; `InvQueueButton`/`InvCookButton` cozinham AQUELE prato (`queue_entry`/`together_entry`: receita
+fixa → `cook_many`, prato do motor → `cook_known_dish`), e ele continua escolhido. Se o nome não cabe em 2 linhas ao lado de 3
+ingredientes, o quadro da comida sai. Sai do modo: tocar de novo, trocar de tipo ou mexer num espaço (os ingredientes de verdade
+ficam). Mais pratos conhecidos do que lugares = a bandeja rola (`KnownScroll`/`KnownBar`), sem voltar ao começo.
+
 ## Livro de receitas
 Mesma casca e bolinhas de 56 px; a grade de 2 colunas ganha a altura (cartões iguais aos de hoje).
 

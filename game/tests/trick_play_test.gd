@@ -4,17 +4,22 @@ extends SceneTree
 
 const TRICKS := ["sit", "lie_down", "paw", "roll", "spin", "talk", "jump"]
 const GESTURES := ["up", "down", "hook", "cw", "ccw", "zigzag", "double_up"]
+## Os outros desenhos do mesmo truque (só entram como variação).
+const SHAPES := ["up_slant", "up_arc", "down_slant", "down_arc", "hook_left", "smile", "cw_spiral", "ccw_spiral",
+		"wave", "zigzag_down", "hop"]
+const TOUCH := ["tap", "cat", "rub", "pops"]
 
 var failures := 0
 var checks := 0
 var motor: GDScript
 var bot: GDScript
+var round_bot: GDScript
 var rng := RandomNumberGenerator.new()
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(120.0).timeout.connect(func() -> void:
+	create_timer(280.0).timeout.connect(func() -> void:
 		print("TRICK PLAY: TEMPO ESGOTADO")
 		quit(1))
 
@@ -29,8 +34,10 @@ func check(ok: bool, what: String) -> void:
 func _run() -> void:
 	motor = load("res://scripts/state/trick_play.gd")
 	bot = load("res://tests/helpers/trick_play_bot.gd")
+	round_bot = load("res://tests/helpers/trick_round.gd")
 	rng.seed = 20261223
-	for step: Callable in [_data, _recognition, _painting, _determinism, _novelties, _specials, _final, _lesson, _single, _cheat]:
+	for step: Callable in [_data, _recognition, _shapes, _painting, _determinism, _novelties, _rhythm, _specials, _touches,
+			_final, _lesson, _single, _cheat]:
 		var from := Time.get_ticks_msec()
 		step.call()
 		print("  ", step.get_method(), " ", Time.get_ticks_msec() - from, " ms")
@@ -44,7 +51,7 @@ func _data() -> void:
 	for id: String in TRICKS:
 		var def: Dictionary = motor.call("trick_def", id)
 		check(GESTURES.has(def.gesture) and Color.html_is_valid(def.color), "truque " + id)
-	for gesture: String in GESTURES:
+	for gesture: String in GESTURES + SHAPES:
 		var trail: PackedVector2Array = motor.call("path", gesture)
 		var inside := true
 		var even := true
@@ -234,6 +241,34 @@ func _painting() -> void:
 	check(back.done, "pegar impulso não estraga o gesto")
 
 
+## Cada desenho novo, torto, fecha no disco que o mostra.
+func _shapes() -> void:
+	var listed: Array = []
+	for id: String in TRICKS:
+		var def: Dictionary = motor.call("trick_def", id)
+		check(str((def.shapes as Array)[0]) == str(def.gesture), "o de sempre vem primeiro: " + id)
+		listed.append_array((def.shapes as Array).slice(1))
+	check(listed.size() == SHAPES.size() and SHAPES.all(func(g: String) -> bool: return listed.has(g)), "todos os desenhos novos têm dono")
+	var total := 0
+	var right := 0
+	var table: Array[String] = []
+	for id: String in TRICKS:
+		for gesture: String in (motor.call("trick_def", id).shapes as Array).slice(1):
+			var trail: PackedVector2Array = motor.call("path", gesture)
+			var ok := 0
+			for i in 200:
+				var run: Object = motor.call("new_run", motor.call("plan", "single", 1, 1, {"trick": id, "gesture": gesture}))
+				run.step()
+				_swipe(run, _sketch(trail, Vector2(rng.randf_range(-60, 60), rng.randf_range(380, 640))), rng.randf_range(300.0, 1100.0))
+				ok += 1 if run.done and run.results[0] > 0 else 0
+			total += 200
+			right += ok
+			table.append("%s %.1f%%" % [gesture, ok / 2.0])
+			check(ok >= 190, "%s torto reconhecido: %d/200" % [gesture, ok])
+	print("  desenhos novos: %.2f%% | %s" % [100.0 * right / total, ", ".join(table)])
+	check(right >= total * 0.97, "97%% dos desenhos novos aceitos: %d/%d" % [right, total])
+
+
 # ---- show ----
 
 func _plan(level: int, seed: int, extra := {}) -> Dictionary:
@@ -285,19 +320,23 @@ func _watch(level: int, seed: int, play: bool, extra := {}) -> Dictionary:
 					if int(disc.id) == int(event.disc):
 						if disc.kind != "trick":
 							out.kinds[disc.kind] = true
-							novelty = true
+							# Uma especial forçada pode abrir o ato (depois de 2 gestos no anterior).
+							novelty = disc.kind == "gold" or disc.kind == "double"
 						if disc.memory:
 							out.kinds["memory"] = true
 							novelty = true
-						if disc.vx != 0.0:
+						if disc.vx != 0.0 and not disc.cross:
 							out.kinds["drift"] = true
 							novelty = true
 						if disc.locked != "":
 							novelty = true
+						if not (disc.path as PackedVector2Array).is_empty() and disc.tricks.size() == 1 and disc.gesture != motor.call("trick_def", disc.trick).gesture:
+							out.kinds["shape"] = true
+							check(disc.kind == "trick" and not disc.memory and not disc.waiting and batch.size() == 1, "variação só no disco simples")
 			if batch.size() == 2:
 				out.kinds["pair"] = true
 				novelty = true
-			if in_act < 3 and novelty:
+			if in_act < 2 and novelty:
 				out.first.append(in_act)
 			in_act += 1
 		run.events.clear()
@@ -305,7 +344,7 @@ func _watch(level: int, seed: int, play: bool, extra := {}) -> Dictionary:
 
 
 func _novelties() -> void:
-	var since := {"butterfly_land": 2, "pair": 3, "stay": 4, "drift": 5, "double": 6, "hen_enter": 7, "memory": 8, "dark_on": 9}
+	var since := {"tap": 1, "cat": 1, "rub": 2, "pops": 3, "butterfly_land": 2, "pair": 3, "stay": 4, "drift": 5, "double": 6, "hen_enter": 7, "memory": 8, "dark_on": 9}
 	var seen := {}
 	for level in range(1, 11):
 		var kinds := {}
@@ -313,7 +352,7 @@ func _novelties() -> void:
 			var out := _watch(level, seed + 1, true)
 			kinds.merge(out.kinds)
 			check(not out.together, "nunca borboleta e galinha juntas (nível %d)" % level)
-			check(out.first.is_empty(), "nada especial nos 3 primeiros do ato (nível %d)" % level)
+			check(out.first.is_empty(), "nada especial nos 2 primeiros do ato (nível %d)" % level)
 			var list: Array = out.tricks
 			var triple := false
 			var poor := false
@@ -331,7 +370,8 @@ func _novelties() -> void:
 			elif level == 10:
 				check(kinds.has(kind), "%s aparece no nível 10" % kind)
 		seen.merge(kinds)
-	for kind: String in ["gold", "stay", "double", "pair", "memory", "drift", "hen_enter", "butterfly_land", "dark_on"]:
+	for kind: String in ["gold", "stay", "double", "pair", "memory", "drift", "hen_enter", "butterfly_land", "dark_on", "shape",
+			"tap", "cat", "rub", "pops"]:
 		check(seen.has(kind), "apareceu: " + kind)
 
 
@@ -349,6 +389,227 @@ func _find(level: int, want: Callable, extra := {}) -> Object:
 					return run
 			run.events.clear()
 	return null
+
+
+## 100 sementes por nível, sem jogar: no máximo 2 gestos seguidos, nunca a mesma especial seguida, cantos e final.
+func _rhythm() -> void:
+	var share := {}
+	for level in range(1, 11):
+		var run_max := 0
+		var repeats := 0
+		var same := 0
+		var corners := 0
+		var finals: Array = []
+		var gestures := 0
+		var total := 0
+		for seed in 100:
+			var run: Object = motor.call("new_run", _plan(level, seed + 1))
+			var row := 0
+			var shape := ""
+			var last := ""
+			var corner := Vector2.INF
+			while not run.done:
+				run.step()
+				var counted := false
+				for event: Dictionary in run.events:
+					if event.type == "cat_hop":
+						corners += 1 if Vector2(event.x, event.y) == Vector2(event.from_x, event.from_y) else 0
+					if event.type != "spawn":
+						continue
+					var kind := str(event.kind)
+					total += 0 if counted else 1
+					if kind == "stay" or TOUCH.has(kind):
+						repeats += 1 if kind == last else 0
+						last = kind
+						row = 0
+						if run.act == 2:
+							finals.append(kind)
+						for disc: Dictionary in run.discs:
+							if int(disc.id) == int(event.disc) and kind == "cat" and not disc.cross:
+								corners += 1 if Vector2(disc.x, disc.y) == corner else 0
+								corner = Vector2(disc.x, disc.y)
+								if run.act == 2 and int(disc.need) != 2:
+									finals.append("gato de %d toques" % int(disc.need))
+					elif not counted:
+						counted = true
+						gestures += 1
+						for disc: Dictionary in run.discs:
+							if int(disc.id) == int(event.disc):
+								# Par, dobradinha, dourado e memória usam só o desenho de sempre.
+								var free: bool = kind == "trick" and int(disc.r) > 100 and not disc.memory and not disc.waiting
+								same += 1 if free and disc.gesture == shape else 0
+								shape = str(disc.gesture) if kind == "gold" or (kind == "trick" and int(disc.r) > 100) else ""
+						row += 1
+						run_max = maxi(run_max, row)
+				run.events.clear()
+		share[level] = roundi(100.0 * gestures / total)
+		check(run_max <= 2, "no máximo 2 gestos seguidos (nível %d: %d)" % [level, run_max])
+		check(repeats == 0, "nunca a mesma especial seguida (nível %d: %d)" % [level, repeats])
+		check(same == 0, "nunca o mesmo desenho seguido (nível %d: %d)" % [level, same])
+		check(corners == 0, "o gato não repete o canto (nível %d: %d)" % [level, corners])
+		check(finals.all(func(k: String) -> bool: return ["tap", "cat", "pops"].has(k)), "final só com rápidas (nível %d): %s" % [level, str(finals.filter(func(k: String) -> bool: return not ["tap", "cat", "pops"].has(k)))])
+		check(share[level] >= 40 and share[level] <= 65, "gestos são cerca de metade (nível %d: %d%%)" % [level, share[level]])
+	print("  gestos por nível (%): ", share)
+
+
+## Deixa a jogada `kind` na tela (seguindo o robô) e devolve {run, disc}.
+func _touch_run(level: int, kind: String, want: Callable = Callable()) -> Array:
+	var run := _find(level, func(r: Object, x: Dictionary) -> bool: return x.kind == kind and (not want.is_valid() or bool(want.call(r, x))))
+	check(run != null, "aparece %s no nível %d" % [kind, level])
+	var disc: Dictionary = run.discs.filter(func(x: Dictionary) -> bool: return x.kind == kind and x.state == "in")[0]
+	return [run, disc]
+
+
+func _tap_at(run: Object, pos: Vector2) -> void:
+	run.finger_down(pos)
+	run.finger_up(pos)
+	run.step()
+
+
+func _wait(run: Object, disc: Dictionary) -> void:
+	var guard := 0
+	while (disc.state == "in" or disc.state == "live") and guard < 1200:
+		guard += 1
+		run.step()
+
+
+func _touches() -> void:
+	# Tap: toque fora não pune; os toques contam e fecham em Perfeito.
+	for row: Array in [[1, 1], [5, 2], [8, 3]]:
+		var got := _touch_run(row[0], "tap")
+		var run: Object = got[0]
+		var disc: Dictionary = got[1]
+		var center := Vector2(disc.x, disc.y)
+		check(int(disc.need) == row[1], "toques no nível %d: %d" % [row[0], int(disc.need)])
+		var misses := int(run.counts.missed)
+		var chain := int(run.chain)
+		_tap_at(run, center + Vector2(0, -float(disc.r) - 40.0))
+		check(disc.made == 0.0 and disc.state != "done" and run.counts.missed == misses and run.chain == chain, "toque fora não pune")
+		var points := int(run.score)
+		for i in row[1]:
+			_tap_at(run, center + Vector2(float(disc.r) + 18.0, 0))
+		check(disc.state == "done" and run.score >= points + 15 and run.chain == chain + 1 and _types(run).has("tap"), "tap acerta")
+		got = _touch_run(row[0], "tap")
+		run = got[0]
+		disc = got[1]
+		misses = int(run.counts.missed)
+		_wait(run, disc)
+		check(disc.state == "missed" and run.counts.missed == misses + 1, "tap erra por tempo")
+	# Gatinho: pula de canto, nunca o mesmo, e conta quando pego; escapou é erro.
+	var got := _touch_run(1, "cat")
+	var run: Object = got[0]
+	var disc: Dictionary = got[1]
+	check(int(disc.need) >= 2 and int(disc.need) <= 3, "1 ou 2 pulos no nível 1: %d" % int(disc.need))
+	var cats := int(run.counts.cat)
+	_tap_at(run, Vector2(0, 300))
+	check(disc.made == 0.0, "tocar longe do gato não faz nada")
+	run.events.clear()
+	while disc.state == "in" or disc.state == "live":
+		var spot := Vector2(disc.x, disc.y)
+		_tap_at(run, spot + Vector2(60, 0))
+		if disc.state != "done":
+			check(Vector2(disc.x, disc.y) != spot and absf(float(disc.x)) <= 106.0 and float(disc.y) >= 535.0 and float(disc.y) <= 680.0, "pulou para outro canto")
+	check(disc.state == "done" and run.counts.cat == cats + 1 and _types(run).has("cat_hop") and _types(run).has("cat_caught"), "gato pego")
+	got = _touch_run(1, "cat")
+	run = got[0]
+	disc = got[1]
+	cats = int(run.counts.cat)
+	run.events.clear()
+	_wait(run, disc)
+	check(disc.state == "missed" and run.counts.cat == cats and _types(run).has("cat_escape") and _types(run).has("miss"), "gato escapou")
+	# Atravessando: um toque só, do nível 4 em diante.
+	got = _touch_run(4, "cat", func(_r: Object, x: Dictionary) -> bool: return x.cross)
+	run = got[0]
+	disc = got[1]
+	check(int(disc.need) == 1 and absf(float(disc.x)) > 190.0, "entra por um lado")
+	var side := signf(float(disc.x))
+	while absf(float(disc.x)) > 40.0:
+		run.step()
+	check(signf(float(disc.x)) == side and disc.state != "missed", "atravessa a tela")
+	_tap_at(run, Vector2(disc.x, disc.y))
+	check(disc.state == "done", "um toque pega o que corre")
+	# Escova: parado ou fora não enche; vai e vem dentro da bolha completa.
+	got = _touch_run(2, "rub")
+	run = got[0]
+	disc = got[1]
+	var center := Vector2(disc.x, disc.y)
+	_tap_at(run, center)
+	run.finger_down(center + Vector2(-170, -170))
+	run.step()
+	run.finger_move(center + Vector2(170, -170))
+	run.step()
+	run.finger_up(center)
+	run.step()
+	check(disc.made == 0.0 and disc.state != "done", "por fora não escova")
+	run.finger_down(center)
+	run.step()
+	for i in 4:
+		run.finger_move(center + Vector2(45 if i % 2 == 0 else -45, 0))
+		run.step()
+	check(float(disc.made) > 200.0 and disc.state != "done", "meio escovado")
+	for i in 60:
+		run.step()
+	check(float(disc.progress) > 0.4, "a escova não escorre parada")
+	for i in 5:
+		run.finger_move(center + Vector2(45 if i % 2 == 0 else -45, 0))
+		run.step()
+	check(disc.state == "done" and _types(run).has("rub"), "escovou 520 u")
+	run.finger_up(center)
+	got = _touch_run(2, "rub")
+	_wait(got[0], got[1])
+	check(got[1].state == "missed", "escova erra por tempo")
+	# Bolhas: uma por uma, todas num risco só e erro por tempo.
+	for row: Array in [[3, 3], [5, 4], [8, 5]]:
+		got = _touch_run(row[0], "pops")
+		run = got[0]
+		disc = got[1]
+		check((disc.targets as Array).size() == row[1], "bolhas no nível %d" % row[0])
+		var first: Dictionary = disc.targets[0]
+		_tap_at(run, Vector2(first.x, first.y))
+		check(first.popped and disc.made == 1.0 and disc.state != "done", "estoura uma")
+		var moved := Vector2(disc.targets[1].x, disc.targets[1].y)
+		for i in 20:
+			run.step()
+		check(Vector2(disc.targets[1].x, disc.targets[1].y) != moved, "as bolhas boiam")
+		for target: Dictionary in disc.targets:
+			_tap_at(run, Vector2(target.x, target.y))
+		check(disc.state == "done", "uma por uma")
+		got = _touch_run(row[0], "pops")
+		run = got[0]
+		disc = got[1]
+		# Só dois pontos por trecho: o dedo passa por cima, sem amostrar dentro da bolha.
+		run.finger_down(Vector2(disc.targets[0].x - 90.0, disc.targets[0].y))
+		run.step()
+		for target: Dictionary in disc.targets:
+			run.finger_move(Vector2(target.x, target.y))
+			run.step()
+		run.finger_up(Vector2.ZERO)
+		run.step()
+		check(disc.state == "done", "passando o dedo estoura todas")
+		got = _touch_run(row[0], "pops")
+		_wait(got[0], got[1])
+		check(got[1].state == "missed", "bolhas erram por tempo")
+	# Dedo que já estava na tela só conta depois de andar.
+	var stale := _find(1, func(_r: Object, x: Dictionary) -> bool: return x.kind == "trick")
+	var before: Dictionary = stale.discs.filter(func(x: Dictionary) -> bool: return x.state == "in")[0]
+	stale.finger_down(Vector2(-150, 760))
+	stale.step()
+	var guard := 0
+	while guard < 3000 and not stale.done:
+		guard += 1
+		stale.step()
+		var taps: Array = stale.discs.filter(func(x: Dictionary) -> bool: return x.kind == "tap" and x.state == "in")
+		if not taps.is_empty():
+			check(taps[0].made == 0.0, "dedo parado não toca")
+			break
+	check(before.state != "done", "o disco de antes venceu")
+	# Ensino: o anel (e o gato) esperam.
+	for kind: String in TOUCH:
+		var teach := _find(4, func(_r: Object, x: Dictionary) -> bool: return x.kind == kind and x.waiting, {"teach": [kind]})
+		var taught: Dictionary = teach.discs.filter(func(x: Dictionary) -> bool: return x.kind == kind and x.state == "in")[0]
+		for i in 400:
+			teach.step()
+		check(float(taught.left) == 1.0 and not taught.cross, "primeira vez de %s: anel parado" % kind)
 
 
 func _trace(disc: Dictionary) -> PackedVector2Array:
@@ -467,6 +728,7 @@ func _lesson() -> void:
 		var live: Array = run.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live")
 		if not live.is_empty():
 			gold = gold or (live[0].gold and run.card == 9)
+			check(live[0].kind != "cat", "primeira aula sem gatinho")
 			_swipe(run, _trace(live[0]))
 		else:
 			run.step()
@@ -488,6 +750,28 @@ func _lesson() -> void:
 	run = motor.call("new_run", motor.call("plan", "lesson", 1, 4, {"trick": "sit", "veteran": true}))
 	run.step()
 	check(run.discs[0].timed, "veterano já começa com o anel")
+
+
+	# Truque já conhecido: outro desenho nos cartões 5 e 7 e o gatinho no 6.
+	plan = motor.call("plan", "lesson", 1, 9, {"trick": "paw"})
+	run = motor.call("new_run", plan)
+	var shapes := {}
+	while not run.done:
+		var live: Array = run.discs.filter(func(x: Dictionary) -> bool: return x.state == "in" or x.state == "live")
+		if live.is_empty():
+			run.step()
+		elif live[0].kind == "cat":
+			shapes[run.card] = "cat"
+			check(int(live[0].need) == 2, "gatinho de 1 pulo na aula")
+			round_bot.call("touch", run, live[0])
+			run.step()
+		else:
+			shapes[run.card] = live[0].gesture
+			_swipe(run, _trace(live[0]))
+		run.events.clear()
+	check(shapes[5] == "cat" and shapes[4] != "hook" and shapes[6] != "hook" and shapes[0] == "hook" and shapes[9] == "hook",
+			"desenhos da aula: " + str(shapes))
+	check(motor.call("paws", plan, run) == 3, "3 estrelas com gatinho")
 
 
 func _single() -> void:

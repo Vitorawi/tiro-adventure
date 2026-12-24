@@ -133,6 +133,8 @@ func _show_pay() -> void:
 	check(offer.get("level") == 1 and offer.get("first_today") and offer.plan.mode == "show", "oferta do show: " + str(offer.get("level")))
 	check((offer.plan.tricks as Array).has("talk") and (offer.plan.tricks as Array).size() == 4, "inclui os da Nina: " + str(offer.plan.tricks))
 	check((offer.plan.teach as Array).has("butterfly") and (offer.plan.teach as Array).has("memory"), "novidades por ver")
+	for kind: String in ["tap", "cat", "rub", "pops"]:
+		check((offer.plan.teach as Array).has(kind), "ensina " + kind)
 	check(state.call("start_trick_show").has("error") and state.call("start_trick_lesson", "sit") != "", "uma partida de cada vez")
 	state.call("cancel_trick_show")
 	check(state.call("trick_show_finish", {}).has("error"), "show cancelado não paga")
@@ -187,8 +189,11 @@ func _challenge_and_hats() -> void:
 	week.play.erase("show_hat")
 	var owned := func() -> Array:
 		return (state.call("show_hats") as Array).filter(func(h: Dictionary) -> bool: return h.owned).map(func(h: Dictionary) -> String: return h.id)
-	check(owned.call() == ["bow"] and state.call("show_hat") == "bow", "só o lacinho no começo")
-	check(state.call("use_show_hat", "crown") == "Nível 10" and state.call("show_hat") == "bow", "trancada explica")
+	check(owned.call() == ["bandana"] and state.call("show_hat") == "bandana", "só a bandana no começo")
+	week.play["show_hat"] = "bow"
+	check(state.call("show_hat") == "bandana", "o antigo lacinho cai na bandana")
+	week.play.erase("show_hat")
+	check(state.call("use_show_hat", "crown") == "Nível 10" and state.call("show_hat") == "bandana", "trancada explica")
 	check(state.call("use_show_hat", "none") == "" and state.call("show_hat") == "none", "sem fantasia")
 	week.play["show_level"] = 9
 	week.play["show_xp"] = 0
@@ -213,7 +218,7 @@ func _save() -> void:
 			saved.week.play.erase(key)
 	saved.week.tutorial["lesson"] = {"id": "sit", "step": 4, "points": 8, "period": 3}
 	state.call("from_dict", saved)
-	check(state.call("trick_show_level") == 1 and state.call("show_hat") == "bow" and state.call("show_progress").xp == 0, "save antigo carrega")
+	check(state.call("trick_show_level") == 1 and state.call("show_hat") == "bandana" and state.call("show_progress").xp == 0, "save antigo carrega")
 	state.get("inventory").add("apple_biscuit", 1)
 	check(state.call("start_trick_lesson", "sit") == "", "aula abre no save antigo")
 	state.call("cancel_trick_lesson", "sit")

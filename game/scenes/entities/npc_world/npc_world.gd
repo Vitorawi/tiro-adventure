@@ -96,7 +96,7 @@ func _refresh_badge_inner() -> void:
 	_badge_stale = false
 	if friend_id != "" and GameState.friend_unlocked(friend_id):
 		_set_badge("ready" if friend_visit else "")
-		_snack.texture = Database.item_icon(GameState.friend_like_item(friend_id))
+		UiKit.fit_sprite(_snack, Database.item_icon(GameState.friend_like_item(friend_id)), 32.0)
 		_snack.visible = not friend_visit and str(GameState.friend_state.entry(friend_id).last_window) != GameState.friend_window()
 		return
 	_snack.visible = false

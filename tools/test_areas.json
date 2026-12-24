@@ -221,6 +221,7 @@
     "secret_stew_test",
     "meal_ui_test",
     "dish_engine_test",
+    "dish_art_test",
     "cook_dishes_test",
     "cook_together_test",
     "growth_week_test",
@@ -1178,6 +1179,10 @@
     },
     "dishes": {
       "paths": [
+        "game/scripts/ui/dish_art.gd",
+        "game/data/dish_art.json",
+        "tools/pratos_pecas_art.py",
+        "game/tests/dish_art_test.gd",
         "game/data/recipe_book.json",
         "game/scripts/ui/recipe_book_ui.gd",
         "game/tests/recipe_book_test.gd",
@@ -1198,6 +1203,7 @@
         "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
+        "dish_art_test",
         "recipe_book_test",
         "chef_skills_test",
         "dish_engine_test",
@@ -1213,6 +1219,10 @@
     },
     "cooking": {
       "paths": [
+        "game/scripts/ui/dish_art.gd",
+        "game/data/dish_art.json",
+        "tools/pratos_pecas_art.py",
+        "game/tests/dish_art_test.gd",
         "game/data/recipe_book.json",
         "game/scripts/ui/recipe_book_ui.gd",
         "game/scripts/ui/codex_ui.gd",
@@ -1227,6 +1237,7 @@
         "game/tests/recipe_book_test.gd"
       ],
       "tests": [
+        "dish_art_test",
         "chef_skills_test",
         "recipe_book_test",
         "cook_invent_test",

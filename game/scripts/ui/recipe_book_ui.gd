@@ -155,6 +155,19 @@ static func art(name: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
+## Desenho de um prato do Livro: conhecido mostra o prato montado (ou a ilustração própria da receita fixa);
+## por descobrir fica com a tigela "?".
+static func dish_texture(entry: Dictionary) -> Texture2D:
+	if not bool(entry.get("known", true)):
+		return bowl_texture(str(entry.type), false)
+	var picture: Texture2D = null
+	if str(entry.get("recipe", "")) != "":
+		picture = StationWood.food_texture(str(entry.item))
+	if picture == null:
+		picture = DishArt.compose(str(entry.type), entry.ingredients)
+	return picture if picture != null else bowl_texture(str(entry.type))
+
+
 ## Tigela ilustrada do tipo (ou a da receita nova); tipo sem arte própria usa o ícone do prato.
 static func bowl_texture(type_id: String, known: bool = true) -> Texture2D:
 	var texture := art("bowl_" + type_id) if known else art("bowl_new")

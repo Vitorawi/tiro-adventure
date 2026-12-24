@@ -13,6 +13,10 @@ const RULES := preload("res://scripts/ui/gesture_rules.gd")
 const INPUT_DOWN := 0
 const INPUT_MOVE := 1
 const INPUT_UP := 2
+## Jogadas de toque (não são gesto): entram na mesma fila, com o mesmo anel.
+const TOUCH_KINDS: Array[String] = ["tap", "cat", "rub", "pops"]
+## Tudo o que quebra a série de gestos (as de toque e o "Fica!").
+const SPECIALS: Array[String] = ["stay", "tap", "cat", "rub", "pops"]
 
 static var _data: Dictionary = {}
 static var _paths: Dictionary = {}
@@ -55,6 +59,36 @@ static func path(gesture: String) -> PackedVector2Array:
 				raw = _poly([Vector2(-0.96, 0.46), Vector2(-0.34, -0.46), Vector2(0.34, 0.46), Vector2(0.96, -0.46)], 0.14)
 			"double_up":
 				raw = _poly([Vector2(-0.62, 0.82), Vector2(-0.62, -0.82), Vector2(0.62, 0.82), Vector2(0.62, -0.82)], 0.18)
+			"up_slant":
+				raw = _poly([Vector2(-0.52, 0.82), Vector2(0.52, -0.82)], 0.0)
+			"up_arc":
+				raw = _bezier(Vector2(0.36, 0.9), Vector2(-0.6, 0.45), Vector2(-0.6, -0.45), Vector2(0.36, -0.9))
+			"down_slant":
+				raw = _poly([Vector2(-0.52, -0.82), Vector2(0.52, 0.82)], 0.0)
+			"down_arc":
+				raw = _bezier(Vector2(-0.72, -0.82), Vector2(0.05, -0.78), Vector2(-0.05, 0.8), Vector2(0.72, 0.82))
+			"hook_left":
+				raw = _poly([Vector2(0.55, -0.88), Vector2(0.55, 0.6), Vector2(-0.75, 0.6)], 0.38)
+			"smile":
+				for i in 65:
+					var a := PI - PI * i / 64.0
+					raw.append(Vector2(cos(a) * 0.86, sin(a) * 1.05 - 0.48))
+			"cw_spiral":
+				raw = _spiral(deg_to_rad(-120.0), deg_to_rad(486.0))
+			"ccw_spiral":
+				raw = _spiral(deg_to_rad(-60.0), deg_to_rad(-486.0))
+			"wave":
+				for i in 97:
+					var t := i / 96.0
+					raw.append(Vector2(lerpf(-0.95, 0.95, t), -0.4 * sin(t * PI * 3.0)))
+			"zigzag_down":
+				raw = _poly([Vector2(0.46, -0.96), Vector2(-0.46, -0.34), Vector2(0.46, 0.34), Vector2(-0.46, 0.96)], 0.14)
+			"hop":
+				# Bolinha quicando: dois arcos da esquerda para a direita.
+				for hop in 2:
+					for i in range(0 if hop == 0 else 1, 49):
+						var t := i / 48.0
+						raw.append(Vector2(-0.92 + 0.92 * (hop + t), 0.5 - 0.92 * pow(maxf(0.0, sin(t * PI)), 0.65)))
 			_:
 				raw = _poly([Vector2(0, 0.92), Vector2(0, -0.92)], 0.0)
 		_paths[gesture] = RULES._by_count(raw, PATH_POINTS)
@@ -117,6 +151,23 @@ static func _arc(from: float, sweep: float, radius: float) -> PackedVector2Array
 	return out
 
 
+static func _bezier(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 65:
+		out.append(a.bezier_interpolate(b, c, d, i / 64.0))
+	return out
+
+
+## Caracol de fora para dentro (com vão entre as voltas, para a trilha não encostar nela mesma).
+static func _spiral(from: float, sweep: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 129:
+		var t := i / 128.0
+		var a := from + sweep * t
+		out.append(Vector2(cos(a), sin(a)) * lerpf(0.92, 0.24, t))
+	return out
+
+
 static func plan(mode: String, level: int, seed: int, options := {}) -> Dictionary:
 	var out := {"mode": mode, "level": clampi(level, 1, (data().levels as Array).size()), "seed": seed}
 	match mode:
@@ -146,6 +197,7 @@ static func plan(mode: String, level: int, seed: int, options := {}) -> Dictiona
 		_:
 			out.mode = "single"
 			out.trick = str(options.get("trick", "sit"))
+			out.gesture = str(options.get("gesture", ""))
 			out.limit = float(options.get("limit", data().lesson.single_limit))
 	return out
 
@@ -240,7 +292,7 @@ class Run extends RefCounted:
 	var dark := false
 	var wish: Dictionary = {}
 	var crowd := 0
-	var counts := {"perfect": 0, "chain": 0, "gold": 0, "wish": 0, "stay": 0, "shoo": 0, "hits": 0, "missed": 0}
+	var counts := {"perfect": 0, "chain": 0, "gold": 0, "wish": 0, "stay": 0, "shoo": 0, "cat": 0, "hits": 0, "missed": 0}
 	var results: Array[int] = []
 	var card := 0
 	var events: Array[Dictionary] = []
@@ -263,7 +315,11 @@ class Run extends RefCounted:
 	var _spawned := 0
 	var _in_act := 0
 	var _since_gold := 0
+	var _gesture_run := 0      # gestos seguidos desde a última jogada especial
+	var _last_special := ""
+	var _corner := -1          # canto do último gatinho
 	var _picked: Array[String] = []
+	var _last_shape := ""  # desenho do gesto anterior
 	var _taught: Array = []
 
 	func _init(plan_data: Dictionary) -> void:
@@ -405,21 +461,93 @@ class Run extends RefCounted:
 				return disc
 		return {}
 
-	func _make(kind: String, trick: String, x: float, r: float) -> Dictionary:
-		_serial += 1
-		var def := TrickPlay.trick_def(trick)
-		var trail := TrickPlay.path(str(def.gesture))
-		# A seta tem de caber dentro do anel: o par e a dobradinha desenham um pouco menor.
+	## Tamanho do desenho: a seta tem de caber dentro do anel (o par e a dobradinha desenham um pouco menor).
+	func _size_of(kind: String, gesture: String, r: float) -> float:
 		var draw := float(d.disc.draw)
 		if r <= float(d.disc.pair_r):
 			draw = float(d.disc.draw_pair)
 		elif kind == "double":
 			draw = float(d.disc.draw_double)
-		return {"id": _serial, "kind": kind, "trick": trick, "tricks": [trick], "gesture": str(def.gesture), "x": x,
-				"y": float(d.disc.y), "r": r, "size": TrickPlay.fit_size(r * draw, trail), "born": time, "left": 1.0, "timed": true,
+		elif gesture.ends_with("_spiral"):
+			draw = float(d.disc.draw_spiral)
+		return TrickPlay.fit_size(r * draw, TrickPlay.path(gesture))
+
+	func _reshape(disc: Dictionary, gesture: String) -> void:
+		disc.gesture = gesture
+		disc.path = TrickPlay.path(gesture)
+		disc.size = _size_of(str(disc.kind), gesture, float(disc.r))
+
+	## Desenhos do truque além do de sempre.
+	func _other_shapes(trick: String) -> Array:
+		var def := TrickPlay.trick_def(trick)
+		return (def.get("shapes", []) as Array).filter(func(g: Variant) -> bool: return str(g) != str(def.gesture))
+
+	func _make(kind: String, trick: String, x: float, r: float, gesture: String = "") -> Dictionary:
+		_serial += 1
+		var def := TrickPlay.trick_def(trick)
+		var shape := str(def.gesture) if gesture == "" else gesture
+		var trail := TrickPlay.path(shape)
+		return {"id": _serial, "kind": kind, "trick": trick, "tricks": [trick], "gesture": shape, "x": x,
+				"y": float(d.disc.y), "r": r, "size": _size_of(kind, shape, r), "born": time, "left": 1.0, "timed": true,
 				"progress": 0.0, "locked": "", "hidden": false, "requested": false, "gold": false, "hold": 0.0,
 				"state": "in", "path": trail, "mid": -1, "half": false, "memory": false, "vx": 0.0, "home": x,
-				"duration": 0.0, "used": 0.0, "strokes": 0, "floor": 0, "waiting": false, "gone": 0.0, "card": -1}
+				"duration": 0.0, "used": 0.0, "strokes": 0, "floor": 0, "waiting": false, "gone": 0.0, "card": -1,
+				"need": 1, "made": 0.0, "targets": [], "cross": false}
+
+	## Disco de uma jogada de toque (sem truque nem trilha).
+	func _make_touch(kind: String) -> Dictionary:
+		var cfg: Dictionary = d[kind]
+		var disc := _make(kind, "sit", 0.0, float(cfg.r))
+		disc.trick = ""
+		disc.tricks = []
+		disc.gesture = ""
+		disc.path = PackedVector2Array()
+		disc.size = 0.0
+		return disc
+
+	## `hops` = quantas vezes o gatinho pula antes de ser pego (0 toques a mais = pego no primeiro).
+	func _setup_touch(disc: Dictionary, final: bool) -> void:
+		match str(disc.kind):
+			"tap":
+				disc.need = 3 if level >= int(d.tap.three_from) else (2 if level >= int(d.tap.two_from) else 1)
+				if mode != "show":
+					disc.need = 1
+			"rub":
+				disc.need = float(d.rub.need)
+			"pops":
+				var count := 5 if level >= int(d.pops.five_from) else (4 if level >= int(d.pops.four_from) else 3)
+				disc.need = count
+				var targets: Array = []
+				for spot: Array in d.pops.spots[str(count)]:
+					var at := Vector2(float(spot[0]), float(disc.y) + float(spot[1]))
+					targets.append({"x": at.x, "y": at.y, "home_x": at.x, "home_y": at.y, "popped": false})
+				disc.targets = targets
+
+	## Gatinho num canto; `cross` = atravessa correndo (um toque só).
+	func _setup_cat(disc: Dictionary, hops: int, cross: bool) -> void:
+		disc.cross = cross
+		if cross:
+			var side := 1.0 if _rng.randi_range(0, 1) == 0 else -1.0
+			disc.need = 1
+			disc.x = float(d.cat.from_x) * side
+			disc.y = float(d.cat.cross_y)
+			disc.vx = -2.0 * float(d.cat.from_x) * side / maxf(0.1, float(disc.duration))
+			return
+		disc.need = hops + 1
+		_hop(disc)
+
+	## Outro canto, nunca o mesmo duas vezes seguidas.
+	func _hop(disc: Dictionary) -> void:
+		var corners: Array = d.cat.corners
+		var pick := _rng.randi_range(0, corners.size() - 1)
+		if _corner >= 0:
+			pick = _rng.randi_range(0, corners.size() - 2)
+			if pick >= _corner:
+				pick += 1
+		_corner = pick
+		disc.x = float(corners[pick][0])
+		disc.y = float(corners[pick][1])
+		disc.home = disc.x
 
 	func _spawn() -> void:
 		var made: Array[Dictionary] = []
@@ -429,7 +557,7 @@ class Run extends RefCounted:
 			"show":
 				made = _spawn_show()
 			_:
-				var disc := _make("trick", str(plan.trick), 0.0, float(d.disc.r))
+				var disc := _make("trick", str(plan.trick), 0.0, float(d.disc.r), str(plan.get("gesture", "")))
 				disc.timed = false
 				made = [disc]
 		_history.clear()
@@ -446,6 +574,12 @@ class Run extends RefCounted:
 		var cards := int(d.lesson.cards)
 		var last := card == cards - 1
 		var free := card < int(d.lesson.free_cards) and not bool(plan.veteran)
+		if card == int(d.lesson.cat_card) and not bool(plan.first_ever):
+			var cat := _make_touch("cat")
+			cat.card = card
+			cat.duration = float(d.lesson.ring)
+			_setup_cat(cat, int(d.lesson.cat_hops), false)
+			return [cat]
 		var disc := _make("gold" if last else "trick", trick, 0.0, float(d.disc.gold_r if last else d.disc.r))
 		disc.card = card
 		disc.gold = last
@@ -457,34 +591,90 @@ class Run extends RefCounted:
 			disc.y = float(d.disc.y) + roundf(_rng.randf_range(-jitter, jitter))
 		if last:
 			events.append({"type": "finale"})
+		# Com o truque já conhecido, dois cartões trazem outro desenho.
+		if not bool(plan.fresh) and (d.lesson.shape_cards as Array).any(func(c: Variant) -> bool: return int(c) == card):
+			var shapes := _other_shapes(trick)
+			if not shapes.is_empty():
+				_reshape(disc, str(shapes[_rng.randi_range(0, shapes.size() - 1)]))
 		if (d.lesson.butterfly_cards as Array).any(func(c: Variant) -> bool: return int(c) == card) \
 				and not bool(plan.first_ever):
 			_land(disc)
 		return [disc]
+
+	## Sorteia o que vem: gesto ("trick"), par, dobradinha ou uma especial. `forced` = já vieram gestos demais.
+	func _pick_kind(cfg: Dictionary, final: bool, tricks: int, forced: bool) -> String:
+		var weights: Array = []
+		var all := 0.0
+		for kind: String in (d.show.final_kinds if final else TrickPlay.SPECIALS):
+			var weight := float(cfg.get(kind, 0.0))
+			all += weight
+			if weight > 0.0 and kind != _last_special:
+				weights.append([kind, weight])
+		var open := 0.0
+		for entry: Array in weights:
+			open += float(entry[1])
+		if weights.is_empty():
+			all = 0.0
+			if forced:
+				weights = [[_last_special, 1.0]]
+				open = 1.0
+		var double := 0.0 if final or tricks < 2 else float(cfg.get("double", 0.0))
+		var pair := float(cfg.get("pair", 0.0)) if tricks >= 2 else 0.0
+		var roll := _rng.randf()
+		if forced:
+			roll *= open
+		elif roll >= all:
+			if roll < all + double:
+				return "double"
+			return "pair" if roll < all + double + pair else "trick"
+		else:
+			roll *= open / all
+		for entry: Array in weights:
+			roll -= float(entry[1])
+			if roll < 0.0:
+				return str(entry[0])
+		return str((weights.back() as Array)[0]) if not weights.is_empty() else "trick"
 
 	func _spawn_show() -> Array[Dictionary]:
 		var cfg := TrickPlay.level_cfg(level)
 		var final := act == 2
 		var plain := _in_act < int(d.show.first_plain)
 		var tricks: Array = plan.tricks
+		var forced := _gesture_run >= int(d.show.max_plain)
 		var kind := "trick"
-		if not plain:
-			var roll := _rng.randf()
-			var stay := 0.0 if final else float(cfg.get("stay", 0.0))
-			var double := 0.0 if final or tricks.size() < 2 else float(cfg.get("double", 0.0))
-			var pair := float(cfg.get("pair", 0.0)) if tricks.size() >= 2 else 0.0
-			if roll < stay:
-				kind = "stay"
-			elif roll < stay + double:
-				kind = "double"
-			elif roll < stay + double + pair:
-				kind = "pair"
+		if forced or not plain:
+			kind = _pick_kind(cfg, final, tricks.size(), forced)
+		var duration := float(cfg.ring) * (float(d.show.final_ring) if final else 1.0) \
+				* (float(d.dark.ring) if dark else 1.0)
 		var gold := false
 		_since_gold += 1
 		if kind == "trick" and not plain and _since_gold >= 6 and (_rng.randf() < 0.3 or _since_gold >= 11):
 			gold = true
 			_since_gold = 0
+		if TrickPlay.SPECIALS.has(kind):
+			_gesture_run = 0
+			_last_special = kind
+		else:
+			_gesture_run += 1
 		var made: Array[Dictionary] = []
+		if TrickPlay.TOUCH_KINDS.has(kind):
+			var touch := _make_touch(kind)
+			touch.duration = duration * float((d[kind] as Dictionary).ring)
+			_setup_touch(touch, final)
+			made.append(touch)
+			wish = {}
+			if kind == "cat":
+				var teaching: bool = (plan.teach as Array).has("cat") and not _taught.has("cat")
+				var cross := not final and not teaching and level >= int(d.cat.cross_from) and _rng.randf() < float(d.cat.cross)
+				var hops := 1 if final else _rng.randi_range(1, int(d.cat.max_hops if level >= int(d.cat.more_from) else d.cat.few_hops))
+				if not cross:
+					# Cada pulo a mais ganha um pouco de tempo: dá para alcançar em qualquer nível.
+					touch.duration = float(touch.duration) * (1.0 + float(d.cat.per_hop) * hops)
+				_setup_cat(touch, hops, cross)
+			_teach(made)
+			_spawned += 1
+			_in_act += 1
+			return made
 		var first := _pick_trick(tricks, "")
 		if kind == "pair":
 			var second := _pick_trick(tricks, first)
@@ -507,8 +697,6 @@ class Run extends RefCounted:
 				disc.mid = joined.mid
 			made.append(disc)
 			wish = {}
-		var duration := float(cfg.ring) * (float(d.show.final_ring) if final else 1.0) \
-				* (float(d.dark.ring) if dark else 1.0)
 		var memory := not plain and not final and (kind == "trick") and not gold \
 				and _rng.randf() < float(cfg.get("memory", 0.0))
 		var moving := not plain and not final and made.size() == 1 and _rng.randf() < float(cfg.get("drift", 0.0))
@@ -517,8 +705,6 @@ class Run extends RefCounted:
 			match str(disc.kind):
 				"double":
 					disc.duration = duration * 1.6
-				"stay":
-					disc.duration = duration
 			if memory:
 				disc.memory = true
 			if moving:
@@ -534,6 +720,16 @@ class Run extends RefCounted:
 				elif visit < butterfly_chance + hen_chance:
 					_invade(made)
 		_teach(made)
+		# O mesmo truque com outro desenho (metade das vezes o de sempre), nunca o mesmo desenho duas vezes seguidas.
+		if made.size() == 1:
+			var disc := made[0]
+			var other := _rng.randf() >= float(d.show.base_shape) or str(disc.gesture) == _last_shape
+			if str(disc.kind) == "trick" and not disc.gold and not disc.memory and not disc.waiting and other:
+				var shapes := _other_shapes(str(disc.trick)).filter(func(g: Variant) -> bool: return str(g) != _last_shape)
+				if not shapes.is_empty():
+					_reshape(disc, str(shapes[_rng.randi_range(0, shapes.size() - 1)]))
+			if str(disc.kind) in ["trick", "gold"]:
+				_last_shape = str(disc.gesture)
 		_spawned += 1
 		_in_act += 1
 		return made
@@ -544,7 +740,8 @@ class Run extends RefCounted:
 		for disc in made:
 			for news: Array in [["butterfly", disc.locked == "butterfly"], ["hen", disc.locked == "hen"],
 					["pair", disc.requested], ["stay", disc.kind == "stay"], ["double", disc.kind == "double"],
-					["memory", disc.memory]]:
+					["memory", disc.memory], ["tap", disc.kind == "tap"], ["cat", disc.kind == "cat"],
+					["rub", disc.kind == "rub"], ["pops", disc.kind == "pops"]]:
 				if news[1] and (plan.teach as Array).has(news[0]) and not _taught.has(news[0]):
 					found = news[0]
 		if found == "":
@@ -652,6 +849,10 @@ class Run extends RefCounted:
 			_finger = false  # o toque que espanta não começa traço
 			stroke = PackedVector2Array()
 			return
+		var touch := _touch_disc()
+		if not touch.is_empty():
+			_touch_down(touch, pos)
+			return
 		_engage(pos)
 
 	func _move(pos: Vector2) -> void:
@@ -668,6 +869,10 @@ class Run extends RefCounted:
 		elif stroke.is_empty():
 			return
 		stroke.append(pos)
+		var touch := _touch_disc()
+		if not touch.is_empty():
+			_touch_move(touch, from, pos)
+			return
 		if _target < 0:
 			if _any_active():
 				_engage(stroke[0])
@@ -685,12 +890,83 @@ class Run extends RefCounted:
 		if float(disc.progress) > before:
 			events.append({"type": "paint", "disc": disc.id, "progress": disc.progress})
 
+	## A jogada de toque na tela agora (nunca vem junto de outro disco).
+	func _touch_disc() -> Dictionary:
+		for disc in discs:
+			if _active(disc) and TrickPlay.TOUCH_KINDS.has(str(disc.kind)):
+				return disc
+		return {}
+
+	## Toque fora não pune nem conta erro.
+	func _touch_down(disc: Dictionary, pos: Vector2) -> void:
+		var center := Vector2(disc.x, disc.y)
+		match str(disc.kind):
+			"tap":
+				if pos.distance_to(center) > float(disc.r) + float(d.tap.reach):
+					return
+				disc.made += 1.0
+				disc.progress = float(disc.made) / float(disc.need)
+				events.append({"type": "tap", "disc": disc.id, "n": int(disc.made)})
+				if disc.made >= float(disc.need):
+					_hit(disc, true)
+			"cat":
+				if pos.distance_to(center) > float(d.cat.reach):
+					return
+				disc.made += 1.0
+				if disc.made >= float(disc.need):
+					events.append({"type": "cat_caught", "disc": disc.id, "x": disc.x, "y": disc.y})
+					_hit(disc, true)
+					return
+				var from := center
+				_hop(disc)
+				events.append({"type": "cat_hop", "disc": disc.id, "x": disc.x, "y": disc.y, "from_x": from.x, "from_y": from.y})
+			"pops":
+				_pop_along(disc, pos, pos)
+
+	func _touch_move(disc: Dictionary, from: Vector2, pos: Vector2) -> void:
+		match str(disc.kind):
+			"pops":
+				_pop_along(disc, from, pos)
+			"rub":
+				var center := Vector2(disc.x, disc.y)
+				var reach := float(disc.r) + float(d.rub.reach)
+				var pieces := maxi(1, ceili(from.distance_to(pos) / 6.0))
+				var step := from.distance_to(pos) / pieces
+				var before := float(disc.made)
+				for i in pieces:
+					if from.lerp(pos, (i + 0.5) / pieces).distance_to(center) <= reach:
+						disc.made += step
+				if disc.made <= before:
+					return
+				disc.progress = minf(1.0, float(disc.made) / float(disc.need))
+				events.append({"type": "rub", "disc": disc.id, "progress": disc.progress})
+				if disc.made >= float(disc.need):
+					_hit(disc, true)
+
+	## Estoura toda bolha que o dedo atravessou (o trecho entre dois pontos, não só o ponto).
+	func _pop_along(disc: Dictionary, from: Vector2, to: Vector2) -> void:
+		var targets: Array = disc.targets
+		for i in targets.size():
+			var target: Dictionary = targets[i]
+			if target.popped:
+				continue
+			var at := Vector2(float(target.x), float(target.y))
+			var near := from if from == to else Geometry2D.get_closest_point_to_segment(at, from, to)
+			if near.distance_to(at) > float(d.pops.reach):
+				continue
+			target.popped = true
+			disc.made += 1.0
+			disc.progress = float(disc.made) / float(disc.need)
+			events.append({"type": "pop_one", "disc": disc.id, "i": i, "x": at.x, "y": at.y})
+		if disc.made >= float(disc.need):
+			_hit(disc, true)
+
 	## Escolhe o disco mais perto do encosto e prepara os rastreadores da pintura.
 	func _engage(pos: Vector2) -> void:
 		var best: Dictionary = {}
 		var near := INF
 		for disc in discs:
-			if not _active(disc):
+			if not _active(disc) or TrickPlay.TOUCH_KINDS.has(str(disc.kind)):
 				continue
 			var distance := pos.distance_to(Vector2(disc.x, disc.y))
 			if distance < near:
@@ -851,15 +1127,23 @@ class Run extends RefCounted:
 				continue
 			if str(disc.state) == "in" and time - float(disc.born) >= float(d.disc.in_seconds):
 				disc.state = "live"
-			if disc.vx != 0.0:
+			if disc.cross:
+				disc.x += float(disc.vx) * TrickPlay.STEP if not disc.waiting else 0.0
+			elif disc.vx != 0.0:
 				disc.x += float(disc.vx) * TrickPlay.STEP
 				if absf(float(disc.x) - float(disc.home)) > float(d.drift.limit):
 					disc.x = float(disc.home) + float(d.drift.limit) * signf(float(disc.x) - float(disc.home))
 					disc.vx = -float(disc.vx)
 			if disc.memory and not disc.hidden and time - float(disc.born) >= float(d.memory.show):
 				disc.hidden = true
+			for j in (disc.targets as Array).size():
+				# As bolhas boiam; a tela desenha onde o motor diz.
+				var target: Dictionary = disc.targets[j]
+				var age := time - float(disc.born)
+				target.x = float(target.home_x) + sin(age * 1.7 + j * 2.1) * float(d.pops.float)
+				target.y = float(target.home_y) + cos(age * 1.3 + j * 1.3) * float(d.pops.float)
 			var painting := _finger and not _stale and _target == int(disc.id)
-			if not painting and float(disc.progress) > 0.0 and disc.kind != "stay":
+			if not painting and float(disc.progress) > 0.0 and disc.kind != "stay" and not TrickPlay.TOUCH_KINDS.has(str(disc.kind)):
 				var floor_at := int(disc.floor) / float((disc.path as PackedVector2Array).size() - 1)
 				disc.progress = maxf(floor_at, float(disc.progress) - TrickPlay.STEP / float(d.paint.drain))
 			if disc.kind == "stay" and painting:
@@ -889,6 +1173,8 @@ class Run extends RefCounted:
 			if _active(other) and int(other.id) != int(disc.id):
 				others = true
 		_close(disc, "missed")
+		if disc.kind == "cat":
+			events.append({"type": "cat_escape", "disc": disc.id, "x": disc.x, "y": disc.y})
 		events.append({"type": "miss", "disc": disc.id, "trick": disc.trick})
 		if others:
 			return  # par: os dois vencem juntos e contam um só
@@ -906,7 +1192,7 @@ class Run extends RefCounted:
 		var result := 2 if perfect else 1
 		var points := 0
 		var counted: bool = str(disc.locked) != "hen"
-		var trick := str((disc.tricks as Array)[-1])
+		var trick := str((disc.tricks as Array)[-1]) if not (disc.tricks as Array).is_empty() else ""
 		disc.progress = 1.0
 		_close(disc, "done")
 		counts.hits += 1
@@ -915,6 +1201,8 @@ class Run extends RefCounted:
 		if disc.kind == "stay":
 			counts.stay += 1
 			events.append({"type": "stay_done", "disc": disc.id})
+		elif disc.kind == "cat":
+			counts.cat += 1
 		if mode == "lesson":
 			results[card] = result
 		elif mode == "single":
@@ -940,7 +1228,7 @@ class Run extends RefCounted:
 				value *= float(d.points.final)
 			points = roundi(value)
 			score += points
-		events.append({"type": "hit", "disc": disc.id, "trick": trick, "result": result, "gold": disc.gold,
+		events.append({"type": "hit", "disc": disc.id, "kind": disc.kind, "trick": trick, "result": result, "gold": disc.gold,
 				"points": points, "chain": chain, "requested": disc.requested, "card": disc.card})
 		if mode == "lesson" and bool(plan.fresh) and card < 3 and trick == str(plan.trick):
 			events.append({"type": "attempt", "quality": ["clumsy", "almost", "good"][card]})

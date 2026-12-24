@@ -78,6 +78,9 @@ var _field_y := 0.0
 var _disc_layer: Node2D
 var _shadow: Sprite2D
 var _meal_item: Texture2D
+var _cats: Array[Dictionary] = []   # {node, bone, t, from, dir, caught}
+var _rub_left := 0.0
+var _heart_wait := 0.0
 
 # Tiro
 var _queue: Array[Dictionary] = []
@@ -123,7 +126,7 @@ var _confetti_tex: Texture2D
 
 
 ## Todas as imagens que a partida usa (a tela carrega algumas por quadro antes do `setup`).
-static func art_paths(show: bool, hat: String) -> Array[String]:
+static func art_paths(show: bool, hat: String, cats: bool = true) -> Array[String]:
 	var out: Array[String] = []
 	var images: Dictionary = TiroFigure.art().images
 	for name: String in images:
@@ -131,7 +134,10 @@ static func art_paths(show: bool, hat: String) -> Array[String]:
 			if name == "hat_" + hat:
 				out.append(PLAY + name + ".png")
 			continue
-		if not show and (name.begins_with("bloblo") or name.begins_with("lais")):
+		if not show and (name.begins_with("bloblo") or name.begins_with("lais") or name == "palm" or name == "brush"):
+			continue
+		# A bandana tem um desenho por pose: só quando ele está com ela. O gatinho só onde pode aparecer.
+		if (name.begins_with("neck_") and hat != "bandana") or (name.begins_with("cat_") and not cats):
 			continue
 		var file := str((images[name] as Dictionary).get("file", name))
 		var path := PLAY + file + ".png"
@@ -146,6 +152,11 @@ static func art_paths(show: bool, hat: String) -> Array[String]:
 			continue
 		for path: String in shared[key]:
 			out.append(path)
+	if cats:
+		out.append(DISC.BALL + "puff.png")
+		out.append(DISC.BONE)
+		for i in 6:
+			out.append(DISC.BALL + "cat_run_%d.png" % i)
 	return out
 
 
@@ -563,7 +574,12 @@ func _step_tiro(delta: float) -> void:
 		_step_t = 0.0
 		_trick_busy = false
 		var disc := _stay_disc()
-		if not disc.is_empty():
+		if _rub_left > 0.0 and disc.is_empty():
+			# De olhinho fechado, curtindo a escova.
+			pose = "chew"
+			if not reduced:
+				rotation_to = sin(time * 9.0) * 0.04
+		elif not disc.is_empty():
 			var hold := float(disc.hold)
 			var rate := 2.5 + 9.0 * hold
 			pose = "stay_1" if fposmod(time * rate, 1.0) > 0.5 else "stay_0"
@@ -627,11 +643,13 @@ func chest() -> Vector2:
 	return Vector2(180.0, feet_y - 80.0 * unit)
 
 
-func _toss_biscuit(delay: float) -> void:
+func _toss_biscuit(delay: float, from: Vector2 = Vector2.INF) -> void:
 	var node := _sprite(_tex(_shared.treat_bone[0]), Vector2.ZERO, Z_VISIT)
 	node.scale = Vector2.ONE * 46.0 / node.texture.get_width()
 	node.visible = false
-	_biscuits.append({"node": node, "t": -delay, "from": Vector2(322.0 if randf() > 0.5 else 38.0, feet_y - 235.0)})
+	if from == Vector2.INF:
+		from = Vector2(322.0 if randf() > 0.5 else 38.0, feet_y - 235.0)
+	_biscuits.append({"node": node, "t": -delay, "from": from})
 
 
 func _step_biscuits(delta: float) -> void:
@@ -653,6 +671,106 @@ func _step_biscuits(delta: float) -> void:
 			burst(to, GOLD, 5, 70.0, Vector2.INF, 14.0)
 			node.queue_free()
 			_biscuits.remove_at(i)
+
+
+# --- Jogadas de toque ------------------------------------------------------------------------------------------------
+
+## Mastiga depois de `delay` segundos (o biscoito do gatinho chegando).
+func _chew_after(delay: float) -> void:
+	_interrupt()
+	_trick_busy = true
+	_push("look_up", delay)
+	for i in 3:
+		_push("chew", CHEW * 0.25, Vector2(1.06, 0.94), Vector2.ONE)
+		_push("chew", CHEW * 0.25, Vector2.ONE, Vector2(1.03, 0.97))
+
+
+## Bate a pata (um toque na mão).
+func _pat() -> void:
+	_clear_queue()
+	_trick_busy = true
+	_push("paw_3", 0.05, Vector2(1.06, 0.95), Vector2.ONE)
+	_push("paw_4", 0.09)
+	_push("paw_5", 0.1, Vector2.ONE, Vector2(1.03, 0.97))
+
+
+func _bark() -> void:
+	_clear_queue()
+	_trick_busy = true
+	for i in 2:
+		_push("talk_3", 0.1, Vector2(0.97, 1.05), Vector2.ONE)
+		_push("talk_4", 0.1)
+	popup("Au!", tiro.position + Vector2(76, -150) * maxf(unit, 0.8), Color("ffd0c8"))
+
+
+## Pulinho curto: sai do chão e pousa.
+func _hop_up() -> void:
+	_clear_queue()
+	_trick_busy = true
+	var height := 0.0 if reduced else 20.0
+	_push("sit_0", 0.04, Vector2.ONE, Vector2(1.09, 0.91))
+	_push("sit_4", 0.1, Vector2(0.95, 1.06), Vector2.ONE, 0.0, height)
+	_push("sit_4", 0.1, Vector2.ONE, Vector2.ONE, height, 0.0)
+	_push("sit_0", 0.06, Vector2(1.08, 0.92), Vector2.ONE)
+
+
+func _puff(pos: Vector2, size_u: float = 84.0) -> void:
+	_emit(_tex(DISC.BALL + "puff.png"), pos, Vector2(0, -12), 0.4, size_u, Color.WHITE)
+	burst(pos, Color.WHITE, 7, 90.0)
+
+
+## O gatinho sai de cena: assustado, sem o osso (pego), ou correndo com ele (escapou).
+## Onde o gatinho estava: o susto dele, que some logo na nuvenzinha.
+func _hop_ghost(pos: Vector2) -> void:
+	var texture := DISC.tex("cat_shock")
+	_emit(texture, pos, Vector2(0, -150), 0.22, 96.0, Color.WHITE, 500.0)
+	var node: Sprite2D = _particles[posmod(_next_particle - 1, _particles.size())].node
+	node.rotation = 0.0
+
+
+func _cat_exit(pos: Vector2, caught: bool) -> void:
+	var dir := -1.0 if pos.x < 180.0 else 1.0
+	var node := _sprite(DISC.tex("cat_shock") if caught else DISC.cat_run(0), pos, Z_VISIT, "CatFlee")
+	node.flip_h = dir < 0.0
+	var height := 112.0 if caught else 92.0
+	node.scale = Vector2.ONE * height / node.texture.get_height()
+	var bone: Sprite2D = null
+	if not caught:
+		bone = _sprite(DISC.bone(), pos, Z_VISIT, "CatBone")
+		bone.scale = Vector2.ONE * 34.0 / bone.texture.get_width()
+	_cats.append({"node": node, "bone": bone, "t": 0.0, "from": pos, "dir": dir, "caught": caught})
+
+
+func _step_cats(delta: float) -> void:
+	for i in range(_cats.size() - 1, -1, -1):
+		var cat: Dictionary = _cats[i]
+		cat.t = float(cat.t) + delta
+		var t := float(cat.t)
+		var node: Sprite2D = cat.node
+		var from: Vector2 = cat.from
+		var dir := float(cat.dir)
+		var scare := 0.38 if bool(cat.caught) else 0.0
+		if t < scare:
+			node.position = from + Vector2(0, -46.0 * sin(t / scare * PI))
+		else:
+			var run_texture := DISC.cat_run(int(time * 14.0))
+			node.texture = run_texture
+			node.scale = Vector2.ONE * 92.0 / run_texture.get_height()
+			node.position = from + Vector2(dir * 430.0 * (t - scare), 0)
+		if cat.bone != null:
+			(cat.bone as Sprite2D).position = node.position + Vector2(36.0 * dir, 6)
+		if absf(node.position.x - 180.0) > 250.0 or t > 2.0:
+			node.queue_free()
+			if cat.bone != null:
+				(cat.bone as Sprite2D).queue_free()
+			_cats.remove_at(i)
+
+
+func _hearts(pos: Vector2, count: int) -> void:
+	for i in count:
+		_emit(DISC.heart(), pos + Vector2(randf_range(-30, 30), 0), Vector2(randf_range(-30, 30), randf_range(-90, -40)), 0.8, 20.0,
+				Color("ff5f92"))
+		(_particles[posmod(_next_particle - 1, _particles.size())].node as Sprite2D).rotation = randf_range(-0.3, 0.3)
 
 
 # --- Plateia e visitas ----------------------------------------------------------------------------------------------
@@ -867,6 +985,43 @@ func on_event(event: Dictionary) -> void:
 	match str(event.type):
 		"spawn":
 			_make_view(int(event.disc))
+			if str(event.kind) == "cat":
+				var made: TrickDisc = views.get(int(event.disc))
+				if made != null:
+					_puff(made.position, 100.0)
+				_bark()
+		"tap":
+			_pat()
+			if view != null:
+				burst(view.position + Vector2(0, -10), GOLD, 6, 110.0, Vector2.INF, 16.0)
+		"pop_one":
+			var spot := at(float(event.x), float(event.y))
+			burst(spot, Color("a8e4ff"), 9, 120.0, Vector2.INF, 14.0)
+			popup("Ploc!", spot, Color("d8f4ff"))
+			_hop_up()
+		"rub":
+			_rub_left = 0.3
+			_trick_busy = false
+			_clear_queue()
+			if view != null and run.stroke.size() > 0:
+				var finger := run.stroke[run.stroke.size() - 1]
+				view.finger = at(finger.x, finger.y) - view.position
+		"cat_hop":
+			var from := at(float(event.from_x), float(event.from_y))
+			_puff(from)
+			if view != null:
+				_puff(at(float(event.x), float(event.y)), 70.0)
+				view.restart(at(float(event.x), float(event.y)))
+			_hop_ghost(from)
+		"cat_caught":
+			var spot := at(float(event.x), float(event.y))
+			_puff(spot)
+			_cat_exit(spot, true)
+			popup("Miau!", spot + Vector2(0, -54), Color("ffe08a"))
+		"cat_escape":
+			var spot := at(float(event.x), float(event.y))
+			if absf(float(event.x)) < 190.0:
+				_cat_exit(spot, false)
 		"wrong":
 			if view != null:
 				view.shake()
@@ -937,15 +1092,26 @@ func on_event(event: Dictionary) -> void:
 func _on_hit(event: Dictionary, view: TrickDisc) -> void:
 	var trick := str(event.trick)
 	var perfect := int(event.result) == 2
-	var color := _color_of(trick)
+	var color := GOLD if trick == "" else _color_of(trick)
 	var from := at(0.0, float(run.d.disc.y))
 	if view != null:
 		from = view.position
 		view.finish("done")
 		burst(from, color, 22 if bool(event.gold) else 14, 170.0, Vector2.INF, 24.0)
 		burst(from, color, 8, 60.0, chest(), 20.0)
+	var kind := str(event.kind)
+	var touch := TrickPlay.TOUCH_KINDS.has(kind)
+	match kind:
+		"rub":
+			_hearts(chest() + Vector2(0, -40), 9)
+			_rub_left = 0.7
+		"cat":
+			_toss_biscuit(0.0, from)
+			_chew_after(0.42)
+		"pops":
+			confetti(8)
 	var was_stay := view != null and view.kind == "stay"
-	if not was_stay:
+	if not was_stay and not touch:
 		play_trick(trick, mode != "single")
 		if mode != "single":
 			_toss_biscuit(maxf(0.0, trick_frames_time(trick) + 0.1 - 0.42))
@@ -986,7 +1152,9 @@ func render(alpha: float, delta: float) -> void:
 		if view == null:
 			continue
 		var x := float(disc.x)
-		x = lerpf(float(_prev_x.get(disc.id, x)), x, alpha)
+		# O gatinho que pula de canto aparece lá de uma vez (sem deslizar).
+		if str(disc.kind) != "cat" or bool(disc.cross):
+			x = lerpf(float(_prev_x.get(disc.id, x)), x, alpha)
 		view.position = at(x, float(disc.y))
 		if view.gone == "":
 			match str(disc.state):
@@ -1006,6 +1174,15 @@ func render(alpha: float, delta: float) -> void:
 		if view.finished:
 			view.queue_free()
 			views.erase(id)
+	_rub_left = maxf(0.0, _rub_left - delta)
+	_heart_wait -= delta
+	if _rub_left > 0.0 and _heart_wait <= 0.0 and not reduced:
+		_heart_wait = 0.2
+		_hearts(chest() + Vector2(0, -50), 1)
+	if run.stroke.is_empty():
+		for id: int in views:
+			(views[id] as TrickDisc).finger = Vector2.INF
+	_step_cats(delta)
 	_step_crowd(delta)
 	_step_butterfly(delta)
 	_step_hen(delta)
@@ -1028,7 +1205,7 @@ func _step_paint_sparks(delta: float) -> void:
 	_emit(DISC.soft(), at(finger.x, finger.y), Vector2.ZERO, 0.25, 30.0, Color(1, 1, 0.85, 0.7))
 	for id: int in views:
 		var view: TrickDisc = views[id]
-		if view.gone == "" and view.progress > 0.02 and view.kind != "stay":
+		if view.gone == "" and view.progress > 0.02 and view.kind != "stay" and not view.trail.is_empty():
 			_emit(DISC.tex("spark"), view.tip_point(), Vector2(randf_range(-45, 45), randf_range(-60, 20)), 0.4,
 					randf_range(12, 22), Color.WHITE, 120.0, randf_range(-5, 5))
 
@@ -1115,12 +1292,16 @@ func _step_hand() -> void:
 		return
 	for id: int in views:
 		var view: TrickDisc = views[id]
-		if view.gone != "" or view.progress > 0.02:
+		if view.gone != "" or (view.progress > 0.02 and not TrickPlay.TOUCH_KINDS.has(view.kind)):
 			continue
 		var t := fposmod(time, 1.9)
 		hand.visible = true
-		if view.kind == "stay":
-			hand.position = view.position + Vector2(14, 14) + Vector2(0, -10.0 * maxf(0.0, 1.0 - t * 3.0))
+		if view.trail.is_empty() or view.kind == "stay":
+			# Sem trilha: a mãozinha dá toquinhos no alvo (a primeira bolha; a escova, de um lado ao outro).
+			var spot := view.position + view.target_point()
+			if view.kind == "rub":
+				spot += Vector2(sin(time * 4.2) * 52.0, 0)
+			hand.position = spot + Vector2(14, 14) + Vector2(0, -10.0 * maxf(0.0, sin(time * 7.0)))
 		else:
 			hand.position = view.position + view.point_at(clampf((t - 0.25) / 1.25, 0.0, 1.0)) * view.scale
 		hand.modulate.a = clampf(t * 5.0, 0.0, 1.0) * clampf((1.9 - t) * 4.0, 0.0, 1.0)

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cdm8xhhuii5bm"
+path="res://.godot/imported/mask_petisco.png-9b62327488a9fa2a4ee8ce38dd47db95.image"
+
+[deps]
+
+source_file="res://assets/sprites/ui/home/dish/mask_petisco.png"
+dest_files=["res://.godot/imported/mask_petisco.png-9b62327488a9fa2a4ee8ce38dd47db95.image"]
+
+[params]
+

@@ -7,10 +7,14 @@ extends Control
 ## prato): qualquer número de tipos, 1 a 4 espaços, qualquer quantidade de ingredientes. A geometria é a do `CookV2.Geo` do painel;
 ## a janelinha de ingredientes é o `CookInventPicker`.
 ##
+## Tocar num prato já inventado (bolinha da bandeja) o ESCOLHE: a panela mostra como ele é feito (o que falta fica apagado com
+## "Falta") e a tábua vira a dele, igual à da aba Pratos, com os botões que cozinham AQUELE prato. Tocar de novo nele, trocar de
+## tipo ou mexer num espaço volta ao Inventar normal. A bandeja rola quando há mais pratos conhecidos do que lugares.
+##
 ## Cada tipo de cartão tem UMA função (`_type_card`, `_slot_card`, `_card`); o estado só muda fundo/conteúdo, nunca a posição.
 ## Nós para teste: `InventView`, `InvTypes` (rolagem), `InvType_<id>` (meta `selected`, `locked`), `InvTypeArrow`, `InvTitle`,
 ## `InvRule`, `BoxNote` (a linha de aviso sob a regra), `InvTray`, `InvSlot_<i>` (meta `item`, `kind`; `Figure` = o ingrediente),
-## `InvKnown`, `InvCard` (meta `state`), `InvCardName`, `InvStars`, `NutrientChip_<i>` (texto = o nutriente), `InvQueueButton`
+## `InvKnown` (`KnownLane` = a rolagem; `Known_<k>` = bolinha tocável, meta `key` e `selected`), `InvCard` (meta `state`), `InvCardName`, `InvStars`, `NutrientChip_<i>` (texto = o nutriente), `InvQueueButton`
 ## (verde), `InvCookButton` (amarelo, "Cozinhar junto"), `InvPicker` (ver CookInventPicker).
 
 const INK := CookV2.INK
@@ -27,7 +31,15 @@ static var type_id := ""
 ## Vindo do "Cozinhar" de um amigo: espaço -> ingrediente que falta (o espaço mostra o ingrediente apagado e os botões ficam
 ## trancados com "Falta <item>"). Qualquer mexida da pessoa nos ingredientes (ou outro tipo) volta ao Inventar normal.
 static var friend_missing: Dictionary = {}
+## Prato já inventado escolhido na bandeja (chave de `known_of`; "" = nenhum), o tipo de prato em que foi escolhido e os espaços
+## da panela que mostram um ingrediente dele que falta na mochila (espaço -> item).
+static var picked := ""
+static var picked_type := ""
+static var picked_missing: Dictionary = {}
+static var known_scroll := 0.0
+static var known_scroll_type := ""
 
+var _entry: Dictionary = {}  # entrada do prato escolhido (a mesma dos cartões da aba Pratos); vazia sem escolha
 var geo: CookV2.Geo
 var picker: CookInventPicker
 
@@ -82,6 +94,9 @@ func reset_choices() -> void:
 	chosen = {}
 	type_id = ""
 	friend_missing = {}
+	picked = ""
+	picked_missing = {}
+	known_scroll = 0.0
 	refresh()
 
 
@@ -293,6 +308,8 @@ func choose_type(id: String) -> void:
 		return
 	if id != type_id:
 		friend_missing = {}
+		if picked != "":
+			_leave_pick()
 	type_id = id
 	if WeekTutorial.enrolled() and not WeekTutorial.record("invent").get("done", false):
 		GameState.week.tutorial.invent_type_chosen = true
@@ -356,17 +373,18 @@ func _build_middle() -> void:
 ## Espaço de ingrediente (um só jeito): peça do espaço (cheio × livre) + ingrediente e nome; etiqueta da categoria na borda de cima.
 func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: float) -> Control:
 	var card := _node("InvSlot_%d" % index, pos, Vector2(island, island))
-	CookV2.square(card, "slot" if item != "" else "slot_free", Vector2.ZERO, island, "Art")
+	CookV2.square(card, "slot" if item != "" or picked_missing.has(index) else "slot_free", Vector2.ZERO, island, "Art")
 	var center_x := island / 2.0
 	var missing_key := str(friend_missing.get(index, ""))
+	var missing_item := DishRules.main_item(missing_key) if missing_key != "" else str(picked_missing.get(index, ""))
 	var figure_size := 52.0 if island >= 84.0 else 42.0
 	var figure_y := (island - 16.0) / 2.0 + 2.0
 	if item != "":
 		_figure(card, item, Vector2(center_x, figure_y), figure_size, island)
 		CookV2.at(card, Database.item_name(item), center_x, island - 13.0, 12, INK, "c", 11, island - 2.0, Color(0, 0, 0, 0), 0, "Name")
-	elif missing_key != "":
-		# O ingrediente que falta para o prato do amigo: apagado, com "Falta" (tocar leva de onde ele vem).
-		var figure := _figure(card, DishRules.main_item(missing_key), Vector2(center_x, figure_y), figure_size, island)
+	elif missing_item != "":
+		# O ingrediente que falta (prato do amigo ou prato escolhido): apagado, com "Falta" (tocar leva de onde ele vem).
+		var figure := _figure(card, missing_item, Vector2(center_x, figure_y), figure_size, island)
 		if figure != null:
 			figure.modulate = Color(1, 1, 1, 0.38)
 		CookV2.at(card, "Falta", center_x, island - 13.0, 12, CookPanel.ORANGE.darkened(0.45), "c", 11, island - 4.0, Color(0, 0, 0, 0), 0, "Name")
@@ -377,9 +395,9 @@ func _slot_card(index: int, kind: String, item: String, pos: Vector2, island: fl
 	CookV2.at(card, kind_name, center_x, 0.0, 12, CookV2.WHITE if kind in DARK_TAGS else INK, "c", 11, tag_width - 4.0, Color(0, 0, 0, 0), 0, "TagText")
 	card.set_meta("item", item)
 	card.set_meta("kind", kind)
-	if missing_key != "" and item == "":
-		card.set_meta("missing", missing_key)
-		CookPanel.tappable(card, TaskHelp.open.bind("item", DishRules.main_item(missing_key)))
+	if missing_item != "" and item == "":
+		card.set_meta("missing", missing_key if missing_key != "" else missing_item)
+		CookPanel.tappable(card, TaskHelp.open.bind("item", missing_item))
 	else:
 		CookPanel.tappable(card, open_picker.bind(index))
 	return card
@@ -405,6 +423,90 @@ static func known_of(type: String) -> Array[Dictionary]:
 		seen[key] = true
 		result.append(entry)
 	return result
+
+
+# --- Prato já inventado escolhido ---------------------------------------------------------
+
+## Toque numa bolinha: escolhe o prato (ou, se já era ele, volta ao Inventar normal).
+func pick_known(key: String) -> void:
+	if picked == key:
+		_leave_pick()
+	else:
+		picked = key
+		picked_type = str(current_def().get("id", ""))
+		friend_missing = {}
+	refresh()
+
+
+## Sai do prato escolhido esvaziando a panela.
+func _leave_pick() -> void:
+	chosen[picked_type] = []
+	picked = ""
+	picked_missing = {}
+
+
+## Atualiza a entrada do prato escolhido e enche a panela com os ingredientes dele (nada de escolha = entrada vazia).
+func _sync_pick() -> void:
+	_entry = {}
+	picked_missing = {}
+	if picked == "":
+		return
+	var panel := CookPanel.current()
+	var row := {}
+	for each: Dictionary in known_of(""):
+		if str(each.key) == picked:
+			row = each
+			break
+	if panel == null or row.is_empty() or str(current_def().get("id", "")) != picked_type:
+		_leave_pick()  # o prato sumiu (save trocado) ou o tipo mudou por fora
+		return
+	_entry = panel.known_entry(row)
+	var layout := pot_layout(_entry.inputs)
+	chosen[picked_type] = layout.slots
+	picked_missing = layout.missing
+
+
+## Como o prato vai na panela do tipo atual: {slots: item por espaço ("" = vazio ou em falta), missing: {espaço: item}}.
+## Cada unidade da receita vai para um espaço do tipo certo (os específicos antes dos livres, trocando de lugar quem puder
+## se for preciso); o que não cabe na panela fica só na tábua.
+static func pot_layout(inputs: Dictionary) -> Dictionary:
+	var total := slot_total()
+	var order: Array = range(total)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var free_a := slot_kind(a) == "free"
+		return a < b if free_a == (slot_kind(b) == "free") else not free_a)
+	var units: Array[String] = []
+	for item_id: String in inputs:
+		for i in int(inputs[item_id]):
+			units.append(item_id)
+	var placed := {}  # espaço -> unidade
+	for unit in units.size():
+		_place_unit(unit, units, order, placed, {})
+	var slots: Array = []
+	var missing := {}
+	var used := {}
+	for i in total:
+		slots.append("")
+		if not placed.has(i):
+			continue
+		var item := units[int(placed[i])]
+		if GameState.inventory.count(item) > int(used.get(item, 0)):
+			used[item] = int(used.get(item, 0)) + 1
+			slots[i] = item
+		else:
+			missing[i] = item
+	return {"slots": slots, "missing": missing}
+
+
+static func _place_unit(unit: int, units: Array[String], order: Array, placed: Dictionary, seen: Dictionary) -> bool:
+	for index: int in order:
+		if seen.has(index) or not fits(units[unit], slot_kind(index)):
+			continue
+		seen[index] = true
+		if not placed.has(index) or _place_unit(int(placed[index]), units, order, placed, seen):
+			placed[index] = unit
+			return true
+	return false
 
 
 ## "<Plural> que você já inventou · N de M" numa bandeja igual à da panela, até a tábua: os pratos do tipo que já fez e "?"
@@ -435,24 +537,53 @@ func _build_known(area: Rect2, type: String, plural: String) -> void:
 	var rows := maxi(1, int((height + 4.0) / (44.0 + 4.0)))
 	var disc := floorf(clampf((height - 4.0 * (rows - 1)) / float(rows), 30.0, 56.0 if rows <= 2 else (52.0 if rows == 3 else 50.0)))
 	var per_row := maxi(1, int((width + 4.0) / (disc + 4.0)))
+	# Mais pratos do que lugares: a bandeja rola e a barra fina ocupa uma faixa à direita.
+	var scrolls := known.size() > per_row * rows
+	var lane_w := CookLane.LANE - 2.0 if scrolls else 0.0
+	if scrolls:
+		width -= lane_w
+		per_row = maxi(1, int((width + 4.0) / (disc + 4.0)))
 	var step := (width - disc) / float(maxi(per_row - 1, 1))
 	var vgap := (height - rows * disc) / float(rows + 1)
 	var dishes := maxi(total, known.size())
-	for k in per_row * rows:
-		var center := Vector2(x0 + disc / 2.0 + (k % per_row) * step, discs_top + vgap + disc / 2.0 + (k / per_row) * (disc + vgap))
-		var socket := CookV2.contained(row, "tab", center, disc, "KnownDisc%d" % k)
+	var shown := per_row * (int(ceil(known.size() / float(per_row))) if scrolls else rows)
+	var lane := CookLane.new()
+	row.add_child(lane)
+	lane.setup(Rect2(x0, discs_top, width, height), x0 + width + lane_w / 2.0 + 2.0, disc + vgap, "Known")
+	lane.bar.visible = scrolls
+	lane.fade.self_modulate.a = 0.0  # a bandeja não é creme: nada de esmaecer
+	for k in shown:
+		var center := Vector2(disc / 2.0 + (k % per_row) * step, vgap + disc / 2.0 + (k / per_row) * (disc + vgap) + 0.01)  # 0,01: a soma em float32 pelo nó da rolagem não abre o vão de baixo
+		var key := str(known[k].key) if k < known.size() else ""
+		var on := key != "" and key == picked
+		var socket := CookV2.contained(lane.content, "tab_on" if on else "tab", center, disc, "KnownDisc%d" % k)
 		if k >= dishes:
 			socket.modulate = Color(1, 1, 1, 0.4)  # tipo com poucos pratos: o resto da bandeja fica de lugar vazio
-		elif k < known.size():
+			continue
+		if k < known.size():
 			var output := str(known[k].get("item", ""))  # receita fixa já traz o item dela
 			if output == "":
 				output = DishRules.make_id(str(known[k].type), known[k].ingredients, 1)
 				Database.ensure_dish(output)
-			CookV2.item(row, output, center, roundf(disc * 0.7), "KnownDish%d" % k)
+			CookV2.item(lane.content, output, center, roundf(disc * 0.7), "KnownDish%d" % k)
 		else:
 			var bowl := CookV2.tex("mystery_bowl")
 			var bowl_width := roundf(disc * 0.62)
-			CookV2.picture(row, bowl, center, Vector2(bowl_width, bowl_width * bowl.get_height() / bowl.get_width()), "KnownMystery%d" % k, 0.35)
+			CookV2.picture(lane.content, bowl, center, Vector2(bowl_width, bowl_width * bowl.get_height() / bowl.get_width()), "KnownMystery%d" % k, 0.35)
+		var hit := _node("Known_%d" % k, center - Vector2(disc, disc) / 2.0, Vector2(disc, disc))
+		hit.set_meta("key", key)
+		hit.set_meta("selected", on)
+		if disc < CookV2.MIN_TAP:
+			hit.set_meta("hit_pad", Vector2.ONE * (CookV2.MIN_TAP - disc) / 2.0)
+		hit.set_meta("on_tap", pick_known.bind(key) if key != "" else func() -> void: Events.toast_requested.emit("Você ainda não inventou esse"))
+		lane.content.add_child(hit)
+	var content_h := vgap + int(ceil(shown / float(per_row))) * (disc + vgap)
+	if known_scroll_type != type:
+		known_scroll_type = type
+		known_scroll = 0.0
+	lane.scroll.offset = known_scroll
+	lane.finish(content_h if scrolls else height)
+	lane.scroll.scrolled.connect(func() -> void: known_scroll = lane.scroll.offset)
 
 
 # --- Tábua: prévia do que sai da panela ------------------------------------------------------
@@ -464,6 +595,9 @@ func _card() -> void:
 		_card_box.remove_child(child)
 		child.queue_free()
 	var g := geo
+	if not _entry.is_empty():
+		_picked_card()
+		return
 	var view := preview()
 	var state := str(view.state)
 	_card_box.set_meta("state", state)
@@ -483,13 +617,28 @@ func _card() -> void:
 			CookV2.at(_card_box, title_text, name_left, g.py + 12.0, 13, INK, "l", 11, plain_width, Color(0, 0, 0, 0), 0, "InvCardName")
 			CookV2.txt(_card_box, hint, Rect2(name_left, g.py + 19.0, plain_width, 30.0), 11, CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, 2, Color(0, 0, 0, 0), 0, "Hint").vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		_:
-			CookV2.item(_card_box, str(view.output), Vector2(g.px0 + FRAME / 2.0, g.py + FRAME / 2.0), 36.0, "Dish")
+			if state == "new":
+				# Combinação ainda não inventada: o desenho do prato é surpresa.
+				var mystery := CookV2.tex("mystery_bowl")
+				CookV2.picture(_card_box, mystery, Vector2(g.px0 + FRAME / 2.0, g.py + FRAME / 2.0), Vector2(36, 36.0 * mystery.get_height() / mystery.get_width()), "Dish")
+			else:
+				CookV2.item(_card_box, str(view.output), Vector2(g.px0 + FRAME / 2.0, g.py + FRAME / 2.0), 36.0, "Dish")
 			var title := CookV2.txt(_card_box, str(view.name), Rect2(name_left, g.py, right_left - 6.0 - name_left, 48.0), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 3, Color(0, 0, 0, 0), 0, "InvCardName")
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_right_column(view, state, right_left)
 	var pair := _buttons(state)
 	pair[0].set_meta("locked", _queue_locked(state))
 	pair[1].set_meta("locked", _cook_locked(state))
+
+
+## Tábua do prato escolhido: a mesma da aba Pratos (com as estrelas) e os botões que cozinham esse prato.
+func _picked_card() -> void:
+	var panel := CookPanel.current()
+	_card_box.set_meta("state", "known")
+	panel.build_dish_board(_card_box, _entry, "InvCardName", true)
+	var error := str(_entry.error)
+	panel.board_buttons(_card_box, {"name": "InvQueueButton", "locked": error != "" or CookPanel.together_first(), "action": queue_cook},
+		{"name": "InvCookButton", "locked": error != "", "action": cook_together})
 
 
 ## Coluna da direita da tábua: fita "Prato novo!" ou selo "Já conhecido" (com as estrelas), "Só enche a barriga" na Gororoba e
@@ -594,6 +743,8 @@ func _buttons(state: String) -> Array[Control]:
 
 ## "Colocar na fila": cozinha o prato da panela como o botão normal (1 estrela, sem minigame). Devolve "" ou o motivo.
 func queue_cook() -> String:
+	if not _entry.is_empty():
+		return CookPanel.current().queue_entry(_entry, _card_box, "InvQueueButton", "InvCookButton")
 	if not friend_missing.is_empty():
 		Events.toast_requested.emit(friend_missing_text())
 		_shake("InvQueueButton")
@@ -629,6 +780,8 @@ func queue_cook() -> String:
 ## ingrediente): antes ela ia direto para a fila e parecia que os ingredientes tinham sumido.
 ## Devolve "" ou o motivo (que também vira aviso).
 func cook_together() -> String:
+	if not _entry.is_empty():
+		return CookPanel.current().together_entry(_entry, _card_box, "InvCookButton")
 	if not friend_missing.is_empty():
 		Events.toast_requested.emit(friend_missing_text())
 		_shake("InvCookButton")
@@ -700,6 +853,8 @@ func picker_open() -> bool:
 ## Põe (ou, com "", tira) o ingrediente do espaço.
 func set_slot(index: int, item: String) -> void:
 	friend_missing = {}  # a pessoa mexeu nos ingredientes por conta própria: volta ao Inventar normal
+	picked = ""  # o que já estava de verdade na panela fica: dá para partir do prato e inventar outro
+	picked_missing = {}
 	var list := slot_items()
 	if index >= 0 and index < list.size():
 		list[index] = item
@@ -713,6 +868,7 @@ func refresh() -> void:
 	if _middle == null or geo == null:
 		return
 	_resolve_friend_missing()
+	_sync_pick()
 	_style_types()
 	_build_middle()
 	_card()
@@ -726,6 +882,12 @@ func _signature() -> String:
 	var key := str(current_def().get("id", "")) + "|%s|" % [friend_missing.keys()] + "" + ",".join(PackedStringArray(slot_items())) + "|"
 	for item: String in Database.invent.get("items", {}):
 		key += "%d," % GameState.inventory.count(item)
+	if picked != "" and not _entry.is_empty():
+		# A receita escolhida pode pedir o que não está na lista de ingredientes e pode trancar/destrancar.
+		var error := GameState.cook_many_error(str(_entry.id), 1) if str(_entry.kind) == "recipe" else GameState.cook_known_dish_error(str(_entry.key))
+		key += picked + "|%s|" % error
+		for item: String in _entry.inputs:
+			key += "%d," % GameState.inventory.count(item)
 	return key + "%d|%d|%d|%d|%s" % [GameState.station("stove").queue.size(), GameState.station_slots("stove"), GameState.content_day(), GameState.week.dishes.size(), "T" if CookPanel.together_first() else ""]
 
 

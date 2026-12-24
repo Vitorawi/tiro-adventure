@@ -18,6 +18,9 @@ static func run(plan: Dictionary, skill: bool = true, cards: int = 99) -> Object
 		var live: Array = game.discs.filter(func(disc: Dictionary) -> bool: return disc.state == "in" or disc.state == "live")
 		if not skill or (game.mode == "lesson" and game.card >= cards and disc_id < 0):
 			pass
+		elif disc_id < 0 and not live.is_empty() and str(live[0].kind) in ["tap", "cat", "rub", "pops"]:
+			if guard % 6 == 0:
+				touch(game, live[0])
 		elif disc_id >= 0:
 			var alive := live.any(func(disc: Dictionary) -> bool: return int(disc.id) == disc_id)
 			at += 2
@@ -50,6 +53,31 @@ static func run(plan: Dictionary, skill: bool = true, cards: int = 99) -> Object
 		game.step()
 		game.events.clear()
 	return game
+
+
+## Uma jogada de toque (tocar, pegar o gatinho, escovar, estourar), de uma vez.
+static func touch(game: Object, disc: Dictionary) -> void:
+	var center := Vector2(float(disc.x), float(disc.y))
+	match str(disc.kind):
+		"rub":
+			game.finger_down(center)
+			game.step()
+			for i in 12:
+				game.finger_move(center + Vector2(40.0 if i % 2 == 0 else -40.0, 0))
+				game.step()
+			game.finger_up(center)
+		"pops":
+			for target: Dictionary in disc.targets:
+				if not target.popped:
+					var at := Vector2(float(target.x), float(target.y))
+					game.finger_down(at)
+					game.finger_up(at)
+					return
+		_:
+			# Gatinho atravessando: só quando já entrou na tela.
+			if absf(center.x) <= 170.0:
+				game.finger_down(center)
+				game.finger_up(center)
 
 
 ## Uma aula inteira: começa, joga e fecha. Devolve o resultado de `trick_lesson_finish` (ou {error}).

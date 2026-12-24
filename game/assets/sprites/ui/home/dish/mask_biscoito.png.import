@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://88ny1io0v21m"
+path="res://.godot/imported/mask_biscoito.png-12e81adcee4abde5c8f33be7fa612d57.image"
+
+[deps]
+
+source_file="res://assets/sprites/ui/home/dish/mask_biscoito.png"
+dest_files=["res://.godot/imported/mask_biscoito.png-12e81adcee4abde5c8f33be7fa612d57.image"]
+
+[params]
+

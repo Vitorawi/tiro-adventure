@@ -608,8 +608,13 @@ func _screens() -> void:
 	check(str(state.call("friend_cook_focus", "fred")) == "recipe:sweet_potato_chips", "Fred: foco na receita fixa")
 	cook_fred = screen.find_child("CookFriend_fred", true, false) as Control
 	await _tap(cook_fred)
-	await create_timer(4.0).timeout
-	var cook: Object = (load("res://scripts/ui/cook_panel.gd") as GDScript).call("current")
+	# A viagem até a Casa depende da carga do computador: espera o fogão abrir no prato (até 15 s).
+	var cook: Object = null
+	for step in 60:
+		await create_timer(0.25).timeout
+		cook = (load("res://scripts/ui/cook_panel.gd") as GDScript).call("current")
+		if cook != null and str(cook.get("selected")) == "sweet_potato_chips":
+			break
 	check(cook != null and str(cook.get("selected")) == "sweet_potato_chips", "Cozinhar abre o fogão já na receita do prato")
 	(load("res://scripts/ui/cook_panel.gd") as GDScript).call("close_current", true)
 	# Prato desconhecido: Inventar com o tipo e o que você tem já nos espaços (a 2ª vontade da Pipoca: salada de fruta).

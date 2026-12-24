@@ -1435,8 +1435,10 @@ func _show_result() -> void:
 	var info := GameState.dish_info(output)
 	if not info.is_empty():
 		card.add_text(CookInvent.nutrient_text(info.nutrients, bool(info.meal)), &"SmallLabel")
-	card.add_primary("Dar ao Tiro", _give).name = "GiveToTiro"
-	card.add_ghost("Guardar", _keep).name = "KeepDish"
+	# Lado a lado: com nome de duas linhas, um embaixo do outro cortava o "Guardar" em telas de 780.
+	card.add_pair("Guardar", _keep, "Dar ao Tiro", "Dar", _give)
+	card.box.find_child("Primary", true, false).name = "GiveToTiro"
+	card.box.find_child("Ghost", true, false).name = "KeepDish"
 
 
 func _keep() -> void:

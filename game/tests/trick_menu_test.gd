@@ -209,7 +209,7 @@ func _collection() -> void:
 	await shot("e_fantasias_escolhida")
 	await _press("Hat_none")
 	check(str(state.call("show_hat")) == "none" and _label("BigHatName") == "Sem fantasia", "sem fantasia")
-	await _press("Hat_bow")
+	await _press("Hat_bandana")
 	await _press("HatsBack")
 	await create_timer(0.6).timeout
 	check(_find("ShowStart") != null and _find("ShowHatsNew") == null, "voltou ao show sem selo")
@@ -293,7 +293,7 @@ func _show_end() -> void:
 	await _press("ShowAgain")
 	check(again == 1 and _find("ShowResult") == null, "De novo chama e fecha")
 	_play().erase("show_seen")
-	_play()["show_hat"] = "bow"
+	_play()["show_hat"] = "bandana"
 	await _end("k_fantasia_nova", {"paws": 3, "score": 1900, "missing": 0, "level": 5, "played_level": 4, "level_up": true, "new_hats": ["party", "tophat"]}, 5)
 	check(_label("NewHatName") == "Festinha" and not (_find("ShowResultFrame") as Control).visible, "primeira fantasia nova")
 	await _press("NewHatUse")

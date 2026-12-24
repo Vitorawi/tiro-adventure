@@ -52,9 +52,11 @@ func _run() -> void:
 	api = load("res://scripts/ui/trick_lesson.gd")
 
 	_geometry()
+	_bandana()
 	await _lesson()
 	await _exits()
 	await _show()
+	await _touches()
 	await _meal()
 	await _hen_message()
 	await _bounds()
@@ -67,6 +69,23 @@ func _run() -> void:
 	check(orphans == 0, "sem nós órfãos (%d)" % orphans)
 	print("TRICK GAME: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+## A bandana (de pescoço, um desenho por pose) aparece em todas as poses do Tiro.
+func _bandana() -> void:
+	var images: Dictionary = TiroFigure.art().images
+	var poses := 0
+	var missing: Array = []
+	for pose: String in images:
+		if not (images[pose] as Dictionary).has("mouth"):
+			continue
+		poses += 1
+		var figure := TiroFigure.new(pose, "bandana", 1.0)
+		var hat := figure.get_node("Hat") as Sprite2D
+		if not hat.visible or hat.texture == null:
+			missing.append(pose)
+		figure.free()
+	check(poses > 50 and missing.is_empty(), "bandana em todas as %d poses: falta %s" % [poses, str(missing)])
 
 
 ## Todo gesto (sozinho, no par, em dobro e no dourado) cabe dentro do anel.
@@ -99,6 +118,16 @@ func _geometry() -> void:
 		if over > 0.0:
 			check(false, "a seta sai do anel: %s %s %s (%.1f u)" % [spec[0], spec[1], spec[2], over])
 		view.free()
+	# Os outros desenhos de cada truque também cabem.
+	for a: String in tricks:
+		for gesture: String in (motor.call("trick_def", a).shapes as Array).slice(1):
+			var disc: Dictionary = run.call("_make", "trick", a, 0.0, float(data.disc.r), gesture)
+			var view: Node2D = load("res://scripts/ui/trick_disc.gd").new()
+			view.call("setup", disc, [Color.RED] as Array[Color])
+			var over := float(view.call("extent")) - float(view.call("inner_radius"))
+			worst = maxf(worst, over)
+			check(over <= 0.0, "a seta sai do anel: %s (%.1f u)" % [gesture, over])
+			view.free()
 	print("folga mínima da seta até o anel: %.1f u" % -worst)
 
 
@@ -107,6 +136,8 @@ func _inside(game: Control) -> void:
 	var k := game.size.x / 360.0
 	var extra := game.size.y / k - 780.0
 	for disc: Dictionary in _live(game):
+		if disc.cross:
+			continue
 		var reach := float(disc.r) + 3.0
 		if absf(float(disc.x)) + reach > 180.0 or float(disc.y) + extra + reach > game.size.y / k:
 			check(false, "disco fora da tela: x=%.1f r=%.1f nível %d" % [float(disc.x), float(disc.r), int(game.get("run").level)])
@@ -131,6 +162,72 @@ func _bounds() -> void:
 		game.call("_back")
 		await frames(3)
 	root.size = Vector2i(360, 780)
+
+
+## Cada jogada de toque, com o dedo de verdade: os nós aparecem, somem e a frase ensina.
+func _touches() -> void:
+	for row: Array in [["tap", 8, "Toca aqui!"], ["cat", 1, "Pega o gatinho!"], ["rub", 2, "Escova!"], ["pops", 8, "Estoura!"],
+			["cat", 4, "cross"]]:
+		var kind := str(row[0])
+		state.call("dev_show_ready", int(row[1]))
+		api.call("open_show", main, 0)
+		await frames(2)
+		var game := _game()
+		_manual(game)
+		_adv(1.6)
+		var run: RefCounted = game.get("run")
+		var stage: Node = game.get("_stage")
+		var disc := {}
+		for i in 4000:
+			var live := _live(game)
+			if not live.is_empty() and live[0].kind == kind and (str(row[2]) != "cross" or live[0].cross):
+				disc = live[0]
+				break
+			if str(game.get("state")) != "play":
+				break
+			_play_one()
+		if disc.is_empty():
+			# Sem sorte nesta semente: força a jogada no motor.
+			(run.get("discs") as Array).clear()
+			var made: Dictionary = run.call("_make_touch", kind)
+			made.duration = 6.0
+			if kind == "cat":
+				run.call("_setup_cat", made, 1, str(row[2]) == "cross")
+			else:
+				run.call("_setup_touch", made, false)
+			(run.get("discs") as Array).append(made)
+			stage.call("on_event", {"type": "spawn", "disc": made.id, "kind": kind})
+			disc = made
+		if str(row[2]) == "cross":
+			for i in 200:
+				if absf(float(disc.x)) < 90.0:
+					break
+				_adv(STEP * 2)
+		else:
+			_adv(STEP * 6)
+			game.call("_handle", [{"type": "teach", "kind": kind}] as Array[Dictionary])
+			var label := game.find_child("LessonFeedback", true, false) as Label
+			check(label != null and label.text == str(row[2]), "frase de " + kind)
+		await frames(1)
+		var view := stage.find_child("Disc_%d" % int(disc.id), true, false) as Node2D
+		check(view != null, "o nó de %s aparece" % kind)
+		var rect: Rect2 = game.call("tutorial_rect", "show")
+		check(rect.has_area() and root.get_visible_rect().grow(1.0).encloses(rect), "tutorial_rect dentro da tela em " + kind)
+		var inside: bool = absf(float(disc.x)) <= 180.0 and float(disc.y) <= 780.0
+		check(inside, "%s dentro da tela: %.0f %.0f" % [kind, float(disc.x), float(disc.y)])
+		for i in 12:
+			if str(disc.state) not in ["in", "live"]:
+				break
+			_play_one()
+			if kind == "cat":
+				check(absf(float(disc.x)) <= 180.0, "gato dentro da tela")
+		check(str(disc.state) == "done", "%s feito pelo toque" % kind)
+		_adv(2.6)
+		await frames(3)
+		check(not is_instance_valid(view), "o nó de %s some" % kind)
+		check(stage.find_child("CatFlee*", true, false) == null, "o gatinho que correu some")
+		game.call("_back")
+		await frames(3)
 
 
 ## A primeira galinha diz o que fazer.
@@ -232,6 +329,9 @@ func _play_one() -> void:
 		_touch(at, false)
 		_adv(STEP * 6)
 		return
+	if disc.kind in ["tap", "cat", "rub", "pops"]:
+		_play_touch(game, disc)
+		return
 	var trail: PackedVector2Array = disc.path
 	var center := Vector2(disc.x, disc.y)
 	var start := _screen(game, center + trail[0] * float(disc.size))
@@ -250,6 +350,36 @@ func _play_one() -> void:
 		_adv(STEP)
 	_touch(last, false)
 	_adv(STEP * 3)
+
+
+func _play_touch(game: Control, disc: Dictionary) -> void:
+	var center := Vector2(disc.x, disc.y)
+	match str(disc.kind):
+		"rub":
+			_touch(_screen(game, center), true)
+			_adv(STEP)
+			for i in 14:
+				if str(disc.state) not in ["in", "live"]:
+					break
+				_drag(_screen(game, center + Vector2(45 if i % 2 == 0 else -45, 0)))
+				_adv(STEP)
+			_touch(_screen(game, center), false)
+		"pops":
+			for target: Dictionary in disc.targets:
+				if not target.popped:
+					center = Vector2(target.x, target.y)
+					break
+			_touch(_screen(game, center), true)
+			_adv(STEP)
+			_touch(_screen(game, center), false)
+		_:
+			if disc.kind == "cat" and disc.cross and absf(float(disc.x)) > 170.0:
+				_adv(STEP * 6)
+				return
+			_touch(_screen(game, center), true)
+			_adv(STEP)
+			_touch(_screen(game, center), false)
+	_adv(STEP * 4)
 
 
 func _paused() -> bool:

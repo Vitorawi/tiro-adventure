@@ -473,8 +473,7 @@ func _dish_card(entry: Dictionary, width: float, name_px: int) -> Control:
 	card.set_meta("can", can)
 	CookV2.box(card, "card_on" if can else "card", Rect2(0, 0, width, CARD_H), 40, 0.30, "Art")
 	if known:
-		var bowl := RecipeBookUi.bowl_texture(str(entry.type))
-		CookV2.picture(card, bowl, Vector2(27, 27), Vector2(40, 40), "DishBowl")
+		CookV2.picture(card, RecipeBookUi.dish_texture(entry), Vector2(27, 27), Vector2(40, 40), "DishBowl")
 	else:
 		var mystery := CookV2.tex("mystery_bowl")
 		CookV2.picture(card, mystery, Vector2(27, 27), Vector2(38, 38.0 * mystery.get_height() / mystery.get_width()), "DishBowl")
@@ -661,7 +660,7 @@ func _dish_sheet(sheet: Control, x0: float, x1: float, top: float, bottom: float
 	var frame := CookV2.box(sheet, "ingredient", Rect2(x0, top, 48, 48), 30, 0.2, "BookDishFrame")
 	frame.set_meta("kind", "picture")
 	if known:
-		CookV2.picture(sheet, RecipeBookUi.bowl_texture(str(entry.type)), Vector2(x0 + 24.0, top + 24.0), Vector2(38, 38), "BookDishBowl")
+		CookV2.picture(sheet, RecipeBookUi.dish_texture(entry), Vector2(x0 + 24.0, top + 24.0), Vector2(38, 38), "BookDishBowl")
 	else:
 		var mystery := CookV2.tex("mystery_bowl")
 		CookV2.picture(sheet, mystery, Vector2(x0 + 24.0, top + 24.0), Vector2(36, 36.0 * mystery.get_height() / mystery.get_width()), "BookDishBowl")

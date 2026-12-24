@@ -273,11 +273,125 @@ def audience() -> None:
 
 # ---------------------------------------------------------------- peças
 
-HATS = {"bow": 60, "party": 58, "tophat": 66, "cowboy": 86, "sailor": 72, "jester": 84, "crown": 68, "wizard": 74}
+HATS = {"party": 58, "tophat": 66, "cowboy": 86, "sailor": 72, "jester": 84, "crown": 68, "wizard": 74}
 HAT_ORDER = list(HATS)
 # a base fica um pouco acima da borda de baixo (px da fonte): a boca do chapéu assenta no pelo
-HAT_SINK = {"bow": 70, "party": 24, "tophat": 34, "cowboy": 50, "sailor": 36, "jester": 36, "crown": 30,
+HAT_SINK = {"party": 24, "tophat": 34, "cowboy": 50, "sailor": 36, "jester": 36, "crown": 30,
             "wizard": 38}
+
+
+# ---------------------------------------------------------------- bandana (pescoço) e jogadas rápidas
+
+NECK_W = 150                      # largura da bandana em px do Tiro
+LIE = 0.42                        # deitado: a ponta estendida no chão
+# Quadros em que o pescoço não sai da boca: (x, y, ângulo, sx, sy, [o que fica na frente: elipses]) em px da imagem.
+NECK = {
+    "paw_1": (190, 236, 6, 1, 1, [(62, 240, 164, 330)]), "paw_2": (202, 236, 2, 1, 1, [(76, 200, 180, 284)]),
+    "paw_7": (195, 236, 1, 1, 1, [(73, 216, 177, 300)]), "down_1": (252, 232, -3, 1, 0.9, []),
+    "down_2": (250, 364, -6, 1, LIE, [(130, 220, 350, 376), (106, 328, 230, 400), (280, 322, 394, 396)]),
+    "down_3": (242, 284, -4, 1, LIE, [(130, 130, 350, 294), (88, 246, 214, 308), (280, 236, 380, 302)]),
+    "down_4": (230, 318, 0, 1, LIE, [(110, 170, 350, 328), (76, 256, 188, 340), (273, 248, 392, 338)]),
+    "down_5": (234, 264, 0, 1, LIE, [(105, 85, 355, 274), (92, 218, 196, 284), (273, 216, 372, 284)]),
+    "down_6": (243, 232, -4, 1, 0.62, [(93, 206, 236, 290), (249, 203, 372, 287)]),
+    "down_7": (237, 232, -3, 1, 0.95, [(113, 298, 213, 364), (256, 288, 370, 360)]),
+    "talk_1": (213, 216, 0, 1, 1, []), "chew": (213, 204, 1, 1, 1, []),
+    "roll_1": (258, 252, 30, 0.95, 0.75, [(110, 243, 203, 322), (210, 278, 304, 348)]),
+    "roll_2": (232, 230, 46, 0.85, 0.6, [(106, 213, 203, 290)]),
+    "roll_3": (212, 136, 180, 1, 0.75, [(26, 80, 124, 182), (73, -2, 174, 97), (223, 8, 320, 102), (261, 68, 359, 172)]),
+    "roll_4": (236, 150, 199, 1, 0.75, [(110, 53, 202, 162), (153, -2, 247, 92), (281, 43, 372, 132), (313, 128, 412, 227)]),
+    "roll_5": (243, 226, -50, 0.85, 0.6, [(278, 203, 372, 287), (353, 153, 454, 257)]),
+    "roll_6": (206, 274, 3, 1, 0.75, [(53, 273, 157, 347), (228, 268, 337, 350)]),
+    "spin_1": (283, 226, -8, 0.88, 1, []), "spin_2": (300, 210, -20, 0.62, 1, []),
+    "spin_6": (100, 210, 20, 0.62, 1, []), "spin_7": (138, 226, 8, 0.88, 1, []),
+    "jump_1": (220, 332, 0, 1, LIE, [(95, 160, 350, 342), (60, 303, 172, 359), (263, 298, 360, 357)]),
+    "jump_2": (248, 230, -9, 1, 0.95, [(128, 198, 230, 297), (298, 176, 387, 277)]),
+    "jump_4": (232, 226, 0, 1, 0.95, [(113, 200, 211, 310), (257, 203, 359, 310)]),
+    "jump_5": (207, 304, 0, 1, 0.75, [(88, 303, 196, 397), (238, 306, 347, 397)]),
+    "jump_6": (224, 322, 0, 1, LIE, [(95, 150, 360, 332), (73, 293, 179, 352), (268, 293, 364, 352)]),
+    "stay_toss": (224, 270, 0, 1, 1, []), "look_up": (216, 232, -6, 1, 1, []), "talk_5": (250, 230, -9, 1, 1, []),
+    "bow": (200, 382, 0, 1, LIE, [(80, 205, 330, 392), (26, 343, 130, 407), (253, 343, 352, 417)]),
+    "clumsy": (232, 228, -2, 1, 1, [(118, 203, 217, 287), (268, 183, 367, 264)]), "puzzled": (194, 290, 14, 1, 1, []),
+}
+# De costas: só a faixa e o nó. (x, y, sx, [na frente])
+NECK_BACK = {"spin_3": (236, 158, 0.95, [(262, 20, 397, 177)]), "spin_4": (195, 160, 1.15, [(158, 98, 264, 264)]),
+             "spin_5": (150, 158, 0.95, [(3, 30, 135, 174)])}
+
+
+def neck_back(knot: Image.Image) -> Image.Image:
+    """Faixa vista de costas com o nó no meio (âncora = centro da imagem)."""
+    f = 4
+    big = Image.new("RGBA", (200 * f, 200 * f), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    for width, color in ((26, (88, 24, 16, 255)), (20, (214, 32, 30, 255)), (5, (238, 70, 60, 255))):
+        dots = [(100 + x, 100 + 14 * (1 - (x / 70) ** 2) - (4 if width == 5 else 0)) for x in range(-66, 67)]
+        for x, y in dots:
+            d.ellipse([(x - width / 2) * f, (y - width / 2) * f, (x + width / 2) * f, (y + width / 2) * f], fill=color)
+    out = big.resize((200, 200), Image.LANCZOS)
+    tails = knot.rotate(-90, Image.BICUBIC, expand=True)
+    tails = tails.crop(bounds(tails))
+    tails = pa.resize(tails, 52 / tails.width)
+    out.alpha_composite(tails, (100 - tails.width // 2, 104))
+    return out
+
+
+def bandana() -> None:
+    src = sheet("pecas2.png")
+    cell = lambda c, r: src.crop((c * 512, r * 512, c * 512 + 512, r * 512 + 512))
+    neck, head = cell(2, 1), cell(1, 1)
+    neck, head = neck.crop(bounds(neck, 60)), head.crop(bounds(head, 60))
+    shown = pa.resize(neck, 72 * 3 / neck.width)
+    save("hat_bandana", shown, base=[shown.width // 2 + M, round(shown.height * 0.12) + M], width_u=72, px_per_unit=3, neck=True)
+    back = neck_back(head.crop((round(head.width * 0.76), 0, head.width, head.height)))
+    for name in [n for names in NAMES.values() for n in names]:
+        if name in SKIP:
+            continue
+        info = images[name]
+        if name in NECK_BACK:
+            x, y, sx, front = NECK_BACK[name]
+            piece, angle, ax, ay = back.resize((round(back.width * sx), back.height), Image.LANCZOS), 0, 0.5, 0.5
+        else:
+            if name in NECK:
+                x, y, angle, sx, sy, front = NECK[name]
+            else:                                 # de frente: logo abaixo do queixo, meio torto como a cabeça
+                (mx, my), hat = info["mouth"], info["hat"]
+                dx, dy = mx - hat["x"], my - hat["y"]
+                far = math.hypot(dx, dy)
+                x, y, angle, sx, sy, front = mx + dx / far * 48, my + dy / far * 48, hat["angle"] * 0.5, 1, 1, []
+            k = NECK_W / neck.width
+            piece = neck.resize((round(neck.width * k * sx), round(neck.height * k * sy)), Image.LANCZOS)
+            ax, ay = 0.5, 0.12
+        pad_to = 260
+        w, h = info["size"]
+        turned = Image.new("RGBA", (pad_to * 2, pad_to * 2), (0, 0, 0, 0))
+        turned.alpha_composite(piece, (round(pad_to - piece.width * ax), round(pad_to - piece.height * ay)))
+        turned = turned.rotate(-angle, Image.BICUBIC, center=(pad_to, pad_to))
+        layer = Image.new("RGBA", (w + 200, h + 200), (0, 0, 0, 0))      # sobra de 100 em volta (ponta no chão)
+        layer.paste(turned, (round(x) + 100 - pad_to, round(y) + 100 - pad_to))
+        if front:
+            f = 4
+            mask = Image.new("L", (layer.width * f, layer.height * f), 0)
+            for box in front:
+                ImageDraw.Draw(mask).ellipse([(v + 100) * f for v in box], fill=255)
+            mask = mask.resize(layer.size, Image.LANCZOS)
+            layer.putalpha(ImageChops.multiply(layer.getchannel("A"), ImageChops.invert(mask)))
+        foot = info["foot"]
+        img, (at,) = trim(layer, (foot[0] + 100, foot[1] + 100))
+        write_png(f"neck_{name}", img)
+        images[f"neck_{name}"] = {"size": list(img.size), "at": list(at)}
+
+
+# jogadas rápidas: altura em px (o dobro do tamanho na tela)
+QUICK = {"cat_steal": (0, 0, 250), "cat_shock": (1, 0, 250), "palm": (2, 0, 230), "brush": (0, 1, 230)}
+
+
+def quick() -> None:
+    src = sheet("pecas2.png")
+    for name, (c, r, height) in QUICK.items():
+        part = src.crop((c * 512, r * 512, c * 512 + 512, r * 512 + 512))
+        part = part.crop(bounds(part, 60))
+        img = pa.resize(part, height / part.height)
+        extra = {"foot": [img.width // 2 + M, img.height + M]} if name.startswith("cat") else {"center": [img.width // 2 + M, img.height // 2 + M]}
+        save(name, img, **extra)
 
 
 def cell_of(img: Image.Image, i: int) -> Image.Image:
@@ -288,7 +402,7 @@ def cell_of(img: Image.Image, i: int) -> Image.Image:
 def pieces(ppu: float) -> None:
     src = sheet("pecas.png")
     parts = pa.cut_parts(src, pa.grid(*src.size, 4, 3), 200)
-    for i, name in enumerate(HAT_ORDER):
+    for i, name in enumerate(HAT_ORDER, 1):       # a primeira célula é o lacinho antigo
         part = parts[i]["img"]
         part = part.crop(bounds(part))
         scale = min(1.0, HATS[name] * 3 / part.width)
@@ -429,6 +543,10 @@ def framed(name: str) -> Image.Image:
 def wearing(name: str, hat: str, ppu: float) -> Image.Image:
     """O quadro na tela comum, com o chapéu preso pela âncora."""
     out, info = framed(name), images[name]
+    if hat == "bandana":
+        layer = images[f"neck_{name}"]
+        out.alpha_composite(load(f"neck_{name}"), (FOOT[0] - layer["at"][0], FOOT[1] - layer["at"][1]))
+        return out
     a = info["hat"]
     if a["hide"]:
         return out
@@ -462,11 +580,11 @@ def board(file: str, tiles: list, cols: int, tw: int) -> None:
 
 def check(ppu: float) -> None:
     CHECK.mkdir(parents=True, exist_ok=True)
-    names = [n for s in (1, 2, 3, 4) for n in NAMES[s] if n != "paw_other"]
+    names = [n for s in (1, 2, 3, 4) for n in NAMES[s] if n not in SKIP]
     for part, start in enumerate(range(0, len(names), 20)):
         group = names[start:start + 20]
         board(f"frames_{part}.png", [(n, framed(n)) for n in group], 5, 300)
-        for hat in ("tophat", "bow"):
+        for hat in ("tophat", "bandana"):
             board(f"hat_{hat}_{part}.png", [(n, wearing(n, hat, ppu)) for n in group], 5, 340)
     for seq in SEQS:
         frames = []
@@ -495,7 +613,7 @@ def check(ppu: float) -> None:
 
 def lossy_imports() -> None:
     """Quadros do Tiro e da plateia: WebP 0,9 no pacote (peças e chapéus seguem sem perda)."""
-    frames = [n for n, e in images.items() if "foot" in e and "file" not in e]
+    frames = [n for n, e in images.items() if ("foot" in e or n.startswith("neck_")) and "file" not in e]
     for name in frames:
         path = OUT / f"{name}.png.import"
         if not path.exists():
@@ -529,6 +647,8 @@ def main() -> None:
     ppu = tiro()
     audience()
     pieces(ppu)
+    bandana()
+    quick()
     field = fields()
     write_meta(ppu, field)
     lossy_imports()

@@ -300,6 +300,44 @@ func _run() -> void:
 	view().call("choose_type", "petisco")
 	await shot("f_tipos_rolados", 0.4)
 
+	# (g) prato já inventado escolhido: com tudo, faltando ingrediente, nome comprido com 3 e bandeja cheia rolada.
+	_fresh()
+	state.call("dev_content_day", 12)
+	state.call("_note_recipe", "carrot_snack", 2)
+	state.call("_note_recipe", "puppy_mash", 1)
+	state.call("_note_recipe", "vegetable_soup", 3)
+	state.call("_note_dish", "papinha", ["cenoura", "milho"], 3)
+	state.call("_note_dish", "mingau", ["arroz", "batata_doce", "melancia"], 2)
+	_add("carrot", 4)
+	_add("potato", 3)
+	_add("corn", 2)
+	await _open()
+	view().call("choose_type", "papinha")
+	await create_timer(0.3).timeout
+	view().call("pick_known", "recipe:puppy_mash")
+	await shot("g_escolhido_com_tudo")
+	view().call("choose_type", "sopinha")
+	view().call("pick_known", "recipe:vegetable_soup")
+	await shot("g2_escolhido_tres_vagas")
+	view().call("choose_type", "petisco")
+	view().call("pick_known", "recipe:carrot_snack")
+	await shot("g3_escolhido_dois_iguais")
+	view().call("choose_type", "mingau")
+	view().call("pick_known", state.call("dish_key", "mingau", ["arroz", "batata_doce", "melancia"]))
+	await shot("h_escolhido_faltando")
+	var made := 0
+	for combo: Dictionary in load("res://scripts/state/dish_rules.gd").call("combinations", 12):
+		if str(combo.type) == "papinha" and made < 30:
+			state.call("_note_dish", "papinha", combo.ingredients, 1 + made % 3)
+			made += 1
+	view().call("choose_type", "papinha")
+	await create_timer(0.3).timeout
+	var lane := panel().find_child("KnownScroll", true, false) as CookScroll
+	await shot("i_bandeja_cheia")
+	lane.scroll_to(100000.0, false)
+	view().call("pick_known", str((load("res://scripts/ui/cook_invent.gd").call("known_of", "papinha") as Array).back().key))
+	await shot("i2_bandeja_rolada")
+
 	panel().call("close", true)
 	print("COOK INVENT SHOTS: ", "PASS" if failures == 0 else "FALHOU (%d)" % failures)
 	quit(0 if failures == 0 else 1)

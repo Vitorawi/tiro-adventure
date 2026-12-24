@@ -28,6 +28,7 @@ extends Control
 var texture: Texture2D:
 	set(value):
 		texture = value
+		texture_filter = UiKit.filter_for(value)  # pixel nítido; ilustração suave
 		queue_redraw()
 
 

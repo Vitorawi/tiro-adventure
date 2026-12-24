@@ -6,11 +6,11 @@ extends RefCounted
 ## forma; forget = erra a forma escondida; wish = repara no pedido; shoo = espanta a galinha; early = solta o "Fica!" cedo.
 const PROFILES := {
 	"lento": {"speed": 350.0, "react": 0.55, "tremor": 4.5, "touch": 24.0, "scale": 0.2, "turn": 9.0, "confuse": 0.09,
-			"forget": 0.35, "wish": 0.55, "shoo": 0.6, "early": 0.2, "dawdle": 0.14},
+			"forget": 0.35, "wish": 0.55, "shoo": 0.6, "early": 0.2, "dawdle": 0.14, "miss_cat": 0.2, "sweep": 0.3},
 	"medio": {"speed": 650.0, "react": 0.38, "tremor": 3.2, "touch": 17.0, "scale": 0.15, "turn": 7.0, "confuse": 0.055,
-			"forget": 0.2, "wish": 0.75, "shoo": 0.85, "early": 0.09, "dawdle": 0.07},
+			"forget": 0.2, "wish": 0.75, "shoo": 0.85, "early": 0.09, "dawdle": 0.07, "miss_cat": 0.12, "sweep": 0.5},
 	"bom": {"speed": 800.0, "react": 0.33, "tremor": 2.6, "touch": 13.0, "scale": 0.11, "turn": 5.5, "confuse": 0.035,
-			"forget": 0.12, "wish": 0.85, "shoo": 0.93, "early": 0.05, "dawdle": 0.04},
+			"forget": 0.12, "wish": 0.85, "shoo": 0.93, "early": 0.05, "dawdle": 0.04, "miss_cat": 0.07, "sweep": 0.65},
 }
 
 
@@ -27,6 +27,7 @@ class Brain extends RefCounted:
 	var _hold_until := -1.0
 	var _day := 1.0
 	var _dawdle := 0.0
+	var _rubbing := -1.0
 
 	func _init(profile: String, seed: int) -> void:
 		cfg = PROFILES[profile]
@@ -50,9 +51,12 @@ class Brain extends RefCounted:
 			_ready = -1.0
 			_seen = -1
 			return
-		if int(live[0].id) != _seen:
-			_seen = int(live[0].id)
-			_ready = run.time + _react()
+		# O gatinho que pulou é um alvo novo: a pessoa reage de novo (um pouco mais rápido).
+		var key := int(live[0].id) * 16 + (int(live[0].made) if live[0].kind == "cat" else 0)
+		if key != _seen:
+			var again: bool = _seen / 16 == int(live[0].id)
+			_seen = key
+			_ready = run.time + _react() * (0.8 if again else 1.0)
 		if run.time < _ready:
 			return
 		_start(run, live)
@@ -82,6 +86,45 @@ class Brain extends RefCounted:
 			return
 		_disc = int(disc.id)
 		var center := Vector2(disc.x, disc.y)
+		match str(disc.kind):
+			"tap":
+				_tap(run, center)
+				# Toques repetidos no mesmo lugar saem rápido.
+				_ready = run.time + rng.randf_range(0.14, 0.24) * _day
+				return
+			"cat":
+				# Atravessando, a pessoa mira um pouco atrás e só quando ele já entrou.
+				if absf(center.x) > 150.0:
+					return
+				center.x -= float(disc.vx) * rng.randf_range(0.0, 0.14)
+				if rng.randf() < float(cfg.miss_cat) * _day:
+					center += Vector2(rng.randf_range(70.0, 110.0), 0).rotated(rng.randf() * TAU)
+				_tap(run, center)
+				return
+			"pops":
+				var open: Array = (disc.targets as Array).filter(func(t: Dictionary) -> bool: return not t.popped)
+				var first := Vector2(float(open[0].x), float(open[0].y))
+				if rng.randf() < float(cfg.sweep) and open.size() > 1:
+					_points = PackedVector2Array()
+					for target: Dictionary in open:
+						_points.append(Vector2(float(target.x), float(target.y)) + _noise(float(cfg.touch) * 0.8))
+					_walked = 0.0
+					_hold_until = -1.0
+					run.finger_down(_points[0])
+					_down = true
+				else:
+					_tap(run, first)
+					_ready = run.time + rng.randf_range(0.2, 0.34) * _day
+				return
+			"rub":
+				_points = PackedVector2Array([center + _noise(float(cfg.touch))])
+				for i in 24:
+					_points.append(center + Vector2(48.0 if i % 2 == 0 else -48.0, 0) + _noise(float(cfg.touch)))
+				_walked = 0.0
+				_hold_until = -1.0
+				run.finger_down(_points[0])
+				_down = true
+				return
 		if disc.kind == "stay":
 			var at := center + _noise(float(cfg.touch))
 			run.finger_down(at)
