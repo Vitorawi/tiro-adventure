@@ -23,7 +23,7 @@ self.Demos = function (T) {
   const line = (pts, wd, c, a = 1) => { g.globalAlpha = a; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.lineWidth = wd; g.strokeStyle = c; g.stroke(); g.globalAlpha = 1; };
   const halo = (x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
   const gleam = (x, y, k) => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.4, r = 12 + 14 * k; disc(x + Math.cos(a) * r, y + Math.sin(a) * r, 2.3 * (1 - k), '#fff3a0', 1 - k * k); } };
-  const mark = (ok, k, x = w - 15, y = 15) => { if (k > 0) pic(ok ? 'certo' : 'mark_x', x, y, 21 * backOut(clamp(k, 0, 1))); };
+  const mark = (ok, k, x = 15, y = 15) => { if (k > 0) pic(ok ? 'certo' : 'mark_x', x, y, 21 * backOut(clamp(k, 0, 1))); };
   const bait = (x, y, s = 0.36, a = 1) => { const b = ARTE.bait_worm; if (!ready('bait_worm')) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(s, s); g.drawImage(IMG.bait_worm, -b.w / 2, -b.h * 0.62, b.w, b.h); g.restore(); };
   const finger = (x, y, a = 1, s = 21) => pic('hand', x + 8, y + 11, s, a);
 
