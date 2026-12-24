@@ -64,12 +64,11 @@ func _story() -> void:
 	await frames(4)
 	var list := main.find_child("InventoryList", true, false)
 	list.set("storage", "chest")
-	list.set("category", "trail")
 	main.call("show_screen", &"pet")
 	await frames(3)
 	main.call("show_screen", &"bag")
 	await frames(4)
-	check(str(list.get("storage")) == "" and str(list.get("category")) == "all", "a Mochila reabre em Tudo")
+	check(str(list.get("storage")) == "", "a Mochila reabre em Tudo")
 
 	# (e) Item que a fase não pede: nada de cartão nem de botão.
 	state.get("inventory").call("add", "soft_brush", 1)

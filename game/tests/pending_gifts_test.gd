@@ -91,7 +91,7 @@ func _scenario(size: Vector2i) -> void:
 		main.queue_free()
 		await frames()
 		return
-	check(has_text(card, "Presentes para guardar (3)"), "%s: título com a quantidade" % tag)
+	check(has_text(card, "3 presentes para guardar"), "%s: título com a quantidade" % tag)
 	check(not has_text(card, "Nível 3"), "%s: detalhes recolhidos" % tag)
 	check(bag.find_child("StoreGifts", true, false) == null and bag.find_child("GiftsBlocked", true, false) != null, "%s: sem espaço, só o aviso" % tag)
 	check(has_text(card, "Geladeira sem espaço: abra lugar"), "%s: aviso nomeia a geladeira" % tag)

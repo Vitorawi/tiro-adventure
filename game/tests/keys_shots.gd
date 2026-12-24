@@ -48,7 +48,7 @@ func run() -> void:
  var list = load('res://scripts/ui/inventory_list.gd').new()
  events.sheet_requested.emit('Mochila', load('res://scripts/ui/sheet_builder.gd').tall(list))
  await frames(20)
- list.choose_category('keepsake')
+ list.choose_storage('special')
  await frames()
  check(list.find_child('Item_chew_ring',true,false)!=null and list.find_child('Item_courage_medal',true,false)!=null,'filtro mostra os itens-chave')
  check(list.find_child('Item_carrot',true,false)==null,'filtro esconde o resto')

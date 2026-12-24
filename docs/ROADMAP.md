@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Mochila v2 (24/12/2026, local, sem commit).** Aba Mochila refeita a pedido do Vitor: moldura v2, uma só fileira de filtros por depósito (ícone, nome e quanto tem/cabe), seções com a barra de cheio e Ampliar e itens grandes em 4 colunas. Detalhes em CLAUDE.md. Testes: 13 PASS; `give_gift_test`, `hud_test`, `text_budget_test` e `tasks_test` falham igual no HEAD sem a mudança. Pendente: revisão do Vitor e celular de verdade.
+
 **Pesca v2 — a lagoa viva (23/12/2026, publicado a pedido do Vitor).** Pesca refeita (`LakeGame`/`LakeFishing`/`FishAlmanac`), fluxo antigo apagado, missões da linha `almanac`, peixe que pula na lagoa. Ver `docs/plans/pesca_v2/README.md`. Pendente: celular de verdade e revisão do Vitor.
 
 **Pratos montados por peças (23/12/2026, publicado a pedido do Vitor).** Cada prato inventado tem desenho próprio (recipiente do tipo, cor da mistura e ingredientes) e as bolinhas de categoria viraram desenho animado. `DishArt` + `data/dish_art.json`, gerados por `tools/pratos_pecas_art.py --instalar`; ligado em `StationWood.food_texture` e `Database.item_icon`. Ver `docs/plans/cozinha/PRATOS_PECAS.md`. Pendente: conferir no celular.
