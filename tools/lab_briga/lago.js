@@ -1,0 +1,403 @@
+'use strict';
+// Laboratório da pesca: a lagoa viva. Puro, passo fixo de 1/60 s, sorteio com semente.
+// A isca é da pessoa o tempo todo: arrastou, ela anda (mola macia); soltou no embalo, ela escorrega e para. Não há mira,
+// arremesso nem fase em que o dedo não responde. Os peixes nadam soltos e reagem. Perto de um que gosta da isca aparece
+// a dança dele: um caminho na água com a patinha dourada. Seguiu até o fim com a isca, ele morde.
+// Cores da briga: dourada = siga (com a isca) · vermelha = solte (ele virou de frente e está encarando) · azul = toque.
+// Mundo em u: x de 0 a 360, y para baixo com 0 na superfície. A tela só lê o estado, chama press/move/release/tap e consome `events`.
+{
+const STEP = 1 / 60;
+
+const BASE = {
+  bands: { raso: [64, 330], meio: [388, 640], fundo: [700, 950] },
+  line: { raso: 352, meio: 664, fundo: 972 },              // até onde a linha vai com cada isca
+  floor: 1200,                                             // onde acaba o desenho da água
+  margin: 26, rest: { x: 172, y: -74 },
+  // a isca: ganho do dedo, mola (rad/s e amortecimento), escorregada depois de soltar, descida sozinha
+  gain: 1.45, spring: 22, damp: 0.86, glide: 0.34, glideMax: 1250, sink: { raso: 130, meio: 215, fundo: 300 }, sinkUp: 420, tapDip: 300, reel: 1500,
+  // os peixes
+  see: 156, near: 108, nearSpeed: 330, nearTime: 0.3, dodge: 60, dodgeSpeed: 520, apart: 74, again: 1.0,
+  // a dança: folga para estar "na patinha", quando ela espera, quando ele desiste
+  lead: 0.4, tolerance: 60, slowAt: 1.6, lostAt: 165, lostTime: 0.9, idleTime: 5, good: 0.72,
+  warn: 0.6, look: [0.6, 0.9], redTolerance: 0.17, back: 0.24, patience: 2,
+  bite: 1.8, perfect: 0.6, lunge: 0.16,
+  prizes: 5, prizeReach: 30,
+};
+
+const DIFF = {
+  calmo: { pace: 0.82, tolerance: 1.2, warn: 1.3, bite: 1.25, stares: 0 },
+  normal: { pace: 1, tolerance: 1, warn: 1, bite: 1, stares: 0 },
+  bravo: { pace: 1.25, tolerance: 0.88, warn: 0.85, bite: 0.8, stares: 1 },
+};
+
+// pace: u por segundo da patinha · stare: em que pedaço do caminho ele encara · cruise e swim: velocidade e jeito de nadar
+const FISH = {
+  lambari: { band: 'raso', dance: 'pulinhos', pace: 158, cruise: 62, swim: 'dart', stare: [] },
+  tilapia: { band: 'raso', dance: 'sobe devagar', pace: 70, cruise: 34, swim: 'calm', stare: [] },
+  carpa: { band: 'meio', dance: 'anda e para', pace: 104, cruise: 26, swim: 'calm', stare: [0.6] },
+  pacu: { band: 'meio', dance: 'pulos altos', pace: 236, cruise: 48, swim: 'calm', stare: [] },
+  tambaqui: { band: 'meio', dance: 'para e puxa', pace: 320, cruise: 30, swim: 'calm', stare: [] },
+  cascudo: { band: 'meio', dance: 'volta na pedra', pace: 142, cruise: 20, swim: 'calm', stare: [0.6] },
+  traira: { band: 'fundo', dance: 'fuga', pace: 246, cruise: 40, swim: 'lurk', stare: [] },
+  pintado: { band: 'fundo', dance: 'ronda no escuro', pace: 124, cruise: 30, swim: 'weave', stare: [0.5] },
+  poraque: { band: 'fundo', dance: 'raio', pace: 240, cruise: 28, swim: 'snake', stare: [0.55] },
+};
+const BAITS = { worm: 'raso', dough: 'meio', lure: 'fundo' };
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------------------------------------------------------------- as danças: cada uma devolve pontos e paradas [distância, segundos]
+
+/** Caminho a partir de `o`, para o lado que tem mais água. Os pontos nunca saem da faixa: batem na borda e voltam. */
+function dancePath(id, o, box, rock) {
+  const side = o.x < 180 ? 1 : -1, high = o.y - box.top, up = high > 110 || high > box.bottom - o.y ? -1 : 1;
+  const raw = [], stops = [];
+  const at = (x, y) => raw.push([x, y]);
+  const curve = (n, f) => { for (let i = raw.length ? 1 : 0; i <= n; i++) { const p = f(i / n); at(p[0], p[1]); } };
+  const span = () => { let s = 0; for (let i = 1; i < raw.length; i++) s += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]); return s; };
+  const end = () => raw[raw.length - 1] || [0, 0];
+  const line = (x, y) => { const a = end(); curve(Math.max(2, Math.round(Math.hypot(x, y) / 5)), (k) => [a[0] + x * k, a[1] + y * k]); };
+  if (id === 'lambari') for (let h = 0; h < 4; h++) { const a = end(); curve(22, (k) => [a[0] + side * 36 * k, up * 46 * Math.sin(Math.PI * k)]); }
+  else if (id === 'tilapia') curve(40, (k) => [side * 26 * Math.sin(k * Math.PI * 2), up * 152 * k]);
+  else if (id === 'carpa') for (let h = 0; h < 3; h++) { const a = end(); curve(18, (k) => [a[0] + side * 70 * k, a[1] + (h % 2 ? -1 : 1) * 20 * Math.sin(Math.PI * k)]); if (h < 2) stops.push([span(), 0.7]); }
+  else if (id === 'pacu') for (let h = 0; h < 2; h++) { const a = end(); curve(34, (k) => [a[0] + side * 82 * k, up * 104 * Math.sin(Math.PI * k)]); if (!h) stops.push([span(), 0.3]); }
+  else if (id === 'tambaqui') for (let h = 0; h < 3; h++) { stops.push([h ? span() : 0.5, 0.6]); line(side * 92 * (h === 1 ? -0.35 : 1), up * 62 * (h === 1 ? 1.4 : 0.7)); }
+  else if (id === 'cascudo') {
+    const c = rock ? [rock.x - o.x, rock.y - o.y] : [side * 70, 0], rx = 84, ry = 66, from = Math.atan2(-c[1] / ry, -c[0] / rx);
+    line(c[0] + Math.cos(from) * rx, c[1] + Math.sin(from) * ry); curve(72, (k) => { const a = from + side * k * Math.PI * 2; return [c[0] + Math.cos(a) * rx, c[1] + Math.sin(a) * ry]; });
+  } else if (id === 'traira') { let dir = side; for (let h = 0; h < 5; h++) { const a = end(), y = up * (h % 2 ? 30 : 46); curve(18, (k) => [a[0] + dir * 86 * k, a[1] + y * (k * k * (3 - 2 * k))]); if (h % 2) dir = -dir; } }
+  else if (id === 'pintado') curve(110, (k) => { const a = -Math.PI / 2 + side * k * Math.PI * 2.5; return [side * 0 + 76 * Math.cos(a), 42 + 42 * Math.sin(a)]; });
+  else if (id === 'poraque') for (let h = 0; h < 6; h++) { line(side * (h % 2 ? -26 : 58), up * 34); if (h < 5) stops.push([span(), 0.16]); }
+  // dobra nas bordas e mede
+  const fold = (v, a, b) => { for (let i = 0; i < 4 && (v < a || v > b); i++) v = v < a ? 2 * a - v : 2 * b - v; return clamp(v, a, b); };
+  const ox = clamp(o.x, 44, 316), oy = clamp(o.y, box.top + 12, box.bottom - 12);
+  const pts = raw.map(([x, y]) => ({ x: fold(ox + x, 40, 320), y: fold(oy + y, box.top + 6, box.bottom - 4) })), len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const total = len[len.length - 1], scale = total / Math.max(1, span());
+  return { pts, len, total, stops: stops.map(([d, w]) => ({ at: d * scale, wait: w })) };
+}
+
+// ---------------------------------------------------------------- a lagoa
+
+class Lake {
+  constructor(opts = {}) {
+    this.diff = opts.diff || 'normal'; this.d = DIFF[this.diff]; this.seed = opts.seed || 1; this.rng = mulberry(this.seed * 3571 + 17);
+    this.want = opts.fish || ''; this.baitId = opts.bait || (this.want ? Object.keys(BAITS).find((b) => BAITS[b] === FISH[this.want].band) : 'worm');
+    this.state = 'lake';                                   // 'lake' | 'hooked'
+    this.phase = 'air';                                    // 'air' fora da água · 'water' passeando · 'call' dançando · 'bite' azul
+    this.bait = { x: BASE.rest.x, y: BASE.rest.y, px: BASE.rest.x, py: BASE.rest.y }; this.vel = { x: 0, y: 0 };
+    this.target = { x: this.bait.x, y: this.bait.y }; this.glide = { x: 0, y: 0 }; this.finger = { x: 0, y: 0 }; this.travel = 0;
+    this.holding = false; this.time = 0; this.sinkV = 0; this.arrived = false; this.events = []; this.trail = [];
+    this.call = null; this.hooked = null; this.nearFor = 0; this.nearId = -1; this.restCall = 0; this.biteAt = -9; this.phaseLeft = 0; this.phaseDur = 0;
+    this.stats = { calls: 0, lost: 0, scares: 0, redOk: 0, redLate: 0, reactRed: [], reactBite: [], spat: 0, on: 0, dance: 0, prizes: 0, wetAt: null, bandAt: null, callAt: null, dodges: 0, held: 0 };
+    this.stock();
+  }
+  get band() { return BAITS[this.baitId]; }
+  get box() { const b = BASE.bands[this.band]; return { top: b[0], bottom: b[1] }; }
+  get danger() { return this.call ? this.call.danger : 0; }
+  emit(type, extra) { this.events.push(Object.assign({ type }, extra)); }
+  rnd(a, b) { return a + (b - a) * this.rng(); }
+
+  // --- peixes
+  add(id, x, y, front) {
+    const f = { id, front, x, y, px: x, py: y, vx: 0, vy: 0, hx: x, hy: y, tx: x, ty: y, next: this.rnd(0.5, 3), face: this.rng() < 0.5 ? 1 : -1, mood: 'swim', moodLeft: 0, rest: 0, dodgeRest: 0, seed: this.rng() * 6 };
+    this.fish.push(f); return f;
+  }
+  /** A lagoa tem sempre peixe nas três faixas, bem separados. Quem gosta da isca fica na frente (`front`); os outros são vultos. */
+  stock() {
+    this.fish = []; this.rocks = []; this.prizes = [];
+    for (const band of Object.keys(BASE.bands)) {
+      const [top, bottom] = BASE.bands[band], all = Object.keys(FISH).filter((id) => FISH[id].band === band);
+      for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+      const pick = this.want && band === this.band ? [this.want, this.want] : [all[0], all[1], all[2] || all[Math.floor(this.rng() * all.length)]];   // treino: dois do escolhido
+      const rows = pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
+      pick.forEach((id, i) => {
+        const f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], band === this.band);
+        if (id === 'cascudo') { f.hy = f.y = f.py = Math.min(f.y, bottom - 70); f.rock = { x: clamp(f.x, 128, 232), y: f.y + 34 }; f.hx = f.rock.x; this.rocks.push(f.rock); }
+      });
+    }
+    for (let i = 0; i < BASE.prizes; i++) this.prizes.push({ x: this.rnd(44, 316), y: 90 + (i + this.rng()) * 860 / BASE.prizes, got: false });
+  }
+  /** Troca a isca: a linha sobe se estiver na água e quem gosta da nova vem para a frente. */
+  setBait(id) {
+    this.holding = false;
+    if (!BAITS[id] || id === this.baitId) return;
+    this.baitId = id; this.want = ''; for (const f of this.fish) { f.front = FISH[f.id].band === this.band; f.mood = 'swim'; }
+    if (this.phase !== 'air') this.reel(); this.emit('bait', { id });
+  }
+  /** Recolhe a linha, rápido e macio. Encostar o dedo no meio pega a isca de volta. */
+  reel() { this.dropCall(); if (this.phase !== 'air') this.phase = 'water'; this.reeling = true; this.reelV = 0; this.arrived = false; this.sinkV = 0; this.glide.x = this.glide.y = 0; this.holding = false; this.emit('reel'); }
+  /** Solta o dedo sem nenhum efeito (o toque era de outra coisa). */
+  drop() { this.holding = false; this.glide.x = this.glide.y = 0; }
+
+  // --- entradas: press/move/release em qualquer lugar; no azul cada toque é tap
+  press() {
+    if (this.state !== 'lake') return false;
+    if (this.phase === 'bite') { this.holding = true; return this.tap(); }
+    if (this.holding) return false;
+    this.holding = true; this.reeling = false; this.glide.x = this.glide.y = 0; this.finger.x = this.finger.y = 0; this.travel = 0; this.sinkV = 0;
+    this.target.x = this.bait.x; this.target.y = this.bait.y;
+    if (this.call && this.call.danger === 2 && this.call.age > 0.12) this.scare();
+    return false;
+  }
+  /** Deslocamento do dedo em u de tela. */
+  move(dx, dy) {
+    if (!this.holding || this.phase === 'bite') return;
+    this.travel += Math.hypot(dx, dy); this.moveX = (this.moveX || 0) + dx; this.moveY = (this.moveY || 0) + dy;
+    if (this.call && this.call.danger === 2) return;
+    this.target.x += dx * BASE.gain; this.target.y += dy * BASE.gain; this.bound();
+  }
+  release() {
+    if (!this.holding) return;
+    this.holding = false;
+    const c = this.call;
+    if (c && c.danger > 0) { if (c.armed) { c.armed = false; this.stats.redOk++; this.stats.reactRed.push(+(this.time - c.warnAt).toFixed(3)); this.emit('letgo'); } this.glide.x = this.glide.y = 0; return; }
+    this.tapped = this.travel < 10;
+    if (this.phase === 'air' && this.tapped) { this.glide.y = BASE.tapDip; this.dip = true; return; }        // só encostou: a isca desce sozinha
+    const k = this.call ? 0.25 : 1, v = Math.hypot(this.finger.x, this.finger.y) * BASE.gain, m = v > BASE.glideMax ? BASE.glideMax / v : 1;
+    this.glide.x = this.finger.x * BASE.gain * m * k; this.glide.y = this.finger.y * BASE.gain * m * k;
+  }
+  tap() {
+    if (this.state !== 'lake' || this.phase !== 'bite') return false;
+    const late = this.time - this.biteAt; this.stats.reactBite.push(+late.toFixed(3));
+    this.state = 'hooked'; this.hooked = this.fish[this.call.i].id;
+    const on = this.stats.dance > 0 ? this.call.on / Math.max(0.1, this.call.moving) : 0;
+    this.clean = this.call.scares === 0 && on >= BASE.good; this.perfectHook = late <= BASE.perfect;
+    this.emit('hooked', { id: this.hooked, perfect: this.perfectHook, clean: this.clean });
+    return true;
+  }
+  /** A linha tem fim: perto dele a isca vai ficando pesada. */
+  bound() {
+    const t = this.target, m = BASE.margin, deep = BASE.line[this.band];
+    t.x = clamp(t.x, m, 360 - m); t.y = clamp(t.y, -110, deep + 14);
+  }
+
+  // --- um passo
+  step() {
+    if (this.state !== 'lake') return;
+    this.time += STEP;
+    // velocidade do dedo, macia (para a escorregada ao soltar)
+    const fx = (this.moveX || 0) / STEP, fy = (this.moveY || 0) / STEP; this.moveX = this.moveY = 0;
+    this.finger.x = lerp(this.finger.x, fx, 0.32); this.finger.y = lerp(this.finger.y, fy, 0.32);
+    if (this.holding) this.stats.held += STEP;
+    this.moveBait();
+    this.swimAll();
+    if (this.phase === 'call') this.dance();
+    else if (this.phase === 'bite') { this.phaseLeft -= STEP; if (this.phaseLeft <= 0) this.spit(); }
+    else if (this.phase === 'water') this.notice();
+    for (const p of this.prizes) if (!p.got && Math.hypot(p.x - this.bait.x, p.y - this.bait.y - 18) < BASE.prizeReach) { p.got = true; this.stats.prizes++; this.emit('prize', { x: p.x, y: p.y }); }
+  }
+
+  moveBait() {
+    const b = this.bait, v = this.vel, t = this.target, g = this.glide, frozen = this.danger === 2 || this.phase === 'bite';
+    if (this.reeling) {
+      const left = t.y - BASE.rest.y; this.reelV = Math.min(BASE.reel, this.reelV + 5200 * STEP);
+      t.y -= Math.min(left, clamp(left * 8, 40, this.reelV) * STEP); t.x = lerp(t.x, BASE.rest.x, 0.07);
+      if (left < 1) { this.reeling = false; t.x = BASE.rest.x; t.y = BASE.rest.y; }
+    } else if (!this.holding && !frozen) {
+      t.x += g.x * STEP; t.y += g.y * STEP;
+      const fade = Math.exp(-STEP / (this.dip ? 0.6 : BASE.glide)); g.x *= fade; g.y *= fade;
+      if (this.phase === 'air' && t.y < -4 && Math.abs(g.y) < 40) { t.x = lerp(t.x, BASE.rest.x, 0.1); t.y = lerp(t.y, BASE.rest.y, 0.1); }
+      // na água, antes de chegar na faixa, a isca desce pelo próprio peso
+      const goal = this.tapped ? (this.box.top + this.box.bottom) / 2 - 30 : this.box.top + 70, fall = BASE.sink[this.band];
+      if (this.phase === 'water' && !this.arrived && t.y < goal && g.y < fall) {
+        this.sinkV = Math.min(fall, Math.max(this.sinkV, g.y) + BASE.sinkUp * STEP);
+        t.y += (this.sinkV * clamp((goal - t.y) / (fall * 0.42), 0.1, 1) - Math.max(0, g.y)) * STEP;
+      }
+      if (this.phase === 'water' && !this.arrived && goal - t.y < 6 && Math.abs(g.y) < 60) this.arrived = true;
+    } else this.dip = false;
+    if (t.y >= this.box.top + 8) { if (this.holding) this.arrived = true; if (this.stats.bandAt === null) this.stats.bandAt = +this.time.toFixed(2); }
+    if (this.phase === 'water' && this.arrived && t.y < this.box.top - 90) this.arrived = false;
+    this.bound();
+    b.px = b.x; b.py = b.y;
+    const w = BASE.spring, ax = w * w * (t.x - b.x) - 2 * BASE.damp * w * v.x, ay = w * w * (t.y - b.y) - 2 * BASE.damp * w * v.y;
+    v.x += ax * STEP; v.y += ay * STEP; b.x += v.x * STEP; b.y += v.y * STEP;
+    if (b.py < 0 && b.y >= 0) { this.phase = this.phase === 'air' ? 'water' : this.phase; if (this.stats.wetAt === null) this.stats.wetAt = +this.time.toFixed(2); this.dip = false; if (g.y > 160) g.y = Math.min(g.y, 520); this.emit('plop', { x: b.x, v: v.y }); }
+    else if (b.py >= 0 && b.y < 0) { if (this.phase === 'water') this.phase = 'air'; this.arrived = false; this.emit('out', { x: b.x }); }
+    this.trail.push(b.x, b.y); if (this.trail.length > 120) this.trail.splice(0, 2);
+  }
+  /** Onde a isca estava há `seconds`. */
+  past(seconds) { const n = this.trail.length / 2, i = Math.max(0, n - 1 - Math.round(seconds / STEP)) * 2; return { x: this.trail[i] ?? this.bait.x, y: this.trail[i + 1] ?? this.bait.y }; }
+
+  // --- peixes nadando e reagindo
+  swimAll() {
+    const b = this.bait, fast = Math.hypot(this.vel.x, this.vel.y), c = this.call;
+    this.fish.forEach((f, i) => {
+      const def = FISH[f.id], wet = b.y > 0; f.px = f.x; f.py = f.y;
+      f.moodLeft = Math.max(0, f.moodLeft - STEP); f.rest = Math.max(0, f.rest - STEP); f.dodgeRest = Math.max(0, f.dodgeRest - STEP);
+      let gx = 0, gy = 0, speed = def.cruise * (f.front ? 1 : 0.7), pull = 2.4, faceTo = 0;
+      const dx = b.x - f.x, dy = b.y + 14 - f.y, dist = Math.hypot(dx, dy);
+      if (c && c.i === i) {
+        // o que está dançando vem atrás da isca, cada vez mais perto
+        const p = this.past(0.34), gap = lerp(66, 40, c.s / c.total), s = Math.sign(f.x - b.x) || 1;
+        if (f.mood === 'scared') { gx = s * 320; gy = 30; speed = 320; pull = 9; if (f.moodLeft <= 0) f.mood = 'dance'; }
+        else if (this.phase === 'bite') { gx = (b.x + s * 6 - f.x) * 9; gy = (b.y + 14 - f.y) * 9; speed = 420; pull = 14; faceTo = -s; }
+        else { gx = (p.x + s * gap - f.x) * 4.2; gy = (p.y + 16 - f.y) * 4.2; speed = 330; pull = 7; faceTo = Math.sign(b.x - f.x); if (c.danger === 2) { gx = gy = 0; pull = 12; } }
+      } else if (f.front && wet && f.mood !== 'dodge' && fast > BASE.dodgeSpeed && dist < BASE.dodge && f.dodgeRest <= 0) {
+        f.mood = 'dodge'; f.moodLeft = 0.36; f.dodgeRest = 1.4; f.away = Math.atan2(-dy, -dx); this.stats.dodges++; this.emit('dodge', { i });
+      } else if (f.mood === 'dodge') {
+        gx = Math.cos(f.away) * 250; gy = Math.sin(f.away) * 150; speed = 250; pull = 10;
+        if (f.moodLeft <= 0) { if (this.rng() < 0.4) { f.mood = 'stare'; f.moodLeft = 0.8; this.emit('stare', { i }); } else f.mood = 'swim'; }
+      } else if (f.mood === 'stare') { gx = gy = 0; pull = 8; if (f.moodLeft <= 0) f.mood = 'swim'; }
+      else if (f.mood === 'leave') { gx = f.away * 210; gy = -20; speed = 210; pull = 4; if (f.moodLeft <= 0) f.mood = 'swim'; }
+      else if (f.front && wet && dist < BASE.see && !c && f.rest <= 0) {
+        // curioso: vira para a isca e chega mais perto, com respeito
+        if (f.mood !== 'look') { f.mood = 'look'; this.emit('look', { i }); }
+        const s = Math.sign(f.x - b.x) || 1; gx = (b.x + s * 82 - f.x) * 0.9; gy = (b.y + 14 - f.y) * 0.9; speed = def.cruise * 1.5; faceTo = Math.sign(dx);
+      } else {
+        if (f.mood === 'look') f.mood = 'swim';
+        f.next -= STEP;
+        if (f.next <= 0 || Math.hypot(f.tx - f.x, f.ty - f.y) < 14) {
+          f.next = this.rnd(3, 6.5); const near = f.rock ? 46 : 130;
+          f.tx = clamp(f.hx + this.rnd(-near, near) * (f.front ? 1 : 1.2), 46, 314); f.ty = f.hy + this.rnd(-26, 26);
+          if (!f.rock && Math.abs(f.tx - f.x) < 60) f.tx = clamp(f.x + (f.x < 180 ? 1 : -1) * 120, 46, 314);
+        }
+        const tx = f.tx - f.x, ty = f.ty - f.y, l = Math.max(1, Math.hypot(tx, ty)), w = this.time + f.seed;
+        if (def.swim === 'dart') { const b2 = Math.max(0, Math.sin(w * 2.6)); speed *= 0.45 + 1.7 * b2 * b2 * b2; pull = 5; }        // arranca e desliza
+        else if (def.swim === 'lurk') { speed *= f.next > 2.4 ? 0.14 : 2.2; pull = f.next > 2.4 ? 2 : 6; }                           // fica de tocaia e dispara
+        gx = tx / l * speed; gy = ty / l * speed * 0.7;
+        if (def.swim === 'snake') gy += Math.cos(w * 2.1) * 26; else if (def.swim === 'weave') gy += Math.cos(w * 1.1) * 10;
+        if (f.front && c && dist < 120) { gx -= dx / Math.max(20, dist) * 90; gy -= dy / Math.max(20, dist) * 60; speed = 90; }   // abre espaço para a dança
+      }
+      if (f.front && !(c && c.i === i)) for (const o of this.fish) if (o !== f && o.front) { const ox = f.x - o.x, oy = f.y - o.y, d = Math.hypot(ox, oy); if (d < BASE.apart && d > 0.01) { gx += ox / d * (BASE.apart - d) * 1.4; gy += oy / d * (BASE.apart - d) * 1.4; } }
+      const l = Math.hypot(gx, gy), m = l > speed ? speed / l : 1, k = 1 - Math.exp(-pull * STEP);
+      f.vx += (gx * m - f.vx) * k; f.vy += (gy * m - f.vy) * k;
+      f.x += f.vx * STEP; f.y += f.vy * STEP;
+      if (f.mood !== 'leave') f.x = clamp(f.x, 30, 330);
+      const bandOf = BASE.bands[def.band]; f.y = clamp(f.y, bandOf[0] - 10, bandOf[1] + 14);
+      const want = faceTo || (Math.abs(f.vx) > 7 ? Math.sign(f.vx) : 0);
+      if (want && want !== f.face) { f.turn = (f.turn || 0) + STEP; if (f.turn > 0.09) { f.face = want; f.turn = 0; } } else f.turn = 0;
+    });
+  }
+  /** Tocar num peixe (sem arrastar): ele vira e encara. */
+  poke(x, y) {
+    let best = -1, d0 = 52; this.fish.forEach((f, i) => { const d = Math.hypot(f.x - x, f.y - y); if (f.front && d < d0) { d0 = d; best = i; } });
+    if (best < 0 || this.call && this.call.i === best) return false;
+    const f = this.fish[best]; f.mood = 'stare'; f.moodLeft = 1.0; this.emit('stare', { i: best }); return true;
+  }
+  /** Quem está perto da isca com calma começa a dançar. */
+  notice() {
+    this.restCall = Math.max(0, this.restCall - STEP);
+    const b = this.bait; if (this.restCall > 0 || this.reeling || b.y < this.box.top - 40 || Math.hypot(this.vel.x, this.vel.y) > BASE.nearSpeed) { this.nearFor = 0; return; }
+    let best = -1, d0 = BASE.near;
+    this.fish.forEach((f, i) => { if (!f.front || f.rest > 0 || f.mood === 'dodge' || f.mood === 'leave') return; const d = Math.hypot(f.x - b.x, f.y - b.y - 14); if (d < d0) { d0 = d; best = i; } });
+    if (best < 0) { this.nearFor = 0; return; }
+    if (best !== this.nearId) { this.nearId = best; this.nearFor = 0; }
+    this.nearFor += STEP;
+    if (this.nearFor >= BASE.nearTime) this.begin(best);
+  }
+
+  // --- a dança
+  begin(i) {
+    const f = this.fish[i], def = FISH[f.id], start = { x: this.bait.x, y: this.bait.y + 14 }, path = dancePath(f.id, start, this.box, f.rock);
+    const stare = def.stare.concat(this.d.stares ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
+    this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare });
+    f.mood = 'dance'; f.moodLeft = 0; this.phase = 'call'; this.nearFor = 0; this.stats.calls++; if (this.stats.callAt === null) this.stats.callAt = +this.time.toFixed(2);
+    this.emit('call', { i, id: f.id });
+  }
+  /** Ponto do caminho a `s` u do começo. */
+  point(s) {
+    const c = this.call; let i = c.k || 1; if (c.len[i - 1] > s) i = 1;
+    while (i < c.len.length - 1 && c.len[i] < s) i++;
+    c.k = i; const a = c.len[i - 1], b = c.len[i], k = b > a ? clamp((s - a) / (b - a), 0, 1) : 0;
+    return { x: lerp(c.pts[i - 1].x, c.pts[i].x, k), y: lerp(c.pts[i - 1].y, c.pts[i].y, k) };
+  }
+  dance() {
+    const c = this.call, f = this.fish[c.i], tol = BASE.tolerance * this.d.tolerance, dist = Math.hypot(this.bait.x - c.paw.x, this.bait.y + 14 - c.paw.y);
+    c.age += STEP; c.paw.px = c.paw.x; c.paw.py = c.paw.y;
+    if (c.danger > 0) {
+      c.phaseLeft -= STEP;
+      if (c.danger === 2 && this.holding) { c.redHold += STEP; if (c.redHold > BASE.redTolerance) { this.scare(); return; } }
+      if (c.phaseLeft <= 0) {
+        if (c.danger === 1) { c.danger = 2; c.age = 0; c.redHold = 0; c.phaseDur = c.phaseLeft = this.rnd(BASE.look[0], BASE.look[1]); this.emit('red'); }
+        else { c.danger = 0; c.armed = false; this.emit('safe'); }
+      }
+      return;
+    }
+    if (f.mood === 'scared') return;
+    c.onNow = dist < tol; c.nearNow = dist < tol * BASE.slowAt;
+    if (c.lead > 0) { c.lead -= STEP; return; }                                                // o caminho aparece antes de a patinha andar
+    this.stats.dance += STEP; if (c.nearNow) this.stats.on += STEP;
+    if (c.wait > 0) { if (c.onNow) c.wait -= STEP; if (c.wait <= 0) this.emit('go'); }
+    else {
+      c.moving += STEP; if (c.nearNow) c.on += STEP;
+      const k = c.onNow ? 1 : c.nearNow ? 0.4 : 0, before = c.s;
+      c.s = Math.min(c.total, c.s + FISH[c.id].pace * this.d.pace * k * STEP);
+      const stop = c.stops[0]; if (stop && c.s >= stop.at) { c.stops.shift(); c.s = Math.max(before, stop.at); c.wait = c.waitDur = stop.wait; this.emit('wait'); }
+      if (c.stare.length && c.s >= c.stare[0]) { c.stare.shift(); c.danger = 1; c.warnAt = this.time; c.armed = this.holding; c.phaseDur = c.phaseLeft = BASE.warn * this.d.warn; this.emit('warn'); }
+      const p = this.point(c.s); c.paw.x = p.x; c.paw.y = p.y;
+      if (c.s >= c.total) { this.phase = 'bite'; this.biteAt = this.time; this.phaseDur = this.phaseLeft = BASE.bite * this.d.bite; this.holding = false; this.glide.x = this.glide.y = 0; this.emit('bite', { i: c.i, id: c.id }); return; }
+    }
+    // foi embora ou esqueceu dele
+    c.far = dist > BASE.lostAt ? c.far + STEP : 0; c.idle = this.holding ? 0 : c.idle + STEP;
+    if (c.far > BASE.lostTime || c.idle > BASE.idleTime) this.lose('far');
+  }
+  scare() {
+    const c = this.call, f = this.fish[c.i]; c.scares++; this.stats.scares++; this.stats.redLate++; c.armed = false; c.danger = 0;
+    this.holding = false; this.target.x = this.bait.x; this.target.y = this.bait.y;
+    if (c.scares >= BASE.patience) { this.emit('scare', { i: c.i, gone: true }); this.lose('scare'); return; }
+    f.mood = 'scared'; f.moodLeft = 0.5; c.s = Math.max(0, c.s - c.total * BASE.back); const p = this.point(c.s); c.paw.x = p.x; c.paw.y = p.y; this.emit('scare', { i: c.i });
+  }
+  spit() { this.stats.spat++; this.emit('spit', { i: this.call.i }); this.lose('spit'); }
+  dropCall() { if (this.call) { const f = this.fish[this.call.i]; if (f && f.mood === 'dance') f.mood = 'swim'; } this.call = null; }
+  lose(why) {
+    const c = this.call, f = this.fish[c.i]; this.stats.lost++;
+    if (why === 'scare') { f.mood = 'leave'; f.away = f.x < 180 ? -1 : 1; f.moodLeft = 0.9; f.rest = 5; } else { f.mood = 'swim'; f.rest = why === 'spit' ? 1.6 : 1.2; }
+    this.call = null; this.phase = 'water'; this.restCall = BASE.again; this.emit('lost', { why, i: c.i });
+  }
+
+  report() {
+    const s = this.stats;
+    return { kind: 'lake', v: 1, bait: this.baitId, fish: this.hooked || (this.call && this.call.id) || this.want || '', diff: this.diff, seed: this.seed, hooked: this.state === 'hooked', seconds: +this.time.toFixed(1),
+      wetAt: s.wetAt, bandAt: s.bandAt, callAt: s.callAt, calls: s.calls, lost: s.lost, scares: s.scares, redOk: s.redOk, redLate: s.redLate, reactRed: s.reactRed, reactBite: s.reactBite, spat: s.spat,
+      on: s.dance > 0 ? +(s.on / s.dance).toFixed(2) : 0, dance: +s.dance.toFixed(1), prizes: s.prizes, clean: !!this.clean, perfectHook: !!this.perfectHook };
+  }
+}
+
+// ---------------------------------------------------------------- só enfeite, mas é o que faz parecer fluido: a linha e a câmera
+
+/** Linha de pesca: corda de Verlet da ponta da vara até a argola da isca. No ar cai; na água fica leve e atrasa. */
+class Rope {
+  constructor(n = 18) { this.p = Array.from({ length: n }, () => ({ x: 170, y: -100, ox: 170, oy: -100 })); this.fresh = true; }
+  reset(tip, end) { const n = this.p.length - 1; this.p.forEach((q, i) => { q.x = q.ox = lerp(tip.x, end.x, i / n); q.y = q.oy = lerp(tip.y, end.y, i / n); }); this.fresh = false; }
+  step(tip, end, slack = 1.035) {
+    if (this.fresh) this.reset(tip, end);
+    const p = this.p, n = p.length - 1, seg = Math.hypot(end.x - tip.x, end.y - tip.y) * slack / n + 0.4;
+    for (let i = 1; i < n; i++) {
+      const q = p[i], wet = q.y > 0, drag = wet ? 0.9 : 0.985, vx = (q.x - q.ox) * drag, vy = (q.y - q.oy) * drag;
+      q.ox = q.x; q.oy = q.y; q.x += vx; q.y += vy + (wet ? 40 : 900) * STEP * STEP;
+    }
+    for (let k = 0; k < 14; k++) {
+      p[0].x = tip.x; p[0].y = tip.y; p[n].x = end.x; p[n].y = end.y;
+      for (let i = 0; i < n; i++) {
+        const a = p[i], b = p[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.max(0.01, Math.hypot(dx, dy)); if (d <= seg) continue;
+        const e = (d - seg) / d, wa = i === 0 ? 0 : i + 1 === n ? 1 : 0.5, wb = i + 1 === n ? 0 : i === 0 ? 1 : 0.5;
+        a.x += dx * e * wa; a.y += dy * e * wa; b.x -= dx * e * wb; b.y -= dy * e * wb;
+      }
+    }
+    p[0].x = tip.x; p[0].y = tip.y; p[n].x = end.x; p[n].y = end.y;
+  }
+}
+
+/** Câmera na altura da isca. `y` = quantos u do mundo já subiram. `surface` = linha d'água na tela com a câmera em 0. `at` = altura da isca na tela (0 a 1). */
+class Camera {
+  constructor() { this.y = 0; this.py = 0; this.v = 0; }
+  goal(bait, vel, H, surface, at) { return clamp(bait.y + clamp(vel.y * 0.14, -70, 90) + surface - H * at, 0, Math.max(0, BASE.floor - (H - surface))); }
+  step(bait, vel, H, surface, at = 0.43) {
+    this.py = this.y; const w = 7.5, g = this.goal(bait, vel, H, surface, at);
+    this.v += (w * w * (g - this.y) - 2 * w * this.v) * STEP; this.y += this.v * STEP;
+    const top = bait.y + surface - (H - 164), low = bait.y + surface - 120;      // a isca nunca sai da tela, por mais rápido que vá
+    if (this.y < top) { this.y = top; this.v = Math.max(this.v, vel.y); } if (this.y > low && low > 0) { this.y = low; this.v = Math.min(this.v, vel.y); }
+    this.y = Math.max(0, this.y);
+  }
+}
+
+const api = { Lake, FISH, BAITS, BASE, DIFF, STEP, Rope, Camera, dancePath };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+if (typeof self !== 'undefined') self.Lago = api;
+}

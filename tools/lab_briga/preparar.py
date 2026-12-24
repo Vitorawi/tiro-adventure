@@ -107,6 +107,7 @@ def scenery() -> None:
     water = Image.open(LAKE / "water.webp").convert("RGB")
     for name, top in (("agua_raso", 0), ("agua_meio", 860), ("agua_fundo", 1500)):
         save(name, water.crop((0, top, 1024, top + 1560)).resize((1080, 1645), Image.LANCZOS), 78)
+    save("agua", water.crop((51, 0, 973, 3072)).resize((1080, 3600), Image.LANCZOS), 80)          # a lagoa inteira: 360 x 1200 u, 0 = superfície
     pier = Image.new("RGBA", (480, 270), (0, 0, 0, 0))                 # 160 x 90 u; fim do deque em (125, 25)
     jet = Image.open(LAKE / "jetty.png").convert("RGBA")
     ex, ey = META["jetty"]["end"]
@@ -137,7 +138,7 @@ def main() -> None:
     CACHE.write_text(json.dumps(cache), encoding="utf-8")
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
-        if f.name in ("index.html", "tela.js", "motor.js", "chamar.js"):
+        if f.name in ("index.html", "tela.js", "motor.js", "lago.js", "lagoa.js"):
             shutil.copy2(f, OUT / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
