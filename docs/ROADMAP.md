@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Pesca v2, ajustes 2 (24/12/2026, local na branch `claude/pesca-v2`, não publicado).** Dicas ilustradas, isca no dedo e fisgada puxando, raridade nos peixes, janelas da lagoa com as peças oficiais e toque no peixe abrindo o almanaque. Ver `docs/plans/pesca_v2/07_AJUSTES_2.md`. Próximo: revisão do Vitor, publicar quando ele pedir e testar no celular.
+
 **Mochila v2 (24/12/2026, publicado a pedido do Vitor).** Aba Mochila refeita a pedido do Vitor: moldura v2, uma só fileira de filtros por depósito (ícone, nome e quanto tem/cabe), seções com a barra de cheio e Ampliar e itens grandes em 4 colunas. Detalhes em CLAUDE.md. Testes: 13 PASS; `give_gift_test`, `hud_test`, `text_budget_test` e `tasks_test` falham igual no HEAD sem a mudança. Pendente: revisão do Vitor e celular de verdade.
 
 **Pacote de 242 para 129 MB, contra o reinício no iPhone (24/12/2026, publicado a pedido do Vitor).** O jogo travou e reiniciou no celular do Vitor num gesto de giro; suspeita principal é memória (o pacote inteiro fica carregado). `tools/web_lossy_imports.py` passou a cobrir os minijogos e as telas, e o deploy roda a ferramenta sozinho. 9 testes PASS e capturas do show e do Sítio conferidas. Próximo: publicar quando o Vitor pedir e conferir no iPhone; se ainda reiniciar, investigar a memória de vídeo.

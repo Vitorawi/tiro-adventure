@@ -9,13 +9,11 @@ const W := 108.0
 const H := 86.0
 const GAP := 8.0
 const SAFE := 30.0        ## a barrinha de baixo do iPhone
-const PAPER := Color("fff3d6")
-const WOOD := Color("9a6430")
-const WOOD_DARK := Color("5a3414")
 const INK := Color("4a2408")
 const SOFT := Color("8a5a2c")
 const RED := Color("c0392b")
 const SUN := Color("ffd93b")
+const WOOD_EDGE := Color("5a3414")
 
 var game: LakeGame
 var buttons := {}
@@ -101,20 +99,15 @@ func _draw_button(button: Button, kind: String) -> void:
 	var value := str(button.get_meta("value", value_of(kind)))
 	var empty := value == "Acabou!"
 	var down := button.is_pressed()
-	var sink := 4.0 if down else 0.0
+	var sink := 3.0 if down else 0.0
 	var pulse := 0.0 if Motion.reduced or not empty else 0.5 + 0.5 * sin(_time * 6.0)
-	var box := StyleBoxFlat.new()
-	box.bg_color = WOOD_DARK
-	box.set_corner_radius_all(18)
-	box.shadow_color = Color(0.03, 0.05, 0.1, 0.4)
-	box.shadow_size = 4
-	box.shadow_offset = Vector2(0, 3)
-	button.draw_style_box(box, Rect2(0, 4, W, H - 4))
-	box.shadow_size = 0
-	box.bg_color = Color("ffd9cf").lerp(Color("ffb3a4"), pulse) if empty else PAPER
-	box.border_color = RED if empty else WOOD
-	box.set_border_width_all(4)
-	button.draw_style_box(box, Rect2(0, sink, W, H - 6))
+	var open := is_instance_valid(game.box) and str(game.box.get("kind")) == kind
+	var key_card := "on" if open else "card"
+	if not _icons.has(key_card):
+		_icons[key_card] = FrameCard.card_style(open, 0.0, 0.0)
+	var box: StyleBoxTexture = _icons[key_card]
+	box.modulate_color = Color.WHITE.lerp(Color("ffb3a4"), 0.5 + 0.5 * pulse) if empty else Color.WHITE
+	button.draw_style_box(box, Rect2(0, sink, W, H - 3))
 	_text(button, Vector2(W * 0.5, 14 + sink), str(TITLE[kind]), 13, SOFT, W - 34.0)
 	var id := GameState.current_rod() if kind == "rod" else (GameState.fishing.bait if kind == "bait" else GameState.fishing.piece)
 	if kind == "bait" and id == "":
@@ -132,7 +125,7 @@ func _draw_button(button: Button, kind: String) -> void:
 	# Selinho de trocar: duas setinhas.
 	var at := Vector2(W - 13.0, 13.0 + sink)
 	button.draw_circle(at, 10.0, SUN, true, -1.0, true)
-	button.draw_arc(at, 10.0, 0.0, TAU, 24, WOOD_DARK, 1.6, true)
+	button.draw_arc(at, 10.0, 0.0, TAU, 24, WOOD_EDGE, 1.6, true)
 	for side: float in [-1.0, 1.0]:
 		var y := at.y + side * 3.2
 		button.draw_line(Vector2(at.x - 5.0, y), Vector2(at.x + 5.0, y), INK, 1.8, true)
@@ -151,7 +144,7 @@ func _draw_button(button: Button, kind: String) -> void:
 			points.append(center + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * (13.0 if i % 2 == 0 else 6.0) * beat)
 		button.draw_colored_polygon(points, SUN)
 		points.append(points[0])
-		button.draw_polyline(points, WOOD_DARK, 1.6, true)
+		button.draw_polyline(points, WOOD_EDGE, 1.6, true)
 
 
 func _text(button: Button, at: Vector2, text: String, px: int, color: Color, room: float) -> void:

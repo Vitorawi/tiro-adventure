@@ -79,6 +79,9 @@ var _small := ""
 var _small_left := 0.0
 var _card_wait := -1.0
 var _changed := false
+var _sheet: FrameCard
+var _moving: Array[Array] = []
+var _paper: StyleBoxTexture
 var _moved := 0.0
 var _pressed := false
 var _taps := {}  ## dedos engolidos (para engolir também a saída deles)
@@ -113,6 +116,7 @@ func start(on: bool) -> void:
 	_card_wait = -1.0
 	_progress = 0.0
 	visible = false
+	_drop_changed()
 	_changed = not on and not game.practice and GameState.fishing_tutorial_done() and not GameState.progress.seen.has(CHANGED)
 	if on or _changed:
 		GameState.mark_seen([CHANGED] as Array[String])
@@ -326,7 +330,7 @@ func feed(input: InputEvent) -> bool:
 func _next() -> void:
 	if _changed:
 		if _since >= 0.4:
-			_changed = false
+			_close_changed()
 		return
 	if not _banner.is_empty():
 		_banner = {}
@@ -491,7 +495,7 @@ func tick(delta: float) -> void:
 		if _banner_left <= 0.0:
 			_banner = {}
 	if _changed and _since > CHANGED_MAX:
-		_changed = false
+		_close_changed()
 	if active:
 		_advance_step(delta, run)
 	var talking := _changed or (active and phase != "") or tip != ""
@@ -505,6 +509,8 @@ func tick(delta: float) -> void:
 	_balloon.set_meta("phase", "changed" if _changed else (phase if active else tip))
 	_balloon.set_meta("text", _text())
 	_balloon.set_meta("tap", _tap_step())
+	if _changed:
+		_tick_changed()
 	_view.queue_redraw()
 
 
@@ -634,14 +640,9 @@ func _balloon_y(hole: Rect2, tall: float, h: float) -> float:
 
 
 func _draw_paper(rect: Rect2) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = CREAM
-	box.border_color = SOFT
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(22)
-	box.shadow_color = Color(0.05, 0.03, 0.0, 0.4)
-	box.shadow_size = 5
-	_view.draw_style_box(box, rect)
+	if _paper == null:
+		_paper = FrameCard.card_style(false, 0.0, 0.0)
+	_view.draw_style_box(_paper, rect)
 
 
 func _wrap(text: String, size_px: int, width: float) -> Array[String]:
@@ -732,84 +733,64 @@ func _draw_small() -> void:
 	_center_text(_small, rect.position.y + 22.0, 17, INK, 320.0)
 
 
-## Quem já fez a aula: o controle mudou. Duas mãos mostram os dois gestos (arrastar e puxar para cima).
-func _draw_changed(h: float) -> void:
-	var rect := Rect2(14, h * 0.5 - 164.0, 332, 328)
-	_view.draw_rect(Rect2(0, 0, 360, h), DIM)
-	_balloon.position = rect.position
-	_balloon.size = rect.size
-	_draw_paper(rect)
-	_center_text("Mudou!", rect.position.y + 34.0, 24, Color("a9500a"), 300.0)
-	_center_text("Agora a isca segue o seu dedo", rect.position.y + 60.0, 17, INK, 312.0)
-	var k := 0.3 if Motion.reduced else fposmod(_time / 1.6, 1.0)
-	var bait := LakeArt.tex(str(game.run.plan.bait))
-	var box := bait.get_size() * (30.0 / maxf(bait.get_width(), bait.get_height()))
-	var hand := LakeArt.tex("hand")
-	var unit := LakeArt.size("hand") * 0.66
-	var finger := LakeArt.anchor("hand", "finger") * 0.66
-	var fish := LakeArt.tex(LakeArt.fish_piece("fish_lambari"))
-	var fish_size := fish.get_size() * (44.0 / fish.get_width())
-	var arrow := LakeArt.tex("arrow_go")
-	var words := ["Arraste a isca", "Puxe para cima"]
-	for i in words.size():
-		var frame := Rect2(rect.position.x + 14.0 + i * 156.0, rect.position.y + 74.0, 148.0, 154.0)
-		_water(frame)
-		var center := frame.get_center()
-		_view.draw_texture_rect(fish, Rect2(Vector2(frame.position.x + 8.0, frame.end.y - fish_size.y - 10.0), fish_size), false)
-		var move := Vector2(sin(k * TAU) * 24.0, cos(k * TAU) * 16.0)
-		var at := center + Vector2(0.0, -8.0) + move
+## Quem já fez a aula vê uma vez: o controle mudou. Janela oficial, fora do desenho escalado (mede em pixels da tela).
+func _build_changed() -> void:
+	_sheet = LakeWindow.open(self, "Mudou!", 300.0, _close_changed)
+	_sheet.name = "ChangedCard"
+	var body := _sheet.body
+	var w := FrameCard.inner_width()
+	LakeWindow.txt(body, "Agora a isca segue o seu dedo", Rect2(0, 0, w, 28), 18, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var half := (w - 8.0) * 0.5
+	_moving.clear()
+	for i in 2:
+		var x := i * (half + 8.0)
+		LakeWindow.water(body, Rect2(x, 34, half, 160))
+		var c := Vector2(x + half * 0.5, 112)
 		if i == 0:
-			# Setas nos dois eixos.
-			for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-				_tip_arrow(center + Vector2(0.0, -8.0) + side * Vector2(62.0, 62.0), side, 9.0)
+			for side: float in [-1.0, 1.0]:
+				var arrow := LakeWindow.pic(body, LakeArt.tex("arrow_go"), c + Vector2(side * 50.0, -32.0), Vector2(38, 32))
+				arrow.flip_h = side < 0.0
 		else:
-			var rise := ease(minf(1.0, k * 1.5), 0.6)
-			at = center + Vector2(-6.0, 24.0 - rise * 46.0)
-			var big := arrow.get_size() * (44.0 / arrow.get_width())
-			_view.draw_set_transform(Vector2(frame.end.x - 30.0, center.y + 14.0 - rise * 24.0), -PI * 0.5, Vector2.ONE)
-			_view.draw_texture_rect(arrow, Rect2(-big * 0.5, big), false)
-			_view.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			var mark := frame.position + Vector2(26.0, 28.0)
-			_view.draw_circle(mark, 17.0, INK, true, -1.0, true)
-			_view.draw_circle(mark, 14.5, Color("ffd83d"), true, -1.0, true)
-			_view.draw_string(_font, mark + Vector2(-5.0, 9.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("c4261c"))
-		_view.draw_texture_rect(bait, Rect2(at + Vector2(-box.x * 0.5, -box.y), box), false)
-		_view.draw_texture_rect(hand, Rect2(at - finger, unit), false)
-		var wide := _font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_view.draw_string(_font, Vector2(center.x - wide * 0.5, frame.end.y + 22.0), words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
-	var ok := Rect2(rect.position.x + 101.0, rect.end.y - 58.0, 130.0, 44.0)
-	var button := StyleBoxFlat.new()
-	button.bg_color = Color("3faa46")
-	button.border_color = Color("1f6a27")
-	button.set_border_width_all(3)
-	button.border_width_bottom = 6
-	button.set_corner_radius_all(16)
-	_view.draw_style_box(button, ok)
-	var label_wide := _font.get_string_size("Entendi", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	_view.draw_string(_font, Vector2(ok.get_center().x - label_wide * 0.5, ok.position.y + 27.0), "Entendi",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
+			var up := LakeWindow.pic(body, LakeArt.tex("arrow_ok"), c + Vector2(-40.0, -22.0), Vector2(54, 44))
+			up.pivot_offset = up.size * 0.5
+			up.rotation = -PI * 0.5
+			LakeWindow.pic(body, LakeArt.tex(LakeArt.fish_piece("fish_lambari")), c + Vector2(34, -54), Vector2(56, 36))
+		var bait := LakeWindow.pic(body, LakeArt.tex(str(game.run.plan.bait)), c + Vector2(0 if i == 0 else 6, -24 if i == 0 else -16), Vector2(42, 44))
+		var hand := LakeWindow.pic(body, LakeArt.tex("hand"), c + Vector2(10 if i == 0 else 24, 30), Vector2(48, 60))
+		_moving.append([bait, bait.position, hand, hand.position])
+		LakeWindow.txt(body, ["Arraste a isca", "Mordeu? Puxe!"][i], Rect2(x, 198, half, 26), 16, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var ok := FrameCard.button("Entendi", "green", 200.0, "ChangedOk", _close_changed)
+	body.add_child(ok)
+	ok.position = Vector2((w - 200.0) * 0.5, 244)
 
 
-## Um quadrinho de água: degradê, bolhinhas e cantos redondos.
-func _water(frame: Rect2) -> void:
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("1f6f9e")
-	back.border_color = Color("9a6430")
-	back.set_border_width_all(3)
-	back.set_corner_radius_all(16)
-	_view.draw_style_box(back, frame)
-	var inner := frame.grow(-8.0)
-	_view.draw_polygon(PackedVector2Array([inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]),
-			PackedColorArray([Color("58c2e0"), Color("58c2e0"), Color("1f6f9e"), Color("1f6f9e")]))
-	for bubble: Vector3 in [Vector3(20, 40, 3.5), Vector3(128, 92, 4.5), Vector3(116, 30, 2.5), Vector3(40, 96, 2.5)]:
-		_view.draw_arc(frame.position + Vector2(bubble.x, bubble.y), bubble.z, 0.0, TAU, 14, Color(1, 1, 1, 0.55), 1.3, true)
+func _draw_changed(h: float) -> void:
+	_view.draw_rect(Rect2(0, 0, 360, h), DIM)
 
 
-func _tip_arrow(at: Vector2, dir: Vector2, size_u: float) -> void:
-	var side := dir.orthogonal()
-	var points := PackedVector2Array([at + dir * size_u, at + side * size_u, at - side * size_u])
-	_view.draw_colored_polygon(points, Color("ffe27a"))
-	_view.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), INK, 2.0, true)
+## Monta a janela na primeira vez e mexe os dedos.
+func _tick_changed() -> void:
+	if _sheet == null:
+		_build_changed()
+	_balloon.position = _sheet.position / _view.scale.x
+	_balloon.size = _sheet.size / _view.scale.x
+	var k := 0.3 if Motion.reduced else fposmod(_time / 1.6, 1.0)
+	for i in _moving.size():
+		var move := Vector2(sin(k * TAU) * 14.0, cos(k * TAU) * 6.0) if i == 0 else Vector2(0.0, -28.0 * ease(minf(1.0, k * 1.5), 0.6) + 10.0)
+		(_moving[i][0] as Control).position = (_moving[i][1] as Vector2) + move
+		(_moving[i][2] as Control).position = (_moving[i][3] as Vector2) + move
+
+
+func _close_changed() -> void:
+	_changed = false
+	_drop_changed()
+
+
+func _drop_changed() -> void:
+	if _sheet != null:
+		_sheet.queue_free()
+		_sheet = null
+	_moving.clear()
 
 
 ## A mãozinha faz o gesto em laço; some enquanto a pessoa está fazendo.

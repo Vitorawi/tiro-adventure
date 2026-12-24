@@ -146,11 +146,14 @@ func _run() -> void:
 	var setas := false
 	var gif_control := false
 	var aula := false
+	var aula_fotos := false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
 		elif arg == "--gif":
 			gif = true
+		elif arg == "--aula-fotos":
+			aula_fotos = true
 		elif arg == "--aula":
 			aula = true
 		elif arg == "--dicas":
@@ -193,6 +196,8 @@ func _run() -> void:
 		await _perf()
 	elif only_dicas:
 		await _dica_shots()
+	elif aula_fotos:
+		await _lesson(false)
 	elif aula:
 		await _lesson(true)
 	elif gif_control:
@@ -598,6 +603,19 @@ func _dica_shots() -> void:
 	almanac.call("close")
 	await _frames(4)
 	await _card("b8_cartao", false, "")
+	await _card("c1_cartao_grande", false, "giant")
+	await _card("c2_cartao_cheio", false, "full")
+	await _open(6, "bamboo_rod", "bait_worm", "")
+	for kind: String in ["rod", "piece"]:
+		game.call("open_box", kind)
+		await _frames(30)
+		await _still("c3_caixa_%s" % kind)
+		game.call("close_box", false)
+		await _frames(4)
+	game.call("_show_confirm")
+	await _frames(20)
+	await _still("c4_confirma")
+	game.call("keep_fishing")
 	# Quem já fez a aula: o controle mudou.
 	await _close()
 	(state.get("progress").seen as Dictionary).erase("ui:lake_control_2")
@@ -721,12 +739,12 @@ func _tap(at: Vector2) -> void:
 	_touch(at, false)
 
 
-func _drag(dx: float) -> void:
+func _drag(dx: float, dy: float = 0.0) -> void:
 	var event := InputEventScreenDrag.new()
 	event.index = 0
-	_at.x += dx
+	_at += Vector2(dx, dy)
 	event.position = _at
-	event.relative = Vector2(dx, 0.0)
+	event.relative = Vector2(dx, dy)
 	root.push_input(event, true)
 
 
@@ -784,7 +802,11 @@ func _lesson(gif: bool) -> void:
 						_drag(1.0)
 					else:
 						_lift()
-				"hold", "haul", "reel":
+				"drag", "hops":
+					_hold()
+					var up := -1.0 if (age / 20) % 2 == 0 else 1.0
+					_drag((3.0 if (age / 60) % 2 == 0 else -3.0) if step == "drag" else 0.0, up * 1.6)
+				"haul", "reel":
 					_hold()
 				"release", "heat":
 					_lift()
@@ -800,12 +822,7 @@ func _lesson(gif: bool) -> void:
 					if bool(run.call("in_net")):
 						_tap(Vector2(180, 620))
 				_:
-					if now == "lure":
-						if beat % 40 < 18:
-							_hold()
-						else:
-							_lift()
-					elif now == "fight":
+					if now == "fight":
 						var fight: RefCounted = run.get("fight")
 						if str(fight.get("mood")) in ["dive", "jump", "shock"] or float((run.get("line") as RefCounted).get("heat")) > 0.8:
 							_lift()

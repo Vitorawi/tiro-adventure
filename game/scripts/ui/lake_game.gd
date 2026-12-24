@@ -995,27 +995,19 @@ func _show_confirm() -> void:
 	add_child(_confirm)
 	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	FrameCard.dim(_confirm)
-	var panel := PanelContainer.new()
-	panel.name = "ConfirmCard"
-	panel.add_theme_stylebox_override("panel", hud.call("cream_box", 22, 16.0, 14.0))
-	panel.custom_minimum_size.x = minf(size.x - 32.0, 320.0)
-	_confirm.add_child(panel)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
-	panel.add_child(body)
-	for row: Array in [["ConfirmTitle", "Soltar o peixe?", 24], ["ConfirmText", "A isca vai junto.", 17]]:
-		var label := StepCardUi.wood(str(row[1]), int(row[2]))
-		label.name = str(row[0])
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		body.add_child(label)
+	var frame := LakeWindow.open(_confirm, "Soltar o peixe?", 124.0, keep_fishing)
+	frame.name = "ConfirmCard"
+	frame.position -= global_position
+	var width := FrameCard.inner_width()
+	LakeWindow.txt(frame.body, "A isca vai junto.", Rect2(0, 24, width, 28), 18, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 1, "ConfirmText")
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 10)
-	body.add_child(buttons)
-	buttons.add_child(FrameCard.button("Continuar", "green", 138.0, "ConfirmKeep", keep_fishing))
-	buttons.add_child(FrameCard.button("Sair", "yellow", 104.0, "ConfirmEnd", leave))
-	panel.reset_size()
-	panel.position = ((size - panel.size) * 0.5).round()
+	buttons.position = Vector2(0, 68)
+	buttons.size = Vector2(width, 44)
+	frame.body.add_child(buttons)
+	buttons.add_child(FrameCard.button("Continuar", "green", 160.0, "ConfirmKeep", keep_fishing))
+	buttons.add_child(FrameCard.button("Sair", "yellow", 120.0, "ConfirmEnd", leave))
 
 
 func keep_fishing() -> void:

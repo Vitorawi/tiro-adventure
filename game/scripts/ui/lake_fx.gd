@@ -757,7 +757,8 @@ func _draw_bite() -> void:
 	var finger := LakeArt.anchor("hand", "finger") * 0.8
 	side = 1.0 if lure.x < 270.0 else -1.0
 	draw_texture_rect(hand, Rect2(lure + Vector2(side * 46.0, -44.0) + lift * 1.4 - finger, unit), false)
-	_text(Vector2(lure.x, lure.y + 68.0), "Puxe!", 40, SUN, 1.0, 10)
+	if not hush:  # na aula o balão da vovó já diz
+		_text(Vector2(lure.x, lure.y + 68.0), "Puxe!", 40, SUN, 1.0, 10)
 
 
 ## Seta gorda com contorno, apontando para `dir`.

@@ -21,6 +21,8 @@ var _finger_on := false
 var _finger_alpha := 0.0
 var _trail := PackedVector2Array()
 var _challenge_left := 0.0
+var _plank: StyleBoxTexture
+var _paper: StyleBoxTexture
 var _challenge_flash := 0.0  ## depois do lançamento a placa só pisca quando o número muda
 var _challenge: Dictionary = {}
 var _say := ""
@@ -69,22 +71,6 @@ func _button(node_name: String, rect: Rect2, action: Callable) -> Button:
 	result.size = rect.size
 	add_child(result)
 	return result
-
-
-func cream_box(radius: int, side: float, vertical: float) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = CREAM
-	box.border_color = EDGE
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(radius)
-	box.content_margin_left = side
-	box.content_margin_right = side
-	box.content_margin_top = vertical
-	box.content_margin_bottom = vertical
-	box.shadow_color = Color(0.1, 0.06, 0.0, 0.30)
-	box.shadow_size = 3
-	box.shadow_offset = Vector2(0, 3)
-	return box
 
 
 func _fight() -> bool:
@@ -167,7 +153,9 @@ func _text(at: Vector2, text: String, size_px: int, color: Color = INK, centered
 
 
 func _plate(rect: Rect2) -> void:
-	_plates.draw_style_box(cream_box(int(rect.size.y * 0.5), 0.0, 0.0), rect)
+	if _plank == null:
+		_plank = FrameCard.style("plank", 0.2, 46)
+	_plates.draw_style_box(_plank, rect)
 
 
 func _icon(id: String, center: Vector2, px: float, tint := Color.WHITE) -> void:
@@ -318,8 +306,9 @@ func _draw_say() -> void:
 	var rect := Rect2(clampf(head.get_center().x - width * 0.3, 10.0, 350.0 - width), maxf(62.0, head.position.y - tall - 2.0), width, tall)
 	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
 	_plates.draw_colored_polygon(PackedVector2Array([Vector2(rect.position.x + 32, rect.end.y - 4), Vector2(rect.position.x + 52, rect.end.y - 4), Vector2(rect.position.x + 34, rect.end.y + 14)]), CREAM)
-	var box := cream_box(20, 0.0, 0.0)
-	_plates.draw_style_box(box, rect)
+	if _paper == null:
+		_paper = FrameCard.card_style(false, 0.0, 0.0)
+	_plates.draw_style_box(_paper, rect)
 	for i in lines.size():
 		_text(Vector2(rect.get_center().x, rect.position.y + 20.0 + i * 21.0), lines[i], 18)
 	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -327,7 +316,7 @@ func _draw_say() -> void:
 		# Embaixo do Tiro, já na água: não cobre o balão nem o cachorro.
 		var pill := Rect2(Vector2(125.0, game.stage.surface + 56.0), Vector2(110, 36))
 		_tip_see.position = pill.position - Vector2(0, 4)
-		_plates.draw_style_box(cream_box(18, 0.0, 0.0), pill)
+		_plate(pill)
 		_icon("book", pill.position + Vector2(22, 18), 26.0)
 		_text(pill.position + Vector2(68, 18), "Ver dica", 17)
 

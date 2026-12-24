@@ -31,8 +31,7 @@ Desafio do dia: pílula pequena sob o placar só ao entrar (2,5 s) e quando avan
 - Fisgada: "Boa!"/"Perfeita!", pausa de impacto 60 ms, o peixe troca para a pose `_pull` e solta um balãozinho ("Ei!"). Zoom 1,08.
 - Aviso do golpe: seta coral na frente dele e o corpo curvando; salto em câmera lenta com arco de gotas; choque com luz amarela subindo no corpo.
 - Rede: aro grande na beira, peixe passando; "Na rede!" com chafariz.
-- **Cartão do peixe** (na própria cena, 1 toque para sair): o peixe grande pulando no meio, nome e apelido, a **fala** dele em balão, cm com régua que cresce, recorde, três patinhas
-  acendendo uma a uma, "Novo no almanaque!" com o livro; botões **Pescar mais** (verde) e **Almanaque**. Escapou: sem cartão, balão do Tiro + "Agora você sabe o truque dele!" se aprendeu.
+- **Cartão do peixe** (janela oficial `FrameCard`, placa "Novo no almanaque!"/"Pegou!"/"Gigante!"): água do fundo com o peixe e a fala, raridade, nome, cm com régua e recorde, patinhas e ganhos; botões **Pescar mais** (verde) e o livro. Escapou: sem cartão, balão do Tiro.
 - Sequência: contador de escamas no canto ("3 seguidos") que brilha; lendário: escurece, vulto enorme cruza a tela, nome numa faixa.
 
 ## Tutorial (a vovó ensina fazendo; `lake_tutorial.gd`, "Pular")
@@ -40,10 +39,12 @@ O tempo congela em cada passo até a pessoa fazer: os três botões · mirar · 
 puxar para o outro lado · recolher · rede · no cartão, a personalidade (livro, página do peixe, três peixinhos). Quem já sabia vê só a última parte uma vez.
 Fora da aula: apresentação do peixe nunca pego (nome, fala e dica da briga) e uma dica na primeira vez de cada golpe (`progress.seen["lake_tip:<id>"]`).
 
-## Dicas antes de pegar (06_AJUSTES_1.md, seção F)
-Peixe visto ~1 s: ganha cor e etiqueta. Ao lado do "?": disco do gesto (cinza parado, verde certo, vermelho detesta) com o nome do jeito até ser pego.
-Tocar num peixe mirando: a página dele no almanaque (voltar devolve à mesma mira). Escapou: o motivo no balão do Tiro e "Ver dica". Almanaque: visto abre "Para chamar", tentado abre
-"Para vencer", "Da última vez" com o motivo, "Usar" prepara vara, isca e ajuda.
+## Dicas, controle e janelas (07_AJUSTES_2.md)
+Ao lado do "?": cartãozinho ilustrado do jeito que ele quer (creme esperando, verde certo, coral com X quando detesta; "Espere..." na beliscada). Isca ou vara errada: o par "a sua X → a certa". X pequeno na mira.
+A isca segue o dedo nos dois eixos; lugar marcado brilha; mão fantasma até a espécie ser pega; mordida = "Puxe!" com seta grande e anel do tempo (toque ou puxar para cima). Quem já fez a aula vê "Mudou!" uma vez.
+Raridade: selo no almanaque, cartão, "Quem pode aparecer" e na etiqueta do avistado; "Raro!"/"Muito raro!" quando chega.
+Tocar num peixe mirando abre a página dele no almanaque (o voltar devolve à mesma mira); a página marca vara/isca/ajuda com certo ou X e "Usar" troca tudo.
+Janelas (vara, isca, ajuda, cartão, "Mudou!", confirmação) usam `FrameCard`/`CookV2` (`lake_window.gd`), fora do nó escalado; balões e botões de baixo usam `card`/`plank`.
 
 ## Almanaque (alvo: `alvo_almanaque.png`)
 `FishAlmanac` (`scripts/ui/fish_almanac.gd`), tela cheia própria, por cima da lagoa ou do jogo. Página = `page.webp` esticada só pelo meio liso do papel; conteúdo dentro do retângulo útil.

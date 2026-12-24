@@ -25,3 +25,7 @@ requisitos `rod`/`fishing_level`, `give_rod` e as ferramentas DEV.
 A a F feitas: cartão compacto e X sempre ativo, setas ilustradas, bancadinha com uma folha por escolha, aula fazendo, só o gesto certo faz morder
 (motor), peixes menores e com folga, dicas antes de pegar. Capturas em `build/screenshots/pesca_v2/jogo/<resolução>/`, GIFs `tutorial.gif` e `setas.gif`.
 Pendente: celular de verdade e revisão do Vitor.
+
+## Ajustes 2 (24/12/2026, `07_AJUSTES_2.md`, local, não publicado)
+Dicas ilustradas e X de isca/vara errada, controle novo (tela), raridade, janelas no padrão oficial e sem a plaquinha (almanaque direto).
+Capturas: `lake_game_shots.gd -- --dicas | --aula-fotos | --aula | --gif-controle`, em `build/screenshots/pesca_v2/jogo/`. Pendente: celular de verdade e revisão do Vitor.
