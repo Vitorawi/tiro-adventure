@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/map_disc.png-b0bb0a42e9a6d0a3cd3fdf38a6365942
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

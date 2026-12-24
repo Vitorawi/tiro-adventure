@@ -15,6 +15,15 @@ static var _icons: Dictionary = {}
 static var _gradients: Dictionary = {}
 
 
+## Solta tudo ao fechar o minigame (a memória do celular é pouca; ~60 MB ficavam presos até fechar o jogo).
+static func release() -> void:
+	_textures.clear()
+	_strips.clear()
+	_silhouettes.clear()
+	_icons.clear()
+	_gradients.clear()
+
+
 static func tex(name: String) -> Texture2D:
 	if not _textures.has(name):
 		if "/" in name:  # peça de outra tela do jogo, ex.: "leash/hud/track"

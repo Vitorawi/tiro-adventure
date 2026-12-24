@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/ck_toggle_invent.png-1540b4237ec9096d25fdb309
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

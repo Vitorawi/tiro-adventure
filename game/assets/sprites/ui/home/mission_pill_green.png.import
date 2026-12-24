@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/mission_pill_green.png-3b5a2f0313366c5ad6b3ae
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

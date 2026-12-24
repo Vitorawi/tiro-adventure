@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cv_page_empty.png-9439aa1acb9241a754ad5d33cff
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

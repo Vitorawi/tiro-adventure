@@ -27,12 +27,20 @@
       if (total > 0) {
         // O download pode terminar antes da inicialização. Não inventa porcentagem nessa etapa.
         value = Math.max(value, Math.min(1, current / total));
+        // Perto do fim o download já acabou e o motor começa a montar o jogo: a página fica ocupada por alguns
+        // segundos e não atualiza mais o número. Em vez de parar em "98%", enche a barra e mostra o brilho
+        // (animação de CSS, que continua andando mesmo com a página ocupada).
+        if (value >= 0.97) {
+          value = 1;
+          meter.classList.add('preparing');
+        }
         fill.style.clipPath = `inset(0 ${(1 - value) * 100}% 0 0)`;
         meter.setAttribute('aria-valuenow', String(Math.round(value * 100)));
         label.textContent = value === 1 ? 'Preparando o cantinho do Tiro…' : 'Carregando… ' + Math.round(value * 100) + '%';
       } else {
         label.textContent = 'Preparando o cantinho do Tiro…';
         meter.removeAttribute('aria-valuenow');
+        meter.classList.add('preparing');
       }
     },
     ready() {

@@ -30,6 +30,9 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 	var panel: String = place.get("panel", "")
 	var kind := panel.get_slice(":", 0)
 	var arg := panel.get_slice(":", 1) if ":" in panel else ""
+	if kind == "trick_show" and not Packs.has_all(["quintal"]):
+		PackGate.open(["quintal"], TrickUi.open_show_panel)  # a janela desenha o Tiro e o palco do pacote
+		return
 	match kind:
 		"house":
 			Events.sheet_requested.emit(place.name, HouseUi.bed() if arg == "bed" else HouseUi.wall())

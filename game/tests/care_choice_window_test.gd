@@ -126,7 +126,7 @@ func _run() -> void:
 			if before: continue
 			if pair[0] == "comida":
 				check(bool(tray.call("food_open")), "a Comida abre a roda")
-				var plate := control("Plate")
+				var plate := control("FoodPlate")
 				check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva a cabeça")
 			elif pair[0] == "escova":
 				check(not control("CareChoice").visible and not bool(tray.call("food_open")), "escova não inventa escolhas")

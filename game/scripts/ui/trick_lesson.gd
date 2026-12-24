@@ -13,6 +13,9 @@ static func current() -> TrickGame:
 
 
 static func open(host: Node, id: String) -> void:
+	if not Packs.has_all(["quintal"]):
+		PackGate.open(["quintal"], func() -> void: TrickLesson.open(host, id))
+		return
 	var error := GameState.start_trick_lesson(id)
 	if error != "":
 		Events.toast_requested.emit(error)
@@ -23,6 +26,10 @@ static func open(host: Node, id: String) -> void:
 
 
 static func offer_meal(host: Node, offer: Dictionary, serve: Callable) -> void:
+	if not Packs.has_all(["quintal"]):
+		# Desistir do download entrega a comida (ou o pedido) sem o truque, como o "Só dar".
+		PackGate.open(["quintal"], func() -> void: TrickLesson.offer_meal(host, offer, serve), serve.bind({}))
+		return
 	var id := str(offer.id)
 	var game := _make("CartTrick" if offer.has("order") else "MealTrick", "meal", id)
 	game.meal = offer
@@ -32,6 +39,9 @@ static func offer_meal(host: Node, offer: Dictionary, serve: Callable) -> void:
 
 
 static func open_show(host: Node, _length: int = 0) -> void:
+	if not Packs.has_all(["quintal"]):
+		PackGate.open(["quintal"], func() -> void: TrickLesson.open_show(host))
+		return
 	var offer: Dictionary = GameState.call("start_trick_show")
 	if offer.has("error"):
 		Events.toast_requested.emit(str(offer.error))

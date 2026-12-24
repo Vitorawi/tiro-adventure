@@ -282,7 +282,7 @@ func _target_rect() -> Rect2:
 			match beat:
 				1:
 					var item := _rect("Care_" + _fed_item_in_menu())
-					return item if item.has_area() else _rect("Plate")  # sem o prato à vista, a placa da roda
+					return item if item.has_area() else _rect("FoodPlate")  # sem o prato à vista, a placa da roda
 				2: return _rect("MealDay")  # o disco da metade ganha o ✓ e a patinha voa dali ao avatar
 				3:
 					var card := _rect("PawCard")  # a cartela (Patinhas 1/6) fica na linha das patinhas

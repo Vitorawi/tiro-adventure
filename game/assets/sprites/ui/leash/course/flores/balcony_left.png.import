@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/balcony_left.png-d1cb8d36f3c384c3a511b8f9d3eb
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -77,6 +77,27 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+## O Tiro faz um pedido por vez e a bagagem é o último da fila: com a comidinha do dia dada, ele bem cuidado e sem desejo,
+## o balão dela aparece (a fala dele, de 3 s, ainda passa na frente). Confere também o que a pílula diz.
+func baggage_balloon(pet: Control, pill: String) -> bool:
+	var dog: RefCounted = state.get("dog")
+	if str(pet.call("_wanted").kind) == "meal":
+		state.get("inventory").add("puppy_mash", 1)
+		check(bool(state.call("feed", "puppy_mash")), "a comidinha do dia vem antes da bagagem")
+	for need: String in dog.needs:
+		dog.needs[need] = 100.0
+	dog.updated_at = state.call("now")
+	state.get("wishes").current = {}
+	state.call("_changed")
+	for wait in 60:
+		var button := pet.find_child("CollectWalk", true, false) as Button
+		if button.is_visible_in_tree():
+			return (pet.find_child("PillText", true, false) as Label).text == pill
+		await create_timer(0.1).timeout
+	print("pedido na frente da bagagem: ", pet.call("_wanted"))
+	return false
+
+
 func _scenario(size: Vector2i) -> void:
 	var tag := "%dx%d" % [size.x, size.y]
 	root.size = size
@@ -138,15 +159,16 @@ func _scenario(size: Vector2i) -> void:
 	await frames()
 	main.call("show_screen", &"pet")
 	await frames()
+	# A bagagem virou o balão do Tiro (um pedido por vez, o último da fila): "Ver" enquanto não há espaço.
 	var collect: Button = pet.find_child("CollectWalk", true, false)
-	check(collect.visible and collect.text == "Ver bagagem", "%s: cantinho do Tiro mostra Ver bagagem" % tag)
-	check(collect.size.x >= 44 and collect.size.y >= 44 and root.get_visible_rect().encloses(Rect2(collect.global_position, collect.size)), "%s: botão na tela e com alvo grande" % tag)
-	var care_button := pet.find_child("CareButton", true, false) as Control
-	check(not collect.get_global_rect().intersects(care_button.get_global_rect()), "%s: bagagem não cobre Cuidar" % tag)
-	await click(care_button)
-	check(not collect.visible, "%s: roleta aberta recolhe o botão da bagagem" % tag)
-	await click(care_button)
-	check(collect.visible, "%s: fechar roleta devolve a bagagem" % tag)
+	check(await baggage_balloon(pet, "Ver"), "%s: o balão do Tiro mostra a bagagem" % tag)
+	check(collect.size.x >= 44 and collect.size.y >= 44 and root.get_visible_rect().encloses(Rect2(collect.global_position, collect.size)), "%s: balão na tela e com alvo grande" % tag)
+	var food := pet.find_child("FoodButton", true, false) as Control
+	check(not collect.get_global_rect().intersects(food.get_global_rect()), "%s: a bagagem não cobre os cuidados" % tag)
+	await click(food)
+	check(not collect.visible, "%s: a roda aberta recolhe a bagagem" % tag)
+	(pet.get("_care") as Control).call("close_food_menu")
+	check(await baggage_balloon(pet, "Ver"), "%s: fechar a roda devolve a bagagem" % tag)
 	await shot(tag, "pet_bagagem_bloqueada")
 	requested.clear()
 	await click(collect)
@@ -156,7 +178,7 @@ func _scenario(size: Vector2i) -> void:
 	await frames()
 	main.call("show_screen", &"pet")
 	await frames()
-	check(state.call("walk_ready") and pet.find_child("CollectWalk", true, false).visible, "%s: trocar de aba mantém a bagagem" % tag)
+	check(state.call("walk_ready") and await baggage_balloon(pet, "Ver"), "%s: trocar de aba mantém a bagagem" % tag)
 	# Cuidar continua livre.
 	check(state.call("walk_error", "park_loop").contains("sem espaço"), "%s: novo passeio explica o depósito" % tag)
 	var care: Control = pet.find_child("SleepButton", true, false)
@@ -201,7 +223,7 @@ func _scenario(size: Vector2i) -> void:
 	main.call("show_screen", &"pet")
 	await frames()
 	collect = pet.find_child("CollectWalk", true, false)
-	check(collect.visible and collect.text == "Ver bagagem", "%s: o que sobrou segue esperando" % tag)
+	check(await baggage_balloon(pet, "Ver"), "%s: o que sobrou segue esperando" % tag)
 	# Esvazia: o botão do Tiro vira Guardar achados e guarda o resto.
 	state.get("inventory").remove("stick", 4)
 	state.call("_auto_store_baggage")

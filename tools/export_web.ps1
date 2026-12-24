@@ -59,8 +59,23 @@ Write-Host "Importando assets..."
 & $Godot --headless --path $GameDir --import
 if ($LASTEXITCODE -ne 0) { throw "Falha no import (codigo $LASTEXITCODE)." }
 
+$PackFiles = Join-Path $GameDir "data\pack_files.json"
+$AlbumFiles = Join-Path $GameDir "data\album_files.json"
 $OriginalVersion = [IO.File]::ReadAllText($VersionFile)
 try {
+    # Pacotes de arte sob demanda: uma construcao, copiada para cada canal. Vem ANTES do export
+    # (o index.pck leva o pack_files.json dentro dele).
+    # @(...) por fora: com um canal só o switch devolve uma string, e o splat a quebraria letra por letra.
+    $PackDirs = @(switch ($Channel) {
+        "both" { $OutDir; (Join-Path $OutDir "dev") }
+        default { $OutDir }
+    })
+    & py -X utf8 -I (Join-Path $Root 'tools/build_packs.py') @PackDirs
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao montar os pacotes de arte." }
+    # Fotos do album: arquivos soltos, baixados um por um (o index.pck leva o album_files.json).
+    & py -X utf8 -I (Join-Path $Root 'tools/build_album_art.py') @PackDirs
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao extrair a arte do album." }
+
     switch ($Channel) {
         "prod" { Export-Channel "prod" $OutDir }
         "dev" { Export-Channel "dev" $OutDir }
@@ -72,6 +87,8 @@ try {
 } finally {
     # version.json versionado continua como "local/dev" (o deploy grava o seu).
     [IO.File]::WriteAllText($VersionFile, $OriginalVersion, $Utf8)
+    [IO.File]::WriteAllText($PackFiles, "{}`n", $Utf8)
+    [IO.File]::WriteAllText($AlbumFiles, "{}`n", $Utf8)
 }
 
 Write-Host "Build pronto em $OutDir"

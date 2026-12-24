@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/puree.png-8a315e0a5f94f67ac1fb1f6712b53b83.ct
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

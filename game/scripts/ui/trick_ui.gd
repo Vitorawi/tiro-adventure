@@ -52,6 +52,10 @@ static func start_lesson(id: String) -> void:
 
 
 static func open_show_panel() -> void:
+	PackGate.open(["quintal"], _show_panel_ready)
+
+
+static func _show_panel_ready() -> void:
 	Events.sheet_requested.emit("Show de truques", show_panel())
 
 
@@ -62,6 +66,10 @@ static func show_panel() -> Control:
 
 
 static func open_hats() -> void:
+	PackGate.open(["quintal"], _hats_ready)
+
+
+static func _hats_ready() -> void:
 	Events.sheet_requested.emit("Fantasias", TrickGameUi.collection(open_show_panel))
 
 

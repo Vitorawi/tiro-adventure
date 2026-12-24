@@ -193,14 +193,14 @@ func _one() -> void:
 	await _show(_list(), 0)
 	var give := wheel.find_child("FoodGive", true, false) as Control
 	_check(not give.is_visible_in_tree(), "primeira comida não tem botão Dar")
-	_check((wheel.find_child("Plate", true, false) as Control).size.x == 220.0, "placa da primeira comida")
+	_check((wheel.find_child("FoodPlate", true, false) as Control).size.x == 220.0, "placa da primeira comida")
 	given.clear()
 	await _drag(_front_point(), Vector2(180, 360))
 	_check(given.size() == 1 and given[0][0] == "puppy_mash" and not wheel.get("is_open"), "arrastar até a boca: %s" % str(given))
 	# Depois disso, um prato só também tem o Dar, e tocar no prato entrega.
 	state.get("progress").stats["feed"] = 1
 	await _show(_list(), 0)
-	_check(give.is_visible_in_tree() and (wheel.find_child("Plate", true, false) as Control).size.x == 316.0, "um prato só devia ter o Dar")
+	_check(give.is_visible_in_tree() and (wheel.find_child("FoodPlate", true, false) as Control).size.x == 316.0, "um prato só devia ter o Dar")
 	given.clear()
 	await _tap(_front_point())
 	_check(given.size() == 1 and not wheel.get("is_open"), "tocar no prato único entrega: %s" % str(given))

@@ -84,6 +84,10 @@ var _tap_time := 0.0
 static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
 	if running():
 		return current
+	if not Packs.has_all(["lagoa"]):
+		# Desistir do download volta como sair da lagoa (a câmera recua).
+		PackGate.open(["lagoa"], func() -> void: LakeGame.open(host, opts), opts.get("on_close", Callable()))
+		return null
 	var game := LakeGame.new()
 	game.name = "LakeGame"
 	game.manual = bool(opts.get("manual", false))

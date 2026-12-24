@@ -55,20 +55,24 @@ static func make(id: String, width: float = 104.0, options: Dictionary = {}) -> 
 	# `lazy` (grades longas): a imagem só entra na memória enquanto a carta está na tela.
 	var lazy := bool(options.get("lazy", false))
 	var art_file := art_resource_path(id, level)
-	var art: Texture2D = null if lazy or art_file == "" else load(art_file) as Texture2D
-	if not locked and (art != null or (lazy and art_file != "")):
+	# Sem a arte no `res://` (jogo publicado) ela é baixada: a carta nasce no papel e recebe a textura quando chega.
+	if not locked and art_file != "":
+		if not AlbumArt.local(art_file):
+			window.add_child(art_paper(WINDOW.size))
 		var picture := TextureRect.new()
 		picture.name = "Illustration"
 		picture.set_meta("level", level)
-		picture.texture = art
 		if lazy:
 			picture.set_meta("art_path", art_file)
+			picture.set_meta("wanted", false)
 			var watcher := VisibleOnScreenNotifier2D.new()
 			watcher.name = "ArtWatcher"
 			watcher.rect = Rect2(Vector2.ZERO, root.custom_minimum_size)
-			watcher.screen_entered.connect(func() -> void: picture.texture = load(art_file) as Texture2D)
-			watcher.screen_exited.connect(func() -> void: picture.texture = null)
+			watcher.screen_entered.connect(_want_art.bind(weakref(picture), art_file))
+			watcher.screen_exited.connect(_drop_art.bind(weakref(picture)))
 			root.add_child(watcher)
+		else:
+			AlbumArt.request(art_file, _apply_art.bind(weakref(picture)))
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -120,6 +124,52 @@ static func make(id: String, width: float = 104.0, options: Dictionary = {}) -> 
 	return _finish(root, entry, info, width, options)
 
 
+static func _want_art(ref: WeakRef, path: String) -> void:
+	var picture := ref.get_ref() as TextureRect
+	if picture != null:
+		picture.set_meta("wanted", true)
+		AlbumArt.request(path, _apply_art.bind(ref))
+
+
+static func _drop_art(ref: WeakRef) -> void:
+	var picture := ref.get_ref() as TextureRect
+	if picture != null:
+		picture.set_meta("wanted", false)
+		picture.texture = null
+
+
+static func _apply_art(texture: Texture2D, ref: WeakRef) -> void:
+	var picture := ref.get_ref() as TextureRect
+	if picture == null or texture == null or not bool(picture.get_meta("wanted", true)):
+		return
+	picture.texture = texture
+	# Carta dentro de um SubViewport parado (visualizador): pede mais um desenho.
+	if picture.is_inside_tree():
+		var viewport := picture.get_viewport() as SubViewport
+		if viewport != null and viewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Fundo de papel com a patinha do verso bem clara: o que se vê enquanto a arte não chega (ou sem internet).
+static func art_paper(size: Vector2) -> Control:
+	var paper := ColorRect.new()
+	paper.name = "ArtPaper"
+	paper.color = Palette.SUNKEN
+	paper.size = size
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paw := TextureRect.new()
+	paw.texture = load("res://assets/sprites/ui/album/card_back.png")
+	paw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	paw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paw.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paw.size = Vector2.ONE * minf(size.x, size.y) * 0.55
+	paw.position = (size - paw.size) * 0.5
+	paw.modulate.a = 0.22
+	paw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_child(paw)
+	return paper
+
+
 ## Arte instalada por raridade (etapa 02 das Fotos): nível → chave do catálogo. Mapeamento explícito.
 const ART_KEYS := {1: "common", 2: "shiny", 3: "rare", 4: "holographic"}
 const ART_ROOT := "res://assets/sprites/ui/album/rarities/"
@@ -130,14 +180,15 @@ static func art_path(id: String, level: int) -> String:
 	if not ART_KEYS.has(level):
 		return ""
 	var path := "%s%s/%s.png" % [ART_ROOT, id, ART_KEYS[level]]
-	return path if ResourceLoader.exists(path) else ""
+	return path if AlbumArt.known(path) else ""
 
 
 ## Imagem da versão `level` da foto `id`; sem arte revisada (ou nível 0/fechada), a ilustração atual da PRÓPRIA foto.
-## Nunca devolve a imagem de outra foto. Devolve null se a foto nem ilustração tem (cena montada).
+## Nunca devolve a imagem de outra foto. Devolve null se a foto nem ilustração tem (cena montada) ou se a arte não está
+## no `res://` (jogo publicado: use `AlbumArt.request` com `art_resource_path`).
 static func art_for(id: String, level: int) -> Texture2D:
 	var path := art_resource_path(id, level)
-	return null if path == "" else load(path) as Texture2D
+	return load(path) as Texture2D if path != "" and AlbumArt.local(path) else null
 
 
 ## Caminho da imagem que `art_for` carregaria (sem carregar), ou "" se não houver.
@@ -145,9 +196,7 @@ static func art_resource_path(id: String, level: int) -> String:
 	var path := art_path(id, level)
 	if path == "":
 		path = str(Database.photo(id).get("photo", {}).get("illustration", ""))
-	if path == "" or not ResourceLoader.exists(path):
-		return ""
-	return path
+	return path if AlbumArt.known(path) else ""
 
 
 static func _finish(root: Control, entry: Dictionary, info: Dictionary, width: float, options: Dictionary) -> Control:

@@ -23,6 +23,7 @@ config/icon="res://assets/icons/icon_512.png"
 
 Events="*res://autoload/events.gd"
 Database="*res://autoload/database.gd"
+Packs="*res://autoload/packs.gd"
 GameState="*res://autoload/game_state.gd"
 SaveManager="*res://autoload/save_manager.gd"
 PwaUpdater="*res://autoload/pwa_updater.gd"

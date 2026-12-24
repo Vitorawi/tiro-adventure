@@ -240,12 +240,20 @@ func _open_challenge(first: bool) -> void:
 
 
 ## Botão da faixa: Ir (o mesmo destino do Ir do mini-cartão), Pegar ou Espaço.
+## Toque duplo no Pegar: o segundo não pode disparar o "Ir" do passo seguinte, que nasce no mesmo lugar.
+const DOUBLE_TAP_MSEC := 500
+var _claimed_at := -DOUBLE_TAP_MSEC
+
+
 func _on_action(kind: String) -> void:
 	var id := str(_guide.id)
 	if id == "":
 		return
+	if kind == "go" and Time.get_ticks_msec() - _claimed_at < DOUBLE_TAP_MSEC:
+		return
 	match kind:
 		"claim":
+			_claimed_at = Time.get_ticks_msec()
 			ProgressionUi.claim_quest_fx(id, get_global_rect().get_center())
 		"space":
 			var shortage := GameState.quest_reward_shortage(id)

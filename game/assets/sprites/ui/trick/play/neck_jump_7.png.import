@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/neck_jump_7.png-946b808b7461c34091259e362f294
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

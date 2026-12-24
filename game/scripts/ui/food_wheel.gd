@@ -143,14 +143,14 @@ func _build() -> void:
 	add_child(_anim)
 	_body = _node(self, Rect2(), "WheelBody")
 	_platsh = _art(_body, "nova_roda_sombra_bandeja", Rect2(0, 0, 360, 70))
-	_tray = _pic(_body, HomeUi.DIR + "home_nova_roda_bandeja.png", Rect2(0, 0, 344, 178), "Tray")
+	_tray = _pic(_body, HomeUi.DIR + "home_nova_roda_bandeja.png", Rect2(0, 0, 344, 178), "FoodTray")
 	_tray.stretch_mode = TextureRect.STRETCH_SCALE  # a bandeja é mais larga que o desenho, como no protótipo
 	for i in STUDS:
 		_studs.append(_art(_body, "nova_roda_pino", Rect2(0, 0, 7, 7), 3))
 	_glow = _art(_body, "nova_roda_brilho", Rect2(0, 0, 136, 56))
-	_dishes = _node(_body, Rect2(), "Dishes")
+	_dishes = _node(_body, Rect2(), "FoodDishes")
 
-	_plate = _node(_body, Rect2(0, 0, PLATE_W, 50), "Plate")
+	_plate = _node(_body, Rect2(0, 0, PLATE_W, 50), "FoodPlate")
 	_plate_bg = _art(_plate, "nova_roda_placa", Rect2(0, 0, PLATE_W, 50), 12)
 	_plate_in = _node(_plate, Rect2(0, 0, PLATE_W, 50))
 	_plate_in.pivot_offset = Vector2(120, 25)
@@ -177,8 +177,8 @@ func _build() -> void:
 	_x = _node(_body, Rect2(0, 0, 46, 46), "FoodClose")
 	_pic(_x, "res://assets/sprites/ui/leash/hud/close.png", Rect2(5, 5, 36, 36))
 
-	_types = _node(self, Rect2(), "Types")
-	_ghost = _node(self, Rect2(0, 0, 104, 88), "Ghost")
+	_types = _node(self, Rect2(), "FoodTypes")
+	_ghost = _node(self, Rect2(0, 0, 104, 88), "FoodGhost")
 	for i in 2:
 		_ghost_pics.append(_pic(_ghost, "", Rect2(0, 8.0 if i == 0 else 0.0, 104, 88)))
 	_ghost_pics[0].self_modulate = Color(0.27, 0.11, 0.02, 0.28)

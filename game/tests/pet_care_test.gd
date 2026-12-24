@@ -139,7 +139,7 @@ func _run() -> void:
 		if not tray.call("food_open"):
 			tray.call("open_food_menu")
 			await frames()
-		var plate: Control = menu.find_child("Plate", true, false)
+		var plate: Control = menu.find_child("FoodPlate", true, false)
 		check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva o alvo da cabeça em " + str(viewport))
 		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
 		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
@@ -342,7 +342,7 @@ func _run() -> void:
 	var picker_menu: Control = wheel()
 	var entries: Array = load("res://scripts/ui/pantry.gd").call("entries")
 	check((picker_menu.call("all_cards") as Array).size() == entries.size(), "todos os pratos na roda")
-	check(not picker_menu.find_child("Plate", true, false).get_global_rect().intersects(pet.call("head_rect")), "muitos pratos também preservam a cabeça")
+	check(not picker_menu.find_child("FoodPlate", true, false).get_global_rect().intersects(pet.call("head_rect")), "muitos pratos também preservam a cabeça")
 	var row: Control = tray.call("item_node", str(foods[0]))
 	check(row != null and row.size.x >= 88 and row.size.y >= 88, "prato grande o bastante")
 	tray.call("close_food_menu")

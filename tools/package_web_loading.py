@@ -6,6 +6,41 @@ import sys
 import hashlib
 from web_memory import patch_engine
 
+# Arte fora do principal: packs/*.pck (minijogos) e art/**/*.webp (fotos do álbum). Cada uma tem o seu cache, fora do
+# prefixo do Godot (a versão nova não o apaga). O nome tem o hash do conteúdo, então o que está no cache vale para
+# sempre; na ativação sai só o que este canal não usa mais (prod e /dev/ dividem a origem: cada um mexe apenas no
+# próprio caminho).
+CACHE_WORKER = '''
+// Tiro art __KIND__
+{
+const PACK_CACHE = 'tiro-__KIND__-v1';
+const PACK_BASE = new URL('__DIR__/', self.registration.scope).href;
+const PACK_FILES = __FILES__.map((f) => new URL(f, self.registration.scope).href);
+
+self.addEventListener('activate', (event) => {
+	event.waitUntil(caches.open(PACK_CACHE).then(async (cache) => {
+		const keys = await cache.keys();
+		await Promise.all(keys.filter((k) => k.url.startsWith(PACK_BASE) && !PACK_FILES.includes(k.url)).map((k) => cache.delete(k)));
+	}));
+});
+
+self.addEventListener('fetch', (event) => {
+	const request = event.request;
+	// O prefetch (packs.js) guarda por conta própria: passa direto para não gravar duas vezes.
+	if (request.method !== 'GET' || !request.url.startsWith(PACK_BASE) || request.headers.get('X-Tiro-Prefetch')) return;
+	event.respondWith((async () => {
+		const cache = await caches.open(PACK_CACHE);
+		const cached = await cache.match(request.url, { ignoreVary: true });
+		if (cached) return cached;
+		const response = await fetch(request);
+		if (response.ok) event.waitUntil(cache.put(request.url, response.clone()).catch(() => null));
+		return response;
+	})());
+});
+}
+'''
+
+
 def package(output):
     source = Path(__file__).resolve().parents[1] / 'game' / 'web'
     output = Path(output)
@@ -21,16 +56,25 @@ def package(output):
     shutil.copy2(source.parent / 'data' / 'version.json', output / 'version.json')
     shutil.copytree(source / 'loading', output / 'loading', dirs_exist_ok=True)
     shutil.copy2(source / 'loading.js', output / 'loading.js')
+    shutil.copy2(source / 'packs.js', output / 'packs.js')
     worker = output / 'index.service.worker.js'
     text = worker.read_text(encoding='utf-8')
     text = text.replace('"index.js"', json.dumps(engine_url))
     marker = '// Tiro loading assets\n'
     if marker not in text:
-        files = ['loading.js'] + ['loading/' + p.name for p in sorted((source / 'loading').glob('*.webp'))]
+        files = ['loading.js', 'packs.js'] + ['loading/' + p.name for p in sorted((source / 'loading').glob('*.webp'))]
         hook = 'const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);'
         if hook not in text:
             raise RuntimeError('Template de service worker mudou; revisar integração do loading.')
         text = text.replace(hook, marker + 'CACHED_FILES.push(...' + json.dumps(files) + ');\n' + hook)
+    for kind, folder, pattern, tool in [('packs', 'packs', '*.pck', 'build_packs.py'),
+                                        ('art', 'art', '*.webp', 'build_album_art.py')]:
+        if '// Tiro art %s\n' % kind in text:
+            continue
+        found = sorted(p.relative_to(output).as_posix() for p in (output / folder).rglob(pattern))
+        if not found:
+            raise RuntimeError('Sem arquivos em %s; rode tools/%s antes do export.' % (output / folder, tool))
+        text += CACHE_WORKER.replace('__KIND__', kind).replace('__DIR__', folder).replace('__FILES__', json.dumps(found))
     worker.write_text(text, encoding='utf-8')
 
 if __name__ == '__main__':

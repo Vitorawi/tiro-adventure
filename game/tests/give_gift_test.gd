@@ -146,7 +146,7 @@ func _story() -> void:
 	await _shot("e_depois_de_dar")
 	check(_progress().claimed_quests.has("build_chew") or _stat("week_delivered:stick_chew") >= 1, "entregou o graveto")
 	check(_visible("GiveGift") == null, "o botão some depois de entregar")
-	check(_progress().claimed_quests.has("build_chew") and _main() == "cart_crate", "a história andou: " + _main())
+	check(_progress().claimed_quests.has("build_chew") and _main() == "week_hide", "a história andou: " + _main())
 	_consistent()
 	await _give_from_card()
 

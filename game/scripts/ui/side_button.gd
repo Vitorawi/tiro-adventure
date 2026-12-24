@@ -48,7 +48,7 @@ func _init(node_name: String = "SideButton", caption: String = "", badge_name: S
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.position = DISC_CENTER
 	_disc.add_child(art)
-	var plate := HomeUi.pic(self, "tab_label", Rect2(0, 49, 84, 25), "Plate")
+	var plate := HomeUi.pic(self, "tab_label", Rect2(0, 49, 84, 25), "SidePlate")
 	plate.stretch_mode = TextureRect.STRETCH_SCALE
 	HomeUi.text(self, caption, Rect2(0, 48, 84, 25), 13, Palette.WOOD_INK, Palette.WOOD_INK, 0, "Caption")
 	badge = UiKit.alert_badge()

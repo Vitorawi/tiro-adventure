@@ -37,9 +37,19 @@ func sync() -> void:
 	var changed := not _signature.is_empty() and id != str(get_meta("photo", ""))
 	_signature = signature
 	set_meta("photo", id)
-	_show_art(PhotoCard.art_for(id, int(signature[1])) if id != "" else null)
+	var path := PhotoCard.art_resource_path(id, int(signature[1])) if id != "" else ""
+	_show_art(PhotoCard.art_for(id, int(signature[1])) if path != "" else null)
+	if path != "" and not AlbumArt.local(path):  # jogo publicado: a foto é baixada; até chegar fica o desenho do álbum
+		AlbumArt.request(path, _arrived.bind(weakref(self), signature))
 	if changed:
 		pop()
+
+
+## A foto baixada chegou (`null` = sem internet: continua o desenho do álbum).
+static func _arrived(texture: Texture2D, ref: WeakRef, signature: Array) -> void:
+	var button := ref.get_ref() as AlbumButton
+	if button != null and texture != null and button._signature == signature:
+		button._show_art(texture)
 
 
 ## O desenho do disco: a capa dentro das duas fotos de papel. `null` (nenhuma foto, ou a arte ainda não chegou ao

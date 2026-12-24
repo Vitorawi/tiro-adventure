@@ -55,6 +55,9 @@ static func open(host: Node, options: Dictionary) -> CookTogether:
 	if err != "":
 		Events.toast_requested.emit(err)
 		return null
+	if not Packs.has_all(["cozinha"]):
+		PackGate.open(["cozinha"], func() -> void: CookTogether.open(host, options))
+		return null
 	var game := CookTogether.new()
 	game.name = "CookTogether"
 	game.spec = options
@@ -237,6 +240,10 @@ func _exit_tree() -> void:
 	if _current == self:
 		_current = null
 	_release_host()
+	# Outra partida já aberta (teste reabrindo) continua usando os caches.
+	if _current == null:
+		CookArt.release()
+		CookChef.release()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

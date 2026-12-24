@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/neck_sit_0.png-02836c556a3e4e0fd0744898baa06d
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

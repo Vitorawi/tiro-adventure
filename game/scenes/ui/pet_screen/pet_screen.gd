@@ -109,6 +109,8 @@ func _ready() -> void:
 	PetAnimator.home = _animator
 	add_child(_animator)
 	_animator.setup(_dog_sprite)
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree(): _animator.drop_hidden_clips())
 	_build_side()
 	_care = PetCareTray.new()
 	_care.pet_screen = self

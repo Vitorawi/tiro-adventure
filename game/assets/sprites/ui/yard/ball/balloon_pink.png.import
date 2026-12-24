@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/balloon_pink.png-8bd79949f580c4836e365830f078
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

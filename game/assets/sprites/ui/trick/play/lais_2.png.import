@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/lais_2.png-0d8748fdc6b0ed3c176d0ed36bc4a2d8.c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

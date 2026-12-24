@@ -280,7 +280,7 @@ func _hud_claim_resolutions() -> void:
 		for candidate: Dictionary in state.week_card_candidates():
 			state.take_week_card(candidate)
 		main.call("_check_row2")
-		for i in 8: await process_frame
+		await create_timer(0.7).timeout  # a faixa troca de pessoa com uma animação curta
 		var step := _step()
 		var claim := step.find_child("StepClaim", true, false) as Control
 		var face := step.find_child("StepBust", true, false) as Control

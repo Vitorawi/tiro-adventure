@@ -61,6 +61,12 @@ static func entries() -> Array[Dictionary]:
 
 ## Qual prato fica na frente ao abrir: o que o crescimento pede, senão a favorita, senão refeição que conta, senão o 1º.
 static func best(list: Array[Dictionary]) -> int:
+	# Aula da comida por fazer: a roda já abre no prato que a aula pede para arrastar.
+	if not GameState.food_lesson_done():
+		var lesson := GameState.food_lesson_item()
+		for i in list.size():
+			if lesson != "" and lesson in (list[i].items as Array):
+				return i
 	var rows := _needs()
 	# 1) Um item pedido pelo nome.
 	for row: Dictionary in rows:
