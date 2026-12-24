@@ -28,6 +28,7 @@ var _order_life := 0.0
 
 var _parts: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
+var _want_zone := Rect2()  # onde o gesto do peixe foi desenhado neste quadro (as frases desviam dele)
 var _font: Font
 var _bite := 0.0               ## tempo desde a mordida (-1 = sem "!")
 var _flash := 0.0
@@ -223,6 +224,7 @@ func legend_banner(text: String) -> void:
 # --- Desenho ---------------------------------------------------------------------------------------------------
 
 func _draw() -> void:
+	_want_zone = Rect2()
 	if stage == null or stage.run == null:
 		return
 	var run := stage.run
@@ -260,6 +262,11 @@ func _draw_words() -> void:
 		var k: float = w.t / w.life
 		var at: Vector2 = stage.to_view(w.at) + Vector2(0.0, -float(w.rise) * k)
 		at.y = clampf(at.y, 96.0, stage.height_u - 120.0)
+		if _want_zone.has_area():
+			var wide := _font.get_string_size(str(w.text), HORIZONTAL_ALIGNMENT_LEFT, -1, int(w.size)).x
+			var x := clampf(at.x, 18.0 + wide * 0.5, maxf(18.0 + wide * 0.5, 342.0 - wide * 0.5))
+			if _want_zone.intersects(Rect2(x - wide * 0.5, at.y - float(w.size) * 0.6, wide, float(w.size) * 1.2)):
+				at.y = _want_zone.position.y - float(w.size) * 0.7 if _want_zone.position.y > 130.0 else _want_zone.end.y + float(w.size) * 0.7
 		_shout(at, w.text, w.size, w.color, clampf((1.0 - k) * 3.0, 0.0, 1.0), w.t)
 	if _order != "" and not hush:
 		var size := 38 if _order.length() < 12 else 32
@@ -466,6 +473,8 @@ func _draw_want(one: LakeFishing.Swimmer, view: LakeFishView, ring: Vector2, r: 
 		word_ink = Color.WHITE
 	var word := str(WANT_WORD.get(one.want, "")) if GameState.fish_known(one.id) < 2 else ""
 	var spot := _want_spot(view, anchor, r, word)
+	var disc := Rect2(spot[0] - Vector2(WANT_R, WANT_R), Vector2(WANT_R, WANT_R) * 2.0)
+	_want_zone = (disc.merge(spot[1]) if word != "" else disc).grow(6.0)
 	var at: Vector2 = spot[0] + Vector2(shake, 0.0)
 	draw_circle(at, WANT_R + 3.0, INK, true, -1.0, true)
 	draw_circle(at, WANT_R, back, true, -1.0, true)
