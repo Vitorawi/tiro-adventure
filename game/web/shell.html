@@ -20,8 +20,12 @@
     #loading-track { position: absolute; inset: 0; width: 100%; height: 100%; }
     #loading-fill { position: absolute; left: 3.3%; top: 27%; width: 93.4%; height: 46%; clip-path: inset(0 100% 0 0); }
     #loading-label { margin: 0; text-shadow: 0 1px 3px #fff5d9; }
+    #loading-shine { position: absolute; left: 3.3%; top: 27%; width: 93.4%; height: 46%; overflow: hidden; border-radius: 999px; display: none; pointer-events: none; }
+    #loading-shine::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.75), rgba(255,255,255,0)); transform: translateX(-110%); animation: tiro-shine 1.25s linear infinite; will-change: transform; }
+    #loading-meter.preparing #loading-shine { display: block; }
+    @keyframes tiro-shine { to { transform: translateX(400%); } }
     #loading-retry { border: 2px solid #75401e; border-radius: 16px; background: #ffe9ad; color: #532d15; font: inherit; padding: 12px 24px; margin-top: 10px; min-height: 44px; }
-    @media (prefers-reduced-motion: reduce) { #loading { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { #loading { transition: none; } #loading-shine::before { animation: none; transform: translateX(100%); } }
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
@@ -35,6 +39,7 @@
         <div id="loading-meter" role="progressbar" aria-label="Carregamento" aria-valuemin="0" aria-valuemax="100">
           <img id="loading-track" src="loading/track.webp" alt="">
           <img id="loading-fill" src="loading/fill.webp" alt="">
+          <div id="loading-shine"></div>
         </div>
         <p id="loading-label" role="status">Preparando o cantinho do Tiro…</p>
         <button id="loading-retry" hidden>Tentar novamente</button>

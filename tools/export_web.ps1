@@ -65,10 +65,11 @@ $OriginalVersion = [IO.File]::ReadAllText($VersionFile)
 try {
     # Pacotes de arte sob demanda: uma construcao, copiada para cada canal. Vem ANTES do export
     # (o index.pck leva o pack_files.json dentro dele).
-    $PackDirs = switch ($Channel) {
-        "both" { @($OutDir, (Join-Path $OutDir "dev")) }
-        default { @($OutDir) }
-    }
+    # @(...) por fora: com um canal só o switch devolve uma string, e o splat a quebraria letra por letra.
+    $PackDirs = @(switch ($Channel) {
+        "both" { $OutDir; (Join-Path $OutDir "dev") }
+        default { $OutDir }
+    })
     & py -X utf8 -I (Join-Path $Root 'tools/build_packs.py') @PackDirs
     if ($LASTEXITCODE -ne 0) { throw "Falha ao montar os pacotes de arte." }
     # Fotos do album: arquivos soltos, baixados um por um (o index.pck leva o album_files.json).
