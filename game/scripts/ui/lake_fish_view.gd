@@ -94,3 +94,9 @@ func set_bend(value: float) -> void:
 
 func set_glow(color: Color, strength: float) -> void:
 	_mat.set_shader_parameter("glow_color", Color(color, strength))
+
+
+## Ponto da peça (`eye`, `tail`...) no espaço do pai.
+func point(key: String) -> Vector2:
+	var piece := LakeArt.fish_piece(fish_id, pull)
+	return transform * ((LakeArt.anchor(piece, key) - LakeArt.anchor(piece, "center")) * LakeArt.PX * _unit())

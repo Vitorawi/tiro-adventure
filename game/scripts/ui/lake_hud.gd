@@ -1,0 +1,353 @@
+extends Control
+## Placar da lagoa. Atrair: isca ×N (abre a caixa de pesca) · ★ nível · almanaque · X. Briga: nós · patinha · X.
+## Também a marca do dedo, a seta do que fazer (embaixo), o desafio do dia, a sequência e o balão do Tiro.
+## Nó em `u` (360 de largura), por cima do mundo. Nós (testes): `BaitPill`, `LakeBook`, `LakeExit`.
+
+const FONT := "res://assets/fonts/font_wood.tres"
+const CREAM := Color("fff3d6")
+const EDGE := Color("8a5a2c")
+const INK := Color("4a2408")
+const SUN := Color("ffd93b")
+const TOP := 10.0
+const PILL := 44.0
+
+var game: LakeGame
+var _height := 780.0
+var _font: Font
+var _plates: Control
+var _bait: Button
+var _book: Button
+var _exit: Button
+var _finger := Vector2.ZERO
+var _finger_on := false
+var _finger_alpha := 0.0
+var _challenge_left := 0.0
+var _challenge: Dictionary = {}
+var _say := ""
+var _say_left := 0.0
+var _book_new := false
+var _time := 0.0
+var _banner_until := 0.0
+
+
+func setup(p_game: LakeGame, k: float, height_u: float) -> void:
+	game = p_game
+	_height = height_u
+	scale = Vector2.ONE * k
+	size = Vector2(360.0, height_u)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if _plates != null:
+		return
+	_font = load(FONT) as Font
+	_plates = Control.new()
+	_plates.name = "Plates"
+	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plates.draw.connect(_draw_plates)
+	add_child(_plates)
+	_bait = _button("BaitPill", Rect2(8, TOP, 94, 48), game.open_box)
+	_book = _button("LakeBook", Rect2(256, TOP - 2, 48, 50), func() -> void: game.open_almanac())
+	_exit = _button("LakeExit", Rect2(306, TOP - 2, 48, 50), game.ask_exit)
+
+
+func _button(node_name: String, rect: Rect2, action: Callable) -> Button:
+	var result := BagUi.plain_button(action)
+	result.name = node_name
+	result.position = rect.position
+	result.custom_minimum_size = rect.size
+	result.size = rect.size
+	add_child(result)
+	return result
+
+
+func cream_box(radius: int, side: float, vertical: float) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = CREAM
+	box.border_color = EDGE
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(radius)
+	box.content_margin_left = side
+	box.content_margin_right = side
+	box.content_margin_top = vertical
+	box.content_margin_bottom = vertical
+	box.shadow_color = Color(0.1, 0.06, 0.0, 0.30)
+	box.shadow_size = 3
+	box.shadow_offset = Vector2(0, 3)
+	return box
+
+
+func _fight() -> bool:
+	return game.run != null and game.run.state in ["fight", "net", "caught", "escaped"]
+
+
+## Toque em cima de um botão do placar (o jogo não age).
+func blocks(at: Vector2) -> bool:
+	for button: Button in [_bait, _book, _exit]:
+		if button.visible and Rect2(button.position, button.size).grow(4.0).has_point(at):
+			return true
+	return false
+
+
+func refresh() -> void:
+	if _plates == null:
+		return
+	var calm := not _fight()
+	_bait.visible = calm
+	_book.visible = calm
+	var almanac := "res://scripts/ui/fish_almanac.gd"
+	_book_new = ResourceLoader.exists(almanac) and bool((load(almanac) as GDScript).call("any_new"))
+	_plates.queue_redraw()
+
+
+func finger(at: Vector2, down: bool) -> void:
+	_finger = at
+	_finger_on = down
+
+
+## A faixa da lenda passa primeiro: o desafio espera.
+func hold_challenge(seconds: float) -> void:
+	_banner_until = _time + seconds
+	_challenge_left += seconds
+
+
+func show_challenge() -> void:
+	_challenge = GameState.lake_challenge()
+	_challenge_left = 2.8
+
+
+func say_dog(text: String) -> void:
+	_say = text
+	_say_left = 2.5
+
+
+func tick(delta: float) -> void:
+	_time += delta
+	_finger_alpha = move_toward(_finger_alpha, 1.0 if _finger_on else 0.0, delta * 9.0)
+	_challenge_left = maxf(0.0, _challenge_left - delta)
+	_say_left = maxf(0.0, _say_left - delta)
+	_plates.queue_redraw()
+
+
+func _text(at: Vector2, text: String, size_px: int, color: Color = INK, centered := true, outline := 0) -> void:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	var pos := Vector2(at.x - (width * 0.5 if centered else 0.0), at.y + size_px * 0.35)
+	if outline > 0:
+		_plates.draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, outline, INK)
+	_plates.draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+
+
+func _plate(rect: Rect2) -> void:
+	_plates.draw_style_box(cream_box(int(rect.size.y * 0.5), 0.0, 0.0), rect)
+
+
+func _icon(id: String, center: Vector2, px: float, tint := Color.WHITE) -> void:
+	var texture := LakeArt.tex(id)
+	var unit := px / maxf(texture.get_width(), texture.get_height())
+	var box := texture.get_size() * unit
+	_plates.draw_texture_rect(texture, Rect2(center - box * 0.5, box), false, tint)
+
+
+func _draw_plates() -> void:
+	if game == null or game.run == null:
+		return
+	_draw_finger()
+	_draw_cue()
+	var exit_at := Vector2(330.0, TOP + PILL * 0.5 + 1.0)
+	_icon("btn_close", exit_at, 46.0)
+	if game.phase == "card":
+		return
+	if _fight():
+		_draw_fight_top()
+	else:
+		_draw_calm_top()
+	_draw_challenge()
+	_draw_streak()
+	_draw_say()
+
+
+func _draw_calm_top() -> void:
+	var bait := GameState.fishing.bait if GameState.fishing.bait != "" else "bait_worm"
+	var rect := Rect2(8, TOP + 1, 94, PILL)
+	_plate(rect)
+	_icon(bait if LakeArt.has(bait) else "bait_worm", rect.position + Vector2(27, 22), 38.0)
+	var count := GameState.inventory.count(bait)
+	_text(rect.position + Vector2(65, 22), str(count), 24, INK if count > 0 else Color("c0392b"))
+	# Setinha: tocar abre a caixa de pesca.
+	_plates.draw_circle(rect.position + Vector2(86, 40), 9.0, SUN, true, -1.0, true)
+	_plates.draw_arc(rect.position + Vector2(86, 40), 9.0, 0.0, TAU, 20, EDGE, 2.0, true)
+	_plates.draw_polyline(PackedVector2Array([rect.position + Vector2(82, 42), rect.position + Vector2(86, 37), rect.position + Vector2(90, 42)]), INK, 2.4, true)
+	var level := GameState.fishing_level()
+	var lv := Rect2(130, TOP + 1, 100, PILL)
+	_plate(lv)
+	_plates.draw_colored_polygon(_star_points(lv.position + Vector2(24, 21), 14.0), SUN)
+	_plates.draw_polyline(_closed(_star_points(lv.position + Vector2(24, 21), 14.0)), EDGE, 2.0, true)
+	_text(lv.position + Vector2(68, 22), "Nv. %d" % level, 20)
+	# Barra fina do XP.
+	var levels: Array = Database.fishing.levels
+	if level < levels.size():
+		var from := float(levels[level - 1])
+		var k := clampf((GameState.fishing.xp - from) / maxf(1.0, float(levels[level]) - from), 0.0, 1.0)
+		_plates.draw_rect(Rect2(lv.position + Vector2(44, 34), Vector2(46, 4)), Color("e3cfa3"))
+		_plates.draw_rect(Rect2(lv.position + Vector2(44, 34), Vector2(46 * k, 4)), Color("f59a23"))
+	_icon("book", Vector2(280, TOP + 23), 46.0)
+	if _book_new:
+		_plates.draw_circle(Vector2(298, TOP + 6), 7.0, Color.WHITE, true, -1.0, true)
+		_plates.draw_circle(Vector2(298, TOP + 6), 5.4, Color("e8402f"), true, -1.0, true)
+
+
+func _draw_fight_top() -> void:
+	var line := game.run.line
+	var rect := Rect2(8, TOP + 1, 112, PILL)
+	_plate(rect)
+	var step := 80.0 / maxf(1.0, line.knots_max - 1)
+	_plates.draw_line(rect.position + Vector2(16, 22), rect.position + Vector2(96, 22), Color("c99435"), 4.0, true)
+	for i in line.knots_max:
+		var at := rect.position + Vector2(16 + step * i, 22)
+		var on := i < line.knots
+		_plates.draw_circle(at, 11.0, EDGE, true, -1.0, true)
+		_plates.draw_circle(at, 8.6, Color("ffc02e") if on else Color("d8c49a"), true, -1.0, true)
+		if on:
+			_plates.draw_circle(at + Vector2(-2.6, -3.0), 2.6, Color("fff0b0"), true, -1.0, true)
+	var f := game.run.fight
+	var full := f.power >= 1.0
+	var bar := Rect2(152, TOP + 9, 134, 28)
+	_plate(bar)
+	var inner := Rect2(bar.position + Vector2(16, 7), Vector2(108, 14))
+	_plates.draw_rect(inner, Color("e3cfa3"))
+	var fill := f.power if f.power_left <= 0.0 else f.power_left / float(game.run.d.fight.power_seconds)
+	var color := Color("ffb51f")
+	if full and not Motion.reduced:
+		color = color.lerp(Color("fff07a"), 0.5 + 0.5 * sin(_time * 12.0))
+	_plates.draw_rect(Rect2(inner.position, Vector2(inner.size.x * clampf(fill, 0.0, 1.0), inner.size.y)), color)
+	var paw := Vector2(150, TOP + 23)
+	if full and not Motion.reduced:
+		_plates.draw_circle(paw, 27.0 + 3.0 * sin(_time * 12.0), Color(1.0, 0.92, 0.3, 0.5), true, -1.0, true)
+	_icon("paw_on" if full or f.power_left > 0.0 else "paw_off", paw, 46.0)
+	if full:
+		_text(Vector2(219, TOP + 54), "Toque no Tiro!", 18, SUN, true, 7)
+
+
+func _star_points(at: Vector2, r: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 10:
+		points.append(at + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * (r if i % 2 == 0 else r * 0.5))
+	return points
+
+
+func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	points.append(points[0])
+	return points
+
+
+func _draw_challenge() -> void:
+	if _challenge_left <= 0.0 or _challenge.is_empty() or game.phase == "box" or _time < _banner_until:
+		return
+	var a := clampf(minf(_challenge_left, maxf(0.0, 2.8 - _challenge_left)) * 4.0, 0.0, 1.0)
+	_plates.draw_set_transform(Vector2(0.0, (1.0 - a) * 14.0), 0.0, Vector2.ONE)
+	var text := "%d/%d" % [int(_challenge.have), int(_challenge.need)]
+	var name_text := str(_challenge.text)
+	var width := clampf(_font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 92.0, 160.0, 300.0)
+	var rect := Rect2(180.0 - width * 0.5, game.stage.surface + 14.0, width, 34.0)
+	_plate(rect)
+	_plates.draw_circle(rect.position + Vector2(19, 17), 11.0, Color("3faa46") if bool(_challenge.done) else SUN, true, -1.0, true)
+	if bool(_challenge.done):
+		_plates.draw_texture_rect(UiKit.ctl_icon("check"), Rect2(rect.position + Vector2(12, 10), Vector2(14, 14)), false, Color.WHITE)
+	else:
+		_text(rect.position + Vector2(19, 17), "!", 16)
+	_text(rect.position + Vector2(36, 17), name_text, 16, INK, false)
+	_text(rect.position + Vector2(width - 28, 17), text, 17, Color("a9500a"))
+	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_streak() -> void:
+	var streak := GameState.fishing.streak
+	if streak < 2 or game.run.state in ["fight", "net"]:
+		return
+	var rect := Rect2(248, TOP + 56, 104, 28)
+	_plate(rect)
+	for i in 3:
+		var at := rect.position + Vector2(13 + i * 8, 14)
+		_plates.draw_circle(at, 6.0, Color("2aa8c9") if i < streak else Color("d8c49a"), true, -1.0, true)
+		_plates.draw_arc(at, 6.0, -PI * 0.5, PI * 0.5, 10, INK, 1.4, true)
+	_text(rect.position + Vector2(70, 14), "%d seguidos" % streak, 14)
+
+
+## Balão do Tiro (depois de escapar).
+func _draw_say() -> void:
+	if _say_left <= 0.0 or game.stage == null:
+		return
+	var a := clampf(minf(_say_left, 2.5 - _say_left) * 6.0, 0.0, 1.0)
+	var width := minf(336.0, _font.get_string_size(_say, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 34.0)
+	var head := game.stage.dog_rect()
+	var rect := Rect2(clampf(head.get_center().x - width * 0.3, 10.0, 350.0 - width), maxf(62.0, head.position.y - 42.0), width, 42.0)
+	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
+	_plates.draw_colored_polygon(PackedVector2Array([rect.position + Vector2(32, 38), rect.position + Vector2(52, 38), rect.position + Vector2(34, 56)]), CREAM)
+	_plate(rect)
+	_text(rect.get_center(), _say, 19)
+	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Círculo claro sob o dedo; fora da briga, as setinhas de subir e descer.
+func _draw_finger() -> void:
+	if _finger_alpha <= 0.01:
+		return
+	var at := _finger
+	_plates.draw_circle(at, 34.0, Color(1, 1, 1, 0.20 * _finger_alpha), true, -1.0, true)
+	_plates.draw_arc(at, 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.75 * _finger_alpha), 2.6, true)
+	if game.run.state != "fight":
+		for side: float in [-1.0, 1.0]:
+			var tip := at + Vector2(0, side * 25.0)
+			_plates.draw_polyline(PackedVector2Array([tip + Vector2(-9, -side * 8), tip, tip + Vector2(9, -side * 8)]),
+					Color(1, 1, 1, 0.95 * _finger_alpha), 4.0, true)
+
+
+func _arrow(at: Vector2, dir: Vector2, size_u: float, color: Color) -> void:
+	var side := dir.orthogonal()
+	_plates.draw_colored_polygon(PackedVector2Array([at + dir * size_u, at + side * size_u * 0.8, at - side * size_u * 0.8]), color)
+
+
+## Embaixo: o que o dedo deve fazer agora (puxar para um lado, soltar ou recolher).
+func _draw_cue() -> void:
+	if game.run.state != "fight" or game.confirming:
+		return
+	var f := game.run.fight
+	var warning := f.warn_left > 0.0
+	var mood := f.warn_kind if warning else f.mood
+	var dir := f.warn_dir if warning else f.run_dir
+	var at := Vector2(180.0, _height - 92.0)
+	var beat := 0.0 if Motion.reduced else fposmod(_time * 1.6, 1.0)
+	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
+		var want := -float(dir)
+		var done := f.countering
+		var color := Color("8dff7a") if done else Color("fff3d6")
+		var from := at + Vector2(-want * 54.0, 0.0)
+		var to := at + Vector2(want * 62.0, 0.0)
+		var points := PackedVector2Array()
+		for i in 13:
+			var k := float(i) / 12.0
+			points.append(from.lerp(to, k) + Vector2(0.0, -sin(PI * k) * 20.0))
+		_plates.draw_polyline(points, Color(INK, 0.75), 15.0, true)
+		_plates.draw_polyline(points, color, 9.0, true)
+		var head := (points[12] - points[10]).normalized()
+		var tip := points[12] + head * 8.0
+		var across := head.orthogonal()
+		var corners := PackedVector2Array([tip + head * 24.0, tip + across * 19.0 - head * 4.0, tip - across * 19.0 - head * 4.0])
+		_plates.draw_colored_polygon(corners, color)
+		_plates.draw_polyline(_closed(corners), Color(INK, 0.85), 3.5, true)
+		if not done and not game.run.holding:
+			_text(at + Vector2(0, 30), "Segure e puxe", 17, Color("fff3d6"), true, 6)
+		elif not done:
+			_plates.draw_circle(points[int(beat * 12.0)], 9.0, Color(1, 1, 1, 0.9), true, -1.0, true)
+	elif mood in ["dive", "jump", "shock"]:
+		var release := not game.run.holding
+		var color := Color("8dff7a") if release else Color("8fe8ff")
+		_plates.draw_circle(at, 30.0, Color(INK, 0.45), true, -1.0, true)
+		_plates.draw_arc(at, 30.0 + beat * 14.0, 0.0, TAU, 36, Color(color, 1.0 - beat), 4.0, true)
+		_arrow(at + Vector2(0, -6 - (0.0 if release else beat * 10.0)), Vector2.UP, 17.0, color)
+		_text(at + Vector2(0, 46), "Solto!" if release else "Tire o dedo", 17, color, true, 6)
+	elif mood == "tired" or (mood == "calm" and not game.run.holding):
+		var color := Color("8dff7a") if mood == "tired" else Color("fff3d6")
+		_plates.draw_circle(at, 26.0, Color(INK, 0.45), true, -1.0, true)
+		_plates.draw_arc(at, 26.0 - beat * 6.0, 0.0, TAU, 36, color, 4.0, true)
+		_plates.draw_circle(at, 9.0, color, true, -1.0, true)
+		_text(at + Vector2(0, 44), "Segure", 17, color, true, 6)

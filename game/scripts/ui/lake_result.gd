@@ -1,0 +1,302 @@
+extends Control
+## Cartão do peixe, na própria lagoa: o peixe grande pulando, nome e apelido, a fala dele, a régua que cresce, o
+## recorde, três patinhas acendendo e "Pescar mais" / "Almanaque". Com a geladeira cheia: abrir espaço ou soltar.
+## Nós (testes): `ResultFish`, `ResultName`, `ResultSays`, `ResultCm`, `ResultNew`, `ResultRecord`, `ResultPaws`,
+## `ResultGains`, `ResultAgain`, `ResultAlmanac`, `ResultRoom`, `ResultRelease`.
+
+const FONT := "res://assets/fonts/font_wood.tres"
+const COIN := "res://assets/sprites/ui/home/step_coin.png"
+const PAPER := Color("fff3d6")
+const WOOD := Color("9a6430")
+const INK := Color("4a2408")
+const SOFT := Color("7a5430")
+const SUN := Color("ffd93b")
+const ALMANAC := "res://scripts/ui/fish_almanac.gd"
+const PAW_AT := [0.95, 1.2, 1.45]
+
+var game: LakeGame
+var out: Dictionary = {}
+var full := false
+var _height := 780.0
+var _font: Font
+var _art: Control
+var _front: Control
+var _fish: LakeFishView
+var _t := 0.0
+var _lit := 0
+var _top := 0.0
+var _data: Dictionary = {}
+var _says: Array[String] = []
+
+
+func setup(p_game: LakeGame, p_out: Dictionary, k: float, height_u: float) -> void:
+	game = p_game
+	out = p_out
+	_height = height_u
+	full = str(out.get("full", "")) != ""
+	scale = Vector2.ONE * k
+	size = Vector2(360.0, height_u)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_font = load(FONT) as Font
+	_top = maxf(0.0, (height_u - 780.0) * 0.5)
+	var id := str(out.fish)
+	var legend := bool(out.get("legend", false))
+	_data = Database.fishing.legends[id] if legend else Database.fishing.fish[id]
+	_art = Control.new()
+	_art.name = "Art"
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art.draw.connect(_draw_art)
+	add_child(_art)
+	_fish = LakeFishView.new(id, clampf(190.0 + float(out.cm) * 0.9, 210.0, 280.0))
+	_fish.name = "ResultFish"
+	add_child(_fish)
+	_front = Control.new()
+	_front.name = "Front"
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_front)
+	add_child(_front)
+	_says = _wrap(str(_data.says), 18, 270.0)
+	_tag("ResultName", _name())
+	_tag("ResultSays", str(_data.says))
+	_tag("ResultCm", "%s cm" % _number(float(out.cm)))
+	if bool(out.first) and not full and not legend:
+		_tag("ResultNew", "Novo no almanaque!")
+	if bool(out.record) and not bool(out.first):
+		_tag("ResultRecord", "Recorde!")
+	_tag("ResultPaws", str(out.paws))
+	_tag("ResultGains", _gains())
+	if full:
+		_button("Abrir espaço", "green", 216.0, "ResultRoom", game.make_room, 650.0)
+		_button("Soltar", "yellow", 160.0, "ResultRelease", game.release_fish, 710.0)
+	else:
+		_button("Pescar mais", "green", 232.0, "ResultAgain", game.again, 648.0)
+		if ResourceLoader.exists(ALMANAC):
+			_button("Almanaque", "yellow", 176.0, "ResultAlmanac", func() -> void: game.open_almanac("" if legend else id), 710.0)
+	if Motion.reduced:
+		_t = 9.0
+		_lit = 3
+	tick(0.0)
+
+
+## Nó sem desenho só para testes e leitores: o texto do que está pintado.
+func _tag(node_name: String, value: String) -> void:
+	var node := Control.new()
+	node.name = node_name
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.set_meta("text", value)
+	add_child(node)
+
+
+func _name() -> String:
+	return str(_data.name) if _data.has("name") else Database.item_name(str(out.fish))
+
+
+func _number(value: float) -> String:
+	return str(int(value)) if is_equal_approx(value, roundf(value)) else ("%.1f" % value).replace(".", ",")
+
+
+func _button(caption: String, kind: String, width: float, node_name: String, action: Callable, y: float) -> void:
+	var button := FrameCard.button(caption, kind, width, node_name, action)
+	add_child(button)
+	button.reset_size()
+	button.position = Vector2(180.0 - button.size.x * 0.5, _top + y)
+
+
+func _gains() -> String:
+	var list: Array[String] = []
+	if int(out.qty) > 1:
+		list.append("×%d" % int(out.qty))
+	if int(out.xp) > 0:
+		list.append("+%d XP" % int(out.xp))
+	if int(out.coins) > 0:
+		list.append("+%d" % int(out.coins))
+	return "  ".join(list)
+
+
+func tick(delta: float) -> void:
+	_t += delta
+	while _lit < int(out.paws) and _t >= float(PAW_AT[_lit]):
+		_lit += 1
+		Haptics.tap()
+	# O peixe entra num salto e depois fica nadando.
+	var enter := clampf(_t / 0.5, 0.0, 1.0)
+	var k := 1.0 - pow(1.0 - enter, 3.0)
+	_fish.position = Vector2(180.0, _top + 196.0 + lerpf(170.0, 0.0, k) - sin(PI * enter) * 46.0)
+	if enter >= 1.0 and not Motion.reduced:
+		_fish.position.y += sin(_t * 2.2) * 5.0
+	_fish.rotation = lerpf(-0.7, 0.0, k) + (0.0 if Motion.reduced else sin(_t * 1.7) * 0.03)
+	_fish.facing = 1.0
+	_fish.swim(delta, 70.0 if _t < 1.4 else 30.0, 1.3)
+	_art.queue_redraw()
+	_front.queue_redraw()
+
+
+func _box(fill: Color, edge: Color, radius: int, border: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(border)
+	box.set_corner_radius_all(radius)
+	box.shadow_color = Color(0.05, 0.03, 0.0, 0.3)
+	box.shadow_size = 5
+	box.shadow_offset = Vector2(0, 4)
+	return box
+
+
+func _wrap(text: String, size_px: int, width: float) -> Array[String]:
+	var lines: Array[String] = [""]
+	for word: String in text.split(" "):
+		var trial: String = (lines[lines.size() - 1] + " " + word).strip_edges()
+		if lines[lines.size() - 1] != "" and _font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > width:
+			lines.append(word)
+		else:
+			lines[lines.size() - 1] = trial
+	return lines
+
+
+func _text(node: Control, at: Vector2, text: String, size_px: int, color: Color = INK, outline := 0, outline_color := INK) -> void:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	var pos := Vector2(at.x - width * 0.5, at.y + size_px * 0.35)
+	if outline > 0:
+		node.draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, outline, outline_color)
+	node.draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+
+
+func _draw_art() -> void:
+	var fade := 1.0 if Motion.reduced else clampf(_t / 0.25, 0.0, 1.0)
+	_art.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.08, 0.18, 0.62 * fade))
+	_art.draw_style_box(_box(PAPER, WOOD, 26, 7), Rect2(14, _top + 96, 332, 664))
+	# Janela d'água do peixe, com raios.
+	_art.draw_style_box(_box(Color("35a9cf"), Color("1b6a8c"), 18, 3), Rect2(30, _top + 112, 300, 172))
+	var spin := 0.0 if Motion.reduced else _t * 0.35
+	var middle := Vector2(180, _top + 198)
+	for i in 10:
+		var a := spin + TAU * i / 10.0
+		_art.draw_colored_polygon(PackedVector2Array([middle, middle + Vector2.from_angle(a - 0.13) * 84.0,
+				middle + Vector2.from_angle(a + 0.13) * 84.0]), Color(1, 1, 1, 0.20))
+	_art.draw_circle(middle, 56.0, Color(1, 1, 1, 0.14), true, -1.0, true)
+
+
+func _ribbon(y: float, text: String, fill: Color, icon: Texture2D) -> void:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (78.0 if icon != null else 40.0)
+	var pop := 1.0
+	if not Motion.reduced:
+		var k := clampf((_t - 0.35) / 0.2, 0.0, 1.0)
+		pop = k * (1.0 + 0.2 * sin(PI * k))
+	if pop <= 0.01:
+		return
+	_front.draw_set_transform(Vector2(180, y), 0.0, Vector2.ONE * pop)
+	_front.draw_style_box(_box(fill, Color("7a3c06"), 20, 3), Rect2(-width * 0.5, -22, width, 44))
+	if icon != null:
+		_front.draw_texture_rect(icon, Rect2(-width * 0.5 + 10, -18, 36, 36), false)
+	_text(_front, Vector2(18.0 if icon != null else 0.0, 0.0), text, 24, Color("fff6dc"), 6, Color("5a2c04"))
+	_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_front() -> void:
+	var legend := bool(out.get("legend", false))
+	var head := ""
+	var fill := Color("ef7d1a")
+	var icon: Texture2D = null
+	if full:
+		head = "Geladeira cheia"
+		fill = Color("c0392b")
+	elif legend:
+		head = "Uma lenda!"
+		fill = Color("b8860b")
+		icon = LakeArt.tex("trophy")
+	elif bool(out.first):
+		head = "Novo no almanaque!"
+		icon = LakeArt.tex("book")
+	elif str(out["class"]) == "giant":
+		head = "Gigante!"
+	elif str(out["class"]) == "large":
+		head = "Grande!"
+	elif bool(out.perfect):
+		head = "Perfeito!"
+		fill = Color("2f9b45")
+	if head != "":
+		_ribbon(_top + 100, head, fill, icon)
+	_text(_front, Vector2(180, _top + 308), _name(), 30)
+	var nick := "voltou para a água" if legend else str(_data.get("nick", ""))
+	_text(_front, Vector2(180, _top + 334), nick, 17, SOFT)
+	# Balão da fala.
+	var say := Rect2(34, _top + 362, 292, 60)
+	_front.draw_colored_polygon(PackedVector2Array([Vector2(150, say.position.y + 2), Vector2(186, say.position.y + 2), Vector2(172, say.position.y - 13)]),
+			Color.WHITE)
+	_front.draw_style_box(_box(Color.WHITE, Color("d9b97e"), 18, 2), say)
+	for i in _says.size():
+		_text(_front, Vector2(180, say.get_center().y + (i - (_says.size() - 1) * 0.5) * 21.0), _says[i], 18)
+	_draw_ruler(_top + 438)
+	_draw_paws(_top + 558)
+	_draw_gains(_top + 604)
+	if full:
+		_text(_front, Vector2(180, _top + 604), "O peixe espera na linha.", 17, SOFT)
+
+
+func _draw_ruler(y: float) -> void:
+	var ruler := LakeArt.tex("ruler")
+	var rect := Rect2(34, y + 34, 292, 31)
+	_front.draw_texture_rect(ruler, rect, false)
+	var meta := LakeArt.meta("ruler")
+	var first := rect.position.x + rect.size.x * float(meta.first_tick) / 944.0
+	var last := rect.position.x + rect.size.x * float(meta.last_tick) / 944.0
+	var grow := 1.0 if Motion.reduced else clampf((_t - 0.35) / 0.65, 0.0, 1.0)
+	grow = 1.0 - pow(1.0 - grow, 2.0)
+	var range_cm: Array = _data.cm
+	var top_cm := float(range_cm[1])
+	var cm := float(out.cm) * grow
+	var at := lerpf(first, last, clampf(cm / maxf(1.0, top_cm), 0.0, 1.0))
+	_front.draw_style_box(_box(Color("ff9a2e"), Color("8a4a06"), 6, 2), Rect2(first - 3, rect.position.y + 3, at - first + 6, 11))
+	var previous := float(out.previous_cm)
+	if previous > 0.0:
+		var mark := lerpf(first, last, clampf(previous / maxf(1.0, top_cm), 0.0, 1.0))
+		_front.draw_line(Vector2(mark, rect.position.y - 4), Vector2(mark, rect.end.y), Color("c0392b"), 2.5)
+	_text(_front, Vector2(180, y + 12), "%s cm" % _number(snappedf(cm, 0.5) if grow < 1.0 else float(out.cm)), 34, Color("a9500a"), 5, Color.WHITE)
+	if bool(out.record) and not bool(out.first) and grow >= 1.0:
+		_front.draw_set_transform(Vector2(288, y + 10), -0.18, Vector2.ONE)
+		_front.draw_style_box(_box(Color("e8402f"), Color("7a1a10"), 10, 2), Rect2(-42, -15, 84, 30))
+		_text(_front, Vector2.ZERO, "Recorde!", 17, Color.WHITE)
+		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_paws(y: float) -> void:
+	var names := ["fisgada", "nós", "rede"]
+	for i in 3:
+		var at := Vector2(180 + (i - 1) * 68.0, y)
+		var on := i < _lit
+		var pop := 1.0
+		if on and not Motion.reduced:
+			var k := clampf((_t - float(PAW_AT[i])) / 0.22, 0.0, 1.0)
+			pop = 1.0 + 0.45 * sin(PI * k)
+		var side := 50.0 * pop
+		_front.draw_texture_rect(LakeArt.tex("paw_on" if on else "paw_off"), Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+	# A terceira patinha é a soma das três: mostra o que faltou.
+	if int(out.paws) == 3 and _lit >= 3:
+		for i in 3:
+			var spark := LakeArt.tex("spark")
+			var beat := 0.0 if Motion.reduced else sin(_t * 6.0 + i)
+			_front.draw_texture_rect(spark, Rect2(Vector2(68 + i * 112.0, y - 34.0 + beat * 4.0), Vector2(22, 22)), false, SUN)
+	names.clear()
+
+
+func _draw_gains(y: float) -> void:
+	if full or _t < 1.0:
+		return
+	var text := _gains()
+	if bool(out.get("level_up", false)):
+		text = "Nível %d!  %s" % [int(out.level), text]
+	var challenge: Dictionary = out.get("challenge", {})
+	if bool(challenge.get("done_now", false)):
+		text = "Desafio feito!  " + text
+	if text == "":
+		return
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	var coins := int(out.coins) > 0
+	if coins:
+		width += 26.0
+	_front.draw_style_box(_box(Color("fde6ad"), Color("c2780a"), 17, 2), Rect2(180 - width * 0.5 - 16, y - 18, width + 32, 36))
+	_text(_front, Vector2(180 - (13.0 if coins else 0.0), y), text, 20)
+	if coins:
+		_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(180 + width * 0.5 - 22, y - 12, 24, 24), false)

@@ -1,0 +1,347 @@
+extends SceneTree
+## Capturas da tela da lagoa (pesca v2). Não é teste. Sem gravar o save.
+## godot --path game --resolution 360x780 -s res://tests/lake_game_shots.gd -- [--only=a,b] [--gif]
+## Saída: build/screenshots/pesca_v2/jogo/<LxA>/ (e quadros em .../gif/ com --gif).
+
+const GAME := "res://scripts/ui/lake_game.gd"
+const BOT := "res://tests/helpers/lake_bot.gd"
+
+var state: Node
+var main: Control
+var game: Control
+var brain: RefCounted
+var bot: GDScript
+var out := ""
+var only: PackedStringArray = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int = 3) -> void:
+	for i in count:
+		await process_frame
+
+
+func _want(name_text: String) -> bool:
+	if only.is_empty():
+		return true
+	for part: String in only:
+		if name_text.begins_with(part):
+			return true
+	return false
+
+
+func _shot(file: String) -> void:
+	if not _want(file):
+		return
+	game.call("advance", 1.0 / 60.0)
+	await _frames(2)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(file + ".png"))
+	print("shot ", file)
+
+
+func _close() -> void:
+	if is_instance_valid(game):
+		game.call("leave")
+	await _frames(3)
+
+
+## Abre a lagoa num nível/vara/isca, com o robô (ou parado).
+func _open(level: int, rod: String, bait: String, skill: String = "medium", piece: String = "", legend: String = "") -> void:
+	await _close()
+	state.call("cancel_lake")
+	state.get("fishing").set("streak", 0)
+	state.call("dev_lake_ready", level, rod, bait, piece, legend)
+	game = (load(GAME) as GDScript).call("open", main, {"manual": true})
+	await _frames(2)
+	_brain(skill)
+
+
+func _brain(skill: String) -> void:
+	if skill == "":
+		brain = null
+		game.set("robot", Callable())
+		return
+	brain = bot.get("Brain").new(skill, bot.get("SKILLS"), 7)
+	game.set("robot", func(run: Object) -> void: brain.call("think", run))
+
+
+func _run_of() -> RefCounted:
+	return game.get("run")
+
+
+## Avança até a condição (ou estourar o tempo / a rodada acabar).
+func _until(cond: Callable, seconds: float = 60.0) -> bool:
+	for i in int(seconds * 60.0):
+		if not is_instance_valid(game):
+			return false
+		var run := _run_of()
+		if cond.call(run):
+			return true
+		if str(game.get("phase")) in ["card", "box", "closing"]:
+			return false
+		game.call("advance", 1.0 / 60.0)
+		if i % 6 == 0:
+			_finger(run)
+		if i % 90 == 0:
+			await process_frame
+	return false
+
+
+func _finger(run: RefCounted) -> void:
+	var hud: Control = game.get("hud")
+	var h := float(hud.size.y)
+	var lean := 0.0
+	if str(run.get("state")) == "fight":
+		lean = float(run.get("fight").get("lean"))
+	hud.call("finger", Vector2(180.0 + lean * 80.0, h - 150.0), bool(run.get("holding")))
+
+
+## Tenta várias pescarias até aparecer o momento pedido; depois anda `after` segundos e fotografa.
+func _moment(file: String, level: int, rod: String, bait: String, cond: Callable, after: float = 0.2, skill: String = "good", tries: int = 14) -> void:
+	if not _want(file):
+		return
+	for attempt in tries:
+		await _open(level, rod, bait, skill)
+		if await _until(cond, 70.0):
+			for i in int(after * 60.0):
+				game.call("advance", 1.0 / 60.0)
+				_finger(_run_of())
+			await _shot(file)
+			return
+	print("FALTOU ", file)
+
+
+func _state_is(value: String) -> Callable:
+	return func(run: RefCounted) -> bool: return str(run.get("state")) == value
+
+
+func _fight_mood(value: String) -> Callable:
+	return func(run: RefCounted) -> bool:
+		if str(run.get("state")) != "fight":
+			return false
+		var fight: RefCounted = run.get("fight")
+		return str(fight.get("mood")) == value and float(fight.get("warn_left")) <= 0.0
+
+
+func _warn(kind: String) -> Callable:
+	return func(run: RefCounted) -> bool:
+		if str(run.get("state")) != "fight":
+			return false
+		var fight: RefCounted = run.get("fight")
+		return float(fight.get("warn_left")) > 0.0 and str(fight.get("warn_kind")) == kind
+
+
+func _run() -> void:
+	var gif := false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=").split(",")
+		elif arg == "--gif":
+			gif = true
+	var saver: Node = root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	state = root.get_node("GameState")
+	bot = load(BOT)
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	state.call("dev_unlock_everything")
+	state.call("_mark_all_seen")
+	state.call("dev_week_hour", 14)
+	state.call("dev_know_all_fish")
+	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await _frames(4)
+	main.call("_on_world_requested", "farm", "")
+	main.call("show_screen", &"map")
+	await _frames(4)
+	for member: String in ["_celebration", "_welcome", "_walk_result"]:
+		(main.get(member) as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+	await create_timer(0.6).timeout
+	var size := root.get_visible_rect().size
+	out = ProjectSettings.globalize_path("res://").path_join("../build/screenshots/pesca_v2/jogo/%dx%d" % [int(size.x), int(size.y)]).simplify_path()
+	DirAccess.make_dir_recursive_absolute(out)
+	if gif:
+		await _gif()
+	else:
+		await _stills()
+	await _close()
+	quit(0)
+
+
+func _stills() -> void:
+	# Mirar, isca caindo, atrair no raso.
+	await _open(10, "bamboo_rod", "bait_worm")
+	_brain("")
+	game.call("advance", 1.0)
+	_run_of().call("press", 20.0)
+	_run_of().call("drag", 30.0)
+	game.call("advance", 0.5)
+	await _shot("a1_mirar")
+	_run_of().call("release")
+	game.call("advance", 0.45)
+	await _shot("a2_isca_caindo")
+	_brain("medium")
+	await _until(_state_is("lure"))
+	game.call("advance", 2.0)
+	await _shot("b1_atrair_raso")
+	var interest := func(run: RefCounted) -> bool:
+		var i := int(run.get("suitor"))
+		return i >= 0 and str(run.get("state")) == "lure" and float((run.get("fish") as Array)[i].get("interest")) > 0.62
+	await _moment("b4_interesse", 6, "bamboo_rod", "bait_worm", interest, 0.0)
+	await _moment("b5_mordida", 6, "bamboo_rod", "bait_worm", _state_is("bite"), 0.22)
+	await _moment("c1_fisgada", 6, "bamboo_rod", "bait_worm", func(run: RefCounted) -> bool: return str(run.get("state")) == "fight", 0.1)
+	var meio := func(run: RefCounted) -> bool: return str(run.get("state")) == "lure" and float(run.get("lure").y) > 520.0
+	await _moment("b2_atrair_meio", 10, "reel_rod", "bait_dough", meio, 0.3, "medium")
+	var fundo := func(run: RefCounted) -> bool: return str(run.get("state")) == "lure" and float(run.get("lure").y) > 850.0
+	await _moment("b3_atrair_fundo", 10, "angler_rod", "bait_lure", fundo, 0.3, "medium")
+	var calm := func(run: RefCounted) -> bool:
+		return str(run.get("state")) == "fight" and str(run.get("fight").get("mood")) == "calm" and float(run.get("fight").get("time")) > 2.0 and bool(run.get("holding"))
+	await _moment("d1_briga_calma", 10, "reel_rod", "bait_dough", calm, 0.1)
+	await _moment("d2_corrida_avisada", 10, "reel_rod", "bait_dough", _warn("run"), 0.15)
+	await _moment("d3_corrida", 10, "reel_rod", "bait_dough", _fight_mood("run"), 0.6)
+	var hot := func(run: RefCounted) -> bool:
+		return str(run.get("state")) == "fight" and int(run.get("line").get("knots")) < int(run.get("line").get("knots_max")) and float(run.get("line").get("heat")) > 0.55
+	await _moment("d4_linha_vermelha", 8, "reel_rod", "bait_dough", func(run: RefCounted) -> bool:
+		return str(run.get("state")) == "fight" and float(run.get("line").get("heat")) > 0.86, 0.02, "holder")
+	await _moment("d5_no_solta", 8, "reel_rod", "bait_dough", hot, 0.12, "holder")
+	await _moment("d6_salto", 10, "reel_rod", "bait_dough", _fight_mood("jump"), 0.35)
+	await _moment("d7_lodo", 10, "reel_rod", "bait_dough", _fight_mood("dive"), 0.5)
+	await _moment("d8_preso", 10, "reel_rod", "bait_dough", _fight_mood("stuck"), 0.5, "good", 24)
+	await _moment("d9_cansado", 8, "bamboo_rod", "bait_worm", _fight_mood("tired"), 0.5)
+	if _want("e0_choque") or _want("n1_noite"):
+		state.call("dev_week_hour", 21)
+		await _moment("e0_choque", 10, "angler_rod", "bait_lure", _fight_mood("shock"), 0.3, "good", 24)
+		await _moment("n1_noite", 10, "angler_rod", "bait_lure", func(run: RefCounted) -> bool:
+			return str(run.get("state")) == "lure" and float(run.get("lure").y) > 260.0, 0.6, "medium")
+		await _open(8, "bamboo_rod", "bait_worm")
+		await _until(_state_is("lure"))
+		game.call("advance", 1.5)
+		await _shot("n2_noite_raso")
+		state.call("dev_week_hour", 14)
+	await _moment("e1_rede", 8, "bamboo_rod", "bait_worm", _state_is("net"), 0.5)
+	await _moment("e2_na_rede", 8, "bamboo_rod", "bait_worm", _state_is("caught"), 0.3)
+	await _card("f1_cartao_novo", true, "")
+	await _card("f2_cartao_comum", false, "")
+	await _card("f3_cartao_gigante", false, "giant")
+	await _card("f4_geladeira_cheia", false, "full")
+	await _moment("g1_escapou", 6, "bamboo_rod", "bait_worm", _state_is("escaped"), 0.8, "holder", 30)
+	# Caixa de pesca, com e sem isca.
+	if _want("h1") or _want("h2"):
+		await _open(10, "angler_rod", "bait_lure", "")
+		for piece: String in ["glow", "float"]:
+			state.call("give_piece", piece)
+		game.call("advance", 1.0)
+		game.call("open_box")
+		await _shot("h1_caixa")
+		await _close()
+		state.call("dev_lake_ready", 2, "bamboo_rod", "bait_worm", "", "")
+		var inventory: RefCounted = state.get("inventory")
+		inventory.call("remove", "bait_worm", inventory.call("count", "bait_worm"))
+		game = (load(GAME) as GDScript).call("open", main, {"manual": true})
+		await _frames(2)
+		game.call("advance", 1.0)
+		await _shot("h2_sem_isca")
+	if _want("i1"):
+		await _open(10, "angler_rod", "bait_lure", "medium", "", "legend_relampago")
+		await _until(_state_is("lure"))
+		game.call("advance", 0.9)
+		await _shot("i1_lendario")
+	await _tutorial()
+
+
+## Cartão do peixe: pesca de verdade e, para Gigante/geladeira, ajusta o resultado mostrado.
+func _card(file: String, fresh: bool, kind: String) -> void:
+	if not _want(file):
+		return
+	var fishing: RefCounted = state.get("fishing")
+	if fresh:
+		(fishing.get("records") as Dictionary).clear()
+		(fishing.get("known") as Dictionary).clear()
+	for attempt in 14:
+		await _open(8, "bamboo_rod", "bait_worm", "good")
+		if await _until(func(_r: RefCounted) -> bool: return str(game.get("phase")) == "card", 90.0):
+			break
+	if str(game.get("phase")) != "card":
+		print("FALTOU ", file)
+		return
+	if kind != "":
+		var data: Dictionary = (game.get("outcome") as Dictionary).duplicate(true)
+		if kind == "giant":
+			data.merge({"class": "giant", "class_index": 2, "record": true, "first": false, "previous_cm": float(data.cm) * 0.8, "paws": 3, "perfect": true, "qty": 2}, true)
+		else:
+			data.merge({"full": "Geladeira cheia", "first": false}, true)
+		game.set("outcome", data)
+		game.call("_show_card")
+	game.call("advance", 1.9)
+	await _shot(file)
+
+
+func _tutorial() -> void:
+	if not only.is_empty() and not Array(only).any(func(p: String) -> bool: return p.begins_with("t")):
+		return
+	await _close()
+	state.call("cancel_lake")
+	state.call("dev_lake_ready", 1, "bamboo_rod", "bait_worm", "", "")
+	var fishing: RefCounted = state.get("fishing")
+	fishing.set("tutorial", {"step": 0, "done": false})
+	(fishing.get("records") as Dictionary).clear()
+	game = (load(GAME) as GDScript).call("open", main, {"manual": true})
+	await _frames(2)
+	_brain("")
+	game.call("advance", 1.2)
+	await _shot("t1_arraste")
+	_brain("good")
+	await _until(_state_is("lure"))
+	game.call("advance", 1.0)
+	await _shot("t2_pulinhos")
+	await _until(_state_is("bite"))
+	_brain("")
+	game.call("advance", 0.6)
+	await _shot("t3_toque")
+	_brain("good")
+	await _until(func(run: RefCounted) -> bool: return str(game.get("guide").get("phase")) == "pull")
+	_brain("")
+	_run_of().call("release")
+	game.call("advance", 1.0)
+	await _shot("t4_puxe")
+	_brain("good")
+	await _until(_fight_mood("tired"))
+	game.call("advance", 0.4)
+	await _shot("t5_recolha")
+	await _until(_state_is("net"))
+	_brain("")
+	game.call("advance", 0.5)
+	await _shot("t6_rede")
+
+
+## Uma pescaria inteira a 15 quadros por segundo (para o GIF).
+func _gif() -> void:
+	var dir := out.path_join("../gif").simplify_path()
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	await _open(6, "bamboo_rod", "bait_worm", "good")
+	var frame := 0
+	var tail := 0
+	while frame < 340:
+		var run := _run_of()
+		for i in 4:
+			game.call("advance", 1.0 / 60.0)
+		_finger(run)
+		await _frames(1)
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		image.resize(300, int(300.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+		image.save_png(dir.path_join("f%04d.png" % frame))
+		frame += 1
+		if str(game.get("phase")) == "card":
+			tail += 1
+			if tail > 30:
+				break
+	print("gif frames ", frame)
