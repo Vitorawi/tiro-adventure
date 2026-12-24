@@ -48,7 +48,7 @@
     "tricks": {
       "hops": {"spots": [-78, 0, 78], "stay": [0.8, 1.1], "crouch": 0.28, "hop_seconds": 0.36, "height": 34,
                "red_after": 3, "red_times": 1},
-      "tug": {"strong": 0.7, "weak": 0.6, "force": [70, 110], "force_accel": 260, "pull_speed": 160, "finger_reach": 60,
+      "tug": {"strong": 0.7, "weak": 0.6, "force": [90, 140], "force_accel": 260, "pull_speed": 210, "kick": 330, "finger_reach": 60,
               "accel": 520, "goal_radius": 26, "goal_seconds": 0.7, "goal_drain": 0.35, "chunk": 0.12, "chunk_seconds": 0.35,
               "slow_reel": 0.35, "pull_past": 8, "edge": 88, "edge_seconds": 0.5, "edge_heat": 0.45, "red_every": 2,
               "red_delay": 0.6, "nag_seconds": 9.0},

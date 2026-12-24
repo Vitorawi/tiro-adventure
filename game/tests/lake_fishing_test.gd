@@ -129,6 +129,9 @@ func _run() -> void:
 		var moves: Array = [str(def.move)]
 		if catalog.legends.has(id):
 			moves = data.legend_phases[id]
+		# Quem tem a briga nova (lake_duel_test) não usa mais os golpes antigos.
+		if data.duel.species.has(id):
+			moves = []
 		for move: String in moves:
 			for step: Dictionary in data.moves[move].steps:
 				wanted_moods[str(step.a)] = true

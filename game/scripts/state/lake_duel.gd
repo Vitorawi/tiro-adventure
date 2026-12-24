@@ -31,6 +31,7 @@ var crouch := 0.0
 var pull := 0.0              ## força do peixe agora (0..1)
 var speed := 1.0             ## o nível do pescador acelera um pouco
 var off_time := 0.0          ## segurando fora da argola, seguidos
+var reeling := false         ## o peixe está subindo (argola verde)
 
 var _red_hold := 0.0         ## quanto segurou no vermelho
 var _armed := false          ## estava segurando quando o aviso veio (soltar a tempo vale)
@@ -117,6 +118,14 @@ func press() -> void:
 	off_time = 0.0
 	if phase == "wait":
 		_set_phase("play", 0.0)
+		if trick == "tug":
+			_kick()
+
+
+## O peixe dá um tranco: a patinha sai do verde para o lado dele, e a pessoa puxa de volta.
+func _kick() -> void:
+	_vel = float(_side) * float(t.kick)
+	_goal_armed = false
 
 
 ## Só soma (u de argola: a tela já aplicou o ganho).
@@ -205,7 +214,8 @@ func step(run: LakeFishing.Run) -> void:
 			cooling = float(cfg.cool_off)
 	elif phase != "wait":
 		if not holding:
-			flee = float(cfg.flee)
+			# No aviso, tirar o dedo já é o certo: o peixe não leva linha.
+			flee = 0.0 if phase == "warn" else float(cfg.flee)
 			cooling = float(cfg.cool_off)
 		elif trick == "tug":
 			# Puxar de verdade é levar o dedo além do verde, contra o peixe.
@@ -240,6 +250,7 @@ func step(run: LakeFishing.Run) -> void:
 	elif cooling > 0.0:
 		line.heat -= cooling * dt
 	line.heat = maxf(0.0, line.heat)
+	reeling = holding and (reel > 0.0 or (trick == "tug" and goal_fill > 0.0))
 	line.length += (flee - reel) * dt
 	line.length = minf(line.length, line.total * float(run.d.fight.line_max))
 
@@ -416,6 +427,7 @@ func _step_tug(run: LakeFishing.Run) -> void:
 		_dry = 0.0
 		_goals += 1
 		_side = -_side
+		_kick()
 		_chunk += run.line.total * float(t.chunk)
 		_chunk_rate = _chunk / float(t.chunk_seconds)
 		run._emit("duel_goal", {"side": _side})

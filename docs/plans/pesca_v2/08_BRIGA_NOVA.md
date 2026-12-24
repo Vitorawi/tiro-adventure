@@ -51,3 +51,38 @@ iniciante (atraso 0,32 s, tremor 14 u) na rede: Lambari ≥ 95%, Tambaqui ≥ 80
 - **Palavra única** acima do quadro (y centro − 82), mesma fonte de hoje: "Segure!" (wait, com a mão `hand` encostando em laço embaixo da patinha), "Vá junto!" (fora > 0,5 s), "Puxe para o verde!" (`tug`), "Gire junto!" (`orbit`, até a 1ª meia volta), "Solte!" (aviso e vermelho), "Agora!" (voltou a dourada e o dedo ainda não encostou), "Recolha!" (cansado). Nunca duas ao mesmo tempo; some quando a pessoa está certa há 1 s.
 - **Peixe:** anda para o MESMO lado da patinha (x do peixe segue `paw.x` com atraso macio); no `orbit` ele dá a volta (sobe/desce de leve); no vermelho se debate e solta bolhas; no `duel_goal` o Tiro dá o puxão. Corpo, vara, Tiro e linha usam o que já existe.
 - **Animação fluida:** tudo interpolado com `alpha`, molas para argola/patinha, sem saltos; achata ao agachar e estica no pulo; faíscas verdes quando a argola encaixa; `Haptics` como hoje.
+
+## Medida do robô (60 brigas por linha)
+
+`godot --headless --path game -s res://tests/lake_duel_measure.gd -- --rounds=60`
+
+| Peixe | Robô | Na rede | Briga em s (mín–máx) | Nós perdidos | Vermelhos |
+|---|---|---|---|---|---|
+| Lambari | iniciante | 100% | 11,7 (10,5–13,0) | 0,00 | 1,0 |
+| Lambari | médio | 100% | 10,8 (9,5–11,7) | 0,00 | 1,0 |
+| Lambari | bom | 100% | 10,5 (9,4–11,5) | 0,00 | 1,0 |
+| Lambari | só segura | 0% (linha) | – | 3,00 | 0,9 |
+| Lambari | nunca toca | 0% (tempo) | – | 0,00 | 0 |
+| Tambaqui | iniciante | 100% | 22,6 (21,7–23,5) | 0,00 | 3,0 |
+| Tambaqui | médio | 100% | 21,3 (21,0–21,6) | 0,00 | 3,0 |
+| Tambaqui | bom | 100% | 21,1 (20,8–21,5) | 0,00 | 3,0 |
+| Tambaqui | só segura | 0% (linha) | – | 3,00 | 3,0 |
+| Tambaqui | nunca toca | 0% (tempo) | – | 0,00 | 0 |
+| Pintado | iniciante | 100% | 28,7 (22,8–34,0) | 0,28 | 1,4 |
+| Pintado | médio | 100% | 25,1 (21,4–28,5) | 0,00 | 1,3 |
+| Pintado | bom | 100% | 25,0 (21,2–28,3) | 0,00 | 1,3 |
+| Pintado | só segura | 0% (linha) | – | 4,00 | 0 |
+| Pintado | nunca toca | 0% (tempo) | – | 0,00 | 0 |
+
+O robô acerta sempre: os números dizem que dá para passar e que só segurar não passa, não que uma pessoa passe fácil.
+Falta medir com gente, no celular.
+
+## O que ficou diferente do desenho acima
+
+- Patinha e argola: 80/118 u no Lambari, 76/102 no Tambaqui e 70/102 na roda (para o verde e o toco aparecerem).
+- Cabo de guerra: o recolhimento devagar só vale puxando o dedo além do verde; o peixe dá um tranco a cada puxão novo;
+  sem gol por 9 s, fica vermelho.
+- Tirar o dedo já no aviso não deixa o peixe levar linha.
+- O peixe nunca fica abaixo de altura − 360 u (o desenho pedia − 300), para não brigar com a palavra.
+- Palavra extra "Solte e segure!" quando o dedo da fisgada ainda está na tela.
+- Nos peixes do fundo, o pé da imagem da água é espelhado para não sobrar uma faixa lisa.

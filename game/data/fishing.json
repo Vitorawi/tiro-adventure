@@ -60,7 +60,7 @@
       "hates": "still",
       "move": "zigzag",
       "tip_call": "Dê pulinhos com a isca",
-      "tip_fight": "Ele vai e volta: acompanhe",
+      "tip_fight": "Dá pulinhos: leve a argola junto",
       "says": "Já? Mas eu nem comecei!",
       "fact": "Vive em cardume e mora em quase todo rio do Brasil."
     },
@@ -192,7 +192,7 @@
       "hates": "fast",
       "move": "tug",
       "tip_call": "Isca parada e, de repente, um puxão",
-      "tip_fight": "Cabo de guerra: puxe contra e descanse",
+      "tip_fight": "Cabo de guerra: puxe até o verde",
       "says": "Bora mais uma?",
       "fact": "Espera as frutas caírem da árvore para comer."
     },
@@ -292,7 +292,7 @@
       "hates": "fast",
       "move": "wrap",
       "tip_call": "Isca parada no escuro",
-      "tip_fight": "Ele dá a volta no tronco: puxe para fora",
+      "tip_fight": "Nada em roda: gire junto",
       "says": "…",
       "fact": "Caça à noite, sentindo tudo com os bigodes."
     },

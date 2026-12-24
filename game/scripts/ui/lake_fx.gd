@@ -801,7 +801,8 @@ func _draw_fight() -> void:
 	var at := view.position
 	var half := view.length * 0.46
 	var warning := f.warn_left > 0.0
-	var mood := f.warn_kind if warning else f.mood
+	# Briga nova: sem setas nem rótulos; ficam só as estrelinhas do cansaço e o anel da patinha do Tiro.
+	var mood := "" if run.duel != null else (f.warn_kind if warning else f.mood)
 	var dir := f.warn_dir if warning else f.run_dir
 	var beat := 0.0 if reduced else sin(stage.time * 16.0)
 	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
@@ -879,7 +880,8 @@ func _draw_net_cue() -> void:
 func _draw_edges() -> void:
 	var run := stage.run
 	var color := Color.TRANSPARENT
-	if run.state == "fight" and run.line.heat > 0.7:
+	# Na briga nova o vermelho é só o "tire o dedo".
+	if run.state == "fight" and run.duel == null and run.line.heat > 0.7:
 		var k := clampf((run.line.heat - 0.7) / 0.3, 0.0, 1.0)
 		color = Color(1.0, 0.16, 0.10, k * (0.45 if reduced else 0.34 + 0.18 * sin(stage.time * 18.0)))
 	if _flash > 0.0:

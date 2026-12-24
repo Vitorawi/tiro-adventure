@@ -13,6 +13,7 @@ const TIRO_FEET := Vector2(-104.0, -60.0)
 const TIP_CALM := Vector2(-20.0, -190.0)
 const HOLDER := Vector2(-150.0, -62.0)
 const WATER_H := 1080.0
+const DUEL_FISH_UP := 360.0  ## briga nova: o peixe nunca passa de altura - isto
 const ROD_SEGMENTS := 40
 const ROD_LENGTH := 196.0
 ## A imagem da água (360 x 1080 u) é ampliada por igual: o fundo nunca acaba numa faixa lisa.
@@ -51,6 +52,7 @@ var zoom_focus := Vector2.ZERO
 var shake := 0.0
 var fx: Node2D
 var wet_left := 0.0
+var tug_left := 0.0  ## briga nova: o Tiro dá o puxão
 var joy_left := 0.0
 var hop_left := 0.0
 var alert_left := 0.0  ## um muito raro apareceu: o Tiro fica de orelha em pé
@@ -199,6 +201,11 @@ func _seed_bubbles() -> void:
 var heat_show := -1.0
 
 
+## O Tiro está segurando firme? (na briga nova, só com a argola na patinha)
+func _gripping() -> bool:
+	return run.duel.on if run.duel != null and run.state == "fight" else run.holding
+
+
 func _heat() -> float:
 	return maxf(run.line.heat, heat_show)
 
@@ -270,6 +277,10 @@ func camera_target() -> float:
 		"fight":
 			# A água rola até o peixe ficar no meio do que sobra abaixo da linha d'água.
 			var window := height_u - surface
+			if run.duel != null:
+				# Briga nova: o peixe fica sempre acima do quadro da patinha.
+				var limit := height_u - DUEL_FISH_UP
+				return clampf(run.fish[run.hooked].pos.y - (limit - surface) * 0.7, 0.0, WATER_H)
 			return clampf(run.fish[run.hooked].pos.y - window * 0.42, 0.0, maxf(0.0, WATER_H - window + 180.0))
 		_:
 			return 0.0
@@ -284,6 +295,9 @@ func _step_camera(delta: float) -> void:
 	else:
 		scroll = lerpf(scroll, target, 1.0 - exp(-delta * (7.0 if fighting else 3.4)))
 		_split = move_toward(_split, 1.0 if fighting else 0.0, delta / 0.35)
+		if run.duel != null and run.state == "fight":
+			# Sem atraso da câmera: nunca passa da faixa de cima.
+			scroll = maxf(scroll, run.fish[run.hooked].pos.y + surface - (height_u - DUEL_FISH_UP))
 	# A troca é um deslize: o que sai de um entra no outro, o peixe não pula.
 	var share := smoothstep(0.0, 1.0, _split)
 	dive = scroll * share
@@ -305,6 +319,7 @@ func render(p_alpha: float, delta: float) -> void:
 	alpha = p_alpha
 	time += delta
 	wet_left = maxf(0.0, wet_left - delta)
+	tug_left = maxf(0.0, tug_left - delta)
 	joy_left = maxf(0.0, joy_left - delta)
 	hop_left = maxf(0.0, hop_left - delta)
 	alert_left = maxf(0.0, alert_left - delta)
@@ -400,6 +415,8 @@ func _step_fish(delta: float) -> void:
 		var pulling := false
 		if hooked and run.state == "fight":
 			pulling = run.fight.mood in ["run", "jerk", "wrap", "dive", "jump", "stuck", "shock"] or _heat() > 0.6
+			if run.duel != null:
+				pulling = run.duel.pull > 0.55 or _heat() > 0.6
 		elif hooked:
 			pulling = run.state == "net"
 		view.pull = pulling
@@ -617,7 +634,10 @@ func _step_dog(delta: float) -> void:
 			elif _heat() > 0.7:
 				pose = "tiro_drag"
 				feet.x += 12.0 + (0.0 if reduced else sin(time * 40.0) * 2.0)
-			elif run.holding:
+			elif tug_left > 0.0:
+				pose = "tiro_pull_%d" % (int(time * 14.0) % 3)
+				feet.x -= 12.0 * sin(PI * clampf(tug_left / 0.6, 0.0, 1.0))
+			elif _gripping():
 				var frames := [0, 1, 2, 1]
 				pose = "tiro_pull_%d" % frames[int(time * (9.0 if f.countering else 6.0)) % frames.size()]
 				if not reduced:
@@ -672,7 +692,9 @@ func _step_rod(delta: float) -> void:
 			bend = 0.8
 		"fight":
 			butt = _mouth_world() + Vector2(-4.0, 3.0)
-			bend = clampf(0.25 + _heat(), 0.25, 1.2) if run.holding or run.fight.mood == "run" else 0.14
+			bend = clampf(0.25 + _heat(), 0.25, 1.2) if _gripping() or run.fight.mood == "run" else 0.14
+			if tug_left > 0.0:
+				bend = 1.2
 			tip = Vector2(-10.0, -172.0) + Vector2(18.0, 74.0) * bend + Vector2(run.fight.lean * 16.0, 0.0)
 			if _heat() > 0.74 and not reduced:
 				tip += Vector2(sin(time * 63.0), cos(time * 49.0)) * 3.2
@@ -731,8 +753,8 @@ func _step_line() -> void:
 				to = _views[i].mouth()
 			if run.state == "fight":
 				var slack := 1.0 - clampf(_heat() * 1.6, 0.0, 1.0)
-				sag = Vector2(run.fight.lean * -10.0, slack * (16.0 if run.holding else 64.0))
-				if not run.holding:
+				sag = Vector2(run.fight.lean * -10.0, slack * (16.0 if _gripping() else 64.0))
+				if not _gripping():
 					sag.x += 26.0
 		"net":
 			to = _views[run.hooked].mouth()
@@ -790,6 +812,15 @@ func _draw_bg() -> void:
 	var bottom := water_top + tall
 	if bottom < height_u + 20.0:
 		_bg.draw_rect(Rect2(-4.0, bottom, 368.0, height_u + 20.0 - bottom), DEEP)
+		# Peixe do fundo na briga nova: o chão continua (a ponta de baixo da água espelhada), sem faixa lisa.
+		if run.duel != null:
+			var water := LakeArt.tex("water")
+			var more := height_u + 20.0 - bottom
+			var piece := more / tall * water.get_height()
+			_bg.draw_set_transform(Vector2(0.0, bottom), 0.0, Vector2(1.0, -1.0))
+			_bg.draw_texture_rect_region(water, Rect2(180.0 - wide * 0.5, -more, wide, more),
+					Rect2(0.0, water.get_height() - piece, water.get_width(), piece), tint)
+			_bg.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_rays(sy)
 	_draw_scenery()
 	# Fundo mais escuro lá embaixo.

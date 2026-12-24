@@ -383,6 +383,8 @@ func _draw_sighted() -> void:
 
 ## Na briga, o círculo claro sob o dedo; na lagoa, só um rastro discreto (a isca vai junto do dedo).
 func _draw_finger() -> void:
+	if game.run.duel != null and game.run.state == "fight":
+		return  # a cordinha e o brilho são da `LakeDuelView`
 	var at := _finger
 	if not _finger_on:
 		_trail.clear()
@@ -415,7 +417,7 @@ func _draw_depth() -> void:
 	if run.state not in ["fight", "net"] or run.hooked < 0:
 		return
 	var top := game.stage.surface + 24.0
-	var bottom := _height - 190.0
+	var bottom := _height - (310.0 if run.duel != null else 190.0)
 	var x := 336.0
 	_plates.draw_line(Vector2(x, top), Vector2(x, bottom), Color(INK, 0.55), 8.0, true)
 	_plates.draw_line(Vector2(x, top), Vector2(x, bottom), CREAM, 3.6, true)
@@ -441,7 +443,7 @@ func _draw_cue() -> void:
 	var run := game.run
 	var mood := ""
 	var dir := 0
-	if run.state == "fight" and not game.confirming:
+	if run.state == "fight" and run.duel == null and not game.confirming:
 		var f := run.fight
 		var warning := f.warn_left > 0.0
 		mood = f.warn_kind if warning else f.mood

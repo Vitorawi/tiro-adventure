@@ -9,6 +9,7 @@ extends Control
 signal closed
 
 const STAGE := "res://scripts/ui/lake_stage.gd"
+const DUEL_VIEW := "res://scripts/ui/lake_duel_view.gd"
 const HUD := "res://scripts/ui/lake_hud.gd"
 const BOX := "res://scripts/ui/tackle_box.gd"
 const RESULT := "res://scripts/ui/lake_result.gd"
@@ -34,6 +35,7 @@ var stage: LakeStage
 var hud: Control
 var box: Control
 var bench: Control
+var duel_view: Control  ## só na briga nova (argola na patinha)
 var card: Control
 var guide: Node
 ## Aula revista pelo "?": linha de treino, sem prêmio e sem risco.
@@ -188,6 +190,8 @@ func _on_resized() -> void:
 		stage.surface = LakeStage.surface_for(_height_u)
 	hud.call("setup", self, _k, _height_u)
 	bench.call("setup", self, _k, _height_u)
+	if is_instance_valid(duel_view):
+		duel_view.call("setup", self, _k, _height_u)
 	_place_exit()
 
 
@@ -322,6 +326,7 @@ func _preview_round() -> void:
 
 func _start(plan: Dictionary) -> void:
 	run = LakeFishing.new_run(plan)
+	_drop_duel()
 	_acc = 0.0
 	_freeze = 0.0
 	_zoom_left = 0.0
@@ -395,6 +400,8 @@ func _tick(delta: float) -> void:
 	stage.render(alpha, 0.0 if paused else delta)
 	if phase == "play" and not frozen:
 		_watch(delta)
+	if is_instance_valid(duel_view):
+		duel_view.call("tick", 0.0 if paused else delta, alpha)
 	hud.call("tick", delta)
 	if is_instance_valid(card):
 		card.call("tick", delta)
@@ -402,7 +409,8 @@ func _tick(delta: float) -> void:
 	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
 	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
-	stage.fx.set("hush", bool(guide.call("showing")))
+	# Na briga nova a palavra é uma só, a da `LakeDuelView`.
+	stage.fx.set("hush", bool(guide.call("showing")) or LakeDuelView.duel_of(run) != null)
 	if phase == "landed" and not confirming:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -459,6 +467,8 @@ func _say(text: String, color := Color.WHITE, life := 1.0) -> void:
 func _on_event(event: Dictionary) -> void:
 	var fx := stage.fx
 	guide.call("event", event)
+	if is_instance_valid(duel_view):
+		duel_view.call("event", event)
 	match str(event.type):
 		"splash":
 			fx.call("splash", Vector2(float(event.x), 0.0), 1.0)
@@ -494,7 +504,8 @@ func _on_event(event: Dictionary) -> void:
 			var perfect := bool(event.perfect)
 			_say("Perfeita!" if perfect else "Boa!", Color("ffd93b") if perfect else Color.WHITE, 1.1)
 			var one := run.fish[run.hooked]
-			fx.call("word", "Ei!", one.pos + Vector2(float(-one.dir) * 46.0, 34.0), Color("ffffff"), 24, 0.9, 18.0, "ei")
+			if run.duel == null:  # na briga nova a palavra é uma só
+				fx.call("word", "Ei!", one.pos + Vector2(float(-one.dir) * 46.0, 34.0), Color("ffffff"), 24, 0.9, 18.0, "ei")
 			fx.call("sparks", run.lure, Color("ffd93b") if perfect else Color.WHITE, 14 if perfect else 8, 150.0)
 			fx.call("bubbles", run.lure, 8)
 			if not Motion.reduced:
@@ -511,6 +522,8 @@ func _on_event(event: Dictionary) -> void:
 				Events.toast_requested.emit(error)
 				leave()
 				return
+			if run.duel != null:
+				_build_duel()
 			guide.call("hooked", species, known, bool(run.fish[run.hooked].legend), run.fish[run.hooked].extra_knots)
 			hud.call("refresh")
 		"warn":
@@ -534,6 +547,10 @@ func _on_event(event: Dictionary) -> void:
 				stage.wet_left = 1.6 if _fish_pos().x < -30.0 else stage.wet_left
 		"mud":
 			fx.call("mud", _fish_pos())
+		"duel_goal":
+			stage.tug_left = 0.6
+			stage.shake = 0.0 if Motion.reduced else 0.16
+			fx.call("splash", Vector2(_fish_pos().x, 0.0), 0.6)
 		"tired":
 			_say("Recolha!", Color("9dff86"))
 			fx.call("sparks", _fish_pos(), Color("ffe97a"), 8, 80.0)
@@ -631,6 +648,24 @@ func _teach(key: String) -> bool:
 	return false
 
 
+## A tela da briga nova, criada só quando o peixe fisgado tem uma.
+func _build_duel() -> void:
+	_drop_duel()
+	duel_view = (load(DUEL_VIEW) as GDScript).new()
+	duel_view.name = "LakeDuelView"
+	duel_view.z_index = 30
+	add_child(duel_view)
+	duel_view.call("setup", self, _k, _height_u)
+	_raise_exit()
+
+
+func _drop_duel() -> void:
+	if is_instance_valid(duel_view):
+		remove_child(duel_view)
+		duel_view.queue_free()
+	duel_view = null
+
+
 func _land(seconds: float) -> void:
 	phase = "landed"
 	_wait = seconds
@@ -645,6 +680,8 @@ func _land(seconds: float) -> void:
 		outcome = GameState.lake_finish(run.report(), run)
 		# O motivo de verdade e o que fazer, com o caminho até a dica.
 		var why := str(GameState.fish_tips(lost).last)
+		if run.duel != null:
+			why = "Argola na patinha. Ficou vermelha, tire o dedo!"
 		if why == "":
 			why = "Ele volta outro dia!" if legend else "Quase!"
 		hud.call("say_dog", why, lost)
@@ -891,6 +928,8 @@ func _finger_down(index: int, point: Vector2) -> void:
 		return
 	var world := stage.to_world(at)
 	for critter in run.critters:
+		if run.duel != null and run.state == "fight":
+			break  # na briga nova não há bichos: o toque é sempre da argola
 		if critter.active and not critter.leaving and critter.pos.distance_to(world) <= float(run.d[critter.kind].tap):
 			run.tap_at(world)
 			_drain()
@@ -917,6 +956,8 @@ func _finger_down(index: int, point: Vector2) -> void:
 	hud.call("finger", at, true)
 	guide.call("touched")
 	run.press(world.x)
+	if is_instance_valid(duel_view):
+		duel_view.call("press_at", at)
 	_drain()
 
 
@@ -931,7 +972,10 @@ func _finger_move(index: int, point: Vector2, relative: Vector2) -> void:
 		run.press(stage.to_world(_local_u(_tap_start)).x)
 		relative = point - _tap_start
 	hud.call("finger", _local_u(point), true)
-	run.move(relative.x / _k, relative.y / _k)
+	if is_instance_valid(duel_view) and LakeDuelView.duel_of(run) != null:
+		duel_view.call("drag_to", _local_u(point))  # argola: o ganho é por lado
+	else:
+		run.move(relative.x / _k, relative.y / _k)
 	_drain()
 
 
@@ -939,6 +983,8 @@ func _finger_up(index: int) -> void:
 	if index != _finger:
 		return
 	_finger = -1
+	if is_instance_valid(duel_view):
+		duel_view.call("lift")
 	if _tap_fish >= 0:
 		_open_fish_page(_tap_fish)
 		return
