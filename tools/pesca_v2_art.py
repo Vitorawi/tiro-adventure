@@ -2,7 +2,7 @@
 # Fontes: tools/art/pesca_v2/fonte/  ->  game/assets/sprites/ui/lake/ (+ ícones 64 px em ui/icons e
 # peixes 96 px em ui/fishing) e game/data/lake_art.json (tamanhos e âncoras em pixels de cada peça;
 # 3 px = 1 u, 360 u = largura da tela).
-# Rodar: py -X utf8 tools/pesca_v2_art.py  (ou "... dicas": só os cartões do gesto, medalhões e selos)      Pranchas: build/art/pesca_v2/prancha_*.png
+# Rodar: py -X utf8 tools/pesca_v2_art.py  (ou "... dicas": só os cartões do gesto, medalhões e selos; "... duelo": só a argola e a patinha da briga)      Pranchas: build/art/pesca_v2/prancha_*.png
 # Depois: Godot --headless --path game --import, mipmaps/generate=true nos .import novos, --import de novo.
 import json
 import sys
@@ -670,6 +670,34 @@ def arrows() -> None:
         piece(name, part, origin, 260 / max(part.size), **points)
 
 
+# ---------------------------------------------------------------- briga nova (argola na patinha)
+
+DUEL = {"duel_paw_red": ((0, 0, 508, 580), 260), "duel_paw_tired": ((508, 0, 1020, 580), 260),
+        "duel_ring": ((1030, 0, 1530, 580), 0), "duel_ring_ok": ((1530, 0, 2048, 580), 0),
+        "duel_goal": ((0, 600, 520, 1152), 250), "duel_stump": ((530, 600, 1030, 1152), 250),
+        "duel_rail": ((1030, 600, 1740, 1152), 700), "duel_knob": ((1740, 600, 2048, 1152), 150)}
+
+
+def duel() -> None:
+    img = sheet("duelo.png")
+    comps = parts_of(img)
+    for name, (box, width) in DUEL.items():
+        part, origin = take(img, in_box(comps, box))
+        if name.startswith("duel_ring"):
+            # Centro do buraco (a argola tem um aro pendurado embaixo, onde a cordinha amarra).
+            cx, r = origin[0] + part.width / 2, part.width / 2
+            piece(name, part, origin, 354 / part.width, center=(cx, origin[1] + r), loop=(cx, origin[1] + part.height - 6))
+        else:
+            piece(name, part, origin, width / part.width, center=(origin[0] + part.width / 2, origin[1] + part.height / 2))
+
+
+def only_duel() -> None:
+    """Grava só as peças da briga nova, mantendo o resto de lake_art.json."""
+    meta.update(json.loads(META.read_text(encoding="utf-8")))
+    duel()
+    write_meta()
+
+
 # ---------------------------------------------------------------- pranchas
 
 ANCHOR_COLORS = {"mouth": (255, 0, 0), "center": (0, 200, 0), "tail": (0, 80, 255), "eye": (255, 0, 255),
@@ -823,10 +851,16 @@ def main() -> None:
     arrows()
     game_icons(fish_parts, crops, rods)
     hints()
+    duel()
     write_meta()
     boards()
     print(len(meta), "pecas")
 
 
 if __name__ == "__main__":
-    only_hints() if "dicas" in sys.argv[1:] else main()
+    if "dicas" in sys.argv[1:]:
+        only_hints()
+    elif "duelo" in sys.argv[1:]:
+        only_duel()
+    else:
+        main()

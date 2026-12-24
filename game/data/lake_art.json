@@ -161,5 +161,13 @@
   "medal_idle": {"size": [154, 151]},
   "medal_ok": {"size": [154, 152]},
   "medal_bad": {"size": [154, 152]},
-  "mark_ok": {"size": [70, 63]}
+  "mark_ok": {"size": [70, 63]},
+  "duel_paw_red": {"size": [264, 258], "center": [132, 129]},
+  "duel_paw_tired": {"size": [264, 257], "center": [132, 129]},
+  "duel_ring": {"size": [358, 386], "center": [179, 179], "loop": [179, 379]},
+  "duel_ring_ok": {"size": [358, 388], "center": [179, 179], "loop": [179, 381]},
+  "duel_goal": {"size": [254, 252], "center": [127, 126]},
+  "duel_stump": {"size": [254, 251], "center": [127, 125]},
+  "duel_rail": {"size": [704, 134], "center": [352, 67]},
+  "duel_knob": {"size": [154, 164], "center": [77, 82]}
 }
