@@ -175,7 +175,7 @@ func _give_from_card() -> void:
 	check(_celebration_card() == null and _visible("GiveGift") == null, "sem cartão nem botão sobrando")
 
 
-## Gancho das capturas: acende os outros balões (desejo, fome, varal de fotos) para provar que o Dar não sobrepõe nenhum.
+## Gancho das capturas: acende os outros balões (desejo, fome, quadro) para provar que o Dar não sobrepõe nenhum.
 func _crowd() -> void:
 	pass
 
@@ -195,7 +195,7 @@ func _layout(gift: Control) -> void:
 	var pet := main.find_child("PetScreen", true, false)
 	var head: Rect2 = pet.call("head_rect")  # a caixa inclui margem transparente: o rosto de verdade é o miolo
 	check(not rect.intersects(Rect2(head.get_center() - head.size * 0.25, head.size * 0.5)), "não cobre a cabeça do Tiro")
-	for node_name: String in ["WishBubble", "MealBubble", "HungerBowl", "ManualButton", "AlbumButton", "CareButton", "PhotoLine"]:
+	for node_name: String in ["ManualButton", "AlbumButton", "FoodButton", "Care_sponge", "Care_ball", "SleepButton"]:
 		var other := _visible(node_name)
 		if other != null:
 			check(not rect.intersects(other.get_global_rect()), "não cobre %s" % node_name)

@@ -15,7 +15,6 @@ const POINT_DELAY := 0.8
 const BAR_MARGIN := 10.0
 const BAR_TOP := Hud.ROW2_TOP
 ## Folga entre a pílula do mundo e o próximo passo, e entre o próximo passo e os rostos.
-const ROW2_GAP := 8.0
 
 var current_world := "house"
 var _views: Dictionary = {}  # world_id -> Control (criado na primeira visita e mantido)
@@ -32,9 +31,7 @@ func _ready() -> void:
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			GameState.note_world_visit(current_world)
-			if _header_stale: _refresh_header()
-		sync_row2.call_deferred())
-	resized.connect(sync_row2)
+			if _header_stale: _refresh_header())
 	_build_world_bar()
 	%MapButton.pressed.connect(show_map)
 	%MapView.chosen.connect(enter)
@@ -322,32 +319,6 @@ func _refresh_header_inner() -> void:
 	var places_top := BAR_TOP + faces_count * (NpcFace.SIZE + 8.0)
 	%PlacesButton.offset_top = places_top
 	%PlacesButton.offset_bottom = places_top + NpcFace.SIZE
-	sync_row2.call_deferred()
-
-
-## Linha 2 do HUD no Mapa: o próximo passo vai à direita da pílula do mundo, em modo compacto, e só mostra
-## retrato + número se não couber antes dos rostos. Fora do Mapa tudo volta ao normal.
-func sync_row2() -> void:
-	var hud := get_tree().root.find_child("TopBar", true, false) as Hud
-	if hud == null:
-		return
-	var on_map: bool = is_visible_in_tree() and %WorldView.visible and not is_map_open()
-	if not on_map:
-		hud.set_row2_inset(0.0)
-		hud.next_step.compact = false
-		hud.next_step.mini = false
-		return
-	var pill_width: float = (%MapButton as Control).size.x + ROW2_GAP if (%MapButton as Control).visible else 0.0
-	hud.next_step.compact = true
-	hud.set_row2_inset(pill_width)
-	# Limite: antes da coluna dos rostos (360 px: x ≤ 360 − 12 − 48 − 8 = 292).
-	var limit := size.x - Hud.SIDE - NpcFace.SIZE - ROW2_GAP
-	if not %NpcRow.visible:
-		limit = size.x - Hud.SIDE
-	var start := Hud.SIDE + pill_width
-	hud.next_step.mini = false
-	if start + hud.next_step.wanted_width() > limit:
-		hud.next_step.mini = true
 
 
 # --- Mapa ----------------------------------------------------------------------

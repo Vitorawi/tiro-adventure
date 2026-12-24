@@ -1,5 +1,6 @@
 {
   "lais": {
+    "strip": {"tag": "Laís", "bust": "res://assets/sprites/ui/stage/char_lais.png", "tint": ["#ffe3d0", "#ffbf9c"]},
     "name": "Laís",
     "role": "Trouxe o Tiro para você",
     "portrait": "res://assets/sprites/ui/portraits/lais.png",
@@ -9,6 +10,7 @@
     "portrait_animations": {}
   },
   "bloblo": {
+    "strip": {"tag": "Vovó", "bust": "res://assets/sprites/ui/stage/char_bloblo.png", "tint": ["#eaf3ca", "#b5d381"]},
     "name": "Vovó Bloblo",
     "auto_intro": true,
     "introduction": [
@@ -32,6 +34,7 @@
     }
   },
   "guide": {
+    "strip": {"tag": "Guia", "bust": "", "tint": ["#e2f0d2", "#a9c98a"]},
     "name": "Guia da trilha",
     "requirements": {
       "quests": [
@@ -54,6 +57,7 @@
     "close_after_intro": true
   },
   "merchant": {
+    "strip": {"tag": "Feirante", "bust": "res://assets/sprites/ui/stage/char_merchant.png", "tint": ["#dfedf7", "#a9cbe6"]},
     "name": "Feirante",
     "requirements": {
       "chapter": 18
@@ -69,6 +73,7 @@
     "greeting": "Vamos fazer negócio?"
   },
   "artisan": {
+    "strip": {"tag": "Artesã", "bust": "res://assets/sprites/ui/stage/char_artisan.png", "tint": ["#f3e3f4", "#d9b4dd"]},
     "name": "Artesã",
     "requirements": {
       "chapter": 19
@@ -82,6 +87,7 @@
     "greeting": "Vamos construir alguma coisa?"
   },
   "nina": {
+    "strip": {"tag": "Nina", "bust": "res://assets/sprites/ui/stage/char_nina.png", "tint": ["#ffe7c4", "#ffc37c"]},
     "name": "Nina",
     "role": "Adestradora da praça",
     "portrait": "res://assets/sprites/ui/portraits/nina.png",

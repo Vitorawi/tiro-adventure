@@ -1,7 +1,7 @@
 class_name AlbumTutorial
 extends TutorialGuide
 ## Tutorial da foto da chegada (Fotos do Tiro, etapa 09). A Laís ensina com a carta `h_arrival` em duas partes:
-## 1 (passo `lais_photo`, depois dos canteiros): Abrir (Comum), Tentar a sorte grátis (Brilhante), inclinar, versão e varal;
+## 1 (passo `lais_photo`, depois dos canteiros): Abrir (Comum), Tentar a sorte grátis (Brilhante), inclinar, versão e quadro;
 ## 2 (quando o jogador já tem os materiais de Melhorar, `GameState.album_more_ready`): Melhorar de presente (Rara).
 ## Os resultados forçados são do motor (`GameState._tutorial_level`); aqui só véu, balão e passos salvos.
 ##
@@ -9,7 +9,7 @@ extends TutorialGuide
 ## (`Veil_T/B/L/R`), `TutorialHighlight`, `TutorialBalloon` (retrato + fala da Laís), `TutorialArrow`, `TutorialHand`,
 ## `TutorialStamp` ("Grátis"/"Presente"), `TutorialStrike` (custo riscado).
 ##
-## Passos salvos (`AlbumState.tutorial.step`): 1 abrir, 2 revelando, 3 tentar a sorte, 5 inclinar + versão, 6 pôr no varal;
+## Passos salvos (`AlbumState.tutorial.step`): 1 abrir, 2 revelando, 3 tentar a sorte, 5 inclinar + versão, 6 pôr no quadro;
 ## parte 2 em `more_step` (4 melhorar). Fechar o app no meio retoma no mesmo passo na próxima visita ao Álbum.
 
 const PHOTO := "h_arrival"
@@ -19,7 +19,7 @@ const SAY := {
 	"upgrade": "Você já junta materiais! Melhorar sempre sobe um nível da foto. Esse primeiro é presente meu.",
 	"tilt": "Arraste a foto para ver o brilho!",
 	"version": "Agora toque numa versão para mostrar. Escolha a que você mais gosta!",
-	"feature": "Põe ela no varal da home pra gente ver sempre.",
+	"feature": "Põe ela na parede pra gente ver sempre.",
 }
 const DRAG_NEEDED := 0.5  ## ~60 px de arrasto sobre a carta (tilt normalizado)
 ## Segundos para curtir a foto depois de cada revelação (e depois de inclinar/escolher) antes da próxima fala.
@@ -31,7 +31,7 @@ const DIMMED := 0.22
 static var current: AlbumTutorial
 
 var phase := ""  ## open, reveal, reroll, upgrade, tilt, version, feature ou "" (esperando começar)
-## Parte 1 (depois dos canteiros): abrir, Tentar a sorte, inclinar, versão e varal. Parte 2 (quando surgem os materiais): Melhorar.
+## Parte 1 (depois dos canteiros): abrir, Tentar a sorte, inclinar, versão e quadro. Parte 2 (quando surgem os materiais): Melhorar.
 var part := 1
 var viewer: CardViewer
 var _wait := 0.0
@@ -337,7 +337,7 @@ func _layout() -> void:
 	_focus_controls()
 
 
-## Só o botão da vez fica aceso: as outras linhas de ação (Melhorar, Pôr no varal...) e as versões ficam apagadas,
+## Só o botão da vez fica aceso: as outras linhas de ação (Melhorar, Pôr no quadro...) e as versões ficam apagadas,
 ## para nunca haver dois botões disputando o olhar. A carta continua sempre nítida.
 func _focus_controls() -> void:
 	if not is_instance_valid(viewer):
@@ -357,7 +357,7 @@ func _focus_controls() -> void:
 				(row as CanvasItem).modulate.a = 1.0 if lit else DIMMED
 	if viewer._versions != null:
 		viewer._versions.modulate.a = 1.0 if phase == "version" else DIMMED
-	if viewer._info != null:  # a linha do nível e o varal só acendem no passo do varal
+	if viewer._info != null:  # a linha do nível e o quadro só acendem no passo do quadro
 		viewer._info.modulate.a = 1.0 if phase == "feature" else DIMMED
 
 

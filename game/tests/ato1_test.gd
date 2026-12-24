@@ -36,10 +36,10 @@ func shown(node_name: String) -> bool:
 	return control != null and control.is_visible_in_tree()
 
 
-## Discos da roleta que o jogador já pode ver, na ordem do leque.
+## Botões de cuidado que o jogador já pode ver, na ordem da fileira.
 func discs() -> Array[String]:
 	var result: Array[String] = []
-	for child: Node in node("CareWheelOpen").get_children():
+	for child: Node in node("CareRow").get_children():
 		if child is Button and (child as Control).visible:
 			result.append(str(child.name))
 	return result
@@ -110,7 +110,7 @@ func _run() -> void:
 	await frames()
 
 	# Passo 1: a caixinha. Antes de pegar o prêmio ainda não há cuidados nem abas.
-	check(shown("CareButton"), "o passeio pela casa começa no Cuidar (sem repetir o carinho da abertura)")
+	check(shown("FoodButton"), "o passeio pela casa começa nos cuidados (sem repetir o carinho da abertura)")
 	check(not shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "só a aba Tiro no rodapé")
 	check(not shown("AlbumButton"), "sem botão do Álbum")
 	check(not shown("CoinsPill"), "sem pílula de moedas no Ato 1")
@@ -122,31 +122,23 @@ func _run() -> void:
 	check(state.coins == coins_start, "a caixinha não paga moeda")
 
 	# Passo 2: comida. O botão Cuidar aparece com só um disco.
-	check(shown("CareButton"), "Cuidar aparece depois da caixinha")
-	tray.call("open_wheel")
+	check(shown("FoodButton"), "a Comida aparece depois da caixinha")
 	await frames()
-	check(discs() == ["FoodButton"], "a roleta tem só a Comida: " + str(discs()))
-	var cuidar: Control = node("CareButton")
-	var food: Control = node("FoodButton")
-	check(absf(food.get_global_rect().get_center().x - cuidar.get_global_rect().get_center().x) < 40.0, "um disco só fica logo acima do botão")
-	tray.call("close_wheel")
+	check(discs() == ["FoodButton"], "a fileira tem só a Comida: " + str(discs()))
+	check(absf(node("FoodButton").get_global_rect().get_center().x - 180.0) < 2.0, "um botão só fica no meio")
 	check(state.feed("puppy_mash"), "dar a papinha")
 	check(state.progress.stat("well_fed_day") == 0, "antes da aula da comida a papinha não registra ✓ nem patinha (a aula dá a primeira)")
 	await claim("lais_feed")
 
 	# Passo 3: banho.
-	tray.call("open_wheel")
 	await frames()
-	check(discs() == ["FoodButton", "Care_sponge"], "o Banho entrou na roleta: " + str(discs()))
-	tray.call("close_wheel")
+	check(discs() == ["FoodButton", "Care_sponge"], "o Banho entrou na fileira: " + str(discs()))
 	check(state.bathe(), "dar banho")
 	await claim("lais_bath")
 
 	# Passo 4: brincar. A bolinha gera a caminha de presente.
-	tray.call("open_wheel")
 	await frames()
-	check(discs() == ["FoodButton", "Care_sponge", "Care_ball"], "Brincar entrou na roleta: " + str(discs()))
-	tray.call("close_wheel")
+	check(discs() == ["FoodButton", "Care_sponge", "Care_ball"], "Brincar entrou na fileira: " + str(discs()))
 	check(not shown("MapTab"), "ainda sem Mapa")
 	check(state.play(), "jogar a bolinha")
 	check(state.inventory.count("bed_gift") == 0, "a caminha ainda não chegou")
@@ -164,18 +156,14 @@ func _run() -> void:
 	await frames(4)
 	var map_pill: Control = node("MapButton")
 	check(map_pill != null and not map_pill.visible, "sem pílula do mundo com um mundo só")
-	tray.call("open_wheel")
 	await frames()
-	check(discs() == ["FoodButton", "Care_sponge", "Care_ball"], "a roleta não ganhou o soninho ainda")
-	tray.call("close_wheel")
+	check(discs() == ["FoodButton", "Care_sponge", "Care_ball"], "a fileira não ganhou o soninho ainda")
 	check(state.buy_upgrade("dog_bed") == "", "colocar a caminha")
 	check(state.inventory.count("bed_gift") == 0, "a caminha gastou o presente")
 	await claim("lais_bed")
 	main.call("show_screen", &"pet")
-	tray.call("open_wheel")
 	await frames()
-	check(discs() == ["FoodButton", "Care_sponge", "Care_ball", "SleepButton"], "o soninho entrou na roleta: " + str(discs()))
-	tray.call("close_wheel")
+	check(discs() == ["FoodButton", "Care_sponge", "Care_ball", "SleepButton"], "o soninho entrou na fileira: " + str(discs()))
 
 	# Fim da casa: a caminha abre o Sítio. A foto da chegada espera o capítulo 2 (o Álbum ainda não aparece).
 	check(state.growth.phase == "newborn" and state.grow_error() != "", "ainda não cresce: falta a papinha caseira")

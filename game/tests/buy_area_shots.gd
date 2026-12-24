@@ -135,7 +135,7 @@ func _pill_audit(shot_name: String) -> void:
 	_check(rect.position.y >= 60.0, shot_name + ": pílula sob o HUD (linha 1)")
 	_check(absf(rect.position.x - SIDE) <= 0.5, shot_name + ": margem esquerda diferente do HUD (%s)" % rect.position.x)
 	var hud: Control = main.find_child("TopBar", true, false)
-	for part: String in ["AvatarGroup", "HudProfile", "CoinsColumn"]:
+	for part: String in ["HudAvatar", "CoinsPill", "SettingsButton"]:
 		var other := hud.find_child(part, true, false) as Control
 		if other != null and other.is_visible_in_tree() and other.get_global_rect().size.x > 0.0:
 			var overlap := rect.intersection(other.get_global_rect())

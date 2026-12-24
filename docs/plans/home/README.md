@@ -1,0 +1,142 @@
+# Home nova do Tiro
+
+**Situação (24/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a em andamento no worktree, em três partes:
+[`etapas/E1A_BASE.md`](etapas/E1A_BASE.md). Nada publicado.**
+Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
+acima de 33 ms, no computador; iPhone ainda não medido).
+Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
+pronta, com o essencial passando, é juntada à main e publicada sem novo pedido; o Vitor testa no iPhone pelo jogo oficial.
+
+Pedido do Vitor: "acho que tá bagunçado: a roda, os avisos, as partes de cima. Vamos fazendo etapa por etapa do jogo e ir
+ajustando para ficar mega fluido, bonito, os tutoriais claros."
+
+- Protótipo tocável: `build/home_prototipo/index.html` (fora do git; abrir por um servidor local). Os scripts que recortam a
+  arte e fazem as fotos estão em `build/home_prototipo_fontes/`.
+- Pranchas Hoje × Nova: `build/screenshots/home_hoje_x_nova.png` e, dos três ajustes, `home_ajustes_hoje_x_nova.png`.
+- **Fica no Godot (conversa de 24/12).** O Vitor quer publicar em loja depois; o Godot já gera app de iPhone e Android e o peso que
+  incomoda hoje é da versão no navegador. Refazer para a web saiu da mesa.
+- Fotos de cada momento do jogo e a conta de quantas peças pedem atenção: `game/tests/home_stages_shots.gd`
+  (`-- --out=<pasta> [--only=a,b]`, sem `--headless`). Rodar antes e depois de cada etapa.
+
+## O que está bagunçado hoje (medido nas capturas)
+
+| Momento | Peças pedindo atenção ao mesmo tempo |
+|---|---|
+| Primeira tela depois da caixinha | 7 |
+| Dar a primeira papinha | 8 |
+| Dia com pedidos | 9 |
+| Presente na mão | 6 |
+
+- Da casa vazia até a primeira papinha são 7 toques (Entendi, Entendi, Pegar, Entendi, Cuidar, Comida, arrastar), medidos no jogo
+  de verdade. Na nova são 2: Comida e arrastar.
+- A mesma vontade aparece em até sete lugares: selo no retrato, sol/lua, bandeja de necessidades, balão da comidinha, tigela
+  brilhando, balão do desejo, selo no coração e texto nos pés.
+- A roda abre por cima do rosto do Tiro.
+- "Pode Crescer!" cobre a barra e deixa um "2" sobrando.
+- O varal vazio põe três quadrados "+" na parede; caderninho e Álbum ficam cortados na borda.
+- O guia escurece tudo, cobre o Tiro com balão + Pular + Entendi e explica antes de a pessoa fazer.
+- Com a comida aberta, o balão do desejo sobe por cima das moedas e da engrenagem (defeito).
+
+## A ideia: três lugares, cada um com um trabalho
+
+1. **Em cima, o jogo fala.** Uma linha fina (retrato com anel de crescimento, moedas, engrenagem) e UMA faixa: rosto, uma frase
+   curta, n/m e um botão (Ir ou Pegar). Avisos e a voz do guia usam a mesma faixa: ela vira, mostra e volta.
+2. **No meio, o Tiro fala.** UM balão, um pedido por vez, em ordem: crescer → presente → necessidade mais baixa → desejo →
+   achados do passeio. Tocar no balão resolve. Resolveu, vem o próximo; sem pedido, a tela fica limpa.
+3. **Embaixo, você cuida.** Botões sempre à vista (Comida, Banho, Brincar, Dormir e, depois, Escovar). O próprio botão é o
+   medidor: enche e esvazia. Só o mais urgente pulsa. Tocar faz; arrastar direto do botão também (esponja, bolinha, escova).
+
+O quarto vira menu: a foto escolhida fica no quadro da parede (toque = Álbum) e o caderninho mora na estante.
+
+### Para onde vai cada peça
+
+| Hoje | Na nova |
+|---|---|
+| `HudAvatar`, `XpRing`, `HudProfile`, `GrowthReadyAlert` e o resumo do avatar | retrato com um pedacinho aceso por passo e "n/m"; toque abre Para crescer direto |
+| `AvatarAsk`, `CareAsk`, `WishBubble`, `MealBubble`, `HungerBowl`, `MoodBubble`, `GiveGift`, `CollectWalk` | o balão do Tiro |
+| `NeedsPanel` | o nível dentro de cada botão de cuidado |
+| `CareButton` e a roda | a fileira de botões |
+| `MealDay` (sol/lua) | selo no botão Comida e o título da bandeja de comida (toque abre Hoje) |
+| `NextStep` e o mini-cartão | faixa com a frase inteira e o botão; tocar na frase abre o cartão com todos os objetivos |
+| `Notice` (na aba Tiro) | a faixa |
+| `ManualButton`, `AlbumButton`, `PhotoLine` | estante e quadro na parede |
+| Véu escuro, balão e "Entendi" do guia | faixa + mãozinha ilustrada, sem escurecer e sem travar nada |
+
+Não mudam: as quatro abas de baixo, a arte, moedas, engrenagem, regras de cuidado, relógio da comida, save.
+
+### Os três ajustes de 24/12 (valem sobre o que estiver diferente acima)
+
+**Quem fala (a faixa).** O personagem ilustrado sai de dentro do balão (`ui/stage/char_<npc>.png`: Laís, vovó, Nina, Feirante e
+artesã já existem; o Guia não tem e precisa de um desenho). Cada um tem uma cor atrás e uma plaquinha com o nome. Troca de pessoa:
+um abaixa atrás do balão e o outro sobe. Mesma pessoa, frase nova: pulinho. Aviso de coisa (cenoura, coração...) usa o ícone
+grande no lugar do busto. Contagem pequena vira desenho: quatro cenouras, uma colorida. Engrenagem, moedas e retrato com o anel
+vão para a direita, porque o canto esquerdo é de quem fala.
+
+**A roda de comidas.** A bandeja redonda da cozinha (`cook_together/v3/tray.png`) vira uma mesa giratória na frente do Tiro.
+- Gira com o dedo (com embalo) e para sempre em um prato. O da frente é o escolhido: nome, uma marca só (♥ favorita, "Nova!" ou o
+  sol/lua se conta para o dia) e Dar. Tocar no da frente ou arrastar até a boca também dá; tocar num do lado traz ele para a frente.
+- Abre já no melhor prato para agora (o que o crescimento pede, depois a favorita, depois refeição que conta).
+- **Muitos tipos:** até 5 comidas é só a roda; passou disso, a barra das abas troca para os tipos (Papinha, Sopinha, Mingau, Petisco,
+  Biscoito, Ração/outros) e um toque gira até lá; tocar de novo no mesmo tipo passa ao próximo dele. Sete pratos à vista; o resto entra
+  por trás da roda. Testado com 18.
+- O mesmo prato com estrelas diferentes deve ser UM lugar na roda (hoje cada estrela é um item): usa primeiro o de menos estrelas, a
+  não ser que o crescimento peça mais.
+- Com muitas comidas o quarto sobe ~75 px e a faixa de cima some até fechar. No primeiro dia a roda tem um prato só e nenhum botão: é arrastar.
+
+**A chegada na caixinha.** Hoje são três cenários (desenho do carregamento, casinha com a caixa gigante, quarto), dois nomes de jogo
+("As Aventuras de Tiro Tiro" e "Aventura do Tiro") e o carregamento já mostra ele fora da caixa. Na nova é tudo no quarto dele:
+- **Primeira vez:** o carregamento já é o quarto com a caixa fechada, que treme e late. Carregou, a placa do nome sobe e a Laís fala.
+  Um toque abre (a tampa voa, sai luz). O carinho faz ele subir aos poucos, sem trocar de desenho; as patinhas pousam na borda; ele
+  pula e cai já no lugar da home. A caixa sai e a fome começa, sem corte. O toque extra "diga oi" saiu.
+- **Nas outras vezes:** fica o desenho da Laís com ele na caixa; ao terminar, a imagem se aproxima do rosto dele e vira o quarto.
+- As camadas da caixa (aberta, tampa, Tiro recortado na borda, patas na borda, pulo) saem de `build/home_prototipo_fontes/box.py`, a partir
+  de `tools/art/entrada/fonte/caixa.png`. Luz e raios são imagem pronta (desenhados na hora engasgavam 0,6 s).
+
+### Medidas (tela 360×780, as do protótipo)
+
+Linha 1 y 8–74 (engrenagem x 157, moedas x 198, retrato 62 px x 290); faixa y 86–144, personagem 128 px de altura saindo por cima;
+balão do Tiro 104×94 à esquerda da cabeça (y ≈ 248); topo da cabeça y 324; patas y 598; botões de cuidado 64×65 com base em y 667;
+abas a partir de y 676. Roda 344×178 com 126 px de raio, prato da frente 112 px, nome em 50 px de altura. Alvos ≥ 44 px, texto ≥ 12 px.
+
+## Decisões antigas que isto muda (mostradas ao Vitor antes do OK)
+
+1. **Varal de 3 fotos** vira um quadro na parede com 1 foto escolhida; as outras seguem no Álbum.
+2. **Avisos** (pedidos embaixo em 02/11) passam para a faixa de cima na aba Tiro, porque embaixo agora ficam os cuidados.
+3. **Comida em duas fileiras sempre** (08/12): vira a roda de comidas.
+4. **Caixinha:** o toque final no Tiro para começar (26/11) sai; depois do pulo a história já segue.
+
+## Etapas (uma por vez; cada uma termina com fotos Hoje × Nova e o Vitor testando)
+
+- **E1a — A base da home.** Fileira de cuidados no lugar da roda de cuidar, balão único, faixa com quem fala, topo novo, quadro e
+  estante, roda de comidas, estado dormindo. Mesmas regras; nada de história.
+- **E1b — A chegada e o primeiro dia em casa.** Carregamento e caixinha no quarto (`game/web/shell.html`, `loading.js`, `intro.gd`) e o
+  capítulo 1 até a caminha: a tela nasce só com o Tiro e cada botão chega na hora de usar; o guia
+  vira faixa + mãozinha; `welcome` (hoje só o passeio pela tela) e `lais_play` passam a entregar sozinhos (`auto_claim`), como os
+  outros passos da casa já fazem; saem as lições `home_tour`, `missions` e `home_claim`.
+- **E2 — A primeira ida ao Sítio e a volta.** Horta, fogão, papinha, aula da comida e virar Filhotinho com a mesma voz.
+- **E3 — A rotina (capítulos 2 a 11).** Comida de dia e de noite, desejos, chegada do Álbum e do caderninho, presentes, Quintal
+  saindo do botão Brincar.
+- **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.
+- **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
+- **E6 — As outras abas.** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos.
+
+À parte, se o Vitor quiser: do Dentinhos em diante o Tiro ainda é pixel e destoa do quarto ilustrado.
+
+## Notas para quem implementar
+
+- Código da home: `scenes/ui/pet_screen/pet_screen.gd`, `scripts/ui/pet_care_tray.gd`, `hud.gd`, `next_step.gd`, `quest_guide.gd`,
+  `notice.gd`, `photo_line.gd`, `food_picker.gd`, `meal_ui.gd`, `wish_ui.gd`; casca em `scenes/main/main.gd`.
+- Manter os nomes de nós que testes e guias usam (`FoodButton`, `Care_sponge`, `Care_ball`, `SleepButton`, `BrushTile`, `FoodMenu`,
+  `NextStep`, `StepClaim`, `GiveGift`, `HudAvatar`): muda o lugar e o desenho, não o nome. `open_wheel/close_wheel` viram nada.
+- Os gestos já existem em `PetCareTray.press_item/move_item/release_item`; o arrasto passa a nascer no botão.
+- `Hud.HEIGHT/SHEET_TOP/ROW2_TOP` são usados por folhas, bandejas e minijogos: conferir todos antes de mexer (E1a mantém os valores).
+- Ícones sem fundo e moldura vazia dos cartões saem de `IUREF/roleta` (fonte de 389 px, só na pasta principal) por
+  `build/home_prototipo_fontes/icons2.py` e `icons.py`; ao implementar, copiar a fonte para `tools/art/home/` e o recorte para `tools/`.
+- As lições moram em `data/week_tutorials.json`; quem escolhe é `WeekTutorial._pick`, quem desenha é `TutorialGuide`.
+- A sessão do jogo leve (worktree `leve`) mexe em `main.gd`, `pet_screen.gd` e `pet_animator.gd`: juntar com a main antes de publicar.
+- A roda: um nó novo no lugar do `FoodPicker`, mantendo os nomes que testes e guias usam (`FoodMenu`, `Care_<id>`, `all_cards()`, `reveal(id)`,
+  `CountsCheck`, `NewTaste`, `FavoriteHeart`). A conta de posição, tamanho e mola está em `build/home_prototipo_fontes/app.js` (`spot`, `spinTick`).
+- Conferir o protótipo: `serve.py` na porta 8124 e `flow2.py` (joga com toque), `film.py` (filma e mede engasgos), `board2.py` (prancha).
+- Testes que tocam a home: ato1, ato2, brush_taste, care_choice_window, care_ui, care_wheel, cart, food_lesson,
+  food_menu_bounds_touch, food_order_touch, give_gift, hud, meal_ui, pet_care, photo_line, puppy_identity, roleta, text_budget,
+  food_picker_shots, intro, trick_use, ui_style, walk_return_ui, week_tutorial, wish_guide. Usar `tools/test.ps1 -Level etapa`; implementação com subagente Sonnet.

@@ -93,7 +93,7 @@ func _talk_step() -> void:
 	var guide: Dictionary = _guide()
 	check(step != null and step.visible, "a pílula aparece com a primeira missão")
 	check(guide.id == "welcome" and guide.state == "progress", "save novo: welcome em estado talk (veio %s/%s)" % [guide.id, guide.state])
-	check((step.find_child("StepCount", true, false) as Label).text == "0/1", "StepCount mostra 0/1")
+	check(not (step.find_child("StepCount", true, false) as Control).visible and not (step.find_child("StepPips", true, false) as Control).visible, "alvo 1 não mostra contagem")
 	var heard: Array = []
 	root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: heard.append([world, place]))
 	step.pressed.emit()
@@ -160,7 +160,7 @@ func _progress_step() -> void:
 	await process_frame
 	await process_frame
 	guide = _guide()
-	check((_step().find_child("StepCount", true, false) as Label).text == "1/1", "StepCount vira 1/1 (veio %s)" % (_step().find_child("StepCount", true, false) as Label).text)
+	check((_step().find_child("StepClaim", true, false) as Control).visible, "pronto mostra o Pegar")
 	check(guide.state == "ready", "lais_farm fica pronto")
 
 
@@ -283,7 +283,7 @@ func _hud_claim_resolutions() -> void:
 		for i in 8: await process_frame
 		var step := _step()
 		var claim := step.find_child("StepClaim", true, false) as Control
-		var face := step.find_child("StepFace", true, false) as Control
+		var face := step.find_child("StepBust", true, false) as Control
 		check(claim.is_visible_in_tree() and step.modulate.a > 0.99, "Pegar visível em %s" % resolution)
 		check(step.get_global_rect().encloses(claim.get_global_rect()), "Pegar dentro do cartão em %s" % resolution)
 		check(not face.get_global_rect().intersects(claim.get_global_rect()), "Pegar sem sobrepor retrato em %s" % resolution)
@@ -295,16 +295,11 @@ func _hud_claim_resolutions() -> void:
 			check(root.get_texture().get_image().save_png(folder + file) == OK, "captura " + file)
 		if before: continue
 		var button := claim as Button
-		check(button != null, "StepClaim é botão padrão")
+		check(button != null, "StepClaim é botão")
 		if button == null: continue
-		var reference: Button = load("res://scripts/ui/mission_ui.gd").call("button", "go", "Pegar", func() -> void: pass)
-		check(button.text == reference.text and not button.disabled, "Pegar ativo sem check")
-		check(button.get_node("Frame").texture == reference.get_node("Frame").texture, "mesma arte amarela das missões")
-		var art := button.get_node("Frame") as Control
-		check(is_equal_approx(art.size.x * art.scale.x, button.size.x) and is_equal_approx(art.size.y * art.scale.y, 39.0), "moldura preenche o botão")
-		check(button.theme.get_font("font", "Button") == reference.theme.get_font("font", "Button"), "mesma fonte das missões")
+		check((button.get_node("Caption") as Label).text == "Pegar" and not button.disabled, "Pegar ativo")
+		check((button.get_node("Art") as TextureRect).texture.resource_path.ends_with("mission_go.png"), "a arte laranja do protótipo")
 		check(button.size.x >= 44 and button.size.y >= 44, "alvo de toque mínimo 44 px")
-		reference.free()
 		var coins: int = state.get("coins")
 		var food: int = state.get("inventory").count("dog_food")
 		var mash: int = state.get("inventory").count("puppy_mash")

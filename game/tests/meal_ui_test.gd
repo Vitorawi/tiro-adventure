@@ -42,17 +42,16 @@ func _run() -> void:
 	_at(3, 9)
 	await create_timer(0.3).timeout
 	var clock := main.find_child("MealDay", true, false) as Button
-	_check(clock != null, "Potinho do dia no HUD")
-	_check(clock != null and clock.size.x >= 44.0 and clock.size.y >= 44.0, "Potinho tem alvo de toque >= 44")
-	_check(clock != null and clock.find_child("Disc_sun", true, false) != null and clock.find_child("Disc_moon", true, false) != null, "Potinho tem os discos do sol e da lua")
+	_check(clock != null, "Selo do dia")
+	_check(clock != null and clock.mouse_filter == Control.MOUSE_FILTER_IGNORE and str(clock.get_parent().get_parent().get_parent().name) == "FoodButton", "O selo do dia mora no botão Comida e não pega o dedo")
 	_check(main.find_child("MealClock", true, false) == null, "O reloginho antigo saiu")
 	var bubble := main.find_child("MealBubble", true, false) as Button
 	_at(3, 12)
 	await create_timer(0.4).timeout
 	_check(str(meal_ui.call("asking_period")) == "sun", "12 h: a comidinha do dia está pedindo")
-	_check(bubble != null and bubble.visible and bubble.text.to_lower().contains("comidinha do dia"), "Balão Hora da comidinha do dia!")
+	_check(bubble != null and bubble.visible, "O balão pede a comidinha")
 	_check(str(clock.get_meta("state")) == "asking", "Potinho avisa")
-	_check(str(clock.find_child("Disc_sun", true, false).get_meta("state")) == "open" and str(clock.find_child("Disc_moon", true, false).get_meta("state")) == "soon", "12h: sol com fome, lua mais tarde")
+	_check(str(clock.find_child("Disc_sun", true, false).get_meta("state")) == "open", "12 h: o selo mostra o sol pedindo")
 	# Folha Hoje.
 	var panel: Control = meal_ui.call("today_panel")
 	root.add_child(panel)
@@ -98,7 +97,6 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	_check(str(today.find_child("Slot_moon", true, false).get_meta("state")) == "stored" and today.find_child("StoredLabel", true, false) != null, "Hoje mostra a comida guardada para a noite")
 	_check((today.find_children("SlotState", "Label", true, false)[1] as Label).text == "Na tigela", "Hoje: a noite diz Na tigela")
-	_check(clock.find_child("Disc_moon", true, false).find_child("Seal", true, false) != null, "Potinho: selo de reloginho na lua guardada")
 	_check(today.find_child("CancelStored", true, false) != null, "Dá para pegar de volta")
 	(today.find_child("CancelStored", true, false) as Button).pressed.emit()
 	_check(state.call("stored_meal").is_empty(), "Pegar de volta devolve à Mochila")

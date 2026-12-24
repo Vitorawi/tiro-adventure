@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotos do Tiro, etapa 04: a carta grande em 3D (CardViewer). Abre/fecha, inclinação com mola, versões (tidas coloridas,
-## faltantes escuras), Tentar a sorte, Melhorar, varal e um só botão verde.
+## faltantes escuras), Tentar a sorte, Melhorar, parede e um só botão verde.
 
 var failures := 0
 var state: Node
@@ -259,30 +259,24 @@ func _run() -> void:
 	state.dev_take_photo("h_arrival", 1)
 	viewer = await _open("h_arrival")
 	var feature := viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Pôr no varal", "botão Pôr no varal")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Pôr na parede", "botão Pôr na parede")
 	feature.pressed.emit()
 	await process_frame
-	check("h_arrival" in state.album.featured, "pôs no varal")
+	check("h_arrival" in state.album.featured, "pôs na parede")
 	feature = viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "No varal", "agora diz No varal")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Na parede", "agora diz Na parede")
 	feature.pressed.emit()
 	await process_frame
-	check("h_arrival" not in state.album.featured, "tirou do varal")
+	check("h_arrival" not in state.album.featured, "tirou da parede")
 	await _close_all()
 	_fresh()
-	var others: Array[String] = ["f_bath", "h_first_night", "h_growth_adult"]
-	for other in others:
-		state.dev_take_photo(other, 1)
-		state.feature_photo(other)
+	state.dev_take_photo("f_bath", 1)
+	state.feature_photo("f_bath")
 	state.dev_take_photo("h_arrival", 1)
 	viewer = await _open("h_arrival")
 	(viewer.find_child("FeatureButton", true, false) as Button).pressed.emit()
 	await process_frame
-	var choice := viewer.find_child("FeatureChoice", true, false)
-	check(choice != null and choice.find_children("Swap_*", "Button", true, false).size() == 3, "varal cheio: escolha com 3 miniaturas")
-	(viewer.find_child("Swap_f_bath", true, false) as Button).pressed.emit()
-	await process_frame
-	check("h_arrival" in state.album.featured and "f_bath" not in state.album.featured and state.album.featured.size() == 3, "trocou a escolhida no varal")
+	check(viewer.find_child("FeatureChoice", true, false) == null and state.album.featured == ["h_arrival"], "a parede tem um lugar: troca direto")
 	await _close_all()
 
 	# 7. Antes e depois (h_growth_adult compara com outra foto)

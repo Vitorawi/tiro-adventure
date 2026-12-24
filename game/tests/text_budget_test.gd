@@ -204,9 +204,9 @@ func _run() -> void:
 	state.set("coins", 2645)
 	state.call("_changed")
 	await frames(8)
-	var profile := main.find_child("HudProfile", true, false) as Control
+	var profile := main.find_child("HudAvatar", true, false) as Control
 	var pill := main.find_child("CoinsPill", true, false) as Control
-	check(not profile.get_global_rect().intersects(pill.get_global_rect()), "Texto maior: perfil %s e moedas %s não se sobrepõem" % [profile.get_global_rect(), pill.get_global_rect()])
+	check(not profile.get_global_rect().intersects(pill.get_global_rect()), "Texto maior: retrato %s e moedas %s não se sobrepõem" % [profile.get_global_rect(), pill.get_global_rect()])
 	root.add_child(saver)
 	load("res://scripts/ui/settings_panel.gd").call("open")
 	await frames(30)

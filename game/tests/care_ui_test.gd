@@ -88,9 +88,9 @@ func _run() -> void:
 	# O humor dura três segundos, não reaparece a cada atualização e pode ser revisto por toque.
 	var mood: Control = pet.find_child("MoodBubble", true, false)
 	pet.call("_show_mood")
-	pet.call("_process", 2.9)
-	check(mood.visible, "humor permanece antes de três segundos")
-	pet.call("_process", 0.11)
+	pet.call("_process", 3.4)
+	check(mood.visible, "fala permanece antes de 3,5 s")
+	pet.call("_process", 0.2)
 	check(not mood.visible, "humor some após três segundos com Menos animação")
 	pet.call("_refresh")
 	check(not mood.visible, "humor igual não reaparece no tique")
@@ -116,8 +116,10 @@ func _run() -> void:
 	var bubble: Button = pet.find_child("WishBubble", true, false)
 	changed()
 	await frames()
+	mood.hide()  # a fala fica no lugar da nuvem enquanto dura
+	changed()
+	await frames()
 	check(state.wish_id() == "pet" and bubble.visible, "primeiro desejo (carinho) aparece no balão")
-	check((pet.find_child("WishSpark", true, false) as Control).visible and state.call("wish_pillar") == "brave", "balão marca com estrela o desejo que vale momento de Coragem")
 	bubble.pressed.emit()
 	await frames()
 	var card := main.find_child("WishCard", true, false)
@@ -137,54 +139,38 @@ func _run() -> void:
 	state.wishes.current = {"id": "pet", "item": "", "period": state.wishes.period, "progress": 0, "since": state.now()}
 	state._changed()
 
-	# --- Anéis: o que pede pulsa e mostra o pilar; satisfeito fica normal ---
+	# --- Balão: a necessidade mais baixa passa na frente do desejo; só o botão dela pulsa ---
 	await frames()
-	for id: String in ["hunger", "happiness", "hygiene", "energy"]:
-		check(not (main.find_child("NeedPillar_" + id, true, false) as Control).visible, "satisfeito sem ícone: " + id)
-	need("hunger", 30)
 	need("hygiene", 30)
-	need("energy", 30)
+	need("energy", 20)
 	state._changed()
 	await frames()
-	var body_mark: Control = main.find_child("NeedPillar_hunger", true, false)
-	check(body_mark.visible and (body_mark.get_parent() as RingProgress).color == Palette.ALERT, "fome pede: anel vermelho e pontinho")
-	check((main.find_child("NeedPillar_hygiene", true, false) as Control).visible, "higiene pede: pontinho")
-	check((main.find_child("NeedPillar_energy", true, false) as Control).visible, "energia pedindo também tem pontinho")
-	check(pet.get("_pulses").is_empty(), "pedido sem contorno pulsante (desligado)")
-	await shot("pet_rings")
+	var need_bubble: Button = pet.find_child("NeedBubble", true, false)
+	check(need_bubble.visible and not bubble.visible and str(need_bubble.get_meta("need")) == "energy", "a necessidade mais baixa vira o pedido")
+	check(bool(pet.find_child("SleepButton", true, false).get("hot")) and not bool(pet.find_child("Care_sponge", true, false).get("hot")), "só o botão pedido pulsa")
 	all_needs(100.0)
 	state._changed()
 	await frames()
-	check(pet.get("_pulses").is_empty() and not body_mark.visible, "satisfeito de novo: anel normal")
+	check(bubble.visible and not need_bubble.visible, "satisfeito de novo: volta o desejo")
 
-	# --- Avatar do HUD: ícone do desejo, senão da necessidade que pede ---
-	var ask: TextureRect = main.find_child("AvatarAsk", true, false)
-	check(ask.visible and ask.texture == WISH.call("icon", "pet"), "avatar mostra o desejo ativo")
 	state.wishes.current = {}
-	need("hunger", 30)
-	state._changed()
-	await frames()
-	check(ask.visible and ask.texture == root.get_node("Database").call("need_icon", "hunger"), "sem desejo, avatar mostra a necessidade pedindo")
 	all_needs(100.0)
 	state._changed()
 	await frames()
-	check(not ask.visible, "nada pedindo: avatar limpo")
+	check(not bubble.visible and not need_bubble.visible, "nada pedindo: sem balão")
 
-	# --- Aviso de momento e anel do avatar ---
+	# --- Aviso de momento ---
 	Motion.reduced = false
 	state.wishes.current = {"id": "pet", "item": "", "period": state.wishes.period, "progress": 0, "since": state.now()}
 	state.growth.phase_moments = {"brave": 0, "smart": 0, "coat": 0}
 	state._changed()
 	await frames()
-	var ring: RingProgress = main.find_child("XpRing", true, false)
-	var before := ring.progress
 	need("happiness", 40)
 	state.pet()
 	await frames(3)
 	var notice: PanelContainer = main.find_child("MomentNotice", true, false)
 	check(notice.visible and (main.find_child("MomentText", true, false) as Label).text == "Momento de Coragem!", "aviso Momento de Coragem!")
 	await create_timer(0.7).timeout
-	check(ring.progress > before, "anel do avatar avançou (%f → %f)" % [before, ring.progress])
 	await shot("moment_notice")
 	await create_timer(1.2).timeout
 	check(not notice.visible, "aviso some sozinho")

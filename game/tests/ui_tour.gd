@@ -322,8 +322,6 @@ func _run() -> void:
 		root.get_node("Events").emit_signal("notice_requested", "error", "Falta 1 cenoura", "carrot")
 		await shot("i2_03_notice_error", 0.5)
 		main.get("_notice").call("finish_current")
-		hud.call("show_level_popover")
-		await shot("i2_03_popover")
 		quit(0)
 		return
 	if "--i2-04-only" in OS.get_cmdline_user_args():
@@ -397,8 +395,6 @@ func _run() -> void:
 		main.get("_celebration").call("show_chapter", 2, [] as Array[String])
 		await shot("i2_01_modal")
 		_hide_modals()
-		main.find_child("TopBar", true, false).call("show_level_popover")
-		await shot("i2_01_popover")
 		quit(0)
 		return
 	if "--ceremony-only" in OS.get_cmdline_user_args():
@@ -414,9 +410,6 @@ func _run() -> void:
 		state.get("progress").seen["intro"] = true
 		await _start_main(1.0)
 		await shot("t05_hud_growth")
-		main.find_child("TopBar", true, false).call("show_level_popover")
-		await shot("t05_hud_popover", 0.3)
-		main.get_node("PopoverCatcher").free()
 		main.call("show_screen", &"tasks")
 		await shot("t05_mission_rewards")
 		quit(0)
@@ -719,14 +712,6 @@ func _run() -> void:
 	await _world("farm")
 	root.get_node("Events").emit_signal("toast_requested", "Missão concluída!")
 	await shot("c05_toast", 0.3)
-	# Balão do nível (toque no avatar do HUD), sobre o mundo aberto.
-	await create_timer(2.2).timeout
-	main.get_node("TopBar").call("show_level_popover")
-	await shot("c06_hud_popover", 0.4)
-	# O resumo do avatar é persistente: fecha antes das próximas telas do tour.
-	var summary_popover := main.find_child("Popover", true, false)
-	if summary_popover: summary_popover.call("close")
-	await create_timer(0.3).timeout
 	# --- Etapa 04: câmera dos mundos (zoom mínimo, duplo toque, painel aberto sobre um objeto) ---
 	await create_timer(2.2).timeout
 	await _world("farm")
@@ -1734,8 +1719,6 @@ func _aj_08_shots() -> void:
 	ui.call("open")
 	await shot("i2_09_growth")
 	await _close()
-	main.find_child("TopBar", true, false).call("show_level_popover")
-	await shot("t05_hud_popover", 0.3)
 
 
 func _aj_07_shots() -> void:

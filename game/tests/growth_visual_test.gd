@@ -64,7 +64,8 @@ func _run() -> void:
 					var texture := world_frames.get_frame_texture(animation, frame)
 					check(texture.resource_path.begins_with(look.dir_world), "quadro do mundo no corpo certo")
 			check(found, "ação do mundo " + action)
-		check(hud.avatar_button.icon.resource_path == look.portrait, "HUD atualizado")
+		var hud_head := hud.find_child("HudHead", true, false) as TextureRect
+		check(hud_head.texture == load("res://scripts/ui/home_ui.gd").call("head_texture"), "HUD atualizado")
 		# Abertura por gestos: o Tiro da chegada é a caixinha ilustrada (quadros `ui/intro/box_*`), fixa e sem shader de fase.
 		check(intro.get("_tiro") is Control and (intro.get("_tiro") as Control).material == null, "intro com a caixinha ilustrada")
 		check(ResourceLoader.exists(look.idle_front), "frontal existe")
@@ -74,7 +75,7 @@ func _run() -> void:
 				check(texture.resource_path.ends_with("reference.png") if look.body == "puppy" else texture.resource_path.begins_with(look.dir_pet), "quadro do corpo certo")
 		var walker: AnimatedSprite2D = pet.get("_away_walker")
 		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == look.idle_front if look.body == "puppy" else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
-		for item: CanvasItem in [animator._target, world._sprite, hud.avatar_button, walker, small._target]:
+		for item: CanvasItem in [animator._target, world._sprite, hud_head, walker, small._target]:
 			if look.body == "puppy" and item != world._sprite:
 				check(item.material == null, "bebê ilustrado sem shader pixel")
 			else:

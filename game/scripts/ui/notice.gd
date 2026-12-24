@@ -1,11 +1,13 @@
 class_name Notice
 extends Node
-## Central de avisos: uma posição, um aviso por vez. Textos usam o nó `Toast` da casca. Quatro tipos de aviso no jogo:
+## Central de avisos: um aviso por vez. Na aba Tiro livre o aviso sai na faixa do topo (`NextStep`, que vira e depois
+## volta ao passo); nas outras abas, ou com folha, painel ou cartão aberto, embaixo, no nó `Toast` da casca.
+## `text_on_screen()`/`node_on_screen()` valem para os dois lugares. Quatro tipos de aviso no jogo:
 ## 1) no lugar, sem texto (✓ na pílula do passo, pop do potinho, ícone voando ao avatar, selos das abas);
 ## 2) balão do Tiro (`Events.tiro_said`, na tela do Tiro e sobre ele no mapa);
-## 3) texto embaixo (`error`, `info`): erro entra na hora; `info` NÃO faz fila: o novo substitui o que está na tela e a
+## 3) texto (`error`, `info`): erro entra na hora; `info` NÃO faz fila: o novo substitui o que está na tela e a
 ##    fila guarda no máximo um (o último);
-## 4) conquista (`gold`): pílula dourada, rara.
+## 4) conquista (`gold`): balão dourado, raro.
 ## Prioridade: erro > conquista > momento > foto > info. Nada aparece com cartão modal aberto.
 
 const KINDS: Array[String] = ["error", "gold", "moment", "photo", "info"]
@@ -24,6 +26,8 @@ var blocked: Callable = Callable()
 var on_pet_screen: Callable = Callable()
 ## Verdadeiro durante um minijogo de tela cheia (quintal, aula de truques): avisos de info não aparecem por cima dele.
 var in_minigame: Callable = Callable()
+## Chamado pela casca: `true` quando o aviso pode sair na faixa do topo.
+var in_strip: Callable = Callable()
 ## Chamado pela casca: `bottom_y(altura) -> float` = y onde o aviso TERMINA (logo acima da barra de abas, da folha
 ## ou da bandeja presa embaixo, o que estiver mais alto).
 var bottom_y: Callable = Callable()
@@ -41,6 +45,7 @@ var _current: Dictionary = {}
 var _tween: Tween
 var _tap: Callable = Callable()
 var _art: NinePatchRect
+var _on_strip := false  # o aviso atual está na faixa do topo
 var _slide_off: float = 0.0  # deslocamento de entrada (px abaixo da posição final); o tween leva a 0
 
 
@@ -53,6 +58,10 @@ func _init() -> void:
 func _process(_delta: float) -> void:
 	if _current.is_empty() or not _on_screen():
 		return
+	if _on_strip:
+		if not _strip_free():
+			_move_down()
+		return
 	_place(_moment if str(_current.kind) == "moment" else _toast)
 
 
@@ -64,6 +73,7 @@ func setup(host: Control, hud: Hud, toast: PanelContainer, toast_text: Label, to
 	_toast_text = toast_text
 	_toast_icon = toast_icon
 	_toast.gui_input.connect(_on_toast_input)
+	_hud.next_step.notice_tapped.connect(_on_strip_tap)
 	_build_skin()
 	_build_moment()
 	Events.toast_requested.connect(func(text: String) -> void: notify("info", text))
@@ -199,6 +209,9 @@ func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable
 func _renew_current() -> void:
 	var node: Control = _moment if str(_current.kind) == "moment" else _toast
 	_start_hold(node, str(_current.kind), false)
+	if _on_strip:
+		_hud.next_step.strip.bounce()
+		return
 	if str(_current.kind) != "moment" and not Motion.reduced:
 		node.pivot_offset = node.size / 2.0
 		var pulse := node.create_tween()  # posição é do `_process`: o pulinho é de escala
@@ -209,6 +222,36 @@ func _renew_current() -> void:
 ## O que está na tela agora, ou "" (para testes).
 func showing() -> String:
 	return str(_current.get("kind", "")) if not _current.is_empty() and _on_screen() else ""
+
+
+## Texto do aviso que está na tela (faixa ou embaixo), ou "".
+func text_on_screen() -> String:
+	return "" if showing() == "" else str(_current.text)
+
+
+## Controle que está mostrando o aviso (faixa, pílula de baixo ou de momento), ou null.
+func node_on_screen() -> Control:
+	if showing() == "":
+		return null
+	if _on_strip:
+		return _hud.next_step
+	return _moment if str(_current.kind) == "moment" else _toast
+
+
+func _strip_free() -> bool:
+	return in_strip.is_valid() and bool(in_strip.call())
+
+
+## Abriu folha, painel ou outra aba no meio do aviso: ele desce para a pílula de baixo.
+func _move_down() -> void:
+	_leave_strip()
+	_show_toast()
+
+
+func _leave_strip() -> void:
+	if _on_strip:
+		_on_strip = false
+		_hud.next_step.clear_notice()
 
 
 func queued() -> int:
@@ -223,6 +266,7 @@ func finish_current() -> void:
 	_toast.hide()
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moment.visible = false
+	_leave_strip()
 	_current = {}
 	_tap = Callable()
 	_pump()
@@ -231,6 +275,8 @@ func finish_current() -> void:
 func _on_screen() -> bool:
 	if _current.is_empty():
 		return false
+	if _on_strip:
+		return true
 	if str(_current.kind) == "moment":
 		return _moment.visible
 	# Visível já conta (inclusive na entrada, ainda transparente): senão outro aviso "esquece" o atual no meio da entrada
@@ -244,6 +290,8 @@ func _replace_current() -> void:
 		_tween.kill()
 		_tween = null
 	_moment.visible = false
+	_toast.hide()
+	_leave_strip()
 	_current = {}
 	if str(old.kind) in ["moment", "photo", "gold"]:
 		_queue.push_front(old)
@@ -272,6 +320,9 @@ func _show_toast() -> void:
 	var icon: Texture2D = _current.icon
 	var tap: Callable = _current.tap
 	_tap = tap
+	if _strip_free():
+		_show_on_strip()
+		return
 	var ink := Palette.ALERT_INK if kind == "error" else Palette.WOOD_INK
 	# Erro: a mesma pílula com um toque avermelhado; conquista: mel dourado, fonte maior; o resto é creme neutro.
 	_art.self_modulate = Color(1.0, 0.82, 0.78) if kind == "error" else (GOLD_TINT if kind == "gold" else Color.WHITE)
@@ -323,11 +374,51 @@ func _show_toast() -> void:
 	_place(_toast)
 
 
+## Na faixa o aviso leva sempre um desenho grande: o do item ou o do tipo.
+func _show_on_strip() -> void:
+	var kind := str(_current.kind)
+	var icon: Texture2D = _current.icon
+	if icon == null:
+		if kind == "photo":
+			icon = load(HomeUi.DIR + "codex_icon_album.png")
+		elif kind == "gold":
+			icon = UiKit.ui_icon("rare_star")
+		elif str(_current.text).begins_with("Missão concluída"):
+			icon = load(HomeUi.DIR + "step_done.png")
+		else:
+			icon = load(HomeUi.DIR + "home_tab_pet.png")
+	_toast.hide()
+	_on_strip = true
+	var data := {"text": str(_current.text), "icon": icon, "tone": "bad" if kind == "error" else ("gold" if kind == "gold" else "")}
+	if kind == "error":
+		data["tint"] = ["#ffe4dc", "#ffb4a2"]
+		Haptics.error()
+	elif kind == "gold":
+		Haptics.success()
+	_hud.next_step.show_notice(data)
+	_start_hold(null, kind, true)
+
+
+func _on_strip_tap() -> void:
+	if not _on_strip:
+		return
+	var tap := _tap
+	_tap = Callable()
+	finish_current()
+	if tap.is_valid():
+		tap.call()
+
+
 ## Entrada (sobe de baixo com fade), espera e saída; `enter` falso só renova a espera (aviso repetido).
 func _start_hold(node: Control, kind: String, enter: bool) -> void:
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
+	if _on_strip:
+		# A faixa anima sozinha: aqui só o tempo de leitura (mais a virada).
+		_tween.tween_interval(float(HOLD[kind]) + FADE)
+		_tween.tween_callback(finish_current)
+		return
 	if enter and not Motion.reduced:
 		_slide_off = SLIDE_FROM
 		node.modulate.a = 0.0
@@ -350,6 +441,10 @@ func _place(node: Control) -> void:
 ## O HUD, a folha ou a bandeja mudou: o aviso que já está na tela acompanha a nova posição.
 func retarget() -> void:
 	if _current.is_empty() or not _on_screen():
+		return
+	if _on_strip:
+		if not _strip_free():
+			_move_down()
 		return
 	_place(_moment if str(_current.kind) == "moment" else _toast)
 

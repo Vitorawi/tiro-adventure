@@ -1,107 +1,92 @@
 class_name NextStep
 extends Button
-## Cartão de madeira do próximo passo da HISTÓRIA (segunda linha do HUD, só na aba Tiro): retrato de quem pede,
-## ícone do objetivo em pixel e `valor/alvo`; a seta já vem na arte. Pronto = botão padrão de missão "Pegar".
-## O resto abre o mini-cartão. Só lê (`QuestGuide.current()`); quem muda o jogo é o `GameState.claim_quest` do toque.
-## Cartão fixo de 140×65 (posições do protótipo); os modos `compact`/`mini` do Mapa existem por compatibilidade.
+## A faixa "o jogo fala" (só na aba Tiro, abaixo da linha 1 do HUD): o próximo passo da HISTÓRIA dito por quem pede,
+## com a contagem e um botão (Ir, Pegar ou Espaço). O resto da faixa abre o mini-cartão (`StepCardUi`). Os avisos
+## (`Notice`) usam a mesma faixa: ela vira, mostra e volta ao passo. O desenho é do `SpeakerStrip`.
+## Só lê (`QuestGuide.current()`); quem muda o jogo é o `GameState.claim_quest` do toque.
 
-const HEIGHT := 65.0
-const WIDTH := 140.0
-const PAD := 12.0
-const COMPACT_MAX_WIDTH := 140.0
-const FACE := Rect2(11.0, 10.0, 42.0, 42.0)
-const ICON := Rect2(67.0, 10.0, 28.0, 28.0)
-const COUNT := Rect2(55.0, 37.0, 52.0, 18.0)
+signal notice_tapped
 
-## Modo do Mapa: mesmo cartão (já cabe nos 140 px).
-var compact: bool = false:
-	set(value):
-		compact = value
-		_rebuild()
-## Sem espaço (nome de mundo longo): mesmo cartão; guardado só para o Mapa.
-var mini: bool = false:
-	set(value):
-		mini = value
-		_rebuild()
+const POS := Vector2(8.0, 86.0)
+const HEIGHT := 58.0
+const MAX_WIDTH := 400.0
 
-var _row: Control
-var _face: Control
-var _icon: TextureRect
-var _count: Label
-var _chevron: TextureRect
-var _claim: Button
-var _portrait: Texture2D
-var _guide: Dictionary = {"state": "hidden", "id": ""}
-var _shown_id: String = ""
-var _shown_value: int = -1
-var _tween: Tween
-var _skin: StyleBoxTexture
 var shown_on_screen: bool = true:
 	set(value):
 		shown_on_screen = value
-		refresh()
+		_sync()
+
+var strip: SpeakerStrip
+var _guide: Dictionary = {"state": "hidden", "id": ""}
+var _notice: Dictionary = {}
+var _row_shown := true  # a linha 2 do HUD está à vista (folha, painel ou bandeja escondem a faixa junto)
+var _leaving := false
+var _queued := false
+var _row_tween: Tween
 
 
 func _init() -> void:
 	name = "NextStep"
-	custom_minimum_size = Vector2(WIDTH, HEIGHT)
 	focus_mode = Control.FOCUS_NONE
-	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	visible = false
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # cartão ilustrado suave; rosto e ícone pedem nearest neles
-	_skin = StyleBoxTexture.new()
-	_skin.texture = HomeUi.tex("quest_card")
-	_row = Control.new()
-	_row.name = "StepRow"
-	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_row)
-	_face = Control.new()
-	_face.name = "StepFace"
-	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_face.position = FACE.position
-	_face.size = FACE.size
-	_face.draw.connect(_draw_face)
-	_row.add_child(_face)
-	_icon = UiKit.icon(null, 28)
-	_icon.name = "StepIcon"
-	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_icon.position = ICON.position
-	_icon.size = ICON.size
-	_row.add_child(_icon)
-	_count = HomeUi.text(_row, "", COUNT, 14, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepCount")
-	# A seta do cartão já está na arte; o nó continua existindo (escondido) para quem o procura.
-	_chevron = UiKit.ctl("chev", 16, Palette.INK_FAINT)
-	_chevron.name = "StepChevron"
-	_chevron.visible = false
-	_row.add_child(_chevron)
-	# Mesmo Pegar amarelo das Missões; largura menor para preservar o retrato e o papel.
-	_claim = MissionUi.button("go", "Pegar", _on_pressed, 76.0)
-	_claim.name = "StepClaim"
-	_claim.position = Vector2(56.0, 10.0)
-	_row.add_child(_claim)
-	Motion.press(self)
+	position = POS
+	size = Vector2(344.0, HEIGHT)
+	for style_name: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
+	strip = SpeakerStrip.new()
+	add_child(strip)
+	strip.action_pressed.connect(_on_action)
+	strip.height_changed.connect(func(height: float) -> void:
+		size.y = height
+		pivot_offset = size / 2.0)
 	pressed.connect(_on_pressed)
 	var beat := Timer.new()
 	beat.wait_time = 4.0
 	beat.autostart = true
 	beat.timeout.connect(func() -> void:
-		if visible and not Motion.reduced and _is_ready() and not _row_busy():
+		if is_visible_in_tree() and _notice.is_empty() and not Motion.reduced and _is_ready():
 			Motion.bounce(self))
 	add_child(beat)
 	Events.state_changed.connect(refresh)
-	_rebuild()
 
 
 func _ready() -> void:
-	# Fora de containers: atualiza o Frame mesmo se o tamanho mínimo já foi aplicado antes da árvore.
-	_claim.size = _claim.custom_minimum_size
-	_claim.resized.emit()
 	refresh()
 
 
-func _row_busy() -> bool:
-	return get_parent() == null or not is_visible_in_tree()
+func set_width(width: float) -> void:
+	size.x = width
+	pivot_offset = size / 2.0
+	strip.set_width(width)
+
+
+## O busto sai para cima da faixa: tocar nele também vale.
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) or strip.bust_rect().has_point(point)
+
+
+## Folha, painel ou cartão: a faixa some junto com a linha 2 do HUD.
+func set_row_shown(shown: bool) -> void:
+	if shown == _row_shown:
+		return
+	_row_shown = shown
+	if _row_tween:
+		_row_tween.kill()
+	if Motion.reduced or not is_inside_tree():
+		modulate.a = 1.0
+		_sync()
+		return
+	if shown:
+		_sync()
+		modulate.a = 0.0
+		_row_tween = create_tween()
+		_row_tween.tween_property(self, "modulate:a", 1.0, Motion.FADE)
+	else:
+		_row_tween = create_tween()
+		_row_tween.tween_property(self, "modulate:a", 0.0, Motion.FADE)
+		_row_tween.tween_callback(func() -> void:
+			modulate.a = 1.0
+			_sync())
 
 
 func _is_ready() -> bool:
@@ -117,42 +102,106 @@ func refresh() -> void:
 
 func _refresh_inner() -> void:
 	_guide = QuestGuide.current()
-	var state := str(_guide.state)
-	visible = shown_on_screen and state != "hidden"
-	if not visible:
-		_shown_id = ""
-		_shown_value = -1
-		return
-	var goal: Dictionary = _guide.goal
-	_portrait = ProgressionUi.npc_portrait(str(_guide.npc))
-	_face.texture_filter = UiKit.filter_for(_portrait)
-	_face.queue_redraw()
-	if state == "blocked_storage":
-		var depot: Dictionary = GameState.quest_reward_shortage(str(_guide.id))
-		_icon.texture = UiKit.ui_icon(str(Database.progression.storage.get(str(depot.get("depot", "")), {}).get("icon", "tab_bag")))
-	else:
-		_icon.texture = ProgressionUi.goal_icon(goal)
-	_icon.texture_filter = UiKit.filter_for(_icon.texture)
-	var value := int(_guide.value)
-	var fmt := "%d/" + str(int(_guide.target))
-	var rose := str(_guide.id) == _shown_id and _shown_value >= 0 and value > _shown_value
-	if _tween:
-		_tween.kill()
-	if rose:
-		_tween = Motion.count_up(_count, _shown_value, value, fmt)
-		Motion.bounce(self)
-	else:
-		_count.text = fmt % value
-	_shown_id = str(_guide.id)
-	_shown_value = value
-	_rebuild()
+	_sync()
 	# Primeira vez que só faltam as patinhas: o balão da vovó abre sozinho com o desafio do dia.
-	if state == "challenge" and is_inside_tree() and is_visible_in_tree() and not GameState.progress.seen.get("ui:paws_challenge", false):
+	if str(_guide.state) == "challenge" and shown_on_screen and is_inside_tree() and is_visible_in_tree() \
+			and not GameState.progress.seen.get("ui:paws_challenge", false):
 		GameState.mark_seen(["ui:paws_challenge"])
 		_open_challenge.call_deferred(true)
 
 
-## Passo concluído, sem texto: um ✓ verde salta sobre a pílula e some em ~1 s.
+## Aviso na faixa: {text, icon, tone, tint}. Quem controla o tempo é o `Notice`.
+func show_notice(data: Dictionary) -> void:
+	var icon: Texture2D = data.icon
+	_notice = {"key": "notice:" + str(data.text), "item": icon, "text": str(data.text), "tone": str(data.get("tone", "")),
+		"tint": data.get("tint", ["#fff3cd", "#ffd57c"]), "notice": true}
+	_queue_sync()
+
+
+func clear_notice() -> void:
+	if _notice.is_empty():
+		return
+	_notice = {}
+	_queue_sync()
+
+
+func has_notice() -> bool:
+	return not _notice.is_empty()
+
+
+## Várias mudanças no mesmo quadro viram uma troca só.
+func _queue_sync() -> void:
+	if _notice.is_empty():
+		if not _queued:
+			_queued = true
+			_sync.call_deferred()
+		return
+	_sync()
+
+
+func _sync() -> void:
+	_queued = false
+	if strip == null:
+		return
+	var step := str(_guide.state) != "hidden" and _row_shown
+	var wanted := shown_on_screen and (step or not _notice.is_empty())
+	if wanted:
+		_leaving = false
+		visible = true
+		strip.staying()
+		strip.set_content(_notice if not _notice.is_empty() else _step_content())
+	elif visible and shown_on_screen and _row_shown and str(_guide.state) == "hidden" and not _leaving:
+		# Aviso sem passo ativo: a faixa sai andando depois de mostrar.
+		_leaving = true
+		strip.leave(func() -> void:
+			if not _leaving:
+				return
+			_leaving = false
+			visible = false
+			strip.reset())
+	elif not _leaving or not shown_on_screen or not _row_shown:
+		_leaving = false
+		visible = false
+		if str(_guide.state) == "hidden":
+			strip.reset()
+
+
+## O passo da história no formato da faixa.
+func _step_content() -> Dictionary:
+	var state := str(_guide.state)
+	var id := str(_guide.id)
+	var npc := str(_guide.npc)
+	var def: Dictionary = Database.npcs.get(npc, {})
+	var look: Dictionary = def.get("strip", {})
+	var goal: Dictionary = _guide.goal
+	var quest: Dictionary = Database.quests.get(id, {})
+	var target := int(_guide.target)
+	var result := {"key": npc, "tag": str(look.get("tag", def.get("name", ""))), "text": str(goal.get("label", quest.get("name", ""))),
+		"fallback": str(quest.get("name", "")), "have": int(_guide.value), "need": target,
+		"btn": "go", "btn_text": "Ir"}
+	if look.has("tint"):
+		result["tint"] = look.tint
+	var bust := str(look.get("bust", ""))
+	if bust != "" and ResourceLoader.exists(bust):
+		result["bust"] = load(bust)
+	else:
+		result["disc"] = ProgressionUi.npc_portrait(npc)
+	if target >= 2 and target <= 6:
+		result["pips"] = ProgressionUi.goal_icon(goal)
+	if state == "challenge":
+		result["btn"] = ""
+		result["btn_text"] = ""
+		result["fallback"] = str(goal.get("label", ""))
+	elif state == "blocked_storage":
+		result["btn"] = "space"
+		result["btn_text"] = "Espaço"
+	elif _is_ready():
+		result["btn"] = "claim"
+		result["btn_text"] = "Pegar"
+	return result
+
+
+## Passo concluído, sem texto: um ✓ verde salta sobre a faixa e some em ~1 s.
 func flash_done() -> void:
 	if not is_visible_in_tree():
 		return
@@ -176,49 +225,38 @@ func flash_done() -> void:
 	tween.tween_callback(mark.queue_free)
 
 
-## Estado do cartão: pronto troca o ícone/número pelo botão "Pegar"; espaço cheio avermelha o papel.
-func _rebuild() -> void:
-	if _row == null:
-		return
-	var state := str(_guide.state)
-	var ready := _is_ready()
-	_skin.modulate_color = Color(1.0, 0.86, 0.82) if state == "blocked_storage" else Color.WHITE
-	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		add_theme_stylebox_override(phase, _skin)
-	# `talk`: o retrato já é o personagem; o ícone do objetivo repetiria.
-	_icon.visible = not ready and state != "talk"
-	_count.visible = not ready
-	_claim.visible = ready
-	custom_minimum_size = Vector2(WIDTH, HEIGHT)
-	size = custom_minimum_size
-	_row.position = Vector2.ZERO
-	_row.size = size
-	pivot_offset = size / 2.0
-
-
-## Largura que o cartão pede (fixa: o Mapa decide se cabe).
-func wanted_width() -> float:
-	return custom_minimum_size.x
-
-
-func _draw_face() -> void:
-	var rect := Rect2(Vector2.ZERO, FACE.size)
-	if _portrait == null:
-		_face.draw_rect(rect, Palette.SUNKEN)
-		return
-	_face.draw_texture_rect(_portrait, rect, false)
+func _host() -> Control:
+	var host := get_tree().root.find_child("Main", true, false) as Control
+	return host if host != null else get_parent() as Control
 
 
 func _open_challenge(first: bool) -> void:
 	if str(_guide.state) != "challenge" or not is_inside_tree():
 		return
-	var host := get_tree().root.find_child("Main", true, false) as Control
-	if host == null:
-		host = get_parent() as Control
-	Popover.open(host, self, StepCardUi.build_challenge(_guide.challenge, first), 0.0)
+	Popover.open(_host(), self, StepCardUi.build_challenge(_guide.challenge, first), 0.0)
 
 
+## Botão da faixa: Ir (o mesmo destino do Ir do mini-cartão), Pegar ou Espaço.
+func _on_action(kind: String) -> void:
+	var id := str(_guide.id)
+	if id == "":
+		return
+	match kind:
+		"claim":
+			ProgressionUi.claim_quest_fx(id, get_global_rect().get_center())
+		"space":
+			var shortage := GameState.quest_reward_shortage(id)
+			if not shortage.is_empty():
+				Places.go({"storage": str(shortage.depot)})
+		"go":
+			Places.go(Places.quest_target(id))
+
+
+## Toque no resto da faixa: o aviso faz o que ele faz; pronto entrega; senão abre o mini-cartão.
 func _on_pressed() -> void:
+	if not _notice.is_empty():
+		notice_tapped.emit()
+		return
 	var id := str(_guide.id)
 	if id == "":
 		return
@@ -228,10 +266,7 @@ func _on_pressed() -> void:
 	if _is_ready():
 		ProgressionUi.claim_quest_fx(id, get_global_rect().get_center())
 		return
-	var host := get_tree().root.find_child("Main", true, false) as Control
-	if host == null:
-		host = get_parent() as Control
-	Popover.open(host, self, NextStep.card(id), 0.0)
+	Popover.open(_host(), self, NextStep.card(id), 0.0)
 
 
 ## Mini-cartão da madeira ilustrada (`StepCardUi`): retrato + fala, uma linha por objetivo com barra, prêmios, `?` e

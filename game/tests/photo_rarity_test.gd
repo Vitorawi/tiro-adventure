@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotos do Tiro, etapa 01: a foto é uma carta que chega FECHADA; abrir sorteia o nível (pesos e garantias),
-## "Tentar a sorte" custa só moedas, "Melhorar" usa materiais e sobe sempre +1 nível, varal de 3,
+## "Tentar a sorte" custa só moedas, "Melhorar" usa materiais e sobe sempre +1 nível, um quadro na parede,
 ## tutorial com resultados forçados sem cobrar, e persistência (SAVE_VERSION 33).
 
 var state: Node
@@ -95,7 +95,7 @@ func _run() -> void:
 	check(arts == ["common", "shiny", "rare", "holographic"], "nível ↔ arte")
 	check(state.album_rarity_def(3).get("name", "") == "Rara" and state.album_rarity_def(9).is_empty(), "definições dos níveis")
 	check(_same(cards.reroll, {"coins": 40, "coins_step": 20, "coins_max": 160}), "tentar a sorte: só moedas")
-	check(int(cards.featured_slots) == 3 and cards.tutorial.photo == "h_arrival" and (cards.tutorial.forced as Array).map(func(v: Variant) -> int: return int(v)) == [1, 2, 3], "varal e tutorial")
+	check(int(cards.featured_slots) == 1 and cards.tutorial.photo == "h_arrival" and (cards.tutorial.forced as Array).map(func(v: Variant) -> int: return int(v)) == [1, 2, 3], "parede e tutorial")
 	check(_same(cards.upgrade["2"].items, {"wood": 4, "stone": 3}) and int(cards.upgrade["3"].coins) == 80 and cards.upgrade["4"].items.has("crystal"), "tabela de melhorar")
 	for entry: Dictionary in db.album.photos:
 		var section := str(entry.section)
@@ -298,13 +298,11 @@ func _run() -> void:
 	state.dev_take_photo("h_first_trick", 1)
 	state._take_photo("h_first_night")
 	check(state.feature_photo_error("h_first_night") != "" and state.featured_photos().is_empty(), "fechada não entra")
-	check(state.feature_photo("f_bath") == "" and state.feature_photo("h_arrival") == "" and state.feature_photo("h_first_trick") == "", "três entram")
+	check(state.feature_photo("f_bath") == "" and state.featured_photos() == ["f_bath"], "uma entra")
 	check(state.feature_photo_error("f_bath") != "", "duplicada recusada")
 	state.dev_take_photo("h_first_night", 1)
-	check(state.feature_photo("h_first_night") == "Escolha qual sai" and state.featured_photos().size() == 3, "o quarto pede troca")
-	check(state.unfeature_photo("h_arrival") == "" and state.feature_photo("h_first_night") == "", "tirar e trocar")
-	check(state.featured_photos() == ["f_bath", "h_first_trick", "h_first_night"], "ordem do varal")
-	check(state.unfeature_photo("h_arrival") != "", "tirar quem não está")
+	check(state.feature_photo("h_arrival") == "" and state.featured_photos() == ["h_arrival"], "a nova troca direto")
+	check(state.unfeature_photo("f_bath") != "", "tirar quem não está")
 
 	# 9. Tutorial
 	_fresh()
@@ -334,7 +332,7 @@ func _run() -> void:
 	check(state.photo_variants("h_arrival") == [1, 2, 3] and state.inventory.count("wood") == 0, "sem presente no inventário")
 	check(state.progress.stat("photo_opens") == 1 and state.progress.stat("photo_rerolls") == 1 and state.progress.stat("photo_upgrades") == 1, "contadores normais")
 	state.advance_album_tutorial(6)
-	check(state.feature_photo("h_arrival") == "" and state.featured_photos() == ["h_arrival"], "passo 6: varal")
+	check(state.feature_photo("h_arrival") == "" and state.featured_photos() == ["h_arrival"], "passo 6: parede")
 	state.finish_album_tutorial()
 	state.finish_album_more()
 	check(state.album_tutorial_done() and state._tutorial_level("h_arrival", "reroll") == 0, "depois de acabar nada é forçado")
@@ -367,7 +365,7 @@ func _run() -> void:
 	check(back.rarity == 3 and back.variants == [1, 2, 3] and back.shown == 1 and state.photo_shown_rarity("h_arrival") == 1, "versões e mostrada sobrevivem")
 	check(back.upgrades == 2 and back.opened and back.sealed == 0, "campos novos sobrevivem")
 	check(state.photo_sealed("f_bath") == 1 and state.photo_rarity("f_bath") == 0 and not state.photo_info("f_bath").opened, "carta fechada sobrevive")
-	check(state.featured_photos() == ["h_arrival", "h_first_trick"], "varal sobrevive")
+	check(state.featured_photos() == ["h_first_trick"], "a foto da parede sobrevive")
 	check(state.album_tutorial_step() == 4 and not state.album_tutorial_done(), "tutorial sobrevive")
 	check(state.album.pity_rare == 4 and state.album.pity_holo == 11 and state.album.rarity_seed == 31337, "garantias e semente")
 	var save_version: Variant = (load("res://autoload/save_manager.gd") as GDScript).get_script_constant_map().get("SAVE_VERSION")

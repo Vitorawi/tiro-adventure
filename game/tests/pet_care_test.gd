@@ -48,7 +48,6 @@ func send(id: String, kind: String, point: Vector2) -> void:
 
 
 func tap(id: String) -> void:
-	if id in ["sponge", "ball", "brush"]: tray.call("open_wheel")
 	var center: Vector2 = tray.call("item_center", id)
 	send(id, "press", center)
 	send(id, "release", center)
@@ -102,40 +101,20 @@ func _run() -> void:
 		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
 		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
 		check(badge.size.x >= badge.get_combined_minimum_size().x and badge.size.y > 0, "selo do caderninho tem espaço para o texto")
-		for need_id: String in ["hunger", "happiness", "energy", "hygiene"]:
-			var need_ring: Control = main.find_child("Need_" + need_id, true, false)
-			var press := InputEventMouseButton.new()
-			press.button_index = MOUSE_BUTTON_LEFT
-			press.pressed = true
-			need_ring.gui_input.emit(press)
-			await frames()
-			var popover: Control = pet.get_node("PopoverCatcher/Popover")
-			check(popover.size.x >= 200 and popover.size.y < 160, "balão legível sem coluna de letras: " + need_id)
-			check(pet.get_global_rect().encloses(popover.get_global_rect()), "balão dentro da tela: " + need_id)
-			if need_id == "hunger" and "--popover-shots" in OS.get_cmdline_user_args():
-				badge.show()
-				var folder := ProjectSettings.globalize_path("res://../build/screenshots/pet_popovers")
-				DirAccess.make_dir_recursive_absolute(folder)
-				await RenderingServer.frame_post_draw
-				check(root.get_texture().get_image().save_png(folder.path_join("needs_%d.png" % viewport.x)) == OK, "captura dos balões")
-			pet.get_node("PopoverCatcher").free()
-		tray.call("open_wheel")
+		tray.call("close_food_menu")
+		await create_timer(0.1).timeout
 		await frames()
-		var previous_center := Vector2.ZERO
+		var previous_end := -1.0
 		for action: String in ["FoodButton", "Care_sponge", "Care_ball", "SleepButton"]:
 			var tile: Control = tray.find_child(action, true, false)
-			# Roleta de madeira: cada cuidado é um cartão ilustrado do mesmo tamanho, no miolo de um painel.
-			var circle: Control = tile.find_child("WheelCard", true, false)
-			check(circle.size.x >= 64.0 and circle.size.is_equal_approx(tray.find_child("FoodButton", true, false).size), "quatro cartões iguais: %s (%s)" % [action, circle.size])
-			check(tray.get_global_rect().encloses(circle.get_global_rect()), "cartão dentro da faixa: " + action)
-			if previous_center != Vector2.ZERO: check(previous_center.distance_to(circle.get_global_rect().get_center()) >= 80, "cuidados espaçados no arco")
-			previous_center = circle.get_global_rect().get_center()
+			var rect := tile.get_global_rect()
+			check(tile.is_visible_in_tree() and rect.size == Vector2(64, 65), "botão 64x65: %s %s" % [action, rect.size])
+			check(tray.get_global_rect().encloses(rect), "botão dentro da tela: " + action)
+			check(rect.position.x > previous_end, "botões sem encostar: " + action)
+			previous_end = rect.end.x
 	root.size = Vector2i(360, 780)
 	await frames()
 	check(pet.find_child("Extras", true, false) == null, "chips antigos removidos")
-	for id: String in ["hunger", "happiness", "energy", "hygiene"]:
-		var ring: Control = main.find_child("Need_" + id, true, false)
-		check(ring != null and ring.size == Vector2(40, 40), "anel 40: " + id)
 	tray.call("close_food_menu")
 	tray.call("open_food_menu")
 	await frames()
@@ -197,8 +176,9 @@ func _run() -> void:
 	tap("ball")
 	check(bag.call("count", "dog_food") == before and progress.stat("bathe") == 2 and progress.stat("play") == 2, "sono bloqueia todos os cuidados")
 	check(tray.call("item_node", "dog_food").modulate.a < 0.6, "comida apagada dormindo")
-	check(tray.find_child("SleepButton", true, false).find_child("Caption", true, false).text == "Acordar", "acordar preservado")
-	tray.find_child("SleepButton", true, false).pressed.emit()
+	var wake: Button = tray.find_child("WakeButton", true, false)
+	check(wake.is_visible_in_tree(), "dormindo mostra o Acordar")
+	wake.pressed.emit()
 	check(not state.get("dog").sleeping, "botão acorda")
 	state.get("walk_state").current = {"id": "park_loop", "ready_at": 9999999999.0, "seed": 42}
 	state.call("_changed")
@@ -206,14 +186,14 @@ func _run() -> void:
 	tap("dog_food")
 	check(bag.call("count", "dog_food") == before, "passeio não alimenta nem por chamada de UI")
 	var collect_walk: Button = pet.find_child("CollectWalk", true, false)
-	check(not collect_walk.visible, "finalizar fica oculto enquanto passeia")
+	check(not collect_walk.is_visible_in_tree(), "finalizar fica oculto enquanto passeia")
 	state.get("walk_state").current.ready_at = 1.0
 	var walks_before: int = progress.stat("walk")
 	state.call("return_due_walk")
 	check(progress.stat("walk") == walks_before + 1 and not state.call("walking"), "a volta conta o passeio uma vez")
 	check(not pet.find_child("AwayView", true, false).visible and tray.visible, "Tiro volta à home e os cuidados reaparecem")
 	# Os achados vão sozinhos para a Mochila: sem bagagem esperando, sem botão de guardar.
-	check(not state.call("walk_ready") and not collect_walk.visible, "a volta guarda os achados sozinha")
+	check(not state.call("walk_ready") and not collect_walk.is_visible_in_tree(), "a volta guarda os achados sozinha")
 	check(progress.stat("walk") == walks_before + 1 and not pet.find_child("AwayView", true, false).visible, "não duplica prêmio")
 	(main.get("_walk_result") as CanvasLayer).hide()
 	state.call("dev_set_phase", "puppy")
@@ -400,7 +380,6 @@ func _test_play_feedback() -> void:
 	tap("ball")
 	var mood: Label = pet.find_child("MoodLabel", true, false)
 	check(mood.text.begins_with("Momento de Esperteza"), "brincar anuncia o ganho nomeado")
-	check("satisfeito" in pet.find_child("PlayGrowthTimer", true, false).text, "necessidade aparece na faixa de cuidados")
 	tap("ball")
 	check("satisfeito" in mood.text, "brincadeira satisfeita explica ausência de momento")
 	pet.call("_refresh")

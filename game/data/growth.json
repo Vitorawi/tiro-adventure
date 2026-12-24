@@ -46,7 +46,7 @@
       "requirements": [
         {
           "id": "feed",
-          "explain": "Dê comida ao Tiro uma vez: toque em Cuidar e escolha Comida.",
+          "explain": "Dê comida ao Tiro uma vez: toque no botão da Comida.",
           "type": "stat",
           "counter": "feed",
           "qty": 1,
@@ -54,7 +54,7 @@
         },
         {
           "id": "bath",
-          "explain": "Dê um banho: toque em Cuidar, escolha Banho e esfregue o Tiro com a esponja.",
+          "explain": "Dê um banho: arraste a esponja e esfregue o Tiro.",
           "type": "stat",
           "counter": "bathe",
           "qty": 1,
@@ -62,7 +62,7 @@
         },
         {
           "id": "play",
-          "explain": "Brinque com ele uma vez: toque em Cuidar e escolha Brincar.",
+          "explain": "Brinque com ele uma vez: toque na bolinha embaixo.",
           "type": "stat",
           "counter": "play",
           "qty": 1,
@@ -175,7 +175,7 @@
         },
         {
           "id": "play",
-          "explain": "Brinque {need} vezes com ele: Cuidar, Brincar, ou no quintal.",
+          "explain": "Brinque {need} vezes com ele: na bolinha ou no quintal.",
           "type": "stat",
           "counter": "play",
           "qty": 8,
@@ -301,7 +301,7 @@
         },
         {
           "id": "meals",
-          "explain": "Dê {need} refeições de ração de crescimento: Cuidar, Comida.",
+          "explain": "Dê {need} refeições de ração de crescimento: no botão da Comida.",
           "type": "feed",
           "item": "growth_kibble",
           "qty": 3,

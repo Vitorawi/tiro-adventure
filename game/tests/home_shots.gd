@@ -68,11 +68,6 @@ func _run() -> void:
 		state.call("dev_set_need", pair[0], pair[1])
 	await shot("pet_necessidades")
 	state.call("dev_set_need", "hunger", 5.0)
-	main.get_node("TopBar").call("show_level_popover")
-	await shot("popover", 0.4)
-	for catcher: Node in main.get_children():
-		if catcher.name == "PopoverCatcher":
-			catcher.queue_free()
 	var pet := main.find_child("PetScreen", true, false)
 	var care := pet.find_child("CareButton", true, false) as Button
 	care.pressed.emit()

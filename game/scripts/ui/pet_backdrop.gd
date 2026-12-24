@@ -2,12 +2,12 @@ class_name PetBackdrop
 extends Control
 ## Fundo da tela do Tiro: o quarto ilustrado (`home_room.png`) cobrindo a tela inteira (corte centralizado, sem
 ## esticar). O Tiro continua em pixel por cima; `pet_feet()` é o ponto onde as patinhas pisam no chão do quarto.
-## No protótipo (360×780) o Tiro é desenhado em escala 2 com as patas em y = 600 → o quadro 336×284 vira 512×432
-## (`ZOOM`), e `pet_feet().y` fica 20 px acima das patas reais porque o código assume 0,81 da altura do quadro.
+## O quadro 336×284 vira 512×432 (`ZOOM`); `pet_feet().y` fica 19 px acima das patas reais porque o código assume 0,81
+## da altura do quadro.
 
 const ZOOM := 1.5238
-const FOCUS_X := 180.0
-const FEET_Y := 0.7436
+## Onde `pet_feet` fica, contado do pé da tela: as patinhas pisam 19 px abaixo (a 182 do fim).
+const FEET_ABOVE_BOTTOM := 201.0
 var texture: Texture2D = preload("res://assets/sprites/ui/home/home_room.png")
 
 
@@ -18,8 +18,13 @@ func _ready() -> void:
 	queue_redraw()
 
 
+## A barra de abas cresce com a largura da tela (104 px em 360): tudo o que fica sobre ela sobe junto.
+static func tab_extra(width: float) -> float:
+	return maxf(0.0, roundf(width * 311.0 / 1080.0) - 104.0)
+
+
 func pet_feet() -> Vector2:
-	return Vector2(size.x * 0.5, size.y * FEET_Y)
+	return Vector2(size.x * 0.5, size.y - FEET_ABOVE_BOTTOM - tab_extra(size.x))
 
 
 ## Retângulo do quarto na tela (a imagem cobre `size`; o que passa das bordas é cortado).

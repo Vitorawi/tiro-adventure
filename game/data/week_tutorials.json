@@ -30,16 +30,11 @@
       "npc": "lais",
       "sequence": true,
       "finish": "home_tour",
-      "text": "O Tiro aceita carinho. Cuidar abre a roleta dos cuidados e os anéis mostram o que ele precisa hoje.",
+      "text": "O Tiro aceita carinho. Os botões embaixo cuidam dele e mostram como ele está.",
       "steps": [
         {
-          "target": "CareButton",
+          "target": "CareRow",
           "say": "Aqui ficam os cuidados do Tiro. Eles vão abrindo aos poucos.",
-          "advance": "tap"
-        },
-        {
-          "target": "NeedsPanel",
-          "say": "Estes anéis mostram o que ele precisa hoje.",
           "advance": "tap"
         }
       ],
@@ -79,15 +74,11 @@
       "day": 1,
       "title": "Dar comida",
       "format": "hand",
-      "text": "Cuidar > Comida > arraste até o Tiro.",
+      "text": "Toque na Comida e arraste até o Tiro.",
       "steps": [
         {
-          "target": "CareButton",
-          "say": "Toque em Cuidar."
-        },
-        {
           "target": "FoodButton",
-          "say": "Escolha Comida."
+          "say": "Toque na Comida."
         },
         {
           "target": "Care_puppy_mash",
@@ -107,12 +98,8 @@
       "day": 1,
       "title": "Dar banho",
       "format": "hand",
-      "text": "Toque em Cuidar, escolha Banho e esfregue o Tiro com a esponja.",
+      "text": "Arraste a esponja e esfregue o Tiro.",
       "steps": [
-        {
-          "target": "CareButton",
-          "say": "Toque em Cuidar."
-        },
         {
           "target": "Care_sponge",
           "say": "Arraste a esponja sobre o Tiro.",
@@ -131,12 +118,8 @@
       "day": 1,
       "title": "Brincar",
       "format": "hand",
-      "text": "Toque em Cuidar, escolha Brincar e jogue a bolinha para cima.",
+      "text": "Jogue a bolinha para cima.",
       "steps": [
-        {
-          "target": "CareButton",
-          "say": "Toque em Cuidar."
-        },
         {
           "target": "Care_ball",
           "say": "Jogue a bolinha para cima.",
@@ -182,15 +165,11 @@
       "day": 1,
       "title": "Como ele cresce",
       "format": "hand",
-      "text": "Toque na carinha do Tiro, no alto da tela, e depois em Ver detalhes para ver a lista da fase.",
+      "text": "Toque na carinha do Tiro, no alto da tela, para ver a lista da fase.",
       "steps": [
         {
           "target": "HudAvatar",
           "say": "Toque na carinha do Tiro."
-        },
-        {
-          "target": "ViewGrowth",
-          "say": "Toque em Ver detalhes."
         }
       ],
       "done": "open:growth",
@@ -206,10 +185,6 @@
         {
           "target": "HudAvatar",
           "say": "Ele está pronto! Toque na carinha dele."
-        },
-        {
-          "target": "ViewGrowth",
-          "say": "Toque em Ver detalhes."
         },
         {
           "target": "GrowButton",
@@ -1160,7 +1135,8 @@
       "title": "Sol e lua",
       "format": "balloon",
       "text": "Sol e lua: as comidinhas do dia.",
-      "anchor": "MealDay",
+      "steps": [{"target": "FoodButton", "say": "Sol e lua: as comidinhas do dia. Toque na Comida."}, {"target": "MealToday", "say": "Toque no sol e na lua."}],
+      "anchor": "FoodButton",
       "say": "Sol e lua: as comidinhas do dia.",
       "after_quest": "first_meal",
       "after": "food_lesson_done",

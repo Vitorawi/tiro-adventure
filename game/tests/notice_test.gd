@@ -36,6 +36,7 @@ func _run() -> void:
 	notice = main.get("_notice")
 	toast = main.get_node("Toast")
 	text = main.find_child("ToastText", true, false)
+	main.call("show_screen", &"bag")  # a pílula de baixo é a das outras abas (a faixa do Tiro tem o home_strip_test)
 	await _one_at_a_time()
 	await _error_replaces()
 	await _priority()

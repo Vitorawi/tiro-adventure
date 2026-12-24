@@ -1,0 +1,241 @@
+extends SceneTree
+## Capturas da tela do Tiro em cada etapa do jogo (da caixinha ao adulto), com o guia de verdade ligado, e a conta de
+## quantas peças pedem atenção ao mesmo tempo. NÃO é teste. Rodar SEM --headless, na resolução desejada:
+##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/home_stages_shots.gd -- --out=home_etapas [--only=a,b]
+## PNGs em build/screenshots/<out>/<largura>_<caso>.png e a conta em <out>/pedidos.txt. Não grava o save pessoal.
+
+## Peças que chamam o jogador (nome do nó → o que ela pede).
+const ASKS := {
+	"AvatarAsk": "selo no retrato", "MealDay": "sol/lua no retrato", "GrowthReadyAlert": "Pode Crescer!",
+	"NextStep": "cartão do próximo passo", "StepClaim": "botão Pegar", "GrowBubble": "balão Crescer",
+	"MealBubble": "balão da comidinha", "NeedBubble": "balão do cuidado", "WishBubble": "balão do desejo",
+	"MoodBubble": "fala do Tiro", "GiveGift": "botão Dar",
+	"NotebookNewBadge": "selo do caderninho", "AlbumNewBadge": "selo do Álbum", "CollectWalk": "achados do passeio",
+	"NpcMapBadge": "selo do Mapa", "PetNewDot": "ponto na aba Tiro", "BagGiftDot": "ponto na Mochila", "Toast": "aviso",
+	"TutorialHand": "mão do guia", "TutorialBalloon": "balão do guia", "WeekTutorialHint": "dica do guia", "TutorialSkip": "Pular",
+}
+
+var state: Node
+var main: Control
+var folder := "res://../build/screenshots/home_etapas/"
+var only: PackedStringArray = []
+var lines: Array[String] = []
+
+
+func _initialize() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			folder = "res://../build/screenshots/%s/" % arg.trim_prefix("--out=")
+		elif arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=").split(",")
+	_run.call_deferred()
+	create_timer(170).timeout.connect(func() -> void: quit(1))
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func node(node_name: String) -> Control:
+	return main.find_child(node_name, true, false) as Control
+
+
+func wants(tag: String) -> bool:
+	return only.is_empty() or tag in only
+
+
+func clear_modals() -> void:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+		var modal: Variant = main.get(member)
+		if modal is CanvasLayer:
+			(modal as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+	main.set("_quest_rewards", [] as Array[Dictionary])
+	main.set("_chapter_done", 0)
+	main.set("_announce_pending", false)
+
+
+func count_asks() -> Array[String]:
+	var found: Array[String] = []
+	for id: String in ASKS:
+		var control := node(id)
+		if control == null or not control.is_visible_in_tree() or control.modulate.a < 0.1:
+			continue
+		if id == "MealDay" and str(control.get_meta("state", "")) != "asking":
+			continue
+		found.append(str(ASKS[id]))
+	return found
+
+
+func shot(tag: String, seconds: float = 0.8) -> void:
+	if not wants(tag):
+		return
+	await wait(seconds)
+	await RenderingServer.frame_post_draw
+	var path := ProjectSettings.globalize_path(folder)
+	DirAccess.make_dir_recursive_absolute(path)
+	var image := root.get_texture().get_image()
+	image.save_png(path + "%d_%s.png" % [image.get_width(), tag])
+	var asks := count_asks()
+	var line := "%s: %d  %s" % [tag, asks.size(), ", ".join(asks)]
+	lines.append(line)
+	print(line)
+
+
+func claim(id: String) -> void:
+	state.call("claim_quest", id)
+	await wait(0.3)
+	clear_modals()
+
+
+## Aperta "Entendi" enquanto o guia só explica, para a captura mostrar o passo em que a pessoa faz alguma coisa.
+func accept_lesson() -> void:
+	for turn: int in 3:
+		var accept := node("TutorialAccept") as BaseButton
+		if accept == null or not accept.is_visible_in_tree():
+			return
+		accept.pressed.emit()
+		await wait(0.9)
+
+
+func pet() -> void:
+	main.call("show_screen", &"pet")
+	clear_modals()
+	await wait(0.3)
+
+
+func set_needs(values: Dictionary) -> void:
+	for id: String in values:
+		state.call("dev_set_need", id, float(values[id]))
+
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.get_node("Events").state_changed.disconnect(Callable(saver, "_schedule_save"))
+	for child: Node in saver.get_children():
+		if child is Timer:
+			child.queue_free()
+	saver.set("_save_path", str(load("res://scripts/util/build_info.gd").call("data_dir")) + "home_etapas_descartavel.json")
+	state = root.get_node("GameState")
+	state.call("reset")
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	await wait(1.2)
+	node("PetScreen").set("preview_hour", 12)
+	(main.get("_hud").get("dev_button") as Control).visible = false
+	await _act_one()
+	await _week()
+	await _later()
+	var out := FileAccess.open(ProjectSettings.globalize_path(folder) + "pedidos.txt", FileAccess.WRITE)
+	if out != null:
+		out.store_string("\n".join(lines) + "\n")
+	quit(0)
+
+
+## Capítulo 1: a caixinha e um cuidado por vez, com o guia.
+func _act_one() -> void:
+	var intro: Node = main.get("_intro")
+	if intro != null:
+		intro.call("_finish")
+		await wait(0.9)
+	await pet()
+	await shot("01_tour", 0.8)
+	state.call("finish_home_tour")
+	await claim("welcome")
+	await wait(0.9)
+	await accept_lesson()
+	await shot("02_comida_guia", 1.0)
+	var tray := node("CareTray")
+	await shot("03_um_botao", 0.9)
+	tray.call("open_food_menu")
+	await shot("04_dar_papinha", 0.9)
+	tray.call("close_food_menu")
+	state.call("feed", "puppy_mash")
+	await claim("lais_feed")
+	state.call("bathe")
+	await claim("lais_bath")
+	state.call("play")
+	await claim("lais_play")
+	state.call("buy_upgrade", "dog_bed")
+	await claim("lais_bed")
+	await pet()
+	await shot("05_fim_da_casa", 0.9)
+
+
+## Capítulos 2 a 11: a rotina do dia, com e sem pedidos.
+func _week() -> void:
+	state.call("dev_start_teething")
+	state.call("dev_content_day", 3)
+	(node("WeekTutorial") as Control).set_process(false)
+	(node("WeekTutorial") as Control).hide()
+	await pet()
+	set_needs({"hunger": 90.0, "happiness": 90.0, "energy": 90.0, "hygiene": 90.0})
+	await shot("06_calmo", 4.0)
+	state.call("dev_next_period")
+	set_needs({"happiness": 30.0, "hygiene": 25.0, "energy": 60.0})
+	state.call("dev_refresh_wishes")
+	await pet()
+	await shot("07_tudo_pedindo", 1.0)
+	await shot("08_fileira", 0.9)
+	main.get("_hud").call("show_level_popover")
+	await shot("09_resumo_avatar", 0.6)
+	for catcher: Node in main.get_children():
+		if catcher.name == "PopoverCatcher":
+			catcher.queue_free()
+	node("CareTray").call("open_food_menu")
+	await shot("10_comidas", 0.9)
+	node("CareTray").call("close_food_menu")
+	await _puppy_gift()
+
+
+## Filhotinho com o mordedor na mão (só falta ele para crescer), duas fotos e, depois, dormindo à noite.
+func _puppy_gift() -> void:
+	state.call("dev_start_teething")
+	(node("WeekTutorial") as Control).set_process(false)
+	(node("WeekTutorial") as Control).hide()
+	var growth: Object = state.get("growth")
+	(growth.get("delivered") as Dictionary).get("teething", {}).erase("chew_ring")
+	(growth.get("done") as Dictionary).get("teething", {}).erase("key")
+	(state.get("inventory") as Object).call("add", "chew_ring", 1)
+	for id: String in ["h_arrival", "f_bath"]:
+		state.call("dev_take_photo", id, 1)
+	state.call("dev_fill_needs")
+	await pet()
+	await shot("16_mordedor", 1.4)
+	node("PetScreen").set("preview_hour", 21)
+	state.get("dog").set("sleeping", true)
+	state.call("_changed")
+	await pet()
+	await shot("17_filhote_dormindo", 4.5)
+	state.get("dog").set("sleeping", false)
+	node("PetScreen").set("preview_hour", 12)
+
+
+## Dentinhos em diante: presente, foto na parede, passeio, sono e as outras fases.
+func _later() -> void:
+	state.call("dev_start_praca")
+	(node("WeekTutorial") as Control).set_process(false)
+	(node("WeekTutorial") as Control).hide()
+	for id: String in ["h_arrival", "f_bath", "h_growth_puppy"]:
+		state.call("dev_take_photo", id, 3)
+	set_needs({"happiness": 30.0, "hygiene": 25.0})
+	state.call("dev_next_period")
+	state.call("dev_refresh_wishes")
+	await pet()
+	await shot("11_dentinhos_presente", 1.2)
+	state.get("dog").set("sleeping", true)
+	state.call("_changed")
+	await shot("12_dormindo", 1.2)
+	state.get("dog").set("sleeping", false)
+	state.call("dev_fill_needs")
+	node("PetScreen").set("preview_hour", 21)
+	node("PetScreen").call("_refresh")
+	await shot("13_noite", 1.0)
+	node("PetScreen").set("preview_hour", 12)
+	for phase: String in ["explorer", "young", "adult"]:
+		state.call("dev_set_phase", phase)
+		await pet()
+		await shot("14_" + phase, 0.7)
+	state.call("start_walk", "park_loop")
+	await pet()
+	await shot("15_passeando", 1.0)

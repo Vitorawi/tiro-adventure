@@ -149,15 +149,7 @@ func ui_checks() -> void:
 	for i in 8: await process_frame
 	var hud: Control = main.get_node("TopBar")
 	hud.refresh(false)
-	check(hud.get_node_or_null("AvatarGroup/AnimatedBadge") == null, "sem estrelinha amarela no avatar (Animado só no toque)")
-	var pop: Control = hud.show_level_popover()
-	for i in 8: await process_frame
-	var help: Label = pop.find_child("AnimatedHelp", true, false)
-	check(help != null and help.text == state.animated_help(), "toque no avatar explica ajuda")
-	if OS.get_cmdline_user_args().has("--screenshots"):
-		await shot("avatar_help")
-	pop.queue_free()
-	for i in 8: await process_frame
+	check(hud.get_node_or_null("AvatarGroup/AnimatedBadge") == null, "sem estrelinha amarela no avatar ")
 	if OS.get_cmdline_user_args().has("--screenshots"): await shot("animated_reduced")
 	Motion.reduced = false
 	for i in 8: await process_frame

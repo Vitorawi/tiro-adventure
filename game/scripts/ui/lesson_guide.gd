@@ -267,10 +267,6 @@ func _open_food_menu() -> void:
 	Events.sheet_close_requested.emit()
 	var pet := _pet()
 	var care: Object = pet.get("_care") if pet != null else null
-	if care != null and _menu_open():
-		var marker := pet.find_child("TutorialMealBowl", true, false) as Control
-		if marker == null or not marker.visible:
-			care.call("close_food_menu")  # a janela abriu antes da aula (ex.: pelo Dar ao Tiro): reabre com o ponto de soltar
 	if care != null and not _menu_open():
 		care.call("open_food_menu")
 

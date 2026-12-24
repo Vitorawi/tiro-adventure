@@ -151,9 +151,6 @@ func _run() -> void:
 	tray.call("close_wheel")
 
 	# 6. Passo 6: painel de crescimento.
-	main.get("_hud").call("show_level_popover")
-	await _save("12_passo6_avatar_popover")
-	root.get_node("Events").sheet_close_requested.emit()
 	load("res://scripts/ui/growth_ui.gd").call("open")
 	await _save("13_passo6_painel")
 	root.get_node("Events").sheet_close_requested.emit()

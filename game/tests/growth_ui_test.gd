@@ -185,7 +185,7 @@ func _run() -> void:
 	check(text(pop, "pratos diferentes") and text(pop, "2/8") and pop.find_child("StepBar", true, false) != null, "janelinha explica e mostra o progresso")
 	check(text(pop, "papinha"), "a explicação cita os tipos")
 	check(panel.find_child("PillarRing_body", true, false) == null, "não repete pontos e anéis no painel principal")
-	check(main.find_child("ProfileCount", true, false).text == "11/12" and main.find_child("ProfileCount", true, false).is_visible_in_tree(), "HUD mostra que falta um dos doze requisitos (%s)" % main.find_child("ProfileCount", true, false).text)
+	check(main.find_child("HudCountText", true, false).text == "11/12" and main.find_child("HudCountText", true, false).is_visible_in_tree(), "HUD mostra que falta um dos doze requisitos (%s)" % main.find_child("HudCountText", true, false).text)
 	var shadow: ShaderMaterial = panel.find_child("NextSilhouette", true, false).get_child(0).material
 	check(shadow.shader.resource_path.ends_with("silhouette.gdshader") and int(shadow.get_shader_parameter("stage")) == 11, "estágio por requisitos")
 	for future: Control in panel.find_children("Future_*", "", true, false):

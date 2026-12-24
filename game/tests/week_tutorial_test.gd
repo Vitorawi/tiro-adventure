@@ -75,16 +75,11 @@ func run() -> void:
 	await wait_ui(0.6)
 	await dismiss()
 	await wait_ui(0.4)
-	check(shown("home_tour") and guide.get("step") == 0, "O tour da casa começa no Cuidar, sem repetir o carinho da abertura (%s / %s)" % [guide.get("active"), str(guide.get("step"))])
+	check(shown("home_tour") and guide.get("step") == 0, "O tour da casa mostra os cuidados, sem repetir o carinho da abertura (%s / %s)" % [guide.get("active"), str(guide.get("step"))])
 	check(not shown("home_claim") and state.quest_error("welcome") != "", "O Pegar só vale depois do tour")
-	check(find("CareButton") != null, "O Cuidar aparece durante o tour")
+	check(find("CareRow") != null and find("FoodButton") != null, "A fileira aparece durante o tour")
 	check((guide.get("_rects")[0] as ColorRect).color.a > 0.0, "Passo informativo com destaque")
 	await snap("01c_tour_cuidar")
-	await tap(find("TutorialAccept", guide))
-	await wait_ui(0.5)
-	check(shown("home_tour") and guide.get("step") == 1, "Entendi leva aos anéis das necessidades (%s / %s)" % [guide.get("active"), str(guide.get("step"))])
-	await snap("01d_tour_aneis")
-	check(state.progress.stat("home_tour") == 0 and state.quest_error("welcome") != "", "Ainda sem Pegar no último passo")
 	await tap(find("TutorialAccept", guide))
 	await wait_ui(0.5)
 	check(state.progress.stat("home_tour") == 1 and state.quest_error("welcome") == "", "Fim do tour libera o Pegar")
@@ -287,7 +282,7 @@ func run() -> void:
 		if not state.week.tutorial.has(str(lesson.id)):
 			state.week.tutorial[str(lesson.id)] = {"done": true}
 	await dismiss()
-	check(guide.call("_veil_free", {"target": "Care_sponge", "gesture": "scrub"}) and guide.call("_veil_free", {"target": "Care_ball", "gesture": "up"}) and not guide.call("_veil_free", {"target": "CareButton"}), "Passos com gesto sobre o Tiro ficam sem véu; os de toque mantêm")
+	check(guide.call("_veil_free", {"target": "Care_sponge", "gesture": "scrub"}) and guide.call("_veil_free", {"target": "Care_ball", "gesture": "up"}) and not guide.call("_veil_free", {"target": "FoodButton"}), "Passos com gesto sobre o Tiro ficam sem véu; os de toque mantêm")
 	var manual := load("res://scripts/ui/game_manual.gd")
 	manual.open("tutorials")
 	await wait_ui()
@@ -519,22 +514,22 @@ func cook_first_meal(kitchen: Control) -> void:
 	await wait_ui(0.8)
 	check(state.progress.claimed_quests.has("first_kitchen") and not state.week.tutorial.has("cooking"), "Dar ao Tiro pega o passo 13 sozinho, para o 14 abrir a aula")
 	await dismiss()
-	await until_visible("TutorialMealBowl")
+	await until_visible("Care_puppy_mash")
 	for i in 20:  # a janela de comida termina de abrir (a aula a reabre sozinha se algo a fechar)
 		var open_plate := find("Care_puppy_mash")
-		if open_plate != null and find("TutorialMealBowl") != null and open_plate.is_visible_in_tree():
+		if open_plate != null and open_plate.is_visible_in_tree():
 			break
 		await wait_ui(0.3)
 	var lesson_guide := main.find_child("LessonGuide", true, false)
 	check(lesson_guide != null and lesson_guide.get("kind") == "food" and lesson_guide.get("beat") == 1, "O prato pronto leva à aula da comida (F02B), que assume o gesto da tigela (kind=%s, startable=%s, quest=%s, sheet=%s, cook=%s, notice=%s)" % [str(lesson_guide.get("kind")) if lesson_guide else "-", state.food_lesson_startable(), state.progress.current_main_quest(), main.get_node("Sheet").call("is_open"), load("res://scripts/ui/cook_panel.gd").call("current") != null, main.call("notice_blocked")])
 	check(lesson_guide.get("beat") == 1, "A aula começa no toque de arrastar a papinha (toque %s, tipo %s, fala %s)" % [lesson_guide.get("beat"), lesson_guide.get("kind"), lesson_guide.get("_text")])
 	var plate := find("Care_puppy_mash")
-	var bowl_target := find("TutorialMealBowl")
-	if plate and bowl_target:
+	var bowl_target: Rect2 = find("PetScreen").call("head_rect")
+	if plate:
 		var lift: float = load("res://scripts/ui/drag_ghost.gd").LIFT
-		drag_food(plate.get_global_rect().get_center(), bowl_target.get_global_rect().get_center() + Vector2(0, lift))
+		drag_food(plate.get_global_rect().get_center(), bowl_target.get_center() + Vector2(0, lift))
 		await wait_ui()
-	check(state.progress.stat("feed:puppy_mash") == 2, "Dar ao Tiro serve a papinha cozida (a da caixinha foi a primeira) plate=%s bowl=%s pet=%s menu=%s beat=%s root=%s enr=%s run=%s feed=%s meals=%s menuvis=%s" % [str(plate.get_global_rect()) if plate else "-", str(bowl_target.get_global_rect()) if bowl_target else "-", str(find("PetScreen").get_global_rect()) if find("PetScreen") else "-", str(find("FoodMenu").get_global_rect()) if find("FoodMenu") else "-", str(lesson_guide.get("beat")), str(root.size), str(load("res://scripts/ui/week_tutorial.gd").call("enrolled")), str(state.food_lesson_running()), str(state.progress.stat("feed")), str(state.meal_items_owned()), str(find("FoodMenu").visible) if find("FoodMenu") else "-"])
+	check(state.progress.stat("feed:puppy_mash") == 2, "Dar ao Tiro serve a papinha cozida (a da caixinha foi a primeira) plate=%s bowl=%s pet=%s menu=%s beat=%s root=%s enr=%s run=%s feed=%s meals=%s menuvis=%s" % [str(plate.get_global_rect()) if plate else "-", str(bowl_target), str(find("PetScreen").get_global_rect()) if find("PetScreen") else "-", str(find("FoodMenu").get_global_rect()) if find("FoodMenu") else "-", str(lesson_guide.get("beat")), str(root.size), str(load("res://scripts/ui/week_tutorial.gd").call("enrolled")), str(state.food_lesson_running()), str(state.progress.stat("feed")), str(state.meal_items_owned()), str(find("FoodMenu").visible) if find("FoodMenu") else "-"])
 	await wait_ui(0.5)
 	check(lesson_guide.get("beat") == 2 and bool(state.meal_info().paw), "Comer na aula dá a patinha garantida")
 	await lesson_next(lesson_guide, 3)

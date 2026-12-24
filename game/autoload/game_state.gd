@@ -7716,30 +7716,36 @@ func album_milestones(section: String = "") -> Dictionary:
 func feature_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
 	if photo_rarity(id) <= 0: return "Abra a carta primeiro"
-	if id in album.featured: return "Ela já está no varal"
-	if album.featured.size() >= int(_cards().get("featured_slots", 3)): return "Escolha qual sai"
+	if id in album.featured: return "Ela já está na parede"
 	return ""
 
 
+## A parede tem um lugar só: a foto nova entra direto no lugar da que estava.
 func feature_photo(id: String) -> String:
 	var error := feature_photo_error(id)
 	if error != "": return error
 	album.featured.append(id)
+	while album.featured.size() > int(_cards().get("featured_slots", 1)):
+		album.featured.pop_front()
 	_changed()
 	return ""
 
 
 func unfeature_photo(id: String) -> String:
-	if id not in album.featured: return "Ela não está no varal"
+	if id not in album.featured: return "Ela não está na parede"
 	album.featured.erase(id)
 	_changed()
 	return ""
 
 
+## Só o que cabe na parede (saves com três fotos no varal mostram a mais nova).
 func featured_photos() -> Array[String]:
 	var result: Array[String] = []
 	for id: String in album.featured:
 		if photo_rarity(id) > 0: result.append(id)
+	var slots := int(_cards().get("featured_slots", 1))
+	while result.size() > slots:
+		result.pop_front()
 	return result
 
 

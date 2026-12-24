@@ -57,75 +57,27 @@ func _run() -> void:
 			state.get("growth").phase_moments = {"body": 34, "coat": 0, "smart": 19, "brave": 61}
 		await frames()
 		hud.refresh(false)
-		check(hud.level_label.text == (str(i) if i > 0 else "•"), "número da fase " + phase.id)
-		check(hud.avatar_button.icon.resource_path == str(state.call("dog_look").portrait), "retrato " + phase.id)
-		check(is_equal_approx(float((hud.avatar_button.material as ShaderMaterial).get_shader_parameter("coat")), float(state.call("dog_look").coat)), "pelagem " + phase.id)
+		var head := hud.find_child("HudHead", true, false) as TextureRect
+		check(head.texture == load("res://scripts/ui/home_ui.gd").call("head_texture"), "retrato " + phase.id)
+		check((str(state.call("dog_look").body) == "puppy") == (head.material == null), "pelagem " + phase.id)
 		var info: Dictionary = state.call("growth_info")
-		var count: int = info.requirements.size()
-		var fraction := 1.0 if count == 0 else float(count - int(load("res://scripts/ui/growth_ui.gd").call("missing", info))) / count
-		check(is_equal_approx((hud.find_child("XpRing", true, false) as RingProgress).progress, fraction), "anel requisitos " + phase.id)
-		hud.show_level_popover()
+		var count: int = info.requirements.size() if not info.next.is_empty() else 0
+		var have := count - int(load("res://scripts/ui/growth_ui.gd").call("missing", info)) if count > 0 else 0
+		check(hud.get("_ring_need") == count and hud.get("_ring_have") == have, "um pedaço do anel por passo " + phase.id)
+		var counter := hud.find_child("HudCount", true, false) as Control
+		check(counter.visible == (count > 0), "sem próxima fase não há conta " + phase.id)
+		if count > 0:
+			check((hud.find_child("HudCountText", true, false) as Label).text == "%d/%d" % [have, count], "conta embaixo do retrato " + phase.id)
+		hud.avatar_button.pressed.emit()
 		await frames()
-		var popover := main.get_node("PopoverCatcher")
-		check_text(popover)
-		check(popover.find_child("ViewGrowth", true, false).text == "Ver detalhes", "botão nomeia o destino")
-		var surface := popover.get_node("Popover") as Control
-		check(surface.get_global_rect().end.x <= main.get_global_rect().end.x + 1, "resumo cabe na largura")
-		check(surface.get_global_rect().end.y <= main.get_global_rect().end.y + 1, "resumo cabe na altura")
-		var grid := popover.find_child("GrowthQuickGrid", true, false)
-		if not info.next.is_empty() and not info.ready:
-			var pending: Array = info.requirements.filter(func(req: Dictionary) -> bool: return not req.done and req.type != "given")
-			check(grid != null and grid.get_child_count() == pending.size(), "um ícone por requisito pendente")
-			for req: Dictionary in info.requirements:
-				check((popover.find_child("GrowthQuick_" + str(req.id), true, false) != null) == (not req.done and req.type != "given"), "não repete requisito pronto " + str(req.id))
-		if "--summary-shots" in OS.get_cmdline_user_args():
-			var folder := ProjectSettings.globalize_path("res://").path_join("../build/screenshots/growth_summary").simplify_path()
-			DirAccess.make_dir_recursive_absolute(folder)
-			await RenderingServer.frame_post_draw
-			check(root.get_texture().get_image().save_png(folder.path_join("%s_%d.png" % [phase.id, root.size.x])) == OK, "captura do resumo " + str(phase.id))
-		(popover.find_child("ViewGrowth", true, false) as Button).pressed.emit()
+		check(main.find_child("GrowthScreen", true, false) != null, "o retrato abre o crescimento " + phase.id)
+		load("res://scripts/ui/frame_panel.gd").call("close_current", true)
 		await frames()
-		check(main.find_child("GrowthPanel", true, false) != null, "Ver abre crescimento " + phase.id)
-		events.sheet_close_requested.emit()
-		await frames()
-	# Cada passo do resumo é tocável: fecha o resumo e leva a fazer (carinho → tela do Tiro).
-	state.call("dev_set_phase", "newborn")
-	state.get("growth").done = {}
-	state.get("growth").phase_moments = {}
-	hud.refresh(false)
-	hud.show_level_popover()
-	await frames()
-	var tile := main.get_node("PopoverCatcher").find_child("GrowthQuick_pillars", true, false) as Button
-	check(tile != null, "carinho pendente vira quadradinho tocável")
-	if tile:
-		tile.pressed.emit()
-		await frames()
-		check(main.get_node_or_null("PopoverCatcher") == null, "tocar no passo fecha o resumo")
-	# Pronto tem aviso vermelho explícito, sem movimento no avatar.
+	# Pronto: anel inteiro e a conta cheia.
 	state.call("dev_set_phase", "newborn")
 	state.call("dev_complete_growth_reqs")
-	Motion.reduced = false
 	hud.refresh(false)
-	var alert: Button = hud.find_child("GrowthReadyAlert", true, false)
-	check(alert.visible and alert.text.contains("Crescer!"), "aviso explícito quando pode crescer")
-	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
-		root.size = viewport
-		await frames()
-		check(alert.get_global_rect().end.x < hud.find_child("CoinsColumn", true, false).global_position.x, "aviso cabe antes das moedas em %d" % viewport.x)
-	check(hud.find_child("AvatarGroup", true, false).scale == Vector2.ONE, "avatar pronto permanece parado")
-	Motion.reduced = true
-	hud.refresh(false)
-	check(alert.visible and hud.find_child("AvatarGroup", true, false).scale == Vector2.ONE, "aviso também aparece com menos animação")
-	var ready_summary: Control = hud.show_level_popover()
-	await frames()
-	check(ready_summary.find_child("GrowthQuickGrid", true, false) == null, "pronto não lista pendências antigas")
-	check(ready_summary.get("_tween") == null, "resumo permanece aberto para leitura")
-	if "--summary-shots" in OS.get_cmdline_user_args():
-		var folder := ProjectSettings.globalize_path("res://").path_join("../build/screenshots/growth_summary").simplify_path()
-		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png(folder.path_join("ready_%d.png" % root.size.x)) == OK, "captura do resumo pronto")
-	ready_summary.call("close")
-	await frames()
+	check(hud.get("_ring_ready") and hud.get("_ring_have") == hud.get("_ring_need"), "pronto fecha o anel")
 	# Todos os catálogos usam o mesmo construtor: XP e skill_xp nunca criam chips/textos.
 	var ui := load("res://scripts/ui/progression_ui.gd")
 	for id: String in db.get("recipes"):

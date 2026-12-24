@@ -31,7 +31,7 @@ func _run() -> void:
 	var head: TextureRect = main.find_child("HudHead", true, false)
 	assert(head.texture.resource_path == look.portrait and head.material == null)
 	var button: Button = main.find_child("HudAvatar", true, false)
-	assert(button.icon.resource_path == look.portrait and button.material == null)
+	assert(button.material == null)
 	var world: Node = main.find_child("World_house", true, false)
 	assert(str(world.get("_dog").get("sprite_dir")) == str(look.dir_world), "Map art stays unchanged")
 	await _shot("home")

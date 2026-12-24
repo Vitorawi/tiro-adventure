@@ -506,9 +506,6 @@ func _layout_week(target: Rect2, delta: float) -> void:
 		y = avoid.end.y + 14.0
 	if y + height > screen.y - 74.0:
 		y = clampf(avoid.position.y - height - 14.0, 64.0, screen.y - height - 74.0)
-	# O botão Ver detalhes fica no pé do balão do avatar: a fala vai embaixo, para não cobrir o texto dele.
-	if _shown.has("steps") and str(_shown.steps[step].get("target", "")) == "ViewGrowth":
-		y = target.end.y + 14.0
 	# Nos minijogos o que importa (o Tiro, as pistas, os passos) fica ACIMA da área do gesto:
 	# a fala vai embaixo dela quando cabe, para não cobrir o jogo.
 	if _minigame() and target.end.y + 14.0 + height <= screen.y - 12.0:
@@ -524,7 +521,7 @@ func _layout_week(target: Rect2, delta: float) -> void:
 	_skip.size = _skip.get_combined_minimum_size()
 	var bubble_rect := Rect2(bubble.position, bubble.size)
 	var faces := _control_rect("NpcRow")  # rostos de personagem (canto de cima à direita)
-	var needs := _control_rect("NeedsPanel")  # anéis das necessidades
+	var needs := _target("CareRow")  # a fileira dos cuidados
 	var world_pill := _control_rect("MapButton")
 	var places_button := _control_rect("PlacesButton")
 	var sw := _skip.size.x
@@ -585,9 +582,8 @@ func _gesture(rect: Rect2, style: String) -> Array:
 			return [center, plot.get_center() if plot.has_area() else center + Vector2(0, -100)]
 		"feed":
 			var pet := main.find_child("PetScreen", true, false)
-			var care: Node = pet.get("_care")
-			var bowl: Rect2 = care.call("meal_bowl_rect")
-			return [center, bowl.get_center() + Vector2(0, DragGhost.LIFT)]
+			var head: Rect2 = pet.call("head_rect")  # solta a comida na cabeça dele
+			return [center, head.get_center() + Vector2(0, DragGhost.LIFT)]
 		"slide": return [center - Vector2(36, 0), center + Vector2(42, 0)] if active != "fetch" and active != "name" else [center, center + Vector2(18, -60)]
 		"up": return [center + Vector2(0, 42), center - Vector2(0, 36)]
 		"down": return [center - Vector2(0, 36), center + Vector2(0, 42)]
@@ -616,15 +612,31 @@ func _target(anchor: String, behind: bool = false) -> Rect2:
 		return Rect2()
 	if anchor.begins_with("@"):
 		return _special_target(anchor.trim_prefix("@"), behind)
+	if anchor == "CareRow":
+		return _care_row_rect()
 	var rect := _control_rect(anchor)
-	if anchor == "MealDay" and not rect.has_area():
-		rect = _control_rect("TopBar")
-		if rect.has_area():
-			rect = Rect2(rect.position + Vector2(8, 45), Vector2(64, 44))
+	# "Hoje" mora na roda de comidas; sem ela, o selo do dia que ainda estiver no alto.
+	if anchor == "MealToday" and not rect.has_area():
+		var hud := main.find_child("TopBar", true, false)
+		if hud != null:
+			rect = _control_rect("MealDay", hud)
 	if anchor == "QuantityRow" and rect.has_area():
 		var sell := _control_rect("SellSelected")
 		if sell.has_area():
 			rect = rect.merge(sell)
+	return rect
+
+
+## A fileira dos cuidados ocupa a largura toda: o foco é só o que os botões à vista cobrem.
+func _care_row_rect() -> Rect2:
+	var row := main.find_child("CareRow", true, false) as Control
+	if row == null or not row.is_visible_in_tree():
+		return Rect2()
+	var rect := Rect2()
+	for child: Node in row.get_children():
+		var tile := child as Control
+		if tile != null and tile.visible:
+			rect = tile.get_global_rect() if not rect.has_area() else rect.merge(tile.get_global_rect())
 	return rect
 
 

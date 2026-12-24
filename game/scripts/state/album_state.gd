@@ -26,7 +26,7 @@ var sleep_spot: String = ""
 var pity_rare: int = 0
 var pity_holo: int = 0
 var rarity_seed: int = 0
-## Varal da home (até `cards.featured_slots` ids) e o passo do tutorial das cartas.
+## Foto da parede (até `cards.featured_slots` ids) e o passo do tutorial das cartas.
 var featured: Array[String] = []
 var tutorial: Dictionary = {"step": 0, "done": false}
 

@@ -55,9 +55,6 @@ func _run() -> void:
 	_hide_modals()
 	main.call("show_screen", &"pet")
 	await shot("d01_hud")
-	main.get_node("TopBar").call("show_level_popover")
-	await shot("d02_popover", 0.4)
-	await create_timer(2.2).timeout
 	root.get_node("Events").emit_signal("toast_requested", "Missão concluída! Próximo: Plante sua primeira semente")
 	await shot("d03_toast_long", 0.5)
 	await create_timer(2.2).timeout

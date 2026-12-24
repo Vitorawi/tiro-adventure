@@ -66,6 +66,7 @@ func _ready() -> void:
 	_notice.bottom_y = notice_bottom
 	_notice.on_pet_screen = func() -> bool: return _current_screen == &"pet"
 	_notice.in_minigame = minigame_running
+	_notice.in_strip = notice_in_strip
 	_build_tab_art()
 	for id: StringName in _tabs:
 		_tabs[id].pressed.connect(_on_tab_pressed.bind(id))
@@ -191,7 +192,6 @@ func _ready() -> void:
 	_hud.dev_button.visible = BuildInfo.is_dev()
 	_hud.dev_button.pressed.connect(func() -> void:
 		Events.sheet_requested.emit("Ferramentas DEV", DevPanel.panel()))
-	UiKit.tint_bar(_hud.xp_bar, Palette.HONEY)
 	_hud.refresh(false)
 	show_screen(&"pet")
 	# Jogo novo: a Laís chega com o Tiro e apresenta a casa (uma vez só).
@@ -397,7 +397,19 @@ func notice_blocked() -> bool:
 	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
 
 
-## Onde o aviso TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
+## O aviso sai na faixa do topo (aba Tiro livre) ou embaixo (outras abas, folha, painel, bandeja ou mini-cartão
+## aberto). Com a roda de comidas a faixa aparece só para o aviso.
+func notice_in_strip() -> bool:
+	if _current_screen != &"pet" or not _hud.visible:
+		return false
+	for key: String in _row2_blockers:
+		if key != "food_wheel":
+			return false
+	return not (get_node("Sheet") as Control).call("is_open") and ActionTray.current == null and FarmDock.current() == null \
+		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
+
+
+## Onde o aviso de baixo TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
 ## logo acima do topo dela (o aviso segue a folha enquanto ela sobe). Se acima da folha não sobra espaço livre abaixo
 ## do HUD (folha alta), o aviso fica junto à barra de abas, por cima da folha: nunca cobre o HUD nem some.
 func notice_bottom(height: float) -> float:
@@ -576,6 +588,8 @@ func show_screen(id: StringName) -> void:
 		id = &"pet"
 	_hud.set_row2_right(null)
 	_current_screen = id
+	# Na aba Tiro as peças flutuam: sem encaixar no pixel, senão andam aos saltos.
+	get_viewport().snap_2d_transforms_to_pixel = id != &"pet"
 	_hud.next_step.shown_on_screen = id == &"pet"
 	set_tab_joined(id == &"pet")
 	GameState.note_screen_opened(String(id))

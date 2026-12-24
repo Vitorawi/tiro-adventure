@@ -148,42 +148,11 @@ func _run() -> void:
 		await _save("c_teething_outro_passo")
 		_audit_sheet("c_teething_outro_passo")
 	await _close_sheet()
-	# Resumo do avatar (madeira) com passos pendentes.
-	hud.call("show_level_popover")
-	await create_timer(0.7).timeout
-	await _save("d_resumo_avatar")
-	var pop := main.get_node_or_null("PopoverCatcher")
-	if pop == null:
-		_fail("d_resumo_avatar: sem popover")
-	else:
-		var surface := pop.get_node("Popover") as Control
-		var rect := surface.get_global_rect()
-		print("[d_resumo_avatar] popover %s" % rect)
-		if rect.end.x > screen.x or rect.end.y > screen.y or rect.position.x < 0.0:
-			_fail("d_resumo_avatar: popover fora da tela")
-		if _greens(pop) > 1: _fail("d_resumo_avatar: mais de um verde")
-		_audit_controls("d_resumo_avatar", pop, screen)
-		main.get_node("PopoverCatcher").queue_free()
-	await create_timer(0.3).timeout
-	# Pronto: aviso no HUD, painel com o botão Crescer e resumo.
+	# Pronto: anel cheio no retrato e painel com o botão Crescer.
 	state.call("dev_complete_growth_reqs")
 	await create_timer(0.6).timeout
 	await _save("e_hud_pode_crescer")
-	var alert := main.find_child("GrowthReadyAlert", true, false) as Control
-	if alert == null or not alert.is_visible_in_tree():
-		_fail("e_hud_pode_crescer: aviso invisível")
-	else:
-		print("[e_hud] alerta %s perfil %s moedas %s" % [alert.get_global_rect(), (main.find_child("HudProfile", true, false) as Control).get_global_rect(), (main.find_child("CoinsColumn", true, false) as Control).get_global_rect()])
-		if alert.size.y < 43.5 and alert.size.y < 30.0: _fail("alerta pequeno demais")
-		if alert.get_global_rect().end.x >= (main.find_child("CoinsColumn", true, false) as Control).get_global_rect().position.x:
-			_fail("e_hud_pode_crescer: aviso invade as moedas")
 	await _sheet_shot("f_pronto", func() -> void: growth_ui.call("open"))
-	hud.call("show_level_popover")
-	await create_timer(0.7).timeout
-	await _save("g_resumo_pronto")
-	if main.get_node_or_null("PopoverCatcher") != null:
-		main.get_node("PopoverCatcher").queue_free()
-	await create_timer(0.3).timeout
 	# Caderneta e Cuidados do Tiro.
 	await _sheet_shot("h_caderneta", func() -> void: growth_ui.call("history"))
 	await _sheet_shot("i_cuidados", func() -> void: root.get_node("Events").emit_signal("sheet_requested", "Cuidados do Tiro", load("res://scripts/ui/pillar_ui.gd").call("panel")))

@@ -14,7 +14,7 @@ extends Control
 ## `CardInfo` (`RarityBadge`, `CardWhen`, `FeatureButton`, `CompareButton`), `CardSlot`/`CardSurface`/`CardStage`,
 ## `CardVersions` (`Version_1..4`), `CardActions` (`UpgradeCard` com `UpgradeButton` ou `Locked_UpgradeButton` e `UpgradeCost`;
 ## `RerollCard` com `RerollOdds` e `RerollButton` ou `Locked_RerollButton`; `CollectionComplete`) e a folha `CardSheet`
-## (`ConfirmUpgrade`, `ConfirmBack`, `FeatureChoice`/`Swap_<id>`, `BeforePhoto`, `SheetBack`).
+## (`ConfirmUpgrade`, `ConfirmBack`, `BeforePhoto`, `SheetBack`).
 
 const SURFACE_MARGIN := 1.3  ## o TextureRect é maior que a carta: folga para o giro e a perspectiva
 const RENDER_SCALE := 2.0
@@ -61,7 +61,7 @@ var _r_info := Rect2()
 var _r_card := Rect2()
 var _r_trail := Rect2()
 var _r_actions := Rect2()
-var _mode := "main"  ## main, upgrade (confirmar), feature (escolher qual sai do varal) ou compare
+var _mode := "main"  ## main, upgrade (confirmar), compare
 var _signature := ""
 var _layout_key := ""
 var _pressing := false
@@ -571,9 +571,9 @@ func _build_info() -> void:
 		buttons_w += 48.0
 	var line := _txt(_info, when, Rect2(0, 26, width - buttons_w - 4.0, 16), 12, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 1, "CardWhen")
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Varal: botão pequeno com o coração + "Pôr no varal"/"No varal".
+	# Varal: botão pequeno com o coração + "Pôr na parede"/"Na parede".
 	var featured: bool = photo_id in GameState.album.featured
-	var caption := "No varal" if featured else "Pôr no varal"
+	var caption := "Na parede" if featured else "Pôr na parede"
 	var feature := _btn(_info, "FeatureButton", Rect2(width - 112.0, 0, 112.0, BTN_H), _toggle_feature)
 	CookV2.box(feature, "button_yellow" if not featured else "pill_gold", Rect2(Vector2(0, 4), Vector2(112.0, 36.0)), 57 if not featured else 38, 36.0 / 111.0 if not featured else 36.0 / 77.0, "Art")
 	var heart := CookV2.heart_texture()
@@ -929,15 +929,9 @@ func _toggle_feature() -> void:
 		GameState.unfeature_photo(photo_id)
 		_refresh(true)
 		return
-	var error := GameState.feature_photo_error(photo_id)
-	if error == "":
-		GameState.feature_photo(photo_id)
-		Events.toast_requested.emit("Ela foi para o varal")
-		_refresh(true)
-	elif error == "Escolha qual sai":
-		_set_mode("feature")
-	else:
-		Events.toast_requested.emit(error)
+	var error := GameState.feature_photo(photo_id)
+	Events.toast_requested.emit(error if error != "" else "Ela foi para a parede")
+	_refresh(true)
 
 
 func _set_mode(mode: String) -> void:
@@ -957,7 +951,7 @@ func _build_sheet() -> void:
 	if _mode == "main" or revealing or geo == null:
 		return
 	var g := geo
-	var heights := {"upgrade": 300.0, "feature": 216.0, "compare": 212.0}
+	var heights := {"upgrade": 300.0, "compare": 212.0}
 	var sheet_h := float(heights.get(_mode, 220.0))
 	var top := g.cream_top + 6.0 + HEADER_H
 	var bottom := g.cream_bot - 4.0
@@ -986,8 +980,6 @@ func _build_sheet() -> void:
 	match _mode:
 		"upgrade":
 			_confirm_sheet(plank, x0, x1, y0, y1)
-		"feature":
-			_feature_sheet(plank, x0, x1, y0, y1)
 		_:
 			_compare_sheet(plank, x0, x1, y0, y1)
 	var close_rect := Rect2(x1 - 28.0, y0 + 1.0, 28.0, 28.0)
@@ -1050,38 +1042,6 @@ func _confirm_sheet(sheet: Control, x0: float, x1: float, y0: float, y1: float) 
 		{"name": "ConfirmBack", "text": "Voltar", "icon": "", "action": _set_mode.bind("main")})
 	for node in pair:
 		node.set_meta("kind", "confirm")
-
-
-func _feature_sheet(sheet: Control, x0: float, x1: float, y0: float, _y1: float) -> void:
-	_sheet_title(sheet, "Escolha qual sai do varal", x0, x1, y0)
-	var row := _plain("FeatureChoice", Rect2(x0, y0 + 30.0, x1 - x0, 84.0))
-	sheet.add_child(row)
-	var count := GameState.album.featured.size()
-	var step := 92.0
-	var start := (row.size.x - (count * step - 10.0)) / 2.0
-	for i in count:
-		var old: String = GameState.album.featured[i]
-		var button := BagUi.plain_button(_swap_feature.bind(old))
-		button.name = "Swap_" + old
-		button.custom_minimum_size = Vector2(82, 84)
-		button.position = Vector2(start + i * step, 0)
-		button.size = Vector2(82, 84)
-		button.focus_mode = Control.FOCUS_NONE
-		var card := PhotoCard.make(old, 78.0, {"effects": false, "thumb": true})
-		card.position = Vector2(2, 2)
-		button.add_child(card)
-		row.add_child(button)
-	_txt(sheet, "Toque na foto que sai", Rect2(x0, y0 + 118.0, x1 - x0, 18), 12, SOFT, HORIZONTAL_ALIGNMENT_CENTER, 1, "SheetHint")
-	CookV2.small_button(sheet, "FeatureBack", "Voltar", Rect2((x0 + x1) / 2.0 - 56.0, y0 + 142.0, 112.0, 32.0), _set_mode.bind("main"))
-
-
-func _swap_feature(old: String) -> void:
-	GameState.unfeature_photo(old)
-	var error := GameState.feature_photo(photo_id)
-	if error != "":
-		Events.toast_requested.emit(error)
-	_mode = "main"
-	_refresh(true)
 
 
 func _compare_sheet(sheet: Control, x0: float, x1: float, y0: float, _y1: float) -> void:

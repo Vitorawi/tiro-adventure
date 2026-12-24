@@ -197,7 +197,7 @@ func _audit(screen: Node, bag: bool = true) -> void:
 		if book != null and book.is_visible_in_tree():
 			if not view.encloses(_rect(book)):
 				_fail("livro de receitas fora da tela %s" % _rect(book))
-			for hud: String in ["HudAvatar", "HudProfile", "CoinsPill", "SettingsButton"]:
+			for hud: String in ["HudAvatar", "CoinsPill", "SettingsButton"]:
 				var other := main.find_child(hud, true, false) as Control
 				if other != null and other.is_visible_in_tree() and _rect(other).intersects(_rect(book)):
 					_fail("livro de receitas sobre %s (%s / %s)" % [hud, _rect(book), _rect(other)])
