@@ -170,7 +170,7 @@ const TRICKS = {
       } else if (m.flipAt !== null && m.dir * (d.paw.x - m.flipAt) >= 0) {
         m.dir = -m.dir; m.flipAt = null; d.emit('turn', { spin: m.dir });
       } else if (m.stopAt !== null && m.dir * (d.paw.x - m.stopAt) >= 0) {
-        m.pause = d.rnd([0.45, 0.8]); m.stopAt = null; d.emit('stop');
+        m.pause = d.rnd([0.45, 0.8]); m.stopAt = null; d.emit('halt');
       }
     },
     calm: (d) => Math.abs(d.paw.x) < 96,

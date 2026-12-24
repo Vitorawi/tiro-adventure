@@ -88,7 +88,7 @@ function resize() {
 
   geo.safeTop = Math.max(0, view.safeTop - view.oy) / view.k;
   geo.safeBottom = view.safeBottom / view.k;
-  geo.S = clamp(view.H * 0.3 + 24, 220, 322);
+  geo.S = clamp(Math.min(view.H * 0.3 + 24, view.H * 0.42 - 72), 220, 322);
   geo.mid = view.H - FRAME_UP - geo.safeBottom;
   geo.top = geo.safeTop + 8;                           // topo do placar
   geo.back = 44 / view.k;                              // largura do botão de voltar, em u
@@ -468,6 +468,8 @@ const TIPS = { off: 'Siga a patinha com o dedo', edge: 'Não deixe ele chegar na
 
 function showResult() {
   const d = duel, won = d.state === 'won', sheet = view$('resultado');
+  sheet.inert = true;                                      // quem ainda está batendo não vota sem querer
+  setTimeout(() => { sheet.inert = false; }, 700);
   sheet.classList.toggle('perdeu', !won);
   view$('r-titulo').textContent = won ? 'Pegou!' : 'Escapou!';
   view$('r-peixe').dataset.art = `peixe_${d.id}`;
@@ -635,9 +637,12 @@ function advance(dt) {
 
 // ---------------------------------------------------------------- enfeites: molas, palavra, peixe
 
+/** Em tela baixa o peixe encolhe um pouco para caber entre a água e a palavra. */
+const fishScale = () => clamp((geo.mid - 166 - geo.S - 24) / 80, 0.75, 1);
 const fishDepth = () => {
-  const high = duel && (duel.fish.trick === 'orbit' || duel.fish.trick === 'leap');
-  const top = geo.S + 45, bottom = Math.max(view.H - (high ? 430 : 400), geo.S + 70);
+  const belly = (ARTE[`peixe_${duel.id}`].h - ARTE[`peixe_${duel.id}`].center[1]) * fishScale();
+  const limit = geo.mid - 166 - belly;                     // a barriga nunca chega na palavra
+  const bottom = Math.min(Math.max(view.H - 400, geo.S + 70), limit), top = Math.min(geo.S + 45, bottom - 24);
   return lerp(top, bottom, duel ? clamp(duel.length / duel.total, 0, 1) : 0.7);
 };
 
@@ -669,11 +674,11 @@ function chooseWord(dt) {
     const n = d.lastTaps;
     if (n > 0) { word = fx.record ? `Recorde! ${n}` : n === 1 ? '1 toque!' : `${n} toques!`; color = SUN; }
   }
+  else if (d.phase === 'pull') { word = 'Toque rápido!'; color = SKY; }     // no azul só isto importa
   else if (fx.knot > 0) { word = KNOT[fx.why] || 'Fique na patinha!'; color = BAD; }
   else if (fx.perfect > 0) { word = 'Perfeito!'; color = SUN; }
   else if (fx.power > 0) { word = 'Força!'; color = SUN; }
   else if (d.phase === 'wait' || (gold && !d.holding)) { word = 'Segure!'; color = GOOD; }
-  else if (d.phase === 'pull') { word = 'Toque rápido!'; color = SKY; }
   else if (gold) {
     if (trick === 'stuck' && d.stuck) { word = 'Sacuda!'; color = GOOD; }
     else if (follows && (fx.offFor > 0.5 || (fx.first && fx.moves < 2 && fx.playFor < 4 && d.stage === 0))) { word = 'Siga a patinha!'; color = GOOD; }
@@ -737,7 +742,7 @@ function update(dt) {
   fx.pull = toward(fx.pull, d.pull, dt * 6);
 
   // peixe: atraso macio atrás da patinha
-  const name = `peixe_${d.id}`, half = ARTE[name].w / 2;
+  const name = `peixe_${d.id}`, half = ARTE[name].w / 2 * fishScale();
   const tx = clamp(180 + d.paw.x, half - 4, 364 - half);
   const before = fx.fishX;
   fx.fishX += (tx - fx.fishX) * Math.min(1, dt * (reduced ? 40 : 6));
@@ -844,8 +849,9 @@ function fishPose() {
     x = fx.endX + fx.face * 260 * k * k; y = fx.endY + 40 * k; alphaF = 1 - k;
   }
   const face = fx.faceS >= 0 ? Math.max(0.12, fx.faceS) : Math.min(-0.12, fx.faceS);
-  const mx = x + (a.mouth[0] - a.center[0]) * face, my = y + (a.mouth[1] - a.center[1]) + rot * (a.mouth[0] - a.center[0]) * face;
-  return { name, a, x, y, rot, face, mx, my, alpha: alphaF };
+  const size = fishScale();
+  const mx = x + (a.mouth[0] - a.center[0]) * face * size, my = y + ((a.mouth[1] - a.center[1]) + rot * (a.mouth[0] - a.center[0]) * face) * size;
+  return { name, a, size, x, y, rot, face, mx, my, alpha: alphaF };
 }
 
 function drawRodAndLine(mouth, fish) {
@@ -884,7 +890,7 @@ function drawFish(f) {
   if (!ready(f.name) || f.alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = f.alpha;
-  ctx.translate(f.x, f.y); ctx.scale(f.face, 1); ctx.rotate(f.rot);
+  ctx.translate(f.x, f.y); ctx.scale(f.face * f.size, f.size); ctx.rotate(f.rot);
   ctx.drawImage(IMG[f.name], -f.a.center[0], -f.a.center[1], f.a.w, f.a.h);
   if (d.phase === 'pull' && mode === 'fight') {           // tonto: mais claro
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28 + (reduced ? 0 : 0.1 * Math.sin(clock * 9));
@@ -1311,8 +1317,7 @@ function drawCoins(dt) {
 function drawWord() {
   if (!fx.word) return;
   const d = duel;
-  const high = d.fish.trick === 'orbit' || d.fish.trick === 'leap';
-  const y = geo.mid - (high ? 150 : 128);
+  const y = geo.mid - 128;
   let pop = 1;
   if (!reduced) {
     const age = fx.wordAge;
