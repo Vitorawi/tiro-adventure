@@ -89,3 +89,25 @@ A vovó diz uma vez: "Reforcei a linha para você!". Pegou, volta ao normal. Nã
 
 Dados: `fishing.met[id] = {"seen": bool, "tried": n, "lost": n, "why": motivo}` (campo opcional; quem já tem `known` ≥ 1 entra como visto e tentado). `fish_known` continua 0..3.
 `GameState.note_fish_sighted(id)`, `fish_tips(id) -> {call, fight, last}`; `LakeFishing.plan` aceita `extra_knots` e `warn_scale` por peixe (padrão 0 e 1) e o `replay` os respeita.
+
+## G. Atrair de verdade e peixes menos amontoados (pedido do Vitor: "os peixes tudo amontoados quando são maiores"; "mordem cedo demais, às vezes só estou tentando reposicionar"; "sinto que todos se atraem do mesmo jeito")
+Causa: hoje qualquer isca por perto enche o "?" (`attract.base` 0,16/s para todos) e o gesto só acelera; 4 a 5 dos 5 a 7 peixes aceitam a isca.
+
+**Regra nova: só o jeito certo faz morder.**
+1. **Curioso:** isca certa por perto sem o gesto → o "?" sobe só até ~35% e para. Depois de ~4 s sem o gesto ele perde o interesse e volta para casa (espera ~3 s). Nunca morde sozinho.
+2. **Gosta:** fazendo o gesto dele, enche até morder em ~2,5 a 3,5 s de gesto somado (parar um instante não zera; esvazia devagar).
+3. **Detesta:** cada espécie tem também um `hates`. Fazendo isso, o "?" cai depressa e ele se afasta. Tímidos (cará, mandi, carpa, pintado, tilápia) detestam isca rápida; agitados (lambari, matrinxã, tucunaré, traíra)
+   se entediam com isca parada; cascudo e curimbatá não ligam para isca longe do chão; aruanã, barrigudinho e pacu ignoram isca funda.
+4. **Reposicionar é seguro:** isca descendo até o lugar, ou sendo levada de lado/para cima por um trecho longo, é "viagem": ninguém enche (só os que gostam de fuga, e depois de ~0,8 s de perseguição de verdade).
+   Os que gostam da flor da água só começam depois de ~1 s com a isca parando por ali, nunca no instante em que ela cai.
+5. **Um de cada vez:** só o mais interessado chega perto; os outros curiosos ficam na distância deles. Dá para trocar de peixe indo fazer o jeito de outro.
+6. **Gestos bem diferentes dentro do mesmo fundo:** nenhum par de espécies do mesmo fundo pode ser atendido pelo mesmo gesto no mesmo lugar (testar com um robô que faz cada gesto: quem morde tem de ser quem gosta).
+   O piau deixa de ser "quase parada em qualquer lugar" e passa a gostar da isca parada **junto do tronco/galho**.
+   No tutorial, os três lambaris continuam mordendo com os pulinhos.
+7. **Menos peixes e mais espalhados:** 4 a 5 na lagoa (3 da sua isca, de espécies diferentes entre si sempre que der), casas a pelo menos ~110 u uma da outra; nunca dois na mesma toca.
+
+**Tamanho na tela:** comprimento = `52 + 0,85 × cm`, de 62 a 150 u para os livres (o pintado de 100 cm fica ~137); o fisgado cresce só 15% (máx. 175); lendas ~215.
+Folga mínima entre peixes no desenho: meia altura do maior. Plantas e pedras não mudam.
+
+**Medida nova dos robôs:** "faz nada" (isca largada) e "reposiciona sem parar" fisgam **0**; quem faz o gesto certo é mordido em 5 a 10 s (Raso) e 7 a 12 s (Meio/Fundo); gesto de outro peixe ≤ 5%.
+As metas da briga continuam as de `04_MEDIDA.md`.
