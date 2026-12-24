@@ -4,6 +4,10 @@ extends Node2D
 ## Tudo num `_draw` só; as partículas são uma lista limitada que só cresce em eventos.
 
 const FONT := "res://assets/fonts/font_wood.tres"
+const WANT_R := 20.0
+const WANT_WORD := {"hops": "Pulinhos", "near_top": "Em cima", "still_plants": "Junto da planta", "still_rock": "Junto da pedra",
+		"still_wood": "Junto do tronco", "still_bottom": "No chão", "drag_bottom": "Vai e vem", "fast_side": "Vai e vem",
+		"slow_rise": "Sobe devagar", "still_then_pull": "Parada", "nibble_wait": "Parada", "flee": "Foge!", "fast_flee": "Foge!"}
 const INK := Color("4a2408")
 const CREAM := Color("fff6dc")
 const CORAL := Color("ff5a4e")
@@ -436,30 +440,75 @@ func _draw_interest() -> void:
 		_text(lure + Vector2(0.0, -40.0), "...", 24, CREAM)
 
 
-## O gesto que ele quer, num disquinho ao lado do "?": cinza parado, verde fazendo certo, vermelho quando detesta.
-## Some para peixe já dominado (três patinhas).
+## O gesto que ele quer, num disco ao lado do "?": cinza parado, verde fazendo certo, vermelho quando detesta. Até a
+## espécie ser pega, o nome do gesto vai colado nele, na mesma cor. Some para peixe já dominado (três patinhas).
 func _draw_want(one: LakeFishing.Swimmer, view: LakeFishView, ring: Vector2, r: float) -> void:
 	if view == null or not one.ok or one.want == "" or GameState.fish_known(one.id) >= 3:
 		return
-	var at := ring + Vector2(r + 20.0, 0.0)
+	var anchor := ring
 	if r <= 0.0:
-		at = view.position + Vector2(0.0, -view.length * 0.36 - 18.0)
-	if at.x > 340.0:
-		at.x = ring.x - r - 20.0
-	at.x = clampf(at.x, 20.0, 340.0)
+		anchor = view.position + Vector2(0.0, -view.length * 0.36 - 22.0)
 	var back := Color("e7e0d0")
-	var ink := Color("8b8478")
+	var ink := Color("6f695f")
+	var word_back := Color("e7e0d0")
+	var word_ink := Color("4f4a42")
+	var shake := 0.0
 	if one.hating:
 		back = Color("e8503a")
+		word_back = back
 		ink = Color.WHITE
-		if not reduced:
-			at.x += sin(stage.time * 40.0) * 2.4
+		word_ink = Color.WHITE
+		shake = 0.0 if reduced else sin(stage.time * 40.0) * 2.4
 	elif one.matching:
-		back = Color("46b648")
+		back = Color("2f9e3a")
+		word_back = back
 		ink = Color.WHITE
-	draw_circle(at, 17.6, INK, true, -1.0, true)
-	draw_circle(at, 15.4, back, true, -1.0, true)
-	draw_gesture(at, one.want, ink)
+		word_ink = Color.WHITE
+	var word := str(WANT_WORD.get(one.want, "")) if GameState.fish_known(one.id) < 2 else ""
+	var spot := _want_spot(view, anchor, r, word)
+	var at: Vector2 = spot[0] + Vector2(shake, 0.0)
+	draw_circle(at, WANT_R + 3.0, INK, true, -1.0, true)
+	draw_circle(at, WANT_R, back, true, -1.0, true)
+	draw_set_transform(at, 0.0, Vector2(1.6, 1.6))
+	draw_gesture(Vector2.ZERO, one.want, ink)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if word == "":
+		return
+	var rect: Rect2 = spot[1]
+	rect.position.x += shake
+	var box := StyleBoxFlat.new()
+	box.bg_color = word_back
+	box.border_color = INK
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(11)
+	draw_style_box(box, rect)
+	var wide := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(_font, Vector2(rect.get_center().x - wide * 0.5, rect.position.y + 17.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, word_ink)
+
+
+## [centro do disco, retângulo da palavra]: ao lado do "?", a palavra em cima, sempre na tela e fora da isca e do peixe.
+func _want_spot(view: LakeFishView, anchor: Vector2, r: float, word: String) -> Array:
+	var lure := stage.to_view(stage.run.lure)
+	var half := Vector2(view.length * 0.45, view.length * 0.26)
+	var fish := Rect2(view.position - half, half * 2.0)
+	var bait := Rect2(lure - Vector2(16, 18), Vector2(32, 36))
+	var wide := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0 if word != "" else 0.0
+	var side := 1.0 if anchor.x >= lure.x else -1.0
+	var first: Array = []
+	for lift: float in [-6.0, -38.0, -70.0, -102.0]:
+		for dir: float in [side, -side]:
+			var at := anchor + Vector2(dir * (r + WANT_R + 8.0), lift)
+			at.x = clampf(at.x, WANT_R + 4.0, 356.0 - WANT_R)
+			var rect := Rect2(clampf(at.x - wide * 0.5, 4.0, 356.0 - wide), at.y - WANT_R - 27.0, wide, 23.0)
+			var disc := Rect2(at - Vector2(WANT_R, WANT_R), Vector2(WANT_R, WANT_R) * 2.0)
+			if first.is_empty():
+				first = [at, rect]
+			if disc.intersects(bait) or disc.intersects(fish) or (word != "" and (rect.intersects(bait) or rect.intersects(fish))):
+				continue
+			if r > 0.0 and disc.grow(2.0).intersects(Rect2(anchor - Vector2(r, r), Vector2(r, r) * 2.0)):
+				continue
+			return [at, rect]
+	return first
 
 
 ## Desenhinho do gesto num quadro de ~22 u: isca (bolinha), chão, pausa e setas.
