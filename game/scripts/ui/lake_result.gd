@@ -13,6 +13,8 @@ const SOFT := Color("7a5430")
 const SUN := Color("ffd93b")
 const ALMANAC := "res://scripts/ui/fish_almanac.gd"
 const PAW_AT := [0.95, 1.2, 1.45]
+## O balão do almanaque (rabinho embaixo, virado para a boca do peixe) e a posição dele no cartão.
+const SPEECH := Rect2(52.0, 122.0, 204.0, 96.0)
 
 var game: LakeGame
 var out: Dictionary = {}
@@ -48,7 +50,7 @@ func setup(p_game: LakeGame, p_out: Dictionary, k: float, height_u: float) -> vo
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.draw.connect(_draw_art)
 	add_child(_art)
-	_fish = LakeFishView.new(id, clampf(190.0 + float(out.cm) * 0.9, 210.0, 280.0))
+	_fish = LakeFishView.new(id, clampf(168.0 + float(out.cm) * 0.5, 172.0, 222.0))
 	_fish.name = "ResultFish"
 	add_child(_fish)
 	_front = Control.new()
@@ -56,7 +58,7 @@ func setup(p_game: LakeGame, p_out: Dictionary, k: float, height_u: float) -> vo
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	_says = _wrap(str(_data.says), 18, 270.0)
+	_says = _wrap(str(_data.says), 16, 160.0)
 	_tag("ResultName", _name())
 	_tag("ResultSays", str(_data.says))
 	_tag("ResultCm", "%s cm" % _number(float(out.cm)))
@@ -67,12 +69,12 @@ func setup(p_game: LakeGame, p_out: Dictionary, k: float, height_u: float) -> vo
 	_tag("ResultPaws", str(out.paws))
 	_tag("ResultGains", _gains())
 	if full:
-		_button("Abrir espaço", "green", 216.0, "ResultRoom", game.make_room, 650.0)
-		_button("Soltar", "yellow", 160.0, "ResultRelease", game.release_fish, 710.0)
+		_button("Abrir espaço", "green", 216.0, "ResultRoom", game.make_room, 606.0)
+		_button("Soltar", "yellow", 160.0, "ResultRelease", game.release_fish, 668.0)
 	else:
-		_button("Pescar mais", "green", 232.0, "ResultAgain", game.again, 648.0)
+		_button("Pescar mais", "green", 232.0, "ResultAgain", game.again, 606.0)
 		if ResourceLoader.exists(ALMANAC):
-			_button("Almanaque", "yellow", 176.0, "ResultAlmanac", func() -> void: game.open_almanac("" if legend else id), 710.0)
+			_button("Almanaque", "yellow", 176.0, "ResultAlmanac", func() -> void: game.open_almanac("" if legend else id), 668.0)
 	if Motion.reduced:
 		_t = 9.0
 		_lit = 3
@@ -105,8 +107,6 @@ func _button(caption: String, kind: String, width: float, node_name: String, act
 
 func _gains() -> String:
 	var list: Array[String] = []
-	if int(out.qty) > 1:
-		list.append("×%d" % int(out.qty))
 	if int(out.xp) > 0:
 		list.append("+%d XP" % int(out.xp))
 	if int(out.coins) > 0:
@@ -122,7 +122,7 @@ func tick(delta: float) -> void:
 	# O peixe entra num salto e depois fica nadando.
 	var enter := clampf(_t / 0.5, 0.0, 1.0)
 	var k := 1.0 - pow(1.0 - enter, 3.0)
-	_fish.position = Vector2(180.0, _top + 196.0 + lerpf(170.0, 0.0, k) - sin(PI * enter) * 46.0)
+	_fish.position = Vector2(174.0, _top + 262.0 + lerpf(150.0, 0.0, k) - sin(PI * enter) * 46.0)
 	if enter >= 1.0 and not Motion.reduced:
 		_fish.position.y += sin(_t * 2.2) * 5.0
 	_fish.rotation = lerpf(-0.7, 0.0, k) + (0.0 if Motion.reduced else sin(_t * 1.7) * 0.03)
@@ -166,16 +166,13 @@ func _text(node: Control, at: Vector2, text: String, size_px: int, color: Color 
 func _draw_art() -> void:
 	var fade := 1.0 if Motion.reduced else clampf(_t / 0.25, 0.0, 1.0)
 	_art.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.08, 0.18, 0.62 * fade))
-	_art.draw_style_box(_box(PAPER, WOOD, 26, 7), Rect2(14, _top + 96, 332, 664))
-	# Janela d'água do peixe, com raios.
-	_art.draw_style_box(_box(Color("35a9cf"), Color("1b6a8c"), 18, 3), Rect2(30, _top + 112, 300, 172))
-	var spin := 0.0 if Motion.reduced else _t * 0.35
-	var middle := Vector2(180, _top + 198)
-	for i in 10:
-		var a := spin + TAU * i / 10.0
-		_art.draw_colored_polygon(PackedVector2Array([middle, middle + Vector2.from_angle(a - 0.13) * 84.0,
-				middle + Vector2.from_angle(a + 0.13) * 84.0]), Color(1, 1, 1, 0.20))
-	_art.draw_circle(middle, 56.0, Color(1, 1, 1, 0.14), true, -1.0, true)
+	# A página do livro, como no almanaque.
+	var page := LakeArt.tex("page")
+	_art.draw_texture_rect(page, Rect2(12, _top + 92, 336, 660), false)
+	# A casa dele: a vinheta do habitat.
+	var zone := "lendas" if bool(out.get("legend", false)) else str(_data.get("zone", "raso"))
+	var vignette := LakeArt.tex("vignette_" + zone)
+	_art.draw_texture_rect(vignette, Rect2(30, _top + 116, 300, 196), false)
 
 
 func _ribbon(y: float, text: String, fill: Color, icon: Texture2D) -> void:
@@ -218,21 +215,21 @@ func _draw_front() -> void:
 		fill = Color("2f9b45")
 	if head != "":
 		_ribbon(_top + 100, head, fill, icon)
-	_text(_front, Vector2(180, _top + 308), _name(), 30)
+	_text(_front, Vector2(180, _top + 330), _name(), 30)
 	var nick := "voltou para a água" if legend else str(_data.get("nick", ""))
-	_text(_front, Vector2(180, _top + 334), nick, 17, SOFT)
-	# Balão da fala.
-	var say := Rect2(34, _top + 362, 292, 60)
-	_front.draw_colored_polygon(PackedVector2Array([Vector2(150, say.position.y + 2), Vector2(186, say.position.y + 2), Vector2(172, say.position.y - 13)]),
-			Color.WHITE)
-	_front.draw_style_box(_box(Color.WHITE, Color("d9b97e"), 18, 2), say)
+	_text(_front, Vector2(180, _top + 357), nick, 17, SOFT)
+	# Balão da fala, espelhado para o rabinho descer até a boca.
+	var say := Rect2(SPEECH.position + Vector2(0.0, _top), SPEECH.size)
+	_front.draw_set_transform(Vector2(say.end.x, say.position.y), 0.0, Vector2(-1.0, 1.0))
+	_front.draw_texture_rect(LakeArt.tex("speech"), Rect2(Vector2.ZERO, say.size), false)
+	_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in _says.size():
-		_text(_front, Vector2(180, say.get_center().y + (i - (_says.size() - 1) * 0.5) * 21.0), _says[i], 18)
-	_draw_ruler(_top + 438)
-	_draw_paws(_top + 558)
-	_draw_gains(_top + 604)
+		_text(_front, Vector2(say.get_center().x, say.position.y + say.size.y * 0.42 + (i - (_says.size() - 1) * 0.5) * 18.0), _says[i], 16)
+	_draw_ruler(_top + 374)
+	_draw_paws(_top + 494)
+	_draw_gains(_top + 550)
 	if full:
-		_text(_front, Vector2(180, _top + 604), "O peixe espera na linha.", 17, SOFT)
+		_text(_front, Vector2(180, _top + 550), "O peixe espera na linha.", 17, SOFT)
 
 
 func _draw_ruler(y: float) -> void:
@@ -289,14 +286,24 @@ func _draw_gains(y: float) -> void:
 		text = "Nível %d!  %s" % [int(out.level), text]
 	var challenge: Dictionary = out.get("challenge", {})
 	if bool(challenge.get("done_now", false)):
-		text = "Desafio feito!  " + text
-	if text == "":
-		return
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		# Numa linha própria: na mesma, passava da página.
+		_text(_front, Vector2(180, y + 32), "Desafio do dia feito!", 16, Color("2f7d3a"))
+	var many := "×%d" % int(out.qty) if int(out.qty) > 1 else ""
 	var coins := int(out.coins) > 0
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + (26.0 if coins else 0.0)
+	var extra := _font.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 44.0 if many != "" else 0.0
+	var total := width + extra
+	if total <= 0.0:
+		return
+	_front.draw_style_box(_box(Color("fde6ad"), Color("c2780a"), 17, 2), Rect2(180 - total * 0.5 - 14, y - 18, total + 28, 36))
+	var x := 180.0 - total * 0.5
+	if many != "":
+		# Vieram dois: o peixe e a conta, sem deixar o "x2" solto.
+		var icon := LakeArt.tex(LakeArt.fish_piece(str(out.fish)))
+		var box := icon.get_size() * (34.0 / icon.get_width())
+		_front.draw_texture_rect(icon, Rect2(Vector2(x, y - box.y * 0.5), box), false)
+		_text(_front, Vector2(x + 36.0 + (extra - 44.0) * 0.5, y), many, 20)
+		x += extra
+	_text(_front, Vector2(x + (width - (26.0 if coins else 0.0)) * 0.5, y), text, 20)
 	if coins:
-		width += 26.0
-	_front.draw_style_box(_box(Color("fde6ad"), Color("c2780a"), 17, 2), Rect2(180 - width * 0.5 - 16, y - 18, width + 32, 36))
-	_text(_front, Vector2(180 - (13.0 if coins else 0.0), y), text, 20)
-	if coins:
-		_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(180 + width * 0.5 - 22, y - 12, 24, 24), false)
+		_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(x + width - 23, y - 12, 24, 24), false)

@@ -12,6 +12,7 @@ const MAX_PARTS := 90
 
 var stage: LakeStage
 var reduced := false
+var hush_net := false
 
 var _parts: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
@@ -57,6 +58,8 @@ func tick(delta: float) -> void:
 		if p.t >= p.life:
 			_parts.remove_at(i)
 			continue
+		if p.kind == "fly":
+			continue  # voa em coordenadas de tela
 		p.vel.y += p.gravity * delta
 		p.at += p.vel * delta
 	for i in range(_words.size() - 1, -1, -1):
@@ -110,6 +113,16 @@ func bubbles(at: Vector2, count := 6) -> void:
 				0.9, randf_range(2.0, 5.0), Color.WHITE)
 
 
+## Prêmio de bolha: o ícone voa até o placar (`from` e `to` em u de tela).
+func fly(icon: Texture2D, from: Vector2, to: Vector2) -> void:
+	if icon == null:
+		return
+	_add("fly", from, Vector2.ZERO, 0.65, 0.0, Color.WHITE)
+	var part: Dictionary = _parts.back()
+	part.icon = icon
+	part.to = to
+
+
 ## Conta de nó que solta e cai na água (`at` em u de tela).
 func knot_fall(at: Vector2) -> void:
 	_add("knot", stage.to_world(at), Vector2(randf_range(-50.0, 50.0), -150.0), 1.1, 6.4, SUN, 430.0)
@@ -126,7 +139,31 @@ func word(text: String, at: Vector2, color := CREAM, size := 30, life := 0.9, ri
 		for i in range(_words.size() - 1, -1, -1):
 			if _words[i].key == key:
 				_words.remove_at(i)
+	at.y += _free_row(text, at, size)
 	_words.append({"text": text, "at": at, "color": color, "size": size, "t": 0.0, "life": life, "rise": 0.0 if reduced else rise, "key": key})
+
+
+## Caixa da palavra na tela (dentro da borda).
+func _word_box(text: String, at: Vector2, size: int) -> Rect2:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0
+	var x := clampf(at.x - width * 0.5, 12.0, maxf(12.0, 348.0 - width))
+	return Rect2(x, at.y - size * 0.6, width, size * 1.2)
+
+
+## Quanto subir ou descer para a palavra não cair em cima de outra nem de uma bolha.
+func _free_row(text: String, at: Vector2, size: int) -> float:
+	var busy: Array[Rect2] = []
+	for w in _words:
+		busy.append(_word_box(w.text, stage.to_view(w.at), w.size))
+	for bubble: Dictionary in stage.run.bubbles:
+		if not bool(bubble.taken):
+			busy.append(Rect2(stage.to_view(Vector2(float(bubble.x), float(bubble.y))) - Vector2(25, 25), Vector2(50, 50)))
+	var view := stage.to_view(at)
+	for shift: float in [0.0, -44.0, 44.0, -88.0, 88.0]:
+		var box := _word_box(text, view + Vector2(0.0, shift), size)
+		if box.position.y > 90.0 and not busy.any(func(other: Rect2) -> bool: return other.intersects(box)):
+			return shift
+	return 0.0
 
 
 func drop_words() -> void:
@@ -208,7 +245,7 @@ func _draw_parts() -> void:
 	var spark := LakeArt.tex("spark")
 	for p in _parts:
 		var k: float = p.t / p.life
-		var at := stage.to_view(p.at)
+		var at: Vector2 = p.at if p.kind == "fly" else stage.to_view(p.at)
 		var a := 1.0 - k * k
 		match str(p.kind):
 			"drop":
@@ -225,6 +262,14 @@ func _draw_parts() -> void:
 			"bubble":
 				draw_circle(at, p.size, Color(1, 1, 1, 0.16 * a), true, -1.0, true)
 				draw_arc(at, p.size, 0.0, TAU, 14, Color(0.9, 1.0, 1.0, 0.8 * a), 1.0, true)
+			"fly":
+				var t := k * k * (3.0 - 2.0 * k)
+				var spot: Vector2 = (p.at as Vector2).lerp(p.to, t) + Vector2(0.0, -sin(PI * k) * 50.0)
+				var side: float = 34.0 * (1.0 + 0.3 * sin(PI * k))
+				var icon: Texture2D = p.icon
+				var box := icon.get_size() * (side / maxf(icon.get_width(), icon.get_height()))
+				draw_circle(spot, side * 0.62, Color(1.0, 0.92, 0.45, 0.35), true, -1.0, true)
+				draw_texture_rect(icon, Rect2(spot - box * 0.5, box), false)
 			"knot":
 				draw_circle(at, p.size + 1.6, Color(0.48, 0.29, 0.07, a), true, -1.0, true)
 				draw_circle(at, p.size, Color(p.color, a), true, -1.0, true)
@@ -415,7 +460,8 @@ func _draw_fight() -> void:
 		var spot := at + Vector2(dir * (half + 34.0), 0.0)
 		if spot.x < 34.0 or spot.x > 326.0:
 			spot = Vector2(clampf(spot.x, 34.0, 326.0), at.y - half * 0.7 - 26.0)
-		_arrow_shape(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), 27.0 if warning else 23.0, blink, CREAM)
+		var throb := 1.0 if reduced else 1.0 + 0.10 * sin(stage.time * 10.0)
+		_arrow_shape(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (33.0 if warning else 28.0) * throb, blink, CREAM)
 		# Rastro de velocidade.
 		if not warning and not reduced:
 			for i in 4:
@@ -423,9 +469,9 @@ func _draw_fight() -> void:
 				var from := at.x - dir * (half + 6.0 + i * 5.0)
 				draw_line(Vector2(from, y), Vector2(from - dir * (26.0 + 8.0 * sin(stage.time * 20.0 + i)), y), Color(1, 1, 1, 0.55), 2.6, true)
 	elif mood == "dive":
-		_arrow_shape(at + Vector2(0.0, half * 0.7 + 34.0 + beat * 4.0), Vector2.DOWN, 23.0, blink, CREAM)
+		_arrow_shape(at + Vector2(0.0, half * 0.7 + 38.0 + beat * 4.0), Vector2.DOWN, 28.0, blink, CREAM)
 	elif mood == "jump" and warning:
-		_arrow_shape(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 25.0, blink, CREAM)
+		_arrow_shape(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 30.0, blink, CREAM)
 	elif mood == "jump" and stage.run.level >= int(run.d.features.jump_tap) and not f.jump_tapped:
 		# Anel que fecha: toque no alto do salto.
 		var k := clampf(1.0 - absf(f.mood_dur - f.mood_left - f.mood_dur * 0.5) / (f.mood_dur * 0.5), 0.0, 1.0)
@@ -476,6 +522,9 @@ func _draw_net_cue() -> void:
 	var at := stage.to_view(Vector2(run.net.center, 0.0))
 	var inside := run.in_net()
 	var pop := 1.14 if inside and not reduced else 1.0
+	# Na primeira pesca a vovó já diz o que fazer: sem a mesma frase duas vezes.
+	if not inside and hush_net:
+		return
 	_text(at + Vector2(0.0, 92.0), "Agora!" if inside else "Toque na rede!", int((34 if inside else 24) * pop), Color("8dff7a") if inside else CREAM, 1.0, 9)
 
 

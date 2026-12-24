@@ -72,7 +72,8 @@ func mouth() -> Vector2:
 
 func swim(delta: float, speed := 40.0, amount := 1.0) -> void:
 	_phase = fmod(_phase + delta * (3.0 + speed * 0.09), TAU)
-	_face = move_toward(_face, signf(facing) if facing != 0.0 else 1.0, delta / 0.06)
+	var wanted := signf(facing) if facing != 0.0 else 1.0
+	_face = wanted if delta <= 0.0 else move_toward(_face, wanted, delta / 0.06)
 	var turn := _face if absf(_face) > 0.12 else 0.12 * (signf(_face) if _face != 0.0 else 1.0)
 	scale = Vector2(turn, 1.0)
 	_mat.set_shader_parameter("phase", _phase)
@@ -94,6 +95,16 @@ func set_bend(value: float) -> void:
 
 func set_glow(color: Color, strength: float) -> void:
 	_mat.set_shader_parameter("glow_color", Color(color, strength))
+
+
+## Contorno claro da sombra (para ela não sumir na água escura).
+func set_rim(value: float) -> void:
+	_mat.set_shader_parameter("rim", value)
+
+
+## O brilho acende só as partes claras do corpo (o choque do poraquê).
+func set_marks(on: bool) -> void:
+	_mat.set_shader_parameter("marks", 1.0 if on else 0.0)
 
 
 ## Ponto da peça (`eye`, `tail`...) no espaço do pai.

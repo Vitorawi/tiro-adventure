@@ -7,7 +7,7 @@ $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $godot = if ($env:GODOT_BIN) { $env:GODOT_BIN } else { "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" }
-$scripts = @("fishing_shots", "fishing_tutorial_shots", "shop_shots", "fishing_book_shots", "fishing_rod2_shots", "fishing_rod3_shots")
+$scripts = @("lake_game_shots", "shop_shots", "fishing_book_shots", "fishing_rod2_shots", "fishing_rod3_shots")
 $sizes = @("360x780", "390x844", "412x915")
 $failed = 0
 foreach ($name in $scripts) {

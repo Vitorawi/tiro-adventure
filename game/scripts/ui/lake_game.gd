@@ -55,6 +55,7 @@ var _released := false
 var _time := 0.0
 var _screen_time := 0.0
 var _preview_seed := 1
+var _critter_talk := false
 
 
 static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
@@ -87,6 +88,10 @@ func _ready() -> void:
 		host.call("set_hud_hidden", "lake", true)
 		host.call("set_tabs_hidden", "lake", true)
 		_pause_screens(true)
+		# Aviso que estava na tela sai: daqui em diante todos esperam fechar a lagoa.
+		var notice: Variant = host.get("_notice")
+		if notice != null:
+			(notice as Object).call("finish_current")
 	resized.connect(_on_resized)
 	_cover = ColorRect.new()
 	_cover.name = "LakeCurtain"
@@ -149,7 +154,7 @@ func _on_resized() -> void:
 	stage.scale = Vector2.ONE * _k
 	if absf(old - _height_u) > 0.5:
 		stage.height_u = _height_u
-		stage.surface = clampf(_height_u * 0.30, 236.0, 300.0)
+		stage.surface = LakeStage.surface_for(_height_u)
 	hud.call("setup", self, _k, _height_u)
 
 
@@ -248,6 +253,7 @@ func _start(plan: Dictionary) -> void:
 	stage.setup(run, _height_u, known, str(plan.get("hour", GameState.lake_hour())), GameState.lake_float())
 	hud.call("refresh")
 	guide.call("start", tutorial)
+	stage.fx.set("hush_net", tutorial)
 
 
 # --- Quadro --------------------------------------------------------------------------------------------------------
@@ -448,10 +454,12 @@ func _on_event(event: Dictionary) -> void:
 			_say("Livre!", Color("8dff7a"), 30)
 		"bubble":
 			var at := Vector2(float(event.x), float(event.y))
-			var text := "Baú!" if bool(event.chest) else ""
-			if text == "":
-				text = "+%d" % int(event.coins) if int(event.coins) > 0 else "+1"
-			fx.call("word", text, at + Vector2(0, -24), Color("ffd93b"), 30, 1.1, 40.0)
+			var prize := LakeArt.tex("chest_closed") if bool(event.chest) else load(COIN_ICON) as Texture2D
+			var items: Dictionary = event.get("items", {})
+			if not bool(event.chest) and not items.is_empty():
+				prize = stage.call("_icon_of", str(items.keys()[0]), COIN_ICON)
+			# O prêmio só voa até o placar: nada de texto por cima da briga.
+			fx.call("fly", prize, stage.to_view(at), Vector2(300.0, 34.0) if run.state == "fight" else Vector2(180.0, 34.0))
 			fx.call("sparks", at, Color("ffe97a"), 10, 100.0)
 			fx.call("bubbles", at, 5)
 			Haptics.success()
@@ -462,10 +470,14 @@ func _on_event(event: Dictionary) -> void:
 		"phase":
 			_say("Outro truque!", Color("ffd93b"), 32, Vector2(0, -96), 1.3)
 		"critter":
-			fx.call("word", "Toque nela!", Vector2(clampf(float(event.x), -90.0, 90.0), float(event.y) - 46.0), Color("fff6dc"), 24, 2.0, 0.0, "critter")
+			# A frase só nas duas primeiras vezes; depois o anel pulsando basta.
+			_critter_talk = _teach("ui:lake_critter")
+			if _critter_talk:
+				fx.call("word", "Toque nela!", Vector2(clampf(float(event.x), -90.0, 90.0), float(event.y) - 46.0), Color("fff6dc"), 24, 2.0, 0.0, "critter")
 		"critter_gone":
 			fx.call("bubbles", Vector2(float(event.x), float(event.y)), 8)
-			fx.call("word", "Xô!", Vector2(float(event.x), float(event.y) - 30.0), Color("fff6dc"), 28, 0.7, 24.0, "critter")
+			if _critter_talk:
+				fx.call("word", "Xô!", Vector2(float(event.x), float(event.y) - 30.0), Color("fff6dc"), 28, 0.7, 24.0, "critter")
 			Haptics.tap()
 		"turtle_bite":
 			fx.call("word", "A tartaruga!", run.lure + Vector2(0, -50), Color("b9f08a"), 28, 1.1, 24.0, "critter")
@@ -474,7 +486,7 @@ func _on_event(event: Dictionary) -> void:
 			fx.call("flash", Color("ff4636"), 0.25)
 			Haptics.error()
 		"net":
-			_say("Na beirada!", Color("8dff7a"), 30, Vector2(40, 60))
+			fx.call("drop_words")
 			_finger = -1
 			Haptics.success()
 		"net_miss":
@@ -497,6 +509,17 @@ func _on_event(event: Dictionary) -> void:
 			_land(ESCAPE_WAIT)
 	if str(event.type) == "state":
 		hud.call("refresh")
+
+
+## Verdadeiro nas duas primeiras vezes em que a frase `key` é pedida.
+func _teach(key: String) -> bool:
+	for step: int in [1, 2]:
+		var id := "%s:%d" % [key, step]
+		if not GameState.progress.seen.has(id):
+			var keys: Array[String] = [id]
+			GameState.mark_seen(keys)
+			return true
+	return false
 
 
 func _land(seconds: float) -> void:

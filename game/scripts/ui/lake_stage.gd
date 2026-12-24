@@ -13,7 +13,10 @@ const TIRO_FEET := Vector2(-104.0, -60.0)
 const TIP_CALM := Vector2(-20.0, -190.0)
 const HOLDER := Vector2(-150.0, -62.0)
 const WATER_H := 1080.0
-const ROD_SEGMENTS := 20
+const ROD_SEGMENTS := 40
+const ROD_LENGTH := 196.0
+## A imagem da água (360 x 1080 u) é ampliada por igual: o fundo nunca acaba numa faixa lisa.
+const WATER_DRAW := 1.2
 const LINE_POINTS := 22
 const NIGHT_BG := Color(0.42, 0.50, 0.82)
 const NIGHT_WATER := Color(0.55, 0.62, 0.86)
@@ -55,6 +58,9 @@ var _views: Array[LakeFishView] = []
 var _ghost: LakeFishView       ## vulto da lenda que cruza a tela
 var _ghost_left := 0.0
 var _ghost_dir := 1.0
+var _glows: Array[Node2D] = []
+var _critters: Node2D
+var _guides := [0.44, 0.62, 0.76, 0.88]
 var _rod_pts := PackedVector2Array()
 var _rod_uvs := PackedVector2Array()
 var _rod_idx := PackedInt32Array()
@@ -83,7 +89,7 @@ func setup(p_run: LakeFishing.Run, p_height_u: float, p_known: Dictionary, hour:
 	night = hour == "night"
 	morning = hour == "morning"
 	float_id = p_float
-	surface = clampf(height_u * 0.30, 236.0, 300.0)
+	surface = surface_for(height_u)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if _bg == null:
 		_bg = _layer("Water", _draw_bg)
@@ -91,6 +97,7 @@ func setup(p_run: LakeFishing.Run, p_height_u: float, p_known: Dictionary, hour:
 		_snag_root.name = "Snags"
 		add_child(_snag_root)
 		_deck = _layer("Deck", _draw_deck)
+		_critters = _layer("Critters", _draw_critters)  # atrás dos peixes: nunca cobrem o fisgado
 		_fish_root = Node2D.new()
 		_fish_root.name = "Fish"
 		add_child(_fish_root)
@@ -169,9 +176,14 @@ func fish_view(i: int) -> LakeFishView:
 	return _views[i] if i >= 0 and i < _views.size() else null
 
 
-## Comprimento do desenho de um peixe (u) pelo tamanho real.
+## Superfície da água (u de tela) com a câmera no topo: a ponta da vara fica abaixo do placar.
+static func surface_for(tall: float) -> float:
+	return clampf(tall * 0.30 + 24.0, 260.0, 322.0)
+
+
+## Comprimento do desenho de um peixe (u) pelo tamanho real. O fisgado cresce mais um quarto.
 static func length_for(cm: float) -> float:
-	return clampf(50.0 + cm * 1.18, 68.0, 236.0)
+	return clampf(64.0 + cm * 1.51, 88.0, 250.0)
 
 
 func is_shadow(i: int) -> bool:
@@ -213,7 +225,7 @@ func camera_target() -> float:
 			keep = 0.56
 		_:
 			return 0.0
-	var max_cam := maxf(0.0, WATER_H - (height_u - surface) + (170.0 if run.state == "fight" else 90.0))
+	var max_cam := maxf(0.0, WATER_H - (height_u - surface) + (180.0 if run.state == "fight" else 90.0))
 	return clampf(focus + surface - height_u * keep, 0.0, max_cam)
 
 
@@ -240,7 +252,8 @@ func render(p_alpha: float, delta: float) -> void:
 	_deck.queue_redraw()
 	_gear.queue_redraw()
 	_snag_root.position = to_view(Vector2.ZERO)
-	_snag_root.modulate.a = 1.0 if run.state in ["aim", "cast", "lure", "nibble", "bite"] else 0.85
+	_step_snags()
+	_critters.queue_redraw()
 	fx.call("tick", delta)
 
 
@@ -288,6 +301,7 @@ func _build_fish() -> void:
 	for row: Dictionary in run.plan.fish:
 		var view := LakeFishView.new(str(row.id), length_for(float(row.cm)))
 		view.name = "LakeFish_%d" % int(row.i)
+		view.set_meta("base", view.length)
 		_fish_root.add_child(view)
 		_views.append(view)
 
@@ -299,6 +313,11 @@ func _step_fish(delta: float) -> void:
 		var one := run.fish[i]
 		var at := one.prev.lerp(one.pos, alpha)
 		var hooked := i == run.hooked
+		var wanted := float(view.get_meta("base"))
+		if hooked:
+			wanted = minf(wanted * 1.25, 280.0)
+		if not is_equal_approx(view.length, wanted):
+			view.resize(wanted)
 		var speed := one.vel.length()
 		view.facing = float(one.dir)
 		var pulling := false
@@ -322,7 +341,8 @@ func _step_fish(delta: float) -> void:
 			var weight := 1.0 if run.state != "lure" else clampf(1.0 - (one.pos.distance_to(run.lure) - 8.0) / 70.0, 0.0, 1.0)
 			view.position = view.position.lerp(to_view(lure_at) - (view.mouth() - view.position), weight)
 		var shadow := is_shadow(i)
-		view.set_dark(0.88 if shadow else 0.0)
+		view.set_dark((0.74 if night else 0.86) if shadow else 0.0)
+		view.set_rim((0.9 if night else 0.45) if shadow else 0.0)
 		var far := 0.0
 		if not shadow:
 			far = clampf((at.y - 240.0) / 900.0, 0.0, 0.34)
@@ -333,14 +353,18 @@ func _step_fish(delta: float) -> void:
 		var bend := 0.0
 		var glow := 0.0
 		var glow_color := Color(1.0, 0.86, 0.2)
+		view.set_marks(false)
 		if hooked and run.state == "fight":
 			var f := run.fight
 			if f.warn_left > 0.0 and f.warn_dir != 0:
 				bend = 0.9 * sin(time * 26.0) * 0.4 + 0.8
+			# Choque: só as marcas claras do corpo acendem (nunca um bloco amarelo).
 			if f.mood == "shock":
-				glow = 0.55 + 0.35 * sin(time * 50.0)
+				glow = 0.32 + (0.0 if reduced else 0.13 * sin(time * 14.0))
+				view.set_marks(true)
 			elif f.warn_left > 0.0 and f.warn_kind == "shock":
-				glow = 0.25 + 0.2 * sin(time * 30.0)
+				glow = 0.18 + (0.0 if reduced else 0.10 * sin(time * 12.0))
+				view.set_marks(true)
 			elif f.mood == "tired":
 				view.modulate = Color(0.86, 0.9, 1.0)
 			if f.mood != "tired":
@@ -380,10 +404,10 @@ func _build_snags() -> void:
 	for child in _snag_root.get_children():
 		_snag_root.remove_child(child)
 		child.queue_free()
-	var outline := load("res://assets/shaders/flat_silhouette.gdshader") as Shader
-	var material_outline := ShaderMaterial.new()
-	material_outline.shader = outline
-	material_outline.set_shader_parameter("tint", Color(1.0, 0.36, 0.30, 0.9))
+	_glows.clear()
+	var halo := ShaderMaterial.new()
+	halo.shader = load("res://assets/shaders/flat_silhouette.gdshader") as Shader
+	halo.set_shader_parameter("tint", Color(1.0, 0.74, 0.28, 0.20))
 	for snag: Dictionary in run.plan.get("snags", []):
 		var piece := "log_small" if str(snag.kind) == "branch" else "rocks"
 		var holder := Node2D.new()
@@ -394,20 +418,40 @@ func _build_snags() -> void:
 		var texture := LakeArt.tex(piece)
 		var unit := width / maxf(1.0, float(texture.get_width()))
 		var offset := Vector2(-width * 0.5, -float(texture.get_height()) * unit * 0.5)
-		for i in 8:
+		var glow := Node2D.new()
+		glow.name = "Glow"
+		glow.visible = false
+		holder.add_child(glow)
+		_glows.append(glow)
+		for i in 16:
 			var copy := Sprite2D.new()
 			copy.texture = texture
 			copy.centered = false
 			copy.scale = Vector2.ONE * unit
-			copy.position = offset + Vector2.from_angle(TAU * i / 8.0) * 2.6
-			copy.material = material_outline
-			holder.add_child(copy)
+			copy.position = offset + Vector2.from_angle(TAU * i / 8.0) * (3.0 if i < 8 else 6.5)
+			copy.material = halo
+			glow.add_child(copy)
 		var top := Sprite2D.new()
 		top.texture = texture
 		top.centered = false
 		top.scale = Vector2.ONE * unit
 		top.position = offset
 		holder.add_child(top)
+
+
+## O brilho acende quando a isca (ou o peixe fisgado) chega perto do galho ou da pedra.
+func _step_snags() -> void:
+	var at := Vector2.INF
+	if run.state in ["lure", "nibble", "bite"]:
+		at = run.lure
+	elif run.state == "fight" and run.hooked >= 0:
+		at = run.fish[run.hooked].pos
+	for glow in _glows:
+		var near := 0.0
+		if at != Vector2.INF:
+			near = clampf((120.0 - at.distance_to((glow.get_parent() as Node2D).position)) / 55.0, 0.0, 1.0)
+		glow.visible = near > 0.01
+		glow.modulate.a = near * (0.85 if reduced else 0.65 + 0.35 * sin(time * 6.0))
 
 
 # --- Tiro, vara e linha ----------------------------------------------------------------------------------------------
@@ -496,7 +540,7 @@ func _step_rod(delta: float) -> void:
 			tip = Vector2(-10.0, -172.0) + Vector2(18.0, 74.0) * bend + Vector2(run.fight.lean * 16.0, 0.0)
 			if run.line.heat > 0.74 and not reduced:
 				tip += Vector2(sin(time * 63.0), cos(time * 49.0)) * 3.2
-			ctrl = Vector2(lerpf(butt.x, tip.x, 0.55) - 6.0, tip.y - 40.0 + 6.0 * bend)
+			ctrl = Vector2(lerpf(butt.x, tip.x, 0.55) - 6.0, tip.y - 26.0 + 2.0 * bend)
 	var blend := 1.0 if delta <= 0.0 else minf(1.0, delta * 16.0)
 	_tip = _tip.lerp(tip, blend)
 	_rod_butt = butt
@@ -599,8 +643,10 @@ func _draw_bg() -> void:
 	var water_top := sy
 	var tint := NIGHT_WATER if night else Color.WHITE
 	# Água (a imagem cobre os três fundos).
-	_bg.draw_texture_rect(LakeArt.tex("water"), Rect2(-4.0, water_top, 368.0, WATER_H + 24.0), false, tint)
-	var bottom := water_top + WATER_H + 20.0
+	var wide := 368.0 * WATER_DRAW
+	var tall := (WATER_H + 24.0) * WATER_DRAW
+	_bg.draw_texture_rect(LakeArt.tex("water"), Rect2(180.0 - wide * 0.5, water_top, wide, tall), false, tint)
+	var bottom := water_top + tall
 	if bottom < height_u + 20.0:
 		_bg.draw_rect(Rect2(-4.0, bottom, 368.0, height_u + 20.0 - bottom), DEEP)
 	_draw_rays(sy)
@@ -747,7 +793,7 @@ func _draw_rod() -> void:
 	var ctrl := to_view(_rod_ctrl)
 	if maxf(butt.y, tip.y) < -20.0:
 		return
-	var unit := 196.0 / float(texture.get_width())
+	var unit := ROD_LENGTH / float(texture.get_width())
 	var n := ROD_SEGMENTS + 1
 	var normal := Vector2.UP
 	for i in n:
@@ -758,18 +804,32 @@ func _draw_rod() -> void:
 			normal = d.orthogonal().normalized()
 			if normal.y > 0.0 and d.x >= 0.0:
 				normal = -normal
-		var thick := lerpf(1.15, 0.9, t)
-		_rod_pts[i] = p + normal * axis * unit * thick
-		_rod_pts[n + i] = p - normal * (h - axis) * unit * thick
+		var grip := clampf((0.22 - t) / 0.05, 0.0, 1.0)
+		var band := lerpf(14.0, 9.0, t)
+		var above := lerpf(minf(axis, band), axis, grip)
+		var below := lerpf(minf(h - axis, band), h - axis, grip)
+		var thick := lerpf(1.2, 0.85, t)
+		_rod_pts[i] = p + normal * above * unit * thick
+		_rod_pts[n + i] = p - normal * below * unit * thick
+		_rod_uvs[i] = Vector2(t, (axis - above) / h)
+		_rod_uvs[n + i] = Vector2(t, (axis + below) / h)
 	RenderingServer.canvas_item_add_triangle_array(_gear.get_canvas_item(), _rod_idx, _rod_pts, _rod_col, _rod_uvs,
 			PackedInt32Array(), PackedFloat32Array(), texture.get_rid())
+	# Passadores de linha, redondos e limpos, por dentro da curva.
+	for t: float in _guides:
+		var at := _bezier(butt, ctrl, tip, t)
+		var d := ((ctrl - butt).lerp(tip - ctrl, t)).normalized()
+		var under := d.orthogonal() if d.orthogonal().y > 0.0 else -d.orthogonal()
+		var ring := at + under * 4.2
+		_gear.draw_arc(ring, 2.6, 0.0, TAU, 14, Color("5a3608"), 2.2, true)
+		_gear.draw_arc(ring, 2.6, 0.0, TAU, 14, Color("f0b437"), 1.1, true)
+	_gear.draw_circle(tip, 2.2, Color("5a3608"), true, -1.0, true)
 
 
 func _draw_gear() -> void:
 	var sy := surface_y()
 	_draw_surface(sy)
 	_draw_bubbles()
-	_draw_critters()
 	_draw_rod()
 	_draw_line()
 	_draw_lure()
@@ -865,6 +925,8 @@ func _draw_float(_sy: float) -> void:
 
 func _draw_bubbles() -> void:
 	var texture := LakeArt.tex("bubble")
+	if run.state in ["caught", "escaped"]:
+		return
 	for bubble: Dictionary in run.bubbles:
 		if bool(bubble.taken):
 			continue
@@ -895,12 +957,12 @@ func _draw_critters() -> void:
 		var at := to_view(critter.prev.lerp(critter.pos, alpha))
 		var size_u := LakeArt.size(critter.kind)
 		var wobble := 0.0 if reduced else sin(time * 6.0) * 0.09
-		_gear.draw_set_transform(at, wobble * critter.dir, Vector2(float(critter.dir), 1.0))
-		_gear.draw_texture_rect(LakeArt.tex(critter.kind), Rect2(-size_u * 0.5, size_u), false)
-		_gear.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_critters.draw_set_transform(at, wobble * critter.dir, Vector2(float(critter.dir), 1.0))
+		_critters.draw_texture_rect(LakeArt.tex(critter.kind), Rect2(-size_u * 0.5, size_u), false)
+		_critters.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if not critter.leaving:
 			var beat := fposmod(time * 1.4, 1.0)
-			_gear.draw_arc(at, 34.0 + beat * 14.0, 0.0, TAU, 32, Color(1.0, 0.96, 0.8, 0.9 * (1.0 - beat)), 3.0, true)
+			_critters.draw_arc(at, 34.0 + beat * 14.0, 0.0, TAU, 32, Color(1.0, 0.96, 0.8, 0.9 * (1.0 - beat)), 3.0, true)
 
 
 func _draw_net() -> void:

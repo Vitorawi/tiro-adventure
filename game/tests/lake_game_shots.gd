@@ -137,11 +137,14 @@ func _warn(kind: String) -> Callable:
 
 func _run() -> void:
 	var gif := false
+	var perf := false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
 		elif arg == "--gif":
 			gif = true
+		elif arg == "--perf":
+			perf = true
 	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()
@@ -163,10 +166,12 @@ func _run() -> void:
 		(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
 	await create_timer(0.6).timeout
-	var size := root.get_visible_rect().size
+	var size := Vector2(DisplayServer.window_get_size())
 	out = ProjectSettings.globalize_path("res://").path_join("../build/screenshots/pesca_v2/jogo/%dx%d" % [int(size.x), int(size.y)]).simplify_path()
 	DirAccess.make_dir_recursive_absolute(out)
-	if gif:
+	if perf:
+		await _perf()
+	elif gif:
 		await _gif()
 	else:
 		await _stills()
@@ -212,7 +217,7 @@ func _stills() -> void:
 	await _moment("d5_no_solta", 8, "reel_rod", "bait_dough", hot, 0.12, "holder")
 	await _moment("d6_salto", 10, "reel_rod", "bait_dough", _fight_mood("jump"), 0.35)
 	await _moment("d7_lodo", 10, "reel_rod", "bait_dough", _fight_mood("dive"), 0.5)
-	await _moment("d8_preso", 10, "reel_rod", "bait_dough", _fight_mood("stuck"), 0.5, "good", 24)
+	await _moment("d8_preso", 8, "bamboo_rod", "bait_worm", _fight_mood("stuck"), 0.5, "good", 40)
 	await _moment("d9_cansado", 8, "bamboo_rod", "bait_worm", _fight_mood("tired"), 0.5)
 	if _want("e0_choque") or _want("n1_noite"):
 		state.call("dev_week_hour", 21)
@@ -310,6 +315,13 @@ func _tutorial() -> void:
 	_run_of().call("release")
 	game.call("advance", 1.0)
 	await _shot("t4_puxe")
+	# O peixe espera (o relógio dele parou, o robô também): o puxão é feito na mão.
+	var run := _run_of()
+	var fight: RefCounted = run.get("fight")
+	var side := int(fight.get("warn_dir")) if float(fight.get("warn_left")) > 0.0 else int(fight.get("run_dir"))
+	run.call("press", 0.0)
+	run.call("drag", -float(side) * 200.0)
+	game.call("advance", 0.6)
 	_brain("good")
 	await _until(_fight_mood("tired"))
 	game.call("advance", 0.4)
@@ -345,3 +357,41 @@ func _gif() -> void:
 			if tail > 30:
 				break
 	print("gif frames ", frame)
+
+
+## Tempo de cada quadro (ms), sem vsync, com o jogo correndo sozinho e o robô jogando.
+func _perf() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var times := {"atrair": [] as Array[float], "briga": [] as Array[float]}
+	for round_index in 6:
+		await _close()
+		state.call("cancel_lake")
+		state.call("dev_lake_ready", 8, "reel_rod", "bait_dough", "", "")
+		game = (load(GAME) as GDScript).call("open", main, {})
+		await create_timer(0.8).timeout
+		_brain("good")
+		var last := Time.get_ticks_usec()
+		var guard := 0
+		while guard < 20000 and str(game.get("phase")) == "play":
+			await process_frame
+			guard += 1
+			var now := Time.get_ticks_usec()
+			var kind := str(_run_of().get("state"))
+			if kind == "lure" or kind == "nibble":
+				(times.atrair as Array).append((now - last) / 1000.0)
+			elif kind == "fight":
+				(times.briga as Array).append((now - last) / 1000.0)
+			last = now
+		if (times.briga as Array).size() > 3000:
+			break
+	for key: String in times:
+		var list: Array = times[key]
+		if list.is_empty():
+			continue
+		list.sort()
+		var total := 0.0
+		for value: float in list:
+			total += value
+		print("PERF %s: %d quadros, media %.2f ms, p95 %.2f ms, max %.2f ms" % [key, list.size(), total / list.size(),
+				list[int(list.size() * 0.95)], list[list.size() - 1]])

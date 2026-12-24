@@ -1,0 +1,381 @@
+extends SceneTree
+## Tela da lagoa (pesca v2) com toque de verdade (`push_input`): abrir pelo mapa, lançar, atrair, fisgar, brigar,
+## recolher, cartão, pescar mais, sair no meio, a primeira pesca com a vovó, sem isca e geladeira cheia.
+## --headless --path game -s res://tests/lake_game_test.gd
+
+const BOT := "res://tests/helpers/lake_bot.gd"
+
+var failures := 0
+var state: Node
+var main: Control
+var farm: Control
+var game: Control
+var bot: GDScript
+var phases := {}
+var _down := false
+var _at := Vector2(180.0, 600.0)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("LAGOA: " + message)
+
+
+func _frames(count: int = 3) -> void:
+	for i in count:
+		await process_frame
+
+
+func _lake() -> Control:
+	return (load("res://scripts/ui/lake_game.gd") as GDScript).get("current") as Control
+
+
+func _running() -> bool:
+	return bool((load("res://scripts/ui/lake_game.gd") as GDScript).call("running"))
+
+
+func _fishing() -> RefCounted:
+	return state.get("fishing")
+
+
+func _count(item: String) -> int:
+	return int((state.get("inventory") as RefCounted).call("count", item))
+
+
+func _run_of() -> RefCounted:
+	return game.get("run")
+
+
+func _now() -> String:
+	return str(_run_of().get("state"))
+
+
+func _fish_total() -> int:
+	var total := 0
+	var fish: Dictionary = root.get_node("Database").fishing.fish
+	for id: String in fish:
+		total += _count(id)
+	return total
+
+
+# --- Toque de verdade ---------------------------------------------------------------------------------------------
+
+func _press(at: Vector2) -> void:
+	_at = at
+	_down = true
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.pressed = true
+	event.position = at
+	root.push_input(event, true)
+
+
+func _lift() -> void:
+	if not _down:
+		return
+	_down = false
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.pressed = false
+	event.position = _at
+	root.push_input(event, true)
+
+
+func _drag(dx: float) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = 0
+	_at.x += dx
+	event.position = _at
+	event.relative = Vector2(dx, 0.0)
+	root.push_input(event, true)
+
+
+func _tap(at: Vector2) -> void:
+	_press(at)
+	_lift()
+
+
+func _click(name_text: String) -> bool:
+	var button := game.find_child(name_text, true, false) as BaseButton
+	if button == null:
+		check(false, "botão ausente: " + name_text)
+		return false
+	button.pressed.emit()
+	return true
+
+
+# --- Passos ---------------------------------------------------------------------------------------------------------
+
+func _open() -> void:
+	if _running():
+		_lake().call("cancel")
+	await _frames()
+	_down = false
+	phases.clear()
+	farm.call("open_fishing")
+	await _frames()
+	game = _lake()
+	check(game != null and _running(), "tocar na lagoa abre a tela")
+	if game == null:
+		return
+	# Relógio na mão do teste.
+	game.set("manual", true)
+	game.set_process(false)
+	game.call("advance", 0.1)
+
+
+func _advance(seconds: float = 1.0 / 60.0) -> void:
+	game.call("advance", seconds)
+	var guide: Node = game.get("guide")
+	if bool(guide.get("active")) and str(guide.get("phase")) != "":
+		phases[str(guide.get("phase"))] = true
+
+
+func _cast() -> void:
+	_press(Vector2(180, 560))
+	_advance(0.2)
+	_drag(30.0)
+	_advance(0.2)
+	_lift()
+	check(_now() == "cast", "arrastar e soltar lança (%s)" % _now())
+
+
+## Atrai com o robô até a mordida; a fisgada é um toque de verdade.
+func _attract_and_hook() -> bool:
+	for attempt in 3:
+		var brain: RefCounted = bot.get("Brain").new("good", bot.get("SKILLS"), 11 + attempt)
+		for i in 60 * 60:
+			var now := _now()
+			if now == "bite":
+				for j in 12:
+					_advance()
+				_tap(Vector2(180, 600))
+				_advance()
+				if _now() == "fight":
+					return true
+				break
+			if now in ["lure", "nibble"]:
+				brain.call("think", _run_of())
+				if now == "nibble" and bool(_run_of().get("holding")):
+					_run_of().call("release")
+			elif now == "aim":
+				_cast()
+			_advance()
+	check(false, "a mordida não veio (%s)" % _now())
+	return false
+
+
+## Briga e rede só com o dedo: segura, puxa para o lado contrário, solta no salto e no mergulho.
+func _fight(until_state: String = "") -> void:
+	for i in 60 * 120:
+		var run := _run_of()
+		var now := _now()
+		if now == until_state or str(game.get("phase")) != "play":
+			break
+		if now == "fight":
+			var fight: RefCounted = run.get("fight")
+			var warning := float(fight.get("warn_left")) > 0.0
+			var mood := str(fight.get("warn_kind")) if warning else str(fight.get("mood"))
+			var side := int(fight.get("warn_dir")) if warning else int(fight.get("run_dir"))
+			if mood in ["dive", "jump", "shock"] or float(run.get("line").get("heat")) > 0.8:
+				_lift()
+			else:
+				if not _down:
+					_press(Vector2(180, 620))
+				if mood == "stuck":
+					_drag(60.0 if (i / 8) % 2 == 0 else -60.0)
+				elif side != 0 and float(fight.get("lean")) * side > -0.8:
+					_drag(-side * 16.0)
+		elif now == "net":
+			if bool(run.call("in_net")):
+				_lift()
+				_tap(Vector2(180, 620))
+		_advance()
+
+
+func _land() -> void:
+	for i in 600:
+		if str(game.get("phase")) != "landed":
+			return
+		_advance()
+
+
+func _restored() -> void:
+	await _frames()
+	check(not _running(), "a lagoa fechou")
+	check((main.get("_hud") as Control).visible, "o HUD voltou")
+	check(not bool(main.call("tabs_hidden")), "as abas voltaram")
+	check((main.get_node("Layout/Screens") as Control).visible, "a tela de trás voltou")
+	check(not bool(main.call("minigame_running")), "a casca sabe que acabou")
+
+
+func _reset(baits: int = 10) -> void:
+	if _running():
+		_lake().call("cancel")
+	await _frames()
+	state.call("cancel_lake")
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	state.call("_mark_all_seen")
+	state.call("finish_fishing_tutorial")
+	state.call("dev_week_goto", 3)
+	state.call("dev_week_hour", 14)
+	state.call("dev_content_day", 6)
+	state.call("dev_give_rod", "bamboo_rod")
+	var inventory: RefCounted = state.get("inventory")
+	inventory.call("from_dict", {})
+	if baits > 0:
+		inventory.call("add", "bait_worm", baits)
+
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	root.size = Vector2i(360, 780)
+	state = root.get_node("GameState")
+	bot = load(BOT)
+	Motion.reduced = true
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	state.call("dev_unlock_everything")
+	state.call("_mark_all_seen")
+	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await _frames(4)
+	main.call("_on_world_requested", "farm", "")
+	main.call("show_screen", &"map")
+	await _frames(4)
+	for member: String in ["_celebration", "_welcome", "_walk_result"]:
+		(main.get(member) as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+	farm = main.find_child("World_farm", true, false)
+
+	await _test_catch_and_exit()
+	await _test_tutorial()
+	await _test_no_bait()
+	await _test_full_fridge()
+
+	if _running():
+		_lake().call("cancel")
+	await _frames()
+	print("LAKE_GAME_TEST: %s" % ("PASS" if failures == 0 else "%d FALHAS" % failures))
+	quit(1 if failures else 0)
+
+
+func _test_catch_and_exit() -> void:
+	await _reset()
+	await _open()
+	check(not (main.get("_hud") as Control).visible, "o HUD some na lagoa")
+	check(bool(main.call("tabs_hidden")), "as abas somem na lagoa")
+	# Um segundo dedo não faz nada.
+	_press(Vector2(180, 560))
+	var other := InputEventScreenTouch.new()
+	other.index = 1
+	other.pressed = true
+	other.position = Vector2(40, 400)
+	root.push_input(other, true)
+	_advance(0.1)
+	check(int(game.get("_finger")) == 0, "só o primeiro dedo vale")
+	_lift()
+	_advance(0.1)
+	var baits := _count("bait_worm")
+	var before := _fish_total()
+	if not await _attract_and_hook():
+		return
+	check(_count("bait_worm") == baits - 1, "a fisgada gasta a isca")
+	_fight()
+	_land()
+	if str(game.get("phase")) != "card":
+		check(false, "o peixe devia estar na rede (%s / %s)" % [str(game.get("phase")), _now()])
+		return
+	var out: Dictionary = game.get("outcome")
+	check(bool(out.caught), "pegou")
+	check(_fish_total() == before + int(out.qty), "o peixe entra uma vez só")
+	for node_name: String in ["ResultFish", "ResultName", "ResultCm", "ResultPaws", "ResultAgain"]:
+		check(game.find_child(node_name, true, false) != null, "cartão sem " + node_name)
+	_advance(1.0)
+	check(_fish_total() == before + int(out.qty), "o cartão aberto não entrega de novo")
+	_click("ResultAgain")
+	await _frames()
+	_advance(0.2)
+	check(str(game.get("phase")) == "play" and _now() == "aim", "Pescar mais volta à mira")
+	# Sair no meio da briga pergunta; fora dela sai na hora.
+	_cast()
+	if not await _attract_and_hook():
+		return
+	baits = _count("bait_worm")
+	_click("LakeExit")
+	_advance(0.1)
+	check(game.find_child("LakeConfirm", true, false) != null, "sair na briga pergunta")
+	_click("ConfirmKeep")
+	await _frames()
+	check(_running() and not bool(game.get("confirming")), "Continuar segue a briga")
+	_click("LakeExit")
+	_advance(0.1)
+	_click("ConfirmEnd")
+	await _restored()
+	check(_count("bait_worm") == baits + 1, "desistir devolve a isca (%d)" % _count("bait_worm"))
+	check((_fishing().get("cast") as Dictionary).is_empty(), "sem pesca pendurada")
+	await _open()
+	_click("LakeExit")
+	await _restored()
+
+
+func _test_tutorial() -> void:
+	await _reset()
+	_fishing().set("tutorial", {"step": 0, "done": false})
+	await _open()
+	_advance(0.3)
+	check(game.find_child("GuideBalloon", true, false) != null and phases.has("aim"), "a vovó ensina a lançar")
+	_cast()
+	if not await _attract_and_hook():
+		return
+	_fight()
+	_land()
+	check(str(game.get("phase")) == "card", "a primeira pesca não falha (%s / %s)" % [str(game.get("phase")), _now()])
+	for step: String in ["aim", "lure", "bite", "pull", "reel", "net"]:
+		check(phases.has(step), "tutorial sem o passo " + step)
+	check(bool(state.call("fishing_tutorial_done")), "tutorial concluído")
+	_click("LakeExit")
+	await _restored()
+
+
+func _test_no_bait() -> void:
+	await _reset(0)
+	await _open()
+	_advance(0.2)
+	var title := game.find_child("BoxTitle", true, false) as Label
+	check(title != null and title.text == "Sem minhoca", "sem isca a caixa avisa")
+	check(game.find_child("BoxGet", true, false) != null, "sem isca há o botão de conseguir")
+	_press(Vector2(180, 200))
+	_lift()
+	check(_now() == "aim", "com a caixa aberta o toque não lança")
+	_click("BoxClose")
+	await _restored()
+
+
+func _test_full_fridge() -> void:
+	await _reset()
+	(state.get("inventory") as RefCounted).call("add", "fish_cara", 999)
+	await _open()
+	var before := _fish_total()
+	_cast()
+	if not await _attract_and_hook():
+		return
+	_fight()
+	_land()
+	check(str(game.get("phase")) == "card" and game.find_child("ResultRoom", true, false) != null, "geladeira cheia: abrir espaço ou soltar")
+	check(_fish_total() == before, "nada entra com a geladeira cheia")
+	_click("ResultRelease")
+	await _frames()
+	_advance(0.2)
+	check((_fishing().get("cast") as Dictionary).get("pending_result", null) == null, "soltar limpa o peixe que esperava")
+	check(_fish_total() == before, "soltar não entrega")
+	_click("LakeExit")
+	await _restored()

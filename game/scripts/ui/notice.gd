@@ -163,7 +163,8 @@ func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable
 		kind = "info"
 	if kind not in KINDS:
 		kind = "info"
-	if kind == "info" and in_minigame.is_valid() and bool(in_minigame.call()):
+	# A lagoa guarda o aviso (a casca bloqueia a fila) e mostra depois de fechar.
+	if kind == "info" and in_minigame.is_valid() and bool(in_minigame.call()) and not LakeGame.running():
 		return
 	# Sem repetir: o mesmo aviso (tipo + texto) já na fila é descartado; se já está na tela, só renova a espera e dá
 	# um pulinho (ex.: colher vários canteiros com o silo cheio avisa uma vez, não uma por canteiro).

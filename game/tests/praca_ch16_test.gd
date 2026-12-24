@@ -61,7 +61,7 @@ func _data() -> void:
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 16, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main", "%s é passo principal" % pair[1])
 	check(str(by_id.cow_buy.steps[0].target) == "AnimalAction" and str(by_id.cow_buy.steps[1].target) == "Buy_cow_white", "a lição da vaca vai do cercadinho à loja")
-	check(str(by_id.big_fish.steps[1].target) == "Rod_reel_rod" and str(by_id.big_fish.steps[4].target) == "CastButton", "a lição do peixe escolhe a vara e arremessa")
+	check(by_id.big_fish.steps.size() == 1 and str(by_id.big_fish.steps[0].target) == "@place_fishing", "a lição do peixe leva à lagoa; lá a tela ensina")
 
 
 func _plant_wheat() -> void:
@@ -192,65 +192,60 @@ func _story() -> void:
 	_quiet()
 	check(_progress().claimed_quests.has("farm_milk_porridge") and _main() == "farm_big_fish", "o mingau entregou sozinho; próximo: o peixe grande (%s)" % _main())
 
-	# 6. Peixe grande: Ir abre a pesca -> vara de molinete -> massa de milho -> Arremessar; o resto é o minigame de sempre.
+	# 6. Peixe grande: Ir leva à lagoa; a caixa de pesca abre sozinha -> molinete -> massa de milho -> pescar.
 	state.call("choose_rod", "bamboo_rod")
 	state.get("inventory").call("add", "bait_worm", 3)
 	await create_timer(1.0).timeout
 	await _pill_go("big_fish")
-	guide = await _wait_any("big_fish", [1, 0], 160)
-	await _guide_ok(guide, "vara do peixe grande")
+	guide = await _wait_any("big_fish", [0], 160)
+	await _guide_ok(guide, "lagoa do peixe grande")
 	if guide == null:
 		return
-	if int(guide.get("step")) == 0:
-		await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
-		guide = await _wait_any("big_fish", [1], 160)
-		await _guide_ok(guide, "vara do peixe grande")
-	var rod := _visible("Rod_reel_rod")
-	check(rod != null, "a vara de molinete na bandeja da pesca")
-	if rod == null:
-		return
-	await _tap(rod)
-	guide = await _wait_any("big_fish", [2])
-	await _guide_ok(guide, "massa de milho")
-	var bait := _visible("Bait_bait_dough")
-	check(bait != null, "a massa de milho na bandeja")
-	if bait == null:
-		return
-	await _tap(bait)
-	guide = await _wait_any("big_fish", [4])
-	await _guide_ok(guide, "arremessar")
-	var cast := _visible("CastButton") as Button
-	check(cast != null, "o botão Arremessar")
-	if cast == null:
-		return
-	var panel: Node = main.find_child("FishingPanel", true, false)
-	panel.set("power_override", 0.5)
-	cast.button_down.emit()
-	cast.button_up.emit()
-	await create_timer(0.6).timeout
-	var flow: Node = main.find_child("World_farm", true, false).call("fishing_flow")
-	check(str(flow.get("state")) == "waiting", "a linha foi lançada: " + str(flow.get("state")))
-	check(not (main.find_child("WeekTutorial", true, false) as Control).visible, "com a linha na água o guia sai da frente")
-	var cast_state: Dictionary = state.get("fishing").cast
-	cast_state["at"] = float(state.call("now")) - float(cast_state.wait) - 0.05
-	state.call("update_fishing")
-	await frames(6)
-	check(bool(flow.call("handle_tap")), "fisga na mordida")
-	var game := main.find_child("FishingGame", true, false)
-	check(game != null, "o minigame abriu")
+	await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
+	await create_timer(1.0).timeout
+	var lake_script := load("res://scripts/ui/lake_game.gd") as GDScript
+	var game := lake_script.get("current") as Control
+	check(game != null, "tocar na lagoa abre a tela da pesca")
 	if game == null:
 		return
-	game.set("_paused", true)
-	var sim: Object = game.get("sim")
-	sim.meter = 0.995
-	var guard := 0
-	while not sim.finished and guard < 3000:
-		sim.step(sim.fish_y > sim.bar_y + sim.bar_h / 2.0, 1.0 / 60.0)
-		guard += 1
-	game.call("_finish")
-	game.set("_result_ready_at", 0.0)
-	await frames(6)
-	flow.call("end")
+	check(not (main.find_child("WeekTutorial", true, false) as Control).visible, "com a lagoa aberta o guia sai da frente")
+	var rod := game.find_child("Rod_reel_rod", true, false) as BaseButton
+	check(rod != null, "a caixa de pesca abre sozinha com a vara de molinete")
+	if rod == null:
+		return
+	rod.pressed.emit()
+	await frames(4)
+	var bait := game.find_child("Bait_bait_dough", true, false) as BaseButton
+	check(bait != null, "a massa de milho na caixa")
+	if bait == null:
+		return
+	bait.pressed.emit()
+	await frames(4)
+	(game.find_child("BoxOk", true, false) as BaseButton).pressed.emit()
+	await frames(4)
+	var bot := load("res://tests/helpers/lake_bot.gd") as GDScript
+	game.set("manual", true)
+	game.set_process(false)
+	# Até vir um dos peixes do ensopado (a massa também atrai outros do Meio).
+	var stew := false
+	for attempt in 30:
+		var brain: RefCounted = bot.get("Brain").new("good", bot.get("SKILLS"), 5 + attempt)
+		game.set("robot", func(run: Object) -> void: brain.call("think", run))
+		var guard := 0
+		while str(game.get("phase")) in ["play", "landed"] and guard < 60 * 180:
+			game.call("advance", 1.0 / 60.0)
+			guard += 1
+		if str(game.get("phase")) == "card":
+			stew = str((game.get("outcome") as Dictionary).fish) in ["fish_carp", "fish_pacu", "fish_tambaqui"]
+			if stew:
+				break
+			game.call("again")
+			await frames(2)
+		if int(state.get("inventory").call("count", "bait_dough")) <= 0:
+			state.get("inventory").call("add", "bait_dough", 3)
+	check(str(game.get("phase")) == "card", "o peixe veio: " + str(game.get("phase")))
+	game.call("leave")
+	await create_timer(0.5).timeout
 	await frames(4)
 	_quiet()
 	check(_stat("fish_big") >= 1, "pegou um peixe grande (massa de milho)")
