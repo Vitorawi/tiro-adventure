@@ -81,6 +81,21 @@ def region() -> None:
     save("regiao", img2, 86, center=(522, 330))
 
 
+def faces() -> None:
+    """Os peixes de frente, encarando (chamar o peixe), os olhos no escuro e a migalha."""
+    img = Image.open(SHEET.parent / "encarando.png").convert("RGBA")
+    img.putalpha(img.getchannel("A").point(lambda q: max(0, min(255, round((q - 16) * 255 / 230)))))
+    rows, cols = (0, 438, 867, 1292, 1536), (0, 665, 1350, 2048)
+    cells = [("frente_lambari", 96), ("frente_tilapia", 116), ("frente_carpa", 114), ("frente_pacu", 118), ("frente_tambaqui", 126), ("frente_cascudo", 118),
+             ("frente_traira", 106), ("frente_pintado", 116), ("frente_poraque", 112), ("olhos_fechados", 0), ("olhos_abertos", 0), ("migalha", 14)]
+    for i, (name, tall) in enumerate(cells):
+        part = img.crop((cols[i % 3], rows[i // 3], cols[i % 3 + 1], rows[i // 3 + 1]))
+        part = part.crop(part.getchannel("A").point(lambda q: 255 if q > 30 else 0).getbbox())
+        k = tall * PX / part.height if tall else 92 * PX / part.width
+        part = part.resize((round(part.width * k), round(part.height * k)), Image.LANCZOS)
+        save(name, part, center=(part.width / 2, part.height / 2))
+
+
 def scenery() -> None:
     shore = Image.open(LAKE / "shore.webp").convert("RGB").crop((0, 0, 1536, 890))
     unit = 330 / 890
@@ -103,7 +118,8 @@ def main() -> None:
     ART.mkdir(parents=True, exist_ok=True)
     for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
                  "duel_knob", "hand", "mark_x", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
-                 "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert"]:
+                 "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert",
+                 "tiro_reach_0", "tiro_reach_1", "tiro_wag", "tiro_curious", "bait_worm", "bait_dough", "bait_lure", "card", "card_gold"]:
         from_game(name)
     for fish, src in {"lambari": "fish_lambari", "tilapia": "fish_tilapia", "carpa": "fish_carp", "pacu": "fish_pacu", "tambaqui": "fish_tambaqui",
                       "cascudo": "fish_cascudo", "traira": "fish_traira", "pintado": "fish_pintado", "poraque": "fish_poraque"}.items():
@@ -113,6 +129,7 @@ def main() -> None:
     gold_ring()
     sheet_pieces()
     region()
+    faces()
     scenery()
     for old in ART.glob("*.webp"):
         if old.stem not in out:
@@ -120,7 +137,7 @@ def main() -> None:
     CACHE.write_text(json.dumps(cache), encoding="utf-8")
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
-        if f.name in ("index.html", "tela.js", "motor.js"):
+        if f.name in ("index.html", "tela.js", "motor.js", "chamar.js"):
             shutil.copy2(f, OUT / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
