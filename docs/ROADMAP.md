@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Pesca: briga nova em três peixes (24/12/2026, publicado a pedido do Vitor).** Argola na patinha no Lambari, Tambaqui e Pintado, para o Vitor sentir no celular. Próximo: opinião dele (fácil demais? o Pintado cansa? o dedo tampa?), depois os outros peixes, lendas e a aula, e apagar a briga antiga. O robô quase sempre ganha, o que não prova facilidade para gente. `lake_state_test` falhou uma vez e passou nas repetições; causa não achada.
+
 **Pesca v2, ajustes 2 (24/12/2026, publicado a pedido do Vitor).** Dicas ilustradas, isca no dedo e fisgada puxando, raridade nos peixes, janelas da lagoa com as peças oficiais e toque no peixe abrindo o almanaque. Ver `docs/plans/pesca_v2/07_AJUSTES_2.md`. Próximo: revisão do Vitor, publicar quando ele pedir e testar no celular.
 
 **Filtros da Mochila parados no iPhone (24/12/2026, publicado a pedido do Vitor).** Dedo solto com outro identificador travava a `LiveBox`; corrigido na raiz para todas as listas. Teste novo `bag_touch_test`. Pendente: conferir no celular do Vitor.
