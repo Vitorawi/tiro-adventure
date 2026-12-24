@@ -28,13 +28,22 @@ for (const id of Object.keys(FISH)) for (const diff of ['calmo', 'normal', 'brav
   for (let i = 0; i < n; i++) { while (k < log.length && log[k][0] === i) { r[log[k][1]](...log[k][2]); k++; } r.step(); r.events.length = 0; }
   ok(r.state === d.state && Math.abs(r.time - d.time) < 1e-9 && r.knots === d.knots, `${id} ${diff} refeita igual (${r.state}/${d.state}, ${r.time.toFixed(2)}/${d.time.toFixed(2)})`);
 }
-// no azul só o dedo para cima conta
+// azul: cada toque conta; riscar em qualquer direção também; o tempo espera o primeiro toque
 {
-  const d = new Duel('lambari', { seed: 3 }); d.press(); d.beginPull();
-  for (let i = 0; i < 20; i++) { d.move(8, 0); d.step(); } ok(d.pumpCount === 0, 'de lado não puxa');
-  for (let i = 0; i < 20; i++) { d.move(0, 3); d.step(); } ok(d.pumpCount === 0, 'para baixo não puxa');
-  for (let i = 0; i < 12; i++) { d.move(0, -4); d.step(); } ok(d.pumpCount === 1, 'subir uma vez puxa uma (' + d.pumpCount + ')');
-  d.release(); d.step(); d.press(); for (let i = 0; i < 12; i++) { d.move(0, -4); d.step(); } ok(d.pumpCount === 2, 'levantar e encostar puxa de novo (' + d.pumpCount + ')');
+  const blue = () => { const d = new Duel('lambari', { seed: 3 }); d.press(); for (let i = 0; i < 30; i++) d.step(); d.release(); d.beginPull(); return d; };
+  let d = blue(); const left = d.phaseLeft;
+  for (let i = 0; i < 40; i++) d.step(); ok(d.phaseLeft === left && !d.pulling, 'o tempo espera o primeiro toque');
+  ok(d.press() === true && d.pumpCount === 1, 'encostar é um toque'); ok(d.tap() === true && d.pumpCount === 2, 'segundo dedo conta');
+  for (let i = 0; i < 12; i++) d.step(); ok(Math.abs(d.length - 7) < 0.05, 'dois toques puxam um pedaço (' + d.length.toFixed(2) + ')'); ok(d.phaseLeft < left, 'depois do toque o tempo corre');
+  for (const [dx, dy] of [[0, 5], [0, -5], [5, 0], [-5, 0]]) { const n = d.pumpCount; for (let i = 0; i < 10; i++) d.move(dx, dy); ok(d.pumpCount === n + 1, `riscar ${dx},${dy} conta um`); }
+  const n = d.pumpCount; while (d.pumpCount < d.pumpNeed) d.tap(); ok(d.tap() === false && d.pumpCount === d.pumpNeed, 'cheio não passa (' + n + ')');
+  d.release(); for (let i = 0; i < 20; i++) d.step(); ok(d.phase === 'warn', 'depois do azul vem o aviso');
+}
+// vermelho: quem para de bater ganha a força; quem toca no vermelho esquenta a linha, sem perder um nó de uma vez
+{
+  const red = (touches) => { const d = new Duel('lambari', { seed: 3 }); d.press(); for (let i = 0; i < 30; i++) d.step(); d.release(); d.beginPull(); while (d.pumpCount < d.pumpNeed) d.tap(); while (d.phase !== 'red') d.step(); for (let i = 0; i < 16; i++) d.step(); for (let i = 0; i < touches; i++) { d.press(); d.step(); d.release(); d.step(); } const hot = d.heat; while (d.phase === 'red') d.step(); return [d, hot]; };
+  const [calm, cool] = red(0), [bad1, h1] = red(1), [, h3] = red(3);
+  ok(cool === 0 && calm.stats.redOk === 1 && calm.stats.redLate === 0, 'parar na hora vale'); ok(h1 > 0.05 && h1 < 0.5 && bad1.stats.redLate === 1 && bad1.stats.redOk === 0, 'um toque esquenta um pouco (' + h1.toFixed(2) + ')'); ok(h3 > h1 * 2, 'três toques esquentam mais (' + h3.toFixed(2) + ')');
 }
 console.log(bad ? bad + ' FALHAS' : 'MOTOR: PASS');
 process.exit(bad ? 1 : 0);

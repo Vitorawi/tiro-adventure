@@ -1,6 +1,6 @@
 'use strict';
 // Laboratório da briga da pesca: o motor. Puro, passo fixo de 1/60 s, sorteio com semente (mulberry32).
-// Regra: dourada = vá junto (enche o anel azul); azul = puxe para cima; vermelha = tire o dedo.
+// Regra: dourada = siga a patinha (enche o anel azul); azul = toque rápido; vermelha = tire o dedo.
 // Coordenadas em u (360 = largura da tela), origem no centro do quadro da patinha, y para baixo.
 // A tela (tela.js) só lê o estado, chama press/move/release/tapDog e consome `events`.
 {
@@ -12,23 +12,25 @@ const BASE = {
   radius: 34, radiusOut: 42, gold: 15, goldOut: 19, goldMult: 1.6,
   ringX: 110, ringY: 82, pawX: 95,
   offGrace: 0.15, offHeat: 0.75, offFlee: 0.6, offDrain: 0.5,
-  freeGrace: 0.55, freeFlee: 0.8, freeDrain: 0.4,
+  freeGrace: 0.75, freeFlee: 0.8, freeDrain: 0.4,
   coolOn: 0.05, coolGold: 0.12, coolFree: 0.3,
-  warn: 0.42, furyWarn: 0.46, red: [0.7, 1.2], redTolerance: 0.15, redHeat: 2.6, rest: 0.3,
+  // o vermelho avisa com tempo de gente (reação medida no celular: 0,6 s) e errar uma vez não tira um nó inteiro
+  warn: 0.62, furyWarn: 0.68, red: [0.7, 1.1], redTolerance: 0.2, redHeat: 1.5, redTouch: 0.2, rest: 0.25,
   letGoPower: 0.2, letGoTire: 0.12, fullPower: 0.15, goldPower: 0.05,
-  pull: { rise: 24, back: 12, gap: 0.16, seconds: 0.16 },
+  // azul: cada toque puxa meio pedaço; riscar o dedo em qualquer direção também vale; o tempo só corre depois do 1º toque
+  taps: { per: 2, stroke: 46, wait: 0.9, bite: 0.1 },
   power: { seconds: 2.0, pumps: 2, slow: 0.35 },
   prize: { wait: [1.2, 2.4], speed: 52, reach: 34, from: 92, to: -82, chance: 0.75 },
   stageRound: 0.35, redSpan: [0.35, 0.7],
   // por rodada (1ª, 2ª, 3ª): a linha perdoa mais no começo e o aviso do vermelho encurta
-  stageHeat: [0.7, 1, 1.2], stageWarn: [1, 0.86, 0.74],
+  stageHeat: [0.7, 1, 1.2], stageWarn: [1, 0.92, 0.85],
   snapHeat: 0.25, snapGrace: 0.9, lineMax: 1.5, farSeconds: 8, maxSeconds: 120, knots: 3,
 };
 
 const DIFF = {
-  calmo: { speed: 0.8, heat: 0.75, warn: 1.25, breath: 0.9, radius: 1.1 },
-  normal: { speed: 1.07, heat: 1.1, warn: 0.95, breath: 1, radius: 1 },
-  bravo: { speed: 1.25, heat: 1.25, warn: 0.85, breath: 1.08, radius: 0.94 },
+  calmo: { speed: 0.8, heat: 0.75, warn: 1.25, breath: 0.9, radius: 1.1, pull: 1.2 },
+  normal: { speed: 1.07, heat: 1.1, warn: 1, breath: 1, radius: 1, pull: 1 },
+  bravo: { speed: 1.25, heat: 1.25, warn: 0.88, breath: 1.08, radius: 0.94, pull: 0.9 },
 };
 
 // ---------------------------------------------------------------- os peixes: jeito, rodadas e puxões
@@ -47,8 +49,8 @@ const FISH = {
     rounds: [{ breath: 4.6 }, { breath: 5.4, clouds: [[-48, 40], [48, 40]], speed: 150 }, { breath: 5.8, clouds: [[-36, 46], [36, 46]], speed: 195, accel: 1000, flip: 0.5, clouddrift: 16 }],
   },
   pacu: {
-    name: 'Pacu', nick: 'o saltitante', style: 'Salta: solte e encoste', trick: 'leap', pumps: 5, pullSeconds: 2.2, heat: 0.85,
-    rounds: [{ breath: 4.0 }, { breath: 4.8, twice: 0.6, fly: 0.56, crouch: 0.35, sway: 42, swaySpeed: 0.75 }, { breath: 5.4, twice: 0.75, calm: [0.6, 1.0], fly: 0.46, crouch: 0.32, sway: 56, swaySpeed: 1.0 }],
+    name: 'Pacu', nick: 'o saltitante', style: 'Salta: solte e encoste', trick: 'leap', pumps: 5, pullSeconds: 2.2, heat: 1.25,
+    rounds: [{ breath: 4.0 }, { breath: 4.8, twice: 0.6, fly: 0.56, crouch: 0.54, sway: 48, swaySpeed: 0.85 }, { breath: 5.4, twice: 0.75, calm: [0.6, 1.0], fly: 0.46, crouch: 0.48, sway: 62, swaySpeed: 1.1 }],
   },
   tambaqui: {
     name: 'Tambaqui', nick: 'o fortão', style: 'Cabo de guerra', trick: 'tug', pumps: 5, pullSeconds: 2.2, heat: 1,
@@ -67,8 +69,8 @@ const FISH = {
     rounds: [{ breath: 5.0 }, { breath: 5.8, tps: 0.4, turns: [0.6, 1.0], reds: 1 }, { breath: 6.4, tps: 0.52, turns: [0.6, 1.0], brake: 0.26, wobble: [34, 72, 1.9], reds: 1 }],
   },
   poraque: {
-    name: 'Poraquê', nick: 'o elétrico', style: 'Conta e dá choque', trick: 'shock', pumps: 5, pullSeconds: 2.1, heat: 0.95,
-    rounds: [{ breath: 4.0 }, { breath: 4.8, beats: [1, 3], beat: 0.36, twice: 0.4, speed: 125 }, { breath: 5.4, beats: [1, 3], beat: 0.28, twice: 0.6, calm: [0.65, 1.05], speed: 165, accel: 900, flip: 0.35 }],
+    name: 'Poraquê', nick: 'o elétrico', style: 'Conta e dá choque', trick: 'shock', pumps: 5, pullSeconds: 2.1, heat: 1.3,
+    rounds: [{ breath: 4.0 }, { breath: 4.8, beats: [2, 3], beat: 0.42, twice: 0.4, speed: 145, accel: 700 }, { breath: 5.4, beats: [2, 4], beat: 0.36, twice: 0.6, calm: [0.65, 1.05], speed: 200, accel: 1100, flip: 0.45 }],
   },
 };
 
@@ -184,11 +186,11 @@ const TRICKS = {
 
   // Pacu: agacha, salta (solte!) e cai no lugar marcado (encoste na hora = bônus).
   leap: {
-    def: { calm: [0.9, 1.4], sway: 30, swaySpeed: 0.55, crouch: 0.38, fly: 0.62, height: 78, land: [-64, 0, 64], twice: 0, tolerance: 0.13, heat: 2.4, bonus: 0.16, reds: 0 },
+    def: { calm: [0.9, 1.4], sway: 30, swaySpeed: 0.55, crouch: 0.6, fly: 0.62, height: 78, land: [-64, 0, 64], twice: 0, tolerance: 0.18, heat: 1.5, bonus: 0.16, reds: 0 },
     begin(d) { d.m = { mode: 'swim', clock: 0, dur: d.rnd(d.t.calm), base: 0, phase: 0, from: 0, to: 0, again: false }; },
     step(d, dt, s) {
       const m = d.m, t = d.t;
-      m.clock += dt * s;
+      m.clock += dt * (m.mode === 'crouch' ? Math.min(s, 1) : s);     // o aviso dura o mesmo em qualquer velocidade
       if (m.mode === 'swim') {
         m.phase += dt * s;
         d.pull = 0.4; d.crouch = 0;
@@ -346,15 +348,15 @@ const TRICKS = {
 
   // Poraquê: anda devagar, acende 1, 2 ou 3 faíscas no ritmo e dá o choque (solte na hora).
   shock: {
-    def: { ends: 72, speed: 84, accel: 460, rest: [0.05, 0.2], flip: 0, stop: 0, wave: 0, calm: [0.8, 1.3], beats: [2, 3], beat: 0.4, shock: 0.45, twice: 0, gap: 0.5, tolerance: 0.12, heat: 2.4, bonus: 0.12, reds: 0 },
+    def: { ends: 72, speed: 84, accel: 460, rest: [0.05, 0.2], flip: 0, stop: 0, wave: 0, calm: [0.8, 1.3], beats: [2, 3], beat: 0.48, shock: 0.45, twice: 0, gap: 0.5, tolerance: 0.18, heat: 1.5, bonus: 0.12, reds: 0 },
     begin(d) { TRICKS.sweep.begin.call(TRICKS.sweep, d); Object.assign(d.m, { mode: 'calm', clock: 0, dur: d.rnd(d.t.calm), again: false }); },
     step(d, dt, s) {
       const m = d.m, t = d.t;
-      m.clock += dt * s;
+      m.clock += dt * (m.mode === 'charge' ? Math.min(s, 1) : s);     // as faíscas contam no mesmo ritmo em qualquer velocidade
       if (m.mode !== 'shock') TRICKS.sweep.step.call(TRICKS.sweep, d, dt, s);
       const beat = t.beat * d.d.warn;
       if (m.mode === 'calm') {
-        if (m.clock >= m.dur) { m.mode = 'charge'; m.clock = 0; d.charge = { n: m.again ? 1 : d.rndInt(t.beats), lit: 1, k: 0 }; d.emit('spark', { n: 1 }); if (d.charge.n === 1) d.setDanger(1); }
+        if (m.clock >= m.dur) { m.mode = 'charge'; m.clock = 0; d.charge = { n: m.again ? 2 : d.rndInt(t.beats), lit: 1, k: 0 }; d.emit('spark', { n: 1 }); if (d.charge.n === 1) d.setDanger(1); }
       } else if (m.mode === 'charge') {
         d.charge.k = clamp(m.clock / beat, 0, 1); d.pull = 0.8;
         if (m.clock >= beat) {
@@ -388,11 +390,11 @@ class Duel {
     this.paw = { x: 0, y: 0 }; this.pawPrev = { x: 0, y: 0 }; this.ring = { x: 0, y: 0 }; this.ringPrev = { x: 0, y: 0 };
     this.holding = false; this.on = false; this.good = false; this.gold = false;
     this.tire = 0; this.heat = 0; this.grace = 0; this.power = 0; this.powerLeft = 0;
-    this.pumpNeed = this.pumps; this.pumpCount = 0; this.pumpAge = 9; this.pumpLift = 0;
+    this.pumpNeed = this.pumps * BASE.taps.per; this.pumpCount = 0; this.pumpAge = 9; this.pulling = false;
     this.prize = null; this.prizes = 0; this.time = 0; this.events = [];
     this.offTime = 0; this.freeTime = 0; this.redHold = 0; this.far = 0; this.chunk = 0; this.chunkRate = 0; this.landAt = -9;
-    this.swing = 0; this.low = 0; this.high = 0; this.armedUp = true; this.pullClock = 0; this.lastPump = -9;
-    this.stats = { on: 0, gold: 0, play: 0, err: 0, errN: 0, windows: [], redOk: 0, redLate: 0, reactRed: [], reactGrab: [], reactPull: [], perfect: 0, snaps: [] };
+    this.swing = 0; this.pullClock = 0; this.touchAt = -9; this.redSince = -9; this.burnt = false;
+    this.stats = { on: 0, gold: 0, play: 0, err: 0, errN: 0, windows: [], redOk: 0, redLate: 0, reactRed: [], reactStop: [], reactGrab: [], reactPull: [], pullTime: 0, pullTaps: 0, perfect: 0, snaps: [] };
     this.dangerAt = -9; this.safeAt = -9; this.pullAt = -9; this.held = false; this.armed = false;
     this.clearTrick();
     this.t = this.merged(0);
@@ -419,61 +421,71 @@ class Duel {
   setDanger(v) {
     if (v > 0 && this.tDanger === 0) this.markDanger();
     if (v === 0 && this.tDanger > 0) this.markSafe();
-    this.tDanger = v; if (v === 2) this.redHold = 0;
+    this.tDanger = v; if (v === 2) this.markRed();
   }
-  markDanger() { this.dangerAt = this.time; this.armed = this.holding; this.redHold = 0; }
+  markDanger() { this.dangerAt = this.time; this.armed = this.holding; this.redHold = 0; this.burnt = false; }
+  markRed() { this.redSince = this.time; this.redHold = 0; }
   markSafe() { this.safeAt = this.time; this.landAt = this.time; this.freeTime = 0; this.offTime = 0; }
+  /** Soltou na hora: força para o Tiro e um pedaço do anel de presente. */
+  letGo() { this.stats.redOk++; this.power = Math.min(1, this.power + BASE.letGoPower); this.bonusNext = true; this.armed = false; this.emit('letgo'); }
+  /** Mexeu no vermelho: conta uma vez por vermelho. */
+  burn() { this.lastFail = 'red'; if (!this.burnt) { this.burnt = true; this.stats.redLate++; } }
 
   // --- entradas
+  /** Encostou o dedo. No azul é um toque (devolve verdadeiro se contou). */
   press() {
-    if (this.state !== 'fight' || this.holding) return;
-    this.holding = true; this.offTime = 0; this.freeTime = 0;
+    if (this.state !== 'fight') return false;
+    this.touchAt = this.time;
+    if (this.phase === 'pull') { this.holding = true; return this.tap(); }
+    if (this.holding) return false;
+    this.holding = true; this.offTime = 0; this.freeTime = 0; this.swing = 0;
     this.ring.x = this.paw.x; this.ring.y = this.paw.y; this.ringPrev.x = this.ring.x; this.ringPrev.y = this.ring.y;
-    this.swing = 0; this.low = 0; this.armedUp = true;
-    if (this.phase === 'wait') { this.beginRound(); this.setPhase('play', 0); return; }
-    if (this.danger === 0 && this.safeAt >= 0 && this.phase === 'play') {
+    if (this.phase === 'wait') { this.beginRound(); this.setPhase('play', 0); return false; }
+    if (this.danger === 2 && this.time - this.redSince > this.tolerance()) {
+      this.burn(); this.emit('touch');
+      if (this.grace <= 0 && this.powerLeft <= 0) this.heat += BASE.redTouch * this.heatScale();
+    } else if (this.danger === 0 && this.safeAt >= 0 && this.phase === 'play') {
       const late = this.time - this.safeAt;
       if (late < 3) this.stats.reactGrab.push(+late.toFixed(3));
       if (this.t.bonus && late <= 0.35) { this.addTire(this.t.bonus); this.power = Math.min(1, this.power + 0.1); this.stats.perfect++; this.emit('perfect'); }
       this.safeAt = -9;
     }
+    return false;
   }
 
-  /** O dedo andou (u de argola). Devolve verdadeiro quando completou um puxão. */
+  /** Um toque no azul (o segundo dedo também chama aqui). */
+  tap() {
+    if (this.state !== 'fight' || this.phase !== 'pull' || this.pumpCount >= this.pumpNeed) return false;
+    this.touchAt = this.time;
+    if (!this.pulling) { this.pulling = true; this.stats.reactPull.push(+(this.time - this.pullAt).toFixed(3)); }
+    this.pumpCount++; this.pumpAge = 0; this.stats.pullTaps++;
+    this.chunk += 1 / BASE.taps.per; this.chunkRate = this.chunk / BASE.taps.bite;
+    this.emit('pump', { n: this.pumpCount, of: this.pumpNeed });
+    if (this.pumpCount === this.pumpNeed) this.emit('full');
+    return true;
+  }
+
+  /** O dedo andou (u de argola). No azul, riscar também vale: devolve verdadeiro quando contou um toque. */
   move(dx, dy) {
     if (this.state !== 'fight' || !this.holding) return false;
-    if (this.phase !== 'pull') {
-      this.ring.x = clamp(this.ring.x + dx, -BASE.ringX, BASE.ringX);
-      this.ring.y = clamp(this.ring.y + dy, -BASE.ringY, BASE.ringY);
-      return false;
+    this.touchAt = this.time;
+    if (this.phase === 'pull') {
+      this.swing += Math.hypot(dx, dy);
+      if (this.swing < BASE.taps.stroke) return false;
+      this.swing = 0; return this.tap();
     }
-    const p = BASE.pull;
-    this.swing += dy;
-    if (this.armedUp) {
-      this.low = Math.max(this.low, this.swing);
-      this.pumpLift = clamp((this.low - this.swing) / p.rise, 0, 1);
-      if (this.low - this.swing >= p.rise && this.pullClock - this.lastPump >= p.gap && this.pumpCount < this.pumpNeed) {
-        this.armedUp = false; this.high = this.swing; this.lastPump = this.pullClock;
-        if (this.pumpCount === 0) this.stats.reactPull.push(+(this.time - this.pullAt).toFixed(3));
-        this.pumpCount++; this.pumpAge = 0; this.chunk += 1; this.chunkRate = this.chunk / p.seconds;
-        this.emit('pump', { n: this.pumpCount, of: this.pumpNeed });
-        return true;
-      }
-    } else {
-      this.high = Math.min(this.high, this.swing);
-      if (this.swing - this.high >= p.back) { this.armedUp = true; this.low = this.swing; }
-    }
+    this.ring.x = clamp(this.ring.x + dx, -BASE.ringX, BASE.ringX);
+    this.ring.y = clamp(this.ring.y + dy, -BASE.ringY, BASE.ringY);
     return false;
   }
 
   release() {
     if (this.state !== 'fight' || !this.holding) return;
-    this.holding = false; this.offTime = 0; this.on = false; this.gold = false;
-    if (this.armed && this.danger > 0) {
+    this.holding = false; this.offTime = 0; this.on = false; this.gold = false; this.touchAt = this.time;
+    // depois do azul o dedo está batendo: ali só vale chegar ao fim do vermelho sem mexer (endRed)
+    if (this.armed && this.danger > 0 && !this.fury) {
       this.stats.reactRed.push(+(this.time - this.dangerAt).toFixed(3));
-      if (this.redHold <= this.tolerance()) {
-        this.stats.redOk++; this.power = Math.min(1, this.power + BASE.letGoPower); this.bonusNext = true; this.emit('letgo');
-      }
+      if (!this.burnt) this.letGo();
       this.armed = false;
     }
   }
@@ -485,6 +497,7 @@ class Duel {
     this.chunkRate = this.chunk / 0.5; this.emit('power'); return true;
   }
 
+  heatScale() { return this.d.heat * this.fish.heat * BASE.stageHeat[Math.min(this.stage, 2)]; }
   tolerance() { return this.phase === 'play' ? this.t.tolerance || BASE.redTolerance : BASE.redTolerance; }
 
   // --- rodadas
@@ -498,9 +511,9 @@ class Duel {
 
   beginPull() {
     this.clearTrick();
-    this.setPhase('pull', this.fish.pullSeconds); this.tire = 1; this.prize = null;
-    this.pumpCount = 0; this.pumpNeed = Math.min(this.pumps, Math.ceil(this.length - 0.02)); this.pullClock = 0; this.lastPump = -9;
-    this.swing = 0; this.low = 0; this.armedUp = true; this.pullAt = this.time; this.emit('pull', { of: this.pumpNeed });
+    this.setPhase('pull', this.fish.pullSeconds * this.d.pull); this.tire = 1; this.prize = null;
+    this.pumpCount = 0; this.pumpNeed = Math.ceil(Math.min(this.pumps, this.length) * BASE.taps.per - 0.04); this.pulling = false; this.pullClock = 0;
+    this.swing = 0; this.pullAt = this.time; this.emit('pull', { of: this.pumpNeed });
   }
 
   endPull() {
@@ -524,10 +537,9 @@ class Duel {
     this.time += dt; this.pumpAge += dt; this.grace = Math.max(0, this.grace - dt);
     this.pawPrev.x = this.paw.x; this.pawPrev.y = this.paw.y; this.ringPrev.x = this.ring.x; this.ringPrev.y = this.ring.y;
     const powered = this.powerLeft > 0; this.powerLeft = Math.max(0, this.powerLeft - dt);
-    if (!this.armedUp || this.phase !== 'pull') this.pumpLift = toward(this.pumpLift, 0, dt / 0.12);
-    this.phaseLeft = Math.max(0, this.phaseLeft - dt);
+    if (this.phase !== 'pull' || this.pulling || this.pullClock > BASE.taps.wait) this.phaseLeft = Math.max(0, this.phaseLeft - dt);
 
-    if (this.phase === 'warn' && this.phaseLeft <= 0) { this.setPhase('red', this.rnd(BASE.red)); this.redHold = 0; this.emit('red'); }
+    if (this.phase === 'warn' && this.phaseLeft <= 0) { this.setPhase('red', this.rnd(BASE.red)); this.markRed(); this.emit('red'); }
     else if (this.phase === 'red' && this.phaseLeft <= 0) this.endRed();
     else if (this.phase === 'rest' && this.phaseLeft <= 0) this.setPhase('play', 0);
 
@@ -536,7 +548,7 @@ class Duel {
       this.trick.step(this, dt, this.d.speed * (powered ? BASE.power.slow : 1));
       this.contact(dt); this.stepPrize(dt);
     } else if (this.phase === 'pull') {
-      pointToward(this.paw, { x: 0, y: 0 }, 420 * dt); this.pullClock += dt; this.tire = this.phaseLeft / this.phaseDur; this.pull = 0;
+      pointToward(this.paw, { x: 0, y: 0 }, 420 * dt); this.pullClock += dt; this.stats.pullTime += this.pulling ? dt : 0; this.tire = this.phaseLeft / this.phaseDur; this.pull = 0;
       this.on = this.holding;
     } else if (this.phase !== 'wait') {
       if (this.fury) pointToward(this.paw, { x: 0, y: 0 }, 260 * dt);
@@ -547,7 +559,9 @@ class Duel {
   }
 
   endRed() {
-    const fury = this.fury; this.fury = false; this.markSafe(); this.setPhase('rest', BASE.rest); this.emit('safe');
+    const fury = this.fury; this.fury = false;
+    if (fury) { if (this.touchAt > this.dangerAt) this.stats.reactStop.push(+(this.touchAt - this.dangerAt).toFixed(3)); if (!this.burnt) this.letGo(); }
+    this.markSafe(); this.setPhase('rest', BASE.rest); this.emit('safe');
     if (fury) this.beginRound(); else if (this.bonusNext) { this.addTire(BASE.letGoTire); this.bonusNext = false; }
   }
 
@@ -593,15 +607,14 @@ class Duel {
     } else if (danger === 2) {
       if (this.holding) {
         this.redHold += dt;
-        if (this.redHold > this.tolerance()) { heating = this.phase === 'red' ? BASE.redHeat : this.t.heat; this.lastFail = 'red'; if (!this.lateCounted) { this.lateCounted = true; this.stats.redLate++; } }
+        if (this.redHold > this.tolerance()) { heating = this.phase === 'red' ? BASE.redHeat : this.t.heat; this.burn(); }
       } else cooling = BASE.coolFree;
     } else if (!this.holding) cooling = BASE.coolFree;
-    if (danger !== 2) this.lateCounted = false;
 
     if (powered) { flee = 0; heating = 0; }
     if (this.chunk > 0) { const bite = Math.min(this.chunk, this.chunkRate * dt); this.chunk -= bite; this.length -= bite; if (this.chunk < 1e-6) this.chunk = 0; }
     this.length = Math.min(this.length + flee * dt, this.total * BASE.lineMax);
-    if (heating > 0) { if (this.grace <= 0) this.heat += heating * this.d.heat * this.fish.heat * BASE.stageHeat[Math.min(this.stage, 2)] * dt; } else this.heat = Math.max(0, this.heat - cooling * dt);
+    if (heating > 0) { if (this.grace <= 0) this.heat += heating * this.heatScale() * dt; } else this.heat = Math.max(0, this.heat - cooling * dt);
     this.fleeing = flee > 0;
 
     if (this.length <= 0.02) { if (this.phase === 'pull') this.stats.windows.push([this.pumpCount, this.pumpNeed]); this.length = 0; this.state = 'won'; this.emit('won'); return; }
@@ -644,9 +657,9 @@ class Duel {
 
   report() {
     const s = this.stats;
-    return { fish: this.id, diff: this.diff, seed: this.seed, won: this.state === 'won', reason: this.reason, lastFail: this.lastFail, seconds: +this.time.toFixed(1), stars: this.stars(),
+    return { v: 2, fish: this.id, diff: this.diff, seed: this.seed, won: this.state === 'won', reason: this.reason, lastFail: this.lastFail, seconds: +this.time.toFixed(1), stars: this.stars(),
       knots: this.knots, stage: this.stage, prizes: this.prizes, on: +(s.on / Math.max(0.1, s.play)).toFixed(2), gold: +(s.gold / Math.max(0.1, s.play)).toFixed(2), err: s.errN ? +(s.err / s.errN).toFixed(1) : null,
-      windows: s.windows, redOk: s.redOk, redLate: s.redLate, reactRed: s.reactRed, reactGrab: s.reactGrab, reactPull: s.reactPull, perfect: s.perfect, snaps: s.snaps };
+      windows: s.windows, redOk: s.redOk, redLate: s.redLate, reactRed: s.reactRed, reactStop: s.reactStop, reactGrab: s.reactGrab, reactPull: s.reactPull, tapRate: +(s.pullTaps / Math.max(0.1, s.pullTime)).toFixed(1), perfect: s.perfect, snaps: s.snaps };
   }
 }
 

@@ -81,7 +81,7 @@ def main() -> None:
         shutil.rmtree(ART)
     ART.mkdir(parents=True)
     for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
-                 "duel_knob", "hand", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
+                 "duel_knob", "hand", "mark_x", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
                  "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert"]:
         from_game(name)
     for fish, src in {"lambari": "fish_lambari", "tilapia": "fish_tilapia", "carpa": "fish_carp", "pacu": "fish_pacu", "tambaqui": "fish_tambaqui",

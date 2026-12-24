@@ -7,11 +7,14 @@ Arquivos: `index.html` (marcação e CSS), `tela.js` (canvas, dedo, telas), `mot
 Scripts comuns, sem build e sem biblioteca, carregados por caminho relativo nesta ordem: `art.js`, `motor.js`, `tela.js`. Imagens em `art/<nome>.webp`; tamanhos e âncoras em u em `self.ARTE[nome]`.
 Fonte: Fredoka do Google Fonts (`https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap`), reserva `system-ui, sans-serif`. Nenhuma outra coisa de fora.
 
-## A regra do jogo (três cores, três verbos)
-**Dourada: vá junto. Azul: puxe para cima. Vermelha: tire o dedo.**
-O dedo encosta em qualquer lugar; a argola nasce na patinha e anda com o dedo, presa por uma cordinha (o dedo fica embaixo e não tampa).
-Argola na patinha enche o anel azul em volta dela. Anel cheio: a patinha fica azul e parada; dedo para cima várias vezes puxa o peixe. Acabou: fica vermelha (ele ficou bravo), solte. E começa a rodada seguinte, mais difícil.
-Imagem da ideia: `docs/plans/pesca_v2/img/alvo_desafio.png`. A tela do jogo de hoje, para copiar a aparência e o dedo: `game/scripts/ui/lake_duel_view.gd` e as capturas em `build/screenshots/pesca_v2/duel/390x844/`.
+## A regra do jogo (três cores, três verbos do dedo)
+**Dourada: siga. Azul: toque rápido. Vermelha: solte (não toque).**
+Dourada: o dedo encosta em qualquer lugar; a argola nasce na patinha e anda com o dedo, presa por uma cordinha (o dedo fica embaixo e não tampa). Argola na patinha enche o anel azul em volta dela.
+Anel cheio: ele cansou. Some tudo e a patinha azul vira um **botão grande**; cada toque puxa o peixe um pouco. O anel azul é o tempo que resta.
+Depois ele fica bravo (vermelha): dedo fora da tela. E começa a rodada seguinte, mais difícil.
+
+*Por que mudou (24/12):* na primeira versão o azul era "Puxe!" com o dedo para cima várias vezes. O Vitor não entendeu: a corda pendurada pede para puxar para baixo, as setas mandavam para cima e era preciso repetir. Na partida dele foi 1 puxão de 5, com 1,65 s até o primeiro, e todos os vermelhos perdidos (reação real de 0,57 a 0,68 s contra 0,5 s de aviso). Regra que fica: **toda palavra na tela é um verbo do dedo, um objeto só para tocar, nada de seta.**
+Imagem da primeira ideia: `docs/plans/pesca_v2/img/alvo_desafio.png`. A tela do jogo de hoje: `game/scripts/ui/lake_duel_view.gd`.
 
 ## Medidas
 Tudo em **u**: 360 u = largura do palco. `k = min(largura da janela, altura × 0,54) / 360`; em janela larga o palco fica centrado, com o fundo na cor da água funda nas laterais. `H = altura / k` (limite 560 a 860).
@@ -20,13 +23,13 @@ Canvas único com `devicePixelRatio` (máx. 3). Centro do quadro da patinha: x =
 
 ## Ligação com o motor (`self.Briga`)
 `const d = new Briga.Duel('lambari', { diff: 'normal', seed })`. A cada quadro some o tempo e chame `d.step()` em passos de `Briga.STEP` (1/60); desenhe com interpolação entre `pawPrev/ringPrev` e `paw/ring` (a argola do dedo pode usar o valor atual, para responder na hora). Consuma `d.events` a cada quadro.
-Entradas: `d.press()`, `d.move(dx, dy)` em u de argola (devolve `true` quando completou um puxão), `d.release()`, `d.tapDog()`.
-Ler: `phase` (`wait|play|pull|warn|red|rest`), `danger` (0 nada, 1 pisca, 2 vermelho; use isto, não a fase, para o vermelho: o pacu e o poraquê têm os deles), `paw`, `ring`, `grip` (onde desenhar a argola), `attached`, `holding`, `on`, `good`, `gold`, `tire` (anel azul 0..1; no azul é o tempo que resta), `heat` (cordinha 0..1), `knots/knotsMax`, `length/total`, `stage/rounds`, `pumpNeed/pumpCount/pumpAge/pumpLift`, `power` (0..1) e `powerLeft`, `prize` ({x, y, prev} ou null), `ghosts` ([{x, y, fake?}]), `goal/goalR`, `center/radius/spin`, `crouch`, `lean`, `pull` (força), `clouds` ([{x, y, r}]) e `hidden`, `charge` ({n, lit, k}), `stuck/rock`, `airborne`, `fleeing`, `state` (`fight|won|lost`), `reason`, `lastFail`, `stars()`, `report()`.
-Eventos (`type`): `round warn red safe letgo pull pump power fury snap won lost on off gold hop land turn stop goal stuck shake unstuck dig hehe leap splash perfect spark shock prize prizeGot prizeGone`.
+Entradas: `d.press()` (no azul é um toque; `true` se contou), `d.tap()` (toque do segundo dedo, só no azul), `d.move(dx, dy)` em u de argola (no azul, riscar 46 u também conta um toque e devolve `true`), `d.release()`, `d.tapDog()`.
+Ler: `phase` (`wait|play|pull|warn|red|rest`), `danger` (0 nada, 1 pisca, 2 vermelho; use isto, não a fase, para o vermelho: o pacu e o poraquê têm os deles), `paw`, `ring`, `grip` (onde desenhar a argola), `attached`, `holding`, `on`, `good`, `gold`, `tire` (anel azul 0..1; no azul é o tempo que resta), `heat` (cordinha 0..1), `knots/knotsMax`, `length/total`, `stage/rounds`, `pumpNeed/pumpCount/pumpAge` (toques do azul: 8 ou 10), `pulling` (já deu o primeiro toque; antes disso o tempo espera até 0,9 s), `power` (0..1) e `powerLeft`, `prize` ({x, y, prev} ou null), `ghosts` ([{x, y, fake?}]), `goal/goalR`, `center/radius/spin`, `crouch`, `lean`, `pull` (força), `clouds` ([{x, y, r}]) e `hidden`, `charge` ({n, lit, k}), `stuck/rock`, `airborne`, `fleeing`, `state` (`fight|won|lost`), `reason`, `lastFail`, `stars()`, `report()`.
+Eventos (`type`): `round warn red safe letgo touch pull pump full power fury snap won lost on off gold hop land turn stop goal stuck shake unstuck dig hehe leap splash perfect spark shock prize prizeGot prizeGone`.
 
 ### Dedo → argola
 Copie a regra de `press_at`/`drag_to` do `lake_duel_view.gd`: ganho 1,2, maior no lado onde não cabe o curso até a borda (alcance 100 u de lado, 50 u para baixo ou raio + 14 na roda), e ao passar do limite a âncora vai junto (voltar responde na hora).
-No azul (`phase === 'pull'`) mande só o deslocamento cru × 1,2. **Reancore sempre que a fase mudar** (âncora = dedo agora, âncora da argola = `d.ring`).
+No azul (`phase === 'pull'`) mande só o deslocamento cru × 1,2, e **todo dedo que encosta na tela conta**: o primeiro por `press()`, os outros por `tap()` (dá para bater com dois polegares). **Reancore sempre que a fase mudar** (âncora = dedo agora, âncora da argola = `d.ring`).
 Pointer Events, `touch-action: none`, só o primeiro dedo, `preventDefault` em tudo do canvas; sair da janela ou `pointercancel` = soltar. Rato também joga.
 
 ## O que desenhar, de trás para frente
@@ -40,7 +43,10 @@ Pointer Events, `touch-action: none`, só o primeiro dedo, `preventDefault` em t
    - Patinha: `hold`; `duel_paw_red` com `danger` (piscando 12 por segundo no aviso, tranco e tremor no vermelho); `duel_paw_tired` no azul. Achata com `crouch`, estica no pulo, balança ao cair; inclina com `lean`. Brilho macio atrás.
    - Argola: `duel_ring` (fora), `duel_ring_ok` (dentro), `duel_ring_gold` (`gold`, e sempre no azul), trocando em 0,1 s; pulinho ao encaixar. O centro e o ponto da corda estão nas âncoras `center` e `loop`.
    - Cordinha da argola até o dedo (curva solta; reta e tremendo no cabo de guerra e na pedra), cor de corda indo a laranja e vermelho com `heat`, tremendo acima de 0,65; `duel_knob` 36 u e um brilho no dedo.
-   - **Azul:** patinha e argola sobem com o dedo (`-40 × pumpLift`, mola). De cada lado (x = ±100) uma coluna de `pumpNeed` setas para cima (`seta_off`, 28 u, uma a cada 24 u a partir de +44 para cima) com uma onda de brilho subindo; cada puxão acende a seguinte dos dois lados (`seta`) com um pulo. Depois de 0,7 s sem puxar, a mãozinha `hand` desliza para cima em laço embaixo da patinha.
+   - **Azul = botão.** Em 0,18 s somem trilho, argola, cordinha, bolinha da corda, fantasmas e tudo do jeito; fica UM objeto. A patinha vai ao meio e cresce de 80 para 132 u com pulo, em cima de uma base fixa (disco de raio 70 u, `#17639f`, contorno `#4a2408` de 4 u, 9 u mais baixo), para parecer botão de apertar. A cada toque a face desce 8 u em 0,04 s, achata 6% e volta em 0,12 s; com o dedo na tela fica embaixo.
+     Anel do tempo em volta da base (raio 86, 9 u de grossura), esvaziando; nos últimos 30% fica coral e pisca.
+     Mãozinha **batendo no botão** 3,3 vezes por segundo (a face desce junto com ela, um círculo branco abre a cada batida) desde o começo até o primeiro toque, e de novo depois de 0,6 s sem tocar. Sem setas.
+     Cada toque: número dourado saltando no canto de cima do botão (1, 2, 3..., maior a cada um), poucas faíscas da borda, círculo branco onde o dedo bateu, o peixe dá um solavanco e sobe, o Tiro alterna `tiro_super` e `tiro_pull_2`, a vara verga. Ao completar (`full`): "Boa!" dourado.
    - **Fantasmas** (`ghosts`): próxima posição a 40%, as seguintes a 26% e 18%, com aro branco fino e um arco pontilhado ligando. `fake: true` usa a peça `fake` (medalhão roxo "?") a 85%.
    - **Cabo de guerra:** `duel_goal` de 128 u no `goal`, atrás da patinha.
    - **Pedra (cascudo):** `pedra` de 120 u embaixo da patinha enquanto `stuck`; a cada sacudida ela treme, solta lascas e a palavra dá um pulo; mãozinha indo de um lado ao outro se ele ficar 0,8 s parado.
@@ -48,25 +54,28 @@ Pointer Events, `touch-action: none`, só o primeiro dedo, `preventDefault` em t
    - **Faíscas (poraquê):** `charge.n` orbes (`orbe_off`/`orbe`, 26 u) em fila acima da patinha, acendendo no ritmo; no choque, raios (`spark`) em volta e clarão curto.
    - **Salto (pacu):** no ar a patinha cresce 12% no alto, com sombra no trilho embaixo e o fantasma no lugar da queda; ao cair, `splash`.
    - **Bolha de prêmio:** `bubble` de 50 u com `moeda` dentro; pega = estoura em faíscas e a moeda voa para o placar de moedas.
-   - **Vermelho:** banho vermelho macio subindo da borda de baixo até H − 170 (entra em 0,16 s, sai em 0,2 s).
+   - **Vermelho = não toque.** A patinha (do botão ela encolhe para 96 u) pisca 8 vezes por segundo no aviso e fica fixa, tremendo, no vermelho. Do lado direito dela, `hand` de 54 u com `mark_x` de 30 u por cima (mão + X). Se a pessoa tocar (`touch`): tremida curta, a palavra dá um pulo maior e a patinha pisca branca.
+     Banho vermelho macio subindo da borda de baixo até H − 170 (entra em 0,16 s, sai em 0,2 s).
 6. **Palavra única** acima do quadro (y do centro − 118; − 146 na roda e no salto), Fredoka 700, 40 px (31 se tiver 12 letras ou mais), contorno marrom grosso, creme; verde nas de ação, coral no vermelho, azul-claro no azul; entra com pulo. Uma por vez, nesta ordem de prioridade:
-   vermelho/aviso com o dedo na tela "Solte!"; nó perdido "Um nó!" (1 s); `perfect` "Perfeito!" (0,6 s); `power` "Força!"; `wait` "Segure!" com a mãozinha encostando; azul "Puxe!" (pulinho a cada puxão); dedo fora na dourada "Agora!"; fora da patinha por 0,5 s "Vá junto!"; e a do jeito, só até a pessoa acertar pela primeira vez na luta: pintado "Gire junto!", tambaqui "Leve para o verde!", cascudo "Sacuda!" (sempre que grudar), traíra "? é mentira!" (nos dois primeiros "?"), carpa "Siga as bolhas!" (no primeiro sumiço).
+   vermelho ou aviso: "Solte!" com o dedo na tela, "Não toque!" com o dedo fora; nó perdido (1,2 s) dizendo o motivo de `snap.why`: red "Solte mais cedo!", off "Fique na patinha!", free "Segure e siga!", edge "Leve para o verde!", idle "Sacuda mais!"; `full` "Boa!" (0,5 s); `perfect` "Perfeito!"; `power` "Força!"; `wait` e dourada com o dedo fora "Segure!" com a mãozinha encostando na patinha; azul "Toque rápido!"; fora da patinha por 0,5 s, e nos dois primeiros movimentos da primeira luta, "Siga a patinha!"; e a do jeito, só até a pessoa acertar pela primeira vez na luta: pintado "Gire junto!", tambaqui "Leve para o verde!", cascudo "Sacuda!" (sempre que grudar), traíra "? é mentira!" (nos dois primeiros "?"), carpa "Siga as bolhas!" (no primeiro sumiço). "Puxe!", "Vá junto!", "Agora!" e "Um nó!" não existem mais.
 7. **Placar** (em cima, respeitando `safe-area-inset-top`): botão redondo de voltar (44 px) à esquerda; no meio uma placa creme com nome e apelido do peixe e, embaixo, uma bolinha por rodada (a atual cheia); à direita os nós (contas douradas, apagam ao perder; a que cai solta e cai) e a patinha do Tiro (`paw_off` enchendo até `paw_on`; cheia pulsa e o Tiro ganha um aro piscando: tocar no Tiro = `tapDog()`).
    Régua fina vertical na borda direita, da superfície até H − 400: um traço por puxão (`total`) e o peixinho na altura certa.
 
 Efeitos: faíscas, espirros, bolhas e poeira com pouca coisa (até ~80 partículas). Pausa de 0,05 s no último puxão da janela; tremida leve na fúria, no nó e no choque. Com `prefers-reduced-motion`: sem tremor, sem onda, sem mola, troca na hora.
 
 ## Primeira vez congela
-Guardado em `localStorage` (`lab.puxe`, `lab.solte`; ler e gravar sempre com try/catch). No primeiro azul da vida o motor para (não chame `step`) até o primeiro puxão, com a mãozinha fazendo o gesto; no primeiro vermelho, para até soltar. O puxão e o soltar funcionam sem passo.
+Guardado em `localStorage` (`lab.v2.toque`, `lab.v2.solte`; ler e gravar sempre com try/catch).
+Toque: no primeiro azul da vida, com o botão já no meio e grande, o motor para. A cada toque ande só 6 passos (para o peixe subir) e solte de vez **depois do terceiro toque**: a pessoa precisa entender que é para repetir. O anel do tempo não corre parado.
+Solte: no primeiro vermelho com o dedo na tela, pare 0,1 s depois de ficar vermelho até a pessoa soltar. Se o primeiro vermelho vier com o dedo já fora, não congela.
 
 ## Telas (HTML por cima do canvas, no estilo do jogo: papel creme `#fff3d6`, borda madeira `#9a6430`, tinta `#4a2408`, verde `#5fae2e`, dourado `#ffc93c`, coral `#e8553f`)
-- **Começo.** O canvas vivo atrás (lagoa com o Tiro). Título "Laboratório da pesca" e a linha "Escolha um peixe e brigue com ele". Três ícones pequenos com a regra: patinha dourada "Vá junto", azul "Puxe para cima", vermelha "Solte". Grade 3 × 3 com um cartão por peixe (imagem, nome, jeito curto em `FISH[id].style`, estrelas do melhor resultado nesta dificuldade). Embaixo, um seletor de três: Calmo, Normal, Bravo (lembra o último; padrão Normal). Cabe em 390 × 844 sem rolar; em tela menor rola.
-- **Resultado.** Folha que sobe: "Pegou!" ou "Escapou!", o peixe, três estrelas (3 = nenhum nó perdido), tempo. Se perdeu, a dica por `lastFail`: off "Leve a argola junto da patinha", edge "Não deixe ele chegar na ponta", red "Ficou vermelha? Tire o dedo", free "Dourada? Encoste e vá junto", idle "Grudou? Sacuda sem parar". Pergunta "Como foi?" com três botões (Fácil demais, Na medida, Difícil demais) e um coração "Gostei" que liga e desliga. Depois "De novo" (verde, principal) e "Outro peixe"; se ganhou com 3 estrelas e não está no Bravo, também "Mais difícil".
+- **Começo.** O canvas vivo atrás (lagoa com o Tiro). Título "Laboratório da pesca" e a linha "Escolha um peixe e brigue com ele". Três ícones pequenos com a regra: patinha dourada "Siga", azul "Toque rápido", vermelha "Solte". Grade 3 × 3 com um cartão por peixe (imagem, nome, jeito curto em `FISH[id].style`, estrelas do melhor resultado nesta dificuldade). Embaixo, um seletor de três: Calmo, Normal, Bravo (lembra o último; padrão Normal). Cabe em 390 × 844 sem rolar; em tela menor rola.
+- **Resultado.** Folha que sobe: "Pegou!" ou "Escapou!", o peixe, três estrelas (3 = nenhum nó perdido), tempo. Se perdeu, a dica por `lastFail`: off "Siga a patinha com o dedo", edge "Não deixe ele chegar na ponta", red "Ficou vermelha? Tire o dedo", free "Dourada? Segure e siga", idle "Grudou? Sacuda sem parar". Pergunta "Como foi?" com três botões (Fácil demais, Na medida, Difícil demais) e um coração "Gostei" que liga e desliga. Depois "De novo" (verde, principal) e "Outro peixe"; se ganhou com 3 estrelas e não está no Bravo, também "Mais difícil".
 - Textos em português simples, sem travessão e sem emoji. Alvos de 44 px ou mais, foco visível, texto de 13 px ou mais.
 
 ## Guardar o que aconteceu
 Cada briga terminada vira um registro para eu calibrar com gente de verdade: `d.report()` + `{ vote, liked, at: Date.now(), w: innerWidth, h: innerHeight, fps }`.
-`const db = await claude.use('db')` (só se `self.claude?.use` existir; `null` = sem banco; nunca espere por ele para jogar). `db.doc('brigas/' + id).set(registro)` ao terminar e de novo ao votar (mesmo id, uma gravação por vez, erros calados). `id` = data em base 36 + 4 letras sorteadas.
+`const db = await claude.use('db')` (só se `self.claude?.use` existir; `null` = sem banco; nunca espere por ele para jogar). `db.doc('brigas/' + id).set(registro)` ao terminar, ao desistir no meio (voltar depois de 3 s de luta: `reason: 'quit'`) e de novo ao votar (mesmo id, uma gravação por vez, erros calados). `id` = data em base 36 + 4 letras sorteadas.
 Uma linha pequena no começo: "As partidas ficam guardadas aqui para afinar a dificuldade." Estrelas e dificuldade ficam em `localStorage`.
 Registre `self.claude?.hot?.snapshot(() => ({ fish, diff }))` e comece por `self.claude?.hot?.ready ? claude.hot.ready(comecar) : comecar(self.claude?.hot?.data ?? {})`.
 

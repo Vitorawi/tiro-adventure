@@ -5,11 +5,11 @@ const { Duel, FISH, BASE, STEP } = require('./motor.js');
 
 // delay/predict: atraso e o quanto ele prevê movimento liso; tremor (u); speed (u/s); noise: erro que cresce com a velocidade
 // do dedo; blink: de quantos em quantos segundos se distrai por `gap` s; red: reação ao vermelho; lapse: chance de vacilar 0,45 s;
-// rate: puxões por segundo; blue/grab: reação ao azul e a voltar a encostar; lieMiss: cai na mentira; shake: sacudidas/s.
+// rate: toques por segundo no azul; blue/grab: reação ao azul e a voltar a encostar; lieMiss: cai na mentira; shake: sacudidas/s.
 const BOTS = {
-  iniciante: { delay: 0.30, predict: 0.66, tremor: 12, speed: 330, noise: 0.16, blink: 4.5, gap: 0.4, red: [0.43, 0.12], lapse: 0.12, rate: 2.3, blue: 0.6, grab: 0.45, bubble: 0.2, early: 0.45, lieMiss: 0.35, shake: 4.4 },
-  medio: { delay: 0.23, predict: 0.82, tremor: 8, speed: 460, noise: 0.11, blink: 8, gap: 0.32, red: [0.34, 0.09], lapse: 0.07, rate: 3.0, blue: 0.42, grab: 0.32, bubble: 0.5, early: 0.72, lieMiss: 0.15, shake: 5.8 },
-  bom: { delay: 0.18, predict: 0.92, tremor: 5, speed: 620, noise: 0.07, blink: 16, gap: 0.25, red: [0.27, 0.06], lapse: 0.025, rate: 4.0, blue: 0.30, grab: 0.22, bubble: 0.8, early: 0.9, lieMiss: 0.05, shake: 7.4 },
+  iniciante: { delay: 0.30, predict: 0.66, tremor: 12, speed: 330, noise: 0.16, blink: 4.5, gap: 0.4, red: [0.66, 0.14], lapse: 0.12, rate: 4.0, blue: 0.75, grab: 0.6, bubble: 0.2, early: 0.45, lieMiss: 0.35, shake: 4.4 },
+  medio: { delay: 0.23, predict: 0.82, tremor: 8, speed: 460, noise: 0.11, blink: 8, gap: 0.32, red: [0.52, 0.10], lapse: 0.07, rate: 5.4, blue: 0.5, grab: 0.42, bubble: 0.5, early: 0.72, lieMiss: 0.15, shake: 5.8 },
+  bom: { delay: 0.18, predict: 0.92, tremor: 5, speed: 620, noise: 0.07, blink: 16, gap: 0.25, red: [0.38, 0.07], lapse: 0.025, rate: 7.0, blue: 0.35, grab: 0.28, bubble: 0.8, early: 0.9, lieMiss: 0.05, shake: 7.4 },
   so_segura: { hold: true }, nunca: { none: true },
 };
 
@@ -24,9 +24,15 @@ class Bot {
       c.delay *= day; c.tremor *= day; c.noise *= day; c.gap *= day; c.blink /= day; c.lapse *= day; c.red = [c.red[0] * (0.7 + 0.3 * day), c.red[1]]; c.grab *= day; c.blue *= day; c.rate /= Math.sqrt(day); c.shake /= Math.sqrt(day);
     }
     this.hist = []; this.sync = false; this.hopKey = ''; this.fog = { x: 0, left: 0 }; this.mem = []; this.shake = { x: 0, y: 0 }; this.shakeTo = { x: 0, y: 0 }; this.shakeLeft = 0;
-    this.blinkAt = 2 + this.r() * 6; this.blinkEnd = -1; this.bias = 0; this.releaseAt = -1; this.pressAt = 0.6; this.swipe = 0; this.pullFrom = -1; this.lie = null; this.wantPrize = null; this.wasDanger = 0; this.side = 1;
+    this.blinkAt = 2 + this.r() * 6; this.blinkEnd = -1; this.bias = 0; this.releaseAt = -1; this.pressAt = 0.6; this.swipe = 0; this.pullFrom = -1; this.lie = null; this.wantPrize = null; this.wasDanger = 0; this.tapping = false;
   }
   gauss() { return Math.sqrt(-2 * Math.log(1 - this.r())) * Math.cos(2 * Math.PI * this.r()); }
+
+  /** Bate o dedo na tela no ritmo dele. */
+  beat(d) {
+    this.swipe += STEP * this.c.rate;
+    if (this.swipe % 1 < 0.45) { if (!d.holding) d.press(); } else if (d.holding) d.release();
+  }
 
   think(d) {
     const c = this.c;
@@ -46,26 +52,29 @@ class Bot {
     if (danger > 0 && this.wasDanger === 0) {
       const lapse = this.r() < c.lapse ? 0.45 : 0;
       // o aviso é claro; quem joga solta depois de reagir (no choque e no salto, sabe que vem e espera um pouco)
-      this.releaseAt = d.time + Math.max(0.12, c.red[0] + this.gauss() * c.red[1]) + lapse;
+      // nas faíscas dá para contar e soltar no ritmo: quem joga adianta um terço da reação
+      this.releaseAt = d.time + Math.max(0.12, c.red[0] * (d.charge ? 0.67 : 1) + this.gauss() * c.red[1]) + lapse;
       this.pressAt = -1;
     }
     if (danger === 0 && this.wasDanger > 0) this.pressAt = d.time + Math.max(0.08, c.grab * (0.7 + 0.6 * this.r()));
     this.wasDanger = danger;
-    if (danger > 0) { if (d.holding && d.time >= this.releaseAt) d.release(); return; }
+    if (danger > 0) {
+      // até perceber, quem batia continua batendo e quem segurava continua segurando
+      if (d.time < this.releaseAt) { if (this.tapping) this.beat(d); return; }
+      this.tapping = false; if (d.holding) d.release();
+      return;
+    }
+    if (d.phase === 'pull') {
+      if (this.pullFrom < 0) { this.pullFrom = d.time + c.blue * (0.8 + 0.5 * this.r()); this.tapping = false; }
+      if (d.time >= this.pullFrom) { this.tapping = true; this.beat(d); }
+      return;
+    }
+    this.pullFrom = -1;
     if (!d.holding) {
       if (this.pressAt < 0) this.pressAt = d.time + c.grab;
       if (d.time >= this.pressAt) { d.press(); this.pressAt = -1; }
       return;
     }
-    if (d.phase === 'pull') {
-      if (this.pullFrom < 0) this.pullFrom = d.time + c.blue * (0.8 + 0.5 * this.r());
-      if (d.time < this.pullFrom) return;
-      this.swipe += STEP * c.rate;
-      const up = this.swipe % 1 < 0.5;
-      d.move(this.r() * 2 - 1, (up ? -1 : 1) * 34 * c.rate * 2 * STEP);
-      return;
-    }
-    this.pullFrom = -1;
     if (d.phase !== 'play') return;
 
     // distração: o dedo para por um instante
