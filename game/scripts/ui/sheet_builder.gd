@@ -752,6 +752,9 @@ class LiveBox extends VBoxContainer:
 	var _build: Callable
 	var _pending: bool = false
 	var _touches: Dictionary = {}
+	## Sem o botão (emulado do toque) apertado por este tempo, os dedos anotados são fantasmas: o iPhone às vezes solta o
+	## dedo com outro identificador, e um minijogo pode consumir o soltar. Sem isto a lista nunca mais se refazia.
+	const GHOST_MSEC := 250
 	## Mudou o estado enquanto estava escondida (aba de Missões/Mochila, folha fechada): refaz só ao reaparecer.
 	var _stale: bool = false
 
@@ -810,7 +813,13 @@ class LiveBox extends VBoxContainer:
 		_pending = true
 		# state_changed e refresh também podem chegar entre down/up (não só o timer).
 		# Preserve os nós e agrupe os pedidos até o fim do gesto, senão pressed se perde.
+		var held_at := Time.get_ticks_msec()
 		while is_inside_tree() and (not _touches.is_empty() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				held_at = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - held_at > GHOST_MSEC:
+				_touches.clear()
+				break
 			await get_tree().process_frame
 		_pending = false
 		if is_queued_for_deletion() or not is_inside_tree() or bool(get_meta("ui_animating", false)):

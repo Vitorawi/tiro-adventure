@@ -139,6 +139,7 @@
     "pet_anchor_test",
     "pet_feet_test",
     "lists_test",
+    "bag_touch_test",
     "market_test",
     "ready_badges_test",
     "tasks_groups_test",
@@ -567,7 +568,8 @@
       "tests": [
         "recipe_book_test",
         "petshop_test",
-        "lists_test"
+        "lists_test",
+        "bag_touch_test"
       ]
     },
     "tricks": {
@@ -878,6 +880,7 @@
         "ui_style_test",
         "sheet_test",
         "lists_test",
+        "bag_touch_test",
         "fishing_book_test",
         "ui_base_test",
         "farm_dock_test",
