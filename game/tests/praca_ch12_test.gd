@@ -6,7 +6,7 @@ extends SceneTree
 
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
-const ORDER := ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"]
+const ORDER := ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"]
 
 var failures := 0
 var state: Node
@@ -314,6 +314,23 @@ func _story() -> void:
 	await frames(6)
 	_quiet()
 	check(_progress().claimed_quests.has("park_first_walk"), "o passeio entregou o passo da Nina")
+	check(_main() == "park_chest", "próximo passo: o baú (%s)" % _main())
+	check(int(state.get("inventory").count("stick")) >= 2, "o primeiro passeio deu os 2 gravetos")
+
+	# 3b. O baú: a pílula leva à Casa, a mão aponta o + e o botão Construir.
+	root.get_node("Events").sheet_close_requested.emit()
+	await frames(6)
+	await create_timer(1.0).timeout
+	await _pill_go("chest_buy")
+	var chest_guide := await _wait_guide("chest_buy", 0, 120)
+	_guide_ok(chest_guide, "o + do baú")
+	check(str(state.call("buy_upgrade", "chest")) == "", "constrói o baú com os gravetos do prêmio")
+	await frames(6)
+	root.get_node("Events").sheet_close_requested.emit()
+	await frames(6)
+	await create_timer(1.0).timeout
+	_quiet()
+	check(_progress().claimed_quests.has("park_chest") and int(state.call("storage_capacity", "chest")) == 32, "passo do baú entregue, baú com 32")
 	check(_main() == "park_photo", "próximo passo: a foto (%s)" % _main())
 	check(int(state.call("photo_sealed", "h_first_walk")) == 1, "a foto do primeiro passeio chegou fechada")
 	check(12 not in chapters, "o capítulo 12 ainda não acabou")

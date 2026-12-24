@@ -1310,24 +1310,6 @@
     "line": "guide",
     "order": 25
   },
-  "bloblo_chest": {
-    "npc": "nina",
-    "name": "Um baú para os passeios",
-    "dialogue": "Trouxe gravetos? Vamos montar um baú para as coisas dos passeios.",
-    "goals": [
-      {
-        "type": "owned",
-        "key": "chest",
-        "label": "Construir o baú na casa"
-      }
-    ],
-    "rewards": {
-      "coins": 10
-    },
-    "kind": "line",
-    "line": "nina",
-    "order": 60
-  },
   "storage_first_planks": {
     "npc": "bloblo",
     "name": "Tábuas para ampliar",
@@ -2140,7 +2122,10 @@
       }
     ],
     "rewards": {
-      "coins": 15
+      "coins": 15,
+      "items": {
+        "stick": 2
+      }
     },
     "kind": "line",
     "line": "nina",
@@ -3897,6 +3882,29 @@
     "go": {
       "leash": "park_loop"
     }
+  },
+  "park_chest": {
+    "npc": "lais",
+    "name": "Um baú para os achados",
+    "dialogue": "Vocês trouxeram gravetos! Vamos montar um baú lá em casa para guardar os achados.",
+    "goals": [
+      {
+        "type": "owned",
+        "key": "chest",
+        "label": "Construir o baú na casa"
+      }
+    ],
+    "rewards": {
+      "coins": 10
+    },
+    "kind": "main",
+    "chapter": 12,
+    "order": 40,
+    "go": {
+      "world": "house",
+      "place": "buy:chest"
+    },
+    "auto_claim": true
   },
   "park_photo": {
     "npc": "lais",

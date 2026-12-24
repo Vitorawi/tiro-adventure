@@ -412,7 +412,7 @@
       ],
       "prebuild_name": "Sacola de passeio",
       "prebuild_capacity": 12,
-      "base": 24,
+      "base": 32,
       "levels": [
         "chest_2",
         "chest_3",

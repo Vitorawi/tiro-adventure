@@ -11,7 +11,7 @@ var places: GDScript
 var failures := 0
 
 const NEW_STEPS := {
-	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"],
+	12: ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"],
 	13: ["park_goal", "park_pipoca", "park_duo", "park_treat", "park_talk", "park_flowers"],
 	14: ["trail_fred", "trail_fred_treat", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"],
 	15: ["main_4_bench", "build_planks", "main_4_materials", "build_chew", "week_hide", "cart_crate", "build_reel_rod", "park_mel", "park_mel_treat"],
@@ -186,6 +186,7 @@ func _chapter_twelve() -> void:
 	coins = state.get("coins")
 	_round("park_loop")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o passeio conta leash_walk:park_loop e é o único")
+	check(_progress().call("current_main_quest") == "park_chest" and str(state.call("buy_upgrade", "chest")) == "", "depois do passeio: o baú, com os gravetos do prêmio")
 	check(_progress().call("current_main_quest") == "park_photo", "depois do passeio: a foto do passeio")
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre (conta photo_open)")
 	check(state.get("coins") >= coins + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios do primeiro passeio e do capítulo 12 entraram sozinhos")

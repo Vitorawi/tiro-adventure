@@ -1256,6 +1256,32 @@
       "late": true
     },
     {
+      "id": "chest_buy",
+      "day": 12,
+      "title": "Montar o baú",
+      "format": "hand",
+      "npc": "lais",
+      "text": "Em casa, toque no + do baú e depois em Construir. Ele guarda os achados dos passeios.",
+      "steps": [
+        {
+          "target": "@buy_chest",
+          "say": "Toque no + para montar o baú."
+        },
+        {
+          "target": "BuildUpgrade",
+          "say": "Agora toque em Construir."
+        }
+      ],
+      "upgrade": "chest",
+      "done": "owned:chest",
+      "quest": "park_chest",
+      "resume": {
+        "world": "house",
+        "place": "buy:chest"
+      },
+      "late": true
+    },
+    {
       "id": "bench_buy",
       "day": 15,
       "title": "Montar a bancada",

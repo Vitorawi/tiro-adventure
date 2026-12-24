@@ -262,7 +262,7 @@ func _story_data() -> void:
 			ch13.append([int(q.order), id])
 	ch12.sort()
 	ch13.sort()
-	check(ch12.map(func(a: Array) -> String: return a[1]) == ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_photo"], "capítulo 12: coleira, ida até a Praça, passeio pela Praça, Nina, primeiro passeio, coragem, foto (%s)" % [ch12])
+	check(ch12.map(func(a: Array) -> String: return a[1]) == ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"], "capítulo 12: coleira, ida até a Praça, passeio pela Praça, Nina, primeiro passeio, coragem, foto (%s)" % [ch12])
 	check(ch13.map(func(a: Array) -> String: return a[1]).slice(0, 2) == ["park_goal", "park_pipoca"], "capítulo 13 começa pelo Para crescer e pela Pipoca (%s)" % [ch13])
 	check(not quests.has("park_loop_walk") and str(quests.park_training.goals[0].key) == "leash_training" and str(quests.park_training.go.leash) == "training", "a ida a pé até a Praça é o treino (passo Até a Praça)")
 	check(db.get("worlds").park.requirements.stats.leash_training == 1 and not db.get("worlds").park.requirements.stats.has("leash_walk:to_park"), "a Praça abre pela ida (leash_training)")

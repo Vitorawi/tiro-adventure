@@ -378,6 +378,7 @@ func _closed_midway() -> void:
 
 ## Os dois passos novos do fim do capítulo (têm teste próprio): a carta da foto do passeio.
 func _finish_chapter_twelve() -> void:
+	check(_main() == "park_chest" and str(state.call("buy_upgrade", "chest")) == "", "o baú vem depois do passeio, com os gravetos do prêmio (%s)" % _main())
 	check(_main() == "park_photo", "depois do passeio: a foto do passeio (%s)" % _main())
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre")
 

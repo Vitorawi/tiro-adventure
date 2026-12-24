@@ -4,6 +4,8 @@
 
 **O peixe dourado não fecha mais a lagoa (24/12/2026, publicado a pedido do Vitor).** Com a minhoca gorda escolhida e a mordida do dia já dada, a lagoa mostrava "O peixe dourado só volta amanhã" e não abria até as 6h. Agora entra outra isca sozinha (ou abre a folha da isca) e a minhoca gorda fica trancada com "Só volta amanhã". Junto: o toque na folha da vara/isca/ajuda não atravessa mais até um peixe atrás (abria o almanaque e fazia o `lake_game_test` falhar às vezes). Testes da pesca, `secret_stew_test`, `texts_test` e `content_test` PASS. Próximo: o Vitor confere no celular.
 
+**Baú logo depois do primeiro passeio (24/12/2026, publicado a pedido do Vitor).** O primeiro passeio premia 2 gravetos, o passo novo `park_chest` (cap. 12) manda montar o baú em casa e ele guarda 32. Testes da lista afetada e captura do guia (`praca_ch12_shots`) passaram; suíte inteira e campanha não rodaram. Próximo: o Vitor confere no celular.
+
 **Pesca: briga nova em três peixes (24/12/2026, publicado a pedido do Vitor).** Argola na patinha no Lambari, Tambaqui e Pintado, para o Vitor sentir no celular. Próximo: opinião dele (fácil demais? o Pintado cansa? o dedo tampa?), depois os outros peixes, lendas e a aula, e apagar a briga antiga. O robô quase sempre ganha, o que não prova facilidade para gente. `lake_state_test` falhou uma vez e passou nas repetições; causa não achada.
 
 **Cozinhar junto, ajustes depois do celular (24/12/2026, publicado a pedido do Vitor).** Textos fora da área do jogo, barras e topo no padrão dos minigames, fogão ilustrado e Tiro com as patas na mesa. Ver `docs/plans/cozinha/JUNTO_V3_JOGO.md`, seção 11. Próximo: o Vitor confere no celular.

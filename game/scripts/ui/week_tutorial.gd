@@ -673,13 +673,13 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		var farm_room := main.find_child("World_farm", true, false) as RoomView
 		if is_instance_valid(farm_room) and farm_room.is_visible_in_tree():
 			return farm_room.week_tutorial_rect("buy:" + id.trim_prefix("buy_"))
-	if id in ["buy_bed", "buy_stove", "buy_fridge"]:
-		# O "+" do presente (caminha ou fogão) na Casa (só com o Mapa aberto na Casa e sem folha por cima).
+	if id in ["buy_bed", "buy_stove", "buy_fridge", "buy_chest"]:
+		# O "+" do presente (caminha, fogão ou baú) na Casa (só com o Mapa aberto na Casa e sem folha por cima).
 		if not behind and (_sheet_open() or _minigame() or _selector_open()):
 			return Rect2()
 		var house := main.find_child("World_house", true, false) as RoomView
 		if is_instance_valid(house) and house.is_visible_in_tree():
-			return house.week_tutorial_rect({"buy_bed": "buy:dog_bed", "buy_stove": "buy:stove", "buy_fridge": "buy:fridge"}[id])
+			return house.week_tutorial_rect({"buy_bed": "buy:dog_bed", "buy_stove": "buy:stove", "buy_fridge": "buy:fridge", "buy_chest": "buy:chest"}[id])
 	if id == "tiro":
 		# O Tiro na tela do Tiro (sem folha nem minigame por cima).
 		if _sheet_open() or _minigame():

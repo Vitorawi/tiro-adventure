@@ -1287,3 +1287,7 @@ Pedido do Vitor: se a busca rendeu 8 madeiras e só cabem 5, entram 5 e as 3 esp
 ## Dar presente ao Tiro (18/12/2026)
 
 O crescimento pede itens de mão (mordedor, coleira, graveto, escova, medalhinha). `GameState.deliverable_gifts()` diz quais dá para entregar agora; a entrega é uma só (`GrowthUi.give`), com cartão "Dar ao Tiro" quando o item chega, botão `GiveGift` na tela do Tiro e o Ir da história apontando o Tiro. Regras de crescimento, prêmios e save não mudaram.
+
+## Baú logo depois do primeiro passeio (24/12/2026)
+
+`nina_walk` premia 2 gravetos; `park_chest` (principal, cap. 12, ordem 40) pede `owned chest`; `bloblo_chest` saiu. Baú: 32, depois 48/72/96/128. Vale sobre as seções antigas que citam `bloblo_chest` ou o baú de 24.

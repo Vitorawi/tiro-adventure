@@ -8562,6 +8562,9 @@ func dev_skip_leash_hints() -> void:
 ## e o capítulo 12 não reaparece. Rodada aberta de um caminho que não existe mais é desfeita (a energia volta). Idempotente.
 ## Saves que já passaram do mingau com leite: o passo novo da Corrida (`farm_run`) não reaparece nem volta o capítulo.
 func _migrate_yard_objects() -> void:
+	# O baú virou passo do capítulo 12: quem já passou da foto do passeio não volta de capítulo.
+	if progress.claimed_quests.has("park_photo") and not progress.claimed_quests.has("park_chest"):
+		progress.claimed_quests["park_chest"] = true
 	if progress.claimed_quests.has("farm_milk_porridge") and not progress.claimed_quests.has("farm_run"):
 		progress.claimed_quests["farm_run"] = true
 

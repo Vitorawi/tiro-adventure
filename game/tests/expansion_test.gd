@@ -11,7 +11,7 @@ const T0 := 1791936000.0
 
 const TOTALS := {
 	"silo": [32, 56, 88, 128, 176], "fridge": [24, 40, 64, 88, 120],
-	"warehouse": [32, 56, 88, 128, 176], "chest": [24, 40, 64, 88, 120],
+	"warehouse": [32, 56, 88, 128, 176], "chest": [32, 48, 72, 96, 128],
 }
 const COSTS := {
 	"silo_4": [550, "brick4iron_band1plank6"], "silo_5": [1000, "brick6iron_band2plank8"],

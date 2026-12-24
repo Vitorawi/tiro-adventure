@@ -135,6 +135,7 @@ func _chain_check() -> void:
 	_after_atelier()
 	state.call("dev_grant_upgrade", "greenhouse")
 	_progress().stats["treasure"] = 1
+	_inv().remove("stick", _inv().count("stick"))  # o primeiro passeio agora premia 2 gravetos
 	# Gravetos renováveis: madeira → 2 gravetos, sem depender de sorteio.
 	_inv().add("wood", 2)
 	var got := _make("cut_sticks")

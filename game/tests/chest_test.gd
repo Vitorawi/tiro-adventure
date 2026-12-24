@@ -1,6 +1,6 @@
 extends SceneTree
 ## Etapa 08 do plano de economia: o baú junto dos passeios (Sacola de passeio → Baú → _2 → _3).
-## Cobre: capacidades 12/24/40/64, custos e requisitos, os 11 materiais de trilha e os produtos no baú, isentos,
+## Cobre: capacidades 12/32/48/72, custos e requisitos, os 11 materiais de trilha e os produtos no baú, isentos,
 ## primeiro passeio de um save novo (2 gravetos sem sorteio), garantia da rota inicial para saves antigos,
 ## baú construído com gravetos, linha da Nina, bagagem acima do espaço (parcelas, recarga, Tiro presente),
 ## grafo de requisitos e a medição de bloqueio por estoque (build/economy/etapa_08/bloqueio.md).
@@ -84,7 +84,7 @@ func _run() -> void:
 	_classification()
 	_first_walk()
 	_repeat_walk_guarantee()
-	_nina_line()
+	_chest_step()
 	_baggage_over_space()
 	_requirement_graph()
 	_block_rate()
@@ -97,17 +97,17 @@ func _run() -> void:
 func _capacities() -> void:
 	_fresh()
 	var preview: Dictionary = state.call("storage_upgrade_preview", "chest")
-	check(preview.depot == "chest" and int(preview.from) == 12 and int(preview.to) == 24, "prévia do baú: 12 → 24 (%s)" % str(preview))
+	check(preview.depot == "chest" and int(preview.from) == 12 and int(preview.to) == 32, "prévia do baú: 12 → 32 (%s)" % str(preview))
 	check(bool(state.call("storage_active", "chest")), "jogo novo: a sacola já limita")
 	check(int(state.call("storage_capacity", "chest")) == 12, "provisório = 12")
 	check(state.call("storage_name", "chest") == "Sacola de passeio", "nome antes do baú")
 	check(int(state.call("storage_floor", "chest")) == 0, "jogo novo não tem piso legado")
 	_p().owned["chest"] = true
-	check(int(state.call("storage_capacity", "chest")) == 24 and state.call("storage_name", "chest") == "Baú", "baú = 24 e nome novo")
+	check(int(state.call("storage_capacity", "chest")) == 32 and state.call("storage_name", "chest") == "Baú", "baú = 32 e nome novo")
 	_p().owned["chest_2"] = true
-	check(int(state.call("storage_capacity", "chest")) == 40, "chest_2 = 40")
+	check(int(state.call("storage_capacity", "chest")) == 48, "chest_2 = 48")
 	_p().owned["chest_3"] = true
-	check(int(state.call("storage_capacity", "chest")) == 64, "chest_3 = 64")
+	check(int(state.call("storage_capacity", "chest")) == 72, "chest_3 = 72")
 	state.call("_changed")
 	check(int(state.call("storage_floor", "chest")) == 0, "comprar não cria piso legado")
 	var upgrades: Dictionary = db.get("progression").upgrades
@@ -191,7 +191,7 @@ func _first_walk() -> void:
 	var buy_err: String = state.call("buy_upgrade", "chest")
 	check(buy_err == "", "constrói o baú: " + buy_err)
 	check(int(state.get("coins")) == coins and _inv("stick") == sticks - 2, "gastou 2 gravetos e nenhuma moeda")
-	check(int(state.call("storage_capacity", "chest")) == 24, "baú = 24")
+	check(int(state.call("storage_capacity", "chest")) == 32, "baú = 32")
 	# O primeiro passeio é determinístico: o sorteio da semente não muda a garantia.
 	for seed_value in [1, 77, 123456, 987654321]:
 		_fresh()
@@ -260,43 +260,21 @@ func _repeat_walk_guarantee() -> void:
 	_restore_table(before)
 
 
-# --- linha da Nina ---------------------------------------------------------------------------------------
+# --- passo do baú na história ----------------------------------------------------------------------------
 
-func _nina_line() -> void:
+func _chest_step() -> void:
 	var quests: Dictionary = db.get("quests")
-	var q: Dictionary = quests.bloblo_chest
-	check(q.npc == "nina" and q.line == "nina" and int(q.order) == 60, "bloblo_chest é da Nina, ordem 60 (Praça e mata: depois da Pipoca, do truque e das flores)")
-	check(int(quests.nina_routes.order) == 50 and int(quests.nina_friends.order) == 70, "entre nina_routes (50) e nina_friends (70)")
+	check(not quests.has("bloblo_chest"), "o pedido antigo do baú saiu da linha da Nina")
+	var q: Dictionary = quests.park_chest
+	check(q.kind == "main" and int(q.chapter) == 12 and int(q.order) == 40, "o baú é passo da história logo depois do primeiro passeio")
 	check(q.goals[0].type == "owned" and q.goals[0].key == "chest", "objetivo owned:chest")
-	check(int(q.rewards.coins) == 10 and not (q.rewards as Dictionary).has("items"), "10 moedas e nenhum parafuso")
-	check(str(q.dialogue) == "Trouxe gravetos? Vamos montar um baú para as coisas dos passeios.", "fala da Nina")
+	check(int(quests.nina_walk.rewards.items.stick) == 2, "o primeiro passeio dá os 2 gravetos do baú")
+	check(int(db.get("progression").upgrades.chest.materials.stick) == 2, "o baú custa os mesmos 2 gravetos")
 	_fresh()
 	_after_nina_walk()
-	check(_p().current_line_quest("nina") == "nina_walk", "linha: nina_walk primeiro")
-	_leave_and_return()
-	check(_walk().baggage_count() == 0 and _inv("stick") >= 2, "guardou a bagagem da primeira volta sozinho")
-	state.call("_changed")
-	check(state.get("progress").claimed_quests.has("nina_walk"), "nina_walk")
-	for id: String in ["nina_pipoca", "nina_trick", "nina_routes"]:  # os passos 30–50 vêm antes do baú
-		state.call("dev_complete_quest", id)
-	check(_p().current_line_quest("nina") == "bloblo_chest", "depois dela, o baú")
-	check(state.call("quest_error", "bloblo_chest") != "", "ainda sem baú")
-	check(state.call("buy_upgrade", "chest") == "", "constrói")
-	var coins := int(state.get("coins"))
-	check(state.call("claim_quest", "bloblo_chest") == "", "recebe a missão")
-	check(int(state.get("coins")) == coins + 10 and _inv("bolt") == 0, "10 moedas, sem parafuso")
-	check(_p().current_line_quest("nina") == "nina_friends", "depois, nina_friends")
-	# Missão já recebida; não reabre o prêmio.
-	_fresh()
-	_after_nina_walk()
-	for id: String in ["nina_walk", "nina_pipoca", "nina_trick", "nina_routes"]:
-		_p().claimed_quests[id] = true
-	_p().claimed_quests["bloblo_chest"] = true
-	_p().owned["chest"] = true
-	var before := int(state.get("coins"))
-	check(state.call("claim_quest", "bloblo_chest") != "" and int(state.get("coins")) == before, "prêmio recebido não reabre")
-	check(_p().current_line_quest("nina") == "nina_friends", "a próxima missão da Nina aparece")
-
+	_p().claimed_quests["park_photo"] = true
+	state.call("_migrate_yard_objects")
+	check(_p().claimed_quests.has("park_chest"), "save que já passou da foto não volta para o baú")
 
 # --- bagagem acima do espaço ------------------------------------------------------------------------------
 
@@ -432,7 +410,7 @@ func _block_rate() -> void:
 	lines.append("")
 	lines.append("%d sementes por caminho, sorteio real (`_roll_walk`), só itens do baú. Saídas recuperáveis = vender, gastar na costura, dar no desejo, construir/ampliar o baú." % seeds)
 	lines.append("")
-	lines.append("| Caminho | Itens do baú por volta (média / máx) | Cabe na sacola vazia (12) | Bloqueia com 6 já guardados | Bloqueia com 10 | Cabe no baú vazio (24) |")
+	lines.append("| Caminho | Itens do baú por volta (média / máx) | Cabe na sacola vazia (12) | Bloqueia com 6 já guardados | Bloqueia com 10 | Cabe no baú vazio (32) |")
 	lines.append("|---|---:|---:|---:|---:|---:|")
 	var worst_empty := 0
 	for id: String in db.get("walks").walks:
@@ -455,7 +433,7 @@ func _block_rate() -> void:
 			if chest_items > 12: over_empty += 1
 			if chest_items > 6: over_6 += 1
 			if chest_items > 2: over_10 += 1
-			if chest_items > 24: over_24 += 1
+			if chest_items > 32: over_24 += 1
 		worst_empty = maxi(worst_empty, over_empty)
 		lines.append("| %s | %.1f / %d | %d%% | %d%% | %d%% | %d%% |" % [id, float(total) / seeds, maximum, 100 - 100 * over_empty / seeds, 100 * over_6 / seeds, 100 * over_10 / seeds, 100 - 100 * over_24 / seeds])
 		check(over_empty == 0, "%s: a volta cabe inteira na sacola vazia (%d casos acima de 12)" % [id, over_empty])
@@ -468,7 +446,7 @@ func _block_rate() -> void:
 			unsellable.append(id)
 	check(unsellable.is_empty(), "todo item de trilha pode ser vendido: %s" % str(unsellable))
 	lines.append("")
-	lines.append("Saídas recuperáveis por bloqueio: %d/11 itens de trilha vendáveis na feira; a costura gasta %d; o baú abre mais espaço (12 → 24 → 40 → 64)." % [sellable, _sewing_consumers()])
+	lines.append("Saídas recuperáveis por bloqueio: %d/11 itens de trilha vendáveis na feira; a costura gasta %d; o baú abre mais espaço (12 → 32 → 48 → 72)." % [sellable, _sewing_consumers()])
 	lines.append("")
 	lines.append("Pior caso na sacola vazia: %d voltas acima do limite (esperado 0)." % worst_empty)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://").path_join("../build/economy/etapa_08"))

@@ -183,6 +183,7 @@ func _chapter_twelve() -> void:
 	print("coragem depois do passeio: ", _courage(), " (antes ", before, ")")
 	check(not bool(state.call("leash_required", "park_loop")), "depois de feito não pede mais")
 	check(_courage() == 15, "capítulo 12 fecha com 15 de coragem (igual a antes): %d" % _courage())
+	check(_main() == "park_chest" and str(state.call("buy_upgrade", "chest")) == "", "o baú vem depois do passeio: " + _main())
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta da foto do primeiro passeio abre")
 	check(12 in chapters, "o capítulo 12 completou")
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
