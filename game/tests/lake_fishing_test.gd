@@ -106,10 +106,10 @@ func _run() -> void:
 	var glow_seen := 0
 	for n in 40:
 		var day: Dictionary = motor.call("plan", _opts("fish_lambari", n, {"wanted": [], "hour": "afternoon"}))
-		night_seen += (day.fish as Array).filter(func(row: Dictionary) -> bool: return str(motor.call("species_def", str(row.id)).hour) != "any").size()
+		night_seen += (day.fish as Array).filter(func(row: Dictionary) -> bool: return str(motor.call("species_def", str(row.id)).hour) != "any" and int(motor.call("species_def", str(row.id)).rarity) >= 2).size()
 		var lit: Dictionary = motor.call("plan", _opts("fish_lambari", n, {"wanted": [], "hour": "afternoon", "piece": "glow"}))
 		glow_seen += (lit.fish as Array).filter(func(row: Dictionary) -> bool: return str(motor.call("species_def", str(row.id)).hour) == "night").size()
-	check(night_seen == 0, "2: peixe fora da hora apareceu")
+	check(night_seen > 0, "2: o raro nunca vem fora da hora")
 	check(glow_seen > 0, "2: o vaga-lume traz os da noite")
 
 	# 3. Replay = partida ao vivo.
@@ -401,6 +401,17 @@ func _run() -> void:
 	for n in 200:
 		common += int(str(motor.call("_draw", motor.call("_pool", "raso", "afternoon", ""), [], rng14, 200)) in ["fish_lambari", "fish_tilapia"])
 	check(common > 90, "15: comuns sumiram com a sorte alta (%d de 200)" % common)
+
+	# 16. A hora é preferência: à tarde o raro vem com um terço do peso e a sorte cheia vale.
+	for bait: String in ["bait_worm", "bait_dough", "bait_lure"]:
+		var rare_share := 0.0
+		for row: Dictionary in motor.call("rarity_chances", bait, "afternoon", ""):
+			if int(row.rarity) >= 2:
+				rare_share += float(row.chance)
+		check(absf(rare_share - 0.04) < 0.002, "16: %s raro à tarde %.3f" % [bait, rare_share])
+	for n in 20:
+		var late: Dictionary = motor.call("plan", _opts("fish_tilapia", 1900 + n, {"wanted": [], "hour": "afternoon", "rare_wait": 19}))
+		check(bool(late.rare), "16: a sorte cheia falhou à tarde (semente %d)" % n)
 
 	print("LAKE_FISHING " + ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

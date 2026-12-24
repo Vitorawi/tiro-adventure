@@ -123,11 +123,15 @@ class Brain extends RefCounted:
 
 	## Ponto de partida do gesto: o lugar marcado, senão perto do peixe.
 	func _base(run: Object, one: Object, likes: String) -> Vector2:
+		# Gesto forçado (medida): vai para o lugar desse gesto, como faria quem leu a dica errada.
+		var real: String = one.likes
+		one.likes = likes
 		var zone: Rect2 = run.zone_of(one)
+		one.likes = real
 		var span: Vector2 = run._span()
 		var x := clampf(one.home.x, -115.0, 135.0)
 		var y := clampf(one.home.y, span.x + 30.0, span.y - 30.0)
-		if zone.has_area() and str(gesture) == "":
+		if zone.has_area():
 			x = clampf(x, zone.position.x + 40.0, zone.end.x - 40.0)
 			y = clampf(zone.get_center().y, span.x, span.y)
 			if likes == "still_bottom" or likes == "drag_bottom":
@@ -136,6 +140,17 @@ class Brain extends RefCounted:
 			y = span.x + 40.0
 		elif likes == "still_bottom" or likes == "drag_bottom":
 			y = span.y - 25.0
+		if likes == "still_bottom":
+			# "No chão" é longe de pedra, planta e tronco.
+			var lure_was: Vector2 = run.lure
+			for shift: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0, 100.0, -100.0, 130.0, -130.0, 160.0, -160.0, 200.0, -200.0, 250.0, -250.0]:
+				var at := clampf(x + shift, -135.0, 160.0)
+				run.lure = Vector2(at, y)
+				var busy: bool = run._by_spot(one.band)
+				run.lure = lure_was
+				if not busy:
+					x = at
+					break
 		return Vector2(x, y)
 
 	## Cada jeito é um gesto do dedo, feito como gente faz.
@@ -192,10 +207,13 @@ class Brain extends RefCounted:
 				_finger(run, base + Vector2(36.0 * _amp * sin(TAU * t / (0.9 * _tempo)), 0.0), 320.0)
 			"flee", "fast_flee":
 				var fast := likes == "fast_flee"
-				if _flee_side == 0.0 or run.lure.x >= 140.0 or run.lure.x <= -115.0 or absf(run._leg_x) > 150.0:
-					_flee_side = 1.0 if run.lure.x < 0.0 else -1.0
-					if absf(run.lure.x) < 60.0:
-						_flee_side = 1.0 if run.lure.x >= one.pos.x else -1.0
+				if _flee_side == 0.0:
+					_flee_side = 1.0 if run.lure.x >= one.pos.x else -1.0
+				# Vira na parede ou depois de um trecho comprido.
+				if run.lure.x >= 135.0 or (run._leg_x > 135.0 and _flee_side > 0.0):
+					_flee_side = -1.0
+				elif run.lure.x <= -110.0 or (run._leg_x < -135.0 and _flee_side < 0.0):
+					_flee_side = 1.0
 				var speed := (110.0 if fast else 55.0) * _tempo
 				_finger(run, Vector2(run.lure.x + _flee_side * 20.0, clampf(one.pos.y, run._span().x, run._span().y)), speed)
 			"still_then_pull":

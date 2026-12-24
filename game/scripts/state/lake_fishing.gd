@@ -284,12 +284,13 @@ static func _pool(band: String, hour: String, piece: String) -> Array:
 		if str(def.get("zone", "")) != band or bool(def.get("secret", false)):
 			continue
 		var when := str(def.get("hour", "any"))
-		if when == "night" and hour != "night" and piece != "glow":
+		var fits := not ((when == "night" and hour != "night" and piece != "glow") or (when == "morning" and hour != "morning"))
+		# A hora é preferência para os raros (fora dela vêm menos); os outros só na hora.
+		if not fits and _rarity(id) < 2:
 			continue
-		if when == "morning" and hour != "morning":
-			continue
+		var share := 1.0 if fits else float(data().rarity.off_hour)
 		var helped := piece != "" and str(def.get("piece", "")) == piece
-		list.append({"id": id, "rarity": _rarity(id), "weight": 2.0 if helped else 1.0})
+		list.append({"id": id, "rarity": _rarity(id), "weight": (2.0 if helped else 1.0) * share, "share": share})
 	return list
 
 
@@ -312,6 +313,14 @@ static func _tiers(pool: Array, wait: int) -> Array[float]:
 	weights[2] += rare
 	weights[3] += very
 	weights[0] = maxf(0.0, weights[0] - rare - very)
+	for tier in [2, 3]:
+		var share := 0.0
+		for entry: Dictionary in pool:
+			if int(entry.rarity) == tier:
+				share = maxf(share, float(entry.share))
+		if share > 0.0 and share < 1.0:
+			weights[0] += weights[tier] * (1.0 - share)
+			weights[tier] *= share
 	for tier in [3, 2, 1, 0]:
 		if weights[tier] > 0.0 and not pool.any(func(entry: Dictionary) -> bool: return int(entry.rarity) == tier):
 			weights[1 if tier == 0 else tier - 1] += weights[tier]
@@ -457,6 +466,7 @@ class Swimmer:
 	var tries := 0  ## mordidas perdidas
 	var hate_time := 0.0  ## há quanto tempo a isca faz o que ele detesta
 	var quiet := 0.0  ## há quanto tempo o gesto parou
+	var streak := 0.0  ## há quanto tempo o gesto certo se mantém
 
 
 class Line:
@@ -574,8 +584,12 @@ class Run:
 	var _hist_y := PackedFloat32Array()
 	var _hist_n := 0
 	var _touch := 0.0  ## quanto o dedo já levou a isca desde que ela parou de descer
-	var _legs_x: Array = []  ## trechos fechados [hora, tamanho]
+	var _legs_x: Array = []  ## trechos fechados [hora, tamanho, duração]
 	var _legs_y: Array = []
+	var _leg_x_from := 0.0  ## quando começou o trecho em andamento
+	var _leg_y_from := 0.0
+	var _ends_x: Array = []  ## [de onde saiu, até onde chegou] do trecho
+	var _ends_y: Array = []
 	var _rises: Array = []  ## [hora, u] que o dedo subiu (fisgar puxando para cima)
 	var _anchor := Vector2.ZERO  ## onde a isca estava na beliscada
 	var _sink_from := 0.0
@@ -1005,6 +1019,8 @@ class Run:
 		_touch = 0.0
 		_legs_x.clear()
 		_legs_y.clear()
+		_ends_x.clear()
+		_ends_y.clear()
 		_rises.clear()
 		_leg_x = 0.0
 		_leg_y = 0.0
@@ -1060,6 +1076,36 @@ class Run:
 		var index := (_hist_n - 1 - back) % LakeFishing.HISTORY
 		return Vector2(lure.x - _hist_x[index], lure.y - _hist_y[index])
 
+	## Atualiza o trecho de um eixo. `ends` = [de onde saiu, até onde chegou] (vazio = parado). Devolve
+	## [tamanho com sinal, quando começou, último avanço]. Só há volta quando recua mais que `gesture.hyst`.
+	func _track(legs: Array, ends: Array, from: float, moved: float, was: float, now: float) -> Array:
+		var turn := float(d.gesture.turn_min)
+		if ends.is_empty():
+			if absf(now - was) <= 0.35:
+				return [0.0, from, moved]
+			ends.append_array([was, now])
+			return [now - was, time, time]
+		var leg: float = ends[1] - ends[0]
+		if (now - ends[1]) * leg > 0.0:
+			ends[1] = now
+			return [now - ends[0], from, time]
+		var closed := false
+		var next := [0.0, from, moved]
+		if absf(ends[1] - now) > float(d.gesture.hyst):
+			closed = true
+			var start: float = ends[1]
+			ends[0] = start
+			ends[1] = now
+			next = [now - start, moved, time]
+		elif time - moved > 0.3:
+			closed = true
+			ends.clear()
+		else:
+			return [leg, from, moved]
+		if closed and absf(leg) >= turn:
+			legs.append([time, leg, moved - from])
+		return next
+
 	## Largura do caminho de lado nos últimos `seconds` (ida e volta não se anulam).
 	func _width(seconds: float) -> float:
 		var count := mini(int(seconds / LakeFishing.STEP), mini(_hist_n, LakeFishing.HISTORY))
@@ -1073,30 +1119,15 @@ class Run:
 
 	## Separa o movimento em trechos (cada volta fecha um) e marca os puxões para cima.
 	func _read_gesture(before: Vector2) -> void:
-		var step_move := lure - before
-		var turn := float(d.gesture.turn_min)
-		if absf(step_move.x) > 0.35:
-			if _leg_x != 0.0 and signf(step_move.x) != signf(_leg_x):
-				if absf(_leg_x) >= turn:
-					_legs_x.append([time, _leg_x])
-				_leg_x = 0.0
-			_leg_x += step_move.x
-			_move_x_time = time
-		elif time - _move_x_time > 0.4 and _leg_x != 0.0:
-			if absf(_leg_x) >= turn:
-				_legs_x.append([time, _leg_x])
-			_leg_x = 0.0
-		if absf(step_move.y) > 0.35:
-			if _leg_y != 0.0 and signf(step_move.y) != signf(_leg_y):
-				if absf(_leg_y) >= turn:
-					_legs_y.append([time, _leg_y])
-				_leg_y = 0.0
-			_leg_y += step_move.y
-			_move_y_time = time
-		elif time - _move_y_time > 0.4 and _leg_y != 0.0:
-			if absf(_leg_y) >= turn:
-				_legs_y.append([time, _leg_y])
-			_leg_y = 0.0
+		# Só há volta quando a isca recua mais que a tremida do dedo.
+		var x := _track(_legs_x, _ends_x, _leg_x_from, _move_x_time, before.x, lure.x)
+		_leg_x = x[0]
+		_leg_x_from = x[1]
+		_move_x_time = x[2]
+		var y := _track(_legs_y, _ends_y, _leg_y_from, _move_y_time, before.y, lure.y)
+		_leg_y = y[0]
+		_leg_y_from = y[1]
+		_move_y_time = y[2]
 		while _legs_x.size() > 8:
 			_legs_x.pop_front()
 		while _legs_y.size() > 8:
@@ -1122,13 +1153,39 @@ class Run:
 				return time - start * LakeFishing.STEP
 		return -10.0
 
-	## Quantos trechos de `low`..`high` u nos últimos `seconds` (o que está em andamento também conta).
-	func _swings(legs: Array, leg: float, low: float, high: float, seconds: float) -> int:
-		var count := 1 if absf(leg) >= low and absf(leg) <= high else 0
+	## Quantos trechos curtos (até `quick` s) de `low`..`high` u nos últimos `seconds`; o em andamento também conta.
+	func _swings(legs: Array, leg: float, from: float, low: float, high: float, seconds: float, quick: float) -> int:
+		var count := 1 if absf(leg) >= low and absf(leg) <= high and time - from <= quick else 0
 		for row: Array in legs:
-			if time - float(row[0]) <= seconds and absf(float(row[1])) >= low and absf(float(row[1])) <= high:
+			if time - float(row[0]) <= seconds and absf(float(row[1])) >= low and absf(float(row[1])) <= high and float(row[2]) <= quick:
 				count += 1
 		return count
+
+	## Altura do caminho nos últimos `seconds`.
+	func _height(seconds: float) -> float:
+		var count := mini(int(seconds / LakeFishing.STEP), mini(_hist_n, LakeFishing.HISTORY))
+		var low := INF
+		var high := -INF
+		for back in range(0, count, 2):
+			var y := _hist_y[(_hist_n - 1 - back) % LakeFishing.HISTORY]
+			low = minf(low, y)
+			high = maxf(high, y)
+		return maxf(0.0, high - low)
+
+	## Parada de verdade (não é subida devagar nem vai e vem).
+	func _calm() -> bool:
+		var cfg: Dictionary = d.gesture
+		var seconds := float(cfg.calm_seconds)
+		return _still_since >= 0.0 and _width(seconds) <= float(cfg.calm_box) and _height(seconds) <= float(cfg.calm_box)
+
+	## A isca está junto de uma pedra ou tronco (aí não é "no chão"; as plantas ficam acima do chão).
+	func _by_spot(band: String) -> bool:
+		var reach := float(d.gesture.spot_reach)
+		var span: Dictionary = d.bands[band]
+		for spot: Array in (plan.rocks as Array) + _woods(band):
+			if float(spot[1]) >= float(span.top) and float(spot[1]) <= float(span.bottom) and absf(lure.x - float(spot[0])) <= reach:
+				return true
+		return false
 
 	## Arrasto longo sem voltar: a isca só está indo para algum lugar.
 	func _traveling(limit: float = 0.0) -> bool:
@@ -1168,19 +1225,20 @@ class Run:
 				var top := maxf(float(d.lure.min_y), float(span.top) - float(d.lure.band_slack))
 				return Rect2(-155.0, top, 325.0, float(span.top) + float(cfg.top_band) - top)
 			"still_bottom", "drag_bottom":
-				return Rect2(-155.0, _floor(one) - float(cfg.floor_band), 325.0, float(cfg.floor_band) + 2.0)
+				var high := float(cfg.floor_still if one.likes == "still_bottom" else cfg.floor_band)
+				return Rect2(-155.0, _floor(one) - high, 325.0, high + 2.0)
 			"still_plants":
 				at = _near(plan.plants, one.home)
-				return Rect2(at.x - 55.0, at.y - 115.0, 110.0, 130.0)
+				return Rect2(at.x - 55.0, at.y - 130.0, 110.0, 92.0)
 			"still_rock":
 				at = _near(plan.rocks, one.home)
-				return Rect2(at.x - 65.0, at.y - 80.0, 130.0, 120.0)
+				return Rect2(at.x - 40.0, at.y - 75.0, 80.0, 110.0)
 			"still_wood":
 				var woods := _woods(one.band)
 				if woods.is_empty():
 					return Rect2()
 				at = _near(woods, one.home)
-				return Rect2(at.x - 65.0, at.y - 70.0, 130.0, 130.0)
+				return Rect2(at.x - 65.0, at.y - 70.0, 130.0, 104.0)
 		return Rect2()
 
 	## A isca está se mexendo do jeito que este peixe gosta?
@@ -1188,37 +1246,43 @@ class Run:
 		var cfg: Dictionary = d.gesture
 		if _touch < float(d.lure.touch_min):
 			return false  # isca largada nunca agrada ninguém
-		var still := _still_since >= 0.0
 		match one.likes:
 			"hops":
-				return not _traveling() and _swings(_legs_y, _leg_y, float(cfg.hop_min), float(cfg.hop_max), 2.2) >= 3
+				return not _traveling() and _swings(_legs_y, 0.0, 0.0, float(cfg.hop_min), float(cfg.hop_max), 2.4, float(cfg.hop_quick)) >= 3
 			"near_top":
-				if not one.zone.has_point(lure) or _traveling() or _width(0.6) > 45.0:
-					_top_since = -1.0
-					return false
-				if _top_since < 0.0:
-					_top_since = time
-				return time - _top_since >= float(cfg.top_seconds)
-			"still_plants", "still_rock", "still_wood", "still_bottom":
-				return still and one.zone.has_point(lure)
+				return one.zone.has_point(lure) and _calm()
+			"still_plants", "still_rock", "still_wood":
+				return one.zone.has_point(lure) and _calm()
+			"still_bottom":
+				return one.zone.has_point(lure) and _calm() and not _by_spot(one.band)
 			"drag_bottom":
-				return one.zone.has_point(lure) and absf(_moved(0.6).x) >= 10.0 and not _traveling(float(cfg.travel) + 40.0)
+				return one.zone.has_point(lure) and absf(_moved(0.6).x) >= 10.0 and not _traveling(float(cfg.travel) + 40.0) \
+						and _swings(_legs_x, 0.0, 0.0, float(cfg.side_min), 400.0, 2.0, float(cfg.side_quick)) == 0
 			"slow_rise":
-				return -_moved(0.9).y >= float(cfg.rise_min) and -_moved(0.25).y < float(cfg.pull_rise) and -_moved(0.3).y > 1.0 \
-						and _width(0.9) < 40.0
+				# Uma subida só, contínua: nem pulinho nem puxão.
+				return _leg_y <= -float(cfg.rise_min) and time - _leg_y_from >= float(cfg.rise_seconds) and time - _move_y_time < 0.1 \
+						and -_moved(0.25).y < float(cfg.pull_rise) * 0.75 and _width(0.9) < 40.0
 			"fast_side":
-				return not _traveling(float(cfg.travel) + 40.0) and _swings(_legs_x, _leg_x, float(cfg.side_min), float(cfg.travel) + 40.0, 2.2) >= 3
+				return not _traveling(float(cfg.travel) + 40.0) \
+						and _swings(_legs_x, _leg_x, _leg_x_from, float(cfg.side_min), float(cfg.travel) + 40.0, 1.8, float(cfg.side_quick)) >= 3
 			"flee", "fast_flee":
 				var fast := one.likes == "fast_flee"
 				var away := lure - one.pos
-				# Fugir é de lado: subir e descer não conta.
+				# Fugir é de lado e sem parar: subir e descer não conta.
 				var speed := signf(away.x) * _moved(0.4).x / 0.4
-				var doing := speed >= float(cfg.fast_speed if fast else cfg.flee_speed) and speed <= float(cfg.flee_cap) and away.length() <= float(d.attract.notice) + 80.0 \
-						and not _traveling(float(cfg.flee_leg))
+				var doing := speed >= float(cfg.fast_min if fast else cfg.flee_speed) and speed <= float(cfg.fast_max if fast else cfg.flee_max) \
+						and away.length() <= float(d.attract.notice) + 80.0 and not _traveling(float(cfg.flee_leg))
 				one.chase = clampf(one.chase + (dt if doing else -dt * 0.5), 0.0, 1.0)
 				return doing and one.chase >= float(cfg.chase_seconds)
 			"still_then_pull":
 				return time - _last_pull <= 0.3
+		return false
+
+	## Um movimento que contradiz o gesto dele: o "?" não passa da metade.
+	func _contradicts(one: Swimmer) -> bool:
+		match one.likes:
+			"near_top", "still_plants", "still_rock", "still_wood", "still_bottom":
+				return _height(0.3) > 24.0 or _width(0.3) > 24.0
 		return false
 
 	## O que este peixe detesta (só vale quando não está sendo agradado).
@@ -1260,6 +1324,7 @@ class Run:
 		one.sure = false
 		one.hate_time = 0.0
 		one.quiet = 0.0
+		one.streak = 0.0
 
 	func _drop_suitor(cooldown: float) -> void:
 		if suitor >= 0:
@@ -1323,8 +1388,13 @@ class Run:
 		if str(plan.piece) == "tiny_hook" and one.band == "raso":
 			like *= float(cfg.tiny_hook_raso)
 		one.hate_time = one.hate_time + dt if one.hating else 0.0
+		# Só completa quem insiste no jeito certo: um esbarrão enche no máximo até a metade.
+		one.streak = one.streak + dt if doing else maxf(0.0, one.streak - dt)
+		if _contradicts(one):
+			one.interest = minf(one.interest, float(cfg.half))
 		if one.matching:
-			one.interest = minf(1.0, one.interest + like * dt)
+			var proven: bool = one.sure or tutorial or one.likes in ["still_then_pull", "flee", "fast_flee"] or one.streak >= float(cfg.proof_seconds)
+			one.interest = minf(maxf(one.interest, 1.0 if proven else float(cfg.half)), one.interest + like * dt)
 			one.quiet = 0.0
 		elif one.hating:
 			# Trava o "?" e avisa; só vai embora se insistir.

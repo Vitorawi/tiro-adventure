@@ -23,34 +23,34 @@ Robô "mão real" de `game/tests/helpers/lake_bot.gd`: o dedo treme, anda na vel
 
 | Peixe | morde com o jeito certo | lançamento→mordida (s) | na rede, iniciante | na rede, médio | briga, médio (s) |
 |---|---|---|---|---|---|
-| lambari | 100% | 7,5 | 100% | 100% | 6,4 |
-| barrigudinho | 100% | 7,6 | 100% | 100% | 6 |
-| cara | 100% | 6,8 | 100% | 100% | 10,4 |
-| tilapia | 100% | 7,5 | 100% | 100% | 11,2 |
-| piau | 100% | 7,5 | 100% | 100% | 10,1 |
-| mandi | 100% | 7,5 | 100% | 100% | 9,3 |
+| lambari | 100% | 7,6 | 100% | 100% | 6,4 |
+| barrigudinho | 100% | 7,9 | 100% | 100% | 6 |
+| cara | 100% | 7,1 | 100% | 100% | 10,4 |
+| tilapia | 100% | 8 | 100% | 100% | 11,2 |
+| piau | 100% | 8,3 | 100% | 100% | 10,1 |
+| mandi | 100% | 8,6 | 100% | 100% | 9,3 |
 
 ### Meio
 
 | Peixe | morde com o jeito certo | lançamento→mordida (s) | na rede, iniciante | na rede, médio | briga, médio (s) |
 |---|---|---|---|---|---|
-| carp | 100% | 6,7 | 90% | 95% | 18,5 |
-| pacu | 100% | 7,3 | 80% | 85% | 23,6 |
+| carp | 100% | 8,8 | 90% | 95% | 18,5 |
+| pacu | 100% | 7,5 | 80% | 85% | 23,6 |
 | tambaqui | 100% | 10,1 | 95% | 95% | 16,4 |
-| curimbata | 100% | 6,8 | 75% | 95% | 28,7 |
-| matrinxa | 100% | 7,4 | 65% | 90% | 20,4 |
-| cascudo | 100% | 6,9 | 100% | 100% | 23,7 |
+| curimbata | 100% | 9,4 | 75% | 95% | 28,7 |
+| matrinxa | 100% | 7,6 | 65% | 90% | 20,4 |
+| cascudo | 100% | 7,3 | 100% | 100% | 23,7 |
 
 ### Fundo
 
 | Peixe | morde com o jeito certo | lançamento→mordida (s) | na rede, iniciante | na rede, médio | briga, médio (s) |
 |---|---|---|---|---|---|
-| traira | 100% | 7,5 | 80% | 95% | 22,6 |
-| tucunare | 95% | 7,7 | 50% | 85% | 39 |
-| pintado | 100% | 7,6 | 80% | 90% | 31,8 |
-| aruana | 100% | 7,7 | 75% | 90% | 37,2 |
+| traira | 95% | 7,5 | 80% | 95% | 22,6 |
+| tucunare | 100% | 7,8 | 50% | 85% | 39 |
+| pintado | 100% | 8,9 | 80% | 90% | 31,8 |
+| aruana | 100% | 8 | 75% | 90% | 37,2 |
 | pirarara | 100% | 10 | 90% | 100% | 38,8 |
-| poraque | 100% | 8,3 | 75% | 65% | 37,8 |
+| poraque | 100% | 10,3 | 75% | 65% | 37,8 |
 
 ### Lendários
 
@@ -64,13 +64,23 @@ Robô "mão real" de `game/tests/helpers/lake_bot.gd`: o dedo treme, anda na vel
 
 | Peixe | morde com o jeito certo | lançamento→mordida (s) | na rede, iniciante | na rede, médio | briga, médio (s) |
 |---|---|---|---|---|---|
-| golden | 100% | 8,1 | 100% | 100% | 16,1 |
+| golden | 100% | 10,7 | 100% | 100% | 16,1 |
 
-## O que mudou de ideia
+## Gesto de outra espécie
 
-Com os gestos folgados, "fazer o gesto de outra espécie" volta a morder em muitos casos (ficar parado vale para várias
-tocas, ir para cima e para baixo vale para pulinhos e subida). É o preço da facilidade pedida; a dica ao lado do "?"
-continua sendo o caminho certo.
+Cada gesto é separado pela intenção: parado x em movimento (parar exige calma de 0,8 s), o lugar marcado certo x outro
+lugar ("no chão" é o fundo mesmo, longe de pedra e tronco; a planta fica acima do chão), pulinho (trechos curtos) x subida
+devagar (um trecho longo), vai e vem rápido x arrasto lento, fuga lenta x fuga rápida. Com um gesto parecido o "?" para na
+metade; só completa quem insiste 0,7 s no jeito certo.
+
+Robô iniciante fazendo o gesto de cada outra espécie do mesmo fundo (10 lançamentos): média por peixe de 0 a 6%.
+Pares que ainda mordem: lambari com "suba devagar" 30%, tucunaré com "fuja dele" 20%, cascudo com "pare e puxe" 20% e
+"pare no chão" 10%, curimbatá com "pare no chão" ou "na pedra" 10%, traíra com "pare no chão" 10%. Nenhum outro par.
+
+## Raridade e hora
+
+Fora da hora o Raro e o Muito raro entram com 1/3 do peso (à tarde no Raso e no Meio: 3% e 1% em vez de 9% e 3%),
+e a garantia dos 20 lançamentos vale a qualquer hora. Comum e Incomum com hora marcada (aruanã, de manhã) seguem a hora.
 
 ## Como repetir
 

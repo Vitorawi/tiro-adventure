@@ -17,13 +17,13 @@
   "lure": {"sink_seconds": 1.2, "follow": 520, "min_y": 8, "x_min": -140, "x_max": 165, "band_slack": 60, "nibble_slack": 30,
            "still_box": 22, "still_seconds": 0.5, "touch_min": 8, "current": 14, "float_depth": 120},
   "attract": {"notice": 180, "base": 0.16, "like": 0.45, "curious": 0.37, "slip": 0.05, "hold_seconds": 1.5, "hate_time": 3.0, "hate_rest": 1.5,
-              "bored_seconds": 9.0, "wrong_seconds": 2.5, "piece": 1.6, "decay": 0.1,
+              "bored_seconds": 9.0, "half": 0.5, "proof_seconds": 0.7, "wrong_seconds": 2.5, "piece": 1.6, "decay": 0.1,
               "look": 0.35, "switch": 0.12, "leash": 220, "scare": 3.0, "refuse": 6.0, "bite_reach": 12,
               "nibbles": [0, 2], "nibbles_piau": [2, 3], "nibble_gap": 0.55,
               "window_first": 2.2, "window_last": 1.6, "tiny_hook_window": 0.25, "perfect_hook": 0.6, "tiny_hook_raso": 1.25,
               "hook_rise": 14, "hook_rise_window": 0.2, "tries": 3, "again_rest": 0.8},
-  "gesture": {"travel": 90, "turn_min": 10, "hop_min": 12, "hop_max": 75, "side_min": 22, "top_band": 110, "top_seconds": 0.5, "floor_band": 75,
-              "rise_min": 24, "pull_rise": 45, "flee_speed": 18, "fast_speed": 55, "flee_leg": 150, "flee_cap": 135, "chase_seconds": 0.5, "linger": 0.45},
+  "gesture": {"travel": 90, "turn_min": 10, "hyst": 7, "hop_min": 12, "hop_max": 75, "side_min": 22, "top_band": 85, "floor_band": 75, "floor_still": 36,
+              "rise_min": 24, "rise_seconds": 0.6, "hop_quick": 0.7, "side_quick": 0.62, "calm_seconds": 0.8, "calm_box": 18, "spot_reach": 50, "pull_rise": 45, "flee_speed": 18, "flee_max": 72, "fast_min": 66, "fast_max": 150, "flee_leg": 150, "chase_seconds": 0.5, "linger": 0.45},
   "fight": {
     "warn": 0.45, "warn_min": 0.37,
     "cool": 0.5, "calm_cool": 0.06, "run_neutral": 0.55, "run_same": 0.8, "dive": 1.1, "jump": 1.15, "shock": 1.8,
@@ -65,7 +65,7 @@
   "plan": {"fish": [2, 3], "matching": [1, 2], "spread": 112, "size_curve": 1.35, "streak_size": 0.07, "streak_max": 3, "chest_chance": 0.15,
            "legend_chance": 0.2, "queue_ok": 10, "queue_other": 8, "edge": 195, "idle": [9, 14], "arrive": [0.8, 2.2],
            "enter_speed": 110, "leave_speed": 130},
-  "rarity": {"weights": [62, 26, 9, 3], "rare_step": 1.5, "very_step": 0.5, "limit": 20},
+  "rarity": {"weights": [62, 26, 9, 3], "rare_step": 1.5, "very_step": 0.5, "limit": 20, "off_hour": 0.3333},
   "zone_heat": {"raso": 1.0, "meio": 1.75, "fundo": 2.3, "lenda": 1.85},
   "species": {
     "fish_lambari": {"spawn": 30, "pull": 6.1, "power": 0.75, "stamina": 0.7},
@@ -124,7 +124,7 @@
   "scenery": {
     "plants": [[-95, 290], [20, 305], [110, 270]],
     "rocks": [[-70, 660], [90, 670]],
-    "logs": [[60, 600], [-90, 960], [100, 920], [-135, 180]],
+    "logs": [[60, 600], [-90, 960], [100, 920], [-145, 135]],
     "branches": {"raso": [[145, 130], [-150, 190]], "meio": [[140, 470], [-150, 540]], "fundo": [[140, 820], [-150, 890]]}
   },
   "challenge": {"coins": 10, "list": [

@@ -119,7 +119,7 @@ func _lure_test(motor: GDScript, bot: GDScript, ids: Array, rounds: int) -> void
 		var wrong: Array = []
 		var wrong_total := 0.0
 		for likes: String in others:
-			var share: Dictionary = _bites(motor, bot, id, "beginner", likes, maxi(4, rounds / 3), 30.0)
+			var share: Dictionary = _bites(motor, bot, id, "beginner", likes, rounds, 30.0)
 			wrong_total += float(share.target)
 			if float(share.target) > 0.0:
 				wrong.append("%s=%d%%" % [likes, roundi(share.target)])
