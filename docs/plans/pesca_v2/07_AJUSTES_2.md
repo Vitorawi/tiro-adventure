@@ -88,3 +88,12 @@ Pedido do Vitor: "tá muito difícil, não consigo pegar ninguém; o subir e des
 **8. Tela:** o botão redondo com setas (`hold`/`let_go`) sai da fase da isca; no lugar, só um rastro discreto do dedo. Tutorial refeito nesses passos: arraste a isca → faça os pulinhos (mão fantasma) → espere → **puxe para cima!** Quem já fez a aula vê uma folha curta "Mudou: agora a isca segue o seu dedo", com a mão fazendo os dois gestos, uma vez (`progress.seen["ui:lake_control_2"]`).
 
 API: `run.move(dx, dy)` no lugar de `drag(dx)` na fase da isca (na briga só o `dx` conta); `press()/release()` continuam; fisgada por toque ou por subida ≥ 14 u em 0,2 s decidida no motor; `inputs` guarda os dois eixos e o replay dá o mesmo resultado.
+
+## F. Janelas bonitas (pedido do Vitor: "ficou meio feio as janelas, né")
+**Alvo visual: `img/alvo_janela.png`.** Arte em `tools/art/pesca_v2/fonte/janelas.png`: `win_frame` (madeira do píer com corda), `win_title` (tábua pendurada na corda), `win_card`, `win_card_on` (dourado), `win_card_off` (trancado), `win_water` (janelinha de água).
+- NinePatch com as quinas inteiras: os nós da corda e a tábua nunca esticam. O canto de baixo à esquerda da moldura é refeito espelhando o da direita; a flor é a peça `lily_flower` solta por cima, sem esticar.
+- **Uma peça só, `LakeWindow`** (`scripts/ui/lake_window.gd`): moldura, tábua com título, X no canto (alvo 44), miolo com margem de 30 u, altura do conteúdo, entrada num pulinho e fundo escurecido. Fecha no X e tocando fora.
+- **Usam ela todas as janelas da lagoa:** escolha de vara, isca e ajuda; plaquinha do peixe; "Mudou!"; apresentação do peixe fisgado; balão da vovó no tutorial (moldura baixa, sem tábua); confirmação e avisos que ainda sejam um retângulo creme.
+  O cartão do peixe pego ganha a moldura e a tábua ("Novo no almanaque!", "Pegou!"), mantendo o tamanho compacto. Os três botões de baixo (Vara, Isca, Ajuda) usam `win_card`, e `win_card_on` no que está aberto.
+- Texto: fonte da madeira, título creme com contorno, 14 u no mínimo nos nomes e 12 no resto, nada cortado nem saindo do cartão. Lista que não couber rola.
+- Nenhum `StyleBoxFlat` como fundo de janela na pesca; continua só em etiqueta pequena.
