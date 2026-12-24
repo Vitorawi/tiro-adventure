@@ -4,6 +4,8 @@
 
 **Pacote de 242 para 129 MB, contra o reinício no iPhone (24/12/2026, local, não publicado).** O jogo travou e reiniciou no celular do Vitor num gesto de giro; suspeita principal é memória (o pacote inteiro fica carregado). `tools/web_lossy_imports.py` passou a cobrir os minijogos e as telas, e o deploy roda a ferramenta sozinho. 9 testes PASS e capturas do show e do Sítio conferidas. Próximo: publicar quando o Vitor pedir e conferir no iPhone; se ainda reiniciar, investigar a memória de vídeo.
 
+**Pesca v2, ajustes 1 (24/12/2026, local, sem publicar).** Pedidos do Vitor depois de jogar no iPhone: cartão compacto, X que funciona, setas, bancadinha de vara/isca/ajuda, aula fazendo, só o gesto certo faz morder, peixes menos amontoados e dicas antes de pegar. Ver `docs/plans/pesca_v2/06_AJUSTES_1.md`. Pendente: celular de verdade e revisão do Vitor.
+
 **Pesca v2 — a lagoa viva (23/12/2026, publicado a pedido do Vitor).** Pesca refeita (`LakeGame`/`LakeFishing`/`FishAlmanac`), fluxo antigo apagado, missões da linha `almanac`, peixe que pula na lagoa. Ver `docs/plans/pesca_v2/README.md`. Pendente: celular de verdade e revisão do Vitor.
 
 **Pratos montados por peças (23/12/2026, publicado a pedido do Vitor).** Cada prato inventado tem desenho próprio (recipiente do tipo, cor da mistura e ingredientes) e as bolinhas de categoria viraram desenho animado. `DishArt` + `data/dish_art.json`, gerados por `tools/pratos_pecas_art.py --instalar`; ligado em `StationWood.food_texture` e `Database.item_icon`. Ver `docs/plans/cozinha/PRATOS_PECAS.md`. Pendente: conferir no celular.

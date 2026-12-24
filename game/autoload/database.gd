@@ -208,7 +208,7 @@ func _lake_problems(problems: Array[String]) -> void:
 	var lake := LakeFishing.data()
 	var moves: Dictionary = lake.get("moves", {})
 	var pieces: Dictionary = fishing.get("pieces", {})
-	var likes := ["hops", "near_top", "still_plants", "slow_rise", "nibble_wait", "still_bottom", "still_then_pull", "drag_bottom",
+	var likes := ["hops", "near_top", "still_plants", "slow_rise", "still_wood", "still_bottom", "still_then_pull", "drag_bottom",
 			"fast_side", "still_rock", "flee", "fast_flee"]
 	var fish: Dictionary = fishing.get("fish", {})
 	for fish_id: String in fish:

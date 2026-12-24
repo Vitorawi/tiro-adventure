@@ -4,6 +4,10 @@ extends Node2D
 ## Tudo num `_draw` só; as partículas são uma lista limitada que só cresce em eventos.
 
 const FONT := "res://assets/fonts/font_wood.tres"
+const WANT_R := 20.0
+const WANT_WORD := {"hops": "Pulinhos", "near_top": "Em cima", "still_plants": "Junto da planta", "still_rock": "Junto da pedra",
+		"still_wood": "Junto do tronco", "still_bottom": "No chão", "drag_bottom": "Vai e vem", "fast_side": "Vai e vem",
+		"slow_rise": "Sobe devagar", "still_then_pull": "Parada", "nibble_wait": "Parada", "flee": "Foge!", "fast_flee": "Foge!"}
 const INK := Color("4a2408")
 const CREAM := Color("fff6dc")
 const CORAL := Color("ff5a4e")
@@ -14,6 +18,9 @@ var stage: LakeStage
 var reduced := false
 ## Tutorial: o balão da vovó está na tela, então as palavras de ordem ficam quietas.
 var hush := false
+## Puxando: a palavra acompanha a seta, do lado de dentro (0 = lugar fixo no centro).
+var order_side := 0
+var order_at := Vector2.ZERO
 var _order := ""
 var _order_color := Color.WHITE
 var _order_t := 0.0
@@ -256,7 +263,11 @@ func _draw_words() -> void:
 		_shout(at, w.text, w.size, w.color, clampf((1.0 - k) * 3.0, 0.0, 1.0), w.t)
 	if _order != "" and not hush:
 		var size := 38 if _order.length() < 12 else 32
-		_shout(Vector2(180.0, stage.height_u - 164.0), _order, size, _order_color, clampf((_order_life - _order_t) * 16.0, 0.0, 1.0), _order_t)
+		var slot := Vector2(180.0, stage.height_u - 166.0)
+		if order_side != 0:
+			var wide := _font.get_string_size(_order, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			slot = Vector2(order_at.x - order_side * (6.0 + wide * 0.5), order_at.y - 64.0)
+		_shout(slot, _order, size, _order_color, clampf((_order_life - _order_t) * 16.0, 0.0, 1.0), _order_t)
 
 
 ## Palavra com contorno que entra num pulo; o pulo conta na conta da borda (nunca sai cortada).
@@ -397,6 +408,12 @@ func _draw_interest() -> void:
 			break
 		if best < 0 or other.interest > run.fish[best].interest:
 			best = i
+	if best < 0:
+		# Quem está detestando a isca mostra o gesto em vermelho, mesmo sem "?" cheio.
+		for i in run.fish.size():
+			if run.fish[i].hating and run.fish[i].pos.distance_to(run.lure) < float(run.d.attract.notice):
+				_draw_want(run.fish[i], stage.fish_view(i), Vector2.ZERO, 0.0)
+				break
 	if best >= 0:
 		var i := best
 		var one := run.fish[i]
@@ -417,9 +434,143 @@ func _draw_interest() -> void:
 		if chosen and k > 0.0:
 			draw_arc(at, r - 2.6, -PI * 0.5, -PI * 0.5 + TAU * k, 36, Color("ff8a1f"), 4.6, true)
 		_text(at, "?", int(r * 1.35), INK, 1.0, 0)
+		_draw_want(one, view, at, r)
 	if run.state == "nibble" and run.suitor >= 0:
 		var lure := stage.to_view(run.lure)
 		_text(lure + Vector2(0.0, -40.0), "...", 24, CREAM)
+
+
+## O gesto que ele quer, num disco ao lado do "?": cinza parado, verde fazendo certo, vermelho quando detesta. Até a
+## espécie ser pega, o nome do gesto vai colado nele, na mesma cor. Some para peixe já dominado (três patinhas).
+func _draw_want(one: LakeFishing.Swimmer, view: LakeFishView, ring: Vector2, r: float) -> void:
+	if view == null or not one.ok or one.want == "" or GameState.fish_known(one.id) >= 3:
+		return
+	var anchor := ring
+	if r <= 0.0:
+		anchor = view.position + Vector2(0.0, -view.length * 0.36 - 22.0)
+	var back := Color("e7e0d0")
+	var ink := Color("6f695f")
+	var word_back := Color("e7e0d0")
+	var word_ink := Color("4f4a42")
+	var shake := 0.0
+	if one.hating:
+		back = Color("e8503a")
+		word_back = back
+		ink = Color.WHITE
+		word_ink = Color.WHITE
+		shake = 0.0 if reduced else sin(stage.time * 40.0) * 2.4
+	elif one.matching:
+		back = Color("2f9e3a")
+		word_back = back
+		ink = Color.WHITE
+		word_ink = Color.WHITE
+	var word := str(WANT_WORD.get(one.want, "")) if GameState.fish_known(one.id) < 2 else ""
+	var spot := _want_spot(view, anchor, r, word)
+	var at: Vector2 = spot[0] + Vector2(shake, 0.0)
+	draw_circle(at, WANT_R + 3.0, INK, true, -1.0, true)
+	draw_circle(at, WANT_R, back, true, -1.0, true)
+	draw_set_transform(at, 0.0, Vector2(1.6, 1.6))
+	draw_gesture(Vector2.ZERO, one.want, ink)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if word == "":
+		return
+	var rect: Rect2 = spot[1]
+	rect.position.x += shake
+	var box := StyleBoxFlat.new()
+	box.bg_color = word_back
+	box.border_color = INK
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(11)
+	draw_style_box(box, rect)
+	var wide := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(_font, Vector2(rect.get_center().x - wide * 0.5, rect.position.y + 17.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, word_ink)
+
+
+## [centro do disco, retângulo da palavra]: ao lado do "?", a palavra em cima, sempre na tela e fora da isca e do peixe.
+func _want_spot(view: LakeFishView, anchor: Vector2, r: float, word: String) -> Array:
+	var lure := stage.to_view(stage.run.lure)
+	var half := Vector2(view.length * 0.45, view.length * 0.26)
+	var fish := Rect2(view.position - half, half * 2.0)
+	var bait := Rect2(lure - Vector2(16, 18), Vector2(32, 36))
+	var wide := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0 if word != "" else 0.0
+	var side := 1.0 if anchor.x >= lure.x else -1.0
+	var first: Array = []
+	for lift: float in [-6.0, -38.0, -70.0, -102.0]:
+		for dir: float in [side, -side]:
+			var at := anchor + Vector2(dir * (r + WANT_R + 8.0), lift)
+			at.x = clampf(at.x, WANT_R + 4.0, 356.0 - WANT_R)
+			var rect := Rect2(clampf(at.x - wide * 0.5, 4.0, 356.0 - wide), at.y - WANT_R - 27.0, wide, 23.0)
+			var disc := Rect2(at - Vector2(WANT_R, WANT_R), Vector2(WANT_R, WANT_R) * 2.0)
+			if first.is_empty():
+				first = [at, rect]
+			if disc.intersects(bait) or disc.intersects(fish) or (word != "" and (rect.intersects(bait) or rect.intersects(fish))):
+				continue
+			if r > 0.0 and disc.grow(2.0).intersects(Rect2(anchor - Vector2(r, r), Vector2(r, r) * 2.0)):
+				continue
+			return [at, rect]
+	return first
+
+
+## Desenhinho do gesto num quadro de ~22 u: isca (bolinha), chão, pausa e setas.
+func draw_gesture(at: Vector2, key: String, ink: Color) -> void:
+	var ground := func() -> void:
+		draw_line(at + Vector2(-9, 8), at + Vector2(9, 8), ink, 2.6, true)
+	var dot := func(p: Vector2) -> void:
+		draw_circle(at + p, 2.8, ink, true, -1.0, true)
+	var pause := func(p: Vector2) -> void:
+		draw_line(at + p + Vector2(-2.6, -4), at + p + Vector2(-2.6, 4), ink, 2.8, true)
+		draw_line(at + p + Vector2(2.6, -4), at + p + Vector2(2.6, 4), ink, 2.8, true)
+	var arrow := func(from: Vector2, to: Vector2) -> void:
+		var dir := (to - from).normalized()
+		var side := dir.orthogonal()
+		draw_line(at + from, at + to - dir * 2.0, ink, 2.4, true)
+		draw_colored_polygon(PackedVector2Array([at + to + dir, at + to - dir * 4.6 + side * 3.6, at + to - dir * 4.6 - side * 3.6]), ink)
+	match key:
+		"hops":
+			draw_arc(at + Vector2(-4.5, 5), 4.6, PI, TAU, 10, ink, 2.2, true)
+			draw_arc(at + Vector2(4.5, 5), 4.6, PI, TAU, 10, ink, 2.2, true)
+			dot.call(Vector2(0, -6))
+		"near_top":
+			draw_polyline(PackedVector2Array([at + Vector2(-9, -6), at + Vector2(-4.5, -8), at + Vector2(0, -6), at + Vector2(4.5, -8), at + Vector2(9, -6)]), ink, 2.2, true)
+			dot.call(Vector2(0, 0))
+		"slow_rise":
+			dot.call(Vector2(0, 7))
+			dot.call(Vector2(0, 2))
+			arrow.call(Vector2(0, -1), Vector2(0, -9))
+		"still_bottom":
+			ground.call()
+			pause.call(Vector2(0, -2))
+		"still_plants":
+			pause.call(Vector2(-4, 0))
+			for x: float in [4.0, 8.0]:
+				draw_polyline(PackedVector2Array([at + Vector2(x, 9), at + Vector2(x - 2, 3), at + Vector2(x + 1, -3), at + Vector2(x - 1, -8)]), ink, 2.0, true)
+		"still_wood":
+			pause.call(Vector2(0, -3))
+			draw_line(at + Vector2(-9, 7), at + Vector2(9, 5), ink, 4.4, true)
+			draw_line(at + Vector2(2, 5), at + Vector2(7, 0), ink, 2.2, true)
+		"still_rock":
+			pause.call(Vector2(-4, -2))
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, 9), at + Vector2(2, 1), at + Vector2(7, -2), at + Vector2(10, 9)]), ink)
+		"drag_bottom":
+			ground.call()
+			arrow.call(Vector2(0, 1), Vector2(-10, 1))
+			arrow.call(Vector2(0, 1), Vector2(10, 1))
+		"fast_side":
+			arrow.call(Vector2(0, -3), Vector2(-10, -3))
+			arrow.call(Vector2(0, -3), Vector2(10, -3))
+			for x: float in [-6.0, 0.0, 6.0]:
+				draw_line(at + Vector2(x, 4), at + Vector2(x - 3, 8), ink, 2.0, true)
+		"still_then_pull":
+			pause.call(Vector2(-4, 1))
+			arrow.call(Vector2(5, 8), Vector2(5, -8))
+		"flee":
+			dot.call(Vector2(-7, 0))
+			arrow.call(Vector2(-2, 0), Vector2(10, 0))
+		"fast_flee":
+			for x: float in [-6.0, 0.0, 6.0]:
+				draw_polyline(PackedVector2Array([at + Vector2(x - 2, -6), at + Vector2(x + 3, 0), at + Vector2(x - 2, 6)]), ink, 2.4, true)
+		_:
+			pause.call(Vector2.ZERO)
 
 
 ## O "!" da mordida: grande, amarelo, pulsando. Impossível não ver.
@@ -471,6 +622,17 @@ func _arrow_shape(at: Vector2, dir: Vector2, size: float, fill: Color, edge: Col
 		draw_line(_arrow[i], _arrow[(i + 1) % _arrow.size()], edge, 3.4, true)
 
 
+## Seta coral do peixe (arte), virada para onde ele vai; no aviso ela pisca.
+func _fish_arrow(at: Vector2, dir: Vector2, width: float, warning: bool) -> void:
+	at.y = minf(at.y, stage.height_u - 236.0)
+	var texture := LakeArt.tex("arrow_fish")
+	var box := texture.get_size() * (width / texture.get_width())
+	var lit := 1.35 if warning and not reduced and fmod(stage.time, 0.18) < 0.09 else 1.0
+	draw_set_transform(at, dir.angle(), Vector2(1.0, -1.0 if dir.x < 0.0 else 1.0))
+	draw_texture_rect(texture, Rect2(-box * 0.5, box), false, Color(lit, lit, lit))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_fight() -> void:
 	var run := stage.run
 	var f := run.fight
@@ -481,14 +643,14 @@ func _draw_fight() -> void:
 	var mood := f.warn_kind if warning else f.mood
 	var dir := f.warn_dir if warning else f.run_dir
 	var beat := 0.0 if reduced else sin(stage.time * 16.0)
-	var blink := Color(CORAL, 1.0) if not warning or reduced or fmod(stage.time, 0.14) < 0.08 else Color(SUN, 1.0)
 	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
-		# Seta coral na frente dele; se não couber, fica por cima, do mesmo lado.
-		var spot := at + Vector2(dir * (half + 34.0), 0.0)
-		if spot.x < 34.0 or spot.x > 306.0:
-			spot = Vector2(clampf(spot.x, 34.0, 306.0), at.y - half * 0.7 - 26.0)
+		# A seta coral na beirada para onde ele corre, na altura dele (sem tocar na régua nem cobrir o peixe).
+		var spot := Vector2(296.0 if dir > 0 else 38.0, at.y)
+		if absf(at.x - spot.x) < half + 26.0:
+			spot.y = at.y - half * 0.55 - 34.0
 		var throb := 1.0 if reduced else 1.0 + 0.10 * sin(stage.time * 10.0)
-		_arrow_shape(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (33.0 if warning else 28.0) * throb, blink, CREAM)
+		spot.y = clampf(spot.y, stage.surface_y() + 30.0, stage.height_u - 236.0)
+		_fish_arrow(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (70.0 if warning else 62.0) * throb, warning)
 		# Rastro de velocidade.
 		if not warning and not reduced:
 			for i in 4:
@@ -496,9 +658,9 @@ func _draw_fight() -> void:
 				var from := at.x - dir * (half + 6.0 + i * 5.0)
 				draw_line(Vector2(from, y), Vector2(from - dir * (26.0 + 8.0 * sin(stage.time * 20.0 + i)), y), Color(1, 1, 1, 0.55), 2.6, true)
 	elif mood == "dive":
-		_arrow_shape(at + Vector2(0.0, half * 0.7 + 38.0 + beat * 4.0), Vector2.DOWN, 28.0, blink, CREAM)
+		_fish_arrow(at + Vector2(0.0, half * 0.7 + 46.0 + beat * 4.0), Vector2.DOWN, 64.0, warning)
 	elif mood == "jump" and warning:
-		_arrow_shape(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 30.0, blink, CREAM)
+		_fish_arrow(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 60.0, warning)
 	elif mood == "jump" and stage.run.level >= int(run.d.features.jump_tap) and not f.jump_tapped:
 		# Anel que fecha: toque no alto do salto.
 		var k := clampf(1.0 - absf(f.mood_dur - f.mood_left - f.mood_dur * 0.5) / (f.mood_dur * 0.5), 0.0, 1.0)

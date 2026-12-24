@@ -86,7 +86,7 @@ func _run() -> void:
 				opts.hour = "afternoon"
 			var plan: Dictionary = motor.call("plan", opts)
 			var count := (plan.fish as Array).size()
-			check(count >= 5 and count <= 8, "2: %d peixes em %s" % [count, id])
+			check(count >= 4 and count <= 6, "2: %d peixes em %s" % [count, id])
 			check(_target(plan, id) >= 0, "2: pedido %s ausente (semente %d)" % [id, n])
 			for row: Dictionary in plan.fish:
 				var band: Dictionary = data.bands[str(row.band)]
@@ -228,6 +228,68 @@ func _run() -> void:
 			run.step()
 		depths[piece] = run.lure.y
 	check(depths["float"] <= 120.0 and depths["sinker"] > depths[""] + 50.0, "9: boinha/chumbada %s" % str(depths))
+
+	# 10. Só o jeito certo faz morder: isca largada e só reposicionar não fisgam; com pouco tempo de gesto, fisga.
+	for id: String in ["fish_lambari", "fish_cara", "fish_mandi", "fish_carp", "fish_cascudo", "fish_matrinxa", "fish_tucunare", "fish_pintado"]:
+		var bites := {"good": 0, "idle": 0, "mover": 0}
+		for skill: String in bites:
+			for n in 4:
+				var plan: Dictionary = motor.call("plan", _opts(id, 900 + n * 17, {"level": 4}))
+				var run: Object = motor.call("new_run", plan)
+				var brain: Object = bot.Brain.new(skill, bot.SKILLS, n)
+				brain.target = _target(plan, id)
+				while run.time < 45.0 and run.state != "bite":
+					brain.think(run)
+					run.step()
+					run.events.clear()
+				if run.state == "bite" and (skill != "good" or run.suitor == brain.target):
+					bites[skill] += 1
+		check(bites.idle == 0 and bites.mover == 0, "10: %s morde sem o jeito %s" % [id, str(bites)])
+		check(bites.good >= 2, "10: %s não morde com o jeito certo %s" % [id, str(bites)])
+
+	# 11. Sem o jeito, o "?" para na curiosidade e o peixe desiste (evento bored); o que a tela lê.
+	var plan11: Dictionary = motor.call("plan", _opts("fish_cara", 41))
+	var run11: Object = motor.call("new_run", plan11)
+	var one: Object = run11.fish[_target(plan11, "fish_cara")]
+	check(one.want == one.likes and one.hates == "fast" and not one.curious and not one.hating, "11: campos do peixe")
+	run11.press()
+	run11.drag((one.pos.x - run11.aim_x) / 1.5)
+	run11.release()
+	var bored := 0
+	var peak := 0.0
+	for k in 60 * 20:
+		if k == 200:
+			run11.press()
+			run11.release()
+		run11.step()
+		for fish: Object in run11.fish:
+			if fish.ok:
+				peak = maxf(peak, fish.interest)
+		for event: Dictionary in run11.events:
+			bored += int(event.type == "bored")
+		run11.events.clear()
+	check(peak <= 0.38 and run11.state == "lure", "11: sem o jeito só fica curioso (%.2f %s)" % [peak, run11.state])
+
+	# 12. Lagoa espalhada e sem repetir espécie da isca; ajuda pela tentativa vai no plano e no replay.
+	for n in 20:
+		var plan: Dictionary = motor.call("plan", _opts("fish_tilapia", 1200 + n))
+		var near := INF
+		for a_row: Dictionary in plan.fish:
+			for b_row: Dictionary in plan.fish:
+				if int(a_row.i) < int(b_row.i):
+					near = minf(near, Vector2(a_row.x, a_row.y).distance_to(Vector2(b_row.x, b_row.y)))
+		check(near >= 60.0, "12: peixes amontoados (%.0f)" % near)
+		var picks: Array = (plan.fish as Array).filter(func(row: Dictionary) -> bool: return bool(row.ok)).map(func(row: Dictionary) -> String: return str(row.id))
+		var unique := {}
+		for id: String in picks:
+			unique[id] = true
+		check(picks.size() == 3 and unique.size() == 3, "12: três espécies da isca %s" % str(picks))
+	var helped: Dictionary = motor.call("plan", _opts("fish_carp", 7, {"help": {"fish_carp": {"knots": 2, "warn": 1.3}}}))
+	var live12: Object = _watch(helped, "good", 3, _target(helped, "fish_carp")).run
+	if live12.hooked >= 0 and live12.fish[live12.hooked].id == "fish_carp":
+		check(live12.line.knots_max == 5, "12: dois nós a mais (%d)" % live12.line.knots_max)
+	var again12: Object = motor.call("replay", helped, JSON.parse_string(JSON.stringify(live12.report())))
+	check(str(again12.result()) == str(live12.result()), "12: replay com ajuda")
 
 	print("LAKE_FISHING " + ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

@@ -157,6 +157,7 @@ func _attract_and_hook() -> bool:
 				_tap(Vector2(180, 600))
 				_advance()
 				if _now() == "fight":
+					_wait_banner()
 					return true
 				break
 			if now in ["lure", "nibble"]:
@@ -168,6 +169,23 @@ func _attract_and_hook() -> bool:
 			_advance()
 	check(false, "a mordida não veio (%s)" % _now())
 	return false
+
+
+## A apresentação do peixe passa sozinha (ou num toque).
+func _wait_banner() -> void:
+	var guide: Node = game.get("guide")
+	for i in 240:
+		if (guide.get("_banner") as Dictionary).is_empty():
+			return
+		_advance()
+
+
+## Marca como já vistas a parte do personagem e as dicas de golpe (os testes que não são da aula).
+func _seen_tips() -> void:
+	var keys: Array[String] = ["lake_tip:personality"]
+	for key: String in (load("res://scripts/ui/lake_tutorial.gd") as GDScript).get_script_constant_map().TIPS:
+		keys.append("lake_tip:" + key)
+	state.call("mark_seen", keys)
 
 
 ## Briga e rede só com o dedo: segura, puxa para o lado contrário, solta no salto e no mergulho.
@@ -223,6 +241,7 @@ func _reset(baits: int = 10) -> void:
 	state.get("progress").seen["intro"] = true
 	state.call("_mark_all_seen")
 	state.call("finish_fishing_tutorial")
+	_seen_tips()
 	state.call("dev_week_goto", 3)
 	state.call("dev_week_hour", 14)
 	state.call("dev_content_day", 6)
@@ -257,8 +276,13 @@ func _run() -> void:
 	farm = main.find_child("World_farm", true, false)
 
 	await _test_catch_and_exit()
+	await _test_bench()
 	await _test_almanac()
 	await _test_tutorial()
+	await _test_veteran()
+	await _test_replay()
+	await _test_tips()
+	await _test_tips_screen()
 	await _test_no_bait()
 	await _test_full_fridge()
 
@@ -302,6 +326,7 @@ func _test_catch_and_exit() -> void:
 		check(game.find_child(node_name, true, false) != null, "cartão sem " + node_name)
 	_advance(1.0)
 	check(_fish_total() == before + int(out.qty), "o cartão aberto não entrega de novo")
+	await _tap_exit_on_card()
 	_click("ResultAgain")
 	await _frames()
 	_advance(0.2)
@@ -326,6 +351,34 @@ func _test_catch_and_exit() -> void:
 	await _open()
 	_click("LakeExit")
 	await _restored()
+
+
+## O X com o cartão aberto está por cima: o toque dele cai no X (e não no cartão).
+func _tap_exit_on_card() -> void:
+	var exit := game.get("exit_button") as Button
+	var hit := {"n": 0}
+	var mark := func() -> void: hit.n += 1
+	var others := exit.pressed.get_connections()
+	for row: Dictionary in others:
+		exit.pressed.disconnect(row.callable)
+	exit.pressed.connect(mark)
+	_click_at(exit.get_global_rect().get_center())
+	await _frames()
+	check(hit.n == 1, "o X recebe o toque com o cartão aberto")
+	exit.pressed.disconnect(mark)
+	for row: Dictionary in others:
+		exit.pressed.connect(row.callable)
+
+
+## Toque de mouse (os botões usam a interface; o toque do celular vira mouse).
+func _click_at(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
 
 
 ## O livro aberto de dentro da lagoa: a pescaria para, e fechando volta de onde estava.
@@ -358,22 +411,220 @@ func _test_almanac() -> void:
 	await _restored()
 
 
+## A aula inteira só com o dedo: faz o que cada balão pede; os passos congelam até lá.
+func _lesson(until_done: bool = true) -> void:
+	var guide: Node = game.get("guide")
+	var beat := 0
+	for i in 60 * 120:
+		if until_done and not bool(guide.get("active")):
+			return
+		var step := str(guide.get("phase"))
+		var now := _now()
+		beat += 1
+		if bool(guide.call("_tap_step")):
+			_lift()
+			_advance(0.3)
+			_tap(Vector2(14, 420))
+		else:
+			match step:
+				"aim":
+					_cast()
+				"hold", "haul", "reel":
+					if not _down:
+						_press(Vector2(180, 620))
+				"release", "heat":
+					_lift()
+				"bite":
+					_lift()
+					_tap(Vector2(180, 620))
+				"pull":
+					if not _down:
+						_press(Vector2(180, 620))
+					var run := _run_of()
+					var side := int(guide.call("_side", run))
+					if side != 0 and float((run.get("fight") as RefCounted).get("lean")) * side > -0.9:
+						_drag(-side * 16.0)
+				"net":
+					if bool(_run_of().call("in_net")):
+						_lift()
+						_tap(Vector2(180, 620))
+				_:
+					if now == "nibble":
+						_lift()  # tocar antes da hora espanta
+					elif now == "lure":
+						if beat % 40 < 18:
+							if not _down:
+								_press(Vector2(180, 620))
+						else:
+							_lift()
+					elif now == "fight":
+						var fight: RefCounted = _run_of().get("fight")
+						if str(fight.get("mood")) in ["dive", "jump", "shock"] or float((_run_of().get("line") as RefCounted).get("heat")) > 0.8:
+							_lift()
+						elif not _down:
+							_press(Vector2(180, 620))
+					else:
+						_lift()
+		_advance()
+
+
 func _test_tutorial() -> void:
 	await _reset()
 	_fishing().set("tutorial", {"step": 0, "done": false})
+	(state.get("progress").seen as Dictionary).erase("lake_tip:personality")
 	await _open()
 	_advance(0.3)
-	check(game.find_child("GuideBalloon", true, false) != null and phases.has("aim"), "a vovó ensina a lançar")
+	var guide: Node = game.get("guide")
+	check(game.find_child("GuideBalloon", true, false) != null and str(guide.get("phase")) == "rod", "a aula começa nos três botões")
+	var time := float(_run_of().get("time"))
+	_tap(Vector2(14, 420))
+	_advance(0.3)
+	check(str(guide.get("phase")) == "bait" and game.find_child("TackleBox", true, false) == null, "um toque passa o passo")
+	var baits := _count("bait_worm")
+	_lesson()
+	for step: String in ["aim", "hold", "release", "wiggle", "ring", "bite", "haul", "heat", "knots", "reel", "net", "nature", "book", "page", "trio"]:
+		check(phases.has(step), "tutorial sem o passo " + step)
+	check(bool(state.call("fishing_tutorial_done")), "tutorial concluído")
+	check(_count("bait_worm") == baits, "a primeira pesca não gasta isca")
+	check((state.get("progress").seen as Dictionary).has("lake_tip:personality"), "a parte do personagem foi vista")
+	await _frames(4)
+	_advance(0.3)
+	check(str(game.get("phase")) == "play" and _now() == "aim" and not bool(game.call("almanac_open")), "a aula termina pescando mais (%s)" % str(game.get("phase")))
+	_click("LakeExit")
+	await _restored()
+
+
+## Quem já sabia pescar vê só a parte do personagem, depois do próximo peixe; "Pular" fecha.
+func _test_veteran() -> void:
+	await _reset()
+	(state.get("progress").seen as Dictionary).erase("lake_tip:personality")
+	await _open()
+	var guide: Node = game.get("guide")
+	check(not bool(guide.get("active")), "quem já fez não vê a aula de novo")
 	_cast()
 	if not await _attract_and_hook():
 		return
 	_fight()
 	_land()
-	check(str(game.get("phase")) == "card", "a primeira pesca não falha (%s / %s)" % [str(game.get("phase")), _now()])
-	for step: String in ["aim", "lure", "bite", "pull", "reel", "net"]:
-		check(phases.has(step), "tutorial sem o passo " + step)
-	check(bool(state.call("fishing_tutorial_done")), "tutorial concluído")
+	for i in 120:
+		_advance()
+	check(str(guide.get("phase")) == "nature", "a parte do personagem aparece no cartão (%s)" % str(guide.get("phase")))
+	await _frames()
+	_tap((guide.get("skip_rect") as Rect2).get_center())
+	_advance(0.3)
+	check(not bool(guide.get("active")) and (state.get("progress").seen as Dictionary).has("lake_tip:personality"), "Pular fecha a aula")
 	_click("LakeExit")
+	await _restored()
+
+
+## "?" da folha: a aula de novo, sem gastar isca nem ganhar peixe.
+func _test_replay() -> void:
+	await _reset()
+	await _open()
+	_advance(0.2)
+	_click("Bench_bait")
+	await _frames(4)
+	_click("BoxHelp")
+	await _frames()
+	_advance(0.3)
+	var guide: Node = game.get("guide")
+	check(bool(guide.get("active")) and bool(game.get("practice")), "o ? refaz a aula")
+	var baits := _count("bait_worm")
+	var fish := _fish_total()
+	var casts := int(_fishing().get("seq"))
+	_lesson()
+	check(not bool(guide.get("active")), "a aula revista termina")
+	check(_count("bait_worm") == baits and _fish_total() == fish, "sem gasto e sem prêmio")
+	await _frames(4)
+	_advance(0.3)
+	check(not bool(game.get("practice")) and int(_fishing().get("seq")) == casts + 1, "depois volta à pesca de verdade")
+	_click("LakeExit")
+	await _restored()
+
+
+## Cada golpe é explicado uma vez só, congelando até a pessoa fazer.
+func _test_tips() -> void:
+	await _reset()
+	await _open()
+	_cast()
+	if not await _attract_and_hook():
+		return
+	(state.get("progress").seen as Dictionary).erase("lake_tip:jump")
+	var guide: Node = game.get("guide")
+	_press(Vector2(180, 620))
+	guide.call("event", {"type": "warn", "kind": "jump"})
+	check(str(guide.get("tip")) == "jump", "a dica do salto aparece")
+	var time := float(_run_of().get("time"))
+	_advance(1.0)
+	check(is_equal_approx(float(_run_of().get("time")), time), "o tempo congela na dica")
+	_lift()
+	_advance(0.3)
+	check(str(guide.get("tip")) == "" and float(_run_of().get("time")) > time, "fez: segue o jogo")
+	guide.call("event", {"type": "warn", "kind": "jump"})
+	check(str(guide.get("tip")) == "", "cada dica uma vez só")
+	_click("LakeExit")
+	await _frames()
+	_click("ConfirmEnd")
+	await _restored()
+
+
+## As dicas chegam antes: ver o peixe, tocar nele enquanto mira, e o motivo quando escapa.
+func _test_tips_screen() -> void:
+	await _reset()
+	_fishing().set("known", {})
+	_fishing().set("records", {})
+	_fishing().set("met", {})
+	await _open()
+	for i in 90:
+		_advance()
+	var met: Dictionary = _fishing().get("met")
+	check(not met.is_empty(), "o peixe visto por um segundo fica anotado")
+	var stage: Node = game.get("stage")
+	var index := -1
+	var at := Vector2.ZERO
+	for i in (_run_of().get("fish") as Array).size():
+		var view: Node2D = stage.call("fish_view", i)
+		if view.visible and int(game.call("_fish_at", view.position)) == i:
+			index = i
+			at = view.position
+			break
+	check(index >= 0, "há um peixe para tocar")
+	if index < 0:
+		return
+	_press(at)
+	_lift()
+	await _frames()
+	check(game.find_child("FishPlate", true, false) != null and _now() == "aim", "tocar no peixe mostra a plaquinha e não lança")
+	_advance(0.5)
+	check(_now() == "aim", "a lagoa espera a plaquinha")
+	_click_at(Vector2(30, 700))
+	await _frames()
+	check(game.find_child("FishPlate", true, false) == null, "tocar fora fecha")
+	# Arrastar a partir de um peixe continua mirando.
+	_advance(0.1)
+	var view: Node2D = stage.call("fish_view", index)
+	_press(view.position)
+	_advance(0.1)
+	_drag(40.0)
+	_advance(0.2)
+	_lift()
+	check(_now() == "cast", "arrastar do peixe lança (%s)" % _now())
+	# Escapou: o balão diz por quê e leva à página.
+	var hud: Node = game.get("hud")
+	hud.call("say_dog", "A linha ficou vermelha: solte antes", "fish_lambari")
+	game.call("advance", 0.3)
+	var see := game.find_child("LakeTipSee", true, false) as Button
+	check(see.visible, "Ver dica aparece")
+	see.pressed.emit()
+	await _frames(4)
+	var book: Node = (load("res://scripts/ui/fish_almanac.gd") as GDScript).call("current")
+	check(book != null and str(book.get("page_id")) == "fish_lambari", "Ver dica abre a página")
+	(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
+	await _frames(4)
+	_click("LakeExit")
+	await _frames()
+	if _running():
+		_click("ConfirmEnd")
 	await _restored()
 
 
@@ -382,12 +633,75 @@ func _test_no_bait() -> void:
 	await _open()
 	_advance(0.2)
 	var title := game.find_child("BoxTitle", true, false) as Label
-	check(title != null and title.text == "Sem minhoca", "sem isca a caixa avisa")
-	check(game.find_child("BoxGet", true, false) != null, "sem isca há o botão de conseguir")
+	check(title != null and title.text == "Escolha a isca", "sem isca a folha da isca abre")
+	check(game.find_child("Go_bait_worm", true, false) != null, "sem isca há o botão Ir")
+	check(str((game.find_child("Bench_bait", true, false) as Button).get_meta("value")) == "Acabou!", "o botão Isca avisa")
 	_press(Vector2(180, 200))
 	_lift()
-	check(_now() == "aim", "com a caixa aberta o toque não lança")
+	check(_now() == "aim", "com a folha aberta o toque não lança")
 	_click("BoxClose")
+	await _frames()
+	_advance(0.2)
+	check(_running() and game.find_child("TackleBox", true, false) == null, "fechar a folha deixa a bancadinha")
+	_press(Vector2(180, 500))
+	_advance(0.2)
+	_drag(30.0)
+	_lift()
+	check(_now() == "aim", "sem isca nada é lançado")
+	_click("Bench_bait")
+	_click("Go_bait_worm")
+	await _restored()
+
+
+## A bancadinha: três botões com nome; tocar neles abre só aquela escolha e nunca lança a linha.
+func _test_bench() -> void:
+	await _reset()
+	state.call("dev_give_rod", "reel_rod")
+	(state.get("inventory") as RefCounted).call("add", "bait_dough", 3)
+	state.call("choose_rod", "bamboo_rod")
+	await _open()
+	_advance(0.2)
+	var bench := game.get("bench") as Control
+	var baits := _count("bait_worm")
+	check(bench.visible, "a bancadinha aparece mirando")
+	for kind: String in ["rod", "bait", "piece"]:
+		var button := game.find_child("Bench_" + kind, true, false) as Button
+		var rect := button.get_global_rect()
+		check(rect.size.x >= 100.0 and rect.size.y >= 80.0 and rect.end.y <= 780.0 - 24.0, "botão grande e acima da borda: " + str(rect))
+		# Toque de verdade: o botão abre a folha e a lagoa não lança.
+		_press(rect.get_center())
+		_advance(0.1)
+		_lift()
+		await _frames()
+		_advance(0.2)
+		check(_now() == "aim", "tocar na bancadinha não lança (" + kind + ")")
+		var sheet := game.find_child("TackleBox", true, false)
+		check(sheet != null and str(sheet.get("kind")) == kind, "abre só a escolha " + kind)
+		if sheet != null:
+			check((game.find_child("BoxPanel", true, false) as Control).get_global_rect().end.y <= 780.0 - 24.0, "a folha fica acima da borda")
+			_click("BoxClose")
+			await _frames()
+			_advance(0.2)
+	_click("Bench_rod")
+	await _frames(4)
+	check((game.find_child("Rod_angler_rod", true, false) as Button).get_meta("locked"), "vara que não tem vem trancada")
+	check(game.find_child("Who", true, false) != null, "quem pode aparecer")
+	_click_at((game.find_child("Rod_reel_rod", true, false) as Control).get_global_rect().get_center())
+	await _frames(4)
+	_advance(0.2)
+	check(str(state.call("current_rod")) == "reel_rod" and game.find_child("TackleBox", true, false) == null, "um toque escolhe e fecha")
+	_click("Bench_bait")
+	await _frames(4)
+	_click("Bait_bait_dough")
+	await _frames()
+	_advance(0.2)
+	check(str(_fishing().get("bait")) == "bait_dough" and _now() == "aim", "isca trocada, ainda mirando")
+	check(str((game.find_child("Bench_bait", true, false) as Button).get_meta("value")) == "Massa ×3", "o botão diz a isca")
+	check(_count("bait_worm") == baits, "nada foi gasto")
+	_cast()
+	_advance(0.1)
+	check(not bench.visible, "lançou: a bancadinha some")
+	_click("LakeExit")
 	await _restored()
 
 

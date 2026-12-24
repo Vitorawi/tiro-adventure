@@ -9565,7 +9565,7 @@ func start_lake_cast(piece: String = "") -> Dictionary:
 		"level": fishing_level(), "seed": seed_value, "rod": rod, "bait": fishing.bait, "piece": piece,
 		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
 		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
-		"legend": _lake_legend(rng),
+		"legend": _lake_legend(rng), "help": _lake_help(),
 		"chest_ok": fishing.tutorial.done and int(rods[rod].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
 	plan["n"] = fishing.seq - 1
@@ -9630,6 +9630,9 @@ func lake_hook(i: int) -> String:
 		fishing.legends[id] = entry
 	else:
 		_note_fish_seen(id)
+	var met := _fish_met(id)
+	met["seen"] = true
+	met["tried"] = int(met.tried) + 1
 	_count("fish_hook")
 	_changed()
 	return ""
@@ -9659,7 +9662,7 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws),
 			"knots_lost": int(data.knots_lost), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
 			"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": (data.bubbles as Array).size(),
-			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason),
+			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why),
 			"challenge": {}, "almanac": [], "new_floats": []}
 	_lake_bubbles(c, data, out)
 	for miss in run.misses:
@@ -9696,6 +9699,9 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 	var floats_before := _lake_float_ids()
 	var level_before := fishing_level()
 	if not bool(out.caught):
+		var lost := _fish_met(id)
+		lost["lost"] = int(lost.lost) + 1
+		lost["why"] = str(out.get("why", ""))
 		if not bool(out.legend):
 			_count("fish_escape")
 			_count("fish_escape:" + id)
@@ -9709,6 +9715,7 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 		entry["count"] = int(entry.count) + 1
 		entry["best_at"] = now()
 		fishing.legends[id] = entry
+		_fish_met(id)["lost"] = 0
 		var prize := int(rewards.legend_first_coins) if out.first else int(rewards.legend_coins)
 		coins += prize
 		out.coins += prize
@@ -9728,6 +9735,7 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 			_changed()
 			return out
 		out.full = ""
+		_fish_met(id)["lost"] = 0
 		var size := {"cm": float(out.cm), "class": str(out["class"]), "index": int(out.class_index), "qty": int(out.qty)}
 		var bait := str(c.bait)
 		fishing.known[id] = maxi(fish_known(id), 3 if bool(out.perfect) else 2)
@@ -9786,6 +9794,61 @@ func fish_known(id: String) -> int:
 
 func _note_fish_seen(id: String) -> void:
 	fishing.known[id] = maxi(1, fish_known(id))
+
+
+## O que já se viveu com a espécie: {seen, tried, lost (escapadas desde a última pega), why}.
+func _fish_met(id: String) -> Dictionary:
+	if not fishing.met.has(id):
+		var old := fish_known(id) >= 1
+		fishing.met[id] = {"seen": old, "tried": 1 if old else 0, "lost": 0, "why": ""}
+	return fishing.met[id]
+
+
+## O peixe apareceu na água, na tela: abre "Para chamar" no almanaque.
+func note_fish_sighted(id: String) -> void:
+	if bool(fishing.met.get(id, {}).get("seen", false)):
+		return
+	_fish_met(id)["seen"] = true
+	_changed()
+
+
+## O "?" dele encheu pela metade ou ele mordeu: abre "Para vencer".
+func note_fish_tried(id: String) -> void:
+	if int(fishing.met.get(id, {}).get("tried", 0)) > 0:
+		return
+	var met := _fish_met(id)
+	met["seen"] = true
+	met["tried"] = 1
+	_changed()
+
+
+## Dicas já abertas: {call, fight, last}; "" = ainda não.
+func fish_tips(id: String) -> Dictionary:
+	var def := LakeFishing.species_def(id)
+	var met: Dictionary = fishing.met.get(id, {})
+	var known := fish_known(id) if Database.fishing.get("fish", {}).has(id) else int(fishing.legends.get(id, {}).get("count", 0))
+	var last := ""
+	if int(met.get("lost", 0)) > 0:
+		last = str({"heat": "A linha ficou vermelha: solte antes", "side": "Ele correu e você foi junto: puxe para o lado contrário",
+				"snag": "Enrolou: puxe para o meio", "gnaw": "Ele roeu a linha laranja: solte antes",
+				"far": "Ele foi longe demais: recolha quando ele cansar", "time": "A briga demorou demais: recolha mais"}.get(str(met.get("why", "")), ""))
+	return {"call": str(def.get("tip_call", "")) if bool(met.get("seen", false)) or known > 0 else "",
+			"fight": str(def.get("tip_fight", "")) if int(met.get("tried", 0)) > 0 or known > 0 else "", "last": last}
+
+
+## Ajuda pela tentativa: quem escapou sem nunca ter sido pego vem com mais nós e aviso mais longo.
+func _lake_help() -> Dictionary:
+	var help := {}
+	for id: String in fishing.met:
+		var lost := int(fishing.met[id].get("lost", 0))
+		if lost <= 0:
+			continue
+		if Database.fishing.get("legends", {}).has(id):
+			if int(fishing.legends.get(id, {}).get("count", 0)) == 0:
+				help[id] = {"knots": 1, "warn": 1.0}
+		elif fishing.record(id).is_empty():
+			help[id] = {"knots": mini(2, lost), "warn": 1.0 + minf(0.3, 0.15 * lost)}
+	return help
 
 
 ## {raso, meio, fundo: {total, seen, caught, gold, fish: [{id, known, best_cm, count}]},

@@ -66,7 +66,7 @@ static func species_def(id: String) -> Dictionary:
 # --- Plano ----------------------------------------------------------------------------------------
 
 ## `opts`: {level, seed, rod, bait, piece, hour ("morning"/"afternoon"/"night"), streak, wanted: [ids],
-## want_large, pity, tutorial, legend ("" = nenhuma), chest_ok}. Mesma entrada = mesmo plano.
+## want_large, pity, tutorial, legend ("" = nenhuma), chest_ok, help}. Mesma entrada = mesmo plano.
 static func plan(opts: Dictionary) -> Dictionary:
 	var cfg := data()
 	var rng := RandomNumberGenerator.new()
@@ -80,6 +80,7 @@ static func plan(opts: Dictionary) -> Dictionary:
 	var tutorial := bool(opts.get("tutorial", false))
 	var wanted: Array = opts.get("wanted", [])
 	var legend := str(opts.get("legend", ""))
+	var help: Dictionary = opts.get("help", {})  ## {id: {knots, warn}}: ajuda pela tentativa
 	var depth := float(cfg.rods.get(rod, cfg.rods.bamboo_rod).depth)
 	var golden := bait == "golden_worm"
 	var target_band := str(cfg.bait_band.get(bait, "raso"))
@@ -102,7 +103,8 @@ static func plan(opts: Dictionary) -> Dictionary:
 				picks.append(id)
 		var pool := _pool(target_band, hour, piece)
 		while picks.size() < matching and not pool.is_empty():
-			picks.append(_draw(pool, picks, rng))
+			var fresh := pool.filter(func(entry: Dictionary) -> bool: return str(entry.id) not in picks)
+			picks.append(_draw(fresh if not fresh.is_empty() else pool, picks, rng))
 	# Vultos e peixes de outra isca: dão vida à lagoa, olham e vão embora.
 	var others: Array[String] = []
 	for id: String in wanted:
@@ -151,16 +153,13 @@ static func plan(opts: Dictionary) -> Dictionary:
 		if is_legend:
 			cm = float(def.cm[1])
 			f = 1.0
-		var y := _home_y(band, str(def.get("likes", "")), bool(def.get("surface", false)), rng)
-		# Espalha por lado sem amontoar: cada peixe tem a sua fatia.
-		var x := -140.0 + 300.0 * fposmod(0.17 + 0.618 * i + rng.randf_range(-0.06, 0.06), 1.0)
-		if str(def.get("likes", "")) == "still_plants" and band == "raso":
-			var plant: Array = cfg.scenery.plants[rng.randi_range(0, (cfg.scenery.plants as Array).size() - 1)]
-			x = float(plant[0]) + rng.randf_range(-20.0, 20.0)
-			y = float(plant[1]) - rng.randf_range(20.0, 60.0)
+		var home := _pick_home(def, fish, rng)
+		var x := home.x
+		var y := home.y
 		fish.append({"i": i, "id": id, "legend": is_legend, "band": band, "ok": ok, "size_class": str(catalog().classes[class_index(f)].id),
 				"class_index": class_index(f), "f": f, "cm": cm, "x": snappedf(x, 1.0), "y": snappedf(y, 1.0),
-				"home": [snappedf(x, 1.0), snappedf(y, 1.0)], "speed": snappedf(rng.randf_range(20.0, 36.0), 1.0)})
+				"home": [snappedf(x, 1.0), snappedf(y, 1.0)], "speed": snappedf(rng.randf_range(20.0, 36.0), 1.0),
+				"extra_knots": int(help.get(id, {}).get("knots", 0)), "warn_scale": float(help.get(id, {}).get("warn", 1.0))})
 
 	var result := {
 		"seed": int(opts.get("seed", 0)), "level": level, "rod": rod, "bait": bait, "piece": piece, "hour": hour,
@@ -194,6 +193,39 @@ static func plan(opts: Dictionary) -> Dictionary:
 	if feature("otter", level):
 		result.critters.append({"kind": "otter", "x": 190.0, "y": 60.0, "at": rng.randf_range(float(cfg.otter.every[0]), float(cfg.otter.every[1]))})
 	return result
+
+
+## Toca de um peixe: perto do que ele gosta e longe das outras (`plan.spread`).
+static func _pick_home(def: Dictionary, placed: Array, rng: RandomNumberGenerator) -> Vector2:
+	var cfg := data()
+	var likes := str(def.get("likes", ""))
+	var band := str(def.zone)
+	var span: Dictionary = cfg.bands[band]
+	var spots: Array = []
+	match likes:
+		"still_plants":
+			spots = cfg.scenery.plants
+		"still_rock":
+			spots = cfg.scenery.rocks
+		"still_wood":
+			spots = cfg.scenery.logs.filter(func(spot: Array) -> bool: return float(spot[1]) >= float(span.top) and float(spot[1]) < float(span.bottom))
+	var best := Vector2.ZERO
+	var best_gap := -1.0
+	for attempt in 60:
+		var point := Vector2(rng.randf_range(-140.0, 160.0), _home_y(band, likes, bool(def.get("surface", false)), rng))
+		if not spots.is_empty() and attempt < 30:
+			var spot: Array = spots[rng.randi_range(0, spots.size() - 1)]
+			point = Vector2(clampf(float(spot[0]) + rng.randf_range(-50.0, 50.0), -140.0, 160.0),
+					clampf(float(spot[1]) - rng.randf_range(10.0, 60.0), float(span.y[0]), float(span.y[1])))
+		var gap := INF
+		for row: Dictionary in placed:
+			gap = minf(gap, point.distance_to(Vector2(float(row.x), float(row.y))))
+		if gap > best_gap:
+			best = point
+			best_gap = gap
+		if gap >= float(cfg.plan.spread):
+			break
+	return best
 
 
 static func _bubble_prize(rng: RandomNumberGenerator) -> Dictionary:
@@ -309,6 +341,16 @@ class Swimmer:
 	var wander := Vector2.ZERO
 	var wander_left := 0.0
 	var matching := false  ## a isca está se mexendo do jeito que ele gosta
+	var want := ""  ## o gesto que ele quer (igual a `likes`), para a tela desenhar ao lado do "?"
+	var hates := ""  ## "fast" | "still" | "off_bottom" | "deep"
+	var hating := false  ## a isca está fazendo o que ele detesta
+	var curious := false  ## "?" cinza: viu a isca, mas falta o jeito
+	var ready := false  ## já decidiu morder
+	var bored_time := 0.0
+	var linger := 0.0  ## o gesto parou há pouco: ainda conta
+	var chase := 0.0  ## perseguição de quem gosta de fuga (s)
+	var extra_knots := 0
+	var warn_scale := 1.0
 
 
 class Line:
@@ -422,6 +464,17 @@ class Run:
 	var _rise_y := 0.0
 	var _hops: Array[float] = []
 	var _still_since := -1.0
+	var why := ""  ## causa do último nó perdido: heat | side | snag | gnaw (ou o motivo da fuga)
+	var _touched := false  ## já mexeu na isca desta linha (largada sem tocar não chama ninguém)
+	var _leg_x := 0.0
+	var _leg_y := 0.0
+	var _prev_leg_x := 0.0
+	var _turn_time := -10.0
+	var _turn_before := -10.0  ## a virada anterior: vai e vem pede duas
+	var _move_x_time := -10.0
+	var _move_y_time := -10.0
+	var _top_since := -1.0
+	var _fast_up := -10.0
 	var _side_drag_at := -10.0  ## último arrasto de lado (dedo andando não puxa a isca para cima)
 	var _last_still := -10.0
 	var _last_pull := -10.0
@@ -455,6 +508,10 @@ class Run:
 			var def := LakeFishing.species_def(one.id)
 			one.likes = str(def.get("likes", ""))
 			one.piece = str(def.get("piece", ""))
+			one.want = one.likes
+			one.hates = str(def.get("hates", ""))
+			one.extra_knots = int(row.get("extra_knots", 0))
+			one.warn_scale = float(row.get("warn_scale", 1.0))
 			one.surface = bool(def.get("surface", false))
 			one.cm = float(row.cm)
 			one.size_class = str(row.size_class)
@@ -521,6 +578,7 @@ class Run:
 			"lure":
 				_rise_start = time
 				_rise_y = lure.y
+				_touched = true
 
 	## Arrasto relativo, em u de dedo (o motor aplica o ganho).
 	func drag(dx: float) -> void:
@@ -593,6 +651,13 @@ class Run:
 		lure_prev = lure
 		_hist_n = 0
 		_hops.clear()
+		_leg_x = 0.0
+		_leg_y = 0.0
+		_prev_leg_x = 0.0
+		_top_since = -1.0
+		_touched = false
+		for one in fish:
+			_calm_down(one)
 		_set_state("aim")
 
 	func report() -> Dictionary:
@@ -662,7 +727,7 @@ class Run:
 
 	func _step_lure() -> void:
 		var cfg: Dictionary = d.lure
-		var sink := float(cfg.sink) * float(d.rods.get(str(plan.rod), {}).get("sink", 1.0)) * (float(cfg.sinker_mult) if str(plan.piece) == "sinker" else 1.0)
+		var sink := float(cfg.sink) * (1.0 if _touched else float(d.rods.get(str(plan.rod), {}).get("sink", 1.0))) * (float(cfg.sinker_mult) if str(plan.piece) == "sinker" else 1.0)
 		# Dedo encostado e parado puxa para cima; andando de lado, leva a isca sem subir (dá para arrastar pelo chão).
 		var want_y := sink
 		if holding:
@@ -670,6 +735,7 @@ class Run:
 		var want_x := clampf((lure_target_x - lure.x) * 8.0, -float(cfg.side), float(cfg.side))
 		lure_vel.y = move_toward(lure_vel.y, want_y, float(cfg.accel) * LakeFishing.STEP)
 		lure_vel.x = move_toward(lure_vel.x, want_x, float(cfg.accel) * 2.0 * LakeFishing.STEP)
+		var before := lure
 		lure += lure_vel * LakeFishing.STEP
 		if current != 0.0:
 			lure.x += current * float(cfg.current) * LakeFishing.STEP
@@ -686,6 +752,7 @@ class Run:
 		_hist_y[_hist_n % LakeFishing.HISTORY] = lure.y
 		_hist_n += 1
 		_read_still()
+		_read_gesture(before)
 
 	## Parada = a isca não saiu de uma caixinha nos últimos 0,6 s (toques curtos que seguram a altura contam).
 	func _read_still() -> void:
@@ -713,7 +780,8 @@ class Run:
 			_last_still = time
 		else:
 			if _still_since >= 0.0:
-				_last_pull = time
+				if time - _still_since >= float(d.gesture.pull_after):
+					_last_pull = time
 			_still_since = -1.0
 
 	## Quanto a isca andou (em u) nos últimos `seconds`.
@@ -724,75 +792,187 @@ class Run:
 		var index := (_hist_n - 1 - back) % LakeFishing.HISTORY
 		return Vector2(lure.x - _hist_x[index], lure.y - _hist_y[index])
 
+	## Lê o que o dedo está fazendo com a isca: trechos (para separar gesto de "viagem"), parada no alto e subida rápida.
+	func _read_gesture(before: Vector2) -> void:
+		var step_move := lure - before
+		if absf(step_move.x) > 0.35:
+			if _leg_x != 0.0 and signf(step_move.x) != signf(_leg_x):
+				if absf(_leg_x) >= 12.0:
+					_prev_leg_x = _leg_x
+					_turn_before = _turn_time
+					_turn_time = time
+				_leg_x = 0.0
+			_leg_x += step_move.x
+			_move_x_time = time
+		elif time - _move_x_time > 0.25 and _leg_x != 0.0:
+			if absf(_leg_x) >= 12.0:
+				_prev_leg_x = _leg_x
+			_leg_x = 0.0
+		if absf(step_move.y) > 0.35:
+			if _leg_y != 0.0 and signf(step_move.y) != signf(_leg_y):
+				_leg_y = 0.0
+			_leg_y += step_move.y
+			_move_y_time = time
+		elif time - _move_y_time > 0.25:
+			_leg_y = 0.0
+		if _moved(0.2).y < -20.0:
+			_fast_up = time
+		if lure.y < float(d.attract.near_top_y) and _moved(1.0).y < 30.0:
+			if _top_since < 0.0:
+				_top_since = time
+		else:
+			_top_since = -1.0
+
+	## A isca só está indo para algum lugar (trecho longo num sentido só): ninguém se anima.
+	func _traveling() -> bool:
+		var cfg: Dictionary = d.gesture
+		return absf(_leg_x) > float(cfg.travel_x) or (_leg_y > float(cfg.travel_down) and _moved(0.5).y > 20.0) \
+				or (_leg_y < -float(cfg.travel_up) and time - _fast_up < 0.3)
+
+	## Vai e vem curto de lado (um trecho longo não conta).
+	func _side_gesture() -> bool:
+		var cfg: Dictionary = d.gesture
+		return time - _turn_before <= float(cfg.turn_window) and absf(_prev_leg_x) <= float(cfg.travel_x) and absf(_leg_x) <= float(cfg.travel_x)
+
+	## Maior queda da isca nos últimos `seconds` (o "cai" de um pulinho).
+	func _dip(seconds: float) -> float:
+		var count := mini(int(seconds / LakeFishing.STEP), mini(_hist_n, LakeFishing.HISTORY))
+		var top := INF
+		var fall := 0.0
+		for back in range(count - 1, -1, -3):
+			var y := _hist_y[(_hist_n - 1 - back) % LakeFishing.HISTORY]
+			top = minf(top, y)
+			fall = maxf(fall, y - top)
+		return fall
+
+	func _near(spots: Array, radius: float) -> bool:
+		for spot: Array in spots:
+			if lure.distance_to(Vector2(float(spot[0]), float(spot[1]))) <= radius:
+				return true
+		return false
+
+	## Tocos e galhos à vista no fundo `band`.
+	func _woods(band: String) -> Array:
+		var spots: Array = []
+		var span: Dictionary = d.bands[band]
+		for spot: Array in plan.logs:
+			if float(spot[1]) >= float(span.top) and float(spot[1]) < float(span.bottom):
+				spots.append(spot)
+		for snag: Dictionary in snags:
+			if float(snag.y) >= float(span.top) and float(snag.y) < float(span.bottom):
+				spots.append([snag.x, snag.y])
+		return spots
+
+	func _floor(one: Swimmer) -> float:
+		return minf(float(d.bands[one.band].bottom), _max_depth())
+
 	## A isca está se mexendo do jeito que este peixe gosta?
-	func _likes(one: Swimmer) -> bool:
-		var still := _still_since >= 0.0
-		var band: Dictionary = d.bands[one.band]
+	func _likes(one: Swimmer, dt: float) -> bool:
+		var still := _still_since >= 0.0 and _touched and absf(_moved(1.5).y) < 14.0 and _dip(1.2) < 18.0 and time - _move_x_time > 0.5
+		if not _touched:
+			return false  # isca largada nunca agrada ninguém
+		var chasing := one.likes == "flee" or one.likes == "fast_flee"
+		if (absf(_leg_x) > float(d.gesture.flee_leg)) if chasing else _traveling():
+			one.linger = 0.0
+			one.chase = 0.0 if chasing else one.chase
+			return false
 		match one.likes:
 			"hops":
-				while not _hops.is_empty() and time - _hops[0] > 1.5:
+				while not _hops.is_empty() and time - _hops[0] > 1.9:
 					_hops.remove_at(0)
-				return _hops.size() >= 2
+				return _hops.size() >= 2 and _dip(1.6) >= (8.0 if bool(plan.tutorial) else 14.0) and absf(_moved(1.5).y) < 40.0
 			"near_top":
-				return lure.y < float(d.attract.near_top_y)
+				return _top_since >= 0.0 and time - _top_since >= float(d.gesture.top_seconds)
 			"still_plants":
-				if not still:
+				if not still or lure.y > _floor(one) - 35.0 or _near(_woods(one.band), 55.0):
 					return false
 				for plant: Array in plan.plants:
-					if absf(lure.x - float(plant[0])) <= 55.0 and absf(lure.y - float(plant[1])) <= 90.0:
+					if absf(lure.x - float(plant[0])) <= 45.0 and lure.y >= float(plant[1]) - 100.0 and lure.y <= float(plant[1]) - 10.0:
 						return true
 				return false
+			"still_wood":
+				return still and _near(_woods(one.band), 55.0)
 			"still_rock":
-				if not still:
-					return false
-				for rock: Array in plan.rocks:
-					if lure.distance_to(Vector2(float(rock[0]), float(rock[1]))) <= 70.0:
-						return true
-				return false
+				return still and _near(plan.rocks, 60.0)
 			"slow_rise":
 				var rise := -_moved(1.5).y
-				return rise >= 10.0 and rise <= 120.0
+				return rise >= 22.0 and rise <= 110.0 and absf(_moved(1.5).x) < 60.0 and time - _fast_up > 1.0 and _dip(1.2) < 14.0
 			"still_bottom":
-				return still and lure.y >= float(band.bottom) - 110.0
+				return still and lure.y >= _floor(one) - 30.0 and not _near(plan.rocks, 62.0) and not _near(_woods(one.band), 60.0)
 			"drag_bottom":
-				return lure.y >= float(band.bottom) - 110.0 and absf(_moved(0.6).x) >= 18.0
+				return lure.y >= _floor(one) - 60.0 and absf(_moved(0.6).x) >= 14.0 and _side_gesture()
 			"fast_side":
-				return absf(_moved(0.5).x) >= 35.0
-			"flee", "fast_flee":
-				var away := lure - one.pos
-				if away.length() < 1.0:
-					return false
-				var toward := _moved(0.5).dot(away.normalized()) / 0.5
-				return toward >= (55.0 if one.likes == "fast_flee" else 24.0)
+				return lure.y < _floor(one) - 90.0 and absf(_moved(0.5).x) >= 35.0 and _side_gesture()
+			"flee":
+				var side := 1.0 if lure.x >= one.pos.x else -1.0
+				var speed := side * _moved(0.6).x / 0.6
+				var away: bool = speed >= 20.0 and speed < 110.0 and lure.distance_to(one.pos) <= float(d.attract.notice) + 60.0
+				one.chase = clampf(one.chase + (dt if away else -dt * 0.25), 0.0, 1.4)
+				return away and one.chase >= float(d.gesture.chase_seconds)
+			"fast_flee":
+				# Rápida e sem parar: vai e vem longo e veloz (um trecho só, de um lado ao outro, é viagem).
+				var cfg: Dictionary = d.gesture
+				return absf(_moved(0.5).x) >= 45.0 and time - _turn_before <= float(cfg.turn_window) + 1.0 and absf(_prev_leg_x) <= float(cfg.flee_leg)
 			"still_then_pull":
-				return time - _last_pull <= 1.6 and _last_pull - _last_still <= 0.2 and _last_still > 0.0
-			"nibble_wait":
-				return _moved(0.5).length() <= 30.0
+				return lure.y < _floor(one) - 60.0 and time - _last_pull <= 1.6 and _last_pull - _last_still <= 0.2 and _last_still > 0.0 \
+						and time - _fast_up <= 1.7
+		return false
+
+	## O que este peixe detesta (só vale quando não está sendo agradado).
+	func _hates(one: Swimmer) -> bool:
+		match one.hates:
+			"fast":
+				return absf(_moved(0.5).x) >= 35.0
+			"still":
+				return _still_since >= 0.0 and time - _still_since >= 1.2
+			"off_bottom":
+				return lure.y < _floor(one) - 180.0
+			"deep":
+				return lure.y > float(d.attract.near_top_y) + 90.0
 		return false
 
 	func _notices(one: Swimmer) -> bool:
-		var reach := float(d.attract.notice)
+		var reach := float(d.attract.notice) + (60.0 if one.likes.ends_with("flee") else 0.0)
 		var near := one.pos.distance_to(lure) <= reach
 		if one.surface or one.likes == "near_top":
 			return near or (absf(one.pos.x - lure.x) <= reach and lure.y <= float(d.attract.surface_y))
 		return near
 
-	## Quem leva a isca: o interessado que mais gosta do que vê e mora mais perto dela.
+	## Quem leva a isca: quem está sendo agradado, o mais interessado e o que mora mais perto dela.
 	func _score(one: Swimmer) -> float:
 		var score := one.interest - lure.distance_to(one.home) / 400.0
-		if one.matching:
-			score += 0.4
+		if one.matching or one.ready:
+			score += 1.0
 		if one.legend:
 			score += 0.3
 		return score
+
+	func _calm_down(one: Swimmer) -> void:
+		one.interest = 0.0
+		one.ready = false
+		one.curious = false
+		one.bored_time = 0.0
+		one.chase = 0.0
+		one.linger = 0.0
 
 	func _drop_suitor(cooldown: float) -> void:
 		if suitor >= 0:
 			var one := fish[suitor]
 			one.state = "swim"
-			one.interest = 0.0
+			_calm_down(one)
 			one.cooldown = cooldown
 		suitor = -1
+
+	## O peixe se afasta da isca por um tempo.
+	func _leave(one: Swimmer, cooldown: float) -> void:
+		var away := -1.0 if one.pos.x < lure.x else 1.0
+		_calm_down(one)
+		one.state = "flee"
+		one.cooldown = cooldown
+		one.wander = Vector2(clampf(one.pos.x + away * 90.0, -160.0, 160.0), one.home.y)
+		one.wander_left = cooldown
+		if suitor == one.i:
+			suitor = -1
 
 	func _scare(why: String) -> void:
 		if suitor < 0:
@@ -800,83 +980,128 @@ class Run:
 		var one := fish[suitor]
 		if why == "early" or why == "late":
 			misses += 1
-		one.state = "flee"
-		one.interest = 0.0
-		one.cooldown = float(d.attract.scare)
-		var away := -1.0 if one.pos.x < lure.x else 1.0
-		one.wander = Vector2(clampf(one.pos.x + away * 110.0, -160.0, 160.0), one.home.y)
-		one.wander_left = one.cooldown
-		suitor = -1
+		_leave(one, float(d.attract.scare))
 		_emit("scare", {"i": one.i, "why": why})
 		_set_state("lure")
+
+	## Enche (ou esvazia) o "?" de um peixe que está vendo a isca. Devolve false se ele foi embora.
+	func _feed_interest(one: Swimmer) -> bool:
+		var cfg: Dictionary = d.attract
+		var dt := LakeFishing.STEP
+		var look := float(cfg.look)
+		var tutorial := bool(plan.tutorial)
+		var doing := one.ok and _likes(one, dt)
+		one.linger = float(d.gesture.linger_rise if one.likes == "slow_rise" else d.gesture.linger) if doing else maxf(0.0, one.linger - dt)
+		one.matching = doing or (one.linger > 0.0 and not _traveling())
+		one.hating = one.ok and not one.matching and not tutorial and _hates(one)
+		if not one.ok:
+			if not _traveling():
+				one.interest = minf(look + 0.05, one.interest + float(cfg.base) * dt)
+			if one.interest < look:
+				return true
+			# Isca errada: olha, faz que não e vai embora.
+			_leave(one, float(cfg.refuse))
+			one.wander_left = 3.0
+			_emit("refuse", {"i": one.i})
+			return false
+		if one.ready:
+			return true
+		var like := float((d.species.get(one.id, {}) as Dictionary).get("like", cfg.like))
+		if one.piece == str(plan.piece) and str(plan.piece) != "":
+			like *= float(cfg.piece)
+		if str(plan.piece) == "tiny_hook" and one.band == "raso":
+			like *= float(cfg.tiny_hook_raso)
+		if tutorial:
+			one.interest = minf(1.0, one.interest + (float(cfg.base) + (like if one.matching else 0.0)) * dt)
+		elif one.matching:
+			one.interest = minf(1.0, one.interest + like * dt)
+		elif one.hating:
+			var had := one.interest
+			one.interest = maxf(0.0, one.interest - float(cfg.hate) * dt)
+			if had > 0.0 and one.interest <= 0.0:
+				_leave(one, float(cfg.hate_rest))
+				return false
+		elif one.interest > float(cfg.curious) or _traveling():
+			one.interest = maxf(0.0 if one.interest <= float(cfg.curious) else float(cfg.curious), one.interest - float(cfg.slip) * dt)
+		else:
+			one.interest = minf(float(cfg.curious), one.interest + float(cfg.base) * dt)
+		one.ready = one.interest >= 1.0
+		one.curious = one.interest >= look and not one.matching
+		# Curioso sem o jeito certo cansa e volta para casa.
+		if one.curious and not tutorial:
+			one.bored_time += dt
+			if one.bored_time >= float(cfg.bored_seconds):
+				_calm_down(one)
+				one.cooldown = float(cfg.bored_rest)
+				one.state = "swim"
+				one.wander = one.home
+				one.wander_left = float(cfg.bored_rest)
+				if suitor == one.i:
+					suitor = -1
+				_emit("bored", {"i": one.i})
+				return false
+		elif one.matching:
+			one.bored_time = 0.0
+		return true
 
 	func _step_attract() -> void:
 		var cfg: Dictionary = d.attract
 		var dt := LakeFishing.STEP
-		var best := suitor
-		var tutorial := bool(plan.tutorial)
+		var look := float(cfg.look)
 		for one in fish:
 			if one.cooldown > 0.0:
 				one.cooldown -= dt
+				one.matching = false
+				one.hating = false
 				continue
-			if state != "lure" and one.i == suitor:
-				continue  # já está na isca: nada o tira daqui senão um toque fora de hora
-			if state != "lure" and one.i != suitor:
-				one.interest = maxf(0.0, one.interest - float(cfg.decay) * dt)
+			if state != "lure":
+				if one.i != suitor:
+					one.interest = maxf(0.0, one.interest - float(cfg.decay) * dt)
+					one.matching = false
+					one.curious = false
 				continue
 			# Ninguém segue a isca para muito longe de casa (dá para escolher outro); quem caça quem foge, segue.
 			var strayed := absf(lure.x - one.home.x) > float(cfg.leash) and not one.likes.ends_with("flee")
 			if not _notices(one) or strayed:
-				one.interest = maxf(0.0, one.interest - float(cfg.decay) * dt)
 				one.matching = false
+				one.hating = false
+				one.curious = false
+				one.ready = false
+				one.chase = 0.0
+				one.interest = maxf(0.0, one.interest - float(cfg.decay) * dt)
 				if strayed and suitor == one.i:
-					one.interest = minf(one.interest, float(cfg.look) - 0.01)
-				if one.interest < float(cfg.look) and one.state != "swim":
-					one.state = "swim"
-					if suitor == one.i:
-						suitor = -1
-						best = -1
+					one.interest = minf(one.interest, look - 0.01)
+			elif not _feed_interest(one):
 				continue
-			one.matching = _likes(one)
-			var rate := float(cfg.base) + (float(cfg.like) if one.matching else 0.0)
-			if one.piece == str(plan.piece) and str(plan.piece) != "":
-				rate *= float(cfg.piece)
-			if str(plan.piece) == "tiny_hook" and one.band == "raso":
-				rate *= float(cfg.tiny_hook_raso)
-			var cap := 1.0 if one.ok else float(cfg.look) + 0.05
-			if suitor >= 0 and suitor != one.i and state != "lure":
-				cap = minf(cap, 0.9)
-			one.interest = minf(cap, one.interest + rate * dt)
-			if not one.ok:
-				if one.interest >= float(cfg.look):
-					# Isca errada: olha, faz que não e vai embora.
-					one.interest = 0.0
-					one.cooldown = float(cfg.refuse)
-					one.state = "flee"
-					one.wander = Vector2(clampf(one.pos.x + (-90.0 if one.pos.x < lure.x else 90.0), -160.0, 160.0), one.home.y)
-					one.wander_left = 3.0
-					_emit("refuse", {"i": one.i})
-				continue
-			if one.interest >= float(cfg.look):
+			if one.interest >= look and one.ok:
 				if one.state == "swim":
 					one.state = "look"
 					_emit("interest", {"i": one.i})
+			elif one.state != "swim" and one.state != "flee":
+				one.state = "swim"
+				if suitor == one.i:
+					suitor = -1
+		# Vai à isca um de cada vez: fazer o jeito de outro troca o escolhido.
+		if state == "lure":
+			var best := suitor
+			for one in fish:
+				if not one.ok or one.cooldown > 0.0 or one.interest < look or one.i == best:
+					continue
 				if best < 0 or _score(one) > _score(fish[best]) + float(cfg.switch):
 					best = one.i
-		# Vai à isca o mais interessado; fazer o jeitinho de outro troca o escolhido.
-		if state == "lure" and best >= 0 and best != suitor:
-			if suitor >= 0:
-				fish[suitor].state = "look"
-			suitor = best
+			if best != suitor:
+				if suitor >= 0:
+					fish[suitor].state = "look"
+				suitor = best
 		if suitor < 0:
 			return
 		var chosen := fish[suitor]
 		match state:
 			"lure":
 				chosen.state = "approach" if chosen.interest >= 0.6 else "look"
-				if chosen.interest >= 1.0 and chosen.pos.distance_to(lure) <= float(cfg.bite_reach) + 4.0:
-					var span: Array = cfg.nibbles_piau if chosen.likes == "nibble_wait" else cfg.nibbles
-					nibbles_left = 0 if tutorial else _rng.randi_range(int(span[0]), int(span[1]))
+				if chosen.ready and chosen.pos.distance_to(lure) <= float(cfg.bite_reach) + 4.0:
+					var span: Array = cfg.nibbles_piau if chosen.id == "fish_piau" else cfg.nibbles
+					nibbles_left = 0 if bool(plan.tutorial) else _rng.randi_range(int(span[0]), int(span[1]))
 					chosen.state = "nibble"
 					_nibble_clock = float(cfg.nibble_gap)
 					_set_state("nibble")
@@ -894,7 +1119,7 @@ class Run:
 						_emit("bite", {"i": suitor, "window": bite_window()})
 			"bite":
 				bite_time += dt
-				if bite_time > bite_window() and not tutorial:
+				if bite_time > bite_window() and not bool(plan.tutorial):
 					_scare("late")
 
 	## Janela para tocar depois da mordida.
@@ -922,11 +1147,11 @@ class Run:
 					goal = lure
 				elif state == "nibble":
 					goal = lure + Vector2(side * (6.0 + 6.0 * absf(sin(time * 12.0))), 0.0)
-				elif one.interest >= 1.0:
+				elif one.ready:
 					goal = lure
 				else:
 					goal = lure + Vector2(side * lerpf(70.0, 26.0, one.interest), 0.0)
-				max_speed = 70.0 if one.interest >= 0.6 else 46.0
+				max_speed = 150.0 if one.ready else (70.0 if one.interest >= 0.6 else 46.0)
 				accel = 180.0
 			else:
 				one.wander_left -= dt
@@ -1024,6 +1249,7 @@ class Run:
 		line.total = _species_num(one.id, "pull") * size_mult
 		line.length = line.total
 		line.knots_max = int(d.rods[str(plan.rod)].knots) if d.rods.has(str(plan.rod)) else 3
+		line.knots_max += fish[hooked].extra_knots
 		line.knots = line.knots_max
 		line.heat = 0.0
 		_depth_base = maxf(one.pos.y, 90.0)
@@ -1080,6 +1306,7 @@ class Run:
 		var warn := float(d.fight.warn) - (float(d.fight.warn) - float(d.fight.warn_min)) * float(level - 1) / 9.0
 		if str(act.a) in ["cry", "sleep"]:
 			warn = 0.35
+		warn *= fish[hooked].warn_scale
 		fight.warn_left = warn
 		_emit("warn", {"kind": fight.warn_kind, "dir": fight.warn_dir, "left": warn})
 
@@ -1134,7 +1361,15 @@ class Run:
 			fight.breath = maxf(0.0, fight.breath - float(d.fight.perfect_breath))
 			_emit("perfect_jump", {"x": fish[hooked].pos.x, "y": fish[hooked].pos.y})
 
-	func _snap(why: String) -> void:
+	func _snap(cause: String) -> void:
+		if cause == "gnaw":
+			why = "gnaw"
+		elif fight.snagged:
+			why = "snag"
+		elif fight.run_dir != 0 and fight.lean * fight.run_dir > -0.2:
+			why = "side"
+		else:
+			why = "heat"
 		line.knots -= 1
 		lost_knots += 1
 		if bool(plan.tutorial):
@@ -1143,12 +1378,14 @@ class Run:
 		line.grace = float(d.fight.grace)
 		line.length = minf(line.total * float(d.fight.line_max), line.length + line.total * float(d.fight.snap_back))
 		_gnaw = 0.0
-		_emit("snap", {"knots": line.knots, "why": why})
+		_emit("snap", {"knots": line.knots, "why": cause})
 		if line.knots <= 0:
-			_escape("line" if why != "gnaw" else "gnaw")
+			_escape("line" if cause != "gnaw" else "gnaw")
 
 	func _escape(why: String) -> void:
 		reason = why
+		if why == "far" or why == "time":
+			self.why = why
 		fish[hooked].state = "flee"
 		_set_state("escaped")
 		_emit("escaped", {"i": hooked, "why": why})
@@ -1505,7 +1742,7 @@ class Run:
 		var out := {"caught": caught, "done": finished(), "i": hooked, "id": "", "legend": false, "cm": 0.0, "class": "", "class_index": 0,
 				"qty": 0, "perfect_hook": perfect_hook, "knots_lost": lost_knots, "net_first": net_first,
 				"paws": paws() if caught else 0, "perfect": caught and paws() == 3, "bubbles": taken, "chest": chest,
-				"reason": reason, "seconds": fight.time}
+				"reason": reason, "why": "" if caught else why, "seconds": fight.time}
 		if hooked < 0:
 			return out
 		var one := fish[hooked]
