@@ -127,9 +127,7 @@ static func rarity_badge(tier: int, pos: Vector2, px := 26.0) -> Control:
 	box.add_child(seal)
 	var label := Label.new()
 	label.text = word
-	label.add_theme_font_override("font", font)
-	label.add_theme_font_size_override("font_size", size_px)
-	label.add_theme_color_override("font_color", Color("4a2408"))
+	label.theme = HomeUi.theme(size_px, Color("4a2408"))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.position = Vector2(px + 8.0, 0)
