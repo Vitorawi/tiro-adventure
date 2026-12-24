@@ -343,7 +343,7 @@ func _who() -> void:
 		var out := id in gone
 		var picture := _picture(holder, LakeArt.tex(LakeArt.fish_piece(id)), Rect2(left + i * step + 1.0, 5, step - 2.0, 38))
 		picture.name = ("Gone_" if out else "Who_") + id
-		if GameState.fish_known(id) < 2:
+		if not LakeGame.seen(id):
 			picture.material = shade
 		if out:
 			picture.create_tween().tween_property(picture, "modulate:a", 0.0, 0.4)

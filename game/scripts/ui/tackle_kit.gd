@@ -159,7 +159,7 @@ static func suggestion(interest: String = "") -> Dictionary:
 
 static func _named(out: Dictionary, id: String) -> Dictionary:
 	var article := str(Database.fishing.fish[id].get("nick", "o")).get_slice(" ", 0)
-	var fish_name := Database.item_name(id) if GameState.fish_known(id) > 0 else "esse peixe"
+	var fish_name := Database.item_name(id) if LakeGame.seen(id) else "esse peixe"
 	out["fish"] = id
 	out["label"] = "Boa para %s %s" % [article if article in ["o", "a"] and fish_name != "esse peixe" else "", fish_name]
 	out["label"] = str(out.label).replace("  ", " ")

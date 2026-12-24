@@ -282,6 +282,7 @@ func _run() -> void:
 	await _test_veteran()
 	await _test_replay()
 	await _test_tips()
+	await _test_tips_screen()
 	await _test_no_bait()
 	await _test_full_fridge()
 
@@ -564,6 +565,66 @@ func _test_tips() -> void:
 	_click("LakeExit")
 	await _frames()
 	_click("ConfirmEnd")
+	await _restored()
+
+
+## As dicas chegam antes: ver o peixe, tocar nele enquanto mira, e o motivo quando escapa.
+func _test_tips_screen() -> void:
+	await _reset()
+	_fishing().set("known", {})
+	_fishing().set("records", {})
+	_fishing().set("met", {})
+	await _open()
+	for i in 90:
+		_advance()
+	var met: Dictionary = _fishing().get("met")
+	check(not met.is_empty(), "o peixe visto por um segundo fica anotado")
+	var stage: Node = game.get("stage")
+	var index := -1
+	var at := Vector2.ZERO
+	for i in (_run_of().get("fish") as Array).size():
+		var view: Node2D = stage.call("fish_view", i)
+		if view.visible and int(game.call("_fish_at", view.position)) == i:
+			index = i
+			at = view.position
+			break
+	check(index >= 0, "há um peixe para tocar")
+	if index < 0:
+		return
+	_press(at)
+	_lift()
+	await _frames()
+	check(game.find_child("FishPlate", true, false) != null and _now() == "aim", "tocar no peixe mostra a plaquinha e não lança")
+	_advance(0.5)
+	check(_now() == "aim", "a lagoa espera a plaquinha")
+	_click_at(Vector2(30, 700))
+	await _frames()
+	check(game.find_child("FishPlate", true, false) == null, "tocar fora fecha")
+	# Arrastar a partir de um peixe continua mirando.
+	_advance(0.1)
+	var view: Node2D = stage.call("fish_view", index)
+	_press(view.position)
+	_advance(0.1)
+	_drag(40.0)
+	_advance(0.2)
+	_lift()
+	check(_now() == "cast", "arrastar do peixe lança (%s)" % _now())
+	# Escapou: o balão diz por quê e leva à página.
+	var hud: Node = game.get("hud")
+	hud.call("say_dog", "A linha ficou vermelha: solte antes", "fish_lambari")
+	game.call("advance", 0.3)
+	var see := game.find_child("LakeTipSee", true, false) as Button
+	check(see.visible, "Ver dica aparece")
+	see.pressed.emit()
+	await _frames(4)
+	var book: Node = (load("res://scripts/ui/fish_almanac.gd") as GDScript).call("current")
+	check(book != null and str(book.get("page_id")) == "fish_lambari", "Ver dica abre a página")
+	(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
+	await _frames(4)
+	_click("LakeExit")
+	await _frames()
+	if _running():
+		_click("ConfirmEnd")
 	await _restored()
 
 

@@ -20,6 +20,8 @@ const MOUSE_ID := -2
 const CATCH_WAIT := 1.25
 const ESCAPE_WAIT := 2.6
 const COIN_ICON := "res://assets/sprites/ui/home/step_coin.png"
+const PLATE := "res://scripts/ui/lake_plate.gd"
+const HOLD_PLATE := 0.35
 
 static var current: LakeGame
 ## Peixe que a pessoa abriu no almanaque: a bancadinha sugere o que levar para ele.
@@ -65,6 +67,12 @@ var _time := 0.0
 var _screen_time := 0.0
 var _preview_seed := 1
 var _critter_talk := false
+## Primeiro avistamento (segundos na tela por peixe) e o toque num peixe enquanto mira.
+var _sight := {}
+var _tap_fish := -1
+var _tap_start := Vector2.ZERO
+var _tap_time := 0.0
+var plate: Control
 
 
 static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
@@ -79,6 +87,11 @@ static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
 	var parent: Node = host if host != null else (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main")
 	(parent if parent != null else (Engine.get_main_loop() as SceneTree).root).add_child(game)
 	return game
+
+
+## Já apareceu na água alguma vez (cor, nome e "Para chamar").
+static func seen(id: String) -> bool:
+	return GameState.fish_known(id) >= 1 or bool(GameState.fishing.met.get(id, {}).get("seen", false))
 
 
 static func running() -> bool:
@@ -314,10 +327,13 @@ func _start(plan: Dictionary) -> void:
 	_zoom_left = 0.0
 	_finger = -1
 	_countering = false
+	_sight = {}
+	_tap_fish = -1
+	_close_plate()
 	var known := {}
 	for row: Dictionary in plan.fish:
 		var id := str(row.id)
-		known[id] = GameState.fish_known(id) >= 2 or bool(plan.get("tutorial", false))
+		known[id] = seen(id) or bool(plan.get("tutorial", false))
 	stage.heat_show = -1.0
 	stage.reduced = Motion.reduced
 	stage.setup(run, _height_u, known, str(plan.get("hour", GameState.lake_hour())), GameState.lake_float())
@@ -357,7 +373,11 @@ func _tick(delta: float) -> void:
 		guide.call("tick", delta)  # a parte do livro da aula corre por cima dele
 		return
 	_screen_time += delta
-	var paused := confirming or is_instance_valid(box)
+	var paused := confirming or is_instance_valid(box) or is_instance_valid(plate)
+	if _tap_fish >= 0:
+		_tap_time += delta
+		if _tap_time >= HOLD_PLATE:
+			_open_plate(_tap_fish)
 	var frozen := paused or bool(guide.call("frozen", run))
 	if not paused:
 		_time += delta
@@ -373,11 +393,13 @@ func _tick(delta: float) -> void:
 		stage.zoom = 1.0
 	stage.set_caught_time(maxf(0.0, CATCH_WAIT - _wait) if phase != "play" else 0.0)
 	stage.render(alpha, 0.0 if paused else delta)
+	if phase == "play" and not frozen:
+		_watch(delta)
 	hud.call("tick", delta)
 	if is_instance_valid(card):
 		card.call("tick", delta)
 	guide.call("tick", delta)
-	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
+	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming and not is_instance_valid(plate)
 	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
 	stage.fx.set("hush", bool(guide.call("showing")))
@@ -448,7 +470,12 @@ func _on_event(event: Dictionary) -> void:
 		"nibble":
 			fx.call("ripple", run.lure, 16.0, Color.WHITE)
 			Haptics.tap()
+		"bored":
+			var bored := run.fish[int(event.i)]
+			fx.call("word", "...", bored.pos + Vector2(0, -40), Color("fff6dc"), 30, 1.3, 16.0)
 		"bite":
+			if run.suitor >= 0 and not practice:
+				GameState.note_fish_tried(run.fish[run.suitor].id)
 			fx.call("bite_on")
 			fx.call("splash", Vector2(run.lure.x, 0.0), 0.7)
 			stage.shake = 0.0 if Motion.reduced else 0.3
@@ -484,7 +511,7 @@ func _on_event(event: Dictionary) -> void:
 				Events.toast_requested.emit(error)
 				leave()
 				return
-			guide.call("hooked", species, known, bool(run.fish[run.hooked].legend))
+			guide.call("hooked", species, known, bool(run.fish[run.hooked].legend), run.fish[run.hooked].extra_knots)
 			hud.call("refresh")
 		"warn":
 			match str(event.kind):
@@ -611,13 +638,16 @@ func _land(seconds: float) -> void:
 	if run.holding:
 		run.release()
 	hud.call("finger", Vector2.ZERO, false)
-	var before := GameState.fish_known(run.fish[run.hooked].id) if run.hooked >= 0 else 2
 	outcome = {}
 	if run.state == "escaped" and not practice:
 		var legend: bool = run.fish[run.hooked].legend
+		var lost := run.fish[run.hooked].id
 		outcome = GameState.lake_finish(run.report(), run)
-		# Primeira vez que escapa: o caderninho aprendeu o truque.
-		hud.call("say_dog", "Ele volta outro dia!" if legend else ("Agora você sabe o truque dele!" if before <= 1 else "Quase!"))
+		# O motivo de verdade e o que fazer, com o caminho até a dica.
+		var why := str(GameState.fish_tips(lost).last)
+		if why == "":
+			why = "Ele volta outro dia!" if legend else "Quase!"
+		hud.call("say_dog", why, lost)
 		hud.call("refresh")
 
 
@@ -746,6 +776,81 @@ func fly(icon: Texture2D, from: Vector2, kind: String) -> void:
 	tween.tween_callback(picture.queue_free)
 
 
+# --- Ver os peixes -------------------------------------------------------------------------------------------------
+
+## Um peixe novo ~1 s na tela ganha cor e a etiqueta; o "?" pela metade abre "Para vencer".
+func _watch(delta: float) -> void:
+	if practice or run.state not in ["aim", "cast", "lure", "nibble"]:
+		return
+	for i in run.fish.size():
+		var one := run.fish[i]
+		if one.interest >= 0.5:
+			GameState.note_fish_tried(one.id)
+		var view := stage.fish_view(i)
+		if view == null or not view.visible or view.position.y < stage.surface_y() or view.position.y > _height_u - 30.0 \
+				or view.position.x < 10.0 or view.position.x > 350.0:
+			continue
+		if seen(one.id) or not Database.fishing.fish.has(one.id):
+			continue
+		_sight[i] = float(_sight.get(i, 0.0)) + delta
+		if _sight[i] < 1.0:
+			continue
+		GameState.note_fish_sighted(one.id)
+		stage.known[one.id] = true
+		if not tutorial:
+			hud.call("sighted", i, one.id)
+		break
+
+
+## Peixe debaixo do dedo (u de tela); -1 = nenhum.
+func _fish_at(at: Vector2) -> int:
+	for i in run.fish.size():
+		var view := stage.fish_view(i)
+		if view == null or not view.visible or not Database.fishing.fish.has(run.fish[i].id):
+			continue
+		var half := Vector2(maxf(34.0, view.length * 0.45), maxf(26.0, view.length * 0.28))
+		if Rect2(view.position - half, half * 2.0).has_point(at):
+			return i
+	return -1
+
+
+func _open_plate(i: int) -> void:
+	_tap_fish = -1
+	_finger = -1
+	_close_plate()
+	hud.call("finger", Vector2.ZERO, false)
+	plate = (load(PLATE) as GDScript).new()
+	plate.name = "FishPlate"
+	plate.z_index = 55
+	add_child(plate)
+	plate.call("setup", self, run.fish[i].id, _k, _height_u)
+	_raise_exit()
+
+
+func _close_plate() -> void:
+	if is_instance_valid(plate):
+		remove_child(plate)
+		plate.queue_free()
+	plate = null
+
+
+func close_plate() -> void:
+	_close_plate()
+
+
+## "Trocar" na plaquinha: põe a isca (e a vara) certa e relança.
+func use_bait(id: String) -> void:
+	_close_plate()
+	var bait := str(Database.fishing.fish[id].bait)
+	if not GameState.bait_allowed(GameState.current_rod(), bait):
+		for rod: String in Database.fishing.rods:
+			if GameState.fishing.has_rod(rod) and GameState.bait_allowed(rod, bait):
+				GameState.choose_rod(rod)
+				break
+	if GameState.choose_bait(bait) == "" and GameState.inventory.count(bait) > 0:
+		new_round()
+
+
 # --- Entrada -------------------------------------------------------------------------------------------------------
 
 ## Responde no mesmo quadro. Um dedo só (o segundo é ignorado) e o mouse emulado do toque não duplica.
@@ -777,7 +882,7 @@ func _local_u(point: Vector2) -> Vector2:
 
 
 func _finger_down(index: int, point: Vector2) -> void:
-	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open():
+	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open() or is_instance_valid(plate):
 		return
 	var at := _local_u(point)
 	if bool(hud.call("blocks", at)) or bool(bench.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):
@@ -800,6 +905,13 @@ func _finger_down(index: int, point: Vector2) -> void:
 			return
 	_finger = index
 	_finger_at = point
+	# Mirando, tocar num peixe mostra a plaquinha; arrastar continua mirando.
+	if run.state == "aim" and not tutorial and not run.holding:
+		_tap_fish = _fish_at(at)
+		if _tap_fish >= 0:
+			_tap_start = point
+			_tap_time = 0.0
+			return
 	hud.call("finger", at, true)
 	guide.call("touched")
 	run.press(world.x)
@@ -810,6 +922,12 @@ func _finger_move(index: int, point: Vector2, relative: Vector2) -> void:
 	if index != _finger or phase != "play" or confirming or run == null:
 		return
 	_finger_at = point
+	if _tap_fish >= 0:
+		if point.distance_to(_tap_start) < 10.0 * _k:
+			return
+		_tap_fish = -1
+		run.press(stage.to_world(_local_u(_tap_start)).x)
+		relative = point - _tap_start
 	hud.call("finger", _local_u(point), true)
 	run.drag(relative.x / _k)
 	_drain()
@@ -819,6 +937,9 @@ func _finger_up(index: int) -> void:
 	if index != _finger:
 		return
 	_finger = -1
+	if _tap_fish >= 0:
+		_open_plate(_tap_fish)
+		return
 	if stage != null:
 		hud.call("finger", _local_u(_finger_at), false)
 	if run != null and phase == "play" and not confirming:
@@ -847,7 +968,9 @@ func _notification(what: int) -> void:
 
 ## Voltar/Esc: fecha primeiro a folha aberta; senão é o X.
 func _back() -> void:
-	if is_instance_valid(box):
+	if is_instance_valid(plate):
+		_close_plate()
+	elif is_instance_valid(box):
 		close_box(false)
 	else:
 		ask_exit()

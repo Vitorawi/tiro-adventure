@@ -23,6 +23,12 @@ var _challenge_left := 0.0
 var _challenge: Dictionary = {}
 var _say := ""
 var _say_left := 0.0
+var _say_span := 2.5
+var _say_fish := ""
+var _tip_see: Button
+var _sight_i := -1
+var _sight_text := ""
+var _sight_left := 0.0
 var _book_new := false
 var _time := 0.0
 var _banner_until := 0.0
@@ -46,6 +52,11 @@ func setup(p_game: LakeGame, k: float, height_u: float) -> void:
 	_plates.draw.connect(_draw_plates)
 	add_child(_plates)
 	_book = _button("LakeBook", Rect2(256, TOP - 2, 48, 50), func() -> void: game.open_almanac())
+	_tip_see = _button("LakeTipSee", Rect2(0, 0, 110, 44), func() -> void:
+		_say_left = 0.0
+		_tip_see.visible = false
+		game.open_almanac(_say_fish))
+	_tip_see.visible = false
 
 
 func _button(node_name: String, rect: Rect2, action: Callable) -> Button:
@@ -80,7 +91,7 @@ func _fight() -> bool:
 
 ## Toque em cima de um botão do placar (o jogo não age).
 func blocks(at: Vector2) -> bool:
-	for button: Button in [_book]:
+	for button: Button in [_book, _tip_see]:
 		if button.visible and Rect2(button.position, button.size).grow(4.0).has_point(at):
 			return true
 	return false
@@ -112,9 +123,22 @@ func show_challenge() -> void:
 	_challenge_left = 2.8
 
 
-func say_dog(text: String) -> void:
+const SAY_SECONDS := 4.5
+
+## `fish` != "" = depois de escapar: o motivo e o botão "Ver dica" (abre a página no truque).
+func say_dog(text: String, fish := "") -> void:
 	_say = text
-	_say_left = 2.5
+	_say_left = SAY_SECONDS if fish != "" else 2.5
+	_say_span = _say_left
+	_say_fish = fish
+
+
+## Primeiro avistamento: etiqueta junto do peixe e o livro dá um pulinho.
+func sighted(i: int, id: String) -> void:
+	_sight_i = i
+	_sight_text = "%s, %s" % [Database.item_name(id), str(Database.fishing.fish[id].get("nick", ""))]
+	_sight_left = 1.5
+	_book_new = true
 
 
 func tick(delta: float) -> void:
@@ -122,6 +146,8 @@ func tick(delta: float) -> void:
 	_finger_alpha = move_toward(_finger_alpha, 1.0 if _finger_on else 0.0, delta * 9.0)
 	_challenge_left = maxf(0.0, _challenge_left - delta)
 	_say_left = maxf(0.0, _say_left - delta)
+	_sight_left = maxf(0.0, _sight_left - delta)
+	_tip_see.visible = _say_left > 0.0 and _say_fish != "" and game.phase == "play"
 	_plates.queue_redraw()
 
 
@@ -159,6 +185,7 @@ func _draw_plates() -> void:
 	_draw_challenge()
 	_draw_streak()
 	_draw_say()
+	_draw_sighted()
 
 
 func _draw_calm_top() -> void:
@@ -175,7 +202,8 @@ func _draw_calm_top() -> void:
 		var k := clampf((GameState.fishing.xp - from) / maxf(1.0, float(levels[level]) - from), 0.0, 1.0)
 		_plates.draw_rect(Rect2(lv.position + Vector2(44, 34), Vector2(46, 4)), Color("e3cfa3"))
 		_plates.draw_rect(Rect2(lv.position + Vector2(44, 34), Vector2(46 * k, 4)), Color("f59a23"))
-	_icon("book", Vector2(280, TOP + 23), 46.0)
+	var hop := 0.0 if Motion.reduced or _sight_left <= 0.0 else absf(sin(_sight_left * 9.0)) * 7.0
+	_icon("book", Vector2(280, TOP + 23 - hop), 46.0)
 	if _book_new:
 		_plates.draw_circle(Vector2(298, TOP + 6), 7.0, Color.WHITE, true, -1.0, true)
 		_plates.draw_circle(Vector2(298, TOP + 6), 5.4, Color("e8402f"), true, -1.0, true)
@@ -190,8 +218,10 @@ func _draw_fight_top() -> void:
 	for i in line.knots_max:
 		var at := rect.position + Vector2(16 + step * i, 22)
 		var on := i < line.knots
-		_plates.draw_circle(at, 11.0, EDGE, true, -1.0, true)
-		_plates.draw_circle(at, 8.6, Color("ffc02e") if on else Color("d8c49a"), true, -1.0, true)
+		var r := minf(11.0, step * 0.55)
+		var base := line.knots_max - (game.run.fish[game.run.hooked].extra_knots if game.run.hooked >= 0 else 0)
+		_plates.draw_circle(at, r, EDGE, true, -1.0, true)
+		_plates.draw_circle(at, r - 2.4, (Color("5fcf4a") if i >= base else Color("ffc02e")) if on else Color("d8c49a"), true, -1.0, true)
 		if on:
 			_plates.draw_circle(at + Vector2(-2.6, -3.0), 2.6, Color("fff0b0"), true, -1.0, true)
 	var f := game.run.fight
@@ -258,19 +288,63 @@ func _draw_streak() -> void:
 	_text(rect.position + Vector2(70, 14), "%d seguidos" % streak, 14)
 
 
-## Balão do Tiro (depois de escapar).
+## Balão do Tiro (depois de escapar): até três linhas e, com peixe, o "Ver dica" logo abaixo.
 func _draw_say() -> void:
 	if _say_left <= 0.0 or game.stage == null:
 		return
-	var a := clampf(minf(_say_left, 2.5 - _say_left) * 6.0, 0.0, 1.0)
-	var width := minf(336.0, _font.get_string_size(_say, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 34.0)
+	var a := clampf(minf(_say_left, _say_span - _say_left) * 6.0, 0.0, 1.0)
+	var lines: Array[String] = []
+	var line := ""
+	for word: String in _say.split(" "):
+		var next := word if line == "" else line + " " + word
+		if line != "" and _font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > 250.0:
+			lines.append(line)
+			line = word
+		else:
+			line = next
+	lines.append(line)
+	var width := 34.0
+	for one: String in lines:
+		width = maxf(width, _font.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 34.0)
 	var head := game.stage.dog_rect()
-	var rect := Rect2(clampf(head.get_center().x - width * 0.3, 10.0, 350.0 - width), maxf(62.0, head.position.y - 42.0), width, 42.0)
+	var tall := 20.0 + lines.size() * 21.0
+	var rect := Rect2(clampf(head.get_center().x - width * 0.3, 10.0, 350.0 - width), maxf(62.0, head.position.y - tall - 2.0), width, tall)
 	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
-	_plates.draw_colored_polygon(PackedVector2Array([rect.position + Vector2(32, 38), rect.position + Vector2(52, 38), rect.position + Vector2(34, 56)]), CREAM)
-	_plate(rect)
-	_text(rect.get_center(), _say, 19)
+	_plates.draw_colored_polygon(PackedVector2Array([Vector2(rect.position.x + 32, rect.end.y - 4), Vector2(rect.position.x + 52, rect.end.y - 4), Vector2(rect.position.x + 34, rect.end.y + 14)]), CREAM)
+	var box := cream_box(20, 0.0, 0.0)
+	_plates.draw_style_box(box, rect)
+	for i in lines.size():
+		_text(Vector2(rect.get_center().x, rect.position.y + 20.0 + i * 21.0), lines[i], 18)
 	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _say_fish != "":
+		# Embaixo do Tiro, já na água: não cobre o balão nem o cachorro.
+		var pill := Rect2(Vector2(125.0, game.stage.surface + 56.0), Vector2(110, 36))
+		_tip_see.position = pill.position - Vector2(0, 4)
+		_plates.draw_style_box(cream_box(18, 0.0, 0.0), pill)
+		_icon("book", pill.position + Vector2(22, 18), 26.0)
+		_text(pill.position + Vector2(68, 18), "Ver dica", 17)
+
+
+## Etiqueta do primeiro avistamento, junto do peixe.
+func _draw_sighted() -> void:
+	if _sight_left <= 0.0 or game.stage == null:
+		return
+	var view := game.stage.fish_view(_sight_i)
+	if view == null:
+		return
+	var a := clampf(minf(_sight_left, 1.5 - _sight_left) * 6.0, 0.0, 1.0)
+	var width := _font.get_string_size(_sight_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+	var at := view.position + Vector2(-width * 0.5, -view.length * 0.3 - 40.0)
+	var rect := Rect2(clampf(at.x, 8.0, 352.0 - width), maxf(game.stage.surface + 6.0, at.y), width, 30.0)
+	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
+	_plate(rect)
+	_text(rect.get_center(), _sight_text, 16)
+	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in 6:
+		var spark := view.position + Vector2.from_angle(TAU * i / 6.0 + _time * 2.0) * view.length * 0.55
+		var r := 5.0 * a
+		_plates.draw_line(spark - Vector2(r, 0), spark + Vector2(r, 0), Color("fff07a", a), 2.2, true)
+		_plates.draw_line(spark - Vector2(0, r), spark + Vector2(0, r), Color("fff07a", a), 2.2, true)
 
 
 ## Círculo claro sob o dedo; fora da briga, as setinhas de subir e descer.

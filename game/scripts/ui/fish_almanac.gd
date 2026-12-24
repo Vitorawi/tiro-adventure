@@ -126,6 +126,13 @@ static func level_of(id: String) -> int:
 	return GameState.fish_known(id)
 
 
+## Já apareceu na água (cor, nome, onde vive e "Para chamar"); a lenda segue o próprio registro.
+static func _seen(id: String) -> bool:
+	if Database.fishing.get("legends", {}).has(id):
+		return level_of(id) > 0
+	return LakeGame.seen(id)
+
+
 static func _seen_key(id: String) -> String:
 	return "almanac:%s:%d" % [id, level_of(id)]
 
@@ -548,8 +555,8 @@ func _card(page: Control, entry: Dictionary, rect: Rect2, anim: Array[Callable],
 	var length := minf(rect.size.x - 24.0, (art_h + 14.0) * size_u.x / size_u.y)
 	var fish := _fish(card, id, Vector2(rect.size.x / 2.0, 8.0 + art_h / 2.0), length, level < 2)
 	_swim(anim, fish, Vector2(rect.size.x / 2.0, 8.0 + art_h / 2.0), 3.0, float(index) * 1.3, false)
-	var title := "???" if level == 0 else _name_of(id)
-	_label(card, title, Rect2(6, rect.size.y - 52.0, rect.size.x - 12.0, 22), 15, INK if level > 0 else SOFT, 1, "Caption", 14)
+	var title := "???" if not _seen(id) else _name_of(id)
+	_label(card, title, Rect2(6, rect.size.y - 52.0, rect.size.x - 12.0, 22), 15, INK if _seen(id) else SOFT, 1, "Caption", 14)
 	if legend:
 		var cup := _pic(card, LakeArt.tex("trophy"), Rect2(rect.size.x / 2.0 - 13.0, rect.size.y - 30.0, 26, 22), "Trophy")
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
@@ -609,10 +616,10 @@ func _hero(page: Control, entry: Dictionary, level: int, anim: Array[Callable]) 
 	var size_u := LakeArt.size(LakeArt.fish_piece(id))
 	var length := minf(156.0, 100.0 * size_u.x / size_u.y)
 	var center := Vector2(166, 154)
-	var fish := _fish(page, id, center, length, level < 2)
+	var fish := _fish(page, id, center, length, not _seen(id))
 	fish.name = "HeroFish"
 	_swim(anim, fish, center, 18.0, 0.0, true)
-	if level >= 1:
+	if _seen(id):
 		var speech := _node(page, "AlmanacSpeech", Rect2(86, 34, 164, 76))
 		_pic(speech, LakeArt.tex("speech"), Rect2(0, 0, 164, 76), "", TextureRect.STRETCH_SCALE)
 		var says := str(_def(id).get("says", "…")) if level >= 2 else "?"
@@ -628,20 +635,22 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 	var legend := str(entry.kind) == "legend"
 	var y := 212.0 + gap * 0.5
 	var species: Dictionary = Database.fishing.fish[_species(id)]
-	var title := "???" if level == 0 else _name_of(id)
-	var golden := str(entry.band) == "lendas" and level > 0
+	var seen := _seen(id)
+	var title := "???" if not seen else _name_of(id)
+	var golden := str(entry.band) == "lendas" and seen
 	var heading := _label(page, title, Rect2(27, y, 278, 36), 29, Color("8a5200") if golden else INK, 1, "FishName", 20)
 	if golden:
 		heading.add_theme_color_override("font_outline_color", Color("ffd45a"))
 		heading.add_theme_constant_override("outline_size", 7)
 	var nick := ""
-	if level == 0:
+	if not seen:
 		var zone: String = BAND_NAME[str(species.zone)]
 		var when: String = {"night": " à noite", "morning": " de manhã"}.get(str(species.get("hour", "any")), "")
-		nick = "um vulto enorme no %s" % zone if legend else "vive no %s%s" % [zone, when]
+		var lure := str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower()
+		nick = "um vulto enorme no %s" % zone if legend else "vive no %s%s · %s" % [zone, when, lure]
 	else:
 		nick = str(LEGEND_NICK.get(id, "gigante")) if legend else str(species.get("nick", ""))
-	var label := _label(page, nick, Rect2(94, y + 37.0, 144, 22), 16, ORANGE, 1, "Nick", 12)
+	var label := _label(page, nick, Rect2(94, y + 37.0, 144, 22) if seen else Rect2(56, y + 37.0, 180, 22), 16, ORANGE, 1, "Nick", 12)
 	var width := minf(label.size.x, _font().get_string_size(nick, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 	var stroke := ColorRect.new()
 	stroke.name = "Stroke"
@@ -655,7 +664,7 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
 	else:
 		_paws(page, Vector2(240, y + 38.0), 20.0, level).name = "PawRow"
-	if level >= 1:
+	if seen:
 		_use_button(page, id, y)
 
 
@@ -725,7 +734,7 @@ func _takes(page: Control, entry: Dictionary, level: int, y: float) -> void:
 	for i in 3:
 		var slot: String = slots[i]
 		var holder := _node(page, "Take_" + slot, Rect2(27.0 + i * 94.5, y, 89, 86))
-		if level == 0:
+		if not _seen(id):
 			_patch(holder, "card_grey", Rect2(0, 0, 89, 86))
 			_label(holder, "?", Rect2(0, 8, 89, 52), 30, Color(SOFT, 0.6), 1, "Unknown")
 			_dash(holder, Rect2(21, 68, 47, 0))
@@ -826,11 +835,12 @@ func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array
 	var def := _def(id)
 	var fish_tex := LakeArt.tex(LakeArt.fish_piece(id))
 	var bait_tex := LakeArt.tex(str(species.bait))
+	var tips := GameState.fish_tips(id)
 	var cards := [
 		{"name": "CallCard", "art": "card_blue", "head": "Como aparece" if legend else "Para chamar", "color": Color("13557d"),
-			"show": level >= 1 or legend, "kind": "call", "key": "legend" if legend else str(species.likes),
+			"show": str(tips.call) != "" or legend, "kind": "call", "key": "legend" if legend else str(species.likes),
 			"text": "Do nível 5, um por dia. Use %s." % str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower() if legend else str(species.tip_call)},
-		{"name": "FightCard", "art": "card_orange", "head": "Para vencer", "color": Color("9a4a06"), "show": level >= 1, "kind": "fight",
+		{"name": "FightCard", "art": "card_orange", "head": "Para vencer", "color": Color("9a4a06"), "show": str(tips.fight) != "", "kind": "fight",
 			"key": "" if legend else str(species.move), "text": _fight_text(id) if legend else str(species.tip_fight)},
 	]
 	for i in 2:
@@ -879,10 +889,10 @@ func _ruler(page: Control, entry: Dictionary, level: int, y: float) -> void:
 		var value := lerpf(low, high, i / 2.0)
 		var at := lerpf(first, last, i / 2.0)
 		var text := str(roundi(value)) + (" cm" if i == 2 else "")
-		var number := _label(holder, text if level >= 1 else "?", Rect2(clampf(at - 24.0, 2.0, 230.0), 40, 48, 18), 13, INK, 1, "Number%d" % i, 12)
+		var number := _label(holder, text if _seen(id) else "?", Rect2(clampf(at - 24.0, 2.0, 230.0), 40, 48, 18), 13, INK, 1, "Number%d" % i, 12)
 		number.add_theme_color_override("font_outline_color", Color("f6c985"))
 		number.add_theme_constant_override("outline_size", 6)
-	if level < 1:
+	if not _seen(id):
 		art.modulate = Color(1, 1, 1, 0.45)
 	if best > 0.0:
 		var at := lerpf(first, last, clampf((best - low) / maxf(0.1, high - low), 0.0, 1.0))
@@ -892,7 +902,7 @@ func _ruler(page: Control, entry: Dictionary, level: int, y: float) -> void:
 		var x := clampf(at - width / 2.0, 0.0, 278.0 - width)
 		_pic(holder, LakeArt.tex("trophy"), Rect2(x, 0, 20, 18), "RecordCup")
 		_label(holder, text, Rect2(x + 22.0, -1, width - 20.0, 20), 15, INK, 0, "Record", 12)
-	elif level >= 1:
+	elif _seen(id):
 		_label(holder, "Recorde: ?", Rect2(0, 0, 278, 20), 13, Color(SOFT, 0.85), 1, "Record", 12)
 	if not legend:
 		var giant_at := clampf(lerpf(first, last, 0.9) - 40.0, 0.0, 194.0)
@@ -912,8 +922,11 @@ func _note(page: Control, entry: Dictionary, level: int, y: float) -> void:
 		text = "Na estante: o troféu dele, com foto no Álbum." if level >= 2 else "Quem pegar ganha foto, troféu e %d moedas." % int(LakeFishing.data().rewards.legend_first_coins)
 	elif level >= 2:
 		text = str(_def(id).fact)
+	var last := str(GameState.fish_tips(id).last)
+	if last != "":
+		text = "Da última vez: " + last.substr(0, 1).to_lower() + last.substr(1)
 	if text != "":
-		_label(holder, text, Rect2(18, 20, 180, 76), 14, INK, 1, "Fact", 12, 3)
+		_label(holder, text, Rect2(14, 16, 188, 82), 14, INK, 1, "LastTime" if last != "" else "Fact", 12, 4 if last != "" else 3)
 	else:
 		art.modulate = Color(1, 1, 1, 0.55)
 		for i in 3:

@@ -231,21 +231,25 @@ func _call(move: String, t: float) -> void:
 				_pause_mark(Vector2(46, 44))
 		"drag_bottom":
 			_floor(56)
-			var x := 34.0 + _ease(t) * 56
+			var x := 62.0 - cos(t * TAU) * 28.0  # vai e volta
 			lure = Vector2(x, 49)
 			fish_at = Vector2(x + 40, 44)
 			press = true
 			for i in 3:
 				draw_circle(Vector2(x - 10 - i * 8, 56 - i), 3.2 - i * 0.7, Color(0.75, 0.55, 0.3, 0.8))
-			_arrow(Vector2(36, 63), Vector2(108, 63), WHITE, 2.4)
+			_arrow(Vector2(72, 63), Vector2(36, 63), WHITE, 2.4)
+			_arrow(Vector2(72, 63), Vector2(108, 63), WHITE, 2.4)
 			hand = Vector2(x - 24, 30)
 		"fast_side":
-			var x := 30.0 + _ease(t * 1.15) * 78
+			var x := 69.0 - cos(t * TAU) * 38.0  # vai e volta depressa
+			var going := t < 0.5
 			lure = Vector2(x, 32)
-			fish_at = Vector2(x - 36, 46)
-			left = false
+			fish_at = Vector2(x + (-34.0 if going else 34.0), 46)
+			left = not going
 			press = true
-			_speed(Vector2(x - 4, 26))
+			_speed(Vector2(x + (-4.0 if going else 14.0), 26))
+			_arrow(Vector2(68, 64), Vector2(32, 64), WHITE, 2.4)
+			_arrow(Vector2(68, 64), Vector2(104, 64), WHITE, 2.4)
 			hand = Vector2(x + 6, 40)
 		"still_then_pull":
 			_floor(60)

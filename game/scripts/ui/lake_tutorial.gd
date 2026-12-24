@@ -204,7 +204,7 @@ func _tip_done(run: LakeFishing.Run) -> bool:
 # --- Ganchos da tela ------------------------------------------------------------------------------------------------
 
 ## Fisgou: quem é este? Quem nunca foi pego para a cena com o nome, a fala e a dica da briga.
-func hooked(species: String, known: int, legend: bool) -> void:
+func hooked(species: String, known: int, legend: bool, extra_knots := 0) -> void:
 	_fish = species
 	_banner = {}
 	if active or legend:
@@ -213,9 +213,13 @@ func hooked(species: String, known: int, legend: bool) -> void:
 	if def.is_empty():
 		return
 	var title := "%s, %s" % [Database.item_name(species), str(def.get("nick", ""))]
+	var reinforced := extra_knots > 0 and not GameState.progress.seen.has("lake_tip:reinforce")
+	if reinforced:
+		GameState.mark_seen(["lake_tip:reinforce"] as Array[String])
 	if known < 2:
-		_banner = {"id": species, "title": title, "says": str(def.get("says", "")), "tip": str(def.get("tip_fight", ""))}
-		_banner_left = 2.6
+		_banner = {"id": species, "title": title, "says": str(def.get("says", "")), "tip": str(def.get("tip_fight", "")),
+				"extra": "Reforcei a linha para você!" if reinforced else ""}
+		_banner_left = 3.2 if reinforced else 2.4
 		_since = 0.0
 	else:
 		_small = title
@@ -683,7 +687,8 @@ func _draw_banner(h: float) -> void:
 	var pop := 1.0 if Motion.reduced else clampf(_since / 0.2, 0.0, 1.0)
 	_view.draw_rect(Rect2(0, 0, 360, h), Color(DIM, 0.4 * pop))
 	var tip_lines := _wrap(str(_banner.tip), 16, 300.0)
-	var tall := 172.0 + tip_lines.size() * 20.0
+	var extra := str(_banner.get("extra", ""))
+	var tall := 172.0 + tip_lines.size() * 20.0 + (30.0 if extra != "" else 0.0)
 	var rect := Rect2(14, h * 0.5 - 60.0, 332, tall)
 	_balloon.position = rect.position
 	_balloon.size = rect.size
@@ -696,6 +701,8 @@ func _draw_banner(h: float) -> void:
 	_view.draw_line(Vector2(rect.position.x + 30, rect.position.y + 146), Vector2(rect.end.x - 30, rect.position.y + 146), Color("e3cfa3"), 2.0)
 	for i in tip_lines.size():
 		_center_text(tip_lines[i], rect.position.y + 168.0 + i * 20.0, 16, INK, 320.0)
+	if extra != "":
+		_center_text(extra, rect.end.y - 14.0, 17, Color("2c8a3a"), 310.0)
 
 
 func _center_text(text: String, baseline: float, size_px: int, color: Color, room: float) -> void:

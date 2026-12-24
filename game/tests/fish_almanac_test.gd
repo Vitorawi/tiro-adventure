@@ -141,13 +141,40 @@ func _index_and_levels() -> void:
 		check((_find("Fact") != null) == (level >= 2), label + ": curiosidade")
 		check((_find("Marker") != null) == (level >= 2), label + ": marca do recorde")
 		check((_find("AlmanacStamp") != null) == (level >= 3), label + ": carimbo")
-		check(bool(_almanac().find_child("HeroFish", true, false).get_meta("dark")) == (level < 2), label + ": sombra até pegar")
+		check(bool(_almanac().find_child("HeroFish", true, false).get_meta("dark")) == (level < 1), label + ": sombra só antes de aparecer")
+	await _by_attempt()
+	setup.call("know", state, "fish_cara", 3, 15.0, 3, 1)
+	await _show("fish_cara")
 	# O que levar: toque mostra nome e onde conseguir.
 	await _tap("Take_bait")
 	check(_find("WherePop") != null and "vovó" in (_find("WherePop").find_child("Text", false, false) as Label).text, "onde conseguir a isca")
 	_layout("balão de onde conseguir")
 	await _tap("AlmanacNote")
 	check(_find("WherePop") == null, "o próximo toque fecha o balão")
+
+
+## A página abre pelo que se vê e tenta: visto, tentado, escapou.
+func _by_attempt() -> void:
+	setup.call("know", state, "fish_cara", 0)
+	var met: Dictionary = state.get("fishing").met
+	met.erase("fish_cara")
+	await _show("fish_cara")
+	check((_find("FishName") as Label).text == "???" and _find("Trick") == null and "minhoca" in (_find("Nick") as Label).text, "nunca visto: sombra, mas diz o fundo e a isca")
+	state.call("note_fish_sighted", "fish_cara")
+	await _show("fish_cara")
+	check((_find("FishName") as Label).text == "Cará" and _find("CallCard").find_child("Trick", true, false) != null, "visto: nome e Para chamar")
+	check(_find("FightCard").find_child("Trick", true, false) == null, "visto: sem Para vencer")
+	_layout("só visto")
+	state.call("note_fish_tried", "fish_cara")
+	await _show("fish_cara")
+	check(_find("FightCard").find_child("Trick", true, false) != null, "tentado: Para vencer")
+	_layout("tentado")
+	met["fish_cara"]["lost"] = 1
+	met["fish_cara"]["why"] = "heat"
+	await _show("fish_cara")
+	check(_find("LastTime") != null and "linha ficou vermelha" in (_find("LastTime") as Label).text, "escapou: o motivo de verdade")
+	_layout("escapou")
+	met.erase("fish_cara")
 
 
 func _show(id: String) -> void:

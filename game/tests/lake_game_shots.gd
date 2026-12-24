@@ -255,6 +255,8 @@ func _stills() -> void:
 	await _bench_shots()
 	if _want("t"):
 		await _lesson(false)
+	if _want("w"):
+		await _hint_shots()
 	if _want("u") or _want("v"):
 		await _meet_shots()
 	if _want("i1"):
@@ -525,6 +527,86 @@ func _lesson(gif: bool) -> void:
 				image.save_png(dir.path_join("f%04d.png" % count))
 				count += 1
 	print("aula: fim, ativo=", guide.get("active"), " quadros=", count)
+
+
+## As dicas antes de pegar: etiqueta do avistamento, gesto ao lado do "?", plaquinha, motivo da fuga e a página.
+func _hint_shots() -> void:
+	await _close()
+	var fishing: RefCounted = state.get("fishing")
+	var known: Dictionary = (fishing.get("known") as Dictionary).duplicate()
+	var records: Dictionary = (fishing.get("records") as Dictionary).duplicate()
+	(fishing.get("known") as Dictionary).clear()
+	(fishing.get("records") as Dictionary).clear()
+	(fishing.get("met") as Dictionary).clear()
+	await _open(6, "bamboo_rod", "bait_worm", "")
+	for i in 72:
+		game.call("advance", 1.0 / 60.0)
+	await _shot("w1_avistou")
+	for i in 120:
+		game.call("advance", 1.0 / 60.0)
+	var stage: Node = game.get("stage")
+	for i in (_run_of().get("fish") as Array).size():
+		var view: Node2D = stage.call("fish_view", i)
+		if view.visible and int(game.call("_fish_at", view.position)) == i:
+			game.call("_open_plate", i)
+			break
+	await _frames(3)
+	await _shot("w2_plaquinha")
+	game.call("close_plate")
+	# Gesto cinza, verde e vermelho ao lado do "?".
+	var want := {"w3_gesto_cinza": [false, false], "w4_gesto_verde": [true, false], "w5_gesto_vermelho": [false, true]}
+	for file: String in want:
+		await _open(6, "bamboo_rod", "bait_worm", "good")
+		if await _until(func(run: RefCounted) -> bool:
+				var i := int(run.get("suitor"))
+				return str(run.get("state")) == "lure" and i >= 0 and float((run.get("fish") as Array)[i].get("interest")) > 0.45, 40.0):
+			var one: RefCounted = (_run_of().get("fish") as Array)[int(_run_of().get("suitor"))]
+			one.set("matching", want[file][0])
+			one.set("hating", want[file][1])
+			one.set("curious", not want[file][0])
+			(game.get("stage") as Node).call("render", 1.0, 0.0)
+			(game.get("stage") as Node).get("fx").call("queue_redraw")
+			if _want(file):  # sem avançar o motor, que refaria os estados
+				await _frames(2)
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(out.path_join(file + ".png"))
+				print("shot ", file)
+	# Escapou: o motivo e o "Ver dica".
+	(game.get("hud") as Node).call("say_dog", "Ele correu e você foi junto: puxe para o lado contrário", "fish_lambari")
+	await _open(6, "bamboo_rod", "bait_worm", "")
+	(game.get("hud") as Node).call("say_dog", "Ele correu e você foi junto: puxe para o lado contrário", "fish_lambari")
+	game.call("advance", 0.5)
+	await _shot("w6_escapou_dica")
+	# Faixa com a linha reforçada.
+	await _close()
+	(state.get("progress").seen as Dictionary).erase("lake_tip:reinforce")
+	(fishing.get("met") as Dictionary)["fish_lambari"] = {"seen": true, "tried": 2, "lost": 2, "why": "side"}
+	await _open(6, "bamboo_rod", "bait_worm", "medium")
+	var guide: Node = game.get("guide")
+	guide.call("hooked", "fish_lambari", 1, false, 2)
+	game.call("advance", 0.4)
+	await _shot("w7_linha_reforcada")
+	# A página: nunca visto, visto, tentado e escapou.
+	await _close()
+	(fishing.get("met") as Dictionary).clear()
+	await _open(6, "bamboo_rod", "bait_worm", "")
+	var almanac := load("res://scripts/ui/fish_almanac.gd") as GDScript
+	var pages := {"w8_pagina_nunca": {}, "w9_pagina_visto": {"seen": true, "tried": 0, "lost": 0, "why": ""},
+			"wa_pagina_tentado": {"seen": true, "tried": 1, "lost": 0, "why": ""},
+			"wb_pagina_escapou": {"seen": true, "tried": 2, "lost": 2, "why": "side"}}
+	for file: String in pages:
+		(fishing.get("met") as Dictionary).clear()
+		if not (pages[file] as Dictionary).is_empty():
+			(fishing.get("met") as Dictionary)["fish_cara"] = pages[file]
+		game.call("open_almanac", "fish_cara")
+		await _frames(30)
+		await _shot(file)
+		almanac.call("close")
+		await _frames(4)
+	await _close()
+	(fishing.get("met") as Dictionary).clear()
+	fishing.set("known", known)
+	fishing.set("records", records)
 
 
 ## Primeiro encontro (faixa), peixe já conhecido (nome pequeno) e cada dica de golpe.

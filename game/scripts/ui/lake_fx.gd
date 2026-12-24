@@ -404,6 +404,12 @@ func _draw_interest() -> void:
 			break
 		if best < 0 or other.interest > run.fish[best].interest:
 			best = i
+	if best < 0:
+		# Quem está detestando a isca mostra o gesto em vermelho, mesmo sem "?" cheio.
+		for i in run.fish.size():
+			if run.fish[i].hating and run.fish[i].pos.distance_to(run.lure) < float(run.d.attract.notice):
+				_draw_want(run.fish[i], stage.fish_view(i), Vector2.ZERO, 0.0)
+				break
 	if best >= 0:
 		var i := best
 		var one := run.fish[i]
@@ -424,9 +430,98 @@ func _draw_interest() -> void:
 		if chosen and k > 0.0:
 			draw_arc(at, r - 2.6, -PI * 0.5, -PI * 0.5 + TAU * k, 36, Color("ff8a1f"), 4.6, true)
 		_text(at, "?", int(r * 1.35), INK, 1.0, 0)
+		_draw_want(one, view, at, r)
 	if run.state == "nibble" and run.suitor >= 0:
 		var lure := stage.to_view(run.lure)
 		_text(lure + Vector2(0.0, -40.0), "...", 24, CREAM)
+
+
+## O gesto que ele quer, num disquinho ao lado do "?": cinza parado, verde fazendo certo, vermelho quando detesta.
+## Some para peixe já dominado (três patinhas).
+func _draw_want(one: LakeFishing.Swimmer, view: LakeFishView, ring: Vector2, r: float) -> void:
+	if view == null or not one.ok or one.want == "" or GameState.fish_known(one.id) >= 3:
+		return
+	var at := ring + Vector2(r + 20.0, 0.0)
+	if r <= 0.0:
+		at = view.position + Vector2(0.0, -view.length * 0.36 - 18.0)
+	if at.x > 340.0:
+		at.x = ring.x - r - 20.0
+	at.x = clampf(at.x, 20.0, 340.0)
+	var back := Color("e7e0d0")
+	var ink := Color("8b8478")
+	if one.hating:
+		back = Color("e8503a")
+		ink = Color.WHITE
+		if not reduced:
+			at.x += sin(stage.time * 40.0) * 2.4
+	elif one.matching:
+		back = Color("46b648")
+		ink = Color.WHITE
+	draw_circle(at, 17.6, INK, true, -1.0, true)
+	draw_circle(at, 15.4, back, true, -1.0, true)
+	draw_gesture(at, one.want, ink)
+
+
+## Desenhinho do gesto num quadro de ~22 u: isca (bolinha), chão, pausa e setas.
+func draw_gesture(at: Vector2, key: String, ink: Color) -> void:
+	var ground := func() -> void:
+		draw_line(at + Vector2(-9, 8), at + Vector2(9, 8), ink, 2.6, true)
+	var dot := func(p: Vector2) -> void:
+		draw_circle(at + p, 2.8, ink, true, -1.0, true)
+	var pause := func(p: Vector2) -> void:
+		draw_line(at + p + Vector2(-2.6, -4), at + p + Vector2(-2.6, 4), ink, 2.8, true)
+		draw_line(at + p + Vector2(2.6, -4), at + p + Vector2(2.6, 4), ink, 2.8, true)
+	var arrow := func(from: Vector2, to: Vector2) -> void:
+		var dir := (to - from).normalized()
+		var side := dir.orthogonal()
+		draw_line(at + from, at + to - dir * 2.0, ink, 2.4, true)
+		draw_colored_polygon(PackedVector2Array([at + to + dir, at + to - dir * 4.6 + side * 3.6, at + to - dir * 4.6 - side * 3.6]), ink)
+	match key:
+		"hops":
+			draw_arc(at + Vector2(-4.5, 5), 4.6, PI, TAU, 10, ink, 2.2, true)
+			draw_arc(at + Vector2(4.5, 5), 4.6, PI, TAU, 10, ink, 2.2, true)
+			dot.call(Vector2(0, -6))
+		"near_top":
+			draw_polyline(PackedVector2Array([at + Vector2(-9, -6), at + Vector2(-4.5, -8), at + Vector2(0, -6), at + Vector2(4.5, -8), at + Vector2(9, -6)]), ink, 2.2, true)
+			dot.call(Vector2(0, 0))
+		"slow_rise":
+			dot.call(Vector2(0, 7))
+			dot.call(Vector2(0, 2))
+			arrow.call(Vector2(0, -1), Vector2(0, -9))
+		"still_bottom":
+			ground.call()
+			pause.call(Vector2(0, -2))
+		"still_plants":
+			pause.call(Vector2(-4, 0))
+			for x: float in [4.0, 8.0]:
+				draw_polyline(PackedVector2Array([at + Vector2(x, 9), at + Vector2(x - 2, 3), at + Vector2(x + 1, -3), at + Vector2(x - 1, -8)]), ink, 2.0, true)
+		"still_wood":
+			pause.call(Vector2(0, -3))
+			draw_line(at + Vector2(-9, 7), at + Vector2(9, 5), ink, 4.4, true)
+			draw_line(at + Vector2(2, 5), at + Vector2(7, 0), ink, 2.2, true)
+		"still_rock":
+			pause.call(Vector2(-4, -2))
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, 9), at + Vector2(2, 1), at + Vector2(7, -2), at + Vector2(10, 9)]), ink)
+		"drag_bottom":
+			ground.call()
+			arrow.call(Vector2(0, 1), Vector2(-10, 1))
+			arrow.call(Vector2(0, 1), Vector2(10, 1))
+		"fast_side":
+			arrow.call(Vector2(0, -3), Vector2(-10, -3))
+			arrow.call(Vector2(0, -3), Vector2(10, -3))
+			for x: float in [-6.0, 0.0, 6.0]:
+				draw_line(at + Vector2(x, 4), at + Vector2(x - 3, 8), ink, 2.0, true)
+		"still_then_pull":
+			pause.call(Vector2(-4, 1))
+			arrow.call(Vector2(5, 8), Vector2(5, -8))
+		"flee":
+			dot.call(Vector2(-7, 0))
+			arrow.call(Vector2(-2, 0), Vector2(10, 0))
+		"fast_flee":
+			for x: float in [-6.0, 0.0, 6.0]:
+				draw_polyline(PackedVector2Array([at + Vector2(x - 2, -6), at + Vector2(x + 3, 0), at + Vector2(x - 2, 6)]), ink, 2.4, true)
+		_:
+			pause.call(Vector2.ZERO)
 
 
 ## O "!" da mordida: grande, amarelo, pulsando. Impossível não ver.
