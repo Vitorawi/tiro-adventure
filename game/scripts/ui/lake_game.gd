@@ -12,6 +12,7 @@ const STAGE := "res://scripts/ui/lake_stage.gd"
 const HUD := "res://scripts/ui/lake_hud.gd"
 const BOX := "res://scripts/ui/tackle_box.gd"
 const RESULT := "res://scripts/ui/lake_result.gd"
+const BENCH := "res://scripts/ui/lake_bench.gd"
 const GUIDE := "res://scripts/ui/lake_tutorial.gd"
 const ALMANAC := "res://scripts/ui/fish_almanac.gd"
 const CURTAIN := Color("1f86b8")
@@ -21,6 +22,8 @@ const ESCAPE_WAIT := 2.6
 const COIN_ICON := "res://assets/sprites/ui/home/step_coin.png"
 
 static var current: LakeGame
+## Peixe que a pessoa abriu no almanaque: a bancadinha sugere o que levar para ele.
+static var interest := ""
 
 var manual := false
 ## Testes, capturas e medida: quando válido, joga antes de cada passo (`robot.call(run)`).
@@ -29,6 +32,7 @@ var run: LakeFishing.Run
 var stage: LakeStage
 var hud: Control
 var box: Control
+var bench: Control
 var card: Control
 var guide: Node
 ## O X fica por cima de tudo (cartão, caixa, aula): sai sempre.
@@ -132,6 +136,12 @@ func _build() -> void:
 	hud.z_index = 40
 	add_child(hud)
 	hud.call("setup", self, _k, _height_u)
+	bench = (load(BENCH) as GDScript).new()
+	bench.name = "LakeBench"
+	bench.z_index = 45
+	bench.visible = false
+	add_child(bench)
+	bench.call("setup", self, _k, _height_u)
 	guide = (load(GUIDE) as GDScript).new()
 	guide.name = "LakeGuide"
 	add_child(guide)
@@ -161,6 +171,7 @@ func _on_resized() -> void:
 		stage.height_u = _height_u
 		stage.surface = LakeStage.surface_for(_height_u)
 	hud.call("setup", self, _k, _height_u)
+	bench.call("setup", self, _k, _height_u)
 	_place_exit()
 
 
@@ -204,8 +215,9 @@ func _first_round() -> void:
 	elif bool(cast.get("lake", false)):
 		GameState.cancel_lake()
 	new_round()
-	if phase == "play" and wants_big():
-		open_box()
+	if phase == "play" and wants_big() and not tutorial:
+		var reel := GameState.bait_allowed(GameState.current_rod(), "bait_dough")
+		open_box("bait" if reel else "rod")
 		return
 	if phase == "play" and not tutorial:
 		hud.call("show_challenge")
@@ -242,7 +254,7 @@ func new_round() -> void:
 	if error != "":
 		_preview_round()
 		if GameState.inventory.count(GameState.fishing.bait) <= 0:
-			open_box()
+			open_box("bait")
 		else:
 			Events.toast_requested.emit(error)
 			leave()
@@ -316,7 +328,7 @@ func _tick(delta: float) -> void:
 	if stage == null or run == null or phase == "closing" or almanac_open():
 		return
 	_screen_time += delta
-	var paused := confirming or phase == "box"
+	var paused := confirming or is_instance_valid(box)
 	var frozen := paused or bool(guide.call("frozen", run))
 	if not paused:
 		_time += delta
@@ -336,6 +348,8 @@ func _tick(delta: float) -> void:
 	if is_instance_valid(card):
 		card.call("tick", delta)
 	guide.call("tick", delta)
+	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
+	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
 	stage.fx.set("hush", bool((guide as CanvasItem).visible))
 	if phase == "landed" and not confirming:
@@ -635,19 +649,20 @@ func release_fish() -> void:
 	new_round()
 
 
-# --- Caixa de pesca ------------------------------------------------------------------------------------------------
+# --- Vara, isca e ajuda --------------------------------------------------------------------------------------------
 
-func open_box() -> void:
+## A folha de uma escolha ("rod", "bait" ou "piece").
+func open_box(kind: String = "bait") -> void:
 	if is_instance_valid(box) or stage == null or (run != null and run.state in ["fight", "net"]):
 		return
 	_drop_finger()
-	phase = "box"
 	box = (load(BOX) as GDScript).new()
 	box.name = "TackleBox"
 	box.z_index = 55
 	add_child(box)
-	box.call("setup", self, _k, _height_u)
+	box.call("setup", self, _k, _height_u, kind)
 	_raise_exit()
+	bench.call("refresh")
 	hud.call("refresh")
 
 
@@ -658,27 +673,36 @@ func _close_box() -> void:
 	box = null
 
 
-## Fechou a caixa: a linha volta a ser lançada com o que ficou escolhido (ainda não gastou nada).
+## Fechou a folha: a linha volta a ser lançada com o que ficou escolhido (ainda não gastou nada). Sem isca, a lagoa
+## fica de vitrine, com a bancadinha à mão.
 func close_box(changed: bool) -> void:
 	_close_box()
-	if changed or GameState.lake_plan().is_empty():
-		if GameState.inventory.count(GameState.fishing.bait) <= 0:
-			leave()
-		else:
-			new_round()
-	else:
-		phase = "play"
-		hud.call("refresh")
+	if GameState.inventory.count(GameState.fishing.bait) <= 0:
+		_preview_round()
+	elif changed or GameState.lake_plan().is_empty() or phase == "box":
+		new_round()
+	hud.call("refresh")
+	bench.call("refresh")
 
 
-## "Conseguir isca": sai da lagoa e vai aonde ela se consegue.
-func fetch_bait() -> void:
-	var bait := GameState.fishing.bait
-	leave()
-	for entry: Dictionary in Database.shops_selling(bait):
-		Places.run("farm", "shop:" + str(entry.id))
+## O item escolhido voa da folha até o botão dele.
+func fly(icon: Texture2D, from: Vector2, kind: String) -> void:
+	if manual or Motion.reduced:
 		return
-	TaskHelp.open("item", bait)
+	var picture := TextureRect.new()
+	picture.texture = icon
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.size = Vector2(56, 40) * _k
+	picture.z_index = 65
+	add_child(picture)
+	picture.position = _local_u(from) * _k + Vector2(120, 40) * _k
+	var target: Vector2 = (bench.call("spot", kind) as Vector2) * _k - picture.size * 0.5
+	var tween := picture.create_tween()
+	tween.tween_property(picture, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(picture.queue_free)
 
 
 # --- Entrada -------------------------------------------------------------------------------------------------------
@@ -712,7 +736,7 @@ func _finger_down(index: int, point: Vector2) -> void:
 	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open():
 		return
 	var at := _local_u(point)
-	if bool(hud.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):
+	if bool(hud.call("blocks", at)) or bool(bench.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):
 		return
 	var world := stage.to_world(at)
 	for critter in run.critters:

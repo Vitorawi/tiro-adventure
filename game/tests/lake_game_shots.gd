@@ -243,22 +243,7 @@ func _stills() -> void:
 	await _card("f5_cartao_premios", false, "prizes")
 	await _card("f6_cartao_lenda", false, "legend")
 	await _moment("g1_escapou", 6, "bamboo_rod", "bait_worm", _state_is("escaped"), 0.8, "holder", 30)
-	# Caixa de pesca, com e sem isca.
-	if _want("h1") or _want("h2"):
-		await _open(10, "angler_rod", "bait_lure", "")
-		for piece: String in ["glow", "float"]:
-			state.call("give_piece", piece)
-		game.call("advance", 1.0)
-		game.call("open_box")
-		await _shot("h1_caixa")
-		await _close()
-		state.call("dev_lake_ready", 2, "bamboo_rod", "bait_worm", "", "")
-		var inventory: RefCounted = state.get("inventory")
-		inventory.call("remove", "bait_worm", inventory.call("count", "bait_worm"))
-		game = (load(GAME) as GDScript).call("open", main, {"manual": true})
-		await _frames(2)
-		game.call("advance", 1.0)
-		await _shot("h2_sem_isca")
+	await _bench_shots()
 	if _want("i1"):
 		await _open(10, "angler_rod", "bait_lure", "medium", "", "legend_relampago")
 		await _until(_state_is("lure"))
@@ -440,6 +425,81 @@ func _gif() -> void:
 			print("gif frames ", keep.size(), " de ", frames.size())
 			return
 	print("FALTOU gif")
+
+
+## Bancadinha com e sem isca, as três folhas (em uso, trancados, sugestão) e "Quem pode aparecer" mudando.
+func _bench_shots() -> void:
+	if not _want("h"):
+		return
+	var lake := load(GAME) as GDScript
+	var fishing: RefCounted = state.get("fishing")
+	var inventory: RefCounted = state.get("inventory")
+	# Começo: só o bambu, nada de ajuda.
+	await _fresh(["bamboo_rod"], "bamboo_rod", "bait_worm", [], "")
+	await _shot("h0_bancada")
+	for kind: String in ["rod", "bait", "piece"]:
+		game.call("open_box", kind)
+		await _shot("h1_folha_%s_trancada" % kind)
+		game.call("close_box", false)
+	# Tudo aberto, com sugestão para o Mandi.
+	await _fresh(["bamboo_rod", "reel_rod", "angler_rod"], "angler_rod", "bait_lure", ["sinker", "glow", "float"], "")
+	lake.set("interest", "fish_mandi")
+	game.call("advance", 0.1)
+	await _shot("h2_bancada_sugestao")
+	for kind: String in ["rod", "bait", "piece"]:
+		game.call("open_box", kind)
+		await _shot("h3_folha_%s_sugestao" % kind)
+		game.call("close_box", false)
+	# Quem pode aparecer: antes e no meio da troca (a folha leva meio segundo para fechar).
+	game.call("open_box", "bait")
+	await _shot("h4_quem_antes")
+	game.set("manual", false)
+	(game.find_child("Bait_bait_worm", true, false) as BaseButton).pressed.emit()
+	await create_timer(0.22).timeout
+	await _shot("h5_quem_mudando")
+	await create_timer(0.6).timeout
+	game.set("manual", true)
+	# O "Usar" da página do almanaque.
+	await _fresh(["bamboo_rod", "reel_rod", "angler_rod"], "angler_rod", "bait_lure", ["sinker"], "")
+	game.call("open_almanac", "fish_mandi")
+	await _frames(30)
+	await _shot("h8_almanaque_usar")
+	var book: Node = (load("res://scripts/ui/fish_almanac.gd") as GDScript).call("current")
+	book.call("use_kit", "fish_mandi", Vector2(59, 270))
+	await _frames(8)
+	await _shot("h9_almanaque_pronto")
+	(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
+	lake.set("interest", "")
+	# Sem isca.
+	await _fresh(["bamboo_rod"], "bamboo_rod", "bait_worm", [], "bait_worm")
+	await _shot("h6_sem_isca_folha")
+	game.call("close_box", false)
+	game.call("advance", 0.4)
+	await _shot("h7_sem_isca_bancada")
+	await _close()
+	fishing.set("piece", "")
+	inventory.call("add", "bait_worm", 20)
+
+
+func _fresh(rods: Array, rod: String, bait: String, pieces: Array, empty: String) -> void:
+	await _close()
+	var fishing: RefCounted = state.get("fishing")
+	var inventory: RefCounted = state.get("inventory")
+	(fishing.get("rods") as Array).clear()
+	(fishing.get("pieces") as Array).clear()
+	for id: String in rods:
+		state.call("give_rod", id)
+	for id: String in pieces:
+		state.call("give_piece", id)
+	state.call("dev_lake_ready", 6, rod, bait, "", "")
+	for id: String in ["bait_worm", "bait_dough", "bait_lure"]:
+		if id != bait:
+			inventory.call("add", id, maxi(0, 3 - int(inventory.call("count", id))))
+	if empty != "":
+		inventory.call("remove", empty, inventory.call("count", empty))
+	game = (load(GAME) as GDScript).call("open", main, {"manual": true})
+	await _frames(2)
+	game.call("advance", 1.0)
 
 
 ## 8 s das setas em velocidade real: a briga a partir da primeira corrida.

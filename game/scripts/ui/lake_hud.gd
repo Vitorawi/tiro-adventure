@@ -1,7 +1,7 @@
 extends Control
-## Placar da lagoa. Atrair: isca ×N (abre a caixa de pesca) · ★ nível · almanaque · X. Briga: nós · patinha · X.
+## Placar da lagoa. Atrair: ★ nível · almanaque · X (a vara, a isca e a ajuda moram na bancadinha, embaixo). Briga: nós · patinha · X.
 ## Também a marca do dedo, a seta do que fazer (embaixo), o desafio do dia, a sequência e o balão do Tiro.
-## Nó em `u` (360 de largura), por cima do mundo. Nós (testes): `BaitPill`, `LakeBook`, `LakeExit`.
+## Nó em `u` (360 de largura), por cima do mundo. Nós (testes): `LakeBook`, `LakeExit`.
 
 const FONT := "res://assets/fonts/font_wood.tres"
 const CREAM := Color("fff3d6")
@@ -15,7 +15,6 @@ var game: LakeGame
 var _height := 780.0
 var _font: Font
 var _plates: Control
-var _bait: Button
 var _book: Button
 var _finger := Vector2.ZERO
 var _finger_on := false
@@ -46,7 +45,6 @@ func setup(p_game: LakeGame, k: float, height_u: float) -> void:
 	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plates.draw.connect(_draw_plates)
 	add_child(_plates)
-	_bait = _button("BaitPill", Rect2(8, TOP, 94, 48), game.open_box)
 	_book = _button("LakeBook", Rect2(256, TOP - 2, 48, 50), func() -> void: game.open_almanac())
 
 
@@ -82,7 +80,7 @@ func _fight() -> bool:
 
 ## Toque em cima de um botão do placar (o jogo não age).
 func blocks(at: Vector2) -> bool:
-	for button: Button in [_bait, _book]:
+	for button: Button in [_book]:
 		if button.visible and Rect2(button.position, button.size).grow(4.0).has_point(at):
 			return true
 	return false
@@ -92,7 +90,6 @@ func refresh() -> void:
 	if _plates == null:
 		return
 	var calm := not _fight()
-	_bait.visible = calm
 	_book.visible = calm
 	var almanac := "res://scripts/ui/fish_almanac.gd"
 	_book_new = ResourceLoader.exists(almanac) and bool((load(almanac) as GDScript).call("any_new"))
@@ -165,16 +162,6 @@ func _draw_plates() -> void:
 
 
 func _draw_calm_top() -> void:
-	var bait := GameState.fishing.bait if GameState.fishing.bait != "" else "bait_worm"
-	var rect := Rect2(8, TOP + 1, 94, PILL)
-	_plate(rect)
-	_icon(bait if LakeArt.has(bait) else "bait_worm", rect.position + Vector2(27, 22), 38.0)
-	var count := GameState.inventory.count(bait)
-	_text(rect.position + Vector2(65, 22), str(count), 24, INK if count > 0 else Color("c0392b"))
-	# Setinha: tocar abre a caixa de pesca.
-	_plates.draw_circle(rect.position + Vector2(86, 40), 9.0, SUN, true, -1.0, true)
-	_plates.draw_arc(rect.position + Vector2(86, 40), 9.0, 0.0, TAU, 20, EDGE, 2.0, true)
-	_plates.draw_polyline(PackedVector2Array([rect.position + Vector2(82, 42), rect.position + Vector2(86, 37), rect.position + Vector2(90, 42)]), INK, 2.4, true)
 	var level := GameState.fishing_level()
 	var lv := Rect2(130, TOP + 1, 100, PILL)
 	_plate(lv)
@@ -239,7 +226,7 @@ func _closed(points: PackedVector2Array) -> PackedVector2Array:
 
 
 func _draw_challenge() -> void:
-	if _challenge_left <= 0.0 or _challenge.is_empty() or game.phase == "box" or _time < _banner_until:
+	if _challenge_left <= 0.0 or _challenge.is_empty() or is_instance_valid(game.box) or _time < _banner_until:
 		return
 	var a := clampf(minf(_challenge_left, maxf(0.0, 2.8 - _challenge_left)) * 4.0, 0.0, 1.0)
 	_plates.draw_set_transform(Vector2(0.0, (1.0 - a) * 14.0), 0.0, Vector2.ONE)

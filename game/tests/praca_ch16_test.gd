@@ -209,20 +209,20 @@ func _story() -> void:
 	if game == null:
 		return
 	check(not (main.find_child("WeekTutorial", true, false) as Control).visible, "com a lagoa aberta o guia sai da frente")
+	# A vovó pediu um peixe grande: a folha certa abre sozinha (a da isca, se o molinete já é a vara em uso).
 	var rod := game.find_child("Rod_reel_rod", true, false) as BaseButton
-	check(rod != null, "a caixa de pesca abre sozinha com a vara de molinete")
-	if rod == null:
-		return
-	rod.pressed.emit()
-	await frames(4)
+	if rod != null and str(state.call("current_rod")) != "reel_rod":
+		rod.pressed.emit()
+		await frames(4)
+		(game.find_child("Bench_bait", true, false) as BaseButton).pressed.emit()
+		await frames(4)
 	var bait := game.find_child("Bait_bait_dough", true, false) as BaseButton
-	check(bait != null, "a massa de milho na caixa")
+	check(bait != null, "a massa de milho na folha da isca")
 	if bait == null:
 		return
 	bait.pressed.emit()
 	await frames(4)
-	(game.find_child("BoxOk", true, false) as BaseButton).pressed.emit()
-	await frames(4)
+	check(str((state.get("fishing") as RefCounted).get("bait")) == "bait_dough", "a massa vai na linha")
 	var bot := load("res://tests/helpers/lake_bot.gd") as GDScript
 	game.set("manual", true)
 	game.set_process(false)

@@ -412,6 +412,7 @@ func show_page(id: String) -> void:
 	_drop_other()
 	_clear_pop()
 	page_id = id
+	LakeGame.interest = _species(id)
 	_swap(_make_page(id))
 	_after_page()
 
@@ -654,6 +655,61 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
 	else:
 		_paws(page, Vector2(240, y + 38.0), 20.0, level).name = "PawRow"
+	if level >= 1:
+		_use_button(page, id, y)
+
+
+## "Usar": deixa na linha a vara, a isca e a ajuda deste peixe.
+func _use_button(page: Control, id: String, y: float) -> void:
+	var holder := _node(page, "UseKit", Rect2(28, y + 22.0, 62, 44))
+	var back := _node(holder, "Back", Rect2(0, 10, 62, 29))
+	_round_box(back, Color("5cc05a"), 13, Color("2c6e33"))
+	var label := _label(holder, "Usar", Rect2(0, 13, 62, 22), 15, Color.WHITE, 1, "Text", 14)
+	label.add_theme_color_override("font_outline_color", Color("1f5a26"))
+	label.add_theme_constant_override("outline_size", 5)
+	holder.set_meta("on_tap", use_kit.bind(id, Vector2(59.0, y + 30.0)))
+
+
+func use_kit(id: String, at: Vector2) -> void:
+	var species: Dictionary = Database.fishing.fish[_species(id)]
+	var bait := str(species.bait)
+	var missing: Array[String] = []
+	var where := ""
+	if not GameState.bait_allowed(GameState.current_rod(), bait):
+		var found := ""
+		for rod: String in Database.fishing.rods:
+			if GameState.fishing.has_rod(rod) and GameState.bait_allowed(rod, bait):
+				found = rod
+				break
+		if found != "":
+			GameState.choose_rod(found)
+		else:
+			var rod := TackleKit.rod_for(bait)
+			missing.append(str(Database.fishing.rods[rod].name))
+			where = str(TackleKit.where("rod", rod).text)
+	if GameState.bait_allowed(GameState.current_rod(), bait) and GameState.inventory.count(bait) > 0:
+		GameState.choose_bait(bait)
+	elif GameState.inventory.count(bait) <= 0:
+		missing.append(Database.item_name(bait))
+		if where == "":
+			where = str(TackleKit.where("bait", bait).text)
+	var piece := str(species.get("piece", ""))
+	if piece != "":
+		if GameState.has_piece(piece):
+			GameState.choose_piece(piece)
+		else:
+			missing.append(str(Database.fishing.pieces[piece].name))
+			if where == "":
+				where = str(TackleKit.where("piece", piece).text)
+	Haptics.tap()
+	var lake := LakeGame.current
+	if LakeGame.running() and lake.phase in ["play", "box"] and lake.run != null and lake.run.state == "aim" \
+			and GameState.inventory.count(GameState.fishing.bait) > 0:
+		lake.new_round()
+	if missing.is_empty():
+		_show_where("Pronto!", "Vara, isca e ajuda na linha.", at + Vector2(100, 0))
+	else:
+		_show_where("Falta: " + ", ".join(missing), where, at + Vector2(100, 0))
 
 
 func _takes(page: Control, entry: Dictionary, level: int, y: float) -> void:
