@@ -72,6 +72,19 @@
   .estrelas svg.on { fill: var(--dourado); stroke: var(--tinta); }
   .tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
   .tres button[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
+  .tres.quatro { grid-template-columns: repeat(4, 1fr); }
+  #ajuda { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; padding: 2px; line-height: 1; }
+  #ajuda img { height: 24px; max-width: 34px; object-fit: contain; }
+  #ajudas { background: rgba(6, 26, 56, .55); justify-content: flex-end; }
+  #ajudas .papel { margin-top: auto; text-align: center; animation: sobe .3s cubic-bezier(.2, 1.2, .45, 1) both; }
+  #ajudas h2 { margin: 2px 0 10px; font-size: 24px; }
+  .ajudas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .ajuda { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 74px; padding: 6px 8px; background: var(--papel); }
+  .ajuda[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
+  .ajuda img { width: 40px; height: 48px; object-fit: contain; flex: 0 0 auto; }
+  .ajuda b { display: block; font-size: 16px; }
+  .ajuda small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
+  #r-ajuda { margin: 8px auto 0; width: 100%; justify-content: center; border-color: #2f6a12; background: #eaf7d4; }
   .nota { margin: 8px 0 0; text-align: center; font-size: 13px; font-weight: 500; color: #7a4a1c; }
 
   /* resultado */
@@ -143,10 +156,11 @@
       <button type="button" data-t="brigar">Brigar</button>
     </div>
     <div class="grade" id="grade"></div>
-    <div class="tres" id="dificuldade" role="group" aria-label="Dificuldade">
+    <div class="tres quatro" id="dificuldade" role="group" aria-label="Dificuldade e ajuda">
       <button type="button" data-d="calmo">Calmo</button>
       <button type="button" data-d="normal">Normal</button>
       <button type="button" data-d="bravo">Bravo</button>
+      <button type="button" id="ajuda" aria-label="Escolher uma ajuda"><img alt="" hidden><span>Ajuda</span></button>
     </div>
     <p class="nota">As partidas ficam guardadas aqui para afinar a dificuldade.</p>
   </div>
@@ -160,6 +174,7 @@
     <p id="r-tempo"></p>
     <p id="r-chamada"></p>
     <p id="r-dica"></p>
+    <button type="button" class="ajuda" id="r-ajuda" hidden><img alt=""><span><b></b><small></small></span></button>
     <h3>Como foi?</h3>
     <div class="voto" id="voto-chamar">
       <span>Chamar</span>
@@ -191,7 +206,16 @@
   </div>
 </div>
 
+<div id="ajudas" class="folha" hidden>
+  <div class="papel" role="dialog" aria-labelledby="a-titulo">
+    <h2 id="a-titulo">Leve uma ajuda</h2>
+    <div class="ajudas" id="a-grade"></div>
+    <button type="button" id="a-fechar">Fechar</button>
+  </div>
+</div>
+
 <script src="art.js"></script>
+<script src="ajudas.js"></script>
 <script src="motor.js"></script>
 <script src="lago.js"></script>
 <script src="lagoa.js"></script>

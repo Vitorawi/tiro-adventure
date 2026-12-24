@@ -4,9 +4,10 @@
 // arremesso nem fase em que o dedo não responde. Os peixes nadam soltos e reagem. Perto de um que gosta da isca aparece
 // a dança dele: um caminho na água com a patinha dourada. Seguiu até o fim com a isca, ele morde.
 // Cores da briga: dourada = siga (com a isca) · vermelha = solte (ele virou de frente e está encarando) · azul = toque.
+// Dois controles: 'stick' (joystick: empurrou para um lado, a isca vai para lá enquanto segurar) e 'drag' (a isca repete o dedo).
 // Mundo em u: x de 0 a 360, y para baixo com 0 na superfície. A tela só lê o estado, chama press/move/release/tap e consome `events`.
 {
-const STEP = 1 / 60;
+const STEP = 1 / 60, HELPS = typeof require !== 'undefined' ? require('./ajudas.js') : self.Ajudas;
 
 const BASE = {
   bands: { raso: [64, 330], meio: [388, 640], fundo: [700, 950] },
@@ -15,20 +16,22 @@ const BASE = {
   margin: 26, rest: { x: 172, y: -74 },
   // a isca: ganho do dedo, mola (rad/s e amortecimento), escorregada depois de soltar, descida sozinha
   gain: 1.45, spring: 22, damp: 0.86, glide: 0.34, glideMax: 1250, sink: { raso: 130, meio: 215, fundo: 300 }, sinkUp: 420, tapDip: 300, reel: 1500,
+  // joystick: velocidade máxima passeando e na dança (vezes a pressa do peixe), zona morta, resposta e parada
+  stick: { free: 470, call: 1.7, callMin: 215, callMax: 430, dead: 0.14, curve: 1.2, ease: 0.055, stop: 0.09, warned: 0.15, waiting: 0.4 },          // a patinha parou: a isca freia junto, mesmo com o dedo empurrando
   // os peixes
   see: 156, near: 108, nearSpeed: 330, nearTime: 0.3, dodge: 60, dodgeSpeed: 520, apart: 74, again: 1.0,
   // a dança: folga para estar "na patinha", quando ela espera, quando ele desiste
   hang: 32,                                                // a isca fica em cima da patinha: a argola do anzol a 32 u do centro dela
-  lead: 0.4, tolerance: 60, slowAt: 1.6, lostAt: 165, lostTime: 0.9, idleTime: 5, good: 0.72,
-  warn: 0.6, look: [0.6, 0.9], redTolerance: 0.17, back: 0.24, patience: 2,
+  lead: 0.4, tolerance: 60, slowAt: 1.6, lostAt: 205, lostTime: 1.4, idleTime: 7, good: 0.72,
+  warn: 0.6, look: [0.6, 0.9], redTolerance: 0.28, back: 0.24, patience: 2,
   bite: 1.8, perfect: 0.6, lunge: 0.16,
   prizes: 5, prizeReach: 30,
 };
 
 const DIFF = {
-  calmo: { pace: 0.82, tolerance: 1.2, warn: 1.3, bite: 1.25, stares: 0 },
-  normal: { pace: 1, tolerance: 1, warn: 1, bite: 1, stares: 0 },
-  bravo: { pace: 1.25, tolerance: 0.88, warn: 0.85, bite: 0.8, stares: 1 },
+  calmo: { pace: 0.8, tolerance: 1.2, warn: 1.3, bite: 1.25, stares: 0, assist: 0.6 },              // assist: quanto a isca puxa para o caminho
+  normal: { pace: 0.95, tolerance: 1, warn: 1, bite: 1, stares: 0, assist: 0.42 },
+  bravo: { pace: 1.2, tolerance: 0.88, warn: 0.9, bite: 0.8, stares: 1, assist: 0.18 },
 };
 
 // pace: u por segundo da patinha · stare: em que pedaço do caminho ele encara · cruise e swim: velocidade e jeito de nadar
@@ -98,7 +101,8 @@ function dancePath(id, o, box, rock, fish) {
 
 class Lake {
   constructor(opts = {}) {
-    this.diff = opts.diff || 'normal'; this.d = DIFF[this.diff]; this.seed = opts.seed || 1; this.rng = mulberry(this.seed * 3571 + 17);
+    this.diff = opts.diff || 'normal'; this.setHelp(opts.help); this.seed = opts.seed || 1; this.rng = mulberry(this.seed * 3571 + 17);
+    this.control = opts.control === 'drag' ? 'drag' : 'stick'; this.push = { x: 0, y: 0, m: 0 }; this.stickV = { x: 0, y: 0 };
     this.want = opts.fish || ''; this.baitId = opts.bait || (this.want ? Object.keys(BAITS).find((b) => BAITS[b] === FISH[this.want].band) : 'worm');
     this.state = 'lake';                                   // 'lake' | 'hooked'
     this.phase = 'air';                                    // 'air' fora da água · 'water' passeando · 'call' dançando · 'bite' azul
@@ -108,6 +112,11 @@ class Lake {
     this.call = null; this.hooked = null; this.nearFor = 0; this.nearId = -1; this.restCall = 0; this.biteAt = -9; this.phaseLeft = 0; this.phaseDur = 0;
     this.stats = { calls: 0, lost: 0, scares: 0, redOk: 0, redLate: 0, reactRed: [], reactBite: [], spat: 0, on: 0, dance: 0, prizes: 0, wetAt: null, bandAt: null, callAt: null, dodges: 0, held: 0 };
     this.stock();
+  }
+  /** A ajuda da vez mexe só nos números dela (ajudas.js). */
+  setHelp(id) {
+    const h = HELPS[id] && HELPS[id].lake || {}, d = DIFF[this.diff]; this.help = HELPS[id] ? id : '';
+    this.d = { ...d, pace: d.pace * (h.pace || 1), tolerance: d.tolerance * (h.tolerance || 1), warn: d.warn * (h.warn || 1), bite: d.bite * (h.bite || 1), assist: d.assist + (h.assist || 0), lost: h.lost || 1, perfect: BASE.perfect * (h.perfect || 1) };
   }
   get band() { return BAITS[this.baitId]; }
   get box() { const b = BASE.bands[this.band]; return { top: b[0], bottom: b[1] }; }
@@ -146,7 +155,7 @@ class Lake {
   /** Recolhe a linha, rápido e macio. Encostar o dedo no meio pega a isca de volta. */
   reel() { this.dropCall(); if (this.phase !== 'air') this.phase = 'water'; this.reeling = true; this.reelV = 0; this.arrived = false; this.sinkV = 0; this.glide.x = this.glide.y = 0; this.holding = false; this.emit('reel'); }
   /** Solta o dedo sem nenhum efeito (o toque era de outra coisa). */
-  drop() { this.holding = false; this.glide.x = this.glide.y = 0; }
+  drop() { this.push.x = this.push.y = this.push.m = 0; this.holding = false; this.glide.x = this.glide.y = 0; }
 
   // --- entradas: press/move/release em qualquer lugar; no azul cada toque é tap
   press() {
@@ -154,8 +163,7 @@ class Lake {
     if (this.phase === 'bite') { this.holding = true; return this.tap(); }
     if (this.holding) return false;
     this.holding = true; this.reeling = false; this.glide.x = this.glide.y = 0; this.finger.x = this.finger.y = 0; this.travel = 0; this.sinkV = 0;
-    this.target.x = this.bait.x; this.target.y = this.bait.y;
-    if (this.call && this.call.danger === 2 && this.call.age > 0.12) this.scare();
+    this.target.x = this.bait.x; this.target.y = this.bait.y; this.push.x = this.push.y = this.push.m = 0;
     return false;
   }
   /** Deslocamento do dedo em u de tela. */
@@ -165,13 +173,19 @@ class Lake {
     if (this.call && this.call.danger === 2) return;
     this.target.x += dx * BASE.gain; this.target.y += dy * BASE.gain; this.bound();
   }
+  /** Joystick: para onde e quanto (-1 a 1 em cada eixo; no máximo 1 de comprimento). */
+  stick(x, y) {
+    if (!this.holding || this.phase === 'bite') return;
+    const m = Math.hypot(x, y), k = m > 1 ? 1 / m : 1; this.push.x = x * k; this.push.y = y * k; this.push.m = Math.min(1, m); this.travel = Math.max(this.travel, this.push.m * 40);
+  }
   release() {
     if (!this.holding) return;
-    this.holding = false;
+    this.holding = false; this.push.x = this.push.y = this.push.m = 0;
     const c = this.call;
     if (c && c.danger > 0) { if (c.armed) { c.armed = false; this.stats.redOk++; this.stats.reactRed.push(+(this.time - c.warnAt).toFixed(3)); this.emit('letgo'); } this.glide.x = this.glide.y = 0; return; }
     this.tapped = this.travel < 10;
     if (this.phase === 'air' && this.tapped) { this.glide.y = BASE.tapDip; this.dip = true; return; }        // só encostou: a isca desce sozinha
+    if (this.control === 'stick') return;                                                                  // o embalo dele já para macio
     const k = this.call ? 0.25 : 1, v = Math.hypot(this.finger.x, this.finger.y) * BASE.gain, m = v > BASE.glideMax ? BASE.glideMax / v : 1;
     this.glide.x = this.finger.x * BASE.gain * m * k; this.glide.y = this.finger.y * BASE.gain * m * k;
   }
@@ -180,7 +194,7 @@ class Lake {
     const late = this.time - this.biteAt; this.stats.reactBite.push(+late.toFixed(3));
     this.state = 'hooked'; this.hooked = this.fish[this.call.i].id;
     const on = this.stats.dance > 0 ? this.call.on / Math.max(0.1, this.call.moving) : 0;
-    this.clean = this.call.scares === 0 && on >= BASE.good; this.perfectHook = late <= BASE.perfect;
+    this.clean = this.call.scares === 0 && on >= BASE.good; this.perfectHook = late <= this.d.perfect;
     this.emit('hooked', { id: this.hooked, perfect: this.perfectHook, clean: this.clean });
     return true;
   }
@@ -198,12 +212,32 @@ class Lake {
     const fx = (this.moveX || 0) / STEP, fy = (this.moveY || 0) / STEP; this.moveX = this.moveY = 0;
     this.finger.x = lerp(this.finger.x, fx, 0.32); this.finger.y = lerp(this.finger.y, fy, 0.32);
     if (this.holding) this.stats.held += STEP;
+    if (this.control === 'stick') this.steer();
     this.moveBait();
     this.swimAll();
     if (this.phase === 'call') this.dance();
     else if (this.phase === 'bite') { this.phaseLeft -= STEP; if (this.phaseLeft <= 0) this.spit(); }
     else if (this.phase === 'water') this.notice();
     for (const p of this.prizes) if (!p.got && Math.hypot(p.x - this.bait.x, p.y - this.bait.y - 18) < BASE.prizeReach) { p.got = true; this.stats.prizes++; this.emit('prize', { x: p.x, y: p.y }); }
+  }
+
+  /** O empurrão do joystick vira velocidade da isca. Na dança, quem empurra mais ou menos para a patinha é ajudado a ficar no caminho. */
+  steer() {
+    const p = this.push, v = this.stickV, cfg = BASE.stick, c = this.call, on = this.holding && p.m > cfg.dead && this.phase !== 'bite' && !(c && c.danger === 2);
+    let wx = 0, wy = 0;
+    if (on) {
+      const k = Math.pow((p.m - cfg.dead) / (1 - cfg.dead), cfg.curve), top = c ? clamp(FISH[c.id].pace * this.d.pace * cfg.call, cfg.callMin, cfg.callMax) : cfg.free, brake = !c ? 1 : c.danger === 1 ? cfg.warned : c.wait > 0 ? cfg.waiting : 1, speed = top * k * brake;
+      wx = p.x / p.m * speed; wy = p.y / p.m * speed;
+      if (c && c.lead <= 0) {
+        const q = this.point(Math.min(c.total, c.s + 14), 'ka'), ex = q.x - this.target.x, ey = q.y - BASE.hang - this.target.y, d = Math.hypot(ex, ey);
+        if (d > 1) {
+          const cos = (wx * ex + wy * ey) / (speed * d || 1), help = this.d.assist * clamp((cos - 0.1) / 0.5, 0, 1), go = Math.min(speed, d * 7);
+          wx = lerp(wx, ex / d * go, help); wy = lerp(wy, ey / d * go, help);
+        }
+      }
+    }
+    const k = 1 - Math.exp(-STEP / (on ? cfg.ease : cfg.stop)); v.x += (wx - v.x) * k; v.y += (wy - v.y) * k;
+    if (Math.abs(v.x) + Math.abs(v.y) > 0.5 && !(c && c.danger === 2)) { this.target.x += v.x * STEP; this.target.y += v.y * STEP; this.bound(); } else if (!on) v.x = v.y = 0;
   }
 
   moveBait() {
@@ -353,8 +387,8 @@ class Lake {
       if (c.s >= c.total) { this.phase = 'bite'; this.biteAt = this.time; this.phaseDur = this.phaseLeft = BASE.bite * this.d.bite; this.holding = false; this.glide.x = this.glide.y = 0; this.emit('bite', { i: c.i, id: c.id }); return; }
     }
     // foi embora ou esqueceu dele
-    c.far = dist > BASE.lostAt ? c.far + STEP : 0; c.idle = this.holding ? 0 : c.idle + STEP;
-    if (c.far > BASE.lostTime || c.idle > BASE.idleTime) this.lose('far');
+    c.far = dist > BASE.lostAt * this.d.lost ? c.far + STEP : 0; c.idle = this.holding ? 0 : c.idle + STEP;
+    if (c.far > BASE.lostTime * this.d.lost || c.idle > BASE.idleTime) this.lose('far');
   }
   scare() {
     const c = this.call, f = this.fish[c.i]; c.scares++; this.stats.scares++; this.stats.redLate++; c.armed = false; c.danger = 0;
@@ -372,7 +406,7 @@ class Lake {
 
   report() {
     const s = this.stats;
-    return { kind: 'lake', v: 1, bait: this.baitId, fish: this.hooked || (this.call && this.call.id) || this.want || '', diff: this.diff, seed: this.seed, hooked: this.state === 'hooked', seconds: +this.time.toFixed(1),
+    return { kind: 'lake', v: 2, control: this.control, help: this.help, bait: this.baitId, fish: this.hooked || (this.call && this.call.id) || this.want || '', diff: this.diff, seed: this.seed, hooked: this.state === 'hooked', seconds: +this.time.toFixed(1),
       wetAt: s.wetAt, bandAt: s.bandAt, callAt: s.callAt, calls: s.calls, lost: s.lost, scares: s.scares, redOk: s.redOk, redLate: s.redLate, reactRed: s.reactRed, reactBite: s.reactBite, spat: s.spat,
       on: s.dance > 0 ? +(s.on / s.dance).toFixed(2) : 0, dance: +s.dance.toFixed(1), prizes: s.prizes, clean: !!this.clean, perfectHook: !!this.perfectHook };
   }

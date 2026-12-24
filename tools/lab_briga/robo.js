@@ -129,8 +129,9 @@ class Bot {
   }
 }
 
-function play(id, bot, diff, seed) {
-  const d = new Duel(id, { diff, seed }); const b = new Bot(bot, seed);
+const HELP = (process.argv.find((x) => x.startsWith('--ajuda=')) || '=').split('=')[1];
+function play(id, bot, diff, seed, help = HELP) {
+  const d = new Duel(id, { diff, seed, help }); const b = new Bot(bot, seed);
   while (d.state === 'fight') { b.think(d); d.step(); d.events.length = 0; }
   return d;
 }

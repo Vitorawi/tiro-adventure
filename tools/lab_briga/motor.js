@@ -4,7 +4,7 @@
 // Coordenadas em u (360 = largura da tela), origem no centro do quadro da patinha, y para baixo.
 // A tela (tela.js) só lê o estado, chama press/move/release/tapDog e consome `events`.
 {
-const STEP = 1 / 60;
+const STEP = 1 / 60, HELPS = typeof require !== 'undefined' ? require('./ajudas.js') : self.Ajudas;
 
 // ---------------------------------------------------------------- números comuns
 
@@ -284,7 +284,8 @@ const TRICKS = {
       let swing = 0;
       if (d.holding) {
         m.lo = Math.min(m.lo, x); m.hi = Math.max(m.hi, x);
-        if (m.dir !== 1 && x - m.lo >= t.amp) swing = 1; else if (m.dir !== -1 && m.hi - x >= t.amp) swing = -1;
+        const amp = t.amp / d.d.reach;                             // argola maior: sacudida mais curta já vale
+        if (m.dir !== 1 && x - m.lo >= amp) swing = 1; else if (m.dir !== -1 && m.hi - x >= amp) swing = -1;
         if (swing) m.lo = m.hi = x;
       } else { m.lo = m.hi = x; m.dir = 0; }
       if (swing) {
@@ -385,11 +386,14 @@ const TRICKS = {
 class Duel {
   constructor(id, opts = {}) {
     const f = FISH[id];
-    this.id = id; this.fish = f; this.diff = opts.diff || 'normal'; this.d = DIFF[this.diff]; this.seed = opts.seed || 1;
+    this.id = id; this.fish = f; this.diff = opts.diff || 'normal'; this.seed = opts.seed || 1;
+    // a ajuda da vez (ajudas.js): argola maior, aviso mais longo, mais tempo no azul ou um nó a mais
+    const h = HELPS[opts.help] && HELPS[opts.help].duel || {}, base = DIFF[this.diff]; this.help = HELPS[opts.help] ? opts.help : '';
+    this.d = { ...base, radius: base.radius * (h.radius || 1), warn: base.warn * (h.warn || 1), heat: base.heat * (h.heat || 1), blue: h.blue || 0, knots: h.knots || 0, reach: h.radius || 1 };
     this.rng = mulberry(this.seed * 7919 + 13);
     this.trick = TRICKS[f.trick]; this.rounds = f.rounds.length; this.pumps = f.pumps;
     this.total = this.pumps * this.rounds; this.length = this.total;
-    this.knotsMax = f.knots || BASE.knots; this.knots = this.knotsMax;
+    this.knotsMax = (f.knots || BASE.knots) + this.d.knots; this.knots = this.knotsMax;
     this.state = 'fight'; this.reason = ''; this.lastFail = '';
     this.phase = 'wait'; this.phaseLeft = 0; this.phaseDur = 0; this.stage = 0; this.fury = false;
     this.paw = { x: 0, y: 0 }; this.pawPrev = { x: 0, y: 0 }; this.ring = { x: 0, y: 0 }; this.ringPrev = { x: 0, y: 0 };
@@ -515,7 +519,7 @@ class Duel {
 
   beginPull() {
     this.clearTrick();
-    this.setPhase('pull', BASE.taps.seconds * this.d.pull); this.tire = 1; this.prize = null;
+    this.setPhase('pull', BASE.taps.seconds * this.d.pull + this.d.blue); this.tire = 1; this.prize = null;
     this.pumpCount = 0; this.pulling = false; this.pullClock = 0; this.swing = 0; this.pullAt = this.time; this.emit('pull');
   }
 
@@ -663,7 +667,7 @@ class Duel {
 
   report() {
     const s = this.stats;
-    return { v: 4, fish: this.id, diff: this.diff, seed: this.seed, won: this.state === 'won', reason: this.reason, lastFail: this.lastFail, seconds: +this.time.toFixed(1), stars: this.stars(),
+    return { v: 5, help: this.help, fish: this.id, diff: this.diff, seed: this.seed, won: this.state === 'won', reason: this.reason, lastFail: this.lastFail, seconds: +this.time.toFixed(1), stars: this.stars(),
       knots: this.knots, stage: this.stage, prizes: this.prizes, on: +(s.on / Math.max(0.1, s.play)).toFixed(2), gold: +(s.gold / Math.max(0.1, s.play)).toFixed(2), err: s.errN ? +(s.err / s.errN).toFixed(1) : null,
       windows: s.windows, redOk: s.redOk, redLate: s.redLate, reactRed: s.reactRed, reactStop: s.reactStop, reactGrab: s.reactGrab, reactPull: s.reactPull, tapRate: +(s.pullTaps / Math.max(0.1, s.pullTime)).toFixed(1), perfect: s.perfect, snaps: s.snaps };
   }

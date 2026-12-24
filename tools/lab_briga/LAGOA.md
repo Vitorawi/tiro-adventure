@@ -159,3 +159,11 @@ direta com 0,2 s de dissolver.
 
 Desenho em no máximo 4 ms por quadro no computador, sem `shadowBlur` nem filtro durante o jogo, sem criar objeto grande por
 quadro. Textos ≥ 14 px, alvos ≥ 44 px. Telas 360×780, 390×844, 428×825 e 412×915. Movimento reduzido respeitado. Sem erro no console.
+
+## Joystick, isca-fantasma e ajudas (24/12, pedido do Vitor: "parece que eu tenho que botar o dedinho no caminho")
+**Quem anda no caminho é a isca, nunca o dedo.** Vale sobre o que está escrito acima onde a mão ou o dedo arrastam a isca.
+- **Joystick** (`JOY`: curso 40 u, prato 56, botão 32), sempre à vista: em cima dos cartões com a isca fora d'água, embaixo no meio (onde nasce o botão azul) com ela na água. Nasce onde o dedo encostar e o prato vem junto se passar do curso. A isca da vez vem desenhada no botão. No motor: `press()`, `stick(x, y)` de −1 a 1, `release()`; `BASE.stick` tem velocidade, resposta e os freios quando a patinha avisa ou espera. Quem empurra mais ou menos para a patinha é ajudado (`assist`).
+- Na dança, uma **luz dourada na borda** do prato diz para que lado empurrar. No vermelho o joystick inteiro fica vermelho com um X. No azul ele some e o botão azul aparece no mesmo lugar.
+- **Isca-fantasma** (`demo`): a isca transparente percorre o caminho e o joystick é empurrado para o mesmo lado; a mãozinha só aparece em cima do joystick. Usada na descida, para chegar no peixe e na dança.
+- O caminho ganhou uma **faixa** clara embaixo das bolinhas (30 u; 58 com a Boinha). Palavras: "Desça a isca!", "Leve até um peixe!", "Leve a isca!", "Espere!", "Solte!", "Toque!".
+- **Ajudas** (`ajudas.js`, uma por vez, cartão ao lado das iscas): Boinha = pode errar mais o caminho; Chumbada = o peixe dança mais devagar; Anzol = mais tempo no azul; Vaga-lume = o vermelho avisa antes; Girador = argola maior na briga; Linha de aço = aguenta mais erros. A ajuda vai pendurada na linha e aparece no placar. Perdeu (ou ganhou apertado): a folha oferece a ajuda que resolve aquele erro (`fixes`).

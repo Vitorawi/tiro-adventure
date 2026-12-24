@@ -7,11 +7,15 @@ const { Lake, FISH, BAITS, BASE, STEP, Rope, Camera, dancePath } = require('./la
 // treme (`shake`), larga o dedo quando chega na beirada (`lift`), solta no vermelho (`red`) e toca no azul (`bite`).
 const BOTS = {
   iniciante: { eye: 0.26, k: 5, speed: 420, shake: 9, lift: 0.3, red: [0.62, 0.14], lapse: 0.12, back: 0.6, bite: [0.9, 0.2], start: 1.6 },
+  // primeira vez de verdade (partidas do Vitor em 24/12: na patinha 44 a 78%, uma a quatro fugas)
+  perdido: { eye: 0.42, k: 4, speed: 200, shake: 30, lift: 0.4, red: [0.72, 0.16], lapse: 0.2, back: 0.8, bite: [1.2, 0.3], start: 1.8 },
   vitor: { eye: 0.18, k: 7, speed: 700, shake: 6, lift: 0.2, red: [0.52, 0.11], lapse: 0.06, back: 0.42, bite: [0.6, 0.14], start: 0.9 },
   medio: { eye: 0.2, k: 6.5, speed: 600, shake: 6, lift: 0.22, red: [0.5, 0.1], lapse: 0.06, back: 0.45, bite: [0.62, 0.14], start: 1 },
   bom: { eye: 0.13, k: 9, speed: 1000, shake: 3, lift: 0.14, red: [0.36, 0.07], lapse: 0.01, back: 0.28, bite: [0.42, 0.08], start: 0.6 },
   so_encosta: { tapOnly: true }, parado: { none: true }, afobado: { eye: 0.18, k: 7, speed: 700, shake: 6, lift: 0.2, neverLets: true, back: 0.3, bite: [0.5, 0.1], start: 0.6 },
 };
+const HELP = (process.argv.find((x) => x.startsWith('--ajuda=')) || '=').split('=')[1];
+const CONTROL = (process.argv.find((x) => x.startsWith('--controle=')) || '=stick').split('=')[1];                  // stick | drag
 function rngOf(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 class Bot {
@@ -40,6 +44,7 @@ class Bot {
     }
     this.seen.push([t, goal.x, goal.y]); while (this.seen.length > 2 && this.seen[1][0] <= t - c.eye) this.seen.shift();
     const g = this.seen[0];
+    if (d.control === 'stick') return this.thumb(d, g, t);
     if (!d.holding) { if (t >= this.down) { d.press(); this.spent = 0; } return; }
     this.wave += STEP * 5;
     let vx = (g[1] + Math.sin(this.wave) * c.shake - d.target.x) * c.k / BASE.gain, vy = (g[2] + Math.cos(this.wave * 1.3) * c.shake - d.target.y) * c.k / BASE.gain;
@@ -48,7 +53,16 @@ class Bot {
     if (Math.abs(this.spent) > 300) { d.release(); this.down = t + c.lift; }                 // acabou a tela: levanta o dedo e volta
   }
 }
-function play(id, bot, diff, seed, limit = 90) { const d = new Lake({ fish: id, diff, seed }), b = new Bot(bot, seed); while (d.state === 'lake' && d.time < limit) { b.think(d); d.step(); d.events.length = 0; } return d; }
+/** Polegar no joystick: aponta para onde quer ir (com o atraso do olho), mexe com velocidade limitada e treme no ângulo. */
+Bot.prototype.thumb = function (d, g, t) {
+  const c = this.c;
+  if (!d.holding) { if (t >= this.down) { d.press(); this.tx = this.ty = 0; } return; }
+  this.wave += STEP * 5;
+  const ex = g[1] - d.bait.x, ey = g[2] - d.bait.y, dist = Math.hypot(ex, ey), ang = Math.atan2(ey, ex) + Math.sin(this.wave * 0.7) * c.shake * 0.028, m = Math.min(1, dist < 10 ? 0 : 0.25 + dist / 62);
+  const wx = Math.cos(ang) * m, wy = Math.sin(ang) * m, mx = wx - this.tx, my = wy - this.ty, l = Math.hypot(mx, my), step = c.speed / 44 * STEP * 0.8;      // 44 u = raio do joystick
+  this.tx += l > step ? mx / l * step : mx; this.ty += l > step ? my / l * step : my; d.stick(this.tx, this.ty);
+};
+function play(id, bot, diff, seed, limit = 90, control = CONTROL, help = HELP) { const d = new Lake({ fish: id, diff, seed, control, help }), b = new Bot(bot, seed); while (d.state === 'lake' && d.time < limit) { b.think(d); d.step(); d.events.length = 0; } return d; }
 
 function measure(id, bot, diff, n) {
   let ok = 0, clean = 0, scares = 0, lost = 0, perfect = 0, on = 0, wrong = 0; const secs = [], call = [];
@@ -84,10 +98,18 @@ function test(part) {
   }
   // a mão manda: a isca responde no mesmo passo, com atraso pequeno e sem tranco
   {
-    const d = new Lake({ bait: 'dough', seed: 4 }); d.fish.length = 0; d.press(); let worst = 0, first = -1, y0 = d.bait.y;
+    const d = new Lake({ bait: 'dough', seed: 4, control: 'drag' }); d.fish.length = 0; d.press(); let worst = 0, first = -1, y0 = d.bait.y;
     for (let i = 0; i < 40; i++) { d.move(0, 6); d.step(); if (first < 0 && d.bait.y > y0 + 0.5) first = i; if (i > 14) worst = Math.max(worst, d.target.y - d.bait.y); }
     check(first <= 2, `isca demorou ${first} quadros para responder`); check(worst < 6 * 60 * BASE.gain * 0.12, `isca atrasa ${worst.toFixed(0)} u`);
     const v0 = d.vel.y; d.release(); let acc = 0, v = v0, path = d.bait.y; for (let i = 0; i < 60; i++) { d.step(); acc = Math.max(acc, Math.abs(d.vel.y - v) / STEP); v = d.vel.y; } check(d.bait.y - path > 60, `soltou no embalo e só andou ${(d.bait.y - path).toFixed(0)}`); check(acc < 6500, `tranco ao soltar ${acc.toFixed(0)}`);
+  }
+  // joystick: responde na hora, desce direto até o fundo segurando, para macio ao soltar
+  {
+    const d = new Lake({ bait: 'lure', seed: 4 }); d.fish.length = 0; d.press(); let first = -1, acc = 0, v = 0, y0 = d.bait.y, bottom = 0;
+    for (let i = 0; i < 60 * 5; i++) { d.stick(0, 1); d.step(); if (first < 0 && d.bait.y > y0 + 0.5) first = i; acc = Math.max(acc, Math.abs(d.vel.y - v) / STEP); v = d.vel.y; if (!bottom && d.bait.y > 940) bottom = d.time; }
+    check(first <= 4, `joystick demorou ${first} quadros`); check(bottom > 0 && bottom < 3.2, `até o fundo em ${bottom.toFixed(1)} s`); check(acc < 9000, `tranco no joystick ${acc.toFixed(0)}`);
+    const e = new Lake({ bait: 'dough', seed: 4 }); e.fish.length = 0; e.press(); for (let i = 0; i < 70; i++) { e.stick(0, 1); e.step(); } for (let i = 0; i < 12; i++) { e.stick(1, 0); e.step(); } const x = e.bait.x; e.release(); for (let i = 0; i < 30; i++) e.step(); check(e.bait.x - x > 8 && e.bait.x - x < 90, `soltou e andou ${(e.bait.x - x).toFixed(0)}`);
+    console.log(`  joystick: responde em ${first + 1} quadros, fundo em ${bottom.toFixed(1)} s`);
   }
   // só encostar também desce, macio, até o meio da faixa de cada isca
   for (const bait of Object.keys(BAITS)) {

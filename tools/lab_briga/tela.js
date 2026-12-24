@@ -210,7 +210,9 @@ document.fonts?.load?.(`700 40px Fredoka`).catch(() => {});
 
 let duel = null, mode = 'menu';            // 'menu' | 'lake' (a lagoa viva) | 'fight' | 'over'
 let flow = 'treino', called = null;        // de onde veio a briga e a chamada que veio antes (registro)
-let chosen = { fish: 'lambari', diff: store.get('lab.dif', 'normal') };
+let chosen = { fish: 'lambari', diff: store.get('lab.dif', 'normal'), help: store.get('lab.v5.ajuda', '') };
+const HELPS = self.Ajudas;
+if (!HELPS[chosen.help]) chosen.help = '';
 let practice = store.get('lab.v3.treino', 'chamar') === 'brigar' ? 'brigar' : 'chamar';
 if (!['calmo', 'normal', 'bravo'].includes(chosen.diff)) chosen.diff = 'normal';
 let clock = 0, last = 0, acc = 0, alpha = 1, paused = false, frames = 0, fightTime = 0;
@@ -249,7 +251,7 @@ function sparks(x, y, color, n, from = 36, speed = 110) {
 function burst(color, n = 8, x = 180 + duel.paw.x, y = geo.mid + duel.paw.y) {
   if (reduced || clock - fx.burstAt < 0.36) return;
   fx.burstAt = clock;
-  const from = duel.phase === 'pull' ? 100 : (SIZES[duel.fish.trick] || [80, 118])[1] / 2 + 16;
+  const from = duel.phase === 'pull' ? 100 : (SIZES[duel.fish.trick] || [80, 118])[1] * duel.d.reach / 2 + 16;
   for (let i = 0; i < n; i++) {
     const a = Math.PI * 2 * i / n + Math.random() * 0.4;
     const v = 80 + Math.random() * 40;
@@ -306,9 +308,9 @@ const view$ = (id) => document.getElementById(id);
 function start(fish, diff, seed) {
   if (!FISH[fish]) return;
   if (!loaded) { pending = { fish, diff: diff || chosen.diff, seed }; markPending(); return; }
-  chosen = { fish, diff: diff || chosen.diff };
+  chosen = { fish, diff: diff || chosen.diff, help: chosen.help };
   flow = 'treino'; called = null;
-  duel = new Duel(fish, { diff: chosen.diff, seed: seed || 1 + Math.floor(Math.random() * 100000) });
+  duel = new Duel(fish, { diff: chosen.diff, help: chosen.help, seed: seed || 1 + Math.floor(Math.random() * 100000) });
   mode = 'fight'; freeze = null; toqueWant = false; lessonSteps = 0; hitstop = 0; acc = 0; alpha = 1; fightTime = 0; frames = 0; record = null;
   resetFx();
   fx.fishY = fishDepth();
@@ -358,7 +360,7 @@ function menu() {
   if (mode === 'lake') lagoa.quit();
   called = null;
   duel = null; mode = 'menu'; freeze = null; resetFx(); dropFinger(false);
-  view$('resultado').hidden = true; view$('voltar').hidden = true;
+  view$('resultado').hidden = true; view$('voltar').hidden = true; view$('ajudas').hidden = true;
   buildCards();
   view$('ir').textContent = 'Ir para a lagoa';
   view$('comeco').hidden = false;
@@ -502,14 +504,50 @@ function buildCards() {
     });
     grid.appendChild(b);
   }
-  for (const b of view$('dificuldade').children) b.setAttribute('aria-pressed', String(b.dataset.d === chosen.diff));
+  for (const b of view$('dificuldade').querySelectorAll('[data-d]')) b.setAttribute('aria-pressed', String(b.dataset.d === chosen.diff));
   for (const b of view$('treino').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === practice));
-  markPending();
+  markPending(); showHelp();
 }
 
-for (const b of view$('dificuldade').children) {
+for (const b of view$('dificuldade').querySelectorAll('[data-d]')) {
   b.addEventListener('click', () => { chosen.diff = b.dataset.d; store.set('lab.dif', chosen.diff); buildCards(); });
 }
+
+/** Escolher a ajuda: um toque escolhe e fecha; tocar na que já está tira. */
+function setHelp(id) {
+  chosen.help = HELPS[id] ? id : ''; store.set('lab.v5.ajuda', chosen.help);
+  lagoa.setHelp(chosen.help); showHelp();
+}
+function showHelp() {
+  const h = HELPS[chosen.help], b = view$('ajuda');
+  b.querySelector('img').hidden = !h; if (h) { b.querySelector('img').dataset.art = h.art; b.querySelector('img').src = artSrc(h.art); }
+  b.querySelector('span').textContent = h ? h.name : 'Ajuda';
+}
+function openHelps() {
+  const grid = view$('a-grade'); grid.textContent = '';
+  for (const [id, h] of Object.entries(HELPS)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ajuda'; b.dataset.h = id; b.setAttribute('aria-pressed', String(chosen.help === id));
+    b.innerHTML = `<img data-art="${h.art}" src="${artSrc(h.art)}" alt=""><span><b></b><small></small></span>`;
+    b.querySelector('b').textContent = h.name; b.querySelector('small').textContent = h.text;
+    b.addEventListener('click', () => { setHelp(chosen.help === id ? '' : id); view$('ajudas').hidden = true; });
+    grid.appendChild(b);
+  }
+  view$('ajudas').hidden = false;
+}
+view$('ajuda').addEventListener('click', openHelps);
+view$('a-fechar').addEventListener('click', () => { view$('ajudas').hidden = true; });
+view$('ajudas').addEventListener('click', (e) => { if (e.target === view$('ajudas')) view$('ajudas').hidden = true; });
+
+/** Depois de perder (ou ganhar apertado): a ajuda que resolve o que deu errado. */
+function suggestHelp() {
+  const d = duel, last = d.stats.snaps[d.stats.snaps.length - 1], c = called ? called.data : null;
+  const order = [];
+  if (d.state !== 'won' || d.stars() < 3) for (const [id, h] of Object.entries(HELPS)) if (h.fixes.includes(d.state === 'won' ? last : d.lastFail)) order.push(id);
+  if (c && c.lost >= 2) order.push('float'); if (c && c.scares >= 2) order.push('glow');
+  if (d.state !== 'won') order.push('swivel', 'steel_line');
+  return order.find((id) => id !== chosen.help) || '';
+}
+view$('r-ajuda').addEventListener('click', () => { setHelp(view$('r-ajuda').dataset.h); again(duel.id, duel.diff); });
 
 for (const b of view$('treino').querySelectorAll('button')) {
   b.addEventListener('click', () => { practice = b.dataset.t; store.set('lab.v3.treino', practice); buildCards(); });
@@ -536,6 +574,12 @@ function showResult() {
   const tip = !won && TIPS[d.lastFail];
   view$('r-dica').textContent = tip || '';
   view$('r-dica').hidden = !tip;
+  const help = suggestHelp(), tryIt = view$('r-ajuda');
+  tryIt.hidden = !help;
+  if (help) {
+    tryIt.dataset.h = help; tryIt.querySelector('img').dataset.art = HELPS[help].art; tryIt.querySelector('img').src = artSrc(HELPS[help].art);
+    tryIt.querySelector('b').textContent = `Tente com: ${HELPS[help].name}`; tryIt.querySelector('small').textContent = HELPS[help].text;
+  }
   const scares = called ? called.data.scares : 0;
   view$('r-chamada').textContent = !called ? '' : scares === 0 ? 'Chamou sem susto!' : scares === 1 ? '1 susto' : `${scares} sustos`;
   view$('r-chamada').hidden = !called;
@@ -951,7 +995,7 @@ function drawRodAndLine(mouth, fish) {
   if (!d || !fish) return;
   const heat = d.heat;
   const color = heat >= 0.86 ? '#ff4a36' : heat >= 0.62 ? mixColor('#ff9a2e', '#ff4a36', (heat - 0.62) / 0.24)
-    : heat >= 0.34 ? mixColor('#ffd93b', '#ff9a2e', (heat - 0.34) / 0.28) : mixColor('#fff3d6', '#ffd93b', heat / 0.34);
+    : heat >= 0.34 ? mixColor('#ffd93b', '#ff9a2e', (heat - 0.34) / 0.28) : mixColor(d.help === 'steel_line' ? '#c9dcea' : '#fff3d6', '#ffd93b', heat / 0.34);
   const slack = !d.holding && d.phase !== 'pull' && mode === 'fight';
   const points = [];
   for (let i = 0; i <= 14; i++) {
@@ -1111,7 +1155,7 @@ function drawGoal() {
   const fade = d.phase === 'warn' || d.phase === 'red' ? 0.3 : 1;
   const fill = d.t.flip ? clamp((d.m.inside || 0) / d.t.flip, 0, 1) : 0;
   glow('green', x, y, 96 + beat * 3, (0.4 + 0.45 * fill) * fade);
-  piece('duel_goal', x, y, 128 * (1 + 0.04 * beat + 0.08 * fill), fade);
+  piece('duel_goal', x, y, 128 * d.d.reach * (1 + 0.04 * beat + 0.08 * fill), fade);
 }
 
 /** Onde a patinha está na tela agora (no azul ela vai para o meio; no vermelho treme). */
@@ -1225,7 +1269,7 @@ function drawPaw(x, y) {
 function drawTireRing(x, y) {
   const d = duel;
   if (d.danger === 2 || mode !== 'fight' || d.hidden || d.phase === 'pull' || d.phase === 'cheer') return;
-  const r = (SIZES[d.fish.trick] || [80, 118])[1] / 2 + 9;
+  const r = (SIZES[d.fish.trick] || [80, 118])[1] * d.d.reach / 2 + 9;
   ring(x, y, r, 9, 'rgba(5,28,55,.42)');
   const k = clamp(d.tire, 0, 1);
   if (k <= 0.004) return;
@@ -1295,7 +1339,7 @@ function drawArgola(px, py) {
   if (fx.ringShow <= 0 || mode !== 'fight' || d.phase === 'pull' || d.phase === 'cheer') return;
   const attached = d.attached;
   const x = attached ? px : 180 + d.ring.x, y = attached ? py : geo.mid + d.ring.y;
-  const across = (SIZES[d.fish.trick] || [80, 118])[1];
+  const across = (SIZES[d.fish.trick] || [80, 118])[1] * d.d.reach;
   const pop = reduced ? 0 : fx.ringPop * fx.ringPop;
   const scale = 1 + 0.15 * pop + (reduced ? 0 : (1 - fx.ringShow) * 0.25);
   const a = ARTE.duel_ring, unit = across / a.w * scale;
@@ -1452,6 +1496,10 @@ function drawScore(dt) {
     const x = 180 + (i - (d.rounds - 1) / 2) * 17, y = top + 56, now = i === d.stage;
     circle(x, y, now ? 6.6 : 5, INK); circle(x, y, now ? 4.4 : 3, i <= d.stage ? SUN : CREAM);
   }
+  if (d.help && ready(HELPS[d.help].art)) {                // a ajuda da vez, ao lado do nome
+    const a = ARTE[HELPS[d.help].art], k = 30 / Math.max(a.w, a.h), x = 84, y = top + 24;
+    circle(x, y, 20, INK); circle(x, y, 17.6, CREAM); ctx.drawImage(IMG[HELPS[d.help].art], x - a.w * k / 2, y - a.h * k / 2, a.w * k, a.h * k);
+  }
   // nós: contas douradas num cordão
   const n = d.knotsMax, y = top + 24;
   path([[knotX(0), y], [knotX(n - 1), y]]); stroke(4.4, INK); stroke(2.2, '#d9a760');
@@ -1594,6 +1642,8 @@ const lagoa = self.Lagoa({
   ready, piece, glow, circle, ring, path, stroke, add, sparks, drops, chips, hand, buttonBase, timeRing, drawTiro, drawWordAt,
   reduced: () => reduced,
   diff: () => chosen.diff,
+  help: () => chosen.help,
+  openHelps: () => openHelps(),
   shake: (s) => { fx.shake = Math.max(fx.shake, s); },
   drawParts: () => drawParts(drawDt),
   shiftParts: (dy) => { for (const p of parts) p.y += dy; },     // as partículas acompanham a câmera da lagoa

@@ -87,3 +87,6 @@ Registre `self.claude?.hot?.snapshot(() => ({ fish, diff }))` e comece por `self
 
 ## Para testar
 `py -X utf8 tools/lab_briga/preparar.py` e um servidor simples em `build/lab_briga`. Exponha `self.Lab = { start(id, diff, seed), menu(), get duel(), step(n), pause(on), finger(tipo, x, y) }` (x, y em u de tela) para o Playwright.
+
+## Ajudas na briga (24/12)
+`new Duel(id, { help })` com os números de `ajudas.js`: `d.d.reach` (argola, verde do cabo de guerra e sacudida do cascudo), `d.d.warn` (avisos, agachada do pacu e ritmo do poraquê), `d.d.blue` (segundos a mais no azul), `d.d.knots` e `d.d.heat` (linha de aço). A tela aumenta a argola por `d.d.reach` e mostra a ajuda ao lado do nome.

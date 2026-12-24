@@ -122,6 +122,8 @@ def main() -> None:
                  "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert",
                  "tiro_reach_0", "tiro_reach_1", "tiro_wag", "tiro_curious", "bait_worm", "bait_dough", "bait_lure", "card", "card_gold"]:
         from_game(name)
+    for help_id in ["float", "sinker", "tiny_hook", "glow", "swivel", "steel_line"]:
+        from_game("piece_" + help_id, "ajuda_" + help_id)
     for fish, src in {"lambari": "fish_lambari", "tilapia": "fish_tilapia", "carpa": "fish_carp", "pacu": "fish_pacu", "tambaqui": "fish_tambaqui",
                       "cascudo": "fish_cascudo", "traira": "fish_traira", "pintado": "fish_pintado", "poraque": "fish_poraque"}.items():
         from_game(src, "peixe_" + fish)
@@ -138,7 +140,7 @@ def main() -> None:
     CACHE.write_text(json.dumps(cache), encoding="utf-8")
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
-        if f.name in ("index.html", "tela.js", "motor.js", "lago.js", "lagoa.js"):
+        if f.name in ("index.html", "tela.js", "ajudas.js", "motor.js", "lago.js", "lagoa.js"):
             shutil.copy2(f, OUT / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
