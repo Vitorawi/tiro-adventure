@@ -167,10 +167,19 @@ func _first_round() -> void:
 	elif bool(cast.get("lake", false)):
 		GameState.cancel_lake()
 	new_round()
+	if phase == "play" and wants_big():
+		open_box()
+		return
 	if phase == "play" and not tutorial:
 		hud.call("show_challenge")
 		if run != null and str(run.plan.legend) != "":
 			hud.call("hold_challenge", 3.2)
+
+
+## A vovó pediu um peixe grande e a caixa ainda está com outra isca: ela abre sozinha.
+func wants_big() -> bool:
+	return "farm_big_fish" in GameState.progress.active_steps().values() and GameState.fishing.has_rod("reel_rod") \
+			and GameState.fishing.bait not in ["bait_dough", "bait_lure"]
 
 
 ## Isca escolhida (ou a primeira com estoque que a vara aceita).

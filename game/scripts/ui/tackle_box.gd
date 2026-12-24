@@ -111,6 +111,10 @@ func _fill() -> void:
 	_picture(close, LakeArt.tex("btn_close"), Rect2(2, 2, 40, 40))
 	head.add_child(close)
 	_column.add_child(head)
+	if not empty and game.wants_big():
+		var hint := _label("Peixe grande: molinete e massa!", 16, "BigHint", Color("b0611f"))
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_column.add_child(hint)
 	_rods_row()
 	_baits_row()
 	_pieces_row()

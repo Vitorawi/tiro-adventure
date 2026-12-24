@@ -225,9 +225,8 @@ func _map_opened() -> bool:
 	var opened := _sheet_open() or PurchaseCard.current() != null or FarmDock.current() != null
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree():
-			var flow: FishingFlow = (room as RoomView).fishing_flow()
-			opened = opened or ActionTray.is_open(room) or (flow != null and flow.state != "idle")
-	return opened
+			opened = opened or ActionTray.is_open(room)
+	return opened or LakeGame.running()
 
 
 ## Lição tardia de compra (bancada, armazém, curral): abriu a janela e fechou sem comprar (falta madeira, moedas), acabou.
@@ -929,7 +928,7 @@ func _modal_open() -> bool:
 
 
 func _minigame() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current)
+	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running()
 
 
 ## Trigo plantado e ainda crescendo em algum canteiro.
@@ -940,14 +939,9 @@ func _wheat_growing() -> bool:
 	return false
 
 
-## A linha já foi lançada (espera, mordida, minigame ou resultado): a lição da pesca espera.
+## A tela da lagoa está aberta (ela tem a própria ajuda): a lição da pesca espera.
 func _fishing_busy() -> bool:
-	for room: Node in get_tree().get_nodes_in_group("room_views"):
-		if room is RoomView and room.is_visible_in_tree():
-			var flow: FishingFlow = (room as RoomView).fishing_flow()
-			if flow != null and flow.state in ["waiting", "fighting", "result"]:
-				return true
-	return false
+	return LakeGame.running()
 
 
 func _minigame_root() -> Node:

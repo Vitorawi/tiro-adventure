@@ -133,6 +133,9 @@ var _swallow_touch := false
 ## Pesca na lagoa (só no Sítio): o fluxo (painel, boia, minigame, resultado) e as bolhas quentes.
 var _fishing_flow: FishingFlow
 var _fishing_bubbles: FishingBubbles
+var _has_lake := false
+const LAKE_APPROACH := 0.35
+var _lake_opening := false
 var _npc_intro_waiting := false
 
 @onready var _content: Control = %Content
@@ -214,9 +217,6 @@ func _ready() -> void:
 	Events.project_gathered.connect(_on_project_gathered)
 	Events.state_changed.connect(_refresh_find)
 	Events.state_changed.connect(_refresh_world)
-	if _fishing_bubbles != null:
-		Events.state_changed.connect(_check_angler_tutorial)
-		visibility_changed.connect(_check_angler_tutorial)
 	Events.world_activity.connect(_on_world_activity)
 	visibility_changed.connect(_check_npc_intro)
 	_check_npc_intro.call_deferred()  # a sala pode nascer já visível (primeira viagem ao mundo)
@@ -2779,17 +2779,9 @@ func _flash(sprite: Sprite2D) -> void:
 
 # --- Pesca na lagoa (etapa 02) -------------------------------------------------------------------
 
-## Zona `lake` + pontos `fishing_spot/fishing_face/fishing_bubble_N` da sala (só o Sítio tem).
+## A sala tem lagoa (ponto `fishing_spot`; só o Sítio). A pesca em si é a tela `LakeGame`.
 func _setup_fishing() -> void:
-	var points: Dictionary = _room.get("points", {})
-	if not points.has("fishing_spot"):
-		return
-	_fishing_bubbles = FishingBubbles.new()
-	var index := 1
-	while points.has("fishing_bubble_%d" % index):
-		_fishing_bubbles.spots.append(_point("fishing_bubble_%d" % index))
-		index += 1
-	_world.add_child(_fishing_bubbles)
+	_has_lake = _room.get("points", {}).has("fishing_spot")
 
 
 func fishing_world() -> Node2D:
@@ -2826,10 +2818,10 @@ func lake_center() -> Vector2:
 	return Vector2.ZERO
 
 
-## Toque na lagoa: sem vara, só um aviso curto da vovó; com vara, a câmera vai até a água, o Tiro senta na beirinha
-## e abre o painel de arremesso.
+## Toque na lagoa: sem vara, só um aviso curto da vovó; com vara, a câmera chega perto da água e a tela da pesca
+## (`LakeGame`) sobe. Ao sair, a câmera volta para onde estava.
 func open_fishing() -> void:
-	if _fishing_bubbles == null:
+	if not _has_lake or _lake_opening or LakeGame.running():
 		return
 	if not GameState.farm_lake_open():
 		Events.toast_requested.emit(GameState.fishing_error())
@@ -2846,32 +2838,26 @@ func open_fishing() -> void:
 	close_tray()
 	clear_pointer()
 	Events.sheet_close_requested.emit()
-	var points: Dictionary = _room.points
-	if _fishing_flow == null:
-		var flow := FishingFlow.new()
-		flow.room = self
-		flow.spot = _point("fishing_pier") if points.has("fishing_pier") else nearest_floor_point(_point("fishing_spot"))
-		flow.face = str(points.get("fishing_face", "west"))
-		flow.water_center = lake_center()
-		for zone: Dictionary in _room.get("zones", []):
-			if str(zone.get("action", "")) == "place:fishing":
-				flow.water_polygon = _polygon(zone.polygon)
-		flow.bubble_points = _fishing_bubbles.spots.duplicate()
-		add_child(flow)
-		_fishing_flow = flow
-	var look_zoom := maxf(_zoom, 0.6)
-	_tween_camera(_fishing_flow.water_center + Vector2(30, 100) / look_zoom, look_zoom)  # a lagoa fica acima do painel
-	if _dog != null:
-		_dog.fishing_face = _fishing_flow.face
-		_dog.fishing_session = true
-		_dog.fishing_stand = _point("fishing_pier") if points.has("fishing_pier") else Vector2.INF
-		_dog.react_at(&"fishing", _point("fishing_spot"))
-	_fishing_flow.begin()
+	var back_center := (size / 2.0 - _content.position) / _zoom
+	var back_zoom := _zoom
+	_tween_camera(lake_center(), maxf(_zoom, 0.9), LAKE_APPROACH)
+	var enter := func() -> void:
+		_lake_opening = false
+		if not is_inside_tree() or not is_visible_in_tree() or LakeGame.running():
+			return
+		LakeGame.open(main_host(), {"on_close": func() -> void:
+			if is_inside_tree():
+				_tween_camera(back_center, back_zoom)})
+	if Motion.reduced or not is_visible_in_tree():
+		enter.call()
+	else:
+		_lake_opening = true
+		get_tree().create_timer(LAKE_APPROACH).timeout.connect(enter)
 
 
 ## Leva a câmera até a água (tutorial da pesca: o toque na lagoa precisa estar à vista).
 func look_at_lake() -> void:
-	if _fishing_bubbles == null:
+	if not _has_lake:
 		return
 	var look_zoom := maxf(_zoom, 0.6)
 	_tween_camera(lake_center(), look_zoom)
@@ -2892,7 +2878,6 @@ func lake_screen_rect() -> Rect2:
 	return Rect2()
 
 
-## Tutorial da pesca (etapa 05): o Sítio chama ao ficar visível e a cada mudança de estado.
 func _check_angler_tutorial() -> void:
 	if _fishing_bubbles != null and is_visible_in_tree() and GameState.farm_lake_open():
 		AnglerTutorial.maybe_start(self)

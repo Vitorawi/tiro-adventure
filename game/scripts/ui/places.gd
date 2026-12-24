@@ -658,7 +658,6 @@ static func world_summary(world_id: String) -> Dictionary:
 	var result := {"missions": 0, "rewards": 0, "collections": 0, "finds": 0, "treasure": 0, "busy": 0, "fishing": 0}
 	if world_error(world_id) != "": return result
 	result.busy = int(world_busy_counts().get(world_id, 0))
-	result.fishing = 1 if world_id == str(Database.place_with_panel("fishing")[0]) and not GameState.fishing.bubble.is_empty() and GameState.current_rod() != "" else 0
 	var pending := int(GameState.finds.worlds.get(world_id, {}).get("pending", 0))
 	result.finds = 1 if pending > 0 else 0
 	result.collections = maxi(0, int(GameState.world_ready_counts().get(world_id, 0)) - int(result.finds))

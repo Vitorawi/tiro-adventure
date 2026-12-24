@@ -123,9 +123,54 @@ static func _fishing(box: VBoxContainer) -> void:
 		_tool(rods, "Dar " + str(Database.fishing.rods[rod_id].name), GameState.dev_give_rod.bind(rod_id))
 	var tools := _grid(box)
 	_tool(tools, "+10 de cada isca", GameState.dev_give_baits)
-	_tool(tools, "Bolha agora", GameState.dev_bubble_now)
 	_tool(tools, "+50 XP de pesca", GameState.dev_fish_xp.bind(50))
 	_tool(tools, "Zerar pesca", GameState.dev_reset_fishing)
+	_tool(tools, "Conhecer todos os peixes", GameState.dev_know_all_fish)
+
+	_section(box, "Abrir a lagoa", "Escolha nível, vara, isca, peça e lenda e toque em Abrir.")
+	var levels := _grid(box, 5)
+	for level: int in range(1, (Database.fishing.levels as Array).size() + 1):
+		_lake_choice(levels, box, "level", level, "Nv %d" % level)
+	var kits := _grid(box)
+	for rod_id: String in Database.fishing.rods:
+		_lake_choice(kits, box, "rod", rod_id, str(Database.fishing.rods[rod_id].name))
+	for bait_id: String in Database.fishing.baits:
+		_lake_choice(kits, box, "bait", bait_id, Database.item_name(bait_id))
+	var pieces := _grid(box)
+	_lake_choice(pieces, box, "piece", "", "Sem peça")
+	for piece_id: String in Database.fishing.pieces:
+		_lake_choice(pieces, box, "piece", piece_id, str(Database.fishing.pieces[piece_id].name))
+	var legends := _grid(box)
+	_lake_choice(legends, box, "legend", "", "Sem lenda")
+	for legend_id: String in Database.fishing.legends:
+		_lake_choice(legends, box, "legend", legend_id, str(Database.fishing.legends[legend_id].name))
+	_tool(_grid(box, 1), "Abrir a lagoa", _open_lake, "")
+
+
+## Escolhas da aba Pesca para abrir a lagoa (só nesta sessão).
+static var _lake_pick := {"level": 10, "rod": "angler_rod", "bait": "bait_worm", "piece": "", "legend": ""}
+
+
+static func _lake_choice(grid: Container, box: VBoxContainer, key: String, value: Variant, text: String) -> void:
+	var button := UiKit.button(("> " if _lake_pick[key] == value else "") + text, func() -> void:
+		_lake_pick[key] = value
+		(box as SheetBuilder.LiveBox).refresh())
+	button.name = "Lake_%s_%s" % [key, str(value)]
+	button.custom_minimum_size = Vector2(0, 44)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	grid.add_child(button)
+
+
+static func _open_lake() -> String:
+	var rod := str(_lake_pick.rod)
+	var bait := str(_lake_pick.bait)
+	if not GameState.bait_allowed(rod, bait):
+		bait = str(Database.fishing.rods[rod].baits[0])
+	GameState.dev_lake_ready(int(_lake_pick.level), rod, bait, str(_lake_pick.piece), str(_lake_pick.legend))
+	Events.sheet_close_requested.emit()
+	LakeGame.open((Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main") as Node)
+	return "Lagoa aberta"
 
 
 ## Aba "Praça": coragem (plano Praça e mata, etapa 00).
@@ -293,23 +338,9 @@ static func _resources(box: VBoxContainer) -> void:
 	_tool(dog, "Desejo novo já", GameState.dev_refresh_wishes)
 	_tool(dog, "Abrir mochila", func() -> void:
 		Events.sheet_requested.emit("Mochila", SheetBuilder.inventory_view()), "")
-	_section(box, "Pesca", "Só o protótipo do minigame: não mexe no save.")
-	_tool(_grid(box, 1), "Pesca (protótipo)", _open_fishing_proto, "")
 
 
 ## Abre o minigame de teste por cima de tudo (etapa 00 da pesca); "Sair" fecha.
-static func _open_fishing_proto() -> void:
-	Events.sheet_close_requested.emit()
-	var scene := Engine.get_main_loop() as SceneTree
-	var layer := CanvasLayer.new()
-	layer.name = "FishingProtoLayer"
-	layer.layer = 20
-	var game: Control = load("res://scenes/ui/fishing/fishing_game.tscn").instantiate()
-	game.connect("closed", layer.queue_free)
-	layer.add_child(game)
-	scene.current_scene.add_child(layer)
-
-
 static func _progress(box: VBoxContainer) -> void:
 	var chapter := GameState.current_chapter()
 	_section(box, "Capítulo atual", chapter.get("name", ""))

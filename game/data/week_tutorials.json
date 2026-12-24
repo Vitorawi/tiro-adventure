@@ -732,7 +732,7 @@
       "day": 6,
       "title": "Pesca",
       "format": "hand",
-      "text": "Escolha a isca e lance. Toque na mordida. Segure e solte para acompanhar o peixe até a rede encher.",
+      "text": "Arraste e solte para lançar. Na mordida, toque. Segure e puxe para o lado contrário do peixe.",
       "native": true,
       "resume": {
         "world": "farm",
@@ -1559,31 +1559,11 @@
       "title": "Peixe grande",
       "format": "hand",
       "npc": "bloblo",
-      "text": "Vara de molinete e massa de milho pescam peixe grande. Toque na lagoa, escolha os dois e segure Arremessar.",
+      "text": "Vara de molinete e massa de milho pescam peixe grande. Toque na lagoa e escolha os dois na caixa de pesca.",
       "steps": [
         {
           "target": "@place_fishing",
-          "say": "Toque na lagoa para pescar."
-        },
-        {
-          "target": "Rod_reel_rod",
-          "say": "Escolha a vara de molinete.",
-          "when": "unpicked:Rod_reel_rod"
-        },
-        {
-          "target": "Bait_bait_dough",
-          "say": "Escolha a massa de milho: ela atrai peixe grande.",
-          "when": "unpicked:Bait_bait_dough"
-        },
-        {
-          "target": "Locked_CastButton",
-          "say": "Falta isca: a massa de milho se faz no fogão, com milho.",
-          "veil": false
-        },
-        {
-          "target": "CastButton",
-          "say": "Segure Arremessar e solte para lançar a linha.",
-          "when": "picked:Bait_bait_dough"
+          "say": "Toque na lagoa para pescar. Peixe grande gosta da massa de milho."
         }
       ],
       "done": "fish_big",

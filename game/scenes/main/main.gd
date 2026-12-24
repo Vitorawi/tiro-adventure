@@ -361,7 +361,7 @@ func _flush_modals() -> void:
 	if Time.get_ticks_msec() < _reward_not_before: return
 	if CardViewer.is_open() or _card_open():
 		return
-	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current):
+	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running():
 		return
 	# O conteúdo da folha já fechou, mas sua moldura ainda pode estar saindo.
 	if bool(get_node("Sheet").get("_closing")): return
@@ -394,7 +394,7 @@ func story_card_pending() -> bool:
 
 
 func notice_blocked() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
+	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
 
 
 ## Onde o aviso TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
@@ -420,9 +420,6 @@ func notice_bottom(height: float) -> float:
 	var food_menu := find_child("FoodMenu", true, false) as Control
 	if food_menu != null and food_menu.is_visible_in_tree():
 		limit = minf(limit, food_menu.get_global_rect().position.y - 6.0)
-	var fishing := FishingPanel.current
-	if fishing != null and is_instance_valid(fishing):
-		limit = minf(limit, fishing.screen_top() - 6.0)
 	if limit - height < Hud.HEIGHT + 4.0:
 		limit = bottom
 	return limit
@@ -569,6 +566,8 @@ func show_screen(id: StringName) -> void:
 		YardPlay.current.cancel()  # as brincadeiras ficam abaixo das abas: tocar numa aba sai sem gastar nada
 	if is_instance_valid(LeashWalk.current):
 		LeashWalk.current.cancel()  # o Passear junto também fica abaixo das abas
+	if LakeGame.running():
+		LakeGame.current.cancel()  # "Ir" de um aviso: sai da lagoa antes
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
