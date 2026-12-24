@@ -5,7 +5,7 @@ Robô "mão real" de `game/tests/helpers/lake_bot.gd`: o dedo treme, anda na vel
 **Iniciante**: reage em 0,45 s, erra o lado em 15%. **Médio**: reage em 0,28 s. Robô não é pessoa: falta o celular.
 
 - Atração: `--test=lure`, iniciante, 10 lançamentos por peixe. **Faz nada: 0% em todos. Só reposiciona (arrastar sem parar):
-  0% em todos, menos poraquê (subir devagar), medido antes do último ajuste da largura.**
+  0% em todos.**
 - Briga: 20 lançamentos por peixe e robô.
 
 ## Resumo
@@ -46,11 +46,11 @@ Robô "mão real" de `game/tests/helpers/lake_bot.gd`: o dedo treme, anda na vel
 | Peixe | morde com o jeito certo | lançamento→mordida (s) | na rede, iniciante | na rede, médio | briga, médio (s) |
 |---|---|---|---|---|---|
 | traira | 100% | 7,5 | 80% | 95% | 22,6 |
-| tucunare | 90% | 7,8 | 50% | 85% | 39 |
+| tucunare | 95% | 7,7 | 50% | 85% | 39 |
 | pintado | 100% | 7,6 | 80% | 90% | 31,8 |
 | aruana | 100% | 7,7 | 75% | 90% | 37,2 |
 | pirarara | 100% | 10 | 90% | 100% | 38,8 |
-| poraque | 100% | 8,7 | 75% | 65% | 37,8 |
+| poraque | 100% | 8,3 | 75% | 65% | 37,8 |
 
 ### Lendários
 

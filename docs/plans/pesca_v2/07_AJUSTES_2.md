@@ -97,3 +97,11 @@ Alvo, capturado no Godot: `img/alvo_janelas.png`; código do protótipo: `img/pr
 - **Todas as janelas da lagoa:** vara, isca e ajuda; plaquinha do peixe; "Mudou!"; cartão do peixe pego (placa "Novo no almanaque!" ou "Pegou!", compacto); "sem isca" e confirmações.
 - **Não são janela** (aparecem durante a ação e continuam pequenas), mas usam a peça `card`/`plank` do CookV2 no lugar do retângulo: fala da vovó no tutorial, apresentação do peixe fisgado, etiquetas. Os três botões de baixo (Vara, Isca, Ajuda) usam `card`, e `card_on` no aberto.
 - Texto na fonte da madeira: nomes ≥ 14, resto ≥ 12, nada cortado. Nenhum `StyleBoxFlat` como fundo de janela.
+
+## G. Sem ficha repetida (pedido do Vitor: "já temos o almanaque, o que é essa visão de resumo do peixe?")
+**A plaquinha do peixe (`lake_plate.gd`) sai de vez.** Vale sobre 06 (F.3) e sobre a A e a F deste arquivo onde citam a plaquinha.
+- Tocar num peixe durante a mira abre o **almanaque direto na página dele** (`FishAlmanac`), com o voltar levando de novo à lagoa, na mesma mira. Nunca visto: a página em sombra de sempre.
+- A página já tem vara, isca e ajuda: a que está errada agora ganha o `mark_x` e a certa o `mark_ok`; o botão "Usar" vira o único caminho para trocar tudo de uma vez, e diz onde conseguir o que falta.
+- O segundo quadro de `img/alvo_janelas.png` (Curimbatá) fica só como referência de acabamento dos cartões.
+- Apagar `lake_plate.gd`, seus nós, testes e capturas.
+- Título da `FrameCard`: `TITLE_LIFT` 5 px (o texto ficava baixo na placa em todas as janelas do jogo); não compensar de novo na pesca.

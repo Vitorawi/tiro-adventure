@@ -26,6 +26,7 @@ const BAR_W := 8.0
 const TITLE_W := 150.0
 const TITLE_H := 38.0
 const TITLE_MIN := 14
+const TITLE_LIFT := 5.0           # a letra desta fonte fica baixa na linha: sobe para o meio exato da madeira da placa
 
 static var _scaled: Dictionary = {}
 static var _lock: Texture2D
@@ -158,7 +159,7 @@ func _layout() -> void:
 	body.position = Vector2(floorf((size.x - body_w) / 2.0), roundf(in_top() + PAD))  # inteiros: pixel art e texto nítidos
 	body.size = Vector2(body_w, maxf(0.0, roundf(size.y - in_top() - in_bot() - PAD * 2.0)))
 	if _ribbon != null:
-		_ribbon.position = Vector2(size.x / 2.0 - TITLE_W / 2.0, 41.0 * kf - TITLE_H / 2.0)
+		_ribbon.position = Vector2(size.x / 2.0 - TITLE_W / 2.0 + 0.5, 41.0 * kf - TITLE_H / 2.0 - TITLE_LIFT)
 	if _close_button != null:
 		_close_button.position = Vector2(size.x - 20.0, 60.0 * kf) - Vector2(TAP, TAP) / 2.0
 
