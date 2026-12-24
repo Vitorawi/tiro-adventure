@@ -3646,6 +3646,35 @@
       "shop": "petshop",
       "icon": "item_dog_food"
     },
+    "piece_tiny_hook": {
+      "shop": "farm_stall",
+      "name": "Anzol miudinho",
+      "pieces": [
+        "tiny_hook"
+      ],
+      "price": 25,
+      "icon": "piece_tiny_hook",
+      "max": 1,
+      "requirements": {
+        "rod": "bamboo_rod"
+      },
+      "description": "Peça da vara: boca pequena não escapa."
+    },
+    "piece_float": {
+      "shop": "farm_stall",
+      "name": "Boinha alta",
+      "pieces": [
+        "float"
+      ],
+      "price": 40,
+      "icon": "piece_float",
+      "max": 1,
+      "requirements": {
+        "rod": "bamboo_rod",
+        "fishing_level": 2
+      },
+      "description": "Peça da vara: a isca fica lá em cima."
+    },
     "week_pumpkin_seed": {
       "shop": "farm_stall",
       "name": "Semente de abóbora",

@@ -1092,6 +1092,78 @@
     "sell_price": 60,
     "note": "Só morde a minhoca gorda, uma vez por dia, e só se a pesca for Perfeita."
   },
+  "fish_barrigudinho": {
+    "name": "Barrigudinho",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_barrigudinho.png",
+    "sell_price": 3,
+    "note": "Peixe da lagoa. Vira papinha no fogão."
+  },
+  "fish_piau": {
+    "name": "Piau",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_piau.png",
+    "sell_price": 8,
+    "note": "Peixe da lagoa. Vira papinha no fogão."
+  },
+  "fish_mandi": {
+    "name": "Mandi",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_mandi.png",
+    "sell_price": 8,
+    "note": "Peixe da lagoa. Vira papinha no fogão."
+  },
+  "fish_curimbata": {
+    "name": "Curimbatá",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_curimbata.png",
+    "sell_price": 15,
+    "note": "Peixe grande da lagoa. Vira prato no fogão."
+  },
+  "fish_matrinxa": {
+    "name": "Matrinxã",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_matrinxa.png",
+    "sell_price": 18,
+    "note": "Peixe grande da lagoa. Vira prato no fogão."
+  },
+  "fish_cascudo": {
+    "name": "Cascudo",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_cascudo.png",
+    "sell_price": 14,
+    "note": "Peixe grande da lagoa. Vira prato no fogão."
+  },
+  "fish_aruana": {
+    "name": "Aruanã",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_aruana.png",
+    "sell_price": 28,
+    "note": "Peixe do fundo da lagoa. Vira peixe com ervas."
+  },
+  "fish_pirarara": {
+    "name": "Pirarara",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_pirarara.png",
+    "sell_price": 40,
+    "note": "Peixe do fundo da lagoa. Vira peixe com ervas."
+  },
+  "fish_poraque": {
+    "name": "Poraquê",
+    "category": "product",
+    "storage": "fridge",
+    "icon": "res://assets/sprites/ui/icons/item_fish_poraque.png",
+    "sell_price": 44,
+    "note": "Peixe do fundo da lagoa. Vale um bom dinheiro."
+  },
   "golden_worm": {
     "name": "Minhoca gorda",
     "category": "material",

@@ -17,6 +17,15 @@ var bubble: Dictionary = {}  ## {"at": unix, "until": unix, "spot": i} ou {}
 var next_bubble_at: float = 0.0
 var tutorial: Dictionary = {"step": 0, "done": false}
 var seq: int = 0  ## contador de partidas (entra na semente)
+# Lagoa viva (pesca v2): opcionais no save.
+var pieces: Array[String] = []  ## peças da vara possuídas
+var piece: String = ""  ## peça em uso ("" = nenhuma)
+var known: Dictionary = {}  ## fish_id -> 1 fisgou, 2 pegou, 3 pegou com três patinhas
+var streak: int = 0  ## peixes seguidos sem escapar (sair da lagoa zera)
+var legends: Dictionary = {}  ## legend_id -> {count, best_at, day}
+var floats: Array = []  ## boias já vistas
+var float_id: String = ""
+var challenge: Dictionary = {}  ## {day, kind, have, done, seals, species}
 
 
 func reset() -> void:
@@ -32,6 +41,14 @@ func reset() -> void:
 	next_bubble_at = 0.0
 	tutorial = {"step": 0, "done": false}
 	seq = 0
+	pieces.clear()
+	piece = ""
+	known = {}
+	streak = 0
+	legends = {}
+	floats = []
+	float_id = ""
+	challenge = {}
 
 
 func has_rod(id: String) -> bool:
@@ -68,6 +85,8 @@ func to_dict() -> Dictionary:
 		"since_large": since_large, "bait_casts": bait_casts.duplicate(),
 		"bubble": bubble.duplicate(), "next_bubble_at": next_bubble_at,
 		"tutorial": tutorial.duplicate(), "seq": seq,
+		"pieces": pieces.duplicate(), "piece": piece, "known": known.duplicate(), "streak": streak,
+		"legends": legends.duplicate(true), "floats": floats.duplicate(), "float_id": float_id, "challenge": challenge.duplicate(true),
 	}
 
 
@@ -101,3 +120,23 @@ func from_dict(data: Dictionary) -> void:
 	var saved_tutorial: Dictionary = data.get("tutorial", {})
 	tutorial = {"step": maxi(0, int(saved_tutorial.get("step", 0))), "done": bool(saved_tutorial.get("done", false))}
 	seq = maxi(0, int(data.get("seq", 0)))
+	for id: Variant in data.get("pieces", []):
+		if str(id) not in pieces:
+			pieces.append(str(id))
+	piece = str(data.get("piece", ""))
+	var saved_known: Dictionary = data.get("known", {})
+	for id: String in saved_known:
+		known[id] = clampi(int(saved_known[id]), 0, 3)
+	streak = maxi(0, int(data.get("streak", 0)))
+	var saved_legends: Dictionary = data.get("legends", {})
+	for id: String in saved_legends:
+		var one: Dictionary = saved_legends[id]
+		legends[id] = {"count": maxi(0, int(one.get("count", 0))), "best_at": float(one.get("best_at", 0.0)), "day": int(one.get("day", 0))}
+	for id: Variant in data.get("floats", []):
+		floats.append(str(id))
+	float_id = str(data.get("float_id", ""))
+	var saved_challenge: Dictionary = data.get("challenge", {})
+	if not saved_challenge.is_empty():
+		challenge = {"day": int(saved_challenge.get("day", 0)), "kind": str(saved_challenge.get("kind", "")),
+				"have": maxi(0, int(saved_challenge.get("have", 0))), "done": bool(saved_challenge.get("done", false)),
+				"seals": maxi(0, int(saved_challenge.get("seals", 0))), "species": (saved_challenge.get("species", []) as Array).duplicate()}

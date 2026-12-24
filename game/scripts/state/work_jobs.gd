@@ -31,6 +31,7 @@ static func batch(recipe_id: String, recipes: Dictionary, xp: Dictionary, statio
 		return {}
 	var collection := recipe.has("output_collection")
 	var rod := recipe.has("output_rod")
+	var piece := recipe.has("output_piece")
 	var animal := str(stations.get(str(recipe.get("station", "")), {}).get("kind", "")) == "animal"
 	var key := "animal" if animal else "cook"
 	# `player_xp` na receita substitui o XP global da ação (nunca soma os dois).
@@ -38,13 +39,14 @@ static func batch(recipe_id: String, recipes: Dictionary, xp: Dictionary, statio
 	if recipe.has("player_xp"):
 		key = "recipe"
 	return {
-		"output": str(recipe.get("output_collection", recipe.get("output_rod", recipe.get("output", "")))),
+		"output": str(recipe.get("output_collection", recipe.get("output_rod", recipe.get("output_piece", recipe.get("output", ""))))),
 		"collection": collection,
 		"rod": rod,
+		"piece": piece,
 		"qty": qty,
 		"inputs": inputs.duplicate(),
 		"seconds": float(recipe.get("seconds", 0)),
-		"skill": str(recipe.get("skill", "adventure" if collection or rod else "cooking")),
+		"skill": str(recipe.get("skill", "adventure" if collection or rod or piece else "cooking")),
 		"skill_xp": int(recipe.get("skill_xp", 20 if collection or rod else 10)),
 		"player_xp_key": key,
 		"player_xp": player_xp,

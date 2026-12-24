@@ -1026,7 +1026,7 @@ func _entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var foods := StationTray.growth_foods()
 	for id in StationTray.recipe_ids(station_id, _focus):
-		if crafting and Database.recipes[id].has("output_rod") and GameState.cook_many_error(id, 1) == "Você já tem":
+		if crafting and (Database.recipes[id].has("output_rod") or Database.recipes[id].has("output_piece")) and GameState.cook_many_error(id, 1) == "Você já tem":
 			continue  # a vara que o jogador já tem some da lista
 		result.append(_recipe_entry(id, foods))
 	if crafting:
@@ -1593,7 +1593,7 @@ func _build_craft_detail(entry: Dictionary) -> void:
 			card.scale = Vector2(0.84, 0.84)
 		_detail.add_child(card)
 	# Item único (a vara de pesca) não tem "Fazer ×N".
-	var single: bool = Database.recipes.get(str(entry.id), {}).has("output_rod")
+	var single: bool = Database.recipes.get(str(entry.id), {}).has("output_rod") or Database.recipes.get(str(entry.id), {}).has("output_piece")
 	_buttons(str(entry.error) != "", GameState.cook_max(str(entry.id)) < 2, compact, single)
 
 

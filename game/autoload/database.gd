@@ -198,10 +198,50 @@ func fishing_problems() -> Array[String]:
 		if int(xp_needed) <= last_xp:
 			problems.append("fishing: níveis fora de ordem")
 		last_xp = int(xp_needed)
+	_lake_problems(problems)
 	var source: String = str(fishing.get("moment_first", {}).get("source", ""))
 	if source != "" and not growth.get("moments", {}).get("sources", {}).has(source):
 		problems.append("fishing: fonte de momento inexistente " + source)
 	return problems
+
+
+## Pesca v2 (lagoa viva): textos e fundo de cada peixe, peças, lendas e golpes do motor.
+func _lake_problems(problems: Array[String]) -> void:
+	var lake := LakeFishing.data()
+	var moves: Dictionary = lake.get("moves", {})
+	var pieces: Dictionary = fishing.get("pieces", {})
+	var likes := ["hops", "near_top", "still_plants", "slow_rise", "nibble_wait", "still_bottom", "still_then_pull", "drag_bottom",
+			"fast_side", "still_rock", "flee", "fast_flee"]
+	var fish: Dictionary = fishing.get("fish", {})
+	for fish_id: String in fish:
+		var def: Dictionary = fish[fish_id]
+		for key: String in ["nick", "tip_call", "tip_fight", "says", "fact"]:
+			if str(def.get(key, "")) == "":
+				problems.append("fishing: %s sem %s" % [fish_id, key])
+		if str(def.get("zone", "")) not in LakeFishing.BANDS:
+			problems.append("fishing: fundo inválido em " + fish_id)
+		if str(def.get("hour", "")) not in ["any", "morning", "night"]:
+			problems.append("fishing: hora inválida em " + fish_id)
+		if str(def.get("piece", "")) != "" and not pieces.has(str(def.piece)):
+			problems.append("fishing: peça inexistente em " + fish_id)
+		if str(def.get("likes", "")) not in likes:
+			problems.append("fishing: jeito inválido em " + fish_id)
+		if not moves.has(str(def.get("move", ""))):
+			problems.append("fishing: golpe inexistente em " + fish_id)
+		if not lake.get("species", {}).has(fish_id):
+			problems.append("lake_fishing: sem números para " + fish_id)
+	for piece_id: String in pieces:
+		if not fishing.get("rods", {}).has(str(pieces[piece_id].get("rod", ""))):
+			problems.append("fishing: peça sem vara " + piece_id)
+	var legends: Dictionary = fishing.get("legends", {})
+	for legend_id: String in legends:
+		if not fish.has(str(legends[legend_id].get("species", ""))):
+			problems.append("fishing: lenda sem espécie " + legend_id)
+		var phases: Array = lake.get("legend_phases", {}).get(legend_id, [])
+		if phases.size() != 3 or phases.any(func(move: Variant) -> bool: return not moves.has(str(move))):
+			problems.append("lake_fishing: fases inválidas de " + legend_id)
+	if (lake.get("levels", []) as Array).size() != (fishing.get("levels", []) as Array).size():
+		problems.append("lake_fishing: níveis diferentes do catálogo")
 
 
 ## Coragem: degraus em ordem crescente com nome, fontes não negativas.
@@ -670,6 +710,8 @@ func room(id: String) -> Dictionary:
 func item_name(id: String) -> String:
 	if not items.has(id) and not collections.has(id) and fishing.get("rods", {}).has(id):
 		return str(fishing.rods[id].get("name", id))
+	if not items.has(id) and not collections.has(id) and fishing.get("pieces", {}).has(id):
+		return str(fishing.pieces[id].get("name", id))
 	return items.get(id, collections.get(id, {})).get("name", id)
 
 
@@ -679,17 +721,19 @@ func item_icon(id: String) -> Texture2D:
 		return _texture("res://assets/sprites/ui/icons/%s.png" % str(collections[id].get("icon", "")))
 	if not items.has(id) and fishing.get("rods", {}).has(id):
 		return _texture(str(fishing.rods[id].get("icon", "")))
+	if not items.has(id) and fishing.get("pieces", {}).has(id):
+		return _texture(str(fishing.pieces[id].get("icon", "")))
 	return _texture(items.get(id, {}).get("icon", ""))
 
 
 ## Saída comum para receitas de inventário, de roupas e de varas (estas nunca viram itens).
 func recipe_output(recipe: Dictionary) -> String:
-	return str(recipe.get("output_collection", recipe.get("output_rod", recipe.get("output", ""))))
+	return str(recipe.get("output_collection", recipe.get("output_rod", recipe.get("output_piece", recipe.get("output", "")))))
 
 
 ## Receita que entrega algo único (roupa da coleção ou vara de pesca): sem item, uma por vez.
 func recipe_unique(recipe: Dictionary) -> bool:
-	return recipe.has("output_collection") or recipe.has("output_rod")
+	return recipe.has("output_collection") or recipe.has("output_rod") or recipe.has("output_piece")
 
 
 func station_upgrade(id: String) -> String:
@@ -1083,7 +1127,10 @@ func shop_problems() -> PackedStringArray:
 			problems.append("shop_items.%s: apetrecho inexistente" % id)
 		if data.has("crop") and not crops.has(str(data.crop)):
 			problems.append("shop_items.%s: planta inexistente" % id)
-		if collection == "" and not data.has("crop") and data.get("items", {}).is_empty() and data.get("rods", []).is_empty() and data.get("rotation", []).is_empty() and upgrade == "" and not data.get("plot", false):
+		for piece: String in data.get("pieces", []):
+			if not fishing.get("pieces", {}).has(piece):
+				problems.append("shop_items.%s: peça %s inexistente" % [id, piece])
+		if collection == "" and not data.has("crop") and data.get("items", {}).is_empty() and data.get("rods", []).is_empty() and data.get("pieces", []).is_empty() and data.get("rotation", []).is_empty() and upgrade == "" and not data.get("plot", false):
 			problems.append("shop_items.%s: sem produto" % id)
 		if int(data.get("price", 0)) <= 0 and data.get("rotation", []).is_empty():
 			problems.append("shop_items.%s: preço inválido" % id)

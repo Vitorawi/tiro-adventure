@@ -24,6 +24,12 @@
     "fish_carp": ["protein"],
     "fish_pacu": ["protein"],
     "fish_tambaqui": ["protein"],
+    "fish_barrigudinho": ["protein"],
+    "fish_piau": ["protein"],
+    "fish_mandi": ["protein"],
+    "fish_curimbata": ["protein"],
+    "fish_matrinxa": ["protein"],
+    "fish_cascudo": ["protein"],
     "apple": ["fruit"],
     "banana": ["fruit"],
     "watermelon": ["fruit"], "milk": ["dairy"]

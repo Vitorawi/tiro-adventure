@@ -202,7 +202,10 @@
       "items": [
         "fish_tilapia",
         "fish_lambari",
-        "fish_cara"
+        "fish_cara",
+        "fish_barrigudinho",
+        "fish_piau",
+        "fish_mandi"
       ],
       "category": "proteina",
       "taste": "cheiroso_de_mar",
@@ -273,7 +276,10 @@
       "items": [
         "fish_carp",
         "fish_pacu",
-        "fish_tambaqui"
+        "fish_tambaqui",
+        "fish_curimbata",
+        "fish_matrinxa",
+        "fish_cascudo"
       ],
       "category": "proteina",
       "taste": "cheiroso_de_mar",

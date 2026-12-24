@@ -891,6 +891,93 @@
       "rod": "angler_rod"
     }
   },
+  "herb_fish_pirarara": {
+    "station": "stove",
+    "inputs": {
+      "fish_pirarara": 1,
+      "herbs": 2
+    },
+    "output": "herb_fish",
+    "qty": 2,
+    "seconds": 720,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "angler_rod"
+    }
+  },
+  "herb_fish_aruana": {
+    "station": "stove",
+    "inputs": {
+      "fish_aruana": 1,
+      "herbs": 2
+    },
+    "output": "herb_fish",
+    "qty": 2,
+    "seconds": 720,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "angler_rod"
+    }
+  },
+  "piece_sinker": {
+    "station": "workbench",
+    "inputs": {
+      "stone": 3,
+      "fiber": 1
+    },
+    "output_piece": "sinker",
+    "seconds": 120,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "reel_rod"
+    }
+  },
+  "piece_swivel": {
+    "station": "workbench",
+    "inputs": {
+      "bolt": 1,
+      "copper": 1
+    },
+    "output_piece": "swivel",
+    "seconds": 180,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "reel_rod"
+    }
+  },
+  "piece_steel_line": {
+    "station": "workbench",
+    "inputs": {
+      "copper": 3
+    },
+    "output_piece": "steel_line",
+    "seconds": 300,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "angler_rod"
+    }
+  },
+  "piece_glow": {
+    "station": "workbench",
+    "inputs": {
+      "crystal": 1,
+      "fiber": 2
+    },
+    "output_piece": "glow",
+    "seconds": 300,
+    "skill": "adventure",
+    "skill_xp": 10,
+    "player_xp": 0,
+    "requirements": {
+      "rod": "angler_rod"
+    }
+  },
   "week_oat_biscuit": {
     "station": "stove",
     "dish_type": "biscoito",

@@ -55,6 +55,8 @@
     "fishing_rod2_test",
     "fishing_rod3_test",
     "fishing_book_test",
+    "lake_fishing_test",
+    "lake_state_test",
     "shop_test",
     "puppy_identity_test",
     "puppy_belly_test",
@@ -726,6 +728,11 @@
     },
     "fishing": {
       "paths": [
+        "game/data/lake_fishing.json",
+        "game/scripts/state/lake_fishing.gd",
+        "game/tests/lake_fishing_test.gd",
+        "game/tests/lake_state_test.gd",
+        "game/tests/helpers/lake_bot.gd",
         "game/scripts/fishing/",
         "game/scenes/ui/fishing/",
         "game/data/fishing.json",
@@ -746,6 +753,8 @@
         "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
+        "lake_fishing_test",
+        "lake_state_test",
         "recipe_book_test",
         "fishing_physics_test",
         "fishing_test",
