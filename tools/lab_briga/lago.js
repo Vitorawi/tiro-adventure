@@ -18,6 +18,7 @@ const BASE = {
   // os peixes
   see: 156, near: 108, nearSpeed: 330, nearTime: 0.3, dodge: 60, dodgeSpeed: 520, apart: 74, again: 1.0,
   // a dança: folga para estar "na patinha", quando ela espera, quando ele desiste
+  hang: 32,                                                // a isca fica em cima da patinha: a argola do anzol a 32 u do centro dela
   lead: 0.4, tolerance: 60, slowAt: 1.6, lostAt: 165, lostTime: 0.9, idleTime: 5, good: 0.72,
   warn: 0.6, look: [0.6, 0.9], redTolerance: 0.17, back: 0.24, patience: 2,
   bite: 1.8, perfect: 0.6, lunge: 0.16,
@@ -132,7 +133,8 @@ class Lake {
         if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
       });
     }
-    for (let i = 0; i < BASE.prizes; i++) this.prizes.push({ x: this.rnd(44, 316), y: 90 + (i + this.rng()) * 860 / BASE.prizes, got: false });
+    const first = this.rng() < 0.5 ? 0 : 1;                                                  // um de cada lado, nunca empilhados
+    for (let i = 0; i < BASE.prizes; i++) this.prizes.push({ x: (i + first) % 2 ? this.rnd(236, 312) : this.rnd(48, 124), y: 100 + (i + 0.15 + this.rng() * 0.7) * 850 / BASE.prizes, got: false });
   }
   /** Troca a isca: a linha sobe se estiver na água e quem gosta da nova vem para a frente. */
   setBait(id) {
@@ -273,7 +275,10 @@ class Lake {
         else if (def.swim === 'lurk') { speed *= f.next > 2.4 ? 0.14 : 2.2; pull = f.next > 2.4 ? 2 : 6; }                           // fica de tocaia e dispara
         gx = tx / l * speed; gy = ty / l * speed * 0.7;
         if (def.swim === 'snake') gy += Math.cos(w * 2.1) * 26; else if (def.swim === 'weave') gy += Math.cos(w * 1.1) * 10;
-        if (f.front && c && dist < 120) { gx -= dx / Math.max(20, dist) * 90; gy -= dy / Math.max(20, dist) * 60; speed = 90; }   // abre espaço para a dança
+        if (f.front && c) {                                                                  // abre espaço: ninguém fica em cima do caminho
+          let near = 1e9, px = 0, py = 0; for (let k = 0; k < c.pts.length; k += 6) { const q = Math.hypot(c.pts[k].x - f.x, (c.pts[k].y - f.y) * 1.3); if (q < near) { near = q; px = c.pts[k].x; py = c.pts[k].y; } }
+          if (near < 92) { const l2 = Math.max(12, Math.hypot(f.x - px, f.y - py)), out = f.y < (this.box.top + this.box.bottom) / 2 ? -1 : 1; gx += (f.x - px) / l2 * 80; gy += (f.y - py) / l2 * 70 + out * 40; speed = 120; pull = 4; }
+        }
       }
       if (f.front && !(c && c.i === i)) for (const o of this.fish) if (o !== f && o.front) { const ox = f.x - o.x, oy = f.y - o.y, d = Math.hypot(ox, oy); if (d < BASE.apart && d > 0.01) { gx += ox / d * (BASE.apart - d) * 1.4; gy += oy / d * (BASE.apart - d) * 1.4; } }
       const l = Math.hypot(gx, gy), m = l > speed ? speed / l : 1, k = 1 - Math.exp(-pull * STEP);
@@ -305,7 +310,7 @@ class Lake {
 
   // --- a dança
   begin(i) {
-    const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + 14 }, path = dancePath(f.id, start, this.box, f.rock);
+    const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + BASE.hang }, path = dancePath(f.id, start, this.box, f.rock);
     const stare = def.stare.concat(this.d.stares ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
     this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare });
     f.mood = 'dance'; f.moodLeft = 0; this.phase = 'call'; this.nearFor = 0; this.stats.calls++; if (this.stats.callAt === null) this.stats.callAt = +this.time.toFixed(2);
@@ -319,7 +324,7 @@ class Lake {
     return { x: lerp(c.pts[i - 1].x, c.pts[i].x, k), y: lerp(c.pts[i - 1].y, c.pts[i].y, k) };
   }
   dance() {
-    const c = this.call, f = this.fish[c.i], tol = BASE.tolerance * this.d.tolerance, dist = Math.hypot(this.bait.x - c.paw.x, this.bait.y + 14 - c.paw.y);
+    const c = this.call, f = this.fish[c.i], tol = BASE.tolerance * this.d.tolerance, dist = Math.hypot(this.bait.x - c.paw.x, this.bait.y + BASE.hang - c.paw.y);
     c.age += STEP; c.paw.px = c.paw.x; c.paw.py = c.paw.y;
     if (c.danger > 0) {
       c.phaseLeft -= STEP;

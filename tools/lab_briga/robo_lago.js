@@ -32,7 +32,7 @@ class Bot {
     if (this.alarm) { this.alarm = false; this.down = t + c.back * (0.7 + 0.6 * this.r()); }
     // aonde levar a isca: a patinha (com atraso de olho) ou o peixe que quer
     let goal;
-    if (call) goal = { x: call.paw.x, y: call.paw.y - 14 };
+    if (call) goal = { x: call.paw.x, y: call.paw.y - BASE.hang };
     else {
       let best = null, d0 = 1e9;
       for (const f of d.fish) if (f.front && f.rest <= 0 && (!d.want || f.id === d.want)) { const q = Math.hypot(f.x - d.bait.x, f.y - d.bait.y); if (q < d0) { d0 = q; best = f; } }
