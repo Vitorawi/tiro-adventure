@@ -12,6 +12,7 @@ e as referências de identidade (recortes exatos dos avatares).
 Uso:  py -X utf8 -I tools/web_lossy_imports.py [--check]
 """
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -22,6 +23,17 @@ GLOBS = [
     "assets/sprites/ui/album/rarities/*/*.png.import",
     "assets/sprites/characters/tiro_pet_puppy_animaref/*.png.import",
 ]
+# Ilustrações dos minijogos e das telas (24/12/2026: o pacote tinha voltado a 242 MB e o iPhone reiniciou no meio
+# de um jogo). Pasta nova de arte ilustrada: acrescente aqui. Peça pequena (< 128x128) fica sem perda: não pesa.
+ART = [
+    "assets/sprites/ui/leash", "assets/sprites/ui/stage", "assets/sprites/ui/trick", "assets/sprites/ui/yard",
+    "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
+    "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",
+    "assets/sprites/ui/worlds", "assets/sprites/ui/album/frames", "assets/sprites/areas/farm", "assets/sprites/areas/house/apartment",
+    "assets/sprites/characters/tiro_pet_puppy_illustrated",
+]
+ART_MIN = 128 * 128
+KEEP_DIRS = ("tiro_pet_puppy_illustrated/idle_breathe",)
 KEEP_LOSSLESS = {"idle_breathe.png.import", "reference.png.import",
                  "reference_front.png.import", "reference_head.png.import"}
 
@@ -31,11 +43,30 @@ def wanted(text: str) -> str:
     return re.sub(r"compress/lossy_quality=[0-9.]+", "compress/lossy_quality=" + QUALITY, text)
 
 
+def png_area(path: Path) -> int:
+    """Largura x altura lidas do cabeçalho do PNG (0 se não for PNG)."""
+    with open(path, "rb") as file:
+        head = file.read(24)
+    return struct.unpack(">I", head[16:20])[0] * struct.unpack(">I", head[20:24])[0] if head[1:4] == b"PNG" else 0
+
+
+def art_imports() -> list:
+    out = []
+    for folder in ART:
+        for path in sorted([*(GAME / folder).rglob("*.png.import"), *(GAME / folder).rglob("*.webp.import")]):
+            source = path.with_suffix("")
+            if any(keep in path.as_posix() for keep in KEEP_DIRS) or not source.exists():
+                continue
+            if source.suffix == ".webp" or png_area(source) >= ART_MIN:  # .webp aqui é sempre fundo grande
+                out.append(path)
+    return out
+
+
 def main() -> int:
     check = "--check" in sys.argv
     changed = total = 0
-    for pattern in GLOBS:
-        for path in sorted(GAME.glob(pattern)):
+    for group in [sorted(GAME.glob(pattern)) for pattern in GLOBS] + [art_imports()]:
+        for path in group:
             if path.name in KEEP_LOSSLESS:
                 continue
             total += 1

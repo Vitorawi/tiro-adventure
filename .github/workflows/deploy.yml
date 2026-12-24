@@ -59,6 +59,8 @@ jobs:
       # O canal vai em data/version.json; a dev usa outro save e mostra as ferramentas DEV.
       - name: Exportar Web (prod e dev)
         run: |
+          # Arte ilustrada sempre comprimida: o pacote inteiro fica na memória do celular (iPhone reinicia se crescer).
+          python3 tools/web_lossy_imports.py
           ~/godot/godot --headless --path game --import
           export_channel() {
             local channel="$1" out="$2"

@@ -73,6 +73,8 @@ o teste físico no iPhone.
 
 Imagens ilustradas grandes (álbum e clipes Animaref do bebê) entram no pacote como WebP com perda 0,9 (`tools/web_lossy_imports.py`; a respiração aprovada e as referências seguem sem perda). Em 08/11/2026 isso levou o `.pck` de 375 para 89 MB e o heap JS da abertura para ~107 MB. Arte nova grande deve seguir o mesmo padrão; rode a ferramenta com `--check`.
 
+Em 24/12/2026 o pacote tinha voltado a 242 MB (minijogos novos sem compressão) e o jogo reiniciou no iPhone do Vitor no meio de um jogo; a causa provável é a memória, sem reprodução no computador. A ferramenta agora cobre também as pastas da lista `ART` (minijogos, cozinha, home, Sítio, Casa; peças menores que 128×128 e pixel art ficam sem perda): 242 → 129 MB. O deploy roda a ferramenta antes do `--import`, então arte nova nessas pastas já sai comprimida; **pasta nova de ilustração precisa entrar em `ART`**.
+
 1. Instalar a nova versão localmente + export templates.
 2. Mudar `GODOT_VERSION` no workflow e o caminho padrão em `tools/export_web.ps1`.
 3. Abrir o projeto no editor, testar, commitar.
