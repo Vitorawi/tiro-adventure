@@ -106,6 +106,8 @@ func _state(id: String) -> Dictionary:
 			if count <= 0:
 				var place := TackleKit.where("bait", id)
 				return {"locked": true, "note": "Acabou! " + str(place.text), "place": place}
+			if GameState.bait_resting(id):
+				return {"locked": true, "note": "Só volta amanhã", "place": {}}
 		"piece":
 			if id != "" and not GameState.has_piece(id):
 				var place := TackleKit.where("piece", id)

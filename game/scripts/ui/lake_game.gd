@@ -251,11 +251,12 @@ func wants_big() -> bool:
 			and GameState.fishing.bait not in ["bait_dough", "bait_lure"]
 
 
-## Isca escolhida (ou a primeira com estoque que a vara aceita).
+## Isca escolhida (ou a primeira com estoque que a vara aceita). A minhoca gorda que já deu a mordida do dia dá lugar
+## a outra: o dourado nunca fecha a lagoa.
 func _ensure_bait() -> void:
 	var rod := GameState.current_rod()
 	var bait := GameState.fishing.bait
-	if bait != "" and GameState.bait_allowed(rod, bait):
+	if bait != "" and GameState.bait_allowed(rod, bait) and not GameState.bait_resting(bait):
 		return
 	for id: String in Database.fishing.rods[rod].baits:
 		if GameState.inventory.count(id) > 0:
@@ -921,7 +922,8 @@ func _local_u(point: Vector2) -> Vector2:
 
 
 func _finger_down(index: int, point: Vector2) -> void:
-	if phase != "play" or confirming or _finger != -1 or run == null or run.finished() or almanac_open():
+	# Com a folha da vara/isca/ajuda aberta o toque é dela: não atravessa até um peixe atrás.
+	if phase != "play" or confirming or is_instance_valid(box) or _finger != -1 or run == null or run.finished() or almanac_open():
 		return
 	var at := _local_u(point)
 	if bool(hud.call("blocks", at)) or bool(bench.call("blocks", at)) or EXIT_RECT.grow(4.0).has_point(at):

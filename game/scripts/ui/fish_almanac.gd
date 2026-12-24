@@ -709,7 +709,11 @@ func use_kit(id: String, at: Vector2) -> void:
 			var rod := TackleKit.rod_for(bait)
 			missing.append(str(Database.fishing.rods[rod].name))
 			where = str(TackleKit.where("rod", rod).text)
-	if GameState.bait_allowed(GameState.current_rod(), bait) and GameState.inventory.count(bait) > 0:
+	if GameState.bait_resting(bait):
+		missing.append(Database.item_name(bait))
+		if where == "":
+			where = "Só volta amanhã"
+	elif GameState.bait_allowed(GameState.current_rod(), bait) and GameState.inventory.count(bait) > 0:
 		GameState.choose_bait(bait)
 	elif GameState.inventory.count(bait) <= 0:
 		missing.append(Database.item_name(bait))

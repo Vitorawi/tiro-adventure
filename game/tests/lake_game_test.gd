@@ -275,18 +275,14 @@ func _run() -> void:
 	main.set("_modal_queue", [] as Array[Callable])
 	farm = main.find_child("World_farm", true, false)
 
-	await _test_catch_and_exit()
-	await _test_bench()
-	await _test_almanac()
-	await _test_tutorial()
-	await _test_veteran()
-	await _test_replay()
-	await _test_tips()
-	await _test_tips_screen()
-	await _test_no_bait()
-	await _test_hops()
-	await _test_changed()
-	await _test_full_fridge()
+	# `-- --only=golden_rest,no_bait` roda só esses passos.
+	var only: PackedStringArray = []
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=").split(",")
+	for step: String in ["catch_and_exit", "bench", "almanac", "tutorial", "veteran", "replay", "tips", "tips_screen", "no_bait", "golden_rest", "hops", "changed", "full_fridge"]:
+		if only.is_empty() or step in only:
+			await call("_test_" + step)
 
 	if _running():
 		_lake().call("cancel")
@@ -655,6 +651,71 @@ func _test_no_bait() -> void:
 	await _restored()
 
 
+## O peixe dourado já mordeu hoje e a minhoca gorda ficou escolhida: a lagoa abre assim mesmo, com outra isca.
+func _test_golden_rest() -> void:
+	await _reset(4)
+	var week: RefCounted = state.get("week")
+	var inventory: RefCounted = state.get("inventory")
+	inventory.call("add", "golden_worm", 2)
+	check(str(state.call("choose_bait", "golden_worm")) == "", "antes da mordida a minhoca gorda pode ser escolhida")
+	await _open()
+	check(game != null and str(_run_of().get("plan").bait) == "golden_worm", "sem mordida hoje, a linha é a do dourado")
+	if game == null:
+		return
+	# Mordeu e escapou: a próxima linha sai com a minhoca comum, sem sair da lagoa.
+	week.set("golden_day", state.call("week_day"))
+	game.call("new_round")
+	check(_running() and str(game.get("phase")) == "play" and str(_run_of().get("plan").bait) == "bait_worm", "depois da mordida dá para pescar mais")
+	_lake().call("cancel")
+	await _frames()
+	_fishing().set("bait", "golden_worm")
+	await _open()
+	if game == null:
+		return
+	_advance(0.2)
+	check(_running() and str(game.get("phase")) == "play" and _now() == "aim", "a lagoa abre depois da mordida do dourado")
+	check(str(_fishing().get("bait")) == "bait_worm" and str(_run_of().get("plan").bait) == "bait_worm", "a minhoca comum entra sozinha")
+	check(_count("golden_worm") == 2 and _count("bait_worm") == 4, "trocar não gasta nada")
+	_click("Bench_bait")
+	await _frames(4)
+	var row := game.find_child("Bait_golden_worm", true, false) as Button
+	check(row != null and bool(row.get_meta("locked")), "a minhoca gorda aparece trancada")
+	if row != null:
+		check((row.find_child("Note", true, false) as Label).text == "Só volta amanhã", "e diz quando volta")
+		_click_at(row.get_global_rect().get_center())
+		await _frames(4)
+		check(_running() and str(_fishing().get("bait")) == "bait_worm", "tocar nela não tira ninguém da lagoa")
+	_click("BoxClose")
+	await _frames()
+	_advance(0.2)
+	_press(Vector2(180, 560))
+	_advance(0.2)
+	_drag(30.0)
+	_advance(0.2)
+	_lift()
+	check(_now() != "aim", "com a isca comum a linha é lançada")
+	_click("LakeExit")
+	await _restored()
+	# Só a minhoca gorda na mão: a folha da isca abre, ninguém é mandado embora.
+	inventory.call("remove", "bait_worm", 4)
+	_fishing().set("bait", "golden_worm")
+	await _open()
+	if game == null:
+		return
+	_advance(0.2)
+	check(_running() and game.find_child("BoxTitle", true, false) != null, "sem outra isca abre a folha da isca")
+	_click("BoxClose")
+	await _frames()
+	_advance(0.2)
+	check(_running() and str((game.find_child("Bench_bait", true, false) as Button).get_meta("value")) == "Acabou!", "fechar deixa a bancadinha")
+	_lake().call("cancel")
+	await _frames()
+	# No dia seguinte ela vale de novo.
+	week.set("golden_day", int(state.call("week_day")) - 1)
+	check(str(state.call("choose_bait", "golden_worm")) == "" and str(state.call("lake_cast_error", "")) == "", "amanhã a minhoca gorda volta")
+	week.set("golden_day", -1)
+
+
 ## A bancadinha: três botões com nome; tocar neles abre só aquela escolha e nunca lança a linha.
 func _test_bench() -> void:
 	await _reset()
@@ -679,6 +740,11 @@ func _test_bench() -> void:
 		check(_now() == "aim", "tocar na bancadinha não lança (" + kind + ")")
 		var sheet := game.find_child("TackleBox", true, false)
 		check(sheet != null and str(sheet.get("kind")) == kind, "abre só a escolha " + kind)
+		var behind := (_run_of().get("fish") as Array).size()
+		for i in behind:
+			var fish_at: Vector2 = (game.get("stage") as Node).call("fish_view", i).get("position")
+			game.call("_finger_down", 0, fish_at * float(game.get("_k")) + game.global_position)
+			check(int(game.get("_finger")) == -1, "o toque na folha não atravessa até o peixe")
 		if sheet != null:
 			check((game.find_child("BoxPanel", true, false) as Control).get_global_rect().end.y <= 780.0 - 24.0, "a folha fica acima da borda")
 			_click("BoxClose")

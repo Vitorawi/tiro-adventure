@@ -17,7 +17,9 @@ static func profile(skill: float) -> String:
 static func fish(state: Node, opts: Dictionary = {}) -> Dictionary:
 	var bait := str(opts.get("bait", ""))
 	if bait == "":
-		bait = str(state.fishing.bait) if str(state.fishing.bait) != "" else "bait_worm"
+		bait = str(state.fishing.bait)
+		if bait == "" or bool(state.bait_resting(bait)):
+			bait = "bait_worm"
 	var piece := str(opts.get("piece", ""))
 	var species := str(opts.get("species", ""))
 	if str(state.fishing.bait) != bait:

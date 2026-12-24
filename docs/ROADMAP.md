@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**O peixe dourado não fecha mais a lagoa (24/12/2026, local, ainda não publicado).** Com a minhoca gorda escolhida e a mordida do dia já dada, a lagoa mostrava "O peixe dourado só volta amanhã" e não abria até as 6h. Agora entra outra isca sozinha (ou abre a folha da isca) e a minhoca gorda fica trancada com "Só volta amanhã". Junto: o toque na folha da vara/isca/ajuda não atravessa mais até um peixe atrás (abria o almanaque e fazia o `lake_game_test` falhar às vezes). Testes da pesca, `secret_stew_test`, `texts_test` e `content_test` PASS. Próximo: ok do Vitor para publicar.
+
 **Pesca: briga nova em três peixes (24/12/2026, publicado a pedido do Vitor).** Argola na patinha no Lambari, Tambaqui e Pintado, para o Vitor sentir no celular. Próximo: opinião dele (fácil demais? o Pintado cansa? o dedo tampa?), depois os outros peixes, lendas e a aula, e apagar a briga antiga. O robô quase sempre ganha, o que não prova facilidade para gente. `lake_state_test` falhou uma vez e passou nas repetições; causa não achada.
 
 **Cozinhar junto v3 no jogo (24/12/2026, publicado a pedido do Vitor).** Minigame do fogão refeito (Picar com um gesto por ingrediente, Mexer girando, Montar com creme e pinça, barra das 3 estrelas ao vivo), Tiro cozinheiro novo em 16 quadros, ajudas num balão só com mãozinha que volta sozinha, botões que afundam. Ver CLAUDE.md e `docs/plans/cozinha/JUNTO_V3_JOGO.md`. DEV → Praça → "Cozinhar junto" abre direto. Próximo: o Vitor joga no celular e diz se a dificuldade está na medida; depois, sons.

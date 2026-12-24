@@ -283,6 +283,12 @@ func golden_bitten_today() -> bool:
 	return week.golden_day == week_day()
 
 
+## Isca descansando até o dia do Tiro virar: a minhoca gorda depois da mordida do dourado. O limite é só dela;
+## as outras iscas pescam à vontade.
+func bait_resting(bait: String) -> bool:
+	return bait != "" and bait == str(secret_config().get("bait", "")) and golden_bitten_today()
+
+
 ## Isca aceita pela vara: as da vara e a minhoca gorda (secreta, vale em qualquer vara).
 func bait_allowed(rod: String, bait: String) -> bool:
 	return bait in Database.fishing.rods[rod].baits or bait == str(secret_config().get("bait", ""))
@@ -9236,6 +9242,8 @@ func choose_bait_error(id: String) -> String:
 		return "Você ainda não tem uma vara"
 	if not bait_allowed(rod, id):
 		return "Essa vara não usa " + _lower_name(id)
+	if bait_resting(id):
+		return "O peixe dourado só volta amanhã"
 	return "Termine a pesca primeiro" if _fishing_busy() else ""
 
 
@@ -9487,7 +9495,7 @@ func lake_cast_error(piece: String = "") -> String:
 		return "Escolha a isca"
 	if inventory.count(bait) <= 0:
 		return "Sem " + _lower_name(bait)
-	if bait == str(secret_config().get("bait", "")) and golden_bitten_today():
+	if bait_resting(bait):
 		return "O peixe dourado só volta amanhã"
 	if piece != "" and not fishing.pieces.has(piece):
 		return "Você ainda não tem essa peça"

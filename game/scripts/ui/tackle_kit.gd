@@ -138,7 +138,7 @@ static func suggestion(interest: String = "") -> Dictionary:
 					break
 			if not out.has("rod"):
 				continue
-		if GameState.fishing.bait != bait and GameState.inventory.count(bait) > 0:
+		if GameState.fishing.bait != bait and GameState.inventory.count(bait) > 0 and not GameState.bait_resting(bait):
 			out["bait"] = bait
 		var piece := str(def.get("piece", ""))
 		if piece != "" and GameState.has_piece(piece) and GameState.fishing.piece != piece:
