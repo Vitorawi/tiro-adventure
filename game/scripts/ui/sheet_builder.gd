@@ -180,11 +180,9 @@ const CATEGORIES := {"food": "Comidas", "care": "Cuidados", "crop": "Colheitas",
 ## Mochila: lugar único com todos os itens e a ocupação de cada depósito ("12/30" ao construir).
 ## Com `only` (id de depósito: "fridge", "chest", "silo", "warehouse"), só o que mora nele. Ícone + quantidade por
 ## categoria; tocar abre o detalhe.
-## Folha em madeira ilustrada (mesmas peças da aba Mochila, `BagUi`).
+## Folha de madeira com o mesmo componente da aba Mochila.
 static func inventory_view(only: String = "") -> Control:
 	var list := InventoryList.new(only)
-	list.wood = true
-	list.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	list.set_meta("sheet_wood", true)
 	return tall(list)
 

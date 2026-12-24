@@ -162,7 +162,7 @@ func run() -> void:
  root.add_child(list)
  await process_frame
  check(list.find_child('Item_chew_ring',true,false)!=null,'argolinha na grade')
- list.choose_category('keepsake')
+ list.choose_storage('special')
  await process_frame
  check(list.find_child('Item_chew_ring',true,false)!=null,'filtro Para o Tiro')
  var detail: Control = load('res://scripts/ui/sheet_builder.gd').item_detail('chew_ring')

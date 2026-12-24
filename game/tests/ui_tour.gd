@@ -144,9 +144,9 @@ func _run() -> void:
 		await _start_main(1.5)
 		main.call("show_screen", &"bag")
 		await shot("i2_08_bag")
-		main.find_child("InventoryList", true, false).call("choose_category", "crop")
+		main.find_child("InventoryList", true, false).call("choose_storage", "silo")
 		await shot("i2_08_bag_filter", 0.4)
-		main.find_child("InventoryList", true, false).call("choose_category", "all")
+		main.find_child("InventoryList", true, false).call("choose_storage", "")
 		var gift_fill := int(state.call("storage_space", "fridge"))
 		state.get("inventory").add("egg", gift_fill)
 		state.call("_grant_automatic", "customer:lais:1", {"items": {"carrot_snack": 2}})
@@ -1338,7 +1338,7 @@ func _list_shots() -> void:
 	state.get("inventory").call("from_dict", {"carrot": 4, "wheat": 3, "dog_food": 5, "plank": 2})
 	main.call("show_screen", &"bag")
 	await create_timer(0.3).timeout
-	main.find_child("InventoryList", true, false).call("choose_category", "crop")
+	main.find_child("InventoryList", true, false).call("choose_storage", "silo")
 	await shot("g02_bag_filter")
 	state.get("progress").collection.red_scarf = true
 	state.call("equip", "red_scarf")
