@@ -18,6 +18,8 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "album_art_test",
+    "packs_test",
     "courage_test",
     "course_test",
     "course_window_test", "course_park_test", "course_street_test", "course_street2_test", "course_window_park_test", "course_window_street_test", "course_tutorial_test",
@@ -780,6 +782,9 @@
     },
     "album": {
       "paths": [
+        "game/tests/album_art_test.gd",
+        "game/scripts/ui/album_art.gd",
+        "tools/build_album_art.py",
         "game/tests/legend_rewards_test.gd",
         "game/tests/photo_hints_test.gd",
         "game/tests/fotos_07_shots.gd",
@@ -814,6 +819,7 @@
         "game/tests/fotos_10_shots.gd"
       ],
       "tests": [
+        "album_art_test",
         "legend_rewards_test",
         "ato3_chapters_test",
         "ato3_help_test",
@@ -1283,14 +1289,27 @@
     },
     "perf": {
       "paths": [
+        "game/tests/album_art_test.gd",
+        "game/scripts/ui/album_art.gd",
+        "tools/build_album_art.py",
         "game/scripts/util/perf_recorder.gd",
         "game/tests/perf_recorder_test.gd",
         "game/tests/perf_budget_test.gd",
-        "game/scripts/state/progression_state.gd"
+        "game/scripts/state/progression_state.gd",
+        "game/autoload/packs.gd",
+        "game/data/packs.json",
+        "game/scripts/ui/pack_gate.gd",
+        "game/web/packs.js",
+        "game/export_presets.cfg",
+        "tools/make_packs.gd",
+        "tools/build_packs.py",
+        "game/tests/packs_test.gd"
       ],
       "tests": [
+        "album_art_test",
         "perf_recorder_test",
-        "perf_budget_test"
+        "perf_budget_test",
+        "packs_test"
       ]
     }
   }

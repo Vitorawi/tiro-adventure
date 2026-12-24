@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Fotos do álbum baixadas sob demanda (24/12/2026, publicado a pedido do Vitor).** A arte do álbum saiu do `index.pck` (ver `docs/DEPLOY.md`). Testado nos testes nativos e no Chrome em modo celular; faltam iPhone/Safari e o CI.
+
 **O peixe dourado não fecha mais a lagoa (24/12/2026, publicado a pedido do Vitor).** Com a minhoca gorda escolhida e a mordida do dia já dada, a lagoa mostrava "O peixe dourado só volta amanhã" e não abria até as 6h. Agora entra outra isca sozinha (ou abre a folha da isca) e a minhoca gorda fica trancada com "Só volta amanhã". Junto: o toque na folha da vara/isca/ajuda não atravessa mais até um peixe atrás (abria o almanaque e fazia o `lake_game_test` falhar às vezes). Testes da pesca, `secret_stew_test`, `texts_test` e `content_test` PASS. Próximo: o Vitor confere no celular.
 
 **Baú logo depois do primeiro passeio (24/12/2026, publicado a pedido do Vitor).** O primeiro passeio premia 2 gravetos, o passo novo `park_chest` (cap. 12) manda montar o baú em casa e ele guarda 32. Testes da lista afetada e captura do guia (`praca_ch12_shots`) passaram; suíte inteira e campanha não rodaram. Próximo: o Vitor confere no celular.

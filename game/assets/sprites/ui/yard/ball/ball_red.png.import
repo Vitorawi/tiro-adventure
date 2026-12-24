@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/ball_red.png-62a19b1c448bf28215c63d83612e12db
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

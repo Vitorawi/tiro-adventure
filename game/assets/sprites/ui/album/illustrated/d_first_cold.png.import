@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/d_first_cold.png-dc2518e282cf73f2f45d0d80c931
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

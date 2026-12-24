@@ -102,6 +102,11 @@ static func _warm_screens() -> void:
 ## `duo` = id do amigo da Bolinha a dois (só no modo "ball", aberto na `YardBallGame`).
 static func start(mode: String, duo: String = "") -> void:
 	if is_instance_valid(current): return
+	# A Bolinha a dois usa o amigo correndo, que mora no pacote do passeio.
+	var packs: Array = ["quintal", "passeio"] if duo != "" else ["quintal"]
+	if not Packs.has_all(packs):
+		PackGate.open(packs, func() -> void: YardPlay.start(mode, duo))
+		return
 	var round := GameState.start_duo(duo) if duo != "" else GameState.start_yard_round(mode)
 	if round.has("error"):
 		Events.toast_requested.emit(str(round.error))

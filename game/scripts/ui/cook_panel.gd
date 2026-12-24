@@ -1764,6 +1764,9 @@ func _shake(node_name: String, board: Control = null) -> void:
 
 ## Abre o minigame por cima de tudo (filho da casca) e deixa a cozinha atualizar quando o prato entrar na fila.
 func start_together(spec: Dictionary) -> CookTogether:
+	if not Packs.has_all(["cozinha"]):
+		PackGate.open(["cozinha"], start_together.bind(spec))  # volta por aqui: o HUD do fogão se ajusta
+		return null
 	var host: Node = _find_main()
 	if host == null:
 		host = room.get_tree().root

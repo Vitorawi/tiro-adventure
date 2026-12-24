@@ -270,9 +270,12 @@ static func _missing_texture(id: String) -> Texture2D:
 	if _missing_cache.has(id):
 		return _missing_cache[id]
 	var art := PhotoCard.art_for(id, 0)
-	if art == null:
-		return null
+	return null if art == null else _miniature(id, art)
+
+
+static func _miniature(id: String, art: Texture2D) -> Texture2D:
 	var image := art.get_image()
+	image.clear_mipmaps()
 	image.resize(24, 24, Image.INTERPOLATE_LANCZOS)
 	for y in image.get_height():
 		for x in image.get_width():
@@ -284,6 +287,33 @@ static func _missing_texture(id: String) -> Texture2D:
 	return texture
 
 
+## A ilustração base de uma foto que falta chegou (jogo publicado): vira a miniatura cinza.
+static func _missing_arrived(art: Texture2D, id: String, ref: WeakRef) -> void:
+	var window := ref.get_ref() as Control
+	if window == null or art == null or window.has_node("MissingIllustration"):
+		return
+	var texture: Texture2D = _missing_cache[id] if _missing_cache.has(id) else _miniature(id, art)
+	_show_missing(window, texture)
+
+
+static func _show_missing(window: Control, texture: Texture2D) -> void:
+	var picture := TextureRect.new()
+	picture.name = "MissingIllustration"
+	picture.texture = texture
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.size = window.size
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.add_child(picture)
+
+
+static func _clear_window(window: Control) -> void:
+	for child in window.get_children():
+		window.remove_child(child)
+		child.free()
+
+
 ## Faltante: ilustração base em baixa resolução, cinza e escura. Segredo sem pista nunca carrega a arte.
 static func preview(id: String, width: float) -> Control:
 	if secret_hidden(id) or (GameState.album.has_photo(id) and GameState.photo_rarity(id) == 0):
@@ -291,20 +321,20 @@ static func preview(id: String, width: float) -> Control:
 	var card := PhotoCard.make(id, width, {"thumb": true, "lazy": true, "locked": not GameState.album.has_photo(id)})
 	if not GameState.album.has_photo(id):
 		var missing := _missing_texture(id)
+		var path := PhotoCard.art_resource_path(id, 0)
+		var window := card.get_node("Canvas/Window") as Control
 		if missing != null:
-			var window := card.get_node("Canvas/Window") as Control
-			for child in window.get_children():
-				window.remove_child(child)
-				child.free()
-			var picture := TextureRect.new()
-			picture.name = "MissingIllustration"
-			picture.texture = missing
-			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			picture.size = window.size
-			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			window.add_child(picture)
+			_clear_window(window)
+			_show_missing(window, missing)
+		elif path != "" and not AlbumArt.local(path):
+			# Só baixa quando a carta aparece na tela.
+			_clear_window(window)
+			window.add_child(PhotoCard.art_paper(window.size))
+			var watcher := VisibleOnScreenNotifier2D.new()
+			watcher.name = "ArtWatcher"
+			watcher.rect = Rect2(Vector2.ZERO, card.custom_minimum_size)
+			watcher.screen_entered.connect(AlbumArt.request.bind(path, _missing_arrived.bind(id, weakref(window))))
+			card.add_child(watcher)
 	return card
 
 

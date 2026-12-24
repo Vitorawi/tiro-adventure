@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/neck_stay_1.png-ff2b3df6adc91de9d65b01aa94b09
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/sit_4.png-9fe073eeea9428c5f31ebb5c8581ab28.ct
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

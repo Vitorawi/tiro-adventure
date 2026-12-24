@@ -1,4 +1,4 @@
-"""Imagens ilustradas grandes entram no pacote como WebP com perda (qualidade 0,9).
+"""Imagens ilustradas grandes entram no pacote como WebP com perda (qualidade 0,8).
 
 No navegador o Godot mantém o .pck inteiro na memória; no iPhone isso derrubava
 a página (pisca e recarrega). Sem perda, o álbum e os clipes do bebê somavam
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parent.parent / "game"
-QUALITY = "0.9"
+QUALITY = "0.8"
 GLOBS = [
     "assets/sprites/ui/album/illustrated/*.png.import",
     "assets/sprites/ui/album/rarities/*/*.png.import",

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/s_begging.png-ea4c178ef2f63cf943cb7a5c9dc4f5e
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

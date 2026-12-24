@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/tiro_ready_1.png-a4843a4a7388a9c6bf7646677d6c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

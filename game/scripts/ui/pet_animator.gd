@@ -643,6 +643,15 @@ func _animaref_load(clip: StringName) -> Array:
 	return _animaref_frames[clip]
 
 
+## Escondido (outra aba ou minijogo de tela cheia por cima): ficam só a idle e o clipe atual.
+## As outras folhas (10–17 MB cada) voltam sozinhas quando o clipe tocar de novo.
+func drop_hidden_clips() -> void:
+	for cached: StringName in _animaref_frames.keys():
+		if cached != IDLE and cached != _clip and not _animaref_frames[cached].is_empty():
+			_animaref_frames.erase(cached)
+			_animaref_used.erase(cached)
+
+
 ## Existe e é válido, sem carregar a folha (checagens de disponibilidade).
 func _animaref_has(clip: StringName) -> bool:
 	if _animaref_frames.has(clip): return not _animaref_frames[clip].is_empty()

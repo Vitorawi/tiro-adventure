@@ -59,6 +59,9 @@ var _to_lake := false  ## aberto por um toque num peixe da lagoa: o voltar fecha
 # --- API --------------------------------------------------------------------------------------------------------
 
 static func open(host: Node, fish_id := "", on_close := Callable()) -> FishAlmanac:
+	if not Packs.has_all(["lagoa"]):
+		PackGate.open(["lagoa"], func() -> void: FishAlmanac.open(host, fish_id, on_close), on_close)
+		return null
 	if is_instance_valid(_current) and not _current._closed:
 		_current._shut()
 	GameState.note_almanac_open()

@@ -187,6 +187,10 @@ static func start_training() -> LeashWalk:
 static func open(host: Node, route_id: String, options: Dictionary = {}) -> LeashWalk:
 	if is_instance_valid(current):
 		return null
+	var needs_pack := bool(options.get("training", false)) or LeashCourse.has_route(route_id)
+	if needs_pack and not Packs.has_all(["passeio"]):
+		PackGate.open(["passeio"], func() -> void: LeashWalk.open(host, route_id, options))
+		return null
 	WalksUi.focus_route = ""
 	var plan_data := GameState.start_leash_training() if bool(options.get("training", false)) else GameState.start_leash_walk(route_id, str(options.get("buddy", "")))
 	if plan_data.has("error"):

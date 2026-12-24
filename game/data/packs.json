@@ -1,0 +1,45 @@
+{
+  "_": "Pacotes de arte baixados sob demanda (autoload Packs). `folders` saem do index.pck (tools/build_packs.py grava um .pck por pacote e sincroniza o exclude_filter); `keep` = arquivos dessas pastas que os menus usam e ficam no principal.",
+  "packs": {
+    "quintal": {
+      "name": "Quintal do Tiro",
+      "folders": ["res://assets/sprites/ui/yard/ball", "res://assets/sprites/ui/yard/rain", "res://assets/sprites/ui/yard/anim", "res://assets/sprites/ui/trick/play", "res://assets/sprites/ui/trick/anim"],
+      "keep": [
+        "res://assets/sprites/ui/yard/ball/ball_*.png",
+        "res://assets/sprites/ui/yard/ball/balloon_pink.png",
+        "res://assets/sprites/ui/yard/ball/duck.png",
+        "res://assets/sprites/ui/yard/ball/star.png",
+        "res://assets/sprites/ui/yard/ball/hen_walk_0.png",
+        "res://assets/sprites/ui/yard/ball/tiro_jump_1.png",
+        "res://assets/sprites/ui/yard/ball/gift.png",
+        "res://assets/sprites/ui/yard/rain/basket_*.png",
+        "res://assets/sprites/ui/yard/rain/treat_strawberry.png",
+        "res://assets/sprites/ui/yard/rain/treat_apple.png",
+        "res://assets/sprites/ui/yard/rain/treat_bone.png",
+        "res://assets/sprites/ui/yard/rain/treat_gold.png",
+        "res://assets/sprites/ui/yard/rain/treat_cheese.png",
+        "res://assets/sprites/ui/yard/rain/jar.png",
+        "res://assets/sprites/ui/yard/rain/label.png"
+      ],
+      "probe": "res://assets/sprites/ui/yard/ball/cat_run_0.png"
+    },
+    "passeio": {
+      "name": "Passear junto",
+      "folders": ["res://assets/sprites/ui/leash/course"],
+      "keep": ["res://assets/sprites/ui/leash/course/bone.png"],
+      "probe": "res://assets/sprites/ui/leash/course/ball.png"
+    },
+    "lagoa": {
+      "name": "Lagoa da vovó",
+      "folders": ["res://assets/sprites/ui/lake"],
+      "keep": ["res://assets/sprites/ui/lake/book.png", "res://assets/sprites/ui/lake/fish_tucunare.png"],
+      "probe": "res://assets/sprites/ui/lake/water.webp"
+    },
+    "cozinha": {
+      "name": "Cozinhar junto",
+      "folders": ["res://assets/sprites/ui/cook_together/v3"],
+      "keep": [],
+      "probe": "res://assets/sprites/ui/cook_together/v3/chef_idle.png"
+    }
+  }
+}

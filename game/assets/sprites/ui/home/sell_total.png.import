@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/sell_total.png-6d93d66f6b6e4d2b7e0c757019f6b7
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

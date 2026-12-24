@@ -48,6 +48,11 @@ var _weak_row := 0
 var _lick_in := 6.0
 
 
+## Solta os quadros do Tiro cozinheiro ao fechar o minigame.
+static func release() -> void:
+	_textures.clear()
+
+
 static func texture(name: String) -> Texture2D:
 	if not _textures.has(name):
 		_textures[name] = load(DIR % name)

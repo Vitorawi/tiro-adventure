@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/ck_inv_box_hint.png-8d8b5397c9d2b6d4cfe603a5d
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

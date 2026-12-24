@@ -62,6 +62,11 @@ jobs:
           # Arte ilustrada sempre comprimida: o pacote inteiro fica na memória do celular (iPhone reinicia se crescer).
           python3 tools/web_lossy_imports.py
           ~/godot/godot --headless --path game --import
+          # Arte dos minijogos em pacotes à parte (baixados quando abertos). ANTES do export: o index.pck leva o
+          # data/pack_files.json dentro dele, então principal e pacotes nunca se desencontram.
+          GODOT_BIN=~/godot/godot python3 tools/build_packs.py build/web build/web/dev
+          # Fotos do álbum: arquivos soltos, baixados um por um (o index.pck leva o data/album_files.json).
+          python3 tools/build_album_art.py build/web build/web/dev
           export_channel() {
             local channel="$1" out="$2"
             echo "{ \"version\": \"$(git rev-parse --short HEAD)\", \"date\": \"$(TZ=America/Sao_Paulo date '+%d/%m %H:%M')\", \"channel\": \"$channel\" }" > game/data/version.json
