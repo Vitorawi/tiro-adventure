@@ -467,7 +467,7 @@ func _on_event(event: Dictionary) -> void:
 		"landed":
 			# O "plim": a isca chegou na altura dela.
 			var spot := Vector2(float(event.x), float(event.y))
-			fx.call("ripple", spot, 22.0, Color("ffe97a"))
+			fx.call("ripple", spot, 30.0, Color("ffe97a"))  # em volta da isca, sem tapar
 			fx.call("sparks", spot, Color("ffe97a"), 6, 70.0)
 			Haptics.tap()
 		"nibble":
@@ -732,7 +732,7 @@ func open_box(kind: String = "bait") -> void:
 	box.z_index = 55
 	add_child(box)
 	box.call("setup", self, _k, _height_u, kind)
-	_raise_exit()
+	box.z_index = 75  # o X da lagoa escurece junto: tocar fora fecha a folha
 	bench.call("refresh")
 	hud.call("refresh")
 
@@ -823,7 +823,7 @@ func _announce_rare(one: LakeFishing.Swimmer) -> void:
 	_rare_hold = 1.8
 	hud.call("unsight")
 	var color := Color("ffe36b") if one.rarity == 2 else Color("e9d6ff")
-	stage.fx.call("word", LakeArt.rarity_name(one.rarity) + "!", one.pos + Vector2(0.0, -view.length * 0.3 - 16.0), color, 26, 1.6, 20.0, "rare")
+	hud.call("rare_word", one.i, LakeArt.rarity_name(one.rarity) + "!", color)
 	stage.fx.call("sparks", one.pos, color, 10, 90.0)
 	if one.rarity >= 3:
 		stage.alert_left = 1.8

@@ -21,6 +21,10 @@ var _finger_on := false
 var _finger_alpha := 0.0
 var _trail := PackedVector2Array()
 var _challenge_left := 0.0
+var _rare_left := 0.0
+var _rare_i := -1
+var _rare_text := ""
+var _rare_color := Color.WHITE
 var _plank: StyleBoxTexture
 var _paper: StyleBoxTexture
 var _challenge_flash := 0.0  ## depois do lançamento a placa só pisca quando o número muda
@@ -135,6 +139,7 @@ func tick(delta: float) -> void:
 	_time += delta
 	_finger_alpha = move_toward(_finger_alpha, 1.0 if _finger_on else 0.0, delta * 9.0)
 	_challenge_left = maxf(0.0, _challenge_left - delta)
+	_rare_left = maxf(0.0, _rare_left - delta)
 	_challenge_flash = maxf(0.0, _challenge_flash - delta)
 	if game.run.state != "aim" and _challenge_flash <= 0.0 and _time >= _banner_until:
 		_challenge_left = 0.0
@@ -178,6 +183,7 @@ func _draw_plates() -> void:
 	_draw_depth()
 	_draw_cue()
 	_draw_challenge()
+	_draw_rare_word()
 	_draw_streak()
 	_draw_say()
 	_draw_sighted()
@@ -322,13 +328,37 @@ func _draw_say() -> void:
 
 
 ## Etiqueta do primeiro avistamento, junto do peixe.
+func rare_word(i: int, text: String, color: Color) -> void:
+	_rare_i = i
+	_rare_text = text
+	_rare_color = color
+	_rare_left = 1.7
+
+
+## "Raro!" perto do peixe e na frente de tudo; se a placa do desafio está em cima, vai por baixo dele.
+func _draw_rare_word() -> void:
+	if _rare_left <= 0.0 or game.stage == null:
+		return
+	var view := game.stage.fish_view(_rare_i)
+	if view == null:
+		return
+	var at := view.position + Vector2(0.0, -view.length * 0.3 - 18.0)
+	if at.y < game.stage.surface + 66.0:
+		at.y = view.position.y + view.length * 0.3 + 22.0
+	var wide := _font.get_string_size(_rare_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var pos := Vector2(clampf(at.x - wide * 0.5, 8.0, 352.0 - wide), at.y + 9.0)
+	var a := clampf(_rare_left * 3.0, 0.0, 1.0)
+	_plates.draw_string_outline(_font, pos, _rare_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 7, Color(INK, a))
+	_plates.draw_string(_font, pos, _rare_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(_rare_color, a))
+
+
 func unsight() -> void:
 	_sight_left = 0.0
 
 
 func _draw_sighted() -> void:
-	if _sight_left <= 0.0 or game.stage == null:
-		return
+	if _sight_left <= 0.0 or game.stage == null or game.stage.fx.call("has_hint"):
+		return  # com dica na tela a etiqueta espera
 	var view := game.stage.fish_view(_sight_i)
 	if view == null:
 		return

@@ -698,8 +698,12 @@ func _line_color(heat: float) -> Color:
 
 func _lure_ring_offset() -> Vector2:
 	var id := _bait_piece()
-	var unit := 0.26 / 1.0
-	return (LakeArt.anchor(id, "ring") - Vector2(LakeArt.size(id).x * 0.5, LakeArt.size(id).y * 0.55)) * LakeArt.PX * unit
+	return (LakeArt.anchor(id, "ring") - Vector2(LakeArt.size(id).x * 0.5, LakeArt.size(id).y * 0.55)) * _lure_scale(id)
+
+
+## A isca tem o maior lado com 34 u: dá para ver qual é.
+func _lure_scale(id: String) -> float:
+	return 34.0 / maxf(LakeArt.size(id).x, LakeArt.size(id).y)
 
 
 func _bait_piece() -> String:
@@ -1018,13 +1022,13 @@ func _draw_lure() -> void:
 		return
 	var id := _bait_piece()
 	var at := _line_end - _lure_ring_offset()
-	var unit := 0.26
-	var size_u := LakeArt.size(id) * LakeArt.PX * unit
+	var size_u := LakeArt.size(id) * _lure_scale(id)
 	var moving := run.state == "lure" and run.lure_vel.length() > 30.0
 	if run.state != "aim":
 		var pulse := 1.0 if reduced else 1.0 + 0.12 * sin(time * 5.0)
-		_gear.draw_circle(at, 21.0 * pulse, Color(1.0, 0.98, 0.74, 0.20), true, -1.0, true)
-		_gear.draw_circle(at, 13.0 * pulse, Color(1.0, 0.98, 0.74, 0.22), true, -1.0, true)
+		# O brilho fica atrás e bem leve, sem virar uma bolinha.
+		for ring in 4:
+			_gear.draw_circle(at, (30.0 - ring * 4.0) * pulse, Color(1.0, 0.99, 0.82, 0.055), true, -1.0, true)
 		if str(run.plan.piece) == "glow":
 			_gear.draw_circle(at, 46.0 * pulse, Color(0.75, 1.0, 0.45, 0.16), true, -1.0, true)
 	var wiggle := 0.0

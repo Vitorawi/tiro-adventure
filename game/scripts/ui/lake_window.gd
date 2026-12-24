@@ -18,6 +18,11 @@ static func open(host: Node, title: String, height: float, on_close: Callable, w
 	var frame := FrameCard.new(title, on_close, with_x)
 	host.add_child(frame)
 	frame.fit(height)
+	# Janela baixa espreme muito a faixa do meio da moldura: com mipmap a madeira lateral vira um borrão.
+	if height < 320.0:
+		var art := frame.get_node_or_null("Art") as Control
+		if art != null:
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	frame.position = Vector2(FrameCard.rest_x(), FrameCard.rest_y(frame.size.y))
 	return frame
 

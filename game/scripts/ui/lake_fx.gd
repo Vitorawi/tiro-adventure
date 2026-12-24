@@ -245,6 +245,11 @@ func legend_banner(text: String) -> void:
 
 # --- Desenho ---------------------------------------------------------------------------------------------------
 
+## Há um cartãozinho de dica na tela (a etiqueta de avistado espera).
+func has_hint() -> bool:
+	return _want_zone.has_area()
+
+
 func _draw() -> void:
 	_want_zone = Rect2()
 	if stage == null or stage.run == null:
@@ -752,13 +757,13 @@ func _draw_bite() -> void:
 	draw_set_transform(lure + Vector2(0.0, -70.0) + lift, -PI * 0.5, Vector2.ONE)
 	draw_texture_rect(arrow, Rect2(-box * 0.5, box), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var hand := LakeArt.tex("hand")
-	var unit := LakeArt.size("hand") * 0.8
-	var finger := LakeArt.anchor("hand", "finger") * 0.8
-	side = 1.0 if lure.x < 270.0 else -1.0
-	draw_texture_rect(hand, Rect2(lure + Vector2(side * 46.0, -44.0) + lift * 1.4 - finger, unit), false)
-	if not hush:  # na aula o balão da vovó já diz
-		_text(Vector2(lure.x, lure.y + 68.0), "Puxe!", 40, SUN, 1.0, 10)
+	if not hush:  # na aula a mão é a da vovó
+		var hand := LakeArt.tex("hand")
+		var unit := LakeArt.size("hand") * 0.8
+		var finger := LakeArt.anchor("hand", "finger") * 0.8
+		side = 1.0 if lure.x < 270.0 else -1.0
+		draw_texture_rect(hand, Rect2(lure + Vector2(side * 46.0, -44.0) + lift * 1.4 - finger, unit), false)
+	_text(Vector2(lure.x, lure.y + 68.0), "Puxe!", 40, SUN, 1.0, 10)
 
 
 ## Seta gorda com contorno, apontando para `dir`.
@@ -890,8 +895,12 @@ func _draw_edges() -> void:
 	var inner := [Vector2(deep, deep), Vector2(360 - deep, deep), Vector2(360 - deep, h - deep), Vector2(deep, h - deep)]
 	var clear := Color(color, 0.0)
 	var edge := Color(color, minf(1.0, color.a * 1.5))
-	for i in 4:
-		var next := (i + 1) % 4
+	var sides := stage.run.state == "bite"  # na mordida só um leve dos lados: em cima e embaixo sujava a tela
+	if sides:
+		edge.a *= 0.55
+		inner = [Vector2(deep, 0), Vector2(360 - deep, 0), Vector2(360 - deep, h), Vector2(deep, h)]
+	for i in ([1, 3] if sides else [0, 1, 2, 3]):
+		var next: int = (i + 1) % 4
 		draw_polygon(PackedVector2Array([out[i], out[next], inner[next], inner[i]]), PackedColorArray([edge, edge, clear, clear]))
 
 

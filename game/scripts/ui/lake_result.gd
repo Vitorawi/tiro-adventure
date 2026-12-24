@@ -46,6 +46,9 @@ func setup(p_game: LakeGame, p_out: Dictionary, _k: float, height_u: float) -> v
 	var tall := WATER_H + 122.0 + extras.size() * 36.0 + (26.0 if full else 0.0) + 56.0
 	_window = LakeWindow.open(self, _head(), tall, Callable(), false)
 	_window.name = "ResultCard"
+	var title := _window.find_child("RibbonTitle", true, false) as Label
+	if title != null and title.text.length() > 14:
+		title.position.y += 3.0  # letra menor: desce para o meio da placa
 	_window.gui_input.connect(_gui_input)
 	# Logo abaixo da linha d'água (o Tiro no deque fica à vista), sem sair da tela.
 	var under := LakeStage.surface_for(height_u) * (size.x / 360.0) - 40.0

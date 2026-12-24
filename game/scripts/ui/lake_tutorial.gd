@@ -543,7 +543,7 @@ func _hole() -> Rect2:
 			if run.suitor >= 0:
 				return Rect2(game.stage.to_view(run.fish[run.suitor].pos) - Vector2(70, 80), Vector2(140, 130))
 		"bite":
-			return Rect2(game.stage.to_view(run.lure) - Vector2(70, 112), Vector2(140, 172))
+			return Rect2(game.stage.to_view(run.lure) - Vector2(80, 112), Vector2(160, 206))
 		"knots":
 			return Rect2(4, 6, 122, 52)
 		"book":
@@ -588,6 +588,7 @@ func _draw() -> void:
 		_view.draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), DIM)
 		_view.draw_rect(Rect2(hole.end.x, hole.position.y, 360 - hole.end.x, hole.size.y), DIM)
 		var beat := 0.0 if Motion.reduced else 2.0 * sin(_time * 6.0)
+		_round_hole(hole, 18.0)
 		var ring := StyleBoxFlat.new()
 		ring.draw_center = false
 		ring.border_color = SUN
@@ -622,6 +623,19 @@ func _draw() -> void:
 	else:
 		skip_rect = Rect2()
 	_draw_hand()
+
+
+## Escurece os cantos do recorte, para a parte clara acompanhar a moldura redonda.
+func _round_hole(hole: Rect2, radius: float) -> void:
+	var corners := [[hole.position, Vector2(1, 1), PI], [Vector2(hole.end.x, hole.position.y), Vector2(-1, 1), PI * 1.5],
+			[hole.end, Vector2(-1, -1), 0.0], [Vector2(hole.position.x, hole.end.y), Vector2(1, -1), PI * 0.5]]
+	for corner: Array in corners:
+		var at: Vector2 = corner[0]
+		var center := at + (corner[1] as Vector2) * radius
+		var points := PackedVector2Array([at])
+		for i in 7:
+			points.append(center + Vector2.from_angle(float(corner[2]) + PI * 0.5 * i / 6.0) * radius)
+		_view.draw_colored_polygon(points, DIM)
 
 
 ## Longe do que está aceso; sem buraco, acima da bancadinha.

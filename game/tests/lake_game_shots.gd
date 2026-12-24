@@ -418,6 +418,7 @@ func _gif() -> void:
 func _still(file: String) -> void:
 	if game.get("phase") == "play" and _run_of().get("state") != "bite":
 		game.call("_watch", 0.05)
+	(game.get("stage") as Node).get("fx").call("tick", 0.6)  # respingos passageiros não ficam congelados na foto
 	var stage: Node = game.get("stage")
 	stage.call("render", 1.0, 0.0)
 	stage.get("fx").call("queue_redraw")
@@ -626,7 +627,7 @@ func _dica_shots() -> void:
 	await _close()
 
 
-## ~15 s: arrastar, pulinhos, beliscada, puxar para cima; depois um vai embora e outro chega.
+## Uma pescaria inteira: mirar, arrastar, pulinhos, beliscada, puxar, briga, rede e cartão.
 func _gif_control() -> void:
 	var dir := out.path_join("../gif_controle").simplify_path()
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -635,6 +636,7 @@ func _gif_control() -> void:
 	var fishing: RefCounted = state.get("fishing")
 	(fishing.get("records") as Dictionary).clear()
 	(fishing.get("known") as Dictionary).clear()
+	(state.get("progress").seen as Dictionary)["ui:lake_control_2"] = true  # sem a folha "Mudou!" no começo
 	var fish: RefCounted = null
 	for attempt in 30:
 		await _open(2, "bamboo_rod", "bait_worm", "")
@@ -678,16 +680,12 @@ func _gif_control() -> void:
 	n = await _clip(dir, n, 4, func(_i: int) -> void: run.call("move", 0.0, -8.0))
 	brain = bot.get("Brain").new("good", bot.get("SKILLS"), 3)
 	game.set("robot", func(now_run: Object) -> void: brain.call("think", now_run))
-	n = await _clip(dir, n, 24, func(_i: int) -> void: pass)
-	# Outra pescaria: um vai embora e outro chega.
-	await _open(2, "bamboo_rod", "bait_worm", "")
-	run = _run_of()
-	n = await _clip(dir, n, 8, func(_i: int) -> void: pass)
-	for one: RefCounted in run.get("fish"):
-		if one.get("present"):
-			run.call("_depart", one)
-			break
-	n = await _clip(dir, n, 55, func(_i: int) -> void: pass)
+	# A briga inteira, a rede e o cartão.
+	var tail := 0
+	while n < 600 and tail < 18:
+		n = await _clip(dir, n, 1, func(_i: int) -> void: pass)
+		if str(game.get("phase")) == "card":
+			tail += 1
 	print("gif frames ", n)
 
 
