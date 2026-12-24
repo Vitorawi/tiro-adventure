@@ -39,6 +39,10 @@ func _coins() -> int:
 func _drain() -> void:
 	for id: String in db.get("fishing").fish:
 		state.get("inventory").call("remove", id, _count(id))
+	# As pescarias repetidas não podem parar por falta de isca (quantas saem depende da semente do save).
+	var bait := str(_f().bait)
+	if bait != "" and _count(bait) < 5:
+		state.get("inventory").call("add", bait, 20)
 
 
 func _fresh(level: int = 2, rod: String = "bamboo_rod", bait: String = "bait_worm", piece: String = "", legend: String = "") -> void:
@@ -232,7 +236,7 @@ func _run() -> void:
 	# 9. Lenda: foto e moedas, sem item; no máximo uma por dia, do nível 5.
 	_fresh(5, "reel_rod", "bait_dough", "", "legend_barriguda")
 	var legend := {}
-	for n in 20:
+	for n in 60:
 		var before := _coins()
 		out = _catch("good", 100 + n)
 		if not out.is_empty() and bool(out.legend) and bool(out.caught):
@@ -251,9 +255,10 @@ func _run() -> void:
 			break
 		_drain()
 	state.set("_dev_lake_legend", "")
+	_drain()
 	for n in 30:
 		var plan: Dictionary = state.call("start_lake_cast", "")
-		check(str(plan.get("legend", "?")) == "", "9: só uma lenda por dia")
+		check(str(plan.get("legend", "?")) == "", "9: só uma lenda por dia " + str(state.call("lake_cast_error", "")))
 	state.set("test_time", t + 86400.0 * 2)
 	var again_seen := 0
 	for n in 60:

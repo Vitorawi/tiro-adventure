@@ -147,6 +147,11 @@ func _run() -> void:
 	check(_land("legend_vovo"), "pegou o Vovô")
 	await create_timer(0.3).timeout
 	check(_trophy(room, "legend_vovo").visible and not _trophy(room, "legend_barriguda").visible, "um troféu só, o da última lenda")
+	# O Tiro contorna o troféu que está na sala.
+	for n in 30:
+		var from: Vector2 = room.call("random_floor_point", Vector2(300, 420))
+		for point: Vector2 in room.call("find_path", from, room.call("random_floor_point", from)):
+			check(point.distance_to(Vector2(392, 424)) > 6.0, "caminho não passa por dentro do troféu")
 	room.queue_free()
 	await process_frame
 	print("LEGEND REWARDS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)

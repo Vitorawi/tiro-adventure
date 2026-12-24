@@ -160,7 +160,9 @@ func _check_paths(room: Control) -> void:
 	var obstacles: Array[PackedVector2Array] = []
 	for object: Dictionary in data.objects:
 		# Obra comunitária ainda não começada não ocupa o chão (só a marcação translúcida).
-		if object.has("footprint") and not object.has("project"):
+		# Lembrança da Casa ainda não ganha (troféu de lenda) também não.
+		var waiting: bool = object.get("requirements", {}).has("house") and not bool(root.get_node("GameState").call("house_has", str(object.id)))
+		if object.has("footprint") and not object.has("project") and not waiting:
 			obstacles.append(_polygon(object.footprint))
 	for obstacle: Dictionary in data.get("obstacles", []):
 		obstacles.append(_polygon(obstacle.polygon))

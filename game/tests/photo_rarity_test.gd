@@ -100,8 +100,8 @@ func _run() -> void:
 	for entry: Dictionary in db.album.photos:
 		var section := str(entry.section)
 		if section == "story": check(not bool(entry.get("repeatable", false)), "história não repete: " + str(entry.id))
-		# O peixe dourado (missão secreta da vovó) é uma conquista de uma vez só, na seção Truques.
-		if section in ["tricks", "sleep"] and str(entry.id) != "s_golden_fish": check(bool(entry.get("repeatable", false)), "momento que repete: " + str(entry.id))
+		# O peixe dourado e as lendas da lagoa são conquistas de uma vez só, na seção Truques.
+		if section in ["tricks", "sleep"] and str(entry.on) != "fished": check(bool(entry.get("repeatable", false)), "momento que repete: " + str(entry.id))
 
 	# Os prêmios de coleção (etapa 10) mexem nas moedas: este teste mede só custos, então os desliga (album_rewards_test cobre eles).
 	cards["rewards"] = {}
