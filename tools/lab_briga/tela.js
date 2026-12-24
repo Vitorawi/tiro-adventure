@@ -20,6 +20,7 @@ reducedQuery.addEventListener?.('change', (e) => { reduced = e.matches; });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const toward = (v, goal, step) => (v < goal ? Math.min(goal, v + step) : Math.max(goal, v - step));
+const backOut = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
 const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const mixColor = (a, b, k) => {
   const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
@@ -71,7 +72,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const safeProbe = document.getElementById('safe');
 const view = { w: 0, h: 0, k: 1, H: 780, ox: 0, oy: 0, dpr: 1, safeTop: 0, safeBottom: 0 };
 const geo = {};                                        // posições em u que só mudam com o tamanho
-let backdrop = null, backdropKey = '';
+const backdrops = {};                                  // água, margem e deque prontos, um por profundidade
 
 function resize() {
   view.w = innerWidth; view.h = innerHeight;
@@ -97,7 +98,7 @@ function resize() {
   back.left = `${view.ox + 8 * view.k}px`;
   back.top = `${view.oy + geo.top * view.k + 2}px`;
   document.documentElement.style.setProperty('--palco', `${Math.max(320, Math.round(360 * view.k))}px`);
-  backdropKey = '';
+  clearBackdrops();
   if (finger.id !== null) anchorFinger();
 }
 
@@ -106,8 +107,9 @@ function paintBackdrop(water) {
   const scale = view.k * view.dpr;
   const key = `${water}:${canvas.width}x${canvas.height}`;
   const names = [`agua_${water}`, 'margem', 'pier', 'bucket'];
-  if (key === backdropKey) return;
-  backdrop = backdrop || document.createElement('canvas');
+  const slot = backdrops[water] || (backdrops[water] = { canvas: null, key: '' });
+  if (key === slot.key) return slot.canvas;
+  const backdrop = slot.canvas = slot.canvas || document.createElement('canvas');
   backdrop.width = Math.round(360 * scale); backdrop.height = Math.round(view.H * scale);
   const g = backdrop.getContext('2d', { alpha: false });
   g.scale(scale, scale);
@@ -117,8 +119,10 @@ function paintBackdrop(water) {
   if (ready(name)) g.drawImage(IMG[name], 0, geo.S, 360, Math.max(ARTE[name].h, view.H - geo.S));
   if (ready('pier')) g.drawImage(IMG.pier, 122 - ARTE.pier.end[0], geo.S - 62 - ARTE.pier.end[1], ARTE.pier.w, ARTE.pier.h);
   if (ready('bucket')) { const b = ARTE.bucket; g.drawImage(IMG.bucket, 4, geo.S - 62 - b.h * 0.82 + 2, b.w * 0.82, b.h * 0.82); }
-  if (names.every(ready)) backdropKey = key;
+  if (names.every(ready)) slot.key = key;
+  return backdrop;
 }
+function clearBackdrops() { for (const k in backdrops) backdrops[k].key = ''; }
 
 // Brilhos prontos (nada de shadowBlur nem filtro durante o desenho).
 function makeGlow(r, g, b, core = 0.25) {
@@ -204,8 +208,10 @@ document.fonts?.load?.(`700 40px Fredoka`).catch(() => {});
 
 // ---------------------------------------------------------------- estado da tela
 
-let duel = null, mode = 'menu';            // 'menu' | 'fight' | 'over'
+let duel = null, mode = 'menu';            // 'menu' | 'lake' (a lagoa viva) | 'fight' | 'over'
+let flow = 'treino', called = null;        // de onde veio a briga e a chamada que veio antes (registro)
 let chosen = { fish: 'lambari', diff: store.get('lab.dif', 'normal') };
+let practice = store.get('lab.v3.treino', 'chamar') === 'brigar' ? 'brigar' : 'chamar';
 if (!['calmo', 'normal', 'bravo'].includes(chosen.diff)) chosen.diff = 'normal';
 let clock = 0, last = 0, acc = 0, alpha = 1, paused = false, frames = 0, fightTime = 0;
 let freeze = null;                         // 'toque' | 'solte': a primeira vez congela
@@ -224,7 +230,7 @@ function resetFx() {
     first: false, begunAt: -1, ok: 0, gold: 0, ringPop: 0, ringShow: 0, red: 0, redA: 0, shake: 0, flash: 0,
     word: '', wordColor: CREAM, wordAge: 0, knot: 0, perfect: 0, power: 0, offFor: 0, turned: 0, learned: {}, lies: 0, lieOn: false,
     fishX: 180, fishY: 0, fishV: 0, face: 1, faceS: 1, pull: 0, rage: 0, rageAge: 9, bend: 0, bendV: 0, pose: '', joy: 0,
-    super: 0, burstAt: -9, bubbleWait: 0, rockShake: 0, rockStill: 0, shown: 0, coins: 0, falls: [], lastPaw: { x: 0, y: 0 }, flow: 0, spin: 1, endX: 0, endY: 0,
+    super: 0, enter: null, dissolve: 0, hooked: 0, hookWord: '', rod: null, burstAt: -9, bubbleWait: 0, rockShake: 0, rockStill: 0, shown: 0, coins: 0, falls: [], lastPaw: { x: 0, y: 0 }, flow: 0, spin: 1, endX: 0, endY: 0,
   });
   parts = [];
 }
@@ -268,7 +274,16 @@ function drawParts(dt) {
     if (p.kind !== 'chip') { p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; }
     const k = p.t / p.life;
     if (p.kind === 'ring') { ctx.globalAlpha = 1 - k; ring(p.x, p.y, 14 + 34 * k, 4.5 * (1 - k) + 1, '#fff'); ctx.globalAlpha = 1; continue; }
+    if (p.kind === 'gold') {                               // bolinha do caminho estourando
+      ctx.globalAlpha = 1 - k; ring(p.x, p.y, 5 + 15 * k, 3 * (1 - k) + 0.6, '#ffe680'); ctx.globalAlpha = 1; continue;
+    }
     if (p.kind === 'bolt') { piece('spark', p.x, p.y, p.r, 1 - k * k); continue; }
+    if (p.kind === 'fly') {                                // faísca dourada voando do peixe até a patinha do placar
+      if (p.sx === undefined) { p.sx = p.x; p.sy = p.y; }
+      const e = k * k;
+      p.x = lerp(p.sx, 332, e) + Math.sin(Math.PI * k) * (p.ax - p.sx); p.y = lerp(p.sy, geo.top + 24, e); p.vx = p.vy = 0;
+      glow('gold', p.x, p.y, 16, 0.9); circle(p.x, p.y, p.r * (1 - 0.4 * k), '#fff3a0'); continue;
+    }
     if (p.kind === 'splash') { piece('splash', p.x, p.y - 14 * k, p.r * (0.6 + 0.6 * smooth(0, 0.4, k)), 1 - k * k); continue; }
     ctx.globalAlpha = 1 - k * k;
     if (p.kind === 'bub') { ring(p.x, p.y, p.r, 1.4, '#e8fbff'); circle(p.x - p.r * 0.35, p.y - p.r * 0.35, p.r * 0.28, '#fff'); }
@@ -292,6 +307,7 @@ function start(fish, diff, seed) {
   if (!FISH[fish]) return;
   if (!loaded) { pending = { fish, diff: diff || chosen.diff, seed }; markPending(); return; }
   chosen = { fish, diff: diff || chosen.diff };
+  flow = 'treino'; called = null;
   duel = new Duel(fish, { diff: chosen.diff, seed: seed || 1 + Math.floor(Math.random() * 100000) });
   mode = 'fight'; freeze = null; toqueWant = false; lessonSteps = 0; hitstop = 0; acc = 0; alpha = 1; fightTime = 0; frames = 0; record = null;
   resetFx();
@@ -303,27 +319,48 @@ function start(fish, diff, seed) {
   document.activeElement?.blur?.();
 }
 
+/** Fisgou: a briga começa na mesma cena, com o mesmo peixe saindo da isca para o lugar dele. */
+function enterFight(call, from) {
+  const clean = from.clean;
+  start(call.id, call.diff);
+  flow = from.flow; called = from.record; fx.rod = from.rod;
+  fx.fishX = from.x; fx.fishY = from.y; fx.face = fx.faceS = -1;
+  fx.enter = { t: reduced ? 1 : 0, y: view.H - 104 - geo.safeBottom, size: from.size };
+  fx.dissolve = reduced ? 0.2 : 0.25;                      // a água da lagoa vira a água da briga
+  fx.hooked = 0.5; fx.hookWord = from.perfect ? 'Perfeito!' : 'Fisgou!';
+  if (clean) {                                             // chamou sem susto: a força do Tiro já começa na metade
+    duel.power = 0.5;
+    if (!reduced) for (let i = 0; i < 9; i++) add({ kind: 'fly', x: from.x, y: from.y, ax: from.x + (i - 4) * 16, life: 0.55 + i * 0.03, r: 5 });
+  }
+  drops(from.x, from.y, 10, 80);
+}
+
+const styleOf = (id) => (practice === 'chamar' ? self.Lago.FISH[id].dance : FISH[id].style);
+
 function markPending() {
   for (const card of view$('grade').children) {
     const waiting = !!pending && card.dataset.fish === pending.fish;
-    card.querySelector('small').textContent = waiting ? 'Carregando...' : FISH[card.dataset.fish].style;
+    card.querySelector('small').textContent = waiting ? 'Carregando...' : styleOf(card.dataset.fish);
     card.setAttribute('aria-busy', String(waiting));
   }
 }
 
 loading.then(() => {
-  loaded = true; backdropKey = '';
+  loaded = true; clearBackdrops();
   const p = pending; pending = null;
-  if (p && mode === 'menu') start(p.fish, p.diff, p.seed);
+  if (p && mode === 'menu') { if (p.lake) toLake(null); else if (p.call) toLake(p.fish, p.seed); else start(p.fish, p.diff, p.seed); }
 });
 
 function menu() {
   // desistiu no meio da luta: também vale para calibrar
   if (mode === 'fight' && duel && fx.begunAt >= 0 && duel.time - fx.begunAt >= 3) keep({ reason: 'quit' });
   pending = null;
+  if (mode === 'lake') lagoa.quit();
+  called = null;
   duel = null; mode = 'menu'; freeze = null; resetFx(); dropFinger(false);
   view$('resultado').hidden = true; view$('voltar').hidden = true;
   buildCards();
+  view$('ir').textContent = 'Ir para a lagoa';
   view$('comeco').hidden = false;
 }
 
@@ -408,9 +445,10 @@ function events() {
 }
 
 /** Guarda o registro da partida (também quando desiste no meio). */
+const newId = () => Date.now().toString(36) + Array.from({ length: 4 }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
 function keep(extra) {
-  const id = Date.now().toString(36) + Array.from({ length: 4 }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
-  record = { id, data: Object.assign(duel.report(), { vote: null, liked: false, at: Date.now(), w: innerWidth, h: innerHeight, fps: fightTime > 0.5 ? Math.round(frames / fightTime) : null }, extra) };
+  const id = newId();
+  record = { id, data: Object.assign(duel.report(), { vote: null, liked: false, flow, callId: called ? called.id : null, at: Date.now(), w: innerWidth, h: innerHeight, fps: fightTime > 0.5 ? Math.round(frames / fightTime) : null }, extra) };
   save();
 }
 
@@ -427,10 +465,15 @@ const bestStars = (fish, diff) => store.get(`lab.estrelas.${diff}.${fish}`, 0);
 
 // Banco da hospedagem, se existir. Uma gravação por vez e erros calados.
 const database = self.claude?.use ? Promise.resolve().then(() => self.claude.use('db')).catch(() => null) : Promise.resolve(null);
-function save() {
-  if (!record) return;
-  const { id, data } = record, copy = JSON.parse(JSON.stringify(data));
-  writes = (writes || Promise.resolve()).then(() => database).then((db) => db && db.doc(`brigas/${id}`).set(copy)).catch(() => {});
+function write(path, data) {
+  const copy = JSON.parse(JSON.stringify(data));
+  writes = (writes || Promise.resolve()).then(() => database).then((db) => db && db.doc(path).set(copy)).catch(() => {});
+}
+function save() { if (record) write(`brigas/${record.id}`, record.data); }
+function saveCall(call, from) {
+  const rec = { id: newId(), data: Object.assign(call.report(), { vote: null, flow: from, at: Date.now(), w: innerWidth, h: innerHeight, fps: null }) };
+  write(`chamadas/${rec.id}`, rec.data);
+  return rec;
 }
 
 // ---------------------------------------------------------------- telas em HTML
@@ -450,18 +493,31 @@ function buildCards() {
     b.type = 'button'; b.className = 'cartao'; b.dataset.fish = id;
     b.innerHTML = `<span class="foto"><img data-art="peixe_${id}" src="${artSrc(`peixe_${id}`)}" alt=""></span><b></b><small></small><span class="estrelas"></span>`;
     b.querySelector('b').textContent = f.name;
-    b.querySelector('small').textContent = f.style;
+    b.querySelector('small').textContent = styleOf(id);
     starsInto(b.querySelector('.estrelas'), bestStars(id, chosen.diff));
-    b.addEventListener('click', () => start(id, chosen.diff));
+    b.addEventListener('click', () => {
+      if (practice === 'brigar') start(id, chosen.diff);
+      else if (loaded) toLake(id);
+      else { pending = { fish: id, call: true }; markPending(); }
+    });
     grid.appendChild(b);
   }
   for (const b of view$('dificuldade').children) b.setAttribute('aria-pressed', String(b.dataset.d === chosen.diff));
+  for (const b of view$('treino').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === practice));
   markPending();
 }
 
 for (const b of view$('dificuldade').children) {
   b.addEventListener('click', () => { chosen.diff = b.dataset.d; store.set('lab.dif', chosen.diff); buildCards(); });
 }
+
+for (const b of view$('treino').querySelectorAll('button')) {
+  b.addEventListener('click', () => { practice = b.dataset.t; store.set('lab.v3.treino', practice); buildCards(); });
+}
+view$('ir').addEventListener('click', () => {
+  if (loaded) toLake(null);
+  else { pending = { lake: true }; view$('ir').textContent = 'Carregando...'; }
+});
 
 const TIPS = { off: 'Siga a patinha com o dedo', edge: 'Não deixe ele chegar na ponta', red: 'Ficou vermelha? Tire o dedo',
   free: 'Dourada? Segure e siga', idle: 'Grudou? Sacuda sem parar' };
@@ -480,34 +536,51 @@ function showResult() {
   const tip = !won && TIPS[d.lastFail];
   view$('r-dica').textContent = tip || '';
   view$('r-dica').hidden = !tip;
-  for (const b of view$('r-voto').children) b.setAttribute('aria-pressed', 'false');
+  const scares = called ? called.data.scares : 0;
+  view$('r-chamada').textContent = !called ? '' : scares === 0 ? 'Chamou sem susto!' : scares === 1 ? '1 susto' : `${scares} sustos`;
+  view$('r-chamada').hidden = !called;
+  view$('voto-chamar').hidden = !called;
+  view$('r-denovo').textContent = flow === 'lagoa' ? 'Pescar de novo' : 'De novo';
+  for (const b of sheet.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', 'false');
   view$('r-gostei').setAttribute('aria-pressed', 'false');
   view$('r-mais').hidden = !(won && d.stars() === 3 && d.diff !== 'bravo');
+  view$('r-outro').textContent = flow === 'lagoa' ? 'Sair' : 'Outro peixe';
   view$('voltar').hidden = true;
   sheet.hidden = false;
   sheet.scrollTop = sheet.scrollHeight;
 }
 
-for (const b of view$('r-voto').children) {
-  b.addEventListener('click', () => {
-    if (!record) return;
-    record.data.vote = b.dataset.v;
-    for (const o of view$('r-voto').children) o.setAttribute('aria-pressed', String(o === b));
-    save();
-  });
+function votes(id, target, send) {
+  for (const b of view$(id).children) {
+    b.addEventListener('click', () => {
+      const rec = target();
+      if (!rec) return;
+      rec.data.vote = b.dataset.v;
+      for (const o of view$(id).children) o.setAttribute('aria-pressed', String(o === b));
+      send(rec);
+    });
+  }
 }
+votes('r-voto', () => record, save);
+votes('r-voto-chamar', () => called, (rec) => write(`chamadas/${rec.id}`, rec.data));
 view$('r-gostei').addEventListener('click', () => {
   if (!record) return;
   record.data.liked = !record.data.liked;
   view$('r-gostei').setAttribute('aria-pressed', String(record.data.liked));
   save();
 });
-view$('r-denovo').addEventListener('click', () => start(duel.id, duel.diff));
+/** Repete o mesmo começo: a lagoa com a mesma isca, ou o mesmo treino. */
+function again(fish, diff) {
+  if (flow === 'lagoa') toLake(null, 0, lagoa.baitId);
+  else if (called) toLake(fish);
+  else start(fish, diff);
+}
+view$('r-denovo').addEventListener('click', () => again(duel.id, duel.diff));
 view$('r-outro').addEventListener('click', menu);
 view$('r-mais').addEventListener('click', () => {
   chosen.diff = duel.diff === 'calmo' ? 'normal' : 'bravo';
   store.set('lab.dif', chosen.diff);
-  start(duel.id, chosen.diff);
+  again(duel.id, chosen.diff);
 });
 view$('voltar').addEventListener('click', menu);
 
@@ -532,6 +605,7 @@ function anchorFinger() {
 
 function fingerDown(x, y) {
   finger.x = x; finger.y = y; tapSpot = { x, y };
+  if (mode === 'lake') { lagoa.down(x, y, true); return; }
   if (!duel || mode !== 'fight') return;
   duel.press();
   anchorFinger();
@@ -541,6 +615,7 @@ function fingerDown(x, y) {
 function fingerMove(x, y) {
   const d = duel, dx = x - finger.x, dy = y - finger.y;
   finger.x = x; finger.y = y;
+  if (mode === 'lake') { lagoa.move(dx, dy); return; }     // na lagoa a isca anda no mesmo quadro
   if (!d || mode !== 'fight' || !d.holding) return;
   if (d.phase !== finger.phase) { finger.x -= dx; finger.y -= dy; anchorFinger(); finger.x = x; finger.y = y; }
   if (d.phase === 'pull') {
@@ -560,6 +635,7 @@ function fingerMove(x, y) {
 }
 
 function fingerUp() {
+  if (mode === 'lake') { lagoa.up(); return; }
   if (!duel || mode !== 'fight') return;
   const wasHolding = duel.holding;
   duel.release();
@@ -580,10 +656,11 @@ function onDog(x, y) {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (e.button > 0 || mode !== 'fight') return;
+  if (e.button > 0 || (mode !== 'fight' && mode !== 'lake')) return;
   const p = toU(e);
-  if (duel.power >= 1 && onDog(p.x, p.y) && duel.tapDog()) { events(); return; }
-  if (finger.id !== null) {                              // no azul todo dedo conta; fora dele, só o primeiro
+  if (mode === 'lake' && finger.id !== null) { tapSpot = p; lagoa.down(p.x, p.y, false); return; }
+  if (mode === 'fight' && duel.power >= 1 && onDog(p.x, p.y) && duel.tapDog()) { events(); return; }
+  if (mode === 'fight' && finger.id !== null) {          // no azul todo dedo conta; fora dele, só o primeiro
     if (duel.phase === 'pull') { tapSpot = p; duel.tap(); events(); }
     return;
   }
@@ -622,6 +699,7 @@ function stepOnce() {
 }
 
 function advance(dt) {
+  if (mode === 'lake') return;                              // a lagoa anda os próprios passos no update
   if (freeze === 'toque' && lessonSteps > 0 && !paused) {   // aula: cada toque anda um pouquinho
     for (acc += dt; acc >= STEP && lessonSteps > 0; acc -= STEP) { lessonSteps--; stepOnce(); }
     alpha = 1; return;
@@ -669,7 +747,8 @@ function chooseWord(dt) {
   }
   const gold = d.danger === 0 && (d.phase === 'play' || d.phase === 'rest');
   const follows = trick !== 'tug' && trick !== 'stuck';
-  if (d.danger > 0) { word = d.holding ? 'Solte!' : 'Não toque!'; color = BAD; }
+  if (fx.hooked > 0) { word = fx.hookWord; color = SUN; }
+  else if (d.danger > 0) { word = d.holding ? 'Solte!' : 'Não toque!'; color = BAD; }
   else if (d.phase === 'cheer') {
     const n = d.lastTaps;
     if (n > 0) { word = fx.record ? `Recorde! ${n}` : n === 1 ? '1 toque!' : `${n} toques!`; color = SUN; }
@@ -710,8 +789,12 @@ function update(dt) {
     if (b.y < 0) { b.y = view.H - geo.S; b.x = 5 + Math.random() * 350; }
   }
   fx.shake = Math.max(0, fx.shake - dt); fx.flash = Math.max(0, fx.flash - dt);
+  if (mode === 'lake') { if (!paused) lagoa.update(dt); return; }
   const d = duel;
   if (!d) return;
+  fx.dissolve = Math.max(0, fx.dissolve - dt);
+  if (fx.enter) { fx.enter.t += dt / 0.5; if (fx.enter.t >= 1) fx.enter = null; }
+  fx.hooked = Math.max(0, fx.hooked - dt);
   chooseWord(dt);
   const small = dt;
   [fx.squash, fx.squashV] = spring(fx.squash, fx.squashV, d.crouch, 260, 15, small);
@@ -767,10 +850,9 @@ function update(dt) {
 
 // ---------------------------------------------------------------- desenho: lagoa, deque, Tiro, vara, peixe
 
-function drawLake() {
+function drawLake(water) {
   const S = geo.S;
-  paintBackdrop(duel ? WATER[duel.id] : 'raso');
-  ctx.drawImage(backdrop, 0, 0, 360, view.H);
+  ctx.drawImage(paintBackdrop(water || (duel ? WATER[duel.id] : 'raso')), 0, 0, 360, view.H);
   // bolhinhas
   ctx.globalAlpha = 0.45;
   ctx.lineWidth = 1.2; ctx.strokeStyle = '#dff8ff';
@@ -807,11 +889,12 @@ function tiroPose() {
 }
 
 /** Desenha o Tiro com os pés no deque e devolve a boca (onde nasce a vara). */
-function drawTiro() {
-  const pose = tiroPose(), a = ARTE[pose];
+function drawTiro(wanted, wsx = 1, wsy = 1) {
+  const pose = wanted || tiroPose(), a = ARTE[pose];
   const fxp = 76, fyp = geo.S - 60;
   let jump = 0, sx = 1, sy = 1;
-  if (pose === 'tiro_joy' && !reduced) { const s = Math.abs(Math.sin(clock * 7)); jump = -20 * s; sy = 1 + 0.08 * s - 0.08 * (1 - s); sx = 2 - sy; }
+  if (wanted) { sx = wsx; sy = wsy; }
+  else if (pose === 'tiro_joy' && !reduced) { const s = Math.abs(Math.sin(clock * 7)); jump = -20 * s; sy = 1 + 0.08 * s - 0.08 * (1 - s); sx = 2 - sy; }
   else if (fx.super > 0 && !reduced) { sx = 1 + 0.22 * fx.super; sy = 1 - 0.18 * fx.super; }
   else if (!reduced) sy = 1 + Math.sin(clock * 2.6) * 0.012;
   if (duel && duel.power >= 1 && mode === 'fight') {
@@ -849,7 +932,7 @@ function fishPose() {
     x = fx.endX + fx.face * 260 * k * k; y = fx.endY + 40 * k; alphaF = 1 - k;
   }
   const face = fx.faceS >= 0 ? Math.max(0.12, fx.faceS) : Math.min(-0.12, fx.faceS);
-  const size = fishScale();
+  const size = fx.enter ? lerp(fx.enter.size, fishScale(), smooth(0, 1, fx.enter.t)) : fishScale();
   const mx = x + (a.mouth[0] - a.center[0]) * face * size, my = y + ((a.mouth[1] - a.center[1]) + rot * (a.mouth[0] - a.center[0]) * face) * size;
   return { name, a, size, x, y, rot, face, mx, my, alpha: alphaF };
 }
@@ -863,8 +946,8 @@ function drawRodAndLine(mouth, fish) {
   const rod = () => { ctx.beginPath(); ctx.moveTo(mouth[0] - 9, mouth[1] + 5); ctx.quadraticCurveTo(ctrl[0], ctrl[1], tip[0], tip[1]); };
   ctx.lineCap = 'round';
   rod(); stroke(7, INK);
-  rod(); stroke(3.8, '#a5642c');
-  rod(); stroke(1.1, '#e9b26a');
+  rod(); stroke(3.8, fx.rod ? fx.rod[0] : '#a5642c');
+  rod(); stroke(1.1, fx.rod ? fx.rod[1] : '#e9b26a');
   if (!d || !fish) return;
   const heat = d.heat;
   const color = heat >= 0.86 ? '#ff4a36' : heat >= 0.62 ? mixColor('#ff9a2e', '#ff4a36', (heat - 0.62) / 0.24)
@@ -948,7 +1031,8 @@ function drawRegion() {
     }
     ctx.globalAlpha = 1;
   }
-  if (ARTE.regiao && ready('regiao')) { piece('regiao', 180, mid, 348, a); return; }
+  const open = fx.enter ? backOut(clamp(fx.enter.t, 0, 1)) : 1;
+  if (ARTE.regiao && ready('regiao')) { piece('regiao', 180, mid, 348, a * Math.min(1, open), open, open); return; }
   ctx.globalAlpha = 0.1 * a; box(180 - 171, mid - 107, 342, 214, 50); ctx.fillStyle = '#fff'; ctx.fill();
   ctx.globalAlpha = 0.8 * a; ctx.lineWidth = 5; ctx.strokeStyle = '#c9954f'; ctx.stroke();
   ctx.globalAlpha = a;
@@ -1037,6 +1121,7 @@ function pawSpot() {
   x = lerp(x, 180, fx.btn); y = lerp(y, geo.mid, fx.btn);
   if (d.phase === 'red' && !reduced && d.phaseDur - d.phaseLeft < 0.18) x += Math.sin(clock * 90) * 5;
   if (d.phase === 'red' && !reduced) x += Math.sin(clock * 55) * 1.3;
+  if (fx.enter) y = lerp(fx.enter.y, y, backOut(clamp(fx.enter.t, 0, 1)));
   return [x, y];
 }
 
@@ -1067,20 +1152,16 @@ function drawButtonBase() {
   glow('blue', x, y, 126 + (reduced ? 0 : 6 * Math.sin(clock * 8)), 0.55 * a);
   glow('shade', x, y + 34, 100, 0.8 * a);
   ctx.globalAlpha = a;
-  if (!cheer) {                                            // anel do tempo
-    const k = clamp(d.tire, 0, 1), low = ending();
-    const beat2 = low && !reduced ? 0.5 + 0.5 * Math.sin(clock * 20) : 0;
-    const rr = 93 + 5 * beat2, wd = 13 + 4 * beat2;
-    ring(x, y + 4, rr, wd + 7, INK);
-    ring(x, y + 4, rr, wd, '#123f63');
-    if (k > 0.004) {
-      ctx.lineCap = 'round';
-      ring(x, y + 4, rr, wd, low ? '#ff6b52' : '#fff', -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
-    }
-  }
-  ctx.save();                                              // o cilindro treme, salta e encolhe junto da face
-  const s = cheer ? fx.wide / 132 : 1;
-  ctx.translate(x + shiver(), y + jumped()); ctx.scale(s, s); ctx.translate(-x, -y);
+  if (!cheer) timeRing(x, y + 4, 93, clamp(d.tire, 0, 1), ending());
+  buttonBase(x + shiver(), y + jumped(), cheer ? fx.wide / 132 : 1);   // o cilindro treme, salta e encolhe junto da face
+  ctx.globalAlpha = 1;
+}
+
+/** O cilindro do botão azul (usado na briga e na mordida). */
+function buttonBase(cx, cy, s) {
+  ctx.save();
+  const x = cx, y = cy;
+  ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y);
   // lateral escura por baixo, tampo claro em cima
   circle(x, y + 16, 72, INK);
   circle(x, y + 15, 68, '#0c3f6b');
@@ -1089,7 +1170,18 @@ function drawButtonBase() {
   path([[x + 70, y], [x + 70, y + 15]]); stroke(4, INK);
   circle(x, y, 72, INK); circle(x, y, 68, '#2b8fd6'); ring(x, y, 65, 3, '#7cc8f5');
   ctx.restore();
-  ctx.globalAlpha = 1;
+}
+
+/** Anel do tempo do botão: branco, coral e pulsando no fim. */
+function timeRing(x, y, radius, k, low) {
+  const beat2 = low && !reduced ? 0.5 + 0.5 * Math.sin(clock * 20) : 0;
+  const rr = radius + 5 * beat2, wd = 13 + 4 * beat2;
+  ring(x, y, rr, wd + 7, INK);
+  ring(x, y, rr, wd, '#123f63');
+  if (k > 0.004) {
+    ctx.lineCap = 'round';
+    ring(x, y, rr, wd, low ? '#ff6b52' : '#fff', -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+  }
 }
 
 function drawPaw(x, y) {
@@ -1226,6 +1318,12 @@ function drawArgola(px, py) {
   piece('duel_knob', hand[0], hand[1], 36, fx.ringShow);
 }
 
+function number(n, x, y, px) {
+  ctx.font = `700 ${px}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 9; ctx.strokeStyle = INK; ctx.strokeText(`${n}`, x, y);
+  ctx.fillStyle = SUN; ctx.fillText(`${n}`, x, y);
+}
+
 /** Número dourado saltando a cada toque e a mãozinha que bate no botão. */
 function drawButtonTop() {
   const d = duel, mid = geo.mid;
@@ -1233,9 +1331,7 @@ function drawButtonTop() {
   if (d.pumpCount > 0) {                                   // fica na tela entre um toque e outro
     const age = clock - fx.tapAt, pop = reduced ? 1 : 1 + 0.35 * Math.max(0, 1 - age / 0.16);
     const px = Math.min(60, 40 + d.pumpCount * 1.4) * pop, x = 302, y = mid - 52 - (reduced ? 0 : 8 * Math.max(0, 1 - age / 0.16));
-    ctx.font = `700 ${px}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 9; ctx.strokeStyle = INK; ctx.strokeText(`${d.pumpCount}`, x, y);
-    ctx.fillStyle = SUN; ctx.fillText(`${d.pumpCount}`, x, y);
+    number(d.pumpCount, x, y, px);
   }
   if (beating()) {
     const k = beat(), lift = reduced ? 0 : Math.abs(Math.cos(Math.PI * k));
@@ -1324,7 +1420,11 @@ function drawWord() {
     pop = age < 0.14 ? 0.6 + 0.62 * (age / 0.14) : 1 + 0.22 * Math.max(0, 1 - (age - 0.14) / 0.1);
     if (fx.word === 'Solte!' || fx.word === 'Não toque!') pop *= 1 + 0.06 * Math.sin(clock * 16) + fx.touchPop * 1.6;
   }
-  const s = wordSprite(fx.word, fx.wordColor);
+  drawWordAt(fx.word, fx.wordColor, y, pop);
+}
+function drawWordAt(text, color, y, pop = 1, max = Infinity) {
+  const s = wordSprite(text, color);
+  pop = Math.min(pop, max / s.w);                          // palavra comprida diminui em vez de cortar
   ctx.drawImage(s.c, 180 - s.w * pop / 2, y - s.h * pop / 2, s.w * pop, s.h * pop);
 }
 
@@ -1411,7 +1511,9 @@ function drawMenuFish() {
   }
 }
 
+let drawDt = 0;
 function draw(dt) {
+  drawDt = dt;
   const scale = view.k * view.dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = DEEP; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1422,6 +1524,11 @@ function draw(dt) {
   ctx.beginPath(); ctx.rect(0, 0, 360, view.H); ctx.clip();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
+  if (mode === 'lake') {
+    lagoa.draw(dt);
+    ctx.restore();
+    return;
+  }
   drawLake();
   if (!duel) {
     drawMenuFish();
@@ -1429,6 +1536,12 @@ function draw(dt) {
     drawParts(dt);
     ctx.restore();
     return;
+  }
+  if (fx.dissolve > 0 && ready('agua')) {                  // resto da água da lagoa, só abaixo da superfície
+    const img = IMG.agua, k = img.naturalHeight / ARTE.agua.h, h = view.H - geo.S;
+    ctx.globalAlpha = Math.min(1, fx.dissolve / 0.25);
+    ctx.drawImage(img, 0, 0, img.naturalWidth, h * k, 0, geo.S, 360, h);
+    ctx.globalAlpha = 1;
   }
   const fish = fishPose();
   const mouth = drawTiro();
@@ -1474,14 +1587,50 @@ function frame(now) {
   if (times.length > 600) times.shift();
 }
 
+// ---------------------------------------------------------------- a lagoa (antes da briga)
+
+const lagoa = self.Lagoa({
+  ctx, ARTE, IMG, geo, view, store, INK, CREAM, GOOD, BAD, SKY, SUN, FONT,
+  ready, piece, glow, circle, ring, path, stroke, add, sparks, drops, chips, hand, buttonBase, timeRing, drawTiro, drawWordAt,
+  reduced: () => reduced,
+  diff: () => chosen.diff,
+  shake: (s) => { fx.shake = Math.max(fx.shake, s); },
+  drawParts: () => drawParts(drawDt),
+  shiftParts: (dy) => { for (const p of parts) p.y += dy; },     // as partículas acompanham a câmera da lagoa
+  saveCall, enterFight,
+  redBath(k) {
+    const top = view.H - (230 + geo.safeBottom) * k;
+    ctx.globalAlpha = k; ctx.drawImage(redBath, 0, top, 360, view.H - top + 1); ctx.globalAlpha = 1;
+  },
+});
+
+/** Entra na lagoa. `fish`: treino, com aquele peixe nadando e a isca dele. */
+function toLake(fish, seed, bait) {
+  if (!loaded) return;
+  duel = null; record = null; called = null; freeze = null; resetFx(); dropFinger(false);
+  mode = 'lake';
+  if (fish) { flow = 'treino'; chosen.fish = fish; lagoa.train(fish, seed); }
+  else { flow = 'lagoa'; lagoa.open(bait, seed); }
+  view$('comeco').hidden = true; view$('resultado').hidden = true; view$('voltar').hidden = false;
+  document.activeElement?.blur?.();
+}
+
 // ---------------------------------------------------------------- começo
 
 self.Lab = {
   start, menu, times,
+  lake(bait, seed) { toLake(null, seed, bait); },
+  callFish(id, diff, seed) { if (diff) chosen.diff = diff; toLake(id, seed); },
+  get mode() { return mode; },
+  get lago() { return lagoa.lake; },
+  get cam() { return lagoa.cam; },
+  get lagoa() { return lagoa; },
+  /** Anda n quadros de 1/60 na lagoa (before recebe o motor). */
+  stepLake(n = 1, before) { if (mode === 'lake') { drawDt = 1 / 60; lagoa.stepLake(n, before); } },
   get duel() { return duel; },
   get loaded() { return loaded; },
-  get word() { return fx.word; },
-  get freeze() { return freeze; },
+  get word() { return mode === 'lake' ? lagoa.word : fx.word; },
+  get freeze() { return mode === 'lake' ? lagoa.freeze : freeze; },
   get fx() { return fx; },
   get record() { return record; },
   /** Anda n passos do motor (before roda antes de cada um) e redesenha. */

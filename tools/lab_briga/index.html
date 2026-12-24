@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Laboratório da pesca</title>
-<meta name="claude:search" content="Laboratório das brigas de um minigame de pesca para celular. Escolha um entre nove peixes e brigue com ele usando um dedo: siga a patinha dourada, toque rápido na azul e solte na vermelha. Tela em pé, desenho ilustrado de lagoa com o cachorro Tiro, para testar ideias e dar opinião sobre a dificuldade.">
+<meta name="claude:search" content="Laboratório de um minigame de pesca para celular. Escolha um peixe na lagoa, chame-o até a isca, fisgue e brigue com um dedo: segure na patinha dourada, toque na azul e solte na vermelha. Tela em pé, desenho ilustrado de lagoa com o cachorro Tiro, para testar ideias e dar opinião sobre a dificuldade.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@
   .folha::-webkit-scrollbar { display: none; }
 
   /* começo */
-  .topo { flex: 1 0 auto; min-height: 150px; text-align: center;
+  .topo { flex: 1 0 auto; min-height: 90px; text-align: center;
     padding: calc(env(safe-area-inset-top) + 10px) 10px 0; }
   .topo h1 { margin: 0; font-size: 28px; font-weight: 700; color: var(--creme); line-height: 1.1;
     -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
@@ -60,8 +60,8 @@
   .regra img { width: 38px; height: 38px; object-fit: contain; }
   .grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
   .cartao { display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    padding: 4px 3px 5px; min-height: 120px; background: var(--papel); }
-  .cartao .foto { width: 100%; height: 50px; display: flex; align-items: center; justify-content: center;
+    padding: 3px 3px 4px; min-height: 108px; background: var(--papel); }
+  .cartao .foto { width: 100%; height: 42px; display: flex; align-items: center; justify-content: center;
     background: linear-gradient(#59c6e8, #2a86bd); border-radius: 9px; overflow: hidden; }
   .cartao img { width: 90%; height: 100%; object-fit: contain; }
   .cartao b { font-size: 15px; margin-top: 2px; }
@@ -93,8 +93,16 @@
   #r-dica { margin: 6px 0 0; padding: 6px 10px; font-size: 15px; font-weight: 600;
     background: var(--papel); border-radius: 12px; }
   #resultado h3 { margin: 10px 0 6px; font-size: 16px; }
-  #r-voto { margin-top: 0; }
-  #r-voto button { font-size: 14px; padding: 4px; }
+  .voto { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .voto span { width: 48px; flex: 0 0 auto; text-align: left; font-size: 13px; font-weight: 700; }
+  .voto .tres { flex: 1; margin: 0; }
+  .voto button { font-size: 14px; padding: 4px; }
+  #r-chamada { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: #7a4a1c; }
+  #ir { display: block; width: 100%; margin: 0 0 7px; min-height: 50px; }
+  .treino { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .treino span { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.1; }
+  .treino button { min-height: 44px; padding: 4px 14px; }
+  .treino button[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
   #r-gostei { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
   #r-gostei svg { width: 20px; height: 20px; fill: none; stroke: var(--tinta); stroke-width: 2.2; }
   #r-gostei[aria-pressed="true"] { background: #ffd4cc; border-color: var(--coral); }
@@ -121,7 +129,6 @@
 <div id="comeco" class="folha" hidden>
   <div class="topo">
     <h1>Laboratório da pesca</h1>
-    <p>Escolha um peixe e brigue com ele</p>
   </div>
   <div class="papel">
     <ul class="regra">
@@ -129,6 +136,12 @@
       <li><img data-art="duel_paw_tired" src="art/duel_paw_tired.webp" alt="Patinha azul">Toque rápido</li>
       <li><img data-art="duel_paw_red" src="art/duel_paw_red.webp" alt="Patinha vermelha">Solte</li>
     </ul>
+    <button type="button" class="principal" id="ir">Ir para a lagoa</button>
+    <div class="treino" id="treino" role="group" aria-label="Treinar com um peixe">
+      <span>Ou treine com um peixe:</span>
+      <button type="button" data-t="chamar">Chamar</button>
+      <button type="button" data-t="brigar">Brigar</button>
+    </div>
     <div class="grade" id="grade"></div>
     <div class="tres" id="dificuldade" role="group" aria-label="Dificuldade">
       <button type="button" data-d="calmo">Calmo</button>
@@ -145,12 +158,24 @@
     <img id="r-peixe" alt="">
     <div class="estrelas" id="r-estrelas"></div>
     <p id="r-tempo"></p>
+    <p id="r-chamada"></p>
     <p id="r-dica"></p>
     <h3>Como foi?</h3>
-    <div class="tres" id="r-voto" role="group" aria-label="Como foi?">
-      <button type="button" data-v="facil">Fácil demais</button>
-      <button type="button" data-v="medida">Na medida</button>
-      <button type="button" data-v="dificil">Difícil demais</button>
+    <div class="voto" id="voto-chamar">
+      <span>Chamar</span>
+      <div class="tres" id="r-voto-chamar" role="group" aria-label="Como foi chamar?">
+        <button type="button" data-v="facil">Fácil</button>
+        <button type="button" data-v="medida">Na medida</button>
+        <button type="button" data-v="dificil">Difícil</button>
+      </div>
+    </div>
+    <div class="voto">
+      <span>Brigar</span>
+      <div class="tres" id="r-voto" role="group" aria-label="Como foi brigar?">
+        <button type="button" data-v="facil">Fácil</button>
+        <button type="button" data-v="medida">Na medida</button>
+        <button type="button" data-v="dificil">Difícil</button>
+      </div>
     </div>
     <button type="button" id="r-gostei" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.8 2.5 12.4 2.5 8.8A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 9.5 1.8c0 3.600-2.5 7-9.500 11.7Z" stroke-linejoin="round"/></svg>
@@ -168,6 +193,8 @@
 
 <script src="art.js"></script>
 <script src="motor.js"></script>
+<script src="lago.js"></script>
+<script src="lagoa.js"></script>
 <script src="tela.js"></script>
 </body>
 </html>

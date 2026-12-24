@@ -66,25 +66,25 @@ function danceShape(id, side, up) {
   else if (id === 'pacu') { hop(84, 108); stop(0.3); hop(84, 108); }                                                        // pulos altos
   else if (id === 'tambaqui') { stop(0.6); line(side * 96, up * 40); stop(0.6); line(side * -30, up * 86); stop(0.6); line(side * 96, up * 40); }   // para e puxa
   else if (id === 'traira') curve(110, (k) => [side * 62 * (1 - Math.cos(k * Math.PI * 4)), up * 176 * k]);                 // curvas largas, fugindo
-  else if (id === 'poraque') for (let h = 0; h < 6; h++) { line(side * (h % 2 ? -30 : 60), up * 33); if (h < 5) stop(0.16); }                       // raio
+  else if (id === 'poraque') for (let h = 0; h < 5; h++) { line(side * (h % 2 ? -50 : 88), up * 40); if (h < 4) stop(0.16); }                       // raio
   return { raw, stops };
 }
 
-/** Caminho da dança a partir da isca `o`. Cabe inteiro na faixa: escolhe o lado com mais água e, se faltar, chega um pouco para lá antes. */
-function dancePath(id, o, box, rock) {
-  const x0 = 46, x1 = 314, y0 = box.top + 8, y1 = box.bottom - 6, side0 = o.x < 180 ? 1 : -1;
+/** Caminho da dança a partir da isca `o`. Cabe inteiro na faixa e vai para longe do peixe (`fish`), que assim vem atrás; se faltar água, chega um pouco para lá antes. */
+function dancePath(id, o, box, rock, fish) {
+  const x0 = 46, x1 = 314, y0 = box.top + 8, y1 = box.bottom - 6, side0 = o.x < 180 ? 1 : -1, away = fish && Math.abs(o.x - fish.x) > 14 ? Math.sign(o.x - fish.x) : side0;
   let best = null;
   if (id === 'cascudo' || id === 'pintado') {                                                                              // voltas fechadas: entram pelo ponto mais perto
     const eight = id === 'pintado', rx = eight ? 96 : 84, ry = eight ? 44 : 64, c = rock || { x: clamp(eight ? o.x : o.x + side0 * 70, x0 + rx, x1 - rx), y: clamp(o.y, y0 + ry, y1 - ry) }, raw = [];
     const at = (a) => (eight ? [c.x + rx * Math.sin(a), c.y + ry * Math.sin(2 * a)] : [c.x + rx * Math.cos(a), c.y + ry * Math.sin(a)]);      // pedra: círculo; ronda: 8
     let from = 0, near = 1e9; for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, q = at(a), d = Math.hypot(q[0] - o.x, q[1] - o.y); if (d < near) { near = d; from = a; } }
-    const dir = at(from + 0.05)[1] < at(from)[1] ? 1 : -1;                                                                 // sai subindo
+    const p = at(from), q = at(from + 0.05), dir = fish ? ((q[0] - p[0]) * (o.x - fish.x) + (q[1] - p[1]) * (o.y - fish.y) >= 0 ? 1 : -1) : q[1] < p[1] ? 1 : -1;
     for (let i = 0; i <= 110; i++) { const q = at(from + dir * i / 110 * Math.PI * 2); raw.push([q[0] - o.x, q[1] - o.y]); }
     best = { raw, stops: [], dx: 0, dy: 0 };
   } else for (const side of [side0, -side0]) for (const up of ['lambari', 'pacu', 'carpa'].includes(id) ? [-1] : [-1, 1]) {
     const { raw, stops } = danceShape(id, side, up); let a = 0, b = 0, c = 0, d = 0;
     for (const [x, y] of raw) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
-    const dx = clamp(o.x, x0 - a, x1 - b) - o.x, dy = clamp(o.y, y0 - c, y1 - d) - o.y, cost = Math.hypot(dx, dy) + (side === side0 ? 0 : 10) + (up < 0 ? 0 : 6);
+    const dx = clamp(o.x, x0 - a, x1 - b) - o.x, dy = clamp(o.y, y0 - c, y1 - d) - o.y, cost = Math.hypot(dx, dy) + (side === away ? 0 : 44) + (side === side0 ? 0 : 8) + (up < 0 ? 0 : 6);
     if (!best || cost < best.cost) best = { raw, stops, dx, dy, cost };
   }
   const { raw, stops, dx, dy } = best, first = [o.x + dx + raw[0][0], o.y + dy + raw[0][1]], far = Math.hypot(first[0] - o.x, first[1] - o.y), pts = [], n = far > 6 ? Math.round(far / 5) : 0;
@@ -126,8 +126,8 @@ class Lake {
     for (const band of Object.keys(BASE.bands)) {
       const [top, bottom] = BASE.bands[band], all = Object.keys(FISH).filter((id) => FISH[id].band === band);
       for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-      const pick = this.want && band === this.band ? [this.want, this.want] : [all[0], all[1], all[2] || all[Math.floor(this.rng() * all.length)]];   // treino: dois do escolhido
-      const rows = pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
+      const pick = this.want && band === this.band ? (this.want === 'cascudo' ? [this.want] : [this.want, this.want]) : [all[0], all[1], all[2] || all[Math.floor(this.rng() * all.length)]];   // treino: dois do escolhido (o cascudo tem a pedra dele, então um)
+      const rows = pick.length === 1 ? [0.45] : pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
       pick.forEach((id, i) => {
         const f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], band === this.band);
         if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
@@ -247,10 +247,12 @@ class Lake {
       const dx = b.x - f.x, dy = b.y + 14 - f.y, dist = Math.hypot(dx, dy);
       if (c && c.i === i) {
         // o que está dançando vem atrás da isca, cada vez mais perto
-        const p = this.past(0.34), gap = lerp(66, 40, c.s / c.total), s = Math.sign(f.x - b.x) || 1;
+        const s = Math.sign(f.x - b.x) || 1, gap = lerp(88, 66, c.s / c.total), close = Math.hypot(b.x - f.x, b.y + 14 - f.y) < 46;
+        if (!close) c.tail = Math.min(c.s - gap, c.tail + 420 * STEP); if (c.tail < c.s - gap - 60) c.tail = c.s - gap - 60;            // arco percorrido por ele: faz a mesma dança, um pouco atrás
+        const p = c.tail > 0 ? this.point(c.tail, 'kt') : { x: c.pts[0].x - c.back.x * Math.min(0, c.tail), y: c.pts[0].y - c.back.y * Math.min(0, c.tail) };
         if (f.mood === 'scared') { gx = s * 320; gy = 30; speed = 320; pull = 9; if (f.moodLeft <= 0) f.mood = 'dance'; }
         else if (this.phase === 'bite') { gx = (b.x + s * 6 - f.x) * 9; gy = (b.y + 14 - f.y) * 9; speed = 420; pull = 14; faceTo = -s; }
-        else { gx = (p.x + s * gap - f.x) * 4.2; gy = (p.y + 16 - f.y) * 4.2; speed = 330; pull = 7; faceTo = Math.sign(b.x - f.x); if (c.danger === 2) { gx = gy = 0; pull = 12; } }
+        else { gx = (p.x - f.x) * 6; gy = (p.y - f.y) * 6; speed = 380; pull = 9; faceTo = Math.abs(b.x - f.x) > 10 ? Math.sign(b.x - f.x) : 0; if (c.danger === 2) { gx = gy = 0; pull = 12; } }
       } else if (f.front && wet && f.mood !== 'dodge' && fast > BASE.dodgeSpeed && dist < BASE.dodge && f.dodgeRest <= 0) {
         f.mood = 'dodge'; f.moodLeft = 0.36; f.dodgeRest = 1.4; f.away = Math.atan2(-dy, -dx); this.stats.dodges++; this.emit('dodge', { i });
       } else if (f.mood === 'dodge') {
@@ -310,17 +312,18 @@ class Lake {
 
   // --- a dança
   begin(i) {
-    const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + BASE.hang }, path = dancePath(f.id, start, this.box, f.rock);
+    const f = this.fish[i], def = FISH[f.id], start = { x: clamp(this.bait.x, 30, 330), y: this.bait.y + BASE.hang }, path = dancePath(f.id, start, this.box, f.rock, f);
     const stare = def.stare.concat(this.d.stares ? (def.stare.length ? [0.25] : [0.5]) : []).sort((a, b) => a - b).map((k) => k * path.total);
-    this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare });
+    this.call = Object.assign(path, { i, id: f.id, dance: def.dance, s: 0, paw: { ...path.pts[0], px: path.pts[0].x, py: path.pts[0].y }, wait: 0, waitDur: 0, lead: BASE.lead, danger: 0, phaseLeft: 0, phaseDur: 0, age: 0, warnAt: -9, armed: false, redHold: 0, onNow: false, on: 0, moving: 0, far: 0, idle: 0, scares: 0, stare, tail: -88 });
+    const a = this.point(0), b = this.point(Math.min(36, path.total)), l = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)); this.call.back = { x: (a.x - b.x) / l, y: (a.y - b.y) / l * 0.6 }; this.call.k = 1;
     f.mood = 'dance'; f.moodLeft = 0; this.phase = 'call'; this.nearFor = 0; this.stats.calls++; if (this.stats.callAt === null) this.stats.callAt = +this.time.toFixed(2);
     this.emit('call', { i, id: f.id });
   }
   /** Ponto do caminho a `s` u do começo. */
-  point(s) {
-    const c = this.call; let i = c.k || 1; if (c.len[i - 1] > s) i = 1;
+  point(s, mark = 'k') {
+    const c = this.call; let i = c[mark] || 1; if (c.len[i - 1] > s) i = 1;
     while (i < c.len.length - 1 && c.len[i] < s) i++;
-    c.k = i; const a = c.len[i - 1], b = c.len[i], k = b > a ? clamp((s - a) / (b - a), 0, 1) : 0;
+    c[mark] = i; const a = c.len[i - 1], b = c.len[i], k = b > a ? clamp((s - a) / (b - a), 0, 1) : 0;
     return { x: lerp(c.pts[i - 1].x, c.pts[i].x, k), y: lerp(c.pts[i - 1].y, c.pts[i].y, k) };
   }
   dance() {
