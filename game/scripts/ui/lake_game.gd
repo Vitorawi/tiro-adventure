@@ -41,6 +41,10 @@ var guide: Node
 ## Aula revista pelo "?": linha de treino, sem prêmio e sem risco.
 var practice := false
 var _practice_next := false
+## Teste da versão dev (DEV → Pesca): a espécie que vem sempre ("" = pesca normal) e se ela já vem fisgada. A linha é
+## de treino: não gasta isca, não guarda peixe e não conta no almanaque.
+var trial := ""
+var trial_hooked := true
 ## O X fica por cima de tudo (cartão, caixa, aula): sai sempre.
 var exit_button: Button
 ## "loading", "box", "play", "landed" (pegou/escapou, esperando), "card", "closing".
@@ -84,6 +88,9 @@ static func open(host: Node, opts: Dictionary = {}) -> LakeGame:
 	game.name = "LakeGame"
 	game.manual = bool(opts.get("manual", false))
 	game._on_close = opts.get("on_close", Callable())
+	if BuildInfo.is_dev() and not LakeFishing.species_def(str(opts.get("trial", ""))).is_empty():
+		game.trial = str(opts.trial)
+		game.trial_hooked = bool(opts.get("trial_hooked", true))
 	current = game
 	Events.sheet_close_requested.emit()
 	var parent: Node = host if host != null else (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main")
@@ -224,6 +231,9 @@ func _raise_exit() -> void:
 # --- Rodadas -------------------------------------------------------------------------------------------------------
 
 func _first_round() -> void:
+	if trial != "":
+		_trial_round()
+		return
 	var cast: Dictionary = GameState.fishing.cast
 	# Um peixe esperando espaço na geladeira: mostra o cartão dele primeiro.
 	if bool(cast.get("lake", false)) and cast.has("pending_result"):
@@ -269,6 +279,9 @@ func new_round() -> void:
 	_close_card()
 	_close_box()
 	outcome = {}
+	if trial != "":
+		_trial_round()
+		return
 	_ensure_bait()
 	if _practice_next:
 		_practice_next = false
@@ -313,6 +326,43 @@ func _practice_round() -> void:
 	tutorial = true
 	_start(plan)
 	phase = "play"
+
+
+## Linha de teste: só o peixe escolhido na água, com a vara, a isca e a hora dele.
+func _trial_round() -> void:
+	var def := LakeFishing.species_def(trial)
+	var bait := str(def.bait)
+	var rod := TackleKit.rod_for(bait)
+	var hour := str(def.get("hour", "any"))
+	var is_legend: bool = Database.fishing.legends.has(trial)
+	_preview_seed += 1
+	var plan := LakeFishing.plan({"level": 8 if is_legend else int({"raso": 3, "meio": 5, "fundo": 7}[str(def.zone)]),
+			"seed": hash("trial:%d:%d" % [Time.get_ticks_usec(), _preview_seed]), "rod": rod, "bait": bait, "piece": str(def.get("piece", "")),
+			"hour": GameState.lake_hour() if hour == "any" else hour, "wanted": [] if is_legend else [trial],
+			"legend": trial if is_legend else ""})
+	var mine: Array = (plan.fish as Array).filter(func(row: Dictionary) -> bool: return str(row.id) == trial)
+	if mine.is_empty():
+		leave()
+		return
+	var row: Dictionary = mine[0]
+	row.merge({"i": 0, "present": true, "keep": true}, true)
+	plan.merge({"fish": [row], "queue_ok": [], "queue_other": [], "capacity": 1}, true)
+	practice = true
+	tutorial = false
+	_start(plan)
+	phase = "play"
+	if trial_hooked:
+		run.trial_hook(0)
+		_drain()
+
+
+## O cartão do teste: o que a pescaria daria, sem dar.
+func _trial_outcome() -> Dictionary:
+	var data := run.result()
+	return {"caught": true, "fish": trial, "legend": bool(data.legend), "cm": float(data.cm), "class": str(data["class"]),
+			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws),
+			"first": false, "record": false, "previous_cm": 0.0, "xp": 0, "coins": 0, "items": {}, "chest": {}, "full": "",
+			"challenge": {}, "almanac": [], "new_floats": []}
 
 
 ## Lagoa só de vitrine (sem isca): a cena aparece atrás da caixa de pesca.
@@ -407,7 +457,7 @@ func _tick(delta: float) -> void:
 	if is_instance_valid(card):
 		card.call("tick", delta)
 	guide.call("tick", delta)
-	bench.visible = phase in ["play", "box"] and run.state == "aim" and not confirming
+	bench.visible = trial == "" and phase in ["play", "box"] and run.state == "aim" and not confirming
 	bench.call("tick", delta)
 	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
 	# Na briga nova a palavra é uma só, a da `LakeDuelView`.
@@ -517,7 +567,7 @@ func _on_event(event: Dictionary) -> void:
 				stage.shake = 0.18
 			Haptics.success()
 			var species: String = run.fish[run.hooked].id
-			var known := GameState.fish_known(species)
+			var known := 0 if trial != "" else GameState.fish_known(species)  # no teste o cartão dele aparece sempre
 			var error := "" if practice else GameState.lake_hook(run.hooked)
 			if error != "":
 				Events.toast_requested.emit(error)
@@ -675,7 +725,9 @@ func _land(seconds: float) -> void:
 		run.release()
 	hud.call("finger", Vector2.ZERO, false)
 	outcome = {}
-	if run.state == "escaped" and not practice:
+	if run.state == "escaped" and trial != "":
+		hud.call("say_dog", "Argola na patinha. Ficou vermelha, tire o dedo!" if run.duel != null else "Escapou! Vem outro.", trial)
+	elif run.state == "escaped" and not practice:
 		var legend: bool = run.fish[run.hooked].legend
 		var lost := run.fish[run.hooked].id
 		outcome = GameState.lake_finish(run.report(), run)
@@ -694,6 +746,10 @@ func _after_landing() -> void:
 		if practice:
 			_practice_next = true
 		new_round()
+		return
+	if trial != "":
+		outcome = _trial_outcome()
+		_show_card()
 		return
 	if practice:
 		phase = "lesson"
@@ -722,7 +778,7 @@ func _show_card() -> void:
 	card.call("setup", self, outcome, _k, _height_u)
 	_raise_exit()
 	hud.call("refresh")
-	if bool(outcome.get("caught", false)) and str(outcome.get("full", "")) == "" and not bool(outcome.get("legend", false)):
+	if trial == "" and bool(outcome.get("caught", false)) and str(outcome.get("full", "")) == "" and not bool(outcome.get("legend", false)):
 		guide.call("card", str(outcome.fish))
 
 

@@ -6,6 +6,8 @@
 
 **Baú logo depois do primeiro passeio (24/12/2026, publicado a pedido do Vitor).** O primeiro passeio premia 2 gravetos, o passo novo `park_chest` (cap. 12) manda montar o baú em casa e ele guarda 32. Testes da lista afetada e captura do guia (`praca_ch12_shots`) passaram; suíte inteira e campanha não rodaram. Próximo: o Vitor confere no celular.
 
+**DEV: testar qualquer peixe (24/12/2026, local, ainda não publicado).** DEV → Pesca → "Testar um peixe", a pedido do Vitor, que não conseguia pegar os peixes da briga nova. O peixe já vem fisgado (ou "Desde a isca"), sem vara, isca, hora nem nível, sem gastar nada. Teste `trial` no `lake_game_test`. Próximo: ok do Vitor para publicar; depois, a opinião dele sobre as três brigas e rever a dificuldade de chegar aos peixes na pesca normal.
+
 **Pesca: briga nova em três peixes (24/12/2026, publicado a pedido do Vitor).** Argola na patinha no Lambari, Tambaqui e Pintado, para o Vitor sentir no celular. Próximo: opinião dele (fácil demais? o Pintado cansa? o dedo tampa?), depois os outros peixes, lendas e a aula, e apagar a briga antiga. O robô quase sempre ganha, o que não prova facilidade para gente. `lake_state_test` falhou uma vez e passou nas repetições; causa não achada.
 
 **Cozinhar junto, ajustes depois do celular (24/12/2026, publicado a pedido do Vitor).** Textos fora da área do jogo, barras e topo no padrão dos minigames, fogão ilustrado e Tiro com as patas na mesa. Ver `docs/plans/cozinha/JUNTO_V3_JOGO.md`, seção 11. Próximo: o Vitor confere no celular.

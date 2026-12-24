@@ -116,6 +116,7 @@ static func _perf(box: VBoxContainer) -> void:
 
 
 static func _fishing(box: VBoxContainer) -> void:
+	_fish_trial(box)
 	var rod := GameState.current_rod()
 	_section(box, "Pesca", "Vara: %s · nível %d · XP %d" % [rod if rod != "" else "nenhuma", GameState.fishing_level(), GameState.fishing.xp])
 	var rods := _grid(box)
@@ -145,6 +146,56 @@ static func _fishing(box: VBoxContainer) -> void:
 	for legend_id: String in Database.fishing.legends:
 		_lake_choice(legends, box, "legend", legend_id, str(Database.fishing.legends[legend_id].name))
 	_tool(_grid(box, 1), "Abrir a lagoa", _open_lake, "")
+
+
+## "Testar um peixe": toca no peixe e ele já vem, sem vara, isca, hora nem nível. Não gasta nada e não conta no
+## almanaque; o X da lagoa volta para esta lista. Nós: `TrialHooked`, `TrialBait`, `Try_<peixe>` (meta `new_fight`).
+static var _trial_hooked := true
+
+
+static func _fish_trial(box: VBoxContainer) -> void:
+	_section(box, "Testar um peixe", "Toque no peixe e ele já vem. Não gasta isca nem conta no almanaque.")
+	var modes := _grid(box)
+	for hooked: bool in [true, false]:
+		var mode := UiKit.button(("> " if _trial_hooked == hooked else "") + ("Direto na briga" if hooked else "Desde a isca"), func() -> void:
+			_trial_hooked = hooked
+			(box as SheetBuilder.LiveBox).refresh())
+		mode.name = "TrialHooked" if hooked else "TrialBait"
+		mode.custom_minimum_size = Vector2(0, 44)
+		mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		modes.add_child(mode)
+	var fresh: Array[String] = []
+	var old: Array[String] = []
+	for id: String in Database.fishing.fish.keys() + Database.fishing.legends.keys():
+		(fresh if LakeDuel.used_for(LakeFishing.data(), id) else old).append(id)
+	_section(box, "BRIGA NOVA (argola na patinha)")
+	_trial_grid(box, fresh, true)
+	_section(box, "Briga antiga (setas)")
+	_trial_grid(box, old, false)
+
+
+static func _trial_grid(box: VBoxContainer, ids: Array[String], new_fight: bool) -> void:
+	var grid := _grid(box)
+	for id: String in ids:
+		var legend: Dictionary = Database.fishing.legends.get(id, {})
+		var button := UiKit.button(Database.item_name(id) if legend.is_empty() else str(legend.name), _try_fish.bind(id))
+		button.name = "Try_" + id
+		button.set_meta("new_fight", new_fight)
+		button.icon = Database.item_icon(id if legend.is_empty() else str(legend.species))
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 30)
+		button.add_theme_font_size_override("font_size", 14)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.custom_minimum_size = Vector2(0, 52)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		grid.add_child(button)
+
+
+static func _try_fish(id: String) -> void:
+	var main := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main")
+	LakeGame.open(main, {"trial": id, "trial_hooked": _trial_hooked,
+		"on_close": func() -> void: Events.sheet_requested.emit("Ferramentas DEV", panel())})
 
 
 ## Escolhas da aba Pesca para abrir a lagoa (só nesta sessão).

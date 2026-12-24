@@ -280,7 +280,7 @@ func _run() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
-	for step: String in ["catch_and_exit", "bench", "almanac", "tutorial", "veteran", "replay", "tips", "tips_screen", "no_bait", "golden_rest", "hops", "changed", "full_fridge"]:
+	for step: String in ["catch_and_exit", "bench", "almanac", "tutorial", "veteran", "replay", "tips", "tips_screen", "no_bait", "golden_rest", "trial", "hops", "changed", "full_fridge"]:
 		if only.is_empty() or step in only:
 			await call("_test_" + step)
 
@@ -714,6 +714,67 @@ func _test_golden_rest() -> void:
 	week.set("golden_day", int(state.call("week_day")) - 1)
 	check(str(state.call("choose_bait", "golden_worm")) == "" and str(state.call("lake_cast_error", "")) == "", "amanhã a minhoca gorda volta")
 	week.set("golden_day", -1)
+
+
+## DEV → Pesca → "Testar um peixe": cada peixe vem na hora, num save sem vara, sem isca e no começo da história.
+func _test_trial() -> void:
+	await _reset(0)
+	_fishing().call("reset")
+	state.call("dev_content_day", 1)
+	var before := JSON.stringify([_fishing().call("to_dict"), (state.get("inventory") as RefCounted).call("to_dict"), state.get("coins")])
+	var panel := load("res://scripts/ui/dev_panel.gd") as GDScript
+	panel.set("_page", "fishing")
+	var db: Node = root.get_node("Database")
+	var ids: Array = db.fishing.fish.keys() + db.fishing.legends.keys()
+	var fresh: Array = (load("res://scripts/state/lake_fishing.gd") as GDScript).call("data").duel.species.keys()
+	for hooked: bool in [true, false]:
+		for id: String in (ids if hooked else ["fish_tambaqui", "fish_poraque", "fish_golden", "legend_vovo"]):
+			root.get_node("Events").emit_signal("sheet_requested", "Ferramentas DEV", panel.call("panel"))
+			await _frames()
+			var mode := main.find_child("TrialHooked" if hooked else "TrialBait", true, false) as Button
+			if mode == null:
+				check(false, "modo do teste ausente")
+				return
+			mode.pressed.emit()
+			await _frames()
+			var button := main.find_child("Try_" + id, true, false) as Button
+			check(button != null and bool(button.get_meta("new_fight")) == (id in fresh), "a lista separa a briga nova: " + id)
+			if button == null:
+				continue
+			button.pressed.emit()
+			await _frames()
+			game = _lake()
+			check(game != null and _running(), "o teste abre a lagoa: " + id)
+			if game == null:
+				continue
+			game.set("manual", true)
+			game.set_process(false)
+			var run := _run_of()
+			check((run.get("fish") as Array).size() == 1 and str(run.get("fish")[0].id) == id, "só ele na água: " + id)
+			check(_now() == ("fight" if hooked else "aim"), "%s começa certo (%s)" % [id, _now()])
+			if hooked:
+				check((run.get("duel") != null) == (id in fresh) and is_instance_valid(game.get("duel_view")) == (id in fresh), "a briga certa: " + id)
+				check(not bool(run.get("holding")), "o dedo começa fora: " + id)
+			_advance(0.5)
+			if id == "fish_tambaqui" and hooked:
+				# Perdeu: outro igual. Pegou: cartão e "Pescar mais" traz outro igual.
+				for final: String in ["escaped", "caught"]:
+					run = _run_of()
+					run.call("_set_state", final)
+					run.call("_emit", final)
+					_advance(9.0 if final == "escaped" else 4.0)
+					await _frames()
+					if final == "caught":
+						check(str(game.get("phase")) == "card", "pegou: cartão do teste")
+						_click("ResultAgain")
+						await _frames()
+					check(_run_of() != run and _now() == "fight" and str(_run_of().get("fish")[0].id) == id, "vem outro igual depois de " + final)
+			game.call("leave")
+			await _frames()
+			check(main.find_child("Try_" + id, true, false) != null, "sair volta para a lista")
+	check(JSON.stringify([_fishing().call("to_dict"), (state.get("inventory") as RefCounted).call("to_dict"), state.get("coins")]) == before, "nada foi gasto nem guardado")
+	root.get_node("Events").emit_signal("sheet_close_requested")
+	await _frames()
 
 
 ## A bancadinha: três botões com nome; tocar neles abre só aquela escolha e nunca lança a linha.

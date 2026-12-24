@@ -1675,6 +1675,19 @@ class Run:
 
 	# --- Fisgada ----------------------------------------------------------------------------------
 
+	## Teste da versão dev: o peixe `i` já fisgado, com o dedo fora da tela. Nunca numa linha de verdade (o `replay`
+	## não conhece).
+	func trial_hook(i: int) -> void:
+		var one := fish[i]
+		suitor = i
+		bite_time = 99.0
+		lure = one.pos
+		lure_prev = lure
+		lure_target_x = lure.x
+		lure_target_y = lure.y
+		_hook()
+		release()
+
 	func _species_num(id: String, key: String) -> float:
 		return float(d.species.get(id, {}).get(key, 1.0))
 
