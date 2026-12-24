@@ -8025,6 +8025,16 @@ func photo_alerts_enabled() -> bool:
 
 # --- A Casa que cresce (etapa 14) --------------------------------------------------
 
+## Última lenda pega na lagoa ("" = nenhuma ainda).
+func latest_legend() -> String:
+	var last := ""
+	for id: String in fishing.legends:
+		var entry: Dictionary = fishing.legends[id]
+		if int(entry.get("count", 0)) > 0 and (last == "" or float(entry.get("best_at", 0.0)) >= float(fishing.legends[last].get("best_at", 0.0))):
+			last = id
+	return last
+
+
 ## O objeto da Casa já chegou? Regra viva, em `data/house.json` (fase, fotos, lembranças entregues ou melhoria).
 func house_has(id: String) -> bool:
 	var def: Dictionary = Database.house.get("items", {}).get(id, {})
@@ -8037,8 +8047,8 @@ func house_has(id: String) -> bool:
 		return false
 	if rule.has("keepsakes") and keepsakes_delivered().size() < int(rule.keepsakes):
 		return false
-	if rule.has("legend") and int(fishing.legends.get(str(rule.legend), {}).get("count", 0)) < 1:
-		return false  # troféu de lenda: só o que já foi pego
+	if rule.has("legend") and latest_legend() != str(rule.legend):
+		return false  # troféu de lenda: um só na sala, o da última pega
 	if rule.has("photos") and album.count() < int(rule.photos):
 		return false
 	if rule.has("upgrade") and not has_upgrade(str(rule.upgrade)):

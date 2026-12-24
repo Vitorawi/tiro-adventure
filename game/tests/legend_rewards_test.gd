@@ -1,6 +1,6 @@
 extends SceneTree
 ## Recompensa das lendas da lagoa: pegar uma lenda pelo caminho real (robô + `lake_finish`) rende a foto fechada uma vez,
-## o troféu aparece na parede da Casa, o toque abre a página dela no almanaque e tudo sobrevive ao save.
+## o troféu aparece na sala da Casa, o toque abre a página dela no almanaque e tudo sobrevive ao save.
 ## Relógio injetado e sem SaveManager: nada toca o disco.
 
 const LEGENDS: Array[String] = ["legend_barriguda", "legend_relampago", "legend_vovo"]
@@ -60,7 +60,7 @@ func _land(legend: String) -> bool:
 	for n in 40:
 		t += 86400.0
 		state.set("test_time", t)
-		state.call("dev_lake_ready", 5, "reel_rod", "bait_dough", "", legend)
+		state.call("dev_lake_ready", 5, "reel_rod" if legend == "legend_barriguda" else "angler_rod", "bait_dough" if legend == "legend_barriguda" else "bait_lure", "", legend)
 		var out := _catch(100 + n)
 		for id: String in db.get("fishing").fish:
 			state.get("inventory").call("remove", id, state.get("inventory").call("count", id))
@@ -119,7 +119,7 @@ func _run() -> void:
 	check(_land("legend_barriguda"), "pegou a Dona Barriguda pelo caminho real")
 	await create_timer(0.3).timeout
 	check(state.get("album").call("has_photo", _photo("legend_barriguda")) and _sealed("legend_barriguda") == 1, "foto chega fechada")
-	check(state.call("house_has", "trophy_legend_barriguda") and _trophy(room, "legend_barriguda").visible, "troféu na parede")
+	check(state.call("house_has", "trophy_legend_barriguda") and _trophy(room, "legend_barriguda").visible, "troféu na sala")
 	for other: String in ["legend_relampago", "legend_vovo"]:
 		check(not _trophy(room, other).visible and not state.get("album").call("has_photo", _photo(other)), "só o que foi pego: " + other)
 	check(_land("legend_barriguda"), "pegou de novo")
@@ -142,7 +142,11 @@ func _run() -> void:
 	state.call("from_dict", JSON.parse_string(JSON.stringify(state.call("to_dict"))))
 	await create_timer(0.3).timeout
 	check(state.call("house_has", "trophy_legend_barriguda") and _sealed("legend_barriguda") == 1, "sobrevive ao save")
-	check(_trophy(room, "legend_barriguda").visible and not _trophy(room, "legend_vovo").visible, "parede depois de carregar")
+	check(_trophy(room, "legend_barriguda").visible and not _trophy(room, "legend_vovo").visible, "sala depois de carregar")
+	# Outra lenda: só o troféu da última fica na sala.
+	check(_land("legend_vovo"), "pegou o Vovô")
+	await create_timer(0.3).timeout
+	check(_trophy(room, "legend_vovo").visible and not _trophy(room, "legend_barriguda").visible, "um troféu só, o da última lenda")
 	room.queue_free()
 	await process_frame
 	print("LEGEND REWARDS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
