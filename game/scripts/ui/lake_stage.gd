@@ -279,7 +279,7 @@ func camera_target() -> float:
 			var window := height_u - surface
 			if run.duel != null:
 				# Briga nova: o peixe fica sempre acima do quadro da patinha.
-				var limit := height_u - DUEL_FISH_UP
+				var limit := height_u - _duel_up(run)
 				return clampf(run.fish[run.hooked].pos.y - (limit - surface) * 0.7, 0.0, WATER_H)
 			return clampf(run.fish[run.hooked].pos.y - window * 0.42, 0.0, maxf(0.0, WATER_H - window + 180.0))
 		_:
@@ -297,7 +297,7 @@ func _step_camera(delta: float) -> void:
 		_split = move_toward(_split, 1.0 if fighting else 0.0, delta / 0.35)
 		if run.duel != null and run.state == "fight":
 			# Sem atraso da câmera: nunca passa da faixa de cima.
-			scroll = maxf(scroll, run.fish[run.hooked].pos.y + surface - (height_u - DUEL_FISH_UP))
+			scroll = maxf(scroll, run.fish[run.hooked].pos.y + surface - (height_u - _duel_up(run)))
 	# A troca é um deslize: o que sai de um entra no outro, o peixe não pula.
 	var share := smoothstep(0.0, 1.0, _split)
 	dive = scroll * share
@@ -1194,3 +1194,8 @@ func _icon_of(item: String, fallback: String) -> Texture2D:
 		var path := str(Database.items.get(item, {}).get("icon", fallback))
 		_icons[key] = UiKit.ui_icon(path) if ResourceLoader.exists(path) else load(fallback) as Texture2D
 	return _icons[key]
+
+
+## Na roda a patinha sobe mais (e a palavra com ela): o peixe fica um pouco mais alto.
+func _duel_up(run: LakeFishing.Run) -> float:
+	return DUEL_FISH_UP + (40.0 if run.duel != null and run.duel.trick == "orbit" else 0.0)

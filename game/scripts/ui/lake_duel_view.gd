@@ -16,15 +16,15 @@ const ROPE_LIGHT := Color("f6d9a0")
 const FRAME_UP := 215.0      ## centro do quadro: altura - isto
 const PAW_W := 80.0          ## a sombra do próximo pulo
 ## Na roda e no cabo de guerra a argola e a patinha são um pouco menores: o toco e o círculo verde aparecem.
-const SIZES := {"hops": Vector2(80.0, 118.0), "tug": Vector2(76.0, 102.0), "orbit": Vector2(70.0, 102.0)}
-const GOAL_D := 108.0
-const STUMP_D := 46.0
+const SIZES := {"hops": Vector2(80.0, 118.0), "tug": Vector2(76.0, 102.0), "orbit": Vector2(66.0, 97.0)}
+const GOAL_D := 128.0
+const STUMP_D := 36.0
 const RED_TOP := 170.0       ## o banho vermelho vai até altura - isto
 const BASE_GAIN := 1.2
 const MAX_GAIN := 10.0
 const REACH := Vector2(100.0, 50.0)  ## o quanto cada lado do dedo garante alcançar
 const EDGE := 24.0
-const BOTTOM := 40.0         ## barra do iPhone
+const BOTTOM := 45.0         ## o dedo nunca precisa descer mais que isto (barra do iPhone)
 
 var game: LakeGame
 var _height := 780.0
@@ -104,8 +104,10 @@ func press_at(at: Vector2) -> void:
 	_gain_right = _gain(REACH.x - duel.ring.x, 360.0 - EDGE - at.x, 360.0 - at.x)
 	_gain_left = _gain(REACH.x + duel.ring.x, at.x - EDGE, at.x)
 	# Para baixo há menos tela: o ganho pode subir mais, para descer a argola sem chegar na barra do iPhone.
-	_gain_down = _gain(REACH.y - duel.ring.y, _height - BOTTOM - at.y, (_height - at.y) * 0.5)
-	_gain_up = _gain(REACH.y + duel.ring.y, at.y - 80.0, at.y)
+	# Na roda a patinha desce e sobe: o curso vertical cresce junto com o raio.
+	var deep := maxf(REACH.y, float(duel.t.get("radius", 0.0)) + 14.0)
+	_gain_down = _gain(deep - duel.ring.y, _height - BOTTOM - at.y, 0.0)
+	_gain_up = _gain(deep + duel.ring.y, at.y - 80.0, at.y)
 	_ring_pop = 1.0
 
 
@@ -213,6 +215,9 @@ func tick(delta: float, alpha: float) -> void:
 func _step_duel(duel: LakeDuel, delta: float) -> void:
 	_ring_show = move_toward(_ring_show, 1.0 if duel.holding else 0.0, delta / 0.1)
 	var good := duel.reeling and duel.phase not in ["warn", "red"]
+	if duel.trick == "tug":
+		# No cabo de guerra o verde é o lugar: dentro do círculo a argola fica verde, fora fica creme.
+		good = duel.holding and duel.phase == "play" and duel.goal != Vector2.INF and duel.paw.distance_to(duel.goal) <= float(duel.t.goal_radius)
 	_ok = move_toward(_ok, 1.0 if good else 0.0, delta / 0.1)
 	_ring_pop = move_toward(_ring_pop, 0.0, delta / 0.2)
 	# Mola do achatado: agacha antes do pulo, estica no ar, volta balançando.
@@ -442,7 +447,7 @@ func _draw_word(duel: LakeDuel, mid: Vector2, a: float) -> void:
 	if _word == "" or _quiet():
 		return
 	var px := 40 if _word.length() < 12 else 31
-	var up := 124.0 if duel.trick == "orbit" else 108.0
+	var up := 140.0 if duel.trick == "orbit" else 108.0
 	var pop := 1.0 if Motion.reduced else 1.0 + 0.28 * maxf(0.0, 1.0 - _word_age / 0.14)
 	var width := _font.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	draw_set_transform(mid + Vector2(0.0, -up), 0.0, Vector2.ONE * pop)

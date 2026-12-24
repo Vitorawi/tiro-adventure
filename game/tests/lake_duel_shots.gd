@@ -2,13 +2,13 @@ extends SceneTree
 ## Capturas da briga nova (argola na patinha). Não é teste e não grava o save. O robô joga por TOQUES de verdade
 ## (`push_input`), e um dedo translúcido é desenhado por cima, só aqui, onde o toque está.
 ## godot --path game --resolution 390x844 -s res://tests/lake_duel_shots.gd -- [--gif] [--fish=fish_pintado]
-## Saída: build/screenshots/pesca_v2/duel/<LxA>/*.png; com --gif, quadros em .../duel/gif/<peixe>/ (20 por segundo).
+## Saída: build/screenshots/pesca_v2/duel/<LxA>/*.png; com --gif, quadros em .../duel/gif/<peixe>/ (15 por segundo) e log.txt.
 
 const GAME := "res://scripts/ui/lake_game.gd"
 const BOT := "res://tests/helpers/lake_bot.gd"
 const FISH := {"fish_lambari": [2, "bamboo_rod", "bait_worm"], "fish_tambaqui": [4, "reel_rod", "bait_dough"],
 		"fish_pintado": [6, "angler_rod", "bait_lure"]}
-const BELOW := 112.0  ## o dedo encosta este tanto abaixo da patinha (u)
+const BELOW := 96.0  ## o dedo encosta este tanto abaixo da patinha (u)
 
 var state: Node
 var main: Control
@@ -18,6 +18,8 @@ var brain: RefCounted
 var pad: Proxy
 var thumb: Thumb
 var out := ""
+var _only := ""
+var _net_wait := 0
 var mode := "play"  ## play | hold (não solta nem mexe) | still (não mexe) | off
 
 
@@ -156,6 +158,7 @@ func _hook(id: String) -> bool:
 		pad.tree = self
 		pad.game = game
 		pad.sync()
+		_net_wait = 0
 		thumb.pad = pad
 		thumb.alpha = 0.0
 		mode = "off"
@@ -166,7 +169,20 @@ func _hook(id: String) -> bool:
 	return false
 
 
+## Na rede: um instante para ver e o toque quando o peixe passa por ela.
+func _tap_net() -> void:
+	_net_wait += 1
+	if _net_wait < 36 or not bool(_run_of().call("in_net")):
+		return
+	pad.at = Vector2(190.0, 690.0)
+	pad._touch(true)
+	pad._touch(false)
+
+
 func _drive(_run_now: Object) -> void:
+	if mode != "off" and str(_run_of().get("state")) == "net":
+		_tap_net()
+		return
 	if mode == "off" or _duel() == null or str(_run_of().get("state")) != "fight":
 		return
 	pad.sync()
@@ -219,7 +235,7 @@ func _still(file: String, cond: Callable, after: int = 0, seconds: float = 60.0)
 
 func _stills() -> void:
 	# Lambari: espera, argola verde, fora, aviso, vermelho, soltou, cansado.
-	if await _hook("fish_lambari"):
+	if _only in ["", "fish_lambari"] and await _hook("fish_lambari"):
 		_step(50)
 		await _shot("lambari_1_espera")
 		mode = "play"
@@ -237,14 +253,14 @@ func _stills() -> void:
 		await _still("lambari_7_soltou", func(d: Object) -> bool: return d.get("phase") == "red", 14)
 		mode = "play"
 		await _still("lambari_8_agora", func(d: Object) -> bool: return d.get("phase") == "rest" and not d.get("holding"), 2)
-	if await _hook("fish_tambaqui"):
+	if _only in ["", "fish_tambaqui"] and await _hook("fish_tambaqui"):
 		mode = "play"
 		await _still("tambaqui_1_puxando", func(d: Object) -> bool:
 				return d.get("holding") and absf((d.get("paw") as Vector2).x) > 34.0 and d.get("phase") == "play")
 		await _still("tambaqui_2_enchendo", func(d: Object) -> bool: return float(d.get("goal_fill")) > 0.72)
 		await _still("tambaqui_3_gol", func(d: Object) -> bool: return int(d.get("_goals")) >= 1 and float(d.get("goal_fill")) == 0.0, 5)
 		await _still("tambaqui_4_vermelho", func(d: Object) -> bool: return d.get("phase") == "red", 12)
-	if await _hook("fish_pintado"):
+	if _only in ["", "fish_pintado"] and await _hook("fish_pintado"):
 		mode = "play"
 		await _still("pintado_1_roda", func(d: Object) -> bool: return float(d.get("_radius")) > 45.0, 30)
 		await _still("pintado_2_topo", func(d: Object) -> bool: return (d.get("paw") as Vector2).y < -43.0)
@@ -262,16 +278,20 @@ func _gif(id: String) -> void:
 		return
 	var n := 0
 	var tail := 0
+	var log := PackedStringArray()
 	while n < 900 and str(game.get("phase")) in ["play", "landed", "card"]:
-		if n == 26:
+		if n == 19:
 			mode = "play"
-		_step(3)
+		_step(4)
 		(await _image()).save_png(dir.path_join("f%04d.png" % n))
+		var fight_on := str(_run_of().get("state")) == "fight" and _duel() != null
+		log.append(str(_duel().get("phase")) if fight_on else str(_run_of().get("state")))
 		n += 1
 		if str(game.get("phase")) == "card":
 			tail += 1
-			if tail > 24:
+			if tail > 18:
 				break
+	FileAccess.open(dir.path_join("log.txt"), FileAccess.WRITE).store_string("\n".join(log))
 	print("gif ", id, " quadros ", n, " estado ", _run_of().get("state"))
 
 
@@ -283,6 +303,7 @@ func _run() -> void:
 			gif = true
 		elif arg.begins_with("--fish="):
 			only = arg.substr(7)
+			_only = only
 	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()

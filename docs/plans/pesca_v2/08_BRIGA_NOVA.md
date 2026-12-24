@@ -68,9 +68,9 @@ iniciante (atraso 0,32 s, tremor 14 u) na rede: Lambari ≥ 95%, Tambaqui ≥ 80
 | Tambaqui | bom | 100% | 21,1 (20,8–21,5) | 0,00 | 3,0 |
 | Tambaqui | só segura | 0% (linha) | – | 3,00 | 3,0 |
 | Tambaqui | nunca toca | 0% (tempo) | – | 0,00 | 0 |
-| Pintado | iniciante | 100% | 28,7 (22,8–34,0) | 0,28 | 1,4 |
-| Pintado | médio | 100% | 25,1 (21,4–28,5) | 0,00 | 1,3 |
-| Pintado | bom | 100% | 25,0 (21,2–28,3) | 0,00 | 1,3 |
+| Pintado | iniciante | 97% | 34,9 (25,6–42,7) | 1,15 | 1,8 |
+| Pintado | médio | 100% | 25,7 (21,7–28,7) | 0,00 | 1,3 |
+| Pintado | bom | 100% | 25,5 (21,5–28,6) | 0,00 | 1,3 |
 | Pintado | só segura | 0% (linha) | – | 4,00 | 0 |
 | Pintado | nunca toca | 0% (tempo) | – | 0,00 | 0 |
 
@@ -79,10 +79,13 @@ Falta medir com gente, no celular.
 
 ## O que ficou diferente do desenho acima
 
-- Patinha e argola: 80/118 u no Lambari, 76/102 no Tambaqui e 70/102 na roda (para o verde e o toco aparecerem).
+- Patinha e argola: 80/118 u no Lambari, 76/102 no Tambaqui e 66/97 na roda; o círculo verde tem 128 u e o toco 36 u.
+- A roda tem raio 66 u (e gira 0,155 a 0,26 volta/s, freia ou fica vermelha a cada 1,1–1,45 volta): a velocidade do
+  dedo é a mesma de antes. O dedo nunca precisa descer a menos de 45 u da borda de baixo.
+- No cabo de guerra a argola fica verde só com a patinha dentro do círculo.
 - Cabo de guerra: o recolhimento devagar só vale puxando o dedo além do verde; o peixe dá um tranco a cada puxão novo;
   sem gol por 9 s, fica vermelho.
 - Tirar o dedo já no aviso não deixa o peixe levar linha.
-- O peixe nunca fica abaixo de altura − 360 u (o desenho pedia − 300), para não brigar com a palavra.
+- O peixe nunca fica abaixo de altura − 360 u, ou − 400 na roda (o desenho pedia − 300), para não brigar com a palavra.
 - Palavra extra "Solte e segure!" quando o dedo da fisgada ainda está na tela.
 - Nos peixes do fundo, o pé da imagem da água é espelhado para não sobrar uma faixa lisa.

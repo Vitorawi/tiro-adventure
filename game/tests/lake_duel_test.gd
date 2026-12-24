@@ -342,8 +342,8 @@ func _test_screen() -> void:
 			_touch(Vector2(360, 700), false)
 		# Perto do fim de baixo (barra do iPhone livre) ainda desce a argola inteira.
 		_touch(Vector2(180, height - 60.0), true)
-		_drag_to(Vector2(180, height - 40.0))
-		check((duel.get("ring") as Vector2).y >= 49.0, "desce com o dedo lá embaixo (%.0f)" % (duel.get("ring") as Vector2).y)
+		_drag_to(Vector2(180, height - 45.0))
+		check((duel.get("ring") as Vector2).y >= (66.0 if str(duel.get("trick")) == "orbit" else 49.0), "desce com o dedo lá embaixo (%.0f)" % (duel.get("ring") as Vector2).y)
 		# Voltar responde na hora depois de passar do fim.
 		_drag_to(Vector2(180, height))
 		var low := (duel.get("ring") as Vector2).y
@@ -381,6 +381,16 @@ func _test_screen() -> void:
 		check(not view.visible, "a tela da briga some na rede")
 		if _is_held():
 			_touch(_at, false)
+		# O dedo que estava segurando sai e um toque puxa a rede, como sempre.
+		_touch(_at, false)
+		for i in 60 * 20:
+			if str(run.get("state")) != "net":
+				break
+			if bool(run.call("in_net")):
+				_touch(Vector2(190, 690), true)
+				_touch(Vector2(190, 690), false)
+			_advance()
+		check(str(run.get("state")) == "caught", "%s: o toque na rede pega o peixe (%s)" % [id, run.get("state")])
 
 
 func _is_held() -> bool:
