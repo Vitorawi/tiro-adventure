@@ -101,7 +101,7 @@ func tick(delta: float) -> void:
 	visible = phase != ""
 	if not visible:
 		return
-	scale = game.stage.scale / game.stage.zoom
+	scale = Vector2.ONE * game.stage.base_scale
 	size = Vector2(360.0, game.stage.height_u)
 	_balloon.set_meta("phase", phase)
 	_balloon.set_meta("text", str(PHRASES[phase]))

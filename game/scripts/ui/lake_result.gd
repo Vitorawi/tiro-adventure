@@ -72,9 +72,9 @@ func setup(p_game: LakeGame, p_out: Dictionary, k: float, height_u: float) -> vo
 		_button("Abrir espaço", "green", 216.0, "ResultRoom", game.make_room, 606.0)
 		_button("Soltar", "yellow", 160.0, "ResultRelease", game.release_fish, 668.0)
 	else:
-		_button("Pescar mais", "green", 232.0, "ResultAgain", game.again, 606.0)
+		_button("Pescar mais", "green", 232.0, "ResultAgain", game.again, 626.0)
 		if ResourceLoader.exists(ALMANAC):
-			_button("Almanaque", "yellow", 176.0, "ResultAlmanac", func() -> void: game.open_almanac("" if legend else id), 668.0)
+			_button("Almanaque", "yellow", 176.0, "ResultAlmanac", func() -> void: game.open_almanac("" if legend else id), 684.0)
 	if Motion.reduced:
 		_t = 9.0
 		_lit = 3
@@ -105,13 +105,37 @@ func _button(caption: String, kind: String, width: float, node_name: String, act
 	button.position = Vector2(180.0 - button.size.x * 0.5, _top + y)
 
 
+## Só o que veio deste peixe (os prêmios do almanaque e do desafio vão em linhas próprias).
 func _gains() -> String:
 	var list: Array[String] = []
+	if int(out.qty) > 1:
+		list.append("×%d" % int(out.qty))
 	if int(out.xp) > 0:
 		list.append("+%d XP" % int(out.xp))
-	if int(out.coins) > 0:
-		list.append("+%d" % int(out.coins))
+	if _own_coins() > 0:
+		list.append("+%d" % _own_coins())
 	return "  ".join(list)
+
+
+## Linhas dos prêmios que não são do peixe: [ícone, texto, moedas].
+func _extras() -> Array[Array]:
+	var rows: Array[Array] = []
+	var bands: Array = out.get("almanac", [])
+	if not bands.is_empty():
+		var names := {"raso": "Raso", "meio": "Meio", "fundo": "Fundo"}
+		var which := str(names.get(str(bands[0]), str(bands[0]))) + " completo!" if bands.size() == 1 else "Almanaque completo!"
+		rows.append(["book", which, int(LakeFishing.data().rewards.almanac_coins) * bands.size()])
+	var challenge: Dictionary = out.get("challenge", {})
+	if bool(challenge.get("done_now", false)):
+		rows.append(["stamp", "Desafio do dia!", int(LakeFishing.data().challenge.coins)])
+	return rows
+
+
+func _own_coins() -> int:
+	var coins := int(out.coins)
+	for row in _extras():
+		coins -= int(row[2])
+	return maxi(0, coins)
 
 
 func tick(delta: float) -> void:
@@ -227,9 +251,9 @@ func _draw_front() -> void:
 		_text(_front, Vector2(say.get_center().x, say.position.y + say.size.y * 0.42 + (i - (_says.size() - 1) * 0.5) * 18.0), _says[i], 16)
 	_draw_ruler(_top + 374)
 	_draw_paws(_top + 494)
-	_draw_gains(_top + 550)
+	_draw_gains(_top + 541)
 	if full:
-		_text(_front, Vector2(180, _top + 550), "O peixe espera na linha.", 17, SOFT)
+		_text(_front, Vector2(180, _top + 545), "O peixe espera na linha.", 17, SOFT)
 
 
 func _draw_ruler(y: float) -> void:
@@ -281,29 +305,42 @@ func _draw_paws(y: float) -> void:
 func _draw_gains(y: float) -> void:
 	if full or _t < 1.0:
 		return
-	var text := _gains()
+	var text := "+%d XP" % int(out.xp) if int(out.xp) > 0 else ""
 	if bool(out.get("level_up", false)):
 		text = "Nível %d!  %s" % [int(out.level), text]
-	var challenge: Dictionary = out.get("challenge", {})
-	if bool(challenge.get("done_now", false)):
-		# Numa linha própria: na mesma, passava da página.
-		_text(_front, Vector2(180, y + 32), "Desafio do dia feito!", 16, Color("2f7d3a"))
 	var many := "×%d" % int(out.qty) if int(out.qty) > 1 else ""
-	var coins := int(out.coins) > 0
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + (26.0 if coins else 0.0)
+	var coins := _own_coins()
+	if coins > 0:
+		text += "  +%d" % coins
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + (26.0 if coins > 0 else 0.0)
 	var extra := _font.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 44.0 if many != "" else 0.0
 	var total := width + extra
-	if total <= 0.0:
-		return
-	_front.draw_style_box(_box(Color("fde6ad"), Color("c2780a"), 17, 2), Rect2(180 - total * 0.5 - 14, y - 18, total + 28, 36))
-	var x := 180.0 - total * 0.5
-	if many != "":
-		# Vieram dois: o peixe e a conta, sem deixar o "x2" solto.
-		var icon := LakeArt.tex(LakeArt.fish_piece(str(out.fish)))
-		var box := icon.get_size() * (34.0 / icon.get_width())
-		_front.draw_texture_rect(icon, Rect2(Vector2(x, y - box.y * 0.5), box), false)
-		_text(_front, Vector2(x + 36.0 + (extra - 44.0) * 0.5, y), many, 20)
-		x += extra
-	_text(_front, Vector2(x + (width - (26.0 if coins else 0.0)) * 0.5, y), text, 20)
-	if coins:
-		_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(x + width - 23, y - 12, 24, 24), false)
+	if total > 0.0:
+		_front.draw_style_box(_box(Color("fde6ad"), Color("c2780a"), 15, 2), Rect2(180 - total * 0.5 - 14, y - 15, total + 28, 30))
+		var x := 180.0 - total * 0.5
+		if many != "":
+			# Vieram dois: o peixe e a conta, sem deixar o "x2" solto.
+			var icon := LakeArt.tex(LakeArt.fish_piece(str(out.fish)))
+			var box := icon.get_size() * (34.0 / icon.get_width())
+			_front.draw_texture_rect(icon, Rect2(Vector2(x, y - box.y * 0.5), box), false)
+			_text(_front, Vector2(x + 36.0 + (extra - 44.0) * 0.5, y), many, 20)
+			x += extra
+		_text(_front, Vector2(x + (width - (26.0 if coins > 0 else 0.0)) * 0.5, y), text, 20)
+		if coins > 0:
+			_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(x + width - 23, y - 12, 24, 24), false)
+	var rows := _extras()
+	for index in rows.size():
+		_draw_extra(y + 31.0 + index * 29.0, rows[index])
+
+
+## Prêmio à parte: o livro (almanaque) ou o selo (desafio), o nome e as moedas.
+func _draw_extra(y: float, row: Array) -> void:
+	var caption := "%s  +%d" % [str(row[1]), int(row[2])]
+	var width := _font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 58.0
+	var x := 180.0 - width * 0.5
+	_front.draw_style_box(_box(Color.WHITE, Color("d9b97e"), 13, 2), Rect2(x - 8, y - 13, width + 16, 26))
+	var icon := LakeArt.tex(str(row[0]))
+	var box := icon.get_size() * (28.0 / maxf(icon.get_width(), icon.get_height()))
+	_front.draw_texture_rect(icon, Rect2(Vector2(x + 14, y) - box * 0.5, box), false)
+	_text(_front, Vector2(x + 32.0 + (width - 58.0) * 0.5, y), caption, 17)
+	_front.draw_texture_rect(load(COIN) as Texture2D, Rect2(x + width - 22, y - 10, 20, 20), false)

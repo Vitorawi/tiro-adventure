@@ -122,6 +122,7 @@ func _build() -> void:
 	_measure()
 	stage = (load(STAGE) as GDScript).new()
 	stage.name = "LakeStage"
+	stage.base_scale = _k
 	stage.scale = Vector2.ONE * _k
 	add_child(stage)
 	hud = (load(HUD) as GDScript).new()
@@ -151,6 +152,7 @@ func _on_resized() -> void:
 		return
 	var old := _height_u
 	_measure()
+	stage.base_scale = _k
 	stage.scale = Vector2.ONE * _k
 	if absf(old - _height_u) > 0.5:
 		stage.height_u = _height_u
@@ -253,7 +255,6 @@ func _start(plan: Dictionary) -> void:
 	stage.setup(run, _height_u, known, str(plan.get("hour", GameState.lake_hour())), GameState.lake_float())
 	hud.call("refresh")
 	guide.call("start", tutorial)
-	stage.fx.set("hush_net", tutorial)
 
 
 # --- Quadro --------------------------------------------------------------------------------------------------------
@@ -305,6 +306,8 @@ func _tick(delta: float) -> void:
 	if is_instance_valid(card):
 		card.call("tick", delta)
 	guide.call("tick", delta)
+	# O balão da vovó já diz o que fazer: sem a palavra de ordem por baixo.
+	stage.fx.set("hush", bool((guide as CanvasItem).visible))
 	if phase == "landed" and not confirming:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -329,7 +332,7 @@ func _step(delta: float) -> void:
 	if run.state == "fight":
 		if run.fight.countering and not _countering and _time - _praise_at > 2.6:
 			_praise_at = _time
-			stage.fx.call("word", "Boa!", _fish_pos() + Vector2(0.0, -48.0), Color("8dff7a"), 30, 0.8, 30.0, "praise")
+			stage.fx.call("praise", "Boa!", Color("9dff86"))
 			stage.fx.call("sparks", _fish_pos(), Color("b7ff8a"), 6, 90.0)
 			Haptics.tap()
 		_countering = run.fight.countering
@@ -353,8 +356,9 @@ func _drain() -> void:
 			return
 
 
-func _say(text: String, color := Color("fff6dc"), size_px := 32, offset := Vector2(0, -64), life := 0.9) -> void:
-	stage.fx.call("word", text, _fish_pos() + offset, color, size_px, life, 26.0, "main")
+## Palavra de ordem: sempre no mesmo lugar, logo acima do controle, uma de cada vez.
+func _say(text: String, color := Color.WHITE, life := 1.0) -> void:
+	stage.fx.call("order", text, color, life)
 
 
 func _on_event(event: Dictionary) -> void:
@@ -380,14 +384,14 @@ func _on_event(event: Dictionary) -> void:
 			fx.call("bite_off")
 			var why := str(event.why)
 			if why == "early":
-				_say("Cedo demais!", Color("ffb3a6"), 28, Vector2(0, -50))
+				_say("Cedo demais!", Color("ffb0a0"))
 			elif why == "late":
-				_say("Fugiu!", Color("ffb3a6"), 28, Vector2(0, -50))
+				_say("Fugiu!", Color("ffb0a0"))
 		"hooked":
 			fx.call("bite_off")
 			fx.call("drop_words")
 			var perfect := bool(event.perfect)
-			_say("Perfeita!" if perfect else "Boa!", Color("ffd93b") if perfect else Color("fff6dc"), 40, Vector2(0, -70), 1.1)
+			_say("Perfeita!" if perfect else "Boa!", Color("ffd93b") if perfect else Color.WHITE, 1.1)
 			var one := run.fish[run.hooked]
 			fx.call("word", "Ei!", one.pos + Vector2(float(-one.dir) * 46.0, 34.0), Color("ffffff"), 24, 0.9, 18.0, "ei")
 			fx.call("sparks", run.lure, Color("ffd93b") if perfect else Color.WHITE, 14 if perfect else 8, 150.0)
@@ -395,7 +399,8 @@ func _on_event(event: Dictionary) -> void:
 			if not Motion.reduced:
 				_freeze = 0.06
 				_zoom_left = 0.7
-				stage.zoom_focus = stage.to_view(run.fish[run.hooked].pos)
+				# O zoom ancora perto da linha d'água: o Tiro nunca sai pela borda de cima.
+				stage.zoom_focus = Vector2(stage.to_view(run.fish[run.hooked].pos).x, stage.surface * 0.3)
 				stage.shake = 0.18
 			Haptics.success()
 			var error := GameState.lake_hook(run.hooked)
@@ -407,17 +412,17 @@ func _on_event(event: Dictionary) -> void:
 		"warn":
 			match str(event.kind):
 				"run", "jerk", "wrap":
-					_say("Puxe!", Color("ffb23e"), 34)
+					_say("Puxe!", Color("ffd93b"))
 				"dive", "jump", "shock":
-					_say("Solte!", Color("8fe8ff"), 36)
+					_say("Solte!", Color.WHITE)
 				"feint":
-					_say("Virou!", Color("ffb23e"), 36)
+					_say("Virou!", Color("ffd93b"))
 				"cry":
-					_say("Buá! Puxe!", Color("fff6dc"), 30)
+					_say("Buá! Puxe!", Color("ffd93b"))
 				"stuck":
-					_say("Balance!", Color("ffb23e"), 32)
+					_say("Balance!", Color("ffd93b"))
 				"sleep":
-					_say("Zzz...", Color("cfe8ff"), 30)
+					_say("Zzz...", Color.WHITE)
 			Haptics.tap()
 		"mood":
 			if str(event.mood) == "jump":
@@ -426,32 +431,32 @@ func _on_event(event: Dictionary) -> void:
 		"mud":
 			fx.call("mud", _fish_pos())
 		"tired":
-			_say("Recolha!", Color("8dff7a"), 36)
+			_say("Recolha!", Color("9dff86"))
 			fx.call("sparks", _fish_pos(), Color("ffe97a"), 8, 80.0)
 			Haptics.success()
 		"wiggle":
 			fx.call("bubbles", _fish_pos(), 4)
 			Haptics.tap()
 		"unstuck":
-			_say("Soltou!", Color("8dff7a"), 30)
+			_say("Soltou!", Color("9dff86"))
 		"snap":
 			var at := stage.knot_at(clampi(int(event.knots), 0, 3))
 			fx.call("knot_fall", at)
 			fx.call("flash", Color("ff4636"), 0.35)
-			_say("Um nó!", Color("ff8a7a"), 34)
+			_say("Um nó!", Color("ffb0a0"))
 			stage.shake = 0.0 if Motion.reduced else 0.28
 			Haptics.error()
 		"gnaw":
-			_say("Roendo!", Color("ff8a7a"), 30, Vector2(0, -90))
+			_say("Roendo!", Color("ffb0a0"))
 		"perfect_jump":
-			_say("Perfeito!", Color("ffd93b"), 40, Vector2(0, -60))
+			_say("Perfeito!", Color("ffd93b"))
 			fx.call("sparks", _fish_pos(), Color("ffd93b"), 16, 170.0)
 			Haptics.big()
 		"snag":
 			fx.call("sparks", Vector2(float(event.x), float(event.y)), Color("ff6a5a"), 8, 90.0)
 			Haptics.error()
 		"unsnag":
-			_say("Livre!", Color("8dff7a"), 30)
+			_say("Livre!", Color("9dff86"))
 		"bubble":
 			var at := Vector2(float(event.x), float(event.y))
 			var prize := LakeArt.tex("chest_closed") if bool(event.chest) else load(COIN_ICON) as Texture2D
@@ -464,11 +469,11 @@ func _on_event(event: Dictionary) -> void:
 			fx.call("bubbles", at, 5)
 			Haptics.success()
 		"power":
-			_say("Força!", Color("ffd93b"), 42, Vector2(0, -80))
+			_say("Força!", Color("ffd93b"))
 			stage.shake = 0.0 if Motion.reduced else 0.25
 			Haptics.big()
 		"phase":
-			_say("Outro truque!", Color("ffd93b"), 32, Vector2(0, -96), 1.3)
+			_say("Outro truque!", Color("ffd93b"), 1.3)
 		"critter":
 			# A frase só nas duas primeiras vezes; depois o anel pulsando basta.
 			_critter_talk = _teach("ui:lake_critter")
@@ -482,7 +487,7 @@ func _on_event(event: Dictionary) -> void:
 		"turtle_bite":
 			fx.call("word", "A tartaruga!", run.lure + Vector2(0, -50), Color("b9f08a"), 28, 1.1, 24.0, "critter")
 		"otter_steal":
-			_say("A lontra!", Color("ff8a7a"), 32, Vector2(0, -88))
+			_say("A lontra!", Color("ffb0a0"))
 			fx.call("flash", Color("ff4636"), 0.25)
 			Haptics.error()
 		"net":
@@ -490,12 +495,12 @@ func _on_event(event: Dictionary) -> void:
 			_finger = -1
 			Haptics.success()
 		"net_miss":
-			_say("Quase!", Color("ffb3a6"), 30, Vector2(30, 60))
+			_say("Quase!", Color("ffb0a0"))
 			fx.call("splash", Vector2(run.net.center, 0.0), 0.7)
 			Haptics.error()
 		"caught":
 			fx.call("drop_words")
-			fx.call("word", "Na rede!", Vector2(30.0, 72.0), Color("ffd93b"), 46, 1.2, 20.0, "main")
+			_say("Na rede!", Color("ffd93b"), 1.3)
 			fx.call("splash", Vector2(run.net.center, 0.0), 1.8)
 			fx.call("sparks", Vector2(run.net.center, -20.0), Color("ffd93b"), 18, 190.0)
 			stage.joy_left = 1.4
@@ -504,7 +509,7 @@ func _on_event(event: Dictionary) -> void:
 		"escaped":
 			fx.call("drop_words")
 			fx.call("splash", Vector2(_fish_pos().x, maxf(0.0, _fish_pos().y - 20.0)), 0.8)
-			_say("Escapou...", Color("ffb3a6"), 36, Vector2(0, -60), 1.3)
+			_say("Escapou...", Color("ffb0a0"), 1.3)
 			Haptics.error()
 			_land(ESCAPE_WAIT)
 	if str(event.type) == "state":

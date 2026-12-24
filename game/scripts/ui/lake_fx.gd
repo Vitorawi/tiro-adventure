@@ -12,7 +12,12 @@ const MAX_PARTS := 90
 
 var stage: LakeStage
 var reduced := false
-var hush_net := false
+## Tutorial: o balão da vovó está na tela, então as palavras de ordem ficam quietas.
+var hush := false
+var _order := ""
+var _order_color := Color.WHITE
+var _order_t := 0.0
+var _order_life := 0.0
 
 var _parts: Array[Dictionary] = []
 var _words: Array[Dictionary] = []
@@ -45,6 +50,7 @@ func setup(p_stage: LakeStage) -> void:
 func clear() -> void:
 	_parts.clear()
 	_words.clear()
+	_order = ""
 	_bite = -1.0
 	_flash = 0.0
 	_mud_left = 0.0
@@ -69,6 +75,9 @@ func tick(delta: float) -> void:
 			_words.remove_at(i)
 	if _bite >= 0.0:
 		_bite += delta
+	_order_t += delta
+	if _order != "" and _order_t >= _order_life:
+		_order = ""
 	_flash = maxf(0.0, _flash - delta)
 	_mud_left = maxf(0.0, _mud_left - delta)
 	_legend_left = maxf(0.0, _legend_left - delta)
@@ -143,6 +152,20 @@ func word(text: String, at: Vector2, color := CREAM, size := 30, life := 0.9, ri
 	_words.append({"text": text, "at": at, "color": color, "size": size, "t": 0.0, "life": life, "rise": 0.0 if reduced else rise, "key": key})
 
 
+## A palavra de ordem (uma de cada vez), no lugar fixo logo acima do controle.
+func order(text: String, color: Color, seconds := 1.0) -> void:
+	_order = text
+	_order_color = color
+	_order_life = seconds
+	_order_t = 0.0
+
+
+## Elogio curto: não passa por cima de um aviso que acabou de chegar.
+func praise(text: String, color: Color) -> void:
+	if _order == "" or _order_t > 0.7:
+		order(text, color, 0.8)
+
+
 ## Caixa da palavra na tela (dentro da borda).
 func _word_box(text: String, at: Vector2, size: int) -> Rect2:
 	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0
@@ -168,6 +191,7 @@ func _free_row(text: String, at: Vector2, size: int) -> float:
 
 func drop_words() -> void:
 	_words.clear()
+	_order = ""
 
 
 func bite_on() -> void:
@@ -197,7 +221,6 @@ func _draw() -> void:
 	var run := stage.run
 	_draw_mud()
 	_draw_parts()
-	_draw_front_plants()
 	_draw_eyes()
 	_draw_dark()
 	_draw_night()
@@ -230,15 +253,23 @@ func _draw_words() -> void:
 		var k: float = w.t / w.life
 		var at: Vector2 = stage.to_view(w.at) + Vector2(0.0, -float(w.rise) * k)
 		at.y = clampf(at.y, 96.0, stage.height_u - 120.0)
-		var pop := 1.0 if reduced else 1.0 + 0.45 * maxf(0.0, 1.0 - w.t / 0.14)
-		draw_set_transform(at, 0.0, Vector2.ONE * pop)
-		var width := _font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, w.size).x
-		var shift := clampf(at.x - width * 0.5, 12.0, maxf(12.0, 348.0 - width)) - (at.x - width * 0.5)
-		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
-		var pos := Vector2(-width * 0.5 + shift, w.size * 0.35)
-		draw_string_outline(_font, pos, w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, w.size, 8, Color(INK, a))
-		draw_string(_font, pos, w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, w.size, Color(w.color, a))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_shout(at, w.text, w.size, w.color, clampf((1.0 - k) * 3.0, 0.0, 1.0), w.t)
+	if _order != "" and not hush:
+		var size := 38 if _order.length() < 12 else 32
+		_shout(Vector2(180.0, stage.height_u - 164.0), _order, size, _order_color, clampf((_order_life - _order_t) * 16.0, 0.0, 1.0), _order_t)
+
+
+## Palavra com contorno que entra num pulo; o pulo conta na conta da borda (nunca sai cortada).
+func _shout(at: Vector2, text: String, size: int, color: Color, a: float, age: float) -> void:
+	var pop := 1.0 if reduced else 1.0 + 0.3 * maxf(0.0, 1.0 - age / 0.14)
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var half := (width * 0.5 + 6.0) * pop
+	at.x = clampf(at.x, 12.0 + half, maxf(12.0 + half, 348.0 - half))
+	draw_set_transform(at, 0.0, Vector2.ONE * pop)
+	var pos := Vector2(-width * 0.5, size * 0.35)
+	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 11, Color(INK, a))
+	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_parts() -> void:
@@ -288,26 +319,11 @@ func _draw_mud() -> void:
 		draw_texture_rect(texture, Rect2(at + offset - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1, 1, 1, a * 0.85))
 
 
-func _draw_front_plants() -> void:
-	var tint := Color(0.86, 0.95, 0.92) if not stage.night else Color(0.45, 0.55, 0.82)
-	for i in LakeStage.FRONT_PLANTS.size():
-		var row: Array = LakeStage.FRONT_PLANTS[i]
-		var base := stage.to_view(Vector2(float(row[0]), float(row[1])))
-		var texture := LakeArt.tex("plant_%d" % (i % 3))
-		var size_u := LakeArt.size("plant_%d" % (i % 3)) * float(row[2])
-		if base.y - size_u.y > stage.height_u or base.y < 0.0:
-			continue
-		var sway := 0.0 if reduced else sin(stage.time * 0.9 + i * 1.7) * 0.06
-		draw_set_transform(base, sway, Vector2(-1.0 if bool(row[3]) else 1.0, 1.0))
-		draw_texture_rect(texture, Rect2(Vector2(-size_u.x * 0.5, -size_u.y), size_u), false, tint)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
 ## Olho claro dos vultos (peixe que ele ainda não pegou).
 func _draw_eyes() -> void:
 	for i in stage.run.fish.size():
 		var view := stage.fish_view(i)
-		if view == null or not view.visible or not stage.is_shadow(i):
+		if view == null or not view.visible or not stage.is_shadow(i) or view.modulate.a < 0.5:
 			continue
 		var eye := view.point("eye")
 		var r := clampf(view.length * 0.030, 1.8, 5.0)
@@ -371,10 +387,19 @@ func _draw_aim() -> void:
 
 func _draw_interest() -> void:
 	var run := stage.run
+	var best := -1
 	for i in run.fish.size():
-		var one := run.fish[i]
-		if one.state not in ["look", "approach", "nibble"] or one.interest < float(run.d.attract.look) - 0.01:
+		var other := run.fish[i]
+		if other.state not in ["look", "approach", "nibble"] or other.interest < float(run.d.attract.look) - 0.01:
 			continue
+		if i == run.suitor:
+			best = i
+			break
+		if best < 0 or other.interest > run.fish[best].interest:
+			best = i
+	if best >= 0:
+		var i := best
+		var one := run.fish[i]
 		var view := stage.fish_view(i)
 		var at := view.position + Vector2(float(one.dir) * view.length * 0.22, -view.length * 0.36 - 14.0)
 		at.x = clampf(at.x, 24.0, 336.0)
@@ -388,7 +413,7 @@ func _draw_interest() -> void:
 		draw_circle(at, r, CREAM, true, -1.0, true)
 		if not one.ok:
 			_text(at, "×", 18, CORAL, 1.0, 3)
-			continue
+			return
 		if chosen and k > 0.0:
 			draw_arc(at, r - 2.6, -PI * 0.5, -PI * 0.5 + TAU * k, 36, Color("ff8a1f"), 4.6, true)
 		_text(at, "?", int(r * 1.35), INK, 1.0, 0)
@@ -431,6 +456,8 @@ func _draw_bite() -> void:
 
 ## Seta gorda com contorno, apontando para `dir`.
 func _arrow_shape(at: Vector2, dir: Vector2, size: float, fill: Color, edge: Color) -> void:
+	# Nunca desce até o lugar das palavras de ordem.
+	at.y = minf(at.y, stage.height_u - 222.0)
 	var side := dir.orthogonal()
 	_arrow[0] = at + dir * size
 	_arrow[1] = at + side * size * 0.82
@@ -458,8 +485,8 @@ func _draw_fight() -> void:
 	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
 		# Seta coral na frente dele; se não couber, fica por cima, do mesmo lado.
 		var spot := at + Vector2(dir * (half + 34.0), 0.0)
-		if spot.x < 34.0 or spot.x > 326.0:
-			spot = Vector2(clampf(spot.x, 34.0, 326.0), at.y - half * 0.7 - 26.0)
+		if spot.x < 34.0 or spot.x > 306.0:
+			spot = Vector2(clampf(spot.x, 34.0, 306.0), at.y - half * 0.7 - 26.0)
 		var throb := 1.0 if reduced else 1.0 + 0.10 * sin(stage.time * 10.0)
 		_arrow_shape(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (33.0 if warning else 28.0) * throb, blink, CREAM)
 		# Rastro de velocidade.
@@ -487,7 +514,7 @@ func _draw_fight() -> void:
 	elif mood == "stuck":
 		for side: float in [-1.0, 1.0]:
 			_arrow_shape(at + Vector2(side * (half + 26.0 + beat * 6.0 * side), 0.0), Vector2(side, 0.0), 19.0, CREAM, INK)
-		_text(at + Vector2(0.0, -half - 20.0), "%d/%d" % [f.wiggles, int(run.d.fight.stuck_wiggles)], 22, CREAM)
+		order("Balance! %d/%d" % [f.wiggles, int(run.d.fight.stuck_wiggles)], SUN, 0.2)
 	elif mood == "sleep":
 		for i in 3:
 			var k := fposmod(stage.time * 0.6 + i / 3.0, 1.0)
@@ -499,7 +526,7 @@ func _draw_fight() -> void:
 			var p := head + Vector2(cos(a) * 24.0, sin(a) * 8.0)
 			_star(p, 8.0)
 	if f.snagged:
-		_text(at + Vector2(0.0, half * 0.7 + 30.0), "Enroscou!", 24, CORAL)
+		order("Enroscou!", Color("ffb0a0"), 0.2)
 	if f.power_left > 0.0:
 		var dog := stage.dog_rect().get_center()
 		for i in 3:
@@ -518,14 +545,11 @@ func _star(at: Vector2, size: float) -> void:
 
 
 func _draw_net_cue() -> void:
-	var run := stage.run
-	var at := stage.to_view(Vector2(run.net.center, 0.0))
-	var inside := run.in_net()
-	var pop := 1.14 if inside and not reduced else 1.0
-	# Na primeira pesca a vovó já diz o que fazer: sem a mesma frase duas vezes.
-	if not inside and hush_net:
-		return
-	_text(at + Vector2(0.0, 92.0), "Agora!" if inside else "Toque na rede!", int((34 if inside else 24) * pop), Color("8dff7a") if inside else CREAM, 1.0, 9)
+	# "Toque na rede!" mora no lugar das palavras de ordem: nunca encosta em peixe ou bolha.
+	if stage.run.in_net():
+		order("Agora!", Color("9dff86"), 0.2)
+	elif _order == "" or _order == "Agora!":
+		order("Toque na rede!", Color.WHITE, 0.2)
 
 
 ## Borda que pulsa: linha no vermelho, mordida, aviso de choque.

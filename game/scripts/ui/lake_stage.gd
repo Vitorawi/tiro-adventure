@@ -37,7 +37,12 @@ var float_id := "cork"
 var known := {}                ## id da espécie -> já pegou (senão é só um vulto)
 var height_u := 780.0          ## altura visível em u
 var surface := 236.0           ## y (u de tela) da superfície com a câmera parada no topo
+## A câmera tem duas partes: `cam` desce a cena inteira (atrair) e `dive` rola SÓ a água, abaixo da linha d'água
+## (briga e rede: o céu, o deque, o Tiro e a vara ficam parados na tela). `scroll` = as duas somadas.
 var cam := 0.0
+var dive := 0.0
+var scroll := 0.0
+var base_scale := 1.0          ## u -> px (o zoom do impacto multiplica isto)
 var alpha := 1.0
 var time := 0.0
 var demo_lure := Vector2.INF   ## tutorial: sem uso no motor, só desenho
@@ -60,6 +65,13 @@ var _ghost_left := 0.0
 var _ghost_dir := 1.0
 var _glows: Array[Node2D] = []
 var _critters: Node2D
+var _clip: Control             ## recorte do que está debaixo d'água
+var _water: Node2D             ## dentro do recorte, nas coordenadas do mundo desenhado
+var _prizes: Node2D
+var _front: Node2D
+var _split := 0.0
+var _flee := 0.0
+var _apart := {}               ## peixe -> quanto o desenho se afasta dos outros
 var _guides := [0.44, 0.62, 0.76, 0.88]
 var _rod_pts := PackedVector2Array()
 var _rod_uvs := PackedVector2Array()
@@ -93,14 +105,33 @@ func setup(p_run: LakeFishing.Run, p_height_u: float, p_known: Dictionary, hour:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if _bg == null:
 		_bg = _layer("Water", _draw_bg)
+		_deck = _layer("Deck", _draw_deck)
+		_clip = Control.new()
+		_clip.name = "WaterClip"
+		_clip.clip_contents = true
+		_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_clip)
+		_water = Node2D.new()
+		_water.name = "Underwater"
+		_clip.add_child(_water)
 		_snag_root = Node2D.new()
 		_snag_root.name = "Snags"
-		add_child(_snag_root)
-		_deck = _layer("Deck", _draw_deck)
-		_critters = _layer("Critters", _draw_critters)  # atrás dos peixes: nunca cobrem o fisgado
+		_water.add_child(_snag_root)
+		_critters = Node2D.new()  # atrás dos peixes: nunca cobrem o fisgado
+		_critters.name = "Critters"
+		_critters.draw.connect(_draw_critters)
+		_water.add_child(_critters)
+		_prizes = Node2D.new()
+		_prizes.name = "Prizes"
+		_prizes.draw.connect(_draw_bubbles)
+		_water.add_child(_prizes)
 		_fish_root = Node2D.new()
 		_fish_root.name = "Fish"
-		add_child(_fish_root)
+		_water.add_child(_fish_root)
+		_front = Node2D.new()
+		_front.name = "FrontPlants"
+		_front.draw.connect(_draw_front_plants)
+		_water.add_child(_front)
 		_gear = _layer("Gear", _draw_gear)
 		fx = (load(FX) as GDScript).new()
 		fx.name = "LakeFx"
@@ -109,6 +140,11 @@ func setup(p_run: LakeFishing.Run, p_height_u: float, p_known: Dictionary, hour:
 		_seed_bubbles()
 	fx.call("setup", self)
 	cam = 0.0
+	dive = 0.0
+	scroll = 0.0
+	_split = 0.0
+	_flee = 0.0
+	_apart.clear()
 	zoom = 1.0
 	shake = 0.0
 	wet_left = 0.0
@@ -160,12 +196,14 @@ func _seed_bubbles() -> void:
 
 ## Ponto do mundo (u do motor) -> u de tela deste nó.
 func to_view(at: Vector2) -> Vector2:
-	return Vector2(at.x + 180.0, at.y + surface - cam)
+	# Debaixo d'água o ponto rola também com o mergulho; o que está na superfície ou acima, não.
+	return Vector2(at.x + 180.0, at.y + surface - cam - (dive if at.y > 0.5 else 0.0))
 
 
 ## Ponto de tela (u deste nó, sem zoom) -> mundo.
 func to_world(at: Vector2) -> Vector2:
-	return Vector2(at.x - 180.0, at.y - surface + cam)
+	var y := at.y - surface + cam
+	return Vector2(at.x - 180.0, y + dive if y > 0.5 else y)
 
 
 func surface_y() -> float:
@@ -215,18 +253,37 @@ func line_end() -> Vector2:
 func camera_target() -> float:
 	if run == null:
 		return 0.0
-	var focus := 0.0
-	var keep := 0.60
 	match run.state:
 		"lure", "nibble", "bite":
-			focus = run.lure.y
+			return clampf(run.lure.y + surface - height_u * 0.60, 0.0, maxf(0.0, WATER_H - (height_u - surface) + 90.0))
 		"fight":
-			focus = run.fish[run.hooked].pos.y
-			keep = 0.56
+			# A água rola até o peixe ficar no meio do que sobra abaixo da linha d'água.
+			var window := height_u - surface
+			return clampf(run.fish[run.hooked].pos.y - window * 0.42, 0.0, maxf(0.0, WATER_H - window + 180.0))
 		_:
 			return 0.0
-	var max_cam := maxf(0.0, WATER_H - (height_u - surface) + (180.0 if run.state == "fight" else 90.0))
-	return clampf(focus + surface - height_u * keep, 0.0, max_cam)
+
+
+func _step_camera(delta: float) -> void:
+	var fighting := run.state in ["fight", "net", "caught", "escaped"]
+	var target := camera_target()
+	if delta <= 0.0:
+		scroll = target
+		_split = 1.0 if fighting else 0.0
+	else:
+		scroll = lerpf(scroll, target, 1.0 - exp(-delta * (7.0 if fighting else 3.4)))
+		_split = move_toward(_split, 1.0 if fighting else 0.0, delta / 0.35)
+	# A troca é um deslize: o que sai de um entra no outro, o peixe não pula.
+	var share := smoothstep(0.0, 1.0, _split)
+	dive = scroll * share
+	cam = scroll - dive
+	var top := surface_y() - 2.0
+	var cut_off := dive > 2.0 and not (run.state == "fight" and run.hooked >= 0 and run.fish[run.hooked].pos.y < 70.0)
+	if not cut_off:
+		top = -420.0
+	_clip.position = Vector2(-10.0, top)
+	_clip.size = Vector2(380.0, height_u + 30.0 - top)
+	_water.position = -_clip.position
 
 
 # --- Quadro --------------------------------------------------------------------------------------------------------
@@ -239,21 +296,27 @@ func render(p_alpha: float, delta: float) -> void:
 	wet_left = maxf(0.0, wet_left - delta)
 	joy_left = maxf(0.0, joy_left - delta)
 	hop_left = maxf(0.0, hop_left - delta)
-	var target := camera_target()
-	cam = target if delta <= 0.0 else lerpf(cam, target, 1.0 - exp(-delta * (6.0 if run.state == "fight" else 3.4)))
+	_step_camera(delta)
 	_step_dog(delta)
 	_step_fish(delta)
 	_step_rod(delta)
 	_step_line()
 	_step_ambient(delta)
 	_step_shake(delta)
-	position = (zoom_focus * (1.0 - zoom) + _shake_offset) * scale.x
+	# Tremendo, a cena cresce um pouco: a borda do desenho nunca aparece.
+	var grow := maxf(zoom, 1.0 + minf(shake, 0.3) * 0.14)
+	var focus := zoom_focus if zoom > 1.0 else Vector2(180.0, height_u * 0.5)
+	focus = focus.clamp(Vector2.ZERO, Vector2(360.0, height_u))
+	scale = Vector2.ONE * base_scale * grow
+	position = (focus * (1.0 - grow) + _shake_offset) * base_scale
 	_bg.queue_redraw()
 	_deck.queue_redraw()
 	_gear.queue_redraw()
-	_snag_root.position = to_view(Vector2.ZERO)
+	_snag_root.position = to_view(Vector2(0.0, 1.0)) - Vector2(0.0, 1.0)
 	_step_snags()
 	_critters.queue_redraw()
+	_prizes.queue_redraw()
+	_front.queue_redraw()
 	fx.call("tick", delta)
 
 
@@ -280,7 +343,7 @@ func _step_ambient(delta: float) -> void:
 		one.y -= (14.0 + one.z * 6.0) * delta
 		one.x += sin(time * 1.7 + i) * 6.0 * delta
 		if one.y < 8.0:
-			one.y = minf(WATER_H - 30.0, cam + height_u - surface + randf_range(10.0, 260.0))
+			one.y = minf(WATER_H - 30.0, scroll + height_u - surface + randf_range(10.0, 260.0))
 			one.x = randf_range(-170.0, 170.0)
 		_bubbles_amb[i] = one
 	if _ghost_left > 0.0:
@@ -308,6 +371,8 @@ func _build_fish() -> void:
 
 func _step_fish(delta: float) -> void:
 	var lure_at := run.lure_prev.lerp(run.lure, alpha)
+	var fighting := run.hooked >= 0 and run.state in ["fight", "net", "caught"]
+	_flee = move_toward(_flee, 1.0 if fighting else 0.0, 1.0 if delta <= 0.0 else delta / 0.5)
 	for i in _views.size():
 		var view := _views[i]
 		var one := run.fish[i]
@@ -327,6 +392,10 @@ func _step_fish(delta: float) -> void:
 			pulling = run.state == "net"
 		view.pull = pulling
 		view.position = to_view(at)
+		# O fisgado fica inteiro na tela (só o desenho): nunca sai pela metade pela beirada.
+		if hooked and run.state in ["fight", "net"]:
+			var half := minf(view.length * 0.46, 150.0)
+			view.position.x = clampf(view.position.x, half, 360.0 - half)
 		var tilt := 0.0
 		if speed > 6.0:
 			tilt = clampf(atan2(one.vel.y, absf(one.vel.x) + 30.0), -0.44, 0.44)
@@ -349,7 +418,7 @@ func _step_fish(delta: float) -> void:
 			if not one.ok or (run.state == "fight" and not hooked):
 				far = maxf(far, 0.42)
 		view.set_water(far)
-		view.modulate.a = 0.5 if run.state == "fight" and not hooked else 1.0
+		view.modulate.a = 1.0
 		var bend := 0.0
 		var glow := 0.0
 		var glow_color := Color(1.0, 0.86, 0.2)
@@ -376,6 +445,56 @@ func _step_fish(delta: float) -> void:
 		view.visible = absf(view.position.y - height_u * 0.5) < height_u * 0.5 + 160.0
 		if night and not hooked and not shadow:
 			view.modulate = Color(0.78, 0.82, 1.0, view.modulate.a)
+	if fighting:
+		_shoo()
+	else:
+		_keep_apart(delta)
+
+
+## Na briga os outros correm para as beiradas, quase somem e nunca ficam na frente (nem atrás) do fisgado.
+func _shoo() -> void:
+	var star := _views[run.hooked]
+	for i in _views.size():
+		if i == run.hooked:
+			continue
+		var view := _views[i]
+		var side := 1.0 if run.fish[i].pos.x >= run.fish[run.hooked].pos.x else -1.0
+		view.position.x = lerpf(view.position.x, 180.0 + side * 196.0, ease(_flee, 0.5) * 0.85)
+		if _flee > 0.2:
+			view.facing = side
+		var alpha_now := lerpf(1.0, 0.16, _flee)
+		var gap := (view.position - star.position).abs()
+		var reach := (view.length + star.length) * 0.5
+		if gap.x < reach and gap.y < reach * 0.55:
+			alpha_now *= 1.0 - _flee
+		view.modulate.a = alpha_now
+
+
+## Em volta da isca, quem chegou depois sobe ou desce um pouco (só o desenho). O mais interessado fica onde está.
+func _keep_apart(delta: float) -> void:
+	var order: Array[int] = []
+	for i in _views.size():
+		if i == run.suitor:
+			order.push_front(i)
+		else:
+			order.append(i)
+	var placed: Array[int] = []
+	for i in order:
+		var view := _views[i]
+		var push := 0.0
+		if i != run.suitor:
+			for other: int in placed:
+				var there := _views[other].position
+				var reach := (view.length + _views[other].length) * 0.5
+				var gap := view.position + Vector2(0.0, push) - there
+				var tall := reach * 0.46
+				if absf(gap.x) < reach * 0.8 and absf(gap.y) < tall:
+					push += (tall - absf(gap.y)) * (1.0 if gap.y >= 0.0 else -1.0)
+		var now := float(_apart.get(i, 0.0))
+		now = push if delta <= 0.0 else lerpf(now, push, minf(1.0, delta * 5.0))
+		_apart[i] = now
+		view.position.y += now
+		placed.append(i)
 
 
 ## Vulto enorme cruzando a tela (avisa que há uma lenda por perto).
@@ -645,6 +764,7 @@ func _draw_bg() -> void:
 	# Água (a imagem cobre os três fundos).
 	var wide := 368.0 * WATER_DRAW
 	var tall := (WATER_H + 24.0) * WATER_DRAW
+	water_top = sy - dive
 	_bg.draw_texture_rect(LakeArt.tex("water"), Rect2(180.0 - wide * 0.5, water_top, wide, tall), false, tint)
 	var bottom := water_top + tall
 	if bottom < height_u + 20.0:
@@ -666,7 +786,7 @@ func _draw_bg() -> void:
 func _draw_rays(sy: float) -> void:
 	var strength := 0.035 if night else 0.085
 	var top := maxf(sy, -20.0)
-	var fade := clampf(1.0 - cam / 520.0, 0.0, 1.0)
+	var fade := clampf(1.0 - scroll / 520.0, 0.0, 1.0)
 	if fade <= 0.0:
 		return
 	for i in 4:
@@ -829,7 +949,6 @@ func _draw_rod() -> void:
 func _draw_gear() -> void:
 	var sy := surface_y()
 	_draw_surface(sy)
-	_draw_bubbles()
 	_draw_rod()
 	_draw_line()
 	_draw_lure()
@@ -936,18 +1055,34 @@ func _draw_bubbles() -> void:
 		at.y += 0.0 if reduced else sin(time * 2.0 + float(bubble.id)) * 3.0
 		if bool(bubble.chest):
 			var chest := LakeArt.size("chest_closed") * 0.95
-			_gear.draw_circle(at, 30.0, Color(1.0, 0.86, 0.3, 0.24), true, -1.0, true)
-			_gear.draw_texture_rect(LakeArt.tex("chest_closed"), Rect2(at - chest * 0.5, chest), false)
+			_prizes.draw_circle(at, 30.0, Color(1.0, 0.86, 0.3, 0.24), true, -1.0, true)
+			_prizes.draw_texture_rect(LakeArt.tex("chest_closed"), Rect2(at - chest * 0.5, chest), false)
 			continue
-		_gear.draw_circle(at, 22.0, Color(1.0, 0.92, 0.45, 0.20), true, -1.0, true)
+		_prizes.draw_circle(at, 22.0, Color(1.0, 0.92, 0.45, 0.20), true, -1.0, true)
 		var icon := _icon_of("", COIN)
 		var items: Dictionary = bubble.items
 		if not items.is_empty():
 			icon = _icon_of(str(items.keys()[0]), COIN)
 		if icon != null:
 			var box := icon.get_size() * (26.0 / maxf(icon.get_width(), icon.get_height()))
-			_gear.draw_texture_rect(icon, Rect2(at - box * 0.5, box), false)
-		_gear.draw_texture_rect(texture, Rect2(at - Vector2(23, 23), Vector2(46, 46)), false)
+			_prizes.draw_texture_rect(icon, Rect2(at - box * 0.5, box), false)
+		_prizes.draw_texture_rect(texture, Rect2(at - Vector2(23, 23), Vector2(46, 46)), false)
+
+
+## Plantas de enfeite da frente, nas beiradas da água.
+func _draw_front_plants() -> void:
+	var tint := Color(0.86, 0.95, 0.92) if not night else Color(0.45, 0.55, 0.82)
+	for i in FRONT_PLANTS.size():
+		var row: Array = FRONT_PLANTS[i]
+		var base := to_view(Vector2(float(row[0]), float(row[1])))
+		var texture := LakeArt.tex("plant_%d" % (i % 3))
+		var size_u := LakeArt.size("plant_%d" % (i % 3)) * float(row[2])
+		if base.y - size_u.y > height_u or base.y < surface_y():
+			continue
+		var sway := 0.0 if reduced else sin(time * 0.9 + i * 1.7) * 0.06
+		_front.draw_set_transform(base, sway, Vector2(-1.0 if bool(row[3]) else 1.0, 1.0))
+		_front.draw_texture_rect(texture, Rect2(Vector2(-size_u.x * 0.5, -size_u.y), size_u), false, tint)
+		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_critters() -> void:

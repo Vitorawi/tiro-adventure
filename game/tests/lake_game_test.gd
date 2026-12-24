@@ -257,6 +257,7 @@ func _run() -> void:
 	farm = main.find_child("World_farm", true, false)
 
 	await _test_catch_and_exit()
+	await _test_almanac()
 	await _test_tutorial()
 	await _test_no_bait()
 	await _test_full_fridge()
@@ -324,6 +325,36 @@ func _test_catch_and_exit() -> void:
 	check((_fishing().get("cast") as Dictionary).is_empty(), "sem pesca pendurada")
 	await _open()
 	_click("LakeExit")
+	await _restored()
+
+
+## O livro aberto de dentro da lagoa: a pescaria para, e fechando volta de onde estava.
+func _test_almanac() -> void:
+	await _reset()
+	await _open()
+	_advance(0.2)
+	var almanac := load("res://scripts/ui/fish_almanac.gd") as GDScript
+	_click("LakeBook")
+	await _frames(4)
+	var book := almanac.call("current") as CanvasLayer
+	check(book != null and book.visible and bool(game.call("almanac_open")), "o Almanaque abre por cima da lagoa")
+	var stopped := float(_run_of().get("time"))
+	_advance(1.0)
+	_press(Vector2(180, 560))
+	_advance(0.2)
+	_lift()
+	check(is_equal_approx(float(_run_of().get("time")), stopped) and _now() == "aim", "com o livro aberto a lagoa fica parada")
+	almanac.call("close")
+	await _frames(4)
+	check(almanac.call("current") == null and _running(), "fechar o livro volta à lagoa")
+	check(not (main.get("_hud") as Control).visible and bool(main.call("tabs_hidden")), "o HUD e as abas seguem escondidos")
+	_advance(0.3)
+	check(float(_run_of().get("time")) > stopped, "a lagoa volta a andar")
+	_cast()
+	_click("LakeExit")
+	await _frames()
+	if _running():
+		_click("ConfirmEnd")
 	await _restored()
 
 

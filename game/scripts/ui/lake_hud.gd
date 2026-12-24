@@ -160,6 +160,7 @@ func _draw_plates() -> void:
 		_draw_fight_top()
 	else:
 		_draw_calm_top()
+	_draw_depth()
 	_draw_challenge()
 	_draw_streak()
 	_draw_say()
@@ -289,12 +290,12 @@ func _draw_say() -> void:
 
 ## Círculo claro sob o dedo; fora da briga, as setinhas de subir e descer.
 func _draw_finger() -> void:
-	if _finger_alpha <= 0.01:
+	if _finger_alpha <= 0.01 or game.run.state in ["caught", "escaped"]:
 		return
 	var at := _finger
 	_plates.draw_circle(at, 34.0, Color(1, 1, 1, 0.20 * _finger_alpha), true, -1.0, true)
 	_plates.draw_arc(at, 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.75 * _finger_alpha), 2.6, true)
-	if game.run.state != "fight":
+	if game.run.state not in ["fight", "net"]:
 		for side: float in [-1.0, 1.0]:
 			var tip := at + Vector2(0, side * 25.0)
 			_plates.draw_polyline(PackedVector2Array([tip + Vector2(-9, -side * 8), tip, tip + Vector2(9, -side * 8)]),
@@ -304,6 +305,32 @@ func _draw_finger() -> void:
 func _arrow(at: Vector2, dir: Vector2, size_u: float, color: Color) -> void:
 	var side := dir.orthogonal()
 	_plates.draw_colored_polygon(PackedVector2Array([at + dir * size_u, at + side * size_u * 0.8, at - side * size_u * 0.8]), color)
+
+
+## Régua fina na beirada: a rede em cima, o rostinho do peixe subindo até ela (quanto falta).
+func _draw_depth() -> void:
+	var run := game.run
+	if run.state not in ["fight", "net"] or run.hooked < 0:
+		return
+	var top := game.stage.surface + 24.0
+	var bottom := _height - 190.0
+	var x := 336.0
+	_plates.draw_line(Vector2(x, top), Vector2(x, bottom), Color(INK, 0.55), 8.0, true)
+	_plates.draw_line(Vector2(x, top), Vector2(x, bottom), CREAM, 3.6, true)
+	for i in range(1, 4):
+		var tick_y := lerpf(top, bottom, i / 4.0)
+		_plates.draw_line(Vector2(x - 6.0, tick_y), Vector2(x + 6.0, tick_y), Color(CREAM, 0.8), 2.0, true)
+	var deep := maxf(360.0, float(run.plan.depth))
+	var share := clampf(run.fish[run.hooked].pos.y / deep, 0.0, 1.0)
+	var at := Vector2(x, lerpf(top, bottom, share))
+	_plates.draw_circle(Vector2(x, top), 11.0, EDGE, true, -1.0, true)
+	_plates.draw_circle(Vector2(x, top), 8.6, Color("8dff7a") if run.state == "net" else CREAM, true, -1.0, true)
+	_icon("net", Vector2(x, top), 18.0)
+	_plates.draw_circle(at, 13.0, EDGE, true, -1.0, true)
+	_plates.draw_circle(at, 11.0, Color("7fd8ee"), true, -1.0, true)
+	var face := LakeArt.tex(LakeArt.fish_piece(run.fish[run.hooked].id))
+	var box := face.get_size() * (24.0 / face.get_width())
+	_plates.draw_texture_rect(face, Rect2(at - box * 0.5, box), false)
 
 
 ## Embaixo: o que o dedo deve fazer agora (puxar para um lado, soltar ou recolher).

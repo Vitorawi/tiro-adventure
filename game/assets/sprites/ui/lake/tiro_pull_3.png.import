@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/tiro_pull_3.png-8eaa6f69972f2414853fef6e4cc65
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

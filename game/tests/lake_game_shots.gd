@@ -235,6 +235,7 @@ func _stills() -> void:
 	await _card("f2_cartao_comum", false, "")
 	await _card("f3_cartao_gigante", false, "giant")
 	await _card("f4_geladeira_cheia", false, "full")
+	await _card("f5_cartao_premios", false, "prizes")
 	await _moment("g1_escapou", 6, "bamboo_rod", "bait_worm", _state_is("escaped"), 0.8, "holder", 30)
 	# Caixa de pesca, com e sem isca.
 	if _want("h1") or _want("h2"):
@@ -257,6 +258,21 @@ func _stills() -> void:
 		await _until(_state_is("lure"))
 		game.call("advance", 0.9)
 		await _shot("i1_lendario")
+	if _want("j"):
+		# Menos animação, e o Almanaque aberto de dentro da lagoa.
+		var still := Motion.reduced
+		Motion.reduced = true
+		await _open(6, "reel_rod", "bait_dough", "")
+		game.call("advance", 1.2)
+		await _shot("j1_menos_animacao")
+		game.call("open_almanac")
+		await _frames(30)
+		await _shot("j2_almanaque")
+		(load("res://scripts/ui/fish_almanac.gd") as GDScript).call("close")
+		await _frames(4)
+		await _shot("j3_de_volta")
+		await _moment("j4_briga_menos_animacao", 8, "angler_rod", "bait_lure", _state_is("fight"), 2.0)
+		Motion.reduced = still
 	await _tutorial()
 
 
@@ -279,6 +295,10 @@ func _card(file: String, fresh: bool, kind: String) -> void:
 		var data: Dictionary = (game.get("outcome") as Dictionary).duplicate(true)
 		if kind == "giant":
 			data.merge({"class": "giant", "class_index": 2, "record": true, "first": false, "previous_cm": float(data.cm) * 0.8, "paws": 3, "perfect": true, "qty": 2}, true)
+		elif kind == "prizes":
+			# Almanaque de um fundo completo e desafio do dia na mesma pescaria.
+			data.merge({"almanac": ["raso"], "coins": 70, "xp": 10, "qty": 1, "first": true,
+					"challenge": {"have": 3, "need": 3, "done_now": true}}, true)
 		else:
 			data.merge({"full": "Geladeira cheia", "first": false}, true)
 		game.set("outcome", data)
@@ -333,30 +353,54 @@ func _tutorial() -> void:
 
 
 ## Uma pescaria inteira a 15 quadros por segundo (para o GIF).
+## Quadros de uma fisgada no Fundo em velocidade real (10 quadros por segundo). Uma briga de Fundo passa dos 30 s:
+## entram o fim da atração com os primeiros segundos (11 s) e o final na rede (3 s), com um corte no meio.
 func _gif() -> void:
 	var dir := out.path_join("../gif").simplify_path()
 	DirAccess.make_dir_recursive_absolute(dir)
 	for file: String in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(file))
-	await _open(6, "bamboo_rod", "bait_worm", "good")
-	var frame := 0
-	var tail := 0
-	while frame < 340:
-		var run := _run_of()
-		for i in 4:
-			game.call("advance", 1.0 / 60.0)
-		_finger(run)
-		await _frames(1)
-		await RenderingServer.frame_post_draw
-		var image := root.get_texture().get_image()
-		image.resize(300, int(300.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
-		image.save_png(dir.path_join("f%04d.png" % frame))
-		frame += 1
-		if str(game.get("phase")) == "card":
-			tail += 1
-			if tail > 30:
+	for attempt in 30:
+		await _open(9, "angler_rod", "bait_lure", "good")
+		var frames: Array[Image] = []
+		var depth := 0.0
+		var tail := 0
+		var fought := 0
+		while frames.size() < 400:
+			var run := _run_of()
+			for i in 6:
+				game.call("advance", 1.0 / 60.0)
+			_finger(run)
+			await _frames(1)
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			image.resize(300, int(300.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+			frames.append(image)
+			var now := str(run.get("state"))
+			if now == "fight":
+				if fought == 0:
+					var fish: Array = run.get("fish")
+					depth = float((fish[int(run.get("hooked"))] as RefCounted).get("pos").y)
+				fought += 1
+			elif fought == 0:
+				if frames.size() > 35:
+					frames.pop_front()
+			if str(game.get("phase")) == "card":
+				tail += 1
+				if tail > 14:
+					break
+			elif str(game.get("phase")) != "play" and str(game.get("phase")) != "landed":
 				break
-	print("gif frames ", frame)
+		print("tentativa %d: fundo %.0f, %d quadros" % [attempt, depth, frames.size()])
+		if str(game.get("phase")) == "card" and depth > 800.0 and frames.size() > 140:
+			var keep: Array[Image] = []
+			keep.append_array(frames.slice(0, 110))
+			keep.append_array(frames.slice(frames.size() - 30))
+			for k in keep.size():
+				keep[k].save_png(dir.path_join("f%04d.png" % k))
+			print("gif frames ", keep.size(), " de ", frames.size())
+			return
+	print("FALTOU gif")
 
 
 ## Tempo de cada quadro (ms), sem vsync, com o jogo correndo sozinho e o robô jogando.
