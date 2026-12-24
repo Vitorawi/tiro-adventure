@@ -649,10 +649,10 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 		var zone: String = BAND_NAME[str(species.zone)]
 		var when: String = {"night": " à noite", "morning": " de manhã"}.get(str(species.get("hour", "any")), "")
 		var lure := str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower()
-		nick = "um vulto enorme no %s" % zone if legend else "vive no %s%s · %s" % [zone, when, lure]
+		nick = "um vulto enorme no %s" % zone if legend else "%s%s · %s" % [zone, when, lure]
 	else:
 		nick = str(LEGEND_NICK.get(id, "gigante")) if legend else str(species.get("nick", ""))
-	var label := _label(page, nick, Rect2(94, y + 37.0, 144, 22) if seen else Rect2(56, y + 37.0, 180, 22), 16, ORANGE, 1, "Nick", 12)
+	var label := _label(page, nick, Rect2(94, y + 37.0, 144, 22) if seen else Rect2(30, y + 37.0, 202, 22), 16, ORANGE, 1, "Nick", 12)
 	var width := minf(label.size.x, _font().get_string_size(nick, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 	var stroke := ColorRect.new()
 	stroke.name = "Stroke"

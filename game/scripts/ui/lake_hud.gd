@@ -21,6 +21,7 @@ var _finger_on := false
 var _finger_alpha := 0.0
 var _trail := PackedVector2Array()
 var _challenge_left := 0.0
+var _challenge_flash := 0.0  ## depois do lançamento a placa só pisca quando o número muda
 var _challenge: Dictionary = {}
 var _say := ""
 var _say_left := 0.0
@@ -120,8 +121,10 @@ func hold_challenge(seconds: float) -> void:
 
 
 func show_challenge() -> void:
+	var before := int(_challenge.get("have", -1))
 	_challenge = GameState.lake_challenge()
 	_challenge_left = 2.8
+	_challenge_flash = 1.0 if before >= 0 and int(_challenge.get("have", -1)) != before else 0.0
 
 
 const SAY_SECONDS := 4.5
@@ -146,6 +149,9 @@ func tick(delta: float) -> void:
 	_time += delta
 	_finger_alpha = move_toward(_finger_alpha, 1.0 if _finger_on else 0.0, delta * 9.0)
 	_challenge_left = maxf(0.0, _challenge_left - delta)
+	_challenge_flash = maxf(0.0, _challenge_flash - delta)
+	if game.run.state != "aim" and _challenge_flash <= 0.0 and _time >= _banner_until:
+		_challenge_left = 0.0
 	_say_left = maxf(0.0, _say_left - delta)
 	_sight_left = maxf(0.0, _sight_left - delta)
 	_tip_see.visible = _say_left > 0.0 and _say_fish != "" and game.phase == "play"
@@ -327,6 +333,10 @@ func _draw_say() -> void:
 
 
 ## Etiqueta do primeiro avistamento, junto do peixe.
+func unsight() -> void:
+	_sight_left = 0.0
+
+
 func _draw_sighted() -> void:
 	if _sight_left <= 0.0 or game.stage == null:
 		return
@@ -337,17 +347,17 @@ func _draw_sighted() -> void:
 	var width := _font.get_string_size(_sight_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 54.0
 	var at := view.position + Vector2(-width * 0.5, -view.length * 0.3 - 40.0)
 	var rect := Rect2(clampf(at.x, 8.0, 352.0 - width), maxf(game.stage.surface + 6.0, at.y), width, 30.0)
+	for i in 6:
+		var spark := view.position + Vector2.from_angle(TAU * i / 6.0 + _time * 2.0) * view.length * 0.55
+		var r := 5.0 * a
+		_plates.draw_line(spark - Vector2(r, 0), spark + Vector2(r, 0), Color("fff07a", a), 2.2, true)
+		_plates.draw_line(spark - Vector2(0, r), spark + Vector2(0, r), Color("fff07a", a), 2.2, true)
 	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
 	_plate(rect)
 	_text(rect.get_center() + Vector2(13, 0), _sight_text, 16)
 	var tier := int(game.run.fish[_sight_i].rarity)
 	_plates.draw_texture_rect(LakeArt.tex("rare_%d" % tier), Rect2(rect.position + Vector2(5, 1), Vector2(28, 28)), false)
 	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for i in 6:
-		var spark := view.position + Vector2.from_angle(TAU * i / 6.0 + _time * 2.0) * view.length * 0.55
-		var r := 5.0 * a
-		_plates.draw_line(spark - Vector2(r, 0), spark + Vector2(r, 0), Color("fff07a", a), 2.2, true)
-		_plates.draw_line(spark - Vector2(0, r), spark + Vector2(0, r), Color("fff07a", a), 2.2, true)
 
 
 ## Na briga, o círculo claro sob o dedo; na lagoa, só um rastro discreto (a isca vai junto do dedo).

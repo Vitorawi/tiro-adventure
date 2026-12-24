@@ -373,10 +373,16 @@ func _draw_rare() -> void:
 		if not one.present or one.rarity < 2 or view == null or not view.visible or view.modulate.a < 0.5:
 			continue
 		var t := 0.0 if reduced else stage.time
-		for n in 5:
-			var k := fposmod(t * 0.7 + n * 0.2, 1.0)
+		# Um clarão macio em volta, por cima do peixe.
+		var halo := Color(1.0, 0.84, 0.2) if one.rarity == 2 else Color(0.86, 0.72, 1.0)
+		draw_set_transform(view.position, 0.0, Vector2(1.0, 0.62))
+		for ring in 4:
+			draw_circle(Vector2.ZERO, view.length * (0.66 - ring * 0.1), Color(halo, 0.07 + 0.012 * sin(t * 3.0)), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for n in 6:
+			var k := fposmod(t * 0.7 + n / 6.0, 1.0)
 			var at := view.position + Vector2(cos(n * 2.4 + t * 0.6) * view.length * 0.52, sin(n * 2.4 + t * 0.9) * view.length * 0.28)
-			var side := 13.0 * (0.45 + sin(k * PI) * 0.75)
+			var side := 20.0 * (0.45 + sin(k * PI) * 0.75)
 			var color := Color(1.0, 0.86, 0.3) if one.rarity == 2 else Color.from_hsv(fposmod(0.55 + n * 0.11 + t * 0.12, 1.0), 0.28, 1.0)
 			draw_texture_rect(spark, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(color, 0.45 + 0.55 * sin(k * PI)))
 
@@ -612,7 +618,7 @@ func _draw_wrong(one: LakeFishing.Swimmer, view: LakeFishView) -> void:
 	var rod := one.wrong == "rod"
 	var word := "Vara errada" if rod else "Isca errada"
 	var block := Vector2(MEDAL * 2.0 + 18.0, MEDAL + LABEL_H * 0.6)
-	var spot := _hint_spot(view, view.position + Vector2(0.0, -view.length * 0.36 - 14.0), 0.0, block)
+	var spot := _over_spot(view, block)
 	_want_zone = Rect2(spot, block).grow(7.0)
 	var mid := spot.y + MEDAL * 0.5
 	var bad := Vector2(spot.x + MEDAL * 0.5, mid)
@@ -684,6 +690,24 @@ func _hint_spot(view: LakeFishView, anchor: Vector2, r: float, block: Vector2) -
 	return first
 
 
+## Bloco acima do peixe, sem cobri-lo; sem lugar em cima, ao lado dele (e, por fim, embaixo).
+func _over_spot(view: LakeFishView, block: Vector2) -> Vector2:
+	var half := Vector2(view.length * 0.5, view.length * 0.36)
+	var lure := stage.to_view(stage.run.lure)
+	var bait := Rect2(lure - Vector2(18, 20), Vector2(36, 40))
+	var at := view.position
+	var spots: Array[Vector2] = [Vector2(at.x - block.x * 0.5, at.y - half.y - block.y - 6.0),
+			Vector2(at.x - half.x - block.x - 6.0, at.y - block.y * 0.5),
+			Vector2(at.x + half.x + 6.0, at.y - block.y * 0.5),
+			Vector2(at.x - block.x * 0.5, at.y + half.y + 6.0)]
+	var fish := Rect2(at - half, half * 2.0)
+	for spot in spots:
+		var put := Vector2(clampf(spot.x, 6.0, 354.0 - block.x), clampf(spot.y, 112.0, stage.height_u - 150.0 - block.y))
+		if not Rect2(put, block).intersects(fish) and not Rect2(put, block).intersects(bait):
+			return put
+	return Vector2(clampf(spots[0].x, 6.0, 354.0 - block.x), maxf(112.0, spots[0].y))
+
+
 ## O "!" da mordida: grande, amarelo, pulsando. Impossível não ver.
 func _draw_bite() -> void:
 	var run := stage.run
@@ -692,9 +716,10 @@ func _draw_bite() -> void:
 	var pop := 1.0
 	if not reduced:
 		pop = 1.0 + 0.5 * maxf(0.0, 1.0 - age / 0.16) + 0.08 * sin(age * 22.0)
-	var at := Vector2(clampf(lure.x, 62.0, 298.0), lure.y - 92.0)
+	var side := 1.0 if lure.x < 230.0 else -1.0
+	var at := Vector2(clampf(lure.x, 62.0, 298.0), lure.y - 172.0)
 	if at.y < 128.0:
-		at.y = lure.y + 96.0
+		at = Vector2(clampf(lure.x + side * 104.0, 62.0, 298.0), maxf(128.0, lure.y - 56.0))
 	# Ondas no ponto da mordida.
 	for i in 3:
 		var k := fposmod(age * 1.8 + i / 3.0, 1.0)
@@ -719,17 +744,20 @@ func _draw_bite() -> void:
 	var fresh := run.bite_time <= float(run.d.attract.perfect_hook)
 	draw_arc(lure, 30.0, 0.0, TAU, 44, Color(INK, 0.75), 10.0, true)
 	draw_arc(lure, 30.0, -PI * 0.5, -PI * 0.5 + TAU * left, 44, SUN if fresh else Color("9dff86"), 6.0, true)
-	# A seta para cima sobe em laço ao lado da isca.
-	var rise := 0.5 if reduced else fposmod(age * 1.5, 1.0)
+	# A seta grande sobe em laço logo acima do anel, com a mão puxando junto.
+	var rise := 0.4 if reduced else fposmod(age * 1.4, 1.0)
 	var arrow := LakeArt.tex("arrow_go")
-	var box := arrow.get_size() * (58.0 / arrow.get_width())
-	var side := 1.0 if lure.x < 260.0 else -1.0
-	draw_set_transform(lure + Vector2(side * 62.0, 26.0 - rise * 44.0), -PI * 0.5, Vector2.ONE)
-	draw_texture_rect(arrow, Rect2(-box * 0.5, box), false, Color(1, 1, 1, clampf((1.0 - rise) * 3.0, 0.0, 1.0)))
+	var box := arrow.get_size() * (76.0 / arrow.get_width())
+	var lift := Vector2(0.0, -30.0 * ease(rise, 0.6))
+	draw_set_transform(lure + Vector2(0.0, -70.0) + lift, -PI * 0.5, Vector2.ONE)
+	draw_texture_rect(arrow, Rect2(-box * 0.5, box), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if int(GameState.fishing.record(run.fish[run.suitor].id).get("count", 0)) == 0 and not hush:
-		_ghost_hand(lure + Vector2(-side * 34.0, 56.0), "pull_up", Vector2.ZERO)
-	_text(at + Vector2(0.0, 78.0 if at.y < lure.y else -74.0), "Puxe!", 40, SUN, 1.0, 10)
+	var hand := LakeArt.tex("hand")
+	var unit := LakeArt.size("hand") * 0.8
+	var finger := LakeArt.anchor("hand", "finger") * 0.8
+	side = 1.0 if lure.x < 270.0 else -1.0
+	draw_texture_rect(hand, Rect2(lure + Vector2(side * 46.0, -44.0) + lift * 1.4 - finger, unit), false)
+	_text(Vector2(lure.x, lure.y + 68.0), "Puxe!", 40, SUN, 1.0, 10)
 
 
 ## Seta gorda com contorno, apontando para `dir`.
@@ -854,10 +882,16 @@ func _draw_edges() -> void:
 		color = Color(1.0, 0.86, 0.20, 0.24 + 0.18 * sin(stage.time * 14.0))
 	if color.a <= 0.0:
 		return
+	# Brilho que some para dentro, sem degraus nem moldura.
 	var h := stage.height_u
+	var deep := 46.0
+	var out := [Vector2(0, 0), Vector2(360, 0), Vector2(360, h), Vector2(0, h)]
+	var inner := [Vector2(deep, deep), Vector2(360 - deep, deep), Vector2(360 - deep, h - deep), Vector2(deep, h - deep)]
+	var clear := Color(color, 0.0)
+	var edge := Color(color, minf(1.0, color.a * 1.5))
 	for i in 4:
-		var inset := 3.0 + i * 7.0
-		draw_rect(Rect2(inset, inset, 360.0 - inset * 2.0, h - inset * 2.0), Color(color, color.a * (1.0 - i * 0.24)), false, 8.0)
+		var next := (i + 1) % 4
+		draw_polygon(PackedVector2Array([out[i], out[next], inner[next], inner[i]]), PackedColorArray([edge, edge, clear, clear]))
 
 
 func _draw_legend() -> void:

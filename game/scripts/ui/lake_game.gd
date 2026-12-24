@@ -69,6 +69,7 @@ var _preview_seed := 1
 var _critter_talk := false
 ## Primeiro avistamento (segundos na tela por peixe) e o toque num peixe enquanto mira.
 var _sight := {}
+var _rare_hold := 0.0  ## enquanto o "Raro!" está na tela, a plaquinha de avistado espera
 var _announced := {}  ## raros já anunciados nesta pescaria
 var _tap_fish := -1
 var _tap_start := Vector2.ZERO
@@ -782,7 +783,8 @@ func fly(icon: Texture2D, from: Vector2, kind: String) -> void:
 
 ## Um peixe novo ~1 s na tela ganha cor e a etiqueta; o "?" pela metade abre "Para vencer".
 func _watch(delta: float) -> void:
-	if practice or run.state not in ["aim", "cast", "lure", "nibble"]:
+	_rare_hold = maxf(0.0, _rare_hold - delta)
+	if practice or run.state not in ["aim", "cast", "sink", "lure", "nibble"]:
 		return
 	for i in run.fish.size():
 		var one := run.fish[i]
@@ -791,11 +793,17 @@ func _watch(delta: float) -> void:
 		_announce_rare(one)
 		if one.interest >= 0.5:
 			GameState.note_fish_tried(one.id)
+		# Com a dica na tela (de olho na isca) já conta como avistado: aparece colorido.
+		if one.state in ["look", "approach", "nibble"] and one.interest >= float(run.d.attract.look) - 0.01 \
+				and Database.fishing.fish.has(one.id) and not stage.known.get(one.id, false):
+			if not seen(one.id):
+				GameState.note_fish_sighted(one.id)
+			stage.known[one.id] = true
 		var view := stage.fish_view(i)
 		if view == null or not view.visible or view.position.y < stage.surface_y() or view.position.y > _height_u - 30.0 \
 				or view.position.x < 10.0 or view.position.x > 350.0:
 			continue
-		if seen(one.id) or not Database.fishing.fish.has(one.id):
+		if _rare_hold > 0.0 or seen(one.id) or not Database.fishing.fish.has(one.id):
 			continue
 		_sight[i] = float(_sight.get(i, 0.0)) + delta
 		if _sight[i] < 1.0:
@@ -812,9 +820,11 @@ func _announce_rare(one: LakeFishing.Swimmer) -> void:
 	var view := stage.fish_view(one.i)
 	if one.rarity < 2 or _announced.has(one.i) or view == null or not view.visible or tutorial:
 		return
-	if view.position.x < 36.0 or view.position.x > 324.0 or view.position.y < stage.surface_y() + 20.0 or view.position.y > _height_u - 40.0:
+	if view.position.x < 14.0 or view.position.x > 346.0 or view.position.y < stage.surface_y() + 20.0 or view.position.y > _height_u - 40.0:
 		return
 	_announced[one.i] = true
+	_rare_hold = 1.8
+	hud.call("unsight")
 	var color := Color("ffe36b") if one.rarity == 2 else Color("e9d6ff")
 	stage.fx.call("word", LakeArt.rarity_name(one.rarity) + "!", one.pos + Vector2(0.0, -view.length * 0.3 - 16.0), color, 26, 1.6, 20.0, "rare")
 	stage.fx.call("sparks", one.pos, color, 10, 90.0)
