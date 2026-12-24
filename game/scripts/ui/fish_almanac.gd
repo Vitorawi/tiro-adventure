@@ -625,6 +625,8 @@ func _hero(page: Control, entry: Dictionary, level: int, anim: Array[Callable]) 
 		var says := str(_def(id).get("says", "…")) if level >= 2 else "?"
 		_label(speech, says, Rect2(14, 6, 136, 54), 14 if says.length() < 24 else 13, INK, 1, "Says", 12, 3)
 		speech.modulate = Color(1, 1, 1, 1.0 if level >= 2 else 0.65)
+	var tier := 3 if str(entry.kind) == "legend" else int(species.get("rarity", 0))
+	page.add_child(LakeArt.rarity_badge(tier, Vector2(32, 182), 28.0))
 	var hour := str(species.get("hour", "any"))
 	if hour != "any":
 		_pic(page, LakeArt.tex("badge_moon" if hour == "night" else "badge_sun"), Rect2(260, 176, 40, 40), "HourBadge")

@@ -53,6 +53,7 @@ var fx: Node2D
 var wet_left := 0.0
 var joy_left := 0.0
 var hop_left := 0.0
+var alert_left := 0.0  ## um muito raro apareceu: o Tiro fica de orelha em pé
 
 var _bg: Node2D
 var _snag_root: Node2D
@@ -306,6 +307,7 @@ func render(p_alpha: float, delta: float) -> void:
 	wet_left = maxf(0.0, wet_left - delta)
 	joy_left = maxf(0.0, joy_left - delta)
 	hop_left = maxf(0.0, hop_left - delta)
+	alert_left = maxf(0.0, alert_left - delta)
 	_step_camera(delta)
 	_step_dog(delta)
 	_step_fish(delta)
@@ -452,7 +454,7 @@ func _step_fish(delta: float) -> void:
 				view.modulate.a = 0.0
 		view.set_bend(bend)
 		view.set_glow(glow_color, glow)
-		view.visible = absf(view.position.y - height_u * 0.5) < height_u * 0.5 + 160.0
+		view.visible = one.present and absf(view.position.y - height_u * 0.5) < height_u * 0.5 + 160.0
 		if night and not hooked and not shadow:
 			view.modulate = Color(0.78, 0.82, 1.0, view.modulate.a)
 	if fighting:
@@ -491,6 +493,8 @@ func _keep_apart(delta: float) -> void:
 	var placed: Array[int] = []
 	for i in order:
 		var view := _views[i]
+		if not run.fish[i].present:
+			continue
 		var push := 0.0
 		if i != run.suitor:
 			for other: int in placed:
@@ -598,6 +602,8 @@ func _step_dog(delta: float) -> void:
 		"lure":
 			var look := run.suitor >= 0 and run.fish[run.suitor].interest >= 0.35
 			pose = "tiro_curious" if look else ("tiro_wag" if fmod(time, 6.0) > 4.6 else "tiro_watch")
+			if alert_left > 0.0:
+				pose = "tiro_alert"
 		"nibble":
 			pose = "tiro_alert"
 		"bite":

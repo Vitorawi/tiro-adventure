@@ -86,12 +86,12 @@ func _lift() -> void:
 	root.push_input(event, true)
 
 
-func _drag(dx: float) -> void:
+func _drag(dx: float, dy: float = 0.0) -> void:
 	var event := InputEventScreenDrag.new()
 	event.index = 0
-	_at.x += dx
+	_at += Vector2(dx, dy)
 	event.position = _at
-	event.relative = Vector2(dx, 0.0)
+	event.relative = Vector2(dx, dy)
 	root.push_input(event, true)
 
 
@@ -152,6 +152,8 @@ func _attract_and_hook() -> bool:
 		for i in 60 * 60:
 			var now := _now()
 			if now == "bite":
+				if bool(_run_of().get("holding")):
+					_run_of().call("release")  # o dedo do robô sai antes do toque de verdade
 				for j in 12:
 					_advance()
 				_tap(Vector2(180, 600))
@@ -162,8 +164,6 @@ func _attract_and_hook() -> bool:
 				break
 			if now in ["lure", "nibble"]:
 				brain.call("think", _run_of())
-				if now == "nibble" and bool(_run_of().get("holding")):
-					_run_of().call("release")
 			elif now == "aim":
 				_cast()
 			_advance()
@@ -182,7 +182,7 @@ func _wait_banner() -> void:
 
 ## Marca como já vistas a parte do personagem e as dicas de golpe (os testes que não são da aula).
 func _seen_tips() -> void:
-	var keys: Array[String] = ["lake_tip:personality"]
+	var keys: Array[String] = ["lake_tip:personality", "ui:lake_control_2"]
 	for key: String in (load("res://scripts/ui/lake_tutorial.gd") as GDScript).get_script_constant_map().TIPS:
 		keys.append("lake_tip:" + key)
 	state.call("mark_seen", keys)
@@ -284,6 +284,8 @@ func _run() -> void:
 	await _test_tips()
 	await _test_tips_screen()
 	await _test_no_bait()
+	await _test_hops()
+	await _test_changed()
 	await _test_full_fridge()
 
 	if _running():
@@ -414,13 +416,11 @@ func _test_almanac() -> void:
 ## A aula inteira só com o dedo: faz o que cada balão pede; os passos congelam até lá.
 func _lesson(until_done: bool = true) -> void:
 	var guide: Node = game.get("guide")
-	var beat := 0
 	for i in 60 * 120:
 		if until_done and not bool(guide.get("active")):
 			return
 		var step := str(guide.get("phase"))
 		var now := _now()
-		beat += 1
 		if bool(guide.call("_tap_step")):
 			_lift()
 			_advance(0.3)
@@ -429,10 +429,15 @@ func _lesson(until_done: bool = true) -> void:
 			match step:
 				"aim":
 					_cast()
-				"hold", "haul", "reel":
+				"drag", "hops":
+					if not _down:
+						_press(Vector2(180, 560))
+					var up := -1.0 if (i / 20) % 2 == 0 else 1.0
+					_drag((3.0 if (i / 60) % 2 == 0 else -3.0) if step == "drag" else 0.0, up * 1.6)
+				"haul", "reel":
 					if not _down:
 						_press(Vector2(180, 620))
-				"release", "heat":
+				"heat":
 					_lift()
 				"bite":
 					_lift()
@@ -449,15 +454,7 @@ func _lesson(until_done: bool = true) -> void:
 						_lift()
 						_tap(Vector2(180, 620))
 				_:
-					if now == "nibble":
-						_lift()  # tocar antes da hora espanta
-					elif now == "lure":
-						if beat % 40 < 18:
-							if not _down:
-								_press(Vector2(180, 620))
-						else:
-							_lift()
-					elif now == "fight":
+					if now == "fight":
 						var fight: RefCounted = _run_of().get("fight")
 						if str(fight.get("mood")) in ["dive", "jump", "shock"] or float((_run_of().get("line") as RefCounted).get("heat")) > 0.8:
 							_lift()
@@ -482,7 +479,7 @@ func _test_tutorial() -> void:
 	check(str(guide.get("phase")) == "bait" and game.find_child("TackleBox", true, false) == null, "um toque passa o passo")
 	var baits := _count("bait_worm")
 	_lesson()
-	for step: String in ["aim", "hold", "release", "wiggle", "ring", "bite", "haul", "heat", "knots", "reel", "net", "nature", "book", "page", "trio"]:
+	for step: String in ["aim", "drag", "hops", "ring", "bite", "haul", "heat", "knots", "reel", "net", "nature", "book", "page", "trio"]:
 		check(phases.has(step), "tutorial sem o passo " + step)
 	check(bool(state.call("fishing_tutorial_done")), "tutorial concluído")
 	check(_count("bait_worm") == baits, "a primeira pesca não gasta isca")
@@ -701,6 +698,80 @@ func _test_bench() -> void:
 	_cast()
 	_advance(0.1)
 	check(not bench.visible, "lançou: a bancadinha some")
+	_click("LakeExit")
+	await _restored()
+
+
+## Quem dá pulinhos sem parar, com o dedo tremendo (toque de verdade), fisga no próprio pulinho e nunca espanta.
+func _test_hops() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var fish: RefCounted = null
+	for attempt in 12:
+		await _reset()
+		await _open()
+		for one: RefCounted in _run_of().get("fish"):
+			if one.get("present") and one.get("ok") and str(one.get("likes")) == "hops":
+				fish = one
+		if fish != null:
+			break
+	check(fish != null, "há um lambari na água")
+	if fish == null:
+		return
+	_press(Vector2(180, 560))
+	_advance(0.1)
+	_drag((float((fish.get("pos") as Vector2).x) - float(_run_of().get("aim_x"))) / 1.5)
+	_advance(0.1)
+	_lift()
+	for i in 240:
+		_advance()
+		if _now() == "lure":
+			break
+	check(_now() == "lure", "a isca desce sozinha e para (%s)" % _now())
+	_press(Vector2(180, 560))
+	var t := 0.0
+	var gone := false
+	for i in 60 * 40:
+		if _now() in ["fight", "net"]:
+			break
+		t += 1.0 / 60.0
+		var want := 560.0 - 16.0 * sin(TAU * t / 0.75)
+		var side := 0.0
+		if _now() == "lure":
+			side = clampf((float((fish.get("pos") as Vector2).x) - float((_run_of().get("lure") as Vector2).x)) / 60.0, -1.0, 1.0)
+		_drag(side + rng.randf_range(-1.0, 1.0), want - _at.y + rng.randf_range(-1.2, 1.2))
+		_advance()
+		gone = gone or str(fish.get("state")) == "leave" or not bool(fish.get("present"))
+	_lift()
+	check(_now() == "fight", "os pulinhos fisgam sem largar o dedo (%s, ? %.2f)" % [_now(), float(fish.get("interest"))])
+	check(int(_run_of().get("misses")) == 0 and not gone, "nunca espanta nem perde a hora")
+	_click("LakeExit")
+	await _frames()
+	_click("ConfirmEnd")
+	await _restored()
+
+
+## Quem já fez a aula vê uma vez a folha "Mudou": a lagoa espera, um toque fecha.
+func _test_changed() -> void:
+	await _reset()
+	(state.get("progress").seen as Dictionary).erase("ui:lake_control_2")
+	await _open()
+	_advance(0.6)
+	var guide: Node = game.get("guide")
+	var balloon := game.find_child("GuideBalloon", true, false)
+	check(bool(guide.call("showing")) and str(balloon.get_meta("phase")) == "changed", "a folha Mudou aparece")
+	var time := float(_run_of().get("time"))
+	_advance(1.0)
+	check(is_equal_approx(float(_run_of().get("time")), time), "a lagoa espera a folha")
+	_tap(Vector2(180, 400))
+	_advance(0.3)
+	check(not bool(guide.call("showing")) and _now() == "aim" and float(_run_of().get("time")) > time, "um toque fecha e nada é lançado")
+	check((state.get("progress").seen as Dictionary).has("ui:lake_control_2"), "fica anotada")
+	_click("LakeExit")
+	await _restored()
+	await _open()
+	_advance(0.6)
+	check(not bool((game.get("guide") as Node).call("showing")), "só uma vez")
 	_click("LakeExit")
 	await _restored()
 

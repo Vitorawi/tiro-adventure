@@ -12,7 +12,7 @@ const PULL := Color("d8432f")     ## seta do jogador
 const WHITE := Color(1, 1, 1, 0.95)
 const SAND := Color("e0b86e")
 const BASE := Vector2(148, 68)    ## o desenho é feito neste quadro e escalado para o tamanho do nó
-const CALLS := ["hops", "near_top", "still_plants", "slow_rise", "nibble_wait", "still_bottom", "drag_bottom", "fast_side",
+const CALLS := ["hops", "near_top", "still_plants", "slow_rise", "still_bottom", "drag_bottom", "fast_side",
 		"still_then_pull", "still_rock", "still_wood", "flee", "fast_flee", "legend"]
 const FIGHTS := ["zigzag", "wiggle", "weeds", "runs", "nibbles", "cries", "mud", "jumps", "tug", "dive", "jump_runs", "stuck",
 		"feint_gnaw", "runs_jumps", "wrap", "high_jumps", "sleepy_burst", "shock", "golden", "tug_current", "three_jumps",
@@ -49,7 +49,7 @@ func setup(what: String, value: String, fish_tex: Texture2D, bait_tex: Texture2D
 ## Quadro parado que ainda conta o truque.
 func still_at() -> float:
 	if kind == "call":
-		return 0.8 if key == "nibble_wait" or key == "still_then_pull" else 0.4
+		return 0.8 if key == "still_then_pull" else 0.4
 	return 0.7 if key in ["jumps", "high_jumps", "three_jumps", "feint_gnaw", "double_feint"] else 0.35
 
 
@@ -62,6 +62,9 @@ func tick(delta: float) -> void:
 
 func _draw() -> void:
 	if size.x <= 1.0:
+		return
+	if kind == "call" and LakeArt.want_piece(key) != "":
+		_want(LakeArt.want_piece(key))
 		return
 	var k := minf(size.x / BASE.x, size.y / BASE.y)
 	draw_set_transform((size - BASE * k) / 2.0, 0.0, Vector2(k, k))
@@ -161,11 +164,6 @@ func _surface(y := 12.0, t := 0.0) -> void:
 	draw_polyline(points, WHITE, 1.6, true)
 
 
-func _pause_mark(at: Vector2) -> void:
-	for dx: float in [-3.5, 3.5]:
-		draw_rect(Rect2(at.x + dx - 2.0, at.y - 6.0, 4.0, 12.0), Color(INK, 0.85))
-
-
 func _speed(at: Vector2, left := false) -> void:
 	var s := 1.0 if left else -1.0
 	for i in 3:
@@ -179,126 +177,22 @@ static func _ease(x: float) -> float:
 
 # --- Para chamar ----------------------------------------------------------------------------------------------
 
-func _call(move: String, t: float) -> void:
-	var tip := Vector2(14, -6)
-	var lure := Vector2(70, 32)
-	var fish_at := Vector2(118, 36)
-	var left := true
-	var press := false
-	var hand := Vector2(20, 38)
-	match move:
-		"hops":
-			var hop := absf(sin(t * PI * 3.0))
-			lure = Vector2(52 + t * 24, 46 - hop * 20)
-			press = fmod(t * 3.0, 1.0) < 0.5
-			fish_at = Vector2(122 - t * 12, 42 - hop * 6)
-			draw_arc(Vector2(64, 46), 12, PI, TAU, 10, Color(1, 1, 1, 0.6), 1.4, true)
-			draw_arc(Vector2(89, 46), 11, PI, TAU, 10, Color(1, 1, 1, 0.6), 1.4, true)
-		"near_top":
-			_surface(13, t)
-			lure = Vector2(66 + sin(t * TAU) * 8, 23 + sin(t * TAU * 2.0) * 2)
-			fish_at = Vector2(112 - _ease(t * 1.4) * 18, 56 - _ease(t * 1.4) * 26)
-			press = fmod(t * 4.0, 1.0) < 0.4
-			_arrow(Vector2(42, 54), Vector2(42, 26), WHITE, 2.6)
-			hand = Vector2(18, 38)
-		"still_plants":
-			_floor()
-			_piece(LakeArt.tex("plant_2"), Vector2(104, 34), 34)
-			lure = Vector2(70, 42 + sin(t * TAU) * 0.8)
-			fish_at = Vector2(126 - _ease(t * 1.3 - 0.2) * 24, 44)
-			_pause_mark(Vector2(48, 40))
-		"slow_rise":
-			lure = Vector2(70, 56 - _ease(t) * 36)
-			fish_at = Vector2(114 - _ease(t) * 16, 62 - _ease(t * 0.9) * 30)
-			press = true
-			for i in 4:
-				draw_circle(Vector2(50, 54 - i * 9), 1.6, WHITE)
-			_arrow(Vector2(50, 24), Vector2(50, 8), WHITE, 2.4)
-			hand = Vector2(22, 40 - _ease(t) * 16)
-		"nibble_wait":
-			var bite := t > 0.68
-			var peck := 0.0 if bite else maxf(0.0, sin(t * PI * 6.0)) * 7.0
-			lure = Vector2(70, 34 + (4.0 if bite else 0.0))
-			fish_at = Vector2(102 - peck - (14.0 if bite else 0.0), 38)
-			press = bite
-			hand = Vector2(22, 38)
-			_text("!" if bite else "?", Vector2(88, 24), 22 if bite else 16, PULL if bite else INK)
-		"still_bottom":
-			_floor(56)
-			lure = Vector2(68, 24 + _ease(t * 2.2) * 26)
-			fish_at = Vector2(128 - _ease(t * 1.4 - 0.35) * 30, 46)
-			if t > 0.45:
-				_pause_mark(Vector2(46, 44))
-		"drag_bottom":
-			_floor(56)
-			var x := 62.0 - cos(t * TAU) * 28.0  # vai e volta
-			lure = Vector2(x, 49)
-			fish_at = Vector2(x + 40, 44)
-			press = true
-			for i in 3:
-				draw_circle(Vector2(x - 10 - i * 8, 56 - i), 3.2 - i * 0.7, Color(0.75, 0.55, 0.3, 0.8))
-			_arrow(Vector2(72, 63), Vector2(36, 63), WHITE, 2.4)
-			_arrow(Vector2(72, 63), Vector2(108, 63), WHITE, 2.4)
-			hand = Vector2(x - 24, 30)
-		"fast_side":
-			var x := 69.0 - cos(t * TAU) * 38.0  # vai e volta depressa
-			var going := t < 0.5
-			lure = Vector2(x, 32)
-			fish_at = Vector2(x + (-34.0 if going else 34.0), 46)
-			left = not going
-			press = true
-			_speed(Vector2(x + (-4.0 if going else 14.0), 26))
-			_arrow(Vector2(68, 64), Vector2(32, 64), WHITE, 2.4)
-			_arrow(Vector2(68, 64), Vector2(104, 64), WHITE, 2.4)
-			hand = Vector2(x + 6, 40)
-		"still_then_pull":
-			_floor(60)
-			var yank := _ease((t - 0.62) * 6.0)
-			lure = Vector2(68 - yank * 6, 46 - yank * 20)
-			fish_at = Vector2(122 - _ease((t - 0.7) * 4.0) * 34, 46 - _ease((t - 0.7) * 4.0) * 14)
-			press = t > 0.62
-			hand = Vector2(22, 40 - yank * 18)
-			if t < 0.62:
-				_pause_mark(Vector2(46, 42))
-			else:
-				_arrow(Vector2(48, 46), Vector2(48, 18), PULL)
-		"still_wood":
-			_floor(60)
-			_piece(LakeArt.tex("log_small"), Vector2(58, 42), 46)
-			lure = Vector2(82, 44)
-			fish_at = Vector2(132 - _ease(t * 1.3 - 0.2) * 22, 44)
-			_pause_mark(Vector2(32, 44))
-		"still_rock":
-			_floor(60)
-			_piece(LakeArt.tex("rock_cave"), Vector2(58, 42), 40)
-			lure = Vector2(80, 46)
-			fish_at = Vector2(130 - _ease(t * 1.3 - 0.2) * 22, 46)
-			_pause_mark(Vector2(32, 44))
-		"flee", "fast_flee":
-			var quick := move == "fast_flee"
-			var x := 92.0 - _ease(t * (1.3 if quick else 1.0)) * 46
-			lure = Vector2(x, 36 - (0.0 if quick else _ease(t) * 14))
-			fish_at = Vector2(x + 44, 40 - (0.0 if quick else _ease(t) * 8))
-			press = true
-			if quick:
-				_speed(Vector2(x + 4, 30), true)
-				_arrow(Vector2(96, 14), Vector2(50, 14), WHITE, 2.6)
-			else:
-				_arrow(Vector2(102, 20), Vector2(62, 8), WHITE, 2.6)
-			hand = Vector2(x - 26, 38)
-			tip = Vector2(x - 40, -6)
-		"legend":
-			var x := -30.0 + t * 210.0
-			_swim(Vector2(x, 38), false, 76, 0.0, Color(0.04, 0.13, 0.27, 0.75))
-			lure = Vector2(74, 30 + sin(t * TAU) * 3)
-			_text("?" if t < 0.5 else "!", Vector2(92, 22), 20, PULL)
-			fish_at = Vector2(-200, 0)
-	_line(tip, lure + Vector2(2, -8))
+## "Para chamar" é o desenho ilustrado do jeito (o mesmo da lagoa), respirando de leve.
+func _want(piece: String) -> void:
+	var t := fmod(clock, LOOP) / LOOP
+	var art := LakeArt.tex(piece)
+	var fit := LakeArt.size(piece)
+	fit *= minf(size.x / fit.x, size.y / fit.y) * (0.95 + 0.05 * sin(t * TAU))
+	draw_texture_rect(art, Rect2((size - fit) * 0.5, fit), false)
+
+
+## A lenda não tem um jeito só: o vulto passa perto da isca.
+func _call(_move: String, t: float) -> void:
+	var lure := Vector2(74, 30 + sin(t * TAU) * 3)
+	_swim(Vector2(-30.0 + t * 210.0, 38), false, 76, 0.0, Color(0.04, 0.13, 0.27, 0.75))
+	_line(Vector2(14, -6), lure + Vector2(2, -8))
 	_bait(lure)
-	if fish_at.x > -100:
-		fish_at = Vector2(clampf(fish_at.x, 31.0, 117.0), minf(fish_at.y, 50.0))
-		_swim(fish_at, left)
-	_hand(hand, press)
+	_text("?" if t < 0.5 else "!", Vector2(92, 22), 20, PULL)
 
 
 # --- Para vencer ----------------------------------------------------------------------------------------------

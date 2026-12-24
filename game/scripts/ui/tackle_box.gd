@@ -345,6 +345,11 @@ func _who() -> void:
 		picture.name = ("Gone_" if out else "Who_") + id
 		if not LakeGame.seen(id):
 			picture.material = shade
+		if Database.fishing.fish.has(id):
+			var tier := int(Database.fishing.fish[id].get("rarity", 0))
+			var seal := _picture(holder, LakeArt.tex("rare_%d" % tier), Rect2(left + i * step + step - 21.0, 27, 20, 20))
+			seal.name = "Seal_" + id
+			seal.visible = not out
 		if out:
 			picture.create_tween().tween_property(picture, "modulate:a", 0.0, 0.4)
 		elif not _was.is_empty() and id not in _was:

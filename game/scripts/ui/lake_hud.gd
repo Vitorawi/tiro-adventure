@@ -19,6 +19,7 @@ var _book: Button
 var _finger := Vector2.ZERO
 var _finger_on := false
 var _finger_alpha := 0.0
+var _trail := PackedVector2Array()
 var _challenge_left := 0.0
 var _challenge: Dictionary = {}
 var _say := ""
@@ -333,12 +334,14 @@ func _draw_sighted() -> void:
 	if view == null:
 		return
 	var a := clampf(minf(_sight_left, 1.5 - _sight_left) * 6.0, 0.0, 1.0)
-	var width := _font.get_string_size(_sight_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+	var width := _font.get_string_size(_sight_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 54.0
 	var at := view.position + Vector2(-width * 0.5, -view.length * 0.3 - 40.0)
 	var rect := Rect2(clampf(at.x, 8.0, 352.0 - width), maxf(game.stage.surface + 6.0, at.y), width, 30.0)
 	_plates.draw_set_transform(rect.get_center() * (1.0 - a), 0.0, Vector2.ONE * a)
 	_plate(rect)
-	_text(rect.get_center(), _sight_text, 16)
+	_text(rect.get_center() + Vector2(13, 0), _sight_text, 16)
+	var tier := int(game.run.fish[_sight_i].rarity)
+	_plates.draw_texture_rect(LakeArt.tex("rare_%d" % tier), Rect2(rect.position + Vector2(5, 1), Vector2(28, 28)), false)
 	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in 6:
 		var spark := view.position + Vector2.from_angle(TAU * i / 6.0 + _time * 2.0) * view.length * 0.55
@@ -347,18 +350,27 @@ func _draw_sighted() -> void:
 		_plates.draw_line(spark - Vector2(0, r), spark + Vector2(0, r), Color("fff07a", a), 2.2, true)
 
 
-## Círculo claro sob o dedo; fora da briga, as setinhas de subir e descer.
+## Na briga, o círculo claro sob o dedo; na lagoa, só um rastro discreto (a isca vai junto do dedo).
 func _draw_finger() -> void:
+	var at := _finger
+	if not _finger_on:
+		_trail.clear()
+	elif _trail.is_empty() or _trail[_trail.size() - 1].distance_to(at) > 4.0:
+		_trail.append(at)
+		while _trail.size() > 9:
+			_trail.remove_at(0)
+	elif _trail.size() > 1:
+		_trail.remove_at(0)
 	if _finger_alpha <= 0.01 or game.run.state in ["caught", "escaped"]:
 		return
-	var at := _finger
+	if game.run.state not in ["fight", "net"]:
+		for i in _trail.size():
+			var k := float(i + 1) / _trail.size()
+			_plates.draw_circle(_trail[i], 2.0 + 5.0 * k, Color(1, 1, 1, 0.26 * k * _finger_alpha), true, -1.0, true)
+		_plates.draw_arc(at, 17.0, 0.0, TAU, 32, Color(1, 1, 1, 0.55 * _finger_alpha), 2.2, true)
+		return
 	_plates.draw_circle(at, 34.0, Color(1, 1, 1, 0.20 * _finger_alpha), true, -1.0, true)
 	_plates.draw_arc(at, 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.75 * _finger_alpha), 2.6, true)
-	if game.run.state not in ["fight", "net"]:
-		for side: float in [-1.0, 1.0]:
-			var tip := at + Vector2(0, side * 25.0)
-			_plates.draw_polyline(PackedVector2Array([tip + Vector2(-9, -side * 8), tip, tip + Vector2(9, -side * 8)]),
-					Color(1, 1, 1, 0.95 * _finger_alpha), 4.0, true)
 
 
 func _arrow(at: Vector2, dir: Vector2, size_u: float, color: Color) -> void:

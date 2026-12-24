@@ -2,7 +2,7 @@
 # Fontes: tools/art/pesca_v2/fonte/  ->  game/assets/sprites/ui/lake/ (+ ícones 64 px em ui/icons e
 # peixes 96 px em ui/fishing) e game/data/lake_art.json (tamanhos e âncoras em pixels de cada peça;
 # 3 px = 1 u, 360 u = largura da tela).
-# Rodar: py -X utf8 tools/pesca_v2_art.py      Pranchas: build/art/pesca_v2/prancha_*.png
+# Rodar: py -X utf8 tools/pesca_v2_art.py  (ou "... dicas": só os cartões do gesto, medalhões e selos)      Pranchas: build/art/pesca_v2/prancha_*.png
 # Depois: Godot --headless --path game --import, mipmaps/generate=true nos .import novos, --import de novo.
 import json
 import sys
@@ -767,6 +767,45 @@ def boards() -> None:
     icon_board()
 
 
+# ---------------------------------------------------------------- dicas do gesto e raridade
+
+GESTURES = ["want_hops", "want_near_top", "want_slow_rise", "want_still_bottom",
+            "want_drag_bottom", "want_still_plants", "want_still_rock", "want_still_wood",
+            "want_fast_side", "want_flee", "want_still_then_pull", "mark_x"]
+RARITY = ["rare_0", "rare_1", "rare_2", "rare_3", "medal_idle", "medal_ok", "medal_bad", "mark_ok"]
+WANT_BOX = (204, 138)   # 68 x 46 u dentro do cartãozinho
+SIDES = {"mark_x": 66, "mark_ok": 66, "medal_idle": 150, "medal_ok": 150, "medal_bad": 150,
+         "rare_0": 132, "rare_1": 132, "rare_2": 132, "rare_3": 132}
+
+
+def grid(img: Image.Image, names: list, cols: int, rows: int) -> None:
+    """Folha em grade: cada desenho fica com os componentes cujo centro cai na célula (a seta pode passar um pouco)."""
+    comps = parts_of(img, 60)
+    cw, ch = img.width / cols, img.height / rows
+    for i, name in enumerate(names):
+        c, r = i % cols, i // cols
+        part, origin = take(img, in_box(comps, (c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)))
+        if name in SIDES:
+            scale = SIDES[name] / max(part.size)
+        else:
+            scale = min(WANT_BOX[0] / part.width, WANT_BOX[1] / part.height)
+        piece(name, part, origin, scale)
+
+
+def hints() -> None:
+    grid(sheet("gestos.png"), GESTURES, 4, 3)
+    grid(sheet("raridades.png"), RARITY, 4, 2)
+    board("dicas", GESTURES + RARITY, 1700)
+
+
+def only_hints() -> None:
+    """Grava só as peças das dicas, mantendo o resto de lake_art.json."""
+    meta.update(json.loads(META.read_text(encoding="utf-8")))
+    BOARDS.mkdir(parents=True, exist_ok=True)
+    hints()
+    write_meta()
+
+
 def write_meta() -> None:
     lines = ",\n".join(f'  "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in meta.items())
     META.write_text("{\n" + lines + "\n}\n", encoding="utf-8", newline="\n")
@@ -783,10 +822,11 @@ def main() -> None:
     book()
     arrows()
     game_icons(fish_parts, crops, rods)
+    hints()
     write_meta()
     boards()
     print(len(meta), "pecas")
 
 
 if __name__ == "__main__":
-    main()
+    only_hints() if "dicas" in sys.argv[1:] else main()

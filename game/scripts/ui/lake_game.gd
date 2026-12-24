@@ -69,6 +69,7 @@ var _preview_seed := 1
 var _critter_talk := false
 ## Primeiro avistamento (segundos na tela por peixe) e o toque num peixe enquanto mira.
 var _sight := {}
+var _announced := {}  ## raros já anunciados nesta pescaria
 var _tap_fish := -1
 var _tap_start := Vector2.ZERO
 var _tap_time := 0.0
@@ -328,6 +329,7 @@ func _start(plan: Dictionary) -> void:
 	_finger = -1
 	_countering = false
 	_sight = {}
+	_announced = {}
 	_tap_fish = -1
 	_close_plate()
 	var known := {}
@@ -464,9 +466,12 @@ func _on_event(event: Dictionary) -> void:
 			fx.call("splash", Vector2(float(event.x), 0.0), 1.0)
 		"interest":
 			Haptics.tap()
-		"refuse":
-			var one := run.fish[int(event.i)]
-			fx.call("word", "×", one.pos + Vector2(0, -40), Color("ff8a7a"), 30, 0.7, 20.0)
+		"landed":
+			# O "plim": a isca chegou na altura dela.
+			var spot := Vector2(float(event.x), float(event.y))
+			fx.call("ripple", spot, 22.0, Color("ffe97a"))
+			fx.call("sparks", spot, Color("ffe97a"), 6, 70.0)
+			Haptics.tap()
 		"nibble":
 			fx.call("ripple", run.lure, 16.0, Color.WHITE)
 			Haptics.tap()
@@ -483,11 +488,8 @@ func _on_event(event: Dictionary) -> void:
 			Haptics.big()
 		"scare":
 			fx.call("bite_off")
-			var why := str(event.why)
-			if why == "early":
-				_say("Cedo demais!", Color("ffb0a0"))
-			elif why == "late":
-				_say("Fugiu!", Color("ffb0a0"))
+			if str(event.why) == "late":
+				_say("Fugiu!" if bool(event.get("gone", true)) else "Soltou... ele volta!", Color("ffb0a0"))
 		"hooked":
 			fx.call("bite_off")
 			fx.call("drop_words")
@@ -784,6 +786,9 @@ func _watch(delta: float) -> void:
 		return
 	for i in run.fish.size():
 		var one := run.fish[i]
+		if not one.present:
+			continue
+		_announce_rare(one)
 		if one.interest >= 0.5:
 			GameState.note_fish_tried(one.id)
 		var view := stage.fish_view(i)
@@ -800,6 +805,22 @@ func _watch(delta: float) -> void:
 		if not tutorial:
 			hud.call("sighted", i, one.id)
 		break
+
+
+## Peixe raro à vista: "Raro!" (ou "Muito raro!") uma vez; o muito raro deixa o Tiro de orelha em pé.
+func _announce_rare(one: LakeFishing.Swimmer) -> void:
+	var view := stage.fish_view(one.i)
+	if one.rarity < 2 or _announced.has(one.i) or view == null or not view.visible or tutorial:
+		return
+	if view.position.x < 36.0 or view.position.x > 324.0 or view.position.y < stage.surface_y() + 20.0 or view.position.y > _height_u - 40.0:
+		return
+	_announced[one.i] = true
+	var color := Color("ffe36b") if one.rarity == 2 else Color("e9d6ff")
+	stage.fx.call("word", LakeArt.rarity_name(one.rarity) + "!", one.pos + Vector2(0.0, -view.length * 0.3 - 16.0), color, 26, 1.6, 20.0, "rare")
+	stage.fx.call("sparks", one.pos, color, 10, 90.0)
+	if one.rarity >= 3:
+		stage.alert_left = 1.8
+	Haptics.tap()
 
 
 ## Peixe debaixo do dedo (u de tela); -1 = nenhum.
@@ -929,7 +950,7 @@ func _finger_move(index: int, point: Vector2, relative: Vector2) -> void:
 		run.press(stage.to_world(_local_u(_tap_start)).x)
 		relative = point - _tap_start
 	hud.call("finger", _local_u(point), true)
-	run.drag(relative.x / _k)
+	run.move(relative.x / _k, relative.y / _k)
 	_drain()
 
 

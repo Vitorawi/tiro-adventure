@@ -13,6 +13,7 @@ var brain: RefCounted
 var bot: GDScript
 var out := ""
 var only: PackedStringArray = []
+var only_dicas := false
 
 
 func _initialize() -> void:
@@ -147,6 +148,8 @@ func _run() -> void:
 			gif = true
 		elif arg == "--aula":
 			aula = true
+		elif arg == "--dicas":
+			only_dicas = true
 		elif arg == "--setas":
 			setas = true
 		elif arg == "--perf":
@@ -181,6 +184,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	if perf:
 		await _perf()
+	elif only_dicas:
+		await _dica_shots()
 	elif aula:
 		await _lesson(true)
 	elif setas:
@@ -391,6 +396,123 @@ func _gif() -> void:
 			print("gif frames ", keep.size(), " de ", frames.size())
 			return
 	print("FALTOU gif")
+
+
+# --- Dica do peixe (ajustes 2): cartãozinho, medalhões e X ----------------------------------------------------------
+
+## Grava o quadro sem avançar o motor (que refaria os estados forçados).
+func _still(file: String) -> void:
+	var stage: Node = game.get("stage")
+	stage.call("render", 1.0, 0.0)
+	stage.get("fx").call("queue_redraw")
+	await _frames(2)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(file + ".png"))
+	print("shot ", file)
+
+
+## Um peixe da água interessado na isca (o `_dica_peixe`), parado a meia distância dela.
+func _interested(likes: String, hates: String, matching: bool, hating: bool) -> RefCounted:
+	var run := _run_of()
+	var fish: Array = run.get("fish")
+	var chosen: RefCounted = null
+	for one: RefCounted in fish:
+		if one.get("present") and one.get("ok") and chosen == null:
+			chosen = one
+		else:
+			one.set("interest", 0.0)
+			one.set("hating", false)
+			one.set("wrong_time", 0.0)
+			one.set("state", "swim")
+	var i := int(chosen.get("i"))
+	run.set("suitor", i)
+	var at := Vector2(float(run.get("lure").x) + 74.0, float(run.get("lure").y) + 26.0)
+	chosen.set("pos", at)
+	chosen.set("prev", at)
+	chosen.set("dir", -1)
+	chosen.set("state", "look")
+	chosen.set("interest", 0.62)
+	chosen.set("want", likes)
+	chosen.set("hates", hates)
+	chosen.set("matching", matching)
+	chosen.set("hating", hating)
+	return chosen
+
+
+func _dica_shots() -> void:
+	await _close()
+	var fishing: RefCounted = state.get("fishing")
+	(fishing.get("known") as Dictionary).clear()
+	(fishing.get("records") as Dictionary).clear()
+	(fishing.get("met") as Dictionary).clear()
+	await _open(6, "bamboo_rod", "bait_worm", "good")
+	await _until(func(run: RefCounted) -> bool: return str(run.get("state")) == "lure" and float(run.get("lure").y) > 60.0, 20.0)
+	brain = null
+	game.set("robot", Callable())
+	_interested("hops", "still", false, false)
+	await _still("a1_querendo")
+	_interested("hops", "still", true, false)
+	await _still("a2_certo")
+	_interested("hops", "still", false, true)
+	await _still("a3_detesta")
+	# Os onze jeitos numa prancha, recortados em volta do cartão.
+	var tiles: Array[Image] = []
+	for likes: String in ["hops", "near_top", "slow_rise", "still_bottom", "drag_bottom", "still_plants", "still_rock",
+			"still_wood", "fast_side", "flee", "still_then_pull"]:
+		_interested(likes, "fast", false, false)
+		var stage: Node = game.get("stage")
+		stage.call("render", 1.0, 0.0)
+		stage.get("fx").call("queue_redraw")
+		await _frames(2)
+		await RenderingServer.frame_post_draw
+		var zone: Rect2 = stage.get("fx").get("_want_zone")
+		var k := float(game.get("_k")) * root.get_texture().get_size().x / game.get_viewport_rect().size.x
+		var box := Rect2i(Vector2i((zone.get_center() - Vector2(66, 48)) * k), Vector2i(Vector2(132, 96) * k))
+		tiles.append(root.get_texture().get_image().get_region(box))
+	var cell := tiles[0].get_size()
+	var board := Image.create_empty(cell.x * 3, cell.y * 4, false, tiles[0].get_format())
+	for i in tiles.size():
+		board.blit_rect(tiles[i], Rect2i(Vector2i.ZERO, cell), Vector2i((i % 3) * cell.x, (i / 3) * cell.y))
+	board.save_png(out.path_join("a4_onze_gestos.png"))
+	print("shot a4_onze_gestos")
+	# Isca errada e vara errada.
+	var run := _run_of()
+	run.set("suitor", -1)
+	var other: RefCounted = null
+	for one: RefCounted in run.get("fish"):
+		one.set("interest", 0.0)
+		one.set("hating", false)
+		one.set("state", "swim")
+		if str(one.get("wrong")) != "" and (other == null or one.get("present")):
+			other = one
+	other.set("present", true)
+	var at := Vector2(float(run.get("lure").x) - 80.0, float(run.get("lure").y) + 20.0)
+	other.set("pos", at)
+	other.set("prev", at)
+	other.set("dir", 1)
+	other.set("wrong", "bait")
+	other.set("right_bait", "bait_dough")
+	other.set("wrong_time", 1.0)
+	await _still("a5_isca_errada")
+	other.set("wrong", "rod")
+	other.set("right_bait", "bait_lure")
+	other.set("right_rod", "angler_rod")
+	await _still("a6_vara_errada")
+	# Na mira: X pequeno em quem não quer a isca; tocar abre a plaquinha.
+	await _open(6, "bamboo_rod", "bait_worm", "")
+	for i in 90:
+		game.call("advance", 1.0 / 60.0)
+	await _still("a7_mira_x")
+	var stage: Node = game.get("stage")
+	for one: RefCounted in _run_of().get("fish"):
+		var view: Node2D = stage.call("fish_view", int(one.get("i")))
+		if view.visible and str(one.get("wrong")) != "":
+			game.call("_open_plate", int(one.get("i")))
+			break
+	await _frames(20)
+	await _still("a8_plaquinha")
+	game.call("close_plate")
+	await _close()
 
 
 # --- Aula da vovó, apresentação do peixe e dicas ---------------------------------------------------------------

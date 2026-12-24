@@ -294,6 +294,13 @@ func _draw_front() -> void:
 		head = "Perfeito!"
 		fill = Color("2f9b45")
 	var top := _rect.position.y
+	var tier := 3 if legend else int(_data.get("rarity", 0))
+	var seal := LakeArt.tex("rare_%d" % tier)
+	var word := LakeArt.rarity_name(tier)
+	var pill := Rect2(_rect.position + VIGNETTE.position + Vector2(5.0, VIGNETTE.size.y - 29.0), Vector2(_wide(word, 14) + 40.0, 24.0))
+	_front.draw_style_box(_box(Color("fff3d6"), Color("9a6430"), 12, 2), pill)
+	_front.draw_texture_rect(seal, Rect2(pill.position + Vector2(3.0, -2.0), Vector2(28, 28)), false)
+	_front.draw_string(_font, pill.position + Vector2(33.0, 17.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
 	if head != "":
 		_ribbon(top + 2.0, head, fill, icon)
 	# Balão pequeno ao lado da boca (rabinho embaixo, à esquerda).
