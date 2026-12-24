@@ -147,7 +147,8 @@ class Lake {
     this.holding = false; this.time = 0; this.sinkV = 0; this.arrived = false; this.events = []; this.trail = [];
     this.call = null; this.hooked = null; this.nearFor = 0; this.nearId = -1; this.restCall = 0; this.biteAt = -9; this.phaseLeft = 0; this.phaseDur = 0;
     this.stats = { calls: 0, lost: 0, scares: 0, redOk: 0, redLate: 0, reactRed: [], reactBite: [], spat: 0, on: 0, dance: 0, prizes: 0, wetAt: null, bandAt: null, callAt: null, dodges: 0, held: 0 };
-    this.queue = (opts.stock && opts.stock.queue || []).slice(); this.stock(opts.stock);
+    this.queues = {}; for (const band of Object.keys(BASE.bands)) this.queues[band] = (opts.stock && opts.stock.queue[band] || []).slice();
+    this.stock(opts.stock);
   }
   /** A ajuda da vez mexe só nos números dela (ajudas.js). */
   setHelp(id) {
@@ -170,16 +171,16 @@ class Lake {
     const [top, bottom] = BASE.bands[band], rows = pick.length === 1 ? [0.45] : pick.length === 2 ? [0.3, 0.76] : [0.2, 0.52, 0.84], flip = this.rng() < 0.5;
     pick.forEach((who, i) => {
       const id = who.id, f = this.add(id, ((i % 2 === 0) !== flip ? 1 : -1) * this.rnd(52, 92) + 180, top + (bottom - top) * rows[i], front);
-      f.plan = who.plan ?? -1; f.keep = !!who.keep; f.stay = this.queue.length && front ? this.rnd(14, 24) : 0;
+      f.plan = who.plan ?? -1; f.keep = !!who.keep; f.stay = this.queues[band].length ? this.rnd(14, 24) : 0;
       if (id === 'cascudo') { f.rock = { x: clamp(f.x, 130, 230), y: clamp(f.y + 34, top + 74, bottom - 72) }; f.hx = f.rock.x; f.hy = f.y = f.py = f.rock.y - 34; this.rocks.push(f.rock); }
     });
   }
   /** A lagoa tem sempre peixe nas três faixas. Quem gosta da isca fica na frente (`front`); os outros são vultos.
-   *  `given` (o jogo): { front: [{id, plan, keep}], back: {faixa: [{id}]}, queue: [{id, plan}], prizes: [{x, y}] }; sem ele, sorteio. */
+   *  `given` (o jogo): { fish: {faixa: [{id, plan, keep}]}, queue: {faixa: [{id, plan, keep}]}, prizes: [{x, y}] }; sem ele, sorteio. */
   stock(given) {
     this.fish = []; this.rocks = []; this.prizes = [];
     if (given) {
-      for (const band of Object.keys(BASE.bands)) this.place(band, band === this.band ? given.front : given.back[band] || [], band === this.band);
+      for (const band of Object.keys(BASE.bands)) this.place(band, given.fish[band] || [], band === this.band);
       this.prizes = given.prizes.map((p) => ({ x: p.x, y: p.y, got: false }));
       return;
     }
@@ -322,11 +323,11 @@ class Lake {
   turnover(f, i, dist) {
     if (f.mood === 'exit') {
       if (f.x > -76 && f.x < 436) return;
-      const next = this.queue.shift(), side = f.away, n = this.add(next.id, side < 0 ? 430 : -70, f.hy, true); this.fish.pop();
+      const next = this.queues[this.band].shift(), side = f.away, n = this.add(next.id, side < 0 ? 430 : -70, f.hy, true); this.fish.pop();
       n.hx = f.hx; n.plan = next.plan ?? -1; n.keep = !!next.keep; n.stay = this.rnd(14, 24); n.mood = 'enter'; n.face = side < 0 ? -1 : 1;
       this.fish[i] = n; this.emit('enter', { i, id: n.id }); return;
     }
-    if (f.keep || f.rock || !this.queue.length || this.call || f.mood !== 'swim' || dist < 200) return;
+    if (f.keep || f.rock || !this.queues[this.band].length || this.call || f.mood !== 'swim' || dist < 200) return;
     f.stay -= STEP;
     if (f.stay <= 0 && !this.fish.some((o) => o.mood === 'exit' || o.mood === 'enter')) { f.mood = 'exit'; f.away = f.x < 180 ? -1 : 1; }
   }
@@ -386,7 +387,7 @@ class Lake {
       const bandOf = BASE.bands[def.band]; f.y = clamp(f.y, bandOf[0] - 10, bandOf[1] + 14);
       const want = faceTo || (Math.abs(f.vx) > 7 ? Math.sign(f.vx) : 0);
       if (want && want !== f.face) { f.turn = (f.turn || 0) + STEP; if (f.turn > 0.09) { f.face = want; f.turn = 0; } } else f.turn = 0;
-      if (f.front && (this.queue.length || f.mood === 'exit')) this.turnover(f, i, dist);
+      if (f.front && (this.queues[this.band].length || f.mood === 'exit')) this.turnover(f, i, dist);
     });
   }
   /** Tocar num peixe (sem arrastar): ele vira e encara. */
@@ -513,7 +514,7 @@ class Camera {
   }
 }
 
-const api = { Lake, FISH, BAITS, BASE, DIFF, STEP, Rope, Camera, dancePath, danceShape, diffOf };
+const api = { Lake, FISH, BAITS, BASE, DIFF, STEP, FLAT, Rope, Camera, dancePath, danceShape, diffOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof self !== 'undefined') self.Lago = api;
 }
