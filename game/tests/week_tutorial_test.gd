@@ -464,56 +464,60 @@ func kitchen_at(kitchen: Control, point: Vector2) -> Vector2:
 	return kitchen.global_position + (kitchen.call("to_screen", point) as Vector2)
 
 
-func cook_first_meal(kitchen: Control) -> void:
-	check(shown("cook") and guide.get("step") == 1, "Cozinhar junto mostra Picar")
-	for i in 20:
-		if kitchen.get("phase") != "picar":
+## A "mão" do robô: os toques vão pela viewport, como o dedo da pessoa.
+class CookHand extends RefCounted:
+	var test: SceneTree
+	var kitchen: Control
+	var last := Vector2.ZERO
+	func press(point: Vector2) -> void:
+		last = test.call("kitchen_at", kitchen, point)
+		test.call("pointer", last, true)
+	func move(point: Vector2) -> void:
+		var next: Vector2 = test.call("kitchen_at", kitchen, point)
+		test.call("move_pointer", last, next)
+		last = next
+	func release(_point: Vector2 = Vector2.INF) -> void:
+		test.call("pointer", last, false)
+
+
+## Joga por toque até `until` ("mexer" ou "done").
+func cook_until(kitchen: Control, until: String) -> void:
+	kitchen.set("manual", true)
+	var brain: RefCounted = load("res://tests/helpers/cook_play_bot.gd").brain(2, 11)
+	var hand := CookHand.new()
+	hand.test = self
+	hand.kitchen = kitchen
+	brain.set("hand", hand)
+	for i in 60 * 120:
+		if str(kitchen.get("phase")) == until:
 			break
-		var x: float = kitchen.call("guide_x")
-		var y: float = kitchen.call("strip_center_y")
-		drag(kitchen_at(kitchen, Vector2(x, y - 20.0)), kitchen_at(kitchen, Vector2(x, y + 60.0)))
-	kitchen.call("tick", 0.6)
+		brain.call("tick", kitchen.get("run"), 1.0 / 60.0)
+		kitchen.call("advance", 1.0 / 60.0)
+	if kitchen.get("run").get("down"):
+		hand.release()
+
+
+func cook_first_meal(kitchen: Control) -> void:
 	await wait_ui()
-	check(shown("cook") and guide.get("step") == 2, "Picar leva a Mexer")
+	check(str(kitchen.get("phase")) == "picar", "Na aula guiada o minigame começa direto no Picar (%s)" % kitchen.get("phase"))
+	check(not shown("cook"), "A fala da lição não aparece por cima do minigame")
+	cook_until(kitchen, "mexer")
+	await wait_ui()
+	check(str(kitchen.get("phase")) == "mexer", "Picar leva a Mexer")
 	await snap("09_mexer")
 	await reopen()
 	await until_visible("CookTogether")
 	kitchen = find("CookTogether")
-	check(kitchen != null and kitchen.get("phase") == "mexer", "Reabrir restaura o passo e os brilhos da cozinha")
+	check(kitchen != null and kitchen.get("phase") == "mexer", "Reabrir volta ao começo da etapa salva")
 	if not kitchen:
 		route.serve(route.recipe("puppy_mash", 3, true))
 		return
-	var center: Vector2 = kitchen.call("stir_center")
-	var radius: float = kitchen.call("stir_radius")
-	var angle := -PI / 2.0
-	var position := kitchen_at(kitchen, center + Vector2.from_angle(angle) * radius)
-	pointer(position, true)
-	for i in 150:
-		if kitchen.get("phase") != "mexer":
-			break
-		angle += 0.3
-		var next := kitchen_at(kitchen, center + Vector2.from_angle(angle) * radius)
-		move_pointer(position, next)
-		position = next
-		kitchen.call("tick", 0.1)
-	pointer(position, false)
-	kitchen.call("tick", 0.6)
-	await wait_ui()
-	check(shown("cook") and guide.get("step") == 3, "Mexer leva a Servir")
-	kitchen.set("servir_target", 0.7)
-	# Segurar o dedo (a sala de teste é quadrada e o toque cairia fora da tela: aciona o gesto direto no minigame).
-	kitchen.call("_press", Vector2(180, 560))
-	for i in 100:
-		if kitchen.get("phase") != "servir" or float(kitchen.get("servir_level")) >= 0.7:
-			break
-		kitchen.call("tick", 0.05)
-	kitchen.call("_release", Vector2(180, 560))
-	kitchen.call("tick", 1.4)
-	await wait_ui()
-	check(shown("feed"), "Após os três gestos, o guia segue ao prato pronto")
+	cook_until(kitchen, "done")
+	await wait_ui(0.8)
+	check(str(kitchen.get("phase")) == "done" and state.week.tutorial.has("cooking"), "Cartão do prato pronto, ainda sem registrar")
 	await tap(find("GiveToTiro"))
 	await wait_ui(0.8)
-	check(state.progress.claimed_quests.has("first_kitchen"), "Dar ao Tiro pega o passo 13 sozinho, para o 14 abrir a aula")
+	check(state.progress.claimed_quests.has("first_kitchen") and not state.week.tutorial.has("cooking"), "Dar ao Tiro pega o passo 13 sozinho, para o 14 abrir a aula")
 	await dismiss()
 	await until_visible("TutorialMealBowl")
 	for i in 20:  # a janela de comida termina de abrir (a aula a reabre sozinha se algo a fechar)

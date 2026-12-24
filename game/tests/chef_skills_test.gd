@@ -147,12 +147,12 @@ func test_skills() -> void:
 	state.call("dev_chef_points", 60)
 	check(bool(state.call("chef_info").exact_preview) and state.call("chef_skill", "preview"), "Prévia aos 60")
 	check(is_equal_approx(float(state.call("chef_gesture_scale")), 1.0), "sem Mão leve a escala é 1")
-	var rules: Script = load("res://scripts/state/cook_rules.gd")
-	var slow_speed := 1.1  # abaixo do mínimo (1,2): devagar demais
-	check(rules.call("stir_zone", slow_speed, 1.0) == "slow", "sem Mão leve 1,1 rad/s é devagar")
+	var play: Script = load("res://scripts/state/cook_play.gd")
+	var narrow: Vector2 = play.call("new_run", ["carrot"], 1).call("green")
 	state.call("dev_chef_points", 85)
 	check(is_equal_approx(float(state.call("chef_gesture_scale")), 1.15), "Mão leve: zonas 15% maiores")
-	check(rules.call("stir_zone", slow_speed, float(state.call("chef_gesture_scale"))) == "good", "com Mão leve 1,1 rad/s já é bom")
+	var wide: Vector2 = play.call("new_run", ["carrot"], 1, {"scale": float(state.call("chef_gesture_scale"))}).call("green")
+	check(wide.x < narrow.x and wide.y > narrow.y, "com Mão leve a faixa verde do Mexer alarga (%s -> %s)" % [narrow, wide])
 	# Economia: a Gororoba devolve mais um ingrediente.
 	state.call("dev_chef_points", 0)
 	var plan_before: Dictionary = state.call("dish_plan", "papinha", ["oat", "oat", "oat"])

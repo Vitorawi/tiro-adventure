@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cozinhar junto</title>
+<meta name="claude:search" content="Prévia jogável do minigame Cozinhar junto do Tiro Adventure: pique os ingredientes no ritmo, mexa a panela no ponto certo e monte uma carinha no prato do cachorrinho para ganhar três estrelas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--line:#7a4320;--ink:#4a2410;--cream:#fff3dc;--cream2:#fbe4bd;--green:#4ea83b;--green2:#2f7a24;--yellow:#ffc53d;--yellow2:#d98a0c}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+body{background:#3a1c0b repeating-linear-gradient(90deg,#3a1c0b 0 46px,#43220f 46px 92px,#321808 92px 94px);font-family:Nunito,system-ui,sans-serif;color:var(--ink)}
+#phone{position:absolute;overflow:hidden;background:#c06a22;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+#ui{position:absolute;left:0;top:0;width:360px;transform-origin:0 0;pointer-events:none}
+.layer{position:absolute;inset:0}
+.hidden{display:none!important}
+button{font-family:Fredoka,Nunito,system-ui,sans-serif;color:var(--ink);cursor:pointer;pointer-events:auto;touch-action:none;border:0;background:none}
+.btn{min-height:48px;border-radius:24px;border:3px solid var(--line);font-size:20px;font-weight:600;padding:4px 18px;box-shadow:0 4px 0 var(--line),inset 0 2px 0 rgba(255,255,255,.55)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.green{background:linear-gradient(#7fd05a,var(--green));color:#fff;text-shadow:0 2px 0 var(--green2)}
+.yellow{background:linear-gradient(#ffe083,var(--yellow))}
+.creamb{background:linear-gradient(#fff8ea,var(--cream2))}
+.round{position:absolute;width:46px;height:46px;border-radius:23px;border:3px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--line)}
+#xbtn{left:310px;top:10px;background:linear-gradient(#ff7b86,#e23a55);border-color:#8f1d33;box-shadow:0 3px 0 #8f1d33}
+#snd{left:306px;top:8px;background:var(--cream)}
+.plate{background:var(--cream);border:3px solid var(--line);border-radius:18px;box-shadow:0 4px 0 rgba(90,44,12,.55),inset 0 0 0 3px var(--cream2)}
+h1{font:700 24px/1 Fredoka,Nunito,sans-serif}
+h2{font:600 17px/1.15 Fredoka,Nunito,sans-serif}
+#title{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:9px 20px 11px;white-space:nowrap}
+#menuBody{position:absolute;left:10px;width:340px;display:flex;flex-direction:column;gap:9px}
+#dishes{display:flex;gap:7px}
+.dish{flex:1;min-height:132px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:space-between}
+.dish.on{background:#fff0b8;border-color:#c97a05;box-shadow:0 0 0 3px var(--yellow),0 4px 0 rgba(90,44,12,.55)}
+.ings{display:flex;height:44px;align-items:center;justify-content:center;gap:1px}
+.ings img{max-width:36px;max-height:40px;min-width:0;pointer-events:none}
+.dish .nm{font:600 13px/1.15 Fredoka,Nunito,sans-serif;text-align:center}
+.mini{display:flex;gap:1px}
+.row{padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;align-items:center}
+.row b{font:600 14px Fredoka,Nunito,sans-serif}
+#chefs{display:flex;gap:6px;width:100%}
+#chefs button{flex:1;min-height:46px;border-radius:14px;border:2px solid var(--line);background:#fff8ea;font-size:14px;font-weight:600;line-height:1.1}
+#chefs button small{display:block;font:700 13px Nunito,sans-serif;opacity:.8}
+#chefs button.on{background:linear-gradient(#ffe083,var(--yellow));box-shadow:0 3px 0 var(--line)}
+.prize{font-weight:800;font-size:14px;background:var(--cream);border:2px solid var(--line);border-radius:14px;padding:4px 12px;align-self:center}
+#go{font-size:23px;min-height:56px;border-radius:28px}
+#skip{min-height:46px;font-size:17px;align-self:center;min-width:170px}
+.note{align-self:center;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px #3a1c0b,0 0 4px #3a1c0b}
+.dim{background:rgba(52,24,8,.55);pointer-events:auto}
+#pauseBox{position:absolute;left:50px;width:260px;top:50%;transform:translateY(-50%);padding:18px 18px 22px;display:flex;flex-direction:column;gap:13px;align-items:stretch;text-align:center}
+#card{position:absolute;left:12px;width:336px;top:50%;transform:translateY(-50%);padding:12px 14px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;border-width:4px;border-radius:26px;animation:pop .35s cubic-bezier(.2,1.4,.5,1)}
+@keyframes pop{from{transform:translateY(-50%) scale(.6);opacity:0}to{transform:translateY(-50%) scale(1);opacity:1}}
+#card h1{font-size:26px}
+#bowlShot{width:200px;height:162px}
+#card .nm{font:600 16px/1.15 Fredoka,Nunito,sans-serif;text-align:center}
+#card .nm small{display:block;font:700 12px Nunito,sans-serif;opacity:.75}
+#stars{display:flex;gap:6px;align-items:flex-end;height:58px}
+#stars .st{width:52px;height:52px}
+#stars .st:nth-child(2){width:58px;height:58px}
+#stars .st.on{animation:star .45s cubic-bezier(.2,1.6,.5,1) both}
+@keyframes star{from{transform:scale(0) rotate(-90deg)}to{transform:scale(1) rotate(0)}}
+.chip{font:600 15px Fredoka,Nunito,sans-serif;background:#d9f2c4;border:2px solid var(--green2);color:#245c1b;border-radius:14px;padding:3px 14px}
+#bars{width:100%;display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.bar{display:flex;align-items:center;gap:8px;font:600 14px Fredoka,Nunito,sans-serif;border-radius:10px;padding:1px 6px}
+.bar span{width:58px}
+.bar i{flex:1;height:12px;border-radius:6px;background:#e8cfa4;border:2px solid var(--line);overflow:hidden;display:block}
+.bar i em{display:block;height:100%;background:linear-gradient(#ffdc5c,#ffab1f)}
+.bar.worst{background:#ffdcd2}
+.bar.worst i em{background:linear-gradient(#ff9b82,#ee6248)}
+.tip{font-size:13px;font-weight:800;text-align:center;line-height:1.25}
+.crown{margin-bottom:-4px}
+#btns{display:flex;gap:10px;width:100%;margin-top:4px}
+#btns .btn{flex:1;font-size:18px;padding:4px 8px}
+.short h1{font-size:21px}
+.short .dish{min-height:112px}
+.short .ings{height:36px}
+.short .ings img{max-height:34px}
+.short #menuBody{gap:6px}
+.short #go{min-height:48px;font-size:21px}
+.short .dish{min-height:102px;padding:6px 4px 4px;gap:2px}
+.short .row{padding:4px 8px 8px;gap:3px}
+.short .prize{padding:2px 12px}
+.short .note{margin-top:-2px}
+.tiny #title{top:8px;padding:5px 16px 7px}
+.tiny #menuBody{gap:5px}
+.tiny .row b{display:none}
+.tiny .row{padding:7px 8px 9px}
+.tiny .dish{min-height:92px}
+.tiny .ings{height:30px}
+.tiny .ings img{max-height:28px}
+.tiny .dish .mini{display:none}
+.tiny .note{display:none}
+.short #card{gap:4px;padding:8px 12px 12px}
+.short #bowlShot{width:136px;height:110px}
+.short #stars{height:48px}
+.short #stars .st{width:42px;height:42px}
+.short #stars .st:nth-child(2){width:48px;height:48px}
+.short #card h1{font-size:21px}
+</style>
+</head>
+<body>
+<div id="phone">
+<canvas id="cv"></canvas>
+<div id="ui">
+  <div id="menu" class="layer hidden">
+    <div id="title" class="plate"><h1>Cozinhar junto</h1></div>
+    <button id="snd" class="round" aria-label="Ligar ou desligar o som"></button>
+    <div id="menuBody">
+      <div id="dishes"></div>
+      <div class="plate row"><b>Cozinheiro</b><div id="chefs"></div></div>
+      <div class="prize">3 estrelas: pronto em 1/4 do tempo</div>
+      <button id="go" class="btn green">Cozinhar junto</button>
+      <button id="skip" class="btn yellow">Pular</button>
+      <div class="note">Prévia: a arte de alguns itens ainda é provisória</div>
+    </div>
+  </div>
+  <button id="xbtn" class="round hidden" aria-label="Pausar">
+    <svg width="22" height="22" viewBox="0 0 22 22"><path d="M5 5L17 17M17 5L5 17" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg>
+  </button>
+  <div id="pause" class="layer dim hidden">
+    <div id="pauseBox" class="plate">
+      <h1>Pausa</h1>
+      <button id="resume" class="btn green">Continuar</button>
+      <button id="pskip" class="btn yellow">Pular</button>
+      <button id="quit" class="btn creamb">Sair</button>
+    </div>
+  </div>
+  <div id="result" class="layer dim hidden"><div id="card" class="plate"></div></div>
+</div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

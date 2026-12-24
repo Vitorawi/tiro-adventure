@@ -237,7 +237,8 @@ func _ready() -> void:
 			_hold_timer.stop()
 			if is_instance_valid(_held_label): _held_label.hide()
 			_held_label = null
-			close_tray())
+			if CookTogether.current() == null:  # o Cozinhar junto só esconde a sala: o fogão continua aberto embaixo
+				close_tray())
 	resized.connect(_on_resized)
 	_show_whole_room.call_deferred()
 	var timer := Timer.new()

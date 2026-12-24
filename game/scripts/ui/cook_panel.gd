@@ -1868,7 +1868,9 @@ func _on_state_changed() -> void:
 func _process(delta: float) -> void:
 	if closing:
 		return
-	if not is_instance_valid(room) or not room.is_visible_in_tree() or not GameState.has_upgrade(station_id) or _selector_open():
+	# O Cozinhar junto esconde a tela de trás enquanto está aberto: o painel continua onde estava.
+	var room_hidden := is_instance_valid(room) and not room.is_visible_in_tree() and CookTogether.current() == null
+	if not is_instance_valid(room) or room_hidden or not GameState.has_upgrade(station_id) or _selector_open():
 		close(true)
 		return
 	_sync_hud()

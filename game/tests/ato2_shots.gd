@@ -178,7 +178,7 @@ func _run() -> void:
 		await _save("12_passo13_cozinhar_junto")
 		var kitchen := _node("CookTogether")
 		if kitchen != null:
-			kitchen.call("_close")
+			kitchen.call("cancel")
 	load("res://scripts/ui/cook_panel.gd").call("close_current", true)
 	route.recipe("puppy_mash", 3, true)
 	await _claim("first_kitchen")

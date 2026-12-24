@@ -1015,9 +1015,6 @@ func cooking_problems() -> Array[String]:
 	var problems: Array[String] = []
 	if int(cooking.get("schema", 0)) != 1:
 		problems.append("cooking: schema inválido")
-	for step: Variant in cooking.get("steps", []):
-		if not cooking.get("step_names", {}).has(str(step)):
-			problems.append("cooking: passo %s sem nome" % step)
 	for stars: String in ["1", "2", "3"]:
 		if not cooking.get("time_cut", {}).has(stars):
 			problems.append("cooking: sem corte de tempo para %s estrela(s)" % stars)
@@ -1025,6 +1022,29 @@ func cooking_problems() -> Array[String]:
 	for id: String in dishes.get("ingredients", {}):
 		if not colors.has(id):
 			problems.append("cooking: ingrediente %s sem cor" % id)
+	return problems + cook_play_problems()
+
+
+## Problemas do cook_play.json (minigame "Capricha, chef!"): gesto conhecido, tiras de corte e peças com arte.
+func cook_play_problems() -> Array[String]:
+	var problems: Array[String] = []
+	var cfg := CookPlay.data()
+	if int(cfg.get("schema", 0)) != 1:
+		problems.append("cook_play: schema inválido")
+		return problems
+	for item: String in cfg.ingredients:
+		var entry: Dictionary = cfg.ingredients[item]
+		if str(entry.get("gesture", "")) not in ["slice", "pumpkin", "egg", "corn", "hold"]:
+			problems.append("cook_play: gesto de %s desconhecido" % item)
+		if str(entry.get("gesture", "")) == "slice" and not (cfg.strips as Dictionary).has(str(int(entry.hits))):
+			problems.append("cook_play: %s sem tira de %d cortes" % [item, int(entry.hits)])
+	for id: String in cfg.design_defs:
+		for slot: Dictionary in (cfg.design_defs[id].slots as Array) + (cfg.design_defs[id].extras as Array):
+			if not (cfg.art as Dictionary).has(str(slot.img)):
+				problems.append("cook_play: desenho %s usa arte desconhecida %s" % [id, slot.img])
+	for key: String in cfg.designs:
+		if not (cfg.design_defs as Dictionary).has(str(cfg.designs[key])):
+			problems.append("cook_play: desenho %s não existe" % cfg.designs[key])
 	return problems
 
 

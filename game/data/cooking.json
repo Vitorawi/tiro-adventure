@@ -1,36 +1,7 @@
 {
   "schema": 1,
   "light_hand": 1.15,
-  "steps": ["picar", "mexer", "servir"],
-  "step_names": {"picar": "Picar", "mexer": "Mexer", "servir": "Servir"},
-  "stars": {
-    "min_total": [[8, 3], [5, 2], [0, 1]]
-  },
   "time_cut": {"1": 0.25, "2": 0.5, "3": 0.75},
-  "brilho": {
-    "average": [[2.5, 3], [1.7, 2], [0.0, 1]]
-  },
-  "picar": {
-    "cuts": 6,
-    "min_cuts_each": 2,
-    "max_cuts_each": 6,
-    "perfect": 14,
-    "good": 34,
-    "min_swipe": 60
-  },
-  "mexer": {
-    "seconds_full": 8.0,
-    "min_speed": 1.2,
-    "max_speed": 6.5,
-    "elapsed": [[0.75, 3], [0.5, 2], [0.0, 1]]
-  },
-  "servir": {
-    "pour_speed": 0.32,
-    "target_min": 0.6,
-    "target_max": 0.85,
-    "perfect": 0.04,
-    "good": 0.1
-  },
   "colors": {
     "cenoura": "ee7a2a",
     "batata": "d8b07a",
@@ -48,24 +19,5 @@
     "peixe_grande": "e48f84",
     "leite": "f6f3ea",
     "default": "e0b070"
-  },
-  "lines": {
-    "picar": "Deslize para picar",
-    "picar_item": "Deslize para picar {item}",
-    "picar_names": {
-      "cenoura": "a cenoura"
-    },
-    "mexer": "Gire o dedo em volta da panela",
-    "servir": "Segure para encher até a linha",
-    "serve_now": "Agora! Solte!",
-    "serve_more": "Falta um pouco, segure de novo",
-    "serve_spill": "Transbordou!",
-    "perfect": "Perfeito!",
-    "good": "Boa!",
-    "bad": "Torto",
-    "in_point": "No ponto!",
-    "too_slow": "Gire mais rápido",
-    "too_fast": "Devagar, sem respingar",
-    "retry": "Tente de novo!"
   }
 }

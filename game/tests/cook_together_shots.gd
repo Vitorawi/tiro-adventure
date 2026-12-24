@@ -1,66 +1,42 @@
 extends SceneTree
-## Capturas do "Cozinhar junto" (Picar, Mexer, Servir, Prato pronto) com medidas que imprimem FALHOU. NÃO é teste.
-## Rodar SEM --headless, por resolução:
-##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/cook_together_shots.gd -- --out=e04_cook_together
-## PNGs em build/screenshots/<out>/cook_<largura>x<altura>_<tela>.png. Não grava o save pessoal.
+## Capturas do "Cozinhar junto" v3 (abertura, cada gesto com demonstração/espera/hora certa, mexer, troca, despejo, creme,
+## pinça, peça dourada, tampa, cartões, pausa) e a sequência do Tiro. NÃO é teste. Rodar SEM --headless, por resolução:
+##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/cook_together_shots.gd -- [--only=carrot,tiro]
+## PNGs em build/screenshots/cook_v3/<largura>x<altura>/. Não grava o save pessoal.
 
+const Bot := preload("res://tests/helpers/cook_play_bot.gd")
+const FOLDER := "res://../build/screenshots/cook_v3/"
 var state: Node
 var main: Control
 var together: Script
-var folder := "res://../build/screenshots/e04_cook_together/"
-var failures := 0
-var _last := Vector2.ZERO
+var only: PackedStringArray = []
+var sub := ""
 
 
 func _initialize() -> void:
 	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			folder = "res://../build/screenshots/%s/" % arg.trim_prefix("--out=")
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=").split(",")
 	_run.call_deferred()
-	create_timer(240).timeout.connect(func() -> void: quit(1))
+	create_timer(300).timeout.connect(func() -> void: quit(1))
 
 
-func _check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		print("  FALHOU: ", message)
+func wanted(id: String) -> bool:
+	return only.is_empty() or id in only
 
 
 func game() -> Control:
 	return together.call("current") as Control
 
 
-func at(point: Vector2) -> Vector2:
-	return (game().call("to_screen", point) as Vector2) + game().global_position
-
-
-func press(point: Vector2) -> void:
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	click.position = at(point)
-	click.global_position = click.position
-	click.button_mask = MOUSE_BUTTON_MASK_LEFT
-	root.push_input(click, true)
-
-
-func release(point: Vector2) -> void:
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = false
-	click.position = at(point)
-	click.global_position = click.position
-	root.push_input(click, true)
-
-
-func move(point: Vector2) -> void:
-	var motion := InputEventMouseMotion.new()
-	motion.position = at(point)
-	motion.global_position = motion.position
-	motion.relative = motion.position - _last
-	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-	_last = motion.position
-	root.push_input(motion, true)
+func shot(name: String) -> void:
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var path := ProjectSettings.globalize_path(FOLDER + "%dx%d/" % [image.get_width(), image.get_height()])
+	DirAccess.make_dir_recursive_absolute(path)
+	image.save_png(path + name + ".png")
 
 
 func _hide_modals() -> void:
@@ -69,47 +45,53 @@ func _hide_modals() -> void:
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	for hidden_name: String in ["Notice", "Toast", "MomentNotice"]:
-		var extra := main.find_child(hidden_name, true, false) as CanvasItem
-		if extra:
-			extra.hide()
 
 
-func shot(shot_name: String) -> void:
-	for i in 3:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	var path := ProjectSettings.globalize_path(folder)
-	DirAccess.make_dir_recursive_absolute(path)
-	var image := root.get_texture().get_image()
-	image.save_png(path + "cook_%dx%d_%s.png" % [image.get_width(), image.get_height(), shot_name])
-	_measure(shot_name)
-
-
-func _measure(label: String) -> void:
+## Anda o minigame até a condição (com o robô, se `play`); devolve false se não chegou.
+func until(condition: Callable, play: bool = true, seconds: float = 40.0) -> bool:
 	var current := game()
-	if current == null:
-		return
-	var screen := root.get_visible_rect().size
-	for node_name: String in ["SkipButton"]:
-		var node := current.find_child(node_name, true, false) as Control
-		if node == null:
-			continue
-		var rect := Rect2(node.global_position, node.size)
-		_check(rect.size.x >= 43.5 and rect.size.y >= 43.5, "[%s] %s menor que 44 px (%s)" % [label, node_name, rect.size])
-		_check(Rect2(Vector2.ZERO, screen).encloses(rect), "[%s] %s fora da tela" % [label, node_name])
-	var hotspots: Array[Rect2] = [Rect2(24, 348, 150, 112)]
-	if str(current.get("phase")).trim_prefix("pause_") == "picar":
-		hotspots = [current.get("_board") as Rect2]
-	for spot in hotspots:
-		var corner: Vector2 = current.call("to_screen", spot.end)
-		_check(corner.x <= screen.x + 0.5 and corner.y <= screen.y + 0.5, "[%s] área de jogo passa da tela" % label)
-	for label_node in current.find_children("*", "Label", true, false):
-		var text := label_node as Label
-		if text.text == "" or not text.is_visible_in_tree():
-			continue
-		var rect := Rect2(text.global_position, text.size)
-		_check(rect.position.x >= -0.5 and rect.end.x <= screen.x + 0.5, "[%s] texto fora da tela: %s" % [label, text.text])
+	var brain: RefCounted = current.get_meta("brain")
+	current.set("robot", func(run: RefCounted, dt: float) -> void: brain.call("tick", run, dt)) if play else current.set("robot", Callable())
+	var t := 0.0
+	while t < seconds:
+		if condition.call(current.get("run")):
+			current.set("robot", Callable())
+			return true
+		current.call("advance", 1.0 / 120.0)
+		t += 1.0 / 120.0
+	current.set("robot", Callable())
+	print("  FALHOU: condição não chegou")
+	return false
+
+
+func wait_game(seconds: float) -> void:
+	var current := game()
+	for i in int(seconds * 60.0):
+		current.call("advance", 1.0 / 60.0)
+
+
+func open(items: Array, output: String, name: String, key: String, first_time: bool) -> Control:
+	if game() != null:
+		game().call("cancel")
+	await process_frame
+	var seen: Dictionary = state.get("progress").seen
+	for gesture: String in ["slice", "egg", "pull", "pumpkin", "seeds", "corn", "hold", "stir", "turn", "pour", "cream", "drop"]:
+		if first_time:
+			seen.erase("ui:cook_" + gesture)
+		else:
+			seen["ui:cook_" + gesture] = true
+	together.call("open", main, {"name": name, "output": output, "items": items, "mastery_key": key,
+		"cook": func(_s: int, _t: bool) -> String: return "sem registro"})
+	var current := game()
+	current.set("manual", true)
+	current.set_meta("brain", Bot.brain(2, 7))
+	await process_frame
+	return current
+
+
+func start(current: Control) -> void:
+	current.call("_begin")
+	wait_game(0.2)
 
 
 func _run() -> void:
@@ -123,93 +105,162 @@ func _run() -> void:
 	state.call("dev_unlock_everything")
 	state.call("dev_week_goto", 3)
 	state.call("_mark_all_seen")
-	state.call("dev_set_phase", "puppy")  # Filhotinho: cabeça ilustrada e suave
-	state.set("coins", 5000)
-	state.get("inventory").call("from_dict", {})
-	for item: String in ["carrot", "potato", "pumpkin", "egg"]:
-		state.get("inventory").call("add", item, 6)
+	state.call("dev_set_phase", "puppy")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i in 8:
 		await process_frame
 	_hide_modals()
-	var chosen := {"carrot": 1, "potato": 1}
-	var spec := {"name": "Papinha de cenoura e batata", "output": "puppy_mash", "items": ["carrot", "potato"],
-		"check": func() -> String: return state.call("cook_invented_error", chosen, "papinha"),
-		"cook": func(stars: int, together_flag: bool) -> String: return state.call("cook_invented", chosen, "papinha", stars, together_flag)}
-	together.call("open", main, spec)
-	for i in 4:
-		await process_frame
-	var playing := game()
-	await shot("1_picar_inicio")
-	for n in 2:
-		var x: float = float(playing.call("guide_x"))
-		var y: float = float(playing.call("strip_center_y"))
-		press(Vector2(x, y - 20.0))
-		move(Vector2(x, y))
-		move(Vector2(x, y + 60.0))
-		release(Vector2(x, y + 60.0))
-	await shot("2_picar_cortes")
-	# terceiro corte: fecha a cenoura; os cubinhos chegam à tigela e a batata (faixa de reserva) entra
-	var x3: float = float(playing.call("guide_x"))
-	var y3: float = float(playing.call("strip_center_y"))
-	press(Vector2(x3, y3 - 20.0))
-	move(Vector2(x3, y3))
-	move(Vector2(x3, y3 + 60.0))
-	release(Vector2(x3, y3 + 60.0))
-	playing.call("tick", 0.5)
-	await shot("2b_picar_cubos")
-	var guard := 0
-	while str(playing.get("phase")) == "picar" and guard < 20:
-		var x: float = float(playing.call("guide_x"))
-		var y: float = float(playing.call("strip_center_y"))
-		press(Vector2(x, y - 20.0))
-		move(Vector2(x, y))
-		move(Vector2(x, y + 60.0))
-		release(Vector2(x, y + 60.0))
-		guard += 1
-	playing.call("tick", 0.6)
-	await shot("3_mexer_inicio")
-	var center: Vector2 = playing.call("stir_center")
-	var radius: float = playing.call("stir_radius")
-	var angle := -PI / 2.0
-	press(center + Vector2(cos(angle), sin(angle)) * radius)
-	for i in 36:
-		angle += 0.3
-		move(center + Vector2(cos(angle), sin(angle)) * radius)
-		playing.call("tick", 0.1)
-	await shot("4_mexer_no_ponto")
-	var spin := 0
-	while str(playing.get("phase")) == "mexer" and spin < 300:
-		spin += 1
-		angle += 0.3
-		move(center + Vector2(cos(angle), sin(angle)) * radius)
-		playing.call("tick", 0.1)
-	_check(spin < 300, "o Mexer terminou (anel %s, zona %s)" % [playing.get("ring"), playing.get("stir_zone_now")])
-	release(center)
-	playing.call("tick", 0.6)
-	await shot("5_servir_inicio")
-	playing.set("servir_target", 0.72)
-	var spot := Vector2(180, 420)
-	press(spot)
-	for n in 20:
-		playing.call("tick", 0.05)  # ~0,32 de nível: despejando, a linha ainda não acendeu
-	await shot("6_servir_despejando")
-	var guard2 := 0
-	while not bool(playing.get("_in_band")) and guard2 < 100:
-		playing.call("tick", 0.02)
-		guard2 += 1
-	playing.call("tick", 0.15)
-	await shot("7_servir_na_linha")
-	while float(playing.get("servir_level")) < 0.72 and guard2 < 300:
-		playing.call("tick", 0.02)
-		guard2 += 1
-	release(spot)
-	playing.call("tick", 0.9)
-	await shot("7b_servir_enfeite")
-	playing.call("tick", 0.6)
-	for i in 6:
-		await process_frame
-	await shot("8_prato_pronto")
-	print("COOK TOGETHER SHOTS: ", "OK" if failures == 0 else "%d falha(s)" % failures)
-	quit(0 if failures == 0 else 1)
+	if wanted("carrot"):
+		await _carrot()
+	if wanted("pieces"):
+		await _other_gestures()
+	if wanted("designs"):
+		await _designs()
+	if wanted("tiro"):
+		await _tiro()
+	print("COOK SHOTS OK")
+	quit(0)
+
+
+func _carrot() -> void:
+	var current := await open(["carrot", "potato"], "puppy_mash", "Papinha de cenoura e batata", "recipe:puppy_mash", true)
+	await create_timer(1.5).timeout
+	await shot("01_abertura")
+	start(current)
+	wait_game(1.2)
+	await shot("02_picar_demo")
+	current = await open(["carrot", "potato"], "puppy_mash", "Papinha de cenoura e batata", "recipe:puppy_mash", false)
+	start(current)
+	wait_game(0.8)
+	await shot("03_picar_espera")
+	await until(func(run: RefCounted) -> bool: return run.call("go") and run.get("hit") >= 2, true)
+	wait_game(0.1)
+	await shot("04_picar_agora")
+	await until(func(run: RefCounted) -> bool: return run.get("hit") == 5 and run.get("anim") < 0.6, true)
+	await shot("05_picar_quase")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 1 and run.get("hit") == 2, true)
+	await shot("06_picar_batata")
+	await until(func(run: RefCounted) -> bool: return run.get("stage") == 1 and run.get("trans") < 0.25)
+	await shot("07_transicao")
+	await until(func(run: RefCounted) -> bool: return run.get("stir_t") > 1.6)
+	await shot("08_mexer_verde")
+	await until(func(run: RefCounted) -> bool: return not (run.get("turn") as Dictionary).is_empty())
+	wait_game(0.15)
+	await shot("09_mexer_trocou")
+	await until(func(run: RefCounted) -> bool: return run.get("stage") == 2 and run.get("trans") <= 0.0 and run.get("level_fill") > 0.3)
+	await shot("10_despejo")
+	await until(func(run: RefCounted) -> bool: return run.get("level_fill") > 0.64)
+	await shot("11_despejo_verde")
+	await until(func(run: RefCounted) -> bool: return run.get("pstep") == "cream")
+	wait_game(0.3)
+	await shot("12_creme_comeco")
+	await until(func(run: RefCounted) -> bool: return run.get("pstep") == "cream" and run.get("path_at") > 90)
+	await shot("13_creme_meio")
+	await until(func(run: RefCounted) -> bool: return run.get("pstep") == "drop" and run.get("load_t") <= 0.0 and run.get("piece") == 2)
+	await shot("14_pinca")
+	await until(func(run: RefCounted) -> bool: return run.call("gold") and run.get("load_t") <= 0.0)
+	await shot("15_dourada")
+	await until(func(run: RefCounted) -> bool: return run.get("pstep") == "present" and run.get("pres") > 0.45)
+	await shot("16_tampa")
+	await until(func(run: RefCounted) -> bool: return run.get("pstep") == "present" and run.get("pres") > 1.02)
+	await shot("17_tampa_erguida")
+	await until(func(run: RefCounted) -> bool: return run.get("done"))
+	wait_game(0.4)
+	await create_timer(2.2).timeout
+	await shot("18_cartao_3estrelas")
+	# Cartão com nota baixa (robô lento).
+	current = await open(["carrot", "potato"], "puppy_mash", "Papinha de cenoura e batata", "recipe:puppy_mash", false)
+	current.set_meta("brain", Bot.brain(0, 3))
+	start(current)
+	await until(func(run: RefCounted) -> bool: return run.get("done"), true, 120.0)
+	wait_game(0.4)
+	await create_timer(2.2).timeout
+	await shot("19_cartao_baixo")
+	current = await open(["carrot", "potato"], "puppy_mash", "Papinha de cenoura e batata", "recipe:puppy_mash", false)
+	start(current)
+	wait_game(0.8)
+	current.call("pause")
+	await create_timer(1.0).timeout
+	await shot("20_pausa")
+
+
+func _other_gestures() -> void:
+	var current := await open(["egg", "pumpkin"], "puppy_mash", "Papinha de ovo e abóbora", "", true)
+	start(current)
+	wait_game(1.2)
+	await shot("30_ovo_demo")
+	current.get("run").get("seen")["egg"] = true
+	wait_game(0.4)
+	await shot("31_ovo_espera")
+	await until(func(run: RefCounted) -> bool: return run.get("hit") == 2)
+	wait_game(1.2)
+	await shot("32_ovo_puxe")
+	await until(func(run: RefCounted) -> bool: return run.get("hit") >= 3 and run.get("open_anim") < 0.2)
+	await shot("33_ovo_aberto")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 1 and run.get("inn") <= 0.0)
+	wait_game(1.0)
+	await shot("34_abobora")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 1 and run.get("hit") == 1)
+	wait_game(0.3)
+	await shot("35_sementes")
+	current = await open(["corn", "banana"], "dish_mingau_banana+milho_1", "Mingau de milho e banana", "", true)
+	start(current)
+	wait_game(1.2)
+	await shot("36_milho_demo")
+	await until(func(run: RefCounted) -> bool: return run.get("hit") == 2)
+	await shot("37_milho_meio")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 1 and run.get("hit") == 2)
+	await shot("38_banana")
+	current = await open(["oat", "rice", "strawberry"], "puppy_mash", "Mingau de aveia e arroz", "", true)
+	start(current)
+	wait_game(1.0)
+	await shot("39_aveia_demo")
+	current.get("run").get("seen")["hold"] = true
+	await until(func(run: RefCounted) -> bool: return run.get("pouring") and run.get("fill") > 0.3)
+	await shot("40_aveia_enchendo")
+	await until(func(run: RefCounted) -> bool: return run.get("fill") > 0.6)
+	await shot("41_aveia_solte")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 2 and run.get("hit") == 1)
+	await shot("42_item_qualquer")
+	current = await open(["milk", "zucchini", "sweet_potato"], "puppy_mash", "Creme de leite e abobrinha", "", false)
+	start(current)
+	await until(func(run: RefCounted) -> bool: return run.get("fill") > 0.4)
+	await shot("43_leite")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 1 and run.get("hit") == 3)
+	await shot("44_abobrinha")
+	await until(func(run: RefCounted) -> bool: return run.get("at") == 2 and run.get("hit") == 3)
+	await shot("45_batata_doce")
+
+
+func _designs() -> void:
+	for entry: Array in [["dish_sopinha_cenoura+batata_1", "bone"], ["dish_mingau_aveia+banana_1", "paw"], ["puppy_mash", "face"]]:
+		var current := await open(["carrot"], entry[0], "Prato", "", false)
+		start(current)
+		current.get("run").call("_enter_stage", 2)
+		var run: RefCounted = current.get("run")
+		await until(func(r: RefCounted) -> bool: return r.get("pstep") == "present", true, 60.0)
+		run.set("pres", 0.0)
+		run.set("pstep", "end")
+		run.set("wait", 9.0)
+		wait_game(1.6)
+		await shot("50_desenho_%s" % entry[1])
+
+
+## Quadros do Tiro: entrada, piscar, rir, festa e apontar. O chef está sempre no mesmo lugar.
+func _tiro() -> void:
+	var current := await open(["carrot", "potato"], "puppy_mash", "Papinha", "recipe:puppy_mash", false)
+	start(current)
+	wait_game(2.5)
+	var chef: Node2D = current.get("chef")
+	var index := 0
+	for sequence: Array in [["idle", ""], ["blink", "blink"], ["laugh", "laugh"], ["party", "party"], ["point", "point"]]:
+		if sequence[1] == "blink":
+			chef.set("_blink_in", 0.0)
+		elif sequence[1] != "":
+			chef.call("react", sequence[1])
+		for i in 6:
+			current.call("advance", 0.05)
+			await shot("tiro_%02d_%s_%s" % [index, sequence[0], chef.get("pose")])
+			index += 1
+		wait_game(1.5)

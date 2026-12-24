@@ -373,26 +373,11 @@
       "day": 1,
       "title": "Cozinhar junto",
       "format": "hand",
-      "text": "Deslize nas marcas para picar. Gire devagar na faixa verde. Arraste a concha e lance o coração. Mais estrelas reduzem o tempo.",
+      "text": "Picar, mexer e montar: o balão do Tiro e a mãozinha mostram cada gesto. Mais estrelas reduzem o tempo.",
       "steps": [
         {
           "target": "TogetherButton",
           "say": "Vamos fazer a papinha juntos! Toque em Cozinhar junto."
-        },
-        {
-          "target": "@picar",
-          "say": "Deslize o dedo sobre a marca.",
-          "gesture": "cut"
-        },
-        {
-          "target": "@mexer",
-          "say": "Gire o dedo pela faixa verde.",
-          "gesture": "circle"
-        },
-        {
-          "target": "@servir",
-          "say": "Segure o dedo para encher a tigela até a linha dourada.",
-          "gesture": "hold"
         }
       ],
       "resume": {

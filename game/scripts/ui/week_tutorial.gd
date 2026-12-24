@@ -98,7 +98,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var intro := is_instance_valid(main.get("_intro"))
-	var blocked: bool = (main.call("story_card_pending") and not intro) or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy()
+	var blocked: bool = (main.call("story_card_pending") and not intro) or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()
 		return
@@ -587,12 +588,6 @@ func _gesture(rect: Rect2, style: String) -> Array:
 			var care: Node = pet.get("_care")
 			var bowl: Rect2 = care.call("meal_bowl_rect")
 			return [center, bowl.get_center() + Vector2(0, DragGhost.LIFT)]
-		"cut":
-			var kitchen := CookTogether.current()
-			if kitchen == null:
-				return [center, center]
-			var at := kitchen.to_screen(Vector2(kitchen.guide_x(), kitchen.strip_center_y())) + kitchen.global_position
-			return [at - Vector2(0, 40), at + Vector2(0, 42)]
 		"slide": return [center - Vector2(36, 0), center + Vector2(42, 0)] if active != "fetch" and active != "name" else [center, center + Vector2(18, -60)]
 		"up": return [center + Vector2(0, 42), center - Vector2(0, 36)]
 		"down": return [center - Vector2(0, 36), center + Vector2(0, 42)]
@@ -741,10 +736,6 @@ func _special_target(id: String, behind: bool) -> Rect2:
 			return Rect2()  # bandeja ou cartão aberto: a lição espera fechar (nunca fica por cima nem aponta o alvo errado)
 		if is_instance_valid(npc_room) and npc_room.is_visible_in_tree():
 			return npc_room.week_tutorial_rect("npc:" + npc_id)
-	if id in ["picar", "mexer", "servir"]:
-		var kitchen := CookTogether.current()
-		if kitchen != null and kitchen.phase == id:
-			return kitchen.tutorial_rect()
 	if id in ["ball", "catch"]:
 		var yard := YardPlay.current
 		if is_instance_valid(yard) and yard.kind == id and yard.result.is_empty():

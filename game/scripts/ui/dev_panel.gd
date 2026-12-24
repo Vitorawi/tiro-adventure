@@ -173,6 +173,24 @@ static func _open_lake() -> String:
 	return "Lagoa aberta"
 
 
+## Dá os ingredientes e abre o Cozinhar junto de verdade (o prato vai para a fila do fogão).
+static func _cook_together(items: Array) -> String:
+	var chosen := {}
+	for item: String in items:
+		GameState.inventory.add(item, 2)
+		chosen[item] = 1
+	var view := GameState.dish_preview("papinha", items)
+	var err := GameState.cook_invented_error(chosen, "papinha")
+	if err != "":
+		return err
+	Events.sheet_close_requested.emit()
+	CookTogether.open((Engine.get_main_loop() as SceneTree).current_scene, {"name": str(view.name), "output": str(view.output), "items": items,
+		"check": func() -> String: return GameState.cook_invented_error(chosen, "papinha"),
+		"cook": func(stars: int, together: bool) -> String: return GameState.cook_invented(chosen, "papinha", stars, together),
+		"mastery_key": str(view.get("mastery_key", ""))})
+	return "Aberto"
+
+
 ## Aba "Praça": coragem (plano Praça e mata, etapa 00).
 static func _park(box: VBoxContainer) -> void:
 	var info := GameState.courage_info()
@@ -205,6 +223,11 @@ static func _park(box: VBoxContainer) -> void:
 		_teething_armed_until = Time.get_ticks_msec() / 1000.0 + 4.0
 		(box as SheetBuilder.LiveBox).refresh()
 		return "Toque de novo em 4 s para confirmar")
+	_section(box, "Cozinhar junto", "Abre o minigame com o prato escolhido (precisa do fogão)")
+	var kitchen := _grid(box)
+	for dish: Array in [["Cenoura e batata", ["carrot", "potato"]], ["Ovo e milho", ["egg", "corn"]],
+			["Abóbora e banana", ["pumpkin", "banana"]], ["Aveia e abobrinha", ["oat", "zucchini"]]]:
+		_tool(kitchen, str(dish[0]), _cook_together.bind(dish[1]))
 	_section(box, "Bolinha do quintal", "Abre a partida no nível escolhido")
 	var ball := _grid(box, 5)
 	for level in range(1, 11):
