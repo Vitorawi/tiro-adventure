@@ -219,9 +219,11 @@ static func surface_for(tall: float) -> float:
 	return clampf(tall * 0.30 + 24.0, 260.0, 322.0)
 
 
-## Comprimento do desenho de um peixe (u) pelo tamanho real. O fisgado cresce mais um quarto.
+const LEGEND_LENGTH := 215.0
+
+## Comprimento do desenho de um peixe (u) pelo tamanho real. O fisgado cresce só 15% (até 175).
 static func length_for(cm: float) -> float:
-	return clampf(64.0 + cm * 1.51, 88.0, 250.0)
+	return clampf(52.0 + cm * 0.85, 62.0, 150.0)
 
 
 func is_shadow(i: int) -> bool:
@@ -362,7 +364,7 @@ func _build_fish() -> void:
 		view.queue_free()
 	_views.clear()
 	for row: Dictionary in run.plan.fish:
-		var view := LakeFishView.new(str(row.id), length_for(float(row.cm)))
+		var view := LakeFishView.new(str(row.id), LEGEND_LENGTH if bool(row.get("legend", false)) else length_for(float(row.cm)))
 		view.name = "LakeFish_%d" % int(row.i)
 		view.set_meta("base", view.length)
 		_fish_root.add_child(view)
@@ -380,7 +382,7 @@ func _step_fish(delta: float) -> void:
 		var hooked := i == run.hooked
 		var wanted := float(view.get_meta("base"))
 		if hooked:
-			wanted = minf(wanted * 1.25, 280.0)
+			wanted = maxf(wanted, minf(wanted * 1.15, 175.0))
 		if not is_equal_approx(view.length, wanted):
 			view.resize(wanted)
 		var speed := one.vel.length()
@@ -487,8 +489,9 @@ func _keep_apart(delta: float) -> void:
 				var there := _views[other].position
 				var reach := (view.length + _views[other].length) * 0.5
 				var gap := view.position + Vector2(0.0, push) - there
-				var tall := reach * 0.46
-				if absf(gap.x) < reach * 0.8 and absf(gap.y) < tall:
+				# Folga de meia altura do maior entre um e outro (altura do desenho ~ 45% do comprimento).
+				var tall := reach * 0.45 + maxf(view.length, _views[other].length) * 0.22
+				if absf(gap.x) < reach * 0.95 and absf(gap.y) < tall:
 					push += (tall - absf(gap.y)) * (1.0 if gap.y >= 0.0 else -1.0)
 		var now := float(_apart.get(i, 0.0))
 		now = push if delta <= 0.0 else lerpf(now, push, minf(1.0, delta * 5.0))
