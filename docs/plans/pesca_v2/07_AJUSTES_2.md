@@ -89,11 +89,11 @@ Pedido do Vitor: "tá muito difícil, não consigo pegar ninguém; o subir e des
 
 API: `run.move(dx, dy)` no lugar de `drag(dx)` na fase da isca (na briga só o `dx` conta); `press()/release()` continuam; fisgada por toque ou por subida ≥ 14 u em 0,2 s decidida no motor; `inputs` guarda os dois eixos e o replay dá o mesmo resultado.
 
-## F. Janelas bonitas (pedido do Vitor: "ficou meio feio as janelas, né")
-**Alvo visual: `img/alvo_janela.png`.** Arte em `tools/art/pesca_v2/fonte/janelas.png`: `win_frame` (madeira do píer com corda), `win_title` (tábua pendurada na corda), `win_card`, `win_card_on` (dourado), `win_card_off` (trancado), `win_water` (janelinha de água).
-- NinePatch com as quinas inteiras: os nós da corda e a tábua nunca esticam. O canto de baixo à esquerda da moldura é refeito espelhando o da direita; a flor é a peça `lily_flower` solta por cima, sem esticar.
-- **Uma peça só, `LakeWindow`** (`scripts/ui/lake_window.gd`): moldura, tábua com título, X no canto (alvo 44), miolo com margem de 30 u, altura do conteúdo, entrada num pulinho e fundo escurecido. Fecha no X e tocando fora.
-- **Usam ela todas as janelas da lagoa:** escolha de vara, isca e ajuda; plaquinha do peixe; "Mudou!"; apresentação do peixe fisgado; balão da vovó no tutorial (moldura baixa, sem tábua); confirmação e avisos que ainda sejam um retângulo creme.
-  O cartão do peixe pego ganha a moldura e a tábua ("Novo no almanaque!", "Pegou!"), mantendo o tamanho compacto. Os três botões de baixo (Vara, Isca, Ajuda) usam `win_card`, e `win_card_on` no que está aberto.
-- Texto: fonte da madeira, título creme com contorno, 14 u no mínimo nos nomes e 12 no resto, nada cortado nem saindo do cartão. Lista que não couber rola.
-- Nenhum `StyleBoxFlat` como fundo de janela na pesca; continua só em etiqueta pequena.
+## F. Janelas no padrão oficial do jogo
+O Vitor achou feias as janelas chapadas da pesca e depois reprovou uma moldura própria ("nada a ver com nosso padrão de qualidade"). **Regra: a pesca usa as MESMAS peças do resto do jogo; não inventar moldura.**
+Alvo, capturado no Godot: `img/alvo_janelas.png`; código do protótipo: `img/prototipo_janelas.gd.txt` (medidas e chamadas prontas para copiar).
+- Casca = `FrameCard` (moldura `cv_frame` com folhas, placa do título, X de madeira), `FrameCard.dim`, corpo por `fit(altura)`, posição `rest_x/rest_y`; conteúdo com `CookV2.box/txt/picture` e `FrameCard.button` (verde só um por janela, amarelo nos outros).
+- Cartões: `card` normal, `card_on` no escolhido ou destaque, `card_out` no trancado. "Quem pode aparecer" = cartão com a água do almanaque dentro, peixes e selos.
+- **Todas as janelas da lagoa:** vara, isca e ajuda; plaquinha do peixe; "Mudou!"; cartão do peixe pego (placa "Novo no almanaque!" ou "Pegou!", compacto); "sem isca" e confirmações.
+- **Não são janela** (aparecem durante a ação e continuam pequenas), mas usam a peça `card`/`plank` do CookV2 no lugar do retângulo: fala da vovó no tutorial, apresentação do peixe fisgado, etiquetas. Os três botões de baixo (Vara, Isca, Ajuda) usam `card`, e `card_on` no aberto.
+- Texto na fonte da madeira: nomes ≥ 14, resto ≥ 12, nada cortado. Nenhum `StyleBoxFlat` como fundo de janela.

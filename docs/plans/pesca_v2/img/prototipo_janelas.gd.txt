@@ -1,0 +1,158 @@
+extends SceneTree
+## Protótipo (temporário) das janelas da pesca no padrão v2 oficial.
+const P := "C:/Users/Vitor/Documents/ClaudeGame/.claude/worktrees/pesca/"
+const L := "res://assets/sprites/ui/lake/"
+var out := "C:/Users/Vitor/AppData/Local/Temp/claude/s/659987251166/scratchpad/"
+var FC: GDScript
+var CV: GDScript
+
+func _initialize() -> void:
+	_run.call_deferred()
+	create_timer(50.0).timeout.connect(func() -> void: quit(1))
+
+func file(path: String) -> Texture2D:
+	var i := Image.load_from_file(path)
+	i.generate_mipmaps()
+	return ImageTexture.create_from_image(i)
+
+func rare(n: int) -> Texture2D:
+	return file(P + "game/assets/sprites/ui/lake/rare_%d.png" % n)
+
+func txt(b: Control, s: String, r: Rect2, px: int, soft := false, al := HORIZONTAL_ALIGNMENT_LEFT, lines := 1) -> void:
+	CV.call("txt", b, s, r, px, Color8(150, 112, 76) if soft else Color(CV.get("INK")), al, 12, lines)
+
+func pic(b: Control, t: Texture2D, c: Vector2, s: Vector2, a := 1.0) -> void:
+	CV.call("picture", b, t, c, s, "", a)
+
+func card(b: Control, r: Rect2, piece: String) -> void:
+	var p: Control = CV.call("box", b, piece, r, 40, 0.42)
+	p.z_index = 0
+
+func window(host: Control, title: String, h: float, y: float) -> Control:
+	var f: Control = FC.new(title, func() -> void: pass, true)
+	host.add_child(f)
+	f.call("fit", h)
+	f.position = Vector2(FC.call("rest_x"), FC.call("rest_y", f.size.y))
+	return f.get("body")
+
+func water(b: Control, r: Rect2) -> void:
+	card(b, r, "card")
+	var w := TextureRect.new()
+	w.texture = load(L + "vignette_raso.webp") if ResourceLoader.exists(L + "vignette_raso.webp") else null
+	w.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	w.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	w.position = r.position + Vector2(6, 6)
+	w.size = r.size - Vector2(12, 12)
+	var s := Shader.new()
+	s.code = "shader_type canvas_item; uniform vec2 sz; void fragment(){ vec2 p=abs(UV-0.5)*sz-(sz*0.5-10.0); float d=length(max(p,0.0))+min(max(p.x,p.y),0.0)-10.0; COLOR.a*=1.0-smoothstep(-0.5,0.7,d);} "
+	var m := ShaderMaterial.new()
+	m.shader = s
+	m.set_shader_parameter("sz", w.size)
+	w.material = m
+	b.add_child(w)
+
+func _run() -> void:
+	await process_frame
+	FC = load("res://scripts/ui/frame_card.gd")
+	CV = load("res://scripts/ui/cook_v2.gd")
+	for which: int in 3:
+		var host := Control.new()
+		host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		host.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		root.add_child(host)
+		var bg := TextureRect.new()
+		bg.texture = file(P + "build/screenshots/pesca_v2/jogo/360x780/a7_mira_x.png")
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.size = root.get_visible_rect().size
+		host.add_child(bg)
+		FC.call("dim", host)
+		var w: float = FC.call("inner_width")
+		match which:
+			0:
+				var b := window(host, "Escolha a isca", 344.0, -1.0)
+				var rows := [["bait_worm", "Minhoca", "Peixes do Raso", "card_on", "×20"], ["bait_dough", "Massa", "Peixes do Meio", "card", "×8"], ["bait_lure", "Isca artificial", "Peixes do Fundo", "card_out", ""]]
+				for i: int in 3:
+					var r := Rect2(0, i * 74.0, w, 68)
+					card(b, r, rows[i][3])
+					pic(b, load(L + str(rows[i][0]) + ".png"), Vector2(38, r.position.y + 34), Vector2(46, 48), 0.45 if i == 2 else 1.0)
+					txt(b, rows[i][1], Rect2(70, r.position.y + 10, w - 150, 26), 18)
+					txt(b, rows[i][2], Rect2(70, r.position.y + 36, w - 150, 20), 13, true)
+					if i < 2:
+						txt(b, rows[i][4], Rect2(w - 74, r.position.y + 20, 60, 28), 18, false, HORIZONTAL_ALIGNMENT_RIGHT)
+					else:
+						var go: Button = FC.call("button", "Ir", "yellow", 64.0, "Go", func() -> void: pass)
+						go.position = Vector2(w - 74, r.position.y + 12)
+						b.add_child(go)
+				txt(b, "Quem pode aparecer", Rect2(0, 226, w, 24), 15, false, HORIZONTAL_ALIGNMENT_CENTER)
+				water(b, Rect2(0, 252, w, 88))
+				var fs := [["fish_lambari", 0], ["fish_tilapia", 0], ["fish_cara", 1], ["fish_mandi", 2], ["fish_piau", 3]]
+				for i: int in 5:
+					var cx := w * (i + 0.5) / 5.0 * 0.95 + w * 0.025
+					pic(b, load(L + str(fs[i][0]) + ".png"), Vector2(cx, 286), Vector2(50, 34))
+					pic(b, rare(fs[i][1]), Vector2(cx, 318), Vector2(22, 22))
+			1:
+				var b := window(host, "Curimbatá", 330.0, -1.0)
+				card(b, Rect2(0, 0, w, 78), "card")
+				pic(b, load(L + "fish_curimbata.png"), Vector2(64, 39), Vector2(100, 58))
+				txt(b, "O faxineiro", Rect2(126, 12, w - 136, 26), 18)
+				pic(b, rare(1), Vector2(138, 54), Vector2(24, 24))
+				txt(b, "Incomum", Rect2(156, 43, 120, 22), 14, true)
+				card(b, Rect2(0, 84, w, 98), "card_on")
+				pic(b, file(P + "game/assets/sprites/ui/lake/want_drag_bottom.png"), Vector2(60, 133), Vector2(100, 78))
+				txt(b, "Para chamar", Rect2(120, 98, w - 130, 20), 13, true)
+				txt(b, "Arraste a isca pelo chão, indo e voltando", Rect2(120, 118, w - 132, 52), 16, false, HORIZONTAL_ALIGNMENT_LEFT, 3)
+				var need := [["rod_reel_rod", "Vara de molinete", "Feirante · 180", "Ir"], ["bait_dough", "Massa", "Você tem 8", "Trocar"]]
+				for i: int in 2:
+					var y := 188.0 + i * 70.0
+					card(b, Rect2(0, y, w, 64), "card")
+					pic(b, load(L + str(need[i][0]) + ".png") if i == 1 else file(P + "game/assets/sprites/ui/icons/item_reel_rod.png") if FileAccess.file_exists(P + "game/assets/sprites/ui/icons/item_reel_rod.png") else load(L + str(need[i][0]) + ".png"), Vector2(36, y + 32), Vector2(48, 50))
+					pic(b, file(P + "game/assets/sprites/ui/lake/mark_x.png"), Vector2(54, y + 48), Vector2(22, 22))
+					txt(b, need[i][1], Rect2(70, y + 9, w - 170, 24), 16)
+					txt(b, need[i][2], Rect2(70, y + 34, w - 170, 20), 13, true)
+					var go: Button = FC.call("button", need[i][3], "yellow", 88.0, "Go%d" % i, func() -> void: pass)
+					go.position = Vector2(w - 98, y + 10)
+					b.add_child(go)
+			2:
+				var b := window(host, "Mudou!", 300.0, -1.0)
+				txt(b, "Agora a isca segue o seu dedo", Rect2(0, 0, w, 28), 18, false, HORIZONTAL_ALIGNMENT_CENTER)
+				var half := (w - 8.0) * 0.5
+				for i: int in 2:
+					var x := i * (half + 8.0)
+					water(b, Rect2(x, 34, half, 160))
+					var c := Vector2(x + half * 0.5, 112)
+					var arrow: Texture2D = load(L + ("arrow_go.png" if i == 0 else "arrow_ok.png"))
+					if i == 0:
+						for side: float in [-1.0, 1.0]:
+							var t := TextureRect.new()
+							t.texture = arrow
+							t.flip_h = side < 0.0
+							t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+							t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+							t.size = Vector2(38, 32)
+							t.position = c + Vector2(side * 48.0 - 19.0, -48.0)
+							b.add_child(t)
+						pic(b, load(L + "bait_worm.png"), c + Vector2(0, -32), Vector2(44, 46))
+						pic(b, load(L + "hand.png"), c + Vector2(10, 32), Vector2(50, 62))
+					else:
+						var u := TextureRect.new()
+						u.texture = arrow
+						u.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+						u.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+						u.size = Vector2(56, 46)
+						u.pivot_offset = u.size * 0.5
+						u.rotation = -PI * 0.5
+						u.position = c + Vector2(-60.0, -46.0)
+						b.add_child(u)
+						pic(b, load(L + "fish_lambari.png"), c + Vector2(20, -34), Vector2(66, 40))
+						pic(b, load(L + "hand.png"), c + Vector2(16, 32), Vector2(50, 62))
+					txt(b, ["Arraste a isca", "Mordeu? Puxe!"][i], Rect2(x, 198, half, 26), 16, false, HORIZONTAL_ALIGNMENT_CENTER)
+				var ok: Button = FC.call("button", "Entendi", "green", 200.0, "Ok", func() -> void: pass)
+				ok.position = Vector2((w - 200.0) * 0.5, 240)
+				b.add_child(ok)
+		await create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out + "proto_%d.png" % which)
+		host.queue_free()
+		await process_frame
+	quit(0)
