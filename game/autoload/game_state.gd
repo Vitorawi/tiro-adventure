@@ -9565,10 +9565,12 @@ func start_lake_cast(piece: String = "") -> Dictionary:
 		"level": fishing_level(), "seed": seed_value, "rod": rod, "bait": fishing.bait, "piece": piece,
 		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
 		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
-		"legend": _lake_legend(rng), "help": _lake_help(),
+		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait,
 		"chest_ok": fishing.tutorial.done and int(rods[rod].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
 	plan["n"] = fishing.seq - 1
+	if fishing.tutorial.done and str(plan.bait) != str(secret_config().get("bait", "")):
+		fishing.rare_wait = 0 if bool(plan.rare) else fishing.rare_wait + 1  # sorte que acumula
 	if fishing.tutorial.done and tiro_animated():
 		_add_animated_bubble(plan)
 	_lake = {"plan": plan}

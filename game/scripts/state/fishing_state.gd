@@ -25,6 +25,7 @@ var floats: Array = []  ## boias já vistas
 var float_id: String = ""
 var challenge: Dictionary = {}  ## {day, kind, have, done, seals, species}
 var met: Dictionary = {}  ## fish_id -> {seen, tried, lost, why}: o que já se viu e tentou
+var rare_wait: int = 0  ## lançamentos seguidos sem aparecer um raro (sorte que acumula)
 
 
 func reset() -> void:
@@ -47,6 +48,7 @@ func reset() -> void:
 	float_id = ""
 	challenge = {}
 	met = {}
+	rare_wait = 0
 
 
 func has_rod(id: String) -> bool:
@@ -80,7 +82,7 @@ func to_dict() -> Dictionary:
 		"tutorial": tutorial.duplicate(), "seq": seq,
 		"pieces": pieces.duplicate(), "piece": piece, "known": known.duplicate(), "streak": streak,
 		"legends": legends.duplicate(true), "floats": floats.duplicate(), "float_id": float_id, "challenge": challenge.duplicate(true),
-		"met": met.duplicate(true),
+		"met": met.duplicate(true), "rare_wait": rare_wait,
 	}
 
 
@@ -130,6 +132,7 @@ func from_dict(data: Dictionary) -> void:
 		var seen: Dictionary = saved_met[id]
 		met[id] = {"seen": bool(seen.get("seen", false)), "tried": maxi(0, int(seen.get("tried", 0))),
 				"lost": maxi(0, int(seen.get("lost", 0))), "why": str(seen.get("why", ""))}
+	rare_wait = maxi(0, int(data.get("rare_wait", 0)))
 	var saved_challenge: Dictionary = data.get("challenge", {})
 	if not saved_challenge.is_empty():
 		challenge = {"day": int(saved_challenge.get("day", 0)), "kind": str(saved_challenge.get("kind", "")),

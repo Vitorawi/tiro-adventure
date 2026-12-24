@@ -226,8 +226,12 @@ func _lake_problems(problems: Array[String]) -> void:
 			problems.append("fishing: jeito inválido em " + fish_id)
 		if not moves.has(str(def.get("move", ""))):
 			problems.append("fishing: golpe inexistente em " + fish_id)
+		if int(def.get("rarity", -1)) not in [0, 1, 2, 3]:
+			problems.append("fishing: raridade inválida em " + fish_id)
 		if not lake.get("species", {}).has(fish_id):
 			problems.append("lake_fishing: sem números para " + fish_id)
+	if (lake.get("rarity", {}).get("weights", []) as Array).size() != 4:
+		problems.append("lake_fishing: a raridade pede quatro pesos")
 	for piece_id: String in pieces:
 		if not fishing.get("rods", {}).has(str(pieces[piece_id].get("rod", ""))):
 			problems.append("fishing: peça sem vara " + piece_id)

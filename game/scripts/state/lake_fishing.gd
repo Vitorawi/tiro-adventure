@@ -305,8 +305,10 @@ static func _tiers(pool: Array, wait: int) -> Array[float]:
 	var weights: Array[float] = []
 	for value: Variant in cfg.weights:
 		weights.append(float(value))
-	var rare := float(cfg.rare_step) * wait
-	var very := float(cfg.very_step) * wait
+	# Sem raro nesta hora a sorte não muda nada (senão os comuns sumiriam); nunca passa do garantido.
+	var steps_up := mini(wait, int(cfg.limit) - 1) if pool.any(func(entry: Dictionary) -> bool: return int(entry.rarity) >= 2) else 0
+	var rare := float(cfg.rare_step) * steps_up
+	var very := float(cfg.very_step) * steps_up
 	weights[2] += rare
 	weights[3] += very
 	weights[0] = maxf(0.0, weights[0] - rare - very)
@@ -1058,6 +1060,17 @@ class Run:
 		var index := (_hist_n - 1 - back) % LakeFishing.HISTORY
 		return Vector2(lure.x - _hist_x[index], lure.y - _hist_y[index])
 
+	## Largura do caminho de lado nos últimos `seconds` (ida e volta não se anulam).
+	func _width(seconds: float) -> float:
+		var count := mini(int(seconds / LakeFishing.STEP), mini(_hist_n, LakeFishing.HISTORY))
+		var low := INF
+		var high := -INF
+		for back in range(0, count, 2):
+			var x := _hist_x[(_hist_n - 1 - back) % LakeFishing.HISTORY]
+			low = minf(low, x)
+			high = maxf(high, x)
+		return maxf(0.0, high - low)
+
 	## Separa o movimento em trechos (cada volta fecha um) e marca os puxões para cima.
 	func _read_gesture(before: Vector2) -> void:
 		var step_move := lure - before
@@ -1180,7 +1193,7 @@ class Run:
 			"hops":
 				return not _traveling() and _swings(_legs_y, _leg_y, float(cfg.hop_min), float(cfg.hop_max), 2.2) >= 3
 			"near_top":
-				if not one.zone.has_point(lure) or _traveling():
+				if not one.zone.has_point(lure) or _traveling() or _width(0.6) > 45.0:
 					_top_since = -1.0
 					return false
 				if _top_since < 0.0:
@@ -1191,14 +1204,16 @@ class Run:
 			"drag_bottom":
 				return one.zone.has_point(lure) and absf(_moved(0.6).x) >= 10.0 and not _traveling(float(cfg.travel) + 40.0)
 			"slow_rise":
-				return -_moved(0.9).y >= float(cfg.rise_min) and -_moved(0.25).y < float(cfg.pull_rise) and -_moved(0.3).y > 1.0
+				return -_moved(0.9).y >= float(cfg.rise_min) and -_moved(0.25).y < float(cfg.pull_rise) and -_moved(0.3).y > 1.0 \
+						and _width(0.9) < 40.0
 			"fast_side":
 				return not _traveling(float(cfg.travel) + 40.0) and _swings(_legs_x, _leg_x, float(cfg.side_min), float(cfg.travel) + 40.0, 2.2) >= 3
 			"flee", "fast_flee":
 				var fast := one.likes == "fast_flee"
 				var away := lure - one.pos
-				var speed := away.normalized().dot(_moved(0.4)) / 0.4
-				var doing := speed >= float(cfg.fast_speed if fast else cfg.flee_speed) and away.length() <= float(d.attract.notice) + 80.0 \
+				# Fugir é de lado: subir e descer não conta.
+				var speed := signf(away.x) * _moved(0.4).x / 0.4
+				var doing := speed >= float(cfg.fast_speed if fast else cfg.flee_speed) and speed <= float(cfg.flee_cap) and away.length() <= float(d.attract.notice) + 80.0 \
 						and not _traveling(float(cfg.flee_leg))
 				one.chase = clampf(one.chase + (dt if doing else -dt * 0.5), 0.0, 1.0)
 				return doing and one.chase >= float(cfg.chase_seconds)
@@ -1620,7 +1635,7 @@ class Run:
 		return LakeFishing.feature(name, level)
 
 	func _heat_mult(one: Swimmer) -> float:
-		var mult := _species_num(one.id, "power") * float(d.zone_heat["lenda" if one.legend else one.band])
+		var mult := _species_num(one.id, "power") * float(d.zone_heat["lenda" if one.legend else one.band]) * float(LakeFishing.level_cfg(level).get("heat", 1.0))
 		if not one.legend:
 			mult *= 0.9 + 0.2 * one.f
 		if d.rods.has(str(plan.rod)):

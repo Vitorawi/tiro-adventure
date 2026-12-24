@@ -342,5 +342,20 @@ func _run() -> void:
 	_f().from_dict(JSON.parse_string(JSON.stringify(kept)))
 	check(int(_f().met.fish_cara.lost) == 3 and str(_f().met.fish_cara.why) == "side", "13: met salvo")
 
+	# 14. Sorte que acumula: cada lançamento sem raro conta; apareceu um, zera; vai no save.
+	_fresh()
+	var seen_reset := false
+	var last := 0
+	for n in 30:
+		var plan: Dictionary = state.call("start_lake_cast", "")
+		var now_wait := int(_f().get("rare_wait"))
+		check(now_wait == (0 if bool(plan.rare) else last + 1), "14: sorte %d depois de %d" % [now_wait, last])
+		seen_reset = seen_reset or bool(plan.rare)
+		last = now_wait
+		state.call("cancel_lake")
+	_f().set("rare_wait", 7)
+	_f().from_dict(JSON.parse_string(JSON.stringify(_f().to_dict())))
+	check(int(_f().get("rare_wait")) == 7, "14: sorte salva")
+
 	print("LAKE_STATE " + ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

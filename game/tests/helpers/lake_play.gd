@@ -38,7 +38,7 @@ static func fish(state: Node, opts: Dictionary = {}) -> Dictionary:
 				if bool(row.legend) and bool(row.ok):
 					target = int(row.i)
 		for row: Dictionary in plan.get("fish", []):
-			if target < 0 and bool(row.ok) and not bool(row.legend) and (species == "" or str(row.id) == species):
+			if target < 0 and bool(row.ok) and bool(row.present) and not bool(row.legend) and (species == "" or str(row.id) == species):
 				target = int(row.i)
 				break
 		if target >= 0:

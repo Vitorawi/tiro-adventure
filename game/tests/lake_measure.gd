@@ -115,11 +115,11 @@ func _lure_test(motor: GDScript, bot: GDScript, ids: Array, rounds: int) -> void
 			var likes := str(catalog.fish[other].likes)
 			if str(catalog.fish[other].zone) == band and other != "fish_golden" and likes != str(def.likes) and likes not in others:
 				others.append(likes)
-		var right := _bites(motor, bot, id, "good", "", rounds, 45.0)
+		var right := _bites(motor, bot, id, "beginner", "", rounds, 45.0)
 		var wrong: Array = []
 		var wrong_total := 0.0
 		for likes: String in others:
-			var share: Dictionary = _bites(motor, bot, id, "good", likes, maxi(4, rounds / 3), 30.0)
+			var share: Dictionary = _bites(motor, bot, id, "beginner", likes, maxi(4, rounds / 3), 30.0)
 			wrong_total += float(share.target)
 			if float(share.target) > 0.0:
 				wrong.append("%s=%d%%" % [likes, roundi(share.target)])

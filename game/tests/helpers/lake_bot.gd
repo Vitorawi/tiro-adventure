@@ -211,17 +211,13 @@ class Brain extends RefCounted:
 				else:
 					_finger(run, run.lure, 40.0)
 
-	## Só reposiciona: arrasta a isca para longe e para cá, sem gesto nenhum.
+	## Só reposiciona: arrasta a isca de um lado ao outro, sem parar e sem gesto nenhum.
 	func _reposition(run: Object) -> void:
 		var span: Vector2 = run._span()
-		if absf(run.lure.x - 130.0 * _sweep) < 20.0:
+		if absf(run.lure.x - 130.0 * _sweep) < 12.0:
 			_sweep = -_sweep
-			_resume_at = run.time + rng.randf_range(0.6, 1.6)
-		if run.time < _resume_at:
-			_release(run)
-			return
-		var y := lerpf(span.x, span.y, 0.5 + 0.4 * sin(run.time * 0.4))
-		_finger(run, Vector2(130.0 * _sweep, y), 150.0)
+		var y := lerpf(span.x, span.y, 0.5 + 0.12 * sin(run.time * 0.7))
+		_finger(run, Vector2(130.0 * _sweep, y), 170.0)
 
 	## O que a tela mostra agora -> o que fazer (entra em vigor depois do tempo de reação).
 	func _plan_fight(run: Object) -> void:
