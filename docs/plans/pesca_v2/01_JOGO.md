@@ -99,6 +99,7 @@ Nível de pesca de 1 a 10 (hoje vai até 5), sobe com XP e nunca desce. Vale par
 - **Sequência:** peixes seguidos sem escapar trazem peixes maiores e raros (até ×3). Sair da lagoa zera. É o "só mais um".
 - **Desafio do dia** da vovó ("uma tilápia grande", "sem perder nó"), como na Bolinha e na Chuva.
 - **Coleção de 8 boias**, só enfeite.
+- **Tiro animado:** com ele animado, a linha ganha uma bolha de moedas a mais na água rasa da isca (entra no plano, não no motor).
 - **As varas passam a valer:** chegam mais fundo, a linha esquenta mais devagar e a do pescador tem 4 nós.
 - **Três patinhas por peixe:** fisgou bem · não perdeu nó · na rede de primeira. Três = "perfeito" (o que as missões já contam).
 
