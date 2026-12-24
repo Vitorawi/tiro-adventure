@@ -135,5 +135,11 @@
   "btn_back": {"size": [135, 135]},
   "btn_close": {"size": [134, 135]},
   "hand": {"size": [114, 187], "finger": [72, 6]},
-  "plaque": {"size": [138, 169]}
+  "plaque": {"size": [138, 169]},
+  "arrow_go": {"size": [264, 225], "tip": [261, 112]},
+  "arrow_ok": {"size": [264, 227], "tip": [261, 113]},
+  "arrow_fish": {"size": [264, 205], "tip": [261, 102]},
+  "chevron": {"size": [191, 264], "tip": [188, 132]},
+  "hold": {"size": [264, 260]},
+  "let_go": {"size": [264, 260]}
 }

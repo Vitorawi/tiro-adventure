@@ -138,11 +138,14 @@ func _warn(kind: String) -> Callable:
 func _run() -> void:
 	var gif := false
 	var perf := false
+	var setas := false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=").split(",")
 		elif arg == "--gif":
 			gif = true
+		elif arg == "--setas":
+			setas = true
 		elif arg == "--perf":
 			perf = true
 	var saver: Node = root.get_node("SaveManager")
@@ -171,6 +174,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	if perf:
 		await _perf()
+	elif setas:
+		await _setas()
 	elif gif:
 		await _gif()
 	else:
@@ -274,6 +279,36 @@ func _stills() -> void:
 		await _shot("j3_de_volta")
 		await _moment("j4_briga_menos_animacao", 8, "angler_rod", "bait_lure", _state_is("fight"), 2.0)
 		Motion.reduced = still
+	if _want("k"):
+		# Setas dos dois lados com o dedo em cima: certo, errado e o dedo tapando a seta.
+		for side: int in [1, -1]:
+			var tag := "dir" if side > 0 else "esq"
+			for attempt in 20:
+				await _open(8, "reel_rod", "bait_dough", "good")
+				if not await _until(func(run: RefCounted) -> bool:
+						return str(run.get("state")) == "fight" and str(run.get("fight").get("mood")) == "run" \
+								and int(run.get("fight").get("run_dir")) == -side and float(run.get("fight").get("warn_left")) <= 0.0 and float(run.get("fight").get("mood_left")) > 1.3, 70.0):
+					continue
+				_brain("")
+				var finger: Control = game.get("hud")
+				var tall := float(finger.size.y)
+				_run_of().call("press", 0.0)
+				game.call("advance", 0.02)
+				finger.call("finger", Vector2(180.0, tall - 90.0), true)
+				game.call("advance", 0.35)
+				finger.call("finger", Vector2(180.0, tall - 90.0), true)
+				await _shot("k1_seta_%s_espera" % tag)
+				_run_of().call("drag", -side * 90.0)
+				game.call("advance", 0.02)
+				await _shot("k2_seta_%s_errado" % tag)
+				_run_of().call("drag", side * 200.0)
+				game.call("advance", 0.25)
+				finger.call("finger", Vector2(180.0 + side * 90.0, tall - 90.0), true)
+				await _shot("k3_seta_%s_certo" % tag)
+				finger.call("finger", Vector2(180.0 + side * 140.0, tall - 140.0), true)
+				game.call("advance", 0.02)
+				await _shot("k4_seta_%s_dedo_em_cima" % tag)
+				break
 	await _tutorial()
 
 
@@ -405,6 +440,35 @@ func _gif() -> void:
 			print("gif frames ", keep.size(), " de ", frames.size())
 			return
 	print("FALTOU gif")
+
+
+## 8 s das setas em velocidade real: a briga a partir da primeira corrida.
+func _setas() -> void:
+	var dir := out.path_join("../gif_setas").simplify_path()
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	for attempt in 20:
+		await _open(8, "reel_rod", "bait_dough", "medium")
+		if not await _until(func(run: RefCounted) -> bool:
+				return str(run.get("state")) == "fight" and str(run.get("fight").get("warn_kind")) == "run" \
+						and float(run.get("fight").get("warn_left")) > 0.0, 70.0):
+			continue
+		var count := 0
+		while count < 80 and str(_run_of().get("state")) == "fight":
+			for i in 6:
+				game.call("advance", 1.0 / 60.0)
+			_finger(_run_of())
+			await _frames(1)
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			image.resize(300, int(300.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+			image.save_png(dir.path_join("f%04d.png" % count))
+			count += 1
+		if count >= 70:
+			print("setas frames ", count)
+			return
+	print("FALTOU setas")
 
 
 ## Tempo de cada quadro (ms), sem vsync, com o jogo correndo sozinho e o robô jogando.

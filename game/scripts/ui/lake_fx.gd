@@ -14,6 +14,9 @@ var stage: LakeStage
 var reduced := false
 ## Tutorial: o balão da vovó está na tela, então as palavras de ordem ficam quietas.
 var hush := false
+## Puxando: a palavra acompanha a seta, do lado de dentro (0 = lugar fixo no centro).
+var order_side := 0
+var order_at := Vector2.ZERO
 var _order := ""
 var _order_color := Color.WHITE
 var _order_t := 0.0
@@ -256,7 +259,11 @@ func _draw_words() -> void:
 		_shout(at, w.text, w.size, w.color, clampf((1.0 - k) * 3.0, 0.0, 1.0), w.t)
 	if _order != "" and not hush:
 		var size := 38 if _order.length() < 12 else 32
-		_shout(Vector2(180.0, stage.height_u - 164.0), _order, size, _order_color, clampf((_order_life - _order_t) * 16.0, 0.0, 1.0), _order_t)
+		var slot := Vector2(180.0, stage.height_u - 166.0)
+		if order_side != 0:
+			var wide := _font.get_string_size(_order, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			slot = Vector2(order_at.x - order_side * (6.0 + wide * 0.5), order_at.y - 64.0)
+		_shout(slot, _order, size, _order_color, clampf((_order_life - _order_t) * 16.0, 0.0, 1.0), _order_t)
 
 
 ## Palavra com contorno que entra num pulo; o pulo conta na conta da borda (nunca sai cortada).
@@ -471,6 +478,17 @@ func _arrow_shape(at: Vector2, dir: Vector2, size: float, fill: Color, edge: Col
 		draw_line(_arrow[i], _arrow[(i + 1) % _arrow.size()], edge, 3.4, true)
 
 
+## Seta coral do peixe (arte), virada para onde ele vai; no aviso ela pisca.
+func _fish_arrow(at: Vector2, dir: Vector2, width: float, warning: bool) -> void:
+	at.y = minf(at.y, stage.height_u - 236.0)
+	var texture := LakeArt.tex("arrow_fish")
+	var box := texture.get_size() * (width / texture.get_width())
+	var lit := 1.35 if warning and not reduced and fmod(stage.time, 0.18) < 0.09 else 1.0
+	draw_set_transform(at, dir.angle(), Vector2(1.0, -1.0 if dir.x < 0.0 else 1.0))
+	draw_texture_rect(texture, Rect2(-box * 0.5, box), false, Color(lit, lit, lit))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_fight() -> void:
 	var run := stage.run
 	var f := run.fight
@@ -481,14 +499,14 @@ func _draw_fight() -> void:
 	var mood := f.warn_kind if warning else f.mood
 	var dir := f.warn_dir if warning else f.run_dir
 	var beat := 0.0 if reduced else sin(stage.time * 16.0)
-	var blink := Color(CORAL, 1.0) if not warning or reduced or fmod(stage.time, 0.14) < 0.08 else Color(SUN, 1.0)
 	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
-		# Seta coral na frente dele; se não couber, fica por cima, do mesmo lado.
-		var spot := at + Vector2(dir * (half + 34.0), 0.0)
-		if spot.x < 34.0 or spot.x > 306.0:
-			spot = Vector2(clampf(spot.x, 34.0, 306.0), at.y - half * 0.7 - 26.0)
+		# A seta coral na beirada para onde ele corre, na altura dele (sem tocar na régua nem cobrir o peixe).
+		var spot := Vector2(296.0 if dir > 0 else 38.0, at.y)
+		if absf(at.x - spot.x) < half + 26.0:
+			spot.y = at.y - half * 0.55 - 34.0
 		var throb := 1.0 if reduced else 1.0 + 0.10 * sin(stage.time * 10.0)
-		_arrow_shape(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (33.0 if warning else 28.0) * throb, blink, CREAM)
+		spot.y = clampf(spot.y, stage.surface_y() + 30.0, stage.height_u - 236.0)
+		_fish_arrow(spot + Vector2(dir * beat * 4.0, 0.0), Vector2(dir, 0.0), (70.0 if warning else 62.0) * throb, warning)
 		# Rastro de velocidade.
 		if not warning and not reduced:
 			for i in 4:
@@ -496,9 +514,9 @@ func _draw_fight() -> void:
 				var from := at.x - dir * (half + 6.0 + i * 5.0)
 				draw_line(Vector2(from, y), Vector2(from - dir * (26.0 + 8.0 * sin(stage.time * 20.0 + i)), y), Color(1, 1, 1, 0.55), 2.6, true)
 	elif mood == "dive":
-		_arrow_shape(at + Vector2(0.0, half * 0.7 + 38.0 + beat * 4.0), Vector2.DOWN, 28.0, blink, CREAM)
+		_fish_arrow(at + Vector2(0.0, half * 0.7 + 46.0 + beat * 4.0), Vector2.DOWN, 64.0, warning)
 	elif mood == "jump" and warning:
-		_arrow_shape(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 30.0, blink, CREAM)
+		_fish_arrow(Vector2(at.x, maxf(150.0, at.y - half - 38.0 - beat * 4.0)), Vector2.UP, 60.0, warning)
 	elif mood == "jump" and stage.run.level >= int(run.d.features.jump_tap) and not f.jump_tapped:
 		# Anel que fecha: toque no alto do salto.
 		var k := clampf(1.0 - absf(f.mood_dur - f.mood_left - f.mood_dur * 0.5) / (f.mood_dur * 0.5), 0.0, 1.0)

@@ -27,6 +27,8 @@ var _say_left := 0.0
 var _book_new := false
 var _time := 0.0
 var _banner_until := 0.0
+var _cue_side := 0
+var _cue_since := 0.0
 
 
 func setup(p_game: LakeGame, k: float, height_u: float) -> void:
@@ -149,7 +151,6 @@ func _draw_plates() -> void:
 	if game == null or game.run == null:
 		return
 	_draw_finger()
-	_draw_cue()
 	if game.phase == "card":
 		return
 	if _fight():
@@ -157,6 +158,7 @@ func _draw_plates() -> void:
 	else:
 		_draw_calm_top()
 	_draw_depth()
+	_draw_cue()
 	_draw_challenge()
 	_draw_streak()
 	_draw_say()
@@ -329,48 +331,77 @@ func _draw_depth() -> void:
 	_plates.draw_texture_rect(face, Rect2(at - box * 0.5, box), false)
 
 
-## Embaixo: o que o dedo deve fazer agora (puxar para um lado, soltar ou recolher).
+## O que o dedo deve fazer agora. Puxar: a seta grande entra pela beirada do lado certo, na altura do polegar, e
+## três divisas correm do dedo até ela. Soltar e recolher: os discos `let_go` / `hold` no centro, embaixo.
 func _draw_cue() -> void:
-	if game.run.state != "fight" or game.confirming:
+	var run := game.run
+	var mood := ""
+	var dir := 0
+	if run.state == "fight" and not game.confirming:
+		var f := run.fight
+		var warning := f.warn_left > 0.0
+		mood = f.warn_kind if warning else f.mood
+		dir = f.warn_dir if warning else f.run_dir
+	var pulling := mood in ["run", "jerk", "wrap", "feint"] and dir != 0
+	var want := -dir if pulling else 0
+	if want != _cue_side:
+		_cue_side = want
+		_cue_since = _time
+	if game.stage.fx != null:
+		game.stage.fx.set("order_side", want)
+	if mood == "":
 		return
-	var f := game.run.fight
-	var warning := f.warn_left > 0.0
-	var mood := f.warn_kind if warning else f.mood
-	var dir := f.warn_dir if warning else f.run_dir
-	var at := Vector2(180.0, _height - 92.0)
+	var at := Vector2(180.0, _height - 94.0)
 	var beat := 0.0 if Motion.reduced else fposmod(_time * 1.6, 1.0)
-	if mood in ["run", "jerk", "wrap", "feint"] and dir != 0:
-		var want := -float(dir)
-		var done := f.countering
-		var color := Color("8dff7a") if done else Color("fff3d6")
-		var from := at + Vector2(-want * 54.0, 0.0)
-		var to := at + Vector2(want * 62.0, 0.0)
-		var points := PackedVector2Array()
-		for i in 13:
-			var k := float(i) / 12.0
-			points.append(from.lerp(to, k) + Vector2(0.0, -sin(PI * k) * 20.0))
-		_plates.draw_polyline(points, Color(INK, 0.75), 15.0, true)
-		_plates.draw_polyline(points, color, 9.0, true)
-		var head := (points[12] - points[10]).normalized()
-		var tip := points[12] + head * 8.0
-		var across := head.orthogonal()
-		var corners := PackedVector2Array([tip + head * 24.0, tip + across * 19.0 - head * 4.0, tip - across * 19.0 - head * 4.0])
-		_plates.draw_colored_polygon(corners, color)
-		_plates.draw_polyline(_closed(corners), Color(INK, 0.85), 3.5, true)
-		if not done and not game.run.holding:
-			_text(at + Vector2(0, 30), "Segure e puxe", 17, Color("fff3d6"), true, 6)
-		elif not done:
-			_plates.draw_circle(points[int(beat * 12.0)], 9.0, Color(1, 1, 1, 0.9), true, -1.0, true)
+	if pulling:
+		_draw_pull(want)
 	elif mood in ["dive", "jump", "shock"]:
-		var release := not game.run.holding
-		var color := Color("8dff7a") if release else Color("8fe8ff")
-		_plates.draw_circle(at, 30.0, Color(INK, 0.45), true, -1.0, true)
-		_plates.draw_arc(at, 30.0 + beat * 14.0, 0.0, TAU, 36, Color(color, 1.0 - beat), 4.0, true)
-		_arrow(at + Vector2(0, -6 - (0.0 if release else beat * 10.0)), Vector2.UP, 17.0, color)
-		_text(at + Vector2(0, 46), "Solto!" if release else "Tire o dedo", 17, color, true, 6)
-	elif mood == "tired" or (mood == "calm" and not game.run.holding):
-		var color := Color("8dff7a") if mood == "tired" else Color("fff3d6")
-		_plates.draw_circle(at, 26.0, Color(INK, 0.45), true, -1.0, true)
-		_plates.draw_arc(at, 26.0 - beat * 6.0, 0.0, TAU, 36, color, 4.0, true)
-		_plates.draw_circle(at, 9.0, color, true, -1.0, true)
-		_text(at + Vector2(0, 44), "Segure", 17, color, true, 6)
+		var release := not run.holding
+		var side := 74.0 * (1.0 if release else 1.0 + 0.10 * sin(_time * 12.0))
+		if release:
+			_plates.draw_arc(at, 38.0 + beat * 16.0, 0.0, TAU, 36, Color(0.6, 1.0, 0.5, 1.0 - beat), 4.0, true)
+		_sprite("let_go", at + Vector2(0.0, 0.0 if release else -beat * 8.0), side)
+		_text(at + Vector2(0, 50), "Solto!" if release else "Solte o dedo", 18, Color("9dff86") if release else CREAM, true, 7)
+	elif mood == "tired" or (mood == "calm" and not run.holding):
+		var side := 70.0 * (1.0 if run.holding or Motion.reduced else 1.0 + 0.08 * sin(_time * 8.0))
+		if not run.holding:
+			_plates.draw_arc(at, 50.0 - beat * 14.0, 0.0, TAU, 36, Color(1.0, 0.95, 0.6, beat), 4.0, true)
+		_sprite("hold", at, side)
+		_text(at + Vector2(0, 50), "Segure", 18, CREAM, true, 7)
+
+
+## `want`: +1 puxar para a direita, -1 para a esquerda.
+func _draw_pull(want: int) -> void:
+	var run := game.run
+	var done := run.fight.countering
+	var wrong := run.holding and run.fight.lean * float(want) < -0.3
+	var age := 1.0 if Motion.reduced else clampf((_time - _cue_since) / 0.28, 0.0, 1.0)
+	var enter := (1.0 - age) * (1.0 - age) * 90.0 - sin(PI * age) * 8.0
+	var pulse := 0.0 if Motion.reduced or done else maxf(0.0, sin(_time * 9.0)) * 6.0
+	var width := 86.0 if done else 76.0
+	var at := Vector2(180.0 + want * (180.0 - width * 0.5 - 6.0), _height - 146.0)
+	# O dedo nunca cobre a seta: ela sobe.
+	if _finger_on and absf(_finger.x - at.x) < 80.0 and _finger.y < at.y + 76.0 and _finger.y > at.y - 60.0:
+		at.y = _finger.y - 96.0
+	if game.stage.fx != null:
+		game.stage.fx.set("order_at", at)
+	at.x += want * (enter + pulse)
+	if wrong and not Motion.reduced:
+		at.x += sin(_time * 50.0) * 6.0
+	var from := _finger + Vector2(want * 40.0, 0.0) if _finger_on else Vector2(180.0 - want * 30.0, at.y)
+	from.y = lerpf(from.y, at.y, 0.5)
+	var to := at - Vector2(want * (width * 0.5 + 16.0), 0.0)
+	if (to.x - from.x) * want > 58.0:
+		for i in 3:
+			var k := (i + 0.5) / 3.0 if Motion.reduced else fposmod(_time * 1.3 + i / 3.0, 1.0)
+			_sprite("chevron", from.lerp(to, k), 20.0 + 6.0 * k, want < 0, sin(PI * k))
+	_sprite("arrow_ok" if done else "arrow_go", at, width, want < 0)
+
+
+## Peça centrada com a largura pedida (espelhada quando aponta para a esquerda).
+func _sprite(id: String, center: Vector2, width: float, mirrored := false, a := 1.0) -> void:
+	var texture := LakeArt.tex(id)
+	var box := texture.get_size() * (width / texture.get_width())
+	_plates.draw_set_transform(center, 0.0, Vector2(-1.0 if mirrored else 1.0, 1.0))
+	_plates.draw_texture_rect(texture, Rect2(-box * 0.5, box), false, Color(1, 1, 1, a))
+	_plates.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

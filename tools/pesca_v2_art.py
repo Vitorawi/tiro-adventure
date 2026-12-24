@@ -652,6 +652,24 @@ def game_icons(fish_parts: dict, crops: dict, rods: dict) -> None:
         icon(short_rod(rods[rod]), 64, 60).save(ICONS / f"{name}.png", optimize=True)
 
 
+# ---------------------------------------------------------------- setas de direção
+
+ARROWS = {"arrow_go": (0, 0, 512, 512), "arrow_ok": (512, 0, 1006, 512), "arrow_fish": (1006, 0, 1536, 512),
+          "chevron": (0, 500, 512, 1024), "hold": (512, 500, 1024, 1024), "let_go": (1024, 500, 1536, 1024)}
+
+
+def arrows() -> None:
+    """Todas apontam para a direita (o jogo espelha); a âncora é a ponta."""
+    img = sheet("setas.png")
+    comps = parts_of(img)
+    for name, box in ARROWS.items():
+        part, origin = take(img, in_box(comps, box))
+        points = {}
+        if name not in ("hold", "let_go"):
+            points["tip"] = (origin[0] + part.width - 2, origin[1] + part.height / 2)
+        piece(name, part, origin, 260 / max(part.size), **points)
+
+
 # ---------------------------------------------------------------- pranchas
 
 ANCHOR_COLORS = {"mouth": (255, 0, 0), "center": (0, 200, 0), "tail": (0, 80, 255), "eye": (255, 0, 255),
@@ -749,6 +767,11 @@ def boards() -> None:
     icon_board()
 
 
+def write_meta() -> None:
+    lines = ",\n".join(f'  "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in meta.items())
+    META.write_text("{\n" + lines + "\n}\n", encoding="utf-8", newline="\n")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     scenery()
@@ -758,9 +781,9 @@ def main() -> None:
     crops = icons_sheet()
     aquatics()
     book()
+    arrows()
     game_icons(fish_parts, crops, rods)
-    lines = ",\n".join(f'  "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in meta.items())
-    META.write_text("{\n" + lines + "\n}\n", encoding="utf-8", newline="\n")
+    write_meta()
     boards()
     print(len(meta), "pecas")
 
