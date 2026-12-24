@@ -186,6 +186,7 @@
     "keys_test",
     "growth_story_test",
     "album_test",
+    "legend_rewards_test",
     "house_test",
     "album_secrets_test",
     "photo_rarity_test",
@@ -731,6 +732,7 @@
     },
     "fishing": {
       "paths": [
+        "game/tests/legend_rewards_test.gd",
         "game/data/lake_fishing.json",
         "game/scripts/state/lake_fishing.gd",
         "game/tests/lake_fishing_test.gd",
@@ -759,6 +761,7 @@
         "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
+        "legend_rewards_test",
         "lake_fishing_test",
         "fish_almanac_test",
         "lake_state_test",
@@ -777,6 +780,7 @@
     },
     "album": {
       "paths": [
+        "game/tests/legend_rewards_test.gd",
         "game/tests/photo_hints_test.gd",
         "game/tests/fotos_07_shots.gd",
         "game/tests/album_book_test.gd",
@@ -810,6 +814,7 @@
         "game/tests/fotos_10_shots.gd"
       ],
       "tests": [
+        "legend_rewards_test",
         "ato3_chapters_test",
         "ato3_help_test",
         "photo_hints_test",

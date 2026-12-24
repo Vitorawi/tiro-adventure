@@ -102,6 +102,30 @@
       "rule": {
         "photos": 45
       }
+    },
+    "trophy_legend_barriguda": {
+      "name": "Troféu da Dona Barriguda",
+      "desc": "Troféu da Dona Barriguda: toque para rever no almanaque.",
+      "rule": {
+        "legend": "legend_barriguda"
+      },
+      "silent": true
+    },
+    "trophy_legend_relampago": {
+      "name": "Troféu do Relâmpago",
+      "desc": "Troféu do Relâmpago: toque para rever no almanaque.",
+      "rule": {
+        "legend": "legend_relampago"
+      },
+      "silent": true
+    },
+    "trophy_legend_vovo": {
+      "name": "Troféu do Vovô do Fundo",
+      "desc": "Troféu do Vovô do Fundo: toque para rever no almanaque.",
+      "rule": {
+        "legend": "legend_vovo"
+      },
+      "silent": true
     }
   },
   "shelf": [

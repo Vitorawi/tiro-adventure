@@ -8,6 +8,8 @@ const KIND_CHART := "chart"
 const KIND_SHELF := "shelf"
 const KIND_WALL := "wall"
 const KIND_FRAME := "frame"
+## Troféu de lenda: nada a desenhar por cima, só a arte (em 4x) precisa de filtro suave.
+const KIND_TROPHY := "trophy"
 const FONT_SIZE := 7
 ## Inclinação das paredes do cenário (a mesma de `tools/house_art.gd`): objetos de parede sobem para a direita.
 const SLOPE := 0.37
@@ -22,6 +24,9 @@ var _photo_snapshot: Array[String] = []
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if kind == KIND_TROPHY:
+		(get_parent() as CanvasItem).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		return
 	Events.state_changed.connect(_refresh)
 	_refresh()
 

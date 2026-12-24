@@ -11,6 +11,39 @@
   "floor": [[45, 379], [192, 302], [234, 324], [296, 293], [363, 326], [386, 317], [388, 346], [491, 399], [534, 375], [554, 386], [554, 452], [300, 607], [45, 454]],
   "objects": [
     {
+      "id": "trophy_legend_barriguda",
+      "decoration": true,
+      "decor": "trophy",
+      "touch_minimum": 44,
+      "action": "house:trophy_legend_barriguda",
+      "requirements": { "house": ["trophy_legend_barriguda"] },
+      "sprite": "res://assets/sprites/areas/house/trophy_legend_barriguda.png",
+      "scale": 0.25,
+      "pos": [57, 262]
+    },
+    {
+      "id": "trophy_legend_relampago",
+      "decoration": true,
+      "decor": "trophy",
+      "touch_minimum": 44,
+      "action": "house:trophy_legend_relampago",
+      "requirements": { "house": ["trophy_legend_relampago"] },
+      "sprite": "res://assets/sprites/areas/house/trophy_legend_relampago.png",
+      "scale": 0.25,
+      "pos": [89, 245]
+    },
+    {
+      "id": "trophy_legend_vovo",
+      "decoration": true,
+      "decor": "trophy",
+      "touch_minimum": 44,
+      "action": "house:trophy_legend_vovo",
+      "requirements": { "house": ["trophy_legend_vovo"] },
+      "sprite": "res://assets/sprites/areas/house/trophy_legend_vovo.png",
+      "scale": 0.25,
+      "pos": [120, 229]
+    },
+    {
       "id": "fridge",
       "action": "place:fridge",
       "label": "Geladeira",

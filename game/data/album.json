@@ -1991,8 +1991,103 @@
           "world": "farm",
           "place": "fishing"
         }
+      }
+    },
+    {
+      "id": "a_legend_barriguda",
+      "section": "tricks",
+      "title": "Dona Barriguda",
+      "on": "fished",
+      "when": {
+        "item": "legend_barriguda"
       },
-      "provisional": true
+      "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/a_legend_barriguda.png",
+        "scene": "farm",
+        "pose": {
+          "clip": "idle_breathe",
+          "frame": 0
+        },
+        "props": []
+      },
+      "hint": "Há trinta anos ninguém tira essa senhora do lugar.",
+      "icons": [
+        "item_fish_tambaqui"
+      ],
+      "hint_npc": "bloblo",
+      "hint_talk": "A Dona Barriguda é teimosa: puxa, se esconde no lodo e puxa de novo. Vá com calma!",
+      "goal_hint": {
+        "text": "Pesque a Dona Barriguda, a lenda da lagoa.",
+        "icon": "item_fish_tambaqui",
+        "go": {
+          "world": "farm",
+          "place": "fishing"
+        }
+      }
+    },
+    {
+      "id": "a_legend_relampago",
+      "section": "tricks",
+      "title": "Relâmpago",
+      "on": "fished",
+      "when": {
+        "item": "legend_relampago"
+      },
+      "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/a_legend_relampago.png",
+        "scene": "farm",
+        "pose": {
+          "clip": "idle_breathe",
+          "frame": 0
+        },
+        "props": []
+      },
+      "hint": "Um risco amarelo pula três vezes... piscou, perdeu!",
+      "icons": [
+        "item_fish_tucunare"
+      ],
+      "hint_npc": "bloblo",
+      "hint_talk": "O Relâmpago corre, salta três vezes e ainda finta. Não tire o olho dele!",
+      "goal_hint": {
+        "text": "Pesque o Relâmpago, a lenda da lagoa.",
+        "icon": "item_fish_tucunare",
+        "go": {
+          "world": "farm",
+          "place": "fishing"
+        }
+      }
+    },
+    {
+      "id": "a_legend_vovo",
+      "section": "tricks",
+      "title": "Vovô do Fundo",
+      "on": "fished",
+      "when": {
+        "item": "legend_vovo"
+      },
+      "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/a_legend_vovo.png",
+        "scene": "farm",
+        "pose": {
+          "clip": "idle_breathe",
+          "frame": 0
+        },
+        "props": []
+      },
+      "hint": "Uns bigodes brancos moram onde a luz se apaga.",
+      "icons": [
+        "item_fish_pintado"
+      ],
+      "hint_npc": "bloblo",
+      "hint_talk": "O Vovô do Fundo é mais velho que o píer. Cuidado com o tronco e com o escuro.",
+      "goal_hint": {
+        "text": "Pesque o Vovô do Fundo, a lenda da lagoa.",
+        "icon": "item_fish_pintado",
+        "go": {
+          "world": "farm",
+          "place": "fishing"
+        }
+      }
     }
   ],
   "cards": {

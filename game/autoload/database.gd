@@ -134,8 +134,8 @@ func album_problems() -> Array[String]:
 				problems.append(id + ": foto de comparação inexistente " + str(ref))
 		if str(entry.get("section", "")) in ["tricks", "sleep"] and str(entry.get("hint", "")) == "":
 			problems.append(id + ": dica ausente")
-	if album.get("photos", []).size() != 53:
-		problems.append("album: esperadas 53 fotos")
+	if album.get("photos", []).size() != 56:
+		problems.append("album: esperadas 56 fotos")
 	return problems
 
 

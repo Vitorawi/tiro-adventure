@@ -21,6 +21,9 @@ static func open(id: String) -> void:
 				AlbumView.open_photo("h_arrival")
 			else:
 				Events.toast_requested.emit(str(Database.house.items.arrival_box.desc))
+		"trophy_legend_barriguda", "trophy_legend_relampago", "trophy_legend_vovo":
+			# Troféu da lenda: abre a página dela no almanaque.
+			FishAlmanac.open((Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main"), id.trim_prefix("trophy_"))
 		"big_portrait", "old_camera":
 			AlbumScreen.open()
 		_:

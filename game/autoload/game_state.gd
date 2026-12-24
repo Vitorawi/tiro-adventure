@@ -8037,6 +8037,8 @@ func house_has(id: String) -> bool:
 		return false
 	if rule.has("keepsakes") and keepsakes_delivered().size() < int(rule.keepsakes):
 		return false
+	if rule.has("legend") and int(fishing.legends.get(str(rule.legend), {}).get("count", 0)) < 1:
+		return false  # troféu de lenda: só o que já foi pego
 	if rule.has("photos") and album.count() < int(rule.photos):
 		return false
 	if rule.has("upgrade") and not has_upgrade(str(rule.upgrade)):

@@ -173,7 +173,7 @@ func _room_and_ui() -> void:
 	state._changed()
 	await create_timer(0.2).timeout
 	var objects: Array = room.get("_objects")
-	check(objects.size() == 7, "sete móveis na Casa completa")
+	check(objects.filter(func(o: Sprite2D) -> bool: return not str(o.name).begins_with("trophy_")).size() == 7, "sete móveis na Casa completa")
 	for id: String in ["fridge", "stove", "sofa", "dog_bed", "bowl", "chest", "blender"]:
 		var sprite := room.find_child(id, true, false) as Sprite2D
 		check(sprite != null and sprite.is_visible_in_tree() and sprite.self_modulate.a == 1.0, "móvel disponível: " + id)
