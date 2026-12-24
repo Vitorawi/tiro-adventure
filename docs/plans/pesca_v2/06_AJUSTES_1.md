@@ -47,3 +47,18 @@ Interrompeu: volta do começo na próxima ida, sem gastar isca.
   "Ele chora só para dar pena. Puxe!", "Dormiu? Recolha rápido!", "Era fingimento! Espere ele correr de verdade." Uma vez por golpe (`progress.seen["lake_tip:<golpe>"]`).
   Também tartaruga ("Toque nela, senão rói a linha!") e lontra ("Espante a lontra!").
 O congelamento é da tela: não entra no relatório do motor nem conta tempo.
+
+## E. Escolher vara, isca e ajuda (pedido do Vitor: "não está muito claro onde eu tenho que clicar")
+Sai a pílula da isca no alto como entrada escondida e a caixa com três fileiras de ícones sem nome.
+1. **Bancadinha embaixo, sempre à vista enquanto mira** (some ao lançar, volta ao recolher): três botões grandes e iguais (~108 × 84 u, acima da borda segura do iPhone),
+   cada um com título pequeno, ícone grande, nome e o selinho de trocar (duas setinhas): **Vara** "Bambu" · **Isca** "Minhoca ×20" · **Ajuda** "Nenhuma" (com "+" quando há alguma para pôr).
+   Parecem botões de verdade (madeira/papel com relevo, afundam ao toque). Sem isca: o botão Isca fica vermelho com "Acabou!" e pulsa. Os toques nela nunca lançam a linha.
+2. **Tocar abre só aquela escolha**, numa folha que sobe dali: título "Escolha a isca" (ou a vara / a ajuda), cartões grandes em 2 colunas (ou lista de linhas inteiras para a ajuda), cada um com
+   ícone, **nome**, uma linha do que faz ("Peixes do Raso", "Chega ao Meio", "A isca desce rápido") e quantidade. O em uso: borda dourada + "Usando". Um toque escolhe e fecha, com o item voando
+   para o botão. Trancado: apagado, cadeado e onde conseguir ("Banca da vovó · 25"), com "Ir". Ajuda tem também o cartão "Nenhuma".
+3. **"Quem pode aparecer"** no pé da folha: os peixinhos (sombra se desconhecido) mudam na hora conforme a escolha; peixe que ficou fora some com um apagadinho. Isca que não combina com a vara
+   aparece apagada com o motivo ("Precisa do molinete").
+4. **Sugestão:** se um peixe do desafio, da missão ou da página que a pessoa abriu no almanaque pede outra coisa, o botão certo ganha uma estrelinha e o cartão certo, a fita "Boa para o Mandi".
+   No almanaque, a página do peixe ganha o botão **"Usar"** nos três quadradinhos: prepara vara, isca e ajuda de uma vez (o que faltar diz onde conseguir).
+5. **No tutorial**, antes de mirar (passo 0): aponta os três botões, um por vez: "A vara diz até onde a isca vai." · "A isca chama o peixe certo." · "A ajuda é um truque a mais." (Ajuda só quando já tem uma peça;
+   na primeira ganha, a vovó mostra uma vez). O botão "?" de rever mora no canto da folha.
