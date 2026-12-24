@@ -662,7 +662,7 @@ class Run:
 
 	func _step_lure() -> void:
 		var cfg: Dictionary = d.lure
-		var sink := float(cfg.sink) * (float(cfg.sinker_mult) if str(plan.piece) == "sinker" else 1.0)
+		var sink := float(cfg.sink) * float(d.rods.get(str(plan.rod), {}).get("sink", 1.0)) * (float(cfg.sinker_mult) if str(plan.piece) == "sinker" else 1.0)
 		# Dedo encostado e parado puxa para cima; andando de lado, leva a isca sem subir (dá para arrastar pelo chão).
 		var want_y := sink
 		if holding:
