@@ -94,7 +94,7 @@ def main() -> None:
     scenery()
     (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
     for f in Path(__file__).parent.iterdir():
-        if f.suffix in (".html", ".js", ".css") and f.name != "robo.js":
+        if f.name in ("index.html", "tela.js", "motor.js"):
             shutil.copy2(f, OUT / f.name)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
