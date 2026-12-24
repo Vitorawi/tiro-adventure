@@ -112,10 +112,6 @@ func _fresh() -> void:
 	state.set("animals", {})
 	# O tutorial da pesca começa sozinho com a vara: encerra e tira o véu que ele já tenha montado.
 	state.call("finish_fishing_tutorial")
-	if main != null:
-		var guide := main.find_child("AnglerTutorial", true, false)
-		if guide != null:
-			guide.queue_free()
 
 
 func _enter(world: String) -> Control:

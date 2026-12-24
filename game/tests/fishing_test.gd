@@ -1,17 +1,22 @@
 extends SceneTree
-## Motor da pesca (etapa 01): varas, isca, arremesso, fisgada, sorteio, tamanho, recorde, bolhas e save.
+## Regras da pesca no `GameState`: portões, isca, entrega (tamanho, recorde, contadores, momento), geladeira cheia,
+## garantias, baú de vara, save e recompensas. A pescaria é a da lagoa (`LakePlay`); o motor é testado em
+## `lake_fishing_test` e o resto da lagoa (peças, almanaque, lendas, desafio) em `lake_state_test`.
 ## Relógio injetado (friend_clock) e sem SaveManager: nada toca o disco.
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 
 var state: Node
 var db: Node
 var events: Node
 var failures := 0
-var t := 1791936000.0
+var t := 1791979200.0
 var log: Array = []  # capturas: {fish, cm, cls, previous}
 
 
 func _initialize() -> void:
 	_run.call_deferred()
+	create_timer(120).timeout.connect(func() -> void: quit(1))
 
 
 func check(ok: bool, message: String) -> void:
@@ -20,12 +25,7 @@ func check(ok: bool, message: String) -> void:
 		push_error("Pesca: " + message)
 
 
-func _tick(seconds: float) -> void:
-	t += seconds
-	state.set("test_time", t)
-
-
-func _fishing() -> RefCounted:
+func _f() -> RefCounted:
 	return state.get("fishing")
 
 
@@ -33,25 +33,20 @@ func _inv() -> RefCounted:
 	return state.get("inventory")
 
 
-func _fresh(with_rod: bool = true) -> void:
+func _stat(key: String) -> int:
+	return state.get("progress").call("stat", key)
+
+
+func _fresh(rod: String = "bamboo_rod") -> void:
 	state.call("reset")
 	log.clear()
-	if with_rod:
+	state.get("dog").sleeping = false
+	if rod != "":
 		state.call("dev_week_goto", 3)
 		state.call("dev_content_day", 6)
+		state.call("dev_give_rod", rod)  # também encerra o tutorial
 		_inv().remove("bait_worm", _inv().count("bait_worm"))
-		state.call("dev_give_rod", "bamboo_rod")  # também encerra o tutorial
-
-
-## Lança, espera a mordida e fisga. Devolve o erro (vazio = fisgou).
-func _start(bait: String = "bait_worm", zone: int = 1, on_bubble: bool = false) -> String:
-	if _inv().count(bait) < 3:
-		_inv().add(bait, 5)
-	var error: String = state.call("cast", bait, zone, on_bubble)
-	if error != "":
-		return error
-	_tick(float(_fishing().cast.wait) + 0.1)
-	return state.call("hook")
+		_inv().add("bait_worm", 3)
 
 
 func _drain_fish() -> void:
@@ -59,14 +54,22 @@ func _drain_fish() -> void:
 		_inv().remove(id, _inv().count(id))
 
 
-## Pesca completa e esvazia a geladeira; devolve a captura registrada ({} se falhou).
-func _catch(score: float, perfect: bool = false, zone: int = 1) -> Dictionary:
-	if _start("bait_worm", zone) != "":
-		return {}
-	var before := log.size()
-	var error: String = state.call("finish_fishing", {"caught": true, "score": score, "perfect": perfect, "chest": false})
-	_drain_fish()
-	return log[before] if error == "" and log.size() > before else {}
+## Uma pescaria montada (sem sorte do robô); repõe a isca. `class` = tamanho ("" = o do plano).
+func _land(species: String = "", cls: String = "", perfect: bool = false, caught: bool = true, bait: String = "bait_worm") -> Dictionary:
+	if _inv().count(bait) < 2:
+		_inv().add(bait, 4)
+	var force := {"caught": caught, "perfect": perfect}
+	if cls != "":
+		force["class"] = cls
+	return LakePlay.fish(state, {"bait": bait, "species": species, "force": force})
+
+
+func _hook() -> String:
+	var plan: Dictionary = state.call("start_lake_cast", "")
+	for row: Dictionary in plan.get("fish", []):
+		if bool(row.ok):
+			return state.call("lake_hook", int(row.i))
+	return "sem peixe"
 
 
 func _on_caught(fish_id: String, cm: float, cls: String, previous: float) -> void:
@@ -83,287 +86,190 @@ func _run() -> void:
 	state.set_script(load("res://tests/friend_clock.gd"))
 	state.set("test_time", t)
 	events.connect("fish_caught", _on_caught)
-	var config: Dictionary = db.get("fishing")
-	# O catálogo real tem bar_base alto (ajuste do Vitor); o caso 15 mede a soma, então usa a base original.
-	var original_base: float = config.physics.bar_base
 
 	# 1. Sem vara.
-	_fresh(false)
-	check(state.call("fishing_error") != "", "1: sem vara explica")
-	check(state.call("cast_error", "bait_worm", 1) != "", "1: cast sem vara explica")
+	_fresh("")
+	check(state.call("lake_cast_error", "") != "", "1: sem vara explica")
 	check(state.call("requirement_error", {"rod": "bamboo_rod"}) != "", "1: requisito rod explica")
 	state.call("dev_give_rod", "bamboo_rod")
 	check(state.call("requirement_error", {"rod": "bamboo_rod"}) == "", "1: requisito rod cumprido com a vara")
 
-	# 2. Com vara e sem isca; cast não gasta.
+	# 2. Isca: sem escolha, sem estoque, lançar não gasta, fisgar gasta, cancelar devolve.
 	_fresh()
-	check(state.call("cast_error", "bait_worm", 1) == "Sem minhoca", "2: sem isca diz 'Sem minhoca'")
+	check(state.call("lake_cast_error", "") == "Escolha a isca", "2: sem isca escolhida")
+	check(state.call("choose_bait", "bait_worm") == "", "2: escolhe a minhoca")
+	_inv().remove("bait_worm", 3)
+	check(state.call("lake_cast_error", "") == "Sem minhoca", "2: sem isca diz 'Sem minhoca'")
 	_inv().add("bait_worm", 3)
-	check(state.call("cast", "bait_worm", 1) == "", "2: lança com isca")
-	check(_inv().count("bait_worm") == 3 and _fishing().cast.state == "waiting", "2: cast não gasta a isca")
-	check(state.call("cast_error", "bait_worm", 1) != "", "2: segunda partida enquanto há uma é recusada")
-	check(not state.call("bite_due"), "2: ainda não mordeu")
-	check(state.call("hook_error") == "Ainda não mordeu", "2: fisgar antes da hora é recusado")
+	check(not (state.call("start_lake_cast", "") as Dictionary).is_empty() and _inv().count("bait_worm") == 3, "2: lançar não gasta a isca")
+	check(_hook() == "" and _inv().count("bait_worm") == 2 and str(_f().cast.state) == "fighting", "2: fisgar gasta 1 isca")
+	check(state.call("lake_cast_error", "") == "Já tem uma pesca em andamento", "2: segunda linha é recusada")
+	state.call("cancel_lake")
+	check(_inv().count("bait_worm") == 3 and _f().cast.is_empty(), "2: sair da lagoa devolve a isca")
 
-	# 3. miss_bite não gasta, hook gasta 1, cancel devolve.
-	state.call("miss_bite")
-	check(_fishing().cast.is_empty() and _inv().count("bait_worm") == 3, "3: miss_bite limpa sem gastar")
-	check(_start() == "" and _inv().count("bait_worm") == 2, "3: hook gasta 1 isca")
-	check(_fishing().cast.state == "fighting" and str(_fishing().cast.fish) != "", "3: luta com peixe sorteado")
-	state.call("cancel_fishing")
-	check(_inv().count("bait_worm") == 3 and _fishing().cast.is_empty(), "3: cancel devolve a isca gasta")
-
-	# 4. Mesma semente = mesmo peixe e tamanho; reabrir mantém o peixe.
-	_fresh()
-	check(_start() == "", "4: fisgou")
-	var cast_copy: Dictionary = _fishing().cast.duplicate(true)
-	var fish_id: String = cast_copy.fish
-	check(state.call("_pick_fish", cast_copy) == state.call("_pick_fish", cast_copy), "4: sorteio do peixe é determinístico")
-	var result := {"caught": true, "score": 0.5, "perfect": false}
-	var size_a: Dictionary = state.call("_fishing_size", cast_copy, result)
-	var size_b: Dictionary = state.call("_fishing_size", cast_copy, result)
-	check(size_a.cm == size_b.cm and size_a.class == size_b.class, "4: mesma semente, mesmo tamanho")
-	var bait_before: int = _inv().count("bait_worm")
+	# 3. Fechar o app na briga devolve a isca e não bloqueia a próxima.
+	check(_hook() == "", "3: fisgou")
 	var saved: Dictionary = state.call("to_dict")
-	check(saved.has("fishing"), "4: o save tem a chave fishing")
+	check(saved.has("fishing"), "3: o save tem a chave fishing")
 	state.call("from_dict", saved)
-	check(_fishing().cast.fish == fish_id, "4: reabrir não troca o peixe")
-	check(_fishing().cast.state == "interrupted" and _inv().count("bait_worm") == bait_before + 1, "4: luta interrompida devolve a isca")
-	check(state.call("cast_error", "bait_worm", 1) == "", "4: partida interrompida não bloqueia a próxima")
+	check(str(_f().cast.state) == "interrupted" and _inv().count("bait_worm") == 3, "3: briga interrompida devolve a isca")
+	state.call("choose_bait", "bait_worm")
+	check(state.call("lake_cast_error", "") == "", "3: partida interrompida não bloqueia a próxima")
 
-	# 5. Iscas e varas.
+	# 4. Iscas e varas.
 	_fresh()
 	_inv().add("bait_dough", 2)
-	check(state.call("cast_error", "bait_dough", 1) != "", "5: vara 1 não usa massa")
+	check(state.call("choose_bait", "bait_dough") != "", "4: vara 1 não usa massa")
 	state.call("dev_give_rod", "angler_rod")
 	_inv().add("bait_lure", 2)
-	_inv().add("bait_worm", 2)
 	for bait: String in ["bait_worm", "bait_dough", "bait_lure"]:
-		check(state.call("cast_error", bait, 1) == "", "5: vara 3 aceita " + bait)
-	check(state.call("choose_rod", "bamboo_rod") == "" and state.call("choose_bait", "bait_dough") != "", "5: escolher vara 1 recusa massa")
-	check(state.call("choose_rod", "reel_rod") != "", "5: não escolhe vara que não tem")
+		check(state.call("choose_bait", bait) == "" and state.call("lake_cast_error", "") == "", "4: vara 3 aceita " + bait)
+	check(state.call("choose_rod", "bamboo_rod") == "" and state.call("choose_bait", "bait_dough") != "", "4: escolher vara 1 recusa massa")
+	check(state.call("choose_rod", "reel_rod") != "", "4: não escolhe vara que não tem")
 
-	# 6. Tamanho, classes e quantidade. Nota 1 + perfeita: sempre Grande ou Gigante (Gigante depende da sorte).
+	# 5. Tamanho, quantidade, recorde e contadores.
 	_fresh()
-	var found_giant := false
-	var all_large := true
-	for i in 20:
-		check(_start() == "", "6: fisgou " + str(i))
-		var giant_id: String = _fishing().cast.fish
-		check(state.call("finish_fishing", {"caught": true, "score": 1.0, "perfect": true, "chest": false}) == "", "6: entrega")
-		var last: Dictionary = log.back()
-		var def: Dictionary = config.fish[giant_id]
-		all_large = all_large and last.cls in ["large", "giant"]
-		check(last.cm >= float(def.cm[0]) and last.cm <= float(def.cm[1]) and is_equal_approx(fmod(last.cm * 2.0, 1.0), 0.0), "6: cm na faixa e múltiplo de 0,5")
-		if last.cls == "giant":
-			found_giant = true
-			check(_inv().count(giant_id) == 2, "6: Gigante rende 2 peixes")
-			break
-		check(_inv().count(giant_id) == 1, "6: Grande rende 1 peixe")
-		_drain_fish()
-	check(all_large and found_giant, "6: perfeita dá Grande+ e o Gigante aparece")
-	_drain_fish()
-	var small := _catch(0.0)
-	check(small.get("cls", "") in ["small", "medium"], "6: nota 0 dá Pequeno ou Médio")
-
-	# 7. Garantia depois de 8 sem Grande+.
-	_fresh()
-	var all_small := true
-	for i in 8:
-		var got := _catch(0.0)
-		all_small = all_small and got.get("cls", "large") in ["small", "medium"]
-	check(all_small, "7: 8 capturas fracas seguidas")
-	check(_fishing().since_large == 8, "7: contador chegou a 8")
-	var ninth := _catch(0.0)
-	check(ninth.get("cls", "small") in ["large", "giant"], "7: a 9ª é Grande+")
-	check(_fishing().since_large == 0, "7: o contador zera")
-
-	# 8. Geladeira cheia: nada muda, a partida continua; liberar e repetir entrega uma vez; soltar encerra.
-	_fresh()
-	check(_start() == "", "8: fisgou")
-	var full_id: String = _fishing().cast.fish
-	while state.call("storage_error", {full_id: 1}) == "":
-		_inv().add("fish_lambari", 1)
-	var held: int = _inv().count("fish_lambari") + _inv().count(full_id)
-	var full_error: String = state.call("finish_fishing", {"caught": true, "score": 0.5, "perfect": false, "chest": false})
-	check(full_error != "", "8: cheia devolve o erro (" + full_error + ")")
-	check(_fishing().cast.state == "fighting" and _fishing().cast.has("pending_result"), "8: partida continua com o resultado guardado")
-	check(_inv().count("fish_lambari") + _inv().count(full_id) == held and _fishing().xp == 0 and _fishing().records.is_empty(), "8: nada mudou")
-	_inv().remove("fish_lambari", _inv().count("fish_lambari"))
-	check(state.call("finish_fishing", {"caught": true, "score": 0.0, "perfect": false}) == "", "8: com espaço, entrega")
-	check(_fishing().cast.is_empty() and state.get("progress").stat("fish") == 1, "8: entregou uma vez só")
-	_drain_fish()
-	check(_start() == "", "8: nova partida")
-	var release_id: String = _fishing().cast.fish
-	while state.call("storage_error", {release_id: 1}) == "":
-		_inv().add("fish_lambari", 1)
-	state.call("finish_fishing", {"caught": true, "score": 0.5, "perfect": false})
-	var count_before: int = _inv().count(release_id)
-	check(state.call("release_fish") == "" and _fishing().cast.is_empty(), "8: soltar encerra")
-	check(_inv().count(release_id) == count_before and state.get("progress").stat("fish") == 1, "8: soltar não dá prêmio")
-	check(state.call("release_fish") != "", "8: sem peixe para soltar")
-	_drain_fish()
-
-	# 9 e 10. Recorde só sobe; contagem por captura; contadores.
-	_fresh()
-	var first := {}
-	for i in 30:
-		first = _catch(1.0, true)
-		if first.get("cls", "") == "giant":
-			break
-	check(first.get("cls", "") == "giant", "9: um Gigante apareceu")
-	var species: String = first.fish
-	var rec: Dictionary = _fishing().record(species)
-	check(rec.gigantes == 1 and rec.perfects >= 1, "9: Gigante conta 1 captura (" + str(rec) + ")")
+	var small := _land("fish_tilapia", "small")
+	check(str(small.error) == "" and bool(small.caught) and _inv().count("fish_tilapia") == 1, "5: pegou uma tilápia pequena " + str(small))
+	var giant := _land("fish_tilapia", "giant", true)
+	check(int(giant.qty) == 2 and _inv().count("fish_tilapia") == 3, "5: Gigante rende 2 peixes")
+	var rec: Dictionary = _f().record("fish_tilapia")
+	check(int(rec.count) == 2 and int(rec.gigantes) == 1 and int(rec.perfects) == 1, "5: contagem por captura " + str(rec))
 	var best: float = rec.best_cm
-	var again := {}
-	for i in 40:
-		again = _catch(0.0)
-		if not again.is_empty() and again.fish == species:
-			break
-	check(again.get("fish", "") == species, "9: pegou a mesma espécie de novo")
-	rec = _fishing().record(species)
-	check(rec.best_cm >= best and rec.count >= 2, "9: recorde só sobe, contagem por captura")
-	check(again.get("previous", -1.0) == best, "9: o evento traz o recorde anterior")
-	var progress: RefCounted = state.get("progress")
-	var total_caught: int = log.size()
-	check(progress.stat("fish") == total_caught and progress.stat("fish:" + species) == rec.count, "10: contadores fish e fish:<id>")
-	check(progress.stat("fish_size:giant") == 1 and progress.stat("fish_size:large") >= 1, "10: Gigante também soma em fish_size:large")
-	check(progress.stat("fish_perfect") >= 1 and progress.stat("fish_gigante") == 1, "10: fish_perfect e fish_gigante")
+	_land("fish_tilapia", "small")
+	check(float(_f().record("fish_tilapia").best_cm) >= best and log.back().previous == best, "5: recorde só sobe e o evento traz o anterior")
+	check(_stat("fish") == 3 and _stat("fish:fish_tilapia") == 3, "5: contadores fish e fish:<id>")
+	check(_stat("fish_size:giant") == 1 and _stat("fish_size:large") == 1 and _stat("fish_gigante") == 1 and _stat("fish_perfect") == 1, "5: Gigante também soma em fish_size:large")
 
-	# 11. Primeira espécie dá 1 momento de Coragem; a repetida não.
+	# 6. Garantia de um Grande depois de 8 sem Grande+.
 	_fresh()
-	var moments_before: int = state.get("progress").stat("moment:brave")
-	var one := _catch(0.5)
-	check(state.get("progress").stat("moment:brave") == moments_before + 1, "11: a primeira espécie dá 1 momento de Coragem")
-	var after_first: int = state.get("progress").stat("moment:brave")
-	var repeat := {}
-	for i in 40:
-		repeat = _catch(0.5)
-		if not repeat.is_empty() and repeat.fish == one.fish:
-			break
-	check(repeat.get("fish", "") == one.fish, "11: repetiu a espécie")
-	# Espécies novas no meio do caminho também contam; a repetida em si não soma.
-	var species_seen: int = _fishing().records.size()
-	check(state.get("progress").stat("moment:brave") == after_first + (species_seen - 1), "11: só espécie nova dá momento")
+	for i in 8:
+		_land("fish_tilapia", "small")
+		_drain_fish()
+	check(int(_f().since_large) == 8, "6: contador chegou a 8")
+	_inv().add("bait_worm", 2)
+	state.call("choose_bait", "bait_worm")
+	var plan: Dictionary = state.call("start_lake_cast", "")
+	var first_ok: Dictionary = plan.fish.filter(func(row: Dictionary) -> bool: return bool(row.ok))[0]
+	check(int(first_ok.class_index) >= 2, "6: a linha seguinte tem um Grande (%s)" % str(first_ok))
 
-	# 12. Tilápia garantida até a 3ª pesca; tutorial sempre lambari e espera fixa.
+	# 7. Geladeira cheia: o resultado fica guardado; liberar entrega uma vez; soltar encerra.
 	_fresh()
-	var picks: Array = []
-	for i in 3:
-		check(_start() == "", "12: fisgou " + str(i))
-		picks.append(str(_fishing().cast.fish))
-		state.call("cancel_fishing")
-	check("fish_tilapia" in picks, "12: tilápia nas três primeiras pescas com minhoca")
-	_fresh()
-	_fishing().tutorial["done"] = false
-	var lambari_only := true
-	for i in 3:
-		_inv().add("bait_worm", 2)
-		check(state.call("cast", "bait_worm", 1) == "" and is_equal_approx(float(_fishing().cast.wait), float(config.cast.tutorial_wait)), "12: tutorial espera fixa")
-		_tick(float(_fishing().cast.wait) + 0.1)
-		check(state.call("hook") == "", "12: tutorial fisga")
-		lambari_only = lambari_only and _fishing().cast.fish == "fish_lambari"
-		state.call("cancel_fishing")
-	check(lambari_only, "12: tutorial sempre lambari")
+	while state.call("storage_error", {"fish_tilapia": 1}) == "":
+		_inv().add("fish_cara", 1)
+	var xp_before: int = _f().xp
+	var full := _land("fish_tilapia", "small")
+	check(str(full.full) != "" and _f().cast.has("pending_result"), "7: cheia guarda o resultado (%s)" % str(full.full))
+	check(_inv().count("fish_tilapia") == 0 and _f().xp == xp_before and _stat("fish") == 0, "7: nada mudou")
+	_drain_fish()
+	var again: Dictionary = state.call("lake_finish")
+	check(str(again.full) == "" and _inv().count("fish_tilapia") == 1 and _f().cast.is_empty() and _stat("fish") == 1, "7: com espaço, entrega uma vez")
+	while state.call("storage_error", {"fish_tilapia": 1}) == "":
+		_inv().add("fish_cara", 1)
+	_land("fish_tilapia", "small")
+	var held: int = _inv().count("fish_tilapia")
+	check(state.call("release_fish") == "" and _f().cast.is_empty() and _inv().count("fish_tilapia") == held and _stat("fish") == 1, "7: soltar não dá prêmio")
+	check(state.call("release_fish") != "", "7: sem peixe para soltar")
 
-	# 13. Dormindo e passeando.
+	# 8. Escapou: conta, a isca foi junto e dá um XP pequeno.
+	_fresh()
+	var before_bait: int = _inv().count("bait_worm")
+	var escaped := _land("fish_tilapia", "", false, false)
+	check(not bool(escaped.caught) and _stat("fish_escape") == 1 and _stat("fish_escape:fish_tilapia") == 1, "8: escape conta")
+	check(_inv().count("bait_worm") == before_bait - 1 and _f().cast.is_empty() and _f().xp > 0, "8: a isca foi junto")
+
+	# 9. Primeira espécie dá 1 momento de Coragem; a repetida não.
+	_fresh()
+	var moments: int = _stat("moment:brave")
+	_land("fish_tilapia")
+	check(_stat("moment:brave") == moments + 1, "9: a primeira espécie dá 1 momento")
+	_land("fish_tilapia")
+	check(_stat("moment:brave") == moments + 1, "9: repetida não soma")
+
+	# 10. Tilápia garantida (depois de duas linhas com minhoca) e tutorial só de lambari.
+	_fresh()
+	_land("fish_lambari")
+	_land("fish_lambari")
+	state.call("choose_bait", "bait_worm")
+	plan = state.call("start_lake_cast", "")
+	check(plan.fish.any(func(row: Dictionary) -> bool: return bool(row.ok) and str(row.id) == "fish_tilapia"), "10: a tilápia entra na lagoa")
+	_fresh()
+	_f().tutorial = {"step": 0, "done": false}
+	state.call("choose_bait", "bait_worm")
+	plan = state.call("start_lake_cast", "")
+	check(plan.fish.all(func(row: Dictionary) -> bool: return not bool(row.ok) or str(row.id) == "fish_lambari"), "10: no tutorial só lambari")
+	check(_hook() == "" and _inv().count("bait_worm") == 3, "10: no tutorial a minhoca não se gasta")
+
+	# 11. Dormindo e passeando.
 	_fresh()
 	state.get("dog").sleeping = true
-	check(state.call("fishing_error") == "Ele está dormindo", "13: dormindo")
-	check(state.call("cast_error", "bait_worm", 1) != "", "13: cast dormindo")
+	check(state.call("fishing_error") == "Ele está dormindo" and state.call("lake_cast_error", "") != "", "11: dormindo")
 	state.get("dog").sleeping = false
 	state.get("walk_state").current = {"ready_at": t + 3600.0}
-	check(state.call("fishing_error") == state.call("away_text"), "13: passeando")
+	check(state.call("fishing_error") == state.call("away_text"), "11: passeando")
 	state.get("walk_state").current = {}
-	check(state.call("fishing_error") == "", "13: livre de novo")
+	check(state.call("fishing_error") == "", "11: livre de novo")
 
-	# 14. Bolha pelo relógio: nasce, dá espera menor e +1 zona, some.
+	# 12. Tiro animado: uma bolha de prêmio a mais na linha, só quando nada está pedindo.
 	_fresh()
-	check(_fishing().bubble.is_empty() and _fishing().next_bubble_at > t, "14: sem bolha, próxima marcada")
-	_tick(_fishing().next_bubble_at - t + 1.0)
-	check(state.call("update_fishing") and not _fishing().bubble.is_empty(), "14: a bolha nasce pelo relógio")
-	check(int(_fishing().bubble.spot) >= 0 and int(_fishing().bubble.spot) < int(config.bubbles.spots), "14: ponto da bolha válido")
-	_inv().add("bait_worm", 3)
-	check(state.call("cast", "bait_worm", 1, true) == "", "14: lança na bolha")
-	check(_fishing().cast.zone == 2 and float(_fishing().cast.wait) <= float(config.cast.wait[1]) * float(config.bubbles.wait_mult) + 0.001, "14: espera menor e +1 zona")
-	state.call("miss_bite")
-	_tick(float(config.bubbles.lasts_min) * 60.0)
-	state.call("update_fishing")
-	check(_fishing().bubble.is_empty(), "14: a bolha some")
-	_fresh()
-	_tick(100000.0)
-	state.call("from_dict", state.call("to_dict"))
-	check(_fishing().bubble.is_empty() or _fishing().bubble.until > t, "14: bolha vencida com o app fechado não volta")
+	state.call("choose_bait", "bait_worm")
+	state.get("dog").belly_clock = false
+	state.get("dog").commit(state.call("now"))
+	for need: String in db.get("needs"):
+		state.get("dog").needs[need] = 100.0
+	check(bool(state.call("tiro_animated")), "12: necessidades cheias, Tiro animado")
+	plan = state.call("start_lake_cast", "")
+	check(plan.bubbles.filter(func(b: Dictionary) -> bool: return bool(b.get("animated", false)) and int(b.coins) > 0).size() == 1, "12: uma bolha a mais")
+	state.call("cancel_lake")
+	state.get("dog").needs["hunger"] = 0.0
+	check(not bool(state.call("tiro_animated")), "12: com fome não está animado")
+	plan = state.call("start_lake_cast", "")
+	check(not plan.bubbles.any(func(b: Dictionary) -> bool: return bool(b.get("animated", false))), "12: sem bolha extra")
 
-	# 15. XP e nível mudam a barra; Tiro animado aumenta; vara ajuda; teto respeitado.
-	config.physics.bar_base = 0.169
-	_fresh()
-	state.call("dev_fill_needs")  # o relógio já andou: sem necessidade pedindo, o Tiro está animado
-	state.get("dog").sleeping = true
-	var base_bar: float = state.call("fishing_bar_height")
-	state.get("dog").sleeping = false
-	check(is_equal_approx(float(state.call("fishing_bar_height")), base_bar + float(config.physics.animated_bonus)), "15: Tiro animado aumenta a barra")
-	state.get("dog").sleeping = true
-	state.call("dev_fish_xp", 30)
-	check(state.call("fishing_level") == 2 and is_equal_approx(float(state.call("fishing_bar_height")), base_bar + float(config.physics.bar_per_level)), "15: o nível aumenta a barra")
-	state.call("dev_give_rod", "angler_rod")
-	check(is_equal_approx(float(state.call("fishing_bar_height")), base_bar + float(config.physics.bar_per_level) + 0.05), "15: a vara soma o bônus")
-	config.physics.bar_base = 0.5
-	check(is_equal_approx(float(state.call("fishing_bar_height")), float(config.physics.bar_max)), "15: o teto bar_max vale")
-	config.physics.bar_base = original_base
-	state.get("dog").sleeping = false
+	# 13. Iscas artificiais às vezes não gastam.
+	_fresh("angler_rod")
+	_inv().add("bait_lure", 2)
+	state.call("choose_bait", "bait_lure")
+	var spent := 0
+	for i in 100:
+		if _inv().count("bait_lure") < 2:
+			_inv().add("bait_lure", 2)
+		var before: int = _inv().count("bait_lure")
+		state.set("test_time", t + 10.0 * i)
+		check(_hook() == "", "13: fisgou com isca artificial")
+		if _inv().count("bait_lure") < before:
+			spent += 1
+		state.call("cancel_lake")
+		state.call("choose_bait", "bait_lure")
+	check(spent >= 20 and spent <= 40, "13: ≈30 de 100 linhas gastam a isca (%d)" % spent)
 
-	# 16. Catálogo.
-	check((db.call("fishing_problems") as Array).is_empty(), "16: fishing_problems vazio: " + str(db.call("fishing_problems")))
-
-	# Validação do resultado vindo da UI, baú e escape.
-	_fresh()
-	check(state.call("finish_fishing", {"caught": true, "score": 0.5}) != "", "extra: sem luta não termina")
-	check(_start() == "", "extra: fisgou")
-	for bad: Dictionary in [{"caught": true, "score": 1.5}, {"caught": true, "score": -0.1}, {"caught": "sim", "score": 0.5}, {"caught": false, "score": 0.5, "perfect": true}, {"caught": false, "score": 0.5, "chest": true}, {"score": 0.5}]:
-		check(state.call("finish_fishing_error", bad) == "Resultado inválido", "extra: recusa " + str(bad))
-	check(_fishing().cast.state == "fighting", "extra: resultado inválido não mexe na partida")
-	var escaping: String = _fishing().cast.fish
-	check(state.call("finish_fishing", {"caught": false, "score": 0.2}) == "", "extra: escapou")
-	check(state.get("progress").stat("fish_escape") == 1 and state.get("progress").stat("fish_escape:" + escaping) == 1 and _fishing().cast.is_empty(), "extra: escape conta e limpa")
-	check(_inv().count("bait_worm") == 4, "extra: a isca do peixe que escapou foi junto")
-	# Baú: só com vara 2+.
-	_fresh()
-	check(_start() == "", "extra: fisgou na vara 1")
-	var n1: int = int(_fishing().cast.n)
-	_fishing().cast["chest"] = true
-	state.call("finish_fishing", {"caught": true, "score": 0.5, "perfect": false, "chest": true})
-	check(not state.get("economy").granted.has("fish_chest:%d" % n1), "extra: vara 1 não ganha baú")
-	_drain_fish()
-	state.call("dev_give_rod", "reel_rod")
-	check(_start() == "", "extra: fisgou na vara 2")
-	_fishing().cast["chest"] = true
-	var n2: int = int(_fishing().cast.n)
-	state.call("finish_fishing", {"caught": true, "score": 0.5, "perfect": false, "chest": true})
-	check(state.get("economy").granted.has("fish_chest:%d" % n2), "extra: vara 2 recebe o baú uma vez")
-	_drain_fish()
-	# Iscas artificiais às vezes não gastam; a semente decide.
-	_fresh()
-	state.call("dev_give_rod", "angler_rod")
-	var kept := 0
-	for i in 20:
-		_inv().add("bait_lure", 2)
-		var before_lure: int = _inv().count("bait_lure")
-		check(_start("bait_lure") == "", "extra: fisgou com isca artificial")
-		if _inv().count("bait_lure") == before_lure:
-			kept += 1
-		state.call("cancel_fishing")
-	check(kept > 0 and kept < 20, "extra: isca artificial poupa só parte das vezes (%d/20)" % kept)
-	# Escolhas, requisito de nível e recompensa de vara.
-	_fresh(false)
+	# 14. Recompensa de vara, requisito de nível e catálogo.
+	_fresh("")
 	state.call("_apply_rewards", {"rods": ["reel_rod"]})
-	check(_fishing().has_rod("reel_rod") and state.get("progress").stat("rod:reel_rod") == 1, "extra: recompensa 'rods' dá a vara e conta")
-	check(state.call("requirement_error", {"fishing_level": 3}) != "", "extra: requisito fishing_level")
+	check(_f().has_rod("reel_rod") and _stat("rod:reel_rod") == 1, "14: recompensa 'rods' dá a vara e conta")
+	check(state.call("requirement_error", {"fishing_level": 3}) != "", "14: requisito fishing_level")
+	check(state.get("progress").requirement_error({"fishing_level": 3}) != "", "14: missões também veem o nível de pesca")
 	state.call("dev_fish_xp", 90)
-	check(state.call("requirement_error", {"fishing_level": 3}) == "", "extra: nível 3 cumpre")
-	var info: Dictionary = state.call("fishing_info")
-	check(info.level == 3 and info.next_xp == 200 and info.rod == "reel_rod", "extra: fishing_info")
+	check(state.call("requirement_error", {"fishing_level": 3}) == "" and int(state.call("fishing_level")) == 3, "14: nível 3 cumpre")
+	check((db.call("fishing_problems") as Array).is_empty(), "14: fishing_problems vazio: " + str(db.call("fishing_problems")))
+
+	# 15. Missões da vovó sobre o novo: almanaque, peça e primeira lenda.
+	_fresh()
+	var quests: Dictionary = db.get("quests")
+	for id: String in ["almanac_open", "almanac_piece", "almanac_legend"]:
+		check(str(quests[id].line) == "almanac" and str(quests[id].npc) == "bloblo", "15: " + id + " é da linha da vovó")
+		var places_script: GDScript = load("res://scripts/ui/places.gd")
+		check(not (places_script.call("goal_target", quests[id].goals[0]) as Dictionary).is_empty(), "15: Ir de " + id)
+	check(_stat("almanac_open") == 0, "15: ainda não abriu")
+	state.call("note_almanac_open")
+	state.call("note_almanac_open")
+	check(_stat("almanac_open") == 1, "15: abrir o almanaque conta uma vez")
+	state.call("give_piece", "tiny_hook")
+	_inv().add("bait_worm", 3)
+	LakePlay.fish(state, {"bait": "bait_worm", "species": "fish_tilapia", "piece": "tiny_hook", "force": {"caught": true}})
+	check(_stat("fish_piece") == 0, "15: peça que não é a do peixe não conta")
+	LakePlay.fish(state, {"bait": "bait_worm", "species": "fish_lambari", "piece": "tiny_hook", "force": {"caught": true}})
+	check(_stat("fish_piece") == 1, "15: peixe com a peça dele conta")
 
 	print("FISHING TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

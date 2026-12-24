@@ -40,7 +40,7 @@ var finds: Dictionary = {}
 ## Passeios do Tiro (data/walks.json): configurações e caminhos.
 var walks: Dictionary = {}
 var friends: Dictionary = {}
-## Pesca (data/fishing.json): física da barra, rede e movimento dos peixes (etapa 00 = protótipo).
+## Pesca (data/fishing.json): catálogo de varas, iscas, peixes, peças e lendas (o motor lê lake_fishing.json).
 var fishing: Dictionary = {}
 ## Coragem do Tiro (data/courage.json): degraus, fontes de pontos e avisos.
 var courage: Dictionary = {}
@@ -160,7 +160,7 @@ func house_problems() -> Array[String]:
 	return problems
 
 
-## Pesca: peixes com item, isca existente e três pesos; iscas e varas coerentes; classes e níveis crescentes.
+## Pesca: peixes com item e isca existente; iscas e varas coerentes; classes e níveis crescentes.
 func fishing_problems() -> Array[String]:
 	var problems: Array[String] = []
 	if int(fishing.get("schema", 0)) != 1:
@@ -176,13 +176,9 @@ func fishing_problems() -> Array[String]:
 			problems.append("fishing: peixe sem item " + fish_id)
 		if not baits.has(str(def.get("bait", ""))):
 			problems.append("fishing: isca inexistente em " + fish_id)
-		if (def.get("weights", []) as Array).size() != 3:
-			problems.append("fishing: " + fish_id + " precisa de 3 pesos")
 		var cm: Array = def.get("cm", [])
 		if cm.size() != 2 or float(cm[0]) >= float(cm[1]):
 			problems.append("fishing: faixa de cm inválida em " + fish_id)
-		if str(def.get("motion", "")) not in ["mixed", "smooth", "sinker", "floater", "darter"]:
-			problems.append("fishing: movimento inválido em " + fish_id)
 	var rods: Dictionary = fishing.get("rods", {})
 	for rod_id: String in rods:
 		for bait_id: Variant in rods[rod_id].get("baits", []):

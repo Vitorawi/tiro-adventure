@@ -131,8 +131,6 @@ var tray_dragging := false
 ## Toque que fechou a bandeja: some junto com o resto do gesto (não planta nem arrasta sem querer).
 var _swallow_touch := false
 ## Pesca na lagoa (só no Sítio): o fluxo (painel, boia, minigame, resultado) e as bolhas quentes.
-var _fishing_flow: FishingFlow
-var _fishing_bubbles: FishingBubbles
 var _has_lake := false
 const LAKE_APPROACH := 0.35
 var _lake_opening := false
@@ -1462,7 +1460,7 @@ func _gui_input(event: InputEvent) -> void:
 	if _is_pinching() or tray_dragging:
 		return  # durante a pinça (ou o arrasto da bandeja), não arrasta nem toca
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
-		if button.pressed and (ActionTray.is_open(self) or FishingPanel.is_open(self)):
+		if button.pressed and ActionTray.is_open(self):
 			# Tocar fora da bandeja só a fecha: o toque não age no mundo (evita plantar sem querer).
 			close_tray()
 			_swallow_touch = true
@@ -1497,10 +1495,6 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Toque solto sem arrastar: age na hora; dois toques seguidos em área vazia dão zoom.
 func _on_tap_released(local: Vector2) -> void:
-	# Pesca: com a boia na água (ou o minigame aberto) o toque só serve à pesca e não age no mapa.
-	if _fishing_flow != null and _fishing_flow.handle_tap():
-		_last_tap_empty = false
-		return
 	if FarmDock.is_open_for(self):
 		# Tocar fora dos canteiros e da barra só fecha a barra: o toque não age no mundo.
 		FarmDock.current().close()
@@ -2107,10 +2101,6 @@ func _watch_tray(tray: ActionTray) -> void:
 
 
 func close_tray() -> void:
-	if FishingPanel.is_open(self):
-		FishingPanel.close_current(self)
-		if _fishing_flow != null and _fishing_flow.state == "panel":
-			_fishing_flow.end()
 	if ActionTray.is_open(self):
 		ActionTray.close_current()
 	if FarmDock.is_open_for(self):
@@ -2777,19 +2767,22 @@ func _flash(sprite: Sprite2D) -> void:
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
 
 
-# --- Pesca na lagoa (etapa 02) -------------------------------------------------------------------
+# --- Pesca na lagoa ------------------------------------------------------------------------------
 
 ## A sala tem lagoa (ponto `fishing_spot`; só o Sítio). A pesca em si é a tela `LakeGame`.
 func _setup_fishing() -> void:
 	_has_lake = _room.get("points", {}).has("fishing_spot")
-
-
-func fishing_world() -> Node2D:
-	return _world
-
-
-func dog_node() -> DogWorld:
-	return _dog
+	if not _has_lake:
+		return
+	var hint: Node2D = preload("res://scripts/ui/pond_hint.gd").new()
+	hint.name = "PondHint"
+	var water := PackedVector2Array()
+	for obstacle: Dictionary in _room.get("obstacles", []):
+		if str(obstacle.get("id", "")) == "lake":
+			for point: Array in obstacle.polygon:
+				water.append(_vec(point))
+	_world.add_child(hint)
+	hint.call("setup", lake_center(), water)
 
 
 ## A casca (`Main`): o minigame e o bloqueio da linha 2 do HUD ficam nela. Em teste sem casca devolve null.
@@ -2800,14 +2793,6 @@ func main_host() -> Control:
 			return node as Control
 		node = node.get_parent()
 	return null
-
-
-func fishing_flow() -> FishingFlow:
-	return _fishing_flow
-
-
-func fishing_bubbles() -> FishingBubbles:
-	return _fishing_bubbles
 
 
 ## Centro da água (label_pos da zona `lake`).
@@ -2853,34 +2838,6 @@ func open_fishing() -> void:
 	else:
 		_lake_opening = true
 		get_tree().create_timer(LAKE_APPROACH).timeout.connect(enter)
-
-
-## Leva a câmera até a água (tutorial da pesca: o toque na lagoa precisa estar à vista).
-func look_at_lake() -> void:
-	if not _has_lake:
-		return
-	var look_zoom := maxf(_zoom, 0.6)
-	_tween_camera(lake_center(), look_zoom)
-
-
-## Caixa da água em coordenadas da tela (alvo do tutorial). Vazia se a sala não tem lagoa.
-func lake_screen_rect() -> Rect2:
-	for zone: Dictionary in _room.get("zones", []):
-		if str(zone.get("action", "")) != "place:fishing":
-			continue
-		var box := Rect2()
-		var first := true
-		for point: Vector2 in _polygon(zone.polygon):
-			var screen := world_to_screen(point)
-			box = Rect2(screen, Vector2.ZERO) if first else box.expand(screen)
-			first = false
-		return box
-	return Rect2()
-
-
-func _check_angler_tutorial() -> void:
-	if _fishing_bubbles != null and is_visible_in_tree() and GameState.farm_lake_open():
-		AnglerTutorial.maybe_start(self)
 
 
 ## Primeira chegada ao mundo: o personagem com `"auto_intro": true` se apresenta sozinho

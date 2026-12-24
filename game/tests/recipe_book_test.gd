@@ -1,5 +1,6 @@
 extends SceneTree
-## E11: regras, origens pelas ações reais e toque na interface. --screenshots usa a resolução da janela.
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")## E11: regras, origens pelas ações reais e toque na interface. --screenshots usa a resolução da janela.
 
 var state: Node
 var database: Node
@@ -157,11 +158,8 @@ func test_ingredient_sources() -> void:
 
 func catch_fish() -> void:
 	inventory.call("add", "bait_worm", 1)
-	check(state.call("cast", "bait_worm", 1) == "", "lança na lagoa")
-	clock += float(state.get("fishing").cast.get("wait", 0.0)) + 0.1
-	state.set("test_time", clock)
-	check(state.call("hook") == "", "fisga na hora")
-	check(state.call("finish_fishing", {"caught": true, "score": 0.55}) == "", "recolhe pesca sem baú aleatório")
+	var out: Dictionary = LakePlay.fish(state, {"bait": "bait_worm", "force": {"caught": true}})
+	check(str(out.error) == "" and bool(out.get("caught", false)), "pesca na lagoa: " + str(out.error))
 
 
 func test_secrets() -> void:

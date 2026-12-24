@@ -116,8 +116,8 @@ static func _perf(box: VBoxContainer) -> void:
 
 
 static func _fishing(box: VBoxContainer) -> void:
-	var info := GameState.fishing_info()
-	_section(box, "Pesca", "Vara: %s · nível %d · XP %d · espaço de partida: %s" % [str(info.rod) if info.rod != "" else "nenhuma", info.level, info.xp, str(info.cast_state) if info.cast_state != "" else "livre"])
+	var rod := GameState.current_rod()
+	_section(box, "Pesca", "Vara: %s · nível %d · XP %d" % [rod if rod != "" else "nenhuma", GameState.fishing_level(), GameState.fishing.xp])
 	var rods := _grid(box)
 	for rod_id: String in Database.fishing.get("rods", {}):
 		_tool(rods, "Dar " + str(Database.fishing.rods[rod_id].name), GameState.dev_give_rod.bind(rod_id))
@@ -340,7 +340,6 @@ static func _resources(box: VBoxContainer) -> void:
 		Events.sheet_requested.emit("Mochila", SheetBuilder.inventory_view()), "")
 
 
-## Abre o minigame de teste por cima de tudo (etapa 00 da pesca); "Sair" fecha.
 static func _progress(box: VBoxContainer) -> void:
 	var chapter := GameState.current_chapter()
 	_section(box, "Capítulo atual", chapter.get("name", ""))

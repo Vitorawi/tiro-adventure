@@ -138,7 +138,7 @@ func run_farm_intro() -> void:
 	var result: Dictionary = load("res://tests/helpers/trick_round.gd").call("lesson", state, "sit")
 	check(result.get("level_up", false), "Senta aprendido na Aula")
 	day(3)
-	check(state.call("current_rod") == "bamboo_rod" and state.call("cast_error", "bait_worm", 1) == "", "dia 3: lagoa e vara de bambu")
+	check(state.call("current_rod") == "bamboo_rod" and state.call("choose_bait", "bait_worm") == "" and state.call("lake_cast_error", "") == "", "dia 3: lagoa e vara de bambu")
 	day(4)
 	check(state.call("harvest_orchard", "apple") == "" and state.call("harvest_orchard", "banana") == "", "dia 4: colheita no pomar")
 	check(state.call("yard_open", "run"), "dia 4: corrida no Quintal")

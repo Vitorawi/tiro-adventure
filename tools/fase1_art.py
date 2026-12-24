@@ -145,15 +145,11 @@ SHEETS: dict[str, list] = {
     "folha_2": icons([
         "action_bathe", "action_sponge", "action_brush", "action_play", "action_sleep", "action_wake", "action_pet", "action_walk",
         "action_water", "tool_sickle", "rod_bamboo", "trick_paw", "trick_jump", "trick_roll", "trick_spin", "hide_cup",
-    ]) + [(10, "ui/fishing/rod_bamboo_rod.png", 96, 96, 0.04)],
+    ]),
     "folha_3": icons([
         "item_egg", "item_milk", "item_fish_tilapia", "item_fish_lambari", "item_fish_golden", "item_bait_worm", "item_golden_worm", "item_fish_mash",
         "item_fish_stew", "item_golden_stew", "item_chew_ring", "item_herb_shampoo", "item_wood", "item_stone", "item_fiber", "item_plank",
-    ]) + [
-        (2, "ui/fishing/fish_tilapia.png", 96, 96, 0.04),
-        (3, "ui/fishing/fish_lambari.png", 96, 96, 0.04),
-        (4, "ui/fishing/fish_golden.png", 96, 96, 0.04),
-    ],
+    ]),
     "folha_4": icons([
         "station_stove", "station_fridge", "station_blender", "station_coop", "station_barn", "station_stall", "station_silo", "station_chest",
         "station_warehouse", "station_workbench", "station_fishing", "item_bolt", "tab_house", "tab_farm", "tab_bag", "tab_tasks",
@@ -181,8 +177,7 @@ SHEETS: dict[str, list] = {
     "folha_6": icons([
         "item_pumpkin", "item_potato", "item_apple", "item_zucchini", "item_oat", "item_rice", "item_banana", "item_watermelon",
         "item_flour", "item_fish_cara", "item_fish_carp", "item_fish_pacu", "item_fish_tambaqui", "item_fish_traira", "item_fish_tucunare", "item_fish_pintado",
-    ]) + [(9 + i, f"ui/fishing/fish_{n}.png", 96, 96, 0.04)
-          for i, n in enumerate(["cara", "carp", "pacu", "tambaqui", "traira", "tucunare", "pintado"])],
+    ]),
 }
 
 

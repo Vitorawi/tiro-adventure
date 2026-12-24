@@ -1,4 +1,6 @@
 extends SceneTree
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 ## Testa contratos de estado e uma campanha inteira com tempo acelerado.
 ## Não grava o save pessoal: remove SaveManager antes de qualquer mutação.
 var _failures: int = 0
@@ -317,27 +319,31 @@ func _make(item: String, recipes: Dictionary) -> void:
 ## Obras da vila que a história pede (banco, jardim, piquenique, festa): taxa, material e uso pelo Tiro.
 ## O material vem da mochila quando a campanha já o produz; o que falta é posto na mochila (a cadeia de
 ## produção de cada obra é validada em projects_test, festival_test e pelo robô do simulador).
-## Pesca (etapa 10): compra as iscas e as varas da loja e pesca com cada isca, sempre pelo GameState (cast → hook →
-## finish_fishing). Nota 1 e perfeita: o tamanho Grande/Gigante das missões sai da regra, não de atalho. A vara 3 e as
-## iscas de receita vêm do laço das receitas acima.
+## Pesca: compra iscas, a vara da feira e o anzol miudinho e pesca com cada isca pelo GameState (`LakePlay`).
+## O fim é montado (três patinhas, peixe Grande): o tamanho e o "perfeito" das missões não dependem da sorte do robô.
+## A vara 3 e as iscas de receita vêm do laço das receitas acima.
 func _fishing_step() -> void:
 	if state.call("current_rod") == "":
 		return
-	for pack: String in ["worm_pack", "dough_pack", "lure", "reel_rod_pack"]:
-		var item: String = "" if pack == "reel_rod_pack" else str(database.get("progression").shop_items[pack].items.keys()[0])
+	for pack: String in ["worm_pack", "dough_pack", "lure", "reel_rod_pack", "piece_tiny_hook"]:
+		var items: Dictionary = database.get("progression").shop_items[pack].get("items", {})
+		var item: String = "" if items.is_empty() or pack == "reel_rod_pack" else str(items.keys()[0])
 		if (item == "" or state.get("inventory").count(item) < 12) and state.call("buy_shop_item_error", pack) == "":
 			state.call("buy_shop_item", pack)
+	if str(state.get("progress").current_line_quest("almanac")) == "almanac_open":
+		state.call("note_almanac_open")
 	for bait: String in ["bait_worm", "bait_dough", "bait_lure"]:
+		if not state.call("bait_allowed", state.call("current_rod"), bait):
+			continue
 		for _n in 4:
-			if state.call("cast", bait, 2) != "":
-				break
-			state.call("advance_clock", float(state.get("fishing").cast.wait) + 0.5)
-			state.call("update_fishing")
-			if state.call("hook") != "":
-				state.call("miss_bite")
-				break
-			state.call("finish_fishing", {"caught": true, "score": 1.0, "perfect": true})
+			var piece := "tiny_hook" if bait == "bait_worm" and state.call("has_piece", "tiny_hook") else ""
+			var out: Dictionary = LakePlay.fish(state, {"bait": bait, "piece": piece, "legend": true,
+					"force": {"caught": true, "perfect": true, "class": "large"}})
 			state.call("finish_fishing_tutorial")
+			if str(out.error) != "":
+				break
+			if str(out.get("full", "")) != "":
+				state.call("release_fish")
 
 
 ## Praça e mata (capítulos 12–17): o Passear junto vem de rodadas com relatório válido (`dev_leash_walk`, o jogo valida o

@@ -269,6 +269,8 @@ func quest_unlocked(id: String) -> bool:
 ## Um único validador para lojas, culturas, receitas, rotas e pedidos.
 ## requirements = { "owned": [...], "quests": [...], "skills": { id: nível } }
 func requirement_error(requirements: Dictionary) -> String:
+	if requirements.has("fishing_level") and GameState.fishing_level() < int(requirements.fishing_level):
+		return "Pesca nível %d" % int(requirements.fishing_level)
 	if requirements.has("secret") and not GameState.secret_open():
 		return "Segredo"
 	for item: String in requirements.get("produced", {}):

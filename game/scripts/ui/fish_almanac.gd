@@ -60,6 +60,7 @@ var _closed := false
 static func open(host: Node, fish_id := "", on_close := Callable()) -> FishAlmanac:
 	if is_instance_valid(_current) and not _current._closed:
 		_current._shut()
+	GameState.note_almanac_open()
 	var almanac := FishAlmanac.new()
 	almanac._on_close = on_close
 	almanac._casca = _find_casca(host)

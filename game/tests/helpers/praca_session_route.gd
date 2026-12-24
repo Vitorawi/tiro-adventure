@@ -1,5 +1,5 @@
 extends "res://tests/helpers/week_session_route.gd"
-## Plano "Praça e mata", etapa 11: depois da semana (capítulos 1 a 11, o mesmo robô por sessões da F05) o robô
+
 ## segue pela Praça e pela mata até o Aventureiro. Só ações reais do GameState: sem dev_*, sem depósito ilimitado,
 ## sem ready_at forçado. O Passear junto joga a rodada inteira (o relógio injetado anda a duração do passeio) e manda
 ## um relatório que o motor valida. Perfis: muito (5 sessões, 3 passeios por sessão, relatório perfeito),
@@ -649,6 +649,18 @@ func milk_porridge() -> bool:
 	return bool(state.feed(item))
 
 
+## Uma pescaria na lagoa pelo `LakePlay` (o robô joga a tela); o tempo dela conta na sessão.
+func lake_cast(bait: String) -> bool:
+	var out: Dictionary = LakePlay.fish(state, {"bait": bait})
+	if str(out.error) != "":
+		return false
+	if str(out.get("full", "")) != "":
+		state.release_fish()
+	wait_for_work(float(out.seconds))
+	action("lagoa")
+	return true
+
+
 ## Peixe grande (capítulo 16): vara de molinete e massa de milho, tudo pelas ações reais da pesca.
 func big_fish() -> bool:
 	if state.current_rod() != "reel_rod":
@@ -659,14 +671,8 @@ func big_fish() -> bool:
 		action("lagoa")
 		if state.inventory.count("bait_dough") == 0:
 			buy("dough_pack")
-		if state.cast("bait_dough", 2, false) != "":
+		if not lake_cast("bait_dough"):
 			return false
-		wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
-		action("lagoa")
-		if state.hook() != "":
-			state.miss_bite()
-			continue
-		state.finish_fishing({"caught": true, "score": 0.9, "perfect": false, "chest": false})
 	return int(state.progress.stat("fish_big")) > 0
 
 
@@ -687,14 +693,8 @@ func fish_stew() -> bool:
 		var bait := "bait_dough" if state.inventory.count("bait_dough") > 0 else "bait_worm"
 		if state.inventory.count(bait) == 0:
 			buy("worm_pack")
-		if state.cast(bait, 2, false) != "":
+		if not lake_cast(bait):
 			return false
-		wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
-		action("lagoa")
-		if state.hook() != "":
-			state.miss_bite()
-			continue
-		state.finish_fishing({"caught": true, "score": 0.9, "perfect": false, "chest": false})
 	return false
 
 

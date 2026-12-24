@@ -800,21 +800,8 @@ def main() -> None:
                    "requirements": {"story_day": 6}, "action": "place:fishing",
                    "plaque": [pier[0], pier[1] - 30], "plaque_from": 5, "text": "Em breve"})
     spot_xy = near(P(598, 792))  # margem de onde o Tiro entra no píer
-    dx, dy = lcx - spot_xy[0], lcy - spot_xy[1]
-    face = ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("south" if dy > 0 else "north")
     points["fishing_spot"] = list(spot_xy)
-    points["fishing_pier"] = pier
-    points["fishing_face"] = face
-    core = grow(lake_zone, 0.7)
-    xs_, ys_ = [p[0] for p in core], [p[1] for p in core]
-    inner = [(x, y) for x in range(min(xs_), max(xs_) + 1, 6) for y in range(min(ys_), max(ys_) + 1, 6)
-             if inside(core, (x, y)) and math.dist((x, y), pier) > 70]
-    bubbles = [min(inner, key=lambda c: math.dist(c, (lcx, lcy)))]
-    while len(bubbles) < 4 and inner:
-        bubbles.append(max(inner, key=lambda c: min(math.dist(c, b) for b in bubbles)))
-    for i, b in enumerate(bubbles):
-        points[f"fishing_bubble_{i + 1}"] = [b[0], b[1]]
-    print("lagoa: ponto", spot_xy, face, "bolhas", bubbles)
+    print("lagoa: ponto", spot_xy)
 
     spots: list = []
     for tgt in [P(320, 470), P(620, 250), P(900, 300), P(1250, 560), P(1340, 460), P(460, 640), P(1020, 640), P(820, 520)]:
@@ -851,7 +838,7 @@ def main() -> None:
     # --- verificações de conflito: tudo que o Tiro precisa alcançar tem que estar no chão andável conectado ---
     cs = {(round(c[0]), round(c[1])) for c in cands}
     problems = []
-    named = {k: v for k, v in points.items() if isinstance(v, list) and not k.startswith("fishing_bubble_") and k != "fishing_pier"}
+    named = {k: v for k, v in points.items() if isinstance(v, list)}
     for o in objects:
         if "approach" in o:
             named["approach:" + o["id"]] = o["approach"]

@@ -655,7 +655,7 @@ static func _add_busy(counts: Dictionary, world: String, amount: int) -> void:
 ## Avisos de um mundo inteiro (cartões do mapa).
 ## Resumo do carrossel: categorias independentes, sem transformar achado em coleta ou missão.
 static func world_summary(world_id: String) -> Dictionary:
-	var result := {"missions": 0, "rewards": 0, "collections": 0, "finds": 0, "treasure": 0, "busy": 0, "fishing": 0}
+	var result := {"missions": 0, "rewards": 0, "collections": 0, "finds": 0, "treasure": 0, "busy": 0}
 	if world_error(world_id) != "": return result
 	result.busy = int(world_busy_counts().get(world_id, 0))
 	var pending := int(GameState.finds.worlds.get(world_id, {}).get("pending", 0))
@@ -763,7 +763,7 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				if Database.worlds.has(screen):
 					return {"world": screen, "place": "", "hint": "Mapa → " + str(Database.worlds[screen].name)}
 				return {"screen": screen}
-			if key == "fish" or key.begins_with("fish:") or key.begins_with("fish_") or key.begins_with("rod:"):
+			if key == "fish" or key.begins_with("fish:") or key.begins_with("fish_") or key.begins_with("rod:") or key == "almanac_open" or key == "legend":
 				return _panel_target("fishing")
 			if key.begins_with("bought:"):
 				# Comprou na banca: leva à loja que vende o item.

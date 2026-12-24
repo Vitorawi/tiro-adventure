@@ -189,7 +189,7 @@ func _run() -> void:
 	state.call("dev_content_day", 6)
 	check(not visible_region("lake") and state.call("current_rod") == "bamboo_rod", "dia 3: píer e vara de bambu")
 	check(inventory("bait_worm") == 3, "três iscas grátis no dia 3")
-	check(state.call("cast_error", "bait_worm", 1) == "", "pesca disponível na lagoa")
+	check(state.call("choose_bait", "bait_worm") == "" and state.call("lake_cast_error", "") == "", "pesca disponível na lagoa")
 	check(state.call("crop_seconds", 1, "potato") == 300 and state.call("crop_seconds", 1, "pumpkin") == 600 and state.call("crop_seconds", 8, "corn") == 1200, "dia 3 usa os tempos normais")
 	var snapshot: Dictionary = state.call("to_dict")
 	state.call("from_dict", snapshot)

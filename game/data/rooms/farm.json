@@ -839,13 +839,7 @@
   "points": {
     "dog_start": [1164, 972],
     "npc_bloblo": [1068, 972],
-    "fishing_spot": [1108, 1252],
-    "fishing_pier": [1159, 1330],
-    "fishing_face": "east",
-    "fishing_bubble_1": [1263, 1401],
-    "fishing_bubble_2": [1359, 1317],
-    "fishing_bubble_3": [1359, 1437],
-    "fishing_bubble_4": [1173, 1413]
+    "fishing_spot": [1108, 1252]
   },
   "regions": [
     {

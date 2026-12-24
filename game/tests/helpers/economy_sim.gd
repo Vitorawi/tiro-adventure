@@ -1,4 +1,6 @@
 extends RefCounted
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 ## Motor da simulação de economia (etapa 01 do plano docs/plans/economia).
 ##
 ## Usa o GameState REAL com relógio injetável (economy_clock.gd), os métodos públicos, os requisitos
@@ -509,11 +511,8 @@ func action_cost(action: Dictionary) -> float:
 		targets = maxi(1, (args.plots as Array).size())
 	cost += float(targets - 1) * DRAG_SECONDS
 	if str(action.kind) == "fish":
-		# Estimativa para o orçamento da sessão: arremesso 2 s + espera média + minigame + resultado 2 s.
-		var wait_span: Array = Database.fishing.get("cast", {}).get("wait", [4, 10])
-		var fill: float = float(Database.fishing.get("meter", {}).get("fill", 0.22))
-		var skill: float = float(profile.get("fishing_skill", 0.65))
-		cost += 2.0 + (float(wait_span[0]) + float(wait_span[1])) * 0.5 + maxf(4.0, 0.7 / maxf(fill, 0.01) / maxf(skill, 0.2)) + 2.0
+		# Estimativa para o orçamento da sessão: atrair + briga + cartão.
+		cost += 35.0
 	if str(action.ctx) != ctx:
 		cost += NAV_SECONDS
 	return cost
@@ -817,40 +816,27 @@ func execute(action: Dictionary) -> Dictionary:
 	return out
 
 
-## Uma pescaria sem tela, mas pelo GameState e com o tempo de verdade (etapa 10): arremesso 2 s + espera + minigame
-## (0,7 / enche ÷ nota, mínimo 4 s) + resultado 2 s. A nota sai da habilidade do perfil com a `rng` do robô; abaixo de
-## `FISH_MIN_SCORE` o peixe escapa (a isca já foi gasta). O primeiro peixe encerra o tutorial, como a tela faz.
-const FISH_MIN_SCORE := 0.35
-const FISH_PERFECT := 0.93
-
+## Uma pescaria de verdade na lagoa (`LakePlay`: o `LakeBot` joga a `LakeFishing.Run`), com o tempo dela:
+## arremesso + atrair + briga + cartão. O primeiro peixe encerra o tutorial, como a tela faz.
 var fishing_log := {"casts": 0, "caught": 0, "escaped": 0, "seconds": 0.0, "giants": 0, "perfect": 0,
 		"by_species": {}, "by_phase": {}, "baits_bought": {}, "baits_coins": 0}
 
 
 func _fish(bait: String) -> String:
-	var skill: float = float(profile.get("fishing_skill", 0.65))
-	var score: float = clampf(skill + (bot.rng.randf() + bot.rng.randf() - 1.0) * 0.5, 0.0, 1.0)
-	var fill: float = float(Database.fishing.get("meter", {}).get("fill", 0.22))
-	var play: float = maxf(4.0, 0.7 / maxf(fill, 0.01) / maxf(score, 0.2))
 	var species_before := {}
 	for id: String in Database.fishing.get("fish", {}):
 		species_before[id] = gs.progress.stat("fish:" + id)
 	var giants_before: int = gs.progress.stat("fish_gigante")
-	var err: String = gs.cast(bait, 2)
-	if err != "":
-		return err
-	gs.advance_clock(float(gs.fishing.cast.wait) + 0.5)
-	gs.update_fishing()
-	err = gs.hook()
-	if err != "":
-		gs.miss_bite()
-		return err
-	var caught: bool = score >= FISH_MIN_SCORE
-	var spent: float = 2.0 + float(gs.fishing.cast.wait) + play + 2.0
-	err = gs.finish_fishing({"caught": caught, "score": score, "perfect": caught and score >= FISH_PERFECT})
-	if err != "":
-		gs.cancel_fishing()
-		return err
+	var skill := LakePlay.profile(float(profile.get("fishing_skill", 0.65)))
+	var out: Dictionary = LakePlay.fish(gs, {"bait": bait, "skill": skill, "seed": bot.rng.randi() & 0xffff})
+	if str(out.error) != "":
+		return str(out.error)
+	if str(out.get("full", "")) != "":
+		gs.release_fish()
+		return str(out.full)
+	var caught: bool = bool(out.caught)
+	var spent: float = float(out.seconds) + 4.0
+	gs.advance_clock(spent)
 	gs.finish_fishing_tutorial()
 	fishing_log.casts += 1
 	fishing_log.seconds += spent
@@ -864,7 +850,7 @@ func _fish(bait: String) -> String:
 	else:
 		fishing_log.escaped += 1
 	fishing_log.giants += gs.progress.stat("fish_gigante") - giants_before
-	if caught and score >= FISH_PERFECT:
+	if bool(out.perfect):
 		fishing_log.perfect += 1
 	return ""
 

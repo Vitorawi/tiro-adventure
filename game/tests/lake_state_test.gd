@@ -102,7 +102,6 @@ func _run() -> void:
 	check(_count("bait_worm") == baits - 1, "2: isca gasta na fisgada")
 	check(bool(_f().cast.get("lake", false)) and str(_f().cast.fish) == id, "2: peixe gravado")
 	check(int(state.call("fish_known", id)) == 1 and _stat("fish_hook") == 1, "2: caderno e contador")
-	check(state.call("finish_fishing", {"caught": true, "score": 1.0}) != "", "2: a entrega antiga não fecha a lagoa")
 	check(state.call("lake_cast_error", "") != "", "2: uma linha por vez")
 	check((state.call("lake_finish", run.report()) as Dictionary).is_empty(), "2: briga em andamento não fecha")
 	# Sair devolve a isca e zera a sequência.

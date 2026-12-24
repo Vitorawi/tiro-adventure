@@ -72,7 +72,6 @@ func _run() -> void:
 	Motion.reduced = true
 	_guide_and_recipe()
 	_lure_and_fish()
-	_bar_and_rate()
 	_herb_fish()
 	_story()
 	print("FISHING ROD3 TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -123,7 +122,7 @@ func _guide_and_recipe() -> void:
 	check(again.is_empty() and _p().stat("rod:angler_rod") == 1, "2: recolher de novo não duplica")
 
 
-# 3. Isca artificial e os três peixes da vara 3.
+# 3. Isca artificial: receita, só vara 3, traz os peixes do fundo (a chance de não gastar está em `fishing_test`).
 func _lure_and_fish() -> void:
 	_fresh()
 	var lure: Dictionary = db.get("recipes").bait_lure
@@ -137,104 +136,20 @@ func _lure_and_fish() -> void:
 	state.call("collect", "workbench")
 	check(_inv().count("bait_lure") == 1, "3: recolheu a isca")
 	check(float(db.get("fishing").baits.bait_lure.keep_chance) == 0.7, "3: keep_chance 0,7")
+	check(str(state.call("choose_bait", "bait_lure")) == "", "3: a vara 3 aceita a isca artificial")
 	var seen := {}
 	for i in 60:
-		_inv().add("bait_lure", 3)
+		_inv().add("bait_lure", 2)
 		state.set("test_time", T0 + 1000.0 * i)
-		check(str(state.call("cast", "bait_lure", 1 + i % 3)) == "", "3: lançou a isca " + str(i))
-		_advance(float(_f().cast.wait) + 0.1)
-		check(str(state.call("hook")) == "", "3: fisgou " + str(i))
-		seen[str(_f().cast.fish)] = true
-		state.call("cancel_fishing")
-	var ok := true
-	for id: String in seen:
-		if id not in ["fish_traira", "fish_tucunare", "fish_pintado"]:
-			ok = false
-	check(ok and seen.size() >= 2, "3: a isca artificial só sorteia traíra, tucunaré e pintado (%s)" % str(seen.keys()))
-	# 100 pescas: ~70% não gastam a isca.
-	_fresh()
-	state.call("dev_give_rod", "angler_rod")
-	var spent := 0
-	for i in 100:
-		_inv().add("bait_lure", 3)
-		var before: int = _inv().count("bait_lure")
-		state.set("test_time", T0 + 1000.0 * i)
-		state.call("cast", "bait_lure", 1)
-		_advance(float(_f().cast.wait) + 0.1)
-		state.call("hook")
-		if _inv().count("bait_lure") < before:
-			spent += 1
-		state.call("cancel_fishing")
-	check(spent >= 20 and spent <= 40, "3: ≈30 de 100 pescas gastam a isca (%d)" % spent)
-	var fish: Dictionary = db.get("fishing").fish
+		var plan: Dictionary = state.call("start_lake_cast", "")
+		for row: Dictionary in plan.get("fish", []):
+			if bool(row.ok) and not bool(row.legend):
+				seen[str(row.id)] = true
+		state.call("cancel_lake")
 	for id: String in ["fish_traira", "fish_tucunare", "fish_pintado"]:
-		check(str(fish[id].bait) == "bait_lure", "3: " + id + " pede a isca artificial")
-	check(str(fish.fish_traira.motion) == "darter" and str(fish.fish_tucunare.motion) == "darter" and str(fish.fish_pintado.motion) == "sinker", "3: perfis darter/darter/sinker")
-
-
-## Piloto com reação de `delay` ticks (18 = 0,3 s): segura quando o peixe (visto com atraso) está acima do centro da barra
-## ou quando a barra está caindo rápido demais; devolve se pegou.
-func _pilot(config: Dictionary, fish_def: Dictionary, rod: Dictionary, seed_value: int, delay: int = 18) -> bool:
-	# A altura real da barra é limitada por `bar_max` (ver `fishing_bar_height`).
-	var height := minf(float(config.physics.bar_base) + float(rod.get("bar_bonus", 0.0)), float(config.physics.bar_max))
-	var sim := FishingSim.new(config, fish_def, seed_value, height, rod)
-	sim.bar_y = 0.3
-	var history: Array[float] = []
-	var guard := 0
-	while not sim.finished and guard < 20000:
-		guard += 1
-		history.append(sim.fish_y)
-		var seen_y: float = history[maxi(0, history.size() - 1 - delay)]
-		var error: float = seen_y - (sim.bar_y + sim.bar_h / 2.0)
-		var hold: bool = error + 0.12 * sim.bar_v > 0.0
-		sim.step(hold, sim._tick)
-	return sim.caught
-
-
-# 4. Rebote 0 com a vara 3 e taxa de acerto de um piloto médio no pintado.
-func _bar_and_rate() -> void:
-	var config: Dictionary = db.get("fishing")
-	var rods: Dictionary = config.rods
-	check(float(rods.angler_rod.bounce) == 0.0 and float(rods.angler_rod.hold) == 0.30 and float(rods.angler_rod.bar_bonus) == 0.05, "4: vara 3: rebote 0, hold 0,30, barra +0,05")
-	var sim := FishingSim.new(config, {"still": true, "difficulty": 20}, 3, 0.3, rods.angler_rod)
-	sim.bar_y = 0.5
-	sim.bar_v = -2.0
-	for i in 200:
-		sim.step(false, sim._tick)
-		check(sim.bar_y >= 0.0, "4: a barra não passa do fundo")
-	check(sim.bar_y == 0.0 and sim.bar_v == 0.0, "4: bate no fundo e para, sem quicar")
-	var bamboo := FishingSim.new(config, {"still": true, "difficulty": 20}, 3, 0.3, rods.bamboo_rod)
-	bamboo.bar_y = 0.5
-	bamboo.bar_v = -2.0
-	var bounced := false
-	for i in 200:
-		bamboo.step(false, bamboo._tick)
-		if bamboo.bar_v > 0.05 and bamboo.bar_y < 0.2:
-			bounced = true
-	check(bounced, "4: controle negativo: a vara 1 ainda quica")
-	var rates := {}
-	for id: String in ["fish_lambari", "fish_traira", "fish_tucunare", "fish_pintado"]:
-		var wins := 0
-		for n in 100:
-			if _pilot(config, config.fish[id], rods.angler_rod, 500 + n * 31):
-				wins += 1
-		rates[id] = wins
-	print("VARA3 taxa de acerto do piloto (100 partidas, vara 3, reação 0,3 s): ", rates)
-	var slow := {}
-	for delay: int in [24, 30, 36]:
-		var wins := 0
-		for n in 100:
-			if _pilot(config, config.fish.fish_pintado, rods.angler_rod, 500 + n * 31, delay):
-				wins += 1
-		slow[delay] = wins
-	print("VARA3 pintado com reação mais lenta (ticks → acertos): ", slow)
-	var bamboo_wins := 0
-	for n in 100:
-		if _pilot(config, config.fish.fish_pintado, rods.bamboo_rod, 500 + n * 31):
-			bamboo_wins += 1
-	print("VARA3 pintado com a vara 1 (controle): ", bamboo_wins)
-	check(int(rates.fish_pintado) > 0, "4: o pintado é possível para o piloto (%d/100)" % int(rates.fish_pintado))
-	check(int(rates.fish_pintado) >= bamboo_wins, "4: a vara 3 não piora o pintado (%d × %d com a vara 1)" % [int(rates.fish_pintado), bamboo_wins])
+		check(str(db.get("fishing").fish[id].bait) == "bait_lure" and seen.has(id), "3: a isca artificial traz " + id)
+	for id: String in seen:
+		check(str(db.get("fishing").fish[id].bait) == "bait_lure", "3: com a isca artificial só morde quem gosta dela: " + id)
 
 
 # 5. Peixe com ervas: receitas, momento de Pelagem (com teto) e o Mocinho.

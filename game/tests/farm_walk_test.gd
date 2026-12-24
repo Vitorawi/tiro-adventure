@@ -184,7 +184,7 @@ func _audit(tag: String) -> void:
 	# --- destinos: pontos, montinhos e aproximações dos objetos visíveis ficam no chão alcançável ---
 	var targets := {}
 	for key: String in data.points:
-		if key.begins_with("fishing_bubble_") or key == "fishing_pier" or not (data.points[key] is Array):
+		if not (data.points[key] is Array):
 			continue
 		targets["ponto " + key] = data.points[key]
 	for i: int in data.get("dig_spots", []).size():

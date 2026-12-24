@@ -3,13 +3,15 @@ extends SceneTree
 ## missões e encomenda. Relógio injetado (friend_clock) e sem SaveManager: nada toca o disco.
 ## --headless --path game -s res://tests/fishing_rod2_test.gd
 
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
+const MOTOR := "res://scripts/state/lake_fishing.gd"
 const T0 := 1900000000.0
 
 var failures := 0
 var state: Node
 var db: Node
-var original_chest: Dictionary = {}
-var original_base := 0.0
+var original_loot: Array = []
+var original_chance := 0.0
 
 
 func _initialize() -> void:
@@ -43,8 +45,8 @@ func _fresh(day: int = 1) -> void:
 		state.call("dev_week_goto", day)
 		state.call("dev_content_day", 6 if day == 3 else day)
 	state.set("coins", 500)
-	db.get("fishing")["chest"] = original_chest.duplicate(true)
-	db.get("fishing").physics["bar_base"] = original_base
+	db.get("fishing").chest["loot"] = original_loot.duplicate(true)
+	load(MOTOR).call("data").plan["chest_chance"] = original_chance
 
 
 ## Mercado liberado (capítulo 18 e Pesca nível 3), sem dar a vara.
@@ -77,8 +79,8 @@ func _run() -> void:
 	db = root.get_node("Database")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	Motion.reduced = true
-	original_chest = db.get("fishing").chest.duplicate(true)
-	original_base = float(db.get("fishing").physics.bar_base)
+	original_loot = db.get("fishing").chest.loot.duplicate(true)
+	original_chance = float(load(MOTOR).call("data").plan.chest_chance)
 	_shop()
 	_baits_and_rods()
 	_chest()
@@ -125,194 +127,79 @@ func _shop() -> void:
 	check(db.call("shop_problems").is_empty(), "1: shop_problems vazio: " + str(db.call("shop_problems")))
 
 
-# 3/4. A isca escolhe o grupo; a vara 2 tem barra maior e dreno menor.
+# 3/4. A isca escolhe o grupo de peixes; a massa pede a vara de molinete.
 func _baits_and_rods() -> void:
 	_fresh(3)
 	state.call("dev_give_rod", "bamboo_rod")
 	state.call("dev_give_rod", "reel_rod")
-	var dough := {}
-	var worm := {}
-	for n in 300:
-		var c := {"seed": 1000 + n * 17, "zone": 1 + n % 3, "bait": "bait_dough"}
-		dough[str(state.call("_pick_fish", c))] = true
-		c["bait"] = "bait_worm"
-		worm[str(state.call("_pick_fish", c))] = true
-	var dough_ids := dough.keys()
-	dough_ids.sort()
-	check(dough_ids == ["fish_carp", "fish_pacu", "fish_tambaqui"], "3: massa sorteia só carpa/pacu/tambaqui: " + str(dough_ids))
-	var worm_ids := worm.keys()
-	worm_ids.sort()
-	check(worm_ids == ["fish_cara", "fish_lambari", "fish_tilapia"], "3: minhoca com a vara 2 continua nos peixes da vara 1: " + str(worm_ids))
-	check(state.call("cast_error", "bait_dough", 1) == "Sem massa de milho", "3: lançar sem massa: " + str(state.call("cast_error", "bait_dough", 1)))
 	state.call("choose_rod", "bamboo_rod")
 	_inv().add("bait_dough", 2)
-	check(state.call("cast_error", "bait_dough", 1) != "", "3: a vara de bambu não aceita massa")
+	check(state.call("choose_bait", "bait_dough") != "", "3: a vara de bambu não aceita massa")
 	state.call("choose_rod", "reel_rod")
-	check(state.call("cast_error", "bait_dough", 1) == "", "3: o molinete aceita massa")
-	# Barra maior e dreno menor (usa a base original do catálogo: a atual do Vitor já passa do teto).
-	db.get("fishing").physics["bar_base"] = 0.169
-	state.call("choose_rod", "bamboo_rod")
-	var bamboo_bar: float = state.call("fishing_bar_height")
-	state.call("choose_rod", "reel_rod")
-	var reel_bar: float = state.call("fishing_bar_height")
-	check(reel_bar > bamboo_bar and absf(reel_bar - bamboo_bar - 0.025) < 0.0001, "4: barra do molinete +0,025 (%f → %f)" % [bamboo_bar, reel_bar])
-	var rods: Dictionary = db.get("fishing").rods
-	check(float(rods.reel_rod.hold) == 0.15 and float(rods.bamboo_rod.hold) == 0.0, "4: hold 0,15 contra 0")
-	var drained := {}
-	for id: String in ["bamboo_rod", "reel_rod"]:
-		var sim := FishingSim.new(db.get("fishing"), {"still": true, "difficulty": 30}, 5, 0.17, rods[id])
-		sim.fish_y = 0.9
-		var before := sim.meter
-		for i in 60:
-			sim.bar_y = 0.0
-			sim.bar_v = 0.0
-			sim.step(false, sim._tick)
-		drained[id] = before - sim.meter
-	check(drained.reel_rod < drained.bamboo_rod and absf(drained.reel_rod / drained.bamboo_rod - 0.85) < 0.03, "4: o dreno do molinete é 85%% do do bambu (%s)" % str(drained))
-
-
-## Joga o minigame com um piloto: segue o peixe, e na janela `cover_chest` cobre o baú. Devolve o sim.
-func _play(seed_value: int, chest: bool, cover_chest: bool) -> FishingSim:
-	var config: Dictionary = db.get("fishing")
-	var rod: Dictionary = config.rods.reel_rod
-	var sim := FishingSim.new(config, {"still": true, "difficulty": 20}, seed_value, 0.30, rod)
-	sim.chest_enabled = chest
-	var guard := 0
-	while not sim.finished and guard < 6000:
-		guard += 1
-		var target := sim.fish_y
-		if cover_chest and sim.chest_shown and not sim.chest_open and sim.meter > 0.5:
-			target = sim.chest_y
-		sim.bar_y = clampf(target - sim.bar_h / 2.0, 0.0, 1.0 - sim.bar_h)
-		sim.bar_v = 0.0
-		sim.step(false, sim._tick)
-	return sim
-
-
-# 5/6. Baú: decidido na fisgada, aparece no minigame, entrega uma vez e só com o peixe pego.
-func _chest() -> void:
-	var config: Dictionary = db.get("fishing")
-	# Motor puro.
-	var sim := _play(11, true, true)
-	check(sim.chest_shown and sim.chest_open and sim.caught, "5: cobrindo o baú ele abre e o peixe é pego")
-	check(absf(sim.chest_y - 0.5) >= 0.3 - 0.0001 and sim.chest_y >= 0.02 and sim.chest_y <= 0.98, "5: baú a ≥ 0,3 do peixe (y %f)" % sim.chest_y)
-	var ignored := _play(11, true, false)
-	check(ignored.chest_shown and not ignored.chest_open and ignored.chest_meter == 0.0, "5: sem cobrir o baú ele não enche")
-	var off := _play(11, false, true)
-	check(not off.chest_shown and not off.chest_open, "5: sem baú na partida, nada aparece")
-	var late := FishingSim.new(config, {"still": true, "difficulty": 20}, 3, 0.30, config.rods.reel_rod)
-	late.chest_enabled = true
-	for i in 60:
-		late.bar_y = 0.4
-		late.step(false, late._tick)
-	check(not late.chest_shown, "5: o baú só aparece depois de appear_after")
-	# Enche a `fill` por segundo e nunca esvazia.
-	var fill := FishingSim.new(config, {"still": true, "difficulty": 20}, 3, 0.30, config.rods.reel_rod)
-	fill.chest_enabled = true
-	var peak := 0.0
-	for i in 600:
-		var covering := fill.chest_shown and i % 120 < 60
-		fill.bar_y = clampf((fill.chest_y if covering else 0.5) - fill.bar_h / 2.0, 0.0, 1.0 - fill.bar_h)
-		fill.bar_v = 0.0
-		fill.step(false, fill._tick)
-		check(fill.chest_meter >= peak - 1e-9, "5: o baú nunca esvazia")
-		peak = fill.chest_meter
-		if fill.finished:
-			break
-	check(peak > 0.0, "5: enche enquanto cobre")
-
-	# Decisão na fisgada: chance 1,0 para os casos determinísticos.
-	config["chest"]["chance"] = 1.0
-	_fresh(3)
-	config["chest"]["chance"] = 1.0
-	state.call("dev_give_rod", "reel_rod")
-	_inv().add("bait_dough", 6)
-	state.call("cast", "bait_dough", 1)
-	_advance(float(_f().cast.wait) + 0.1)
-	check(state.call("hook") == "", "5: fisgou com a massa")
-	check(not bool(_f().cast.chest), "5: nunca baú na primeira partida da espécie")
-	state.call("cancel_fishing")
-	var species: String = str(_f().cast.get("fish", "")) if not _f().cast.is_empty() else ""
-	# Registra todas as espécies da massa para sair do 'primeira vez'.
+	check(state.call("choose_bait", "bait_dough") == "" and state.call("lake_cast_error", "") == "", "3: o molinete aceita massa")
+	var seen := {}
+	for n in 60:
+		_inv().add("bait_dough", 1)
+		state.set("test_time", T0 + 100.0 * n)
+		var plan: Dictionary = state.call("start_lake_cast", "")
+		for row: Dictionary in plan.get("fish", []):
+			if bool(row.ok) and not bool(row.legend):
+				seen[str(row.id)] = true
+		state.call("cancel_lake")
 	for id: String in ["fish_carp", "fish_pacu", "fish_tambaqui"]:
-		_f().records[id] = {"best_cm": 10.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 1.0}
-	_inv().add("bait_dough", 6)
-	check(state.call("cast", "bait_dough", 1) == "", "5: lançou")
-	_advance(float(_f().cast.wait) + 0.1)
-	check(state.call("hook") == "" and bool(_f().cast.chest), "5: com a espécie já pega e chance 1, vem baú")
-	var n: int = int(_f().cast.n)
-	var coins_before: int = state.get("coins")
-	var items_before: int = _inv().count("bolt") + _inv().count("carrot") + _inv().count("bait_lure")
-	var escape := {"caught": false, "score": 0.2, "perfect": false, "chest": false}
-	var snap_cast: Dictionary = _f().cast.duplicate(true)
-	check(state.call("finish_fishing", escape) == "", "5: peixe escapa")
-	check(not state.get("economy").granted.has("fish_chest:%d" % n) and state.get("coins") == coins_before, "5: escapou = baú perdido")
-	# Pegou o peixe mas sem encher o baú: nada.
-	_f().cast = snap_cast.duplicate(true)
-	_f().cast["state"] = "fighting"
-	check(state.call("finish_fishing", {"caught": true, "score": 0.6, "perfect": false, "chest": false}) == "", "5: pegou sem encher o baú")
-	check(not state.get("economy").granted.has("fish_chest:%d" % n), "5: baú vazio não paga")
-	for id: String in config.fish:
-		_inv().remove(id, _inv().count(id))
-	# Pegou o peixe e encheu o baú: prêmio uma vez.
-	_f().cast = snap_cast.duplicate(true)
-	_f().cast["state"] = "fighting"
-	var full := {"caught": true, "score": 0.9, "perfect": false, "chest": true}
-	check(state.call("finish_fishing", full) == "", "5: entrega")
-	check(state.get("economy").granted.has("fish_chest:%d" % n), "5: baú pago uma vez")
-	var gained_coins: int = state.get("coins") - coins_before
-	var gained_items: int = _inv().count("bolt") + _inv().count("carrot") + _inv().count("bait_lure") - items_before
-	check(gained_coins > 0 or gained_items > 0, "5: o prêmio chegou (%d moedas, %d itens)" % [gained_coins, gained_items])
-	check(not state.get("last_fish_chest").is_empty() and _p().stat("fish_chest") == 1, "5: last_fish_chest e contador")
-	_f().cast = snap_cast.duplicate(true)
-	_f().cast["state"] = "fighting"
-	var coins_after: int = state.get("coins")
-	state.call("finish_fishing", full)
-	check(state.get("coins") == coins_after, "5: o mesmo baú não paga duas vezes")
-	for id: String in config.fish:
-		_inv().remove(id, _inv().count(id))
-	# Resultado com chest: true sem baú na partida não paga.
+		check(seen.has(id), "3: a massa traz " + id)
+	for id: String in seen:
+		check(str(db.get("fishing").fish[id].bait) == "bait_dough", "3: com massa só morde quem gosta dela: " + id)
+
+
+func _catch_chest(bait: String, caught: bool, chest: bool) -> Dictionary:
+	_inv().add(bait, 2)
+	var out: Dictionary = LakePlay.fish(state, {"bait": bait, "chest": chest, "force": {"caught": caught}})
+	check(str(out.error) == "", "5: pescaria (%s): %s" % [bait, str(out.error)])
+	if str(out.error) != "":
+		out["chest"] = {}
+	return out
+
+
+# 5/6. Baú de vara: só da vara de molinete para cima, só com o peixe pego, pago uma vez.
+func _chest() -> void:
+	var motor: Dictionary = load(MOTOR).call("data")
 	_fresh(3)
-	config["chest"]["chance"] = 0.0
+	motor.plan["chest_chance"] = 1.0
 	state.call("dev_give_rod", "reel_rod")
-	_f().records["fish_carp"] = {"best_cm": 10.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 1.0}
-	_inv().add("bait_dough", 6)
-	state.call("cast", "bait_dough", 1)
-	_advance(float(_f().cast.wait) + 0.1)
-	state.call("hook")
-	check(not bool(_f().cast.chest), "5: chance 0 = sem baú")
-	var n_free: int = int(_f().cast.n)
-	state.call("finish_fishing", full)
-	check(not state.get("economy").granted.has("fish_chest:%d" % n_free), "5: cliente que manda chest sem baú não ganha nada")
-	# Vara 1 e tutorial: nunca baú.
-	_fresh()
-	config["chest"]["chance"] = 1.0
-	state.call("give_rod", "bamboo_rod")  # tutorial ainda aberto
-	_f().records["fish_lambari"] = {"best_cm": 8.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 1.0}
-	check(not bool(state.call("_chest_due", {"fish": "fish_lambari", "rod": "bamboo_rod", "seed": 1})), "5: nunca no tutorial")
-	_f().tutorial["done"] = true
-	check(not bool(state.call("_chest_due", {"fish": "fish_lambari", "rod": "bamboo_rod", "seed": 1})), "5: vara 1 não vê baú")
-	check(bool(state.call("_chest_due", {"fish": "fish_lambari", "rod": "reel_rod", "seed": 1})), "5: vara 2 com espécie conhecida vê baú")
-	check(not bool(state.call("_chest_due", {"fish": "fish_carp", "rod": "reel_rod", "seed": 1})), "5: espécie nova nunca traz baú")
+	var coins_before: int = state.get("coins")
+	var out := _catch_chest("bait_dough", true, true)
+	check(str(out.error) == "" and not (out.chest as Dictionary).is_empty() and _p().stat("fish_chest") == 1, "5: baú pego com o peixe: " + str(out.get("chest")))
+	check(state.get("coins") > coins_before or _inv().count("bolt") + _inv().count("carrot") + _inv().count("bait_lure") > 0, "5: o prêmio chegou")
+	check(state.call("lake_finish") == {}, "5: o mesmo baú não paga duas vezes")
+	out = _catch_chest("bait_dough", false, true)
+	check(not (out.chest as Dictionary).is_empty() and _p().stat("fish_chest") == 2, "5: o baú pego na água fica, mesmo se o peixe escapar")
+	out = _catch_chest("bait_dough", true, false)
+	check((out.chest as Dictionary).is_empty() and _p().stat("fish_chest") == 2, "5: sem pegar a bolha não há baú")
+	state.call("choose_rod", "bamboo_rod")
+	out = _catch_chest("bait_worm", true, true)
+	check((out.chest as Dictionary).is_empty(), "5: vara 1 não vê baú")
+	_fresh(3)
+	motor.plan["chest_chance"] = 1.0
+	state.call("give_rod", "reel_rod")  # tutorial ainda aberto
+	out = _catch_chest("bait_worm", true, true)
+	check((out.chest as Dictionary).is_empty(), "5: nunca no tutorial")
 
 	# 6. Sem espaço: o item do baú vira recibo em 'Presentes para guardar'.
 	_fresh(3)
-	config["chest"]["chance"] = 1.0
-	config["chest"]["loot"] = [{"weight": 1, "items": {"carrot": 3}}]
+	motor.plan["chest_chance"] = 1.0
+	db.get("fishing").chest["loot"] = [{"weight": 1, "items": {"carrot": 3}}]
 	state.call("dev_give_rod", "reel_rod")
-	_f().records["fish_carp"] = {"best_cm": 10.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 1.0}
 	var depot := str(state.call("storage_of", "carrot"))
 	_inv().add("carrot", int(state.call("storage_space", depot)))
-	_inv().add("bait_dough", 3)
-	state.call("cast", "bait_dough", 1)
-	_advance(float(_f().cast.wait) + 0.1)
-	state.call("hook")
-	var n_full: int = int(_f().cast.n)
-	_f().cast["fish"] = "fish_carp"
-	_f().cast["chest"] = true
-	check(state.call("finish_fishing", full) == "", "6: entregou o peixe")
-	check(state.get("economy").pending.has("fish_chest:%d" % n_full), "6: o que não coube virou recibo")
-	check(int(state.get("economy").pending["fish_chest:%d" % n_full].items.carrot) == 3, "6: recibo guarda as 3 cenouras")
+	out = _catch_chest("bait_dough", true, true)
+	var id := ""
+	for key: String in state.get("economy").pending:
+		if key.begins_with("fish_chest:"):
+			id = key
+	check(str(out.error) == "" and id != "", "6: o que não coube virou recibo " + str(out))
+	if id != "":
+		check(int(state.get("economy").pending[id].items.carrot) == 3, "6: recibo guarda as 3 cenouras")
 	check(str(state.call("_receipt_label", "fish_chest:1")) != "", "6: recibo tem nome")
 
 

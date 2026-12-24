@@ -1090,7 +1090,7 @@
     "storage": "fridge",
     "icon": "res://assets/sprites/ui/icons/item_fish_golden.png",
     "sell_price": 60,
-    "note": "Só morde a minhoca gorda, uma vez por dia, e só se a pesca for Perfeita."
+    "note": "Só morde a minhoca gorda, uma vez por dia, e só se a pesca tiver três patinhas."
   },
   "fish_barrigudinho": {
     "name": "Barrigudinho",
@@ -1197,7 +1197,7 @@
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_bait_worm.png",
     "sell_price": 0,
-    "note": "Isca para os peixes da vara de bambu."
+    "note": "Isca dos peixes do raso da lagoa."
   },
   "bait_dough": {
     "name": "Massa de milho",
@@ -1205,7 +1205,7 @@
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_bait_dough.png",
     "sell_price": 0,
-    "note": "Isca para carpa, pacu e tambaqui."
+    "note": "Isca dos peixes do meio da lagoa. Pede vara de molinete."
   },
   "bait_lure": {
     "name": "Isca artificial",
@@ -1213,7 +1213,7 @@
     "storage": "none",
     "icon": "res://assets/sprites/ui/icons/item_bait_lure.png",
     "sell_price": 0,
-    "note": "Isca para traíra, tucunaré e pintado. Às vezes dura mais de uma pesca."
+    "note": "Isca dos peixes do fundo. Às vezes dura mais de uma pesca."
   },
   "herb_fish": {
     "name": "Peixe com ervas",

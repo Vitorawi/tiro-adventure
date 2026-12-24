@@ -1,5 +1,5 @@
 extends "res://tests/helpers/week_economy_route.gd"
-## F05 do plano "Novo fluxo": percurso da semana nova por SESSÕES no relógio (não por "dia N").
+
 ## O robô entra e sai em horários do perfil, espera a produção dentro da sessão só quando é curta
 ## (senão sai e volta na próxima sessão), dá as refeições ao vivo na janela e usa a tigela de dois
 ## lugares antes de sair. Só ações reais do GameState: sem dev_*, sem depósito ilimitado, sem ready_at forçado.
@@ -450,15 +450,11 @@ func big_tilapia() -> bool:
 		return false
 	tried_big += 1
 	action("lagoa")
-	if state.cast("bait_worm", 1, false) != "":
+	var out: Dictionary = LakePlay.fish(state, {"bait": "bait_worm", "species": "fish_tilapia"})
+	if str(out.error) != "":
 		return false
-	wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
+	wait_for_work(float(out.seconds))
 	action("lagoa")
-	if state.hook() != "":
-		return false
-	var fish_id := str(state.fishing.cast.get("fish", ""))
-	action("lagoa")
-	state.finish_fishing({"caught": true, "score": 1.0 if fish_id == "fish_tilapia" else 0.3, "perfect": fish_id == "fish_tilapia", "chest": false})
 	return state.quest_error("bloblo_big_tilapia") == ""
 
 
@@ -767,13 +763,11 @@ func secret_if_open() -> void:
 				secret_log.worm += 1
 	if state.inventory.count("golden_worm") > 0 and not state.golden_bitten_today():
 		action("lagoa")
-		if state.cast("golden_worm", 1, false) == "":
-			wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
+		var out: Dictionary = LakePlay.fish(state, {"bait": "golden_worm", "force": {"caught": true, "perfect": true}})
+		if str(out.error) == "":
+			wait_for_work(float(out.seconds))
 			action("lagoa")
-			if state.hook() == "":
-				action("lagoa")
-				state.finish_fishing({"caught": true, "score": 1.0, "perfect": true, "chest": false})
-				secret_log.fish += 1
+			secret_log.fish += 1
 	if state.inventory.count("fish_golden") > 0 and state.secret_bonus_total() < 2:
 		crop("pumpkin", 1)
 		eggs(1)

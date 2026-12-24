@@ -662,7 +662,7 @@
   "bloblo_big_tilapia": {
     "npc": "bloblo",
     "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Capricha na pescaria.",
+    "dialogue": "Quero ver uma tilápia das grandes! Escolha a sombra maior e capriche.",
     "goals": [
       {
         "type": "stat",
@@ -1860,6 +1860,47 @@
       "hint": "Sítio → lagoa"
     }
   },
+  "almanac_open": {
+    "npc": "bloblo",
+    "name": "O almanaque dos peixes",
+    "dialogue": "Anotei tudo num livro: onde cada peixe mora, do que gosta e como briga. Dá uma olhada!",
+    "goals": [
+      {"type": "stat", "key": "almanac_open", "target": 1, "label": "Abrir o almanaque dos peixes"}
+    ],
+    "rewards": {"items": {"bait_worm": 3}},
+    "kind": "line",
+    "line": "almanac",
+    "order": 10,
+    "requirements": {"quests": ["week_fish"]},
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → livro"}
+  },
+  "almanac_piece": {
+    "npc": "bloblo",
+    "name": "A pecinha certa",
+    "dialogue": "Cada peixe tem uma pecinha que ajuda, o almanaque diz qual. Na minha banca tem o anzol miudinho!",
+    "goals": [
+      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a peça dele"}
+    ],
+    "rewards": {"coins": 10, "items": {"bait_worm": 5}},
+    "kind": "line",
+    "line": "almanac",
+    "order": 20,
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → caixa de pesca"}
+  },
+  "almanac_legend": {
+    "npc": "bloblo",
+    "name": "Uma sombra enorme",
+    "dialogue": "Dizem que há peixes velhos e enormes na lagoa. Com prática e uma boa vara, um dia um deles aparece!",
+    "goals": [
+      {"type": "stat", "key": "legend", "target": 1, "label": "Pegar o primeiro peixe lendário"}
+    ],
+    "rewards": {"coins": 40, "items": {"bait_dough": 4}},
+    "kind": "line",
+    "line": "almanac",
+    "order": 30,
+    "requirements": {"stats": {"rod:reel_rod": 1}, "fishing_level": 5},
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
+  },
   "farm_big_fish": {
     "npc": "bloblo",
     "name": "Um peixe grande",
@@ -1948,7 +1989,7 @@
   "guide_angler_rod": {
     "npc": "guide",
     "name": "Vara do pescador",
-    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa não cai rápido: a barra fica firme e não quica!",
+    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa e tem um nó a mais!",
     "goals": [
       {
         "type": "stat",

@@ -135,6 +135,15 @@ func _run() -> void:
 	await _focus(_object_pos("mill"), "g2_moinho_laticinios")
 	await _focus(_object_pos("week_cart"), "m_barraca_feirante")
 	await _focus(_object_pos("orchard"), "n_pomar_na_arvore")
+	# A lagoa sem nada pintado por cima e o peixe do convite (três momentos do pulo).
+	for i in 3:
+		Motion.reduced = false
+		var hint: Node = _room().find_child("PondHint", true, false)
+		if hint != null:
+			hint.set("_wait", 1.75 - 0.3 * i)  # o quadro pega o peixe em três alturas
+			hint.set("_t", -1.0)
+		await _focus(_room().call("lake_center"), "o_lagoa_%d" % i)
+	Motion.reduced = true
 	var gh_crop := ""
 	for id: String in root.get_node("Database").get("crops"):
 		if str(root.get_node("Database").get("crops")[id].get("greenhouse", "")) == "only":

@@ -1,5 +1,6 @@
 extends SceneTree
-## F04b do plano "Novo fluxo": a missão secreta da vovó (Ensopado Dourado).
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")## F04b do plano "Novo fluxo": a missão secreta da vovó (Ensopado Dourado).
 ## Só com `only_paws_left()`; minhoca gorda só com a missão aberta (garantia no 4º montinho); peixe dourado 1/dia e só
 ## Perfeito; ensopado só pelo Cozinhar junto com 3 estrelas; patinha extra só ao vivo na janela (1/dia, teto 2).
 
@@ -41,14 +42,13 @@ func _fresh(paws_only: bool) -> void:
 
 
 func _fish_once(perfect: bool) -> String:
-	var error: String = state.cast("golden_worm", 1)
-	if error != "":
-		return error
-	state.fishing.cast["wait"] = 0.0
-	error = state.hook()
-	if error != "":
-		return error
-	return state.finish_fishing({"caught": true, "score": 1.0, "perfect": perfect, "chest": false})
+	var out: Dictionary = LakePlay.fish(state, {"bait": "golden_worm", "force": {"caught": true, "perfect": perfect}})
+	return str(out.error)
+
+
+func _cast_error() -> String:
+	var chosen: String = state.choose_bait("golden_worm")
+	return chosen if chosen != "" else str(state.lake_cast_error(""))
 
 
 func _stew_stars(stars: int, together: bool) -> String:
@@ -109,16 +109,17 @@ func run() -> void:
 	# 3. Peixe dourado: 1 mordida por dia e só vale Perfeito.
 	_fresh(true)
 	state.inventory.add("golden_worm", 3)
-	check(state.cast_error("golden_worm", 1) == "", "a vara de bambu aceita a minhoca gorda")
+	check(_cast_error() == "", "a vara de bambu aceita a minhoca gorda")
 	check(_fish_once(false) == "", "pescaria não Perfeita termina")
 	check(state.inventory.count("fish_golden") == 1 and state.inventory.count("golden_worm") == 2, "não precisa ser Perfeita: peixe vem e a minhoca já foi")
 	state.inventory.remove("fish_golden", 1)
-	check(state.golden_bitten_today() and state.cast_error("golden_worm", 1) != "", "só uma mordida por dia")
+	check(state.golden_bitten_today() and _cast_error() != "", "só uma mordida por dia")
 	state.dev_week_goto(2)
-	check(state.cast_error("golden_worm", 1) == "", "no dia seguinte morde de novo")
+	check(_cast_error() == "", "no dia seguinte morde de novo")
 	check(_fish_once(true) == "", "pescaria Perfeita termina")
 	check(state.inventory.count("fish_golden") == 1 and state.progress.stat("fish:fish_golden") >= 1, "peixe dourado pescado")
-	check(db.fishing.fish.fish_golden.difficulty > 40, "puxada mais forte que a da tilápia")
+	var species: Dictionary = load("res://scripts/state/lake_fishing.gd").data().species
+	check(float(species.fish_golden.pull) > float(species.fish_tilapia.pull), "puxada mais forte que a da tilápia")
 	var plain: Array = []
 	for id: String in db.fishing.rods.bamboo_rod.baits:
 		plain.append(id)

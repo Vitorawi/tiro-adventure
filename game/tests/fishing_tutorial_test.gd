@@ -71,7 +71,7 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# 0 — as cinco missões e as falas existem nos dados, com as ordens combinadas.
+# 0 — as missões da pesca existem nos dados, com as ordens combinadas.
 func _test_content() -> void:
 	var quests: Dictionary = root.get_node("Database").get("quests")
 	for id: String in ["week_bridge", "week_fish", "bloblo_three_fish"]:
@@ -79,11 +79,6 @@ func _test_content() -> void:
 	check(not quests.has("bloblo_rod") and not quests.has("bloblo_first_fish") and not quests.has("bloblo_worms"), "0: a vara, a primeira fisgada e as minhocas saíram da linha da vovó (a vara chega com o capítulo 6)")
 	check(int(quests.bloblo_three_fish.order) > int(quests.bloblo_eggs.order) and quests.bloblo_three_fish.requirements.chapter == 6, "0: os três peixes da vovó esperam o capítulo 6")
 	check(int(quests.week_fish.chapter) == 6 and str(quests.week_fish.goals[0].key) == "fish", "0: a História do capítulo 6 conta a pescaria")
-	var lines: Dictionary = root.get_node("Database").get("npcs").bloblo.lines
-	for key: String in ["lake", "bait", "force", "wait", "bite", "see", "hold", "release", "play", "almost", "result", "outro"]:
-		check(str(lines.tutorial.get(key, "")) != "", "0: fala do passo %s" % key)
-	for tip: String in ["bubble", "escape", "no_bait"]:
-		check(str(lines.tips.get(tip, "")) != "", "0: dica %s" % tip)
 
 
 # 1 — save no fim do "Mãos na terra": a vara e as minhocas vêm da vovó, uma vez só.

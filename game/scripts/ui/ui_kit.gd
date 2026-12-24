@@ -40,7 +40,6 @@ static func is_pixel(texture: Texture2D) -> bool:
 	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/", "/ui/lake/"]:
 		if path.contains(folder): return false
 	if path.contains("/ui/icons/"): return texture.get_width() <= 48
-	if path.contains("/ui/fishing/"): return texture.get_width() <= 64
 	if path.contains("/characters/"): return true
 	return texture.get_width() <= 48
 

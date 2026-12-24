@@ -1,4 +1,6 @@
 extends RefCounted
+
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 ## Percurso usado pelo teste da semana e como abertura da campanha. Só o tempo é injetado.
 
 const TrickRound := preload("res://tests/helpers/trick_round.gd")
@@ -223,14 +225,16 @@ func lesson(id: String) -> void:
 
 func catch_fish() -> String:
 	action("lagoa")
-	ok(state.cast("bait_worm", 1, false), "Lançar na lagoa")
-	wait_for_work(float(state.fishing.cast.get("wait", 0.0)) + 0.1)
+	var out := {}
+	for attempt in 3:
+		out = LakePlay.fish(state, {"bait": "bait_worm", "seed": attempt + 1})
+		if str(out.error) != "" or bool(out.caught):
+			break
+	ok(str(out.error), "Pescar na lagoa")
+	verify.call(bool(out.get("caught", false)), "Recolher peixe")
+	wait_for_work(float(out.seconds))
 	action("lagoa")
-	ok(state.hook(), "Fisgar")
-	var id := str(state.fishing.cast.get("fish", ""))
-	action("lagoa")
-	ok(state.finish_fishing({"caught": true, "score": 0.56, "perfect": false}), "Recolher peixe")
-	return id
+	return str(out.get("fish", ""))
 
 
 ## Capítulo 4: o galinheiro chega vazio; a primeira galinha se compra com a colheita vendida (missão week_hen).

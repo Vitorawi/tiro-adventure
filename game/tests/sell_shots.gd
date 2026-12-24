@@ -31,7 +31,7 @@ func _hide_modals() -> void:
 	var guide := main.find_child("WeekTutorial", true, false) if main != null else null
 	if guide != null and guide.get_parent() is CanvasLayer:
 		(guide.get_parent() as CanvasLayer).hide()
-	for tutorial_name: String in ["AnglerTutorial", "AlbumTutorial"]:
+	for tutorial_name: String in ["AlbumTutorial"]:
 		var extra_tutorial := main.find_child(tutorial_name, true, false) if main != null else null
 		if extra_tutorial is CanvasItem:
 			(extra_tutorial as CanvasItem).hide()

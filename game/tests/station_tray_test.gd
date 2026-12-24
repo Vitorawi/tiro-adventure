@@ -108,10 +108,6 @@ func reset_world_state() -> void:
 	state.get("inventory").call("from_dict", {})
 	state.set("animals", {})
 	state.call("finish_fishing_tutorial")  # a aula da pesca começa sozinha no Sítio e fecha bandeja/mexe na câmera
-	if main != null:
-		var guide := main.find_child("AnglerTutorial", true, false)
-		if guide != null:
-			guide.queue_free()
 
 
 func add(item: String, amount: int) -> void:

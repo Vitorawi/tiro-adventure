@@ -167,4 +167,4 @@ func _sources_and_help() -> void:
 	check(lake, "6: item_sources aponta a lagoa")
 	var help = load("res://scripts/ui/task_help.gd")
 	var info: Dictionary = help.describe("stat", "fish_size:large")
-	check("barra" in str(info.get("detail", "")) and not info.target.is_empty(), "7: Como fazer do peixe grande com Ir")
+	check("sombra" in str(info.get("detail", "")) and not info.target.is_empty(), "7: Como fazer do peixe grande com Ir")
