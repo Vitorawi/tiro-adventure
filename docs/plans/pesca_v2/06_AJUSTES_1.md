@@ -62,3 +62,30 @@ Sai a pílula da isca no alto como entrada escondida e a caixa com três fileira
    No almanaque, a página do peixe ganha o botão **"Usar"** nos três quadradinhos: prepara vara, isca e ajuda de uma vez (o que faltar diz onde conseguir).
 5. **No tutorial**, antes de mirar (passo 0): aponta os três botões, um por vez: "A vara diz até onde a isca vai." · "A isca chama o peixe certo." · "A ajuda é um truque a mais." (Ajuda só quando já tem uma peça;
    na primeira ganha, a vovó mostra uma vez). O botão "?" de rever mora no canto da folha.
+
+## F. As dicas chegam ANTES (pedido do Vitor: "é ruim saber as dicas só quando pegar, porque aí não me ajuda a entender"). Vale sobre 02_PEIXES (níveis de conhecimento)
+O almanaque abre pelo que a pessoa **vê e tenta**, não pelo que pega:
+
+| Momento | O que abre na página |
+|---|---|
+| **Viu** (o peixe apareceu na água, na tela, por ~1 s) | cor, nome, apelido, onde e quando vive, vara + isca + ajuda e **"Para chamar"** |
+| **Tentou** (o "?" dele encheu pela metade, mordeu ou foi fisgado) | **"Para vencer"** |
+| **Escapou** | uma linha "Da última vez" com o motivo de verdade ("A linha ficou vermelha: solte antes", "Ele correu e você foi junto: puxe para o lado contrário", "Enrolou no tronco: puxe para o meio", "Passou da rede: toque quando estiver no aro") |
+| **Pegou** | recorde, curiosidade, a 2ª patinha |
+| **Perfeito** | carimbo, a 3ª patinha |
+
+Só fica em sombra quem nunca apareceu na água; mesmo aí a página diz o fundo, a hora e a isca ("Vive no Fundo · à noite · isca artificial"), para saber o que procurar.
+
+**Dicas dentro da pescaria, sem abrir o livro:**
+1. **Primeira vez que vê uma espécie:** a sombra ganha cor com um brilho e uma etiqueta pequena ("Mandi, o chorão") por 1,5 s, sem parar o jogo; o livro no alto dá um pulinho.
+2. **O que ele quer:** ao lado do "?" aparece um desenhinho do gesto que agrada (pulinhos, parada, parada no chão, rápida, subindo, perto da planta/tronco/pedra). Fica verde quando a pessoa está fazendo certo
+   e o anel do "?" enche mais rápido à vista; cinza quando não. Some só para peixe já dominado (3 patinhas).
+3. **Tocar num peixe enquanto mira** (ou segurar o dedo nele) abre uma plaquinha: nome, "Para chamar" com o desenho animado, a isca certa (com "Trocar" se for outra). Tocar fora fecha. Não lança a linha.
+4. **Fisgou um que nunca pegou:** a faixa de apresentação traz a dica da briga em uma linha ("Gruda na pedra: puxe de um lado e do outro"). A dica volta em toda tentativa até pegar o primeiro.
+5. **Escapou:** no balão do Tiro, o motivo real e o que fazer. Botão "Ver dica" abre a página já no truque.
+
+**Ajuda pela tentativa:** cada vez que a mesma espécie escapa sem nunca ter sido pega, a próxima linha contra ela vem com **+1 nó** (até +2) e o aviso do golpe ~15% mais longo por vez (até +30%).
+A vovó diz uma vez: "Reforcei a linha para você!". Pegou, volta ao normal. Não vale para lendas (só +1 nó) nem conta como Perfeita sem merecer: a regra da Perfeita não muda.
+
+Dados: `fishing.met[id] = {"seen": bool, "tried": n, "lost": n, "why": motivo}` (campo opcional; quem já tem `known` ≥ 1 entra como visto e tentado). `fish_known` continua 0..3.
+`GameState.note_fish_sighted(id)`, `fish_tips(id) -> {call, fight, last}`; `LakeFishing.plan` aceita `extra_knots` e `warn_scale` por peixe (padrão 0 e 1) e o `replay` os respeita.
