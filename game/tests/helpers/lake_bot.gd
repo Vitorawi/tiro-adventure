@@ -1,10 +1,12 @@
 extends RefCounted
 ## Robô pescador da lagoa viva: joga a `LakeFishing.Run` só pelas entradas da tela (press/drag/release/toques) e só
-## sabe o que a tela mostra, com atraso de reação e erro de gente. Perfis: "holder" (atrai como o médio, mas na briga
-## só segura), "medium" e "good".
+## sabe o que a tela mostra, com atraso de reação e erro de gente. A mão é de gente: treme, anda a velocidade de dedo,
+## faz o gesto torto (±30% de tamanho e ritmo), às vezes solta e volta. Perfis: "beginner", "medium", "good",
+## "holder" (atrai como o médio, mas na briga só segura), "idle" (não toca) e "mover" (só arrasta a isca para lá e cá).
 
 const SKILLS := {
 	"holder": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 9.0, "heat_go": 9.0, "net_error": 0.14, "jump_tap": 0.0},
+	"beginner": {"react": 0.45, "jitter": 0.33, "wrong": 0.15, "heat_stop": 0.92, "heat_go": 0.6, "net_error": 0.16, "jump_tap": 0.2},
 	"medium": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
 	"idle": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
 	"mover": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
@@ -21,7 +23,6 @@ class Brain extends RefCounted:
 	var _hold := false
 	var _lean := 0.0
 	var _seen := ""  # último estado observado
-	var _clock := 0.0  # relógio dos toques de atração
 	var _bite_at := -1.0
 	var _net_at := -1.0
 	var _jump_at := -1.0
@@ -32,9 +33,15 @@ class Brain extends RefCounted:
 	var _resting := false
 	var _lapse_until := -1.0
 	var _sweep := 1.0
-	var _there := false
-	var _sinking := false
-	var _rise_target := 0.0
+	var _g_time := 0.0  ## relógio do gesto
+	var _g_start := -1.0  ## quando começa (depois de ler a dica)
+	var _amp := 1.0
+	var _tempo := 1.0
+	var _pause_at := 4.0
+	var _resume_at := -1.0
+	var _tremor := Vector2.ZERO
+	var _flee_side := 0.0
+	var _swipe_left := 0
 	var gesture := ""  ## força o gesto de outro peixe (medida)
 
 	func _init(skill: String, skills: Dictionary, seed: int) -> void:
@@ -68,22 +75,30 @@ class Brain extends RefCounted:
 			"aim":
 				_aim(run)
 			"lure":
-				if _bite_at >= 0.0:
-					_there = false
 				_bite_at = -1.0
 				_attract(run)
 			"nibble":
-				pass  # espera: tocar agora espanta
+				_attract(run)  # beliscada é só aviso: continuar mexendo não espanta
 			"bite":
-				if _bite_at < 0.0:
-					_release(run)
-					_bite_at = run.time + _react() + rng.randf_range(0.0, 0.08)
-				elif run.time >= _bite_at:
-					_press(run)
+				_bite(run)
 			"fight":
 				_fight(run)
 			"net":
 				_net(run)
+
+	## Mordeu: depois de reagir, toca ou desliza para cima (o que der).
+	func _bite(run: Object) -> void:
+		if _bite_at < 0.0:
+			_bite_at = run.time + _react()
+			_swipe_left = 8 if rng.randf() < 0.5 else 0
+		if run.time < _bite_at:
+			return
+		if run.holding and _swipe_left > 0:
+			_swipe_left -= 1
+			run.move(rng.randf_range(-0.5, 0.5), -4.0)
+		else:
+			_release(run)
+			_press(run)
 
 	func _aim(run: Object) -> void:
 		if not run.holding:
@@ -95,175 +110,118 @@ class Brain extends RefCounted:
 		else:
 			run.release()
 
-	func _steer(run: Object, x: float) -> void:
-		var move := clampf(x - run.lure_target_x, -5.0, 5.0)
-		if absf(move) >= 0.5:
-			run.drag(move / float(run.d.control.gain))
 
-	## Liga e desliga o dedo num ritmo.
-	func _taps(run: Object, on: float, off: float) -> void:
-		var t := fposmod(run.time - _clock, on + off)
-		if t < on:
-			_press(run)
-		else:
-			_release(run)
+	## Leva a isca na direção de `goal` na velocidade do dedo, tremendo um pouco.
+	func _finger(run: Object, goal: Vector2, speed: float = 260.0) -> void:
+		_press(run)
+		_tremor = (_tremor * 0.9 + Vector2(rng.randfn(0.0, 0.9), rng.randfn(0.0, 0.9))).limit_length(5.0)
+		var from := Vector2(run.lure_target_x, run.lure_target_y)
+		var step := (goal + _tremor - from).limit_length(speed * (1.0 / 60.0))
+		if step.length() >= 0.3:
+			var gain := float(run.d.control.gain)
+			run.move(step.x / gain, step.y / gain)
 
-	## Mantém a isca numa altura com toques curtos.
-	func _hover(run: Object, y: float) -> void:
-		if run.lure.y > y + 7.0:
-			_press(run)
-		elif run.lure.y < y - 3.0:
-			_release(run)
-		else:
-			_taps(run, 0.08, 0.13)
+	## Ponto de partida do gesto: o lugar marcado, senão perto do peixe.
+	func _base(run: Object, one: Object, likes: String) -> Vector2:
+		var zone: Rect2 = run.zone_of(one)
+		var span: Vector2 = run._span()
+		var x := clampf(one.home.x, -115.0, 135.0)
+		var y := clampf(one.home.y, span.x + 30.0, span.y - 30.0)
+		if zone.has_area() and str(gesture) == "":
+			x = clampf(x, zone.position.x + 40.0, zone.end.x - 40.0)
+			y = clampf(zone.get_center().y, span.x, span.y)
+			if likes == "still_bottom" or likes == "drag_bottom":
+				y = span.x if zone.end.y < span.x else minf(span.y, zone.end.y) - 25.0
+		elif likes == "near_top":
+			y = span.x + 40.0
+		elif likes == "still_bottom" or likes == "drag_bottom":
+			y = span.y - 25.0
+		return Vector2(x, y)
 
-	## Onde e como se mexer para agradar o peixe: cada jeito é um gesto do dedo.
+	## Cada jeito é um gesto do dedo, feito como gente faz.
 	func _attract(run: Object) -> void:
 		if name == "idle":
-			_release(run)
 			return
 		if name == "mover":
 			_reposition(run)
 			return
-		var one: Object = run.fish[maxi(0, target)]
-		var likes := str(gesture if gesture != "" else one.likes)
-		var depth := float(run.plan.depth)
-		if str(run.plan.piece) == "float":
-			depth = minf(depth, 120.0)
-		var band: Dictionary = run.d.bands[one.band]
-		var floor_y := minf(float(band.bottom), depth)
-		var want_x: float = clampf(one.pos.x, -135.0, 160.0)
-		var want_y := clampf(lerpf(one.pos.y, one.home.y, 0.7), 20.0, floor_y - 2.0)
-		match likes:
-			"near_top":
-				want_y = 45.0
-			"still_plants":
-				var plant := _closest(run.plan.plants, one.home)
-				want_x = plant.x
-				want_y = minf(plant.y - 45.0, floor_y - 45.0)
-			"still_rock":
-				var rock := _closest(run.plan.rocks, one.home)
-				want_x = rock.x
-				want_y = floor_y - 3.0
-			"still_wood":
-				var woods: Array = run._woods(one.band)
-				var wood := _closest(woods, one.home)
-				want_x = clampf(wood.x, -135.0, 160.0)
-				want_y = wood.y - 10.0
-			"still_bottom", "drag_bottom":
-				want_y = floor_y - 4.0
-				if likes == "still_bottom":
-					for spot: Array in run.plan.rocks:
-						if absf(float(spot[0]) - one.home.x) < 90.0:
-							want_x = clampf(float(spot[0]) + (95.0 if one.home.x >= float(spot[0]) else -95.0), -135.0, 160.0)
-			"fast_side":
-				want_y = minf(want_y, floor_y - 140.0)
-			"still_then_pull":
-				want_y = minf(want_y, floor_y - 100.0)
-		# Primeiro chega até o lugar (um trecho longo é só viagem).
-		if not _there:
-			if absf(run.lure.x - want_x) < 30.0 and absf(run.lure.y - want_y) < 35.0:
-				_there = true
-				_clock = run.time
-				_rise_target = run.lure.y
-			else:
-				_go(run, want_x, want_y)
+		if _g_start < 0.0 or run.state_time == 0.0:
+			_g_start = run.time + rng.randf_range(0.3, 1.2)
+			_g_time = 0.0
+			_amp = rng.randf_range(0.7, 1.3)
+			_tempo = rng.randf_range(0.7, 1.3)
+			_pause_at = rng.randf_range(3.5, 7.0)
+		if run.time < _g_start:
+			return
+		if _resume_at >= 0.0:
+			if run.time < _resume_at:
 				return
-		if run.lure.distance_to(one.pos) > 130.0 and likes not in ["flee", "fast_flee", "near_top"]:
-			_there = false
-		match likes:
-			"hops":
-				# Toquinhos: sobe um pouco, solta, deixa cair, de novo.
-				if run.holding and (run.lure.y < want_y - 16.0 or run.time - _clock > 0.45):
-					_release(run)
-				elif not run.holding and run.lure.y > want_y + 14.0:
-					_clock = run.time
-					_press(run)
-				if run.holding:
-					_steer(run, want_x)
-			"slow_rise":
-				# Toquinhos curtos fazem subir devagar; no alto, deixa descer um pouco e recomeça.
-				if run.lure.y < want_y - 70.0 or run.lure.y < 45.0:
-					_sinking = true
-				elif run.lure.y > want_y + 15.0:
-					_sinking = false
-				if _sinking:
-					_release(run)
-				else:
-					if run.lure_vel.y > -40.0:
-						_press(run)
-					else:
-						_release(run)
-					if run.holding and absf(want_x - run.lure_target_x) > 30.0:
-						_steer(run, want_x)
-			"drag_bottom", "fast_side":
-				var half := 35.0 if likes == "drag_bottom" else 45.0
-				if absf(run.lure.x - (want_x + half * _sweep)) < 10.0 or absf(run.lure.x) > 138.0 and signf(run.lure.x) == signf(_sweep):
-					_sweep = -_sweep
-				_drag_at(run, want_x + half * _sweep, want_y)
-			"flee", "fast_flee":
-				# Puxa a isca para longe dele, de um lado ao outro.
-				if likes == "fast_flee":
-					if run._leg_x * _sweep > 110.0 or run.lure.x >= 140.0 and _sweep > 0.0 or run.lure.x <= -115.0 and _sweep < 0.0:
-						_sweep = -_sweep
-				elif absf(run.lure.x - one.pos.x) > 140.0 or run._leg_x * _sweep > 140.0 or run.lure.x >= 145.0 or run.lure.x <= -120.0:
-					_sweep = 1.0 if one.pos.x >= run.lure.x else -1.0
-				if likes == "flee" and absf(run.lure.x - one.pos.x) < 8.0:
-					_sweep = 1.0 if run.lure.x < 0.0 else -1.0
-				_drag_at(run, run.lure.x + _sweep * (60.0 if likes == "fast_flee" else 9.0), want_y)
-			"still_then_pull":
-				var t := fposmod(run.time - _clock, 2.2)
-				if t < 1.4:
-					_hover(run, want_y)
-				elif t < 1.65:
-					_press(run)
-				else:
-					_release(run)
-				if run.holding:
-					_steer(run, want_x)
-			_:
-				_hover(run, want_y)
-				if run.holding:
-					_steer(run, want_x)
-
-	func _closest(spots: Array, at: Vector2) -> Vector2:
-		var best := Vector2(float(spots[0][0]), float(spots[0][1]))
-		for spot: Array in spots:
-			var point := Vector2(float(spot[0]), float(spot[1]))
-			if point.distance_to(at) < best.distance_to(at):
-				best = point
-		return best
-
-	## Leva a isca até (x, y): sobe segurando, desce soltando, anda arrastando.
-	func _go(run: Object, x: float, y: float) -> void:
-		if run.lure.y > y + 20.0:
-			_press(run)
-		elif absf(run.lure.x - x) > 12.0 and run.lure.y > y - 40.0:
-			_press(run)
-		else:
-			_release(run)
-		if run.holding:
-			_steer(run, x)
-
-	## Só reposiciona: trechos longos de um lado ao outro, subindo e descendo, sem gesto nenhum.
-	func _reposition(run: Object) -> void:
-		if absf(run.lure.x - 130.0 * _sweep) < 25.0:
-			_sweep = -_sweep
-		if fposmod(run.time, 4.2) < 3.0:
-			_press(run)
-			_steer(run, 130.0 * _sweep)
-		else:
-			_release(run)
-
-	## Leva a isca de lado na altura `y`: sobe segurando parado, desce soltando, anda arrastando.
-	func _drag_at(run: Object, x: float, y: float) -> void:
-		if run.lure.y < y - 30.0:
+			_resume_at = -1.0
+		var one: Object = run.fish[maxi(0, target)]
+		if not one.present:
+			return
+		var likes := str(gesture if gesture != "" else one.likes)
+		var base := _base(run, one, likes)
+		if run.state == "nibble":
+			base = run.lure
+		# Chega perto (um dedo leva a isca devagar e sem pressa).
+		if _g_time == 0.0 and likes not in ["flee", "fast_flee"] and run.lure.distance_to(base) > 26.0:
+			_finger(run, base, 150.0)
+			return
+		_g_time += 1.0 / 60.0
+		if _g_time >= _pause_at:
+			_pause_at += rng.randf_range(3.5, 7.0)
+			_resume_at = run.time + rng.randf_range(0.3, 0.8)
+			_amp = rng.randf_range(0.7, 1.3)
+			_tempo = rng.randf_range(0.7, 1.3)
 			_release(run)
 			return
-		_press(run)
-		if run.lure.y <= y + 30.0:
-			_steer(run, x)
+		var t := _g_time
+		match likes:
+			"hops":
+				_finger(run, base + Vector2(0.0, 22.0 * _amp * sin(TAU * t / (0.85 * _tempo))), 230.0)
+			"slow_rise":
+				var cycle := 1.9 * _tempo
+				var k := fposmod(t, cycle) / cycle
+				var high := 75.0 * _amp
+				var y := base.y + high * 0.5 - high * k / 0.8 if k < 0.8 else base.y - high * 0.5 + high * (k - 0.8) / 0.2
+				_finger(run, Vector2(base.x, y), 260.0)
+			"drag_bottom":
+				_finger(run, base + Vector2(42.0 * _amp * sin(TAU * t / (1.8 * _tempo)), 0.0), 200.0)
+			"fast_side":
+				_finger(run, base + Vector2(36.0 * _amp * sin(TAU * t / (0.9 * _tempo)), 0.0), 320.0)
+			"flee", "fast_flee":
+				var fast := likes == "fast_flee"
+				if _flee_side == 0.0 or run.lure.x >= 140.0 or run.lure.x <= -115.0 or absf(run._leg_x) > 150.0:
+					_flee_side = 1.0 if run.lure.x < 0.0 else -1.0
+					if absf(run.lure.x) < 60.0:
+						_flee_side = 1.0 if run.lure.x >= one.pos.x else -1.0
+				var speed := (110.0 if fast else 55.0) * _tempo
+				_finger(run, Vector2(run.lure.x + _flee_side * 20.0, clampf(one.pos.y, run._span().x, run._span().y)), speed)
+			"still_then_pull":
+				var cycle := 2.1 * _tempo
+				var k := fposmod(t, cycle)
+				if k < cycle - 0.5:
+					_finger(run, base + Vector2(0.0, 25.0), 90.0)
+				else:
+					_finger(run, base + Vector2(0.0, 25.0 - 70.0 * _amp), 420.0)
+			_:
+				if run.lure.distance_to(base) > 14.0:
+					_finger(run, base, 120.0)
+				else:
+					_finger(run, run.lure, 40.0)
 
+	## Só reposiciona: arrasta a isca para longe e para cá, sem gesto nenhum.
+	func _reposition(run: Object) -> void:
+		var span: Vector2 = run._span()
+		if absf(run.lure.x - 130.0 * _sweep) < 20.0:
+			_sweep = -_sweep
+			_resume_at = run.time + rng.randf_range(0.6, 1.6)
+		if run.time < _resume_at:
+			_release(run)
+			return
+		var y := lerpf(span.x, span.y, 0.5 + 0.4 * sin(run.time * 0.4))
+		_finger(run, Vector2(130.0 * _sweep, y), 150.0)
 
 	## O que a tela mostra agora -> o que fazer (entra em vigor depois do tempo de reação).
 	func _plan_fight(run: Object) -> void:
@@ -340,7 +298,7 @@ class Brain extends RefCounted:
 		if hold:
 			_press(run)
 			if absf(lean - f.lean) > 0.05:
-				run.drag((lean - f.lean) * float(run.d.control.lean_u))
+				run.drag((lean - f.lean) * float(run.d.control.lean_u))  # na briga só o lado conta
 		else:
 			_release(run)
 		if f.power >= 1.0:

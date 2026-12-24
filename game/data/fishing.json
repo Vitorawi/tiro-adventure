@@ -49,7 +49,7 @@
   },
   "fish": {
     "fish_lambari": {
-      "bait": "bait_worm",
+      "rarity": 0, "bait": "bait_worm",
       "cm": [6, 15],
       "xp": 3,
       "nick": "o apressadinho",
@@ -65,7 +65,7 @@
       "fact": "Vive em cardume e mora em quase todo rio do Brasil."
     },
     "fish_barrigudinho": {
-      "lake_only": true,
+      "rarity": 1, "lake_only": true,
       "bait": "bait_worm",
       "cm": [3, 6],
       "xp": 3,
@@ -82,7 +82,7 @@
       "fact": "Os filhotes já nascem nadando."
     },
     "fish_cara": {
-      "bait": "bait_worm",
+      "rarity": 1, "bait": "bait_worm",
       "cm": [8, 22],
       "xp": 4,
       "nick": "o tímido",
@@ -98,7 +98,7 @@
       "fact": "O pai e a mãe cuidam dos filhotes juntos."
     },
     "fish_tilapia": {
-      "bait": "bait_worm",
+      "rarity": 0, "bait": "bait_worm",
       "cm": [15, 40],
       "xp": 5,
       "nick": "a professora",
@@ -114,7 +114,7 @@
       "fact": "A mamãe guarda os ovos dentro da boca."
     },
     "fish_piau": {
-      "lake_only": true,
+      "rarity": 3, "lake_only": true,
       "bait": "bait_worm",
       "cm": [15, 35],
       "xp": 5,
@@ -131,7 +131,7 @@
       "fact": "Tem dentinhos de coelho."
     },
     "fish_mandi": {
-      "lake_only": true,
+      "rarity": 2, "lake_only": true,
       "bait": "bait_worm",
       "cm": [12, 28],
       "xp": 5,
@@ -148,7 +148,7 @@
       "fact": "Fora da água ele faz um som que parece choro."
     },
     "fish_carp": {
-      "bait": "bait_dough",
+      "rarity": 0, "bait": "bait_dough",
       "cm": [30, 75],
       "xp": 8,
       "nick": "a sábia",
@@ -164,7 +164,7 @@
       "fact": "Sente o gosto das coisas com os bigodes."
     },
     "fish_pacu": {
-      "bait": "bait_dough",
+      "rarity": 0, "bait": "bait_dough",
       "cm": [25, 60],
       "xp": 9,
       "nick": "o saltitante",
@@ -181,7 +181,7 @@
       "surface": true
     },
     "fish_tambaqui": {
-      "bait": "bait_dough",
+      "rarity": 1, "bait": "bait_dough",
       "cm": [40, 90],
       "xp": 11,
       "nick": "o fortão",
@@ -197,7 +197,7 @@
       "fact": "Espera as frutas caírem da árvore para comer."
     },
     "fish_curimbata": {
-      "lake_only": true,
+      "rarity": 1, "lake_only": true,
       "bait": "bait_dough",
       "cm": [30, 60],
       "xp": 9,
@@ -214,7 +214,7 @@
       "fact": "Come o lodinho do fundo e deixa tudo limpo."
     },
     "fish_matrinxa": {
-      "lake_only": true,
+      "rarity": 2, "lake_only": true,
       "bait": "bait_dough",
       "cm": [30, 55],
       "xp": 10,
@@ -232,7 +232,7 @@
       "surface": true
     },
     "fish_cascudo": {
-      "lake_only": true,
+      "rarity": 3, "lake_only": true,
       "bait": "bait_dough",
       "cm": [20, 45],
       "xp": 9,
@@ -249,7 +249,7 @@
       "fact": "O corpo é coberto de plaquinhas, como uma armadura."
     },
     "fish_traira": {
-      "bait": "bait_lure",
+      "rarity": 0, "bait": "bait_lure",
       "cm": [20, 55],
       "xp": 12,
       "nick": "a malandra",
@@ -265,7 +265,7 @@
       "fact": "Fica paradinha esperando a comida passar."
     },
     "fish_tucunare": {
-      "bait": "bait_lure",
+      "rarity": 0, "bait": "bait_lure",
       "cm": [30, 70],
       "xp": 16,
       "nick": "o craque",
@@ -281,7 +281,7 @@
       "fact": "A mancha na cauda parece um olho e confunde quem o persegue."
     },
     "fish_pintado": {
-      "bait": "bait_lure",
+      "rarity": 1, "bait": "bait_lure",
       "cm": [50, 110],
       "xp": 20,
       "nick": "o silencioso",
@@ -297,7 +297,7 @@
       "fact": "Caça à noite, sentindo tudo com os bigodes."
     },
     "fish_aruana": {
-      "lake_only": true,
+      "rarity": 1, "lake_only": true,
       "bait": "bait_lure",
       "cm": [45, 90],
       "xp": 18,
@@ -315,7 +315,7 @@
       "surface": true
     },
     "fish_pirarara": {
-      "lake_only": true,
+      "rarity": 2, "lake_only": true,
       "bait": "bait_lure",
       "cm": [60, 120],
       "xp": 24,
@@ -332,7 +332,7 @@
       "fact": "Tem a cauda vermelha como uma arara e ronca de verdade."
     },
     "fish_poraque": {
-      "lake_only": true,
+      "rarity": 3, "lake_only": true,
       "bait": "bait_lure",
       "cm": [60, 140],
       "xp": 26,
@@ -349,7 +349,7 @@
       "fact": "Parece uma enguia, mas não é: é parente dos peixes de rio daqui."
     },
     "fish_golden": {
-      "bait": "golden_worm",
+      "rarity": 3, "bait": "golden_worm",
       "cm": [20, 40],
       "xp": 30,
       "qty": 1,
