@@ -20,3 +20,8 @@ Vale sobre tudo do plano antigo (`docs/plans/pesca/`).
 Apagado (painel, boia, bolhas quentes, barra com rede, tutorial antigo, protótipo, artes `ui/fishing*` e `fx/fishing_*`, chaves mortas do
 `fishing.json` e do save). Está no git. Sobrou só o que vale: entrega do peixe, geladeira cheia (soltar ou guardar), contadores,
 requisitos `rod`/`fishing_level`, `give_rod` e as ferramentas DEV.
+
+## Ajustes 1 (24/12/2026, `06_AJUSTES_1.md`, local)
+A a F feitas: cartão compacto e X sempre ativo, setas ilustradas, bancadinha com uma folha por escolha, aula fazendo, só o gesto certo faz morder
+(motor), peixes menores e com folga, dicas antes de pegar. Capturas em `build/screenshots/pesca_v2/jogo/<resolução>/`, GIFs `tutorial.gif` e `setas.gif`.
+Pendente: celular de verdade e revisão do Vitor.

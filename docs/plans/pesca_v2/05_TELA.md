@@ -20,8 +20,9 @@ raios de luz em shader leve · plantas e pedras de trás · peixes · linha, isc
 - **Água viva:** bolhas subindo, brilho do sol, partículas; à noite (hora real ≥ 18h) tudo escurece com vaga-lumes e a lua no céu; de manhã névoa clara.
 
 ## Placar
-Atrair: pílula isca ×N (tocar abre a caixa de pesca) · pílula ★ nível · botão do **almanaque** (livro) · X. Briga: nós + barra da patinha · X.
-**Caixa de pesca** (`TackleBox`): bandeja que sobe, três fileiras curtas de ícones (varas, iscas, peças) com o escolhido em dourado; mostra embaixo as sombras de quem pode aparecer; fecha ao tocar fora.
+Atrair: pílula ★ nível · botão do **almanaque** (livro) · X. Briga: nós + barra da patinha · X. O X (`LakeExit`) fica por cima de tudo e sai sempre.
+**Bancadinha** (`lake_bench.gd`, embaixo enquanto mira): três botões Vara · Isca · Ajuda, com o nome do que está na linha; "Acabou!" sem isca; estrela quando o peixe procurado pede outra coisa.
+**Folha da escolha** (`tackle_box.gd`, `tackle_kit.gd`): uma por vez, cartões com o que cada coisa faz, trancado com "Ir", "Quem pode aparecer" no pé, "?" para rever a aula.
 Desafio do dia: pílula pequena sob o placar só ao entrar (2,5 s) e quando avança.
 
 ## Momentos
@@ -34,9 +35,15 @@ Desafio do dia: pílula pequena sob o placar só ao entrar (2,5 s) e quando avan
   acendendo uma a uma, "Novo no almanaque!" com o livro; botões **Pescar mais** (verde) e **Almanaque**. Escapou: sem cartão, balão do Tiro + "Agora você sabe o truque dele!" se aprendeu.
 - Sequência: contador de escamas no canto ("3 seguidos") que brilha; lendário: escurece, vulto enorme cruza a tela, nome numa faixa.
 
-## Tutorial (primeira vez, com a vovó; ≤ 40 s)
-Mãozinha + uma frase por passo: "Arraste e solte" → "Dê pulinhos com a isca" → "Toque agora!" → "Puxe para o lado contrário" (o peixe espera parado até acertar) → "Ele cansou: recolha!" → rede.
-Substitui o `AnglerTutorial`. O lambari não escapa.
+## Tutorial (a vovó ensina fazendo; `lake_tutorial.gd`, "Pular")
+O tempo congela em cada passo até a pessoa fazer: os três botões · mirar · segurar · soltar · subir e descer · o "?" · o "!" · puxar · linha vermelha · os nós ·
+puxar para o outro lado · recolher · rede · no cartão, a personalidade (livro, página do peixe, três peixinhos). Quem já sabia vê só a última parte uma vez.
+Fora da aula: apresentação do peixe nunca pego (nome, fala e dica da briga) e uma dica na primeira vez de cada golpe (`progress.seen["lake_tip:<id>"]`).
+
+## Dicas antes de pegar (06_AJUSTES_1.md, seção F)
+Peixe visto ~1 s: ganha cor e etiqueta. Ao lado do "?": disco do gesto (cinza parado, verde certo, vermelho detesta) com o nome do jeito até ser pego.
+Tocar num peixe mirando: plaquinha (`lake_plate.gd`). Escapou: o motivo no balão do Tiro e "Ver dica". Almanaque: visto abre "Para chamar", tentado abre
+"Para vencer", "Da última vez" com o motivo, "Usar" prepara vara, isca e ajuda.
 
 ## Almanaque (alvo: `alvo_almanaque.png`)
 `FishAlmanac` (`scripts/ui/fish_almanac.gd`), tela cheia própria, por cima da lagoa ou do jogo. Página = `page.webp` esticada só pelo meio liso do papel; conteúdo dentro do retângulo útil.
