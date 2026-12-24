@@ -17,8 +17,23 @@ static var _gradients: Dictionary = {}
 
 static func tex(name: String) -> Texture2D:
 	if not _textures.has(name):
-		_textures[name] = load((OLD if name in OLD_NAMES else V3) % name)
+		if "/" in name:  # peça de outra tela do jogo, ex.: "leash/hud/track"
+			_textures[name] = load("res://assets/sprites/ui/%s.png" % name)
+		else:
+			_textures[name] = load((OLD if name in OLD_NAMES else V3) % name)
 	return _textures[name]
+
+
+## Pílula em três fatias: as pontas (`cap` pixels da arte) não esticam.
+static func pill(on: CanvasItem, name: String, rect: Rect2, cap: float, alpha: float = 1.0) -> void:
+	var texture := tex(name)
+	var full := texture.get_size()
+	var c := minf(cap * rect.size.y / full.y, rect.size.x / 2.0)
+	var tint := Color(1, 1, 1, alpha)
+	on.draw_texture_rect_region(texture, Rect2(rect.position, Vector2(c, rect.size.y)), Rect2(0, 0, cap, full.y), tint)
+	if rect.size.x > c * 2.0:
+		on.draw_texture_rect_region(texture, Rect2(rect.position + Vector2(c, 0), Vector2(rect.size.x - c * 2.0, rect.size.y)), Rect2(cap, 0, full.x - cap * 2.0, full.y), tint)
+	on.draw_texture_rect_region(texture, Rect2(rect.end.x - c, rect.position.y, c, rect.size.y), Rect2(full.x - cap, 0, cap, full.y), tint)
 
 
 static func height_for(texture: Texture2D, width: float) -> float:

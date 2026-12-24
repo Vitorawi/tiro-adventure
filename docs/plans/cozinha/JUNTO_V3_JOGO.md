@@ -130,3 +130,16 @@ Frases: "Corte na linha", "Espere o anel...", "Toque no ovo", "Puxe para o lado"
   `food_lesson`, `ui_style`, `perf_budget`, `content`, `texts`, `scripts_check`. `text_budget_test` falha por motivos antigos (procura a
   bandeja antiga do fogão e fontes de outras telas), sem nada desta etapa.
 - **Pendente:** celular de verdade, sons e revisão do Vitor.
+
+## 11. Ajustes depois do celular (24/12/2026, publicado a pedido do Vitor; valem sobre o resto)
+O Vitor jogou, gostou e pediu: textos fora da frente do jogo, barras no padrão visual e o Tiro sem flutuar.
+- **Textos em volta do Tiro:** o balão fica entre a barra de estrelas e o chapéu, com o rabinho para baixo (`CookHelp.tail_y`,
+  `balloon_h`); na hora certa é o mesmo balão em verde. A palavra do acerto pula ao lado da orelha (`CookStage.word_point`); no objeto
+  só brilho. "Comece aqui" fica na madeira, acima da tigela. Nada de texto por cima de tábua, panela, colher ou tigela.
+- **Barras:** moldura creme com o perfil lido de `ui/leash/hud/track.png` e miolo vazado; faixas azul, verde e vermelha por baixo;
+  ponteiro dourado. Barra de estrelas, "?", X, ×2 e ingredientes usam as peças do Passeio, da cozinha v2 e a estrelinha da Bolinha.
+  Fogão de bancada ilustrado, com o reloginho da etapa no painel. Peças em `tools/art/cozinha_v3/barras.py` (precisa de numpy);
+  fogão e cubos de batata em `fonte/fogao.png` (Scenario, 4 CU).
+- **Tiro na mesa:** as patas passam por cima da beirada e o tronco acaba na linha dela (`barras.py --tiro`, sempre depois de
+  `recorte.py --jogo tiro_chef2.png`). `CookChef._draw` é uma malha presa nas patas: pulinho, respiração e inclinação esticam o
+  corpo. Na entrada ele sobe por trás da mesa e então põe as patas. Nunca volte a mover o desenho inteiro para cima.

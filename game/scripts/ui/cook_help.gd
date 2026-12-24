@@ -9,8 +9,7 @@ const CREAM := Color("fff3dc")
 const WHITE := Color("fffaf0")
 const GOLD := Color("ffd23a")
 const TEXT_PX := 19
-const GO_PX := 25
-const BALLOON_H := 58.0
+const GO_PX := 23
 const BUTTON := Vector2(212, 80)
 const BUTTON_DOWN_H := 68.0
 const DEMO_LOOP := 1.9
@@ -21,6 +20,9 @@ var text := ""
 var style := "tip"
 var icon := ""
 var balloon_rect := Rect2()
+## Ponta do rabinho (logo acima do chapéu do Tiro) e altura do balão com o rabinho; a tela ajusta ao tamanho.
+var tail_y := 130.0
+var balloon_h := 58.0
 
 var _clock := 0.0
 var _hop := 0.0
@@ -246,7 +248,7 @@ func _draw_button() -> void:
 
 # --- Balão ----------------------------------------------------------------------
 
-## Balão com o rabinho para cima, logo abaixo das patinhas do Tiro.
+## Balão do Tiro: fica em cima dele, com o rabinho para baixo, fora da área do jogo. Na hora certa fica verde.
 func _draw_balloon() -> void:
 	if text == "":
 		balloon_rect = Rect2()
@@ -255,24 +257,15 @@ func _draw_balloon() -> void:
 	var px := GO_PX if go else TEXT_PX
 	var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var icon_w := 40.0
-	var want := clampf(width + icon_w + 40.0, 120.0, 344.0)
-	var top := run.counter() + 2.0
-	var hop := 0.0 if Motion.reduced else sin(_hop * PI) * 8.0
-	var content: Rect2
-	if go:
-		balloon_rect = Rect2(180.0 - want / 2.0, top + 6.0 - hop, want, BALLOON_H - 4.0)
-		_three_slice(CookArt.tex("plate_green"), balloon_rect, 90.0)
-		content = Rect2(balloon_rect.position.x, balloon_rect.position.y + 2.0, want, balloon_rect.size.y - 10.0)
-	else:
-		var bubble := CookArt.tex("bubble")
-		var s := (BALLOON_H + 4.0) / bubble.get_height()
-		want = maxf(want, 285.0 * s)
-		balloon_rect = Rect2(180.0 - want / 2.0, top, want, BALLOON_H + 4.0)
-		_bubble_slices(bubble, balloon_rect, s, Color("ffe79a") if style == "warn" else Color.WHITE)
-		content = Rect2(balloon_rect.position.x, top + 35.0 * s, want, (177.0 - 35.0 - 8.0) * s)
+	var bubble := CookArt.tex("bubble_down_go" if go else "bubble_down")
+	var s := balloon_h / bubble.get_height()
+	var want := maxf(clampf(width + icon_w + 40.0, 120.0, 344.0), 285.0 * s)
+	var hop := 0.0 if Motion.reduced else sin(_hop * PI) * 6.0
+	balloon_rect = Rect2(180.0 - want / 2.0, maxf(58.0, tail_y - balloon_h - hop), want, balloon_h)
+	_bubble_slices(bubble, balloon_rect, s, Color("ffe79a") if style == "warn" else Color.WHITE)
 	var total := width + icon_w + 6.0
-	var x := content.position.x + (content.size.x - total) / 2.0
-	var mid := content.position.y + content.size.y / 2.0
+	var x := balloon_rect.position.x + (want - total) / 2.0
+	var mid := balloon_rect.position.y + 72.0 * s
 	_draw_icon(Vector2(x + icon_w / 2.0, mid), go)
 	var at := Vector2(x + icon_w + 6.0, mid + FONT.get_ascent(px) * 0.5 - FONT.get_descent(px) * 0.5)
 	if go:
@@ -280,16 +273,6 @@ func _draw_balloon() -> void:
 		draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, WHITE)
 	else:
 		draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, INK)
-
-
-## Três fatias na horizontal: as pontas não esticam.
-func _three_slice(texture: Texture2D, rect: Rect2, cap: float) -> void:
-	var size := texture.get_size()
-	var s := rect.size.y / size.y
-	var c := minf(cap * s, rect.size.x / 2.0)
-	draw_texture_rect_region(texture, Rect2(rect.position, Vector2(c, rect.size.y)), Rect2(0, 0, cap, size.y))
-	draw_texture_rect_region(texture, Rect2(rect.position + Vector2(c, 0), Vector2(rect.size.x - c * 2.0, rect.size.y)), Rect2(cap, 0, size.x - cap * 2.0, size.y))
-	draw_texture_rect_region(texture, Rect2(rect.end.x - c, rect.position.y, c, rect.size.y), Rect2(size.x - cap, 0, cap, size.y))
 
 
 ## Cinco fatias: pontas e rabinho do meio inteiros, só os dois trechos lisos esticam.
@@ -313,14 +296,14 @@ func _draw_icon(at: Vector2, go: bool) -> void:
 	var finger := at
 	match icon:
 		"slice", "pumpkin":
-			_icon_arrow(at + Vector2(-9, -14), at + Vector2(-9, 14), line)
+			_icon_arrow(at + Vector2(-9, 0), PI / 2.0, 30.0)
 			finger = at + Vector2(6, -6 + move * 8.0)
 		"pull":
-			_icon_arrow(at + Vector2(-16, -12), at + Vector2(16, -12), line)
+			_icon_arrow(at + Vector2(0, -9), 0.0, 34.0)
 			finger = at + Vector2(move * 9.0, -2)
 		"corn":
-			_icon_arrow(at + Vector2(0, -13), at + Vector2(17, -13), line)
-			_icon_arrow(at + Vector2(0, -13), at + Vector2(-17, -13), line)
+			_icon_arrow(at + Vector2(10, -10), 0.0, 20.0)
+			_icon_arrow(at + Vector2(-10, -10), PI, 20.0)
 			finger = at + Vector2(move * 11.0, -3)
 		"cream":  # mãozinha seguindo um pontilhado em curva
 			for i in 6:
@@ -342,11 +325,13 @@ func _draw_icon(at: Vector2, go: bool) -> void:
 	draw_texture_rect(hand, Rect2(finger.x - 12, finger.y - 1, 19, CookArt.height_for(hand, 19)), false)
 
 
-func _icon_arrow(a: Vector2, b: Vector2, tint: Color) -> void:
-	draw_line(a, b, tint, 3.5, true)
-	var dir := (b - a).normalized()
-	var side := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([b + dir * 4, b - dir * 5 + side * 5, b - dir * 5 - side * 5]), tint)
+## A seta dourada do jogo, no tamanho do ícone.
+func _icon_arrow(at: Vector2, angle: float, length: float) -> void:
+	var arrow := CookArt.tex("arrow")
+	var h := CookArt.height_for(arrow, length)
+	draw_set_transform(at, angle)
+	draw_texture_rect(arrow, Rect2(-length / 2.0, -h / 2.0, length, h), false)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw() -> void:

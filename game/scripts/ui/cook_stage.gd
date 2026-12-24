@@ -9,7 +9,9 @@ const CREAM := Color("fff3dc")
 const GOLD := Color("ffd83d")
 const GREEN := Color("57b53c")
 const RING_GREEN := Color("6be03f")
-const JUDGE_COLORS := [Color("e2584a"), Color("e99a12"), Color("3f8c33")]
+## Fogão: largura em relação à panela e a altura do desenho em que o fundo da panela encosta na grelha.
+const STOVE_W := 1.1
+const STOVE_SEAT := 0.5
 
 var run: CookPlay.Run
 ## Com área, desenha só a tigela pronta (cartões): o desenho perfeito ou, com `preview_played`, o que a pessoa fez.
@@ -39,6 +41,7 @@ var _shake := 0.0
 var part := ""
 var _parts: Dictionary = {}
 var _signature: Array = []
+var _arcs: Dictionary = {}
 static var _styles: Dictionary = {}
 static var _units: Dictionary = {}
 static var _flame_mesh: ArrayMesh
@@ -167,9 +170,10 @@ func apply(event: Dictionary) -> void:
 		"judge":
 			var q := int(event.q)
 			var at: Vector2 = event.pos
-			at = Vector2(clampf(at.x, 66.0, 294.0), maxf(at.y, run.counter() + 92.0))  # nunca atrás do balão do Tiro
+			# No objeto só brilho; a palavra pula ao lado do Tiro, para nunca tapar o jogo.
+			burst(at, [0, 4, 10][q], Color("fff1a0"), "spark")
 			_texts.clear()
-			_texts.append({"q": q, "pos": at, "word": str(event.word), "t": 0.0})
+			_texts.append({"q": q, "pos": word_point(), "word": str(event.word), "t": 0.0})
 			if q == 0 and not still:
 				_shake = 0.22
 		"mult":
@@ -224,6 +228,11 @@ func apply(event: Dictionary) -> void:
 		"cloche_up":
 			var bw := run.bowl()
 			burst(Vector2(float(bw.cx), float(bw.cy)), 26, Color("ffd84a"), "spark")
+
+
+## Lugar da palavra do acerto: na altura da orelha do Tiro, à esquerda, longe da tábua, da panela e da tigela.
+func word_point() -> Vector2:
+	return Vector2(64.0, maxf(run.counter() - 116.0, 134.0))
 
 
 func burst(at: Vector2, count: int, tint: Color, kind: String = "dot") -> void:
@@ -751,23 +760,35 @@ func _draw_guides(g: String, cy: float) -> void:
 
 
 ## Medidor em coluna (azul falta, verde certo, vermelho passou) com o ponteiro.
+## Faixa colorida com o brilho das barras do jogo, por baixo da moldura (que tem o miolo vazado).
+func _zone(points: PackedVector2Array, uvs: PackedVector2Array, name: String) -> void:
+	draw_colored_polygon(points, Color.WHITE, uvs, CookArt.tex(name))
+
+
+func _zone_rect(x: float, y0: float, y1: float, name: String) -> void:
+	var r := 9.5
+	_zone(PackedVector2Array([Vector2(x - r, y0), Vector2(x - r, y1), Vector2(x + r, y1), Vector2(x + r, y0)]),
+		PackedVector2Array([Vector2(0.5, 0), Vector2(0.5, 0), Vector2(0.5, 1), Vector2(0.5, 1)]), name)
+
+
 func _draw_meter_column(level: float, target: float, band: float, top: float, bot: float) -> void:
 	var a := target - band
 	var b := target + band
-	var x := 334.0
+	var x := 336.0
 	var at := func(v: float) -> float: return bot - (bot - top) * v
-	var inside := level >= a and level <= b
-	_line(Vector2(x, top), Vector2(x, bot), Color("5b3013"), 28)
-	_line(Vector2(x, top), Vector2(x, bot), CREAM, 22)
-	draw_rect(Rect2(x - 7, at.call(a), 14, at.call(0.0) - at.call(a)), Color("8fb0cc"))
-	draw_rect(Rect2(x - 7, at.call(1.0), 14, at.call(b) - at.call(1.0)), Color("ff6f55"))
-	if inside:
-		draw_rect(Rect2(x - 12, at.call(b) - 3, 24, at.call(a) - at.call(b) + 6), Color(0.55, 1.0, 0.29, 0.55))
-	draw_rect(Rect2(x - 9, at.call(b), 18, at.call(a) - at.call(b)), Color("57cf3a"))
-	_at(Vector2(x - 15, at.call(level)))
-	var points := PackedVector2Array([Vector2(-20, -12), Vector2(8, 0), Vector2(-20, 12)])
-	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), Color("6b3508"), 6, true)
-	draw_colored_polygon(points, Color("ffc93a"))
+	_zone_rect(x, at.call(a), bot + 9.5, "zone_blue")
+	_zone_rect(x, top - 9.5, at.call(b), "zone_red")
+	_zone_rect(x, at.call(b), at.call(a), "zone_green")
+	if level >= a and level <= b:
+		draw_rect(Rect2(x - 9, at.call(b), 18, at.call(a) - at.call(b)), Color(1, 1, 0.75, 0.3 + 0.2 * sin(_clock * 12.0)))
+	var frame := CookArt.tex("gauge_col")
+	var cap := 48.0
+	var h := frame.get_height()
+	draw_texture_rect_region(frame, Rect2(x - 16, top - 16, 32, 16), Rect2(0, 0, 96, cap))
+	draw_texture_rect_region(frame, Rect2(x - 16, top, 32, bot - top), Rect2(0, cap, 96, h - cap * 2.0))
+	draw_texture_rect_region(frame, Rect2(x - 16, bot, 32, 16), Rect2(0, h - cap, 96, cap))
+	_at(Vector2(x - 12, at.call(level)), -PI / 2.0)
+	_img(CookArt.tex("pointer"), Rect2(-13, -25, 26, 25))
 	_pop()
 
 
@@ -783,14 +804,12 @@ func _draw_stir() -> void:
 	var rx: float = q.rx
 	var ry: float = q.ry
 	var by := qy + qh
-	_rounded(Rect2(qx - 6, qy + qh * 0.52, qw + 12, qh * 0.54), 24, Color("4a3830"), Color("2b1710"), 4)
-	_glow(Vector2(180, by - 16), qw * 0.42, 0.8)
+	_draw_stove(q)
+	_glow(Vector2(180, by - 30), qw * 0.42, 0.55)
 	for i in 9:
 		var k := (i - 4) / 4.0
-		_flame(Vector2(180 + k * qw * 0.33, by + 9 - k * k * 30.0), 14, 34 + (0.0 if Motion.reduced else sin(_clock * 11.0 + i * 2.3) * 6.0))
+		_flame(Vector2(180 + k * qw * 0.33, by - 4 - k * k * 34.0), 14, 34 + (0.0 if Motion.reduced else sin(_clock * 11.0 + i * 2.3) * 6.0))
 	_img(CookArt.tex("pot"), Rect2(qx, qy, qw, qh))
-	for side: int in [-1, 1]:
-		_line(Vector2(180 + side * qw * 0.43, by + 6), Vector2(180 + side * qw * 0.25, by - 12), Color("1f120c"), 11)
 	_textured_oval(CookArt.radial(color.lightened(0.28), color, dark), center, rx, ry)
 	_at(center, 0.0, Vector2(1, ry / rx))
 	for i in 3:
@@ -867,7 +886,7 @@ func _chunk(at: Vector2, s: float, item: String, rot: float) -> void:
 		"banana":
 			_coin(s * 0.52, s * 0.42)
 		"potato":
-			_rounded(Rect2(-s / 2.0, -s / 2.0, s, s * 0.85), 8, Color("f3d58c"), Color("8a5a24"), 2)
+			_img(CookArt.tex("potato_cube_%d" % (1 + int(s) % 3)), Rect2(-s / 2.0, -s / 2.0, s, s))
 		_:
 			var tint := item_color(item)
 			_oval(Vector2.ZERO, s * 0.45, s * 0.32, tint, tint.darkened(0.45), 1.25)
@@ -925,7 +944,40 @@ func _draw_flow(q: Dictionary) -> void:
 		_pop()
 
 
-## Medidor em arco acima da panela e a barra do tempo embaixo.
+## Fogão de bancada debaixo da panela; o relógio da etapa fica no painel dele, entre os botões.
+func _draw_stove(q: Dictionary) -> void:
+	var stove := CookArt.tex("stove")
+	var w: float = float(q.w) * STOVE_W
+	var h := CookArt.height_for(stove, w)
+	var top: float = float(q.y) + float(q.h) - h * STOVE_SEAT
+	_shadow(180, top + h * 0.97, w * 0.48, 9)
+	_img(stove, Rect2(180 - w / 2.0, top, w, h))
+	var k := clampf(run.stir_t / float(run.d.stir.time), 0.0, 1.0)
+	var bar := Rect2(180 - w * 0.15, top + h * 0.79 - 12.0, w * 0.30, 24)
+	CookArt.pill(self, "leash/hud/track", bar, 36)
+	var inner := bar.grow(-6.5)
+	CookArt.pill(self, "leash/hud/fill", Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * (1.0 - k)), inner.size.y)), 21)
+
+
+## Pedaço do arco (ângulos a..b) em polígono com o brilho atravessado; guardado, porque as faixas não mudam na partida.
+func _arc_zone(center: Vector2, radius: float, a: float, b: float, name: String) -> void:
+	var key := [center, radius, a, b]
+	if not _arcs.has(key):
+		if _arcs.size() > 24:
+			_arcs.clear()
+		var points := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for i in 17:
+			points.append(center + Vector2.from_angle(lerpf(a, b, i / 16.0)) * (radius + 9.5))
+			uvs.append(Vector2(0.5, 0))
+		for i in 17:
+			points.append(center + Vector2.from_angle(lerpf(b, a, i / 16.0)) * (radius - 9.5))
+			uvs.append(Vector2(0.5, 1))
+		_arcs[key] = [points, uvs]
+	_zone(_arcs[key][0], _arcs[key][1], name)
+
+
+## Medidor em arco acima da panela: faixas embaixo, moldura creme por cima e o ponteiro dourado.
 func _draw_stir_meter(q: Dictionary) -> void:
 	var cfg: Dictionary = run.d.stir
 	var radius: float = float(q.w) * 0.62
@@ -935,24 +987,20 @@ func _draw_stir_meter(q: Dictionary) -> void:
 	var meter_max := float(cfg.meter_max)
 	var at := func(v: float) -> float: return a0 + (a1 - a0) * clampf(v / meter_max, 0.0, 1.0)
 	var g := run.green()
-	draw_arc(center, radius, a0, a1, 48, Color("5b3013"), 26, true)
-	draw_arc(center, radius, a0, a1, 48, CREAM, 20, true)
-	draw_arc(center, radius, a0, at.call(g.x), 32, Color("8fb0cc"), 13, true)
-	draw_arc(center, radius, at.call(g.y), a1, 32, Color("ff6f55"), 13, true)
-	var ok := run.speed_n >= g.x and run.speed_n <= g.y
-	if ok:
-		draw_arc(center, radius, at.call(g.x), at.call(g.y), 32, Color(0.55, 1.0, 0.29, 0.5), 22, true)
-	draw_arc(center, radius, at.call(g.x), at.call(g.y), 32, Color("57cf3a"), 13, true)
+	var cap := 9.5 / radius
+	_arc_zone(center, radius, a0 - cap, at.call(g.x), "zone_blue")
+	_arc_zone(center, radius, at.call(g.y), a1 + cap, "zone_red")
+	_arc_zone(center, radius, at.call(g.x), at.call(g.y), "zone_green")
+	if run.speed_n >= g.x and run.speed_n <= g.y:
+		draw_arc(center, radius, at.call(g.x), at.call(g.y), 24, Color(1, 1, 0.75, 0.28 + 0.16 * sin(_clock * 12.0)), 17)
+	var frame := CookArt.tex("gauge_arc")
+	var k := radius / 213.28
+	var w := frame.get_width() / 3.0 * k
+	_img(frame, Rect2(180 - w / 2.0, center.y - (213.28 + 16.0) * k, w, frame.get_height() / 3.0 * k))
 	var a: float = at.call(run.speed_n)
-	_at(center + Vector2.from_angle(a) * radius, a + PI / 2.0)
-	var pointer := PackedVector2Array([Vector2(-13, -22), Vector2(13, -22), Vector2(0, 7)])
-	draw_polyline(PackedVector2Array([pointer[0], pointer[1], pointer[2], pointer[0]]), Color("6b3508"), 7, true)
-	draw_colored_polygon(pointer, Color("ffc93a"))
+	_at(center + Vector2.from_angle(a) * (radius + 1.0), a + PI / 2.0)
+	_img(CookArt.tex("pointer"), Rect2(-15, -25, 30, 29))
 	_pop()
-	var k := clampf(run.stir_t / float(cfg.time), 0.0, 1.0)
-	var ty := minf(run.h - 16.0, float(q.y) + float(q.h) + 22.0)
-	_rounded(Rect2(108, ty - 8, 144, 16), 8, Color("5b3013"))
-	_rounded(Rect2(111, ty - 5, maxf(10.0, 138.0 * (1.0 - k)), 10), 5, CREAM)
 
 
 # --- Montar -------------------------------------------------------------------
@@ -1231,8 +1279,8 @@ func _draw_piping(q: Dictionary) -> void:
 	if run.path_at < 4:
 		var a := run.path_point(0)
 		var hop := 0.0 if Motion.reduced else absf(sin(_clock * 4.0)) * 6.0
-		var x := maxf(72.0, a.x - 80.0 - hop)
-		var y := a.y - 44.0 * k - hop
+		var x := maxf(76.0, a.x - 92.0)
+		var y: float = float(q.y) - 22.0 - hop  # na madeira, acima da tigela: a seta entra, o texto não tapa o prato
 		_line(Vector2(x + 34, y + 12), a + Vector2(-14 - hop, -9 - hop), INK, 9)
 		_line(Vector2(x + 34, y + 12), a + Vector2(-14 - hop, -9 - hop), Color("ffe9a0"), 5)
 		_arrow_head(a + Vector2(-14 - hop, -9 - hop), (a - Vector2(x + 34, y + 12)).angle(), Color("ffe9a0"))
@@ -1373,7 +1421,7 @@ func _rays(q: Dictionary) -> void:
 ## Cartãozinho "vai ficar assim" no canto da bancada.
 func _draw_model() -> void:
 	var size := Vector2(96, 82)
-	_rounded(Rect2(-size / 2.0, size), 12, CREAM, INK, 3)
+	_rounded(Rect2(-size / 2.0, size), 14, CREAM, Color("8a4d12"), 3)
 	_oval(Vector2(0, -8), 40, 25, color)
 	draw_perfect(Vector2(0, -8), 0.27)
 	var name := str(CookPlay.design(run.design).name)
@@ -1389,68 +1437,49 @@ func _star_x(i: int) -> float:
 	return 26.0 + 202.0 * (i + 1) / 3.0 - 12.0
 
 
-func _draw_star(at: Vector2, radius: float, fill: Color, outline: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 10:
-		var a := -PI / 2.0 + i * PI / 5.0
-		points.append(at + Vector2.from_angle(a) * (radius * 0.52 if i % 2 else radius))
-	var closed := points.duplicate()
-	closed.append(points[0])
-	draw_polyline(closed, outline, 7, true)
-	draw_colored_polygon(points, fill)
-
-
 func _draw_hud() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	var rect := Rect2(10, 12, 238, 44)
-	_rounded(Rect2(rect.position + Vector2(0, 4), rect.size), 22, Color(0.27, 0.11, 0.016, 0.35))
-	_rounded(rect, 22, CREAM, INK, 3)
-	var bx := 26.0
-	var bw := 202.0
-	var by := rect.position.y + 15.0
-	_rounded(Rect2(bx, by, bw, 14), 7, Color("e3c9a0"))
+	var rect := Rect2(8, 12, 240, 44)
+	CookArt.pill(self, "leash/hud/track", rect, 36)
 	if _shown > 0.005:
-		_rounded(Rect2(bx, by, maxf(14.0, bw * _shown), 14), 7, Color("ffc02c"))
+		CookArt.pill(self, "leash/hud/fill", Rect2(20, 23.5, maxf(21.0, 6.0 + 202.0 * _shown), 21), 21)
 	var cuts := run.cuts()
 	var list: Array = [cuts.first, cuts.second, cuts.third]
 	var f := run.fraction()
 	var next := float(cuts.second) if f < float(cuts.second) else (float(cuts.third) if f < float(cuts.third) else 0.0)
 	var blink := run.gold() and next > 0.0 and (run.score + CookPlay.gain(2, int(run.d.gold_weight), run.combo + 1)) / run.max_total >= next
-	if blink and sin(_clock * 10.0) > 0.0:
-		_rounded(rect, 22, Color(0, 0, 0, 0), Color("ff5a36"), 5)
 	for i in 3:
 		var on := f >= float(list[i]) - 1e-9
-		var r := (18.0 if on else 15.0) * (1.0 + sin(_star_pop[i] * PI) * 0.6) * (1.0 + sin(_clock * 10.0) * 0.12 if blink and float(list[i]) == next else 1.0)
-		_draw_star(Vector2(_star_x(i), rect.position.y + 21.0), r, Color("ffcc2b") if on else Color("b9b2ac"), INK)
+		var at := Vector2(_star_x(i), rect.position.y + 21.0)
+		var wanted := blink and float(list[i]) == next
+		if wanted:
+			_glow(at, 30.0 + sin(_clock * 10.0) * 5.0)
+		var r := (21.0 if on else 18.0) * (1.0 + sin(_star_pop[i] * PI) * 0.6) * (1.0 + sin(_clock * 10.0) * 0.12 if wanted else 1.0)
+		_fit(CookArt.tex("star_on" if on else "star_off"), at, Vector2(r, r) * 2.0)
 	# Ingredientes que ainda vão para a tábua, empilhados à direita.
 	if run.stage == 0:
 		var rest := run.ings.slice(run.at + 1)
 		for i in rest.size():
 			var ing: Dictionary = rest[i]
-			var at := Vector2(332, run.counter() - 26.0 - (rest.size() - 1 - i) * 52.0)
-			_oval(at, 25, 23, Color(1.0, 0.95, 0.86, 0.95), INK, 1.5)
+			var at := Vector2(332, run.counter() - 28.0 - (rest.size() - 1 - i) * 50.0)
+			_fit(CookArt.tex("leash/hud/ring"), at, Vector2(52, 52))
 			var icon: Texture2D = CookArt.tex(str(ing.art)) if ing.has("art") else (CookArt.tex(str(ing.item)) if str(ing.item) in ["egg", "pumpkin", "corn", "oat"] else CookArt.item_icon(str(ing.item)))
-			_fit(icon, at, Vector2(40, 36))
+			_fit(icon, at, Vector2(36, 32))
 
 
+## Sequência ×1,5 / ×2 na pílula dourada dos outros minigames.
 func _draw_badge() -> void:
 	if run.mult <= 1.0 or run.stage == 2:
 		return
-	var at := Vector2(326, maxf(90.0, run.counter() - 150.0))
-	if run.stage == 0 and run.ings.size() - run.at > 1:
-		at.x = 30.0
-	var k := 1.0 + sin(_badge_pop * PI) * 0.45
-	_at(at, 0.0, Vector2(k, k))
-	for i in 8:
-		var a := i / 8.0 * TAU + (0.0 if Motion.reduced else _clock * 0.8)
-		_line(Vector2.from_angle(a) * 33.0, Vector2.from_angle(a) * 40.0, Color("ffe36a"), 4)
-	draw_circle(Vector2.ZERO, 30, INK)
-	draw_circle(Vector2.ZERO, 27, Color("ff8a1f"))
-	draw_arc(Vector2.ZERO, 23, 0, TAU, 32, Color("ffd08a"), 2.5, true)
-	word("×" + str(run.mult).replace(".0", "").replace(".", ","), Vector2.ZERO, 22 if run.mult == 1.5 else 26)
+	var at := Vector2(322, maxf(134.0, run.counter() - 166.0))
+	var k := (1.0 if run.mult < 2.0 else 1.12) + sin(_badge_pop * PI) * 0.4
+	_at(at, sin(_clock * 3.0) * 0.04 if not Motion.reduced else 0.0, Vector2(k, k))
+	CookArt.pill(self, "cook_v2/cv_pill_gold", Rect2(-31, -18, 62, 36), 40)
+	word("×" + str(run.mult).replace(".0", "").replace(".", ","), Vector2(0, 0), 21, Color("fffaf0"), 1.0, Color("7a3c05"))
 	_pop()
 
 
+## Palavra do acerto numa pílula do jogo: verde, dourada ou vermelha.
 func _draw_texts() -> void:
 	for t: Dictionary in _texts:
 		var age: float = t.t
@@ -1458,14 +1487,15 @@ func _draw_texts() -> void:
 		var s := 0.5 + k * 0.5 + sin(k * PI) * 0.18
 		var alpha := clampf((0.8 - age) / 0.22, 0.0, 1.0)
 		var value: String = t.word
-		var width := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 30.0
-		_at((t.pos as Vector2) - Vector2(0, age * 22.0), -0.09, Vector2(s, s))
-		_rounded(Rect2(-width / 2.0, -20, width, 40), 20, Color(Color.WHITE, alpha), Color(INK, alpha), 3)
-		_rounded(Rect2(-width / 2.0 + 5, -15, width - 10, 30), 15, Color(JUDGE_COLORS[int(t.q)], alpha))
-		draw_string(FONT, Vector2(-width / 2.0 + 15, 8), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, alpha))
+		var px := 19
+		var width := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 30.0
+		var at: Vector2 = t.pos
+		at.x = maxf(at.x, width / 2.0 + 6.0)
+		_at(at - Vector2(0, minf(8.0, age * 22.0)), -0.07, Vector2(s, s))
+		CookArt.pill(self, ["cook_v2/cv_pill_missing", "cook_v2/cv_pill_gold", "cook_v2/cv_pill_ok"][int(t.q)], Rect2(-width / 2.0, -18, width, 36), 38, alpha)
+		word(value, Vector2.ZERO, px, Color("fffaf0"), alpha, [Color("7a1f12"), Color("7a3c05"), Color("12471a")][int(t.q)])
 		if int(t.q) == 2:
-			_img(CookArt.tex("sparkle"), Rect2(width / 2.0 - 4, -32, 17, 21), alpha)
-			_img(CookArt.tex("sparkle"), Rect2(-width / 2.0 - 14, 6, 13, 16), alpha)
+			_img(CookArt.tex("sparkle"), Rect2(width / 2.0 - 6, -28, 15, 19), alpha)
 		_pop()
 
 

@@ -354,7 +354,7 @@ class Run extends RefCounted:
 	# Picar ---
 
 	func chop_y() -> float:
-		return counter() + clampf((h - counter()) * 0.43, 162.0, 180.0)
+		return counter() + clampf((h - counter()) * 0.4, 146.0, 174.0)
 
 	func strip() -> Dictionary:
 		var hits := int(ing().hits)
@@ -375,9 +375,9 @@ class Run extends RefCounted:
 		var size: Array = d.art.pot
 		var ratio := float(size[1]) / float(size[0])
 		var avail := h - counter()
-		var pw := minf(344.0, (avail - 88.0 - 34.0) / ratio)
+		var pw := minf(344.0, (avail - 76.0) / (ratio + 0.24))  # em cima o medidor, embaixo a frente do fogão
 		var ph := pw * ratio
-		var top := counter() + clampf((avail - ph) * 0.5, 88.0, 104.0)
+		var top := counter() + clampf(76.0 + (avail - 76.0 - pw * (ratio + 0.24)) * 0.4, 76.0, 104.0)
 		return {"x": 180.0 - pw * 0.5, "y": top, "w": pw, "h": ph, "cx": 180.0, "cy": top + ph * 0.425, "rx": pw * 0.367, "ry": ph * 0.315}
 
 	func green() -> Vector2:

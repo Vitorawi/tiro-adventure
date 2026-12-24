@@ -1,13 +1,18 @@
 class_name CookChef
 extends Node2D
 ## O Tiro chef atrás da bancada: os 16 desenhos `chef_*` (460x460, mesma linha de bancada e mesmo eixo), trocados a seco.
+## A base NUNCA sai da mesa: pulinho, respiração e inclinação esticam o corpo a partir das patas (malha em `_draw`), em vez
+## de levantar o desenho; na entrada ele sobe por trás da beirada, cortado na linha dela.
 ## Respira com as patas presas na bancada, pisca, inclina a cabeça, acompanha o dedo e reage aos acertos.
 ## Posição do nó = eixo do desenho em cima da linha da bancada. A tela chama `advance(dt)`.
 
 const DIR := "res://assets/sprites/ui/cook_together/v3/chef_%s.png"
 const FRAME := 460.0
 ## Ponto do desenho que fica na linha da bancada (as patas passam um pouco abaixo dela).
-const ANCHOR := Vector2(230.0, 451.0)
+const ANCHOR := Vector2(230.0, 440.0)
+## Do alto do chapéu até a linha da mesa, em partes do tamanho.
+const TALL := 0.935
+const ROWS := 20
 const POSES := ["idle", "blink_1", "blink_2", "tilt", "happy", "laugh", "party_1", "party_2", "sniff_1", "sniff_2",
 	"lick_1", "lick_2", "oops", "shy", "point", "wave"]
 ## reação: [duração, altura do pulinho]
@@ -38,6 +43,7 @@ var _lean := 0.0
 var _lean_v := 0.0
 var _rise := 0.0
 var _rise_v := 0.0
+var _planted := true
 var _weak_row := 0
 var _lick_in := 6.0
 
@@ -60,7 +66,8 @@ func enter() -> void:
 	if Motion.reduced:
 		react("wave")
 		return
-	_rise = size * 0.62
+	_rise = size * 0.95
+	_planted = false
 	_rise_v = 0.0
 	react("wave")
 
@@ -113,6 +120,9 @@ func advance(dt: float) -> void:
 	if absf(_rise) > 0.01 or absf(_rise_v) > 0.01:
 		_rise_v += (-_rise * 120.0 - _rise_v * 13.0) * dt
 		_rise += _rise_v * dt
+		if not _planted and _rise <= 0.5:
+			_planted = true  # as patas batem na mesa
+			_squash = 1.0
 	var next := _pose_now()
 	if next != pose:
 		pose = next
@@ -173,18 +183,56 @@ func maybe_lick() -> void:
 
 
 func _draw() -> void:
-	var tex := texture(pose)
 	var k := size / FRAME
-	var breathe := 1.0
-	var squash := 0.0
-	var lift := 0.0
+	var widen := 0.0
+	var lift := maxf(0.0, -_rise) * 0.5  # a mola que passa do ponto estica o corpo, não o tira da mesa
 	if not Motion.reduced:
-		breathe = 1.0 + (0.5 - 0.5 * cos(_t * TAU / 2.6)) * 0.015
-		squash = sin(_squash * PI) * 0.07 if _squash > 0.0 else 0.0
+		lift += (0.5 - 0.5 * cos(_t * TAU / 2.6)) * size * 0.014
+		if _squash > 0.0:
+			widen = sin(_squash * PI) * 0.05
+			lift -= sin(_squash * PI) * size * 0.05
 		if _hop_t > 0.0:
-			lift = sin(_hop_t * PI) * _hop
-			squash -= sin(_hop_t * PI) * 0.045
-	var factor := Vector2(k * (1.0 + squash), k * breathe * (1.0 - squash))
-	draw_set_transform(Vector2(_lean, _rise - lift), 0.0, factor)
-	draw_texture(tex, -ANCHOR)
-	draw_set_transform(Vector2.ZERO)
+			lift += sin(_hop_t * PI) * _hop
+			widen -= sin(_hop_t * PI) * 0.03
+	var sunk := maxf(0.0, _rise)
+	# Sombra de contato na madeira, embaixo das patas.
+	var shade := clampf(1.0 - sunk / (size * 0.5), 0.0, 1.0)
+	draw_texture_rect(_contact(), Rect2(-size * 0.31, -size * 0.022, size * 0.62, size * 0.085), false, Color(1, 1, 1, shade))
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var last_y := -INF
+	var last_v := 0.0
+	for i in ROWS + 1:
+		var v := i / float(ROWS)
+		var row := v * FRAME
+		var free := smoothstep(0.0, 1.0, clampf((425.0 - row) / 190.0, 0.0, 1.0))  # 0 nas patas, 1 na cabeça
+		var y := (row - ANCHOR.y) * k - lift * free + sunk
+		var done := false
+		if not _planted and y > 0.0:  # ainda atrás da beirada: corta na linha da mesa
+			if last_y >= 0.0 or i == 0:
+				break
+			v = lerpf(last_v, v, -last_y / (y - last_y))
+			y = 0.0
+			done = true
+		var x := ANCHOR.x * k * (1.0 + widen * free)
+		var shift := _lean * free
+		points.append(Vector2(shift - x, y))
+		points.append(Vector2(shift + (FRAME - ANCHOR.x) * k * (1.0 + widen * free), y))
+		uvs.append(Vector2(0, v))
+		uvs.append(Vector2(1, v))
+		var n := points.size()
+		if n >= 4:
+			indices.append_array([n - 4, n - 3, n - 1, n - 4, n - 1, n - 2])
+		last_y = y
+		last_v = v
+		if done:
+			break
+	if indices.is_empty():
+		return
+	var colors := PackedColorArray([Color.WHITE])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors, uvs, PackedInt32Array(), PackedFloat32Array(), texture(pose).get_rid())
+
+
+static func _contact() -> Texture2D:
+	return CookArt.radial(Color(0.24, 0.09, 0.01, 0.62), Color(0.24, 0.09, 0.01, 0.34), Color(0.24, 0.09, 0.01, 0.0))

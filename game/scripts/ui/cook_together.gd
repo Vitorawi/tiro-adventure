@@ -139,31 +139,17 @@ func _build() -> void:
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help_button.add_child(mark)
 	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_quit_button = _round_button("QuitButton", pause)
-	var cross := Control.new()
-	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cross.draw.connect(func() -> void:
-		var c := cross.size / 2.0
-		var r := cross.size.x * 0.17
-		for line: Array in [[Color("4a2410"), 9.0], [Color("e2584a"), 5.0]]:
-			cross.draw_line(c + Vector2(-r, -r), c + Vector2(r, r), line[0], line[1], true)
-			cross.draw_line(c + Vector2(r, -r), c + Vector2(-r, r), line[0], line[1], true))
-	_quit_button.add_child(cross)
-	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_quit_button = _round_button("QuitButton", pause, "leash/hud/close")
 
 
-func _round_button(node_name: String, action: Callable) -> Button:
+## Botões redondos do topo com a arte dos outros minigames.
+func _round_button(node_name: String, action: Callable, art: String = "circle") -> Button:
 	var button := BagUi.plain_button(action)
 	button.name = node_name
 	button.focus_mode = Control.FOCUS_NONE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("fff3dc")
-	box.border_color = Color("4a2410")
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(30)
-	box.shadow_color = Color(0.27, 0.11, 0.016, 0.35)
-	box.shadow_size = 1
-	box.shadow_offset = Vector2(0, 4)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var box := StyleBoxTexture.new()
+	box.texture = CookArt.tex(art)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		button.add_theme_stylebox_override(state, box)
 	button.visible = false
@@ -749,7 +735,10 @@ func _layout() -> void:
 	world.scale = Vector2(_scale, _scale)
 	world.position = Vector2(roundf((size.x - 360.0 * _scale) / 2.0), roundf(maxf(0.0, size.y - h * _scale) / 2.0))
 	chef.position = Vector2(180.0, run.counter())
-	chef.size = clampf(214.0 - (780.0 - h) * 0.3, 168.0, 214.0)
+	# O balão mora entre a barra de estrelas e o chapéu: em tela baixa o Tiro encolhe um pouco para caber.
+	help.balloon_h = 58.0 if h >= 740.0 else 50.0
+	chef.size = clampf((run.counter() - 62.0 - help.balloon_h) / CookChef.TALL, 140.0, 214.0)
+	help.tail_y = run.counter() - chef.size * CookChef.TALL + 2.0
 	for entry: Array in [[_help_button, Vector2(278, 34)], [_quit_button, Vector2(328, 34)]]:
 		var button: Button = entry[0]
 		var side := maxf(46.0, 44.0 * _scale)

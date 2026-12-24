@@ -251,8 +251,12 @@ func _designs() -> void:
 func _tiro() -> void:
 	var current := await open(["carrot", "potato"], "puppy_mash", "Papinha", "recipe:puppy_mash", false)
 	start(current)
-	wait_game(2.5)
 	var chef: Node2D = current.get("chef")
+	chef.call("enter")
+	for i in 10:  # sobe por trás da mesa e põe as patas nela
+		current.call("advance", 0.04)
+		await shot("tiro_e%d_entrada" % i)
+	wait_game(2.5)
 	var index := 0
 	for sequence: Array in [["idle", ""], ["blink", "blink"], ["laugh", "laugh"], ["party", "party"], ["point", "point"]]:
 		if sequence[1] == "blink":
