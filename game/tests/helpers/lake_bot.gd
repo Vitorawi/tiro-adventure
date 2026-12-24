@@ -13,6 +13,17 @@ const SKILLS := {
 	"good": {"react": 0.2, "jitter": 0.2, "wrong": 0.05, "heat_stop": 0.72, "heat_go": 0.4, "net_error": 0.05, "jump_tap": 0.8},
 }
 
+## Briga nova (argola na patinha): o robô segue a patinha com atraso, tremor e velocidade de dedo de gente, e reage
+## ao vermelho com o mesmo atraso. `mode`: "" joga, "hold" só segura parado, "none" nunca encosta.
+const DUEL := {
+	"beginner": {"delay": 0.32, "tremor": 14.0, "speed": 260.0, "mode": ""},
+	"medium": {"delay": 0.22, "tremor": 9.0, "speed": 340.0, "mode": ""},
+	"good": {"delay": 0.18, "tremor": 6.0, "speed": 420.0, "mode": ""},
+	"holder": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "hold"},
+	"idle": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "none"},
+	"untouched": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "none"},
+}
+
 
 class Brain extends RefCounted:
 	var cfg: Dictionary
@@ -43,6 +54,13 @@ class Brain extends RefCounted:
 	var _flee_side := 0.0
 	var _swipe_left := 0
 	var gesture := ""  ## força o gesto de outro peixe (medida)
+	var duel_skill := ""  ## perfil na briga nova ("" = o do próprio robô)
+	var _memory: Array = []  # o que a tela mostrava, passo a passo
+	var _shake := Vector2.ZERO
+	var _shake_goal := Vector2.ZERO
+	var _shake_left := 0.0
+	var _press_at := -1.0
+	var _side_seen := 0.0
 
 	func _init(skill: String, skills: Dictionary, seed: int) -> void:
 		name = skill
@@ -237,6 +255,59 @@ class Brain extends RefCounted:
 		var y := lerpf(span.x, span.y, 0.5 + 0.12 * sin(run.time * 0.7))
 		_finger(run, Vector2(130.0 * _sweep, y), 170.0)
 
+	## Briga nova: segue o que viu há `delay` segundos.
+	func _duel(run: Object) -> void:
+		var duel: Object = run.duel
+		var cfg_duel: Dictionary = DUEL.get(duel_skill if duel_skill != "" else name, DUEL.medium)
+		if str(cfg_duel.mode) == "none":
+			_release(run)
+			return
+		if str(cfg_duel.mode) == "hold":
+			# Só segura: encosta uma vez e nunca mais mexe nem solta.
+			if run.holding and not duel.holding:
+				run.release()
+			else:
+				_press(run)
+			return
+		var step := 1.0 / 60.0
+		_memory.append([duel.paw, str(duel.phase)])
+		var late := int(round(float(cfg_duel.delay) / step))
+		if _memory.size() > late + 1:
+			_memory.pop_front()
+		if _memory.size() <= late:
+			return
+		var paw: Vector2 = _memory[0][0]
+		var phase := str(_memory[0][1])
+		# Tremor de mão: um desvio que passeia.
+		_shake_left -= step
+		if _shake_left <= 0.0:
+			_shake_left = rng.randf_range(0.12, 0.3)
+			_shake_goal = Vector2.from_angle(rng.randf() * TAU) * rng.randf() * float(cfg_duel.tremor)
+		_shake = _shake.move_toward(_shake_goal, 90.0 * step)
+		if phase in ["warn", "red"]:
+			_release(run)
+			_press_at = -1.0
+			return
+		if not duel.holding:
+			if run.holding:
+				run.release()  # o dedo que fisgou não conta
+				return
+			if _press_at < 0.0:
+				_press_at = run.time + rng.randf_range(0.05, 0.2)
+			if run.time >= _press_at:
+				run.press(0.0)
+				_press_at = -1.0
+			return
+		var goal: Vector2 = paw
+		if duel.trick == "tug" and phase != "tired":
+			# Puxa o dedo para além do verde, contra o lado para onde ele leva a patinha.
+			if absf(paw.x) > 14.0:
+				_side_seen = signf(paw.x)
+			goal = Vector2(-_side_seen * 36.0 if _side_seen != 0.0 else 0.0, 0.0)
+		var move := (goal + _shake - (duel.ring as Vector2)).limit_length(float(cfg_duel.speed) * step)
+		if move.length() >= 0.3:
+			run.move(move.x, move.y)
+
 	## O que a tela mostra agora -> o que fazer (entra em vigor depois do tempo de reação).
 	func _plan_fight(run: Object) -> void:
 		var f: Object = run.fight
@@ -273,6 +344,9 @@ class Brain extends RefCounted:
 
 	func _fight(run: Object) -> void:
 		var f: Object = run.fight
+		if run.duel != null:
+			_duel(run)
+			return
 		if name == "holder":
 			_press(run)
 			return

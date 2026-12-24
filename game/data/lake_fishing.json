@@ -40,6 +40,26 @@
     "bubble_reach": 26, "max_seconds": 100, "legend_seconds": 118, "tutorial_seconds": 45,
     "school_fish": "fish_lambari"
   },
+  "duel": {
+    "radius": 34, "radius_out": 42, "ring_limit": [110, 65], "paw_limit": [95, 50],
+    "reel": 1.0, "cool_on": 0.10, "off_grace": 0.4, "off_heat": 0.38, "flee": 0.30, "cool_off": 0.5,
+    "warn": 0.5, "red": [0.9, 1.2], "red_tolerance": 0.4, "red_heat": 1.2, "rest": 0.35,
+    "tired": 2.5, "tired_reel": 3.0, "heat_floor": 0.7, "speed_max": 1.15, "let_go_power": 0.25, "fish_follow": 1.1,
+    "tricks": {
+      "hops": {"spots": [-78, 0, 78], "stay": [0.8, 1.1], "crouch": 0.28, "hop_seconds": 0.36, "height": 34,
+               "red_after": 3, "red_times": 1},
+      "tug": {"strong": 0.7, "weak": 0.6, "force": [70, 110], "force_accel": 260, "pull_speed": 160, "finger_reach": 60,
+              "accel": 520, "goal_radius": 26, "goal_seconds": 0.7, "goal_drain": 0.35, "chunk": 0.12, "chunk_seconds": 0.35,
+              "slow_reel": 0.35, "pull_past": 8, "edge": 88, "edge_seconds": 0.5, "edge_heat": 0.45, "red_every": 2,
+              "red_delay": 0.6, "nag_seconds": 9.0},
+      "orbit": {"radius": 46, "turns_per_second": [0.22, 0.36], "turns": [1.5, 2.0], "brake": 0.45, "stop": 0.22, "grow": 0.6}
+    },
+    "species": {
+      "fish_lambari": {"trick": "hops", "line": 7.0, "breath": 12.0, "heat": 2.2},
+      "fish_tambaqui": {"trick": "tug", "line": 20.0, "breath": 14.0},
+      "fish_pintado": {"trick": "orbit", "line": 32.0, "breath": 10.0}
+    }
+  },
   "net": {"amp": 62, "speed": 1.8, "misses": 3, "timeout": 12.0},
   "levels": [
     {"window": 1.0, "speed": 1.0, "size": 0.0, "heat": 0.75},

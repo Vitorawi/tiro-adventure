@@ -558,6 +558,7 @@ class Run:
 	var line := Line.new()
 	var fight := Fight.new()
 	var net := Net.new()
+	var duel: LakeDuel  ## briga nova (argola na patinha); null = briga antiga
 	var critters: Array[Critter] = []
 	var bubbles: Array = []  ## {id, x, y, coins, items, chest, taken}
 	var snags: Array = []
@@ -707,6 +708,9 @@ class Run:
 		if holding:
 			return
 		holding = true
+		if state == "fight" and duel != null:
+			duel.press()
+			return
 		match state:
 			"sink":
 				_touchdown()
@@ -754,6 +758,9 @@ class Run:
 					if rise >= float(d.attract.hook_rise):
 						_hook()
 			"fight":
+				if duel != null:
+					duel.move(mx, my)  # u de argola: a tela já aplicou o ganho
+					return
 				var before := fight.lean
 				fight.lean = clampf(fight.lean + mx / float(d.control.lean_u), -1.0, 1.0)
 				if fight.mood == "stuck":
@@ -768,6 +775,11 @@ class Run:
 			return
 		_record("r")
 		holding = false
+		if state == "fight" and duel != null:
+			if duel.release():
+				fight.power = minf(1.0, fight.power + float(d.duel.let_go_power))
+				_emit("duel_let_go")
+			return
 		if state == "aim":
 			_set_state("cast")
 			lure_target_x = aim_x
@@ -861,7 +873,8 @@ class Run:
 			"fight":
 				_step_fight()
 				_swim_all()
-				_step_otter()
+				if duel == null:
+					_step_otter()
 			"net":
 				_step_net()
 				_swim_all()
@@ -1696,6 +1709,11 @@ class Run:
 		_side = 1 if one.pos.x < 0.0 else -1
 		_calm_left = 0.9
 		holding = true
+		if not bool(plan.tutorial) and not one.legend and LakeDuel.used_for(d, one.id):
+			duel = LakeDuel.new(d, one.id, level, float(LakeFishing.level_cfg(level).speed))
+			duel.begin(_rng)
+			line.total = duel.line_length() * size_mult
+			line.length = line.total
 		_set_state("fight")
 		_emit("hooked", {"i": hooked, "perfect": perfect_hook})
 
@@ -1822,7 +1840,52 @@ class Run:
 		_set_state("escaped")
 		_emit("escaped", {"i": hooked, "why": why})
 
+	## Briga nova: a patinha e as contas são do `LakeDuel`; aqui ficam o peixe, a rede e o fim.
+	func _step_duel() -> void:
+		var cfg: Dictionary = d.fight
+		var dt := LakeFishing.STEP
+		var one := fish[hooked]
+		fight.time += dt
+		line.grace = maxf(0.0, line.grace - dt)
+		fight.power_left = maxf(0.0, fight.power_left - dt)
+		duel.step(self)
+		if finished():
+			return
+		fight.progress = clampf(1.0 - line.length / line.total, 0.0, 1.0)
+		_move_duel(one)
+		_collect(one)
+		_far = _far + dt if line.length >= line.total * (float(cfg.line_max) - 0.05) else 0.0
+		if line.length <= 0.0:
+			_start_net()
+		elif _far >= float(cfg.far_seconds):
+			_escape("far")
+		elif fight.time >= float(cfg.max_seconds):
+			_escape("time")
+
+	## O peixe vai para o mesmo lado da patinha, com atraso macio; a altura vem da linha.
+	func _move_duel(one: Swimmer) -> void:
+		var dt := LakeFishing.STEP
+		var k := clampf(line.length / line.total, 0.0, float(d.fight.line_max))
+		var depth := minf(_depth_base * pow(k, 0.85) + 18.0, float(plan.depth) + 20.0)
+		var goal_x := duel.paw.x * float(d.duel.fish_follow) + sin(fight.time * 2.1) * 8.0
+		if duel.trick == "orbit":
+			depth = maxf(18.0, depth + duel.paw.y * 0.55)
+		var want := clampf((goal_x - one.pos.x) * 3.2, -170.0, 170.0)
+		if duel.phase == "red":
+			want += sin(fight.time * 34.0) * 75.0  # se debate
+		one.vel.x = move_toward(one.vel.x, want, (900.0 if duel.phase == "red" else 420.0) * dt)
+		one.pos.x = clampf(one.pos.x + one.vel.x * dt, -150.0, 150.0)
+		one.pos.y = move_toward(one.pos.y, depth, 420.0 * dt)
+		one.vel.y = (one.pos.y - one.prev.y) / dt
+		if absf(duel.paw.x - one.pos.x) > 14.0:
+			one.dir = 1 if duel.paw.x > one.pos.x else -1
+		lure_vel = one.pos - lure
+		lure = one.pos
+
 	func _step_fight() -> void:
+		if duel != null:
+			_step_duel()
+			return
 		var cfg: Dictionary = d.fight
 		var dt := LakeFishing.STEP
 		var one := fish[hooked]
