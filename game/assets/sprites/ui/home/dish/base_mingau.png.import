@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://23bt2mhu3pge"
+path="res://.godot/imported/base_mingau.png-bdc645c773e85e7ba402dfa97a5e094f.image"
+
+[deps]
+
+source_file="res://assets/sprites/ui/home/dish/base_mingau.png"
+dest_files=["res://.godot/imported/base_mingau.png-bdc645c773e85e7ba402dfa97a5e094f.image"]
+
+[params]
+

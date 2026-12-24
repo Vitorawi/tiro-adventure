@@ -19,11 +19,14 @@ const CARD_W := 80.0
 const PEEK := 16.0
 const COLUMNS := 3
 const DOTS_H := 10.0
-const ICON_PX := 60.0
+const ICON_PX := 48.0  # altura da comida: os selos ficam acima (até ICON_TOP) e o nome abaixo, sem cobrir os ingredientes
+const ICON_W := 62.0
+const ICON_TOP := 20.0
+const PILL_H := 16.0
 const MAX_W := 400.0
 const EMPTY_H := 98.0
 const TABS_W := 190.0
-const TASTE_PX := 26.0
+const TASTE_PX := 20.0
 const LINE_SOFT := Color8(214, 190, 152)
 
 var scroll: ScrollContainer
@@ -368,12 +371,17 @@ static func _fill(item: Control, id: String, width: float) -> void:
 	item.size = Vector2(width, CARD_H)
 	var art := CookV2.box(item, "card", Rect2(0, 0, width, CARD_H), 40, 0.25, "FoodDisc")
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon := CookV2.item(item, id, Vector2(width / 2.0, 32.0), ICON_PX, "CareIcon")
+	var icon := CookV2.item(item, id, Vector2(width / 2.0, ICON_TOP + ICON_PX / 2.0), ICON_PX, "CareIcon")
+	# Comida ilustrada preenche a caixa sem deformar (o prato montado é mais largo que alto); pixel de 32 fica 1:1.
+	var native := icon.texture.get_size() if icon.texture != null else Vector2.ONE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size = native if native.x <= 32.0 else Vector2(ICON_W, ICON_PX)
+	icon.position = (Vector2(width / 2.0, ICON_TOP + ICON_PX / 2.0) - icon.size / 2.0).round()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	CookV2.txt(item, Database.item_name(id), Rect2(1, 64, width - 2.0, 36), 14, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 13, 2, Color(0, 0, 0, 0), 0, "Caption")
-	var pill := CookV2.box(item, "pill_neutral", Rect2(width - 35.0, 5, 30, 18), 38, 18.0 / 78.0, "QuantityPill")
-	var quantity := CookV2.txt(pill, "×%d" % GameState.inventory.count(id), Rect2(0, 0, 30, 18), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, Color(0, 0, 0, 0), 0, "Quantity")
-	quantity.position = Vector2(1, 1)
+	CookV2.txt(item, Database.item_name(id), Rect2(1, ICON_TOP + ICON_PX + 1.0, width - 2.0, 36), 14, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 13, 2, Color(0, 0, 0, 0), 0, "Caption")
+	var pill := CookV2.box(item, "pill_neutral", Rect2(width - 35.0, 3, 30, PILL_H), 38, PILL_H / 78.0, "QuantityPill")
+	var quantity := CookV2.txt(pill, "×%d" % GameState.inventory.count(id), Rect2(0, 0, 30, PILL_H), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, Color(0, 0, 0, 0), 0, "Quantity")
+	quantity.position = Vector2(1, 0)
 	var growth: Dictionary = Database.items[id].get("growth", {})
 	var for_growth: bool = GameState.growth.phase in growth.get("phases", [])
 	if not for_growth and not growth.is_empty():
@@ -409,13 +417,13 @@ static func _taste_mark(item: Control, id: String) -> void:
 	var tried := GameState.growth.tastes.has(id)
 	if not tried:
 		item.set_meta("new_taste", true)
-		var star := CookV2.box(item, "pill_gold", Rect2(4, 5, 40, 18), 38, 18.0 / 77.0, "NewTaste")
-		CookV2.txt(star, "Nova!", Rect2(0, 0, 40, 18), 12, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "NewTasteText")
+		var star := CookV2.box(item, "pill_gold", Rect2(4, 3, 40, PILL_H), 38, PILL_H / 77.0, "NewTaste")
+		CookV2.txt(star, "Nova!", Rect2(0, 0, 40, PILL_H), 12, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 11, 1, Color(0, 0, 0, 0), 0, "NewTasteText")
 		return
 	var reaction := str(GameState.growth.tastes.get(id, ""))
 	var loved := reaction == "loved" or (GameState.favorite_found() and id == GameState.favorite_food())
 	var face := UiKit.taste_face("heart" if loved else reaction, TASTE_PX)
-	face.position = Vector2(5, 4)
+	face.position = Vector2(4, 1)
 	item.add_child(face)
 	item.set_meta("taste", "heart" if loved else reaction)
 

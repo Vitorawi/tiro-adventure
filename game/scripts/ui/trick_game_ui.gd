@@ -120,6 +120,8 @@ static func _challenge_icon(kind: String) -> Texture2D:
 			return Database.item_icon("apple_biscuit")
 		"shoo":
 			return _art("flower")
+		"cat":
+			return _art("cat_steal")
 		_:
 			return UiKit.ui_icon("rare_star")
 

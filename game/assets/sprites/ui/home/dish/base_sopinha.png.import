@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dvyx72ptdi3da"
+path="res://.godot/imported/base_sopinha.png-a7f81d62bfa49f70a225a5bbdef1d7b4.image"
+
+[deps]
+
+source_file="res://assets/sprites/ui/home/dish/base_sopinha.png"
+dest_files=["res://.godot/imported/base_sopinha.png-a7f81d62bfa49f70a225a5bbdef1d7b4.image"]
+
+[params]
+

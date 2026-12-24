@@ -56,6 +56,8 @@ var projects: Dictionary = {}
 var invent: Dictionary = {}
 ## Minigame Cozinhar junto (data/cooking.json): números dos gestos, estrelas, corte de tempo e cores.
 var cooking: Dictionary = {}
+## Pratos montados por peças (data/dish_art.json): cores, lugares e sombra; quem lê é o `DishArt`.
+var dish_art: Dictionary = {}
 ## Cenas com personagem no topo das estações, da carroça e da banca (data/stage.json): fundo, personagem, falas.
 var stage: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
@@ -574,6 +576,7 @@ func _init() -> void:
 	dishes = _load("res://data/dishes.json")
 	recipe_book = _load("res://data/recipe_book.json")
 	cooking = _load("res://data/cooking.json")
+	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
@@ -679,7 +682,8 @@ func item_icon(id: String) -> Texture2D:
 		return _texture("res://assets/sprites/ui/icons/%s.png" % str(collections[id].get("icon", "")))
 	if not items.has(id) and fishing.get("rods", {}).has(id):
 		return _texture(str(fishing.rods[id].get("icon", "")))
-	return _texture(items.get(id, {}).get("icon", ""))
+	var dish := DishArt.texture(id)  # prato montado por peças
+	return dish if dish != null else _texture(items.get(id, {}).get("icon", ""))
 
 
 ## Saída comum para receitas de inventário, de roupas e de varas (estas nunca viram itens).
@@ -929,6 +933,36 @@ func stage_problems() -> Array[String]:
 		for key: String in map:
 			if not scenes.has(str(map[key])):
 				problems.append("stage: %s/%s aponta para cena inexistente" % [group, key])
+	return problems
+
+
+## Problemas do dish_art.json (lista vazia = coerente): cor de cada ingrediente, lugares e todas as peças.
+func dish_art_problems() -> Array[String]:
+	var problems: Array[String] = []
+	if int(dish_art.get("schema", 0)) != 1:
+		problems.append("dish_art: schema inválido")
+	var names: Array[String] = ["shadow"]
+	for id: String in dishes.get("ingredients", {}):
+		var def: Dictionary = dish_art.get("ingredients", {}).get(id, {})
+		if (def.get("color", []) as Array).size() != 3 or float(def.get("weight", 0.0)) <= 0.0:
+			problems.append("dish_art: ingrediente %s sem cor" % id)
+		names.append("ing_%s_wet" % id)
+		names.append("ing_%s_dry" % id)
+	var types: Array = dishes.get("types", {}).keys()
+	types.append(DishArt.GOROROBA)
+	for type: String in types:
+		if (dish_art.get("food_rects", {}).get(type, []) as Array).size() != 4:
+			problems.append("dish_art: %s sem área da comida" % type)
+		names.append("base_" + type)
+		names.append("mask_" + type)
+		var max_count := int(dishes.get("types", {}).get(type, {}).get("max", 0))
+		var table: String = "wet" if type in dish_art.get("wet_types", []) else "dry"
+		for count in range(1, max_count + 1):
+			if (dish_art.get("spots", {}).get(table, {}).get(str(count), []) as Array).size() != count:
+				problems.append("dish_art: %s sem lugares para %d" % [type, count])
+	for name: String in names:
+		if not ResourceLoader.exists(DishArt.DIR + name + ".png"):
+			problems.append("dish_art: peça %s.png faltando" % name)
 	return problems
 
 

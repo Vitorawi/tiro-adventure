@@ -34,8 +34,11 @@ static func pic(file: String, px: Vector2, node_name: String = "", fill: bool = 
 	return result
 
 
-## Comida ilustrada do item (`food_<item>.png`), ou null se ainda só existe o ícone pixel.
+## Comida ilustrada do item (prato montado por peças ou `food_<item>.png`), ou null se ainda só existe o ícone pixel.
 static func food_texture(item: String) -> Texture2D:
+	var dish := DishArt.texture(item)
+	if dish != null:
+		return dish
 	var path := HomeUi.DIR + "food_%s.png" % item
 	return load(path) as Texture2D if item != "" and ResourceLoader.exists(path) else null
 

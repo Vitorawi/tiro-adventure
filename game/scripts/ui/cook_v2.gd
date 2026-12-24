@@ -275,6 +275,8 @@ static func at(parent: Node, value: String, x: float, y: float, px: int, color: 
 
 ## Recorta uma textura na caixa opaca (alfa > 0) para o desenho caber no quadrado sem a folga transparente.
 static func cropped(texture: Texture2D, key: String) -> Texture2D:
+	if texture.has_meta("tight"):
+		return texture  # prato montado: já vem recortado (e fica só no cache do `DishArt`)
 	if _crop.has(key):
 		return _crop[key]
 	var image := texture.get_image()

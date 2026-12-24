@@ -49,6 +49,21 @@ static func filter_for(texture: Texture2D) -> CanvasItem.TextureFilter:
 	return CanvasItem.TEXTURE_FILTER_NEAREST if is_pixel(texture) else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+## Retângulo de `texture` centrado em `center` dentro de um quadrado de `px`, sem deformar (desenho em `_draw`).
+static func fit_rect(texture: Texture2D, center: Vector2, px: float) -> Rect2:
+	var native := texture.get_size()
+	var fitted := native * (px / maxf(maxf(native.x, native.y), 1.0))
+	return Rect2(center - fitted / 2.0, fitted)
+
+
+## Ícone de item num `Sprite2D` do mapa com `px` de lado: as tigelas ilustradas têm 208 px, os ícones pixel 32.
+static func fit_sprite(sprite: Sprite2D, texture: Texture2D, px: float) -> void:
+	sprite.texture = texture
+	if texture == null: return
+	sprite.scale = Vector2.ONE * (px / maxf(maxf(texture.get_width(), texture.get_height()), 1.0))
+	sprite.texture_filter = filter_for(texture)
+
+
 ## Controles lisos: cache próprio, sem mudar a filtragem dos itens pixel.
 static func ctl_icon(name: String) -> Texture2D:
 	if not _ctl_cache.has(name):

@@ -1111,7 +1111,7 @@ func start_trick_show(_length: int = 0) -> Dictionary:
 		return {"error": error}
 	var level := trick_show_level()
 	var teach: Array[String] = []
-	for kind: String in ["butterfly", "pair", "stay", "double", "hen", "memory"]:
+	for kind: String in ["butterfly", "pair", "stay", "double", "hen", "memory", "tap", "cat", "rub", "pops"]:
 		if not bool(progress.seen.get("trick_teach:" + kind, false)):
 			teach.append(kind)
 	var plan := TrickPlay.plan("show", level, randi() % 1000000000, {"tricks": trick_show_tricks(), "teach": teach})
@@ -1340,14 +1340,14 @@ func show_hats() -> Array:
 		if not owned and hat.has("seals"):
 			how = "Desafios do dia: %d/%d" % [goal[0], goal[1]]
 		list.append({"id": id, "name": str(hat.name), "owned": owned, "how_text": how, "have": goal[0], "need": goal[1],
-				"new": owned and id != "bow" and id not in seen})
+				"new": owned and id != "bandana" and id not in seen})
 	return list
 
 
-## Fantasia em uso: "none" = sem fantasia; escolha inválida ou perdida = o lacinho.
+## Fantasia em uso: "none" = sem fantasia; escolha inválida ou perdida (o antigo lacinho) = a bandana.
 func show_hat() -> String:
-	var id := str(week.play.get("show_hat", "bow"))
-	return id if id == "none" or id in _show_owned_ids() else "bow"
+	var id := str(week.play.get("show_hat", "bandana"))
+	return id if id == "none" or id in _show_owned_ids() else "bandana"
 
 
 func use_show_hat(id: String) -> String:

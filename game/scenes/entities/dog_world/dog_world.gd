@@ -183,11 +183,8 @@ func _refresh_balloon() -> void:
 	var wish := "" if GameState.dog.sleeping else GameState.balloon_wish()
 	_balloon.visible = wish != ""
 	if wish != "" and wish != _balloon_wish:
-		_balloon_icon.texture = WishUi.icon(wish)
-		if _balloon_icon.texture:
-			# Ícones de itens têm canvases diferentes; cabem no mesmo espaço, sem distorcer.
-			var image_size := _balloon_icon.texture.get_size()
-			_balloon_icon.scale = Vector2.ONE * (19.2 / maxf(image_size.x, image_size.y))
+		# Ícones de itens têm canvases diferentes; cabem no mesmo espaço, sem distorcer.
+		UiKit.fit_sprite(_balloon_icon, WishUi.icon(wish), 19.2)
 	_balloon_wish = wish
 
 # --- Comportamento -----------------------------------------------------------

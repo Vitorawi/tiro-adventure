@@ -160,3 +160,40 @@ Prova do reconhecimento: 7 formas × 200 desenhos tortos (tamanho 0,6 a 1,5, gir
 - **Pés no chão (pedido do Vitor, 23/12):** a plateia fica na grama na frente dos canteiros (`CROWD_FEET` 508), com sombra; o Tiro no meio do tapete (`SHOW_FEET` 423) e, empolgado, balança sem flutuar.
   Os quatro desenhos de cada pessoa encaixam no mesmo ponto do corpo (`FIT` em `tools/truques_art.py`): na palma só mexem braços e rosto (a Laís estava espelhada em três deles). Só a Laís pula
   (`JUMP_*`, sai do chão e pousa, com palmas entre um pulo e outro); a vovó comemora sem tirar os pés. O gatinho virou de corpo inteiro (`cat_watch`).
+
+## 13. Mais variedade desde o nível 1 (pedido do Vitor, 23/12/2026; vale sobre as seções 5 e 6)
+"Botar mais variações de tipo de movimento, até nos primeiros níveis, para não ficar tão igual sempre. Gosto da borboleta, de ter que clicar: põe algo disso, clicar no gato, pra ser rápido."
+A primeira fantasia deixa de ser o lacinho e vira a **bandana** (`bandana`; escolha antiga `bow` cai nela sozinha).
+
+### 13.1 O mesmo truque com desenhos diferentes
+A cor continua dizendo o truque; a trilha varia. `tricks.<id>.shapes` = lista, a primeira é a de sempre (`gesture`). Sorteada no show em todos os níveis (metade das vezes a de sempre).
+| Truque | Desenhos |
+|---|---|
+| Senta | `up` reta · `up_slant` inclinada · `up_arc` curva |
+| Deita | `down` reta · `down_slant` inclinada · `down_arc` escorregador |
+| Dá a pata | `hook` · `hook_left` espelhado · `smile` sorriso (U aberto) |
+| Rola / Gira | `cw`/`ccw` · `cw_spiral`/`ccw_spiral` caracol (~1,4 volta) |
+| Fala | `zigzag` · `wave` onda macia · `zigzag_down` em pé |
+| Pula | `double_up` · `hop` dois arcos (bolinha quicando) |
+Par, dobradinha, memória, dourado e "teach" usam só o desenho de sempre. Na aula, só com o truque já conhecido (`fresh` falso), nos cartões 5 e 7.
+
+### 13.2 Quatro jogadas novas (não são gesto; entram na mesma fila, com o mesmo anel)
+| `kind` | Texto na 1ª vez | O que faz | O Tiro |
+|---|---|---|---|
+| `tap` | "Toca aqui!" | bolha com a mão aberta: um toque (2 no nível 5+, 3 no 8+). Anel × 0,7 | bate a pata (quadros `paw_*`) |
+| `cat` | "Pega o gatinho!" | o gatinho roubou o biscoito e aparece num canto da área dos discos: toque nele. Níveis 1–3: 1 ou 2 pulos (some numa nuvenzinha e aparece em outro canto), 4–7: até 3. Do nível 4 em diante às vezes **atravessa correndo** e é um toque só. Escapou = erro normal | late; quando pega, o biscoito volta voando para ele |
+| `rub` | "Escova!" | bolha com a escova: esfregue de um lado para o outro (520 u de caminho dentro da bolha). Anel × 1,1. Pintura = brilho enchendo em volta | fica de olhinho fechado, corações |
+| `pops` | "Estoura!" | 3 bolhas de sabão flutuando (4 no 5+, 5 no 8+): toque uma por uma OU passe o dedo por todas. Anel × 1,1 | dá um pulinho a cada uma |
+- Entrada por nível: 1 `tap` e `cat`; 2 borboleta e `rub`; 3 pedido e `pops`; 4 "Fica!"... Textos dos níveis: 1 continua "Passe o dedo na trilha!", 2 "Olha a borboleta!" etc.
+- `show.first_plain` 3 → 2. **Nunca mais de 2 gestos simples seguidos** depois disso (`show.max_plain`): o terceiro é sempre uma jogada especial liberada naquele nível. Nunca a mesma especial duas vezes seguidas.
+- No grande final entram `tap`, `cat` (1 pulo) e `pops`, que são rápidas.
+- Pontos iguais aos do gesto (Boa/Perfeito pelo anel). Contam sequência. `counts.cat` conta gatinhos pegos; desafio do dia novo `cat` "Pegar 4 gatinhos" (nível 1+).
+- Borboleta e galinha não vêm junto com elas (só com gesto).
+- Na aula, quando não é a primeira de todas, o cartão 6 é um gatinho (`lesson.cat_card` = 5), sem especiais nas outras.
+- Metas do robô da seção 11 continuam; recalibrar `paws` e `master_score`.
+
+### 13.3 Como ficou (23/12/2026)
+- Bandana de pescoço, um desenho por pose, com patas e queixo passando na frente; de costas aparecem só a faixa e o nó.
+- Nunca o mesmo desenho duas vezes seguidas; par e dobradinha contam como gesto. Gestos = 52 a 56% dos discos.
+- Gato: cada pulo dá +35% de anel; 2 a 3 toques. Nível 5: terceiro corte 1720.
+- Robô (60 partidas, 3 patinhas médio/bom): nível 1 72/97 · nível 5 52/68 · nível 10 22/45. `master_score` 2490. Falta conferir com gente e no celular.

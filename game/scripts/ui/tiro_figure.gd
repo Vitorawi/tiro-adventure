@@ -1,6 +1,7 @@
 class_name TiroFigure
 extends Node2D
-## O Tiro ilustrado dos truques (quadros de `ui/trick/play`, âncoras em `data/trick_play_art.json`) com a fantasia presa na cabeça.
+## O Tiro ilustrado dos truques (quadros de `ui/trick/play`, âncoras em `data/trick_play_art.json`) com a fantasia presa na cabeça
+## (ou no pescoço: a bandana tem um desenho por pose, `neck_<pose>`, já com o que passa na frente dela).
 ## A origem do nó é o chão entre as patas; `unit` = pixels de tela por unidade (1 u = 1 px a 360 de largura).
 ## Usado pelo jogo (`TrickGameStage`) e pelos menus (`TrickGameUi`). Sem regra nenhuma: só desenha `pose` e `hat`.
 
@@ -91,6 +92,16 @@ func refresh() -> void:
 	_body.scale = squash * _scale()
 	var spot: Dictionary = data.get("hat", {"hide": true})
 	var piece := info("hat_" + hat)
+	if bool(piece.get("neck", false)):
+		var scarf := info("neck_" + str(data.get("file", pose)))
+		_hat.visible = not scarf.is_empty()
+		if _hat.visible:
+			_hat.texture = texture("neck_" + str(data.get("file", pose)))
+			_hat.offset = -Vector2(float(scarf.at[0]), float(scarf.at[1]))
+			_hat.position = Vector2.ZERO
+			_hat.rotation = 0.0
+			_hat.scale = _body.scale
+		return
 	_hat.visible = not piece.is_empty() and not bool(spot.get("hide", false))
 	if not _hat.visible:
 		return

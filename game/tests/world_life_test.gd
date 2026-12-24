@@ -66,7 +66,7 @@ func _run() -> void:
 		await create_timer(1.1).timeout
 		_shot("tiro_harvest_reaction")
 	state.call("dev_grant_upgrade", "farm")
-	state.call("dev_set_phase", "teething")
+	state.call("dev_set_phase", "explorer")
 	state.call("dev_add_coins", 2000)
 	state.set("unlimited_storage", true)
 	state.call("dev_add_items", 20)

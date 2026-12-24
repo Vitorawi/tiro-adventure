@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "ingredients": {
+    "cenoura": {
+      "color": [244, 132, 40],
+      "weight": 1.3
+    },
+    "batata": {
+      "color": [246, 214, 122],
+      "weight": 1.0
+    },
+    "abobora": {
+      "color": [240, 150, 36],
+      "weight": 1.4
+    },
+    "abobrinha": {
+      "color": [172, 200, 96],
+      "weight": 1.2
+    },
+    "batata_doce": {
+      "color": [232, 142, 66],
+      "weight": 1.2
+    },
+    "aveia": {
+      "color": [232, 206, 158],
+      "weight": 0.9
+    },
+    "milho": {
+      "color": [250, 206, 70],
+      "weight": 1.0
+    },
+    "arroz": {
+      "color": [246, 238, 220],
+      "weight": 0.8
+    },
+    "ovo": {
+      "color": [252, 222, 120],
+      "weight": 0.7
+    },
+    "peixe": {
+      "color": [226, 206, 178],
+      "weight": 0.6
+    },
+    "maca": {
+      "color": [240, 220, 160],
+      "weight": 0.8
+    },
+    "banana": {
+      "color": [250, 228, 150],
+      "weight": 1.0
+    },
+    "melancia": {
+      "color": [242, 112, 104],
+      "weight": 1.2
+    },
+    "peixe_grande": {
+      "color": [238, 164, 120],
+      "weight": 0.8
+    },
+    "leite": {
+      "color": [255, 250, 238],
+      "weight": 0.9
+    }
+  },
+  "baked": {
+    "color": [232, 150, 58],
+    "mix": 0.65,
+    "types": ["petisco", "biscoito"]
+  },
+  "gororoba": {
+    "color": [156, 148, 78]
+  },
+  "wet_types": ["papinha", "sopinha", "mingau", "gororoba"],
+  "spots": {
+    "wet": {
+      "1": [[0.5, 0.84, 0.58]],
+      "2": [[0.3, 0.7, 0.47], [0.69, 0.88, 0.47]],
+      "3": [[0.5, 0.54, 0.42], [0.25, 0.84, 0.42], [0.75, 0.86, 0.42]]
+    },
+    "dry": {
+      "1": [[0.74, 1.0, 0.5]],
+      "2": [[0.22, 0.98, 0.46], [0.78, 1.0, 0.46]]
+    }
+  },
+  "bigger": {
+    "peixe": 1.28,
+    "abobora": 1.08
+  },
+  "pad": 0.3,
+  "sink": 0.1,
+  "tall": 1.12,
+  "shadow": {
+    "box": [0.02, 0.72, 0.96, 0.36],
+    "grow": [1.1667, 1.5]
+  },
+  "food_rects": {
+    "papinha": [22, 12, 187, 99],
+    "sopinha": [17, 23, 191, 102],
+    "mingau": [23, 24, 186, 106],
+    "petisco": [20, 12, 189, 113],
+    "biscoito": [29, 21, 182, 121],
+    "gororoba": [21, 16, 187, 99]
+  },
+  "override_art": ["mashed_potato", "pumpkin_mash"]
+}

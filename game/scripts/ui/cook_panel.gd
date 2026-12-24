@@ -255,6 +255,7 @@ func _prefill_invent(key: String) -> void:
 		else:
 			used[chosen_item] = int(used.get(chosen_item, 0)) + 1
 		picks.append(chosen_item)
+	CookInvent.picked = ""
 	CookInvent.chosen[type_id] = picks
 	CookInvent.friend_missing = {}
 	for i in picks.size():
@@ -1063,6 +1064,18 @@ func _dish_entry(known: Dictionary, foods: Array[String]) -> Dictionary:
 		"grow": output in foods or (counts != "" and counts in foods) or GameState.dish_serves_groups(type, ingredients, groups)}
 
 
+## Prato já conhecido (linha de `CookInvent.known_of`) como entrada da tábua: a receita fixa equivalente (`cook_many`) ou o prato do
+## motor (`cook_known_dish`), o mesmo caminho dos cartões da aba Pratos.
+func known_entry(row: Dictionary) -> Dictionary:
+	var recipe := str(row.get("recipe", ""))
+	var type := str(row.type)
+	if recipe == "":
+		recipe = GameState.dish_recipe_match(type, GameState.dish_inputs(row.ingredients))
+	if recipe != "":
+		return _recipe_entry(recipe, StationTray.growth_foods())
+	return _dish_entry(row.merged({"stars": GameState.dish_stars(type, row.ingredients)}), StationTray.growth_foods())
+
+
 func _entry(id: String) -> Dictionary:
 	for entry: Dictionary in _entries():
 		if str(entry.id) == id:
@@ -1528,45 +1541,79 @@ func _refresh_detail() -> void:
 		_build_craft_detail(entry)
 		_update_stage()
 		return
-	var side := 46.0 if g.compact else 48.0
-	var name_left := g.px0 + side + 7.0
 	if entry.is_empty():
-		var empty := _plain("DetailEmpty", Vector2.ZERO, size)
-		_detail.add_child(empty)
-		CookV2.box(empty, "ingredient", Rect2(g.px0, g.py, side, side), 30, 0.2, "Frame")
-		var bowl := CookV2.tex("mystery_bowl")
-		CookV2.picture(empty, bowl, Vector2(g.px0 + side / 2.0, g.py + side / 2.0), Vector2(side - 10.0, (side - 10.0) * bowl.get_height() / bowl.get_width()), "Bowl")
-		CookV2.at(empty, "Escolha o que fazer" if crafting else "Escolha um prato", name_left, g.py + 12.0, 13, CookV2.INK, "l", 11, g.px1 - name_left, Color(0, 0, 0, 0), 0, "Hint")
-		CookV2.at(empty, "Toque num item da lista." if crafting else "Toque num prato da lista.", name_left, g.py + 30.0, 11, CookV2.INK_SOFT, "l", 11, g.px1 - name_left)
+		_build_empty_detail()
 		_buttons(true, true)
 		return
-	var ids: Array = entry.inputs.keys()
-	var shown := mini(3, ids.size())
-	var card_side := 46.0 if g.compact else 50.0
-	var right_left := g.px1 - shown * card_side - maxi(shown - 1, 0) * 5.0
-	var frame := CookV2.box(_detail, "ingredient", Rect2(g.px0, g.py, side, side), 30, 0.2, "DetailFrame")
-	frame.set_meta("kind", "picture")
-	CookV2.item(_detail, str(entry.output), Vector2(g.px0 + side / 2.0, g.py + side / 2.0), side - 10.0, "DetailPicture")
-	if bool(entry.grow):
-		if g.compact:
-			CookV2.paw_badge(_detail, Vector2(g.px0 + 4.0, g.py + 4.0), 18.0, "DetailGrowBadge")
-		else:
-			_detail.add_child(grow_badge(Vector2(g.px0 - 1.0, g.py - 7.0), 56.0, "DetailGrowBadge"))
-	var name_width := (right_left if shown > 0 else g.px1) - 6.0 - name_left
-	# O nome nunca passa de 2 linhas a menos de 11 px; se nem assim cabe em 2 linhas, ganha a 3ª e a linha do tempo sai.
-	var font := HomeUi.theme(11, CookV2.INK).default_font
-	var two_lines := font.get_multiline_string_size(str(entry.name), HORIZONTAL_ALIGNMENT_LEFT, name_width, 11).y <= 2.0 * font.get_height(11) + 1.0
-	var title := CookV2.txt(_detail, str(entry.name), Rect2(name_left, g.py + 1.0, name_width, 32 if two_lines else side), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 2 if two_lines else 3, Color(0, 0, 0, 0), 0, "DetailName")
-	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	if two_lines:
-		CookV2.clock(_detail, Vector2(name_left, g.py + side - 13.0), 12.0)
-		CookV2.at(_detail, TimeText.short(int(entry.seconds)), name_left + 16.0, g.py + side - 7.0, 11, CookV2.INK, "l", 11, 0.0, Color(0, 0, 0, 0), 0, "DetailTime")
-	for n in shown:
-		_detail.add_child(_ingredient_card(str(ids[n]), int(entry.inputs[ids[n]]), Vector2(right_left + n * (card_side + 5.0), g.py), card_side))
+	build_dish_board(_detail, entry, "DetailName")
 	if crafting:
 		_buttons(str(entry.error) != "", GameState.cook_max(str(entry.id)) < 2)
 	else:
 		_buttons(str(entry.error) != "" or together_first(), str(entry.error) != "")
+
+
+func _build_empty_detail() -> void:
+	var g := geo
+	var side := 46.0 if g.compact else 48.0
+	var name_left := g.px0 + side + 7.0
+	var empty := _plain("DetailEmpty", Vector2.ZERO, size)
+	_detail.add_child(empty)
+	CookV2.box(empty, "ingredient", Rect2(g.px0, g.py, side, side), 30, 0.2, "Frame")
+	var bowl := CookV2.tex("mystery_bowl")
+	CookV2.picture(empty, bowl, Vector2(g.px0 + side / 2.0, g.py + side / 2.0), Vector2(side - 10.0, (side - 10.0) * bowl.get_height() / bowl.get_width()), "Bowl")
+	CookV2.at(empty, "Escolha o que fazer" if crafting else "Escolha um prato", name_left, g.py + 12.0, 13, CookV2.INK, "l", 11, g.px1 - name_left, Color(0, 0, 0, 0), 0, "Hint")
+	CookV2.at(empty, "Toque num item da lista." if crafting else "Toque num prato da lista.", name_left, g.py + 30.0, 11, CookV2.INK_SOFT, "l", 11, g.px1 - name_left)
+
+
+## Parte de cima da tábua de um prato (a mesma nas duas abas): quadro com a comida, nome, tempo e os cartões de ingrediente à
+## direita. `with_stars` (aba Inventar) põe as estrelas na linha do tempo; se o nome não cabe em 2 linhas ao lado de 3
+## ingredientes, o quadro sai (a comida já está escolhida na bandeja) para o nome, o tempo e as estrelas não serem cortados.
+func build_dish_board(parent: Control, entry: Dictionary, name_node: String, with_stars: bool = false) -> void:
+	var g := geo
+	var side := 46.0 if g.compact else 48.0
+	var name_left := g.px0 + side + 7.0
+	var ids: Array = entry.inputs.keys()
+	var shown := mini(3, ids.size())
+	var card_side := 46.0 if g.compact else 50.0
+	var right_left := g.px1 - shown * card_side - maxi(shown - 1, 0) * 5.0
+	var name_width := (right_left if shown > 0 else g.px1) - 6.0 - name_left
+	# O nome nunca passa de 2 linhas a menos de 11 px; se nem assim cabe em 2 linhas, ganha a 3ª e a linha do tempo sai.
+	var font := HomeUi.theme(11, CookV2.INK).default_font
+	var fits := func(width: float) -> bool:
+		return font.get_multiline_string_size(str(entry.name), HORIZONTAL_ALIGNMENT_LEFT, width, 11).y <= 2.0 * font.get_height(11) + 1.0
+	var two_lines: bool = fits.call(name_width)
+	var framed := true
+	if with_stars and not two_lines:
+		framed = false
+		name_left = g.px0
+		name_width = (right_left if shown > 0 else g.px1) - 6.0 - name_left
+		two_lines = fits.call(name_width)
+	if framed:
+		var frame := CookV2.box(parent, "ingredient", Rect2(g.px0, g.py, side, side), 30, 0.2, "DetailFrame")
+		frame.set_meta("kind", "picture")
+		CookV2.item(parent, str(entry.output), Vector2(g.px0 + side / 2.0, g.py + side / 2.0), side - 10.0, "DetailPicture")
+		if bool(entry.grow):
+			if g.compact:
+				CookV2.paw_badge(parent, Vector2(g.px0 + 4.0, g.py + 4.0), 18.0, "DetailGrowBadge")
+			else:
+				parent.add_child(grow_badge(Vector2(g.px0 - 1.0, g.py - 7.0), 56.0, "DetailGrowBadge"))
+	var title := CookV2.txt(parent, str(entry.name), Rect2(name_left, g.py + 1.0, name_width, 32 if two_lines else side), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 11, 2 if two_lines else 3, Color(0, 0, 0, 0), 0, name_node)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	if two_lines:
+		var time_text := TimeText.short(int(entry.seconds))
+		var stars: TextureRect = null
+		if with_stars:
+			stars = CookV2.stars(parent, int(entry.stars), Vector2(name_left, g.py + side - 12.0), 10.0, "InvStars")
+		var clock_room := 16.0
+		if stars != null and clock_room + CookPanel.text_width(time_text, 11) + 6.0 + stars.size.x > name_width:
+			clock_room = 0.0
+		if clock_room > 0.0:
+			CookV2.clock(parent, Vector2(name_left, g.py + side - 13.0), 12.0)
+		CookV2.at(parent, time_text, name_left + clock_room, g.py + side - 7.0, 11, CookV2.INK, "l", 11, 0.0, Color(0, 0, 0, 0), 0, "DetailTime")
+		if stars != null:
+			stars.position.x = name_left + clock_room + CookPanel.text_width(time_text, 11) + 6.0
+	for n in shown:
+		parent.add_child(_ingredient_card(str(ids[n]), int(entry.inputs[ids[n]]), Vector2(right_left + n * (card_side + 5.0), g.py), card_side))
 
 
 ## Tábua de uma linha das estações de fazer coisas: ingredientes à esquerda (nome, tempo e item estão na plaquinha da cena) e os
@@ -1619,11 +1666,18 @@ func _buttons(queue_locked: bool, together_locked: bool, compact: bool = false, 
 		craft[0].set_meta("locked", queue_locked)
 		craft[1].set_meta("locked", together_locked)
 		return
-	var pair := CookV2.two_buttons(_detail, g.px0, g.px1, g.btn_y,
-		{"name": "QueueButton", "text": "Colocar na fila", "locked": queue_locked, "icon": "hat", "action": _queue_selected},
-		{"name": "TogetherButton", "text": "Cozinhar junto", "locked": together_locked, "icon": "heart", "action": _together_selected}, g.btn_h)
-	pair[0].set_meta("locked", queue_locked)
-	pair[1].set_meta("locked", together_locked)
+	board_buttons(_detail, {"name": "QueueButton", "locked": queue_locked, "action": _queue_selected},
+		{"name": "TogetherButton", "locked": together_locked, "action": _together_selected})
+
+
+## Os dois botões grandes da tábua do fogão ("Colocar na fila" e "Cozinhar junto"); cada dicionário traz nome, trancado e ação.
+func board_buttons(parent: Control, queue: Dictionary, together: Dictionary) -> void:
+	var g := geo
+	var pair := CookV2.two_buttons(parent, g.px0, g.px1, g.btn_y,
+		queue.merged({"text": "Colocar na fila", "icon": "hat"}),
+		together.merged({"text": "Cozinhar junto", "icon": "heart"}), g.btn_h)
+	pair[0].set_meta("locked", bool(queue.locked))
+	pair[1].set_meta("locked", bool(together.locked))
 
 
 ## Parte do estado que muda o detalhe sem mudar a escolha: o que tem na mochila dos ingredientes e se dá para fazer.
@@ -1667,15 +1721,20 @@ func _together_selected() -> void:
 		Events.toast_requested.emit("Escolha um prato")
 		_shake("TogetherButton")
 		return
+	together_entry(entry, _detail, "TogetherButton")
+
+
+## "Cozinhar junto" de uma entrada (cartão dos Pratos ou prato já inventado): abre o minigame ou diz o motivo.
+func together_entry(entry: Dictionary, board: Control, button: String) -> String:
 	var id := str(entry.id)
 	var reason := str(entry.error)
 	if reason != "":
 		if str(entry.kind) == "recipe" and bool(entry.locked):
 			TaskHelp.open("recipe", id, int(Database.recipes[id].get("qty", 1)))
-			return
+			return reason
 		Events.toast_requested.emit(reason)
-		_shake("TogetherButton")
-		return
+		_shake(button, board)
+		return reason
 	var items: Array[String] = []
 	var inputs: Dictionary = entry.inputs
 	for item_id: String in inputs:
@@ -1694,10 +1753,11 @@ func _together_selected() -> void:
 		spec["check"] = func() -> String: return GameState.cook_known_dish_error(key)
 		spec["cook"] = func(stars: int, together: bool) -> String: return GameState.cook_dish(str(parsed.type), picks, stars, together)
 	start_together(spec)
+	return ""
 
 
-func _shake(node_name: String) -> void:
-	var node := _detail.get_node_or_null(node_name) as CanvasItem
+func _shake(node_name: String, board: Control = null) -> void:
+	var node := (board if board != null else _detail).get_node_or_null(node_name) as CanvasItem
 	if node != null:
 		Motion.shake(node)
 
@@ -1748,21 +1808,26 @@ func _queue_selected() -> void:
 		Events.toast_requested.emit("Escolha o que fazer" if crafting else "Escolha um prato")
 		_shake("QueueButton")
 		return
+	queue_entry(entry, _detail, "QueueButton", "TogetherButton")
+
+
+## "Colocar na fila" de uma entrada (cartão dos Pratos ou prato já inventado): "" ou o motivo (que também vira aviso).
+func queue_entry(entry: Dictionary, board: Control, button: String, together_button: String) -> String:
 	var id := str(entry.id)
 	var reason := str(entry.error)
 	if not crafting and together_first():
 		Events.toast_requested.emit("Na primeira papinha, cozinhe junto com a vovó!")
-		var together := _detail.get_node_or_null("TogetherButton") as CanvasItem
+		var together := board.get_node_or_null(together_button) as CanvasItem
 		if together != null:
 			Motion.pulse(together)
-		return
+		return "Na primeira papinha, cozinhe junto com a vovó!"
 	if reason != "":
 		if str(entry.kind) == "recipe" and bool(entry.locked):
 			TaskHelp.open("recipe", id, int(Database.recipes[id].get("qty", 1)))
-			return
+			return reason
 		Events.toast_requested.emit(reason)
-		_shake("QueueButton")
-		return
+		_shake(button, board)
+		return reason
 	var slot_index := GameState.station(station_id).queue.size()
 	_pop_slot = slot_index
 	var failed := GameState.cook_many(id, 1) if str(entry.kind) == "recipe" else GameState.cook_known_dish(str(entry.key))
@@ -1771,6 +1836,7 @@ func _queue_selected() -> void:
 		Events.toast_requested.emit(failed)
 	elif crafting:
 		_stage_done(slot_index, str(entry.output))
+	return failed
 
 
 # --- Atualização ------------------------------------------------------------------------

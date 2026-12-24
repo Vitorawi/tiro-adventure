@@ -20,7 +20,8 @@ const MOUSE_ID := -2
 const HAND_IDLE := 4.0
 const END_WAIT := {"lesson": 1.9, "show": 2.0, "meal": 1.2}
 const TEACH := {"butterfly": "Toque na borboleta!", "pair": "A %s pediu este!", "stay": "Segure!",
-		"double": "Um atrás do outro!", "hen": "Toque na galinha!", "memory": "Desenhe de memória!"}
+		"double": "Um atrás do outro!", "hen": "Toque na galinha!", "memory": "Desenhe de memória!",
+		"tap": "Toca aqui!", "cat": "Pega o gatinho!", "rub": "Escova!", "pops": "Estoura!"}
 
 static var current: TrickGame
 
@@ -112,7 +113,8 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 	_build_cover()
 	var hat := GameState.show_hat()
-	_paths = STAGE.art_paths(mode == "show", hat)
+	var cats := mode == "show" or (mode == "lesson" and not bool(_plan.get("first_ever", false)))
+	_paths = STAGE.art_paths(mode == "show", hat, cats)
 	for piece: String in ["disc", "paw_button_base", "paw_button_top", "spark", "flower"]:
 		var path := STAGE.PLAY + piece + ".png"
 		if not _paths.has(path):
@@ -469,7 +471,7 @@ func _show_banner() -> void:
 func say(text: String, seconds: float = 1.4) -> void:
 	_message.text = text
 	_message.reset_size()
-	_message.position = Vector2(roundf((size.x - _message.size.x) * 0.5), roundf(((506.0 if mode == "meal" else 452.0) + _extra) * _k))
+	_message.position = Vector2(roundf((size.x - _message.size.x) * 0.5), roundf(((506.0 if mode == "meal" else 440.0) + _extra) * _k))
 	_message.pivot_offset = _message.size * 0.5
 	_message.modulate.a = 1.0
 	_message.show()
@@ -646,6 +648,14 @@ func _handle(events: Array[Dictionary]) -> void:
 				Haptics.error()
 			"stay_done", "crowd":
 				Haptics.success()
+			"tap", "pop_one", "cat_hop":
+				Haptics.tap()
+			"cat_escape":
+				Haptics.error()
+			"spawn":
+				# Na aula não há lista `teach`: o gatinho diz o que fazer.
+				if mode == "lesson" and str(event.kind) == "cat":
+					say("Pega o gatinho!", 1.8)
 			"shoo", "half", "stay_start":
 				Haptics.tap()
 				if str(event.type) == "shoo" and _message.text.begins_with("Toque na"):
@@ -984,5 +994,7 @@ func _disc_rect() -> Rect2:
 			center = Vector2(float(disc.x), float(disc.y))
 			radius = float(disc.r)
 			break
+	# Gatinho atravessando começa fora da tela.
+	center.x = clampf(center.x, -180.0 + radius, 180.0 - radius)
 	var at := global_position + Vector2(center.x + 180.0, center.y + _extra) * _k
 	return Rect2(at - Vector2.ONE * radius * _k, Vector2.ONE * radius * 2.0 * _k)

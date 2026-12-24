@@ -6,6 +6,12 @@ extends Node2D
 ## A trilha é montada uma vez (Line2D); só a pintura e o anel mudam durante a partida. Unidades: u (360 de largura).
 
 const PLAY := "res://assets/sprites/ui/trick/play/"
+const BALL := "res://assets/sprites/ui/yard/ball/"
+const BONE := "res://assets/sprites/ui/yard/rain/treat_bone.png"
+const CAT_HEIGHT := 118.0
+const RUN_HEIGHT := 92.0
+const HAND_HEIGHT := 104.0
+const BUBBLE := 72.0
 const CREAM := Color("fff6df")
 const GOLD := Color("ffc92e")
 const GOLD_DARK := Color("e0941a")
@@ -25,10 +31,28 @@ var progress := 0.0
 var trail := PackedVector2Array()
 var gone := ""   # "", "done", "missed", "out"
 var finished := false
+## O dedo está dentro da bolha da escova (a tela avisa), em coordenada do disco.
+var finger := Vector2.INF
+## Gatinho: atravessando correndo (vira para onde vai).
+var moving_right := true
+
+var _need := 1
+var _made := 0.0
+var _squash := 0.0
+var _hand: Node2D
+var _dots: Node2D
+var _cat: Sprite2D
+var _cat_bone: Sprite2D
+var _cross := false
+var _shadow: Sprite2D
+var _bubbles: Array[Node2D] = []
+var _rings: Array[Node2D] = []
+var _fill: Node2D
 
 var _colors: Array[Color] = []
 var _mid := -1
 var _k := 1.0           # escala do desenho pelo raio
+var _width := TRAIL_W   # largura da trilha (o caracol é mais fino: as voltas não se encostam)
 var _bubble: Sprite2D
 var _glow: Sprite2D
 var _ring: Node2D
@@ -63,8 +87,37 @@ static func tex(name: String) -> Texture2D:
 	return _cache[name]
 
 
+## Quadro do gatinho correndo (o do quintal; olha para a direita).
+static func cat_run(frame: int) -> Texture2D:
+	return _load(BALL + "cat_run_%d.png" % (frame % 6))
+
+
+static func bone() -> Texture2D:
+	return _load(BONE)
+
+
+static func _load(path: String) -> Texture2D:
+	if not _cache.has(path):
+		_cache[path] = load(path)
+	return _cache[path]
+
+
 static func release() -> void:
 	_cache.clear()
+
+
+## Coraçãozinho (desenhado uma vez: não há imagem própria).
+static func heart() -> Texture2D:
+	if not _cache.has("_heart"):
+		var image := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+		for y in 48:
+			for x in 48:
+				var p := Vector2((x - 23.5) / 19.0, (20.0 - y) / 19.0)
+				var f := pow(p.x * p.x + p.y * p.y - 1.0, 3.0) - p.x * p.x * p.y * p.y * p.y
+				image.set_pixel(x, y, Color(1, 1, 1, clampf(0.5 - f * 40.0, 0.0, 1.0)))
+		image.generate_mipmaps()
+		_cache["_heart"] = ImageTexture.create_from_image(image)
+	return _cache["_heart"]
 
 
 ## Brilho redondo suave (compartilhado).
@@ -99,8 +152,13 @@ func setup(disc: Dictionary, colors: Array[Color]) -> void:
 	kind = str(disc.kind)
 	radius = float(disc.r)
 	_colors = colors
+	if _colors.is_empty():
+		_colors = [GOLD]
+	_need = maxi(1, int(disc.need))
+	_cross = bool(disc.cross)
 	_mid = int(disc.mid)
 	_k = radius / 112.0
+	_width = TRAIL_W * _k * (0.78 if str(disc.gesture).ends_with("_spiral") else 1.0)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var size := float(disc.size)
 	trail = PackedVector2Array()
@@ -122,12 +180,119 @@ func setup(disc: Dictionary, colors: Array[Color]) -> void:
 	add_child(_ring)
 	_content = Node2D.new()
 	add_child(_content)
-	if kind == "stay":
-		_build_stay()
-	else:
-		_build_trail()
+	match kind:
+		"stay":
+			_build_stay()
+		"tap":
+			_build_tap()
+		"rub":
+			_build_rub()
+		"pops":
+			_build_pops(disc)
+		"cat":
+			_build_cat()
+		_:
+			_build_trail()
 	sync(disc)
 	advance(0.0, 0.0)
+
+
+func _picture(texture: Texture2D, height: float, parent: Node, node_name: String = "") -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = texture
+	sprite.scale = Vector2.ONE * height / texture.get_height()
+	if node_name != "":
+		sprite.name = node_name
+	parent.add_child(sprite)
+	return sprite
+
+
+## Mão de luva aberta e as bolinhas de quantos toques.
+func _build_tap() -> void:
+	_hand = Node2D.new()
+	_content.add_child(_hand)
+	_picture(tex("palm"), HAND_HEIGHT, _hand, "Palm")
+	if _need > 1:
+		_dots = Node2D.new()
+		_dots.draw.connect(_draw_dots)
+		add_child(_dots)
+
+
+func _draw_dots() -> void:
+	for i in _need:
+		var at := Vector2((i - (_need - 1) * 0.5) * 24.0, radius * 0.72)
+		_dots.draw_circle(at, 9.5, GOLD_DARK, true, -1.0, true)
+		_dots.draw_circle(at, 7.5, GOLD if i < int(_made) else CREAM, true, -1.0, true)
+
+
+func _build_rub() -> void:
+	_fill = Node2D.new()
+	_fill.draw.connect(_draw_fill)
+	_content.add_child(_fill)
+	_hand = Node2D.new()
+	_hand.name = "Brush"
+	_content.add_child(_hand)
+	_picture(tex("brush"), HAND_HEIGHT, _hand)
+
+
+func _draw_fill() -> void:
+	var amount := clampf(_made / _need, 0.0, 1.0)
+	_fill.draw_texture_rect(soft(), Rect2(-Vector2.ONE * radius * 0.9, Vector2.ONE * radius * 1.8), false,
+			Color(1.0, 0.9, 0.45, 0.65 * amount))
+	var ring := radius * 0.76
+	_fill.draw_arc(Vector2.ZERO, ring, 0.0, TAU, 72, Color(1, 1, 1, 0.55), 12.0, true)
+	if amount > 0.01:
+		var to := -PI * 0.5 + TAU * amount
+		_fill.draw_arc(Vector2.ZERO, ring, -PI * 0.5, to, 72, Color("5cc6e8"), 12.0, true)
+		for angle: float in [-PI * 0.5, to]:
+			_fill.draw_circle(Vector2(cos(angle), sin(angle)) * ring, 6.0, Color("5cc6e8"), true, -1.0, true)
+
+
+## Bolhas de sabão soltas, cada uma com o seu anel.
+func _build_pops(disc: Dictionary) -> void:
+	_bubble.visible = false
+	_glow.visible = false
+	_ring.visible = false
+	for i in (disc.targets as Array).size():
+		var bubble := Node2D.new()
+		bubble.name = "Bubble_%d" % i
+		_content.add_child(bubble)
+		var skin := Sprite2D.new()
+		skin.texture = tex("disc")
+		skin.scale = Vector2.ONE * BUBBLE / 442.0
+		skin.modulate = Color(0.75, 0.93, 1.0, 0.95)
+		bubble.add_child(skin)
+		var shine := Sprite2D.new()
+		shine.texture = soft()
+		shine.material = add_material()
+		shine.position = Vector2(-14, -15)
+		shine.scale = Vector2.ONE * 26.0 / 64.0
+		shine.modulate = Color(1, 1, 1, 0.9)
+		bubble.add_child(shine)
+		var ring := Node2D.new()
+		ring.draw.connect(_draw_small_ring.bind(ring))
+		bubble.add_child(ring)
+		_rings.append(ring)
+		_bubbles.append(bubble)
+
+
+func _build_cat() -> void:
+	_bubble.visible = false
+	_glow.scale = Vector2.ONE * 150.0 / 64.0
+	_glow.modulate = Color(1.0, 0.97, 0.8, 0.45)
+	_shadow = Sprite2D.new()
+	_shadow.texture = soft()
+	_shadow.position = Vector2(0, CAT_HEIGHT * 0.44)
+	_shadow.scale = Vector2(92.0, 22.0) / 64.0
+	_shadow.modulate = Color(0.08, 0.1, 0.0, 0.7)
+	_content.add_child(_shadow)
+	if _cross:
+		# Correndo com o osso na boca.
+		_cat = _picture(cat_run(0), RUN_HEIGHT, _content, "Cat")
+		_cat_bone = _picture(bone(), 24.0, _content, "Bone")
+		_cat_bone.position = Vector2(34, 8)
+	else:
+		_cat = _picture(tex("cat_steal"), CAT_HEIGHT, _content, "Cat")
 
 
 func _line(points: PackedVector2Array, width: float, color: Color, parent: Node) -> Line2D:
@@ -150,7 +315,7 @@ func _arrow(color: Color, edge: bool) -> Node2D:
 	var end := trail[trail.size() - 1]
 	var direction := (end - trail[maxi(0, trail.size() - 6)]).normalized()
 	var side := direction.orthogonal()
-	var w := TRAIL_W * _k
+	var w := _width
 	var tip := end + direction * w * 0.25
 	var back := end - direction * w * 0.8
 	var shape := PackedVector2Array([tip, back + side * w * 0.78, back + direction * w * 0.14, back - side * w * 0.78])
@@ -166,7 +331,7 @@ func _arrow(color: Color, edge: bool) -> Node2D:
 
 
 func _build_trail() -> void:
-	var w := TRAIL_W * _k
+	var w := _width
 	var count := trail.size()
 	# A linha para um pouco antes do fim: a seta cobre.
 	var cut := count - 1
@@ -267,6 +432,19 @@ func sync(disc: Dictionary) -> void:
 	_timed = bool(disc.timed)
 	_hidden = bool(disc.hidden)
 	_hold = float(disc.hold)
+	if float(disc.made) != _made:
+		if float(disc.made) > _made and kind == "tap":
+			_squash = 0.18
+		_made = float(disc.made)
+		if _dots != null:
+			_dots.queue_redraw()
+		if _fill != null:
+			_fill.queue_redraw()
+	for i in _bubbles.size():
+		var target: Dictionary = disc.targets[i]
+		_bubbles[i].position = Vector2(float(target.x) - float(disc.x), float(target.y) - float(disc.y))
+		_bubbles[i].visible = not bool(target.popped)
+	moving_right = float(disc.vx) >= 0.0
 	_half = bool(disc.half)
 	if str(disc.locked) != _locked:
 		_locked = str(disc.locked)
@@ -364,6 +542,20 @@ func tip_point() -> Vector2:
 	return position + point_at(progress) * scale
 
 
+## O gatinho apareceu noutro canto: entra de novo com o pulinho elástico.
+func restart(pos: Vector2) -> void:
+	position = pos
+	_age = 0.0
+
+
+## Onde o dedo deve tocar, a partir do centro (para a mãozinha).
+func target_point() -> Vector2:
+	for bubble: Node2D in _bubbles:
+		if bubble.visible:
+			return bubble.position
+	return Vector2.ZERO
+
+
 func shake() -> void:
 	_shake = 0.35
 
@@ -399,6 +591,11 @@ func advance(delta: float, time: float) -> void:
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
 		offset = sin(_shake * 60.0) * 11.0 * (_shake / 0.35)
+	if gone != "" and kind == "cat":
+		# Quem sai correndo é o gatinho da tela (`CatFlee`).
+		visible = false
+		finished = true
+		return
 	if gone == "done":
 		_gone_t += delta
 		pop = 1.0 + 0.3 * clampf(_gone_t / 0.14, 0.0, 1.0)
@@ -419,6 +616,7 @@ func advance(delta: float, time: float) -> void:
 	scale = Vector2.ONE * pop
 	modulate.a = alpha
 	_content.position.x = offset
+	_advance_touch(delta, time)
 	if _start_button != null:
 		var beat := 1.0 if reduced or progress > 0.02 else 1.0 + 0.07 * sin(time * 6.5)
 		if kind == "stay":
@@ -436,6 +634,13 @@ func advance(delta: float, time: float) -> void:
 		_glow.modulate.a = 0.65 + 0.2 * sin(time * 7.0)
 	# O anel só é redesenhado quando muda.
 	var urgent := _timed and _left < 0.25 and gone == ""
+	for ring: Node2D in _rings:
+		if absf(float(ring.get_meta("left", -1.0)) - _left) > 0.004 or urgent != bool(ring.get_meta("urgent", false)):
+			ring.set_meta("left", _left)
+			ring.set_meta("urgent", urgent)
+			ring.queue_redraw()
+	if kind == "pops":
+		return
 	var key := int(_left * 240.0) * 4 + int(_hold * 90.0) * 2048
 	if urgent and not reduced:
 		key += 1 + int(time * 30.0) * 1000000
@@ -445,26 +650,65 @@ func advance(delta: float, time: float) -> void:
 		_ring.queue_redraw()
 
 
+## Animações próprias das jogadas de toque.
+func _advance_touch(delta: float, time: float) -> void:
+	_squash = maxf(0.0, _squash - delta)
+	match kind:
+		"tap":
+			var beat := 0.0 if reduced else sin(time * 6.0) * 0.05
+			var press := sin(_squash / 0.18 * PI) * 0.22 if _squash > 0.0 else 0.0
+			_hand.scale = Vector2(1.0 + beat + press, 1.0 + beat - press)
+			_hand.position = Vector2(0, -6.0 if _need > 1 else 0.0)
+		"rub":
+			# Sozinha, a escova mostra o movimento; com o dedo na bolha, segue o dedo.
+			var to := Vector2(0.0 if reduced else sin(time * 4.2) * 34.0, 0.0)
+			if finger != Vector2.INF:
+				to = finger.limit_length(radius * 0.3)
+			var from := _hand.position
+			_hand.position = to if finger != Vector2.INF else from.lerp(to, minf(1.0, delta * 12.0))
+			_hand.rotation = 0.0 if reduced else clampf((to.x - from.x) * 0.02, -0.3, 0.3) if finger != Vector2.INF else cos(time * 4.2) * 0.16
+		"cat":
+			if _cross:
+				_cat.texture = cat_run(int(time * 12.0))
+				_cat.flip_h = not moving_right
+				_cat_bone.position.x = 34.0 if moving_right else -34.0
+			elif not reduced:
+				var breath := sin(time * 4.0) * 0.025
+				var base := CAT_HEIGHT / _cat.texture.get_height()
+				_cat.scale = Vector2(1.0 - breath * 0.5, 1.0 + breath) * base
+				_cat.rotation = sin(time * 2.6) * 0.04
+
+
+## Toda a volta do anel: `left` = quanto sobra (0..1).
+func _arc_ring(node: CanvasItem, outer: float, width: float, left: float, urgent: bool, grey: bool) -> void:
+	var main := CORAL if urgent else (GREY if grey else GOLD)
+	var edge := Color("c23b30") if urgent else (Color("7d7970") if grey else GOLD_DARK)
+	node.draw_arc(Vector2.ZERO, outer, 0.0, TAU, 96, Color(1.0, 0.97, 0.86, 0.5), width, true)
+	if left <= 0.002:
+		return
+	var from := -PI * 0.5 + TAU * (1.0 - left)
+	var to := -PI * 0.5 + TAU
+	node.draw_arc(Vector2.ZERO, outer, from, to, 96, edge, width + 3.0, true)
+	node.draw_arc(Vector2.ZERO, outer, from, to, 96, main, width - 1.0, true)
+	node.draw_arc(Vector2.ZERO, outer - width * 0.18, from, to, 96, Color(1, 1, 1, 0.45), width * 0.2, true)
+	for angle: float in [from, to]:
+		var cap := Vector2(cos(angle), sin(angle)) * outer
+		node.draw_circle(cap, (width + 3.0) * 0.5, edge, true, -1.0, true)
+		node.draw_circle(cap, (width - 1.0) * 0.5, main, true, -1.0, true)
+
+
+func _draw_small_ring(node: Node2D) -> void:
+	_arc_ring(node, BUBBLE * 0.5 + 2.0, 6.0, _left if _timed else 1.0, _timed and _left < 0.25, false)
+
+
 func _draw_ring() -> void:
 	# No par os dois discos ficam quase encostados: o anel vai por dentro da bolha.
 	var outer := radius + (3.0 if radius >= 100.0 else -2.0)
 	var width := (13.0 if kind == "gold" else 10.0) * maxf(_k, 0.85)
 	var left := _left if _timed else 1.0
 	var urgent := _timed and _left < 0.25
-	var main := CORAL if urgent else (GOLD if _locked == "" else GREY)
-	var edge := Color("c23b30") if urgent else (GOLD_DARK if _locked == "" else Color("7d7970"))
 	width *= 1.0 + 0.28 * float(_ring.get_meta("pulse", 0.0))
-	_ring.draw_arc(Vector2.ZERO, outer, 0.0, TAU, 96, Color(1.0, 0.97, 0.86, 0.5), width, true)
-	if left > 0.002:
-		var from := -PI * 0.5 + TAU * (1.0 - left)
-		var to := -PI * 0.5 + TAU
-		_ring.draw_arc(Vector2.ZERO, outer, from, to, 96, edge, width + 3.0, true)
-		_ring.draw_arc(Vector2.ZERO, outer, from, to, 96, main, width - 1.0, true)
-		_ring.draw_arc(Vector2.ZERO, outer - width * 0.18, from, to, 96, Color(1, 1, 1, 0.45), width * 0.2, true)
-		for angle: float in [from, to]:
-			var cap := Vector2(cos(angle), sin(angle)) * outer
-			_ring.draw_circle(cap, (width + 3.0) * 0.5, edge, true, -1.0, true)
-			_ring.draw_circle(cap, (width - 1.0) * 0.5, main, true, -1.0, true)
+	_arc_ring(_ring, outer, width, left, urgent, _locked != "")
 	if kind == "stay":
 		var ring := radius * 0.62
 		_ring.draw_arc(Vector2.ZERO, ring, 0.0, TAU, 72, Color(1, 1, 1, 0.6), 13.0 * _k, true)

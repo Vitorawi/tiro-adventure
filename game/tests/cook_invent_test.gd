@@ -382,5 +382,212 @@ func _run() -> void:
 	await frames(2)
 	rec_legume.append("sweet_potato")
 
+	await _picked_dishes(house, db)
+
 	print("COOK INVENT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+# --- Prato já inventado escolhido na bandeja --------------------------------------------------
+
+func in_card(node_name: String) -> Control:
+	return node("InvCard").find_child(node_name, true, false) as Control
+
+
+func known_nodes() -> Array:
+	return panel().find_children("Known_*", "Control", true, false)
+
+
+func known_node(key: String) -> Control:
+	for each: Control in known_nodes():
+		if str(each.get_meta("key")) == key:
+			return each
+	return null
+
+
+func lane() -> Control:
+	return node("KnownScroll")
+
+
+func tap_known(key: String) -> void:
+	tap_card(lane(), known_node(key))
+	await frames(2)
+
+
+func pot() -> Array:
+	var result: Array = []
+	for i in names("InvSlot_*").size():
+		result.append(str(slot(i).get_meta("item")))
+	return result
+
+
+func inventory_snapshot() -> Dictionary:
+	var result := {}
+	for item: String in ["carrot", "potato", "corn", "egg", "apple", "rice", "oat", "banana"]:
+		result[item] = count(item)
+	return result
+
+
+func _picked_dishes(house: Control, db: Node) -> void:
+	reset_world()
+	state.get("progress").owned.erase("stove_queue_3")
+	state.get("week").dishes.clear()
+	state.get("week").recipe_book.erase("tasted")
+	state.call("_note_recipe", "carrot_snack", 2)  # receita fixa que pede 2 do mesmo
+	state.call("_note_recipe", "puppy_mash", 1)
+	state.call("_note_dish", "papinha", ["cenoura", "milho"], 3)  # prato do motor
+	var motor_key := str(state.call("dish_key", "papinha", ["cenoura", "milho"]))
+	give("carrot", 6)
+	give("potato", 1)
+	give("corn", 2)
+	await open(house)
+	cook.set("invent_mode", false)
+	tap(node("InventHalf"))
+	await frames(2)
+	node("InventView").call("reset_choices")
+	node("InventView").call("choose_type", "papinha")
+	await frames(2)
+
+	# Toque escolhe: nome, ingredientes, panela e botões.
+	check(known_node("recipe:puppy_mash") != null and known_node(motor_key) != null, "bolinhas tocáveis com a chave do prato")
+	for each: Control in known_nodes():
+		var pad: Vector2 = each.get_meta("hit_pad", Vector2.ZERO)
+		check(each.size.x + pad.x * 2.0 >= 43.99, "alvo da bolinha %s >= 44" % each.name)
+	toasts.clear()
+	var mystery := known_node("")
+	tap_card(lane(), mystery)
+	check(toasts.has("Você ainda não inventou esse") and card_state() == "empty", "o ? só avisa (%s)" % [toasts])
+	await tap_known(motor_key)
+	check(card_state() == "known" and bool(known_node(motor_key).get_meta("selected")), "tocar escolhe o prato (%s)" % card_state())
+	check((in_card("InvCardName") as Label).text == "Papinha de cenoura e milho", "nome do prato escolhido")
+	check(int(in_card("InvStars").get_meta("count")) == 3 and in_card("DetailTime") != null, "estrelas e tempo na tábua")
+	check(in_card("Ingredient_carrot") != null and in_card("Ingredient_corn") != null, "cartões dos ingredientes")
+	check(pot().has("carrot") and pot().has("corn"), "a panela mostra como se faz (%s)" % [pot()])
+	check(not bool(node("InvQueueButton").get_meta("locked")) and not bool(node("InvCookButton").get_meta("locked")), "com tudo na mochila os botões abrem")
+
+	# Aba Pratos e volta: mantém.
+	tap(node("DishesHalf"))
+	await frames(2)
+	tap(node("InventHalf"))
+	await frames(2)
+	check(card_state() == "known" and bool(known_node(motor_key).get_meta("selected")), "trocar de aba mantém o prato")
+
+	# Colocar na fila: cozinha o prato do motor, gasta o da receita e continua escolhido.
+	var before := inventory_snapshot()
+	tap(node("InvQueueButton"))
+	await frames(2)
+	check(queue_size() == 1 and str(state.call("station", "stove").queue[0].job.output).begins_with("dish_papinha_cenoura+milho_"), "enfileira o prato escolhido (motor)")
+	check(count("carrot") == int(before.carrot) - 1 and count("corn") == int(before.corn) - 1 and count("potato") == int(before.potato), "gasta exatamente os ingredientes")
+	check(card_state() == "known" and pot().has("corn"), "continua escolhido depois de pôr na fila")
+	check(str((in_card("Ingredient_corn").find_child("Count", true, false) as Label).text) == "1/1", "a pílula atualiza na hora")
+	tap(node("InvQueueButton"))
+	await frames(2)
+	check(queue_size() == 2 and count("corn") == 0, "repete com outro toque")
+
+	# Falta ingrediente: apagado com "Falta" e botões trancados com motivo.
+	check(card_state() == "known" and bool(node("InvQueueButton").get_meta("locked")) and bool(node("InvCookButton").get_meta("locked")), "sem milho: os dois botões trancados")
+	var lacking := 0
+	for i in names("InvSlot_*").size():
+		if slot(i).has_meta("missing") and str(slot(i).get_meta("missing")) == "corn":
+			lacking += 1
+	check(lacking == 1, "o que falta aparece apagado no espaço")
+	toasts.clear()
+	var stock := count("carrot")
+	tap(node("InvQueueButton"))
+	tap(node("InvCookButton"))
+	await frames(2)
+	check(toasts.size() >= 2 and queue_size() == 2 and count("carrot") == stock and root.find_child("CookTogether", true, false) == null, "trancado diz o motivo e não gasta (%s)" % [toasts])
+
+	# Receita fixa com 2 do mesmo, no tipo dela.
+	state.call("station", "stove").queue.clear()
+	events.state_changed.emit()
+	node("InventView").call("choose_type", "petisco")
+	await frames(2)
+	check(card_state() == "empty" and pot().count("") == pot().size(), "trocar de tipo limpa (%s)" % [pot()])
+	await tap_known("recipe:carrot_snack")
+	check((in_card("InvCardName") as Label).text == db.call("item_name", "carrot_snack"), "nome da receita fixa")
+	var need := int(state.call("recipe_inputs", "carrot_snack").carrot)
+	check(need == 2 and pot().count("carrot") == 2, "os dois espaços pegam as duas cenouras (%s)" % [pot()])
+	stock = count("carrot")
+	tap(node("InvQueueButton"))
+	await frames(2)
+	check(queue_size() == 1 and str(state.call("station", "stove").queue[0].recipe) == "carrot_snack" and count("carrot") == stock - 2, "cook_many da receita escolhida, gastando 2")
+
+	# Cozinhar junto abre o minigame com o prato certo e não desfaz a escolha.
+	tap(node("InvCookButton"))
+	await frames(2)
+	var game := root.find_child("CookTogether", true, false)
+	check(game != null, "o minigame abre")
+	if game != null:
+		var spec: Dictionary = game.get("spec")
+		check(str(spec.output) == "carrot_snack" and (spec.items as Array) == ["carrot", "carrot"], "minigame do prato certo (%s)" % [spec.get("items")])
+		game.call("skip")
+		await frames(3)
+	check(card_state() == "known" and queue_size() == 2, "depois do minigame o prato continua escolhido")
+
+	# Fila cheia: motivo, nada gasto.
+	give("carrot", 6)
+	state.call("cook", "carrot_snack")
+	await frames(2)
+	toasts.clear()
+	tap(node("InvQueueButton"))
+	await frames(2)
+	check(toasts.has("Fila cheia"), "fila cheia avisa (%s)" % [toasts])
+
+	# Tocar de novo desfaz; mexer num espaço sai do modo mantendo o resto.
+	await tap_known("recipe:carrot_snack")
+	check(card_state() == "empty" and pot().count("") == pot().size() and not bool(known_node("recipe:carrot_snack").get_meta("selected")), "tocar de novo limpa (%s)" % [pot()])
+	state.call("station", "stove").queue.clear()
+	give("corn", 1)
+	node("InventView").call("choose_type", "papinha")
+	await tap_known(motor_key)
+	var index := pot().find("corn")
+	var carrot_at := pot().find("carrot")
+	node("InventView").call("set_slot", index, "")
+	await frames(2)
+	check(not bool(known_node(motor_key).get_meta("selected")) and str(slot(carrot_at).get_meta("item")) == "carrot" and str(slot(index).get_meta("item")) == "", "set_slot sai do modo e mantém o resto (%s)" % [pot()])
+	check(card_state() == "incomplete", "volta à prévia normal (%s)" % card_state())
+
+	# Prato só provado (sem estar em week.dishes): cozinha.
+	var tasted_key := str(state.call("dish_key", "papinha", ["batata", "milho"]))
+	state.get("week").recipe_book["tasted"] = {tasted_key: "dish_papinha_batata+milho_1"}
+	give("potato", 1)
+	events.state_changed.emit()
+	node("InventView").call("reset_choices")
+	node("InventView").call("choose_type", "papinha")
+	await frames(2)
+	check(known_node(tasted_key) != null and not state.get("week").dishes.has(tasted_key), "o prato provado está na bandeja")
+	await tap_known(tasted_key)
+	check(not bool(node("InvQueueButton").get_meta("locked")), "o provado dá para cozinhar")
+	tap(node("InvQueueButton"))
+	await frames(2)
+	check(queue_size() == 1 and str(state.call("station", "stove").queue[0].job.output).begins_with("dish_papinha_batata+milho"), "enfileira o prato provado")
+
+	# Muitos pratos: a bandeja rola e o último é alcançável; a rolagem não volta ao começo.
+	state.get("week").dishes.clear()
+	var made := 0
+	for combo: Dictionary in load("res://scripts/state/dish_rules.gd").call("combinations", 12):
+		if str(combo.type) == "papinha" and made < 30:
+			state.call("_note_dish", "papinha", combo.ingredients, 1)
+			made += 1
+	events.state_changed.emit()
+	node("InventView").call("reset_choices")
+	node("InventView").call("choose_type", "papinha")
+	await frames(2)
+	var scroll := lane()
+	check(float(scroll.call("max_offset")) > 0.0 and node("KnownBar").visible, "%d pratos: a bandeja rola" % made)
+	var all := known_nodes()
+	var last: Control = null
+	for each: Control in all:
+		if str(each.get_meta("key")) != "":
+			last = each
+	var rows: Array = load("res://scripts/ui/cook_invent.gd").call("known_of", "papinha")
+	check(str(last.get_meta("key")) == str(rows.back().key), "o último prato está na bandeja")
+	scroll.call("scroll_to", 100000.0, false)
+	var shift := float(scroll.get("offset"))
+	var rect := Rect2(last.position + (scroll.get("content") as Control).position, last.size)
+	check(Rect2(Vector2.ZERO, scroll.size).grow(1.0).encloses(rect), "o último fica à vista no fim (%s em %s)" % [rect, scroll.size])
+	await tap_known(str(rows.back().key))
+	check(card_state() == "known" and absf(float(lane().get("offset")) - shift) < 0.5, "escolher não volta a rolagem ao começo")
+	panel().call("close", true)
+	await frames(2)

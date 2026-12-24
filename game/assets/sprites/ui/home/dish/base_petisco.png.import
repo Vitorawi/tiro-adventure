@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d2w0b712n1q1e"
+path="res://.godot/imported/base_petisco.png-c37f796714084dbd6c97f8c4dff06b5b.image"
+
+[deps]
+
+source_file="res://assets/sprites/ui/home/dish/base_petisco.png"
+dest_files=["res://.godot/imported/base_petisco.png-c37f796714084dbd6c97f8c4dff06b5b.image"]
+
+[params]
+

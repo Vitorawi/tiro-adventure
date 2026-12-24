@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cludsq1o3acdb"
-path="res://.godot/imported/hat_bow.png-c957ff20d5355fca2f5246b5622d5364.ctex"
+uid="uid://dqunk8xyt2n7"
+path="res://.godot/imported/neck_roll_6.png-24e54b8b2908ad61670841347b1633de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/trick/play/hat_bow.png"
-dest_files=["res://.godot/imported/hat_bow.png-c957ff20d5355fca2f5246b5622d5364.ctex"]
+source_file="res://assets/sprites/ui/trick/play/neck_roll_6.png"
+dest_files=["res://.godot/imported/neck_roll_6.png-24e54b8b2908ad61670841347b1633de.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
