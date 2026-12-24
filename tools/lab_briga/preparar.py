@@ -1,0 +1,103 @@
+# Monta build/lab_briga/ (o que vai para a página do laboratório da briga): copia tools/lab_briga/*.html|js|css e
+# converte a arte do jogo em webp, com tamanhos e âncoras em u (3 px = 1 u) em art.js.
+# Rodar: py -X utf8 tools/lab_briga/preparar.py
+import json
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "game" / "assets" / "sprites" / "ui"
+LAKE = SRC / "lake"
+OUT = ROOT / "build" / "lab_briga"
+ART = OUT / "art"
+META = json.loads((ROOT / "game" / "data" / "lake_art.json").read_text(encoding="utf-8"))
+SHEET = ROOT / "tools" / "art" / "pesca_v2" / "fonte" / "duelo2.png"
+PX = 3.0
+out: dict = {}
+
+
+def save(name: str, img: Image.Image, quality: int = 88, **anchors) -> None:
+    img = img.convert("RGBa").convert("RGBA") if img.mode == "RGBA" else img
+    img.save(ART / f"{name}.webp", quality=quality, method=6)
+    entry = {"w": round(img.width / PX, 2), "h": round(img.height / PX, 2)}
+    entry.update({k: [round(v[0] / PX, 2), round(v[1] / PX, 2)] for k, v in anchors.items()})
+    out[name] = entry
+
+
+def from_game(name: str, new: str = "") -> None:
+    meta = META.get(name, {})
+    points = {k: v for k, v in meta.items() if isinstance(v, list) and k != "size"}
+    save(new or name, Image.open(LAKE / f"{name}.png").convert("RGBA"), **points)
+
+
+def gold_ring() -> None:
+    img = Image.open(LAKE / "duel_ring_ok.png").convert("RGBA")
+    a = img.getchannel("A")
+    h, s, v = img.convert("RGB").convert("HSV").split()
+    green = h.point(lambda q: 255 if 55 <= q <= 120 else 0)          # so o aro verde muda; corda e contorno ficam
+    nh, ns, nv = h.point(lambda q: 34), s.point(lambda q: int(q * 0.86)), v.point(lambda q: min(255, int(q * 1.42)))
+    h, s, v = (Image.composite(n, o, green) for n, o in ((nh, h), (ns, s), (nv, v)))
+    img = Image.merge("HSV", (h, s, v)).convert("RGB").convert("RGBA")
+    img.putalpha(a)
+    m = META["duel_ring_ok"]
+    save("duel_ring_gold", img, center=m["center"], loop=m["loop"])
+
+
+def sheet_pieces() -> None:
+    img = Image.open(SHEET).convert("RGBA")
+    img.putalpha(img.getchannel("A").point(lambda q: max(0, min(255, round((q - 40) * 255 / 196)))))
+    cells = {"raiva": (0, 0, 130), "vapor": (1, 0, 150), "fake": (2, 0, 264), "orbe": (3, 0, 90),
+             "orbe_off": (0, 1, 90), "seta": (1, 1, 100), "seta_off": (2, 1, 100), "pedra": (3, 1, 300)}
+    for name, (col, row, width) in cells.items():
+        part = img.crop((col * 384, row * 512, col * 384 + 384, row * 512 + 512))
+        part = part.crop(part.getchannel("A").getbbox())
+        part = part.resize((width, round(part.height * width / part.width)), Image.LANCZOS)
+        save(name, part)
+
+
+def scenery() -> None:
+    shore = Image.open(LAKE / "shore.webp").convert("RGB").crop((0, 0, 1536, 890))
+    unit = 330 / 890
+    w = 1536 * unit
+    x = (360 - w) * 0.72
+    left = -x / unit
+    part = shore.crop((round(left), 0, round(left + 360 / unit), 890)).resize((1080, 990), Image.LANCZOS)
+    save("margem", part, 82)
+    water = Image.open(LAKE / "water.webp").convert("RGB")
+    for name, top in (("agua_raso", 0), ("agua_meio", 860), ("agua_fundo", 1500)):
+        save(name, water.crop((0, top, 1024, top + 1560)).resize((1080, 1645), Image.LANCZOS), 78)
+    pier = Image.new("RGBA", (480, 270), (0, 0, 0, 0))                 # 160 x 90 u; fim do deque em (125, 25)
+    jet = Image.open(LAKE / "jetty.png").convert("RGBA")
+    ex, ey = META["jetty"]["end"]
+    pier.alpha_composite(jet.crop((ex - 375, 0, jet.width, jet.height)), (0, 75 - ey)) if ex >= 375 else None
+    save("pier", pier, 90, end=(375, 75))
+
+
+def main() -> None:
+    if ART.exists():
+        shutil.rmtree(ART)
+    ART.mkdir(parents=True)
+    for name in ["hold", "duel_paw_red", "duel_paw_tired", "duel_ring", "duel_ring_ok", "duel_goal", "duel_stump", "duel_rail",
+                 "duel_knob", "hand", "bubble", "bubbles", "splash", "spark", "mud", "paw_on", "paw_off", "bucket",
+                 "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_super", "tiro_joy", "tiro_sad", "tiro_watch", "tiro_alert"]:
+        from_game(name)
+    for fish, src in {"lambari": "fish_lambari", "tilapia": "fish_tilapia", "carpa": "fish_carp", "pacu": "fish_pacu", "tambaqui": "fish_tambaqui",
+                      "cascudo": "fish_cascudo", "traira": "fish_traira", "pintado": "fish_pintado", "poraque": "fish_poraque"}.items():
+        from_game(src, "peixe_" + fish)
+        from_game(src + "_pull", "peixe_" + fish + "_forca")
+    save("moeda", Image.open(SRC / "icons" / "coin.png").convert("RGBA"))
+    gold_ring()
+    sheet_pieces()
+    scenery()
+    (OUT / "art.js").write_text("self.ARTE = " + json.dumps(out, ensure_ascii=False) + ";\n", encoding="utf-8")
+    for f in Path(__file__).parent.iterdir():
+        if f.suffix in (".html", ".js", ".css") and f.name != "robo.js":
+            shutil.copy2(f, OUT / f.name)
+    size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
+    print(f"{len(out)} peças, {size / 1024:.0f} KB em {OUT}")
+
+
+main()
