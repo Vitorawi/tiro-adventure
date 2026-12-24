@@ -13,7 +13,7 @@ const WHITE := Color(1, 1, 1, 0.95)
 const SAND := Color("e0b86e")
 const BASE := Vector2(148, 68)    ## o desenho é feito neste quadro e escalado para o tamanho do nó
 const CALLS := ["hops", "near_top", "still_plants", "slow_rise", "nibble_wait", "still_bottom", "drag_bottom", "fast_side",
-		"still_then_pull", "still_rock", "flee", "fast_flee", "legend"]
+		"still_then_pull", "still_rock", "still_wood", "flee", "fast_flee", "legend"]
 const FIGHTS := ["zigzag", "wiggle", "weeds", "runs", "nibbles", "cries", "mud", "jumps", "tug", "dive", "jump_runs", "stuck",
 		"feint_gnaw", "runs_jumps", "wrap", "high_jumps", "sleepy_burst", "shock", "golden", "tug_current", "three_jumps",
 		"double_feint", "dark"]
@@ -258,6 +258,12 @@ func _call(move: String, t: float) -> void:
 				_pause_mark(Vector2(46, 42))
 			else:
 				_arrow(Vector2(48, 46), Vector2(48, 18), PULL)
+		"still_wood":
+			_floor(60)
+			_piece(LakeArt.tex("log_small"), Vector2(58, 42), 46)
+			lure = Vector2(82, 44)
+			fish_at = Vector2(132 - _ease(t * 1.3 - 0.2) * 22, 44)
+			_pause_mark(Vector2(32, 44))
 		"still_rock":
 			_floor(60)
 			_piece(LakeArt.tex("rock_cave"), Vector2(58, 42), 40)

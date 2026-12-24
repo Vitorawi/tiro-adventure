@@ -323,5 +323,24 @@ func _run() -> void:
 	check(_f().pieces.is_empty() and _f().known.is_empty() and int(state.call("fish_known", "fish_cara")) == 3, "12: save antigo pelos recordes")
 	check(state.call("lake_float") == "cork", "12: boia padrão")
 
+	# 13. Dicas antes de pegar e ajuda pela tentativa.
+	_fresh()
+	var tips: Dictionary = state.call("fish_tips", "fish_cara")
+	check(tips.call == "" and tips.fight == "" and tips.last == "", "13: nada antes de ver %s" % str(tips))
+	state.call("note_fish_sighted", "fish_cara")
+	tips = state.call("fish_tips", "fish_cara")
+	check(tips.call != "" and tips.fight == "" and int(state.call("fish_known", "fish_cara")) == 0, "13: ver abre o chamar %s" % str(tips))
+	state.call("note_fish_tried", "fish_cara")
+	check(state.call("fish_tips", "fish_cara").fight != "", "13: tentar abre o vencer")
+	_f().met["fish_cara"] = {"seen": true, "tried": 3, "lost": 3, "why": "side"}
+	check(str(state.call("fish_tips", "fish_cara").last) != "", "13: da última vez")
+	var help: Dictionary = state.call("_lake_help")
+	check(int(help.fish_cara.knots) == 2 and absf(float(help.fish_cara.warn) - 1.3) < 0.01, "13: ajuda até +2 nós e +30%% %s" % str(help))
+	_f().records["fish_cara"] = {"best_cm": 10.0, "best_class": "small", "count": 1, "gigantes": 0, "perfects": 0, "first_at": 0.0}
+	check(not state.call("_lake_help").has("fish_cara"), "13: já pego não tem ajuda")
+	var kept: Dictionary = _f().to_dict()
+	_f().from_dict(JSON.parse_string(JSON.stringify(kept)))
+	check(int(_f().met.fish_cara.lost) == 3 and str(_f().met.fish_cara.why) == "side", "13: met salvo")
+
 	print("LAKE_STATE " + ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

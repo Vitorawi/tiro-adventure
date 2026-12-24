@@ -9,6 +9,39 @@ Níveis usados: Raso 2, Meio 4, Fundo 6, lendários 5. Vara do fundo, isca certa
 
 Robô não é pessoa: falta conferir no celular.
 
+## Atração pelo jeito certo (06_AJUSTES_1, seção G)
+
+`--test=lure`, 8 lançamentos por peixe. "Errado" = o robô faz o gesto de outra espécie; a coluna traz o pior caso.
+
+| Fundo | Peixe | gesto certo | tempo até morder (s) | gesto errado (pior) | faz nada | só reposiciona |
+|---|---|---|---|---|---|---|
+| Raso | lambari | 100% | 8,4 | 0% | 0% | 0% |
+| Raso | barrigudinho | 100% | 6,0 | 5% | 0% | 0% |
+| Raso | cara | 100% | 8,8 | 25% (pulinhos, subir devagar) | 0% | 0% |
+| Raso | tilapia | 100% | 14,3 | 0% | 0% | 0% |
+| Raso | piau | 100% | 9,5 | 5% | 0% | 0% |
+| Raso | mandi | 100% | 10,3 | 5% | 0% | 0% |
+| Raso | golden | 100% | 16,6 | 25% (especial) | 0% | 0% |
+| Meio | carp | 100% | 11,4 | 0% | 0% | 0% |
+| Meio | pacu | 100% | 8,5 | 0% | 0% | 0% |
+| Meio | tambaqui | 100% | 12,4 | 0% | 0% | 0% |
+| Meio | curimbata | 100% | 11,7 | 0% | 0% | 0% |
+| Meio | matrinxa | 100% | 9,4 | 0% | 0% | 0% |
+| Meio | cascudo | 100% | 11,4 | 25% (arrastar no fundo) | 0% | 0% |
+| Fundo | traira | 100% | 11,2 | 10% | 0% | 0% |
+| Fundo | tucunare | 100% | 10,0 | 0% | 0% | 0% |
+| Fundo | pintado | 100% | 15,2 | 5% | 0% | 0% |
+| Fundo | aruana | 100% | 11,3 | 0% | 0% | 0% |
+| Fundo | pirarara | 63% | 15,4 | 0% | 0% | 0% |
+| Fundo | poraque | 100% | 25,9 | 25% (fugir sem correr) | 0% | 0% |
+
+Fora da meta (5 a 10 s no Raso, 7 a 12 s no Meio e Fundo; gesto errado até 5%): poraquê ~26 s; dourado, tilápia,
+pintado e pirarara ~14 a 17 s; gesto errado acima de 5% em cará, cascudo, traíra e poraquê (gestos parecidos);
+o robô só consegue a pirarara em 63% das vezes.
+
+A tabela de briga abaixo foi medida antes da atração nova: a briga não mudou, mas a coluna "morde" é antiga
+(vale a desta seção). Conferência com o médio, 10 lançamentos: tilápia 100%, cascudo 80%, poraquê 60%, pirarara 80%.
+
 ## Resumo contra as metas
 
 | Fundo | só segura (meta / medido) | médio (meta / medido) | bom (meta / medido) | briga do bom (meta / medido, s) | morde, médio (meta 5–9 s) |
@@ -81,6 +114,7 @@ Robô não é pessoa: falta conferir no celular.
 ```
 godot --headless --path game -s res://tests/lake_measure.gd -- --bot=medium --zone=meio --rounds=30
 godot --headless --path game -s res://tests/lake_measure.gd -- --bot=good --fish=fish_pacu --zone=meio --rounds=30
+godot --headless --path game -s res://tests/lake_measure.gd -- --test=lure --zone=raso --rounds=8
 ```
 
 Cada execução para em 55 s; com um peixe por execução as 30 rodadas cabem. A coluna "outro" da saída conta lançamentos em

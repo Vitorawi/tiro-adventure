@@ -16,10 +16,11 @@
   "cast": {"seconds": 0.45},
   "lure": {"sink": 75, "sinker_mult": 2.5, "rise": 120, "side": 160, "accel": 500, "min_y": 8, "x_min": -140, "x_max": 165,
            "float_depth": 120, "drag_dead": 1.5, "drag_window": 0.12, "drag_sink": 0.3, "still_box": 26, "still_seconds": 0.6, "current": 14},
-  "attract": {"notice": 120, "surface_y": 130, "near_top_y": 90, "base": 0.16, "like": 0.55, "piece": 1.6, "decay": 0.2,
+  "attract": {"notice": 120, "surface_y": 130, "near_top_y": 90, "base": 0.16, "like": 0.36, "curious": 0.37, "slip": 0.07, "hate": 0.55, "hate_rest": 1.5, "bored_seconds": 4.0, "bored_rest": 3.0, "piece": 1.6, "decay": 0.2,
               "look": 0.35, "switch": 0.12, "leash": 165, "scare": 3.0, "refuse": 6.0, "bite_reach": 12,
               "nibbles": [0, 2], "nibbles_piau": [2, 3], "nibble_gap": 0.55,
               "window_first": 1.0, "window_last": 0.6, "tiny_hook_window": 0.25, "perfect_hook": 0.3, "tiny_hook_raso": 1.25},
+  "gesture": {"travel_x": 130, "travel_down": 55, "travel_up": 110, "turn_window": 2.0, "pull_after": 0.6, "top_seconds": 1.0, "chase_seconds": 0.45, "flee_leg": 160, "linger": 0.6, "linger_rise": 1.4},
   "fight": {
     "warn": 0.45, "warn_min": 0.37,
     "cool": 0.5, "calm_cool": 0.06, "run_neutral": 0.55, "run_same": 0.8, "dive": 1.1, "jump": 1.15, "shock": 1.8,
@@ -58,7 +59,7 @@
     {"weight": 25, "items": {"bait_worm": 1}},
     {"weight": 15, "items": {"fiber": 1}}
   ]},
-  "plan": {"fish": [5, 7], "matching": [4, 5], "size_curve": 1.35, "streak_size": 0.07, "streak_max": 3, "chest_chance": 0.15,
+  "plan": {"fish": [4, 5], "matching": [3, 3], "spread": 112, "size_curve": 1.35, "streak_size": 0.07, "streak_max": 3, "chest_chance": 0.15,
            "legend_chance": 0.2},
   "zone_heat": {"raso": 1.0, "meio": 3.15, "fundo": 4.5, "lenda": 3.4},
   "species": {
@@ -118,7 +119,7 @@
   "scenery": {
     "plants": [[-95, 290], [20, 305], [110, 270]],
     "rocks": [[-70, 660], [90, 670]],
-    "logs": [[60, 600], [-90, 960], [100, 920]],
+    "logs": [[60, 600], [-90, 960], [100, 920], [-135, 180]],
     "branches": {"raso": [[145, 130], [-150, 190]], "meio": [[140, 470], [-150, 540]], "fundo": [[140, 820], [-150, 890]]}
   },
   "challenge": {"coins": 10, "list": [
