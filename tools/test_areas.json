@@ -72,9 +72,7 @@
     "album_book_test",
     "station_grid_touch_test",
     "drag_scroll_test",
-    "food_order_touch_test",
     "care_choice_window_test",
-    "food_menu_bounds_touch_test",
     "daily_claim_touch_test",
     "blender_position_touch_test",
     "missions_actions_test",
@@ -134,9 +132,10 @@
     "cook_panel_test",
     "cook_invent_test",
     "invent_lesson_test",
-    "care_wheel_test",
-    "roleta_test",
     "pet_care_test",
+    "home_care_test",
+    "home_strip_test",
+    "food_wheel_test",
     "pet_anchor_test",
     "pet_feet_test",
     "lists_test",
@@ -212,7 +211,6 @@
     "ui2_kit_test",
     "world_pin_test",
     "card_reveal_test",
-    "photo_line_test",
     "album_tutorial_test",
     "album_rewards_test",
     "week_clock_test",
@@ -257,14 +255,6 @@
         "station_grid_touch_test"
       ]
     },
-    "food_order": {
-      "paths": [
-        "game/tests/food_order_touch_test.gd"
-      ],
-      "tests": [
-        "food_order_touch_test"
-      ]
-    },
     "care_choice_window": {
       "paths": [
         "game/scripts/ui/care_choice_window.gd",
@@ -272,14 +262,6 @@
       ],
       "tests": [
         "care_choice_window_test"
-      ]
-    },
-    "food_menu_bounds": {
-      "paths": [
-        "game/tests/food_menu_bounds_touch_test.gd"
-      ],
-      "tests": [
-        "food_menu_bounds_touch_test"
       ]
     },
     "daily_claim": {
@@ -365,6 +347,31 @@
         "care_ui_test"
       ]
     },
+    "home": {
+      "paths": [
+        "game/scenes/ui/pet_screen/*",
+        "game/scripts/ui/home_*",
+        "game/scripts/ui/speaker_strip.gd",
+        "game/scripts/ui/next_step.gd",
+        "game/scripts/ui/hud.gd",
+        "game/scripts/ui/ask_bubble.gd",
+        "game/scripts/ui/care_tile.gd",
+        "game/scripts/ui/pet_care_tray.gd",
+        "game/scripts/ui/food_wheel.gd",
+        "game/scripts/ui/pantry.gd",
+        "game/scripts/ui/feeder.gd",
+        "game/scripts/ui/side_button.gd",
+        "game/scripts/ui/album_button.gd",
+        "game/tests/home_care_test.gd",
+        "game/tests/home_strip_test.gd",
+        "game/tests/food_wheel_test.gd"
+      ],
+      "tests": [
+        "home_care_test",
+        "home_strip_test",
+        "food_wheel_test"
+      ]
+    },
     "pet": {
       "paths": [
         "game/tests/puppy_identity_test.gd",
@@ -393,10 +400,8 @@
         "game/scripts/ui/hide_seek_ui.gd",
         "game/scripts/ui/yard_play.gd",
         "game/tests/play_week_test.gd",
-        "game/tests/care_wheel_test.gd",
-        "game/tests/roleta_test.gd",
-        "game/scripts/ui/photo_line.gd",
-        "game/tests/photo_line_test.gd"
+        "game/scripts/ui/side_button.gd",
+        "game/scripts/ui/album_button.gd"
       ],
       "tests": [
         "recipe_book_test",
@@ -410,9 +415,6 @@
         "puppy_bath_test",
         "puppy_eat_test",
         "puppy_idle_preview_test",
-        "photo_line_test",
-        "care_wheel_test",
-        "roleta_test",
         "pet_care_test",
         "pet_anchor_test",
         "pet_feet_test",
@@ -805,8 +807,8 @@
         "game/tests/card_viewer_test.gd",
         "game/scripts/ui/card_reveal.gd",
         "game/tests/card_reveal_test.gd",
-        "game/scripts/ui/photo_line.gd",
-        "game/tests/photo_line_test.gd",
+        "game/scripts/ui/side_button.gd",
+        "game/scripts/ui/album_button.gd",
         "game/scripts/ui/album_tutorial.gd",
         "game/tests/album_tutorial_test.gd",
         "game/assets/sprites/ui/album/card_back.png",
@@ -827,7 +829,6 @@
         "photo_frames_test",
         "card_viewer_test",
         "card_reveal_test",
-        "photo_line_test",
         "album_tutorial_test",
         "album_rewards_test"
       ]

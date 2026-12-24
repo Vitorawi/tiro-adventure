@@ -1451,12 +1451,6 @@ func feed(item_id: String, trick_offer: Dictionary = {}) -> bool:
 	plain_offer.erase("quality")
 	var trick := str(trick_offer.id) if not trick_offer.is_empty() and plain_offer == meal_trick_offer(item_id) else ""
 	var perfect_trick := trick != "" and str(trick_offer.get("quality", "")) == "perfect"
-	var meal_before: Dictionary = {}
-	for row: Dictionary in growth_info().requirements:
-		# Só a refeição que esta comida alimenta (a papinha de peixe não é a cenoura gelada).
-		if row.type == "feed" and not row.done and str(row.get("item", "")) in [item_id, "any", "favorite"]:
-			meal_before = row
-	var body_before := growth.body_level
 	inventory.remove(item_id)
 	dog.apply(effects, now())
 	var dessert := meal_dessert(item_id)
@@ -1478,11 +1472,6 @@ func feed(item_id: String, trick_offer: Dictionary = {}) -> bool:
 		_moment_source("herb_fish")  # o ômega-3 deixa o pelo brilhante: 1 momento de Pelagem (com teto)
 	_changed()
 	Events.dog_action.emit(&"feed")
-	if not meal_before.is_empty():
-		for row: Dictionary in growth_info().requirements:
-			if row.id == meal_before.id and int(row.have) > int(meal_before.have):
-				# O progresso mora no passo do Crescer; só a conclusão merece aviso (raro).
-				if row.done: Events.toast_requested.emit("Refeições completas! Corpo pronto para crescer.")
 	return true
 
 
@@ -7716,7 +7705,7 @@ func album_milestones(section: String = "") -> Dictionary:
 func feature_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
 	if photo_rarity(id) <= 0: return "Abra a carta primeiro"
-	if id in album.featured: return "Ela já está na parede"
+	if id in album.featured: return "Ela já está na capa"
 	return ""
 
 
@@ -7732,7 +7721,7 @@ func feature_photo(id: String) -> String:
 
 
 func unfeature_photo(id: String) -> String:
-	if id not in album.featured: return "Ela não está na parede"
+	if id not in album.featured: return "Ela não está na capa"
 	album.featured.erase(id)
 	_changed()
 	return ""

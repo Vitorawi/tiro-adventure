@@ -915,11 +915,7 @@ func _pet_shots() -> void:
 	care.call("open_food_menu")
 	await create_timer(0.3).timeout
 	await shot("f08_pet_food_menu", 0.3)
-	var head: Rect2 = pet.call("head_rect")
-	care.call("press_item", "dog_food", care.call("item_center", "dog_food"))
-	care.call("move_item", head.get_center() + Vector2(0, 40))
-	await shot("f01_pet_drag_food", 0.3)
-	care.call("release_item", head.get_center() + Vector2(0, 40))
+	care.call("close_food_menu")
 	var dog: Rect2 = pet.call("dog_rect")
 	var a := dog.get_center() + Vector2(-60, 40)
 	var b := a + Vector2(120, 0)

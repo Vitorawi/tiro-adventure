@@ -113,7 +113,7 @@ func _process(delta: float) -> void:
 	# Depois de um cuidado (comendo, banho, bola): a próxima lição só aparece quando a animação acaba e o Tiro
 	# descansa um instante. A lição que já está na tela (no meio dos passos) continua.
 	# Com uma folha aberta o jogador já está agindo (ex.: "Ele já comeu?"): a lição dela aparece na hora.
-	var between := (active == "" or bool(record(active).get("done", false)) or not visible) and not _sheet_open()
+	var between := (active == "" or bool(record(active).get("done", false)) or not visible) and not _sheet_open() and not _target("StoreMeal").has_area()  # a plaquinha do comedouro à vista vale o mesmo
 	if between and PetAnimator.home_caring():
 		_care_quiet = CARE_QUIET
 		hide()
@@ -615,11 +615,6 @@ func _target(anchor: String, behind: bool = false) -> Rect2:
 	if anchor == "CareRow":
 		return _care_row_rect()
 	var rect := _control_rect(anchor)
-	# "Hoje" mora na roda de comidas; sem ela, o selo do dia que ainda estiver no alto.
-	if anchor == "MealToday" and not rect.has_area():
-		var hud := main.find_child("TopBar", true, false)
-		if hud != null:
-			rect = _control_rect("MealDay", hud)
 	if anchor == "QuantityRow" and rect.has_area():
 		var sell := _control_rect("SellSelected")
 		if sell.has_area():
@@ -772,7 +767,7 @@ func _special_target(id: String, behind: bool) -> Rect2:
 				return rect
 	if id == "key_dish":
 		var detail := _control_rect("DetailGrowBadge")
-		return detail if detail.has_area() else _control_rect("GrowthSeal")
+		return detail if detail.has_area() else _growth_dish_rect()
 	if id == "cart_shop":
 		# "À venda" e a lista embaixo dela, até onde a folha mostra (não só o título).
 		var header := _control_rect("CartShop")
@@ -782,6 +777,28 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		return header
 	if id in ["inv_slot", "inv_picker", "inv_cook"]:
 		return _invent_target(id)
+	return Rect2()
+
+
+## Com a roda de comidas aberta, o prato à vista que serve para crescer (o da frente primeiro); senão, nada.
+func _growth_dish_rect() -> Rect2:
+	var menu := main.find_child("FoodMenu", true, false)
+	if menu == null or not menu.has_method("front_item"):
+		return Rect2()
+	var foods := StationTray.growth_foods()
+	var items: Array[String] = [str(menu.call("front_item"))]
+	for card: Control in menu.call("all_cards"):
+		items.append(str(card.get_meta("item", "")))
+	for item: String in items:
+		var dish := GameState.dish_of_item(item)
+		var serves := item in foods
+		for row: Dictionary in GameState.growth_info().requirements:
+			if not serves and not dish.is_empty() and not bool(row.done) and str(row.type) in ["dishes", "dish_key"]:
+				serves = Pantry._serves(row, dish)
+		if serves:
+			var rect := _control_rect("Care_" + item)
+			if rect.has_area():
+				return rect
 	return Rect2()
 
 

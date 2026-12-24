@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://smfqpciwrn3h"
-path="res://.godot/imported/home_nova_livro.png-523daf57d9312de8aaf63c049bee036a.ctex"
+uid="uid://dfg7gmq4m8py1"
+path="res://.godot/imported/home_lado_livro.png-be49c4bf3d0234b1443d0188161eee91.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/home/home_nova_livro.png"
-dest_files=["res://.godot/imported/home_nova_livro.png-523daf57d9312de8aaf63c049bee036a.ctex"]
+source_file="res://assets/sprites/ui/home/home_lado_livro.png"
+dest_files=["res://.godot/imported/home_lado_livro.png-be49c4bf3d0234b1443d0188161eee91.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

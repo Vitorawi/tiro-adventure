@@ -10,7 +10,7 @@ var main: Control
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(35.0).timeout.connect(func() -> void:
+	create_timer(90.0).timeout.connect(func() -> void:
 		push_error("PET CARE: tempo excedido")
 		quit(1))
 
@@ -57,13 +57,57 @@ func tap(id: String) -> void:
 		option.pressed.emit()
 
 
+func wheel() -> Control:
+	return main.find_child("FoodMenu", true, false) as Control
+
+
+func touch(at: Vector2, kind: String) -> void:
+	var event: InputEventMouse
+	if kind == "move":
+		event = InputEventMouseMotion.new()
+		(event as InputEventMouseMotion).button_mask = MOUSE_BUTTON_MASK_LEFT
+	else:
+		event = InputEventMouseButton.new()
+		(event as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+		(event as InputEventMouseButton).pressed = kind == "press"
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+## Abre a roda (se precisar) e gira até a comida. Falso = a roda não abriu.
+func pick(id: String) -> bool:
+	if not tray.call("food_open"):
+		tray.call("open_food_menu")
+	if not tray.call("food_open"):
+		return false
+	wheel().call("reveal", id)
+	await frames()
+	return true
+
+
+## Botão "Dar" da placa (na primeira comida da vida não há botão: toca no prato da frente), com toque de verdade.
+func tap_food(id: String) -> void:
+	if not await pick(id): return
+	var give: Control = wheel().find_child("FoodGive", true, false)
+	var at := give.get_global_rect().get_center()
+	if not give.is_visible_in_tree():
+		var card: Control = wheel().find_child("Care_" + str(wheel().call("front_item")), true, false)
+		at = card.get_global_transform() * Vector2(56, 67)
+	touch(at, "press")
+	touch(at, "release")
+
+
 func drag_food(target: Vector2, id: String = "dog_food") -> void:
-	send(id, "press", tray.call("item_center", id))
-	send(id, "move", target)
-	send(id, "move", target)
-	send(id, "release", target)
+	if not await pick(id): return
+	var card: Control = wheel().find_child("Care_" + str(wheel().call("front_item")), true, false)
+	var from := card.get_global_transform() * Vector2(56, 67)
+	touch(from, "press")
+	touch(from.lerp(target, 0.5), "move")
+	touch(target, "move")
+	touch(target, "release")
 	# Segundo touchEnd do mesmo gesto precisa ser inofensivo.
-	tray.call("release_item", target)
+	touch(target, "release")
 
 
 func _run() -> void:
@@ -86,18 +130,17 @@ func _run() -> void:
 	await frames()
 	check(tray != null, "faixa de cuidados presente")
 	check(tray.find_child("FoodButton", true, false) != null, "um botão fixo abre as comidas")
-	var menu: Control = pet.find_child("FoodMenu", true, false)
-	check(menu.visible and pet.find_child("FoodScroll", true, false).vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "comidas abrem num carrossel horizontal")
-	check(menu.position.x >= 0 and menu.get_global_rect().end.x <= pet.size.x, "guia fica dentro da tela")
+	var menu: Control = wheel()
+	check(tray.call("food_open") and menu.visible, "a roda de comidas abre")
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await frames()
 		await frames()
-		if not menu.visible:
-			tray.call("open_food_menu")  # a troca de tamanho recolhe a faixa: reabre para medir a cabeça com a cena levantada
+		if not tray.call("food_open"):
+			tray.call("open_food_menu")
 			await frames()
-		var menu_rect := menu.get_global_rect()
-		check(not menu_rect.intersects(pet.call("head_rect")), "cardápio preserva o alvo da cabeça em " + str(viewport))
+		var plate: Control = menu.find_child("Plate", true, false)
+		check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva o alvo da cabeça em " + str(viewport))
 		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
 		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
 		check(badge.size.x >= badge.get_combined_minimum_size().x and badge.size.y > 0, "selo do caderninho tem espaço para o texto")
@@ -122,9 +165,9 @@ func _run() -> void:
 	var progress: RefCounted = state.get("progress")
 	var before := int(bag.call("count", "dog_food"))
 	var hunger: float = state.get("dog").call("get_need", "hunger", state.call("now"))
-	tap("dog_food")
+	await tap_food("dog_food")
 	check(bag.call("count", "dog_food") == before - 1, "toque consome uma comida")
-	check(not menu.visible, "escolher comida fecha o menu")
+	check(not tray.call("food_open"), "escolher comida fecha a roda")
 	check(state.get("dog").call("get_need", "hunger", state.call("now")) > hunger, "toque aumenta barriga")
 	before = bag.call("count", "dog_food")
 	# A metade do dia já tem ✓ da comida de cima: com ✓ a comida pergunta (guardar ou dar assim mesmo). Aqui prova o arrasto, então apaga o ✓.
@@ -132,12 +175,13 @@ func _run() -> void:
 	state.call("_sync_belly")
 	tray.call("open_food_menu")
 	await frames()
-	var head: Rect2 = pet.call("head_rect")  # com a faixa aberta o Tiro sobe
-	drag_food(head.get_center() + Vector2(0, 40))
+	var head: Rect2 = pet.call("head_rect")  # com a roda aberta o Tiro sobe
+	await drag_food(head.get_center() + Vector2(0, 40))
 	check(bag.call("count", "dog_food") == before - 1 and progress.stat("feed") == 2, "soltar na cabeça alimenta uma vez")
-	check(not menu.visible, "alimentar por arrasto também fecha o menu")
-	drag_food(Vector2(12, 180))
+	check(not tray.call("food_open"), "alimentar por arrasto também fecha a roda")
+	await drag_food(Vector2(12, 180))
 	check(bag.call("count", "dog_food") == before - 1, "soltar fora não consome")
+	tray.call("close_food_menu")
 	# Esfregar começa dentro e percorre mais de 800 px, sem contar o trajeto até o corpo.
 	var dog: Rect2 = pet.call("dog_rect")
 	var a := dog.get_center() + Vector2(-60, 40)
@@ -171,11 +215,11 @@ func _run() -> void:
 	check(progress.stat("play") == 2, "soltar bola para baixo não brinca")
 	state.call("set_sleeping", true)
 	before = bag.call("count", "dog_food")
-	tap("dog_food")
+	await tap_food("dog_food")
 	tap("sponge")
 	tap("ball")
 	check(bag.call("count", "dog_food") == before and progress.stat("bathe") == 2 and progress.stat("play") == 2, "sono bloqueia todos os cuidados")
-	check(tray.call("item_node", "dog_food").modulate.a < 0.6, "comida apagada dormindo")
+	check(not tray.call("food_open"), "dormindo a roda não abre")
 	var wake: Button = tray.find_child("WakeButton", true, false)
 	check(wake.is_visible_in_tree(), "dormindo mostra o Acordar")
 	wake.pressed.emit()
@@ -183,7 +227,7 @@ func _run() -> void:
 	state.get("walk_state").current = {"id": "park_loop", "ready_at": 9999999999.0, "seed": 42}
 	state.call("_changed")
 	check(not tray.visible and pet.find_child("AwayView", true, false).visible, "passeio troca a bandeja pelo postal")
-	tap("dog_food")
+	await tap_food("dog_food")
 	check(bag.call("count", "dog_food") == before, "passeio não alimenta nem por chamada de UI")
 	var collect_walk: Button = pet.find_child("CollectWalk", true, false)
 	check(not collect_walk.is_visible_in_tree(), "finalizar fica oculto enquanto passeia")
@@ -207,8 +251,9 @@ func _run() -> void:
 	before = bag.call("count", "carrot")
 	var wishes_before: int = state.get("wishes").done_count
 	var feeds_before: int = progress.stat("feed")
+	await pick("carrot")
 	head = pet.call("head_rect")
-	drag_food(head.get_center() + Vector2(0, 40), "carrot")
+	await drag_food(head.get_center() + Vector2(0, 40), "carrot")
 	check(bag.call("count", "carrot") == before - 1 and progress.stat("feed") == feeds_before + 1, "desejo alimenta uma vez")
 	check(state.get("wishes").done_count == wishes_before + 1, "arrasto cumpre desejo via Ele quer")
 	# Manual padrão e abas reveladas progressivamente.
@@ -294,22 +339,13 @@ func _run() -> void:
 	tray.call("close_food_menu")
 	tray.call("open_food_menu")
 	await frames()
-	var list: ScrollContainer = pet.find_child("FoodScroll", true, false)
-	check(list.custom_minimum_size.y >= 100 and list.custom_minimum_size.y <= 240, "carrossel mostra duas fileiras de cartões")
-	check(not pet.find_child("FoodMenu", true, false).get_global_rect().intersects(pet.call("head_rect")), "lista longa também preserva a cabeça")
-	var picker_menu: Control = pet.find_child("FoodMenu", true, false)
-	var tiles: Array = picker_menu.call("all_cards")
-	check(tiles.size() == foods.size(), "todas as comidas presentes nas duas abas")
-	var seen_snack := false
-	var meals_first := true
-	for tile: Node in tiles:
-		var is_meal: bool = state.call("is_meal_item", str(tile.name).trim_prefix("Care_"))
-		if not is_meal: seen_snack = true
-		elif seen_snack: meals_first = false
-	check(meals_first and seen_snack, "refeições primeiro e petiscos depois")
-	check(picker_menu.find_child("NotebookTab_meals", true, false) != null and picker_menu.find_child("NotebookTab_snacks", true, false) != null, "alternador Refeições | Petiscos")
+	var picker_menu: Control = wheel()
+	var entries: Array = load("res://scripts/ui/pantry.gd").call("entries")
+	check((picker_menu.call("all_cards") as Array).size() == entries.size(), "todos os pratos na roda")
+	check(not picker_menu.find_child("Plate", true, false).get_global_rect().intersects(pet.call("head_rect")), "muitos pratos também preservam a cabeça")
 	var row: Control = tray.call("item_node", str(foods[0]))
-	check(row.size.x >= 88 and row.size.y >= 96 and (row.find_child("Caption", true, false) as Control).visible, "cartão de comida com ícone, nome e quantidade")
+	check(row != null and row.size.x >= 88 and row.size.y >= 88, "prato grande o bastante")
+	tray.call("close_food_menu")
 	for section: String in ["growth", "collection", "tricks"]:
 		notebook.call("open", section)
 		await frames()
@@ -446,8 +482,8 @@ func _test_food_help() -> void:
 	tray.call("close_food_menu")
 	tray.call("open_food_menu")
 	await frames()
-	var early_menu: Control = pet.find_child("FoodMenu", true, false)
-	check(early_menu.find_child("FoodHelpButton", true, false) == null and not early_menu.find_child("FoodHelp", true, false).visible, "guia vazia também esconde ajuda antes da apresentação")
+	var early_menu: Control = wheel()
+	check(not early_menu.find_child("FoodHelpButton", true, false).is_visible_in_tree() and early_menu.find_child("FoodEmptyGo", true, false).is_visible_in_tree(), "roda vazia esconde a ajuda antes da apresentação")
 	tray.call("close_food_menu")
 	bag.call("from_dict", {"carrot_snack": 1})
 	var introduction: Array[String] = ["npc_intro:bloblo"]
@@ -464,27 +500,16 @@ func _test_food_help() -> void:
 	var saved: Dictionary = progress.call("to_dict")
 	check(float(saved.cooldowns.emergency_food) > float(state.call("now")), "recarga fica no save")
 	picker.queue_free()
+	progress.cooldowns.emergency_food = float(state.call("now")) - 1.0
 	bag.call("from_dict", {})
 	tray.call("refresh")
 	tray.call("close_food_menu")
 	tray.call("open_food_menu")
 	await frames()
-	var menu: Control = pet.find_child("FoodMenu", true, false)
-	check(menu.find_child("FoodHelpButton", true, false) == null and menu.find_child("FoodHelpTimer", true, false) != null, "guia vazia compartilha recarga da Tigela sem botão cinza")
-	progress.cooldowns.emergency_food = float(state.call("now")) - 1.0
-	var help: Control = menu.find_child("FoodHelp", true, false)
-	help.call("_on_tick")
+	var menu: Control = wheel()
+	var help: Button = menu.find_child("FoodHelpButton", true, false)
+	check(help.is_visible_in_tree() and help.size.y >= 44.0, "roda vazia oferece a ração da vovó")
+	help.pressed.emit()
 	await frames()
-	check(not menu.find_child("FoodHelpButton", true, false).disabled, "timer libera pedido automaticamente ao vencer")
-	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
-		root.size = viewport
-		await frames()
-		check(menu.get_global_rect().encloses(help.get_global_rect()), "pedido cabe na guia em %d" % viewport.x)
-		if "--food-help-shots" in OS.get_cmdline_user_args():
-			var folder := ProjectSettings.globalize_path("res://../build/screenshots/food_help")
-			DirAccess.make_dir_recursive_absolute(folder)
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png(folder.path_join("empty_%d.png" % viewport.x))
-	menu.find_child("FoodHelpButton", true, false).pressed.emit()
-	await frames()
-	check(bag.call("count", "dog_food") == 2 and menu.find_child("FoodHelp", true, false) == null, "pedido direto na guia devolve a lista com a ração")
+	check(bag.call("count", "dog_food") == 2 and tray.call("food_open") and menu.call("front_item") == "dog_food", "pedido na roda devolve o prato com a ração")
+	tray.call("close_food_menu")

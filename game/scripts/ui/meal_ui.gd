@@ -1,7 +1,7 @@
 class_name MealUi
 extends RefCounted
-## Telas da comida do Tiro, de dia e de noite (regra única em `docs/plans/alimentacao/README.md`): o potinho do HUD
-## (`MealDay`: sol ou lua no botão Comida), a folha "Hoje", a pergunta "Ele já comeu" e os avisos. Toda a regra mora no GameState
+## Telas da comida do Tiro, de dia e de noite (regra única em `docs/plans/alimentacao/README.md`): a folha "Hoje", o disco
+## sol/lua e os avisos (o comedouro `MealDay` mora no quarto: `Feeder`). Toda a regra mora no GameState
 ## (`meal_*`, `store_meal`); aqui só se lê e se desenha.
 
 const DISC := 30.0
@@ -190,76 +190,6 @@ static func period_disc(period: String, state: String, px: float = DISC, pulse: 
 		tween.tween_property(disc, "scale", Vector2.ONE * 1.12, 0.6).set_trans(Tween.TRANS_SINE)
 		tween.tween_property(disc, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 	return disc
-
-
-# --- Selo do dia ---------------------------------------------------------------------------------
-
-## Selo do dia no canto do botão Comida (23×23): o sol ou a lua da metade de agora, ou o ✓ quando ela já foi.
-## Não pega o dedo (o toque é do botão); `pressed` ainda abre a folha Hoje.
-static func day_button() -> Button:
-	var button := BagUi.plain_button(open_today)
-	button.name = "MealDay"
-	button.custom_minimum_size = Vector2(23, 23)
-	button.size = Vector2(23, 23)
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.hide()
-	# O tempo passa sem mudar o estado do jogo: o selo se confere sozinho de vez em quando.
-	var timer := Timer.new()
-	timer.name = "Tick"
-	timer.wait_time = 5.0
-	timer.autostart = true
-	timer.timeout.connect(func() -> void: sync_day(button))
-	button.add_child(timer)
-	return button
-
-
-## Põe o centro do selo em `sun` (coordenadas do pai).
-static func place_day(button: Button, sun: Vector2, _moon := Vector2.ZERO) -> void:
-	button.position = sun - button.size / 2.0
-
-
-## Atualiza o desenho do selo. Só refaz quando ele muda.
-static func sync_day(button: Button) -> void:
-	button.visible = GameState.food_clock_on()
-	if not button.visible:
-		return
-	var asking := asking_period()
-	button.set_meta("state", "asking" if asking != "" else "calm")
-	var period := str(GameState.meal_period_now())
-	if period == "":
-		period = str(_periods()[0])
-	var state := period_state(period)
-	var signature := period + "|" + state
-	if str(button.get_meta("sig", "")) == signature:
-		return
-	button.set_meta("sig", signature)
-	for child: Node in button.get_children():
-		if child is Control:
-			button.remove_child(child)
-			child.queue_free()
-	var disc := Control.new()
-	disc.name = "Disc_" + period
-	disc.size = Vector2(23, 23)
-	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	disc.set_meta("state", state)
-	button.add_child(disc)
-	if state == "done":
-		var done := UiKit.icon(load("res://assets/sprites/ui/home/step_done.png"), 23)
-		done.name = "Seal"
-		done.size = Vector2(23, 23)
-		done.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		disc.add_child(done)
-		return
-	# Desenhado à mão para ser um círculo exato (o botão do tema esticaria um painel).
-	var back := Control.new()
-	back.name = "Back"
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.draw.connect(func() -> void:
-		back.draw_circle(Vector2(11.5, 11.5), 11.5, Color("5a2c12"), true, -1.0, true)
-		back.draw_circle(Vector2(11.5, 11.5), 9.5, Color("fffaf0"), true, -1.0, true))
-	disc.add_child(back)
-	HomeUi.pic(disc, "nova_moon" if period == "moon" else "nova_sun", Rect2(4, 4, 15, 15), "Glyph")
 
 
 ## A patinha deste dia acabou de sair COM O JOGO ABERTO? Devolve {day, arrival, from_bowl, hour, minute} para o cartão
@@ -749,32 +679,3 @@ static func offer_trick(offer: Dictionary, serve: Callable) -> void:
 	var root := GameState.get_tree().root
 	var host := root.get_node_or_null("Main")
 	TrickLesson.offer_meal(host if host != null else root, offer, serve)
-
-
-# --- Ele já comeu -----------------------------------------------------------------------------------
-
-## Quando a refeição arrastada não contaria (a metade já tem ✓) mas dá para guardar: Guardar na tigela ou Dar assim mesmo.
-static func store_choice(item_id: String, give_now: Callable) -> void:
-	var target := GameState.meal_next_target()
-	var phrase := target_phrase(target)
-	var content := ProjectUi.wood_sheet(SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
-		box.name = "StoreChoice"
-		box.add_theme_constant_override("separation", 8)
-		var plate := UiKit.icon(Database.item_icon(item_id), 64)
-		plate.name = "StoreItem"
-		plate.texture_filter = UiKit.filter_for(plate.texture)
-		plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		box.add_child(plate)
-		var store := ProjectUi.green("Guardar para " + phrase, func() -> void:
-			var error := GameState.store_meal(item_id)
-			Events.sheet_close_requested.emit()
-			Events.toast_requested.emit(error if error != "" else "Pronto! Ele come %s." % stored_when(target)))
-		store.name = "StoreMeal"
-		box.add_child(store)
-		var now := WelcomeSheet._button("Dar assim mesmo", false, 300.0, "GiveNow", func() -> void:
-			Events.sheet_close_requested.emit()
-			give_now.call())
-		now.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_child(now)
-	))
-	Events.sheet_requested.emit("Ele já comeu", content)

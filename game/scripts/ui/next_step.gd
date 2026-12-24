@@ -198,20 +198,23 @@ func _step_content() -> Dictionary:
 	elif _is_ready():
 		result["btn"] = "claim"
 		result["btn_text"] = "Pegar"
+		if (quest.get("goals", []) as Array).size() > 1:  # tudo feito: o nome da missão, não só o primeiro objetivo
+			result["text"] = str(quest.get("name", result["text"]))
 	return result
 
 
-## Passo concluído, sem texto: um ✓ verde salta sobre a faixa e some em ~1 s.
+## Passo concluído, sem texto: a medalha do ✓ salta ao lado do busto, com faíscas, e some em ~1 s.
 func flash_done() -> void:
 	if not is_visible_in_tree():
 		return
-	var mark := UiKit.ctl("check", 30, Palette.GO_INK)
+	var mark := UiKit.icon(load(HomeUi.DIR + "step_done.png"), 34)
 	mark.name = "DoneMark"
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.z_index = 3
 	add_child(mark)
-	mark.size = Vector2(30, 30)
-	mark.position = Vector2(size.x - 34.0, -8.0)
+	mark.position = Vector2(86.0, -22.0)
+	mark.size = Vector2(34.0, 34.0)
+	mark.z_index = 3
+	strip.celebrate()
 	mark.pivot_offset = mark.size / 2.0
 	if Motion.reduced:
 		get_tree().create_timer(0.8).timeout.connect(mark.queue_free)

@@ -261,22 +261,6 @@ def sun_moon():
     save(resize(moon, (24 * S, 24 * S)), "moon")
 
 
-def photo_frame():
-    """.photo: cartão creme 74x84, borda 3 #7a4524, canto 7, sombra 0 5 8 e o alfinete em cima."""
-    k = 4
-    w, h = 74 * S * k, 84 * S * k
-    card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(card)
-    d.rounded_rectangle((0, 0, w - 1, h - 1), 7 * S * k, fill=(122, 69, 36, 255))
-    b = 3 * S * k
-    d.rounded_rectangle((b, b, w - 1 - b, h - 1 - b), 4 * S * k, fill=(255, 250, 240, 255))
-    out = shadowed(resize(card, (74 * S, 84 * S)), 14 * S, 5 * S, 4 * S, (80, 35, 8), .35)
-    pin = Image.new("RGBA", (8 * S * k, 8 * S * k), (0, 0, 0, 0))
-    ImageDraw.Draw(pin).ellipse((0, 0, 8 * S * k - 1, 8 * S * k - 1), fill=(122, 69, 36, 255))
-    out.alpha_composite(resize(pin, (8 * S, 8 * S)), ((14 + 33) * S, (14 - 7) * S))
-    save(out, "photo_frame")
-
-
 def main():
     for name, index in (("food", 2), ("bath", 3), ("play", 4), ("sleep", 6)):
         card_icon(name, index)
@@ -287,7 +271,6 @@ def main():
     wave()
     cloud()
     sun_moon()
-    photo_frame()
     save(ellipse_gradient(196, 30, (86, 36, 8), .42), "sh_dog")
 
 

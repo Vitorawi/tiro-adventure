@@ -1,5 +1,5 @@
 extends SceneTree
-## Álbum fora do caderninho: botão `AlbumButton` na home (só com foto, selo, abaixo do caderninho), tela própria
+## Álbum fora do caderninho: botão `AlbumButton` à direita (só com foto, selo), tela própria
 ## `AlbumScreen` sem aba lateral, entradas antigas redirecionadas e o tutorial começando na tela nova.
 
 var failures := 0
@@ -62,9 +62,8 @@ func _run() -> void:
 	state.call("dev_take_photo", "h_arrival")
 	await frames(6)
 	check(album.visible, "2: com foto o botão aparece")
-	check(album.size == manual.size, "2: mesmo tamanho do caderninho")
-	check(is_equal_approx(album.position.x, manual.position.x) and album.position.y >= manual.position.y + manual.size.y, "2: logo abaixo do caderninho")
-	check(album.get_node_or_null("AlbumArt") != null and (album.get_node("AlbumArt") as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "2: arte de madeira suave")
+	check(manual.get_global_rect().end.y <= album.get_global_rect().position.y and is_equal_approx(album.position.x, manual.position.x), "2: botão do Álbum logo abaixo do Caderninho")
+	check(str(album.get_parent().name) == "SideColumn" and str(album.get_meta("photo", "")) == "h_arrival", "2: botão de tela na coluna da direita")
 	check(not (screen.call("available") as bool) == false, "2: AlbumScreen.available")
 
 	# 2. Selo: só depois de conhecer o Álbum.

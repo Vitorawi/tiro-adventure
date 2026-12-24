@@ -62,7 +62,7 @@ func _run() -> void:
 	await _bounds()
 
 	await frames(4)
-	# Os cartões guardados da guia de comida (FoodPicker) só saem junto com a casca.
+	# Os cartões guardados da guia de comida (roda de comidas) só saem junto com a casca.
 	main.queue_free()
 	await frames(4)
 	var orphans := Node.get_orphan_node_ids().size()

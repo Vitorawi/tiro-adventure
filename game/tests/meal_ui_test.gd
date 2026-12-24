@@ -42,8 +42,7 @@ func _run() -> void:
 	_at(3, 9)
 	await create_timer(0.3).timeout
 	var clock := main.find_child("MealDay", true, false) as Button
-	_check(clock != null, "Selo do dia")
-	_check(clock != null and clock.mouse_filter == Control.MOUSE_FILTER_IGNORE and str(clock.get_parent().get_parent().get_parent().name) == "FoodButton", "O selo do dia mora no botão Comida e não pega o dedo")
+	_check(clock != null and str(clock.get_parent().name) == "RoomThings" and clock.size.x >= 44.0 and clock.size.y >= 44.0, "O comedouro mora no quarto, com alvo de toque")
 	_check(main.find_child("MealClock", true, false) == null, "O reloginho antigo saiu")
 	var bubble := main.find_child("MealBubble", true, false) as Button
 	_at(3, 12)
@@ -81,17 +80,19 @@ func _run() -> void:
 				tray = node
 				break
 	_check(tray != null, "Bandeja de cuidados existe")
-	tray.call("_act", "puppy_mash")
-	await create_timer(0.4).timeout
-	_check(main.find_child("StoreMeal", true, false) != null and main.find_child("GiveNow", true, false) != null, "Escolha Guardar / Dar assim mesmo")
-	_check(main.find_child("StoreNote", true, false) == null and main.find_child("StoreItem", true, false) != null, "A pergunta é só o ícone e dois botões")
+	var pet := main.find_child("PetScreen", true, false)
+	var feeder: Control = pet.get("feeder")
+	feeder.call("offer", "puppy_mash")
+	await create_timer(0.3).timeout
+	var store := main.find_child("StoreMeal", true, false) as Button
+	_check(bool(feeder.call("offering")) and store != null and store.is_visible_in_tree() and store.text == "Guardar", "Plaquinha Guardar na tigela")
+	_check(store.size.y >= 44.0 and store.get_global_rect().position.x >= 0.0 and store.get_global_rect().end.x <= root.get_visible_rect().size.x, "Plaquinha dentro da tela: " + str(store.get_global_rect()))
 	_check(str(meal_ui.call("target_phrase", state.call("meal_next_target"))) == "a noite", "De dia a comida guardada vai para a noite")
-	(main.find_child("StoreMeal", true, false) as Button).pressed.emit()
-	await create_timer(0.4).timeout
+	store.pressed.emit()
+	await create_timer(0.6).timeout
 	_check(not state.call("stored_meal").is_empty(), "Refeição guardada")
-	tray.call("refresh")
-	var lid := main.find_child("StoredLid", true, false) as Control
-	_check(lid != null and lid.visible, "Tampinha na tigela")
+	_check(not store.visible and not bool(feeder.call("offering")), "A plaquinha some depois de guardar")
+	_check((feeder.find_child("Cloth_moon", true, false) as Control).visible and not (feeder.find_child("Cloth_sun", true, false) as Control).visible, "Paninho na tigela da lua")
 	var today: Control = meal_ui.call("today_panel")
 	root.add_child(today)
 	await create_timer(0.3).timeout
@@ -101,27 +102,14 @@ func _run() -> void:
 	(today.find_child("CancelStored", true, false) as Button).pressed.emit()
 	_check(state.call("stored_meal").is_empty(), "Pegar de volta devolve à Mochila")
 	today.queue_free()
-	# Guia de comida: refeições com selo e contorno verde quando a metade conta; petiscos depois da divisória.
-	state.get("inventory").call("add", "apple_biscuit", 1)
+	# Os selos e o contorno verde da guia antiga saíram com ela (a roda de comidas tem teste próprio).
 	state.get("inventory").call("add", "fish_mash", 1)
 	_at(4, 12)
 	tray.call("refresh")
 	await create_timer(0.3).timeout
-	var meal_tile := main.find_child("Care_fish_mash", true, false) as Control
-	_check(meal_tile != null and meal_tile.find_child("MealSeal", true, false) != null, "Guia: a refeição tem o selo sol/lua")
-	_check(meal_tile != null and meal_tile.find_child("CountsRing", true, false) != null and meal_tile.find_child("CountsCheck", true, false) != null, "Guia: sem ✓ na metade a refeição ganha contorno verde e ✓")
-	main.find_child("FoodMenu", true, false).call("reveal", "apple_biscuit")
-	await create_timer(0.3).timeout
-	var snack_tile := main.find_child("Care_apple_biscuit", true, false) as Control
-	_check(snack_tile != null and snack_tile.find_child("MealSeal", true, false) == null and snack_tile.find_child("CountsRing", true, false) == null, "Guia: petisco sem selo nem contorno")
-	_check(main.find_child("NotebookTab_meals", true, false) != null and main.find_child("NotebookTab_snacks", true, false) != null, "Guia: alternador Refeições | Petiscos")
-	main.find_child("FoodMenu", true, false).call("reveal", "fish_mash")
-	await create_timer(0.3).timeout
 	_check(bool(state.call("feed", "fish_mash")), "Dá a refeição")
 	tray.call("refresh")
 	await create_timer(0.3).timeout
-	var after := main.find_child("Care_puppy_mash", true, false) as Control
-	_check(after != null and after.find_child("CountsRing", true, false) == null, "Guia: com ✓ na metade o contorno some")
 	# Dia completo: só ao vivo e com o jogo aberto; a aula e o relógio fechado não mostram.
 	_at(5, 12)
 	state.call("feed", "puppy_mash")

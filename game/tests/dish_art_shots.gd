@@ -104,10 +104,6 @@ func _run() -> void:
 	state.call("_changed")
 	tray.call("open_food_menu")
 	await _shot("comida", 1.0)
-	var menu := main.find_child("FoodMenu", true, false)
-	menu.call("select_tab", "snacks")
-	tray.call("_place_menu")
-	await _shot("comida_petiscos")
 	tray.call("close_food_menu")
 
 	main.call("_on_world_requested", "house", "")

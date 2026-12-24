@@ -195,8 +195,6 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	var menu := main.find_child("FoodMenu", true, false) as Control
 	_check(menu != null and menu.visible and screen.encloses(menu.get_global_rect()), "guia de comida dentro da tela")
-	_check(main.find_child("CountsRing", true, false) != null and main.find_child("CountsCheck", true, false) != null, "guia: refeições com contorno verde e ✓")
-	_check(main.find_child("MealSeal", true, false) != null and main.find_child("SnackHeart", true, false) != null, "guia: selo sol/lua e divisória com coração")
 	await _save("guia_1_sem_check")
 	state.call("feed", "fish_mash")
 	await create_timer(0.5).timeout
@@ -205,7 +203,6 @@ func _run() -> void:
 	if not menu.visible:
 		tray.call("open_food_menu")
 	await create_timer(0.7).timeout
-	_check(main.find_child("CountsRing", true, false) == null, "guia: sem contorno quando a metade já tem ✓")
 	await _save("guia_2_com_check")
 	tray.call("close_food_menu")
 

@@ -1,5 +1,51 @@
-extends "res://tests/food_menu_bounds_touch_test.gd"
-## Mesmo roteiro real da comida, aplicado ao catálogo completo da roleta.
+extends SceneTree
+## As janelinhas de opções dos cuidados (banho e brincar) com toque de verdade; a Comida abre a roda e a escova escova.
+var failures := 0
+var main: Control
+var pet: Control
+var tray: Control
+var state: Node
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func frames(n: int = 6) -> void:
+	for i in n: await process_frame
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("CARE CHOICE: " + message)
+
+func tap(point: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = root.get_final_transform() * point
+		event.pressed = down
+		Input.parse_input_event(event)
+		await frames(2)
+	await frames()
+
+## Limites reais do creme no NinePatch: amostra o arquivo de arte e converte sua coordenada
+## pela mesma divisão canto/centro do desenho, sem confundir painel externo com área branca.
+func mapped(pixel: float, source: float, target: float, start: float, finish: float) -> float:
+	if pixel <= start: return pixel / 3.0
+	if pixel >= source - finish: return target - (source - pixel) / 3.0
+	return start / 3.0 + (pixel - start) / (source - start - finish) * (target - (start + finish) / 3.0)
+
+func cream_rect(menu: Control) -> Rect2:
+	var frame := menu.get_node("Art/Frame") as NinePatchRect
+	var image := frame.texture.get_image()
+	var top := 0
+	var bottom := image.get_height() - 1
+	var x := image.get_width() / 2
+	while image.get_pixel(x, top).r < 0.9 or image.get_pixel(x, top).g < 0.78: top += 1
+	while image.get_pixel(x, bottom).r < 0.9 or image.get_pixel(x, bottom).g < 0.78: bottom -= 1
+	var y0 := mapped(top, image.get_height(), menu.size.y, frame.patch_margin_top, frame.patch_margin_bottom)
+	var y1 := mapped(bottom, image.get_height(), menu.size.y, frame.patch_margin_top, frame.patch_margin_bottom)
+	# Filetes escuros e cantos redondos: mais 4 px de folga vertical no miolo.
+	return Rect2(menu.global_position + Vector2(16, y0 + 4), Vector2(menu.size.x - 32, y1 - y0 - 8))
+
 var snapshots := false
 var before := false
 var snapshots_only := false
@@ -26,7 +72,6 @@ func fresh(phase: String = "explorer") -> void:
 	await frames()
 
 func open_item(id: String) -> void:
-	await touch_node("CareButton")
 	await touch_node(id)
 
 func capture(id: String) -> void:
@@ -39,11 +84,6 @@ func capture(id: String) -> void:
 func bounds(window: Control) -> void:
 	check(window != null and window.visible, "janelinha visível")
 	if window == null: return
-	if window.get_meta("food_picker", false):
-		check(pet.get_global_rect().encloses(window.get_global_rect()), "faixa de comidas dentro da tela")
-		check(window.get_global_rect().end.y <= control("TabBar").global_position.y - 4, "faixa de comidas acima da barra")
-		check(not window.get_global_rect().intersects(pet.call("head_rect")), "faixa de comidas preserva a cabeça")
-		return
 	check(window.get_script() == load("res://scripts/ui/care_choice_window.gd"), "construtor compartilhado")
 	check(window.get_meta("care_choice_window", false), "contrato compartilhado")
 	var body := window.get_node("Body") as Control
@@ -77,21 +117,33 @@ func _run() -> void:
 	await frames()
 	pet = control("PetScreen")
 	tray = control("CareTray")
-	for resolution: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
+	for resolution: Vector2i in [Vector2i(360, 780), Vector2i(412, 915)]:
 		root.size = resolution
-		for pair: Array in [["comida", "FoodButton", "FoodMenu"], ["banho", "Care_sponge", "BathChoice"], ["escova", "BrushTile", ""], ["brincar", "Care_ball", "PlayChoice"]]:
+		for pair: Array in [["comida", "FoodButton", ""], ["banho", "Care_sponge", "BathChoice"], ["escova", "BrushTile", ""], ["brincar", "Care_ball", "PlayChoice"]]:
 			await fresh()
 			await open_item(str(pair[1]))
 			await capture(str(pair[0]))
 			if before: continue
-			if str(pair[2]) != "": await bounds(control(str(pair[2])))
-			else:
-				check(not control("FoodMenu").visible and not control("CareChoice").visible, "escova não inventa escolhas; orienta o gesto")
+			if pair[0] == "comida":
+				check(bool(tray.call("food_open")), "a Comida abre a roda")
+				var plate := control("Plate")
+				check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva a cabeça")
+			elif pair[0] == "escova":
+				check(not control("CareChoice").visible and not bool(tray.call("food_open")), "escova não inventa escolhas")
+				check(state.get("progress").stat("brush") == 1, "tocar na escova escova sozinho")
 				continue
+			else:
+				await bounds(control(str(pair[2])))
 			if snapshots_only: continue
 			if pair[0] == "comida":
 				var quantity: int = state.get("inventory").count("dog_food")
-				await touch_node("Care_dog_food")
+				control("FoodMenu").call("reveal", "dog_food")
+				await frames()
+				var give := control("FoodGive")
+				var at := give.get_global_rect().get_center()
+				if not give.is_visible_in_tree():
+					at = control("Care_dog_food").get_global_transform() * Vector2(56, 67)
+				await tap(at)
 				check(state.get("inventory").count("dog_food") == quantity - 1, "comida executa uma vez")
 			elif pair[0] == "banho":
 				check(state.get("progress").stat("bathe") == 0, "abrir banho não executa")

@@ -230,7 +230,8 @@ func _lesson(hour: int) -> void:
 	check(shown("Care_puppy_mash"), label + "toque 1: a papinha no cardápio")
 	var balloon := guide().get("_balloon") as Control
 	check(balloon != null and screen.encloses(balloon.get_global_rect()) and balloon.get_global_rect().position.y >= hud_bottom - 60.0, label + "o balão está na tela, longe das abas " + str(balloon.get_global_rect()))
-	check(not balloon.get_global_rect().intersects(node("FoodMenu").get_global_rect()), label + "o balão não cobre a janela de comida " + str(balloon.get_global_rect()) + str(node("FoodMenu").get_global_rect()))
+	for spot: String in ["Care_puppy_mash", "FoodGive"]:
+		check(not balloon.get_global_rect().intersects(node(spot).get_global_rect()), label + "o balão não cobre o prato da frente nem o Dar: " + spot + " " + str(balloon.get_global_rect()) + str(node(spot).get_global_rect()))
 	check(not (node("LessonNext") as Button).visible, label + "no toque 1 só se arrasta")
 	var hand := node("TutorialHand")
 	check(hand != null and hand.visible, label + "a mao do arrasto aparece (visivel=%s pos=%s)" % [hand.visible if hand else false, hand.global_position if hand else Vector2.ZERO])
@@ -292,22 +293,18 @@ func _new_lessons() -> void:
 	check(toasts.any(func(x: String) -> bool: return x.begins_with("Sobremesa!")), "a sobremesa avisa que não vale patinha (%s)" % [toasts])
 	root.get_node("Events").tiro_said.disconnect(catcher)
 	# Tigela: a mão vai no botão verde da pergunta, uma vez só.
-	var tray: Node = null
-	for found in main.find_children("*", "Control", true, false):
-		if found.has_method("open_food_menu"):
-			tray = found
-			break
+	var feeder: Control = main.find_child("PetScreen", true, false).get("feeder")
 	dismiss_cards()
 	main.set("_modal_queue", [] as Array[Callable])
-	tray.call("_act", "puppy_mash")
-	await wait(1.4)
+	feeder.call("offer", "puppy_mash")
+	await wait(7.0)  # ele acabou de comer: a lição espera a animação
 	check(shown("StoreMeal") and str(week_tutorial.get("active")) == "bowl", "a lição da tigela aponta o Guardar (%s)" % str(week_tutorial.get("active")))
-	check((week_tutorial.get("_anchor_rect") as Rect2).intersects(node("StoreMeal").get_global_rect()), "a mão está no botão verde")
+	check((week_tutorial.get("_anchor_rect") as Rect2).intersects(node("StoreMeal").get_global_rect()), "a mão está na plaquinha")
 	(node("StoreMeal") as Button).pressed.emit()
 	await wait(0.8)
 	check(state.week.tutorial.get("bowl", {}).get("done", false) and state.progress.stat("meal_stored") == 1, "guardar conclui a lição da tigela")
 	state.cancel_stored_meal("")
-	tray.call("_act", "puppy_mash")
+	feeder.call("offer", "puppy_mash")
 	await wait(1.4)
 	check(not (week_tutorial.visible and str(week_tutorial.get("active")) == "bowl"), "a lição da tigela não volta")
 	root.get_node("Events").sheet_close_requested.emit()
@@ -443,6 +440,8 @@ func _hunger_snack_review() -> void:
 	await fresh(9, false)
 	db.week_story.food_lesson["quest"] = "lais_photo"
 	state.week.food_lesson = true
+	for quest: String in ["welcome", "lais_feed"]:  # depois da aula a Comida já está liberada
+		state.progress.claimed_quests[quest] = true
 	at(2, 9)
 	main.call("show_screen", &"pet")
 	await wait(0.5)

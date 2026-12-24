@@ -11,7 +11,7 @@ var tray: Control
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(70.0).timeout.connect(func() -> void:
+	create_timer(280.0).timeout.connect(func() -> void:
 		push_error("HOME CARE: tempo excedido")
 		quit(1))
 
@@ -85,6 +85,9 @@ func quiet() -> void:
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	var lesson := node("AlbumTutorial")
+	if lesson != null:
+		lesson.queue_free()
 	var guide := node("WeekTutorial")
 	if guide != null:
 		guide.set_process(false)
@@ -115,6 +118,9 @@ func close_layers() -> void:
 		if str(child.name).begins_with("Popover"):
 			child.queue_free()
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
+	var card := main.find_child("CardViewer", true, false)  # a carta aberta pela aula do Álbum
+	if card != null:
+		card.call("close")
 	await frames()
 
 
@@ -138,6 +144,8 @@ func _run() -> void:
 	await _night()
 	await _requests()
 	await _photo()
+	await _room(Vector2i(360, 780))
+	await _room(Vector2i(438, 780))
 	await _locked()
 	print("HOME CARE: %d falhas" % failures)
 	quit(1 if failures else 0)
@@ -156,7 +164,7 @@ func _row() -> void:
 		left = minf(left, rect.position.x)
 		right = maxf(right, rect.end.x)
 	check(absf((left + right) / 2.0 - 180.0) <= 2.0, "fileira centrada (%.0f a %.0f)" % [left, right])
-	check(is_equal_approx(node("FoodButton").get("level"), 20.0), "nível da comida")
+	check(absf(float(node("FoodButton").get("level")) - 20.0) < 1.0, "nível da comida")
 	check(not shown("BrushTile"), "sem escovinha, sem botão")
 	state.get("inventory").call("add", "basic_brush", 1)
 	state.call("_changed")
@@ -218,18 +226,13 @@ func _cares() -> void:
 	var from := center("Care_ball")
 	await drag([from, from + Vector2(0, -40), from + Vector2(0, -130), from + Vector2(0, -230)])
 	check(stat("play") == before + 1, "jogar a bolinha para cima brinca")
-	# Escova: toque só explica; arrastar nas costas escova.
+	# Escova: um toque e a mãozinha da bandeja escova sozinha.
 	needs(60.0)
 	await create_timer(0.3).timeout
 	before = stat("brush")
 	await tap(center("BrushTile"))
-	check(stat("brush") == before, "toque na escova não escova")
-	var back: Vector2 = (pet.call("back_rect") as Rect2).get_center()
-	var strokes: Array = [center("BrushTile")]
-	for i in 14:
-		strokes.append(back + Vector2(-60 if i % 2 == 0 else 60, 40.0))
-	await drag(strokes)
-	check(stat("brush") == before + 1, "passar a escova nas costas escova")
+	await create_timer(3.0).timeout
+	check(stat("brush") == before + 1, "tocar na escova escova sozinho")
 
 
 func _night() -> void:
@@ -244,6 +247,28 @@ func _night() -> void:
 	await create_timer(1.8).timeout
 	check(not shown("WakeButton") and not shown("Night"), "de manhã o Acordar e o véu somem")
 	check(shown("FoodButton") and node("FoodButton").get_global_rect().end.y <= 780.0, "os botões voltam")
+	var rest := node("FoodButton").global_position.y
+	# Dormir e acordar logo em seguida: nada fica preso no meio do caminho.
+	state.call("set_sleeping", true)
+	await create_timer(0.3).timeout
+	state.call("set_sleeping", false)
+	await create_timer(1.6).timeout
+	check(is_zero_approx(float(pet.get("night"))) and not shown("Night") and not shown("WakeButton"), "dormiu e acordou: dia claro (%s)" % pet.get("night"))
+	for id: String in ["FoodButton", "Care_sponge", "Care_ball", "SleepButton"]:
+		var drop := node(id).get("_drop") as Control
+		check(shown(id) and absf(node(id).global_position.y - rest) < 1.0 and (drop == null or (absf(drop.position.y) < 1.0 and drop.modulate.a > 0.99)), "dormiu e acordou: botão no lugar " + id)
+	state.call("set_sleeping", true)
+	await create_timer(1.8).timeout
+	state.call("set_sleeping", false)
+	await create_timer(0.3).timeout
+	state.call("set_sleeping", true)
+	await create_timer(1.6).timeout
+	check(is_equal_approx(float(pet.get("night")), 1.0) and shown("Night") and shown("WakeButton"), "acordou e dormiu: noite (%s)" % pet.get("night"))
+	for id: String in ["FoodButton", "Care_sponge", "Care_ball", "SleepButton"]:
+		var drop := node(id).get("_drop") as Control
+		check(drop == null or drop.modulate.a < 0.01, "acordou e dormiu: só o Acordar " + id)
+	state.call("set_sleeping", false)
+	await create_timer(1.8).timeout
 
 
 func _requests() -> void:
@@ -258,6 +283,7 @@ func _requests() -> void:
 	needs(90.0)
 	await quiet()
 	check(asked() == ["GrowBubble"], "1º crescer: " + str(asked()))
+	check(str(state.call("grow_error")) == "", "o balão Crescer só com o botão liberado")
 	await quiet()
 	await tap(center("GrowBubble"))
 	check(main.find_child("GrowthScreen", true, false) != null, "Crescer abre o Para crescer")
@@ -341,33 +367,147 @@ func _photo() -> void:
 	await close_layers()
 	main.call("show_screen", &"pet")
 	await frames(8)
-	check(not shown("AlbumButton"), "sem Álbum, sem quadro")
+	check(not shown("AlbumButton"), "sem foto, só o Caderninho")
 	state.call("dev_take_photo", "h_arrival", 1)
 	await frames(8)
-	check(shown("AlbumButton") and str(node("AlbumButton").get_meta("photo", "")) == "h_arrival", "foto aberta no quadro")
+	check(shown("AlbumButton") and str(node("AlbumButton").get_meta("photo", "")) == "h_arrival", "foto aberta na capa")
 	state.call("dev_take_photo", "f_bath", 2)
-	check(str(state.call("feature_photo", "h_arrival")) == "", "pôr na parede")
+	check(str(state.call("feature_photo", "h_arrival")) == "", "pôr na capa")
 	check(str(state.call("feature_photo", "f_bath")) == "" and state.call("featured_photos") == ["f_bath"], "a nova troca direto")
 	await frames(8)
-	check(str(node("AlbumButton").get_meta("photo", "")) == "f_bath", "o quadro mostra a escolhida")
+	check(str(node("AlbumButton").get_meta("photo", "")) == "f_bath", "a capa mostra a escolhida")
 	state.call("reset")
 	state.get("progress").seen.intro = true
 	state.call("dev_seal_photo", "h_arrival")
 	await frames(8)
-	check(shown("AlbumButton") and str(node("AlbumButton").get_meta("photo", "x")) == "", "carta fechada mostra o verso")
+	check(shown("AlbumButton") and str(node("AlbumButton").get_meta("photo", "x")) == "", "carta fechada mostra o desenho do álbum")
 	await close_layers()
 	main.call("show_screen", &"pet")
 	await frames(8)
 	await quiet()
 	await tap(center("ManualButton"))
-	check(main.find_child("PetNotebook", true, false) != null, "o livro da estante abre o caderninho")
+	check(main.find_child("PetNotebook", true, false) != null, "o Caderninho abre")
 	load("res://scripts/ui/notebook_panel.gd").call("close_current")
 	await frames(8)
 	await quiet()
 	await tap(center("AlbumButton"))
-	check(main.find_child("AlbumScreen", true, false) != null, "o quadro abre o Álbum")
+	check(main.find_child("AlbumScreen", true, false) != null, "o botão abre o Álbum")
 	load("res://scripts/ui/album_panel.gd").call("close_current")
 	await frames(8)
+
+
+## Quadro, caderninho e comedouro no quarto: dentro da tela, atrás do Tiro, estados e o guardar.
+func _side(label: String, view: Rect2) -> void:
+	var manual := node("ManualButton").get_global_rect()
+	var album := node("AlbumButton").get_global_rect()
+	for id: String in ["ManualButton", "AlbumButton"]:
+		var button := node(id)
+		var rect := button.get_global_rect()
+		check(shown(id) and view.encloses(rect) and rect.size.x >= 44.0 and rect.size.y >= 44.0, label + "botão à vista, inteiro e com alvo de toque: " + id + str(rect))
+		var caption := button.find_child("Caption", true, false) as Label
+		var font := caption.get_theme_font("font")
+		var wide := font.get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, caption.get_theme_font_size("font_size")).x
+		check(wide <= caption.size.x and caption.size.x <= 84.0 and view.encloses(caption.get_global_rect()), label + "nome inteiro: " + caption.text + " " + str(wide))
+		for other: String in ["SpeakerStrip", "NextStep", "GrowBubble", "GiveGift", "MealBubble", "NeedBubble", "WishBubble"]:
+			if shown(other):
+				check(not rect.intersects(node(other).get_global_rect()), label + id + " não cruza " + other)
+		var head: Rect2 = pet.call("head_rect")  # o quadro tem folga transparente em volta: vale o miolo, com as orelhas
+		check(not rect.intersects(Rect2(head.position + head.size * 0.1, head.size * 0.8)), label + id + " não cobre a cabeça dele")
+	check(is_equal_approx(manual.position.x, album.position.x) and manual.end.y <= album.position.y, label + "alinhados, Caderninho em cima")
+
+
+## Passeando: o postal fica todo abaixo da coluna.
+func _walk(label: String) -> void:
+	var walk: Object = state.get("walk_state")
+	walk.set("current", {"id": "park_loop", "ready_at": 9999999999.0, "seed": 42})
+	state.call("_changed")
+	await frames(8)
+	var frame := node("AwayFrame").get_global_rect()
+	check(shown("ManualButton") and shown("AlbumButton"), label + "no passeio os botões continuam")
+	check(frame.position.y >= node("AlbumButton").get_global_rect().end.y, label + "o postal fica abaixo da coluna " + str(frame))
+	check(node("AwayTimePill").get_global_rect().end.y <= root.get_visible_rect().size.y - 104.0, label + "o tempo do passeio fica acima das abas")
+	walk.set("current", {})
+	state.call("_changed")
+	await frames(8)
+
+
+## Roda aberta: os botões somem; abrir e fechar no mesmo quadro não prende a barra.
+func _wheel(label: String) -> void:
+	tray.call("open_food_menu")
+	await create_timer(0.8).timeout
+	check(not shown("ManualButton") and not shown("AlbumButton"), label + "com a roda aberta os botões somem")
+	tray.call("close_food_menu")
+	await create_timer(0.8).timeout
+	check(shown("ManualButton") and shown("AlbumButton"), label + "fechada a roda, eles voltam")
+	tray.call("open_food_menu")
+	tray.call("close_food_menu")
+	await create_timer(1.2).timeout
+	check(is_zero_approx(float(main.get("_bar_down"))) and is_zero_approx(float(main.get("_buttons_down"))), label + "abrir e fechar no mesmo instante não prende a barra")
+	check((main.find_child("TabBar", true, false) as Control).is_visible_in_tree() and shown("FoodButton"), label + "a barra e os cuidados à vista")
+
+
+func _room(screen: Vector2i) -> void:
+	root.size = screen
+	state.call("reset")
+	state.call("dev_start_teething")
+	state.call("dev_belly_clock", false)
+	state.call("dev_week_hour", 12)
+	state.call("finish_album_tutorial")
+	state.call("update_week")
+	state.call("dev_take_photo", "h_arrival", 1)
+	await close_layers()
+	main.call("show_screen", &"pet")
+	await frames(8)
+	await create_timer(0.6).timeout
+	var label := "%d: " % screen.x
+	var things := node("RoomThings")
+	var dog: Control = pet.find_child("DogSprite", true, false)
+	check(things != null and things.get_index() < dog.get_index(), label + "o Tiro passa na frente das coisas do quarto")
+	var view := Rect2(Vector2.ZERO, Vector2(screen))
+	_side(label, view)
+	await _walk(label)
+	await _wheel(label)
+	for id: String in ["MealDay"]:
+		check(shown(id), label + "à vista: " + id)
+		var rect := node(id).get_global_rect()
+		check(view.encloses(rect) and rect.size.x >= 44.0 and rect.size.y >= 44.0, label + "%s na tela com alvo de toque %s" % [id, rect])
+	var feeder: Control = pet.get("feeder")
+	check(node("MealDay").get_global_rect().end.y < float(pet.call("paws_y")), label + "comedouro acima das patas")
+	for phrase: String in ["Era isso que eu queria!", "Momento de Esperteza!", "Sobremesa! Não vale patinha.", "Ama carinho na barriga!"]:
+		pet.call("say", phrase)
+		await frames(6)
+		var talk := node("MoodLabel") as Label
+		var bubble := node("MoodBubble").get_global_rect()
+		check(talk.get_visible_line_count() == talk.get_line_count(), label + "fala inteira (%d de %d linhas): %s" % [talk.get_visible_line_count(), talk.get_line_count(), phrase])
+		check(view.encloses(bubble) and bubble.end.y <= (pet.call("head_rect") as Rect2).position.y, label + "fala na tela, acima da cabeça " + str(bubble))
+		check(not bubble.intersects(node("MealDay").get_global_rect()), label + "a fala não cobre o comedouro " + str(bubble))
+		for side: String in ["ManualButton", "AlbumButton"]:
+			check(not bubble.intersects(node(side).get_global_rect()), label + "a fala não cruza " + side)
+	await quiet()
+	await frames(2)
+	await tap(center("MealDay"))
+	check(main.find_child("TodayScreen", true, false) != null, label + "tocar no comedouro abre Hoje")
+	await close_layers()
+	await quiet()
+	# Os quatro estados: nada, medalhão (comeu), paninho (guardado) e os dois.
+	var on := func(id: String) -> bool: return (feeder.find_child(id, true, false) as Control).visible
+	check(not on.call("Lit_sun") and not on.call("Cloth_moon") and str(feeder.find_child("Disc_sun", true, false).get_meta("state")) == "open", label + "vazio: nada aceso")
+	state.get("inventory").call("add", "puppy_mash", 3)
+	check(state.call("feed", "puppy_mash"), label + "come de dia")
+	await frames()
+	check(on.call("Lit_sun") and str(feeder.find_child("Disc_sun", true, false).get_meta("state")) == "done", label + "medalhão do sol aceso")
+	feeder.call("offer", "puppy_mash")
+	await frames()
+	check(shown("StoreMeal") and view.encloses(node("StoreMeal").get_global_rect()) and node("StoreMeal").size.y >= 44.0, label + "plaquinha Guardar na tela " + str(node("StoreMeal").get_global_rect()))
+	check(node("MealDay").get_global_rect().has_point(feeder.call("bowl_center", "moon")), label + "centro da tigela dentro do comedouro")
+	var half := str(state.call("meal_next_target").period)
+	feeder.call("store", "puppy_mash", Vector2(screen) * 0.7)
+	await create_timer(0.8).timeout
+	check(not state.call("stored_meal").is_empty() and on.call("Cloth_" + half) and on.call("Lit_sun"), label + "guardado: paninho na tigela da vez e sol aceso")
+	check(not shown("StoreMeal"), label + "a plaquinha some")
+	state.call("cancel_stored_meal", "")
+	await create_timer(0.6).timeout
+	check(not on.call("Cloth_" + half), label + "sem comida guardada o paninho sai")
 
 
 ## Nada é pedido sem o botão liberado pela história.

@@ -1,6 +1,6 @@
 extends Control
-## Cantinho do Tiro: o quarto (um nó de mundo só, que sobe inteiro), o Tiro, o quadro, a estante, o balão do pedido,
-## a fala, os cuidados com o dedo e a noite.
+## Cantinho do Tiro: o quarto (um nó de mundo só, que sobe inteiro) com o comedouro,
+## o Tiro, o balão do pedido, os botões da direita (Caderninho e Álbum), a fala, os cuidados com o dedo e a noite.
 
 const MOOD_LOW := 25.0
 const MOOD_TEXTS := {"hunger": "Estou com fome!", "happiness": "Quero brincar...", "energy": "Que soninho...", "hygiene": "Preciso de um banho!"}
@@ -11,11 +11,14 @@ const SPOTS := {
 	"chin": Rect2(0.30, 0.36, 0.40, 0.14),
 	"belly": Rect2(0.18, 0.50, 0.64, 0.26),
 }
-## Patas do Tiro contadas do pé da tela, a nuvem acima do topo da cabeça (`head_rect`) e o caderninho na estante.
+## Patas do Tiro contadas do pé da tela, a nuvem acima do topo da cabeça (`head_rect`).
 const PAWS_ABOVE_BOTTOM := 182.0
 const ASK_ABOVE_HEAD := 50.0
 const ASK_X := 8.0
-const NOTEBOOK_SIZE := Vector2(58, 52)
+## Coluna de botões da direita: distância da borda, topo e passo de um para o outro.
+const SIDE_RIGHT := 88.0
+const SIDE_TOP := 156.0
+const SIDE_STEP := 84.0
 const SHADOW_SIZE := Vector2(196, 30)
 const NIGHT := Color("4562c4")
 ## Ciscos de luz parados no quarto: [posição, atraso em segundos].
@@ -46,8 +49,13 @@ var _last_pet_feedback := -10.0
 var _care: PetCareTray
 var _mood_bubble: PanelContainer
 var _mood_label: Label
-var _manual: Button
-var _album: WallPhoto
+var _manual: SideButton
+var _album: AlbumButton
+var _side: Control
+var _side_tween: Tween
+var _things: Control
+## Comedouro do quarto (nó `MealDay`); a roda de comidas fala com ele.
+var feeder: Feeder
 var _new_badge: Label
 var _night_rect: ColorRect
 var _zz: Label
@@ -68,6 +76,8 @@ var night := 0.0:
 		if _night_rect == null: return
 		_night_rect.visible = night > 0.001
 		_night_rect.color = Color.WHITE.lerp(NIGHT, 0.8 * night)
+## Para onde a noite está indo (0 ou 1).
+var _night_goal := 0.0
 ## Sobe o quarto e o Tiro (px) enquanto a faixa de comidas está aberta, para a cabeça ficar acima dela.
 var lift := 0.0:
 	set(value):
@@ -99,6 +109,7 @@ func _ready() -> void:
 	PetAnimator.home = _animator
 	add_child(_animator)
 	_animator.setup(_dog_sprite)
+	_build_side()
 	_care = PetCareTray.new()
 	_care.pet_screen = self
 	add_child(_care)
@@ -150,32 +161,15 @@ func _build_room_pieces() -> void:
 	_skirt.color = Color("c68452")
 	_skirt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(_skirt)
-	_album = WallPhoto.new()
-	_world.add_child(_album)
-	_manual = Button.new()
-	_manual.name = "ManualButton"
-	_manual.focus_mode = Control.FOCUS_NONE
-	_manual.custom_minimum_size = NOTEBOOK_SIZE
-	_manual.size = NOTEBOOK_SIZE
-	for style: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		_manual.add_theme_stylebox_override(style, StyleBoxEmpty.new())
-	_manual.pressed.connect(PetNotebook.open)
-	Motion.press(_manual)
-	var shelf := Control.new()
-	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shelf.clip_contents = true
-	shelf.position = Vector2(6, 4)
-	shelf.size = Vector2(46, 46)
-	_manual.add_child(shelf)
-	var book := HomeUi.pic(shelf, "notebook", Rect2(-23, -13, 93, 73), "NotebookArt")
-	book.stretch_mode = TextureRect.STRETCH_SCALE
-	_world.add_child(_manual)
-	_new_badge = UiKit.alert_badge()
-	_new_badge.name = "NotebookNewBadge"
-	_new_badge.position = Vector2(34, -6)
-	_new_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_manual.add_child(_new_badge)
-	_new_badge.reset_size()
+	# As coisas que moram no quarto: antes da sombra e do Tiro (ele sempre passa na frente).
+	_things = Control.new()
+	_things.name = "RoomThings"
+	_things.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world.add_child(_things)
+	_world.move_child(_things, _shadow.get_index())
+	feeder = Feeder.new()
+	_things.add_child(feeder)
+	_dog_sprite.set("blockers", [feeder] as Array[Control])
 	_night_rect = ColorRect.new()
 	_night_rect.name = "Night"
 	_night_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -236,6 +230,49 @@ func _build_mood() -> void:
 	_world.add_child(_mood_bubble)
 
 
+## Botões de tela, fora do mundo (não sobem com o quarto nem escurecem) e acima dele na árvore.
+func _build_side() -> void:
+	_side = Control.new()
+	_side.name = "SideColumn"
+	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_side)
+	_manual = SideButton.new("ManualButton", "Caderninho", "NotebookNewBadge")
+	HomeUi.pic(_manual.art, "lado_livro", Rect2(-17.3, -SideButton.ART_H / 2.0, 34.6, SideButton.ART_H), "NotebookArt")
+	_manual.pressed.connect(PetNotebook.open)
+	_side.add_child(_manual)
+	_new_badge = _manual.badge
+	_album = AlbumButton.new()
+	_side.add_child(_album)
+
+
+## A ordem é a de quem está à vista: o Caderninho primeiro (o Álbum nunca o empurra).
+func _place_side() -> void:
+	if _manual == null: return
+	var slot := 0
+	for button: SideButton in [_manual, _album]:
+		button.position = Vector2(size.x - SIDE_RIGHT, SIDE_TOP + SIDE_STEP * slot)
+		if button.visible: slot += 1
+
+
+## A coluna some (sem pegar o dedo) enquanto a roda de comidas está aberta.
+func _show_side(on: bool) -> void:
+	for button: SideButton in [_manual, _album]:
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	if _side_tween != null:
+		_side_tween.kill()
+	var alpha := 1.0 if on else 0.0
+	if Motion.reduced or not is_inside_tree() or is_equal_approx(_side.modulate.a, alpha):
+		_side.modulate.a = alpha
+		_side.visible = on
+		return
+	_side.visible = true
+	_side_tween = create_tween()
+	_side_tween.tween_property(_side, "modulate:a", alpha, 0.15)
+	if not on:
+		_side_tween.tween_callback(_side.hide)
+
+
 func play_growth_feedback(before: Dictionary, after: Dictionary) -> void:
 	var gained := int(after.have) - int(before.have)
 	say("Momento de Esperteza!" if gained > 0 else str(after.hint), 4.0)
@@ -254,7 +291,8 @@ func sync_hud() -> void:
 
 ## A faixa de comidas abriu ou fechou: o pedido e a fala saem de cima dela.
 func food_changed() -> void:
-	if _care.get("_menu").visible and _mood_bubble.visible:
+	_show_side(not _food_open())
+	if _food_open() and _mood_bubble.visible:
 		_mood_bubble.hide()
 	_sync_ask()
 
@@ -266,7 +304,7 @@ func _wanted() -> Dictionary:
 	var nothing := {"kind": ""}
 	if GameState.dog.sleeping or GameState.walking():
 		return nothing
-	if bool(GameState.growth_info().ready):
+	if GameState.grow_error() == "":  # só quando o botão Crescer! funciona de verdade
 		return {"kind": "grow", "icon": load("res://assets/sprites/ui/home/codex_icon_growth.png"), "pill": "Crescer"}
 	var gifts := GameState.deliverable_gifts()
 	if not gifts.is_empty():
@@ -309,8 +347,7 @@ func _lowest_asking() -> String:
 func _sync_ask() -> void:
 	if _ask == null or _care == null: return
 	var want := _wanted()
-	var menu := _care.get("_menu") as Control
-	var busy := (menu != null and menu.visible) or lift > 0.5 or _mood_bubble.visible
+	var busy := _food_open() or lift > 0.5 or _mood_bubble.visible
 	var kind := "" if busy else str(want.kind)
 	if kind == "gift": _ask.button("gift").set_meta("item", want.item)
 	if kind == "need": _ask.button("need").set_meta("need", want.need)
@@ -355,11 +392,14 @@ func _place_mood() -> void:
 	var wide := clampf(font.get_string_size(_mood_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 4.0, 40.0, 150.0)
 	# A altura é contada aqui: um texto com quebra automática pediria uma altura enorme antes de saber a largura.
 	_mood_label.clip_text = true
-	_mood_label.custom_minimum_size = Vector2(wide, font.get_multiline_string_size(_mood_label.text, HORIZONTAL_ALIGNMENT_CENTER, wide, px).y)
+	var text_height := font.get_multiline_string_size(_mood_label.text, HORIZONTAL_ALIGNMENT_CENTER, wide, px).y
+	# O Label soma o espaço entre linhas; sem ele (e 2 px de folga) a última linha fica escondida.
+	var lines := maxi(1, roundi(text_height / font.get_height(px)))
+	_mood_label.custom_minimum_size = Vector2(wide, text_height + _mood_label.get_theme_constant("line_spacing") * (lines - 1) + 2.0)
 	_mood_bubble.size = _mood_bubble.get_combined_minimum_size()
 	_mood_bubble.pivot_offset = Vector2(_mood_bubble.size.x - 14.0, _mood_bubble.size.y)
-	var cloud_top := _cloud_top()
-	_mood_bubble.position = Vector2(ASK_X, maxf(cloud_top + AskBubble.SIZE.y - 14.0 - _mood_bubble.size.y, 4.0))
+	# A fala termina logo acima da cabeça (as bolinhas do rabinho descem até ela).
+	_mood_bubble.position = Vector2(ASK_X, maxf(head_top() - _world.global_position.y - lift - 4.0 - _mood_bubble.size.y, 4.0))
 	(_mood_bubble.get_node("MoodTail") as Control).queue_redraw()
 
 
@@ -383,10 +423,8 @@ func _layout_corner() -> void:
 	_shadow.size = SHADOW_SIZE
 	_glow.position = Vector2.ZERO
 	_glow.size = size
-	var scene := _corner.scene_rect()
-	_album.position = scene.position + scene.size * Vector2(704.0 / 900.0, 434.0 / 1613.0) - Vector2(37, 42)
-	_album.position.x = minf(_album.position.x, size.x - WallPhoto.SIZE.x - 4.0)
-	_manual.position = Vector2(size.x - 60.0, scene.position.y + scene.size.y * 905.0 / 1613.0 - 52.0)
+	feeder.place(_corner.scene_rect())
+	_place_side()
 	_skirt.position = Vector2(0.0, size.y)
 	_skirt.size = Vector2(size.x, 320.0)
 	_night_rect.position = Vector2(0.0, -4.0)
@@ -394,9 +432,23 @@ func _layout_corner() -> void:
 	_zz.position = Vector2(size.x * 0.5 + 56.0, paws - 190.0)
 	_zz.set_meta("home", _zz.position)
 	_ask.position = Vector2(ASK_X, _cloud_top())
-	%Stars.position = scene.position + Vector2(34, 58)
+	%Stars.position = _corner.scene_rect().position + Vector2(34, 58)
 	%Stars.size = Vector2(64, 64)
 	_place_mood()
+
+
+## Onde ficam as patinhas e o topo da cabeça, em coordenadas da tela e sem a subida do quarto.
+func paws_y() -> float:
+	return global_position.y + size.y - PAWS_ABOVE_BOTTOM - PetBackdrop.tab_extra(size.x)
+
+
+func head_top() -> float:
+	return head_rect().position.y + lift
+
+
+## A roda de comidas está aberta? (quem sabe é a bandeja)
+func _food_open() -> bool:
+	return _care != null and _care.has_method("food_open") and bool(_care.call("food_open"))
 
 
 ## Mudou algo enquanto a aba estava escondida: a tela se atualiza ao reaparecer (não reconstrói nada às escondidas).
@@ -437,8 +489,10 @@ func _refresh_inner() -> void:
 	if dog.sleeping and _mood_bubble.visible: _mood_bubble.hide()
 	_sync_ask()
 	_new_badge.visible = PetNotebook.has_new()
-	_album.visible = AlbumScreen.available() and lift <= 0.5  # com a faixa de comidas aberta ele subiria no topo
+	_album.visible = AlbumScreen.available()
 	if _album.visible: _album.sync()
+	_place_side()
+	feeder.sync()
 	_animator.set_sleeping(dog.sleeping)
 	_animator.set_sad(dog.get_need(dog.lowest_need(now), now) < MOOD_LOW)
 	_sync_night(dog.sleeping)
@@ -450,8 +504,9 @@ func _sync_night(sleeping: bool) -> void:
 	if not is_inside_tree() or not is_visible_in_tree():
 		_anim.stop([get_instance_id(), ^"night"])
 		night = goal
-	elif absf(night - goal) > 0.001 and not _anim.busy([get_instance_id(), ^"night"]):
-		_anim.to(self, ^"night", goal, 1400)
+	elif goal != _night_goal or (absf(night - goal) > 0.001 and not _anim.busy([get_instance_id(), ^"night"])):
+		_anim.to(self, ^"night", goal, 1400)  # substitui a que estiver no meio do caminho, sem salto
+	_night_goal = goal
 	if not sleeping: _zz.modulate.a = 0.0
 
 
@@ -485,7 +540,7 @@ func _on_tiro_said(text: String) -> void:
 	say(text)
 
 
-## Foto nova: o selo do quadro dá um pulinho (sem aviso de texto).
+## Foto nova: o selo do Álbum dá um pulinho (sem aviso de texto).
 func _pulse_album_badge(_id: String) -> void:
 	_refresh.call_deferred()
 	(func() -> void:
@@ -498,7 +553,7 @@ func _pulse_album_badge(_id: String) -> void:
 
 
 func _show_mood(seconds: float = MOOD_SECONDS) -> void:
-	if _care != null and (_care.get("_menu") as Control).visible: return
+	if _food_open(): return
 	if lift > 0.5: return  # com a faixa de comidas aberta a fala espera
 	_mood_age = MOOD_SECONDS - seconds
 	if _mood_tween and _mood_tween.is_valid(): _mood_tween.kill()
@@ -568,6 +623,7 @@ func _update_light() -> void:
 		_minute = minute
 		%Corner.set_meta("hour", hour)
 		%Corner.modulate = Palette.PET_SUNSET if hour >= 17 and hour < 19 else (Palette.PET_NIGHT if hour >= 19 or hour < 6 else Palette.PET_DAY)
+		_things.modulate = %Corner.modulate
 		%Stars.visible = hour >= 19 or hour < 6
 
 
@@ -805,12 +861,13 @@ func _build_away_view() -> void:
 	_away_time.name = "AwayTime"
 	_away_view.add_child(plaque)
 	_away_view.add_child(pill)
-	# Folga embaixo: sobe o conjunto para o quadro nao ficar sob o caderninho da direita.
+	# Folga em cima: o postal fica todo abaixo dos botões da direita.
 	var away_lift := Control.new()
 	away_lift.name = "AwayLift"
 	away_lift.custom_minimum_size.y = 150.0
 	away_lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_away_view.add_child(away_lift)
+	_away_view.move_child(away_lift, 0)
 	%DogArea.add_child(_away_view)
 
 
@@ -852,7 +909,7 @@ func _on_dog_input(event: InputEvent) -> void:
 			if GameState.growth.pending_reveal != "":
 				GameState.set_sleeping(false)
 			else:
-				Events.toast_requested.emit("Shh... ele está dormindo.")
+				_float_text("z", button.global_position)  # sem aviso de texto: só mais um "z"
 			return
 		var fed := _fed_line()
 		say(fed if fed != "" else _mood_text(), 3.0 if fed != "" else MOOD_SECONDS)
@@ -971,7 +1028,6 @@ func set_lift(amount: float) -> void:
 	if amount > 0.5 and _mood_bubble != null:
 		_mood_bubble.hide()
 	_sync_ask.call_deferred()
-	_album.visible = AlbumScreen.available() and amount <= 0.5
 	if _lift_tween != null:
 		_lift_tween.kill()
 	if Motion.reduced or not is_inside_tree() or absf(amount - lift) < 0.5:

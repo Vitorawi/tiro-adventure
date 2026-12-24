@@ -1,7 +1,6 @@
 # Home nova do Tiro
 
-**Situação (24/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a em andamento no worktree, em três partes:
-[`etapas/E1A_BASE.md`](etapas/E1A_BASE.md). Nada publicado.**
+**Situação (24/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a feita e publicada; próxima: E1b.**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
@@ -10,8 +9,8 @@ pronta, com o essencial passando, é juntada à main e publicada sem novo pedido
 Pedido do Vitor: "acho que tá bagunçado: a roda, os avisos, as partes de cima. Vamos fazendo etapa por etapa do jogo e ir
 ajustando para ficar mega fluido, bonito, os tutoriais claros."
 
-- Protótipo tocável: `build/home_prototipo/index.html` (fora do git; abrir por um servidor local). Os scripts que recortam a
-  arte e fazem as fotos estão em `build/home_prototipo_fontes/`.
+- Protótipo tocável: `build/home_prototipo/index.html` (fora do git; abrir por um servidor local). O código dele e os scripts da
+  caixa e dos clipes estão guardados em `prototipo/`; o resto fica em `build/home_prototipo_fontes/`.
 - Pranchas Hoje × Nova: `build/screenshots/home_hoje_x_nova.png` e, dos três ajustes, `home_ajustes_hoje_x_nova.png`.
 - **Fica no Godot (conversa de 24/12).** O Vitor quer publicar em loja depois; o Godot já gera app de iPhone e Android e o peso que
   incomoda hoje é da versão no navegador. Refazer para a web saiu da mesa.
@@ -46,7 +45,8 @@ ajustando para ficar mega fluido, bonito, os tutoriais claros."
 3. **Embaixo, você cuida.** Botões sempre à vista (Comida, Banho, Brincar, Dormir e, depois, Escovar). O próprio botão é o
    medidor: enche e esvazia. Só o mais urgente pulsa. Tocar faz; arrastar direto do botão também (esponja, bolinha, escova).
 
-O quarto vira menu: a foto escolhida fica no quadro da parede (toque = Álbum) e o caderninho mora na estante.
+Na direita, dois botões de tela, com nome: **Caderninho** e **Álbum** (com a foto escolhida dentro). O protótipo punha os dois no
+quarto, como estante e quadro na parede; o Vitor preferiu com cara de botão: "senão o usuário vai se perder".
 
 ### Para onde vai cada peça
 
@@ -59,7 +59,7 @@ O quarto vira menu: a foto escolhida fica no quadro da parede (toque = Álbum) e
 | `MealDay` (sol/lua) | selo no botão Comida e o título da bandeja de comida (toque abre Hoje) |
 | `NextStep` e o mini-cartão | faixa com a frase inteira e o botão; tocar na frase abre o cartão com todos os objetivos |
 | `Notice` (na aba Tiro) | a faixa |
-| `ManualButton`, `AlbumButton`, `PhotoLine` | estante e quadro na parede |
+| `ManualButton`, `AlbumButton`, `PhotoLine` | dois botões na direita, no desenho das abas |
 | Véu escuro, balão e "Entendi" do guia | faixa + mãozinha ilustrada, sem escurecer e sem travar nada |
 
 Não mudam: as quatro abas de baixo, a arte, moedas, engrenagem, regras de cuidado, relógio da comida, save.
@@ -100,16 +100,21 @@ abas a partir de y 676. Roda 344×178 com 126 px de raio, prato da frente 112 px
 
 ## Decisões antigas que isto muda (mostradas ao Vitor antes do OK)
 
-1. **Varal de 3 fotos** vira um quadro na parede com 1 foto escolhida; as outras seguem no Álbum.
+1. **Varal de 3 fotos** vira 1 foto escolhida, dentro do botão do Álbum; as outras seguem no Álbum.
 2. **Avisos** (pedidos embaixo em 02/11) passam para a faixa de cima na aba Tiro, porque embaixo agora ficam os cuidados.
 3. **Comida em duas fileiras sempre** (08/12): vira a roda de comidas.
 4. **Caixinha:** o toque final no Tiro para começar (26/11) sai; depois do pulo a história já segue.
 
+Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26/10 ficou combinado "só na Home"). Testada em
+24/12 e desfeita; muda só `next_step.shown_on_screen` em `main.gd` e `WorldsScreen.BAR_TOP` (+56). Foto em
+`build/home_arte/mapa_com_faixa.png`.
+
 ## Etapas (uma por vez; cada uma termina com fotos Hoje × Nova e o Vitor testando)
 
-- **E1a — A base da home.** Fileira de cuidados no lugar da roda de cuidar, balão único, faixa com quem fala, topo novo, quadro e
-  estante, roda de comidas, estado dormindo. Mesmas regras; nada de história.
-- **E1b — A chegada e o primeiro dia em casa.** Carregamento e caixinha no quarto (`game/web/shell.html`, `loading.js`, `intro.gd`) e o
+- **E1a — A base da home (feita em 24/12/2026).** Fileira de cuidados no lugar da roda de cuidar, balão único, faixa com quem fala,
+  topo novo, roda de comidas, estado dormindo, botões de Caderninho e Álbum na direita, comedouro no quarto e menos avisos.
+  Mesmas regras; nada de história. Contratos: `etapas/E1A_BASE.md` e `etapas/E1A_QUARTO_VIVO.md`.
+- **E1b — A chegada e o primeiro dia em casa** (contrato: `etapas/E1B_CAIXA_PRIMEIRO_DIA.md`). Carregamento e caixinha no quarto (`game/web/shell.html`, `loading.js`, `intro.gd`) e o
   capítulo 1 até a caminha: a tela nasce só com o Tiro e cada botão chega na hora de usar; o guia
   vira faixa + mãozinha; `welcome` (hoje só o passeio pela tela) e `lais_play` passam a entregar sozinhos (`auto_claim`), como os
   outros passos da casa já fazem; saem as lições `home_tour`, `missions` e `home_claim`.
@@ -124,19 +129,20 @@ abas a partir de y 676. Roda 344×178 com 126 px de raio, prato da frente 112 px
 
 ## Notas para quem implementar
 
-- Código da home: `scenes/ui/pet_screen/pet_screen.gd`, `scripts/ui/pet_care_tray.gd`, `hud.gd`, `next_step.gd`, `quest_guide.gd`,
-  `notice.gd`, `photo_line.gd`, `food_picker.gd`, `meal_ui.gd`, `wish_ui.gd`; casca em `scenes/main/main.gd`.
-- Manter os nomes de nós que testes e guias usam (`FoodButton`, `Care_sponge`, `Care_ball`, `SleepButton`, `BrushTile`, `FoodMenu`,
-  `NextStep`, `StepClaim`, `GiveGift`, `HudAvatar`): muda o lugar e o desenho, não o nome. `open_wheel/close_wheel` viram nada.
-- Os gestos já existem em `PetCareTray.press_item/move_item/release_item`; o arrasto passa a nascer no botão.
+- Código da home: `scenes/ui/pet_screen/pet_screen.gd`, `scripts/ui/pet_care_tray.gd`, `care_tile.gd`, `ask_bubble.gd`, `hud.gd`,
+  `next_step.gd`, `speaker_strip.gd`, `notice.gd`, `food_wheel.gd`, `pantry.gd`, `feeder.gd`, `side_button.gd`, `album_button.gd`, `dog_sprite.gd`,
+  `home_anim.gd`, `home_text.gd`, `meal_ui.gd`, `wish_ui.gd`; casca em `scenes/main/main.gd`.
+- Os nomes de nós que testes e guias usam continuam (`FoodButton`, `Care_sponge`, `Care_ball`, `SleepButton`, `BrushTile`, `FoodMenu`,
+  `NextStep`, `StepClaim`, `GiveGift`, `HudAvatar`); `open_wheel/close_wheel` não existem mais.
+- Os gestos estão em `PetCareTray.press_item/move_item/release_item`; o arrasto nasce no botão.
+- **Nada da home pode vir das pastas baixadas sob demanda** (`data/packs.json`); a foto do botão do Álbum vem por `AlbumArt.request`.
 - `Hud.HEIGHT/SHEET_TOP/ROW2_TOP` são usados por folhas, bandejas e minijogos: conferir todos antes de mexer (E1a mantém os valores).
-- Ícones sem fundo e moldura vazia dos cartões saem de `IUREF/roleta` (fonte de 389 px, só na pasta principal) por
-  `build/home_prototipo_fontes/icons2.py` e `icons.py`; ao implementar, copiar a fonte para `tools/art/home/` e o recorte para `tools/`.
+- Arte: fontes em `tools/art/home/fonte/`, recortes em `tools/home_{top,cuidados,roda,quarto,caixa}_art.py`.
 - As lições moram em `data/week_tutorials.json`; quem escolhe é `WeekTutorial._pick`, quem desenha é `TutorialGuide`.
-- A sessão do jogo leve (worktree `leve`) mexe em `main.gd`, `pet_screen.gd` e `pet_animator.gd`: juntar com a main antes de publicar.
-- A roda: um nó novo no lugar do `FoodPicker`, mantendo os nomes que testes e guias usam (`FoodMenu`, `Care_<id>`, `all_cards()`, `reveal(id)`,
-  `CountsCheck`, `NewTaste`, `FavoriteHeart`). A conta de posição, tamanho e mola está em `build/home_prototipo_fontes/app.js` (`spot`, `spinTick`).
+- A roda (`FoodWheel`): a conta de posição, tamanho e mola veio de `prototipo/app.js` (`spot`, `spinTick`).
+- **`tests/home_first_day_walk.gd` joga do zero ao Filhotinho só com toques, seguindo a faixa e o guia** (com janela, ~100 s; diz OK ou
+  onde travou e fotografa cada passo). Rodar sempre que mexer na home, no guia ou na história do começo.
 - Conferir o protótipo: `serve.py` na porta 8124 e `flow2.py` (joga com toque), `film.py` (filma e mede engasgos), `board2.py` (prancha).
-- Testes que tocam a home: ato1, ato2, brush_taste, care_choice_window, care_ui, care_wheel, cart, food_lesson,
-  food_menu_bounds_touch, food_order_touch, give_gift, hud, meal_ui, pet_care, photo_line, puppy_identity, roleta, text_budget,
-  food_picker_shots, intro, trick_use, ui_style, walk_return_ui, week_tutorial, wish_guide. Usar `tools/test.ps1 -Level etapa`; implementação com subagente Sonnet.
+- Testes que tocam a home: home_strip, home_care, food_wheel, next_step, notice, hud, ato1, ato2, brush_taste, care_choice_window,
+  care_ui, cart, food_lesson, give_gift, meal_ui, pet_care, puppy_identity, text_budget, intro, trick_use, ui_style, walk_return_ui,
+  week_tutorial, wish_guide. Usar `tools/test.ps1 -Level etapa`; implementação com subagente Sonnet.

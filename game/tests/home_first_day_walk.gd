@@ -1,0 +1,380 @@
+extends SceneTree
+## Joga do zero até o Filhotinho só com toques de verdade, fazendo o que o guia e a faixa do topo pedem: confere que a
+## história não trava com o guia ligado e tira uma foto de cada passo. Fora da suíte (leva uns 2 minutos).
+##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/home_first_day_walk.gd -- --out=home_primeiro_dia
+## Com --headless anda igual, sem fotos. Sai com 1 (TRAVOU) se ficar parado `STUCK` segundos no mesmo ponto.
+## Não grava o save pessoal.
+
+const Bot := preload("res://tests/helpers/cook_play_bot.gd")
+const STUCK := 16.0
+const LIMIT := 170.0
+## Voltar tantas vezes à mesma situação também é travar (ex.: um toque que leva para outra aba).
+const REPEAT := 5
+## Botões que fecham ou seguem um cartão grande, na ordem de preferência.
+const CARD_BUTTONS := ["CloseCeremony", "RewardGo", "UnlockGo", "UnlockClose", "Primary", "RewardLater"]
+## Botões de folha (compra, conversa) quando o guia não está apontando para nada.
+const SHEET_BUTTONS := ["BuildUpgrade", "IntroductionNext", "IntroductionGo", "GrowButton", "ClaimQuest_*", "QuestGo_*"]
+
+var state: Node
+var main: Control
+var folder := ""
+var started := 0.0
+var touches := 0
+var shots := 0
+var last_signature := ""
+var last_change := 0.0
+var visits: Dictionary = {}
+var log_lines: Array[String] = []
+var notices: Array[String] = []
+
+
+func _initialize() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--out=") and DisplayServer.get_name() != "headless":
+			folder = "res://../build/screenshots/%s/" % arg.trim_prefix("--out=")
+	Engine.max_fps = 60
+	Input.use_accumulated_input = false
+	_run.call_deferred()
+	create_timer(LIMIT + 20.0).timeout.connect(func() -> void:
+		print("TEMPO ESGOTADO")
+		quit(1))
+
+
+func clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func say(text: String) -> void:
+	var line := "%6.1f s  %-16s %s" % [clock() - started, quest(), text]
+	log_lines.append(line)
+	print(line)
+
+
+func quest() -> String:
+	return str(state.get("progress").call("current_main_quest"))
+
+
+func node(node_name: String) -> Control:
+	return main.find_child(node_name, true, false) as Control
+
+
+func seen(node_name: String) -> Control:
+	for found: Node in main.find_children(node_name, "Control", true, false):
+		var control := found as Control
+		if control.is_visible_in_tree() and not control.is_queued_for_deletion() and control.modulate.a > 0.2:
+			return control
+	return null
+
+
+# --- Dedo ----------------------------------------------------------------------------------------
+
+func to_window(at: Vector2) -> Vector2:
+	return root.get_final_transform() * at
+
+
+func press(at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = to_window(at)
+	event.pressed = down
+	Input.parse_input_event(event)
+	if down:
+		touches += 1
+
+
+func slide(from: Vector2, to: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.position = to_window(to)
+	event.relative = to_window(to) - to_window(from)
+	Input.parse_input_event(event)
+
+
+func tap(at: Vector2) -> void:
+	press(at, true)
+	await wait(0.07)
+	press(at, false)
+
+
+func tap_node(control: Control) -> void:
+	await tap(control.get_global_rect().get_center())
+
+
+## Arrasta por uma lista de pontos, `speed` pixels por segundo.
+func drag(points: Array[Vector2], speed: float = 700.0) -> void:
+	var at := points[0]
+	press(at, true)
+	await process_frame
+	for i in range(1, points.size()):
+		var goal := points[i]
+		while at.distance_to(goal) > 0.5:
+			var next := at.move_toward(goal, speed / 60.0)
+			slide(at, next)
+			at = next
+			await process_frame
+	await process_frame
+	press(at, false)
+
+
+# --- Jogador -------------------------------------------------------------------------------------
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.get_node("Events").state_changed.disconnect(Callable(saver, "_schedule_save"))
+	for child: Node in saver.get_children():
+		if child is Timer:
+			child.queue_free()
+	saver.set("_save_path", str(load("res://scripts/util/build_info.gd").call("data_dir")) + "home_primeiro_dia_descartavel.json")
+	state = root.get_node("GameState")
+	state.call("reset")
+	var events := root.get_node("Events")
+	events.toast_requested.connect(func(text: String) -> void: notices.append("%s: %s" % [quest(), text]))
+	events.notice_requested.connect(func(kind: String, text: String, _item: String) -> void: notices.append("%s: [%s] %s" % [quest(), kind, text]))
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(360, 780)
+	started = clock()
+	last_change = started
+	await wait(1.0)
+	node("PetScreen").set("preview_hour", 12)
+	while clock() - started < LIMIT:
+		var signature := _signature()
+		if signature != last_signature:
+			last_signature = signature
+			last_change = clock()
+			say("· " + signature)
+			await _shot()
+			visits[signature] = int(visits.get(signature, 0)) + 1
+			if int(visits[signature]) > REPEAT:
+				await _shot("TRAVOU")
+				_finish("TRAVOU girando em " + signature)
+				return
+		elif clock() - last_change > STUCK:
+			await _shot("TRAVOU")
+			_finish("TRAVOU em " + signature)
+			return
+		if _arrived():
+			await wait(1.0)
+			await _shot("fim")
+			_finish("")
+			return
+		var did := await _act()
+		if did != "":
+			say("  " + did)
+		await wait(0.35 if did != "" else 0.12)
+	_finish("passou do tempo")
+
+
+## Virou Filhotinho, sem nada aberto e já no passo seguinte da história.
+func _arrived() -> bool:
+	return int(state.get("growth").call("phase_index")) >= 1 and not bool(main.call("story_card_pending")) and quest() not in ["growth_1_puppy", "lais_growth"]
+
+
+func _signature() -> String:
+	var guide := node("WeekTutorial")
+	var lesson := ""
+	if guide != null and guide.is_visible_in_tree():
+		lesson = "%s:%d" % [guide.get("active"), int(guide.get("step"))]
+	var food := node("LessonGuide")
+	if food != null and food.is_visible_in_tree():
+		lesson = "aula %s:%d" % [food.get("kind"), int(food.get("beat"))]
+	var game := main.get_node_or_null("CookTogether")
+	if game != null:
+		lesson = "cozinha %s" % game.get("phase")
+	return "%s | %s | %s%s" % [quest(), lesson, main.get("_current_screen"), " | cartão" if bool(main.call("_card_open")) else ""]
+
+
+func _act() -> String:
+	var intro: Variant = main.get("_intro")
+	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
+		return await _act_intro(intro as Node)
+	var game := main.get_node_or_null("CookTogether")
+	if game != null:
+		return await _act_cook(game)
+	if bool(main.call("_card_open")):
+		for button_name: String in CARD_BUTTONS:
+			var button := seen(button_name)
+			if button != null:
+				await tap_node(button)
+				return "toca em " + button_name
+		return ""
+	var lesson := node("LessonGuide")
+	if lesson != null and lesson.is_visible_in_tree():
+		if str(lesson.get("kind")) == "food" and int(lesson.get("beat")) == 1:
+			return await _feed(lesson.get("_target"))
+		var next := seen("LessonNext")
+		if next != null:
+			await tap_node(next)
+			return "toca em LessonNext"
+		return ""
+	var guide := node("WeekTutorial")
+	if guide != null and guide.is_visible_in_tree() and str(guide.get("active")) != "":
+		return await _act_guide(guide)
+	for button_name: String in SHEET_BUTTONS:
+		var button := seen(button_name)
+		if button != null:
+			await tap_node(button)
+			return "toca em " + button_name
+	if state.get("plots").any(func(plot: Dictionary) -> bool: return str(plot.get("crop", "")) != "" and float(plot.ready_at) > float(state.call("now"))):
+		await wait(1.2)
+		state.call("dev_finish_timers")
+		return "(horta: tempo adiantado)"
+	# Fora da aba Tiro não há faixa: com o prêmio pronto, volta para pegar.
+	if str(main.get("_current_screen")) != "pet" and str(state.call("quest_error", quest())) == "":
+		await tap_node(node("PetTab"))
+		await wait(0.6)
+		return "volta ao Tiro para pegar o prêmio"
+	if quest() == "lais_first_crops" and str(main.get("_current_screen")) == "map":
+		return await _farm_alone()
+	for button_name: String in ["StepClaim", "StepGo"]:
+		var button := seen(button_name)
+		if button != null:
+			await tap_node(button)
+			return "toca na faixa: " + button_name
+	# Parado noutra aba, sem guia: volta ao Tiro, onde a faixa diz o próximo passo.
+	if str(main.get("_current_screen")) != "pet" and clock() - last_change > 4.0 and main.find_child("CookPanel", true, false) == null:
+		await tap_node(node("PetTab"))
+		await wait(0.6)
+		return "sem nada pedindo: volta ao Tiro"
+	return ""
+
+
+## No Sítio sem o guia (a lição da horta acaba na primeira colheita): colhe o que está pronto e planta a batata.
+func _farm_alone() -> String:
+	var room := node("World_farm")
+	if room == null or not room.is_visible_in_tree():
+		return ""
+	var ready: Rect2 = room.call("week_tutorial_rect", "harvest")
+	if ready.has_area():
+		await tap(ready.get_center())
+		await wait(0.4)
+		return "colhe sozinho"
+	var plot: Rect2 = room.call("week_tutorial_rect", "plot")
+	if not plot.has_area():
+		return ""
+	var seed_tile := seen("Tile_potato")
+	if seed_tile == null:
+		await tap(plot.get_center())
+		await wait(0.5)
+		return "toca num canteiro vazio"
+	var from := seed_tile.get_global_rect().get_center()
+	var goal := plot.get_center() + Vector2(0, 40)
+	await drag([from, from.lerp(goal, 0.5), goal, goal + Vector2(10, 4), goal], 520.0)
+	return "planta a batata"
+
+
+func _act_intro(intro: Node) -> String:
+	match int(intro.get("_index")):
+		0:
+			var box := seen("ArrivalBox")
+			if box == null:
+				return ""
+			await tap_node(box)
+			await wait(0.9)
+			return "toca na caixinha"
+		1:
+			var head := seen("ArrivalHead")
+			if head == null:
+				return ""
+			var at := head.get_global_rect().get_center()
+			var points: Array[Vector2] = [at]
+			for i in 8:
+				points.append(at + Vector2(44 if i % 2 == 0 else -44, 0))
+			await drag(points, 520.0)
+			return "carinho na cabeça"
+		_:
+			var tiro := seen("ArrivalTiro")
+			if tiro == null:
+				return ""
+			await tap_node(tiro)
+			await wait(0.8)
+			return "toca no Tiro"
+
+
+func _act_cook(game: Node) -> String:
+	if not (game.get("robot") as Callable).is_valid():
+		Engine.time_scale = 3.0  # a partida inteira leva quase um minuto; aqui ela só precisa terminar
+		var brain: RefCounted = Bot.brain(2, 7)
+		game.set("robot", func(run: RefCounted, dt: float) -> void: brain.call("tick", run, dt))
+		return "cozinha junto (robô)"
+	for button_name: String in ["GiveToTiro", "CookStart"]:
+		var button := seen(button_name)
+		if button != null:
+			Engine.time_scale = 1.0
+			await tap_node(button)
+			return "toca em " + button_name
+	return ""
+
+
+func _pet() -> Control:
+	return node("PetScreen")
+
+
+## Da roda de comidas até a boca.
+func _feed(from: Rect2) -> String:
+	var mouth: Vector2 = (_pet().call("head_rect") as Rect2).get_center()
+	await drag([from.get_center(), from.get_center().lerp(mouth, 0.5), mouth], 620.0)
+	await wait(0.6)
+	return "arrasta a comida até ele"
+
+
+func _act_guide(guide: Control) -> String:
+	var accept := seen("TutorialAccept")
+	if accept != null:
+		await tap_node(accept)
+		return "toca em Entendi"
+	var lesson: Dictionary = guide.get("_shown")
+	var steps: Array = lesson.get("steps", [])
+	var target: Rect2 = guide.get("_anchor_rect")
+	if not target.has_area():
+		return ""
+	var center := target.get_center()
+	var gesture := str((steps[int(guide.get("step"))] as Dictionary).get("gesture", "tap")) if not steps.is_empty() else "tap"
+	match gesture:
+		"feed":
+			return await _feed(target)
+		"scrub":
+			var back: Vector2 = (_pet().call("back_rect") as Rect2).get_center()
+			var points: Array[Vector2] = [center, back]
+			for i in 14:
+				points.append(back + Vector2(40 if i % 2 == 0 else -40, (i % 3) * 6 - 6))
+			await drag(points, 900.0)
+			return "esfrega a esponja"
+		"up":
+			await drag([center, center + Vector2(0, -40), center + Vector2(0, -260)], 1500.0)
+			await wait(0.5)
+			return "joga a bolinha"
+		"plot":
+			var plot: Rect2 = guide.call("_target", "@plot", true)
+			if not plot.has_area():
+				return ""
+			var goal := plot.get_center() + Vector2(0, 40)
+			await drag([center, center.lerp(goal, 0.5), goal, goal + Vector2(10, 4), goal], 520.0)
+			return "leva a semente ao canteiro"
+	await tap(center)
+	return "toca em %s (%s) %s" % [guide.get("_anchor_name"), lesson.get("id", ""), Rect2i(target)]
+
+
+# --- Fotos e fim ---------------------------------------------------------------------------------
+
+func _shot(tag: String = "") -> void:
+	if folder == "":
+		return
+	await wait(0.55)
+	await RenderingServer.frame_post_draw
+	var path := ProjectSettings.globalize_path(folder)
+	DirAccess.make_dir_recursive_absolute(path)
+	shots += 1
+	var lesson := last_signature.replace(" | ", "__").replace(":", "").replace(" ", "")
+	root.get_texture().get_image().save_png(path + "%02d_%s.png" % [shots, tag if tag != "" else lesson])
+
+
+func _finish(problem: String) -> void:
+	print("AVISOS NA TELA (%d):" % notices.size())
+	for line: String in notices:
+		print("   ", line)
+	print("PRIMEIRO DIA: %s · %d toques · %.0f s · %d fotos" % ["OK" if problem == "" else "FAIL " + problem, touches, clock() - started, shots])
+	quit(0 if problem == "" else 1)

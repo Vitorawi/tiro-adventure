@@ -374,7 +374,6 @@ func _run() -> void:
 	var bow := pet.find_child("PuppyBow", true, false) as Control
 	check(bow != null and bow.is_visible_in_tree(), "lacinho aparece no filhote animado")
 	await shot("05_lacinho")
-	tap("CareButton")
 	await pause()
 	tap("Care_sponge")
 	await pause()

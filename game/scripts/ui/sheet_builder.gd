@@ -51,7 +51,7 @@ static func food_picker() -> Control:
 			var on_give := func() -> void:
 				request_food(id, func() -> void:
 					if wished:
-						Events.toast_requested.emit("Era isso que ele queria!")
+						Events.tiro_said.emit("Era isso que eu queria!")
 					Events.sheet_close_requested.emit())
 			var wanted := wished and not primary_used
 			primary_used = primary_used or wanted

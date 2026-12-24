@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/pet_screen/pet_screen.gd" id="1_pet"]
 [ext_resource type="Script" path="res://scripts/ui/pet_backdrop.gd" id="4_backdrop"]
+[ext_resource type="Script" path="res://scripts/ui/dog_sprite.gd" id="5_dog"]
 
 [node name="PetScreen" type="Control"]
 layout_mode = 3
@@ -47,6 +48,7 @@ offset_right = 336.0
 offset_bottom = 284.0
 expand_mode = 1
 stretch_mode = 5
+script = ExtResource("5_dog")
 
 [node name="Margin" type="MarginContainer" parent="."]
 unique_name_in_owner = true

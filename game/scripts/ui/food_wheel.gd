@@ -9,6 +9,7 @@ signal given(item: String, from: Vector2)  ## `from` em coordenadas globais (de 
 signal closed
 signal opened
 signal moved  ## o prato da frente mudou
+signal bowled(item: String, from: Vector2)  ## toque ou soltura no comedouro (`bowl`); a roda não fecha sozinha
 
 const BODY_CURVE := [0.22, 1.16, 0.4, 1.0]
 const PLATE_W := 316.0
@@ -25,6 +26,8 @@ const SUN := Color("f3a51f")
 ## Patas e cabeça do Tiro (y). Zero = contas padrão da home (patas em altura − 182).
 var paws := 0.0
 var head := 0.0
+## Retângulo global do comedouro do quarto (vazio = sem comedouro).
+var bowl := Rect2()
 ## Quanto o quarto sobe com a roda aberta (vale depois de `setup`/`open`).
 var lift := 0.0
 var is_open := false
@@ -52,9 +55,8 @@ var _qty: Panel
 var _qty_text: Label
 var _give: TextureRect
 var _empty_go: Button
+var _help: Button  ## sem comida: a ração da vovó, quando ela pode trazer
 var _x: Control
-var _today: Button
-var _today_sig := ""
 var _tab_off: Texture2D  ## guardadas: sem isto a imagem é descarregada e recarregada a cada troca de tipo
 var _tab_on: Texture2D
 var _suns: Dictionary = {}
@@ -88,6 +90,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_as_relative = false
 	z_index = 7  # acima da tábua das abas (5) e abaixo do HUD (8) e das folhas
+	visible = false
 
 
 func _ready() -> void:
@@ -140,7 +143,7 @@ func _build() -> void:
 	add_child(_anim)
 	_body = _node(self, Rect2(), "WheelBody")
 	_platsh = _art(_body, "nova_roda_sombra_bandeja", Rect2(0, 0, 360, 70))
-	_tray = _pic(_body, "res://assets/sprites/ui/cook_together/v3/tray.png", Rect2(0, 0, 344, 178), "Tray")
+	_tray = _pic(_body, HomeUi.DIR + "home_nova_roda_bandeja.png", Rect2(0, 0, 344, 178), "Tray")
 	_tray.stretch_mode = TextureRect.STRETCH_SCALE  # a bandeja é mais larga que o desenho, como no protótipo
 	for i in STUDS:
 		_studs.append(_art(_body, "nova_roda_pino", Rect2(0, 0, 7, 7), 3))
@@ -156,6 +159,7 @@ func _build() -> void:
 	_sun.size = Vector2(26, 26)
 	_plate_in.add_child(_sun)
 	_new = HomeUi.patch(_plate_in, Rect2(0, 12.5, 49, 22), Color("ffc02e"), 11)
+	_new.name = "NewTaste"
 	var new_text := HomeUi.text(_new, "Nova!", Rect2(0, 0, 49, 22), 13)
 	new_text.name = "NewText"
 	_name = HomeUi.text(_plate_in, "", Rect2(0, 0, 160, 20), 16, Palette.WOOD_INK, Palette.WOOD_INK, 0, "FoodName")
@@ -166,22 +170,12 @@ func _build() -> void:
 	_empty_go = ShopV2.yellow(_plate, "FoodEmptyGo", "Ir cozinhar", Rect2(188, 3, 120, 44), func() -> void:
 		close()
 		Events.world_requested.emit("house", "place:stove"))
+	_help = ShopV2.yellow(_plate, "FoodHelpButton", "Pedir à vovó", Rect2(188, 3, 120, 44), func() -> void:
+		var error := GameState.emergency_food()
+		Events.toast_requested.emit(error if error != "" else "A vovó trouxe %d rações!" % int(Database.progression.settings.emergency_food_amount)))
 
 	_x = _node(_body, Rect2(0, 0, 46, 46), "FoodClose")
 	_pic(_x, "res://assets/sprites/ui/leash/hud/close.png", Rect2(5, 5, 36, 36))
-
-	_today = Button.new()
-	_today.name = "MealToday"
-	_today.flat = true
-	_today.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		_today.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	_today.size = Vector2(62, 46)
-	_today.pressed.connect(func() -> void:
-		close()
-		MealUi.open_today())
-	_body.add_child(_today)
-	_art(_today, "nova_roda_hoje", Rect2(2, 3, 58, 40), 6)
 
 	_types = _node(self, Rect2(), "Types")
 	_ghost = _node(self, Rect2(0, 0, 104, 88), "Ghost")
@@ -370,8 +364,9 @@ func open() -> void:
 	_front_key = ""
 	_blend = 1.0
 	_blend_from = {}
+	_anim.stop(&"hide")
+	visible = true
 	_body.visible = true
-	_today_sig = ""
 	_seat()
 	for i in n:
 		var card := _cards[i]
@@ -424,6 +419,13 @@ func close(now: bool = false) -> void:
 			_body.visible = p < 1.0 or is_open, HomeAnim.EASE, 200)
 	_move_types(false, now)
 	closed.emit()
+	if is_open:
+		return
+	if now or Motion.reduced:
+		visible = false
+	else:  # só some depois da saída (quem olha `visible` vê a roda até o fim)
+		_anim.run(&"hide", 1, func(_p: float) -> void: pass, HomeAnim.LINEAR, 600, func() -> void:
+			if not is_open: visible = false)
 
 
 ## Desenha tudo uma vez, quase invisível, para o primeiro abrir não engasgar (abaixo de 0,7% o motor nem desenha).
@@ -431,6 +433,7 @@ func warm() -> void:
 	if is_open or _warming or not is_inside_tree():
 		return
 	_warming = true
+	visible = true
 	_body.visible = true
 	_body.position.y = 0.0
 	_body.modulate.a = 0.01
@@ -453,6 +456,7 @@ func warm() -> void:
 	_body.position.y = 300.0
 	_body.modulate.a = 0.0
 	_body.visible = false
+	visible = false
 
 
 # --- Contas ---------------------------------------------------------------------------------------
@@ -506,7 +510,6 @@ func _seat() -> void:
 	_platsh.position = Vector2(_cx - 180.0, _cy + 50.0)
 	_glow.position = Vector2(_cx - 68.0, _cy + (-2.0 if _foods.size() == 1 else 26.0))
 	_x.position = Vector2(_cx + 130.0, _cy - 128.0)
-	_today.position = Vector2(_cx - 176.0, _cy - 128.0)
 	var solo := _solo()
 	var width := PLATE_ONE_W if solo else PLATE_W
 	_plate.size = Vector2(width, 50)
@@ -515,7 +518,6 @@ func _seat() -> void:
 	_plate_bg.size = Vector2(width + 24.0, 74.0)
 	_types.position = Vector2(roundf(_cx - _chips.size() * 28.0), h - _bar)
 	_types.size = Vector2(_chips.size() * 56.0, _bar)
-	_sync_today()
 	_place()
 
 
@@ -567,7 +569,9 @@ func _show_plate() -> void:
 	var width := _plate.size.x
 	var button := n > 0 and not _solo()
 	_give.visible = button
-	_empty_go.visible = n == 0
+	var help := n == 0 and _grandma_ready()
+	_help.visible = help
+	_empty_go.visible = n == 0 and not help
 	_fav.visible = false
 	_sun.visible = false
 	_new.visible = false
@@ -658,31 +662,18 @@ func _move_types(up: bool, now: bool = false) -> void:
 		_anim.to(root, ^"modulate:a", 1.0 if up else 0.0, 200, HomeAnim.EASE, i * 30)
 
 
-## Sol e lua do dia, ao lado esquerdo da roda (só com o relógio das refeições ligado). Refeito só quando muda.
-func _sync_today() -> void:
-	_today.visible = GameState.food_clock_on()
-	if not _today.visible:
-		return
-	var periods: Array = Database.meals.get("periods", {}).keys()
-	var states: Array[String] = []
-	for period: String in periods:
-		states.append(MealUi.period_state(period))
-	var signature := str(states)
-	if signature == _today_sig:
-		return
-	_today_sig = signature
-	for child: Node in _today.get_children():
-		if str(child.name).begins_with("Disc_"):
-			_today.remove_child(child)
-			child.queue_free()
-	for i in periods.size():
-		var disc := MealUi.period_disc(str(periods[i]), states[i], 24.0)
-		_today.add_child(disc)
-		disc.position = Vector2(6 + i * 27, 11)
+## A vovó já é conhecida e pode trazer ração agora (a ajuda de quem ficou sem nada).
+func _grandma_ready() -> bool:
+	return (GameState.progress.seen.has("npc_intro:bloblo") or GameState.progress.claimed_quests.has("bloblo_meet")) \
+			and GameState.progress.cooldown_left("emergency_food", GameState.now()) <= 0.0
 
 
 func _process(delta: float) -> void:
 	if not is_open:
+		return
+	# Um aviso tocado pode abrir uma tela por baixo da roda (caderninho, Livro, Hoje): ela sai da frente.
+	if FramePanel.current() != null or NotebookPanel.current() != null or RecipeBookPanel.current() != null or PurchaseCard.current() != null:
+		close()
 		return
 	if Motion.reduced:
 		_glow.modulate.a = 0.7
@@ -758,7 +749,13 @@ func _input(event: InputEvent) -> void:
 		close()
 
 
-## `MealToday` e "Ir cozinhar" são botões de verdade, filhos da roda: recebem o toque antes dela.
+## O botão voltar do aparelho fecha a roda.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_open:
+		close()
+
+
+## "Ir cozinhar" e "Pedir à vovó" são botões de verdade, filhos da roda: recebem o toque antes dela.
 func _gui_input(event: InputEvent) -> void:
 	if not is_open or not (event is InputEventMouse):
 		return
@@ -783,8 +780,12 @@ func _hold(what: String) -> void:
 	_anim.to(target, ^"scale", Vector2.ONE * 0.92, 80)
 
 
+func _on_bowl(p: Vector2, slack: float) -> bool:
+	return bowl.has_area() and bowl.grow(slack).has_point(get_global_transform() * p)
+
+
 func _release() -> void:
-	if _press != "":
+	if _press != "" and _press != "bowl":
 		_anim.to(_give if _press == "give" else _x, ^"scale", Vector2.ONE, 180, [0.3, 1.6, 0.5, 1.0])
 	_press = ""
 
@@ -793,6 +794,10 @@ func _down(p: Vector2) -> void:
 	_release()
 	if Rect2(_x.position, _x.size).has_point(p):
 		_hold("x")
+		return
+	# O comedouro do quarto vale antes de qualquer outra coisa (inclusive de "tocar fora fecha").
+	if _on_bowl(p, 8.0) and front_item() != "":
+		_press = "bowl"
 		return
 	if _give.visible and _give_rect().has_point(p):
 		_hold("give")
@@ -867,6 +872,11 @@ func _up(p: Vector2, touch: bool) -> void:
 	if press == "x" and Rect2(_x.position, _x.size).has_point(p):
 		close()
 		return
+	if press == "bowl":
+		if _on_bowl(p, 8.0) and front_item() != "":
+			var plate := _spot(_front)
+			bowled.emit(front_item(), get_global_transform() * Vector2(plate.x, plate.y - 30.0 * plate.s))
+		return
 	if press == "give" and _give_rect().has_point(p):
 		_serve(Vector2(_cx, _cy + 16.0))
 		return
@@ -887,6 +897,12 @@ func _up(p: Vector2, touch: bool) -> void:
 		var v: float = 0.0 if Time.get_ticks_msec() - g.lt > 90 else g.v
 		_vel = v
 		_to = roundf(_pos + v * 0.24)
+		return
+	var carried := Vector2(p.x, p.y - (30.0 if touch else 0.0))
+	if _on_bowl(p, 16.0) or _on_bowl(carried, 16.0):
+		_ghost.visible = false
+		_fade_card(_cards[_front], 1.0)
+		bowled.emit(front_item(), get_global_transform() * carried)
 		return
 	var feet := paws if paws > 0.0 else size.y - 182.0
 	var mouth := (head if head > 0.0 else feet - 274.0) - lift

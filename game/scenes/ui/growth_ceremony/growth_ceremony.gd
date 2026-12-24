@@ -675,7 +675,7 @@ func _vertical_ruler() -> Control:
 	phase_label.position = Vector2(38, new_y - 9.0)
 	ruler.add_child(phase_label)
 	if not Motion.reduced:
-		create_tween().tween_method(func(value: float) -> void:
+		ruler.create_tween().tween_method(func(value: float) -> void:
 			_mark_progress = value
 			ruler.queue_redraw(), 0.0, 1.0, Motion.SLIDE)
 	return ruler

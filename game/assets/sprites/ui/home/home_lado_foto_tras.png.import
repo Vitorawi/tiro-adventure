@@ -2,28 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b83krwj01sc43"
-path="res://.godot/imported/home_nova_photo_frame.png-4407a3972b725b99479d15f225115291.ctex"
+uid="uid://cbg3i0mwqvnta"
+path="res://.godot/imported/home_lado_foto_tras.png-94747892fdb258b9bc92708f1ba6dacd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/home/home_nova_photo_frame.png"
-dest_files=["res://.godot/imported/home_nova_photo_frame.png-4407a3972b725b99479d15f225115291.ctex"]
+source_file="res://assets/sprites/ui/home/home_lado_foto_tras.png"
+dest_files=["res://.godot/imported/home_lado_foto_tras.png-94747892fdb258b9bc92708f1ba6dacd.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

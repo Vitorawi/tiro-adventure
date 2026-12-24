@@ -259,12 +259,12 @@ func _run() -> void:
 	state.dev_take_photo("h_arrival", 1)
 	viewer = await _open("h_arrival")
 	var feature := viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Pôr na parede", "botão Pôr na parede")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Pôr na capa", "botão Pôr na capa")
 	feature.pressed.emit()
 	await process_frame
-	check("h_arrival" in state.album.featured, "pôs na parede")
+	check("h_arrival" in state.album.featured, "pôs na capa")
 	feature = viewer.find_child("FeatureButton", true, false) as Button
-	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Na parede", "agora diz Na parede")
+	check(feature != null and (feature.find_child("Text", true, false) as Label).text == "Na capa", "agora diz Na capa")
 	feature.pressed.emit()
 	await process_frame
 	check("h_arrival" not in state.album.featured, "tirou da parede")

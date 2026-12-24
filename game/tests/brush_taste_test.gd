@@ -226,16 +226,14 @@ func _run() -> void:
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await frames()
-		tray.call("open_wheel")
-		await frames()
-		var previous_center := Vector2.ZERO
+		var previous_end := -1.0
 		for action: String in ["FoodButton", "Care_sponge", "BrushTile", "Care_ball", "SleepButton"]:
 			var item: Control = tray.find_child(action, true, false)
-			var circle: Control = item.find_child("WheelCard", true, false)
-			check(circle.size.x >= 60.0 and circle.size.is_equal_approx(tray.find_child("FoodButton", true, false).size), "cartões iguais: " + action)
-			check(tray.get_global_rect().encloses(item.get_global_rect()), "dentro da faixa: %s %s" % [action, str(viewport)])
-			if previous_center != Vector2.ZERO: check(previous_center.distance_to(circle.get_global_rect().get_center()) >= 80, "espaçamento no arco: " + action)
-			previous_center = circle.get_global_rect().get_center()
+			var rect := item.get_global_rect()
+			check(rect.size.x >= 44.0 and rect.size.y >= 44.0, "alvo de toque: " + action)
+			check(tray.get_global_rect().encloses(rect), "dentro da tela: %s %s" % [action, str(viewport)])
+			check(rect.position.x > previous_end, "botões sem encostar: " + action)
+			previous_end = rect.end.x
 	root.size = Vector2i(360, 780)
 	await frames()
 	var coat_before := earned("coat")
@@ -256,7 +254,8 @@ func _run() -> void:
 	# Guia de comida: Nova! nas não provadas; ♥ na favorita depois de descoberta.
 	tray.call("open_food_menu")
 	await frames()
-	check(pet.find_child("NewTaste", true, false) != null, "Nova! nas não provadas")
+	check((main.find_child("NewTaste", true, false) as Control).is_visible_in_tree(), "Nova! no prato não provado")
+	tray.call("close_food_menu")
 	var guide: Control = load("res://scripts/ui/pillar_ui.gd").taste_guide()
 	root.add_child(guide)
 	var foods := 0

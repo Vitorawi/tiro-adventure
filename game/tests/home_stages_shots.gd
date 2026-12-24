@@ -177,11 +177,6 @@ func _week() -> void:
 	await pet()
 	await shot("07_tudo_pedindo", 1.0)
 	await shot("08_fileira", 0.9)
-	main.get("_hud").call("show_level_popover")
-	await shot("09_resumo_avatar", 0.6)
-	for catcher: Node in main.get_children():
-		if catcher.name == "PopoverCatcher":
-			catcher.queue_free()
 	node("CareTray").call("open_food_menu")
 	await shot("10_comidas", 0.9)
 	node("CareTray").call("close_food_menu")
@@ -236,6 +231,10 @@ func _later() -> void:
 		state.call("dev_set_phase", phase)
 		await pet()
 		await shot("14_" + phase, 0.7)
-	state.call("start_walk", "park_loop")
+	state.call("dev_unlock_everything")
+	state.call("dev_fill_needs")
+	var refused := str(state.call("start_walk", "park_loop"))
+	if refused != "":
+		push_error("HOME_STAGES: o passeio não começou: " + refused)
 	await pet()
 	await shot("15_passeando", 1.0)

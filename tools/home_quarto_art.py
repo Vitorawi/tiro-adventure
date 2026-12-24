@@ -1,11 +1,12 @@
-"""Peças que moram no quarto da home: quarto sem o quadro pequeno e sem a planta do móvel, o quadro de madeira do Álbum,
-o caderninho em pé no móvel e o comedouro de duas tigelas (sol e lua) embaixo da janela, na diagonal da parede.
+"""Peças do quarto da home: quarto limpo (sem o quadro pequeno e sem a planta do móvel), o comedouro de duas tigelas
+(sol e lua) embaixo da janela, na diagonal da parede, e os desenhos dos dois botões da direita: o caderninho e as fotos do
+Álbum (a carta da frente tem um vão, onde o jogo põe a foto escolhida).
 Fontes do Scenario (gpt-image-2.5-sunburst, 24/12/2026) em tools/art/home/fonte/.
 Rodar: py -X utf8 -I tools/home_quarto_art.py [--saida pasta] ; depois --import e tools/web_lossy_imports.py."""
 import math
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tools/art/home/fonte"
@@ -17,6 +18,7 @@ CROP = (500, 300, 900, 950)
 ZONES = [(622, 325, 790, 560), (676, 595, 868, 752)]  # quadro e topo do móvel (px do quarto)
 AA = 4
 SHADOW = (92, 44, 14)
+INK = (92, 44, 18)     # contorno dos desenhos dos botões, o mesmo dos ícones das abas
 
 
 def poly_mask(size, points, radius=0):
@@ -55,52 +57,63 @@ def room():
     write(Image.composite(layer, base, mask.filter(ImageFilter.GaussianBlur(5))), "room")
 
 
-# Contornos (px da fonte 1024x1664), por fora da linha escura do desenho.
-FRAME = [(341, 208), (350, 203), (716, 189), (729, 199), (730, 672), (722, 684), (352, 685), (340, 674)]
-OPENING = (384, 236, 678, 636)  # vão do quadro (a foto entra aqui)
+# Contorno do caderninho (px da fonte 1024x1664), por fora da linha escura do desenho.
 BOOK = [(716, 797), (722, 791), (930, 794), (942, 803), (958, 806), (967, 815), (936, 1138), (926, 1148), (716, 1140),
         (706, 1130), (672, 1126), (665, 1117)]
 RIBBON = [(684, 1124), (712, 1128), (703, 1157), (692, 1148), (676, 1156)]
 
 
-def frame():
-    source = Image.open(SRC / "quarto_quadro_livro.png").convert("RGBA")
-    mask = poly_mask(source.size, FRAME, 5)
-    big = Image.new("L", (source.width * 2, source.height * 2), 0)  # cordinha e prego
-    pen = ImageDraw.Draw(big)
-    pen.line([(426 * 2, 203 * 2), (521 * 2, 133 * 2)], fill=255, width=9)
-    pen.line([(637 * 2, 194 * 2), (537 * 2, 133 * 2)], fill=255, width=9)
-    pen.ellipse([512 * 2, 109 * 2, 546 * 2, 143 * 2], fill=255)
-    mask = ImageChops.lighter(mask, big.resize(source.size, Image.LANCZOS))
-    hole = Image.new("L", (source.width * 2, source.height * 2), 0)
-    ImageDraw.Draw(hole).rectangle([v * 2 for v in OPENING], fill=255)
-    solid = source.copy()
-    solid.putalpha(mask)
-    box = solid.getbbox()
-    pad = 24
-    # A sombra sai do quadro cheio (sem o vão), senão a luz passaria por trás da foto.
-    shade = shadowed(solid.crop(box), (12, 14), 9, 0.34, pad)
-    cut = Image.new("L", shade.size, 0)
-    cut.paste(hole.resize(source.size, Image.LANCZOS).crop(box), (pad, pad))
-    shade.putalpha(ImageChops.subtract(shade.getchannel("A"), cut))
-    width, height = shade.size
-    k = 340 / width
-    print("quadro: caixa no quarto", [round(500 + (box[0] - pad) / K, 1), round(300 + (box[1] - pad) / K, 1), round(width / K, 1), round(height / K, 1)],
-          "| vão relativo", [round((OPENING[0] - box[0] + pad) / width, 4), round((OPENING[1] - box[1] + pad) / height, 4),
-                             round((OPENING[2] - box[0] + pad) / width, 4), round((OPENING[3] - box[1] + pad) / height, 4)],
-          "| prego", [round((529 - box[0] + pad) / width, 4), round((126 - box[1] + pad) / height, 4)])
-    write(shade.resize((340, round(height * k)), Image.LANCZOS), "nova_quadro")
+def outlined(image, radius):
+    """O desenho com um contorno escuro e redondo em volta, para ler pequeno em cima do creme."""
+    pad = radius + 4
+    big = Image.new("RGBA", (image.width + pad * 2, image.height + pad * 2))
+    big.paste(image, (pad, pad), image)
+    alpha = big.getchannel("A").point(lambda v: 255 if v > 110 else 0)
+    edge = alpha.filter(ImageFilter.GaussianBlur(radius * 0.62)).point(lambda v: min(255, max(0, (v - 14) * 6)))
+    base = Image.new("RGBA", big.size, INK + (0,))
+    base.putalpha(ImageChops.lighter(edge, alpha))
+    base.alpha_composite(big)
+    return base.crop(base.getbbox())
 
 
-def book():
+def button_book():
     source = Image.open(SRC / "quarto_quadro_livro.png").convert("RGBA")
     source.putalpha(ImageChops.lighter(poly_mask(source.size, BOOK, 4), poly_mask(source.size, RIBBON)))
-    box = source.getbbox()
-    pad = 22
-    shade = shadowed(source.crop(box), (12, 4), 8, 0.32, pad)
-    print("livro: caixa no quarto", [round(500 + (box[0] - pad) / K, 1), round(300 + (box[1] - pad) / K, 1), round(shade.width / K, 1), round(shade.height / K, 1)],
-          "| pé relativo", round((1140 - box[1] + pad) / shade.height, 4))
-    write(shade.resize((250, round(shade.height * 250 / shade.width)), Image.LANCZOS), "nova_livro")
+    piece = source.crop(source.getbbox())
+    alpha = piece.getchannel("A")
+    color = piece.convert("RGB")
+    for kind, amount in ((ImageEnhance.Brightness, 1.16), (ImageEnhance.Color, 1.22), (ImageEnhance.Contrast, 1.08)):
+        color = kind(color).enhance(amount)
+    piece = Image.merge("RGBA", (*color.split(), alpha))
+    piece = outlined(piece.resize((round(piece.width * 0.76), round(piece.height * 0.76)), Image.LANCZOS), 9)
+    write(piece.resize((round(piece.width * 160 / piece.height), 160), Image.LANCZOS), "lado_livro")
+
+
+def rounded(size, radius, fill):
+    big = Image.new("RGBA", (size[0] * AA, size[1] * AA))
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, size[0] * AA - 1, size[1] * AA - 1], radius * AA, fill=fill)
+    return big.resize(size, Image.LANCZOS)
+
+
+def print_card(width, height, hole=None):
+    """Foto instantânea de papel creme; `hole` = vão transparente (x, y, largura, altura)."""
+    edge = 9
+    image = Image.new("RGBA", (width + edge * 2, height + edge * 2))
+    image.alpha_composite(rounded(image.size, 16, INK + (255,)))
+    image.alpha_composite(rounded((width, height), 9, (255, 248, 230, 255)), (edge, edge))
+    image.alpha_composite(rounded((width, 12), 6, (236, 208, 164, 255)), (edge, edge + height - 12))
+    if hole:
+        x, y, w, h = hole
+        cut = Image.new("L", image.size, 0)
+        ImageDraw.Draw(cut).rounded_rectangle([edge + x, edge + y, edge + x + w, edge + y + h], 5, fill=255)
+        image.putalpha(ImageChops.subtract(image.getchannel("A"), cut))
+        ImageDraw.Draw(image).rounded_rectangle([edge + x - 3, edge + y - 3, edge + x + w + 3, edge + y + h + 3], 7, outline=(150, 96, 52, 255), width=4)
+    return image
+
+
+def button_photos():
+    write(print_card(150, 172).rotate(-11, Image.BICUBIC, expand=True), "lado_foto_tras")
+    write(print_card(170, 196, (14, 14, 142, 136)), "lado_foto_frente")
 
 
 def cleaned(path):
@@ -221,6 +234,6 @@ def feeder():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     room()
-    frame()
-    book()
+    button_book()
+    button_photos()
     feeder()

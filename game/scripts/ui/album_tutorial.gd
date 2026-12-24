@@ -19,7 +19,7 @@ const SAY := {
 	"upgrade": "Você já junta materiais! Melhorar sempre sobe um nível da foto. Esse primeiro é presente meu.",
 	"tilt": "Arraste a foto para ver o brilho!",
 	"version": "Agora toque numa versão para mostrar. Escolha a que você mais gosta!",
-	"feature": "Põe ela na parede pra gente ver sempre.",
+	"feature": "Escolhe ela pra capa do Álbum!",
 }
 const DRAG_NEEDED := 0.5  ## ~60 px de arrasto sobre a carta (tilt normalizado)
 ## Segundos para curtir a foto depois de cada revelação (e depois de inclinar/escolher) antes da próxima fala.

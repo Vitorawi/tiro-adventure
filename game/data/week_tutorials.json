@@ -1123,7 +1123,7 @@
       "steps": [
         {
           "target": "StoreMeal",
-          "say": "Guarde: ele come sozinho."
+          "say": "Ele já comeu. Toque na tigela para guardar."
         }
       ],
       "after_quest": "first_meal",
@@ -1135,8 +1135,8 @@
       "title": "Sol e lua",
       "format": "balloon",
       "text": "Sol e lua: as comidinhas do dia.",
-      "steps": [{"target": "FoodButton", "say": "Sol e lua: as comidinhas do dia. Toque na Comida."}, {"target": "MealToday", "say": "Toque no sol e na lua."}],
-      "anchor": "FoodButton",
+      "steps": [{"target": "MealDay", "say": "Sol e lua: as comidinhas do dia. Toque nas tigelas."}],
+      "anchor": "MealDay",
       "say": "Sol e lua: as comidinhas do dia.",
       "after_quest": "first_meal",
       "after": "food_lesson_done",

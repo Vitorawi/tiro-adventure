@@ -8,6 +8,7 @@ var pantry: GDScript = null
 var wheel: Control
 var given: Array = []
 var events: Array[String] = []
+var bowled: Array = []
 
 
 func _initialize() -> void:
@@ -112,12 +113,14 @@ func _run() -> void:
 	root.add_child(wheel)
 	wheel.connect("given", func(item: String, from: Vector2) -> void: given.append([item, from]))
 	wheel.connect("closed", func() -> void: events.append("closed"))
+	wheel.connect("bowled", func(item: String, from: Vector2) -> void: bowled.append([item, from]))
 	await process_frame
 	_check(wheel.size == Vector2(360, 780), "roda não ocupa a tela: %s" % wheel.size)
 
 	await _one()
 	await _five()
 	await _many()
+	await _bowl()
 	await _reduced()
 
 	_stock({})
@@ -279,6 +282,23 @@ func _many() -> void:
 	await _show(_list(), 0)
 	await _tap(Vector2(180, 120))
 	_check(not wheel.get("is_open"), "tocar fora fecha")
+
+
+## Comedouro: tocar nele ou soltar o prato ali avisa, sem fechar a roda (e vale antes de "tocar fora fecha").
+func _bowl() -> void:
+	_stock({"puppy_mash": 2, "vegetable_soup": 1, "carrot_snack": 1})
+	await _show(_list(), 0)
+	wheel.set("bowl", Rect2(12, 420, 70, 50))
+	bowled.clear()
+	given.clear()
+	var front := str(wheel.call("front_item"))
+	await _tap(Vector2(40, 440))
+	_check(bowled.size() == 1 and bowled[0][0] == front and wheel.get("is_open") and given.is_empty(), "tocar no comedouro: %s" % str(bowled))
+	await _drag(_front_point(), Vector2(40, 445))
+	_check(bowled.size() == 2 and given.is_empty() and wheel.get("is_open"), "arrastar até o comedouro: %s" % str(bowled))
+	wheel.set("bowl", Rect2())
+	await _tap(Vector2(40, 200))
+	_check(bowled.size() == 2 and not wheel.get("is_open"), "sem comedouro, tocar fora fecha")
 
 
 func _reduced() -> void:

@@ -9,6 +9,11 @@ const SCRUB_TOTAL := 800.0
 const THROW_SPEED := -180.0
 const BRUSH_STEP := 200.0
 const BRUSH_TOTAL := 600.0
+## Escovar sozinho (toque): três passadas nas costas.
+const BRUSH_AUTO_MS := 900.0
+## Voo do prato até a boca (o mesmo do protótipo).
+const FLY_CURVE := [0.45, 0.05, 0.55, 0.95]
+const FLY_SIZE := 92.0
 ## Topo da fileira contado do pé da tela (protótipo: y 602 em 780).
 const ROW_ABOVE_BOTTOM := 178.0
 ## Cor da água de cada botão.
@@ -24,21 +29,22 @@ var anim: HomeAnim
 var _row: Control
 var _wake: Button
 var _food_button: CareTile
-var _menu: FoodPicker
-var _lift_target := 0.0
+var _menu: FoodWheel
+var _flying := false
+var _storing := false
+var _brushing := false
+var _warm_queue: Array[String] = []
+var _warmed := ""
+var _fly_ghost: TextureRect
 var _choice: ChoiceWindow
 var _choice_id := ""
 var _sleep: CareTile
 var _items: Dictionary = {}
-var _food_ids: Array[String] = []
 var _pressed := ""
 var _dragging := false
 var _distance := 0.0
 var _bubbles_at := 0.0
 var _acted := false
-var _scrolling := false
-var _foods_ready := false
-var _food_phase := ""
 var _pointer: Polygon2D
 var _pointed_item := ""
 var _ghost: TextureRect
@@ -71,17 +77,22 @@ func _ready() -> void:
 	for id: String in ["food", "sleep", "sponge", "ball"]:
 		(_items[id] as Control).gui_input.connect(_on_item_input.bind(id))
 	_build_wake()
-	_menu = FoodPicker.new()
-	_menu.name = "FoodMenu"
-	pet_screen.add_child(_menu)
-	_menu.layout_requested.connect(func() -> void: _place_menu.call_deferred())
+	_menu = FoodWheel.new()
+	_menu.given.connect(_on_given)
+	_menu.bowled.connect(_on_bowled)
+	_menu.closed.connect(_on_food_closed)
+	_menu.opened.connect(_offer)
+	_menu.moved.connect(_offer)
+	_menu.visibility_changed.connect(func() -> void:
+		if not _menu.visible: _notify_pet.call_deferred())
+	_mount_menu.call_deferred()
 	_choice = ChoiceWindow.new()
 	_choice.name = "CareChoice"
 	pet_screen.add_child(_choice)
-	_choice.layout_requested.connect(func() -> void: _place_menu.call_deferred())
+	_choice.layout_requested.connect(func() -> void: _place_choice.call_deferred())
 	resized.connect(func() -> void:
 		_refresh_row()
-		_place_menu.call_deferred())
+		_place_choice.call_deferred())
 	Events.state_changed.connect(refresh)
 	Events.care_requested.connect(point_at)
 	Events.dog_action.connect(func(action: StringName) -> void:
@@ -91,6 +102,50 @@ func _ready() -> void:
 		if not is_visible_in_tree(): cancel())
 	Events.sheet_requested.connect(func(_title: String, _content: Control) -> void: cancel())
 	refresh()
+
+
+## Esquenta os desenhos da roda aos poucos (um prato por quadro), só com a aba do Tiro à vista.
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	if not _warm_queue.is_empty():
+		StationWood.food_texture(_warm_queue.pop_back())
+		return
+	set_process(false)
+	if food_open() or not _menu.is_inside_tree():
+		return
+	var list := Pantry.entries()
+	_sync_marks()
+	_menu.setup(list, Pantry.best(list))
+	_menu.warm()
+
+
+func _notification(what: int) -> void:
+	# A roda que nunca chegou a entrar na árvore não fica órfã.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_menu) and not _menu.is_inside_tree():
+		_menu.free()
+
+
+## A casca do jogo (quando há); nos testes isolados a roda mora na própria tela do Tiro.
+func _shell() -> Control:
+	var node: Node = pet_screen.get_parent()
+	while node != null:
+		if node is Control and node.has_method("set_row2_blocker"):
+			return node as Control
+		node = node.get_parent()
+	return null
+
+
+## Na casca, logo antes da folha: recebe o toque antes do topo e das abas e fica abaixo das folhas e do guia.
+func _mount_menu() -> void:
+	if not is_instance_valid(_menu) or _menu.is_inside_tree():
+		return
+	var shell := _shell()
+	if shell != null and shell.has_node("Sheet"):
+		shell.add_child(_menu)
+		shell.move_child(_menu, shell.get_node("Sheet").get_index())
+	else:
+		pet_screen.add_child(_menu)
 
 
 func _make_tile(tile_name: String, art: String, pixel: bool) -> CareTile:
@@ -147,7 +202,7 @@ func toggle_sleep() -> void:
 func point_at(id: String) -> void:
 	clear_pointer()
 	if id == "feed":
-		if not _menu.visible:
+		if not food_open():
 			open_food_menu()
 		return
 	var tile: Control = pet_screen.find_child("WishBubble", true, false) if id == "wish" else _items.get(id)
@@ -193,13 +248,7 @@ func clear_pointer() -> void:
 
 
 func food_ids() -> Array[String]:
-	var result: Array[String] = []
-	# Database preserva a ordem de declaração de items.json: o catálogo define a posição.
-	# Só o estoque filtra a lista; usar/remover/repor não altera a ordem relativa.
-	for id: String in Database.items:
-		if Database.items[id].has("feed") and GameState.inventory.count(id) > 0:
-			result.append(id)
-	return result
+	return Pantry.owned()
 
 
 ## O Escovar só existe com a escovinha: o quinto cuidado entra entre o Banho e o Brincar.
@@ -208,7 +257,7 @@ func _sync_brush() -> void:
 	if owned and not _items.has("brush"):
 		var tile := _make_tile("BrushTile", "", true)
 		tile.gui_input.connect(_on_item_input.bind("brush"))
-		tile.pressed.connect(func() -> void: Events.toast_requested.emit("Passe a escova nas costas dele"))
+		tile.pressed.connect(auto_brush)
 		_items["brush"] = tile
 		_row.move_child(tile, (_items.sponge as Control).get_index() + 1)
 	elif not owned and _items.has("brush"):
@@ -217,13 +266,6 @@ func _sync_brush() -> void:
 		old.queue_free()
 		_items.erase("brush")
 		_known.erase("BrushTile")
-
-
-## Muda quando a fase ou os sabores provados mudam (selos e "Nova!" da guia).
-func _phase_key() -> String:
-	# A metade do dia e o ✓ dela também mudam o desenho da guia (selos e contorno verde das refeições).
-	var meal := "" if not GameState.food_clock_on() else GameState.meal_period_now() + str(GameState.meal_current_done())
-	return GameState.growth.phase + ":" + str(GameState.growth.tastes.size()) + ":" + meal
 
 
 ## A bandeja tem `visible` próprio (some no passeio), por isso o que vale é a tela do Tiro (o pai): escondida
@@ -243,151 +285,258 @@ func _refresh_inner() -> void:
 	visible = not GameState.walking()
 	_sync_brush()
 	_refresh_row()
-	var ids := food_ids()
-	# Não libera o controle que ainda recebe o gesto; só atualiza as quantidades.
-	if (not _foods_ready or ids != _food_ids or _food_phase != _phase_key()) and _pressed == "":
-		_food_phase = _phase_key()
-		_foods_ready = true
-		for id in _food_ids: _items.erase(id)
-		_food_ids = ids
-		_fill_foods(ids)
-		_place_menu.call_deferred()
-	for id: String in _food_ids:
-		var item: Control = _items.get(id)
-		if item == null: continue
-		item.modulate.a = 0.45 if GameState.dog.sleeping else 1.0
-		(item.find_child("Caption", true, false) as Label).text = Database.item_name(id)
-		(item.find_child("Quantity", true, false) as Label).text = "×%d" % GameState.inventory.count(id)
-		var badge := item.get_node_or_null("Badge") as Control
-		if badge: badge.visible = GameState.wish_wants_item(id)
-	_refresh_seals()
 	_sync_night()
-	if GameState.dog.sleeping or GameState.walking(): close_food_menu()
-	_place_menu.call_deferred()
+	if GameState.dog.sleeping or GameState.walking():
+		close_food_menu()
+	elif food_open():
+		_sync_wheel()
+	else:
+		var owned := Pantry.owned()
+		var signature := ",".join(owned)
+		if signature != _warmed:
+			_warmed = signature
+			_warm_queue = owned
+			set_process(true)
+	_place_choice.call_deferred()
 
 
-## Tigela guardada no canto esquerdo da Comida e sol/lua (com o ✓) no canto direito.
-func _refresh_seals() -> void:
-	var host := _food_button.badge_host()
-	var lid := host.get_node_or_null("StoredLid") as TextureRect
-	if lid == null:
-		lid = UiKit.icon(load("res://assets/sprites/ui/home/bowl_stored.png"), 28)  # a tigela coberta com o paninho
-		lid.name = "StoredLid"
-		lid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lid.position = Vector2(-7, -8)
-		lid.size = Vector2(28, 28)
-		host.add_child(lid)
-	lid.visible = not GameState.stored_meal().is_empty()
-	var seal := host.get_node_or_null("MealDay") as Button
-	if seal == null:
-		seal = MealUi.day_button()
-		host.add_child(seal)
-		MealUi.place_day(seal, Vector2(CareTile.SIZE.x - 6.5, 6.5))
-	MealUi.sync_day(seal)
+# --- Roda de comidas ------------------------------------------------------------------------------
 
-
-## Refeições e petiscos (carinho, não refeição) ficam em abas do `FoodPicker`; dentro de cada grupo vale a ordem do catálogo.
-func _fill_foods(ids: Array[String]) -> void:
-	var meals: Array[Control] = []
-	var snacks: Array[Control] = []
-	for id: String in ids:
-		var item := _food_item(id)
-		if GameState.is_meal_item(id): meals.append(item)
-		else: snacks.append(item)
-	var help: Control = SheetBuilder.food_help() if ids.is_empty() else null
-	_menu.set_cards(meals, snacks, help)
-
-
-## Cartão da comida (arte e selos em `FoodPicker.card`): o ícone é a pega de arrasto até a cabeça; tocar dá a comida.
-func _food_item(id: String) -> Control:
-	var item := FoodPicker.card(id)
-	item.name = "Care_" + id
-	item.gui_input.connect(_on_item_input.bind(id))
-	_items[id] = item
-	return item
+func food_open() -> bool:
+	return is_instance_valid(_menu) and _menu.is_open
 
 
 func open_food_menu() -> void:
-	if GameState.walking() or GameState.dog.sleeping:
-		Events.toast_requested.emit(GameState.away_text() if GameState.walking() else "Shh... ele está dormindo.")
+	if GameState.dog.sleeping or _flying:
 		return
-	if _menu.visible:
+	if GameState.walking():
+		Events.toast_requested.emit(GameState.away_text())
+		return
+	if food_open():
 		close_food_menu()
 		return
 	close_food_menu()
-	refresh()
-	_menu.show()
-	_menu.scroll.scroll_horizontal = 0
-	_row_away(true)  # a faixa de comidas ocupa o lugar dos botões
-	_place_menu()
-	Motion.pop_in(_menu)
-	pet_screen.call("food_changed")
+	_mount_menu()
+	if not _menu.is_inside_tree():
+		return
+	var list := Pantry.entries()
+	_sync_marks()
+	_menu.setup(list, Pantry.best(list))
+	_menu.open()
+	_row_away(true)  # a roda ocupa o lugar dos botões
+	pet_screen.call("set_lift", _menu.lift)
+	_notify_pet()
+	var shell := _shell()
+	if shell != null:
+		shell.call("set_row2_blocker", "food_wheel", true)
+		shell.call("set_food_wheel", true, _menu.all_cards().size())
+	_offer()
 
 
 func close_food_menu() -> void:
-	if _menu.visible or _lift_target > 0.0:
-		_lift_target = 0.0
-		pet_screen.call("set_lift", 0.0)
-	var was := _menu.visible
-	_menu.hide()
-	if was:
-		_row_away(false)
-		pet_screen.call("food_changed")
+	if food_open():
+		_menu.close(not is_visible_in_tree())
 	_choice.hide()
 	_choice.name = "CareChoice"
 	_choice_id = ""
 
 
-## Base da guia de comidas: logo acima da tábua das abas (o botão Cuidar fica ao lado dela, não embaixo).
-func _menu_bottom() -> float:
-	var bar := get_tree().root.find_child("TabBar", true, false) as Control if is_inside_tree() else null
-	if bar != null and bar.size.y > 0.0:
-		return bar.global_position.y - pet_screen.global_position.y - 8.0
-	return pet_screen.size.y - 112.0
+## Atualiza a roda aberta sem recomeçar (o prato da frente continua).
+func _sync_wheel() -> void:
+	var list := Pantry.entries()
+	_sync_marks()
+	var before := _menu.lift
+	_menu.setup(list, Pantry.best(list))
+	if not is_equal_approx(before, _menu.lift):
+		pet_screen.call("set_lift", _menu.lift)
+	var shell := _shell()
+	if shell != null:
+		shell.call("set_food_wheel", true, _menu.all_cards().size())
 
 
-func _place_menu() -> void:
-	# A cabeça é o alvo de soltar a comida: a lista só usa a faixa abaixo dela,
-	# terminando acima das abas, ao lado de Cuidar. O restante é acessível por rolagem.
+## Patas e topo da cabeça do Tiro, na tela (zero = as contas padrão da roda).
+func _sync_marks() -> void:
+	var top := pet_screen.global_position.y - (_menu.global_position.y if _menu.is_inside_tree() else 0.0)
+	_menu.paws = top + float(pet_screen.call("paws_y")) if pet_screen.has_method("paws_y") else 0.0
+	_menu.head = top + float(pet_screen.call("head_top")) if pet_screen.has_method("head_top") else 0.0
+
+
+func _on_food_closed() -> void:
+	pet_screen.call("set_lift", 0.0)
+	_row_away(false)
+	_menu.bowl = Rect2()
+	var feeder := _feeder()
+	if feeder != null:
+		feeder.call("stop_offer")
+	var shell := _shell()
+	if shell != null:
+		shell.call("set_row2_blocker", "food_wheel", false)
+		shell.call("set_food_wheel", false)
+	_notify_pet()
+
+
+func _notify_pet() -> void:
+	if is_instance_valid(pet_screen):
+		pet_screen.call("food_changed")
+
+
+## O comedouro do quarto (quando ele existe e está à vista).
+func _feeder() -> Control:
+	var feeder: Variant = pet_screen.get("feeder")
+	if feeder is Control and is_instance_valid(feeder) and (feeder as Control).is_visible_in_tree():
+		return feeder as Control
+	return null
+
+
+## Diz à roda onde fica o comedouro (já com o quarto levantado) e pede que ele se ofereça para o prato da frente.
+func _offer() -> void:
+	if not food_open() or _storing:
+		return
+	var feeder := _feeder()
+	if feeder == null:
+		_menu.bowl = Rect2()
+		return
+	if _menu.front_item() != "":
+		feeder.call("offer", _menu.front_item())
+	else:
+		feeder.call("stop_offer")
+	# Tigelas e plaquinha "Guardar", onde vão parar depois que o quarto subir.
+	var rect: Rect2 = feeder.call("bowl_rect") if feeder.has_method("bowl_rect") else feeder.get_global_rect()
+	rect.position.y -= _menu.lift - float(pet_screen.get("lift"))
+	_menu.bowl = rect
+
+
+func _on_bowled(item: String, from: Vector2) -> void:
+	if _storing or _flying:
+		return
+	var feeder := _feeder()
+	var error := GameState.store_meal_error(item)
+	if error == "" and feeder != null:
+		_storing = true
+		feeder.call("store", item, from)
+		get_tree().create_timer(0.0 if Motion.reduced else 0.7).timeout.connect(func() -> void:
+			_storing = false
+			if food_open(): _menu.close())
+	elif error != "" and GameState.is_meal_item(item) and GameState.meal_current_done() and error.begins_with("A tigela"):
+		if feeder != null:
+			feeder.call("refuse")
+		Events.toast_requested.emit(error)
+	else:  # com fome agora, petisco, ração ou antes da aula: vale como dar
+		_menu.close()
+		_on_given(item, from)
+
+
+## A roda já fechou: o prato voa até a boca e só então ele come.
+func _on_given(item: String, from: Vector2) -> void:
+	if _flying:
+		return
+	if Motion.reduced or not is_visible_in_tree():
+		_act(item)
+		return
+	_flying = true
+	var texture: Texture2D = StationWood.food_texture(item)
+	if texture == null:
+		texture = Database.item_icon(item)
+	var ghost := _ghost_node(texture, FLY_SIZE)
+	ghost.name = "FoodFly"
+	ghost.pivot_offset = ghost.size / 2.0
+	_fly_ghost = ghost
+	var head: Rect2 = pet_screen.call("head_rect")
+	# A boca com o quarto já de volta ao lugar.
+	var mouth := Vector2(head.get_center().x, head.position.y + head.size.y * 0.75 + float(pet_screen.get("lift")))
+	var delta := mouth - from
+	var half := ghost.size / 2.0
+	var near := absf(delta.y) < FLY_SIZE
+	ghost.global_position = from - half
+	ghost.scale = Vector2.ONE * 0.4
+	anim.run(&"fly", 200.0 if near else 560.0, func(p: float) -> void:
+		if not is_instance_valid(ghost): return
+		var mid := Vector2(delta.x * 0.4, minf(delta.y * 0.4, 0.0) - 46.0)
+		ghost.global_position = from - half + (HomeAnim.keys([0.0, 0.45, 1.0], [Vector2.ZERO, mid, delta], p) as Vector2)
+		ghost.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 1.0], [0.4, 1.25, 0.55], p)), FLY_CURVE, 0.0, func() -> void:
+			_stop_flight()
+			_act(item))
+
+
+func _stop_flight() -> void:
+	_flying = false
+	anim.stop(&"fly")
+	if is_instance_valid(_fly_ghost):
+		_fly_ghost.queue_free()
+	_fly_ghost = null
+
+
+## Toque na escova: ela passa três vezes nas costas e a escovada vale.
+func auto_brush() -> void:
+	if _brushing or GameState.dog.sleeping:
+		return
+	close_food_menu()
+	if GameState.walking() or GameState.brush_error() != "" or Motion.reduced:
+		_act("brush")
+		return
+	_brushing = true
+	_begin_ghost("brush")
+	var back: Rect2 = pet_screen.call("back_rect")
+	var passes := [0]
+	var sweep := func(p: float) -> void:
+		if not is_instance_valid(_ghost): return
+		var phase := minf(p * 3.0, 2.999)
+		var side := int(phase)
+		var t := phase - side
+		var x := back.position.x + back.size.x * (t if side % 2 == 0 else 1.0 - t)
+		var at := Vector2(x, back.get_center().y + sin(t * PI) * 12.0)
+		_ghost.global_position = at - _ghost.size / 2.0
+		pet_screen.call("brush_stroke")
+		if side > int(passes[0]):
+			passes[0] = side
+			pet_screen.call("brush_knot_off", at)
+	var brushed := func() -> void:
+		_stop_brush()
+		_act("brush")
+	anim.run(&"brush", BRUSH_AUTO_MS, sweep, HomeAnim.LINEAR, 0.0, brushed)
+
+
+func _stop_brush() -> void:
+	if not _brushing:
+		return
+	_brushing = false
+	anim.stop(&"brush")
+	_drop_ghost()
+	pet_screen.call("brush_cleanup")
+
+
+func _place_choice() -> void:
 	var top := (pet_screen.call("head_rect") as Rect2).end.y - pet_screen.global_position.y + 8.0
-	var bottom := _menu_bottom()
-	if _menu.visible:
-		# Duas fileiras sempre: o quarto e o Tiro sobem o bastante para a cabeça ficar acima da faixa (folga de 8 px).
-		var current: float = pet_screen.get("lift")
-		var rest_end := top - 8.0 + current
-		var strip_top := bottom + 4.0 - _menu.height_for(2)
-		var target := maxf(0.0, rest_end + 8.0 - strip_top)
-		if not is_equal_approx(target, _lift_target):
-			_lift_target = target
-			pet_screen.call("set_lift", target)
-			_place_menu.call_deferred()  # o layout pode ter mudado (resolução, abas): confere de novo
-	_menu.place(pet_screen, top, bottom + 4.0, pet_screen.size.x - 8.0)
 	_choice.place(pet_screen, top, _row.position.y - 8.0, pet_screen.size.x - 8.0)
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or (not _menu.visible and not _choice.visible) or _pressed != "": return
+	if not is_visible_in_tree() or not _choice.visible or _pressed != "": return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var window: Control = _menu if _menu.visible else _choice
-		if not window.get_global_rect().has_point(event.global_position):
+		if not _choice.get_global_rect().has_point(event.global_position):
 			# Tocar num botão da fileira fecha a janelinha e já vale o toque.
-			var on_tile := _choice.visible and _row.get_children().any(func(tile: Node) -> bool: return (tile as Control).visible and (tile as Control).get_global_rect().has_point(event.global_position))
+			var on_tile := _row.get_children().any(func(tile: Node) -> bool: return (tile as Control).visible and (tile as Control).get_global_rect().has_point(event.global_position))
 			close_food_menu()
 			if not on_tile: get_viewport().set_input_as_handled()
 
 
-func item_center(id: String) -> Vector2:
-	var item: Control = _items.get(id)
-	return item.global_position + Vector2(item.size.x / 2.0, 38) if item and Database.items.has(id) else (item.global_position + item.size / 2.0 if item else Vector2.ZERO)
-
-
+## Nas comidas o nó é o prato da roda (girando até ele); nos cuidados, o botão da fileira.
 func item_node(id: String) -> Control:
+	if Database.items.has(id):
+		return _menu.reveal(id)
 	return _items.get(id) as Control
 
 
+func item_center(id: String) -> Vector2:
+	var item := item_node(id)
+	if item == null:
+		return Vector2.ZERO
+	if Database.items.has(id):
+		return item.get_global_transform() * Vector2(56, 67)
+	return item.global_position + item.size / 2.0
+
+
 func _on_item_input(event: InputEvent, id: String) -> void:
-	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		return  # deixa a roda chegar ao ScrollContainer
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed: press_item(id, event.global_position)
 		else: release_item(event.global_position)
@@ -397,19 +546,13 @@ func _on_item_input(event: InputEvent, id: String) -> void:
 
 
 func press_item(id: String, point: Vector2) -> void:
-	if _pressed != "": return
+	if _pressed != "" or _brushing or not _items.has(id): return
 	_pressed = id
 	gesture.press(point)
 	_distance = 0.0
 	_bubbles_at = 0.0
 	_acted = false
-	_scrolling = false
-	if _items.get(id) is CareTile: (_items[id] as CareTile).set_down(true)
-	var food: Dictionary = Database.items.get(id, {}).get("growth", {})
-	if not food.is_empty() and GameState.growth.phase not in food.get("phases", []):
-		get_tree().create_timer(0.65).timeout.connect(func() -> void:
-			if _pressed == id and not _dragging and not _scrolling:
-				Events.toast_requested.emit("Ele prefere outra coisa agora"))
+	if _items[id] is CareTile: (_items[id] as CareTile).set_down(true)
 
 
 func move_item(point: Vector2) -> void:
@@ -418,16 +561,10 @@ func move_item(point: Vector2) -> void:
 		gesture.move(point)
 		return
 	var crossed := gesture.move(point)
-	if not _dragging and crossed and Database.items.has(_pressed) and absf(point.x - gesture.start.x) > absf(point.y - gesture.start.y):  # horizontal rola o carrossel; o resto arrasta a comida
-		_scrolling = true
-	if _scrolling:
-		_menu.scroll_by(-(point.x - gesture.previous.x))
-		return
 	if not _dragging:
 		if not crossed: return
 		_dragging = true
 		_begin_ghost(_pressed)
-		if Database.items.has(_pressed): _menu.modulate.a = 0.3
 	_follow_ghost()
 	if _pressed == "brush" and not _acted:
 		var back: Rect2 = pet_screen.call("back_rect")
@@ -464,23 +601,25 @@ func _begin_ghost(id: String) -> void:
 			texture = load("res://assets/sprites/ui/icons/action_sponge.png")
 			side = 70.0
 		"ball":
-			texture = load("res://assets/sprites/ui/yard/ball/ball_tennis.png")
+			texture = UiKit.ui_icon("action_play")  # nada da pasta yard na home (ela baixa só quando usada)
 			side = 44.0
 		"brush":
 			texture = load("res://assets/sprites/ui/icons/action_brush.png")
-		_:
-			texture = Database.item_icon(id)
-			side = 56.0
-	_ghost = TextureRect.new()
+	_ghost = _ghost_node(texture, side)
 	_ghost.name = "Ghost"
-	_ghost.texture = texture
-	_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if texture != null and texture.get_width() <= 32 else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ghost.size = Vector2.ONE * side
-	_ghost.z_index = 9
-	pet_screen.add_child(_ghost)
+
+
+func _ghost_node(texture: Texture2D, side: float) -> TextureRect:
+	var ghost := TextureRect.new()
+	ghost.texture = texture
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if texture != null and texture.get_width() <= 32 else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.size = Vector2.ONE * side
+	ghost.z_index = 9
+	pet_screen.add_child(ghost)
+	return ghost
 
 
 func _follow_ghost() -> void:
@@ -515,38 +654,33 @@ func _return_ghost(id: String) -> void:
 func release_item(point: Vector2) -> void:
 	if _pressed == "": return
 	var id := _pressed
-	# Marca como consumido antes da ação: state_changed pode reconstruir a faixa.
+	# Marca como consumido antes da ação: state_changed pode mudar a fileira.
 	var dragged := _dragging
 	var acted := _acted
-	var scrolling := _scrolling
-	if scrolling: _menu.snap()
 	_pressed = ""
 	_dragging = false
 	if _items.get(id) is CareTile: (_items[id] as CareTile).set_down(false)
 	var landed := false
-	if not acted and not scrolling:
+	var tapped := false
+	if not acted:
 		if not dragged:
 			var tile := _items.get(id) as CareTile
 			if tile == null or Rect2(tile.global_position, tile.size).grow(6.0).has_point(point):
-				if id == "brush" and care_options(id).size() <= 1: Events.toast_requested.emit("Passe a escova nas costas dele")
-				elif id == "food": open_food_menu()
-				elif id == "sleep": toggle_sleep()
-				else: choose_care(id)
+				tapped = true
 		elif id == "ball":
 			if gesture.release_velocity().y < THROW_SPEED and point.y < gesture.start.y - DragGhost.SLOP:
-				landed = true
-				_act(id)
-		elif id not in ["sponge", "brush"]:
-			var head: Rect2 = pet_screen.call("head_rect")
-			var drop := point - Vector2(0, DragGhost.LIFT)
-			if head.has_point(drop):
 				landed = true
 				_act(id)
 	if acted or landed: _drop_ghost()
 	else: _return_ghost(id)
 	gesture.finish()
 	if id == "brush": pet_screen.call("brush_cleanup")
-	_menu.modulate.a = 1.0
+	if tapped:
+		match id:
+			"food": open_food_menu()
+			"sleep": toggle_sleep()
+			"brush": auto_brush()
+			_: choose_care(id)
 	refresh()
 
 
@@ -556,15 +690,16 @@ func cancel() -> void:
 	_pressed = ""
 	_dragging = false
 	gesture.finish()
+	_stop_brush()
+	_stop_flight()
 	_drop_ghost()
-	_menu.modulate.a = 1.0
 	close_food_menu()
 
 
 func _act(id: String, with_shampoo: bool = false) -> void:
 	var error := ""
 	if GameState.walking(): error = GameState.away_text()
-	elif GameState.dog.sleeping: error = "Shh... ele está dormindo."
+	elif GameState.dog.sleeping: return  # o Zz e o botão Acordar já dizem
 	elif id == "sponge":
 		close_food_menu()
 		if GameState.bathe(with_shampoo):
@@ -586,11 +721,6 @@ func _act(id: String, with_shampoo: bool = false) -> void:
 			pet_screen.call("throw_ball")
 			pet_screen.call("play_growth_feedback", before, GameState.play_growth_info())
 		else: error = "Tiro está cansado demais para brincar."
-	elif GameState.meal_ask_allowed(id):
-		# Refeição fora da hora: Dar agora ou Deixar pronto para a próxima janela.
-		close_food_menu()
-		MealUi.store_choice(id, func() -> void:
-			SheetBuilder.request_food(id, func() -> void: pet_screen.call("food_effects", id)))
 	else:
 		SheetBuilder.request_food(id, func() -> void:
 			close_food_menu()
@@ -661,7 +791,7 @@ func _open_care_choice(id: String, options: Array[Dictionary]) -> void:
 			quantity.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_choice.show()
 	_choice.scroll.scroll_vertical = 0
-	_place_menu()
+	_place_choice()
 	Motion.pop_in(_choice)
 
 
@@ -775,6 +905,8 @@ func _refresh_row() -> void:
 			_known[tile.name] = true
 		elif not is_equal_approx(tile.position.x, x):
 			anim.to(tile, ^"position:x", x, 450, ASK_ROW)
+		else:
+			anim.stop([tile.get_instance_id(), ^"position:x"])  # uma animação antiga para outro lugar não continua
 		tile.set_level(_level_of(tile))
 		tile.set_hot(str(tile.name) == _asking and not GameState.dog.sleeping)
 	# Antes da caixinha tudo aparece pela regra "save sem caixinha": não conta como já visto.
@@ -790,7 +922,7 @@ func set_asking(tile_name: String) -> void:
 		if tile != null: tile.set_hot(str(tile.name) == _asking and not GameState.dog.sleeping)
 
 
-## A faixa de comidas abre: os botões saem de cena.
+## A roda abre: os botões saem de cena.
 func _row_away(away: bool) -> void:
 	for child: Node in _row.get_children():
 		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE if away else Control.MOUSE_FILTER_STOP
@@ -799,7 +931,7 @@ func _row_away(away: bool) -> void:
 	_row.visible = true
 	if away:
 		get_tree().create_timer(0.0 if Motion.reduced else 0.3).timeout.connect(func() -> void:
-			if is_instance_valid(_row) and _menu.visible: _row.visible = false)
+			if is_instance_valid(_row) and food_open(): _row.visible = false)
 		if Motion.reduced: _row.visible = false
 
 

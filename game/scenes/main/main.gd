@@ -359,7 +359,7 @@ func _flush_modals() -> void:
 	if _modal_queue.is_empty() or _announce_pending or _chapter_done > 0:
 		return
 	if Time.get_ticks_msec() < _reward_not_before: return
-	if CardViewer.is_open() or _card_open():
+	if food_wheel_open or CardViewer.is_open() or _card_open():
 		return
 	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running():
 		return
@@ -428,10 +428,6 @@ func notice_bottom(height: float) -> float:
 	var tray := ActionTray.current
 	if tray != null and is_instance_valid(tray) and tray.pick:
 		limit = minf(limit, tray.screen_top() - 6.0)
-	# A guia de comida (e a tigela) ficam à vista: o aviso sobe para não cobri-las.
-	var food_menu := find_child("FoodMenu", true, false) as Control
-	if food_menu != null and food_menu.is_visible_in_tree():
-		limit = minf(limit, food_menu.get_global_rect().position.y - 6.0)
 	if limit - height < Hud.HEIGHT + 4.0:
 		limit = bottom
 	return limit
@@ -480,7 +476,7 @@ func set_tabs_hidden(key: String, on: bool) -> void:
 	else:
 		_tab_blockers.erase(key)
 	var shown := _tab_blockers.is_empty()
-	(get_node("Layout/TabBar") as Control).modulate.a = 1.0 if shown else 0.0
+	_place_tab_bar()
 	_tab_art.visible = shown
 
 
@@ -560,11 +556,54 @@ func _layout_tab_bar() -> void:
 	for id: StringName in _tabs:
 		(_tabs[id] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(_tabs[id] as Control).custom_minimum_size.x = 84.5 * scale_x
-	bar.offset_top = -height
-	_tab_art.offset_top = -height
-	_tab_art.offset_bottom = 0.0
 	_tab_art.offset_left = 0.0
 	_tab_art.offset_right = 0.0
+	_place_tab_bar()
+
+
+## Roda de comidas: com mais de 5 pratos os botões das abas descem e somem (os tipos moram na tábua); com até 5 a
+## barra inteira desce. Ao fechar, voltam.
+var food_wheel_open := false
+var _food_anim: HomeAnim
+var _buttons_down := 0.0:
+	set(value):
+		_buttons_down = value
+		_place_tab_bar()
+var _bar_down := 0.0:
+	set(value):
+		_bar_down = value
+		_place_tab_bar()
+
+
+func set_food_wheel(open: bool, dishes: int = 0) -> void:
+	food_wheel_open = open
+	if _food_anim == null:
+		_food_anim = HomeAnim.new()
+		add_child(_food_anim)
+	var buttons := 100.0 if open and dishes > 5 else 0.0
+	var whole := 130.0 if open and dishes <= 5 else 0.0
+	for entry: Array in [["_buttons_down", buttons, 320.0, [0.3, 1.2, 0.5, 1.0]], ["_bar_down", whole, 600.0, [0.3, 1.15, 0.5, 1.0]]]:
+		var prop := NodePath(str(entry[0]))
+		if Motion.reduced:
+			_food_anim.stop([get_instance_id(), prop])
+			set(str(entry[0]), entry[1])
+		elif is_equal_approx(float(get(str(entry[0]))), float(entry[1])):
+			_food_anim.stop([get_instance_id(), prop])  # abriu e fechou no mesmo instante: a descida não continua sozinha
+		else:
+			_food_anim.to(self, prop, entry[1], entry[2], entry[3])
+
+
+func _place_tab_bar() -> void:
+	var bar := get_node_or_null("Layout/TabBar") as PanelContainer
+	if bar == null or _tab_art == null:
+		return
+	var height := roundf(size.x * 311.0 / 1080.0)
+	var down := _buttons_down + _bar_down
+	bar.offset_top = down - height
+	bar.offset_bottom = down
+	_tab_art.offset_top = _bar_down - height
+	_tab_art.offset_bottom = _bar_down
+	bar.modulate.a = 0.0 if not _tab_blockers.is_empty() else clampf(1.0 - _buttons_down / 100.0, 0.0, 1.0)
 
 
 func show_screen(id: StringName) -> void:
@@ -717,7 +756,9 @@ func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	var count := _quests_ready + GameState.ready_routine_count()
 	_tasks_badge.text = str(count)
 	_tasks_badge.visible = count > 0
-	_pet_dot.visible = _current_screen != &"pet" and GameState.photo_alerts_enabled() and AlbumScreen.has_new()
+	# Bolinha na aba Tiro: ele quer algo lá (comidinha, presente, crescer) ou há foto nova.
+	_pet_dot.visible = _current_screen != &"pet" and (MealUi.asking_period() != "" or not GameState.deliverable_gifts().is_empty() \
+			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()))
 	_bag_dot.visible = not GameState.economy.pending.is_empty()
 
 

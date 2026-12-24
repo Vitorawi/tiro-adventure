@@ -183,6 +183,7 @@ func _run() -> void:
 
 	# --- Atender some com o balão ---
 	state.wishes.current = {"id": "pet", "item": "", "period": state.wishes.period, "progress": int(state.progress.stat("pet")) - 1, "since": state.now()}
+	need("happiness", 90)  # necessidade pedindo passa na frente do desejo (um pedido por vez)
 	state._changed()
 	await frames()
 	check(state.wish_error() == "" and bubble.visible, "desejo cumprido continua no balão")

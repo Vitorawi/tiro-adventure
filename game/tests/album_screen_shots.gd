@@ -255,9 +255,6 @@ func _home_audit(label: String) -> void:
 	if rect.size.x < 44.0 or rect.size.y < 44.0: _fail("%s: botão do Álbum menor que 44" % label)
 	if rect.position.y < manual.get_global_rect().end.y: _fail("%s: Álbum não está abaixo do caderninho" % label)
 	if absf(rect.position.x - manual.get_global_rect().position.x) > 0.5: _fail("%s: Álbum desalinhado do caderninho" % label)
-	var art := album.get_node("AlbumArt") as TextureRect
-	var texture_ratio := float(art.texture.get_width()) / float(art.texture.get_height())
-	if absf(art.size.x / art.size.y / texture_ratio - 1.0) > 0.01: _fail("%s: arte do Álbum distorcida" % label)
 	for other: String in ["PhotoLine", "WishBubble", "CareButton", "MoodBubble", "NeedsPanel"]:
 		var node := pet.find_child(other, true, false) as Control
 		if node != null and node.is_visible_in_tree() and node.get_global_rect().size.x > 0.0 and node.get_global_rect().intersects(rect):

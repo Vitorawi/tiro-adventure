@@ -571,9 +571,9 @@ func _build_info() -> void:
 		buttons_w += 48.0
 	var line := _txt(_info, when, Rect2(0, 26, width - buttons_w - 4.0, 16), 12, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 1, "CardWhen")
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Varal: botão pequeno com o coração + "Pôr na parede"/"Na parede".
+	# Varal: botão pequeno com o coração + "Pôr na capa"/"Na capa" (a capa do botão do Álbum).
 	var featured: bool = photo_id in GameState.album.featured
-	var caption := "Na parede" if featured else "Pôr na parede"
+	var caption := "Na capa" if featured else "Pôr na capa"
 	var feature := _btn(_info, "FeatureButton", Rect2(width - 112.0, 0, 112.0, BTN_H), _toggle_feature)
 	CookV2.box(feature, "button_yellow" if not featured else "pill_gold", Rect2(Vector2(0, 4), Vector2(112.0, 36.0)), 57 if not featured else 38, 36.0 / 111.0 if not featured else 36.0 / 77.0, "Art")
 	var heart := CookV2.heart_texture()
@@ -930,7 +930,7 @@ func _toggle_feature() -> void:
 		_refresh(true)
 		return
 	var error := GameState.feature_photo(photo_id)
-	Events.toast_requested.emit(error if error != "" else "Ela foi para a parede")
+	Events.toast_requested.emit(error if error != "" else "Ela virou a capa do Álbum")
 	_refresh(true)
 
 

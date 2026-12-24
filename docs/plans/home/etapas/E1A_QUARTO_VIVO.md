@@ -1,7 +1,11 @@
-# E1a — Quarto vivo: quadro, caderninho, comedouro e menos avisos
+# E1a — Quarto vivo: comedouro, botões da direita e menos avisos
+
+**Mudança do Vitor na mesma noite (vale sobre as seções "Quadro" e "Caderninho" abaixo):** "acho melhor deixar o álbum e o
+almanaque mais com visão de botão, senão o usuário vai se perder; tem que ser ícone de tela mesmo na direita". Ver a seção
+**Botões da direita** no fim. No quarto ficou só o comedouro.
 
 Pedido do Vitor (24/12/2026): o livrinho e o álbum "flutuando" incomodam; o pratinho de deixar comida está confuso e
-bugado; avisos demais na home. Imagem aprovada por ele: `build/screenshots/home_quarto_vivo_previa.png`
+bugado; avisos demais na home. Prévia enviada, seguindo a indicação dele: `build/screenshots/home_quarto_vivo_previa.png`
 ("menorzinho, na diagonal, embaixo da janela", nunca em cima das patas nem do lugar onde ele dorme).
 
 Ideia: **as coisas moram no quarto.** Nada de botão solto por cima do desenho.
@@ -92,8 +96,43 @@ O resto acontece no próprio objeto, sem texto:
 | "Pronto! Ele come…" | o paninho cai na tigela |
 | "Comidinha do dia feita" | o medalhão acende |
 | "Refeições completas! Corpo pronto…" | o anel do retrato anda |
-| "Hora da comidinha!" | só a bolinha na aba Tiro |
+| "Era isso que ele queria!" | ele mesmo fala, no balão dele |
+| passo da história concluído | medalha e faíscas ao lado de quem fala |
+| "Hora da comidinha!" | na home nada (o balão dele pede); nas outras abas, o aviso e a bolinha na aba Tiro |
 | foto nova | o quadro balança e ganha o selo |
 | colheita/estação pronta | número na aba Mapa |
 
 Ficam: "Falta xampu", "Tiro está cansado demais para brincar.", "A tigela já está cheia" e os erros de compra.
+
+## Botões da direita (`SideButton`; `ManualButton` e `AlbumButton`)
+
+Prévia: `build/screenshots/home_botoes_previa.png`. Mesmo desenho das abas de baixo (disco creme + plaquinha com o nome): quem já
+usa Mapa e Mochila entende na hora que abre uma tela. São peças da TELA: não sobem com o quarto nem escurecem à noite.
+
+Cada botão tem 84×74 (px lógicos), a partir do canto de cima dele:
+
+| Peça | Imagem (`HomeUi.tex`) | Caixa |
+|---|---|---|
+| Sombra macia do disco | `StyleBoxFlat` redondo (sombra 6, cor `3c1806` a 32%, 3 px para baixo) | 14, 1, 56, 56 |
+| Disco | `tab_socket` | 13, 0, 58, 58 |
+| Desenho (centro do disco 42, 28.5) | abaixo | altura 41 |
+| Plaquinha | `tab_label` (esticada) | 0, 49, 84, 25 |
+| Nome | `HomeUi.theme(13, Palette.WOOD_INK)`, centrado, inteiro (Caderninho = 70 px) | a mesma da plaquinha, 1 px acima |
+| Selo de novidade | `UiKit.alert_badge()` | canto de cima do disco: centro em 65, 6 |
+
+- **Lugar:** x = largura − 88; y = 156 + 84 × posição. A ordem é a de quem está à vista: Caderninho primeiro, Álbum embaixo (o
+  Álbum só existe depois da primeira foto e nunca empurra o Caderninho).
+- **Caderninho:** `lado_livro` (135×160, na altura 41).
+- **Álbum:** duas fotos de papel, medidas a partir do centro do disco: a de trás `lado_foto_tras` 35.7×38.9, centro (3.1, 1.4); a da
+  frente é um nó girado −6° com centro (−2.2, 0): dentro dele a foto escolhida (3.7, 3.7, 25.8×24.7, cobrindo, sem recorte por
+  `clip_contents`, que não vale girado) e por cima `lado_foto_frente` 33.2×37.8 (tem o vão transparente). Só com carta fechada: o
+  desenho `codex_icon_album.png` na altura 41. Qual foto aparece: a regra de sempre (`featured_photos()`, senão a mais nova aberta).
+- **Novidade:** selo + dois pulinhos do desenho a cada 5 s (o que o caderninho já fazia), nos dois botões. Foto nova escolhida:
+  o disco dá um pulinho de escala (1 → 1.12 → 1).
+- **Some** (150 ms, sem receber toque) com a roda de comidas aberta e volta quando ela fecha. Continua à vista dormindo e no passeio.
+- **Passeio:** o postal (`AwayFrame`) fica todo abaixo da coluna (topo ≥ 322 em 360×780), com nome e tempo acima das abas.
+- **Textos** (a foto agora é a capa do botão): "Pôr na parede" → "Pôr na capa"; "Na parede" → "Na capa"; "Ela foi para a parede" →
+  "Ela virou a capa do Álbum"; a aula do Álbum → "Escolhe ela pra capa do Álbum!". A **Parede de fotos da Casa** (`photo_wall`,
+  "Pendurar na parede") é outra coisa e não muda.
+- Arte: `tools/home_quarto_art.py` (`button_book`, `button_photos`). Saem do jogo `home_nova_quadro.png`, `home_nova_livro.png` e
+  `wall_photo.gd`.

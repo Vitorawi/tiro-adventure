@@ -134,7 +134,7 @@ static func _flat(color: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-## Botão laranja do protótipo (72×38) num alvo de 72×48.
+## Botão do protótipo (72×38) num alvo de 72×48: laranja leva a algum lugar, verde pega o prêmio.
 func _button(kind: String) -> Button:
 	var button := Button.new()
 	button.name = BUTTON_NAMES[kind]
@@ -144,9 +144,10 @@ func _button(kind: String) -> Button:
 	for style_name: String in ["normal", "hover", "disabled", "focus", "pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
 	var art := HomeUi.pic(button, "nova_strip", Rect2(0.0, 4.0, 72.0, 38.0), "Art")
-	art.texture = load(HomeUi.DIR + "mission_go.png")
+	var claim := kind == "claim"
+	art.texture = load(HomeUi.DIR + ("mission_claim.png" if claim else "mission_go.png"))
 	art.stretch_mode = TextureRect.STRETCH_SCALE
-	HomeUi.text(button, "", Rect2(0.0, 4.0, 72.0, 34.0), 18, Color.WHITE, Color("8a3f00"), 3, "Caption")
+	HomeUi.text(button, "", Rect2(0.0, 4.0, 72.0, 34.0), 18, Color.WHITE, Color("2f6a08") if claim else Color("8a3f00"), 3, "Caption")
 	button.pressed.connect(func() -> void: action_pressed.emit(kind))
 	button.visible = false
 	Motion.press(button)
@@ -413,6 +414,11 @@ func _hop() -> void:
 func bounce() -> void:
 	if not Motion.reduced:
 		_hop()
+
+
+## Faíscas em volta do busto (passo concluído).
+func celebrate() -> void:
+	sparks(self, _anim, _sparks, Vector2(50.0, 2.0), 54.0)
 
 
 func _talk(delay: float) -> void:

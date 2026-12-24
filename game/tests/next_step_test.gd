@@ -298,7 +298,7 @@ func _hud_claim_resolutions() -> void:
 		check(button != null, "StepClaim é botão")
 		if button == null: continue
 		check((button.get_node("Caption") as Label).text == "Pegar" and not button.disabled, "Pegar ativo")
-		check((button.get_node("Art") as TextureRect).texture.resource_path.ends_with("mission_go.png"), "a arte laranja do protótipo")
+		check((button.get_node("Art") as TextureRect).texture.resource_path.ends_with("mission_claim.png"), "Pegar é verde (o Ir é laranja)")
 		check(button.size.x >= 44 and button.size.y >= 44, "alvo de toque mínimo 44 px")
 		var coins: int = state.get("coins")
 		var food: int = state.get("inventory").count("dog_food")
