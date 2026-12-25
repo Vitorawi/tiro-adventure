@@ -30,12 +30,12 @@
       "icon": "coin"
     },
     {
-      "open": "O primeiro desejo do Tiro.",
+      "open": "O primeiro desejo do Tiro e a chegada do Feirante.",
       "hook": "O que ele vai pedir?",
       "icon": "tab_pet"
     },
     {
-      "open": "As galinhas, o primeiro prato com ovo e a carroça do Feirante.",
+      "open": "As galinhas e o primeiro prato com ovo.",
       "hook": "Galinhas no sítio",
       "icon": "station_coop"
     },

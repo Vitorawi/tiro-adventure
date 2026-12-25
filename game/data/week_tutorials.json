@@ -678,7 +678,7 @@
     },
     {
       "id": "cart",
-      "day": 4,
+      "day": 3,
       "title": "Carroça e encomendas",
       "format": "hand",
       "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
@@ -892,6 +892,7 @@
     },
     {
       "id": "pipoca_treat",
+      "after_prize": true,
       "day": 13,
       "title": "Um petisco para a Pipoca",
       "format": "hand",
@@ -1276,6 +1277,7 @@
     },
     {
       "id": "mel_treat",
+      "after_prize": true,
       "day": 15,
       "title": "Um biscoito para a Mel",
       "format": "hand",
@@ -1441,6 +1443,7 @@
     },
     {
       "id": "bolota_treat",
+      "after_prize": true,
       "day": 16,
       "title": "Um picolé para o Bolota",
       "format": "hand",

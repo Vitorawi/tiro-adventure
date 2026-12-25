@@ -72,6 +72,8 @@ func _fresh() -> void:
 		if str(db.get("quests")[quest_id].get("kind", "")) == "main":
 			_p().claimed_quests[quest_id] = true
 	_p().claimed_quests["bloblo_more_crops"] = true
+	# O que já está cumprido (liquidificador comprado) completa agora, com o XP dele, e não no meio das medidas.
+	state.call("_changed")
 
 
 func _run() -> void:

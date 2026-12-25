@@ -48,6 +48,25 @@ func _after_atelier() -> void:
 	state.set("level", 1)
 
 
+## Missão e rotina do dia agora dão o XP delas no instante em que completam (missões novas, M1), junto do recolher.
+## Para medir só o lote, fecha tudo o que poderia completar no meio.
+func _only_batch_xp() -> void:
+	for id: String in database.quests:
+		_progress().claimed_quests[id] = true
+	for kind: String in ["daily", "weekly"]:
+		for id: String in state.call("routine_ids", kind):
+			if _progress().routines.has(kind):
+				_progress().routines[kind].claimed[id] = true
+	state.call("_changed")
+	var today: Dictionary = state.call("today_request")
+	for row: Dictionary in today.get("rows", []):
+		state.get("week").routine.today.earned[row.id] = {}
+	var daily: Dictionary = state.call("recipe_ingredient_day")
+	if not daily.is_empty():
+		state.get("week").recipe_book["daily"] = {"day": daily.day, "claimed_day": daily.day}
+	state.set("xp", 0)
+
+
 func _make(recipe: String) -> Dictionary:
 	var error: String = state.call("cook", recipe)
 	check(error == "", "cook %s: %s" % [recipe, error])
@@ -180,6 +199,7 @@ func _xp_check() -> void:
 	_after_atelier()
 	state.call("dev_grant_upgrade", "greenhouse")
 	_progress().stats["treasure"] = 1
+	_only_batch_xp()
 	var base := int(database.xp.cook)
 	_inv().add("carrot", 2)
 	_make("carrot_snack")
@@ -233,6 +253,7 @@ func _orders_check() -> void:
 
 func _storage_and_reload_check() -> void:
 	_after_atelier()
+	_only_batch_xp()
 	# Baú cheio: o lote não cabe, continua pronto e nada se perde (nem XP nem contador).
 	var cap: int = state.call("storage_capacity", "chest")
 	_inv().add("fabric", 1)
@@ -271,8 +292,14 @@ func _workshop_check() -> void:
 	_progress().stats["produce:braided_toy"] = 1
 	var before: int = _inv().count("iron_band")
 	check(state.call("claim_quest", "workshop_toy") == "", "brinquedo produzido fecha o passo 1")
-	check(_progress().current_line_quest("workshop") == "workshop_first_set", "passo 2 é o conjunto")
+	# Missões novas (M1): o passo já cumprido completa junto e só o prêmio espera o toque.
+	check(_progress().claimed_quests.has("workshop_first_set") and state.call("prize_waiting", "quest:workshop_first_set"), "passo 2 é o conjunto: já feito, completa sozinho e o prêmio espera")
+	check(_progress().current_line_quest("workshop") == "workshop_picnic", "e a linha segue para a cesta")
+	check(_inv().count("iron_band") == before, "sem o toque, o prêmio ainda não saiu")
+	var xp_done: int = state.get("xp")
 	check(state.call("claim_quest", "workshop_first_set") == "", "conjunto já feito é reconhecido")
+	check(state.call("claim_quest", "workshop_first_set") != "", "pegar de novo não paga")
+	check(int(state.get("xp")) == xp_done, "o XP saiu ao completar: pegar o prêmio não soma outra vez")
 	check(_inv().count("iron_band") == before + 1, "prêmio iron_band")
 	_progress().stats["produce:picnic_pack"] = 1
 	check(state.call("claim_quest", "workshop_picnic") == "", "cesta fecha o passo 3")

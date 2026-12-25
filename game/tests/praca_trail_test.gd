@@ -174,6 +174,10 @@ func _chapter() -> void:
 	check(str(state.call("greet_friend", "fred")) == "" and state.call("friend_met", "fred"), "conhece o Fred")
 	check(_progress().claimed_quests.has("trail_fred"), "trail_fred entregue sozinho")
 	check(_progress().call("current_main_quest") == "trail_fred_treat", "passo 1b: o petisco do Fred")
+	# Missões novas (M1): o passo já completou e os chips do Fred esperam o toque em Pegar.
+	check(state.call("prize_waiting", "quest:trail_fred") and state.get("inventory").call("count", "sweet_potato_chips") == 0, "os chips do Fred esperam o toque")
+	state.call("take_prizes", ["quest:trail_fred"])
+	check(state.get("inventory").call("count", "sweet_potato_chips") == 2, "pegou os dois chips do Fred")
 	check(str(state.call("give_friend", "fred")) == "" and _progress().claimed_quests.has("trail_fred_treat"), "petisco dado e passo entregue sozinho")
 	# O Guia só mora no Bosque: não aparece na Praça.
 	check(not ("guide" in (db.get("worlds").park.npcs as Array)) and "guide" in (db.get("worlds").nature.npcs as Array), "o Guia mora só na Natureza")

@@ -461,6 +461,11 @@ func call_over(from: Vector2) -> bool:
 	return true
 
 
+## Ainda indo ver (ou festejando) o que acabou de acontecer na sala?
+func reacting() -> bool:
+	return _reacting or not _reaction.is_empty()
+
+
 func is_waiting_caress() -> bool:
 	return _waiting_caress
 

@@ -87,6 +87,7 @@ func _process(delta: float) -> void:
 	# A chegada cuida de si (fala e mãozinha próprias).
 	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("card_waiting" if visible else "story_card_pending")) \
 		or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+		or HomePace.holding() or _on_the_way() \
 		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()
@@ -119,6 +120,11 @@ func _process(delta: float) -> void:
 		return
 	_layout_week(target)
 	_count_time(delta)
+
+
+## No meio da viagem entre dois mundos (as nuvens ainda na tela): a lição de lá espera chegar.
+func _on_the_way() -> bool:
+	return bool((main.get_node("%WorldsScreen") as Control).call("is_traveling"))
 
 
 ## A fala de leitura acaba sozinha; a de um gesto só marca há quanto tempo está na faixa. Aviso na frente, dedo na tela ou
@@ -160,12 +166,17 @@ func _pick() -> void:
 			continue
 		if _action_done(lesson):
 			finish(lesson.id)
+			if PetAnimator.home_caring():
+				hide()  # fez agora mesmo: a próxima lição espera ele terminar de curtir
+				return
 			continue
 		var quest := str(lesson.get("quest", ""))
 		if quest != "" and not GameState.quest_unlocked(quest):
 			continue
 		if lesson.has("after_quest") and not GameState.progress.claimed_quests.has(str(lesson.after_quest)):
 			continue
+		if bool(lesson.get("after_prize", false)) and _items_waiting():
+			continue  # o petisco ainda está no prêmio da faixa: primeiro o Pegar
 		if _purchase_seen(lesson):
 			continue
 		if lesson.has("idle") and not _idle_ready(lesson):
@@ -288,6 +299,14 @@ func _locate_wish() -> Dictionary:
 	var told: bool = record("wish").get("opened", false) and GameState.wish_id() == "pet"
 	var candidate := {"step": 1, "target": "@tiro"} if told else {"step": 0, "target": "WishBubble"}
 	return candidate if _target(str(candidate.target)).has_area() else {}
+
+
+## Há prêmio com itens esperando o Pegar?
+func _items_waiting() -> bool:
+	for prize: Dictionary in GameState.prizes_waiting():
+		if not (prize.rewards.get("items", {}) as Dictionary).is_empty():
+			return true
+	return false
 
 
 ## A lição com `idle` (segundos) só aparece depois que o passo dela ficou parado esse tempo (quem já sabe o gesto não precisa da mão).

@@ -73,7 +73,7 @@ func _run() -> void:
 	db = root.get_node("Database")
 	_data()
 	_chain()
-	await _coop_storage()
+	_coop_storage()
 	print("ANIMALS CHAIN TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)
 
@@ -105,40 +105,31 @@ func _coop_storage() -> void:
 	fixture.requirements = {}
 	fixture.rewards = {"coins": 35, "items": {"corn": 4}}
 	db.get("quests")["__coop_storage"] = fixture
-	await _storage_reward_card()
+	_storage_reward()
 	db.get("quests").erase("__coop_storage")
 
 
-func _storage_reward_card() -> void:
+func _storage_reward() -> void:
 	var bag: Object = state.get("inventory")
 	check(state.call("quest_objectives_error", "__coop_storage") == "", "objetivo do galinheiro já cumprido")
-	check(state.call("quest_reward_shortage", "__coop_storage") == {"depot": "silo", "missing": 4}, "prêmio com itens informa as quatro vagas")
+	# Missões novas (M1): o prêmio não pede mais espaço. Paga uma vez e o que não coube espera em "Presentes para guardar".
+	check((state.call("quest_reward_shortage", "__coop_storage") as Dictionary).is_empty() and state.call("quest_error", "__coop_storage") == "", "silo cheio não bloqueia o prêmio")
 	var coins := _coins()
-	check(state.call("claim_quest", "__coop_storage") != "" and _coins() == coins and _inv("corn") == 0, "prêmio bloqueado não consome nem paga parcialmente")
-	var ui: Script = load("res://scripts/ui/progression_ui.gd")
-	var card := VBoxContainer.new()
-	root.add_child(card)
-	ui.call("quest_card", card, "__coop_storage")
-	await process_frame
-	var release: Button = null
-	for button: Button in card.find_children("*", "Button", true, false):
-		check(button.text != "Ir", "missão concluída não manda reconstruir")
-		if button.text == "Liberar espaço": release = button
-	check(release != null, "cartão oferece Liberar espaço")
-	var help: Dictionary = load("res://scripts/ui/task_help.gd").call("describe", "quest", "__coop_storage")
-	check(help.target == {"storage": "silo"} and "4" in help.detail, "ajuda explica quantidade e aponta ao silo")
-	var panels: Array[Control] = []
-	var opened := func(_title: String, content: Control) -> void: panels.append(content)
-	root.get_node("Events").sheet_requested.connect(opened)
-	if release: release.pressed.emit()
-	check(panels.size() == 1, "atalho abre consulta do depósito")
-	root.get_node("Events").sheet_requested.disconnect(opened)
-	for panel in panels: panel.free()
-	card.queue_free()
+	check(int(state.call("storage_space", "silo")) == 0, "silo cheio antes de pegar")
+	check(state.call("claim_quest", "__coop_storage") == "" and _coins() == coins + 35 and _inv("corn") == 0, "paga as 35 moedas e não passa do limite do silo")
+	var pending: Dictionary = state.get("economy").pending
+	check(int(pending.get("quest:__coop_storage", {}).get("items", {}).get("corn", 0)) == 4, "os 4 milhos esperam em Presentes para guardar: %s" % pending)
+	check(str(state.call("pending_reward_hint", "quest:__coop_storage")).contains("×4"), "o aviso diz quanto espaço falta")
+	state.call("_auto_store_baggage")
+	check(_inv("corn") == 0 and pending.has("quest:__coop_storage"), "sem espaço nada entra nem se perde")
+	# Salvar e carregar com o presente esperando não paga de novo.
+	state.call("from_dict", JSON.parse_string(JSON.stringify(state.call("to_dict"))))
+	bag = state.get("inventory")
+	check(_coins() == coins + 35 and int(state.get("economy").pending.get("quest:__coop_storage", {}).get("items", {}).get("corn", 0)) == 4, "salvar e carregar guarda o presente, sem pagar outra vez")
 	bag.call("remove", "carrot", 4)
-	check(state.call("quest_error", "__coop_storage") == "", "quatro vagas liberam recebimento")
-	check(state.call("claim_quest", "__coop_storage") == "" and _inv("corn") == 4 and _coins() == coins + 35, "recebe prêmio completo sem refazer galinheiro")
-	check(state.call("claim_quest", "__coop_storage") != "" and _inv("corn") == 4, "prêmio recebido só uma vez")
+	state.call("_auto_store_baggage")
+	check(_inv("corn") == 4 and not state.get("economy").pending.has("quest:__coop_storage"), "abriu espaço: os 4 milhos entram sozinhos")
+	check(state.call("claim_quest", "__coop_storage") != "" and _inv("corn") == 4 and _coins() == coins + 35, "prêmio recebido só uma vez")
 
 
 func _data() -> void:
