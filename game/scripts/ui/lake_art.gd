@@ -31,6 +31,64 @@ static func tex(id: String) -> Texture2D:
 	return _tex[id]
 
 
+## O que aparece em toda pescaria (a ajuda, a vara e os peixes entram por `want_plan`).
+const SCENE := ["water", "shore", "jetty", "rod_holder", "bait_worm", "bait_dough", "bait_lure", "wood_box", "wood_card", "wood_card_on", "wood_disc",
+		"wood_disc_on", "wood_pill", "wood_ok", "wood_close", "window_raso", "window_meio", "window_fundo", "book", "bubble", "coin", "splash",
+		"bubbles", "hold", "hand", "arena", "duel_ring", "duel_ring_ok", "duel_ring_gold", "duel_knob", "duel_paw_tired", "duel_paw_red", "mark_x",
+		"spark", "paw_on", "paw_off", "eyes_dark"]
+const POSES := ["wag", "curious", "watch", "alert", "pull_0", "pull_1", "pull_2", "pull_3"]
+## O que só um jeito de briga, um baú ou o fim usa: vem depois, com a lagoa já na tela.
+const LATER := ["anger", "steam", "chest_closed", "chest_open", "mud", "duel_goal", "duel_rail", "duel_stump", "fake", "orb_on", "orb_off", "boulder"]
+const LATER_POSES := ["super", "drag", "joy", "proud", "sad"]
+
+static var _queue: Array[String] = []
+static var _later: Array[String] = []
+
+
+## Põe na fila o que a pescaria `plan` pode mostrar com a isca do fundo `band`: a cena, os peixes dela e, dos que podem
+## dançar com essa isca, também a cara de frente e a força.
+static func want_plan(plan: Dictionary, band: String) -> void:
+	var list: Array = SCENE.duplicate()
+	list.append("rod_flat_" + str(plan.rod))
+	if str(plan.get("piece", "")) != "":
+		list.append("piece_" + str(plan.piece))
+	for row: Dictionary in plan.fish:
+		list.append(fish_piece(str(row.id)))
+	for i: int in plan.front.get(band, []):
+		var id := str(plan.fish[i].id)
+		list.append(face_piece(id))
+		list.append(fish_piece(id, true))
+	for pose: String in POSES:
+		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+	_put(_queue, list)
+	list = LATER.duplicate()
+	for pose: String in LATER_POSES:
+		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+	_put(_later, list)
+
+
+static func _put(queue: Array[String], list: Array) -> void:
+	for id: String in list:
+		if not _tex.has(id) and not queue.has(id) and has(id):
+			queue.append(id)
+
+
+## Carrega da fila por até `budget` µs (pelo menos uma). Verdadeiro = acabou.
+static func load_some(budget: int) -> bool:
+	var until := Time.get_ticks_usec() + budget
+	while not _queue.is_empty():
+		tex(_queue.pop_front())
+		if Time.get_ticks_usec() >= until:
+			break
+	return _queue.is_empty()
+
+
+## Uma das que podem esperar (com a lagoa já na tela).
+static func load_later() -> void:
+	if not _later.is_empty():
+		tex(_later.pop_front())
+
+
 ## Tamanho da peça em unidades de tela.
 static func size(id: String) -> Vector2:
 	var s: Array = meta(id).get("size", [0, 0])
@@ -135,3 +193,5 @@ static func face_piece(id: String) -> String:
 ## Solta as texturas (ao sair da lagoa: a memória do celular é pouca).
 static func release() -> void:
 	_tex.clear()
+	_queue.clear()
+	_later.clear()

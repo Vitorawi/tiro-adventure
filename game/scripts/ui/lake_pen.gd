@@ -391,17 +391,25 @@ static func text_width(value: String, px: float) -> float:
 	return font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px)).x
 
 
+## As letras grandes são sempre as do tamanho `BIG`, ampliadas ou encolhidas pelo desenho: letra em tamanho novo é criada na
+## hora e engasga (o número dos toques muda de tamanho a cada quadro). `LakeWarm` cria todas antes de a lagoa aparecer.
+const BIG := 40
+const BIG_EDGE := 9
+
+
 ## Texto com o meio da altura em `y`. `align`: "center" (padrão) ou "left". Encolhe para caber em `max_w`; `halo` = contorno em u.
 func text(value: String, x: float, y: float, px: float, color: Color, align := "center", halo := 0.0, halo_color := INK, max_w := 0.0) -> void:
-	var size := roundi(px)
+	var big := px > 20.0
+	var size := BIG if big else roundi(px)
 	var wide := text_width(value, size)
 	var k := px / size
 	if max_w > 0.0 and wide * k > max_w:
 		k = max_w / wide
-	var at := Vector2(-wide * 0.5 if align == "center" else 0.0, (font().get_ascent(size) - font().get_descent(size)) * 0.5)
+	var at := Vector2(-wide * 0.5 if align == "center" else 0.0, _middle(size))
 	item.draw_set_transform_matrix(_at.translated_local(Vector2(x, y)).scaled_local(Vector2(k, k)))
 	if halo > 0.0:
-		item.draw_string_outline(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, roundi(halo / k), _tone(halo_color))
+		var edge := (BIG_EDGE if halo / k > 7.5 else BIG_EDGE - 3) if big else roundi(halo / k)
+		item.draw_string_outline(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, _tone(halo_color))
 	item.draw_string(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _tone(color))
 	item.draw_set_transform_matrix(_at)
 
@@ -409,16 +417,28 @@ func text(value: String, x: float, y: float, px: float, color: Color, align := "
 ## A palavra grande da vez (centrada na tela), com contorno grosso e um dedo de sombra; comprida demais, diminui.
 func word(value: String, color: Color, y: float, pop := 1.0, max_w := 0.0, x := 180.0) -> void:
 	alpha = 1.0
-	var size := 40 if value.length() < 12 else 31
-	var wide := text_width(value, size) + 22.0
+	var fit := 1.0 if value.length() < 12 else 31.0 / BIG
+	var wide := text_width(value, BIG)
+	var k := pop * fit
 	if max_w > 0.0:
-		pop = minf(pop, max_w / wide)
-	var at := Vector2(-(wide - 22.0) * 0.5, (font().get_ascent(size) - font().get_descent(size)) * 0.5)
-	item.draw_set_transform_matrix(_at.translated_local(Vector2(x, y)).scaled_local(Vector2(pop, pop)))
+		k = minf(k, max_w / (wide + 22.0))
+	var at := Vector2(-wide * 0.5, _middle(BIG))
+	item.draw_set_transform_matrix(_at.translated_local(Vector2(x, y)).scaled_local(Vector2(k, k)))
 	for drop in [3.0, 0.0]:
-		item.draw_string_outline(font(), at + Vector2(0, drop), value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 9, INK)
-	item.draw_string(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+		item.draw_string_outline(font(), at + Vector2(0, drop), value, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG, BIG_EDGE, INK)
+	item.draw_string(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG, color)
 	item.draw_set_transform_matrix(_at)
+
+
+## Cria as letras de `value` como as palavras e os números grandes vão usar.
+func warm(value: String, at: Vector2) -> void:
+	for edge: int in [BIG_EDGE, BIG_EDGE - 3] if value.is_valid_int() else [BIG_EDGE]:
+		item.draw_string_outline(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG, edge, INK)
+	item.draw_string(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG, INK)
+
+
+static func _middle(size: int) -> float:
+	return (font().get_ascent(size) - font().get_descent(size)) * 0.5
 
 
 # --- Texturas prontas -----------------------------------------------------------------------------------------------

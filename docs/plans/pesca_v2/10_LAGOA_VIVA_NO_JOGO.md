@@ -1,28 +1,20 @@
-# Lagoa viva e briga nova no jogo (em andamento, 24/12/2026)
+# Lagoa viva e briga de três cores no jogo (24/12/2026)
 
-O Vitor aprovou no laboratório (`tools/lab_briga/`): briga de três cores, lagoa viva, joystick e seis ajudas. Menus de isca/ajuda e
-Tiro com a vara foram refeitos na página depois disso e esperam a opinião dele. **Publicar no jogo ainda pede um OK dele.**
+Aprovado pelo Vitor no laboratório (`tools/lab_briga/`) e levado para o jogo. Como funciona e onde está cada coisa: `README.md` desta pasta.
 
-## Pronto
-- `tools/lab_briga/motor.js`: brigas dos 22 peixes (13 novas), `diffOf` (0 calmo a 2 bravo), jeito por rodada, `safe` (aula).
-- `tools/lab_briga/exportar.js`: leva os números para `game/data/lake_fishing.json` (seções `call`, `duel`, `helps`);
-  `--tracos` grava as partidas de conferência em `game/tests/data/lake_traces.json`.
-- `game/scripts/state/`: `lake_rng.gd`, `lake_call.gd` (lagoa), `lake_duel.gd` (briga), `lake_fishing.gd` (plano + `Run`:
-  lake → fight → caught/escaped, `result`, `replay`, `settle`). `lake_port_test`: PASS (44 partidas iguais às do laboratório).
-- `lake_fishing.json` schema 2: `levels[].diff` 0,3 a 1,75, três peixes por fundo + fila de 5, bolhas menores, raridade 66/26/6/2.
+## Decisões da passagem para o jogo
+- **Motor:** `lake_call.gd` e `lake_duel.gd` são o porte linha a linha de `lago.js` e `motor.js`, com o mesmo sorteio (`lake_rng.gd`).
+  `lake_port_test` refaz 44 partidas gravadas no laboratório e tem de bater igual. Os números saem de `exportar.js`.
+- **Lagoa única:** os três fundos já têm peixe; trocar a isca só muda quem vem para a frente (`Run.set_bait`). Só a minhoca gorda pede outra lagoa.
+- **Vara não se escolhe:** vai sempre a melhor (`GameState.current_rod`); ela manda nas iscas que a pessoa pode levar.
+- **Ajudas:** seis, uma por vez, cada uma com um efeito medido pelos robôs (`helps` no JSON). A primeira ganha já vai na linha.
+- **Dificuldade por nível:** `levels[].diff` de 0,3 a 1,75; a primeira pescaria não falha e não gasta isca.
+- **Sem isca:** a lagoa abre de vitrine; tocar na água ou no cartão diz onde conseguir (`LakeGame.can_drop`).
+- **Sair:** o X fica sempre no mesmo canto, também com o cartão do fim aberto; só no meio da briga ele pergunta.
+- **Nada engasga:** `LakeWarm` carrega as figuras e cria as letras grandes atrás da cortina; as dos peixes que entram depois vêm uma por
+  quadro (`LakeArt.want_plan`). Letra grande é sempre a de tamanho `LakePen.BIG`, ampliada pelo desenho. Ao sair, `LakeArt.release()`.
 
-## ATENÇÃO: o jogo NÃO compila neste ponto
-As telas e o `GameState` ainda usam a API antiga (`Run.misses`, `Swimmer`, `plan.fish[i].ok`, `bands`, `rods.depth`, `LakeDuel.used_for`).
-
-## Falta, nesta ordem
-1. `GameState` (seção Pesca v2): `_lake_legend` e `_add_animated_bubble` com o plano novo; `lake_hook(i)` pela isca do fundo do peixe
-   (`bait_of`); `lake_finish` sem `misses`; motivos de fuga novos (off, edge, idle, red, free, far, time) com "Tente com: ...";
-   `perfect_xp_mult` 2,4 → ~1,6 (3 patinhas = nenhum nó perdido). `Database._lake_problems` sem golpes antigos.
-2. Tela, cópia de `lagoa.js`, `tela.js`, `tiro.js`, `banca.js` e `demos.js` comparada foto a foto; a arte vem de
-   `preparar.py` e mora no pacote `lagoa`. Trocar a isca usa `Run.set_bait` (a mesma lagoa); a minhoca gorda pede plano novo.
-   A boia escolhida aparece onde a linha entra na água.
-3. Almanaque ("Para chamar" = desenho da dança, "Para vencer" = mini-demonstração), aula da vovó (`tutorial`: lambaris, sem perder),
-   DEV de escolher peixe (`Run.start_fight`).
-4. Robôs (`lake_bot.gd`, `lake_play.gd`), testes da lagoa, capturas, CLAUDE.md = AGENTS.md, ROADMAP; apagar o que sobrar da v2 antiga.
-
-Arte: o Scenario bateu no limite do plano (1500 CU). Faltam só as caras de frente dos 13 peixes novos.
+## Arte
+Peças novas por `tools/pesca_v3_art.py` (a partir de `tools/lab_briga/preparar.py`); caras de frente dos 13 peixes que faltavam por
+`tools/pesca_frentes.py`. A arte que só a pesca antiga usava saiu do jogo (`RETIRED` em `tools/pesca_v2_art.py`); as poses do Tiro que dão
+origem às novas moram em `tools/art/pesca_v2/poses/`.

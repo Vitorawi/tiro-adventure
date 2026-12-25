@@ -128,7 +128,7 @@ static func _fishing(box: VBoxContainer) -> void:
 	_tool(tools, "Zerar pesca", GameState.dev_reset_fishing)
 	_tool(tools, "Conhecer todos os peixes", GameState.dev_know_all_fish)
 
-	_section(box, "Abrir a lagoa", "Escolha nível, vara, isca, peça e lenda e toque em Abrir.")
+	_section(box, "Abrir a lagoa", "Escolha nível, vara, isca, ajuda e lenda e toque em Abrir.")
 	var levels := _grid(box, 5)
 	for level: int in range(1, (Database.fishing.levels as Array).size() + 1):
 		_lake_choice(levels, box, "level", level, "Nv %d" % level)
@@ -138,7 +138,7 @@ static func _fishing(box: VBoxContainer) -> void:
 	for bait_id: String in Database.fishing.baits:
 		_lake_choice(kits, box, "bait", bait_id, Database.item_name(bait_id))
 	var pieces := _grid(box)
-	_lake_choice(pieces, box, "piece", "", "Sem peça")
+	_lake_choice(pieces, box, "piece", "", "Sem ajuda")
 	for piece_id: String in Database.fishing.pieces:
 		_lake_choice(pieces, box, "piece", piece_id, str(Database.fishing.pieces[piece_id].name))
 	var legends := _grid(box)

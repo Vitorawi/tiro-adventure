@@ -3089,7 +3089,7 @@ func collect(station_id: String) -> Dictionary:
 				_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
 				_add_player_xp(int(job.player_xp))
 				received[output] = 1
-				Events.notice_requested.emit("gold", "Peça nova: %s!" % Database.item_name(output), "")
+				Events.notice_requested.emit("gold", "Ajuda nova: %s!" % Database.item_name(output), "")
 			continue
 		if bool(job.collection):
 			if not progress.collection.has(output):
@@ -4394,7 +4394,7 @@ func requirement_error(requirements: Dictionary) -> String:
 	if requirements.has("rod") and not fishing.has_rod(str(requirements.rod)):
 		return "Ganhe a " + str(Database.fishing.get("rods", {}).get(str(requirements.rod), {}).get("name", requirements.rod)).to_lower()
 	if requirements.has("piece") and not fishing.pieces.has(str(requirements.piece)):
-		return "Ganhe a peça: " + str(Database.fishing.get("pieces", {}).get(str(requirements.piece), {}).get("name", requirements.piece))
+		return "Ganhe a ajuda: " + str(Database.fishing.get("pieces", {}).get(str(requirements.piece), {}).get("name", requirements.piece))
 	for item_id: String in requirements.get("items", {}):
 		if inventory.count(item_id) < int(requirements["items"][item_id]):
 			return "Falta " + Database.item_name(item_id)

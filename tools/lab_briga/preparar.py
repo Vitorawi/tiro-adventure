@@ -15,6 +15,8 @@ LAKE = SRC / "lake"
 OUT = ROOT / "build" / "lab_briga"
 ART = OUT / "art"
 META = json.loads((ROOT / "game" / "data" / "lake_art.json").read_text(encoding="utf-8"))
+POSES = ROOT / "tools" / "art" / "pesca_v2" / "poses"
+META.update(json.loads((POSES / "poses.json").read_text(encoding="utf-8")))
 SHEET = ROOT / "tools" / "art" / "pesca_v2" / "fonte" / "duelo2.png"
 PX = 3.0
 out: dict = {}
@@ -136,7 +138,7 @@ TAILS = {
 def puppy() -> None:
     """Cada pose do Tiro em duas peças: corpo sem rabo (`tiro_*`) e rabo (`rabo_*`, gira no `pivot`, preso em `at` do corpo)."""
     for pose, shape in TAILS.items():
-        img = Image.open(LAKE / f"tiro_{pose}.png").convert("RGBA")
+        img = Image.open(POSES / f"tiro_{pose}.png").convert("RGBA")
         meta = META[f"tiro_{pose}"]
         a = img.getchannel("A")
         up, low = shape[-2], shape[-1]

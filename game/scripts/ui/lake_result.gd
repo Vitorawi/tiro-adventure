@@ -2,7 +2,7 @@ extends Control
 ## Cartão do fim, compacto, na própria lagoa (o Tiro no deque continua à vista). "Pegou!": faixa mordendo a
 ## borda, o peixe nadando na vinheta com a fala num balão, nome e apelido, tamanho com régua fina e recorde, três
 ## patinhas + ganhos, prêmios à parte e uma linha de botões (almanaque redondo + "Pescar de novo"). Tocar adianta.
-## "Escapou!", no mesmo molde: o peixe indo embora, o motivo com a patinha da cor, a ajuda sugerida e "Tentar de novo".
+## "Cará escapou!", no mesmo molde: o peixe indo embora, o motivo com a patinha da cor, a ajuda sugerida e "Tentar de novo".
 ## Com a geladeira cheia: "Abrir espaço" ou "Soltar". O X da lagoa fica por cima (é do `LakeGame`).
 ## Nós (testes): `ResultCard`, `ResultFish`, `ResultName`, `ResultSays`, `ResultCm`, `ResultNew`, `ResultRecord`,
 ## `ResultPaws`, `ResultGains`, `ResultAgain`, `ResultAlmanac`, `ResultRoom`, `ResultRelease`, `ResultStreak`, `ResultWhy`,
@@ -156,7 +156,8 @@ func _flat(parent: Control, rect: Rect2, fill: Color, edge: Color, radius: int) 
 
 func _build_escape(id: String, legend: bool) -> void:
 	var help := str(out.get("help", ""))
-	var body := _open("Escapou!", WATER_H + 54.0 + (74.0 if help != "" else 0.0) + (38.0 if int(out.get("xp", 0)) > 0 else 0.0) + 62.0)
+	var who := _name() + " escapou!"
+	var body := _open(who if who.length() <= 19 else "Escapou!", WATER_H + 54.0 + (74.0 if help != "" else 0.0) + (38.0 if int(out.get("xp", 0)) > 0 else 0.0) + 62.0)
 	_scene_top(body, id, legend, str(_data.says), 120.0)
 	_home = Vector2(_width * 0.32, 66.0)
 	# O motivo, com a patinha da cor certa.

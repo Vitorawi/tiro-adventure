@@ -23,7 +23,7 @@
            "legend_chance": 0.2, "school": "fish_lambari"},
   "rarity": {"weights": [66, 26, 6, 2], "rare_step": 1.5, "very_step": 0.5, "limit": 20, "off_hour": 0.3333},
   "challenge": {"coins": 10, "list": [
-    {"kind": "fish", "need": 3, "text": "peixes na rede", "icon": "net", "min_level": 1},
+    {"kind": "fish", "need": 3, "text": "peixes", "icon": "net", "min_level": 1},
     {"kind": "large", "need": 1, "text": "peixe grande", "icon": "ruler", "min_level": 1},
     {"kind": "knots", "need": 2, "text": "peixes sem perder nó", "icon": "knot", "min_level": 1},
     {"kind": "perfect", "need": 1, "text": "peixe de três patinhas", "icon": "paws", "min_level": 1},

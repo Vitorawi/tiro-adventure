@@ -74,7 +74,19 @@ def clean(img: Image.Image) -> Image.Image:
     return img.convert("RGBa").convert("RGBA")   # zera o RGB do que é transparente
 
 
+# Peças da pesca antiga que o jogo não usa mais (24/12/2026): não são gravadas. As poses `tiro_*` que dão origem às do
+# laboratório (`tools/lab_briga/preparar.py`) ficaram em tools/art/pesca_v2/poses/.
+RETIRED = {"arrow_fish", "arrow_go", "arrow_ok", "bucket", "chevron", "let_go", "lily_flower", "log_big", "medal_bad",
+           "medal_idle", "medal_ok", "net_full", "otter", "plant_0", "plant_1", "plant_2", "tiro_alert", "tiro_curious",
+           "tiro_drag", "tiro_joy", "tiro_pull_0", "tiro_pull_1", "tiro_pull_2", "tiro_pull_3", "tiro_reach_0", "tiro_reach_1",
+           "tiro_sad", "tiro_super", "tiro_wag", "tiro_watch", "tiro_wet", "turtle", "want_drag_bottom", "want_fast_side",
+           "want_flee", "want_hops", "want_near_top", "want_slow_rise", "want_still_bottom", "want_still_plants",
+           "want_still_rock", "want_still_then_pull", "want_still_wood"}
+
+
 def record(name: str, size, anchors: dict) -> None:
+    if name in RETIRED:
+        return
     entry = {"size": [int(size[0]), int(size[1])]}
     for key, value in anchors.items():
         if isinstance(value, (tuple, list)):
@@ -87,6 +99,8 @@ def record(name: str, size, anchors: dict) -> None:
 
 
 def write_png(name: str, img: Image.Image) -> None:
+    if name in RETIRED:
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     clean(img).save(OUT / f"{name}.png", optimize=True)
 

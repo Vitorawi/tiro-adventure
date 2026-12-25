@@ -16,7 +16,11 @@ const MOUSE_ID := -2
 
 static var current: LakeGame
 
-var manual := false  ## testes e fotos: só anda com `advance`
+var manual := false:  ## testes e fotos: só anda com `advance`, sem esperar a cortina
+	set(value):
+		manual = value
+		if value and scene != null:
+			_uncover()
 var robot: Callable  ## func(run): joga no lugar da pessoa, antes de cada passo
 var run: LakeFishing.Run
 var scene: LakeScene
@@ -139,8 +143,26 @@ func _build() -> void:
 	_layout()
 	_first_round()
 	move_child(_cover, -1)
+	if manual:
+		_uncover()
+		return
+	# Atrás da cortina as figuras entram aos poucos; a cena só desenha com tudo carregado.
+	scene.hide()
+	hud.hide()
+	var warm := LakeWarm.new()
+	_cover.add_child(warm)
+	warm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	warm.done.connect(_uncover)
+
+
+## Tudo carregado: a cortina some e o dedo passa a valer.
+func _uncover() -> void:
+	if _cover == null:
+		return
 	var cover := _cover
 	_cover = null
+	scene.show()
+	hud.show()
 	if manual or Motion.reduced:
 		cover.queue_free()
 		return
@@ -229,6 +251,7 @@ func _start(plan: Dictionary) -> void:
 	tutorial = bool(plan.tutorial)
 	run = LakeFishing.new_run(plan)
 	phase = "play"
+	LakeArt.want_plan(plan, str(LakeFishing.data().bait_band[str(plan.bait)]))
 	scene.start(run)
 	hud.call("refresh")
 
@@ -244,8 +267,10 @@ func advance(seconds: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	if scene == null or phase == "closing":
+	if scene == null or phase == "closing" or _cover != null:
 		return
+	if LakeArt.load_some(0) and Engine.get_process_frames() % 6 == 0:
+		LakeArt.load_later()
 	if not confirming and not is_instance_valid(helps) and not almanac_open():
 		scene.update(delta)
 	hud.tick(delta)
@@ -318,6 +343,7 @@ func pick_bait(id: String) -> String:
 		new_round()  # a do dourado é outra lagoa: só ele nada no raso
 	else:
 		run.set_bait(id)
+		LakeArt.want_plan(run.plan, str(LakeFishing.data().bait_band[id]))
 	return ""
 
 
@@ -444,7 +470,7 @@ func _input(event: InputEvent) -> void:
 
 ## A cena recebe o toque só quando nada está por cima dela.
 func _playing() -> bool:
-	return phase == "play" and not confirming and not is_instance_valid(helps) and not almanac_open()
+	return phase == "play" and _cover == null and not confirming and not is_instance_valid(helps) and not almanac_open()
 
 
 func _finger_down(id: int, point: Vector2) -> void:

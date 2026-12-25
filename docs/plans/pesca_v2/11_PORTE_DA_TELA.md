@@ -1,6 +1,8 @@
 # 11 — Porte da tela: do laboratório para o jogo
 
-O Vitor aprovou o laboratório (`tools/lab_briga/`, página em canvas). Esta etapa leva a MESMA tela para o Godot.
+**Concluída em 24/12/2026.** Fica como guia de quem mexer na tela: o que é de cada arquivo e como o canvas virou GDScript.
+
+O Vitor aprovou o laboratório (`tools/lab_briga/`, página em canvas). Esta etapa levou a MESMA tela para o Godot.
 **Não é para redesenhar**: mesmas medidas, tempos, cores, palavras e efeitos. Se algo do laboratório parecer estranho, porte igual e conte no relatório.
 O que muda está só em "O que o jogo tem a mais".
 
