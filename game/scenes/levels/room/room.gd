@@ -2646,8 +2646,20 @@ func unframe_plots() -> void:
 
 # --- Compra no próprio lugar (`BuyBalloon` + `BuyGhost`) ---------------------------------------
 
+var _buying := false  # a câmera está emprestada: sem o botão de voltar ao enquadramento
+
+
 func zoom() -> float:
 	return _zoom
+
+
+## O próximo canteiro à venda: a câmera vai até a placa e a faixa da horta mostra o preço.
+func sell_plot() -> void:
+	if _hands == null:
+		return
+	close_tray()
+	_tween_camera(plot_center(GameState.unlocked_plots), _zoom, Motion.CAMERA)
+	_hands.open_sale()
 
 
 ## O desenho de uma construção nesta sala, comprada ou não (null = ela não aparece aqui).
@@ -2697,6 +2709,8 @@ func buy_covers(upgrade: String) -> Array[Sprite2D]:
 
 ## Os balões do mundo ("+", avisos, produção) saem da vista enquanto a compra fala, e voltam depois.
 func hush_balloons(on: bool, at_once: bool = false) -> void:
+	_buying = on
+	_update_recenter()
 	for member: Node in get_tree().get_nodes_in_group("world_balloons"):
 		if is_ancestor_of(member):
 			(member as CanvasItem).create_tween().tween_property(member, "modulate:a", 0.0 if on else 1.0, 0.0 if at_once or Motion.reduced else 0.16)
@@ -2706,6 +2720,8 @@ func hush_balloons(on: bool, at_once: bool = false) -> void:
 func frame_spot(bounds: Rect2, area: Rect2) -> void:
 	if size.x <= 0.0 or size.y <= 0.0 or bounds.size.x <= 0.0:
 		return
+	if _camera_tween != null and _camera_tween.is_valid() and _camera_tween.is_running() and not _unframing.is_empty():
+		_frame_back = _unframing.duplicate()  # reabriu enquanto a câmera voltava
 	_unframing.clear()
 	if _frame_back.is_empty():
 		_frame_back = {"center": (size / 2.0 - _content.position) / _zoom, "zoom": _zoom}
@@ -3507,7 +3523,7 @@ func _update_recenter() -> void:
 	if _recenter == null:
 		return
 	var center := (size / 2.0 - _content.position) / _zoom
-	var away := _framed and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
+	var away := _framed and not _buying and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
 	if away and not _recenter.visible:
 		_recenter.visible = true
 		Motion.pop_in(_recenter)

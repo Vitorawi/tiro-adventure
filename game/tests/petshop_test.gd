@@ -145,9 +145,5 @@ func _ui() -> void:
 	result.find_child("Equip_red_scarf", true, false).emit_signal("pressed")
 	check(state.get("progress").equipped.neck == "red_scarf", "botão veste")
 	result.queue_free()
-	var ui: Script = load("res://scripts/ui/progression_ui.gd")
-	var panel: Control = ui.call("petshop_panel")
-	root.add_child(panel)
-	await process_frame
-	check(panel.get_child_count() > 0, "painel de compras da loja")
-	panel.queue_free()
+	var offers: Array = load("res://scripts/ui/buy_info.gd").call("shop_offers", "petshop")
+	check("wear:red_scarf" in offers and "pack:dog_food_pack" in offers and "walk_bag" in offers, "a loja vende roupas, ração e a bolsinha: " + str(offers))

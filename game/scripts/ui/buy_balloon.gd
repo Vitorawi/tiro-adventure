@@ -34,8 +34,12 @@ var _main: Control
 var _room: RoomView
 var _ghost: BuyGhost
 var _from: Control
+var _slot := Rect2()       # onde fica o espaço tocado: o painel o refaz quando a compra muda o estado
+var _slot_host: Node
+var _lock := TextureRect.new()
 var _spots: Array[String] = []
 var _pick := 0             # o que falta escolhido (selo)
+var _held := false         # a sala está sem câmera, sem balões e sem a pílula do mundo
 var _stage := Control.new()
 var _piece := TextureRect.new()
 var _soft := TextureRect.new()
@@ -55,16 +59,9 @@ static func open(id: String, from: Control = null) -> BuyBalloon:
 	if current() != null and _now.mode == "world" and not _now.paid and from == null and _now._can_turn(id):
 		_now.turn_to(id)
 		return _now
-	if is_instance_valid(_now):
-		_now._vanish()
 	var view := BuyBalloon.new()
-	view._main = main
 	view._from = from
-	if from == null:
-		Events.sheet_close_requested.emit()  # a folha de onde veio sai: a compra acontece no lugar
-	_now = view
-	main.add_child(view)
-	view._begin(id)
+	view._enter(main, id)
 	return view
 
 
@@ -78,6 +75,17 @@ static func close_current(immediate: bool = false) -> void:
 			_now._vanish()
 		else:
 			_now.close()
+
+
+func _enter(main: Control, id: String) -> void:
+	if is_instance_valid(_now):
+		_now._vanish()
+	_main = main
+	if _from == null:
+		Events.sheet_close_requested.emit()  # a folha de onde veio sai: a compra acontece no lugar
+	_now = self
+	main.add_child(self)
+	_begin(id)
 
 
 func _init() -> void:
@@ -149,9 +157,8 @@ func _top() -> float:
 func _balloon_at() -> Vector2:
 	var x := roundf((_view().x - MissionBalloon.SIZE.x) / 2.0)
 	var low := _tabs_top() - GAP - MissionBalloon.SIZE.y
-	if mode == "ui" and is_instance_valid(_from):
-		var under := _from.get_global_rect().end.y + 30.0
-		return Vector2(x, minf(under, low))
+	if mode == "ui":
+		return Vector2(x, minf(_slot.end.y + 30.0, low))
 	return Vector2(x, low)
 
 
@@ -166,19 +173,25 @@ func _show_area() -> Rect2:
 
 func _begin(id: String) -> void:
 	_room = _visible_room()
-	mode = "ui" if is_instance_valid(_from) and _from.is_visible_in_tree() else "stage"
-	var target := _room.buy_sprite(BuyInfo.base_of(id)) if _room != null else null
-	if mode == "stage" and target != null and (target.visible or target.has_meta("hidden_by")):
-		mode = "world"
+	mode = _pick_mode(id)
 	Haptics.tap()
-	if mode == "world":
+	if mode == "ui":
+		_slot = _from.get_global_rect()
+		_slot_host = _from.get_parent()
+		var layer: Node = _from
+		while layer != null and layer != _main:
+			if layer is CanvasItem:
+				z_index = maxi(z_index, (layer as CanvasItem).z_index + 1)
+			layer = layer.get_parent()
+	if mode != "ui" and _room != null:
+		_held = true
 		_room.close_tray()
 		_room.clear_pointer()
 		_room.set_process_input(false)
 		_room.hush_balloons(true)
 		_bar = _main.find_child("WorldBar", true, false) as CanvasItem
 		_fade_bar(false)
-		_spots = _room.buy_spots()
+	_spots = _offers()
 	_set_offer(id)
 	balloon.position = _balloon_at()
 	balloon.set_content(_content(), "enter:%d" % (170 if mode == "world" else 60))
@@ -190,6 +203,18 @@ func _begin(id: String) -> void:
 			_point_at_slot()
 		_:
 			_show_stage()
+
+
+func _pick_mode(id: String) -> String:
+	if is_instance_valid(_from) and _from.is_visible_in_tree():
+		return "ui"
+	return "world" if _room != null and _room.buy_sprite(BuyInfo.base_of(id)) != null else "stage"
+
+
+## O que as setas percorrem: tudo o que está à venda nesta sala.
+func _offers() -> Array[String]:
+	var none: Array[String] = []
+	return _room.buy_spots() if mode == "world" else none
 
 
 ## A sala à vista, sem nada por cima.
@@ -231,14 +256,11 @@ func _show_piece(delay: float) -> void:
 	_room.frame_spot(BuyGhost.bounds_of(target), _show_area())
 	_ghost = BuyGhost.make(_room, target, already, _room.buy_covers(offer))
 	_ghost.arrive(delay)
-	set_process(true)
 
 
 ## O balão aponta para o espaço tocado.
 func _point_at_slot() -> void:
-	balloon.aim(_from.get_global_rect().get_center().x - balloon.position.x)
 	Motion.bounce(_from)
-	set_process(false)
 
 
 ## Sem o lugar à vista: um degradê suave sobe do pé da tela e a coisa fica em cima do balão.
@@ -263,43 +285,54 @@ func _show_stage() -> void:
 	_piece.position = Vector2(area.position.x, foot - high)
 	_piece.pivot_offset = Vector2(area.size.x / 2.0, high)
 	_soft.position = Vector2(0.0, _piece.position.y - 70.0)
-	_soft.size = Vector2(_view().x, _tabs_top() + 24.0 - _soft.position.y)
+	_soft.size = _view() - _soft.position
+	_soft.z_as_relative = false
+	_soft.z_index = 4  # atrás das abas
 	_stage.visible = true
 	_anim.run(&"soft", 220.0, func(p: float) -> void: _soft.modulate.a = p, HomeAnim.EASE)
-	_anim.run(&"piece", 380.0, func(p: float) -> void:
-		var at := [0.0, 0.55, 0.8, 1.0]
-		_piece.scale = Vector2(float(HomeAnim.keys(at, [0.1, 1.1, 0.96, 1.0], p)), float(HomeAnim.keys(at, [0.1, 1.16, 0.94, 1.0], p))), HomeAnim.EASE_OUT, 110.0)
+	_grow(_piece, &"piece", 110.0)
 
 
-## O desenho da construção no mapa; sem ele, o ícone grande.
 func _stage_art() -> Texture2D:
-	var base := BuyInfo.base_of(offer)
-	var world := str(Database.progression.upgrades[offer].get("world", ""))
-	var room_id := str(Database.worlds.get(world, {}).get("room", ""))
-	if room_id != "":
-		for data: Dictionary in Database.room(room_id).get("objects", []):
-			if str(data.get("upgrade", "")) == base and not data.has("animal_station"):
-				return load(str(data.sprite)) as Texture2D
-	return QuestArt.icon(str(Database.progression.upgrades[offer].get("icon", "")))
+	return BuyInfo.picture(offer)
+
+
+## Salta do chão até o tamanho dela.
+func _grow(node: Control, key: StringName, delay: float) -> void:
+	node.scale = Vector2.ONE * 0.1
+	_anim.run(key, 380.0, func(p: float) -> void:
+		var at := [0.0, 0.55, 0.8, 1.0]
+		node.scale = Vector2(float(HomeAnim.keys(at, [0.1, 1.1, 0.96, 1.0], p)), float(HomeAnim.keys(at, [0.1, 1.16, 0.94, 1.0], p))), HomeAnim.EASE_OUT, delay)
+
+
+## Achata e estica no lugar, com os pés no chão.
+func _squash(node: Control, key: StringName) -> void:
+	_anim.run(key, 520.0, func(p: float) -> void:
+		var at := [0.0, 0.16, 0.4, 0.64, 1.0]
+		node.scale = Vector2(float(HomeAnim.keys(at, [1.0, 1.2, 0.93, 1.04, 1.0], p)), float(HomeAnim.keys(at, [1.0, 0.78, 1.12, 0.97, 1.0], p))), HomeAnim.EASE_OUT)
 
 
 # --- O que o balão diz ------------------------------------------------------------------------------------
 
 func _content() -> Dictionary:
 	var result := {"key": offer, "name": info.name, "prizes": info.gains, "text": info.say, "btn": "", "btn_text": ""}
+	if mode == "ui":
+		# Só o rabinho e a plaquinha no alto, cada um de um lado: o nome da ampliação não ajuda quem tocou no espaço.
+		result.merge({"name": "", "plate_left": _slot.get_center().x > _view().x * 0.5}, true)
 	if _spots.size() > 1 and offer in _spots:
 		result.merge({"index": _spots.find(offer) + 1, "total": _spots.size()})
 	var needs: Array = info.needs
 	match str(info.state):
 		"owned":
 			result.merge({"text": "Já é seu!", "icon": DONE}, true)
+			result.merge(info.get("use", {}), true)
 		"locked":
 			result.merge({"text": info.reason, "icon": LOCK, "btn": "go", "btn_text": "Ir"}, true)
 		"ready":
 			result.merge({"btn": "give", "btn_text": info.verb, "btn_cost": info.cost}, true)
 			needs = needs.filter(func(need: Dictionary) -> bool: return need.kind != "coins")
 		"missing":
-			result.merge({"text": BuyInfo.missing_text(needs[_pick]) if not needs[_pick].done else _have_text(needs[_pick]), "btn": "go", "btn_text": "Ir"}, true)
+			result.merge({"text": BuyInfo.missing_text(needs[_pick]), "btn": "go", "btn_text": "Ir"}, true)
 	if info.state in ["ready", "missing"]:
 		if needs.size() == 1:
 			result.merge({"icon": needs[0].icon, "have": needs[0].have, "need": needs[0].need})
@@ -338,11 +371,14 @@ func _refresh() -> void:
 
 
 func _on_slot(index: int) -> void:
-	if info.state != "missing" or index >= info.needs.size() or index == _pick:
+	if info.state != "missing" or index >= info.needs.size():
+		return
+	Haptics.tap()
+	if info.needs[index].done:
+		balloon.phrase(_have_text(info.needs[index]))
 		return
 	_pick = index
-	Haptics.tap()
-	balloon.phrase(_content().text)
+	balloon.set_content(_content())
 
 
 ## Tocar na plaquinha diz o nome do que sai dali.
@@ -376,12 +412,17 @@ func turn_to(id: String, direction: int = 0) -> void:
 	Haptics.tap()
 	if direction == 0:
 		direction = 1 if _spots.find(id) >= _spots.find(offer) else -1
-	if is_instance_valid(_ghost):
-		var old := _ghost
-		old.leave(old.queue_free)
 	_set_offer(id)
 	balloon.set_content(_content(), "deal:%d" % direction)
 	_name_button()
+	_change_piece()
+
+
+## A coisa da vez sai e a outra entra no lugar dela.
+func _change_piece() -> void:
+	if is_instance_valid(_ghost):
+		var old := _ghost
+		old.leave(old.queue_free)
 	_show_piece(140.0)
 
 
@@ -450,26 +491,28 @@ func _on_screen(_screen: StringName) -> void:
 
 func _buy() -> void:
 	# De onde cada coisa sai, antes de o balão mudar.
-	var materials: Array[Dictionary] = info.needs.filter(func(need: Dictionary) -> bool: return need.kind == "item")
+	var materials: Array = info.needs.filter(func(need: Dictionary) -> bool: return need.kind == "item")
 	var points := balloon.give_points(materials.size())
 	if materials.size() > 1:
 		for i in materials.size():
 			points[i] = balloon.rect_of("Slot_%d" % i).get_center()
 	var coin_from := _coin_source()
 	paid = true  # a sala e o balão não acompanham a mudança de estado no meio da festa
-	var error := GameState.buy_upgrade(offer)
+	var error := BuyInfo.buy(offer)
 	if error != "":
 		paid = false
 		Motion.shake(balloon)
 		balloon.phrase(error)
 		return
 	Haptics.success()
-	if mode == "world":
+	if _held:
 		_room.hush_balloons(true, true)  # os que a compra acabou de acender também esperam
 	balloon.take_buttons_away()
 	if not materials.is_empty():
 		balloon.hide_pictures()
-	_fold_balloon.call_deferred()
+	if mode == "ui":
+		_keep_lock()
+	_after_paying()
 	if Motion.reduced:
 		_landed()
 		return
@@ -504,7 +547,7 @@ func _goal() -> Vector2:
 		"world":
 			return _screen_rect().get_center()
 		"ui":
-			return _from.get_global_rect().get_center() if is_instance_valid(_from) else balloon.position
+			return _slot.get_center()
 	return _piece.get_global_rect().get_center()
 
 
@@ -516,6 +559,8 @@ func _one_in() -> void:
 		_ghost.hit()
 	elif mode == "stage":
 		_nudge()
+	else:
+		_anim.run(&"lock", 150.0, func(p: float) -> void: _lock.rotation = 0.22 * sin(p * TAU), HomeAnim.LINEAR)
 	if _flying == 0:
 		_all_in()
 
@@ -533,6 +578,30 @@ func _all_in() -> void:
 		_landed()
 
 
+## O painel já mostra o espaço aberto; o cadeado fica por cima até a última moeda bater nele.
+func _keep_lock() -> void:
+	_lock.texture = LOCK
+	_lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock.size = Vector2(38.0, 38.0)
+	_lock.pivot_offset = _lock.size / 2.0
+	_lock.position = _slot.get_center() - _lock.size / 2.0
+	add_child(_lock)
+
+
+## O cadeado se abre e o espaço novo salta.
+func _open_slot() -> void:
+	_anim.run(&"lock", 260.0, func(p: float) -> void:
+		_lock.scale = Vector2.ONE * lerpf(1.0, 1.7, p)
+		_lock.modulate.a = 1.0 - p, HomeAnim.EASE_OUT)
+	if not is_instance_valid(_slot_host):
+		return
+	for node: Node in _slot_host.get_children():
+		if node is Control and (node as Control).get_global_rect().get_center().distance_to(_slot.get_center()) < 4.0 and not node.is_queued_for_deletion():
+			Motion.bounce(node)
+
+
 ## Ela bateu no chão: é sua.
 func _landed() -> void:
 	if closing or not is_inside_tree():
@@ -542,15 +611,21 @@ func _landed() -> void:
 	var at := _goal()
 	fx.sparks(at, 10, 92.0 if mode != "ui" else 44.0)
 	fx.sparks(at, 6, 50.0 if mode != "ui" else 28.0)
+	if mode == "ui":
+		_open_slot()
 	if mode == "stage":
-		_anim.run(&"piece", 520.0, func(p: float) -> void:
-			var keys := [0.0, 0.16, 0.4, 0.64, 1.0]
-			_piece.scale = Vector2(float(HomeAnim.keys(keys, [1.0, 1.2, 0.93, 1.04, 1.0], p)), float(HomeAnim.keys(keys, [1.0, 0.78, 1.12, 0.97, 1.0], p))), HomeAnim.EASE_OUT)
-	_anim.run(&"stay", STAY, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, close)
+		_squash(_piece, &"piece")
+	_after_landing()
 
 
-func _fold_balloon() -> void:
+## O balão sai da frente assim que os botões somem.
+func _after_paying() -> void:
 	_anim.run(&"fold", 150.0, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, balloon.leave)
+
+
+## Um instante para admirar, e a câmera volta.
+func _after_landing() -> void:
+	_anim.run(&"stay", STAY, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, close)
 
 
 # --- Fechar -----------------------------------------------------------------------------------------------
@@ -563,7 +638,8 @@ func close() -> void:
 	_anim.stop(&"stay")
 	balloon.leave()
 	_fade_bar(true)
-	if is_instance_valid(_room) and mode == "world":
+	if is_instance_valid(_room) and _held:
+		_held = false
 		_room.set_process_input(true)
 		_room.hush_balloons(false)
 		if _room.is_visible_in_tree():
@@ -593,10 +669,10 @@ func _vanish() -> void:
 func _release() -> void:
 	if is_instance_valid(_bar):
 		_bar.modulate.a = 1.0
-	if is_instance_valid(_room) and mode == "world":
+	if is_instance_valid(_room) and _held:
+		_held = false
 		_room.set_process_input(true)
-		if not closing or _room.is_inside_tree():
-			_room.hush_balloons(false)
+		_room.hush_balloons(false)
 
 
 # --- Um quadro --------------------------------------------------------------------------------------------
@@ -608,8 +684,8 @@ func _screen_rect() -> Rect2:
 	return Rect2(_room.world_to_screen(bounds.position), bounds.size * _room.zoom())
 
 
-## O rabinho acompanha a coisa enquanto a câmera anda.
+## O rabinho acompanha a coisa enquanto a câmera anda (e desvia do nome e da plaquinha).
 func _process(_delta: float) -> void:
-	if mode != "world" or closing or not is_instance_valid(_room):
+	if closing or (mode == "world" and not is_instance_valid(_room)):
 		return
-	balloon.aim(_screen_rect().get_center().x - balloon.position.x)
+	balloon.aim((_screen_rect().get_center().x if mode == "world" else _goal().x) - balloon.position.x)

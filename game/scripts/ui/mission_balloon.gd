@@ -773,9 +773,21 @@ func _put_cost(caption: Label, cost: int) -> void:
 	price.size = Vector2(number, GO_RECT.size.y)
 
 
-## Afinar o rabinho para quem está em cima: `x` é o meio dele, em px do balão.
+## Afinar o rabinho para quem está em cima: `x` é o meio dele, em px do balão. Ele fica no vão entre o nome e a
+## plaquinha; sem vão, some.
 func aim(x: float) -> void:
-	_tail.position.x = clampf(x, 40.0, SIZE.x - 40.0) - _tail.size.x / 2.0
+	var half := 17.0
+	var left := 40.0
+	var right := SIZE.x - 40.0
+	for label: Control in [_tag, _plate]:
+		if not label.visible:
+			continue
+		if label.position.x < SIZE.x * 0.3:
+			left = maxf(left, label.position.x + label.size.x + half)
+		else:
+			right = minf(right, label.position.x - half)
+	_tail.visible = right >= left
+	_tail.position.x = clampf(x, left, maxf(left, right)) - _tail.size.x / 2.0
 
 
 func _put_plate(content: Dictionary) -> void:
@@ -807,7 +819,7 @@ func _put_plate(content: Dictionary) -> void:
 	if prizes.is_empty():
 		return
 	var width := x + 16.0
-	_plate.position = Vector2(PLATE_RIGHT - width, PLATE_Y - 3.0)
+	_plate.position = Vector2(NAME_AT.x if content.get("plate_left", false) else PLATE_RIGHT - width, PLATE_Y - 3.0)
 	_plate.size = Vector2(width, 44.0)
 	_plate.pivot_offset = _plate.size / 2.0
 	_plate_art.size = Vector2(width + 16.0, 54.0) * 3.0

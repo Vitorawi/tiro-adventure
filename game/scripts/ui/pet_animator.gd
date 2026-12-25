@@ -60,6 +60,11 @@ const ROLL_AFTER := 1.6
 ## Segundos de barriga para cima sem carinho até ele levantar.
 const BELLY_IDLE := 4.0
 
+## Roupas só experimentadas (loja): {lugar: id}, por cima das vestidas. Não muda o save.
+var try_on: Dictionary = {}:
+	set(value):
+		try_on = value
+		_show()
 var _party_hat: TextureRect
 var _puppy_bow: TextureRect
 var _target: TextureRect
@@ -565,7 +570,7 @@ func _show() -> void:
 	var drawn := list.size() - 1 - index if _reverse else index
 	for slot: String in _clothes:
 		var layer: TextureRect = _clothes[slot]
-		var id := str(GameState.progress.equipped.get(slot, ""))
+		var id := str(try_on.get(slot, GameState.progress.equipped.get(slot, "")))
 		var path := str(Database.collections.get(id, {}).get("overlay", ""))
 		layer.visible = _look.body != "puppy" and path != "" and str(_clip) in Database.collections.get(id, {}).get("show_in", _anchors.get("show_in", []))
 		if slot == "head" and GameState.tiro_party(): layer.visible = false

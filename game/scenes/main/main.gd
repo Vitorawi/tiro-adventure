@@ -385,14 +385,15 @@ func card_waiting() -> bool:
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
 func notice_blocked() -> bool:
-	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
+	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() \
+		or (BuyBalloon.current() != null and not notice_in_strip())  # sem a faixa à vista, o aviso cairia em cima do botão
 
 
 ## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
 ## mini-cartão aberto). Com a roda de comidas a faixa aparece só para o aviso.
 func notice_in_strip() -> bool:
 	return _hud.visible and _hud.next_step.notices_here and (not _row2_covered() or _only_food_wheel()) \
-		and PurchaseCard.current() == null and BuyBalloon.current() == null and get_node_or_null("PopoverCatcher") == null
+		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
 
 
 ## Onde o aviso de baixo TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,

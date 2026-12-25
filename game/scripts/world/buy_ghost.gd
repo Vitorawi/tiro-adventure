@@ -35,6 +35,7 @@ var _floating := false
 static func make(host: RoomView, target: Sprite2D, already: bool, hide: Array[Sprite2D]) -> BuyGhost:
 	var ghost := BuyGhost.new()
 	ghost.name = "BuyGhost"
+	ghost.add_to_group("buy_ghosts")
 	ghost.room = host
 	ghost.sprite = target
 	ghost.owned = already
@@ -213,7 +214,7 @@ func _process(delta: float) -> void:
 	# No chão, a sombra encolhe quando ela sobe e o anel chama.
 	var wide := _size.x * lerpf(0.98, 0.86, wave)
 	_shade.scale = Vector2(wide, wide * 0.42) / _shade.texture.get_width()
-	var ring := _size.x * lerpf(1.0, 1.16, wave)
+	var ring := _size.x * (lerpf(0.86, 0.98, wave) if sprite.has_meta("sort_shift") else lerpf(1.0, 1.16, wave))
 	_ring.scale = Vector2(ring, ring * 0.46) / RING.get_width()
 	_paint.set_shader_parameter("glow", lerpf(0.55, 1.0, wave))
 	_paint.set_shader_parameter("sweep", fmod(_clock, SHINE_TIME) / 0.9 * 2.0 - 0.4 if not landed else -1.0)

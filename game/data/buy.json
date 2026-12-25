@@ -33,6 +33,7 @@
     "named_bowl": {"say": "Comida rende mais!", "gain": {"icon": "need_hunger", "text": "+10%"}},
     "farm": {"say": "O Sítio pode crescer!"},
     "workbench": {"say": "Madeira vira tábua!"},
+    "orchard": {"say": "Maçã e banana do pé!", "gain": {"items": ["apple", "banana"]}},
     "greenhouse": {"say": "Plantas delicadas crescem aqui!", "gain": {"items": ["herbs", "blueberry", "strawberry"]}},
     "chicken_coop": {"say": "Uma casa para as galinhas!"},
     "chicken_coop_2": {"say": "Cabem mais 2 galinhas!"},
@@ -50,5 +51,14 @@
     "petshop": {"say": "Roupinhas para o Tiro!"},
     "sewing_table": {"say": "Costura roupas do Tiro!"},
     "walk_bag": {"say": "Um achado a mais por passeio!", "gain": {"icon": "action_walk", "text": "+1"}}
+  },
+  "wear": {
+    "red_scarf": {"say": "Um lenço de aventura!"},
+    "blue_collar": {"say": "Coleira azul-céu!"},
+    "yellow_bow": {"say": "Um lacinho na cabeça!"},
+    "rain_coat": {"say": "Nem a chuva molha!"}
+  },
+  "pack": {
+    "dog_food_pack": {"say": "Ração para a semana!"}
   }
 }

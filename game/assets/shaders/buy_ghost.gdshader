@@ -18,19 +18,21 @@ void vertex() {
 	UV += side * edge * 1.5 * TEXTURE_PIXEL_SIZE;
 }
 
-float alpha_at(sampler2D tex, vec2 uv) {
-	vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-	return texture(tex, uv).a * inside.x * inside.y;
+// 1 dentro do desenho, 0 na folga em volta (a borda da textura não pode se repetir ali).
+float inside(vec2 uv) {
+	vec2 box = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+	return box.x * box.y;
 }
 
 void fragment() {
 	vec2 px = TEXTURE_PIXEL_SIZE * edge;
 	vec4 own = texture(TEXTURE, UV);
-	own.a = alpha_at(TEXTURE, UV);
+	own.a *= inside(UV);
 	float around = 0.0;
 	for (int i = 0; i < 8; i++) {
 		float a = 0.7854 * float(i);
-		around = max(around, alpha_at(TEXTURE, UV + vec2(cos(a), sin(a)) * px));
+		vec2 near = UV + vec2(cos(a), sin(a)) * px;
+		around = max(around, texture(TEXTURE, near).a * inside(near));
 	}
 	vec3 paint = mix(own.rgb, vec3(1.0, 0.97, 0.88), 0.22 * ghost);
 	float band = smoothstep(0.13, 0.0, abs(UV.x + UV.y * 0.45 - sweep));

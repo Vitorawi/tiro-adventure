@@ -99,6 +99,13 @@ func tap_buy(id: String) -> void:
 	await tap(marker.get_global_transform_with_canvas().origin - Vector2(0, 14))
 
 
+## Leva a câmera até uma construção, como quem arrasta o mapa.
+func look(id: String) -> void:
+	var target := room().call("buy_sprite", id) as Sprite2D
+	room().call("_tween_camera", target.position - Vector2(0, 90), room().call("zoom"), 0.7)
+	await wait(0.9)
+
+
 func tap_node(id: String) -> bool:
 	var node := main.find_child(id, true, false) as Control
 	if node == null or not node.is_visible_in_tree():
@@ -138,7 +145,7 @@ func _run() -> void:
 	await wait(0.5)
 	quiet()
 	_story_until("week_fridge" if scene in ["casa", "fila", "mochila"] else "main_4_materials")
-	main.call("_on_world_requested", "house" if scene in ["casa", "fila", "mochila"] else "farm", "")
+	main.call("_on_world_requested", {"sitio": "farm", "depois": "farm", "roupas": "park"}.get(scene, "house"), "")
 	main.call("show_screen", &"map")
 	await wait(1.2)
 	quiet()
@@ -202,3 +209,158 @@ func _scene_casa() -> void:
 	await shot("a_nova")
 	await wait(2.0)
 	await shot("b_fim")
+
+
+func _scene_fila() -> void:
+	for id: String in ["stove", "dog_bed", "fridge"]:
+		state.dev_grant_upgrade(id)
+	state._mark_all_seen()
+	coins(95)
+	await wait(0.4)
+	(load("res://scripts/ui/cook_panel.gd") as GDScript).call("open", room(), "stove")
+	await wait(1.0)
+	recording = true
+	await shot("0_cozinha")
+	await tap_node("Slot_1")
+	await wait(1.4)
+	await shot("1_balao")
+	await tap_node("BuildUpgrade")
+	await wait(0.35)
+	await shot("2_moedas")
+	await wait(0.6)
+	await shot("3_abre")
+	await wait(1.6)
+	await shot("4_fim")
+	await tap_node("Slot_2")
+	await wait(1.4)
+	await shot("5_trancado")
+
+
+func _scene_mochila() -> void:
+	for id: String in ["stove", "dog_bed", "fridge"]:
+		state.dev_grant_upgrade(id)
+	state.dev_content_day(6)
+	state._mark_all_seen()
+	coins(200)
+	main.call("show_screen", &"bag")
+	await wait(0.5)
+	quiet()
+	await tap_node("NotebookTab_fridge")
+	await wait(0.6)
+	recording = true
+	await shot("0_mochila")
+	await tap_node("ExpandStorage")
+	await wait(0.25)
+	await shot("1_sobe")
+	await wait(1.3)
+	await shot("2_balao")
+	await tap_node("BuildUpgrade")
+	await wait(0.4)
+	await shot("3_moedas")
+	await wait(0.7)
+	await shot("4_cai")
+	await wait(2.0)
+	await shot("5_fim")
+
+
+func _scene_sitio() -> void:
+	state.dev_complete_quest("main_4_bench")
+	state._mark_all_seen()
+	var bag: Object = state.inventory
+	bag.add("plank", 1)
+	bag.add("stone", 2)
+	bag.add("wood", 6)
+	coins(230)
+	await wait(0.6)
+	quiet()
+	print("A VENDA: ", room().call("buy_spots"))
+	recording = true
+	await shot("0_sitio")
+	await look("warehouse")
+	await tap_buy("warehouse")
+	await wait(0.3)
+	await shot("1_chegando")
+	await wait(1.2)
+	await shot("2_falta")
+	await tap_node("Slot_2")
+	await wait(0.4)
+	await shot("3_outro_selo")
+	await tap_node("BalloonNext")
+	await wait(0.25)
+	await shot("4_passando")
+	await wait(1.2)
+	await shot("5_outra")
+	bag.add("plank", 8)
+	state._changed()
+	(load("res://scripts/ui/buy_balloon.gd") as GDScript).call("open", "warehouse")
+	await wait(1.4)
+	await shot("6_pode")
+	await tap_node("BuildUpgrade")
+	await wait(0.4)
+	await shot("7_voando")
+	await wait(0.5)
+	await shot("8_voando")
+	await wait(0.35)
+	await shot("9_cai")
+	await wait(2.4)
+	await shot("a_fim")
+
+
+func _scene_depois() -> void:
+	for id: String in ["silo", "warehouse", "workbench"]:
+		state.dev_grant_upgrade(id)
+	state.dev_complete_quest("main_4_bench")
+	state._mark_all_seen()
+	coins(400)
+	await wait(0.6)
+	quiet()
+	recording = true
+	(load("res://scripts/ui/buy_balloon.gd") as GDScript).call("open", "silo_2")
+	await wait(1.6)
+	await shot("0_silo_2")
+	await tap_node("BuildUpgrade")
+	await wait(0.6)
+	await shot("1_moedas")
+	await wait(0.6)
+	await shot("2_cresce")
+	await wait(0.15)
+	await shot("3_cresce")
+	await wait(2.4)
+	await shot("4_fim")
+
+
+func _scene_roupas() -> void:
+	state.dev_complete_quest("nina_routes")
+	state.dev_grant_upgrade("petshop")
+	state._mark_all_seen()
+	coins(75)
+	await wait(0.8)
+	quiet()
+	recording = true
+	await shot("0_praca")
+	(load("res://scripts/ui/places.gd") as GDScript).call("open", "park", "petshop")
+	await wait(1.6)
+	await shot("1_primeira")
+	await tap_node("BalloonNext")
+	await wait(0.2)
+	await shot("2_troca")
+	await wait(1.2)
+	await shot("3_falta")
+	await tap_node("BalloonPrev")
+	await wait(1.3)
+	await tap_node("BuildUpgrade")
+	await wait(0.5)
+	await shot("4_moedas")
+	await wait(0.5)
+	await shot("5_veste")
+	await wait(1.6)
+	await shot("6_tirar")
+	await tap_node("BalloonPrev")
+	await wait(1.4)
+	await shot("7_bolsinha")
+	await tap_node("BalloonPrev")
+	await wait(1.4)
+	await shot("8_racao")
+	await tap(Vector2(20, 300))
+	await wait(0.8)
+	await shot("9_fim")

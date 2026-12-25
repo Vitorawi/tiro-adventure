@@ -1469,7 +1469,7 @@ func _slot_card(index: int, info: Dictionary) -> Control:
 		"locked":
 			if not g.compact:  # no fogão o cadeado da própria peça basta
 				_slot_label(card, "Ampliar", CookV2.INK_SOFT, label_y, g.slot - 10.0)
-			CookPanel.tappable(card, _open_upgrade.bind(str(info.upgrade)))
+			CookPanel.tappable(card, _open_upgrade.bind(str(info.upgrade), card))
 		_:
 			if not g.compact:  # idem para o "+"
 				_slot_label(card, "Livre", CookV2.INK_SOFT, label_y, g.slot - 10.0)
@@ -1513,8 +1513,10 @@ func _busy_tap(card: Control) -> void:
 		Events.toast_requested.emit("Espera a vez na fila")
 
 
-## Espaço fechado: abre a compra da ampliação (a mesma ação da bandeja de madeira).
-func _open_upgrade(upgrade_id: String) -> void:
+## Espaço fechado: o balão da compra aponta para ele, sem sair da cozinha.
+func _open_upgrade(upgrade_id: String, card: Control) -> void:
+	if BuyBalloon.open(upgrade_id, card) != null:
+		return
 	var data: Dictionary = Database.progression.upgrades[upgrade_id]
 	Events.sheet_requested.emit(str(data.name), ProgressionUi.purchase(upgrade_id))
 
