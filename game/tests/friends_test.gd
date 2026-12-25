@@ -69,7 +69,11 @@ func _run() -> void:
 		check(state.call("friend_hearts", "pipoca") == (1 if n < 3 else (2 if n < 6 else 3)), "limiares 1/3/6")
 	p = state.get("progress")
 	check(p.stat("friend_level") == 3 and p.collection.has("caramel_bandana"), "corações somados e bandana única")
-	check(int(state.get("coins")) == before + 75 and int(state.get("friend_state").entry("pipoca").claimed_hearts) == 3, "três recompensas e missão pagas uma vez (%d -> %d)" % [before, int(state.get("coins"))])
+	# As 15 moedas da missão esperam o Pegar da faixa (missões novas); os três corações pagam na hora.
+	var held: int = 0
+	for prize: Dictionary in state.call("prizes_waiting"):
+		if "nina_pipoca" in str(prize.id): held += int(prize.rewards.get("coins", 0))
+	check(int(state.get("coins")) + held == before + 75 and int(state.get("friend_state").entry("pipoca").claimed_hearts) == 3, "três recompensas e missão pagas uma vez (%d -> %d)" % [before, int(state.get("coins"))])
 	check(state.call("equip_error", "caramel_bandana") == "Em breve no Tiro", "bandana sem overlay não veste arte invisível")
 	var window: String = state.call("friend_window")
 	state.set("test_time", state.get("test_time") - 86400)

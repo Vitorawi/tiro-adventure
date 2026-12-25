@@ -49,7 +49,8 @@ func _run() -> void:
 	progress.count("walk", 3)
 	state.call("dev_add_courage", 6)
 	check(state.call("walk_lock_error", "flower_street") == "", "Flores abre com o degrau 1 de coragem")
-	check((state.call("new_unlocks") as Array).has("walk:flower_street"), "Novo! inclui passeio")
+	# Missões novas: a novidade sai na faixa (`news`); a Rua das Flores, que a história apresenta, só fica vista.
+	check(bool(state.get("progress").seen.get("walk:flower_street", false)) and not (state.get("news") as Array).has("walk:flower_street"), "passeio da história não vira novidade")
 	check(state.call("walk_lock_error", "village_fair") != "", "Feira exige o capítulo 18 (Vila)")
 	progress.count("walk", 3)
 	state.call("dev_content_day", 18)
@@ -225,7 +226,7 @@ func _announce_checks() -> void:
 	result.hide()
 	await create_timer(0.5).timeout  # a casca espera o voo do prêmio (Motion.FLY) antes do próximo cartão
 	main.call("_flush_modals")
-	check(main.get_node("Celebration").visible, "passeio novo anunciado sem receber missão")
+	check(not main.get_node("Celebration").visible and (state.get("news") as Array).any(func(key: String) -> bool: return key.begins_with("walk:") or key == "feature:walk_diary"), "novidade do passeio na faixa, sem cartão: " + str(state.get("news")))
 	check(state.get("progress").seen.has("walk:flower_street"), "passeio anunciado fica visto")
 	main.get_node("Celebration").hide()
 	root.get_node("Events").emit_signal("sheet_requested", "Diário de passeios", load("res://scripts/ui/progression_ui.gd").call("walk_diary"))
