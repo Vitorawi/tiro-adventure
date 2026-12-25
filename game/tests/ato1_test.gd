@@ -50,8 +50,10 @@ func quest() -> String:
 
 
 func claim(id: String) -> void:
-	if bool(root.get_node("Database").quests[id].get("auto_claim", false)):
-		check(state.progress.claimed_quests.has(id), "%s se entregou sozinho (sem Pegar)" % id)
+	if state.progress.claimed_quests.has(id) or bool(root.get_node("Database").quests[id].get("auto_claim", false)):
+		check(state.progress.claimed_quests.has(id), "%s completou sozinho" % id)
+		if state.prize_waiting("quest:" + id):
+			check(state.claim_quest(id) == "", "pegar %s" % id)
 		await frames()
 		return
 	check(quest() == id, "passo %s é o atual (era %s)" % [id, quest()])

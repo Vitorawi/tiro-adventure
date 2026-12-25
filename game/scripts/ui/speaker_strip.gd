@@ -5,14 +5,14 @@ extends Control
 ## Os nós são montados uma vez; o conteúdo só troca quando muda, e várias mudanças no mesmo quadro viram uma troca só.
 ##
 ## Conteúdo: {key, tag, tint: [claro, escuro], bust | disc | item (Texture2D), text, fallback, pips (Texture2D), have,
-## need, btn: "" | "go" | "claim" | "space", btn_text, tone: "" | "bad" | "gold", notice: bool}
+## need, btn: "" | "go" | "claim" | "space" | "next", btn_text, tone: "" | "bad" | "gold", notice: bool}
 
 signal action_pressed(kind: String)
 signal height_changed(height: float)
 
 const BASE_HEIGHT := 58.0
 const WORDS_X := 109.0
-const BUTTON_NAMES := {"go": "StepGo", "claim": "StepClaim", "space": "StepSpace"}
+const BUTTON_NAMES := {"go": "StepGo", "claim": "StepClaim", "space": "StepSpace", "next": "VoiceNext"}
 const SIZES: Array[int] = [17, 16, 15, 14]
 const PIP_SIZES: Array[int] = [15, 14]
 const NOTICE_SIZES: Array[int] = [17, 16, 15, 14, 13]
@@ -134,7 +134,7 @@ static func _flat(color: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-## Botão do protótipo (72×38) num alvo de 72×48: laranja leva a algum lugar, verde pega o prêmio.
+## Botão do protótipo (72×38) num alvo de 72×48: laranja leva a algum lugar, verde pega o prêmio ou diz "Entendi".
 func _button(kind: String) -> Button:
 	var button := Button.new()
 	button.name = BUTTON_NAMES[kind]
@@ -144,7 +144,7 @@ func _button(kind: String) -> Button:
 	for style_name: String in ["normal", "hover", "disabled", "focus", "pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
 	var art := HomeUi.pic(button, "nova_strip", Rect2(0.0, 4.0, 72.0, 38.0), "Art")
-	var claim := kind == "claim"
+	var claim := kind in ["claim", "next"]
 	art.texture = load(HomeUi.DIR + ("mission_claim.png" if claim else "mission_go.png"))
 	art.stretch_mode = TextureRect.STRETCH_SCALE
 	HomeUi.text(button, "", Rect2(0.0, 4.0, 72.0, 34.0), 18, Color.WHITE, Color("2f6a08") if claim else Color("8a3f00"), 3, "Caption")
@@ -379,7 +379,7 @@ func _put_words(content: Dictionary) -> void:
 		button.scale = Vector2.ONE
 		if button.visible:
 			var caption := button.get_node("Caption") as Label
-			HomeText.fit(caption, str(content.get("btn_text", "")), 64.0, [18, 17, 16, 15] as Array[int], 1)
+			HomeText.fit(caption, str(content.get("btn_text", "")), 64.0, [18, 17, 16, 15, 14] as Array[int], 1)
 
 
 func _resize(height: float) -> void:

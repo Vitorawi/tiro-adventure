@@ -185,18 +185,24 @@ func _new_pairs_flow() -> void:
 		_claim_before(alias)
 		check(_p().displayed_main_quest() == _p().current_line_quest(str(quests[target].line)), alias + ": história mostra o passo da linha")
 		check(_p().current_main_quest() == alias, alias + ": é o passo atual da história")
-		_satisfy(target)
-		var before: int = state.get("coins")
 		var count_before: int = _p().stat("quests")
+		var claimed_before: Dictionary = _p().claimed_quests.duplicate()
 		var chapter: int = _p().chapter_index()
+		_satisfy(target)  # sem entrega, o passo já completa aqui e o prêmio espera o toque
+		var before: int = state.get("coins")
 		var chapter_coins := 0
 		if _p().main_quests(chapter).back() == alias:
 			chapter_coins = int(db.get("progression").chapters[chapter - 1].get("rewards", {}).get("coins", 0))
 		var error: String = state.call("claim_quest", target)
 		check(error == "", alias + ": entrega canônica (" + error + ")")
+		state.call("open_chapter_box")  # o prêmio do capítulo sai da caixinha
 		check(_p().claimed_quests.has(alias), alias + ": história avança junto")
 		check(int(state.get("coins")) == before + int(quests[target].rewards.get("coins", 0)) + chapter_coins, alias + ": só o prêmio canônico (+capítulo)")
-		check(_p().stat("quests") == count_before + 1, alias + ": conta uma missão")
+		var done: Array = []  # o par conta uma vez; outras linhas atendidas pelo mesmo ato também contam
+		for id: String in _p().claimed_quests:
+			if not claimed_before.has(id) and not quests[id].has("shared_with"):
+				done.append(id)
+		check(target in done and _p().stat("quests") == count_before + done.size(), alias + ": conta uma missão")
 		check(state.call("claim_quest", alias) != "" and state.call("claim_quest", target) != "", alias + ": sem segunda entrega")
 		_roundtrip()
 		check(int(state.get("coins")) == before + int(quests[target].rewards.get("coins", 0)) + chapter_coins, alias + ": recarregar não paga de novo")
@@ -283,7 +289,9 @@ func _atelier_goal() -> void:
 	_p().stats["produce:accessory_set"] = 1
 	var before: int = state.get("coins")
 	var chapter_coins: int = int(db.get("progression").chapters[21].rewards.coins)
-	check(state.call("claim_quest", id) == "" and int(state.get("coins")) == before + 40 + chapter_coins, "ateliê: 40 moedas + prêmio do capítulo")
+	check(state.call("claim_quest", id) == "", "ateliê: recebe")
+	state.call("open_chapter_box")
+	check(int(state.get("coins")) == before + 40 + chapter_coins, "ateliê: 40 moedas + prêmio do capítulo")
 	# Etapa 22: depois do ateliê a história segue para o capítulo 14 (banco da Praça).
 	check(_p().current_main_quest() == "community_10_meet", "ateliê: o capítulo 22 termina e abre o 23")
 

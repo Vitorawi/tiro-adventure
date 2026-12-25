@@ -420,6 +420,9 @@ func claim_ready() -> bool:
 			action("história")
 			ok(state.claim_quest(id), id)
 			did = true
+	if not state.prizes_waiting().is_empty() or not state.chapter_box().is_empty():
+		take()
+		did = true
 	return did
 
 

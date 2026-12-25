@@ -89,6 +89,7 @@
     "count": 2,
     "missions": {
       "big_harvest": {
+        "npc": "bloblo",
         "name": "Grande colheita",
         "description": "Colha os canteiros do sítio.",
         "goal": {
@@ -112,6 +113,7 @@
         "player_xp": 20
       },
       "big_fish": {
+        "npc": "bloblo",
         "name": "Um peixe grande",
         "description": "Pesque um peixe grande na lagoa.",
         "goal": {
@@ -132,6 +134,7 @@
         }
       },
       "many_fish": {
+        "npc": "bloblo",
         "name": "Pescaria",
         "description": "Pesque vários peixes na lagoa.",
         "goal": {
@@ -155,6 +158,7 @@
         }
       },
       "chef_week": {
+        "npc": "lais",
         "name": "Chef da semana",
         "description": "Faça e pegue lotes nas estações.",
         "goal": {
@@ -180,6 +184,7 @@
         }
       },
       "orders_week": {
+        "npc": "merchant",
         "name": "Freguês fiel",
         "description": "Entregue encomendas na feira.",
         "goal": {

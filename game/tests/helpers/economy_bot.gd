@@ -365,14 +365,13 @@ func pursue_project(id: String, shield: bool, depth: int, qid: String = "") -> D
 
 func ph_claim(steps: Array[String]) -> Dictionary:
 	for id: String in steps:
-		if gs.quest_error(id) == "":
+		if not gs.progress.claimed_quests.has(id) and gs.quest_error(id) == "":
 			return _action("claim_quest", {"id": id}, "tasks", "story")
-	for kind: String in ["daily", "weekly"]:
-		if not gs.routines_unlocked(kind):
-			continue
-		for id: String in gs.routine_ids(kind):
-			if gs.routine_error(kind, id) == "":
-				return _action("claim_routine", {"kind": kind, "id": id}, "tasks", "routine")
+	# Um toque na faixa pega tudo (missões e rotinas); a caixinha é outro.
+	if not gs.prizes_waiting().is_empty():
+		return _action("take_prizes", {}, "tasks", "story")
+	if not gs.chapter_box().is_empty():
+		return _action("open_chapter_box", {}, "tasks", "story")
 	if gs.daily_gift_error() == "":
 		return _action("claim_daily_gift", {}, "pet", "gift")
 	return {}

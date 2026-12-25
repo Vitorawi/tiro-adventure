@@ -46,7 +46,7 @@ func _data() -> void:
 	check(int(quests.trail_fred.rewards.items.get("sweet_potato_chips", 0)) >= 1, "o prêmio do Fred traz o petisco que ele gosta")
 	check(str(db.get("friends").friends.fred.wishes[0].likes) == "sweet_potato_chips", "o Fred gosta de chips de batata-doce")
 	for id: String in ["trail_fred_treat", "park_forest_tour"]:
-		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 26), "%s: entrega sozinho, prêmio pequeno" % id)
+		check(int(quests[id].rewards.coins) in range(10, 26), "%s: prêmio pequeno" % id)
 	check(not quests.has("guide_meet") and int(quests.park_forest_tour.rewards.coins) == 25 and quests.guide_wood.requirements.quests == ["park_forest_tour"], "conhecer o Guia e o Bosque é uma missão só, com um prêmio; a madeira espera o Bosque")
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):

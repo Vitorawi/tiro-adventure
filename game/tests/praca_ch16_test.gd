@@ -48,7 +48,7 @@ func _data() -> void:
 	for id: String in _progress().call("main_quests", 16):
 		ids.append(id)
 	check(ids == ORDER16, "capítulo 16 na ordem: %s" % [ids])
-	check(str(quests.farm_big_fish.goals[0].key) == "fish_big" and bool(quests.farm_big_fish.get("auto_claim", false)) and int(quests.farm_big_fish.rewards.coins) in range(10, 21), "o peixe grande é passo novo, por contador, entrega sozinho")
+	check(str(quests.farm_big_fish.goals[0].key) == "fish_big" and int(quests.farm_big_fish.rewards.coins) in range(10, 21), "o peixe grande é passo novo, por contador, prêmio pequeno")
 	check(int(quests.lais_fish_stew.rewards.items.get(POPSICLE, 0)) >= 1, "o prêmio do ensopado traz o picolé do Bolota")
 	check(str(state.call("friend_like_item", "bolota")) == POPSICLE, "o favorito do Bolota é o picolé de banana com leite")
 	check("Valente" in str(quests.park_bolota.dialogue) and "Destemido" in str(quests.park_bolota.dialogue), "a fala do Bolota explica Valente e Destemido")

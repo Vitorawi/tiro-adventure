@@ -194,6 +194,7 @@ func _pairs() -> void:
 	state.progress.count("produce:egg", 2)
 	var coins: int = state.coins
 	check(state.claim_quest("main_9_eggs") == "", "vovó recebe os ovos")
+	state.open_chapter_box()  # o prêmio do capítulo agora sai da caixinha
 	check(state.progress.claimed_quests.has("explorer_6_eggs") and state.coins - coins == 35 + int(db.progression.chapters[18].rewards.coins), "ovos: 35 moedas + prêmio do capítulo 19, uma vez")
 	check(state.progress.current_main_quest() == "market_day", "ovos feitos: o capítulo 19 termina (o crescer do Aventureiro é do capítulo 17)")
 	_fresh("explorer")

@@ -164,7 +164,7 @@ func _run() -> void:
 	_data()
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
-	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento")
+	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
 	_finish_chapter_twelve()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
@@ -203,7 +203,7 @@ func _data() -> void:
 	check(int(quests.park_goal.order) < int(quests.park_pipoca.order) and int(quests.park_duo.order) < int(quests.park_treat.order) and int(quests.park_treat.order) < int(quests.park_talk.order), "ordem dos passos novos")
 	check(quests.nina_trick.requirements.quests == ["park_treat"], "o Fala só começa depois do petisco")
 	for id: String in ["park_goal", "park_treat"]:
-		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
+		check(int(quests[id].rewards.coins) in range(10, 21), "%s: prêmio pequeno" % id)
 	check(quests.park_duo.rewards.items.get("carrot_snack", 0) >= 1, "o prêmio da bolinha traz o petisco da Pipoca")
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):

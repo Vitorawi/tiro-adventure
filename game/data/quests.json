@@ -143,7 +143,6 @@
   },
   "lais_growth": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "Como ele cresce",
     "dialogue": "Ele comeu a papinha que vocês fizeram! Olha como ele está mudando.",
@@ -254,7 +253,6 @@
   },
   "first_kitchen": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "A primeira papinha",
     "dialogue": "Vamos fazer a primeira papinha!",
@@ -277,6 +275,7 @@
     }
   },
   "first_meal": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "A papinha caseira",
     "dialogue": "Agora é com você: dê a papinha que vocês fizeram.",
@@ -396,8 +395,7 @@
     "go": {
       "world": "farm",
       "place": "buy:warehouse"
-    },
-    "auto_claim": true
+    }
   },
   "main_4_bench": {
     "npc": "bloblo",
@@ -422,8 +420,7 @@
     "go": {
       "world": "farm",
       "place": "buy:workbench"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_more_crops": {
     "npc": "bloblo",
@@ -453,8 +450,6 @@
     }
   },
   "bloblo_sell_surplus": {
-    "auto_claim": true,
-    "claim_sheet": false,
     "npc": "bloblo",
     "name": "Sobrou? Vende!",
     "dialogue": "Sobrou colheita? Vende na minha banca e vê as moedas crescerem.",
@@ -810,7 +805,6 @@
   },
   "bloblo_meet": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "bloblo",
     "name": "A vovó Bloblo",
     "dialogue": "Oi, querido! Amigo da Laís é meu amigo. Vem ver as plantações!",
@@ -1556,8 +1550,7 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 20,
-    "auto_claim": true
+    "order": 20
   },
   "guide_open_cave": {
     "npc": "guide",
@@ -1810,8 +1803,7 @@
       "world": "farm",
       "place": "recipe:reel_rod",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_carp": {
     "npc": "bloblo",
@@ -1904,8 +1896,7 @@
     },
     "kind": "main",
     "chapter": 16,
-    "order": 45,
-    "auto_claim": true
+    "order": 45
   },
   "lais_fish_stew": {
     "npc": "lais",
@@ -1939,8 +1930,7 @@
     },
     "kind": "main",
     "chapter": 16,
-    "order": 50,
-    "auto_claim": true
+    "order": 50
   },
   "guide_angler": {
     "npc": "guide",
@@ -2106,8 +2096,7 @@
       "quests": [
         "park_tour"
       ]
-    },
-    "auto_claim": true
+    }
   },
   "nina_walk": {
     "npc": "nina",
@@ -2134,8 +2123,7 @@
       "quests": [
         "nina_meet"
       ]
-    },
-    "auto_claim": true
+    }
   },
   "nina_routes": {
     "npc": "nina",
@@ -2168,8 +2156,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 50,
-    "auto_claim": true
+    "order": 50
   },
   "nina_rare": {
     "npc": "nina",
@@ -2291,8 +2278,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 30,
-    "auto_claim": true
+    "order": 30
   },
   "nina_friends": {
     "npc": "nina",
@@ -2335,8 +2321,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 40,
-    "auto_claim": true
+    "order": 40
   },
   "nina_roll": {
     "npc": "nina",
@@ -2360,8 +2345,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 80,
-    "auto_claim": true
+    "order": 80
   },
   "merchant_first_sale": {
     "npc": "merchant",
@@ -2808,7 +2792,6 @@
     }
   },
   "week_silo": {
-    "auto_claim": true,
     "npc": "bloblo",
     "name": "O cesto encheu",
     "dialogue": "O cesto da horta já está cheio, e ainda tem muita colheita pela frente! Vamos montar o silo: cabe o dobro.",
@@ -2830,7 +2813,6 @@
     }
   },
   "lais_photo": {
-    "auto_claim": true,
     "npc": "lais",
     "name": "A foto da chegada",
     "dialogue": "Tirei uma foto de vocês! Vamos abrir?",
@@ -2852,7 +2834,6 @@
   },
   "lais_farm": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "Ir ao Sítio",
     "dialogue": "Filhotinho come comida de verdade: uma vez de dia e uma de noite. Quem planta tudo isso é a vovó Bloblo.",
@@ -2923,6 +2904,7 @@
     }
   },
   "growth_3_teething": {
+    "auto_claim": true,
     "npc": "bloblo",
     "name": "Almoço de despedida e Dentinhos",
     "dialogue": "Cozinhe três pratos e sirva à vovó, à Laís e ao Tiro. Vamos tirar uma foto juntos antes de ele crescer.",
@@ -2971,6 +2953,7 @@
     "order": 45
   },
   "growth_6_explorer": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Um pequeno aventureiro",
     "dialogue": "Ele está mais forte e curioso. Um pequeno aventureiro!",
@@ -3023,6 +3006,7 @@
     "order": 35
   },
   "growth_9_young": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Pelo de mocinho",
     "dialogue": "O pelo dele está mudando de cor! Que mocinho lindo.",
@@ -3039,6 +3023,7 @@
     "order": 40
   },
   "growth_12_adult": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Azul e dourado",
     "dialogue": "Olha só: azul e dourado! O filhotinho da caixinha cresceu.",
@@ -3139,7 +3124,6 @@
     }
   },
   "week_fridge": {
-    "auto_claim": true,
     "npc": "bloblo",
     "name": "A geladeira",
     "dialogue": "Sopinha precisa de geladeira para guardar os legumes. Compre uma para a cozinha!",
@@ -3715,8 +3699,7 @@
     "go": {
       "world": "farm",
       "place": "week_yard"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_secret": {
     "npc": "bloblo",
@@ -3793,8 +3776,7 @@
     "go": {
       "screen": "pet",
       "hint": "Tiro → Dar"
-    },
-    "auto_claim": true
+    }
   },
   "park_training": {
     "npc": "lais",
@@ -3816,8 +3798,7 @@
     "order": 15,
     "go": {
       "leash": "training"
-    },
-    "auto_claim": true
+    }
   },
   "park_tour": {
     "npc": "lais",
@@ -3839,8 +3820,7 @@
     "order": 17,
     "go": {
       "world": "park"
-    },
-    "auto_claim": true
+    }
   },
   "park_meet_nina": {
     "npc": "nina",
@@ -3903,8 +3883,7 @@
     "go": {
       "world": "house",
       "place": "buy:chest"
-    },
-    "auto_claim": true
+    }
   },
   "park_photo": {
     "npc": "lais",
@@ -3926,8 +3905,7 @@
     "order": 50,
     "go": {
       "notebook": "album"
-    },
-    "auto_claim": true
+    }
   },
   "park_goal": {
     "npc": "lais",
@@ -3949,8 +3927,7 @@
     "order": 5,
     "go": {
       "growth": true
-    },
-    "auto_claim": true
+    }
   },
   "park_pipoca": {
     "npc": "nina",
@@ -3997,8 +3974,7 @@
     "go": {
       "world": "park",
       "place": "friend:pipoca"
-    },
-    "auto_claim": true
+    }
   },
   "park_treat": {
     "npc": "nina",
@@ -4021,8 +3997,7 @@
     "go": {
       "world": "park",
       "place": "friend:pipoca"
-    },
-    "auto_claim": true
+    }
   },
   "park_talk": {
     "npc": "nina",
@@ -4089,8 +4064,7 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
-    },
-    "auto_claim": true
+    }
   },
   "trail_fred_treat": {
     "npc": "nina",
@@ -4113,8 +4087,7 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
-    },
-    "auto_claim": true
+    }
   },
   "park_forest_tour": {
     "npc": "guide",
@@ -4149,8 +4122,7 @@
     "go": {
       "world": "nature",
       "place": "npc:guide"
-    },
-    "auto_claim": true
+    }
   },
   "trail_walk": {
     "npc": "nina",
@@ -4172,8 +4144,7 @@
     "order": 20,
     "go": {
       "leash": "forest_trail"
-    },
-    "auto_claim": true
+    }
   },
   "trail_wood": {
     "npc": "guide",
@@ -4240,8 +4211,7 @@
       "world": "farm",
       "place": "recipe:plank",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "build_chew": {
     "npc": "lais",
@@ -4271,8 +4241,7 @@
       "world": "farm",
       "place": "recipe:stick_chew",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "cart_crate": {
     "npc": "merchant",
@@ -4308,8 +4277,7 @@
         "place": "week_cart"
       }
     },
-    "npc_world": "farm",
-    "auto_claim": true
+    "npc_world": "farm"
   },
   "build_reel_rod": {
     "npc": "bloblo",
@@ -4331,8 +4299,7 @@
       "world": "farm",
       "place": "recipe:reel_rod",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "park_mel": {
     "npc": "nina",
@@ -4358,8 +4325,7 @@
     "go": {
       "world": "park",
       "place": "friend:mel"
-    },
-    "auto_claim": true
+    }
   },  "park_mel_treat": {
     "npc": "nina",
     "name": "Um biscoito para a Mel",
@@ -4381,8 +4347,7 @@
     "go": {
       "world": "park",
       "place": "friend:mel"
-    },
-    "auto_claim": true
+    }
   },
 
   "farm_cow_barn": {
@@ -4405,8 +4370,7 @@
     "go": {
       "world": "farm",
       "place": "buy:cow_barn"
-    },
-    "auto_claim": true
+    }
   },
   "farm_first_cow": {
     "npc": "bloblo",
@@ -4429,8 +4393,7 @@
     "go": {
       "world": "farm",
       "place": "cow_barn"
-    },
-    "auto_claim": true
+    }
   },
   "farm_milk": {
     "npc": "bloblo",
@@ -4465,8 +4428,7 @@
         "world": "farm",
         "place": "cow_barn"
       }
-    },
-    "auto_claim": true
+    }
   },
   "farm_run": {
     "npc": "bloblo",
@@ -4489,8 +4451,7 @@
     "go": {
       "world": "farm",
       "place": "week_yard"
-    },
-    "auto_claim": true
+    }
   },
   "farm_milk_porridge": {
     "npc": "bloblo",
@@ -4519,8 +4480,7 @@
     "go": {
       "world": "house",
       "place": "stove"
-    },
-    "auto_claim": true
+    }
   },
   "park_bolota": {
     "npc": "nina",
@@ -4555,8 +4515,7 @@
     "go": {
       "world": "park",
       "place": "friend:bolota"
-    },
-    "auto_claim": true
+    }
   },
   "lookout_roll": {
     "npc": "nina",
@@ -4577,8 +4536,7 @@
     "go": {
       "world": "park",
       "place": "training"
-    },
-    "auto_claim": true
+    }
   },
   "lookout_walk": {
     "npc": "lais",
@@ -4606,8 +4564,7 @@
     "order": 20,
     "go": {
       "leash": "park_lookout"
-    },
-    "auto_claim": true
+    }
   },
   "park_check": {
     "npc": "lais",
@@ -4629,8 +4586,7 @@
     "order": 30,
     "go": {
       "growth": true
-    },
-    "auto_claim": true
+    }
   },
   "guide_pebbles": {
     "npc": "guide",
@@ -4663,8 +4619,7 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 21,
-    "auto_claim": true
+    "order": 21
   },
   "turma_pipoca2": {
     "npc": "nina",
@@ -4697,8 +4652,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_pipoca3": {
     "npc": "nina",
@@ -4728,8 +4682,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_pacoca": {
     "npc": "nina",
@@ -4759,8 +4712,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_fred": {
     "npc": "nina",
@@ -4794,8 +4746,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_nuvem": {
     "npc": "nina",
@@ -4825,8 +4776,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_mel": {
     "npc": "nina",
@@ -4859,8 +4809,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_bolota": {
     "npc": "nina",
@@ -4893,8 +4842,7 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_all": {
     "npc": "nina",
@@ -4924,7 +4872,6 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   }
 }

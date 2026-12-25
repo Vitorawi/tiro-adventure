@@ -49,6 +49,9 @@ func _quiet() -> void:
 		if layer is CanvasLayer:
 			layer.hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	# O toque que pega os prêmios que esperam (a faixa dourada chega na M1b).
+	state.call("take_prizes")
+	state.call("open_chapter_box")
 
 
 func game() -> Control:
@@ -187,7 +190,7 @@ func _run() -> void:
 	_data()
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
-	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento")
+	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await frames(4)
@@ -208,7 +211,7 @@ func _data() -> void:
 	check(str(quests.park_tour.goals[0].key) == "park_tour" and str(quests.park_photo.goals[0].key) == "photo_open:h_first_walk", "objetivos novos por contador")
 	check(quests.nina_meet.requirements.quests == ["park_tour"], "a Nina só começa depois do passeio pela Praça")
 	for id: String in ["park_tour", "park_photo"]:
-		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
+		check(int(quests[id].rewards.coins) in range(10, 21), "%s: prêmio pequeno" % id)
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson

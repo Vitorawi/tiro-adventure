@@ -189,6 +189,7 @@
   },
   "lines": {
     "grandma": {
+      "npc": "bloblo",
       "title": "O caderno da vovó",
       "steps": [
         {
@@ -328,6 +329,7 @@
       ]
     },
     "friends": {
+      "npc": "tiro",
       "title": "Melhores amigos",
       "steps": [
         {
@@ -422,6 +424,7 @@
       ]
     },
     "clock": {
+      "npc": "tiro",
       "title": "Relógio do Tiro",
       "steps": [
         {

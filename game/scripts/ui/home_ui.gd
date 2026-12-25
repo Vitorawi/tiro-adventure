@@ -37,7 +37,7 @@ static func pic(host: Control, file: String, rect: Rect2, node_name: String = ""
 
 
 static func theme(px: int, color: Color = Palette.WOOD_INK, outline: Color = Color(0, 0, 0, 0), outline_size: int = 0) -> Theme:
-	var key := "%d/%s/%d" % [px, color.to_html(), outline_size]
+	var key := "%d/%s/%d/%s" % [px, color.to_html(), outline_size, outline.to_html() if outline_size > 0 else ""]
 	if _themes.has(key):
 		return _themes[key]
 	var result := Theme.new()

@@ -171,7 +171,8 @@ func run() -> void:
 	state.update_week()
 	var civil: int = state.week_day_number()
 	check(state.economy.granted.has("week_daily_seal:%d" % civil), "As três diárias entregam o selo")
-	check(state.economy.granted.has("week_daily:%d:%s" % [civil, selected]), "Recibo único da atividade")
+	check(state.prize_done("today:w:%d" % civil), "As coisas do dia viram um prêmio só")
+	state.take_prizes()
 	check(state.economy.granted.has("week_line:streak") and state.inventory.count("week_lunchbox") == 1,
 		"Duas patinhas seguidas rendem marmita de reserva")
 	saver.last_saved_at = state.now()

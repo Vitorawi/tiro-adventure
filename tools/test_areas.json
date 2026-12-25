@@ -18,6 +18,11 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "quest_art_test",
+    "mission_parts_test",
+    "mission_fx_test",
+    "quest_prizes_test",
+    "quest_board_test",
     "album_art_test",
     "packs_test",
     "courage_test",
@@ -445,6 +450,12 @@
     },
     "story": {
       "paths": [
+        "game/scripts/ui/quest_art.gd",
+        "game/data/quest_art.json",
+        "game/tests/quest_art_test.gd",
+        "game/scripts/state/prize_queue.gd",
+        "game/scripts/ui/quest_board.gd",
+        "game/tests/quest_board_test.gd",
         "game/data/quests.json",
         "game/data/progression.json",
         "game/data/routines.json",
@@ -468,6 +479,9 @@
         "game/scripts/ui/week_story_ui.gd"
       ],
       "tests": [
+        "quest_art_test",
+"quest_prizes_test",
+"quest_board_test",
 "give_gift_test",
         "growth_story_test",
         "praca_story_test",
@@ -872,6 +886,18 @@
     },
     "ui_kit": {
       "paths": [
+        "game/scripts/ui/quest_art.gd",
+        "game/scripts/ui/mission_layout.gd",
+        "game/scripts/ui/mission_balloon.gd",
+        "game/scripts/ui/face_tile.gd",
+        "game/scripts/ui/mission_faces.gd",
+        "game/scripts/ui/mission_road.gd",
+        "game/tests/quest_art_test.gd",
+        "game/tests/mission_parts_test.gd",
+        "game/tests/mission_fx_test.gd",
+        "game/scripts/ui/mission_fx.gd",
+        "game/tests/helpers/mission_stage.gd",
+        "game/data/quest_art.json",
         "game/scripts/ui/ui_kit.gd",
         "game/scripts/ui/sheet_builder.gd",
         "game/scripts/ui/progression_ui.gd",
@@ -889,6 +915,9 @@
         "game/assets/sprites/ui/ctl/*"
       ],
       "tests": [
+        "quest_art_test",
+        "mission_parts_test",
+        "mission_fx_test",
         "ui_style_test",
         "sheet_test",
         "lists_test",
@@ -932,6 +961,7 @@
     },
     "saves": {
       "paths": [
+        "game/scripts/state/prize_queue.gd",
         "game/autoload/save_manager.gd",
         "game/scripts/util/build_info.gd",
         "game/scripts/state/inventory.gd",
@@ -947,6 +977,7 @@
         "game/tests/partial_collect_test.gd"
       ],
       "tests": [
+        "quest_prizes_test",
         "recipe_book_test",
         "pwa_updater_test",
         "saves_test",
