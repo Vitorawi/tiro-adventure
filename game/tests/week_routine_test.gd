@@ -90,11 +90,9 @@ func complete_activity() -> void:
 func check_board() -> void:
 	main.call("show_screen", &"tasks")
 	var board := main.find_child("TasksScreen", true, false)
-	check(board.find_child("ChapterStrip", true, false) != null and board.find_child("WeekToday", true, false) == null, "A aba Principal mostra só a história (faixa do capítulo, sem Hoje)")
-	board.call("choose_group", "timed")
-	check(await wait_for("WeekToday") != null, "Hoje aparece nas Diárias da semana")
-	check(board.find_children("WeekLineStep", "", true, false).size() == 1, "Missões tem um único Próximo passo das linhas")
-	check(board.find_child("WeekDailySeal", true, false) != null, "Missões mostra selo das diárias")
+	await create_timer(0.3).timeout
+	check(board.find_child("MissionPage", true, false) != null, "A aba Missões abre na tela nova")
+	check(state.week_daily_rows().all(func(row: Dictionary) -> bool: return bool(row.done)), "As três diárias do dia concluídas")
 	await snap("04_missoes")
 	var events := root.get_node("Events")
 	events.sheet_requested.emit("Caderninho", load("res://scripts/ui/pet_notebook.gd").panel("missions"))

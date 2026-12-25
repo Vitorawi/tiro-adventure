@@ -66,9 +66,28 @@ static func person(npc: String) -> Texture2D:
 
 static func face(npc: String) -> Texture2D:
 	if npc == "tiro":
-		return HomeUi.head_texture()
+		return tiro_bust()
 	var art := _load(DIR + "missions/face_%s.png" % npc)
 	return art if art != null else ProgressionUi.npc_portrait(npc)
+
+
+## O Tiro de frente até o peito, na fase de agora: o alto da pose sentada, com a mesma folga em toda fase.
+static func tiro_bust() -> Texture2D:
+	var path := str(GameState.dog_look().idle_front)
+	var key := "bust:" + path
+	if not _cache.has(key):
+		var whole := _load(path)
+		var image := whole.get_image()
+		if image.is_compressed():
+			image.decompress()
+		var used := image.get_used_rect()
+		var pad := used.size.x * 0.027
+		var wide := used.size.x + pad * 2.0
+		var bust := AtlasTexture.new()
+		bust.atlas = whole
+		bust.region = Rect2(used.position.x - pad, used.position.y - pad, wide, wide * 1.027).intersection(Rect2(Vector2.ZERO, whole.get_size()))
+		_cache[key] = bust
+	return _cache[key]
 
 
 static func look(npc: String) -> Dictionary:
@@ -101,6 +120,11 @@ static func prizes(rewards: Dictionary, bones: int = 0, limit: int = 4) -> Array
 		things = [_prize("bag", icon("tab_bag"), sum, "%d coisas para a Mochila" % sum)]
 	result.append_array(things)
 	return result
+
+
+## A caixinha do capítulo não conta o que tem dentro: aparece só ela.
+static func box_prize() -> Array[Dictionary]:
+	return [_prize("box", _named("missions/gift"), 1, "Uma surpresa!")]
 
 
 static func prize_words(entries: Array) -> String:

@@ -96,11 +96,9 @@ func _run() -> void:
 func calm() -> void:
 	for i in 2:
 		await frames(6)
-		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 			(main.get(member) as CanvasLayer).hide()
 		(main.get("_modal_queue") as Array).clear()
-		(main.get("_quest_rewards") as Array).clear()
-		main.set("_chapter_done", 0)
 		root.get_node("Events").emit_signal("sheet_close_requested")
 		while notice.queued() > 0 or notice.showing() != "":
 			notice.finish_current()

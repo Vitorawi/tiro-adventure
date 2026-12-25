@@ -844,11 +844,22 @@ func walk_baggage_error() -> String:
 	return pending_blocked_text(plan)
 
 
+const PRIZE_SOURCES := ["quest", "chapter", "today", "recipe", "weekly", "week_line", "week_challenge"]  # recibos de prêmio de missão
+
 ## Guarda sozinho o que cabe da bagagem (ao voltar, ao carregar o save e a cada tick, assim que houver espaço). O que não
 ## couber continua seguro em `pending_return.left`. Idempotente: sem bagagem ou sem espaço não faz nada.
 func _auto_store_baggage() -> void:
 	if walk_ready() and walk_baggage_error() == "":
 		claim_walk_baggage()
+	_store_waiting_prizes()
+
+
+## O prêmio de missão que não coube entra assim que abre espaço: o passo seguinte pode precisar dele. Os achados dos
+## passeios que sobraram esperam o toque: entrando sozinhos, tomavam para sempre o lugar que a pessoa abre no baú.
+func _store_waiting_prizes() -> void:
+	for id: String in economy.pending.keys():
+		if str(economy.pending[id].get("source", "")) in PRIZE_SOURCES and pending_reward_error(id) == "":
+			claim_pending_rewards(id)
 
 
 ## Guarda na Mochila o que cabe da bagagem; o resto continua esperando, sem perder nem repetir nada.

@@ -3,7 +3,7 @@
     "count": 3,
     "missions": {
       "harvest": {
-        "name": "Colha no sítio",
+        "name": "Colher na horta",
         "description": "Colha os canteiros do sítio.",
         "goal": {
           "key": "harvest",
@@ -20,7 +20,7 @@
         "player_xp": 5
       },
       "fish": {
-        "name": "Pesque na lagoa",
+        "name": "Pescar na lagoa",
         "description": "Pesque peixes na lagoa do sítio.",
         "goal": {
           "key": "fish",
@@ -40,7 +40,7 @@
         }
       },
       "cook": {
-        "name": "Prepare lotes",
+        "name": "Fazer e pegar produtos",
         "description": "Faça e pegue lotes nas estações.",
         "goal": {
           "key": "production_jobs",
@@ -62,7 +62,7 @@
         }
       },
       "order": {
-        "name": "Encomenda de vizinho",
+        "name": "Entregar encomenda",
         "description": "Entregue encomendas na feira.",
         "goal": {
           "key": "orders",
@@ -90,7 +90,7 @@
     "missions": {
       "big_harvest": {
         "npc": "bloblo",
-        "name": "Grande colheita",
+        "name": "Colher na horta",
         "description": "Colha os canteiros do sítio.",
         "goal": {
           "key": "harvest",
@@ -114,7 +114,7 @@
       },
       "big_fish": {
         "npc": "bloblo",
-        "name": "Um peixe grande",
+        "name": "Pescar um peixe grande",
         "description": "Pesque um peixe grande na lagoa.",
         "goal": {
           "key": "fish_size:large",
@@ -135,7 +135,7 @@
       },
       "many_fish": {
         "npc": "bloblo",
-        "name": "Pescaria",
+        "name": "Pescar na lagoa",
         "description": "Pesque vários peixes na lagoa.",
         "goal": {
           "key": "fish",
@@ -159,7 +159,7 @@
       },
       "chef_week": {
         "npc": "lais",
-        "name": "Chef da semana",
+        "name": "Fazer e pegar produtos",
         "description": "Faça e pegue lotes nas estações.",
         "goal": {
           "key": "production_jobs",
@@ -185,7 +185,7 @@
       },
       "orders_week": {
         "npc": "merchant",
-        "name": "Freguês fiel",
+        "name": "Entregar encomendas",
         "description": "Entregue encomendas na feira.",
         "goal": {
           "key": "orders",

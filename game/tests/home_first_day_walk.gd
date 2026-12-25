@@ -11,7 +11,7 @@ const LIMIT := 170.0
 ## Voltar tantas vezes à mesma situação também é travar (ex.: um toque que leva para outra aba).
 const REPEAT := 5
 ## Botões que fecham ou seguem um cartão grande, na ordem de preferência.
-const CARD_BUTTONS := ["CloseCeremony", "RewardGo", "UnlockGo", "UnlockClose", "Primary", "RewardLater"]
+const CARD_BUTTONS := ["CloseCeremony", "Primary"]
 ## Botões de folha (compra, conversa) quando o guia não está apontando para nada.
 const SHEET_BUTTONS := ["BuildUpgrade", "IntroductionNext", "IntroductionGo", "GrowButton", "ClaimQuest_*", "QuestGo_*"]
 
@@ -229,7 +229,14 @@ func _act() -> String:
 		return "volta ao Tiro para pegar o prêmio"
 	if quest() == "lais_first_crops" and str(main.get("_current_screen")) == "map":
 		return await _farm_alone()
-	for button_name: String in ["StepClaim", "StepGo"]:
+	# Painel de consulta aberto (ex.: "Hoje") sem guia pedindo nada: fecha no X.
+	var panel := main.find_child("TodayScreen", true, false)
+	if panel != null:
+		var close := panel.find_child("CloseButton", true, false) as Control
+		if close != null:
+			await tap_node(close)
+			return "fecha o painel"
+	for button_name: String in ["StepOpen", "StepClaim", "StepGive", "StepGo"]:
 		var button := seen(button_name)
 		if button != null:
 			await tap_node(button)

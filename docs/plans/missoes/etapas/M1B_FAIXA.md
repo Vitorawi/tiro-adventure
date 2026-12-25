@@ -16,7 +16,7 @@ Duas partes: **parte 1, o desenho** (seção 2: só `speaker_strip.gd`, a vitrin
 | 2 | fala de lição (`show_voice`) | como a home fez | | Entendi ou nada |
 | 3 | caixinha (`chapter_box()`) | quem fechou o capítulo, dourada | Fim do capítulo! | **Abrir** (verde) |
 | 4 | prêmios (`prizes_waiting()`) | quem entrega, dourada, com os prêmios | "Completou!" ou o `title`; vários: "3 prontas!" | **Pegar** / **Pegar tudo** (verde) |
-| 5 | presente na mão que não é do pedido da vez (`deliverable_gifts()`) | o item | É para o Tiro! | **Dar** (verde) |
+| 5 | só no Mapa: presente na mão que não é do pedido da vez (`deliverable_gifts()`); na aba Tiro quem pede é o balão dele, da home | o item | É para o Tiro! | **Dar** (verde) |
 | 6 | novidade (`QuestBoard.news()`) | o desenho dela | A Praça abriu! | **Ir** |
 | 7 | pedido (`QuestBoard.current()`) | quem pede | a frase do passo da vez | **Ir**, **Dar** (verde) ou **Ver** (sem destino: abre a ajuda) |
 | | nada | a faixa some | | |

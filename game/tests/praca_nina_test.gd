@@ -88,7 +88,8 @@ func _run() -> void:
 	await frames(2)
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
-	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento")
+	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # a coleira vem na caixinha do capítulo 11
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await frames(4)
@@ -143,24 +144,17 @@ func _give_leash() -> void:
 		return
 	give.pressed.emit()
 	check(int(state.get("inventory").call("count", "first_leash")) == 0, "a coleira foi para o Tiro")
-	var celebration := main.get("_celebration") as CanvasLayer
 	var waited := 0
-	while not celebration.visible and waited < 40:
+	while bool(main.get_node("Sheet").call("is_open")) and waited < 40:
 		waited += 1
 		await create_timer(0.1).timeout
 	check(not bool(main.get_node("Sheet").call("is_open")), "a tela da coleira fechou")
-	check(celebration.visible and waited < 20, "o convite abre logo (%d)" % waited)
-	var title := celebration.find_child("RibbonTitle", true, false) as Label
-	check(title != null and title.text == "Coleira no Tiro!", "título do convite")
-	var go := celebration.find_child("Primary", true, false) as Button
-	check(go != null and go.text in ["Ir até a Praça", "Ir"], "botão do convite")
+	check(main.find_child("ModalCard", true, false) == null, "a coleira não abre convite: a faixa traz o próximo pedido")
 	_rest()
-	if go == null:
-		return
-	go.pressed.emit()
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "o Ir da faixa leva à Praça")
 	await frames(8)
 	var walk := game()
-	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "o convite começa a ida direto, sem tela no meio")
+	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "o Ir começa a ida direto, sem tela no meio")
 	if walk != null:
 		walk.call("cancel")
 	await frames(8)

@@ -182,7 +182,7 @@ func _run() -> void:
 	var lessons := {}
 	for lesson: Dictionary in db.week_tutorials:
 		lessons[str(lesson.id)] = lesson
-	var wanted := {"home_tour": "welcome", "home_claim": "welcome", "home_feed": "lais_feed", "home_bath": "lais_bath", "home_play": "lais_play", "home_bed": "lais_bed",
+	var wanted := {"home_tour": "welcome", "home_feed": "lais_feed", "home_bath": "lais_bath", "home_play": "lais_play", "home_bed": "lais_bed",
 		"home_growth": "lais_growth", "home_grow": "growth_1_puppy", "home_album": "lais_photo"}
 	for id: String in wanted:
 		check(lessons.has(id) and str(lessons[id].get("quest", "")) == str(wanted[id]), "lição %s presa ao passo %s" % [id, wanted[id]])

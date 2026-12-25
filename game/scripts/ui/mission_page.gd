@@ -16,6 +16,7 @@ const NEWS_H := 212.0
 const NEWS_W := 300.0
 const SWAY := 4.4
 const RAY_TURN := 26.0
+const NEWS_SEEN_MS := 1500  # novidade à vista por isso e a aba fechada = vista (como na faixa)
 
 var _anim := HomeAnim.new()
 var _home := TextureRect.new()
@@ -44,8 +45,10 @@ var _replay := ""
 var _content: Dictionary = {}
 var _mid := ""             # "", "news", "tiro" ou a pessoa
 var _mid_art: Texture2D
+var _sinking := false       # alguém descendo: nada toma o lugar do movimento até o próximo subir
 var _npc := ""             # dona do que está no meio
 var _lock := 0
+var _news_since := 0
 var _known_prizes: Array[String] = []
 var _known_news: Array[String] = []
 var _known_box := ""
@@ -111,6 +114,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	resized.connect(_place)
+	resized.connect(_on_visibility)  # nascida à vista e ainda sem tamanho: abre quando ele chegar
 	visibility_changed.connect(_on_visibility)
 	Events.state_changed.connect(_queue)
 	var pet := get_tree().root.find_child("PetScreen", true, false) as CanvasItem
@@ -154,7 +158,7 @@ func _wanted(key: String, data: Dictionary) -> String:
 # --- Abrir e fechar ----------------------------------------------------------------------------------------
 
 func _on_visibility() -> void:
-	var now := is_visible_in_tree()
+	var now := is_visible_in_tree() and size.x > 0.0 and size.y > 0.0
 	if now == _shown:
 		return
 	_shown = now
@@ -205,6 +209,8 @@ func _close() -> void:
 		_animator.process_mode = Node.PROCESS_MODE_DISABLED
 		_animator.drop_hidden_clips()
 	set_process(false)
+	if _sel.begins_with("news:") and Time.get_ticks_msec() - _news_since >= NEWS_SEEN_MS:
+		GameState.dismiss_news(_sel.trim_prefix("news:"))
 	if not _seen.is_empty():
 		var keys: Array[String] = _seen.duplicate()
 		_seen.clear()
@@ -411,6 +417,8 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 	var art: Texture2D = view.art
 	var same := mid == _mid and art == _mid_art
 	var changed := str(view.content.key) != str(_content.get("key", ""))
+	if changed and str(view.content.key).begins_with("news:"):
+		_news_since = Time.get_ticks_msec()
 	_npc = str(view.npc)
 	_set_faces(data)
 	var road := GameState.story_road()
@@ -419,7 +427,7 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 	_sync_road()
 	_set_mid(mid, art, mode == "enter")
 	_set_balloon(view.content, mode)
-	if same and changed and not mode.begins_with("deal") and _person.visible:
+	if same and changed and not mode.begins_with("deal") and _person.visible and not _anim.busy(&"person"):
 		_hop()
 	_set_rays(bool(view.content.get("gold", false)))
 	if _sel == "*" and _prize_people(data).size() > 1:
@@ -433,10 +441,10 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 ## {npc (dona), mid (quem aparece), art, content (o balão)}
 func _view(data: Dictionary) -> Dictionary:
 	if _sel == "box":
-		var box: Dictionary = data.box
-		var npc := _owner(box)
+		var npc := _owner(data.box)
+		# O que a caixinha dá é surpresa: só o desenho dela.
 		return _person_view(npc, _content_of("box", npc, "Fim do capítulo!", {"gold": true,
-			"prizes": QuestArt.prizes(box.rewards), "btn": "open", "btn_text": "Abrir"}))
+			"prizes": QuestArt.box_prize(), "btn": "open", "btn_text": "Abrir"}))
 	if _sel == "*" or _sel.begins_with("prize:"):
 		return _prize_view(data)
 	if _sel.begins_with("news:"):
@@ -562,7 +570,7 @@ func _set_faces(data: Dictionary) -> void:
 			var now: Dictionary = entry.steps[_step_of(entry)]
 			var part := 0.0 if bool(now.done) else float(now.have) / float(now.need)
 			level = (done + part) / float(entry.steps.size())
-			icon = HomeUi.tex("nova_sun") if entry.kind == "today" else QuestArt.goal(now.goal)
+			icon = QuestArt.icon("today") if entry.kind == "today" else QuestArt.goal(now.goal)
 			clock = 1 if int(entry.clock) > 0 else 0
 		ready[npc] = cards[0].begins_with("prize:") \
 			or (data.requests as Array).any(func(other: Dictionary) -> bool: return other.npc == npc and other.give)
@@ -591,9 +599,12 @@ func _set_mid(who: String, art: Texture2D, entering: bool) -> void:
 		_leave_tiro()
 	if who == "tiro":
 		if _person.visible and not entering:
-			_sink(func() -> void: _person.visible = false)
+			_sink(func() -> void:
+				_sinking = false
+				_person.visible = false)
 		else:
 			_anim.stop(&"person")
+			_sinking = false
 			_person.visible = false
 		_show_tiro()
 	elif _person.visible and not entering:
@@ -603,6 +614,7 @@ func _set_mid(who: String, art: Texture2D, entering: bool) -> void:
 
 
 func _sink(done: Callable) -> void:
+	_sinking = true
 	var from := _person.position.y
 	var to: float = (_person.get_meta("home", _person.position) as Vector2).y + _person.size.y * 1.05
 	_anim.run(&"person", 170, func(p: float) -> void:
@@ -623,6 +635,7 @@ func _arrive_person() -> void:
 
 ## Põe a textura de quem está no meio, já no lugar final.
 func _put_person() -> void:
+	_sinking = false
 	var texture := _mid_art
 	_person.visible = texture != null and _mid != "tiro"
 	if not _person.visible:
@@ -649,6 +662,8 @@ func _put_person() -> void:
 
 ## Movimentos da pessoa no lugar: quadros-chave de y, giro e escala (os do protótipo).
 func _act(ms: float, at: Array, lift: Array, turn: Array, stretch: Array) -> void:
+	if _sinking:
+		return
 	var home: Vector2 = _person.get_meta("home", _person.position)
 	_anim.run(&"person", ms, func(p: float) -> void:
 		_person.position.y = home.y + float(HomeAnim.keys(at, lift, p))
@@ -771,40 +786,32 @@ func _go() -> void:
 	if _sel.begins_with("news:"):
 		var news := QuestBoard.news()
 		GameState.dismiss_news(_sel.trim_prefix("news:"))
-		_leave_to(news.get("go", {}))
+		var to: Dictionary = news.get("go", {})
+		if not to.is_empty():
+			_leave_to(Places.go.bind(to))
 		return
 	var entry := QuestBoard.request(_sel)
 	if entry.is_empty():
 		return
-	QuestBoard.follow(_sel)
-	var to := QuestBoard.target(entry, _step_of(entry))
-	if not to.is_empty():
-		_leave_to(to)
-	elif str(entry.quest) != "":
-		TaskHelp.open("quest", str(entry.quest))
+	var step := _step_of(entry)
+	# Sem um lugar só ("Ver") é só o "Como fazer" por cima: a pessoa fica.
+	if QuestBoard.target(entry, step).is_empty():
+		QuestActions.go(entry, step)
 	else:
-		Events.screen_requested.emit(&"pet")
+		_leave_to(QuestActions.go.bind(entry, step))
 
 
-## Sair daqui para onde o pedido leva (a etapa seguinte faz a pessoa voar até a faixa).
-func _leave_to(go: Dictionary) -> void:
-	if not go.is_empty():
-		Places.go(go)
+## Sair daqui para onde o pedido leva (a etapa seguinte faz a pessoa voar até a faixa antes).
+func _leave_to(leave: Callable) -> void:
+	leave.call()
 
 
 func _give() -> void:
 	var entry := QuestBoard.request(_sel)
 	if entry.is_empty():
 		return
-	var goal: Dictionary = entry.steps[entry.now].goal
-	var origin := _balloon_center()
-	if str(goal.get("type", "")) == "week_delivered":
-		# Presente para o Tiro: vai até ele, para a pessoa ver ele ganhar.
-		Events.screen_requested.emit(&"pet")
-		GrowthUi.give(str(goal.key), origin)
-		return
 	_prefer_story = bool(entry.bone)
-	ProgressionUi.claim_quest_fx(str(entry.quest), origin)
+	QuestActions.give(entry, _balloon_center())
 
 
 func _claim() -> void:

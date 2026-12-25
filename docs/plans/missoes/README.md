@@ -8,14 +8,28 @@ principalmente foca nos primeiros capítulos e no segundo dentinho, principalmen
 sempre pensando deixar o mais clean possível, mais user-friendly, pra ficar bem bacana pra galera jogar." Então: capítulos 1 a 17 (Filhotinho e
 Dentinhos) com texto, desenho e novidade próprios; do 18 em diante, o genérico.
 
-**Onde parou (24/12/2026, noite):**
-- Contratos escritos: [M1](etapas/M1_REGRAS.md), [M1b](etapas/M1B_FAIXA.md), [M2](etapas/M2_TELA.md) e [M3](etapas/M3_MOVIMENTO.md).
-- **M1 parte A** (motor) e **M2a** (peças da tela) estão em construção, por dois ajudantes, em arquivos separados desta mesma worktree. Depois: M1 parte B (`QuestBoard`), M2b (a tela), juntar a E1b da home, M1b, M3, M4, M5.
-- Arte pronta: `tools/missoes_art.py` (novidades, pessoas, rostos, fundo suave, raios, ícones, carimbo, ossinho, caixinha, Tirinho) e `tools/missoes_ui_art.py` (balão, plaquinha, selos) → `game/assets/sprites/ui/missions/`;
-  tabela de desenhos em `game/data/quest_art.json`. A pasta está na lista de arte comprimida (`tools/web_lossy_imports.py`).
-- Fotos-alvo do protótipo: `build/missoes_jogo/alvo/` (`build/missoes_prototipo_fontes/alvo.py`). Textos da M4 prontos para aplicar: `build/missoes_jogo/textos_m4.py`.
-- Falta desenhar o **Guia** (o gerador de arte chegou ao limite do mês; até lá ele aparece com o retrato antigo em pixel).
-- Economia "antes": `build/economy/missoes/antes/` e `antes_praca/`.
+**Onde parou (25/12/2026, madrugada; nada publicado, nada enviado):** tudo só nesta worktree, em commit local de guarda.
+
+| Etapa | Situação |
+| --- | --- |
+| **M1** motor dos prêmios, `QuestBoard` | pronta; economia conferida (mesmo ritmo, cerca de 6% a mais de moedas na Praça, 0 erros) |
+| **M1b** a faixa no jogo | aplicada; testes da faixa PASS, menos os da lista abaixo |
+| **M2** a tela de Missões | visual pronto; faltava fechar os testes antigos da tela e separar `MissionStage` de `mission_page.gd` |
+| **M4** textos dos pedidos | aplicada, com o obrigado de cada pedido (`bye` em `quests.json`, padrão por pessoa em `npcs.json → strip.bye`; script `build/missoes_jogo/obrigados.py`) |
+| **M3** movimento | núcleo escrito e **nunca compilado nem visto**: `mission_dance.gd`, `mission_box.gd`, o Tirinho andando em `mission_road.gd`. Falta ligar: [M3](etapas/M3_MOVIMENTO.md), seção 8 |
+| **M5** conversa no mapa e limpeza | não começou |
+
+Próximos passos, nesta ordem:
+1. Testes que falhavam ao parar: `praca_ch12` a `praca_ch15_test` ("a faixa tem o Ir": o Ir não aparece em ~24 s; causa não achada, o auxiliar `strip_player.gd` imprime o estado da faixa), `daily_claim_touch_test`
+   ("resgate paga o total: 0 de 20"), `home_care_test` (sem resultado). `economy_sim_test` tem 9 falhas e `text_budget_test` reclama de fontes em arquivos de outras telas: **falta conferir se já eram assim** na versão no ar
+   (cópia para comparar em `.claude/worktrees/missoes_base`, commit `b3f095a2`; apagar depois). Rodar de novo `home_first_day_walk`: o Ir na Casa agora leva ao fogão.
+2. Ligar a M3 na faixa: `py -3 -X utf8 build/missoes_jogo/rascunho/aplica_m3_faixa.py --gravar` (sem `--gravar` só confere; encaixava em 25/12), depois `--import`. A parte da tela está na tabela da seção 8. Falta escrever o voo do que se colhe para dentro do pedido.
+3. Juntar a home nova já fechada (`6db9738c`, que também traz a versão no ar). Ensaio feito: só 7 arquivos conflitam, todos pequenos (`main.gd` em `_card_open`, `week_tutorial.gd`, `ato1_test`, `week_tutorial_test`, `test_areas.json`, `web_lossy_imports.py`, ROADMAP).
+   A home tirou três lições (`arrival`, `home_tour`, `home_claim`): a conta das lições muda.
+4. Filmes ao lado do protótipo, M5, `tools/web_lossy_imports.py`, `test.ps1 -Level etapa`, documentos, e só então pedir o OK do Vitor para publicar.
+
+Arte: `tools/missoes_art.py` e `tools/missoes_ui_art.py` → `game/assets/sprites/ui/missions/`, tabela em `game/data/quest_art.json`. Falta desenhar o **Guia** (o gerador de arte chegou ao limite do mês; até lá ele usa o retrato antigo em pixel).
+`game/tests/zz_home_tmp.gd` é rascunho de comparação: apagar.
 
 Pedido do Vitor: "Gostei muito do que o agente que repensa toda estrutura do início da home tá ficando muito bom. Quero que você se
 inspire no que ela tá fazendo, artefatos, estilo etc., e repensa toda a parte de missões, digo estilo de página, como direciona, como

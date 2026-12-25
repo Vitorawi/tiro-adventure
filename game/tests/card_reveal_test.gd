@@ -22,10 +22,7 @@ func _viewer() -> Control:
 func _clear_queue() -> void:
 	main.get("_modal_queue").clear()
 	main.get("_photo_queue").clear()
-	main.set("_announce_pending", false)
-	main.set("_chapter_done", 0)
-	main.set("_reward_not_before", 0)
-	for key in ["_welcome", "_celebration", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for key in ["_welcome", "_celebration", "_walk_result", "_growth_ceremony"]:
 		(main.get(key) as CanvasLayer).hide()
 
 func _close() -> void:

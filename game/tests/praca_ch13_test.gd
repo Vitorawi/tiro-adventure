@@ -54,11 +54,14 @@ func _stat(key: String) -> int:
 
 
 func _quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	# O toque que pega os prêmios que esperam (a faixa dourada chega na M1b).
+	state.call("take_prizes")
+	state.call("open_chapter_box")
 
 
 func game() -> Control:
@@ -120,16 +123,7 @@ func _pill_go(lesson: String = "") -> void:
 	var tutorial := main.find_child("WeekTutorial", true, false)
 	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
-	var button := main.find_child("NextStep", true, false) as Button
-	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela")
-	if button == null:
-		return
-	button.pressed.emit()
-	await create_timer(0.5).timeout
-	var go := main.find_child("StepCardGo", true, false) as Button
-	check(go != null, "o cartão do passo tem Ir")
-	if go != null:
-		go.pressed.emit()
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
 
 
@@ -165,6 +159,7 @@ func _run() -> void:
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
 	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # a coleira vem na caixinha do capítulo 11
 	_finish_chapter_twelve()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)

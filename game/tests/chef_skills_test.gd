@@ -226,7 +226,7 @@ func test_tutorial() -> void:
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.8).timeout
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_quest_reward", "_growth_ceremony"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		(main.get(member) as Node).call("hide")
 	main.set("_modal_queue", [] as Array[Callable])
 	var guide: Node = main.find_child("WeekTutorial", true, false)

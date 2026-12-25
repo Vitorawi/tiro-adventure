@@ -27,7 +27,7 @@ func node(node_name: String) -> Control:
 
 
 func quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()

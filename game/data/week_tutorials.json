@@ -54,22 +54,6 @@
       "point": true
     },
     {
-      "id": "home_claim",
-      "day": 1,
-      "title": "Pegar o prêmio",
-      "format": "hand",
-      "text": "Quando um passo fica pronto, toque em Pegar no cartão do alto para receber o prêmio.",
-      "steps": [
-        {
-          "target": "StepClaim",
-          "say": "Pronto! Toque em Pegar para receber e ir para o próximo passo."
-        }
-      ],
-      "done": "quests",
-      "after": "home_tour",
-      "quest": "welcome"
-    },
-    {
       "id": "home_feed",
       "day": 1,
       "title": "Dar comida",
@@ -590,7 +574,7 @@
       "id": "coop",
       "day": 4,
       "title": "Kit do galinheiro",
-      "format": "new",
+      "format": "hand",
       "text": "Na banca, escolha o kit do galinheiro e confirme. Toque em Ir para ver o galinheiro montado no local marcado.",
       "steps": [
         {
@@ -738,7 +722,7 @@
       "id": "orchard",
       "day": 7,
       "title": "Pomar",
-      "format": "new",
+      "format": "hand",
       "text": "Toque na macieira ou bananeira para colher. A fruta volta depois de duas horas.",
       "steps": [
         {

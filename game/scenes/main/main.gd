@@ -35,15 +35,9 @@ var _bag_dot: Label  # presente esperando espaço na Mochila
 ## Quem pede para esconder a linha 2 do HUD (além dos bloqueios automáticos: folha, bandeja, viagem, cartões).
 var _row2_blockers: Dictionary = {}
 var _row2_was_hidden := false
-var _quest_reward: CanvasLayer
-var _quest_rewards: Array[Dictionary] = []
 const CARE_MAX_WAIT := 10000
 var _care_since := -1
-var _reward_not_before := 0
 var _celebration: CanvasLayer
-## Capítulo concluído nesta leva de missões (0 = nenhum); o anúncio sai uma vez, no fim do frame.
-var _chapter_done: int = 0
-var _announce_pending: bool = false
 ## Cartões modais esperando a vez (crescimento, bem-vindo de volta): um por vez, depois da introdução/comemorações.
 var _modal_queue: Array[Callable] = []
 var _dig_piece: Dictionary = {}  # pedaço de receita da cavada atual (vai junto no balão do achado)
@@ -77,8 +71,6 @@ func _ready() -> void:
 	Events.world_requested.connect(_on_world_requested)
 	_celebration = load("res://scenes/ui/celebration/celebration.tscn").instantiate()
 	add_child(_celebration)
-	_quest_reward = load("res://scenes/ui/quest_reward/quest_reward.tscn").instantiate()
-	add_child(_quest_reward)
 	add_child(CollectFx.new())
 	_welcome = load("res://scenes/ui/welcome_back/welcome_back.tscn").instantiate()
 	add_child(_welcome)
@@ -89,19 +81,15 @@ func _ready() -> void:
 	add_child(_growth_ceremony)
 	Events.grew.connect(func(_phase: String) -> void: _check_growth_ceremonies())
 	Events.state_changed.connect(_check_growth_ceremonies)
-	_growth_ceremony.closed.connect(_growth_unlocks)
 	Events.walk_collected.connect(func(result: Dictionary) -> void:
-		_queue_modal(func() -> void: _walk_result.show_result(result))
-		_queue_modal(func() -> void: _announce()))
+		_queue_modal(func() -> void: _walk_result.show_result(result)))
 	# Voltou com o jogo fechado: o resultado já foi aplicado ao carregar; o cartão sai uma vez só da marca salva.
 	if GameState.walk_result_unseen():
 		var unseen := GameState.walk_result_view()
 		_queue_modal(func() -> void: _walk_result.show_result(unseen))
-		_queue_modal(func() -> void: _announce())
 	Events.leash_walk_finished.connect(func(result: Dictionary) -> void:
 		var view := WalkResult.leash_view(result)
-		_queue_modal(func() -> void: _walk_result.show_result(view))
-		_queue_modal(func() -> void: _announce()))
+		_queue_modal(func() -> void: _walk_result.show_result(view)))
 	Events.trick_learned.connect(func(id: String) -> void:
 		if not GameState.trick_is_lesson(id) and find_child("TrickTraining", true, false) == null:
 			# Truque novo da Nina não é marco: aviso dourado pequeno com o ícone do truque (tela grande só para crescer).
@@ -164,12 +152,8 @@ func _ready() -> void:
 		_check_week_cards()
 		_flush_modals())
 	add_child(modal_timer)
-	Events.quest_completed.connect(_on_quest_completed)
 	Events.keepsake_given.connect(_on_keepsake_given)
-	Events.chapter_completed.connect(_on_chapter_completed)
 	Events.state_changed.connect(_refresh_guide)
-	_gifts_known.assign(GameState.deliverable_gifts())  # o que já estava à espera ao abrir o jogo não vira cartão
-	Events.state_changed.connect(_schedule_gift_check)
 	_build_tasks_badge()
 	_refresh_guide()
 	Events.moment_gained.connect(_on_moment_gained)
@@ -269,27 +253,7 @@ func _check_growth_ceremonies_inner() -> void:
 			_growth_ceremony.open(phase))
 
 
-## Depois da cerimônia de crescer: as novidades que ela segurou saem numa folha só.
-func _growth_unlocks() -> void:
-	# Dentinhos: as novidades esperam o cartão do capítulo 12 (uma tela só, sem "Novo!" colado na cerimônia).
-	if GameState.growth.phase == "teething": return
-	if GameState.new_unlocks().is_empty(): return
-	_queue_modal(func() -> void:
-		var keys: Array[String] = []
-		keys.assign(GameState.new_unlocks())
-		if keys.is_empty(): return
-		_celebration.show_unlocks(keys)
-		GameState.mark_seen(keys))
-
-
-## Há cerimônia de crescer ainda não vista (pronta para abrir ou esperando o Tiro acordar).
-func _growth_pending() -> bool:
-	for phase: String in GameState.growth.ceremonies:
-		if not bool(GameState.growth.ceremonies[phase].get("seen", false)):
-			return true
-	return false
-
-
+## Há cerimônia de crescer marcada para abrir agora: a faixa e o cartão da semana esperam por ela.
 func _week_card_waits_for_growth() -> bool:
 	for phase: String in _growth_queued:
 		var ceremony: Dictionary = GameState.growth.ceremonies.get(phase, {})
@@ -357,9 +321,8 @@ func _recipe_piece_notice() -> void:
 
 ## Abre o próximo cartão quando nada está na tela (introdução, comemoração ou outro cartão).
 func _flush_modals() -> void:
-	if _modal_queue.is_empty() or _announce_pending or _chapter_done > 0:
+	if _modal_queue.is_empty():
 		return
-	if Time.get_ticks_msec() < _reward_not_before: return
 	if food_wheel_open or CardViewer.is_open() or _card_open():
 		return
 	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running():
@@ -384,29 +347,29 @@ func _waiting_care() -> bool:
 
 ## Algum cartão grande (introdução, comemoração, boas-vindas, volta do passeio, cerimônia) está na tela.
 func _card_open() -> bool:
-	return (is_instance_valid(_intro) and _intro.is_inside_tree()) or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or _quest_reward.visible or PackGate.current() != null
+	return (is_instance_valid(_intro) and _intro.is_inside_tree()) or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or PackGate.current() != null
+
+
+## Há um cartão aberto ou esperando para abrir, ou um prêmio acabou de chegar na faixa. As lições esperam por isso:
+## primeiro a pessoa pega o prêmio com calma, e só então vem a explicação.
+func story_card_pending() -> bool:
+	return card_waiting() or _hud.next_step.holding()
+
+
+## Só os cartões: a lição que já começou não para por um prêmio que chegou na faixa (ela termina de falar antes).
+func card_waiting() -> bool:
+	return _card_open() or not _modal_queue.is_empty()
 
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
-## Há uma tela da história (prêmio do passo, capítulo, "Novo!") esperando para abrir ou aberta.
-## As lições esperam por ela: primeiro a missão, depois o "Ir", e só então a explicação.
-func story_card_pending() -> bool:
-	return _card_open() or _announce_pending or _chapter_done > 0 or not _modal_queue.is_empty()
-
-
 func notice_blocked() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() or _announce_pending or _chapter_done > 0
+	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
 
 
-## O aviso sai na faixa do topo (aba Tiro livre) ou embaixo (outras abas, folha, painel, bandeja ou mini-cartão
-## aberto). Com a roda de comidas a faixa aparece só para o aviso.
+## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
+## mini-cartão aberto). Com a roda de comidas a faixa aparece só para o aviso.
 func notice_in_strip() -> bool:
-	if _current_screen != &"pet" or not _hud.visible:
-		return false
-	for key: String in _row2_blockers:
-		if key != "food_wheel":
-			return false
-	return not (get_node("Sheet") as Control).call("is_open") and ActionTray.current == null and FarmDock.current() == null \
+	return _hud.visible and _hud.next_step.notices_here and (not _row2_covered() or _only_food_wheel()) \
 		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
 
 
@@ -502,7 +465,8 @@ func set_row2_blocker(key: String, on: bool) -> void:
 
 ## Sem pílula do próximo passo nem peça da tela, a linha 2 de Missões e Mochila fica vazia: recolhe e o conteúdo sobe.
 func _row2_empty() -> bool:
-	return _current_screen in [&"tasks", &"bag"] and not _hud.next_step.visible and not _hud.row2_right_used()
+	return _current_screen in [&"tasks", &"bag"] and not _hud.next_step.visible and not _hud.next_step.has_voice() \
+		and not _hud.row2_right_used()
 
 
 ## Só a roda de comidas recolhe a linha 2: a lição ainda pode falar na faixa (o Tiro sobe, mas não chega nela).
@@ -511,11 +475,16 @@ func _only_food_wheel() -> bool:
 		and not (get_node("Sheet") as Control).call("is_open")
 
 
-## A linha 2 está recolhida (folha, seletor, bandeja, viagem, cartão, bloqueio por chave ou vazia).
+## Algo cobre a linha 2: folha, seletor, bandeja, viagem, cartão (ou a cerimônia que vai abrir) ou bloqueio por chave.
+func _row2_covered() -> bool:
+	return not _row2_blockers.is_empty() or _card_open() or _week_card_waits_for_growth() \
+		or (get_node("Sheet") as Control).call("is_open") or ActionTray.current != null or FarmDock.current() != null \
+		or %WorldsScreen.is_traveling() or (%WorldsScreen.is_visible_in_tree() and %WorldsScreen.is_map_open())
+
+
+## A linha 2 está recolhida: coberta por algo ou vazia.
 func _row2_hidden() -> bool:
-	return _row2_empty() or not _row2_blockers.is_empty() or _card_open() or (get_node("Sheet") as Control).call("is_open") \
-		or ActionTray.current != null or FarmDock.current() != null or %WorldsScreen.is_traveling() \
-		or (%WorldsScreen.is_visible_in_tree() and %WorldsScreen.is_map_open())
+	return _row2_empty() or _row2_covered()
 
 
 func _check_row2() -> void:
@@ -642,7 +611,11 @@ func show_screen(id: StringName) -> void:
 	_current_screen = id
 	# Na aba Tiro as peças flutuam: sem encaixar no pixel, senão andam aos saltos.
 	get_viewport().snap_2d_transforms_to_pixel = id != &"pet"
-	_hud.next_step.shown_on_screen = id == &"pet"
+	# A faixa: a história, os prêmios e as novidades no Tiro e no Mapa (e o presente na mão, que no Tiro é o balão dele que
+	# pede); em Missões a tela já mostra tudo e a faixa só avisa; na Mochila os avisos saem embaixo.
+	_hud.next_step.notices_here = id != &"bag"
+	_hud.next_step.gifts_here = id == &"map"
+	_hud.next_step.shown_on_screen = id in [&"pet", &"map"]
 	_sync_strip_room()
 	set_tab_joined(id == &"pet")
 	GameState.note_screen_opened(String(id))
@@ -769,7 +742,7 @@ func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 		_quests_ready = GameState.ready_quest_count()
 	var count := _quests_ready + GameState.ready_routine_count()
 	_tasks_badge.text = str(count)
-	_tasks_badge.visible = count > 0
+	_tasks_badge.visible = count > 0 and _current_screen != &"tasks"
 	# Bolinha na aba Tiro: ele quer algo lá (comidinha, presente, crescer) ou há foto nova.
 	_pet_dot.visible = _current_screen != &"pet" and (MealUi.asking_period() != "" or not GameState.deliverable_gifts().is_empty() \
 			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()))
@@ -829,149 +802,13 @@ func _refresh_guide_inner() -> void:
 	# O próximo passo (linha 2 do HUD) chama o olhar para a história; a aba Missões não pulsa mais.
 
 
-func _on_quest_completed(id: String) -> void:
-	var quest: Dictionary = Database.quests[id]
-	_reward_not_before = Time.get_ticks_msec() + (0 if Motion.reduced else int(Motion.FLY * 1000))
-	if not quest.get("claim_sheet", true):
-		pass  # passo de transição entregue sozinho e sem aviso: a história segue direto (ex.: a vovó já se apresenta)
-	elif quest.get("kind", "") == "main":
-		_quest_rewards.append({"id": id, "next": GameState.progress.current_main_quest()})
-	else:
-		# Marco de personagem que também é passo da história (`shared_with`): o aviso "Passo concluído" sai igual.
-		for main_id: String in Database.quests:
-			var main_quest: Dictionary = Database.quests[main_id]
-			if main_quest.get("kind", "") == "main" and str(main_quest.get("shared_with", "")) == id and GameState.progress.claimed_quests.has(main_id):
-				_quest_rewards.append({"id": main_id, "next": GameState.progress.current_main_quest()})
-				break
-		for item: String in quest.get("rewards", {}).get("items", {}):
-			if Database.items.get(item, {}).get("category", "") == "keepsake":
-				_gifts_carded.append(item)  # o cartão do presente já cuida do "Dar ao Tiro": a checagem não repete
-				_queue_modal(_celebration.show_gift.bind(item, str(quest.get("npc", ""))))
-	_schedule_announce()
-
-
-## Itens que o crescimento pede e já estão na mão: quando UM chega (colhido da bancada, prêmio...), abre o cartão com
-## "Dar ao Tiro". Chegou junto com cerimônia de crescimento, fim de capítulo ou passo concluído: sem cartão
-## (o botão "Dar" da tela do Tiro já o mostra), para não empilhar telas.
-var _gifts_known: Array[String] = []
-var _gifts_carded: Array[String] = []
-var _gift_check_pending := false
-
-
-func _schedule_gift_check() -> void:
-	if _gift_check_pending: return
-	_gift_check_pending = true
-	_check_gifts.call_deferred()
-
-
-func _check_gifts() -> void:
-	_gift_check_pending = false
-	var now: Array[String] = GameState.deliverable_gifts()
-	var busy := _growth_pending() or _chapter_done > 0 or not _quest_rewards.is_empty()
-	for item: String in now:
-		if item in _gifts_known: continue
-		if item in _gifts_carded:
-			_gifts_carded.erase(item)
-		elif not busy:
-			_queue_modal(_gift_card.bind(item))
-	_gifts_known = now
-
-
-func _gift_card(item: String) -> void:
-	if GameState.deliverable_gifts().has(item):  # ainda vale: pode ter sido dado enquanto o cartão esperava na fila
-		_celebration.show_for_tiro(item)
-
-## Tira o aviso "Passo concluído" de um passo (o painel de crescimento entrega e cresce no mesmo toque).
-func drop_quest_reward(id: String) -> void:
-	for index in range(_quest_rewards.size() - 1, -1, -1):
-		if str(_quest_rewards[index].id) == id:
-			_quest_rewards.remove_at(index)
-
-## Item dado ao Tiro: a folha do item fecha (senão sobraria "Você não tem"). Se a entrega fez a história andar para uma
-## caminhada (a coleira), o cartão já convida e o "Ir" dele começa na hora, sem voltar à tela principal.
+## Item dado ao Tiro: a folha do item fecha (senão sobraria "Você não tem") e um aviso dourado agradece. Se a entrega
+## completou o passo da história, quem comemora é a própria faixa, com o prêmio e o próximo pedido.
 func _on_keepsake_given(item: String, advanced: bool) -> void:
-	var next := GameState.progress.displayed_main_quest()
-	if advanced and next != "" and Places.quest_target(next).has("leash"):
-		_close_for_card()
-		_queue_modal(_celebration.show_given.bind(item, next))
-	else:
-		if GameState.inventory.count(item) == 0 and bool(get_node("Sheet").call("is_open")):
-			Events.sheet_close_requested.emit()
+	if GameState.inventory.count(item) == 0 and bool(get_node("Sheet").call("is_open")):
+		Events.sheet_close_requested.emit()
+	if not advanced:
 		_notice.notify("gold", "%s: o Tiro adorou!" % Database.item_name(item), Database.item_icon(item))
-
-
-func _on_chapter_completed(index: int) -> void:
-	_chapter_done = index
-	_schedule_announce()
-
-
-func _schedule_announce() -> void:
-	if not _announce_pending:
-		_announce_pending = true
-		_announce.call_deferred()
-
-
-## Fim do quadro da história. Tela grande só para marco (crescer e fim de capítulo); o resto é aviso leve:
-## - capítulo: cartão com as novidades, SALVO quando termina junto com um crescimento (só a cerimônia; as novidades
-##   saem depois dela, numa folha só);
-## - novidades sem capítulo: UMA folha "Novo!" com todas;
-## - só passo concluído: aviso "Passo concluído ✓" (um por quadro) e um pulinho na pílula do próximo passo.
-func _announce() -> void:
-	_announce_pending = false
-	var unlocks: Array[String] = []
-	unlocks.assign(GameState.new_unlocks())
-	var chapter := _chapter_done
-	_chapter_done = 0
-	var steps := _quest_rewards.duplicate()
-	_quest_rewards.clear()
-	var growth_waits := _growth_pending()
-	var praca := GameState.growth.phase_index() >= GameState.growth.phase_index("teething")
-	var growth_step := false
-	for entry: Dictionary in steps:
-		for goal: Dictionary in Database.quests[str(entry.id)].get("goals", []):
-			if goal.get("type", "") == "growth": growth_step = true
-	if chapter > 0 or not steps.is_empty():
-		# O cartão de origem não deve reaparecer depois de pegar o prêmio nem de "Ir".
-		for catcher: Node in find_children("PopoverCatcher", "Control", true, false):
-			(catcher as Control).hide()
-			catcher.queue_free()
-	var modal := false
-	if growth_waits:
-		pass  # a cerimônia vem primeiro; as novidades ficam para depois dela (`_growth_unlocks`)
-	elif chapter > 0 and not growth_step:
-		modal = true
-		_close_for_card()
-		# Do Dentinhos em diante o cartão do capítulo é o ÚNICO lugar das novidades, e só com as que o jogador ainda não usou.
-		var shown: Array[String] = GameState.chapter_unlock_list(unlocks) if praca else unlocks
-		_queue_modal(func() -> void:
-			Events.sheet_close_requested.emit()
-			_celebration.show_chapter(chapter, shown))
-	elif not unlocks.is_empty() and not praca:
-		modal = true
-		_close_for_card()
-		_queue_modal(func() -> void:
-			Events.sheet_close_requested.emit()
-			_celebration.show_unlocks(unlocks))
-	if not growth_waits and not unlocks.is_empty() and (not praca or (chapter > 0 and not growth_step)): GameState.mark_seen(unlocks)
-	if not modal and not growth_waits and not steps.is_empty():
-		_hud.next_step.flash_done()
-		_pulse_next_step()
-
-
-func _close_for_card() -> void:
-	ActionTray.close_current(true)
-	CookPanel.close_current(true)
-	Events.sheet_close_requested.emit()
-
-
-## Pulinho na pílula do próximo passo (linha 2 do HUD): chama o olhar para o que vem agora.
-func _pulse_next_step() -> void:
-	var step := _hud.next_step
-	if Motion.reduced or step == null or not step.is_visible_in_tree(): return
-	step.pivot_offset = step.size / 2.0
-	var tween := step.create_tween()
-	tween.tween_property(step, "scale", Vector2(1.08, 1.08), 0.12).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(step, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 ## Dia completo: aviso com a patinha (toque abre a folha Hoje) e uma patinha voando até o potinho do HUD.
@@ -992,10 +829,10 @@ func _day_complete_notice() -> void:
 		_pop_pot())
 
 
-## Degrau de coragem: "O Tiro está Valente!" em dourado; o ícone do aviso é o do Tiro (medalhão na etapa 09).
+## Degrau de coragem: "O Tiro está Valente!" em dourado, com a medalha do degrau.
 func _courage_notice(level: int) -> void:
 	var text := str(Database.courage.get("level_notice", "O Tiro está {name}!")).replace("{name}", GameState.courage_name(level))
-	_notice.notify("gold", text, UiKit.ui_icon("tab_pet"))
+	_notice.notify("gold", text, CourageUi.art("courage", "courage_medal_%d" % level))
 
 
 ## Nível de cozinheiro: aviso com o ícone da habilidade; tocar abre o Livro de receitas.

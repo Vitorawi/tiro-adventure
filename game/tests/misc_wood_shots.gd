@@ -68,7 +68,7 @@ func _audit(shot_name: String, area: Control, below_hud := true, max_green := 1)
 
 
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()

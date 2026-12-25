@@ -91,7 +91,7 @@
   ],
   "daily": {
     "sun": {
-      "label": "Comidinha do dia",
+      "label": "Dar a comida do dia",
       "target": 1,
       "go": {
         "meal": true
@@ -101,7 +101,7 @@
       }
     },
     "moon": {
-      "label": "Comidinha da noite",
+      "label": "Dar a comida da noite",
       "target": 1,
       "go": {
         "meal": true
@@ -111,7 +111,7 @@
       }
     },
     "play": {
-      "label": "Brincar duas vezes",
+      "label": "Brincar com ele",
       "target": 2,
       "day": 1,
       "go": {
@@ -126,7 +126,7 @@
       }
     },
     "new_dish": {
-      "label": "Dar um prato que ele nunca provou",
+      "label": "Dar um prato novo",
       "target": 1,
       "day": 1,
       "upgrade": "stove",
@@ -141,7 +141,7 @@
       }
     },
     "harvest": {
-      "label": "Colher seis produtos",
+      "label": "Colher na horta",
       "target": 6,
       "day": 1,
       "go": {

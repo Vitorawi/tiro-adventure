@@ -80,7 +80,7 @@ func stat(id: String) -> int:
 
 ## Tira da frente cartões, guia e a fala (que fica 3,5 s no lugar do balão).
 func quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()

@@ -13,8 +13,6 @@ func _initialize() -> void:
 	create_timer(160).timeout.connect(func() -> void: quit(1))
 
 func quiet() -> void:
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 	main.set("_modal_queue", [] as Array[Callable])
 	main.set("_photo_queue", [] as Array[String])
 	for member: String in ["_celebration", "_welcome", "_walk_result"]: main.get(member).hide()

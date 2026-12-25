@@ -1,12 +1,14 @@
 extends SceneTree
-## Grupos de missões, personagem recolhido/aberto e avisos de prêmio disponível.
+## Missões por pessoa: um rosto por quem pede, trocar de pessoa, prêmio avisado no rosto e as coisas do dia e da semana.
 var failures := 0
 var main: Control
-var tasks: Control
+var page: Control
 var state: Node
+var board: GDScript
 
 func _initialize() -> void:
 	_run.call_deferred()
+	create_timer(200).timeout.connect(func() -> void: quit(1))
 
 func frames() -> void:
 	for i in 5: await process_frame
@@ -18,7 +20,7 @@ func check(ok: bool, message: String) -> void:
 
 func clear_modals() -> void:
 	main.set("_modal_queue", [] as Array[Callable])
-	for member: String in ["_celebration", "_welcome", "_growth_ceremony", "_walk_result", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_growth_ceremony", "_walk_result"]:
 		var modal: CanvasLayer = main.get(member)
 		if modal: modal.hide()
 	main.find_child("Toast", true, false).hide()
@@ -33,72 +35,81 @@ func capture(id: String) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	root.get_texture().get_image().save_png(folder.path_join("%s_%d.png" % [id, root.size.x]))
 
+func shown() -> Dictionary:
+	return page.get("_content")
+
+## Tudo o que está aberto aparece: rostos e balão dentro da tela, alvo de dedo.
+func fits(context: String) -> void:
+	var screen := page.get_global_rect()
+	var balloon := page.find_child("MissionBalloon", true, false) as Control
+	check(balloon.visible and screen.grow(1.0).encloses(balloon.get_global_rect()), context + ": balão inteiro")
+	for npc: String in board.call("people"):
+		var tile := page.find_child("Face_" + npc, true, false) as Control
+		if (page.find_child("MissionFaces", true, false) as Control).visible:
+			check(tile != null and tile.is_visible_in_tree() and screen.grow(1.0).encloses(tile.get_global_rect()) and tile.size.y >= 44.0, context + ": rosto " + npc)
+
 func _run() -> void:
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()
 	state = root.get_node("GameState")
+	board = load("res://scripts/ui/quest_board.gd")
 	state.call("reset")
 	state.get("progress").seen.intro = true
 	Motion.reduced = true
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await frames()
-	tasks = main.find_child("TasksScreen", true, false)
-	main.call("show_screen", &"tasks")
-	state.get("progress").stats["arrival_box"] = 1
-	state.get("progress").stats["home_tour"] = 1
-	state.call("_changed")
-	await frames()
-	check(tasks.find_child("GroupTabs", true, false).is_visible_in_tree() and main.get("_tasks_badge").text == "1", "aba História fica visível; principal pronta continua avisando na aba Missões")
-	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
-		root.size = viewport
-		await frames()
-		var tabs: Control = tasks.find_child("GroupTabs", true, false)
-		check(tabs.size.x <= viewport.x, "grupos cabem em %d" % viewport.x)
-		var only := tasks.find_child("NotebookTab_story", true, false) as Control
-		check(only != null and only.find_child("NewBadge", true, false) != null and tabs.get_global_rect().encloses(only.get_global_rect()) and only.size.y >= 44.0, "aba História única, com selo e sem corte em %d" % viewport.x)
-		await capture("principal")
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
+	state.call("take_prizes")
+	state.call("open_chapter_box")
+	(state.get("news") as Array).clear()
 	for id: String in ["main_9_coop", "nina_walk"]:
 		state.get("progress").claimed_quests.erase(id)
 	state.get("inventory").call("from_dict", {})
 	state.call("_changed")
+	main.call("show_screen", &"tasks")
 	await frames()
 	clear_modals()
-	tasks.call("choose_group", "characters")
-	await frames()
-	check(tasks.find_child("NotebookTab_characters", true, false).find_child("NewBadge", true, false) != null, "secundária pronta avisa mesmo com personagem fechado")
-	check(tasks.find_child("LineCard_bloblo", true, false).find_child("ClaimQuest_main_9_coop", true, false) != null, "linha pronta tem Pegar")
-	check(tasks.find_child("LineDetail_bloblo", true, false) == null, "linha começa recolhida")
+	page = main.find_child("MissionPage", true, false)
+	await create_timer(0.4).timeout
+	var people: Array = board.call("people")
+	check(people.size() > 1 and (page.find_child("MissionFaces", true, false) as Control).visible, "um rosto por quem pede: %s" % str(people))
+	var waiting: Array = state.call("prizes_waiting")
+	check(not waiting.is_empty() and bool(shown().gold) and shown().btn == "claim", "a missão pronta avisa e tem Pegar")
+	var owner := str(waiting[0].npc) if str(waiting[0].npc) != "" else "tiro"
+	var ready := page.find_child("Face_" + owner, true, false) as Control
+	check(ready != null and bool(ready.get_meta("ready", false)), "o rosto de quem tem prêmio mostra o ✓: " + owner)
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await frames()
-		for tab_id: String in ["story", "characters", "timed"]:
-			var tab := tasks.find_child("NotebookTab_" + tab_id, true, false) as Button
-			check(tab != null and tab.get_global_rect().position.x >= 0 and tab.get_global_rect().end.x <= tasks.get_global_rect().end.x, "as três abas cabem em %d: %s" % [viewport.x, tab_id])
+		fits("prêmio em %d" % viewport.x)
+		await capture("premio")
+	var coins: int = state.get("coins")
+	state.call("take_prizes")
+	await frames()
+	clear_modals()
+	check(not bool(shown().gold), "depois de receber vem um pedido")
+	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
+		root.size = viewport
+		await frames()
+		people = board.call("people")
+		for npc: String in people:
+			var tasks: Control = main.find_child("TasksScreen", true, false)
+			tasks.call("choose_character", npc)
+			await frames()
+			check(page.get("_npc") == npc, "escolher %s mostra o pedido dele" % npc)
+		fits("pedidos em %d" % viewport.x)
 		await capture("personagens")
-		tasks.call("choose_character", "bloblo")
+	var keys: Array = (board.call("requests") as Array).map(func(row: Dictionary) -> String: return str(row.key))
+	var weekly := keys.filter(func(key: String) -> bool: return key.begins_with("weekly:"))
+	check("today" in keys and not weekly.is_empty(), "Hoje e Semana no quadro: %s" % str(keys))
+	for key: String in ["today"] + weekly:
+		page.call("show_request", key)
 		await frames()
-		check(tasks.find_child("LineDetail_bloblo", true, false) != null, "expande detalhe da Bloblo")
-		await capture("bloblo")
-		tasks.call("choose_character", "bloblo")
-		await frames()
-	check(state.call("claim_quest", "main_9_coop") == "", "recebe missão real")
-	await frames()
-	check(tasks.find_child("LineCard_bloblo", true, false) == null, "personagem sem missão ativa sai da lista após receber")
-	tasks.call("choose_group", "timed")
-	tasks.call("choose_routine", "daily")
-	await frames()
-	check(tasks.find_child("Routines_daily", true, false) != null and tasks.find_child("Routines_weekly", true, false) != null, "Diárias mostra Hoje e Semana")
-	await capture("diarias")
-	tasks.call("choose_routine", "weekly")
-	await frames()
-	check(tasks.find_child("Routines_weekly", true, false) != null and tasks.find_child("Routines_daily", true, false) != null, "Semana continua separada na mesma lista")
-	var scroll := tasks.find_child("Scroll", true, false) as ScrollContainer
-	var weekly := tasks.find_child("Routines_weekly", true, false) as Control
-	check(weekly.get_global_rect().position.y >= scroll.get_global_rect().position.y - 1 and weekly.get_global_rect().end.y <= scroll.get_global_rect().end.y + 1, "choose_routine deixa a seção semanal inteira visível")
-	await capture("semanais")
+		check(shown().key == key, "abre " + key)
+		fits(key)
+	await capture("dia_semana")
 	print("TASK GROUPS TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)

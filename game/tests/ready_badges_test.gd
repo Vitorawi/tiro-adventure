@@ -43,17 +43,19 @@ func _run() -> void:
 	var places: Script = load("res://scripts/ui/places.gd")
 	var initial: Dictionary = places.call("world_summary", "house")
 	check(initial.missions > 0 and initial.collections == 0 and initial.finds == 0, "missão disponível não vira coleta nem achado")
-	check(not main.get("_map_badge").visible, "missão nova não avisa no Mapa")
+	var at_start := 0  # o Sítio do começo já tem o que pegar
+	for count: int in state.call("world_ready_counts").values(): at_start += count
+	check((int(main.get("_map_badge").text) if main.get("_map_badge").visible else 0) == at_start, "missão nova não avisa no Mapa")
 	state.get("progress").stats["arrival_box"] = 1
 	state.get("progress").stats["home_tour"] = 1
-	root.get_node("Events").emit_signal("state_changed")
+	state.call("_changed")  # o welcome conclui e o prêmio dele fica esperando
 	main.call("show_screen", &"tasks")
-	# A aba de Missões ainda não foi liberada pela história (a tela segue escondida): o conteúdo só se atualiza
-	# quando aparece, então o teste pede a atualização na mão.
-	(main.find_child("TasksScreen", true, false).get("_content") as Control).call("refresh")
 	await frames()
-	check(main.get("_tasks_badge").text == "1", "uma missão pronta, sem duplicar")
-	check(main.find_child("StoryCard", true, false).find_child("ReadyDot", true, false) != null, "bolinha na missão pronta")
+	check(main.get("_tasks_badge").text == "1", "uma missão pronta, sem duplicar (veio %s)" % main.get("_tasks_badge").text)
+	check(not main.get("_tasks_badge").visible, "na própria aba o selo se esconde")
+	main.call("show_screen", &"pet")
+	await frames()
+	check(main.get("_tasks_badge").visible, "fora dela o selo avisa")
 	await shot("mission_ready")
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
@@ -72,6 +74,7 @@ func _run() -> void:
 	state.get("progress").gathering["rocks"] = [{"id": "quarry", "ready_at": future}]
 	state.get("progress").activity = {"id": "orchard_harvest", "ready_at": future}
 	state.get("walk_state").current = {"id": "park_loop", "ready_at": future}
+	state.call("take_prizes")
 	main.call("_refresh_tasks_badge")
 	check(not main.get("_map_badge").visible, "produção em andamento não avisa")
 	check(not main.get("_tasks_badge").visible, "campanha e rotinas recebidas não avisam")

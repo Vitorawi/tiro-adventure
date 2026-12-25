@@ -42,13 +42,11 @@ func shot(name: String) -> void:
 
 
 func quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 
 
 func _run() -> void:

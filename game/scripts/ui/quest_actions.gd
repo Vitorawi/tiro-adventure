@@ -8,12 +8,26 @@ extends RefCounted
 static func go(entry: Dictionary, step: int = -1) -> void:
 	if entry.is_empty():
 		return
+	if str(entry.kind) == "story":
+		_collect_story()
 	QuestBoard.follow(str(entry.key))
 	var to := QuestBoard.target(entry, step)
+	if _is_there(to):
+		var nearer := Places.goal_target(entry.steps[entry.now if step < 0 else step].goal)
+		if not nearer.is_empty():
+			to = nearer
 	if to.is_empty():
 		help(entry)
 	else:
 		Places.go(to)
+
+
+## A pessoa já está nesse mundo, e o destino é só ele: tocar em Ir de novo leva à coisa em si, em vez de não fazer nada.
+static func _is_there(to: Dictionary) -> bool:
+	if not to.has("world") or str(to.get("place", "")) != "":
+		return false
+	var screen := (Engine.get_main_loop() as SceneTree).root.find_child("WorldsScreen", true, false) as Control
+	return screen != null and screen.is_visible_in_tree() and str(screen.get("current_world")) == str(to.world)
 
 
 ## O que falta e como conseguir. Pedido sem missão (as coisas do dia) leva ao Tiro.
@@ -38,3 +52,15 @@ static func give(entry: Dictionary, origin: Vector2) -> void:
 static func give_to_tiro(item: String, origin: Vector2) -> void:
 	Events.screen_requested.emit(&"pet")
 	GrowthUi.give(item, origin)
+
+
+## O prêmio do passo anterior pode ser o material deste (os gravetos do baú): ninguém vai para lá de mãos vazias.
+static func _collect_story() -> void:
+	var ids: Array = []
+	for prize: Dictionary in GameState.prizes_waiting():
+		if bool(prize.bone):
+			ids.append(prize.id)
+	if ids.is_empty():
+		return
+	var result := GameState.take_prizes(ids)
+	Events.items_gained.emit(result.items, int(result.coins), Vector2(-1.0, -1.0))

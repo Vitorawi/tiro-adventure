@@ -1,6 +1,7 @@
 {
   "_": "Desenho grande de cada objetivo e prêmio dos pedidos (tela de Missões, faixa e caixinha). `icons`: ícone pequeno de hoje (arquivo de ui/icons, sem .png) -> desenho em ui/; `goals`: \"tipo:chave\" do objetivo -> desenho (vale o começo mais comprido). \"@tiro\" = o rosto do Tiro agora. Quem não está aqui usa o ícone de hoje. Arte: tools/missoes_art.py.",
   "icons": {
+    "today": "missions/sun",
     "action_bathe": "home/home_nova_ic_bath",
     "action_play": "home/home_nova_ic_play",
     "album_story": "missions/photo",
@@ -104,6 +105,12 @@
     "station_blender": "missions/blender"
   },
   "goals": {
+    "stat:talk:lais": "missions/talk_lais",
+    "stat:talk:bloblo": "missions/talk_bloblo",
+    "stat:talk:nina": "missions/talk_nina",
+    "stat:talk:merchant": "missions/talk_merchant",
+    "stat:talk:artisan": "missions/talk_artisan",
+    "stat:talk:guide": "missions/talk_guide",
     "stat:home_tour": "missions/house",
     "stat:together:puppy_mash": "home/food_puppy_mash",
     "stat:growth_lesson": "@tiro",

@@ -25,10 +25,11 @@ box("ui_balloon_gold", 340, 182, "border:3px solid #6a3214;border-radius:30px;ba
 for name, fill in (("ui_tail", "#fffdf6"), ("ui_tail_gold", "#fffdf0")):
     box(name, 32, 18, "", 0, f'<svg viewBox="0 0 32 18" style="width:32px;height:18px;display:block"><path d="M2 18 16 2 30 18" fill="{fill}" '
         f'stroke="#6a3214" stroke-width="3" stroke-linejoin="round"/><path d="M5 18h22" stroke="{fill}" stroke-width="5"/></svg>')
-# Plaquinha dourada do prêmio (cresce só para os lados, em nove partes): grande no balão, pequena na faixa.
-box("ui_plate", 90, 38, "border-radius:19px;border:3px solid #6a3214;background:linear-gradient(#ffe98f,#ffbe35);"
+# Plaquinha dourada do prêmio (cresce só para os lados, em nove partes): grande no balão, pequena na faixa. Nascem
+# estreitas: o miolo só pode esticar (encolhido, o mipmap borra a borda e sobra uma tira em cima e embaixo).
+box("ui_plate", 42, 38, "border-radius:19px;border:3px solid #6a3214;background:linear-gradient(#ffe98f,#ffbe35);"
     "box-shadow:inset 0 2px 0 rgba(255,255,255,.65),0 3px 5px rgba(70,28,4,.35)", 8)
-box("ui_plate_small", 60, 22, "border-radius:11px;border:2px solid #6a3214;background:linear-gradient(#ffe98f,#ffbe35)", 2)
+box("ui_plate_small", 26, 22, "border-radius:11px;border:2px solid #6a3214;background:linear-gradient(#ffe98f,#ffbe35)", 2)
 # Selo de cada passo: apagado e o da vez (anel dourado).
 box("ui_slot", 52, 52, "border-radius:50%;background:#f3e0bb;box-shadow:inset 0 2px 4px rgba(90,40,10,.35)", 2)
 box("ui_slot_now", 52, 52, "border-radius:50%;background:#fff6da;box-shadow:0 0 0 3.5px #ffb92e,0 3px 6px rgba(120,60,10,.35)", 10)

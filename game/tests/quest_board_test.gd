@@ -322,6 +322,21 @@ func _targets() -> void:
 					print("  sem destino direto (abre a ajuda): %s · %s" % [story.quest, step.text])
 			state.dev_complete_quest(id)
 			state.take_prizes()
+	# O ponto certo: a receita na bancada; dar comida abre a roda, mas só se ela existir (senão leva a fazer).
+	at_chapter(16)
+	for row: Array in [["build_planks", 0, "recipe:plank"], ["build_chew", 0, "recipe:stick_chew"], ["merchant_fishing", 0, "recipe:reel_rod"],
+			["cart_crate", 1, "week_cart"], ["farm_milk", 1, "cow_barn"], ["lais_fish_stew", 1, "stove"], ["farm_milk_porridge", 1, "stove"]]:
+		check(str(_to(row[0], row[1]).get("place", "")) == row[2], "10: %s, passo %d: %s" % [row[0], row[1] + 1, str(_to(row[0], row[1]))])
+	state.inventory.add("fish_stew", 1)
+	var porridge: String = load("res://scripts/state/dish_rules.gd").call("make_id", "mingau", ["aveia", "leite", "banana"] as Array[String], 1)
+	db.ensure_dish(porridge)
+	state.inventory.add(porridge, 1)
+	for id: String in ["lais_fish_stew", "farm_milk_porridge"]:
+		check(str(_to(id, 1).get("care", "")) == "feed", "10: %s com a comida pronta vai ao Tiro: %s" % [id, str(_to(id, 1))])
+
+
+func _to(id: String, step: int) -> Dictionary:
+	return load("res://scripts/ui/places.gd").call("quest_target", id, db.quests[id].goals[step])
 
 
 func _talk() -> void:

@@ -44,7 +44,7 @@ func _main() -> String:
 
 
 func _quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()
@@ -112,16 +112,7 @@ func _pill_go(lesson: String = "") -> void:
 	var tutorial := main.find_child("WeekTutorial", true, false)
 	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
-	var button := main.find_child("NextStep", true, false) as Button
-	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela (%s)" % [str(main.find_child("NextStep", true, false))])
-	if button == null:
-		return
-	button.pressed.emit()
-	await create_timer(0.5).timeout
-	var go := main.find_child("StepCardGo", true, false) as Button
-	check(go != null, "o cartão do passo tem Ir")
-	if go != null:
-		go.pressed.emit()
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
 
 
@@ -191,6 +182,7 @@ func _run() -> void:
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
 	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # a coleira vem na caixinha do capítulo 11
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await frames(4)
@@ -236,17 +228,9 @@ func _story() -> void:
 		return
 	await _tap(give)
 	check(int(state.get("inventory").call("count", "first_leash")) == 0, "um toque põe a coleira")
-	var celebration := main.get("_celebration") as CanvasLayer
-	var waited := 0
-	while not celebration.visible and waited < 40:
-		waited += 1
-		await create_timer(0.1).timeout
-	var go := celebration.find_child("Primary", true, false) as Button
-	check(go != null, "convite da coleira")
-	if go == null:
-		return
 	_rest()
-	go.pressed.emit()
+	check(main.find_child("ModalCard", true, false) == null, "a coleira não abre cartão: a faixa convida")
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "o Ir da coleira")
 	await frames(8)
 	var walk := game()
 	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "a ida começa")

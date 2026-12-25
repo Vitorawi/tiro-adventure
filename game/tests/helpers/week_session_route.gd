@@ -182,6 +182,7 @@ func meal_item() -> String:
 
 ## Janela aberta e ainda sem a refeição dela: dá ao vivo.
 func serve_live() -> void:
+	state._store_waiting_prizes()  # o relógio do jogo: o prêmio que não coube entra assim que abre espaço
 	# Antes de abrir a caixinha `food_lesson_done()` vale (save sem a chegada): o robô só come depois dela.
 	if in_service or not state.progress.seen.has("intro") or not state.food_lesson_done():
 		return

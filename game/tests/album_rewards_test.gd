@@ -161,10 +161,7 @@ func _run() -> void:
 	for timer in main.find_children("*", "Timer", true, false): timer.stop()
 	main.get("_modal_queue").clear()
 	main.get("_photo_queue").clear()
-	main.set("_announce_pending", false)
-	main.set("_chapter_done", 0)
-	main.set("_reward_not_before", 0)
-	for key in ["_welcome", "_celebration", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for key in ["_welcome", "_celebration", "_walk_result", "_growth_ceremony"]:
 		(main.get(key) as CanvasLayer).hide()
 	var reveal_script: GDScript = load("res://scripts/ui/card_reveal.gd")
 	var viewer_script: GDScript = load("res://scripts/ui/card_viewer.gd")

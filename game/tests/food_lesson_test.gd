@@ -74,6 +74,8 @@ func fresh(hour: int, with_meal: bool, phase: String = "puppy") -> void:
 	state.call("finish_week_arrival")
 	state.call("finish_home_tour")
 	state.week.tutorial["arrival"] = {"done": true}
+	load("res://tests/helpers/strip_player.gd").calma(state)  # sem prêmio esperando na faixa, as aulas não têm por que aguardar
+	state.inventory.remove("puppy_mash", state.inventory.count("puppy_mash"))  # a papinha só quando o caso pede
 	state.growth.phase = phase
 	quest_id = str(state.progress.current_main_quest())
 	db.week_story.food_lesson["quest"] = quest_id
@@ -86,7 +88,7 @@ func fresh(hour: int, with_meal: bool, phase: String = "puppy") -> void:
 
 
 func dismiss_cards() -> void:
-	for card_name: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for card_name: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(card_name)
 		if layer is CanvasItem and (layer as CanvasItem).visible:
 			(layer as CanvasItem).hide()
@@ -294,6 +296,7 @@ func _new_lessons() -> void:
 	root.get_node("Events").tiro_said.disconnect(catcher)
 	# Tigela: a mão vai no botão verde da pergunta, uma vez só.
 	var feeder: Control = main.find_child("PetScreen", true, false).get("feeder")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # prêmio à vista segura as lições por 8 s
 	dismiss_cards()
 	main.set("_modal_queue", [] as Array[Callable])
 	feeder.call("offer", "puppy_mash")

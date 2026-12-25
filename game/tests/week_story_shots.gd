@@ -30,7 +30,7 @@ func snap(id: String, node: Control = null) -> void:
 
 func clean() -> void:
 	main.get("_modal_queue").clear()
-	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		main.get(id).hide()
 
 

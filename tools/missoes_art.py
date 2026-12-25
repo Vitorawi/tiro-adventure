@@ -4,16 +4,18 @@ Saída em game/assets/sprites/ui/missions/:
   open_<x>.png    o que cada capítulo abre ("A lagoa abriu!"): na caixinha, na faixa e no meio da tela
   person_<npc>.png  a pessoa inteira, pelo contorno, para o meio da tela
   <desenho>.png   um desenho por objetivo ou prêmio (160 px); a tabela é game/data/quest_art.json
+  talk_<npc>.png  o rosto na bolinha, para o passo "falar com ela"
   road_*.png, gift_*.png, stamp.png, mini_<n>.png  trilha, caixinha, carimbo e o Tirinho
 
-Rodar: py -3 -X utf8 tools/missoes_art.py [opens] [people] [faces] [backdrop] [icons] [pieces]   (sem nada = tudo; "icons:fish,hen" = só esses)
+Rodar: py -3 -X utf8 tools/missoes_art.py [opens] [people] [faces] [talks] [backdrop] [icons] [pieces]   (sem nada = tudo; "icons:fish,hen" = só esses)
 Depois: importar no Godot e rodar tools/web_lossy_imports.py (a pasta está na lista ART).
 """
+import json
 import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = Path(__file__).resolve().parent.parent
@@ -395,6 +397,34 @@ def faces() -> None:
         save(view.convert("RGBa").resize((200, 204), Image.LANCZOS).convert("RGBA"), "face_" + name)
 
 
+def talks() -> None:
+    """talk_<pessoa>.png: o desenho do passo "falar com ela": o rosto numa bolinha, como os rostos do mapa. E o sol de Hoje."""
+    save(rgba(ART / "missoes/sol.png"), "sun")
+    npcs = json.loads((ROOT / "game/data/npcs.json").read_text(encoding="utf-8"))
+    big, side = 576, 144
+    for name in [*FACES, "guide"]:
+        light, dark = (ImageColor.getrgb(c) for c in npcs[name]["strip"]["tint"])
+        disc = Image.new("RGBA", (big, big))
+        draw = ImageDraw.Draw(disc)
+        draw.ellipse((4, 4, big - 5, big - 5), fill=(106, 50, 20, 255))
+        inner = Image.new("RGBA", (big, big))
+        for y in range(big):
+            k = y / (big - 1)
+            ImageDraw.Draw(inner).line((0, y, big, y), fill=tuple(round(a + (b - a) * k) for a, b in zip(light, dark)) + (255,))
+        if name == "guide":  # ainda é pixel: aumenta sem borrar
+            face = rgba(SPRITES / "characters/npc_guide/portrait.png")
+            face = face.crop(face.getbbox())
+            face = face.resize((face.width * 8, face.height * 8), Image.NEAREST)
+            inner.alpha_composite(face.crop((0, 0, min(face.width, big), min(face.height, big - 70))), ((big - min(face.width, big)) // 2, 70))
+        else:
+            face = rgba(OUT / f"face_{name}.png").convert("RGBa").resize((big, round(big * 204 / 200)), Image.LANCZOS).convert("RGBA")
+            inner.alpha_composite(face.crop((0, 0, big, big)))
+        mask = Image.new("L", (big, big))
+        ImageDraw.Draw(mask).ellipse((24, 24, big - 25, big - 25), fill=255)
+        disc.paste(inner, (0, 0), mask)
+        save(disc.convert("RGBa").resize((side, side), Image.LANCZOS).convert("RGBA"), "talk_" + name)
+
+
 def backdrop() -> None:
     """O quarto da home fora de foco (atrás de quem pede) e os raios de quando completou."""
     room = game("ui/home/home_room.png").convert("RGB")
@@ -418,7 +448,7 @@ def board(names: list[str], file: str, size: int, cols: int) -> None:
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["opens", "people", "faces", "backdrop", "icons", "pieces"]
+    what = sys.argv[1:] or ["opens", "people", "faces", "talks", "backdrop", "icons", "pieces"]
     if "opens" in what:
         opens()
         board(["open_" + n for n in OPENS], "arte_opens.png", 220, 6)
@@ -428,6 +458,9 @@ if __name__ == "__main__":
     if "faces" in what:
         faces()
         board(["face_" + n for n in FACES], "arte_faces.png", 210, 5)
+    if "talks" in what:
+        talks()
+        board(["talk_" + n for n in [*FACES, "guide"]], "arte_talks.png", 160, 6)
     if "backdrop" in what:
         backdrop()
     for group in what:

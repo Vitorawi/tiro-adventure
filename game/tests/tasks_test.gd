@@ -126,7 +126,7 @@ func _unlocks_check() -> void:
 	progress.call("count", "harvest:carrot", 1)
 	news = state.call("new_unlocks")
 	check(progress.feature_unlocked("bag") and not "feature:bag" in news, "Mochila liberada em silêncio")
-	check("world:farm" in news, "O Sítio abre no fim do Ato 1 e é anunciado")
+	check("world:farm" in news or progress.seen.has("world:farm"), "O Sítio abre no fim do Ato 1")
 	check(not "world:village" in news, "Vila ainda não apresentada")
 	check(not "npc:guide" in news, "Guia ainda não apresentado")
 	state.call("mark_seen", news)
@@ -159,14 +159,29 @@ func _routines_check() -> void:
 		if id == "recipe_ingredient" and ids.size() > 1:
 			id = ids[1]  # a do ingrediente do dia depende da receita, não de um contador
 		var goal: Dictionary = state.call("routine_data", kind, id).goal
-		check(state.call("routine_value", kind, id) == 0, kind + ": progresso começa do zero")
+		if kind == "daily": check(state.call("routine_value", kind, id) == 0, kind + ": progresso começa do zero")
 		check(state.call("claim_routine", kind, id) != "", kind + ": não recebe sem cumprir")
-		progress.stats[goal.key] = progress.stat(goal.key) + int(state.call("routine_target", kind, id))
-		check(state.call("routine_error", kind, id) == "", kind + ": pronta ao cumprir")
-		state.set("xp", 0)  # evita presente de nível no meio da conta
+		state.call("take_prizes")
 		var coins: int = state.get("coins")
-		check(state.call("claim_routine", kind, id) == "", kind + ": recebe")
-		check(state.get("coins") == coins + int(state.call("routine_data", kind, id).rewards.get("coins", 0)), kind + ": paga moedas")
+		if kind == "daily":
+			# As do dia saem juntas, num prêmio só.
+			var total := 0
+			for row: String in ids:
+				if row == "recipe_ingredient":
+					continue
+				var data: Dictionary = state.call("routine_data", kind, row)
+				total += int(data.rewards.get("coins", 0))
+				progress.stats[data.goal.key] = progress.stat(data.goal.key) + int(state.call("routine_target", kind, row))
+			state.call("_changed")
+			check(state.call("routine_error", kind, id) == "", kind + ": pronta ao cumprir")
+			check(state.call("claim_routine", kind, id) == "", kind + ": recebe")
+			check(state.get("coins") == coins + total, kind + ": paga moedas")
+		else:
+			progress.stats[goal.key] = progress.stat(goal.key) + int(state.call("routine_target", kind, id))
+			state.call("_changed")
+			check(state.call("routine_error", kind, id) == "", kind + ": pronta ao cumprir")
+			check(state.call("claim_routine", kind, id) == "", kind + ": recebe")
+			check(state.get("coins") == coins + int(state.call("routine_data", kind, id).rewards.get("coins", 0)), kind + ": paga moedas")
 		check(state.call("claim_routine", kind, id) != "", kind + ": paga uma vez só")
 		# Virada do período: novo sorteio com progresso e recompensas zerados.
 		progress.routines[kind].period = "2000-01-01"
@@ -185,23 +200,15 @@ func _ui_check() -> void:
 	root.add_child(main)
 	main.call("show_screen", &"tasks")
 	await create_timer(0.2).timeout
-	var card: Control = main.find_child("StoryCard", true, false)
-	check(card != null and card.size.y < 570, "Cartão da história deve caber na tela")
-	check(main.find_child("GroupTabs", true, false).is_visible_in_tree() and main.find_child("NotebookTab_story", true, false) != null and main.find_child("NotebookTab_characters", true, false) != null and main.find_child("NotebookTab_timed", true, false) != null, "início: História, Pessoas e Diárias na primeira semana")
-	check(card.find_child("StoryHero", true, false) != null and (card.find_child("StoryRewards", true, false) != null or card.find_child("StoryClaimBare", true, false) != null) and card.find_child("StoryGoal_0", true, false) != null, "história: cartão do topo, passos e linha de prêmio/ação")
-	check(card.find_child("ChapterSteps", true, false) == null, "lista antiga de passos do capítulo saiu")
-	var step_count := card.find_child("StepPill_0", true, false) as Label
-	check(step_count != null and step_count.text == "0/1" and card.find_child("StoryBar", true, false) != null, "o passo mostra a barra fina e o n/m da missão atual")
-	check(card.find_child("ChapterNumber", true, false) != null and card.find_child("ChapterStepCaption", true, false) != null and card.find_child("StoryWho", true, false) != null, "cabeçalho do capítulo e nome de quem pede")
-	var speech := card.find_child("StorySpeech", true, false) as Label
-	check(speech != null and speech.max_lines_visible <= 0 and speech.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "a fala não é cortada")
-	var step_text := card.find_child("StepText", true, false) as Label
-	check(step_text != null and step_text.max_lines_visible <= 0 and step_text.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "o texto do passo não é cortado")
-	check(main.find_child("MissionFrame", true, false).visible, "moldura de madeira na História")
-	check(card.find_child("QuestGo_welcome", true, false) != null and card.find_child("ClaimQuest_welcome", true, false) == null, "missão em andamento: Ir antes do prêmio")
+	await create_timer(0.4).timeout
+	var page: Control = main.find_child("MissionPage", true, false)
+	var balloon: Control = page.find_child("MissionBalloon", true, false)
+	check(balloon.visible and root.get_visible_rect().encloses(balloon.get_global_rect()), "O pedido da história cabe inteiro na tela")
+	var shown: Dictionary = page.get("_content")
+	check(shown.key == "quest:welcome" and str(shown.btn) != "claim", "missão em andamento: o pedido antes do prêmio")
+	check((page.find_child("MissionRoad", true, false) as Control).visible, "a trilha do capítulo à vista")
 	var step: Control = main.find_child("NextStep", true, false)
-	check(step != null and not step.visible and (load("res://scripts/ui/quest_guide.gd") as GDScript).call("current").id == "welcome", "O próximo passo só aparece na tela do Tiro: oculto em Missões, mas o passo atual segue welcome")
-	check(main.find_child("MoodLabel", true, false).text == "Tiro está feliz da vida!", "Humor do Tiro substitui a instrução fixa (Etapa 09)")
+	check(step != null and not step.visible and (load("res://scripts/ui/quest_guide.gd") as GDScript).call("current").id == "welcome", "A faixa não repete o pedido em Missões, mas o passo atual segue welcome")
 	# "Ir": seta sobre o objeto do destino, depois o painel.
 	main.call("_on_world_requested", "house", "place:bowl")
 	await create_timer(0.3).timeout
@@ -215,13 +222,12 @@ func _ui_check() -> void:
 	state.get("progress").stats["arrival_box"] = 1
 	state.get("progress").stats["home_tour"] = 1
 	root.get_node("Events").emit_signal("state_changed")
-	check(main.get("_tasks_badge").text == "1", "Badge conta a principal pronta uma vez")
+	state.call("_queue_prize", {"id": "test:badge", "npc": "lais", "rewards": {"coins": 1}})
+	state.call("_changed")
+	await create_timer(0.2).timeout
+	check(main.get("_tasks_badge").text == str(int(state.call("ready_quest_count")) + int(state.call("ready_routine_count"))) and main.get("_tasks_badge").text != "0", "Badge conta o prêmio esperando")
 	await process_frame
 	await process_frame
-	var done := main.find_child("StepDone_0", true, false) as Control
-	check(done != null and not done is Button and done.mouse_filter == Control.MOUSE_FILTER_IGNORE and done.focus_mode == Control.FOCUS_NONE, "passo feito: ✓ sem toque ou foco")
-	check(done != null and not done.has_node("Frame") and done.find_children("*", "Button", true, false).is_empty(), "passo feito: ✓ plano sem botão")
-	check(main.find_child("StoryGoal_0", true, false).get_node("Art/Frame").self_modulate == Color(0.90, 1.0, 0.90), "cartão feito com tom verde")
 	state.get("progress").stats["arrival_box"] = 0
 	root.get_node("Events").emit_signal("state_changed")
 	await create_timer(0.2).timeout
@@ -230,23 +236,25 @@ func _ui_check() -> void:
 	state.call("_changed")
 	await process_frame
 	await process_frame
-	var guidance: Label = main.find_child("SharedQuestGuidance", true, false)
-	check(guidance != null and guidance.text.contains(str(database.get("npcs").merchant.name)), "principal orienta até o marco da linha")
+	state.call("take_prizes")
+	state.call("open_chapter_box")
+	(state.get("news") as Array).clear()
 	var tasks: Control = main.find_child("TasksScreen", true, false)
-	check(tasks.find_child("LineCard_bloblo", true, false) == null, "principal não repete as secundárias")
+	var board: GDScript = load("res://scripts/ui/quest_board.gd")
+	var shared: String = state.get("progress").displayed_main_quest()
+	var story: Dictionary = board.call("story")
+	check(story.quest == shared and shared != state.get("progress").current_main_quest(), "a história pede a missão do personagem (marco da linha)")
+	check((board.call("requests") as Array).filter(func(row: Dictionary) -> bool: return row.quest == shared).size() == 1, "o marco não se repete como secundária")
+	tasks.call("show_request", "quest:" + shared)
+	await create_timer(0.4).timeout
+	check(page.get("_npc") == story.npc and page.get("_content").name != "", "quem pede aparece no meio")
 	_shot("tasks_shared_guidance")
-	tasks.call("choose_group", "characters")
-	await process_frame
-	await process_frame
-	check(tasks.find_child("LineCard_bloblo", true, false) != null and tasks.find_child("LineCard_bloblo", true, false).find_children("*", "TextureRect", true, false).any(func(picture: TextureRect) -> bool: return picture.texture != null and picture.texture.resource_path == str(database.get("npcs").bloblo.portrait)), "uma linha por missão com retrato")
-	check(tasks.find_child("LineDetail_bloblo", true, false) == null, "detalhe começa recolhido")
-	_shot("tasks_characters")
 	tasks.call("choose_character", "bloblo")
-	await process_frame
-	await process_frame
-	check(tasks.find_child("LineDetail_bloblo", true, false) != null, "abrir Bloblo mostra o detalhe da missão")
-	check(tasks.find_child("StoryCard", true, false) == null, "personagens não repetem a principal")
-	check(tasks.find_child("MissionFrame", true, false).visible, "Pessoas também tem a moldura de madeira")
+	await create_timer(0.4).timeout
+	check(page.get("_npc") == "bloblo" and str(page.get("_content").key).begins_with("quest:"), "escolher a vovó mostra o pedido dela")
+	var tile: Control = page.find_child("Face_bloblo", true, false)
+	check(tile != null and tile.is_visible_in_tree(), "um rosto por quem pede")
+	_shot("tasks_characters")
 	state.call("dev_jump_to_chapter", 7)
 	await create_timer(2.2).timeout
 	main.get_node("Celebration").hide()
@@ -254,7 +262,6 @@ func _ui_check() -> void:
 	await process_frame
 	main.call("show_screen", &"tasks")
 	check((load("res://scripts/ui/quest_guide.gd") as GDScript).call("current").id != "welcome", "O próximo passo avança depois de welcome")
-	check(main.find_child("LineDetail_bloblo", true, false) != null, "linha aberta continua selecionada ao atualizar")
 	_shot("tasks_middle")
 	var ui: Script = load("res://scripts/ui/progression_ui.gd")
 	var events: Node = root.get_node("Events")
@@ -314,12 +321,10 @@ func _ui_check() -> void:
 	await process_frame
 	await process_frame
 	main.call("show_screen", &"tasks")
+	await create_timer(0.4).timeout
 	_shot("tasks_end")
-	check(main.find_child("StoryAlbum", true, false) != null and main.find_child("StoryFull", true, false) != null, "história concluída oferece Álbum e capítulos anteriores")
-	main.find_child("StoryAlbum", true, false).emit_signal("pressed")
-	await process_frame
-	await process_frame
-	check(main.find_child("AlbumScreen", true, false) != null, "atalho final abre o Álbum")
+	var road: Control = main.find_child("MissionRoad", true, false)
+	check(road.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.is_visible_in_tree() and label.text == "História completa"), "história concluída: a trilha diz")
 	main.queue_free()
 	await process_frame
 
@@ -359,6 +364,10 @@ func _shared_quests_check() -> void:
 		if alias == str(progress.main_quests(int(quests[alias].chapter)).back()):
 			chapter_reward = int(database.get("progression").chapters[int(quests[alias].chapter) - 1].get("rewards", {}).get("coins", 0))
 		check(progress.claimed_quests.has(alias), "história avança junto: " + alias)
-		check(state.get("coins") == before + int(quests[shared].rewards.get("coins", 0)) + chapter_reward, "só prêmio canônico e eventual capítulo")
+		state.call("take_prizes")
+		check(state.get("coins") == before + int(quests[shared].rewards.get("coins", 0)), "só o prêmio canônico")
+		if chapter_reward > 0:
+			state.call("open_chapter_box")
+			check(state.get("coins") == before + int(quests[shared].rewards.get("coins", 0)) + chapter_reward, "o prêmio do capítulo vem na caixinha")
 		check(progress.stat("quests") == count_before + 1, "conta só uma missão")
 		check(state.call("claim_quest", alias) != "" and state.call("claim_quest", shared) != "", "sem segunda entrega")

@@ -1,6 +1,6 @@
 {
   "lais": {
-    "strip": {"tag": "Laís", "bust": "res://assets/sprites/ui/stage/char_lais.png", "tint": ["#ffe3d0", "#ffbf9c"], "dx": -6, "level": "#ff9d78"},
+    "strip": {"tag": "Laís", "bye": "Obrigada!", "bust": "res://assets/sprites/ui/missions/person_lais.png", "tint": ["#ffe3d0", "#ffbf9c"], "dx": -6, "level": "#ff9d78"},
     "name": "Laís",
     "role": "Trouxe o Tiro para você",
     "portrait": "res://assets/sprites/ui/portraits/lais.png",
@@ -10,7 +10,7 @@
     "portrait_animations": {}
   },
   "bloblo": {
-    "strip": {"tag": "Vovó", "bust": "res://assets/sprites/ui/stage/char_bloblo.png", "tint": ["#eaf3ca", "#b5d381"], "dx": -6, "level": "#a5cc5f"},
+    "strip": {"tag": "Vovó", "bye": "Obrigada, meu bem!", "bust": "res://assets/sprites/ui/missions/person_bloblo.png", "tint": ["#eaf3ca", "#b5d381"], "dx": -6, "level": "#a5cc5f"},
     "name": "Vovó Bloblo",
     "auto_intro": true,
     "introduction": [
@@ -34,7 +34,7 @@
     }
   },
   "guide": {
-    "strip": {"tag": "Guia", "bust": "", "tint": ["#e2f0d2", "#a9c98a"], "dx": 0, "level": "#93b873"},
+    "strip": {"tag": "Guia", "bye": "Valeu. Bom trabalho.", "bust": "", "tint": ["#e2f0d2", "#a9c98a"], "dx": 0, "level": "#93b873"},
     "name": "Guia da trilha",
     "requirements": {
       "quests": [
@@ -57,7 +57,7 @@
     "close_after_intro": true
   },
   "merchant": {
-    "strip": {"tag": "Feirante", "bust": "res://assets/sprites/ui/stage/char_merchant.png", "tint": ["#dfedf7", "#a9cbe6"], "dx": 0, "level": "#8cbde4"},
+    "strip": {"tag": "Feirante", "bye": "Obrigado! Volte sempre.", "bust": "res://assets/sprites/ui/missions/person_merchant.png", "tint": ["#dfedf7", "#a9cbe6"], "dx": 0, "level": "#8cbde4"},
     "name": "Feirante",
     "requirements": {
       "chapter": 18
@@ -73,7 +73,7 @@
     "greeting": "Vamos fazer negócio?"
   },
   "artisan": {
-    "strip": {"tag": "Artesã", "bust": "res://assets/sprites/ui/stage/char_artisan.png", "tint": ["#f3e3f4", "#d9b4dd"], "dx": 0, "level": "#c99bd0"},
+    "strip": {"tag": "Artesã", "bye": "Que beleza! Obrigada.", "bust": "res://assets/sprites/ui/missions/person_artisan.png", "tint": ["#f3e3f4", "#d9b4dd"], "dx": 0, "level": "#c99bd0"},
     "name": "Artesã",
     "requirements": {
       "chapter": 19
@@ -87,7 +87,7 @@
     "greeting": "Vamos construir alguma coisa?"
   },
   "nina": {
-    "strip": {"tag": "Nina", "bust": "res://assets/sprites/ui/stage/char_nina.png", "tint": ["#ffe7c4", "#ffc37c"], "dx": 8, "level": "#ffb14e"},
+    "strip": {"tag": "Nina", "bye": "Obrigada! Adorei.", "bust": "res://assets/sprites/ui/missions/person_nina.png", "tint": ["#ffe7c4", "#ffc37c"], "dx": 8, "level": "#ffb14e"},
     "name": "Nina",
     "role": "Adestradora da praça",
     "portrait": "res://assets/sprites/ui/portraits/nina.png",

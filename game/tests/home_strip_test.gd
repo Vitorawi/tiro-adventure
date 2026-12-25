@@ -1,6 +1,6 @@
 extends SceneTree
 ## Home nova, parte 1: a faixa "o jogo fala" (`NextStep` + `SpeakerStrip`), o topo e os avisos na faixa.
-## Frases que cabem, Ir/Pegar/Espaço com toque, aviso que vira a faixa e volta, onde o aviso fica fora dela e o retrato.
+## Frases que cabem, Ir/Pegar com toque, aviso que vira a faixa e volta, onde o aviso fica fora dela e o retrato.
 
 var failures: int = 0
 var state: Node
@@ -44,7 +44,6 @@ func _run() -> void:
 	_phrases()
 	await _go()
 	await _claim()
-	await _space()
 	await _notices()
 	await _face()
 	Motion.reduced = false
@@ -69,11 +68,9 @@ func fresh() -> void:
 	var catcher := main.get_node_or_null("PopoverCatcher")
 	if catcher:
 		catcher.free()
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		(main.get(member) as CanvasLayer).hide()
 	(main.get("_modal_queue") as Array).clear()
-	(main.get("_quest_rewards") as Array).clear()
-	main.set("_chapter_done", 0)
 	events.emit_signal("sheet_close_requested")
 	while notice.queued() > 0 or notice.showing() != "":
 		notice.finish_current()
@@ -120,9 +117,9 @@ func _phrases() -> void:
 			continue
 		for goal: Dictionary in quest.goals:
 			var target := int(goal.get("target", 1))
-			for button: String in ["go", "claim", "space"]:
+			for button: String in ["go", "claim"]:
 				var content := {"key": "lais", "text": str(goal.get("label", quest.name)), "fallback": str(quest.name), "have": 0,
-					"need": target, "btn": button, "btn_text": {"go": "Ir", "claim": "Pegar", "space": "Espaço"}[button]}
+					"need": target, "btn": button, "btn_text": {"go": "Ir", "claim": "Pegar"}[button]}
 				if target >= 2 and target <= 6:
 					content["pips"] = load("res://scripts/ui/progression_ui.gd").call("goal_icon", goal)
 				strip.call("_put", content)
@@ -146,27 +143,32 @@ func _go() -> void:
 	await ready_welcome()
 	# lais_farm: primeiro passo fora de casa; o Ir pede o mundo do destino.
 	state.call("dev_complete_quest", "lais_bed")
+	state.call("take_prizes")  # o prêmio do welcome ficaria na frente do pedido
 	state.call("_changed")
-	await frames()
-	while notice.queued() > 0 or notice.showing() != "":
-		notice.finish_current()
-	for member: String in ["_celebration", "_quest_reward"]:
-		(main.get(member) as CanvasLayer).hide()
-	(main.get("_modal_queue") as Array).clear()
-	main.call("show_screen", &"pet")
 	await frames(8)
 	check(part("StepGo").is_visible_in_tree() and part("StepGo").size.x >= 44.0 and part("StepGo").size.y >= 44.0, "Ir visível com alvo de 44")
 	check((part("StepName") as Label).text == "Laís" and part("StepBust").is_visible_in_tree(), "a Laís fala, com busto")
-	var target: Dictionary = load("res://scripts/ui/places.gd").call("quest_target", str((load("res://scripts/ui/quest_guide.gd") as GDScript).call("current").id))
+	var board := load("res://scripts/ui/quest_board.gd") as GDScript
+	var target: Dictionary = board.call("target", board.call("current"))
 	await tap(part("StepGo"))
 	if target.has("world"):
 		check(not heard.is_empty() and heard[0][0] == target.world, "Ir leva ao destino do passo (%s)" % str(heard))
 	events.world_requested.disconnect(listen)
-	# Tocar no corpo abre o mini-cartão.
+	# Tocar no corpo abre as Missões já no pedido.
 	await fresh()
+	state.call("dev_jump_to_chapter", 3)
+	state.call("take_prizes")
+	state.get("news").clear()
+	state.call("_changed")
+	await frames(8)
+	var opened: Array = []
+	var screens := func(id: StringName) -> void: opened.append(id)
+	events.screen_requested.connect(screens)
+	step().set("_tapped_at", -10000)
 	step().pressed.emit()
 	await frames()
-	check(main.find_child("StepCard", true, false) != null, "tocar no resto da faixa abre o mini-cartão")
+	check(&"tasks" in opened, "tocar no resto da faixa abre as Missões (%s)" % str(opened))
+	events.screen_requested.disconnect(screens)
 
 
 func _claim() -> void:
@@ -174,19 +176,9 @@ func _claim() -> void:
 	await ready_welcome()
 	check(part("StepClaim").is_visible_in_tree() and not part("StepGo").visible, "pronto mostra só o Pegar")
 	var before: int = state.get("inventory").count("puppy_mash")
+	step().set("_tapped_at", -10000)
 	await tap(part("StepClaim"))
 	check(state.get("progress").claimed_quests.has("welcome") and state.get("inventory").count("puppy_mash") == before + 1, "toque no Pegar entrega o prêmio")
-
-
-func _space() -> void:
-	await fresh()
-	state.get("inventory").add("puppy_mash", 90)
-	await ready_welcome()
-	check(part("StepSpace").is_visible_in_tree() and not part("StepClaim").visible, "depósito cheio mostra Espaço")
-	await tap(part("StepSpace"))
-	check(bool(main.get_node("Sheet").call("is_open")), "Espaço abre o depósito")
-	events.emit_signal("sheet_close_requested")
-	await frames()
 
 
 func _notices() -> void:
@@ -283,39 +275,29 @@ func _notices() -> void:
 	check(said() == told and step().is_visible_in_tree(), "acabou a fala: o passo volta: " + said())
 	state.call("mark_seen", ["npc_intro:bloblo"] as Array[String])  # a conversa que abre sozinha recolheria a faixa
 	main.call("show_screen", &"map")
-	await create_timer(0.4).timeout
+	await create_timer(0.7).timeout
 	var bar := main.get_node("%WorldsScreen").find_child("WorldBar", true, false) as Control
-	check(not step().is_visible_in_tree() and is_zero_approx(bar.offset_top), "no Mapa a faixa não aparece sozinha")
+	check(step().is_visible_in_tree() and said() == told, "no Mapa o passo também está lá: " + said())
+	check(is_equal_approx(bar.offset_top, 56.0), "e a pílula do mundo desce")
+	# Em Missões a linha não se repete: só aviso e fala usam a faixa.
+	main.call("show_screen", &"tasks")
+	await create_timer(0.6).timeout
+	check(not step().is_visible_in_tree(), "em Missões a faixa não aparece sozinha")
 	step().call("show_voice", "lais", "Toque no + da caminha.")
 	await create_timer(0.6).timeout
 	check(step().is_visible_in_tree() and said() == "Toque no + da caminha.", "mas a lição fala nela")
-	check(is_equal_approx(bar.offset_top, 56.0), "e a pílula do mundo desce")
 	step().call("clear_voice")
 	await create_timer(0.8).timeout
-	check(not step().is_visible_in_tree() and is_zero_approx(bar.offset_top), "acabou: a faixa sai e a pílula volta")
+	check(not step().is_visible_in_tree(), "acabou a fala: a faixa sai")
+	notice.notify("info", "Só um aviso")
+	await create_timer(0.5).timeout
+	check(step().is_visible_in_tree() and text.text == "Só um aviso", "aviso sem passo à vista: a faixa entra")
+	notice.finish_current()
+	await create_timer(0.8).timeout
+	check(not step().is_visible_in_tree(), "e sai")
 	main.call("show_screen", &"pet")
 	await frames()
 	check(step().is_visible_in_tree() and said() == told, "na aba do Tiro o passo está lá")
-	# Sem passo ativo: a faixa entra, mostra e sai.
-	for chapter in range(1, db.get("progression").chapters.size() + 1):
-		for id: String in state.get("progress").main_quests(chapter):
-			state.call("dev_complete_quest", id)
-	state.call("_changed")
-	await frames()
-	for member: String in ["_celebration", "_quest_reward"]:
-		(main.get(member) as CanvasLayer).hide()
-	(main.get("_modal_queue") as Array).clear()
-	main.set("_chapter_done", 0)
-	while notice.queued() > 0 or notice.showing() != "":
-		notice.finish_current()
-	await frames()
-	check(not step().visible, "história concluída: sem faixa")
-	notice.notify("info", "Só um aviso")
-	await frames()
-	check(step().visible and text.text == "Só um aviso", "aviso sem passo: a faixa entra")
-	notice.finish_current()
-	await frames()
-	check(not step().visible, "e sai")
 
 
 func _face() -> void:

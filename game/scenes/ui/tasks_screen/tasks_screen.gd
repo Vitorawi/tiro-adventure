@@ -11,6 +11,19 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visibility_changed.connect(_build)
 	_build()
+	_warm.call_deferred()
+
+
+## Os desenhos grandes chegam antes do primeiro toque na aba: a abertura não engasga.
+func _warm() -> void:
+	if _page != null:
+		return
+	var paths: Array[String] = [MissionPage.ART + "room_soft.png", MissionPage.ART + "rays.png"]
+	for npc: String in QuestBoard.people():
+		paths.append_array([MissionPage.ART + "person_%s.png" % npc, MissionPage.ART + "face_%s.png" % npc])
+	for path: String in paths:
+		if ResourceLoader.exists(path):
+			ResourceLoader.load_threaded_request(path)
 
 
 func _build() -> void:

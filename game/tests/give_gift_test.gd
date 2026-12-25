@@ -1,6 +1,6 @@
 extends "res://tests/praca_ch15_test.gd"
-## Dar um presente ao Tiro (graveto, coleira, mordedor...) com um toque: o cartão na hora em que o item chega, o botão
-## "Dar" ao lado do Tiro, o guia que não prende na Mochila e a Mochila que reabre em "Tudo".
+## Dar um presente ao Tiro (graveto, coleira, mordedor...) com um toque: nenhum cartão quando o item chega, a faixa com
+## "Dar" no Mapa, o botão "Dar" ao lado do Tiro, o guia que não prende na Mochila e a Mochila que reabre em "Tudo".
 ##   godot --headless --path game -s res://tests/give_gift_test.gd
 
 
@@ -34,16 +34,6 @@ func _celebration_card() -> CanvasLayer:
 	return layer if layer != null and layer.visible else null
 
 
-func _wait_card(tries: int = 60) -> CanvasLayer:
-	for i in tries:
-		var card := _celebration_card()
-		if card != null and main.find_child("Primary", true, false) != null:
-			await create_timer(0.3).timeout
-			return card
-		await create_timer(0.1).timeout
-	return null
-
-
 func _story() -> void:
 	# Estado: capítulo 15 no passo do graveto, cerimônia do Dentinhos já vista (sem cerimônia pendente), sem coleira na mão.
 	state.call("acknowledge_growth", "teething")
@@ -57,7 +47,6 @@ func _story() -> void:
 	check(_main() == "build_chew", "no passo do graveto: " + _main())
 	check((state.call("deliverable_gifts") as Array).is_empty(), "nada a entregar ainda")
 	_consistent()
-	main.set("_gifts_known", [] as Array[String])
 
 	# (g) A Mochila reabre em "Tudo": o filtro esquecido da Sacola não vale na volta.
 	main.call("show_screen", &"bag")
@@ -79,7 +68,7 @@ func _story() -> void:
 	check(_celebration_card() == null and _visible("GiveGift") == null, "sem pedido: nenhum cartão e nenhum botão")
 	state.get("inventory").counts.erase("soft_brush")
 
-	# (a) Recolher o graveto na bancada com a Sacola filtrada na Mochila: aparece o cartão com "Dar ao Tiro".
+	# (a) Recolher o graveto na bancada com a Sacola filtrada na Mochila: nenhum cartão, o item só fica entregável.
 	main.call("show_screen", &"bag")
 	list.set("storage", "chest")
 	state.get("inventory").call("add", "stick", 3)
@@ -89,28 +78,13 @@ func _story() -> void:
 	state.call("collect", "workbench")
 	check((state.call("deliverable_gifts") as Array) == ["stick_chew"], "o graveto pronto é entregável")
 	_consistent()
-	var card := await _wait_card()
-	check(card != null, "o cartão do graveto abre sozinho")
-	if card == null:
-		return
-	await _shot("a_cartao_graveto")
-	var give := main.find_child("Primary", true, false) as Button
-	check(give != null and give.is_visible_in_tree() and "Dar" in str(give.get_meta("caption", give.text)) + give.text + _all_text(give), "o verde é o Dar ao Tiro")
-	var later := main.find_child("Ghost", true, false) as Button
-	check(later != null and later.is_visible_in_tree(), "e há um Depois")
-
-	# (b) "Depois": a tela do Tiro guarda o item no botão Dar.
-	if later != null:
-		await _tap(later)
-	await create_timer(0.6).timeout
-	check(_celebration_card() == null, "o cartão fechou")
-	check((state.call("deliverable_gifts") as Array) == ["stick_chew"] and _stat("week_delivered:stick_chew") == 0, "ainda não entregou")
-	# (f) Não repete: outra mudança de estado e uma recarga do save não trazem o cartão de volta.
-	state.call("_changed")
+	await create_timer(1.0).timeout
+	check(_celebration_card() == null and (main.get("_modal_queue") as Array).is_empty(), "nenhum cartão abre quando o graveto chega")
+	# Uma recarga do save não traz cartão nem entrega sozinha.
 	state.call("from_dict", state.call("to_dict"))
-	await create_timer(0.8).timeout
-	check(_celebration_card() == null, "o cartão não reaparece")
-	check((main.get("_modal_queue") as Array).is_empty(), "nenhum outro cartão na fila")
+	await create_timer(0.6).timeout
+	check(_celebration_card() == null, "nem depois de recarregar")
+	check((state.call("deliverable_gifts") as Array) == ["stick_chew"] and _stat("week_delivered:stick_chew") == 0, "ainda não entregou")
 
 	# (c) O guia: na Mochila vai à aba Tiro; na tela do Tiro aponta o botão Dar.
 	main.call("show_screen", &"bag")
@@ -148,29 +122,32 @@ func _story() -> void:
 	check(_visible("GiveGift") == null, "o botão some depois de entregar")
 	check(_progress().claimed_quests.has("build_chew") and _main() == "week_hide", "a história andou: " + _main())
 	_consistent()
-	await _give_from_card()
+	await _give_from_strip()
 
 
-## (h) O toque único do cartão: de outra aba, "Dar ao Tiro" leva à tela do Tiro e entrega na hora.
-func _give_from_card() -> void:
+## (h) O toque único da faixa: no Mapa, "Dar" leva à tela do Tiro e entrega na hora.
+func _give_from_strip() -> void:
 	await create_timer(0.8).timeout
 	_quiet()
 	var growth: Object = state.get("growth")
 	growth.get("delivered").explorer.erase("stick_chew")
 	growth.get("done").get("explorer", {}).erase("key")
-	main.call("show_screen", &"bag")
-	state.call("_changed")
-	await frames(6)
 	state.get("inventory").call("add", "stick_chew", 1)
+	state.call("take_prizes")  # o prêmio e a caixinha passam na frente do presente
+	state.call("open_chapter_box")
 	state.call("_changed")
-	var card := await _wait_card()
-	check(card != null, "o cartão abre na Mochila")
-	if card == null: return
-	await _tap(main.find_child("Primary", true, false) as Button)
+	main.call("show_screen", &"map")
+	await create_timer(1.0).timeout
+	var give := _visible("StepGive")
+	check(give != null, "a faixa do Mapa oferece Dar")
+	check(_celebration_card() == null, "sem cartão")
+	if give == null: return
+	main.find_child("NextStep", true, false).set("_tapped_at", -10000)
+	await _tap(give)
 	await create_timer(0.2).timeout
-	await _shot("f_dado_pelo_cartao")
+	await _shot("f_dado_pela_faixa")
 	await create_timer(0.8).timeout
-	check(str(main.get("_current_screen")) == "pet", "o Dar do cartão leva à tela do Tiro")
+	check(str(main.get("_current_screen")) == "pet", "o Dar da faixa leva à tela do Tiro")
 	check(int(state.get("inventory").call("count", "stick_chew")) == 0 and (state.call("deliverable_gifts") as Array).is_empty(), "um toque entregou")
 	check(_celebration_card() == null and _visible("GiveGift") == null, "sem cartão nem botão sobrando")
 
@@ -179,12 +156,6 @@ func _give_from_card() -> void:
 func _crowd() -> void:
 	pass
 
-
-func _all_text(node: Node) -> String:
-	var text := ""
-	for child: Node in node.find_children("*", "Label", true, false):
-		text += " " + str((child as Label).text)
-	return text
 
 
 ## O botão Dar cabe na tela, tem alvo de 44 px e não cobre a cabeça, o desejo, a comida nem as abas do lado.

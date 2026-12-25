@@ -80,7 +80,7 @@ func quiet() -> void:
 func clear_shell() -> void:
 	events.sheet_close_requested.emit()
 	main.set("_modal_queue", [] as Array[Callable])
-	for member: String in ["_celebration", "_quest_reward", "_growth_ceremony", "_welcome", "_walk_result"]:
+	for member: String in ["_celebration", "_growth_ceremony", "_welcome", "_walk_result"]:
 		if main.get(member) != null:
 			main.get(member).hide()
 	for node: Node in main.find_children("*", "", true, false):
@@ -156,6 +156,16 @@ func tap(node_name: String) -> void:
 		await tap_at(node.get_global_rect().get_center())
 
 
+## Dois toques seguidos no mesmo ponto (o botão pode já ter sumido no segundo).
+func twice(node_name: String) -> void:
+	var node := part(node_name)
+	check(node != null and node.is_visible_in_tree(), "falta o botão " + node_name)
+	if node != null:
+		var at := node.get_global_rect().get_center()
+		await tap_at(at)
+		await tap_at(at)
+
+
 func drag(from: Vector2, to: Vector2) -> void:
 	mouse(from, true)
 	await frames(1)
@@ -172,6 +182,33 @@ func drag(from: Vector2, to: Vector2) -> void:
 
 func count_nodes() -> int:
 	return page.find_children("*", "", true, false).size()
+
+
+## Cumpre os objetivos como o jogo faria (o atalho DEV paga na hora, sem prêmio nem caixinha).
+func satisfy(id: String) -> void:
+	var line: String = state.progress.quest_line(id)
+	for goal: Dictionary in db.quests[id].goals:
+		var key := str(goal.get("key", ""))
+		var target := int(goal.get("target", 1))
+		match str(goal.type):
+			"stat":
+				var base := 0
+				if goal.get("fresh", false):
+					base = int(state.progress.steps.get(line, {}).get("base", {}).get(key, state.progress.stat(key)))
+				state.progress.stats[key] = maxi(state.progress.stat(key), base + target)
+			"owned": state._grant_upgrade(key)
+			"week_delivered": state.growth.delivered["puppy"] = {key: target}
+			"week_plots": state.unlocked_plots = target
+			"quest": satisfy(key)
+			"deliver", "have": state.inventory.add(key, target)
+			"growth": state.growth.phase = key
+			"courage": state.progress.stats["courage"] = target
+			_: check(false, "%s: objetivo que o teste não sabe cumprir (%s)" % [id, goal.type])
+
+
+func complete(id: String) -> void:
+	satisfy(id)
+	state._changed()
 
 
 ## Passa a fala até o cartão do pedido.
@@ -193,8 +230,8 @@ func request_with(check_entry: Callable) -> Dictionary:
 
 func _first() -> void:
 	await at_chapter(1)
-	var started := Time.get_ticks_usec()
 	clear_shell()
+	var started := Time.get_ticks_usec()
 	main.call("show_screen", &"tasks")
 	var cost := (Time.get_ticks_usec() - started) / 1000.0
 	await frames(4)
@@ -370,8 +407,7 @@ func _give() -> void:
 	check(str(content().btn) == "give" and part("BalloonGo").visible, "com tudo na mão o botão é Dar: %s" % str(content().btn))
 	var coins: int = state.coins
 	var pay := int(db.quests.bloblo_stew.rewards.get("coins", 0))
-	await tap("BalloonGo")
-	await tap("BalloonGo")
+	await twice("BalloonGo")
 	await frames(4)
 	check(state.progress.claimed_quests.has("bloblo_stew") and state.coins == coins + pay, "Dar entrega e paga uma vez: %d" % (state.coins - coins))
 	check(state.prizes_waiting().is_empty() and content().key != "quest:bloblo_stew", "sem segundo Pegar, vem o próximo")
@@ -401,8 +437,7 @@ func _claim() -> void:
 	check(bool(content().gold) and content().key == "prize:test:a" and text() == "Completou!", "o prêmio vem primeiro: %s" % str(content().key))
 	check(part("Rays").visible, "raios atrás do dourado")
 	var coins: int = state.coins
-	await tap("BalloonGo")
-	await tap("BalloonGo")
+	await twice("BalloonGo")
 	await frames(4)
 	check(state.coins == coins + 7 and state.prizes_waiting().is_empty(), "Pegar paga uma vez: %d" % (state.coins - coins))
 	check(not bool(content().gold) and not part("Rays").visible, "depois vem o pedido")
@@ -422,8 +457,7 @@ func _claim() -> void:
 		check(page.get("_npc") == "bloblo" and content().key == "*", "tocar em quem também está pronto troca a pessoa")
 	coins = state.coins
 	await settle()
-	await tap("BalloonGo")
-	await tap("BalloonGo")
+	await twice("BalloonGo")
 	await frames(4)
 	check(state.coins == coins + 15 and state.prizes_waiting().is_empty(), "Pegar tudo paga uma vez: %d" % (state.coins - coins))
 	await close()
@@ -439,8 +473,9 @@ func _box() -> void:
 	quiet()
 	await frames()
 	await open()
-	state.dev_complete_quest(last)
+	complete(last)
 	await frames(4)
+	clear_shell()  # a casca ainda abre o cartão de capítulo por cima (main.gd, fora desta etapa)
 	if not state.prizes_waiting().is_empty():
 		await settle()
 		await tap("BalloonGo")
@@ -476,6 +511,16 @@ func _news() -> void:
 	await settle()
 	check(state.news.is_empty() and page.get("_npc") == npc, "trocar de rosto também dispensa")
 	await close()
+	# Fechar a aba: vista de relance fica; vista por 1,5 s sai.
+	state.news.assign(["chapter:11"])
+	state._changed()
+	await open()
+	await close()
+	check(not state.news.is_empty(), "de relance a novidade fica")
+	await open()
+	await wait(1.6)
+	await close()
+	check(state.news.is_empty(), "fechar a aba com a novidade vista dispensa")
 
 
 ## O jogo muda com a tela aberta.
@@ -520,11 +565,10 @@ func _live() -> void:
 	# Lição falando: a faixa do alto toma o lugar da trilha.
 	var next: Control = main.find_child("NextStep", true, false)
 	check(part("MissionRoad").visible, "a trilha à vista")
-	next.visible = true
-	await frames(1)
-	check(not part("MissionRoad").visible, "com a faixa do HUD, a trilha some")
+	events.notice_requested.emit("gold", "O Tiro está Curioso!", "")
+	await frames(4)
+	check(next.visible and not part("MissionRoad").visible, "com a faixa do HUD falando, a trilha some")
 	next.visible = false
-	await frames(1)
 	check(part("MissionRoad").visible, "e volta")
 	await close()
 
@@ -633,10 +677,11 @@ func _rush() -> void:
 		state.dev_complete_quest(id)
 	quiet()
 	await open()
-	state.dev_complete_quest(str(steps.back()))
+	complete(str(steps.back()))
 	await frames(2)
 	for i in 4:
 		await wait(0.42)
+		clear_shell()
 		if not bool(content().get("gold", false)):
 			break
 		await tap("BalloonGo")

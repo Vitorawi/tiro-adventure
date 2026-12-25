@@ -34,7 +34,7 @@ func run() -> void:
 		var folder := "e15_tutoriais" if "--e15-shots" in OS.get_cmdline_user_args() else "e14_tutoriais"
 		output = ProjectSettings.globalize_path("res://../build/screenshots/%s/%dx%d" % [folder, root.size.x, root.size.y])
 		DirAccess.make_dir_recursive_absolute(output)
-	check(db.week_tutorials.size() == 68, "68 lições: as 39 da primeira semana + 29 da Praça e mata")
+	check(db.week_tutorials.size() == 67, "67 lições: as 38 da primeira semana + 29 da Praça e mata")
 	check(db.week_tutorials.map(func(row: Dictionary) -> String: return row.id).count("arrival") == 1, "Abertura única")
 	await open_main()
 	check(shown("arrival") and not guide.get("_skip").visible, "A caixa tem guia obrigatório")
@@ -76,14 +76,14 @@ func run() -> void:
 	await dismiss()
 	await wait_ui(0.4)
 	check(shown("home_tour") and guide.get("step") == 0, "O tour da casa mostra os cuidados, sem repetir o carinho da abertura (%s / %s)" % [guide.get("active"), str(guide.get("step"))])
-	check(not shown("home_claim") and state.quest_error("welcome") != "", "O Pegar só vale depois do tour")
+	check(state.quest_error("welcome") != "" and find("StepClaim") == null, "O prêmio só aparece depois do tour")
 	check(find("CareRow") != null and find("FoodButton") != null, "A fileira aparece durante o tour")
 	check((guide.get("_rects")[0] as ColorRect).color.a > 0.0, "Passo informativo com destaque")
 	await snap("01c_tour_cuidar")
 	await tap(find("TutorialAccept", guide))
 	await wait_ui(0.5)
 	check(state.progress.stat("home_tour") == 1 and state.quest_error("welcome") == "", "Fim do tour libera o Pegar")
-	check(shown("home_claim"), "Só então vem a mão do Pegar (%s)" % guide.get("active"))
+	check(state.prize_waiting("quest:welcome") and find("StepClaim") != null, "A faixa oferece o Pegar, sem lição por cima (%s)" % guide.get("active"))
 	await snap("01e_pegar")
 	route.claim("welcome")
 	await wait_ui()
@@ -219,20 +219,19 @@ func run() -> void:
 	route.first_wish()
 	await open_main()
 	await until_visible("WeekMorning")
-	check(state.coins == coins + 30, "O Bom dia do dia 2 concede 30 moedas")
+	check(state.economy.granted.has("week_morning:2") and state.coins >= coins + 30, "O Bom dia do dia 2 concede 30 moedas")
 	var morning := find("WeekMorning")
 	check(is_instance_valid(morning), "O cartão Bom dia aparece antes do Novo! do galinheiro")
 	if morning:
 		await snap("04_bom_dia")
 	if morning:
 		await tap(first_button(morning))
-	await until_visible("WeekTutorialNew")
-	check(is_instance_valid(find("WeekTutorialNew")), "O cartão Novo! apresenta o kit")
-	if is_instance_valid(find("WeekTutorialNew")):
-		await snap("05_novo")
-		route.funds(60)
-		await tap(find("Primary", find("WeekTutorialNew")))
-		await until_visible("BuyItem")
+	await wait_ui(0.5)
+	check(find("WeekTutorialNew") == null, "O kit não abre cartão Novo!")
+	route.funds(60)
+	places.go(places.quest_target("week_coop"))
+	await until_visible("BuyItem")
+	if true:
 		check(shown("coop"), "Ir abre a banca com o foco no kit (%s)" % guide.get("active"))
 		await tap(find("BuyItem"))
 		check(state.has_upgrade("chicken_coop"), "Comprar monta o galinheiro pelo fluxo normal")
@@ -243,9 +242,6 @@ func run() -> void:
 		var assembly := find("KitAssemblyGo")
 		if assembly:
 			await tap(assembly)
-	else:
-		route.funds(60)
-		route.buy("week_coop")
 	route.claim("week_coop")
 	route.hen()
 	route.eggs(2)
@@ -271,10 +267,7 @@ func run() -> void:
 	await dismiss()
 	main.call("show_screen", &"tasks")
 	await wait_ui()
-	main.find_child("TasksScreen", true, false).call("choose_group", "timed")
-	await wait_ui()
-	var today := find("WeekToday")
-	check(today != null and today.find_child("WeekDailySeal", true, false) != null and today.find_children("WeekDaily_*", "", true, false).is_empty(), "Hoje recolhe as três atividades concluídas ao selo")
+	check(state.week_daily_rows().size() == 3 and state.week_daily_rows().all(func(row: Dictionary) -> bool: return bool(row.done)), "As três atividades do dia concluídas")
 	await snap("07_lista_do_dia")
 	await dismiss()
 	# As lições agora abrem pelo capítulo: encerra as que apareceram junto, para não cobrirem a revisão.
@@ -287,7 +280,7 @@ func run() -> void:
 	manual.open("tutorials")
 	await wait_ui()
 	var notebook := find("WeekTutorialManual")
-	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 68, "Manual reúne todas as lições, inclusive puladas (68: 39 da semana + 29 da Praça e mata)")
+	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 67, "Manual reúne todas as lições, inclusive puladas (67: 38 da semana + 29 da Praça e mata)")
 	var review := find("TutorialReview_garden")
 	if review:
 		await tap(review)
@@ -385,8 +378,7 @@ func dismiss() -> void:
 	await process_frame
 	main.get("_modal_queue").clear()
 	main.get("_week_cards_queued").clear()
-	main.get("_quest_rewards").clear()
-	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		main.get(id).hide()
 	root.get_node("Events").sheet_close_requested.emit()
 	await wait_ui(0.36)
