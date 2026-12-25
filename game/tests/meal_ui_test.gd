@@ -54,8 +54,6 @@ func _run() -> void:
 		return
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
-	state.get("progress").stats["arrival_box"] = 1
-	state.get("week").food_lesson = true  # a aula da história tem teste próprio
 	load("res://scripts/ui/motion.gd").set("reduced", true)
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
@@ -73,6 +71,8 @@ func _run() -> void:
 	_check(bubble != null and bubble.visible, "O balão pede a comidinha")
 	_check(str(clock.get_meta("state")) == "asking", "Potinho avisa")
 	_check(str(clock.find_child("Disc_sun", true, false).get_meta("state")) == "open", "12 h: o selo mostra o sol pedindo")
+	state.get("progress").stats["arrival_box"] = 1  # partida da história nova, com a aula da comida já feita
+	state.get("week").food_lesson = true
 	# A tela Dia e noite: a primeira vez a Laís explica (sem dar nada), no toque da pessoa.
 	meal_ui.call("open_today")
 	await create_timer(0.3).timeout

@@ -19,6 +19,7 @@ var _text := ""
 var _target := Rect2()
 var _elapsed := 0.0
 var _retry := 0.0
+var _just_grew := false  # virou Filhotinho agora, com o jogo aberto: a lista nova é apresentada depois da festa
 
 
 static func is_active() -> bool:
@@ -37,6 +38,7 @@ func _ready() -> void:
 		if not visible: _hush(main))
 	Events.growth_requirement_done.connect(func(_phase: String, req_id: String) -> void:
 		if not GrowthPage.fresh.has(req_id): GrowthPage.fresh.append(req_id))
+	Events.grew.connect(func(phase: String) -> void: _just_grew = phase == "puppy")
 	hide()
 
 
@@ -88,16 +90,19 @@ static func growth_lesson_done(lesson: String) -> void:
 			GameState.finish_growth_check()
 
 
-## Logo depois de virar Filhotinho a tela mostra quem é o próximo e o que falta, sem a pessoa ter de procurar.
+## Logo depois de virar Filhotinho a tela mostra quem é o próximo e o que falta, sem a pessoa ter de procurar. Quem fechou o
+## jogo antes vê a mesma conversa quando abrir o Crescimento.
 func _show_new_list() -> bool:
-	if growth_lesson_due() != "list" or GameState.content_day() > 2 or bool(main.call("notice_blocked")):
+	if not _just_grew or growth_lesson_due() != "list" or bool(main.call("notice_blocked")):
 		return false
 	var page := GrowthPage.current()
 	if page != null:
 		if not page.teaching(): page.teach("list")
+		_just_grew = false
 		return true
 	if not _calm():
 		return false
+	_just_grew = false
 	GrowthUi.open()
 	return true
 

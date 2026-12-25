@@ -466,7 +466,7 @@ static func silk_step(req: Dictionary) -> Dictionary:
 	var icon := str({"coat": "pillar_coat", "brush_days": "action_brush", "shampoo": "item_herb_shampoo"}[id])
 	var hint := str({"coat": "Banho e escova quando ele pedir.", "brush_days": "Escove o pelo dele em dias diferentes.", "shampoo": "Dê banho com o xampu de ervas."}[id])
 	return {"id": id, "type": "silk", "hint": hint, "hint_good": false, "give": "", "action": "Cuidar", "callback": TaskHelp._go.bind({"screen": "pet"}), "short": str({"coat": "Pelagem", "brush_days": "Escovar", "shampoo": "Xampu"}[id]),
-		"title": str(req.label), "have": mini(int(req.have), int(req.need)), "need": int(req.need), "done": bool(req.done), "icon": UiKit.ui_icon(icon)}
+		"title": str({"coat": "Banho e escova", "brush_days": "Escovar o pelo", "shampoo": "Xampu de ervas"}[id]), "have": mini(int(req.have), int(req.need)), "need": int(req.need), "done": bool(req.done), "icon": UiKit.ui_icon(icon)}
 
 
 static func _center(text: String, variation: StringName = &"") -> Label:

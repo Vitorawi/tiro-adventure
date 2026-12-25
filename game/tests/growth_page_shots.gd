@@ -61,6 +61,7 @@ func _audit(shot_name: String, page: Control, bottom: float) -> void:
 			if label.get_theme_font_size("font_size") < 13 and not String(label.name) in ["StepName"]: _fail("%s: texto pequeno em %s" % [shot_name, label.name])
 			if label.get_minimum_size().x > label.size.x + 1.0 or label.get_minimum_size().y > label.size.y + 3.0:
 				_fail("%s: %s não cabe (%s em %s): %s" % [shot_name, label.name, label.get_minimum_size(), label.size, label.text])
+			if bool(label.get_meta("lines_over", false)): _fail("%s: %s tem linhas demais: %s" % [shot_name, label.name, label.text])
 			if area.position.x < -0.5 or area.end.x > screen.x + 0.5: _fail("%s: %s sai dos lados" % [shot_name, label.name])
 
 

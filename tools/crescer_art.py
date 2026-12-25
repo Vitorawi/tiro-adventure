@@ -2,7 +2,7 @@
 
 Lê tools/art/crescer_dia_noite/fonte (Scenario; prompts no README de lá) e grava em game/assets/sprites/ui/day:
   day.webp, night.webp   a MESMA varanda de dia e de noite, ponto a ponto (o jogo mistura as duas com um shader)
-  sun, moon, stars       recortes com folga de 2 px
+  sun, moon              recortes com folga de 2 px
   paw_gold/night/empty   a patinha inteira, a azul e a vazia, no mesmo quadro (o jogo mostra metade de cada)
 Uso: py -X utf8 -I tools/crescer_art.py ; depois Godot --headless --path game --import, tools/web_lossy_imports.py e --import.
 """
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools/art/crescer_dia_noite/fonte"
 OUT = ROOT / "game/assets/sprites/ui/day"
 SCENE = 1200
-PIECES = {"sun": (0, 0, 240), "moon": (1, 0, 240), "stars": (2, 0, 200),
+PIECES = {"sun": (0, 0, 240), "moon": (1, 0, 240),
           "paw_gold": (0, 1, 288), "paw_night": (1, 1, 288), "paw_empty": (2, 1, 288)}
 
 

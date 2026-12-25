@@ -89,6 +89,7 @@ func fresh(hour: int, with_meal: bool, phase: String = "puppy") -> void:
 	load("res://tests/helpers/strip_player.gd").calma(state)  # sem prêmio esperando na faixa, as aulas não têm por que aguardar
 	state.inventory.remove("puppy_mash", state.inventory.count("puppy_mash"))  # a papinha só quando o caso pede
 	state.growth.phase = phase
+	state.progress.seen["ui:growth_list"] = true  # a lista nova do Filhotinho tem teste próprio
 	state.inventory.remove("puppy_mash", state.inventory.count("puppy_mash"))  # a da caixinha: aqui quem põe comida é o teste
 	quest_id = str(state.progress.current_main_quest())
 	db.week_story.food_lesson["quest"] = quest_id
