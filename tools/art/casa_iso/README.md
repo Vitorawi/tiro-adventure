@@ -13,6 +13,8 @@ jogo já tinha, em 24/12/2026. Plano em `docs/plans/isometrico/`.
 | `jovem_poses_1.png`, `adulto_poses_1.png` | Tiro jovem e adulto, mesma geometria | `tools/iso_figuras_art.py` |
 | `lais_pecas_1.png` | Laís: poses e peças | `tools/iso_figuras_art.py` |
 
+A Laís quadro a quadro está em `lais/` e o Tiro bebê quadro a quadro em `tiro_bebe/` (README próprio).
+
 `refs/` guarda as pranchas enviadas como referência; `guia_casa.py` desenha a guia de geometria da sala e
 `ceu_casa.py` a máscara usada no retoque do céu. `figuras.json` diz onde cortar cada peça dos bonecos.
 

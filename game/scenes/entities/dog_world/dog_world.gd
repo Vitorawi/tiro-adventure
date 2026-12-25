@@ -10,7 +10,8 @@ extends Node2D
 ## Direções que faltam usam o espelho (oeste <-> leste) ou qualquer outra disponível.
 ##
 ## Em sala com `iso_figures` (a Casa) quem desenha é o boneco ilustrado (`IsoFigure`, corpo e altura de
-## `DogLook.figure()`); só `_play` e `_body()` sabem qual dos dois está em uso.
+## `DogLook.figure()`); só `_play` e `_body()` sabem qual dos dois está em uso. Corpo com desenhos quadro a quadro
+## (`IsoPet`, hoje o bebê) usa o boneco em qualquer sala: no Sítio e na Praça ele fica do tamanho do sprite.
 
 var sprite_dir: String = ""
 ## Distância (px) do centro do canvas do sprite até as patas.
@@ -36,6 +37,10 @@ const SPRITE_BODY := Vector2(46.0, 62.0)
 const SPRITE_HEAD_Y := -54.0
 ## Boneco: largura em fração da altura e folga do toque (unidades de sala).
 const FIGURE_WIDE := 0.72
+## Fora das salas `iso_figures`, o boneco quadro a quadro tem esta parte da altura da Casa, vezes `dog_scale`.
+const FIGURE_FLAT := 0.8
+## Cavando com o boneco quadro a quadro: a entrada e o laço precisam de pelo menos este tempo.
+const PET_DIG_SECONDS := 1.5
 const TOUCH_SLACK := 6.0
 ## Parado de costas sem motivo por este tempo: vira de frente.
 const TURN_FRONT_SECONDS := 2.0
@@ -86,27 +91,16 @@ var _balloon_wish := ""
 
 func _ready() -> void:
 	sprite_dir = GameState.dog_look().dir_world
-	if room != null and room.iso_figures():
-		_figure = IsoFigure.new()
-		add_child(_figure)
-		_build_figure()
-	else:
-		_sprite = AnimatedSprite2D.new()
-		_sprite.sprite_frames = _build_frames()
-		_sprite.position = Vector2(0.0, -FEET_OFFSET)
-		add_child(_sprite)
+	_setup_body()
 	_crown = Node2D.new()
 	_crown.name = "Crown"
 	_crown.position = _crown_target()
 	add_child(_crown)
 	_party_hat = Sprite2D.new()
 	_party_hat.name = "PartyHat"
-	_party_hat.texture = load(HAT_ART if _figure != null else "res://assets/sprites/ui/album/prop_party_hat.png")
 	_crown.add_child(_party_hat)
-	_fit_hat()
+	_dress_hat()
 	_party_hat.visible = GameState.tiro_party()
-	if _sprite != null:
-		DogLook.tint(_sprite)
 	Events.state_changed.connect(_refresh_look)
 	_play("idle", "south")
 	if position.is_equal_approx(sleep_point):
@@ -119,13 +113,66 @@ func _ready() -> void:
 	_brain()
 
 
+## Quem desenha o Tiro nesta sala: o boneco (sala `iso_figures`, ou corpo com desenhos quadro a quadro) ou os sprites.
+func _wants_figure() -> bool:
+	return room != null and (room.iso_figures() or _wants_pet())
+
+
+func _wants_pet() -> bool:
+	return IsoPet.has_pet(str(DogLook.figure().body))
+
+
+## Altura do boneco nesta sala, em unidades de sala.
+func _figure_units() -> float:
+	return float(DogLook.figure().height) * (1.0 if room.iso_figures() else FIGURE_FLAT * scale.y)
+
+
+## Monta (ou troca, quando a fase muda de tipo de desenho) o boneco ou o sprite.
+func _setup_body() -> void:
+	if _figure != null:
+		remove_child(_figure)
+		_figure.queue_free()
+		_figure = null
+	if _sprite != null:
+		remove_child(_sprite)
+		_sprite.queue_free()
+		_sprite = null
+	if _wants_figure():
+		_figure = IsoPet.new() if _wants_pet() else IsoFigure.new()
+		add_child(_figure)
+		move_child(_figure, 0)
+		_build_figure()
+	else:
+		_sprite = AnimatedSprite2D.new()
+		_sprite.sprite_frames = _build_frames()
+		_sprite.position = Vector2(0.0, -FEET_OFFSET)
+		add_child(_sprite)
+		move_child(_sprite, 0)
+		DogLook.tint(_sprite)
+	queue_redraw()
+
+
+func _dress_hat() -> void:
+	_party_hat.texture = load(HAT_ART if _figure != null else "res://assets/sprites/ui/album/prop_party_hat.png")
+	_fit_hat()
+
+
 func _refresh_look() -> void:
 	if _party_hat: _party_hat.visible = GameState.tiro_party() and not GameState.dog.sleeping and _action != "sleep"
 	var folder := str(GameState.dog_look().dir_world)
+	if _wants_figure() != (_figure != null) or (_figure != null and _wants_pet() != (_figure is IsoPet)):
+		# Fase nova com outro tipo de desenho (quadro a quadro, boneco de peças ou sprite): mesmo lugar, mesmo lado.
+		sprite_dir = folder
+		_setup_body()
+		_dress_hat()
+		_action = ""
+		_play("idle", _facing)
+		Motion.pop_in(_figure if _figure != null else _sprite)
+		return
 	if _figure != null:
 		sprite_dir = folder
 		var spec := DogLook.figure()
-		if _figure.body_name != str(spec.body) or not is_equal_approx(_figure_height, float(spec.height)):
+		if _figure.body_name != str(spec.body) or not is_equal_approx(_figure_height, _figure_units()):
 			# Fase nova com a sala aberta: mesmo lugar, mesmo lado.
 			_build_figure()
 			_fit_hat()
@@ -146,7 +193,7 @@ func _refresh_look() -> void:
 
 func _build_figure() -> void:
 	var spec := DogLook.figure()
-	_figure_height = float(spec.height)
+	_figure_height = _figure_units()
 	_figure.floor_squash = room.floor_squash()
 	_figure.setup(str(spec.body))
 	_figure.set_height(_figure_height / maxf(scale.y, 0.01))
@@ -516,7 +563,8 @@ func _show_reaction(kind: StringName) -> void:
 			return
 	if kind == &"dig":
 		_play("dig", _facing)
-		await _wait(float(Database.finds.settings.get("dig_seconds", 0.8)))
+		var dig_seconds := float(Database.finds.settings.get("dig_seconds", 0.8))
+		await _wait(maxf(dig_seconds, PET_DIG_SECONDS) if _figure is IsoPet else dig_seconds)
 		return
 	if kind == &"harvest" or kind == &"ready":
 		# A animação de focinho da comida também serve para cheirar de perto.
