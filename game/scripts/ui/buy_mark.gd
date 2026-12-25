@@ -30,6 +30,7 @@ static var _tag: StyleBoxFlat
 func _init() -> void:
 	state = "buy"
 	show_caption = true
+	caption = "preço"  # não é escrito: faz o toque (`hit_rect`) valer também na etiqueta do preço
 
 
 func _ready() -> void:
