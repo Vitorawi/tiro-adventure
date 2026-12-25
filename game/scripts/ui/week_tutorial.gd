@@ -192,9 +192,9 @@ func _note_map_tap() -> void:
 		GameState.week.tutorial[active] = data
 
 
-## Algo abriu por cima do mapa (folha, compra, barra da horta, bandeja, lagoa).
+## Algo abriu por cima do mapa (folha, compra, caixa de sementes, bandeja, lagoa).
 func _map_opened() -> bool:
-	var opened := _sheet_open() or PurchaseCard.current() != null or FarmDock.current() != null
+	var opened := _sheet_open() or PurchaseCard.current() != null or SeedBox.current() != null
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree():
 			opened = opened or ActionTray.is_open(room)
@@ -383,6 +383,9 @@ func _locate(lesson: Dictionary) -> Dictionary:
 
 
 func _present(lesson: Dictionary, index: int, anchor: String) -> void:
+	var seed_box := SeedBox.current()
+	if seed_box != null and anchor.begins_with("Tile_"):
+		seed_box.show_crop(anchor.trim_prefix("Tile_"))
 	_anchor_rect = _target(anchor)
 	if _anchor_name != anchor or active != lesson.id or step != index:
 		_open_when_shown = _map_opened()
@@ -398,9 +401,8 @@ func _present(lesson: Dictionary, index: int, anchor: String) -> void:
 		var new_step := maxi(int(data.get("step", -1)), index)
 		if new_step != int(data.get("step", -1)) or GameState.week.tutorial.get("resume", "") != active:
 			data.step = new_step
-			var dock := FarmDock.current()
-			if active == "garden" and index == 1 and dock != null:
-				data.plot = dock.plot_index
+			if active == "garden" and index == 1 and seed_box != null:
+				data.plot = seed_box.aim
 			GameState.week.tutorial[active] = data
 			if lesson.has("resume"):
 				GameState.week.tutorial.resume = active

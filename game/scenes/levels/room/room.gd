@@ -15,8 +15,6 @@ extends Control
 ## Mundo dono da sala (data/worlds.json), usado para abrir os lugares ("place:<id>"). Vazio = room_id.
 @export var world_id := ""
 
-## Onde fica a base da planta, abaixo do meio do canteiro (px da sala).
-const CROP_BASE := 20.0
 const MAX_ZOOM := 2.0
 const ZOOM_STEP := 1.25
 ## Duplo toque em área vazia: aproxima até este zoom (ou volta ao enquadramento se já está perto).
@@ -141,7 +139,8 @@ var _recenter: Button
 ## A câmera subiu um objeto para ele não ficar atrás do painel aberto.
 var _lifted := false
 var _tray_lifted := false  # a câmera subiu um objeto para a bandeja e pode estar além do limite do mundo
-var _dock_opening := false  # o menu da horta está subindo a câmera: `dock_closed` não devolve a câmera ainda
+var _frame_back := {}  # câmera de antes do `frame_plots` ({center, zoom}); vazio = nada a devolver
+var _unframing := {}
 var _sheet_open := false
 ## Fundo (céu, paisagem, nuvens) vindo de "backdrop" no JSON; parallax = fração do movimento da câmera.
 var _has_backdrop := false
@@ -169,6 +168,7 @@ var _swallow_touch := false
 var _has_lake := false
 const LAKE_APPROACH := 0.35
 var _lake_opening := false
+var _hands: FarmHands  # só em sala com canteiros
 var _npc_intro_waiting := false
 
 @onready var _content: Control = %Content
@@ -939,17 +939,8 @@ func _spawn_objects() -> void:
 			sprite.set_meta("base_texture", sprite.texture)
 			sprite.set_meta("busy_sprite", load(data.busy_sprite))
 		if data.has("plot"):
-			# Canteiro: a planta (broto ou pronta) é um sprite por cima do solo.
+			# Canteiro: as camadas (terra, planta, sinais) são do `PlotView`, criado abaixo.
 			sprite.set_meta("plot", int(data["plot"]))
-			if data.has("locked_sprite"):
-				# Desenho próprio do canteiro ainda bloqueado (mesmo tamanho de tela e mesma base do livre).
-				sprite.set_meta("free_texture", sprite.texture)
-				sprite.set_meta("locked_texture", load(data["locked_sprite"]))
-			var crop := Sprite2D.new()
-			crop.name = "Crop"
-			crop.position = Vector2(0, -sprite.texture.get_height() / 2.0 + float(data.get("crop_offset", 0)))
-			crop.offset = Vector2(0, -8)
-			sprite.add_child(crop)
 			# Centro e meia-largura/altura do losango no chão: achar o canteiro sob o dedo (plot_at).
 			var diamond := _polygon(data.get("footprint", []))
 			if not diamond.is_empty():
@@ -958,12 +949,6 @@ func _spawn_objects() -> void:
 					bounds = bounds.expand(corner)
 				sprite.set_meta("plot_center", bounds.get_center())
 				sprite.set_meta("plot_half", bounds.size / 2.0)
-			var indicator := PlotIndicator.new()
-			indicator.name = "Indicator"
-			indicator.plot_index = int(data["plot"])
-			indicator.sign_buy = bool(_room.get("plot_signs", false))  # a placa "compra" já mostra o fechado
-			indicator.z_index = 2
-			sprite.add_child(indicator)
 		if data.get("always_behind", false):
 			# Canteiros: camada própria logo abaixo do mundo, então Tiro e personagens sempre passam na frente.
 			if _behind_layer == null:
@@ -982,6 +967,20 @@ func _spawn_objects() -> void:
 				sprite.set_meta("depth_footprint", _polygon(data.footprint))
 				_depth_sprites.append(sprite)
 		_objects.append(sprite)
+		if data.has("plot"):
+			_add_plot_view(sprite, int(data["plot"]))
+
+
+## Horta: as camadas de um canteiro e, na primeira vez, as mãos (gestos, botões e o que voa).
+func _add_plot_view(sprite: Sprite2D, index: int) -> void:
+	if _hands == null:
+		_hands = FarmHands.new()
+		add_child(_hands)
+		_hands.setup(self)
+	var view := PlotView.new()
+	sprite.add_child(view)
+	view.setup(index, sprite.get_meta("plot_center", sprite.position), _world)
+	view.fx = _hands.fx
 
 
 ## Canto de cima à esquerda do desenho em pixels do PNG: origem no meio da base, descontado o `sort_shift`
@@ -1246,38 +1245,11 @@ func _update_bouncer() -> void:
 		balloon.bounces = balloon == chosen
 
 
-## Mostra o broto enquanto cresce e a planta madura quando dá para colher.
+## Canteiro: o `PlotView` lê o estado e anima só o que mudou.
 func _update_plot(sprite: Sprite2D) -> void:
-	var index: int = sprite.get_meta("plot")
-	var crop: Sprite2D = sprite.get_node("Crop")
-	var texture: Texture2D = null
-	var status := GameState.plot_status(index)
-	var progress := GameState.plot_progress(index)
-	if sprite.has_meta("locked_texture"):
-		var wanted: Texture2D = sprite.get_meta("locked_texture") if status == "locked" else sprite.get_meta("free_texture")
-		if sprite.texture != wanted:
-			sprite.texture = wanted
-		sprite.self_modulate = Color.WHITE
-	else:
-		sprite.self_modulate = Palette.INK_SOFT if status == "locked" else Color.WHITE
-	match status:
-		"growing":
-			texture = Database.farm_texture("sprout") if progress < 0.33 else Database.crop_texture(GameState.plot(index)["crop"])
-			crop.scale = Vector2.ONE * lerpf(0.55, 0.9, progress)
-		"ready":
-			texture = Database.crop_texture(GameState.plot(index)["crop"])
-	if crop.texture != texture:
-		crop.texture = texture
-		if texture:
-			# Base da planta presa na terra do canteiro: cresce para cima, não vaza pelas bordas.
-			crop.offset = Vector2(0, -texture.get_height() / 2.0 + CROP_BASE)
-		if texture and GameState.plot_status(index) == "ready":
-			_pop(crop)
-	# A textura adulta também aparece no meio do crescimento: detectar a mudança de estado.
-	elif status == "ready" and sprite.get_meta("plot_status", "") != "ready":
-		_pop(crop)
-	sprite.set_meta("plot_status", status)
-	(sprite.get_node("Indicator") as PlotIndicator).refresh()
+	var view := PlotView.of(sprite)
+	if view != null:
+		view.refresh()
 
 
 ## Algum dos upgrades de `hidden_by` já foi comprado? (objeto substituído por outro melhor)
@@ -1574,7 +1546,7 @@ func _use_hit(point: Vector2) -> bool:
 	for sprite: Sprite2D in _objects:
 		if sprite.get_meta("pass_tap", false) or not _is_use_object(sprite):
 			continue
-		if _hits(sprite, point - sprite.position) or (sprite.has_node("Crop") and _hits(sprite.get_node("Crop"), point - sprite.position - sprite.get_node("Crop").position)):
+		if _hits(sprite, point - sprite.position):
 			return true
 	return bool(_room.get("plot_signs", false)) and plot_at(point) >= 0
 
@@ -1589,7 +1561,7 @@ func _target_at(point: Vector2) -> Dictionary:
 	for indicator: RouteIndicator in _route_markers:
 		if indicator.active() and indicator.hit_rect.has_point(point - indicator.position): return _named_target("place:" + indicator.site)
 	for sprite: Sprite2D in _objects:
-		for marker_name: String in ["ProjectMarker", "RouteIndicator", "GreenhouseIndicator", "ProductionIndicator", "Indicator"]:
+		for marker_name: String in ["ProjectMarker", "RouteIndicator", "GreenhouseIndicator", "ProductionIndicator"]:
 			if not sprite.has_node(marker_name): continue
 			var balloon := sprite.get_node(marker_name) as WorldBalloon
 			if balloon.is_visible_in_tree() and balloon.hit_rect.has_point((point - sprite.position) / sprite.scale): return _named_target(str(sprite.get_meta("action", "")), sprite)
@@ -1605,7 +1577,7 @@ func _target_at(point: Vector2) -> Dictionary:
 	for sprite: Sprite2D in ordered:
 		if sprite.get_meta("pass_tap", false): continue
 		if sprite.has_meta("upgrade") and not GameState.has_upgrade(sprite.get_meta("upgrade")): continue
-		if _hits(sprite, point - sprite.position) or (sprite.has_node("Crop") and _hits(sprite.get_node("Crop"), point - sprite.position - sprite.get_node("Crop").position)):
+		if _hits(sprite, point - sprite.position):
 			return _named_target(str(sprite.get_meta("action", "")), sprite)
 	for zone: Dictionary in _room.get("zones", []):
 		if point_in_polygon(point, _polygon(zone.polygon)):
@@ -1642,12 +1614,6 @@ func _zoom_balloons() -> void:
 	# Só esta sala: um call_group global mudaria também os mundos ocultos em outro zoom.
 	for balloon: Node in get_tree().get_nodes_in_group("world_balloons"):
 		if is_ancestor_of(balloon): balloon.call("set_zoom", _zoom)
-
-
-## Pulinho de "ficou pronto".
-func _pop(node: Node2D) -> void:
-	node.scale = Vector2(0.6, 0.6)
-	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(node, "scale", Vector2.ONE, 0.35)
 
 
 ## Peça comprida em diagonal (ex.: ilha recortada do fundo): um único ponto de
@@ -1808,24 +1774,13 @@ func _gui_input(event: InputEvent) -> void:
 		var factor := ZOOM_STEP if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP
 		_zoom_at(button.position, _zoom * factor)
 		return
-	var dock := FarmDock.current()
-	if dock and dock.room == self:
-		# Barra da horta aberta: o dedo que começa num canteiro usa a ferramenta; o resto é câmera normal.
-		if dock.gesture_active():
-			var held := event as InputEventMouseMotion
-			if held and held.button_mask & MOUSE_BUTTON_MASK_LEFT:
-				dock.move(held.global_position)
-			elif button and button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
-				dock.release(button.global_position)
-			accept_event()
-			return
-		if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT and not _is_pinching() and not tray_dragging:
-			if dock.press(button.global_position):
-				_hold_timer.stop()
-				_swallow_touch = false
-				_stop_camera()
-				accept_event()
-				return
+	if _hands != null and _hands.handle(event, _is_pinching() or tray_dragging or ActionTray.is_open(self)):
+		# O dedo começou numa planta (ou a caixa de sementes está aberta): a câmera não mexe.
+		_hold_timer.stop()
+		_swallow_touch = false
+		_velocity = Vector2.ZERO
+		accept_event()
+		return
 	if _is_pinching() or tray_dragging:
 		return  # durante a pinça (ou o arrasto da bandeja), não arrasta nem toca
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
@@ -1854,6 +1809,7 @@ func _gui_input(event: InputEvent) -> void:
 	if motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT and not _swallow_touch:
 		if motion.position.distance_to(_press_position) > TAP_SLOP:
 			_dragged = true
+			_frame_back.clear()  # a pessoa mexeu na câmera: não devolver depois
 			_hold_timer.stop()
 		if _dragged:
 			_content.position += motion.relative
@@ -1864,11 +1820,6 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Toque solto sem arrastar: age na hora; dois toques seguidos em área vazia dão zoom.
 func _on_tap_released(local: Vector2) -> void:
-	if FarmDock.is_open_for(self):
-		# Tocar fora dos canteiros e da barra só fecha a barra: o toque não age no mundo.
-		FarmDock.current().close()
-		_last_tap_empty = false
-		return
 	var now := Time.get_ticks_msec()
 	var empty := not _handle_tap((local - _content.position) / _zoom)
 	var double_tap := empty and _last_tap_empty and now - _last_tap_ms <= DOUBLE_TAP_MS and local.distance_to(_last_tap_position) <= DOUBLE_TAP_DISTANCE
@@ -2194,7 +2145,7 @@ func _handle_tap(point: Vector2) -> bool:
 				Events.sheet_requested.emit(str(Database.progression.upgrades.get(sprite.get_meta("upgrade"), {}).get("name", "Construir")), ProgressionUi.purchase(sprite.get_meta("upgrade")))
 				return true
 			continue
-		if _hits(sprite, point - sprite.position) or (sprite.has_node("Crop") and _hits(sprite.get_node("Crop"), point - sprite.position - sprite.get_node("Crop").position)):
+		if _hits(sprite, point - sprite.position):
 			_flash(sprite)
 			_on_object_tapped(sprite.get_meta("action"), sprite)
 			return true
@@ -2253,12 +2204,6 @@ func _tap_balloon(point: Vector2) -> bool:
 			if GameState.has_upgrade(indicator.station_id) and not GameState.station(indicator.station_id).queue.is_empty() and indicator.hit_rect.has_point((point - sprite.position) / sprite.scale):
 				_on_object_tapped(sprite.get_meta("action"), sprite)
 				return true
-		if sprite.has_node("Indicator"):
-			var index := int(sprite.get_meta("plot"))
-			var indicator := sprite.get_node("Indicator") as PlotIndicator
-			if indicator.visible and indicator.hit_rect.has_point((point - sprite.position) / sprite.scale):
-				_on_plot_tapped(index)
-				return true
 	return false
 
 
@@ -2303,35 +2248,26 @@ func _tap_label(point: Vector2) -> bool:
 	return false
 
 
-## Toque num canteiro (a bandeja de ação faz o resto): vazio abre as sementes; crescendo e regável rega na hora
-## (e oferece o regador para os outros); crescendo sem rega mostra o tempo; pronto só colhe.
+## Toque num canteiro (colher e regar também saem arrastando, pelas `FarmHands`): pronto colhe, com sede rega, vazio
+## abre a caixa de sementes, crescendo mostra o tempo e o próximo à venda abre a compra. Fechado sem venda: nada.
 func _on_plot_tapped(index: int) -> void:
-	close_tray()
+	if not SeedBox.is_open_for(self):
+		close_tray()
 	if GameState.plot_status(index) == "ready":
 		harvest_plot(index)
-		if not ready_plots().is_empty():
-			open_farm_dock("harvest", ready_plots()[0])  # sobraram prontos: a barra abre em "colher"
 		return
 	if GameState.water_error(index) == "":
 		water_plot(index)
-		if not waterable_plots().is_empty():
-			open_farm_dock("plant", -1, "water")
 		return
 	if GameState.plot_status(index) == "locked":
-		if index == int(Database.farm.corn_plot):
-			var reason := GameState.shop_item_locked("week_coop")
-			if reason != "":
-				Events.toast_requested.emit(reason)
-			else:
-				Places.run(world_id, "shop:week_coop")
-		elif index < int(Database.farm.week_extra_until):
-			Places.run(world_id, "shop:week_plot")
-		elif GameState.plot_can_buy(index):
-			Events.sheet_requested.emit("Terreno %d" % (GameState.unlocked_plots + 1), SheetBuilder.plot_purchase(GameState.unlocked_plots))
-		else:
-			Events.toast_requested.emit("Quando ele crescer")
+		if _hands != null and index == GameState.unlocked_plots and GameState.plot_can_buy(index):
+			_hands.open_sale()
 		return
-	open_plot_tray(index, "", false, true, true)
+	if GameState.plot_status(index) == "growing":
+		if _hands != null:
+			_hands.look(index)
+		return
+	open_plot_tray(index)
 
 
 ## Título da folha de compra: o nome da coisa (Estufa, Pomar...), nunca o verbo genérico do rótulo.
@@ -2340,90 +2276,54 @@ func _purchase_title(upgrade: String, fallback: String) -> String:
 	return str(data.get("name", fallback))
 
 
-# --- Barra da horta ----------------------------------------------------------------
+# --- Horta ------------------------------------------------------------------------
 
-## Abre o que combina com o canteiro: a barra da horta (vazio = sementes e Regar; pronto = foice e "Colher tudo")
-## ou o cuidado num balão (crescendo). `focus` = planta pedida pelo "Ir" ("water" = regador escolhido);
-## `center_camera` leva a câmera até ele antes. Tocar num canteiro vazio nunca planta (`_plant_now` ficou só por
-## compatibilidade): plantar é arrastar a semente do menu. O Ir geral usa `harvest_on_open = false`: mostra a
-## barra sem colher só por navegar.
-func open_plot_tray(index: int, focus: String = "", center_camera: bool = false, harvest_on_open: bool = true, _plant_now: bool = false) -> void:
-	close_tray()
+## Abre o que combina com o canteiro: vazio = caixa de sementes, crescendo = tempo que falta, pronto = leva a câmera
+## (e colhe, se `harvest_on_open`). `focus` = planta pedida pelo "Ir"; `center_camera` leva a câmera até ele antes.
+## Abrir a caixa nunca planta.
+func open_plot_tray(index: int, focus: String = "", center_camera: bool = false, harvest_on_open: bool = true) -> void:
 	if _plot_sprite(index) == null or GameState.plot_status(index) == "locked":
 		return
 	clear_pointer()
-	if GameState.plot_status(index) == "growing":
-		if not await _bring_into_view(plot_center(index), center_camera, 0.0):
-			return
-	elif not await _lift_for_dock(index):
+	if GameState.plot_status(index) == "empty" and SeedBox.is_open_for(self):
+		SeedBox.current().aim_at(index)
+		return
+	close_tray()
+	if not await _bring_into_view(plot_center(index), center_camera, 0.0):
 		return
 	match GameState.plot_status(index):
 		"empty":
-			FarmDock.open(self, "plant", index, focus)  # tocar só abre o menu: plantar é sempre arrastando a semente
+			SeedBox.open(self, index, focus)
 		"growing":
-			PlotTray.care(self, index)
+			if _hands != null:
+				_hands.look(index)
 		"ready":
 			if harvest_on_open:
 				harvest_plot(index)
-			if not ready_plots().is_empty() or not harvest_on_open:
-				FarmDock.open(self, "harvest", index)
 
 
-## Abre a barra da horta sem plantar nem colher (depois de regar ou colher um canteiro). `index` leva a cÃ¢mera.
-func open_farm_dock(mode: String, index: int, focus: String = "") -> void:
-	close_tray()
-	var look := index if index >= 0 else (plot_indices()[0] if not plot_indices().is_empty() else -1)
-	if look >= 0 and not await _lift_for_dock(look):
-		return
-	FarmDock.open(self, mode, -1, focus)
+func _plot_sprite(index: int) -> Sprite2D:
+	for sprite: Sprite2D in _objects:
+		if sprite.get_meta("plot", -1) == index and sprite.visible:
+			return sprite
+	return null
 
 
-## Toque simples num canteiro com a barra aberta e nada feito pelo gesto. Canteiro vazio: o menu só desliza
-## para ele (tocar nunca planta; plantar é arrastar a semente). Outros: o toque normal do canteiro (cuidado, compra).
-func dock_plot_tap(index: int, dock: FarmDock) -> void:
-	if GameState.plot_status(index) == "empty" and dock.mode == "plant":
-		dock.retarget(index)
-		_lift_for_dock(index)
-		return
-	_on_plot_tapped(index)
+## Meio do losango do canteiro no chão (ponto da sala).
+func plot_center(index: int) -> Vector2:
+	var sprite := _plot_sprite(index)
+	if sprite == null:
+		return Vector2.ZERO
+	return sprite.get_meta("plot_center", sprite.position - Vector2(0, 25))
 
 
-## O menu da horta fechou: se a câmera tinha subido o canteiro para ele caber em cima, volta ao limite do mundo.
-func dock_closed() -> void:
-	if not _tray_lifted or not is_inside_tree():
-		return
-	await get_tree().process_frame
-	if not is_inside_tree() or _dock_opening or FarmDock.is_open_for(self) or ActionTray.is_open(self) or _sheet_open or tray_dragging or _lifted:
-		return
-	_tray_lifted = false
-	_settle_content()
+## Pontos da sala onde a bandeja aponta: `above` = em cima da planta, `below` = embaixo do losango.
+func plot_anchor(index: int) -> Dictionary:
+	var sprite := _plot_sprite(index)
+	var center := plot_center(index)
+	var half: Vector2 = sprite.get_meta("plot_half", Vector2(37, 25)) if sprite else Vector2(37, 25)
+	return {"above": center - Vector2(0, half.y + 24.0), "below": center + Vector2(0, half.y)}
 
-
-## Leva o canteiro para onde o menu de madeira cabe em cima dele (topo da planta abaixo do HUD) e o canteiro fica
-## acima do rodapé; mexe só o necessário e deixa passar da borda do mundo (a câmera volta ao fechar).
-func _lift_for_dock(index: int) -> bool:
-	if size.x <= 0.0 or size.y <= 0.0:
-		return true
-	_dock_opening = true
-	var anchor := plot_anchor(index)
-	var top := _content.position + (anchor.above as Vector2) * _zoom
-	var center := _content.position + plot_center(index) * _zoom
-	var need := FarmDock.plot_top_need()
-	var shift := Vector2.ZERO
-	if center.x < 48.0 or center.x > size.x - 48.0:
-		shift.x = size.x / 2.0 - center.x
-	if top.y < need:
-		shift.y = need - top.y
-	elif center.y > size.y - 200.0:
-		shift.y = (size.y - 200.0) - center.y
-	if shift.length() >= 1.0:
-		var camera_center := (size / 2.0 - _content.position) / _zoom
-		_tray_lifted = true
-		_tween_camera(camera_center - shift / _zoom, _zoom, Motion.CAMERA, clampf(absf(shift.y) + 8.0, OVERSCROLL, 170.0))
-		if _camera_tween != null and _camera_tween.is_valid() and is_inside_tree():
-			await _camera_tween.finished
-	_dock_opening = false
-	return is_inside_tree() and is_visible_in_tree() and not tray_dragging
 
 ## Losango do chão do canteiro (pontos da sala), para marcar os alvos do gesto.
 func plot_diamond(index: int) -> PackedVector2Array:
@@ -2493,8 +2393,8 @@ func _watch_tray(tray: ActionTray) -> void:
 func close_tray() -> void:
 	if ActionTray.is_open(self):
 		ActionTray.close_current()
-	if FarmDock.is_open_for(self):
-		FarmDock.current().close()
+	if SeedBox.is_open_for(self):
+		SeedBox.current().close()
 	if CookPanel.is_open_for(self):
 		CookPanel.close_current()
 
@@ -2678,27 +2578,66 @@ func plot_indices() -> Array[int]:
 	return result
 
 
-func _plot_sprite(index: int) -> Sprite2D:
-	for sprite: Sprite2D in _objects:
-		if sprite.get_meta("plot", -1) == index and sprite.visible:
-			return sprite
-	return null
+## Desenho do canteiro (`PlotView`); null se ele não está nesta sala.
+func plot_view(index: int) -> PlotView:
+	return PlotView.of(_plot_sprite(index))
 
 
-## Meio do losango do canteiro no chão (ponto da sala).
-func plot_center(index: int) -> Vector2:
-	var sprite := _plot_sprite(index)
-	if sprite == null:
-		return Vector2.ZERO
-	return sprite.get_meta("plot_center", sprite.position - Vector2(0, 25))
+## As mãos na horta (gestos, botões de canto e o que voa); null em sala sem canteiros.
+func farm_hands() -> FarmHands:
+	return _hands
 
 
-## Pontos da sala onde a bandeja aponta: `above` = em cima da planta, `below` = embaixo do losango.
-func plot_anchor(index: int) -> Dictionary:
-	var sprite := _plot_sprite(index)
-	var center := plot_center(index)
-	var half: Vector2 = sprite.get_meta("plot_half", Vector2(37, 25)) if sprite else Vector2(37, 25)
-	return {"above": center - Vector2(0, half.y + 24.0), "below": center + Vector2(0, half.y)}
+## Leva a câmera para os canteiros abertos (com a altura da planta em cima) caberem entre as duas alturas da tela
+## (caixa de sementes aberta). Mexe só o necessário e só afasta se não couber.
+func frame_plots(top_y: float, bottom_y: float) -> void:
+	if size.x <= 0.0 or size.y <= 0.0 or bottom_y - top_y < 40.0:
+		return
+	var bounds := Rect2()
+	for index in plot_indices():
+		if GameState.plot_status(index) == "locked":
+			continue
+		var diamond := plot_diamond(index)
+		var area := Rect2(plot_center(index) + Vector2(0, -60.0 * PlotView.PX), Vector2.ZERO)
+		for point in diamond:
+			area = area.expand(point)
+		bounds = area if bounds.size == Vector2.ZERO else bounds.merge(area)
+	if bounds.size == Vector2.ZERO:
+		return
+	if _camera_tween != null and _camera_tween.is_valid() and _camera_tween.is_running() and not _unframing.is_empty():
+		_frame_back = _unframing.duplicate()  # reabriu enquanto a câmera voltava
+	_unframing.clear()
+	var center := (size / 2.0 - _content.position) / _zoom
+	if _frame_back.is_empty():
+		_frame_back = {"center": center, "zoom": _zoom}
+	var wanted := _zoom
+	var fit := minf((bottom_y - top_y) / bounds.size.y, (size.x - 16.0) / bounds.size.x)
+	if fit < wanted:
+		wanted = maxf(fit, _min_zoom())
+	var middle := global_position + size / 2.0
+	var top := middle.y + (bounds.position.y - center.y) * wanted
+	var bottom := middle.y + (bounds.end.y - center.y) * wanted
+	if bottom > bottom_y:
+		center.y += (bottom - bottom_y) / wanted
+		top -= bottom - bottom_y
+	if top < top_y:
+		center.y -= (top_y - top) / wanted
+	var left := middle.x + (bounds.position.x - center.x) * wanted
+	var right := middle.x + (bounds.end.x - center.x) * wanted
+	if left < 8.0:
+		center.x -= (8.0 - left) / wanted
+	elif right > size.x - 8.0:
+		center.x += (right - size.x + 8.0) / wanted
+	_tween_camera(center, wanted, Motion.CAMERA, 170.0)
+
+
+## Devolve a câmera para onde estava antes do `frame_plots`, se a pessoa não mexeu nela.
+func unframe_plots() -> void:
+	if _frame_back.is_empty() or not is_inside_tree():
+		return
+	_unframing = _frame_back.duplicate()
+	_frame_back.clear()
+	_tween_camera(_unframing.center, float(_unframing.zoom), Motion.CAMERA, 170.0)
 
 
 ## Canteiro sob um ponto da sala (−1 = nenhum). Usa o losango do chão ampliado 20% (arrastar tem que ser fácil);
@@ -2716,11 +2655,9 @@ func plot_at(world_point: Vector2) -> int:
 			var distance := offset.x / maxf(half.x, 1.0) + offset.y / maxf(half.y, 1.0)
 			if distance <= 1.2:
 				score = distance
-		var crop := sprite.get_node("Crop") as Sprite2D
-		if score == INF and crop.texture and crop.visible:
-			var local := (world_point - sprite.position - crop.position) / maxf(crop.scale.x, 0.01)
-			if crop.get_rect().has_point(local):
-				score = 5.0
+		var view := PlotView.of(sprite)
+		if score == INF and view != null and view.hit_plant(world_point):
+			score = 5.0
 		if score < best_score:
 			best_score = score
 			best = int(sprite.get_meta("plot"))
@@ -2770,47 +2707,52 @@ func water_plot(index: int) -> String:
 	return reason
 
 
-## Colhe e faz as miniaturas saltarem do canteiro. Falhou (ex.: depósito cheio)? O GameState já avisou
-## com o toast; o canteiro balança e nada é entregue.
+## Colhe: a planta agacha e some, os legumes saltam para o cesto (`FarmFx`) e só as moedas vão pelo voo de sempre.
+## Não coube no depósito? O GameState avisa, o canteiro balança e fica pronto. Com "Menos animação" é como antes.
 func harvest_plot(index: int) -> bool:
 	if GameState.plot_status(index) != "ready":
 		return false
-	var sprite := _plot_sprite(index)
+	var view := plot_view(index)
 	var reward := int(GameState.plot_job(index).get("coins", 0))
-	var origin := world_to_screen(sprite.position) if sprite else Vector2(-1.0, -1.0)
+	var expected: Dictionary = GameState.plot_job(index).get("yield", {}).duplicate()
+	var origin := world_to_screen(plot_center(index)) if _plot_sprite(index) else Vector2(-1.0, -1.0)
+	var fx: FarmFx = _hands.fx if _hands != null else null
+	var animate := fx != null and view != null and not Motion.reduced
+	var whole: bool = GameState.harvest_error(index) == "" and (GameState.fitting_items(expected).left as Dictionary).is_empty()
+	var harvested := {"items": {}, "star": false}
+	if animate and whole:
+		# Antes de colher: a planta sai da terra na vez dela, e os legumes saltam quando ela some.
+		view.pull(func() -> void: fx.burst(harvested.items, origin, harvested.star), fx.queue_wait())
 	var received := GameState.harvest(index)
-	if GameState.plot_status(index) == "ready":  # não coube no depósito: continua pronto
-		if sprite:
-			Motion.shake(sprite)
+	if GameState.plot_status(index) == "ready" and received.is_empty():  # nada coube: continua pronto
+		if view != null:
+			view.shake()
 		return false
-	Events.items_gained.emit(received, reward, origin)
+	var total := 0
+	for id: String in received:
+		total += int(received[id])
+	var base := 0
+	for id: String in expected:
+		base += int(expected[id])
+	harvested.items = received
+	harvested.star = total > base  # o Tiro ajudou
+	if not animate:
+		Events.items_gained.emit(received, reward, origin)
+	else:
+		if reward > 0:
+			Events.items_gained.emit({}, reward, origin)
+		if not whole:
+			fx.burst(received, origin, harvested.star)
+			view.kick(randf_range(-160.0, 160.0))
 	plot_feedback(index, &"harvest")
 	return true
 
 
-## Resposta visual a uma ação no canteiro: pulinho + `plant` (pontinhos de terra), `water` (gotas) ou `harvest`.
-func plot_feedback(index: int, kind: StringName) -> void:
+## Resposta visual a uma ação no canteiro: o desenho lê o estado novo e se anima sozinho.
+func plot_feedback(index: int, _kind: StringName) -> void:
 	var sprite := _plot_sprite(index)
-	if sprite == null:
-		return
-	_update_plot(sprite)
-	if kind == &"water":
-		_water_fx(index)
-		return
-	Motion.bounce(sprite)
-	if kind != &"plant":
-		return
-	for i in 4:
-		var dot := ColorRect.new()
-		dot.color = Palette.INK_SOFT
-		dot.size = Vector2(3, 3)
-		dot.position = Vector2(-9 + i * 6, -22)
-		dot.z_index = 5
-		sprite.add_child(dot)
-		var spray := create_tween().set_parallel(true)
-		spray.tween_property(dot, "position", dot.position + Vector2((i - 1.5) * 5.0, -9.0), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		spray.tween_property(dot, "modulate:a", 0.0, 0.2).set_delay(0.2)
-		spray.chain().tween_callback(dot.queue_free)
+	if sprite != null:
+		_update_plot(sprite)
 
 
 ## Rola a câmera (arrasto perto da borda): `delta` em pixels de tela, respeitando os limites do mundo.
@@ -2818,34 +2760,6 @@ func scroll_by(delta: Vector2) -> void:
 	_content.position -= delta
 	_clamp_content()
 	_camera_changed()
-
-
-## Gotinhas caem sobre o canteiro regado: o ícone desce e some, mais quatro pontinhos azuis.
-func _water_fx(index: int) -> void:
-	for sprite: Sprite2D in _objects:
-		if not sprite.has_meta("plot") or int(sprite.get_meta("plot")) != index:
-			continue
-		var drop := Sprite2D.new()
-		drop.texture = UiKit.ui_icon("action_water")
-		drop.position = Vector2(0, -54)
-		drop.z_index = 5
-		sprite.add_child(drop)
-		var tween := create_tween().set_parallel(true)
-		tween.tween_property(drop, "position:y", -10.0, 0.6)
-		tween.tween_property(drop, "modulate:a", 0.0, 0.6).set_delay(0.2)
-		tween.chain().tween_callback(drop.queue_free)
-		for i in 4:
-			var dot := ColorRect.new()
-			dot.color = Palette.SKY
-			dot.size = Vector2(3, 3)
-			dot.position = Vector2(-12 + i * 8, -50)
-			dot.z_index = 5
-			sprite.add_child(dot)
-			var fall := create_tween().set_parallel(true)
-			fall.tween_property(dot, "position:y", -6.0, 0.5).set_delay(0.08 * i)
-			fall.tween_property(dot, "modulate:a", 0.0, 0.2).set_delay(0.4 + 0.08 * i)
-			fall.chain().tween_callback(dot.queue_free)
-		return
 
 
 ## Ponto da sala (coordenadas do mundo) na tela, de onde saltam as miniaturas de recolher.

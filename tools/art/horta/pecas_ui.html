@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Peças de interface da horta nova, com o mesmo CSS do protótipo aprovado. tools/horta_ui_art.py fotografa cada uma em 3x,
+     com fundo transparente. data-m = folga em volta (sombra). -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:transparent}
+.p{position:absolute;left:40px}.p>*{position:absolute}
+.in{inset:0;border-radius:19px;background:linear-gradient(#fffdf6,#ffeccb);box-shadow:inset 0 0 0 2.5px #7a3f1c,inset 0 4px 0 #fff,inset 0 -7px 0 #eac58c,0 4px 5px rgba(50,18,2,.45)}
+.want .in{background:linear-gradient(#fffbe6,#ffdc70);box-shadow:inset 0 0 0 2.5px #7a3f1c,inset 0 4px 0 #fff,inset 0 -7px 0 #f2b941,0 0 0 3px #ffd23f,0 4px 6px rgba(50,18,2,.5)}
+.lock .in{background:rgba(74,30,10,.4);box-shadow:inset 0 2px 5px rgba(40,12,0,.5),inset 0 0 0 2px rgba(255,236,205,.28)}
+.tank{left:7px;top:7px;width:50px;height:51px;border-radius:13px;background:var(--c);box-shadow:inset 0 3px 6px rgba(90,40,10,.35),inset 0 -8px 14px rgba(255,255,255,.35)}
+.fr{left:0;top:0;width:64px;height:65px;filter:drop-shadow(0 3px 2px rgba(70,28,4,.35))}
+.halo{inset:0;border-radius:26px;background:radial-gradient(closest-side,rgba(255,226,96,1) 58%,rgba(255,206,60,0))}
+.bal{inset:0;border-radius:22px;border:3px solid #6a3214;background:linear-gradient(#fffdf6,#ffeed2);box-shadow:inset 0 2px 0 #fff,inset 0 -5px 0 #f4dbae,0 4px 7px rgba(70,28,4,.34)}
+.dm{inset:0;fill:none;stroke-linejoin:round}.dm path{stroke:#6a2f12;stroke-width:9}.dm path+path{stroke:#ffd23f;stroke-width:4.8}
+.ar{inset:0;fill:#ffc421;stroke:#5a2c12;stroke-width:3.2;stroke-linejoin:round;filter:drop-shadow(0 3px 2px rgba(50,20,4,.4))}
+.sp{inset:0;fill:rgba(120,62,20,.13);stroke:#fff3dc;stroke-width:2.6;stroke-dasharray:8 6.5;stroke-linecap:round;filter:drop-shadow(0 1px 1px rgba(110,55,15,.45))}
+.ps{inset:0;filter:drop-shadow(0 2px 1px rgba(40,15,2,.45))}
+.tint{inset:0;border-radius:50%;background:radial-gradient(closest-side,#fff 42%,rgba(255,255,255,0))}
+</style></head><body>
+<div class="p" id="card" data-m="8" style="top:40px;width:94px;height:108px"><i class="in"></i></div>
+<div class="p want" id="card_want" data-m="8" style="top:180px;width:94px;height:108px"><i class="in"></i></div>
+<div class="p lock" id="card_lock" data-m="8" style="top:320px;width:94px;height:108px"><i class="in"></i></div>
+<div class="p" id="card_tint" data-m="0" style="top:460px;width:76px;height:66px"><i class="tint"></i></div>
+<div class="p" id="tool_blue" data-m="6" style="top:560px;width:64px;height:65px;--c:#c4e6fb"><i class="tank"></i><img class="fr" src="fonte/card_frame.png"></div>
+<div class="p" id="tool_gold" data-m="6" style="top:660px;width:64px;height:65px;--c:#ffe3a3"><i class="tank"></i><img class="fr" src="fonte/card_frame.png"></div>
+<div class="p" id="tool_halo" data-m="0" style="top:760px;width:84px;height:85px"><i class="halo"></i></div>
+<div class="p" id="balloon" data-m="8" style="top:880px;width:344px;height:66px"><i class="bal"></i></div>
+<div class="p" id="aim_ring" data-m="4" style="top:980px;width:132px;height:80px"><svg class="dm" viewBox="-66 -41 132 80"><path d="M0-35Q4-35 9-32L55-6Q62-1 55 4L9 30Q0 35-9 30L-55 4Q-62-1-55-6L-9-32Q-4-35 0-35Z"/><path d="M0-35Q4-35 9-32L55-6Q62-1 55 4L9 30Q0 35-9 30L-55 4Q-62-1-55-6L-9-32Q-4-35 0-35Z"/></svg></div>
+<div class="p" id="aim_arrow" data-m="4" style="top:1090px;width:34px;height:42px"><svg class="ar" viewBox="0 0 34 42"><path d="M17 39L3.5 22.5Q2 20 5 20H11V5Q11 3 13 3H21Q23 3 23 5V20H29Q32 20 30.5 22.5Z"/></svg></div>
+<div class="p" id="spot" data-m="3" style="top:1160px;width:120px;height:68px"><svg class="sp" viewBox="-60 -34 120 68"><path d="M0-27Q3-27 7-25L45-3Q49 0 45 3L7 25Q0 29-7 25L-45 3Q-49 0-45-3L-7-25Q-3-27 0-27Z"/></svg></div>
+<div class="p" id="plus" data-m="4" style="top:1260px;width:32px;height:32px"><svg class="ps" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#fff6e0" stroke="#5a2c12" stroke-width="3"/><path d="M16 9.5v13M9.5 16h13" stroke="#55a81d" stroke-width="4.6" stroke-linecap="round" fill="none"/></svg></div>
+</body></html>

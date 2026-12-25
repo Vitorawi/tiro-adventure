@@ -522,7 +522,7 @@ func _find_nodes() -> void:
 	if is_instance_valid(_main) and not is_instance_valid(_worlds):
 		_worlds = _main.find_child("WorldsScreen", true, false)
 	if _tray_scripts.is_empty():
-		for path: String in ["res://scripts/ui/action_tray.gd", "res://scripts/ui/farm_dock.gd", "res://scripts/ui/cook_panel.gd"]:
+		for path: String in ["res://scripts/ui/action_tray.gd", "res://scripts/ui/seed_box.gd", "res://scripts/ui/cook_panel.gd"]:
 			_tray_scripts.append([load(path), "current" if path.ends_with("action_tray.gd") else "_current"])
 
 

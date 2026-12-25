@@ -215,31 +215,30 @@ func _all_partial() -> void:
 	state.call("_changed")
 	toasts.clear()
 	var coins := int(state.get("coins"))
-	var tray_script: Script = load("res://scripts/ui/plot_tray.gd")
-	var sickle := tray_script.call("sickle", farm, 1) as Control
-	await process_frame
-	sickle.call("tap_item", "all")
+	await _reap_all()
 	var ready := 0
 	for i in 4:
 		if state.call("plot_status", i) == "ready":
 			ready += 1
-	check(ready == 3, "Tudo: um lote coube, três continuam prontos (%d)" % ready)
-	check(_inv("carrot") == 16, "Tudo: só o que cabe entrou (%d)" % _inv("carrot"))
-	check(int(state.get("coins")) == coins + int(database.get("crops").carrot.get("coins", 0)), "Tudo: moedas só do lote colhido")
-	var told := false
-	for text in toasts:
-		if text.begins_with("3 ficaram prontos"):
-			told = true
-	check(told, "Tudo comunica quantos ficaram prontos (%s)" % str(toasts))
-	farm.call("close_tray")
+	check(ready == 3, "Cesto: um lote coube, três continuam prontos (%d)" % ready)
+	check(_inv("carrot") == 16, "Cesto: só o que cabe entrou (%d)" % _inv("carrot"))
+	check(int(state.get("coins")) == coins + int(database.get("crops").carrot.get("coins", 0)), "Cesto: moedas só do lote colhido")
+	check(toasts.size() == 1 and toasts[0] == str(state.call("harvest_error", 1)), "o cesto avisa uma vez só, com o motivo do depósito (%s)" % str(toasts))
 	# Depois de vender, o resto volta a ser colhido.
 	state.call("sell", "carrot", 8)
-	sickle = tray_script.call("sickle", farm, 1) as Control
-	await process_frame
-	sickle.call("tap_item", "all")
+	await _reap_all()
 	ready = 0
 	for i in 4:
 		if state.call("plot_status", i) == "ready":
 			ready += 1
 	check(ready == 0 or _inv("carrot") == 16, "vender abre espaço para colher mais")
-	farm.call("close_tray")
+
+
+## O toque no botão do cesto: colhe um depois do outro tudo o que couber.
+func _reap_all() -> void:
+	var hands: Node = farm.call("farm_hands")
+	hands.call("reap_all")
+	for i in 120:
+		await process_frame
+		if i > 3 and not bool(hands.get("_auto")):
+			break

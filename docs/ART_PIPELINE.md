@@ -1171,3 +1171,17 @@ Miniaturas: receita da etapa 06 acima (`tools/world_thumbs.gd`), cinco fotos + c
 cinzas, sem modificar a arte de origem. Pranchas finais: `prototipo/prancha.html#final_*`
 no plano Interface 2, comparando o tour inicial com `build/screenshots/i2_12_tour/` e
 os complementos `i2_12_extra_360x780/`. A etapa 12 não gerou arte nova do Tiro.
+
+## Planta nova da horta
+
+A horta desenha uma planta só por canteiro, em quatro fases, e o legume colhido (cartão da caixa de sementes, cesto e etiqueta do tempo).
+
+1. **Folha:** 1024×1024, fundo transparente, grade de 4×4: uma planta por linha e, nas colunas, broto, planta pequena, planta média e planta pronta com o legume à mostra. Referência de estilo: `tools/art/horta/fonte/plantas_1.png`.
+   Uma planta só em cada célula (nunca várias), vista levemente de cima, luz de cima à esquerda, sem terra e sem sombra no chão. O legume sozinho vem numa célula à parte (4ª linha de `plantas_3.png`) ou de outra folha do jogo, recortado em `legumes()`.
+2. Salve em `tools/art/horta/fonte/` e, em `tools/horta_art.py`, acrescente a cultura em `FOLHAS` e uma linha em `PLANTAS`: escala, tamanho do legume colhido, quanto o pé desce em cada fase, largura da terra na frente do caule
+   (0 = o legume já está no chão) e a cor atrás do legume no cartão. Redonda ou deitada (abóbora, melancia, batata) entra também em `MEIO`.
+3. `py -X utf8 -I tools/horta_art.py` (~10 s): grava `areas/farm/horta/p_<cultura>_1..4.png`, `ui/horta/v_<cultura>.png` e `game/data/farm_art.json`.
+4. `godot --headless --path game --import`, ligar `mipmaps/generate=true` nos `.import` novos e importar de novo.
+5. Dados do jogo em `game/data/crops.json` e `items.json`. `content_test` acusa cultura sem arte. Veja em `tests/farm_view_shots.gd` se ela está no centro e assentada na terra.
+
+Cartões, marcas e botões da horta (`tools/art/horta/pecas_ui.html`) são gerados por `py -X utf8 tools/horta_ui_art.py`, que usa o Chrome para tirar o mesmo desenho do protótipo.

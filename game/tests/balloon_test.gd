@@ -44,38 +44,58 @@ func _run() -> void:
 	for i in 4: await process_frame
 	worlds = main.find_child("WorldsScreen", true, false)
 	var farm := await enter("farm")
+	# Canteiro: não tem balão; o desenho diz o estado e o toque acompanha o zoom.
 	check(state.call("plant", 0, "carrot") == "", "planta pela ação do jogo")
 	farm.call("_animate_objects")
-	var plot: Sprite2D = farm.find_child("plot_0", true, false)
-	var balloon: Node2D = plot.get_node("Indicator")
-	check(balloon.visible and balloon.get("state") == "progress", "canteiro crescendo tem balão progress")
+	var view: Node = farm.call("plot_view", 0)
+	var hands: Node = farm.call("farm_hands")
+	check(view.call("layers").rail and int(view.call("layers").stage) < 4, "canteiro crescendo mostra a moldura do tempo")
+	for zoom: float in [0.5, 2.0]:
+		farm.call("_zoom_at", farm.size / 2, zoom)
+		var screen: Vector2 = farm.call("world_to_screen", farm.call("plot_center", 0))
+		check(int(hands.call("hit", screen, false)) == 0, "toque no canteiro acompanha o desenho no zoom " + str(zoom))
+	state.call("water", 0)
+	farm.call("_zoom_at", farm.size / 2, 0.6)
+	farm.call("_on_plot_tapped", 0)
+	await process_frame
+	var time_tag := hands.find_child("TimeTag", false, false) as Control
+	check(time_tag != null and time_tag.visible, "toque revela o tempo mesmo afastado")
+	await create_timer(2.3).timeout
+	check(not time_tag.visible, "tempo some depois de dois segundos")
+	state.call("dev_finish_timers")
+	farm.call("_animate_objects")
+	check(int(view.call("layers").stage) == 4 and not view.call("layers").rail, "terminar o tempo deixa a planta pronta")
+	var center: Vector2 = farm.call("plot_center", 0)
+	check(farm.call("_handle_tap", center), "toque no canteiro pronto é tratado")
+	check(state.call("plot_status", 0) == "empty", "toque no canteiro pronto colhe")
+	# Balões do Sítio: as estações (bancada, moinho, queijaria).
+	for pair: Array in [["wood", 3], ["wheat", 3], ["milk", 2]]:
+		state.get("inventory").add(pair[0], pair[1])
+	for recipe: String in ["plank", "flour", "cheese"]:
+		check(state.call("cook", recipe) == "", "inicia lote " + recipe)
+	farm.call("_animate_objects")
+	var bench: Sprite2D = farm.find_child("workbench", true, false)
+	var balloon: Node2D = bench.get_node("ProductionIndicator")
+	check(balloon.visible and balloon.get("state") == "progress", "estação produzindo tem balão progress")
 	for zoom: float in [0.5, 2.0]:
 		farm.call("_zoom_at", farm.size / 2, zoom)
 		var width: float = balloon.global_scale.x * 44.0
 		check(is_equal_approx(width, 44.0 * float(farm.get("_zoom"))), "balão acompanha o zoom do mapa " + str(zoom))
 		var rect: Rect2 = balloon.get("hit_rect")
-		check(is_equal_approx(rect.size.x * plot.global_scale.x, width), "toque acompanha desenho")
-	# Sobreposição é permitida: nenhum zoom nem arrasto afasta o balão da plantação.
-	for i in range(1, 4): state.call("plant", i, "carrot")
-	farm.call("_animate_objects")
+		check(is_equal_approx(rect.size.x * bench.global_scale.x, width), "toque acompanha desenho")
+	# Sobreposição é permitida: nenhum zoom nem arrasto afasta o balão da própria âncora.
 	farm.call("_set_camera", Vector2(200, 200), 2.0)
 	var before: Array[Vector2] = []
 	for member: Node in farm.get_tree().get_nodes_in_group("world_balloons"):
 		if farm.is_ancestor_of(member): before.append(member.get("draw_offset"))
 	for offset: Vector2 in before:
 		check(offset == Vector2.ZERO, "balão permanece na própria âncora mesmo com vizinhos")
-	for center: Vector2 in [Vector2(100, 150), Vector2(350, 260), Vector2(60, 400)]:
-		farm.call("_set_camera", center, 2.0)
+	for spot: Vector2 in [Vector2(100, 150), Vector2(350, 260), Vector2(60, 400)]:
+		farm.call("_set_camera", spot, 2.0)
 		var after: Array[Vector2] = []
 		for member: Node in farm.get_tree().get_nodes_in_group("world_balloons"):
 			if farm.is_ancestor_of(member): after.append(member.get("draw_offset"))
 		check(after == before, "mexer a câmera não muda a posição dos balões")
-	balloon.call("reveal_caption")
-	farm.call("_zoom_at", farm.size / 2, 0.6)
-	check(balloon.get("show_caption"), "toque revela tempo mesmo afastado")
-	balloon.set("_caption_until", 0.0)
-	balloon.call("refresh")
-	check(not balloon.get("show_caption"), "tempo some depois de dois segundos")
 	state.call("dev_finish_timers")
 	farm.call("_animate_objects")
 	check(balloon.get("state") == "ready", "terminar timer deixa balão pronto")
@@ -83,13 +103,13 @@ func _run() -> void:
 	var ready_balloons: Array[Node] = []
 	for member: Node in farm.get_tree().get_nodes_in_group("world_balloons"):
 		if farm.is_ancestor_of(member) and member.is_visible_in_tree() and member.get("state") == "ready": ready_balloons.append(member)
-	check(ready_balloons.size() >= 3, "vários canteiros prontos ao mesmo tempo")
+	check(ready_balloons.size() >= 3, "várias estações prontas ao mesmo tempo (%d)" % ready_balloons.size())
 	var bouncing := ready_balloons.filter(func(node: Node) -> bool: return node.get("bounces"))
 	check(bouncing.size() == 1, "só um balão pronto pula por sala")
-	check(ready_balloons.all(func(node: Node) -> bool: return bouncing[0].get("ready_since") <= node.get("ready_since")), "pula o pronto há mais tempo")
-	var center: Vector2 = plot.position + (balloon.get("hit_rect") as Rect2).get_center() * plot.scale
+	check(bouncing.size() == 1 and ready_balloons.all(func(node: Node) -> bool: return bouncing[0].get("ready_since") <= node.get("ready_since")), "pula o pronto há mais tempo")
+	center = bench.position + (balloon.get("hit_rect") as Rect2).get_center() * bench.scale
 	check(farm.call("_handle_tap", center), "toque no centro do balão é tratado")
-	check(state.call("plot_status", 0) == "empty", "toque no balão pronto colhe")
+	check(state.call("station", "workbench").ready_count(state.call("now")) == 0, "toque no balão pronto pega o lote")
 	# As duas primeiras entradas apresentam todos os nomes; a terceira respeita o zoom.
 	state.get("progress").seen.erase("ui:labels:farm")
 	farm.call("present_labels")

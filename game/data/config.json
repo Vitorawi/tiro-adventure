@@ -234,7 +234,6 @@
       220,
       340
     ],
-    "sprout": "res://assets/sprites/areas/farm/crop_sprout.png",
     "water": {
       "speedup": 0.3,
       "xp": 1

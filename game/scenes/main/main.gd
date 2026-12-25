@@ -417,7 +417,7 @@ func notice_in_strip() -> bool:
 	for key: String in _row2_blockers:
 		if key != "food_wheel":
 			return false
-	return not (get_node("Sheet") as Control).call("is_open") and ActionTray.current == null and FarmDock.current() == null \
+	return not (get_node("Sheet") as Control).call("is_open") and ActionTray.current == null and SeedBox.current() == null \
 		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
 
 
@@ -434,6 +434,13 @@ func notice_bottom(height: float) -> float:
 			if cushion != null:
 				bottom = minf(bottom, cushion.get_global_rect().position.y - 6.0)
 	var limit := bottom
+	var seeds := SeedBox.current()
+	if seeds != null:
+		limit = minf(limit, seeds.screen_top() - 6.0)
+	# O balão "Mais um canteiro" aberto também empurra o aviso para cima.
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
+			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
 	var sheet := get_node("Sheet") as Control
 	if bool(sheet.call("is_open")):
 		limit = minf(limit, (sheet.get_node("Panel") as Control).get_global_rect().position.y - 24.0)
@@ -525,7 +532,7 @@ func _only_food_wheel() -> bool:
 ## A linha 2 está recolhida (folha, seletor, bandeja, viagem, cartão, bloqueio por chave ou vazia).
 func _row2_hidden() -> bool:
 	return _row2_empty() or not _row2_blockers.is_empty() or _card_open() or (get_node("Sheet") as Control).call("is_open") \
-		or ActionTray.current != null or FarmDock.current() != null or %WorldsScreen.is_traveling() \
+		or ActionTray.current != null or SeedBox.current() != null or %WorldsScreen.is_traveling() \
 		or (%WorldsScreen.is_visible_in_tree() and %WorldsScreen.is_map_open())
 
 
@@ -640,12 +647,37 @@ func _place_tab_bar() -> void:
 	if bar == null or _tab_art == null:
 		return
 	var height := roundf(size.x * 311.0 / 1080.0)
-	var down := _buttons_down + _bar_down
+	var whole := _bar_down + _tab_slide  # roda de comidas e caixa de sementes
+	var down := _buttons_down + whole
 	bar.offset_top = down - height
 	bar.offset_bottom = down
-	_tab_art.offset_top = _bar_down - height
-	_tab_art.offset_bottom = _bar_down
+	_tab_art.offset_top = whole - height
+	_tab_art.offset_bottom = whole
 	bar.modulate.a = 0.0 if not _tab_blockers.is_empty() else clampf(1.0 - _buttons_down / 100.0, 0.0, 1.0)
+
+
+## A caixa de sementes toma o lugar da barra de abas: ela desce (0,3 s) e volta quando a caixa fecha.
+var _tab_slide := 0.0
+var _tab_slide_tween: Tween
+
+
+func set_tabs_down(on: bool, immediate: bool = false) -> void:
+	var bar := get_node("Layout/TabBar") as Control
+	var target := bar.custom_minimum_size.y + 40.0 if on else 0.0
+	if is_instance_valid(_tab_slide_tween):
+		_tab_slide_tween.kill()
+	if immediate or Motion.reduced:
+		_apply_tab_slide(target)
+		return
+	var from := _tab_slide
+	_tab_slide_tween = create_tween()
+	_tab_slide_tween.tween_method(func(p: float) -> void:
+		_apply_tab_slide(lerpf(from, target, SeedBox.bezier(0.4, 0.05, 0.3, 1.0, p))), 0.0, 1.0, 0.3)
+
+
+func _apply_tab_slide(slide: float) -> void:
+	_tab_slide = slide
+	_place_tab_bar()
 
 
 func show_screen(id: StringName) -> void:
