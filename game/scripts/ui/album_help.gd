@@ -4,9 +4,9 @@ extends Control
 ## Fecha no X ou tocando fora.
 
 const ROWS := [
-	["star", "Melhorar", "Sempre dá mais 1 estrela.\nPede moedas e materiais."],
-	["clover", "Sorte", "Sorteia de 1 a 4 estrelas.\nNunca tira as que ela já tem."],
-	["", "Pôr na Home", "Fica no botão do Álbum,\nno quarto dele."],
+	["star", "Melhorar", "Encha a estrela e ela voa\npara a foto. Nunca falha!"],
+	["clover", "Sorte", "Cada folha acesa é 1 estrela.\nNunca tira as que já tem."],
+	["", "Pôr na Home", "Fica no quadro da parede,\nno quarto dele."],
 ]
 
 

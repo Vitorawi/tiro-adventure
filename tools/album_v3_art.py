@@ -143,17 +143,37 @@ def prototipo(so_pecas=False):
             if k == 1 or os.path.exists(c): salva_webp(ImageOps.fit(im, (560, 472), Image.LANCZOS), f"{id}_{k}", 80)
 
 
+def respiro(p, folha=None):
+    """Beirada transparente e medidas múltiplas de 8: sem ela o contorno da beirada some quando a peça é reduzida."""
+    cheia = Image.new("RGBA", folha or (-(-(p.width + 6) // 8) * 8, -(-(p.height + 6) // 8) * 8), (0, 0, 0, 0))
+    cheia.paste(p, ((cheia.width - p.width) // 2, (cheia.height - p.height) // 2))
+    return cheia
+
+
+def apagado(p):
+    """A folha do trevo que ainda não acendeu: quase sem cor e mais clara."""
+    from PIL import ImageEnhance
+    a = p.getchannel("A")
+    q = ImageEnhance.Contrast(ImageEnhance.Brightness(ImageEnhance.Color(p.convert("RGB")).enhance(0.16)).enhance(1.2)).enhance(0.8).convert("RGBA")
+    q.putalpha(a)
+    return q
+
+
 def jogo():
     pasta = os.path.join(ALBUM, "book"); os.makedirs(pasta, exist_ok=True)
     pagina().save(os.path.join(pasta, "page.png"), optimize=True)
     filme().save(os.path.join(pasta, "film.png"), optimize=True)
+    # O trevo grande aparece com 196 px e a estrela do prato com 88: estes dois vão quase no tamanho da fonte.
     for n, p in pecas().items():
-        lado = {"camera": 260, "clover": 144, "pin": 120, "star": 132, "star_off": 132}.get(n, 180)
+        lado = {"camera": 260, "clover": 264, "pin": 120, "star": 264, "star_off": 264}.get(n, 180)
         p = p.resize((lado, round(p.height * lado / p.width)), Image.LANCZOS)
-        # Respiro transparente e medidas múltiplas de 8: sem ele o contorno da beirada some quando a peça é reduzida.
-        cheia = Image.new("RGBA", (-(-(p.width + 6) // 8) * 8, -(-(p.height + 6) // 8) * 8), (0, 0, 0, 0))
-        cheia.paste(p, ((cheia.width - p.width) // 2, (cheia.height - p.height) // 2))
-        cheia.save(os.path.join(pasta, n + ".png"), optimize=True)
+        # As duas estrelas ficam uma por cima da outra: mesma folha para as duas.
+        respiro(p, (272, 264) if n.startswith("star") else None).save(os.path.join(pasta, n + ".png"), optimize=True)
+        if n == "clover": respiro(apagado(p)).save(os.path.join(pasta, "clover_off.png"), optimize=True)
+    novas = pecas_melhorar()
+    for n, de in {"dish": "dish_small", "dish_luck": "dish_luck", "boost_ok": "btn_ok", "boost_go": "btn_go", "tag": "tag", "burst": "burst"}.items():
+        respiro(novas[de]).save(os.path.join(pasta, n + ".png"), optimize=True)
+    respiro(novas["wall_frame"]).save(os.path.join(RAIZ, "game/assets/sprites/ui/home/home_quadro.png"), optimize=True)
     pasta = os.path.join(ALBUM, "sketch"); os.makedirs(pasta, exist_ok=True)
     for id in fotos():
         b = base(id)

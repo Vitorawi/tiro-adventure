@@ -1,15 +1,31 @@
 class_name AlbumButton
 extends SideButton
-## O botão do Álbum (`AlbumButton`): duas fotos de papel com a capa escolhida (ou a mais nova já aberta); só com
-## carta fechada, o desenho do álbum. Toque abre o Álbum; o selo avisa novidade.
+## O botão do Álbum (`AlbumButton`): o quadro de madeira pendurado na parede do quarto, com a foto escolhida em "Pôr na
+## Home" (ou a mais nova já revelada). Antes da primeira foto, o desenho do álbum num disco. Toque abre o Álbum; o selo
+## avisa novidade.
 
 const ICON := "res://assets/sprites/ui/home/codex_icon_album.png"
+const WALL_FRAME := "res://assets/sprites/ui/home/home_quadro.png"
+## O quadro dentro do botão (na proporção do desenho, 320 × 384) e a janela dele, em fração do quadro.
+const FRAME := Rect2(-9, -7, 94, 112.8)
+const WINDOW := Rect2(0.1875, 0.3646, 0.6188, 0.4245)
+const TALL := 116.0
 
+var _frame := Control.new()
+var _swing: Tween
 var _signature: Array = []
 
 
 func _init() -> void:
 	super("AlbumButton", "Álbum", "AlbumNewBadge")
+	_frame.name = "Frame"
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.position = FRAME.position
+	_frame.size = FRAME.size
+	_frame.pivot_offset = Vector2(FRAME.size.x / 2.0, 7.0)
+	_frame.visible = false
+	add_child(_frame)
+	move_child(_frame, _disc.get_index() + 1)
 	pressed.connect(func() -> void: AlbumScreen.open())
 
 
@@ -52,31 +68,63 @@ static func _arrived(texture: Texture2D, ref: WeakRef, signature: Array) -> void
 		button._show_art(texture)
 
 
-## O desenho do disco: a capa dentro das duas fotos de papel. `null` (nenhuma foto, ou a arte ainda não chegou ao
-## aparelho) = o desenho do álbum.
+## `texture` = a foto no quadro pendurado na parede. `null` (nenhuma foto, ou a arte ainda não chegou ao aparelho) = o
+## desenho do álbum no disco, como o Caderninho.
 func _show_art(texture: Texture2D) -> void:
-	for child: Node in art.get_children():
-		art.remove_child(child)
-		child.queue_free()
+	for host: Control in [art, _frame]:
+		for child: Node in host.get_children():
+			host.remove_child(child)
+			child.queue_free()
+	_disc.visible = texture == null
+	_frame.visible = texture != null
+	size = Vector2(SIZE.x, SIZE.y if texture == null else TALL)
+	custom_minimum_size = size
+	pivot_offset = size / 2.0
+	for piece: String in ["SidePlate", "Caption"]:
+		var node := get_node(piece) as Control
+		node.position = Vector2(0, 48.0 if piece == "Caption" else 49.0) if texture == null else Vector2(FRAME.get_center().x - 42.0, TALL - (26.0 if piece == "Caption" else 25.0))
+	if badge.is_inside_tree(): _place_badge()
 	if texture == null:
 		var icon_texture := load(ICON) as Texture2D
 		var wide := ART_H * float(icon_texture.get_width()) / icon_texture.get_height()
 		_picture(art, icon_texture, Rect2(-wide / 2.0, -ART_H / 2.0, wide, ART_H), "AlbumIcon")
 		return
-	var back_size := Vector2(35.7, 38.9)
-	HomeUi.pic(art, "lado_foto_tras", Rect2(Vector2(3.1, 1.4) - back_size / 2.0, back_size), "PhotoBack")
-	var front_size := Vector2(33.2, 37.8)
-	var front := Control.new()
-	front.name = "PhotoFront"
-	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.size = front_size
-	front.pivot_offset = front_size / 2.0
-	front.position = Vector2(-2.2, 0.0) - front_size / 2.0
-	front.rotation_degrees = -6.0
-	art.add_child(front)
-	var picture := _picture(front, texture, Rect2(3.7, 3.7, 25.8, 24.7), "Picture")
+	var shade := _picture(_frame, load(WALL_FRAME) as Texture2D, Rect2(Vector2(2, 4), FRAME.size), "FrameShade")
+	shade.modulate = Color(0.24, 0.1, 0.02, 0.26)
+	var picture := _picture(_frame, texture, Rect2(WINDOW.position * FRAME.size - Vector2.ONE, WINDOW.size * FRAME.size + Vector2.ONE * 2.0), "Picture")
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	HomeUi.pic(front, "lado_foto_frente", Rect2(Vector2.ZERO, front_size), "PhotoFrame")
+	# A janela do quadro é branca: a moldura entra por baixo e a foto por cima dela.
+	var frame := _picture(_frame, load(WALL_FRAME) as Texture2D, Rect2(Vector2.ZERO, FRAME.size), "WallFrame")
+	_frame.move_child(frame, 1)
+
+
+## O quadro balança no prego; o disco dá um pulinho.
+func pop() -> void:
+	if not _frame.visible:
+		super()
+		return
+	if _swing != null: _swing.kill()
+	_frame.rotation = 0.0
+	if Motion.reduced or not is_visible_in_tree(): return
+	_swing = create_tween()
+	for turn: float in [8.0, -6.0, 3.5, -1.5, 0.0]:
+		_swing.tween_property(_frame, "rotation", deg_to_rad(turn), 0.19).set_trans(Tween.TRANS_SINE)
+
+
+func _ready() -> void:
+	super()
+	_place_badge()
+
+
+func _place_badge() -> void:
+	badge.position = (Vector2(FRAME.end.x - 8.0, FRAME.position.y + 28.0) if _frame.visible else Vector2(65, 6)) - badge.size / 2.0
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if not _frame.visible or Motion.reduced or (_swing != null and _swing.is_running()): return
+	var p := fmod(_clock, 5.0)  # novidade: o quadro balança de leve a cada 5 s
+	_frame.rotation = deg_to_rad(3.5 * sin(p / 0.9 * TAU) * (1.0 - p / 0.9)) if badge.visible and p < 0.9 else 0.0
 
 
 func _picture(host: Control, texture: Texture2D, rect: Rect2, node_name: String) -> TextureRect:

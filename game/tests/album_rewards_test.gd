@@ -129,6 +129,7 @@ func _run() -> void:
 	db.album.photos = all_photos
 	_fresh()
 	state.finish_album_tutorial()
+	state.finish_album_stars()
 	state.dev_take_photo("h_arrival", 3)
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)

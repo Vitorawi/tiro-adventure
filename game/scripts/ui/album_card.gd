@@ -2,8 +2,9 @@ class_name AlbumCard
 extends Control
 ## A foto grande do Álbum (`AlbumBook`): revelar com o dedo, ver de perto (inclina com o arrasto) e pôr estrelas.
 ## Foto nova: o filme diz "Passe o dedo" e a mãozinha passa de verdade (a foto aparece por baixo dela e o filme volta).
-## Foto revelada: em cima "Pôr na Home" e "?"; embaixo o painel, com Melhorar (sempre mais 1 estrela, pede materiais) e a
-## Sorte (surpresa, moedas) separados. Tocar numa estrela que ela já tem mostra a foto daquele jeito; numa que falta, espia.
+## Foto revelada: em cima "Pôr na Home" e "?"; embaixo (`AlbumBoost`) a estrela que se enche com os materiais (Melhorar,
+## sempre mais 1) e o trevo da Sorte (moedas; cada folha acesa vale 1 estrela, e nunca tira nenhuma).
+## Tocar numa estrela que ela já tem mostra a foto daquele jeito; numa que falta, espia.
 ## Quem cobra, sorteia e guarda é o `GameState`.
 ##
 ## A aula das estrelas (`_teach`): espiar as quatro, um Melhorar e uma Sorte de presente. Enquanto a Laís espera um toque
@@ -36,7 +37,6 @@ uniform float ghost = 0.0;
 void fragment() {
 	COLOR.a *= 1.0 - max(texture(mask, UV).r, texture(demo, UV).r * ghost);
 }"
-const LESSON := {"upgrade": "Melhorar sempre dá mais 1 estrela.\nEste é presente meu!", "luck": "A Sorte sorteia as estrelas,\ne nunca tira nenhuma. Tente!"}
 const MILESTONES := {"styles": "Foto completa!", "rare": "%s fotos raras!", "holo": "A primeira holográfica!"}
 
 static var _brush: Image
@@ -45,6 +45,8 @@ var id := ""
 var mode := ""  ## "", "reveal", "card" ou "leaving"
 var busy := false
 var lesson := false
+## A aula das estrelas veio pelo convite da página (não é a da primeira foto): o X fica à vista enquanto ela espera.
+var _may_leave := false
 var k := 1.0
 var _left := 0.0
 var _high := 780.0
@@ -57,11 +59,11 @@ var _shadow: Panel
 var _surface := TextureRect.new()
 var _paint := ShaderMaterial.new()
 var _film := TextureRect.new()
-var _verso := TextureRect.new()
+var _dim := ColorRect.new()
 var _stage: SubViewport
 var _stars := Control.new()
 var _word: Label
-var _panel: Control
+var _panel: AlbumBoost
 var _close: Button
 var _home: Button
 var _help: Button
@@ -128,7 +130,11 @@ func _init() -> void:
 	_film.material = film_paint
 	_tip = RubTip.new()
 	_big.add_child(_tip)
-	_dress(_verso, _big, "CardBack", load("res://assets/sprites/ui/album/card_back.png") as Texture2D)
+	_dim.name = "Dim"
+	_dim.color = Color(0.29, 0.125, 0.03, 0.55)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.visible = false
+	add_child(_dim)
 	_stars.name = "Stars"
 	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stars)
@@ -248,7 +254,7 @@ func fit(area: Vector2, scale_by: float, left: float) -> void:
 	_paint.set_shader_parameter("surface_px", _surface.size)
 	_film.position = WINDOW.position * rect.size
 	_film.size = WINDOW.size * rect.size
-	_verso.size = rect.size
+	_dim.size = area
 	_tip.position = Vector2(WINDOW.position.x, 0.56) * rect.size
 	_tip.size = Vector2(WINDOW.size.x, 0.21) * rect.size
 	_tip.pivot_offset = _tip.size / 2.0
@@ -281,7 +287,7 @@ func fit(area: Vector2, scale_by: float, left: float) -> void:
 
 
 func side() -> float:
-	return minf(312.0, _high - 348.0)
+	return minf(312.0, _high - 384.0)
 
 
 func _round_button(node_name: String) -> Button:
@@ -493,137 +499,24 @@ func _shut_help() -> bool:
 
 # --- O painel da próxima estrela ----------------------------------------------------------------------
 
-## O painel de baixo. `step`: "" = o de sempre (Melhorar à esquerda, Sorte à direita); "upgrade" ou "luck" = a Laís
-## apresenta um botão só, de presente.
+## Embaixo da foto. `step`: "" = a estrela e o trevo; "upgrade" ou "luck" = a aula, uma peça só, ao lado da Laís.
 func _build_panel(step := "") -> void:
 	if _panel != null:
 		remove_child(_panel)
 		_panel.queue_free()
-	_panel = Control.new()
-	_panel.name = "UpgradePanel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var rect := at(10, _high - 206.0, 340, 192)
-	_panel.position = rect.position
-	_panel.size = rect.size
+	var top := 58.0 + side() + 60.0
+	var room := _high - 130.0 - top
+	var small := 1.0 if step == "" else clampf(room / 226.0, 0.6, 1.0)
+	_panel = AlbumBoost.new(id, step, k * small, {"upgrade": _upgrade, "luck": _luck, "fetch": _fetch})
+	var x := 0.0
+	var y := _high - 238.0
+	if step != "":
+		x = 236.0 - (AlbumBoost.LUCK.x if step == "luck" else AlbumBoost.CUP.x) * small
+		y = top + maxf(0.0, room - 232.0 * small) / 2.0
+	_panel.position = at(x, y, 0, 0).position
+	_panel.set_meta("home", _panel.position.y)
 	add_child(_panel)
 	move_child(_panel, _word.get_index())
-	var cost := GameState.upgrade_cost(id)
-	_panel.set_meta("full", cost.is_empty())
-	_panel.set_meta("step", step)
-	if step != "": _bust()
-	balloon(_panel, cost.is_empty())
-	if cost.is_empty():
-		HomeUi.text(_panel, "Foto completa!", Rect2(0, 44 * k, 340 * k, 34 * k), roundi(26.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Title")
-		HomeUi.text(_panel, "Toque numa estrela\npara trocar o jeito dela.", Rect2(0, 84 * k, 340 * k, 46 * k), roundi(16.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Hint")
-		return
-	if step != "":
-		var words := HomeUi.text(_panel, LESSON[step], Rect2(14 * k, 10 * k, 312 * k, 46 * k), roundi(18.0 * k), Palette.WOOD_INK, Color.WHITE, 0, "Title")
-		words.add_theme_constant_override("line_spacing", -roundi(2.0 * k))
-	else:
-		var title := HomeUi.text(_panel, "Mais 1 estrela", Rect2(10 * k, 14 * k, 184 * k, 28 * k), roundi(19.5 * k), Palette.WOOD_INK, Color.WHITE, 0, "Title")
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var star := TextureRect.new()
-		_dress(star, _panel, "TitleStar", AlbumPage.art("star"))
-		star.size = Vector2.ONE * 25.0 * k
-		star.position = Vector2(180, 15) * k
-	if step != "luck": _upgrade_side(cost, step != "")
-	if step != "upgrade": _luck_button(step != "")
-
-
-## A Laís atrás do balão, falando.
-func _bust() -> void:
-	var window := Control.new()
-	window.name = "Bust"
-	window.clip_contents = true
-	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	window.size = Vector2(104, 92) * k
-	window.position = Vector2(4, -89) * k
-	_panel.add_child(window)
-	var look := NextStep.speaker("lais")
-	var art := TextureRect.new()
-	_dress(art, window, "Art", look.get("bust", look.get("disc")) as Texture2D)
-	art.size = Vector2(104, 108) * k
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-
-
-func _upgrade_side(cost: Dictionary, gift: bool) -> void:
-	var row := Control.new()
-	row.name = "Costs"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_child(row)
-	var needs: Array = []
-	if int(cost.coins) > 0: needs.append(["coins", int(cost.coins), GameState.coins])
-	for item: String in cost.items:
-		needs.append([item, int(cost.items[item]), GameState.inventory.count(item)])
-	var lack := ""
-	var middle := 170.0 if gift else 118.0
-	for i in needs.size():
-		var x := middle + (i - (needs.size() - 1) / 2.0) * 54.0 - 26.5
-		var short: bool = not gift and int(needs[i][2]) < int(needs[i][1])
-		if short and (lack == "" or lack == "coins"): lack = str(needs[i][0])
-		_cost(row, str(needs[i][0]), int(needs[i][1]), int(needs[i][2]), short, Rect2(x * k, (58.0 if gift else 50.0) * k, 53 * k, 60 * k), gift)
-	var words := "Melhorar"
-	if lack == "coins": words = "Ganhar moedas"
-	elif lack != "": words = "Buscar " + str(Database.items[lack].name).to_lower()
-	var action := MissionUi.button("claim" if lack == "" else "go", words, _upgrade if lack == "" else _fetch.bind(lack), 186.0 * k, roundi((21.0 if words.length() < 10 else (18.0 if words.length() < 15 else 15.0)) * k))
-	action.name = "UpgradeButton" if lack == "" else "FetchButton"
-	action.mouse_filter = Control.MOUSE_FILTER_STOP
-	action.set_meta("missing", lack)
-	_panel.add_child(action)
-	action.custom_minimum_size = Vector2(186, 50) * k
-	action.position = Vector2(middle - 93.0, 126) * k
-	action.size = action.custom_minimum_size
-
-
-func _cost(row: Control, item: String, need: int, have: int, short: bool, rect: Rect2, free: bool) -> void:
-	var button := tap_button(_fetch.bind(item), "Cost_" + item, rect.size)
-	button.position = rect.position
-	button.set_meta("short", short)
-	row.add_child(button)
-	AlbumPage.panel(button, Rect2(3 * k, 0, 47 * k, 47 * k), Color("f3e0bb"), 23.5 * k, Color("dcbf92"), 2 * k, "Disc")
-	var texture := load("res://assets/sprites/ui/missions/coin.png") as Texture2D if item == "coins" else QuestArt.item(item)
-	var icon := TextureRect.new()
-	_dress(icon, button, "Icon", texture)
-	var pixel := UiKit.is_pixel(texture)
-	var wide := 32.0 if pixel else 35.0 * k
-	icon.size = Vector2.ONE * wide
-	icon.position = (Vector2(26.5, 23.0) * k - icon.size / 2.0).round()
-	if pixel: icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if short: icon.modulate.a = 0.55
-	var value := "%d/%d" % [have, need] if short and item != "coins" else str(need)
-	var pill_w := maxf(38.0, HomeText.width_of(value, 13) + 14.0) * k
-	var pill := AlbumPage.panel(button, Rect2(26.5 * k - pill_w / 2.0, 41 * k, pill_w, 19 * k), Color("c8452f") if short else Color("4f8b22"), 9.5 * k, Color(), 0.0, "Pill")
-	HomeUi.text(pill, value, Rect2(Vector2.ZERO, pill.size), roundi(13.0 * k), Color.WHITE, Color.WHITE, 0, "Amount")
-	if free:
-		var line := AlbumPage.panel(button, Rect2(6 * k, 49 * k, 41 * k, 3 * k), Color("ffd34d"), 1.5 * k, Color(), 0.0, "Strike")
-		line.pivot_offset = line.size / 2.0
-		line.rotation_degrees = -8.0
-
-
-## A Sorte mora num cartão verde só dela: o trevo, "surpresa!" e o preço em moedas.
-func _luck_button(gift: bool) -> void:
-	var price := int(GameState.reroll_cost(id).coins)
-	var rect := Rect2(119, 60, 102, 122) if gift else Rect2(231, 15, 95, 160)
-	var button := tap_button(_luck, "LuckButton", rect.size * k)
-	button.position = rect.position * k
-	button.pivot_offset = button.size / 2.0
-	button.set_meta("price", 0 if gift else price)
-	_panel.add_child(button)
-	AlbumPage.panel(button, Rect2(Vector2.ZERO, button.size), Color("dff0bb"), 20 * k, Color("5d8a2a"), 3 * k, "Card")
-	var clover := TextureRect.new()
-	_dress(clover, button, "Clover", AlbumPage.art("clover"))
-	clover.size = Vector2.ONE * 51.0 * k
-	clover.position = Vector2(rect.size.x / 2.0 - 25.5, 12) * k
-	HomeUi.text(button, "Sorte", Rect2(0, 64 * k, button.size.x, 25 * k), roundi(20.0 * k), Color("35600f"), Color.WHITE, 0, "Name")
-	HomeUi.text(button, "surpresa!", Rect2(0, 87 * k, button.size.x, 18 * k), roundi(13.5 * k), Color("4c7a20"), Color.WHITE, 0, "Promise")
-	if gift: return
-	var pill_w := (HomeText.width_of(str(price), 16) + 44.0) * k
-	var pill := AlbumPage.panel(button, Rect2(button.size.x / 2.0 - pill_w / 2.0, 121 * k, pill_w, 26 * k), Color("5a2c12") if GameState.coins >= price else Color("c8452f"), 13 * k, Color(), 0.0, "Pill")
-	HomeUi.text(pill, str(price), Rect2(8 * k, 0, pill_w - 36 * k, 26 * k), roundi(16.0 * k), Color("fff3dc"), Color.WHITE, 0, "Price")
-	var coin := TextureRect.new()
-	_dress(coin, pill, "Coin", load("res://assets/sprites/ui/missions/coin.png") as Texture2D)
-	coin.size = Vector2.ONE * 18.0 * k
-	coin.position = Vector2(pill_w - 27 * k, 4 * k)
 
 
 ## O que falta: o "Como fazer" do material abre por cima; o Ir dele leva até lá e fecha o Álbum.
@@ -638,10 +531,10 @@ func _fetch(item: String) -> void:
 func _slide_panel(up: bool) -> void:
 	if _panel == null: return
 	var panel := _panel
-	var home := at(10, _high - 206.0, 0, 0).position.y
+	var home := float(panel.get_meta("home"))
 	var from := panel.position.y
 	panel.visible = true
-	var target := home if up else home + 240.0 * k
+	var target := home if up else home + 250.0 * k
 	_anim.run(&"panel", 340 if up else 200, func(p: float) -> void:
 		if is_instance_valid(panel): panel.position.y = lerpf(from, target, p), [0.3, 1.25, 0.5, 1.0] if up else HomeAnim.EASE_IN, 0.0,
 		func() -> void:
@@ -664,12 +557,13 @@ func open_photo(photo: String, from := Rect2(), teach := false) -> void:
 	mode = "card"
 	busy = teach
 	lesson = teach
+	_may_leave = teach
 	_need = ""
 	_won.clear()
 	GameState.open_album_photo(photo)
 	_film.visible = false
 	_tip.visible = false
-	_verso.visible = false
+	_dim.visible = false
 	_set_tilt(Vector2.ZERO)
 	for level in range(1, 5): AlbumArt.request(PhotoCard.art_resource_path(id, level), _nothing)
 	_face(GameState.photo_shown_rarity(id))
@@ -686,7 +580,7 @@ func open_photo(photo: String, from := Rect2(), teach := false) -> void:
 	if from.size.x > 0.0: _fly_in(from, 0.0, 340)
 	if not teach:
 		_build_panel()
-		_panel.position.y += 240.0 * k
+		_panel.position.y += 250.0 * k
 		_slide_panel(true)
 		return
 	if _panel != null: _panel.visible = false
@@ -721,7 +615,7 @@ func _fly_in(from: Rect2, turn: float, ms: float) -> void:
 
 func close() -> void:
 	if _shut_help(): return
-	if mode in ["", "leaving"] or busy or lesson: return
+	if mode in ["", "leaving"] or (busy or lesson) and not (_may_leave and _need != ""): return
 	drop()
 	closed.emit()
 
@@ -731,13 +625,14 @@ func drop() -> void:
 	_run += 1
 	mode = ""
 	busy = false
+	lesson = false
 	_need = ""
 	_scratching = false
 	_end_demo()
 	_shut_help()
 	_hand.rest()
 	visible = false
-	for key: Variant in [&"big", &"dark", &"panel", &"tilt", &"word", &"film", &"ghost"]: _anim.stop(key)
+	for key: Variant in [&"big", &"dark", &"panel", &"tilt", &"word", &"film", &"ghost", &"dim", &"clover"]: _anim.stop(key)
 	if _stage != null:
 		remove_child(_stage)
 		_stage.queue_free()
@@ -771,6 +666,7 @@ func reveal(photo: String, from: Rect2, in_lesson := false) -> void:
 	id = photo
 	mode = "reveal"
 	lesson = in_lesson
+	_may_leave = false
 	busy = true
 	_need = ""
 	_won.clear()
@@ -782,7 +678,7 @@ func reveal(photo: String, from: Rect2, in_lesson := false) -> void:
 	_word.visible = false
 	_rare.visible = false
 	_rays.visible = false
-	_verso.visible = false
+	_dim.visible = false
 	_home.visible = false
 	_help.visible = false
 	_close.visible = not in_lesson
@@ -950,8 +846,7 @@ func _develop() -> void:
 		if run != _run: return
 		await _teach(run)
 		if run != _run: return
-		says.emit("Agora ela mora no Álbum.")
-	await _wait_tap(1500.0)
+	else: await _wait_tap(1500.0)
 	if run != _run: return
 	await _celebrate(run)
 	if run != _run: return
@@ -963,19 +858,15 @@ func _develop() -> void:
 ## A Laís espera a pessoa tocar em `button` (a mãozinha mostra onde).
 func _ask(button: String) -> void:
 	_need = button
+	_close.visible = _may_leave
 	var node := find_child(button, true, false) as Control
-	# A mão entra por baixo e de lado: o nome do botão continua à vista.
-	var aside: Vector2 = {"UpgradeButton": Vector2(48, -8), "LuckButton": Vector2(34, 20)}.get(button, Vector2.ZERO)
-	_hand.tap(func() -> Vector2: return _middle(node) + aside * k if _need == button else Vector2.INF, 0.35)
-	if not Motion.reduced and button != "Star_4":
-		var tween := node.create_tween().set_loops()
-		node.pivot_offset = node.size / 2.0
-		tween.tween_property(node, "scale", Vector2.ONE * 1.06, 0.5).set_trans(Tween.TRANS_SINE)
-		tween.tween_property(node, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
-		_asked.connect(func() -> void:
-			tween.kill()
-			if is_instance_valid(node): node.scale = Vector2.ONE, CONNECT_ONE_SHOT)
+	if button == "Star_4":
+		_hand.tap(func() -> Vector2: return _middle(node) if _need == button else Vector2.INF, 0.35)
+	else:  # a mão entra pelo lado: a estrela, o trevo e o nome continuam à vista
+		var spot: Vector2 = Vector2(0.64, 0.42) if button == "UpgradeButton" else Vector2(0.66, 0.5)
+		_hand.tap(func() -> Vector2: return node.global_position + node.size * spot if _need == button and is_instance_valid(node) else Vector2.INF, 0.35, deg_to_rad(-68.0))
 	await _asked
+	_close.visible = false
 
 
 ## Espiar as quatro estrelas, melhorar uma vez e tentar a Sorte uma vez: os dois são presente. Cada parte já feita
@@ -990,25 +881,32 @@ func _teach(run: int) -> void:
 		await _peek(run, GameState.photo_rarity(id) + 1, 4, 1700.0)
 		if run != _run: return
 		_rare.visible = false
-		says.emit("")
+		says.emit("Agora encha a estrela! O que ela pede é presente meu.")
 		_build_panel("upgrade")
-		_panel.position.y += 240.0 * k
+		_panel.position.y += 250.0 * k
 		_slide_panel(true)
 		await _pause(350.0)
 		if run != _run: return
 		await _ask("UpgradeButton")
-		if run != _run or not await _do_upgrade(run): return
+		if run != _run: return
+		says.emit("Melhorar sempre dá mais 1 estrela.")
+		if not await _do_upgrade(run): return
 	if GameState.photo_luck_free(id):
-		says.emit("")
+		says.emit("Este é o trevo da Sorte. Cada folha acesa vale 1 estrela!")
 		_word.visible = false
 		_rays.visible = false
 		_build_panel("luck")
-		_panel.position.y += 240.0 * k
+		_panel.position.y += 250.0 * k
 		_slide_panel(true)
 		await _pause(350.0)
 		if run != _run: return
 		await _ask("LuckButton")
-		if run != _run or not await _do_luck(run): return
+		if run != _run: return
+		says.emit("Quantas será que acendem?")
+		if not await _do_luck(run): return
+		says.emit("Que sorte! E a Sorte nunca tira estrelas.")
+		await _wait_tap(1700.0)
+		if run != _run: return
 	_word.visible = false
 	_rays.visible = false
 	lesson = false
@@ -1025,26 +923,43 @@ func _upgrade() -> void:
 	if run == _run: _settle()
 
 
-## Os materiais entram na foto e ela sobe uma estrela. Devolve falso se a foto fechou no meio.
+## Os materiais pulam um por um para dentro da estrela; cheia, ela treme, voa para a fileira e a foto muda.
+## Devolve falso se a foto fechou no meio (nada é cobrado antes de a estrela encher).
 func _do_upgrade(run: int) -> bool:
 	busy = true
 	_close.visible = false
-	var middle := _big.global_position + _big.size * Vector2(0.5, 0.45)
-	var costs := _panel.get_node("Costs").get_children()
-	for i in costs.size():
-		var icon := costs[i].get_node("Icon") as TextureRect
-		icon.self_modulate.a = 0.0
-		_throw(icon, middle, 480.0 + i * 110.0, 30.0 * k * (1.0 if i % 2 == 1 else -1.0))
-	await _pause(420.0 + costs.size() * 110.0)
+	_rare.visible = false
+	var boost := _panel
+	boost.hush()
+	await _pause(170.0)
+	var count := boost.bubbles.size()
+	for i in count:
+		if run != _run: return false
+		var icon := boost.bubbles[i].get_node("Icon") as TextureRect
+		_throw(icon, _middle(boost.cup), 430.0, 1.0 if i % 2 == 0 else -1.0, func() -> void:
+			if run != _run or not is_instance_valid(boost): return
+			boost.cup.fill = float(i + 1) / count
+			_squash(boost.cup, 1.0)
+			sparks(_middle(boost.cup), 6, 46.0)
+			Haptics.tap())
+		boost.spend(i)
+		await _pause(260.0)
+	await _pause(420.0)
 	if run != _run: return false
-	_anim.run(&"shake", 380, func(p: float) -> void:
-		var x := float(HomeAnim.keys([0.0, 0.14, 0.28, 0.43, 0.57, 0.71, 0.86, 1.0], [0.0, -3.0, 3.0, -4.0, 4.0, -3.0, 3.0, 0.0], p)) * k
-		_big.position.x = at(180.0 - side() / 2.0, 0, 0, 0).position.x + x
-		_big.rotation_degrees = x * 0.4, HomeAnim.LINEAR)
-	await _pause(360.0)
+	boost.glow(true)
+	_tremble(boost.cup, 9.0, 460.0)
+	Haptics.success()
+	await _pause(470.0)
 	if run != _run: return false
 	var before := GameState.photo_rarity(id)
-	if GameState.upgrade_photo(id) == "": await _grown(run, before)
+	if GameState.upgrade_photo(id) != "": return true
+	var level := GameState.photo_rarity(id)
+	boost.glow(false)
+	boost.cup.visible = false
+	_fly_star(_middle(boost.cup), boost.cup.size.x, level, 560.0)
+	await _pause(560.0)
+	if run != _run: return false
+	await _grown(run, before)
 	return run == _run
 
 
@@ -1062,16 +977,14 @@ func _grown(run: int, before: int) -> void:
 	_rare.visible = false
 	_mark_seen(level)
 	for i in range(before + 1, level + 1):
-		await _pause(200.0)
-		if run != _run: return
-		_light_star(i)
+		if not bool(_star(i).get_meta("has")): _light_star(i)
 	_say(LEVELS[level] + "!")
 	await _wait_tap(1500.0)
 	if run != _run: return
 	await _celebrate(run)
 
 
-## Sorte: a foto gira e pode voltar com mais estrelas. Nunca perde nenhuma.
+## Sorte: o trevo vai para o meio e acende as folhas uma por uma. Nunca tira estrela.
 func _luck() -> void:
 	if not _allow("LuckButton"): return
 	if GameState.reroll_photo_error(id) != "":
@@ -1088,25 +1001,83 @@ func _do_luck(run: int) -> bool:
 	busy = true
 	_close.visible = false
 	_rare.visible = false
-	_slide_panel(false)
+	var boost := _panel
+	boost.hush(true)
 	var before := GameState.photo_rarity(id)
+	_rolled = {}
 	if GameState.reroll_photo(id) != "": return true
-	for i in 5:
-		var ms: float = [130.0, 110.0, 110.0, 140.0, 200.0][i]
-		_anim.run(&"flip", ms, func(p: float) -> void: _big.scale.x = 1.0 - p, HomeAnim.EASE_IN)
-		await _pause(ms)
+	var leaves := int(_rolled.get("rolled", GameState.photo_rarity(id)))
+	var coin := boost.find_child("Coin", true, false) as TextureRect
+	if coin != null and not Motion.reduced:
+		for i in 3:
+			_throw(coin, _middle(boost.clover), 380.0, i - 1.0, func() -> void:
+				if run == _run and is_instance_valid(boost): _squash(boost.clover, 0.8))
+			await _pause(90.0)
+		await _pause(330.0)
 		if run != _run: return false
-		_verso.visible = i % 2 == 0 and i < 4
-		_anim.run(&"flip", ms, func(p: float) -> void: _big.scale.x = p, HomeAnim.EASE_OUT)
-		if i == 4 and GameState.photo_rarity(id) > before:
-			_big.scale.x = 1.0
-			_anim.stop(&"flip")
-			await _grown(run, before)
-			return run == _run
-		await _pause(ms)
+	# O trevo grande sai do prato e para no meio da foto.
+	var clover := AlbumClover.new(196.0 * k)
+	clover.name = "BigClover"
+	clover.dim()
+	_fx.add_child(clover)
+	var start := boost.clover.get_global_transform() * boost.clover.pivot_offset - _fx.global_position
+	var goal := _big.global_position + _big.size * Vector2(0.5, 0.44) - _fx.global_position
+	var small := boost.clover.size.x / clover.size.x
+	_slide_panel(false)
+	_dim.visible = true
+	_anim.run(&"dim", 250, func(p: float) -> void: _dim.modulate.a = p)
+	_anim.run(&"clover", 640, func(p: float) -> void:
+		if not is_instance_valid(clover): return
+		clover.position = start.lerp(goal, p) - clover.pivot_offset - Vector2(0, 34.0 * k * sin(p * PI))
+		clover.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [small, 1.1, 1.0], p))
+		clover.rotation = -TAU * p, [0.35, 0.1, 0.35, 1.0])
+	await _pause(640.0)
+	if run != _run: return false
+	for i in 4:
+		_tremble(clover, 5.0 + i * 2.4, 260.0 + i * 110.0)
+		await _pause(270.0 + i * 110.0)
 		if run != _run: return false
-	_say("Quase! Ela ficou igual.")
-	await _wait_tap(1200.0)
+		if i >= leaves:  # esta quase acendeu
+			for on: bool in [true, false, true, false]:
+				clover.light(i, on)
+				await _pause(90.0 if on else 130.0)
+				if run != _run: return false
+			break
+		clover.light(i, true)
+		_anim.run("leaf%d" % i, 320, func(p: float) -> void:
+			if not is_instance_valid(clover): return
+			clover.puff[i] = 0.16 * sin(p * PI)
+			clover.stars[i] = HomeAnim.bezier([0.3, 2.0, 0.5, 1.0], p)
+			clover.queue_redraw(), HomeAnim.LINEAR)
+		sparks(clover.leaf(i), 7, 52.0)
+		Haptics.tap()
+		_say("%d estrelas" % (i + 1) if i > 0 else "1 estrela")
+		await _pause(200.0)
+		if run != _run: return false
+	await _pause(480.0)
+	if run != _run: return false
+	var after := GameState.photo_rarity(id)
+	for level in range(before + 1, after + 1):
+		var leaf := level - 1
+		_fly_star(clover.leaf(leaf), clover.star_side(), level, 520.0)
+		_anim.stop("leaf%d" % leaf)
+		clover.stars[leaf] = 0.0
+		clover.queue_redraw()
+		await _pause(150.0)
+	if run != _run: return false
+	_anim.run(&"clover", 320, func(p: float) -> void:
+		if not is_instance_valid(clover): return
+		clover.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.3, 1.0], [1.0, 1.12, 0.1], p))
+		clover.rotation = float(HomeAnim.keys([0.0, 0.3, 1.0], [0.0, 0.24, -2.1], p))
+		clover.modulate.a = 1.0 - clampf((p - 0.5) * 2.0, 0.0, 1.0), HomeAnim.EASE_IN, 0.0, clover.queue_free)
+	_anim.run(&"dim", 300, func(p: float) -> void: _dim.modulate.a = 1.0 - p, HomeAnim.EASE_OUT, 0.0, func() -> void: _dim.visible = false)
+	await _pause(370.0)
+	if run != _run: return false
+	if after > before:
+		await _grown(run, before)
+		return run == _run
+	_say("Ela continua com %d estrela%s" % [after, "s" if after > 1 else ""])
+	await _wait_tap(1400.0)
 	return run == _run
 
 
@@ -1115,7 +1086,7 @@ func _settle() -> void:
 	lesson = false
 	_word.visible = false
 	_rays.visible = false
-	_verso.visible = false
+	_dim.visible = false
 	_big.scale = Vector2.ONE
 	_close.visible = true
 	_home.visible = true
@@ -1124,7 +1095,7 @@ func _settle() -> void:
 	_star_row(GameState.photo_rarity(id), _level)
 	_name_level()
 	_build_panel()
-	_panel.position.y += 240.0 * k
+	_panel.position.y += 250.0 * k
 	_slide_panel(true)
 
 
@@ -1199,23 +1170,64 @@ func flash(strength: float) -> void:
 	tween.tween_callback(white.queue_free)
 
 
-## O desenho de `icon` sai do lugar dele e entra na foto.
-func _throw(icon: TextureRect, to: Vector2, ms: float, sway: float) -> void:
-	if Motion.reduced: return
+## O desenho de `icon` pula do lugar dele até `to` (tela), num arco para o lado de `sway`; `landed` = caiu lá dentro.
+func _throw(icon: TextureRect, to: Vector2, ms: float, sway: float, landed := Callable()) -> void:
+	if Motion.reduced:
+		if landed.is_valid(): landed.call()
+		return
 	var copy := TextureRect.new()
 	_dress(copy, _fx, "Thrown", icon.texture)
 	copy.texture_filter = icon.texture_filter
-	copy.size = icon.size
-	copy.pivot_offset = icon.size / 2.0
-	var from := icon.global_position - _fx.global_position
-	var end := to - _fx.global_position - icon.size / 2.0
+	copy.size = icon.size * icon.get_global_transform().get_scale()
+	copy.pivot_offset = copy.size / 2.0
+	var from := icon.get_global_rect().get_center() - _fx.global_position - copy.size / 2.0
+	var end := to - _fx.global_position - copy.size / 2.0
 	copy.position = from
 	var tween := copy.create_tween()
 	tween.tween_method(func(p: float) -> void:
-		copy.position = from.lerp(end, p) + Vector2(sway * sin(p * PI), -40.0 * k * sin(p * PI))
-		copy.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 1.0], [1.0, 1.5, 0.5], p))
-		copy.rotation = p * 3.5, 0.0, 1.0, ms / 1000.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tween.tween_callback(copy.queue_free)
+		copy.position = from.lerp(end, p * p) + Vector2(sway * 12.0 * k * sin(p * PI), -56.0 * k * sin(p * PI))
+		copy.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [1.0, 1.55, 0.7], p))
+		copy.rotation = p * 3.8 * (1.0 if sway >= 0.0 else -1.0), 0.0, 1.0, ms / 1000.0)
+	tween.tween_callback(func() -> void:
+		copy.queue_free()
+		if landed.is_valid(): landed.call())
+
+
+## Uma estrela cheia voa de `from` (tela) para o lugar `level` da fileira e acende ali.
+func _fly_star(from: Vector2, wide: float, level: int, ms: float) -> void:
+	if Motion.reduced:
+		_light_star(level)
+		return
+	var run := _run
+	var star := TextureRect.new()
+	_dress(star, _fx, "FlyingStar", AlbumPage.art("star"))
+	star.size = Vector2.ONE * wide
+	star.pivot_offset = star.size / 2.0
+	var goal := _star(level).get_node("On") as Control
+	var start := from - _fx.global_position - star.size / 2.0
+	var end := _star(level).global_position + goal.position + goal.size / 2.0 - _fx.global_position - star.size / 2.0
+	var tiny := goal.size.x / wide
+	star.position = start
+	var tween := star.create_tween()
+	tween.tween_method(func(p: float) -> void:
+		star.position = start.lerp(end, p) - Vector2(22.0, 26.0) * k * sin(p * PI)
+		star.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [1.0, 1.35, tiny], p))
+		star.rotation = -TAU * p, 0.0, 1.0, ms / 1000.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		star.queue_free()
+		if run == _run: _light_star(level))
+
+
+## Recebeu alguma coisa: achata e volta.
+func _squash(node: Control, strength: float) -> void:
+	_anim.run("squash%d" % node.get_instance_id(), 300, func(p: float) -> void:
+		if is_instance_valid(node): node.scale = HomeAnim.keys([0.0, 0.3, 0.65, 1.0], [Vector2.ONE, Vector2(1.0 + 0.24 * strength, 1.0 - 0.2 * strength), Vector2(1.0 - 0.1 * strength, 1.0 + 0.13 * strength), Vector2.ONE], p))
+
+
+## Vai acontecer alguma coisa: treme cada vez mais.
+func _tremble(node: Control, degrees: float, ms: float) -> void:
+	_anim.run("tremble%d" % node.get_instance_id(), ms, func(p: float) -> void:
+		if is_instance_valid(node): node.rotation_degrees = degrees * sin(p * TAU * 3.5) * (0.5 + p * 0.6) * (1.0 if p < 1.0 else 0.0), HomeAnim.LINEAR)
 
 
 func sparks(center: Vector2, count: int, reach: float) -> void:

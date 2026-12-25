@@ -145,3 +145,4 @@ func from_dict(data: Dictionary) -> void:
 		tutorial = {"step": clampi(int(data.tutorial.get("step", 0)), 0, 6), "done": bool(data.tutorial.get("done", false))}
 		tutorial["more_step"] = clampi(int(data.tutorial.get("more_step", 0)), 0, 6)
 		tutorial["more_done"] = bool(data.tutorial.get("more_done", false))
+		tutorial["gift_upgrade"] = bool(data.tutorial.get("gift_upgrade", false))

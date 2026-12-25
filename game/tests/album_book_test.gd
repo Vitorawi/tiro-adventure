@@ -137,7 +137,7 @@ func _run() -> void:
 	var only := ""
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
-	for part: Callable in [_lesson, _half_lesson, _pages, _card, _luck_and_cover, _box]:
+	for part: Callable in [_lesson, _half_lesson, _old_save, _pages, _card, _luck_and_cover, _box]:
 		if only != "" and str(part.get_method()) not in only.split(","):
 			load("res://scripts/ui/motion.gd").set("reduced", true)
 			continue
@@ -219,7 +219,7 @@ func _half_lesson() -> void:
 	await until(func() -> bool: return text() == "Quer deixar uma foto mais bonita?")
 	check(text() == "Quer deixar uma foto mais bonita?", "a aula das estrelas fica no convite: " + text())
 	await tap_node("StepGo")
-	check(await needs("Star_4") and not shown("CloseCard") and not shown("HomeButton"), "e continua na foto grande")
+	check(await needs("Star_4") and shown("CloseCard") and not shown("HomeButton"), "e continua na foto grande, com o X à vista")
 	await tap_node("Star_4")
 	check(await needs("UpgradeButton"), "espiou")
 	await tap_node("UpgradeButton")
@@ -233,6 +233,46 @@ func _half_lesson() -> void:
 	await tap_node("LuckButton")
 	check(await until(func() -> bool: return shown("CloseCard") and shown("UpgradeButton") or shown("FetchButton"), 9.0), "no fim fica o painel de sempre")
 	check(state.photo_rarity("h_arrival") == 3 and not state.album_stars_pending() and state.coins == 0, "3 estrelas, tudo de presente")
+
+
+## Quem já tinha terminado a aula antiga (save de antes do Álbum novo): nada tranca, o convite é opcional, dá para sair
+## no meio, e fechar o jogo depois do presente não dá outro.
+func _old_save() -> void:
+	await fresh()
+	for id: String in ["h_arrival", "f_bath"]: state.dev_take_photo(id, 1)
+	var old: Dictionary = state.to_dict()
+	old.album.tutorial = {"step": 6, "done": true, "more_step": 0, "more_done": false}
+	state.from_dict(JSON.parse_string(JSON.stringify(old)))
+	check(state.album_unlocked() and state.album_tutorial_done(), "save antigo: as fotos continuam livres")
+	album().call("open", "f_bath")
+	check(await until(func() -> bool: return shown("UpgradePanel") and shown("CloseCard")), "outra foto abre no painel de sempre")
+	check(not card().get("lesson") and not card().get("busy"), "sem aula nenhuma")
+	await pause(0.5)
+	await tap_node("CloseCard")
+	await pause(0.3)
+	check(text() == "Quer deixar uma foto mais bonita?", "a aula é só um convite: " + text())
+	await tap_photo("h_arrival")
+	check(await needs("Star_4") and shown("CloseCard"), "a foto da chegada mostra a aula, com o X")
+	await tap_node("CloseCard")
+	await pause(0.4)
+	check(not shown("AlbumCard") and album().call("is_open") and shown("CloseAlbum") and not card().get("lesson"), "o X sai no meio da aula")
+	await tap_photo("h_arrival")
+	check(await needs("Star_4"), "e ela recomeça quando quiser")
+	await tap_node("Star_4")
+	check(await needs("UpgradeButton") and shown("CloseCard"), "o X volta a cada espera")
+	await tap_node("UpgradeButton")
+	check(await needs("LuckButton") and state.photo_rarity("h_arrival") == 2, "melhorou de presente")
+	album().call("close")
+	await process_frame
+	state.from_dict(JSON.parse_string(JSON.stringify(state.to_dict())))
+	check(not state.photo_upgrade_free("h_arrival") and state.photo_luck_free("h_arrival"), "depois de reabrir o jogo só falta a Sorte")
+	old = state.to_dict()
+	old.album.tutorial = {"step": 6, "done": true, "more_step": 6, "more_done": true}
+	state.from_dict(JSON.parse_string(JSON.stringify(old)))
+	album().call("open", "h_arrival")
+	check(await until(func() -> bool: return shown("UpgradePanel") and shown("CloseCard") and not card().get("lesson")), "quem fez as duas partes não vê aula")
+	album().call("close")
+	await process_frame
 
 
 func _pages() -> void:

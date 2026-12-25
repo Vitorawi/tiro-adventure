@@ -31,6 +31,7 @@ var _width := 52.0
 var _wait := 0.0
 var _clock := 0.0
 var _held := false
+var _lean := 0.0  ## "tap": inclinação da mão (radianos), para ela entrar pelo lado e não tapar o que está embaixo
 
 
 func _init() -> void:
@@ -48,7 +49,8 @@ func _init() -> void:
 
 
 ## Tocar em `at`.
-func tap(at: Variant, late: float = LATE) -> void:
+func tap(at: Variant, late: float = LATE, lean := 0.0) -> void:
+	_lean = lean
 	_start("tap", at, at, late)
 
 
@@ -125,7 +127,7 @@ func _process(delta: float) -> void:
 	if not from.is_finite() or not to.is_finite():
 		if visible: hide()
 		return
-	rotation = PI if kind == "tap" and from.y + ROOM > get_viewport_rect().size.y else 0.0
+	rotation = (_lean if _lean != 0.0 else (PI if from.y + ROOM > get_viewport_rect().size.y else 0.0)) if kind == "tap" else 0.0
 	if Motion.reduced:
 		_pose(from, 1.0, 1.0)
 	else:
