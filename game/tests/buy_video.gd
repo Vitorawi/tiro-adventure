@@ -15,6 +15,8 @@ var folder := ""
 var photos := ""
 var recording := false
 var count := 0
+var every := 1      # --passo=2 grava um quadro sim, outro não (filme de 30 por segundo)
+var tick := 0
 
 
 func _initialize() -> void:
@@ -27,6 +29,8 @@ func _initialize() -> void:
 		if arg.begins_with("--fotos="):
 			photos = arg.trim_prefix("--fotos=")
 			DirAccess.make_dir_recursive_absolute(photos)
+		if arg.begins_with("--passo="):
+			every = maxi(1, int(arg.trim_prefix("--passo=")))
 	seed(7)
 	RenderingServer.frame_post_draw.connect(_grab)
 	_run.call_deferred()
@@ -34,6 +38,9 @@ func _initialize() -> void:
 
 func _grab() -> void:
 	if not recording or folder == "":
+		return
+	tick += 1
+	if tick % every != 0:
 		return
 	root.get_texture().get_image().save_jpg("%s/%05d.jpg" % [folder, count], 0.92)
 	count += 1
@@ -141,6 +148,7 @@ func _run() -> void:
 	state.progress.seen["intro"] = true
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
+	main.get("_notice").set("blocked", func() -> bool: return true)  # avisos dos atalhos DEV, que ninguém veria jogando
 	_build_finger()
 	await wait(0.5)
 	quiet()

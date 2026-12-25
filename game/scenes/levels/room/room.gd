@@ -2688,6 +2688,16 @@ func buy_spots() -> Array[String]:
 	return result
 
 
+## A placa de compra sob um ponto da tela ("" = nenhuma).
+func buy_at(screen: Vector2) -> String:
+	var point := screen_to_world(screen)
+	for id: String in buy_spots():
+		var board := _sign_of(id)
+		if board != null and (board.get_transform() * board.get_rect()).grow(8.0).has_point(point):
+			return id
+	return ""
+
+
 func _sign_of(upgrade: String) -> Sprite2D:
 	for sprite: Sprite2D in _objects:
 		if sprite.visible and str(sprite.get_meta("sign_upgrade", "")) == upgrade:

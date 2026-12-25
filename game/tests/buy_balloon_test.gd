@@ -224,6 +224,13 @@ func _arrows() -> void:
 	check(press("BalloonNext") and current().offer == spots[1], "a seta leva para a próxima")
 	await wait(1.0)
 	check(get_nodes_in_group("buy_ghosts").size() == 1, "só uma coisa flutua por vez")
+	var view := room("farm")
+	for id: String in view.call("buy_spots"):
+		var board := view.call("_sign_of", id) as Sprite2D
+		if board == null or id == current().offer:
+			continue
+		var at: Vector2 = view.call("world_to_screen", board.get_transform() * board.get_rect().get_center())
+		check(view.call("buy_at", at) == id, "o toque na placa acha a compra: " + id)
 	script_of("buy_balloon").call("close_current", true)
 	check(current() == null and room("farm").is_processing_input(), "sair já devolve a sala")
 
