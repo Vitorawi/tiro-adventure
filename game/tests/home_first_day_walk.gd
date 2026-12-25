@@ -178,7 +178,7 @@ func _run() -> void:
 
 ## Virou Filhotinho, sem nada aberto e já no passo seguinte da história.
 func _arrived() -> bool:
-	return int(state.get("growth").call("phase_index")) >= 1 and not bool(main.call("story_card_pending")) and quest() not in ["growth_1_puppy", "lais_growth"]
+	return int(state.get("growth").call("phase_index")) >= 1 and not bool(main.call("story_card_pending")) and quest() not in ["growth_1_puppy", "lais_growth"] and (state.get("progress").seen as Dictionary).has("ui:growth_list")
 
 
 func _signature() -> String:
@@ -192,10 +192,28 @@ func _signature() -> String:
 	var game := main.get_node_or_null("CookTogether")
 	if game != null:
 		lesson = "cozinha %s" % game.get("phase")
+	var talk := _page_talk()
+	if talk != null:
+		lesson = "conversa %s:%d" % [talk.get_parent().get("lesson"), int(talk.get("index"))]
 	return "%s | %s | %s%s" % [quest(), lesson, main.get("_current_screen"), " | cartão" if bool(main.call("_card_open")) else ""]
 
 
+## A conversa que uma página inteira está contando (crescimento ou dia e noite), se houver.
+func _page_talk() -> Control:
+	var talk := node("PageTalk")
+	return talk if talk != null and not talk.is_queued_for_deletion() and bool(talk.call("running")) else null
+
+
 func _act() -> String:
+	var talk := _page_talk()
+	if talk != null:
+		if not bool(talk.call("ready_for_tap")):
+			return ""
+		var wanted: Rect2 = talk.call("target_rect")
+		if wanted.has_area():
+			await _await_page_hand(talk)
+		await tap(wanted.get_center() if wanted.has_area() else root.get_visible_rect().size * Vector2(0.5, 0.45))
+		return "toca na conversa"
 	var intro: Variant = main.get("_intro")
 	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
 		return await _act_intro(intro as Node)
@@ -214,7 +232,9 @@ func _act() -> String:
 		if str(lesson.get("kind")) == "food" and int(lesson.get("beat")) == 1:
 			await _await_hand(lesson)
 			return await _feed(lesson.get("_target"))
-		return ""  # fala de leitura: segue sozinha
+		await _await_hand(lesson)
+		await tap((lesson.get("_target") as Rect2).get_center())
+		return "toca nas tigelas"
 	var guide := node("WeekTutorial")
 	if guide != null and guide.is_visible_in_tree() and str(guide.get("active")) != "":
 		return await _act_guide(guide)
@@ -389,6 +409,14 @@ func _expect_hand(guide: Control) -> void:
 	var reading: bool = lesson.has("steps") and str(lesson.steps[index].get("advance", "")) == "tap" and str(lesson.get("format", "")) != "balloon"
 	if not reading and not (str(guide.get("active")) == "wish" and index == 1):
 		await _await_hand(guide)
+
+
+func _await_page_hand(talk: Control) -> void:
+	var until := clock() + HAND_WAIT
+	while clock() < until and seen("GuideHand") == null:
+		await process_frame
+	if is_instance_valid(talk) and seen("GuideHand") == null:
+		_fault("sem mãozinha em " + _signature())
 
 
 func _muted(guide: Node) -> bool:

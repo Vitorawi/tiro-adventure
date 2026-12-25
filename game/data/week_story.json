@@ -6,10 +6,52 @@
     "item": "puppy_mash",
     "snack": "Petisco é lanche: não conta como refeição.",
     "dessert": "Sobremesa! Não vale patinha.",
-    "growth": "Cada ✓ foi vocês dois que fizeram!",
     "feed": "Leve a papinha até a boquinha dele.",
-    "paw": "Comida de dia e de noite: uma patinha!",
-    "grow": "Seis patinhas e ele ganha os Dentinhos. É uma por dia, não dá para adiantar."
+    "bowls": "Toque nas tigelas dele. Quero te mostrar uma coisa!"
+  },
+  "day_lesson": {
+    "sun": {
+      "first": "De dia, ele come uma vez.",
+      "first_done": "De dia, ele come uma vez. Essa você já deu!",
+      "other": "Quando chega a noite, ele tem fome de novo.",
+      "clock": "É a hora de verdade, a do seu celular!",
+      "paw": "Dia e noite: duas metades, uma patinha!",
+      "gift": "Hoje a outra metade é presente meu!",
+      "why": "Junte patinhas: com elas, o Tiro cresce."
+    },
+    "moon": {
+      "first": "De noite, ele come uma vez.",
+      "first_done": "De noite, ele come uma vez. Essa você já deu!",
+      "other": "Quando chega o dia, ele tem fome de novo.",
+      "clock": "É a hora de verdade, a do seu celular!",
+      "paw": "Dia e noite: duas metades, uma patinha!",
+      "gift": "Hoje a outra metade é presente meu!",
+      "why": "Junte patinhas: com elas, o Tiro cresce."
+    }
+  },
+  "growth_lesson": {
+    "first": {
+      "today": "Olha o Tiro hoje! Ele acabou de chegar.",
+      "tomorrow": "E este é ele maior: o {next}! Por enquanto, só a sombra.",
+      "steps": "Cada quadradinho é uma coisa que vocês fazem juntos.",
+      "stamp": "Fez uma? Ela pinta um pedaço dele!",
+      "grow": "Vocês fizeram tudo. Agora ele já pode crescer!"
+    },
+    "list": {
+      "next": "Agora vem este aqui: {next}!",
+      "steps": "Para ele crescer de novo, faltam estas {left} coisas.",
+      "tap": "Toque numa delas para ver como fazer.",
+      "back": "Isso! Para voltar aqui, toque na carinha dele."
+    },
+    "tour": {
+      "next": "Olha quem vem agora: {next}!",
+      "steps": "Para ele crescer, faltam estas {left} coisas.",
+      "tap": "Toque numa: ela mostra como fazer."
+    },
+    "check": {
+      "next": "Falta pouco para ele virar {next}!",
+      "steps": "O que ainda não está verde é o que falta. Toque e siga o Ir."
+    }
   },
   "arrival": {
     "box": "res://assets/sprites/areas/house/arrival_box.png",

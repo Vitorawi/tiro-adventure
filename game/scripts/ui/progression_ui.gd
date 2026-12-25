@@ -766,10 +766,6 @@ static func _center(control: Control) -> Control:
 
 # --- Atributos e coleção --------------------------------------------------------------
 
-static func skills_panel() -> Control:
-	return GrowthUi.panel()
-
-
 static func _next_milestone(skill_id: String, current: int) -> Dictionary:
 	var best := {}
 	for kind: String in ["activity", "crop", "recipe"]:

@@ -372,6 +372,10 @@ func _line_content() -> Dictionary:
 			var news: Dictionary = _line.news
 			return {"key": str(_line.key), "tint": TIRO_TINT, "picture": news.icon, "text": str(news.text),
 				"btn": "go", "btn_text": "Ir"}
+		"lesson":
+			var said := speaker(str(_line.npc))
+			said.merge({"text": str(_line.text), "btn": "go", "btn_text": "Ir"}, true)
+			return said
 	_speaking = str(_line.npc)
 	return _request_content(_line.request)
 
@@ -644,6 +648,8 @@ func _on_action(kind: String) -> void:
 			var news: Dictionary = _line.news
 			GameState.dismiss_news(str(news.key))
 			Places.go(news.go)
+		"lesson":
+			Places.go(_line.go)
 		"request":
 			var entry: Dictionary = _line.request
 			if kind == "give":
