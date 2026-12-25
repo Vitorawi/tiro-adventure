@@ -155,8 +155,8 @@ func run() -> void:
 	route.ok(state.grow(), "Virar Filhotinho no fim do capítulo 1")
 	await wait_ui(0.6)
 	state.acknowledge_growth("puppy")  # a cerimônia do Filhotinho já foi vista (senão os cartões do dia esperam)
-	await dismiss()
 	main.call("show_screen", &"pet")
+	await dismiss()
 	# Depois da festa a tela de crescimento volta sozinha com o próximo Tiro e a lista nova, antes do presente do capítulo.
 	for i in 20:
 		if find("GrowthPanel") != null: break
