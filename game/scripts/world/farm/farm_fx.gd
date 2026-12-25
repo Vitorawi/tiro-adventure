@@ -19,6 +19,8 @@ const SLOTS: Array[Vector2] = [Vector2(-19, -13), Vector2(1, -16), Vector2(20, -
 const MAX_DRAWN := 10
 const INK := Color("5a2c12")
 const CREAM := Color("fff3dc")
+## O que voa ao plantar e ao regar (carregado antes pelas `FarmHands`).
+const SOW_ART: Array[String] = ["clod1", "clod2", "clod3", "clod4", "clod5", "seed", "leaf1", "leaf2", "leaf3", "drop"]
 
 var basket_hold := Vector2.INF
 ## Dedo trabalhando na horta: o cesto espera o gesto acabar antes de ir embora.

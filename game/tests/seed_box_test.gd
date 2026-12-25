@@ -153,6 +153,7 @@ func _run() -> void:
 	empty_plots()
 	(state.get("inventory") as RefCounted).call("from_dict", {})
 
+	await _test_ready_art()
 	await _test_pages()
 	await _test_tap()
 	await _test_swipe_and_guide_page()
@@ -185,6 +186,36 @@ func fake_crops(count: int) -> Dictionary:
 	only["greenhouse"] = "only"
 	result["fake_greenhouse"] = only
 	return result
+
+
+## Abrir a caixa não carrega desenho nenhum na hora (era uma pausa de meio segundo) nem refaz a Mochila escondida.
+func _test_ready_art() -> void:
+	var hands := farm.call("farm_hands") as Control
+	for i in 80:
+		if (hands.get("_art_todo") as PackedStringArray).is_empty():
+			break
+		await wait(0.1)
+	var listed: PackedStringArray = box_script.call("art_paths")
+	check((hands.get("_art_todo") as PackedStringArray).is_empty() and (hands.get("_art") as Array).size() > listed.size(), "o Sítio carrega os desenhos da caixa aos poucos")
+	var bag := main.find_child("BagScreen", true, false) as Control
+	var list_body := (bag.get("_list") as Control).get("_body") as Node
+	var bag_nodes := list_body.get_children()
+	Motion.reduced = false  # com a barra de abas descendo de verdade
+	var current := await open_box(0)
+	await wait(0.5)
+	Motion.reduced = true
+	check(list_body.get_children() == bag_nodes, "a barra descendo não refaz a Mochila escondida")
+	var pictures: Array[Node] = current.find_children("*", "TextureRect", true, false)
+	pictures.append_array(farm.find_child("SeedAim", true, false).find_children("*", "Sprite2D", true, false))
+	for node in pictures:
+		var path := (node.get("texture") as Texture2D).resource_path
+		check(path in listed, "desenho da caixa fora da lista de carregar antes: " + path)
+	current.call("close", true)
+	main.call("show_screen", &"pet")
+	await frames()
+	check((hands.get("_art") as Array).is_empty(), "o Sítio escondido devolve a memória dos desenhos")
+	main.call("show_screen", &"map")
+	await frames()
 
 
 func _test_pages() -> void:

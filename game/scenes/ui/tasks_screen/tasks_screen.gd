@@ -65,6 +65,8 @@ func _layout() -> void:
 	if not is_inside_tree() or size.x <= 0.0:
 		return
 	_watch_bar()
+	if _geo_key != "" and not is_visible_in_tree():
+		return  # escondida: refaz ao aparecer
 	# A geometria parte do tamanho do PAI: o do próprio nó cresce com o conteúdo e, em tela larga e baixa, as margens
 	# (calculadas a partir dele) realimentavam esse crescimento até travar.
 	var base := (get_parent() as Control).size if get_parent() is Control and (get_parent() as Control).size.x > 0.0 else size

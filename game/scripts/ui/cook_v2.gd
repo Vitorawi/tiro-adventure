@@ -530,7 +530,8 @@ static func shell_geo(host: Control, banner: bool = false, reference: Vector2 = 
 	var host_size := reference if reference != Vector2.ZERO else host.size
 	var origin := host.get_global_rect().position
 	var tab_art := host.get_tree().root.find_child("TabBarArt", true, false) as Control
-	var art_top := (tab_art.get_global_rect().position.y - origin.y) if tab_art != null else host_size.y - 104.0
+	# O lugar de repouso da tábua: ela desce com a roda de comidas e com a caixa de sementes.
+	var art_top := (tab_art.get_global_rect().position.y - tab_art.offset_bottom - origin.y) if tab_art != null else host_size.y - 104.0
 	var plaque_top := Hud.ROW2_TOP - 3.0 - origin.y
 	if banner:
 		plaque_top = banner_height(host_size.y) - BANNER_OVERLAP - origin.y

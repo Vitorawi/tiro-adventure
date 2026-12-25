@@ -14,6 +14,9 @@ const TAG_SECONDS := 2.0
 const INK := Color("5a2c12")
 const CREAM := Color("fff3dc")
 const SPARK_EVERY := 0.8
+## Desenhos da caixa de sementes: esperam o Sítio assentar na tela e entram um de cada vez.
+const ART_WAIT := 0.6
+const ART_GAP := 0.05
 
 var room: RoomView
 var fx: FarmFx
@@ -30,6 +33,9 @@ var _auto := false  # "todos" em andamento
 var _warned := false
 var _album := false
 var _idle := 0.0
+var _art: Array[Texture2D] = []  # segura na memória o que já foi carregado
+var _art_todo := PackedStringArray()
+var _art_in := ART_WAIT
 
 
 func setup(host: RoomView) -> void:
@@ -64,6 +70,7 @@ func setup(host: RoomView) -> void:
 	_tag.name = "TimeTag"
 	add_child(_tag)
 	_build_buy()
+	_reset_art()
 
 
 # --- Gestos -------------------------------------------------------------------------------
@@ -567,6 +574,39 @@ func _buy_now() -> void:
 		view.drop_in()
 
 
+# --- Desenhos carregados antes ---------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and room != null:
+		_reset_art()
+
+
+## O Sítio apareceu: prepara a lista. Sumiu (outra aba, outro mundo, minijogo): devolve a memória.
+func _reset_art() -> void:
+	_art.clear()
+	_art_todo.clear()
+	_art_in = ART_WAIT
+	if not is_visible_in_tree():
+		return
+	_art_todo = SeedBox.art_paths()
+	for file in PlotView.SOW_ART:
+		_art_todo.append(PlotView.AREA + file + ".png")
+	for file in FarmFx.SOW_ART:
+		_art_todo.append(FarmFx.UI + file + ".png")
+
+
+## Um desenho por vez e nunca com o dedo na tela: a caixa abre e a semente cai sem carregar nada na hora.
+func _load_art(delta: float) -> void:
+	if _art_todo.is_empty():
+		return
+	_art_in -= delta
+	if _art_in > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	_art_in = ART_GAP
+	_art.append(load(_art_todo[0]) as Texture2D)
+	_art_todo.remove_at(0)
+
+
 # --- Um quadro -------------------------------------------------------------------------------
 
 ## Topo da barra de abas na tela.
@@ -615,6 +655,7 @@ func _process(delta: float) -> void:
 		_tag.visible = false
 		_tag.left = 0.0
 		return
+	_load_art(delta)
 	if not _sweep.is_empty():
 		if room._is_pinching() or room.tray_dragging:
 			_cancel()

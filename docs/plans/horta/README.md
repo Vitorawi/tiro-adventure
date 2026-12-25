@@ -1,6 +1,6 @@
 # Horta nova do Sítio
 
-**Situação (24/12/2026): protótipo aprovado pelo Vitor ("Agora sim ficou top"). Etapas para o jogo em andamento, sem publicar.**
+**Situação: publicada em 25/12/2026, igual ao protótipo que o Vitor aprovou ("Agora sim ficou top"). A correção da pausa ao abrir a caixa (seção "Medido no jogo") veio depois e ainda não foi publicada.**
 
 Pedido: repensar a horta inteira (interface, estrutura, desenho das plantas nascendo, colheita, símbolo de regar), clara e gostosa de usar.
 
@@ -72,7 +72,23 @@ Pedido: repensar a horta inteira (interface, estrutura, desenho das plantas nasc
 - Abrir, plantar, passar página e fechar: quadros de 18 ms, com um único quadro lento (72 ms) ao plantar. Com o processador quatro vezes mais lento, o pior foi de 54 ms.
 - **Falta:** iPhone de verdade.
 
-## Para levar ao jogo
+## Medido no jogo (25/12/2026)
+
+Versão Web no Chrome em modo celular (390×844), processador quatro vezes mais lento, save com seis plantas ou mais liberadas. Pior quadro ao abrir a caixa e ao plantar dois canteiros:
+
+| | Abrir | Plantar | Quadros acima de 50 ms |
+|---|---|---|---|
+| Antes (3 medidas) | 467 a 500 ms | 90 a 160 ms | 6 |
+| Depois (11 medidas) | 53 a 126 ms | 72 a 108 ms | 3 (em duas medidas, 4 e 6) |
+
+- **Causa:** a caixa carregava todos os desenhos no instante do toque (só a madeira levava uns 150 ms) e, quando fechava, eles saíam da memória: toda abertura pagava de novo. Além disso, a barra de abas descendo refazia a Mochila escondida em cada quadro.
+- **Correção:** com o Sítio na tela, `FarmHands._load_art` carrega um desenho a cada 0,05 s (nunca com o dedo na tela) e devolve a memória quando o Sítio some. Mochila e Missões escondidas não se refazem mais, e a moldura delas usa o lugar de repouso da barra.
+- **Desenho novo na caixa ou no plantio** entra em `SeedBox.art_paths()`, `PlotView.SOW_ART` ou `FarmFx.SOW_ART`; o `seed_box_test` acusa o que faltar na caixa.
+- O que sobra é o jogo se atualizando quando algo é plantado (missões, avisos, salvar), igual em qualquer ação.
+- Uma das 11 medidas teve um pico de 377 ms ao plantar que não se repetiu; o computador estava dividido com outros trabalhos.
+- **Falta:** iPhone de verdade.
+
+## Para levar ao jogo (feito)
 
 1. Arte e fases das onze plantas, canteiro em camadas e fundo do Sítio sem canteiros pintados.
 2. Sinais do canteiro no lugar dos balões.

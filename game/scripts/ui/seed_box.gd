@@ -157,20 +157,10 @@ func _build(first: int) -> void:
 ## Culturas deste canteiro: liberadas da mais rápida à mais demorada e uma só trancada (a próxima do `crops.json`);
 ## e quem pediu o quê.
 func _read_content() -> void:
-	var greenhouse := GameState.is_greenhouse_plot(aim)
-	var open_ids: Array[String] = []
-	var order: Dictionary = {}
-	_locked_id = ""
-	for crop_id: String in Database.crops:
-		var crop: Dictionary = Database.crops[crop_id]
-		var mode := str(crop.get("greenhouse", ""))
-		if (greenhouse and mode == "") or (not greenhouse and mode == "only"):
-			continue
-		order[crop_id] = order.size()
-		if GameState.content_error("crop", crop_id, crop) == "":
-			open_ids.append(crop_id)
-		elif _locked_id == "":
-			_locked_id = crop_id
+	var found := _crops_for(GameState.is_greenhouse_plot(aim))
+	var open_ids: Array[String] = found.open
+	var order: Dictionary = found.order
+	_locked_id = str(found.locked)
 	open_ids.sort_custom(func(a: String, b: String) -> bool:
 		var time_a := GameState.crop_seconds(aim, a)
 		var time_b := GameState.crop_seconds(aim, b)
@@ -185,6 +175,46 @@ func _read_content() -> void:
 		_want_npc = _want_npc if _want == _focus else ""
 		_want = _focus
 	_signature = _make_signature()
+
+
+## {open: culturas liberadas, locked: a próxima ("" = nenhuma), order: lugar de cada uma no `crops.json`}.
+static func _crops_for(greenhouse: bool) -> Dictionary:
+	var open_ids: Array[String] = []
+	var order: Dictionary = {}
+	var locked := ""
+	for crop_id: String in Database.crops:
+		var crop: Dictionary = Database.crops[crop_id]
+		var mode := str(crop.get("greenhouse", ""))
+		if (greenhouse and mode == "") or (not greenhouse and mode == "only"):
+			continue
+		order[crop_id] = order.size()
+		if GameState.content_error("crop", crop_id, crop) == "":
+			open_ids.append(crop_id)
+		elif locked == "":
+			locked = crop_id
+	return {"open": open_ids, "locked": locked, "order": order}
+
+
+## Desenhos que a caixa da horta comum usa agora: as `FarmHands` carregam antes, aos poucos (abrir com tudo por
+## carregar dava uma pausa de meio segundo em celular lento). A madeira, a mais pesada, é a primeira.
+static func art_paths() -> PackedStringArray:
+	var found := _crops_for(false)
+	var ids: Array[String] = (found.open as Array[String]).duplicate()
+	if str(found.locked) != "":
+		ids.append(str(found.locked))
+	var result := PackedStringArray([DIR + _wood_file(ids.size()) + ".png"])
+	for file: String in ["card", "card_tint", "clock", "close", "card_want", "card_lock", "lock"]:
+		result.append(DIR + file + ".png")
+	for crop_id in ids:
+		result.append(DIR + "v_%s.png" % crop_id)
+	result.append(CookV2.DIR + "cv_arrow.png")
+	for file: String in ["aim_ring", "aim_arrow"]:
+		result.append(AIM_DIR + file + ".png")
+	return result
+
+
+static func _wood_file(count: int) -> String:
+	return "box%d" % (3 if count > PER_PAGE else (2 if count > 3 else 1))
 
 
 ## A planta que um passo ativo pede (a história primeiro), entre as liberadas: {crop, npc}.
@@ -273,7 +303,6 @@ func _make_box() -> void:
 	_pages = maxi(1, ceili(float(count) / PER_PAGE))
 	var two := count > 3
 	_height = 318.0 if _pages > 1 else (276.0 if two else 162.0)
-	var kind := 3 if _pages > 1 else (2 if two else 1)
 	_rest_y = _host.size.y - BOTTOM - _height
 	_box.size = Vector2(WIDTH, _height)
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
@@ -287,7 +316,7 @@ func _make_box() -> void:
 	shadow.position = Vector2(6, 6)
 	shadow.size = Vector2(WIDTH - 12.0, _height - 12.0)
 	_box.add_child(shadow)
-	var wood := pic(_box, art("box%d" % kind), Rect2(0, 0, WIDTH, _height), "Wood")
+	var wood := pic(_box, art(_wood_file(count)), Rect2(0, 0, WIDTH, _height), "Wood")
 	wood.stretch_mode = TextureRect.STRETCH_SCALE
 	_view = Control.new()
 	_view.name = "View"
