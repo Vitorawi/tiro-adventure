@@ -122,20 +122,24 @@ func _run() -> void:
 	check(state.wish_id() == "pet" and bubble.visible, "primeiro desejo (carinho) aparece no balão")
 	bubble.pressed.emit()
 	await frames()
-	var card := main.find_child("WishCard", true, false)
-	check(card != null and card.find_child("WishPrize", true, false) != null, "tocar mostra o pedido e o prêmio")
-	check(card.find_child("WishTake", true, false) == null and card.find_child("WishGo", true, false) == null, "carinho ainda por fazer: sem Pegar nem Ir")
-	await shot("pet_wish_card")
-	main.find_child("PopoverCatcher", true, false).free()
+	check(main.find_child("WishCard", true, false) == null and mood.visible and (pet.find_child("MoodLabel", true, false) as Label).text == "Quero carinho!", "tocar: ele diz o que quer, sem cartão")
+	await shot("pet_wish")
+	mood.hide()
 
-	# --- Passeio é fora da tela: o cartão traz Ir ---
+	# --- Passeio é fora da tela: o balão traz Ir e leva até lá ---
 	state.wishes.current = {"id": "walk", "item": "", "period": state.wishes.period, "progress": 0, "since": state.now()}
 	state._changed()
 	await frames()
+	check(str(pet.call("_wanted").get("pill", "")) == "Ir", "desejo de passeio mostra Ir no balão")
+	var asked: Array[String] = []
+	var on_world := func(world: String, place: String) -> void: asked.append(world + "/" + place)
+	events.world_requested.connect(on_world)
 	bubble.pressed.emit()
+	events.world_requested.disconnect(on_world)
+	check(asked == ["park/walk"], "e o toque leva aos passeios: " + str(asked))
+	events.sheet_close_requested.emit()
+	main.call("show_screen", &"pet")
 	await frames()
-	check(main.find_child("WishGo", true, false) != null, "desejo de passeio mostra Ir")
-	main.find_child("PopoverCatcher", true, false).free()
 	state.wishes.current = {"id": "pet", "item": "", "period": state.wishes.period, "progress": 0, "since": state.now()}
 	state._changed()
 
@@ -184,17 +188,13 @@ func _run() -> void:
 	need("happiness", 90)  # necessidade pedindo passa na frente do desejo (um pedido por vez)
 	state._changed()
 	await frames()
-	check(state.wish_error() == "" and bubble.visible, "desejo cumprido continua no balão")
-	bubble.pressed.emit()
-	await frames()
-	var take: Button = main.find_child("WishTake", true, false)
-	check(take != null, "pronto: Pegar")
+	check(state.wish_error() == "" and bubble.visible, "desejo cumprido ainda no balão, até ele terminar de curtir")
 	var moments_before := int(state.growth.moments.get("brave", 0))
-	take.pressed.emit()
-	await frames()
-	check(state.wish_id() == "" and not bubble.visible, "atender tira o balão")
-	check(int(state.growth.moments.get("brave", 0)) == moments_before + 1, "atender deu o momento")
-	check(main.find_child("WishCard", true, false) == null, "cartão fechou")
+	for i in 60:
+		if state.wish_id() == "": break
+		await create_timer(0.25).timeout
+	check(state.wish_id() == "" and not bubble.visible, "o desejo conta sozinho e tira o balão")
+	check(int(state.growth.moments.get("brave", 0)) == moments_before + 1, "atender deu o momento, uma vez")
 
 	# --- Painel de crescimento e caderninho: bolinhas e de onde vêm ---
 	# A primeira fase que pede Coragem em bolinhas é a do Mocinho.

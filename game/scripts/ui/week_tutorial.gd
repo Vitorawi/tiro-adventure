@@ -15,6 +15,10 @@ var step := -1
 var _shown: Dictionary = {}
 var _anchor_rect := Rect2()
 var _anchor_name := ""
+## O painel de cima neste quadro (`_top_layer`) e o controle que `_control_rect` achou por último.
+var _top: Control
+var _top_frame := -1
+var _seen_node: Control
 ## Algo já estava aberto quando o balão atual apareceu (não é resposta ao toque da pessoa).
 var _open_when_shown := false
 ## Folga depois que o cuidado termina, antes da próxima lição (o Tiro volta ao descanso).
@@ -27,9 +31,6 @@ const NO_OUTLINE: Array[String] = ["@ir", "GrowBubble"]
 var _spoken := 0.0  # há quanto tempo a frase deste passo está na faixa
 var _left := 0.0    # quanto falta para a fala de leitura seguir sozinha (só conta com ela à vista)
 var _quest := ""    # a missão da lição que se está procurando (o `@ir` só vale para o pedido dela)
-## Pausa entre o carinho que cumpre o primeiro desejo e o passo seguinte (balão de novo).
-const WISH_PAUSE_MS := 2200
-var _wish_ready_ms := -1
 var _press_at := Vector2.INF
 var _elapsed := 0.0
 var _resume_pending := true
@@ -42,6 +43,13 @@ static func enrolled() -> bool:
 
 static func record(id: String) -> Dictionary:
 	return GameState.week.tutorial.get(id, {})
+
+
+## A pessoa tocou no balão do desejo: a lição dele passa ao carinho.
+static func note_wish() -> void:
+	var data := record("wish")
+	data.opened = true
+	GameState.week.tutorial["wish"] = data
 
 
 static func finish(id: String, skipped: bool = false) -> void:
@@ -178,8 +186,6 @@ func _pick() -> void:
 				return
 			continue
 		var candidate := _locate(lesson)
-		if not candidate.is_empty() and bool(lesson.get("late", false)) and _covered_by_layer(str(candidate.target)):
-			continue  # lição tardia nunca aparece por cima de folha, cartão ou bandeja que não é o alvo dela: espera fechar
 		if not candidate.is_empty():
 			_present(lesson, candidate.step, candidate.target)
 			return
@@ -233,60 +239,55 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 	return true
 
 
-## Há folha, painel, cartão ou bandeja aberto e o alvo NÃO está dentro dele (a mão apontaria por baixo/por cima do errado).
-func _covered_by_layer(name: String) -> bool:
-	if bool(main.call("_card_open")):
-		return true
-	var layers: Array[Control] = []
+## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
+func _open_layers() -> Array[Control]:
+	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current()]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
-		layers.append(sheet.get_node("%Panel") as Control)
-	var frame := FramePanel.current()
-	if frame != null:
-		layers.append(frame)
-	var purchase := PurchaseCard.current()
-	if purchase != null:
-		layers.append(purchase)
-	var album := AlbumPanel.current()
-	if album != null:
-		layers.append(album)
+		found.append(sheet.get_node("%Panel") as Control)
+	if CardViewer.is_open():
+		found.append(CardViewer.current)
+	for id: String in ["MissionTalk", "StoryBook"]:
+		found.append(main.get_node_or_null(id) as Control)
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and ActionTray.is_open(room):
-			layers.append(ActionTray.current)
-	if layers.is_empty():
+			found.append(ActionTray.current)
+	return found.filter(func(layer: Control) -> bool: return is_instance_valid(layer) and layer.is_visible_in_tree() and not layer.is_queued_for_deletion())
+
+
+## O painel de cima (o que a pessoa está vendo), ou null.
+func _top_layer() -> Control:
+	if _top_frame == Engine.get_process_frames():
+		return _top if is_instance_valid(_top) else null
+	_top_frame = Engine.get_process_frames()
+	_top = null
+	var best := Vector2i(-99999, -1)
+	for layer: Control in _open_layers():
+		var child: Node = layer
+		while child.get_parent() != main and child.get_parent() != null:
+			child = child.get_parent()
+		var at := Vector2i((child as CanvasItem).z_index if child is CanvasItem else 0, child.get_index())
+		if at > best:
+			best = at
+			_top = layer
+	return _top
+
+
+## O alvo está atrás do que está aberto? A lição só fala do que está DENTRO do painel de cima; senão cala e volta quando
+## ele fechar. `node` null = coisa do mapa ou do quarto. O minijogo tem a sua própria regra (`_control_rect`).
+func _behind_layer(node: Node) -> bool:
+	if _minigame_root() != null:
 		return false
-	var node: Node = null if name.begins_with("@") else main.find_child(name, true, false)
-	for layer: Control in layers:
-		if not is_instance_valid(layer) or not layer.is_visible_in_tree():
-			continue
-		if node == null or not layer.is_ancestor_of(node):
-			return true
-	return false
+	var top := _top_layer()
+	return bool(main.call("_card_open")) or (top != null and (node == null or (top != node and not top.is_ancestor_of(node))))
 
 
-## Primeiro desejo, pelo estado do jogo: 0 toque no balão → 1 cartão aberto (o que ele quer) → 2 carinho no Tiro
-## → 3 balão de novo quando ficou pronto → 4 Pegar no cartão. Desejos que não são carinho pulam o passo 2.
+## Primeiro desejo: 0 toque no balão → 1 carinho no Tiro. Depois disso o desejo conta sozinho.
 func _locate_wish() -> Dictionary:
-	if GameState.balloon_wish() == "":
+	if GameState.balloon_wish() == "" or GameState.wish_error() == "":
 		return {}
-	var card_open := _target("WishCard").has_area()
-	var data := record("wish")
-	if card_open and not data.get("opened", false):
-		data.opened = true
-		GameState.week.tutorial["wish"] = data
-	var candidate := {}
-	if GameState.wish_error() == "":
-		if not card_open and step == 2 and active == "wish" and _wish_ready_ms < 0:
-			_wish_ready_ms = Time.get_ticks_msec()  # acabou de fazer o carinho: deixa o momento acontecer
-		if _wish_ready_ms >= 0 and Time.get_ticks_msec() - _wish_ready_ms < WISH_PAUSE_MS:
-			return {}
-		candidate = {"step": 4, "target": "WishTake"} if card_open else {"step": 3, "target": "WishBubble"}
-	elif card_open:
-		candidate = {"step": 1, "target": "WishCard"}
-	elif data.get("opened", false) and GameState.wish_id() == "pet":
-		candidate = {"step": 2, "target": "@tiro"}
-	else:
-		candidate = {"step": 0, "target": "WishBubble"}
+	var told: bool = record("wish").get("opened", false) and GameState.wish_id() == "pet"
+	var candidate := {"step": 1, "target": "@tiro"} if told else {"step": 0, "target": "WishBubble"}
 	return candidate if _target(str(candidate.target)).has_area() else {}
 
 
@@ -331,7 +332,7 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			data.sold_base = GameState.progress.stat("sold:farm")
 			GameState.week.tutorial["market"] = data
 		market_sold = GameState.progress.stat("sold:farm") > int(data.sold_base) or GameState.progress.stat("sold:farm:carrot") >= 4
-	if lesson.id == "wish" and stages.size() >= 5:
+	if lesson.id == "wish":
 		return _locate_wish()
 	if lesson.id == "wheat_plant" and _wheat_growing() and not _target("@harvest").has_area():
 		return {}  # o trigo já está crescendo: sem mão até ficar pronto
@@ -375,10 +376,6 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			var short := str(GameState.upgrade_error(str(lesson.upgrade))).begins_with("Faltam")
 			if (str(stages[i].get("when", "")) == "no_coins") != short:
 				continue
-			if target == "LockHint":
-				var house := main.find_child("World_house", true, false) as Control
-				if not (is_instance_valid(house) and house.is_visible_in_tree()):
-					continue
 		if lesson.id in ["coop", "market", "plots"] and (target == "BuyItem" or stages[i].has("when")):
 			var kit_id: String = {"coop": "week_coop", "market": "week_pumpkin_seed", "plots": "week_plot"}[lesson.id]
 			var kit := main.find_child("Buy_" + kit_id, true, false)
@@ -458,8 +455,8 @@ func _layout_week(target: Rect2) -> void:
 	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
 	_layout_focus(Rect2() if tile != "" or _anchor_name.begins_with("Care_") or _anchor_name in NO_OUTLINE else target, screen)
 	_guide_care(tile)
-	if (_reading() and _shown.format != "balloon") or (active == "wish" and step == 1):
-		_hand.rest()  # leitura (ou cartão aberto: a fala pede para tocar fora dele): sem gesto para mostrar
+	if _reading() and _shown.format != "balloon":
+		_hand.rest()  # leitura: sem gesto para mostrar
 	else:
 		_show_gesture(target)
 	if _on_board() or (_shown.has("steps") and bool(_shown.steps[step].get("mute", false))):
@@ -488,12 +485,7 @@ func _place_hint(target: Rect2, screen: Vector2) -> void:
 	var width := minf(280.0, screen.x - 28.0)
 	_hint.size.x = width
 	var height := _hint.get_combined_minimum_size().y
-	# O balão desvia do alvo e, no desejo, do cartão inteiro (o pedido nunca fica escondido atrás da fala).
 	var avoid := target
-	if active == "wish":
-		var wish_card := _control_rect("WishCard")
-		if wish_card.has_area():
-			avoid = avoid.merge(wish_card)
 	# Na tábua do fogão a fala sobe para cima dela: o nome e os ingredientes do prato ficam à vista.
 	if _anchor_name == "TogetherButton":
 		for part: String in ["DetailName", "DetailTime"]:
@@ -556,14 +548,13 @@ func _show_gesture(rect: Rect2) -> void:
 func _target(anchor: String, behind: bool = false) -> Rect2:
 	if anchor.is_empty():
 		return Rect2()
-	if anchor.begins_with("@"):
-		return _special_target(anchor.trim_prefix("@"), behind)
-	var rect := _control_rect(anchor)
+	_seen_node = null
+	var rect := _special_target(anchor.trim_prefix("@"), behind) if anchor.begins_with("@") else _control_rect(anchor)
 	if anchor == "QuantityRow" and rect.has_area():
 		var sell := _control_rect("SellSelected")
 		if sell.has_area():
 			rect = rect.merge(sell)
-	return rect
+	return Rect2() if rect.has_area() and not behind and _seen_node == null and _behind_layer(null) else rect
 
 
 func _control_rect(node_name: String, scope: Node = null) -> Rect2:
@@ -580,6 +571,8 @@ func _control_rect(node_name: String, scope: Node = null) -> Rect2:
 			continue
 		if control is BaseButton and control.disabled and not bool(control.get_meta("guide_ok", false)):
 			continue
+		if game == null and scope == main and _behind_layer(control):
+			continue  # há outro com o mesmo nome no painel aberto? É esse que vale
 		var rect := control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
 		var parent := control.get_parent()
 		while parent is Control and rect.has_area():
@@ -587,6 +580,7 @@ func _control_rect(node_name: String, scope: Node = null) -> Rect2:
 				rect = rect.intersection(parent.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, parent.size))
 			parent = parent.get_parent()
 		if rect.intersection(get_viewport_rect()).size.y >= 14.0:
+			_seen_node = control
 			return rect.intersection(get_viewport_rect())
 	return Rect2()
 

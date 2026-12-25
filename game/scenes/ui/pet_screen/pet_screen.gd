@@ -24,6 +24,8 @@ const NIGHT := Color("4562c4")
 ## Ciscos de luz parados no quarto: [posição, atraso em segundos].
 const MOTES := [[60.0, 250.0, 0.0], [96.0, 330.0, 3.0], [36.0, 380.0, 6.0]]
 const MOOD_SECONDS := 3.5
+## Descanso entre ele terminar de curtir e o desejo contar.
+const WISH_REST := 0.6
 
 var _world: Control
 var _skirt: ColorRect
@@ -67,6 +69,8 @@ var _mood_tween: Tween
 var _mood_closing := false
 var _meal_age := 0.0
 var _clock := 0.0
+var _wish_done := false
+var _wish_rest := 0.0
 var _minute := -1
 var _knots: Array[Control] = []
 var _anim: HomeAnim
@@ -194,7 +198,7 @@ func _build_room_pieces() -> void:
 		if item != "": GrowthUi.give(item))
 	_ask.button("meal").pressed.connect(func() -> void: _care.open_food_menu())
 	_ask.button("need").pressed.connect(_answer_need)
-	_ask.button("wish").pressed.connect(_open_wish_card)
+	_ask.button("wish").pressed.connect(_answer_wish)
 	_ask.button("walk").pressed.connect(_store_finds)
 	_build_mood()
 
@@ -353,7 +357,7 @@ func _wanted() -> Dictionary:
 		return {"kind": "need", "icon": HomeUi.tex(art), "tile": tile, "need": low}
 	var wish := GameState.balloon_wish()
 	if wish != "":
-		return {"kind": "wish", "icon": WishUi.icon(wish)}
+		return {"kind": "wish", "icon": WishUi.icon(wish), "pill": "Ir" if WishUi.needs_trip(GameState.wish_now()) else ""}
 	if GameState.walk_ready():
 		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Guardar" if GameState.walk_baggage_error() == "" else "Ver"}
 	return nothing
@@ -406,15 +410,59 @@ func _store_finds() -> void:
 		Events.world_requested.emit(str(at[0]), str(at[1]))
 
 
-## Toque no desejo: o pedido em uma linha, com Pegar/Dar ou Ir; fecha sozinho ao atender.
-func _open_wish_card() -> void:
-	if _care.get("_pointed_item") == "wish": _care.clear_pointer()
-	if GameState.balloon_wish() == "": return
-	var card := WishUi.balloon_card()
-	var popover := Popover.open(self, _ask.button("wish"), card, 0.0)
-	for button_name: String in ["WishTake", "WishGo"]:
-		var button := card.find_child(button_name, true, false) as Button
-		if button: button.pressed.connect(popover.close, CONNECT_DEFERRED)
+## Toque no desejo: resolve aqui mesmo ou leva aonde se resolve. Quem atende é `_watch_wish`, sem cartão.
+func _answer_wish() -> void:
+	_care.clear_pointer()
+	var id := GameState.balloon_wish()
+	if id == "": return
+	WeekTutorial.note_wish()
+	var def := GameState.wish_now()
+	if str(def.type) != "action":
+		var item := str(def.item)
+		var target := {} if item != "" and GameState.wish_wants_item(item) else WishUi.go_target(def)
+		if target.is_empty():
+			if not _food_open(): _care.open_food_menu()
+			if item != "": _care.item_node(item)  # a roda para no prato que ele quer
+		else:
+			Places.go(target)
+		return
+	if GameState.wish_error() == "": return  # já fez: conta sozinho assim que ele terminar de curtir
+	match id:
+		"pet":
+			say(str(def.name) + "!")
+			_care.show_pat()
+		"play": _care.choose_care("ball")
+		"bath", "shampoo": _care.choose_care("sponge")
+		"brush": _care.auto_brush()
+		"meal": _care.open_food_menu()
+		_: Places.go(WishUi.go_target(def))
+
+
+## Fez o que ele queria: assim que ele termina de curtir, o desejo conta e ele solta corações. Feito fora daqui
+## (passeio, aula, montinho), conta ao voltar para esta tela.
+func _watch_wish(delta: float) -> void:
+	if not _wish_done: return
+	if GameState.dog.sleeping or GameState.walking() or _holding or _arriving() or _food_open() or _covered() or PetAnimator.home_caring():
+		_wish_rest = 0.0
+		return
+	_wish_rest += delta
+	if _wish_rest < WISH_REST: return
+	_wish_rest = 0.0
+	_wish_done = false
+	if _wish_ready() and GameState.fulfill_wish() == "":
+		love_hearts()
+
+
+func _wish_ready() -> bool:
+	return GameState.fulfillable_wish_count() > 0 and str(GameState.wish_now().type) == "action"
+
+
+## Um cartão, uma folha ou um minijogo está por cima do quarto?
+func _covered() -> bool:
+	if FramePanel.current() != null or PurchaseCard.current() != null: return true
+	var shell := get_tree().root.get_node_or_null("Main")
+	return shell != null and shell.has_method("card_waiting") and (bool(shell.call("card_waiting")) or bool(shell.call("minigame_running")) \
+		or bool(shell.get_node("Sheet").call("is_open")))
 
 
 ## ---------- onde cada coisa fica ----------
@@ -521,6 +569,7 @@ func _refresh_inner() -> void:
 			plaque.custom_minimum_size.x = clampf(ItemUi._text_w(_away_name.text, 18) + 56.0, 180.0, 256.0)
 		_away_time.text = TimeText.short(GameState.walk_remaining())
 	if dog.sleeping and _mood_bubble.visible: _mood_bubble.hide()
+	_wish_done = _wish_ready()
 	_sync_ask()
 	_new_badge.visible = PetNotebook.has_new()
 	_show_side_button(_manual, GameState.progress.feature_unlocked("tab_map"))  # no começo a direita fica limpa
@@ -616,6 +665,7 @@ func _hide_mood() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	hold_tick(delta)
+	_watch_wish(delta)
 	_clock += delta
 	if GameState.tiro_animated() and not Motion.reduced: _glow.queue_redraw()
 	_mood_age += delta

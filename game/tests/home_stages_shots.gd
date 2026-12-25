@@ -203,6 +203,47 @@ func _puppy_gift() -> void:
 	node("PetScreen").set("preview_hour", 12)
 
 
+## Só o desejo no balão: sem presente para dar, sem comida do dia pendente e bem cuidado.
+func wish(id: String) -> void:
+	state.get("inventory").counts.erase("first_leash")
+	state.call("dev_fill_needs")
+	if str(node("PetScreen").call("_wanted").kind) == "meal":
+		state.get("inventory").add("puppy_mash", 1)
+		state.call("feed", "puppy_mash")
+	state.get("prizes").reset()
+	state.get("news").clear()
+	var key := str(state.call("wish_def", id).goal.key)
+	state.get("wishes").current = {"id": id, "item": "", "period": state.call("moment_period"), "progress": state.get("progress").stat(key), "since": state.call("now")}
+	state.call("_changed")
+	await pet()
+	for _i in 40:  # ele termina de comer: os botões voltam
+		clear_modals()
+		if node("CareRow").is_visible_in_tree() and node("CareRow").modulate.a > 0.95: break
+		await wait(0.25)
+	await wait(1.0)
+	node("MoodBubble").hide()
+
+
+## O desejo sem cartão: a mãozinha do carinho, o passeio com "Ir" e a janelinha do Brincar.
+func _wishes() -> void:
+	if wants("19_desejo_carinho"):
+		await wish("pet")
+		node("PetScreen").call("_answer_wish")
+		await shot("19_desejo_carinho", 1.3)
+		node("CareTray").call("clear_pointer")
+	if wants("20_desejo_passeio"):
+		await wish("walk")
+		await shot("20_desejo_passeio", 1.4)
+	if wants("21_brincar"):
+		await wish("play")
+		node("CareTray").call("choose_care", "ball")
+		await shot("21_brincar", 0.8)
+		node("CareTray").call("cancel")
+	state.get("wishes").current = {}
+	state.get("inventory").add("first_leash", 1)
+	await pet()
+
+
 ## Dentinhos em diante: presente, foto na parede, passeio, sono e as outras fases.
 func _later() -> void:
 	state.call("dev_start_praca")
@@ -228,6 +269,7 @@ func _later() -> void:
 		(node("WeekTutorial") as Control).set_process(false)
 		(node("WeekTutorial") as Control).hide()
 		await pet()
+	await _wishes()
 	state.get("dog").set("sleeping", true)
 	state.call("_changed")
 	await shot("12_dormindo", 1.2)

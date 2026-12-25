@@ -1,7 +1,7 @@
 # Home nova do Tiro
 
 **Situação (25/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a e E1b prontas e publicadas juntas, porque o
-Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2 pronta (local). Próxima: E3.**
+Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2 e E3 prontas (locais). Próxima: E4.**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
@@ -125,8 +125,15 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   no pedido da própria lição; ninguém mais procura mundo na lista. Horta: cenoura, batata logo em seguida, colher; a caixa de sementes fecha ao
   colher e o cesto passa em quem pediu antes da Mochila (`FarmHands.offer`, `FarmFx.asker_*`). `place_stove` e `lais_bed` abrem a janela já no
   primeiro Ir. Número do Mapa só depois da primeira refeição. Na aba Missões a lição não põe texto. Primeiro dia: **43 → 36 toques**.
-- **E3 — A rotina (capítulos 2 a 11).** Comida de dia e de noite, desejos, chegada do Álbum e do caderninho, presentes, Quintal
-  saindo do botão Brincar.
+- **E3 — A rotina (capítulos 2 a 11) (feita em 25/12/2026)** (contrato: `etapas/E3_ROTINA.md`). O desejo não abre cartão: tocar no balão já
+  resolve ali (`PetScreen._answer_wish`) ou, com a pílula **Ir**, leva ao lugar; feita a coisa, `PetScreen._watch_wish` atende sozinho (uma vez,
+  com corações, quando ele termina de curtir; feita fora da aba, ao voltar; dormindo não). Saíram `WishUi.balloon_card` e os nós `WishCard/WishTake/WishGo`.
+  Brincar abre o Quintal na semana do filhote e, de Dentinhos em diante, a janelinha com Quintal, Bola e Copinhos (`PlayYard`); arrastar é sempre a
+  bolinha simples. O "Ir" para um cuidado (`PetCareTray.point_at`) faz o botão pulsar e a mãozinha `CareHand` apontar. Lições dos dias 2 a 11 e as falas
+  do Álbum com até 44 letras; onde o botão já diz tudo, só a mãozinha (`mute`).
+  **Regra das camadas (vale para toda lição):** com qualquer painel, folha, bandeja, conversa ou cartão aberto por cima do alvo, a lição cala (sem
+  fala, anel nem mãozinha) e volta quando ele fecha; só fala do que está dentro do painel de cima (`WeekTutorial._open_layers/_top_layer/_behind_layer`;
+  painel novo entra em `_open_layers`). Teste `guide_layers_test`.
 - **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.
 - **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
 - **E6 — As outras abas.** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos.

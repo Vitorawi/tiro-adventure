@@ -334,9 +334,11 @@ func _requests() -> void:
 		check(asked() == ["WishBubble"], "4º o desejo: " + str(asked()))
 		await quiet()
 		await tap(center("WishBubble"))
-		check(shown("WishCard"), "o desejo abre o cartão")
-		await tap(Vector2(345, 200))  # toque fora fecha o cartão
+		check(main.find_child("WishCard", true, false) == null, "o desejo não abre cartão")
 		await close_layers()
+		tray.call("clear_pointer")
+		main.call("show_screen", &"pet")
+		await frames(8)
 	else:
 		check(false, "sem desejo para conferir (%s / %s)" % [state.call("balloon_wish"), state.call("asking_need")])
 	state.get("wishes").current = {}

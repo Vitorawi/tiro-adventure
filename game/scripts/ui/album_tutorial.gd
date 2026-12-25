@@ -14,12 +14,12 @@ extends TutorialGuide
 
 const PHOTO := "h_arrival"
 const SAY := {
-	"open": "Olha! A primeira foto do Tiro chegou fechadinha. Toque em Abrir!",
-	"reroll": "Toda foto tem quatro versões. Tente a sorte, essa primeira é por minha conta.",
-	"upgrade": "Você já junta materiais! Melhorar sempre sobe um nível da foto. Esse primeiro é presente meu.",
+	"open": "A primeira foto dele! Toque em Abrir.",
+	"reroll": "Tente a sorte: essa é por minha conta.",
+	"upgrade": "Agora dá para melhorar. É presente!",
 	"tilt": "Arraste a foto para ver o brilho!",
-	"version": "Agora toque numa versão para mostrar. Escolha a que você mais gosta!",
-	"feature": "Escolhe ela pra capa do Álbum!",
+	"version": "Escolha a que você mais gosta.",
+	"feature": "Ponha na capa do Álbum!",
 }
 const DRAG_NEEDED := 0.5  ## ~60 px de arrasto sobre a carta (tilt normalizado)
 ## Segundos para curtir a foto depois de cada revelação (e depois de inclinar/escolher) antes da próxima fala.

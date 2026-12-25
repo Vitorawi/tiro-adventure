@@ -11,7 +11,7 @@ const FILES := {"sun": "sol", "moon": "lua"}
 const BOWLS := {"sun": Vector2(0.298, 0.348), "moon": Vector2(0.695, 0.232)}
 const MEDALS := {"sun": Vector2(0.354, 0.678), "moon": Vector2(0.782, 0.530)}
 const RING_RADIUS := Vector2(0.17, 0.19)
-const PLATE_WIDTH := 112.0
+const PLATE_WIDTH := 82.0  # cabe entre a borda da tela e a orelha dele
 const DROP := 26.0
 
 var _art: TextureRect
@@ -56,13 +56,10 @@ func _init() -> void:
 func _ready() -> void:
 	_plate = WelcomeSheet._button("Guardar", false, PLATE_WIDTH, "StoreMeal", _on_plate)
 	_plate.add_theme_font_size_override("font_size", 14)
-	_plate.add_theme_constant_override("icon_max_width", 18)
-	_plate.expand_icon = true
-	# Folga dos lados: o sol (ou a lua) não encosta na borda.
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var room := StyleBoxEmpty.new()
-		room.content_margin_left = 12.0
-		room.content_margin_right = 12.0
+		room.content_margin_left = 6.0
+		room.content_margin_right = 6.0
 		_plate.add_theme_stylebox_override(state, room)
 	_plate.hide()
 	add_child(_plate)
@@ -208,9 +205,6 @@ func offer(item: String) -> void:
 		return
 	_offered = item
 	var period := str(GameState.meal_next_target().get("period", "sun"))
-	_plate.icon = UiKit.ctl_icon(MealUi.period_icon(period))
-	for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-		_plate.add_theme_color_override(state, Palette.WOOD_INK)
 	_plate.set_meta("period", period)
 	_ring.set_meta("period", period)
 	_ring.show()
@@ -236,8 +230,7 @@ func _place_offer() -> void:
 	_ring.queue_redraw()
 	var period := str(_plate.get_meta("period", "sun"))
 	var at := size * (BOWLS[period] as Vector2) - Vector2(_plate.size.x / 2.0, _plate.size.y + size.y * 0.24)
-	var screen := get_viewport_rect().size.x if is_inside_tree() else 360.0
-	at.x = clampf(at.x, 4.0 - position.x, screen - 4.0 - _plate.size.x - position.x)
+	at.x = 4.0 - position.x  # no canto: qual tigela é, o anel dourado já diz
 	_plate.position = at
 
 

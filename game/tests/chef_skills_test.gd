@@ -212,8 +212,8 @@ func test_tutorial() -> void:
 	for row: Dictionary in lessons:
 		if row.id == "recipe_book":
 			lesson = row
-	check(lesson.get("steps", []).size() == 4 and lesson.get("sequence", false), "quatro passos em sequência")
-	check(str(lesson.steps[0].target) == "ChefCard" and str(lesson.steps[2].target) == "BookTypes" and str(lesson.steps[3].target) == "BookGrid", "alvos do tutorial")
+	check(lesson.get("steps", []).size() == 2 and lesson.get("sequence", false), "dois passos em sequência")
+	check(str(lesson.steps[0].target) == "ChefCard" and str(lesson.steps[1].target) == "BookTypes", "alvos do tutorial")
 	# A lição de Inventar também fala dos pontos de cozinheiro.
 	for row: Dictionary in lessons:
 		if row.id == "invent":
@@ -237,7 +237,7 @@ func test_tutorial() -> void:
 	(load("res://scripts/ui/pet_notebook.gd") as Script).call("open", "recipes")
 	await create_timer(1.0).timeout
 	check(guide.get("active") == "recipe_book" and guide.get("step") == 0, "abrir o Livro dispara a lição (%s/%s)" % [str(guide.get("active")), str(guide.get("step"))])
-	for index in 4:
+	for index in 2:
 		check(await load("res://tests/helpers/strip_player.gd").leu(self, guide), "a fala do passo %d segue sozinha" % (index + 1))
 		await create_timer(0.3).timeout
 	check(bool(state.get("week").tutorial.get("recipe_book", {}).get("done", false)), "a lição termina e fica registrada")

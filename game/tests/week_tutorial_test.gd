@@ -298,7 +298,8 @@ func hand() -> Control:
 func clean_guide(id: String) -> void:
 	await wait_ui(0.8)
 	check(main.find_children("Veil_*", "ColorRect", true, false).is_empty(), id + ": sem véu")
-	check((voice() != "") != hint().visible, id + ": a frase na faixa ou no balãozinho (%s / %s)" % [voice(), hint().visible])
+	var shown_step: Dictionary = guide.get("_shown").get("steps", [{}])[maxi(0, int(guide.get("step")))]
+	check(bool(shown_step.get("mute", false)) or (voice() != "") != hint().visible, id + ": a frase na faixa ou no balãozinho (%s / %s)" % [voice(), hint().visible])
 	check(["TutorialSkip", "TutorialAccept"].all(func(name: String) -> bool: return main.find_child(name, true, false) == null), id + ": sem Pular nem Entendi")
 
 

@@ -126,6 +126,7 @@ func _rest() -> void:
 
 ## Botão liberado pela história: entra pulando.
 func pop_show() -> void:
+	_drop.modulate.a = 1.0  # quem tinha caído de noite volta a aparecer
 	_anim.run(_drop, 560, func(p: float) -> void:
 		_drop.position.y = float(HomeAnim.keys([0.0, 0.6, 1.0], [90.0, -14.0, 0.0], p))
 		_drop.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.2, 1.15, 1.0], p)), SHOW)
