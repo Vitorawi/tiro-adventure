@@ -177,14 +177,10 @@ static func _wood_row(parent: Control, node_name: String, plate: Control, title:
 const CATEGORIES := {"food": "Comidas", "care": "Cuidados", "crop": "Colheitas", "material": "Materiais", "product": "Produtos", "find": "Achados", "trail": "Do passeio", "keepsake": "Para o Tiro"}
 
 
-## Mochila: lugar único com todos os itens e a ocupação de cada depósito ("12/30" ao construir).
-## Com `only` (id de depósito: "fridge", "chest", "silo", "warehouse"), só o que mora nele. Ícone + quantidade por
-## categoria; tocar abre o detalhe.
-## Folha de madeira com o mesmo componente da aba Mochila.
+## A Mochila por cima do mapa, num lugar só ("fridge", "chest", "silo", "warehouse"; "" = os especiais): a `Sheet` reconhece
+## o conteúdo e abre a `BagPage`.
 static func inventory_view(only: String = "") -> Control:
-	var list := InventoryList.new(only)
-	list.set_meta("sheet_wood", true)
-	return tall(list)
+	return BagPage.content({"depot": only if only != "" else BagModel.SPECIAL})
 
 
 ## Consulta compartilhada pelos contratos de conteúdo e achados.
@@ -198,10 +194,9 @@ static func tall(content: Control) -> Control:
 	return content
 
 
-## Detalhe do item (folha "madeira ilustrada", montada pelo `ItemUi`): placa com o nome, cartão compacto (ícone, quantidade,
-## uma linha de uso, chips e ações) e os painéis "Origem" / "Usado em". As fontes e os usos vêm de `_sources`/`_uses` abaixo.
+## Uma coisa vista de perto (tenha ou não): a mesma tela da Mochila, com ela na prateleira e o balão do que dá para fazer.
 static func item_detail(id: String) -> Control:
-	return ItemUi.build(id)
+	return BagPage.content({"item": id})
 
 
 ## Onde o item fica guardado, em chip: "Geladeira 4/24" (só com o limite ligado). O nó se chama `DepotRow`;

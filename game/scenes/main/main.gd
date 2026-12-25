@@ -688,6 +688,7 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	BagPage.close_overlay(true)
 	BuyBalloon.close_current(true)
 	MarketStall.close_current(true)  # nem a banca
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
@@ -699,8 +700,7 @@ func show_screen(id: StringName) -> void:
 	# Na aba Tiro as peças flutuam: sem encaixar no pixel, senão andam aos saltos.
 	get_viewport().snap_2d_transforms_to_pixel = id != &"pet"
 	# A faixa: a história, os prêmios e as novidades no Tiro e no Mapa (e o presente na mão, que no Tiro é o balão dele que
-	# pede); em Missões a tela já mostra tudo e a faixa só avisa; na Mochila os avisos saem embaixo.
-	_hud.next_step.notices_here = id != &"bag"
+	# pede); em Missões e na Mochila a tela já tem a faixa dela, e a do HUD só entra no lugar para avisar.
 	_hud.next_step.gifts_here = id == &"map"
 	_hud.next_step.shown_on_screen = id in [&"pet", &"map"]
 	_sync_strip_room()
@@ -919,6 +919,7 @@ func _open_photo(id: String) -> void:
 	RecipeBookPanel.close_current(true)
 	NotebookPanel.close_current(true)
 	FramePanel.close_current(true)
+	BagPage.close_overlay(true)
 	var sheet := get_node_or_null("Sheet")
 	if sheet != null and sheet.call("is_open"): sheet.call("close")
 	if GameState.photo_sealed(id) > 0: CardReveal.open(id, {"host": self})

@@ -166,6 +166,7 @@
     "pet_anchor_test",
     "pet_feet_test",
     "lists_test",
+    "bag_page_test",
     "bag_touch_test",
     "market_test",
     "ready_badges_test",
@@ -644,12 +645,17 @@
         "game/scripts/ui/collection*",
         "game/assets/sprites/characters/tiro_pet/overlay_anchors.json",
         "game/tests/petshop_test.gd",
-        "game/tests/lists_test.gd"
+        "game/tests/lists_test.gd",
+        "game/scripts/ui/bag_*.gd",
+        "game/scenes/ui/bag_screen/*",
+        "game/data/bag_art.json",
+        "game/tests/bag_*_test.gd"
       ],
       "tests": [
         "recipe_book_test",
         "petshop_test",
         "lists_test",
+        "bag_page_test",
         "bag_touch_test"
       ]
     },
@@ -1001,6 +1007,7 @@
         "ui_style_test",
         "sheet_test",
         "lists_test",
+        "bag_page_test",
         "bag_touch_test",
         "fishing_book_test",
         "ui_base_test",

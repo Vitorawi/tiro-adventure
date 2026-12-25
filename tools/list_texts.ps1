@@ -69,7 +69,7 @@ if ($ByScreen) {
     $screens = [ordered]@{
         "Tiro"           = "pet_screen|pet_care_tray|pet_notebook|wish_ui|hud\.gd|pillar_ui"
         "Missões"        = "tasks_screen|quest_guide|next_step|task_help"
-        "Mochila"        = "bag_screen|inventory_list"
+        "Mochila"        = "bag_screen|bag_page|bag_model|bag_space|bag_balloon|bag_cards"
         "Mundo/Mapa"     = "worlds_screen|world_selector|world_card|room\.gd|places\.gd|world_pin"
         "Bandejas"       = "station_tray|action_tray|plot_tray|seed_box|farm_hands|nature_ui"
         "Painéis"        = "growth_ui|market_ui|project_ui|house_ui|friend_ui|album_view|settings_panel|sheet_builder|progression_ui"

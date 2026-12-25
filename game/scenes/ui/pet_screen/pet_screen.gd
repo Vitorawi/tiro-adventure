@@ -502,7 +502,7 @@ func _wish_ready() -> bool:
 
 ## Um cartão, uma folha ou um minijogo está por cima do quarto?
 func _covered() -> bool:
-	if FramePanel.current() != null or MarketStall.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null: return true
+	if FramePanel.current() != null or MarketStall.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null or BagPage.overlay() != null: return true
 	var shell := get_tree().root.get_node_or_null("Main")
 	return shell != null and shell.has_method("card_waiting") and (bool(shell.call("card_waiting")) or bool(shell.call("minigame_running")) \
 		or bool(shell.get_node("Sheet").call("is_open")))

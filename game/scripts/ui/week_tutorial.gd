@@ -253,7 +253,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), BagPage.overlay(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), PenScreen.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -855,7 +855,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null
+	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MarketStall.current() != null or BagPage.overlay() != null or MissionTalk.current() != null
 
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.

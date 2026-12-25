@@ -244,6 +244,8 @@ func _story() -> void:
 	if give == null:
 		return
 	give.pressed.emit()
+	await frames(20)
+	(main.find_child("BagGo", true, false) as Button).pressed.emit()
 	var celebration := main.get("_celebration") as CanvasLayer
 	var waited := 0
 	while not celebration.visible and waited < 40:

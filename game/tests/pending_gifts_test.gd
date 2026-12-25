@@ -114,50 +114,38 @@ func _scenario(size: Vector2i) -> void:
 	await frames(10)
 	main.call("show_screen", &"bag")
 	await frames()
-	var bag: Control = main.find_child("BagScreen", true, false)
+	var bag: Control = main.find_child("BagPage", true, false)
 	var card: Control = bag.find_child("PendingGifts", true, false)
-	check(card != null, "%s: seção Presentes para guardar aparece" % tag)
-	if card == null:
-		main.queue_free()
-		await frames()
-		return
-	check(has_text(card, "3 presentes para guardar"), "%s: título com a quantidade" % tag)
-	check(not has_text(card, "Nível 3"), "%s: detalhes recolhidos" % tag)
-	check(bag.find_child("StoreGifts", true, false) == null and bag.find_child("GiftsBlocked", true, false) != null, "%s: sem espaço, só o aviso" % tag)
-	check(has_text(card, "Geladeira sem espaço: abra lugar"), "%s: aviso nomeia a geladeira" % tag)
+	var space := func() -> String:
+		var text := ""
+		for part: String in ["SpaceText", "SpaceNumber", "SpaceTail"]:
+			var label := bag.find_child(part, true, false) as Label
+			text += label.text if label.is_visible_in_tree() else ""
+		return text
+	check(not card.visible and str(bag.call("depot")) == "fridge", "%s: sem espaço, abre no lugar lotado e não oferece guardar" % tag)
+	check(space.call() == "Lotado! 3 esperando", "%s: a faixa diz quantas esperam (%s)" % [tag, space.call()])
 	var viewport := root.get_visible_rect()
-	var toggle: Control = card.find_child("GiftsToggle", true, false)
-	check(toggle.size.x >= 44 and toggle.size.y >= 44, "%s: alvo do botão recolher >= 44 px" % tag)
-	check(viewport.encloses(Rect2(card.global_position, card.size)), "%s: cartão cabe na tela sem rolagem horizontal" % tag)
-	await click(toggle)
-	card = bag.find_child("PendingGifts", true, false)
-	check(has_text(card, str(state.get("economy").pending["customer:lais:1"].label)), "%s: expandido mostra de onde veio cada presente" % tag)
-	check(viewport.encloses(Rect2(card.global_position, card.size)), "%s: expandido cabe na largura" % tag)
 	# Abre uma vaga: aparece "Guardar"; toque real guarda só uma unidade e mantém o resto.
 	inventory.remove("egg", 1)
 	state.call("_changed")
 	await frames()
 	var store: Control = bag.find_child("StoreGifts", true, false)
-	check(store != null, "%s: com espaço aparece Guardar" % tag)
-	if store != null:
-		check(store.size.y >= 44 and viewport.encloses(Rect2(store.global_position, store.size)), "%s: Guardar tem alvo grande e está na tela" % tag)
-		await click(store)
-		check(int(inventory.count("carrot_snack")) == 1, "%s: toque guardou 1 unidade (cabia só 1)" % tag)
-		check(int(state.call("pending_reward_total")) == 2, "%s: 2 continuam esperando" % tag)
-		check(int(state.get("coins")) == coins, "%s: moedas não são pagas de novo" % tag)
-		await click(bag.find_child("StoreGifts", true, false)) if bag.find_child("StoreGifts", true, false) != null else await frames()
-		check(int(inventory.count("carrot_snack")) == 1, "%s: sem espaço de novo, nada entra" % tag)
-	# Libera o bastante: guarda tudo e a seção some.
+	check(card.visible and has_text(card, "Chegaram 3 coisas!"), "%s: com espaço aparece Guardar" % tag)
+	check(store.size.x >= 44 and store.size.y >= 44 and viewport.encloses(store.get_global_rect()), "%s: Guardar tem alvo grande e está na tela" % tag)
+	await click(store)
+	check(int(inventory.count("carrot_snack")) == 1, "%s: toque guardou 1 unidade (cabia só 1)" % tag)
+	check(int(state.call("pending_reward_total")) == 2, "%s: 2 continuam esperando" % tag)
+	check(int(state.get("coins")) == coins, "%s: moedas não são pagas de novo" % tag)
+	check(not card.visible and space.call() == "Lotado! 2 esperando", "%s: sem espaço de novo, volta a contar (%s)" % [tag, space.call()])
+	# Libera o bastante: guarda tudo e a faixa volta ao espaço.
 	inventory.remove("egg", 4)
 	state.call("_changed")
 	await frames()
-	store = bag.find_child("StoreGifts", true, false)
-	check(store != null, "%s: Guardar volta com mais espaço" % tag)
-	if store != null:
-		await click(store)
+	check(card.visible, "%s: Guardar volta com mais espaço" % tag)
+	await click(store)
 	check(int(inventory.count("carrot_snack")) == 3 and int(state.call("pending_reward_total")) == 0, "%s: tudo guardado, nada perdido" % tag)
 	await frames()
-	check(bag.find_child("PendingGifts", true, false) == null, "%s: seção some quando não há presentes" % tag)
+	check(not card.visible, "%s: a faixa dourada some quando nada espera" % tag)
 	check(int(state.get("coins")) == coins, "%s: moedas intactas no fim" % tag)
 	main.queue_free()
 	await frames()

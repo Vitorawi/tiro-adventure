@@ -149,17 +149,10 @@ func run() -> void:
   check(ResourceLoader.exists('res://assets/sprites/characters/tiro_pet/overlays/topknot_bow/%s/frame_00.png' % clip),'variantes '+clip)
  # Mochila: filtro "Para o Tiro" e botão Ir.
  state.inventory.add('chew_ring',1)
- var list = load('res://scripts/ui/inventory_list.gd').new()
- root.add_child(list)
- await process_frame
- check(list.find_child('Item_chew_ring',true,false)!=null,'argolinha na grade')
- list.choose_storage('special')
- await process_frame
- check(list.find_child('Item_chew_ring',true,false)!=null,'filtro Para o Tiro')
- var detail: Control = load('res://scripts/ui/sheet_builder.gd').item_detail('chew_ring')
- root.add_child(detail)
- await process_frame
- check((detail.find_child('KeepsakeGo',true,false)!=null) == (detail.find_child('GiveGrowth_*',true,false)==null),'detalhe: Dar, ou Ir quando não há o que dar')
+ var model = load('res://scripts/ui/bag_model.gd')
+ check('chew_ring' in model.items('special'),'argolinha nos especiais')
+ var nodes: Array = model.acts('chew_ring', model.asks().get('chew_ring', {})).map(func(act: Dictionary) -> String: return act.node)
+ check(('KeepsakeGo' in nodes) != ('GiveGrowth_chew_ring' in nodes),'na frente: Dar, ou Ver quando não há o que dar (%s)' % [nodes])
  print('KEYS TEST: '+('PASS' if failures==0 else 'FAIL'))
  quit(0 if failures==0 else 1)
 

@@ -147,7 +147,7 @@ func _strip_free(shell: Control) -> bool:
 	if strip == null or not (shell.get("_hud") as Hud).visible or not (strip.voice_fits() or strip.has_notice()):
 		return false
 	var map := shell.find_child("MapView", true, false) as Control
-	return not bool(shell.get_node("Sheet").call("is_open")) and FramePanel.current() == null and MarketStall.current() == null and PurchaseCard.current() == null \
+	return not bool(shell.get_node("Sheet").call("is_open")) and FramePanel.current() == null and MarketStall.current() == null and BagPage.overlay() == null and PurchaseCard.current() == null \
 		and shell.get_node_or_null("PopoverCatcher") == null and not (is_instance_valid(map) and map.is_visible_in_tree())
 
 

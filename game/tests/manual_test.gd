@@ -75,12 +75,12 @@ func _run() -> void:
 	check(main.find_child("PetNotebook", true, false) != null, "Atalho abre manual")
 	_shot("manual_resources")
 	manual.call("open_item", "carrot_snack")
-	await create_timer(0.2).timeout
+	await create_timer(0.8).timeout
 	_shot("manual_recipe")
-	check(main.find_child("ItemBoard", true, false) != null and main.find_child("ItemSources", true, false) != null, "Tocar num recurso abre o detalhe com a origem")
+	check(main.find_child("BagOverlay", true, false) != null and main.find_child("Source_0", true, false) != null, "Tocar num recurso o mostra na prateleira, com a origem")
 	manual.call("open_item", "carrot")
-	await create_timer(0.2).timeout
-	check(main.find_child("ItemSources", true, false) != null and main.find_child("Source_0", true, false) != null, "Ingrediente mostra de onde vem (canteiros)")
+	await create_timer(0.8).timeout
+	check(str(main.find_child("BagOverlay", true, false).call("selected")) == "carrot" and main.find_child("Source_0", true, false) != null, "Ingrediente mostra de onde vem (canteiros)")
 	_shot("manual_crop")
 	manual.call("open", "stations")
 	await create_timer(0.2).timeout
@@ -98,8 +98,10 @@ func _run() -> void:
 	_shot("manual_plank")
 	var go: Button = main.find_child("Source_0", true, false)
 	check(go != null and not go.disabled, "Ir liberado quando a bancada existe")
-	go.pressed.emit()
-	await create_timer(0.2).timeout
+	go.pressed.emit()  # a bolinha escolhe; quem leva é o botão
+	await create_timer(0.3).timeout
+	(main.find_child("BagOverlay", true, false).find_child("BagGo", true, false) as Button).pressed.emit()
+	await create_timer(0.6).timeout
 	check(main.get("_current_screen") == &"map", "Ir abre o mapa")
 	check(main.find_child("World_farm", true, false) != null, "Bancada fica no sítio")
 	main.queue_free()

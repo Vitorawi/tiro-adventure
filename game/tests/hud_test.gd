@@ -52,8 +52,8 @@ func _structure() -> void:
 	check(main.find_child("VersionLabel", true, false) == null, "a versão saiu do HUD")
 	check(main.find_child("DevButton", true, false).visible == load("res://scripts/util/build_info.gd").call("is_dev"), "DEV só aparece na versão dev")
 	# Telas sem mundo não ficam embaixo do HUD (60 px).
-	# Missões é uma página de tela inteira (`MissionPage`), com as próprias margens (mission_page_test).
-	for pair: Array in [["PetScreen", "Margin"], ["BagScreen", "Margin"]]:
+	# Missões e Mochila são páginas de tela inteira, com as próprias margens (mission_page_test, bag_page_test).
+	for pair: Array in [["PetScreen", "Margin"]]:
 		var margin := main.find_child(pair[0], true, false).find_child(pair[1], true, false) as MarginContainer
 		check(margin != null and margin.get_theme_constant("margin_top") >= 136, "%s deixa 136 px para as duas linhas do HUD" % pair[0])
 		check(margin.get_theme_constant("margin_bottom") >= 96, "%s deixa 96 px para o rodapé" % pair[0])
@@ -85,7 +85,7 @@ func _toast() -> void:
 	var toast: Control = main.get_node("Toast")
 	var text: Label = main.find_child("ToastText", true, false)
 	var notice: Object = main.get("_notice")
-	main.call("show_screen", &"bag")
+	main.get("_hud").next_step.notices_here = false  # o aviso de baixo: quando a faixa do alto não pode falar
 	root.get_node("Events").emit_signal("toast_requested", "Primeiro aviso")
 	root.get_node("Events").emit_signal("toast_requested", "Segundo aviso")
 	await process_frame
@@ -104,7 +104,7 @@ func _toast() -> void:
 	check(toast.size.x <= 320.0 and toast.size.y <= 90.0, "aviso comprido quebra em até duas linhas (%s)" % str(toast.size))
 	notice.finish_current()
 	toast.hide()
-	main.call("show_screen", &"pet")
+	main.get("_hud").next_step.notices_here = true
 
 
 func _tabs() -> void:

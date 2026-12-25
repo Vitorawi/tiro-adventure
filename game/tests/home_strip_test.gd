@@ -219,12 +219,13 @@ func _notices() -> void:
 	step().pressed.emit()
 	await frames()
 	check(opened.size() == 1 and notice.showing() == "", "tocar no aviso chama a ação dele")
-	# Outra aba e folha aberta: embaixo, como sempre.
+	# Na Mochila também sai na faixa do alto (a faixa do espaço dá lugar a ele); com folha aberta, embaixo.
 	main.call("show_screen", &"bag")
 	await frames()
 	notice.notify("info", "Na mochila")
 	await frames()
-	check(notice.node_on_screen() == main.get_node("Toast"), "em outra aba o aviso fica embaixo")
+	check(notice.node_on_screen() == step(), "na Mochila o aviso sai na faixa do alto")
+	check(not (main.find_child("BagSpace", true, false) as Control).visible, "e a faixa do espaço dá lugar a ele")
 	notice.finish_current()
 	main.call("show_screen", &"pet")
 	await frames()

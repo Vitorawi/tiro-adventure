@@ -7,6 +7,8 @@ extends Control
 const RISE := 70.0
 const ICON_PX := 30
 
+static var quiet := false  ## a Mochila guarda os presentes com a animação dela
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -17,6 +19,8 @@ func _ready() -> void:
 
 
 func _on_items_gained(items: Dictionary, coins: int, origin: Vector2) -> void:
+	if quiet:
+		return
 	var entries: Array[Array] = []
 	var coin_index := -1
 	for id: String in items:

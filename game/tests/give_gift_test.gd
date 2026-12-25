@@ -46,16 +46,8 @@ func _story() -> void:
 	check((state.call("deliverable_gifts") as Array).is_empty(), "nada a entregar ainda")
 	_consistent()
 
-	# (g) A Mochila reabre em "Tudo": o filtro esquecido da Sacola não vale na volta.
 	main.call("show_screen", &"bag")
 	await frames(4)
-	var list := main.find_child("InventoryList", true, false)
-	list.set("storage", "chest")
-	main.call("show_screen", &"pet")
-	await frames(3)
-	main.call("show_screen", &"bag")
-	await frames(4)
-	check(str(list.get("storage")) == "", "a Mochila reabre em Tudo")
 
 	# (e) Item que a fase não pede: nada de cartão nem de botão.
 	state.get("inventory").call("add", "soft_brush", 1)
@@ -66,9 +58,8 @@ func _story() -> void:
 	check(_celebration_card() == null and _visible("GiveGift") == null, "sem pedido: nenhum cartão e nenhum botão")
 	state.get("inventory").counts.erase("soft_brush")
 
-	# (a) Recolher o graveto na bancada com a Sacola filtrada na Mochila: nenhum cartão, o item só fica entregável.
+	# (a) Recolher o graveto na bancada com a Mochila aberta: nenhum cartão, o item só fica entregável.
 	main.call("show_screen", &"bag")
-	list.set("storage", "chest")
 	state.get("inventory").call("add", "stick", 3)
 	state.get("inventory").call("add", "wood", 1)
 	check(str(state.call("cook_many", "stick_chew", 1)) == "", "faz o graveto de mastigar")
