@@ -238,7 +238,8 @@ func _first_sale_context() -> void:
 	root.add_child(village_board)
 	await process_frame
 	(village_board.find_child("SellSelected", true, false) as Button).pressed.emit()
-	check(state.call("goal_value", goal) == 1 and state.call("quest_error", "merchant_first_sale") == "", "venda nova no painel do Feirante cumpre")
+	# Missões novas (M1): a venda completa a missão na hora (o contador do passo já é o do seguinte) e o prêmio espera o toque.
+	check(state.get("progress").claimed_quests.has("merchant_first_sale") and state.call("prize_waiting", "quest:merchant_first_sale"), "venda nova no painel do Feirante cumpre")
 	village_board.queue_free()
 	check(state.call("claim_quest", "merchant_first_sale") == "", "recebe o prêmio depois da venda certa")
 	var coins: int = state.get("coins")
@@ -264,7 +265,12 @@ func _merchant_missions() -> void:
 	state.call("_changed")
 	var expected: Array[String] = ["merchant_meet", "merchant_first_sale", "merchant_surplus", "merchant_orders", "merchant_regular", "merchant_variety", "merchant_stall", "merchant_contracts", "merchant_expand", "merchant_clients", "merchant_village_stall", "merchant_festival"]
 	for id: String in expected:
-		check(state.get("progress").current_line_quest("merchant") == id, "ordem da linha: " + id)
+		if id == "merchant_variety":
+			# Os pedidos de legumes e petiscos já entregues valem: completou junto com a anterior e só o prêmio espera.
+			check(state.get("progress").claimed_quests.has(id) and state.call("prize_waiting", "quest:" + id), "ordem da linha: " + id)
+			check(state.get("progress").current_line_quest("merchant") == "merchant_stall", "depois dos dois sabores vem a banca")
+		else:
+			check(state.get("progress").current_line_quest("merchant") == id, "ordem da linha: " + id)
 		_supply()
 		match id:
 			"merchant_meet": state.call("talk_to", "merchant")
