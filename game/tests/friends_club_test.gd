@@ -627,8 +627,7 @@ func _screens() -> void:
 	await _open_cook("invent:petisco:maca+banana")
 	cook = (load("res://scripts/ui/cook_panel.gd") as GDScript).call("current")
 	check(cook != null and bool(cook.get("invent_mode")), "o Inventar abre")
-	var chosen: Dictionary = (load("res://scripts/ui/cook_invent.gd") as GDScript).get("chosen")
-	check((chosen.get("petisco", []) as Array) == ["apple", ""], "a maçã já está no espaço e a banana falta: %s" % [chosen.get("petisco", [])])
+	check(cook != null and (cook.get("picks") as Array) == ["maca"] and str(cook.get("_want_item")) == "banana", "a maçã já está na panela e a banana falta: %s" % [cook.get("picks") if cook != null else "?"])
 	(load("res://scripts/ui/cook_panel.gd") as GDScript).call("close_current", true)
 	# Prato já conhecido: abre o Pratos no prato.
 	state.get("week").dishes["dish:petisco:maca+banana"] = {"stars": 1, "made": 1, "day": 1}

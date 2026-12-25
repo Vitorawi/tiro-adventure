@@ -127,23 +127,18 @@ func _run() -> void:
 			break
 	var panel: Control = panel_script.call("current")
 	await _shot("fogao_pratos")
-	panel.call("_set_mode", true)
-	await create_timer(0.3).timeout
-	var invent := panel.find_child("InventView", true, false)
-	invent.call("reset_choices")
+	panel.call("_go_tab", true)
+	await create_timer(0.5).timeout
 	await _shot("inventar_bandeja")
-	invent.call("pick_known", str(state.call("dish_key", "papinha", ["cenoura", "ovo"])))
-	await _shot("inventar_escolhido")
-	invent.call("pick_known", str(state.call("dish_key", "papinha", ["cenoura", "ovo"])))
-	invent.call("open_picker", 0)
-	await _shot("inventar_janelinha")
-	invent.call("close_picker")
-	invent.call("set_slot", 0, "pumpkin")
-	invent.call("set_slot", 1, "corn")
+	for ingredient: String in ["abobora", "milho"]:
+		panel.call("put", ingredient)
+		await create_timer(0.6).timeout
 	await _shot("inventar_ja_conhecido")
-	invent.call("reset_choices")
-	invent.call("set_slot", 0, "potato")
-	invent.call("set_slot", 1, "corn")
+	panel.call("_go_tab", false)
+	panel.call("_go_tab", true)
+	for ingredient: String in ["batata", "milho"]:
+		panel.call("put", ingredient)
+		await create_timer(0.6).timeout
 	await _shot("inventar_surpresa")
 	await _close()
 

@@ -1,8 +1,6 @@
 extends SceneTree
-## Cozinha completa (plano primeira_semana, E03): pratos conhecidos (estado salvo), prévia ao vivo da aba Inventar
-## ("Prato novo!", nutrientes, "Conta como prato com ovo", Gororoba), 2 vagas na panela e a 3ª no dia 3, tipos que abrem
-## por dia, categorias reais, filtros Todos / Dá para fazer / Do Tiro, selo "Para crescer", estrelas reais e o ciclo
-## descobrir → cozinhar → recolher → dar ao Tiro sem nenhum prato provisório.
+## Motor dos pratos (plano primeira_semana, E03): pratos conhecidos (estado salvo), prévia ("Prato novo!", nutrientes, "Conta como
+## prato com ovo", Gororoba) e o ciclo descobrir → cozinhar → recolher → dar ao Tiro. A tela é com o `kitchen_rules_test`.
 ##   godot --headless --path game -s res://tests/cook_dishes_test.gd
 
 var failures := 0
@@ -73,13 +71,6 @@ func tap_card(scroll: Control, card: Control) -> void:
 		scroll.call("_gui_input", click)
 
 
-## "Cozinhar junto" abre o minigame (E04): estes testes cobrem a regra da cozinha, então Pulam (cozinha como o botão).
-func skip_together() -> void:
-	var game := root.find_child("CookTogether", true, false)
-	if game != null:
-		game.call("skip")
-
-
 func give(item: String, amount: int) -> void:
 	state.get("inventory").call("add", item, amount)
 	events.state_changed.emit()
@@ -122,7 +113,6 @@ func _run() -> void:
 	_preview_rules()
 	_known_and_cycle()
 	_save_roundtrip()
-	await _ui()
 	print("COOK DISHES: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -205,149 +195,3 @@ func _save_roundtrip() -> void:
 	check(bool(state.call("dish_known", "papinha", ["cenoura", "milho"])) and int(state.call("recipe_stars", "puppy_mash")) == 1, "e voltam ao carregar")
 	var known: Array = state.call("known_dishes")
 	check(known.size() == 1 and str(known[0].type) == "papinha", "known_dishes devolve o prato do motor")
-
-
-# --- Tela -----------------------------------------------------------------------------------------------------
-
-func open_stove(room: Control) -> void:
-	room.call("close_tray")
-	room.call("open_station_tray", "stove", "")
-	await frames(4)
-
-
-func _ui() -> void:
-	reset_world()
-	state.call("dev_week_goto", 2)
-	state.call("dev_content_day", 2)
-	give("carrot", 6)
-	give("potato", 4)
-	give("corn", 2)
-	give("egg", 2)
-	give("apple", 1)
-	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
-	root.add_child(main)
-	await frames(4)
-	main.call("_on_world_requested", "house", "")
-	main.call("show_screen", &"map")
-	await frames(4)
-	for member: String in ["_celebration", "_welcome", "_walk_result"]:
-		(main.get(member) as CanvasLayer).hide()
-	main.set("_modal_queue", [] as Array[Callable])
-	var house := main.find_child("World_house", true, false) as Control
-	house.call("_animate_objects")
-	# Um prato do motor conhecido e uma receita fixa feita, para a lista mostrar os dois.
-	state.call("cook_invented", {"carrot": 1, "corn": 1}, "papinha")
-	state.call("cook", "carrot_snack")
-	state.call("station", "stove").queue.clear()
-	await open_stove(house)
-	cook.set("invent_mode", false)
-	check(panel() != null, "o painel do fogão abriu")
-
-	# Categorias reais: Todos, os tipos abertos no dia 2 e Outros; Mingau e Sopinha ainda fechados.
-	var cats := names("Cat_*")
-	check("Cat_all" in cats and "Cat_papinha" in cats and "Cat_petisco" in cats and "Cat_biscoito" in cats and "Cat_other" in cats, "categorias de tipos abertos: %s" % [cats])
-	check(not ("Cat_sopinha" in cats) and not ("Cat_mingau" in cats), "tipos fechados não viram categoria no dia 2")
-
-	# Pratos conhecidos entram na lista, com estrelas reais.
-	var known_card := node("Dish_k_papinha_cenoura+milho")
-	check(known_card != null, "o prato descoberto aparece na lista (%s)" % [names("Dish_*")])
-	if known_card != null:
-		check(int(known_card.find_child("DishStars", true, false).get_meta("count")) == 1, "prato do motor: 1 estrela")
-	var snack := node("Dish_carrot_snack")
-	check(snack != null and int(snack.find_child("DishStars", true, false).get_meta("count")) == 1, "receita feita: 1 estrela")
-	var puppy := node("Dish_puppy_mash")
-	check(puppy != null and int(puppy.find_child("DishStars", true, false).get_meta("count")) == 0, "receita nunca feita: sem estrela")
-
-	# Categoria filtra a lista de verdade.
-	tap_card(node("CatScroll"), node("Cat_petisco"))
-	await frames(2)
-	var dishes := names("Dish_*")
-	check("Dish_carrot_snack" in dishes and not ("Dish_puppy_mash" in dishes) and not ("Dish_k_papinha_cenoura+milho" in dishes), "Petiscos só mostra petiscos (%s)" % [dishes])
-	tap_card(node("CatScroll"), node("Cat_papinha"))
-	await frames(2)
-	dishes = names("Dish_*")
-	check("Dish_k_papinha_cenoura+milho" in dishes and "Dish_puppy_mash" in dishes and not ("Dish_carrot_snack" in dishes), "Papinhas junta fixas e conhecidas (%s)" % [dishes])
-	tap_card(node("CatScroll"), node("Cat_all"))
-	await frames(2)
-
-	# Filtros.
-	tap(node("Filter_can"))
-	await frames(2)
-	dishes = names("Dish_*")
-	check("Dish_carrot_snack" in dishes and "Dish_k_papinha_cenoura+milho" in dishes and not ("Dish_pumpkin_mash" in dishes), "Dá para fazer: só o que há ingredientes e fila (%s)" % [dishes])
-	tap(node("Filter_can"))
-	await frames(2)
-	check(node("Filter_missing") == null, "o filtro Faltam saiu")
-
-	# "Para crescer": o selo nos pratos que o próximo crescimento pede (Dentinhos: papinha de peixe).
-	state.call("dev_set_phase", "puppy")
-	await frames(2)
-	var foods: Array = load("res://scripts/ui/station_tray.gd").call("growth_foods")
-	tap(node("Filter_tiro"))
-	await frames(2)
-	dishes = names("Dish_*")
-	var shown_ok := true
-	for entry: Dictionary in panel().call("_entries"):
-		if bool(entry.grow) != (str(entry.output) in foods):
-			shown_ok = false
-		if bool(entry.grow) != (("Dish_" + str(entry.id)) in dishes):
-			shown_ok = false
-	check(shown_ok, "Do Tiro e o selo Para crescer seguem o que o crescimento pede (%s)" % [foods])
-	tap(node("Filter_tiro"))
-	await frames(2)
-	var fish_card := node("Dish_fish_mash")
-	check("fish_mash" in foods and fish_card != null and fish_card.find_child("GrowBadge", true, false) != null, "selo Para crescer na papinha de peixe (%s)" % [foods])
-
-	# Inventar: prévia ao vivo, 2 vagas e a 3ª no dia 3.
-	tap(node("InventHalf"))
-	await frames(2)
-	check(names("InvSlot_*").size() == 2, "papinha no dia 2 tem 2 espaços (%d)" % names("InvSlot_*").size())
-	check(str(node("InvCard").get_meta("state")) == "empty", "panela vazia")
-	var view := node("InventView")
-	view.call("set_slot", 0, "carrot")
-	view.call("set_slot", 1, "egg")
-	await frames(2)
-	var card := node("InvCard")
-	check(str(card.get_meta("state")) == "new", "cenoura + ovo: Prato novo! (%s)" % card.get_meta("state"))
-	check((node("BoxText") as Label).text == "Prato novo!" and (node("BoxNote") as Label).text == "Conta como prato com ovo", "o cartão diz Prato novo! e Conta como prato com ovo")
-	var chip_texts: Array[String] = []
-	for chip in panel().find_children("NutrientChip_*", "Control", true, false):
-		chip_texts.append((chip.find_child("Text", true, false) as Label).text)
-	check(not chip_texts.is_empty() and chip_texts.size() <= 2, "os chips trazem os nutrientes (%s)" % [chip_texts])
-	check(node("InvStars") == null, "prato novo ainda não tem estrelas (só o conhecido mostra)")
-	view.call("set_slot", 1, "apple")
-	await frames(2)
-	check(str(card.get_meta("state")) == "gororoba" or str(node("InvCard").get_meta("state")) == "gororoba", "fruta na papinha: Gororoba")
-	check((node("InvCardName") as Label).text == "Gororoba", "a Gororoba aparece com um nome só")
-	check((node("BoxNote") as Label).text.begins_with("Devolve"), "Gororoba diz o que devolve (%s)" % (node("BoxNote") as Label).text)
-	view.call("set_slot", 1, "")
-	await frames(2)
-	check(str(node("InvCard").get_meta("state")) == "incomplete", "um só ingrediente: Falta pouco")
-	# Tipos fechados: cadeado, toque avisa e não troca.
-	var closed := node("InvType_sopinha")
-	check(closed != null and bool(closed.get_meta("locked")) and closed.find_child("LockIcon", true, false) != null, "Sopinha trancada no dia 2")
-	toasts.clear()
-	tap_card(node("InvTypes"), closed)
-	await frames(2)
-	check(toasts.has("Continue a História") and not bool(node("InvType_sopinha").get_meta("selected")), "tocar na Sopinha trancada avisa o dia (%s)" % [toasts])
-	state.call("dev_week_goto", 3)
-	state.call("dev_content_day", 3)
-	await frames(3)
-	check(names("InvSlot_*").size() == 3, "no dia 3 a papinha ganha o 3º espaço (%d)" % names("InvSlot_*").size())
-	check(not bool(node("InvType_sopinha").get_meta("locked")), "e a Sopinha abre")
-	# Cozinhar o prato novo pelo botão, recolher e ver conhecido.
-	view.call("set_slot", 0, "carrot")
-	view.call("set_slot", 1, "egg")
-	await frames(2)
-	tap(node("InvCookButton"))
-	skip_together()
-	await frames(2)
-	check(bool(state.call("dish_known", "papinha", ["cenoura", "ovo"])), "o botão cozinhou e o prato ficou conhecido")
-	check(str(node("InvCard").get_meta("state")) == "empty", "os espaços esvaziam depois de cozinhar")
-	panel().call("close", true)
-	await frames(2)
-	await open_stove(house)
-	check(node("Dish_k_papinha_cenoura+ovo") != null, "o prato novo aparece na aba Pratos")
-	var slot0 := node("Slot_0")
-	check(slot0 != null and str(slot0.get_meta("state")) in ["busy", "queued"] and slot0.find_child("Dish", true, false) != null, "a fila mostra o prato em preparo")
-	panel().call("close", true)

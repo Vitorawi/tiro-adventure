@@ -1,6 +1,6 @@
 extends SceneTree
-## Aula do Inventar (WeekTutorial "invent"): a mão segue a vaga vazia, a janelinha de ingredientes (e Selecionar quando
-## há um escolhido) e, com tudo montado, o "Cozinhar junto". Nada fica escondido atrás do véu.
+## Aula do Inventar (WeekTutorial "invent"): a mão aponta um ingrediente da caixa, depois outro que combina e, com o
+## prato montado, o botão Junto do cartão. Nada fica escondido atrás do véu.
 ## --headless --path game -s res://tests/invent_lesson_test.gd
 
 var failures := 0
@@ -31,6 +31,9 @@ func node(node_name: String) -> Control:
 
 
 func tap(target: Control) -> void:
+	if target is Button:
+		(target as Button).pressed.emit()
+		return
 	var hit := target.get_node_or_null("Hit") as Control
 	if hit != null:
 		target = hit
@@ -89,46 +92,24 @@ func _run() -> void:
 	await frames()
 	var guide := main.find_child("WeekTutorial", true, false)
 	check(guide != null, "WeekTutorial existe")
-	var view := node("InventView")
-	view.call("choose_type", "papinha")
-	await frames()
-	check(bool(state.get("week").tutorial.get("invent_type_chosen", false)), "escolher o tipo marca o passo")
+	var panel := cook.call("current") as Control
+	check(bool(panel.get("invent_mode")), "a aba Inventar abre")
 	var spot := located(guide)
-	check(str(spot.get("target", "")) == "@inv_slot" and int(spot.get("step", -1)) == 2, "passo 3 aponta a vaga vazia: %s" % [spot])
-	var slot_rect: Rect2 = guide.call("_target", "@inv_slot")
-	check(slot_rect.has_area() and slot_rect.is_equal_approx(node("InvSlot_0").get_global_rect()) or slot_rect.intersects(node("InvSlot_0").get_global_rect()), "a vaga 0 é o alvo")
-	# Abre a janelinha: o alvo vira a lista de ingredientes (clara e tocável).
-	tap(node("InvSlot_0"))
-	await frames()
-	var picker := view.get("picker") as Control
-	check(picker != null, "a janelinha abriu")
+	check(str(spot.get("target", "")) == "@inv_slot", "primeiro a mão aponta um ingrediente da caixa: %s" % [spot])
+	var first: Rect2 = guide.call("_target", "@inv_slot")
+	var stocked := ["carrot", "potato", "sweet_potato", "pumpkin"].filter(func(item: String) -> bool:
+		var cell := node("InvCell_" + item)
+		return cell != null and cell.get_global_rect().get_center().distance_to(first.get_center()) < 4.0)
+	check(first.has_area() and stocked.size() == 1, "o alvo é um cartão com estoque %s" % [stocked])
+	panel.call("put", "cenoura")
+	await create_timer(0.5).timeout
 	spot = located(guide)
-	check(str(spot.get("target", "")) == "@inv_picker", "com a janelinha aberta a mão vai para os ingredientes: %s" % [spot])
-	var list_rect: Rect2 = guide.call("_target", "@inv_picker")
-	var scroll := picker.find_child("InvPickerScroll", true, false) as Control
-	check(list_rect.has_area() and list_rect.intersects(scroll.get_global_rect()), "o buraco do véu é a lista de ingredientes")
-	# Escolhe um ingrediente: o alvo passa a ser Selecionar.
-	var cell := picker.find_child("InvCell_carrot", true, false) as Control
-	check(cell != null, "célula da cenoura")
-	picker.set("selected", "carrot")
-	await frames()
-	var select_rect: Rect2 = guide.call("_target", "@inv_picker")
-	var select := picker.find_child("InvSelect", true, false) as Control
-	check(select_rect.intersects(select.get_global_rect()) and not select_rect.intersects(scroll.get_global_rect().grow(-20.0)), "com um escolhido, a mão vai para Selecionar")
-	picker.call("_confirm")
-	await frames()
-	check(str(view.call("slot_items")[0]) == "carrot", "a cenoura entrou na vaga")
+	check((panel.get("picks") as Array) == ["cenoura"], "o ingrediente entrou na panela")
+	check(str(spot.get("target", "")) in ["@inv_picker", "@inv_cook"], "depois a mão pede mais um, ou já manda cozinhar: %s" % [spot])
+	panel.call("put", "batata")
+	await create_timer(0.5).timeout
 	spot = located(guide)
-	check(str(spot.get("target", "")) == "@inv_slot", "depois de Selecionar a mão vai para a próxima vaga: %s" % [spot])
-	check((guide.call("_target", "@inv_slot") as Rect2).intersects(node("InvSlot_1").get_global_rect()), "o alvo é a vaga 1")
-	tap(node("InvSlot_1"))
-	await frames()
-	picker = view.get("picker") as Control
-	picker.set("selected", "potato")
-	picker.call("_confirm")
-	await frames()
-	spot = located(guide)
-	check(str(spot.get("target", "")) == "@inv_cook" and int(spot.get("step", -1)) == 4, "tudo montado: a mão vai para Cozinhar junto: %s" % [spot])
-	check((guide.call("_target", "@inv_cook") as Rect2).intersects(node("InvCookButton").get_global_rect()), "o alvo é o botão Cozinhar junto")
+	check(str(spot.get("target", "")) == "@inv_cook", "prato montado: a mão vai para Cozinhar junto: %s" % [spot])
+	check((guide.call("_target", "@inv_cook") as Rect2).intersects(node("InvCookButton").get_global_rect()), "o alvo é o botão Junto")
 	print("INVENT LESSON TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)

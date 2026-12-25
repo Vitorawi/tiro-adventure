@@ -1,5 +1,7 @@
 # Cozinha nova (fogão) — layout do Figma
 
+> O fogão mudou de novo em 25/12/2026: ver `COZINHA_NOVA.md`. O que segue vale para as outras estações e como histórico.
+
 Pedido do Vitor (15/11/2026): refazer SÓ a tela que abre ao tocar no **fogão**, igual ao Figma
 `P7Z4cRwe49bHtmG67CG23z`, página **FogaoAutDetalhe** (nó `3895:13`). Nenhuma regra nova: usa a fila/receitas
 que já existem (`GameState.cook_many`, `collect`, `station`, `cook_error` etc.). As outras estações continuam
