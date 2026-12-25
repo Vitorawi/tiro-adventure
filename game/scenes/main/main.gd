@@ -703,6 +703,10 @@ func _warm_glyphs() -> void:
 		if extra == null: continue
 		for size: int in [12, 15, 18, 24, 26]:
 			pairs["%d/%d" % [extra.get_instance_id(), size]] = [extra, size]
+	# A faixa que fala no alto da home (a primeira frase nova travava ~100 ms).
+	var wood := load(HomeUi.FONT) as Font
+	for size: int in [13, 14, 15, 16, 17]:
+		pairs["%d/%d" % [wood.get_instance_id(), size]] = [wood, size]
 	var holder := Control.new()
 	holder.name = "GlyphWarmup"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE

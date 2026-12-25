@@ -61,7 +61,8 @@ func run() -> void:
 	root.get_node("Events").sheet_close_requested.emit()
 	await wait_ui(0.8)
 	check(voice() == "Ele está com fome! Dê a papinha." and not hint().visible, "fechou a folha: a frase volta para a faixa (%s)" % voice())
-	# Lição que some leva a fala junto.
+	# Lição que some leva a fala junto (no primeiro dia não há outra aba: aqui uma é aberta à força).
+	(main.get("_tabs")[&"tasks"] as Control).visible = true
 	main.call("show_screen", &"tasks")
 	await wait_ui(0.6)
 	check(not guide.visible and voice() == "", "fora da aba a lição some e a fala não fica presa (%s)" % voice())

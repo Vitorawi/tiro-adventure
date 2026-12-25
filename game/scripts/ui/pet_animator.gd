@@ -24,6 +24,11 @@ const PUPPY_ALIASES := {&"sniff": &"head_tilt", &"stretch": &"head_tilt", &"bark
 var _animaref_frames: Dictionary = {}
 var _animaref_used: Array[StringName] = []
 const ANIMAREF_KEEP := 3
+## Folhas que devem tocar logo (`warm`): entram uma por vez, com o Tiro parado e sem dedo na tela.
+const WARM_WAIT := 0.55  ## a animação de quem chamou acaba antes
+const WARM_GAP := 0.2
+var _warm: Array[StringName] = []
+var _warm_in := 0.0
 var allow_animaref := true
 static var _portrait_bounds: Dictionary = {}
 var _portrait_holder: Control
@@ -416,6 +421,8 @@ func _process(delta: float) -> void:
 				return
 	var list: Array = _clip_frames()
 	var resting := _clip == IDLE
+	if resting and not _warm.is_empty():
+		_warm_next(delta)
 	if resting and not _sleeping:
 		_fidget_in -= delta
 		if _fidget_in <= 0.0 and (not _uses_animaref() or _frame == 0):
@@ -641,6 +648,28 @@ func _animaref_load(clip: StringName) -> Array:
 			_animaref_frames.erase(cached)
 			_animaref_used.erase(cached)
 	return _animaref_frames[clip]
+
+
+## Cada folha custa um engasgo ao carregar: a de um cuidado que está para acontecer entra antes do gesto. Vale o mesmo
+## limite de memória das outras.
+func warm(clips: Array) -> void:
+	_warm.clear()
+	if not _animaref_enabled():
+		return
+	for clip: StringName in clips:
+		if ANIMAREF.CLIPS.has(clip) and not _animaref_frames.has(clip):
+			_warm.append(clip)
+	_warm_in = WARM_WAIT
+
+
+func _warm_next(delta: float) -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or not _target.is_visible_in_tree():
+		return
+	_warm_in -= delta
+	if _warm_in > 0.0:
+		return
+	_warm_in = WARM_GAP
+	_animaref_load(_warm.pop_front())
 
 
 ## Escondido (outra aba ou minijogo de tela cheia por cima): ficam só a idle e o clipe atual.

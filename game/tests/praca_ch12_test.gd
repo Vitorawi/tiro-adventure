@@ -80,8 +80,8 @@ func _wait_guide(id: String, n: int, tries: int = 60) -> Node:
 
 ## O guia está de pé e o alvo e o balão cabem na tela.
 func _guide_ok(guide: Node, label: String) -> void:
-	if guide == null:
-		return
+	if guide == null or not guide.visible:
+		return  # a lição já saiu (a pessoa abriu o que ela pedia)
 	var view := root.get_visible_rect()
 	var anchor: Rect2 = guide.get("_anchor_rect")
 	check(anchor.has_area() and view.encloses(anchor.grow(-1.0)), "%s: alvo visível dentro da tela (%s)" % [label, anchor])
@@ -113,6 +113,12 @@ func _pill_go(lesson: String = "") -> void:
 	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela (%s)" % [str(main.find_child("NextStep", true, false))])
 	if button == null:
 		return
+	# Um aviso (ou a fala que acabou de cumprir o papel) passa pela mesma faixa antes de o passo voltar.
+	for i in 80:
+		if not bool(button.call("has_notice")) and not bool(button.call("has_voice")):
+			break
+		await create_timer(0.1).timeout
+	check(not bool(button.call("has_voice")), "a fala da lição não fica presa na faixa (%s)" % lesson)
 	button.pressed.emit()
 	await create_timer(0.5).timeout
 	var go := main.find_child("StepCardGo", true, false) as Button

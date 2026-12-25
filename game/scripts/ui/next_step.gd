@@ -194,9 +194,12 @@ func _sync() -> void:
 	if kind != "":
 		_kind = kind
 		_leaving = false
+		var content := _notice if kind == "notice" else (_voice if kind == "voice" else _step_content())
+		if not visible:
+			strip.arriving(content)
 		visible = true
 		strip.staying()
-		strip.set_content(_notice if kind == "notice" else (_voice if kind == "voice" else _step_content()))
+		strip.set_content(content)
 	elif visible and _row_shown and not _leaving and (_kind == "voice" or shown_on_screen):
 		# Acabou o aviso ou a fala e não há passo para mostrar aqui: a faixa sai andando.
 		_leaving = true

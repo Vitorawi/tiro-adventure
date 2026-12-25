@@ -324,6 +324,8 @@ func open_food_menu() -> void:
 	_sync_marks()
 	_menu.setup(list, Pantry.best(list))
 	_menu.open()
+	if is_instance_valid(PetAnimator.home):
+		PetAnimator.home.warm(PetAnimator.FEEDING)  # a refeição carrega enquanto a pessoa escolhe o prato
 	_row_away(true)  # a roda ocupa o lugar dos botões
 	pet_screen.call("set_lift", _menu.lift)
 	_notify_pet()
@@ -932,7 +934,16 @@ func set_guided(tile_name: String) -> void:
 	_sync_hot()
 
 
+## Botão que está chamando → a animação que ele vai pedir.
+const TILE_CLIPS := {"FoodButton": &"eat_enter", "Care_sponge": &"bath", "Care_ball": &"play_ball", "SleepButton": &"sleep_enter"}
+var _warmed := ""
+
+
 func _sync_hot() -> void:
+	var calling := _guided if _guided != "" else _asking
+	if calling != _warmed and not GameState.dog.sleeping and is_instance_valid(PetAnimator.home):
+		_warmed = calling
+		if TILE_CLIPS.has(calling): PetAnimator.home.warm([TILE_CLIPS[calling]])
 	for child: Node in _row.get_children():
 		var tile := child as CareTile
 		if tile != null: tile.set_hot(str(tile.name) == (_guided if _guided != "" else _asking) and not GameState.dog.sleeping)

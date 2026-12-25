@@ -394,6 +394,11 @@ func _expect_hand(guide: Control) -> void:
 		await _await_hand(guide)
 
 
+func _muted(guide: Node) -> bool:
+	var shown: Dictionary = guide.get("_shown")
+	return shown.has("steps") and bool(shown.steps[int(guide.get("step"))].get("mute", false))
+
+
 func _check_guide() -> void:
 	for veil: Node in main.find_children("Veil_*", "ColorRect", true, false):
 		if (veil as ColorRect).is_visible_in_tree() and (veil as ColorRect).color.a > 0.01:
@@ -408,6 +413,8 @@ func _check_guide() -> void:
 		if guide == null or not guide.is_visible_in_tree():
 			continue
 		talking = true
+		if guide_name == "WeekTutorial" and _muted(guide):
+			continue  # passo só com a mãozinha: o próprio botão já diz o que é
 		var balloon: Control = guide.get("_hint")
 		if balloon.visible != voice.is_empty():
 			_fault("a frase não está em um lugar só (faixa %s, balãozinho %s)" % [not voice.is_empty(), balloon.visible])

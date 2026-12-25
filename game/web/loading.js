@@ -33,7 +33,13 @@
   overlay.dataset.phase = phase;
   overlay.classList.add(home ? 'home' : 'art');
   scene.src = 'loading/' + (home ? 'room' : art) + '.webp';
-  if (home) box.src = 'loading/box.webp';
+  if (home) {
+    box.src = 'loading/box.webp';
+    // Palette.PET_SUNSET / PET_NIGHT, nas horas do PetScreen: o quarto não muda de cor quando o jogo aparece.
+    const hour = new Date().getHours();
+    document.getElementById('loading-tint').style.background =
+      hour >= 19 || hour < 6 ? 'rgb(107,133,189)' : (hour >= 17 ? 'rgb(255,212,168)' : 'none');
+  }
   // As mesmas contas do jogo: a tela vale 360x780 "unidades" ou mais (stretch expand).
   function screenUnits() {
     const u = Math.min(overlay.clientWidth / 360, overlay.clientHeight / 780);

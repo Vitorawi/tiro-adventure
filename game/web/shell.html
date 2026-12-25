@@ -29,7 +29,9 @@
     @keyframes tiro-shine { to { transform: translateX(400%); } }
     #loading-retry { border: 2px solid #75401e; border-radius: 16px; background: #ffe9ad; color: #532d15; font: inherit; padding: 12px 24px; margin-top: 10px; min-height: 44px; }
     /* Primeira vez: o quarto escurecido e a caixinha fechada, no lugar exato do jogo. */
-    #loading-dim, #loading-shadow, #loading-box { display: none; position: absolute; }
+    #loading-tint, #loading-dim, #loading-shadow, #loading-box { display: none; position: absolute; }
+    /* Entardecer e noite: a mesma cor que o jogo multiplica no quarto (loading.js). */
+    #loading.home #loading-tint { display: block; inset: 0; mix-blend-mode: multiply; }
     #loading.home #loading-stage { max-width: none; background: #3d1f2a; }
     #loading.home #loading-dim { display: block; inset: 0; opacity: .95; transition: opacity .42s ease; }
     #loading.home.leaving #loading-dim { opacity: .75; }
@@ -57,6 +59,7 @@
   <div id="loading" aria-label="As Aventuras de Tiro Tiro">
     <div id="loading-stage">
       <img id="loading-scene" alt="" fetchpriority="high">
+      <div id="loading-tint"></div>
       <div id="loading-dim"></div>
       <div id="loading-shadow"></div>
       <img id="loading-box" alt="">
