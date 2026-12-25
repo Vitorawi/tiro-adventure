@@ -20,15 +20,9 @@ const TOP_H := 44.0      # pílula do topo (alvo de toque inteiro)
 const ICON := 32.0       # cada ingrediente: 32 px inteiros (pixel nítido), com espaço próprio
 const ICON_GAP := 4.0
 const NAME_H := 28.0
-const REWARD := Vector2(70.0, 30.0)
 const BOARD_INSET := 10.0
-const BOARD_EST := 170.0  # altura estimada da tábua (para o quanto da lista cabe)
-const PRIZE_W := 140.0
 const NEED := Vector2(46.0, 76.0)
-const MIN_LIST := 100.0
 const GOLD := Color("e8a33a")
-const AREA_BG := Color("9a5a36")
-const AREA_EDGE := Color("c17b48")
 
 
 static func tex(file: String) -> Texture2D:
@@ -37,67 +31,9 @@ static func tex(file: String) -> Texture2D:
 
 # --- Tela ----------------------------------------------------------------------------------
 
+## Carroça do Feirante: a mesma tela cheia da banca, com os pedidos do dia.
 static func build_cart() -> Control:
-	var model := {"tab": "orders", "selected": "", "scroll": 0, "buy_selected": "", "buy_qty": 1, "stage_key": ""}
-	var live := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
-		var body := ShopV2.body(box, "CartBoard")
-		var refresh := func() -> void: (box as SheetBuilder.LiveBox).refresh()
-		var cw := body.size.x - ShopV2.SIDE
-		var stage := ShopV2.banner_scene(box, StageScene.scene_for_screen("cart"), body)
-		var ids := GameState.cart_order_ids()
-		if ids.is_empty():
-			ShopV2.label(body, GameState.shop_error("week_cart"), Rect2(ShopV2.SIDE, 20, cw, 60), 16, "CartClosed", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER, 3, 14)
-			return
-		var buy_ids := _cart_buy_ids()
-		if buy_ids.is_empty():
-			model.tab = "orders"
-		var y := 2.0
-		var entries := [{"id": "orders", "text": "Pedidos"}]
-		if not buy_ids.is_empty():
-			entries.append({"id": "buy", "text": "Comprar"})
-		ShopV2.segmented(body, Rect2(ShopV2.SIDE, y, cw, ShopV2.FILTER_H), entries, str(model.tab), func(id: String) -> void:
-			model.tab = id
-			model.scroll = 0
-			refresh.call())
-		y += ShopV2.FILTER_H + 4.0
-		if str(model.tab) == "buy":
-			if not str(model.buy_selected) in buy_ids:
-				model.buy_selected = buy_ids[0]
-				model.buy_qty = 1
-			var plank_h := SellUi._buy_plank_height(str(model.buy_selected), cw)
-			SellUi.stage_buy(stage, "cart", str(model.buy_selected), model)
-			SellUi._buy_list(body, buy_ids, model, refresh, Rect2(ShopV2.SIDE, y, cw, ShopV2.list_bottom(body, plank_h) - y))
-			SellUi._buy_plank(body, SellUi.seller("village"), model, refresh, ShopV2.plank_rect(body, cw, plank_h), GameState.cart_day(), "cart")
-			return
-		if not str(model.selected) in ids:
-			model.selected = ids[0]
-			for id in ids:
-				if GameState.order_error(id) == "":
-					model.selected = id  # o que já dá para entregar vem escolhido
-					break
-		_cart_stage(stage, str(model.selected), model)
-		_cart_list(body, ids, model, refresh, Rect2(ShopV2.SIDE, y, cw, ShopV2.list_bottom(body, CART_DETAIL_H) - y))
-		_cart_detail(body, str(model.selected), ShopV2.plank_rect(body, cw, CART_DETAIL_H)))
-	ShopV2.mount(live, "CartScreen", "Carroça do Feirante", true)
-	return live
-
-
-## Cena da carroça com o pedido escolhido: o prato no pratinho, a plaquinha com nome e prêmio e a fala do Feirante.
-static func _cart_stage(stage: StageScene, id: String, model: Dictionary) -> void:
-	var view := GameState.cart_order_view(id)
-	if view.is_empty():
-		return
-	var scene := stage.scene_id
-	stage.track(model, "order:" + id)
-	var first: Dictionary = view.lines[0] if not view.lines.is_empty() else {}
-	stage.set_showcase(str(first.get("icon", "")), str(view.name), "%d moedas" % int(view.coins_now), "coin")
-	var reason := GameState.order_error(id)
-	if reason == "":
-		stage.say(StageScene.fala(scene, "ready"))
-	elif reason == "Já entregue":
-		stage.say(StageScene.fala(scene, "done"))
-	else:
-		stage.say(StageScene.fala(scene, "order", {"item": str(first.get("label", view.name))}))
+	return MarketStall.make("cart")
 
 
 ## Pacotes à venda na carroça; com a oferta do dia valendo, ela substitui o mesmo pacote a preço cheio.
@@ -117,70 +53,6 @@ static func _cart_buy_ids() -> Array[String]:
 			continue
 		result.append("cart_offer" if id == discounted else id)
 	return result
-
-
-static func _cart_list(body: Control, ids: Array[String], model: Dictionary, refresh: Callable, rect: Rect2) -> void:
-	var list := ShopV2.lane(body, rect, CARD_H + GAP, "Order", model)
-	var grid_w := ShopV2.lane_width(rect.size.x)
-	var height := ids.size() * CARD_H + (ids.size() - 1) * GAP
-	var grid := ShopV2.plain(list.content, "OrderGrid", Rect2(4, 4, grid_w, height))
-	for index in ids.size():
-		var id := ids[index]
-		var card := _cart_card(grid, id, id == str(model.selected), Rect2(0, index * (CARD_H + GAP), grid_w, CARD_H), func() -> void:
-			model.selected = id
-			refresh.call())
-		card.name = "Order_" + id
-	ShopV2.finish_lane(list, height + 8.0, model)
-
-
-## Cartão do pedido da carroça: nome (+ selo Especial), os pratos pedidos (ícone, ×N e o ingrediente-chave no canto), prêmio e estado.
-static func _cart_card(parent: Control, id: String, selected: bool, rect: Rect2, choose: Callable) -> Button:
-	var view := GameState.cart_order_view(id)
-	var button := ShopV2.tap(parent, "Order", rect, choose, true)
-	var face := button.get_node("Face") as Control
-	button.set_meta("selected", selected)
-	ShopV2.card_art(face, Rect2(Vector2.ZERO, rect.size), selected)
-	if selected:
-		ShopV2.plain(face, "Selected", Rect2(Vector2.ZERO, rect.size))
-	var w := rect.size.x
-	var seal_w := 0.0
-	if bool(view.special):
-		seal_w = 78.0
-		var seal := ShopV2.pill(face, Rect2(w - seal_w - 8.0, 8, seal_w, 24), "gold", "Especial", 12, "SpecialSeal")
-		(seal.get_node("Text") as Label).name = "SpecialText"
-	if bool(view.get("wood", false)):
-		# Pedido de madeira: selo com a tábua à esquerda do "Especial" (se houver). Sem estrelas, sem tipo de prato.
-		var wood_w := 34.0
-		var wood := ShopV2.pill(face, Rect2(w - seal_w - wood_w - 8.0 - (4.0 if seal_w > 0.0 else 0.0), 8, wood_w, 24), "neutral", "", 12, "WoodSeal")
-		(wood.get_node("Text") as Label).queue_free()
-		CookV2.item(wood, "plank", Vector2(wood_w / 2.0, 12), 20.0, "Picture")
-		wood.tooltip_text = "Pedido de madeira"
-		seal_w += wood_w + 4.0
-	_pin(face, Vector2(18, 19), GameState.order_error(id) == "", bool(view.special))
-	ShopV2.label(face, str(view.name), Rect2(30, 6, w - 40.0 - seal_w, 26), 14, "OrderName", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 13)
-	var at := 10.0
-	for index in view.lines.size():
-		var line: Dictionary = view.lines[index]
-		var holder := ShopV2.plain(face, "CartLine_%d" % index, Rect2(at, 38, 56, 40))
-		CookV2.item(holder, str(line.icon), Vector2(17, 20), 32.0, "Picture")
-		if str(line.with_icon) != "" and str(line.with_icon) != str(line.icon):
-			CookV2.item(holder, str(line.with_icon), Vector2(30, 31), 18.0, "WithIcon")
-		ShopV2.label(holder, "×%d" % int(line.count), Rect2(36, 10, 22, 20), 13, "Amount", CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
-		at += 58.0
-	var reward := ShopV2.pill(face, Rect2(maxf(at, 124.0), 44, 62, 28), "gold", "", 14, "Reward")
-	(reward.get_node("Text") as Label).queue_free()
-	ShopV2.coin(reward, Vector2(14, 14), 18.0)
-	CookV2.txt(reward, str(int(view.coins_now)), Rect2(25, 0, 33, 28), 14, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, ShopV2.NONE, 0, "RewardValue")
-	var reason := GameState.order_error(id)
-	var tone := "have" if reason == "" else ("neutral" if reason == "Já entregue" else "missing")
-	var status_rect := Rect2(w - STATUS_W - 8.0, 43, STATUS_W, 30)
-	if reason != "" and reason != "Já entregue":
-		_go_button(face, status_rect, _cart_target(view))
-		return button
-	var text := "Pronto" if reason == "" else "Entregue"
-	var status := ShopV2.pill(face, status_rect, tone, text, 13, "Status")
-	(status.get_node("Text") as Label).name = "StatusLabel"
-	return button
 
 
 ## Botão "Ir" (o laranja das Missões) no lugar do estado: fecha a tela e leva até onde se faz o que falta.
@@ -205,86 +77,6 @@ static func _cart_target(view: Dictionary) -> Dictionary:
 	return {"world": "house", "place": "stove"}
 
 
-## Alfinete do bilhete: verde se já dá para entregar, dourado no pedido especial, vermelho nos demais (com brilho e sombrinha).
-static func _pin(parent: Control, center: Vector2, ready: bool, special: bool) -> void:
-	var head := Panel.new()
-	head.name = "Pin"
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.size = Vector2(14, 14)
-	head.position = center - head.size / 2.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color8(58, 166, 85) if ready else (Color8(232, 163, 58) if special else Color8(214, 69, 58))
-	style.border_color = Color(0, 0, 0, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
-	style.shadow_color = Color(0, 0, 0, 0.25)
-	style.shadow_size = 2
-	style.shadow_offset = Vector2(1, 2)
-	head.add_theme_stylebox_override("panel", style)
-	parent.add_child(head)
-	var shine := ColorRect.new()
-	shine.name = "Shine"
-	shine.color = Color(1, 1, 1, 0.65)
-	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shine.size = Vector2(3, 3)
-	shine.position = Vector2(3, 3)
-	head.add_child(shine)
-
-
-## Prato pedido na tábua: quadradinho com o ícone do tipo, o ingrediente-chave no canto e "tem/precisa" (pratos que valem).
-static func _cart_need(parent: Control, line: Dictionary, index: int, rect: Rect2) -> Button:
-	var ok := int(line.have) >= int(line.count)
-	var button := ShopV2.tap(parent, "Need_%d" % index, rect, TaskHelp.open.bind("item", str(line.icon), int(line.count)))
-	button.tooltip_text = str(line.label)
-	var face := button.get_node("Face") as Control
-	CookV2.box(face, "ingredient", Rect2(2, 0, rect.size.x - 4.0, 46), 30, 0.2, "Art")
-	CookV2.item(face, str(line.icon), Vector2(rect.size.x / 2.0, 23.0), 32.0, "Picture")
-	if str(line.with_icon) != "" and str(line.with_icon) != str(line.icon):
-		CookV2.item(face, str(line.with_icon), Vector2(rect.size.x - 11.0, 11.0), 18.0, "WithIcon")
-	var holder := ShopV2.pill(face, Rect2(2, 50, rect.size.x - 4.0, 20), "have" if ok else "missing", "%d/%d" % [int(line.have), int(line.count)], 12, "Count")
-	(holder.get_node("Text") as Label).name = "CountLabel"
-	return button
-
-
-## Tábua da carroça, numa linha só: os pratos pedidos à esquerda (quadradinho com o ingrediente-chave no canto e "tem/precisa") e, à
-## direita, a pílula do bônus das estrelas / a gorjeta do truque e o botão Entregar (abre o truque da gorjeta) ou o motivo.
-## O prêmio em moedas está na plaquinha da cena.
-static func _cart_detail(body: Control, id: String, rect: Rect2) -> void:
-	var view := GameState.cart_order_view(id)
-	var data: Dictionary = Database.progression.cart_catalog[id]
-	var plank := ShopV2.plank(body, rect, "OrderDetail")
-	var x0 := ShopV2.PAD_X
-	var x1 := rect.size.x - ShopV2.PAD_X
-	var needs := mini(3, view.lines.size())
-	var delivery := ShopV2.plain(plank, "Area_delivery", Rect2(x0, ShopV2.PAD_Y, needs * 58.0, 70))
-	for index in needs:
-		_cart_need(delivery, view.lines[index], index, Rect2(index * 58.0, 0, 54, 70))
-	var right_x := x0 + needs * 58.0 + 4.0
-	var prize := ShopV2.plain(plank, "Area_prize", Rect2(right_x, ShopV2.PAD_Y, x1 - right_x, 70))
-	var note_y := 0.0
-	var mult := float(view.get("mult", 1.0))
-	if mult > 1.001:
-		var bonus := ShopV2.pill(prize, Rect2(0, note_y, 54, 20), "gold", "+%d%%" % roundi((mult - 1.0) * 100.0), 12, "StarBonus")
-		bonus.tooltip_text = "Pratos com mais estrelas pagam mais"
-		CookV2.stars(prize, 3, Vector2(60, note_y + 4.0), 12.0)
-	var trick := str(data.get("trick", ""))
-	if trick != "" and not GameState.cart_order_offer(id).is_empty():
-		var tip_y := note_y + (22.0 if mult > 1.001 else 0.0)
-		ShopV2.label(prize, "+%d com %s" % [int(data.tip), str(Database.progression.tricks[trick].name)], Rect2(0, tip_y, prize.size.x, 18), 12, "TipNote", CookV2.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
-	var action_rect := Rect2(0, prize.size.y - ShopV2.BTN_H, prize.size.x, ShopV2.BTN_H)
-	var reason := GameState.order_error(id)
-	if reason == "":
-		ShopV2.green(prize, "DeliverOrder", "Entregar", action_rect, _offer_cart_trick.bind(id, GameState.cart_day()))
-	else:
-		var help := func() -> void:
-			if reason != "Já entregue" and not view.lines.is_empty():
-				TaskHelp.open("item", str(view.lines[0].icon), int(view.lines[0].count))
-			else:
-				Events.toast_requested.emit(reason)
-		var locked := ShopV2.green(prize, "Locked_DeliverOrder", "Entregar", action_rect, help, reason)
-		locked.set_meta("reason", reason)
-
-
 static func _offer_cart_trick(id: String, day: int) -> void:
 	var offer := GameState.cart_order_offer(id)
 	if day == GameState.cart_day() and not offer.is_empty():
@@ -298,17 +90,13 @@ static func _offer_cart_trick(id: String, day: int) -> void:
 static func _finish_cart_order(id: String, day: int, offer: Dictionary) -> void:
 	var tip := int(offer.get("tip", 0)) if offer == GameState.cart_order_offer(id) else 0
 	var paid := int(GameState.cart_order_view(id).coins_now)  # antes da baixa: depois o prato já saiu do estoque
-	var scene := StageScene.scene_for_screen("cart")
-	StageScene.queue_reaction(scene, StageScene.fala(scene, "done"), "coins")
 	var error := GameState.fulfill_order(id, offer, day)
 	if error != "":
-		StageScene.clear_reaction(scene)
 		Events.toast_requested.emit(error)
 		return
+	MarketStall.news = {"paid": paid + tip, "tip": tip}  # quem conta é o Feirante, quando a carroça abre de novo
 	Events.items_gained.emit({}, paid + tip, Vector2(-1, -1))
 	Haptics.success()
-	if tip > 0:
-		Events.toast_requested.emit("Gorjeta do cliente · +%d moedas" % tip)
 
 
 static func _screen() -> Vector2:
@@ -349,21 +137,6 @@ static func _face(npc_id: String, px: float) -> TextureRect:
 
 
 ## Caixinha creme com a moeda desenhada e o valor do prêmio na parte clara.
-static func _reward_box(coins: int) -> Control:
-	var box := pill("reward", REWARD, 130, 60, "Reward")
-	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var amount := StationWood.text(str(coins), 15)
-	amount.name = "RewardValue"
-	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	amount.clip_text = true
-	box.add_child(amount)
-	var cap := REWARD.y * 130.0 / float(tex("reward").get_height())
-	amount.position = Vector2(cap - 2.0, 0.0)
-	amount.size = Vector2(REWARD.x - cap - 6.0, REWARD.y - 3.0)
-	return box
-
-
 static func _rank(id: String) -> int:
 	if GameState.order_error(id) == "":
 		return 0
@@ -398,7 +171,6 @@ static func pill(file: String, size: Vector2, cap_left: int, cap_right: int, nod
 # --- Tela v2 (casca `FramePanel`) ----------------------------------------------------------------
 
 const DETAIL_H := 164.0   # tábua fixa da entrega
-const CART_DETAIL_H := 92.0  # tábua da carroça: a entrega numa linha só (o prêmio fica na plaquinha da cena)
 const TOP_PILL_H := 40.0
 const STATUS_W := 72.0
 

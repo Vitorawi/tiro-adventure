@@ -102,6 +102,7 @@ func _run() -> void:
 			child.queue_free()
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
+	state.get("progress").seen["npc_intro:bloblo"] = true  # a apresentação da vovó abre sozinha e cobriria os toques daqui
 	Motion.reduced = true
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)

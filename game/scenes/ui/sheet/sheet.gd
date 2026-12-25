@@ -72,6 +72,9 @@ func panel_height() -> float:
 
 
 func open(title: String, content: Control) -> void:
+	# Banca e carroça: tela cheia na casca; sem ela (teste isolado) ficam aqui dentro.
+	if content is MarketStall and (content as MarketStall).open_in_shell():
+		return
 	# Lojas e encomendas (v2) moram na casca `FramePanel`; sem a casca (teste isolado) caem na folha comum.
 	if content.has_meta("frame_panel") and ShopV2.open_content(title, content):
 		return

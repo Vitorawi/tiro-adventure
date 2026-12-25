@@ -297,6 +297,21 @@ func _replace_current() -> void:
 		_queue.push_front(old)
 
 
+## Uma tela cheia abriu por cima: o aviso que estava saindo volta para a frente da fila e aparece depois dela.
+func step_aside() -> void:
+	if _current.is_empty() or str(_current.kind) == "error":
+		return
+	var old := _current
+	_replace_current()
+	if _queue.is_empty() or _queue[0] != old:
+		_queue.push_front(old)
+
+
+## A tela cheia fechou: o que esperava pode sair.
+func resume() -> void:
+	_pump()
+
+
 func _pump() -> void:
 	if not _current.is_empty():
 		if _on_screen():
@@ -307,8 +322,8 @@ func _pump() -> void:
 	if blocked.is_valid() and bool(blocked.call()):
 		# Cartão aberto: só o erro urgente passa por cima de nada (a regra vale para todos).
 		return
-	if SeedBox.current() != null and str(_queue[0].kind) != "error":
-		return  # caixa de sementes aberta: só o erro aparece; o resto espera e não cobre os canteiros
+	if (SeedBox.current() != null or MarketStall.current() != null) and str(_queue[0].kind) != "error":
+		return  # caixa de sementes ou banca aberta: só o erro aparece; o resto espera
 	_current = _queue.pop_front()
 	if str(_current.kind) == "moment":
 		_show_moment()

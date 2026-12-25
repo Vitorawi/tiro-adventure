@@ -318,6 +318,8 @@ func _screen() -> void:
 	var live2: Control = sell_ui.call("build", "village")
 	root.add_child(live2)
 	await _frames(4)
+	(_find(live2, "Buy_reel_rod_pack") as Button).pressed.emit()
+	await _frames(4)
 	check(_find(live2, "BuyItem") != null, "9: com tudo em mãos o botão Comprar aparece")
 	(_find(live2, "BuyItem") as Button).pressed.emit()
 	await _frames(4)

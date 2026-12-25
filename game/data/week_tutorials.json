@@ -335,7 +335,7 @@
           "say": "Escolha a cenoura."
         },
         {
-          "target": "QuantityRow",
+          "target": "SellSelected",
           "say": "Agora toque em Vender."
         },
         {
@@ -684,7 +684,7 @@
       "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
       "steps": [
         {
-          "target": "CartBoard",
+          "target": "OrderGrid",
           "say": "Veja o que o Feirante quer."
         },
         {
@@ -693,7 +693,7 @@
           "mute": true
         },
         {
-          "target": "@cart_shop",
+          "target": "NotebookTab_buy",
           "say": "Aqui ele também vende."
         }
       ],

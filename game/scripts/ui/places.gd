@@ -257,7 +257,7 @@ static func open_leash(route: String) -> void:
 
 
 ## Ações das salas e dos botões "Ir": "place:<id>" | "npc:<id>" | "buy:<construção>" |
-## "market:<aba>" | foco direto em "recipe:", "route:", "order:" ou "crop:" <id>.
+## "market:<aba>" ("market:sell:<item>" já com o item na cesta) | foco direto em "recipe:", "route:", "order:" ou "crop:" <id>.
 static func run(world_id: String, action: String) -> void:
 	if action == "growth":
 		GrowthUi.open()
@@ -330,7 +330,10 @@ static func run(world_id: String, action: String) -> void:
 		elif shop_id != "":
 			Events.toast_requested.emit(GameState.shop_error(shop_id))
 	elif action.begins_with("market:"):
-		var orders := action.trim_prefix("market:") == "orders"
+		var orders := action.get_slice(":", 1) == "orders"
+		if not orders and action.get_slice_count(":") > 2:  # "market:sell:<item>": a venda já com ele na cesta
+			SellUi.open_tab = "sell"
+			SellUi.open_item = action.get_slice(":", 2)
 		Events.sheet_requested.emit("Encomendas" if orders else "Vender", ProgressionUi.market_panel("orders" if orders else "sell", world_id))
 	elif action.begins_with("npc:"):
 		open_npc(action.trim_prefix("npc:"))
@@ -436,7 +439,9 @@ static func upgrade_place_action(upgrade_id: String) -> String:
 static func highlight_action(place: String) -> String:
 	if place.begins_with("friend:") or place.begins_with("friend_visit:"):
 		return place
-	if place == "" or place.begins_with("npc:") or place.begins_with("market:"):
+	if place.begins_with("market:"):
+		return "market:" + place.get_slice(":", 1)  # "market:sell:<item>" aponta o mesmo lugar
+	if place == "" or place.begins_with("npc:"):
 		return place
 	var id := place.get_slice(":", 1) if ":" in place else place
 	var spot := id
@@ -979,4 +984,7 @@ static func go(target: Dictionary) -> void:
 		if bool(target.get("collection", false)):
 			Events.sheet_requested.emit("Coleção", ProgressionUi.collection_panel())
 	elif target.has("world"):
-		Events.world_requested.emit(target.world, target.get("place", ""))
+		var place := str(target.get("place", ""))
+		if place == "market:sell" and target.has("item"):
+			place += ":" + str(target.item)
+		Events.world_requested.emit(target.world, place)
