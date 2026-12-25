@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0jnuvpwrljlq"
-path="res://.godot/imported/lais.png-170abae2e61e4b7b798447c699118bf9.ctex"
+uid="uid://brbida5i4higd"
+path="res://.godot/imported/lais_quadros.png-184962c09c21ec6daef7c19db13b0566.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/characters/iso/lais.png"
-dest_files=["res://.godot/imported/lais.png-170abae2e61e4b7b798447c699118bf9.ctex"]
+source_file="res://assets/sprites/characters/iso/lais_quadros.png"
+dest_files=["res://.godot/imported/lais_quadros.png-184962c09c21ec6daef7c19db13b0566.ctex"]
 
 [params]
 

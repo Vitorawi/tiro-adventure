@@ -64,6 +64,17 @@ func path_length() -> float:
 	return _at[_at.size() - 1] if not _at.is_empty() else 0.0
 
 
+## Quanto chão ainda falta andar (freando, só o que ela desliza até parar).
+func remaining() -> float:
+	if not _active:
+		return 0.0
+	var left := path_length() - _distance
+	if _braking or _hold > 0.0:
+		var rate := _brake_rate if _braking else cruise / BRAKE_SECONDS
+		left = minf(left, _speed * _speed / (2.0 * maxf(rate, 0.001)))
+	return left
+
+
 func start(points: PackedVector2Array, cruise_speed: float, squash: float = DEFAULT_SQUASH) -> void:
 	if points.size() < 2:
 		halt()

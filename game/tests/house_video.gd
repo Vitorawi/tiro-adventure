@@ -2,7 +2,8 @@ extends SceneTree
 ## Filme da Casa (NÃO é teste): o jogo de verdade gravado quadro a quadro, com o tempo travado em 60 por segundo.
 ## Rodar sem --headless:
 ##   godot --path game --resolution 720x1560 --fixed-fps 60 -s res://tests/house_video.gd -- --cena=comeco --quadros=<pasta>
-## Cenas: comeco (filhote, tocar no fogão, cozinhar) e completa (adulto, paredes, porta, vista de longe).
+## Cenas: comeco (filhote, tocar no fogão, cozinhar), completa (adulto, paredes, porta, vista de longe) e lais (a Laís
+## anda em todas as direções, vira, para, acena e faz carinho no Tiro).
 ## Sem --quadros só roda a cena. Os JPG saem numerados, prontos para virar vídeo.
 
 var state: Node
@@ -136,6 +137,8 @@ func _run() -> void:
 	quiet()
 	if scene == "comeco":
 		await _start_scene()
+	elif scene == "lais":
+		await _lais_scene()
 	else:
 		await _full_scene()
 	recording = false
@@ -210,6 +213,42 @@ func _start_scene() -> void:
 	quiet()
 	await walk_to(Vector2(560, 520), 3.0)
 	await wait(1.5)
+
+
+## A Laís anda até o ponto pelo caminho do jogo e para um instante.
+func lais_to(point: Vector2, seconds: float) -> void:
+	await lais().call("_go_to", room().call("nearest_floor_point", point))
+	await wait(seconds)
+
+
+func _lais_scene() -> void:
+	grant(["dog_bed", "stove", "fridge"])
+	state.growth.phase = "puppy"
+	state.call("_changed")
+	await wait(0.4)
+	quiet()
+	lais().set("_caressing", true)  # o passeio sozinho dela espera
+	lais().call("_go_to", lais().position)
+	lais().position = room().call("nearest_floor_point", Vector2(560, 470))
+	var near := float(room().get("_zoom")) * 1.5
+	recording = true
+	await wait(0.6)
+	await lais_to(Vector2(590, 610), 0.6)
+	await lais_to(Vector2(380, 660), 0.5)
+	await lais_to(Vector2(340, 500), 0.8)
+	await lais_to(Vector2(560, 480), 0.0)
+	await lais_to(Vector2(470, 690), 0.9)
+	camera(Vector2(470, 545), near, 1.0)
+	await lais_to(Vector2(480, 500), 0.8)
+	await lais_to(Vector2(560, 590), 0.0)
+	await lais_to(Vector2(400, 620), 0.6)
+	lais().call("_start_gesture", "wave", 1.2)
+	await wait(1.6)
+	dog().call("react_at", &"happy", room().call("nearest_floor_point", Vector2(500, 600)))
+	await wait(4.0)
+	lais().set("_caressing", false)
+	lais().set("_caress_rest", 0.0)
+	await caress(6.0)
 
 
 ## Parede de lembranças cheia: três fotos, a moldura e as lembranças entregues.
