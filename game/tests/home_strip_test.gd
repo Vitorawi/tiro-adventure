@@ -56,6 +56,11 @@ func step() -> Button:
 	return main.find_child("NextStep", true, false) as Button
 
 
+## O que a faixa diz agora, numa linha só.
+func said() -> String:
+	return (part("StepText") as Label).text.replace("\n", " ")
+
+
 func part(node_name: String) -> Control:
 	return step().find_child(node_name, true, false) as Control
 
@@ -249,6 +254,48 @@ func _notices() -> void:
 	main.call("set_row2_blocker", "food_wheel", false)
 	await frames()
 	check(step().is_visible_in_tree(), "fechou a roda: o passo volta")
+	# A fala de uma lição (`show_voice`): acima do passo, abaixo do aviso, e em qualquer aba.
+	var told := said()
+	step().call("show_voice", "lais", "Leve a papinha até a boquinha dele.")
+	await create_timer(0.5).timeout
+	check(said() == "Leve a papinha até a boquinha dele." and not part("StepGo").visible, "a lição fala na faixa, sem botão")
+	notice.notify("info", "Aviso no meio da lição")
+	await create_timer(0.5).timeout
+	check(said() == "Aviso no meio da lição", "o aviso passa na frente da fala")
+	notice.finish_current()
+	await create_timer(0.5).timeout
+	check(said() == "Leve a papinha até a boquinha dele.", "e a fala volta")
+	var heard := [0]
+	step().connect("voice_next", func() -> void: heard[0] += 1)
+	step().call("show_voice", "bloblo", "Guardei a colheita na sua Mochila!", "next")
+	await create_timer(0.7).timeout
+	check((part("VoiceNext") as Button).visible and ((part("VoiceNext") as Button).get_node("Caption") as Label).text == "Entendi", "a fala pode ter Entendi")
+	(part("VoiceNext") as Button).pressed.emit()
+	check(heard[0] == 1, "Entendi avisa quem ensina")
+	step().call("show_voice", "lais", "Leve a papinha até a boquinha dele.")
+	main.call("set_row2_blocker", "food_wheel", true)
+	await create_timer(0.5).timeout
+	check(step().is_visible_in_tree() and said() == "Leve a papinha até a boquinha dele.", "com a roda aberta a lição continua falando")
+	main.call("set_row2_blocker", "food_wheel", false)
+	await frames()
+	step().call("clear_voice")
+	await create_timer(0.7).timeout
+	check(said() == told and step().is_visible_in_tree(), "acabou a fala: o passo volta: " + said())
+	state.call("mark_seen", ["npc_intro:bloblo"] as Array[String])  # a conversa que abre sozinha recolheria a faixa
+	main.call("show_screen", &"map")
+	await create_timer(0.4).timeout
+	var bar := main.get_node("%WorldsScreen").find_child("WorldBar", true, false) as Control
+	check(not step().is_visible_in_tree() and is_zero_approx(bar.offset_top), "no Mapa a faixa não aparece sozinha")
+	step().call("show_voice", "lais", "Toque no + da caminha.")
+	await create_timer(0.6).timeout
+	check(step().is_visible_in_tree() and said() == "Toque no + da caminha.", "mas a lição fala nela")
+	check(is_equal_approx(bar.offset_top, 56.0), "e a pílula do mundo desce")
+	step().call("clear_voice")
+	await create_timer(0.8).timeout
+	check(not step().is_visible_in_tree() and is_zero_approx(bar.offset_top), "acabou: a faixa sai e a pílula volta")
+	main.call("show_screen", &"pet")
+	await frames()
+	check(step().is_visible_in_tree() and said() == told, "na aba do Tiro o passo está lá")
 	# Sem passo ativo: a faixa entra, mostra e sai.
 	for chapter in range(1, db.get("progression").chapters.size() + 1):
 		for id: String in state.get("progress").main_quests(chapter):

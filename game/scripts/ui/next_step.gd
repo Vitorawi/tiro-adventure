@@ -1,11 +1,13 @@
 class_name NextStep
 extends Button
-## A faixa "o jogo fala" (só na aba Tiro, abaixo da linha 1 do HUD): o próximo passo da HISTÓRIA dito por quem pede,
+## A faixa "o jogo fala" (na aba Tiro, abaixo da linha 1 do HUD): o próximo passo da HISTÓRIA dito por quem pede,
 ## com a contagem e um botão (Ir, Pegar ou Espaço). O resto da faixa abre o mini-cartão (`StepCardUi`). Os avisos
-## (`Notice`) usam a mesma faixa: ela vira, mostra e volta ao passo. O desenho é do `SpeakerStrip`.
+## (`Notice`) usam a mesma faixa: ela vira, mostra e volta ao passo. A fala das lições (`show_voice`) também, e essa
+## aparece em qualquer aba. O desenho é do `SpeakerStrip`.
 ## Só lê (`QuestGuide.current()`); quem muda o jogo é o `GameState.claim_quest` do toque.
 
 signal notice_tapped
+signal voice_next  ## tocou em "Entendi" na fala de uma lição
 
 const POS := Vector2(8.0, 86.0)
 const HEIGHT := 58.0
@@ -19,6 +21,13 @@ var shown_on_screen: bool = true:
 var strip: SpeakerStrip
 var _guide: Dictionary = {"state": "hidden", "id": ""}
 var _notice: Dictionary = {}
+var _voice: Dictionary = {}
+var _kind := ""  # o que a faixa mostrou por último: "notice", "voice" ou "step"
+var voice_row := true:  # a fala continua com a roda de comidas aberta, que recolhe só o passo
+	set(value):
+		if value == voice_row: return
+		voice_row = value
+		_sync()
 var _row_shown := true  # a linha 2 do HUD está à vista (folha, painel ou bandeja escondem a faixa junto)
 var _leaving := false
 var _queued := false
@@ -44,7 +53,7 @@ func _init() -> void:
 	beat.wait_time = 4.0
 	beat.autostart = true
 	beat.timeout.connect(func() -> void:
-		if is_visible_in_tree() and _notice.is_empty() and not Motion.reduced and _is_ready():
+		if is_visible_in_tree() and _notice.is_empty() and _voice.is_empty() and not Motion.reduced and _is_ready():
 			Motion.bounce(self))
 	add_child(beat)
 	Events.state_changed.connect(refresh)
@@ -70,6 +79,9 @@ func set_row_shown(shown: bool) -> void:
 	if shown == _row_shown:
 		return
 	_row_shown = shown
+	if _kind == "voice" and voice_row and not _voice.is_empty():
+		_sync()
+		return
 	if _row_tween:
 		_row_tween.kill()
 	if Motion.reduced or not is_inside_tree():
@@ -129,6 +141,35 @@ func has_notice() -> bool:
 	return not _notice.is_empty()
 
 
+## A fala de uma lição na faixa, dita por `npc`. Vale em qualquer aba (ordem: aviso > fala > passo) e fica até
+## `clear_voice`. Com `button` = "next" aparece "Entendi", e o toque nele emite `voice_next`.
+func show_voice(npc: String, text: String, button: String = "") -> void:
+	var next := _speaker(npc)
+	next["text"] = text
+	next["btn"] = button
+	next["btn_text"] = "Entendi" if button == "next" else ""
+	if next == _voice:
+		return
+	_voice = next
+	_queue_sync()
+
+
+func clear_voice() -> void:
+	if _voice.is_empty():
+		return
+	_voice = {}
+	_queue_sync()
+
+
+func has_voice() -> bool:
+	return not _voice.is_empty()
+
+
+## A fala está mesmo à vista? (folha, painel ou bandeja aberta recolhe a faixa: aí a lição fala perto do alvo)
+func voice_fits() -> bool:
+	return (_row_shown or voice_row) and _notice.is_empty()
+
+
 ## Várias mudanças no mesmo quadro viram uma troca só.
 func _queue_sync() -> void:
 	if _notice.is_empty():
@@ -143,15 +184,21 @@ func _sync() -> void:
 	_queued = false
 	if strip == null:
 		return
-	var step := str(_guide.state) != "hidden" and _row_shown
-	var wanted := shown_on_screen and (step or not _notice.is_empty())
-	if wanted:
+	var kind := ""
+	if shown_on_screen and not _notice.is_empty():
+		kind = "notice"
+	elif (_row_shown or voice_row) and not _voice.is_empty():
+		kind = "voice"
+	elif _row_shown and shown_on_screen and str(_guide.state) != "hidden":
+		kind = "step"
+	if kind != "":
+		_kind = kind
 		_leaving = false
 		visible = true
 		strip.staying()
-		strip.set_content(_notice if not _notice.is_empty() else _step_content())
-	elif visible and shown_on_screen and _row_shown and str(_guide.state) == "hidden" and not _leaving:
-		# Aviso sem passo ativo: a faixa sai andando depois de mostrar.
+		strip.set_content(_notice if kind == "notice" else (_voice if kind == "voice" else _step_content()))
+	elif visible and _row_shown and not _leaving and (_kind == "voice" or shown_on_screen):
+		# Acabou o aviso ou a fala e não há passo para mostrar aqui: a faixa sai andando.
 		_leaving = true
 		strip.leave(func() -> void:
 			if not _leaving:
@@ -159,26 +206,18 @@ func _sync() -> void:
 			_leaving = false
 			visible = false
 			strip.reset())
-	elif not _leaving or not shown_on_screen or not _row_shown:
+	elif not _leaving or not _row_shown or (_kind != "voice" and not shown_on_screen):
 		_leaving = false
 		visible = false
 		if str(_guide.state) == "hidden":
 			strip.reset()
 
 
-## O passo da história no formato da faixa.
-func _step_content() -> Dictionary:
-	var state := str(_guide.state)
-	var id := str(_guide.id)
-	var npc := str(_guide.npc)
+## Quem fala: plaquinha, cor e busto (ou o rosto num disco, para quem ainda não tem busto).
+static func _speaker(npc: String) -> Dictionary:
 	var def: Dictionary = Database.npcs.get(npc, {})
 	var look: Dictionary = def.get("strip", {})
-	var goal: Dictionary = _guide.goal
-	var quest: Dictionary = Database.quests.get(id, {})
-	var target := int(_guide.target)
-	var result := {"key": npc, "tag": str(look.get("tag", def.get("name", ""))), "text": str(goal.get("label", quest.get("name", ""))),
-		"fallback": str(quest.get("name", "")), "have": int(_guide.value), "need": target,
-		"btn": "go", "btn_text": "Ir"}
+	var result := {"key": npc, "tag": str(look.get("tag", def.get("name", "")))}
 	if look.has("tint"):
 		result["tint"] = look.tint
 	var bust := str(look.get("bust", ""))
@@ -186,6 +225,20 @@ func _step_content() -> Dictionary:
 		result["bust"] = load(bust)
 	else:
 		result["disc"] = ProgressionUi.npc_portrait(npc)
+	return result
+
+
+## O passo da história no formato da faixa.
+func _step_content() -> Dictionary:
+	var state := str(_guide.state)
+	var id := str(_guide.id)
+	var goal: Dictionary = _guide.goal
+	var quest: Dictionary = Database.quests.get(id, {})
+	var target := int(_guide.target)
+	var result := _speaker(str(_guide.npc))
+	result.merge({"text": str(goal.get("label", quest.get("name", ""))),
+		"fallback": str(quest.get("name", "")), "have": int(_guide.value), "need": target,
+		"btn": "go", "btn_text": "Ir"})
 	if target >= 2 and target <= 6:
 		result["pips"] = ProgressionUi.goal_icon(goal)
 	if state == "challenge":
@@ -246,6 +299,9 @@ var _claimed_at := -DOUBLE_TAP_MSEC
 
 
 func _on_action(kind: String) -> void:
+	if kind == "next":
+		voice_next.emit()
+		return
 	var id := str(_guide.id)
 	if id == "":
 		return
@@ -268,6 +324,8 @@ func _on_pressed() -> void:
 	if not _notice.is_empty():
 		notice_tapped.emit()
 		return
+	if not _voice.is_empty():
+		return  # a fala da lição só espera a pessoa fazer (ou o "Entendi")
 	var id := str(_guide.id)
 	if id == "":
 		return

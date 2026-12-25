@@ -141,7 +141,7 @@
     "invent_lesson_test",
     "pet_care_test",
     "home_care_test",
-    "home_strip_test",
+    "guide_hand_test", "home_strip_test",
     "food_wheel_test",
     "pet_anchor_test",
     "pet_feet_test",
@@ -375,7 +375,7 @@
       ],
       "tests": [
         "home_care_test",
-        "home_strip_test",
+        "guide_hand_test", "home_strip_test",
         "food_wheel_test"
       ]
     },

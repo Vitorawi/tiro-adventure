@@ -1,6 +1,7 @@
 # Home nova do Tiro
 
-**Situação (24/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a feita e publicada; próxima: E1b.**
+**Situação (24/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a pronta, ainda não publicada: vai ao ar junto
+com a E1b, porque o Vitor não quer o guia antigo (tela escura, "Entendi", "Pular") no começo.**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa

@@ -212,6 +212,11 @@ func set_row2_shown(shown: bool) -> void:
 		_row2_tween.tween_callback(func() -> void: row2.visible = false)
 
 
+## Chegada do Tiro: engrenagem, moedas e rostinho só aparecem quando ele já está em casa.
+func set_corner_shown(on: bool) -> void:
+	(get_node("TopCorner") as Control).visible = on
+
+
 func row2_shown() -> bool:
 	return _row2_shown
 
