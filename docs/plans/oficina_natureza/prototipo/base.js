@@ -28,13 +28,22 @@ const segue = (v, alvo, rapidez, dt) => alvo + (v - alvo) * Math.exp(-rapidez * 
 
 // ---------- imagens ----------
 const IMG = {};
-function carrega(nomes) {
-  return Promise.all(nomes.map(n => new Promise(ok => {
-    const i = new Image();
-    i.onload = () => { IMG[n] = i; ok(); };
-    i.onerror = () => { console.warn("faltou", n); ok(); };
-    i.src = "img/" + n + ".webp";
-  })));
+function abre(src) {
+  return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn("faltou", src); ok(null); }; i.src = src; });
+}
+// Na página publicada as imagens pequenas vêm juntas em poucas folhas (pacote.py); aqui na pasta, uma por uma.
+async function carrega(nomes) {
+  const folhas = window.FOLHAS || {};
+  const juntas = new Set(Object.values(folhas).flatMap(f => Object.keys(f)));
+  await Promise.all(Object.entries(folhas).map(async ([src, itens]) => {
+    const folha = await abre(src);
+    if (!folha) return;
+    for (const [n, [x, y, w, h]] of Object.entries(itens)) {
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(folha, x, y, w, h, 0, 0, w, h);
+      IMG[n] = c;
+    }
+  }).concat(nomes.filter(n => !juntas.has(n)).map(async n => { const i = await abre("img/" + n + ".webp"); if (i) IMG[n] = i; })));
 }
 const tem = n => !!IMG[n];
 

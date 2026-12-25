@@ -150,13 +150,12 @@ COPIAS = { "raspas": "stage/prop_shavings.png", "gruta": "lake/rock_cave.png",
     "sair": "market/tab_out.png",  "mochila": "home/home_tab_bag.png",
     "bilhete": None, "bilhete_ouro": None,
 }
-COZINHA = Path("/tmp/kit/game/assets/sprites/ui/kitchen")
 
 
 def copias():
     for n, f in COPIAS.items():
         if f is None:
-            f = COZINHA / {"bilhete": "note.png", "bilhete_ouro": "note_gold.png"}[n]
+            f = UI / "kitchen" / {"bilhete": "note.png", "bilhete_ouro": "note_gold.png"}[n]
         else:
             f = UI / f
         im = Image.open(f).convert("RGBA")
@@ -218,6 +217,18 @@ def novas():
     grava(Image.open(NOVAS / "cena_bosque.png").convert("RGB"), "bosque", 82)
 
 
+MOCHILA = ["wildflower", "ribbon", "river_shell", "color_button", "bird_feather", "golden_leaf", "moon_pebble", "bolt", "shiny_pebble"]
+
+
+def materiais():
+    """Materiais pequenos que a Mochila já tem desenhados."""
+    for n in MOCHILA:
+        im = Image.open(UI / f"bag/item_{n}.png").convert("RGBA")
+        im = cabe(im.crop(im.getbbox()), 150)
+        grava(im, "i_" + n, 88)
+        grava(lapis(im), "p_" + n, 86)
+
+
 def extras():
     """Botão laranja sem franja (o verde com outra cor), rosto do Tiro e o Sítio em volta da bancada."""
     verde = Image.open(UI / "home/mission_claim.png").convert("RGBA")
@@ -270,3 +281,4 @@ if __name__ == "__main__":
     copias()
     extras()
     novas()
+    materiais()

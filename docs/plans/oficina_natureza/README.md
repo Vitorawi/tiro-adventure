@@ -3,8 +3,21 @@
 Pedido do Vitor (25/12/2026): repensar a tela da Natureza (pegar madeira e o resto) e a da bancada, e fazer da bancada o
 **padrão de tudo que é construir** (bancada, ateliê, costura, moinho, queijaria, liquidificador).
 
-**Situação: ideia escrita, protótipo em produção. Nada disto está no jogo.** Ordem combinada: protótipo para tocar no celular →
-opinião dele → jogo → OK dele para publicar.
+**Situação (25/12/2026): protótipo pronto para tocar (`prototipo/`), esperando a opinião do Vitor. Nada disto está no jogo.**
+Ordem combinada: protótipo para tocar no celular → opinião dele → jogo → OK dele para publicar.
+
+## O protótipo
+- `prototipo/index.html` + `base.js` (desenho, toque, voos), `dados.js` (receitas e tempos do jogo), `oficina.js`, `bosque.js`,
+  `sitio.js`, `app.js` (relógio e a passagem entre os lugares). Medidas em 360 de largura. Tempo acelerado (`tempoRapido`).
+- `arte.py` recorta as folhas de `tools/art/oficina_natureza/fonte/`; `pacote.py` junta as imagens para a página publicada.
+- **Lápis = falta, cor = já tem.** Projeto no papel, encaixes, cartões da gaveta e peça na mesa seguem essa regra só.
+- **O botão do papel é sempre o próximo passo:** "Fazer tábua" (entra no pedaço que falta e volta sozinho), "Ir ao Bosque", "Fazer 2".
+- **A passagem:** a janela da oficina cresce até virar o Bosque, e a madeira volta voando por ela até os encaixes.
+- Bosque com castores (um por espaço de busca; o segundo dorme até o nível 2): tocar na coisa ou arrastar o castor até ela.
+- Quatro oficinas no mesmo modelo (Bancada, Ateliê, Costura, Moinho). A bancada tem 2 lugares sem ampliação, como no jogo; o lugar à
+  venda aparece no Ateliê. Caverna e Prado ficam trancados: serão a mesma tela.
+- Conferência: `?manual` para o relógio e `window.__proto` anda quadro a quadro. Um robô que só segue a mãozinha entregou três
+  pedidos seguidos; caminho inteiro com toque em 43 s; 360×640, 360×780, 390×844 e 412×915 olhados.
 
 ## O que incomoda hoje
 - **Bosque, Caverna e Prado** são a mesma folha de madeira por cima do mapa: barra de nível, espaços com cadeado em texto,
@@ -73,11 +86,11 @@ Nenhuma receita, tempo, vaga, preço ou `SAVE_VERSION` muda: tudo passa por `Gam
 lugar), `KitchenRail`; fundos `ui/stage/scene_*`, personagens `ui/stage/char_*`, itens de `ui/missions/` e `ui/market/`.
 
 ## Imagens que faltam (Scenario, sem resolução máxima)
-1. Três cenas em pé: Bosque, Caverna, Prado (mesmo traço do `quintal.png` do galinheiro).
+Já feitas (5 folhas, `tools/art/oficina_natureza/LISTA_DE_IMAGENS.md`): Bosque, coisas do Bosque, castor, papel e ferramentas. Faltam:
+1. Cenas em pé: Caverna, Prado (mesmo traço do `quintal.png` do galinheiro).
 2. As coisas de cada cena (tabela acima) e as pilhas prontas de cada material.
-3. Castor, toupeira e coelho: parado, trabalhando, carregando, comemorando, dormindo.
+3. Toupeira e coelho: parado, trabalhando, carregando, comemorando, dormindo.
 4. Toca de cada ajudante.
-5. Papel do projeto e ferramentas soltas (martelo, serrote, agulha, colher).
-6. Itens que ainda são pixel: lanterna, escova macia, chumbinho, girador, linha de aço, boia que brilha, roupas da costura, picolé e
+5. Itens que ainda são pixel: lanterna, escova macia, chumbinho, girador, linha de aço, boia que brilha, roupas da costura, picolé e
    suco.
-7. O Guia ilustrado (na faixa ele ainda usa o retrato de pixel).
+6. O Guia ilustrado (na faixa ele ainda usa o retrato de pixel).
