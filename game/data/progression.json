@@ -3648,7 +3648,7 @@
     },
     "piece_tiny_hook": {
       "shop": "farm_stall",
-      "name": "Anzol miudinho",
+      "name": "Anzol",
       "pieces": [
         "tiny_hook"
       ],
@@ -3658,11 +3658,11 @@
       "requirements": {
         "rod": "bamboo_rod"
       },
-      "description": "Peça da vara: boca pequena não escapa."
+      "description": "Ajuda da pesca: mais tempo para tocar no azul."
     },
     "piece_float": {
       "shop": "farm_stall",
-      "name": "Boinha alta",
+      "name": "Boinha",
       "pieces": [
         "float"
       ],
@@ -3673,7 +3673,7 @@
         "rod": "bamboo_rod",
         "fishing_level": 2
       },
-      "description": "Peça da vara: a isca fica lá em cima."
+      "description": "Ajuda da pesca: pode errar mais o caminho."
     },
     "week_pumpkin_seed": {
       "shop": "farm_stall",

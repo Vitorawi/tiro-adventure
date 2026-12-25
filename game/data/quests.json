@@ -1858,10 +1858,10 @@
   },
   "almanac_piece": {
     "npc": "bloblo",
-    "name": "A pecinha certa",
-    "dialogue": "Cada peixe tem uma pecinha que ajuda, o almanaque diz qual. Na minha banca tem o anzol miudinho!",
+    "name": "A ajuda certa",
+    "dialogue": "Cada peixe combina com uma ajuda, o almanaque diz qual. Na minha banca tem o Anzol!",
     "goals": [
-      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a peça dele"}
+      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a ajuda dele"}
     ],
     "rewards": {"coins": 10, "items": {"bait_worm": 5}},
     "kind": "line",

@@ -26,6 +26,7 @@ var float_id: String = ""
 var challenge: Dictionary = {}  ## {day, kind, have, done, seals, species}
 var met: Dictionary = {}  ## fish_id -> {seen, tried, lost, why}: o que já se viu e tentou
 var rare_wait: int = 0  ## lançamentos seguidos sem aparecer um raro (sorte que acumula)
+var lessons: Dictionary = {}  ## o que a tela já ensinou (chaves da `LakeLagoon` e da `LakeFight`)
 
 
 func reset() -> void:
@@ -49,6 +50,7 @@ func reset() -> void:
 	challenge = {}
 	met = {}
 	rare_wait = 0
+	lessons = {}
 
 
 func has_rod(id: String) -> bool:
@@ -82,7 +84,7 @@ func to_dict() -> Dictionary:
 		"tutorial": tutorial.duplicate(), "seq": seq,
 		"pieces": pieces.duplicate(), "piece": piece, "known": known.duplicate(), "streak": streak,
 		"legends": legends.duplicate(true), "floats": floats.duplicate(), "float_id": float_id, "challenge": challenge.duplicate(true),
-		"met": met.duplicate(true), "rare_wait": rare_wait,
+		"met": met.duplicate(true), "rare_wait": rare_wait, "lessons": lessons.duplicate(),
 	}
 
 
@@ -133,6 +135,7 @@ func from_dict(data: Dictionary) -> void:
 		met[id] = {"seen": bool(seen.get("seen", false)), "tried": maxi(0, int(seen.get("tried", 0))),
 				"lost": maxi(0, int(seen.get("lost", 0))), "why": str(seen.get("why", ""))}
 	rare_wait = maxi(0, int(data.get("rare_wait", 0)))
+	lessons = (data.get("lessons", {}) as Dictionary).duplicate()
 	var saved_challenge: Dictionary = data.get("challenge", {})
 	if not saved_challenge.is_empty():
 		challenge = {"day": int(saved_challenge.get("day", 0)), "kind": str(saved_challenge.get("kind", "")),

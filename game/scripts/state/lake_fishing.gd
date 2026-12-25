@@ -76,6 +76,16 @@ static func bait_of(band: String) -> String:
 	return "bait_worm"
 
 
+## Ajuda (entre as `owned`, menos a que está em uso) que resolve um erro: "off", "edge", "idle", "red", "free" (briga),
+## "far", "spit", "scare" (lagoa). "" = nenhuma.
+static func help_for_fail(why: String, owned: Array, using: String) -> String:
+	var helps: Dictionary = data().helps
+	for id: String in helps:
+		if id != using and id in owned and why in helps[id].fixes:
+			return id
+	return ""
+
+
 # --- Plano ----------------------------------------------------------------------------------------
 
 ## `opts`: {level, seed, rod, bait, piece, hour ("morning"/"afternoon"/"night"), streak, wanted: [ids],
@@ -315,6 +325,22 @@ static func rarity_chances(bait: String, hour: String, piece: String = "") -> Ar
 	return list
 
 
+## Plano de teste (DEV): só o peixe pedido na lagoa, dois dele, na dificuldade `diff` (0 calmo, 1 normal, 2 bravo). Mesmo
+## formato de `plan`, sem bolhas nem fila.
+static func trial_plan(id: String, seed_value: int, diff: float, piece := "", rod := "angler_rod") -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("trial:%d" % seed_value)
+	var band := str(species_def(id).zone)
+	var fish: Array = []
+	var front := {"raso": [], "meio": [], "fundo": []}
+	for i in 1 if id == "fish_cascudo" or is_legend(id) else 2:
+		front[band].append(_add_fish(fish, {"id": id, "keep": true}, band, rng, 0.0, false, false, {}, 1))
+		fish[-1].diff = diff
+	return {"seed": seed_value, "level": 1, "rod": rod, "bait": GOLDEN_BAIT if id == GOLDEN else bait_of(band), "piece": piece, "hour": "afternoon",
+			"streak": 0, "tutorial": false, "legend": id if is_legend(id) else "", "diff": diff, "fish": fish, "front": front,
+			"queue": {"raso": [], "meio": [], "fundo": []}, "rare": false, "bubbles": [], "chest": false}
+
+
 static func new_run(p_plan: Dictionary) -> Run:
 	return Run.new(p_plan)
 
@@ -338,6 +364,7 @@ static func replay(p_plan: Dictionary, report: Dictionary) -> Run:
 				"g": run.tap_dog()
 				"k": run.poke(float(entry[2]), float(entry[3]))
 				"b": run.set_bait(str(entry[2]))
+				"h": run.set_help(str(entry[2]))
 				"l": run.reel()
 				"o": run.drop()
 		if run.steps >= steps or run.finished():
@@ -354,6 +381,7 @@ class Run:
 	var plan: Dictionary
 	var level := 1
 	var state := "lake"  ## lake | fight | caught | escaped
+	var piece := ""  ## ajuda da vez (dá para trocar até ele morder)
 	var lake: LakeCall
 	var duel: LakeDuel  ## null até fisgar
 	var steps := 0
@@ -366,6 +394,7 @@ class Run:
 	func _init(p_plan: Dictionary) -> void:
 		plan = p_plan
 		level = int(plan.level)
+		piece = str(plan.piece)
 		for bubble: Dictionary in plan.bubbles:
 			var copy := bubble.duplicate(true)
 			copy["taken"] = false
@@ -443,6 +472,13 @@ class Run:
 			_note(["b", id])
 			lake.set_bait(id)
 
+	## Trocou a ajuda ("" = nenhuma).
+	func set_help(id: String) -> void:
+		if state == "lake" and id != piece:
+			_note(["h", id])
+			piece = id
+			lake.set_help(id)
+
 	func reel() -> void:
 		if state == "lake":
 			_note(["l"])
@@ -478,7 +514,7 @@ class Run:
 		hooked = i
 		state = "fight"
 		var row: Dictionary = plan.fish[i]
-		duel = LakeDuel.new(str(row.id), {"seed": (int(plan.seed) + 101 * (i + 1)) & 0xFFFFFFFF, "diff": float(row.diff), "help": str(plan.piece),
+		duel = LakeDuel.new(str(row.id), {"seed": (int(plan.seed) + 101 * (i + 1)) & 0xFFFFFFFF, "diff": float(row.diff), "help": piece,
 				"knots": int(row.extra_knots), "warn": float(row.warn_scale), "power": 0.5 if clean else 0.0, "safe": bool(plan.tutorial)})
 
 	## Fecha a briga na hora com o fim pedido (testes e ferramentas de teste).

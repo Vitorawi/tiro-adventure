@@ -429,7 +429,6 @@ func show_page(id: String) -> void:
 	_drop_other()
 	_clear_pop()
 	page_id = id
-	LakeGame.interest = _species(id)
 	_swap(_make_page(id))
 	_after_page()
 
@@ -732,7 +731,7 @@ func use_kit(id: String, at: Vector2) -> void:
 				where = str(TackleKit.where("piece", piece).text)
 	Haptics.tap()
 	var lake := LakeGame.current
-	if LakeGame.running() and lake.phase in ["play", "box"] and lake.run != null and lake.run.state == "aim" \
+	if LakeGame.running() and lake.phase == "play" and lake.run != null and lake.run.state == "lake" \
 			and GameState.inventory.count(GameState.fishing.bait) > 0:
 		lake.new_round()
 	show_page(page_id)  # os certos e errados mudam na hora
@@ -875,10 +874,10 @@ func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array
 	var tips := GameState.fish_tips(id)
 	var cards := [
 		{"name": "CallCard", "art": "card_blue", "head": "Como aparece" if legend else "Para chamar", "color": Color("13557d"),
-			"show": str(tips.call) != "" or legend, "kind": "call", "key": "legend" if legend else str(species.likes),
+			"show": str(tips.call) != "" or legend, "kind": "call", "key": "legend" if legend else str(species.get("likes", "")),
 			"text": "Do nível 5, um por dia. Use %s." % str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower() if legend else str(species.tip_call)},
 		{"name": "FightCard", "art": "card_orange", "head": "Para vencer", "color": Color("9a4a06"), "show": str(tips.fight) != "", "kind": "fight",
-			"key": "" if legend else str(species.move), "text": _fight_text(id) if legend else str(species.tip_fight)},
+			"key": "" if legend else str(species.get("move", "")), "text": _fight_text(id) if legend else str(species.tip_fight)},
 	]
 	for i in 2:
 		var data: Dictionary = cards[i]
@@ -895,7 +894,7 @@ func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array
 		art.position = Vector2(4, 4)
 		art.size = Vector2(160, 76)
 		holder.add_child(art)
-		var phases: Array = LakeFishing.data().legend_phases.get(id, []) if legend and str(data.kind) == "fight" else []
+		var phases: Array = LakeFishing.data().get("legend_phases", {}).get(id, []) if legend and str(data.kind) == "fight" else []
 		art.setup(str(data.kind), str(data.key), fish_tex, bait_tex, Motion.reduced, phases)
 		anim.append(art.tick)
 		_label(holder, str(data.head), Rect2(164, 6, 108, 17), 13, data.color, 1, "Head", 12)

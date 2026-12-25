@@ -279,6 +279,28 @@ func stars() -> int:
 	return 3 if knots >= knots_max else (2 if knots >= knots_max - 1 else 1)
 
 
+# Só para a tela desenhar.
+
+## Quanto da paradinha no verde já foi (0 a 1), no cabo de guerra.
+func goal_fill() -> float:
+	return clampf(_inside / float(t.flip), 0.0, 1.0) if t.has("flip") else 0.0
+
+
+## Segundos desde que o azul começou.
+func pull_clock() -> float:
+	return _pull_clock
+
+
+## Segundos com o dedo no vermelho.
+func red_hold() -> float:
+	return _red_hold
+
+
+## Segundos sem sacudir (gruda).
+func still_for() -> float:
+	return _idle_time
+
+
 func _add_tire(v: float) -> void:
 	tire = clampf(tire + v, 0.0, 1.0)
 

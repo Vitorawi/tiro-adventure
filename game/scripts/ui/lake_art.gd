@@ -148,6 +148,36 @@ static func fish_piece(id: String, pull := false) -> String:
 	return base + "_pull" if pull and has(base + "_pull") else base
 
 
+## Tamanho de cada peixe sobre a própria arte: nadando na lagoa e na briga (a arte das lendas e do dourado é bem maior).
+const SWIM_SCALE := {"fish_lambari": 0.64, "fish_barrigudinho": 0.52, "fish_cara": 0.64, "fish_tilapia": 0.7, "fish_piau": 0.68, "fish_mandi": 0.68,
+		"fish_golden": 0.4, "fish_carp": 0.7, "fish_pacu": 0.68, "fish_tambaqui": 0.72, "fish_curimbata": 0.69, "fish_matrinxa": 0.68, "fish_cascudo": 0.64,
+		"fish_traira": 0.7, "fish_tucunare": 0.7, "fish_pintado": 0.72, "fish_aruana": 0.73, "fish_pirarara": 0.76, "fish_poraque": 0.72,
+		"legend_barriguda": 0.6, "legend_relampago": 0.6, "legend_vovo": 0.64}
+const FIGHT_SCALE := {"fish_golden": 0.62, "legend_barriguda": 0.76, "legend_relampago": 0.76, "legend_vovo": 0.78}
+
+
+static func swim_scale(id: String) -> float:
+	return float(SWIM_SCALE.get(id, 0.7))
+
+
+static func fight_scale(id: String) -> float:
+	return float(FIGHT_SCALE.get(id, 1.0))
+
+
+const FLOATS := {"cork": "float_classic", "duck": "float_duck", "lily": "float_leaf", "frog": "float_wave", "firefly": "float_stars",
+		"apple": "float_strawberry", "crown": "float_paw", "golden": "float_gold"}
+
+
+## Desenho da boia escolhida (`GameState.lake_float()`).
+static func float_piece(id: String) -> String:
+	return str(FLOATS.get(id, "float_classic"))
+
+
+## A cara de frente, de quando ele encara na lagoa.
+static func face_piece(id: String) -> String:
+	return "face_" + id.trim_prefix("fish_")
+
+
 ## Solta as texturas (ao sair da lagoa: a memória do celular é pouca).
 static func release() -> void:
 	_tex.clear()

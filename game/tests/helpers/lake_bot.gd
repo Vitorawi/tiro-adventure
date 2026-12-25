@@ -1,440 +1,377 @@
 extends RefCounted
-## Robô pescador da lagoa viva: joga a `LakeFishing.Run` só pelas entradas da tela (press/drag/release/toques) e só
-## sabe o que a tela mostra, com atraso de reação e erro de gente. A mão é de gente: treme, anda a velocidade de dedo,
-## faz o gesto torto (±30% de tamanho e ritmo), às vezes solta e volta. Perfis: "beginner", "medium", "good",
-## "holder" (atrai como o médio, mas na briga só segura), "idle" (não toca) e "mover" (só arrasta a isca para lá e cá).
+## Robô pescador: joga a `LakeFishing.Run` como uma pessoa — vê com atraso, treme, se distrai, demora para soltar no vermelho.
+## Porte de `tools/lab_briga/robo_lago.js` (a lagoa) e `robo.js` (a briga), com o mesmo sorteio: com a mesma semente joga a
+## mesma partida que o robô do laboratório. Perfis: "iniciante", "medio", "bom", "vitor" (medido nas partidas do Vitor),
+## "parado" (não toca) e "so_segura" (encosta e não solta mais).
 
-const SKILLS := {
-	"holder": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 9.0, "heat_go": 9.0, "net_error": 0.14, "jump_tap": 0.0},
-	"beginner": {"react": 0.45, "jitter": 0.33, "wrong": 0.15, "heat_stop": 0.92, "heat_go": 0.6, "net_error": 0.16, "jump_tap": 0.2},
-	"medium": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
-	"idle": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
-	"mover": {"react": 0.28, "jitter": 0.35, "wrong": 0.15, "heat_stop": 0.9, "heat_go": 0.55, "net_error": 0.12, "jump_tap": 0.3},
-	"good": {"react": 0.2, "jitter": 0.2, "wrong": 0.05, "heat_stop": 0.72, "heat_go": 0.4, "net_error": 0.05, "jump_tap": 0.8},
+const STEP := 1.0 / 60.0
+const LAKE := {
+	"iniciante": {"eye": 0.26, "speed": 420.0, "shake": 9.0, "red": [0.62, 0.14], "lapse": 0.12, "back": 0.6, "bite": [0.9, 0.2], "start": 1.6},
+	"vitor": {"eye": 0.18, "speed": 700.0, "shake": 6.0, "red": [0.52, 0.11], "lapse": 0.06, "back": 0.42, "bite": [0.6, 0.14], "start": 0.9},
+	"medio": {"eye": 0.2, "speed": 600.0, "shake": 6.0, "red": [0.5, 0.1], "lapse": 0.06, "back": 0.45, "bite": [0.62, 0.14], "start": 1.0},
+	"bom": {"eye": 0.13, "speed": 1000.0, "shake": 3.0, "red": [0.36, 0.07], "lapse": 0.01, "back": 0.28, "bite": [0.42, 0.08], "start": 0.6},
+	"parado": {"none": true}, "so_segura": {"hold": true},
 }
-
-## Briga nova (argola na patinha): o robô segue a patinha com atraso, tremor e velocidade de dedo de gente, e reage
-## ao vermelho com o mesmo atraso. `mode`: "" joga, "hold" só segura parado, "none" nunca encosta.
 const DUEL := {
-	"beginner": {"delay": 0.32, "tremor": 14.0, "speed": 260.0, "mode": ""},
-	"medium": {"delay": 0.22, "tremor": 9.0, "speed": 340.0, "mode": ""},
-	"good": {"delay": 0.18, "tremor": 6.0, "speed": 420.0, "mode": ""},
-	"holder": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "hold"},
-	"idle": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "none"},
-	"untouched": {"delay": 0.22, "tremor": 0.0, "speed": 0.0, "mode": "none"},
+	"iniciante": {"delay": 0.30, "predict": 0.66, "tremor": 12.0, "speed": 330.0, "noise": 0.16, "blink": 4.5, "gap": 0.4, "red": [0.66, 0.14], "lapse": 0.12,
+			"rate": 4.0, "blue": 0.75, "grab": 0.6, "bubble": 0.2, "early": 0.45, "lie_miss": 0.35, "shake": 4.4},
+	"medio": {"delay": 0.23, "predict": 0.82, "tremor": 8.0, "speed": 460.0, "noise": 0.11, "blink": 8.0, "gap": 0.32, "red": [0.52, 0.10], "lapse": 0.07,
+			"rate": 5.4, "blue": 0.5, "grab": 0.42, "bubble": 0.5, "early": 0.72, "lie_miss": 0.15, "shake": 5.8},
+	"bom": {"delay": 0.18, "predict": 0.92, "tremor": 5.0, "speed": 620.0, "noise": 0.07, "blink": 16.0, "gap": 0.25, "red": [0.38, 0.07], "lapse": 0.025,
+			"rate": 7.0, "blue": 0.35, "grab": 0.28, "bubble": 0.8, "early": 0.9, "lie_miss": 0.05, "shake": 7.4},
+	"vitor": {"delay": 0.28, "predict": 0.68, "tremor": 11.0, "speed": 360.0, "noise": 0.15, "blink": 5.0, "gap": 0.38, "red": [0.6, 0.13], "lapse": 0.08,
+			"rate": 6.2, "blue": 0.35, "grab": 0.45, "bubble": 0.4, "early": 0.5, "lie_miss": 0.25, "shake": 5.2},
+	"parado": {"none": true}, "so_segura": {"hold": true},
 }
 
 
-class Brain extends RefCounted:
-	var cfg: Dictionary
-	var name := ""
-	var rng := RandomNumberGenerator.new()
-	var target := -1
-	var _queue: Array = []  # [hora, hold (bool), lean, tipo]
-	var _hold := false
-	var _lean := 0.0
-	var _seen := ""  # último estado observado
-	var _bite_at := -1.0
-	var _net_at := -1.0
-	var _jump_at := -1.0
-	var _jump_on := -1.0
-	var _critter_at := -1.0
-	var _dog_at := -1.0
-	var _wrong_until := -1.0
-	var _resting := false
-	var _lapse_until := -1.0
-	var _sweep := 1.0
-	var _g_time := 0.0  ## relógio do gesto
-	var _g_start := -1.0  ## quando começa (depois de ler a dica)
-	var _amp := 1.0
-	var _tempo := 1.0
-	var _pause_at := 4.0
-	var _resume_at := -1.0
-	var _tremor := Vector2.ZERO
-	var _flee_side := 0.0
-	var _swipe_left := 0
-	var gesture := ""  ## força o gesto de outro peixe (medida)
-	var duel_skill := ""  ## perfil na briga nova ("" = o do próprio robô)
-	var _memory: Array = []  # o que a tela mostrava, passo a passo
-	var _shake := Vector2.ZERO
-	var _shake_goal := Vector2.ZERO
-	var _shake_left := 0.0
-	var _press_at := -1.0
-	var _side_seen := 0.0
+## Direto no motor (testes, simulador).
+class Hand:
+	extends RefCounted
+	var run: Object
 
-	func _init(skill: String, skills: Dictionary, seed: int) -> void:
-		name = skill
-		cfg = skills[skill]
-		rng.seed = seed * 7919 + 17
+	func press() -> void:
+		run.press()
 
-	func _react() -> float:
-		return float(cfg.react) * rng.randf_range(1.0 - float(cfg.jitter), 1.0 + float(cfg.jitter) * 1.6)
+	func stick(x: float, y: float) -> void:
+		run.stick(x, y)
 
-	func _press(run: Object) -> void:
-		if not run.holding:
-			run.press(0.0)
+	func move(dx: float, dy: float) -> void:
+		run.move(dx, dy)
 
-	func _release(run: Object) -> void:
-		if run.holding:
-			run.release()
+	func release() -> void:
+		run.release()
 
-	func _pick_target(run: Object) -> void:
-		if target >= 0:
-			return
-		for one: Object in run.fish:
-			if one.ok:
-				target = one.i
-				return
 
-	## Decide as entradas deste passo.
-	func think(run: Object) -> void:
-		_pick_target(run)
-		match str(run.state):
-			"aim":
-				_aim(run)
-			"lure":
-				_bite_at = -1.0
-				_attract(run)
-			"nibble":
-				_attract(run)  # beliscada é só aviso: continuar mexendo não espanta
-			"bite":
-				_bite(run)
-			"fight":
-				_fight(run)
-			"net":
-				_net(run)
+## Pelo dedo na tela (`LakeScene`), como a pessoa: serve para fotos e vídeos, com o joystick e a corda no lugar certo.
+class Finger:
+	extends Hand
+	var scene: Object
+	var at := Vector2.ZERO
 
-	## Mordeu: depois de reagir, toca ou desliza para cima (o que der).
-	func _bite(run: Object) -> void:
-		if _bite_at < 0.0:
-			_bite_at = run.time + _react()
-			_swipe_left = 8 if rng.randf() < 0.5 else 0
-		if run.time < _bite_at:
-			return
-		if run.holding and _swipe_left > 0:
-			_swipe_left -= 1
-			run.move(rng.randf_range(-0.5, 0.5), -4.0)
+	func press() -> void:
+		if run.state == "lake":
+			at = Vector2(190.0, float(scene.height) - 112.0)
 		else:
-			_release(run)
-			_press(run)
+			at = Vector2(180.0 + run.duel.paw_x * 0.6, float(scene.height) - 105.0)
+		scene.finger_down(1, at)
 
-	func _aim(run: Object) -> void:
-		if not run.holding:
-			if run.state_time < 0.3:
-				return
-			run.press(0.0)
-			var one: Object = run.fish[maxi(0, target)]
-			run.drag((float(one.pos.x) + rng.randf_range(-20.0, 20.0) - run.aim_x) / float(run.d.control.gain))
+	func stick(x: float, y: float) -> void:
+		at = Vector2(scene.lagoon.joy_at) + Vector2(x, y) * 40.0 if scene.lagoon.joy_on else at + Vector2(x, y) * 6.0
+		scene.finger_move(1, at)
+
+	func move(dx: float, dy: float) -> void:
+		at += Vector2(dx, dy) / 1.2
+		scene.finger_move(1, at)
+
+	func release() -> void:
+		scene.finger_up(1)
+
+
+var hand: Hand
+var name := "medio"
+var lake_brain: LakeBrain
+var duel_brain: DuelBrain
+var _lake_of: Object
+var _duel_of: Object
+
+
+func _init(profile := "medio", scene: Object = null) -> void:
+	name = profile
+	if scene == null:
+		hand = Hand.new()
+	else:
+		hand = Finger.new()
+		(hand as Finger).scene = scene
+
+
+## Antes de cada passo.
+func think(run: Object) -> void:
+	hand.run = run
+	if run.state == "lake":
+		if _lake_of != run.lake:
+			_lake_of = run.lake
+			lake_brain = LakeBrain.new(name, int(run.plan.seed), hand)
+		lake_brain.think(run.lake)
+	elif run.state == "fight":
+		if _duel_of != run.duel:
+			_duel_of = run.duel
+			duel_brain = DuelBrain.new(name, int(run.plan.seed), hand)
+		duel_brain.think(run.duel)
+
+
+# --- A lagoa --------------------------------------------------------------------------------------------------------
+
+class LakeBrain:
+	extends RefCounted
+	var c: Dictionary
+	var r: LakeRng
+	var hand: Hand
+	var down := 1.0
+	var up := -1.0
+	var seen: Array = []
+	var wave := 0.0
+	var was := ""
+	var alarm := false
+	var touch_at := 0.0
+	var tx := 0.0
+	var ty := 0.0
+
+	func _init(profile: String, seed_value: int, p_hand: Hand) -> void:
+		c = LAKE[profile]
+		r = LakeRng.new(seed_value * 7907 + 3)
+		hand = p_hand
+		down = float(c.get("start", 1.0))
+		wave = r.next() * 6.0
+
+	func gauss() -> float:
+		var a := sqrt(-2.0 * log(1.0 - r.next()))
+		return a * cos(TAU * r.next())
+
+	func think(d: Object) -> void:
+		var t: float = d.time
+		if c.has("none"):
+			return
+		if c.has("hold"):
+			if not d.holding and t > 0.5:
+				hand.press()
+			return
+		if d.phase == "bite":
+			if was != "bite":
+				touch_at = t + maxf(0.2, float(c.bite[0]) + gauss() * float(c.bite[1]))
+			was = "bite"
+			if t >= touch_at:
+				hand.press()
+			return
+		was = d.phase
+		var call: Object = d.dance
+		if d.danger() > 0:
+			if not alarm:
+				alarm = true
+				up = t + maxf(0.14, float(c.red[0]) + gauss() * float(c.red[1]))
+				if r.next() < float(c.lapse):
+					up += 0.45
+			if d.holding and t >= up:
+				hand.release()
+			if not d.holding:
+				down = 1e9
+			return
+		if alarm:
+			alarm = false
+			down = t + float(c.back) * (0.7 + 0.6 * r.next())
+		# Aonde levar a isca: a patinha (com atraso de olho) ou o peixe mais perto que gosta dela.
+		var goal := Vector2(180.0, (d.top() + d.bottom()) * 0.5)
+		if call != null:
+			goal = Vector2(call.paw_x, call.paw_y - float(d.base.hang))
 		else:
-			run.release()
-
-
-	## Leva a isca na direção de `goal` na velocidade do dedo, tremendo um pouco.
-	func _finger(run: Object, goal: Vector2, speed: float = 260.0) -> void:
-		_press(run)
-		_tremor = (_tremor * 0.9 + Vector2(rng.randfn(0.0, 0.9), rng.randfn(0.0, 0.9))).limit_length(5.0)
-		var from := Vector2(run.lure_target_x, run.lure_target_y)
-		var step := (goal + _tremor - from).limit_length(speed * (1.0 / 60.0))
-		if step.length() >= 0.3:
-			var gain := float(run.d.control.gain)
-			run.move(step.x / gain, step.y / gain)
-
-	## Ponto de partida do gesto: o lugar marcado, senão perto do peixe.
-	func _base(run: Object, one: Object, likes: String) -> Vector2:
-		# Gesto forçado (medida): vai para o lugar desse gesto, como faria quem leu a dica errada.
-		var real: String = one.likes
-		one.likes = likes
-		var zone: Rect2 = run.zone_of(one)
-		one.likes = real
-		var span: Vector2 = run._span()
-		var x := clampf(one.home.x, -115.0, 135.0)
-		var y := clampf(one.home.y, span.x + 30.0, span.y - 30.0)
-		if zone.has_area():
-			x = clampf(x, zone.position.x + 40.0, zone.end.x - 40.0)
-			y = clampf(zone.get_center().y, span.x, span.y)
-			if likes == "still_bottom" or likes == "drag_bottom":
-				y = span.x if zone.end.y < span.x else minf(span.y, zone.end.y) - 25.0
-		elif likes == "near_top":
-			y = span.x + 40.0
-		elif likes == "still_bottom" or likes == "drag_bottom":
-			y = span.y - 25.0
-		if likes == "still_bottom":
-			# "No chão" é longe de pedra, planta e tronco.
-			var lure_was: Vector2 = run.lure
-			for shift: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0, 100.0, -100.0, 130.0, -130.0, 160.0, -160.0, 200.0, -200.0, 250.0, -250.0]:
-				var at := clampf(x + shift, -135.0, 160.0)
-				run.lure = Vector2(at, y)
-				var busy: bool = run._by_spot(one.band)
-				run.lure = lure_was
-				if not busy:
-					x = at
-					break
-		return Vector2(x, y)
-
-	## Cada jeito é um gesto do dedo, feito como gente faz.
-	func _attract(run: Object) -> void:
-		if name == "idle":
+			var near := 1e9
+			for f: Object in d.fish:
+				if f.front and f.rest <= 0.0:
+					var gap := Vector2(f.x - d.bait_x, f.y - d.bait_y).length()
+					if gap < near:
+						near = gap
+						goal = Vector2(f.x + (70.0 if f.x < d.bait_x else -70.0), f.y - 14.0)
+		seen.append([t, goal.x, goal.y])
+		while seen.size() > 2 and float(seen[1][0]) <= t - float(c.eye):
+			seen.pop_front()
+		if not d.holding:
+			if t >= down:
+				hand.press()
+				tx = 0.0
+				ty = 0.0
 			return
-		if name == "mover":
-			_reposition(run)
+		# Polegar no joystick: aponta para onde quer ir, com velocidade limitada e tremendo no ângulo.
+		wave += STEP * 5.0
+		var ex: float = seen[0][1] - d.bait_x
+		var ey: float = seen[0][2] - d.bait_y
+		var far := sqrt(ex * ex + ey * ey)
+		var angle := atan2(ey, ex) + sin(wave * 0.7) * float(c.shake) * 0.028
+		var m := minf(1.0, 0.0 if far < 10.0 else 0.25 + far / 62.0)
+		var mx := cos(angle) * m - tx
+		var my := sin(angle) * m - ty
+		var l := sqrt(mx * mx + my * my)
+		var step := float(c.speed) / 44.0 * STEP * 0.8
+		tx += mx / l * step if l > step else mx
+		ty += my / l * step if l > step else my
+		hand.stick(tx, ty)
+
+
+# --- A briga --------------------------------------------------------------------------------------------------------
+
+class DuelBrain:
+	extends RefCounted
+	var c: Dictionary
+	var r: LakeRng
+	var hand: Hand
+	var mem: Array = []
+	var hist: Array = []
+	var sync := false
+	var was_air := false
+	var fog := Vector2.ZERO  ## (erro, quanto falta)
+	var shake := Vector2.ZERO
+	var shake_to := Vector2.ZERO
+	var shake_left := 0.0
+	var blink_at := 0.0
+	var blink_end := -1.0
+	var bias := 0.0
+	var release_at := -1.0
+	var press_at := 0.6
+	var swipe := 0.0
+	var pull_from := -1.0
+	var lie := {}
+	var lie_to := 0.0
+	var want_prize := -1  ## -1 não decidiu, 0 não, 1 sim
+	var was_danger := 0
+	var tapping := false
+
+	func _init(profile: String, seed_value: int, p_hand: Hand) -> void:
+		c = (DUEL[profile] as Dictionary).duplicate(true)
+		r = LakeRng.new(seed_value * 104729 + 7)
+		hand = p_hand
+		if not c.has("none") and not c.has("hold"):  # cada partida é um dia: melhor ou pior que a média
+			var day := 0.78 + 0.5 * r.next()
+			for key: String in ["delay", "tremor", "noise", "gap", "lapse", "grab", "blue"]:
+				c[key] *= day
+			c.blink /= day
+			c.red = [float(c.red[0]) * (0.7 + 0.3 * day), c.red[1]]
+			c.rate /= sqrt(day)
+			c.shake /= sqrt(day)
+		blink_at = 2.0 + r.next() * 6.0
+
+	func gauss() -> float:
+		var a := sqrt(-2.0 * log(1.0 - r.next()))
+		return a * cos(TAU * r.next())
+
+	## Bate o dedo na tela no ritmo dele.
+	func beat(d: Object) -> void:
+		swipe += STEP * float(c.rate)
+		if fmod(swipe, 1.0) < 0.45:
+			if not d.holding:
+				hand.press()
+		elif d.holding:
+			hand.release()
+
+	func think(d: Object) -> void:
+		if c.has("none"):
 			return
-		if _g_start < 0.0 or run.state_time == 0.0:
-			_g_start = run.time + rng.randf_range(0.3, 1.2)
-			_g_time = 0.0
-			_amp = rng.randf_range(0.7, 1.3)
-			_tempo = rng.randf_range(0.7, 1.3)
-			_pause_at = rng.randf_range(3.5, 7.0)
-		if run.time < _g_start:
+		if c.has("hold"):
+			if not d.holding:
+				hand.press()
 			return
-		if _resume_at >= 0.0:
-			if run.time < _resume_at:
+		mem.append({"x": d.paw_x, "y": d.paw_y, "vx": (d.paw_x - d.paw_px) / STEP, "vy": (d.paw_y - d.paw_py) / STEP, "ghosts": d.ghosts.duplicate(true),
+				"goal": d.goal_x if d.goal_on else 0.0, "stuck": d.stuck, "prize": d.prize.duplicate(), "air": d.mode == "hop"})
+		if mem.size() > roundi(float(c.delay) / STEP) + 1:
+			mem.pop_front()
+		var seen: Dictionary = mem[0]
+		shake_left -= STEP
+		if shake_left <= 0.0:
+			shake_left = 0.12 + 0.18 * r.next()
+			var a := r.next() * 6.283
+			var m := r.next() * float(c.tremor)
+			shake_to = Vector2(cos(a) * m, sin(a) * m)
+		shake += (shake_to - shake) * minf(1.0, 90.0 * STEP / maxf(1.0, (shake_to - shake).length()))
+
+		var danger: int = d.danger()
+		if danger > 0 and was_danger == 0:
+			var lapse := 0.45 if r.next() < float(c.lapse) else 0.0
+			# Nas faíscas dá para contar e soltar no ritmo: quem joga adianta um terço da reação.
+			release_at = d.time + maxf(0.12, float(c.red[0]) * (0.67 if not d.charge.is_empty() else 1.0) + gauss() * float(c.red[1])) + lapse
+			press_at = -1.0
+		if danger == 0 and was_danger > 0:
+			press_at = d.time + maxf(0.08, float(c.grab) * (0.7 + 0.6 * r.next()))
+		was_danger = danger
+		if danger > 0:
+			if d.time < release_at:  # até perceber, continua fazendo o que fazia
+				if tapping:
+					beat(d)
 				return
-			_resume_at = -1.0
-		var one: Object = run.fish[maxi(0, target)]
-		if not one.present:
+			tapping = false
+			if d.holding:
+				hand.release()
 			return
-		var likes := str(gesture if gesture != "" else one.likes)
-		var base := _base(run, one, likes)
-		if run.state == "nibble":
-			base = run.lure
-		# Chega perto (um dedo leva a isca devagar e sem pressa).
-		if _g_time == 0.0 and likes not in ["flee", "fast_flee"] and run.lure.distance_to(base) > 26.0:
-			_finger(run, base, 150.0)
+		if d.phase == "pull":
+			if pull_from < 0.0:
+				pull_from = d.time + float(c.blue) * (0.8 + 0.5 * r.next())
+				tapping = false
+			if d.time >= pull_from:
+				tapping = true
+				beat(d)
 			return
-		_g_time += 1.0 / 60.0
-		if _g_time >= _pause_at:
-			_pause_at += rng.randf_range(3.5, 7.0)
-			_resume_at = run.time + rng.randf_range(0.3, 0.8)
-			_amp = rng.randf_range(0.7, 1.3)
-			_tempo = rng.randf_range(0.7, 1.3)
-			_release(run)
+		pull_from = -1.0
+		if not d.holding:
+			if press_at < 0.0:
+				press_at = d.time + float(c.grab)
+			if d.time >= press_at:
+				hand.press()
+				press_at = -1.0
 			return
-		var t := _g_time
-		match likes:
-			"hops":
-				_finger(run, base + Vector2(0.0, 22.0 * _amp * sin(TAU * t / (0.85 * _tempo))), 230.0)
-			"slow_rise":
-				var cycle := 1.9 * _tempo
-				var k := fposmod(t, cycle) / cycle
-				var high := 75.0 * _amp
-				var y := base.y + high * 0.5 - high * k / 0.8 if k < 0.8 else base.y - high * 0.5 + high * (k - 0.8) / 0.2
-				_finger(run, Vector2(base.x, y), 260.0)
-			"drag_bottom":
-				_finger(run, base + Vector2(42.0 * _amp * sin(TAU * t / (1.8 * _tempo)), 0.0), 200.0)
-			"fast_side":
-				_finger(run, base + Vector2(36.0 * _amp * sin(TAU * t / (0.9 * _tempo)), 0.0), 320.0)
-			"flee", "fast_flee":
-				var fast := likes == "fast_flee"
-				if _flee_side == 0.0:
-					_flee_side = 1.0 if run.lure.x >= one.pos.x else -1.0
-				# Vira na parede ou depois de um trecho comprido.
-				if run.lure.x >= 135.0 or (run._leg_x > 135.0 and _flee_side > 0.0):
-					_flee_side = -1.0
-				elif run.lure.x <= -110.0 or (run._leg_x < -135.0 and _flee_side < 0.0):
-					_flee_side = 1.0
-				var speed := (110.0 if fast else 55.0) * _tempo
-				_finger(run, Vector2(run.lure.x + _flee_side * 20.0, clampf(one.pos.y, run._span().x, run._span().y)), speed)
-			"still_then_pull":
-				var cycle := 2.1 * _tempo
-				var k := fposmod(t, cycle)
-				if k < cycle - 0.5:
-					_finger(run, base + Vector2(0.0, 25.0), 90.0)
-				else:
-					_finger(run, base + Vector2(0.0, 25.0 - 70.0 * _amp), 420.0)
-			_:
-				if run.lure.distance_to(base) > 14.0:
-					_finger(run, base, 120.0)
-				else:
-					_finger(run, run.lure, 40.0)
-
-	## Só reposiciona: arrasta a isca de um lado ao outro, sem parar e sem gesto nenhum.
-	func _reposition(run: Object) -> void:
-		var span: Vector2 = run._span()
-		if absf(run.lure.x - 130.0 * _sweep) < 12.0:
-			_sweep = -_sweep
-		var y := lerpf(span.x, span.y, 0.5 + 0.12 * sin(run.time * 0.7))
-		_finger(run, Vector2(130.0 * _sweep, y), 170.0)
-
-	## Briga nova: segue o que viu há `delay` segundos.
-	func _duel(run: Object) -> void:
-		var duel: Object = run.duel
-		var cfg_duel: Dictionary = DUEL.get(duel_skill if duel_skill != "" else name, DUEL.medium)
-		if str(cfg_duel.mode) == "none":
-			_release(run)
+		if d.phase != "play":
 			return
-		if str(cfg_duel.mode) == "hold":
-			# Só segura: encosta uma vez e nunca mais mexe nem solta.
-			if run.holding and not duel.holding:
-				run.release()
+		# Distração: o dedo para por um instante.
+		if d.time > blink_at:
+			blink_end = d.time + float(c.gap) * (0.6 + 0.8 * r.next())
+			blink_at = blink_end + float(c.blink) * (0.5 + r.next())
+		if d.time < blink_end:
+			return
+		if d.style == "stuck":
+			if seen.stuck:
+				swipe += STEP * float(c.shake) / 2.0
+				hand.move(sin(swipe * TAU) * 30.0 * float(c.shake) * STEP * 3.1, 0.0)
 			else:
-				_press(run)
+				hand.move(-d.ring_x * 0.1, 0.0)
 			return
-		var step := 1.0 / 60.0
-		_memory.append([duel.paw, str(duel.phase)])
-		var late := int(round(float(cfg_duel.delay) / step))
-		if _memory.size() > late + 1:
-			_memory.pop_front()
-		if _memory.size() <= late:
-			return
-		var paw: Vector2 = _memory[0][0]
-		var phase := str(_memory[0][1])
-		# Tremor de mão: um desvio que passeia.
-		_shake_left -= step
-		if _shake_left <= 0.0:
-			_shake_left = rng.randf_range(0.12, 0.3)
-			_shake_goal = Vector2.from_angle(rng.randf() * TAU) * rng.randf() * float(cfg_duel.tremor)
-		_shake = _shake.move_toward(_shake_goal, 90.0 * step)
-		if phase in ["warn", "red"]:
-			_release(run)
-			_press_at = -1.0
-			return
-		if not duel.holding:
-			if run.holding:
-				run.release()  # o dedo que fisgou não conta
-				return
-			if _press_at < 0.0:
-				_press_at = run.time + rng.randf_range(0.05, 0.2)
-			if run.time >= _press_at:
-				run.press(0.0)
-				_press_at = -1.0
-			return
-		var goal: Vector2 = paw
-		if duel.trick == "tug" and phase != "tired":
-			# Puxa o dedo para além do verde, contra o lado para onde ele leva a patinha.
-			if absf(paw.x) > 14.0:
-				_side_seen = signf(paw.x)
-			goal = Vector2(-_side_seen * 36.0 if _side_seen != 0.0 else 0.0, 0.0)
-		var move := (goal + _shake - (duel.ring as Vector2)).limit_length(float(cfg_duel.speed) * step)
-		if move.length() >= 0.3:
-			run.move(move.x, move.y)
-
-	## O que a tela mostra agora -> o que fazer (entra em vigor depois do tempo de reação).
-	func _plan_fight(run: Object) -> void:
-		var f: Object = run.fight
-		var mood := str(f.mood)
-		var key := "%s:%d:%s:%d:%d" % [mood, f.run_dir, str(f.warn_left > 0.0), f.warn_dir, int(f.snagged)]
-		if key == _seen:
-			return
-		_seen = key
-		var hold := true
-		var lean := 0.0
-		var dir := 0
-		var kind := mood
-		if f.warn_left > 0.0:
-			kind = str(f.warn_kind)
-			dir = f.warn_dir
-		elif mood in ["run", "jerk", "wrap"]:
-			dir = f.run_dir
-		match kind:
-			"run", "jerk", "wrap", "feint":
-				lean = -float(dir)
-			"dive", "jump", "shock", "sleep":
-				hold = false
-		if f.snagged:
-			lean = -float(f.snag_side)
-			hold = true
-		var at: float = run.time + _react()
-		if f.warn_left > 0.0 and rng.randf() < float(cfg.wrong):
-			# Erro de gente: vai para o lado errado (ou não solta) e corrige quando a linha muda de cor.
-			var fix := at + rng.randf_range(0.6, 1.3)
-			_queue.append([at, true, -lean if lean != 0.0 else 0.0])
-			_queue.append([fix, hold, lean])
+		var goal := Vector2.ZERO
+		if d.style == "tug":  # puxa contra a sobra: posição, velocidade e a força do peixe que foi sentindo
+			var off: float = seen.x + seen.vx * float(c.delay) * float(c.predict) - seen.goal
+			bias = clampf(bias + off * STEP * 2.2, -46.0, 46.0)
+			goal = Vector2(seen.x - clampf(off * 1.1 + seen.vx * 0.1 + bias, -70.0, 70.0), 0.0)
 		else:
-			_queue.append([at, hold, lean])
+			goal = _follow(d, seen)
+		var dx: float = goal.x + shake.x - d.ring_x
+		var dy: float = goal.y + shake.y - d.ring_y
+		var length := sqrt(dx * dx + dy * dy)
+		var most := float(c.speed) * STEP
+		var f := most / length if length > most else 1.0
+		if length * f >= 0.3:
+			var n := 1.0 + gauss() * float(c.noise) * 2.2
+			var w := gauss() * float(c.noise)
+			hand.move((dx * n - dy * w) * f, (dy * n + dx * w) * f)
 
-	func _fight(run: Object) -> void:
-		var f: Object = run.fight
-		if run.duel != null:
-			_duel(run)
-			return
-		if name == "holder":
-			_press(run)
-			return
-		_plan_fight(run)
-		while not _queue.is_empty() and run.time >= float(_queue[0][0]):
-			var order: Array = _queue.pop_front()
-			_hold = bool(order[1])
-			_lean = float(order[2])
-		# Linha quente: alivia.
-		if run.line.heat >= float(cfg.heat_stop) and not _resting and _lapse_until < 0.0:
-			_resting = true
-			_lapse_until = run.time + _react()
-		if _resting and run.line.heat <= float(cfg.heat_go):
-			_resting = false
-			_lapse_until = -1.0
-		var hold := _hold
-		if _resting and run.time >= _lapse_until:
-			hold = false
-		if f.mood == "tired" and f.warn_left <= 0.0 and run.line.heat < 0.95:
-			hold = true
-		var lean := _lean
-		if f.mood == "stuck" and f.warn_left <= 0.0:
-			hold = run.line.heat < float(cfg.heat_stop)
-			lean = 1.0 if fposmod(run.time, 0.6) < 0.3 else -1.0
-		if f.mood == "jump" and f.warn_left <= 0.0:
-			if _jump_on < 0.0:
-				_jump_on = run.time
-				_jump_at = run.time + f.mood_dur * 0.5 + rng.randfn(0.0, 0.08) if rng.randf() < float(cfg.jump_tap) else 1.0e9
-			if run.time >= _jump_at:
-				_release(run)
-				_press(run)
-				_release(run)
-				_jump_at = 1.0e9
-				return
-		else:
-			_jump_on = -1.0
-		if hold:
-			_press(run)
-			if absf(lean - f.lean) > 0.05:
-				run.drag((lean - f.lean) * float(run.d.control.lean_u))  # na briga só o lado conta
-		else:
-			_release(run)
-		if f.power >= 1.0:
-			if _dog_at < 0.0:
-				_dog_at = run.time + _react()
-			elif run.time >= _dog_at and f.mood in ["run", "calm"]:
-				run.tap_dog()
-				_dog_at = -1.0
-		for critter: Object in run.critters:
-			if critter.active and not critter.leaving:
-				if _critter_at < 0.0:
-					_critter_at = run.time + _react() + 0.3
-				elif run.time >= _critter_at:
-					run.tap_at(critter.pos)
-					_critter_at = -1.0
-
-	func _net(run: Object) -> void:
-		var one: Object = run.fish[run.hooked]
-		if run.holding:
-			run.release()
-			return
-		if run.state_time < 0.5:
-			return
-		# Mira o toque: prevê onde o peixe estará, com erro de tempo.
-		if _net_at < 0.0:
-			var x: float = one.pos.x - run.net.center
-			var soon: float = x + one.vel.x * 0.12
-			if absf(soon) < 14.0 and absf(soon) < absf(x) + 0.1:
-				_net_at = run.time + absf(rng.randfn(0.12, float(cfg.net_error)))
-		elif run.time >= _net_at:
-			run.press(0.0)
-			_net_at = -1.0
-
-
-## Joga uma linha inteira até pegar, escapar ou passar do tempo. Devolve {run, bite_at (s até a mordida; -1 = nunca)}.
-static func play(plan: Dictionary, skill: String, seed: int, target: int = -1, max_seconds: float = 240.0) -> Dictionary:
-	var motor: GDScript = load("res://scripts/state/lake_fishing.gd")
-	var run: Object = motor.call("new_run", plan)
-	var brain := Brain.new(skill, SKILLS, seed)
-	brain.target = target
-	var bite_at := -1.0
-	var fight_from := -1.0
-	while not run.finished() and run.time < max_seconds:
-		brain.think(run)
-		run.step()
-		if bite_at < 0.0 and run.state == "bite":
-			bite_at = run.time
-		if fight_from < 0.0 and run.state == "fight":
-			fight_from = run.time
-		run.events.clear()
-	return {"run": run, "bite_at": bite_at, "fight": run.fight.time if fight_from >= 0.0 else -1.0}
+	func _follow(d: Object, seen: Dictionary) -> Vector2:
+		var ahead := float(c.delay) * float(c.predict)
+		var goal := Vector2(seen.x + seen.vx * ahead, seen.y + seen.vy * ahead)
+		hist.append(Vector2(d.paw_x, d.paw_y))
+		if hist.size() > 5:
+			hist.pop_front()
+		var air: bool = d.mode == "hop"
+		if d.style == "hops":  # viu o fantasma e pula junto, ou é pego de surpresa
+			if air and not was_air:
+				sync = r.next() < float(c.early)
+			was_air = air
+			if sync and (air or seen.air):
+				goal = hist[0]
+		if d.style == "fake" and not (seen.ghosts as Array).is_empty():
+			var ghost: Dictionary = seen.ghosts[0]
+			var fake := bool(ghost.get("fake", false))
+			var key := "%s:%s" % [ghost.x, fake]
+			if lie.is_empty() or lie.key != key:
+				lie = {"key": key, "wrong": r.next() < float(c.lie_miss)}
+			lie_to = ghost.x if fake == bool(lie.wrong) else (-ghost.x if absf(seen.x) < 28.0 else seen.x)
+			goal = Vector2(seen.x + signf(lie_to - seen.x) * 9.0, seen.y)
+		elif d.style == "fake" and not lie.is_empty() and air:
+			goal = hist[0] if not lie.wrong else Vector2(lie_to, seen.y)
+		elif d.ghosts.is_empty() and not air:
+			lie = {}
+		if d.hidden:  # no lodo só vê as bolhas: erro que passeia
+			fog.y -= STEP
+			if fog.y <= 0.0:
+				fog = Vector2((r.next() * 2.0 - 1.0) * (10.0 + float(c.tremor) * 1.4), 0.35)
+			goal.x += fog.x
+		if not (seen.prize as Dictionary).is_empty() and seen.prize.y < 34.0 and seen.prize.y > -50.0:
+			if want_prize < 0:
+				want_prize = int(r.next() < float(c.bubble))
+			if want_prize == 1:
+				goal = Vector2(seen.prize.x, seen.prize.y)
+		elif (seen.prize as Dictionary).is_empty():
+			want_prize = -1
+		return goal
