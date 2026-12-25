@@ -147,7 +147,7 @@ func _calm() -> bool:
 
 
 func _free() -> bool:
-	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and CookPanel.current() == null and MissionTalk.current() == null
+	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and BuyBalloon.current() == null and CookPanel.current() == null and MissionTalk.current() == null
 
 
 func _enter(next_beat: int) -> void:

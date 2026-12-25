@@ -1322,7 +1322,6 @@
         "game/tests/food_lesson_test.gd",
         "game/tests/secret_stew_test.gd",
         "game/scripts/ui/lesson_guide.gd",
-        "game/scripts/ui/paw_card.gd",
         "game/scripts/ui/meal_review.gd",
         "game/scripts/ui/meal_ui.gd",
         "game/tests/meal_ui_test.gd",
