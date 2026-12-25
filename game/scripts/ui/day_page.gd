@@ -13,8 +13,13 @@ const NIGHT := preload(DIR + "night.webp")
 const SHADER := preload("res://assets/shaders/day_night.gdshader")
 const BOWLS := {"done": "bowl_full", "stored": "bowl_stored"}
 const SHEET := 262.0
-const BOWL := 86.0
-const PAW := 92.0
+const BOWL := Vector2(90.0, 67.5)  # o recorte da tigela; a base dela fica a 95% da altura
+const PAW := 80.0
+## O Tiro com fome: um sonho com comida na cabeça e um teatrinho que se repete (olha, fareja a tigela vazia, late).
+const DREAM := Vector2(100.0, 66.0)
+const DREAM_SECONDS := 1.9
+const ACT_SECONDS := 6.4
+const SNIFF := Vector2(1.9, 4.0)  # de quando a quando ele está com o focinho na tigela
 
 var lesson := ""  # "", "first" (aula da história: dá a patinha de presente) ou "again" (rever)
 var talk: PageTalk
@@ -34,6 +39,10 @@ var _order: Array = []
 var _signature := ""
 var _entered := false
 var _clock := 0.0
+var _act := 0.0         # em que ponto do teatrinho da fome ele está
+var _act_step := ""
+var _dream: Control      # a nuvem com a comida que ele imagina (só com fome)
+var _dream_item := -1
 var _shown: Dictionary = {}  # metade -> já apareceu na tela (a aula mostra uma de cada vez)
 var _paw_on := true
 var _sheet_on := true
@@ -198,7 +207,7 @@ func _place_scene() -> void:
 	var cut := (side - size.x) / 2.0 / side
 	_paint.set_shader_parameter("window", Vector2(cut, 1.0 - cut))
 	_set_split(_split)
-	var floor_y := lerpf(small - 38.0, _bottom - 46.0, _zoom)
+	var floor_y := lerpf(small - 44.0, _bottom - 52.0, _zoom)
 	var talking := lesson != ""
 	for period: String in _order:
 		var half := _scene.find_child("Slot_" + period, false, false)
@@ -212,7 +221,7 @@ func _place_scene() -> void:
 		var ground := half.get_node("Floor") as Control
 		ground.position = Vector2(_center_x(period), floor_y)
 		ground.scale = Vector2.ONE * lerpf(1.0, 1.25, _zoom)
-	_paw.position = Vector2(size.x / 2.0, lerpf(floor_y - PAW / 2.0 - 6.0, floor_y - 235.0, _zoom)) - _paw.pivot_offset
+	_paw.position = Vector2(size.x / 2.0, lerpf(floor_y - PAW / 2.0 - 43.0, floor_y - 235.0, _zoom)) - _paw.pivot_offset
 	_paw.scale = Vector2.ONE * _paw_size()
 
 
@@ -246,17 +255,76 @@ func _build_half(period: String) -> void:
 	ground.name = "Floor"
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_child(ground)
+	var way := 1.0 if sun else -1.0  # os dois lados são espelhados: a tigela fica para o meio, o Tiro para fora
+	# As duas tigelas ficam lado a lado no meio, com a patinha em cima; na aula, que olha de perto, cada uma no seu canto.
+	var spot := Vector2((22.0 if lesson != "" else size.x / 2.0 - _center_x(_order[0]) - BOWL.x / 2.0 - 5.0) * way, -3.0)
+	var hungry := now and state == "open" and MealUi.asking_period() == period
+	var shade := GrowthPage.art(ground, HomeUi.tex_plain("home_nova_sh_dog"), Rect2(spot.x - 46.0, -13.0, 92.0, 19.0), "BowlShade")
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	var bowl := GrowthPage.art(ground, load(DIR + str(BOWLS.get(state, "bowl_empty")) + ".png"), Rect2(spot - Vector2(BOWL.x / 2.0, BOWL.y * 0.95), BOWL), "Bowl")
+	bowl.pivot_offset = Vector2(BOWL.x / 2.0, BOWL.y * 0.95)
+	bowl.set_meta("rest", bowl.position)
+	bowl.set_meta("way", way)
 	if now:
 		_tiro = GrowthPage.figure(GameState.growth.phase)
 		_tiro.name = "DayTiro"
-		_tiro.set_height(104.0)
-		_tiro.position = Vector2(-14.0 if sun else 14.0, -34.0)
-		if not sun: _tiro.scale.x = -1.0
+		_tiro.set_height(118.0)
+		_tiro.position = Vector2(-34.0 * way, -1.0)
+		_tiro.set_meta("rest", _tiro.position)
+		_tiro.scale.x = way
 		ground.add_child(_tiro)
-	var bowl := GrowthPage.art(ground, HomeUi.tex_plain(str(BOWLS.get(state, "bowl_empty"))), Rect2(-BOWL / 2.0, 12.0 - BOWL, BOWL, BOWL), "Bowl")
-	bowl.pivot_offset = Vector2(BOWL / 2.0, BOWL * 0.8)
-	if state in ["soon", "closed"]: bowl.modulate = Color(0.78, 0.78, 0.9, 1.0)
-	_build_state(ground, period, state, Vector2(0.0, 12.0))
+	if state in ["soon", "closed"]: bowl.modulate = Color(0.80, 0.80, 0.92, 1.0)
+	if hungry:
+		_build_dream(ground, way)
+	else:
+		_build_state(ground, period, state, Vector2(spot.x - 9.0 * way, 18.0))
+
+
+## Com fome ninguém precisa ler: ele olha para a tigela vazia e sonha com comida.
+func _build_dream(host: Control, way: float) -> void:
+	_dream = Control.new()
+	_dream.name = "Dream"
+	_dream.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dream.size = DREAM
+	_dream.position = Vector2(38.0 * way - DREAM.x / 2.0, -184.0)
+	_dream.set_meta("rest", _dream.position)
+	_dream.pivot_offset = Vector2(DREAM.x / 2.0 - 30.0 * way, DREAM.y)
+	host.add_child(_dream)
+	for dot: Array in [["home_bubble_dot_big", 11.0, Vector2(-36.0, 66.0)], ["home_bubble_dot_small", 7.0, Vector2(-41.0, 78.0)]]:
+		var side := float(dot[1])
+		var at: Vector2 = Vector2(DREAM.x / 2.0, 0.0) + Vector2(dot[2].x * way, dot[2].y)
+		GrowthPage.art(_dream, HomeUi.tex_plain(str(dot[0])), Rect2(at - Vector2.ONE * side / 2.0, Vector2.ONE * side), "Dot")
+	GrowthPage.art(_dream, load("res://assets/sprites/ui/growth/cloud.png"), Rect2(Vector2.ZERO, DREAM), "Cloud")
+	var dish := GrowthPage.art(_dream, null, Rect2(DREAM / 2.0 - Vector2(23.0, 24.0), Vector2(46.0, 46.0)), "Dish")
+	dish.pivot_offset = dish.size / 2.0
+	_dream_item = -1
+	_act = 0.0
+	_act_step = ""
+	_dream_next()
+
+
+## As comidas do sonho: as que ele tem em casa ou, sem nenhuma, as mais conhecidas.
+func _dream_foods() -> Array[String]:
+	var foods: Array[String] = []
+	for id: String in GameState.meal_items_owned():
+		if id != "dog_food": foods.append(id)  # a ração é a própria tigela: sonho é com prato gostoso
+	for id: String in ["puppy_mash", "vegetable_soup", "mashed_potato"]:
+		if foods.size() < 3 and not foods.has(id): foods.append(id)
+	return foods.slice(0, 4)
+
+
+func _dream_next() -> void:
+	var foods := _dream_foods()
+	_dream_item = (_dream_item + 1) % foods.size()
+	var dish := _dream.get_node("Dish") as TextureRect
+	var next := MealUi.dish_texture(foods[_dream_item])
+	if dish.texture == null or Motion.reduced:
+		dish.texture = next
+		return
+	_anim.run(&"dream", 420, func(p: float) -> void:
+		if not is_instance_valid(dish): return
+		if p >= 0.4: dish.texture = next
+		dish.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 0.75, 1.0], [1.0, 0.0, 1.14, 1.0], p)), HomeAnim.LINEAR)
 
 
 ## Etiqueta curta embaixo da tigela: o que aconteceu ou quando vai ser.
@@ -274,7 +342,7 @@ func _build_state(host: Control, period: String, state: String, center: Vector2)
 			back = Palette.HONEY
 			ink = Palette.WOOD_INK
 		"open":
-			words = "Com fome!" if MealUi.asking_period() == period else "Agora"
+			words = "Agora"
 			back = Palette.HONEY
 			ink = Palette.WOOD_INK
 		"soon": words = "Só às %dh" % GameState.meal_window(period).x
@@ -332,10 +400,35 @@ func _process(delta: float) -> void:
 		if side == null: continue
 		var sky := side.get_node_or_null("Top/Sky") as Control
 		if sky != null: sky.rotation = sin(_clock * 0.9 + _order.find(period)) * 0.07
-		if side.get_meta("state") == "open" and MealUi.asking_period() == period:
-			var beat := 1.0 + 0.06 * absf(sin(_clock * 3.0))
-			(side.get_node("Floor/Bowl") as Control).scale = Vector2.ONE * beat
-			(side.get_node("Floor/SlotPill") as Control).scale = Vector2.ONE * beat
+	if is_instance_valid(_dream) and not _dream.is_queued_for_deletion():
+		_play_hungry(delta)
+
+
+## O teatrinho: sentado olhando para cá, vai com o focinho na tigela vazia (que escorrega e volta), senta e late.
+func _play_hungry(delta: float) -> void:
+	var before := _act
+	_act = fmod(_act + delta, ACT_SECONDS)
+	if int(_clock / DREAM_SECONDS) != int((_clock - delta) / DREAM_SECONDS): _dream_next()
+	_dream.position = (_dream.get_meta("rest") as Vector2) + Vector2(0.0, sin(_clock * 1.7) * 2.6)
+	var step := "sniff" if _act >= SNIFF.x and _act < SNIFF.y else "sit"
+	if step != _act_step:
+		_act_step = step
+		_tiro.pose(step, &"se")
+	if before < SNIFF.y + 0.75 and _act >= SNIFF.y + 0.75: _tiro.react("bark")
+	var bowl := _dream.get_parent().get_node("Bowl") as Control
+	var slide := 0.0
+	var tilt := 0.0
+	for nudge: float in [SNIFF.x + 0.62, SNIFF.x + 1.30]:
+		var t := (_act - nudge) / 0.52
+		if t > 0.0 and t < 1.0:
+			slide += float(HomeAnim.keys([0.0, 0.28, 0.6, 1.0], [0.0, 5.0, 4.0, 0.0], t))
+			tilt += sin(t * TAU * 1.5) * (1.0 - t) * 0.05
+	var way := float(bowl.get_meta("way"))
+	bowl.position = (bowl.get_meta("rest") as Vector2) + Vector2(slide * way, 0.0)
+	bowl.rotation = tilt
+	# Para cheirar, ele recua um passo: assim o focinho encosta na beirada em vez de sumir na frente dela.
+	var back := smoothstep(SNIFF.x - 0.15, SNIFF.x + 0.35, _act) * (1.0 - smoothstep(SNIFF.y, SNIFF.y + 0.45, _act))
+	_tiro.position = (_tiro.get_meta("rest") as Vector2) + Vector2((slide - 16.0 * back) * way, 0.0)
 
 
 # --- Alto e folha ----------------------------------------------------------------------------------------------

@@ -170,7 +170,7 @@ static func step_view(req: Dictionary) -> Dictionary:
 static func step_art(req: Dictionary) -> Texture2D:
 	var file := ""
 	match str(req.get("type", "")):
-		"dishes": file = "missions/plate"
+		"dishes": file = "home/food_vegetable_soup"
 		"dish_stars": file = "missions/star"
 		"invented_dish": file = "missions/invent"
 		"dish_key": file = str({"egg": "missions/egg", "fish": "missions/fish", "fruit": "missions/apple", "milk": "missions/milk"}.get(str(req.group), "missions/plate"))
