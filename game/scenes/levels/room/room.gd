@@ -908,6 +908,8 @@ func _spawn_objects() -> void:
 			indicator.z_index = 2
 			if _room.has("background_bleed"):  # apartamento: o balão fica em cima do móvel, não no meio dele
 				indicator.anchor = Vector2(0, minf(-48.0, _top_of(sprite) - 16.0))
+			if data.has("balloon_at"):  # onde os botões da tela não cobrem o balão (px do desenho)
+				indicator.anchor = Vector2(float(data.balloon_at[0]), float(data.balloon_at[1]))
 			sprite.add_child(indicator)
 		# Placa "compra" (desenho do Figma): aparece no lugar da construção ou no canteiro enquanto fechados.
 		if data.has("sign_upgrade"):

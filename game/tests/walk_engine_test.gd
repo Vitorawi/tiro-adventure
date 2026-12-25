@@ -371,6 +371,10 @@ func _tap(view: Control, point: Vector2, prepare := Callable()) -> String:
 		return "tiro"
 	if main.find_child("CookPanel", true, false) != null:
 		return "fogao"
+	var talk := main.find_child("MissionTalk", true, false)  # a conversa nova não é mais uma folha (missões novas)
+	if talk != null:
+		talk.queue_free()
+		return "conversa"
 	return "painel" if _sheet_requests > 0 else "nada"
 
 

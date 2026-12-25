@@ -62,6 +62,8 @@ func _run() -> void:
 	check(locked_seen, "Mundos/lugares fechados precisam de cadeado com motivo")
 	check(buy_seen, "Estações ainda não compradas precisam de atalho de compra (Ir + Compre: ...)")
 	check(state.call("to_dict") == before, "Consultar o manual não altera progresso/inventário")
+	state.call("dev_unlock_everything")  # home nova: o Caderninho só entra depois do primeiro dia
+	state.get("progress").seen["intro"] = true
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.2).timeout

@@ -308,6 +308,7 @@
       "label": "Liquidificador",
       "label_pos": [603, 259],
       "upgrade": "blender",
+      "balloon_at": [-42, -4],
       "station": "blender",
       "touch_minimum": 44,
       "busy_sprite": "res://assets/sprites/areas/house/casa/blender_on.png",

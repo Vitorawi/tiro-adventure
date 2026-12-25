@@ -67,6 +67,9 @@ func hide_modals() -> void:
 		if layer is CanvasLayer:
 			layer.hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	var talk := main.find_child("MissionTalk", true, false)
+	if talk != null:
+		talk.queue_free()  # a pessoa nova se apresenta sozinha (missões novas)
 
 
 func tap_point(point: Vector2) -> void:
