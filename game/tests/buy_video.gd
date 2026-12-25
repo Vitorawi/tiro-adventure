@@ -152,7 +152,7 @@ func _run() -> void:
 	_build_finger()
 	await wait(0.5)
 	quiet()
-	_story_until("week_fridge" if scene in ["casa", "fila", "mochila"] else "main_4_materials")
+	_story_until("week_fridge" if scene in ["casa", "fila", "mochila", "cadeado"] else "main_4_materials")
 	main.call("_on_world_requested", {"sitio": "farm", "depois": "farm", "roupas": "park"}.get(scene, "house"), "")
 	main.call("show_screen", &"map")
 	await wait(1.2)
@@ -187,7 +187,7 @@ func _scene_casa() -> void:
 	coins(6)
 	await wait(0.6)
 	recording = true
-	await wait(0.5)
+	await wait(1.7)
 	await shot("0_antes")
 	await tap_buy("fridge")
 	await wait(0.12)
@@ -199,8 +199,12 @@ func _scene_casa() -> void:
 	await tap(Vector2(300, 300) * root.get_visible_rect().size.x / 360.0)
 	await wait(0.9)
 	await shot("4_fechou")
+	await wait(0.4)
 	coins(52)
-	await wait(0.6)
+	await wait(0.3)
+	await shot("4b_abre")
+	await wait(1.7)
+	await shot("4c_mais")
 	await tap_buy("fridge")
 	await wait(1.6)
 	await shot("5_pode")
@@ -242,6 +246,53 @@ func _scene_fila() -> void:
 	await tap_node("Slot_2")
 	await wait(1.4)
 	await shot("5_trancado")
+
+
+## O cadeado: brilha sozinho, balança ao toque, abre e cai na compra; e no balão, no prato, no mapa e no botão trancado.
+func _scene_cadeado() -> void:
+	for id: String in ["stove", "dog_bed", "fridge"]:
+		state.dev_grant_upgrade(id)
+	state._mark_all_seen()
+	coins(95)
+	await wait(0.4)
+	(load("res://scripts/ui/cook_panel.gd") as GDScript).call("open", room(), "stove")
+	await wait(0.7)
+	recording = true
+	await wait(1.6)
+	await shot("0_fila")
+	var dishes: Dictionary = main.find_child("CookPanel", true, false).get("_dish_nodes")
+	for id: String in dishes:
+		if (dishes[id] as Control).has_node("LockIcon"):
+			await tap((dishes[id] as Control).get_global_rect().get_center())
+			await shot("1_prato")
+			break
+	await wait(0.9)
+	await tap_node("Slot_1")
+	await wait(1.2)
+	await shot("2_balao")
+	await tap_node("BuildUpgrade")
+	await wait(1.0)
+	await shot("3_abre")
+	await wait(1.6)
+	await tap_node("Slot_2")
+	await wait(1.7)
+	await shot("4_trancado")
+	await tap_node("BalloonLock")
+	await wait(1.0)
+	await tap(Vector2(180, 400) if main.find_child("BuyBalloon", true, false) == null else Vector2(180, 590))
+	await wait(0.6)
+	root.get_node("Events").sheet_close_requested.emit()
+	main.find_child("CookPanel", true, false).call("close")
+	await wait(0.7)
+	await tap_node("MapButton")
+	await wait(1.0)
+	await shot("5_mundos")
+	for card: Node in main.find_children("WorldCard_*", "", true, false):
+		if bool(card.get("disabled")) and (card as Control).is_visible_in_tree():
+			await tap((card as Control).get_global_rect().get_center())
+			await shot("6_mundo_tocado")
+			break
+	await wait(1.4)
 
 
 func _scene_mochila() -> void:

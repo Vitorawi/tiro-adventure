@@ -86,6 +86,8 @@ func _run() -> void:
 	for id: String in ["stove", "dog_bed"]:
 		state.dev_grant_upgrade(id)
 	await go("house")
+	step("map_lock")
+	await _map_lock()
 	step("missing_and_buy")
 	await _missing_and_buy()
 	step("reduced")
@@ -128,6 +130,29 @@ func _data() -> void:
 		check(db.progression.upgrades.has(id), "buy.json só fala do que existe: " + id)
 	for offer: String in info.call("shop_offers", "petshop"):
 		check(str(info.call("of", offer).say) != "", offer + " tem frase")
+
+
+## O balãozinho do mapa: cadeado vivo enquanto falta moeda; juntou, ele abre e vira "+"; gastou, o cadeado volta.
+func _map_lock() -> void:
+	var mark := (room("house").call("buy_sprite", "fridge") as Sprite2D).get_node("PurchaseMarker") as Node2D
+	var lock := mark.get_node("MarkLock") as TextureRect
+	state.coins = 6
+	state._changed()
+	await wait(0.3)
+	check(mark.is_visible_in_tree() and lock.visible and lock.get("alive") and not mark.get("can_buy"), "sem moedas o cadeado está no balãozinho")
+	lock.call("rattle")
+	check(lock.texture == null, "tocado, ele se mexe")
+	await wait(0.8)
+	check(lock.texture != null, "e volta a ficar inteiro")
+	state.coins = 52
+	state._changed()
+	check(mark.get("can_buy") and lock.visible, "com moedas o cadeado começa a abrir")
+	await wait(1.6)
+	check(not lock.visible and mark.get("_open"), "o cadeado caiu e ficou o +")
+	state.coins = 6
+	state._changed()
+	await wait(0.2)
+	check(lock.visible and lock.self_modulate.a == 1.0 and not mark.get("_open"), "sem moedas de novo, o cadeado volta inteiro")
 
 
 func _missing_and_buy() -> void:
@@ -187,6 +212,7 @@ func _queue_slot() -> void:
 	await wait(0.8)
 	var panel := main.find_child("CookPanel", true, false) as Control
 	var slot := panel.find_child("Slot_1", true, false) as Control
+	check(slot.get_node("LockIcon").get("alive") and not panel.find_child("Slot_2", true, false).get_node("LockIcon").get("alive"), "só o próximo cadeado da fila se mexe sozinho")
 	panel.call("_open_upgrade", "stove_queue", slot)
 	await wait(0.8)
 	check(current() != null and current().mode == "ui", "o espaço da fila abre o balão apontado")
@@ -195,6 +221,10 @@ func _queue_slot() -> void:
 	check(press("BuildUpgrade") and state.station_slots("stove") == 2, "compra o espaço")
 	await wait(3.0)
 	check(current() == null and script_of("cook_panel").call("current") != null, "o balão sai e a cozinha fica")
+	panel.call("_open_upgrade", "stove_queue_2", panel.find_child("Slot_2", true, false))
+	await wait(0.8)
+	var shut := current().find_child("BalloonLock", true, false) as Control if current() != null else null
+	check(current() == null or current().info.state != "locked" or shut.is_visible_in_tree() and shut.get("alive"), "trancado: o cadeado aparece vivo no balão")
 	main.call("show_screen", &"pet")
 	await wait(0.3)
 

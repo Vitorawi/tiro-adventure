@@ -926,13 +926,9 @@ func _spawn_objects() -> void:
 			sprite.set_meta("upgrade", data.upgrade)
 			if data.get("keep_visible", false):
 				sprite.set_meta("keep_visible", true)  # desenho já pintado no mapa (ex.: a árvore do pomar): à vista antes da compra
-			var marker := WorldBalloon.new()
+			var marker := BuyMark.new()
 			marker.name = "PurchaseMarker"
-			marker.state = "buy"
-			marker.corner_texture = UiKit.ctl_icon("lock")
-			var buy_cost := int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
-			marker.caption = str(buy_cost) if buy_cost > 0 else "Grátis"
-			marker.show_caption = true
+			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			sprite.add_child(marker)
 		if data.has("busy_frames"):
 			# Estação com animação enquanto produz (ex.: fogão cozinhando).
@@ -1299,7 +1295,9 @@ func _refresh_ownership_inner() -> void:
 			var available := GameState.requirement_error(Database.progression.upgrades.get(sprite.get_meta("upgrade"), {}).get("requirements", {})) == ""
 			# Nos Atos 1 e 2 só o "+" dos presentes (caminha e fogão da vovó): os outros marcadores esperam o capítulo 2.
 			var ato1_ok: bool = GameState.ato2_done() or sprite.get_meta("upgrade") in ["dog_bed", "stove"]
-			sprite.get_node("PurchaseMarker").visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false) and not sprite.get_meta("buy_sign", false)
+			var mark := sprite.get_node("PurchaseMarker") as BuyMark
+			mark.can_buy = available and not purchased and GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+			mark.visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false) and not sprite.get_meta("buy_sign", false)
 		if sprite.has_meta("animal_station"):
 			var roster := GameState.animal_roster(sprite.get_meta("animal_station"))
 			var slot: int = sprite.get_meta("animal_slot")
@@ -1312,6 +1310,8 @@ func _refresh_ownership_inner() -> void:
 				sprite.scale = Vector2.ONE * float(animal.map_scale) * float(_room.get("animal_scale", 1.0))
 	for region: Node2D in _regions:
 		region.visible = region_error(region.get_meta("data")) != ""
+		if region.has_node("PurchaseMarker"):
+			(region.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(region.get_meta("data").upgrade) == ""
 		# Placa "Em breve" só no capítulo anterior ao da área (`plaque_from`); antes disso ela não aparece.
 		var board := region.get_node_or_null("PlaqueBoard")
 		if board != null:
@@ -1446,13 +1446,11 @@ func _spawn_regions() -> void:
 			wood.name = "PlaqueBoard"
 			region.add_child(wood)
 		if data.has("upgrade"):
-			var marker := WorldBalloon.new()
+			var marker := BuyMark.new()
 			marker.name = "PurchaseMarker"
 			marker.position = _vec(data.get("label_pos", data.gate[0]))
 			marker.anchor = Vector2.ZERO
-			marker.state = "buy"
-			marker.caption = str(int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0)))
-			marker.show_caption = true
+			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			region.add_child(marker)
 
 

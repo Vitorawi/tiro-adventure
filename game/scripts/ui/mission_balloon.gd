@@ -59,6 +59,7 @@ var _pips := Control.new()
 var _pictures: Array[TextureRect] = []
 var _picture_shadows: Array[TextureRect] = []
 var _big: TextureRect
+var _padlock := Padlock.new()   # no lugar do desenho grande quando a coisa está trancada
 var _count: Label
 var _gold_icons: Array[TextureRect] = []
 var _gold_shadows: Array[TextureRect] = []
@@ -218,6 +219,10 @@ func _build_pips() -> void:
 		_picture_shadows.append(_picture(TextureRect.new(), _pips, "PicShadow_%d" % i))
 		_pictures.append(_picture(TextureRect.new(), _pips, "Pic_%d" % i))
 	_big = _pictures[0]
+	_padlock.name = "BalloonLock"
+	_padlock.shaded = true
+	_padlock.visible = false
+	_pips.add_child(_padlock)
 	_count = HomeUi.text(_pips, "", Rect2(), 28, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PicCount")
 	for i in MAX_PRIZES:
 		_gold_shadows.append(_picture(TextureRect.new(), _pips, "GoldShadow_%d" % i))
@@ -600,6 +605,8 @@ func _put_pictures(content: Dictionary, slots: Array) -> void:
 		_gold_shadows[i].visible = false
 		_gold_numbers[i].visible = false
 	_count.visible = false
+	_padlock.visible = false
+	_padlock.alive = false
 	if bool(content.get("gold", false)):
 		_put_gold(content.get("prizes", []))
 		return
@@ -609,7 +616,12 @@ func _put_pictures(content: Dictionary, slots: Array) -> void:
 	var art: Texture2D = content.icon
 	var have := int(content.get("have", 0))
 	var y := 63.0 if _two else 57.0
-	if need == 1:
+	if art == Padlock.WHOLE:
+		_padlock.size = Vector2(56.0, 56.0)
+		_padlock.position = Vector2(SIZE.x / 2.0 - 28.0, y - 8.0)
+		_padlock.visible = true
+		_padlock.alive = true
+	elif need == 1:
 		_shadowed(_big, _picture_shadows[0], art, Rect2(145.0, y - 5.0, 50.0, 50.0))
 	elif need <= MAX_PICS:
 		var x := SIZE.x / 2.0 - (need * 38.0 + (need - 1) * 7.0) / 2.0
@@ -920,6 +932,9 @@ func _speak(delay: float) -> void:
 	var drawn: Array[Control] = []
 	for picture: TextureRect in _pictures:
 		if picture.visible: drawn.append(picture)
+	if _padlock.visible:
+		_padlock.pivot_offset = _padlock.size / 2.0
+		drawn.append(_padlock)
 	if _picture_shadows[0].visible:
 		_pop(_picture_shadows[0], 1.25, 280.0, delay + 110.0)
 	if _count.visible: drawn.append(_count)

@@ -165,7 +165,7 @@ static func photo_hint(id: String) -> Control:
 			else: Events.sheet_requested.emit(str(entry.title), photo_hint(id)))
 		if GameState.album_lupas_left() <= 0:
 			button.free()
-			button = StepCardUi.locked_button("A lupa volta amanhã", UiKit.ctl_icon("lock"))
+			button = StepCardUi.locked_button("A lupa volta amanhã")
 			button.name = "HintButton"
 		inner.add_child(button)
 	elif hint_has_go(id, hint):
@@ -174,7 +174,7 @@ static func photo_hint(id: String) -> Control:
 		if reason == "":
 			go = WelcomeSheet._button("Ir", true, width, "PhotoHintGo", Places.go.bind(hint.go))
 		else:
-			go = StepCardUi.locked_button(reason, UiKit.ctl_icon("lock"))
+			go = StepCardUi.locked_button(reason)
 			go.name = "PhotoHintGo"
 			go.set_meta("reason", reason)
 		inner.add_child(go)
@@ -677,7 +677,7 @@ static func hint_popover(id: String, anchor: Control) -> Popover:
 		if reason == "":
 			box.add_child(WelcomeSheet._button("Ir", true, width - 24.0, "PhotoHintGo", Places.go.bind(hint.go)))
 		else:
-			var lock := StepCardUi.locked_button(reason, UiKit.ctl_icon("lock"))
+			var lock := StepCardUi.locked_button(reason)
 			lock.name = "PhotoHintGo"
 			lock.set_meta("reason", reason)
 			box.add_child(lock)

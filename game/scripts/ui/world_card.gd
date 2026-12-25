@@ -307,4 +307,5 @@ func _ignore_mouse(node: Control) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if disabled and click != null and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and Rect2(Vector2.ZERO, size).has_point(click.position):
+		Padlock.swing(_lock)
 		locked_pressed.emit(world_id)

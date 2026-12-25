@@ -1300,6 +1300,8 @@ func _select_dish(id: String) -> void:
 	selected = id
 	_update_selection()
 	_refresh_detail()
+	if _dish_nodes.has(id):
+		Padlock.swing_inside(_dish_nodes[id])
 
 
 func _update_selection() -> void:
@@ -1422,6 +1424,7 @@ func _refresh_slots() -> void:
 		_slots.remove_child(child)
 		child.queue_free()
 	for i in mini(states.size(), geo.slot_xs.size()):
+		states[i]["next"] = states[i].state == "locked" and (i == 0 or states[i - 1].state != "locked")
 		var slot := _slot_card(i, states[i])
 		_slots.add_child(slot)
 		if i == _pop_slot and slot.has_node("Dish"):
@@ -1467,6 +1470,8 @@ func _slot_card(index: int, info: Dictionary) -> Control:
 			_update_busy(card)
 			CookPanel.tappable(card, _busy_tap.bind(card))
 		"locked":
+			# Só o próximo que dá para abrir se mexe sozinho; os outros esperam quietos.
+			Padlock.put(card, Vector2(center_x, g.slot * 0.48), g.slot * 0.42).alive = bool(info.get("next", false))
 			if not g.compact:  # no fogão o cadeado da própria peça basta
 				_slot_label(card, "Ampliar", CookV2.INK_SOFT, label_y, g.slot - 10.0)
 			CookPanel.tappable(card, _open_upgrade.bind(str(info.upgrade), card))

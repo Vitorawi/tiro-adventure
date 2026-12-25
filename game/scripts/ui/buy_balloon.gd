@@ -18,7 +18,6 @@ const COIN_STEP := 46.0
 const STAY := 820.0        # quanto se admira a coisa nova antes de a câmera voltar
 const TAP_SLOP := 12.0
 const TURN := 44.0
-const LOCK := preload("res://assets/sprites/ui/home/farm_lock.png")
 const DONE := preload("res://assets/sprites/ui/home/step_done.png")
 
 static var _now: BuyBalloon
@@ -36,7 +35,7 @@ var _ghost: BuyGhost
 var _from: Control
 var _slot := Rect2()       # onde fica o espaço tocado: o painel o refaz quando a compra muda o estado
 var _slot_host: Node
-var _lock := TextureRect.new()
+var _lock := Padlock.new()
 var _spots: Array[String] = []
 var _pick := 0             # o que falta escolhido (selo)
 var _held := false         # a sala está sem câmera, sem balões e sem a pílula do mundo
@@ -173,9 +172,13 @@ func _show_area() -> Rect2:
 
 func _begin(id: String) -> void:
 	_room = _visible_room()
+	if _room != null and _from == null:
+		var thing := _room.buy_sprite(id)
+		if thing != null and thing.has_node("PurchaseMarker"): (thing.get_node("PurchaseMarker") as BuyMark).touched()
 	mode = _pick_mode(id)
 	Haptics.tap()
 	if mode == "ui":
+		Padlock.swing_inside(_from)  # tocaram no trancado: ele responde
 		_slot = _from.get_global_rect()
 		_slot_host = _from.get_parent()
 		var layer: Node = _from
@@ -327,7 +330,7 @@ func _content() -> Dictionary:
 			result.merge({"text": "Já é seu!", "icon": DONE}, true)
 			result.merge(info.get("use", {}), true)
 		"locked":
-			result.merge({"text": info.reason, "icon": LOCK, "btn": "go", "btn_text": "Ir"}, true)
+			result.merge({"text": info.reason, "icon": Padlock.WHOLE, "btn": "go", "btn_text": "Ir"}, true)
 		"ready":
 			result.merge({"btn": "give", "btn_text": info.verb, "btn_cost": info.cost}, true)
 			needs = needs.filter(func(need: Dictionary) -> bool: return need.kind != "coins")
@@ -455,6 +458,8 @@ func _on_balloon_input(event: InputEvent) -> void:
 			_drag = 0.0
 		elif absf(_drag) > TURN:
 			_turn(-1 if _drag > 0.0 else 1)
+		elif absf(_drag) < TAP_SLOP:
+			Padlock.swing_inside(balloon)  # tocar no cadeado mostra que ainda está trancado
 		balloon.accept_event()
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_drag += event.relative.x
@@ -564,7 +569,7 @@ func _one_in() -> void:
 	elif mode == "stage":
 		_nudge()
 	else:
-		_anim.run(&"lock", 150.0, func(p: float) -> void: _lock.rotation = 0.22 * sin(p * TAU), HomeAnim.LINEAR)
+		_lock.rattle()
 	if _flying == 0:
 		_all_in()
 
@@ -584,21 +589,15 @@ func _all_in() -> void:
 
 ## O painel já mostra o espaço aberto; o cadeado fica por cima até a última moeda bater nele.
 func _keep_lock() -> void:
-	_lock.texture = LOCK
-	_lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock.name = "BuyLock"
 	_lock.size = Vector2(38.0, 38.0)
-	_lock.pivot_offset = _lock.size / 2.0
 	_lock.position = _slot.get_center() - _lock.size / 2.0
 	add_child(_lock)
 
 
-## O cadeado se abre e o espaço novo salta.
+## O cadeado se abre e cai, e o espaço novo salta.
 func _open_slot() -> void:
-	_anim.run(&"lock", 260.0, func(p: float) -> void:
-		_lock.scale = Vector2.ONE * lerpf(1.0, 1.7, p)
-		_lock.modulate.a = 1.0 - p, HomeAnim.EASE_OUT)
+	_lock.open()
 	if not is_instance_valid(_slot_host):
 		return
 	for node: Node in _slot_host.get_children():
