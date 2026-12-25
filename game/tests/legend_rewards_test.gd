@@ -105,6 +105,11 @@ func _run() -> void:
 	# Toque no troféu: página da lenda no almanaque.
 	var sprite := _trophy(room, "legend_barriguda")
 	var middle: Vector2 = sprite.position + sprite.get_rect().get_center() * sprite.scale
+	# A Casa abre de perto no fogão: arrasta a câmera até o troféu, como a pessoa faz.
+	var off: Vector2 = (room.call("world_to_screen", middle) as Vector2) - room.size / 2.0
+	room.call("scroll_by", off)
+	await process_frame
+	check(room.get_global_rect().has_point(room.get_global_rect().position + (room.call("world_to_screen", middle) as Vector2)), "o troféu cabe na tela")
 	await _tap(room.get_global_rect().position + (room.call("world_to_screen", middle) as Vector2))
 	await create_timer(0.5).timeout
 	var almanac_script: GDScript = load("res://scripts/ui/fish_almanac.gd")
@@ -127,7 +132,7 @@ func _run() -> void:
 	for n in 30:
 		var from: Vector2 = room.call("random_floor_point", Vector2(300, 420))
 		for point: Vector2 in room.call("find_path", from, room.call("random_floor_point", from)):
-			check(point.distance_to(Vector2(392, 424)) > 6.0, "caminho não passa por dentro do troféu")
+			check(point.distance_to(_trophy(room, "legend_vovo").position) > 6.0, "caminho não passa por dentro do troféu")
 	room.queue_free()
 	await process_frame
 	print("LEGEND REWARDS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)

@@ -109,7 +109,8 @@ func _run() -> void:
 	await dismiss()
 	main.call("show_screen", &"pet")
 	await frames(3)
-	check(shown("MapTab") and shown("TasksTab") and not shown("BagTab"), "Tiro, Mapa e Missões no rodapé")
+	# Home nova (E1b): a aba Missões só chega depois do Filhotinho (`tab_tasks` → `growth_1_puppy`).
+	check(shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "só Tiro e Mapa no rodapé")
 	check(not shown("CoinsPill"), "sem pílula de moedas")
 
 	# Passo 9: o Sítio. A mão aponta Mapa, depois a pílula do mundo e o cartão do Sítio.
