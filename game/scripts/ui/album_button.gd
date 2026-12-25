@@ -7,9 +7,9 @@ extends SideButton
 const ICON := "res://assets/sprites/ui/home/codex_icon_album.png"
 const WALL_FRAME := "res://assets/sprites/ui/home/home_quadro.png"
 ## O quadro dentro do botão (na proporção do desenho, 320 × 344) e a janela dele, em fração do quadro.
-const FRAME := Rect2(-12, -5, 98, 105.35)
+const FRAME := Rect2(-10, -6, 94, 101.05)
 const WINDOW := Rect2(0.1125, 0.2762, 0.775, 0.622)
-const TALL := 116.0
+const TALL := 111.0
 
 var _frame := Control.new()
 var _swing: Tween
