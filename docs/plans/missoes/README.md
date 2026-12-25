@@ -26,6 +26,11 @@ A home nova (E1a e E1b, versão publicada `78b6eabc`) já está junta. O que fal
 4. Limpeza que ficou: `quest_guide.gd` (só os testes leem), `Celebration.show_chapter/show_unlocks/show_gift/show_for_tiro/show_given` (só testes e capturas),
    `StepCardUi.build`, `ProgressionUi.quest_card/quest_action`, cartões da semana em `week_story_ui.gd`, arte `mission_tabs_*`.
 
+Saves da versão no ar conferidos: seis pontos da história (capítulos 3 a 20) carregam sem perder moeda, item nem passo e a faixa mostra o pedido certo.
+Testes que falham e não são daqui: `economy_sim_test` (9, iguais às da base), `text_budget_test` (fontes de telas de outros planos e a bandeja antiga do
+fogão), `npc_lines_test` (2, a linha da Nina, iguais às da base) e `wish_guide_test` (procura um selo que a home tirou). O `tools/test.ps1` ainda marca FAIL em
+testes que passaram quando o Godot fecha com recursos na memória (`resources still in use`); já era assim com a home, vale a linha `... TEST: PASS` de cada um.
+
 Arte: `tools/missoes_art.py` e `tools/missoes_ui_art.py` → `game/assets/sprites/ui/missions/`, tabela em `game/data/quest_art.json`.
 
 Pedido do Vitor: "Gostei muito do que o agente que repensa toda estrutura do início da home tá ficando muito bom. Quero que você se

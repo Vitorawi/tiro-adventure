@@ -5,8 +5,8 @@ extends "res://tests/praca_ch15_test.gd"
 
 
 func _initialize() -> void:
-	label = "GIVE GIFT"
 	super._initialize()
+	label = "GIVE GIFT"
 
 
 func _data() -> void:

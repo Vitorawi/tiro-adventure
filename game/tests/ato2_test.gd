@@ -4,6 +4,8 @@ extends SceneTree
 ## Sem moeda e sem banca até o fim; a Mochila entra na primeira colheita e Missões ao fechar o capítulo 1.
 ## --headless --path game -s res://tests/ato2_test.gd
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 var failures := 0
 var state: Node
 var db: Node
@@ -108,7 +110,7 @@ func _run() -> void:
 	await dismiss()
 	main.call("show_screen", &"pet")
 	await frames(3)
-	check(shown("MapTab") and shown("TasksTab") and not shown("BagTab"), "Tiro, Mapa e Missões no rodapé")
+	check(shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "Tiro e Mapa no rodapé (Missões só depois do Filhotinho: home, E1b)")
 	check(not shown("CoinsPill"), "sem pílula de moedas")
 
 	# Passo 9: o Sítio. A mão aponta Mapa, depois a pílula do mundo e o cartão do Sítio.
@@ -126,14 +128,13 @@ func _run() -> void:
 	check(quest() == "lais_meet_bloblo" and str(state.progress.displayed_main_quest()) == "bloblo_meet", "o passo 10 mostra a vovó")
 	var farm := node("World_farm")
 	check(farm != null and farm.call("week_tutorial_rect", "npc:bloblo").has_area(), "a vovó está à vista para a mão")
-	var sheet := main.get_node("Sheet")
 	for _i in 30:  # na primeira chegada ao Sítio a vovó se apresenta sozinha
-		if sheet.call("is_open"):
+		if Talk.current() != null:
 			break
 		await create_timer(0.2).timeout
-	check(sheet.call("is_open"), "a vovó se apresenta sozinha na chegada")
-	state.mark_seen(["npc_intro:bloblo"] as Array[String])
-	root.get_node("Events").sheet_close_requested.emit()
+	check(Talk.current() != null and Talk.telling(), "a vovó se apresenta sozinha na chegada")
+	check(Talk.through().size() >= 1 and state.progress.seen.has("npc_intro:bloblo"), "ouvir até o fim marca a apresentação")
+	Talk.close()
 	await frames(3)
 	state.talk_to("bloblo")
 	check(state.progress.claimed_quests.has("bloblo_meet") and state.progress.claimed_quests.has("lais_farm"), "conversar entrega sozinho o marco da vovó (e ir ao Sítio já se entregou)")

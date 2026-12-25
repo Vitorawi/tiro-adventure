@@ -34,7 +34,10 @@ func _stat(key: String) -> int:
 	return int(_progress().call("stat", key))
 
 
+## O passo da vez, para quem já tocou no Pegar da faixa: o passo completa sozinho e só o prêmio espera o toque
+## (plano das missões, regra 3).
 func _main() -> String:
+	state.call("take_prizes")
 	return str(_progress().call("current_main_quest"))
 
 
@@ -164,7 +167,7 @@ func _chapter_twelve() -> void:
 	_progress().seen["ui:places_entered:park"] = true  # a Nina mora na Praça: o jogador viajou até lá
 	state.call("talk_to", "nina")
 	check(_main() == "park_first_walk", "falar com a Nina entregou o passo e abriu o primeiro passeio: " + _main())
-	check(state.get("coins") >= coins + int(db.get("quests").nina_meet.rewards.coins), "moedas da Nina entraram sozinhas")
+	check(state.get("coins") >= coins + int(db.get("quests").nina_meet.rewards.coins), "o Pegar trouxe as moedas da Nina")
 	check(_courage() == 7, "primeira conversa com a Nina dá 4: %d" % _courage())
 	state.call("talk_to", "nina")
 	check(_courage() == 7, "conversar de novo não paga de novo")
