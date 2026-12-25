@@ -1,15 +1,11 @@
 class_name AlbumState
 extends RefCounted
-## Álbum de recordações do Tiro (etapa 13): fotos tiradas, dicas, lupas e janelas de eventos.
+## Álbum de recordações do Tiro: fotos tiradas, dicas dos amigos e janelas de eventos.
 ## Só dados + consultas puras + to_dict/from_dict; as regras ficam em `AlbumRules` e no `GameState`.
 
 var schema: int = 1
 ## id -> {at, phase, coat, seen, equipped, rarity (melhor), variants (estilos obtidos), shown (0 = o melhor), rolls, rerolls, best_at, rolled_at}.
 var photos: Dictionary = {}
-## id -> nível de dica já revelado (etapa 15).
-var hints: Dictionary = {}
-var lupa_day: String = ""
-var lupas_used: int = 0
 var photobomb_pity: int = 0
 ## Fotos penduradas na parede (etapa 14) e a foto principal do cantinho.
 var wall: Array = []
@@ -34,9 +30,6 @@ var tutorial: Dictionary = {"step": 0, "done": false}
 func reset() -> void:
 	schema = 1
 	photos = {}
-	hints = {}
-	lupa_day = ""
-	lupas_used = 0
 	photobomb_pity = 0
 	wall = []
 	main_photo = ""
@@ -104,8 +97,7 @@ func last_before(event: String, at: float) -> float:
 
 func to_dict() -> Dictionary:
 	return {
-		"schema": schema, "photos": photos.duplicate(true), "hints": hints.duplicate(), "lupa_day": lupa_day,
-		"lupas_used": lupas_used, "photobomb_pity": photobomb_pity, "wall": wall.duplicate(), "main_photo": main_photo,
+		"schema": schema, "photos": photos.duplicate(true), "photobomb_pity": photobomb_pity, "wall": wall.duplicate(), "main_photo": main_photo,
 		"recent": recent.duplicate(true), "opened_at": opened_at.duplicate(), "spoken": spoken.duplicate(),
 		"years": years.duplicate(), "party_from": party_from, "party_until": party_until, "sleep_spot": sleep_spot,
 		"pity_rare": pity_rare, "pity_holo": pity_holo, "rarity_seed": rarity_seed,
@@ -132,9 +124,6 @@ func from_dict(data: Dictionary) -> void:
 						"best_at": float(entry.get("best_at", 0.0)), "rolled_at": float(entry.get("rolled_at", 0.0)),
 						"sealed": maxi(0, int(entry.get("sealed", 0))), "sealed_at": float(entry.get("sealed_at", 0.0)),
 						"upgrades": maxi(0, int(entry.get("upgrades", 0))), "opened_at": float(entry.get("opened_at", 0.0))})
-	if data.get("hints") is Dictionary: hints = data.hints.duplicate()
-	lupa_day = str(data.get("lupa_day", ""))
-	lupas_used = int(data.get("lupas_used", 0))
 	photobomb_pity = int(data.get("photobomb_pity", 0))
 	if data.get("wall") is Array: wall = data.wall.duplicate()
 	main_photo = str(data.get("main_photo", ""))

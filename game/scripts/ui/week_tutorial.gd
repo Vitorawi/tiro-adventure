@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	# A chegada cuida de si (fala e mãozinha próprias).
 	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("card_waiting" if visible else "story_card_pending")) \
-		or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+		or AlbumScreen.is_open() or LessonGuide.is_active() or _fishing_busy() \
 		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()
@@ -243,13 +243,11 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
 		found.append(sheet.get_node("%Panel") as Control)
-	if CardViewer.is_open():
-		found.append(CardViewer.current)
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and ActionTray.is_open(room):
 			found.append(ActionTray.current)

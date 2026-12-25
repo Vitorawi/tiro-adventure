@@ -244,11 +244,178 @@
       "behind": true
     }
   },
+  "pages": [
+    {
+      "id": "first_days",
+      "name": "Os primeiros dias",
+      "requirements": {},
+      "photos": [
+        "h_arrival",
+        "f_bath",
+        "h_growth_puppy",
+        "h_first_night"
+      ]
+    },
+    {
+      "id": "farm",
+      "name": "Vida no Sítio",
+      "requirements": {
+        "growth": "puppy"
+      },
+      "opens": "quando ele virar Filhotinho",
+      "photos": [
+        "h_first_trick",
+        "s_carrot_thief",
+        "s_sprinkler",
+        "h_week_group",
+        "h_growth_teething"
+      ]
+    },
+    {
+      "id": "mischief",
+      "name": "Travessuras",
+      "requirements": {
+        "chapter": 3
+      },
+      "opens": "no capítulo 3 da história",
+      "photos": [
+        "s_foam_ghost",
+        "p_curled",
+        "s_begging",
+        "p_ball_hug"
+      ]
+    },
+    {
+      "id": "feats",
+      "name": "Grandes feitos",
+      "requirements": {
+        "chapter": 6
+      },
+      "opens": "no capítulo 6 da história",
+      "photos": [
+        "s_golden_fish",
+        "a_legend_barriguda",
+        "p_ball_king",
+        "a_legend_relampago",
+        "a_legend_vovo"
+      ]
+    },
+    {
+      "id": "park",
+      "name": "A Praça",
+      "requirements": {
+        "growth": "teething"
+      },
+      "opens": "quando ele virar Dentinhos",
+      "photos": [
+        "h_first_walk",
+        "f_friend",
+        "f_tooth",
+        "s_hero_shadow",
+        "f_rare",
+        "h_growth_explorer"
+      ]
+    },
+    {
+      "id": "friends",
+      "name": "A turma",
+      "requirements": {
+        "chapter": 13
+      },
+      "opens": "no capítulo 13 da história",
+      "photos": [
+        "a_pipoca",
+        "p_pipoca",
+        "s_photobomb",
+        "a_four_friends",
+        "a_whole_turma"
+      ]
+    },
+    {
+      "id": "explorer",
+      "name": "Aventureiro",
+      "requirements": {
+        "growth": "explorer"
+      },
+      "opens": "quando ele virar Aventureiro",
+      "photos": [
+        "s_blueberry_face",
+        "s_muddy",
+        "s_sock_hunter",
+        "s_zoomies",
+        "s_soap_explorer",
+        "h_growth_young"
+      ]
+    },
+    {
+      "id": "dreams",
+      "name": "Bons sonhos",
+      "requirements": {
+        "owned": [
+          "sofa"
+        ]
+      },
+      "opens": "com o sofá na Casa",
+      "photos": [
+        "p_belly_up",
+        "p_sofa",
+        "p_luxe",
+        "s_sofa_throne",
+        "p_crown"
+      ]
+    },
+    {
+      "id": "young",
+      "name": "Mocinho",
+      "requirements": {
+        "growth": "young"
+      },
+      "opens": "quando ele virar Mocinho",
+      "photos": [
+        "h_banca",
+        "h_bench",
+        "s_moon_friend",
+        "a_nina_class",
+        "a_bloblo_helper",
+        "h_growth_adult"
+      ]
+    },
+    {
+      "id": "dates",
+      "name": "Datas especiais",
+      "requirements": {
+        "growth": "young"
+      },
+      "opens": "quando ele virar Mocinho",
+      "photos": [
+        "d_month",
+        "d_first_cold",
+        "d_gotcha",
+        "p_sweater",
+        "d_full_moon"
+      ]
+    },
+    {
+      "id": "adult",
+      "name": "Azul e dourado",
+      "requirements": {
+        "growth": "adult"
+      },
+      "opens": "quando ele virar Azul e Dourado",
+      "photos": [
+        "h_courage",
+        "h_guardian",
+        "a_lais_lap",
+        "a_gathering",
+        "d_after_party"
+      ]
+    }
+  ],
   "photos": [
     {
       "id": "h_arrival",
       "section": "story",
-      "title": "O dia em que ele chegou",
+      "title": "Ele chegou!",
       "on": "intro_done",
       "when": {},
       "photo": {
@@ -265,9 +432,12 @@
       "goal_hint": {
         "text": "Siga a história com a Laís: a chegada.",
         "icon": "album_story",
-        "go": {
-          "screen": "tasks"
-        }
+        "go": {}
+      },
+      "album": {
+        "todo": "Abrir a caixinha",
+        "who": "lais",
+        "say": "A primeira foto dele!"
       }
     },
     {
@@ -299,8 +469,14 @@
         "text": "Siga a história: ganhe a caminha e ponha o Tiro para dormir.",
         "icon": "need_energy",
         "go": {
-          "screen": "tasks"
+          "screen": "pet",
+          "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Dormir na caminha",
+        "who": "lais",
+        "say": "Ponha ele para dormir na caminha."
       }
     },
     {
@@ -325,8 +501,13 @@
         "text": "Siga a história: cresça para Filhotinho.",
         "icon": "album_story",
         "go": {
-          "screen": "tasks"
+          "growth": true
         }
+      },
+      "album": {
+        "todo": "Virar Filhotinho",
+        "who": "lais",
+        "say": "Faça ele crescer."
       }
     },
     {
@@ -350,8 +531,13 @@
         "text": "Siga a história: cresça para Dentinhos.",
         "icon": "album_story",
         "go": {
-          "screen": "tasks"
+          "growth": true
         }
+      },
+      "album": {
+        "todo": "Virar Dentinhos",
+        "who": "lais",
+        "say": "Faça ele crescer mais um pouco."
       }
     },
     {
@@ -376,6 +562,11 @@
           "world": "park",
           "place": "walk"
         }
+      },
+      "album": {
+        "todo": "Fazer um passeio",
+        "who": "nina",
+        "say": "Volte de um passeio da Praça."
       }
     },
     {
@@ -404,6 +595,11 @@
           "world": "farm",
           "place": "week_training"
         }
+      },
+      "album": {
+        "todo": "Aprender o Senta",
+        "who": "bloblo",
+        "say": "Ensine o Senta no palco."
       }
     },
     {
@@ -427,8 +623,13 @@
         "text": "Siga a história: cresça para Aventureiro.",
         "icon": "album_story",
         "go": {
-          "screen": "tasks"
+          "growth": true
         }
+      },
+      "album": {
+        "todo": "Virar Aventureiro",
+        "who": "lais",
+        "say": "Faça ele crescer de novo."
       }
     },
     {
@@ -456,6 +657,11 @@
         "go": {
           "screen": "tasks"
         }
+      },
+      "album": {
+        "todo": "Abrir a nossa banca",
+        "who": "lais",
+        "say": "A banca chega com a história."
       }
     },
     {
@@ -479,14 +685,19 @@
         "text": "Siga a história: cresça para Mocinho.",
         "icon": "album_story",
         "go": {
-          "screen": "tasks"
+          "growth": true
         }
+      },
+      "album": {
+        "todo": "Virar Mocinho",
+        "who": "lais",
+        "say": "Faça ele crescer mais uma vez."
       }
     },
     {
       "id": "h_bench",
       "section": "story",
-      "title": "Um banco para a turma",
+      "title": "O banco da turma",
       "on": "quest_claimed",
       "when": {
         "quest_is": "community_10_use"
@@ -506,6 +717,11 @@
         "go": {
           "screen": "tasks"
         }
+      },
+      "album": {
+        "todo": "Usar o Banco da Praça",
+        "who": "nina",
+        "say": "O Banco chega com a história."
       }
     },
     {
@@ -533,6 +749,11 @@
         "go": {
           "screen": "tasks"
         }
+      },
+      "album": {
+        "todo": "Ganhar a medalhinha",
+        "who": "lais",
+        "say": "A medalhinha chega com a história."
       }
     },
     {
@@ -557,8 +778,13 @@
         "text": "Siga a história: cresça para Azul e Dourado.",
         "icon": "album_story",
         "go": {
-          "screen": "tasks"
+          "growth": true
         }
+      },
+      "album": {
+        "todo": "Virar Azul e Dourado",
+        "who": "lais",
+        "say": "Faça ele crescer pela última vez."
       }
     },
     {
@@ -590,6 +816,11 @@
         "go": {
           "screen": "tasks"
         }
+      },
+      "album": {
+        "todo": "O último capítulo",
+        "who": "lais",
+        "say": "Termine o último capítulo."
       }
     },
     {
@@ -615,6 +846,11 @@
           "screen": "pet",
           "care": "sponge"
         }
+      },
+      "album": {
+        "todo": "Dar um banho",
+        "who": "lais",
+        "say": "Dê um banho no Tiro."
       }
     },
     {
@@ -641,6 +877,11 @@
           "world": "farm",
           "place": "find"
         }
+      },
+      "album": {
+        "todo": "Cavar até achar o dentinho",
+        "who": "bloblo",
+        "say": "Cave os montinhos do Sítio."
       }
     },
     {
@@ -669,6 +910,11 @@
           "world": "park",
           "place": "friends"
         }
+      },
+      "album": {
+        "todo": "Um coração da Pipoca",
+        "who": "nina",
+        "say": "Leve um petisco para a Pipoca."
       }
     },
     {
@@ -696,12 +942,17 @@
           "world": "park",
           "place": "walk"
         }
+      },
+      "album": {
+        "todo": "Um achado raro no passeio",
+        "who": "nina",
+        "say": "Volte do passeio com um achado raro."
       }
     },
     {
       "id": "s_foam_ghost",
       "section": "tricks",
-      "title": "Fantasminha de espuma",
+      "title": "Fantasma de espuma",
       "on": "petted",
       "when": {
         "within": {
@@ -735,6 +986,11 @@
           "screen": "pet",
           "care": "sponge"
         }
+      },
+      "album": {
+        "todo": "Carinho logo depois do banho",
+        "who": "lais",
+        "say": "Dê banho e faça carinho na mesma hora."
       }
     },
     {
@@ -777,6 +1033,11 @@
           "world": "farm",
           "place": "plots"
         }
+      },
+      "album": {
+        "todo": "Colher cenoura com ele com fome",
+        "who": "bloblo",
+        "say": "Colha cenoura quando ele estiver com fome."
       }
     },
     {
@@ -817,6 +1078,11 @@
           "world": "park",
           "place": ""
         }
+      },
+      "album": {
+        "todo": "Na Praça, no fim da tarde",
+        "who": "nina",
+        "say": "Toque nele na Praça, das 17h às 20h."
       }
     },
     {
@@ -825,16 +1091,13 @@
       "title": "Caçador de meias",
       "on": "tapped_object",
       "when": {
-        "phase_in": [
-          "teething",
-          "explorer"
-        ],
         "object": "laundry_basket",
         "count_in_window": {
           "event": "tapped_object:laundry_basket",
           "n": 2,
           "seconds": 60
-        }
+        },
+        "phase_min": "teething"
       },
       "photo": {
         "illustration": "res://assets/sprites/ui/album/illustrated/s_sock_hunter.png",
@@ -863,6 +1126,11 @@
           "world": "house",
           "place": ""
         }
+      },
+      "album": {
+        "todo": "2 toques no cesto de roupa",
+        "who": "lais",
+        "say": "Toque 2 vezes no cesto de roupa da Casa."
       }
     },
     {
@@ -896,12 +1164,17 @@
           "screen": "pet",
           "care": "food"
         }
+      },
+      "album": {
+        "todo": "Provar um mirtilo",
+        "who": "nina",
+        "say": "Dê um mirtilo para ele."
       }
     },
     {
       "id": "s_soap_explorer",
       "section": "tricks",
-      "title": "Aventureiro de espuma",
+      "title": "Herói de espuma",
       "on": "bathed",
       "when": {
         "equipped": "explorer_hat"
@@ -932,6 +1205,11 @@
           "screen": "pet",
           "care": "sponge"
         }
+      },
+      "album": {
+        "todo": "Banho de chapéu",
+        "who": "lais",
+        "say": "Dê banho com o chapéu do explorador."
       }
     },
     {
@@ -974,6 +1252,11 @@
           "world": "farm",
           "place": "plots"
         }
+      },
+      "album": {
+        "todo": "Regar a horta 5 vezes seguidas",
+        "who": "bloblo",
+        "say": "Regue 5 vezes seguidas, com ele por perto."
       }
     },
     {
@@ -1013,6 +1296,11 @@
           "world": "house",
           "place": "sofa"
         }
+      },
+      "album": {
+        "todo": "Outra soneca no sofá",
+        "who": "lais",
+        "say": "Depois de crescer, mais uma soneca no sofá."
       }
     },
     {
@@ -1049,9 +1337,12 @@
       "goal_hint": {
         "text": "Com Pipoca no primeiro coração, abra fotos até ela aparecer.",
         "icon": "album_friends",
-        "go": {
-          "notebook": "album"
-        }
+        "go": {}
+      },
+      "album": {
+        "todo": "Abrir fotos do Álbum",
+        "who": "nina",
+        "say": "Abra outras fotos: a Pipoca pode aparecer!"
       }
     },
     {
@@ -1095,6 +1386,11 @@
           "world": "park",
           "place": "bench"
         }
+      },
+      "album": {
+        "todo": "No Banco, tarde da noite",
+        "who": "nina",
+        "say": "Use o Banco da Praça depois das 21h."
       }
     },
     {
@@ -1108,9 +1404,7 @@
           "n": 3,
           "seconds": 60
         },
-        "phase_in": [
-          "explorer"
-        ]
+        "phase_min": "explorer"
       },
       "photo": {
         "illustration": "res://assets/sprites/ui/album/illustrated/s_zoomies.png",
@@ -1137,6 +1431,11 @@
           "screen": "pet",
           "care": "ball"
         }
+      },
+      "album": {
+        "todo": "Brincar 3 vezes seguidas",
+        "who": "nina",
+        "say": "Brinque 3 vezes em um minuto."
       }
     },
     {
@@ -1176,6 +1475,11 @@
           "world": "house",
           "place": "fridge"
         }
+      },
+      "album": {
+        "todo": "Abrir a geladeira com ele com fome",
+        "who": "lais",
+        "say": "Abra a geladeira quando ele estiver com fome."
       }
     },
     {
@@ -1215,6 +1519,11 @@
           "world": "park",
           "place": "walk"
         }
+      },
+      "album": {
+        "todo": "Voltar sujinho do Riacho",
+        "who": "nina",
+        "say": "Vá ao Riacho quando ele precisar de banho."
       }
     },
     {
@@ -1251,6 +1560,11 @@
           "screen": "pet",
           "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Tirar uma soneca de dia",
+        "who": "lais",
+        "say": "Ponha ele para dormir de dia."
       }
     },
     {
@@ -1290,6 +1604,11 @@
           "screen": "pet",
           "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Dormir muito feliz",
+        "who": "lais",
+        "say": "Felicidade lá em cima na hora de dormir."
       }
     },
     {
@@ -1333,6 +1652,11 @@
           "screen": "pet",
           "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Dormir de noite com a bolinha",
+        "who": "lais",
+        "say": "De noite, com a bolinha perdida no cesto."
       }
     },
     {
@@ -1370,6 +1694,11 @@
           "world": "house",
           "place": "sofa"
         }
+      },
+      "album": {
+        "todo": "Dormir no sofá",
+        "who": "lais",
+        "say": "Ponha ele para dormir no sofá."
       }
     },
     {
@@ -1407,6 +1736,11 @@
           "world": "house",
           "place": ""
         }
+      },
+      "album": {
+        "todo": "Visita da Pipoca na soneca",
+        "who": "lais",
+        "say": "A Pipoca visita quem dorme em Casa."
       }
     },
     {
@@ -1447,6 +1781,11 @@
           "screen": "pet",
           "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Dormir de coroa de flores",
+        "who": "lais",
+        "say": "De coroa de flores e com felicidade cheia."
       }
     },
     {
@@ -1485,6 +1824,11 @@
           "screen": "pet",
           "care": "sleep"
         }
+      },
+      "album": {
+        "todo": "Dormir de suéter, no frio",
+        "who": "lais",
+        "say": "De junho a agosto, durma de suéter."
       }
     },
     {
@@ -1525,6 +1869,11 @@
           "world": "house",
           "place": "bed"
         }
+      },
+      "album": {
+        "todo": "Dormir na caminha de luxo",
+        "who": "lais",
+        "say": "Ponha ele na caminha de luxo."
       }
     },
     {
@@ -1554,6 +1903,11 @@
           "world": "park",
           "place": "friends"
         }
+      },
+      "album": {
+        "todo": "3 corações da Pipoca",
+        "who": "nina",
+        "say": "Dê à Pipoca o que ela quer."
       }
     },
     {
@@ -1583,6 +1937,11 @@
           "world": "park",
           "place": "training"
         }
+      },
+      "album": {
+        "todo": "5 truques com a Nina",
+        "who": "nina",
+        "say": "Aprenda 5 truques com a Nina."
       }
     },
     {
@@ -1618,6 +1977,11 @@
           "stat": "customer_orders:bloblo",
           "target": 20
         }
+      },
+      "album": {
+        "todo": "20 encomendas da vovó",
+        "who": "bloblo",
+        "say": "Entregue 20 encomendas para mim."
       }
     },
     {
@@ -1651,6 +2015,11 @@
           "stat": "project_gather:village_festival",
           "target": 3
         }
+      },
+      "album": {
+        "todo": "3 encontros da turma",
+        "who": "nina",
+        "say": "Faça 3 encontros na Festa da Vila."
       }
     },
     {
@@ -1679,6 +2048,11 @@
         "go": {
           "screen": "pet"
         }
+      },
+      "album": {
+        "todo": "Carinho no colo",
+        "who": "lais",
+        "say": "Faça carinho nele, agora grandão."
       }
     },
     {
@@ -1710,6 +2084,11 @@
           "world": "park",
           "place": "friends"
         }
+      },
+      "album": {
+        "todo": "Um coração de 4 amigos",
+        "who": "nina",
+        "say": "Pipoca, Fred, Mel e Bolota: um coração de cada."
       }
     },
     {
@@ -1738,6 +2117,11 @@
           "world": "farm",
           "place": "week_yard"
         }
+      },
+      "album": {
+        "todo": "Nível 10 na Bolinha",
+        "who": "bloblo",
+        "say": "Chegue ao nível 10 na Bolinha."
       }
     },
     {
@@ -1771,6 +2155,11 @@
           "world": "park",
           "place": "friends"
         }
+      },
+      "album": {
+        "todo": "3 corações dos 6 amigos",
+        "who": "nina",
+        "say": "Todos os corações da turma toda."
       }
     },
     {
@@ -1796,9 +2185,12 @@
       "goal_hint": {
         "text": "Volte ao jogo entre o 30º e o 36º dia juntos.",
         "icon": "album_dates",
-        "go": {
-          "screen": "pet"
-        }
+        "go": {}
+      },
+      "album": {
+        "todo": "Um mês com ele",
+        "who": "lais",
+        "say": "Volte quando fizer um mês."
       }
     },
     {
@@ -1825,9 +2217,12 @@
       "goal_hint": {
         "text": "Volte na semana do aniversário da chegada do Tiro.",
         "icon": "album_dates",
-        "go": {
-          "screen": "pet"
-        }
+        "go": {}
+      },
+      "album": {
+        "todo": "O aniversário dele",
+        "who": "lais",
+        "say": "Volte no aniversário da chegada."
       }
     },
     {
@@ -1872,6 +2267,11 @@
           "world": "park",
           "place": ""
         }
+      },
+      "album": {
+        "todo": "Noite de lua cheia",
+        "who": "nina",
+        "say": "Vá à Praça de noite, na lua cheia."
       }
     },
     {
@@ -1901,6 +2301,11 @@
           "screen": "pet",
           "collection": true
         }
+      },
+      "album": {
+        "todo": "De suéter, no frio",
+        "who": "lais",
+        "say": "De junho a agosto, vista o suéter nele."
       }
     },
     {
@@ -1932,12 +2337,17 @@
           "world": "village",
           "place": ""
         }
+      },
+      "album": {
+        "todo": "A Vila, depois da Festa",
+        "who": "nina",
+        "say": "Volte à Vila no dia seguinte à Festa."
       }
     },
     {
       "id": "h_week_group",
       "section": "story",
-      "title": "Almoço com a vovó e a Laís",
+      "title": "Almoço em família",
       "on": "week_farewell",
       "when": {},
       "photo": {
@@ -1959,7 +2369,12 @@
           "screen": "tasks"
         }
       },
-      "provisional": true
+      "provisional": true,
+      "album": {
+        "todo": "Almoçar com a vovó",
+        "who": "bloblo",
+        "say": "O almoço chega com a história."
+      }
     },
     {
       "id": "s_golden_fish",
@@ -1991,6 +2406,11 @@
           "world": "farm",
           "place": "fishing"
         }
+      },
+      "album": {
+        "todo": "Pescar o peixe dourado",
+        "who": "bloblo",
+        "say": "Use a minhoca gorda na lagoa."
       }
     },
     {
@@ -2023,6 +2443,11 @@
           "world": "farm",
           "place": "fishing"
         }
+      },
+      "album": {
+        "todo": "Pescar a Dona Barriguda",
+        "who": "bloblo",
+        "say": "A Dona Barriguda mora na lagoa."
       }
     },
     {
@@ -2055,6 +2480,11 @@
           "world": "farm",
           "place": "fishing"
         }
+      },
+      "album": {
+        "todo": "Pescar o Relâmpago",
+        "who": "bloblo",
+        "say": "O Relâmpago mora na lagoa."
       }
     },
     {
@@ -2087,6 +2517,11 @@
           "world": "farm",
           "place": "fishing"
         }
+      },
+      "album": {
+        "todo": "Pescar o Vovô do Fundo",
+        "who": "bloblo",
+        "say": "O Vovô mora no fundo da lagoa."
       }
     }
   ],
@@ -2162,8 +2597,8 @@
     },
     "featured_slots": 1,
     "rewards": {
-      "section": {
-        "coins": 60
+      "page": {
+        "coins": 35
       },
       "styles": {
         "coins": 25
@@ -2186,9 +2621,7 @@
     "tutorial": {
       "photo": "h_arrival",
       "forced": [
-        1,
-        2,
-        3
+        1
       ]
     }
   }

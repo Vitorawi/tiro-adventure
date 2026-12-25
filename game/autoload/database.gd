@@ -140,8 +140,27 @@ func album_problems() -> Array[String]:
 				problems.append(id + ": foto de comparação inexistente " + str(ref))
 		if str(entry.get("section", "")) in ["tricks", "sleep"] and str(entry.get("hint", "")) == "":
 			problems.append(id + ": dica ausente")
-	if album.get("photos", []).size() != 56:
-		problems.append("album: esperadas 56 fotos")
+		# Na foto a lápis e na faixa cabem frases curtas.
+		var words: Dictionary = entry.get("album", {})
+		if str(words.get("todo", "")) == "" or str(words.todo).length() > 34 or str(words.get("say", "")) == "" or str(words.say).length() > 48:
+			problems.append(id + ": 'album.todo' ou 'album.say' ausente ou comprido")
+		if not npcs.has(str(words.get("who", ""))):
+			problems.append(id + ": 'album.who' desconhecido")
+		if str(entry.get("title", "")).length() > 19:
+			problems.append(id + ": título comprido para a foto")
+	# Cada foto mora numa página só.
+	var placed := {}
+	for page: Dictionary in album.get("pages", []):
+		if not (page.get("photos", []) as Array).size() in [4, 5, 6]:
+			problems.append("album: página %s precisa de 4 a 6 fotos" % str(page.get("id", "")))
+		if not (page.get("requirements", {}) as Dictionary).is_empty() and str(page.get("opens", "")) == "":
+			problems.append("album: página %s não diz quando abre" % str(page.get("id", "")))
+		for id: Variant in page.get("photos", []):
+			if placed.has(str(id)) or not seen.has(str(id)):
+				problems.append("album: foto repetida ou desconhecida nas páginas " + str(id))
+			placed[str(id)] = true
+	if placed.size() != seen.size():
+		problems.append("album: %d fotos, mas %d nas páginas" % [seen.size(), placed.size()])
 	return problems
 
 

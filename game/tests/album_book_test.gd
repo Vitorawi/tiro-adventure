@@ -1,138 +1,291 @@
 extends SceneTree
-## Etapa 06: cinco grupos do contrato e rolagem independente por seção.
-var failures := 0
+## O Álbum na tela (`AlbumBook`), por toques de verdade: a aula sem atalho para outra foto, revelar com o dedo, virar a
+## página, o que falta com Ir, Melhorar, Sorte, caixinha, capa, saves de antes e a casca de volta ao fechar.
+
 var state: Node
-var db: Node
-var view: GDScript
-var codex: GDScript
-var viewer_script: GDScript
-var host: Control
+var main: Control
+var failures := 0
+var gone: Array = []
+
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(100).timeout.connect(func() -> void: print("ALBUM BOOK TEST: TIMEOUT"); quit(1))
+	create_timer(110).timeout.connect(func() -> void:
+		print("ALBUM BOOK TEST: TIMEOUT")
+		quit(1))
+
 
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
-		push_error("Livro: " + message)
+		push_error("Álbum: " + message)
 
-func frames() -> void:
-	for i in 5: await process_frame
+
+func album() -> GDScript:
+	return load("res://scripts/ui/album_screen.gd")
+
+
+func book() -> Control:
+	return main.get_node_or_null("AlbumScreen") as Control
+
+
+func node(id: String) -> Control:
+	return book().find_child(id, true, false) as Control if book() != null else null
+
+
+func shown(id: String) -> bool:
+	return node(id) != null and node(id).is_visible_in_tree()
+
+
+func pause(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func until(done: Callable, seconds := 6.0) -> bool:
+	var left := seconds
+	while left > 0.0:
+		if done.call(): return true
+		await pause(0.05)
+		left -= 0.05
+	return bool(done.call())
+
+
+func press(point: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = point
+	event.global_position = point
+	event.pressed = down
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	root.push_input(event, true)
+
+
+func move(point: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = point
+	event.global_position = point
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(event, true)
+
+
+func tap(point: Vector2) -> void:
+	press(point, true)
+	await process_frame
+	press(point, false)
+	await process_frame
+
+
+func tap_node(id: String) -> void:
+	check(shown(id), id + " na tela")
+	if shown(id): await tap(node(id).get_global_rect().get_center())
+
+
+func tap_photo(id: String) -> void:
+	await tap((book().call("_spot", id) as Rect2).get_center())
+
+
+func rub() -> void:
+	var area := node("Film").get_global_rect()
+	press(area.position + area.size * 0.1, true)
+	for row in 5:
+		for step in 7:
+			move(area.position + area.size * Vector2(0.08 + 0.14 * (step if row % 2 == 0 else 6 - step), 0.12 + row * 0.19))
+			await process_frame
+	press(area.get_center(), false)
+
+
+func text() -> String:
+	return str((node("StepText") as Label).text).replace("\n", " ")
+
+
+func fresh() -> void:
+	album().call("close")
+	await process_frame
+	state.dev_reset_album()
+	state.economy.granted.clear()
+	state.inventory.counts.clear()
+	state.coins = 0
+	state.growth.phase = "newborn"
+
 
 func _run() -> void:
-	var saver := root.get_node("SaveManager")
+	root.size = Vector2i(360, 780)
+	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()
 	state = root.get_node("GameState")
-	db = root.get_node("Database")
-	view = load("res://scripts/ui/album_view.gd")
-	codex = load("res://scripts/ui/codex_ui.gd")
-	viewer_script = load("res://scripts/ui/card_viewer.gd")
 	state.reset()
 	state.progress.seen["intro"] = true
-	state.dev_unlock_everything()
-	state.dev_reset_album()
-	state.album.tutorial.done = true
-	state.dev_take_photo("h_arrival", 3)
-	state.dev_take_photo("h_arrival", 1)
-	state.set_photo_variant("h_arrival", 1)
-	state.dev_seal_photo("h_first_night")
-	host = Control.new()
-	host.name = "Main"
-	root.add_child(host)
-	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel: Control = view.call("panel", "story")
-	host.add_child(panel)
-	await frames()
-	# 1. Duas colunas; nível escolhido, não o melhor; seção inteira, sem SubViewports.
-	var grid := panel.find_child("AlbumGrid", true, false) as GridContainer
-	check(grid != null and grid.columns == 3 and grid.get_child_count() == 14, "três colunas com 14 fotos da História")
-	var arrival := panel.find_child("AlbumCard_h_arrival", true, false) as Button
-	check(arrival.get_meta("level") == 1 and arrival.find_child("CardFrame", true, false).get_meta("level") == 1, "moldura da versão mostrada")
-	check(panel.find_child("CardStage", true, false) == null, "grade não cria SubViewport")
-	check(arrival.find_child("NewBadge", true, false) != null, "Novo permanece até ver a foto")
-	check(arrival.size.x > 100 and arrival.size.y > arrival.size.x, "carta ocupa meia largura útil, sem quadradinho externo")
-	# 2. Fotos/versões/níveis contados pelo estado, incluindo fechadas sem nível.
-	var stats: Dictionary = panel.find_child("AlbumSummary", true, false).get_meta("counts")
-	check(stats.taken == 2 and stats.total == 14 and stats.versions == 3 and stats.possible == 56, "resumo fotos e versões")
-	check(stats.levels[1] == 1 and stats.levels[3] == 1 and stats.levels[2] == 1 and stats.levels[4] == 0, "contagens das quatro versões")
-	# 3. Construir a faixa não consome; tocar abre o verso no visualizador.
-	check(panel.find_child("AlbumSealed", true, false) != null, "faixa Para abrir")
-	check(state.photo_sealed("h_first_night") == 1, "montar o livro não abre cartas")
-	(panel.find_child("AlbumOpenSealed", true, false) as Button).pressed.emit()
-	await frames()
-	var viewer: Control = viewer_script.get("current")
-	check(viewer != null and viewer.get("photo_id") == "h_first_night" and viewer.get("showing_back"), "faixa abre revelação da primeira fechada")
-	check(state.photo_sealed("h_first_night") == 1, "só Abrir pode consumir")
-	viewer.call("close")
-	await frames()
-	# 4. Prévia cinza de baixa resolução + pista; segredo sem pista só verso.
-	var missing := panel.find_child("AlbumCard_h_first_walk", true, false)
-	var picture := missing.find_child("MissingIllustration", true, false) as TextureRect
-	check(picture != null and missing.find_child("MissingLock", true, false) == null and missing.find_child("HintMark", true, false) != null and missing.find_child("AlbumHint", true, false) == null, "faltante com base apagada, sem cadeado nem texto de pista, com o ? de madeira")
-	if picture != null:
-		var image := picture.texture.get_image()
-		var pixel := image.get_pixel(12, 12)
-		check(image.get_width() == 24 and absf(pixel.r - pixel.g) < 0.005 and absf(pixel.b - pixel.g) < 0.005 and pixel.r <= 0.49, "prévia desfocada, cinza e escura")
-	(missing as Button).pressed.emit()
-	await frames()
-	var pop := root.find_child("PhotoHintPop", true, false)
-	check(pop != null and pop.find_child("PhotoHintText", true, false) != null, "tocar na faltante abre o balãozinho da dica")
-	var catcher := root.find_child("PopoverCatcher", true, false)
-	if catcher != null: catcher.free()
-	var secret: Control = view.call("book_card", "s_foam_ghost", 120)
-	check(secret.find_child("CardBack", true, false) != null and secret.find_child("MissingIllustration", true, false) == null, "segredo sem pista não carrega ilustração")
-	check((secret.find_child("AlbumCaption", true, false) as Label).text.begins_with("???"), "segredo mantém título oculto e pista poética")
-	secret.free()
-	state.album.hints["s_foam_ghost"] = 1
-	secret = view.call("book_card", "s_foam_ghost", 120)
-	check(secret.find_child("MissingIllustration", true, false) != null, "pista revelada permite prévia escura")
-	secret.free()
-	# 5. Toque na carta aberta encaminha o id certo e marca vista.
-	arrival.pressed.emit()
-	await frames()
-	viewer = viewer_script.get("current")
-	check(viewer != null and viewer.get("photo_id") == "h_arrival" and not viewer.get("showing_back"), "toque abre CardViewer da foto")
-	check(state.photo_info("h_arrival").seen, "abrir confirma Novo")
-	viewer.call("close")
-	await frames()
-	# Rolagem: trocar filtro e reconstruir preserva cada seção separadamente.
-	var scroll := panel.find_child("CodexScroll", true, false) as ScrollContainer
-	scroll.scroll_vertical = 180
-	await frames()
-	var old := (panel.find_child("CodexScroll", true, false) as ScrollContainer).scroll_vertical
-	check(old > 0, "seção rola")
-	panel.free()
-	panel = view.call("panel", "firsts")
-	host.add_child(panel)
-	await frames()
-	check((panel.find_child("CodexScroll", true, false) as ScrollContainer).scroll_vertical == 0, "outra seção começa no topo")
-	panel.free()
-	panel = view.call("panel", "story")
-	host.add_child(panel)
-	await frames()
-	check((panel.find_child("CodexScroll", true, false) as ScrollContainer).scroll_vertical == old, "voltar restaura seção anterior")
-	# Quase lá: fixture privada; não acrescenta goal_hint nem altera regras reais.
-	var entry: Dictionary = db.photo("d_bloblo_20")
-	if entry.is_empty():
-		for candidate: Dictionary in db.album.photos:
-			if candidate.get("when", {}).get("stat_min", {}).has("customer_orders:bloblo"):
-				entry = candidate
-	check(not entry.is_empty(), "fixture por contador existente")
-	if not entry.is_empty():
-		var saved := entry.duplicate(true)
-		entry.hint = "Faça encomendas para o Bloblo."
-		state.progress.stats["customer_orders:bloblo"] = 18
-		# O contador real das encomendas é uma consulta do canal contracts.
-		state.progress.stats["order:snacks"] = 18
-		var near: Array = view.call("near_entries", str(entry.section))
-		check(near.size() > 0 and near.size() <= 3 and near[0].id == entry.id and near[0].have == 18 and near[0].need == 20, "Quase lá usa contador real e limita a três")
-		var near_book: Control = view.call("book", str(entry.section), 240)
-		check(near_book.find_child("AlbumNear", true, false) != null and near_book.find_child("AlbumNearGo_" + str(entry.id), true, false) != null, "Quase lá oferece Ir")
-		near_book.free()
-		entry.clear()
-		entry.merge(saved)
-	panel.free()
+	# Casca de mentira: o Álbum não depende dela (esconder o HUD e devolver a tela estão no `home_care_test`).
+	printerr("pronto %d ms" % Time.get_ticks_msec())
+	main = Control.new()
+	main.name = "Main"
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(main)
+	await process_frame
+	root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: gone.append([world, place]))
+	for part: Callable in [_lesson, _half_lesson, _pages, _card, _luck_and_cover, _box]:
+		await part.call()
+		printerr("%s ok %d ms" % [part.get_method(), Time.get_ticks_msec()])
+		load("res://scripts/ui/motion.gd").set("reduced", true)  # a aula roda com as animações; o resto, sem elas
 	print("ALBUM BOOK TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _lesson() -> void:
+	await fresh()
+	for id: String in ["h_arrival", "f_bath", "h_growth_puppy"]: state.dev_seal_photo(id)
+	album().call("open", "f_bath")
+	await pause(0.3)
+	check(str(book().get("lesson")) == "pick" and not shown("CloseAlbum") and not shown("NextPage"), "a aula começa, qualquer que seja a entrada")
+	check(text() == "Tirei fotos dele! Toque nesta.", "a Laís aponta a foto: " + text())
+	for id: String in ["f_bath", "h_growth_puppy"]:
+		await tap_photo(id)
+		await pause(0.1)
+	press(Vector2(300, 400), true)
+	move(Vector2(200, 400))
+	move(Vector2(60, 400))
+	press(Vector2(60, 400), false)
+	await pause(0.1)
+	book().call("back")
+	album().call("open", "h_growth_puppy")
+	await pause(0.2)
+	check(state.photo_rarity("f_bath") == 0 and state.photo_rarity("h_growth_puppy") == 0 and not shown("AlbumCard") and str(book().get("lesson")) == "pick",
+		"nenhuma outra foto se abre na aula")
+	await tap_photo("h_arrival")
+	check(await until(func() -> bool: return shown("Film")), "o filme cobre a foto")
+	await pause(0.5)
+	check(state.photo_rarity("h_arrival") == 0 and text() == "Passe o dedo nela para revelar!", "tocar não revela: é passar o dedo")
+	await rub()
+	check(state.photo_rarity("h_arrival") == 1, "o dedo revelou a foto (1 estrela)")
+	check(await until(func() -> bool: return str(book().get("lesson")) == ""), "a aula acaba sozinha")
+	check(state.album_tutorial_done() and state.album_unlocked(), "aula cumprida, fotos liberadas")
+	await until(func() -> bool: return shown("StepOpen"))
+	check(shown("CloseAlbum") and shown("StepOpen") and text().contains("2 fotos novas"), "agora a faixa chama as outras: " + text())
+	await tap_node("StepOpen")
+	check(await until(func() -> bool: return shown("Film")), "e o botão Revelar abre a próxima")
+	await pause(0.5)
+	await tap_node("CloseCard")
+	await pause(0.2)
+	check(state.photo_rarity("f_bath") == 0 and state.photo_sealed("f_bath") == 1 and not shown("AlbumCard"), "fechar no meio não gasta a foto")
+	album().call("close")
+	await process_frame
+	check(not album().call("is_open") and book() == null, "fechar tira o Álbum da tela")
+
+
+## O app fechou com a foto da chegada já revelada: a aula não trava nem repete.
+func _half_lesson() -> void:
+	await fresh()
+	for id: String in ["h_arrival", "f_bath"]: state.dev_seal_photo(id)
+	state.open_photo_card("h_arrival")
+	check(not state.album_tutorial_done(), "aula no meio")
+	album().call("open")
+	await pause(0.2)
+	check(state.album_tutorial_done() and str(book().get("lesson")) == "" and shown("CloseAlbum"), "abre normal e dá a aula por cumprida")
+
+
+func _pages() -> void:
+	await fresh()
+	state.finish_album_tutorial()
+	state.growth.phase = "puppy"
+	state.dev_take_photo("h_arrival", 2)
+	state.dev_take_photo("h_first_trick", 1)
+	album().call("open")
+	await pause(0.3)
+	var views: Array = book().get("views")
+	check(str(views[0]) == "cover" and str(views[-1]) == "lock" and views.has(0) and views.has(1), "capa, páginas abertas e a próxima fechada: " + str(views))
+	check(book().get("cur") == 0 and node("AlbumTab_first_days") != null, "abre na capa, com o índice")
+	await tap(node("AlbumTab_farm").get_global_rect().get_center())
+	check(await until(func() -> bool: return book().get("cur") == 2), "o índice leva à página")
+	await pause(0.1)
+	# Virar com o dedo: um pouquinho volta, bastante vira.
+	for pair: Array in [[40.0, 2], [170.0, 1]]:
+		press(Vector2(80, 420), true)
+		for step in 8:
+			move(Vector2(80 + float(pair[0]) * (step + 1) / 8.0, 420))
+			await pause(0.03)
+		await pause(0.12)
+		move(Vector2(80 + float(pair[0]), 420))
+		press(Vector2(80 + float(pair[0]), 420), false)
+		await pause(0.6)
+		check(book().get("cur") == pair[1], "arrastar %d: folha %s" % [pair[0], book().get("cur")])
+	# O que falta: a faixa diz e o Ir leva.
+	check(text() == state.photo_hint("f_bath").text, "a primeira que falta: " + text())
+	await tap_photo("h_first_night")
+	await pause(0.5)
+	check(text() == state.photo_hint("h_first_night").text, "tocar noutra troca a frase: " + text())
+	var asked := [""]
+	root.get_node("Events").care_requested.connect(func(kind: String) -> void: asked[0] = kind, CONNECT_ONE_SHOT)
+	await tap_node("StepGo")
+	await pause(0.2)
+	check(not album().call("is_open") and asked[0] == "sleep", "Ir fecha o Álbum e leva para dormir")
+	album().call("open", "feats")
+	await pause(0.2)
+	check(not views.has(3) or str((book().get("views") as Array)[book().get("cur")]) == "cover", "página ainda fechada: abre a capa")
+
+
+func _card() -> void:
+	await fresh()
+	state.finish_album_tutorial()
+	state.finish_album_more()
+	state.dev_take_photo("h_arrival", 1)
+	state.inventory.add("wood", 4)
+	state.inventory.add("stone", 2)
+	state.coins = 100
+	album().call("open", "h_arrival")
+	check(await until(func() -> bool: return shown("UpgradePanel")), "a foto abre grande")
+	await pause(0.5)
+	check(shown("FetchButton") and not shown("UpgradeButton") and str(node("FetchButton").get_meta("missing")) == "stone", "falta pedra: o botão busca pedra")
+	state.inventory.add("stone", 1)
+	state._changed()
+	await pause(0.5)
+	check(shown("UpgradeButton"), "com tudo na mão vira Melhorar")
+	await tap_node("UpgradeButton")
+	check(await until(func() -> bool: return state.photo_rarity("h_arrival") == 2), "subiu uma estrela")
+	check(state.coins == 70 and state.inventory.count("wood") == 0 and state.inventory.count("stone") == 0, "cobrou o preço certo")
+	check(await until(func() -> bool: return shown("CloseCard")), "volta para o painel")
+	await pause(0.5)
+	check(int(node("Star_2").get_meta("has")) == 1 and int(node("Star_3").get_meta("has")) == 0, "duas estrelas acesas")
+	await tap_node("Star_1")
+	check(state.photo_shown_rarity("h_arrival") == 1, "tocar na primeira estrela mostra a foto daquele jeito")
+	await tap_node("Star_4")
+	check(state.photo_shown_rarity("h_arrival") == 1, "estrela que ainda não tem não muda nada")
+
+
+func _luck_and_cover() -> void:
+	await pause(0.3)
+	state.coins = 39
+	await tap_node("LuckButton")
+	await pause(0.1)
+	check(state.coins == 39 and str((node("LevelWord") as Label).text).contains("Faltam 1"), "sem moeda, a Sorte só avisa")
+	state.coins = 40
+	await tap_node("LuckButton")
+	check(await until(func() -> bool: return state.coins == 0), "a Sorte cobra 40")
+	check(state.photo_rarity("h_arrival") >= 2, "e nunca tira estrela")
+	check(await until(func() -> bool: return shown("CloseCard"), 9.0), "volta para o painel")
+	await tap_node("CoverButton")
+	check(state.featured_photos() == ["h_arrival"], "foi para a capa")
+	await tap_node("CloseCard")
+	await pause(0.2)
+	check(not shown("AlbumCard") and album().call("is_open"), "o X da foto volta para a página")
+
+
+func _box() -> void:
+	await fresh()
+	state.finish_album_tutorial()
+	for id: String in ["h_arrival", "f_bath", "h_growth_puppy", "h_first_night"]: state.dev_take_photo(id, 1)
+	state.coins = 0
+	check(album().call("has_new"), "caixinha esperando acende o botão do Álbum")
+	album().call("open", "first_days")
+	await pause(0.4)
+	check(text() == "Página cheia!", "a faixa chama a caixinha: " + text())
+	await tap_node("StepOpen")
+	await pause(1.0)
+	check(node("MissionBox") != null and state.coins == 0, "a caixinha vem e espera o toque")
+	await tap(Vector2(180, 400))
+	check(state.coins == 35 and state.album_page_paid(0), "aberta: 35 moedas")
+	check(await until(func() -> bool: return book().get("_box") == null), "e vai embora sozinha")
+	await pause(0.5)
+	check(shown("StepText") and shown("CloseAlbum"), "a página volta")
+	album().call("close")
+	await process_frame

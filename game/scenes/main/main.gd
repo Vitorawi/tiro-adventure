@@ -111,9 +111,6 @@ func _ready() -> void:
 		_queue_modal(func() -> void:
 			_walk_result.show_result({"kind": "sewing", "name": "Roupa nova", "rare": id, "collections": [id]})))
 	# Fotos conhecidas entram na fila modal; fechadas antigas esperam no álbum.
-	# Marco de coleção: a festa espera a revelação fechar (`_flush_modals` não abre com a carta na tela).
-	Events.album_milestone.connect(func(kind: String, key: String) -> void:
-		_queue_modal(func() -> void: _celebration.show_album_milestone(kind, key)))
 	# Nível de cozinheiro: aviso leve, tocável para abrir o Livro de receitas (menos telas por cima do jogo).
 	Events.chef_level_up.connect(_chef_notice)
 	# Degrau de coragem: aviso dourado (sem tela cheia), tocar abre os Passeios quando a Praça existe.
@@ -333,7 +330,7 @@ func _recipe_piece_notice() -> void:
 func _flush_modals() -> void:
 	if _modal_queue.is_empty():
 		return
-	if food_wheel_open or CardViewer.is_open() or _card_open():
+	if food_wheel_open or AlbumScreen.is_open() or _card_open():
 		return
 	if CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running():
 		return
@@ -449,7 +446,7 @@ func hud_hidden() -> bool:
 
 
 ## Painéis que só COBREM o HUD (cozinha e Livro de receitas): não são minijogo, os avisos de info continuam saindo.
-const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book"]
+const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album"]
 
 
 func minigame_running() -> bool:
@@ -889,7 +886,7 @@ func _show_toast(text: String) -> void:
 ## Álbum continua; tocar no aviso abre a carta daquela foto.
 func _queue_photo(id: String) -> void:
 	if not GameState.photo_alerts_enabled(): return
-	if id == AlbumTutorial.PHOTO and not GameState.album_tutorial_done(): return  # quem abre é o tutorial do Álbum
+	if not GameState.album_unlocked(): return  # a primeira é a da aula, dentro do Álbum
 	if id not in _photo_queue: _photo_queue.append(id)
 	# Sem texto: o selo do botão do Álbum pulsa (PetScreen) e a aba Tiro ganha um pontinho até a foto ser vista.
 	_refresh_tasks_badge()
@@ -907,8 +904,7 @@ func _open_photo(id: String) -> void:
 	FramePanel.close_current(true)
 	var sheet := get_node_or_null("Sheet")
 	if sheet != null and sheet.call("is_open"): sheet.call("close")
-	if GameState.photo_sealed(id) > 0: CardReveal.open(id, {"host": self})
-	else: AlbumScreen.open()
+	AlbumScreen.open(id)
 
 
 ## Atualização síncrona (testes e telas leem o selo logo após a ação); agora custa ~1 ms, não precisa de adiamento.

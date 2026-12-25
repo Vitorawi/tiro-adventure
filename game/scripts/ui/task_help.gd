@@ -272,9 +272,9 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 	if key == "open:growth":
 		return _base("Como o Tiro cresce", "Toque na carinha do Tiro, no alto da tela, e depois em Ver detalhes.", target, "Ir")
 	if key == "album_tutorial":
-		return _base("Abra a carta da chegada", "Na aba Tiro, toque no botão do Álbum. A Laís mostra como abrir a primeira foto.", target, "Abrir Álbum")
+		return _base("A foto da chegada", "Na aba Tiro, toque no botão do Álbum. A Laís mostra como revelar a primeira foto.", target, "Abrir Álbum")
 	if key == "open:album":
-		return _base("Conheça o Álbum", "Na aba Tiro, toque no botão do Álbum, logo abaixo do caderninho. As primeiras lembranças já estão guardadas lá; avisos de fotos novas começam depois dessa visita.", target, "Abrir Álbum")
+		return _base("Conheça o Álbum", "Na aba Tiro, toque no botão do Álbum, logo abaixo do caderninho. As primeiras fotos dele já estão lá.", target, "Abrir Álbum")
 	var hints := {"talk:lais": "Toque na Laís, na Casa.", "talk:bloblo": "Toque na vovó Bloblo, no Sítio.", "open:bag": "Toque na aba Mochila.", "feed": "Dê comida na Tigela.", "pet": "Aba Tiro → faça carinho com o dedo.", "harvest": "Plante e colha.", "water": "Toque na plantinha com a gota.", "bathe": "Aba Tiro → Banho.", "play": "Aba Tiro → Brincar.", "trade": "Venda na Vila.", "sold": "Venda na Vila.", "explore": "Faça um passeio.", "walk": "Praça → Passeio: leve o Tiro para passear. " + str(Database.leash.get("texts", {}).get("level_info", "")), "talk:nina": "Toque na Nina, na Praça.", "produce": "Cozinhe no Fogão."}
 	return _base(str(goal.get("label", "Seu objetivo")), hints.get(key, ""), target, "Ir")
 

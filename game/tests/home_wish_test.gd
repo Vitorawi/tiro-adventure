@@ -118,7 +118,7 @@ func _texts() -> void:
 			continue
 		for row: Dictionary in lesson.get("steps", []):
 			check(str(row.get("say", "")).length() <= MAX_SAY, "%s: fala com %d letras (%s)" % [lesson.id, str(row.say).length(), row.say])
-	for text: String in (load("res://scripts/ui/album_tutorial.gd").get("SAY") as Dictionary).values():
+	for text: String in (load("res://scripts/ui/album_book.gd").get("SAY") as Dictionary).values():
 		check(text.length() <= MAX_SAY, "Álbum: fala com %d letras (%s)" % [text.length(), text])
 
 

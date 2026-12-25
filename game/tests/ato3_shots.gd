@@ -151,13 +151,11 @@ func _run() -> void:
 		main.call("show_screen", &"pet")
 		await _wait(1.0)
 		_clear_modals()
-		var reveal := load("res://scripts/ui/card_reveal.gd")
-		reveal.call("open", str(entry[1]), {"host": main})
+		var album := load("res://scripts/ui/album_screen.gd")
+		album.call("open", str(entry[1]))
 		await _wait(1.0)
 		await _save("carta_cap%02d" % entry[0])
-		var viewer: Variant = load("res://scripts/ui/card_viewer.gd").get("current")
-		if is_instance_valid(viewer):
-			viewer.call("close")
+		album.call("close")
 		await _wait(0.4)
 
 	# Desafio do dia: só faltam as patinhas.

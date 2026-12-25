@@ -6356,7 +6356,7 @@ func welcome_ready_lines(limit: int = 5) -> Array[Dictionary]:
 	if growth.pending_reveal != "" or (info.ready and growth.ready_seen != str(info.next.id)):
 		lines.append({"kind": "growth", "count": 1, "world": "", "target": "", "sleeping": growth.pending_reveal != ""})
 	var new_photos := sealed_photos()
-	if photo_alerts_enabled() and not new_photos.is_empty():
+	if photo_alerts_enabled() and album_unlocked() and not new_photos.is_empty():
 		lines.append({"kind": "photo", "count": _sealed_photo_count(new_photos), "world": "", "target": ""})
 	for id: String in Database.friends.friends:
 		if bool(friend_state.entry(id).visit_pending):
@@ -7973,24 +7973,40 @@ func _apply_photo_roll(id: String, level: int, kind: String, draw: bool = true, 
 func _tutorial_level(id: String, action: String) -> int:
 	var config: Dictionary = _cards().get("tutorial", {})
 	var forced: Array = config.get("forced", [])
-	if id != str(config.get("photo", "")) or forced.size() < 3:
+	if id != str(config.get("photo", "")) or forced.is_empty():
 		return 0
-	if not album.tutorial.get("done", false):
-		# Parte 1: abrir a carta e Tentar a sorte (a primeira tentativa é presente).
-		var step := int(album.tutorial.get("step", 0))
-		match action:
-			"open": return int(forced[0]) if step == 1 or step == 2 else 0
-			"reroll": return int(forced[1]) if step == 3 else 0
-		return 0
-	if album.tutorial.get("more_done", false):
-		return 0
+	if not album_tutorial_done():
+		return int(forced[0]) if action == "open" and album_tutorial_step() > 0 else 0
 	# Parte 2 (quando surgem os materiais): Melhorar de presente.
-	return int(forced[2]) if action == "upgrade" and int(album.tutorial.get("more_step", 0)) == 4 else 0
+	return photo_rarity(id) + 1 if action == "upgrade" and album_more_ready() and album_more_step() > 0 else 0
+
+
+## A foto da aula do Álbum (a da chegada).
+func album_lesson_photo() -> String:
+	return str(_cards().get("tutorial", {}).get("photo", ""))
+
+
+## O Álbum já foi apresentado? Existe quando a história chega na missão da foto (`lais_photo`).
+func album_available() -> bool:
+	if photo_count() == 0: return false
+	if progress.stat("arrival_box") == 0: return true
+	return progress.claimed_quests.has("lais_photo") or progress.quest_unlocked("lais_photo")
+
+
+## As outras fotos só se revelam depois da aula. Quem já abriu uma foto, já recebeu a missão ou nem tem a foto da aula
+## nunca fica preso.
+func album_unlocked() -> bool:
+	var lesson := album_lesson_photo()
+	if album_tutorial_done() or not album.has_photo(lesson) or progress.claimed_quests.has("lais_photo"): return true
+	for id: String in album.photos:
+		if id != lesson and photo_rarity(id) > 0: return true
+	return false
 
 
 func open_photo_card_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
-	if photo_sealed(id) <= 0: return "Essa carta já está aberta"
+	if photo_sealed(id) <= 0: return "Essa foto já está revelada"
+	if not album_unlocked() and (id != album_lesson_photo() or not album_available()): return "A Laís vai mostrar o Álbum"
 	return ""
 
 
@@ -7999,7 +8015,7 @@ func open_photo_card(id: String) -> String:
 	var error := open_photo_card_error(id)
 	if error != "": return error
 	# Abrir a carta da chegada antes de o tutorial começar também conta como o passo 1.
-	if id == str(_cards().get("tutorial", {}).get("photo", "")) and not album_tutorial_done() and album_tutorial_step() == 0:
+	if id == album_lesson_photo() and not album_tutorial_done() and album_tutorial_step() == 0:
 		advance_album_tutorial(1)
 	var forced := _tutorial_level(id, "open")
 	var level := forced if forced > 0 else _roll_rarity(id)
@@ -8020,9 +8036,8 @@ func reroll_cost(id: String) -> Dictionary:
 
 func reroll_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
-	if photo_rarity(id) <= 0: return "Abra a carta primeiro"
+	if photo_rarity(id) <= 0: return "Revele a foto primeiro"
 	if photo_styles_complete(id): return "Essa foto já tem todas as versões"
-	if _tutorial_level(id, "reroll") > 0: return ""
 	var cost := reroll_cost(id)
 	return transaction_error(cost.items, {}, int(cost.coins))
 
@@ -8031,12 +8046,10 @@ func reroll_photo_error(id: String) -> String:
 func reroll_photo(id: String) -> String:
 	var error := reroll_photo_error(id)
 	if error != "": return error
-	var forced := _tutorial_level(id, "reroll")
-	if forced <= 0:
-		coins -= int(reroll_cost(id).coins)
-		album.photos[id]["rerolls"] = int(album.photos[id].get("rerolls", 0)) + 1
+	coins -= int(reroll_cost(id).coins)
+	album.photos[id]["rerolls"] = int(album.photos[id].get("rerolls", 0)) + 1
 	_count("photo_rerolls")
-	_apply_photo_roll(id, forced if forced > 0 else _roll_rarity(id), "tutorial" if forced > 0 else "reroll", true, "reroll")
+	_apply_photo_roll(id, _roll_rarity(id), "reroll")
 	return ""
 
 
@@ -8050,11 +8063,16 @@ func upgrade_cost(id: String) -> Dictionary:
 
 func upgrade_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
-	if photo_rarity(id) <= 0: return "Abra a carta primeiro"
+	if photo_rarity(id) <= 0: return "Revele a foto primeiro"
 	var cost := upgrade_cost(id)
 	if cost.is_empty(): return "Essa foto já é a melhor versão"
-	if _tutorial_level(id, "upgrade") > 0: return ""
+	if photo_upgrade_free(id): return ""
 	return transaction_error(cost.items, {}, int(cost.coins))
+
+
+## O primeiro Melhorar da foto da chegada é presente da Laís.
+func photo_upgrade_free(id: String) -> bool:
+	return _tutorial_level(id, "upgrade") > 0
 
 
 ## Melhorar: paga e sobe exatamente um nível acima do melhor (sem sorteio, sem mexer nas garantias).
@@ -8062,7 +8080,7 @@ func upgrade_photo(id: String) -> String:
 	var error := upgrade_photo_error(id)
 	if error != "": return error
 	var cost := upgrade_cost(id)
-	var free := _tutorial_level(id, "upgrade") > 0
+	var free := photo_upgrade_free(id)
 	if not free:
 		inventory.remove_all(cost.items)
 		coins -= int(cost.coins)
@@ -8078,14 +8096,69 @@ func _album_reward_table() -> Dictionary:
 	return _cards().get("rewards", {})
 
 
-## Seção ativa com todas as fotos já abertas (carta fechada não conta).
-func album_section_complete(section: String) -> bool:
-	var found := false
-	for entry: Dictionary in Database.album.photos:
-		if str(entry.section) != section: continue
-		found = true
-		if photo_rarity(str(entry.id)) <= 0: return false
-	return found
+## As páginas do Álbum (`album.json → pages`): {id, name, requirements, opens, photos}.
+func album_pages() -> Array:
+	return Database.album.get("pages", [])
+
+
+## Página onde a foto mora (-1 = nenhuma).
+func album_page_of(photo: String) -> int:
+	var pages := album_pages()
+	for i in pages.size():
+		if photo in pages[i].photos: return i
+	return -1
+
+
+## Aberta pela história ou porque já tem uma foto dela.
+func album_page_open(index: int) -> bool:
+	var page: Dictionary = album_pages()[index]
+	for id: String in page.photos:
+		if album.has_photo(id): return true
+	return requirement_error(page.get("requirements", {})) == ""
+
+
+## Quantas fotos da página já foram reveladas.
+func album_page_have(index: int) -> int:
+	var have := 0
+	for id: String in album_pages()[index].photos:
+		if photo_rarity(id) > 0: have += 1
+	return have
+
+
+func album_page_full(index: int) -> bool:
+	return album_page_have(index) >= (album_pages()[index].photos as Array).size()
+
+
+func album_page_paid(index: int) -> bool:
+	return economy.granted.has("album:page:" + str(album_pages()[index].id))
+
+
+func album_page_rewards() -> Dictionary:
+	return (_album_reward_table().get("page", {}) as Dictionary).duplicate(true)
+
+
+## Páginas cheias com a caixinha ainda fechada.
+func album_gifts() -> Array[int]:
+	var result: Array[int] = []
+	for i in album_pages().size():
+		if album_page_full(i) and not album_page_paid(i): result.append(i)
+	return result
+
+
+func claim_album_page_error(index: int) -> String:
+	if index < 0 or index >= album_pages().size(): return "Página desconhecida"
+	if album_page_paid(index): return "Essa caixinha já foi aberta"
+	if not album_page_full(index): return "Ainda faltam fotos nesta página"
+	return ""
+
+
+## A caixinha da página cheia: paga uma vez.
+func claim_album_page(index: int) -> String:
+	var error := claim_album_page_error(index)
+	if error != "": return error
+	_grant_automatic("album:page:" + str(album_pages()[index].id), album_page_rewards())
+	_changed()
+	return ""
 
 
 ## Fotos cuja melhor versão é Rara ou melhor.
@@ -8102,11 +8175,10 @@ func holo_owned() -> bool:
 	return false
 
 
-## Prêmio de um marco (`kind`: section | styles | rare | holo; `key` = seção, foto ou quantidade).
+## Prêmio de um marco (`kind`: styles | rare | holo; `key` = foto ou quantidade).
 func album_milestone_rewards(kind: String, key: String = "") -> Dictionary:
 	var table := _album_reward_table()
 	match kind:
-		"section": return (table.get("section", {}) as Dictionary).duplicate(true)
 		"styles": return (table.get("styles", {}) as Dictionary).duplicate(true)
 		"rare": return (table.get("rare", {}).get(key, {}) as Dictionary).duplicate(true)
 		"holo": return (table.get("holo_first", {}) as Dictionary).duplicate(true)
@@ -8125,7 +8197,6 @@ func rare_milestones() -> Array[int]:
 ## Id estável do recibo/pagamento de um marco.
 func album_milestone_id(kind: String, key: String) -> String:
 	match kind:
-		"section": return "album:section:" + key
 		"styles": return "album:styles:" + key
 		"rare": return "album:rare:" + key
 	return "album:holo:first"
@@ -8144,8 +8215,6 @@ func _pay_album_milestone(kind: String, key: String) -> void:
 
 ## Paga cada marco uma vez (abrir, tentar a sorte, melhorar e tutorial passam por aqui).
 func _check_album_rewards() -> void:
-	for section: String in Database.album.get("active_sections", []):
-		if album_section_complete(section): _pay_album_milestone("section", section)
 	for id: String in album.photos:
 		if photo_styles_complete(id): _pay_album_milestone("styles", id)
 	var rare := rare_plus_count()
@@ -8154,32 +8223,11 @@ func _check_album_rewards() -> void:
 	if holo_owned(): _pay_album_milestone("holo", "first")
 
 
-## Próximos marcos para o álbum: {rare: {have, next, left, rewards}|{}, holo: {done}, section: {...}|{}}.
-## `section` = quantas fotos faltam abrir naquela seção para o prêmio dela.
-func album_milestones(section: String = "") -> Dictionary:
-	var result := {"rare": {}, "holo": {"done": holo_owned(), "rewards": album_milestone_rewards("holo")}, "section": {}}
-	var have := rare_plus_count()
-	for need in rare_milestones():
-		if have < need:
-			result["rare"] = {"have": have, "next": need, "left": need - have, "rewards": album_milestone_rewards("rare", str(need))}
-			break
-	if section != "":
-		var total := 0
-		var opened := 0
-		for entry: Dictionary in Database.album.photos:
-			if str(entry.section) != section: continue
-			total += 1
-			opened += 1 if photo_rarity(str(entry.id)) > 0 else 0
-		result["section"] = {"opened": opened, "total": total, "complete": total > 0 and opened >= total,
-			"paid": album_milestone_paid("section", section), "rewards": album_milestone_rewards("section")}
-	return result
-
-
 # --- Varal da home (até `cards.featured_slots` fotos) -------------------------------------
 
 func feature_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
-	if photo_rarity(id) <= 0: return "Abra a carta primeiro"
+	if photo_rarity(id) <= 0: return "Revele a foto primeiro"
 	if id in album.featured: return "Ela já está na capa"
 	return ""
 
@@ -8341,78 +8389,33 @@ func tiro_party() -> bool:
 	return album.party_from > 0.0 and now() >= album.party_from and now() < album.party_until
 
 
-func note_album_section(section: String) -> void:
+## O Álbum foi aberto: conta a visita e desde quando a pessoa vê cada foto que falta (as dicas dos amigos esperam isso).
+func note_album_opened() -> void:
 	note_screen_opened("album")
 	var changed := false
-	for entry: Dictionary in Database.album.photos:
-		if str(entry.section) == section and section in ["tricks", "sleep"] and not album.opened_at.has(str(entry.id)):
-			album.opened_at[str(entry.id)] = now()
-			changed = true
+	for i in album_pages().size():
+		if not album_page_open(i): continue
+		for id: String in album_pages()[i].photos:
+			if not album.has_photo(id) and not album.opened_at.has(id):
+				album.opened_at[id] = now()
+				changed = true
 	if changed: _changed()
 
 
-## Consulta pura: segredos só entregam destino/progresso depois da lupa (ou da própria foto).
+## O que falta fazer para a foto: {text, icon, have, need, go, todo, who}.
 func photo_hint(id: String) -> Dictionary:
 	var entry := Database.photo(id)
 	if entry.is_empty(): return {}
-	var secret := bool(entry.get("secret", false)) or str(entry.section) in ["tricks", "sleep"]
-	var revealed := not secret or album.has_photo(id) or int(album.hints.get(id, 0)) > 0
-	if not revealed:
-		return {"text": str(entry.get("hint", "Uma lembrança espera por vocês.")), "icon": "", "have": 0, "need": 0, "go": {}, "revealed": false}
 	var goal: Dictionary = entry.get("goal_hint", {})
+	var words: Dictionary = entry.get("album", {})
 	var counter: Dictionary = goal.get("progress", {})
 	var stat := str(counter.get("stat", ""))
 	var have := 0
 	var need := maxi(0, int(counter.get("target", 0)))
 	if stat != "" and need > 0:
 		have = int(progress.customer_orders(stat.trim_prefix("customer_orders:")).count) if stat.begins_with("customer_orders:") else progress.stat(stat)
-	return {"text": str(goal.get("text", "")), "icon": str(goal.get("icon", "")), "have": clampi(have, 0, need), "need": need, "go": goal.get("go", {}).duplicate(true), "revealed": true}
-
-
-## Faltantes das seções ativas, mais perto primeiro; empate mantém a ordem do catálogo.
-func near_photos(limit: int = 3) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	for entry: Dictionary in Database.album.photos:
-		var id := str(entry.id)
-		if album.has_photo(id) or str(entry.section) not in Database.album.active_sections: continue
-		var hint := photo_hint(id)
-		if not bool(hint.get("revealed", false)): continue
-		hint["id"] = id
-		result.append(hint)
-	# Inserção estável: catálogos pequenos (54) e nenhum estado/sorteio é alterado.
-	for i in range(1, result.size()):
-		var j := i
-		while j > 0:
-			var current: Dictionary = result[j]
-			var previous: Dictionary = result[j - 1]
-			var ratio: float = float(current.have) / int(current.need) if int(current.need) > 0 else 0.0
-			var prior: float = float(previous.have) / int(previous.need) if int(previous.need) > 0 else 0.0
-			if ratio <= prior: break
-			result[j] = previous
-			result[j - 1] = current
-			j -= 1
-	return result.slice(0, maxi(0, limit))
-
-
-func album_lupas_left() -> int:
-	var day := Time.get_date_string_from_unix_time(int(_local_time()))
-	var used := album.lupas_used if day <= album.lupa_day else 0
-	return maxi(0, 1 + int(house_has("old_camera")) - used)
-
-
-func reveal_photo_hint(id: String) -> String:
-	var entry := Database.photo(id)
-	if entry.is_empty() or (str(entry.section) not in ["tricks", "sleep"] and not bool(entry.get("secret", false))) or album.has_photo(id): return "Essa foto não precisa de lupa"
-	if int(album.hints.get(id, 0)) > 0: return ""
-	if album_lupas_left() <= 0: return "A lupa volta amanhã"
-	var day := Time.get_date_string_from_unix_time(int(_local_time()))
-	if day > album.lupa_day:
-		album.lupa_day = day
-		album.lupas_used = 0
-	album.lupas_used += 1
-	album.hints[id] = 1
-	_changed()
-	return ""
+	return {"text": str(words.get("say", goal.get("text", ""))), "todo": str(words.get("todo", "")), "who": str(words.get("who", "lais")),
+		"icon": str(goal.get("icon", "")), "have": clampi(have, 0, need), "need": need, "go": goal.get("go", {}).duplicate(true)}
 
 
 ## Uma fala por conversa; recibo persistido antes de exibir, inclusive após recarregar.
@@ -8652,11 +8655,6 @@ func set_main_photo(id: String) -> String:
 	album.main_photo = id
 	_changed()
 	return ""
-
-
-## Lupas grátis por dia nas dicas do álbum (a lupa entra na etapa 15; aqui só o dado).
-func lupas_per_day() -> int:
-	return 1 + (1 if house_has("old_camera") else 0)
 
 
 func open_album_photo(id: String) -> void:

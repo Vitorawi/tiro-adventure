@@ -77,7 +77,7 @@
     },
     "old_camera": {
       "name": "Câmera antiga",
-      "desc": "Mais uma lupa por dia nas dicas do álbum.",
+      "desc": "A câmera que tirou as primeiras fotos dele.",
       "rule": {
         "photos": 12
       }

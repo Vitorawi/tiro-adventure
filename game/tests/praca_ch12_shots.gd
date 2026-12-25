@@ -371,21 +371,14 @@ func _story() -> void:
 		return
 	check(int(_progress().call("stat", "photo_open:h_first_walk")) == 0, "a foto ainda está fechada")
 	await _tap(card)
-	var viewer: Control = load("res://scripts/ui/card_viewer.gd").get("current")
-	for wait in 20:
-		if viewer != null:
-			break
-		await create_timer(0.1).timeout
-		viewer = load("res://scripts/ui/card_viewer.gd").get("current")
-	check(viewer != null and str(viewer.get("photo_id")) == "h_first_walk", "tocar na carta abre a revelação")
 	await shot("c3_foto_revelacao", 0.8)
-	check(int(state.call("photo_sealed", "h_first_walk")) == 1, "a carta só abre no botão Abrir")
-	var open := viewer.find_child("OpenCard", true, false) as Button if viewer != null else null
-	check(open != null, "botão Abrir na carta")
-	if open == null:
+	var film := main.find_child("Film", true, false) as Control
+	check(film != null and film.is_visible_in_tree(), "tocar na foto traz o filme para passar o dedo")
+	if film == null:
 		return
-	open.pressed.emit()
-	await frames(6)
+	var big := main.find_child("AlbumCard", true, false)
+	for i in 40:
+		big.call("scratch", film.get_global_rect().position + film.size * Vector2(0.1 + 0.8 * float(i % 8) / 7.0, 0.1 + 0.2 * floorf(i / 8.0)))
 	await create_timer(0.5).timeout
 	check(int(_progress().call("stat", "photo_open:h_first_walk")) == 1 and int(state.call("photo_sealed", "h_first_walk")) == 0, "a carta abriu e contou")
 	_quiet()

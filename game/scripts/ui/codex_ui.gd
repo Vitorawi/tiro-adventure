@@ -45,7 +45,6 @@ const TAB_COLORS := {"resources": "red", "stations": "orange", "growth": "purple
 ## Filtro escolhido de cada seção (vale enquanto o jogo está aberto).
 static var filters: Dictionary = {}
 ## Só o Álbum guarda a rolagem por seção; as outras abas mantêm o comportamento atual.
-static var album_scroll: Dictionary = {}
 
 
 static func tex(file: String) -> Texture2D:
@@ -107,10 +106,10 @@ static func fit_px(text: String, width: float, top: int, bottom: int) -> int:
 # --- Entrada -------------------------------------------------------------------------------
 
 ## `section` já normalizada pelo `PetNotebook`; `filter` opcional (senão vale o último da seção).
-static func build(section: String, filter: String = "", album: bool = false) -> Control:
+static func build(section: String, filter: String = "") -> Control:
 	if filter != "":
 		filters[section] = filter
-	var model := {"section": section, "scroll": 0, "noted": "", "album": album}
+	var model := {"section": section, "scroll": 0, "noted": ""}
 	var live := SheetBuilder.LiveBox.new(func(box: VBoxContainer) -> void:
 		box.add_theme_constant_override("separation", 0)
 		box.add_child(_board(model, box as SheetBuilder.LiveBox))
@@ -118,7 +117,7 @@ static func build(section: String, filter: String = "", album: bool = false) -> 
 		tail.custom_minimum_size.y = TAIL + TAB_BAR
 		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(tail))
-	live.name = "AlbumScreen" if bool(model.get("album", false)) else ("RecipeBookScreen" if section == "recipes" else "PetNotebook")
+	live.name = "RecipeBookScreen" if section == "recipes" else "PetNotebook"
 	live.set_meta("sheet_bare", true)
 	live.set_meta("sheet_fit_content", true)
 	live.set_meta("tick_refresh", false)  # a grade rola: nada de refazer a cada segundo
@@ -126,14 +125,13 @@ static func build(section: String, filter: String = "", album: bool = false) -> 
 
 
 static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
-	var album := bool(model.get("album", false))
 	var entries: Array[Dictionary] = []
 	var manual: bool = model.section == "tutorials"
 	var book: bool = model.section == "recipes"  # Livro de receitas: tela própria, sem as abas do lado
-	if not album and not manual and not book:
+	if not manual and not book:
 		entries = PetNotebook.tabs()
 	var section := str(model.section)
-	if not album and not manual and not book and not entries.any(func(entry: Dictionary) -> bool: return str(entry.id) == section):
+	if not manual and not book and not entries.any(func(entry: Dictionary) -> bool: return str(entry.id) == section):
 		section = "resources"
 		model.section = section
 	var view := CodexSections.view(section, str(filters.get(section, "")), model)
@@ -144,7 +142,7 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 	if manual:
 		view = {"filters": [], "filter": "", "blocks": [], "name": "TutorialManualHolder",
 			"wide": true, "body": WeekTutorial.manual_body(model, live.refresh)}
-	if section == "resources" and not album:
+	if section == "resources":
 		view.foot = StepCardUi.go_button("Manual de tutoriais", GameManual.open.bind("tutorials"))
 	if section == "collection" and str(view.filter) == "fish":
 		GameState.note_recipe_hint("fish_book")
@@ -175,20 +173,16 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 	art.position = Vector2(LEFT - ART.x, FT - ART.y)
 	art.size = Vector2(wood_w + ART.x + ART.z, wood_h + ART.y + ART.w)
 	(art.get_child(0) as Control).size = art.size * 3.0  # o quadro ainda não está na árvore: `resized` não dispara
-	var title := "Álbum" if album else ("Manual" if manual else ("Livro de receitas" if recipes else "Caderninho"))
+	var title := "Manual" if manual else ("Livro de receitas" if recipes else "Caderninho")
 	_add_title(board, wood_w, title)
 	var cream := Rect2(LEFT + CREAM.x, FT + CREAM.y, wood_w - CREAM.x - CREAM.z, wood_h - CREAM.y - CREAM.w)
 	var top := FILTER_TOP
 	var shown_filters: Array = view.filters
 	if shown_filters.size() > 1:
-		var strip: Control
-		if album:
-			strip = _album_tabs(shown_filters, str(view.filter), section, model, live, cream.size.x - FILTER_INSET * 2.0)
-		else:
-			strip = _filter_row(shown_filters, str(view.filter), section, model, live, cream.size.x - FILTER_INSET * 2.0)
+		var strip := _filter_row(shown_filters, str(view.filter), section, model, live, cream.size.x - FILTER_INSET * 2.0)
 		board.add_child(strip)
-		strip.position = Vector2(cream.position.x + FILTER_INSET, FILTER_TOP_WIDE if album else FILTER_TOP)
-		top = (FILTER_TOP_WIDE if album else FILTER_TOP) + strip.size.y + 3.0
+		strip.position = Vector2(cream.position.x + FILTER_INSET, FILTER_TOP)
+		top = FILTER_TOP + strip.size.y + 3.0
 		# O nome do filtro escolhido também vira o título da grade.
 		var blocks: Array = view.get("blocks", [])
 		if not blocks.is_empty() and str((blocks[0] as Dictionary).get("title", "")) == "":
@@ -199,8 +193,6 @@ static func _board(model: Dictionary, live: SheetBuilder.LiveBox) -> Control:
 		top = FILTER_TOP_WIDE + 7.0 if recipes else FILTER_TOP - 6.0
 	var foot: Control = view.get("foot")
 	var area_bottom := cream.end.y - BOTTOM_PAD
-	if album:
-		area_bottom -= 12.0  # Álbum: a grade para acima do enfeite do canto de baixo do miolo
 	if foot != null:
 		area_bottom -= FOOT_H + 6.0
 	var side := SIDE_PAD
@@ -263,8 +255,6 @@ static func _add_title(board: Control, wood_w: float, text: String = "Caderninho
 	close.pressed.connect(func() -> void: Motion.bounce(picture))
 	board.add_child(close)
 	close.position = Vector2(LEFT + wood_w - 42.0, 4.0)
-	if CardViewer.is_open():
-		close.modulate.a = 0.0  # refeito com a carta aberta por cima: o X fica só no visualizador
 
 
 # --- Abas laterais ---------------------------------------------------------------------------
@@ -366,111 +356,6 @@ static func filter_width(text: String, px: int, pad: float = 20.0) -> float:
 	return maxf(ceilf(_text_w(text, px)) + pad, 48.0)
 
 
-## Álbum: abas com o NOME escrito, todas visíveis, sem rolagem: grade de 4 colunas (a última fileira centralizada), mesma
-## altura (44) e mesma fonte em todas (a maior em que o nome mais longo cabe em até duas linhas, sem cortar). Cada aba tem a
-## barrinha de progresso embaixo, ✓ dourado quando a seção está completa e o pontinho vermelho de novidade.
-const ALBUM_TAB_COLUMNS := 4
-const ALBUM_TAB_GAP := 3.0
-
-static func album_tab_px(options: Array, width: float) -> int:
-	var tab_w := floorf((width - ALBUM_TAB_GAP * (ALBUM_TAB_COLUMNS - 1)) / ALBUM_TAB_COLUMNS)
-	var px := 13
-	for entry: Dictionary in options:
-		var text := str(entry.text)
-		while px > 8 and (_longest_word(text, px) > tab_w - 7.0 or _line_count(text, px, tab_w - 7.0) > 2):
-			px -= 1
-	return px
-
-
-static func _album_tabs(options: Array, picked: String, section: String, model: Dictionary, live: SheetBuilder.LiveBox, width: float) -> Control:
-	var tab_w := floorf((width - ALBUM_TAB_GAP * (ALBUM_TAB_COLUMNS - 1)) / ALBUM_TAB_COLUMNS)
-	var px := album_tab_px(options, width)
-	var rows := int(ceil(float(options.size()) / ALBUM_TAB_COLUMNS))
-	var height := rows * FILTER_H + (rows - 1) * ALBUM_TAB_GAP
-	var holder := Control.new()
-	holder.name = "CodexFilters"
-	holder.mouse_filter = Control.MOUSE_FILTER_PASS
-	holder.custom_minimum_size = Vector2(width, height)
-	holder.size = holder.custom_minimum_size
-	holder.set_meta("font_px", px)
-	for i in options.size():
-		var entry: Dictionary = options[i]
-		var id := str(entry.id)
-		var row := i / ALBUM_TAB_COLUMNS
-		var in_row := mini(ALBUM_TAB_COLUMNS, options.size() - row * ALBUM_TAB_COLUMNS)
-		var row_w := in_row * tab_w + (in_row - 1) * ALBUM_TAB_GAP
-		var x := floorf((width - row_w) / 2.0) + (i % ALBUM_TAB_COLUMNS) * (tab_w + ALBUM_TAB_GAP)
-		var button := _album_tab(entry, id == picked, Vector2(tab_w, FILTER_H), px, func() -> void:
-			if id == picked:
-				return
-			filters[section] = id
-			model.scroll = 0
-			model.noted = ""
-			live.refresh())
-		button.position = Vector2(x, row * (FILTER_H + ALBUM_TAB_GAP))
-		holder.add_child(button)
-	return holder
-
-
-static func _album_tab(entry: Dictionary, picked: bool, size: Vector2, px: int, on_pressed: Callable) -> Button:
-	var id := str(entry.id)
-	var button := BagUi.plain_button(on_pressed)
-	button.name = "NotebookTab_" + id
-	button.tooltip_text = str(entry.text)
-	button.custom_minimum_size = size
-	button.size = size
-	button.set_meta("picked", picked)
-	var art := Control.new()
-	art.name = "Art"
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var patch := NinePatchRect.new()
-	patch.name = "Frame"
-	patch.texture = tex("tab_orange" if picked else "tile")
-	patch.patch_margin_left = TILE_MARGINS.x
-	patch.patch_margin_top = TILE_MARGINS.y
-	patch.patch_margin_right = TILE_MARGINS.z
-	patch.patch_margin_bottom = TILE_MARGINS.w
-	patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	patch.scale = Vector2.ONE / 4.0
-	patch.size = size * 4.0
-	art.add_child(patch)
-	art.size = size
-	button.add_child(art)
-	var label := MissionUi.text(str(entry.text), px, Palette.WOOD_CREAM if picked else Palette.WOOD_INK, 3 if picked else 0)
-	label.name = "Caption"
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.max_lines_visible = 2
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_constant_override("line_spacing", -3)
-	label.size = Vector2(size.x - 4.0, size.y - 11.0)
-	label.position = Vector2(2.0, 2.0)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(label)
-	# Barrinha de progresso (obtidas/total) no pé da aba.
-	var total := int(entry.get("total", 0))
-	if total > 0:
-		var track := ColorRect.new()
-		track.name = "TabProgressTrack"
-		track.color = Color(Palette.WOOD_INK, 0.28)
-		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		track.position = Vector2(10.0, size.y - 11.0)
-		track.size = Vector2(size.x - 20.0, 3.0)
-		button.add_child(track)
-		var fill := ColorRect.new()
-		fill.name = "TabProgress"
-		fill.color = Palette.GO if bool(entry.get("complete", false)) else Palette.HONEY
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.position = track.position
-		fill.size = Vector2(track.size.x * clampf(float(entry.get("have", 0)) / float(total), 0.0, 1.0), 3.0)
-		button.add_child(fill)
-	button.set_meta("complete", bool(entry.get("complete", false)))  # completa = barrinha verde; incompleta = amarela
-	if bool(entry.get("alert", false)):
-		button.add_child(_new_dot(Vector2(size.x - 16.0, 1.0)))  # dentro do canto da própria aba
-	return button
-
-
 static func _filter_row(options: Array, picked: String, section: String, model: Dictionary, live: SheetBuilder.LiveBox, width: float) -> Control:
 	var fit := filter_layout(options, width)
 	var px := int(fit.px)
@@ -567,11 +452,9 @@ static func _grid_area(view: Dictionary, model: Dictionary, size: Vector2) -> Co
 	if view.has("body"):
 		holder.custom_minimum_size.x = grid_w
 		holder.add_child(view.body)
-	if view.has("album_section"):
-		holder.add_child(AlbumView.book(str(view.album_section), grid_w))
 	for block: Dictionary in view.blocks:
 		holder.add_child(_block(block, cols, tile_w, grid_w))
-	if view.blocks.is_empty() and not view.has("album_section") and not view.has("body"):
+	if view.blocks.is_empty() and not view.has("body"):
 		var empty := MissionUi.text(str(view.get("empty", "")), 16, Palette.WOOD_INK, 0)
 		empty.name = "CodexEmpty"
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -589,13 +472,7 @@ static func _grid_area(view: Dictionary, model: Dictionary, size: Vector2) -> Co
 	pad.custom_minimum_size.y = 4.0
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(pad)
-	var scroll_model := model
-	if view.has("album_section"):
-		var key := str(view.album_section)
-		if not album_scroll.has(key):
-			album_scroll[key] = {"scroll": 0}
-		scroll_model = album_scroll[key]
-	var area := SellUi.scrolled(wrap, size.x, size.y, true, scroll_model, "CodexScroll", "CodexBar", GUTTER)
+	var area := SellUi.scrolled(wrap, size.x, size.y, true, model, "CodexScroll", "CodexBar", GUTTER)
 	area.custom_minimum_size = size
 	area.size = size
 	return area

@@ -147,9 +147,9 @@
     {
       "id": "home_album",
       "day": 2,
-      "title": "Abrir a carta",
+      "title": "A primeira foto",
       "format": "hand",
-      "text": "No botão do Álbum, a primeira foto do Tiro espera fechadinha. A Laís mostra como abrir.",
+      "text": "No botão do Álbum, a primeira foto do Tiro espera por você. A Laís mostra como revelar.",
       "steps": [
         {
           "target": "@ir",

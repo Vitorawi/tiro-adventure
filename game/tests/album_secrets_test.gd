@@ -3,7 +3,6 @@ extends SceneTree
 var state: Node
 var db: Node
 var rules: Variant
-var view: Variant
 var fixture: Dictionary
 var failures := 0
 var covered: Array[String] = []
@@ -71,7 +70,6 @@ func _run() -> void:
 	db = root.get_node("Database")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	rules = load("res://scripts/state/album_rules.gd")
-	view = load("res://scripts/ui/album_view.gd")
 	state.test_time = 1792440000.0
 	state.reset()
 	state.dev_belly_clock(false)  # a Barriga no relógio tem teste próprio: aqui vale a queda por hora
@@ -106,7 +104,7 @@ func _case(id: String, yes: bool) -> void:
 			_date("2026-10-19", 18 if yes else 15)
 			_photo(id, func() -> void: state.note_dog_tapped("park"), yes)
 		"s_sock_hunter":
-			state.growth.phase = "teething" if yes else "adult"
+			state.growth.phase = "adult" if yes else "puppy"  # quem já cresceu também tira
 			state.note_object_tapped("laundry_basket", "house")
 			_photo(id, func() -> void: state.note_object_tapped("laundry_basket", "house"), yes)
 		"s_blueberry_face":
@@ -231,18 +229,8 @@ func _case(id: String, yes: bool) -> void:
 
 func _hints() -> void:
 	_fresh()
-	check(state.reveal_photo_hint("s_foam_ghost") == "", "lupa grátis")
-	check(state.reveal_photo_hint("s_begging") != "", "limite diário")
-	state.from_dict(state.to_dict())
-	check(state.album.hints.has("s_foam_ghost"), "lupa persistida")
-	state.test_time += 86400
-	check(state.reveal_photo_hint("s_begging") == "", "novo dia")
-	state.test_time -= 86400
-	check(state.reveal_photo_hint("p_crown") != "", "voltar relógio não devolve lupa")
 	for entry: Dictionary in db.album.photos.slice(0, 12): state.dev_take_photo(str(entry.id))
-	check(state.album_lupas_left() == 1, "câmera dá segunda lupa")
-	check(state.reveal_photo_hint("p_crown") == "", "lupa da câmera")
-	state.note_album_section("tricks")
+	state.note_album_opened()
 	check(state.album_talk("bloblo") == "", "sem fala antes de três dias")
 	state.test_time += 3 * 86400
 	var text: String = state.album_talk("bloblo")
@@ -263,11 +251,6 @@ func _hints() -> void:
 	state.dev_take_photo("h_guardian")
 	check(state.album_talk("lais").contains("turma"), "foto da turma é comentada pela Laís")
 	check(state.album_talk("bloblo").contains("turma"), "cada personagem comenta a foto da turma")
-	var panel: Control = view.secret_detail("p_belly_up")
-	check(panel.find_child("HintButton", true, false) != null, "lupa acessível no painel")
-	check(panel.get_meta("sheet_bare", false), "pista usa folha de madeira")
-	check(panel.find_child("CardBack", true, false) != null, "segredo sem lupa não revela a ilustração")
-	panel.free()
 	var npc: Node2D = load("res://scenes/entities/npc_world/npc_world.gd").new()
 	npc.set("friend_id", "pipoca")
 	var frames: SpriteFrames = npc.call("_build_frames")

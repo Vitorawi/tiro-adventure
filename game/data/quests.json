@@ -2902,14 +2902,14 @@
   "lais_photo": {
     "npc": "lais",
     "name": "A foto da chegada",
-    "dialogue": "Tirei uma foto de vocês! Vamos abrir?",
+    "dialogue": "Tirei uma foto de vocês! Vamos ver?",
     "bye": "Ficou linda, né?",
     "goals": [
       {
         "type": "stat",
         "key": "album_tutorial",
         "target": 1,
-        "label": "Abrir a carta da chegada"
+        "label": "Revelar a foto da chegada"
       }
     ],
     "rewards": {},
@@ -4012,14 +4012,14 @@
   "park_photo": {
     "npc": "lais",
     "name": "A foto do passeio",
-    "dialogue": "Tirei uma foto do primeiro passeio de vocês! Vamos abrir?",
+    "dialogue": "Tirei uma foto do primeiro passeio de vocês! Vamos ver?",
     "bye": "Que pose! Adorei.",
     "goals": [
       {
         "type": "stat",
         "key": "photo_open:h_first_walk",
         "target": 1,
-        "label": "Abrir a foto do passeio"
+        "label": "Revelar a foto do passeio"
       }
     ],
     "rewards": {

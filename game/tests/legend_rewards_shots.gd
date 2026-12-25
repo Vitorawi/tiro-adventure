@@ -77,20 +77,19 @@ func _run() -> void:
 	_catch("legend_vovo")
 	await _shot("c_casa_3")
 	var album: Variant = load("res://scripts/ui/album_screen.gd")
-	var viewer: Variant = load("res://scripts/ui/card_viewer.gd")
 	for legend: String in LEGENDS:
 		state.open_photo_card("a_" + legend)
 	state.dev_take_photo("s_golden_fish")
 	_quiet()
-	album.open("tricks")
+	album.open("feats")
 	await _shot("d_album")
 	for lane: Node in main.find_children("*", "Control", true, false):
 		if lane.has_method("scroll_to_show") and (lane as Control).is_visible_in_tree():
 			lane.call("move_to", 100000.0)
 	await _shot("d_album_fim")
 	for id: String in ["a_legend_barriguda", "a_legend_relampago", "a_legend_vovo", "s_golden_fish"]:
-		var card: Variant = viewer.open(id)
+		album.open(id)
 		await _shot("e_carta_" + id)
-		(viewer.current as Node).call("close")
+		album.close()
 		await create_timer(0.4).timeout
 	quit()

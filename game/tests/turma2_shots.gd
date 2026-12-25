@@ -251,8 +251,8 @@ func _shots2() -> void:
 	await create_timer(1.2).timeout
 	_quiet()
 	await _shot("l_album_amigos")
-	var opened: Object = (load("res://scripts/ui/card_viewer.gd") as GDScript).call("open", "a_whole_turma", {"host": main})
+	album.call("open", "a_whole_turma")
 	await create_timer(1.2).timeout
 	await _shot("l2_foto_da_turma")
-	print("TURMA2 SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ", opened)
+	print("TURMA2 SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)

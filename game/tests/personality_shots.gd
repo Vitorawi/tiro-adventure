@@ -48,7 +48,7 @@ func _run() -> void:
 	Motion.reduced = true
 	notebook = load("res://scripts/ui/pet_notebook.gd")
 	growth_ui = load("res://scripts/ui/growth_ui.gd")
-	album_ui = load("res://scripts/ui/album_view.gd")
+	album_ui = load("res://scripts/ui/album_screen.gd")
 	house_ui = load("res://scripts/ui/house_ui.gd")
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
@@ -66,7 +66,7 @@ func _run() -> void:
 	await shot("notebook_diary")
 	notebook.open("album:tricks")
 	await shot("album_secrets")
-	album_ui.open_photo("h_growth_explorer")
+	album_ui.open("h_growth_explorer")
 	await shot("album_photo")
 	quiet()
 	main.call("_on_world_requested", "house", "")

@@ -85,9 +85,6 @@ func quiet() -> void:
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	var lesson := node("AlbumTutorial")
-	if lesson != null:
-		lesson.queue_free()
 	var guide := node("WeekTutorial")
 	if guide != null:
 		guide.set_process(false)
@@ -118,9 +115,7 @@ func close_layers() -> void:
 		if str(child.name).begins_with("Popover"):
 			child.queue_free()
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
-	var card := main.find_child("CardViewer", true, false)  # a carta aberta pela aula do Álbum
-	if card != null:
-		card.call("close")
+	load("res://scripts/ui/album_screen.gd").call("close")
 	await frames()
 
 
@@ -394,7 +389,7 @@ func _photo() -> void:
 	await quiet()
 	await tap(center("AlbumButton"))
 	check(main.find_child("AlbumScreen", true, false) != null, "o botão abre o Álbum")
-	load("res://scripts/ui/album_panel.gd").call("close_current")
+	load("res://scripts/ui/album_screen.gd").call("close")
 	await frames(8)
 
 

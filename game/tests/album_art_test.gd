@@ -8,7 +8,6 @@ const ALBUM := "res://assets/sprites/ui/album/"
 var failures := 0
 var art: GDScript
 var card: GDScript
-var view: GDScript
 var state: Node
 var db: Node
 
@@ -49,7 +48,6 @@ func _run() -> void:
 	db = root.get_node("Database")
 	art = load("res://scripts/ui/album_art.gd")
 	card = load("res://scripts/ui/photo_card.gd")
-	view = load("res://scripts/ui/album_view.gd")
 	state.reset()
 	state.progress.seen["intro"] = true
 	state.dev_reset_album()
@@ -145,23 +143,9 @@ func _check_remote(out: String, files: Dictionary) -> void:
 	await _frames()
 	check(viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED, "SubViewport redesenha quando a arte chega")
 	viewport.free()
-	# Foto que falta: miniatura cinza só depois de baixar a ilustração base.
-	var missing := ""
+	# Foto que falta: o desenho a lápis mora no jogo (nada para baixar).
 	for entry: Dictionary in db.album.photos:
-		if not state.album.has_photo(str(entry.id)) and files.has(str(entry.photo.get("illustration", ""))) and not view.call("secret_hidden", str(entry.id)):
-			missing = str(entry.id)
-			break
-	check(missing != "", "há foto faltante com ilustração")
-	var preview: Control = view.call("preview", missing, 100.0)
-	root.add_child(preview)
-	var watcher := preview.find_child("ArtWatcher", true, false) as VisibleOnScreenNotifier2D
-	check(watcher != null and preview.find_child("ArtPaper", true, false) != null, "faltante remota espera no papel")
-	if watcher != null:
-		watcher.screen_entered.emit()  # sem tela no headless: o aviso é chamado à mão
-	await _frames()
-	var mini := preview.find_child("MissingIllustration", true, false) as TextureRect
-	check(mini != null and mini.texture.get_width() == 24, "miniatura cinza chega depois")
-	preview.free()
+		check(ResourceLoader.exists("res://assets/sprites/ui/album/sketch/%s.png" % str(entry.id)), "desenho a lápis de " + str(entry.id))
 	made.free()
 	# Grade (`lazy`): pede ao entrar na tela e solta ao sair.
 	art.call("clear")
