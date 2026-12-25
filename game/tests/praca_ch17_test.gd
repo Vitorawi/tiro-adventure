@@ -45,7 +45,7 @@ func _data() -> void:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 17, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main", "%s é passo principal" % pair[1])
-	check(str(by_id.roll.steps[2].target) == "Train_roll" and str(by_id.roll.steps[3].target) == "TrickPad", "a lição do Rola vai do Treino ao quadrado de desenhar")
+	check(str(by_id.roll.steps[1].target) == "Train_roll" and str(by_id.roll.steps[2].target) == "TrickPad", "a lição do Rola vai do Treino ao quadrado de desenhar")
 	check(by_id.growth_check.steps.size() == 2 and str(by_id.growth_check.steps[0].target) == "GrowthHeroCard" and str(by_id.growth_check.steps[1].target) == "GrowthSteps", "o Tudo pronto? tem duas falas no Para crescer")
 	for gone: String in ["lookout", "growth_check_go"]:
 		check(not by_id.has(gone), "sem lição %s: a pílula e o Ir bastam" % gone)
@@ -71,17 +71,17 @@ func _story() -> void:
 	await _pill_go("roll")
 	var guide: Node
 	for round in 8:
-		guide = await _wait_any("roll", [0, 1, 2, 3], 120)
+		guide = await _wait_any("roll", [0, 1, 2], 120)
 		if guide == null:
 			return
 		await _guide_ok(guide, "rola_%d" % int(guide.get("step")))
 		var at := int(guide.get("step"))
-		if at == 3:
+		if at == 2:
 			break
 		await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
 		await create_timer(0.5).timeout
 		var g2 := main.find_child("WeekTutorial", true, false)
-	check(int(guide.get("step")) == 3, "o guia chegou ao quadrado de desenhar: " + str(guide.get("step")))
+	check(int(guide.get("step")) == 2, "o guia chegou ao quadrado de desenhar: " + str(guide.get("step")))
 	check(_visible("TrickTrack") != null and _visible("TrickPad") != null, "o treino do Rola está aberto")
 	check(not bool(state.get("progress").tricks.get("roll", false)), "o Rola ainda não foi aprendido")
 	check(state.call("learn_trick", "roll") == "", "ensina o Rola (o gesto tem teste próprio): " + str(state.call("learn_trick_error", "roll")))

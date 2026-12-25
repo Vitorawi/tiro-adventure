@@ -237,7 +237,9 @@ func _run() -> void:
 	check(progress.stat("walk") == walks_before + 1 and not state.call("walking"), "a volta conta o passeio uma vez")
 	check(not pet.find_child("AwayView", true, false).visible and tray.visible, "Tiro volta à home e os cuidados reaparecem")
 	# Os achados vão sozinhos para a Mochila: sem bagagem esperando, sem botão de guardar.
-	check(not state.call("walk_ready") and not collect_walk.is_visible_in_tree(), "a volta guarda os achados sozinha")
+	check(not state.call("walk_ready") and state.call("walk_result_unseen") and str(pet.call("_wanted").get("pill", "")) == "Ver", "a volta guarda os achados sozinha; o balão só chama para ver")
+	state.call("mark_walk_result_shown")
+	check(str(pet.call("_wanted").kind) != "walk", "visto o passeio, o balão sai")
 	check(progress.stat("walk") == walks_before + 1 and not pet.find_child("AwayView", true, false).visible, "não duplica prêmio")
 	(main.get("_walk_result") as CanvasLayer).hide()
 	state.call("dev_set_phase", "puppy")

@@ -122,7 +122,7 @@ func _pill_go(lesson: String = "") -> void:
 	# A pílula não tem mais mão: nenhuma lição pode apontar para ela.
 	var pill := main.find_child("NextStep", true, false) as Control
 	var tutorial := main.find_child("WeekTutorial", true, false)
-	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
+	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "" and not _points_at_go(tutorial):
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	var button := main.find_child("NextStep", true, false) as Button
 	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela (%s)" % [str(main.find_child("NextStep", true, false))])
@@ -332,7 +332,7 @@ func _story() -> void:
 	await frames(6)
 	await create_timer(1.0).timeout
 	await _pill_go("chest_buy")
-	var chest_guide := await _wait_guide("chest_buy", 0, 120)
+	var chest_guide := await _wait_guide("chest_buy", 1, 120)
 	_guide_ok(chest_guide, "o + do baú")
 	await shot("b8_bau_mais", 0.6)
 	root.get_node("Events").sheet_requested.emit("Baú", load("res://scripts/ui/progression_ui.gd").call("purchase", "chest"))
@@ -393,3 +393,10 @@ func _story() -> void:
 	await shot("c4_foto_aberta", 0.8)
 	check(12 in chapters, "o capítulo 12 completou")
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
+
+
+## O passo é justamente a mãozinha no Ir da faixa.
+func _points_at_go(tutorial: Node) -> bool:
+	var steps: Array = tutorial.get("_shown").get("steps", [])
+	var at := int(tutorial.get("step"))
+	return at in range(steps.size()) and str(steps[at].get("target", "")) == "@ir"

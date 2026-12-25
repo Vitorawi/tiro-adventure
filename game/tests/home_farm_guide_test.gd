@@ -250,10 +250,12 @@ func _timed_speech() -> void:
 	check(Time.get_ticks_msec() - began > 1800, "e deu tempo de ler (%d ms)" % (Time.get_ticks_msec() - began))
 	await wait(0.3)
 	check(not shown("missions") and voice() == "", "e não volta")
-	# Na aba Missões a página já tem a fala e o botão: a lição não põe texto por cima, no máximo a mãozinha.
+	# Na aba Missões a página já tem a fala e o botão: a lição fica calada, sem mão, e volta ao sair de lá.
 	var rows: Array = db.week_tutorials
 	rows.push_front({"id": "teste", "day": 1, "format": "hand", "npc": "lais", "text": "", "steps": [{"target": "MapTab", "say": "Um texto qualquer."}]})
 	main.call("show_screen", &"tasks")
-	check(await until(func() -> bool: return shown("teste") and (guide.get("_hand") as Control).visible, 5.0), "na aba Missões a mãozinha aponta a aba")
-	check(not (guide.get("_hint") as Control).visible and voice() == "", "e a lição não cobre os pedidos com texto")
+	await wait(1.5)
+	check(not shown("teste") and voice() == "", "na aba Missões a lição não mostra nada")
+	main.call("show_screen", &"bag")
+	check(await until(func() -> bool: return shown("teste") and (guide.get("_hand") as Control).visible, 5.0), "fora dela a mãozinha volta")
 	rows.pop_front()

@@ -731,7 +731,7 @@
       "steps": [
         {
           "target": "YardJump",
-          "say": "Toque em Pula! quando a bolinha estiver no alto."
+          "say": "Toque em Pula! com a bola no alto."
         }
       ],
       "done": "yard:air",
@@ -740,27 +740,6 @@
         "place": "week_yard"
       },
       "quest": "week_hide",
-      "late": true
-    },
-    {
-      "id": "leash_on",
-      "day": 12,
-      "title": "A primeira coleira",
-      "format": "hand",
-      "npc": "lais",
-      "text": "Na tela do Tiro, toque em Dar para pôr a coleira nele.",
-      "steps": [
-        {
-          "target": "PetTab",
-          "say": "Trouxe uma coleira só dele! Vamos até o Tiro."
-        },
-        {
-          "target": "GiveGift",
-          "say": "Toque em Dar para pôr a coleira no Tiro."
-        }
-      ],
-      "done": "delivered:first_leash",
-      "quest": "park_leash",
       "late": true
     },
     {
@@ -775,12 +754,12 @@
       "steps": [
         {
           "target": "@place_walk",
-          "say": "Este é o portão dos passeios. É por aqui que o Tiro sai para passear.",
+          "say": "Por aqui ele sai para passear.",
           "advance": "tap"
         },
         {
           "target": "@place_trail",
-          "say": "Aqui começa a trilha do Bosque. Ainda está fechada: fica para mais para frente.",
+          "say": "A trilha do Bosque abre depois.",
           "advance": "tap"
         }
       ],
@@ -819,17 +798,17 @@
       "steps": [
         {
           "target": "LeashGo_park_loop",
-          "say": "Passear junto: você guia o Tiro na coleira, pulando e agachando. Rende mais coragem!",
+          "say": "Junto: você guia o Tiro na coleira!",
           "advance": "tap"
         },
         {
           "target": "StartWalk_park_loop",
-          "say": "Deixar: o Tiro vai sozinho e volta depois com achados. Bom para quando você está sem tempo.",
+          "say": "Sozinho: ele vai e traz achados.",
           "advance": "tap"
         },
         {
           "target": "LeashGo_park_loop",
-          "say": "Agora escolha um dos dois!"
+          "say": "Escolha um dos dois!"
         }
       ],
       "done": "walk:park_loop",
@@ -849,17 +828,17 @@
       "steps": [
         {
           "target": "GrowthHeroCard",
-          "say": "Agora o objetivo é o Tiro virar Aventureiro! Aqui ele aparece como é hoje e como vai ficar.",
+          "say": "Agora ele vai virar Aventureiro!",
           "advance": "tap"
         },
         {
           "target": "GrowthNextCard",
-          "say": "Este é o próximo passo. O botão verde ajuda a fazer.",
+          "say": "O próximo passo fica aqui.",
           "advance": "tap"
         },
         {
           "target": "GrowthSteps",
-          "say": "Estes são os passos do Aventureiro, por grupo: comida, cuidados, truques, brincar e coragem dos passeios. Quando todos estiverem prontos, ele cresce!",
+          "say": "E aqui, tudo o que falta.",
           "advance": "tap"
         }
       ],
@@ -921,11 +900,12 @@
       "steps": [
         {
           "target": "@npc_dog_pipoca",
-          "say": "Agora um petisco para a Pipoca. Toque nela!"
+          "say": "Um petisco para a Pipoca! Toque nela."
         },
         {
           "target": "GiveTreat",
-          "say": "Toque em Dar petisco: ela ganha o primeiro coração!"
+          "say": "Toque em Dar petisco.",
+          "mute": true
         }
       ],
       "done": "friend_gift:pipoca",
@@ -948,17 +928,12 @@
       "steps": [
         {
           "target": "@place_trees",
-          "say": "Este é o Bosque. É aqui que o Tiro busca madeira e outros materiais.",
+          "say": "Aqui ele busca madeira.",
           "advance": "tap"
         },
         {
           "target": "@place_trees",
-          "say": "Você escolhe o que buscar e volta depois: a busca termina mesmo com o jogo fechado, e você recolhe.",
-          "advance": "tap"
-        },
-        {
-          "target": "@place_trees",
-          "say": "No começo o Bosque tem uma vaga: uma busca por vez. Quanto mais você busca, mais vagas ele ganha!",
+          "say": "A busca segue com o jogo fechado.",
           "advance": "tap"
         }
       ],
@@ -980,7 +955,7 @@
       "steps": [
         {
           "target": "Material_wood",
-          "say": "Toque em Buscar: a madeira fica na vaga lá em cima, com o tempo que falta."
+          "say": "Toque em Buscar."
         }
       ],
       "done": "gather_started",
@@ -1054,7 +1029,7 @@
       "steps": [
         {
           "target": "Order_cart_wood_crate",
-          "say": "O caixote ficou pronto! Toque no pedido e entregue."
+          "say": "O caixote ficou pronto! Entregue."
         }
       ],
       "done": "cart_item:crate",
@@ -1094,7 +1069,7 @@
       "steps": [
         {
           "target": "InventHalf",
-          "say": "Toque em Inventar: o leite entra no mingau!"
+          "say": "Toque em Inventar."
         },
         {
           "target": "InvType_mingau",
@@ -1102,7 +1077,7 @@
         },
         {
           "target": "InvCell_milk",
-          "say": "O leite! Só cabe um por prato."
+          "say": "O leite! Só um por prato."
         }
       ],
       "done": "cook_with:leite",
@@ -1141,12 +1116,23 @@
       "text": "Em casa, toque no + do baú e depois em Construir. Ele guarda os achados dos passeios.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "@buy_chest",
-          "say": "Toque no + para montar o baú."
+          "say": "O baú vai no +."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Construir."
+          "say": "Toque em Construir.",
+          "mute": true
+        },
+        {
+          "target": "@buy_chest",
+          "say": "Faltam moedas. Venda a colheita!",
+          "when": "no_coins"
         }
       ],
       "upgrade": "chest",
@@ -1167,16 +1153,22 @@
       "text": "No Sítio, toque na placa de compra da bancada e depois em Construir. É nela que o Tiro e a vovó fazem tábuas.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "@buy_workbench",
-          "say": "Toque na placa de compra da bancada."
+          "say": "Toque na placa da bancada."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Construir."
+          "say": "Toque em Construir.",
+          "mute": true
         },
         {
           "target": "@buy_workbench",
-          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "say": "Faltam moedas. Venda a colheita!",
           "when": "no_coins"
         }
       ],
@@ -1204,8 +1196,9 @@
         },
         {
           "target": "QueueButton",
-          "say": "Toque em Fazer: a tábua fica pronta com o tempo.",
-          "when": "picked:Dish_plank"
+          "say": "Toque em Fazer.",
+          "when": "picked:Dish_plank",
+          "mute": true
         }
       ],
       "done": "queued:plank",
@@ -1225,16 +1218,22 @@
       "text": "Madeira, pedra e outros materiais precisam de casa: toque na placa do armazém e em Construir.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "@buy_warehouse",
-          "say": "Toque na placa de compra do armazém."
+          "say": "Toque na placa do armazém."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Construir."
+          "say": "Toque em Construir.",
+          "mute": true
         },
         {
           "target": "@buy_warehouse",
-          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "say": "Faltam moedas. Venda a colheita!",
           "when": "no_coins"
         }
       ],
@@ -1248,32 +1247,6 @@
       "late": true
     },
     {
-      "id": "stick_give",
-      "day": 15,
-      "title": "O graveto do Tiro",
-      "format": "hand",
-      "npc": "lais",
-      "text": "Na tela do Tiro, toque em Dar para ele ganhar o graveto.",
-      "steps": [
-        {
-          "target": "PetTab",
-          "say": "O graveto ficou pronto! Vamos até o Tiro."
-        },
-        {
-          "target": "GiveGift",
-          "say": "Toque para dar o graveto a ele."
-        }
-      ],
-      "done": "delivered:stick_chew",
-      "after": "produce:stick_chew",
-      "quest": "build_chew",
-      "resume": {
-        "world": "farm",
-        "place": "workbench"
-      },
-      "late": true
-    },
-    {
       "id": "reel_make",
       "day": 15,
       "title": "Vara de molinete",
@@ -1283,13 +1256,14 @@
       "steps": [
         {
           "target": "Dish_reel_rod",
-          "say": "Escolha a vara de molinete.",
+          "say": "Escolha a vara.",
           "when": "unpicked:Dish_reel_rod"
         },
         {
           "target": "QueueButton",
-          "say": "Toque em Fazer: a vara fica pronta com o tempo.",
-          "when": "picked:Dish_reel_rod"
+          "say": "Toque em Fazer.",
+          "when": "picked:Dish_reel_rod",
+          "mute": true
         }
       ],
       "done": "queued:reel_rod",
@@ -1310,11 +1284,12 @@
       "steps": [
         {
           "target": "@npc_dog_mel",
-          "say": "A Mel adora biscoito de aveia com leite. Toque nela!"
+          "say": "A Mel quer biscoito! Toque nela."
         },
         {
           "target": "GiveTreat",
-          "say": "Toque em Dar petisco: a Mel ganha o terceiro coração!"
+          "say": "Toque em Dar petisco.",
+          "mute": true
         }
       ],
       "done": "friend_gift:mel",
@@ -1334,16 +1309,22 @@
       "text": "No Sítio, toque na placa de compra do curral e depois em Construir. É lá que as vacas moram e dão leite.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "@buy_cow_barn",
-          "say": "Toque na placa de compra do curral."
+          "say": "Toque na placa do curral."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Construir."
+          "say": "Toque em Construir.",
+          "mute": true
         },
         {
           "target": "@buy_cow_barn",
-          "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
+          "say": "Faltam moedas. Venda a colheita!",
           "when": "no_coins"
         }
       ],
@@ -1366,15 +1347,16 @@
       "steps": [
         {
           "target": "AnimalAction",
-          "say": "Toque em Comprar vaca."
+          "say": "Toque em Comprar vaca.",
+          "mute": true
         },
         {
           "target": "Buy_cow_white",
-          "say": "Escolha a vaca pintadinha: ela dá leite."
+          "say": "A pintadinha dá leite!"
         },
         {
           "target": "Locked_Buy_cow_white",
-          "say": "Faltam moedas. Venda colheitas e volte aqui."
+          "say": "Faltam moedas. Venda a colheita!"
         }
       ],
       "done": "buy_animal:cow_barn",
@@ -1424,7 +1406,7 @@
       "steps": [
         {
           "target": "AnimalAction",
-          "say": "Toque em Alimentar: a vaca come o trigo e dá leite."
+          "say": "Dê o trigo à vaca."
         }
       ],
       "after": "harvest:wheat",
@@ -1446,7 +1428,7 @@
       "steps": [
         {
           "target": "@place_fishing",
-          "say": "Toque na lagoa para pescar. Peixe grande gosta da massa de milho."
+          "say": "Peixe grande gosta de massa de milho!"
         }
       ],
       "done": "fish_big",
@@ -1467,11 +1449,12 @@
       "steps": [
         {
           "target": "@npc_dog_bolota",
-          "say": "O Bolota adora picolé de banana com leite. Toque nele!"
+          "say": "O Bolota quer picolé! Toque nele."
         },
         {
           "target": "GiveTreat",
-          "say": "Toque em Dar petisco: o Bolota ganha um coração!"
+          "say": "Toque em Dar petisco.",
+          "mute": true
         }
       ],
       "after": "friend_met:bolota",
@@ -1492,20 +1475,17 @@
       "text": "Vou ensinar o Rola. Toque em mim, escolha Treino e desenhe uma roda para a direita quando o cartão chegar ao anel.",
       "steps": [
         {
-          "target": "@npc_nina",
-          "say": "Vou ensinar o Rola. Toque em mim!"
-        },
-        {
-          "target": "ServiceGo_training",
-          "say": "Toque em Treino."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "Train_roll",
-          "say": "Toque em Treinar no Rola."
+          "say": "Toque em Treinar."
         },
         {
           "target": "TrickPad",
-          "say": "Quando o cartão chegar ao anel, desenhe uma roda para a direita, no quadrado."
+          "say": "No anel, desenhe uma roda."
         }
       ],
       "done": "trick_learned:roll",
@@ -1524,12 +1504,12 @@
       "steps": [
         {
           "target": "GrowthHeroCard",
-          "say": "Quase lá! Quando todos os passos estiverem feitos, o botão Crescer! aparece.",
+          "say": "Falta pouco para ele crescer!",
           "advance": "tap"
         },
         {
           "target": "GrowthSteps",
-          "say": "Se ainda falta algum passo, toque nele: ele mostra onde fazer. Tudo feito? Então é só crescer!",
+          "say": "Toque no que falta: ele te leva.",
           "advance": "tap"
         }
       ],

@@ -151,6 +151,7 @@
     "invent_lesson_test",
     "pet_care_test",
     "home_care_test",
+    "home_walk_return_test",
     "guide_layers_test",
     "home_wish_test",
     "home_farm_guide_test",
@@ -373,6 +374,7 @@
     },
     "home": {
       "paths": [
+        "game/tests/home_walk_return_test.gd",
         "game/tests/guide_layers_test.gd",
         "game/tests/home_wish_test.gd",
         "game/tests/home_farm_guide_test.gd",
@@ -396,6 +398,7 @@
         "game/tests/food_wheel_test.gd"
       ],
       "tests": [
+        "home_walk_return_test",
         "guide_layers_test",
         "home_wish_test",
         "home_farm_guide_test",
@@ -559,6 +562,7 @@
     },
     "walks": {
       "paths": [
+        "game/tests/home_walk_return_test.gd",
         "game/data/walks.json",
         "game/scripts/state/walk_state.gd",
         "game/scripts/state/leash_rules.gd",
@@ -585,6 +589,7 @@
         "game/tests/walk_return_ui_test.gd"
       ],
       "tests": [
+        "home_walk_return_test",
         "walks_test",
         "course_test",
         "course_window_test", "course_park_test", "course_street_test", "course_street2_test", "course_window_park_test", "course_window_street_test", "course_tutorial_test",

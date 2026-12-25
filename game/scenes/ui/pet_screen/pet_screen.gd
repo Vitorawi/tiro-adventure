@@ -199,6 +199,7 @@ func _build_room_pieces() -> void:
 	_ask.button("meal").pressed.connect(func() -> void: _care.open_food_menu())
 	_ask.button("need").pressed.connect(_answer_need)
 	_ask.button("wish").pressed.connect(_answer_wish)
+	_ask.button("visit").pressed.connect(_greet_guest)
 	_ask.button("walk").pressed.connect(_store_finds)
 	_build_mood()
 
@@ -347,6 +348,8 @@ func _wanted() -> Dictionary:
 	var gifts := GameState.deliverable_gifts()
 	if not gifts.is_empty():
 		return {"kind": "gift", "icon": Database.item_icon(gifts[0]), "pill": "Dar", "item": gifts[0]}
+	if GameState.walk_result_unseen():  # voltou do passeio: foi para isso que ela o mandou
+		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Ver"}
 	var meal := (MealUi.asking_period() != "" or GameState.need_asking("hunger")) and _care_open("care_food")
 	var low := _lowest_asking()
 	if meal:
@@ -358,6 +361,9 @@ func _wanted() -> Dictionary:
 	var wish := GameState.balloon_wish()
 	if wish != "":
 		return {"kind": "wish", "icon": WishUi.icon(wish), "pill": "Ir" if WishUi.needs_trip(GameState.wish_now()) else ""}
+	var guest := _guest()
+	if guest != "":
+		return {"kind": "visit", "icon": FriendsUi.face(guest), "pill": "Oi!"}
 	if GameState.walk_ready():
 		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Guardar" if GameState.walk_baggage_error() == "" else "Ver"}
 	return nothing
@@ -403,11 +409,34 @@ func _answer_need() -> void:
 
 
 func _store_finds() -> void:
-	if GameState.walk_baggage_error() == "":
+	if GameState.walk_result_unseen():
+		Events.walk_result_requested.emit()
+	elif GameState.walk_baggage_error() == "":
 		GameState.claim_walk_baggage()
 	else:
 		var at := Database.place_with_panel("walks")
 		Events.world_requested.emit(str(at[0]), str(at[1]))
+
+
+## O amigo que veio visitar e ainda não foi recebido ("" = ninguém). Na Casa do Mapa é a mesma visita.
+func _guest() -> String:
+	for id: String in Database.friends.friends:
+		if bool(GameState.friend_state.entry(id).visit_pending):
+			return id
+	return ""
+
+
+## Recebe a visita: o presente voa e ele conta quem veio. Sem espaço, o amigo espera.
+func _greet_guest() -> void:
+	var id := _guest()
+	if id == "": return
+	var reason := GameState.collect_friend_visit(id)
+	if reason != "":
+		Events.toast_requested.emit(reason)
+		return
+	var def := GameState.friend_def(id)
+	say("%s %s veio brincar!" % [str(def.get("article", "o")).to_upper(), str(def.name)])
+	love_hearts()
 
 
 ## Toque no desejo: resolve aqui mesmo ou leva aonde se resolve. Quem atende é `_watch_wish`, sem cartão.
@@ -918,6 +947,17 @@ func _build_away_view() -> void:
 	frame.add_child(inner)
 	frame.custom_minimum_size = Vector2(256 + AWAY_PAD.x * 2, 160 + AWAY_PAD.y + AWAY_PAD.w)
 	art.size = frame.custom_minimum_size / AWAY_FRAME_SCALE
+	# O postal inteiro é o botão dos Passeios (lá mora o "Chamar de volta").
+	var open := Button.new()
+	open.name = "AwayOpen"
+	open.focus_mode = Control.FOCUS_NONE
+	for style: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		open.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	open.set_anchors_preset(Control.PRESET_FULL_RECT)
+	open.pressed.connect(func() -> void:
+		var at := Database.place_with_panel("walks")
+		Places.open(str(at[0]), str(at[1])))
+	frame.add_child(open)
 	_away_view.add_child(frame)
 	# Placa de madeira com o nome do caminho e, por cima dela, a pílula creme com o relógio e o tempo.
 	var plaque := Control.new()

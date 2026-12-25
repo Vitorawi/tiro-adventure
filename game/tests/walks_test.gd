@@ -217,9 +217,11 @@ func _announce_checks() -> void:
 	await process_frame
 	main.get("_modal_queue").clear()
 	_collect("park_loop")
-	main.call("_flush_modals")
 	var result: CanvasLayer = main.get("_walk_result")
-	check(result.visible, "cartão de volta aparece antes do Novo!")
+	check(not result.visible and state.call("walk_result_unseen"), "a volta não abre cartão sozinha")
+	root.get_node("Events").walk_result_requested.emit()
+	main.call("_flush_modals")
+	check(result.visible, "o Ver do balão abre o cartão da volta")
 	result.hide()
 	await create_timer(0.5).timeout  # a casca espera o voo do prêmio (Motion.FLY) antes do próximo cartão
 	main.call("_flush_modals")

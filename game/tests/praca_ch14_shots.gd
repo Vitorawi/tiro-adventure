@@ -37,7 +37,7 @@ func _pill_go(lesson: String = "") -> void:
 	# A pílula não tem mais mão: nenhuma lição pode apontar para ela.
 	var pill := main.find_child("NextStep", true, false) as Control
 	var tutorial := main.find_child("WeekTutorial", true, false)
-	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
+	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "" and not _points_at_go(tutorial):
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	var button := main.find_child("NextStep", true, false) as Button
 	if button == null:

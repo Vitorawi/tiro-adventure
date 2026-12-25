@@ -185,7 +185,7 @@ func _pick() -> void:
 				hide()
 				return
 			continue
-		var candidate := _locate(lesson)
+		var candidate := {} if _on_board() else _locate(lesson)  # a página de Missões já tem a fala e o botão: lição calada
 		if not candidate.is_empty():
 			_present(lesson, candidate.step, candidate.target)
 			return
@@ -458,8 +458,8 @@ func _layout_week(target: Rect2) -> void:
 		_hand.rest()  # leitura: sem gesto para mostrar
 	else:
 		_show_gesture(target)
-	if _on_board() or (_shown.has("steps") and bool(_shown.steps[step].get("mute", false))):
-		# O próprio botão (ou a página de Missões) já diz tudo: só a mãozinha.
+	if _shown.has("steps") and bool(_shown.steps[step].get("mute", false)):
+		# O próprio botão já diz tudo: só a mãozinha.
 		_hush(main)
 		_hint.hide()
 	elif _strip_free(main):
@@ -473,7 +473,8 @@ func _layout_week(target: Rect2) -> void:
 		_place_hint(target, screen)
 
 
-## A página de Missões à vista já tem a fala da pessoa e o botão (Ir, Dar): texto da lição ali só cobriria os pedidos.
+## A página de Missões à vista já tem a fala da pessoa e o botão (Ir, Dar): ali a lição não mostra nada, nem a mãozinha
+## (sobre a aba ela encostava nos rostos da bandeja).
 func _on_board() -> bool:
 	return main.get("_current_screen") == &"tasks" and not _sheet_open() and not _modal_open()
 
