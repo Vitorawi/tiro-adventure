@@ -55,6 +55,7 @@ func satisfy(id: String) -> void:
 			"deliver", "have": state.inventory.add(key, target)
 			"growth": state.growth.phase = key
 			"courage": state.progress.stats["courage"] = target
+			"cart_dish": state.inventory.add(str(db.recipes[goal.recipe].output), target)
 			_: check(false, "%s: objetivo que o teste não sabe cumprir (%s)" % [id, goal.type])
 
 

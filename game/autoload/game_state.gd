@@ -62,7 +62,8 @@ var album_sleep_spot: String:
 var album_water_drag: bool = false
 ## Economia protegida: revisão, piso legado de capacidade, presentes a guardar e recompensas já pagas.
 var economy := EconomyState.new()
-## Prêmios que esperam o toque (missões, Hoje, caixinha...) e novidades por anunciar ("chapter:N" ou chave de `news.text`).
+## Prêmios que esperam o toque (missões, Hoje, caixinha...) e novidades por anunciar ("chapter:N", "step:<passo>" ou
+## chave de `news.text`).
 var prizes := PrizeQueue.new()
 var news: Array[String] = []
 var _news_signature := ""
@@ -4643,6 +4644,9 @@ func cart_order_ids() -> Array[String]:
 			list[j] = swap
 	ids.append_array(commons.slice(0, 2))
 	ids.append_array(specials.slice(0, 1))
+	if "cart_soup" in ids and progress.current_main_quest() == "week_cart_order":
+		ids.erase("cart_soup")
+		ids.push_front("cart_soup")  # a primeira encomenda da história: o prato que ele pediu vem na frente
 	if not woods.is_empty():
 		var pick := woods[rng.randi_range(0, woods.size() - 1)]
 		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
@@ -5336,6 +5340,12 @@ func news_now() -> Dictionary:
 		if key.begins_with("chapter:"):
 			var opens := _chapter_opens(int(key.trim_prefix("chapter:")))
 			return {"key": key, "text": opens.text, "icon": opens.icon, "go": opens.go}
+		if key.begins_with("step:"):
+			# Novidade de um passo da história (`opens` na missão): o Ir é o do próprio passo.
+			var step: Dictionary = Database.quests.get(key.trim_prefix("step:"), {}).get("opens", {})
+			if step.is_empty():
+				continue
+			return {"key": key, "text": str(step.text), "icon": str(step.icon), "go": {}}
 		var text := str(Database.progression.get("news", {}).get("text", {}).get(key, ""))
 		if text != "":
 			return {"key": key, "text": text, "icon": "", "go": {}}
@@ -5519,6 +5529,7 @@ func _sync_recipe_prize() -> void:
 # --- Novidades em frases curtas ----------------------------------------------------
 
 ## Só olha quando algo que abre coisas mudou. O que não tem frase em `news.text` é marcado como visto em silêncio.
+## O passo da história que traz `opens` também é anunciado, uma vez, quando chega a vez dele.
 func _sync_news() -> void:
 	var muted := _news_muted
 	_news_muted = false
@@ -5533,6 +5544,14 @@ func _sync_news() -> void:
 		progress.seen[key] = true
 		if not muted and texts.has(key) and not news.has(key):
 			news.append(key)
+	for key: String in news.filter(func(waiting: String) -> bool: return waiting.begins_with("step:")):
+		if progress.claimed_quests.has(key.trim_prefix("step:")):
+			news.erase(key)  # o passo já passou: não há mais o que anunciar
+	var step := progress.current_main_quest()
+	if Database.quests.get(step, {}).has("opens") and not progress.seen.has("step:" + step):
+		progress.seen["step:" + step] = true
+		if not muted:
+			news.append("step:" + step)
 
 
 # --- Missões ----------------------------------------------------------------------
@@ -5560,6 +5579,12 @@ func goal_value(goal: Dictionary) -> int:
 			return progress.skill_level(goal.key)
 		"deliver", "have":
 			return inventory.count(goal.key)
+		"cart_dish":
+			# O prato que um pedido da carroça pede, pronto na geladeira. Depois da primeira entrega, o passo está feito.
+			if progress.stat("cart_delivery") > 0:
+				return int(goal.get("target", 1))
+			var asked: Array = cart_order_view(str(goal.key)).get("lines", [])
+			return int(asked[0].have) if not asked.is_empty() else 0
 		"coins":
 			return coins
 		"chapter":
@@ -6966,6 +6991,8 @@ func _dev_complete_quest_steps(id: String) -> void:
 			dev_add_courage(int(goal.get("target", 0)) - courage())
 	if not progress.claimed_quests.has(id):
 		_finish_quest(id, true, true)
+		if id == "cart_meet":
+			progress.seen["npc_intro:merchant"] = true  # o atalho pulou a conversa: a carroça já abre os pedidos
 		_sync_shared_quests(true)
 
 
@@ -9037,6 +9064,25 @@ func _migrate_yard_objects() -> void:
 		progress.claimed_quests["park_chest"] = true
 	if progress.claimed_quests.has("farm_milk_porridge") and not progress.claimed_quests.has("farm_run"):
 		progress.claimed_quests["farm_run"] = true
+
+
+## O Feirante passou do capítulo 4 para o 3: quem já montou o galinheiro (ou já fez a encomenda) não volta de capítulo, e
+## quem já entregou alguma coisa a ele não ouve a apresentação. Idempotente.
+func _migrate_cart_steps() -> void:
+	var claimed: Dictionary = progress.claimed_quests
+	if progress.stat("cart_delivery") > 0:
+		progress.seen["npc_intro:merchant"] = true
+	if not claimed.has("week_cart_order") and not claimed.has("week_coop"):
+		return
+	if not claimed.has("week_cart_order") and claimed.has("week_egg_dish") and not news.has("chapter:4"):
+		news.append("chapter:4")  # a encomenda era o último passo do capítulo: a novidade seguinte não se perde
+	claimed["cart_meet"] = true
+	claimed["week_cart_order"] = true
+
+
+## O Feirante ainda não se apresentou? A primeira visita à carroça começa pela conversa com ele.
+func merchant_intro_due() -> bool:
+	return not progress.seen.has("npc_intro:merchant") and progress.stat("cart_delivery") == 0 and progress.npc_visible("merchant")
 
 
 func _migrate_leash_training() -> void:
@@ -11394,6 +11440,8 @@ func dev_content_day(chapter: int) -> void:
 				progress.claimed_quests[id] = true
 			else:
 				progress.claimed_quests.erase(id)
+	if progress.claimed_quests.has("cart_meet"):
+		progress.seen["npc_intro:merchant"] = true
 	_changed()
 
 
@@ -11579,6 +11627,7 @@ func from_dict(data: Dictionary) -> void:
 	_seed_mastery()
 	_migrate_leash_training()
 	_migrate_yard_objects()
+	_migrate_cart_steps()
 	_recover_projects()
 	_sync_friend_level()
 	# Fechamento abrupto: sem início de ausência salvo, o último instante ativo gravado é o início estimado.
