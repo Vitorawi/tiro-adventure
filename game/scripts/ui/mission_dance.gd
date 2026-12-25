@@ -331,6 +331,7 @@ func _open(stage: Stage, road: MissionRoad, ask: bool) -> void:
 		road.hide_gift()
 	stage.clear_middle()
 	_tabs(true)
+	_make_room(true)  # some no escuro; quando ele sai, os prêmios ainda estão ali
 	var scene := _box()
 	scene.come(from)
 	stage.speak(npc, "Fim do capítulo!")

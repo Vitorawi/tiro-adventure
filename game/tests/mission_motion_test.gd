@@ -323,6 +323,18 @@ func _box() -> void:
 	tap_at(Vector2(60.0, 300.0))
 	await wait(0.3)
 	check(scene.visible, "o toque duplo não fecha o que saiu")
+	# Quando o escuro sai, os prêmios ainda estão no ar: nada do quarto volta por baixo deles.
+	var over: Array[String] = []
+	var chips: Control = dance.get("_tray")
+	while bool(dance.call("playing")) and Time.get_ticks_msec() - began < 20000:
+		await process_frame
+		for chip: Node in chips.find_children("Prize_*", "Control", true, false):
+			if (chip as Control).is_visible_in_tree() and (chip as Control).modulate.a > 0.1:
+				for id: String in ["AskBubble", "SideColumn"]:
+					var under := main.find_child(id, true, false) as Control
+					if under.is_visible_in_tree() and under.modulate.a > 0.35 and id not in over:
+						over.append(id)
+	check(over.is_empty(), "prêmio da caixinha com o quarto à vista embaixo: %s" % str(over))
 	await until_rest(8.0)
 	await wait(0.6)
 	await at_rest("caixinha")
