@@ -299,7 +299,7 @@ func _put() -> void:
 		_say(str(content.get("note", "")))
 		_dress(str(content.get("btn", "")), bool(content.get("green", false)), int(content.get("coin", -1)))
 	if not acts.is_empty() and not bool(content.get("fixed", false)):
-		choose(0, false)
+		choose(int(content.get("start", 0)), false)
 
 
 func _put_tag() -> void:

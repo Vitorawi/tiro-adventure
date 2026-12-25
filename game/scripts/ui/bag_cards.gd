@@ -19,7 +19,7 @@ class Card extends Button:
 	var on := false
 	var body := Control.new()
 	var tank := Control.new()
-	var icon: TextureRect
+	var art: TextureRect
 	var alert: Panel
 	var halo: TextureRect
 
@@ -50,11 +50,11 @@ class Card extends Button:
 		body.add_child(tank)
 		var pad := px * BagCards.FRAME_PAD
 		HomeUi.pic(body, "nova_care_frame", Rect2(-pad, -pad, px + pad * 2.0, px + pad * 2.0), "Frame")
-		icon = MissionBalloon._picture(TextureRect.new(), body, "Icon")
-		icon.texture = BagModel.depot_icon(id)
-		icon.position = Vector2(px * 0.19, px * 0.17)
-		icon.size = Vector2(px * 0.62, px * 0.64)
-		icon.pivot_offset = icon.size * Vector2(0.5, 1.0)
+		art = MissionBalloon._picture(TextureRect.new(), body, "Icon")
+		art.texture = BagModel.depot_icon(id)
+		art.position = Vector2(px * 0.19, px * 0.17)
+		art.size = Vector2(px * 0.62, px * 0.64)
+		art.pivot_offset = art.size * Vector2(0.5, 1.0)
 		var dot := UiKit.surface(Color("e2452f"), 12)
 		dot.border_color = Palette.WOOD_CREAM
 		dot.set_border_width_all(2)
@@ -116,7 +116,7 @@ func set_depots(depots: Array[String], at: String) -> void:
 			card.position = Vector2(180.0 - step * (depots.size() - 1) / 2.0 + i * step - step / 2.0, 0.0)
 			card.pressed.connect(func() -> void:
 				Haptics.tap()
-				_jelly(card.icon)
+				_jelly(card.art)
 				picked.emit(card.depot))
 			add_child(card)
 			_cards.append(card)

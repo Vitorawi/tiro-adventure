@@ -8,7 +8,9 @@ const ORDER: Array[String] = ["fridge", "silo", "warehouse", "chest"]
 const PER_PAGE := 9
 const DIR := "res://assets/sprites/ui/bag/"
 const PLAIN := Color("c9a06a")
-const MAX_RECIPES := 5
+const USED_IN := {"stove": "Vira prato no fogão", "blender": "Vai no liquidificador", "workbench": "Usa na bancada",
+	"mill": "Usa no moinho", "dairy": "Usa na queijaria", "sewing": "Usa na costura", "atelier": "Usa no ateliê",
+	"chicken_coop": "Ração das galinhas", "cow_barn": "Ração das vacas"}
 const MAX_SOURCES := 2
 ## Cada lugar: água do cartão (alto e baixo), fundo do desenho na faixa e a prateleira (altura, onde a coisa pisa, faixa do
 ## nome e as cores dele).
@@ -197,17 +199,15 @@ static func who(npc: String) -> String:
 
 # --- O que dá para fazer -------------------------------------------------------------------------------------
 
-## As bolinhas do balão, na ordem: {node, kind, icon, face, text, btn, green, pill, run}. `run` leva ao lugar; `kind` "feed",
-## "growth", "toy" e "quest" são feitos aqui mesmo pela tela.
+## As bolinhas do balão, sempre nesta ordem (pedido do Vitor): onde consegue, vender, dar e, por último, onde se usa, uma
+## bolinha por lugar (fogão, bancada, moinho...), nunca uma por receita.
+## Cada uma: {node, kind, icon, face, text, btn, green, pill, run}. `run` leva ao lugar; `kind` "feed", "growth", "toy" e
+## "quest" são feitos aqui mesmo pela tela.
 static func acts(id: String, ask: Dictionary) -> Array[Dictionary]:
 	var item: Dictionary = Database.items.get(id, {})
 	var amount := GameState.inventory.count(id)
 	var result: Array[Dictionary] = []
-	if amount > 0:
-		_give(id, item, ask, result)
-	_make(id, result)
-	if amount > 0 and Database.fishing.get("baits", {}).has(id) and Places.world_error("farm") == "" and not GameState.fishing.rods.is_empty():
-		result.append(_act("Fish", "go", load("res://assets/sprites/ui/missions/pond.png"), "Pescar na lagoa", "Ir", Places.go.bind({"world": "farm", "place": "fishing"})))
+	_find(id, result)
 	var price := int(item.get("sell_price", 0))
 	if price > 0 and amount > 0 and GameState.ato2_done():  # sem moeda nem banca antes do capítulo 2
 		var place := Database.place_with_panel("sell")
@@ -216,8 +216,21 @@ static func acts(id: String, ask: Dictionary) -> Array[Dictionary]:
 				Places.go.bind({"world": place[0], "place": "market:sell", "item": id}))
 			sell["pill"] = str(price)
 			result.append(sell)
-	_find(id, result)
+	if amount > 0:
+		_give(id, item, ask, result)
+	_make(id, result)
+	if amount > 0 and Database.fishing.get("baits", {}).has(id) and Places.world_error("farm") == "" and not GameState.fishing.rods.is_empty():
+		result.append(_act("Fish", "go", load("res://assets/sprites/ui/missions/pond.png"), "Pescar na lagoa", "Ir", Places.go.bind({"world": "farm", "place": "fishing"})))
 	return result
+
+
+## A bolinha que já vem escolhida: a de quem pediu (dá para entregar agora); senão a primeira.
+static func start(list: Array[Dictionary], ask: Dictionary) -> int:
+	if bool(ask.get("ready", false)):
+		for i in list.size():
+			if str(list[i].kind) in ["quest", "growth", "feed"]:
+				return i
+	return 0
 
 
 static func _act(node: String, kind: String, icon: Texture2D, text: String, btn: String, run := Callable()) -> Dictionary:
@@ -256,32 +269,27 @@ static func _give(id: String, item: Dictionary, ask: Dictionary, result: Array[D
 		result.append(_act("KeepsakeGo", "go", face("tiro"), "Ajuda o Tiro a crescer", "Ver", GrowthUi.open))
 
 
-## O que ela vira: receitas abertas (as que dão para fazer agora na frente) e a obra que está pedindo.
+## Onde se usa: uma bolinha por estação aberta que faz algo com ela (abre lá, já numa receita que dá para fazer) e a obra que
+## está pedindo.
 static func _make(id: String, result: Array[Dictionary]) -> void:
-	var now: Array[Dictionary] = []
-	var later: Array[Dictionary] = []
-	var seen: Array[String] = []
+	var best := {}  # estação -> receita que ela abre
 	for recipe_id: String in Database.recipes:
 		var recipe: Dictionary = Database.recipes[recipe_id]
-		if not recipe.get("inputs", {}).has(id) or bool(recipe.get("hidden", false)):
-			continue
-		var made := Database.recipe_output(recipe)
 		var station := str(recipe.station)
-		if made in seen or not GameState.has_upgrade(Database.station_upgrade(station)) or GameState.content_error("recipe", recipe_id, recipe) != "":
+		if not recipe.get("inputs", {}).has(id) or bool(recipe.get("hidden", false)) or not GameState.has_upgrade(Database.station_upgrade(station)) \
+				or GameState.content_error("recipe", recipe_id, recipe) != "":
 			continue
+		if not best.has(station) or (not GameState.inventory.has_all(GameState.recipe_inputs(best[station])) \
+				and GameState.inventory.has_all(GameState.recipe_inputs(recipe_id))):
+			best[station] = recipe_id
+	for station: String in best:
 		var place := Database.place_with_panel("station:" + station)
 		if place[0] == "" or Places.world_error(place[0]) != "":
 			continue
-		seen.append(made)
-		var art_of := picture(made) if Database.items.has(made) else Database.item_icon(made)
-		var act := _act("Use_" + recipe_id, "go", art_of, "Vira " + _lower(Database.item_name(made)),
-			"Cozinhar" if station in ["stove", "blender"] else "Fazer", Places.go.bind({"world": place[0], "place": "recipe:" + recipe_id, "spot": place[1]}))
-		if GameState.inventory.has_all(GameState.recipe_inputs(recipe_id)):
-			now.append(act)
-		else:
-			later.append(act)
-	now.append_array(later)
-	result.append_array(now.slice(0, MAX_RECIPES))
+		var small := str(Database.progression.upgrades.get(Database.station_upgrade(station), {}).get("icon", "station_" + station))
+		result.append(_act("Use_" + station, "go", drawn(UiKit.ui_icon(small)), str(USED_IN.get(station, "Serve em outro lugar")),
+			"Cozinhar" if station in ["stove", "blender"] else "Ir",
+			Places.go.bind({"world": place[0], "place": "recipe:" + str(best[station]), "spot": place[1]})))
 	for upgrade_id: String in Database.progression.upgrades:
 		var upgrade: Dictionary = Database.progression.upgrades[upgrade_id]
 		if not upgrade.get("materials", {}).has(id) or GameState.has_upgrade(upgrade_id) or upgrade.has("kit") \

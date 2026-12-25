@@ -205,7 +205,9 @@ func _item() -> void:
 	await tap_item("carrot_snack")
 	await shot("k_comida", 0.7)
 	film("dar")
-	page().call("_on_action", 0)
+	(page().find_child("GiveFood_carrot_snack", true, false) as Button).pressed.emit()
+	await create_timer(0.3).timeout
+	(page().find_child("BagGo", true, false) as Button).pressed.emit()
 	await create_timer(1.4).timeout
 	await rest(0.4)
 	cut()

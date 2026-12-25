@@ -805,7 +805,9 @@ func _react(id: String) -> void:
 
 func _item_content(id: String) -> Dictionary:
 	var row := BagModel.items(BagModel.depot_of(id))
-	return {"name": Database.item_name(id), "count": GameState.inventory.count(id), "acts": BagModel.acts(id, _asks.get(id, {})),
+	var ask: Dictionary = _asks.get(id, {})
+	var acts := BagModel.acts(id, ask)
+	return {"name": Database.item_name(id), "count": GameState.inventory.count(id), "acts": acts, "start": BagModel.start(acts, ask),
 		"note": BagModel.note(id), "arrows": only_item == "" and row.size() > 1}
 
 
