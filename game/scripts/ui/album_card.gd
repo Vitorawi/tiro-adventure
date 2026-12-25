@@ -529,7 +529,7 @@ func _fetch(item: String) -> void:
 
 
 func _slide_panel(up: bool) -> void:
-	if _panel == null: return
+	if _panel == null or (not up and not _panel.visible): return
 	var panel := _panel
 	var home := float(panel.get_meta("home"))
 	var from := panel.position.y
