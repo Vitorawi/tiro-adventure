@@ -261,19 +261,28 @@ func _tile(id: String, rect: Rect2, tilt: float, tape: String, chosen: bool) -> 
 
 func _caption(host: Control, value: String, ink := Palette.WOOD_INK) -> Label:
 	var s := host.size.x
-	var label := HomeUi.text(host, value, Rect2(s * 0.05, s * 0.8, s * 0.9, s * 0.175), px(12.5 if s < 170.0 * k else 14.5), ink, ink, 0, "Caption")
-	if HomeText.width_of(value, label.theme.default_font_size) > s * 0.9: _wrap(label, Rect2(s * 0.06, s * 0.79, s * 0.88, s * 0.19))
+	var rect := Rect2(s * 0.05, s * 0.8, s * 0.9, s * 0.175)
+	var label := HomeUi.text(host, value, rect, px(12.5 if s < 170.0 * k else 14.5), ink, ink, 0, "Caption")
+	if HomeText.width_of(value, label.theme.default_font_size) > s * 0.88: _wrap(label, Rect2(s * 0.06, s * 0.79, s * 0.88, s * 0.19))
+	else: _keep(label, rect)
 	return label
 
 
-## Duas linhas juntinhas dentro de `rect` (o rótulo nasce do tamanho da frase inteira: a caixa volta ao lugar).
+## A folha é montada fora da árvore, onde o rótulo ainda mede a frase com a letra padrão e fica largo demais: ao entrar na
+## tela ele volta para a caixa dele.
+static func _keep(label: Label, rect: Rect2) -> void:
+	label.ready.connect(func() -> void:
+		label.size = rect.size
+		label.position = rect.position, CONNECT_ONE_SHOT)
+
+
+## Duas linhas juntinhas dentro de `rect`.
 func _wrap(label: Label, rect: Rect2) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_constant_override("line_spacing", -roundi(4.0 * k))
 	label.position = rect.position
 	label.size = rect.size
-	# A folha é montada fora da árvore: ali o rótulo ainda guarda a largura da frase numa linha só.
-	label.ready.connect(func() -> void: label.size = rect.size, CONNECT_ONE_SHOT)
+	_keep(label, rect)
 
 
 ## `count` estrelinhas centradas em `center`.

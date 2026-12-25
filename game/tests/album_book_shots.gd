@@ -97,7 +97,18 @@ func rub() -> void:
 
 
 ## Nada fora da tela, alvos de 44 px, textos legíveis e inteiros.
+## Nome da foto dentro da foto: nada encosta na beirada nem sai do meio.
+func captions(id: String) -> void:
+	for label: Node in main.find_children("Caption", "Label", true, false):
+		var text := label as Label
+		var tile := text.get_parent() as Control
+		if not text.is_visible_in_tree() or not (tile.name == &"Inside" or str(tile.name).begins_with("AlbumCard_")): continue
+		var middle := text.position.x + text.size.x / 2.0
+		check(absf(middle - tile.size.x / 2.0) < 2.0, "%s: nome fora do meio: %s (%.0f de %.0f)" % [id, text.text, middle, tile.size.x / 2.0])
+
+
 func measure(id: String) -> void:
+	captions(id)
 	var screen := root.get_visible_rect().grow(1.0)
 	for node: Node in book().find_children("*", "Control", true, false):
 		var control := node as Control
