@@ -1017,7 +1017,7 @@ func _build_away_view() -> void:
 	# Folga em cima: o postal fica todo abaixo dos botões da direita.
 	var away_lift := Control.new()
 	away_lift.name = "AwayLift"
-	away_lift.custom_minimum_size.y = 150.0
+	away_lift.custom_minimum_size.y = 172.0
 	away_lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_away_view.add_child(away_lift)
 	_away_view.move_child(away_lift, 0)

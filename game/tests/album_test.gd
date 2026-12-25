@@ -8,7 +8,6 @@ var db: Node
 var failures := 0
 var taken: Array[String] = []
 var photo_card: Variant
-var album_view: Variant
 var notebook: Variant
 
 
@@ -60,7 +59,6 @@ func _run() -> void:
 	state.set_script(load("res://tests/friend_clock.gd"))
 	state.test_time = 1791936000.0
 	photo_card = load("res://scripts/ui/photo_card.gd")
-	album_view = load("res://scripts/ui/album_view.gd")
 	notebook = load("res://scripts/ui/pet_notebook.gd")
 	root.get_node("Events").photo_taken.connect(func(id: String) -> void: taken.append(id))
 	_data()
@@ -331,11 +329,6 @@ func _inactive() -> void:
 	state.pet()
 	check(not state.album.has_photo("s_foam_ghost"), "travessura (seção inativa) não é tirada")
 	check(state.album.photos.keys().all(func(id: String) -> bool: return db.photo(id).section in ["story", "firsts"]), "só fotos das seções ativas")
-	var panel: Control = album_view.panel()
-	root.add_child(panel)
-	check(panel.find_child("AlbumCard_s_foam_ghost", true, false) == null, "seção inativa não aparece no álbum")
-	check(panel.find_child("CodexFilters", true, false).find_child("NotebookTab_tricks", true, false) == null, "aba de seção inativa não aparece")
-	panel.free()
 
 
 func _introduction() -> void:
@@ -355,14 +348,12 @@ func _introduction() -> void:
 	check(not db.quests.has("lais_album") and db.quests.lais_photo.kind == "main", "o passo da história substitui a linha opcional")
 	var target: Dictionary = load("res://scripts/ui/progression_ui.gd").call("quest_go_target", "lais_photo")
 	check(target.get("notebook", "") == "album", "Ir tem como destino o Álbum")
-	var view: Control = album_view.panel("story")
-	root.add_child(view)
+	state.note_album_opened()
 	check(state.photo_alerts_enabled() and state.progress.stat("open:album") == 1, "primeira visita habilita avisos")
-	check(state.quest_error("lais_photo") != "", "só visitar não cumpre o passo: falta abrir a carta (tutorial)")
+	check(state.quest_error("lais_photo") != "", "só visitar não cumpre o passo: falta revelar a foto (a aula)")
 	state.finish_album_tutorial()
-	check(state.progress.claimed_quests.has("lais_photo"), "o fim do tutorial da carta cumpre o passo (entrega sozinha)")
+	check(state.progress.claimed_quests.has("lais_photo"), "o fim da aula cumpre o passo (entrega sozinha)")
 	check(state.photo_info("h_arrival") == arrival, "primeira visita preserva a foto anterior e seu snapshot")
-	view.free()
 	_reload()
 	check(state.photo_alerts_enabled(), "descoberta do Álbum persiste no save")
 
@@ -370,71 +361,20 @@ func _introduction() -> void:
 func _interface() -> void:
 	_fresh()
 	_unlock()
+	state.finish_album_tutorial()
+	state.note_album_opened()
 	state.bathe()
 	state.set_sleeping(true)
 	state.set_sleeping(false)
-	for id: String in state.photos_unseen():
-		if str(db.photo(id).section) != "firsts": state.mark_photo_seen(id)
-	check(load("res://scripts/ui/album_screen.gd").call("has_new"), "botão do Álbum ganha o selo com foto não vista")
+	var screen: GDScript = load("res://scripts/ui/album_screen.gd")
+	check(screen.call("has_new"), "botão do Álbum ganha o selo com foto nova")
 	var ids: Array = notebook.tabs().map(func(t: Dictionary) -> String: return t.id)
 	check(not ("album" in ids), "o caderninho não tem mais aba Álbum")
-	var notebook_panel: Control = notebook.panel("manual")
-	root.add_child(notebook_panel)
-	check(notebook_panel.find_child("NotebookTab_album", true, false) == null, "caderninho sem aba Álbum")
-	check(notebook_panel.find_child("NotebookTab_resources", true, false).find_child("NewBadge", true, false) == null, "Recursos não recebe aviso de outra aba")
-	notebook_panel.free()
-	check(not state.photos_unseen().is_empty(), "abrir Recursos não marca fotos como vistas")
-	var panel: Control = album_view.panel("firsts")
-	root.add_child(panel)
-	var grid := panel.find_child("AlbumGrid", true, false) as GridContainer
-	check(grid != null and grid.columns == 3 and grid.get_child_count() == 5, "grade de 3 colunas com as 5 primeiras vezes")
-	check(panel.find_child("AlbumCard_f_bath", true, false).find_child("NewBadge", true, false) != null, "foto nova tem selo Novo!")
-	check(panel.find_child("AlbumCard_f_bath", true, false).find_child("NewBadge", true, false) is TextureRect, "foto nova usa só a bolinha vermelha (sem texto)")
-	check(panel.find_child("NotebookTab_firsts", true, false).find_child("NewBadge", true, false) != null, "seção Primeiras vezes aponta as fotos novas")
-	var section_badge := panel.find_child("NotebookTab_firsts", true, false).find_child("NewBadge", true, false) as TextureRect
-	check(section_badge != null and section_badge.texture != null, "novidade de seção mantém o selo ilustrado do caderninho")
-	check(panel.find_child("NotebookTab_story", true, false).find_child("NewBadge", true, false) == null, "seção sem foto nova fica sem aviso")
-	check(panel.find_child("AlbumCard_f_tooth", true, false).find_child("NewBadge", true, false) == null, "foto que falta não tem selo")
-	check(panel.find_child("CardBack", true, false) != null, "fechadas mostram o verso sem antecipar a arte")
-	var counter := "%d/%d" % [album_view.taken_count(), album_view.total_count()]
-	check(album_view.total_count() == 56, "contador usa as seis seções ativas (56)")
-	check(counter != "", "contador " + counter)
-	var secret: Control = photo_card.make("s_foam_ghost", 98.0, {"secret": true})
-	root.add_child(secret)
-	check(secret.find_child("SecretMark", true, false) != null, "secreta mostra ?")
-	secret.free()
-	panel.free()
 	var lines: Array = state.welcome_ready_lines().filter(func(l: Dictionary) -> bool: return l.kind == "photo")
 	check(lines.size() == 1 and int(lines[0].count) >= 1, "boas-vindas tem a linha de foto nova")
-	var detail: Control = album_view.detail("f_bath")
-	root.add_child(detail)
-	check(detail.find_child("PhotoWhen", true, false) != null and detail.find_child("PhotoTitle", true, false) != null, "detalhe com título, data e fase")
-	detail.free()
-	for id: String in state.photos_unseen():
-		state.mark_photo_seen(id)
-	notebook_panel = notebook.panel("manual")
-	root.add_child(notebook_panel)
-	check(notebook_panel.find_child("NotebookTab_album", true, false) == null, "caderninho segue sem aba Álbum")
-	notebook_panel.free()
-	check(not load("res://scripts/ui/album_screen.gd").call("has_new") or not state.sealed_photos().is_empty(), "selo do álbum some depois de ver as fotos (sobra só carta fechada)")
-	lines = state.welcome_ready_lines().filter(func(l: Dictionary) -> bool: return l.kind == "photo")
-	check(not lines.is_empty(), "ver não consome cartas fechadas nas boas-vindas")
 	for id: String in state.sealed_photos():
 		while state.photo_sealed(id) > 0: state.open_photo_card(id)
+	for id: String in state.photos_unseen(): state.mark_photo_seen(id)
 	lines = state.welcome_ready_lines().filter(func(l: Dictionary) -> bool: return l.kind == "photo")
-	check(lines.is_empty(), "linha de foto some depois de abrir as cartas")
-	# Antes e depois da cerimônia do adulto.
-	state.dev_take_photo("h_arrival")
-	state.dev_take_photo("h_growth_adult")
-	var pair: Control = album_view.detail("h_growth_adult")
-	root.add_child(pair)
-	check(pair.find_child("BeforePhoto", true, false) != null, "foto do adulto mostra a chegada ao lado")
-	pair.free()
-	var all_sections: Array = db.album.active_sections.duplicate()
-	db.album.active_sections = ["story"]
-	var single: Control = album_view.panel("story")
-	root.add_child(single)
-	check(single.find_child("CodexFilters", true, false) == null, "seção única não deixa faixa vazia")
-	check(single.find_child("AlbumGrid", true, false) != null, "seção única continua mostrando cartas")
-	single.free()
-	db.album.active_sections = all_sections
+	check(lines.is_empty(), "linha de foto some depois de revelar as fotos")
+	check(not screen.call("has_new"), "e o selo do botão também")

@@ -52,7 +52,7 @@ func _screens() -> Dictionary:
 		"Crescimento": ["pet", func() -> void: ui("growth_ui").call("open"), now.call("growth_page")],
 		"Dia e noite": ["pet", func() -> void: ui("meal_ui").call("open_today"), now.call("day_page")],
 		"Caderninho": ["pet", func() -> void: ui("pet_notebook").call("open"), now.call("notebook_panel")],
-		"Álbum": ["pet", func() -> void: ui("album_screen").call("open"), now.call("album_panel")],
+		"Álbum": ["pet", func() -> void: ui("album_screen").call("open"), now.call("album_book")],
 		"Livro de receitas": ["pet", func() -> void: ui("recipe_book_ui").call("open"), now.call("recipe_book_panel")],
 		"Mochila por cima": ["farm", sheet.call("Silo", "sheet_builder", "inventory_view", "silo"), func() -> Control: return ui("bag_page").call("overlay") as Control],
 		"compra": ["farm", sheet.call("Silo", "progression_ui", "purchase", "silo_2"), now.call("buy_balloon")],
@@ -111,12 +111,13 @@ func tap_tab(id: StringName) -> void:
 		await process_frame
 
 
-## A banca troca a barra de abas pelos discos dela: sai pelo Sair. Nas outras, o dedo vai a Missões e volta ao Tiro.
+## A banca e o Álbum cobrem a barra de abas: saem pelo botão deles. Nas outras, o dedo vai a Missões e volta ao Tiro.
 func clean(after: String) -> void:
-	var stall := (screens["banca"][2] as Callable).call() as Control
-	if stall != null:
-		(stall.find_child("CloseButton", true, false) as Button).pressed.emit()
-		await until(func() -> bool: return not shown("banca"))
+	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"]]:
+		var over := (screens[own[0]][2] as Callable).call() as Control
+		if over != null:
+			(over.find_child(own[1], true, false) as Button).pressed.emit()
+			await until(func() -> bool: return not shown(own[0]))
 	for id: StringName in [&"tasks", &"pet"]:
 		for i in 2:  # com uma tela por cima, o primeiro toque pode só fechá-la
 			if main.get("_current_screen") != id:
@@ -155,6 +156,7 @@ func _setup() -> void:
 	state.get("week").food_lesson = true
 	state.call("dev_take_photo", "h_arrival", 1)
 	state.call("finish_album_tutorial")
+	state.call("finish_album_stars")
 	state.call("_mark_all_seen")
 	Motion.reduced = true
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()

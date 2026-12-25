@@ -97,12 +97,12 @@ func _run() -> void:
 	check(await until(on_bubble), "com a tela livre a lição aponta o balão (%s · %s)" % [guide.get("active"), main.find_child("PetScreen", true, false).call("_wanted")])
 	var panels := {
 		"Caderninho": [func() -> void: ui("notebook_panel").call("open", "resources"), func() -> void: ui("notebook_panel").call("close_current")],
-		"Álbum": [func() -> void: ui("album_panel").call("open"), func() -> void: ui("album_panel").call("close_current")],
+		"Álbum": [func() -> void: ui("album_screen").call("open"), func() -> void: ui("album_screen").call("close")],
 		"Crescimento": [func() -> void: ui("growth_ui").call("open"), func() -> void: ui("frame_panel").call("close_current")],
 		"Livro de receitas": [func() -> void: ui("recipe_book_panel").call("open"), func() -> void: ui("recipe_book_panel").call("close_current")],
 		"compra": [func() -> void: events.sheet_requested.emit("Geladeira", ui("progression_ui").call("purchase", "fridge")), func() -> void: ui("buy_balloon").call("current").call("close")],
 		"folha": [func() -> void: events.sheet_requested.emit("Teste", Label.new()), func() -> void: events.sheet_close_requested.emit()],
-		"carta": [func() -> void: ui("card_viewer").call("open", "h_arrival"), func() -> void: ui("card_viewer").get("current").call("close")],
+		"carta": [func() -> void: ui("album_screen").call("open", "h_arrival"), func() -> void: ui("album_screen").call("close")],
 	}
 	for id: String in panels:
 		(panels[id][0] as Callable).call()
@@ -111,7 +111,7 @@ func _run() -> void:
 		check(quiet(), "%s aberto: a lição cala (ativa %s, alvo %s)" % [id, guide.get("active"), guide.get("_anchor_name")])
 		(panels[id][1] as Callable).call()
 		var back := await until(on_bubble)
-		check(back, "%s fechado: a lição volta (camadas %s, pedido %s, cartão %s, álbum %s)" % [id, guide.call("_open_layers"), main.find_child("PetScreen", true, false).call("_wanted").kind, main.call("story_card_pending"), ui("album_tutorial").call("is_active")])
+		check(back, "%s fechado: a lição volta (camadas %s, pedido %s, cartão %s, álbum %s)" % [id, guide.call("_open_layers"), main.find_child("PetScreen", true, false).call("_wanted").kind, main.call("story_card_pending"), ui("album_screen").call("is_open")])
 	await _inside()
 	print("GUIDE LAYERS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)

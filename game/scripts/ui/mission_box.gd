@@ -21,9 +21,12 @@ const DIM_CODE := "shader_type canvas_item;
 uniform vec2 area = vec2(360.0, 780.0);
 uniform vec2 light = vec2(180.0, 530.0);
 uniform float strength = 0.0;
+uniform vec3 near_tone = vec3(0.204, 0.071, 0.031);
+uniform vec3 far_tone = vec3(0.204, 0.071, 0.031);
+uniform vec2 cover = vec2(0.42, 0.86);
 void fragment() {
 	float far = clamp((distance(UV * area, light) - 60.0) / 300.0, 0.0, 1.0);
-	COLOR = vec4(0.204, 0.071, 0.031, mix(0.42, 0.86, far) * strength);
+	COLOR = vec4(mix(near_tone, far_tone, far), mix(cover.x, cover.y, far) * strength);
 }"
 
 var _anim := HomeAnim.new()
@@ -69,6 +72,13 @@ func _init() -> void:
 	_lid.pivot_offset = Vector2(SIZE.x / 2.0, SIZE.y * 0.6)
 	visible = false
 	set_process(false)
+
+
+## No Álbum o fundo é cor de mel, como o da foto que se revela, em vez do escuro.
+func honey() -> void:
+	_paint.set_shader_parameter("near_tone", Vector3(1.0, 0.91, 0.69))
+	_paint.set_shader_parameter("far_tone", Vector3(0.94, 0.66, 0.32))
+	_paint.set_shader_parameter("cover", Vector2(0.97, 0.97))
 
 
 static func _dress(node: TextureRect, host: Control, node_name: String, area: Vector2) -> void:

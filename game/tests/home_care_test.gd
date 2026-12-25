@@ -85,9 +85,6 @@ func quiet() -> void:
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	var lesson := node("AlbumTutorial")
-	if lesson != null:
-		lesson.queue_free()
 	var guide := node("WeekTutorial")
 	if guide != null:
 		guide.set_process(false)
@@ -118,9 +115,7 @@ func close_layers() -> void:
 		if str(child.name).begins_with("Popover"):
 			child.queue_free()
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
-	var card := main.find_child("CardViewer", true, false)  # a carta aberta pela aula do Álbum
-	if card != null:
-		card.call("close")
+	load("res://scripts/ui/album_screen.gd").call("close")
 	await frames()
 
 
@@ -395,7 +390,7 @@ func _photo() -> void:
 	await quiet()
 	await tap(center("AlbumButton"))
 	check(main.find_child("AlbumScreen", true, false) != null, "o botão abre o Álbum")
-	load("res://scripts/ui/album_panel.gd").call("close_current")
+	load("res://scripts/ui/album_screen.gd").call("close")
 	await frames(8)
 
 
@@ -403,6 +398,8 @@ func _photo() -> void:
 func _side(label: String, view: Rect2) -> void:
 	var manual := node("ManualButton").get_global_rect()
 	var album := node("AlbumButton").get_global_rect()
+	var head: Rect2 = pet.call("head_rect")
+	check(_on_fur(Rect2(head.get_center(), Vector2(8, 8))), label + "a medida acha o pelo dele")
 	for id: String in ["ManualButton", "AlbumButton"]:
 		var button := node(id)
 		var rect := button.get_global_rect()
@@ -414,9 +411,25 @@ func _side(label: String, view: Rect2) -> void:
 		for other: String in ["SpeakerStrip", "NextStep", "GrowBubble", "GiveGift", "MealBubble", "NeedBubble", "WishBubble"]:
 			if shown(other):
 				check(not rect.intersects(node(other).get_global_rect()), label + id + " não cruza " + other)
-		var head: Rect2 = pet.call("head_rect")  # o quadro tem folga transparente em volta: vale o miolo, com as orelhas
-		check(not rect.intersects(Rect2(head.position + head.size * 0.1, head.size * 0.8)), label + id + " não cobre a cabeça dele")
+		check(not _on_fur(rect.grow(3.0)), label + id + " não cobre a cabeça dele " + str(rect))
 	check(is_equal_approx(manual.position.x, album.position.x) and manual.end.y <= album.position.y, label + "alinhados, Caderninho em cima")
+
+
+## Há pelo do Tiro (pixel opaco do quadro que está na tela) dentro de `area`?
+func _on_fur(area: Rect2) -> bool:
+	var sprite: TextureRect = pet.get("_dog_sprite")
+	var image := sprite.texture.get_image()
+	if image.is_compressed(): image.decompress()
+	var margin := (sprite.texture as AtlasTexture).margin.position if sprite.texture is AtlasTexture else Vector2.ZERO
+	var box := sprite.get_global_rect()
+	var whole := sprite.texture.get_size()  # com a folga transparente do quadro, que a imagem recortada não tem
+	var zoom := minf(box.size.x / whole.x, box.size.y / whole.y)
+	var corner := box.get_center() - whole * zoom / 2.0 + margin * zoom
+	var cut := area.intersection(Rect2(corner, Vector2(image.get_size()) * zoom))
+	for x in range(ceili(cut.position.x), floori(cut.end.x), 2):
+		for y in range(ceili(cut.position.y), floori(cut.end.y), 2):
+			if image.get_pixelv(Vector2i((Vector2(x, y) - corner) / zoom)).a > 0.5: return true
+	return false
 
 
 ## Passeando: o postal fica todo abaixo da coluna.

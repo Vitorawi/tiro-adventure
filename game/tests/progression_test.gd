@@ -148,7 +148,7 @@ func _campaign() -> Dictionary:
 			state.call("talk_to", npc_id)
 		for screen: String in ["bag", "village"]:
 			state.call("note_screen_opened", screen)
-		state.call("note_album_section", "story")
+		state.call("note_album_opened")
 		for item: String in database.get("items"):
 			if database.get("items")[item].has("feed") and state.get("inventory").count(item) > 0:
 				if state.call("need_asking", "hunger"): state.call("feed", item)

@@ -18,7 +18,7 @@ static func open(id: String) -> void:
 			Events.sheet_requested.emit("Cesto de brinquedos", toys())
 		"arrival_box":
 			if GameState.album.has_photo("h_arrival"):
-				AlbumView.open_photo("h_arrival")
+				AlbumScreen.open("h_arrival")
 			else:
 				Events.toast_requested.emit(str(Database.house.items.arrival_box.desc))
 		"trophy_legend_barriguda", "trophy_legend_relampago", "trophy_legend_vovo":
@@ -78,7 +78,7 @@ static func shelf() -> Control:
 		if photo != "" and GameState.album.has_photo(photo):
 			tail = ProjectUi.chevron()
 			tail.name = "ShelfPhoto_" + id
-			tap = AlbumView.open_photo.bind(photo)
+			tap = AlbumScreen.open.bind(photo)
 		var no_chips: Array[Control] = []
 		box.add_child(ProjectUi.row("ShelfItem_" + id, icon, str(entry.name), no_chips, tail, tap))
 	return box

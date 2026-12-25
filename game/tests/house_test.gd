@@ -79,7 +79,7 @@ func _rewards_and_photos() -> void:
 		state._changed()
 		reload_state()
 		check(arrivals.count(id) == 1, "recarregar não repete prêmio: " + id)
-	check(state.house_has("paw_rug") and state.lupas_per_day() == 2, "tapete e dado da câmera")
+	check(state.house_has("paw_rug") and state.house_has("old_camera"), "tapete e câmera")
 	var ids: Array[String] = ["h_arrival", "h_first_night", "h_growth_puppy", "f_bath"]
 	for id in ids.slice(0, 3): check(state.hang_photo(id) == "", "pendurar: " + id)
 	check(state.hang_photo(ids[3]) != "", "quarta foto bloqueada")

@@ -128,8 +128,8 @@ func _tick() -> void:
 
 
 func _blocked() -> bool:
-	return is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending" if kind == "" and not list_coming() else "card_waiting")) or CardViewer.is_open() \
-		or AlbumTutorial.is_active() or CookTogether.current() != null \
+	return is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending" if kind == "" and not list_coming() else "card_waiting")) or AlbumScreen.is_open() \
+		or CookTogether.current() != null \
 		or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running()
 
 

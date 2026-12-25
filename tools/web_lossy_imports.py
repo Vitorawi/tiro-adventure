@@ -29,7 +29,7 @@ ART = [
     "assets/sprites/ui/leash", "assets/sprites/ui/stage", "assets/sprites/ui/trick", "assets/sprites/ui/yard",
     "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
     "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",
-    "assets/sprites/ui/worlds", "assets/sprites/ui/album/frames", "assets/sprites/areas/farm", "assets/sprites/ui/horta", "assets/sprites/areas/house/apartment",
+    "assets/sprites/ui/worlds", "assets/sprites/ui/album/frames", "assets/sprites/ui/album/book", "assets/sprites/ui/album/sketch", "assets/sprites/areas/farm", "assets/sprites/ui/horta", "assets/sprites/areas/house/apartment",
     "assets/sprites/characters/tiro_pet_puppy_illustrated", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
     "assets/sprites/ui/missions", "assets/sprites/ui/day", "assets/sprites/ui/market", "assets/sprites/ui/pen", "assets/sprites/ui/bag",
 ]

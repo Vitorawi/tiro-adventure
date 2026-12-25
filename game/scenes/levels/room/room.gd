@@ -3341,7 +3341,7 @@ func _intro_blocked() -> bool:
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
 	if PurchaseCard.current() != null or BuyBalloon.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
 		return true
-	return CardViewer.is_open() or AlbumScreen.is_open()
+	return AlbumScreen.is_open()
 
 
 func _lake_locked_notice() -> void:

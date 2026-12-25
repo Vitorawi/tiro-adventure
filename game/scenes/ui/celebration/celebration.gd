@@ -200,59 +200,6 @@ func show_given(item: String, next: String) -> void:
 	show()
 
 
-## Marco de coleção do álbum (seção completa, 4 versões, Raras ou primeira Holográfica): o prêmio já entrou.
-func show_album_milestone(kind: String, key: String) -> void:
-	var title := "Marco do álbum!"
-	var subtitle := ""
-	var level := 3
-	match kind:
-		"section":
-			var name_text := key
-			for section: Dictionary in Database.album_sections():
-				if str(section.id) == key: name_text = str(section.name)
-			title = "Seção completa!"
-			subtitle = name_text
-		"styles":
-			title = "Quatro versões!"
-			subtitle = str(Database.photo(key).get("title", key))
-		"rare":
-			title = "Fotos Raras!"
-			subtitle = "%s Raras ou melhores" % key
-		"holo":
-			title = "Primeira Holográfica!"
-			subtitle = "O brilho mais raro"
-			level = 4
-	var options := {"title": title, "ribbon": Palette.HONEY, "ribbon_icon": "spark",
-		"scroll_name": "CelebrationScroll", "confetti": true, "haptic": "big"}
-	var photo := _milestone_photo(kind, key)
-	if photo != "":
-		options["hero"] = PhotoCard.make(photo, 150.0, {"effects": false})
-	else:
-		options["icon"] = load(PhotoCard.FRAMES_DIR + "frame_%d.png" % level)
-		options["icon_px"] = 96
-	var card := _open(options)
-	if subtitle != "":
-		card.add_text(subtitle, &"StrongLabel")
-	card.add_chips(ProgressionUi.reward_chips(GameState.album_milestone_rewards(kind, key)))
-	card.add_primary("Oba!", hide)
-	show()
-
-
-## A foto que ilustra o marco: a própria (4 versões) ou a de melhor versão entre as que o motivaram.
-func _milestone_photo(kind: String, key: String) -> String:
-	if kind == "styles":
-		return key if GameState.album.has_photo(key) else ""
-	var best := ""
-	for entry: Dictionary in Database.album.photos:
-		var id := str(entry.id)
-		if not GameState.album.has_photo(id): continue
-		if kind == "section" and str(entry.section) != key: continue
-		if kind == "rare" and GameState.photo_rarity(id) < 3: continue
-		if kind == "holo" and 4 not in GameState.photo_variants(id): continue
-		if best == "" or GameState.photo_rarity(id) > GameState.photo_rarity(best): best = id
-	return best
-
-
 func show_trick(id: String) -> void:
 	var def: Dictionary = Database.progression.tricks[id]
 	var card := _open({"title": "Novo truque!", "ribbon": Palette.SKY, "ribbon_icon": "spark", "icon": UiKit.ui_icon(str(def.icon)),

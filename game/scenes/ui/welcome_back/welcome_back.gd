@@ -74,7 +74,7 @@ func _line_row(line: Dictionary) -> Dictionary:
 		hide()
 		if kind == "photo":
 			var sealed := GameState.sealed_photos()
-			if not sealed.is_empty(): AlbumView.open_photo(sealed[0])
+			if not sealed.is_empty(): AlbumScreen.open(sealed[0])
 		elif kind == "growth":
 			if bool(line.get("sleeping", false)): GameState.reveal_sleeping_growth()
 			else: GrowthUi.open()
