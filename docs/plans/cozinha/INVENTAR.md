@@ -1,5 +1,7 @@
 # Cozinha — aba "Inventar" (Figma)
 
+> Tela trocada em 25/12/2026: ver `COZINHA_NOVA.md`. As regras (`invent.json`, `cook_invented`) continuam valendo.
+
 Pedido do Vitor (16/11/2026): o alternador Pratos/Inventar do `CookPanel` passa a trocar de verdade. A aba
 **Inventar** usa o MESMO painel, o mesmo lugar e o mesmo fundo; muda só o miolo. Agora é a **carcaça funcional**:
 poucos dados de exemplo, tudo orientado a dados (`game/data/invent.json`) para o Vitor depois só "brincar com os

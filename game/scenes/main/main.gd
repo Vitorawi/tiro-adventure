@@ -418,6 +418,9 @@ func notice_bottom(height: float) -> float:
 			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
 	if PenScreen.current() != null:
 		limit = minf(limit, PenScreen.current().notice_limit())
+	var kitchen := CookPanel.current() as KitchenPanel
+	if kitchen != null:
+		return kitchen.notice_line()  # sobre a fileira de tipos: a fila e o cartão da receita ficam à vista
 	var sheet := get_node("Sheet") as Control
 	if bool(sheet.call("is_open")):
 		limit = minf(limit, (sheet.get_node("Panel") as Control).get_global_rect().position.y - 24.0)
@@ -693,6 +696,8 @@ func show_screen(id: StringName) -> void:
 	if LakeGame.running():
 		LakeGame.current.cancel()  # "Ir" de um aviso: sai da lagoa antes
 	PenScreen.close_current(id == &"map")  # o galinheiro também fica abaixo das abas
+	if id != &"map":
+		CookPanel.close_current(true)  # a cozinha cobre (e pausa) as telas: outra aba fecha ela
 	close_panels()
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:

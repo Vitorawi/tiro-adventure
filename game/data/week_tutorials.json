@@ -438,23 +438,19 @@
       "day": 8,
       "title": "Inventar",
       "format": "hand",
-      "text": "Abra Inventar no fogão. Escolha o tipo, toque numa vaga, escolha ingredientes e confira a prévia antes de cozinhar. Todo prato cozinhado rende pontos de cozinheiro, e prato novo vale mais.",
+      "text": "Abra Inventar no fogão e jogue ingredientes na panela: tocando ou puxando. Os pratos que podem sair acendem. Todo prato cozinhado rende pontos de cozinheiro, e prato novo vale mais.",
       "steps": [
         {
           "target": "InventHalf",
           "say": "Toque em Inventar."
         },
         {
-          "target": "InvType_papinha",
-          "say": "Escolha o prato."
-        },
-        {
           "target": "@inv_slot",
-          "say": "Toque na vaga."
+          "say": "Jogue um na panela!"
         },
         {
           "target": "@inv_picker",
-          "say": "Escolha um ingrediente."
+          "say": "Agora mais um."
         },
         {
           "target": "@inv_cook",
@@ -1039,13 +1035,9 @@
           "say": "Toque em Inventar."
         },
         {
-          "target": "InvType_mingau",
-          "say": "Escolha Mingau."
-        },
-        {
-          "target": "InvCell_milk",
+          "target": "@inv_milk",
           "say": "O leite! Só um por prato."
-        }
+        }, {"target": "@inv_picker", "say": "Agora mais um."}, {"target": "@inv_cook", "say": "Toque em Cozinhar junto.", "mute": true}
       ],
       "done": "cook_with:leite",
       "min_value": 1,

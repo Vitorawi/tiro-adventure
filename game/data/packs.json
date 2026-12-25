@@ -39,8 +39,14 @@
     "cozinha": {
       "name": "Cozinhar junto",
       "folders": ["res://assets/sprites/ui/cook_together/v3"],
-      "keep": [],
-      "probe": "res://assets/sprites/ui/cook_together/v3/chef_idle.png"
+      "keep": [
+        "res://assets/sprites/ui/cook_together/v3/kitchen.png",
+        "res://assets/sprites/ui/cook_together/v3/pot.png",
+        "res://assets/sprites/ui/cook_together/v3/chef_*.png",
+        "res://assets/sprites/ui/cook_together/v3/star_on.png",
+        "res://assets/sprites/ui/cook_together/v3/star_off.png"
+      ],
+      "probe": "res://assets/sprites/ui/cook_together/v3/bowl.png"
     }
   }
 }

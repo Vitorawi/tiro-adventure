@@ -38,8 +38,10 @@ func to(obj: Object, prop: NodePath, target: Variant, ms: float, curve: Array = 
 		obj.set_indexed(prop, target)
 		return
 	var from: Variant = obj.get_indexed(prop)
+	var id := obj.get_instance_id()  # pelo número: a peça pode sair no meio, e capturar o nó morto vira erro por quadro
 	_jobs[key] = [-delay_ms, maxf(ms, 1.0), func(p: float) -> void:
-		if is_instance_valid(obj): obj.set_indexed(prop, from + (target - from) * p), curve, Callable()]
+		var alive := instance_from_id(id)
+		if alive != null: alive.set_indexed(prop, from + (target - from) * p), curve, Callable()]
 	set_process(true)
 
 

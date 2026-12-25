@@ -212,7 +212,7 @@ func _queue_slot() -> void:
 	await wait(0.8)
 	var panel := main.find_child("CookPanel", true, false) as Control
 	var slot := panel.find_child("Slot_1", true, false) as Control
-	check(slot.get_node("LockIcon").get("alive") and not panel.find_child("Slot_2", true, false).get_node("LockIcon").get("alive"), "só o próximo cadeado da fila se mexe sozinho")
+	check(slot.get_node("LockIcon").get("alive") and panel.find_child("Slot_2", true, false) == null, "na fila só aparece o próximo espaço à venda, com o cadeado vivo")
 	panel.call("_open_upgrade", "stove_queue", slot)
 	await wait(0.8)
 	check(current() != null and current().mode == "ui", "o espaço da fila abre o balão apontado")
@@ -221,7 +221,7 @@ func _queue_slot() -> void:
 	check(press("BuildUpgrade") and state.station_slots("stove") == 2, "compra o espaço")
 	await wait(3.0)
 	check(current() == null and script_of("cook_panel").call("current") != null, "o balão sai e a cozinha fica")
-	panel.call("_open_upgrade", "stove_queue_2", panel.find_child("Slot_2", true, false))
+	panel.call("_open_upgrade", "stove_queue_2", panel.find_child("Slot_1", true, false))
 	await wait(0.8)
 	var shut := current().find_child("BalloonLock", true, false) as Control if current() != null else null
 	check(current() == null or current().info.state != "locked" or shut.is_visible_in_tree() and shut.get("alive"), "trancado: o cadeado aparece vivo no balão")
