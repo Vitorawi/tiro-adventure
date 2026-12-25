@@ -181,15 +181,16 @@ func _chapter_five() -> void:
 	check(state.call("upgrade_error", "warehouse") != "", "o armazém espera a bancada (main_4_bench)")
 	state.set("coins", 400)
 	check(state.call("buy_upgrade", "workbench") == "", "bancada com 6 madeiras e 160 moedas")
-	# main_4_bench entrega sozinho (auto_claim): os 20 moedas já entram na compra.
+	# main_4_bench completa sozinho e os 20 moedas esperam o toque.
+	check(state.call("claim_quest", "main_4_bench") == "", "pegar o prêmio da bancada")
 	check(_inv("wood") == 4 and int(state.get("coins")) == 260, "gastou 6 madeiras e 160 moedas (+20 do passo)")
-	check(_progress().claimed_quests.has("main_4_bench"), "main_4_bench entregue sozinho")
+	check(_progress().claimed_quests.has("main_4_bench"), "main_4_bench completou sozinho")
 	state.get("inventory").add("plank", 3)  # o armazém usa tábuas (3), não madeira crua
 	check(state.call("buy_upgrade", "warehouse") == "", "constrói o armazém (40 moedas, 3 tábuas, pedra 2)")
 	check(_inv("wood") == 4 and _inv("plank") == 0 and _inv("stone") == 4 and int(state.get("coins")) == 220, "gastou 3 tábuas, 2 pedras e 40 moedas e deixou a madeira (260 com os 20 da bancada)")
 	check(int(state.call("storage_capacity", "warehouse")) == 32, "armazém = 32")
 	check(state.call("claim_quest", "bloblo_warehouse") == "", "o Guia recebe o armazém")
-	check(_progress().current_line_quest("guide") == "guide_stone", "guia: pedra depois do armazém")
+	check(_progress().claimed_quests.has("guide_stone") or _progress().current_line_quest("guide") == "guide_stone", "guia: pedra depois do armazém (a Pedreira já vale)")
 	state.call("dev_complete_quest", "build_planks")  # as seis tábuas agora vêm antes (passo do capítulo 15)
 	if not _progress().claimed_quests.has("main_4_materials"):
 		state.call("claim_quest", "main_4_materials")

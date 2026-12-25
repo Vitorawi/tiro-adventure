@@ -158,6 +158,12 @@ func run() -> void:
 	await dismiss()
 	main.call("show_screen", &"pet")
 	await settle_cards()
+	# Com prêmio ou novidade na faixa a lição espera a pessoa pegar (M1b); aqui já pegou tudo.
+	state.take_prizes()
+	if not state.chapter_box().is_empty():
+		state.open_chapter_box()
+	state.news.clear()
+	state._changed()
 	await wait_ui(0.8)
 	check(shown("missions") and voice() == "Suas missões ficam aqui!", "o balão das Missões vem depois do Filhotinho, na faixa (%s / %s)" % [guide.get("active"), voice()])
 	var next := find("VoiceNext")
@@ -200,20 +206,19 @@ func run() -> void:
 	route.first_wish()
 	await open_main()
 	await until_visible("WeekMorning")
-	check(state.coins == coins + 30, "O Bom dia do dia 2 concede 30 moedas")
+	check(state.economy.granted.has("week_morning:2") and state.coins >= coins + 30, "O Bom dia do dia 2 concede 30 moedas")
 	var morning := find("WeekMorning")
 	check(is_instance_valid(morning), "O cartão Bom dia aparece antes do Novo! do galinheiro")
 	if morning:
 		await snap("04_bom_dia")
 	if morning:
 		await tap(first_button(morning))
-	await until_visible("WeekTutorialNew")
-	check(is_instance_valid(find("WeekTutorialNew")), "O cartão Novo! apresenta o kit")
-	if is_instance_valid(find("WeekTutorialNew")):
-		await snap("05_novo")
-		route.funds(60)
-		await tap(find("Primary", find("WeekTutorialNew")))
-		await until_visible("BuyItem")
+	await wait_ui(0.5)
+	check(find("WeekTutorialNew") == null, "O kit não abre cartão Novo!")
+	route.funds(60)
+	places.go(places.quest_target("week_coop"))
+	await until_visible("BuyItem")
+	if true:
 		check(shown("coop"), "Ir abre a banca com o foco no kit (%s)" % guide.get("active"))
 		await clean_guide("coop", true)
 		check(guide.get("_skip").visible, "do segundo dia em diante, fora da aba Tiro, o Pular continua")
@@ -228,9 +233,6 @@ func run() -> void:
 		var assembly := find("KitAssemblyGo")
 		if assembly:
 			await tap(assembly)
-	else:
-		route.funds(60)
-		route.buy("week_coop")
 	route.claim("week_coop")
 	route.hen()
 	route.eggs(2)
@@ -256,10 +258,7 @@ func run() -> void:
 	await dismiss()
 	main.call("show_screen", &"tasks")
 	await wait_ui()
-	main.find_child("TasksScreen", true, false).call("choose_group", "timed")
-	await wait_ui()
-	var today := find("WeekToday")
-	check(today != null and today.find_child("WeekDailySeal", true, false) != null and today.find_children("WeekDaily_*", "", true, false).is_empty(), "Hoje recolhe as três atividades concluídas ao selo")
+	check(state.week_daily_rows().size() == 3 and state.week_daily_rows().all(func(row: Dictionary) -> bool: return bool(row.done)), "As três atividades do dia concluídas")
 	await snap("07_lista_do_dia")
 	await dismiss()
 	# As lições agora abrem pelo capítulo: encerra as que apareceram junto, para não cobrirem a revisão.
@@ -388,8 +387,7 @@ func dismiss() -> void:
 	await process_frame
 	main.get("_modal_queue").clear()
 	main.get("_week_cards_queued").clear()
-	main.get("_quest_rewards").clear()
-	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		main.get(id).hide()
 	root.get_node("Events").sheet_close_requested.emit()
 	await wait_ui(0.36)

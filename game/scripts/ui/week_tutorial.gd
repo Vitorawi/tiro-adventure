@@ -82,8 +82,8 @@ func _on_visibility_changed() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	# A chegada cuida de si (fala e mãozinha próprias).
-	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending")) or CardViewer.is_open() \
-		or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("card_waiting" if visible else "story_card_pending")) \
+		or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
 		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()

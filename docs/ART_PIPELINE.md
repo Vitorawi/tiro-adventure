@@ -1185,3 +1185,20 @@ A horta desenha uma planta só por canteiro, em quatro fases, e o legume colhido
 5. Dados do jogo em `game/data/crops.json` e `items.json`. `content_test` acusa cultura sem arte. Veja em `tests/farm_view_shots.gd` se ela está no centro e assentada na terra.
 
 Cartões, marcas e botões da horta (`tools/art/horta/pecas_ui.html`) são gerados por `py -X utf8 tools/horta_ui_art.py`, que usa o Chrome para tirar o mesmo desenho do protótipo.
+
+## Missões novas (24/12/2026): tela, faixa e novidades
+
+Tudo sai da arte em alta que o projeto já tem; nada foi gerado para esta tela. Saída em `game/assets/sprites/ui/missions/`.
+
+```powershell
+py -3 -X utf8 tools\missoes_art.py                # tudo; ou só uma parte: opens people faces backdrop icons pieces ("icons:fish,hen" = só esses)
+py -3 -X utf8 -I tools\missoes_ui_art.py          # balão, plaquinha e selos, fotografados no Chrome em 3x (playwright)
+& $env:GODOT_BIN --headless --path game --import
+py -X utf8 -I tools\web_lossy_imports.py          # a pasta está na lista ART; depois importar de novo
+```
+
+- `open_<x>.png` (400 px): o que cada capítulo abre ("A lagoa abriu!"). `person_<npc>.png` (780 px): a pessoa inteira. `face_<npc>.png`: o rosto do cartão de baixo.
+- `<desenho>.png` (160 px): um por objetivo ou prêmio. Qual desenho vai em qual missão fica em `game/data/quest_art.json` (`icons` troca o ícone pequeno antigo; `goals` vale por
+  `tipo:chave`, ganhando o começo mais comprido). Objetivo novo sem desenho: some uma linha ali; o `quest_art_test` avisa.
+- `road_*`, `gift`, `stamp`, `mini_0..8` (o Tirinho), `rays`, `room_soft` e as peças `ui_*` são da trilha, do balão e do prêmio.
+- Falta o **Guia** (`person_guide.png` e `face_guide.png`): até lá o jogo usa o retrato antigo em pixel. Para trocar, basta pôr os dois arquivos.

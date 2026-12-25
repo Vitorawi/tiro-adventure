@@ -43,11 +43,28 @@ func at(day: int, hour: int) -> void:
 
 
 func claim(id: String) -> void:
-	if state.progress.claimed_quests.has(id) and bool(state.get_node("/root/Database").quests.get(id, {}).get("auto_claim", false)):
-		return  # passo de transição: já se entregou sozinho quando ficou pronto
-	verify.call(state.progress.current_main_quest() == id, "Passo da História " + id)
-	action("história")
-	ok(state.claim_quest(id), id)
+	if not state.progress.claimed_quests.has(id):
+		verify.call(state.progress.current_main_quest() == id, "Passo da História " + id)
+		action("história")
+		ok(state.claim_quest(id), id)
+	take()
+
+
+## Um toque na faixa: os prêmios da História (e a caixinha) e, à parte, o que não é missão (para a renda por origem).
+func take() -> void:
+	var missions: Array = []
+	var others: Array = []
+	for entry: Dictionary in state.prizes_waiting():
+		(missions if str(entry.kind) == "quest" else others).append(str(entry.id))
+	if not missions.is_empty():
+		action("história")
+		state.take_prizes(missions)
+	if not state.chapter_box().is_empty():
+		action("história")
+		state.open_chapter_box()
+	if not others.is_empty():
+		action("prêmios")
+		state.take_prizes(others)
 
 
 func make_space(gain: Dictionary) -> void:

@@ -313,7 +313,7 @@ func shot(name: String) -> void:
 
 
 func clear_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_quest_reward", "_growth_ceremony"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Node = main.get(member)
 		layer.call("hide")
 	main.set("_modal_queue", [] as Array[Callable])

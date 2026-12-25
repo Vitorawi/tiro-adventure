@@ -148,9 +148,12 @@ func _integrity() -> void:
 ## 2. Fim do capítulo 11 entrega a coleira; Praça, Vila e Natureza continuam fechadas.
 func _end_of_eleven() -> void:
 	check(_progress().call("chapter_index") == 11 and _progress().call("current_main_quest") == "teeth_3_ring", "começa no capítulo 11")
-	check(state.call("claim_quest", "teeth_3_ring") == "", "recebe o mordedor")
-	check(state.call("claim_quest", "growth_3_teething") == "", "recebe o Dentinhos: " + str(state.call("quest_error", "growth_3_teething")))
+	state.call("_changed")  # já entregue e servido: os dois passos completam sozinhos
+	check(state.progress.claimed_quests.has("teeth_3_ring"), "recebe o mordedor")
+	check(state.progress.claimed_quests.has("growth_3_teething"), "recebe o Dentinhos")
 	check(_progress().call("chapter_index") == 12 and _progress().call("current_main_quest") == "park_leash", "capítulo 12 começa pela coleira")
+	state.call("take_prizes")  # o ossinho do mordedor sai antes da caixinha
+	check(str(state.call("open_chapter_box").get("chapter", 0)) == "11", "caixinha do capítulo 11")
 	check(state.get("inventory").call("count", "first_leash") == 1, "o fim do capítulo 11 entrega a coleira")
 	check(_world_error("park") != "" and _world_error("village") != "" and _world_error("nature") != "", "Praça, Vila e Natureza fechadas")
 	check(state.call("leash_walk_error", "park_loop") != "", "o primeiro passeio espera a coleira e a Nina")
@@ -177,7 +180,7 @@ func _chapter_twelve() -> void:
 	check(_progress().call("displayed_main_quest") == "nina_meet", "principal aponta para a linha da Nina")
 	var coins: int = state.get("coins")
 	state.call("talk_to", "nina")
-	check(state.get("coins") == coins + int(db.get("quests").nina_meet.rewards.coins), "o prêmio da Nina entrou sozinho")
+	check(state.get("coins") == coins and str(state.call("claim_quest", "nina_meet")) == "" and state.get("coins") == coins + int(db.get("quests").nina_meet.rewards.coins), "o prêmio da Nina espera o toque")
 	check(_progress().call("current_main_quest") == "park_first_walk", "a conversa entregou o passo; passo 4: o primeiro passeio")
 	check(_progress().call("displayed_main_quest") == "nina_walk", "principal aponta para o passeio da linha da Nina")
 	# Passo 4: o passeio junto (pedido pela Nina), sem treino no meio.
@@ -186,10 +189,13 @@ func _chapter_twelve() -> void:
 	coins = state.get("coins")
 	_round("park_loop")
 	check(_stat("leash_walk:park_loop") == 1 and _stat("leash_walk") == 1, "o passeio conta leash_walk:park_loop e é o único")
+	check(str(state.call("claim_quest", "nina_walk")) == "", "pegar o prêmio do passeio (os gravetos)")
 	check(_progress().call("current_main_quest") == "park_chest" and str(state.call("buy_upgrade", "chest")) == "", "depois do passeio: o baú, com os gravetos do prêmio")
 	check(_progress().call("current_main_quest") == "park_photo", "depois do passeio: a foto do passeio")
 	check(state.call("open_photo_card", "h_first_walk") == "", "a carta do passeio abre (conta photo_open)")
-	check(state.get("coins") >= coins + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios do primeiro passeio e do capítulo 12 entraram sozinhos")
+	state.call("take_prizes")
+	state.call("open_chapter_box")
+	check(state.get("coins") >= coins + int(db.get("quests").nina_walk.rewards.coins) + chapter_coins, "prêmios do primeiro passeio e do capítulo 12")
 	check(int(state.call("courage")) >= 6, "coragem chegou a Curioso: %d" % int(state.call("courage")))
 	check(_progress().call("chapter_index") == 13 and _progress().call("current_main_quest") == "park_goal", "capítulo 13 ativo, pelo Para crescer")
 	check(bool(_progress().call("npc_visible", "dog_pipoca")), "a Pipoca aparece depois do primeiro passeio")

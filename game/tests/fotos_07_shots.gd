@@ -17,7 +17,7 @@ func _fail(message: String) -> void:
 	print("FAIL ", message)
 
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer: node.hide()
 	var intro: Variant = main.get("_intro")

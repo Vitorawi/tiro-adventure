@@ -39,7 +39,7 @@ func _close() -> void:
 
 ## Esconde cartões modais (nível, boas-vindas, passeio, comemoração) que atrapalhariam a captura.
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()
@@ -1383,7 +1383,7 @@ func _i2_10_shots() -> void:
 		main.call("_flush_modals")
 		await shot(str(entry[0]) + "_1", 0.8)
 		var visible_count := 0
-		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 			if (main.get(member) as CanvasLayer).visible:
 				visible_count += 1
 		print("PAR ", entry[0], ": visíveis=", visible_count)

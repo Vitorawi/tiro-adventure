@@ -30,7 +30,7 @@ func _run() -> void:
 	main.call("_on_world_requested", "farm", "")
 	main.call("show_screen", &"map")
 	await create_timer(1.5).timeout
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer: (node as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])

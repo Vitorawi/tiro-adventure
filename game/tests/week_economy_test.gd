@@ -363,6 +363,8 @@ func _bloblo_line() -> void:
 		var id: String = entry[0]
 		var chapter: int = entry[1]
 		# Antes do capítulo dele o passo não aparece (a linha espera).
+		if id == "farm_deed":
+			_progress().owned.erase("farm")  # com a escritura na mão o passo completaria sozinho ao abrir
 		state.call("dev_content_day", chapter - 1)
 		check(_active() != id, "%s não aparece antes do capítulo %d" % [id, chapter])
 		state.call("dev_content_day", chapter)

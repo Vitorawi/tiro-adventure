@@ -182,6 +182,7 @@ func meal_item() -> String:
 
 ## Janela aberta e ainda sem a refeição dela: dá ao vivo.
 func serve_live() -> void:
+	state._store_waiting_prizes()  # o relógio do jogo: o prêmio que não coube entra assim que abre espaço
 	# Antes de abrir a caixinha `food_lesson_done()` vale (save sem a chegada): o robô só come depois dela.
 	if in_service or not state.progress.seen.has("intro") or not state.food_lesson_done():
 		return
@@ -380,6 +381,7 @@ func in_stock(def: Dictionary) -> bool:
 func grandma_line() -> void:
 	if in_service:
 		return
+	take()
 	for guard in 8:
 		var id := str(state.progress.active_steps().get("bloblo", ""))
 		if id == "":
@@ -387,8 +389,8 @@ func grandma_line() -> void:
 		if state.quest_error(id) == "":
 			action("história")
 			ok(state.claim_quest(id), id)
-			grandma_done.append(id)
 			held.erase("vegetable_soup")
+			take()
 			continue
 		if not cheap_grandma(id):
 			return
@@ -532,6 +534,7 @@ var off: String = OS.get_environment("WEEK_OFF")
 func daily_extras() -> void:
 	if in_service:
 		return
+	take()
 	if not off.contains("cart"):
 		daily_cart()
 	if not off.contains("grandma"):
@@ -788,6 +791,10 @@ func measure_sessions(name: String) -> Dictionary:
 	first_dish_stars = 3 if name == "muito" else 2
 	cooking_stars = {"muito": 3, "regular": 2, "perde_dia": 2}[name]
 	verify = check
+	# Pedidos da vovó completam sozinhos: a contagem sai do sinal, não do toque.
+	state.get_node("/root/Events").quest_completed.connect(func(id: String) -> void:
+		if str(db.quests[id].get("line", "")) == "bloblo":
+			grandma_done.append(id))
 	origin = state.now()
 	initial_midnight = state.now() - fposmod(state.now() + state.zone_bias, 86400.0)
 	last_balance = state.coins

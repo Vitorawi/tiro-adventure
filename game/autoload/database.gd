@@ -62,6 +62,8 @@ var cooking: Dictionary = {}
 var dish_art: Dictionary = {}
 ## Cenas com personagem no topo das estações, da carroça e da banca (data/stage.json): fundo, personagem, falas.
 var stage: Dictionary = {}
+## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
+var quest_art: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
 var dishes: Dictionary = {}
 var recipe_book: Dictionary = {}
@@ -624,6 +626,7 @@ func _init() -> void:
 	cooking = _load("res://data/cooking.json")
 	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
+	quest_art = _load("res://data/quest_art.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
 	album = _load("res://data/album.json")
@@ -979,6 +982,46 @@ func ensure_dish(id: String) -> bool:
 
 
 ## Problemas do dishes.json (lista vazia = coerente): itens, ordem, regras, duplas e pratos com nome.
+## Problemas das frases e donos das missões (lista vazia = coerente): o que cada caixinha abre, as novidades
+## anunciadas, o dono das semanais e das medalhas e o destino dos desafios da vovó.
+func mission_problems() -> Array[String]:
+	var problems: Array[String] = []
+	var chapters: Array = progression.get("chapters", [])
+	for index in mini(17, chapters.size()):
+		var opens: Dictionary = chapters[index].get("opens", {})
+		var text := str(opens.get("text", ""))
+		if text == "" or text.length() > 22:
+			problems.append("chapters[%d].opens: texto vazio ou com mais de 22 letras" % index)
+		if not ResourceLoader.exists(str(opens.get("icon", ""))):
+			problems.append("chapters[%d].opens: ícone inexistente %s" % [index, opens.get("icon", "")])
+	var texts: Dictionary = progression.get("news", {}).get("text", {})
+	if texts.is_empty():
+		problems.append("news.text vazio")
+	for key: String in texts:
+		var kind := key.get_slice(":", 0)
+		var id := key.get_slice(":", 1)
+		var known := false
+		match kind:
+			"place": known = worlds.get(id.get_slice("/", 0), {}).get("places", {}).has(id.get_slice("/", 1))
+			"walk": known = walks.get("walks", {}).has(id)
+			"npc": known = npcs.has(id)
+			"feature": known = progression.get("features", {}).has(id)
+			"personality": known = id == "revealed"
+		if not known:
+			problems.append("news.text: chave desconhecida " + key)
+	for id: String in routines.get("weekly", {}).get("missions", {}):
+		if not npcs.has(str(routines.weekly.missions[id].get("npc", ""))):
+			problems.append("routines.weekly.%s: npc desconhecido" % id)
+	for id: String in week_routine.get("lines", {}):
+		var npc := str(week_routine.lines[id].get("npc", ""))
+		if npc != "tiro" and not npcs.has(npc):
+			problems.append("week_routine.lines.%s: npc desconhecido" % id)
+	for entry: Dictionary in week_story.get("days", []):
+		if int(entry.get("chapter", 0)) < 1 or (entry.get("go", {}) as Dictionary).is_empty():
+			problems.append("week_story.days (%s): falta chapter ou go" % entry.get("counter", ""))
+	return problems
+
+
 ## Problemas do stage.json (lista vazia = coerente): arquivos de arte e falas mínimas de cada cena.
 func stage_problems() -> Array[String]:
 	var problems: Array[String] = []

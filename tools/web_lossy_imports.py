@@ -31,6 +31,7 @@ ART = [
     "assets/sprites/ui/ceremony", "assets/sprites/ui/intro", "assets/sprites/ui/recipe_book", "assets/sprites/ui/home",
     "assets/sprites/ui/worlds", "assets/sprites/ui/album/frames", "assets/sprites/areas/farm", "assets/sprites/ui/horta", "assets/sprites/areas/house/apartment",
     "assets/sprites/characters/tiro_pet_puppy_illustrated", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
+    "assets/sprites/ui/missions",
 ]
 ART_MIN = 128 * 128
 KEEP_DIRS = ("tiro_pet_puppy_illustrated/idle_breathe",)

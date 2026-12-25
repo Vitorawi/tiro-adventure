@@ -141,17 +141,15 @@ func _run() -> void:
 
 	main.call("show_screen", &"tasks")
 	var tasks: Node = main.find_child("TasksScreen", true, false)
-	for pair: Array in [["story", "missoes_historia"], ["characters", "missoes_pessoas"], ["timed", "missoes_diarias"]]:
-		tasks.call("choose_group", pair[0])
-		await frames()
-		# As abas de madeira (Principal Â· Pessoas Â· DiÃ¡rias) sÃ£o a navegaÃ§Ã£o fixa das trÃªs telas, nÃ£o texto da tela; os
-		# botÃµes iguais de uma lista (vÃ¡rios "Pegar") contam uma vez. O limite de palavras continua o mesmo.
-		var tab_tray := tasks.find_child("GroupTabs", true, false) as Control
-		if tab_tray != null:
-			tab_tray.visible = false
+	await frames(10)
+	for pair: Array in [["", "missoes_historia"], ["bloblo", "missoes_pessoas"], ["today", "missoes_diarias"]]:
+		if pair[0] == "bloblo":
+			tasks.call("choose_character", "bloblo")
+		elif pair[0] == "today":
+			tasks.call("show_request", "today")
+		await frames(30)
+		# A tela nova mostra um pedido por vez: a trilha, a pessoa, o balão e os rostos.
 		count(pair[1], tasks, screen, true)
-		if tab_tray != null:
-			tab_tray.visible = true
 
 	main.call("show_screen", &"bag")
 	await frames()
@@ -176,9 +174,13 @@ func _run() -> void:
 	count("horta", main.find_child("SeedBox", true, false), screen)
 	farm.call("close_tray")
 
-	main.get("_quest_reward").call("open", "welcome", "lais_feed")
+	# A folha de prêmio não sai mais da casca (a faixa diz tudo); a cena segue no jogo até a M5 e continua medida.
+	var reward: CanvasLayer = (load("res://scenes/ui/quest_reward/quest_reward.tscn") as PackedScene).instantiate()
+	main.add_child(reward)
+	reward.call("open", "welcome", "lais_feed")
 	await frames(20)
-	count("folha_premio", main.get("_quest_reward"))
+	count("folha_premio", reward)
+	reward.free()
 	_hide_modals()
 
 	# Texto maior: nenhum Label de uma linha passa da largura do pai.
@@ -256,7 +258,7 @@ func _font_overrides(path: String) -> void:
 
 
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()

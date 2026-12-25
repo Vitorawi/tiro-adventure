@@ -43,12 +43,11 @@ func quest() -> String:
 
 ## Fecha cartões e folhas que a conclusão de um passo abre (a fila modal é da casca).
 func dismiss() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_quest_rewards", [] as Array[Dictionary])
 	await frames()
 
 
@@ -197,7 +196,7 @@ func _run() -> void:
 	if lesson != null:
 		lesson.call("_finish_food")
 	check(state.food_lesson_done() and state.coins == coins_start, "aula dada, nenhuma moeda ganha em todo o Ato 2")
-	check(state.quest_error("first_meal") == "", "o passo 14 pode ser pego")
+	check(state.progress.claimed_quests.has("first_meal"), "o passo 14 completa com a aula")
 	await claim("first_meal")
 	await frames(3)
 	# Fecho do capítulo 1: a lição do painel e o Filhotinho se entregam sozinhos.

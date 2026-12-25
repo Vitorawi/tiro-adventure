@@ -117,7 +117,8 @@ func _run() -> void:
 
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
-	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento (marco, única entrega à mão)")
+	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # a coleira vem na caixinha do capítulo 11
 	check(_main() == "park_leash" and _courage() == 0, "capítulo 12 começa pela coleira: " + _main())
 
 	_out_of_order_before()

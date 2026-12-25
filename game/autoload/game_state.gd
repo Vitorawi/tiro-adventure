@@ -62,6 +62,14 @@ var album_sleep_spot: String:
 var album_water_drag: bool = false
 ## Economia protegida: revisão, piso legado de capacidade, presentes a guardar e recompensas já pagas.
 var economy := EconomyState.new()
+## Prêmios que esperam o toque (missões, Hoje, caixinha...) e novidades por anunciar ("chapter:N" ou chave de `news.text`).
+var prizes := PrizeQueue.new()
+var news: Array[String] = []
+var _news_signature := ""
+var _news_muted := false  # atalhos DEV: o que abrir com eles já nasce visto, sem novidade
+var _dev_instant := 0  # > 0 dentro do atalho que conclui missões: tudo o que completar ali paga na hora
+var _just_completed: Array[String] = []  # passos completados desde o começo da chamada de fora de `_changed`
+var _changed_depth := 0
 var _week_story_clock := ""
 ## Metade do dia (dia local:período) em que o aviso de fome já foi dado (só na sessão; vazio = ainda não olhou).
 var _hunger_key := ""
@@ -116,6 +124,11 @@ func reset() -> void:
 	album_world = "house"
 	album_sleep_spot = ""
 	album_water_drag = false
+	prizes = PrizeQueue.new()
+	news.clear()
+	_news_signature = ""
+	_news_muted = false
+	_just_completed.clear()
 	dog = DogState.new()
 	dog.setup(now())
 	inventory = Inventory.new()
@@ -831,11 +844,22 @@ func walk_baggage_error() -> String:
 	return pending_blocked_text(plan)
 
 
+const PRIZE_SOURCES := ["quest", "chapter", "today", "recipe", "weekly", "week_line", "week_challenge"]  # recibos de prêmio de missão
+
 ## Guarda sozinho o que cabe da bagagem (ao voltar, ao carregar o save e a cada tick, assim que houver espaço). O que não
 ## couber continua seguro em `pending_return.left`. Idempotente: sem bagagem ou sem espaço não faz nada.
 func _auto_store_baggage() -> void:
 	if walk_ready() and walk_baggage_error() == "":
 		claim_walk_baggage()
+	_store_waiting_prizes()
+
+
+## O prêmio de missão que não coube entra assim que abre espaço: o passo seguinte pode precisar dele. Os achados dos
+## passeios que sobraram esperam o toque: entrando sozinhos, tomavam para sempre o lugar que a pessoa abre no baú.
+func _store_waiting_prizes() -> void:
+	for id: String in economy.pending.keys():
+		if str(economy.pending[id].get("source", "")) in PRIZE_SOURCES and pending_reward_error(id) == "":
+			claim_pending_rewards(id)
 
 
 ## Guarda na Mochila o que cabe da bagagem; o resto continua esperando, sem perder nem repetir nada.
@@ -4310,6 +4334,14 @@ func _receipt_label(auto_id: String) -> String:
 	match kind:
 		"week_challenge":
 			return "Desafio da vovó"
+		"quest":
+			return str(Database.quests.get(auto_id.get_slice(":", 1), {}).get("name", "Missão"))
+		"today":
+			return "Hoje no Sítio"
+		"recipe":
+			return "Ingrediente do dia"
+		"weekly":
+			return str(Database.routines.get("weekly", {}).get("missions", {}).get(auto_id.get_slice(":", 2), {}).get("name", "Semanal"))
 		"purchase":
 			return str(shop_pack(auto_id.trim_prefix("purchase:")).get("name", "Compra na banca"))
 		"level":
@@ -5189,6 +5221,318 @@ func collect_gathering_all(site: String) -> String:
 			blocked = error
 	return "" if done else (blocked if blocked != "" else "Nada pronto ainda")
 
+# --- Prêmios esperando o toque ----------------------------------------------------
+# O passo completa na hora; o prêmio fica em `prizes` até o toque. O recibo continua sendo `economy.granted`,
+# então cada id só é pago uma vez (`_grant_automatic`).
+
+## Já pago (recibo) ou já na lista.
+func prize_done(id: String) -> bool:
+	return economy.granted.has(id) or prizes.has(id)
+
+
+func prize_waiting(id: String) -> bool:
+	return prizes.has(id)
+
+
+## Cópias na ordem em que ficaram prontos, sem as caixinhas de capítulo.
+func prizes_waiting() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in prizes.list:
+		if str(entry.kind) != "chapter":
+			result.append(entry.duplicate(true))
+	return result
+
+
+func prizes_total(ids: Array = []) -> Dictionary:
+	var entries: Array = []
+	for entry: Dictionary in prizes_waiting():
+		if ids.is_empty() or str(entry.id) in ids:
+			entries.append(entry)
+	return PrizeQueue.total(entries)
+
+
+## Entrega o que espera ([] = tudo menos as caixinhas). O que não cabe vira "Presentes para guardar": nunca dá erro.
+## Devolve a soma + "entries" (cada uma com `stored` e `pending`), ou {} se não havia nada.
+func take_prizes(ids: Array = []) -> Dictionary:
+	var taken: Array = []
+	for id: String in prizes.ids():
+		if not ids.is_empty() and not id in ids:
+			continue
+		var entry := prizes.remove(id)
+		var paid := _grant_automatic(id, entry.rewards)
+		entry["stored"] = paid.items
+		entry["pending"] = paid.pending
+		taken.append(entry)
+	if taken.is_empty():
+		return {}
+	var result := PrizeQueue.total(taken)
+	result["entries"] = taken
+	Events.prizes_taken.emit(result)
+	_changed()
+	return result
+
+
+## A caixinha da vez: espera enquanto houver ossinho do capítulo dela para pegar.
+func chapter_box() -> Dictionary:
+	for entry: Dictionary in prizes.list:
+		if str(entry.kind) != "chapter":
+			continue
+		for other: Dictionary in prizes.list:
+			if bool(other.bone) and int(other.chapter) == int(entry.chapter):
+				return {}
+		return entry.duplicate(true)
+	return {}
+
+
+func open_chapter_box() -> Dictionary:
+	var box := chapter_box()
+	if box.is_empty():
+		return {}
+	var chapter := int(box.chapter)
+	prizes.remove(str(box.id))
+	var paid := _grant_automatic(str(box.id), box.rewards)
+	if chapter < Database.progression.chapters.size() and not news.has(str(box.id)):
+		news.append(str(box.id))
+	var result := {"chapter": chapter, "coins": int(box.rewards.get("coins", 0)), "items": paid.items,
+		"pending": paid.pending, "opens": _chapter_opens(chapter)}
+	Events.chapter_box_opened.emit(result)
+	_changed()
+	return result
+
+
+## A trilha: capítulo mostrado (o da caixinha, senão o do primeiro ossinho esperando, senão o atual), ossinhos já
+## pegos (`have`) de `need` e se a caixinha já pode ser aberta (`box`).
+func story_road() -> Dictionary:
+	var chapter := 0
+	for entry: Dictionary in prizes.list:
+		if str(entry.kind) == "chapter":
+			chapter = int(entry.chapter)
+			break
+	if chapter == 0:
+		for entry: Dictionary in prizes.list:
+			if bool(entry.bone):
+				chapter = int(entry.chapter)
+				break
+	if chapter == 0:
+		chapter = progress.chapter_index()
+	var steps := progress.main_quests(chapter)
+	var have := 0
+	for id: String in steps:
+		have += int(progress.claimed_quests.has(id))
+	for entry: Dictionary in prizes.list:
+		if bool(entry.bone) and int(entry.chapter) == chapter:
+			have -= 1
+	var box := chapter_box()
+	return {"chapter": chapter, "have": maxi(have, 0), "need": steps.size(),
+		"box": not box.is_empty() and int(box.chapter) == chapter}
+
+
+## A novidade da vez: {"key", "text", "icon", "go"} ou {}. `icon` e `go` só vêm quando o JSON diz (aqui não se
+## conhecem telas: quem completa desenho e destino é o quadro de pedidos).
+func news_now() -> Dictionary:
+	for key: String in news:
+		if key.begins_with("chapter:"):
+			var opens := _chapter_opens(int(key.trim_prefix("chapter:")))
+			return {"key": key, "text": opens.text, "icon": opens.icon, "go": opens.go}
+		var text := str(Database.progression.get("news", {}).get("text", {}).get(key, ""))
+		if text != "":
+			return {"key": key, "text": text, "icon": "", "go": {}}
+	return {}
+
+
+func dismiss_news(key: String) -> void:
+	if not news.has(key):
+		return
+	news.erase(key)
+	_changed()
+
+
+## O que a caixinha do capítulo terminado revela (sem `opens`: o nome do capítulo seguinte).
+func _chapter_opens(chapter: int) -> Dictionary:
+	var chapters: Array = Database.progression.chapters
+	var opens: Dictionary = chapters[chapter - 1].get("opens", {}) if chapter >= 1 and chapter <= chapters.size() else {}
+	var text := str(opens.get("text", ""))
+	if text == "" and chapter >= 0 and chapter < chapters.size():
+		text = str(chapters[chapter].name) + "!"
+	return {"text": text, "icon": str(opens.get("icon", "res://assets/sprites/ui/missions/open_vila.png")),
+		"go": (opens.get("go", {}) as Dictionary).duplicate(true)}
+
+
+## Põe um prêmio na fila. Sem nada para dar, sem ossinho e sem ser caixinha, só grava o recibo.
+func _queue_prize(entry: Dictionary) -> void:
+	var id := str(entry.id)
+	if prize_done(id):
+		return
+	var full := {"id": id, "kind": "quest", "npc": "tiro", "title": "", "quest": "", "bone": false, "main": "", "chapter": 0, "rewards": {}}
+	full.merge(entry, true)
+	full["rewards"] = (full.rewards as Dictionary).duplicate(true)
+	var gives := false
+	for key: String in ["coins", "items", "collections", "skill_xp", "rods", "pieces", "unlocks", "upgrades", "needs"]:
+		var value: Variant = full.rewards.get(key)
+		if value is Dictionary or value is Array:
+			gives = gives or not value.is_empty()
+		else:
+			gives = gives or (value != null and int(value) != 0)
+	if not gives and not bool(full.bone) and str(full.kind) != "chapter":
+		_grant_automatic(id, {})
+		return
+	prizes.add(full)
+	Events.prize_ready.emit(full.duplicate(true))
+
+
+## Soma de várias recompensas, só com o que existe (para juntar as coisas do dia num prêmio).
+func _sum_rewards(list: Array) -> Dictionary:
+	var entries: Array = []
+	for rewards: Dictionary in list:
+		entries.append({"rewards": rewards})
+	var result := PrizeQueue.total(entries)
+	result.erase("bones")
+	for key: String in result.keys():
+		if (key == "coins" and int(result[key]) == 0) or (key != "coins" and result[key].is_empty()):
+			result.erase(key)
+	return result
+
+
+# --- Hoje, semanais e ingrediente do dia -------------------------------------------
+# As coisas do dia valem um prêmio só (a soma). `week.routine["today"] = {key, earned: {linha: prêmio}, paid}`.
+
+## {} antes da aula da comida e do Ato 2; senão {"key", "rows", "rewards" (soma), "done", "paid"}.
+func today_request() -> Dictionary:
+	if not food_lesson_done() or not ato2_done():
+		return {}
+	var source := _today_source()
+	if source.is_empty():
+		return {}
+	var stored: Dictionary = week.routine.get("today", {})
+	if str(stored.get("key", "")) != str(source.key):
+		stored = {}
+	var earned: Dictionary = stored.get("earned", {})
+	var rewards: Array = []
+	var done := 0
+	for row: Dictionary in source.rows:
+		rewards.append(earned.get(row.id, row.rewards))
+		done += int(row.done)
+	return {"key": source.key, "rows": source.rows, "rewards": _sum_rewards(rewards), "done": done,
+		"paid": bool(stored.get("paid", false))}
+
+
+## Linhas do dia e a chave dele: as da semana do filhote ("w:<dia civil>") ou as diárias ("d:<período>").
+func _today_source() -> Dictionary:
+	var rows: Array[Dictionary] = []
+	var week_rows := week_daily_rows()
+	if not week_rows.is_empty():
+		for row: Dictionary in week_rows:
+			rows.append({"id": row.id, "label": row.label, "target": int(row.target), "value": int(row.value),
+				"done": row.done, "rewards": row.get("rewards", {}), "go": row.get("go", {})})
+		return {"key": "w:%d" % (week.started_day + _routine_day_number() - 1), "rows": rows}
+	if not food_lesson_done() or not ato2_done() or not routines_unlocked("daily"):
+		return {}
+	for id: String in routine_ids("daily"):
+		if id == "recipe_ingredient":
+			continue
+		var data := routine_data("daily", id)
+		var target := routine_target("daily", id)
+		var value := mini(target, routine_value("daily", id))
+		rows.append({"id": id, "label": str(data.get("name", id)), "target": target, "value": value, "done": value >= target,
+			"rewards": data.get("rewards", {}), "go": data.get("go", {}), "player_xp": int(data.get("player_xp", 10))})
+	if rows.is_empty():
+		return {}
+	return {"key": "d:%s" % progress.routines.daily.period, "rows": rows}
+
+
+func _sync_today() -> void:
+	var source := _today_source()
+	var key := str(source.get("key", ""))
+	var stored: Dictionary = week.routine.get("today", {})
+	if not stored.is_empty() and str(stored.key) != key and (key != "" or _today_stale(str(stored.key))):
+		# Virou o dia: o que foi feito e não saiu ainda vai para a fila.
+		week.routine.erase("today")
+		if not bool(stored.paid) and not stored.earned.is_empty():
+			_queue_prize({"id": "today:" + str(stored.key), "kind": "today", "title": "Prêmio de ontem!",
+				"rewards": _sum_rewards(stored.earned.values())})
+		stored = {}
+	if key == "":
+		return
+	if stored.is_empty():
+		stored = {"key": key, "earned": {}, "paid": false}
+		week.routine["today"] = stored
+	var complete := true
+	for row: Dictionary in source.rows:
+		if stored.earned.has(row.id):
+			continue
+		if not row.done:
+			complete = false
+			continue
+		# Feita antes do fim do Ato 2, ou já paga pelo recibo antigo (atualização no meio do dia): não paga.
+		var rewards: Dictionary = row.rewards if ato2_done() else {}
+		if key.begins_with("w:"):
+			if economy.granted.has("week_daily:%s:%s" % [key.substr(2), row.id]):
+				rewards = {}
+		else:
+			if progress.routines.daily.claimed.has(row.id):
+				rewards = {}
+			progress.routines.daily.claimed[row.id] = true
+		stored.earned[row.id] = rewards.duplicate(true)
+		_count("routines")
+		_add_player_xp(int(row.get("player_xp", 0)))
+	if complete and not bool(stored.paid):
+		stored["paid"] = true
+		_queue_prize({"id": "today:" + key, "kind": "today", "rewards": _sum_rewards(stored.earned.values())})
+
+
+func _today_stale(key: String) -> bool:
+	if key.begins_with("w:"):
+		return int(key.substr(2)) != week.started_day + _routine_day_number() - 1
+	return key.substr(2) != routine_period("daily", week_now())
+
+
+func _sync_weeklies() -> void:
+	if not routines_unlocked("weekly"):
+		return
+	for id: String in routine_ids("weekly"):
+		if routine_claimed("weekly", id) or routine_value("weekly", id) < routine_target("weekly", id):
+			continue
+		var data := routine_data("weekly", id)
+		var entry: Dictionary = progress.routines.weekly
+		entry.claimed[id] = true
+		_count("routines")
+		_add_player_xp(int(data.get("player_xp", 30)))
+		_queue_prize({"id": "weekly:%s:%s" % [entry.period, id], "kind": "weekly", "npc": str(data.get("npc", "tiro")),
+			"rewards": data.get("rewards", {})})
+
+
+func _sync_recipe_prize() -> void:
+	var section: Dictionary = week.recipe_book.get("daily", {})
+	if int(section.get("day", 0)) == int(section.get("claimed_day", 0)):
+		return
+	var daily := recipe_ingredient_day()
+	if daily.is_empty() or int(section.get("day", 0)) != int(daily.day):
+		return
+	_recipe_book_section("daily")["claimed_day"] = int(daily.day)
+	_count("routines")
+	_add_player_xp(10)
+	_queue_prize({"id": "recipe:%d" % int(daily.day), "kind": "recipe", "npc": "bloblo", "rewards": {"coins": int(daily.coins)}})
+
+
+# --- Novidades em frases curtas ----------------------------------------------------
+
+## Só olha quando algo que abre coisas mudou. O que não tem frase em `news.text` é marcado como visto em silêncio.
+func _sync_news() -> void:
+	var muted := _news_muted
+	_news_muted = false
+	if not ato2_done():
+		return
+	var signature := "%d|%d|%s|%d|%d" % [progress.claimed_quests.size(), progress.owned.size(), growth.phase, courage_level(), progress.stat("walk")]
+	if signature == _news_signature:
+		return
+	_news_signature = signature
+	var texts: Dictionary = Database.progression.get("news", {}).get("text", {})
+	for key: String in new_unlocks():
+		progress.seen[key] = true
+		if not muted and texts.has(key) and not news.has(key):
+			news.append(key)
+
+
 # --- Missões ----------------------------------------------------------------------
 
 func quest_unlocked(id: String) -> bool:
@@ -5276,29 +5620,37 @@ func note_screen_opened(screen: String) -> void:
 	_changed()
 
 
-## Passos com "auto_claim": true (sem prêmio, como dar banho, ir ao Sítio, conhecer a vovó) se entregam sozinhos
-## assim que ficam prontos: não há Pegar. A folha "Passo concluído" com o próximo destino continua, a não ser
-## com "claim_sheet": false (a conversa da vovó já leva adiante). Chamado no começo de `_changed`.
-func _auto_claim_quests() -> void:
-	for _i in 8:
+## O passo ativo completa assim que os objetivos valem (a história anda, o próximo já conta). Missão com `deliver`
+## nunca completa sozinha: entregar é o toque. Passo quieto (`auto_claim`) paga na hora; os outros esperam na fila.
+func _complete_quests() -> bool:
+	var any := false
+	for _i in 12:
 		var done := false
 		for id: String in progress.active_steps().values():
-			if Database.quests[id].get("auto_claim", false) and quest_error(id) == "":
-				inventory.remove_all(_quest_deliveries(id))
-				_finish_quest(id)
+			var quest: Dictionary = Database.quests[id]
+			if not _quest_deliveries(id).is_empty() or quest_objectives_error(id) != "":
+				continue
+			_finish_quest(id)
+			if quest.get("auto_claim", false):
 				# Entrega sozinha: as moedas e os itens voam até o HUD/Mochila (sem folha, sem Pegar).
-				var granted: Dictionary = Database.quests[id].get("rewards", {})
-				if not Database.quests[id].has("shared_with") and (int(granted.get("coins", 0)) > 0 or not granted.get("items", {}).is_empty()):
+				var granted: Dictionary = quest.get("rewards", {})
+				if not quest.has("shared_with") and (int(granted.get("coins", 0)) > 0 or not granted.get("items", {}).is_empty()):
 					Events.items_gained.emit(granted.get("items", {}), int(granted.get("coins", 0)), Vector2(-1.0, -1.0))
-				var npc_id: String = Database.quests[id].get("npc", "")
-				for next: String in progress.active_steps().values():
-					if npc_id != "" and Database.quests[next].get("npc", "") == npc_id:
-						progress.seen["quest:" + next] = true
-				_sync_shared_quests()
-				done = true
-				break
+				_mark_next_step_seen(str(quest.get("npc", "")))
+			_sync_shared_quests()
+			done = true
+			any = true
+			break
 		if not done:
-			return
+			break
+	return any
+
+
+## O próximo passo do mesmo personagem não ganha o "!" (a conversa ou a entrega quieta já o apresentou).
+func _mark_next_step_seen(npc_id: String) -> void:
+	for next: String in progress.active_steps().values():
+		if npc_id != "" and Database.quests[next].get("npc", "") == npc_id:
+			progress.seen["quest:" + next] = true
 
 
 ## Objetivos e entregas separados do espaço para receber o prêmio.
@@ -5315,52 +5667,41 @@ func quest_objectives_error(id: String) -> String:
 	return ""
 
 
-func quest_reward_shortage(id: String) -> Dictionary:
-	if quest_objectives_error(id) != "":
-		return {}
-	return storage_shortage(Database.quests[id].get("rewards", {}).get("items", {}), _quest_deliveries(id))
+## Prêmio não pede mais espaço (o que não cabe vira presente para guardar). Fica até a M5 porque as telas chamam.
+func quest_reward_shortage(_id: String) -> Dictionary:
+	return {}
 
 
+## "" = dá para tocar: o prêmio espera, ou os objetivos valem (e há o que entregar).
 func quest_error(id: String) -> String:
-	var reason := quest_objectives_error(id)
-	if reason != "":
-		return reason
-	# Entrega e prêmio juntos: o espaço é o que sobra DEPOIS de entregar os ingredientes.
-	return storage_error(Database.quests[id].get("rewards", {}).get("items", {}), _quest_deliveries(id))
+	if prize_waiting("quest:" + id):
+		return ""
+	return quest_objectives_error(id)
 
 
 func claim_quest(id: String) -> String:
-	var reason := quest_error(id)
+	if prize_waiting("quest:" + id):
+		take_prizes(["quest:" + id])
+		return ""
+	var reason := quest_objectives_error(id)
 	if reason != "":
 		return reason
 	inventory.remove_all(_quest_deliveries(id))
 	_finish_quest(id)
 	# Recebeu conversando com o personagem: o próximo passo dele já aparece na mesma conversa.
-	var npc_id: String = Database.quests[id].get("npc", "")
-	for next: String in progress.active_steps().values():
-		if npc_id != "" and Database.quests[next].get("npc", "") == npc_id:
-			progress.seen["quest:" + next] = true
+	_mark_next_step_seen(str(Database.quests[id].get("npc", "")))
 	_changed()
+	if prize_waiting("quest:" + id):
+		take_prizes(["quest:" + id])
 	return ""
 
 
-## Missões com objetivos cumpridos e recompensa ainda não recebida.
+## O que espera um toque: prêmios, a caixinha da vez e as entregas já na mão.
 func ready_quest_count() -> int:
-	var total := 0
-	# Principais e de linha só podem estar prontas se forem o passo ativo (mesma regra de `quest_unlocked`):
-	# calcula os passos ativos uma vez em vez de repetir a busca por missão.
-	var active := {}
+	var total := prizes.ids().size() + int(not chapter_box().is_empty())
+	# active_steps omite a principal com shared_with; quest_unlocked ainda a considera ativa (a da linha já conta).
 	for id: String in progress.active_steps().values():
-		active[id] = true
-	# active_steps omite a principal com shared_with; quest_unlocked ainda a considera ativa.
-	var main := progress.current_main_quest()
-	if main != "":
-		active[main] = true
-	for id: String in Database.quests:
-		var kind: String = Database.quests[id].get("kind", "side")
-		if kind == "retired" or ((kind == "main" or kind == "line") and not active.has(id)):
-			continue
-		if quest_error(id) == "":
+		if not _quest_deliveries(id).is_empty() and quest_objectives_error(id) == "":
 			total += 1
 	return total
 
@@ -5373,20 +5714,48 @@ func _quest_deliveries(id: String) -> Dictionary:
 	return deliveries
 
 
-func _finish_quest(id: String, grant_reward: bool = true) -> void:
+## Marca a missão como completada. `instant` (atalhos DEV) paga tudo na hora, sem fila nem caixinha.
+func _finish_quest(id: String, grant_reward: bool = true, instant: bool = false) -> void:
+	instant = instant or _dev_instant > 0
 	var chapter := progress.chapter_index()
+	var quest: Dictionary = Database.quests[id]
+	# Ossinho: passo principal, ou a missão do personagem que o passo principal de agora aponta. Ver antes de marcar.
+	var main_step := ""
+	if quest.get("kind", "side") == "main":
+		main_step = id
+	else:
+		var current := progress.current_main_quest()
+		if current != "" and str(Database.quests[current].get("shared_with", "")) == id:
+			main_step = current
 	progress.claimed_quests[id] = true
-	if grant_reward and not Database.quests[id].has("shared_with"):
-		_apply_rewards(Database.quests[id].rewards)
+	_just_completed.append(id)
+	if grant_reward and not quest.has("shared_with"):
+		if instant:
+			_apply_rewards(quest.rewards)
+		elif quest.get("auto_claim", false):
+			_grant_automatic("quest:" + id, quest.rewards)
 		_count("quests")
-		_add_player_xp(int(Database.quests[id].get("player_xp", 15)))
+		_add_player_xp(int(quest.get("player_xp", 15)))
 		Events.quest_completed.emit(id)
+		if not instant and not quest.get("auto_claim", false):
+			_queue_prize({"id": "quest:" + id, "kind": "quest", "npc": str(quest.get("npc", "")), "quest": id,
+				"bone": main_step != "", "main": main_step,
+				"chapter": int(Database.quests[main_step].get("chapter", 0)) if main_step != "" else 0, "rewards": quest.rewards})
 	_album_event("quest_claimed", {"quest": id})
 	_week_story_milestone(id)
-	if Database.quests[id].get("kind", "side") == "main" and progress.chapter_index() > chapter:
+	if instant:
+		_news_muted = true
+	if quest.get("kind", "side") == "main" and progress.chapter_index() > chapter:
 		_album_event("chapter_done", {"chapter": chapter, "chapter_last": chapter >= Database.progression.chapters.size()})
-		var chapter_paid := _grant_automatic("chapter:%d" % chapter, Database.progression.chapters[chapter - 1].get("rewards", {}))
-		if chapter_paid.paid:
+		var box := "chapter:%d" % chapter
+		if not prize_done(box):
+			var rewards: Dictionary = Database.progression.chapters[chapter - 1].get("rewards", {})
+			if instant:
+				_grant_automatic(box, rewards)
+			else:
+				var steps := progress.main_quests(chapter)
+				_queue_prize({"id": box, "kind": "chapter", "chapter": chapter,
+					"npc": str(Database.quests[steps.back()].get("npc", "")), "rewards": rewards})
 			Events.chapter_completed.emit(chapter)
 
 
@@ -5555,30 +5924,44 @@ func routine_claimed(kind: String, id: String) -> bool:
 	return progress.routines.get(kind, {}).get("claimed", {}).has(id)
 
 
+## "" = há prêmio dela esperando o toque. As rotinas se pagam sozinhas na fila: as do dia juntas (Hoje).
 func routine_error(kind: String, id: String) -> String:
+	if _routine_prize_id(kind, id) != "":
+		return ""
 	if not id in routine_ids(kind):
 		return "Esta missão já passou"
 	if routine_claimed(kind, id):
 		return "Prêmio já pego"
 	if routine_value(kind, id) < routine_target(kind, id):
 		return "Falta cumprir o objetivo"
-	return storage_error(routine_data(kind, id).get("rewards", {}).get("items", {}))
+	return "O prêmio vem com as outras do dia" if kind == "daily" and id != "recipe_ingredient" else ""
 
 
 func claim_routine(kind: String, id: String) -> String:
-	var reason := routine_error(kind, id)
-	if reason != "":
-		return reason
-	var data := routine_data(kind, id)
-	if kind == "daily" and id == "recipe_ingredient":
-		_recipe_book_section("daily")["claimed_day"] = int(recipe_ingredient_day().day)
+	# Feita e ainda não registrada (contador mudado por fora): o `_changed` a põe na fila.
+	if _routine_prize_id(kind, id) == "" and id in routine_ids(kind) and not routine_claimed(kind, id) \
+			and routine_value(kind, id) >= routine_target(kind, id):
+		_changed()
+	var prize := _routine_prize_id(kind, id)
+	if prize != "":
+		take_prizes([prize])
+		return ""
+	return routine_error(kind, id)
+
+
+## Id do prêmio desta rotina que está esperando ("" se nenhum).
+func _routine_prize_id(kind: String, id: String) -> String:
+	var prize := ""
+	if kind == "weekly":
+		prize = "weekly:%s:%s" % [progress.routines.get(kind, {}).get("period", ""), id]
+	elif id == "recipe_ingredient":
+		prize = "recipe:%d" % int(recipe_ingredient_day().get("day", -1))
 	else:
-		progress.routines[kind].claimed[id] = true
-	_apply_rewards(data.get("rewards", {}))
-	_count("routines")
-	_add_player_xp(int(data.get("player_xp", 10 if kind == "daily" else 30)))
-	_changed()
-	return ""
+		var key := "d:%s" % progress.routines.get(kind, {}).get("period", "")
+		if not progress.routines.get(kind, {}).get("claimed", {}).has(id):
+			return ""
+		prize = "today:" + key
+	return prize if prize_waiting(prize) else ""
 
 
 # --- Desejos do Tiro ----------------------------------------------------------------
@@ -6075,14 +6458,9 @@ func available_actions() -> Array[Dictionary]:
 	return result
 
 
+## As rotinas entram na fila de prêmios (contada em `ready_quest_count`). Sai na M5.
 func ready_routine_count() -> int:
-	var total := 0
-	for kind: String in Database.routines:
-		if routines_unlocked(kind):
-			for id in routine_ids(kind):
-				if routine_error(kind, id) == "":
-					total += 1
-	return total
+	return 0
 
 
 func _ensure_routines(kind: String) -> void:
@@ -6531,6 +6909,13 @@ func _dev_satisfy_upgrade(id: String) -> void:
 
 
 func _dev_complete_quest(id: String) -> void:
+	# Passos que completam sozinhos no meio do atalho (crescer, coragem) também pagam na hora.
+	_dev_instant += 1
+	_dev_complete_quest_steps(id)
+	_dev_instant -= 1
+
+
+func _dev_complete_quest_steps(id: String) -> void:
 	if progress.claimed_quests.has(id) or not Database.quests.has(id):
 		return
 	var quest: Dictionary = Database.quests[id]
@@ -6563,7 +6948,8 @@ func _dev_complete_quest(id: String) -> void:
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
 			dev_add_courage(int(goal.get("target", 0)) - courage())
 	if not progress.claimed_quests.has(id):
-		_finish_quest(id)
+		_finish_quest(id, true, true)
+		_sync_shared_quests(true)
 
 
 
@@ -7326,6 +7712,9 @@ func deliver_growth(item: String) -> String:
 	var reason := deliver_growth_error(item)
 	if reason != "":
 		return reason
+	# A entrega inteira é uma chamada só (a coragem da coleira já roda um `_changed`): `_just_completed` junta tudo.
+	_just_completed.clear()
+	_changed_depth += 1
 	var info := growth_info()
 	var target := str(info.next.id)
 	if not growth.delivered.has(target):
@@ -7339,7 +7728,23 @@ func deliver_growth(item: String) -> String:
 	if item == "first_leash":
 		_gain_courage("first_leash")  # pôr a coleira já é coragem: o capítulo 12 fecha mesmo para quem pula o passeio
 	_changed()
+	_changed_depth -= 1
+	_take_given_prizes(item)
 	return ""
+
+
+## Dar já é o toque: o passo que pedia este presente e completou agora sai da fila na mesma chamada.
+func _take_given_prizes(item: String) -> void:
+	var ids: Array = []
+	for id: String in _just_completed:
+		var goals: Array = (Database.quests[id].goals as Array).duplicate()
+		for alias: String in Database.quests:
+			if str(Database.quests[alias].get("shared_with", "")) == id:
+				goals.append_array(Database.quests[alias].goals)
+		if prize_waiting("quest:" + id) and goals.any(func(goal: Dictionary) -> bool: return goal.type == "week_delivered" and goal.key == item):
+			ids.append("quest:" + id)
+	if not ids.is_empty():
+		take_prizes(ids)
 
 
 # --- Álbum de recordações (etapa 13) -----------------------------------------------
@@ -11071,6 +11476,8 @@ func to_dict() -> Dictionary:
 		"park": park.to_dict(),
 		"album": album.to_dict(),
 		"economy": economy.to_dict(),
+		"prizes": prizes.to_array(),
+		"news": news.duplicate(),
 	}
 
 
@@ -11147,6 +11554,11 @@ func from_dict(data: Dictionary) -> void:
 		growth.taste_seed = maxi(1, absi(hash("taste:" + str(int(progress.started_at)))))
 	economy = EconomyState.new()
 	economy.from_dict(data.get("economy", {}))
+	prizes = PrizeQueue.new()
+	prizes.from_array(data.get("prizes", []))
+	news.assign(data.get("news", []))
+	_news_signature = ""
+	_news_muted = false
 	_seed_mastery()
 	_migrate_leash_training()
 	_migrate_yard_objects()
@@ -11185,12 +11597,16 @@ func _ensure_stations() -> void:
 
 func _changed() -> void:
 	var perf := PerfRecorder.begin()
+	if _changed_depth == 0:
+		_just_completed.clear()
+	_changed_depth += 1
 	_changed_inner()
+	_changed_depth -= 1
 	PerfRecorder.end("game_state.changed", perf)
 
 
 func _changed_inner() -> void:
-	_auto_claim_quests()
+	_complete_quests()
 	_sync_week_farm()
 	_sync_auto_grants()
 	sync_friend_window()
@@ -11209,12 +11625,19 @@ func _changed_inner() -> void:
 	_sync_growth()
 	_sync_week_story()
 	_sync_week_routine()
+	_sync_today()
+	_sync_weeklies()
+	_sync_recipe_prize()
 	_sync_house()
+	# O que as sincronizações acima mudaram (compra automática, contadores) completa já nesta chamada.
+	if _complete_quests():
+		_sync_step()
+	_sync_news()
 	Events.state_changed.emit()
 
 
 ## IDs antigos continuam válidos para requisitos/saves; só a missão do personagem paga prêmio.
-func _sync_shared_quests() -> void:
+func _sync_shared_quests(instant: bool = false) -> void:
 	# Um marco antigo recebido equivale à sua nova missão canônica; não paga outra vez.
 	for alias: String in Database.quests:
 		var target := str(Database.quests[alias].get("shared_with", ""))
@@ -11225,7 +11648,7 @@ func _sync_shared_quests() -> void:
 		var shared := str(Database.quests.get(id, {}).get("shared_with", ""))
 		if shared == "" or not progress.claimed_quests.has(shared):
 			break
-		_finish_quest(id, false)
+		_finish_quest(id, false, instant)
 
 
 ## Ao mudar o passo de uma linha, guarda os contadores dos objetivos "fresh" (base = agora).
@@ -12336,8 +12759,7 @@ func week_growth_error(target: String) -> String:
 	if step == "":
 		return ""
 	if progress.current_main_quest() != step:
-		# O passo anterior já está feito e só falta pegar o prêmio: o texto aponta para a pílula do alto.
-		return "Pegue o prêmio do passo" if quest_error(progress.current_main_quest()) == "" else "Continue a História"
+		return "Continue a História"
 	if target == "teething" and not week_farewell_complete():
 		return "Sirva o almoço de despedida"
 	return ""
@@ -12442,12 +12864,9 @@ func week_daily_rows(day: int = -1) -> Array[Dictionary]:
 	return rows
 
 
+## Só o selo do dia: o prêmio das três coisas do dia sai pela fila (`_sync_today`).
 func _sync_week_dailies(day: int) -> void:
 	var rows := week_daily_rows(day)
-	for row: Dictionary in rows:
-		if row.done:
-			# Nos Atos 1 e 2 a atividade conta como já considerada, mas não paga moeda (nem depois).
-			_grant_automatic("week_daily:%d:%s" % [week.started_day + day - 1, row.id], row.rewards if ato2_done() else {})
 	if not rows.is_empty() and rows.all(func(row: Dictionary) -> bool: return row.done):
 		_grant_automatic("week_daily_seal:%d" % (week.started_day + day - 1), {})
 
@@ -12602,7 +13021,7 @@ func week_line_rows(line: String) -> Array[Dictionary]:
 	var def: Dictionary = Database.week_routine.lines.get(line, {})
 	var copy: Dictionary = Database.week_routine.text
 	for step: Dictionary in def.get("steps", []):
-		var done := economy.granted.has("week_line:" + str(step.id))
+		var done := prize_done("week_line:" + str(step.id))
 		var value := int(step.target) if done else mini(int(step.target), _week_line_value(str(step.id)))
 		var lock_text := ""
 		if content_day() < int(step.day):
@@ -12644,7 +13063,8 @@ func _sync_week_routine() -> void:
 			if row.done or content_day() < int(row.day) or int(row.value) < int(row.target):
 				continue
 			var receipt := "week_line:" + str(row.id)
-			_grant_automatic(receipt, row.get("rewards", {}) if ato2_done() else {})
+			_queue_prize({"id": receipt, "kind": "badge", "npc": str(Database.week_routine.lines[line].get("npc", "tiro")),
+				"title": str(row.name) + "!", "rewards": row.get("rewards", {}) if ato2_done() else {}})
 			if row.has("photo"):
 				_album_event("week_line_done", {"quest": str(row.id)})
 			if row.has("hint"):
@@ -12741,7 +13161,7 @@ func take_week_card(candidate: Dictionary) -> Dictionary:
 
 
 func week_routine_badge(id: String) -> String:
-	return str(_week_line_definition(id).get("badge", "")) if economy.granted.has("week_line:" + id) else ""
+	return str(_week_line_definition(id).get("badge", "")) if prize_done("week_line:" + id) else ""
 
 
 func week_routine_pairs() -> Array[Dictionary]:
@@ -12804,7 +13224,15 @@ func week_challenge() -> Dictionary:
 		return {}
 	var entry := _challenge_entry(day)
 	var count := int(week.story_challenge.get("count", 0)) if day == int(week.story_challenge.get("day", 0)) else 0
-	return entry.merged({"count": count, "paid": economy.granted.has("week_challenge:%d" % day)})
+	return entry.merged({"count": count, "paid": prize_done("week_challenge:%d" % day)})
+
+
+## O desafio já faz sentido mostrar? (o sistema dele abriu; o dos ovos pede galinha). Pagar não depende disso.
+func week_challenge_open() -> bool:
+	var challenge := week_challenge()
+	if challenge.is_empty() or content_day() < int(challenge.get("chapter", 1)):
+		return false
+	return str(challenge.counter) != "produce:egg" or animal_count("chicken_coop") > 0
 
 
 func _count_week_challenge(key: String, amount: int) -> void:
@@ -12843,7 +13271,4 @@ func _sync_week_story() -> void:
 	if int(challenge.count) >= int(challenge.target):
 		var shared := str(challenge.get("shared_receipt", ""))
 		var reward: Dictionary = {} if economy.granted.has(shared) else challenge.rewards
-		_grant_automatic("week_challenge:%d" % week_day(), reward)
-		# Sem aviso de texto: o prêmio voa até o HUD/Mochila (CollectFx), que é a confirmação.
-		if not reward.is_empty():
-			Events.items_gained.emit(reward.get("items", {}), int(reward.get("coins", 0)), Vector2(-1.0, -1.0))
+		_queue_prize({"id": "week_challenge:%d" % week_day(), "kind": "challenge", "npc": "bloblo", "rewards": reward})

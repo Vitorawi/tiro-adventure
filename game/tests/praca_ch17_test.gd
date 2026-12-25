@@ -34,10 +34,10 @@ func _data() -> void:
 		ids.append(id)
 	check(ids == ORDER17, "capítulo 17 na ordem: %s" % [ids])
 	check(str(quests.park_check.npc) == "lais" and str(quests.park_check.goals[0].key) == "growth_check", "o Tudo pronto? é passo da Laís, por contador")
-	check(bool(quests.park_check.get("auto_claim", false)) and int(quests.park_check.rewards.coins) in range(10, 21), "o Tudo pronto? entrega sozinho, prêmio pequeno")
+	check(int(quests.park_check.rewards.coins) in range(10, 21), "o Tudo pronto? prêmio pequeno")
 	check(int(quests.lookout_walk.order) < int(quests.park_check.order) and int(quests.park_check.order) < int(quests.growth_6_explorer.order), "o Tudo pronto? vem entre o Mirante e o crescer")
 	var speech := str(quests.lookout_walk.dialogue)
-	check("Segurar" in speech and "carinho" not in speech, "a fala do Mirante manda segurar a coleira, não fazer carinho: " + speech)
+	check("segure a coleira" in speech and "carinho" not in speech, "a fala do Mirante manda segurar a coleira, não fazer carinho: " + speech)
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
@@ -124,7 +124,7 @@ func _story() -> void:
 		if guide == null:
 			return
 		check(_stat("growth_check") == 0, "a conferência só conta no último Entendi (passo %d)" % n)
-		_accept(guide)
+		await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()
 	check(_stat("growth_check") == 1, "a conferência contou")
@@ -152,7 +152,7 @@ func _story() -> void:
 		close.pressed.emit()
 	await frames(6)
 	_quiet()
-	check(state.call("claim_quest", "growth_6_explorer") == "", "recebe o Aventureiro: " + str(state.call("quest_error", "growth_6_explorer")))
+	check(_progress().claimed_quests.has("growth_6_explorer"), "recebe o Aventureiro")
 	await frames(6)
 	check(17 in chapters, "o capítulo 17 completou")
 	check(int(_progress().call("chapter_index")) == 18, "o capítulo 18 começa: " + str(_progress().call("chapter_index")))

@@ -18,11 +18,9 @@ func _initialize() -> void:
 
 
 func _quiet() -> void:
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 	main.set("_modal_queue", [] as Array[Callable])
 	main.get("_photo_queue").clear()
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer: (node as CanvasLayer).hide()
 	state._mark_all_seen()

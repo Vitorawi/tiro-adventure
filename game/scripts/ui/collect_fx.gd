@@ -20,12 +20,14 @@ func _on_items_gained(items: Dictionary, coins: int, origin: Vector2) -> void:
 	var entries: Array[Array] = []
 	var coin_index := -1
 	for id: String in items:
-		if int(items[id]) > 0:
-			entries.append([Database.item_icon(id), int(items[id])])
+		# O que o pedido da faixa quer entra no próximo desenho dele; o resto vai para a Mochila.
+		var amount := int(items[id]) - int(_to_request(id, int(items[id]), origin))
+		if amount > 0:
+			entries.append([Database.item_icon(id), amount])
 	if coins > 0:
 		coin_index = entries.size()
 		entries.append([UiKit.ui_icon("coin"), coins])
-	if not entries.is_empty():
+	if not items.is_empty() or coins > 0:
 		Haptics.success()
 	var start := origin if origin.x >= 0.0 else get_viewport_rect().size / 2.0
 	var hud := get_parent().get_node_or_null("TopBar") as Hud if get_parent() else null
@@ -37,6 +39,19 @@ func _on_items_gained(items: Dictionary, coins: int, origin: Vector2) -> void:
 		var fly_to := hud.coins_target() if hud and i == coin_index else (bag.global_position + face.icon_center() if bag and bag.is_visible_in_tree() and face else Vector2(-1, -1))
 		var arrive := hud.flash_coins if hud and i == coin_index else (face.reward_arrived if face else Callable())
 		_spawn(entries[i][0], int(entries[i][1]), start, i, entries.size(), fly_to, arrive)
+
+
+## Um destes itens voa para dentro do pedido à vista na faixa?
+func _to_request(id: String, amount: int, origin: Vector2) -> bool:
+	var hud := get_parent().get_node_or_null("TopBar") as Hud if get_parent() else null
+	if amount <= 0 or origin.x < 0.0 or hud == null or hud.next_step == null:
+		return false
+	var to := hud.next_step.wants(id)
+	if not to.is_finite():
+		return false
+	hud.next_step.expect()
+	MissionFx.of(self).fly(QuestArt.item(id), origin, to, 40.0, 560.0, 20.0, hud.next_step.caught)
+	return true
 
 
 func _spawn(texture: Texture2D, amount: int, start: Vector2, index: int, total: int, fly_to: Vector2 = Vector2(-1.0, -1.0), arrive: Callable = Callable()) -> void:
