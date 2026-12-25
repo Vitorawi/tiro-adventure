@@ -5,7 +5,7 @@ extends SceneTree
 
 const SQUASH := 0.58
 const STANCE := 0.58
-const BODIES := ["puppy", "young", "mocinho", "adult", "lais"]
+const BODIES := ["puppy", "young", "mocinho", "adult"]
 const POSES := ["sit", "lie", "sleep", "sniff", "sit_back", "belly", "wave", "crouch"]
 
 var failures := 0
@@ -100,7 +100,7 @@ func _check_rest(body: String, figure: Node2D) -> void:
 		var sign_x := 1.0 if String(facing).ends_with("e") else -1.0
 		var worst := 0.0
 		for entry: Object in mesh.get("parts"):
-			if entry.kind == 6:  # pálpebra: só existe piscando
+			if entry.kind == figure_script.get_script_constant_map().Kind.BLINK:  # pálpebra: só existe piscando
 				continue
 			var rows: PackedFloat32Array = entry.rows
 			for i in rows.size() * 2:

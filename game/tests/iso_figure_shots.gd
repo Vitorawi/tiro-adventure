@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capturas dos bonecos ilustrados (NÃO é teste). Rodar sem --headless:
-##   godot --path game --resolution 360x780 -s res://tests/iso_figure_shots.gd -- --out=iso_figure [--only=puppy,lais]
+##   godot --path game --resolution 360x780 -s res://tests/iso_figure_shots.gd -- --out=iso_figure [--only=puppy,adult]
 ##   [--sets=game,close,idle,poses,phases]
 ## Saída em build/screenshots/<out>/: quadros por corpo (walk, close, idle) a 30 por segundo com delta fixo, poses.png
 ## e fases.png. Os GIFs saem de tools/iso_figure_gif.py.
@@ -8,8 +8,9 @@ extends SceneTree
 const ZOOM := 0.62
 const SQUASH := 0.58
 const STEP := 1.0 / 30.0
-const BODIES := ["puppy", "young", "mocinho", "adult", "lais"]
-const HEIGHTS := {"puppy": 64.0, "young": 75.0, "mocinho": 80.0, "adult": 84.0, "lais": 122.0}
+const CRUISE := 54.0
+const BODIES := ["puppy", "young", "mocinho", "adult"]
+const HEIGHTS := {"puppy": 64.0, "young": 75.0, "mocinho": 80.0, "adult": 84.0}
 
 var out := "iso_figure"
 var only: PackedStringArray = []
@@ -84,10 +85,6 @@ func _grab(view: SubViewport) -> Image:
 	return view.get_texture().get_image()
 
 
-func _cruise(body: String) -> float:
-	return 40.0 if body == "lais" else 54.0
-
-
 func _path_circle(center: Vector2, radius: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for i in 73:
@@ -111,7 +108,7 @@ func _walk_clip(body: String, sub: String, size: Vector2i, zoom: float, path: Pa
 	view.add_child(world)
 	var mover: RefCounted = mover_script.new()
 	var figure := _figure(world, body, path[0])
-	mover.call("start", path, _cruise(body), SQUASH)
+	mover.call("start", path, CRUISE, SQUASH)
 	var frame := start_frame
 	for i in int(seconds / STEP):
 		mover.call("advance", STEP)
@@ -131,9 +128,9 @@ func _walk_clip(body: String, sub: String, size: Vector2i, zoom: float, path: Pa
 func _idle_clip(body: String) -> void:
 	var view := _stage(Vector2i(360, 360))
 	var world := Node2D.new()
-	world.scale = Vector2.ONE * (1.9 if body != "lais" else 1.3)
+	world.scale = Vector2.ONE * 1.9
 	view.add_child(world)
-	var figure := _figure(world, body, Vector2(95, 165) if body != "lais" else Vector2(138, 245))
+	var figure := _figure(world, body, Vector2(95, 165))
 	figure.call("stand", &"se")
 	figure.set("_blink_in", 1.0)
 	figure.set("_burst_in", 1.8)
@@ -149,7 +146,7 @@ func _poses(body: String) -> void:
 	var names := ["", "sit", "lie", "sleep", "sniff", "sit_back", "belly", "wave", "crouch"]
 	var cell := Vector2i(300, 330)
 	var view := _stage(Vector2i(cell.x * 5, cell.y * 2))
-	var zoom := 3.0 if body != "lais" else 2.0
+	var zoom := 3.0
 	var index := 0
 	for name: String in names:
 		var holder := Node2D.new()
@@ -172,8 +169,8 @@ func _poses(body: String) -> void:
 
 
 func _phases(body: String) -> void:
-	var zoom := 3.0 if body != "lais" else 2.0
-	var cell := Vector2i(260, 300) if body != "lais" else Vector2i(230, 300)
+	var zoom := 3.0
+	var cell := Vector2i(260, 300)
 	var view := _stage(Vector2i(cell.x * 8, cell.y * 4))
 	var headings := {"se": Vector2(1, 1), "sw": Vector2(-1, 1), "ne": Vector2(1, -1), "nw": Vector2(-1, -1)}
 	var row := 0
@@ -213,15 +210,14 @@ func _run() -> void:
 			await _poses(body)
 		if sets.has("game"):
 			# Círculo grande e depois as quatro diagonais, na escala do jogo.
-			var big := body == "lais"
-			var size := Vector2i(280, 230) if not big else Vector2i(280, 270)
-			var center := Vector2(140, 135 if not big else 170) / ZOOM
+			var size := Vector2i(280, 230)
+			var center := Vector2(140, 135) / ZOOM
 			var frame := await _walk_clip(body, body + "/walk/", size, ZOOM, _path_circle(center, 150.0), 7.0, 0)
-			await _walk_clip(body, body + "/walk/", size, ZOOM, _path_diagonals(center, 130.0), 9.0 if big else 7.0, frame)
+			await _walk_clip(body, body + "/walk/", size, ZOOM, _path_diagonals(center, 130.0), 7.0, frame)
 		if sets.has("close"):
 			var zoom := 3.0 * ZOOM
 			var size := Vector2i(360, 320)
-			var center := Vector2(180, 190 if body != "lais" else 250) / zoom
+			var center := Vector2(180, 190) / zoom
 			await _walk_clip(body, body + "/close/", size, zoom, _path_diagonals(center, 62.0), 6.0, 0)
 		if sets.has("idle"):
 			await _idle_clip(body)

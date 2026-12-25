@@ -7,10 +7,9 @@ O boneco de peças (`IsoFigure`) dobra tiras de perna: serve para cachorro, não
 desenho pronto para fabricar as outras vistas foi **recusada** ("tá toda torta"): nunca fabricar vista torcendo desenho.
 Agora cada pose é um desenho de verdade.
 
-**Estado (25/12/2026):** arte, atlas e dados prontos e conferidos; **falta tudo da seção 2 em diante** (classe, encaixe,
-limpeza, testes, capturas, filme na Casa). Nada disto está no jogo nem commitado: a Casa ainda usa `lais.png` e o boneco
-de peças; o atlas novo é `lais_quadros.png` (rodar o `--import`; `lais.png` sai na limpeza). Implementação em subagente
-Sonnet; publicar só com um OK novo do Vitor. Scenario: cerca de 220 CU gastos, dentro dos 200 a 250 combinados.
+**Estado (25/12/2026):** pronto no jogo (só a Casa usa), em commit local, ainda não publicado; publicar só com um OK novo
+do Vitor. Scenario: cerca de 220 CU gastos, dentro dos 200 a 250 combinados. O que ficou diferente deste contrato está na
+seção 7.
 
 ## 1. Arte (pronta, não mexer)
 
@@ -135,3 +134,24 @@ fica de costas.
 marca da âncora de cada pé), `giro.png`, `gestos.png`, e com `--quadros=<pasta> --cena=<reta|curva|giro>` um JPG por
 quadro (60 por segundo): `reta` = as 8 direções uma depois da outra sobre o piso, câmera parada; `curva` = um oito; `giro`
 = vira para todos os lados e sai andando.
+
+## 7. O que ficou diferente na prática (25/12/2026)
+
+O texto acima é o contrato original; onde ele discorda daqui, vale esta seção.
+
+- **Divisa entre as pernas.** A faixa reta `xm ± b` rasgava e borrava a calça. A `tools/iso_pessoa_art.py` agora acha em
+  cada desenho por onde uma perna se separa da outra (vão, contorno escuro ou, na calça inteira, uma faixa que estica) e
+  grava 18 linhas por quadro em `game/data/iso_person_legs.json`. Cada perna é um pedaço da malha e a mais perto de quem
+  olha é desenhada por último. `--debug` mostra a divisa em verde na prancha de `build/iso_pessoa/`.
+- **Pé.** O `grip` vertical vale 1 no código (o 0,7 dos dados deixava o pé patinar de frente e de costas), e o meio do
+  apoio é deslocado só o bastante para o puxão caber no `reach`.
+- **Calça sem rasgo.** `_close_legs` limita quanto as pernas se abrem quando ela anda torta em relação ao desenho, e
+  `_level_legs` limita, de lado, a diferença de altura entre o pé no ar e o apoiado. O preço: a ±157,5° o pé escorrega
+  até 8,3 unidades por apoio (o contrato pedia 7; o teste aceita 8,5). Nas outras direções tortas fica abaixo de 7 e nas
+  oito principais, abaixo de 1,1.
+- **Troca de vista.** A diferença de lugar do pé some em 0,2 s, começando e acabando devagar (era ~0,1 s exponencial), e
+  o pé no ar acompanha o apoiado.
+- **Giro.** Oito das 13 poses de passinho tinham a origem deslocada nos dados; `_center_turns` as centraliza no código.
+- **Cabeça.** Metade do balanço que sobra nos desenhos é tirada (`HEAD_CALM`).
+- Visto só de muito perto: pontinhos de 1 a 2 px no contorno do tênis quando um passa atrás do outro, e os dois desenhos
+  sobrepostos por ~0,1 s na troca entre andar e parar.
