@@ -366,6 +366,12 @@ func _run() -> void:
 	check(back.upgrades == 2 and back.opened and back.sealed == 0, "campos novos sobrevivem")
 	check(state.photo_sealed("f_bath") == 1 and state.photo_rarity("f_bath") == 0 and not state.photo_info("f_bath").opened, "carta fechada sobrevive")
 	check(state.featured_photos() == ["h_first_trick"], "a foto da parede sobrevive")
+	# Save de quando o varal tinha três lugares: só a mais nova fica na capa e a outra pode voltar a ser escolhida.
+	var old: Dictionary = state.to_dict()
+	old.album.featured = ["h_arrival", "h_first_trick"]
+	state.from_dict(old)
+	check(state.album.featured == ["h_first_trick"], "fotos do varal antigo: fica a mais nova, " + str(state.album.featured))
+	check(state.feature_photo_error("h_arrival") == "", "e a outra pode ir para a capa")
 	check(state.album_tutorial_step() == 4 and not state.album_tutorial_done(), "tutorial sobrevive")
 	check(state.album.pity_rare == 4 and state.album.pity_holo == 11 and state.album.rarity_seed == 31337, "garantias e semente")
 	var save_version: Variant = (load("res://autoload/save_manager.gd") as GDScript).get_script_constant_map().get("SAVE_VERSION")

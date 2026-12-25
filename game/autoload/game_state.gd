@@ -11058,6 +11058,7 @@ func from_dict(data: Dictionary) -> void:
 		_week_init_settle()
 	album = AlbumState.new()
 	album.from_dict(data.get("album", {}))
+	album.featured = featured_photos()  # saves do varal antigo (três fotos): fica só a mais nova na capa
 	dog.sleep_bonus = house_sleep_bonus()  # sem commit: o tempo salvo já vale com a caminha atual
 	if growth.taste_seed == 0:
 		growth.taste_seed = maxi(1, absi(hash("taste:" + str(int(progress.started_at)))))
