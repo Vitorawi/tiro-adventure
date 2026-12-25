@@ -152,7 +152,7 @@ reescreva o arquivo inteiro** (outra sessão mexe nele; a diferença tem de ser 
 | 1 | A banca abriu! | `open_banca.png` | |
 | 2 | O Tiro tem um desejo! | `open_desejo.png` | |
 | 3 | O galinheiro abriu! | `open_galinheiro.png` | |
-| 4 | O palco abriu! | `open_palco.png` | `{"world":"farm","place":"week_training"}` |
+| 4 | Biscoito novo! ("O palco abriu!" virou o `opens` do passo `week_sit`, 25/12/2026) | `biscuit.png` | |
 | 5 | A lagoa abriu! | `open_lagoa.png` | |
 | 6 | O pomar abriu! | `open_pomar.png` | |
 | 7 | Dá para inventar! | `open_inventar.png` | |

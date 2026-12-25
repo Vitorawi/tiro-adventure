@@ -93,7 +93,8 @@ func _run() -> void:
 	state.call("buy_upgrade", "petshop")
 	state.call("buy_upgrade", "sewing_table")
 	await shot("praca_depois")
-	await sheet("Pet shop", ui.call("petshop_panel"))
+	(load("res://scripts/ui/places.gd") as Script).call("open", "park", "petshop")
+	await create_timer(1.2).timeout
 	await shot("petshop_costura")
 	state.call("cook", "sew_flower_crown")
 	await shot("costurando")

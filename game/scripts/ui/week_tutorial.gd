@@ -225,7 +225,7 @@ func _note_map_tap() -> void:
 
 ## Algo abriu por cima do mapa (folha, compra, caixa de sementes, bandeja, lagoa).
 func _map_opened() -> bool:
-	var opened := _sheet_open() or PurchaseCard.current() != null or SeedBox.current() != null
+	var opened := _sheet_open() or PurchaseCard.current() != null or BuyBalloon.current() != null or SeedBox.current() != null
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree():
 			opened = opened or ActionTray.is_open(room)
@@ -238,9 +238,9 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 	if not bool(lesson.get("late", false)) or not lesson.has("upgrade"):
 		return false
 	var data := record(lesson.id)
-	var card := PurchaseCard.current()
+	var card := BuyBalloon.current()
 	if card != null:
-		if str(card.content.get_meta("purchase", "")) == str(lesson.upgrade):
+		if card.offer == str(lesson.upgrade):
 			data.opened = true
 			GameState.week.tutorial[lesson.id] = data
 		return false
@@ -252,7 +252,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), BagPage.overlay(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), BuyBalloon.current(), BagPage.overlay(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -868,7 +868,7 @@ func _sheet_open() -> bool:
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.
 func _modal_open() -> bool:
-	return PurchaseCard.current() != null or bool(main.call("_card_open"))
+	return PurchaseCard.current() != null or BuyBalloon.current() != null or bool(main.call("_card_open"))
 
 
 func _minigame() -> bool:

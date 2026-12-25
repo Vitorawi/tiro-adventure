@@ -189,7 +189,7 @@ func _story() -> void:
 	check(plate_center != Vector2.ZERO and plate_rect.has_point(plate_center), "o recorte contém o centro da placa desenhada (%s em %s)" % [plate_center, plate_rect])
 	await _tap_at(plate_rect.get_center())
 	await create_timer(0.8).timeout
-	check(main.find_child("BuildUpgrade", true, false) != null or main.find_child("PurchaseCard", true, false) != null, "a janela de compra abriu")
+	check(main.find_child("BuyBalloon", true, false) != null, "a compra abriu no lugar")
 	root.get_node("Events").sheet_close_requested.emit()
 	await create_timer(1.5).timeout
 	var after := main.find_child("WeekTutorial", true, false)
