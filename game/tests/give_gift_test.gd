@@ -17,9 +17,7 @@ func _data() -> void:
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
 	for id: String in ["leash_on", "stick_give"]:
-		var steps: Array = by_id[id].steps
-		check(steps.size() == 2 and str(steps[0].target) == "PetTab" and str(steps[1].target) == "GiveGift", "lição %s: aba Tiro -> Dar" % id)
-	check(by_id.size() == 67 or by_id.size() > 60, "as lições continuam todas aí (%d)" % by_id.size())
+		check(not by_id.has(id), "sem lição %s: a faixa e o balão já trazem o Dar" % id)
 
 
 ## A consulta única concorda com a regra do motor, item a item.
@@ -86,18 +84,16 @@ func _story() -> void:
 	check(_celebration_card() == null, "nem depois de recarregar")
 	check((state.call("deliverable_gifts") as Array) == ["stick_chew"] and _stat("week_delivered:stick_chew") == 0, "ainda não entregou")
 
-	# (c) O guia: na Mochila vai à aba Tiro; na tela do Tiro aponta o botão Dar.
+	# (c) Sem lição: na tela do Tiro o balão dele já traz o Dar.
 	main.call("show_screen", &"bag")
 	await frames(6)
 	_quiet()
-	var guide := await _wait_guide("stick_give", 0)
-	check(guide != null and str(guide.get("_shown").steps[int(guide.get("step"))].target) == "PetTab", "na Mochila o guia aponta a aba Tiro")
-	check(guide == null or str(guide.get("_shown").steps[int(guide.get("step"))].target) != "BagTab", "nunca a aba que já está aberta")
+	var guide := main.find_child("WeekTutorial", true, false)
+	check(guide == null or not guide.visible, "na Mochila nenhuma lição manda ir a lugar nenhum")
 	main.call("show_screen", &"pet")
 	await frames(6)
 	_quiet()
-	guide = await _wait_guide("stick_give", 1)
-	await _guide_ok(guide, "graveto dar")
+	await create_timer(0.6).timeout
 	var gift := _visible("GiveGift")
 	check(gift != null and str(gift.get_meta("item", "")) == "stick_chew", "o botão Dar com o graveto")
 	if gift == null:
@@ -106,8 +102,6 @@ func _story() -> void:
 	await _crowd()
 	_layout(gift)
 	await _shot("d_tiro_cheio")
-	# Sem a mão da lição, a tela limpa como quem deixou para depois.
-	state.get("week").tutorial["stick_give"] = {"done": true}
 	_quiet()
 	await create_timer(0.5).timeout
 	await _shot("d2_tiro_sem_guia")

@@ -62,6 +62,8 @@ signal items_gained(items: Dictionary, coins: int, origin: Vector2)
 signal find_discovered(result: Dictionary)
 ## Recolheu um passeio: resumo para o cartão "Volta do passeio" (ver WalkResult).
 signal walk_collected(result: Dictionary)
+## Tocou no balão "Ver" da volta do passeio: a casca abre o cartão (`GameState.walk_result_view`).
+signal walk_result_requested()
 ## Pede para abrir o painel inferior (sheet) com um conteúdo.
 signal sheet_requested(title: String, content: Control)
 ## Pede para fechar o painel inferior.

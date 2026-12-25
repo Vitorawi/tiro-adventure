@@ -10,7 +10,7 @@ const ASKS := {
 	"NextStep": "cartão do próximo passo", "StepClaim": "botão Pegar", "GrowBubble": "balão Crescer",
 	"MealBubble": "balão da comidinha", "NeedBubble": "balão do cuidado", "WishBubble": "balão do desejo",
 	"MoodBubble": "fala do Tiro", "GiveGift": "botão Dar",
-	"NotebookNewBadge": "selo do caderninho", "AlbumNewBadge": "selo do Álbum", "CollectWalk": "achados do passeio",
+	"NotebookNewBadge": "selo do caderninho", "AlbumNewBadge": "selo do Álbum", "CollectWalk": "achados do passeio", "VisitBubble": "amigo em visita",
 	"NpcMapBadge": "selo do Mapa", "PetNewDot": "ponto na aba Tiro", "BagGiftDot": "ponto na Mochila", "Toast": "aviso",
 	"TutorialHand": "mão do guia", "TutorialBalloon": "balão do guia", "WeekTutorialHint": "dica do guia",
 }
@@ -227,13 +227,13 @@ func _return() -> void:
 	calm.call()
 	state.get("progress").daily_gift = {"period": "", "count": 1}
 	main.call("_maybe_welcome", 3600.0)
-	await shot("22_voltou_presente", 1.6)
+	await shot("26_voltou_presente", 1.6)
 	calm.call()
 	state.get("week").routine = {}
 	state.get("progress").seen.erase("week_morning:2")
 	state.get("economy").granted["week_morning:2"] = true
 	state.call("_changed")
-	await shot("23_bom_dia_dia2", 1.4)
+	await shot("27_bom_dia_dia2", 1.4)
 	calm.call()
 	state.call("dev_set_phase", "explorer")
 	state.call("dev_complete_growth_reqs")
@@ -243,7 +243,7 @@ func _return() -> void:
 	await pet()
 	calm.call()
 	state.call("grow")
-	await shot("24_cresceu_dormindo", 1.8)
+	await shot("28_cresceu_dormindo", 1.8)
 
 
 ## Só o desejo no balão: sem presente para dar, sem comida do dia pendente e bem cuidado.
@@ -305,10 +305,14 @@ func _later() -> void:
 		state.get("news").clear()
 		(node("WeekTutorial") as Control).set_process(true)
 		main.call("show_screen", &"tasks")
-		for _i in 7:  # os cartões do pulo no tempo não interessam aqui
+		for _i in 7:  # prêmios do dia e cartões do pulo no tempo não interessam aqui
 			clear_modals()
+			load("res://tests/helpers/strip_player.gd").calma(state)
 			await wait(0.5)
-		await shot("18_missoes_coleira", 0.3)
+		for page: Node in main.find_children("*", "Control", true, false):
+			if page.has_method("show_person"):
+				page.call("show_person", "lais")
+		await shot("18_missoes_coleira", 2.5)
 		(node("WeekTutorial") as Control).set_process(false)
 		(node("WeekTutorial") as Control).hide()
 		await pet()
@@ -333,3 +337,35 @@ func _later() -> void:
 		push_error("HOME_STAGES: o passeio não começou: " + refused)
 	await pet()
 	await shot("15_passeando", 1.0)
+	await _back()
+
+
+## Ele volta sozinho: o aviso para quem está no Sítio, o balão "Ver" e, depois, o amigo que veio visitar.
+func _back() -> void:
+	main.call("_on_world_requested", "farm", "")
+	await wait(4.0)
+	clear_modals()
+	var notice: Node = main.get("_notice")  # os degraus de coragem do atalho não interessam aqui
+	(notice.get("_queue") as Array).clear()
+	notice.call("finish_current")
+	await wait(0.6)
+	state.get("walk_state").current["ready_at"] = float(state.call("now")) - 1.0
+	state.call("return_due_walk")
+	(notice.get("_queue") as Array).assign((notice.get("_queue") as Array).filter(func(entry: Dictionary) -> bool: return "voltou" in str(entry.text)))
+	await shot("22_voltou_sitio", 1.4)
+	await pet()
+	node("MoodBubble").hide()
+	await shot("23_voltou", 1.6)
+	state.call("mark_walk_result_shown")
+	await wish("pet")
+	state.get("wishes").current = {}
+	var entry: Dictionary = state.get("friend_state").entry("pipoca").duplicate(true)
+	entry.visit_pending = true
+	entry.visit_gift = {"coins": 5, "items": {}}
+	state.get("friend_state").friends["pipoca"] = entry
+	state.call("_changed")
+	await pet()
+	node("MoodBubble").hide()
+	await shot("24_visita", 1.6)
+	node("PetScreen").call("_greet_guest")
+	await shot("25_visita_recebida", 0.6)

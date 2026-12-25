@@ -130,10 +130,14 @@ func _scenario(size: Vector2i) -> void:
 	check(pet.find_child("AwayView", true, false).visible, "%s: viagem em curso mostra o AwayView" % tag)
 	check(not pet.find_child("CollectWalk", true, false).visible, "%s: nada para guardar enquanto viaja" % tag)
 	await shot(tag, "pet_viajando")
-	# O tempo acaba: o tick liquida, o Tiro volta e o cartão da volta entra na fila.
+	# O tempo acaba: o tick liquida, o Tiro volta e quem chama é o balão dele; o cartão abre no toque.
 	state.set("test_time", T0 + 120.0)
 	state.call("return_due_walk")
 	await frames(4)
+	await create_timer(0.8).timeout
+	check(not (main.get("_walk_result") as CanvasLayer).visible, "%s: nenhum cartão abre sozinho" % tag)
+	check(await baggage_balloon(pet, "Ver"), "%s: o balão chama para ver o passeio" % tag)
+	await click(pet.find_child("CollectWalk", true, false))
 	for wait in 20:
 		if (main.get("_walk_result") as CanvasLayer).visible:
 			break
@@ -142,7 +146,7 @@ func _scenario(size: Vector2i) -> void:
 	check(not pet.find_child("AwayView", true, false).visible, "%s: AwayView some com a bagagem impossível de guardar" % tag)
 	check(db.get("walks").settings.away_text != pet.find_child("MoodLabel", true, false).text, "%s: o texto não diz que está passeando" % tag)
 	var walk_card: CanvasLayer = main.get("_walk_result")
-	check(walk_card.visible, "%s: cartão da volta aparece uma vez (celebração=%s boas-vindas=%s fila=%d)" % [tag, main.get("_celebration").visible, main.get("_welcome").visible, (main.get("_modal_queue") as Array).size()])
+	check(walk_card.visible, "%s: o toque abre o cartão da volta (celebração=%s boas-vindas=%s fila=%d)" % [tag, main.get("_celebration").visible, main.get("_welcome").visible, (main.get("_modal_queue") as Array).size()])
 	var close: Button = walk_card.find_child("CloseResult", true, false)
 	var store_card: Button = walk_card.find_child("StoreBaggage", true, false)
 	check(close != null and close.text == "Oba!" and store_card != null and store_card.text.begins_with("Liberar espaço"), "%s: cartão diz Oba! e oferece Liberar espaço (não coube)" % tag)

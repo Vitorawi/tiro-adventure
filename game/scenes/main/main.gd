@@ -82,12 +82,12 @@ func _ready() -> void:
 		_check_growth_ceremonies()
 		_grew_asleep_notice())
 	Events.state_changed.connect(_check_growth_ceremonies)
-	Events.walk_collected.connect(func(result: Dictionary) -> void:
-		_queue_modal(func() -> void: _walk_result.show_result(result)))
-	# Voltou com o jogo fechado: o resultado já foi aplicado ao carregar; o cartão sai uma vez só da marca salva.
-	if GameState.walk_result_unseen():
-		var unseen := GameState.walk_result_view()
-		_queue_modal(func() -> void: _walk_result.show_result(unseen))
+	# Voltou sozinho (ou com o jogo fechado): quem chama é o balão dele, "Ver"; o cartão só abre no toque.
+	Events.walk_collected.connect(func(_result: Dictionary) -> void: _walk_returned())
+	Events.walk_result_requested.connect(func() -> void:
+		if GameState.walk_result_unseen():
+			var unseen := GameState.walk_result_view()
+			_queue_modal(func() -> void: _walk_result.show_result(unseen)))
 	Events.leash_walk_finished.connect(func(result: Dictionary) -> void:
 		var view := WalkResult.leash_view(result)
 		_queue_modal(func() -> void: _walk_result.show_result(view)))
@@ -851,7 +851,7 @@ func _refresh_tasks_badge(recount_quests := true) -> void:
 
 
 ## Um selo, um sentido, e nenhum na aba aberta:
-##   Tiro      pontinho: ele quer algo lá (crescer, presente na mão, comidinha) ou há foto nova para ver;
+##   Tiro      pontinho: ele quer algo lá (crescer, presente na mão, comidinha, volta do passeio) ou há foto nova para ver;
 ##   Mapa      número: quantas coisas prontas para pegar, somando os mundos;
 ##   Missões   número: quantos prêmios a um toque (os que esperam, a caixinha e o que já dá para entregar);
 ##   Mochila   pontinho: "Presentes para guardar" (algo que você ganhou ainda não coube).
@@ -867,7 +867,8 @@ func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	_tasks_badge.text = str(count)
 	_tasks_badge.visible = count > 0 and _current_screen != &"tasks"
 	_pet_dot.visible = _current_screen != &"pet" and (MealUi.asking_period() != "" or not GameState.deliverable_gifts().is_empty() \
-			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()) or GameState.grow_error() == "")
+			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()) or GameState.grow_error() == "" \
+			or GameState.walk_result_unseen())
 	_bag_dot.visible = _current_screen != &"bag" and not GameState.economy.pending.is_empty()
 	if _current_screen == &"map":
 		_map_badge.visible = false
@@ -935,6 +936,14 @@ func _on_keepsake_given(item: String, advanced: bool) -> void:
 		Events.sheet_close_requested.emit()
 	if not advanced:
 		_notice.notify("gold", "%s: o Tiro adorou!" % Database.item_name(item), Database.item_icon(item))
+
+
+## O Tiro voltou do passeio que fez sozinho: nada para o jogo. O pontinho na aba e o balão "Ver" esperam; longe da tela
+## dele sai um aviso dourado, e tocar nele leva até lá.
+func _walk_returned() -> void:
+	_refresh_tasks_badge()
+	if _current_screen != &"pet":
+		_notice.notify("gold", "O Tiro voltou do passeio!", HomeUi.tex("tab_pet"), show_screen.bind(&"pet"))
 
 
 ## Dia completo: aviso com a patinha (toque abre a folha Hoje) e uma patinha voando até o potinho do HUD.

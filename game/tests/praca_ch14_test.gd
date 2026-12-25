@@ -56,7 +56,7 @@ func _data() -> void:
 	for pair: Array in [["forest_tour", "park_forest_tour"], ["wood_gather", "guide_wood"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 14, "lição %s presa a %s" % [pair[0], pair[1]])
-	check(by_id.forest_tour.steps.size() == 3 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem três falas no lugar do Bosque")
+	check(by_id.forest_tour.steps.size() == 2 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem duas falas no lugar do Bosque")
 	check(str(by_id.wood_gather.steps[0].target) == "Material_wood", "a lição da madeira aponta Buscar")
 
 
@@ -156,7 +156,7 @@ func _story() -> void:
 	await create_timer(2.5).timeout
 	check(Talk.current() == null, "o Ir não reabre a conversa do Guia")
 	_quiet()
-	for n in 3:
+	for n in 2:
 		var guide := await _wait_guide("forest_tour", n, 120)
 		await _guide_ok(guide, "bosque_%d" % n)
 		if guide == null:

@@ -49,11 +49,11 @@ func _data() -> void:
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
-	for pair: Array in [["bench_buy", "main_4_bench"], ["plank_make", "build_planks"], ["warehouse_buy", "main_4_materials"], ["stick_give", "build_chew"], ["wood_order", "cart_crate"], ["reel_make", "merchant_fishing"], ["mel_hi", "park_mel"], ["mel_treat", "park_mel_treat"]]:
+	for pair: Array in [["bench_buy", "main_4_bench"], ["plank_make", "build_planks"], ["warehouse_buy", "main_4_materials"], ["wood_order", "cart_crate"], ["reel_make", "merchant_fishing"], ["mel_hi", "park_mel"], ["mel_treat", "park_mel_treat"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 15, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main" or str(quests[pair[1]].get("kind", "")) == "line", "%s é uma missão que o guia aceita" % pair[1])
-	check(str(by_id.stick_give.steps[1].target) == "GiveGift" and str(by_id.stick_give.steps[0].target) == "PetTab", "a lição do graveto vai à aba Tiro e termina no Dar")
+	check(not by_id.has("stick_give"), "o graveto não tem lição: a faixa e o balão já trazem o Dar")
 	check(str(by_id.plank_make.steps[0].target) == "Dish_plank" and str(by_id.reel_make.steps[0].target) == "Dish_reel_rod", "as lições da bancada escolhem a receita")
 
 
@@ -116,14 +116,14 @@ func _lesson_done(id: String) -> bool:
 func _buy_by_plate(lesson: String, upgrade: String, name: String) -> void:
 	await create_timer(1.0).timeout
 	await _pill_go(lesson)
-	var guide := await _wait_any(lesson, [0, 1])
+	var guide := await _wait_any(lesson, [1, 2])
 	await _guide_ok(guide, name + " placa")
 	if guide == null:
 		return
-	if int(guide.get("step")) == 0:
+	if int(guide.get("step")) == 1:
 		var anchor: Rect2 = guide.get("_anchor_rect")
 		await _tap_at(anchor.get_center())
-		guide = await _wait_any(lesson, [1])
+		guide = await _wait_any(lesson, [2])
 		await _guide_ok(guide, name + " construir")
 		if guide == null:
 			return
@@ -171,7 +171,7 @@ func _story() -> void:
 	root.get_node("Events").world_requested.emit("farm", "look:buy:workbench")
 	await create_timer(1.5).timeout
 	_quiet()
-	var plate_guide := await _wait_any("bench_buy", [0])
+	var plate_guide := await _wait_any("bench_buy", [1])
 	await _guide_ok(plate_guide, "bancada placa")
 	if plate_guide == null:
 		return
@@ -225,24 +225,23 @@ func _story() -> void:
 	check(int(state.get("inventory").call("count", "plank")) == 3, "o armazém gastou 3 tábuas e sobraram 3 para o caixote")
 	check(_progress().claimed_quests.has("main_4_materials") and _main() == "build_chew", "o armazém entregou sozinho; próximo: o graveto (%s)" % _main())
 
-	# 4. O graveto: o motor faz (a bancada já foi ensinada); o guia leva à aba Tiro -> Dar (botão ao lado dele).
+	# 4. O graveto: o motor faz (a bancada já foi ensinada); o Dar está no balão dele.
 	state.get("inventory").counts.erase("first_leash")  # a coleira do atalho do teste não entra na frente do graveto
 	state.get("inventory").call("add", "stick", 3)
 	state.get("inventory").call("add", "wood", 1)
 	check(str(state.call("cook_many", "stick_chew", 1)) == "", "faz o graveto de mastigar")
 	state.call("dev_finish_timers")
 	state.call("collect", "workbench")
-	# Mochila aberta (com qualquer filtro): o guia nunca fica preso em "Abra a Mochila".
+	# Mochila aberta (com qualquer filtro): nada prende a pessoa ali.
 	main.call("show_screen", &"bag")
 	await frames(6)
 	_quiet()
-	var guide := await _wait_guide("stick_give", 0)
-	check(guide != null and str(guide.get("_shown").steps[0].target) == "PetTab", "com a Mochila aberta o guia leva à aba Tiro, não à Mochila")
+	var guide := main.find_child("WeekTutorial", true, false)
+	check(guide == null or not guide.visible, "sem lição por cima: a faixa já diz Dar")
 	main.call("show_screen", &"pet")
 	await frames(6)
 	_quiet()
-	guide = await _wait_guide("stick_give", 1)
-	await _guide_ok(guide, "graveto dar")
+	await create_timer(0.6).timeout
 	var gift := _visible("GiveGift")
 	check(gift != null and str(gift.get_meta("item", "")) == "stick_chew", "o botão Dar está ao lado do Tiro com o graveto")
 	if gift == null:

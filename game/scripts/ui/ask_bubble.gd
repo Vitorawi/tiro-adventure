@@ -7,7 +7,7 @@ const SIZE := Vector2(104, 94)
 ## Ponto de onde ela cresce (92% × 92%).
 const PIVOT := Vector2(95.68, 86.48)
 ## Tipo de pedido -> nome do botão (os guias e testes procuram por eles).
-const NAMES := {"grow": "GrowBubble", "gift": "GiveGift", "meal": "MealBubble", "need": "NeedBubble", "wish": "WishBubble", "walk": "CollectWalk"}
+const NAMES := {"grow": "GrowBubble", "gift": "GiveGift", "meal": "MealBubble", "need": "NeedBubble", "wish": "WishBubble", "visit": "VisitBubble", "walk": "CollectWalk"}
 const FLOAT := [0.25, 0.1, 0.25, 1.0]
 
 var kind := ""

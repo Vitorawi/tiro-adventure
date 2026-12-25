@@ -102,6 +102,10 @@ func _guide_ok(guide: Node, name: String) -> void:
 	check(anchor.has_area() and view.encloses(anchor.grow(-1.0)), "%s: alvo visível dentro da tela (%s)" % [name, anchor])
 	if not (main.get("_hud").next_step.get("_voice") as Dictionary).is_empty():
 		return  # a frase está na faixa do topo: não há balão a conferir
+	var steps: Array = guide.get("_shown").get("steps", [])
+	if int(guide.get("step")) in range(steps.size()) and bool(steps[int(guide.get("step"))].get("mute", false)):
+		await _shot(name)
+		return  # o botão já diz tudo: só a mãozinha
 	var bubble := guide.get("_hint") as Control
 	check(bubble != null and bubble.visible and view.encloses(bubble.get_global_rect().grow(-1.0)), "%s: balão dentro da tela (%s)" % [name, bubble.get_global_rect() if bubble != null else "?"])
 	check(bubble == null or not bubble.get_global_rect().intersects(anchor.grow(-6.0)), "%s: o balão não cobre o alvo" % name)
@@ -121,7 +125,7 @@ func _pill_go(lesson: String = "") -> void:
 	# A pílula não tem mais mão: nenhuma lição pode apontar para ela.
 	var pill := main.find_child("NextStep", true, false) as Control
 	var tutorial := main.find_child("WeekTutorial", true, false)
-	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
+	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "" and not _points_at_go(tutorial):
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
@@ -322,3 +326,10 @@ func _story() -> void:
 	check(_progress().claimed_quests.has("nina_routes") and _progress().claimed_quests.has("park_flowers"), "o passeio entregou o passo da Nina e o da história")
 	check(13 in chapters, "o capítulo 13 completou")
 	check(_main() == "trail_fred", "o capítulo 14 começa no Fred: " + _main())
+
+
+## O passo é justamente a mãozinha no Ir da faixa.
+func _points_at_go(tutorial: Node) -> bool:
+	var steps: Array = tutorial.get("_shown").get("steps", [])
+	var at := int(tutorial.get("step"))
+	return at in range(steps.size()) and str(steps[at].get("target", "")) == "@ir"
