@@ -38,6 +38,7 @@ Também sumiram da Casa a porta para o Sítio e 13 enfeites que o jogador ganha 
 | 1 | Andar liso, lugares de parar, toque no fogão | `01_ANDAR.md` | feita (vale para todos os mundos) |
 | 2 | Tiro e Laís ilustrados, montados por peças que se mexem | `02_BONECOS.md` | feita (só a Casa usa) |
 | 3 | Casa maior, com a porta e os enfeites de volta | `03_CASA.md` | feita; publicada em 24/12/2026 |
+| 5 | Laís desenhada quadro a quadro (andar e virar) | `04_LAIS.md` | arte pronta; falta programar |
 | 4 | Outros mundos | a escrever | espera o OK do Vitor na Casa |
 
 Regras: implementação em subagentes Sonnet, revisão de quem planejou; testes no nível `etapa`; nada publicado sem o
