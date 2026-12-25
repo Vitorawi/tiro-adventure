@@ -157,14 +157,7 @@ func run() -> void:
 	state.acknowledge_growth("puppy")  # a cerimônia do Filhotinho já foi vista (senão os cartões do dia esperam)
 	await dismiss()
 	main.call("show_screen", &"pet")
-	await settle_cards()
-	# Com prêmio ou novidade na faixa a lição espera a pessoa pegar (M1b); aqui já pegou tudo.
-	state.take_prizes()
-	if not state.chapter_box().is_empty():
-		state.open_chapter_box()
-	state.news.clear()
-	state._changed()
-	# Depois da festa a tela de crescimento volta sozinha com o próximo Tiro e a lista nova.
+	# Depois da festa a tela de crescimento volta sozinha com o próximo Tiro e a lista nova, antes do presente do capítulo.
 	for i in 20:
 		if find("GrowthPanel") != null: break
 		await wait_ui(0.2)
@@ -172,8 +165,15 @@ func run() -> void:
 	if find("GrowthPanel") != null:
 		await hear(find("GrowthPanel"))
 	check(state.progress.seen.has("ui:growth_list"), "a lista nova é apresentada uma vez")
-	load("res://scripts/ui/frame_panel.gd").call("close_current")
 	await wait_ui(0.4)
+	check(find("GrowthPanel") == null, "a conversa acabou: volta sozinha para o Tiro")
+	await settle_cards()
+	# Com prêmio ou novidade na faixa a lição espera a pessoa pegar (M1b); aqui já pegou tudo.
+	state.take_prizes()
+	if not state.chapter_box().is_empty():
+		state.open_chapter_box()
+	state.news.clear()
+	state._changed()
 	await wait_ui(0.8)
 	check(shown("missions") and voice() == "Suas missões ficam aqui!", "o balão das Missões vem depois do Filhotinho, na faixa (%s / %s)" % [guide.get("active"), voice()])
 	check(not hint().visible, "sem balãozinho junto")

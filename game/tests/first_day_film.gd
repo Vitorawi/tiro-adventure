@@ -28,6 +28,7 @@ func _initialize() -> void:
 		if arg.begins_with("--until="):
 			until = arg.trim_prefix("--until=")
 	super()
+	read = 2.0  # nas páginas (dia e noite, crescimento) a pessoa lê cada fala com calma
 	RenderingServer.frame_post_draw.connect(_capture)
 	process_frame.connect(_watch)
 

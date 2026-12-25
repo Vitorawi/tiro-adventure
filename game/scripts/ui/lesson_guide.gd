@@ -90,17 +90,23 @@ static func growth_lesson_done(lesson: String) -> void:
 			GameState.finish_growth_check()
 
 
+## A lista nova vem logo depois da festa, antes do presente do capítulo: um assunto de cada vez. A faixa do alto espera
+## recolhida (`main._row2_covered`).
+static func list_coming() -> bool:
+	return current != null and is_instance_valid(current) and current._just_grew and growth_lesson_due() == "list"
+
+
 ## Logo depois de virar Filhotinho a tela mostra quem é o próximo e o que falta, sem a pessoa ter de procurar. Quem fechou o
 ## jogo antes vê a mesma conversa quando abrir o Crescimento.
 func _show_new_list() -> bool:
-	if not _just_grew or growth_lesson_due() != "list" or bool(main.call("notice_blocked")):
+	if not list_coming() or bool(main.call("card_waiting")):
 		return false
 	var page := GrowthPage.current()
 	if page != null:
 		if not page.teaching(): page.teach("list")
 		_just_grew = false
 		return true
-	if not _calm():
+	if not _free():
 		return false
 	_just_grew = false
 	GrowthUi.open()
@@ -122,7 +128,7 @@ func _tick() -> void:
 
 
 func _blocked() -> bool:
-	return is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending" if kind == "" else "card_waiting")) or CardViewer.is_open() \
+	return is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending" if kind == "" and not list_coming() else "card_waiting")) or CardViewer.is_open() \
 		or AlbumTutorial.is_active() or CookTogether.current() != null \
 		or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running()
 
@@ -137,7 +143,11 @@ func _try_start() -> void:
 
 ## Só começa a aula com a tela livre: sem folha, sem painel do fogão e sem avisos ou cartões na fila.
 func _calm() -> bool:
-	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and CookPanel.current() == null and MissionTalk.current() == null and not bool(main.call("notice_blocked"))
+	return _free() and not bool(main.call("notice_blocked"))
+
+
+func _free() -> bool:
+	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and CookPanel.current() == null and MissionTalk.current() == null
 
 
 func _enter(next_beat: int) -> void:

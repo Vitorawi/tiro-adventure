@@ -45,7 +45,8 @@ nem explicou".
    conversa (`QuestBoard.line` → `lesson`).
 3. A tela Dia e noite conta; fecha; vem "Toque na carinha do Tiro".
 4. A tela de crescimento conta e só na última fala aparece o "Crescer!".
-5. Cerimônia, e a mesma tela volta com o próximo Tiro e a lista nova.
+5. Cerimônia, e a mesma tela volta logo em seguida com o próximo Tiro e a lista nova. A faixa do alto espera recolhida
+   (`LessonGuide.list_coming`): o presente do capítulo só aparece quando a conversa acaba e a tela volta sozinha para o Tiro.
 
 ## Arquivos
 
