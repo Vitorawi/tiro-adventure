@@ -310,9 +310,9 @@ func _service() -> void:
 	await press("Service_early_market")
 	await _gone_talk("lugar")
 	await wait(0.5)
-	check((load("res://scripts/ui/frame_panel.gd") as GDScript).call("current") != null or bool(main.get_node("Sheet").call("is_open")), "a banca abriu")
+	check((load("res://scripts/ui/market_stall.gd") as GDScript).call("current") != null, "a banca abriu")
 	await snap("6_banca")
-	(load("res://scripts/ui/frame_panel.gd") as GDScript).call("close_current")
+	(load("res://scripts/ui/market_stall.gd") as GDScript).call("close_current", true)
 	root.get_node("Events").sheet_close_requested.emit()
 
 
