@@ -57,6 +57,11 @@ var _album: AlbumButton
 var _side: Control
 var _side_tween: Tween
 var _things: Control
+## O compasso do começo (a próxima coisa espera ele terminar de curtir a anterior).
+var pace: HomePace
+## O Caderninho chega sozinho, depois que a barra de abas já se acomodou.
+const SIDE_LATE := 1.6
+var _side_late := false
 ## Comedouro do quarto (nó `MealDay`); a roda de comidas fala com ele.
 var feeder: Feeder
 var _new_badge: Label
@@ -116,6 +121,13 @@ func _ready() -> void:
 	PetAnimator.home = _animator
 	add_child(_animator)
 	_animator.setup(_dog_sprite)
+	pace = HomePace.new()
+	pace.screen = self
+	pace.animator = _animator
+	add_child(pace)
+	Events.home_cheered.connect(love_hearts)
+	Events.home_eased.connect(_on_eased)
+	Events.home_settled.connect(_sync_ask)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree(): _animator.drop_hidden_clips())
 	_build_side()
@@ -341,7 +353,7 @@ func food_changed() -> void:
 ## Crescer → presente → comida ou a necessidade mais baixa → desejo → achados do passeio.
 func _wanted() -> Dictionary:
 	var nothing := {"kind": ""}
-	if _arriving() or GameState.dog.sleeping or GameState.walking():
+	if _arriving() or HomePace.settling() or GameState.dog.sleeping or GameState.walking():
 		return nothing
 	if GameState.grow_error() == "":  # só quando o botão Crescer! funciona de verdade
 		return {"kind": "grow", "icon": load("res://assets/sprites/ui/home/codex_icon_growth.png"), "pill": "Crescer"}
@@ -350,7 +362,7 @@ func _wanted() -> Dictionary:
 		return {"kind": "gift", "icon": Database.item_icon(gifts[0]), "pill": "Dar", "item": gifts[0]}
 	if GameState.walk_result_unseen():  # voltou do passeio: foi para isso que ela o mandou
 		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Ver"}
-	var meal := (MealUi.asking_period() != "" or GameState.need_asking("hunger")) and _care_open("care_food")
+	var meal := (MealUi.asking_period() != "" or (GameState.need_asking("hunger") and not HomePace.given("hunger"))) and _care_open("care_food")
 	var low := _lowest_asking()
 	if meal:
 		return {"kind": "meal", "icon": HomeUi.tex("nova_ic_food"), "tile": "FoodButton"}
@@ -380,7 +392,7 @@ func _lowest_asking() -> String:
 	var lowest := 1000.0
 	for entry: Array in [["hunger", "care_food"], ["hygiene", "care_bath"], ["happiness", "care_play"], ["energy", "care_sleep"]]:
 		var need := str(entry[0])
-		if not GameState.need_asking(need) or not _care_open(str(entry[1])): continue
+		if not GameState.need_asking(need) or HomePace.given(need) or not _care_open(str(entry[1])): continue
 		var value := GameState.dog.get_need(need, now)
 		if value < lowest:
 			lowest = value
@@ -391,8 +403,10 @@ func _lowest_asking() -> String:
 func _sync_ask() -> void:
 	if _ask == null or _care == null: return
 	var want := _wanted()
-	var busy := _food_open() or lift > 0.5 or _mood_bubble.visible
-	var kind := "" if busy else str(want.kind)
+	var busy := _food_open() or bool(_care.get("_flying")) or lift > 0.5 or _mood_bubble.visible  # (o prato ainda está voando até ele)
+	# A lição já aponta o botão com a mãozinha (e a faixa diz o quê): o balão não repete o mesmo pedido.
+	var pointed: bool = HomePace.first_days() and str(want.get("tile", "")) != "" and str(_care.get("_guided")) == str(want.tile)
+	var kind := "" if busy or pointed else str(want.kind)
 	if kind == "gift": _ask.button("gift").set_meta("item", want.item)
 	if kind == "need": _ask.button("need").set_meta("need", want.need)
 	_ask.ask(kind, want.get("icon"), str(want.get("pill", "")))
@@ -488,7 +502,7 @@ func _wish_ready() -> bool:
 
 ## Um cartão, uma folha ou um minijogo está por cima do quarto?
 func _covered() -> bool:
-	if FramePanel.current() != null or PurchaseCard.current() != null: return true
+	if FramePanel.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null: return true
 	var shell := get_tree().root.get_node_or_null("Main")
 	return shell != null and shell.has_method("card_waiting") and (bool(shell.call("card_waiting")) or bool(shell.call("minigame_running")) \
 		or bool(shell.get_node("Sheet").call("is_open")))
@@ -601,8 +615,9 @@ func _refresh_inner() -> void:
 	_wish_done = _wish_ready()
 	_sync_ask()
 	_new_badge.visible = PetNotebook.has_new()
-	_show_side_button(_manual, GameState.progress.feature_unlocked("tab_map"))  # no começo a direita fica limpa
-	_show_side_button(_album, AlbumScreen.available())
+	var later := HomePace.holding() or _side_late  # só segura o que ainda não chegou
+	_show_side_button(_manual, GameState.progress.feature_unlocked("tab_map") and (_manual.visible or not later))  # no começo a direita fica limpa
+	_show_side_button(_album, AlbumScreen.available() and (_album.visible or not later))
 	if _album.visible: _album.sync()
 	_place_side()
 	feeder.sync()
@@ -610,6 +625,19 @@ func _refresh_inner() -> void:
 	_animator.set_sad(dog.get_need(dog.lowest_need(now), now) < MOOD_LOW)
 	_sync_night(dog.sleeping)
 	_update_light()
+
+
+## Ele terminou de curtir: agora sim o próximo botão chega. O que mora na direita vem por último.
+func _on_eased() -> void:
+	if not is_visible_in_tree():
+		_refresh_stale = true
+		return
+	_side_late = not _manual.visible and GameState.progress.feature_unlocked("tab_map")
+	if _side_late:
+		get_tree().create_timer(SIDE_LATE).timeout.connect(func() -> void:
+			_side_late = false
+			_refresh())
+	_refresh()
 
 
 func _sync_night(sleeping: bool) -> void:

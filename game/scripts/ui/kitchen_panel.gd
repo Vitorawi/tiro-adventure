@@ -737,7 +737,7 @@ func _tap_slot(index: int) -> void:
 		Haptics.tap()
 	match slot.state():
 		"locked":
-			_open_upgrade(str(slot.info.upgrade))
+			_open_upgrade(str(slot.info.upgrade), slot)
 		"busy":
 			_say("Falta %s!" % TimeText.short(ceili(slot.remaining())))
 		"queued":

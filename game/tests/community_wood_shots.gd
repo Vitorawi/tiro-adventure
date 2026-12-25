@@ -192,7 +192,6 @@ func _run() -> void:
 	await _sheet("Cesto de brinquedos", house.call("toys"), "s_cesto")
 	# Pet shop, rotas, diário, coleção.
 	var progression: Script = _script("progression_ui")
-	await _sheet("Pet shop", progression.call("petshop_panel"), "t_petshop")
 	await _sheet("Pomar", progression.call("routes_panel", "orchard"), "u_pomar")
 	await _sheet("Diário de passeios", progression.call("walk_diary"), "v_diario")
 	await _sheet("Coleção", progression.call("collection_panel"), "w_colecao")

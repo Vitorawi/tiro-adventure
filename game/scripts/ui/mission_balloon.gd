@@ -4,7 +4,8 @@ extends Control
 ## nome. Só mostra: quem decide o conteúdo é a tela, por `set_content`. Os nós nascem uma vez.
 ##
 ## Conteúdo: {key, name, index, total, text, chat, slots: [{icon, have, need, done, text?}], now, icon, have, need,
-## prizes: [{kind, icon, amount, name}], gold, btn: "" | "go" | "give" | "claim" | "open" | "play", btn_text, clock, more}
+## prizes: [{kind, icon, amount, name, label?}], gold, btn: "" | "go" | "give" | "claim" | "open" | "play", btn_text, clock, more}
+## Na compra (`BuyBalloon`): `label` troca o número do prêmio por um texto ("12 → 24") e `btn_cost` põe a moeda e o preço no botão.
 
 signal action(kind: String)
 signal turned(direction: int)
@@ -28,6 +29,9 @@ const MAX_SLOTS := 4
 const MAX_PICS := 5
 const MAX_PRIZES := 4
 const GREEN := ["give", "claim", "open"]
+const GO_RECT := Rect2(91.0, 114.0, 158.0, 56.0)
+const GO_WIDE := 206.0  # com o preço, o botão vai até as setas
+const COIN := preload(DIR + "coin.png")
 const SINGLE: Array[int] = [25, 23, 21, 19]
 const DOUBLE: Array[int] = [18, 17, 16, 15]
 const CHAT: Array[int] = [20, 19, 18, 17]
@@ -55,6 +59,7 @@ var _pips := Control.new()
 var _pictures: Array[TextureRect] = []
 var _picture_shadows: Array[TextureRect] = []
 var _big: TextureRect
+var _padlock := Padlock.new()   # no lugar do desenho grande quando a coisa está trancada
 var _count: Label
 var _gold_icons: Array[TextureRect] = []
 var _gold_shadows: Array[TextureRect] = []
@@ -98,11 +103,13 @@ func _init() -> void:
 	_text = HomeUi.text(_inside, "", Rect2(), 25, Palette.WOOD_INK, Palette.WOOD_INK, 0, "BalloonText")
 	_build_pips()
 	_build_slots()
-	_go = _button("BalloonGo", Rect2(91.0, 114.0, 158.0, 56.0))
+	_go = _button("BalloonGo", GO_RECT)
 	var go_art := _picture(TextureRect.new(), _go, "Art")
 	go_art.size = _go.size
 	go_art.stretch_mode = TextureRect.STRETCH_SCALE
-	HomeUi.text(_go, "", Rect2(0.0, 0.0, 158.0, 56.0), 23, Color.WHITE, Color("8a3f00"), 3, "Caption")
+	_build_price_art()
+	HomeUi.text(_go, "", Rect2(Vector2.ZERO, GO_RECT.size), 23, Color.WHITE, Color("8a3f00"), 3, "Caption")
+	HomeUi.text(_go, "", Rect2(), 23, Color.WHITE, Color("2f6a08"), 3, "Cost")
 	_go.pressed.connect(func() -> void: action.emit(str(_go.get_meta("kind", ""))))
 	_prev = _arrow("BalloonPrev", Vector2(20.0, 119.0), true)
 	_prev.pressed.connect(func() -> void: turned.emit(-1))
@@ -174,6 +181,25 @@ func _button(node_name: String, rect: Rect2, host: Control = null) -> Button:
 	return button
 
 
+## O botão com preço é mais largo: a mesma arte em nove partes (os cantos não esticam) e a moeda.
+func _build_price_art() -> void:
+	var wide := NinePatchRect.new()
+	wide.name = "WideArt"
+	wide.texture = GO_GREEN
+	wide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right"]:
+		wide.set("patch_margin_" + side, 48)
+	var zoom := GO_RECT.size.y / GO_GREEN.get_height()
+	wide.scale = Vector2.ONE * zoom
+	wide.size = Vector2(0.0, GO_GREEN.get_height())
+	wide.visible = false
+	_go.add_child(wide)
+	var coin := _picture(TextureRect.new(), _go, "Coin")
+	coin.texture = COIN
+	coin.size = Vector2(30.0, 30.0)
+	coin.visible = false
+
+
 func _arrow(node_name: String, at: Vector2, mirrored: bool) -> Button:
 	var button := _button(node_name, Rect2(at, Vector2(46.0, 46.0)))
 	var texture := load("res://assets/sprites/ui/cook_v2/cv_arrow.png") as Texture2D
@@ -193,6 +219,10 @@ func _build_pips() -> void:
 		_picture_shadows.append(_picture(TextureRect.new(), _pips, "PicShadow_%d" % i))
 		_pictures.append(_picture(TextureRect.new(), _pips, "Pic_%d" % i))
 	_big = _pictures[0]
+	_padlock.name = "BalloonLock"
+	_padlock.shaded = true
+	_padlock.visible = false
+	_pips.add_child(_padlock)
 	_count = HomeUi.text(_pips, "", Rect2(), 28, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PicCount")
 	for i in MAX_PRIZES:
 		_gold_shadows.append(_picture(TextureRect.new(), _pips, "GoldShadow_%d" % i))
@@ -542,7 +572,7 @@ func _put_text(content: Dictionary) -> void:
 	elif _picture_need(content) > 0:
 		top = 20.0
 	elif str(content.get("btn", "")) != "":
-		top = 40.0
+		top = 50.0 if content.has("btn_cost") else 40.0
 	if _is_wide(value):
 		# Duas linhas na mesma altura de sempre, sem descer nos desenhos.
 		_fit(value, Rect2(20.0, maxf(6.0, top - 2.0), 300.0, 40.0), DOUBLE, 2, DOUBLE_LINE)
@@ -575,6 +605,8 @@ func _put_pictures(content: Dictionary, slots: Array) -> void:
 		_gold_shadows[i].visible = false
 		_gold_numbers[i].visible = false
 	_count.visible = false
+	_padlock.visible = false
+	_padlock.alive = false
 	if bool(content.get("gold", false)):
 		_put_gold(content.get("prizes", []))
 		return
@@ -584,7 +616,12 @@ func _put_pictures(content: Dictionary, slots: Array) -> void:
 	var art: Texture2D = content.icon
 	var have := int(content.get("have", 0))
 	var y := 63.0 if _two else 57.0
-	if need == 1:
+	if art == Padlock.WHOLE:
+		_padlock.size = Vector2(56.0, 56.0)
+		_padlock.position = Vector2(SIZE.x / 2.0 - 28.0, y - 8.0)
+		_padlock.visible = true
+		_padlock.alive = true
+	elif need == 1:
 		_shadowed(_big, _picture_shadows[0], art, Rect2(145.0, y - 5.0, 50.0, 50.0))
 	elif need <= MAX_PICS:
 		var x := SIZE.x / 2.0 - (need * 38.0 + (need - 1) * 7.0) / 2.0
@@ -702,12 +739,67 @@ func _put_buttons(content: Dictionary) -> void:
 		var caption := _go.get_node("Caption") as Label
 		caption.theme = HomeUi.theme(23, Color.WHITE, Color("2f6a08") if green else Color("8a3f00"), 3)
 		caption.text = str(content.get("btn_text", ""))
+		_put_cost(caption, int(content.get("btn_cost", 0)))
 	var arrows := kind != "" and not bool(content.get("gold", false)) and int(content.get("total", 1)) > 1
 	for button: Button in [_prev, _next]:
 		button.visible = arrows
 		button.scale = Vector2.ONE
 	_more.visible = chat and bool(content.get("more", true))  # a saudação não tem próxima fala
 	_more.scale = Vector2.ONE
+
+
+## "Comprar" + moeda + preço, centrados juntos no botão largo; sem preço, o botão de sempre.
+func _put_cost(caption: Label, cost: int) -> void:
+	var price := _go.get_node("Cost") as Label
+	var coin := _go.get_node("Coin") as TextureRect
+	var wide := _go.get_node("WideArt") as NinePatchRect
+	for part: Control in [price, coin, wide]:
+		part.visible = cost > 0
+	(_go.get_node("Art") as TextureRect).visible = cost <= 0
+	var width := GO_WIDE if cost > 0 else GO_RECT.size.x
+	_go.position = Vector2(SIZE.x / 2.0 - width / 2.0, GO_RECT.position.y)
+	_go.size = Vector2(width, GO_RECT.size.y)
+	_go.pivot_offset = _go.size / 2.0
+	caption.position = Vector2.ZERO
+	caption.size = _go.size
+	if cost <= 0:
+		return
+	wide.size.x = width / wide.scale.x
+	price.text = str(cost)
+	var px := 23
+	var words := 0.0
+	var number := 0.0
+	while px > 17:
+		words = ceilf(HomeText.width_of(caption.text, px))
+		number = ceilf(HomeText.width_of(price.text, px))
+		if words + number + 30.0 + 12.0 <= width - 30.0:
+			break
+		px -= 1
+	HomeUi.resize(caption, px)
+	HomeUi.resize(price, px)
+	var x := (width - (words + number + 30.0 + 12.0)) / 2.0
+	caption.position = Vector2(x, 0.0)
+	caption.size = Vector2(words, GO_RECT.size.y)
+	coin.position = Vector2(x + words + 8.0, 11.0)
+	price.position = Vector2(x + words + 42.0, 0.0)
+	price.size = Vector2(number, GO_RECT.size.y)
+
+
+## Afinar o rabinho para quem está em cima: `x` é o meio dele, em px do balão. Ele fica no vão entre o nome e a
+## plaquinha; sem vão, some.
+func aim(x: float) -> void:
+	var half := 17.0
+	var left := 40.0
+	var right := SIZE.x - 40.0
+	for label: Control in [_tag, _plate]:
+		if not label.visible:
+			continue
+		if label.position.x < SIZE.x * 0.3:
+			left = maxf(left, label.position.x + label.size.x + half)
+		else:
+			right = minf(right, label.position.x - half)
+	_tail.visible = right >= left
+	_tail.position.x = clampf(x, left, maxf(left, right)) - _tail.size.x / 2.0
 
 
 func _put_plate(content: Dictionary) -> void:
@@ -727,10 +819,11 @@ func _put_plate(content: Dictionary) -> void:
 		# A plaquinha tem 38 de altura; o alvo de toque, 44 (3 acima e 3 abaixo).
 		_show_art(_plate_icons[i], entry.icon, Rect2(x, 8.0, 28.0, 28.0))
 		x += 28.0
-		if entry.kind == "coin" or int(entry.amount) > 1:
+		var words := str(entry.get("label", ""))
+		if words != "" or entry.kind == "coin" or int(entry.amount) > 1:
 			var label := _plate_numbers[i]
 			label.visible = true
-			label.text = str(int(entry.amount))
+			label.text = words if words != "" else str(int(entry.amount))
 			var width := ceilf(HomeText.width_of(label.text, 21))
 			label.position = Vector2(x + 5.0, 3.0)
 			label.size = Vector2(width, 38.0)
@@ -738,7 +831,7 @@ func _put_plate(content: Dictionary) -> void:
 	if prizes.is_empty():
 		return
 	var width := x + 16.0
-	_plate.position = Vector2(PLATE_RIGHT - width, PLATE_Y - 3.0)
+	_plate.position = Vector2(NAME_AT.x if content.get("plate_left", false) else PLATE_RIGHT - width, PLATE_Y - 3.0)
 	_plate.size = Vector2(width, 44.0)
 	_plate.pivot_offset = _plate.size / 2.0
 	_plate_art.size = Vector2(width + 16.0, 54.0) * 3.0
@@ -839,6 +932,11 @@ func _speak(delay: float) -> void:
 	var drawn: Array[Control] = []
 	for picture: TextureRect in _pictures:
 		if picture.visible: drawn.append(picture)
+	if _padlock.visible:
+		_padlock.pivot_offset = _padlock.size / 2.0
+		drawn.append(_padlock)
+	if _picture_shadows[0].visible:
+		_pop(_picture_shadows[0], 1.25, 280.0, delay + 110.0)
 	if _count.visible: drawn.append(_count)
 	for i in MAX_PRIZES:
 		if _gold_icons[i].visible: drawn.append(_gold_icons[i])

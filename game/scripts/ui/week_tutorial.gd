@@ -87,6 +87,7 @@ func _process(delta: float) -> void:
 	# A chegada cuida de si (fala e mãozinha próprias).
 	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("card_waiting" if visible else "story_card_pending")) \
 		or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+		or HomePace.holding() or _on_the_way() \
 		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()
@@ -119,6 +120,11 @@ func _process(delta: float) -> void:
 		return
 	_layout_week(target)
 	_count_time(delta)
+
+
+## No meio da viagem entre dois mundos (as nuvens ainda na tela): a lição de lá espera chegar.
+func _on_the_way() -> bool:
+	return bool((main.get_node("%WorldsScreen") as Control).call("is_traveling"))
 
 
 ## A fala de leitura acaba sozinha; a de um gesto só marca há quanto tempo está na faixa. Aviso na frente, dedo na tela ou
@@ -160,6 +166,9 @@ func _pick() -> void:
 			continue
 		if _action_done(lesson):
 			finish(lesson.id)
+			if PetAnimator.home_caring():
+				hide()  # fez agora mesmo: a próxima lição espera ele terminar de curtir
+				return
 			continue
 		var quest := str(lesson.get("quest", ""))
 		if quest != "" and not GameState.quest_unlocked(quest):
@@ -216,7 +225,7 @@ func _note_map_tap() -> void:
 
 ## Algo abriu por cima do mapa (folha, compra, caixa de sementes, bandeja, lagoa).
 func _map_opened() -> bool:
-	var opened := _sheet_open() or PurchaseCard.current() != null or SeedBox.current() != null
+	var opened := _sheet_open() or PurchaseCard.current() != null or BuyBalloon.current() != null or SeedBox.current() != null
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree():
 			opened = opened or ActionTray.is_open(room)
@@ -229,9 +238,9 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 	if not bool(lesson.get("late", false)) or not lesson.has("upgrade"):
 		return false
 	var data := record(lesson.id)
-	var card := PurchaseCard.current()
+	var card := BuyBalloon.current()
 	if card != null:
-		if str(card.content.get_meta("purchase", "")) == str(lesson.upgrade):
+		if card.offer == str(lesson.upgrade):
 			data.opened = true
 			GameState.week.tutorial[lesson.id] = data
 		return false
@@ -243,7 +252,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), BuyBalloon.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -836,7 +845,7 @@ func _sheet_open() -> bool:
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.
 func _modal_open() -> bool:
-	return PurchaseCard.current() != null or bool(main.call("_card_open"))
+	return PurchaseCard.current() != null or BuyBalloon.current() != null or bool(main.call("_card_open"))
 
 
 func _minigame() -> bool:

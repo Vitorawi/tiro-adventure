@@ -166,6 +166,9 @@ func _ready() -> void:
 	Events.sheet_requested.connect(func(_title: String, _content: Control) -> void: _check_row2.call_deferred())
 	Events.sheet_close_requested.connect(func() -> void: _check_row2.call_deferred())
 	Events.state_changed.connect(_refresh_top_bar)
+	Events.home_cheered.connect(_refresh_top_bar)
+	Events.home_eased.connect(_refresh_top_bar)
+	Events.home_eased.connect(_refresh_guide)
 	Events.update_available.connect(_sync_update_banner)
 	%UpdateBanner.pressed.connect(func() -> void:
 		# São centenas de MB: o botão diz que o toque valeu enquanto baixa.
@@ -385,7 +388,8 @@ func card_waiting() -> bool:
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
 func notice_blocked() -> bool:
-	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
+	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() \
+		or (BuyBalloon.current() != null and not notice_in_strip())  # sem a faixa à vista, o aviso cairia em cima do botão
 
 
 ## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
@@ -620,7 +624,7 @@ func _need_food_anim() -> void:
 ## No primeiro dia só existe a tela do Tiro: a barra de baixo chega junto com o Mapa, subindo.
 func _sync_first_tabs() -> void:
 	var waiting := not GameState.progress.feature_unlocked("tab_map")
-	if _tab_art == null or waiting == _tab_blockers.has("first_day"):
+	if _tab_art == null or waiting == _tab_blockers.has("first_day") or (not waiting and HomePace.holding()):
 		return
 	set_tabs_hidden("first_day", waiting)
 	if waiting or Motion.reduced:
@@ -684,6 +688,7 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	BuyBalloon.close_current(true)
 	if id != &"map":
 		CookPanel.close_current(true)  # a cozinha cobre (e pausa) as telas: outra aba fecha ela
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
@@ -927,9 +932,10 @@ func _refresh_guide_inner() -> void:
 	_refresh_tasks_badge()
 	# Cada aba só aparece quando a história a apresenta (Ato 1: sem barra; Mapa no passo 5; Missões depois do
 	# Filhotinho; Mochila na primeira colheita).
-	%MapTab.visible = GameState.progress.feature_unlocked("tab_map")
-	%TasksTab.visible = GameState.progress.feature_unlocked("tab_tasks")
-	%BagTab.visible = GameState.progress.feature_unlocked("bag")
+	var later := HomePace.holding()  # no começo, a aba nova espera ele terminar o que está curtindo
+	for pair: Array in [[%MapTab, "tab_map"], [%TasksTab, "tab_tasks"], [%BagTab, "bag"]]:
+		var tab := pair[0] as Control
+		tab.visible = GameState.progress.feature_unlocked(str(pair[1])) and (tab.visible or not later)
 	_sync_first_tabs()
 	# O próximo passo (linha 2 do HUD) chama o olhar para a história; a aba Missões não pulsa mais.
 

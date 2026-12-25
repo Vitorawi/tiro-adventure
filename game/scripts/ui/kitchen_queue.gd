@@ -30,6 +30,7 @@ class Slot:
 	var _t := randf() * 3.0
 	var _hop := 1.0
 	var _born := 9.0
+	var _lock: Padlock
 
 	func _init() -> void:
 		flat = true
@@ -45,6 +46,12 @@ class Slot:
 		set_meta("state", now)
 		set_meta("output", str(data.get("output", "")))
 		_food = KitchenOrders.item_icon(str(data.output)) if data.has("output") else null
+		if now == "locked" and _lock == null:
+			_lock = Padlock.put(self, Vector2(size.x / 2.0, 16.0), 21.0)
+			_lock.alive = true
+		elif now != "locked" and _lock != null:
+			_lock.queue_free()
+			_lock = null
 		if now == "ready" and before != "ready":
 			_born = 0.0
 		queue_redraw()
@@ -106,7 +113,6 @@ class Slot:
 	func _draw_lock(lift: float) -> void:
 		draw_set_transform(Vector2(0, lift + (1.5 if button_pressed else 0.0)))
 		draw_style_box(SeedBox._pill(Color(0.08, 0.02, 0.0, 0.3), 13, Color(1.0, 0.93, 0.8, 0.24), 2), Rect2(Vector2.ZERO, size))
-		draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/horta/lock.png"), Rect2(size.x / 2.0 - 10.0, 3, 20, 25), false)
 		var wide := minf(56.0, size.x - 8.0)
 		var pill := Rect2((size.x - wide) / 2.0, size.y - 22.0, wide, 19)
 		draw_style_box(SeedBox._pill(Color8(255, 250, 240), 9, Color.TRANSPARENT, 0), pill)

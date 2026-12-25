@@ -53,8 +53,10 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 			var sleeping := not GameState.dog.sleeping
 			GameState.set_sleeping(sleeping)
 			Events.tiro_said.emit("Hora da soneca!" if sleeping else "Acordou!")
+		"petshop":
+			BuyShop.open_shop("petshop")
 		_:
-			var content := _panel(kind, arg, world_id) if kind in ["nature", "petshop", "contracts"] else _with_upgrades(_panel(kind, arg, world_id), place.get("upgrades", []))
+			var content := _panel(kind, arg, world_id) if kind in ["nature", "contracts"] else _with_upgrades(_panel(kind, arg, world_id), place.get("upgrades", []))
 			# Ao tocar na estação do mapa, deixa o objeto à vista; puxar a alça para cima amplia a consulta.
 			if from_object and kind in ["station", "stations"]:
 				content.set_meta("sheet_size", "half")
@@ -85,8 +87,6 @@ static func _panel(kind: String, arg: String, world_id: String = "village") -> C
 			return ProjectUi.community(arg if arg != "" else "park")
 		"project":
 			return ProjectUi.panel(arg)
-		"petshop":
-			return ProgressionUi.petshop_panel()
 		"station":
 			return SheetBuilder.station_view(arg)
 		"stations":

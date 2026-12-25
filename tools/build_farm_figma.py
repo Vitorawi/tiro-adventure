@@ -601,12 +601,15 @@ def main() -> None:
         play[nm] = {"pos": [round((left + right) / 2), round(bottom)], "footprint": foot, "top": round(bottom) - h,
                     "approach": [round(low[0]), round(low[1]) + 14]}
     yard = play["quintal"]
-    objects.append({"id": "week_yard", "action": "place:week_yard", "sprite": RES + "figma_quintal.png",
+    # Só aparece no capítulo em que as brincadeiras abrem (`growth.json → week_play.days`).
+    objects.append({"id": "week_yard", "action": "place:week_yard", "requirements": {"story_day": 10},
+                    "sprite": RES + "figma_quintal.png",
                     "pos": yard["pos"], "approach": yard["approach"], "footprint": yard["footprint"],
                     "label": "Quintal do Tiro", "label_pos": [yard["pos"][0], yard["top"] + 30]})
     objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
     stage = play["palco"]
-    objects.append({"id": "week_training", "action": "place:week_training", "requirements": {"story_day": 5},
+    # A aula gasta um biscoito: o palco só aparece depois de assar os primeiros.
+    objects.append({"id": "week_training", "action": "place:week_training", "requirements": {"quests": ["week_biscuits"]},
                     "sprite": RES + "figma_palco.png", "pos": stage["pos"], "approach": stage["approach"],
                     "footprint": stage["footprint"], "label": "Palco de truques", "label_pos": [stage["pos"][0], stage["top"] + 30]})
     objects[-1]["sort_shift"] = sort_shift_for(objects[-1])

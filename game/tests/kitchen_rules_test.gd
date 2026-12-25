@@ -3,13 +3,11 @@ extends "res://tests/kitchen_test.gd"
 ## fila cheia sem perder nada, compra de espaço, avisos, HUD e Cozinhar junto. (Os testes das telas antigas do fogão viraram este.)
 
 var toasts: Array[String] = []
-var sheets: Array[String] = []
 
 
 func _scenarios() -> void:
 	var events := root.get_node("Events")
 	events.connect("toast_requested", func(text: String) -> void: toasts.append(text))
-	events.connect("sheet_requested", func(title: String, _content: Control) -> void: sheets.append(title))
 	_data()
 	await _by_day()
 	await _list()
@@ -173,11 +171,24 @@ func _full_queue() -> void:
 			break
 	check(shut != "", "sobra um espaço trancado na fila %s" % [_names("Slot_*")])
 	if shut != "":
-		sheets.clear()
 		await tap(find(shut))
 		await wait(0.7)
-		check(sheets.size() == 1, "tocar nele abre a compra %s" % [sheets])
-		check(panel() == null, "e a cozinha dá lugar a ela")
+		var balloon := main.find_child("BuyBalloon", true, false) as Control
+		check(balloon != null and balloon.get("mode") == "ui", "tocar nele abre a compra ali mesmo")
+		check(panel() != null, "e a cozinha continua aberta")
+		await shot("o_comprar_lugar")
+		if balloon != null:
+			var had := int(state.call("station_slots", "stove"))
+			balloon.call("_buy")
+			await wait(2.6)
+			check(int(state.call("station_slots", "stove")) == had + 1, "comprou: a fila ganha um lugar")
+			check(panel() != null and str(find(shut).get_meta("state")) == "free", "e ele aparece livre na hora (%s)" % (find(shut).get_meta("state") if panel() != null else "?"))
+		await shot("p_lugar_novo")
+	root.get_node("Events").emit_signal("sheet_requested", "Teste", Label.new())
+	await wait(0.4)
+	check(panel() == null, "abrir uma folha fecha a cozinha")
+	root.get_node("Events").emit_signal("sheet_close_requested")
+	await wait(0.4)
 
 
 ## HUD, avisos, Cozinhar junto por cima e fechar.
