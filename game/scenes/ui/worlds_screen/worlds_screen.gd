@@ -272,18 +272,28 @@ func _build_world_bar() -> void:
 	faces.unique_name_in_owner = true
 
 
-## Quando uma lição fala na faixa do alto também no Mapa, a pílula do mundo e os rostos descem para dar lugar a ela.
-const STRIP_ROOM := 56.0
+## Com a faixa do alto à vista, a pílula do mundo e os rostos descem para dar lugar a ela. É a folga de verdade: do fim da
+## faixa com a plaquinha do prêmio (y 158; a dourada e a fala acabam antes, e a barra não fica pulando entre elas) até o
+## "!" do primeiro rosto, que sobe 6 px do disco, ficam 8 px livres.
+const STRIP_ROOM := 72.0
+const SECRET_ROOM := 6.0  # o selo "Segredo" sobe mais que o "!"
 var _strip_room := false
+var _strip_extra := 0.0  # o que a faixa cresceu para baixo (fala comprida)
+var _strip_target := 0.0
 var _strip_tween: Tween
 
 
-func set_strip_room(on: bool) -> void:
-	if on == _strip_room:
-		return
+func set_strip_room(on: bool, extra: float = 0.0) -> void:
 	_strip_room = on
+	_strip_extra = extra
 	var bar := %WorldView.get_node("WorldBar") as Control
-	var target := STRIP_ROOM if on else 0.0
+	var target := 0.0
+	if on:
+		var first := %NpcRow.get_child(0) as NpcFace if %NpcRow.get_child_count() > 0 else null
+		target = STRIP_ROOM + extra + (SECRET_ROOM if first != null and first.badge == "secret" else 0.0)
+	if is_equal_approx(target, _strip_target):
+		return
+	_strip_target = target
 	if _strip_tween:
 		_strip_tween.kill()
 	if Motion.reduced or not is_visible_in_tree():
@@ -350,6 +360,7 @@ func _refresh_header_inner() -> void:
 	var places_top := BAR_TOP + faces_count * (NpcFace.SIZE + 8.0)
 	%PlacesButton.offset_top = places_top
 	%PlacesButton.offset_bottom = places_top + NpcFace.SIZE
+	set_strip_room(_strip_room, _strip_extra)  # o selo do primeiro rosto pode ter mudado
 
 
 # --- Mapa ----------------------------------------------------------------------
@@ -375,8 +386,8 @@ func _thumbnail(world_id: String, height: int) -> TextureRect:
 
 
 # --- Dica parada --------------------------------------------------------------------
-# Sem toque por `idle_hint_seconds` nos primeiros capítulos: seta sozinha no alvo do passo ativo
-# (só a seta, sem abrir painel), uma vez por passo (memória, não vai para o save).
+# Sem toque por `idle_hint_seconds` nos primeiros capítulos: a mãozinha no Ir da faixa. Sem Ir à vista (botão Ver, faixa
+# vazia), a seta sozinha no alvo do passo ativo, sem abrir painel. Uma vez por pedido (memória, não vai para o save).
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and %WorldView.visible and not is_map_open() and not _transition.busy:
@@ -388,11 +399,19 @@ func _input(event: InputEvent) -> void:
 		_idle = 0.0
 
 
-## Soma tempo parado e mostra a seta quando passa do limite. Público para os testes.
+## Soma tempo parado e ajuda quando passa do limite. Público para os testes.
 func advance_idle(seconds: float) -> void:
 	_idle += seconds
 	var settings: Dictionary = Database.progression.settings
-	if _idle < float(settings.get("idle_hint_seconds", 15)) or GameState.progress.chapter_index() > int(settings.get("idle_hint_max_chapter", 4)):
+	if _idle < float(settings.get("idle_hint_seconds", 15)):
+		return
+	_idle = 0.0  # olha uma vez; de novo, só depois de outro tanto parado
+	if GameState.progress.chapter_index() > int(settings.get("idle_hint_max_chapter", 4)):
+		return
+	if GuideHand.pointing(get_tree()):
+		return  # já há uma mãozinha na tela (a do guia, a do Pegar): nunca duas ajudas ao mesmo tempo
+	var strip := get_tree().root.find_child("NextStep", true, false) as NextStep
+	if strip != null and strip.hint_go():
 		return
 	var room := _views.get(current_world) as RoomView
 	if room == null:
@@ -411,6 +430,5 @@ func advance_idle(seconds: float) -> void:
 		if str(target.get("world", "")) != current_world or str(target.get("place", "")) == "":
 			continue
 		_hinted[quest_id] = true
-		_idle = 0.0
 		room.point_at(Places.highlight_action(str(target.place)))
 		return

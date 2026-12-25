@@ -283,7 +283,7 @@ func _notices() -> void:
 	await create_timer(0.7).timeout
 	var bar := main.get_node("%WorldsScreen").find_child("WorldBar", true, false) as Control
 	check(step().is_visible_in_tree() and said() == told, "no Mapa o passo também está lá: " + said())
-	check(is_equal_approx(bar.offset_top, 56.0), "e a pílula do mundo desce")
+	check(bar.offset_top >= float(main.get_node("%WorldsScreen").get_script().get_script_constant_map().STRIP_ROOM), "e a pílula do mundo desce")
 	# Em Missões a linha não se repete: só aviso e fala usam a faixa.
 	main.call("show_screen", &"tasks")
 	await create_timer(0.6).timeout

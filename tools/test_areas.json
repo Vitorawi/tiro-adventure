@@ -229,6 +229,7 @@
     "ui2_tokens_test",
     "ui2_kit_test",
     "world_pin_test",
+    "home_tabs_test",
     "card_reveal_test",
     "album_tutorial_test",
     "album_rewards_test",
@@ -381,6 +382,7 @@
         "game/scripts/ui/feeder.gd",
         "game/scripts/ui/side_button.gd",
         "game/scripts/ui/album_button.gd",
+        "game/tests/home_tabs_test.gd",
         "game/tests/home_care_test.gd",
         "game/tests/home_strip_test.gd",
         "game/scripts/ui/arrival_scene.gd",
@@ -390,7 +392,8 @@
       "tests": [
         "home_care_test",
         "guide_hand_test", "home_strip_test", "arrival_test",
-        "food_wheel_test"
+        "food_wheel_test",
+        "home_tabs_test"
       ]
     },
     "pet": {
@@ -1135,6 +1138,7 @@
         "game/tests/intro_test.gd",
         "game/scripts/ui/arrival_scene.gd",
         "game/tests/world_pin_test.gd",
+        "game/tests/home_tabs_test.gd",
         "game/tests/lake_game_test.gd",
         "game/tests/fishing_tutorial_test.gd",
         "tools/build_farm_island.py"
@@ -1154,6 +1158,7 @@
         "balloon_test",
         "intro_test",
         "world_pin_test",
+        "home_tabs_test",
         "lake_game_test",
         "fishing_tutorial_test"
       ]

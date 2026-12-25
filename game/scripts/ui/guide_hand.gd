@@ -22,6 +22,8 @@ const RUB_AT := [0.0, 0.14, 0.36, 0.5, 0.64, 0.78, 1.0]
 const DRAG_TIME := 2.1
 const DRAG_AT := [0.0, 0.14, 0.66, 0.8, 1.0]
 
+const GROUP := &"guide_hands"
+
 var kind := ""  ## "", "tap", "drag", "rub" ou "pat"
 var _from: Variant = Vector2.ZERO
 var _to: Variant = Vector2.ZERO
@@ -33,6 +35,7 @@ var _held := false
 
 func _init() -> void:
 	name = "TutorialHand"
+	add_to_group(GROUP)
 	texture = preload("res://assets/sprites/ui/cook_together/hand.png")
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -63,6 +66,11 @@ func rub(from: Variant, at: Variant, late: float = LATE) -> void:
 func pat(at: Variant, width: float = 52.0, late: float = LATE) -> void:
 	_width = width
 	_start("pat", at, at, late)
+
+
+## Alguma mãozinha está à vista agora?
+static func pointing(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(GROUP).any(func(hand: Node) -> bool: return (hand as GuideHand).is_visible_in_tree())
 
 
 ## Nada para mostrar.

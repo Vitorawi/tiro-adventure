@@ -178,6 +178,7 @@ func _ready() -> void:
 		Events.sheet_requested.emit("Ferramentas DEV", DevPanel.panel()))
 	_hud.refresh(false)
 	_hud.next_step.visibility_changed.connect(_sync_strip_room)
+	_hud.next_step.resized.connect(_sync_strip_room)
 	show_screen(&"pet")
 	# Jogo novo: a Laís chega com o Tiro e apresenta a casa (uma vez só).
 	if ArrivalScene.should_show():
@@ -468,9 +469,9 @@ func tabs_hidden() -> bool:
 
 ## Linha 2 do HUD: esconde por uma chave (a roleta, a barra da horta... pedem por aqui) ou pelos bloqueios
 ## automáticos de `_check_row2`.
-## No Mapa a faixa só aparece quando uma lição fala: a pílula do mundo e os rostos descem enquanto isso.
+## No Mapa, a pílula do mundo e os rostos descem enquanto a faixa está à vista (mais ainda com uma fala comprida).
 func _sync_strip_room() -> void:
-	%WorldsScreen.set_strip_room(_hud.next_step.visible and _current_screen == &"map")
+	%WorldsScreen.set_strip_room(_hud.next_step.visible and _current_screen == &"map", _hud.next_step.size.y - NextStep.HEIGHT)
 
 
 func set_row2_blocker(key: String, on: bool) -> void:
@@ -839,6 +840,11 @@ func _refresh_tasks_badge(recount_quests := true) -> void:
 	PerfRecorder.end("main.tasks_badge", perf)
 
 
+## Um selo, um sentido, e nenhum na aba aberta:
+##   Tiro      pontinho: ele quer algo lá (crescer, presente na mão, comidinha) ou há foto nova para ver;
+##   Mapa      número: quantas coisas prontas para pegar, somando os mundos;
+##   Missões   número: quantos prêmios a um toque (os que esperam, a caixinha e o que já dá para entregar);
+##   Mochila   pontinho: "Presentes para guardar" (algo que você ganhou ainda não coube).
 func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	var collections := 0
 	for count: int in GameState.world_ready_counts().values():
@@ -850,10 +856,11 @@ func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	var count := _quests_ready + GameState.ready_routine_count()
 	_tasks_badge.text = str(count)
 	_tasks_badge.visible = count > 0 and _current_screen != &"tasks"
-	# Bolinha na aba Tiro: ele quer algo lá (comidinha, presente, crescer) ou há foto nova.
 	_pet_dot.visible = _current_screen != &"pet" and (MealUi.asking_period() != "" or not GameState.deliverable_gifts().is_empty() \
-			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()))
-	_bag_dot.visible = not GameState.economy.pending.is_empty()
+			or (GameState.photo_alerts_enabled() and AlbumScreen.has_new()) or GameState.grow_error() == "")
+	_bag_dot.visible = _current_screen != &"bag" and not GameState.economy.pending.is_empty()
+	if _current_screen == &"map":
+		_map_badge.visible = false
 
 
 func _refresh_top_bar() -> void:

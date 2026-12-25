@@ -85,7 +85,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-## Dica parada: 15 s sem toque nos primeiros capítulos põe a seta no alvo do passo, uma vez por passo.
+## Dica parada: 15 s sem toque nos primeiros capítulos, sem Ir na faixa, põe a seta no alvo do passo, uma vez por passo.
 func _idle_hint_check(state: Node) -> void:
 	state.call("reset")
 	state.get("progress").seen.intro = true
@@ -93,6 +93,8 @@ func _idle_hint_check(state: Node) -> void:
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.3).timeout
+	# A seta é a ajuda de quando não há um Ir à vista; com ele na faixa, quem ajuda é a mãozinha (`home_tabs_test`).
+	main.find_child("NextStep", true, false).set("shown_on_screen", false)
 	var worlds: Node = main.find_child("WorldsScreen", true, false)
 	check(worlds.get("current_world") == "house", "Dica: começa na casa")
 	var room: Node = main.find_child("World_house", true, false)
