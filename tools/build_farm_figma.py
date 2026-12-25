@@ -579,7 +579,7 @@ def main() -> None:
     foot = diamond(cart[0], cart[1] - 14, 50, 22)
     objects.append({"id": "week_cart", "action": "place:week_cart", "sprite": RES + "figma_feirante.png",
                     "pos": cart, "approach": [cart[0] + 6, cart[1] + 16],
-                    "footprint": foot, "requirements": {"story_day": 4}})
+                    "footprint": foot, "requirements": {"story_day": 3}})
     objects[-1]["sort_shift"] = sort_shift_for(objects[-1])
     # Lugares do Tiro: a casinha com as bolinhas (Quintal) e o palco de truques (Aula e Show), cada um num lote vazio.
     play = {}

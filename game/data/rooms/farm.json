@@ -619,7 +619,7 @@
       "approach": [1852, 1108],
       "footprint": [[1848, 1050], [1898, 1072], [1848, 1094], [1798, 1072]],
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       },
       "sort_shift": 12
     },

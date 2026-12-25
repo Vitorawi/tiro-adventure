@@ -45,6 +45,11 @@ static func open(npc: String) -> MissionTalk:
 	return talk
 
 
+## Há casca (telas e faixa) para a conversa ficar por cima?
+static func can_open() -> bool:
+	return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main") != null
+
+
 static func current() -> MissionTalk:
 	return _now if is_instance_valid(_now) else null
 
@@ -279,8 +284,8 @@ static func services_of(npc: String) -> Array[Dictionary]:
 					world = other
 					place = Database.worlds[other].places[id]
 					break
-		if place.is_empty() or Places.place_error(place) != "":
-			continue
+		if place.is_empty() or Places.place_error(place) != "" or Places.world_error(world) != "":
+			continue  # lugar ou mundo ainda fechado (o Feirante no Sítio, antes da Vila)
 		var upgrade := str(place.get("upgrade", ""))
 		if upgrade == "" or GameState.has_upgrade(upgrade):
 			result.append({"world": world, "id": id, "place": place})

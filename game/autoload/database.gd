@@ -1012,6 +1012,14 @@ func mission_problems() -> Array[String]:
 			"personality": known = id == "revealed"
 		if not known:
 			problems.append("news.text: chave desconhecida " + key)
+	for id: String in quests:
+		if not quests[id].has("opens"):
+			continue
+		var opens: Dictionary = quests[id].opens
+		if str(quests[id].get("kind", "")) != "main" or str(opens.get("text", "")) == "" or str(opens.text).length() > 22:
+			problems.append("quests.%s.opens: só na história, com texto de até 22 letras" % id)
+		if not ResourceLoader.exists(str(opens.get("icon", ""))):
+			problems.append("quests.%s.opens: ícone inexistente %s" % [id, opens.get("icon", "")])
 	for id: String in routines.get("weekly", {}).get("missions", {}):
 		if not npcs.has(str(routines.weekly.missions[id].get("npc", ""))):
 			problems.append("routines.weekly.%s: npc desconhecido" % id)
