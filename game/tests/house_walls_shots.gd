@@ -56,7 +56,7 @@ func _run() -> void:
 	state.growth.delivered = {"teething": {"chew_ring": 1}}
 	var one: Image
 	var all_items: Array = db.house.shelf
-	db.house.shelf = [all_items[1]]
+	db.house.shelf = [all_items[0]]
 	one = await _shot(["memory_shelf"], Vector2i(440, 400))
 	shelves.append(one)
 	db.house.shelf = all_items

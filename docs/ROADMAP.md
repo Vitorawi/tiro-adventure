@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Casa sem a caixinha da chegada (25/12/2026, falta o OK do Vitor para publicar).** Pedido do Vitor: a caixinha não fica na Casa, e tocar nela abria o Álbum sem ele querer. Saiu do chão e da prateleira de lembranças (`house.json`, `rooms/house.json` pelo `tools/build_house.py`, `HouseUi`). A cena da chegada, o contador `arrival_box`, o Álbum e os saves não mudaram; na noite da caminha a fala agora é "Dormiu na caminha!".
+
 **Juntando as telas novas (25/12/2026, publicadas a pedido do Vitor; para voltar: `46006626`).** Crescimento, Dia e noite, banca, Tiro bebê, galinheiro, Mochila e Álbum já estão juntos, e a cozinha nova entrou logo depois (para voltar só ela: `cf53d47f`). As passagens de uma tela para outra foram testadas: nas páginas de Crescimento e Dia e noite e na Mochila por cima do mapa a barra de abas não respondia, e o Álbum abria embaixo da banca e da compra; consertado. A suíte inteira rodou com o Álbum (265 testes): só as falhas que a versão no ar também tem, mais `yard_rain_test` e `fishing_story_test`, que dependem de sorteio e às vezes falham na main também. Com a cozinha, as passagens foram testadas de novo, com ela incluída: o Álbum abria embaixo dela; consertado.
 
 **Crescimento e Dia e noite explicados sem pressa (25/12/2026, publicado a pedido do Vitor).** As duas telas viraram páginas inteiras, e a Laís explica nelas uma fala por toque. Crescimento: o Tiro maior ao lado, pintado aos poucos conforme as coisas são feitas, régua enchendo, um pedido em destaque e a grade do que falta. Dia e noite: a varanda metade dia, metade noite, uma tigela em cada lado e a patinha que se completa quando ele come nos dois. Desenho, regras e arquivos em `docs/plans/crescer/README.md`.
