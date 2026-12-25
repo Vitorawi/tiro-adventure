@@ -204,7 +204,7 @@ func _story() -> void:
 	for id: String in database.quests:
 		if database.quests[id].get("kind", "side") == "main":
 			main_count += 1
-	check(main_count == 105 and database.progression.chapters.size() == 25, "105 principais e 25 capítulos: %d / %d" % [main_count, database.progression.chapters.size()])
+	check(main_count == 114 and database.progression.chapters.size() == 25, "114 principais e 25 capítulos: %d / %d" % [main_count, database.progression.chapters.size()])
 	for id: String in NEW_QUESTS:
 		check(database.quests.has(id) and database.quests[id].kind == "main", id + " existe")
 	var order := {"community_10_meet": [23, 10], "community_10_bench": [23, 20], "community_10_use": [23, 30], "community_11_garden": [24, 10], "community_11_picnic": [24, 20], "community_11_tiro": [24, 30], "community_12_prepare": [25, 10], "community_12_festival": [25, 20], "community_12_memory": [25, 30]}
@@ -233,7 +233,8 @@ func _story() -> void:
 	check(_progress().current_main_quest() == "community_10_meet", "primeiro passo: conversar com a Laís")
 	check(state.call("goal_value", database.quests.community_10_meet.goals[0]) == 0, "conversa fresh começa em zero")
 	state.call("talk_to", "lais")
-	check(state.call("goal_value", database.quests.community_10_meet.goals[0]) == 1, "tocar na Laís cumpre")
+	# Missões novas (M1): o passo completa no toque (o contador "fresh" já é o do seguinte).
+	check(_progress().claimed_quests.has("community_10_meet"), "tocar na Laís cumpre")
 	_claim("community_10_meet")
 	check(_progress().current_main_quest() == "community_10_bench", "depois: o banco")
 	state.set("coins", 150)
@@ -298,6 +299,9 @@ func _completed_history() -> void:
 	state.call("talk_to", "lais")
 	for id: String in ["community_10_meet", "community_10_bench", "community_10_use", "community_11_garden", "community_11_picnic", "community_11_tiro"]:
 		_claim(id)
+	# Missões novas (M1): o prêmio de cada capítulo sai da caixinha, uma por vez.
+	check(state.get("coins") == coins + 20, "antes das caixinhas só os usos pagaram: %d -> %d" % [coins, state.get("coins")])
+	check(int(state.call("open_chapter_box").get("chapter", 0)) == 23 and int(state.call("open_chapter_box").get("chapter", 0)) == 24 and (state.call("open_chapter_box") as Dictionary).is_empty(), "duas caixinhas, na ordem, uma vez cada")
 	# Os usos pagam 10 moedas cada; XP não paga presentes.
 	check(state.get("economy").granted.has("chapter:23") and state.get("economy").granted.has("chapter:24") and not state.get("economy").granted.has("chapter:25"), "pagou só os capítulos 10 e 11")
 	check(state.get("coins") == coins + 30 + 40 + 20, "capítulos 30 + 40 e usos 20, sem presente de nível: %d -> %d" % [coins, state.get("coins")])

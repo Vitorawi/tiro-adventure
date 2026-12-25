@@ -200,7 +200,10 @@ func _chapter() -> void:
 	check(_stat("play_duo:pipoca") == 1, "play_duo:pipoca = 1")
 	check(_progress().claimed_quests.has("park_duo"), "passo 2 entregue sozinho")
 	check(_progress().call("current_main_quest") == "park_treat", "passo 3: um petisco para a Pipoca")
-	check(state.get("inventory").call("count", "carrot_snack") >= 1, "o prêmio da bolinha traz o petisco")
+	# Missões novas (M1): o passo já completou e o petisco espera o toque em Pegar.
+	check(state.call("prize_waiting", "quest:park_duo") and state.get("inventory").call("count", "carrot_snack") == 0, "o petisco espera o toque")
+	state.call("take_prizes", ["quest:park_duo"])
+	check(state.get("inventory").call("count", "carrot_snack") == 2, "o prêmio da bolinha traz o petisco")
 	check(state.call("give_friend", "pipoca") == "", "dá o petisco à Pipoca")
 	check(state.call("friend_hearts", "pipoca") == 1, "a Pipoca ganha o primeiro coração")
 	check(_progress().claimed_quests.has("park_treat"), "passo do petisco entregue sozinho")
