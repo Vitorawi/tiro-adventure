@@ -201,15 +201,11 @@ func run() -> void:
 	route.at(2, 11)
 	route.first_wish()
 	await open_main()
-	await until_visible("WeekMorning")
+	await wait_ui(0.6)
 	check(state.economy.granted.has("week_morning:2") and state.coins >= coins + 30, "O Bom dia do dia 2 concede 30 moedas")
-	var morning := find("WeekMorning")
-	check(is_instance_valid(morning), "O cartão Bom dia aparece antes do Novo! do galinheiro")
-	if morning:
-		await snap("04_bom_dia")
-	if morning:
-		await tap(first_button(morning))
-	await wait_ui(0.5)
+	check(state.week_card_candidates().is_empty() and not main.get("_celebration").visible, "e fica registrado sem cartão")
+	check(state.week.tutorial.get("morning", {}).get("done", false), "a lição do Bom dia está dada")
+	await snap("04_bom_dia")
 	check(find("WeekTutorialNew") == null, "O kit não abre cartão Novo!")
 	route.funds(60)
 	places.go(places.quest_target("week_coop"))
@@ -380,7 +376,6 @@ func dismiss() -> void:
 	# Fecha os cartões já apresentados para focalizar o ponto em revisão.
 	await process_frame
 	main.get("_modal_queue").clear()
-	main.get("_week_cards_queued").clear()
 	for id: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		main.get(id).hide()
 	root.get_node("Events").sheet_close_requested.emit()
@@ -406,13 +401,6 @@ func until_visible(id: String) -> void:
 			if next:
 				await tap(next)
 		await wait_ui()
-
-
-func first_button(scope: Node) -> Control:
-	for control: Control in scope.find_children("*", "Button", true, false):
-		if control.is_visible_in_tree() and not (control as Button).disabled:
-			return control
-	return null
 
 
 func settle_cards() -> void:

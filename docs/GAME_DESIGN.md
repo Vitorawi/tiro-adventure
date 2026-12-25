@@ -92,11 +92,11 @@ Coleção usa abas segmentadas Roupas/Achados/Amigos. Roupas e Amigos têm três
 
 **O Tiro tem o próprio cantinho.** Quatro anéis de necessidade e o progresso de crescimento; quatro cuidados iguais (Comida, Banho, Brincar, Dormir) por toque ou arrasto; o **caderninho** flutuante guarda Manual, Crescimento, Coleção e Truques.
 
-**Quando se ganha algo, o jogo comemora.** Cartões de capítulo, tesouro, achado, truque, "Novo!", volta do passeio, roupa e boas-vindas usam `ModalCard`: fundo escurecido, fita com título, ícone com raios, prêmios em chips e um botão verde. Crescimento tem cerimônia própria. Confete fica nos grandes momentos; o "Novo!" simples fica sem. O celular vibra de leve nos gestos e prêmios, conforme preferências (iPhone/Safari ignora vibração na web).
+**Quando se ganha algo, o jogo comemora.** Cartões de capítulo, tesouro, achado, truque, "Novo!", volta do passeio e roupa usam `ModalCard`: fundo escurecido, fita com título, ícone com raios, prêmios em chips e um botão verde. Crescimento tem cerimônia própria. Confete fica nos grandes momentos; o "Novo!" simples fica sem. O celular vibra de leve nos gestos e prêmios, conforme preferências (iPhone/Safari ignora vibração na web).
 
 **Configurações do aparelho** (engrenagem → "Jogo"): **Vibrar** (Sim por padrão) e **Menos animação** (Não por padrão; zera os tempos das animações e desliga confete e raios girando). Valem para todos os saves e ficam em `settings.json`, não no save.
 
-**Boas-vindas agrupado.** Ao voltar, o presente do dia fica em destaque no topo; embaixo vem **uma linha por tipo**: "3 achados" (com o ícone de cada mundo em fileira), "2 prontos no Sítio" (canteiros, estações e coletas do mesmo mundo juntos), visita de amigo e passeio. Tocar na linha (ou em Ir) leva ao primeiro.
+**Voltar ao jogo é ver o Tiro.** Nenhuma janela abre: o presente do dia espera na faixa dourada, como qualquer prêmio, e o que ficou pronto aparece nos selos das abas e no balão dele. Bom dia e Boa noite não são cartões.
 
 ## Faro do Tiro (Etapa 05, 14/10/2026)
 
@@ -357,8 +357,8 @@ de NPCs e coleção de roupas/apetrechos. **Detalhes, formatos e versão dev em 
   três trocas por segundo) e revela o Tiro com antes/depois, idade, peso, fato e miniatura de régua.
   “Que lindo!” confirma a recordação; as novidades aparecem depois. Menos animação usa troca suave,
   sem piscar nem confete. Mocinho e Azul e Dourado podem crescer dormindo: a revelação espera
-  acordar (tocar nele na tela Tiro) ou voltar ao jogo. Boas-vindas avisa “Ele cresceu enquanto dormia!”
-  ou “Ele pode crescer!” uma vez por fase pronta. Fotos oficiais e régua na Casa ficam para 13/14.
+  acordar (tocar nele na tela Tiro ou em Acordar, que pulsa); a faixa avisa “Ele cresceu dormindo!
+  Acorde o Tiro.”. Fotos oficiais e régua na Casa ficam para 13/14.
 
 - **(b) Carinho com o Tiro:** Felicidade pedindo indica quando o carinho rende Coragem; a favorita tem reação própria. Truques e novidades também rendem momentos.
 - **(c) Truques:** Nina ensina no lugar Treino da Praça, após `nina_pipoca`. Barra em ping-pong, zona verde e botão “Agora!”. Três acertos aprendem; “Quase!” permite repetir sem custo. Dá a pata, Fala, Rola, Pula e Gira abrem pela fase do Tiro. Mostrar tem recarga individual de 2 min e concede Esperteza dentro do teto do período. Sono e passeio bloqueiam treino/execução. Reutiliza as animações e roupas existentes. “Novo truque!” usa a fila de comemorações. Desejos podem pedir um truque; as rotinas são só da fazenda.
@@ -442,7 +442,7 @@ Pipoca e um visitante por janela local de três horas. Cada um aceita seu petisc
 por janela; 1, 3 e 6 petiscos rendem corações e presentes únicos. Ninguém perde amizade por faltar.
 Pipoca com dois corações soma um achado aos passeios, junto à bolsinha. Melhores amigos podem
 visitar a Casa após oito horas de ausência real e deixam um presente persistido até o toque.
-O cartão de boas-vindas leva à visita; a Coleção tem álbum de amigos e silhuetas dos desconhecidos.
+A Coleção tem álbum de amigos e silhuetas dos desconhecidos.
 Missões da Nina apresentam a turma; desejo, diária e semanal reutilizam dar petiscos.
 - **(d) Tesouro (Etapa 11, implementada):** com os quatro pedaços achados pelo Tiro (sítio, praça, vila, natureza), o Guia da trilha ganha o passo "O mapa completo". Ao recebê-lo, um baú aparece na Natureza (Clareira escondida). Tocar uma vez: festa, 150 moedas, Chapéu de explorador, parafusos e as mudas de mirtilo (cultura nova e desejo especial). Final do mistério que começou no pedaço 1; plano de 12 etapas concluído.
 

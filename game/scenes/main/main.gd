@@ -45,7 +45,6 @@ var _welcome: CanvasLayer
 var _walk_result: CanvasLayer
 var _growth_ceremony: GrowthCeremony
 var _growth_queued: Dictionary = {}
-var _week_cards_queued: Dictionary = {}
 var _intro: Node
 var _left_at: float = 0.0
 
@@ -79,7 +78,9 @@ func _ready() -> void:
 	_warm_glyphs.call_deferred()
 	_growth_ceremony = load("res://scenes/ui/growth_ceremony/growth_ceremony.tscn").instantiate()
 	add_child(_growth_ceremony)
-	Events.grew.connect(func(_phase: String) -> void: _check_growth_ceremonies())
+	Events.grew.connect(func(_phase: String) -> void:
+		_check_growth_ceremonies()
+		_grew_asleep_notice())
 	Events.state_changed.connect(_check_growth_ceremonies)
 	# Voltou sozinho (ou com o jogo fechado): quem chama é o balão dele, "Ver"; o cartão só abre no toque.
 	Events.walk_collected.connect(func(_result: Dictionary) -> void: _walk_returned())
@@ -183,7 +184,7 @@ func _ready() -> void:
 	# Jogo novo: a Laís chega com o Tiro e apresenta a casa (uma vez só).
 	if ArrivalScene.should_show():
 		start_arrival()
-	# Voltou depois de um tempo (ou abriu o jogo): presente do dia e o que ficou pronto.
+	# Voltou depois de um tempo (ou abriu o jogo): direto ao quarto, com o presente do dia na faixa.
 	var saver := get_node_or_null("/root/SaveManager")
 	if saver:
 		var reset_notice: String = saver.take_reset_notice()
@@ -194,6 +195,7 @@ func _ready() -> void:
 				_show_toast.call_deferred(reset_notice)
 	var saved_at: float = float(saver.last_saved_at) if saver else 0.0
 	_maybe_welcome(GameState.now() - saved_at if saved_at > 0.0 else 0.0)
+	_grew_asleep_notice()
 	var tutorial_layer := CanvasLayer.new()
 	tutorial_layer.layer = 28
 	add_child(tutorial_layer)
@@ -206,6 +208,7 @@ func _ready() -> void:
 	tutorial_layer.add_child(lessons)
 	GameState.note_app_opened()
 	_check_growth_ceremonies()
+	_check_week_cards()  # já: o aviso das moedas entra antes de a faixa mostrar o presente
 	_finish_web_loading.call_deferred()
 
 
@@ -215,7 +218,7 @@ func _finish_web_loading() -> void:
 	JavaScriptBridge.eval("if (window.TiroLoading) window.TiroLoading.ready();", true)
 
 
-## Ao ir para o segundo plano guarda a hora; ao voltar, mostra o cartão se passou tempo suficiente.
+## Ao ir para o segundo plano guarda a hora; ao voltar, vê se passou tempo para o presente do dia.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_left_at = GameState.now()
@@ -226,12 +229,17 @@ func _notification(what: int) -> void:
 		_maybe_welcome(away)
 
 
+## Abriu o jogo ou voltou depois de um tempo: nenhuma janela. O presente do dia espera na faixa dourada; o que ficou
+## pronto já está no balão do Tiro e nos selos das abas.
 func _maybe_welcome(away_seconds: float) -> void:
-	if GameState.growth.pending_reveal == "" and away_seconds < float(Database.progression.settings.get("welcome_back_seconds", 300)):
-		return
-	_queue_modal(func() -> void:
-		if WelcomeBack.has_content():
-			_welcome.open())
+	if away_seconds >= float(Database.progression.settings.get("welcome_back_seconds", 300)):
+		GameState.offer_daily_gift()
+
+
+## Cresceu dormindo: a cerimônia espera ele acordar (o botão Acordar pulsa) e a faixa conta.
+func _grew_asleep_notice() -> void:
+	if GameState.growth.pending_reveal != "" and GameState.dog.sleeping:
+		_notice.notify("gold", "Ele cresceu dormindo! Acorde o Tiro.", UiKit.ui_icon("res://assets/sprites/ui/home/codex_icon_growth.png"), show_screen.bind(&"pet"))
 
 
 func _check_growth_ceremonies() -> void:
@@ -253,7 +261,7 @@ func _check_growth_ceremonies_inner() -> void:
 			_growth_ceremony.open(phase))
 
 
-## Há cerimônia de crescer marcada para abrir agora: a faixa e o cartão da semana esperam por ela.
+## Há cerimônia de crescer marcada para abrir agora: a faixa e o Bom dia esperam por ela.
 func _week_card_waits_for_growth() -> bool:
 	for phase: String in _growth_queued:
 		var ceremony: Dictionary = GameState.growth.ceremonies.get(phase, {})
@@ -262,27 +270,29 @@ func _week_card_waits_for_growth() -> bool:
 	return false
 
 
+## Bom dia e Boa noite ficam registrados em silêncio (contam igual para o desafio e a rotina). O Bom dia que traz as
+## moedas da vovó, já pagas, conta isso na faixa; nos outros o Tiro só dá um oi.
 func _check_week_cards() -> void:
 	if _week_card_waits_for_growth():
 		return
 	for candidate: Dictionary in GameState.week_card_candidates():
-		var key := "%s:%d:%d" % [candidate.kind, candidate.civil, GameState.growth.taste_seed]
-		if _week_cards_queued.has(key):
+		var report := GameState.take_week_card(candidate)
+		if str(candidate.kind) != "morning" or report.is_empty():
 			continue
-		# Menos telas: o Boa noite só abre cartão no dia da chegada (o que ensina a tigela); nos outros dias a noite
-		# é registrada em silêncio (o desafio "Boa noite" continua contando).
-		if str(candidate.kind) == "night" and not GameState.is_arrival_day(int(candidate.day)):
-			GameState.take_week_card(candidate)
-			continue
-		_week_cards_queued[key] = true
-		_queue_modal(func() -> void:
-			_week_cards_queued.erase(key)
-			if _week_card_waits_for_growth():
-				return
-			var report := GameState.take_week_card(candidate)
-			if not report.is_empty():
-				Events.sheet_close_requested.emit()
-				_celebration.show_week_card(report))
+		if int(report.day) == 2 and WeekTutorial.enrolled():
+			WeekTutorial.finish("morning")
+		var hour := GameState.week_hour()  # a primeira visita do dia pode ser à noite
+		var hello := "Boa noite!" if hour >= 18 or hour < 6 else ("Bom dia!" if hour < 12 else "Boa tarde!")
+		if bool(report.gift):
+			_notice.notify("gold", "%s +%d moedas" % [hello, int(Database.week_story.morning.rewards.coins)], QuestArt.icon("coin"))
+		else:
+			get_tree().create_timer(0.6).timeout.connect(_say_hello.bind(hello))
+
+
+## Só com ele à vista, acordado e sem nada aberto por cima.
+func _say_hello(text: String) -> void:
+	if %PetScreen.is_visible_in_tree() and not GameState.dog.sleeping and not GameState.walking() and not %PetScreen._covered():
+		%PetScreen.say(text)
 
 
 ## Metade do dia ✓ ao vivo: sem texto; o potinho do HUD dá um pop (o disco já ganhou o ✓).

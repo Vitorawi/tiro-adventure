@@ -445,9 +445,11 @@ passo ativo. Sem animação configurada, o NPC continua com seu retrato estátic
   tabela). `Events.level_up(level, rewards)` abre a comemoração "Nível N!".
 - **Presente do dia:** `progression.json → daily_gift` (ciclo de 7 dias jogados, nunca zera),
   estado `progress.daily_gift {period, count}`, `GameState.claim_daily_gift/daily_gift_error`.
-- **Bem-vindo de volta:** cartão `scenes/ui/welcome_back/` ao abrir/voltar após `settings.welcome_back_seconds` (300 s),
-  só depois de `settings.welcome_requirements` (`lais_bed`) e se houver presente ou algo pronto
-  (`GameState.welcome_ready_lines`).
+- **Volta ao jogo:** nenhuma janela. Ao abrir/voltar após `settings.welcome_back_seconds` (300 s), e só depois de
+  `settings.welcome_requirements` (`lais_bed`), `GameState.offer_daily_gift` põe o presente do dia na fila de prêmios
+  (`daily:<data>`, faixa dourada "Presente de hoje!"): um por vez, e o ciclo só anda quando um novo entra. Bom dia e Boa
+  noite são registrados em silêncio (`main._check_week_cards`); as 30 moedas do dia 2 saem num aviso. O cartão
+  `scenes/ui/welcome_back/` ficou no projeto, sem abrir. Teste `home_return_test`.
 - **Dica parada:** `settings.idle_hint_seconds` (15) / `idle_hint_max_chapter` (12), só no Mapa: a mãozinha aponta o Ir da
   faixa (`WorldsScreen.advance_idle` → `NextStep.hint_go`) até o próximo toque, uma vez por pedido; sem Ir à vista, a seta
   sozinha no alvo do passo. Com outra mãozinha na tela (a do guia), nenhuma das duas.

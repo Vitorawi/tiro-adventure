@@ -122,7 +122,7 @@ func _run() -> void:
 	check(state.get("growth").pending_reveal == "", "fecha limpa pendência")
 	main.set("_modal_queue", [] as Array[Callable])
 	await remove_main()
-	# Adulto dormindo ao reabrir: boas-vindas mostra linha, fechar revela.
+	# Adulto dormindo ao reabrir: nenhuma janela, a faixa avisa e o Acordar revela.
 	state.call("dev_set_phase", "young")
 	state.call("dev_complete_growth_reqs")
 	state.call("set_sleeping", true)
@@ -133,8 +133,9 @@ func _run() -> void:
 	await start_main()
 	main.call("_flush_modals")
 	await frames()
-	check(main.get("_welcome").find_child("Line_growth", true, false) != null, "boas-vindas do sono")
-	main.get("_welcome").call("_close")
+	check(not main.get("_welcome").visible and main.get("_modal_queue").is_empty(), "dormindo não abre janela nem cerimônia")
+	check(main.get("_notice").text_on_screen() == "Ele cresceu dormindo! Acorde o Tiro.", "a faixa avisa que ele cresceu")
+	(main.find_child("WakeButton", true, false) as Button).pressed.emit()
 	await wait_card()
 	await close_card()
 	main.set("_modal_queue", [] as Array[Callable])

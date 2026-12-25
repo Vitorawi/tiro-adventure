@@ -1,12 +1,6 @@
 {
   "text": {
-    "morning": "Bom dia!",
-    "night": "Boa noite!",
-    "day": "Dia %d",
     "today": "Ver refeições",
-    "continue": "Vamos!",
-    "close_night": "Boa noite!",
-    "paw": "+1 patinha",
     "seal": "Selo do dia",
     "list": "Hoje",
     "daily_source": "Prêmio da atividade diária do filhote",
@@ -22,10 +16,7 @@
     "seed": "Semente de prêmio · +%d na próxima colheita",
     "closed": "Semanais em Dentinhos.",
     "fed_sun": "Barriga cheia!",
-    "fed_moon": "Barriga cheia!",
-    "today_label": "Hoje",
-    "tomorrow": "Amanhã",
-    "yesterday": "Ontem"
+    "fed_moon": "Barriga cheia!"
   },
   "news": [
     {

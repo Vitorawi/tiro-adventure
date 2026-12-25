@@ -1,6 +1,6 @@
 extends SceneTree
 ## F02 Parte B do "Novo fluxo": lição do painel de crescimento, aula da comida nas três faixas de hora (a primeira patinha
-## é garantida), cartela de patinhas, Boa noite do dia 1 (combinado, horário, aviso, tigela), Bom dia do dia 2, lanche,
+## é garantida), cartela de patinhas, Boa noite do dia 1 e Bom dia do dia 2 (registrados sem cartão), lanche,
 ## fome, "?" e a página do Manual. Joga pelas ações reais; os cartões saem da casca.
 ##   godot --headless --path game -s res://tests/food_lesson_test.gd
 var failures := 0
@@ -388,38 +388,23 @@ func _evening_and_morning() -> void:
 	check(report.arrival and report.first_night and report.deal.when == "amanhã" and int(report.deal.hour) == 6, "combinado: começa amanhã, de dia (6h)")
 	check(not report.has("reminder_offer"), "sem oferta de aviso")
 	var report_again: Dictionary = state.take_week_card({"kind": "night", "day": 1, "civil": int(night[0].civil)})
-	check(report_again.is_empty(), "o cartão não repete")
-	main.get("_celebration").call("show_week_card", report)
-	await wait(0.4)
-	check(shown("TomorrowEquation") and shown("WeekNightMeals") and not shown("DealNeed"), "Boa noite do dia 1: a conta de amanhã desenhada, sem frase")
-	check(not shown("DealOptions") and not shown("NotebookTab_early") and not shown("MealReminderOffer") and not shown("DealHours"), "Boa noite: sem opção de horário nem pergunta do aviso")
-	check(shown("WeekNightPaw") and shown("StoreOffer"), "Boa noite do dia 1: patinha e a dica de deixar a comida na tigela")
-	main.get("_celebration").hide()
-	await frames(2)
+	check(report_again.is_empty(), "a noite não se repete")
+	await wait(0.5)
+	check(not main.get("_celebration").visible, "Boa noite do dia 1: nada na tela")
 	# Bom dia do dia 2: o combinado de verdade e a dica da tampinha.
 	at(2, 9)
 	var morning: Array = state.week_card_candidates().filter(func(c: Dictionary) -> bool: return c.kind == "morning")
 	check(morning.size() == 1, "Bom dia do dia 2")
 	var morning_report: Dictionary = state.take_week_card(morning[0])
 	check(morning_report.first_day and morning_report.before_lunch and not morning_report.has("offer") and not morning_report.has("still_weak"), "primeiro dia de verdade, de manhã")
-	main.get("_celebration").call("show_week_card", morning_report)
-	await wait(0.4)
-	var copy: Dictionary = db.week_routine.text
-	check(main.find_child("WeekMorning", true, false) != null, "cartão do Bom dia")
-	var has_first := false
-	for label: Node in main.find_children("*", "Label", true, false):
-		if str((label as Label).text).begins_with("Hoje é o primeiro dia"):
-			has_first = true
-	check(not has_first and not shown("StoreTip"), "Bom dia direto: sem manchete, sem frase da regra, sem dica da tigela")
-	main.get("_celebration").hide()
-	await frames(2)
+	await wait(0.5)
+	check(not main.get("_celebration").visible, "Bom dia: nenhum cartão")
 	# De dia sem ✓ a comida vai para ele; com ✓ dá para deixar a da noite na tigela da folha Hoje.
 	state.inventory.add("puppy_mash", 1)
 	check(state.store_meal_error("puppy_mash") == "Ele está com fome: dê agora", "com fome a tigela não aceita")
 	check(state.feed("puppy_mash"), "Dá a comidinha do dia")
 	await wait(1.0)  # o passo que a comida cumpre se entrega sozinho (e fecha a folha aberta): espera passar
-	for member: String in ["_celebration", "_quest_reward"]:
-		(main.get(member) as CanvasLayer).hide()
+	dismiss_cards()
 	load("res://scripts/ui/meal_ui.gd").call("open_today")
 	await wait(0.5)
 	check(shown("StoreNow_puppy_mash") and shown("PawCardBox"), "folha Hoje: botão direto para guardar a papinha")

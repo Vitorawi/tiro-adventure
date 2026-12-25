@@ -3,7 +3,7 @@ extends SceneTree
 ## Rodar SEM --headless, uma vez por resolução:
 ##   godot --path game --resolution 360x780 -s res://tests/meal_day_shots.gd
 ## PNGs em build/screenshots/meal_dia_noite/. Imprime FAIL se a folha passar da tela, um botão ficar < 40 ou o potinho/guia
-## sair do lugar. A aula, o Bom dia, o Boa noite, o "?" e a linha das patinhas saem de `food_lesson_shots.gd` (mesma pasta).
+## sair do lugar. A aula, o "?" e a linha das patinhas saem de `food_lesson_shots.gd` (mesma pasta).
 var main: Node
 var state: Node
 var failures := 0
@@ -217,8 +217,6 @@ func _run() -> void:
 	_at(11, 17)
 	state.call("feed", "puppy_mash")
 	await create_timer(2.5).timeout
-	var card := main.find_child("DayComplete", true, false) as Control
-	_check(card != null and card.is_visible_in_tree() and screen.encloses(card.get_global_rect()), "Dia completo! aparece ao vivo")
 	await _save("dia_completo_ao_vivo")
 	_hide_cards()
 	# Dia completo vindo da tigela: guarda de dia, vira a metade da noite com o jogo aberto.
@@ -228,9 +226,6 @@ func _run() -> void:
 	_at(12, 15)
 	state.get("week").clock_offset += 3598.0
 	await create_timer(4.0).timeout
-	card = main.find_child("DayComplete", true, false) as Control
-	_check(card != null and card.is_visible_in_tree(), "Dia completo! da tigela aparece com o jogo aberto")
-	_check(main.find_child("DayCompleteBowl", true, false) == null and main.find_child("PawNext", true, false) == null, "Dia completo! só a conta e a cartela (sem recado da tigela nem linha de baixo)")
 	await _save("dia_completo_da_tigela")
 	_hide_cards()
 	# Sobremesa e fome.

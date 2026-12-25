@@ -1,7 +1,7 @@
 # Home nova do Tiro
 
 **Situação (25/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a e E1b prontas e publicadas juntas, porque o
-Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2, E3, E4 e E6 prontas. Falta a E5 (com outro agente).**
+Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2 a E6 prontas (a E5 ainda local).**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
@@ -139,7 +139,11 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   cartão por `Events.walk_result_requested`. Passear junto continua mostrando o cartão na hora. O postal inteiro (`AwayOpen`) abre os Passeios. As lições
   `leash_on` e `stick_give` saíram: a faixa e o balão já trazem o Dar (63 lições). Lições dos capítulos 12 a 17 com até 44 letras. Amigo em visita no
   balão (`VisitBubble`, "Oi!"): é a mesma visita da Casa do Mapa. Testes `home_walk_return_test`, `guide_layers_test`.
-- **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
+- **E5 — Noite e volta ao jogo (essencial feito em 25/12/2026)** (contrato: `etapas/E5_NOITE_E_VOLTA.md`). Abrir o jogo mostra direto o quarto:
+  o presente do dia espera na faixa dourada (`GameState.offer_daily_gift`, prêmio `daily:<data>`), Bom dia e Boa noite são registrados sem cartão
+  (as 30 moedas do dia 2 saem num aviso) e quem cresceu dormindo ganha o aviso e o Acordar pulsando. O jogo que abre com ele dormindo já começa
+  escuro, com ele deitado; tocar nele também acorda. Teste `home_return_test`; fotos 12, 13, 17 e 26 a 28 de `home_stages_shots` em
+  `build/screenshots/home_e5/`. Fora: o "Shhh" da hora de dormir e o pulinho do número do Mapa.
 - **E6 — As outras abas (essencial feito em 25/12/2026).** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos. No Mapa a pílula do
   mundo, os rostos e os selos ficam 8 px abaixo da faixa com a plaquinha (`WorldsScreen.STRIP_ROOM` 72, mais o que uma fala comprida crescer);
   quem fica 15 s parado ganha a mãozinha no Ir (`NextStep.hint_go`, uma vez por pedido, nunca junto com a do guia) e a seta só quando não há Ir à

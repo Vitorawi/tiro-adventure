@@ -2,8 +2,9 @@ extends SceneTree
 ## Medida (não é teste): quantas telas por cima do jogo aparecem na primeira semana, passo a passo.
 ## Joga a rota da semana (`helpers/week_story_route.gd`) só pelo estado e imita as decisões do `main.gd`.
 ## Regra de 26/11/2026: tela grande só para marco (crescer, fim de capítulo, achados/truques/marcos); o resto é AVISO
-## leve (Passo concluído ✓, Dia completo!, Nova foto!, nível de cozinheiro), "Novo!" é UMA folha por quadro, o capítulo
-## que termina junto com um crescimento fica só com a cerimônia e o Boa noite só abre cartão no dia da chegada.
+## leve (Passo concluído ✓, Dia completo!, Nova foto!, nível de cozinheiro).
+## Missões novas e home nova (dezembro de 2026): capítulo, presente e novidade saem na faixa do alto, e Bom dia, Boa noite
+## e boas-vindas não abrem mais nada.
 ## Antes da regra: 65 telas grandes (build/journey_screens_antes.txt).
 ## Uso: godot --headless --path game -s res://tests/journey_screens.gd  → build/journey_screens.txt
 
@@ -22,7 +23,6 @@ var toasts := {}
 var toast_total := 0
 ## Contagem por TIPO de aviso (regra dos quatro tipos): no lugar / balão do Tiro / aviso embaixo / conquista.
 var types := {"no lugar (sem texto)": 0, "balão do Tiro": 0, "aviso embaixo (texto)": 0, "conquista (dourada)": 0}
-const PLACE_LABELS := ["nova foto", "nova foto (repetida)", "passo concluído ✓", "dia completo", "boa noite (silenciosa)"]
 
 
 func _initialize() -> void:
@@ -45,7 +45,7 @@ func _type(name: String) -> void:
 
 func _notice(kind: String, detail: String) -> void:
 	notices[kind] = int(notices.get(kind, 0)) + 1
-	_type("conquista (dourada)" if kind == "cozinheiro" else "no lugar (sem texto)")
+	_type("conquista (dourada)" if kind in ["cozinheiro", "bom dia com moedas"] else "no lugar (sem texto)")
 	log.append("[%s] aviso %s · %s" % [current, kind, detail])
 
 
@@ -132,10 +132,10 @@ func _flush() -> void:
 		pass
 	elif pending_chapter > 0 and not growth_step:
 		modal = true
-		_add("capítulo completo", "%d (%d novidades dentro)" % [pending_chapter, views.size()])
+		_notice("capítulo completo (caixinha na faixa)", "%d (%d novidades dentro)" % [pending_chapter, views.size()])
 	elif not views.is_empty():
 		modal = true
-		_add("Novo! (uma folha)", "%d novidade(s): %s" % [views.size(), ", ".join(views)])
+		_notice("novidade na faixa", "%d novidade(s): %s" % [views.size(), ", ".join(views)])
 	if not growth_waits and not unlocks.is_empty():
 		state.mark_seen(unlocks)
 	if not modal and not growth_waits and not steps.is_empty():
@@ -143,7 +143,7 @@ func _flush() -> void:
 	for id: String in pending_quests:
 		for item: String in db.quests[id].get("rewards", {}).get("items", {}):
 			if db.items.get(item, {}).get("category", "") == "keepsake":
-				_add("presente", item)
+				_notice("presente na faixa", item)
 	pending_quests.clear()
 	pending_chapter = 0
 	if pending_grew != "":
@@ -155,7 +155,7 @@ func _flush() -> void:
 			if not (places.call("unlock_view", key) as Dictionary).is_empty():
 				after_views.append(key)
 		if not after_views.is_empty():
-			_add("Novo! (uma folha)", "%d depois da cerimônia: %s" % [after_views.size(), ", ".join(after_views)])
+			_notice("novidade na faixa", "%d depois da cerimônia: %s" % [after_views.size(), ", ".join(after_views)])
 		if not after.is_empty():
 			state.mark_seen(after)
 		pending_grew = ""
@@ -164,9 +164,7 @@ func _flush() -> void:
 		if report.is_empty():
 			continue
 		if candidate.kind == "morning":
-			_add("Bom dia", "dia %d" % int(candidate.day))
-		elif state.is_arrival_day(int(candidate.day)):
-			_add("Boa noite", "dia %d (chegada)" % int(candidate.day))
+			_notice("bom dia com moedas" if report.gift else "bom dia (balãozinho)", "dia %d" % int(candidate.day))
 		else:
 			_notice("boa noite (silenciosa)", "dia %d" % int(candidate.day))
 

@@ -56,6 +56,8 @@ var _known: Dictionary = {}
 var _asking := ""
 var _guided := ""  # o botão da lição que está falando
 var _asleep := false
+var _night_seen := false  # a primeira olhada (jogo abrindo com ele dormindo) vai direto ao fim
+var _wake_pulse: Tween
 var _row_ready := false
 
 
@@ -980,18 +982,23 @@ func _row_away(away: bool) -> void:
 ## Dormindo: os botões caem um a um e o "Acordar" sobe; de manhã, o contrário. Fora da tela vai direto ao fim.
 func _sync_night() -> void:
 	var sleeping := GameState.dog.sleeping
-	if sleeping == _asleep or not _row_ready:
+	_sync_wake_pulse(sleeping and GameState.growth.pending_reveal != "")
+	if not _row_ready:
+		return
+	var instant := not _night_seen or not is_visible_in_tree()
+	_night_seen = true
+	var rest := size.y - 172.0 - PetBackdrop.tab_extra(size.x)
+	_wake.position.x = (size.x - _wake.size.x) / 2.0
+	if sleeping == _asleep:
+		if sleeping and not anim.busy([_wake.get_instance_id(), ^"position:y"]): _wake.position.y = rest  # a tela mudou de tamanho
 		return
 	_asleep = sleeping
-	var instant := not is_visible_in_tree()
 	var tiles: Array[CareTile] = []
 	for child: Node in _row.get_children():
 		var tile := child as CareTile
 		if tile == null: continue
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if sleeping else Control.MOUSE_FILTER_STOP
 		if tile.visible: tiles.append(tile)
-	var rest := size.y - 172.0 - PetBackdrop.tab_extra(size.x)
-	_wake.position.x = (size.x - _wake.size.x) / 2.0
 	anim.stop([_wake.get_instance_id(), ^"position:y"])
 	if sleeping:
 		_wake.show()
@@ -1011,6 +1018,16 @@ func _sync_night() -> void:
 	anim.to(_wake, ^"position:y", rest + 230.0, 300, HomeAnim.EASE_IN)
 	get_tree().create_timer(0.3).timeout.connect(func() -> void:
 		if is_instance_valid(_wake) and not GameState.dog.sleeping: _wake.hide())
+
+
+## Cresceu dormindo: o "Acordar" pulsa até alguém tocar.
+func _sync_wake_pulse(on: bool) -> void:
+	var pulsing := _wake_pulse != null and _wake_pulse.is_valid()
+	if on and not pulsing and not Motion.reduced:
+		_wake_pulse = Motion.pulse(_wake)
+	elif not on and pulsing:
+		_wake_pulse.kill()
+		_wake.scale = Vector2.ONE
 
 
 ## O fundo PASS não deve impedir o carinho ou o balão, que são irmãos.

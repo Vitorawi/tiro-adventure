@@ -3,7 +3,7 @@ extends RefCounted
 ## Prêmios que já são do jogador e esperam o toque (a faixa dourada "Completou!"). Só dados: quem põe e quem paga é o GameState.
 ## Cada um: {id, kind, npc, title, quest, bone, main, chapter, rewards}
 ##   id      identidade estável e chave do recibo em `economy.granted` ("quest:week_eggs", "today:w:20812", "chapter:4")
-##   kind    "quest" | "today" | "recipe" | "weekly" | "challenge" | "badge" | "chapter"
+##   kind    "quest" | "today" | "recipe" | "weekly" | "challenge" | "badge" | "daily" | "chapter"
 ##   npc     quem entrega ("lais", "bloblo", ..., "tiro")
 ##   title   frase própria quando não é "Completou!" (medalhas: "Três sabores!"; "today" parcial: "Prêmio de ontem!"); senão ""
 ##   quest   id da missão ("" se não vem de missão)
