@@ -392,7 +392,7 @@ func notice_blocked() -> bool:
 ## mini-cartão aberto). Com a roda de comidas a faixa aparece só para o aviso.
 func notice_in_strip() -> bool:
 	return _hud.visible and _hud.next_step.notices_here and (not _row2_covered() or _only_food_wheel()) \
-		and PurchaseCard.current() == null and get_node_or_null("PopoverCatcher") == null
+		and PurchaseCard.current() == null and BuyBalloon.current() == null and get_node_or_null("PopoverCatcher") == null
 
 
 ## Onde o aviso de baixo TERMINA (y): logo acima da barra de abas de madeira; com folha ou bandeja de estação presa embaixo,
@@ -681,6 +681,7 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	BuyBalloon.close_current(true)
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"

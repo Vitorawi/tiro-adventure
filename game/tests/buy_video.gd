@@ -1,0 +1,204 @@
+extends SceneTree
+## Filme e fotos da compra no próprio lugar (NÃO é teste). Rodar sem --headless:
+##   godot --path game --resolution 720x1560 --disable-vsync --fixed-fps 60 -s res://tests/buy_video.gd -- --cena=casa --quadros=<pasta>
+##   godot --path game --resolution 360x780 --disable-vsync --fixed-fps 60 -s res://tests/buy_video.gd -- --cena=casa --fotos=<pasta>
+## Cenas: casa (falta moeda, volta com moedas, compra a geladeira), sitio (placas, setas, materiais), depois (o que já é
+## seu cresce), fila (espaço fechado dentro da cozinha) e mochila (sem o lugar à vista).
+
+var state: Node
+var main: Node
+var scene := "casa"
+var finger: Node2D
+var tap_at := Vector2.INF
+var tap_age := 1.0
+var folder := ""
+var photos := ""
+var recording := false
+var count := 0
+
+
+func _initialize() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--cena="):
+			scene = arg.trim_prefix("--cena=")
+		if arg.begins_with("--quadros="):
+			folder = arg.trim_prefix("--quadros=")
+			DirAccess.make_dir_recursive_absolute(folder)
+		if arg.begins_with("--fotos="):
+			photos = arg.trim_prefix("--fotos=")
+			DirAccess.make_dir_recursive_absolute(photos)
+	seed(7)
+	RenderingServer.frame_post_draw.connect(_grab)
+	_run.call_deferred()
+
+
+func _grab() -> void:
+	if not recording or folder == "":
+		return
+	root.get_texture().get_image().save_jpg("%s/%05d.jpg" % [folder, count], 0.92)
+	count += 1
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func shot(title: String) -> void:
+	if photos == "":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s_%s.png" % [photos, scene, title])
+
+
+func quiet() -> void:
+	main.set("_chapter_done", 0)
+	main.set("_announce_pending", false)
+	main.set("_modal_queue", [] as Array[Callable])
+	main.set("_photo_queue", [] as Array[String])
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+		var node: Variant = main.get(member)
+		if node is CanvasLayer:
+			node.hide()
+	var intro: Variant = main.get("_intro")
+	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
+		(intro as Node).queue_free()
+	state._mark_all_seen()
+	root.get_node("Events").sheet_close_requested.emit()
+	var dev: Variant = main.find_child("DevButton", true, false)
+	if dev is Control:
+		(dev as Control).hide()
+
+
+func room(world: String = "") -> Control:
+	return main.find_child("World_" + (world if world != "" else str(main.find_child("WorldsScreen", true, false).get("current_world"))), true, false) as Control
+
+
+## Toque de verdade, com a marca do dedo na tela.
+func tap(at: Vector2) -> void:
+	tap_at = at
+	tap_age = 0.0
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await wait(0.1)
+
+
+## Toca no "+" (ou na placa) de uma construção.
+func tap_buy(id: String) -> void:
+	var view := room()
+	for sprite: Sprite2D in view.get("_objects"):
+		if str(sprite.get_meta("sign_upgrade", "")) == id and sprite.visible:
+			await tap(view.call("world_to_screen", sprite.position - Vector2(0, sprite.texture.get_height() * sprite.scale.y * 0.5)))
+			return
+	var target := view.call("buy_sprite", id) as Sprite2D
+	var marker := target.get_node("PurchaseMarker") as Node2D
+	await tap(marker.get_global_transform_with_canvas().origin - Vector2(0, 14))
+
+
+func tap_node(id: String) -> bool:
+	var node := main.find_child(id, true, false) as Control
+	if node == null or not node.is_visible_in_tree():
+		print("SEM NO: ", id)
+		return false
+	await tap(node.get_global_rect().get_center())
+	return true
+
+
+func _build_finger() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	finger = Node2D.new()
+	layer.add_child(finger)
+	finger.draw.connect(func() -> void:
+		if tap_at == Vector2.INF or tap_age > 0.6 or folder == "":
+			return
+		var t := tap_age / 0.6
+		finger.draw_circle(tap_at, 17.0, Color(1, 1, 1, 0.75 * (1.0 - t)))
+		finger.draw_arc(tap_at, 17.0 + 22.0 * t, 0.0, TAU, 48, Color(1, 1, 1, 0.9 * (1.0 - t)), 3.0, true))
+	process_frame.connect(func() -> void:
+		tap_age += root.get_process_delta_time()
+		finger.queue_redraw())
+
+
+func _run() -> void:
+	var saver := root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	state = root.get_node("GameState")
+	state.reset()
+	state.progress.seen["intro"] = true
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	_build_finger()
+	await wait(0.5)
+	quiet()
+	_story_until("week_fridge" if scene in ["casa", "fila", "mochila"] else "main_4_materials")
+	main.call("_on_world_requested", "house" if scene in ["casa", "fila", "mochila"] else "farm", "")
+	main.call("show_screen", &"map")
+	await wait(1.2)
+	quiet()
+	await wait(0.5)
+	await call("_scene_" + scene)
+	recording = false
+	print("FILME: %d quadros" % count)
+	quit()
+
+
+## Cumpre a história até o passo pedido ficar aberto.
+func _story_until(quest: String) -> void:
+	for i in 120:
+		var id: String = state.progress.current_main_quest()
+		if id == quest or id == "" or str(root.get_node("Database").quests[id].get("shared_with", "")) == quest:
+			break
+		state.dev_complete_main_step()
+		state.progress.claimed_quests[id] = true if not state.progress.claimed_quests.has(id) else state.progress.claimed_quests[id]
+	print("PASSO: ", state.progress.current_main_quest(), " cap ", state.progress.chapter_index())
+
+
+func coins(amount: int) -> void:
+	state.coins = amount
+	state._changed()
+
+
+func _scene_casa() -> void:
+	for id: String in ["stove", "dog_bed"]:
+		state.dev_grant_upgrade(id)
+	state._mark_all_seen()
+	coins(6)
+	await wait(0.6)
+	recording = true
+	await wait(0.5)
+	await shot("0_antes")
+	await tap_buy("fridge")
+	await wait(0.12)
+	await shot("1_chegando")
+	await wait(0.35)
+	await shot("2_quase")
+	await wait(1.3)
+	await shot("3_falta")
+	await tap(Vector2(300, 300) * root.get_visible_rect().size.x / 360.0)
+	await wait(0.9)
+	await shot("4_fechou")
+	coins(52)
+	await wait(0.6)
+	await tap_buy("fridge")
+	await wait(1.6)
+	await shot("5_pode")
+	await tap_node("BuildUpgrade")
+	await wait(0.2)
+	await shot("6_moedas")
+	await wait(0.3)
+	await shot("7_moedas")
+	await wait(0.45)
+	await shot("8_cai")
+	await wait(0.12)
+	await shot("9_poeira")
+	await wait(0.4)
+	await shot("a_nova")
+	await wait(2.0)
+	await shot("b_fim")

@@ -160,6 +160,8 @@ var _held_until := 0.0
 var _sparks: Dictionary = {}
 var _places_initialized := false
 var _label_tick := 0.0
+const SPOT_ZOOM := 1.35  # quanto a câmera chega perto do que está à venda
+const SPOT_SECONDS := 0.48
 ## A bandeja de ação está arrastando um item: o mundo não move a câmera nem trata toques.
 var tray_dragging := false
 ## Toque que fechou a bandeja: some junto com o resto do gesto (não planta nem arrasta sem querer).
@@ -2642,6 +2644,78 @@ func unframe_plots() -> void:
 	_tween_camera(_unframing.center, float(_unframing.zoom), Motion.CAMERA, 170.0)
 
 
+# --- Compra no próprio lugar (`BuyBalloon` + `BuyGhost`) ---------------------------------------
+
+func zoom() -> float:
+	return _zoom
+
+
+## O desenho de uma construção nesta sala, comprada ou não (null = ela não aparece aqui).
+func buy_sprite(upgrade: String) -> Sprite2D:
+	for sprite: Sprite2D in _objects:
+		if str(sprite.get_meta("upgrade", "")) == upgrade and not sprite.has_meta("animal_station") and sprite.texture != null:
+			return sprite
+	return null
+
+
+## O que está à venda agora nesta sala (o "+" ou a placa à vista), da esquerda para a direita.
+func buy_spots() -> Array[String]:
+	var spots: Array[Sprite2D] = []
+	for sprite: Sprite2D in _objects:
+		var id := str(sprite.get_meta("upgrade", ""))
+		if id == "" or GameState.has_upgrade(id) or sprite.has_meta("animal_station"):
+			continue
+		if (sprite.get_node("PurchaseMarker") as WorldBalloon).visible or _sign_of(id) != null:
+			spots.append(sprite)
+	spots.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool: return a.position.x < b.position.x)
+	var result: Array[String] = []
+	for sprite: Sprite2D in spots:
+		var id := str(sprite.get_meta("upgrade"))
+		if id not in result and not Database.progression.upgrades[id].has("kit") and not Database.progression.upgrades[id].has("auto_grant"):
+			result.append(id)
+	return result
+
+
+func _sign_of(upgrade: String) -> Sprite2D:
+	for sprite: Sprite2D in _objects:
+		if sprite.visible and str(sprite.get_meta("sign_upgrade", "")) == upgrade:
+			return sprite
+	return null
+
+
+## O que sai da vista enquanto a coisa nova é mostrada: a placa dela e a peça que ela substitui.
+func buy_covers(upgrade: String) -> Array[Sprite2D]:
+	var result: Array[Sprite2D] = []
+	var board := _sign_of(upgrade)
+	if board != null:
+		result.append(board)
+	for sprite: Sprite2D in _objects:
+		if sprite.visible and upgrade in sprite.get_meta("hidden_by", []):
+			result.append(sprite)
+	return result
+
+
+## Os balões do mundo ("+", avisos, produção) saem da vista enquanto a compra fala, e voltam depois.
+func hush_balloons(on: bool, at_once: bool = false) -> void:
+	for member: Node in get_tree().get_nodes_in_group("world_balloons"):
+		if is_ancestor_of(member):
+			(member as CanvasItem).create_tween().tween_property(member, "modulate:a", 0.0 if on else 1.0, 0.0 if at_once or Motion.reduced else 0.16)
+
+
+## Leva a câmera até `bounds` (sala) assentar no pé de `area` (tela), chegando um pouco mais perto. `unframe_plots` devolve.
+func frame_spot(bounds: Rect2, area: Rect2) -> void:
+	if size.x <= 0.0 or size.y <= 0.0 or bounds.size.x <= 0.0:
+		return
+	_unframing.clear()
+	if _frame_back.is_empty():
+		_frame_back = {"center": (size / 2.0 - _content.position) / _zoom, "zoom": _zoom}
+	var fit := minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
+	var wanted := clampf(minf(fit, float(_frame_back.zoom) * SPOT_ZOOM), _min_zoom(), MAX_ZOOM)
+	var foot := Vector2(bounds.get_center().x, bounds.end.y)
+	var target := Vector2(area.get_center().x, area.end.y - maxf(0.0, (area.size.y - bounds.size.y * wanted) * 0.3)) - global_position
+	_tween_camera(foot - (target - size / 2.0) / wanted, wanted, SPOT_SECONDS, size.y * 0.5)
+
+
 ## Canteiro sob um ponto da sala (−1 = nenhum). Usa o losango do chão ampliado 20% (arrastar tem que ser fácil);
 ## quando dois se tocam vence o mais perto do centro. Sem losango, vale o retângulo da planta.
 func plot_at(world_point: Vector2) -> int:
@@ -3191,7 +3265,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or FramePanel.current() != null or MissionTalk.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or FramePanel.current() != null or MissionTalk.current() != null:
 		return true
 	return CardViewer.is_open() or AlbumScreen.is_open()
 
