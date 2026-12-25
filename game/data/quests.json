@@ -142,7 +142,8 @@
     "chapter": 1,
     "order": 50,
     "go": {
-      "world": "house"
+      "world": "house",
+      "place": "buy:dog_bed"
     }
   },
   "lais_growth": {
@@ -216,7 +217,8 @@
     "chapter": 1,
     "order": 120,
     "go": {
-      "world": "house"
+      "world": "house",
+      "place": "buy:stove"
     }
   },
   "lais_fishing": {

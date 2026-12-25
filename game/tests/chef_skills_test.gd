@@ -238,18 +238,8 @@ func test_tutorial() -> void:
 	await create_timer(1.0).timeout
 	check(guide.get("active") == "recipe_book" and guide.get("step") == 0, "abrir o Livro dispara a lição (%s/%s)" % [str(guide.get("active")), str(guide.get("step"))])
 	for index in 4:
-		var accept := main.find_child("VoiceNext", true, false) as Control
-		if accept == null or not accept.is_visible_in_tree():
-			accept = main.find_child("TutorialAccept", true, false) as Control
-		check(accept != null and accept.is_visible_in_tree(), "Entendi no passo %d" % (index + 1))
-		if accept == null:
-			break
-		for pressed: bool in [true, false]:
-			var touch := InputEventScreenTouch.new()
-			touch.position = accept.get_global_rect().get_center()
-			touch.pressed = pressed
-			root.push_input(touch, true)
-		await create_timer(0.8).timeout
+		check(await load("res://tests/helpers/strip_player.gd").leu(self, guide), "a fala do passo %d segue sozinha" % (index + 1))
+		await create_timer(0.3).timeout
 	check(bool(state.get("week").tutorial.get("recipe_book", {}).get("done", false)), "a lição termina e fica registrada")
 	check(guide.get("active") != "recipe_book" or not guide.visible, "o balão some depois do último passo")
 	# O Manual de tutoriais lista a página no capítulo 8.

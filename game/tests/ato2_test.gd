@@ -112,9 +112,11 @@ func _run() -> void:
 	check(shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "só Tiro e Mapa no rodapé")
 	check(not shown("CoinsPill"), "sem pílula de moedas")
 
-	# Passo 9: o Sítio. A mão aponta Mapa, depois a pílula do mundo e o cartão do Sítio.
+	# Passo 9: o Sítio. Um toque só: o Ir da faixa. A mãozinha aponta para ele se a pessoa demora.
 	await create_timer(0.6).timeout
-	check(lesson_shown("go_farm"), "a mão ensina o caminho até o Sítio")
+	check(not lesson_shown("go_farm"), "o Ir já está na faixa: a mão não aparece logo")
+	await create_timer(2.4).timeout
+	check(lesson_shown("go_farm"), "demorou 2 s: a mão aponta o Ir")
 	main.call("show_screen", &"map")
 	await frames(4)
 	check(shown("MapButton"), "com dois mundos abertos aparece a pílula do mundo")
@@ -168,11 +170,11 @@ func _run() -> void:
 		if marker != null and marker.visible and sprite.get_meta("upgrade", "") != "stove":
 			other_markers += 1
 	check(other_markers == 0, "nenhum outro + na Casa antes do capítulo 2 (%d)" % other_markers)
-	check(not lesson_shown("place_stove"), "a mão do fogão não aparece logo: o gesto já foi ensinado")
+	check(not lesson_shown("place_stove"), "a mão do fogão não aparece logo: o Ir já está na faixa")
 	var guide := node("WeekTutorial")
 	guide.get("_idle_since")["place_stove"] = Time.get_ticks_msec() - 9000
 	await create_timer(0.5).timeout
-	check(lesson_shown("place_stove"), "se a pessoa demora, a mão aponta o + do fogão")
+	check(lesson_shown("place_stove"), "se a pessoa demora, a mão aponta o Ir")
 	check(state.buy_upgrade("stove") == "", "colocar o fogão")
 	check(state.inventory.count("stove_gift") == 0 and state.coins == coins_start, "gastou o fogãozinho e nenhuma moeda")
 	await claim("place_stove")

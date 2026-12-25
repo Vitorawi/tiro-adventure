@@ -1,7 +1,7 @@
 # Home nova do Tiro
 
 **Situação (25/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a e E1b prontas e publicadas juntas, porque o
-Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. Próxima: E2.**
+Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2 pronta (local). Próxima: E3.**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
@@ -119,7 +119,12 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   capítulo 1 até a caminha: a tela nasce só com o Tiro e cada botão chega na hora de usar; o guia
   vira faixa + mãozinha; `welcome` (hoje só o passeio pela tela) e `lais_play` passam a entregar sozinhos (`auto_claim`), como os
   outros passos da casa já fazem; saem as lições `home_tour`, `missions` e `home_claim`.
-- **E2 — A primeira ida ao Sítio e a volta.** Horta, fogão, papinha, aula da comida e virar Filhotinho com a mesma voz.
+- **E2 — A primeira ida ao Sítio e a volta (feita em 25/12/2026).** Horta, fogão, papinha, aula da comida e virar Filhotinho com a mesma voz
+  (contrato: `etapas/E2_SITIO.md`). "Pular" e "Entendi" saíram do jogo inteiro: a fala de leitura segue sozinha (2,5 a 5 s) e a de um gesto
+  devolve a faixa ao pedido depois de 9 s, com a mãozinha no lugar. Alvo novo `@ir` (`NextStep.go_rect`): a mãozinha aponta o Ir da faixa, só
+  no pedido da própria lição; ninguém mais procura mundo na lista. Horta: cenoura, batata logo em seguida, colher; a caixa de sementes fecha ao
+  colher e o cesto passa em quem pediu antes da Mochila (`FarmHands.offer`, `FarmFx.asker_*`). `place_stove` e `lais_bed` abrem a janela já no
+  primeiro Ir. Número do Mapa só depois da primeira refeição. Na aba Missões a lição não põe texto. Primeiro dia: **43 → 36 toques**.
 - **E3 — A rotina (capítulos 2 a 11).** Comida de dia e de noite, desejos, chegada do Álbum e do caderninho, presentes, Quintal
   saindo do botão Brincar.
 - **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.

@@ -100,7 +100,6 @@ func run() -> void:
 			await tap_at(rect.get_center())
 			await wait_ui(0.85)
 		check(shown("garden") and guide.get("step") == 1, "Tocar na terra leva ao passo da semente (%s / %d, %s)" % [guide.get("active"), guide.get("step"), str(rect)])
-		check(not guide.get("_skip").visible, "sem Pular no primeiro dia")
 		await wait_ui(0.6)
 		await snap("02b_caixa")
 		check(hint().visible and voice() == "", "com a caixa de sementes a faixa recolhe: balãozinho")
@@ -120,7 +119,7 @@ func run() -> void:
 			check(state.progress.stat("plant:carrot") > 0, "Tocar no cartão planta de verdade")
 			state.advance_clock(float(state.crop_seconds(plot, "carrot")) + 1.0)
 			await wait_ui()
-			check(shown("garden") and guide.get("step") == 2, "A guia espera a colheita")
+			check(shown("garden") and guide.get("step") == 2, "Com a cenoura na terra, a guia já aponta a batata (%s)" % guide.get("step"))
 			await tap(find("CloseBox"))
 			await tap_at(center)
 			check(state.progress.stat("harvest:carrot") == 1, "Colher pelo guia, sem véu no caminho")
@@ -166,12 +165,9 @@ func run() -> void:
 	state._changed()
 	await wait_ui(0.8)
 	check(shown("missions") and voice() == "Suas missões ficam aqui!", "o balão das Missões vem depois do Filhotinho, na faixa (%s / %s)" % [guide.get("active"), voice()])
-	var next := find("VoiceNext")
-	check(next != null and not hint().visible, "com o Entendi da própria faixa")
-	if next:
-		await tap(next)
-	await wait_ui(0.4)
-	check(state.week.tutorial.get("missions", {}).get("done", false), "Entendi guardou o balão das Missões")
+	check(not hint().visible, "sem balãozinho junto")
+	await wait_ui(3.2)
+	check(state.week.tutorial.get("missions", {}).get("done", false) and voice() == "", "a fala de leitura some sozinha e fica guardada")
 	check(state.food_lesson_done() and not shown("clock"), "A aula da comida (F02B) explicou o relogio: a licao antiga nao repete")
 	route.crop("carrot", 4)
 	route.ok(state.sell("carrot", 4, "farm"), "Vender cenouras")
@@ -220,10 +216,7 @@ func run() -> void:
 	await until_visible("BuyItem")
 	if true:
 		check(shown("coop"), "Ir abre a banca com o foco no kit (%s)" % guide.get("active"))
-		await clean_guide("coop", true)
-		check(guide.get("_skip").visible, "do segundo dia em diante, fora da aba Tiro, o Pular continua")
-		await tap(find("TutorialSkip", guide))
-		check(state.week.tutorial.get("coop", {}).get("skipped", false), "Pular grava apenas o tutorial")
+		await clean_guide("coop")
 		await tap(find("BuyItem"))
 		check(state.has_upgrade("chicken_coop"), "Comprar monta o galinheiro pelo fluxo normal")
 		if not state.has_upgrade("chicken_coop"):
@@ -271,7 +264,7 @@ func run() -> void:
 	manual.open("tutorials")
 	await wait_ui()
 	var notebook := find("WeekTutorialManual")
-	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 65, "Manual reúne todas as lições, inclusive puladas (65: 36 da semana + 29 da Praça e mata)")
+	check(notebook != null and notebook.find_children("TutorialReview_*", "", true, false).size() == 65, "Manual reúne todas as lições (65: 36 da semana + 29 da Praça e mata)")
 	var review := find("TutorialReview_garden")
 	if review:
 		await tap(review)
@@ -279,7 +272,7 @@ func run() -> void:
 		await snap("08_manual")
 	var snapshot: Dictionary = JSON.parse_string(JSON.stringify(state.to_dict()))
 	state.from_dict(snapshot)
-	check(state.week.tutorial.get("coop", {}).get("skipped", false), "O save conserva lições puladas")
+	check(state.week.tutorial.get("missions", {}).get("done", false), "O save conserva as lições vistas")
 	print("WEEK TUTORIAL TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(int(failures != 0))
 
@@ -301,12 +294,12 @@ func hand() -> Control:
 	return guide.get("_hand")
 
 
-## Lição na tela: nada escurece, a frase está na faixa OU no balãozinho e, no primeiro dia, não há "Pular".
-func clean_guide(id: String, skip: bool = false) -> void:
+## Lição na tela: nada escurece, a frase está na faixa OU no balãozinho, e não existe "Pular" nem "Entendi".
+func clean_guide(id: String) -> void:
 	await wait_ui(0.8)
 	check(main.find_children("Veil_*", "ColorRect", true, false).is_empty(), id + ": sem véu")
 	check((voice() != "") != hint().visible, id + ": a frase na faixa ou no balãozinho (%s / %s)" % [voice(), hint().visible])
-	check(guide.get("_skip").visible == skip, id + ": Pular %s" % skip)
+	check(["TutorialSkip", "TutorialAccept"].all(func(name: String) -> bool: return main.find_child(name, true, false) == null), id + ": sem Pular nem Entendi")
 
 
 func open_main() -> void:
@@ -428,11 +421,9 @@ func settle_cards() -> void:
 		await dismiss()
 
 
-## Toca em Entendi da aula e espera o proximo toque (eat); 0 = a aula terminou.
+## Espera o próximo toque da aula, que segue sozinha; 0 = a aula terminou.
 func lesson_next(guide_node: Node, expected: int) -> void:
 	await wait_ui(0.6)
-	if expected == 0 and int(guide_node.get("beat")) == 3:
-		guide_node.call("_on_next")  # o mesmo que tocar em Entendi (o toque de verdade já é coberto pelo food_lesson_test)
 	for i in 30:  # a fala da patinha segue sozinha
 		if int(guide_node.get("beat")) == expected:
 			return

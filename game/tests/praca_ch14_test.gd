@@ -1,7 +1,7 @@
 extends "res://tests/praca_ch13_test.gd"
 ## Capítulo 14 inteiro pela interface (toques reais no guia, no Ir, na bandeja do Fred, no passeio da trilha e na bandeja
 ## do Bosque): O Fred -> um petisco para o Fred -> um passeio novo: a trilha (Passear junto, com a Nina) -> conhecer o Guia
-## no Bosque -> Conhecer o Bosque (Entendi ×3) -> madeira (Buscar) -> pedrinhas -> o capítulo 15 começa.
+## no Bosque -> Conhecer o Bosque (falas ×3) -> madeira (Buscar) -> pedrinhas -> o capítulo 15 começa.
 ##   godot --headless --path game -s res://tests/praca_ch14_test.gd
 
 const ORDER14 := ["trail_fred", "trail_fred_treat", "trail_walk", "park_forest_tour", "trail_wood", "trail_pebbles"]
@@ -56,7 +56,7 @@ func _data() -> void:
 	for pair: Array in [["forest_tour", "park_forest_tour"], ["wood_gather", "guide_wood"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 14, "lição %s presa a %s" % [pair[0], pair[1]])
-	check(by_id.forest_tour.steps.size() == 3 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem três Entendi no lugar do Bosque")
+	check(by_id.forest_tour.steps.size() == 3 and str(by_id.forest_tour.steps[0].target) == "@place_trees", "o tour do Bosque tem três falas no lugar do Bosque")
 	check(str(by_id.wood_gather.steps[0].target) == "Material_wood", "a lição da madeira aponta Buscar")
 
 
@@ -137,7 +137,7 @@ func _story() -> void:
 	await create_timer(1.5).timeout
 	_quiet()
 
-	# 4. O Guia: conhece-se no Bosque (a primeira conversa é a apresentação); depois os três Entendi do lugar.
+	# 4. O Guia: conhece-se no Bosque (a primeira conversa é a apresentação); depois as três falas do lugar.
 	load("res://scripts/ui/places.gd").call("open_npc", "guide")
 	await create_timer(0.5).timeout
 	await _snap("guia_bosque")
@@ -161,7 +161,7 @@ func _story() -> void:
 		await _guide_ok(guide, "bosque_%d" % n)
 		if guide == null:
 			return
-		check(_stat("forest_tour") == 0, "o tour só conta no último Entendi (passo %d)" % n)
+		check(_stat("forest_tour") == 0, "o tour só conta na última fala (passo %d)" % n)
 		await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()

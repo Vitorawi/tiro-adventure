@@ -12,7 +12,7 @@ const ASKS := {
 	"MoodBubble": "fala do Tiro", "GiveGift": "botão Dar",
 	"NotebookNewBadge": "selo do caderninho", "AlbumNewBadge": "selo do Álbum", "CollectWalk": "achados do passeio",
 	"NpcMapBadge": "selo do Mapa", "PetNewDot": "ponto na aba Tiro", "BagGiftDot": "ponto na Mochila", "Toast": "aviso",
-	"TutorialHand": "mão do guia", "TutorialBalloon": "balão do guia", "WeekTutorialHint": "dica do guia", "TutorialSkip": "Pular",
+	"TutorialHand": "mão do guia", "TutorialBalloon": "balão do guia", "WeekTutorialHint": "dica do guia",
 }
 
 var state: Node
@@ -85,14 +85,14 @@ func claim(id: String) -> void:
 	clear_modals()
 
 
-## Aperta "Entendi" enquanto o guia só explica, para a captura mostrar o passo em que a pessoa faz alguma coisa.
+## Passa as falas em que o guia só explica, para a captura mostrar o passo em que a pessoa faz alguma coisa.
 func accept_lesson() -> void:
 	for turn: int in 3:
-		var accept := node("TutorialAccept") as BaseButton
-		if accept == null or not accept.is_visible_in_tree():
+		var guide := node("WeekTutorial")
+		if guide == null or not guide.visible or not bool(guide.call("_reading")):
 			return
-		accept.pressed.emit()
-		await wait(0.9)
+		await load("res://tests/helpers/strip_player.gd").leu(self, guide)
+		await wait(0.5)
 
 
 func pet() -> void:
@@ -215,6 +215,19 @@ func _later() -> void:
 	state.call("dev_refresh_wishes")
 	await pet()
 	await shot("11_dentinhos_presente", 1.2)
+	# A coleira por dar, com o guia ligado: na aba Missões a lição não pode cobrir os pedidos com texto.
+	if wants("18_missoes_coleira"):
+		state.get("prizes").reset()
+		state.get("news").clear()
+		(node("WeekTutorial") as Control).set_process(true)
+		main.call("show_screen", &"tasks")
+		for _i in 7:  # Boa noite e outros cartões do pulo no tempo não interessam aqui
+			clear_modals()
+			await wait(0.5)
+		await shot("18_missoes_coleira", 0.3)
+		(node("WeekTutorial") as Control).set_process(false)
+		(node("WeekTutorial") as Control).hide()
+		await pet()
 	state.get("dog").set("sleeping", true)
 	state.call("_changed")
 	await shot("12_dormindo", 1.2)

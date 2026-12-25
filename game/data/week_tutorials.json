@@ -93,7 +93,8 @@
         },
         {
           "target": "BuildUpgrade",
-          "say": "É presente: toque em Colocar."
+          "say": "É presente: toque em Colocar.",
+          "mute": true
         }
       ],
       "done": "owned:dog_bed",
@@ -128,6 +129,11 @@
         {
           "target": "HudAvatar",
           "say": "Ele está pronto! Toque na carinha dele."
+        },
+        {
+          "target": "GrowBubble",
+          "say": "Toque no balão dele.",
+          "mute": true
         },
         {
           "target": "GrowButton",
@@ -168,20 +174,14 @@
       "text": "Toque em Mapa, depois no nome do lugar e escolha o Sítio.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "A vovó quer te conhecer! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_farm",
-          "say": "Toque no Sítio."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         }
       ],
       "done": "open:farm",
-      "quest": "lais_farm"
+      "quest": "lais_farm",
+      "idle": 2
     },
     {
       "id": "meet_bloblo",
@@ -191,16 +191,9 @@
       "text": "No Sítio, toque na vovó Bloblo para conversar com ela.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "A vovó quer te conhecer! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_farm",
-          "say": "Toque no Sítio."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "@npc_bloblo",
@@ -226,8 +219,12 @@
           "say": "Toque na cenoura."
         },
         {
+          "target": "Tile_potato",
+          "say": "Agora a batata!"
+        },
+        {
           "target": "@harvest",
-          "say": "Passe o dedo para colher."
+          "say": "Cresceu! Passe o dedo para colher."
         }
       ],
       "done": "harvest",
@@ -244,7 +241,7 @@
       "format": "balloon",
       "text": "A Mochila guarda tudo o que você colhe e ganha.",
       "anchor": "BagTab",
-      "say": "Guardei a colheita na sua Mochila!",
+      "say": "Guardei tudo na sua Mochila!",
       "after": "harvest",
       "quest": "lais_first_crops",
       "npc": "lais",
@@ -258,29 +255,19 @@
       "text": "No Mapa, toque no + do fogão e depois em Colocar. É um presente da vovó: não custa nada.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "Agora o fogão! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_house",
-          "say": "Toque na Casa: o fogão fica lá."
-        },
-        {
-          "target": "@buy_stove",
-          "say": "O fogão vai no +."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "BuildUpgrade",
-          "say": "É presente: toque em Colocar."
+          "say": "É presente: toque em Colocar.",
+          "mute": true
         }
       ],
       "done": "owned:stove",
       "quest": "place_stove",
-      "idle": 8,
+      "idle": 2,
       "resume": {
         "world": "house",
         "place": "buy:stove"
@@ -294,8 +281,14 @@
       "text": "Picar, mexer e montar: o balão do Tiro e a mãozinha mostram cada gesto. Mais estrelas reduzem o tempo.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "TogetherButton",
-          "say": "Vamos cozinhar juntos! Toque aqui."
+          "say": "Toque em Cozinhar junto.",
+          "mute": true
         }
       ],
       "resume": {
@@ -1065,9 +1058,14 @@
       "title": "Sol e lua",
       "format": "balloon",
       "text": "Sol e lua: as comidinhas do dia.",
-      "steps": [{"target": "MealDay", "say": "Sol e lua: toque nas tigelas."}],
+      "steps": [
+        {
+          "target": "MealDay",
+          "say": "Sol e lua: toque nas tigelas."
+        }
+      ],
       "anchor": "MealDay",
-      "say": "Sol e lua: as comidinhas do dia.",
+      "say": "Sol e lua: toque nas tigelas.",
       "after_quest": "first_meal",
       "after": "food_lesson_done",
       "done": "open:meal_today",

@@ -5,13 +5,13 @@ extends TutorialGuide
 ##    2,5 s depois a lição conclui sozinha. Some se o painel fechar antes (e volta na próxima abertura).
 ##  - "food": aula da comida (passo `week_story.json → food_lesson.quest`): 1 levar a papinha à boca → 2 "uma patinha!"
 ##    na faixa por 3,5 s, com a patinha voando ao rostinho → 3 (só do Filhotinho em diante) o painel Crescer na linha
-##    das patinhas, com "Entendi".
+##    das patinhas, por 4 s.
 ## As falas ficam em `week_story.json → food_lesson`. O passo salvo da aula é do `GameState` (`food_lesson_data`): fechar o
-## jogo no meio retoma no mesmo toque. Nós: `LessonGuide`, `TutorialVeil` (só o contorno), `LessonHint`, `LessonNext`,
-## `LessonPaw`.
+## jogo no meio retoma no mesmo toque. Nós: `LessonGuide`, `TutorialVeil` (só o contorno), `LessonHint`, `LessonPaw`.
 
 const GROWTH_SECONDS := 2.5
 const PAW_SECONDS := 3.5
+const CARD_SECONDS := 4.0
 
 static var current: LessonGuide
 
@@ -36,7 +36,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_focus(false)
-	_build_hint("LessonHint", "LessonNext", _on_next)
+	_build_hint("LessonHint")
 	_build_hand(self)
 	visibility_changed.connect(func() -> void:
 		if not visible: _hush(main))
@@ -128,6 +128,7 @@ func _enter(next_beat: int) -> void:
 			3:
 				_text = str(story.grow)
 				_retry = 0.8
+				_left = CARD_SECONDS
 				GrowthUi.open("days")
 	_label.text = _text
 	_reset_hand()
@@ -135,13 +136,13 @@ func _enter(next_beat: int) -> void:
 	show()
 
 
-## A fala de leitura acabou: a do crescimento conclui a lição; a da patinha vai à cartela (ou termina).
+## A fala de leitura acabou: a do crescimento conclui a lição; a da patinha vai à cartela; a da cartela termina a aula.
 func _after_reading() -> void:
 	if kind == "growth":
 		WeekTutorial.finish("growth_lesson")
 		GameState.note_growth_lesson()
 		_stop()
-	elif _has_days_row():
+	elif beat < 3 and _has_days_row():
 		# A cartela só existe do Filhotinho em diante; antes, o painel é apresentado pela lição dele.
 		_enter(3)
 	else:
@@ -184,13 +185,8 @@ func _tick_food() -> void:
 func _reveal_paw_card() -> void:
 	var card := main.find_child("PawCard", true, false) as Control
 	var scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
-	if card != null and scroll != null and card.is_visible_in_tree():
+	if card != null and scroll != null and card.is_visible_in_tree() and scroll.is_ancestor_of(card):
 		scroll.ensure_control_visible(card)
-
-
-func _on_next() -> void:
-	if kind == "food" and beat == 3:
-		_finish_food()
 
 
 ## Volta ao repouso: nada na tela, esperando a próxima chance de começar.
@@ -306,11 +302,10 @@ func _layout() -> void:
 		_hand.rest()  # fala de leitura: não há gesto para mostrar
 	if _strip_free(main):
 		_hint.hide()
-		_speak(_strip_of(main), str(Database.week_story.food_lesson.get("npc", "lais")), _text, "")
+		_speak(_strip_of(main), str(Database.week_story.food_lesson.get("npc", "lais")), _text)
 		return
 	_hush(main)
 	_hint.show()
-	_accept.visible = kind == "food" and beat == 3
 	var width := minf(300.0, screen.x - 28.0)
 	_hint.size.x = width
 	var height := _hint.get_combined_minimum_size().y

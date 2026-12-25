@@ -74,11 +74,9 @@ func menu(route: String, name: String) -> void:
 	events.sheet_requested.emit("Passeios", panel)
 	await pause(6.0)
 	await shot(name)
-	var accept := main.find_child("TutorialAccept", true, false) as Button
-	if accept != null and accept.is_visible_in_tree():
-		accept.pressed.emit()
+	if await load("res://tests/helpers/strip_player.gd").leu(self, main.find_child("WeekTutorial", true, false)):
 		await pause(1.0)
-		await shot(name + "_depois_do_entendi")
+		await shot(name + "_depois_da_fala")
 	events.sheet_close_requested.emit()
 	await pause(0.5)
 

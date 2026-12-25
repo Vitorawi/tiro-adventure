@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capítulo 12 inteiro pela interface (toques reais nos botões do guia, no Ir, no painel de passeios e na carta do álbum):
-## coleira -> a ida a pé -> Conhecer a Praça (Entendi ×2) -> Nina -> primeiro passeio -> A coragem do Tiro (régua, Entendi ×3)
+## coleira -> a ida a pé -> Conhecer a Praça (falas ×2) -> Nina -> primeiro passeio -> A coragem do Tiro (régua, falas ×3)
 ## -> A foto do passeio (Álbum, carta fechada) -> o capítulo 13 começa na Pipoca.
 ##   godot --headless --path game -s res://tests/praca_ch12_test.gd
 
@@ -96,16 +96,8 @@ func _guide_ok(guide: Node, label: String) -> void:
 
 
 func _accept(guide: Node) -> void:
-	# Um aviso passa na frente da fala na mesma faixa (M1b, tabela 1): o Entendi volta quando ele acaba.
-	var accept := _guide_button(guide)
-	for i in 80:
-		if accept != null and accept.is_visible_in_tree():
-			break
-		await create_timer(0.1).timeout
-		accept = _guide_button(guide)
-	check(accept != null and accept.is_visible_in_tree(), "Entendi visível")
-	if accept != null:
-		accept.pressed.emit()
+	# Sem botão: a fala de leitura segue sozinha (um aviso na mesma faixa a faz esperar).
+	check(await load("res://tests/helpers/strip_player.gd").leu(self, guide), "a fala de leitura segue sozinha")
 
 
 ## Aperta a pílula do passo e o "Ir" do cartão, como a pessoa.
@@ -120,12 +112,6 @@ func _pill_go(lesson: String = "") -> void:
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
-
-
-## O "Entendi": o da faixa do topo, ou o do balãozinho.
-func _guide_button(guide: Node) -> Button:
-	var voice := main.find_child("VoiceNext", true, false) as Button
-	return voice if voice != null and voice.is_visible_in_tree() else guide.find_child("TutorialAccept", true, false) as Button
 
 
 func _tap(control: Control) -> void:
@@ -260,12 +246,12 @@ func _story() -> void:
 	check(not bool(_progress().call("npc_visible", "nina")), "a Nina ainda não está na Praça")
 	check(int(_progress().call("stat", "park_tour")) == 0, "o tour ainda não contou")
 
-	# 2. Conhecer a Praça: o guia aponta o portão e a trilha, cada um com Entendi.
+	# 2. Conhecer a Praça: o guia aponta o portão e a trilha, uma fala para cada.
 	var guide := await _wait_guide("park_tour", 0)
 	_guide_ok(guide, "tour portão")
 	if guide == null:
 		return
-	check(_main() == "park_tour", "o passo só termina no Entendi final")
+	check(_main() == "park_tour", "o passo só termina na última fala")
 	await _accept(guide)
 	guide = await _wait_guide("park_tour", 1)
 	_guide_ok(guide, "tour trilha")

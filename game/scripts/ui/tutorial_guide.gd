@@ -16,7 +16,6 @@ var _hand: GuideHand
 var _pulse: Tween
 var _hint: PanelContainer
 var _label: Label
-var _accept: Button
 var _said: Array = []
 
 
@@ -63,8 +62,9 @@ func _build_balloon(host: Node, npc: String, portrait_size := 96.0) -> void:
 	_balloon_label = ProgressionUi.npc_header(_balloon, npc, "", true, true, portrait_size)
 
 
-## Balãozinho de uma fala, para quando a faixa do topo está recolhida. O botão só aparece nas falas de leitura.
-func _build_hint(node_name: String, accept_name: String, on_accept: Callable) -> void:
+## Balãozinho de uma fala, para quando a faixa do topo está recolhida. Nenhuma lição tem botão: a fala de leitura
+## segue sozinha.
+func _build_hint(node_name: String) -> void:
 	_hint = PanelContainer.new()
 	_hint.name = node_name
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,9 +88,6 @@ func _build_hint(node_name: String, accept_name: String, on_accept: Callable) ->
 	_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_label)
-	_accept = StepCardUi.go_button("Entendi", on_accept)
-	_accept.name = accept_name
-	row.add_child(_accept)
 	_hint.hide()
 
 
@@ -154,13 +151,18 @@ func _strip_free(shell: Control) -> bool:
 		and shell.get_node_or_null("PopoverCatcher") == null and not (is_instance_valid(map) and map.is_visible_in_tree())
 
 
-func _speak(strip: NextStep, npc: String, text: String, button: String) -> void:
-	var said := [npc, text, button]
+func _speak(strip: NextStep, npc: String, text: String) -> void:
+	var said := [npc, text]
 	if _voice_owner == self and said == _said and strip.has_voice():
 		return
 	_voice_owner = self
 	_said = said
-	strip.show_voice(npc, text, button)
+	strip.show_voice(npc, text)
+
+
+## Quanto tempo uma fala de leitura fica à vista antes de seguir sozinha.
+static func reading_seconds(text: String) -> float:
+	return clampf(1.4 + 0.06 * text.length(), 2.5, 5.0)
 
 
 func _hush(shell: Control) -> void:

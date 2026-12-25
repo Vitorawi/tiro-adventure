@@ -230,9 +230,8 @@ func _run() -> void:
 		check(guide != null and str(guide.get("active")) == "walk_choice" and int(guide.get("step")) == n, "guia no passo %d do painel" % n)
 		await create_timer(0.4).timeout
 		await shot(names[n], 0.3)
-		var accept := guide.find_child("TutorialAccept", true, false) as Button if guide != null else null
-		if n < 2 and accept != null:
-			accept.pressed.emit()
+		if n < 2 and guide != null:
+			await load("res://tests/helpers/strip_player.gd").leu(self, guide)
 			await create_timer(0.3).timeout
 	var junto := main.find_child("LeashGo_park_loop", true, false) as Button
 	check(junto != null, "botão Passear junto no painel")

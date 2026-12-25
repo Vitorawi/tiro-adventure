@@ -44,3 +44,21 @@ static func ir(tree: SceneTree, main: Node) -> bool:
 			" bloqueios=", main.get("_row2_blockers"), " folha=", (main.get_node("Sheet") as Control).call("is_open"), " semana=", main.call("_week_card_waits_for_growth"),
 			" fila=", (main.get("_modal_queue") as Array).size())
 	return false
+
+
+## A pessoa leu: a fala de leitura do guia segue sozinha; aqui só se adianta o tempo dela, no caminho de verdade (com um
+## aviso na frente ela espera). false = não apareceu fala de leitura, ou ela não seguiu.
+static func leu(tree: SceneTree, guide: Node) -> bool:
+	var before := ""
+	for i in 100:
+		if not is_instance_valid(guide):
+			return before != ""
+		var now := "%s:%d:%s" % [guide.get("active"), int(guide.get("step")), guide.get("visible")]
+		if before != "" and now != before:
+			return true
+		if before == "" and bool(guide.get("visible")) and bool(guide.call("_reading")):
+			before = now
+		if before != "":
+			guide.set("_left", 0.0)
+		await tree.create_timer(0.1).timeout
+	return false

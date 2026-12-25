@@ -19,12 +19,6 @@ var chapters: Array[int] = []
 var finished: Array[Dictionary] = []
 
 
-## O "Entendi": o da faixa do topo, ou o do balãozinho.
-func _guide_button(guide: Node) -> Button:
-	var voice := main.find_child("VoiceNext", true, false) as Button
-	return voice if voice != null and voice.is_visible_in_tree() else guide.find_child("TutorialAccept", true, false) as Button
-
-
 func _initialize() -> void:
 	_run.call_deferred()
 	create_timer(280.0).timeout.connect(func() -> void:
@@ -157,6 +151,8 @@ func _give_leash() -> void:
 	check(not bool(main.get_node("Sheet").call("is_open")), "a tela da coleira fechou")
 	check(main.find_child("ModalCard", true, false) == null, "a coleira não abre convite: a faixa traz o próximo pedido")
 	_rest()
+	main.call("show_screen", &"pet")  # a Mochila não tem a faixa: o próximo pedido está na tela do Tiro e no Mapa
+	await create_timer(0.6).timeout
 	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "o Ir da faixa leva à Praça")
 	await frames(8)
 	var walk := game()
@@ -261,9 +257,8 @@ func _chapter_twelve() -> void:
 		if guide == null or str(guide.get("active")) != "walk_choice":
 			break
 		seen_steps.append(int(guide.get("step")))
-		var accept := _guide_button(guide)
-		if round < 2 and accept != null and accept.is_visible_in_tree():
-			accept.pressed.emit()
+		if round < 2:
+			await load("res://tests/helpers/strip_player.gd").leu(self, guide)
 	check(seen_steps == [0, 1, 2], "o guia aponta Passear junto, depois Deixar, depois os dois: %s" % [seen_steps])
 	if junto_button == null:
 		return

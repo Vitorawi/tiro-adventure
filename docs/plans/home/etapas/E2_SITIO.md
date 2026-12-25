@@ -88,6 +88,7 @@ junto; não pôr véu; não pôr texto novo onde a mãozinha basta; não refazer
   refeição; todo `say` de lição de dia 1 com até 44 letras.
 - `tests/home_first_day_walk.gd` acerta o que mudou (prêmio agora se pega no Mapa; sem Entendi) e termina em **OK**. Contar os toques antes e
   depois e escrever os dois números aqui.
+  **Medido em 25/12/2026: 43 toques antes (108 s, 42 fotos) → 36 depois (95 s, 36 fotos), OK em 360×780; 37 em 390×844.**
 - Existentes: `week_tutorial_test` (linha 220 toca no Pular), `food_lesson_test`, `ato1_test`, `ato2_test`, `ato3_help_test`, `seed_box_test`, `farm_view_test`,
   `next_step_test`, `home_strip_test`, `strip_prize_test`, `chef_skills_test`, `praca_ch12_test`, `praca_ch13_test`, `praca_nina_test` (procuram o Entendi), `guide_hand_test`,
   `growth_ui_test`, `texts_test`, `text_budget_test`, `content_test`.
