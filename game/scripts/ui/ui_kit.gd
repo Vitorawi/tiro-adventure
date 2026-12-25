@@ -88,6 +88,7 @@ static func fit_sprite(sprite: Sprite2D, texture: Texture2D, px: float) -> void:
 
 ## Controles lisos: cache próprio, sem mudar a filtragem dos itens pixel.
 static func ctl_icon(name: String) -> Texture2D:
+	if name == "lock": return Padlock.WHOLE  # um cadeado só no jogo inteiro: o ilustrado
 	if not _ctl_cache.has(name):
 		var path := CTL_DIR + name + ".svg"
 		_ctl_cache[name] = load(path) if ResourceLoader.exists(path) else null
@@ -95,6 +96,7 @@ static func ctl_icon(name: String) -> Texture2D:
 
 
 static func ctl(name: String, px: int = 20, color: Color = Palette.INK_SOFT) -> TextureRect:
+	if name == "lock": return icon(Padlock.WHOLE, px + 4)  # colorido, sem tinta; o desenho é mais estreito que a caixa
 	var result := icon(ctl_icon(name), px)
 	result.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	result.self_modulate = color
@@ -947,7 +949,7 @@ static func tile(texture: Texture2D, caption: String, state: String = "normal", 
 		lock.name = "LockIcon"
 		result.add_child(lock)
 		lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		lock.position -= Vector2(9, 9)
+		lock.position -= Vector2(11, 11)
 	return result
 
 

@@ -100,7 +100,7 @@ func _run() -> void:
 		"Álbum": [func() -> void: ui("album_screen").call("open"), func() -> void: ui("album_screen").call("close")],
 		"Crescimento": [func() -> void: ui("growth_ui").call("open"), func() -> void: ui("frame_panel").call("close_current")],
 		"Livro de receitas": [func() -> void: ui("recipe_book_panel").call("open"), func() -> void: ui("recipe_book_panel").call("close_current")],
-		"compra": [func() -> void: events.sheet_requested.emit("Geladeira", ui("progression_ui").call("purchase", "fridge")), func() -> void: ui("purchase_card").call("current").call("close")],
+		"compra": [func() -> void: events.sheet_requested.emit("Geladeira", ui("progression_ui").call("purchase", "fridge")), func() -> void: ui("buy_balloon").call("current").call("close")],
 		"folha": [func() -> void: events.sheet_requested.emit("Teste", Label.new()), func() -> void: events.sheet_close_requested.emit()],
 		"carta": [func() -> void: ui("album_screen").call("open", "h_arrival"), func() -> void: ui("album_screen").call("close")],
 	}

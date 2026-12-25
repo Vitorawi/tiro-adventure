@@ -101,6 +101,7 @@ func _run() -> void:
 				"growth": check(db.get("growth").phases.any(func(phase: Dictionary) -> bool: return str(phase.id) == key), id + ": fase " + key)
 				"week_dish": check(db.get("growth").key_groups.has(key), id + ": grupo de prato-chave")
 				"week_delivered": check(db.get("items").has(key), id + ": item-chave")
+				"cart_dish": check(data.cart_catalog.get(key, {}).get("dishes", []).size() == 1 and db.get("recipes").has(g.get("recipe", "")), id + ": pedido da carroça com um prato e a receita dele")
 				"week_plots": check(int(g.target) <= int(db.get("farm").week_extra_until), id + ": canteiros da semana")
 				"courage":
 					check(db.get("courage").levels.any(func(level: Dictionary) -> bool: return str(level.id) == key and int(level.points) == int(g.get("target", -1))), id + ": degrau de coragem " + key)
@@ -292,7 +293,7 @@ func _run() -> void:
 			for item_id: String in order.items:
 				check(db.get("items").has(item_id) and int(order.items[item_id]) > 0, id + ": item " + item_id + " existe")
 			continue
-		check(order.has("special") and int(order.requirements.story_day) >= 4, id + ": especial/comum e capítulo de abertura")
+		check(order.has("special") and int(order.requirements.story_day) >= 3, id + ": especial/comum e capítulo de abertura")
 		check(not (order.dishes as Array).is_empty(), id + ": pede pelo menos um prato")
 		for line: Dictionary in order.dishes:
 			var type_id := str(line.get("type", ""))
@@ -304,7 +305,7 @@ func _run() -> void:
 			check(data.tricks.has(order.trick) and int(order.get("tip", 0)) > 0, id + ": truque com gorjeta")
 		var group := cart_specials if bool(order.special) else cart_commons
 		group[int(order.requirements.story_day)] = int(group.get(int(order.requirements.story_day), 0)) + 1
-	for chapter in range(4, 12):
+	for chapter in range(3, 12):
 		var commons := 0
 		var specials := 0
 		for day: int in cart_commons:
@@ -312,7 +313,7 @@ func _run() -> void:
 		for day: int in cart_specials:
 			if day <= chapter: specials += int(cart_specials[day])
 		check(commons >= 2 and specials >= 1, "carroça: capítulo %d tem 2 comuns e 1 especial elegíveis" % chapter)
-	check(int(data.shops.week_cart.requirements.story_day) == 4, "carroça abre no capítulo 4")
+	check(int(data.shops.week_cart.requirements.story_day) == 3, "carroça abre no capítulo 3")
 	for id: String in data.orders:
 		check("lais_first_crops" in data.orders[id].requirements.get("quests", []), id + ": pedido reconhece a horta da primeira semana")
 	for friend_id: String in db.get("friends").friends:

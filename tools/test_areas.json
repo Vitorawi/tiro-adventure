@@ -26,6 +26,7 @@
     "mission_parts_test",
     "mission_fx_test",
     "mission_motion_test",
+    "cart_arrival_test",
     "mission_talk_test",
     "quest_prizes_test",
     "quest_board_test",
@@ -62,7 +63,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
-    "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
+    "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_test",
@@ -151,6 +152,7 @@
     "invent_lesson_test",
     "pet_care_test",
     "home_care_test",
+    "home_pace_test",
     "home_return_test",
     "home_walk_return_test",
     "guide_layers_test",
@@ -181,6 +183,7 @@
     "expansion_test",
     "projects_test",
     "bench_test",
+    "buy_balloon_test",
     "garden_picnic_test",
     "journey_test",
     "animals_chain_test",
@@ -391,6 +394,8 @@
         "game/scripts/ui/side_button.gd",
         "game/scripts/ui/album_button.gd",
         "game/tests/home_tabs_test.gd",
+        "game/scripts/ui/home_pace.gd",
+        "game/tests/home_pace_test.gd",
         "game/tests/home_care_test.gd",
         "game/tests/home_return_test.gd",
         "game/tests/home_strip_test.gd",
@@ -403,6 +408,7 @@
         "guide_layers_test",
         "home_wish_test",
         "home_farm_guide_test",
+        "home_pace_test",
         "home_care_test",
         "home_return_test",
         "guide_hand_test", "home_strip_test", "arrival_test",
@@ -492,6 +498,7 @@
         "game/scripts/ui/quest_board.gd",
         "game/scripts/ui/mission_page.gd",
         "game/scripts/ui/mission_talk.gd",
+        "game/tests/cart_arrival_test.gd",
         "game/tests/mission_talk_test.gd",
         "game/tests/helpers/talk.gd",
         "game/scenes/ui/tasks_screen/*",
@@ -522,6 +529,7 @@
       "tests": [
         "home_farm_guide_test",
         "mission_page_test",
+        "cart_arrival_test",
         "mission_talk_test",
         "strip_prize_test",
         "quest_art_test",
@@ -560,7 +568,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
-        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "walks": {
@@ -722,7 +730,7 @@
         "farm_market_label_test",
         "farm_walk_test",
         "partial_collect_test",
-        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "park": {
@@ -1207,9 +1215,16 @@
         "game/scripts/ui/sell_ui.gd",
         "game/tests/shop_test.gd",
         "game/tests/shop_shots.gd",
-        "game/tests/petshop_test.gd"
+        "game/tests/petshop_test.gd",
+        "game/data/buy.json",
+        "game/scripts/ui/buy_info.gd",
+        "game/scripts/ui/buy_balloon.gd",
+        "game/scripts/ui/buy_shop.gd",
+        "game/scripts/world/buy_ghost.gd",
+        "game/tests/buy_balloon_test.gd"
       ],
       "tests": [
+        "buy_balloon_test",
         "cart_test",
         "shop_test",
         "petshop_test",

@@ -764,6 +764,7 @@ func pick(crop_id: String) -> void:
 	var card_node := _cards[crop_id] as Card
 	if card_node.locked:
 		card_node.wiggle()
+		Padlock.swing_inside(card_node)
 		Haptics.error()
 		TaskHelp.open("crop", crop_id)
 		return

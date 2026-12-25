@@ -619,13 +619,16 @@
       "approach": [1852, 1108],
       "footprint": [[1848, 1050], [1898, 1072], [1848, 1094], [1798, 1072]],
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       },
       "sort_shift": 12
     },
     {
       "id": "week_yard",
       "action": "place:week_yard",
+      "requirements": {
+        "story_day": 10
+      },
       "sprite": "res://assets/sprites/areas/farm/figma_quintal.png",
       "pos": [903, 1063],
       "approach": [940, 1076],
@@ -638,7 +641,7 @@
       "id": "week_training",
       "action": "place:week_training",
       "requirements": {
-        "story_day": 5
+        "quests": ["week_biscuits"]
       },
       "sprite": "res://assets/sprites/areas/farm/figma_palco.png",
       "pos": [818, 1113],

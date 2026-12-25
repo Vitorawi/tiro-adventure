@@ -204,7 +204,7 @@ func _story() -> void:
 	for id: String in database.quests:
 		if database.quests[id].get("kind", "side") == "main":
 			main_count += 1
-	check(main_count == 114 and database.progression.chapters.size() == 25, "114 principais e 25 capítulos: %d / %d" % [main_count, database.progression.chapters.size()])
+	check(main_count == 115 and database.progression.chapters.size() == 25, "115 principais e 25 capítulos: %d / %d" % [main_count, database.progression.chapters.size()])
 	for id: String in NEW_QUESTS:
 		check(database.quests.has(id) and database.quests[id].kind == "main", id + " existe")
 	var order := {"community_10_meet": [23, 10], "community_10_bench": [23, 20], "community_10_use": [23, 30], "community_11_garden": [24, 10], "community_11_picnic": [24, 20], "community_11_tiro": [24, 30], "community_12_prepare": [25, 10], "community_12_festival": [25, 20], "community_12_memory": [25, 30]}

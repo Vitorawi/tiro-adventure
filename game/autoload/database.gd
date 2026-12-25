@@ -64,6 +64,8 @@ var dish_art: Dictionary = {}
 var stage: Dictionary = {}
 ## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
 var quest_art: Dictionary = {}
+## Frase curta e ganho de cada compra (data/buy.json); quem lê é o `BuyInfo`.
+var buy: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
 var dishes: Dictionary = {}
 var recipe_book: Dictionary = {}
@@ -646,6 +648,7 @@ func _init() -> void:
 	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
 	quest_art = _load("res://data/quest_art.json")
+	buy = _load("res://data/buy.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
 	album = _load("res://data/album.json")
@@ -1028,6 +1031,14 @@ func mission_problems() -> Array[String]:
 			"personality": known = id == "revealed"
 		if not known:
 			problems.append("news.text: chave desconhecida " + key)
+	for id: String in quests:
+		if not quests[id].has("opens"):
+			continue
+		var opens: Dictionary = quests[id].opens
+		if str(quests[id].get("kind", "")) != "main" or str(opens.get("text", "")) == "" or str(opens.text).length() > 22:
+			problems.append("quests.%s.opens: só na história, com texto de até 22 letras" % id)
+		if not ResourceLoader.exists(str(opens.get("icon", ""))):
+			problems.append("quests.%s.opens: ícone inexistente %s" % [id, opens.get("icon", "")])
 	for id: String in routines.get("weekly", {}).get("missions", {}):
 		if not npcs.has(str(routines.weekly.missions[id].get("npc", ""))):
 			problems.append("routines.weekly.%s: npc desconhecido" % id)

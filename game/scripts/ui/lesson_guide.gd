@@ -163,7 +163,10 @@ func _tick_food() -> void:
 		1:
 			var saved := GameState.food_lesson_data()
 			if GameState.progress.stat("feed") > int(saved.get("feed0", GameState.progress.stat("feed"))):
-				_enter(2)
+				if HomePace.holding():
+					hide()  # primeiro ele come tudo; a fala da patinha vem depois
+				else:
+					_enter(2)
 				return
 			if _retry <= 0.0:
 				_retry = 0.8

@@ -40,7 +40,7 @@ func _run() -> void:
 	check(state.quest_error("lais_first_wish") != "", "fazer carinho ainda pede Pegar no desejo")
 	check(state.fulfill_wish() == "", "atende o desejo real")
 	check(state.claim_quest("lais_first_wish") == "", "recebe o tutorial do desejo")
-	check(state.progress.current_main_quest() == "week_coop", "história segue para o galinheiro")
+	check(state.progress.current_main_quest() == "cart_meet", "a história segue para a chegada do Feirante")
 	var help: Script = load("res://scripts/ui/task_help.gd")
 	var wish_help: Dictionary = help.describe("stat", "wish")
 	check(wish_help.target == {"screen": "pet"} and wish_help.action == "Ir" and "balão" in wish_help.detail, "ajuda do objetivo wish explica o balão e leva ao Tiro")

@@ -202,6 +202,7 @@ static func shake(node: CanvasItem) -> Tween:
 	Haptics.error()
 	if reduced:
 		return _finished(node)
+	Padlock.swing_inside(node)
 	var base_x: float = node.position.x
 	var step := SHAKE / 6.0
 	var tween := node.create_tween()
