@@ -17,7 +17,8 @@ const LANE := CookLane.LANE
 const SUMMARY_H := 44.0
 const SEALED_H := 56.0
 const FILTER_H := 30.0
-const TITLE_H := 24.0
+const TITLE_H := 30.0
+const STORY_W := 92.0
 const ROW_GAP := 6.0
 const COLUMNS := 3
 const COL_GAP := 6.0
@@ -481,12 +482,15 @@ func _title_row(rect: Rect2) -> void:
 	_content.add_child(row)
 	var count_text := "%d/%d" % [int(stats.taken), int(stats.total)]
 	var pill_w := CookPanel.text_width(count_text, 12) + 22.0
-	_t(row, name_text, Rect2(4, 0, rect.size.x - pill_w - 14.0, rect.size.y), 15, INK, HORIZONTAL_ALIGNMENT_LEFT, 1, "SectionName")
-	var pill := _plain("SectionCount", Vector2(rect.size.x - pill_w - 4.0, 2.0), Vector2(pill_w, rect.size.y - 4.0))
+	_t(row, name_text, Rect2(4, 0, rect.size.x - pill_w - 14.0 - (STORY_W + 8.0 if section == "all" else 0.0), rect.size.y), 15, INK, HORIZONTAL_ALIGNMENT_LEFT, 1, "SectionName")
+	var pill := _plain("SectionCount", Vector2(rect.size.x - pill_w - 4.0, (rect.size.y - 20.0) / 2.0), Vector2(pill_w, 20.0))
 	pill.set_meta("complete", done)
 	row.add_child(pill)
 	CookV2.box(pill, "pill_ok" if done else "pill_gold", Rect2(Vector2.ZERO, pill.size), 34 if done else 38, pill.size.y / (79.0 if done else 77.0), "Art")
 	_t(pill, count_text, Rect2(0, 0, pill_w, pill.size.y), 12, CookV2.WHITE if done else INK, HORIZONTAL_ALIGNMENT_CENTER, 1, "PillText")
+	if section == "all":
+		# O livro da história mora aqui: os capítulos já vividos e os que faltam.
+		CookV2.small_button(row, "AlbumStory", "Capítulos", Rect2(pill.position.x - STORY_W - 8.0, 0.0, STORY_W, rect.size.y), func() -> void: StoryBook.open())
 
 
 # --- Grade de cartas -----------------------------------------------------------------------------

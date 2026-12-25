@@ -34,21 +34,14 @@ func _run() -> void:
 	await process_frame
 	usable = sheet.size.y
 	check(usable > 0.0, "o painel tem altura útil")
-	if "--npc-shots" in OS.get_cmdline_user_args():
-		await _npc_introductions()
-		await _small_content_growth()
-		print("NPC SPEECH UI: ", "PASS" if failures == 0 else "FAIL")
-		quit(1 if failures else 0)
-		return
 	await _heights()
 	await _closing()
 	await _dragging()
 	await _stations_title()
 	await _stove_rows()
 	await _pieces()
-	await _npc_introductions()
 	await _small_content_growth()
-	await _conversation_growth()
+	await _live_growth()
 	print("SHEET TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)
 
@@ -58,27 +51,6 @@ func _open(title: String, content: Control) -> void:
 	for i in 4:
 		await process_frame
 	await create_timer(0.35).timeout  # deixa terminar o tween de altura (0,18 s) e a animação de abrir
-
-
-## Falas sucessivas mudam de altura ao quebrar linhas; a última não pode cortar o Vamos!.
-func _npc_introductions() -> void:
-	var progression_ui: Script = load("res://scripts/ui/progression_ui.gd")
-	var db: Node = root.get_node("Database")
-	for npc: String in db.npcs:
-		var lines: Array = db.npcs[npc].get("introduction", [])
-		for index in lines.size():
-			await _open(str(db.npcs[npc].name), progression_ui.call("npc_introduction", npc, index))
-			var content: Control = sheet.get_node("%ContentHolder").get_child(0)
-			var button := (content.find_child("IntroductionNext", true, false) if index < lines.size() - 1 else content.get_child(content.get_child_count() - 1)) as Control
-			var scroll := sheet.get_node("%ContentHolder").get_parent() as Control
-			check(button.get_global_rect().end.y <= scroll.get_global_rect().end.y + 1, "%s fala %d: botão inteiro sem rolar" % [npc, index])
-			var speech := content.find_child("SpeechBubble", true, false) as Control
-			check(speech.get_global_rect().end.x <= scroll.get_global_rect().end.x + 1, "%s fala %d: balão cabe na largura" % [npc, index])
-			if "--npc-shots" in OS.get_cmdline_user_args():
-				var folder := ProjectSettings.globalize_path("res://").path_join("../build/screenshots/npc_speech_fixed").simplify_path()
-				DirAccess.make_dir_recursive_absolute(folder)
-				await RenderingServer.frame_post_draw
-				check(root.get_texture().get_image().save_png(folder.path_join("%s_%d_%d.png" % [npc, index, root.size.x])) == OK, "captura da fala")
 
 
 ## Uma quebra de linha pode aumentar menos que RESIZE_MIN e ainda assim cortar o botão.
@@ -251,16 +223,14 @@ func _pieces() -> void:
 	await process_frame
 
 
-## Conversa com missão ativa: a folha acompanha o conteúdo que a `LiveBox` reconstrói (Etapa 02 dos ajustes,
-## item 2) até o limite do HUD, e o último botão fica inteiro, com folga embaixo.
-func _conversation_growth() -> void:
-	state.call("reset")
-	state.get("progress").seen["intro"] = true
-	state.call("dev_jump_to_chapter", 7)
-	state.call("_mark_all_seen")
-	var progression_ui: Script = load("res://scripts/ui/progression_ui.gd")
-	for npc: String in ["lais", "bloblo"]:
-		await _open("Conversa", progression_ui.call("npc_view", npc))
+## Folha em madeira do tamanho do conteúdo: acompanha o que cresce depois de aberta até o limite do HUD, e o último
+## botão fica inteiro, com folga embaixo.
+func _live_growth() -> void:
+	for npc: String in ["2 linhas", "5 linhas"]:
+		var lines := _lines(int(npc))
+		lines.set_meta("sheet_wood", true)
+		lines.set_meta("sheet_fit_content", true)
+		await _open("Folha que cresce", lines)
 		await create_timer(0.5).timeout
 		var holder := sheet.get_node("%ContentHolder") as Control
 		var scroll := holder.get_parent() as Control
@@ -268,14 +238,16 @@ func _conversation_growth() -> void:
 		var needed := holder.get_combined_minimum_size().y
 		check(needed <= scroll.size.y + 1.0 or absf(_panel_height() - (usable - 128.0)) <= 1.0,
 			"%s: conteúdo (%d) cabe na rolagem (%d) ou a folha chegou ao limite" % [npc, needed, scroll.size.y])
-		check(content.get_global_rect().end.y <= scroll.get_global_rect().end.y + 1.0 or absf(_panel_height() - (usable - 128.0)) <= 1.0, "%s: conversa inteira visível" % npc)
+		check(content.get_global_rect().end.y <= scroll.get_global_rect().end.y + 1.0 or absf(_panel_height() - (usable - 128.0)) <= 1.0, "%s: conteúdo inteiro visível" % npc)
 		# Crescimento depois de aberta (reconstrução em state_changed).
 		var before := _panel_height()
 		var extra := Control.new()
 		extra.custom_minimum_size.y = 120.0
 		content.add_child(extra)
 		await create_timer(0.5).timeout
-		check(_panel_height() >= minf(before + 100.0, usable - 128.0) - 1.0, "%s: a folha cresce com o conteúdo (%d → %d)" % [npc, before, _panel_height()])
+		# Com pouca coisa ela já nasce na altura mínima: cresce o que faltar para caber tudo.
+		check((_panel_height() > before and holder.get_combined_minimum_size().y <= scroll.size.y + 1.0) or _panel_height() >= usable - 129.0,
+			"%s: a folha cresce com o conteúdo (%d → %d)" % [npc, before, _panel_height()])
 		check(_panel_height() <= usable - 128.0 + 1.0, "%s: topo da folha nunca acima do HUD (%d)" % [npc, _panel_height()])
 		var tail := holder.get_child(holder.get_child_count() - 1) as Control
 		check(tail.name == "SheetBottom" and tail.custom_minimum_size.y >= 16.0, "%s: folga fixa de 16 px no fim da rolagem" % npc)

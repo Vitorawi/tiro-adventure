@@ -1,6 +1,5 @@
 extends SceneTree
 ## Entrega única e voo, pela faixa, pelo "Como fazer" e pelo motor; nenhum passo, capítulo ou depósito cheio abre folha.
-## A classe `QuestReward` segue existindo (a casca não a abre mais) e é testada abrindo-a direto.
 var failures := 0
 var state: Node
 var main: Control
@@ -47,7 +46,6 @@ func _run() -> void:
 	events.items_gained.connect(func(items: Dictionary, coins: int, origin: Vector2) -> void: gains.append({"items": items.duplicate(), "coins": coins, "origin": origin}))
 	events.world_requested.connect(func(world: String, spot: String) -> void: destinations.append(world + ":" + spot))
 	await _welcome()
-	await _sheet_class()
 	await _chapter()
 	await _other_claim_paths()
 	await _full_storage()
@@ -76,40 +74,17 @@ func _welcome() -> void:
 	var mash: int = state.get("inventory").count("puppy_mash")
 	var button: Button = pill.find_child("StepClaim", true, false)
 	check(button != null and button.is_visible_in_tree(), "a faixa tem Pegar")
-	var rect := pill.get_global_rect().grow(8.0)
+	var taken: Array[Dictionary] = []
+	var listen := func(result: Dictionary) -> void: taken.append(result)
+	events.prizes_taken.connect(listen)
 	if button: button.pressed.emit()
 	await flush()
+	events.prizes_taken.disconnect(listen)
 	check(not main.get("_celebration").visible, "sem folha nem cartão")
 	check(state.get("coins") == coins and state.get("inventory").count("puppy_mash") == mash + 1, "ganhos exatos uma vez")
-	check(gains.size() == 1 and gains[0].coins == 0 and gains[0].items.get("puppy_mash", 0) == 1 and rect.has_point(gains[0].origin), "um voo com prêmios e origem na faixa (%s)" % str(gains))
+	# Quem voa agora é a dança da faixa (medida quadro a quadro no mission_motion_test); o voo antigo não sai junto.
+	check(taken.size() == 1 and int(taken[0].coins) == 0 and int(taken[0].items.get("puppy_mash", 0)) == 1 and gains.is_empty(), "um prêmio pego, um voo só (%s)" % str(taken))
 	check(main.get("_current_screen") == &"pet" and destinations.is_empty(), "continua nos cuidados do Tiro")
-
-## A folha do passo, aberta direto: chips, próximo passo, Ir e Depois.
-func _sheet_class() -> void:
-	var reward: CanvasLayer = load("res://scenes/ui/quest_reward/quest_reward.tscn").instantiate()
-	main.add_child(reward)
-	await frames()
-	var coins: int = state.get("coins")
-	var count := gains.size()
-	reward.call("open", "welcome")
-	check(reward.visible and has_text(reward.find_child("RewardChip_puppy_mash", true, false), "+1"), "folha aberta direto mostra o chip +1")
-	check(reward.find_child("NextStepCard", true, false).get_meta("quest") == "lais_feed", "open(id) resolve o próximo passo atual")
-	var screens: Array[StringName] = []
-	var listen := func(screen: StringName) -> void: screens.append(screen)
-	events.screen_requested.connect(listen)
-	reward.find_child("RewardGo", true, false).pressed.emit()
-	await frames()
-	check(&"pet" in screens and destinations.is_empty(), "Ir leva aos cuidados do Tiro, sem sair de casa")
-	check(not reward.visible, "Ir fecha a folha")
-	events.screen_requested.disconnect(listen)
-	reward.call("open", "welcome")
-	reward.find_child("RewardLater", true, false).pressed.emit()
-	check(not reward.visible and state.get("coins") == coins and state.get("progress").current_main_quest() == "lais_feed", "Depois mantém o prêmio e o próximo passo")
-	check(ui.call("claim_quest_fx", "welcome", Vector2.ZERO) != "", "segunda entrega recusada")
-	await flush()
-	check(gains.size() == count and state.get("coins") == coins, "sem duplicar voo ou moedas")
-	reward.free()
-	clear_modals()
 
 ## Fim de capítulo não abre cartão: a caixinha espera na faixa (o toque dela está no strip_prize_test).
 func _chapter() -> void:

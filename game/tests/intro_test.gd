@@ -1,6 +1,8 @@
 extends SceneTree
 ## Introdução completa sem gravar o save pessoal, incluindo a chegada e a conversa.
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 var failures: int = 0
 
 
@@ -59,39 +61,29 @@ func _run() -> void:
 	main.get_node("Celebration").hide()
 	places.call("open_npc", "bloblo")
 	await process_frame
-	var sheet: Control = main.find_child("Sheet", true, false)
-	check(sheet.get_node("%Title").text == "Vovó Bloblo", "O toque na vovó abre a conversa")
-	check(sheet.find_child("NpcIntroduction", true, false) != null, "Vovó se apresenta na primeira conversa")
+	check(Talk.current() != null and str(Talk.content().name) == "Vovó", "O toque na vovó abre a conversa")
+	check(str(Talk.content().get("key", "")) == "intro", "Vovó se apresenta na primeira conversa")
 	await _shot("intro_bloblo")
 	root.get_node("Events").emit_signal("sheet_close_requested")
-	await process_frame
+	await create_timer(0.4).timeout
 	places.call("open_npc", "bloblo")
 	await process_frame
-	check(sheet.find_child("NpcIntroduction", true, false) != null, "Fechar no meio não perde a apresentação")
-	for i in 3:
-		var panel: Node = sheet.find_child("NpcIntroduction", true, false)
-		if panel == null:
-			break
-		var button: Button = panel.find_children("*", "Button", true, false)[0]
-		button.pressed.emit()
-		await process_frame
-		await process_frame
+	check(str(Talk.content().get("key", "")) == "intro", "Fechar no meio não perde a apresentação")
+	Talk.through()
+	await process_frame
 	check(state.get("progress").seen.has("npc_intro:bloblo"), "Fim da apresentação fica salvo")
-	check(sheet.find_child("NpcIntroduction", true, false) == null, "Fim abre missão da vovó")
-	var has_orchard: bool = false
-	for button: Button in sheet.find_children("*", "Button", true, false):
-		has_orchard = has_orchard or button.text == "Pomar"
-	check(not has_orchard, "Conversa não anuncia pomar antes da compra")
+	check(Talk.current() != null and str(Talk.content().key) != "intro", "Fim abre missão da vovó")
+	check(Talk.current().find_child("Service_orchard", true, false) == null, "Conversa não anuncia pomar antes da compra")
 	check(state.get("progress").claimed_quests.has("bloblo_meet"), "Conhecer a vovó se entrega sozinho na conversa (sem Pegar)")
 	await _shot("intro_bloblo_quest")
 	saved = state.call("to_dict").duplicate(true)
 	state.call("reset")
 	state.call("from_dict", saved)
 	root.get_node("Events").emit_signal("sheet_close_requested")
-	await process_frame
+	await create_timer(0.4).timeout
 	places.call("open_npc", "bloblo")
 	await process_frame
-	check(sheet.find_child("NpcIntroduction", true, false) == null, "Save recarregado não repete apresentação da vovó")
+	check(str(Talk.content().get("key", "")) != "intro", "Save recarregado não repete apresentação da vovó")
 	print("INTRO TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
 

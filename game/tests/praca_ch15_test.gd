@@ -9,8 +9,8 @@ const BISCUIT := "dish_biscoito_aveia+leite_1"
 
 
 func _initialize() -> void:
-	label = "PRACA CH15"
 	super._initialize()
+	label = "PRACA CH15"  # depois: o de cima põe o nome dele
 
 
 ## Capítulos 12 a 14 já feitos: trilha percorrida, Bosque aberto, três amigos conhecidos (dois com coração) e coragem Valente.

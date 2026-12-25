@@ -370,11 +370,11 @@ func _on_box() -> void:
 		_gift_art.rotation_degrees = float(HomeAnim.keys([0.0, 0.33, 0.66, 1.0], [0.0, -7.0, 7.0, 0.0], p)))
 	if _state.is_empty():
 		return
-	if bool(_state[3]):
+	if bool(_state[3]) or int(_state[0]) <= 0:  # depois do último capítulo ela abre o livro da história
 		box_tapped.emit()
 		return
 	var left := int(_state[2]) - int(_state[1])
-	if int(_state[0]) <= 0 or left <= 0:
+	if left <= 0:
 		return
 	_name_tag("Faltam %d passos" % left if left > 1 else "Falta 1 passo")
 	_anim.run(_tag, 260, func(p: float) -> void:

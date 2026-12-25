@@ -487,9 +487,9 @@ func _row2_empty() -> bool:
 		and not _hud.row2_right_used()
 
 
-## Só a roda de comidas recolhe a linha 2: a lição ainda pode falar na faixa (o Tiro sobe, mas não chega nela).
+## Só a roda de comidas (ou a conversa no mapa) recolhe a linha 2: a lição e o aviso ainda podem falar na faixa.
 func _only_food_wheel() -> bool:
-	return _row2_blockers.size() == 1 and _row2_blockers.has("food_wheel") and not _card_open() \
+	return _row2_blockers.size() == 1 and (_row2_blockers.has("food_wheel") or _row2_blockers.has("mission_talk")) and not _card_open() \
 		and not (get_node("Sheet") as Control).call("is_open")
 
 
@@ -772,6 +772,12 @@ func _on_tab_pressed(id: StringName) -> void:
 		for screen_id: StringName in _tabs:
 			_tabs[screen_id].button_pressed = screen_id == _current_screen
 		return
+	# A conversa no mapa fecha com qualquer aba; a do próprio lugar só fecha.
+	if MissionTalk.current() != null:
+		MissionTalk.close_current()
+		if id == _current_screen:
+			_tabs[id].button_pressed = true
+			return
 	if id == &"map" and _current_screen == &"map":
 		%WorldsScreen.show_map()
 	elif id == &"map":
