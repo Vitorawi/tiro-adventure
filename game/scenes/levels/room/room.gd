@@ -252,6 +252,8 @@ func _ready() -> void:
 	Events.project_gathered.connect(_on_project_gathered)
 	Events.state_changed.connect(_refresh_find)
 	Events.state_changed.connect(_refresh_world)
+	Events.state_changed.connect(_refresh_buy_marks)
+	visibility_changed.connect(_refresh_buy_marks)
 	Events.world_activity.connect(_on_world_activity)
 	visibility_changed.connect(_check_npc_intro)
 	_check_npc_intro.call_deferred()  # a sala pode nascer já visível (primeira viagem ao mundo)
@@ -1258,6 +1260,14 @@ func _replaced(upgrades: Array) -> bool:
 		if GameState.has_upgrade(str(id)):
 			return true
 	return false
+
+
+## Moeda ou material que chega (ou sai) muda o balãozinho de compra na hora: cadeado ou "+".
+func _refresh_buy_marks() -> void:
+	if not is_visible_in_tree(): return
+	for sprite: Sprite2D in _objects:
+		if sprite.has_meta("upgrade") and sprite.get_node("PurchaseMarker").visible:
+			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
 
 
 func _refresh_ownership() -> void:
