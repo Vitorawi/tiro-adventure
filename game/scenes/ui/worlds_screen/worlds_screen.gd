@@ -416,6 +416,8 @@ func advance_idle(seconds: float) -> void:
 	_idle = 0.0  # olha uma vez; de novo, só depois de outro tanto parado
 	if GameState.progress.chapter_index() > int(settings.get("idle_hint_max_chapter", 4)):
 		return
+	if BuyBalloon.current() != null:
+		return  # comprando: o balão já diz o que fazer
 	if GuideHand.pointing(get_tree()):
 		return  # já há uma mãozinha na tela (a do guia, a do Pegar): nunca duas ajudas ao mesmo tempo
 	var strip := get_tree().root.find_child("NextStep", true, false) as NextStep

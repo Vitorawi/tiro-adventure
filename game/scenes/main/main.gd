@@ -388,7 +388,8 @@ func card_waiting() -> bool:
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
 func notice_blocked() -> bool:
-	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
+	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty() \
+		or (BuyBalloon.current() != null and not notice_in_strip())  # sem a faixa à vista, o aviso cairia em cima do botão
 
 
 ## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
@@ -684,6 +685,7 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	BuyBalloon.close_current(true)
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"

@@ -210,12 +210,15 @@ func _run() -> void:
 	check(minigame != null or not toasts.is_empty(), "Cozinhar junto dos Pratos abre o minigame (ou diz o que falta)")
 	if minigame != null:
 		minigame.call("cancel")
-	var sheets: Array[String] = []
-	events.sheet_requested.connect(func(title: String, _c: Control) -> void: sheets.append(title))
 	tap(node("Slot_3"))
 	await frames(2)
-	check(sheets.size() == 1, "espaço fechado abre a compra da ampliação")
+	check(main.find_child("BuyBalloon", true, false) != null, "espaço fechado abre a compra da ampliação")
+	check(panel() != null, "a compra do espaço não fecha a cozinha")
+	events.sheet_requested.emit("Teste", Label.new())
+	await frames(2)
 	check(panel() == null, "abrir uma folha fecha o painel")
+	events.sheet_close_requested.emit()
+	await frames(2)
 
 	# 8. Receita bloqueada continua escolhível; Ir com foco escolhe e rola; fechar por X, fora e Escape.
 	await open(house, "vegetable_soup")

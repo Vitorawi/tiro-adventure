@@ -160,6 +160,8 @@ var _held_until := 0.0
 var _sparks: Dictionary = {}
 var _places_initialized := false
 var _label_tick := 0.0
+const SPOT_ZOOM := 1.35  # quanto a câmera chega perto do que está à venda
+const SPOT_SECONDS := 0.48
 ## A bandeja de ação está arrastando um item: o mundo não move a câmera nem trata toques.
 var tray_dragging := false
 ## Toque que fechou a bandeja: some junto com o resto do gesto (não planta nem arrasta sem querer).
@@ -250,6 +252,8 @@ func _ready() -> void:
 	Events.project_gathered.connect(_on_project_gathered)
 	Events.state_changed.connect(_refresh_find)
 	Events.state_changed.connect(_refresh_world)
+	Events.state_changed.connect(_refresh_buy_marks)
+	visibility_changed.connect(_refresh_buy_marks)
 	Events.world_activity.connect(_on_world_activity)
 	visibility_changed.connect(_check_npc_intro)
 	_check_npc_intro.call_deferred()  # a sala pode nascer já visível (primeira viagem ao mundo)
@@ -924,13 +928,9 @@ func _spawn_objects() -> void:
 			sprite.set_meta("upgrade", data.upgrade)
 			if data.get("keep_visible", false):
 				sprite.set_meta("keep_visible", true)  # desenho já pintado no mapa (ex.: a árvore do pomar): à vista antes da compra
-			var marker := WorldBalloon.new()
+			var marker := BuyMark.new()
 			marker.name = "PurchaseMarker"
-			marker.state = "buy"
-			marker.corner_texture = UiKit.ctl_icon("lock")
-			var buy_cost := int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
-			marker.caption = str(buy_cost) if buy_cost > 0 else "Grátis"
-			marker.show_caption = true
+			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			sprite.add_child(marker)
 		if data.has("busy_frames"):
 			# Estação com animação enquanto produz (ex.: fogão cozinhando).
@@ -1262,6 +1262,14 @@ func _replaced(upgrades: Array) -> bool:
 	return false
 
 
+## Moeda ou material que chega (ou sai) muda o balãozinho de compra na hora: cadeado ou "+".
+func _refresh_buy_marks() -> void:
+	if not is_visible_in_tree(): return
+	for sprite: Sprite2D in _objects:
+		if sprite.has_meta("upgrade") and sprite.get_node("PurchaseMarker").visible:
+			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+
+
 func _refresh_ownership() -> void:
 	var perf := PerfRecorder.begin()
 	_refresh_ownership_inner()
@@ -1297,7 +1305,9 @@ func _refresh_ownership_inner() -> void:
 			var available := GameState.requirement_error(Database.progression.upgrades.get(sprite.get_meta("upgrade"), {}).get("requirements", {})) == ""
 			# Nos Atos 1 e 2 só o "+" dos presentes (caminha e fogão da vovó): os outros marcadores esperam o capítulo 2.
 			var ato1_ok: bool = GameState.ato2_done() or sprite.get_meta("upgrade") in ["dog_bed", "stove"]
-			sprite.get_node("PurchaseMarker").visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false) and not sprite.get_meta("buy_sign", false)
+			var mark := sprite.get_node("PurchaseMarker") as BuyMark
+			mark.can_buy = available and not purchased and GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+			mark.visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false) and not sprite.get_meta("buy_sign", false)
 		if sprite.has_meta("animal_station"):
 			var roster := GameState.animal_roster(sprite.get_meta("animal_station"))
 			var slot: int = sprite.get_meta("animal_slot")
@@ -1310,6 +1320,8 @@ func _refresh_ownership_inner() -> void:
 				sprite.scale = Vector2.ONE * float(animal.map_scale) * float(_room.get("animal_scale", 1.0))
 	for region: Node2D in _regions:
 		region.visible = region_error(region.get_meta("data")) != ""
+		if region.has_node("PurchaseMarker"):
+			(region.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(region.get_meta("data").upgrade) == ""
 		# Placa "Em breve" só no capítulo anterior ao da área (`plaque_from`); antes disso ela não aparece.
 		var board := region.get_node_or_null("PlaqueBoard")
 		if board != null:
@@ -1444,13 +1456,11 @@ func _spawn_regions() -> void:
 			wood.name = "PlaqueBoard"
 			region.add_child(wood)
 		if data.has("upgrade"):
-			var marker := WorldBalloon.new()
+			var marker := BuyMark.new()
 			marker.name = "PurchaseMarker"
 			marker.position = _vec(data.get("label_pos", data.gate[0]))
 			marker.anchor = Vector2.ZERO
-			marker.state = "buy"
-			marker.caption = str(int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0)))
-			marker.show_caption = true
+			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			region.add_child(marker)
 
 
@@ -2642,6 +2652,104 @@ func unframe_plots() -> void:
 	_tween_camera(_unframing.center, float(_unframing.zoom), Motion.CAMERA, 170.0)
 
 
+# --- Compra no próprio lugar (`BuyBalloon` + `BuyGhost`) ---------------------------------------
+
+var _buying := false  # a câmera está emprestada: sem o botão de voltar ao enquadramento
+
+
+func zoom() -> float:
+	return _zoom
+
+
+## O próximo canteiro à venda: a câmera vai até a placa e a faixa da horta mostra o preço.
+func sell_plot() -> void:
+	if _hands == null:
+		return
+	close_tray()
+	_tween_camera(plot_center(GameState.unlocked_plots), _zoom, Motion.CAMERA)
+	_hands.open_sale()
+
+
+## O desenho de uma construção nesta sala, comprada ou não (null = ela não aparece aqui).
+func buy_sprite(upgrade: String) -> Sprite2D:
+	for sprite: Sprite2D in _objects:
+		if str(sprite.get_meta("upgrade", "")) == upgrade and not sprite.has_meta("animal_station") and sprite.texture != null:
+			return sprite
+	return null
+
+
+## O que está à venda agora nesta sala (o "+" ou a placa à vista), da esquerda para a direita.
+func buy_spots() -> Array[String]:
+	var spots: Array[Sprite2D] = []
+	for sprite: Sprite2D in _objects:
+		var id := str(sprite.get_meta("upgrade", ""))
+		if id == "" or GameState.has_upgrade(id) or sprite.has_meta("animal_station"):
+			continue
+		if (sprite.get_node("PurchaseMarker") as WorldBalloon).visible or _sign_of(id) != null:
+			spots.append(sprite)
+	spots.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool: return a.position.x < b.position.x)
+	var result: Array[String] = []
+	for sprite: Sprite2D in spots:
+		var id := str(sprite.get_meta("upgrade"))
+		if id not in result and not Database.progression.upgrades[id].has("kit") and not Database.progression.upgrades[id].has("auto_grant"):
+			result.append(id)
+	return result
+
+
+## A placa de compra sob um ponto da tela ("" = nenhuma).
+func buy_at(screen: Vector2) -> String:
+	var point := screen_to_world(screen)
+	for id: String in buy_spots():
+		var board := _sign_of(id)
+		if board != null and (board.get_transform() * board.get_rect()).grow(8.0).has_point(point):
+			return id
+	return ""
+
+
+func _sign_of(upgrade: String) -> Sprite2D:
+	for sprite: Sprite2D in _objects:
+		if sprite.visible and str(sprite.get_meta("sign_upgrade", "")) == upgrade:
+			return sprite
+	return null
+
+
+## O que sai da vista enquanto a coisa nova é mostrada: a placa dela e a peça que ela substitui.
+func buy_covers(upgrade: String) -> Array[Sprite2D]:
+	var result: Array[Sprite2D] = []
+	var board := _sign_of(upgrade)
+	if board != null:
+		result.append(board)
+	for sprite: Sprite2D in _objects:
+		if sprite.visible and upgrade in sprite.get_meta("hidden_by", []):
+			result.append(sprite)
+	return result
+
+
+## Os balões do mundo ("+", avisos, produção) saem da vista enquanto a compra fala, e voltam depois.
+func hush_balloons(on: bool, at_once: bool = false) -> void:
+	_buying = on
+	_update_recenter()
+	for member: Node in get_tree().get_nodes_in_group("world_balloons"):
+		if is_ancestor_of(member):
+			(member as CanvasItem).create_tween().tween_property(member, "modulate:a", 0.0 if on else 1.0, 0.0 if at_once or Motion.reduced else 0.16)
+
+
+## Leva a câmera até `bounds` (sala) assentar no pé de `area` (tela), chegando um pouco mais perto. `unframe_plots` devolve.
+func frame_spot(bounds: Rect2, area: Rect2) -> void:
+	if size.x <= 0.0 or size.y <= 0.0 or bounds.size.x <= 0.0:
+		return
+	if _camera_tween != null and _camera_tween.is_valid() and _camera_tween.is_running() and not _unframing.is_empty():
+		_frame_back = _unframing.duplicate()  # reabriu enquanto a câmera voltava
+	_unframing.clear()
+	if _frame_back.is_empty():
+		_frame_back = {"center": (size / 2.0 - _content.position) / _zoom, "zoom": _zoom}
+	var fit := minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
+	var wanted := clampf(minf(fit, float(_frame_back.zoom) * SPOT_ZOOM), _min_zoom(), MAX_ZOOM)
+	var foot := Vector2(bounds.get_center().x, bounds.end.y)
+	var target := Vector2(area.get_center().x, area.end.y - maxf(0.0, (area.size.y - bounds.size.y * wanted) * 0.3)) - global_position
+	_tween_camera(foot - (target - size / 2.0) / wanted, wanted, SPOT_SECONDS, size.y * 0.5)
+
+
 ## Canteiro sob um ponto da sala (−1 = nenhum). Usa o losango do chão ampliado 20% (arrastar tem que ser fácil);
 ## quando dois se tocam vence o mais perto do centro. Sem losango, vale o retângulo da planta.
 func plot_at(world_point: Vector2) -> int:
@@ -3191,7 +3299,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or FramePanel.current() != null or MissionTalk.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or FramePanel.current() != null or MissionTalk.current() != null:
 		return true
 	return CardViewer.is_open() or AlbumScreen.is_open()
 
@@ -3433,7 +3541,7 @@ func _update_recenter() -> void:
 	if _recenter == null:
 		return
 	var center := (size / 2.0 - _content.position) / _zoom
-	var away := _framed and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
+	var away := _framed and not _buying and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
 	if away and not _recenter.visible:
 		_recenter.visible = true
 		Motion.pop_in(_recenter)
