@@ -372,7 +372,21 @@ func _test_growth() -> void:
 	(main.get("_growth_ceremony") as CanvasLayer).hide()
 	await enter()
 	check((yard().get("spots")[2] as Node2D).get("kind") == "grow", "a placa Ampliar aparece no próximo lugar")
-	state.call("dev_grant_upgrade", "chicken_coop_2")
+	# A placa abre o balão de compra por cima do quintal (o mapa segue descansando por baixo) e a compra é ali mesmo.
+	var deal: Dictionary = root.get_node("Database").get("progression").upgrades.chicken_coop_2
+	state.set("coins", int(deal.get("cost", 0)) + 50)
+	for item: String in deal.get("materials", {}):
+		(state.get("inventory") as RefCounted).call("add", item, int(deal.materials[item]))
+	state.call("_changed")
+	await wait(0.3)
+	await tap(pen().call("to_screen", (yard().get("spots")[2] as Node2D).position - Vector2(0, 40)) as Vector2)
+	var offer: GDScript = load("res://scripts/ui/buy_balloon.gd")
+	check(await until(func() -> bool: return offer.call("current") != null), "a placa abre o balão de compra")
+	check(str((offer.call("current") as Control).get("mode")) == "stage" and opened() and not farm.visible, "o quintal continua atrás do balão")
+	await wait(0.8)
+	await tap(((offer.call("current") as Control).get("_go") as Button).get_global_rect().get_center())
+	check(await until(func() -> bool: return state.call("has_upgrade", "chicken_coop_2")), "um toque amplia")
+	check(await until(func() -> bool: return offer.call("current") == null, 8.0), "o balão sai sozinho")
 	await wait(0.5)
 	check((yard().get("spots")[2] as Node2D).get("kind") == "nest" and (yard().get("spots")[3] as Node2D).get("kind") == "nest", "ampliou: dois ninhos novos")
 	# Raça nova no meio do elenco: cada lote segue a sua dona.

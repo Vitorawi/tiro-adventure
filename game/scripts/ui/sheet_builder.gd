@@ -644,11 +644,14 @@ static func farm_view(focus: String = "", greenhouse_only: bool = false) -> Cont
 		box.add_child(land)
 		if GameState.plot_can_buy(GameState.unlocked_plots):
 			var cost := GameState.plot_cost(GameState.unlocked_plots)
+			# A compra é no próprio canteiro: fora do Sítio, primeiro vai até lá.
 			var on_buy := func() -> void:
-				if GameState.unlocked_plots < int(Database.farm.week_extra_until):
-					Places.run("farm", "shop:week_plot")
-				else:
-					Events.sheet_requested.emit("Terreno %d" % (GameState.unlocked_plots + 1), plot_purchase(GameState.unlocked_plots))
+				Events.sheet_close_requested.emit()
+				for room: Node in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("room_views"):
+					if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
+						room.sell_plot()
+						return
+				Events.world_requested.emit("farm", "")
 			var buy: Button
 			if GameState.coins >= cost:
 				buy = StepCardUi.go_button("+1 terreno · %d" % cost, on_buy, UiKit.ui_icon("coin"))
@@ -689,11 +692,6 @@ static func _plot_tile(index: int, focus: String) -> Button:
 		Events.sheet_close_requested.emit()
 		Events.plot_tray_requested.emit(focus, index))
 	return tile
-
-
-## Comprar terreno: a folha em madeira mora em `ProgressionUi.plot_purchase` (a mesma peça da compra de construção).
-static func plot_purchase(index: int) -> Control:
-	return ProgressionUi.plot_purchase(index)
 
 
 ## Planta crescendo em madeira: prato, barra com tempo e o que vai render.

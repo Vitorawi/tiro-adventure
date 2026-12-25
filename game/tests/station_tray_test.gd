@@ -793,7 +793,8 @@ func _test_sewing() -> void:
 		return
 	sheet_titles.clear()
 	await tap(park, "place:petshop", "petshop")
-	check(tray() == null and sheet_titles == ["Pet shop"], "loja abre o menu de compras separado da costura")
+	var shop: Variant = (load("res://scripts/ui/buy_balloon.gd") as GDScript).call("current")
+	check(tray() == null and shop != null and shop.get("shop") == "petshop", "loja abre as compras no lugar, separadas da costura")
 	events.emit_signal("sheet_close_requested")
 	await frames()
 	var current := await tap(park, "place:sewing", "sewing_table")

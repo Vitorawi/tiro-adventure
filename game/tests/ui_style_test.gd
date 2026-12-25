@@ -227,9 +227,7 @@ func _blocked_actions() -> void:
 		"Achados": load("res://scripts/ui/find_ui.gd").call("album"),
 		"Manual": load("res://scripts/ui/codex_ui.gd").call("build", "stations"),
 		"Animais": sheet_builder.call("animal_shop", "chicken_coop"),
-		"Pet shop": progression_ui.call("petshop_panel"),
 		"Natureza": nature_ui.call("panel", "trees"),
-		"Terreno": sheet_builder.call("plot_purchase", int(state.get("unlocked_plots"))),
 	}
 	for title: String in panels:
 		sheet.call("open", title, panels[title])

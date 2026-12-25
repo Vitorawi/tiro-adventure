@@ -75,7 +75,11 @@ func open(title: String, content: Control) -> void:
 	# Lojas e encomendas (v2) moram na casca `FramePanel`; sem a casca (teste isolado) caem na folha comum.
 	if content.has_meta("frame_panel") and ShopV2.open_content(title, content):
 		return
-	# Compras (meta `frame_card`): janela v2 do tamanho do conteúdo (`PurchaseCard`); sem a casca cai na folha comum.
+	# Comprar (meta `purchase`): sem janela, no próprio lugar (`BuyBalloon`); sem a casca segue para as folhas de baixo.
+	if content.has_meta("purchase") and BuyBalloon.open(str(content.get_meta("purchase"))) != null:
+		content.queue_free()
+		return
+	# Menus com moldura (meta `frame_card`): janela v2 do tamanho do conteúdo (`PurchaseCard`); sem a casca cai na folha comum.
 	if content.has_meta("frame_card") and PurchaseCard.open(title, content) != null:
 		return
 	var perf := PerfRecorder.begin()

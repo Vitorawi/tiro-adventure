@@ -237,6 +237,9 @@ func _photos_four() -> void:
 	await enter_by_tap()
 	await pause(80)
 	await snap("d3_ampliar")
+	await tap(on_pen((yard().get("spots")[2] as Node2D).position - Vector2(0, 40)))
+	await pause(45)
+	await snap("d4_ampliar_aberto")
 
 
 func _film() -> void:

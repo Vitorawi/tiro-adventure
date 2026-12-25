@@ -108,11 +108,11 @@ static func prizes(rewards: Dictionary, bones: int = 0, limit: int = 4) -> Array
 	var items: Dictionary = rewards.get("items", {})
 	for id: String in items:
 		var amount := int(items[id])
-		things.append(_prize("item", item(id), amount, _counted(amount, Database.item_name(id))))
+		things.append(_prize("item", item(id), amount, counted(amount, Database.item_name(id))))
 	for id: Variant in rewards.get("collections", []):
-		things.append(_prize("collection", icon("item_accessory_set"), 1, _counted(1, Database.item_name(str(id)))))
+		things.append(_prize("collection", icon("item_accessory_set"), 1, counted(1, Database.item_name(str(id)))))
 	for id: Variant in rewards.get("rods", []):
-		things.append(_prize("rod", item(str(id)), 1, _counted(1, Database.item_name(str(id)))))
+		things.append(_prize("rod", item(str(id)), 1, counted(1, Database.item_name(str(id)))))
 	if result.size() + things.size() > limit and things.size() > 1:
 		var sum := 0
 		for entry: Dictionary in things:
@@ -141,7 +141,7 @@ static func _prize(kind: String, art: Texture2D, amount: int, name: String) -> D
 
 
 ## "2 picolés de banana": o plural vai na primeira palavra.
-static func _counted(amount: int, name: String) -> String:
+static func counted(amount: int, name: String) -> String:
 	var words := name.to_lower().split(" ")
 	if amount > 1:
 		var word := words[0]
