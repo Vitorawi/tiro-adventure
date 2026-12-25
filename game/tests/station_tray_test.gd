@@ -677,9 +677,14 @@ func _test_coop() -> void:
 	# Uma galinha individual faz o mesmo que o abrigo.
 	var hen: Node = farm.find_child("hen_1", true, false)
 	if hen != null and hen.visible:
+		farm.call("close_tray")
 		farm.call("_on_object_tapped", "place:chicken_coop", hen)
 		await frames()
-		check(tray() != null, "tocar numa galinha abre a bandeja do galinheiro")
+		var inside: Variant = load("res://scripts/ui/pen/pen_screen.gd").call("current")
+		check(inside != null and str((inside as Node).get("station")) == "chicken_coop", "tocar numa galinha entra no galinheiro")
+		if inside != null:
+			(inside as Node).call("close", true)
+			await frames()
 	farm.call("close_tray")
 
 

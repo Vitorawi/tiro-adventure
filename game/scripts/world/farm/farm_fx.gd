@@ -47,6 +47,8 @@ var _queue := 0.0
 var _drawn := false
 static var _cache: Dictionary = {}
 
+var looks: Dictionary = {}  ## item → desenho de uma unidade voando (sem ele, o ícone do item)
+
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -243,6 +245,8 @@ func burst(items: Dictionary, at: Vector2, star: bool = false) -> void:
 		var crop: Dictionary = Database.farm_art.get("crops", {}).get(id, {})
 		var texture := Database.produce_texture(id) if not crop.is_empty() else null
 		var px := float(crop.get("veg", 34))
+		if texture == null:
+			texture = looks.get(id, null) as Texture2D
 		if texture == null:
 			texture = Database.item_icon(id)
 		_veg.append({"tex": texture, "id": id, "weight": int(drawn[i].w), "x": at.x + clampf((i - (count - 1) / 2.0) * 7.0, -14, 14),

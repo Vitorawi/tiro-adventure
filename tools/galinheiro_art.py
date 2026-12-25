@@ -181,6 +181,23 @@ def empty_bucket(full):
     return resize(big, full.width, full.height)
 
 
+SIGN_H = 60  # altura da plaquinha na tela
+
+
+def back_sign():
+    """A plaquinha "voltar para o Sítio" (Scenario): encurta o miolo vazio, com a emenda diluída no papel e na madeira."""
+    art = Image.open(os.path.join(SRC, "placa_voltar.webp")).convert("RGBA")
+    cut, blend = 0.115, 0.045
+    left, gone, soft = round(art.width * 0.47), round(art.width * cut), round(art.width * blend)
+    out = Image.new("RGBA", (art.width - gone, art.height))
+    out.paste(art.crop((left + gone, 0, art.width, art.height)), (left, 0))
+    out.paste(art.crop((0, 0, left, art.height)), (0, 0))
+    a, b = art.crop((left, 0, left + soft, art.height)), art.crop((left + gone, 0, left + gone + soft, art.height))
+    ramp = Image.linear_gradient("L").rotate(90).resize((soft, art.height))
+    out.paste(Image.composite(b, a, ramp), (left, 0))
+    return resize(out, round(out.width * SIGN_H * PX / out.height), round(SIGN_H * PX))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     pieces = hen_pieces()
@@ -199,6 +216,7 @@ def main():
             empty_bucket(piece).save(os.path.join(OUT, "bucket_empty.png"), optimize=True)
     grain = kernel(sheet)
     resize(grain, 27, round(27 * grain.height / grain.width)).save(os.path.join(OUT, "grain.png"), optimize=True)
+    back_sign().save(os.path.join(OUT, "sign_back.png"), optimize=True)
     soft_shadow().save(os.path.join(OUT, "shadow.png"), optimize=True)
     yard = Image.open(os.path.join(SRC, "quintal.png")).convert("RGB")
     yard.save(os.path.join(OUT, "yard.webp"), quality=93, method=6)

@@ -3,7 +3,7 @@ extends "res://tests/farm_film.gd"
 ##   & $env:GODOT_BIN --path game --resolution 390x844 --fixed-fps 30 -s res://tests/pen_film.gd -- --cena=completo
 ##   60 quadros por segundo: --resolution 720x1560 --fixed-fps 60 ... -- --cena=completo --60
 ##   ... -- --fotos=galinheiro      só as telas paradas, em build/screenshots/<pasta>/<largura>/
-## Cenas do filme: completo (chegar, comprar, milho, ovo) e quatro (casa cheia). Fotos: comprar, dia, quatro.
+## Cenas do filme: completo (chegar, comprar, milho, ovo), quatro (casa cheia) e mapa (pegar sem entrar). Fotos: comprar, dia, quatro.
 
 var shots := ""
 var k := 1  ## quadros por passo do roteiro: 2 a 60 por segundo
@@ -107,6 +107,9 @@ func enter_by_tap() -> void:
 	var coop := farm.call("station_sprite", "chicken_coop") as Node2D
 	farm.call("_tween_camera", coop.position + Vector2(0, 10), 1.0, 0.0)
 	await pause(12)
+	if int((state.call("station", "chicken_coop") as RefCounted).call("ready_count", state.call("now"))) > 0:
+		farm.call("open_station_tray", "chicken_coop", "", false, coop)  # com ovo pronto o toque só pega: entra pelo Ir
+		return
 	await tap(farm.call("world_to_screen", coop.position - Vector2(0, 50)), 12)
 
 
@@ -241,6 +244,8 @@ func _film() -> void:
 		await _story()
 	if _wants("quatro"):
 		await _crowd()
+	if _wants("mapa"):
+		await _from_map()
 
 
 ## A história toda: chegar, comprar a primeira, dar milho, esperar e pegar o ovo que a vovó pediu.
@@ -272,6 +277,26 @@ func _story() -> void:
 	await hide_finger(60)
 	await tap(node_center("PenBack"), 12)
 	await hide_finger(24)
+	_end()
+
+
+## Pegar do mapa sem entrar; depois entrar, dar milho e voltar pela plaquinha.
+func _from_map() -> void:
+	await flock(["chicken_white", "chicken_brown"], "rr", 6, 120)
+	var coop := farm.call("station_sprite", "chicken_coop") as Node2D
+	farm.call("_tween_camera", coop.position + Vector2(0, 60), 1.0, 0.0)
+	_at = Vector2(300, 640)
+	_begin("mapa")
+	await hide_finger(24)
+	await tap(farm.call("world_to_screen", coop.position - Vector2(0, 50)), 14)
+	await snap("e1_pegou_do_mapa")
+	await hide_finger(92)
+	await tap(farm.call("world_to_screen", coop.position - Vector2(0, 50)), 12)
+	await hide_finger(50)
+	await tap(node_center("PenFeed"), 12)
+	await hide_finger(130)
+	await tap(node_center("PenBack"), 14)
+	await hide_finger(40)
 	_end()
 
 

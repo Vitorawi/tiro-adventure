@@ -11,7 +11,8 @@ faixa do pedido e as abas continuam. Regras, preços, tempos, história e save n
 
 | Quero | Toque | O que acontece |
 |---|---|---|
-| Entrar | no galinheiro (ou no Ir) | a câmera chega perto e o quintal se abre; elas cumprimentam |
+| Pegar ovo sem entrar | no galinheiro, no mapa, com o balão de ovo pronto | todos os ovos pulam para o cesto da horta e vão à Mochila |
+| Entrar | no galinheiro sem ovo pronto (ou no Ir) | a câmera chega perto e o quintal se abre; elas cumprimentam |
 | Dar milho a todas | no balde (canto esquerdo) | o milho voa, elas correm, bicam grão por grão e voltam para o ninho |
 | Dar a uma só | na galinha com fome (ou arrastar um punhado do balde) | só ela come |
 | Acompanhar | olhar | chocando = olho fechado, tempo embaixo do ninho e o ovinho enchendo; pronto = "Có có!" e o ovo à vista |
@@ -21,9 +22,10 @@ faixa do pedido e as abas continuam. Regras, preços, tempos, história e save n
 | Sem milho | no balde vazio | "Acabou o milho" e Plantar, que abre a caixa de sementes já no milho |
 | Ampliar | na placa Ampliar (só quando já dá para comprar) | a compra de sempre; os dois ninhos novos caem do céu |
 | Carinho | em qualquer galinha | sorriso, pulinho e corações |
-| Sair | na pílula "‹ Sítio", numa aba ou no Ir da faixa | volta para o mapa |
+| Sair | na plaquinha de seta com a casinha da vovó, numa aba ou no Ir da faixa | volta para o mapa |
 
-Mudou um hábito: com ovo pronto, tocar no galinheiro no mapa não recolhe mais dali; entra, e os ovos se pegam lá dentro.
+No mapa, com ovo pronto, o toque já pega tudo (pedido do Vitor, 25/12/2026; `RoomView._pick_shelter`). Se a Despensa estiver cheia,
+o aviso sai e o toque entra no quintal, para a compra e o milho não ficarem presos.
 
 A mãozinha só aparece nas primeiras vezes e depois de 2,6 s parado. Um sinal por galinha. Um botão por balão.
 

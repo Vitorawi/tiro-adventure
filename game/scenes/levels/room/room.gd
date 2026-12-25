@@ -2850,6 +2850,38 @@ func _collect_station(station_id: String, point: Vector2) -> bool:
 	return true
 
 
+## Pega do mapa o que os animais deixaram pronto: os ovos saltam do abrigo para o cesto da horta, passam em quem pediu e vão
+## à Mochila. false = nada pronto ou nada coube (o aviso já saiu): quem chama entra no abrigo.
+func _pick_shelter(station_id: String) -> bool:
+	if GameState.station(station_id).ready_count(GameState.now()) <= 0:
+		return false
+	var received := GameState.collect(station_id)
+	if received.is_empty():
+		return false
+	var home := station_sprite(station_id) as Sprite2D
+	var origin := world_to_screen(home.position - Vector2(0.0, 46.0)) if home != null else size / 2.0
+	if _hands == null or Motion.reduced:
+		Events.items_gained.emit(received, 0, origin)
+		return true
+	var product := str(Database.pens[station_id].product)
+	if not _hands.fx.looks.has(product):
+		_hands.fx.looks[product] = PenScreen.unit_art(station_id)
+	_hands.offer(received)
+	_hands.fx.burst(received, origin)
+	_hands.fx.dust(origin + Vector2(0.0, 30.0) * _zoom)
+	Haptics.tap()
+	if home != null:
+		if not home.has_meta("rest_scale"):
+			home.set_meta("rest_scale", home.scale)
+		var rest: Vector2 = home.get_meta("rest_scale")
+		home.scale = rest
+		var hop := home.create_tween()
+		hop.tween_property(home, "scale", rest * Vector2(1.05, 0.94), 0.09)
+		hop.tween_property(home, "scale", rest * Vector2(0.98, 1.04), 0.12)
+		hop.tween_property(home, "scale", rest, 0.14).set_trans(Tween.TRANS_SINE)
+	return true
+
+
 ## Objetos com "requirements" (ex.: baú da Clareira) só existem depois que a história os revela;
 ## "seen_sprite" troca o desenho quando a marca em progress.seen existe (baú aberto).
 func _refresh_gated() -> void:
@@ -3022,9 +3054,10 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 			var origin := world_to_screen(target.position) if target is Node2D else Vector2(-1, -1)
 			Events.items_gained.emit(route.get("rewards", {}).get("items", {}), int(route.get("rewards", {}).get("coins", 0)), origin)
 		return
-	# Abrigo com tela própria: tocar nele entra, com ovo pronto ou não (os ovos se pegam lá dentro).
+	# Abrigo com tela própria: com ovo pronto o toque já pega tudo daqui do mapa; sem ovo (ou sem espaço), entra.
 	if target is Sprite2D and PenScreen.handles(_station_of(target)) and GameState.has_upgrade(_station_of(target)):
-		open_station_tray(_station_of(target), "", false, target)
+		if not _pick_shelter(_station_of(target)):
+			open_station_tray(_station_of(target), "", false, target)
 		return
 	if target is Sprite2D and _collect_station(_station_of(target), target.position):
 		return  # Coleta no mapa termina aqui, inclusive quando o depósito está cheio.

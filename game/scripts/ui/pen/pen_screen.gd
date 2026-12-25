@@ -21,7 +21,7 @@ var yard: PenYard
 var fx: PenFx
 var feed_button: FarmHands.CornerButton
 var basket_button: FarmHands.CornerButton
-var back_button: BackPill
+var back_button: BackSign
 var balloon: PenBalloon
 var hand: GuideHand
 var handful: Handful
@@ -61,6 +61,12 @@ var _bucket_empty: Texture2D
 ## Este abrigo tem tela própria?
 static func handles(station_id: String) -> bool:
 	return Database.pens.has(station_id)
+
+
+## O desenho de UM produto deste abrigo (um ovo), para o que voa no mapa.
+static func unit_art(station_id: String) -> Texture2D:
+	var arts: Array = (Database.pens[station_id] as Dictionary).get("eggs", {}).values()
+	return load(PenHen.DIR + str(arts[0]) + ".png") as Texture2D if not arts.is_empty() else null
 
 
 static func current() -> PenScreen:
@@ -130,6 +136,7 @@ func _start() -> void:
 	_build()
 	_layout()
 	resized.connect(_layout)
+	back_button.arrive()
 	if Motion.reduced:
 		return
 	modulate.a = 0.0
@@ -236,7 +243,7 @@ func _build() -> void:
 	basket_button.drag_ended.connect(func() -> void:
 		fx.drop_basket()
 		fx.gesture_ended())
-	back_button = BackPill.new()
+	back_button = BackSign.new()
 	back_button.name = "PenBack"
 	add_child(back_button)
 	back_button.pressed.connect(close)
@@ -310,12 +317,13 @@ func _tabs_top() -> float:
 
 
 ## A pílula "Sítio" do mapa vira a volta, no mesmo lugar.
+## A plaquinha fica no lugar da pílula do mundo, com as tábuas na mesma altura.
 func _pill_place() -> Vector2:
 	if _main != null:
 		var pill := _main.find_child("MapButton", true, false) as Control
 		if pill != null and pill.is_visible_in_tree():
-			return pill.global_position - global_position
-	return Vector2(10.0, 158.0)
+			return pill.global_position - global_position + Vector2(-5.0, -8.0)
+	return Vector2(5.0, 150.0)
 
 
 ## Onde o aviso de baixo pode terminar (y da tela): acima do balão aberto.
@@ -887,29 +895,41 @@ class Handful extends Node2D:
 			draw_texture_rect(_grain, Rect2(-6.5, -6.5, 13, 13 * _grain.get_size().y / _grain.get_size().x), false)
 
 
-## "‹ Sítio": a pílula do mapa com a seta para a esquerda.
-class BackPill extends WorldPill:
+## Plaquinha de madeira em seta, com a casinha da vovó: a volta para o Sítio.
+class BackSign extends Button:
+	const SIZE := Vector2(127.0, 60.0)
+	const PAPER := Vector2(86.0, 31.0)  # meio da parte vazia do papel
+	const FONT_PX := 18
+
+	var _art: Texture2D
+	var _slide := 0.0  # 1 = ainda fora da tela, à esquerda
+
 	func _init() -> void:
-		super()
-		icon = null
-		text = "Sítio"
-		icon_max()
-
-	func icon_max() -> void:
+		custom_minimum_size = SIZE
+		size = SIZE
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_art = load(PenHen.DIR + "sign_back.png") as Texture2D
 		for state: String in ["normal", "hover", "disabled", "focus", "pressed", "hover_pressed"]:
-			var box := get_theme_stylebox(state).duplicate() as StyleBox
-			box.content_margin_left = 34
-			box.content_margin_right = 16
-			add_theme_stylebox_override(state, box)
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		Motion.press(self)
 
-	func set_world(new_world_id: String) -> void:
-		world_id = new_world_id
-		text = "Sítio"
-		icon = null
+	## Entra deslizando da beirada, com um balancinho no fim.
+	func arrive() -> void:
+		if Motion.reduced:
+			return
+		_set_slide(1.0)
+		create_tween().tween_method(_set_slide, 1.0, 0.0, 0.42).set_delay(0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	func _set_slide(value: float) -> void:
+		_slide = value
+		queue_redraw()
 
 	func _draw() -> void:
-		var center := Vector2(20.0, size.y / 2.0 + 0.5)
-		var points := PackedVector2Array([center + Vector2(3.5, -7.0), center + Vector2(-3.5, 0.0), center + Vector2(3.5, 7.0)])
-		draw_polyline(points, Palette.WOOD_INK, 4.0, true)
-		for p: Vector2 in [points[0], points[2]]:
-			draw_circle(p, 2.0, Palette.WOOD_INK)
+		draw_set_transform(Vector2(-(SIZE.x + 24.0) * _slide, 0.0), -0.05 * _slide)
+		draw_texture_rect(_art, Rect2(Vector2.ZERO, SIZE), false)
+		var font := load(HomeUi.FONT) as Font
+		var wide := font.get_string_size("Sítio", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x
+		var base := PAPER.y + (font.get_ascent(FONT_PX) - font.get_descent(FONT_PX)) / 2.0
+		draw_string(font, Vector2(PAPER.x - wide / 2.0, base), "Sítio", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX, Palette.WOOD_INK)
