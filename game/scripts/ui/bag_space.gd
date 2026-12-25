@@ -69,6 +69,7 @@ class Bar extends Control:
 var _anim := HomeAnim.new()
 var _space := Control.new()
 var _gift := Control.new()
+var _gift_on := false
 var _balloon: NinePatchRect
 var _tint := Control.new()
 var _icon: TextureRect
@@ -339,36 +340,33 @@ func nudge() -> void:
 ## Presentes esperando: a faixa dourada no lugar da outra. 0 = nada esperando.
 func set_gifts(total: int, animate: bool = true) -> void:
 	var on := total > 0
-	_gift_text.text = "Chegou %s!" % "1 coisa" if total == 1 else "Chegaram %d coisas!" % total
-	if on == _gift.visible and not _anim.busy(&"gift"):
+	if on:  # saindo, a frase fica como estava
+		_gift_text.text = "Chegou 1 coisa!" if total == 1 else "Chegaram %d coisas!" % total
+	if on == _gift_on:
 		return
+	_gift_on = on
 	_wake.call_deferred()
 	if not animate or Motion.reduced:
 		_anim.stop(&"gift")
-		_gift.visible = on
-		_gift.modulate.a = 1.0
-		_gift.position.y = 0.0
-		_gift.scale = Vector2.ONE
-		_space.visible = not on
-		_space.modulate.a = 1.0
-		_space.position.y = 0.0
+		_anim.stop(&"space")
+		for layer: Control in [_space, _gift]:
+			layer.visible = (layer == _gift) == on
+			layer.modulate.a = 1.0
+			layer.scale = Vector2.ONE
 		return
-	if on:
-		_space.visible = false
-		_gift.visible = true
-		_gift.modulate.a = 1.0
-		_gift.scale = Vector2.ONE
-		_anim.run(&"gift", 420.0, func(p: float) -> void:
-			_gift.position.y = float(HomeAnim.keys([0.0, 0.7, 1.0], [-70.0, 6.0, 0.0], p)), HomeAnim.EASE_OUT, 120.0)
-		return
-	_anim.run(&"gift", 320.0, func(p: float) -> void:
-		_gift.position.y = -34.0 * p
-		_gift.scale = Vector2.ONE * lerpf(1.0, 0.94, p)
-		_gift.modulate.a = 1.0 - p, [0.4, 0.05, 0.3, 1.0], 0.0, func() -> void: _gift.visible = false)
-	_space.visible = true
-	_anim.run(&"space", 300.0, func(p: float) -> void:
-		_space.position.y = 16.0 * (1.0 - p)
-		_space.modulate.a = p, HomeAnim.EASE_OUT, 140.0)
+	# Uma sai, depois a outra entra, no mesmo lugar: nunca as duas, nem por cima das moedas.
+	var out := _space if on else _gift
+	var into := _gift if on else _space
+	into.visible = true
+	into.modulate.a = 0.0
+	_anim.run(&"space", 150.0, func(p: float) -> void:
+		out.scale = Vector2.ONE * lerpf(1.0, 0.94, p)
+		out.modulate.a = 1.0 - p, HomeAnim.EASE_OUT, 0.0, func() -> void:
+			out.visible = false
+			out.scale = Vector2.ONE)
+	_anim.run(&"gift", 380.0, func(p: float) -> void:
+		into.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.86, 1.04, 1.0], p))
+		into.modulate.a = minf(1.0, p * 3.0), HomeAnim.EASE_OUT, 150.0)
 
 
 ## De onde as coisas saem voando ao guardar (na tela).

@@ -144,9 +144,15 @@ func _give_leash() -> void:
 	check(give != null and give.is_visible_in_tree(), "a tela da coleira tem o Dar")
 	if give == null:
 		return
-	give.pressed.emit()
-	check(int(state.get("inventory").call("count", "first_leash")) == 0, "a coleira foi para o Tiro")
+	give.pressed.emit()  # a bolinha escolhe; quem dá é o botão
+	await frames(20)
+	(main.find_child("BagGo", true, false) as Button).pressed.emit()
 	var waited := 0
+	while int(state.get("inventory").call("count", "first_leash")) > 0 and waited < 40:
+		waited += 1
+		await create_timer(0.1).timeout
+	check(waited < 40, "a coleira foi para o Tiro")
+	waited = 0
 	while bool(main.get_node("Sheet").call("is_open")) and waited < 40:
 		waited += 1
 		await create_timer(0.1).timeout

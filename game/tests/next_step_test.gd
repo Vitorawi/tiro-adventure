@@ -198,6 +198,11 @@ func _screens() -> void:
 		main.call("show_screen", screen_id)
 		root.get_node("Events").emit_signal("state_changed")
 		await create_timer(0.6).timeout
+		for i in 8:  # um aviso pode falar ali por um instante: o que se confere é a história
+			if str(main.get("_notice").call("showing")) == "":
+				break
+			main.get("_notice").call("finish_current")
+			await process_frame
 		var shown := screen_id == &"map"
 		check(step.is_visible_in_tree() == shown, "a faixa em %s: %s" % [screen_id, "à vista" if shown else "recolhida"])
 		main.call("show_screen", &"pet")

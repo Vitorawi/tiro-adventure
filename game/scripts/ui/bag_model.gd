@@ -258,6 +258,7 @@ static func _act(node: String, kind: String, icon: Texture2D, text: String, btn:
 ## Dar: para quem pediu, para o Tiro crescer, para ele comer ou para o cesto de brinquedos.
 static func _give(id: String, item: Dictionary, ask: Dictionary, result: Array[Dictionary]) -> void:
 	var kind := str(ask.get("kind", ""))
+	var before := result.size()
 	if kind == "quest":
 		var npc := str(ask.npc)
 		var act := _act("GiveQuest_" + id, "quest", face(npc), who(npc) + " pediu", "Dar")
@@ -283,7 +284,7 @@ static func _give(id: String, item: Dictionary, ask: Dictionary, result: Array[D
 			result.append(_act("GiveToy_" + id, "toy", face("tiro"), "Um brinquedo para ele!", "Dar"))
 		elif not GameState.house_has("toy_basket"):
 			result.append(_act("ToyLater", "note", face("tiro"), "Espera o cesto de brinquedos", ""))
-	if str(item.get("category", "")) == "keepsake" and result.is_empty():
+	if str(item.get("category", "")) == "keepsake" and result.size() == before:
 		result.append(_act("KeepsakeGo", "go", face("tiro"), "Ajuda o Tiro a crescer", "Ver", GrowthUi.open))
 
 

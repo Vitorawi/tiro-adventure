@@ -139,7 +139,7 @@ func _run() -> void:
 	main.call("show_screen", &"bag")
 	root.get_node("Events").sheet_requested.emit("Coleira", load("res://scripts/ui/sheet_builder.gd").call("item_detail", "first_leash"))
 	await shot("a1b_dar_a_coleira", 0.8)
-	(main.find_child("GiveGrowth_first_leash", true, false) as Button).pressed.emit()
+	(main.find_child("BagGo", true, false) as Button).pressed.emit()
 	await shot("a1c_convite_da_lais", 2.0)
 	_hide_modals()
 	main.call("show_screen", &"pet")

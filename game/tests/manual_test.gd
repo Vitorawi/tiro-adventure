@@ -98,8 +98,10 @@ func _run() -> void:
 	_shot("manual_plank")
 	var go: Button = main.find_child("Source_0", true, false)
 	check(go != null and not go.disabled, "Ir liberado quando a bancada existe")
-	go.pressed.emit()
-	await create_timer(0.2).timeout
+	go.pressed.emit()  # a bolinha escolhe; quem leva é o botão
+	await create_timer(0.3).timeout
+	(main.find_child("BagOverlay", true, false).find_child("BagGo", true, false) as Button).pressed.emit()
+	await create_timer(0.6).timeout
 	check(main.get("_current_screen") == &"map", "Ir abre o mapa")
 	check(main.find_child("World_farm", true, false) != null, "Bancada fica no sítio")
 	main.queue_free()

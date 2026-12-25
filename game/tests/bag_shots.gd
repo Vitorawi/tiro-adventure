@@ -2,8 +2,8 @@ extends SceneTree
 ## Capturas e medidas da Mochila de prateleiras (`BagPage`). NÃO é teste da suíte, mas FALHA (código 1) se a tela sair torta.
 ## Rodar SEM --headless, na resolução desejada:
 ##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/bag_shots.gd -- --out=mochila [--only=cheia,item]
-## Partes: comeco, cheia, item, ampliar, lotado, presentes, mapa. Com --movie grava os quadros de cada gesto em
-## <out>/filme/ (monte com tools/quadros_video.py). PNGs em build/screenshots/<out>/bag_<largura>x<altura>_<tela>.png.
+## Partes: comeco, cheia, item, ampliar, lotado, presentes, mapa. Com `--fixed-fps 30` antes do -s e --movie depois do --, grava
+## os quadros de uma visita inteira em <out>/filme/ (monte com tools/quadros_video.py). PNGs em build/screenshots/<out>/bag_<largura>x<altura>_<tela>.png.
 ## Não grava o save pessoal.
 
 const PARTS: Array[String] = ["comeco", "cheia", "item", "ampliar", "lotado", "presentes", "mapa"]
@@ -16,6 +16,7 @@ var only: Array[String] = []
 var movie := false
 var frames := 0
 var recording := false
+var finger: Panel
 var failures := 0
 var current := ""
 
@@ -29,7 +30,7 @@ func _initialize() -> void:
 		elif arg == "--movie":
 			movie = true
 	_run.call_deferred()
-	create_timer(200.0 if movie else 80.0).timeout.connect(func() -> void:
+	create_timer(240.0 if movie else 80.0).timeout.connect(func() -> void:
 		push_error("BAG SHOTS: tempo excedido em " + current)
 		quit(1))
 
@@ -118,13 +119,19 @@ func _run() -> void:
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(1.0).timeout
-	if wants("comeco"):
+	if wants("comeco") and not movie:
 		fill({"carrot": 6, "potato": 2, "egg": 3, "wood": 4, "stick": 2, "dog_food": 5})
 		for id: String in ["egg", "wood"]:
 			state.get("progress").seen.erase("ui:bag:" + id)
 		await open_bag()
 		await shot("a_comeco")
 	_rich()
+	if movie:
+		current = "filme"
+		await _movie()
+		print("BAG SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+		quit(0 if failures == 0 else 1)
+		return
 	if wants("cheia"):
 		await _cheia()
 	if wants("item"):
@@ -164,21 +171,15 @@ func _cheia() -> void:
 	for id: String in ["carrot", "milk"]:
 		state.get("progress").seen.erase("ui:bag:" + id)
 	await open_bag()
-	film("abrir")
 	await rest(0.5)
-	cut()
 	page().call("show_depot", "fridge")
 	await shot("b_geladeira")
-	film("rolar")
 	await swipe(-1)
 	await rest(0.5)
-	cut()
 	await shot("c_geladeira_2")
 	for pair: Array in [["silo", "d_silo"], ["warehouse", "e_armazem"], ["chest", "f_bau"], ["special", "g_especiais"]]:
-		film("ir_" + pair[0])
 		page().call("show_depot", pair[0])
 		await rest(0.3)
-		cut()
 		await shot(pair[1])
 
 
@@ -186,32 +187,24 @@ func _item() -> void:
 	await open_bag()
 	page().call("show_depot", "silo")
 	await rest()
-	film("abrir_item")
 	await tap_item("carrot")
 	await rest(1.2)
-	cut()
 	await shot("h_cenoura")
-	film("vizinho")
 	page().call("_turn", 1)
 	await rest(0.8)
-	cut()
 	await shot("i_vizinho")
-	film("guardar_item")
 	page().call("_shut")
 	await rest(0.4)
-	cut()
 	await shot("j_de_volta")
 	page().call("show_depot", "fridge")
 	await rest()
 	await tap_item("carrot_snack")
 	await shot("k_comida", 0.7)
-	film("dar")
 	(page().find_child("GiveFood_carrot_snack", true, false) as Button).pressed.emit()
 	await create_timer(0.3).timeout
 	(page().find_child("BagGo", true, false) as Button).pressed.emit()
 	await create_timer(1.4).timeout
 	await rest(0.4)
-	cut()
 	await shot("l_depois_de_dar")
 	page().call("show_depot", "special")
 	await rest()
@@ -227,14 +220,12 @@ func _ampliar() -> void:
 	await open_bag()
 	page().call("show_depot", "silo")
 	await rest()
-	film("ampliar")
 	(page().find_child("ExpandStorage", true, false) as Button).pressed.emit()
 	await rest(0.7)
 	await shot("n_ampliar")
 	(page().find_child("BagGo", true, false) as Button).pressed.emit()
 	await create_timer(0.6).timeout
 	await rest(0.8)
-	cut()
 	await shot("o_ampliado")
 
 
@@ -263,11 +254,9 @@ func _presentes() -> void:
 	state.call("_changed")
 	await open_bag()
 	await shot("r_chegaram", 0.5)
-	film("chegaram")
 	(page().find_child("StoreGifts", true, false) as Button).pressed.emit()
 	await create_timer(1.2).timeout
 	await rest(0.6)
-	cut()
 	await shot("s_guardadas")
 
 
@@ -329,31 +318,130 @@ func swipe(direction: int) -> void:
 	await process_frame
 
 
-# --- Quadros do vídeo -----------------------------------------------------------------------------------------------
+# --- O filme ---------------------------------------------------------------------------------------------------------
 
-func film(part: String) -> void:
-	if not movie:
-		return
+## Uma visita inteira, com o dedo à vista. Rode com `--fixed-fps 30`: cada quadro vale 1/30 s, por mais lento que grave.
+func _movie() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	var look := StyleBoxFlat.new()
+	look.bg_color = Color(1.0, 1.0, 1.0, 0.55)
+	look.border_color = Color(0.25, 0.12, 0.05, 0.55)
+	look.set_border_width_all(2)
+	look.set_corner_radius_all(20)
+	finger = Panel.new()
+	finger.size = Vector2(40.0, 40.0)
+	finger.pivot_offset = finger.size / 2.0
+	finger.add_theme_stylebox_override("panel", look)
+	finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	finger.modulate.a = 0.0
+	layer.add_child(finger)
+	fill({"carrot_snack": 8, "carrot": 14, "pumpkin": 9, "potato": 9, "wheat": 8, "corn": 5, "strawberry": 6, "egg": 5, "milk": 3,
+		"cheese": 2, "pumpkin_mash": 4, "vegetable_soup": 2, "apple_biscuit": 5, "strawberry_juice": 2, "stick": 9, "ribbon": 4, "wood": 12,
+		"stone": 9, "copper": 6, "plank": 7, "brick": 4, "fiber": 8, "dog_food": 12, "bolt": 6, "old_coin": 1, "lost_ball": 2})
+	for id: String in state.get("inventory").counts:
+		state.get("progress").seen["ui:bag:" + id] = true
+	_hide_modals()
+	main.call("show_screen", &"pet")
+	for i in 400:
+		main.get("_notice").call("finish_current")
+		await process_frame
 	recording = true
-	_film(part)
-
-
-func cut() -> void:
+	_film()
+	await _pause(0.4)
+	await _finger_tap(main.find_child("BagTab", true, false))
+	await _pause(1.3)
+	await _finger_swipe(-1)
+	await _pause(1.1)
+	await _finger_tap(page().find_child("Item_carrot", true, false).get("picture"))
+	await _pause(1.3)
+	await _finger_tap(page().find_child("SellItem", true, false))
+	await _pause(0.7)
+	await _finger_tap(page().find_child("BagNext", true, false))
+	await _pause(1.5)
+	await _finger_tap(page().find_child("BagBalloon", true, false).find_child("CloseButton", true, false))
+	await _pause(0.9)
+	await _finger_tap(page().find_child("BagDepot_fridge", true, false))
+	await _pause(0.9)
+	await _finger_tap(page().find_child("Item_carrot_snack", true, false).get("picture"))
+	await _pause(1.1)
+	await _finger_tap(page().find_child("GiveFood_carrot_snack", true, false))
+	await _pause(0.8)
+	await _finger_tap(page().find_child("BagGo", true, false))
+	await _pause(2.4)
+	await _finger_tap(page().find_child("BagDepot_silo", true, false))
+	await _pause(1.0)
+	await _finger_tap(page().find_child("ExpandStorage", true, false))
+	await _pause(1.4)
+	await _finger_tap(page().find_child("BagGo", true, false))
+	await _pause(3.2)
+	state.get("economy").pending["filme"] = {"label": "Filme", "items": {"apple": 2, "wood": 3, "stick": 2, "potato": 1}}
+	state.call("_changed")
+	await _pause(1.2)
+	await _finger_tap(page().find_child("StoreGifts", true, false))
+	await _pause(3.0)
 	recording = false
+	await process_frame
 
 
-func _film(part: String) -> void:
+func _pause(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _finger_at(at: Vector2, seconds: float) -> void:
+	var from := finger.position
+	var to := at - finger.size / 2.0
+	if finger.modulate.a <= 0.0:
+		from = to + Vector2(30.0, 60.0)
+	var steps := maxi(1, roundi(seconds * 30.0))
+	for i in steps:
+		var p := smoothstep(0.0, 1.0, (i + 1.0) / steps)
+		finger.position = from.lerp(to, p)
+		finger.modulate.a = minf(1.0, finger.modulate.a + 0.2)
+		await process_frame
+
+
+func _finger_tap(target: Control) -> void:
+	if target == null or not target.is_visible_in_tree():
+		_fail("o filme não achou onde tocar")
+		return
+	var at := target.get_global_rect().get_center()
+	await _finger_at(at, 0.35)
+	finger.scale = Vector2.ONE * 0.8
+	_mouse(at, true)
+	for i in 3: await process_frame
+	_mouse(at, false)
+	finger.scale = Vector2.ONE
+	for i in 6:
+		finger.modulate.a = maxf(0.0, finger.modulate.a - 0.2)
+		await process_frame
+
+
+func _finger_swipe(direction: int) -> void:
+	var y := root.get_visible_rect().size.y * 0.42
+	var from := root.get_visible_rect().size.x / 2.0 - direction * 105.0
+	await _finger_at(Vector2(from, y), 0.35)
+	_mouse(Vector2(from, y), true)
+	for i in 10:
+		await process_frame
+		var at := Vector2(from + direction * 21.0 * (i + 1), y)
+		finger.position = at - finger.size / 2.0
+		_drag_to(at)
+	_mouse(Vector2(from + direction * 210.0, y), false)
+	finger.modulate.a = 0.0
+
+
+func _film() -> void:
 	var path := ProjectSettings.globalize_path(folder) + "filme/"
 	DirAccess.make_dir_recursive_absolute(path)
-	var log := FileAccess.open(path + "quadros.txt", FileAccess.READ_WRITE if FileAccess.file_exists(path + "quadros.txt") else FileAccess.WRITE)
-	log.seek_end()
+	for old: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path + old)
 	while recording:
 		await RenderingServer.frame_post_draw
-		var image := root.get_texture().get_image()
-		image.save_jpg(path + "q_%05d.jpg" % frames, 0.92)
-		log.store_line("%05d %s %d" % [frames, part, Time.get_ticks_msec()])
+		root.get_texture().get_image().save_jpg(path + "q_%05d.jpg" % frames, 0.92)
 		frames += 1
-	log.close()
+	print("filme: %d quadros" % frames)
 
 
 # --- Medidas ------------------------------------------------------------------------------------------------------------

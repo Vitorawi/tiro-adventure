@@ -228,7 +228,6 @@ func _run() -> void:
 	check(panel.find_child("GrowButton", true, false) != null and primary(panel) == 1, "pronto acende na mesma árvore")
 	if "--layout-shots" in OS.get_cmdline_user_args(): await layout_shot("ready")
 	check(state.call("deliver_growth", "stick") != "", "entrega repetida não consome")
-	item_panel.queue_free()
 	# Crescer pelo caminho de input, após colocar o botão na área visível do Sheet.
 	var scroll := main.find_child("FrameScroll", true, false) as ScrollContainer
 	scroll.ensure_control_visible(panel.find_child("GrowButton", true, false))
