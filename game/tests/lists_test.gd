@@ -104,7 +104,8 @@ func _run() -> void:
 	await create_timer(0.1).timeout
 	await frames()
 	check(state.get("coins") == before + waiting and waiting >= reward + 3, "Pegar tudo paga exatamente o que esperava")
-	check(gained[0] == waiting, "o voo recebe as moedas exatas")
+	# O prêmio voa pelo MissionFx (mission_motion_test cuida das moedas); o voo antigo não pode sair junto.
+	check(gained[0] == 0, "o prêmio não voa duas vezes (%d)" % gained[0])
 	check((state.call("prizes_waiting") as Array).is_empty() and page.get("_content").key != "today", "o que foi recebido sai da tela")
 	var after: int = state.get("coins")
 	check(state.call("claim_routine", "daily", "harvest") != "" and state.get("coins") == after, "não duplica prêmio")
