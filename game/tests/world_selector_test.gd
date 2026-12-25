@@ -108,7 +108,7 @@ func _run() -> void:
 	root.get_node("Events").emit_signal("world_requested", "village", "market")
 	check(worlds.get("current_world") == "village", "Ir troca imediatamente com movimento reduzido")
 	await create_timer(1.1).timeout
-	check(main.get_node("Sheet").call("is_open"), "Ir abre a feira após apontar")
+	check(main.get_node("Sheet").call("is_open") or (load("res://scripts/ui/frame_panel.gd") as GDScript).call("current") != null, "Ir abre a feira após apontar")  # a banca é painel desde 05/12
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	# Com movimento ligado, a troca só ocorre coberta e o destino espera o final.
 	Motion.reduced = false

@@ -240,7 +240,7 @@ func close(immediate: bool = false) -> void:
 		_place.scale = Vector2.ONE * lerpf(1.0, 1.1, p), HomeAnim.EASE_IN, 90.0, queue_free)
 
 
-func _release_shell(immediate: bool) -> void:
+func _release_shell(immediate: bool, leaving: bool = false) -> void:
 	if not _in_shell:
 		return
 	for pair: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, close], [Events.world_requested, _on_world]]:
@@ -248,7 +248,7 @@ func _release_shell(immediate: bool) -> void:
 			(pair[0] as Signal).disconnect(pair[1])
 	if Events.state_changed.is_connected(_on_state):
 		Events.state_changed.disconnect(_on_state)
-	_pause_screens(false)
+	_pause_screens(false, leaving)
 	if is_instance_valid(_main):
 		if _main.has_method("set_row2_blocker"):
 			_main.call("set_row2_blocker", "market_stall", false)
@@ -265,17 +265,24 @@ func _release_shell(immediate: bool) -> void:
 func _exit_tree() -> void:
 	if not closing:
 		closing = true
-		_release_shell(true)
+		_release_shell(true, true)
 		if _current == self:
 			_current = null
 
 
 ## A banca cobre a tela toda: o mundo de trás não desenha nem anda enquanto ela está aberta.
-func _pause_screens(on: bool) -> void:
+## `later`: a banca está saindo da árvore, e mostrar as telas agora faria a casca criar nós no meio disso.
+func _pause_screens(on: bool, later: bool = false) -> void:
 	var screens := _main.get_node_or_null("Layout/Screens") as Control if is_instance_valid(_main) else null
-	if screens != null:
-		screens.visible = not on
-		screens.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	if screens == null:
+		return
+	var mode := Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	if later:
+		screens.set_deferred("visible", not on)
+		screens.set_deferred("process_mode", mode)
+		return
+	screens.visible = not on
+	screens.process_mode = mode
 
 
 # --- Montagem -----------------------------------------------------------------------

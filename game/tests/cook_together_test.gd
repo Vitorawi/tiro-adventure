@@ -370,10 +370,11 @@ func _close_on_card() -> void:
 # --- Gororoba ----------------------------------------------------------------------------
 
 func _keep_and_gororoba() -> void:
-	# Gororoba: cozinha direto pelo botão da aba Inventar, sem minigame.
+	# Três ingredientes que não combinam em nenhum tipo.
 	reset_world()
 	give("carrot", 2)
 	give("apple", 2)
+	give("potato", 2)
 	var house := main.find_child("World_house", true, false) as Control
 	main.call("_on_world_requested", "house", "")
 	main.call("show_screen", &"map")
@@ -383,25 +384,15 @@ func _keep_and_gororoba() -> void:
 	house.call("close_tray")
 	house.call("open_station_tray", "stove", "")
 	await frames(4)
-	cook.set("invent_mode", true)
 	var panel := cook.call("current") as Control
 	check(panel != null, "painel do fogão aberto")
 	if panel == null:
 		return
 	panel.call("_set_mode", true)
-	var view := panel.find_child("InventView", true, false)
-	view.call("set_slot", 0, "carrot")
-	view.call("set_slot", 1, "apple")
-	await frames(2)
-	check(str(panel.find_child("InvCard", true, false).get_meta("state")) == "gororoba", "cenoura + maçã na papinha: Gororoba")
-	var button := panel.find_child("InvCookButton", true, false) as Control
-	button = button.get_node_or_null("Hit") as Control
-	for pressed in [true, false]:
-		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = pressed
-		click.position = button.size / 2.0
-		button.gui_input.emit(click)
+	for ingredient: String in ["cenoura", "maca", "batata"]:
+		panel.call("put", ingredient)
+		await create_timer(0.6).timeout
+	(panel.find_child("InvCookButton", true, false) as Button).pressed.emit()
 	await frames(2)
 	# 04/12/2026: a Gororoba também passa pelo minigame (antes ia direto à fila e parecia sumir com tudo).
 	check(game() != null, "Gororoba abre o minigame")
@@ -439,37 +430,22 @@ func _buttons() -> void:
 	await frames(2)
 	var together_button := panel.find_child("TogetherButton", true, false) as Control
 	check(together_button != null, "Pratos tem o botão Cozinhar junto")
-	var hit := together_button.get_node_or_null("Hit") as Control
-	for pressed in [true, false]:
-		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = pressed
-		click.position = (hit if hit != null else together_button).size / 2.0
-		(hit if hit != null else together_button).gui_input.emit(click)
+	(together_button as Button).pressed.emit()
 	await frames(2)
 	check(game() != null and str(game().get("phase")) == "intro", "Cozinhar junto da aba Pratos abre o minigame")
 	game().call("cancel")
 	await frames(2)
 	check(count("carrot") == 2 and queue().is_empty(), "sair não gasta nada")
 	# Inventar: o botão do cartão abre o minigame e, ao Pular, os espaços esvaziam.
-	cook.set("invent_mode", true)
 	panel.call("_set_mode", true)
-	var view := panel.find_child("InventView", true, false)
-	view.call("set_slot", 0, "carrot")
-	view.call("set_slot", 1, "potato")
-	await frames(2)
-	var button := panel.find_child("InvCookButton", true, false) as Control
-	button = button.get_node_or_null("Hit") as Control
-	for pressed in [true, false]:
-		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = pressed
-		click.position = button.size / 2.0
-		button.gui_input.emit(click)
+	for ingredient: String in ["cenoura", "batata"]:
+		panel.call("put", ingredient)
+		await create_timer(0.6).timeout
+	(panel.find_child("InvCookButton", true, false) as Button).pressed.emit()
 	await frames(2)
 	check(game() != null, "Cozinhar junto da aba Inventar abre o minigame")
 	game().call("skip")
 	await frames(2)
-	check(queue().size() == 1 and str(panel.find_child("InvCard", true, false).get_meta("state")) == "empty", "Pular no Inventar cozinha e esvazia os espaços")
+	check(queue().size() == 1 and (panel.get("picks") as Array).is_empty(), "Pular no Inventar cozinha e esvazia os espaços")
 	panel.call("close", true)
 	await frames(2)

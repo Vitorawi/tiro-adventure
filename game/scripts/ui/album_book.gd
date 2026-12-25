@@ -76,6 +76,7 @@ static func open(target: String = "") -> AlbumBook:
 		var host := tree.root.get_node_or_null("Main")
 		if host == null: host = tree.current_scene if tree.current_scene != null else tree.root
 		if host.has_method("close_panels"): host.call("close_panels")
+		CookPanel.close_current(true)
 		book = AlbumBook.new()
 		book._main = host
 		_current = book
