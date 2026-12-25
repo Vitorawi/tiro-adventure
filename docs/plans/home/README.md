@@ -136,7 +136,12 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   painel novo entra em `_open_layers`). Teste `guide_layers_test`.
 - **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.
 - **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
-- **E6 — As outras abas.** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos.
+- **E6 — As outras abas (essencial feito em 25/12/2026).** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos. No Mapa a pílula do
+  mundo, os rostos e os selos ficam 8 px abaixo da faixa com a plaquinha (`WorldsScreen.STRIP_ROOM` 72, mais o que uma fala comprida crescer);
+  quem fica 15 s parado ganha a mãozinha no Ir (`NextStep.hint_go`, uma vez por pedido, nunca junto com a do guia) e a seta só quando não há Ir à
+  vista. Mochila: aviso embaixo. Selos: o sentido de cada um está no topo de `main._refresh_tasks_badge_inner`, e nenhum acende na aba aberta.
+  Teste `home_tabs_test`; prancha das quatro abas em `tests/home_tabs_shots.gd` → `build/screenshots/home_e6/`. Fora: nuvem ilustrada da viagem
+  (precisa de arte) e aviso da Mochila na faixa.
 
 À parte, se o Vitor quiser: do Dentinhos em diante o Tiro ainda é pixel e destoa do quarto ilustrado.
 

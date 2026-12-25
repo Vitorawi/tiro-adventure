@@ -448,8 +448,9 @@ passo ativo. Sem animação configurada, o NPC continua com seu retrato estátic
 - **Bem-vindo de volta:** cartão `scenes/ui/welcome_back/` ao abrir/voltar após `settings.welcome_back_seconds` (300 s),
   só depois de `settings.welcome_requirements` (`lais_bed`) e se houver presente ou algo pronto
   (`GameState.welcome_ready_lines`).
-- **Dica parada:** `settings.idle_hint_seconds` (15) / `idle_hint_max_chapter` (4): seta sozinha no alvo do passo
-  (`WorldsScreen.advance_idle`), uma vez por passo.
+- **Dica parada:** `settings.idle_hint_seconds` (15) / `idle_hint_max_chapter` (12), só no Mapa: a mãozinha aponta o Ir da
+  faixa (`WorldsScreen.advance_idle` → `NextStep.hint_go`) até o próximo toque, uma vez por pedido; sem Ir à vista, a seta
+  sozinha no alvo do passo. Com outra mãozinha na tela (a do guia), nenhuma das duas.
 - Diárias abrem no capítulo 3 e semanais no 4 (`features.daily/weekly`); nova diária "Regue 5 plantas".
 
 

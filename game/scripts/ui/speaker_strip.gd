@@ -953,6 +953,11 @@ func person_rect() -> Rect2:
 	return _on_screen(_disc if _disc.visible else _picture)
 
 
+## "go", "claim", "give"... ("" = sem botão).
+func button_kind() -> String:
+	return str(_content.get("btn", "")) if _shown else ""
+
+
 func button_rect() -> Rect2:
 	for button: Button in _buttons.values():
 		if button.visible:

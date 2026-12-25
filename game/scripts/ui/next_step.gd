@@ -80,6 +80,8 @@ var _relay := Timer.new()
 var _news_time := Timer.new()
 var _hand: GuideHand
 var _hand_on := false
+var _hint := ""             # o pedido (ou a novidade) com a mãozinha no Ir agora: a pessoa ficou parada no Mapa
+var _hinted: Dictionary = {}  # os que já ganharam essa ajuda
 var _road: MissionRoad      # a trilha no lugar da faixa, só enquanto o Tirinho anda
 var _air_time := Timer.new()  # se o voo se perder, a conta anda assim mesmo
 var _air := 0               # coisas colhidas a caminho de um desenho do pedido: a conta só anda quando chegam
@@ -452,6 +454,8 @@ func _follow() -> void:
 		var seen := Time.get_ticks_msec() - _since
 		_showing = now
 		_since = Time.get_ticks_msec()
+		if _hand != null:
+			_hand.rest()  # outra coisa na faixa: a mão espera de novo antes de apontar
 		if before.begins_with("news:") and seen >= NEWS_SEEN:
 			GameState.dismiss_news.call_deferred(before.trim_prefix("news:"))  # a pessoa já leu e foi fazer outra coisa
 		if now.begins_with("news:"):
@@ -465,17 +469,42 @@ func _follow() -> void:
 	else:
 		_relay.stop()
 	if gold and _hand_on:
-		if _hand == null:
-			_hand = GuideHand.new()
-			_hand.name = "PrizeHand"
-			_hand.z_index = 4
-			add_child(_hand)
-		# O dedo aponta a parte de baixo do botão, para não cobrir as letras.
-		_hand.tap(func() -> Vector2:
-			var rect := strip.button_rect()
-			return rect.position + rect.size * Vector2(0.5, 0.86) - global_position, HAND_AFTER)
+		_point_button(HAND_AFTER)
+	elif _hint != "" and _hint == now:
+		_point_button(0.0)
 	elif _hand != null:
 		_hand.rest()
+
+
+func _point_button(late: float) -> void:
+	if _hand == null:
+		_hand = GuideHand.new()
+		_hand.name = "PrizeHand"
+		_hand.z_index = 4
+		add_child(_hand)
+	# O dedo aponta o canto de baixo do botão, à esquerda: não cobre as letras, nem o Caderninho e os rostos do Mapa,
+	# que moram embaixo da ponta direita.
+	_hand.tap(func() -> Vector2:
+		var rect := strip.button_rect()
+		return rect.position + Vector2(16.0, rect.size.y * 0.84) - global_position, late)
+
+
+## A pessoa ficou parada: a mãozinha aponta o Ir até o próximo toque, uma vez por pedido ou novidade.
+## false = não há Ir à vista (outro botão, fala, aviso ou nada): quem chama ajuda de outro jeito.
+func hint_go() -> bool:
+	if not is_visible_in_tree() or _showing == "" or dancing or strip.button_kind() != "go":
+		return false
+	if not _hinted.has(_showing):
+		_hinted[_showing] = true
+		_hint = _showing
+		_follow()
+	return true
+
+
+func _input(event: InputEvent) -> void:
+	if _hint != "" and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed():
+		_hint = ""
+		_follow()
 
 
 func _on_relay() -> void:
