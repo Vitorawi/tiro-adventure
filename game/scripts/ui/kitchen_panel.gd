@@ -26,6 +26,7 @@ const RISE := [0.25, 1.14, 0.45, 1.0]
 const AWAY := [0.5, 0.0, 0.8, 0.6]
 const COLORS: Array[String] = ["r", "b", "g", "y"]
 const FEW := 3  # até tantos pratos: uma fileira só, sem tipos nem páginas
+const WHOM := {"merchant": "o Feirante", "bloblo": "a vovó", "lais": "a Laís", "nina": "a Nina", "guide": "o Guia", "artisan": "a Artesã"}
 const TYPE_ORDER: Array[String] = ["papinha", "petisco", "sopinha", "biscoito", "mingau"]
 
 var goal := ""  # id do pedido escolhido no varal
@@ -854,7 +855,7 @@ func _for_whom(order: Dictionary) -> String:
 	var who := KitchenOrders.who_name(str(order.who))
 	if str(order.done) == "give" or who == "Tiro":
 		return "É para mim!"
-	return "Para %s!" % who
+	return "Para %s!" % str(WHOM.get(str(order.who), who))
 
 
 # --- Caixa: cartões -----------------------------------------------------------------------

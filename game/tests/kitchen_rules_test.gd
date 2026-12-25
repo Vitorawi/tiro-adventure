@@ -163,6 +163,7 @@ func _full_queue() -> void:
 	_day(11)
 	for id: String in ["stove_queue_3", "stove_queue_2"]:
 		state.get("progress").owned.erase(id)
+	_add({"plank": 3})  # o que o espaço custa, além das moedas
 	await _open()
 	var shut := ""
 	for node_name: String in _names("Slot_*"):

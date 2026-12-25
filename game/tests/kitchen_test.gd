@@ -59,11 +59,11 @@ func tap_point(point: Vector2) -> void:
 		await process_frame
 
 
-func drag(from: Vector2, to: Vector2) -> void:
-	for i in 12:
-		var point := from.lerp(to, i / 11.0)
+func drag(from: Vector2, to: Vector2, steps: int = 12) -> void:
+	for i in steps:
+		var point := from.lerp(to, i / float(steps - 1))
 		var event: InputEvent
-		if i == 0 or i == 11:
+		if i == 0 or i == steps - 1:
 			event = InputEventMouseButton.new()
 			event.button_index = MOUSE_BUTTON_LEFT
 			event.pressed = i == 0
@@ -310,7 +310,7 @@ func _invent() -> void:
 	var cell := find("InvCell_potato")
 	var from := cell.get_global_transform_with_canvas() * (cell.size / 2.0)
 	var pot := find("Pot")
-	await drag(from, pot.get_global_transform_with_canvas() * (pot.size / 2.0))
+	await drag(from, pot.get_global_transform_with_canvas() * (pot.size / 2.0), 90)  # devagarinho, de 3 em 3 pixels
 	await wait(0.7)
 	check((panel().get("picks") as Array).size() == 2, "puxar para a panela também %s" % [panel().get("picks")])
 	await shot("h_dois")

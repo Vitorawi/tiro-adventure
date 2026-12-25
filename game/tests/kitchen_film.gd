@@ -27,6 +27,7 @@ func _initialize() -> void:
 			root.get_texture().get_image().save_jpg("%s/q_%05d.jpg" % [folder, count], 0.9)
 			count += 1)
 	_run.call_deferred()
+	create_timer(90).timeout.connect(quit.bind(1))
 
 
 func wait(seconds: float) -> void:
@@ -126,9 +127,10 @@ func _run() -> void:
 	state.call("finish_week_arrival")
 	state.call("finish_home_tour")
 	state.call("dev_jump_to_chapter", 9)
-	for id: String in ["stove", "stove_queue"]:
+	for id: String in ["stove", "stove_queue", "fridge", "fridge_2", "fridge_3"]:
 		state.call("dev_grant_upgrade", id)
-	state.call("dev_give_ingredients", 5)
+	state.get("inventory").call("from_dict", {})
+	state.call("dev_give_ingredients", 3)
 	state.set("coins", 900)
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
@@ -145,16 +147,15 @@ func _run() -> void:
 	recording = true
 	await wait(2.0)
 	# 1. Um bilhete do varal escolhe o prato; Cozinhar põe na fila.
-	var tickets: Array = find("Orders").get("tickets")
-	for ticket: Control in tickets:
-		if not bool(panel().get("invent_mode")):
-			await tap(ticket)
-			await wait(1.1)
-			if panel().get("invent_mode") or find("QueueButton") == null:
-				panel().call("_go_tab", false)
-				await wait(0.5)
-				continue
+	for ticket: Control in (find("Orders").get("tickets") as Array).duplicate():
+		if bool(ticket.get_meta("ready")):
+			continue  # "Levar" sai da cozinha
+		await tap(ticket)
+		await wait(1.3)
+		if find("QueueButton") != null and not bool(find("QueueButton").get_meta("locked")):
 			break
+		panel().call("_go_tab", false)
+		await wait(0.5)
 	await tap(find("QueueButton"))
 	await wait(2.4)
 	# 2. Outro prato espera na fila.
@@ -169,7 +170,7 @@ func _run() -> void:
 	state.get("inventory").call("from_dict", {"carrot": 1})
 	panel().call("_select", "vegetable_soup")
 	await wait(2.4)
-	state.call("dev_give_ingredients", 5)
+	state.call("dev_give_ingredients", 3)
 	# 4. Ficou pronto: Pegar.
 	state.call("station", "stove").queue[0]["ready_at"] = float(state.call("now")) - 1.0
 	panel().call("flush")
@@ -181,9 +182,12 @@ func _run() -> void:
 	await wait(1.4)
 	await drag(middle(find("InvCell_carrot")), middle(find("Pot")))
 	await wait(1.0)
-	var second := find("InvCell_corn")
-	if second == null or not second.is_visible_in_tree():
-		second = find("InvCell_pumpkin")
+	var second: Control = null
+	for item: String in ["pumpkin", "potato", "corn"]:  # um que esteja nesta página
+		var cell := find("InvCell_" + item)
+		if cell != null and root.get_visible_rect().has_point(middle(cell)):
+			second = cell
+			break
 	await drag(middle(second), middle(find("Pot")))
 	await wait(1.6)
 	await tap(find("InvQueueButton"))

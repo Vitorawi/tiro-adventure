@@ -97,7 +97,10 @@ func _run() -> void:
 	var spot := located(guide)
 	check(str(spot.get("target", "")) == "@inv_slot", "primeiro a mão aponta um ingrediente da caixa: %s" % [spot])
 	var first: Rect2 = guide.call("_target", "@inv_slot")
-	check(first.has_area() and first.intersects(node("InvCell_carrot").get_global_rect().merge(node("InvCell_potato").get_global_rect())), "o alvo é um cartão com estoque")
+	var stocked := ["carrot", "potato", "sweet_potato", "pumpkin"].filter(func(item: String) -> bool:
+		var cell := node("InvCell_" + item)
+		return cell != null and cell.get_global_rect().get_center().distance_to(first.get_center()) < 4.0)
+	check(first.has_area() and stocked.size() == 1, "o alvo é um cartão com estoque %s" % [stocked])
 	panel.call("put", "cenoura")
 	await create_timer(0.5).timeout
 	spot = located(guide)
