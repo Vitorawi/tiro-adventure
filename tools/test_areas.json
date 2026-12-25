@@ -18,6 +18,8 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "seed_box_test",
+    "farm_view_test",
     "iso_world_test",
     "walk_engine_test",
     "iso_figure_test",
@@ -132,7 +134,6 @@
     "world_view_test",
     "world_selector_test",
     "balloon_test",
-    "farm_dock_test",
     "tray_test",
     "station_tray_test",
     "cook_v2_test",
@@ -628,13 +629,17 @@
     },
     "farm": {
       "paths": [
+        "game/scripts/ui/seed_box.gd",
+        "game/tests/seed_box_test.gd",
+        "game/tests/farm_view_test.gd",
+        "game/scripts/world/farm/*",
+        "game/data/farm_art.json",
+        "game/assets/shaders/plot_wet.gdshader",
         "game/tests/farm_week_test.gd",
         "tools/build_farm_figma.py",
         "game/data/crops.json",
         "game/data/rooms/farm.json",
         "game/scripts/ui/plot_tray.gd",
-        "game/scripts/ui/farm_dock.gd",
-        "game/tests/farm_dock_test.gd",
         "game/tests/farm_test.gd",
         "game/tests/garden_test.gd",
         "game/tests/tray_test.gd",
@@ -644,6 +649,8 @@
         "game/tests/partial_collect_test.gd"
       ],
       "tests": [
+        "seed_box_test",
+        "farm_view_test",
         "recipe_book_test",
         "cart_test",
         "farm_week_test",
@@ -653,7 +660,6 @@
         "play_week_test",
         "farm_test",
         "garden_test",
-        "farm_dock_test",
         "tray_test",
         "flavors_test",
         "farm_market_label_test",
@@ -899,7 +905,6 @@
         "bag_touch_test",
         "fishing_book_test",
         "ui_base_test",
-        "farm_dock_test",
         "tray_test",
         "station_tray_test",
         "ui2_tokens_test",
@@ -1064,6 +1069,7 @@
         "tools/build_farm_island.py"
       ],
       "tests": [
+        "farm_view_test",
         "iso_world_test",
         "walk_engine_test",
         "iso_figure_test",
@@ -1186,6 +1192,8 @@
     },
     "week": {
       "paths": [
+        "game/scripts/ui/seed_box.gd",
+        "game/tests/seed_box_test.gd",
         "game/scripts/state/week_state.gd",
         "game/tests/week_clock_test.gd",
         "game/tests/week_economy_test.gd",
@@ -1210,6 +1218,7 @@
         "game/scripts/ui/tutorial_guide.gd"
       ],
       "tests": [
+        "seed_box_test",
         "recipe_book_test",
         "cart_test",
         "week_economy_test",

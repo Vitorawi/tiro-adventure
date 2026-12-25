@@ -3546,6 +3546,42 @@ func plant(index: int, crop_id: String) -> String:
 	return ""
 
 
+const REPLANT_SECONDS := 120.0
+
+
+## Por que não dá para trocar a semente do canteiro por `crop_id` ("" = pode): só plantio novo (menos de 2 minutos),
+## ainda crescendo e sem rega. A caixa de sementes só oferece isto para o que foi plantado com ela aberta.
+func replant_error(index: int, crop_id: String) -> String:
+	if not Database.crops.has(crop_id):
+		return "Semente desconhecida"
+	if plot_status(index) != "growing":
+		return "Não dá mais para trocar"
+	var target := plot(index)
+	if bool(target.get("watered", false)):
+		return "Já foi regado"
+	if now() - float(target.get("planted_at", 0.0)) >= REPLANT_SECONDS:
+		return "Não dá mais para trocar"
+	if str(target.crop) == crop_id:
+		return "Já é essa planta"
+	var reason := content_error("crop", crop_id, Database.crops[crop_id])
+	return reason if reason != "" else crop_plot_error(index, crop_id)
+
+
+## Troca a semente errada: tira a antiga (devolve a semente da rotina e desfaz o contador) e planta a nova.
+func replant(index: int, crop_id: String) -> String:
+	var reason := replant_error(index, crop_id)
+	if reason != "":
+		return reason
+	var target := plot(index)
+	var old := str(target.crop)
+	var seed := str(Database.week_routine.seed_items.get(old, ""))
+	if seed != "" and int(target.get("job", {}).get("routine_seed_bonus", 0)) > 0:
+		inventory.add(seed, 1)
+	_count("plant:" + old, -1)
+	plots[index] = {"crop": "", "ready_at": 0.0}
+	return plant(index, crop_id)
+
+
 ## Culturas com "greenhouse": "only" (delicadas) só crescem na estufa; "any" cresce nos dois (mais rápido na estufa).
 func crop_plot_error(index: int, crop_id: String) -> String:
 	if index == int(Database.farm.corn_plot) and crop_id != "corn":
@@ -3690,6 +3726,23 @@ func plot_progress(index: int) -> float:
 	var end := float(target["ready_at"])
 	var start := float(target.get("planted_at", end - float(Database.crops.get(target["crop"], {}).get("seconds", 60))))
 	return clampf((now() - start) / maxf(end - start, 0.001), 0.0, 1.0)
+
+
+## Quanto a planta já cresceu para o DESENHO da horta (0 a 1): o que falta sobre a duração inteira do plantio. A rega corta
+## 30% do que falta, então o desenho salta na hora; sem rega é igual a `plot_progress`.
+func plot_growth(index: int) -> float:
+	var status := plot_status(index)
+	if status in ["locked", "empty"]:
+		return 0.0
+	if status == "ready":
+		return 1.0
+	var target := plot(index)
+	var end := float(target.ready_at)
+	var start := float(target.get("planted_at", end - crop_seconds(index, str(target.crop))))
+	var total := end - start
+	if bool(target.get("watered", false)):
+		total = maxf(total, crop_seconds(index, str(target.crop)))
+	return clampf(1.0 - (end - now()) / maxf(total, 0.001), 0.0, 1.0)
 
 
 func plot_cost(index: int) -> int:

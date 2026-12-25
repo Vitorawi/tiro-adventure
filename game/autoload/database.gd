@@ -42,6 +42,8 @@ var walks: Dictionary = {}
 var friends: Dictionary = {}
 ## Pesca (data/fishing.json): catálogo de varas, iscas, peixes, peças e lendas (o motor lê lake_fishing.json).
 var fishing: Dictionary = {}
+## Desenho da horta (data/farm_art.json, gerado por tools/horta_art.py): fases e medidas de cada planta.
+var farm_art: Dictionary = {}
 ## Coragem do Tiro (data/courage.json): degraus, fontes de pontos e avisos.
 var courage: Dictionary = {}
 ## Passear junto (data/leash.json): regras do minijogo, sustos e eventos de história.
@@ -607,6 +609,7 @@ func _init() -> void:
 	walks = _load("res://data/walks.json")
 	friends = _load("res://data/friends.json")
 	fishing = _load("res://data/fishing.json")
+	farm_art = _load("res://data/farm_art.json")
 	courage = _load("res://data/courage.json")
 	leash = _load("res://data/leash.json")
 	leash_course = _load("res://data/leash_course.json")
@@ -757,14 +760,32 @@ func need_color(id: String) -> Color:
 	return Color.from_string(needs.get(id, {}).get("color", ""), Color(0.45, 0.8, 0.4))
 
 
-## Sprite da planta madura no canteiro.
-func crop_texture(crop_id: String) -> Texture2D:
-	return _texture(crops.get(crop_id, {}).get("sprite", ""))
+## Planta no canteiro numa das quatro fases (1 a 4) e o legume inteiro, já colhido.
+func crop_stage_texture(crop_id: String, stage: int) -> Texture2D:
+	return _texture("res://assets/sprites/areas/farm/horta/p_%s_%d.png" % [crop_id, clampi(stage, 1, 4)])
 
 
-## Sprites gerais do sítio (ex.: "sprout" = broto crescendo).
-func farm_texture(key: String) -> Texture2D:
-	return _texture(farm.get(key, ""))
+func produce_texture(crop_id: String) -> Texture2D:
+	return _texture("res://assets/sprites/ui/horta/v_%s.png" % crop_id)
+
+
+## Toda cultura do jogo precisa de desenho e medidas na horta.
+func farm_art_problems() -> Array[String]:
+	var result: Array[String] = []
+	for crop_id: String in crops:
+		var data: Dictionary = farm_art.get("crops", {}).get(crop_id, {})
+		if data.is_empty():
+			result.append("farm_art: sem medidas para " + crop_id)
+			continue
+		for key: String in ["stages", "base", "lip"]:
+			if (data.get(key, []) as Array).size() != 4:
+				result.append("farm_art: %s sem as quatro fases em %s" % [crop_id, key])
+		for stage in range(1, 5):
+			if crop_stage_texture(crop_id, stage) == null:
+				result.append("farm_art: falta o desenho %s fase %d" % [crop_id, stage])
+		if produce_texture(crop_id) == null:
+			result.append("farm_art: falta o legume " + crop_id)
+	return result
 
 
 func _texture(path: String) -> Texture2D:

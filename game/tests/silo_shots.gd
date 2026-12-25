@@ -72,7 +72,7 @@ func _run() -> void:
 	main.call("show_screen", &"map")
 	await create_timer(1.2).timeout
 	_hide_modals()
-	await shot("01_horta_balao_gratis")
+	await shot("01_horta")
 	# Mochila: Cesto da horta 14/16.
 	main.call("show_screen", &"bag")
 	await shot("02_mochila_cesto")
@@ -89,9 +89,8 @@ func _run() -> void:
 		plots[i] = {"crop": "carrot", "ready_at": 0.0}
 	state.call("_changed")
 	farm.call("_animate_objects")
-	var tray: Control = (load("res://scripts/ui/plot_tray.gd") as Script).call("sickle", farm, 1) as Control
-	await shot("04_foice_tudo", 0.5)
-	tray.call("tap_item", "all")
+	await shot("04_prontos", 0.5)
+	farm.call("farm_hands").call("reap_all")
 	await shot("05_tudo_parcial", 0.5)
 	# Depois de arrumar o silo: Silo 16/32 e o balão some.
 	farm.call("close_tray")

@@ -12,7 +12,7 @@ const BUDGET := {
 	"missoes_diarias": 9,  # + bandeja Principal e cabeçalhos "Hoje"/"Esta semana" em pílulas
 	"mochila": 6,
 	"fogao": 4,
-	"horta": 4,
+	"horta": 6,  # caixa de sementes: título "O que vamos plantar?" (4), o motivo da trancada e um tempo de horas
 	"folha_premio": 17,
 }
 
@@ -172,8 +172,8 @@ func _run() -> void:
 	_hide_modals()
 	var farm: Node = main.find_child("World_farm", true, false)
 	farm.call("open_plot_tray", 0)
-	await frames()
-	count("horta", main.find_child("FarmDock", true, false), screen)
+	await frames(20)
+	count("horta", main.find_child("SeedBox", true, false), screen)
 	farm.call("close_tray")
 
 	main.get("_quest_reward").call("open", "welcome", "lais_feed")

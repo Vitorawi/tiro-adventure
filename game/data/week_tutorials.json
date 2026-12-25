@@ -296,7 +296,7 @@
       "day": 1,
       "title": "Plantar e colher",
       "format": "hand",
-      "text": "Toque no canteiro, arraste a semente até a terra e toque na colheita pronta.",
+      "text": "Toque num canteiro vazio, toque na cenoura e passe o dedo para colher.",
       "steps": [
         {
           "target": "@plot",
@@ -304,12 +304,11 @@
         },
         {
           "target": "Tile_carrot",
-          "say": "Arraste a semente até o canteiro.",
-          "gesture": "plot"
+          "say": "Toque na cenoura."
         },
         {
           "target": "@harvest",
-          "say": "Toque no canteiro pronto para colher."
+          "say": "Passe o dedo para colher."
         }
       ],
       "done": "harvest",
@@ -1518,7 +1517,7 @@
       "title": "Plantar trigo",
       "format": "hand",
       "npc": "bloblo",
-      "text": "A vaca come trigo. Arraste o trigo até um canteiro vazio e, quando crescer, toque nele para colher.",
+      "text": "A vaca come trigo. Toque num canteiro vazio, escolha o trigo e, quando crescer, passe o dedo para colher.",
       "steps": [
         {
           "target": "@plot",
@@ -1526,12 +1525,11 @@
         },
         {
           "target": "Tile_wheat",
-          "say": "Arraste o trigo até o canteiro.",
-          "gesture": "plot"
+          "say": "Toque no trigo."
         },
         {
           "target": "@harvest",
-          "say": "O trigo está pronto! Toque nele para colher."
+          "say": "Passe o dedo para colher."
         }
       ],
       "done": "harvest:wheat",

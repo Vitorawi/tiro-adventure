@@ -64,21 +64,6 @@ func _data() -> void:
 	check(by_id.big_fish.steps.size() == 1 and str(by_id.big_fish.steps[0].target) == "@place_fishing", "a lição do peixe leva à lagoa; lá a tela ensina")
 
 
-func _plant_wheat() -> void:
-	var room: Node = main.find_child("World_farm", true, false)
-	var index := -1
-	for i in state.get("plots").size():
-		if str(state.get("plots")[i].get("crop", "")) == "" and room != null and (room.call("plot_indices") as Array).has(i):
-			index = i
-			break
-	check(index >= 0, "há canteiro vazio para o trigo")
-	var dock: Object = load("res://scripts/ui/farm_dock.gd").call("current")
-	check(dock != null, "o menu do canteiro está aberto")
-	if dock != null and index >= 0:
-		dock.call("tap_tile", "wheat")
-		dock.call("drag_plots", [index])
-
-
 func _story() -> void:
 	# 1. O curral: Ir -> placa de compra -> Construir.
 	check(_main() == "farm_cow_barn", "o capítulo 16 começa pelo curral: " + _main())
@@ -124,14 +109,22 @@ func _story() -> void:
 	# 3. Trigo: Ir aos canteiros -> canteiro vazio -> arrastar o trigo -> (espera) -> colher.
 	await create_timer(1.0).timeout
 	await _pill_go("wheat_plant")
-	guide = await _wait_any("wheat_plant", [0])
+	# A caixa de sementes pode já vir aberta pelo "Ir": aí o guia começa direto no cartão do trigo.
+	guide = await _wait_any("wheat_plant", [0, 1])
 	await _guide_ok(guide, "canteiro vazio do trigo")
 	if guide == null:
 		return
-	await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
-	guide = await _wait_any("wheat_plant", [1])
+	if int(guide.get("step")) == 0:
+		await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
+		guide = await _wait_any("wheat_plant", [1])
 	await _guide_ok(guide, "semente de trigo")
-	_plant_wheat()
+	if guide == null:
+		return
+	await _tap_at((guide.get("_anchor_rect") as Rect2).get_center())
+	await create_timer(1.0).timeout
+	var box: Object = load("res://scripts/ui/seed_box.gd").call("current")
+	if box != null:
+		box.call("close")
 	await create_timer(0.8).timeout
 	_quiet()
 	check(_stat("plant:wheat") >= 1, "o trigo foi plantado")

@@ -410,6 +410,13 @@ func notice_bottom(height: float) -> float:
 			if cushion != null:
 				bottom = minf(bottom, cushion.get_global_rect().position.y - 6.0)
 	var limit := bottom
+	var seeds := SeedBox.current()
+	if seeds != null:
+		limit = minf(limit, seeds.screen_top() - 6.0)
+	# O balão "Mais um canteiro" aberto também empurra o aviso para cima.
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
+			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
 	var sheet := get_node("Sheet") as Control
 	if bool(sheet.call("is_open")):
 		limit = minf(limit, (sheet.get_node("Panel") as Control).get_global_rect().position.y - 24.0)
@@ -494,7 +501,7 @@ func _row2_empty() -> bool:
 ## A linha 2 está recolhida (folha, seletor, bandeja, viagem, cartão, bloqueio por chave ou vazia).
 func _row2_hidden() -> bool:
 	return _row2_empty() or not _row2_blockers.is_empty() or _card_open() or (get_node("Sheet") as Control).call("is_open") \
-		or ActionTray.current != null or FarmDock.current() != null or %WorldsScreen.is_traveling() \
+		or ActionTray.current != null or SeedBox.current() != null or %WorldsScreen.is_traveling() \
 		or (%WorldsScreen.is_visible_in_tree() and %WorldsScreen.is_map_open())
 
 
@@ -548,11 +555,38 @@ func _layout_tab_bar() -> void:
 	for id: StringName in _tabs:
 		(_tabs[id] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(_tabs[id] as Control).custom_minimum_size.x = 84.5 * scale_x
-	bar.offset_top = -height
-	_tab_art.offset_top = -height
-	_tab_art.offset_bottom = 0.0
+	_apply_tab_slide(_tab_slide)
 	_tab_art.offset_left = 0.0
 	_tab_art.offset_right = 0.0
+
+
+## A caixa de sementes toma o lugar da barra de abas: ela desce (0,3 s) e volta quando a caixa fecha.
+var _tab_slide := 0.0
+var _tab_slide_tween: Tween
+
+
+func set_tabs_down(on: bool, immediate: bool = false) -> void:
+	var bar := get_node("Layout/TabBar") as Control
+	var target := bar.custom_minimum_size.y + 40.0 if on else 0.0
+	if is_instance_valid(_tab_slide_tween):
+		_tab_slide_tween.kill()
+	if immediate or Motion.reduced:
+		_apply_tab_slide(target)
+		return
+	var from := _tab_slide
+	_tab_slide_tween = create_tween()
+	_tab_slide_tween.tween_method(func(p: float) -> void:
+		_apply_tab_slide(lerpf(from, target, SeedBox.bezier(0.4, 0.05, 0.3, 1.0, p))), 0.0, 1.0, 0.3)
+
+
+func _apply_tab_slide(slide: float) -> void:
+	_tab_slide = slide
+	var bar := get_node("Layout/TabBar") as Control
+	var height := bar.custom_minimum_size.y
+	bar.offset_top = -height + slide
+	bar.offset_bottom = slide
+	_tab_art.offset_top = -height + slide
+	_tab_art.offset_bottom = slide
 
 
 func show_screen(id: StringName) -> void:

@@ -259,6 +259,8 @@ func _pump() -> void:
 	if blocked.is_valid() and bool(blocked.call()):
 		# Cartão aberto: só o erro urgente passa por cima de nada (a regra vale para todos).
 		return
+	if SeedBox.current() != null and str(_queue[0].kind) != "error":
+		return  # caixa de sementes aberta: só o erro aparece; o resto espera e não cobre os canteiros
 	_current = _queue.pop_front()
 	if str(_current.kind) == "moment":
 		_show_moment()
