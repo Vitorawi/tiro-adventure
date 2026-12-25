@@ -58,7 +58,7 @@ var _line: Dictionary = {"state": "", "key": "", "npc": ""}
 var _stale := true  # o jogo mudou enquanto a linha não estava à vista
 var _notice: Dictionary = {}
 var _voice: Dictionary = {}
-var _kind := ""  # o que a faixa mostrou por último: "notice", "voice" ou "line"
+var _kind := ""  # o que a faixa mostrou por último: "notice", "voice", "cheer" ou "line"
 var voice_row := true:  # a fala continua com a roda de comidas aberta, que recolhe só a linha
 	set(value):
 		if value == voice_row: return
@@ -118,6 +118,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	Events.state_changed.connect(_on_state_changed)
+	for beat: Signal in [Events.home_cheered, Events.home_eased, Events.home_settled]:
+		beat.connect(_queue_sync)
 	refresh()
 
 
@@ -283,19 +285,26 @@ func _sync() -> void:
 			_stale = true
 			return
 		_air = 0
-	if here and _stale and is_inside_tree():
+	# No começo, o próximo pedido espera ele terminar de curtir o cuidado; enquanto isso a Laís comenta (`HomePace`).
+	var cheer := HomePace.cheer() if here else {}
+	if here and _stale and cheer.is_empty() and is_inside_tree():
 		_read()
 	var kind := ""
 	if notices_here and not _notice.is_empty():
 		kind = "notice"
 	elif (_row_shown or voice_row) and not _voice.is_empty():
 		kind = "voice"
+	elif not cheer.is_empty():
+		kind = "cheer"
 	elif here and state() != "":
 		kind = "line"
 	if kind != "":
 		_kind = kind
 		_leaving = false
 		var content: Dictionary = _notice if kind == "notice" else _voice
+		if kind == "cheer":
+			content = speaker(str(cheer.npc))
+			content.merge({"text": str(cheer.text), "btn": "", "btn_text": ""}, true)
 		if kind == "line":
 			content = _line_content()
 		if not visible:

@@ -53,6 +53,15 @@
       "steps": "O que ainda não está verde é o que falta. Toque e siga o Ir."
     }
   },
+  "pace": {
+    "npc": "lais",
+    "arrival_box": ["Esse é o Tiro! Agora ele mora com você."],
+    "feed": ["Olha que fome!", "Comeu tudinho!"],
+    "bathe": ["Que cheirosinho!"],
+    "play": ["Boa! Ele adorou."],
+    "dog_bed": ["Ficou lindo!"],
+    "stove": ["O fogão ficou ótimo!"]
+  },
   "arrival": {
     "box": "res://assets/sprites/areas/house/arrival_box.png",
     "lines": [

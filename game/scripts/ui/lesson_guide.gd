@@ -162,7 +162,7 @@ func _tick_food() -> void:
 	_retry -= 0.05
 	if beat == 1:
 		if _fed():
-			if PetAnimator.home_caring(): hide()  # deixa ele comer sossegado; a conversa vem depois
+			if PetAnimator.home_caring() or HomePace.holding(): hide()  # deixa ele comer sossegado; a conversa vem depois
 			else: _enter(2)
 			return
 		if _retry <= 0.0:

@@ -26,6 +26,7 @@ func run() -> void:
 	db = root.get_node("Database")
 	state.set_script(load("res://tests/helpers/week_story_clock.gd"))
 	state.set_clock(1792411200.0)
+	load("res://scripts/ui/home_pace.gd").set("enabled", false)  # aqui a história anda sem esperar o Tiro (o compasso tem o home_pace_test)
 	state.reset()
 	route = load("res://tests/helpers/week_story_route.gd").new(state, db, check)
 	route.at(1, 9)
