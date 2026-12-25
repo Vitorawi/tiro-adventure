@@ -1,6 +1,6 @@
 extends SceneTree
-## Filtros da Mochila com TOQUE REAL (ScreenTouch pelo Input), inclusive depois de um "dedo fantasma": o iPhone às vezes
-## solta o dedo com outro identificador, e a lista (`SheetBuilder.LiveBox`) esperava esse dedo sair para sempre.
+## A Mochila com TOQUE REAL (ScreenTouch pelo Input), inclusive depois de um "dedo fantasma": o iPhone às vezes solta o dedo
+## com outro identificador, e a tela não pode ficar esperando esse dedo sair.
 
 var failures := 0
 var main: Control
@@ -8,7 +8,7 @@ var main: Control
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(40.0).timeout.connect(func() -> void:
+	create_timer(60.0).timeout.connect(func() -> void:
 		push_error("BAG TOUCH: tempo excedido")
 		quit(1))
 
@@ -27,26 +27,34 @@ func touch(point: Vector2, down: bool, index: int = 0) -> void:
 	Input.parse_input_event(event)
 
 
-func tab(id: String) -> Control:
-	return main.find_child("BagScreen", true, false).find_child("NotebookTab_" + id, true, false) as Control
+func page() -> Control:
+	return main.find_child("BagPage", true, false) as Control
 
 
-## Toca na bolinha e confere o que a pessoa VÊ: a bolinha marcada e só a seção escolhida na lista.
-func tap(id: String, tag: String) -> void:
-	var node := tab(id)
-	check(node != null, "%s: bolinha %s existe" % [tag, id])
-	if node == null:
+func rest() -> void:
+	for i in 3: await process_frame
+	for i in 600:
+		if bool(page().call("quiet")): break
+		await process_frame
+
+
+func tap(target: Control) -> void:
+	if target == null:
+		check(false, "alvo sumiu")
 		return
-	var point := node.get_global_rect().position + Vector2(node.size.x / 2.0, 22.0)
+	var point := target.get_global_rect().get_center()
 	touch(point, true)
 	for i in 4: await process_frame
 	touch(point, false)
-	await create_timer(0.45).timeout
-	check(tab(id) != null and bool(tab(id).get_meta("selected", false)), "%s: %s fica marcada" % [tag, id])
-	var list := main.find_child("InventoryList", true, false)
-	for section: String in ["fridge", "silo", "warehouse", "special"]:
-		var shown := list.find_child("Section_" + section, true, false) != null
-		check(shown == (id == "all" or id == section), "%s: em %s, seção %s %s" % [tag, id, section, "à vista" if shown else "sumida"])
+	await rest()
+
+
+## O cartão leva ao lugar e só as coisas dele ficam à vista.
+func go(id: String, tag: String) -> void:
+	await tap(page().find_child("BagDepot_" + id, true, false) as Control)
+	check(str(page().call("depot")) == id, "%s: %s na frente (%s)" % [tag, id, page().call("depot")])
+	var shelf: Control = page().get("_shelves")[int(page().get("_page"))]
+	check(shelf.visible and str(shelf.get("depot")) == id, "%s: a estante de %s à vista" % [tag, id])
 
 
 func _run() -> void:
@@ -68,9 +76,13 @@ func _run() -> void:
 		if main.get(member) is CanvasLayer:
 			(main.get(member) as CanvasLayer).hide()
 	main.call("show_screen", &"bag")
-	await create_timer(0.4).timeout
-	for id: String in ["silo", "fridge", "special", "all"]:
-		await tap(id, "toque normal")
+	await rest()
+	for id: String in ["silo", "fridge", "special", "warehouse"]:
+		await go(id, "toque normal")
+	await tap(page().find_child("Item_wood", true, false) as Control)
+	check(str(page().call("selected")) == "wood", "tocar na madeira a traz para a frente")
+	await tap(page().find_child("CloseButton", true, false) as Control)
+	check(str(page().call("selected")) == "", "o X guarda")
 	# iPhone: desceu com o número 7 e soltou com o 8, com a Mochila escondida (no mapa, num minijogo...).
 	main.call("show_screen", &"pet")
 	await process_frame
@@ -85,9 +97,11 @@ func _run() -> void:
 	Input.parse_input_event(up)
 	await process_frame
 	main.call("show_screen", &"bag")
-	await create_timer(0.4).timeout
-	for id: String in ["warehouse", "silo", "all"]:
-		await tap(id, "dedo fantasma")
+	await rest()
+	for id: String in ["fridge", "silo"]:
+		await go(id, "dedo fantasma")
+	await tap(page().find_child("Item_carrot", true, false) as Control)
+	check(str(page().call("selected")) == "carrot", "dedo fantasma: a cenoura abre")
 	main.queue_free()
 	await process_frame
 	print("BAG TOUCH TEST: ", "PASS" if failures == 0 else "FAIL")

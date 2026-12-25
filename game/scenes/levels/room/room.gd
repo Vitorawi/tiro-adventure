@@ -3191,7 +3191,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or FramePanel.current() != null or MissionTalk.current() != null:
+	if PurchaseCard.current() != null or FramePanel.current() != null or BagPage.overlay() != null or MissionTalk.current() != null:
 		return true
 	return CardViewer.is_open() or AlbumScreen.is_open()
 

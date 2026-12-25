@@ -96,7 +96,7 @@ func _try_start() -> void:
 
 ## Só começa a aula com a tela livre: sem folha, sem painel do fogão e sem avisos ou cartões na fila.
 func _calm() -> bool:
-	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and CookPanel.current() == null and MissionTalk.current() == null and not bool(main.call("notice_blocked"))
+	return not bool(main.get_node("Sheet").call("is_open")) and FramePanel.current() == null and BagPage.overlay() == null and CookPanel.current() == null and MissionTalk.current() == null and not bool(main.call("notice_blocked"))
 
 
 func _growth_due() -> bool:

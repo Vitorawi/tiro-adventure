@@ -78,6 +78,9 @@ func open(title: String, content: Control) -> void:
 	# Compras (meta `frame_card`): janela v2 do tamanho do conteúdo (`PurchaseCard`); sem a casca cai na folha comum.
 	if content.has_meta("frame_card") and PurchaseCard.open(title, content) != null:
 		return
+	# Um depósito ou uma coisa da Mochila: a tela dela, por cima de tudo.
+	if content.has_meta("bag_page") and BagPage.open_content(content):
+		return
 	var perf := PerfRecorder.begin()
 	_stop_tweens()
 	_closing = false
