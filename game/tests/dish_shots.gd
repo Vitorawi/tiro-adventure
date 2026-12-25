@@ -80,12 +80,11 @@ func _run() -> void:
 	main.call("show_screen", &"bag")
 	await shot("a_mochila")
 	var bag := main.find_child("BagScreen", true, false)
-	var list := bag.find_child("InventoryList", true, false)
-	list.call("choose_storage", "fridge")
+	bag.call("show_depot", "fridge")
 	await shot("b_geladeira", 0.5)
 	for id: String in [ids[0], ids[3], "gororoba"]:
 		_check(state.get("inventory").call("count", id) > 0 and root.get_node("Database").get("items").has(id), "%s no inventário e registrado" % id)
-	list.call("choose_storage", "fridge")
+	bag.call("show_depot", "fridge")
 	# Detalhe de uma refeição (papinha de 2 estrelas) e de um lanche.
 	for index in [[0, "c_detalhe_papinha"], [3, "d_detalhe_petisco"]]:
 		var id: String = ids[index[0]]

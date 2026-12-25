@@ -78,7 +78,7 @@ func _audit(shot_name: String) -> void:
 		var exempt := String(control.name).begins_with("Frame") or String(control.name).begins_with("Wood") or control is NinePatchRect
 		if not exempt and (rect.end.x > screen.x + 0.5 or rect.position.x < -0.5):
 			_fail("%s: %s sai dos lados (%s)" % [shot_name, control.name, rect])
-		if control is BaseButton and String(control.name) in ["DeliverOrder", "ExpandStorage", "NotebookTab_silo", "NotebookTab_fridge", "CloseButton"] and control.size.y < 43.5:
+		if control is BaseButton and String(control.name) in ["DeliverOrder", "ExpandStorage", "BagDepot_silo", "BagDepot_fridge", "CloseButton"] and control.size.y < 43.5:
 			_fail("%s: alvo %s pequeno (%s)" % [shot_name, control.name, control.size])
 		if control is Label and (control as Label).clip_text and control.get_minimum_size().y > control.size.y + 1.0:
 			_fail("%s: texto cortado em %s" % [shot_name, control.name])
@@ -150,9 +150,9 @@ func _run() -> void:
 	main.call("show_screen", &"bag")
 	await _pause(0.8)
 	_hide_modals()
-	var silo_card := main.find_child("NotebookTab_silo", true, false) as Control
+	var silo_card := main.find_child("BagDepot_silo", true, false) as Control
 	if silo_card == null:
-		_fail("a Mochila não mostra o filtro do Silo")
+		_fail("a Mochila não mostra o cartão do Silo")
 	else:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
@@ -164,9 +164,9 @@ func _run() -> void:
 		await _pause(0.6)
 		var expand := main.find_child("ExpandStorage", true, false) as Control
 		if expand == null:
-			_fail("a Mochila não mostra Expandir para o Silo")
+			_fail("a Mochila não mostra Ampliar para o Silo")
 		elif expand.size.y < 43.5:
-			_fail("Expandir menor que 44 px: %s" % expand.size)
+			_fail("Ampliar menor que 44 px: %s" % expand.size)
 		await _save("mochila_silo")
 	print("ECONOMIA SEMANA CAPTURAS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
