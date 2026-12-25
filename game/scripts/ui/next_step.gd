@@ -495,7 +495,7 @@ func _point_button(late: float) -> void:
 	# que moram embaixo da ponta direita.
 	_hand.tap(func() -> Vector2:
 		var rect := strip.button_rect()
-		return rect.position + Vector2(16.0, rect.size.y * 0.84) - global_position, late)
+		return rect.position + Vector2(-4.0 if _hint == "" else 8.0, rect.size.y * 0.84) - global_position, late)
 
 
 ## A pessoa ficou parada: a mãozinha aponta o Ir até o próximo toque, uma vez por pedido ou novidade.

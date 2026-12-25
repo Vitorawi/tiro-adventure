@@ -175,6 +175,8 @@ func _pick() -> void:
 			continue
 		if lesson.has("after_quest") and not GameState.progress.claimed_quests.has(str(lesson.after_quest)):
 			continue
+		if bool(lesson.get("after_prize", false)) and _items_waiting():
+			continue  # o petisco ainda está no prêmio da faixa: primeiro o Pegar
 		if _purchase_seen(lesson):
 			continue
 		if lesson.has("idle") and not _idle_ready(lesson):
@@ -297,6 +299,14 @@ func _locate_wish() -> Dictionary:
 	var told: bool = record("wish").get("opened", false) and GameState.wish_id() == "pet"
 	var candidate := {"step": 1, "target": "@tiro"} if told else {"step": 0, "target": "WishBubble"}
 	return candidate if _target(str(candidate.target)).has_area() else {}
+
+
+## Há prêmio com itens esperando o Pegar?
+func _items_waiting() -> bool:
+	for prize: Dictionary in GameState.prizes_waiting():
+		if not (prize.rewards.get("items", {}) as Dictionary).is_empty():
+			return true
+	return false
 
 
 ## A lição com `idle` (segundos) só aparece depois que o passo dela ficou parado esse tempo (quem já sabe o gesto não precisa da mão).

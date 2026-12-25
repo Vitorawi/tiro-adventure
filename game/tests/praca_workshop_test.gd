@@ -230,5 +230,9 @@ func _chapter() -> void:
 	check(str(state.call("greet_friend", "mel")) == "" or state.call("friend_met", "mel"), "conhece a Mel")
 	check(_progress().claimed_quests.has("park_mel"), "recebe park_mel: " + str(state.call("quest_error", "park_mel")))
 	check(_progress().call("current_main_quest") == "park_mel_treat", "passo do biscoito da Mel: " + str(_progress().call("current_main_quest")))
+	# Missões novas (M1): o passo já completou e os biscoitos esperam o toque em Pegar.
+	check(state.call("prize_waiting", "quest:park_mel") and state.get("inventory").call("count", "dish_biscoito_aveia+leite_1") == 0, "os biscoitos da Mel esperam o toque")
+	state.call("take_prizes", ["quest:park_mel"])
+	check(state.get("inventory").call("count", "dish_biscoito_aveia+leite_1") == 2, "pegou os dois biscoitos da Mel")
 	check(str(state.call("give_friend", "mel")) == "", "dá o biscoito à Mel: " + str(state.call("give_friend_error", "mel")))
 	check(_progress().call("chapter_index") == 16 and _progress().call("current_main_quest") == "farm_cow_barn", "capítulo 16 ativo: " + str(_progress().call("current_main_quest")))

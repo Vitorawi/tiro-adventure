@@ -31,7 +31,8 @@ func _run() -> void:
 	check(not ("place:house/blender" in state.call("new_unlocks")) and state.call("upgrade_error", "blender") != "", "liquidificador fica escondido na primeira semana")
 	state.call("dev_complete_quest", "growth_3_teething")
 	state.call("dev_content_day", 19)  # Praça e mata: a missão do picolé (antes cap. 12) agora chega no capítulo 19
-	check("place:house/blender" in state.call("new_unlocks"), "liquidificador aparece no Novo no capítulo 19")
+	# Missões novas: a novidade sem frase em `news.text` é vista em silêncio; quem apresenta é a missão do picolé.
+	check(state.get("progress").seen.has("place:house/blender"), "liquidificador se revela no capítulo 19")
 	state.set("coins", 100)
 	check(state.call("buy_upgrade", "blender") == "" and state.get("coins") == 70, "liquidificador custa 30")
 	check(state.call("buy_upgrade", "blender") != "" and state.get("coins") == 70, "compra repetida não cobra")

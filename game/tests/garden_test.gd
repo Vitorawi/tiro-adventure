@@ -208,7 +208,9 @@ func _flavors_line() -> void:
 		progress.claimed_quests[id] = true
 	check(progress.current_line_quest("flavors") == "", "sabores esperam first_kitchen")
 	state.call("dev_content_day", 8)  # a escritura espera o capítulo 8
-	check(progress.current_line_quest("bloblo") == "farm_deed", "escritura é o passo ativo")
+	# Missões novas: o passo pronto se entrega sozinho. Aqui o Sítio já é da casa, então a escritura sai na hora.
+	check(progress.current_line_quest("bloblo") == "farm_deed" or progress.claimed_quests.has("farm_deed"), "escritura é o passo ativo ou já se entregou")
+	progress.claimed_quests.erase("farm_deed")
 	progress.claimed_quests["first_kitchen"] = true
 	check(progress.current_line_quest("flavors") == "bloblo_strawberry", "primeiro sabor: morango")
 	progress.claimed_quests["bloblo_strawberry"] = true

@@ -34,15 +34,21 @@ func _run() -> void:
 	# O Zz real do sono, inclusive se emitido enquanto a janela já está aberta.
 	state.call("set_sleeping", true)
 	Motion.reduced = false
-	pet.set("_sleep_age", 2.1)
-	pet.call("_process", 0.0)
+	pet.set("night", 1.0)
+	pet.set("_clock", 1.0)
+	pet.call("_breathe_room")
 	Motion.reduced = true
-	var found := false
-	for child: Node in pet.get_children():
-		if child is Label and child.text == "Zz":
-			found = true
-			check(child.z_index < sheet.z_index and not child.z_as_relative, "sono real fica abaixo da janela")
-	check(found, "emitiu o Zz do sono")
+	# Home nova: o "z" mora dentro do quarto; vale a soma das camadas dele até a tela.
+	var zz := pet.find_child("Zz", true, false) as CanvasItem
+	check(zz != null and zz.modulate.a > 0.2, "emitiu o Zz do sono")
+	var layer := 0
+	var step: Node = zz
+	while step is CanvasItem:
+		layer += (step as CanvasItem).z_index
+		if not (step as CanvasItem).z_as_relative:
+			break
+		step = step.get_parent()
+	check(layer < sheet.z_index, "sono real fica abaixo da janela (%d)" % layer)
 	state.call("set_sleeping", false)
 	# Os corações da comida favorita pertencem ao cenário, como os Zz.
 	var before := pet.get_children()

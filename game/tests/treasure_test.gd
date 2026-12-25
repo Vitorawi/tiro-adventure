@@ -159,7 +159,15 @@ func _quest_finds() -> void:
 		room.queue_free()
 		await process_frame
 	check(state.call("quest_error", "guide_treasure") == "", "quatro pedaços deixam a missão pronta")
-	# A garantia da missão soma o pedaço ao prêmio normal, sem pular as mudas iniciais.
+	# Missões novas (M1): com os quatro pedaços ela completa sozinha e só o prêmio espera o toque.
+	check(state.get("progress").claimed_quests.has("guide_treasure") and state.call("prize_waiting", "quest:guide_treasure"), "o mapa completo fecha a missão e o prêmio espera")
+	check(state.call("open_treasure_error") == "", "o baú já abre, mesmo antes de pegar o prêmio")
+	var before_prize: int = state.get("coins")
+	state.call("claim_quest", "guide_treasure")
+	state.call("claim_quest", "guide_treasure")
+	check(state.get("coins") == before_prize + 30, "o prêmio do mapa sai uma vez só")
+	# A garantia da missão soma o pedaço ao prêmio normal, sem pular as mudas iniciais (missão aberta de novo).
+	state.get("progress").claimed_quests.erase("guide_treasure")
 	state.get("inventory").counts.erase("map_piece_1")
 	state.get("finds").worlds.farm.dug = 0
 	state.call("_changed")

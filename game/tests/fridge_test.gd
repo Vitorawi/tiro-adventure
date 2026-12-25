@@ -29,10 +29,6 @@ func _progress() -> Object:
 	return state.get("progress")
 
 
-func _snapshot() -> String:
-	return JSON.stringify(state.call("to_dict"))
-
-
 ## Jogo novo logo depois de conhecer a vovó: sítio aberto, sem geladeira nem fogão.
 func _fresh() -> void:
 	state.call("reset")
@@ -222,14 +218,22 @@ func _quest_balance() -> void:
 	quests["__fr_quest"] = {"kind": "side", "name": "x", "goals": [{"type": "deliver", "key": "carrot_snack", "target": 2}], "rewards": {"items": {"cheese": 3}}, "requirements": {}, "requires": []}
 	state.get("inventory").add("carrot_snack", 22)
 	state.get("inventory").add("egg", 2)  # 24/24
-	var before := _snapshot()
-	var error: String = state.call("quest_error", "__fr_quest")
-	check(error != "", "net +1 com a geladeira cheia bloqueia")
-	check(state.call("claim_quest", "__fr_quest") == error and _snapshot() == before, "bloqueio não altera nada")
+	# Missões novas (M1): o prêmio nunca bloqueia por espaço. A entrega sai primeiro e abre 2 vagas; o que ainda não
+	# coube espera em "Presentes para guardar" e entra sozinho quando abre lugar.
+	check(state.call("quest_error", "__fr_quest") == "", "geladeira cheia não bloqueia a entrega")
+	check(state.call("claim_quest", "__fr_quest") == "" and _inv("carrot_snack") == 20 and _inv("cheese") == 2, "entrega 2 e guarda os 2 queijos que cabem")
+	check(int(state.call("storage_space", "fridge")) == 0 and int(state.call("storage_excess", "fridge")) == 0, "a geladeira não passa do limite")
+	check(int(state.get("economy").pending.get("quest:__fr_quest", {}).get("items", {}).get("cheese", 0)) == 1, "o 3º queijo espera em Presentes para guardar")
+	check(state.call("claim_quest", "__fr_quest") != "" and _inv("carrot_snack") == 20 and _inv("cheese") == 2, "não entrega nem paga duas vezes")
 	state.get("inventory").remove("egg", 1)
-	check(state.call("quest_error", "__fr_quest") == "", "entrega 2 e recebe 3 cabe com 1 vaga")
-	check(state.call("claim_quest", "__fr_quest") == "" and _inv("carrot_snack") == 20 and _inv("cheese") == 3, "saldo pós-entrega correto")
+	state.call("_auto_store_baggage")
+	check(_inv("cheese") == 3 and state.get("economy").pending.is_empty(), "com 1 vaga o queijo que faltava entra sozinho")
+	# Com 1 vaga desde o começo, tudo cabe na hora e nada fica esperando.
+	quests["__fr_quest_2"] = (quests["__fr_quest"] as Dictionary).duplicate(true)
+	state.get("inventory").remove("cheese", 1)
+	check(state.call("claim_quest", "__fr_quest_2") == "" and _inv("carrot_snack") == 18 and _inv("cheese") == 5 and state.get("economy").pending.is_empty(), "entrega 2 e recebe 3 cabe com 1 vaga")
 	quests.erase("__fr_quest")
+	quests.erase("__fr_quest_2")
 
 
 # --- alimentar libera espaço ------------------------------------------------------------------------------

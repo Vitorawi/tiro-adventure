@@ -40,6 +40,7 @@ func run() -> void:
  # O Ir do produto abre a receita, mesmo com insumos só para parte da meta (ou nenhum).
  state.dev_unlock_everything()
  var destinations: Array[Dictionary] = []
+ root.get_node("Events").screen_requested.connect(func(id: StringName) -> void: destinations.append({"world": "", "place": "", "screen": str(id)}))
  root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: destinations.append({"world": world, "place": place}))
  for wood: int in [8, 0]:
   state.inventory.from_dict({"wood": wood})
@@ -68,7 +69,8 @@ func run() -> void:
   check(have_go != null, "Você já tem oferece Ir: " + item)
   destinations.clear()
   if have_go != null: have_go.pressed.emit()
-  check(not destinations.is_empty() and destinations.back().world == ("house" if item == "carrot_snack" else "farm"), "Ir leva ao uso de " + item)
+  # Dar comida leva à tela do Tiro, com a comida aberta (home nova); o resto, ao mundo da estação.
+  check(not destinations.is_empty() and (str(destinations.back().get("screen", "")) == "pet" if item == "carrot_snack" else destinations.back().world == "farm"), "Ir leva ao uso de " + item + " " + str(destinations))
   check(state.inventory.count(item) == 2, "atalho não consome " + item)
   have_panel.queue_free()
   await process_frame
