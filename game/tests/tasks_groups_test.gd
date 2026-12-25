@@ -49,6 +49,8 @@ func fits(context: String) -> void:
 			check(tile != null and tile.is_visible_in_tree() and screen.grow(1.0).encloses(tile.get_global_rect()) and tile.size.y >= 44.0, context + ": rosto " + npc)
 
 func _run() -> void:
+	for key: String in ["auto_claim", "claim_sheet"]:
+		root.get_node("Database").quests.welcome.erase(key)  # aqui se mede o "Pegar" do welcome; no jogo ele se entrega sozinho
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()

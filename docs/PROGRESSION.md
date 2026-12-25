@@ -90,13 +90,10 @@ presentes antigos. Não há mudança da versão do save nem reset adicional nest
 
 ## Introdução da história
 
-Em jogo novo, `IntroScene` apresenta a Laís e o Tiro antes das abas. As cinco falas e a
-animação do retrato vêm de `npcs.json → lais.intro/intro_wave`. Ao soltar o Tiro, a cena
-marca `progress.seen["intro"]` via `GameState.mark_seen`, abre a Casa, emite `arrive`
-(entrada em `rooms/house.json → points.door_in`) e conduz à conversa com a Laís.
-Não recebe a missão automaticamente. Saves com `talk:lais` também pulam a apresentação.
-Ferramentas DEV permitem rever a cena. O retrato e o aceno usam o personagem PixelLab
-"Laís Avatar"; as rotações/caminhada do mapa usam "Laís Mapa".
+Em jogo novo, `ArrivalScene` (`scripts/ui/arrival_scene.gd`) acontece no próprio quarto, antes das abas: a caixinha
+chega fechada, a pessoa toca, faz carinho e o Tiro pula para fora. As falas vêm de `week_story.json → arrival` e saem na
+faixa do alto; ao sair, a cena marca `progress.seen["intro"]` via `GameState.mark_seen` e a home já está ali. Reabrir no
+meio volta ao ponto certo. Saves com `talk:lais` pulam a apresentação. Ferramentas DEV permitem rever a cena.
 
 ## Regiões e experiência de coleta
 

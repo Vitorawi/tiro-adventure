@@ -83,20 +83,20 @@ func _wait_guide(id: String, n: int, tries: int = 60) -> Node:
 
 ## O guia está de pé e o alvo e o balão cabem na tela.
 func _guide_ok(guide: Node, label: String) -> void:
-	if guide == null:
-		return
+	if guide == null or not guide.visible:
+		return  # a lição já saiu (a pessoa abriu o que ela pedia)
 	var view := root.get_visible_rect()
 	var anchor: Rect2 = guide.get("_anchor_rect")
 	check(anchor.has_area() and view.encloses(anchor.grow(-1.0)), "%s: alvo visível dentro da tela (%s)" % [label, anchor])
-	var bubble := guide.get("_balloon") as Control
-	if bubble == null or not bubble.visible:
-		bubble = guide.get("_hint") as Control
+	if not (main.get("_hud").next_step.get("_voice") as Dictionary).is_empty():
+		return  # a frase está na faixa do topo: não há balão a conferir
+	var bubble := guide.get("_hint") as Control
 	check(bubble != null and bubble.visible and view.encloses(bubble.get_global_rect().grow(-1.0)), "%s: balão dentro da tela (%s)" % [label, bubble.get_global_rect() if bubble != null else "?"])
 	check(bubble == null or not bubble.get_global_rect().intersects(anchor.grow(-6.0)), "%s: o balão não cobre o alvo" % label)
 
 
 func _accept(guide: Node) -> void:
-	var accept := guide.find_child("TutorialAccept", true, false) as Button
+	var accept := _guide_button(guide)
 	check(accept != null and accept.is_visible_in_tree(), "Entendi visível")
 	if accept != null:
 		accept.pressed.emit()
@@ -114,6 +114,12 @@ func _pill_go(lesson: String = "") -> void:
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
 	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
+
+
+## O "Entendi": o da faixa do topo, ou o do balãozinho.
+func _guide_button(guide: Node) -> Button:
+	var voice := main.find_child("VoiceNext", true, false) as Button
+	return voice if voice != null and voice.is_visible_in_tree() else guide.find_child("TutorialAccept", true, false) as Button
 
 
 func _tap(control: Control) -> void:

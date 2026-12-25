@@ -19,8 +19,16 @@ O export usa o preset **"Web"** de `game/export_presets.cfg` e gera `build/web/`
 ## Carregamento ilustrado
 
 `game/web/shell.html` substitui o HTML padrão; `loading.js` escolhe a arte antes
-de iniciar o motor. Recém-chegado/Filhotinho usam `loading/puppy.webp`; de
-Dentinhos em diante, `loading/farm.webp`. Logo e barra são imagens separadas.
+de iniciar o motor. **Primeira vez** (`newborn`): o quarto da home escurecido com a
+caixinha fechada (`loading/room.webp` e `box.webp`) no lugar exato do jogo; a caixa
+treme (CSS) e o quarto já leva a cor do entardecer ou da noite (`loading-tint`, as mesmas
+horas e cores do `PetScreen`). Voltando (`arrived`, `puppy`): `loading/puppy.webp`; de Dentinhos em
+diante, `loading/farm.webp`. As contas de `loading.js` usam a unidade do jogo
+(`u = min(largura/360, altura/780)`) e repetem `PetBackdrop`/`paws_y()`: se o lugar
+do quarto, das patas ou da caixa mudar no jogo, mude lá também. Ao terminar, a barra
+desce, o logo sobe e: na primeira vez a camada some sobre o mesmo quadro (0,74 s); na
+volta a ilustração aproxima o rostinho até a cabeça do Tiro na home (1,18 s). O toque
+passa para o jogo na hora; com `prefers-reduced-motion` a troca é direta.
 A porcentagem vem do download real; depois dele aparece "Preparando…" até
 `Main._finish_web_loading` sinalizar o primeiro quadro desenhado. Sem splash
 intermediário do Godot. Erro de rede/motor oferece Tentar novamente.
@@ -32,7 +40,7 @@ Sem dica, fase desconhecida ou armazenamento indisponível, usa a caixinha;
 o save continua exclusivamente no IndexedDB. Não há mudança no formato do save.
 
 Fontes PNG/prompts em `tools/art/loading/`; derivados leves em `game/web/loading/`
-(os cinco WebPs somam cerca de 670 KiB). `tools/prepare_loading_art.py` requer
+(os sete WebPs somam cerca de 780 KiB). `tools/prepare_loading_art.py` requer
 Pillow e só precisa rodar se a arte mudar; preserva as fontes, recorta margens
 transparentes das peças e gera WebP. Os derivados já ficam versionados.
 
@@ -41,9 +49,12 @@ Após exportar, **tanto o script local quanto o CI** executam
 ao lado do HTML e os inclui no cache offline do PWA. Exportar só pelo editor
 exige executar esse passo depois. `web/*` fica fora do PCK.
 
-Verificação no navegador: `python tools/loading_test.py` (requer Playwright e
-Chrome instalado). Testa fases, armazenamento indisponível, canais separados,
-progresso, erro/repetição, telas 360×780/390×844/412×915 e partida Web real.
+Verificação no navegador: `py -X utf8 tools/loading_test.py` (requer Playwright,
+Chrome e um export em `build/web`, que ele copia para uma pasta temporária com os
+arquivos atuais de `game/web/`). Testa fases, armazenamento indisponível, canais
+separados, progresso, erro, o lugar do quarto e da caixa em quatro tamanhos, a saída
+e a partida Web real, inclusive sem rede (`--sem-jogo` pula essa parte). Fotos em
+`build/screenshots/loading/`.
 
 ## Deploy automático (GitHub Pages)
 `.github/workflows/deploy.yml` roda a cada push na `main` (ou manualmente em Actions):

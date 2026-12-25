@@ -247,16 +247,20 @@ func _sync() -> void:
 	if kind != "":
 		_kind = kind
 		_leaving = false
+		var content: Dictionary = _notice if kind == "notice" else _voice
+		if kind == "line":
+			content = _line_content()
+		if not visible:
+			strip.arriving(content)  # estava fora da tela: entra já com a frase nova
 		visible = true
 		strip.staying()
 		if kind != "line":
-			strip.set_content(_notice if kind == "notice" else _voice)
+			strip.set_content(content)
 		elif not _is_gold():
 			_party_key = ""
 			_hand_on = false
-			strip.set_content(_line_content())
+			strip.set_content(content)
 		elif is_visible_in_tree():  # num minijogo de tela cheia a festa espera a faixa voltar
-			var content := _line_content()
 			content["cheer"] = _is_fresh()
 			strip.set_content(content)
 	elif visible and _row_shown and not _leaving and (_kind != "line" or shown_on_screen):

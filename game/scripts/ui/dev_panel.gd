@@ -420,7 +420,10 @@ static func _progress(box: VBoxContainer) -> void:
 	_tool(box, "Concluir passo atual da história", GameState.dev_complete_main_step)
 	_tool(box, "Rever introdução (Laís chega com o Tiro)", func() -> void:
 		Events.sheet_close_requested.emit()
-		(Engine.get_main_loop() as SceneTree).current_scene.add_child(IntroScene.new()), "")
+		var shell := (Engine.get_main_loop() as SceneTree).current_scene
+		GameState.week.tutorial.erase("arrival_step")
+		Events.screen_requested.emit(&"pet")
+		shell.call("start_arrival"), "")
 
 	_section(box, "Pular para o capítulo", "Libera de graça as melhorias e missões anteriores.")
 	var chapters: Array = Database.progression.chapters

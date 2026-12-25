@@ -20,36 +20,25 @@ func _run() -> void:
 	saver.free()
 	var state: Node = root.get_node("GameState")
 	state.call("reset")
-	var intro_script: Script = load("res://scenes/ui/intro/intro.gd")
+	var intro_script: Script = load("res://scripts/ui/arrival_scene.gd")
 	check(intro_script.should_show(), "Jogo novo apresenta a Laís")
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	var intro: Node
+	var intro: Node = main.get("_intro")
 	main.call("_refresh_tasks_badge")
 	check(state.call("quest_error", "welcome") != "", "A chegada precisa ser jogada antes de receber o passo")
-	for child: Node in main.get_children():
-		if child.get_script() == intro_script:
-			intro = child
-	check(is_instance_valid(intro), "A casca abre a introdução automaticamente")
+	check(is_instance_valid(intro), "A casca abre a chegada automaticamente")
 	if not is_instance_valid(intro):
 		quit(1)
 		return
-	# Arte da primeira fase: a Laís é o retrato ilustrado (sem aceno em pixel); o aceno só existe se o npcs.json trouxer `intro_wave`
-	var portrait_face := intro.get("_avatar") as TextureRect
-	check(portrait_face != null and portrait_face.texture != null and portrait_face.texture.resource_path.ends_with("ui/portraits/lais.png") and (intro.get("_wave") as Array).is_empty(), "Retrato ilustrado da Laís na abertura")
 	await _shot("intro_1")
-	intro.call("_advance")
-	intro.call("_advance")
-	await create_timer(0.6).timeout
-	check((intro.get("_tiro") as Control).visible and int(intro.get("_frame")) == 5, "Tiro sai da caixinha depois do carinho")
-	check(str((intro.get("_lines") as Array)[2].npc) == "lais" and intro.find_children("*", "Button", true, false).is_empty(), "A última fala é da Laís e a abertura não tem botão")
-	await _shot("intro_5")
-	intro.call("_advance")
-	intro.call("_advance")  # Toques repetidos no mesmo frame não duplicam a chegada.
+	# Os gestos são cobertos pelo arrival_test: aqui basta o fim, que só pode contar uma vez.
+	intro.call("_finish")
+	intro.call("_finish")
 	await create_timer(0.7).timeout
-	check(not intro_script.should_show() and state.get("progress").stat("arrival_box") == 1, "O toque acolhe o Tiro uma vez")
+	check(not intro_script.should_show() and state.get("progress").stat("arrival_box") == 1, "A chegada acolhe o Tiro uma vez")
 	var saved: Dictionary = state.call("to_dict").duplicate(true)
 	state.call("reset")
 	state.call("from_dict", saved)
@@ -61,12 +50,9 @@ func _run() -> void:
 	await create_timer(3.0).timeout
 	check(state.get("progress").stat("talk:lais") == 0, "A conversa não abre sozinha")
 	check(house.find_child("Pointer", true, false) == null, "Sem seta no mapa: o primeiro passo é guiado pela pílula e pela mão")
-	check(not state.get("progress").claimed_quests.has("welcome"), "Apresentação não recebe missão automaticamente")
+	check(state.get("progress").claimed_quests.has("welcome"), "O passo da chegada se entrega sozinho")
 	await _shot("intro_lais")
 	var places: Script = load("res://scripts/ui/places.gd")
-	check(state.call("claim_quest", "welcome") != "", "O primeiro passo espera o passeio pela casa")
-	state.call("finish_home_tour")
-	check(state.call("claim_quest", "welcome") == "", "Recebe o passo da chegada")
 	state.call("dev_complete_quest", "lais_photo")
 	main.call("_on_world_requested", "farm", "")
 	await create_timer(0.3).timeout

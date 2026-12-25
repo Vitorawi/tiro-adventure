@@ -222,6 +222,7 @@ func test_tutorial() -> void:
 		var data: Dictionary = state.get("week").tutorial.get(row.id, {})
 		data["done"] = true
 		state.get("week").tutorial[row.id] = data
+	state.get("week").tutorial["arrival"] = {"done": true}  # a chegada já passou: as lições valem
 	state.get("week").tutorial["recipe_book"] = {}
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
@@ -237,7 +238,9 @@ func test_tutorial() -> void:
 	await create_timer(1.0).timeout
 	check(guide.get("active") == "recipe_book" and guide.get("step") == 0, "abrir o Livro dispara a lição (%s/%s)" % [str(guide.get("active")), str(guide.get("step"))])
 	for index in 4:
-		var accept := main.find_child("TutorialAccept", true, false) as Control
+		var accept := main.find_child("VoiceNext", true, false) as Control
+		if accept == null or not accept.is_visible_in_tree():
+			accept = main.find_child("TutorialAccept", true, false) as Control
 		check(accept != null and accept.is_visible_in_tree(), "Entendi no passo %d" % (index + 1))
 		if accept == null:
 			break

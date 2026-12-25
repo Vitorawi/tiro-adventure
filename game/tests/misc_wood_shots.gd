@@ -184,15 +184,5 @@ func _run() -> void:
 	root.get_node("Events").emit_signal("toast_requested", "Missão concluída: pegue o prêmio!")
 	await create_timer(0.7).timeout
 	await _save("h_aviso")
-	# Introdução.
-	var intro: CanvasLayer = load("res://scenes/ui/intro/intro.gd").new()
-	root.add_child(intro)
-	await create_timer(1.0).timeout
-	intro.call("_advance")
-	await create_timer(0.6).timeout
-	await _save("i_intro")
-	var card := intro.find_child("IntroCard", true, false) as Control
-	if card == null: _fail("i_intro: sem cartão")
-	else: _audit("i_intro", card, false, 1)
 	print("misc_wood_shots: %d falha(s)" % failures)
 	quit(0 if failures == 0 else 1)

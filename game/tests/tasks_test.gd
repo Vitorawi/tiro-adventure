@@ -15,6 +15,8 @@ func check(value: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	for key: String in ["auto_claim", "claim_sheet"]:
+		root.get_node("Database").quests.welcome.erase(key)  # aqui se mede o "Pegar" do welcome; no jogo ele se entrega sozinho
 	state = root.get_node("GameState")
 	database = root.get_node("Database")
 	var saver: Node = root.get_node("SaveManager")

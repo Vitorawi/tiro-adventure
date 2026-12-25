@@ -1,55 +1,14 @@
 {
   "tutorials": [
     {
-      "id": "arrival",
-      "day": 1,
-      "title": "Abrir a caixinha",
-      "format": "hand",
-      "text": "Toque na caixinha e passe o dedo na cabeça do Tiro até ele sair.",
-      "steps": [
-        {
-          "target": "ArrivalBox",
-          "say": "Toque na caixinha."
-        },
-        {
-          "target": "ArrivalHead",
-          "say": "Passe o dedo na cabeça dele.",
-          "gesture": "rub"
-        },
-        {
-          "target": "ArrivalTiro",
-          "say": "Toque no Tiro."
-        }
-      ]
-    },
-    {
-      "id": "home_tour",
-      "day": 1,
-      "title": "Conhecer a casa nova",
-      "format": "hand",
-      "npc": "lais",
-      "sequence": true,
-      "finish": "home_tour",
-      "text": "O Tiro aceita carinho. Os botões embaixo cuidam dele e mostram como ele está.",
-      "steps": [
-        {
-          "target": "CareRow",
-          "say": "Aqui ficam os cuidados do Tiro. Eles vão abrindo aos poucos.",
-          "advance": "tap"
-        }
-      ],
-      "done": "home_tour",
-      "quest": "welcome"
-    },
-    {
       "id": "missions",
       "day": 1,
       "title": "Suas missões",
       "format": "balloon",
       "text": "Em Missões você vê tudo o que a Laís e a vovó pedem.",
       "anchor": "TasksTab",
-      "say": "Suas missões ficam aqui. Sempre que não souber o que fazer, toque aqui.",
-      "after_quest": "welcome",
+      "say": "Suas missões ficam aqui!",
+      "after_quest": "growth_1_puppy",
       "npc": "lais",
       "point": true
     },
@@ -62,11 +21,11 @@
       "steps": [
         {
           "target": "FoodButton",
-          "say": "Toque na Comida."
+          "say": "Ele está com fome! Dê a papinha."
         },
         {
           "target": "Care_puppy_mash",
-          "say": "Arraste a papinha até a boca.",
+          "say": "Leve a papinha até a boquinha dele.",
           "gesture": "feed"
         }
       ],
@@ -86,7 +45,7 @@
       "steps": [
         {
           "target": "Care_sponge",
-          "say": "Arraste a esponja sobre o Tiro.",
+          "say": "Banho! Esfregue a espuma nele.",
           "gesture": "scrub"
         }
       ],
@@ -106,8 +65,8 @@
       "steps": [
         {
           "target": "Care_ball",
-          "say": "Jogue a bolinha para cima.",
-          "gesture": "up"
+          "say": "Jogue a bolinha para ele!",
+          "gesture": "throw"
         }
       ],
       "done": "play",
@@ -126,15 +85,15 @@
       "steps": [
         {
           "target": "MapTab",
-          "say": "Toque em Mapa."
+          "say": "Agora uma caminha! Toque no Mapa."
         },
         {
           "target": "@buy_bed",
-          "say": "Esta é a nossa casa! O + mostra onde a caminha vai. Toque nele."
+          "say": "A caminha vai no +. Toque nele."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Colocar. É presente: não custa nada."
+          "say": "É presente: toque em Colocar."
         }
       ],
       "done": "owned:dog_bed",
@@ -172,7 +131,8 @@
         },
         {
           "target": "GrowButton",
-          "say": "Todos os passos com ✓! Toque em Crescer!"
+          "say": "Toque em Crescer!",
+          "mute": true
         }
       ],
       "done": "growth:puppy",
@@ -209,7 +169,7 @@
       "steps": [
         {
           "target": "MapTab",
-          "say": "Toque em Mapa."
+          "say": "A vovó quer te conhecer! Toque no Mapa."
         },
         {
           "target": "MapButton",
@@ -232,7 +192,7 @@
       "steps": [
         {
           "target": "MapTab",
-          "say": "Toque em Mapa."
+          "say": "A vovó quer te conhecer! Toque no Mapa."
         },
         {
           "target": "MapButton",
@@ -244,7 +204,7 @@
         },
         {
           "target": "@npc_bloblo",
-          "say": "Toque na vovó para conversar."
+          "say": "Essa é a vovó! Toque nela."
         }
       ],
       "done": "talk:bloblo",
@@ -263,12 +223,12 @@
         },
         {
           "target": "Tile_carrot",
-          "say": "Arraste a semente até o canteiro.",
+          "say": "Arraste a semente até a terra.",
           "gesture": "plot"
         },
         {
           "target": "@harvest",
-          "say": "Toque no canteiro pronto para colher."
+          "say": "Cresceu! Toque para colher."
         }
       ],
       "done": "harvest",
@@ -285,7 +245,7 @@
       "format": "balloon",
       "text": "A Mochila guarda tudo o que você colhe e ganha.",
       "anchor": "BagTab",
-      "say": "Guardei a colheita aqui. É a sua Mochila!",
+      "say": "Guardei a colheita na sua Mochila!",
       "after": "harvest",
       "quest": "lais_first_crops",
       "npc": "lais",
@@ -300,7 +260,7 @@
       "steps": [
         {
           "target": "MapTab",
-          "say": "Toque em Mapa."
+          "say": "Agora o fogão! Toque no Mapa."
         },
         {
           "target": "MapButton",
@@ -312,11 +272,11 @@
         },
         {
           "target": "@buy_stove",
-          "say": "Toque no + do fogão."
+          "say": "O fogão vai no +."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Colocar. É presente: não custa nada."
+          "say": "É presente: toque em Colocar."
         }
       ],
       "done": "owned:stove",
@@ -336,7 +296,7 @@
       "steps": [
         {
           "target": "TogetherButton",
-          "say": "Vamos fazer a papinha juntos! Toque em Cozinhar junto."
+          "say": "Vamos cozinhar juntos! Toque aqui."
         }
       ],
       "resume": {
@@ -395,14 +355,12 @@
         },
         {
           "target": "BuyItem",
-          "say": "Agora toque em Comprar.",
-          "also": "Buy_week_pumpkin_seed"
+          "say": "Agora toque em Comprar."
         },
         {
           "target": "NotebookTab_sell",
           "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "done": "buy:week_pumpkin_seed",
@@ -430,14 +388,12 @@
         },
         {
           "target": "BuyItem",
-          "say": "Agora toque em Comprar.",
-          "also": "Buy_week_plot"
+          "say": "Agora toque em Comprar."
         },
         {
           "target": "NotebookTab_sell",
           "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "done": "buy:week_plot",
@@ -477,14 +433,12 @@
         {
           "target": "@buy_fridge",
           "say": "A geladeira fica aqui, no +. Faltam moedas: venda colheitas na banca da vovó e volte para comprar.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         },
         {
           "target": "LockHint",
           "say": "Ainda faltam moedas. Feche, venda colheitas na banca da vovó e volte aqui depois.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "upgrade": "fridge",
@@ -583,14 +537,12 @@
         },
         {
           "target": "BuyItem",
-          "say": "Confirme a compra.",
-          "also": "Buy_week_coop"
+          "say": "Confirme a compra."
         },
         {
           "target": "NotebookTab_sell",
           "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         },
         {
           "target": "KitAssemblyGo",
@@ -621,8 +573,7 @@
         {
           "target": "@lesson_gesture_sit",
           "say": "O gesto aparece na tela: passe o dedo por cima.",
-          "gesture": "up",
-          "veil": false
+          "gesture": "up"
         }
       ],
       "done": "trick:sit",
@@ -660,8 +611,7 @@
       "steps": [
         {
           "target": "@dig",
-          "say": "O Tiro farejou alguma coisa! Toque no montinho para ele cavar.",
-          "veil": false
+          "say": "O Tiro farejou alguma coisa! Toque no montinho para ele cavar."
         }
       ],
       "done": "find",
@@ -698,8 +648,7 @@
         },
         {
           "target": "WishCard",
-          "say": "Ele quer carinho! Toque fora do cartão e passe o dedinho nele.",
-          "veil": false
+          "say": "Ele quer carinho! Toque fora do cartão e passe o dedinho nele."
         },
         {
           "target": "@tiro",
@@ -798,8 +747,7 @@
       "steps": [
         {
           "target": "ShowStart",
-          "say": "Comece o show! O gesto aparece na tela: passe o dedo por cima.",
-          "veil": false
+          "say": "Comece o show! O gesto aparece na tela: passe o dedo por cima."
         }
       ],
       "done": "trick_show",
@@ -916,7 +864,6 @@
         },
         {
           "target": "LeashGo_park_loop",
-          "also": "StartWalk_park_loop",
           "say": "Agora escolha um dos dois!"
         }
       ],
@@ -1119,7 +1066,7 @@
       "title": "Sol e lua",
       "format": "balloon",
       "text": "Sol e lua: as comidinhas do dia.",
-      "steps": [{"target": "MealDay", "say": "Sol e lua: as comidinhas do dia. Toque nas tigelas."}],
+      "steps": [{"target": "MealDay", "say": "Sol e lua: toque nas tigelas."}],
       "anchor": "MealDay",
       "say": "Sol e lua: as comidinhas do dia.",
       "after_quest": "first_meal",
@@ -1260,8 +1207,7 @@
         {
           "target": "@buy_workbench",
           "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "upgrade": "workbench",
@@ -1319,8 +1265,7 @@
         {
           "target": "@buy_warehouse",
           "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "upgrade": "warehouse",
@@ -1429,8 +1374,7 @@
         {
           "target": "@buy_cow_barn",
           "say": "Faltam moedas. Venda colheitas na banca da vovó e volte aqui.",
-          "when": "no_coins",
-          "veil": false
+          "when": "no_coins"
         }
       ],
       "upgrade": "cow_barn",
@@ -1460,8 +1404,7 @@
         },
         {
           "target": "Locked_Buy_cow_white",
-          "say": "Faltam moedas. Venda colheitas e volte aqui.",
-          "veil": false
+          "say": "Faltam moedas. Venda colheitas e volte aqui."
         }
       ],
       "done": "buy_animal:cow_barn",
@@ -1593,8 +1536,7 @@
         },
         {
           "target": "TrickPad",
-          "say": "Quando o cartão chegar ao anel, desenhe uma roda para a direita, no quadrado.",
-          "veil": false
+          "say": "Quando o cartão chegar ao anel, desenhe uma roda para a direita, no quadrado."
         }
       ],
       "done": "trick_learned:roll",

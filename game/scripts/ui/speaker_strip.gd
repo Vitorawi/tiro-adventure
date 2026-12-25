@@ -326,6 +326,12 @@ func leave(done: Callable) -> void:
 		position.y = -16.0 * p, HomeAnim.EASE, 0.0, done)
 
 
+## A faixa estava fora da tela: se a frase é outra, ela entra já com a nova, em vez de trocar a antiga à vista.
+func arriving(next: Dictionary) -> void:
+	if _shown and _signature(next) != _signature(_content):
+		reset()
+
+
 func staying() -> void:
 	_anim.stop(&"leave")
 	if _shown:

@@ -969,6 +969,9 @@ func _open_motion() -> void:
 func _show_hint() -> void:
 	if closing or mode != "plant":
 		return
+	# A lição da horta já fala e mostra o gesto com a mãozinha: uma dica de cada vez.
+	if WeekTutorial.enrolled() and not WeekTutorial.record("garden").get("done", false):
+		return
 	var times := 0
 	var stored: Variant = GameState.progress.seen.get(HINT_KEY, 0)
 	if stored is bool:
@@ -991,6 +994,7 @@ func _show_hint() -> void:
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.z_index = 4
 	_hint.z_as_relative = false
+	_hint.hide()  # só depois de posta no lugar (`_animate_hint`)
 	_host.add_child(_hint)
 	var caption := PanelContainer.new()
 	caption.name = "HintLabel"
@@ -1034,6 +1038,7 @@ func _animate_hint(token: Control, caption: Control, empty: Array[int]) -> void:
 	caption.reset_size()
 	var cx := clampf(last.x - caption.size.x / 2.0, MARGIN_X, _host.size.x - caption.size.x - MARGIN_X)
 	caption.position = Vector2(cx, minf(last.y + 34.0, _nav_top() - caption.size.y - 8.0)) - _host.global_position
+	_hint.show()
 	if Motion.reduced:
 		token.global_position = points[0] - offset + Vector2(0.0, DragGhost.LIFT * 0.5)
 		token.modulate.a = 0.85

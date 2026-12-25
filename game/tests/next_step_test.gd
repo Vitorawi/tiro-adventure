@@ -48,6 +48,10 @@ func _step() -> Control:
 
 
 func _reset_fresh() -> void:
+	# A chegada do jogo novo (aberta junto com a casca) fala na faixa: aqui ela já passou.
+	if is_instance_valid(main.get("_intro")):
+		(main.get("_intro") as Node).free()
+		main.call("set_tabs_hidden", "arrival", false)
 	# Cartões de comemoração de testes anteriores não podem sobrar na tela.
 	var catcher := main.get_node_or_null("PopoverCatcher")
 	if catcher:
@@ -104,6 +108,7 @@ func _talk_step() -> void:
 
 ## 3. Pronto: "Pegar" visível, um toque entrega uma vez.
 func _claim_step() -> void:
+	root.get_node("Database").quests.welcome.erase("auto_claim")  # aqui se mede o passo pronto; no jogo ele se entrega sozinho
 	await _reset_fresh()
 	state.get("progress").stats["arrival_box"] = 1
 	state.get("progress").stats["home_tour"] = 1
@@ -228,6 +233,7 @@ func _shows(node_name: String) -> bool:
 
 ## Regressão Home: componente padrão, limites e resgate via toque nas três telas.
 func _hud_claim_resolutions() -> void:
+	root.get_node("Database").quests.welcome.erase("auto_claim")  # aqui se mede o passo pronto; no jogo ele se entrega sozinho
 	Input.emulate_mouse_from_touch = true
 	for resolution: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = resolution

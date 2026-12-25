@@ -69,6 +69,8 @@ var _clock := 0.0
 var _minute := -1
 var _knots: Array[Control] = []
 var _anim: HomeAnim
+## A chegada em andamento (`ArrivalScene`): sem balão do pedido nem fala do Tiro enquanto ela durar.
+var arrival: ArrivalScene
 ## Quanto a noite já caiu (0 = dia, 1 = dormindo).
 var night := 0.0:
 	set(value):
@@ -284,8 +286,22 @@ func _show_side(on: bool) -> void:
 
 
 func play_growth_feedback(before: Dictionary, after: Dictionary) -> void:
-	var gained := int(after.have) - int(before.have)
-	say("Momento de Esperteza!" if gained > 0 else str(after.hint), 4.0)
+	# O momento ganho é o ícone que voa até o rostinho no alto: o Tiro não fala texto de sistema.
+	if int(after.have) <= int(before.have):
+		say(str(after.hint), 4.0)
+
+
+## A chegada do Tiro acontece no próprio quarto, por cima de tudo o que mora nele.
+func host_arrival(scene: ArrivalScene) -> void:
+	arrival = scene
+	scene.pet = self
+	_mood_bubble.hide()
+	_world.add_child(scene)
+	_sync_ask()
+
+
+func _arriving() -> bool:
+	return is_instance_valid(arrival)
 
 
 ## Nesta tela o HUD não recebe mais nada da linha 2 (o que ele precisa está nos botões).
@@ -312,7 +328,7 @@ func food_changed() -> void:
 ## Crescer → presente → comida ou a necessidade mais baixa → desejo → achados do passeio.
 func _wanted() -> Dictionary:
 	var nothing := {"kind": ""}
-	if GameState.dog.sleeping or GameState.walking():
+	if _arriving() or GameState.dog.sleeping or GameState.walking():
 		return nothing
 	if GameState.grow_error() == "":  # só quando o botão Crescer! funciona de verdade
 		return {"kind": "grow", "icon": load("res://assets/sprites/ui/home/codex_icon_growth.png"), "pill": "Crescer"}
@@ -564,7 +580,7 @@ func _pulse_album_badge(_id: String) -> void:
 
 
 func _show_mood(seconds: float = MOOD_SECONDS) -> void:
-	if _food_open(): return
+	if _food_open() or _arriving(): return
 	if lift > 0.5: return  # com a faixa de comidas aberta a fala espera
 	_mood_age = MOOD_SECONDS - seconds
 	if _mood_tween and _mood_tween.is_valid(): _mood_tween.kill()
@@ -999,7 +1015,8 @@ func _hold_reward() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if earned > 0 or now - _last_pet_feedback >= 5.0:
 		_last_pet_feedback = now
-		say("Momento de Coragem!" if earned > 0 else str(after.hint), 4.0)
+		if earned <= 0:
+			say(str(after.hint), 4.0)
 	if gained > 0:
 		_float_text("+carinho", _dog_sprite.global_position + _hold_local)
 

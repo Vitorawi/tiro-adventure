@@ -18,3 +18,12 @@ for name, source in assets.items():
         image = image.crop(image.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
     image.thumbnail((1080, 1920) if name in ('puppy', 'farm') else (1200, 520))
     image.save(target / (name + '.webp'), quality=90, method=6)
+
+# Primeira vez: o quarto da home e a caixinha fechada (corpo + tampa), as mesmas peças do jogo.
+sprites = root / 'game/assets/sprites/ui'
+room = Image.open(sprites / 'home/home_room.png').convert('RGB')
+room.thumbnail((900, 2000))
+room.save(target / 'room.webp', quality=80, method=6)
+box = Image.open(sprites / 'intro/arrival_open.png').convert('RGBA')
+box.alpha_composite(Image.open(sprites / 'intro/arrival_lid.png').convert('RGBA'))
+box.save(target / 'box.webp', quality=88, method=6)

@@ -54,7 +54,8 @@ func _run() -> void:
 		state.get("stations")["blender"].queue.clear()
 		state.get("inventory").add("carrot", 10)
 		check(state.call("cook", "frozen_carrot") == "", "prepara cenoura para captura")
-		room.call("recenter")
+		# A Casa abre de perto: cada tela reenquadra como um celular que abre o jogo nela.
+		room.call("_show_whole_room")
 		await frames(10)
 		room.call("_animate_objects")
 		if "--shots" in OS.get_cmdline_user_args():
@@ -69,11 +70,11 @@ func _run() -> void:
 		state.get("stations")["blender"].queue.clear()
 		room.call("_animate_objects")
 		# Tampo em coordenadas da sala (polígono da superfície, não o pé no chão).
-		var surface := PackedVector2Array([Vector2(384, 277), Vector2(421, 256), Vector2(534, 304), Vector2(495, 326)])
+		var surface := PackedVector2Array([Vector2(586, 316), Vector2(622, 295), Vector2(730, 350), Vector2(695, 372)])
 		for base: Vector2 in [blender.position + Vector2(-5, -3), blender.position + Vector2(5, -3), blender.position]:
 			check(Geometry2D.is_point_in_polygon(base, surface), "base apoiada no tampo")
-		var bounds := Rect2(blender.position + blender.offset, blender.texture.get_size())
-		var stove_bounds := Rect2(stove.position + stove.offset, stove.texture.get_size())
+		var bounds := Rect2(blender.position + blender.offset * blender.scale, blender.texture.get_size() * blender.scale)
+		var stove_bounds := Rect2(stove.position + stove.offset * stove.scale, stove.texture.get_size() * stove.scale)
 		check(not bounds.intersects(stove_bounds), "sprite não sobrepõe fogão")
 		check(blender.z_index == 1, "continua acima da bancada")
 		var local_point := blender.position + Vector2(0, -8)
@@ -92,7 +93,7 @@ func _run() -> void:
 		await frames()
 		var marker: Variant = blender.get_node("ProductionIndicator")
 		check(marker.visible and marker.state == "progress" and marker.texture != null, "balão com produto e progresso")
-		var marker_point: Vector2 = marker.get_global_transform_with_canvas() * marker.hit_rect.get_center()
+		var marker_point: Vector2 = blender.get_global_transform_with_canvas() * (marker.position + marker.hit_rect.get_center())
 		await tap(marker_point)
 		tray = cook_script.call("current")
 		check(is_instance_valid(tray), "balão abre produção")
@@ -104,7 +105,7 @@ func _run() -> void:
 		await frames()
 		check(marker.state == "ready", "balão pronto")
 		var count: int = state.get("inventory").count("frozen_carrot")
-		await tap(marker.get_global_transform_with_canvas() * marker.hit_rect.get_center())
+		await tap(blender.get_global_transform_with_canvas() * (marker.position + marker.hit_rect.get_center()))
 		check(state.get("inventory").count("frozen_carrot") == count + 1, "toque recolhe produto")
 		print("LIQUIDIFICADOR %s: verificado" % resolution)
 	print("BLENDER POSITION TEST: ", "PASS" if failures == 0 else "FAIL")

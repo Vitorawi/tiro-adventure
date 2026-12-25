@@ -27,8 +27,6 @@ func _run() -> void:
 	var hud: Node = main.find_child("TopBar", true, false)
 	var room: Node = main.find_child("World_house", true, false)
 	var world: Node = room.get("_dog")
-	var intro: Node = load("res://scenes/ui/intro/intro.gd").new()
-	root.add_child(intro)
 	var animator_script: Script = load("res://scripts/ui/pet_animator.gd")
 	var portrait: Control = animator_script.call("portrait")
 	root.add_child(portrait)
@@ -53,7 +51,9 @@ func _run() -> void:
 				check(Rect2(Vector2.ZERO, portrait.custom_minimum_size).encloses(drawn), "retrato inteiro " + str(phase.id) + "/" + str(clip))
 			check(is_equal_approx(factor.x, factor.y), "retrato sem distorção")
 		check(world.sprite_dir == look.dir_world, "mundo atualizado sem recarregar")
-		var world_frames: SpriteFrames = world.get("_sprite").sprite_frames
+		# Na Casa quem desenha é o boneco ilustrado; os quadros em pixel seguem valendo nos outros mundos.
+		check(world.get("_sprite") == null and world.get("_figure").body_name == ["puppy", "puppy", "young", "young", "mocinho", "adult"][i], "boneco da fase " + str(phase.id))
+		var world_frames: SpriteFrames = world.call("_build_frames")
 		for action: String in ["idle", "walk", "sit", "sleep", "sniff", "dig", "eat", "bark"]:
 			var found := false
 			for animation: String in world_frames.get_animation_names():
@@ -66,8 +66,6 @@ func _run() -> void:
 			check(found, "ação do mundo " + action)
 		var hud_head := hud.find_child("HudHead", true, false) as TextureRect
 		check(hud_head.texture == load("res://scripts/ui/home_ui.gd").call("head_texture"), "HUD atualizado")
-		# Abertura por gestos: o Tiro da chegada é a caixinha ilustrada (quadros `ui/intro/box_*`), fixa e sem shader de fase.
-		check(intro.get("_tiro") is Control and (intro.get("_tiro") as Control).material == null, "intro com a caixinha ilustrada")
 		check(ResourceLoader.exists(look.idle_front), "frontal existe")
 		for clip: StringName in animator_script.get("FPS"):
 			check(not animator._frames[clip].is_empty(), "clipe " + str(clip))
@@ -75,8 +73,8 @@ func _run() -> void:
 				check(texture.resource_path.ends_with("reference.png") if look.body == "puppy" else texture.resource_path.begins_with(look.dir_pet), "quadro do corpo certo")
 		var walker: AnimatedSprite2D = pet.get("_away_walker")
 		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == look.idle_front if look.body == "puppy" else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
-		for item: CanvasItem in [animator._target, world._sprite, hud_head, walker, small._target]:
-			if look.body == "puppy" and item != world._sprite:
+		for item: CanvasItem in [animator._target, hud_head, walker, small._target]:
+			if look.body == "puppy":
 				check(item.material == null, "bebê ilustrado sem shader pixel")
 			else:
 				check(item.material is ShaderMaterial and is_equal_approx(float((item.material as ShaderMaterial).get_shader_parameter("coat")), look.coat), "shader na fase " + str(phase.id))
@@ -105,7 +103,6 @@ func _run() -> void:
 	state.call("dev_complete_growth_reqs")
 	check(state.call("grow") == "", "cresce pela ação real")
 	check(animator._look.body == "young" and world.sprite_dir == state.call("dog_look").dir_world, "grew troca imediatamente")
-	intro.queue_free()
 	portrait.queue_free()
 	main.queue_free()
 	await process_frame

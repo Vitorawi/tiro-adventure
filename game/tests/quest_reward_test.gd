@@ -29,6 +29,8 @@ func has_text(node: Node, value: String) -> bool:
 	return false
 
 func _run() -> void:
+	for key: String in ["auto_claim", "claim_sheet"]:
+		root.get_node("Database").quests.welcome.erase(key)  # aqui se mede o "Pegar" do welcome; no jogo ele se entrega sozinho
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()

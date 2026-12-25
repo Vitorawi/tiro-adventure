@@ -19,6 +19,12 @@ var chapters: Array[int] = []
 var finished: Array[Dictionary] = []
 
 
+## O "Entendi": o da faixa do topo, ou o do balãozinho.
+func _guide_button(guide: Node) -> Button:
+	var voice := main.find_child("VoiceNext", true, false) as Button
+	return voice if voice != null and voice.is_visible_in_tree() else guide.find_child("TutorialAccept", true, false) as Button
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 	create_timer(280.0).timeout.connect(func() -> void:
@@ -255,8 +261,8 @@ func _chapter_twelve() -> void:
 		if guide == null or str(guide.get("active")) != "walk_choice":
 			break
 		seen_steps.append(int(guide.get("step")))
-		var accept := guide.find_child("TutorialAccept", true, false) as Button
-		if round < 2 and accept != null and accept.visible:
+		var accept := _guide_button(guide)
+		if round < 2 and accept != null and accept.is_visible_in_tree():
 			accept.pressed.emit()
 	check(seen_steps == [0, 1, 2], "o guia aponta Passear junto, depois Deixar, depois os dois: %s" % [seen_steps])
 	if junto_button == null:

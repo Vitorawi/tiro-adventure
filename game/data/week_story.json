@@ -4,16 +4,11 @@
     "quest": "first_meal",
     "npc": "lais",
     "item": "puppy_mash",
-    "next": "Entendi",
     "snack": "Petisco é lanche: não conta como refeição.",
     "dessert": "Sobremesa! Não vale patinha.",
-    "growth": [
-      "Para crescer, o Tiro precisa cumprir os passos da fase. Cada quadradinho é um passo.",
-      "Olha a caminha que você colocou: esse passo já está feito! ✓",
-      "E a papinha que vocês fizeram juntos também conta! ✓"
-    ],
-    "feed": "Arraste a papinha até ele.",
-    "paw": "Ganhou um ✓! Uma comidinha de dia e uma de noite valem uma patinha. Hoje é especial: essa papinha já vale!",
+    "growth": "Cada ✓ foi vocês dois que fizeram!",
+    "feed": "Leve a papinha até a boquinha dele.",
+    "paw": "Comida de dia e de noite: uma patinha!",
     "grow": "Seis patinhas e ele ganha os Dentinhos. É uma por dia, não dá para adiantar."
   },
   "arrival": {
@@ -21,19 +16,16 @@
     "lines": [
       {
         "npc": "lais",
-        "text": "Oi, eu sou a Laís. Trouxe alguém para você. Toque na caixinha!",
-        "reveal": 0
+        "text": "Oi, eu sou a Laís! Toque na caixinha."
       },
       {
         "npc": "lais",
-        "text": "É o Tiro! Ele está com vergonha. Passe o dedo na cabecinha dele.",
-        "text_mid": "Olha o focinho! Mais um pouquinho.",
-        "reveal": 0.28
+        "text": "É um filhotinho! Faça carinho nele.",
+        "text_mid": "Ele gostou! Mais um pouquinho…"
       },
       {
         "npc": "lais",
-        "text": "Pronto, ele saiu! Esse é o Tiro. Toque nele para dizer oi.",
-        "reveal": 1
+        "text": "Esse é o Tiro! Agora ele mora com você."
       }
     ]
   },

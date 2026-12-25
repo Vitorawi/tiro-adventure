@@ -33,5 +33,7 @@ static func ir(tree: SceneTree, main: Node) -> bool:
 	var strip := main.find_child("NextStep", true, false) as Control
 	if strip != null:
 		print("FAIXA sem Ir: ", strip.call("state"), " visivel=", strip.is_visible_in_tree(), " linha2=", not bool(main.call("_row2_covered")),
-			" aviso=", strip.call("has_notice"), " fala=", strip.call("has_voice"), " cartao=", main.call("_card_open"), " aba=", main.get("_current_screen"))
+			" aviso=", strip.call("has_notice"), " fala=", strip.call("has_voice"), " cartao=", main.call("_card_open"), " aba=", main.get("_current_screen"),
+			" bloqueios=", main.get("_row2_blockers"), " folha=", (main.get_node("Sheet") as Control).call("is_open"), " semana=", main.call("_week_card_waits_for_growth"),
+			" fila=", (main.get("_modal_queue") as Array).size())
 	return false

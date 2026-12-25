@@ -65,6 +65,10 @@ func part(node_name: String) -> Control:
 
 
 func fresh() -> void:
+	# A chegada do jogo novo (aberta junto com a casca) fala na faixa: aqui ela já passou.
+	if is_instance_valid(main.get("_intro")):
+		(main.get("_intro") as Node).free()
+		main.call("set_tabs_hidden", "arrival", false)
 	var catcher := main.get_node_or_null("PopoverCatcher")
 	if catcher:
 		catcher.free()
@@ -86,6 +90,7 @@ func fresh() -> void:
 
 
 func ready_welcome() -> void:
+	db.get("quests").welcome.erase("auto_claim")  # aqui se mede o passo pronto; no jogo ele se entrega sozinho
 	state.get("progress").stats["arrival_box"] = 1
 	state.get("progress").stats["home_tour"] = 1
 	state.call("_changed")
@@ -302,6 +307,9 @@ func _notices() -> void:
 
 func _face() -> void:
 	await fresh()
+	state.get("progress").stats["feed"] = 1  # o rostinho só aparece depois da primeira refeição
+	state.call("_changed")
+	await frames()
 	var face := main.find_child("HudAvatar", true, false) as Button
 	var info: Dictionary = state.call("growth_info")
 	var hud: Object = main.get("_hud")
