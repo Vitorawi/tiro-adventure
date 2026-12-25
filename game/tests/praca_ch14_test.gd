@@ -142,19 +142,19 @@ func _story() -> void:
 	await create_timer(0.5).timeout
 	await _snap("guia_bosque")
 	check(_stat("talk:guide") >= 1 and not _progress().claimed_quests.has("park_forest_tour"), "falou com o Guia; a visita ao Bosque ainda falta")
-	# Continuar e Vamos! fecham a conversa e a lição começa; a folha não volta por cima dela.
-	for button_name: String in ["IntroductionNext", "IntroductionGo"]:
-		check(_press(button_name), "a apresentação tem %s" % button_name)
-		await create_timer(0.4).timeout
-	check(not main.get_node("Sheet").call("is_open"), "Vamos! fecha a conversa do Guia")
+	# O fim da apresentação fecha a conversa e a lição começa; ela não volta por cima.
+	check(Talk.through().size() >= 2, "o Guia se apresenta em falas curtas")
+	await create_timer(0.5).timeout
+	check(Talk.current() == null, "o fim da apresentação fecha a conversa do Guia")
 	var tour := await _wait_guide("forest_tour", 0, 120)
 	check(tour != null and tour.visible and (tour.get("_anchor_rect") as Rect2).has_area(), "a lição do Bosque aparece e é visível na tela")
 	# Falar de novo com ele e tocar em Ir também leva à lição, sem reabrir a conversa.
 	load("res://scripts/ui/places.gd").call("open_npc", "guide")
 	await create_timer(0.6).timeout
-	check(_press("QuestGo_park_forest_tour"), "a conversa tem Ir")
+	Talk.through()
+	check(Talk.press("go"), "a conversa tem Ir (%s)" % str(Talk.content()))
 	await create_timer(2.5).timeout
-	check(not main.get_node("Sheet").call("is_open"), "o Ir não reabre a conversa do Guia")
+	check(Talk.current() == null, "o Ir não reabre a conversa do Guia")
 	_quiet()
 	for n in 3:
 		var guide := await _wait_guide("forest_tour", n, 120)

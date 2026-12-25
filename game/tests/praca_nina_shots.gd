@@ -5,6 +5,8 @@ extends SceneTree
 ##   godot --path game --resolution 360x780 -s res://tests/praca_nina_shots.gd -- --out=praca_nina
 ## Confere por código: o guia ensina "Passear junto" e "Deixar" no painel de passeios (não na conversa), "Entrar na Praça" no fim da ida, os dois cartões inteiros, nada fora da tela.
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
 
@@ -198,23 +200,15 @@ func _run() -> void:
 	# 3. A Nina: duas falas, sem botões de escolha; "Vamos!" abre o painel de passeios e o guia ensina ali.
 	places.call("open_npc", "nina")
 	await create_timer(0.8).timeout
-	for index in 2:
+	for index in 4:
 		await shot("e%d_nina_fala%d" % [index + 1, index + 1], 0.5)
-		check(main.find_child("IntroductionLeave", true, false) == null, "conversa sem botão Deixar")
-		if index < 1:
-			var next := main.find_child("IntroductionNext", true, false) as Button
-			check(next != null, "fala %d tem Continuar" % [index + 1])
-			if next == null:
-				break
-			next.pressed.emit()
-			await create_timer(0.6).timeout
-	var go := main.find_child("IntroductionGo", true, false) as Button
-	check(go != null and go.text == "Vamos!", "última fala tem Vamos!")
-	if go == null:
-		quit(1)
-		return
-	_rest()
-	go.pressed.emit()
+		check(Talk.telling(), "fala %d da Nina no balão" % [index + 1])
+		_rest()
+		Talk.current().call("_on_more")
+		await create_timer(0.6).timeout
+		if Talk.current() == null:
+			break
+	check(Talk.current() == null, "no fim das falas a conversa acaba")
 	for wait in 40:
 		await create_timer(0.1).timeout
 		if main.find_child("LeashGo_park_loop", true, false) != null:
@@ -295,6 +289,7 @@ func _run() -> void:
 	places.call("open_npc", "nina")
 	await create_timer(0.8).timeout
 	await shot("i1_conversa_nina_oferece_passeio", 0.5)
-	check(main.find_child("QuestGo_nina_walk", true, false) != null, "a conversa tem o Ir do passeio")
+	Talk.through()
+	check(str(Talk.content().btn) == "go", "a conversa tem o Ir do passeio")
 	print("PRACA NINA SHOTS: ", "OK" if failures == 0 else "%d FAIL" % failures)
 	quit(0 if failures == 0 else 1)

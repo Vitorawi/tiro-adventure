@@ -4,6 +4,8 @@ extends SceneTree
 ## -> A foto do passeio (Álbum, carta fechada) -> o capítulo 13 começa na Pipoca.
 ##   godot --headless --path game -s res://tests/praca_ch12_test.gd
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
 const ORDER := ["park_leash", "park_training", "park_tour", "park_meet_nina", "park_first_walk", "park_chest", "park_photo"]
@@ -269,10 +271,8 @@ func _story() -> void:
 	places.call("open_npc", "nina")
 	await frames(4)
 	check(_main() == "park_first_walk", "falar com a Nina abre o primeiro passeio: " + _main())
-	main.find_child("IntroductionNext", true, false).emit_signal("pressed")
-	await frames(3)
 	_rest()
-	(main.find_child("IntroductionGo", true, false) as Button).pressed.emit()
+	check(Talk.through().size() >= 2, "a Nina se apresenta em falas curtas")
 	for wait in 240:
 		await frames(1)
 		if main.find_child("LeashGo_park_loop", true, false) != null:

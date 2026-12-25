@@ -200,9 +200,12 @@ func _ui_check() -> void:
 	state.call("reset")
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
+	# O jogo zerado ainda está na caixinha: a fala da Laís ("Toque na caixinha.") ocupa a faixa em qualquer aba e a trilha
+	# espera (M1b). Aqui se mede a tela, sem guia.
+	main.find_child("WeekTutorial", true, false).process_mode = Node.PROCESS_MODE_DISABLED
+	main.find_child("NextStep", true, false).call("clear_voice")
 	main.call("show_screen", &"tasks")
-	await create_timer(0.2).timeout
-	await create_timer(0.4).timeout
+	await create_timer(0.6).timeout
 	var page: Control = main.find_child("MissionPage", true, false)
 	var balloon: Control = page.find_child("MissionBalloon", true, false)
 	check(balloon.visible and root.get_visible_rect().encloses(balloon.get_global_rect()), "O pedido da história cabe inteiro na tela")

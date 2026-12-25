@@ -18,7 +18,7 @@ const REPEAT := 5
 ## Botões que fecham ou seguem um cartão grande, na ordem de preferência.
 const CARD_BUTTONS := ["CloseCeremony", "Primary"]
 ## Botões de folha (compra, conversa) quando o guia não está apontando para nada.
-const SHEET_BUTTONS := ["BuildUpgrade", "IntroductionNext", "IntroductionGo", "GrowButton", "ClaimQuest_*", "QuestGo_*"]
+const SHEET_BUTTONS := ["BuildUpgrade", "BalloonMore", "BalloonGo", "GrowButton"]
 
 var state: Node
 var main: Control

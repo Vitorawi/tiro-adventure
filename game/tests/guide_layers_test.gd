@@ -129,6 +129,15 @@ func _inside() -> void:
 	var cook := ui("cook_panel").call("current") as Control
 	check(cook != null and guide.call("_top_layer") == cook, "o fogão é o painel de cima")
 	check(not bool(guide.call("_behind_layer", cook.find_child("CloseButton", true, false))), "alvo dentro do fogão vale")
+	ui("cook_panel").call("close_current")
+	ui("mission_talk").call("open", "lais")
+	await wait(0.4)
+	check(guide.call("_top_layer") == ui("mission_talk").call("current") and bool(guide.call("_behind_layer", null)), "com a conversa aberta o mapa não vale")
+	ui("mission_talk").call("close_current")
+	await wait(0.6)
+	ui("cook_panel").call("open", house, "stove")
+	await wait(0.6)
+	cook = ui("cook_panel").call("current") as Control
 	check(bool(guide.call("_behind_layer", null)) and bool(guide.call("_behind_layer", main.find_child("MapTab", true, false))), "mapa e abas, não")
 	events.sheet_requested.emit("Ajuda", Label.new())
 	await wait(0.4)

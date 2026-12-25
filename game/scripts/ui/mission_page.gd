@@ -127,7 +127,11 @@ func _init() -> void:
 	add_child(_faces)
 	_faces.picked.connect(_on_face)
 	add_child(road)
-	road.box_tapped.connect(func() -> void: _select("box"))
+	road.box_tapped.connect(func() -> void:
+		if int(GameState.story_road().need) == 0:
+			StoryBook.open()  # a história acabou: a caixinha vira o livro dela
+		else:
+			_select("box"))
 	_hand.name = "MissionHand"
 	add_child(_hand)
 	_shield.name = "DanceShield"
@@ -550,7 +554,7 @@ func _prize_view(data: Dictionary) -> Dictionary:
 		var people := _prize_people(data)
 		if not _star in people:
 			_star = _npc if _npc in people else _owner(prizes[0])
-		var total := GameState.prizes_total()
+		var total := GameState.prizes_total(prizes.map(func(entry: Dictionary) -> String: return str(entry.id)))
 		return _person_view(_star, _content_of("*", _star, "%d prontas!" % prizes.size(), {"gold": true,
 			"prizes": QuestArt.prizes(total, int(total.bones)), "btn": "claim", "btn_text": "Pegar tudo"}))
 	var entry: Dictionary = prizes[0]
@@ -908,7 +912,7 @@ func _give() -> void:
 func _claim() -> void:
 	var ids: Array[String] = []
 	if _sel == "*":
-		for entry: Dictionary in GameState.prizes_waiting():
+		for entry: Dictionary in _read().prizes:
 			ids.append(str(entry.id))
 	elif _sel.begins_with("prize:"):
 		ids.append(_sel.trim_prefix("prize:"))

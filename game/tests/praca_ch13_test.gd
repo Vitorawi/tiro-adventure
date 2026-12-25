@@ -4,6 +4,8 @@ extends SceneTree
 ## primeiro coração) -> Fala -> Rua das flores (cada caminho tem o seu nível) -> o capítulo 14 começa no Fred.
 ##   godot --headless --path game -s res://tests/praca_ch13_test.gd
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
 const ORDER := ["park_goal", "park_pipoca", "park_duo", "park_treat", "park_talk", "park_flowers"]

@@ -101,11 +101,6 @@ func _claim_until(stop: String) -> void:
 	state.call("_changed")
 
 
-func _talk(npc_id: String) -> void:
-	state.call("mark_seen", ["npc_intro:" + npc_id] as Array[String])
-	load("res://scripts/ui/places.gd").call("open_npc", npc_id)
-
-
 func _run() -> void:
 	var saver: Node = root.get_node("SaveManager")
 	root.get_node("Events").state_changed.disconnect(Callable(saver, "_schedule_save"))
@@ -122,33 +117,6 @@ func _run() -> void:
 	await create_timer(1.5).timeout
 	_hide_modals()
 	var progression_ui: Script = load("res://scripts/ui/progression_ui.gd")
-	var db: Node = root.get_node("Database")
-
-	# Apresentação: primeira fala e a última (Vamos!).
-	await _fresh()
-	state.call("dev_unlock_everything")
-	state.get("progress").seen.erase("npc_intro:bloblo")
-	await create_timer(1.0).timeout
-	_hide_modals()
-	root.get_node("Events").emit_signal("sheet_requested", "Vovó Bloblo", progression_ui.call("npc_introduction", "bloblo", 0))
-	await shot("a_apresentacao")
-	var lines: Array = db.npcs.bloblo.introduction
-	root.get_node("Events").emit_signal("sheet_requested", "Vovó Bloblo", progression_ui.call("npc_introduction", "bloblo", lines.size() - 1))
-	await shot("b_apresentacao_fim")
-	await _close_sheet()
-
-	# Conversa com mais de uma missão ativa (uma delas com objetivo feito).
-	await _reopen_lines("bloblo", 2)
-	_talk("bloblo")
-	await shot("c_conversa_missoes")
-	await _close_sheet()
-
-	# Missão pronta (Pegar): a primeira da Laís, depois de falar com ela.
-	await _fresh()
-	state.call("talk_to", "lais")
-	_talk("lais")
-	await shot("d_conversa_pronta")
-	await _close_sheet()
 
 	# Compra (janela v2): bloqueada, disponível com materiais e ganho de espaço, sem materiais, sem moedas e adquirida.
 	var events: Node = root.get_node("Events")
@@ -188,35 +156,6 @@ func _run() -> void:
 
 	print("WOOD SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures else 0)
-
-
-## Deixa `count` linhas do personagem com um passo ativo (reabre o último passo de cada uma) e zera o primeiro objetivo
-## do primeiro passo, para a conversa mostrar uma missão pela metade.
-func _reopen_lines(npc_id: String, count: int) -> void:
-	var progress: Object = state.get("progress")
-	var quests: Dictionary = root.get_node("Database").get("quests")
-	var by_line: Dictionary = {}
-	for id: String in quests:
-		var quest: Dictionary = quests[id]
-		if quest.get("npc", "") == npc_id and quest.get("kind", "") == "line":
-			var line := str(quest.get("line", ""))
-			if not by_line.has(line):
-				by_line[line] = []
-			by_line[line].append(id)
-	var picked := 0
-	for line: String in by_line:
-		if picked >= count:
-			break
-		var ids: Array = by_line[line]
-		ids.sort_custom(func(a: String, b: String) -> bool: return int(quests[a].get("order", 0)) < int(quests[b].get("order", 0)))
-		progress.claimed_quests.erase(ids[ids.size() - 1])
-		picked += 1
-		if picked == 1:
-			for goal: Dictionary in quests[ids[ids.size() - 1]].goals:
-				progress.stats.erase(str(goal.get("key", "")))
-	state.call("_changed")
-	await create_timer(0.3).timeout
-	print("  ativas de ", npc_id, ": ", load("res://scripts/ui/places.gd").call("npc_active_quests", npc_id))
 
 
 func _dump(node: Node, depth: int = 0) -> void:
