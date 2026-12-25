@@ -681,6 +681,7 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	MarketStall.close_current(true)  # nem a banca
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"

@@ -1,0 +1,213 @@
+extends SceneTree
+## Banca nova (`MarketStall`) com TOQUE REAL: vender vários produtos juntos, segurar, menos, Tudo, virar página; comprar com e
+## sem moedas; pedido da carroça; e a casca do jogo volta ao normal quando a banca fecha.
+
+var failures := 0
+var state: Node
+var main: Control
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+	create_timer(75.0).timeout.connect(func() -> void:
+		push_error("MARKET STALL: tempo excedido")
+		quit(1))
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("MARKET STALL: " + message)
+		print("  FAIL: ", message)
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func stall() -> Control:
+	return (load("res://scripts/ui/market_stall.gd") as Script).call("current") as Control
+
+
+func find(id: String) -> Control:
+	return stall().find_child(id, true, false) as Control if stall() != null else null
+
+
+func touch(point: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = root.get_final_transform() * point
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func drag(from: Vector2, to: Vector2) -> void:
+	touch(from, true)
+	await process_frame
+	for i in 8:
+		var event := InputEventScreenDrag.new()
+		event.position = root.get_final_transform() * from.lerp(to, (i + 1) / 8.0)
+		event.relative = root.get_final_transform().basis_xform((to - from) / 8.0)
+		Input.parse_input_event(event)
+		await process_frame
+	touch(to, false)
+	await wait(0.45)
+
+
+func tap(id: String, hold: float = 0.05) -> void:
+	var node := find(id)
+	check(node != null and node.is_visible_in_tree(), "%s está na tela" % id)
+	if node == null:
+		return
+	var point := node.get_global_rect().get_center()
+	touch(point, true)
+	await wait(hold)
+	touch(point, false)
+	await wait(0.12)
+
+
+func have(id: String) -> int:
+	return state.get("inventory").call("count", id)
+
+
+func label(id: String) -> String:
+	var node := find(id) as Label
+	return node.text if node != null and node.is_visible_in_tree() else ""
+
+
+func hide_modals() -> void:
+	for row: Dictionary in root.get_node("Database").get("week_tutorials"):
+		state.get("week").tutorial[str(row.id)] = {"done": true}
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
+		var node: Variant = main.get(member)
+		if node is CanvasLayer:
+			(node as CanvasLayer).hide()
+	main.set("_modal_queue", [] as Array[Callable])
+	var talk := main.find_child("MissionTalk", true, false)
+	if talk != null:
+		talk.queue_free()
+
+
+func _run() -> void:
+	root.size = Vector2i(360, 780)
+	var saver := root.get_node("SaveManager")
+	root.remove_child(saver)
+	saver.free()
+	state = root.get_node("GameState")
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	await wait(0.5)
+	state.call("dev_set_phase", "puppy")
+	state.call("dev_week_goto", 3)
+	state.call("dev_content_day", 6)
+	state.get("progress").claimed_quests["bloblo_meet"] = true
+	state.call("_mark_all_seen")
+	hide_modals()
+	main.call("_on_world_requested", "farm", "")
+	main.call("show_screen", &"map")
+	await wait(1.2)
+	hide_modals()
+	await _selling()
+	await _buying()
+	await _cart()
+	await _leaving()
+	print("MARKET STALL TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(1 if failures else 0)
+
+
+func stock(items: Dictionary, coins: int) -> void:
+	state.get("inventory").call("from_dict", items)
+	state.set("coins", coins)
+	state.call("_changed")
+
+
+func open(spot: String) -> void:
+	(load("res://scripts/ui/places.gd") as Script).call("run", "farm", spot)
+	await wait(1.0)
+
+
+func _selling() -> void:
+	load("res://scripts/ui/sell_ui.gd").set("last_tab", "sell")
+	stock({"carrot": 12, "potato": 5, "egg": 4, "strawberry": 7, "stone": 3, "wood": 9, "old_horseshoe": 2, "carrot_snack": 3}, 50)
+	await open("place:early_market")
+	check(stall() != null and stall().is_visible_in_tree(), "o Ir abre a banca em tela cheia")
+	check(find("SellSelected") == null and label("PlateHint") != "", "começa com a cesta vazia e um convite")
+	await tap("Sell_carrot")
+	await tap("Sell_carrot")
+	await tap("Sell_potato")
+	check(label("QuantityValue") == "3", "cada toque joga um na cesta (%s)" % label("QuantityValue"))
+	var price := func(id: String) -> int: return state.call("sale_price", id, "farm")
+	check(label("SellTotalValue") == str(2 * price.call("carrot") + price.call("potato")), "total de vários produtos juntos")
+	check((find("Sell_carrot").find_child("Have", true, false) as Label).text.contains("10"), "o cartão mostra o que sobra")
+	await tap("Minus")
+	check(label("QuantityValue") == "2", "menos tira o último escolhido")
+	await tap("Sell_egg", 1.1)
+	check(int(label("QuantityValue")) >= 4, "segurar joga vários (%s)" % label("QuantityValue"))
+	await tap("QuantityMax") if find("QuantityMax").is_visible_in_tree() else null
+	check(label("QuantityValue") == "6", "Tudo leva todos os ovos (%s)" % label("QuantityValue"))
+	check(have("egg") == 4 and state.get("coins") == 50, "nada é vendido antes do botão")
+	var total := 2 * int(price.call("carrot")) + 4 * int(price.call("egg"))
+	await tap("SellSelected")
+	check(have("egg") == 0 and have("carrot") == 10 and have("potato") == 5, "vende só o que estava na cesta")
+	check(state.get("coins") == 50 + total, "paga o total (%d)" % total)
+	check(label("PlateHint").begins_with("Vendido"), "a placa agradece")
+	await wait(2.2)
+	check(find("SellSelected") == null, "a cesta volta vazia")
+	# Virar a página com o dedo, e tocar no cartão que espia.
+	var pager := find("SellGrid")
+	var view := pager.get_global_rect()
+	await drag(view.get_center() + Vector2(110, 0), view.get_center() - Vector2(90, 0))
+	check(int(pager.get("page")) == 1, "arrastar vira a página")
+	check(find("SellSelected") == null, "arrastar não escolhe nada")
+	await drag(view.get_center() - Vector2(110, 0), view.get_center() + Vector2(90, 0))
+	check(int(pager.get("page")) == 0, "e volta")
+
+
+func _buying() -> void:
+	stock({"carrot": 4}, 30)
+	await tap("NotebookTab_buy")
+	await wait(0.6)
+	check(find("Buy_week_oat") != null and find("BuyItem") == null, "Comprar mostra os pacotes sem escolher por você")
+	await tap("Buy_week_oat")
+	await tap("Plus")
+	check(label("QuantityValue") == "2" and label("BuyTotalValue") == "8", "mais aumenta a conta (%s)" % label("BuyTotalValue"))
+	await tap("BuyItem")
+	check(have("oat") == 2 and state.get("coins") == 22, "compra dois e paga 8")
+	await wait(2.0)
+	await tap("Buy_week_coop")
+	var missing := find("Locked_BuyItem")
+	check(missing != null and str(missing.get_meta("reason", "")).begins_with("Faltam"), "sem moedas o botão fica laranja e diz o que falta")
+	await tap("Locked_BuyItem")
+	await wait(0.6)
+	check(find("Sell_carrot") != null and find("Buy_week_coop") == null, "faltando moedas, o botão leva a vender")
+	await tap("CloseButton")
+	await wait(0.5)
+	check(stall() == null, "Sair fecha a banca")
+
+
+func _cart() -> void:
+	stock({"puppy_mash": 9, "carrot": 6}, 40)
+	(load("res://scripts/ui/places.gd") as Script).call("open", "farm", "week_cart")
+	await wait(1.0)
+	check(find("CartBoard") != null and find("OrderGrid") != null, "a carroça abre nos pedidos")
+	var ids: Array = state.call("cart_order_ids")
+	for id: String in ids:
+		await tap("Order_" + id)
+		var error: String = state.call("order_error", id)
+		check((find("DeliverOrder") != null) == (error == ""), "pedido %s: botão certo para '%s'" % [id, error])
+		check(label("OrderReward") == str(int(state.call("cart_order_view", id).coins_now)), "pedido %s mostra o prêmio" % id)
+	await tap("NotebookTab_buy")
+	await wait(0.6)
+	check(find("BuyGrid") != null, "a carroça também vende")
+
+
+func _leaving() -> void:
+	main.call("show_screen", &"bag")
+	await wait(0.6)
+	check(stall() == null, "trocar de aba fecha a banca")
+	var bar := main.get_node("Layout/TabBar") as Control
+	var tab := bar.find_child("*Bag*", true, false) as Control
+	check(bar.is_visible_in_tree() and bar.get_global_rect().end.y <= 781.0, "a barra das abas volta para o lugar")
+	check((main.get_node("Layout/Screens") as Node).process_mode != Node.PROCESS_MODE_DISABLED, "as telas de trás voltam a andar")
+	check(tab == null or tab.is_visible_in_tree(), "as abas estão à vista")

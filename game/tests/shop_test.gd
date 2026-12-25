@@ -201,7 +201,7 @@ func _screen() -> void:
 	check((_find(live, "Buy_week_coop") as Button).get_meta("locked"), "8: galinheiro aparece como dica bloqueada")
 	(_find(live, "Buy_food_stall") as Button).pressed.emit()
 	await _frames(4)
-	check(_find(live, "DailyLeft") != null and (_find(live, "DailyLeft") as Label).text in ["2 hoje", "2/dia"], "8: '2 hoje'")
+	check(_find(live, "QuantityMax") != null and str(_find(live, "QuantityMax").get_meta("caption", "")) == "Máx", "8: 'Máx' leva os dois de hoje de uma vez")
 	(_find(live, "Plus") as Button).pressed.emit()
 	await _frames(4)
 	check((_find(live, "QuantityValue") as Label).text == "2" and (_find(live, "BuyTotalValue") as Label).text == "20", "8: quantidade 2 → total 20")
@@ -210,8 +210,10 @@ func _screen() -> void:
 	(_find(live, "BuyItem") as Button).pressed.emit()
 	await _frames(4)
 	check(state.get("coins") == coins - 20 and state.get("inventory").count("dog_food") == food + 6, "8: BuyItem cobra 20 e entrega 6")
-	var fx_message := _find(root, "MarketMessage") as Label
-	check(fx_message != null and fx_message.text.begins_with("Comprou"), "8: a compra mostra a mensagenzinha 'Comprou ...'")
+	var thanks := _find(live, "PlateHint") as Label
+	check(thanks != null and thanks.is_visible_in_tree() and thanks.text.begins_with("Comprou"), "8: a placa mostra 'Comprou ...'")
+	(_find(live, "Buy_food_stall") as Button).pressed.emit()
+	await _frames(4)
 	check(_find(live, "Locked_BuyItem") != null, "8: sem mais nada hoje, o botão vira bloqueado")
 	var again: Button = _find(live, "Locked_BuyItem") as Button
 	check(str(again.get_meta("reason", "")) == "Volta amanhã", "8: motivo 'Volta amanhã'")

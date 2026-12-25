@@ -324,20 +324,23 @@ func _text_hierarchy() -> void:
 		await process_frame
 		check(_flat_card_texts(sheet), "%s real: primeiro texto de cartão/linha/tile nunca é SectionLabel" % title)
 		if title == "Feira":
-			var grid := sheet.find_child("SellGrid", true, false)
-			var first := grid.get_child(0) as Button
-			check(bool(first.get_meta("selected", false)) and first.find_child("Selected", true, false) != null, "Feira: primeiro produto selecionado tem contorno dourado")
+			# Banca nova (`MarketStall`): nada escolhido ao abrir; tocar põe um na cesta e o cartão fica dourado.
+			var cards := sheet.find_children("Sell_*", "Button", true, false)
+			var first := cards[0] as Button
+			check(not bool(first.get_meta("selected", false)) and sheet.find_child("SellSelected", true, false) == null, "Feira: abre com a cesta vazia")
+			first.pressed.emit()
+			await process_frame
+			check(bool(first.get_meta("selected", false)) and first.find_child("Selected", true, false) != null, "Feira: produto escolhido tem contorno dourado")
 			check(first.find_child("Caption", true, false) is Label and first.find_child("Price", true, false) is Label and first.find_child("Have", true, false) is Label, "Feira: cartão com nome, Preço e Tem")
 			var picture := first.find_child("Picture", true, false) as Control
-			check(picture != null and picture.size.x >= 30.0 and picture.size.x <= 48.0, "Feira: ícone no cartão")
+			check(picture != null and picture.size.x >= 30.0 and picture.size.x <= 60.0, "Feira: ícone no cartão")
 			var max_pill := sheet.find_child("QuantityMax", true, false) as Button
-			check(max_pill != null and str(max_pill.get_meta("caption", "")) == "Máx", "Feira: pílula Máx")
-			var second := grid.get_child(1) as Button
+			check(max_pill != null and str(max_pill.get_meta("caption", "")) == "Tudo", "Feira: pílula Tudo")
+			var second := cards[1] as Button
 			second.pressed.emit()
 			await process_frame
 			await process_frame
-			grid = sheet.find_child("SellGrid", true, false)
-			check(not bool(grid.get_child(0).get_meta("selected", false)) and bool(grid.get_child(1).get_meta("selected", false)), "Feira: toque transfere seleção e contorno")
+			check(not bool(first.get_meta("selected", false)) and bool(second.get_meta("selected", false)), "Feira: toque transfere seleção e contorno")
 		if title == "Passeios":
 			var walks_panel: Node = panels[title]
 			check(walks_panel.has_meta("frame_left") and walks_panel.has_meta("sheet_actions"), "Passeios: (i) ao lado da placa da moldura")

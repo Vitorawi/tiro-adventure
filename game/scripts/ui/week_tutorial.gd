@@ -243,7 +243,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), AlbumPanel.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -327,8 +327,10 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		return _locate_garden()
 	if lesson.id == "name" and GameState.progress.stat("yard:ball") > 0:
 		return {"step": 2, "target": "YardName"} if _target("YardName").has_area() else {}
-	if lesson.id == "cart" and GameState.progress.stat("cart_delivery") > 0 and _control_rect("CartShop").has_area():
-		return {"step": 2, "target": "@cart_shop"}
+	if lesson.id == "cart" and GameState.progress.stat("cart_delivery") > 0:
+		var shop_tab := main.find_child("NotebookTab_buy", true, false)
+		if shop_tab != null and not bool(shop_tab.get_meta("selected", false)) and _control_rect("NotebookTab_buy").has_area():
+			return {"step": 2, "target": "NotebookTab_buy"}
 	if lesson.id == "coop" and GameState.has_upgrade("chicken_coop") and not _target("KitAssemblyGo").has_area():
 		if int(record("coop").get("step", -1)) >= 2:
 			finish("coop")
@@ -363,12 +365,12 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		var target := str(stages[i].target)
 		if target in tapped:
 			continue  # já tocou ali uma vez: o foco não volta
-		if target in ["@cart_shop", "YardName"]:
+		if target == "YardName" or (lesson.id == "cart" and target == "NotebookTab_buy"):
 			continue
 		# Botão de aba cuja tela já está aberta: o passo já foi cumprido, nunca prende o guia (ex.: "Abra a Mochila" com ela aberta).
 		if TAB_SCREENS.has(target) and str(main.get("_current_screen")) == str(TAB_SCREENS[target]):
 			continue
-		if lesson.id == "market" and ((target == "NotebookTab_buy" and not market_sold) or (target in ["Sell_carrot", "QuantityRow"] and market_sold)):
+		if lesson.id == "market" and ((target == "NotebookTab_buy" and not market_sold) or (target in ["Sell_carrot", "SellSelected"] and market_sold)):
 			continue
 		if target in ["@inv_slot", "@inv_picker", "@inv_cook"] and not GameState.week.tutorial.get("invent_type_chosen", false):
 			continue
@@ -560,10 +562,6 @@ func _target(anchor: String, behind: bool = false) -> Rect2:
 		return Rect2()
 	_seen_node = null
 	var rect := _special_target(anchor.trim_prefix("@"), behind) if anchor.begins_with("@") else _control_rect(anchor)
-	if anchor == "QuantityRow" and rect.has_area():
-		var sell := _control_rect("SellSelected")
-		if sell.has_area():
-			rect = rect.merge(sell)
 	return Rect2() if rect.has_area() and not behind and _seen_node == null and _behind_layer(null) else rect
 
 
@@ -706,13 +704,6 @@ func _special_target(id: String, behind: bool) -> Rect2:
 	if id == "key_dish":
 		var detail := _control_rect("DetailGrowBadge")
 		return detail if detail.has_area() else _growth_dish_rect()
-	if id == "cart_shop":
-		# "À venda" e a lista embaixo dela, até onde a folha mostra (não só o título).
-		var header := _control_rect("CartShop")
-		var board := _control_rect("CartBoard")
-		if header.has_area() and board.has_area() and board.end.y > header.end.y:
-			return Rect2(Vector2(board.position.x, header.position.y), Vector2(board.size.x, board.end.y - header.position.y))
-		return header
 	if id in ["inv_slot", "inv_picker", "inv_cook"]:
 		return _invent_target(id)
 	return Rect2()
@@ -854,7 +845,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MissionTalk.current() != null
+	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null
 
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.

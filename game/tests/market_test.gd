@@ -231,12 +231,14 @@ func _first_sale_context() -> void:
 	var farm_board: Control = market.call("sell", "farm")
 	root.add_child(farm_board)
 	await process_frame
+	(farm_board.find_child("Sell_carrot", true, false) as Button).pressed.emit()
 	(farm_board.find_child("SellSelected", true, false) as Button).pressed.emit()
 	check(state.call("goal_value", goal) == 0, "vender no painel do Sítio não conta para o Feirante")
 	farm_board.queue_free()
 	var village_board: Control = market.call("sell", "village")
 	root.add_child(village_board)
 	await process_frame
+	(village_board.find_child("Sell_carrot", true, false) as Button).pressed.emit()
 	(village_board.find_child("SellSelected", true, false) as Button).pressed.emit()
 	# Missões novas (M1): a venda completa a missão na hora (o contador do passo já é o do seguinte) e o prêmio espera o toque.
 	check(state.get("progress").claimed_quests.has("merchant_first_sale") and state.call("prize_waiting", "quest:merchant_first_sale"), "venda nova no painel do Feirante cumpre")

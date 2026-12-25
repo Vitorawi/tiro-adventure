@@ -18,6 +18,7 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "market_stall_test",
     "seed_box_test",
     "farm_view_test",
     "strip_prize_test",
@@ -1188,6 +1189,12 @@
     "market": {
       "paths": [
         "game/scripts/ui/orders_ui.gd",
+        "game/scripts/ui/market_stall.gd",
+        "game/scripts/ui/page_card.gd",
+        "game/scripts/ui/card_pager.gd",
+        "game/scripts/ui/order_note.gd",
+        "game/tests/market_stall_test.gd",
+        "game/tests/market_stall_shots.gd",
         "game/tests/cart_test.gd",
         "game/tests/week_economy_test.gd",
         "game/scripts/ui/market_ui.gd",
@@ -1200,6 +1207,7 @@
         "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
+        "market_stall_test",
         "recipe_book_test",
         "cart_test",
         "week_economy_test",
@@ -1214,11 +1222,17 @@
     "shops": {
       "paths": [
         "game/scripts/ui/sell_ui.gd",
+        "game/scripts/ui/market_stall.gd",
+        "game/scripts/ui/page_card.gd",
+        "game/scripts/ui/card_pager.gd",
+        "game/scripts/ui/order_note.gd",
+        "game/tests/market_stall_test.gd",
+        "game/tests/market_stall_shots.gd",
         "game/tests/shop_test.gd",
-        "game/tests/shop_shots.gd",
         "game/tests/petshop_test.gd"
       ],
       "tests": [
+        "market_stall_test",
         "cart_test",
         "shop_test",
         "petshop_test",
