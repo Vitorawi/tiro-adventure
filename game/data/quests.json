@@ -1446,13 +1446,14 @@
   "merchant_meet": {
     "npc": "merchant",
     "name": "Boas-vindas à feira",
-    "dialogue": "Chegou com a Laís? Sou o feirante. Aqui sua colheita vale moedas!",
+    "dialogue": "Que bom te ver na Vila! Aqui na feira a sua colheita também vale moedas.",
     "bye": "Volte sempre!",
     "goals": [
       {
         "type": "stat",
         "key": "talk:merchant",
         "target": 1,
+        "fresh": true,
         "label": "Falar com o Feirante"
       }
     ],
@@ -3627,37 +3628,61 @@
       "place": "week_yard"
     }
   },
-  "week_cart_order": {
+  "cart_meet": {
     "npc": "merchant",
-    "name": "A carroça",
-    "dialogue": "Senti o cheirinho da comida do sítio! Traga pratos prontos: mais estrelas, mais moedas.",
-    "bye": "Que delícia! Obrigado.",
+    "name": "O Feirante chegou",
+    "dialogue": "Ô de casa! Parei a carroça no portão do Sítio. Vem me conhecer!",
+    "bye": "Prazer! Volto todo dia.",
+    "opens": {"text": "O Feirante chegou!", "icon": "res://assets/sprites/ui/missions/open_carroca.png"},
     "goals": [
       {
         "type": "stat",
-        "key": "dish_ready",
+        "key": "talk:merchant",
         "target": 1,
-        "fresh": true,
-        "label": "Cozinhar o que ele pediu"
+        "label": "Falar com o Feirante"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 3,
+    "order": 20,
+    "go": {
+      "world": "farm",
+      "place": "week_cart"
+    },
+    "npc_world": "farm"
+  },
+  "week_cart_order": {
+    "npc": "merchant",
+    "name": "A primeira encomenda",
+    "dialogue": "Hoje eu quero uma sopinha bem quentinha. Cozinhe uma e traga aqui na carroça!",
+    "bye": "Que delícia! Obrigado.",
+    "goals": [
+      {
+        "type": "cart_dish",
+        "key": "cart_soup",
+        "recipe": "vegetable_soup",
+        "target": 1,
+        "label": "Fazer uma sopinha"
       },
       {
         "type": "stat",
         "key": "cart_delivery",
         "target": 1,
-        "fresh": true,
-        "label": "Entregar na carroça"
+        "label": "Levar ao Feirante"
       }
     ],
     "goal_go": {
-      "dish_ready": {
+      "cart_soup": {
         "world": "house",
-        "place": "stove"
+        "place": "recipe:vegetable_soup",
+        "spot": "stove"
       }
     },
     "rewards": {},
     "kind": "main",
-    "chapter": 4,
-    "order": 40,
+    "chapter": 3,
+    "order": 30,
     "go": {
       "world": "farm",
       "place": "week_cart"

@@ -34,6 +34,7 @@ func _run() -> void:
 	events = root.get_node("Events")
 	root.size = Vector2i(360, 780)
 	Input.emulate_mouse_from_touch = true
+	load("res://scripts/ui/home_pace.gd").set("enabled", false)  # aqui a história anda sem esperar o Tiro (o compasso tem o home_pace_test)
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
 	Motion.reduced = true

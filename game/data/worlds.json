@@ -131,7 +131,7 @@
         "description": "Encomendas do dia e compras no portão.",
         "panel": "week_cart",
         "requirements": {
-          "story_day": 4
+          "story_day": 3
         },
         "hidden": true
       },

@@ -246,6 +246,7 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 			if type == "deliver":
 				result.detail += "\nSerá entregue ao pegar o prêmio."
 			return result
+		"cart_dish": return describe("recipe", str(goal.get("recipe", "")), amount, trail)
 		"stat":
 			if key == "wish" or key.begins_with("wish:"):
 				return _base("Desejo do Tiro", "Toque no balão do Tiro e faça o que ele pede. Atender rende um momento para crescer.", {"screen": "pet"}, "Ir")

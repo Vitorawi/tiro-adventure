@@ -34,6 +34,11 @@ signal wish_changed
 
 ## Emitido pelo GameState quando o jogador cuida do Tiro ("feed", "play", "bathe", "pet").
 signal dog_action(action: StringName)
+## O compasso do começo (`HomePace`): o Tiro está terminando de curtir o cuidado (corações e estrela), terminou (a próxima
+## coisa pode aparecer) e, um instante depois, a faixa e o balão voltam ao normal.
+signal home_cheered
+signal home_eased
+signal home_settled
 ## Ação concluída no mundo; reação visual do Tiro, sem efeito no save.
 signal world_activity(kind: StringName, subject: String, plot_index: int)
 

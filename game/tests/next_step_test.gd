@@ -22,6 +22,7 @@ func _run() -> void:
 	root.remove_child(saver)
 	saver.free()
 	state = root.get_node("GameState")
+	load("res://scripts/ui/home_pace.gd").set("enabled", false)  # aqui a história anda sem esperar o Tiro (o compasso tem o home_pace_test)
 	state.call("reset")
 	state.get("progress").seen["intro"] = true
 	Motion.reduced = true
