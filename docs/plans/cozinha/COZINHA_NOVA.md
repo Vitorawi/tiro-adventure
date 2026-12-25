@@ -16,7 +16,7 @@ De cima para baixo, numa tela de 360 de largura ampliada para o aparelho, acima 
 2. **Tiro atrás da panela** (`KitchenPot`) e o **cartão da receita** (`KitchenRecipe`): nome, tempo e estrelas, um quadradinho
    por ingrediente ("tem 7" ou "falta 1") e a ação: Cozinhar + Junto, ou um botão só ("Ir à horta", "Pegar", "Fila cheia").
 3. **Fila numerada** (`KitchenQueue`): "Fila 2/4"; o 1 fica no fogo com o tempo, depois "A seguir", "Espera" e "Livre"; o
-   pronto diz "Pegar"; o trancado mostra cadeado e preço e abre a compra.
+   pronto diz "Pegar"; o trancado mostra cadeado e preço, e a compra (`BuyBalloon`) abre ali mesmo, com a cozinha aberta.
 4. **Caixa de cartões** em páginas (`KitchenPager`, `KitchenCard`): pedidos na frente, depois o que dá para fazer. O que falta
    aparece no canto do cartão. Trancada só entra se é ela que estão pedindo. Mesmo prato por duas receitas = um cartão.
 5. **Barra**: Cozinhar · Inventar · Livro · Sair.
@@ -37,7 +37,7 @@ Nenhuma regra nova: tudo passa por `GameState.cook_many/cook_known_dish/cook_inv
 
 ## Testes
 - `kitchen_test`: o caminho do jogador com toque de verdade, do começo aos capítulos 4, 9 e 12, e medidas de tela.
-  Capturas: `-- --shots` (rodar com `--resolution` 360x737, 390x844 e 412x915) em `build/screenshots/kitchen/`.
+  Filme: `tests/kitchen_film.gd` (quadros). Capturas: `-- --shots` (rodar com `--resolution` 360x737, 390x844 e 412x915) em `build/screenshots/kitchen/`.
 - `kitchen_rules_test`: lista por capítulo, estrelas, prato novo, fila cheia sem perder nada, compra de espaço, HUD e Junto.
 - `invent_lesson_test`: a lição do Inventar. `cook_dishes_test` ficou só com o motor e `cook_v2_test` com as peças `cv_*`.
 

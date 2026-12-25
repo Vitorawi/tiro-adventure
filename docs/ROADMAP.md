@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Cozinha nova do fogão (25/12/2026, pronta na branch `claude/project-thread-kmimp3`, sem publicar).** Varal com quem está pedindo comida, cartão da receita com o que tem e o que falta, fila numerada numa faixa só dela, cartões em páginas e Inventar puxando ingredientes para a panela. Já com a compra no próprio lugar e o cadeado novo. Falta o OK do Vitor, o iPhone de verdade e tirar o código antigo do fogão que ficou sem uso (`CookInvent`, casca compacta). Detalhes em `docs/plans/cozinha/COZINHA_NOVA.md`.
+
 **Quintal e palco só quando dá para usar (25/12/2026, publicado a pedido do Vitor; para voltar: `95d94fe5`).** O quintal de brincadeiras surge no capítulo 10, com "O quintal abriu!" e o Ir na faixa (antes estava à vista desde o capítulo 1, todo trancado). O palco de truques surge depois dos primeiros biscoitos do capítulo 5, com "O palco abriu!"; a caixinha do capítulo 4 passou a dizer "Biscoito novo!". Teste `map_ready_test`.
 
 **Cadeado novo e balãozinho de compra do mapa (25/12/2026, publicado a pedido do Vitor).** Um cadeado só no jogo, com a patinha do Tiro na fechadura: balança ao toque, brilha de vez em quando e abre quando se compra. No mapa, juntou as moedas, ele abre e vira um "+" verde. Peças em `Padlock` e `BuyMark`, arte em `tools/cadeado_art.py`. Falta: o iPhone de verdade.
