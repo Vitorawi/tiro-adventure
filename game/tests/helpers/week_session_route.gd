@@ -300,7 +300,7 @@ func daily_cart(story_special: bool = false) -> void:
 		var def: Dictionary = db.progression.cart_catalog[id]
 		if not def.has("dishes"):
 			continue  # pedido de madeira (Praça e mata): quem entrega é o robô da Praça
-		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 4:
+		if int(def.get("requirements", {}).get("story_day", 0)) > done_chapter or done_chapter < 3:
 			continue
 		if not in_stock(def):
 			continue
@@ -631,6 +631,8 @@ func chapter_three() -> void:
 			break
 		wait_for_work(3600.0)
 	first_wish()
+	first_cart()
+	cart_done += 1
 
 
 func chapter_four() -> void:
@@ -642,8 +644,6 @@ func chapter_four() -> void:
 	claim("week_eggs")
 	serve(recipe("egg_mash"))
 	claim("week_egg_dish")
-	cart(false)
-	claim("week_cart_order")
 
 
 func chapter_five() -> void:
