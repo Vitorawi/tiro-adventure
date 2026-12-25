@@ -70,6 +70,7 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	var db: Node = root.get_node("Database")
 	Motion.reduced = true
+	load("res://scripts/ui/home_pace.gd").set("enabled", false)  # aqui a história anda sem esperar o Tiro (o compasso tem o home_pace_test)
 	state.call("reset")
 	coins_start = state.coins
 
