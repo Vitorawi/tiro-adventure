@@ -82,7 +82,7 @@ func _run() -> void:
 		sketch.phase = phase
 		sketch.next_name = str(info.next.name)
 		sketch.next_id = str(info.next.id)
-		sketch.pick = pick if idea == "tocado" else ""
+		sketch.pick = pick if idea in ["tocado", "limpo_tocado"] else ""
 		load("res://scripts/ui/frame_panel.gd").call("open", {"name": "GrowthScreen", "page": sketch})
 		await create_timer(1.6).timeout
 		await RenderingServer.frame_post_draw
@@ -157,6 +157,7 @@ class Sketch:
 		_text = load("res://scripts/ui/home_text.gd")
 		_page = load("res://scripts/ui/growth_page.gd")
 		if idea == "cartoes": _cards()
+		elif idea.begins_with("limpo"): _clean()
 		else: _places()
 		if pick != "": _balloon()
 
@@ -408,3 +409,79 @@ class Sketch:
 			var cw := _w(count, 13)
 			_bar(tile, Rect2(x, rect.size.y - 14.0, w - cw - 8.0, 7.0), float(step.have) / float(step.need))
 			_say(tile, count, Rect2(rect.size.x - cw - 8.0, rect.size.y - 20.0, cw + 4.0, 18), 13, Color("c26a10"))
+
+	# --- Ideia 1 limpa: cor lisa por lugar, a coisa grande e o nome. Sem foto de fundo, sem etiqueta, sem barrinha ---
+
+	const CALM := {"cozinha": ["ffe9cd", "b5651d", "e9b67a"], "praca": ["d9f1ec", "1f8578", "a9dccf"], "quintal": ["e4f3cb", "4a8a22", "bfe08d"],
+		"palco": ["fde0d8", "b8443a", "f3b8a8"], "dia": ["fff0b8", "a07008", "ffe08a"], "casa": ["f3e4d4", "91592f", "dfc3a4"], "presente": ["fbe0ec", "b0447c", "f2bcd4"]}
+	const PLAIN := {"star_dish": "2 estrelas", "invented": "Inventar um", "key_egg": "Com ovo", "key_fruit": "Com fruta", "key_fish": "Com peixe", "catch": "Petiscos", "play": "Brincar",
+		"sit_good": "Senta", "tricks": "Truques", "days": "Patinhas", "key": "Argolinha", "dishes": "Pratos novos"}
+
+	func _ellipse(host: Control, center: Vector2, radius: Vector2, color: Color) -> void:
+		var points := PackedVector2Array()
+		for i in 64: points.append(center + Vector2(cos(TAU * i / 64.0), sin(TAU * i / 64.0)) * radius)
+		var shape := Polygon2D.new()
+		shape.polygon = points
+		shape.color = color
+		host.add_child(shape)
+
+	func _clean() -> void:
+		_panel(self, Rect2(Vector2.ZERO, size), Color("fffaf0"), 0)
+		var groups := _groups()
+		var rows: Array = _rows(groups)
+		var units := 0.0
+		for row: Array in rows: units += _lines(row, groups)
+		var end := bottom - 14.0
+		var top := clampf(bottom * 0.27, 172.0, 206.0)
+		var gap := 12.0
+		var first := top + 14.0
+		var cell_h := minf((end - first - gap * (rows.size() - 1) - rows.size() * 30.0) / units, 104.0)
+		_clean_hero(top)
+		var y := first
+		for row: Array in rows:
+			var tall := _lines(row, groups) * cell_h + 30.0
+			var share := 0.0
+			for place: String in row: share += _span(groups[place].size())
+			var x := 14.0
+			var room := size.x - 28.0 - gap * (row.size() - 1)
+			for place: String in row:
+				var w: float = room * _span(groups[place].size()) / share
+				_calm(place, groups[place], Rect2(x, y, w, tall), cell_h)
+				x += w + gap
+			y += tall + gap
+
+	func _clean_hero(tall: float) -> void:
+		var clip := _panel(self, Rect2(0, 0, size.x, tall), Color("d8f0f5"), 0)
+		clip.clip_contents = true
+		_ellipse(clip, Vector2(size.x * 0.5, tall + 62.0), Vector2(size.x * 0.78, 108.0), Color("b9de83"))
+		var k := clampf(tall / 200.0, 0.82, 1.0)
+		var ground := tall - 20.0
+		_ellipse(clip, Vector2(size.x - 72.0, ground + 2.0), Vector2(42, 7), Color(0.2, 0.4, 0.05, 0.25))
+		_pic(clip, load(UI + "growth/next_%s.png" % ("young" if next_id in ["teething", "explorer"] else "adult")), Rect2(Vector2(size.x - 72.0, ground + 4.0) + Vector2(-54.0, -152.0) * k, Vector2(108.0, 152.0) * k))
+		_ellipse(clip, Vector2(62.0, ground), Vector2(28, 5), Color(0.2, 0.4, 0.05, 0.25))
+		_dog(clip, Vector2(62.0, ground), 1.3)
+		var middle := size.x / 2.0 - 6.0
+		_say(clip, "Faltam %d" % _missing(), Rect2(middle - 90, ground - 112.0 * k, 180, 40), 34, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		_say(clip, "para virar " + next_name, Rect2(middle - 90, ground - 110.0 * k + 37.0, 180, 20), 15 if next_name.length() < 10 else 14, Color("b85f0c"), HORIZONTAL_ALIGNMENT_CENTER)
+
+	func _calm(place: String, inside: Array, rect: Rect2, cell_h: float) -> void:
+		var look: Array = CALM[place]
+		var card := _panel(self, rect, Color(str(look[0])), 22)
+		var across := 3 if inside.size() > 4 else inside.size()
+		var cell := Vector2((rect.size.x - 12.0) / across, cell_h)
+		_say(card, PLACES[place].name, Rect2(14, 5, rect.size.x - 20, 22), 16, Color(str(look[1])))
+		for i in inside.size():
+			_calm_thing(card, inside[i], Rect2(Vector2(6.0 + (i % across) * cell.x, 26.0 + float(i / across) * cell.y), cell), Color(str(look[2])))
+
+	func _calm_thing(card: Control, step: Dictionary, rect: Rect2, floor_tone: Color) -> void:
+		var counted: bool = int(step.need) > 1 and not step.done
+		var icon := minf(rect.size.y - 42.0, 66.0)
+		var feet := rect.position + Vector2(rect.size.x / 2.0, 2.0 + icon)
+		spots[step.id] = card.position + feet + Vector2(0, -icon)
+		_ellipse(card, feet + Vector2(0, -2), Vector2(icon * 0.52, 6), floor_tone)
+		var picture := _pic(card, step.icon, Rect2(feet + Vector2(-icon / 2.0, -icon), Vector2(icon, icon)))
+		if step.done:
+			picture.modulate = Color(1, 1, 1, 0.45)
+			_check(card, feet + Vector2(icon * 0.34, -12.0), 26.0)
+		_say(card, str(PLAIN.get(step.id, step.name)), Rect2(rect.position.x, feet.y + 4.0, rect.size.x, 18), 15, Color(INK, 0.55) if step.done else INK, HORIZONTAL_ALIGNMENT_CENTER)
+		if counted: _say(card, "%d de %d" % [step.have, step.need], Rect2(rect.position.x, feet.y + 20.0, rect.size.x, 17), 14, Color("c26a10"), HORIZONTAL_ALIGNMENT_CENTER)
