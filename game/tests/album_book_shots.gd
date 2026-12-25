@@ -234,7 +234,7 @@ func _run() -> void:
 		await fresh()
 		state.growth.phase = "adult"
 		state.finish_album_tutorial()
-		state.progress.claimed_quests.append_array(root.get_node("Database").quests.keys())
+		for id: String in root.get_node("Database").quests: state.progress.claimed_quests[id] = true
 		state.progress.owned.append("sofa")
 		state.dev_take_photo("h_arrival", 1)
 		album.open("first_days")

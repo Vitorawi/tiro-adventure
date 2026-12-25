@@ -9,6 +9,7 @@ RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 FONTE = os.path.join(RAIZ, "tools/art/album_v3/fonte")
 ALBUM = os.path.join(RAIZ, "game/assets/sprites/ui/album")
 PECAS = ["camera", "clover", "star", "star_off", "tape_red", "tape_green", "tape_yellow", "pin"]
+MELHORAR = ["dish", "dish_luck", "dish_small", "wall_frame", "btn_ok", "btn_go", "tag", "burst"]  # melhorar.png (Scenario)
 
 
 def pagina():
@@ -46,6 +47,27 @@ def pecas():
         x, y = (i % 4) * cw, (i // 4) * ch
         p = im.crop((x, y, x + cw, y + ch))
         saida[nome] = p.crop(p.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+    return saida
+
+
+def pecas_melhorar():
+    """A página de melhorar e o quadro da Home: cada peça é o maior desenho da sua casa na grade 4×2."""
+    im = Image.open(os.path.join(FONTE, "melhorar.png")).convert("RGBA")
+    a = im.getchannel("A").point(lambda v: v if v > 24 else 0)  # tira a poeira quase invisível do fundo
+    im.putalpha(a)
+    cw, ch = im.width // 4, im.height // 2
+    saida = {}
+    for i, nome in enumerate(MELHORAR):
+        x, y = (i % 4) * cw, (i // 4) * ch
+        p = im.crop((x, y, x + cw, y + ch))
+        p = p.crop(p.getchannel("A").point(lambda v: 255 if v > 120 else 0).getbbox())
+        if nome.startswith("btn_"):  # a gotinha de brilho da esquerda parecia um ponto antes da palavra
+            tapa = Image.new("L", p.size, 0)
+            ImageDraw.Draw(tapa).ellipse((20, 60, 46, 86), fill=255)
+            limpo = p.copy()
+            limpo.paste(p.crop((46, 50, 78, 96)), (17, 50))
+            p.paste(limpo, (0, 0), tapa.filter(ImageFilter.GaussianBlur(2.5)))
+        saida[nome] = p
     return saida
 
 
@@ -105,7 +127,8 @@ def salva_webp(im, nome, q=86, lado=None):
 
 def prototipo(so_pecas=False):
     salva_webp(pagina(), "page", 88, 864)
-    for n, p in pecas().items(): salva_webp(p, n, 90, {"camera": 260, "clover": 160, "pin": 130}.get(n, 180))
+    for n, p in pecas().items(): salva_webp(p, n, 90, {"camera": 260, "clover": 264, "star": 290, "star_off": 290, "pin": 130}.get(n, 180))
+    for n, p in pecas_melhorar().items(): salva_webp(p, "m_" + n, 92)
     for i in range(1, 5): salva_webp(Image.open(f"{ALBUM}/frames/frame_{i}.png").convert("RGBA"), f"frame_{i}", 88)
     if so_pecas: return
     ids = "h_arrival f_bath h_first_night h_growth_puppy h_first_trick s_carrot_thief s_sprinkler p_ball_king h_week_group h_growth_teething s_foam_ghost p_curled s_begging p_ball_hug h_first_walk f_friend f_tooth f_rare s_hero_shadow h_growth_explorer".split()
