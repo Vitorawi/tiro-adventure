@@ -104,6 +104,7 @@ func _show_new_list() -> bool:
 		return false
 	_just_grew = false
 	GrowthUi.open()
+	GrowthPage.current().leaves = true
 	return true
 
 

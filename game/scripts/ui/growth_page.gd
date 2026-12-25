@@ -34,6 +34,7 @@ var info: Dictionary = {}
 var steps: Array = []  # requisitos à vista, na ordem do JSON (ou os da seda)
 var selected := ""
 var lesson := ""  # "", "first", "list", "tour", "check"
+var leaves := false  # abriu sozinha (depois da festa): quando a conversa acaba, volta para o Tiro
 var talk: PageTalk
 
 var _anim := HomeAnim.new()
@@ -862,6 +863,7 @@ func _lesson_done() -> void:
 	_signature = ""
 	refresh()
 	LessonGuide.growth_lesson_done(finished)
+	if leaves: FramePanel.close_current()
 
 
 ## Para teste e para quem fecha a tela no meio: a lição ainda está falando?

@@ -163,6 +163,16 @@ func run() -> void:
 		state.open_chapter_box()
 	state.news.clear()
 	state._changed()
+	# Depois da festa a tela de crescimento volta sozinha com o próximo Tiro e a lista nova.
+	for i in 20:
+		if find("GrowthPanel") != null: break
+		await wait_ui(0.2)
+	check(find("GrowthPanel") != null and str(find("GrowthPanel").get("lesson")) == "list", "depois da festa, a lista nova do Filhotinho")
+	if find("GrowthPanel") != null:
+		await hear(find("GrowthPanel"))
+	check(state.progress.seen.has("ui:growth_list"), "a lista nova é apresentada uma vez")
+	load("res://scripts/ui/frame_panel.gd").call("close_current")
+	await wait_ui(0.4)
 	await wait_ui(0.8)
 	check(shown("missions") and voice() == "Suas missões ficam aqui!", "o balão das Missões vem depois do Filhotinho, na faixa (%s / %s)" % [guide.get("active"), voice()])
 	check(not hint().visible, "sem balãozinho junto")
@@ -403,6 +413,14 @@ func until_visible(id: String) -> void:
 		await wait_ui()
 
 
+## Ouve a conversa de uma página (crescimento, dia e noite) até o fim.
+func hear(page: Control) -> void:
+	for i in 12:
+		if not is_instance_valid(page) or not bool(page.get("talk").call("running")): return
+		page.get("talk").call("advance")
+		await wait_ui(0.1)
+
+
 func settle_cards() -> void:
 	for i in 7:
 		if not main.call("notice_blocked"):
@@ -518,10 +536,7 @@ func cook_first_meal(kitchen: Control) -> void:
 	var day_page := find("TodayPanel")
 	check(day_page != null and str(day_page.get("lesson")) == "first", "As tigelas abrem a tela Dia e noite explicando")
 	if day_page != null:
-		for i in 10:
-			if not bool(day_page.get("talk").call("running")): break
-			day_page.get("talk").call("advance")
-			await wait_ui(0.1)
+		await hear(day_page)
 	await lesson_next(lesson_guide, 0)
 	check(bool(state.meal_info().paw), "A aula dá a primeira patinha")
 	check(state.food_lesson_done() and shown("clock") == false, "A aula termina e entrega o relógio (a lição antiga do relógio não repete)")

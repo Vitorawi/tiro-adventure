@@ -33,6 +33,7 @@ var log_lines: Array[String] = []
 var notices: Array[String] = []
 var problems: Dictionary = {}  # o que o guia fez de errado -> onde
 var _stray := 0.0
+var read := 0.0  # quanto a pessoa demora lendo cada fala de uma página (o filme usa 2 s)
 
 
 func _initialize() -> void:
@@ -212,6 +213,7 @@ func _act() -> String:
 		var wanted: Rect2 = talk.call("target_rect")
 		if wanted.has_area():
 			await _await_page_hand(talk)
+		await wait(read)
 		await tap(wanted.get_center() if wanted.has_area() else root.get_visible_rect().size * Vector2(0.5, 0.45))
 		return "toca na conversa"
 	var intro: Variant = main.get("_intro")
