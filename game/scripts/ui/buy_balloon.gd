@@ -227,7 +227,8 @@ func _visible_room() -> RoomView:
 	var worlds := _main.find_child("WorldsScreen", true, false) as Control
 	if worlds == null or worlds.call("is_map_open") or worlds.call("is_traveling"):
 		return null
-	return (worlds.get("_views") as Dictionary).get(worlds.get("current_world")) as RoomView
+	var room := (worlds.get("_views") as Dictionary).get(worlds.get("current_world")) as RoomView
+	return room if room != null and room.visible else null  # dentro do galinheiro o mapa descansa por baixo
 
 
 func _fade_bar(on: bool) -> void:
