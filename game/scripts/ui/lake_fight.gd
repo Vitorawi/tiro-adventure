@@ -1523,12 +1523,18 @@ func _draw_ruler(pen: LakePen) -> void:
 	var y1 := maxf(scene.height - 400.0, scene.surface + 118.0)
 	pen.segment(x, y0, x, y1, 6.0, LakePen.INK)
 	pen.segment(x, y0, x, y1, 3.0, LakePen.CREAM)
+	var big := PackedVector2Array()
+	var small := PackedVector2Array()
 	for i in range(1, int(duel.total) + 1):
 		var y := lerpf(y0, y1, i / duel.total)
-		var big := i % duel.pumps == 0
-		var half := 8.0 if big else 5.0
-		pen.segment(x - half, y, x + half, y, 4.6 if big else 3.4, LakePen.INK)
-		pen.segment(x - half, y, x + half, y, 2.2 if big else 1.4, LakePen.CREAM)
+		if i % duel.pumps == 0:
+			big.append_array([Vector2(x - 9.0, y), Vector2(x + 9.0, y)])
+		else:
+			small.append_array([Vector2(x - 5.0, y), Vector2(x + 5.0, y)])
+	pen.strokes(small, 3.4, LakePen.INK)
+	pen.strokes(big, 4.6, LakePen.INK)
+	pen.strokes(small, 1.4, LakePen.CREAM)
+	pen.strokes(big, 2.2, LakePen.CREAM)
 	pen.disc(x, y0, 6.5, LakePen.INK)
 	pen.disc(x, y0, 4.4, LakePen.SUN)
 	var at := lerpf(y0, y1, clampf(duel.length / duel.total, 0.0, 1.06))

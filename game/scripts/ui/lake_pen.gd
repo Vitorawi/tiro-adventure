@@ -15,11 +15,14 @@ const SKY := Color("aee6ff")
 const DEEP := Color("0b2c57")
 const FONT := "res://assets/fonts/font_wood.tres"
 const DISC_PX := 256
+const HOOP_PX := 96
+const HOOP_MAX := 9.0  ## anel inteiro até este raio (u) sai de uma imagem pronta: riscar bolha por bolha pesava
 ## [cor, onde o miolo cheio termina]
 const GLOWS := {"white": [Color8(255, 250, 215), 0.25], "blue": [Color8(120, 215, 255), 0.45], "gold": [Color8(255, 210, 60), 0.45],
 		"green": [Color8(150, 255, 110), 0.45], "red": [Color8(255, 70, 50), 0.45], "shade": [Color8(0, 12, 40), 0.55]}
 
 static var _disc: Texture2D
+static var _hoops: Dictionary = {}  ## espessura (décimos do raio) -> anel branco
 static var _halos: Dictionary = {}  ## miolo -> textura branca
 static var _font: Font
 static var _boxes: Dictionary = {}
@@ -282,6 +285,11 @@ func ring(x: float, y: float, r: float, width: float, color: Color, from := 0.0,
 	if r <= 0.1 or color.a * alpha <= 0.004:
 		return
 	var whole := absf(to - from) >= TAU - 0.001
+	if whole and r <= HOOP_MAX:
+		var thick := clampi(roundi(width / r * 10.0), 1, 10)
+		var side := r * (1.0 + thick * 0.05) * HOOP_PX / (HOOP_PX - 4.0)
+		item.draw_texture_rect(_hoop(thick), Rect2(x - side, y - side, side * 2.0, side * 2.0), false, _tone(color))
+		return
 	var points := clampi(ceili(r * absf(to - from) / 4.0), 8, 72)
 	item.draw_arc(Vector2(x, y), r, from, to, points + 1, _tone(color), width, true)
 	if caps and not whole and color.a * alpha > 0.9:
@@ -318,6 +326,12 @@ func line(points: PackedVector2Array, width: float, color: Color, caps := true) 
 
 func segment(x0: float, y0: float, x1: float, y1: float, width: float, color: Color, caps := true) -> void:
 	line(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y1)]), width, color, caps)
+
+
+## Vários riscos soltos (dois pontos cada) da mesma cor e largura, numa chamada só.
+func strokes(points: PackedVector2Array, width: float, color: Color) -> void:
+	if points.size() > 1 and color.a * alpha > 0.004:
+		item.draw_multiline(points, _tone(color), width, true)
 
 
 func poly(points: PackedVector2Array, color: Color) -> void:
@@ -452,6 +466,18 @@ static func _make_disc() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+static func _hoop(thick: int) -> Texture2D:
+	if not _hoops.has(thick):
+		var r := (HOOP_PX * 0.5 - 2.0) / (1.0 + thick * 0.05)
+		var image := Image.new()
+		image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><circle cx="%d" cy="%d" r="%.2f" fill="none" stroke="#fff" stroke-width="%.2f"/></svg>'
+				% [HOOP_PX, HOOP_PX, HOOP_PX / 2, HOOP_PX / 2, r, r * thick * 0.1])
+		image.fix_alpha_edges()
+		image.generate_mipmaps()
+		_hoops[thick] = ImageTexture.create_from_image(image)
+	return _hoops[thick]
+
+
 static func _halo(core: float) -> Texture2D:
 	if not _halos.has(core):
 		var ramp := Gradient.new()
@@ -471,6 +497,7 @@ static func _halo(core: float) -> Texture2D:
 ## Solta o que o pincel guardou (ao sair da lagoa).
 static func release() -> void:
 	_disc = null
+	_hoops.clear()
 	_halos.clear()
 	_boxes.clear()
 	_nines.clear()
