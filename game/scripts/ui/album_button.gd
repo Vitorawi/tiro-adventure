@@ -6,9 +6,9 @@ extends SideButton
 
 const ICON := "res://assets/sprites/ui/home/codex_icon_album.png"
 const WALL_FRAME := "res://assets/sprites/ui/home/home_quadro.png"
-## O quadro dentro do botão (na proporção do desenho, 320 × 384) e a janela dele, em fração do quadro.
-const FRAME := Rect2(-9, -7, 94, 112.8)
-const WINDOW := Rect2(0.1875, 0.3646, 0.6188, 0.4245)
+## O quadro dentro do botão (na proporção do desenho, 320 × 344) e a janela dele, em fração do quadro.
+const FRAME := Rect2(-12, -5, 98, 105.35)
+const WINDOW := Rect2(0.1125, 0.2762, 0.775, 0.622)
 const TALL := 116.0
 
 var _frame := Control.new()
@@ -91,11 +91,9 @@ func _show_art(texture: Texture2D) -> void:
 		return
 	var shade := _picture(_frame, load(WALL_FRAME) as Texture2D, Rect2(Vector2(2, 4), FRAME.size), "FrameShade")
 	shade.modulate = Color(0.24, 0.1, 0.02, 0.26)
-	var picture := _picture(_frame, texture, Rect2(WINDOW.position * FRAME.size - Vector2.ONE, WINDOW.size * FRAME.size + Vector2.ONE * 2.0), "Picture")
+	var picture := _picture(_frame, texture, Rect2(WINDOW.position * FRAME.size, WINDOW.size * FRAME.size), "Picture")
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	# A janela do quadro é branca: a moldura entra por baixo e a foto por cima dela.
-	var frame := _picture(_frame, load(WALL_FRAME) as Texture2D, Rect2(Vector2.ZERO, FRAME.size), "WallFrame")
-	_frame.move_child(frame, 1)
+	_picture(_frame, load(WALL_FRAME) as Texture2D, Rect2(Vector2.ZERO, FRAME.size), "WallFrame")
 
 
 ## O quadro balança no prego; o disco dá um pulinho.

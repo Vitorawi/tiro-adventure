@@ -509,7 +509,7 @@ func _build_panel(step := "") -> void:
 	var small := 1.0 if step == "" else clampf(room / 226.0, 0.6, 1.0)
 	_panel = AlbumBoost.new(id, step, k * small, {"upgrade": _upgrade, "luck": _luck, "fetch": _fetch})
 	var x := 0.0
-	var y := _high - 238.0
+	var y := _high - 238.0 - maxf(0.0, _high - 384.0 - side()) * 0.4  # celular comprido: o conjunto sobe um pouco
 	if step != "":
 		x = 236.0 - (AlbumBoost.LUCK.x if step == "luck" else AlbumBoost.CUP.x) * small
 		y = top + maxf(0.0, room - 232.0 * small) / 2.0

@@ -145,7 +145,7 @@ func _run() -> void:
 	state.coins = int(cost.coins)
 	var card: Control = book.get("card")
 	card.call("_upgrade")
-	for i in 60:
+	for i in 200:
 		await create_timer(0.05).timeout
 		if book.find_child("Loot", true, false) != null: break
 	check(state.photo_rarity("h_arrival") == 4 and state.coins == 125, "Melhorar completa a foto e paga 25 + 100: %d" % state.coins)

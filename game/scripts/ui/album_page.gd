@@ -271,6 +271,8 @@ func _wrap(label: Label, rect: Rect2) -> void:
 	label.add_theme_constant_override("line_spacing", -roundi(4.0 * k))
 	label.position = rect.position
 	label.size = rect.size
+	# A folha é montada fora da árvore: ali o rótulo ainda guarda a largura da frase numa linha só.
+	label.ready.connect(func() -> void: label.size = rect.size, CONNECT_ONE_SHOT)
 
 
 ## `count` estrelinhas centradas em `center`.

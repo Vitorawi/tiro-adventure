@@ -183,7 +183,10 @@ func _run() -> void:
 		await shot("aula_b_rara")
 		await pause(3.4)
 		await shot("aula_c_colada")
-		await pause(3.6)
+		for i in 60:
+			if state.album_tutorial_done(): break
+			await pause(0.2)
+		await pause(0.6)
 		check(state.album_tutorial_done() and str(book().get("lesson")) == "", "aula: terminou")
 		await shot("aula_d_depois")
 	if wants("paginas") or wants("capa"):

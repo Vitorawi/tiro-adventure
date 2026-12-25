@@ -150,6 +150,42 @@ def respiro(p, folha=None):
     return cheia
 
 
+def quadro(p):
+    """O quadro da parede com a madeira mais fina, para a foto aparecer maior no botão da Home. Os cantos encolhem e os
+    lados esticam; a base é o lado de cima virado (a patinha ficaria atrás da plaquinha "Álbum")."""
+    corpo, z, lado = p.crop((4, 84, 316, 382)), 0.6, 88
+    for x in range(58, 254):  # apaga os pés da cordinha que sobram na beirada de cima
+        corpo.paste(corpo.crop((52, 0, 53, 8)), (x, 0))
+    largo, alto, canto = 312, 276, round(lado * z)
+    novo = Image.new("RGBA", (320, 344), (0, 0, 0, 0))
+    y0 = 344 - alto - 4
+    fim_x, fim_y = corpo.width - lado, corpo.height - lado
+    def peca(caixa, tamanho, onde, vira=False):
+        q = corpo.crop(caixa).resize(tamanho, Image.LANCZOS)
+        novo.paste(q.transpose(Image.FLIP_TOP_BOTTOM) if vira else q, (4 + onde[0], y0 + onde[1]))
+    meio, pe = largo - 2 * canto, alto - 2 * canto
+    peca((lado, 0, fim_x, lado), (meio, canto), (canto, 0))
+    peca((lado, 0, fim_x, lado), (meio, canto), (canto, alto - canto), True)
+    peca((0, lado, lado, lado + 70), (canto, pe), (0, canto))
+    peca((fim_x, lado, corpo.width, lado + 70), (canto, pe), (largo - canto, canto))
+    peca((lado, lado, fim_x, fim_y), (meio, pe), (canto, canto))
+    peca((0, 0, lado, lado), (canto, canto), (0, 0))
+    peca((fim_x, 0, corpo.width, lado), (canto, canto), (largo - canto, 0))
+    peca((0, 0, lado, lado), (canto, canto), (0, alto - canto), True)
+    peca((fim_x, 0, corpo.width, lado), (canto, canto), (largo - canto, alto - canto), True)
+    # A janela branca vira vidro: a foto entra por trás da madeira.
+    px = novo.load()
+    for x in range(35, 284):
+        for y in range(95, 309):
+            r, g, b, _ = px[x, y]
+            claro = max(0.0, min(1.0, (b - 60) / 150))
+            if claro > 0.0: px[x, y] = (r, g, b, 0) if claro == 1.0 else (92, 45, 14, round(255 * (1 - claro)))
+    corda = p.crop((66, 0, 254, 88))
+    corda = corda.resize((round(corda.width * 0.76), round(corda.height * 0.76)), Image.LANCZOS)
+    novo.alpha_composite(corda, ((320 - corda.width) // 2, y0 + 3 - corda.height))
+    return novo
+
+
 def apagado(p):
     """A folha do trevo que ainda não acendeu: quase sem cor e mais clara."""
     from PIL import ImageEnhance
@@ -173,7 +209,7 @@ def jogo():
     novas = pecas_melhorar()
     for n, de in {"dish": "dish_small", "dish_luck": "dish_luck", "boost_ok": "btn_ok", "boost_go": "btn_go", "tag": "tag", "burst": "burst"}.items():
         respiro(novas[de]).save(os.path.join(pasta, n + ".png"), optimize=True)
-    respiro(novas["wall_frame"]).save(os.path.join(RAIZ, "game/assets/sprites/ui/home/home_quadro.png"), optimize=True)
+    quadro(respiro(novas["wall_frame"])).save(os.path.join(RAIZ, "game/assets/sprites/ui/home/home_quadro.png"), optimize=True)
     pasta = os.path.join(ALBUM, "sketch"); os.makedirs(pasta, exist_ok=True)
     for id in fotos():
         b = base(id)
