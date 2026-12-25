@@ -419,7 +419,7 @@ func _build_sheet() -> void:
 		return
 	var ready := bool(info.ready) and _held.is_empty() and _grow_on
 	var top := Rect2(left, 13.0, wide, CARD_H)
-	if ready and str(info.wait) == "":
+	if ready and (str(info.wait) == "" or lesson == "first"):  # a aula cumpre o passo da história quando acaba
 		_build_grow(top)
 	elif ready:
 		_build_wait(top)

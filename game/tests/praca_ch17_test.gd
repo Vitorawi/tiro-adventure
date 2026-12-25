@@ -46,7 +46,7 @@ func _data() -> void:
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 17, "lição %s presa a %s" % [pair[0], pair[1]])
 		check(str(quests[pair[1]].get("kind", "")) == "main", "%s é passo principal" % pair[1])
 	check(str(by_id.roll.steps[1].target) == "Train_roll" and str(by_id.roll.steps[2].target) == "TrickPad", "a lição do Rola vai do Treino ao quadrado de desenhar")
-	check(by_id.growth_check.steps.size() == 2 and str(by_id.growth_check.steps[0].target) == "GrowthHeroCard" and str(by_id.growth_check.steps[1].target) == "GrowthSteps", "o Tudo pronto? tem duas falas no Para crescer")
+	check(bool(by_id.growth_check.native), "quem conta o Tudo pronto? é a própria tela de crescimento")
 	for gone: String in ["lookout", "growth_check_go"]:
 		check(not by_id.has(gone), "sem lição %s: a pílula e o Ir bastam" % gone)
 
@@ -118,13 +118,7 @@ func _story() -> void:
 		if main.find_child("GrowthHeroCard", true, false) != null:
 			break
 	check(main.find_child("GrowthHeroCard", true, false) != null, "o Ir abriu o painel Para crescer")
-	for n in 2:
-		guide = await _wait_guide("growth_check", n)
-		await _guide_ok(guide, "tudo_pronto_%d" % n)
-		if guide == null:
-			return
-		check(_stat("growth_check") == 0, "a conferência só conta na última fala (passo %d)" % n)
-		await _accept(guide)
+	await _growth_talk("check", 2, "growth_check")
 	await create_timer(0.5).timeout
 	_quiet()
 	check(_stat("growth_check") == 1, "a conferência contou")

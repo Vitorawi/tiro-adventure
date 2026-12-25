@@ -83,7 +83,7 @@ func _run() -> void:
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	events.sheet_requested.emit("Hoje", load("res://scripts/ui/meal_ui.gd").call("today_panel"))
+	load("res://scripts/ui/meal_ui.gd").call("open_today")
 	await create_timer(0.6).timeout
 	await _save("e_cartela_carimbo_dourado")
 	print("SECRET STEW SHOTS: done")

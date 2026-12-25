@@ -646,7 +646,7 @@ func _run() -> void:
 	await _sheet("Cenoura", sb.call("item_detail", "carrot"))  # o painel do item leva o nome dele no título
 	await shot("b18_item_detail")
 	await _close()
-	await _sheet("Crescimento", pu.call("skills_panel"))
+	load("res://scripts/ui/growth_ui.gd").call("open")
 	await shot("b19_skills")
 	await _close()
 	await _sheet("Coleção", pu.call("collection_panel"))

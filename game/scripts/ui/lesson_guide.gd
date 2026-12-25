@@ -155,8 +155,7 @@ func _enter(next_beat: int) -> void:
 func _tick_food() -> void:
 	_retry -= 0.05
 	if beat == 1:
-		var saved := GameState.food_lesson_data()
-		if GameState.progress.stat("feed") > int(saved.get("feed0", GameState.progress.stat("feed"))):
+		if _fed():
 			if PetAnimator.home_caring(): hide()  # deixa ele comer sossegado; a conversa vem depois
 			else: _enter(2)
 			return
@@ -174,8 +173,8 @@ func _tick_food() -> void:
 
 ## O que a tela Dia e noite conta ao abrir: "first" (a aula da história), "again" (nunca viu) ou "" (nada).
 static func day_lesson_due() -> String:
-	if current != null and current.kind == "food" and current.beat == 2:
-		return "first"
+	if GameState.food_lesson_running():
+		return "first" if _fed() else ""
 	if GameState.progress.stat("arrival_box") > 0 and not WeekTutorial.record("meal_day").get("done", false):
 		return "again"
 	return ""
@@ -184,14 +183,16 @@ static func day_lesson_due() -> String:
 ## A tela Dia e noite terminou de contar.
 static func day_lesson_done() -> void:
 	WeekTutorial.finish("meal_day")
-	if current != null and current.kind == "food":
-		current._finish_food()
+	if GameState.food_lesson_running() and _fed():
+		GameState.finish_food_lesson()
+		WeekTutorial.finish("food")
+		if current != null: current._stop()
 
 
-func _finish_food() -> void:
-	GameState.finish_food_lesson()
-	WeekTutorial.finish("food")
-	_stop()
+## Na aula da comida: a papinha já foi dada?
+static func _fed() -> bool:
+	var fed := GameState.progress.stat("feed")
+	return fed > int(GameState.food_lesson_data().get("feed0", fed))
 
 
 ## Volta ao repouso: nada na tela, esperando a próxima chance de começar.

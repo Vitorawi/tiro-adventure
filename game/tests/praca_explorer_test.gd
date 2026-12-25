@@ -276,9 +276,6 @@ func _growth() -> void:
 	check(int(_row("courage").need) == 70 and int(_row("walks").need) == 5 and int(_row("routes").need) == 4 and int(_row("friends").need) == 3, "números: coragem 70, 5 passeios, 4 caminhos, 3 amigos")
 	check(int(_row("days").need) == 5 and int(_row("milk_meal").need) == 1 and int(_row("fish_meal").need) == 1 and int(_row("tricks").need) == 5, "números: 5 patinhas, leite 1, ensopado 1, 5 truques")
 	check(not bool(_row("courage").done) and int(_row("courage").have) == 48, "coragem 48 de 70")
-	var grouper: GDScript = load("res://scripts/ui/growth_ui.gd")
-	for id in ["courage", "walks", "routes", "friends"]:
-		check(str(grouper.call("group_of", _row(id))) == "walks", "grupo Passeios: " + id)
 	check(not bool(state.call("growth_info").ready), "ainda não está pronto")
 	state.call("dev_add_courage", 22)
 	check(_row("courage").done, "coragem 70 cumpre")

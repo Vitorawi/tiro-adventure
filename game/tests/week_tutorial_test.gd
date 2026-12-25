@@ -511,9 +511,19 @@ func cook_first_meal(kitchen: Control) -> void:
 		await wait_ui()
 	check(state.progress.stat("feed:puppy_mash") == 2, "Dar ao Tiro serve a papinha cozida (a da caixinha foi a primeira) plate=%s bowl=%s pet=%s menu=%s beat=%s root=%s enr=%s run=%s feed=%s meals=%s menuvis=%s" % [str(plate.get_global_rect()) if plate else "-", str(bowl_target), str(find("PetScreen").get_global_rect()) if find("PetScreen") else "-", str(find("FoodMenu").get_global_rect()) if find("FoodMenu") else "-", str(lesson_guide.get("beat")), str(root.size), str(load("res://scripts/ui/week_tutorial.gd").call("enrolled")), str(state.food_lesson_running()), str(state.progress.stat("feed")), str(state.meal_items_owned()), str(find("FoodMenu").visible) if find("FoodMenu") else "-"])
 	await wait_ui(0.5)
-	check(lesson_guide.get("beat") == 2 and bool(state.meal_info().paw), "Comer na aula dá a patinha garantida")
-	await lesson_next(lesson_guide, 3)
+	await lesson_next(lesson_guide, 2)  # quando ele termina de comer
+	var bowls := find("MealDay")
+	await tap(bowls)
+	await wait_ui(0.5)
+	var day_page := find("TodayPanel")
+	check(day_page != null and str(day_page.get("lesson")) == "first", "As tigelas abrem a tela Dia e noite explicando")
+	if day_page != null:
+		for i in 10:
+			if not bool(day_page.get("talk").call("running")): break
+			day_page.get("talk").call("advance")
+			await wait_ui(0.1)
 	await lesson_next(lesson_guide, 0)
+	check(bool(state.meal_info().paw), "A aula dá a primeira patinha")
 	check(state.food_lesson_done() and shown("clock") == false, "A aula termina e entrega o relógio (a lição antiga do relógio não repete)")
 
 

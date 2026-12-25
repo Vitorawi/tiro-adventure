@@ -21,6 +21,13 @@ func _prepare(days: int, baths: int, coat_moments: int = 10) -> void:
 		state.growth.brush_days["2026-11-%02d" % (day + 1)] = true
 	state.progress.stats["shampoo_bath"] = baths
 
+func _page() -> Control:
+	var page: Control = load("res://scripts/ui/growth_page.gd").new()
+	root.add_child(page)
+	page.call("place", Vector2(360, 780), 668.0)
+	return page
+
+
 func _run() -> void:
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
@@ -82,29 +89,20 @@ func _run() -> void:
 	state.growth.phase = "adult"
 	state.growth.silk = 0
 	_prepare(5, 3)
-	var growth_ui: Script = load("res://scripts/ui/growth_ui.gd")
-	var panel: Control = growth_ui.panel()
-	root.add_child(panel)
+	var panel := _page()
 	await process_frame
 	check(panel.find_child("SilkButton", true, false) != null and panel.find_child("GrowButton", true, false) == null, "botão Mais brilho!")
-	check(panel.find_child("SilkSilhouette", true, false) != null and panel.find_child("SilkReq_shampoo", true, false) != null, "silhueta e requisitos")
-	check(panel.find_child("SilkRequirements", true, false) != null, "seda como lista de passos (o painel agora é agrupado em linhas, não grade de 3 colunas)")
-	var preview: Control = panel.find_child("SilkSilhouette", true, false)
-	var preview_material: ShaderMaterial = preview.get_child(0).material
-	check(preview_material.shader.resource_path.ends_with("tiro_coat.gdshader") and is_equal_approx(float(preview_material.get_shader_parameter("sheen")), float(state.silk_info().next.sheen)), "prévia usa o brilho do próximo nível")
+	check(panel.find_child("NextSilhouette", true, false) != null and panel.find_child("SilkReq_shampoo", true, false) != null, "o próximo Tiro e os pedidos da seda")
 	check(is_equal_approx(state.silk_sheen(), 0.0), "prévia não aplica seda no estado")
 	for req: Dictionary in state.silk_info().requirements:
 		var tile: Control = panel.find_child("SilkReq_" + str(req.id), true, false)
-		var rings: Array[Node] = tile.find_children("*", "RingProgress", true, false)
-		check(rings.size() == 1 and rings[0].get_child_count() == 1 and rings[0].get_child(0).texture != null, "requisito com anel e ícone: " + str(req.id))
+		check(tile != null and bool(tile.get_meta("done")) and tile.find_child("StepCheck", true, false) != null, "pedido feito com check: " + str(req.id))
 	panel.queue_free()
 	await process_frame
 	_prepare(1, 0)
-	panel = growth_ui.panel()
-	root.add_child(panel)
+	panel = _page()
 	await process_frame
-	check(panel.find_child("SilkLock", true, false) != null and panel.find_child("SilkButton", true, false) == null, "cadeado com o que falta")
-	check(panel.find_child("SilkLock", true, false).find_children("*", "TextureRect", true, false).size() >= 2, "bloqueio com cadeado e ícone do requisito")
+	check(panel.find_child("GrowthNextAction", true, false) != null and panel.find_child("SilkButton", true, false) == null, "faltando algo: o pedido da vez com o botão dele")
 	panel.queue_free()
 	await process_frame
 	# Shader: brilho passa para o material e respeita Menos animação

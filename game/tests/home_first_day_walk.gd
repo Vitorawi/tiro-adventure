@@ -413,9 +413,10 @@ func _expect_hand(guide: Control) -> void:
 
 func _await_page_hand(talk: Control) -> void:
 	var until := clock() + HAND_WAIT
-	while clock() < until and seen("GuideHand") == null:
+	var hand: Control = talk.get("_hand")
+	while clock() < until and is_instance_valid(hand) and not hand.visible:
 		await process_frame
-	if is_instance_valid(talk) and seen("GuideHand") == null:
+	if is_instance_valid(hand) and not hand.visible:
 		_fault("sem mãozinha em " + _signature())
 
 

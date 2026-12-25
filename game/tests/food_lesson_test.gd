@@ -12,7 +12,7 @@ var quest_id := ""
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(150).timeout.connect(func() -> void:
+	create_timer(260).timeout.connect(func() -> void:
 		push_error("FOOD LESSON: tempo esgotado")
 		quit(1))
 
@@ -131,7 +131,6 @@ func _run() -> void:
 		await _lesson(hour)
 
 	await _new_lessons()
-	await _growth_lesson()
 	await _evening_and_morning()
 	await _hunger_snack_review()
 	db.week_story.food_lesson["quest"] = original_quest
@@ -144,8 +143,10 @@ func _run() -> void:
 
 func _data_and_rules() -> void:
 	var story: Dictionary = db.week_story.food_lesson
-	check(str(story.growth) == "Cada ✓ foi vocês dois que fizeram!", "uma fala só na lição do painel")
-	check(str(story.feed) != "" and str(story.paw) != "" and str(story.grow) != "" and not story.has("clock") and not story.has("today"), "três falas da aula (uma só, para qualquer hora)")
+	check(str(story.feed) != "" and str(story.bowls) != "", "duas falas antes da tela Dia e noite")
+	for half: String in ["sun", "moon"]:
+		var talk: Dictionary = db.week_story.day_lesson[half]
+		check(["first", "first_done", "other", "clock", "paw", "gift", "why"].all(func(key: String) -> bool: return str(talk.get(key, "")).length() in range(8, 56)), "falas curtas da conversa (%s)" % half)
 	check(not story.has("branch") and not state.has_method("food_lesson_branch"), "saíram as três versões por hora")
 	state.call("reset")
 	state.call("finish_week_arrival")
@@ -190,14 +191,12 @@ func _data_and_rules() -> void:
 	state.dev_week_meal("sun")
 	next = state.next_meal_in()
 	check(next.period == "moon" and not next.open and int(next.seconds) >= 7 * 3600 - 120 and int(next.seconds) <= 7 * 3600 + 60, "9h com ✓: a noite em 7 h (%s)" % [next])
-	var paw_card: Script = load("res://scripts/ui/paw_card.gd")
-	check(str(paw_card.call("next_text")) == "", "a linha do próximo só existe depois da aula")
 	state.week.food_lesson = true
-	check(str(paw_card.call("next_text")) == "A da noite: 16h", "de dia com ✓: A da noite é a partir das 16h (%s)" % paw_card.call("next_text"))
 	at(1, 16)
-	check(str(paw_card.call("next_text")) == "Hora da comidinha da noite!", "16h sem ✓: Hora da comidinha da noite!")
+	next = state.next_meal_in()
+	check(next.period == "moon" and next.open, "16h sem ✓: a comidinha da noite está aberta")
 	state.dev_week_meal("moon")
-	check(str(paw_card.call("next_text")) == "Amanhã cedo", "noite com ✓: Amanhã cedo tem mais")
+	check(state.next_meal_in().period == "sun" and not state.next_meal_in().open, "noite com ✓: amanhã cedo tem mais")
 	var deal: Dictionary = state.first_deal_when()
 	check(deal.when == "amanhã" and int(deal.hour) == 6, "o primeiro combinado começa amanhã às 6h")
 	# O passo real da aula: só vira a vez dele depois da chegada e com refeição na Mochila.
@@ -248,30 +247,39 @@ func _lesson(hour: int) -> void:
 	check(hand != null and hand.visible, label + "a mao do arrasto aparece (visivel=%s pos=%s)" % [hand.visible if hand else false, hand.global_position if hand else Vector2.ZERO])
 	check(not state.meal_info().paw, label + "ainda sem patinha")
 	check(state.feed("puppy_mash"), label + "dar a papinha")
+	await wait(0.3)
+	check(int(guide().get("beat")) == 1 and not guide().visible, label + "enquanto ele come, nada aparece")
+	for i in 40:  # a conversa só vem quando ele termina
+		if int(guide().get("beat")) == 2: break
+		await wait(0.25)
+	await wait(0.2)
+	# Toque 2: a Laís convida para as tigelas; a tela Dia e noite conta o resto, fala por fala.
+	check(int(guide().get("beat")) == 2 and guide_text() == str(db.week_story.food_lesson.bowls), label + "depois de comer, as tigelas: " + guide_text())
+	check(voice() == guide_text(), label + "na faixa")
+	clean(label)
+	check((guide().get("_target") as Rect2).intersects(node("MealDay").get_global_rect()), label + "a mão aponta as tigelas")
+	(node("MealDay") as Button).pressed.emit()
 	await wait(0.4)
-	# Toque 2: o disco da metade ganha ✓ e a patinha (garantida) voa ao avatar.
-	check(int(guide().get("beat")) == 2, label + "toque 2 depois de comer")
+	var page := node("TodayPanel")
+	check(page != null and str(page.get("lesson")) == "first" and bool(page.call("teaching")), label + "a tela abre explicando")
+	check(not guide().visible, label + "o guia dá lugar à conversa")
+	var other: String = "moon" if expected_half == "sun" else "sun"
+	check(page.find_child("Slot_" + expected_half, true, false).visible and not page.find_child("Slot_" + other, true, false).visible, label + "começa pela metade de agora")
+	check(not page.find_child("DaySheet", true, false).visible, label + "sem a folha: uma coisa por vez")
+	var talk: Control = page.get("talk")
+	var count := 0
+	while bool(talk.call("running")) and count < 12:
+		var index := int(talk.get("index"))
+		await wait(0.3)
+		check(bool(talk.call("running")) and int(talk.get("index")) == index, label + "a fala %d espera a pessoa" % index)
+		talk.call("advance")
+		count += 1
+	check(count == 6, label + "seis falas curtas (%d)" % count)
 	check(bool(state.meal_info().paw) and state.progress.stat("well_fed_day") == 1, label + "a primeira patinha é garantida a qualquer hora")
-	check(guide_text() == str(db.week_story.food_lesson.paw) and voice() == guide_text(), label + "fala 2 na faixa: " + voice())
-	clean(label)
-	var period := str(state.meal_period_now())
-	check(str(node("MealDay").find_child("Disc_" + period, true, false).get_meta("state")) == "done", label + "o disco da metade (%s) tem o ✓" % period)
-	check((guide().get("_target") as Rect2).intersects(node("MealDay").get_global_rect()), label + "a mão aponta o potinho no toque 2")
-	check(shown("LessonPaw") or Motion.reduced, label + "a patinha voa ao avatar")
-	check(main.find_child("DayComplete", true, false) == null, label + "a aula mostra a própria patinha, sem o cartão Dia completo!")
-	# Toque 3: a fala da patinha segue sozinha (3,5 s) e o painel Crescer abre na linha das patinhas.
-	await wait(3.8)
-	check(int(guide().get("beat")) == 3 and shown("GrowthPanel"), label + "toque 3: o painel Crescer abre")
-	check(shown("GrowthReq_days") and str(node("GrowthPanel").get_meta("selected", "")) == "days", label + "na linha das patinhas")
-	check(shown("PawCard") and node("PawSlot_0").get_meta("state") == "paw", label + "a cartela mostra o primeiro carimbo")
-	check(shown("PawDone") and str(node("PawDone").get("text")) in ["Dia da chegada!", "Dia completo!"], label + "o primeiro carimbo é o Dia da chegada")
-	check(any_shown("GrowthHelp"), label + "o ? da linha das patinhas")
-	check(guide_text() == str(db.week_story.food_lesson.grow) and shown("LessonHint"), label + "fala 3 no balãozinho: " + guide_text())
-	clean(label)
-	await wait(4.2)  # a cartela fica 4 s e a aula termina sozinha
+	check(main.find_child("DayComplete", true, false) == null, label + "sem o cartão Dia completo!")
+	await wait(0.4)
 	check(state.food_lesson_done() and state.week.food_lesson and str(guide().get("kind")) == "", label + "a aula termina")
-	check(shown("MealDay"), label + "depois da aula o potinho fica")
-	await wait(2.8)
+	check(node("TodayScreen") == null and shown("MealDay"), label + "a tela fecha e a história continua")
 	check(not state.dog.sleeping, label + "a aula não manda mais dormir, a qualquer hora")
 
 
@@ -285,16 +293,8 @@ func _new_lessons() -> void:
 	state.finish_food_lesson()
 	state.progress.claimed_quests["first_meal"] = true  # as duas lições ficam presas ao passo da aula (`after_quest`)
 	state.inventory.add("puppy_mash", 4)
-	await wait(1.6)
 	var week_tutorial := main.find_child("WeekTutorial", true, false)
-	check(week_tutorial != null and str(week_tutorial.get("active")) == "meal_day" and week_tutorial.visible, "depois da aula o potinho ganha a lição meal_day (%s)" % [str(week_tutorial.get("active")) if week_tutorial else "-"])
-	check(str(week_tutorial.get("_label").text if week_tutorial.get("_label") else "").contains("Sol e lua"), "fala do potinho")
-	(node("MealDay") as Button).pressed.emit()
-	await wait(0.8)
-	check(shown("TodayPanel") and state.week.tutorial.get("meal_day", {}).get("done", false), "tocar no potinho abre Hoje e conclui a lição")
-	root.get_node("Events").sheet_close_requested.emit()
-	await wait(1.6)
-	check(not (week_tutorial.visible and str(week_tutorial.get("active")) == "meal_day"), "a lição do potinho não volta")
+	state.week.tutorial["meal_day"] = {"done": true}
 	# Primeira sobremesa: a metade já tem ✓.
 	var toasts: Array[String] = []
 	var catcher := func(text: String) -> void: toasts.append(text)
@@ -321,55 +321,6 @@ func _new_lessons() -> void:
 	check(not (week_tutorial.visible and str(week_tutorial.get("active")) == "bowl"), "a lição da tigela não volta")
 	root.get_node("Events").sheet_close_requested.emit()
 	await wait(0.4)
-
-
-# --- Lição do painel de crescimento -------------------------------------------------------------
-
-func _growth_lesson() -> void:
-	await fresh(10, false, "newborn")
-	db.week_story.food_lesson["quest"] = "lais_photo"
-	for id: String in ["welcome", "lais_feed", "lais_bath", "lais_play", "lais_bed", "lais_photo", "lais_farm", "lais_meet_bloblo", "lais_first_crops", "place_stove", "first_kitchen", "first_meal"]:
-		state.progress.claimed_quests[id] = true
-	check(str(state.progress.current_main_quest()) == "lais_growth", "o passo da vez é lais_growth (%s)" % state.progress.current_main_quest())
-	check(guide() != null and str(guide().get("kind")) == "", "nada antes de abrir o painel")
-	# Tudo do Filhotinho feito (como no fim do capítulo 1): a lição mostra exemplos e a mão leva ao Crescer.
-	for counter: String in ["feed", "bathe", "play", "together:puppy_mash"]:
-		state.progress.stats[counter] = 1
-	state.progress.owned["dog_bed"] = true
-	for seen: String in ["missions", "home_tour", "home_claim", "food"]:
-		state.week.tutorial[seen] = {"done": true}  # balões do começo já vistos
-	state.mark_seen(state.new_unlocks())  # as novidades do passo anterior já apareceram no prêmio dele
-	load("res://scripts/ui/growth_ui.gd").call("open")
-	await wait(0.7)
-	check(str(guide().get("kind")) == "growth", "abrir o painel começa a lição")
-	check(guide_text() == "Cada ✓ foi vocês dois que fizeram!", "uma fala só: " + guide_text())
-	check(guide().visible and shown("LessonHint"), "no balãozinho")
-	clean("painel: ")
-	# Fechar o painel antes da hora faz a lição sumir sozinha; reabrir começa de novo.
-	root.get_node("Events").sheet_close_requested.emit()
-	await wait(0.8)
-	check(str(guide().get("kind")) == "" and not guide().visible, "a lição some se o painel fechar")
-	check(not state.week.tutorial.get("growth_lesson", {}).get("done", false), "fechar não conta como concluída")
-	load("res://scripts/ui/growth_ui.gd").call("open")
-	await wait(0.8)
-	check(str(guide().get("kind")) == "growth", "reabrir recomeça a lição")
-	await wait(2.5)
-	check(str(guide().get("kind")) == "" and state.week.tutorial.get("growth_lesson", {}).get("done", false), "2,5 s depois a lição termina e não volta")
-	check(state.progress.claimed_quests.has("lais_growth") and str(state.progress.current_main_quest()) == "growth_1_puppy", "a lição completa o passo e a missão vira Crescer")
-	await wait(1.0)
-	var hand := main.find_child("WeekTutorial", true, false)
-	check(hand != null and hand.visible and str(hand.get("active")) == "home_grow" and shown("GrowButton"), "a mão leva ao Crescer! (%s)" % (str(hand.get("active")) if hand else "-"))
-	# Fechar o painel sem crescer: a missão continua esperando o primeiro crescimento.
-	root.get_node("Events").sheet_close_requested.emit()
-	await wait(0.6)
-	check(str(state.progress.current_main_quest()) == "growth_1_puppy" and state.growth.phase == "newborn", "sem crescer, a história espera")
-	check(state.grow() == "" and state.progress.claimed_quests.has("growth_1_puppy"), "crescer completa a missão sozinho")
-	root.get_node("Events").sheet_close_requested.emit()
-	await wait(0.5)
-	load("res://scripts/ui/growth_ui.gd").call("open")
-	await wait(0.8)
-	check(str(guide().get("kind")) == "", "concluída, não repete")
-	db.week_story.food_lesson["quest"] = quest_id
 
 
 # --- Boa noite do dia 1 e Bom dia do dia 2 -------------------------------------------------------
@@ -405,9 +356,10 @@ func _evening_and_morning() -> void:
 	check(state.feed("puppy_mash"), "Dá a comidinha do dia")
 	await wait(1.0)  # o passo que a comida cumpre se entrega sozinho (e fecha a folha aberta): espera passar
 	dismiss_cards()
+	state.week.tutorial["meal_day"] = {"done": true}
 	load("res://scripts/ui/meal_ui.gd").call("open_today")
 	await wait(0.5)
-	check(shown("StoreNow_puppy_mash") and shown("PawCardBox"), "folha Hoje: botão direto para guardar a papinha")
+	check(shown("StoreNow_puppy_mash") and shown("PawCard"), "Dia e noite: um toque guarda a papinha")
 	var before: int = state.stored_meals().size()
 	(node("StoreNow_puppy_mash") as Button).pressed.emit()
 	await frames(3)
@@ -468,18 +420,15 @@ func _hunger_snack_review() -> void:
 	check(not toasts.any(func(t: String) -> bool: return t.begins_with("Petisco é lanche")), "só na primeira vez")
 	root.get_node("Events").tiro_said.disconnect(catcher)
 	# "?" da folha Hoje e da linha das patinhas, e a página do Manual.
+	state.week.tutorial["meal_day"] = {"done": true}
 	load("res://scripts/ui/meal_ui.gd").call("open_today")
 	await wait(0.5)
-	check(shown("MealHelp"), "a folha Hoje tem o ?")
-	(node("MealHelp") as Button).pressed.emit()
-	await wait(0.5)
-	check(shown("MealReview") and shown("Window_sun") and shown("Window_moon") and shown("Rule_paw") and shown("Rule_grow"), "o ? abre a aula em uma tela: dia de 24 h, ✓ ✓ → patinha → crescer")
+	check(shown("MealHelp"), "a tela Dia e noite tem o ?")
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(2)
 	load("res://scripts/ui/growth_ui.gd").call("open", "days")
 	await wait(0.6)
-	check(shown("PawCard") and shown("PawNext") and any_shown("GrowthHelp"), "linha das patinhas: cartela, próxima refeição e o ?")
-	check(shown("PawSlot_5"), "seis espaços na cartela")
+	check(shown("GrowthReq_days") and str(node("GrowthNextCard").get_meta("step")) == "days", "o crescimento abre no pedido das patinhas")
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(2)
 	var manual: Control = load("res://scripts/ui/week_tutorial.gd").call("manual_body", {"tutorial": "food"}, func() -> void: pass)
