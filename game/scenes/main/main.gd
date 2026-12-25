@@ -415,6 +415,9 @@ func notice_bottom(height: float) -> float:
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
 			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
+	var kitchen := CookPanel.current() as KitchenPanel
+	if kitchen != null:
+		return kitchen.notice_line()  # sobre a fileira de tipos: a fila e o cartão da receita ficam à vista
 	var sheet := get_node("Sheet") as Control
 	if bool(sheet.call("is_open")):
 		limit = minf(limit, (sheet.get_node("Panel") as Control).get_global_rect().position.y - 24.0)
@@ -681,6 +684,8 @@ func show_screen(id: StringName) -> void:
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
+	if id != &"map":
+		CookPanel.close_current(true)  # a cozinha cobre (e pausa) as telas: outra aba fecha ela
 	# Aba que a história ainda não liberou: fica na tela do Tiro.
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"

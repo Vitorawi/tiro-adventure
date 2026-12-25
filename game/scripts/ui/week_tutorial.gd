@@ -370,8 +370,6 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			continue
 		if lesson.id == "market" and ((target == "NotebookTab_buy" and not market_sold) or (target in ["Sell_carrot", "QuantityRow"] and market_sold)):
 			continue
-		if target in ["@inv_slot", "@inv_picker", "@inv_cook"] and not GameState.week.tutorial.get("invent_type_chosen", false):
-			continue
 		# "picked:<nó>" / "unpicked:<nó>": o passo só vale com aquele cartão escolhido (ou não) na bandeja ou no painel.
 		var picked_rule := str(stages[i].get("when", ""))
 		if picked_rule.begins_with("picked:") or picked_rule.begins_with("unpicked:"):
@@ -713,7 +711,7 @@ func _special_target(id: String, behind: bool) -> Rect2:
 		if header.has_area() and board.has_area() and board.end.y > header.end.y:
 			return Rect2(Vector2(board.position.x, header.position.y), Vector2(board.size.x, board.end.y - header.position.y))
 		return header
-	if id in ["inv_slot", "inv_picker", "inv_cook"]:
+	if id.begins_with("inv_"):
 		return _invent_target(id)
 	return Rect2()
 
@@ -740,34 +738,10 @@ func _growth_dish_rect() -> Rect2:
 	return Rect2()
 
 
-## Aula do Inventar: vaga vazia → janelinha (ingredientes, depois Selecionar) → Cozinhar junto.
+## Aula do Inventar: um ingrediente da caixa, mais um que combina e, quando o prato sai, o botão Junto.
 func _invent_target(id: String) -> Rect2:
-	if _minigame():
-		return Rect2()
-	var view := main.find_child("InventView", true, false) as CookInvent
-	if not is_instance_valid(view) or not view.is_visible_in_tree():
-		return Rect2()
-	var picker := view.picker
-	var open := is_instance_valid(picker) and not picker.is_queued_for_deletion()
-	if id == "inv_picker":
-		if not open:
-			return Rect2()
-		var select := _control_rect("InvSelect", picker)
-		return select if picker.selected != "" and select.has_area() else _control_rect("InvPickerScroll", picker)
-	if open:
-		return Rect2()
-	# Pronto para cozinhar quando a prévia vira um prato (a 3ª vaga da papinha é opcional).
-	var ready := CookInvent.card_state() not in ["empty", "incomplete", "blocked"]
-	if id == "inv_cook":
-		return _control_rect("InvCookButton", view) if ready else Rect2()
-	if ready:
-		return Rect2()
-	var empty := 0
-	for i in CookInvent.slot_total():
-		if str(CookInvent.slot_items()[i]) == "":
-			empty = i
-			break
-	return _control_rect("InvSlot_%d" % empty, view)
+	var kitchen := CookPanel.current() as KitchenPanel
+	return kitchen.tutorial_rect(id) if kitchen != null and kitchen.visible and not _minigame() else Rect2()
 
 
 func _can_announce(lesson: Dictionary) -> bool:

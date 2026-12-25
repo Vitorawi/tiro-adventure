@@ -202,8 +202,8 @@ func _draw() -> void:
 	var whole := Rect2(Vector2.ZERO, size)
 	if glow:
 		draw_texture_rect(CookArt.radial(Color(1.0, 0.89, 0.48, 0.8), Color(1.0, 0.85, 0.35, 0.45), Color(1.0, 0.85, 0.35, 0.0)), whole.grow(size.x * 0.12), false)
-	draw_texture_rect(load(POT), whole, false)
-	draw_texture_rect(load(SOUP), whole, false, _soup)
+	draw_texture_rect(KitchenFx.art(POT), whole, false)
+	draw_texture_rect(KitchenFx.art(SOUP), whole, false, _soup)
 	for i in range(bites.size(), holes):
 		_hole(_spot(i, clampi(total(), 1, 3)), clampi(total(), 1, 3), i)
 	for bite: Bite in _gone:
@@ -213,7 +213,7 @@ func _draw() -> void:
 			_bite(base, bite)
 	draw_set_transform_matrix(base)
 	if lid_drop >= 0.0:
-		var lid: Texture2D = load(LID)
+		var lid: Texture2D = KitchenFx.art(LID)
 		var wide := size.x * 0.86
 		var tall := wide * lid.get_height() / lid.get_width()
 		var up := (1.0 - lid_drop) * 78.0

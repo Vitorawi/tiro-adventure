@@ -32,7 +32,7 @@ func _build() -> void:
 	picture = _pic("", Rect2(), "Picture")
 	_caption = HomeUi.text(inner, "", Rect2(3, 48, area.x - 6.0, 37), 13, INK, INK, 0, "Caption")
 	for i in 3:
-		_stars.append(SeedBox.pic(inner, null, Rect2(area.x / 2.0 - 20.0 + i * 14.0, 83, 12, 12), "Star_%d" % i))
+		_stars.append(SeedBox.pic(inner, null, Rect2(area.x / 2.0 - 20.0 + i * 14.0, 79, 12, 12), "Star_%d" % i))
 	_count = _pill(Color("f0d7a8"), "CountPill")
 	_count_text = HomeUi.text(_count, "", Rect2(0, 0, 28, 18), 13, INK, INK, 0, "Quantity")
 	_miss.name = "Missing"
@@ -40,13 +40,13 @@ func _build() -> void:
 	_miss.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 250, 240), 14, NEED, 2))
 	inner.add_child(_miss)
 	for i in 2:
-		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(4 + i * 22, 3, 22, 22), "MissingIcon_%d" % i))
-	_spark = SeedBox.pic(inner, SeedBox.art("star"), Rect2(-6, -7, 28, 28), "Combines")
-	_ring = HomeUi.patch(inner, Rect2(area.x - 27.0, -7, 33, 33), Color.WHITE, 17)
+		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(4 + i * 21, 3, 21, 21), "MissingIcon_%d" % i))
+	_spark = SeedBox.pic(inner, SeedBox.art("star"), Rect2(-5, -4, 26, 26), "Combines")
+	_ring = HomeUi.patch(inner, Rect2(area.x - 26.0, -4, 31, 31), Color.WHITE, 16)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	_ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 17, INK, 2))
-	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 33, 33), "Face")
+	_ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 16, INK, 2))
+	_face = SeedBox.pic(_ring, null, Rect2(0, 0, 31, 31), "Face")
 	_selected_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_selected_mark)
 
@@ -71,11 +71,11 @@ func dress(content: Dictionary) -> void:
 	picture.modulate = Color(1, 1, 1, 0.5 if faded else 1.0)
 	var stars := int(content.get("stars", -1))
 	var pantry := content.has("count")
-	picture.position = Vector2(8, 11) if pantry else Vector2(15, 4)
-	picture.size = Vector2(area.x - 16.0, 58) if pantry else Vector2(area.x - 30.0, 45)
-	_caption.position = Vector2(3, 72) if pantry else Vector2(3, 48)
-	_caption.size = Vector2(area.x - 6.0, 20 if pantry else 35)
-	HomeText.fit(_caption, str(content.get("name", "")), area.x - 6.0, [13, 12] as Array[int], 1 if pantry else 3)
+	picture.position = Vector2(8, 11) if pantry else Vector2(20, 6)
+	picture.size = Vector2(area.x - 16.0, 58) if pantry else Vector2(area.x - 40.0, 36)
+	_caption.position = Vector2(3, 72) if pantry else Vector2(4, 42)
+	_caption.size = Vector2(area.x - 6.0, 20) if pantry else Vector2(area.x - 8.0, 37)
+	HomeText.fit(_caption, str(content.get("name", "")), area.x - (6.0 if pantry else 8.0), [13, 12] as Array[int], 1 if pantry else 3)
 	_caption.modulate.a = 0.72 if faded else 1.0
 	for i in 3:
 		_stars[i].visible = stars >= 0
@@ -91,8 +91,8 @@ func dress(content: Dictionary) -> void:
 		_miss_pics[i].visible = i < missing.size()
 		_miss_pics[i].texture = missing[i] if i < missing.size() else null
 		_miss_pics[i].texture_filter = UiKit.filter_for(_miss_pics[i].texture) if _miss_pics[i].visible else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_miss.position = Vector2(-5, -6)
-	_miss.size = Vector2(8.0 + 22.0 * mini(2, missing.size()), 28)
+	_miss.position = Vector2(-5, -4)
+	_miss.size = Vector2(8.0 + 21.0 * mini(2, missing.size()), 27)
 	var who: Texture2D = content.get("face")
 	_ring.visible = who != null
 	_face.texture = who

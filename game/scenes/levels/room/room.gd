@@ -273,7 +273,7 @@ func _ready() -> void:
 			_still_busy_effects()
 			if is_instance_valid(_held_label): _held_label.hide()
 			_held_label = null
-			if CookTogether.current() == null:  # o Cozinhar junto só esconde a sala: o fogão continua aberto embaixo
+			if CookTogether.current() == null and not KitchenPanel.covering():  # a cozinha e o Cozinhar junto só escondem a sala
 				close_tray())
 	resized.connect(_on_resized)
 	_show_whole_room.call_deferred()

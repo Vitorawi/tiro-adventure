@@ -1,26 +1,25 @@
 class_name KitchenPanel
 extends CookPanel
 ## A cozinha do fogão em tela cheia (docs/plans/cozinha/COZINHA_NOVA.md): a mesma cozinha do Cozinhar junto. No alto o varal
-## com quem está pedindo comida (`KitchenOrders`), no meio o Tiro atrás da panela e as panelinhas da fila dos lados, embaixo a
-## faixa do prato com UMA ação clara e a caixa de cartões em páginas; na barra, Cozinhar · Inventar · Livro · Sair.
+## com quem está pedindo comida (`KitchenOrders`); no meio o Tiro atrás da panela e, ao lado, o cartão da receita
+## (`KitchenRecipe`: cada ingrediente com "tem 7" ou "falta 1" e UMA ação clara); logo abaixo a fila numerada do fogão
+## (`KitchenQueue`) e a caixa de cartões em páginas; na barra, Cozinhar · Inventar · Livro · Sair.
 ##
-## Cozinhar: tocar num prato joga os ingredientes na panela; o que falta vira sombra com "?" e o botão vira "Ir".
+## Cozinhar: tocar num prato joga os ingredientes na panela; o que falta vira sombra com "?" e o botão diz aonde ir.
 ## Inventar: tocar (ou puxar) um ingrediente joga ele na panela; os tipos que podem sair acendem.
 ## Só mostra e chama o `GameState` (`cook_many`, `cook_known_dish`, `cook_invented`, `collect`): nenhuma regra nova. O que é
 ## dado (entradas, fila, Cozinhar junto) vem do `CookPanel`, que continua sendo o painel das estações de fazer coisas.
 ##
 ## Tudo é desenhado numa tela de 360 de largura (`_canvas`) ampliada para o aparelho, acima da barra de abas e sem o HUD.
-## Nós para teste: `Order_<id>`, `Pan_<0..3>` (meta `state`), `Dish_<id>`, `InvCell_<item>`, `Cat_<tipo>`/`InvType_<tipo>`,
-## `Pot`, `DetailName`, `DetailTime`, `QueueButton`/`TogetherButton` (Inventar: `InvQueueButton`/`InvCookButton`),
-## `DishesHalf`, `InventHalf`, `BookTab`, `CloseButton`, `NewDish` (a revelação do prato inventado).
+## Nós para teste: `Order_<id>`, `Slot_<i>` (meta `state`), `Dish_<id>`, `InvCell_<item>`, `Cat_<tipo>`/`InvType_<tipo>`,
+## `Pot`, `DetailName`, `DetailTime`, `Ingredient_<item>` (meta `ok`), `QueueButton`/`TogetherButton` (Inventar:
+## `InvQueueButton`/`InvCookButton`), `DishesHalf`, `InventHalf`, `BookTab`, `CloseButton`, `NewDish` (a revelação).
 
 const WIDE := 360.0
-const MIN_TALL := 720.0
+const MIN_TALL := 737.0
 const KDIR := "res://assets/sprites/ui/kitchen/"
 const V3 := "res://assets/sprites/ui/cook_together/v3/"
 const BROWN := Color("5a2c12")
-const SOFT := Color("8a4f24")
-const RED := Color("c23b22")
 const CREAM := Color("fff3dc")
 const WOOD := Color("6a3214")
 const RISE := [0.25, 1.14, 0.45, 1.0]
@@ -38,7 +37,9 @@ var _type_kept := false
 var _few := false
 var _v := Vector2(WIDE, 780)
 var _edge := 210.0  # beirada da mesa
-var _plate_y := 370.0
+var _queue_y := 290.0
+var _base := 284.0  # pé da panela e do cartão
+var _cx := 88.0  # meio do Tiro e da panela
 var _box_y := 420.0
 var _bar_y := 704.0
 var _busy := false
@@ -47,9 +48,7 @@ var _dirty := false
 var _cached: Array[Dictionary] = []
 var _ranks: Dictionary = {}
 var _ranks_key := ""
-var _seats: Array[String] = ["", "", "", ""]
 var _pot_key := ""
-var _plate_key := ""
 var _rail_wait := 0
 var _last_idea := ""
 var _run := 0
@@ -61,8 +60,8 @@ var _bg: TextureRect
 var _shade := TextureRect.new()
 var _chef: CookChef
 var _chef_hit := Control.new()
-var _stove := Control.new()
-var _pans: Array[KitchenPan] = []
+var _queue := KitchenQueue.new()
+var _card := KitchenRecipe.new()
 var _pot := KitchenPot.new()
 var _pot_hit := Control.new()
 var _rail := KitchenRail.new()
@@ -74,12 +73,6 @@ var _chip_nodes: Dictionary = {}
 var _chips_key := ""
 var _pager := KitchenPager.new()
 var _empty_text: Label
-var _plate := Control.new()
-var _plate_art: Panel
-var _name: Label
-var _sub := Control.new()
-var _main_button: Button
-var _side_button: Button
 var _bar_box := Control.new()
 var _bar_art: TextureRect
 var _tabs: Dictionary = {}
@@ -99,7 +92,8 @@ class Balloon:
 		modulate.a = 0.0
 
 	func _draw() -> void:
-		var tail := PackedVector2Array([Vector2(2, size.y * 0.42), Vector2(-9, size.y * 0.72), Vector2(6, size.y * 0.78)])
+		var x := clampf(size.x * 0.45, 20.0, size.x - 20.0)
+		var tail := PackedVector2Array([Vector2(x - 9.0, size.y - 3.0), Vector2(x + 1.0, size.y + 9.0), Vector2(x + 9.0, size.y - 3.0)])
 		draw_style_box(SeedBox._pill(Color8(255, 250, 240), 15, WOOD, 3), Rect2(Vector2.ZERO, size))
 		draw_colored_polygon(tail, Color8(255, 250, 240))
 		draw_polyline(tail, WOOD, 2.6, true)
@@ -113,7 +107,8 @@ func _build(focus: String) -> void:
 	_host = room.get_tree().root.find_child("WorldsScreen", true, false) as Control
 	var shell: Node = _blocked_main if _blocked_main is Control else (_host if _host != null else room.get_parent())
 	ActionTray.close_current(true)
-	SeedBox.close_current(true)
+	if SeedBox.current() != null:
+		SeedBox.current().close(true)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
@@ -139,6 +134,8 @@ func _build(focus: String) -> void:
 	Events.screen_requested.connect(_on_screen)
 	_read()
 	_open_focus(focus)
+	_sync_few()
+	_mark_tabs()
 	_apply_layout()
 	_refresh_everything(false)
 	_arrive()
@@ -176,7 +173,8 @@ func close(immediate: bool = false) -> void:
 	_anim.run(&"bar", 220, func(p: float) -> void: _bar_box.position.y = _bar_y + 120.0 * p, AWAY)
 	_anim.run(&"box", 260, func(p: float) -> void:
 		_box.position.y = _box_y + (_v.y - _box_y + 40.0) * p
-		_plate.position.y = _plate_y + (_v.y - _box_y + 40.0) * p, AWAY)
+		_queue.position.y = _queue_y + (_v.y - _box_y + 40.0) * p, AWAY)
+	_anim.run(&"card", 220, func(p: float) -> void: _card.position.x = _card_x() + 200.0 * p, AWAY)
 	_anim.run(&"rail", 220, func(p: float) -> void: _rail.position.y = -130.0 * p, AWAY)
 	_anim.run(&"leave", 240, func(p: float) -> void: modulate.a = 1.0 - p, HomeAnim.EASE_IN, 90.0, queue_free)
 
@@ -195,6 +193,7 @@ func _release_shell(immediate: bool) -> void:
 	if CookTogether.current() == null:
 		_pause_screens(false)
 		CookChef.release()
+		KitchenFx.release()
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "cook_panel", false)
 		if _blocked_main.has_method("set_tabs_down"):
@@ -211,6 +210,11 @@ func _exit_tree() -> void:
 		_release_shell(true)
 	if _current == self:
 		_current = null
+
+
+## A cozinha está aberta por cima das telas (a sala some, mas ninguém saiu dela)?
+static func covering() -> bool:
+	return CookPanel.current() is KitchenPanel
 
 
 ## A cozinha cobre a tela toda: o mundo de trás não desenha nem anda enquanto ela está aberta.
@@ -308,16 +312,6 @@ func _make() -> void:
 	UiKit.on_tap(_chef_hit, func() -> void:
 		_chef.react(["laugh", "shy", "wave"].pick_random())
 		_say(["Au au!", "Cheirinho bom!", "Tô com fome!"].pick_random()))
-	_group(_stove, _canvas, "Stove")
-	for i in 4:
-		var pan := KitchenPan.new()
-		pan.name = "Pan_%d" % i
-		pan.color_key = COLORS[i]
-		pan.pressed.connect(_tap_pan.bind(i))
-		_stove.add_child(pan)
-		_pans.append(pan)
-	for i in [2, 3]:  # as de trás ficam por baixo
-		_stove.move_child(_pans[i], 0)
 	_pot.name = "Pot"
 	_canvas.add_child(_pot)
 	_group(_pot_hit, _canvas, "PotHit")
@@ -325,17 +319,22 @@ func _make() -> void:
 	_pot_hit.gui_input.connect(_on_pot_input)
 	_group(_rail, _canvas, "Orders")
 	_rail.picked.connect(pick_order)
+	_say_box = Balloon.new()
 	_shade.name = "Shade"
 	_shade.texture = _fade()
 	_shade.stretch_mode = TextureRect.STRETCH_SCALE
 	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_shade)
-	_say_box = Balloon.new()
-	_canvas.add_child(_say_box)
 	_make_box()
-	_make_plate()
+	_queue.name = "Queue"
+	_queue.pressed.connect(_tap_slot)
+	_canvas.add_child(_queue)
+	_card.name = "Recipe"
+	_card.unit_pressed.connect(_tap_unit)
+	_canvas.add_child(_card)
 	_make_bar()
+	_canvas.add_child(_say_box)
 	_fx.name = "Air"
 	_canvas.add_child(_fx)
 	_ghost = SeedBox.pic(_canvas, null, Rect2(0, 0, 64, 60), "Ghost")
@@ -371,29 +370,6 @@ func _make_box() -> void:
 	_empty_text = HomeUi.text(_box, "", Rect2(), 16, CREAM, BROWN, 4, "ListEmpty")
 
 
-func _make_plate() -> void:
-	_group(_plate, _canvas, "Plate")
-	_plate_art = HomeUi.patch(_plate, Rect2(0, 0, 344, 58), Color.WHITE, 20)
-	_plate_art.name = "Art"
-	_name = HomeUi.text(_plate, "", Rect2(), 16, BROWN, BROWN, 0, "DetailName")
-	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_group(_sub, _plate, "DetailTime")
-	_side_button = _button(_plate, "TogetherButton", Rect2(273, 4, 67, 50), func() -> void: _side_run.call())
-	_main_button = _button(_plate, "QueueButton", Rect2(169, 4, 102, 50), func() -> void: _main_run.call())
-	for button: Button in [_side_button, _main_button]:
-		var art := NinePatchRect.new()
-		art.name = "Art"
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(art)
-		SeedBox.pic(button, QuestArt.icon("heart") if button == _side_button else null, Rect2(23, 5, 21, 19), "Heart")
-		HomeUi.text(button, "", Rect2(), 18, Color.WHITE, Color("2f6a08"), 5, "Text")
-
-
-var _main_run := func() -> void: pass
-var _side_run := func() -> void: pass
-
-
 func _make_bar() -> void:
 	_group(_bar_box, _canvas, "KitchenTabs")
 	_bar_art = SeedBox.pic(_bar_box, HomeUi.tex("tabbar"), Rect2(), "Board")
@@ -423,7 +399,7 @@ func _make_tabs() -> void:
 		var on := _pic(button, "res://assets/sprites/ui/recipe_book/rb_tab_on.png", Rect2(9.5, -5.5, 67, 66), "DiscOn")
 		var icon := _pic(button, str(data.icon), Rect2(23, 7, 40, 38), "Icon")
 		icon.pivot_offset = Vector2(20, 19)
-		HomeUi.text(button, str(data.text), Rect2(-6, 53, 98, 18), 14, CREAM, Color("2c0f02"), 5, "Text")
+		HomeUi.text(button, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
 		_tabs[str(data.id)] = {"button": button, "on": on, "off": off, "icon": icon}
 	_mark_tabs()
 
@@ -448,50 +424,50 @@ func _apply_layout() -> void:
 	var cx := _v.x / 2.0
 	var tabs := 0.0 if _few else 56.0
 	var rows := 1 if _few else 2
-	var cards := rows * 107.0 + CardPager.TOP
-	var tail := 14.0 if _few else 26.0
-	var box_h := 9.0 + tabs + cards + tail
+	var box_h := 9.0 + tabs + rows * 107.0 + CardPager.TOP + (14.0 if _few else 22.0)
 	_bar_y = _v.y - 78.0
 	_box_y = _bar_y - box_h
-	_plate_y = _box_y - 53.0
-	_edge = clampf(_plate_y - (168.0 if _plate_y > 400.0 else 118.0), 170.0, 300.0)
-	var free := _plate_y - _edge
+	_queue_y = _box_y - 65.0
+	_base = _queue_y - 6.0
+	var more := _base - 280.0  # altura que sobra além do celular menor
+	_cx = cx - 92.0
+	var pot_w := clampf(140.0 + more * 0.28, 136.0, 166.0)
+	_pot.size = Vector2(pot_w, pot_w * KitchenPot.RATIO)
+	_pot.position = Vector2(_cx - pot_w / 2.0, _base - _pot.size.y + 3.0)
+	_chef.size = clampf(124.0 + more * 0.45, 120.0, 176.0)
+	var chef_top := _pot.position.y + 9.0 - _chef.size * 0.8
+	_edge = chef_top + _chef.size - 17.0
 	_place.size = _v
 	var tall := _bg.texture.get_height() / float(_bg.texture.get_width())
 	var wide := maxf(_v.x, _v.y / tall)
 	_bg.size = Vector2(wide, wide * tall)
 	_bg.position = Vector2((_v.x - wide) / 2.0, _edge - 334.0 * wide / WIDE)
-	_shade.position = Vector2(0, _plate_y - 60.0)
-	_shade.size = Vector2(_v.x, 120)
-	_chef.size = clampf(146.0 + (_edge - 172.0) * 0.5, 146.0, 190.0)
-	_chef.position = Vector2(cx, _edge + 10.0)
-	_chef_hit.position = Vector2(cx - _chef.size * 0.3, _edge - _chef.size * 0.86)
-	_chef_hit.size = Vector2(_chef.size * 0.6, _chef.size * 0.8)
-	var pot_w := clampf(150.0 + (free - 118.0) * 0.7, 150.0, 190.0)
-	_pot.size = Vector2(pot_w, pot_w * KitchenPot.RATIO)
-	_pot.position = Vector2(cx - pot_w / 2.0, _plate_y - _pot.size.y + 4.0)
-	_pot_hit.position = _pot.position + Vector2(18, 0)
-	_pot_hit.size = _pot.size - Vector2(36, 6)
-	for i in 4:
-		var foot := Vector2(45.0 if i % 2 == 0 else _v.x - 45.0, _plate_y - (4.0 if i < 2 else 93.0))
-		_pans[i].scale = Vector2.ONE * (1.0 if i < 2 else 0.86)
-		_pans[i].position = foot - _pans[i].pivot_offset
+	_shade.position = Vector2(0, _queue_y - 70.0)
+	_shade.size = Vector2(_v.x, 130)
+	_chef.position = Vector2(_cx, chef_top + _chef.size * 440.0 / 460.0)
+	_chef_hit.position = Vector2(_cx - _chef.size * 0.3, chef_top + _chef.size * 0.1)
+	_chef_hit.size = Vector2(_chef.size * 0.6, _chef.size * 0.66)
+	_pot_hit.position = _pot.position + Vector2(12, 0)
+	_pot_hit.size = _pot.size - Vector2(24, 6)
+	_queue.position = Vector2(cx - 172.0, _queue_y)
+	_card.position = Vector2(_card_x(), _base - KitchenRecipe.BOX.y)
 	_rail.size = Vector2(_v.x, 98)
 	_rail.queue_redraw()
 	_place_box(box_h, tabs)
-	_plate.size = Vector2(344, 58)
-	_plate.position = Vector2(cx - 172.0, _plate_y)
-	_plate.pivot_offset = _plate.size / 2.0
 	_bar_box.position = Vector2(0, _bar_y)
 	_bar_art.size = Vector2(_v.x, 112)
 	var count := _tabs.size()
 	var gap := minf(104.0, (_v.x - 8.0) / count)
 	var i := 0
 	for id: String in _tabs:
-		(_tabs[id].button as Control).position = Vector2(cx + (i - (count - 1) / 2.0) * gap - 43.0, 5)
+		(_tabs[id].button as Control).position = Vector2(cx + (i - (count - 1) / 2.0) * gap - 43.0, 3)
 		i += 1
 	_fx.size = _v
 	_place_say()
+
+
+func _card_x() -> float:
+	return _v.x / 2.0 - 9.0
 
 
 func _place_box(box_h: float, tabs: float) -> void:
@@ -521,7 +497,7 @@ func _arrive() -> void:
 		_arrived = true
 		_pause_screens(true)
 		return
-	var down := _v.y - _plate_y + 60.0
+	var down := _v.y - _queue_y + 60.0
 	_anim.run(&"arrive", 520, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, func() -> void:
 		_arrived = true
 		_pause_screens(true))
@@ -530,7 +506,8 @@ func _arrive() -> void:
 		_place.pivot_offset = Vector2(_v.x / 2.0, _edge)
 		_place.scale = Vector2.ONE * lerpf(1.12, 1.0, p), [0.2, 0.8, 0.3, 1.0])
 	_anim.run(&"box", 420, func(p: float) -> void: _box.position.y = _box_y + down * (1.0 - p), RISE)
-	_anim.run(&"plate", 420, func(p: float) -> void: _plate.position.y = _plate_y + down * (1.0 - p), RISE, 60.0)
+	_anim.run(&"queue", 420, func(p: float) -> void: _queue.position.y = _queue_y + down * (1.0 - p), RISE, 40.0)
+	_anim.run(&"card", 380, func(p: float) -> void: _card.position.x = _card_x() + 200.0 * (1.0 - p), RISE, 120.0)
 	_anim.run(&"bar", 400, func(p: float) -> void: _bar_box.position.y = _bar_y + 130.0 * (1.0 - p), RISE, 90.0)
 	_chef.enter()
 	_pager.enter(0.2)
@@ -598,13 +575,21 @@ func _dishes() -> Array[Dictionary]:
 	for entry: Dictionary in _entries():
 		index += 1
 		var id := str(entry.id)
-		var asked := not _wanted_by(entry).is_empty()
-		if bool(entry.locked) and not asked and id != selected:
+		var order := _wanted_by(entry)
+		var asked := not order.is_empty()
+		# Trancada só entra se é ELA que estão pedindo ("com ovo" aceita outro prato que já dá para fazer).
+		if bool(entry.locked) and id != selected and not (asked and (order.food.has("items") or order.food.has("dish"))):
 			continue
 		if category != "all" and (str(entry.type) if str(entry.type) != "" else "other") != category:
 			continue
 		if not _ranks.has(id):
-			_ranks[id] = (0 if asked else 1000) + (0 if _missing_items(entry).is_empty() else 500) + (300 if bool(entry.locked) else 0) + index
+			_ranks[id] = (0 if asked else 1000) + (0 if _missing_items(entry).is_empty() else 500) + (2000 if bool(entry.locked) else 0) + index
+		var twin := result.filter(func(other: Dictionary) -> bool: return other.output == entry.output)
+		if not twin.is_empty():  # o mesmo ensopado com outro peixe: um cartão só, o que dá para fazer
+			var old: Dictionary = twin[0]
+			if str(old.id) == selected or (id != selected and _missing_items(old).size() <= _missing_items(entry).size()):
+				continue
+			result.erase(old)
 		result.append(entry)
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(_ranks[str(a.id)]) < int(_ranks[str(b.id)]))
 	return result
@@ -654,7 +639,7 @@ func _refresh_everything(animate: bool) -> void:
 	_refresh_rail(animate)
 	_refresh_cards()
 	_refresh_pot()
-	_refresh_plate(animate)
+	_refresh_card(animate)
 
 
 func _refresh_rail(animate: bool) -> void:
@@ -688,13 +673,12 @@ func _process(delta: float) -> void:
 	if _tick < TICK:
 		return
 	_tick = 0.0
-	for pan: KitchenPan in _pans:
-		if pan.state() == "busy" and pan.remaining() <= 0.0:
-			var at := pan.food_point()
+	for i in _queue.slots.size():
+		if _queue.slots[i].state() == "busy" and _queue.slots[i].remaining() <= 0.0:
 			_refresh_slots()
 			_refresh_rail(true)
-			_refresh_plate(true)
-			_fx.sparks(at, 8, 30.0)
+			_refresh_card(true)
+			_fx.sparks(_queue.point(i), 8, 30.0)
 			break
 	if randf() < 0.32:
 		_steam()
@@ -703,78 +687,78 @@ func _process(delta: float) -> void:
 func _steam() -> void:
 	if not _pot.bites.is_empty() and not _busy and _pot.bites.any(func(bite: KitchenPot.Bite) -> bool: return not bite.missing and not bite.hidden):
 		_fx.puff(_pot.position + _pot.soup_point() + Vector2(randf_range(-30, 30), -14), randf_range(18, 28), -24.0)
-	for pan: KitchenPan in _pans:
-		if pan.visible and pan.state() == "busy" and randf() < 0.5:
-			_fx.puff(pan.food_point() + Vector2(randf_range(-6, 6), -4), 16.0, -22.0)
+	for i in _queue.slots.size():
+		if _queue.slots[i].state() == "busy" and randf() < 0.5:
+			_fx.puff(_queue.point(i) + Vector2(randf_range(-6, 6), -14), 14.0, -20.0)
 
 
-# --- Panelinhas ---------------------------------------------------------------------------
+# --- Fila do fogão --------------------------------------------------------------------------
 
-## Cada lote fica na boca em que começou, mesmo quando a fila anda.
 func _refresh_slots() -> void:
-	var states := _slot_states()
-	var batches := {}
-	var total := 0
-	var locked := {}
-	for info: Dictionary in states:
-		if info.has("output"):
-			batches["%s|%.1f" % [info.output, info.ready_at]] = info
+	var shown: Array[Dictionary] = []
+	for info: Dictionary in _slot_states():
 		if str(info.state) != "locked":
-			total += 1
-		elif locked.is_empty():
-			locked = info
-	for i in 4:
-		if not batches.has(_seats[i]):
-			_seats[i] = ""
-	for key: String in batches:
-		if key not in _seats:
-			var seat := _seats.find("")
-			if seat >= 0:
-				_seats[seat] = key
-	for i in 4:
-		var pan := _pans[i]
-		var next := i == total and not locked.is_empty() and _upgrade_open(str(locked.upgrade))
-		pan.visible = i < total or next
-		if next:
-			pan.dress({"state": "locked", "upgrade": locked.upgrade, "price": int(Database.progression.upgrades[locked.upgrade].get("cost", 0))})
-		elif i < total:
-			pan.dress(batches[_seats[i]] if _seats[i] != "" else {"state": "free"})
+			shown.append(info)
+		elif _upgrade_open(str(info.upgrade)):  # só a próxima vaga, e só quando já dá para comprar
+			info["price"] = int(Database.progression.upgrades[info.upgrade].get("cost", 0))
+			shown.append(info)
+			break
+		else:
+			break
+	# Alguém está sempre no fogo: o primeiro que ainda não ficou pronto.
+	if not shown.any(func(info: Dictionary) -> bool: return str(info.state) == "busy"):
+		for info: Dictionary in shown:
+			if str(info.state) == "queued":
+				info["state"] = "busy"
+				break
+	_queue.fill(shown)
 
 
-## A próxima boca só aparece quando já dá para comprar (nada de cadeado que não se pode abrir).
 func _upgrade_open(id: String) -> bool:
 	return GameState.requirement_error(Database.progression.upgrades[id].get("requirements", {})) == ""
 
 
-func _tap_pan(index: int) -> void:
+func _is_full() -> bool:
+	return GameState.station("stove").queue.size() >= GameState.station_slots("stove")
+
+
+func _has_ready() -> bool:
+	return _queue.slots.any(func(slot: KitchenQueue.Slot) -> bool: return slot.state() == "ready")
+
+
+func _tap_slot(index: int) -> void:
 	if _busy:
 		return
-	var pan := _pans[index]
-	match pan.state():
+	var slot := _queue.slots[index]
+	if slot.state() != "free":
+		slot.hop()
+		Haptics.tap()
+	match slot.state():
 		"locked":
-			pan.hop()
-			_open_upgrade(str(pan.info.upgrade))
+			_open_upgrade(str(slot.info.upgrade))
 		"busy":
-			pan.hop()
-			_say("Faltam " + TimeText.short(ceili(pan.remaining())))
+			_say("Falta %s!" % TimeText.short(ceili(slot.remaining())))
 		"queued":
-			pan.hop()
 			_say("Espera a vez!")
 		"ready":
 			_collect()
+		"free":
+			_say("Cabe mais um!")
 
 
-## Recolhe tudo o que está pronto: cada prato voa até quem pediu, ou para a caixa.
+## Recolhe tudo o que está pronto: cada prato voa até quem pediu, ou para a caixa; os outros andam para a frente.
 func _collect() -> void:
 	var done: Array[Dictionary] = []
-	for pan: KitchenPan in _pans:
-		if pan.visible and pan.state() == "ready":
-			var target := ""
-			for order: Dictionary in orders:
-				if str(order.done) != "" and _specific(order) and int(order.have) < int(order.need) and KitchenOrders.serves(order, str(pan.info.output), true):
-					target = str(order.id)
-					break
-			done.append({"item": str(pan.info.output), "from": pan.food_point(), "order": target})
+	for i in _queue.slots.size():
+		if _queue.slots[i].state() != "ready":
+			continue
+		var item := str(_queue.slots[i].info.output)
+		var target := ""
+		for order: Dictionary in orders:
+			if str(order.done) != "" and _specific(order) and int(order.have) < int(order.need) and KitchenOrders.serves(order, item, true):
+				target = str(order.id)
+				break
+		done.append({"item": item, "from": _queue.point(i), "order": target})
 	var got := GameState.collect("stove")
 	if got.is_empty():
 		_chef.react("oops")
@@ -787,16 +771,16 @@ func _collect() -> void:
 		if not got.has(info.item):
 			continue
 		var icon := KitchenOrders.item_icon(str(info.item))
-		_fx.puff(info.from, 30.0, -40.0)
+		_fx.puff(info.from, 28.0, -34.0)
 		if str(info.order) != "":
 			_rail_wait += 1
-			_fx.toss(icon, info.from, _rail.dish_point(str(info.order)), {"px": 52.0, "turn": 0.0, "end": 0.8, "up": 30.0, "ms": 430.0, "delay": i * 0.08}, func() -> void:
+			_fx.toss(icon, info.from, _rail.dish_point(str(info.order)), {"px": 50.0, "turn": 0.0, "end": 0.8, "up": 30.0, "ms": 430.0, "delay": i * 0.08}, func() -> void:
 				_rail_wait -= 1
 				if run == _run:
 					_refresh_rail(true)
 					_fx.sparks(_rail.dish_point(str(info.order)), 8, 30.0))
 		else:
-			_fx.toss(icon, info.from, Vector2(_v.x / 2.0, _box_y + 50.0), {"px": 52.0, "turn": 0.0, "end": 0.7, "up": 44.0, "ms": 400.0, "delay": i * 0.08})
+			_fx.toss(icon, info.from, Vector2(_v.x / 2.0, _box_y + 50.0), {"px": 50.0, "turn": 0.0, "end": 0.7, "up": 44.0, "ms": 400.0, "delay": i * 0.08})
 	var asked := done.any(func(info: Dictionary) -> bool: return str(info.order) != "")
 	_chef.react("happy" if asked else "sniff_1")
 	_say("Prontinho!" if asked else "Guardei na Mochila!")
@@ -818,10 +802,10 @@ func pick_order(id: String) -> void:
 		close(true)
 		return
 	if not _needs(order):
-		for pan: KitchenPan in _pans:
-			if pan.visible and pan.info.has("output") and KitchenOrders.serves(order, str(pan.info.output), true):
-				pan.hop()
-		_say("Já está no fogo!")
+		for slot: KitchenQueue.Slot in _queue.slots:
+			if slot.info.has("output") and KitchenOrders.serves(order, str(slot.info.output), true):
+				slot.hop()
+		_say("Tá na fila!")
 		return
 	goal = id
 	var found: Array[Dictionary] = []
@@ -857,7 +841,7 @@ func pick_order(id: String) -> void:
 					put(ingredient, _rail.dish_point(id))
 					break
 		_refresh_cards()
-		_refresh_plate(true)
+		_refresh_card(true)
 	else:
 		goal = ""
 		_say("Ainda vou aprender!")
@@ -971,7 +955,7 @@ func _select(id: String, from: Vector2 = Vector2.INF) -> void:
 		_refresh_rail(false)
 	_refresh_cards()
 	_refresh_pot(from)
-	_refresh_plate(true)
+	_refresh_card(true)
 	if entry.is_empty():
 		return
 	if not _missing_items(entry).is_empty():
@@ -1008,7 +992,7 @@ func _refresh_chips() -> void:
 		for i in ids.size():
 			var id := ids[i]
 			var text := "Todos" if id == "all" else ("Outros" if id == "other" else str(DishRules.type_def(id).name))
-			var icon: Texture2D = load(KDIR + "basket.png") if id == "all" else (KitchenOrders.item_icon("treat_box") if id == "other" else CookV2.bowl_texture(id))
+			var icon: Texture2D = load(KDIR + "basket.png") if id == "all" else (_other_icon() if id == "other" else CookV2.bowl_texture(id))
 			var chip := KitchenChip.new(("InvType_" if invent_mode else "Cat_") + id, text, icon, wide, _on_chip.bind(id))
 			chip.position = Vector2(170.0 - wide * ids.size() / 2.0 + i * wide, 0)
 			_chips.add_child(chip)
@@ -1025,6 +1009,13 @@ func _refresh_chips() -> void:
 				"no": mark = "dark"
 		if chip.dress(id == type_id and mark != "dark", mark):
 			Haptics.tap()
+
+
+func _other_icon() -> Texture2D:
+	for entry: Dictionary in _entries():
+		if str(entry.type) == "" and not bool(entry.locked):
+			return KitchenOrders.item_icon(str(entry.output))
+	return null
 
 
 func _on_chip(id: String) -> void:
@@ -1050,7 +1041,7 @@ func _on_chip(id: String) -> void:
 	type_id = id
 	_type_kept = true
 	_refresh_chips()
-	_refresh_plate(true)
+	_refresh_card(true)
 	Events.week_tutorial_changed.emit()
 
 
@@ -1061,8 +1052,15 @@ func _pantry() -> Array[String]:
 	if _pantry_order.is_empty():
 		var have: Array[String] = []
 		var none: Array[String] = []
+		var asked: Array[String] = []
 		for id: String in DishRules.available(GameState.content_day()):
-			(have if stock_of(id) > 0 else none).append(id)
+			if stock_of(id) <= 0:
+				none.append(id)
+			elif orders.any(func(order: Dictionary) -> bool: return _needs(order) and _asked_ingredient(order, id)):
+				asked.append(id)
+			else:
+				have.append(id)
+		_pantry_order.append_array(asked)
 		_pantry_order.append_array(have)
 		_pantry_order.append_array(none)
 	return _pantry_order
@@ -1235,7 +1233,7 @@ func put(ingredient: String, from: Vector2 = Vector2.INF) -> void:
 	type_id = _best_type()
 	if card != null: card.squash()
 	_refresh_cards()
-	_refresh_plate(true)
+	_refresh_card(true)
 	var run := _run
 	_fx.toss(ingredient_art(item), from if from != Vector2.INF else _card_point(item), _pot.position + _pot.bite_point(bite), {}, func() -> void:
 		if run != _run or bite not in _pot.bites:
@@ -1269,7 +1267,7 @@ func take_out(bite: KitchenPot.Bite) -> void:
 	_fx.toss(bite.image, at, _card_point(DishRules.main_item(bite.id)) - Vector2(0, 14), {"ms": 330.0, "end": 0.9})
 	Haptics.tap()
 	_refresh_cards()
-	_refresh_plate(true)
+	_refresh_card(true)
 
 
 func _on_pot_input(event: InputEvent) -> void:
@@ -1384,9 +1382,36 @@ func idea() -> void:
 	_type_kept = true
 	_chef.react("party")
 	_say("Já sei!")
+	_throw(chosen[2])
+
+
+## O Tiro põe o que falta para o prato sair (do que a pessoa tem; de preferência um que ela ainda não fez).
+func complete() -> void:
+	if _busy or type_id == "":
+		return
+	var own: Array = _pantry().filter(func(id: String) -> bool: return left_of(id) > 0)
+	var found: Array = []
+	for a in own.size():
+		var lists: Array = [[own[a]]] if int(lack(type_id, picks)[0]) < 2 else own.slice(a + 1).map(func(other: String) -> Array: return [own[a], other])
+		for more: Array in lists:
+			var all: Array = picks + more
+			if judge(type_id, all) == "now":
+				found.append([(5.0 if not _known(type_id, all) else 0.0) + DishRules.duples_of(all).size() * 3.0 + randf() * 4.0, more])
+	if found.is_empty():
+		_chef.react("shy")
+		_say("Não tenho!")
+		return
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	_type_kept = true
+	_chef.react("party")
+	_say("Já sei!")
+	_throw(found[0][1])
+
+
+func _throw(list: Array) -> void:
 	var run := _run
-	for i in (chosen[2] as Array).size():
-		var ingredient: String = chosen[2][i]
+	for i in list.size():
+		var ingredient: String = list[i]
 		get_tree().create_timer(0.0 if Motion.reduced else 0.26 + i * 0.23).timeout.connect(func() -> void:
 			if run == _run and not closing and invent_mode:
 				put(ingredient, _chef.position - Vector2(0, 40)))
@@ -1441,73 +1466,146 @@ func _spot_of(bite: KitchenPot.Bite, count: int) -> Vector2:
 	return _pot._spot(bite.index, count) - Vector2(0, 6)
 
 
-# --- Faixa do prato ------------------------------------------------------------------------
+# --- Cartão da receita -----------------------------------------------------------------------
 
-## {name, sub, icon, poor, stars, have, gold, main: {text, kind, run}, side: {...}}; `main`/`side` ausentes somem.
-func _plate_view() -> Dictionary:
-	return _invent_view() if invent_mode else _dish_view()
+const PLACES := {"plots": ["na horta", "à horta"], "chicken_coop": ["no galinheiro", "ao galinheiro"], "cow_barn": ["no curral", "ao curral"], "fishing": ["na lagoa", "à lagoa"],
+	"orchard": ["no pomar", "ao pomar"], "early_market": ["na banca", "à banca"]}
+const WORDS := {"legume": ["legume", "legumes"], "grao": ["grão", "grãos"], "fruta": ["fruta", "frutas"], "": ["mais um", "ingredientes"]}
+
+
+## Onde o ingrediente nasce: ["no pomar", "ao pomar"], ou vazio quando é melhor explicar no "Como fazer".
+func _where(item: String) -> Array:
+	var origin: Dictionary = Database.recipe_book.ingredients.get(DishRules.ingredient_of_item(item), {})
+	if not origin.is_empty():
+		return PLACES.get(str(origin.go.get("place", "")), [])
+	return PLACES.plots if Database.crops.has(item) and GameState.content_error("crop", item, Database.crops[item]) == "" else []
+
+
+func _card_view() -> Dictionary:
+	var view := _invent_view() if invent_mode else _dish_view()
+	var asked := order_of(goal) if invent_mode else _wanted_by(_entry(selected))
+	view["gold"] = not asked.is_empty()
+	view["face"] = KitchenOrders.face(str(asked.who)) if not asked.is_empty() else null
+	return view
+
+
+## Fila cheia: pegar o que está pronto é a ação; sem nada pronto, esperar.
+func _when_full() -> Dictionary:
+	if _has_ready():
+		return {"sub": "Fila cheia: pegue o pronto", "red": true, "main": {"text": "Pegar", "kind": "claim", "run": _collect, "node": "CollectButton"}}
+	return {"sub": "Espere abrir um lugar", "red": true, "main": {"text": "Fila cheia", "kind": "off", "run": _full}}
 
 
 func _dish_view() -> Dictionary:
 	var entry := _entry(selected)
 	if entry.is_empty():
 		return {"name": "Escolha um prato", "sub": "Toque num cartão"}
-	var view := {"name": str(entry.name), "gold": not _wanted_by(entry).is_empty()}
+	var view := {"name": str(entry.name), "units": _units(entry)}
 	if bool(entry.locked):
-		view.merge({"sub": GameState.content_error("recipe", selected, Database.recipes[selected]), "poor": true,
+		view.merge({"sub": GameState.content_error("recipe", selected, Database.recipes[selected]), "red": true,
 			"main": {"text": "Ver", "kind": "go", "run": func() -> void: TaskHelp.open("recipe", selected)}})
 		return view
 	var missing := _missing_items(entry)
 	if not missing.is_empty():
 		var item := missing[0]
-		var count := missing.count(item)
-		view.merge({"sub": "Falta %d %s%s" % [count, Database.item_name(item).to_lower(), " e mais" if missing.size() > count else ""], "poor": true, "icon": ingredient_art(item),
-			"main": {"text": "Ir", "kind": "go", "run": fetch.bind(item)}})
+		var where := _where(item)
+		view.merge({"sub": "%s: tem %s" % [Database.item_name(item), where[0]] if not where.is_empty() else "Falta " + Database.item_name(item).to_lower(), "red": true,
+			"main": {"text": "Ir " + where[1] if not where.is_empty() else "Como conseguir", "kind": "go", "run": fetch.bind(item)}})
 		return view
 	var error := str(entry.error)
-	var full := error == "Fila cheia"
-	view.merge({"sub": "Fogão cheio" if full else (error if error != "" else TimeText.short(int(entry.seconds))), "poor": error != "", "icon": null if error != "" else SeedBox.art("clock"),
-		"have": _owned(entry) if error == "" else 0})
-	var kind := "off" if error != "" else "claim"
+	if error == "Fila cheia" or _is_full():
+		view.merge(_when_full())
+		return view
+	if error != "":
+		view.merge({"sub": error, "red": true, "main": {"text": "Cozinhar", "kind": "off", "run": cook}})
+		return view
+	var have := _owned(entry)
+	view.merge({"sub": TimeText.short(int(entry.seconds)), "icon": SeedBox.art("clock"), "have": have, "stars": int(entry.stars) if have == 0 else -1})
 	if together_first():
 		view["main"] = {"text": "Junto", "kind": "go", "run": _together_selected, "heart": true, "node": "TogetherButton"}
 	else:
-		view["main"] = {"text": "Cozinhar", "kind": kind, "run": cook}
-		view["side"] = {"kind": "off" if error != "" else "go", "run": _together_selected if error == "" else cook}
+		view["main"] = {"text": "Cozinhar", "kind": "claim", "run": cook}
+		view["side"] = {"kind": "go", "run": _together_selected}
 	return view
+
+
+## Um quadradinho por ingrediente: quantos precisa e quantos a pessoa tem.
+func _units(entry: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var inputs: Dictionary = entry.get("inputs", {})
+	for item: String in inputs:
+		var need := int(inputs[item])
+		var have := GameState.inventory.count(item)
+		result.append({"id": item, "icon": ingredient_art(item), "need": need, "state": "ok" if have >= need else "miss",
+			"label": "tem %d" % have if have >= need else "falta %d" % (need - have)})
+	return result
+
+
+## Os que já estão na panela do Inventar e os lugares que ainda faltam.
+func _pot_units() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for ingredient: String in picks:
+		var item := DishRules.main_item(ingredient)
+		var old := result.filter(func(unit: Dictionary) -> bool: return unit.id == item)
+		if not old.is_empty():
+			old[0].need += 1
+			continue
+		result.append({"id": item, "icon": ingredient_art(item), "need": 1, "state": "ok", "mark": false, "label": str(DishRules.ingredient(ingredient).name)})
+	if _want_item != "":
+		result.append({"id": _want_item, "icon": ingredient_art(_want_item), "need": 1, "state": "miss", "label": "falta 1"})
+		return result
+	var order := order_of(goal)
+	if not order.is_empty() and str(order.ingredient) != "" and not picks.any(func(id: String) -> bool: return _asked_ingredient(order, id)):
+		for ingredient: String in _pantry():
+			if _asked_ingredient(order, ingredient):
+				result.append({"id": "", "icon": ingredient_art(DishRules.main_item(ingredient)), "need": 1, "state": "hole", "label": "ponha"})
+				return result
+	if picks.is_empty():
+		for i in 2:
+			result.append({"id": "", "need": 1, "state": "hole", "label": ""})
+	elif type_id != "" and judge(type_id, picks) == "soon":
+		var need := lack(type_id, picks)
+		for i in int(need[0]):
+			result.append({"id": "", "need": 1, "state": "hole", "label": str(WORDS.get(str(need[1]), WORDS[""])[0])})
+	return result
 
 
 func _invent_view() -> Dictionary:
 	var order := order_of(goal)
+	var view := {"units": _pot_units()}
 	if _want_item != "":
-		return {"name": str(order.get("text", "")), "gold": true, "sub": "Falta " + Database.item_name(_want_item).to_lower(), "poor": true, "icon": ingredient_art(_want_item),
-			"main": {"text": "Ir", "kind": "go", "run": fetch.bind(_want_item)}}
+		var where := _where(_want_item)
+		view.merge({"name": str(order.get("text", Database.item_name(_want_item))), "sub": "%s: tem %s" % [Database.item_name(_want_item), where[0]] if not where.is_empty() else "Falta " + Database.item_name(_want_item).to_lower(),
+			"red": true, "main": {"text": "Ir " + where[1] if not where.is_empty() else "Como conseguir", "kind": "go", "run": fetch.bind(_want_item)}})
+		return view
 	if picks.is_empty():
-		return {"name": str(order.text) if not order.is_empty() else "O que vai na panela?", "gold": not order.is_empty(), "sub": "Toque nos ingredientes",
-			"main": {"text": "Ideia!", "kind": "go", "run": idea}}
-	var full := GameState.station("stove").queue.size() >= GameState.station_slots("stove")
-	var view := {"gold": not order.is_empty()}
+		view.merge({"name": str(order.text) if not order.is_empty() else "Invente um prato!", "sub": "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
+			"main": {"text": "Me dá uma ideia!", "kind": "go", "run": idea, "node": "IdeaButton"}})
+		return view
 	if type_id == "":
 		view.merge({"name": "Gororoba", "sub": "Só enche a barriga"})
 	elif judge(type_id, picks) == "soon":
 		var need := lack(type_id, picks)
-		var words := {"legume": ["legume", "legumes"], "grao": ["grão", "grãos"], "fruta": ["fruta", "frutas"], "": ["ingrediente", "ingredientes"]}
-		var pair: Array = words.get(str(need[1]), words[""])
-		return {"name": str(DishRules.type_def(type_id).name) + "...", "gold": not order.is_empty(), "sub": "Ponha mais %d %s" % [need[0], pair[1 if int(need[0]) > 1 else 0]]}
+		var pair: Array = ["ingrediente", "ingredientes"] if str(need[1]) == "" else WORDS.get(str(need[1]), ["ingrediente", "ingredientes"])
+		view.merge({"name": str(DishRules.type_def(type_id).name) + "...", "sub": "Ponha mais %d %s" % [need[0], pair[1 if int(need[0]) > 1 else 0]],
+			"main": {"text": "Completa, Tiro!", "kind": "go", "run": complete, "node": "IdeaButton"}})
+		return view
 	else:
 		var type_name := str(DishRules.type_def(type_id).name)
 		if _known(type_id, picks):
 			var info := GameState.dish_preview(type_id, _picked_items())
-			view.merge({"name": str(info.name), "sub": "Você já faz", "stars": int(info.stars)})
+			view.merge({"name": str(info.name), "sub": "Já sabe", "stars": int(info.stars)})
 		else:
-			view.merge({"name": "%s %s!" % [type_name, "nova" if type_name.ends_with("a") else "novo"],
-				"sub": str(Database.dishes.tastes.get(DishRules.taste(picks), "")), "icon": CookV2.tex("mystery_bowl")})
-	if full:
-		view.merge({"sub": "Fogão cheio", "poor": true, "icon": null}, true)
+			var pairs := DishRules.duples_of(picks)
+			view.merge({"name": "%s %s!" % [type_name, "nova" if type_name.ends_with("a") else "novo"], "icon": CookV2.tex("mystery_bowl"),
+				"sub": str(pairs[0].name) if not pairs.is_empty() else str(Database.dishes.tastes.get(DishRules.taste(picks), ""))})
+	if _is_full():
 		view.erase("stars")
-	view["main"] = {"text": "Cozinhar", "kind": "off" if full else "claim", "run": cook}
-	if type_id != "":
-		view["side"] = {"kind": "off" if full else "go", "run": _together_invented if not full else cook}
+		view.erase("icon")
+		view.merge(_when_full(), true)
+		return view
+	view["main"] = {"text": "Cozinhar", "kind": "claim", "run": cook, "node": "InvQueueButton"}
+	view["side"] = {"kind": "go", "run": _together_invented, "node": "InvCookButton"}
 	return view
 
 
@@ -1516,105 +1614,25 @@ func _picked_items() -> Array:
 	return GameState._expand_picks(GameState.dish_inputs(picks))
 
 
-func _refresh_plate(animate: bool = false) -> void:
-	var view := _plate_view()
-	var key := str([view.get("name"), view.get("sub"), view.get("have"), view.get("stars"), (view.get("main", {}) as Dictionary).get("text"), (view.get("main", {}) as Dictionary).get("kind"), view.has("side"), view.get("gold")])
-	_main_run = (view.get("main", {}) as Dictionary).get("run", func() -> void: pass)
-	_side_run = (view.get("side", {}) as Dictionary).get("run", func() -> void: pass)
-	if key == _plate_key:
+func _refresh_card(animate: bool = false) -> void:
+	_card.dress(_card_view(), animate)
+
+
+## Tocar num ingrediente do cartão: o que falta leva aonde ele nasce; no Inventar, o que está na panela sai.
+func _tap_unit(item: String) -> void:
+	if _busy or item == "":
 		return
-	_plate_key = key
-	var gold := bool(view.get("gold", false))
-	_plate.set_meta("gold", gold)
-	var paper := SeedBox._pill(Color("ffe796") if gold else Color("fff6e4"), 20, WOOD, 3)
-	paper.shadow_color = Color(0.27, 0.11, 0.02, 0.3)
-	paper.shadow_size = 5
-	paper.shadow_offset = Vector2(0, 3)
-	_plate_art.add_theme_stylebox_override("panel", paper)
-	var main: Dictionary = view.get("main", {})
-	var side: Dictionary = view.get("side", {})
-	_main_button.visible = not main.is_empty()
-	_side_button.visible = not side.is_empty()
-	var wide := 156.0 if not side.is_empty() else (216.0 if not main.is_empty() else 316.0)
-	_main_button.name = "PlateMain"  # os nomes trocam de dono: libera antes
-	_side_button.name = "PlateSide"
-	if not main.is_empty():
-		var box := Rect2(169, 4, 102, 50) if not side.is_empty() else Rect2(236, 4, 104, 50)
-		_main_button.name = str(main.get("node", "InvQueueButton" if invent_mode else "QueueButton"))
-		_dress_button(_main_button, box, str(main.text), str(main.kind), bool(main.get("heart", false)))
-	if not side.is_empty():
-		_side_button.name = "InvCookButton" if invent_mode else "TogetherButton"
-		_dress_button(_side_button, Rect2(273, 4, 67, 50), "Junto", str(side.kind), true)
-	var plan := HomeText.fit(_name, str(view.name), wide, [17, 16, 15, 14, 13, 12] as Array[int], 2)
-	var tall := HomeText.height_of(int(plan.lines), int(plan.px))
-	var top := (55.0 - tall - 16.0) / 2.0
-	_name.position = Vector2(15, top)
-	_name.size = Vector2(wide, tall)
-	_dress_sub(view, Vector2(15, top + tall), wide)
-	if animate and not Motion.reduced:
-		_anim.run(&"plate_text", 160, func(p: float) -> void:
-			_name.modulate.a = lerpf(0.2, 1.0, p)
-			_sub.modulate.a = lerpf(0.2, 1.0, p))
-
-
-## Linha de baixo da faixa: estrelas ou ícone, o texto e "tem N".
-func _dress_sub(view: Dictionary, at: Vector2, wide: float) -> void:
-	for old: Node in _sub.get_children():
-		_sub.remove_child(old)
-		old.queue_free()
-	_sub.position = at
-	_sub.size = Vector2(wide, 17)
-	var x := 0.0
-	if view.has("stars"):
-		for i in 3:
-			SeedBox.pic(_sub, KitchenCard.star(i < int(view.stars)), Rect2(x, 2, 13, 13), "Star_%d" % i)
-			x += 14.0
-		x += 3.0
-	var icon: Texture2D = view.get("icon")
-	var poor := bool(view.get("poor", false))
-	if icon != null and not poor:
-		SeedBox.pic(_sub, icon, Rect2(x, 1, 16, 16), "Icon")
-		x += 19.0
-	var have := int(view.get("have", 0))
-	var tag := "tem %d" % have if have > 0 else ""
-	var tag_w := HomeText.width_of(tag, 12) + 14.0 if tag != "" else 0.0
-	var room_w := wide - x - (tag_w + 5.0 if tag != "" else 0.0) - (21.0 if icon != null and poor else 0.0)
-	var text := HomeUi.text(_sub, "", Rect2(x, -1, room_w, 18), 14, RED if poor else SOFT, BROWN, 0, "Text")
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var fit := HomeText.fit(text, str(view.get("sub", "")), room_w, [14, 13, 12] as Array[int], 1)
-	x += minf(room_w, float(fit.width)) + 4.0
-	if icon != null and poor:
-		var pic := SeedBox.pic(_sub, icon, Rect2(x, -2, 20, 20), "Icon")
-		pic.texture_filter = UiKit.filter_for(icon)
-	if tag != "":
-		var pill := HomeUi.patch(_sub, Rect2(x + 1.0, 0, tag_w, 17), Color("f0d7a8"), 8)
-		pill.name = "Have"
-		HomeUi.text(pill, tag, Rect2(0, 0, tag_w, 17), 12, BROWN, BROWN, 0, "Text")
-
-
-func _dress_button(button: Button, box: Rect2, text: String, kind: String, heart: bool) -> void:
-	button.position = box.position
-	button.size = box.size
-	button.pivot_offset = box.size / 2.0
-	button.set_meta("locked", kind == "off")
-	button.set_meta("caption", text)
-	var art := button.get_node("Art") as NinePatchRect
-	art.texture = load(HomeUi.DIR + {"claim": "mission_claim", "go": "mission_go", "off": "step_go_locked"}[kind] + ".png") as Texture2D
-	var natural := art.texture.get_height()
-	for edge: String in ["left", "right"]:
-		art.set("patch_margin_" + edge, 60 if kind != "off" else 48)
-	art.scale = Vector2.ONE * (box.size.y / natural)
-	art.size = Vector2(box.size.x * natural / box.size.y, natural)
-	var pic := button.get_node("Heart") as TextureRect
-	pic.visible = heart
-	pic.texture = QuestArt.icon("heart")
-	pic.position = Vector2(box.size.x / 2.0 - 10.5, 5)
-	pic.modulate = Color(1, 1, 1, 0.6) if kind == "off" else Color.WHITE
-	var label := button.get_node("Text") as Label
-	var plan := HomeText.fit(label, text, box.size.x - 10.0, ([14, 13] if heart else [19, 18, 17]) as Array[int], 1)
-	label.theme = HomeUi.theme(int(plan.px), Color.WHITE, {"claim": Color("2f6a08"), "go": Color("8a3c02"), "off": Color("6b5f50")}[kind], 5)
-	label.position = Vector2(0, 22) if heart else Vector2.ZERO
-	label.size = Vector2(box.size.x, 20 if heart else box.size.y - 5.0)
+	Haptics.tap()
+	if invent_mode and item != _want_item:
+		for bite: KitchenPot.Bite in _pot.bites:
+			if DishRules.main_item(bite.id) == item:
+				take_out(bite)
+				return
+	elif invent_mode or item in _missing_items(_entry(selected)):
+		fetch(item)
+	else:
+		_say(Database.item_name(item) + "!")
+		_pot.squash(0.6)
 
 
 # --- Cozinhar ------------------------------------------------------------------------------
@@ -1623,7 +1641,7 @@ func _dress_button(button: Button, box: Rect2, text: String, kind: String, heart
 func cook() -> void:
 	if _busy:
 		return
-	if GameState.station("stove").queue.size() >= GameState.station_slots("stove"):
+	if _is_full():
 		_full()
 		return
 	var error := ""
@@ -1649,7 +1667,7 @@ func cook() -> void:
 	_hold_refresh = false
 	if error != "":
 		Events.toast_requested.emit(error)
-		Motion.shake(_main_button)
+		_card.shake()
 		return
 	output = Database.entry_output(GameState.station("stove").queue.back())
 	Haptics.success()
@@ -1668,11 +1686,11 @@ func _gororoba_type() -> String:
 
 func _full() -> void:
 	_chef.react("oops")
-	_say("Fogão cheio!")
-	Motion.shake(_main_button)
-	for pan: KitchenPan in _pans:
-		if pan.visible and pan.info.has("output"):
-			pan.hop()
+	_say("Fila cheia!")
+	_card.shake()
+	for slot: KitchenQueue.Slot in _queue.slots:
+		if slot.info.has("output"):
+			slot.hop()
 
 
 func _wait(seconds: float) -> void:
@@ -1686,12 +1704,10 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 	var run := _run
 	_cached.clear()
 	_refresh_slots()
-	var seat := -1
-	for i in 4:
-		if _pans[i].visible and str(_pans[i].info.get("output", "")) == output and _seats[i].ends_with("|%.1f" % float(GameState.station("stove").queue.back().ready_at)):
-			seat = i
+	var batch: Dictionary = GameState.station("stove").queue.back()
+	var seat := _queue.index_of("%s|%.1f" % [output, batch.ready_at])
 	if seat >= 0:
-		_pans[seat].held = true
+		_queue.slots[seat].held = true
 	_pot.empty()
 	_anim.run(&"lid", 260, func(p: float) -> void: _pot.lid_drop = float(HomeAnim.keys([0.0, 0.62, 0.8, 1.0], [0.0, 1.04, 0.94, 1.0], p)), HomeAnim.EASE_IN)
 	await _wait(0.17)
@@ -1715,17 +1731,17 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 	if gororoba:
 		_say("Virou gororoba!")
 	if seat >= 0 and not Motion.reduced:
-		var pan := _pans[seat]
-		_fx.toss(load(KDIR + "pan_%s.png" % COLORS[seat]), soup, pan.food_point() + Vector2(0, 6), {"px": 64.0, "start": 1.9, "end": pan.scale.x, "turn": 0.0, "up": 54.0, "ms": 400.0}, func() -> void:
+		var slot := _queue.slots[seat]
+		_fx.toss(load(KDIR + "pan_%s.png" % COLORS[randi() % 4]), soup, _queue.point(seat), {"px": 64.0, "start": 1.8, "end": 0.7, "turn": 0.0, "up": 54.0, "ms": 420.0}, func() -> void:
 			if run != _run: return
-			pan.held = false
-			pan.hop()
-			_fx.sparks(pan.food_point() + Vector2(0, 30), 5, 20.0)
+			slot.held = false
+			slot.hop()
+			_fx.sparks(_queue.point(seat), 6, 26.0)
 			Haptics.tap())
-		await _wait(0.42)
+		await _wait(0.44)
 		if run != _run or closing: return
 	if seat >= 0:
-		_pans[seat].held = false
+		_queue.slots[seat].held = false
 	_busy = false
 	if invent_mode:
 		picks.clear()
@@ -1734,6 +1750,19 @@ func _play_cook(output: String, fresh: bool, gororoba: bool, ingredients: Array)
 		_want_item = ""
 	_pot_key = ""
 	flush()
+	if not invent_mode:
+		_next_order()
+
+
+## O pedido foi para o fogo: a cozinha já mostra o próximo que dá para fazer.
+func _next_order() -> void:
+	if goal != "" and _missing_items(_entry(selected)).is_empty():
+		return
+	for entry: Dictionary in _dishes():
+		if not bool(entry.locked) and not _wanted_by(entry).is_empty() and _missing_items(entry).is_empty():
+			_select(str(entry.id))
+			_pager.show_id(str(entry.id))
+			return
 
 
 ## Prato inventado agora: raios, o desenho saltando da panela, a fita e o nome. Toque (ou 2,6 s) segue.
@@ -1750,7 +1779,7 @@ func _reveal(output: String, ingredients: Array) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.add_child(dim)
 	var special := not DishRules.named(type_id, ingredients).is_empty()
-	var center := Vector2(_v.x / 2.0, maxf(180.0, _pot.position.y - 10.0))
+	var center := Vector2(_v.x / 2.0, maxf(200.0, _pot.position.y + 10.0))
 	var rays := _pic(view, "res://assets/sprites/ui/missions/rays.png", Rect2(center - Vector2(200, 200), Vector2(400, 400)), "Rays")
 	rays.pivot_offset = Vector2(200, 200)
 	rays.modulate.a = 0.85
@@ -1803,15 +1832,15 @@ func _together_selected() -> void:
 	var entry := _entry(selected) if selected != "" else {}
 	if entry.is_empty() or _busy:
 		return
-	together_entry(entry, _plate, str(_side_button.name))
+	together_entry(entry, _card, "TogetherButton")
 
 
 ## "Junto" do que está na panela do Inventar.
 func _together_invented() -> void:
-	if picks.is_empty() or type_id == "" or _busy:
+	if picks.is_empty() or _busy:
 		return
 	var chosen := GameState.dish_inputs(picks)
-	var type := type_id
+	var type := type_id if type_id != "" else _gororoba_type()
 	var error := GameState.cook_invented_error(chosen, type)
 	if error != "":
 		Events.toast_requested.emit(error)
@@ -1830,7 +1859,7 @@ func _together_invented() -> void:
 
 
 func _shake(_node_name: String, _board: Control = null) -> void:
-	Motion.shake(_main_button)
+	_card.shake()
 
 
 ## Ingrediente que falta: vai direto para onde ele nasce (a caixa de sementes já abre nele, se for da horta).
@@ -1850,7 +1879,7 @@ func _offer(item: String) -> void:
 	_want_item = item
 	var origin: Dictionary = Database.recipe_book.ingredients.get(DishRules.ingredient_of_item(item), {})
 	_say(str(origin.get("label", "Acabou!")).get_slice(" · ", 0))
-	_refresh_plate(true)
+	_refresh_card(true)
 
 
 # --- Abas ----------------------------------------------------------------------------------
@@ -1898,7 +1927,7 @@ func _go_tab(invent: bool, quiet: bool = false) -> void:
 		goal = _goal_for(_entry(selected))
 	_refresh_pot(_card_point(selected) if not invent and not quiet else Vector2.INF)
 	_refresh_rail(false)
-	_refresh_plate(true)
+	_refresh_card(true)
 	Events.week_tutorial_changed.emit()
 
 
@@ -1934,15 +1963,47 @@ func said() -> String:
 func _place_say() -> void:
 	if _say_box.label.text == "":
 		return
-	var left := _v.x / 2.0 + _chef.size * 0.34
-	var plan := HomeText.fit(_say_box.label, _say_box.label.text, _v.x - left - 30.0, [16, 15, 14] as Array[int], 2)
+	var plan := HomeText.fit(_say_box.label, _say_box.label.text, 138.0, [16, 15, 14] as Array[int], 2)
 	var box := Vector2(float(plan.width) + 26.0, HomeText.height_of(int(plan.lines), int(plan.px)) + 12.0)
 	_say_box.size = box
-	_say_box.position = Vector2(minf(left, _v.x - 8.0 - box.x), _edge - _chef.size * 0.46 - box.y / 2.0)
-	_say_box.pivot_offset = Vector2(0, box.y * 0.6)
+	_say_box.position = Vector2(clampf(_cx + 6.0 - box.x * 0.45, _v.x / 2.0 - 176.0, _cx + 84.0 - box.x), maxf(100.0, _chef.position.y - _chef.size * 0.86 - box.y * 0.5))
+	_say_box.pivot_offset = Vector2(box.x * 0.45, box.y + 8.0)
 	_say_box.label.position = Vector2(13, 5)
 	_say_box.label.size = box - Vector2(26, 12)
 	_say_box.queue_redraw()
+
+
+# --- Para o guia e os avisos ------------------------------------------------------------------
+
+## Onde a lição aponta: "inv_slot" (o primeiro ingrediente), "inv_milk", "inv_picker" (mais um que combina), "inv_cook" (Junto).
+func tutorial_rect(id: String) -> Rect2:
+	if not invent_mode or _busy or closing:
+		return Rect2()
+	var state := judge(type_id, picks) if type_id != "" and not picks.is_empty() else ""
+	if id == "inv_cook":
+		return _card.side_button.get_global_rect() if state == "now" and _card.side_button.visible else Rect2()
+	var wanted: Array = []
+	var hint := _hints()
+	match id:
+		"inv_slot":
+			if picks.is_empty(): wanted = hint.want + _pantry()
+		"inv_milk":
+			if "leite" not in picks: wanted = ["leite"]
+		"inv_picker":
+			if not picks.is_empty() and state != "now": wanted = hint.want + hint.good + _pantry()
+	for ingredient: String in wanted:
+		var item := DishRules.main_item(ingredient)
+		if left_of(ingredient) <= 0 or _pager.page_of(item) != _pager.page:
+			continue
+		var more: Array = picks + [ingredient]
+		if _types().any(func(type: String) -> bool: return judge(type, more) != "no"):
+			return _pager.card(item).get_global_rect()
+	return Rect2()
+
+
+## Onde os avisos terminam (y na tela): sobre a fileira de tipos.
+func notice_line() -> float:
+	return (_canvas.get_global_transform() * Vector2(0, _box_y + 58.0)).y
 
 
 # --- O que a base desenhava e aqui não existe --------------------------------------------------
@@ -1955,9 +2016,20 @@ func _refresh_all() -> void:
 	_refresh_everything(false)
 
 
+## Escolher por fora (o nome da base).
+func _select_dish(id: String) -> void:
+	_go_tab(false, true)
+	_select(id)
+	_pager.show_id(id)
+
+
+func _select_category(id: String) -> void:
+	_on_chip(id)
+
+
 func _refresh_list() -> void:
 	_refresh_cards()
 
 
 func _refresh_detail() -> void:
-	_refresh_plate()
+	_refresh_card()

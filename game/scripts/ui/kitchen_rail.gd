@@ -51,7 +51,7 @@ class Ticket:
 		face = SeedBox.pic(ring, null, Rect2(0, 0, 32, 32), "Picture")
 		fire = SeedBox.pic(body, load(DIR + "flame.png") as Texture2D, Rect2(59, 13, 20, 22), "Fire")
 		fire.pivot_offset = Vector2(10, 20)
-		text = HomeUi.text(body, "", Rect2(6, 56, 66, 27), 12, INK, INK, 0, "OrderName")
+		text = HomeUi.text(body, "", Rect2(3, 54, 73, 27), 12, INK, INK, 0, "OrderName")
 		count = HomeUi.patch(body, Rect2(50, 15, 30, 18), INK, 9)
 		count.name = "Count"
 		count_text = HomeUi.text(count, "", Rect2(0, 0, 30, 18), 12, CREAM, INK, 0, "Text")
@@ -81,7 +81,7 @@ class Ticket:
 		count.size.x = wide
 		count_text.size.x = wide
 		text.visible = not done
-		HomeText.fit(text, str(data.text), 66.0, [13, 12] as Array[int], 2)
+		HomeText.fit(text, str(data.text), 73.0, [13, 12] as Array[int], 2)
 		button.visible = done
 		button_text.text = "Dar" if str(data.done) == "give" else "Levar"
 		if done and not was:

@@ -5,6 +5,8 @@ extends Control
 
 const DROP := preload("res://assets/sprites/ui/horta/spark.webp")
 
+static var _art: Dictionary = {}
+
 var _bits: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
 var _flights: Array[Dictionary] = []
@@ -14,6 +16,17 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(false)
+
+
+## Desenho usado dentro de um `_draw`: fica guardado, senão a textura é solta antes de aparecer na tela.
+static func art(path: String) -> Texture2D:
+	if not _art.has(path):
+		_art[path] = load(path) as Texture2D
+	return _art[path]
+
+
+static func release() -> void:
+	_art.clear()
 
 
 func clear() -> void:
