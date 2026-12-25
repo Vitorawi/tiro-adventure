@@ -210,21 +210,22 @@ static func open_npc(npc_id: String) -> void:
 	if not GameState.progress.npc_visible(npc_id):
 		return
 	GameState.talk_to(npc_id)
-	var npc: Dictionary = Database.npcs.get(npc_id, {})
-	var introducing: bool = not npc.get("introduction", []).is_empty() and not GameState.progress.seen.has("npc_intro:" + npc_id)
-	Events.sheet_requested.emit(npc.get("name", npc_id), ProgressionUi.npc_introduction(npc_id) if introducing else ProgressionUi.npc_view(npc_id))
+	MissionTalk.open(npc_id)
 
 
-## Balão sobre o personagem no mapa: "ready" (missão para receber), "new" (passo ainda
-## não conversado) ou "".
+## Balão sobre o personagem no mapa: "ready" (tem prêmio para entregar, ou dá para entregar a ele), "new" (pedido que
+## ainda não se ouviu, nem aqui nem na tela de Missões) ou "".
 static func npc_badge(npc_id: String, active_ids: Dictionary = {}) -> String:
+	for prize: Dictionary in GameState.prizes.list:
+		if str(prize.kind) != "chapter" and str(prize.npc) == npc_id:
+			return "ready"
 	var active := npc_active_quests(npc_id, active_ids)
 	for id in active:
 		if GameState.quest_error(id) == "":
 			return "ready"
 	var fresh := false
 	for id in active:
-		if not GameState.progress.seen.has("quest:" + id):
+		if not GameState.progress.seen.has("quest:" + id) and not GameState.progress.seen.has("talk:quest:" + id):
 			if bool(Database.quests[id].get("secret", false)):
 				return "secret"  # o selo Segredo vale mais que o "!" comum
 			fresh = true

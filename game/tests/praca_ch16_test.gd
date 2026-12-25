@@ -9,8 +9,8 @@ const POPSICLE := "dish_petisco_banana+leite_1"
 
 
 func _initialize() -> void:
-	label = "PRACA CH16"
 	super._initialize()
+	label = "PRACA CH16"  # depois: o de cima põe o nome dele
 
 
 ## Capítulos 12 a 15 já feitos: três amigos com coração, coragem de quem terminou o 15, vara de molinete e armazém.

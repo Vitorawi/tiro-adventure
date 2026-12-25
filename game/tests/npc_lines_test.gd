@@ -1,6 +1,8 @@
 extends SceneTree
 ## Linhas novas independentes, contadores fresh e retrato que sobrevive ao painel vivo.
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 var failures: int = 0
 var state: Node
 
@@ -67,7 +69,7 @@ func _run() -> void:
 	check(not (places_script.call("visible_npcs", "park") as Array).has("dog_pipoca"), "Pipoca não é personagem")
 	var help: Script = load("res://scripts/ui/task_help.gd")
 	check(not (help.call("describe", "quest", "guide_stone") as Dictionary).get("next_target", {}).is_empty(), "Guia aponta o próximo requisito da Caverna")
-	# Retrato permanece vivo enquanto o corpo da conversa é reconstruído.
+	# A conversa continua a mesma enquanto o jogo muda por baixo.
 	state.call("reset")
 	state.call("finish_week_arrival")
 	state.call("finish_home_tour")
@@ -77,28 +79,21 @@ func _run() -> void:
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
-	# Isola o retrato da fila modal da casca: o prêmio da história agora fecha o Sheet (etapa 05).
-	# O sinal continua chegando ao NpcPortrait e o LiveBox continua reconstruindo seus objetivos.
-	root.get_node("Events").disconnect("quest_completed", Callable(main, "_on_quest_completed"))
 	var places: Script = load("res://scripts/ui/places.gd")
 	places.call("open_npc", "lais")
-	await create_timer(0.2).timeout
-	var portrait: TextureRect = main.find_child("NpcPortrait", true, false)
-	check(is_instance_valid(portrait), "Laís tem retrato animado")
-	var conversation := main.find_child("ContentHolder", true, false)
-	check(conversation.find_child("NameTag", true, false) == null, "nome da folha não se repete no balão")
-	for card: Control in conversation.find_children("LineCard_*", "Control", true, false):
-		var heading := card.get_child(0).get_child(0)
-		check(heading.find_children("*", "TextureRect", true, false).is_empty(), "missão da conversa não repete o retrato")
-	check(portrait.texture.resource_path.contains("ui/portraits/lais"), "Laís usa o retrato ilustrado")
+	await create_timer(0.6).timeout
+	check(Talk.current() != null, "Laís conversa")
+	var portrait: TextureRect = Talk.current().find_child("Person", true, false)
+	check(portrait.visible and portrait.texture.resource_path.contains("person_lais"), "Laís usa o desenho grande da tela de Missões")
 	await _shot("npc_lais_request")
-	check(state.call("claim_quest", "welcome") == "", "Receber missão da Laís")
-	await create_timer(0.25).timeout
-	check(is_instance_valid(portrait) and portrait == main.find_child("NpcPortrait", true, false), "Refresh preserva retrato")
-	check(portrait.texture.resource_path.contains("ui/portraits/lais"), "Receber mantém o retrato ilustrado")
+	var before := str(Talk.content().key)
+	state.call("dev_complete_quest", "lais_feed")  # o passo completa sozinho enquanto se conversa
+	await create_timer(0.8).timeout
+	check(Talk.current() != null and portrait.visible and portrait.texture.resource_path.contains("person_lais"), "Receber mantém a Laís no meio")
+	check(str(Talk.content().key) != before, "e a conversa segue para o próximo assunto (%s)" % str(Talk.content().key))
 	await _shot("npc_lais_complete")
-	await create_timer(1.3).timeout
 	check(portrait.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "Retrato ilustrado desenhado suave")
+	Talk.close()
 	state.call("dev_jump_to_chapter", 17)
 	await create_timer(0.2).timeout
 	main.get_node("Celebration").hide()

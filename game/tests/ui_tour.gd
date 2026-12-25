@@ -229,7 +229,7 @@ func _run() -> void:
 		await shot("i2_06_worlds_locked")
 		main.find_child("WorldsScreen", true, false).call("close_map")
 		await _world("farm")
-		await _sheet("Vovó Bloblo", pu.call("npc_view", "bloblo"))
+		load("res://scripts/ui/places.gd").call("open_npc", "bloblo")
 		await shot("i2_06_npc")
 		await _close()
 		state.call("dev_complete_quest", "week_plots")
@@ -1127,7 +1127,7 @@ func _aj_01_shots() -> void:
 	await create_timer(1.0).timeout
 	_hide_modals()
 	await _world("farm")
-	await _sheet("Vovó Bloblo", load("res://scripts/ui/progression_ui.gd").call("npc_view", "bloblo"))
+	load("res://scripts/ui/places.gd").call("open_npc", "bloblo")
 	await shot("i2_06_npc")
 	await _close()
 
@@ -1232,7 +1232,7 @@ func _aj_02_shots() -> void:
 	main.find_child("WorldsScreen", true, false).call("show_map")
 	await shot("i2_06_worlds")
 	main.find_child("WorldsScreen", true, false).call("close_map")
-	await _sheet("Vovó Bloblo", load("res://scripts/ui/progression_ui.gd").call("npc_view", "bloblo"))
+	load("res://scripts/ui/places.gd").call("open_npc", "bloblo")
 	await shot("i2_06_npc")
 	await _close()
 	# Texto maior: as mesmas telas da etapa 11 do Interface 2.
@@ -1657,7 +1657,7 @@ func _aj_09_shots() -> void:
 	state.call("dev_jump_to_chapter", 7)
 	state.call("_mark_all_seen")
 	await _world("farm")
-	await _sheet("Vovó Bloblo", pu.call("npc_view", "bloblo"))
+	load("res://scripts/ui/places.gd").call("open_npc", "bloblo")
 	await shot("i2_06_npc")
 	await _close()
 	state.call("dev_complete_quest", "week_plots")

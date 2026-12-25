@@ -63,10 +63,7 @@ func _run() -> void:
 	# --- Conversa e missões ---------------------------------------------------
 	check(state.call("quest_error", "nina_meet") != "", "nina_meet pede conversa")
 	check(places.call("npc_badge", "nina") == "new", "Nina chama com !")
-	var discard := func(_title: String, content: Control) -> void: content.free()
-	root.get_node("Events").sheet_requested.connect(discard)
-	places.call("open_npc", "nina")
-	root.get_node("Events").sheet_requested.disconnect(discard)
+	places.call("open_npc", "nina")  # sem a casca não há conversa na tela, mas a visita conta
 	check(progress.claimed_quests.has("nina_meet"), "conversa conclui e entrega nina_meet sozinha")
 	check((db.get("npcs").nina.introduction as Array).size() == 2, "apresentação com 2 falas")
 	check(not progress.claimed_quests.has("nina_walk"), "nina_walk espera o primeiro passeio")

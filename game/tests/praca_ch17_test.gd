@@ -8,8 +8,8 @@ const ORDER17 := ["lookout_roll", "lookout_walk", "park_check", "growth_6_explor
 
 
 func _initialize() -> void:
-	label = "PRACA CH17"
 	super._initialize()
+	label = "PRACA CH17"  # depois: o de cima põe o nome dele
 
 
 ## Capítulos 12 a 16 já feitos: Bolota com coração, coragem Destemido (48), curral, vaca e vara de molinete.

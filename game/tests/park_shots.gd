@@ -38,7 +38,7 @@ func _run() -> void:
 	main.call("_on_world_requested", "park", "")
 	await create_timer(3.0).timeout
 	await shot("praca_inteira", 1.5)
-	root.get_node("Events").emit_signal("sheet_requested", "Nina", load("res://scripts/ui/progression_ui.gd").call("npc_introduction", "nina"))
+	load("res://scripts/ui/places.gd").call("open_npc", "nina")
 	await shot("conversa_nina")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	state.call("talk_to", "nina")

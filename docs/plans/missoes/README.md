@@ -1,35 +1,32 @@
 # Missões novas do Tiro
 
-**Situação (24/12/2026): protótipo aprovado pelo Vitor, em construção no jogo. Nada foi publicado (só com um OK novo dele).**
-Worktree `missoes` (branch `claude/missoes`), em cima da etapa E1a da home nova (`454e91c6`).
+**Situação (25/12/2026): no jogo, esperando o Vitor ver. Nada foi publicado (só com um OK novo dele).**
+Worktree `missoes` (branch `claude/missoes`), em cima da home nova publicada (`78b6eabc`).
 
 O OK dele: "Vamos passar isso com bastante cuidado. Não precisa se preocupar com os capítulos lá muito pra frente de citar alguma coisa, mas
 principalmente foca nos primeiros capítulos e no segundo dentinho, principalmente de forma mais genérico. (...) mantendo sempre o mesmo padrão,
 sempre pensando deixar o mais clean possível, mais user-friendly, pra ficar bem bacana pra galera jogar." Então: capítulos 1 a 17 (Filhotinho e
 Dentinhos) com texto, desenho e novidade próprios; do 18 em diante, o genérico.
 
-**Onde parou (25/12/2026, madrugada; nada publicado, nada enviado):** tudo só nesta worktree, em commit local de guarda.
+**Situação das etapas (25/12/2026; tudo em commit local, nada publicado, nada enviado):**
 
 | Etapa | Situação |
 | --- | --- |
 | **M1** motor dos prêmios, `QuestBoard` | pronta; economia conferida (mesmo ritmo, cerca de 6% a mais de moedas na Praça, 0 erros) |
-| **M1b** a faixa no jogo | aplicada; testes da faixa PASS, menos os da lista abaixo |
-| **M2** a tela de Missões | visual pronto; faltava fechar os testes antigos da tela e separar `MissionStage` de `mission_page.gd` |
-| **M4** textos dos pedidos | aplicada, com o obrigado de cada pedido (`bye` em `quests.json`, padrão por pessoa em `npcs.json → strip.bye`; script `build/missoes_jogo/obrigados.py`) |
-| **M3** movimento | núcleo escrito e **nunca compilado nem visto**: `mission_dance.gd`, `mission_box.gd`, o Tirinho andando em `mission_road.gd`. Falta ligar: [M3](etapas/M3_MOVIMENTO.md), seção 8 |
-| **M5** conversa no mapa e limpeza | não começou |
+| **M1b** a faixa no jogo | pronta |
+| **M2** a tela de Missões | pronta |
+| **M3** movimento | ligada na faixa e na tela: Ir, carimbo, prêmio voando, Pegar tudo, caixinha, novidade, Dar e o que se colhe entrando no pedido |
+| **M4** textos dos pedidos | pronta, com o obrigado de cada pedido (`bye` em `quests.json`, padrão por pessoa em `npcs.json → strip.bye`) |
+| **M5** conversa no mapa e limpeza | conversa pronta (`MissionTalk`); da limpeza saíram as folhas antigas de conversa e a `QuestReward` |
 
-Próximos passos, nesta ordem:
-1. Testes que falhavam ao parar: `praca_ch12` a `praca_ch15_test` ("a faixa tem o Ir": o Ir não aparece em ~24 s; causa não achada, o auxiliar `strip_player.gd` imprime o estado da faixa), `daily_claim_touch_test`
-   ("resgate paga o total: 0 de 20"), `home_care_test` (sem resultado). `economy_sim_test` tem 9 falhas e `text_budget_test` reclama de fontes em arquivos de outras telas: **falta conferir se já eram assim** na versão no ar
-   (cópia para comparar em `.claude/worktrees/missoes_base`, commit `b3f095a2`; apagar depois). Rodar de novo `home_first_day_walk`: o Ir na Casa agora leva ao fogão.
-2. Ligar a M3 na faixa: `py -3 -X utf8 build/missoes_jogo/rascunho/aplica_m3_faixa.py --gravar` (sem `--gravar` só confere; encaixava em 25/12), depois `--import`. A parte da tela está na tabela da seção 8. Falta escrever o voo do que se colhe para dentro do pedido.
-3. Juntar a home nova já fechada (`6db9738c`, que também traz a versão no ar). Ensaio feito: só 7 arquivos conflitam, todos pequenos (`main.gd` em `_card_open`, `week_tutorial.gd`, `ato1_test`, `week_tutorial_test`, `test_areas.json`, `web_lossy_imports.py`, ROADMAP).
-   A home tirou três lições (`arrival`, `home_tour`, `home_claim`): a conta das lições muda.
-4. Filmes ao lado do protótipo, M5, `tools/web_lossy_imports.py`, `test.ps1 -Level etapa`, documentos, e só então pedir o OK do Vitor para publicar.
+A home nova (E1a e E1b, versão publicada `78b6eabc`) já está junta. O que falta:
+1. O OK do Vitor para publicar. Antes, `tools/web_lossy_imports.py` e uma volta no Chrome em modo celular (não feita).
+2. iPhone de verdade: fluidez das danças e o peso das figuras.
+3. Desenho ilustrado do **Guia** (até lá, o retrato antigo em pixel, bem visível na conversa do Bosque).
+4. Limpeza que ficou: `quest_guide.gd` (só os testes leem), `Celebration.show_chapter/show_unlocks/show_gift/show_for_tiro/show_given` (só testes e capturas),
+   `StepCardUi.build`, `ProgressionUi.quest_card/quest_action`, cartões da semana em `week_story_ui.gd`, arte `mission_tabs_*`.
 
-Arte: `tools/missoes_art.py` e `tools/missoes_ui_art.py` → `game/assets/sprites/ui/missions/`, tabela em `game/data/quest_art.json`. Falta desenhar o **Guia** (o gerador de arte chegou ao limite do mês; até lá ele usa o retrato antigo em pixel).
-`game/tests/zz_home_tmp.gd` é rascunho de comparação: apagar.
+Arte: `tools/missoes_art.py` e `tools/missoes_ui_art.py` → `game/assets/sprites/ui/missions/`, tabela em `game/data/quest_art.json`.
 
 Pedido do Vitor: "Gostei muito do que o agente que repensa toda estrutura do início da home tá ficando muito bom. Quero que você se
 inspire no que ela tá fazendo, artefatos, estilo etc., e repensa toda a parte de missões, digo estilo de página, como direciona, como

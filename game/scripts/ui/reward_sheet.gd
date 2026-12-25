@@ -3,7 +3,7 @@ extends Control
 ## Janela média de prêmio no padrão v2 (a `FrameCard`: moldura `cv_frame` com placa e X, do tamanho do conteúdo, centrada entre o
 ## HUD e a barra de abas, a mesma das boas-vindas e do `ModalCard`): sobe de baixo, com fala opcional (retrato + texto num cartão
 ## `cv_card`), pílulas v2 de prêmio, um bloco livre (`body`) e os botões (amarelo "Depois" + verde principal, um só verde).
-## Base de QuestReward (passo da história) e "Novo!".
+## Base das folhas de prêmio ("Novo!").
 ## Quem usa é um CanvasLayer: `RewardSheet.open(self, {...})` troca a janela anterior e devolve esta; o fundo, o X e
 ## Escape fecham pelo `on_close` (padrão: esconder o host). O corpo rola por dentro se não couber entre o HUD e as abas.
 ##

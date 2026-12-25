@@ -895,7 +895,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null
+	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MissionTalk.current() != null
 
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.

@@ -5,6 +5,8 @@ extends SceneTree
 ## Também: apresentação fechada no meio e saves antigos carregados por `to_dict`/`from_dict` de verdade.
 ##   godot --headless --path game -s res://tests/praca_nina_test.gd
 
+const Talk := preload("res://tests/helpers/talk.gd")
+
 const T0 := 1791957600.0
 const DT := 1.0 / 30.0
 
@@ -157,6 +159,8 @@ func _give_leash() -> void:
 	check(not bool(main.get_node("Sheet").call("is_open")), "a tela da coleira fechou")
 	check(main.find_child("ModalCard", true, false) == null, "a coleira não abre convite: a faixa traz o próximo pedido")
 	_rest()
+	main.call("show_screen", &"pet")  # a faixa mora nas abas do Tiro e do Mapa (M1b)
+	await frames(8)
 	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "o Ir da faixa leva à Praça")
 	await frames(8)
 	var walk := game()
@@ -217,32 +221,16 @@ func _chapter_twelve() -> void:
 	# 3. A Nina: 2 falas, sem botões de escolha na conversa; "Vamos!" abre o painel de passeios, onde o guia ensina.
 	places.call("open_npc", "nina")
 	await frames(4)
-	check((main.get_node("Sheet") as Control).call("is_open"), "a conversa com a Nina abriu")
+	check(Talk.current() != null, "a conversa com a Nina abriu")
 	check(_main() == "park_first_walk", "falar com a Nina entrega o passo e abre o primeiro passeio: " + _main())
 	var lines: Array = db.get("npcs").nina.introduction
 	check(lines.size() == 2 and "Pipoca" not in " ".join(lines), "2 falas, sem a Pipoca")
 	check(not db.get("npcs").nina.has("introduction_choices") and not db.get("npcs").nina.has("introduction_cards"), "a conversa não ensina os botões: quem ensina é o painel")
-	for index in 2:
-		var found := false
-		for node: Node in main.find_children("*", "Label", true, false):
-			if (node as Label).is_visible_in_tree() and (node as Label).text == str(lines[index]):
-				found = true
-		check(found, "fala %d na tela: %s" % [index + 1, lines[index]])
-		check(main.find_child("IntroductionLeave", true, false) == null, "sem botão Deixar na conversa (fala %d)" % [index + 1])
-		if index < 1:
-			var next := main.find_child("IntroductionNext", true, false) as Button
-			check(next != null, "botão Continuar na fala %d" % [index + 1])
-			if next == null:
-				return
-			next.pressed.emit()
-			await frames(3)
+	check(str(Talk.content().btn) == "" and bool(Talk.content().chat), "sem botões na conversa: só a seta")
 	check(int(_progress().call("stat", "leash_walk")) == 0, "ainda nenhum passeio na conversa")
-	var go := main.find_child("IntroductionGo", true, false) as Button
-	check(go != null and go.text == "Vamos!", "última fala: Vamos!")
-	if go == null:
-		return
 	_rest()
-	go.pressed.emit()
+	var said: Array[String] = Talk.through()
+	check(" ".join(said) == " ".join(lines), "as falas da Nina, inteiras: %s" % str(said))
 	for wait in 240:  # a seta antes do menu leva um tempo de verdade
 		await frames(1)
 		if main.find_child("LeashGo_park_loop", true, false) != null:
@@ -320,10 +308,11 @@ func _closed_midway() -> void:
 	places.call("open_npc", "nina")
 	await frames(4)
 	check(_main() == "park_first_walk", "a conversa já entregou o passo")
-	main.find_child("IntroductionNext", true, false).emit_signal("pressed")
+	Talk.current().call("_on_more")
 	await frames(3)
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(8)
+	check(Talk.current() == null, "a conversa fechou")
 	check(game() == null, "fechar no meio não começa o passeio sozinho")
 	var step_target: Dictionary = places.call("quest_target", "park_first_walk")
 	check(str(step_target.get("leash", "")) == "park_loop", "a pílula oferece o mesmo passeio: " + str(step_target))
@@ -364,14 +353,8 @@ func _closed_midway() -> void:
 	_quiet()
 	places.call("open_npc", "nina")
 	await frames(4)
-	var skip := main.find_child("IntroductionNext", true, false) as Button
-	if skip != null:
-		skip.pressed.emit()
-		await frames(3)
-	var vamos := main.find_child("IntroductionGo", true, false) as Button
-	if vamos != null:
-		vamos.pressed.emit()
-		await frames(6)
+	Talk.through()
+	await frames(6)
 	check(bool(_progress().seen.get("npc_intro:nina", false)), "apresentação concluída")
 
 

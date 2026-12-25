@@ -174,15 +174,6 @@ func _run() -> void:
 	count("horta", main.find_child("FarmDock", true, false), screen)
 	farm.call("close_tray")
 
-	# A folha de prêmio não sai mais da casca (a faixa diz tudo); a cena segue no jogo até a M5 e continua medida.
-	var reward: CanvasLayer = (load("res://scenes/ui/quest_reward/quest_reward.tscn") as PackedScene).instantiate()
-	main.add_child(reward)
-	reward.call("open", "welcome", "lais_feed")
-	await frames(20)
-	count("folha_premio", reward)
-	reward.free()
-	_hide_modals()
-
 	# Texto maior: nenhum Label de uma linha passa da largura do pai.
 	var photo := load("res://scripts/ui/photo_card.gd").call("make", "h_arrival", 264.0, {"caption": true}) as Control
 	photo.theme = load("res://assets/theme/main_theme.tres")

@@ -26,7 +26,7 @@ Hoje tocar na vovó no mapa abre uma folha de madeira com retrato, fala, cartõe
 
 ## 2. "História completa"
 
-O livro da história (`StoryBook`) ganha a entrada dele no **Álbum**, um botão só ("História"), e a trilha da tela de Missões, depois do último capítulo, abre o mesmo livro ao tocar. Não mude o livro por dentro.
+O livro da história (`StoryBook`) ganha a entrada dele no **Álbum**, um botão só ("Capítulos": "História" já é o nome de uma seção de fotos na mesma tela), e a trilha da tela de Missões, depois do último capítulo, abre o mesmo livro ao tocar. Não mude o livro por dentro.
 
 ## 3. O que sai
 

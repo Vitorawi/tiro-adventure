@@ -4,7 +4,7 @@ extends Control
 ## nome. Só mostra: quem decide o conteúdo é a tela, por `set_content`. Os nós nascem uma vez.
 ##
 ## Conteúdo: {key, name, index, total, text, chat, slots: [{icon, have, need, done, text?}], now, icon, have, need,
-## prizes: [{kind, icon, amount, name}], gold, btn: "" | "go" | "give" | "claim" | "open" | "play", btn_text, clock}
+## prizes: [{kind, icon, amount, name}], gold, btn: "" | "go" | "give" | "claim" | "open" | "play", btn_text, clock, more}
 
 signal action(kind: String)
 signal turned(direction: int)
@@ -706,7 +706,7 @@ func _put_buttons(content: Dictionary) -> void:
 	for button: Button in [_prev, _next]:
 		button.visible = arrows
 		button.scale = Vector2.ONE
-	_more.visible = chat
+	_more.visible = chat and bool(content.get("more", true))  # a saudação não tem próxima fala
 	_more.scale = Vector2.ONE
 
 

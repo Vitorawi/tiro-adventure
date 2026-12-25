@@ -516,6 +516,14 @@ func caught() -> void:
 
 # --- A dança ---------------------------------------------------------------------------
 
+## A conversa no mapa abre por cima: a faixa sai já, e quem falava nela pula para o meio (`take_off`).
+func hand_over() -> void:
+	if _row_tween:
+		_row_tween.kill()
+	modulate.a = 1.0
+	_sync()
+
+
 ## Quem acabou de sair da faixa, para a tela de Missões recebê-lo voando ({} se não era ele, ou se já faz tempo).
 func take_off(npc: String) -> Dictionary:
 	var fresh := not _left.is_empty() and Engine.get_process_frames() - int(_left.frame) <= 2
