@@ -155,6 +155,12 @@ func run() -> void:
 	await dismiss()
 	main.call("show_screen", &"pet")
 	await settle_cards()
+	# Com prêmio ou novidade na faixa a lição espera a pessoa pegar (M1b); aqui já pegou tudo.
+	state.take_prizes()
+	if not state.chapter_box().is_empty():
+		state.open_chapter_box()
+	state.news.clear()
+	state._changed()
 	await wait_ui(0.8)
 	check(shown("missions") and voice() == "Suas missões ficam aqui!", "o balão das Missões vem depois do Filhotinho, na faixa (%s / %s)" % [guide.get("active"), voice()])
 	var next := find("VoiceNext")

@@ -54,6 +54,8 @@ void fragment() {
 }
 """
 
+const FEET := 9.0  # quanto do busto (128) fica escondido atrás da borda de baixo da faixa
+
 var _anim := HomeAnim.new()
 var _holder: Control  # escala o balão em torno do meio
 var _balloon: NinePatchRect
@@ -93,6 +95,8 @@ var _content: Dictionary = {}  # o que está desenhado
 var _latest: Dictionary = {}
 var _applying := false
 var _shown := false
+var _unfold := false   # o balão já estava no lugar (era a trilha): só as peças entram
+var _landing := false  # quem fala (ou o desenho da novidade) vem voando: o lugar dele espera vazio
 var _sway := 0.0
 var _height := BASE_HEIGHT
 
@@ -309,6 +313,13 @@ func _signature(content: Dictionary) -> String:
 
 func _enter() -> void:
 	var content := _content
+	if _unfold:
+		_unfold = false
+		_rise(0.0)
+		_talk(110.0)
+		_puff()
+		_tone_effect(content, 0.0)
+		return
 	_anim.run(&"in", 320, func(p: float) -> void:
 		position.y = float(HomeAnim.keys([0.0, 0.7, 1.0], [-10.0, 0.0, 0.0], p))
 		scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.7, 1.0], [0.6, 1.04, 1.0], p))
@@ -375,9 +386,14 @@ func _swap(new_speaker: bool) -> void:
 		else:
 			_hop()
 		_talk(110.0 if speaker_changed else 0.0)
-		_anim.run(&"balloon", 220, func(p: float) -> void:
-			_holder.scale = HomeAnim.keys([0.0, 0.5, 1.0], [Vector2.ONE, Vector2(1.025, 1.05), Vector2.ONE], p))
+		_puff()
 		_tone_effect(_content, 0.0))
+
+
+## O balão respira na troca.
+func _puff() -> void:
+	_anim.run(&"balloon", 220, func(p: float) -> void:
+		_holder.scale = HomeAnim.keys([0.0, 0.5, 1.0], [Vector2.ONE, Vector2(1.025, 1.05), Vector2.ONE], p))
 
 
 ## Põe o conteúdo nos nós, já no estado final (as animações partem daí).
@@ -388,6 +404,9 @@ func _put(content: Dictionary) -> void:
 	_bust.scale = Vector2.ONE
 	_bust.rotation_degrees = 0.0
 	_tag.scale = Vector2.ONE
+	_tag.modulate.a = 1.0
+	_plate.modulate.a = 1.0
+	_who.visible = not _landing
 	_button_gone = false
 	modulate.a = 1.0
 	position = Vector2.ZERO
@@ -541,7 +560,7 @@ func _put_words(content: Dictionary) -> void:
 	_line.size = Vector2(width, ceilf(text_height))
 	var row := _pips[0].get_parent() as Control
 	row.visible = drawn
-	row.position = Vector2(0.0, roundf(top + text_height) + 1.0)
+	row.position = Vector2(0.0, roundf(top + text_height))
 	var shown: int = (pips.icons as Array).size() if drawn else 0
 	row.set_meta("have", int(content.get("have", 0)) if shown > 1 else 0)
 	row.set_meta("need", need if shown > 1 else 0)
@@ -683,14 +702,15 @@ func _resize(height: float) -> void:
 
 
 func _rise(delay: float, ms: float = 440.0) -> void:
-	_anim.run(&"bust", ms, func(p: float) -> void:
-		_bust.position.y = 128.0 * float(HomeAnim.keys([0.0, 0.6, 0.82, 1.0], [1.05, -0.06, 0.01, 0.0], p))
-		_bust.rotation_degrees = float(HomeAnim.keys([0.0, 0.6, 0.82, 1.0], [0.0, -3.0, 2.0, -0.9], p))
-		_bust.scale = Vector2.ONE
-		if p >= 1.0:
-			_sway = 0.0, HomeAnim.EASE_OUT, delay)
+	if not _landing:
+		_anim.run(&"bust", ms, func(p: float) -> void:
+			_bust.position.y = 128.0 * float(HomeAnim.keys([0.0, 0.6, 0.82, 1.0], [1.05, -0.06, 0.01, 0.0], p))
+			_bust.rotation_degrees = float(HomeAnim.keys([0.0, 0.6, 0.82, 1.0], [0.0, -3.0, 2.0, -0.9], p))
+			_bust.scale = Vector2.ONE
+			if p >= 1.0:
+				_sway = 0.0, HomeAnim.EASE_OUT, delay)
 	_anim.run(&"tag", 240, func(p: float) -> void:
-		_tag.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.7, 1.0], [0.0, 1.15, 1.0], p)), HomeAnim.EASE_OUT, delay + 240.0)
+		_tag.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.7, 1.0], [0.0, 1.15, 1.0], p)), HomeAnim.EASE_OUT, 290.0 if _landing else delay + 240.0)
 
 
 ## Mesma pessoa, frase nova: um pulinho.
@@ -731,6 +751,40 @@ func _talk(delay: float) -> void:
 			_pop(icon, 1.25, 240.0, delay + 140.0 + _prize_icons.find(icon) * 55.0)
 	if _plate.visible:
 		_pop(_plate, 1.12, 280.0, delay + 260.0)
+
+
+## O desenho que a próxima coisa colhida enche, na tela (`skip` = as que já estão a caminho). Conta comprida ("3/12")
+## tem um desenho só.
+func _next_pip(skip: int) -> TextureRect:
+	if not _shown or _is_gold(_content):
+		return null
+	var at := 0
+	if _content.get("pips") is Array:
+		var done: Array = (_content.pips as Array).map(func(step: Dictionary) -> bool: return bool(step.get("done", false)))
+		at = done.find(false) if skip == 0 else -1
+	elif int(_content.get("need", 0)) <= UNIT_PIPS:
+		at = int(_content.get("have", 0)) + skip
+	var pip := _pips[at] if at >= 0 and at < _pips.size() else null
+	return pip if pip != null and pip.is_visible_in_tree() else null
+
+
+func next_pip(skip: int = 0) -> Vector2:
+	var pip := _next_pip(skip)
+	return Vector2.INF if pip == null else pip.get_global_rect().get_center()
+
+
+## Chegou: o desenho ganha cor e salta.
+func fill_pip() -> void:
+	for skip in MAX_PIPS:
+		var pip := _next_pip(skip)
+		if pip == null:
+			return
+		if pip.material == null and int(_content.get("need", 0)) <= UNIT_PIPS:
+			continue
+		pip.material = null
+		_anim.run(pip, 300, func(p: float) -> void:
+			pip.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [1.0, 1.7, 1.0], p)))
+		return
 
 
 ## Só a contagem mudou: apenas o desenho novo salta.
@@ -799,14 +853,96 @@ func cheer() -> void:
 		return
 	sparks(self, _anim, _sparks, Vector2(54.0, -8.0), 64.0, 0.0, PARTY_SPARKS)
 	sparks(self, _anim, _side_sparks, Vector2(size.x - 52.0, 29.0), 44.0)
-	_anim.run(&"bust", 720, func(p: float) -> void:
-		_bust.position.y = float(HomeAnim.keys([0.0, 0.28, 0.54, 0.78, 1.0], [0.0, -15.0, 0.0, -7.0, 0.0], p))
-		_bust.rotation_degrees = float(HomeAnim.keys([0.0, 0.28, 0.54, 0.78, 1.0], [0.0, -4.0, 0.0, 3.0, 0.0], p))
-		_bust.scale = HomeAnim.keys([0.0, 0.28, 0.54, 0.78, 1.0], [Vector2.ONE, Vector2.ONE, Vector2(1.04, 0.95), Vector2.ONE, Vector2.ONE], p)
-		if p >= 1.0:
-			_clock = 0.0, HomeAnim.EASE_OUT)
+	joy(720.0)
 	_anim.run(&"party", 380, func(p: float) -> void:
 		scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.35, 0.7, 1.0], [1.0, 1.055, 0.99, 1.0], p)))
+
+
+## O pulo de alegria.
+func joy(ms: float = 540.0) -> void:
+	_anim.run(&"bust", ms, func(p: float) -> void:
+		var at := [0.0, 0.28, 0.54, 0.78, 1.0]
+		_bust.position.y = float(HomeAnim.keys(at, [0.0, -15.0, 0.0, -7.0, 0.0], p))
+		_bust.rotation_degrees = float(HomeAnim.keys(at, [0.0, -4.0, 0.0, 3.0, 0.0], p))
+		_bust.scale = HomeAnim.keys(at, [Vector2.ONE, Vector2.ONE, Vector2(1.04, 0.95), Vector2.ONE, Vector2.ONE], p)
+		if p >= 1.0:
+			_clock = 0.0, HomeAnim.EASE_OUT)
+
+
+## O carimbo bateu: a faixa afunda e volta.
+func push() -> void:
+	_anim.run(&"push", 230, func(p: float) -> void:
+		var at := [0.0, 0.25, 0.6, 1.0]
+		position.y = float(HomeAnim.keys(at, [0.0, 5.0, -2.0, 0.0], p))
+		scale = Vector2.ONE * float(HomeAnim.keys(at, [1.0, 0.985, 1.0, 1.0], p)))
+
+
+## Quem está na faixa ("lais", "tiro"...); "" em aviso, presente e novidade.
+func speaker() -> String:
+	var who := str(_content.get("key", ""))
+	return who if who == "tiro" or Database.npcs.has(who) else ""
+
+
+## O busto de quem fala (null: o Tiro, quem só tem rosto, aviso).
+func speaker_art() -> Texture2D:
+	return null if _is_tiro(_content) or not _shown else _content.get("bust") as Texture2D
+
+
+## Onde o busto de alguém fica com a faixa parada, na tela: é de lá que ele voa, ou onde pousa.
+func person_home(art: Texture2D) -> Rect2:
+	return get_global_transform() * Rect2(3.0, -64.0, 128.0 * art.get_width() / art.get_height(), 128.0)
+
+
+## Onde fica o desenho da novidade.
+func picture_home() -> Rect2:
+	return get_global_transform() * Rect2(13.0, -20.0, 72.0, 72.0)
+
+
+## As peças somem e o balão fica: ele vira a trilha, ou a próxima fala entra nele.
+func fold() -> void:
+	if not _shown:
+		return
+	var words_y := _words.position.y
+	var parts: Array[Control] = [_words, _plate, _tag]
+	for button: Button in _buttons.values():
+		if button.visible:
+			parts.append(button)
+	_rays.visible = false
+	_anim.run(&"out", 150, func(p: float) -> void:
+		var fade := HomeAnim.bezier(HomeAnim.EASE_IN, minf(1.0, p * 150.0 / 110.0))
+		for part: Control in parts:
+			part.modulate.a = minf(part.modulate.a, 1.0 - fade)
+		_words.position.y = words_y - 8.0 * fade
+		_bust.position.y = 1.05 * 128.0 * HomeAnim.bezier(HomeAnim.EASE_IN, p), HomeAnim.LINEAR, 0.0, func() -> void:
+		var changed := _latest != _content
+		reopen()
+		if changed:
+			set_content(_latest))
+
+
+## A próxima fala entra no balão que já está aberto.
+func reopen() -> void:
+	_shown = false
+	_unfold = true
+
+
+## Quem vai falar vem voando: o lugar dele espera vazio até `landed`.
+func expect_landing() -> void:
+	_landing = true
+	if not is_visible_in_tree():
+		reopen()
+
+
+func landed() -> void:
+	if not _landing:
+		return
+	_landing = false
+	_anim.stop(&"bust")
+	_bust.position.y = 0.0
+	_bust.rotation = 0.0
+	_bust.scale = Vector2.ONE
+	_sway = 1.1  # o meio do balanço: ele pousa reto
+	_who.visible = true
 
 
 func _on_screen(node: Control) -> Rect2:

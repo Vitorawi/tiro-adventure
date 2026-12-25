@@ -20,8 +20,10 @@ const HEART := preload("res://assets/sprites/ui/missions/heart.png")
 
 var _anim := HomeAnim.new()
 var _pool: Array[TextureRect] = []
+var _person_box := Control.new()  # recorta o pé de quem voa: atrás do balão, ou da borda da faixa
 var _person := TextureRect.new()
 var _stamps: Array[TextureRect] = []
+var _hopped := Callable()  # o pouso de quem está voando: vale também quando o voo é cortado
 
 
 ## A camada da casca (criada na primeira vez que alguém precisa).
@@ -43,17 +45,23 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_anim)
+	_person_box.name = "FlyingBox"
+	_person_box.clip_contents = true
+	_person_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_person_box.visible = false
+	add_child(_person_box)
 	_person.name = "FlyingPerson"
-	_dress(_person)
+	_dress(_person, _person_box)
+	_person.visible = true
 	_person.pivot_offset = Vector2.ZERO
 
 
-func _dress(node: TextureRect) -> void:
+func _dress(node: TextureRect, host: Control = self) -> void:
 	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.visible = false
-	add_child(node)
+	host.add_child(node)
 
 
 ## Um desenho livre da reserva, centrado em `at`, com lado `px`.
@@ -99,27 +107,40 @@ func clear() -> void:
 			_drop(node)
 	_stamps.clear()
 	_anim.stop(_person)
-	_person.visible = false
+	_land()
+
+
+## Pousou (ou o voo foi cortado): quem o esperava aparece no lugar dele.
+func _land() -> void:
+	_person_box.visible = false
+	var done := _hopped
+	_hopped = Callable()
+	if done.is_valid():
+		done.call()
 
 
 # --- A pessoa -----------------------------------------------------------------------
 
-## Quem está na faixa pula para o meio, e volta (`up`) quando você vai. Protótipo: `hop`.
-func hop(texture: Texture2D, from: Rect2, to: Rect2, up: bool, done := Callable()) -> void:
+## Quem está na faixa pula para o meio, e volta (`up`) quando você vai. `feet` = quanto do pé fica escondido na saída e
+## no pouso (atrás do balão ou da borda da faixa): nada aparece nem some de repente. Protótipo: `hop`.
+func hop(texture: Texture2D, from: Rect2, to: Rect2, up: bool, done := Callable(), feet := Vector2.ZERO) -> void:
+	_land()
+	_hopped = done
 	_person.texture = texture
 	_person.texture_filter = UiKit.filter_for(texture)
 	var big := to if to.size.y > from.size.y else from
 	_person.size = big.size
-	_person.visible = true
-	move_child(_person, -1)
+	_person.position = Vector2.ZERO
+	_person_box.visible = true
+	move_child(_person_box, -1)
 	var a := from.size.y / big.size.y
 	var b := to.size.y / big.size.y
 	var middle := (from.position + to.position) / 2.0 + (Vector2(-14.0, -34.0) if up else Vector2(22.0, -6.0))
 	_anim.run(_person, 430.0, func(p: float) -> void:
-		_person.position = HomeAnim.keys([0.0, 0.5, 1.0], [from.position, middle, to.position], p)
-		_person.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [a, (a + b) / 2.0, b], p)), HOP, 0.0, func() -> void:
-		_person.visible = false
-		if done.is_valid(): done.call())
+		_person_box.position = HomeAnim.keys([0.0, 0.5, 1.0], [from.position, middle, to.position], p)
+		var zoom := float(HomeAnim.keys([0.0, 0.5, 1.0], [a, (a + b) / 2.0, b], p))
+		_person.scale = Vector2.ONE * zoom
+		_person_box.size = big.size * zoom - Vector2(0.0, float(HomeAnim.keys([0.0, 0.12, 0.8, 1.0], [feet.x, 0.0, 0.0, feet.y], p))), HOP, 0.0, _land)
 
 
 # --- O que voa ----------------------------------------------------------------------

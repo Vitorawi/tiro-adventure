@@ -82,15 +82,16 @@ func _run() -> void:
 	var ratio := person.get_width() / float(person.get_height())
 	var middle := Rect2(60.0, 156.0, 274.0 * ratio, 274.0)
 	var strip := Rect2(11.0, 22.0, 128.0 * ratio, 128.0)
-	var flying := fx.get_node("FlyingPerson") as Control
+	var flying := fx.get_node("FlyingBox/FlyingPerson") as Control
+	var box := flying.get_parent() as Control  # recorta só o pé (aqui nenhum): o retângulo é o da pessoa
 	var landed := [Rect2(), 0]
 	fx.hop(person, middle, strip, true, func() -> void: landed[1] += 1)
-	_check(Rect2(flying.position, flying.size * flying.scale).is_equal_approx(middle), "a pessoa sai do lugar dela")
+	_check(Rect2(box.position, flying.size * flying.scale).is_equal_approx(middle), "a pessoa sai do lugar dela")
 	while fx.busy():
-		landed[0] = Rect2(flying.position, flying.size * flying.scale)
+		landed[0] = Rect2(box.position, flying.size * flying.scale)
 		await process_frame
-	_check(landed[1] == 1 and not flying.visible, "pousou uma vez e saiu de cena")
-	_check(Rect2(flying.position, flying.size * flying.scale).is_equal_approx(strip), "a pessoa pousa no lugar da faixa")
+	_check(landed[1] == 1 and not box.visible, "pousou uma vez e saiu de cena")
+	_check(Rect2(box.position, flying.size * flying.scale).is_equal_approx(strip), "a pessoa pousa no lugar da faixa")
 
 	# Limpar no meio: nada fica, e nada termina depois.
 	ends[3] = 0

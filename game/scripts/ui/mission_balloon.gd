@@ -253,7 +253,8 @@ func _build_tag() -> void:
 
 # --- O que a tela pede ---------------------------------------------------------------------------------------
 
-## `mode`: "" (troca simples), "enter" (o balão chega), "deal:1" / "deal:-1" (sai por um lado, entra pelo outro).
+## `mode`: "" (troca simples), "enter" (o balão chega; "enter:150" espera antes), "deal:1" / "deal:-1" (sai por um lado,
+## entra pelo outro).
 func set_content(content: Dictionary, mode: String = "") -> void:
 	if content.is_empty():
 		leave()
@@ -267,10 +268,10 @@ func set_content(content: Dictionary, mode: String = "") -> void:
 		_stop()
 		_put(next)
 		return
-	if not visible or mode == "enter" or _anim.busy(&"leave"):
+	if not visible or mode.begins_with("enter") or _anim.busy(&"leave"):
 		_stop()
 		_put(next)
-		_arrive()
+		_arrive(maxf(0.0, mode.get_slice(":", 1).to_float()) if mode.contains(":") else 0.0)
 		return
 	if mode.begins_with("deal:"):
 		_deal(int(mode.get_slice(":", 1)))
@@ -327,6 +328,136 @@ func rename(who: String) -> void:
 		_pop(_tag, 1.16, 220.0, 0.0)
 
 
+# --- A dança dos prêmios (`MissionDance`) ----------------------------------------------------------------------
+
+## O toque valeu: o botão e as setas somem. O próximo `set_content` põe tudo de volta.
+func take_buttons_away() -> void:
+	_latest = {}
+	for button: Button in [_go, _prev, _next]:
+		if button.visible:
+			_vanish(button, func() -> void: button.visible = false)
+
+
+## Um sumiço curto no lugar (170 ms). Protótipo: `off1`.
+func _vanish(node: Control, done := Callable()) -> void:
+	_anim.run(node, 170, func(p: float) -> void:
+		var at := [0.0, 0.45, 1.0]
+		node.scale = Vector2.ONE * float(HomeAnim.keys(at, [1.0, 0.84, 0.3], p))
+		node.modulate.a = float(HomeAnim.keys(at, [1.0, 1.0, 0.0], p)), HomeAnim.EASE, 0.0, done)
+
+
+## O carimbo bateu: o balão afunda e volta.
+func push() -> void:
+	_anim.run(&"push", 230, func(p: float) -> void:
+		var at := [0.0, 0.25, 0.6, 1.0]
+		_holder.position.y = float(HomeAnim.keys(at, [0.0, 5.0, -2.0, 0.0], p))
+		_holder.scale = Vector2.ONE * float(HomeAnim.keys(at, [1.0, 0.985, 1.0, 1.0], p)))
+
+
+## O obrigado no lugar da frase.
+func thank(text: String) -> void:
+	_anim.stop(&"phrase")
+	_latest = {}
+	_content["text"] = text
+	_text.modulate.a = 1.0
+	_put_text(_content)
+	_text.pivot_offset = _text.size / 2.0
+	_pop(_text, 1.16, 260.0, 0.0)
+
+
+## O desenho, a sombra e o número de cada prêmio à vista: a linha grande da dourada, ou a plaquinha.
+func _prize_nodes() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var gold := bool(_content.get("gold", false))
+	var prizes: Array = _content.get("prizes", [])
+	for i in mini(prizes.size(), MAX_PRIZES):
+		var picture := _gold_icons[i] if gold else _plate_icons[i]
+		if picture.visible and (gold or _plate.visible):
+			result.append({"prize": prizes[i], "picture": picture, "shadow": _gold_shadows[i] if gold else null,
+				"number": _gold_numbers[i] if gold else _plate_numbers[i]})
+	return result
+
+
+## De onde cada prêmio sai voando: [{kind, amount, art, rect, off, label_off}].
+func prize_sources() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for nodes: Dictionary in _prize_nodes():
+		var prize: Dictionary = nodes.prize
+		result.append({"kind": str(prize.kind), "amount": int(prize.amount), "art": prize.icon,
+			"rect": (nodes.picture as Control).get_global_rect(), "off": _take_prize.bind(nodes), "label_off": _drop_number.bind(nodes)})
+	return result
+
+
+func _drop_number(nodes: Dictionary) -> void:
+	var number := nodes.number as Label
+	if number.visible:
+		number.pivot_offset = number.size / 2.0
+		_vanish(number, func() -> void: number.visible = false)
+
+
+## A moeda e a sacola encolhem no lugar (o que voa sai delas); os outros somem já, porque o próprio desenho é que voa.
+func _take_prize(nodes: Dictionary) -> void:
+	_latest = {}
+	_drop_number(nodes)
+	var shadow := nodes.shadow as TextureRect
+	if shadow != null:
+		shadow.visible = false
+	var picture := nodes.picture as TextureRect
+	_anim.stop(picture)
+	if str(nodes.prize.kind) in ["coin", "bag"]:
+		_vanish(picture, func() -> void: picture.visible = false)
+	else:
+		picture.visible = false
+	if not bool(_content.get("gold", false)) and not _plate_icons.any(func(icon: TextureRect) -> bool:
+			return icon.visible and not _anim.busy(icon)):
+		_anim.run(_plate, 190, func(p: float) -> void: _plate.modulate.a = 1.0 - p, HomeAnim.EASE, 0.0, func() -> void:
+			_plate.visible = false)
+
+
+## Os prêmios destes tipos pulam no lugar; o que não está à vista está dentro da sacola.
+func hop_prizes(kinds: Array[String]) -> void:
+	var nodes := _prize_nodes()
+	for order in kinds.size():
+		var found := nodes.filter(func(entry: Dictionary) -> bool: return str(entry.prize.kind) == kinds[order])
+		if found.is_empty():
+			found = nodes.filter(func(entry: Dictionary) -> bool: return str(entry.prize.kind) == "bag")
+		for entry: Dictionary in found:
+			for part: Variant in [entry.shadow, entry.picture, entry.number]:
+				if part != null and (part as Control).visible:
+					_hop_node(part as Control, order * 60.0)
+
+
+func _hop_node(node: Control, delay: float) -> void:
+	var rest: Vector2 = node.get_meta("rest", node.position)
+	node.set_meta("rest", rest)
+	node.pivot_offset = node.size / 2.0
+	_anim.run(node, 360, func(p: float) -> void:
+		var at := [0.0, 0.35, 0.7, 1.0]
+		node.position.y = rest.y + float(HomeAnim.keys(at, [0.0, -9.0, 2.0, 0.0], p))
+		node.scale = Vector2.ONE * float(HomeAnim.keys(at, [1.0, 1.12, 0.97, 1.0], p)), HomeAnim.EASE_OUT, delay)
+
+
+## O meio dos `count` primeiros desenhos do pedido, na tela: de lá sai o que se entrega.
+func give_points(count: int) -> Array[Vector2]:
+	var drawn: Array[Control] = []
+	if _slot_row.visible:
+		drawn.append(_slots[clampi(int(_content.get("now", 0)), 0, MAX_SLOTS - 1)])
+	else:
+		for picture: TextureRect in _pictures:
+			if picture.visible:
+				drawn.append(picture)
+	var result: Array[Vector2] = []
+	for i in count:
+		result.append(get_global_rect().get_center() if drawn.is_empty() else drawn[mini(i, drawn.size() - 1)].get_global_rect().get_center())
+	return result
+
+
+func hide_pictures() -> void:
+	_latest = {}
+	_pips.visible = false
+	_slot_row.visible = false
+
+
 ## Onde uma peça está na tela (mãozinha e voos).
 func rect_of(node_name: String) -> Rect2:
 	var node := find_child(node_name, true, false) as Control
@@ -347,7 +478,7 @@ static func _signature(content: Dictionary) -> String:
 
 
 func _stop() -> void:
-	for key: StringName in [&"leave", &"out", &"deal", &"phrase", &"art"]:
+	for key: StringName in [&"leave", &"out", &"deal", &"phrase", &"art", &"push"]:
 		_anim.stop(key)
 
 
@@ -360,6 +491,15 @@ func _put(content: Dictionary) -> void:
 	_holder.modulate.a = 1.0
 	_inside.modulate.a = 1.0
 	_text.modulate.a = 1.0
+	_text.scale = Vector2.ONE
+	_pips.visible = true
+	# O que a dança dos prêmios deixou no meio do caminho (ou já encolheu) volta inteiro.
+	for group: Array in [_gold_icons, _gold_shadows, _gold_numbers, _plate_icons, _plate_numbers, [_go, _prev, _next, _plate, _text]]:
+		for node: Control in group:
+			_anim.stop(node)
+			node.scale = Vector2.ONE
+			node.modulate.a = 1.0
+			node.remove_meta("rest")
 	var gold := bool(content.get("gold", false))
 	var chat := bool(content.get("chat", false))
 	mouse_filter = Control.MOUSE_FILTER_STOP if chat else Control.MOUSE_FILTER_PASS
@@ -654,12 +794,13 @@ static func _tag_width(who: String, fraction: String, clock: bool, px: int) -> f
 
 # --- Movimento ---------------------------------------------------------------------------------------------------
 
-func _arrive() -> void:
+## Quando alguém vem voando da faixa, o balão espera (`delay`), sobe vazio e fala logo depois.
+func _arrive(delay: float = 0.0) -> void:
 	_anim.run(&"deal", 360, func(p: float) -> void:
 		_holder.position.y = float(HomeAnim.keys([0.0, 0.7, 1.0], [46.0, -5.0, 0.0], p))
 		_holder.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.7, 1.0], [0.8, 1.02, 1.0], p))
-		_holder.modulate.a = float(HomeAnim.keys([0.0, 0.7, 1.0], [0.0, 1.0, 1.0], p)))
-	_speak(120.0)
+		_holder.modulate.a = float(HomeAnim.keys([0.0, 0.7, 1.0], [0.0, 1.0, 1.0], p)), HomeAnim.EASE_OUT, delay)
+	_speak(120.0 if delay <= 0.0 else delay + 140.0)
 
 
 ## Troca simples: o de antes some (110 ms), espera até 120 e o novo entra.

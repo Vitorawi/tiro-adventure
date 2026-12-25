@@ -38,6 +38,21 @@ var notices_here: bool = true:
 		notices_here = value
 		_sync()
 
+## A dança dos prêmios corre (`MissionDance`): a faixa guarda o que mudou no jogo e só se redesenha no fim.
+var dancing: bool = false:
+	set(value):
+		if value == dancing:
+			return
+		dancing = value
+		if value:
+			_air = 0
+			_relay.stop()
+			if _hand != null:
+				_hand.rest()
+			return
+		_close_road()
+		refresh()
+
 var strip: SpeakerStrip
 var _line: Dictionary = {"state": "", "key": "", "npc": ""}
 var _stale := true  # o jogo mudou enquanto a linha não estava à vista
@@ -65,6 +80,10 @@ var _relay := Timer.new()
 var _news_time := Timer.new()
 var _hand: GuideHand
 var _hand_on := false
+var _road: MissionRoad      # a trilha no lugar da faixa, só enquanto o Tirinho anda
+var _air_since := 0
+var _air := 0               # coisas colhidas a caminho de um desenho do pedido: a conta só anda quando chegam
+var _left: Dictionary = {}  # quem estava à vista quando a faixa saiu: {npc, art, rect, frame}
 
 
 func _init() -> void:
@@ -167,6 +186,8 @@ func _is_gold() -> bool:
 
 ## Um prêmio ou uma novidade acabou de chegar à vista: as lições esperam a pessoa ler e pegar com calma.
 func holding() -> bool:
+	if dancing:
+		return true
 	var calm := 0
 	if _showing.begins_with("chapter:") or _showing == "prizes":
 		calm = PRIZE_CALM
@@ -197,7 +218,7 @@ func has_notice() -> bool:
 ## A fala de uma lição na faixa, dita por `npc`. Vale em qualquer aba (ordem: aviso > fala > linha) e fica até
 ## `clear_voice`. Com `button` = "next" aparece "Entendi", e o toque nele emite `voice_next`.
 func show_voice(npc: String, text: String, button: String = "") -> void:
-	var next := _speaker(npc)
+	var next := speaker(npc)
 	next["text"] = text
 	next["btn"] = button
 	next["btn_text"] = "Entendi" if button == "next" else ""
@@ -235,6 +256,19 @@ func _sync() -> void:
 	if strip == null:
 		return
 	var here := _row_shown and shown_on_screen
+	if dancing:
+		if not here:
+			MissionDance.of(self).cut(self)
+			return
+		_stale = true
+		if _voice.is_empty():
+			return
+		_close_road()
+	if _air > 0:
+		if here and _notice.is_empty() and _voice.is_empty():
+			_stale = true
+			return
+		_air = 0
 	if here and _stale and is_inside_tree():
 		_read()
 	var kind := ""
@@ -278,6 +312,9 @@ func _sync() -> void:
 
 
 func _hide() -> void:
+	var art := strip.speaker_art()
+	if visible and _kind == "line" and art != null:
+		_left = {"npc": strip.speaker(), "art": art, "rect": strip.person_home(art), "frame": Engine.get_process_frames()}
 	visible = false
 	if state() == "" or _is_gold():
 		strip.reset()  # ao voltar, entra de novo
@@ -292,7 +329,7 @@ func _on_visibility() -> void:
 
 
 ## Quem fala: plaquinha, cor e busto (ou o rosto num disco, para quem ainda não tem busto). O Tiro é a cabeça dele.
-static func _speaker(npc: String) -> Dictionary:
+static func speaker(npc: String) -> Dictionary:
 	if npc == "tiro":
 		return {"key": npc, "tag": str(QuestArt.look(npc).tag), "tint": TIRO_TINT, "tiro": true}
 	var def: Dictionary = Database.npcs.get(npc, {})
@@ -326,7 +363,7 @@ func _line_content() -> Dictionary:
 
 
 static func _gold_content(npc: String, text: String, prizes: Array, button: String, caption: String, many: bool = false) -> Dictionary:
-	var result := _speaker(npc if npc != "" else "tiro")
+	var result := speaker(npc if npc != "" else "tiro")
 	result.merge({"gold": true, "many": many, "text": text, "prizes": prizes, "btn": button, "btn_text": caption}, true)
 	return result
 
@@ -360,7 +397,7 @@ static func _request_content(entry: Dictionary) -> Dictionary:
 	var need := int(step.need)
 	var give := bool(entry.give)
 	var lost: bool = not give and QuestBoard.target(entry).is_empty()
-	var result := _speaker(str(entry.npc))
+	var result := speaker(str(entry.npc))
 	result.merge({"text": str(step.text), "have": int(step.have), "need": need if need > 1 else 0,
 		"prizes": QuestArt.prizes(entry.rewards, 1 if bool(entry.bone) else 0, 3),
 		"btn": "give" if give else ("help" if lost else "go"), "btn_text": "Dar" if give else ("Ver" if lost else "Ir")}, true)
@@ -428,7 +465,7 @@ func _on_relay() -> void:
 	if people.size() < 2 or _showing == "":
 		return
 	_star = people[(people.find(_star) + 1) % people.size()]
-	strip.turn_to(_speaker(_star))
+	strip.turn_to(speaker(_star))
 	_relay.start()
 
 
@@ -440,6 +477,77 @@ func _offer_hand() -> void:
 			_hand_on = true
 			GameState.mark_seen.call_deferred([key] as Array[String])
 			return
+
+
+# --- O que você faz enche o pedido ----------------------------------------------------
+
+## Onde fica o próximo desenho por encher do pedido à vista, se é este item que ele quer (`Vector2.INF` = não é).
+## Vale no mesmo quadro em que o jogo mudou: a faixa ainda mostra a conta de antes.
+func wants(item: String) -> Vector2:
+	if dancing or _kind != "line" or state() != "request" or not is_visible_in_tree() or Motion.reduced:
+		return Vector2.INF
+	var step: Dictionary = _line.request.steps[_line.request.now]
+	if QuestArt.goal(step.goal) != QuestArt.item(item):
+		return Vector2.INF
+	return strip.next_pip(_air)
+
+
+## Um deles vem voando; `caught` quando chegar. Se o voo for cortado, a conta anda assim mesmo.
+func expect() -> void:
+	_air += 1
+	_air_since = Time.get_ticks_msec()
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		if _air > 0 and Time.get_ticks_msec() - _air_since > 1000:
+			_air = 0
+			refresh())
+
+
+func caught() -> void:
+	if _air <= 0:
+		return
+	strip.fill_pip()
+	var timer := get_tree().create_timer(0.18)
+	timer.timeout.connect(func() -> void:
+		if _air > 0:
+			_air -= 1
+			if _air == 0:
+				refresh())
+
+
+# --- A dança ---------------------------------------------------------------------------
+
+## Quem acabou de sair da faixa, para a tela de Missões recebê-lo voando ({} se não era ele, ou se já faz tempo).
+func take_off(npc: String) -> Dictionary:
+	var fresh := not _left.is_empty() and Engine.get_process_frames() - int(_left.frame) <= 2
+	return _left if fresh and str(_left.npc) == npc else {}
+
+
+## A faixa vira a trilha, no mesmo balão, como estava antes do prêmio.
+func show_road(before: Dictionary) -> MissionRoad:
+	if _road == null:
+		_road = MissionRoad.new()
+		_road.name = "StripRoad"
+		add_child(_road)
+	_road.position.x = (size.x - MissionRoad.SIZE.x) / 2.0
+	_road.set_balloon(size.x)
+	strip.visible = false
+	_road.visible = true
+	_road.set_road(int(before.chapter), int(before.have), int(before.need), bool(before.box))
+	_road.enter()
+	return _road
+
+
+func fold_road() -> void:
+	if _road != null:
+		_road.fold()
+
+
+func _close_road() -> void:
+	if strip.visible:  # a trilha pode já ter se apagado sozinha: quem conta é a faixa
+		return
+	_road.visible = false
+	strip.visible = true
+	strip.reopen()
 
 
 # --- Toques ---------------------------------------------------------------------------
@@ -454,6 +562,9 @@ func _tap_ok() -> bool:
 func _on_action(kind: String) -> void:
 	if kind == "next":
 		voice_next.emit()
+		return
+	if dancing:
+		MissionDance.of(self).poke()
 		return
 	if not _tap_ok():
 		return
@@ -472,7 +583,7 @@ func _on_action(kind: String) -> void:
 		"request":
 			var entry: Dictionary = _line.request
 			if kind == "give":
-				QuestActions.give(entry, _button_center())
+				QuestActions.deliver(entry, MissionDance.StripStage.new(self))
 			else:
 				QuestActions.go(entry)
 
@@ -480,6 +591,9 @@ func _on_action(kind: String) -> void:
 ## Tocar no resto da faixa: o aviso faz o que ele faz; o dourado, o presente e a novidade aceitam a faixa inteira;
 ## o pedido abre a tela de Missões já nele.
 func _on_pressed() -> void:
+	if dancing:
+		MissionDance.of(self).poke()
+		return
 	if _kind == "notice" and not _notice.is_empty():
 		notice_tapped.emit()
 		return
@@ -500,17 +614,11 @@ func _button_center() -> Vector2:
 	return strip.button_rect().get_center()
 
 
-## Pega tudo o que espera (nunca a caixinha). A M3 troca o voo pelo carimbo.
+## Pega tudo o que espera (nunca a caixinha).
 func _take_prizes() -> void:
-	var from := _button_center()
-	var result := GameState.take_prizes()
-	if not result.is_empty():
-		Events.items_gained.emit(result.items, int(result.coins), from)
+	MissionDance.of(self).collect(MissionDance.StripStage.new(self), int(GameState.prizes_total().coins), GameState.take_prizes)
 
 
-## Abre a caixinha do capítulo. A M3 põe a caixa grande aqui.
+## Abre a caixinha do capítulo.
 func _open_box() -> void:
-	var from := _button_center()
-	var result := GameState.open_chapter_box()
-	if not result.is_empty():
-		Events.items_gained.emit(result.items, int(result.coins), from)
+	MissionDance.of(self).open_box(MissionDance.StripStage.new(self))

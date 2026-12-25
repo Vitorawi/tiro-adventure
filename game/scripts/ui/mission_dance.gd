@@ -15,15 +15,23 @@ const FALL := 165.0  # o carimbo cai
 const OPEN := [0.2, 0.8, 0.3, 1.0]
 const BUMP_AT := [0.0, 0.35, 0.7, 1.0]
 const BUMP := [1.0, 1.22, 0.95, 1.0]
+const PATIENCE := 6000
 const READ := 2.7  # o que saiu da caixinha fica à vista (s), ou até um toque
 
 var _anim := HomeAnim.new()
 var _turn := 0
-var _stage: Stage
+var _stage: Stage:
+	set(value):
+		_stage = value
+		_since = Time.get_ticks_msec()
+		if value != null and _fx != null:
+			(_main().get("_notice") as Notice).finish_current()  # o que estava na faixa sai: o próximo espera
+var _since := 0
 var _fx: MissionFx
 var _scene: MissionBox
 var _hand: GuideHand
 var _tray: Tray
+var _roomy := false  # os vizinhos da faixa saíram para os prêmios
 
 
 static func of(host: Node) -> MissionDance:
@@ -46,6 +54,13 @@ func playing(owner: Node = null) -> bool:
 	return _stage != null and (owner == null or _stage.owner == owner)
 
 
+## Avisos e lições esperam a dança acabar, no máximo `PATIENCE`; a caixinha na tela segura sempre.
+static func holds_notices(shell: Node) -> bool:
+	var dance := shell.get_node_or_null("MissionFx/MissionDance") as MissionDance
+	return dance != null and dance.playing() and ((dance._scene != null and dance._scene.visible)
+		or Time.get_ticks_msec() - dance._since < PATIENCE)
+
+
 # --- O tempo --------------------------------------------------------------------------
 
 ## Espera no relógio das animações; falso = a dança foi cortada e quem esperava deve sair.
@@ -62,6 +77,9 @@ func _nap(ms: float) -> bool:
 func cut(owner: Node = null) -> void:
 	if owner != null and not playing(owner):
 		return
+	# O palco sai primeiro: quem estava esperando acorda aqui dentro e vê que acabou.
+	var stage := _stage
+	_stage = null
 	_turn += 1
 	_anim.stop(&"nap")
 	_woke.emit()
@@ -73,10 +91,9 @@ func cut(owner: Node = null) -> void:
 		_hand.rest()
 	if _tray != null:
 		_tray.clear()
-	if _stage == null:
+	_make_room(false)
+	if stage == null:
 		return
-	var stage := _stage
-	_stage = null
 	_fx.clear()
 	_hud().release_all()
 	stage.cut()
@@ -84,6 +101,7 @@ func cut(owner: Node = null) -> void:
 
 func _finish(stage: Stage) -> void:
 	_stage = null
+	_make_room(false)
 	_hud().release_all()
 	stage.hold(false)
 
@@ -223,6 +241,21 @@ func _send(source: Dictionary, paid: Dictionary, spread: float) -> void:
 			_to_bag(source.art, rect, 0.0)
 
 
+## Nada em cima de nada: enquanto os prêmios estão no ar embaixo da faixa, quem mora ali (a pílula do mundo e os rostos,
+## o Caderninho, o pedido do Tiro) dá licença.
+func _make_room(on: bool) -> void:
+	if on == _roomy:
+		return
+	_roomy = on
+	for id: String in ["WorldBar", "AskBubble"]:
+		var node := _main().find_child(id, true, false) as Control
+		if node != null:
+			_anim.to(node, ^"modulate:a", 0.0 if on else 1.0, 160.0, HomeAnim.EASE, 0.0 if on else 240.0)
+	var home := _main().find_child("PetScreen", true, false)
+	if home != null:
+		home.call("clear_row", on)
+
+
 ## Para a aba Mochila; antes de ela existir, o prêmio só encolhe no lugar.
 func _to_bag(art: Texture2D, from: Rect2, delay: float) -> void:
 	var tab := get_tree().root.find_child("BagTab", true, false) as Button
@@ -236,6 +269,7 @@ func _to_bag(art: Texture2D, from: Rect2, delay: float) -> void:
 ## O Tirinho anda um ossinho por passo; fechou o capítulo, vem a caixinha. Protótipo: `after`.
 func _after(stage: Stage, bones: int, bone: Dictionary, before: Dictionary) -> void:
 	if bones <= 0:
+		_make_room(false)
 		if await _nap(320.0):
 			_fx.clear_stamps()
 			_finish(stage)
@@ -252,6 +286,8 @@ func _after(stage: Stage, bones: int, bone: Dictionary, before: Dictionary) -> v
 		if own:
 			(bone.off as Callable).call()
 		road.step(_fx, from, own, slow)
+		if i == bones - 1:
+			_make_room(false)
 		if not await _nap(1320.0 * slow):
 			return
 	if not await _nap(360.0):
@@ -392,11 +428,12 @@ func go(page: MissionPage, leave: Callable) -> void:
 	var strip := _step().strip
 	var line := QuestBoard.line(true)
 	var art := NextStep.speaker(npc).get("bust") as Texture2D if Database.npcs.has(npc) else null
-	var flies := art != null and str(line.npc) == npc and str(line.state) in ["request", "prize"]
+	var free := not _step().has_notice() and not _step().has_voice()
+	var flies := free and art != null and str(line.npc) == npc and str(line.state) in ["request", "prize"]
 	page.fold(flies)
 	if flies:
 		strip.expect_landing()
-		_fx.hop(art, page.person_rect(), strip.person_home(art), true, strip.landed)
+		_fx.hop(art, page.person_rect(), strip.person_home(art), true, strip.landed, Vector2(MissionLayout.SEAT, SpeakerStrip.FEET))
 	if not await _nap(190.0):
 		return
 	_stage = null
@@ -412,11 +449,12 @@ func arrive(npc: String, to: Rect2, landed: Callable) -> bool:
 	var from: Dictionary = _step().take_off(npc)
 	if from.is_empty():
 		return false
-	_fx.hop(from.art, from.rect, to, false, landed)
+	_fx.hop(from.art, from.rect, to, false, landed, Vector2(SpeakerStrip.FEET, MissionLayout.SEAT))
 	return true
 
 
-## O lugar se abre por trás, de 122% ao tamanho certo, sobre a sala. `zoomed` = o que cresce (null = só aparece).
+## O lugar se abre por trás da sala, de 122% ao tamanho certo. `zoomed` = o que cresce (null = só aparece). Quem se
+## desfaz é a sala, por cima: o mundo é feito de muitas peças, e meio transparente cada uma mostraria a de trás.
 ## Protótipo: `view('farm')`.
 func reveal(screen: Control, zoomed: Control) -> void:
 	if Motion.reduced:
@@ -424,7 +462,7 @@ func reveal(screen: Control, zoomed: Control) -> void:
 	var room := _room(screen)
 	room.visible = true
 	_anim.run(&"reveal", 480.0 if zoomed != null else 220.0, func(p: float) -> void:
-		screen.modulate.a = p
+		room.modulate.a = 1.0 - p
 		if zoomed != null:
 			zoomed.pivot_offset = zoomed.size / 2.0
 			zoomed.scale = Vector2.ONE * lerpf(1.22, 1.0, p), OPEN, 0.0, func() -> void: room.visible = false)
@@ -433,23 +471,24 @@ func reveal(screen: Control, zoomed: Control) -> void:
 ## A tela saiu antes de terminar de abrir.
 func settle_reveal(screen: Control, zoomed: Control) -> void:
 	_anim.stop(&"reveal")
-	screen.modulate.a = 1.0
 	if zoomed != null:
 		zoomed.scale = Vector2.ONE
 	_room(screen).visible = false
 
 
-## A sala do Tiro no fundo de todas as telas, só enquanto um lugar aparece por cima dela.
+## A sala do Tiro por cima das telas (e abaixo das abas), só enquanto um lugar aparece por trás dela.
 func _room(screen: Control) -> Control:
 	var host := screen.get_parent() as Control
-	var room := host.get_node_or_null("RoomBehind") as Control
+	var room := host.get_node_or_null("RoomVeil") as Control
 	if room != null:
 		return room
 	room = PetBackdrop.new()
-	room.name = "RoomBehind"
+	room.name = "RoomVeil"
 	room.visible = false
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.z_as_relative = false
+	room.z_index = Motion.WORLD_FX_Z
 	host.add_child(room)
-	host.move_child(room, 0)
 	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return room
 
@@ -536,6 +575,7 @@ class StripStage extends Stage:
 
 	func start(_paid: Dictionary) -> void:
 		step.strip.take_button_away()
+		_dance()._make_room(true)
 		_dance()._chips().begin(step.global_position.x + step.size.x / 2.0, step.global_position.y + 130.0)
 
 	func stamp_at(i: int, n: int) -> Dictionary:

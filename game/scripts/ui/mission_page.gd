@@ -17,8 +17,34 @@ const NEWS_W := 300.0
 const SWAY := 4.4
 const RAY_TURN := 26.0
 const NEWS_SEEN_MS := 1500  # novidade à vista por isso e a aba fechada = vista (como na faixa)
+const RISE := 440.0
+const HAND_PRIZE := 2.3  # a mãozinha: prêmio esperando, caixinha fechada, e o Ir na primeira vez aqui
+const HAND_BOX := 1.1
+const HAND_GO := 0.9
+
+## A dança dos prêmios corre (`MissionDance`): a tela guarda o que mudou no jogo, não aceita toque e só se redesenha
+## no fim.
+var dancing: bool = false:
+	set(value):
+		if value == dancing:
+			return
+		dancing = value
+		_shield.visible = value
+		if value:
+			_relay.stop()
+			_aside.stop()
+			_cancel_drag()
+			_hand.rest()
+		elif _shown:
+			_dance_over()
 
 var _anim := HomeAnim.new()
+var _shield := Control.new()  # segura os toques durante a dança
+var _hand := GuideHand.new()
+var _hand_go := false         # a mãozinha do Ir desta abertura (só na primeira vez que a pessoa vem aqui)
+var _folded := false          # balão, pessoa e rostos saíram: voltam no fim da dança
+var _flying := false          # quem estava na faixa vem voando para o meio
+var _rise := RISE
 var _home := TextureRect.new()
 var _soft := TextureRect.new()
 var _rays := TextureRect.new()
@@ -27,9 +53,9 @@ var _animator: PetAnimator
 var _clip := Control.new()   # recorte da pessoa: nada aparece abaixo do balão
 var _sway_box := Control.new()
 var _person := TextureRect.new()
-var _balloon := MissionBalloon.new()
+var balloon := MissionBalloon.new()
 var _faces := MissionFaces.new()
-var _road := MissionRoad.new()
+var road := MissionRoad.new()
 var _relay := Timer.new()
 var _aside := Timer.new()
 var _next_step: Control
@@ -90,25 +116,31 @@ func _init() -> void:
 	_clip.add_child(_sway_box)
 	_dress(_person, _sway_box, "Person")
 	_person.visible = false
-	add_child(_balloon)
-	_balloon.action.connect(_on_action)
-	_balloon.turned.connect(func(direction: int) -> void: _turn(direction))
-	_balloon.more.connect(_on_more)
-	_balloon.slot_tapped.connect(_on_slot)
-	_balloon.prize_tapped.connect(_on_prize)
-	_balloon.tag_tapped.connect(_on_tag)
-	_balloon.gui_input.connect(func(event: InputEvent) -> void: _pointer(event, "balloon"))
+	add_child(balloon)
+	balloon.action.connect(_on_action)
+	balloon.turned.connect(func(direction: int) -> void: _turn(direction))
+	balloon.more.connect(_on_more)
+	balloon.slot_tapped.connect(_on_slot)
+	balloon.prize_tapped.connect(_on_prize)
+	balloon.tag_tapped.connect(_on_tag)
+	balloon.gui_input.connect(func(event: InputEvent) -> void: _pointer(event, "balloon"))
 	add_child(_faces)
 	_faces.picked.connect(_on_face)
-	add_child(_road)
-	_road.box_tapped.connect(func() -> void: _select("box"))
+	add_child(road)
+	road.box_tapped.connect(func() -> void: _select("box"))
+	_hand.name = "MissionHand"
+	add_child(_hand)
+	_shield.name = "DanceShield"
+	_shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shield.visible = false
+	add_child(_shield)
 	for timer: Timer in [_relay, _aside]:
 		timer.one_shot = true
 		add_child(timer)
 	_relay.wait_time = RELAY
 	_relay.timeout.connect(_on_relay)
 	_aside.wait_time = ASIDE
-	_aside.timeout.connect(func() -> void: _balloon.phrase(str(_content.get("text", ""))))
+	_aside.timeout.connect(func() -> void: balloon.phrase(str(_content.get("text", ""))))
 	set_process(false)
 
 
@@ -129,7 +161,7 @@ func _ready() -> void:
 
 ## Mostra um pedido: a chave do `QuestBoard` ("quest:<id>", "today", "weekly:<id>"...) ou "prizes" (os prêmios).
 func show_request(key: String) -> void:
-	if not _shown:
+	if not _shown or dancing:
 		_want = key
 		return
 	var wanted := _wanted(key, _read())
@@ -173,11 +205,12 @@ func _open() -> void:
 	_place()
 	_watch_next_step()
 	_content = {}
-	_balloon.visible = false
-	_balloon.position = _layout.balloon
+	balloon.visible = false
+	balloon.position = _layout.balloon
 	_mid = ""
 	_mid_art = null
 	_person.visible = false
+	_folded = false
 	_hide_tiro()
 	var data := _read()
 	var wanted := _wanted(_want, data) if _want != "" else ""
@@ -194,12 +227,16 @@ func _open() -> void:
 	else:
 		_soft.modulate.a = 1.0
 	_faces.enter(190.0)
-	_road.enter()
+	road.enter()
 	_wake()
 
 
 ## A tela sumiu: tudo que estava no meio do caminho morre; reabrir monta o estado de novo.
 func _close() -> void:
+	MissionDance.of(self).cut(self)
+	dancing = false
+	_stop_flying()
+	_hand.rest()
 	for key: StringName in [&"soft", &"person", &"tiro", &"rays"]:
 		_anim.stop(key)
 	_relay.stop()
@@ -227,7 +264,7 @@ func _watch_next_step() -> void:
 
 ## A faixa do HUD falando (uma lição) toma o lugar da trilha: nunca as duas.
 func _sync_road() -> void:
-	_road.visible = _next_step == null or not is_instance_valid(_next_step) or not _next_step.is_visible_in_tree()
+	road.visible = _next_step == null or not is_instance_valid(_next_step) or not _next_step.is_visible_in_tree()
 
 
 func _queue() -> void:
@@ -238,7 +275,7 @@ func _queue() -> void:
 
 func _flush() -> void:
 	_queued = false
-	if _shown:
+	if _shown and not dancing:
 		_refresh()
 
 
@@ -381,7 +418,7 @@ func _forget_talk() -> void:
 
 ## A escolha da pessoa (rosto, seta, arrasto, caixinha). Um prêmio com outros esperando vira "todas".
 func _select(key: String, mode: String = "") -> void:
-	if not _shown:
+	if not _shown or dancing:
 		_want = key
 		return
 	var data := _read()
@@ -421,12 +458,13 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 		_news_since = Time.get_ticks_msec()
 	_npc = str(view.npc)
 	_set_faces(data)
-	var road := GameState.story_road()
-	var complete := int(road.need) == 0
-	_road.set_road(0 if complete else int(road.chapter), int(road.have), int(road.need), bool(road.box))
+	var walked := GameState.story_road()
+	var complete := int(walked.need) == 0
+	road.set_road(0 if complete else int(walked.chapter), int(walked.have), int(walked.need), bool(walked.box))
 	_sync_road()
 	_set_mid(mid, art, mode == "enter")
-	_set_balloon(view.content, mode)
+	# Quem vem voando da faixa chega primeiro: o balão sobe vazio e fala depois.
+	_set_balloon(view.content, "enter:150" if mode == "enter" and _flying else mode)
 	if same and changed and not mode.begins_with("deal") and _person.visible and not _anim.busy(&"person"):
 		_hop()
 	_set_rays(bool(view.content.get("gold", false)))
@@ -435,7 +473,31 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 			_relay.start()
 	else:
 		_relay.stop()
+	_point()
 	_wake()
+
+
+## A mãozinha, uma só: o prêmio e a caixinha que esperam, e o Ir na primeira vez aqui. Com uma lição na tela, nada.
+func _point() -> void:
+	var kind := str(_content.get("btn", ""))
+	var late := 0.0
+	if _sel == "box":
+		late = HAND_BOX
+	elif bool(_content.get("gold", false)):
+		late = HAND_PRIZE
+	elif kind == "go" and not _sel.begins_with("news:"):
+		if not GameState.progress.seen.has("ui:missions_hand"):
+			_hand_go = true
+			GameState.mark_seen.call_deferred(["ui:missions_hand"] as Array[String])
+		late = HAND_GO if _hand_go else 0.0
+	var step := _next_step as NextStep
+	if late <= 0.0 or (step != null and step.has_voice()):
+		_hand.rest()
+		return
+	# O dedo aponta a parte de baixo do botão, para não cobrir as letras.
+	_hand.tap(func() -> Vector2:
+		var rect := balloon.rect_of("BalloonGo")
+		return rect.position + rect.size * Vector2(0.5, 0.8) - global_position, late)
 
 
 ## {npc (dona), mid (quem aparece), art, content (o balão)}
@@ -592,6 +654,7 @@ func _set_faces(data: Dictionary) -> void:
 func _set_mid(who: String, art: Texture2D, entering: bool) -> void:
 	if who == _mid and art == _mid_art:
 		return
+	_stop_flying()
 	var old := _mid
 	_mid = who
 	_mid_art = art
@@ -609,8 +672,32 @@ func _set_mid(who: String, art: Texture2D, entering: bool) -> void:
 		_show_tiro()
 	elif _person.visible and not entering:
 		_sink(_arrive_person)
-	else:
-		_arrive_person()
+	elif not entering or not _fly_in():
+		_arrive_person(150.0 if old == "tiro" else 0.0)
+
+
+## Quem estava falando na faixa pula de lá para o meio, em vez de subir de baixo.
+func _fly_in() -> bool:
+	_put_person()
+	if not MissionDance.of(self).arrive(_mid, person_rect(), _on_landed):
+		return false
+	_flying = true
+	_person.visible = false
+	return true
+
+
+func _on_landed() -> void:
+	if not _flying:
+		return
+	_flying = false
+	_person.visible = true
+	_wake()
+
+
+func _stop_flying() -> void:
+	if _flying:
+		MissionFx.of(self).clear()
+		_on_landed()
 
 
 func _sink(done: Callable) -> void:
@@ -621,16 +708,16 @@ func _sink(done: Callable) -> void:
 		_person.position.y = lerpf(from, to, p), HomeAnim.EASE_IN, 0.0, done)
 
 
-func _arrive_person() -> void:
+func _arrive_person(delay: float = 0.0) -> void:
 	_put_person()
 	if not _person.visible:
 		return
 	var home: Vector2 = _person.get_meta("home")
 	var height := _person.size.y
-	_anim.run(&"person", 480 if _mid == "news" else 440, func(p: float) -> void:
+	_anim.run(&"person", 480.0 if _mid == "news" else _rise, func(p: float) -> void:
 		var at := [0.0, 0.6, 0.82, 1.0]
 		_person.position.y = home.y + height * float(HomeAnim.keys(at, [1.05, -0.06, 0.01, 0.0], p))
-		_person.rotation_degrees = float(HomeAnim.keys(at, [0.0, -3.0, 2.0, 0.0], p)))
+		_person.rotation_degrees = float(HomeAnim.keys(at, [0.0, -3.0, 2.0, 0.0], p)), HomeAnim.EASE_OUT, delay)
 
 
 ## Põe a textura de quem está no meio, já no lugar final.
@@ -642,22 +729,25 @@ func _put_person() -> void:
 		return
 	_person.texture = texture
 	_person.texture_filter = UiKit.filter_for(texture)
-	var hp: float = _layout.hp
-	var native := texture.get_size()
-	var rect: Rect2
-	if _mid == "news":
-		var shown := native * minf(NEWS_H / native.y, NEWS_W / native.x)
-		# A base fica 14 px abaixo do topo do balão.
-		rect = Rect2(Vector2(180.0 - shown.x / 2.0, MissionLayout.OVERHANG + hp - 16.0 - shown.y), shown)
-	else:
-		var width := hp * native.x / native.y
-		rect = Rect2(Vector2(180.0 - width / 2.0 + float(QuestArt.look(_mid).dx), MissionLayout.OVERHANG), Vector2(width, hp))
+	var rect := _seat(_mid, texture)
 	_person.size = rect.size
 	_person.position = rect.position
 	_person.pivot_offset = Vector2(rect.size.x / 2.0, rect.size.y)
 	_person.rotation = 0.0
 	_person.scale = Vector2.ONE
 	_person.set_meta("home", rect.position)
+
+
+## O lugar parado de alguém (ou do desenho da novidade), dentro do recorte.
+func _seat(who: String, texture: Texture2D) -> Rect2:
+	var hp: float = _layout.hp
+	var native := texture.get_size()
+	if who == "news":
+		var shown := native * minf(NEWS_H / native.y, NEWS_W / native.x)
+		# A base fica 14 px abaixo do topo do balão.
+		return Rect2(Vector2(180.0 - shown.x / 2.0, MissionLayout.OVERHANG + hp - 16.0 - shown.y), shown)
+	var width := hp * native.x / native.y
+	return Rect2(Vector2(180.0 - width / 2.0 + float(QuestArt.look(who).dx), MissionLayout.OVERHANG), Vector2(width, hp))
 
 
 ## Movimentos da pessoa no lugar: quadros-chave de y, giro e escala (os do protótipo).
@@ -678,8 +768,8 @@ func _hop() -> void:
 
 
 ## Alegria (tocar em quem está esperando o Pegar).
-func _joy() -> void:
-	_act(560, [0.0, 0.28, 0.54, 0.78, 1.0], [0.0, -15.0, 0.0, -7.0, 0.0], [0.0, -4.0, 0.0, 3.0, 0.0],
+func _joy(ms: float = 560.0) -> void:
+	_act(ms, [0.0, 0.28, 0.54, 0.78, 1.0], [0.0, -15.0, 0.0, -7.0, 0.0], [0.0, -4.0, 0.0, 3.0, 0.0],
 		[Vector2.ONE, Vector2.ONE, Vector2(1.04, 0.95), Vector2.ONE, Vector2.ONE])
 
 
@@ -731,7 +821,7 @@ func _hide_tiro() -> void:
 # --- Balão, raios e revezamento -----------------------------------------------------------------------------
 
 func _set_balloon(content: Dictionary, mode: String) -> void:
-	if content == _content and mode != "enter":
+	if content == _content and not mode.begins_with("enter"):
 		return
 	if str(content.key) != str(_content.get("key", "")) or str(content.btn) != str(_content.get("btn", "")):
 		_lock = Time.get_ticks_msec() + LOCK_MS
@@ -740,9 +830,9 @@ func _set_balloon(content: Dictionary, mode: String) -> void:
 	renamed["name"] = _content.get("name", "")
 	# Só o nome mudou (revezamento): o balão fica.
 	if str(content.key) == "*" and renamed == _content:
-		_balloon.rename(str(content.name))
+		balloon.rename(str(content.name))
 	else:
-		_balloon.set_content(content, mode)
+		balloon.set_content(content, mode)
 	_content = content
 
 
@@ -798,12 +888,13 @@ func _go() -> void:
 	if QuestBoard.target(entry, step).is_empty():
 		QuestActions.go(entry, step)
 	else:
+		QuestBoard.follow(str(entry.key))
 		_leave_to(QuestActions.go.bind(entry, step))
 
 
-## Sair daqui para onde o pedido leva (a etapa seguinte faz a pessoa voar até a faixa antes).
+## Sair daqui para onde o pedido leva: quem pediu voa até a faixa e o lugar se abre por trás.
 func _leave_to(leave: Callable) -> void:
-	leave.call()
+	MissionDance.of(self).go(self, leave)
 
 
 func _give() -> void:
@@ -811,7 +902,7 @@ func _give() -> void:
 	if entry.is_empty():
 		return
 	_prefer_story = bool(entry.bone)
-	QuestActions.give(entry, _balloon_center())
+	QuestActions.deliver(entry, MissionDance.PageStage.new(self))
 
 
 func _claim() -> void:
@@ -824,28 +915,19 @@ func _claim() -> void:
 	_collect(ids)
 
 
-## Pegar os prêmios à vista (nunca a caixinha). A etapa seguinte troca o voo.
+## Pegar os prêmios à vista (nunca a caixinha).
 func _collect(ids: Array[String]) -> void:
-	if ids.is_empty():
-		return
-	var origin := _balloon_center()
-	_prefer_story = GameState.prizes_waiting().any(func(entry: Dictionary) -> bool:
-		return str(entry.id) in ids and bool(entry.bone))
-	var result := GameState.take_prizes(ids)
-	if not result.is_empty():
-		Events.items_gained.emit(result.items, int(result.coins), origin)
+	var coins := 0
+	for entry: Dictionary in GameState.prizes_waiting():
+		if str(entry.id) in ids:
+			coins += int((entry.rewards as Dictionary).get("coins", 0))
+			_prefer_story = _prefer_story or bool(entry.bone)
+	if not ids.is_empty():
+		MissionDance.of(self).collect(MissionDance.PageStage.new(self), coins, GameState.take_prizes.bind(ids))
 
 
-## Abrir a caixinha do capítulo (a etapa seguinte faz a caixa grande).
 func _open_box() -> void:
-	var origin := _balloon_center()
-	var result := GameState.open_chapter_box()
-	if not result.is_empty():
-		Events.items_gained.emit(result.items, int(result.coins), origin)
-
-
-func _balloon_center() -> Vector2:
-	return _balloon.get_global_rect().get_center()
+	MissionDance.of(self).open_box(MissionDance.PageStage.new(self))
 
 
 ## A seta da conversa. No último pedaço, a fala fica vista.
@@ -870,12 +952,12 @@ func _on_slot(index: int) -> void:
 	var entry := QuestBoard.request(_sel)
 	if entry.is_empty() or index >= entry.steps.size():
 		return
-	var slot := _balloon.find_child("Slot_%d" % index, true, false) as Control
+	var slot := balloon.find_child("Slot_%d" % index, true, false) as Control
 	_bump(slot)
 	if bool(entry.steps[index].done) or index == _step_of(entry):
 		return
 	_steps[_sel] = index
-	_balloon.phrase(str(entry.steps[index].text))
+	balloon.phrase(str(entry.steps[index].text))
 	_refresh()
 
 
@@ -890,12 +972,12 @@ func _bump(node: Control) -> void:
 func _say(text: String) -> void:
 	if text == "" or bool(_content.get("chat", false)):
 		return
-	_balloon.phrase(text)
+	balloon.phrase(text)
 	_aside.start()
 
 
 func _on_prize() -> void:
-	_bump(_balloon.find_child("BalloonPrize", true, false) as Control)
+	_bump(balloon.find_child("BalloonPrize", true, false) as Control)
 	_say(QuestArt.prize_words(_content.get("prizes", [])))
 
 
@@ -973,7 +1055,7 @@ func _turn(direction: int, from: float = 0.0) -> void:
 	var at := cards.find(_sel)
 	if cards.size() < 2 or at < 0:
 		return
-	(_balloon.find_child("BalloonHolder", true, false) as Control).position.x = from
+	(balloon.find_child("BalloonHolder", true, false) as Control).position.x = from
 	_select(cards[posmod(at + direction, cards.size())], "deal:%d" % direction)
 
 
@@ -981,11 +1063,11 @@ func _turn(direction: int, from: float = 0.0) -> void:
 func _cancel_drag() -> void:
 	_drag_from = ""
 	_drag_move = ""
-	_anim.stop([_balloon.get_instance_id(), ^"position"])
+	_anim.stop([balloon.get_instance_id(), ^"position"])
 	_anim.stop([_sway_box.get_instance_id(), ^"position:x"])
 	_sway_box.position.x = 0.0
 	if not _layout.is_empty():
-		_balloon.position = _layout.balloon
+		balloon.position = _layout.balloon
 
 
 func _notification(what: int) -> void:
@@ -1007,7 +1089,7 @@ func _pointer(event: InputEvent, source: String) -> void:
 			return
 		if event.pressed:
 			# O balão deixa o toque passar: quem cuida dele é o sinal do próprio balão.
-			if source == "page" and _balloon.visible and Rect2(_balloon.position, _balloon.size).has_point(at):
+			if source == "page" and balloon.visible and Rect2(balloon.position, balloon.size).has_point(at):
 				return
 			if _drag_from != "":
 				_cancel_drag()
@@ -1033,7 +1115,7 @@ func _pointer(event: InputEvent, source: String) -> void:
 		else:
 			return
 	if _drag_move == "balloon":
-		_balloon.position.x = (_layout.balloon as Vector2).x + dx * 0.6
+		balloon.position.x = (_layout.balloon as Vector2).x + dx * 0.6
 	else:
 		_sway_box.position.x = dx * 0.55
 
@@ -1048,11 +1130,11 @@ func _release(at: Vector2) -> void:
 	var direction := 1 if dx < 0.0 else -1
 	if move == "balloon":
 		if far:
-			var from := _balloon.position.x - (_layout.balloon as Vector2).x
-			_balloon.position = _layout.balloon
+			var from := balloon.position.x - (_layout.balloon as Vector2).x
+			balloon.position = _layout.balloon
 			_turn(direction, from)
 		else:
-			_anim.to(_balloon, ^"position", _layout.balloon, 200, HomeAnim.EASE_OUT)
+			_anim.to(balloon, ^"position", _layout.balloon, 200, HomeAnim.EASE_OUT)
 	elif move == "person":
 		_anim.to(_sway_box, ^"position:x", 0.0, 200, HomeAnim.EASE_OUT)
 		if far:
@@ -1073,6 +1155,109 @@ func _release(at: Vector2) -> void:
 			_on_more()
 		elif _drag_start.y < float(_layout.ptop):
 			_hello()
+
+
+# --- O que a dança dos prêmios pede (`MissionDance.PageStage`) --------------------------------------------------
+
+## Quem está no meio: a pessoa, "tiro" ou "news".
+func who() -> String:
+	return _mid
+
+
+## O lugar parado de quem está no meio, na tela (sem o balanço).
+func person_rect() -> Rect2:
+	var rect := Rect2(Vector2(180.0 - float(_layout.hp) * 0.4, MissionLayout.OVERHANG), Vector2(float(_layout.hp) * 0.8, _layout.hp))
+	if _mid != "tiro" and _mid_art != null:
+		rect = _seat(_mid, _mid_art)
+	return Rect2(_clip.global_position + rect.position, rect.size)
+
+
+## No meio da fila de carimbos: um desce, o outro sobe, e a etiqueta e o rosto escolhido acompanham.
+func turn_to(npc: String) -> void:
+	_npc = npc
+	_rise = 300.0
+	_set_mid(npc, null if npc == "tiro" else QuestArt.person(npc), false)
+	_rise = RISE
+	_faces.select(npc)
+	_anim.run(&"rename", 170, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, func() -> void:
+		balloon.rename(str(QuestArt.look(npc).tag)))
+
+
+func joy() -> void:
+	if _mid == "tiro":
+		if _animator != null:
+			_animator.react(&"pet")
+	else:
+		_joy(620.0)
+
+
+## Saiu pelo Ir: balão e rostos descem, a trilha vira a faixa e a sala clareia. `flies` = a pessoa já foi voando.
+func fold(flies: bool) -> void:
+	clear_middle(flies)
+	road.fold()
+	var light := _soft.modulate.a
+	_anim.run(&"soft", 190, func(p: float) -> void: _soft.modulate.a = light * (1.0 - p), HomeAnim.EASE)
+
+
+## O meio fica livre (a caixinha vem, ou você foi embora).
+func clear_middle(flies: bool = false) -> void:
+	_folded = true
+	balloon.leave()
+	_faces.leave()
+	_set_rays(false)
+	if _mid == "tiro":
+		_leave_tiro()
+	elif flies:
+		_anim.stop(&"person")
+		_person.visible = false
+	elif _person.visible:
+		_sink(func() -> void:
+			_sinking = false
+			_person.visible = false)
+	_mid = ""
+	_mid_art = null
+
+
+## Onde a novidade fica no meio, na tela.
+func news_rect(art: Texture2D) -> Rect2:
+	var rect := _seat("news", art)
+	return Rect2(_clip.global_position + rect.position, rect.size)
+
+
+## A novidade chegou voando: já está no lugar.
+func put_news(art: Texture2D) -> void:
+	_anim.stop(&"person")
+	_mid = "news"
+	_mid_art = art
+	_put_person()
+
+
+## Cortada no meio: cada peça no estado final, já.
+func settle() -> void:
+	for key: StringName in [&"soft", &"person", &"rename"]:
+		_anim.stop(key)
+	_soft.modulate.a = 1.0
+	road.settle()
+	_sinking = false
+	if _mid == "" or _mid == "tiro":
+		_person.visible = false
+	else:
+		_put_person()
+
+
+## Acabou: o que mudou enquanto ela corria aparece agora, e o que saiu volta.
+func _dance_over() -> void:
+	_content = {}
+	if _folded:
+		_folded = false
+		_faces.enter()
+		road.enter()
+		_soft.modulate.a = 1.0
+	_refresh()
+	if _want != "":
+		var wanted := _want
+		_want = ""
+		show_request(wanted)
 
 
 # --- Lugar e movimento contínuo ------------------------------------------------------------------------------
@@ -1102,9 +1287,9 @@ func _place() -> void:
 	_clip.size = box.size
 	_sway_box.size = box.size
 	_sway_box.pivot_offset = Vector2(180.0, box.size.y)
-	_balloon.position = _layout.balloon
+	balloon.position = _layout.balloon
 	_faces.position = Vector2(x0, _layout.faces_y)
-	_road.position = (_layout.road as Rect2).position
+	road.position = (_layout.road as Rect2).position
 	if _person.visible:
 		_anim.stop(&"person")
 		_put_person()

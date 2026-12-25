@@ -54,6 +54,10 @@ func _run() -> void:
 	main.call("show_screen", &"tasks")
 	await frames()
 	check(main.get("_tasks_badge").text == "1", "uma missão pronta, sem duplicar (veio %s)" % main.get("_tasks_badge").text)
+	check(main.get("_current_screen") == &"pet", "aba que a história ainda não liberou: fica no Tiro")
+	((main.get("_tabs") as Dictionary)[&"tasks"] as Control).visible = true
+	main.call("show_screen", &"tasks")
+	await frames()
 	check(not main.get("_tasks_badge").visible, "na própria aba o selo se esconde")
 	main.call("show_screen", &"pet")
 	await frames()
@@ -125,8 +129,8 @@ func _run() -> void:
 	worlds.call("show_map")
 	await frames()
 	var house: Control = main.find_child("WorldCard_house", true, false)
+	state.get("progress").claimed_quests.erase("welcome")  # o relógio do jogo já pode tê-la concluído nestes quadros
 	house.call("refresh", "farm")
-	await frames()
 	for category: String in ["rewards", "collections", "finds"]:
 		var row: Control = house.find_child("WorldStatus_" + category, true, false)
 		check(row != null, "cartão mostra categoria " + category)

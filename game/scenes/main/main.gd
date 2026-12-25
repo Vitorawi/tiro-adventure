@@ -374,7 +374,7 @@ func card_waiting() -> bool:
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
 func notice_blocked() -> bool:
-	return CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
+	return MissionDance.holds_notices(self) or CookTogether.current() != null or TrickLesson.current() != null or is_instance_valid(YardPlay.current) or is_instance_valid(LeashWalk.current) or LakeGame.running() or _card_open() or not _modal_queue.is_empty()
 
 
 ## O aviso sai na faixa do topo (abas Tiro, Mapa e Missões livres) ou embaixo (Mochila, folha, painel, bandeja ou
@@ -642,6 +642,7 @@ func show_screen(id: StringName) -> void:
 	if id != &"pet" and _tabs.has(id) and not (_tabs[id] as Control).visible:
 		id = &"pet"
 	_hud.set_row2_right(null)
+	var before := _current_screen
 	_current_screen = id
 	# Na aba Tiro as peças flutuam: sem encaixar no pixel, senão andam aos saltos.
 	get_viewport().snap_2d_transforms_to_pixel = id != &"pet"
@@ -660,6 +661,31 @@ func show_screen(id: StringName) -> void:
 	%PetScreen.sync_hud()
 	if _pet_dot != null: _refresh_tasks_badge()
 	_check_row2()
+	_reveal(before, id)
+
+
+## Do Tiro ou de Missões para o Mapa, o lugar se abre por trás da sala; de Missões para o Tiro, ele só aparece.
+func _reveal(before: StringName, id: StringName) -> void:
+	if before == id or before == &"" or Motion.reduced:
+		return
+	var dance := MissionDance.of(self)
+	dance.settle_reveal(%WorldsScreen, %WorldsScreen.world_holder())
+	dance.settle_reveal(%PetScreen, null)
+	if id == &"map" and before in [&"pet", &"tasks"]:
+		dance.reveal(%WorldsScreen, %WorldsScreen.world_holder())
+	elif id == &"pet" and before == &"tasks":
+		dance.reveal(%PetScreen, null)
+
+
+## A caixinha do capítulo tem a tela só para ela: as abas descem, e voltam.
+func slide_tabs(down: bool) -> void:
+	var to := 130.0 if down else 0.0
+	_need_food_anim()
+	if Motion.reduced:
+		_food_anim.stop([get_instance_id(), ^"_bar_down"])
+		_bar_down = to
+	else:
+		_food_anim.to(self, ^"_bar_down", to, 300.0 if down else 340.0, HomeAnim.EASE_IN if down else HomeAnim.EASE_OUT)
 
 
 ## A aba Mapa retoma o mundo; tocar de novo abre o carrossel.

@@ -411,6 +411,13 @@ func _box() -> void:
 	await _tap_at(point)
 	await _tap_at(point)
 	check(_coins() == coins + reward and (state.call("chapter_box") as Dictionary).is_empty(), "Abrir paga uma vez (%d de %d)" % [_coins() - coins, reward])
+	# A caixa grande fica aberta até um toque (M3, seção 6); o toque duplo de quem abriu não a fecha.
+	var scene := main.get_node("MissionBox") as Control
+	check(scene.visible, "a caixa grande à vista")
+	await create_timer(0.7).timeout
+	await _tap_at(Vector2(root.size) / 2.0)
+	await _wait(6)
+	check(not scene.visible, "um toque fecha")
 	check((state.get("news") as Array).has("chapter:%d" % chapter) and strip.call("state") == "news", "e a novidade do próximo capítulo entra")
 
 
@@ -520,6 +527,11 @@ func _animated() -> void:
 	var point := _part("StepClaim").get_global_rect().get_center()
 	await _tap_at(point)
 	await _tap_at(point)
-	await create_timer(1.2).timeout
+	check(_coins() == coins + 9, "com animação paga no toque")
+	for i in 600:
+		if not bool(strip.get("dancing")):
+			break
+		await process_frame
+	check(not bool(strip.get("dancing")), "a dança do prêmio acaba")
 	check(_coins() == coins + 9, "com animação também paga uma vez (%d)" % (_coins() - coins))
 	motion.set("reduced", true)

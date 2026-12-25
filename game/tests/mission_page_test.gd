@@ -116,6 +116,21 @@ func close() -> void:
 	await frames()
 
 
+## Toca no meio da tela enquanto a caixinha grande está aberta e espera a dança dos prêmios acabar.
+func dance_done(limit: float = 14.0) -> void:
+	var until := Time.get_ticks_msec() + int(limit * 1000.0)
+	while Time.get_ticks_msec() < until:
+		var box := main.get_node_or_null("MissionBox") as Control
+		if box != null and box.visible:
+			await wait(0.65)
+			await tap_at(Vector2(root.size) / 2.0)
+		elif not bool(page.get("dancing")):
+			break
+		await process_frame
+	check(not bool(page.get("dancing")), "a dança acaba")
+	await frames(4)
+
+
 func balloon() -> Control:
 	return page.find_child("MissionBalloon", true, false)
 
@@ -486,6 +501,8 @@ func _box() -> void:
 	await tap("BalloonGo")
 	await frames(4)
 	check(state.chapter_box().is_empty(), "Abrir abre a caixinha")
+	check((main.get_node("MissionBox") as Control).visible, "a caixa grande no meio, até um toque")
+	await dance_done()
 	check(str(content().key).begins_with("news:"), "e vem a novidade: %s" % str(content().key))
 	await close()
 
@@ -667,8 +684,10 @@ func _rush() -> void:
 		await process_frame
 	await wait(0.06)  # uma pessoa descendo
 	await tap("BalloonGo")
-	await wait(1.2)
+	await frames(2)
 	check(state.prizes_waiting().is_empty(), "pegou no meio do revezamento")
+	await dance_done()
+	await wait(0.8)
 	await _matches("depois do revezamento")
 	await close()
 	await at_chapter(12)
@@ -685,6 +704,7 @@ func _rush() -> void:
 		if not bool(content().get("gold", false)):
 			break
 		await tap("BalloonGo")
+		await dance_done()
 	await wait(1.0)
 	check(state.chapter_box().is_empty() and state.prizes_waiting().is_empty(), "pegou e abriu em sequência")
 	await _matches("depois da caixinha")

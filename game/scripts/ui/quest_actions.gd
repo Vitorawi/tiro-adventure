@@ -49,6 +49,29 @@ static func give(entry: Dictionary, origin: Vector2) -> void:
 	ProgressionUi.claim_quest_fx(str(entry.quest), origin)
 
 
+## Dar, na faixa ou na tela: o que ele quer voa até ele, o `GameState` entrega e paga, e o prêmio sai na mesma dança.
+static func deliver(entry: Dictionary, stage: MissionDance.Stage) -> void:
+	if entry.is_empty():
+		return
+	var step: Dictionary = entry.steps[entry.now]
+	if str(step.goal.get("type", "")) == "week_delivered":
+		give_to_tiro(str(step.goal.key), stage.chest())
+		return
+	var id := str(entry.quest)
+	var error := GameState.quest_error(id)
+	if error != "":
+		Events.notice_requested.emit("error", error, "")
+		return
+	var prize := {"id": "quest:" + id, "kind": "quest", "npc": str(entry.npc), "title": "", "quest": id, "bone": bool(entry.bone),
+		"rewards": (Database.quests[id].get("rewards", {}) as Dictionary).duplicate(true)}
+	MissionDance.of(stage.owner).give(stage, QuestArt.goal(step.goal), int(step.need), int(prize.rewards.get("coins", 0)), func() -> Dictionary:
+		if GameState.claim_quest(id) != "":
+			return {}
+		var paid := PrizeQueue.total([prize])
+		paid["entries"] = [prize]
+		return paid)
+
+
 static func give_to_tiro(item: String, origin: Vector2) -> void:
 	Events.screen_requested.emit(&"pet")
 	GrowthUi.give(item, origin)

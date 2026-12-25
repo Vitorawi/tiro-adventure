@@ -14,6 +14,7 @@ const FOOT := Vector2(140.0, 273.6)
 const BASE_UP := 190.0  # do pé da caixa ao pé da tela
 const RAYS := 760.0
 const SHAKE_EVERY := 1.5
+const CALM := 600
 const LID := [0.2, 0.7, 0.6, 1.0]
 const COME := [0.4, 0.1, 0.3, 1.0]
 const DIM_CODE := "shader_type canvas_item;
@@ -35,6 +36,7 @@ var _bottom := TextureRect.new()
 var _lid := TextureRect.new()
 var _home := Vector2.ZERO
 var _waiting := false
+var _opened := 0  # o toque duplo de quem abriu não fecha o que acabou de sair
 var _shake := 0.0
 
 
@@ -156,6 +158,7 @@ func _process(delta: float) -> void:
 ## A tampa voa, os raios giram e a caixa amassa e volta.
 func open() -> void:
 	_waiting = false
+	_opened = Time.get_ticks_msec()
 	set_process(false)
 	Haptics.success()
 	_box.position = _home
@@ -202,4 +205,5 @@ func drop() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		tapped.emit()
+		if _waiting or Time.get_ticks_msec() - _opened > CALM:
+			tapped.emit()

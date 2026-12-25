@@ -100,7 +100,8 @@ func _run() -> void:
 	Motion.reduced = true
 	Input.emulate_mouse_from_touch = true
 	root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: destinations.append(world + ":" + place))
-	root.get_node("Events").items_gained.connect(func(_items: Dictionary, _coins: int, _origin: Vector2) -> void: gains += 1)
+	# Na tela de Missões o prêmio voa pela dança (M3): quem conta a entrega é o aviso do `GameState`.
+	root.get_node("Events").prizes_taken.connect(func(_paid: Dictionary) -> void: gains += 1)
 	for resolution: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = resolution
 		await fresh()
