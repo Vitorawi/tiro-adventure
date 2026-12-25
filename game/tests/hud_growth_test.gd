@@ -86,8 +86,9 @@ func _run() -> void:
 		check_text(recipe)
 		recipe.free()
 	for id: String in db.get("progression").orders:
-		var detail: Control = load("res://scripts/ui/orders_ui.gd").call("_board", id, 356.0, Callable())
+		var detail := Control.new()
 		root.add_child(detail)
+		load("res://scripts/ui/orders_ui.gd").call("_detail", detail, id, Rect2(0, 0, 356, 190))
 		check_text(detail)
 		detail.free()
 	for id: String in db.get("projects").projects:
@@ -117,9 +118,10 @@ func _run() -> void:
 	check(state.call("requirement_error", {"growth": "explorer"}) == "", "Aventureiro faz caixa")
 	# Rotina atual da fazenda não concede momentos avulsos ao recebê-la.
 	state.call("reset")
-	state.call("dev_set_phase", "puppy")
+	state.call("dev_jump_to_chapter", 18)
 	state.get("dog").needs.hunger = 40
 	state.call("dev_restart_routines")
+	state.call("take_prizes")
 	var routine := {"period": state.call("routine_period", "daily"), "catalog": 2, "base": {}, "targets": {"harvest": 1}}
 	state.get("progress").routines["daily"] = routine
 	routine["ids"] = ["harvest"]
