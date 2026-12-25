@@ -9182,10 +9182,8 @@ func has_rod(id: String) -> bool:
 	return fishing.has_rod(id)
 
 
-## Vara em uso: a escolhida ou, sem escolha, a de maior nível ("" = nenhuma).
+## Vara em uso: sempre a melhor que a pessoa tem ("" = nenhuma).
 func current_rod() -> String:
-	if fishing.rod != "" and fishing.has_rod(fishing.rod):
-		return fishing.rod
 	var best := ""
 	var best_tier := -1
 	for id: String in fishing.rods:
@@ -9216,24 +9214,6 @@ func fishing_error() -> String:
 		return "Ele está dormindo"
 	if walking():
 		return away_text()
-	return ""
-
-
-func choose_rod_error(id: String) -> String:
-	if not fishing.has_rod(id):
-		return "Você ainda não tem essa vara"
-	return "Termine a pesca primeiro" if _fishing_busy() else ""
-
-
-func choose_rod(id: String) -> String:
-	var error := choose_rod_error(id)
-	if error != "":
-		return error
-	fishing.rod = id
-	var accepted: Array = Database.fishing.rods[id].baits
-	if fishing.bait != "" and fishing.bait not in accepted:
-		fishing.bait = ""
-	_changed()
 	return ""
 
 
@@ -9472,7 +9452,7 @@ func give_piece(id: String) -> bool:
 
 func choose_piece_error(id: String) -> String:
 	if id != "" and not fishing.pieces.has(id):
-		return "Você ainda não tem essa peça"
+		return "Você ainda não tem essa ajuda"
 	return "Termine a pesca primeiro" if _fishing_busy() else ""
 
 
@@ -9515,7 +9495,7 @@ func lake_cast_error(piece: String = "") -> String:
 	if error != "":
 		return error
 	if piece != "" and not fishing.pieces.has(piece):
-		return "Você ainda não tem essa peça"
+		return "Você ainda não tem essa ajuda"
 	return ""
 
 
@@ -10096,7 +10076,9 @@ func dev_lake_ready(level: int, rod: String = "bamboo_rod", bait: String = "bait
 	_lake = {}
 	fishing.cast = {}
 	give_rod(rod)
-	fishing.rod = rod
+	# Só as varas até a escolhida (a lagoa usa sempre a melhor).
+	var tier := int(Database.fishing.rods[rod].tier)
+	fishing.rods = fishing.rods.filter(func(id: String) -> bool: return int(Database.fishing.rods[id].tier) <= tier)
 	fishing.bait = bait
 	inventory.add(bait, maxi(0, 20 - inventory.count(bait)))
 	if piece != "":

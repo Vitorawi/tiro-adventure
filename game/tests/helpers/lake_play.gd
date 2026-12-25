@@ -5,7 +5,7 @@ extends RefCounted
 
 const MOTOR := "res://scripts/state/lake_fishing.gd"
 const BOT := "res://tests/helpers/lake_bot.gd"
-const SKILLS := {"beginner": "iniciante", "medium": "medio", "good": "bom"}
+const SKILLS := {"beginner": "iniciante", "medium": "medio", "good": "bom", "holder": "medio"}
 
 
 ## Perfil do robô pela habilidade (0..1) dos perfis do simulador.
@@ -13,7 +13,23 @@ static func profile(skill: float) -> String:
 	return "good" if skill >= 0.7 else "medium"
 
 
-## `opts`: bait (padrão: a escolhida, senão minhoca), species ("" = qualquer), piece, skill ("beginner"/"medium"/"good"), force,
+## Robô de um perfil; "holder" chama como o médio e na briga só segura (perde quase sempre).
+static func bot(skill: String) -> Object:
+	var one: Object = (load(BOT) as GDScript).new(str(SKILLS.get(skill, "bom")))
+	if skill == "holder":
+		one.fight = "so_segura"
+	return one
+
+
+## As fichas de quem já está na água no fundo da isca escolhida.
+static func near(state: Node, plan: Dictionary) -> Array:
+	if plan.is_empty():
+		return []
+	var band := str((load(MOTOR) as GDScript).call("data").bait_band[str(state.fishing.bait)])
+	return (plan.front[band] as Array).map(func(i: int) -> Dictionary: return plan.fish[i])
+
+
+## `opts`: bait (padrão: a escolhida, senão minhoca), species ("" = qualquer), piece, skill ("beginner"/"medium"/"good"/"holder"), force,
 ## chest (com `force`: o baú da pescaria é pego), legend (true = a lenda, quando ela ronda). Devolve o resultado do `lake_finish`
 ## mais {error, seconds}; `error` != "" = não houve pescaria. Com o robô, a espécie pedida é só uma preferência: outro peixe
 ## pode chegar antes.
@@ -59,9 +75,9 @@ static func fish(state: Node, opts: Dictionary = {}) -> Dictionary:
 				plan.fish[target].size_class = str(classes[i].id)
 	var run: Object = motor.call("new_run", plan)
 	if force.is_empty():
-		var bot: Object = (load(BOT) as GDScript).new(str(SKILLS.get(str(opts.get("skill", "good")), "bom")))
+		var player := bot(str(opts.get("skill", "good")))
 		while run.state == "lake" and run.seconds() < 90.0:
-			bot.think(run)
+			player.think(run)
 			run.step()
 			run.lake.events.clear()
 		if run.state == "lake":
@@ -72,7 +88,7 @@ static func fish(state: Node, opts: Dictionary = {}) -> Dictionary:
 			state.cancel_lake()
 			return {"error": error, "seconds": run.seconds()}
 		while not run.finished():
-			bot.think(run)
+			player.think(run)
 			run.step()
 			run.duel.events.clear()
 	else:

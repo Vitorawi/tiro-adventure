@@ -662,7 +662,7 @@
   "bloblo_big_tilapia": {
     "npc": "bloblo",
     "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Escolha a sombra maior e capriche.",
+    "dialogue": "Quero ver uma tilápia das grandes! Chame a maior e capriche.",
     "goals": [
       {
         "type": "stat",
@@ -1867,7 +1867,7 @@
     "kind": "line",
     "line": "almanac",
     "order": 20,
-    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → caixa de pesca"}
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → Ajuda"}
   },
   "almanac_legend": {
     "npc": "bloblo",
@@ -1971,7 +1971,7 @@
   "guide_angler_rod": {
     "npc": "guide",
     "name": "Vara do pescador",
-    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa e tem um nó a mais!",
+    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa!",
     "goals": [
       {
         "type": "stat",

@@ -4,7 +4,6 @@ extends RefCounted
 ## Só dados e consultas puras; as regras (lake_hook/lake_finish) ficam no GameState.
 
 var rods: Array[String] = []  ## varas possuídas, em ordem de chegada
-var rod: String = ""  ## vara escolhida ("" = a melhor)
 var bait: String = ""  ## última isca escolhida
 var xp: int = 0
 ## fish_id -> {best_cm, best_class, count, gigantes, perfects, first_at}
@@ -16,8 +15,8 @@ var bait_casts: Dictionary = {}  ## isca -> pescas com ela (garantia da históri
 var tutorial: Dictionary = {"step": 0, "done": false}
 var seq: int = 0  ## contador de partidas (entra na semente)
 # Lagoa viva (pesca v2): opcionais no save.
-var pieces: Array[String] = []  ## peças da vara possuídas
-var piece: String = ""  ## peça em uso ("" = nenhuma)
+var pieces: Array[String] = []  ## ajudas que a pessoa tem
+var piece: String = ""  ## ajuda em uso ("" = nenhuma)
 var known: Dictionary = {}  ## fish_id -> 1 fisgou, 2 pegou, 3 pegou com três patinhas
 var streak: int = 0  ## peixes seguidos sem escapar (sair da lagoa zera)
 var legends: Dictionary = {}  ## legend_id -> {count, best_at, day}
@@ -31,7 +30,6 @@ var lessons: Dictionary = {}  ## o que a tela já ensinou (chaves da `LakeLagoon
 
 func reset() -> void:
 	rods.clear()
-	rod = ""
 	bait = ""
 	xp = 0
 	records = {}
@@ -78,7 +76,7 @@ func shift_time(seconds: float) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"rods": rods.duplicate(), "rod": rod, "bait": bait, "xp": xp,
+		"rods": rods.duplicate(), "bait": bait, "xp": xp,
 		"records": records.duplicate(true), "cast": cast.duplicate(true),
 		"since_large": since_large, "bait_casts": bait_casts.duplicate(),
 		"tutorial": tutorial.duplicate(), "seq": seq,
@@ -93,7 +91,6 @@ func from_dict(data: Dictionary) -> void:
 	for id: Variant in data.get("rods", []):
 		if str(id) not in rods:
 			rods.append(str(id))
-	rod = str(data.get("rod", ""))
 	bait = str(data.get("bait", ""))
 	xp = maxi(0, int(data.get("xp", 0)))
 	var loaded: Dictionary = data.get("records", {})

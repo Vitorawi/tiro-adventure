@@ -222,15 +222,15 @@ static func _goal(goal: Dictionary, trail: Array[String]) -> Dictionary:
 			return describe("item", GameState.friend_like_item(id), 1, trail)
 		return result
 	if type == "stat" and key.begins_with("fish_size:"):
-		return _base(str(goal.get("label", "Peixe grande")), "Na lagoa, escolha a sombra maior: o tamanho é o do peixe que você vê.", Places.goal_target(goal), "Ir")
+		return _base(str(goal.get("label", "Peixe grande")), "Na lagoa, chame o peixe maior: o tamanho é o do peixe que você vê.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "almanac_open":
 		return _base(str(goal.get("label", "Almanaque")), "Na lagoa, toque no livro (ou Caderninho → Coleção → Peixes).", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "fish_piece":
-		return _base(str(goal.get("label", "Peças")), "O almanaque diz a peça de cada peixe. Escolha-a na caixa de pesca.", Places.goal_target(goal), "Ir")
+		return _base(str(goal.get("label", "Ajudas")), "O almanaque diz a ajuda de cada peixe. Na lagoa, toque em Ajuda e escolha.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key == "legend":
 		return _base(str(goal.get("label", "Lendas")), "Pesca nível 5: um vulto enorme aparece às vezes, uma vez por dia. Use massa de milho ou isca artificial.", Places.goal_target(goal), "Ir")
 	if type == "stat" and (key == "fish" or key.begins_with("fish:") or key.begins_with("fish_")):
-		return _base(str(goal.get("label", "Pescar")), "Na lagoa do Sítio: leve a isca até o peixe, toque na mordida e puxe para o lado contrário.", Places.goal_target(goal), "Ir")
+		return _base(str(goal.get("label", "Pescar")), "Na lagoa do Sítio: leve a isca até o peixe e siga a patinha dourada.", Places.goal_target(goal), "Ir")
 	if type == "stat" and key.begins_with("bought:"):
 		return _base(str(goal.get("label", "Comprar")), "Comprar na banca da vovó: aba Comprar, escolha o pacote e toque em Comprar.", Places.goal_target(goal), "Ir")
 	match type:

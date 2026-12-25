@@ -297,6 +297,11 @@ func _trial_outcome() -> Dictionary:
 			"piece": run.piece, "challenge": {}, "almanac": [], "new_floats": []}
 
 
+## Dá para descer a isca? Sem isca nenhuma a lagoa é só vitrine (a caixa diz onde conseguir).
+func can_drop() -> bool:
+	return trial != "" or not GameState.lake_plan().is_empty()
+
+
 # --- Isca e ajuda ---------------------------------------------------------------------------------------------------
 
 ## Escolheu uma isca na caixa. Devolve o motivo quando não dá (falta estoque ou vara), "" quando trocou.
@@ -357,6 +362,9 @@ func _show_card() -> void:
 	card.z_index = 60
 	add_child(card)
 	card.call("setup", self, outcome)
+	# O X fica por cima do cartão: dá para ir embora sem pescar de novo.
+	move_child(hud, -1)
+	hud.z_index = 70
 	hud.refresh()
 	guide.call("card", outcome)
 
@@ -365,6 +373,8 @@ func _close_card() -> void:
 	if is_instance_valid(card):
 		remove_child(card)
 		card.queue_free()
+		move_child(hud, scene.get_index() + 1)
+		hud.z_index = 40
 	card = null
 
 

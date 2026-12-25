@@ -3,6 +3,7 @@ extends SceneTree
 ## peixe com ervas (pelo brilhante) e o requisito do Mocinho. Relógio injetado e sem SaveManager.
 ## --headless --path game -s res://tests/fishing_rod3_test.gd
 
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 const T0 := 1900000000.0
 
 var failures := 0
@@ -142,8 +143,8 @@ func _lure_and_fish() -> void:
 		_inv().add("bait_lure", 2)
 		state.set("test_time", T0 + 1000.0 * i)
 		var plan: Dictionary = state.call("start_lake_cast", "")
-		for row: Dictionary in plan.get("fish", []):
-			if bool(row.ok) and not bool(row.legend):
+		for row: Dictionary in LakePlay.near(state, plan):
+			if not bool(row.legend):
 				seen[str(row.id)] = true
 		state.call("cancel_lake")
 	for id: String in ["fish_traira", "fish_tucunare", "fish_pintado"]:

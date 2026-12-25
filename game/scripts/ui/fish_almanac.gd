@@ -19,8 +19,6 @@ const BAND_FLOAT := {"raso": "float_leaf", "meio": "float_wave", "fundo": "float
 const ROD_SHORT := {"bamboo_rod": "Bambu", "reel_rod": "Molinete", "angler_rod": "Pescador"}
 const BAIT_SHORT := {"bait_worm": "Minhoca", "bait_dough": "Massa", "bait_lure": "Artificial", "golden_worm": "Minhoca gorda"}
 const LEGEND_NICK := {"legend_barriguda": "tambaqui gigante", "legend_relampago": "tucunaré prateado", "legend_vovo": "pintado velhinho"}
-## Versão curta da briga quando o texto do JSON não cabe em 3 linhas.
-const LEGEND_FIGHT := {"legend_barriguda": "Cabo de guerra, lodo e correnteza"}
 const INK := Color("4a2a10")
 const SOFT := Color("7a5430")
 const ORANGE := Color("a9500a")
@@ -600,11 +598,6 @@ func _make_page(id: String) -> Control:
 	return page
 
 
-static func _fight_text(id: String) -> String:
-	var text := str(LEGEND_FIGHT.get(id, Database.fishing.legends[id].fight))
-	return text.substr(0, 1).to_upper() + text.substr(1)
-
-
 static func _def(id: String) -> Dictionary:
 	if Database.fishing.get("legends", {}).has(id):
 		return Database.fishing.legends[id]
@@ -675,7 +668,7 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 	stroke.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(stroke)
 	if legend:
-		var cup := _pic(page, LakeArt.tex("trophy"), Rect2(262, y + 34.0, 36, 30), "PawRow")
+		var cup := _pic(page, LakeArt.tex("trophy"), Rect2(262, y + 32.0, 34, 28), "PawRow")
 		cup.modulate = Color.WHITE if level >= 2 else Color(0.35, 0.3, 0.3, 0.35)
 	else:
 		_paws(page, Vector2(240, y + 38.0), 20.0, level).name = "PawRow"
@@ -683,7 +676,7 @@ func _title(page: Control, entry: Dictionary, level: int, gap: float) -> void:
 		_use_button(page, id, y)
 
 
-## "Usar": deixa na linha a vara, a isca e a ajuda deste peixe.
+## "Usar": deixa na linha a isca e a ajuda deste peixe (a vara é sempre a melhor que a pessoa tem).
 func _use_button(page: Control, id: String, y: float) -> void:
 	var holder := _node(page, "UseKit", Rect2(28, y + 22.0, 62, 44))
 	var back := _node(holder, "Back", Rect2(0, 10, 62, 29))
@@ -695,48 +688,45 @@ func _use_button(page: Control, id: String, y: float) -> void:
 
 
 func use_kit(id: String, at: Vector2) -> void:
-	var species: Dictionary = Database.fishing.fish[_species(id)]
+	var species := LakeFishing.species_def(id)
 	var bait := str(species.bait)
+	var piece := str(species.get("piece", ""))
+	var lake := LakeGame.current if LakeGame.running() and LakeGame.current.phase == "play" else null
+	if lake != null and (lake.run == null or lake.run.state != "lake"):
+		lake = null
 	var missing: Array[String] = []
 	var where := ""
-	if not GameState.bait_allowed(GameState.current_rod(), bait):
-		var found := ""
-		for rod: String in Database.fishing.rods:
-			if GameState.fishing.has_rod(rod) and GameState.bait_allowed(rod, bait):
-				found = rod
-				break
-		if found != "":
-			GameState.choose_rod(found)
-		else:
-			var rod := TackleKit.rod_for(bait)
-			missing.append(str(Database.fishing.rods[rod].name))
-			where = str(TackleKit.where("rod", rod).text)
+	var allowed := GameState.bait_allowed(GameState.current_rod(), bait)
+	if not allowed:
+		var rod := TackleKit.rod_for(bait)
+		missing.append(str(Database.fishing.rods[rod].name))
+		where = str(TackleKit.where("rod", rod).text)
 	if GameState.bait_resting(bait):
 		missing.append(Database.item_name(bait))
 		if where == "":
 			where = "Só volta amanhã"
-	elif GameState.bait_allowed(GameState.current_rod(), bait) and GameState.inventory.count(bait) > 0:
-		GameState.choose_bait(bait)
 	elif GameState.inventory.count(bait) <= 0:
 		missing.append(Database.item_name(bait))
 		if where == "":
 			where = str(TackleKit.where("bait", bait).text)
-	var piece := str(species.get("piece", ""))
-	if piece != "":
-		if GameState.has_piece(piece):
-			GameState.choose_piece(piece)
+	elif allowed:
+		if lake != null:
+			lake.pick_bait(bait)
 		else:
+			GameState.choose_bait(bait)
+	if piece != "":
+		if not GameState.has_piece(piece):
 			missing.append(str(Database.fishing.pieces[piece].name))
 			if where == "":
 				where = str(TackleKit.where("piece", piece).text)
+		elif lake != null:
+			lake.pick_help(piece)
+		else:
+			GameState.choose_piece(piece)
 	Haptics.tap()
-	var lake := LakeGame.current
-	if LakeGame.running() and lake.phase == "play" and lake.run != null and lake.run.state == "lake" \
-			and GameState.inventory.count(GameState.fishing.bait) > 0:
-		lake.new_round()
 	show_page(page_id)  # os certos e errados mudam na hora
 	if missing.is_empty():
-		_show_where("Pronto!", "Vara, isca e ajuda na linha.", at + Vector2(100, 0))
+		_show_where("Pronto!", "Isca e ajuda na linha.", at + Vector2(100, 0))
 	else:
 		_show_where("Falta: " + ", ".join(missing), where, at + Vector2(100, 0))
 
@@ -785,13 +775,13 @@ func _takes(page: Control, entry: Dictionary, level: int, y: float) -> void:
 				_pic(holder, LakeArt.tex(bait), Rect2(16.5, 8, 56, 48), "Picture")
 			"piece":
 				if piece == "":
-					text = "Sem peça"
+					text = "Sem ajuda"
 					var faded := _pic(holder, LakeArt.tex("hook"), Rect2(16.5, 8, 56, 48), "Picture")
 					faded.modulate = Color(1, 1, 1, 0.3)
 				else:
 					text = str(Database.fishing.pieces[piece].name)
 					where_name = text
-					where = str(Database.fishing.pieces[piece].how)
+					where = str(LakeFishing.data().helps[piece].text) if GameState.has_piece(piece) else str(Database.fishing.pieces[piece].how)
 					_pic(holder, LakeArt.tex("piece_" + piece), Rect2(16.5, 8, 56, 48), "Picture")
 					var seal := _node(holder, "HelpSeal", Rect2(46, -6, 46, 20))
 					_round_box(seal, Color("ffd45a"), 10, Color("8a5a12"))
@@ -804,7 +794,7 @@ func _takes(page: Control, entry: Dictionary, level: int, y: float) -> void:
 			holder.set_meta("on_tap", _show_where.bind(where_name, where, Vector2(27.0 + i * 94.5 + 44.5, y)))
 
 
-## Certo ou errado agora, comparando com o que está na linha (sem peça não há o que marcar).
+## Certo ou errado agora, comparando com o que está na linha (sem ajuda não há o que marcar).
 func _gear_mark(holder: Control, slot: String, id: String, bait: String) -> void:
 	if id == "":
 		return
@@ -866,18 +856,15 @@ static func _where_item(id: String) -> String:
 func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array[Callable]) -> void:
 	var id := str(entry.id)
 	var legend := str(entry.kind) == "legend"
-	var species_id := _species(id)
-	var species: Dictionary = Database.fishing.fish[species_id]
-	var def := _def(id)
-	var fish_tex := LakeArt.tex(LakeArt.fish_piece(id))
-	var bait_tex := LakeArt.tex(str(species.bait))
+	var species := LakeFishing.species_def(id)
 	var tips := GameState.fish_tips(id)
+	var hidden := legend and level == 0  # a lenda que ainda não apareceu passa só como vulto
 	var cards := [
-		{"name": "CallCard", "art": "card_blue", "head": "Como aparece" if legend else "Para chamar", "color": Color("13557d"),
-			"show": str(tips.call) != "" or legend, "kind": "call", "key": "legend" if legend else str(species.get("likes", "")),
-			"text": "Do nível 5, um por dia. Use %s." % str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower() if legend else str(species.tip_call)},
-		{"name": "FightCard", "art": "card_orange", "head": "Para vencer", "color": Color("9a4a06"), "show": str(tips.fight) != "", "kind": "fight",
-			"key": "" if legend else str(species.get("move", "")), "text": _fight_text(id) if legend else str(species.tip_fight)},
+		{"name": "CallCard", "art": "card_blue", "head": "Como aparece" if hidden else "Para chamar", "color": Color("13557d"),
+			"show": str(tips.call) != "" or legend, "kind": "call",
+			"text": "Do nível 5, um por dia. Use %s." % str(BAIT_SHORT.get(str(species.bait), "isca")).to_lower() if hidden else str(species.tip_call)},
+		{"name": "FightCard", "art": "card_orange", "head": "Para vencer", "color": Color("9a4a06"), "show": str(tips.fight) != "",
+			"kind": "fight", "text": str(species.tip_fight)},
 	]
 	for i in 2:
 		var data: Dictionary = cards[i]
@@ -893,9 +880,9 @@ func _tricks(page: Control, entry: Dictionary, level: int, y: float, anim: Array
 		art.name = "Trick"
 		art.position = Vector2(4, 4)
 		art.size = Vector2(160, 76)
+		art.dim = hidden
 		holder.add_child(art)
-		var phases: Array = LakeFishing.data().get("legend_phases", {}).get(id, []) if legend and str(data.kind) == "fight" else []
-		art.setup(str(data.kind), str(data.key), fish_tex, bait_tex, Motion.reduced, phases)
+		art.setup(id, str(data.kind), Motion.reduced)
 		anim.append(art.tick)
 		_label(holder, str(data.head), Rect2(164, 6, 108, 17), 13, data.color, 1, "Head", 12)
 		_label(holder, str(data.text), Rect2(164, 25, 108, 54), 13, INK, 1, "Tip", 12, 3)

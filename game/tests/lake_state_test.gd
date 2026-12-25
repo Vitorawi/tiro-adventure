@@ -2,10 +2,11 @@ extends SceneTree
 ## Lagoa viva no `GameState`: isca, entrega, contadores, geladeira cheia, conhecimento, peças, almanaque, lenda uma
 ## vez por dia, desafio do dia, boias e save. Relógio injetado e sem SaveManager: nada toca o disco.
 
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
+
 var state: Node
 var db: Node
 var motor: GDScript
-var bot: GDScript
 var failures := 0
 var t := 1791979200.0
 
@@ -47,22 +48,25 @@ func _drain() -> void:
 
 func _fresh(level: int = 2, rod: String = "bamboo_rod", bait: String = "bait_worm", piece: String = "", legend: String = "") -> void:
 	state.call("reset")
+	state.get("growth").set("taste_seed", 7)  # as mesmas pescarias em toda execução
 	state.call("dev_week_goto", 3)
 	state.call("dev_lake_ready", level, rod, bait, piece, legend)
 
 
-## Lança, joga com o robô (chamando `lake_hook` como a tela faz) e devolve a `Run` terminada (ou null).
-func _play(skill: String, seed_value: int, piece: String = "", stop_at_hook: bool = false) -> Object:
+## Pesca com o robô (chamando `lake_hook` como a tela faz) e devolve a `Run` terminada (ou null).
+func _play(skill: String, piece: String = "", stop_at_hook: bool = false) -> Object:
 	var plan: Dictionary = state.call("start_lake_cast", piece)
 	if plan.is_empty():
 		return null
 	var run: Object = motor.call("new_run", plan)
-	var brain: Object = bot.Brain.new(skill, bot.SKILLS, seed_value)
+	var player := LakePlay.bot(skill)
 	var hooked := false
-	while not run.finished() and run.time < 200.0:
-		brain.think(run)
+	while not run.finished() and run.seconds() < 200.0:
+		player.think(run)
 		run.step()
-		run.events.clear()
+		run.lake.events.clear()
+		if run.duel != null:
+			run.duel.events.clear()
 		if not hooked and run.hooked >= 0:
 			hooked = true
 			check(state.call("lake_hook", run.hooked) == "", "lake_hook falhou")
@@ -72,8 +76,8 @@ func _play(skill: String, seed_value: int, piece: String = "", stop_at_hook: boo
 
 
 ## Uma pescaria até o fim, pelo relatório (o `GameState` refaz pelos toques). {} se não fisgou.
-func _catch(skill: String, seed_value: int, piece: String = "") -> Dictionary:
-	var run := _play(skill, seed_value, piece)
+func _catch(skill: String, piece: String = "") -> Dictionary:
+	var run := _play(skill, piece)
 	if run == null:
 		state.call("cancel_lake")
 		return {}
@@ -87,7 +91,6 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
 	motor = load("res://scripts/state/lake_fishing.gd")
-	bot = load("res://tests/helpers/lake_bot.gd")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	state.set("test_time", t)
 	check((db.call("fishing_problems") as Array).is_empty(), "dados: " + str(db.call("fishing_problems")))
@@ -100,9 +103,9 @@ func _run() -> void:
 	# 2. Lançar não gasta; fisgar gasta a isca, grava o peixe e o caderno passa a conhecer.
 	_fresh()
 	var baits := _count("bait_worm")
-	var run := _play("good", 2, "", true)
+	var run := _play("good", "", true)
 	check(run != null, "2: fisgou")
-	var id: String = run.fish[run.hooked].id
+	var id: String = run.plan.fish[run.hooked].id
 	check(_count("bait_worm") == baits - 1, "2: isca gasta na fisgada")
 	check(bool(_f().cast.get("lake", false)) and str(_f().cast.fish) == id, "2: peixe gravado")
 	check(int(state.call("fish_known", id)) == 1 and _stat("fish_hook") == 1, "2: caderno e contador")
@@ -117,7 +120,7 @@ func _run() -> void:
 	_fresh()
 	var out := {}
 	for n in 6:
-		out = _catch("good", 30 + n)
+		out = _catch("good")
 		if not out.is_empty():
 			break
 	check(not out.is_empty() and bool(out.caught), "3: pegou " + str(out))
@@ -137,7 +140,7 @@ func _run() -> void:
 		_f().streak = 2
 		var before := _count("bait_worm")
 		var xp: int = _f().xp
-		out = _catch("holder", 40 + n)
+		out = _catch("holder")
 		if not out.is_empty() and not bool(out.caught):
 			escaped = out
 			check(_count("bait_worm") == before - 1 and _f().xp == xp + 2 and _f().streak == 0, "4: escapou")
@@ -157,7 +160,7 @@ func _run() -> void:
 			state.get("inventory").call("add", filler, 1)
 		out = {}
 		for n in 8:
-			out = _catch("good", 50 + n)
+			out = _catch("good")
 			if not out.is_empty() and bool(out.caught):
 				break
 		check(str(out.get("full", "")) != "" and _f().cast.has("pending_result"), "5: geladeira cheia " + str(out))
@@ -177,7 +180,7 @@ func _run() -> void:
 	# 6. App fechado no meio da briga: a isca volta.
 	_fresh()
 	baits = _count("bait_worm")
-	check(_play("good", 61, "", true) != null and _count("bait_worm") == baits - 1, "6: fisgou antes de fechar")
+	check(_play("good", "", true) != null and _count("bait_worm") == baits - 1, "6: fisgou antes de fechar")
 	var mid: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
 	state.call("from_dict", mid)
 	check(_count("bait_worm") == baits and str(_f().cast.get("state", "")) == "interrupted", "6: isca devolvida ao carregar")
@@ -215,7 +218,7 @@ func _run() -> void:
 	var coins := _coins()
 	out = {}
 	for n in 8:
-		out = _catch("good", 80 + n)
+		out = _catch("good")
 		if not out.is_empty() and bool(out.caught):
 			break
 		_drain()
@@ -227,7 +230,7 @@ func _run() -> void:
 	_drain()
 	out = {}
 	for n in 8:
-		out = _catch("good", 90 + n)
+		out = _catch("good")
 		if not out.is_empty() and bool(out.caught):
 			break
 		_drain()
@@ -238,7 +241,7 @@ func _run() -> void:
 	var legend := {}
 	for n in 60:
 		var before := _coins()
-		out = _catch("good", 100 + n)
+		out = _catch("good")
 		if not out.is_empty() and bool(out.legend) and bool(out.caught):
 			legend = out
 			check(_coins() - before >= 150 and int(out.qty) == 0 and bool(out.first), "9: 150 na primeira " + str(out))
@@ -248,7 +251,7 @@ func _run() -> void:
 	check(state.call("almanac_info").lendas.caught == 1, "9: no almanaque")
 	for n in 20:
 		var before := _coins()
-		out = _catch("good", 130 + n)
+		out = _catch("good")
 		if not out.is_empty() and bool(out.legend) and bool(out.caught):
 			var extra := int(out.coins)
 			check(extra >= 60 and extra < 150 and not bool(out.first), "9: 60 depois (%d)" % extra)
@@ -280,7 +283,7 @@ func _run() -> void:
 	var caught := 0
 	var bonus := 0
 	for n in 40:
-		out = _catch("good", 200 + n)
+		out = _catch("good")
 		if not out.is_empty() and bool(out.caught):
 			caught += 1
 			bonus += int(bool(out.challenge.done_now))
@@ -300,7 +303,7 @@ func _run() -> void:
 	var tutorial: Dictionary = state.call("start_lake_cast", "")
 	check(bool(tutorial.tutorial), "11: plano de tutorial")
 	state.call("cancel_lake")
-	out = _catch("holder", 7)
+	out = _catch("beginner")
 	check(bool(out.get("caught", false)) and str(out.fish) == "fish_lambari" and _count("bait_worm") == baits, "11: tutorial não falha " + str(out))
 	check(bool(state.call("fishing_tutorial_done")), "11: tutorial concluído")
 
@@ -332,7 +335,7 @@ func _run() -> void:
 	check(tips.call != "" and tips.fight == "" and int(state.call("fish_known", "fish_cara")) == 0, "13: ver abre o chamar %s" % str(tips))
 	state.call("note_fish_tried", "fish_cara")
 	check(state.call("fish_tips", "fish_cara").fight != "", "13: tentar abre o vencer")
-	_f().met["fish_cara"] = {"seen": true, "tried": 3, "lost": 3, "why": "side"}
+	_f().met["fish_cara"] = {"seen": true, "tried": 3, "lost": 3, "why": "red"}
 	check(str(state.call("fish_tips", "fish_cara").last) != "", "13: da última vez")
 	var help: Dictionary = state.call("_lake_help")
 	check(int(help.fish_cara.knots) == 2 and absf(float(help.fish_cara.warn) - 1.3) < 0.01, "13: ajuda até +2 nós e +30%% %s" % str(help))
@@ -340,7 +343,7 @@ func _run() -> void:
 	check(not state.call("_lake_help").has("fish_cara"), "13: já pego não tem ajuda")
 	var kept: Dictionary = _f().to_dict()
 	_f().from_dict(JSON.parse_string(JSON.stringify(kept)))
-	check(int(_f().met.fish_cara.lost) == 3 and str(_f().met.fish_cara.why) == "side", "13: met salvo")
+	check(int(_f().met.fish_cara.lost) == 3 and str(_f().met.fish_cara.why) == "red", "13: met salvo")
 
 	# 14. Sorte que acumula: cada lançamento sem raro conta; apareceu um, zera; vai no save.
 	_fresh()

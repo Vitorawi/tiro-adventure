@@ -54,26 +54,35 @@ class Finger:
 			at = Vector2(190.0, float(scene.height) - 112.0)
 		else:
 			at = Vector2(180.0 + run.duel.paw_x * 0.6, float(scene.height) - 105.0)
-		scene.finger_down(1, at)
+		touch("down")
 
 	func stick(x: float, y: float) -> void:
 		at = Vector2(scene.lagoon.joy_at) + Vector2(x, y) * 40.0 if scene.lagoon.joy_on else at + Vector2(x, y) * 6.0
-		scene.finger_move(1, at)
+		touch("move")
 
 	func move(dx: float, dy: float) -> void:
 		at += Vector2(dx, dy) / 1.2
-		scene.finger_move(1, at)
+		touch("move")
 
 	func release() -> void:
-		scene.finger_up(1)
+		touch("up")
+
+	## O teste da tela troca isto por toques de verdade.
+	func touch(kind: String) -> void:
+		match kind:
+			"down": scene.finger_down(1, at)
+			"move": scene.finger_move(1, at)
+			"up": scene.finger_up(1)
 
 
 var hand: Hand
 var name := "medio"
+var fight := ""  ## outro perfil só na briga ("" = o mesmo)
 var lake_brain: LakeBrain
 var duel_brain: DuelBrain
 var _lake_of: Object
 var _duel_of: Object
+var _frozen := 0
 
 
 func _init(profile := "medio", scene: Object = null) -> void:
@@ -96,8 +105,20 @@ func think(run: Object) -> void:
 	elif run.state == "fight":
 		if _duel_of != run.duel:
 			_duel_of = run.duel
-			duel_brain = DuelBrain.new(name, int(run.plan.seed), hand)
+			duel_brain = DuelBrain.new(fight if fight != "" else name, int(run.plan.seed), hand)
 		duel_brain.think(run.duel)
+
+
+## A primeira vez congela a cena até a pessoa fazer o gesto: o robô espera um instante e faz. Chamar a cada quadro.
+func thaw(scene: Object) -> void:
+	var what := str(scene.lagoon.freeze) if scene.mode == "lake" else str(scene.fight.freeze)
+	_frozen = _frozen + 1 if what != "" else 0
+	if what == "solte":
+		if _frozen == 30:
+			hand.release()
+	elif _frozen > 0 and _frozen % 14 == 0:  # "Toque!": tira o dedo e bate (na aula da briga, várias vezes)
+		hand.release()
+		hand.press()
 
 
 # --- A lagoa --------------------------------------------------------------------------------------------------------
@@ -207,7 +228,8 @@ class DuelBrain:
 	var hist: Array = []
 	var sync := false
 	var was_air := false
-	var fog := Vector2.ZERO  ## (erro, quanto falta)
+	var fog := 0.0  ## erro no lodo
+	var fog_left := 0.0  ## (soltos: Vector2 é de 32 bits e o sorteio saía noutro passo)
 	var shake := Vector2.ZERO
 	var shake_to := Vector2.ZERO
 	var shake_left := 0.0
@@ -363,10 +385,11 @@ class DuelBrain:
 		elif d.ghosts.is_empty() and not air:
 			lie = {}
 		if d.hidden:  # no lodo só vê as bolhas: erro que passeia
-			fog.y -= STEP
-			if fog.y <= 0.0:
-				fog = Vector2((r.next() * 2.0 - 1.0) * (10.0 + float(c.tremor) * 1.4), 0.35)
-			goal.x += fog.x
+			fog_left -= STEP
+			if fog_left <= 0.0:
+				fog = (r.next() * 2.0 - 1.0) * (10.0 + float(c.tremor) * 1.4)
+				fog_left = 0.35
+			goal.x += fog
 		if not (seen.prize as Dictionary).is_empty() and seen.prize.y < 34.0 and seen.prize.y > -50.0:
 			if want_prize < 0:
 				want_prize = int(r.next() < float(c.bubble))

@@ -131,19 +131,17 @@ func _shop() -> void:
 func _baits_and_rods() -> void:
 	_fresh(3)
 	state.call("dev_give_rod", "bamboo_rod")
-	state.call("dev_give_rod", "reel_rod")
-	state.call("choose_rod", "bamboo_rod")
 	_inv().add("bait_dough", 2)
 	check(state.call("choose_bait", "bait_dough") != "", "3: a vara de bambu não aceita massa")
-	state.call("choose_rod", "reel_rod")
+	state.call("dev_give_rod", "reel_rod")
 	check(state.call("choose_bait", "bait_dough") == "" and state.call("lake_cast_error", "") == "", "3: o molinete aceita massa")
 	var seen := {}
 	for n in 60:
 		_inv().add("bait_dough", 1)
 		state.set("test_time", T0 + 100.0 * n)
 		var plan: Dictionary = state.call("start_lake_cast", "")
-		for row: Dictionary in plan.get("fish", []):
-			if bool(row.ok) and not bool(row.legend):
+		for row: Dictionary in LakePlay.near(state, plan):
+			if not bool(row.legend):
 				seen[str(row.id)] = true
 		state.call("cancel_lake")
 	for id: String in ["fish_carp", "fish_pacu", "fish_tambaqui"]:
@@ -176,7 +174,7 @@ func _chest() -> void:
 	check(not (out.chest as Dictionary).is_empty() and _p().stat("fish_chest") == 2, "5: o baú pego na água fica, mesmo se o peixe escapar")
 	out = _catch_chest("bait_dough", true, false)
 	check((out.chest as Dictionary).is_empty() and _p().stat("fish_chest") == 2, "5: sem pegar a bolha não há baú")
-	state.call("choose_rod", "bamboo_rod")
+	state.get("fishing").rods = ["bamboo_rod"] as Array[String]
 	out = _catch_chest("bait_worm", true, true)
 	check((out.chest as Dictionary).is_empty(), "5: vara 1 não vê baú")
 	_fresh(3)

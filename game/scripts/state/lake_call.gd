@@ -1091,19 +1091,19 @@ func _dance_path(id: String, ox: float, oy: float, one: Fish) -> Dance:
 		var near := 1e9
 		for i in 90:
 			var a := i / 90.0 * PI * 2.0
-			var gap := _hypot(_loop_x(eight, cx, rx, a) - ox, _loop_y(eight, cy, ry, a) - oy)
+			var gap := _hypot(loop_x(eight, cx, rx, a) - ox, loop_y(eight, cy, ry, a) - oy)
 			if gap < near:
 				near = gap
 				from = a
-		var px := _loop_x(eight, cx, rx, from)
-		var py := _loop_y(eight, cy, ry, from)
-		var qx := _loop_x(eight, cx, rx, from + 0.05)
-		var qy := _loop_y(eight, cy, ry, from + 0.05)
+		var px := loop_x(eight, cx, rx, from)
+		var py := loop_y(eight, cy, ry, from)
+		var qx := loop_x(eight, cx, rx, from + 0.05)
+		var qy := loop_y(eight, cy, ry, from + 0.05)
 		var dir := 1.0 if (qx - px) * (ox - one.x) + (qy - py) * (oy - one.y) >= 0.0 else -1.0
 		for i in 111:
 			var a := from + dir * i / 110.0 * PI * 2.0
-			xs.append(_loop_x(eight, cx, rx, a) - ox)
-			ys.append(_loop_y(eight, cy, ry, a) - oy)
+			xs.append(loop_x(eight, cx, rx, a) - ox)
+			ys.append(loop_y(eight, cy, ry, a) - oy)
 		if id == "legend_vovo":
 			stops = [[36, 0.9], [78, 0.9]]
 	else:
@@ -1152,11 +1152,11 @@ func _dance_path(id: String, ox: float, oy: float, one: Fish) -> Dance:
 
 
 ## Volta fechada: círculo em torno da pedra (cascudo) ou um 8 deitado (pintado e Vovô).
-static func _loop_x(eight: bool, cx: float, rx: float, a: float) -> float:
+static func loop_x(eight: bool, cx: float, rx: float, a: float) -> float:
 	return cx + rx * (sin(a) if eight else cos(a))
 
 
-static func _loop_y(eight: bool, cy: float, ry: float, a: float) -> float:
+static func loop_y(eight: bool, cy: float, ry: float, a: float) -> float:
 	return cy + ry * (sin(2.0 * a) if eight else sin(a))
 
 

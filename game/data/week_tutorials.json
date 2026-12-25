@@ -717,7 +717,7 @@
       "day": 6,
       "title": "Pesca",
       "format": "hand",
-      "text": "Arraste e solte para lançar. Na mordida, toque. Segure e puxe para o lado contrário do peixe.",
+      "text": "Leve a isca até um peixe e siga a patinha dourada. Ficou azul: toque rápido. Ficou vermelha: tire o dedo.",
       "native": true,
       "resume": {
         "world": "farm",
@@ -1570,7 +1570,7 @@
       "title": "Peixe grande",
       "format": "hand",
       "npc": "bloblo",
-      "text": "Vara de molinete e massa de milho pescam peixe grande. Toque na lagoa e escolha os dois na caixa de pesca.",
+      "text": "A massa de milho chega ao meio da lagoa, onde moram os peixes grandes. Toque nela na caixa de iscas.",
       "steps": [
         {
           "target": "@place_fishing",

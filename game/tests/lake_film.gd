@@ -10,6 +10,7 @@ extends SceneTree
 const OUT := "res://../build/film/"
 
 var opts := {}
+var bot: Object
 
 
 func opt(key: String, fallback: Variant) -> Variant:
@@ -56,7 +57,7 @@ func _run() -> void:
 		game.run.plan.seed = seed_value
 		game.run.duel = duel.new(id, {"seed": seed_value, "diff": diff, "help": str(opt("ajuda", ""))})
 		game.scene.start_fight()
-	var bot: Object = (load("res://tests/helpers/lake_bot.gd") as GDScript).new(str(opt("bot", "vitor")), game.scene)
+	bot = (load("res://tests/helpers/lake_bot.gd") as GDScript).new(str(opt("bot", "vitor")), game.scene)
 	game.robot = func(run: Object) -> void: bot.think(run)
 	var step := int(opt("passo", 36))
 	var count := int(opt("n", 32))
@@ -91,5 +92,6 @@ func _go(game: Control, frames: int) -> void:
 		if not is_instance_valid(game):
 			return
 		game.call("advance", 1.0 / 60.0)
+		bot.thaw(game.scene)
 	await process_frame
 	await process_frame
