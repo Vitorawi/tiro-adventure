@@ -11,7 +11,7 @@ const PET_YAW: Array[float] = [0.0, 45.0, 90.0, 135.0, 180.0]
 ## Giro (graus) que separa uma vista da seguinte, folga para trocar e tempo mínimo em cada uma.
 const PET_LIMITS: Array[float] = [26.0, 66.0, 112.0, 156.0]
 const PET_SLACK := 5.0
-const PET_VIEW_SECONDS := 0.12
+const PET_VIEW_SECONDS := 0.10
 ## Passagem de um desenho para outro (vista nova, parar, entrar num gesto).
 const PET_FADE := 0.10
 const PET_POSE_FADE := 0.14
@@ -35,6 +35,9 @@ const PET_WAG_SECONDS := Vector2(1.1, 2.3)
 const PET_BLINK_EVERY := Vector2(3.5, 8.0)
 ## Latido pedido sem estar de frente espera isto antes de desistir.
 const PET_BARK_WAIT := 1.0
+## Andando, o corpo gira até o rumo nesta velocidade (graus por segundo): numa quina do caminho ele passa pela vista
+## do meio em vez de trocar de lado de uma vez.
+const PET_WALK_TURN := 450.0
 ## Ciclos do andar por segundo, no máximo: correndo (ou pequeno, no Sítio) a passada estica em vez de o passo disparar.
 const PET_CADENCE := 2.2
 const PET_FALLBACKS := {"sit_back": "sit", "belly": "lie", "crouch": "sniff", "wave": "sit", "eat": "sniff"}
@@ -56,6 +59,7 @@ var _rest_phase := 0.35
 var _act := Act.STAND
 var _turned := 45.0  # para onde está virado (graus): 0 de frente, 90 para a direita da tela, 180 de costas
 var _goal := 45.0
+var _aim := 45.0  # andando: o rumo do caminho (o corpo gira até ele)
 var _look_left := 0.0
 var _asked: StringName = &"se"  # último lado pedido parado
 var _cycle := 0.0
@@ -111,9 +115,11 @@ class Shown:
 
 static func pet_data() -> Dictionary:
 	if _pets.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PET_PATH))
-		if parsed is Dictionary:
-			_pets = parsed
+		_pets = {"bodies": {}}
+		if FileAccess.file_exists(PET_PATH):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PET_PATH))
+			if parsed is Dictionary and parsed.has("bodies"):
+				_pets = parsed
 	return _pets
 
 
@@ -230,10 +236,10 @@ func walk(_facing: StringName, heading: Vector2, travelled: float, ratio: float)
 	if heading.length() > 0.001:
 		_heading = heading.normalized()
 	_ratio = ratio
+	_aim = yaw_of(_heading)
 	if _act != Act.WALK:
 		_begin_walk()
 		_travelled = travelled
-	_turned = yaw_of(_heading)
 	_stepped += clampf(travelled - _travelled, 0.0, stride() * 0.25)
 	_travelled = travelled
 
@@ -341,6 +347,23 @@ func walk_factor() -> float:
 	return 1.0 if _act == Act.WALK else 0.0
 
 
+# O desenho quadro a quadro não tem pernas em peças: as consultas do boneco respondem vazio.
+func foot_offset(_leg: String) -> Vector2:
+	return Vector2.ZERO
+
+
+func leg_cycle(_leg: String) -> float:
+	return 0.0
+
+
+func leg_names() -> PackedStringArray:
+	return PackedStringArray()
+
+
+func part_points(_part_name: String) -> PackedVector2Array:
+	return PackedVector2Array()
+
+
 ## Para os testes: o que está sendo desenhado.
 func pet_state() -> Dictionary:
 	return {"act": _act, "part": _part, "lane": _lane, "flip": _flip, "turned": _turned, "goal": _goal,
@@ -388,9 +411,12 @@ func _begin_walk() -> void:
 	_look_left = 0.0
 	_cycle = _next_cycle
 	_next_cycle = fposmod(_next_cycle + 0.5, 1.0)  # alterna a pata que sai primeiro
-	_lane = _lane_for(absf(yaw_of(_heading)), -1)
-	_flip = _mirrored(_lane, yaw_of(_heading))
-	_lane_time = 0.0
+	# Sai do lado para onde estava virado e gira até o rumo andando (com menos animação, já sai virado).
+	if Motion.reduced:
+		_turned = _aim
+	_lane = _lane_for(absf(_turned), -1)
+	_flip = _mirrored(_lane, _turned)
+	_lane_time = PET_VIEW_SECONDS
 	_stepped = 0.0
 
 
@@ -402,6 +428,12 @@ func _walk_step(delta: float) -> void:
 		_cycle = fposmod(_cycle + _stepped / pace, 1.0)
 		_stepped = 0.0
 	_lane_time += delta
+	var gap := wrapf(_aim - _turned, -180.0, 180.0)
+	if Motion.reduced:
+		_turned = _aim
+	elif gap != 0.0:
+		var most := PET_WALK_TURN * delta
+		_turned = wrapf(_turned + clampf(gap, -most, most), -180.0, 180.0)
 	var wanted := _lane_for(absf(_turned), _lane)
 	var flip := _mirrored(wanted, _turned)
 	if (wanted != _lane or flip != _flip) and _lane_time >= PET_VIEW_SECONDS:

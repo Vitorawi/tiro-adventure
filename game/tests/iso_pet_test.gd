@@ -35,9 +35,11 @@ func _run() -> void:
 	_check_walk(info)
 	_check_views()
 	_check_stop_and_turn()
+	_check_corners()
 	_check_idle()
 	_check_poses(info)
 	_check_reduced()
+	_check_head()
 	await _check_rooms()
 	print("ISO PET TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
@@ -131,6 +133,8 @@ func _check_walk(info: Dictionary) -> void:
 		var seen := {}
 		var order: Array[Rect2] = []
 		var way := _way(degrees)
+		for i in 60:
+			_walk(pet, way, 0.0)  # gira até o rumo antes de contar os quadros
 		for i in 400:
 			_walk(pet, way, pace / 200.0)
 			var rect: Rect2 = _state(pet).rect
@@ -169,6 +173,8 @@ func _check_views() -> void:
 	var pet := _make()
 	var lanes: Array[int] = []
 	var fades := 0
+	for i in 60:
+		_walk(pet, _way(0.0), 0.0)  # começa de frente
 	for i in 720:
 		var degrees := lerpf(0.0, 180.0, i / 719.0)
 		_walk(pet, _way(degrees), 0.6)
@@ -182,6 +188,8 @@ func _check_views() -> void:
 	# No limite entre duas vistas, com o rumo tremendo, não troca a toda hora.
 	var changes := 0
 	var last := -1
+	for i in 60:
+		_walk(pet, _way(64.0), 0.6)  # chega ao limite antes de contar
 	for i in 240:
 		_walk(pet, _way(66.0 + (2.0 if i % 2 == 0 else -2.0)), 0.6)
 		var lane := int(_state(pet).lane)
@@ -191,7 +199,7 @@ func _check_views() -> void:
 	check(changes <= 1, "vista piscando no limite (%d trocas)" % changes)
 	# Para o outro lado, espelha (menos de frente e de costas).
 	for degrees: float in [-20.0, -60.0, -100.0, -140.0, -170.0]:
-		for i in 30:
+		for i in 60:
 			_walk(pet, _way(degrees), 0.6)
 		var state := _state(pet)
 		check(bool(state.flip) == (int(state.lane) > 0 and int(state.lane) < 4), "%d graus: espelho" % int(degrees))
@@ -241,6 +249,39 @@ func _check_stop_and_turn() -> void:
 		_wait(pet, 0.2)
 	check(absf(fposmod(first[1] - first[0], 1.0) - 0.5) < 0.001, "não alterna a pata que sai primeiro")
 	pet.free()
+
+
+## Quina do caminho: o corpo gira até o rumo novo passando pela vista do meio; a meia-volta passa por todas.
+func _check_corners() -> void:
+	var pet := _make()
+	for i in 60:
+		_walk(pet, _way(90.0), 0.8)
+	var lanes: Array[int] = [int(_state(pet).lane)]
+	var seconds := 0.0
+	for i in 60:
+		_walk(pet, _way(0.0), 0.8)
+		var lane := int(_state(pet).lane)
+		if lane != lanes[lanes.size() - 1]:
+			lanes.append(lane)
+			seconds = (i + 1) * STEP
+	check(lanes == [2, 1, 0], "quina de 90 graus: vistas %s" % [lanes])
+	check(seconds > 0.12 and seconds < 0.35, "quina de 90 graus levou %.2f s" % seconds)
+	lanes = [int(_state(pet).lane)]
+	for i in 90:
+		_walk(pet, _way(180.0), 0.8)
+		var lane := int(_state(pet).lane)
+		if lane != lanes[lanes.size() - 1]:
+			lanes.append(lane)
+	check(lanes == [0, 1, 2, 3, 4], "meia-volta: vistas %s" % [lanes])
+	pet.free()
+	# Saindo parado de frente-lado para trás: começa na vista em que estava e gira andando.
+	var front := _make()
+	_walk(front, _way(-135.0), 0.2)
+	check(int(_state(front).lane) == 1 and not bool(_state(front).flip), "saiu andando sem partir do lado em que estava (vista %d)" % int(_state(front).lane))
+	for i in 60:
+		_walk(front, _way(-135.0), 0.8)
+	check(int(_state(front).lane) == 3 and bool(_state(front).flip), "não chegou ao rumo (vista %d)" % int(_state(front).lane))
+	front.free()
 
 
 ## Parado de frente-lado: abana o rabo e pisca de vez em quando; late quando pedem e volta ao parado.
@@ -353,6 +394,36 @@ func _check_reduced() -> void:
 	Motion.reduced = false
 
 
+## Cabeça (onde o balão e o chapéu se prendem): espelha de um lado para o outro e sobe junto com o corpo.
+func _check_head() -> void:
+	Motion.reduced = true  # sem vida parado no meio da medida
+	var pet := _make()
+	var tall: float = pet.call("height")
+	for action: String in ["stand", "lie", "sleep"]:
+		var tops: Array[Vector2] = []
+		for facing: StringName in [&"se", &"sw"]:
+			if action == "stand":
+				pet.call("stand", facing)
+			else:
+				pet.call("pose", action, facing)
+			_wait(pet, 1.0)
+			check(bool(_state(pet).mirror) == (facing == &"sw"), "%s: lado %s errado" % [action, facing])
+			tops.append(pet.call("head_top"))
+		check(absf(tops[0].x + tops[1].x) < 0.5 and absf(tops[0].y - tops[1].y) < 0.5, "%s: cabeça não espelha (%s %s)" % [action, tops[0], tops[1]])
+		check(tops[0].y < 0.0 and tops[0].y > -tall * 1.15 and absf(tops[0].x) < tall * 0.7, "%s: cabeça fora do corpo %s" % [action, tops[0]])
+	pet.call("stand", &"se")
+	_wait(pet, 1.0)
+	var before: float = (pet.call("head_top") as Vector2).y
+	pet.call("set_lift", 10.0)
+	pet.call("advance", 0.0)
+	check(absf(before - (pet.call("head_top") as Vector2).y - 10.0) < 0.5, "set_lift não sobe a cabeça")
+	check(pet.position == Vector2.ZERO, "o nó (e a sombra) saiu do chão")
+	check((pet.call("leg_names") as PackedStringArray).is_empty(), "o desenho quadro a quadro não tem pernas em peças")
+	pet.call("set_lift", 0.0)
+	pet.free()
+	Motion.reduced = false
+
+
 ## O jogo de verdade: na Casa e no Sítio o bebê usa o boneco quadro a quadro; crescendo, volta ao desenho da fase.
 func _check_rooms() -> void:
 	var saver := root.get_node("SaveManager")
@@ -384,7 +455,7 @@ func _check_rooms() -> void:
 			check(is_equal_approx(body.y, 64.0), "Casa: altura %.1f" % body.y)
 		else:
 			var scale := float(view.get("_room").get("dog_scale", 1.0))
-			check(is_equal_approx(body.y, 64.0 * 0.8 * scale), "Sítio: altura %.1f" % body.y)
+			check(is_equal_approx(body.y, 64.0 * 1.0 * scale), "Sítio: altura %.1f" % body.y)
 			check(body.y > 30.0 and body.y < 50.0, "Sítio: tamanho fora do do sprite (%.1f)" % body.y)
 		var head: Vector2 = dog.call("head_point")
 		check(head.y < dog.position.y - body.y * 0.6, id + ": ponto da cabeça baixo")

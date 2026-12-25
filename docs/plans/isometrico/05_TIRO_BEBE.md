@@ -12,7 +12,7 @@ até ganharem os próprios quadros.
 
 | Onde | O que |
 |---|---|
-| Andar | Passinho de filhote em 8 direções (5 desenhadas + espelho). O passo segue o chão: um ciclo a cada meia altura andada. Entre duas direções a troca é uma passagem de 0,1 s, nunca um corte. |
+| Andar | Passinho de filhote em 8 direções (5 desenhadas + espelho). O passo segue o chão: um ciclo a cada meia altura andada, no máximo 2,2 ciclos por segundo (correndo, ou pequeno como no Sítio, a passada estica em vez de as patas dispararem). Entre duas direções a troca é uma passagem de 0,1 s, nunca um corte. |
 | Parar e virar | Para na direção em que vinha, espera um instante e vira para a diagonal da frente com passinhos (um desenho a cada 15°). De costas ele fica como parou; a sala pede a frente depois de 2 s. |
 | Parado | Respira. De frente-lado abana o rabo e pisca de vez em quando. Quando comemora, late de boca aberta com a patinha no ar e dá os pulinhos de sempre. |
 | Casa | Senta (carinho da Laís, espera da receita), deita e dorme (chão, sofá, caminha), fareja (comida pronta, fogão). |
@@ -77,9 +77,12 @@ altura por ciclo (patas apoiadas andando 16 px por quadro numa figura de 591 px)
   `pet_state()` mostra o que está desenhado (testes). Sem malha: só troca de recorte, com o desenho anterior sumindo
   por baixo do novo (o corpo nunca fica transparente no meio da passagem).
 - `DogWorld`: `_setup_body()` monta `IsoPet` quando o corpo tem quadros, em **qualquer** sala (`_wants_figure`); nas
-  salas sem `iso_figures` a altura é `DogLook.figure().height × FIGURE_FLAT (0,9) × dog_scale` (Sítio: 40 unidades,
+  salas sem `iso_figures` a altura é `DogLook.figure().height × FIGURE_FLAT (0,8) × dog_scale` (Sítio: 36 unidades,
   perto do sprite). Ao crescer com a sala aberta ele troca de desenhista no mesmo lugar (`_refresh_look`). Cavar com
   `IsoPet` dura pelo menos `PET_DIG_SECONDS` (1,5 s) para a entrada e o laço aparecerem.
+- O passo: `walk` só soma o chão andado; `advance` transforma em fase com a passada (`stride`, 0,5 da altura) ou, se
+  isso desse mais de `PET_CADENCE` (2,2) ciclos por segundo, com uma passada maior. No Sítio (ele tem 36 unidades e anda
+  a ~55 por segundo) é o teto que vale: sem ele as patas davam 3 ciclos por segundo.
 - Gestos pedidos que o bebê não tem (`sit_back`, `belly`) caem nos parecidos (`PET_FALLBACKS`). `react("dig")` troca o
   laço de farejar pelo de cavar; `react("bark")` espera ele estar de frente (e vira, se estava de costas).
 - Dados: `game/data/iso_pet.json` (`views.<vista>.stand/walk/offset`, `turn[]`, `clips.<gesto>.enter/frames/fps/loop/
@@ -87,10 +90,23 @@ altura por ciclo (patas apoiadas andando 16 px por quadro numa figura de 591 px)
 
 ## 4. Conferência
 
-- Teste `iso_pet_test` (áreas `world` e `house`): dados e recortes, passo que segue o chão nas 8 direções, vistas na
-  ordem e sem piscar no limite, parar e virar, vida parado, gestos (entrada, laço, sair, deitado → dormindo, cavar),
-  Menos animação e o `DogWorld` na Casa e no Sítio (inclusive crescendo e voltando).
-- Filme do jogo de verdade: `game/tests/tiro_bebe_video.gd` (`--cena=casa` e `--cena=sitio`).
+- Teste `iso_pet_test` (áreas `world` e `house`): dados e recortes, passo que segue o chão nas 8 direções e o teto do
+  passo correndo, vistas na ordem e sem piscar no limite, parar e virar, vida parado, gestos (entrada, laço, sair,
+  deitado → dormindo, cavar), Menos animação, a cabeça (espelha de um lado para o outro, sobe com `set_lift`) e o
+  `DogWorld` na Casa e no Sítio (inclusive crescendo e voltando).
+- `iso_world_test` confere as patas e a cabeça só dos corpos de peças (Dentinhos em diante) e que cada fase usa o
+  desenhista certo (`iso_pet.gd` no bebê, `iso_figure.gd` nas outras).
+- Filme do jogo de verdade: `game/tests/tiro_bebe_video.gd` (`--cena=casa` e `--cena=sitio`; sem `--headless`, com
+  `--resolution 720x1560 --fixed-fps 60` e `-- --quadros=<pasta>`; a câmera segue o Tiro e o balão do pedido fica
+  escondido). Conferido quadro a quadro em 25/12/2026: andar nas 8 direções, parar e virar, latir, farejar, sentar,
+  cavar, carinho da Laís e dormir na caminha (Casa); horta, montinhos, banca e quintal (Sítio).
+
+### Resolução (pedido do Vitor em 25/12/2026: só a resolução que faz sentido)
+
+Os clipes foram gerados em 720p (não no máximo) com a figura a 600 px. No jogo o bebê aparece com no máximo ~180 px de
+tela (Casa, zoom de perto, celular 3x), por isso o atlas guarda 168 px em pé (a Laís, mais alta na tela, guarda 288).
+A fonte em `tools/art/casa_iso/tiro_bebe/quadros.webp` fica a 240 px, com perdas (3,7 MB). Para as próximas fases:
+manter 720p e a mesma conta (altura na tela × 3).
 
 ## 5. Para as próximas fases
 

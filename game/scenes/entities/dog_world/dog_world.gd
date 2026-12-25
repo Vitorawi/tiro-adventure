@@ -38,7 +38,7 @@ const SPRITE_HEAD_Y := -54.0
 ## Boneco: largura em fração da altura e folga do toque (unidades de sala).
 const FIGURE_WIDE := 0.72
 ## Fora das salas `iso_figures`, o boneco quadro a quadro tem esta parte da altura da Casa, vezes `dog_scale`.
-const FIGURE_FLAT := 0.8
+const FIGURE_FLAT := 1.0
 ## Cavando com o boneco quadro a quadro: a entrada e o laço precisam de pelo menos este tempo.
 const PET_DIG_SECONDS := 1.5
 const TOUCH_SLACK := 6.0
