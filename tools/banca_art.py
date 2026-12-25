@@ -152,8 +152,10 @@ def cena():
     folha = abre("toldo_balcao", "RGB")
     # Toldo: 1160 px do meio (a tela mais larga mostra ~1130), com a manchinha laranja do canto de fora.
     toldo = sem_branco(folha.crop((0, 0, 1536, 300)), limite=30).crop((188, 0, 1348, 272))
-    grava(toldo, "awning_green")
-    grava(vermelho(toldo), "awning_red")
+    # Tamanho: cerca de 2,5 px por ponto da tela de 360, o bastante para celular bom sem pesar à toa (pedido do Vitor).
+    encolhe = lambda im: im.resize((round(im.width * 0.8), round(im.height * 0.8)), Image.LANCZOS)
+    grava(encolhe(toldo), "awning_green")
+    grava(encolhe(vermelho(toldo)), "awning_red")
     # Balcão: tampo com a beirada e, separada, a frente de tábuas que se repete para baixo.
     grava(folha.crop((318, 541, 1218, 757)).convert("RGBA"), "counter_top")
     sombra = folha.crop((318, 757, 1218, 806)).convert("RGBA")
@@ -178,9 +180,10 @@ def pecas():
     frente = cesta.copy()
     frente.putalpha(ImageChops.multiply(cesta.getchannel("A"), m.filter(ImageFilter.GaussianBlur(1))))
     grava(frente, "basket_front")
-    grava(aperta(maior(folha.crop((570, 10, 985, 500))), FOLGA), "bag")
+    sacola = aperta(maior(folha.crop((570, 10, 985, 500))), FOLGA)
+    grava(sacola.resize((round(sacola.width * 0.56), round(sacola.height * 0.56)), Image.LANCZOS), "bag")
     for nome, caixa in {"tab_buy": (1010, 20, 1536, 490), "tab_sell": (20, 530, 530, 970), "tab_out": (1020, 560, 1536, 930)}.items():
-        grava(cabe(maior(folha.crop(caixa)), 216), nome)
+        grava(cabe(maior(folha.crop(caixa)), 120), nome)
 
 
 def papel():
