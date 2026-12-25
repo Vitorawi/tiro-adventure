@@ -870,8 +870,8 @@ func _disc_open(disc: Control) -> bool:
 
 ## Quem aparece: os liberados; durante o passeio pela casa (nada liberado ainda), a Comida apresenta o lugar.
 func _tile_shown(tile: CareTile) -> bool:
-	if _disc_open(tile): return true
-	return tile == _food_button and not _disc_open(_food_button) and GameState.home_tour_shows_care()
+	var open := _disc_open(tile) or (tile == _food_button and GameState.home_tour_shows_care())
+	return open and (_known.has(tile.name) or not HomePace.holding())  # botão novo espera ele terminar o cuidado de agora
 
 
 func _level_of(tile: CareTile) -> float:
@@ -942,6 +942,7 @@ func set_guided(tile_name: String) -> void:
 		return
 	_guided = tile_name
 	_sync_hot()
+	pet_screen.call("_sync_ask")
 
 
 ## Botão que está chamando → a animação que ele vai pedir.

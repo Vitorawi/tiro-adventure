@@ -3,6 +3,7 @@ extends SceneTree
 ## história não trava com o guia ligado e tira uma foto de cada passo. Fora da suíte (leva uns 2 minutos).
 ## Confere também que o guia nunca escurece a tela, nunca tem "Pular" nem "Entendi", fala num lugar só, não deixa fala presa
 ## na faixa, não pede a lista de mundos e mostra a mãozinha em todo passo com gesto (por isso espera por ela antes de tocar).
+## E que é uma coisa de cada vez: com o Tiro no meio de um cuidado (comer, banho, bolinha) nada novo aparece (`HomePace`).
 ##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/home_first_day_walk.gd -- --out=home_primeiro_dia
 ## Com --headless anda igual, sem fotos. Sai com 1 (TRAVOU) se ficar parado `STUCK` segundos no mesmo ponto.
 ## Não grava o save pessoal.
@@ -10,7 +11,8 @@ extends SceneTree
 const Bot := preload("res://tests/helpers/cook_play_bot.gd")
 const STUCK := 16.0
 ## Era 170: agora o dedo espera a mãozinha voltar (2,4 s depois de soltar) antes de cada gesto.
-const LIMIT := 220.0
+## E o começo espera ele terminar cada cuidado.
+const LIMIT := 250.0
 ## A mãozinha volta em 2,4 s; passou disto, ela não apareceu.
 const HAND_WAIT := 3.6
 ## Voltar tantas vezes à mesma situação também é travar (ex.: um toque que leva para outra aba).
@@ -33,6 +35,8 @@ var log_lines: Array[String] = []
 var notices: Array[String] = []
 var problems: Dictionary = {}  # o que o guia fez de errado -> onde
 var _stray := 0.0
+var _calm: Array[String] = []  # o que já estava à vista quando ele começou a curtir o cuidado
+var _curtindo := false
 
 
 func _initialize() -> void:
@@ -147,6 +151,7 @@ func _run() -> void:
 	last_change = started
 	await wait(1.0)
 	node("PetScreen").set("preview_hour", 12)
+	process_frame.connect(_watch_calm)
 	while clock() - started < LIMIT:
 		var signature := _signature()
 		if signature != last_signature:
@@ -428,8 +433,47 @@ func _check_guide() -> void:
 	if _stray > 3.0:
 		_fault("fala presa na faixa: " + str(voice.get("text", "")))
 	var face := node("HudAvatar")
-	if face.visible != (state.get("progress").call("stat", "feed") > 0 or int(state.get("growth").call("phase_index")) > 0):
+	var waits: bool = load("res://scripts/ui/home_pace.gd").call("star_waits")  # ele ainda está comendo: a estrela vem depois
+	if face.visible != (state.get("progress").call("stat", "feed") > 0 or int(state.get("growth").call("phase_index")) > 0) and not waits:
 		_fault("o rostinho aparece na hora errada")
+
+
+## Uma coisa de cada vez: enquanto ele curte um cuidado, nada novo entra na tela.
+func _watch_calm() -> void:
+	if not is_instance_valid(main) or not node("PetScreen").is_visible_in_tree():
+		_curtindo = false
+		return
+	var busy: bool = load("res://scripts/ui/home_pace.gd").call("first_days") and float(node("PetScreen").get("_animator").call("care_left")) > 0.0
+	if not busy:
+		_curtindo = false
+		return
+	var now := _on_screen()
+	if not _curtindo:
+		_curtindo = true
+		_calm = now
+		return
+	for item in now:
+		if item not in _calm:
+			_calm.append(item)
+			_fault("apareceu com ele no meio do cuidado: " + item)
+
+
+func _on_screen() -> Array[String]:
+	var found: Array[String] = []
+	for piece_name: String in ["Care_sponge", "Care_ball", "SleepButton", "MapTab", "TasksTab", "BagTab", "ManualButton", "AlbumButton"]:
+		var piece := node(piece_name)
+		if piece != null and piece.is_visible_in_tree() and not (piece_name.ends_with("Tab") and bool(main.call("tabs_hidden"))):
+			found.append(piece_name)
+	for guide_name: String in ["WeekTutorial", "LessonGuide"]:
+		var guide := node(guide_name)
+		if guide != null and guide.is_visible_in_tree() and str(guide.get("active")) != "":
+			found.append("%s %s" % [guide_name, guide.get("active")])
+	var strip: Control = main.get("_hud").next_step
+	if seen("StepClaim") != null:
+		found.append("prêmio na faixa")
+	if not (strip.get("_voice") as Dictionary).is_empty():
+		found.append("fala da faixa: " + str(strip.get("_voice").get("text", "")))
+	return found
 
 
 # --- Fotos e fim ---------------------------------------------------------------------------------
