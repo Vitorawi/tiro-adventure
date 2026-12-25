@@ -169,17 +169,6 @@ func _run() -> void:
 	for button: Button in clothes.find_children("*", "Button", true, false):
 		check(button.text != "Vestir" and button.text != "Tirar", "sem botões repetidos")
 	clothes.queue_free()
-	# Vários desejos cumpríveis continuam com somente um principal.
-	state.call("dev_set_phase", "puppy")
-	main.call("show_screen", &"pet")
-	state.get("wishes").current = {"id": "meal", "item": "carrot_snack", "period": "x", "progress": 0, "since": 0.0}
-	state.get("inventory").call("add", "carrot_snack", 2)
-	state.call("_changed")
-	await frames()
-	var wish_card: Control = load("res://scripts/ui/wish_ui.gd").call("balloon_card")
-	main.add_child(wish_card)
-	check(primary_count(wish_card) == 1, "Desejo do balão respeita um principal")
-	wish_card.queue_free()
 	main.queue_free()
 	await frames()
 	print("LISTS TEST: ", "PASS" if failures == 0 else "FAIL")

@@ -850,7 +850,7 @@ func _refresh_tasks_badge_inner(recount_quests: bool) -> void:
 	for count: int in GameState.world_ready_counts().values():
 		collections += count
 	_map_badge.text = str(collections)
-	_map_badge.visible = collections > 0
+	_map_badge.visible = collections > 0 and GameState.ato2_done()  # nada de número vermelho antes de a história apresentar a colheita
 	if recount_quests:
 		_quests_ready = GameState.ready_quest_count()
 	var count := _quests_ready + GameState.ready_routine_count()

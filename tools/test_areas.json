@@ -151,6 +151,9 @@
     "invent_lesson_test",
     "pet_care_test",
     "home_care_test",
+    "guide_layers_test",
+    "home_wish_test",
+    "home_farm_guide_test",
     "guide_hand_test", "home_strip_test", "arrival_test",
     "food_wheel_test",
     "pet_anchor_test",
@@ -350,6 +353,7 @@
     },
     "wishes": {
       "paths": [
+        "game/tests/home_wish_test.gd",
         "game/data/wishes.json",
         "game/scripts/state/wish_state.gd",
         "game/scripts/ui/wish_ui.gd",
@@ -359,6 +363,7 @@
         "game/tests/care_ui_test.gd"
       ],
       "tests": [
+        "home_wish_test",
         "recipe_book_test",
         "trick_use_test",
         "wish_guide_test",
@@ -369,6 +374,9 @@
     },
     "home": {
       "paths": [
+        "game/tests/guide_layers_test.gd",
+        "game/tests/home_wish_test.gd",
+        "game/tests/home_farm_guide_test.gd",
         "game/scenes/ui/pet_screen/*",
         "game/scripts/ui/home_*",
         "game/scripts/ui/speaker_strip.gd",
@@ -390,6 +398,9 @@
         "game/tests/food_wheel_test.gd"
       ],
       "tests": [
+        "guide_layers_test",
+        "home_wish_test",
+        "home_farm_guide_test",
         "home_care_test",
         "guide_hand_test", "home_strip_test", "arrival_test",
         "food_wheel_test",
@@ -467,6 +478,7 @@
     },
     "story": {
       "paths": [
+        "game/tests/home_farm_guide_test.gd",
         "game/scripts/ui/next_step.gd",
         "game/scripts/ui/quest_actions.gd",
         "game/tests/strip_prize_test.gd",
@@ -505,6 +517,7 @@
         "game/scripts/ui/week_story_ui.gd"
       ],
       "tests": [
+        "home_farm_guide_test",
         "mission_page_test",
         "mission_talk_test",
         "strip_prize_test",
@@ -1274,6 +1287,7 @@
     },
     "week": {
       "paths": [
+        "game/tests/guide_layers_test.gd",
         "game/scripts/ui/seed_box.gd",
         "game/tests/seed_box_test.gd",
         "game/scripts/state/week_state.gd",
@@ -1300,6 +1314,7 @@
         "game/scripts/ui/tutorial_guide.gd"
       ],
       "tests": [
+        "guide_layers_test",
         "seed_box_test",
         "recipe_book_test",
         "cart_test",

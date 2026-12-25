@@ -130,13 +130,11 @@ func _run() -> void:
 		await create_timer(0.9).timeout
 		_lesson_ok(tag + " toque 2")
 		await _save("tutorial_aula_%s_2_patinha" % tag)
-		(node("LessonNext") as Button).pressed.emit()
-		await create_timer(1.0).timeout
+		await create_timer(3.6).timeout  # a fala da patinha segue sozinha
 		_lesson_ok(tag + " toque 3")
 		_sheet_ok(tag + " toque 3")
 		await _save("tutorial_aula_%s_3_crescer_patinhas" % tag)
-		(node("LessonNext") as Button).pressed.emit()
-		await create_timer(0.6).timeout
+		await create_timer(4.2).timeout
 		events.sheet_close_requested.emit()
 		await create_timer(0.5).timeout
 

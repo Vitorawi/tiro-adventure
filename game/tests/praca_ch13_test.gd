@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capítulo 13 inteiro pela interface (toques reais nos botões do guia, no Ir, no Para crescer, na bandeja da Pipoca e no
-## menu de passeios): Rumo ao Aventureiro (Entendi ×3) -> a Pipoca -> Brincar junto -> Um petisco para a Pipoca (Dar petisco,
+## menu de passeios): Rumo ao Aventureiro (falas ×3) -> a Pipoca -> Brincar junto -> Um petisco para a Pipoca (Dar petisco,
 ## primeiro coração) -> Fala -> Rua das flores (cada caminho tem o seu nível) -> o capítulo 14 começa no Fred.
 ##   godot --headless --path game -s res://tests/praca_ch13_test.gd
 
@@ -18,12 +18,6 @@ var leash: GDScript
 var places: GDScript
 var chapters: Array[int] = []
 var label := "PRACA CH13"
-
-
-## O "Entendi": o da faixa do topo, ou o do balãozinho.
-func _guide_button(guide: Node) -> Button:
-	var voice := main.find_child("VoiceNext", true, false) as Button
-	return voice if voice != null and voice.is_visible_in_tree() else guide.find_child("TutorialAccept", true, false) as Button
 
 
 func _initialize() -> void:
@@ -115,16 +109,8 @@ func _guide_ok(guide: Node, name: String) -> void:
 
 
 func _accept(guide: Node) -> void:
-	# Um aviso passa na frente da fala na mesma faixa (M1b, tabela 1): o Entendi volta quando ele acaba.
-	var accept := _guide_button(guide)
-	for i in 80:
-		if accept != null and accept.is_visible_in_tree():
-			break
-		await create_timer(0.1).timeout
-		accept = _guide_button(guide)
-	check(accept != null and accept.is_visible_in_tree(), "Entendi visível")
-	if accept != null:
-		accept.pressed.emit()
+	# Sem botão: a fala de leitura segue sozinha (um aviso na mesma faixa a faz esperar).
+	check(await load("res://tests/helpers/strip_player.gd").leu(self, guide), "a fala de leitura segue sozinha")
 
 
 ## Aperta a pílula do passo e o "Ir" do cartão, como a pessoa.
@@ -225,7 +211,7 @@ func _data() -> void:
 
 
 func _story() -> void:
-	# 1. Rumo ao Aventureiro: Ir abre o Para crescer; o guia explica o herói, o próximo passo e a lista em três Entendi.
+	# 1. Rumo ao Aventureiro: Ir abre o Para crescer; o guia explica o herói, o próximo passo e a lista em três falas.
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
 	await create_timer(1.0).timeout
 	await _pill_go()
@@ -240,7 +226,7 @@ func _story() -> void:
 		await _guide_ok(guide, "growth_%d" % n)
 		if guide == null:
 			return
-		check(_stat("growth_tour") == 0, "o tour só conta no último Entendi (passo %d)" % n)
+		check(_stat("growth_tour") == 0, "o tour só conta na última fala (passo %d)" % n)
 		await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()

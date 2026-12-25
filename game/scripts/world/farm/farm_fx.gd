@@ -30,6 +30,11 @@ var basket_home := Callable()
 ## Devolve o centro do ícone da Mochila (tela) ou `Vector2.INF` se ela ainda não apareceu.
 var bag_point := Callable()
 var bag_arrive := Callable()
+## Alguém na faixa pediu o que está no cesto? Ele passa lá antes da Mochila: onde a pessoa está (`Vector2.INF` = ninguém
+## espera mais) e o aviso de que chegou.
+var asker_point := Callable()
+var asker_arrive := Callable()
+var promised := false
 
 var _bits: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
@@ -325,6 +330,7 @@ func clear() -> void:
 	_veg.clear()
 	_flies.clear()
 	_reset_basket()
+	promised = false
 	_can.on = false
 	_can.o = 0.0
 	sweeping = false
@@ -449,8 +455,14 @@ func _close_basket() -> void:
 	_basket.y = y
 
 
-## Cheio: vai em arco até a aba Mochila (ou some no canto, se ela ainda não apareceu).
+## Cheio: primeiro para quem pediu, depois em arco até a aba Mochila (ou some no canto, se ela ainda não apareceu).
 func _leave() -> void:
+	var asker: Vector2 = asker_point.call() if promised and asker_point.is_valid() else Vector2.INF
+	promised = false
+	if asker.is_finite():
+		_basket.out = {"from": Vector2(float(_basket.x), float(_basket.y)), "to": asker, "a0": float(_basket.a),
+			"a1": (98.0 * 0.62 - 46.0) / 52.0, "t": 0.0, "T": 0.56, "stay": 0.3, "asker": true}
+		return
 	var bag: Vector2 = bag_point.call() if bag_point.is_valid() else Vector2.INF
 	var joined := bag.is_finite()
 	var to := bag if joined else Vector2(size.x - 24.0, size.y - 24.0)
@@ -473,6 +485,15 @@ func _step_leave(dt: float) -> void:
 	b.a = lerpf(float(out.a0), float(out.a1), e)
 	b.r = sin(e * 3.14) * -0.16
 	if u < 1.0:
+		return
+	if out.has("asker"):
+		if out.asker:
+			out.asker = false
+			b.vq = float(b.vq) + 2.0
+			if asker_arrive.is_valid():
+				asker_arrive.call()
+		if float(out.t) >= float(out.T) + float(out.stay):
+			_leave()
 		return
 	var count := int(b.n)
 	var joined := bool(out.bag)

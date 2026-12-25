@@ -433,6 +433,11 @@ func _test_play_feedback() -> void:
 			root.get_texture().get_image().save_png(folder.path_join("wait_%d.png" % viewport.x))
 
 
+## A mãozinha do "Ir" (`PetCareTray.point_at`).
+func main_hand() -> Control:
+	return tray.get("_hand") as Control
+
+
 func _test_care_pointer() -> void:
 	var places: Script = load("res://scripts/ui/places.gd")
 	state.get("dog").sleeping = false
@@ -442,10 +447,10 @@ func _test_care_pointer() -> void:
 		places.call("go", target)
 		await frames()
 		var tile: Control = tray.call("item_node", pair[1])
-		var pointer: Node2D = tile.get_node_or_null("CarePointer")
-		check(pointer != null and pointer.is_visible_in_tree(), "seta visível no cuidado " + str(pair[1]))
-		if pointer:
-			check(is_equal_approx(pointer.position.x, tile.size.x * 0.5), "seta centralizada no botão")
+		var hand: Control = main_hand()
+		check(hand != null and str(hand.get("kind")) == "tap" and bool(tile.get("hot")), "Ir: o botão pulsa e a mãozinha aponta " + str(pair[1]))
+		if hand != null and str(hand.get("kind")) == "tap":
+			check(tile.get_global_rect().has_point((hand.get("_from") as Callable).call()), "a mãozinha está no botão")
 			if "--care-guide-shots" in OS.get_cmdline_user_args():
 				var folder := ProjectSettings.globalize_path("res://../build/screenshots/care_guides")
 				DirAccess.make_dir_recursive_absolute(folder)
@@ -453,12 +458,12 @@ func _test_care_pointer() -> void:
 				root.get_texture().get_image().save_png(folder.path_join(str(pair[1]) + ".png"))
 		tap(str(pair[1]))
 		await frames()
-		check(tile.get_node_or_null("CarePointer") == null, "ação remove a seta de " + str(pair[1]))
+		check(str(main_hand().get("kind")) == "", "a ação tira a mãozinha de " + str(pair[1]))
 	places.call("go", {"screen": "pet", "care": "ball"})
 	await frames()
 	root.get_node("Events").screen_requested.emit(&"tasks")
 	await frames()
-	check(tray.find_child("CarePointer", true, false) == null, "sair do Tiro limpa a seta")
+	check(str(main_hand().get("kind")) == "", "sair do Tiro tira a mãozinha")
 	root.get_node("Events").screen_requested.emit(&"pet")
 	await frames()
 

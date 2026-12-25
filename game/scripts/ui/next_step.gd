@@ -83,7 +83,7 @@ var _hand_on := false
 var _hint := ""             # o pedido (ou a novidade) com a mãozinha no Ir agora: a pessoa ficou parada no Mapa
 var _hinted: Dictionary = {}  # os que já ganharam essa ajuda
 var _road: MissionRoad      # a trilha no lugar da faixa, só enquanto o Tirinho anda
-var _air_since := 0
+var _air_time := Timer.new()  # se o voo se perder, a conta anda assim mesmo
 var _air := 0               # coisas colhidas a caminho de um desenho do pedido: a conta só anda quando chegam
 var _left: Dictionary = {}  # quem estava à vista quando a faixa saiu: {npc, art, rect, frame}
 
@@ -103,13 +103,16 @@ func _init() -> void:
 		size.y = height
 		pivot_offset = size / 2.0)
 	pressed.connect(_on_pressed)
-	for timer: Timer in [_relay, _news_time]:
+	for timer: Timer in [_relay, _news_time, _air_time]:
 		timer.one_shot = true
 		add_child(timer)
 	_relay.wait_time = RELAY
 	_relay.timeout.connect(_on_relay)
 	_news_time.wait_time = NEWS_LAST
 	_news_time.timeout.connect(func() -> void: GameState.dismiss_news(_showing.trim_prefix("news:")))
+	_air_time.timeout.connect(func() -> void:
+		_air = 0
+		refresh())
 	visibility_changed.connect(_on_visibility)
 
 
@@ -244,6 +247,15 @@ func has_voice() -> bool:
 ## A fala está mesmo à vista? (folha, painel ou bandeja aberta recolhe a faixa: aí a lição fala perto do alvo)
 func voice_fits() -> bool:
 	return (_row_shown or voice_row) and _notice.is_empty()
+
+
+## Onde está o "Ir" do pedido desta missão, para a mãozinha apontar. `Rect2()` quando a faixa mostra outra coisa (fala,
+## aviso, prêmio, presente, novidade ou o pedido de outra pessoa) ou o botão não é o Ir.
+func go_rect(quest: String) -> Rect2:
+	if quest == "" or dancing or _leaving or _kind != "line" or state() != "request" or not is_visible_in_tree() \
+			or not _notice.is_empty() or not _voice.is_empty() or str(_line.request.quest) != quest or _button_of(_line.request) != "go":
+		return Rect2()
+	return strip.button_rect()
 
 
 ## Várias mudanças no mesmo quadro viram uma troca só.
@@ -393,16 +405,22 @@ func _prize_people() -> Array[String]:
 	return result
 
 
+## Dar (já está na mão), Ir (há um caminho) ou Ver (abre o "Como fazer").
+static func _button_of(entry: Dictionary) -> String:
+	if bool(entry.give):
+		return "give"
+	return "help" if QuestBoard.target(entry).is_empty() else "go"
+
+
 ## O passo da vez de um pedido: a frase, os desenhos (um por unidade ou um por passo), o prêmio e o botão.
 static func _request_content(entry: Dictionary) -> Dictionary:
 	var step: Dictionary = entry.steps[entry.now]
 	var need := int(step.need)
-	var give := bool(entry.give)
-	var lost: bool = not give and QuestBoard.target(entry).is_empty()
+	var button := _button_of(entry)
 	var result := speaker(str(entry.npc))
 	result.merge({"text": str(step.text), "have": int(step.have), "need": need if need > 1 else 0,
 		"prizes": QuestArt.prizes(entry.rewards, 1 if bool(entry.bone) else 0, 3),
-		"btn": "give" if give else ("help" if lost else "go"), "btn_text": "Dar" if give else ("Ver" if lost else "Ir")}, true)
+		"btn": button, "btn_text": {"give": "Dar", "help": "Ver", "go": "Ir"}[button]}, true)
 	if need > 1:
 		result["pips"] = QuestArt.goal(step.goal)
 	elif (entry.steps as Array).size() > 1:
@@ -521,14 +539,23 @@ func wants(item: String) -> Vector2:
 	return strip.next_pip(_air)
 
 
-## Um deles vem voando; `caught` quando chegar. Se o voo for cortado, a conta anda assim mesmo.
-func expect() -> void:
+## Um deles vem voando; `caught` quando chegar. Se não chegar em `limit` segundos, a conta anda assim mesmo.
+func expect(limit: float = 1.2) -> void:
 	_air += 1
-	_air_since = Time.get_ticks_msec()
-	get_tree().create_timer(1.2).timeout.connect(func() -> void:
-		if _air > 0 and Time.get_ticks_msec() - _air_since > 1000:
-			_air = 0
-			refresh())
+	wait_more(limit)
+
+
+## O que vem ainda demora (o cesto da horta espera o dedo acabar de colher).
+func wait_more(limit: float) -> void:
+	if _air > 0:
+		_air_time.start(maxf(limit, _air_time.time_left))
+
+
+## Onde está quem pediu, enquanto espera alguma coisa chegar (`Vector2.INF` = não espera mais nada).
+func waiting_at() -> Vector2:
+	if _air <= 0 or _kind != "line" or not is_visible_in_tree():
+		return Vector2.INF
+	return get_global_transform_with_canvas() * strip.bust_rect().get_center()
 
 
 func caught() -> void:

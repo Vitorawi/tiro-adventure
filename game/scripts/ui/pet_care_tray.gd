@@ -11,6 +11,9 @@ const BRUSH_STEP := 200.0
 const BRUSH_TOTAL := 600.0
 ## Escovar sozinho (toque): três passadas nas costas.
 const BRUSH_AUTO_MS := 900.0
+## Quanto a mãozinha do "Ir" e a do carinho ficam, se ninguém tocar.
+const POINT_SECONDS := 5.0
+const PAT_SECONDS := 3.0
 ## Voo do prato até a boca (o mesmo do protótipo).
 const FLY_CURVE := [0.45, 0.05, 0.55, 0.95]
 const FLY_SIZE := 92.0
@@ -45,7 +48,8 @@ var _dragging := false
 var _distance := 0.0
 var _bubbles_at := 0.0
 var _acted := false
-var _pointer: Polygon2D
+var _hand: GuideHand
+var _hand_turn := 0
 var _pointed_item := ""
 var _ghost: TextureRect
 var _known: Dictionary = {}
@@ -199,53 +203,62 @@ func toggle_sleep() -> void:
 		GameState.set_sleeping(not GameState.dog.sleeping)
 
 
-## Seta junto do botão, sem capturar toque; acompanha o controle em qualquer resolução.
+## "Ir" para um cuidado ou para o desejo: o botão pulsa e a mãozinha aponta até o primeiro toque (ou `POINT_SECONDS`).
 func point_at(id: String) -> void:
 	clear_pointer()
 	if id == "feed":
 		if not food_open():
 			open_food_menu()
 		return
-	var tile: Control = pet_screen.find_child("WishBubble", true, false) if id == "wish" else _items.get(id)
+	var target: Control = pet_screen.find_child("WishBubble", true, false) if id == "wish" else _items.get(id)
 	if id != "wish": _refresh_row()
-	if tile == null or not tile.is_visible_in_tree(): return
+	if target == null or (id != "wish" and not target.is_visible_in_tree()): return
 	close_food_menu()
 	_pointed_item = id
-	_pointer = Polygon2D.new()
-	_pointer.name = "CarePointer"
-	_pointer.z_index = Motion.WORLD_FX_Z
-	_pointer.z_as_relative = false
-	_pointer.color = Palette.HONEY
-	_pointer.polygon = PackedVector2Array([Vector2(-8, -16), Vector2(8, -16), Vector2(0, -4)])
-	var pin := Panel.new()
-	pin.position = Vector2(-20, -52)
-	pin.size = Vector2(40, 40)
-	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := UiKit.surface(Palette.CARD, 20, true)
-	style.border_color = Palette.HONEY
-	style.set_border_width_all(3)
-	pin.add_theme_stylebox_override("panel", style)
-	_pointer.add_child(pin)
-	var icon := UiKit.icon(WishUi.icon(GameState.balloon_wish()) if id == "wish" else UiKit.ui_icon({"sponge": "action_sponge", "ball": "action_play", "brush": "action_brush"}.get(id, "heart")), 24)
-	icon.position = Vector2(8, 8)
-	pin.add_child(icon)
-	tile.add_child(_pointer)
-	_pointer.position = Vector2(tile.size.x * 0.5, 0)
-	tile.resized.connect(func() -> void:
-		if is_instance_valid(_pointer) and _pointed_item == id:
-			_pointer.position.x = tile.size.x * 0.5)
-	if not Motion.reduced:
-		var bounce := _pointer.create_tween().set_loops()
-		bounce.tween_property(_pointer, "position:y", -6.0, 0.4).set_trans(Tween.TRANS_SINE)
-		bounce.tween_property(_pointer, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+	_sync_hot()
+	if _lesson_on(): return
+	# O balão do desejo pode estar esperando a fala dele acabar: a mãozinha aparece junto com o balão.
+	_show_hand(POINT_SECONDS if target.is_visible_in_tree() else POINT_SECONDS * 2.0).tap(func() -> Vector2:
+		return target.get_global_rect().get_center() if is_instance_valid(target) and target.is_visible_in_tree() else Vector2.INF)
+
+
+## A mãozinha mostra o carinho na cabeça dele.
+func show_pat() -> void:
+	clear_pointer()
+	if _lesson_on(): return
+	_show_hand(PAT_SECONDS).pat(func() -> Vector2: return (pet_screen.call("head_rect") as Rect2).get_center())
+
+
+## Uma lição está na tela? Só a mãozinha dela aparece (nunca duas).
+func _lesson_on() -> bool:
+	var shell := _shell()
+	var guide := shell.find_child("WeekTutorial", true, false) as Control if shell != null else null
+	return guide != null and guide.visible
+
+
+## A mãozinha desta tela, por `seconds`.
+func _show_hand(seconds: float) -> GuideHand:
+	if _hand == null:
+		_hand = GuideHand.new()
+		_hand.name = "CareHand"
+		_hand.z_index = Motion.WORLD_FX_Z
+		_hand.z_as_relative = false
+		pet_screen.add_child(_hand)
+	_hand_turn += 1
+	get_tree().create_timer(seconds).timeout.connect(_hand_over.bind(_hand_turn))
+	return _hand
+
+
+func _hand_over(turn: int) -> void:
+	if turn == _hand_turn: clear_pointer()
 
 
 func clear_pointer() -> void:
-	if is_instance_valid(_pointer):
-		_pointer.get_parent().remove_child(_pointer)
-		_pointer.queue_free()
-	_pointer = null
-	_pointed_item = ""
+	_hand_turn += 1
+	if _hand != null: _hand.rest()
+	if _pointed_item != "":
+		_pointed_item = ""
+		_sync_hot()
 
 
 func food_ids() -> Array[String]:
@@ -514,6 +527,7 @@ func _place_choice() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and _hand != null and _hand.kind != "": clear_pointer()
 	if not is_visible_in_tree() or not _choice.visible or _pressed != "": return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if not _choice.get_global_rect().has_point(event.global_position):
@@ -715,10 +729,6 @@ func _act(id: String, with_shampoo: bool = false) -> void:
 		pet_screen.call("brush_cleanup")
 	elif id == "ball":
 		close_food_menu()
-		# O Quintal (minijogos) só abre quando a história já o apresentou; antes disso é a bolinha de sempre.
-		if GameState.farm_week_active() and GameState.yard_open("ball"):
-			YardPlay.open()
-			return
 		var before := GameState.play_growth_info()
 		if GameState.play():
 			pet_screen.call("throw_ball")
@@ -746,10 +756,12 @@ func care_options(id: String) -> Array[Dictionary]:
 				{"name": "BathShampoo", "label": label, "caption": "Xampu", "icon": Database.item_icon(shampoo), "action": _act.bind("sponge", true), "quantity": "×%d" % count, "locked": "Falta xampu" if count < 1 else ""},
 			]
 		"ball":
-			var options: Array[Dictionary] = [{"name": "PlayBall", "label": "Bola", "icon": UiKit.ui_icon("action_play"), "action": _act.bind("ball")}]
+			var options: Array[Dictionary] = [{"name": "PlayBall", "label": "Bola", "caption": "Bola", "icon": UiKit.ui_icon("action_play"), "action": _act.bind("ball")}]
+			if GameState.yard_open("ball"):
+				options.push_front({"name": "PlayYard", "label": "Quintal", "caption": "Quintal", "icon": load("res://assets/sprites/ui/yard/menu_ball.png"), "action": YardPlay.open})
 			if GameState.hide_unlocked():
 				var treats := GameState.hide_treats()
-				options.append({"name": "PlayCups", "label": "Copinhos", "icon": Database.item_icon(treats[0]) if not treats.is_empty() else null, "quantity": "×%d" % GameState.inventory.count(treats[0]) if not treats.is_empty() else "×0", "action": start_hide_and_seek.bind(treats[0] if not treats.is_empty() else ""), "locked": "Copinhos: falta um petisco" if treats.is_empty() else ""})
+				options.append({"name": "PlayCups", "label": "Copinhos", "caption": "Copinhos", "icon": Database.item_icon(treats[0]) if not treats.is_empty() else null, "quantity": "×%d" % GameState.inventory.count(treats[0]) if not treats.is_empty() else "×0", "action": start_hide_and_seek.bind(treats[0] if not treats.is_empty() else ""), "locked": "Copinhos: falta um petisco" if treats.is_empty() else ""})
 			return options
 	return []
 
@@ -759,7 +771,12 @@ func choose_care(id: String) -> void:
 		_act(id)
 		return
 	if id == "ball" and GameState.farm_week_active():
-		_act(id)
+		# Na semana do filhote o Quintal, quando a história o apresenta, é a brincadeira; antes, a bolinha de sempre.
+		if GameState.yard_open("ball"):
+			close_food_menu()
+			YardPlay.open()
+		else:
+			_act(id)
 		return
 	var options := care_options(id)
 	# Só abre a janelinha quando há mais de uma opção LIBERADA; com uma só, faz a ação padrão direto
@@ -782,16 +799,7 @@ func _open_care_choice(id: String, options: Array[Dictionary]) -> void:
 		var button := ChoiceWindow.tile(option.icon, "", _choose_option.bind(str(option.name))) as Button
 		_choice.grid.add_child(button)
 		_sync_care_option(button, option)
-		if option.has("caption"):
-			var icon := button.get_node("CareIcon") as TextureRect
-			icon.size = Vector2(32, 32)
-			icon.position = Vector2(12, 3)
-			var label := MissionUi.text(str(option.caption), 11, Palette.WOOD_CREAM, 3)
-			label.position = Vector2(0, 37)
-			label.size = Vector2(56, 16)
-			button.add_child(label)
-			var quantity := button.get_node("Quantity") as Label
-			quantity.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		ChoiceWindow.name_tile(button, str(option.caption))
 	_choice.show()
 	_choice.scroll.scroll_vertical = 0
 	_place_choice()
@@ -822,7 +830,7 @@ func _sync_care_option(button: Button, option: Dictionary) -> void:
 	if lock == null:
 		lock = UiKit.ctl("lock", 14, Palette.WOOD_INK)
 		lock.name = "OptionLock"
-		lock.position = Vector2(40, 2)
+		lock.position = Vector2(46, 4)
 		button.add_child(lock)
 	lock.visible = locked
 
@@ -911,7 +919,7 @@ func _refresh_row() -> void:
 		else:
 			anim.stop([tile.get_instance_id(), ^"position:x"])  # uma animação antiga para outro lugar não continua
 		tile.set_level(_level_of(tile))
-		tile.set_hot(str(tile.name) == (_guided if _guided != "" else _asking) and not GameState.dog.sleeping)
+		tile.set_hot(str(tile.name) == _calling() and not GameState.dog.sleeping)
 	# Antes da caixinha tudo aparece pela regra "save sem caixinha": não conta como já visto, para cada botão
 	# chegar pulando no passo dele.
 	if GameState.progress.stat("arrival_box") == 0:
@@ -939,14 +947,21 @@ const TILE_CLIPS := {"FoodButton": &"eat_enter", "Care_sponge": &"bath", "Care_b
 var _warm_tile := ""
 
 
+## Quem pulsa: o da lição, o que o "Ir" apontou ou o do pedido.
+func _calling() -> String:
+	if _guided != "": return _guided
+	var pointed := _items.get(_pointed_item) as Control
+	return str(pointed.name) if pointed != null else _asking
+
+
 func _sync_hot() -> void:
-	var calling := _guided if _guided != "" else _asking
+	var calling := _calling()
 	if calling != _warm_tile and not GameState.dog.sleeping and is_instance_valid(PetAnimator.home):
 		_warm_tile = calling
 		if TILE_CLIPS.has(calling): PetAnimator.home.warm([TILE_CLIPS[calling]])
 	for child: Node in _row.get_children():
 		var tile := child as CareTile
-		if tile != null: tile.set_hot(str(tile.name) == (_guided if _guided != "" else _asking) and not GameState.dog.sleeping)
+		if tile != null: tile.set_hot(str(tile.name) == calling and not GameState.dog.sleeping)
 
 
 ## A roda abre: os botões saem de cena.

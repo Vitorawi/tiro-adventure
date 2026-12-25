@@ -61,6 +61,12 @@ func _run() -> void:
 	for seen: String in ["arrival", "missions", "food", "clock", "morning", "weak"]:
 		state.week.tutorial[seen] = {"done": true}
 	state.week.food_lesson = true
+	for need: String in ["happiness", "hygiene", "energy"]:
+		state.dev_set_need(need, 100.0)  # cuidado baixo passa na frente do desejo
+	# A comidinha do período já foi: ela passa na frente do desejo no balão.
+	var eaten: Dictionary = state.week.day_record(state._routine_day_number()).duplicate(true)
+	eaten[state.meal_period_now()] = {"at": state.week_now(), "on_time": true, "item": "dev"}
+	state.week.days[str(state._routine_day_number())] = eaten
 	state.update_wishes()
 	state.wishes.current = {"id": "pet", "item": "", "period": state.moment_period(), "progress": state.progress.stat("pet"), "since": state.now()}
 	check(str(state.progress.current_main_quest()) == "lais_first_wish", "o passo da vez é o primeiro desejo (%s)" % state.progress.current_main_quest())
@@ -75,47 +81,31 @@ func _run() -> void:
 	state._changed()
 	guide = main.find_child("WeekTutorial", true, false)
 	var pet: Control = main.find_child("PetScreen", true, false)
-	await wait(1.0)
-	check(showing(0), "1: a mão aponta o balão do desejo (%s/%s)" % [guide.get("active"), guide.get("step")])
+	for _i in 40:
+		await wait(0.2)
+		if showing(0): break
+	check(showing(0), "1: a mão aponta o balão do desejo (%s/%s, pedido %s)" % [guide.get("active"), guide.get("step"), pet.call("_wanted")])
 	await shot("1_balao")
-	# Toque no balão abre o cartão: a Laís diz o que ele quer.
-	pet.call("_open_wish_card")
+	# Toque no balão: ele diz o que quer, sem cartão, e a mãozinha ensina o carinho nele.
+	(main.find_child("WishBubble", true, false) as Button).pressed.emit()
 	await wait(0.6)
-	check(showing(1), "2: com o cartão aberto, a aula explica o pedido (%s/%s)" % [guide.get("active"), guide.get("step")])
-	await shot("2_cartao")
-	# Fecha o cartão (toque fora): agora a mão ensina o carinho no Tiro.
-	var catcher := main.find_child("PopoverCatcher", true, false)
-	if catcher: catcher.call("emit_signal", "gui_input", InputEventMouseButton.new())
-	for c: Node in main.find_children("PopoverCatcher", "", true, false):
-		c.queue_free()
-	for card: Node in main.find_children("WishCard", "", true, false):
-		var popover := card.get_parent()
-		while popover != null and not popover.has_method("close"):
-			popover = popover.get_parent()
-		if popover: popover.call("close")
-	await wait(0.8)
-	check(showing(2), "3: depois do cartão, a mão faz o carinho no Tiro (%s/%s)" % [guide.get("active"), guide.get("step")])
-	await shot("3_carinho")
-	# Carinho de verdade: o desejo fica pronto e a aula volta ao balão.
+	check(showing(1), "2: a mão faz o carinho no Tiro (%s/%s)" % [guide.get("active"), guide.get("step")])
+	check((pet.find_child("MoodLabel", true, false) as Label).text == "Quero carinho!" and pet.find_child("MoodBubble", true, false).visible, "ele diz o que quer")
+	check(main.find_child("WishCard", true, false) == null, "sem cartão")
+	await wait(1.0)
+	check((guide.get("_hand") as Control).visible, "a mãozinha está à vista")
+	await shot("2_carinho")
+	# Carinho de verdade: quando ele termina de curtir (de barriga para cima dura vários segundos), o desejo conta sozinho.
 	state.pet("head")
 	state._changed()
-	# O Tiro termina a animação do carinho (de barriga para cima dura vários segundos) antes de o balão voltar: espera até 25 s.
+	check(state.wish_error() == "", "o carinho deixa o desejo pronto: " + str(state.wish_error()))
 	for _i in 50:
 		await wait(0.5)
-		if showing(3): break
-	check(state.wish_error() == "", "o carinho deixa o desejo pronto: " + str(state.wish_error()))
-	check(showing(3), "4: desejo pronto: a mão volta ao balão (%s/%s)" % [guide.get("active"), guide.get("step")])
-	await shot("4_pronto")
-	pet.call("_open_wish_card")
-	await wait(0.6)
-	check(showing(4), "5: no cartão, a mão aponta Pegar (%s/%s)" % [guide.get("active"), guide.get("step")])
-	await shot("5_pegar")
-	var take := main.find_child("WishTake", true, false) as Button
-	check(take != null, "botão Pegar no cartão")
-	if take:
-		take.pressed.emit()
-	await wait(0.8)
-	check(state.progress.stat("wish") >= 1, "o desejo foi atendido")
+		if state.progress.stat("wish") >= 1: break
+	await shot("3_atendido")
+	check(state.progress.stat("wish") == 1, "o desejo foi atendido sozinho, uma vez")
+	await wait(1.0)
+	check(state.progress.stat("wish") == 1, "e não conta de novo")
 	check(not (guide.visible and str(guide.get("active")) == "wish"), "a aula termina")
 	print("WISH LESSON TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)

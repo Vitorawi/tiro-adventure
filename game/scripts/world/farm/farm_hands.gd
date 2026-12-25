@@ -17,6 +17,8 @@ const SPARK_EVERY := 0.8
 ## Desenhos da caixa de sementes: esperam o Sítio assentar na tela e entram um de cada vez.
 const ART_WAIT := 0.6
 const ART_GAP := 0.05
+## Quanto a conta do pedido espera o cesto (s), contado de novo a cada canteiro colhido.
+const ASKER_WAIT := 4.0
 
 var room: RoomView
 var fx: FarmFx
@@ -50,6 +52,13 @@ func setup(host: RoomView) -> void:
 	fx.basket_home = func() -> Vector2: return _screen_of(basket_button.home_center())
 	fx.bag_point = _bag_point
 	fx.bag_arrive = _bag_arrive
+	fx.asker_point = func() -> Vector2:
+		var strip := _strip()
+		return strip.waiting_at() if strip != null else Vector2.INF
+	fx.asker_arrive = func() -> void:
+		var strip := _strip()
+		if strip != null:
+			strip.caught()
 	can_button = CornerButton.new()
 	can_button.name = "CanButton"
 	can_button.setup("tool_blue", "can", Rect2(4, 11, 56, 43))
@@ -282,7 +291,11 @@ func _reap(index: int) -> bool:
 			_warned = true
 			Events.toast_requested.emit(error)
 		return false
-	return room.harvest_plot(index)
+	if not room.harvest_plot(index):
+		return false
+	if SeedBox.is_open_for(room):
+		SeedBox.current().close()  # colher é outra tarefa: a faixa volta e mostra a conta do pedido
+	return true
 
 
 # --- Botões: tocar faz em todos; arrastar leva a ferramenta -------------------------------
@@ -633,6 +646,30 @@ func _bag_point() -> Vector2:
 		return Vector2.INF
 	var face: NavTab = (faces as Dictionary).get(&"bag")
 	return bag.global_position + face.icon_center() if face != null else Vector2.INF
+
+
+## A faixa do topo, onde fala quem pediu.
+func _strip() -> NextStep:
+	var host := room.main_host()
+	var hud: Variant = host.get("_hud") if host != null else null
+	return (hud as Hud).next_step if hud is Hud else null
+
+
+## O pedido à vista na faixa quer algo do que acabou de sair da terra? A conta dele espera o cesto chegar lá.
+## Chame no mesmo quadro da colheita, antes de a faixa se redesenhar.
+func offer(items: Dictionary) -> void:
+	var strip := _strip()
+	if strip == null:
+		return
+	if fx.promised or strip.waiting_at().is_finite():
+		fx.promised = true  # já prometeu: colheu mais, e o cesto leva tudo de uma vez
+		strip.wait_more(ASKER_WAIT)
+		return
+	for id: String in items:
+		if int(items[id]) > 0 and strip.wants(id).is_finite():
+			fx.promised = true
+			strip.expect(ASKER_WAIT)
+			return
 
 
 func _bag_arrive() -> void:

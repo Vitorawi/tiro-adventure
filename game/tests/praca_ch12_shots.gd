@@ -111,10 +111,7 @@ func _guide_ok(guide: Node, label: String) -> void:
 
 
 func _accept(guide: Node) -> void:
-	var accept := guide.find_child("TutorialAccept", true, false) as Button
-	check(accept != null and accept.is_visible_in_tree(), "Entendi visível")
-	if accept != null:
-		accept.pressed.emit()
+	check(await load("res://tests/helpers/strip_player.gd").leu(self, guide), "a fala de leitura segue sozinha")
 
 
 ## Aperta a pílula do passo e o "Ir" do cartão, como a pessoa.

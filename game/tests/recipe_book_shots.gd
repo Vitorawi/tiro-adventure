@@ -370,14 +370,8 @@ func _run() -> void:
 		tour.save_png(path + "book_%dx%d_15_tutorial_%d.png" % [tour.get_width(), tour.get_height(), index + 1])
 		current = "15_tutorial_%d" % (index + 1)
 		_check(guide != null and guide.get("active") == "recipe_book" and guide.get("step") == index, "passo %d do tutorial (ativo %s, passo %s)" % [index + 1, str(guide.get("active")) if guide else "-", str(guide.get("step")) if guide else "-"])
-		var accept := main.find_child("TutorialAccept", true, false) as Control
-		if accept != null and accept.is_visible_in_tree():
-			var point := accept.get_global_rect().get_center()
-			for pressed: bool in [true, false]:
-				var event := InputEventScreenTouch.new()
-				event.position = point
-				event.pressed = pressed
-				root.push_input(event, true)
+		if guide != null:
+			await load("res://tests/helpers/strip_player.gd").leu(self, guide)
 		await _pause(0.7)
 	print("RECIPE BOOK SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(int(failures > 0))

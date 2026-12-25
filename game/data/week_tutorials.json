@@ -93,7 +93,8 @@
         },
         {
           "target": "BuildUpgrade",
-          "say": "É presente: toque em Colocar."
+          "say": "É presente: toque em Colocar.",
+          "mute": true
         }
       ],
       "done": "owned:dog_bed",
@@ -130,6 +131,11 @@
           "say": "Ele está pronto! Toque na carinha dele."
         },
         {
+          "target": "GrowBubble",
+          "say": "Toque no balão dele.",
+          "mute": true
+        },
+        {
           "target": "GrowButton",
           "say": "Toque em Crescer!",
           "mute": true
@@ -146,12 +152,13 @@
       "text": "No botão do Álbum, a primeira foto do Tiro espera fechadinha. A Laís mostra como abrir.",
       "steps": [
         {
-          "target": "PetTab",
-          "say": "A foto da chegada chegou! Toque em Tiro."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "AlbumButton",
-          "say": "Toque no Álbum: a foto da chegada está fechadinha."
+          "say": "A foto da chegada! Toque no Álbum."
         }
       ],
       "done": "album_tutorial",
@@ -168,20 +175,14 @@
       "text": "Toque em Mapa, depois no nome do lugar e escolha o Sítio.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "A vovó quer te conhecer! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_farm",
-          "say": "Toque no Sítio."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         }
       ],
       "done": "open:farm",
-      "quest": "lais_farm"
+      "quest": "lais_farm",
+      "idle": 2
     },
     {
       "id": "meet_bloblo",
@@ -191,16 +192,9 @@
       "text": "No Sítio, toque na vovó Bloblo para conversar com ela.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "A vovó quer te conhecer! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_farm",
-          "say": "Toque no Sítio."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "@npc_bloblo",
@@ -226,8 +220,12 @@
           "say": "Toque na cenoura."
         },
         {
+          "target": "Tile_potato",
+          "say": "Agora a batata!"
+        },
+        {
           "target": "@harvest",
-          "say": "Passe o dedo para colher."
+          "say": "Cresceu! Passe o dedo para colher."
         }
       ],
       "done": "harvest",
@@ -244,7 +242,7 @@
       "format": "balloon",
       "text": "A Mochila guarda tudo o que você colhe e ganha.",
       "anchor": "BagTab",
-      "say": "Guardei a colheita na sua Mochila!",
+      "say": "Guardei tudo na sua Mochila!",
       "after": "harvest",
       "quest": "lais_first_crops",
       "npc": "lais",
@@ -258,29 +256,19 @@
       "text": "No Mapa, toque no + do fogão e depois em Colocar. É um presente da vovó: não custa nada.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "Agora o fogão! Toque no Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_house",
-          "say": "Toque na Casa: o fogão fica lá."
-        },
-        {
-          "target": "@buy_stove",
-          "say": "O fogão vai no +."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "BuildUpgrade",
-          "say": "É presente: toque em Colocar."
+          "say": "É presente: toque em Colocar.",
+          "mute": true
         }
       ],
       "done": "owned:stove",
       "quest": "place_stove",
-      "idle": 8,
+      "idle": 2,
       "resume": {
         "world": "house",
         "place": "buy:stove"
@@ -294,8 +282,14 @@
       "text": "Picar, mexer e montar: o balão do Tiro e a mãozinha mostram cada gesto. Mais estrelas reduzem o tempo.",
       "steps": [
         {
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
+        },
+        {
           "target": "TogetherButton",
-          "say": "Vamos cozinhar juntos! Toque aqui."
+          "say": "Toque em Cozinhar junto.",
+          "mute": true
         }
       ],
       "resume": {
@@ -338,27 +332,28 @@
       "steps": [
         {
           "target": "Sell_carrot",
-          "say": "Escolha cenoura em Vender."
+          "say": "Escolha a cenoura."
         },
         {
           "target": "QuantityRow",
-          "say": "Ajuste a quantidade e toque em Vender."
+          "say": "Agora toque em Vender."
         },
         {
           "target": "NotebookTab_buy",
-          "say": "Vendido! Agora toque em Comprar."
+          "say": "Vendido! Toque em Comprar."
         },
         {
           "target": "Buy_week_pumpkin_seed",
-          "say": "Em Comprar, escolha a semente de abóbora."
+          "say": "Escolha a abóbora."
         },
         {
           "target": "BuyItem",
-          "say": "Agora toque em Comprar."
+          "say": "Toque em Comprar.",
+          "mute": true
         },
         {
           "target": "NotebookTab_sell",
-          "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
+          "say": "Faltam moedas. Venda mais um pouco!",
           "when": "no_coins"
         }
       ],
@@ -383,15 +378,16 @@
         },
         {
           "target": "Buy_week_plot",
-          "say": "Com o prêmio da vovó dá para comprar o canteiro extra. Escolha ele."
+          "say": "Escolha o canteiro."
         },
         {
           "target": "BuyItem",
-          "say": "Agora toque em Comprar."
+          "say": "Toque em Comprar.",
+          "mute": true
         },
         {
           "target": "NotebookTab_sell",
-          "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
+          "say": "Faltam moedas. Venda mais um pouco!",
           "when": "no_coins"
         }
       ],
@@ -410,33 +406,22 @@
       "text": "Na Casa, toque no + da geladeira e depois em Comprar. Com ela você faz sopinha.",
       "steps": [
         {
-          "target": "MapTab",
-          "say": "Toque em Mapa."
-        },
-        {
-          "target": "MapButton",
-          "say": "Toque aqui para escolher o lugar."
-        },
-        {
-          "target": "WorldCard_house",
-          "say": "Toque na Casa: a geladeira fica lá."
+          "target": "@ir",
+          "say": "Toque em Ir.",
+          "mute": true
         },
         {
           "target": "@buy_fridge",
-          "say": "Toque no + da geladeira."
+          "say": "A geladeira vai no +."
         },
         {
           "target": "BuildUpgrade",
-          "say": "Agora toque em Comprar."
+          "say": "Toque em Comprar.",
+          "mute": true
         },
         {
           "target": "@buy_fridge",
-          "say": "A geladeira fica aqui, no +. Faltam moedas: venda colheitas na banca da vovó e volte para comprar.",
-          "when": "no_coins"
-        },
-        {
-          "target": "LockHint",
-          "say": "Ainda faltam moedas. Feche, venda colheitas na banca da vovó e volte aqui depois.",
+          "say": "Faltam moedas. Venda a colheita!",
           "when": "no_coins"
         }
       ],
@@ -457,23 +442,24 @@
       "steps": [
         {
           "target": "InventHalf",
-          "say": "No fogão, toque em Inventar."
+          "say": "Toque em Inventar."
         },
         {
           "target": "InvType_papinha",
-          "say": "Escolha o tipo de prato."
+          "say": "Escolha o prato."
         },
         {
           "target": "@inv_slot",
-          "say": "Toque na vaga para escolher um ingrediente."
+          "say": "Toque na vaga."
         },
         {
           "target": "@inv_picker",
-          "say": "Escolha um ingrediente e toque em Selecionar."
+          "say": "Escolha um ingrediente."
         },
         {
           "target": "@inv_cook",
-          "say": "Prato montado! Toque em Cozinhar junto."
+          "say": "Toque em Cozinhar junto.",
+          "mute": true
         }
       ],
       "done": "routine_invent",
@@ -495,22 +481,12 @@
       "steps": [
         {
           "target": "ChefCard",
-          "say": "Cada prato que você faz te dá pontos de cozinheiro. Prato novo vale mais!",
-          "advance": "tap"
-        },
-        {
-          "target": "ChefCard",
-          "say": "Subindo de nível você ganha habilidades: fila maior, fogo mais rápido, Cozinhar junto mais fácil... Toque aqui para ver o caminho.",
+          "say": "Cada prato dá pontos de cozinheiro!",
           "advance": "tap"
         },
         {
           "target": "BookTypes",
-          "say": "Cada aba é um tipo de prato. O cartão dourado é o que dá para fazer agora!",
-          "advance": "tap"
-        },
-        {
-          "target": "BookGrid",
-          "say": "Toque num prato para ver o nível dele e o que falta.",
+          "say": "Dourado: dá para fazer agora.",
           "advance": "tap"
         }
       ]
@@ -532,20 +508,21 @@
       "steps": [
         {
           "target": "Buy_week_coop",
-          "say": "Escolha o kit do galinheiro."
+          "say": "Escolha o galinheiro."
         },
         {
           "target": "BuyItem",
-          "say": "Confirme a compra."
+          "say": "Toque em Comprar.",
+          "mute": true
         },
         {
           "target": "NotebookTab_sell",
-          "say": "Faltam moedas para comprar. Venda o que você colheu em Vender e volte aqui.",
+          "say": "Faltam moedas. Venda mais um pouco!",
           "when": "no_coins"
         },
         {
           "target": "KitAssemblyGo",
-          "say": "Veja onde o galinheiro foi montado."
+          "say": "Veja onde ele ficou!"
         }
       ],
       "quest": "week_coop",
@@ -571,7 +548,7 @@
       "steps": [
         {
           "target": "@lesson_gesture_sit",
-          "say": "O gesto aparece na tela: passe o dedo por cima.",
+          "say": "Passe o dedo por cima do desenho.",
           "gesture": "up"
         }
       ],
@@ -610,7 +587,7 @@
       "steps": [
         {
           "target": "@dig",
-          "say": "O Tiro farejou alguma coisa! Toque no montinho para ele cavar."
+          "say": "Ele farejou algo! Toque no montinho."
         }
       ],
       "done": "find",
@@ -639,28 +616,16 @@
       "title": "Desejo",
       "format": "hand",
       "npc": "lais",
-      "text": "Toque no balão do Tiro para ver o que ele quer. Atenda o pedido (carinho: passe o dedinho nele) e depois toque no balão e em Pegar.",
+      "text": "Toque no balão do Tiro para ver o que ele quer. Com Ir, o balão leva até lá. Feito o que ele pediu, conta sozinho.",
       "steps": [
         {
           "target": "WishBubble",
-          "say": "O Tiro quer uma coisa! Toque no balão dele."
-        },
-        {
-          "target": "WishCard",
-          "say": "Ele quer carinho! Toque fora do cartão e passe o dedinho nele."
+          "say": "Ele quer uma coisa! Toque no balão."
         },
         {
           "target": "@tiro",
-          "say": "Passe o dedinho no Tiro para fazer carinho.",
+          "say": "É carinho! Passe o dedinho nele.",
           "gesture": "scrub"
-        },
-        {
-          "target": "WishBubble",
-          "say": "Pronto, ele adorou! Toque no balão para pegar o prêmio."
-        },
-        {
-          "target": "WishTake",
-          "say": "Toque em Pegar."
         }
       ],
       "done": "wish",
@@ -720,15 +685,16 @@
       "steps": [
         {
           "target": "CartBoard",
-          "say": "Veja os pratos que o Feirante pede."
+          "say": "Veja o que o Feirante quer."
         },
         {
           "target": "DeliverOrder",
-          "say": "Toque em Entregar quando tiver os pratos."
+          "say": "Toque em Entregar.",
+          "mute": true
         },
         {
           "target": "@cart_shop",
-          "say": "Mais abaixo, veja os itens à venda."
+          "say": "Aqui ele também vende."
         }
       ],
       "resume": {
@@ -746,7 +712,7 @@
       "steps": [
         {
           "target": "ShowStart",
-          "say": "Comece o show! O gesto aparece na tela: passe o dedo por cima."
+          "say": "Passe o dedo por cima do desenho."
         }
       ],
       "done": "trick_show",
@@ -1065,9 +1031,14 @@
       "title": "Sol e lua",
       "format": "balloon",
       "text": "Sol e lua: as comidinhas do dia.",
-      "steps": [{"target": "MealDay", "say": "Sol e lua: toque nas tigelas."}],
+      "steps": [
+        {
+          "target": "MealDay",
+          "say": "Sol e lua: toque nas tigelas."
+        }
+      ],
       "anchor": "MealDay",
-      "say": "Sol e lua: as comidinhas do dia.",
+      "say": "Sol e lua: toque nas tigelas.",
       "after_quest": "first_meal",
       "after": "food_lesson_done",
       "done": "open:meal_today",

@@ -1,7 +1,9 @@
 extends PanelContainer
 ## Janelinha única dos cuidados: moldura, miolo, tiles e janela de rolagem.
 const COLUMNS := 3
-const TILE := 56.0
+const TILE := 64.0
+## Faixa do nome embaixo do tanque.
+const NAME_H := 20.0
 const GAP := 8.0
 const ROWS := 2
 var scroll: ScrollContainer
@@ -72,13 +74,30 @@ func _sync_more() -> void:
 		_more_icon.rotation = PI if scroll.scroll_vertical + scroll.size.y >= bar.max_value - 1.0 else 0.0
 		_more.position = Vector2(size.x - 52.0, size.y - 30.0)
 
+## O nome da opção, embaixo do tanque.
+static func name_tile(item: Control, caption: String) -> void:
+	item.custom_minimum_size.y = TILE + NAME_H
+	for part: String in ["FoodDisc", "Quantity"]:
+		(item.get_node(part) as Control).offset_bottom = -NAME_H - (2.0 if part == "Quantity" else 0.0)
+	var label := MissionUi.text(caption, 13, Palette.WOOD_INK, 0)
+	label.name = "OptionName"
+	label.position = Vector2(-6, TILE)
+	label.size = Vector2(TILE + 12.0, NAME_H)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	item.add_child(label)
+
+
 func place(host: Control, top: float, bottom: float, heart_left: float) -> void:
 	scroll.custom_minimum_size.y = 0.0
+	# Com duas opções a janelinha é menor: nada de lugar vazio no fim da fileira.
+	grid.columns = COLUMNS if placeholder_height > 0.0 else clampi(grid.get_child_count(), 1, COLUMNS)
+	scroll.custom_minimum_size.x = grid.columns * (TILE + GAP) - GAP
 	var chrome := get_combined_minimum_size().y
 	var total := ceili(float(grid.get_child_count()) / COLUMNS)
-	var fit := maxi(1, floori((bottom - top - chrome + GAP) / (TILE + GAP)))
+	var cell := (grid.get_child(0) as Control).custom_minimum_size.y if grid.get_child_count() > 0 else TILE
+	var fit := maxi(1, floori((bottom - top - chrome + GAP) / (cell + GAP)))
 	var rows := mini(mini(ROWS, maxi(1, total)), fit)
-	scroll.custom_minimum_size.y = rows * TILE + (rows - 1) * GAP
+	scroll.custom_minimum_size.y = rows * cell + (rows - 1) * GAP
 	if placeholder_height > 0.0:
 		scroll.custom_minimum_size.y = minf(placeholder_height, maxf(0.0, bottom - top - chrome))
 	size = get_combined_minimum_size()
@@ -94,10 +113,10 @@ static func tile(texture: Texture2D, quantity: String = "", on_pressed: Callable
 	var background := MissionUi.tile(null, "", "FoodDisc", Vector2(TILE, TILE))
 	item.add_child(background)
 	StepCardUi.stretch(background)
-	var icon := UiKit.icon(texture, 40)
+	var icon := UiKit.icon(texture, 48)
 	icon.name = "CareIcon"
-	icon.position = Vector2(8, 6)
-	icon.size = Vector2(40, 40)
+	icon.position = Vector2(8, 7)
+	icon.size = Vector2(48, 48)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.add_child(icon)
 	var count := MissionUi.text(quantity, 14, Palette.WOOD_CREAM, 4, HORIZONTAL_ALIGNMENT_RIGHT)

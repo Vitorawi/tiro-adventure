@@ -2741,6 +2741,7 @@ func harvest_plot(index: int) -> bool:
 	else:
 		if reward > 0:
 			Events.items_gained.emit({}, reward, origin)
+		_hands.offer(received)
 		if not whole:
 			fx.burst(received, origin, harvested.star)
 			view.kick(randf_range(-160.0, 160.0))

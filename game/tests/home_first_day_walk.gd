@@ -1,8 +1,8 @@
 extends SceneTree
 ## Joga do zero até o Filhotinho só com toques de verdade, fazendo o que o guia e a faixa do topo pedem: confere que a
 ## história não trava com o guia ligado e tira uma foto de cada passo. Fora da suíte (leva uns 2 minutos).
-## Confere também que o guia nunca escurece a tela, nunca tem "Pular", fala num lugar só, não deixa fala presa na faixa e
-## mostra a mãozinha em todo passo com gesto (por isso espera por ela antes de tocar).
+## Confere também que o guia nunca escurece a tela, nunca tem "Pular" nem "Entendi", fala num lugar só, não deixa fala presa
+## na faixa, não pede a lista de mundos e mostra a mãozinha em todo passo com gesto (por isso espera por ela antes de tocar).
 ##   & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/home_first_day_walk.gd -- --out=home_primeiro_dia
 ## Com --headless anda igual, sem fotos. Sai com 1 (TRAVOU) se ficar parado `STUCK` segundos no mesmo ponto.
 ## Não grava o save pessoal.
@@ -214,11 +214,7 @@ func _act() -> String:
 		if str(lesson.get("kind")) == "food" and int(lesson.get("beat")) == 1:
 			await _await_hand(lesson)
 			return await _feed(lesson.get("_target"))
-		var next := seen("LessonNext")
-		if next != null:
-			await tap_node(next)
-			return "toca em LessonNext"
-		return ""
+		return ""  # fala de leitura: segue sozinha
 	var guide := node("WeekTutorial")
 	if guide != null and guide.is_visible_in_tree() and str(guide.get("active")) != "":
 		return await _act_guide(guide)
@@ -231,12 +227,8 @@ func _act() -> String:
 		await wait(1.2)
 		state.call("dev_finish_timers")
 		return "(horta: tempo adiantado)"
-	# Fora da aba Tiro não há faixa: com o prêmio pronto, volta para pegar.
-	if str(main.get("_current_screen")) != "pet" and str(state.call("quest_error", quest())) == "":
-		await tap_node(node("PetTab"))
-		await wait(0.6)
-		return "volta ao Tiro para pegar o prêmio"
-	if quest() == "lais_first_crops" and str(main.get("_current_screen")) == "map":
+	# O prêmio se pega onde a pessoa estiver: a faixa vale no Mapa também.
+	if quest() == "lais_first_crops" and str(main.get("_current_screen")) == "map" and seen("StepClaim") == null:
 		return await _farm_alone()
 	# Painel de consulta aberto (ex.: "Hoje") sem guia pedindo nada: fecha no X.
 	var panel := main.find_child("TodayScreen", true, false)
@@ -245,6 +237,8 @@ func _act() -> String:
 		if close != null:
 			await tap_node(close)
 			return "fecha o painel"
+	if int(main.get("_hud").next_step.get("_air")) > 0:
+		return ""  # o cesto ainda está levando a colheita para quem pediu
 	for button_name: String in ["StepOpen", "StepClaim", "StepGive", "StepGo"]:
 		var button := seen(button_name)
 		if button != null:
@@ -333,12 +327,8 @@ func _feed(from: Rect2) -> String:
 
 
 func _act_guide(guide: Control) -> String:
-	for button_name: String in ["TutorialAccept", "VoiceNext"]:
-		var accept := seen(button_name)
-		if accept != null:
-			await _expect_hand(guide)
-			await tap_node(accept)
-			return "toca em Entendi (%s)" % button_name
+	if bool(guide.call("_reading")):
+		return ""  # fala de leitura: segue sozinha
 	await _expect_hand(guide)
 	if not guide.is_visible_in_tree():
 		return ""
@@ -410,10 +400,13 @@ func _check_guide() -> void:
 	for veil: Node in main.find_children("Veil_*", "ColorRect", true, false):
 		if (veil as ColorRect).is_visible_in_tree() and (veil as ColorRect).color.a > 0.01:
 			_fault("o véu apareceu")
-	for button_name: String in ["TutorialSkip", "LessonSkip"]:
+	for button_name: String in ["TutorialSkip", "LessonSkip", "TutorialAccept", "LessonNext", "VoiceNext"]:
 		if seen(button_name) != null:
-			_fault("Pular à vista: " + button_name)
-	var voice: Dictionary = main.get("_hud").next_step.get("_voice")
+			_fault("Pular ou Entendi à vista: " + button_name)
+	if bool(node("WorldsScreen").call("is_map_open")):
+		_fault("a lista de mundos abriu")
+	var strip: Control = main.get("_hud").next_step
+	var voice: Dictionary = strip.get("_voice")
 	var talking := false
 	for guide_name: String in ["WeekTutorial", "LessonGuide"]:
 		var guide := node(guide_name)
@@ -423,11 +416,15 @@ func _check_guide() -> void:
 		if guide_name == "WeekTutorial" and _muted(guide):
 			continue  # passo só com a mãozinha: o próprio botão já diz o que é
 		var balloon: Control = guide.get("_hint")
+		# Falou o bastante e a faixa voltou ao pedido: só a mãozinha continua.
+		if voice.is_empty() and not balloon.visible and guide_name == "WeekTutorial" and float(guide.get("_spoken")) >= 9.0:
+			continue
 		if balloon.visible != voice.is_empty():
 			_fault("a frase não está em um lugar só (faixa %s, balãozinho %s)" % [not voice.is_empty(), balloon.visible])
 	var intro: Variant = main.get("_intro")
 	# A chegada fala na faixa por conta própria; fora dela, faixa com voz e sem lição é fala presa.
-	_stray = 0.0 if talking or voice.is_empty() or is_instance_valid(intro) else _stray + 1.0
+	# (na caixinha do capítulo quem fala é a dança dos prêmios)
+	_stray = 0.0 if talking or voice.is_empty() or is_instance_valid(intro) or bool(strip.get("dancing")) else _stray + 1.0
 	if _stray > 3.0:
 		_fault("fala presa na faixa: " + str(voice.get("text", "")))
 	var face := node("HudAvatar")

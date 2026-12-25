@@ -239,12 +239,10 @@ func _run() -> void:
 			novo.pressed.emit()
 		await pause(1.2)
 	await shot("d_licao_dois_jeitos_1")
-	var accept := main.find_child("TutorialAccept", true, false) as Button
-	if accept != null and accept.is_visible_in_tree():
-		accept.pressed.emit()
+	await load("res://tests/helpers/strip_player.gd").leu(self, main.find_child("WeekTutorial", true, false))
 	await pause(1.0)
 	await shot("d2_licao_dois_jeitos_2")
-	print("LEASH SHORT SHOTS: ok em ", folder, " aceitar=", accept)
+	print("LEASH SHORT SHOTS: ok em ", folder)
 	quit(0)
 
 
