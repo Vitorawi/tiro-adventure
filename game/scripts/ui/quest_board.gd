@@ -131,12 +131,13 @@ static func news() -> Dictionary:
 	if found.is_empty():
 		return {}
 	var key := str(found.key)
-	var view := {} if key.begins_with("chapter:") else Places.unlock_view(key)
+	var story_news := key.begins_with("chapter:") or key.begins_with("step:")
+	var view := {} if story_news else Places.unlock_view(key)
 	var file := str(found.icon)
 	var icon: Texture2D = load(file) if file != "" and ResourceLoader.exists(file) else view.get("icon")
 	var go: Dictionary = found.go
 	if go.is_empty():
-		go = view.get("target", {}) if not key.begins_with("chapter:") else target(story())
+		go = target(story()) if story_news else view.get("target", {})
 	return {"key": key, "text": str(found.text), "icon": icon, "go": go}
 
 

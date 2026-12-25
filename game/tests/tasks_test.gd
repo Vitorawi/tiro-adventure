@@ -49,7 +49,9 @@ func _run() -> void:
 	state.call("dev_week_goto", 4)
 	state.get("progress").stats["wish"] = 1
 	check(state.call("claim_quest", "lais_first_wish") == "", "tutorial do desejo concluído antes do cruzamento")
-	check(state.get("progress").current_main_quest() == "week_coop", "Depois do desejo vem o galinheiro")
+	check(state.get("progress").current_main_quest() == "cart_meet", "Depois do desejo chega o Feirante")
+	state.call("dev_complete_quest", "week_cart_order")
+	check(state.get("progress").current_main_quest() == "week_coop", "Depois da primeira encomenda vem o galinheiro")
 	check(state.call("quest_unlocked", "week_coop"), "O capítulo seguinte abre sem esperar o dia civil")
 	check(not database.get("quests").has("bloblo_carrots"), "entrega repetida de cenouras saiu do catálogo")
 	var previous: Dictionary = state.call("to_dict").duplicate(true)
