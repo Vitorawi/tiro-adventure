@@ -1,7 +1,8 @@
 """Junta os quadros de `tests/first_day_film.gd` numa prancha de um trecho ou num vídeo (GIF/WebP animado) na velocidade real.
   py -X utf8 -I tools/first_day_film.py prancha <pasta> <de> <ate> <saida.png> [--passo=0.5] [--colunas=8]
   py -X utf8 -I tools/first_day_film.py filme <pasta> <de> <ate> <saida.webp> [--largura=300] [--rotulo=Antes]
-  py -X utf8 -I tools/first_day_film.py lado <antes> <de> <ate> <saida.webp> --agora=<pasta> --de=<s> --ate=<s> [--largura=300]
+  py -X utf8 -I tools/first_day_film.py lado <antes> <de> <ate> <saida.webp ou .gif> --agora=<pasta> --de=<s> --ate=<s> [--largura=300]
+Para mandar ao Vitor use a saída .gif (em 25/12/2026 o .webp animado não tocou no celular dele).
 """
 import csv
 import sys
@@ -53,6 +54,14 @@ def side_by_side(before: list, before_start: float, now: list, now_start: float,
             pen.text((x + 10, 7), f"{label}   {t:.0f} s" + ("  (acabou)" if over else ""), fill="white", font=font(18))
         images.append(board)
         clock += gap
+    if out.suffix == ".gif":  # metade dos quadros e uma paleta só, senão pesa demais
+        images = [image.resize((460, round(image.height * 460 / image.width)), Image.LANCZOS) for image in images[::2]]
+        sample = Image.new("RGB", (460 * 4, images[0].height))
+        for i in range(4):
+            sample.paste(images[(len(images) - 1) * i // 3], (460 * i, 0))
+        palette = sample.quantize(128)
+        images = [image.quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
+        gap *= 2
     images[0].save(out, save_all=True, append_images=images[1:], duration=[round(gap * 1000)] * (len(images) - 1) + [2500], loop=0, quality=70, method=3)
     print(out, len(images), images[0].size, f"{out.stat().st_size / 1e6:.1f} MB")
 
