@@ -129,7 +129,9 @@ async function comeca0() {
     ["parado", "corre", "ergue", "bate", "festa", "dorme", "acena"].map(n => "c_" + n), ["vovo", "feirante", "nina", "tiro"].map(n => "r_" + n),
     Object.values(ESTACOES).flatMap(e => [e.cena, e.disco, e.quem]));
   mudaTamanho();
-  await Promise.all([carrega([...new Set(nomes)]), document.fonts.load("600 20px Fredoka"), document.fonts.load("800 14px Nunito")]);
+  await Promise.all([carrega([...new Set(nomes)]), 
+    // sem a letra certa a página abre do mesmo jeito
+    ...["600 20px Fredoka", "800 14px Nunito"].map(f => document.fonts.load(f).catch(() => {}))]);
   document.getElementById("espera").remove();
   comecou = true; ultimoToque = -1;
   ofi.nasceu = -1;
