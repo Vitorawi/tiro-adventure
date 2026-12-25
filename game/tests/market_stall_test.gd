@@ -9,7 +9,7 @@ var main: Control
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(75.0).timeout.connect(func() -> void:
+	create_timer(110.0).timeout.connect(func() -> void:
 		push_error("MARKET STALL: tempo excedido")
 		quit(1))
 
@@ -110,6 +110,7 @@ func _run() -> void:
 	hide_modals()
 	await _selling()
 	await _buying()
+	await _from_item()
 	await _cart()
 	await _leaving()
 	print("MARKET STALL TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -174,6 +175,9 @@ func _buying() -> void:
 	check(label("QuantityValue") == "2" and label("BuyTotalValue") == "8", "mais aumenta a conta (%s)" % label("BuyTotalValue"))
 	await tap("BuyItem")
 	check(have("oat") == 2 and state.get("coins") == 22, "compra dois e paga 8")
+	check(find("BuyItem") != null, "dá para levar outro sem esperar o agradecimento passar")
+	await tap("Buy_week_oat")
+	check(not label("PlateName").begins_with("Comprou") and label("PlateHint") == "", "tocar no cartão encerra o agradecimento")
 	await wait(2.0)
 	await tap("Buy_week_coop")
 	var missing := find("Locked_BuyItem")
@@ -184,6 +188,26 @@ func _buying() -> void:
 	await tap("CloseButton")
 	await wait(0.5)
 	check(stall() == null, "Sair fecha a banca")
+
+
+## O "Vender" do detalhe de um item abre a banca com ele na cesta, na página dele; item que não se vende abre a venda comum.
+func _from_item() -> void:
+	stock({"carrot": 12, "potato": 5, "egg": 4, "strawberry": 7, "stone": 3, "wood": 9, "old_horseshoe": 2, "carrot_snack": 3}, 50)
+	var places: Script = load("res://scripts/ui/places.gd")
+	places.call("go", {"world": "farm", "place": "market:sell", "item": "old_horseshoe"})
+	await wait(1.4)
+	check(stall() != null and find("SellSelected") != null and label("QuantityValue") == "1", "o Vender do item abre com um na cesta")
+	check(find("Sell_old_horseshoe") != null and bool(find("Sell_old_horseshoe").get_meta("selected", false)), "o item vem escolhido")
+	var pager := find("SellGrid")
+	check(pager != null and int(pager.get("page")) == int(pager.call("page_of", "old_horseshoe")), "na página dele")
+	check(have("old_horseshoe") == 2 and state.get("coins") == 50, "nada é vendido sozinho")
+	await tap("CloseButton")
+	await wait(0.5)
+	places.call("go", {"world": "farm", "place": "market:sell", "item": "nao_existe"})
+	await wait(1.4)
+	check(stall() != null and find("SellSelected") == null, "item que não se vende: a venda comum, com a cesta vazia")
+	await tap("CloseButton")
+	await wait(0.5)
 
 
 func _cart() -> void:

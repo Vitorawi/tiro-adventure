@@ -41,6 +41,9 @@ O que uma missão pede vem primeiro na lista, com o rostinho de quem pediu.
 | Falas | `data/stage.json` |
 | Arte | `tools/art/banca/fonte/` → `tools/banca_art.py` → `assets/sprites/ui/market/`; itens novos ligados em `data/quest_art.json` |
 
+**Abrir com um item já na cesta** (o Vender do detalhe de um item): `Places.go({"world": "farm", "place": "market:sell", "item": "carrot"})`. Entra 1 na
+cesta, na página dele; item que não se vende abre a venda comum. Pacote da aba Comprar continua sendo `shop:<pacote>`.
+
 Nomes que os testes e o guia usam: `ShopScreen`/`CartScreen`, `SellBoard`/`CartBoard`, `SellGrid`/`BuyGrid`/`OrderGrid`, `Sell_<item>`, `Buy_<pacote>`,
 `Order_<pedido>`, `Minus`/`Plus`/`QuantityMax`/`QuantityValue`, `PlateHint`/`PlateName`/`PlateNote`, `SellTotalValue`/`BuyTotalValue`/`OrderReward` e
 `NotebookTab_sell|buy|orders`/`CloseButton`. **O botão da placa troca de nome** conforme o que faz: `SellSelected`, `BuyItem`, `Locked_BuyItem` (meta `reason`),

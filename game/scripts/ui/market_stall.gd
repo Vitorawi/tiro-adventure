@@ -123,6 +123,9 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 		stall._choose_first_pack(pack)
 	elif stall.mode == "orders":
 		stall._choose_first_order()
+	elif pack in stall._sellable():
+		stall._bag[pack] = 1  # veio do Vender de um item: ele já está na cesta
+		stall._last = pack
 	stall._build()
 	return stall
 
@@ -634,6 +637,8 @@ func _opening_line() -> String:
 			return _order_line()
 		"buy":
 			return _pack_line() if _pack != "" else "Dê uma olhada!"
+	if _last != "" and _bag.has(_last):
+		return StageScene.fala(_scene, "sell", {"item": Database.item_name(_last), "price": GameState.sale_price(_last, _world())})
 	return StageScene.fala(_scene, "idle" if not _sellable().is_empty() else "empty")
 
 
@@ -777,6 +782,8 @@ func _fill(fresh: bool = false) -> void:
 	_ghosts.visible = list.is_empty()
 	if fresh and _pack != "" and mode == "buy":
 		_pager.show_id(_pack, false)
+	elif fresh and _last != "" and mode == "sell":
+		_pager.show_id(_last, false)
 
 
 func _sell_card(id: String, wanted: Dictionary) -> Dictionary:
@@ -922,8 +929,10 @@ func _choose_first_pack(pack: String) -> void:
 func _pick_pack(id: String) -> void:
 	var lock := GameState.shop_item_locked(id)
 	var node := _pager.card(id)
-	_kit = {}
-	_thanks = ""
+	if _thanks != "" or not _kit.is_empty():  # tocar num cartão encerra a placa dourada: ela volta a dizer o que dá para fazer
+		_thanks = ""
+		_kit = {}
+		_dress_plate()
 	if lock != "":
 		if node != null: node.wiggle()
 		_say(StageScene.fala(_scene, "later", {"reason": lock}))
@@ -1147,7 +1156,11 @@ func _forget_moves(good: Good) -> void:
 func _show_goods(delay: float) -> void:
 	if not _goods.is_empty():
 		return
-	if mode == "buy" and _pack != "":
+	if mode == "sell":
+		for id: String in _bag:
+			for i in int(_bag[id]):
+				_drop_in(id, item_art(id), false, delay + i * 70.0)
+	elif mode == "buy" and _pack != "":
 		for i in _qty:
 			_drop_in(_pack, pack_art(_pack, GameState.shop_pack(_pack)), false, delay + i * 70.0)
 	elif mode == "orders" and _order != "" and not GameState.cart_order_delivered(_order):

@@ -80,6 +80,7 @@ static func soft(rect: TextureRect) -> TextureRect:
 ## Aba e pacote para a próxima abertura (o "Ir" de `Places.run("shop:<id>")`); `last_tab` guarda a última só na sessão.
 static var open_tab := ""
 static var open_pack := ""
+static var open_item := ""  # vender: produto que já entra na cesta (`Places.go({..., "place": "market:sell", "item": id})`)
 static var last_tab := "sell"
 
 
@@ -285,9 +286,10 @@ static func build(world_id: String) -> Control:
 	var pack := ""
 	if open_tab != "":
 		tab = open_tab
-		pack = open_pack
+		pack = open_item if tab == "sell" else open_pack
 		open_tab = ""
 		open_pack = ""
+		open_item = ""
 	var stall := MarketStall.make(world_id, tab, pack)
 	last_tab = stall.mode
 	return stall
