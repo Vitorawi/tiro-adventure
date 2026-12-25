@@ -44,7 +44,7 @@ with open(f"{SAIDA}/folhas.js", "w") as f:
     for nome, it in folhas.items():
         f.write(f'  "{nome}": {{\n' + "".join(f'    "{n}": {json.dumps(r)},\n' for n, r in it.items()) + "  },\n")
     f.write("};\n")
-for n in ("base.js", "dados.js", "oficina.js", "bosque.js", "sitio.js", "app.js"):
+for n in ("base.js", "dados.js", "oficina.js", "natureza.js", "sitio.js", "app.js"):
     shutil.copy(f"{AQUI}/{n}", SAIDA)
 for n in ("Fredoka.woff2", "Nunito.woff2"):
     shutil.copy(f"{AQUI}/fontes/{n}", f"{SAIDA}/fontes/{n}")

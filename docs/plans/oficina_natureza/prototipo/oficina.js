@@ -15,10 +15,10 @@ let fala = null;
 function diz(s, seg) { fala = { s, t: 0, dura: seg || 2.6 }; }
 
 function leiaute() {
-  const barra = 74, gaveta = prende(ALT * 0.35, 208, 300), palco = ALT - barra - gaveta;
-  const k = Math.max(palco / 940, 0.36), varal = prende(ALT * 0.105, 66, 82);
+  const barra = REGUA, gaveta = ALT < 700 ? 196 : prende(ALT * 0.345, 204, 300), palco = ALT - barra - gaveta;
+  const k = Math.max(palco / 940, 0.36), varal = prende(ALT * 0.105 - (ALT < 700 ? 6 : 0), 60, 82);
   const mesaY = palco - 272 * k, frente = palco - 90 * k;
-  return { barra, gaveta, palco, k, varal, mesaY, frente, papel: { x: 184, y: varal + 6, w: 168, h: mesaY - varal - 4 } };
+  return { barra, gaveta, palco, k, varal, mesaY, frente, papel: { x: 170, y: varal + 5, w: 184, h: Math.min(mesaY - varal - (ALT < 700 ? 6 : 14), 232) } };
 }
 const lugares = est => ESTACOES[est].lugares + (ofi.abriu[est] ? 1 : 0);
 const temMais = est => !!ESTACOES[est].mais && !ofi.abriu[est];
@@ -72,8 +72,8 @@ function apertaPapel() {
     if (ofi.volta) { ofi.quer -= a.n; if (ofi.quer <= 0) { ofi.quer = 1; ofi.voltaEm = T + 0.75; } }
   } else if (a.tipo === "antes") fazAntes(a.m);
   else if (a.tipo === "vai") {
-    if (a.lugar === "bosque") vaiAoBosque();
-    else { ofi.tremeBotao = 1; avisa("No protótipo só o Bosque abre"); }
+    if (LUGARES[a.lugar]) vaiANatureza(a.lugar);
+    else { ofi.tremeBotao = 1; avisa("Esse caminho não abre no protótipo"); }
   } else {
     ofi.tremeBotao = 1;
     diz(a.tipo === "tranca" ? "Ainda não!" : a.s === "Mesa cheia" ? "A mesa está cheia" : a.s, 1.8);
@@ -160,12 +160,15 @@ function posLugar(L, est, i) {
   return { x, y: L.mesaY + (L.frente - L.mesaY) * 0.36, lado };
 }
 function posPedido(i) { const L = leiaute(); return { x: 38 + i * 66, y: L.varal * 0.5 }; }
+// a ficha: um quadradinho por tipo de coisa, com o nome e quanto já tem
+function quadradinhos(id, L) {
+  const P = L.papel, pede = Object.entries(RECEITA[id].pede), n = pede.length, vao = 6;
+  const w = Math.min(66, (P.w - 18 - (n - 1) * vao) / n), h = P.h > 196 ? 80 : 70, y = P.y + P.h - 58 - h;
+  return pede.map(([m, q], i) => ({ m, q, w, h, x: P.x + P.w / 2 + (i - (n - 1) / 2) * (w + vao) - w / 2, y, lado: h > 72 ? 42 : 34, meio: h > 72 ? 24 : 19 }));
+}
+// cada unidade pedida, no lugar em que ela entra na ficha
 function encaixes(id, L) {
-  const P = L.papel, un = [];
-  for (const [m, q] of Object.entries(RECEITA[id].pede)) for (let i = 0; i < q; i++) un.push({ m, tem: i < mostra(m) });
-  const passo = Math.min(38, (P.w - 26) / un.length), lado = Math.min(33, passo * 1.12), y = P.y + P.h - 51 - lado / 2 - 5;
-  un.forEach((u, i) => { u.x = P.x + P.w / 2 + (i - (un.length - 1) / 2) * passo; u.y = y; u.lado = lado; });
-  return un;
+  return quadradinhos(id, L).flatMap(c => Array.from({ length: c.q }, (_, i) => ({ m: c.m, tem: i < mostra(c.m), x: c.x + c.w / 2, y: c.y + c.meio, lado: c.lado })));
 }
 function medidaCarta(L) {
   // estação com uma ou duas receitas: cartões grandes, sem gaveta vazia
@@ -264,7 +267,7 @@ cenas.oficina = {
     if (outro >= 0 && !pedidos.some(p => p.peca === topo && p.feito < p.quer)) return posPedido(outro);
     const a = acao(ofi.proj);
     if (trabalhos[ofi.est].some(t => t.id === ofi.proj) && a.tipo !== "faz") return null;
-    if (a.tipo === "faz" || a.tipo === "antes" || (a.tipo === "vai" && a.lugar === "bosque")) return { x: L.papel.x + L.papel.w / 2, y: L.papel.y + L.papel.h - 28 };
+    if (a.tipo === "faz" || a.tipo === "antes" || (a.tipo === "vai" && LUGARES[a.lugar])) return { x: L.papel.x + L.papel.w / 2, y: L.papel.y + L.papel.h - 28 };
     return null;
   },
 };
@@ -301,7 +304,7 @@ function palco(L, est, dx, ui, saindo) {
   // quem ajuda fica atrás da mesa
   const alto = Math.min(L.mesaY - L.varal - 16, 208), base = L.mesaY + 14;
   const q = saindo ? 0 : ofi.quica * Math.abs(Math.sin(T * 13)) * 0.035, resp = calmo ? 0 : Math.sin(T * 2.1) * 0.008;
-  const px = 88 + dx - (1 - ui) * 210;
+  const px = 84 + dx - (1 - ui) * 210;
   g.save(); g.globalAlpha = 0.3; g.fillStyle = "#2a1505"; g.beginPath(); g.ellipse(px + 10, base - alto * 0.36, alto * 0.42, alto * 0.42, 0, 0, 7); g.filter = "none"; g.restore();
   pe(E.quem, px, base, alto, { sx: 1 + q * 0.6 - resp * 0.5, sy: 1 - q + resp, gira: calmo ? 0 : Math.sin(T * 1.05) * 0.008 });
   if (!saindo && ui > 0.9) zona("quem", px - 60, base - alto, 110, alto - 16, () => { ofi.quica = 1; diz(["Oi!", "Vamos fazer?", "Capricha!"][Math.floor(T) % 3], 1.6); });
@@ -311,57 +314,72 @@ function palco(L, est, dx, ui, saindo) {
   g.restore();
 }
 
-// ---------- papel do projeto ----------
-function folha(x, y, w, h) {
-  const i = IMG.papel, e = 0.62, cx = 60, ct = 74, cb = 66;      // cantos do desenho que não esticam
-  const W = i.width, H = i.height, dx = cx * e, dt = ct * e, db = cb * e;
-  const X = [[0, cx, x, dx], [cx, W - 2 * cx, x + dx, w - 2 * dx], [W - cx, cx, x + w - dx, dx]];
-  const Y = [[0, ct, y, dt], [ct, H - ct - cb, y + dt, h - dt - db], [H - cb, cb, y + h - db, db]];
-  for (const [sx, sw, px, pw] of X) for (const [sy, sh, py, ph] of Y) g.drawImage(i, sx, sy, sw, sh, px - 0.25, py - 0.25, pw + 0.5, ph + 0.5);
-}
+// ---------- a ficha do projeto ----------
+// De cima para baixo: o que é e quanto demora, o que precisa (um quadradinho por tipo) e o que fazer agora.
 function papel(L) {
   const P = L.papel, meio = P.x + P.w / 2;
   let id = ofi.proj, sx = 1;
   if (ofi.vira < 1) { sx = Math.abs(Math.cos(Math.PI * suave(ofi.vira))); if (ofi.vira < 0.5) id = ofi.antes || id; }
+  const r = RECEITA[id], a = acao(id), casas = quadradinhos(id, L), by = P.y + P.h - 50, pronta = a.tipo === "faz";
   g.save();
-  g.translate(meio, P.y); g.scale(Math.max(0.02, sx), 1); g.rotate(calmo ? 0 : Math.sin(T * 0.9) * 0.004); g.translate(-meio, -P.y);
-  g.save(); g.globalAlpha = 0.28; g.fillStyle = "#2a1505"; caixa(P.x + 4, P.y + 8, P.w - 2, P.h, 8); g.fill(); g.restore();
-  folha(P.x - 3, P.y - 4, P.w + 6, P.h + 8);
-  const r = RECEITA[id], a = acao(id), casas = encaixes(id, L), by = P.y + P.h - 50;
-  // nome, e de quem este pedaço faz parte
-  texto(r.nome + (r.rende ? " ×" + r.rende : ""), meio, P.y + 19, 18, { cor: "#5a3418" });
-  const topo = P.y + 31, fim = casas[0].y - casas[0].lado / 2 - 3, alto = fim - topo;
-  const cheio = r.tranca ? 0 : cor[id];
-  const lado = Math.min(alto, 118) * (1 + 0.05 * ofi.somaPapel + (cheio > 0.99 && a.tipo === "faz" && !calmo ? 0.025 * Math.sin(T * 4.5) : 0));
-  if (cheio > 0.99) { g.save(); g.globalAlpha = 0.5; const c = g.createRadialGradient(meio, topo + alto / 2, 4, meio, topo + alto / 2, lado * 0.75); c.addColorStop(0, "#ffe27a"); c.addColorStop(1, "rgba(255,226,122,0)"); g.fillStyle = c; g.fillRect(P.x + 8, topo - 8, P.w - 16, alto + 16); g.restore(); }
-  pintado(id, meio - 8, topo + alto / 2, lado, cheio);
-  relogio(P.x + P.w - 37, topo + 10, tempoTexto(r.seg, true), { claro: true, px: 12 });
-  if (ofi.volta && id === ofi.proj) {
-    const x = P.x + 24, y = topo + 12;
-    disco(x, y, 16 * afunda("volta"), null, {}); pintado(ofi.volta, x, y, 23, cor[ofi.volta]);
-    pilula(x - 24, y + 5, 17, 15, COR.madeira, "#fff6e2", 1.2);
-    g.strokeStyle = "#fff"; g.lineWidth = 2; g.lineCap = "round"; g.beginPath(); g.moveTo(x - 13.5, y + 9); g.lineTo(x - 17.5, y + 12.5); g.lineTo(x - 13.5, y + 16); g.stroke();
-    if (ofi.vira >= 1) zona("volta", x - 26, y - 20, 48, 46, () => trocaProjeto(ofi.volta));
-  }
-  // encaixes: um por coisa pedida
+  g.translate(meio, P.y + P.h / 2); g.scale(Math.max(0.02, sx) * (1 + 0.02 * ofi.somaPapel), 1 + 0.02 * ofi.somaPapel); g.translate(-meio, -P.y - P.h / 2);
+  quadro(P.x, P.y, P.w, P.h, 20, pronta ? "#ffeaa6" : "#fff7e8", "#6a3214", 3, true);
+  // cabeçalho: o desenho, o nome e o tempo
+  const alto = casas[0].y - P.y - 12, lado = Math.min(alto, 72), cx = P.x + 13 + lado / 2, cy = P.y + 7 + alto / 2;
+  pintado(id, cx, cy, lado * (pronta && !calmo ? 1 + 0.03 * Math.sin(T * 4.5) : 1), r.tranca ? 0 : cor[id]);
+  const tx = P.x + 13 + lado + 7, tw = P.x + P.w - 9 - tx, nome = r.nome + (r.rende ? " ×" + r.rende : "");
+  let px = 18; const duas = mede(nome, 14.5, 600) > tw; if (duas) px = 15; else while (mede(nome, px, 600) > tw) px -= 0.5;
+  const linhas2 = duas ? 2 : 1, y0 = cy - (linhas2 * px * 1.1 + 22) / 2;
+  paragrafo(nome, tx + tw / 2, y0 + linhas2 * px * 0.55 + 1, tw, px, { cor: "#5a2c12", maximo: 2, alto: px * 1.08 });
+  tempoSolto(tx + tw / 2, y0 + linhas2 * px * 1.1 + 12, tempoTexto(r.seg, true));
+  // o que precisa
   casas.forEach((c, i) => {
-    const ide = "casa" + i;
-    if (!c.tem) { g.save(); g.globalAlpha = 0.5; g.fillStyle = "#fffdf6"; g.beginPath(); g.arc(c.x, c.y, c.lado * 0.46, 0, 7); g.fill(); g.restore(); }
-    cabe((c.tem ? "i_" : "p_") + c.m, c.x, c.y, c.lado * (c.tem ? 1 : 0.9), { alfa: c.tem ? 1 : 0.72, s: afunda(ide) });
-    if (!c.tem && ofi.vira >= 1 && !r.tranca) zona(ide, c.x - 16, c.y - 20, 32, 40, () => { const e = estacaoDe(c.m); if (e) fazAntes(c.m); else apertaPapel(); });
+    const tem = Math.min(c.q, mostra(c.m)), ok = tem >= c.q, ide = "casa" + i, e = afunda(ide);
+    g.save(); g.translate(c.x + c.w / 2, c.y + c.h / 2); g.scale(e, e); g.translate(-c.x - c.w / 2, -c.y - c.h / 2);
+    quadro(c.x, c.y, c.w, c.h, 12, ok ? "#fffdf6" : "#fdeee6", ok ? "#8fbf63" : "#e0a08c", 2);
+    pintado(c.m, c.x + c.w / 2, c.y + c.meio, c.lado, tem / c.q);
+    let pn = 12.5; while (pn > 10.5 && mede(CURTO[c.m], pn, 600) > c.w - 5) pn -= 0.5;
+    texto(CURTO[c.m], c.x + c.w / 2, c.y + c.h - 27, pn, { cor: "#5a2c12" });
+    texto(ok ? "tem " + c.q : tem + " de " + c.q, c.x + c.w / 2, c.y + c.h - 11.5, 14, { cor: ok ? "#4c7d17" : "#c23b22" });
+    if (ok) certo(c.x + c.w - 3, c.y + 3, 9);
+    g.restore();
+    if (!ok && ofi.vira >= 1 && !r.tranca) zona(ide, c.x, c.y, c.w, c.h, () => { if (estacaoDe(c.m)) fazAntes(c.m); else if (acao(id).m === c.m) apertaPapel(); else levaPara(c.m); });
   });
   // o botão diz sempre o próximo passo
-  const x = P.x + 11 + Math.sin(T * 50) * ofi.tremeBotao * 5, w = P.w - 22;
-  if (a.tipo === "faz") botao("fazer", x, by, w, 41, a.s, "verde", apertaPapel, { icone: ferramentaDe(id), segura: true, s: 1 + (calmo ? 0 : 0.018 * Math.sin(T * 4.5)) });
-  else if (a.tipo === "antes") botao("fazer", x, by, w, 41, a.s, "laranja", apertaPapel, { icone: "i_" + a.m, px: 17 });
-  else if (a.tipo === "vai") botao("fazer", x, by, w, 41, a.s, "laranja", apertaPapel, { icone: "i_" + a.m, px: 17 });
+  const x = P.x + 10 + Math.sin(T * 50) * ofi.tremeBotao * 5, w = P.w - 20;
+  if (a.tipo === "faz") botao("fazer", x, by, w, 41, a.s, "verde", apertaPapel, { icone: ferramentaDe(id), segura: true });
+  else if (a.tipo === "antes") botao("fazer", x, by, w, 41, a.s, "laranja", apertaPapel, { icone: "i_" + a.m });
+  else if (a.tipo === "vai") botao("fazer", x, by, w, 41, a.s === "Buscar" ? "Buscar " + NOME[a.m] : a.s, "laranja", apertaPapel, { icone: a.s === "Buscar" ? "c_cara" : "i_" + a.m });
   else {
-    pilula(x + 3, by + 3, w - 6, 35, "rgba(120,78,38,.16)", "rgba(120,78,38,.45)", 1.6);
-    if (a.tipo === "tranca") { cadeado(x + 26, by + 20, 27, { treme: ofi.tremeBotao }); texto(a.s, x + w / 2 + 12, by + 21, 16, { cor: "#6b4526" }); }
+    quadro(x + 2, by + 2, w - 4, 37, 13, "#e9d6b6", "#b9966a", 2);
+    if (a.tipo === "tranca") { cadeado(x + 24, by + 20, 27, { treme: ofi.tremeBotao }); texto(a.s, x + w / 2 + 12, by + 21, 16, { cor: "#6b4526" }); }
     else texto(a.s, x + w / 2, by + 21, 15.5, { cor: "#6b4526" });
     zona("fazer", x, by, w, 41, apertaPapel);
   }
+  // este pedaço faz parte de outro projeto: volta para ele
+  if (ofi.volta && id === ofi.proj) {
+    const vx = P.x + 4, vy = P.y + 6, e = afunda("volta");
+    g.save(); g.translate(vx, vy); g.scale(e, e);
+    quadro(-19, -19, 38, 38, 19, "#fff7e8", "#6a3214", 2.6); pintado(ofi.volta, 2, 0, 24, cor[ofi.volta]);
+    quadro(-30, -9, 18, 18, 9, "#6a3214", "#fff3dc", 1.6);
+    g.strokeStyle = "#fff"; g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(-19.5, -4); g.lineTo(-23.5, 0); g.lineTo(-19.5, 4); g.stroke();
+    g.restore();
+    if (ofi.vira >= 1) zona("volta", vx - 32, vy - 24, 56, 48, () => trocaProjeto(ofi.volta));
+  }
   g.restore();
+}
+function levaPara(m) { const l = ONDE[m][1]; if (LUGARES[l]) vaiANatureza(l); else avisa("Esse caminho não abre no protótipo"); }
+function certo(x, y, r) {
+  g.fillStyle = COR.verde; g.strokeStyle = "#fff"; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  g.lineWidth = r * 0.27; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.04); g.lineTo(x - r * 0.1, y + r * 0.4); g.lineTo(x + r * 0.48, y - r * 0.34); g.stroke();
+}
+// reloginho e tempo, sem pílula
+function tempoSolto(x, y, s, px, c) {
+  px = px || 14; c = c || "#8a4f24";
+  const l = mede(s, px, 600), r = px * 0.44, x0 = x - (l + r * 2 + 5) / 2;
+  g.strokeStyle = c; g.lineWidth = 1.8; g.lineCap = "round"; g.beginPath(); g.arc(x0 + r, y, r, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(x0 + r, y - r * 0.55); g.lineTo(x0 + r, y); g.lineTo(x0 + r * 1.45, y + r * 0.25); g.stroke();
+  texto(s, x0 + r * 2 + 5, y + 1, px, { lado: "left", cor: c });
 }
 const SERRA = ["plank", "stick", "chew"];
 function ferramentaDe(id) { const f = ESTACOES[estacaoDe(id)].ferramenta; return f === "martelo" && SERRA.includes(id) ? "serrote" : f === "po" ? "d_moinho" : f; }
@@ -377,7 +395,7 @@ function mesa(L, ui) {
   for (const i of livre) {
     const p = posLugar(L, est, i);
     entalhe(p);
-    if (a.tipo === "faz" && ofi.vira >= 1 && livre.indexOf(i) < a.n) pintado(ofi.proj, p.x, p.y, p.lado * 0.8, 0, { alfa: 0.34 + 0.1 * Math.sin(T * 3) });
+    if (!RECEITA[ofi.proj].tranca && ofi.vira >= 1 && livre.indexOf(i) < (a.n || 1)) pintado(ofi.proj, p.x, p.y, p.lado * 0.84, 0, { alfa: a.tipo === "faz" ? 0.62 + 0.16 * Math.sin(T * 3.4) : 0.42 });
   }
   if (temMais(est)) {
     const p = posLugar(L, est, n);
@@ -507,15 +525,8 @@ const dedo0 = () => ultimoX0;
 const paginas = () => Math.ceil(ESTACOES[ofi.est].faz.length / 6);
 function gaveta(L) {
   const y = L.palco, h = L.gaveta;
-  // frente da mesa, borda e fundo da gaveta
-  let c = g.createLinearGradient(0, y - 8, 0, y + 10);
-  c.addColorStop(0, "#b8743a"); c.addColorStop(1, "#7a4620");
-  g.fillStyle = c; g.fillRect(0, y - 7, LARG, h + 24);
-  g.fillStyle = "#5a3418"; g.fillRect(0, y - 8.5, LARG, 2);
-  c = g.createLinearGradient(0, y, 0, y + h);
-  c.addColorStop(0, "#4a2811"); c.addColorStop(0.12, "#6a3d1d"); c.addColorStop(1, "#7b4a25");
-  caixa(6, y + 4, LARG - 12, h - 6, 13); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#472610"; g.stroke();
-  g.save(); caixa(7, y + 5, LARG - 14, h - 8, 12); g.clip();
+  g.drawImage(IMG.caixa, 1, y - 3, LARG - 2, h + 8);
+  g.save(); caixa(11, y + 6, LARG - 22, h - 9, 12); g.clip();
   zona("gaveta", 0, y, LARG, h, null, puxaGaveta);
   const m = medidaCarta(L), lista = ESTACOES[ofi.est].faz;
   lista.forEach((id, i) => {
@@ -528,31 +539,30 @@ function gaveta(L) {
   g.restore();
   // bolinhas das páginas
   const n = paginas();
-  if (n > 1) for (let i = 0; i < n; i++) {
-    const perto = 1 - prende(Math.abs(i - ofi.rola), 0, 1), x = 180 + (i - (n - 1) / 2) * 17;
-    g.fillStyle = perto > 0.5 ? "#ffd35c" : "#c99a63"; g.beginPath(); g.arc(x, y + h - 13, 3.6 + perto * 1.8, 0, 7); g.fill();
-    zona("pag" + i, x - 9, y + h - 24, 18, 24, () => { ofi.pag = i; }, puxaGaveta);
+  bolinhas(n, ofi.rola, y + h - 12, i => { ofi.pag = i; }, puxaGaveta);
+}
+// a página de agora é a pílula amarela, como nas outras caixas
+function bolinhas(n, rola, y, vai, arrasto) {
+  if (n < 2) return;
+  const larg = i => mistura(11, 27, 1 - prende(Math.abs(i - rola), 0, 1)), total = Array.from({ length: n }, (_, i) => larg(i)).reduce((a, b) => a + b, 0) + (n - 1) * 8;
+  let x = 180 - total / 2;
+  for (let i = 0; i < n; i++) {
+    const w = larg(i), perto = w > 19;
+    quadro(x, y - 5.5, w, 11, 5.5, perto ? "#ffd84a" : "#4a2208", "#4a2208", 2);
+    zona("pag" + i, x - 6, y - 14, w + 12, 26, () => vai(i), arrasto); x += w + 8;
   }
 }
 function carta(id, x, y, w, h, e) {
   const r = RECEITA[id], sel = ofi.proj === id, chave = "carta_" + id, dah = dahParaFazer(id), treme = (ofi.tremeCarta[id] || 0);
   g.save();
   g.translate(x + w / 2 + Math.sin(T * 48) * treme * 4, y + h / 2); const z = e * afunda(chave); g.scale(z, z); g.translate(-w / 2, -h / 2);
-  g.fillStyle = "rgba(40,18,4,.4)"; caixa(1, 3.5, w - 2, h, 12); g.fill();
-  const c = g.createLinearGradient(0, 0, 0, h);
-  if (sel) { c.addColorStop(0, "#fff1b8"); c.addColorStop(1, "#ffd766"); }
-  else if (r.tranca) { c.addColorStop(0, "#d9c09a"); c.addColorStop(1, "#c4a578"); }
-  else { c.addColorStop(0, "#fff8e8"); c.addColorStop(1, "#f7e3bd"); }
-  caixa(0, 0, w, h, 12); g.fillStyle = c; g.fill();
-  g.lineWidth = sel ? 3 : 1.8; g.strokeStyle = sel ? "#e09a17" : "#a8743d"; g.stroke();
+  cartao(w, h, { ouro: sel, brilha: sel });
+  if (r.tranca) { caixa(0, 0, w, h, 14); g.fillStyle = "rgba(120,84,46,.34)"; g.fill(); }
   const grande = w > 120, nomeY = h - (grande ? 19 : 13), lado = Math.min(w - 26, h - (grande ? 58 : 31));
   pintado(id, w / 2, (h - (grande ? 32 : 22)) / 2 + 2, lado, r.tranca ? 0 : cor[id], { alfa: r.tranca ? 0.55 : 1 });
   texto(r.nome, w / 2, nomeY, grande ? 17 : 13.5, { cor: r.tranca ? "#6d4d2d" : COR.madeira });
   if (r.tranca) cadeado(w / 2, h * 0.42, Math.min(36, h * 0.4), { treme });
-  else if (dah) {
-    g.fillStyle = COR.verde; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(15, 15, 9.5, 0, 7); g.fill(); g.stroke();
-    g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(10.6, 15.4); g.lineTo(14, 18.6); g.lineTo(19.6, 11.6); g.stroke();
-  }
+  else if (dah) certo(13, 13, 9.5);
   if (mostra(id) > 0) selo(w - 17, 15, "×" + mostra(id));
   g.restore();
   zona(chave, x, y, w, h, () => {
@@ -561,28 +571,11 @@ function carta(id, x, y, w, h, e) {
   }, puxaGaveta);
 }
 
-// ---------- discos das estações ----------
-function barraMadeira(L) {
-  const y = ALT - L.barra;
-  let c = g.createLinearGradient(0, y, 0, ALT);
-  c.addColorStop(0, "#c98a4c"); c.addColorStop(0.1, "#b57438"); c.addColorStop(1, "#8f5526");
-  g.fillStyle = c; g.fillRect(0, y, LARG, L.barra + 40);
-  g.fillStyle = "#4f2b12"; g.fillRect(0, y - 1.5, LARG, 3);
-  g.strokeStyle = "rgba(90,50,20,.28)"; g.lineWidth = 1.2;
-  for (const [a, b] of [[24, 6], [52, -5]]) { g.beginPath(); g.moveTo(0, y + a); g.bezierCurveTo(110, y + a + b, 230, y + a - b, 360, y + a + b * 0.5); g.stroke(); }
-}
-function barraEstacoes(L) {
-  barraMadeira(L);
-  const nomes = Object.keys(ESTACOES), y = ALT - L.barra + 29;
-  nomes.concat("sair").forEach((e, i) => {
-    const x = 36 + i * 72, id = "est_" + e, aceso = e === ofi.est, E = ESTACOES[e];
-    disco(x, y, 22, E ? E.disco : "sair", { aceso, s: afunda(id) * (aceso ? 1.06 : 1), cheio: 1.42 });
-    texto(E ? E.nome : "Sair", x, ALT - 13, 12.5, { cor: "#fff4dc", contorno: "#5a3115", grosso: 3 });
-    if (E) {
-      const prontas = trabalhos[e].filter(t => t.pronta).length, anda = trabalhos[e].find(t => !t.pronta);
-      if (anda && !prontas) { g.strokeStyle = "#49b85a"; g.lineWidth = 3.4; g.lineCap = "round"; g.beginPath(); g.arc(x, y, 24.5, -1.57, -1.57 + 6.28 * prende(anda.t / anda.dur, 0.02, 1)); g.stroke(); }
-      if (prontas) selo(x + 18, y - 17, String(prontas), COR.verde);
-    }
-    zona(id, x - 35, ALT - L.barra, 70, L.barra, () => { if (e === "sair") sairDaOficina(); else trocaEstacao(e); });
-  });
+// ---------- a régua das estações ----------
+function barraEstacoes() {
+  regua();
+  itensRegua(Object.entries(ESTACOES).map(([e, E]) => {
+    const prontas = trabalhos[e].filter(t => t.pronta).length, anda = trabalhos[e].find(t => !t.pronta);
+    return { id: e, nome: E.nome, img: E.disco, aceso: e === ofi.est, toca: () => trocaEstacao(e), selo: prontas || null, anel: anda && !prontas && e !== ofi.est ? prende(anda.t / anda.dur, 0, 1) : 0 };
+  }).concat({ id: "sair", nome: "Sair", img: "sair", toca: sairDaOficina }));
 }

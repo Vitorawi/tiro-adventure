@@ -215,22 +215,49 @@ function botao(id, x, y, w, h, rotulo, tipo, toca, o) {
   g.restore();
   if (toca) zona(id, x, y - 2, w, h + 4, toca, o);
 }
-// disco creme com aro de madeira, o mesmo das abas do jogo
+// disco das réguas do jogo: creme, e com aro dourado aceso quando é o escolhido
 function disco(x, y, r, n, o) {
   o = o || {};
   g.save();
   g.translate(x, y); g.scale(o.s ?? 1, o.s ?? 1);
-  if (o.aceso) {
-    g.save(); g.shadowColor = "rgba(255,205,60,.95)"; g.shadowBlur = 12 * ESC;
-    g.fillStyle = COR.mel; g.beginPath(); g.arc(0, 0, r + 3, 0, 7); g.fill(); g.restore();
-  }
-  const c = g.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.2, 0, 0, r);
-  c.addColorStop(0, "#fffaf0"); c.addColorStop(1, "#f1dcb4");
-  g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
-  g.lineWidth = o.aceso ? 3 : 2.4; g.strokeStyle = o.aceso ? "#ffcf45" : "#6b3f20"; g.stroke();
-  if (!o.aceso) { g.lineWidth = 1; g.strokeStyle = "rgba(107,63,32,.35)"; g.beginPath(); g.arc(0, 0, r - 2.6, 0, 7); g.stroke(); }
-  if (n) cabe(n, 0, 0, r * (o.cheio || 1.36), { alfa: o.alfaIcone ?? 1 });
+  if (o.aceso) g.drawImage(IMG.disco_on, -r * 1.24, -r * 1.22, r * 2.48, r * 2.44);
+  else g.drawImage(IMG.disco, -r, -r, r * 2, r * 2);
+  if (n) cabe(n, 0, -r * 0.02, r * (o.cheio || 1.36), { alfa: o.alfaIcone ?? 1 });
   g.restore();
+}
+// a régua de madeira de baixo, a mesma de todas as telas
+const REGUA = 78;
+function regua() { g.drawImage(IMG.barra, 0, ALT - REGUA, LARG, 112); }
+// itens da régua de um menu: [{id, nome, img, aceso, toca, selo, anel}]
+function itensRegua(lista) {
+  const passo = Math.min(104, (LARG - 8) / lista.length);
+  lista.forEach((q, i) => {
+    const x = 180 + (i - (lista.length - 1) / 2) * passo, y = ALT - REGUA + 30, id = "regua_" + q.id;
+    disco(x, y, 27, q.img, { aceso: q.aceso, s: afunda(id), cheio: 1.42, alfaIcone: q.tranca ? 0.55 : 1 });
+    if (q.anel) { g.strokeStyle = "#49b85a"; g.lineWidth = 3.6; g.lineCap = "round"; g.beginPath(); g.arc(x, y, 27, -1.57, -1.57 + 6.28 * prende(q.anel, 0.02, 1)); g.stroke(); }
+    texto(q.nome, x, ALT - REGUA + 63.5, 14, { cor: "#fff3dc", contorno: "#2c0f02", grosso: 4.5 });
+    if (q.selo) selo(x + 21, y - 19, String(q.selo), COR.verde);
+    if (q.tranca) cadeado(x + 18, y - 14, 23, { treme: q.treme });
+    zona(id, x - passo / 2, ALT - REGUA, passo, REGUA, q.toca);
+  });
+}
+// moldura que estica: os cantos ficam inteiros
+function nove9(n, x, y, w, h, mx, my, e) {
+  const i = IMG[n], W = i.width, H = i.height, a = mx * e, b = my * e;
+  const X = [[0, mx, x, a], [mx, W - 2 * mx, x + a, w - 2 * a], [W - mx, mx, x + w - a, a]];
+  const Y = [[0, my, y, b], [my, H - 2 * my, y + b, h - 2 * b], [H - my, my, y + h - b, b]];
+  for (const [sx, sw, px, pw] of X) for (const [sy, sh, py, ph] of Y) g.drawImage(i, sx, sy, sw, sh, px - 0.2, py - 0.2, pw + 0.4, ph + 0.4);
+}
+// cartão das caixas novas (o papel com a sombra embaixo); `ouro` é o escolhido ou pedido
+function cartao(w, h, o) {
+  o = o || {};
+  if (o.brilha) { g.save(); g.lineWidth = 3; g.strokeStyle = "#ffd23e"; caixa(-3, -3, w + 6, h + 6, 17); g.stroke(); g.restore(); }
+  nove9(o.ouro ? "cartao_ouro" : "cartao", -8, -8, w + 16, h + 16, 100, 110, 1 / 3);
+}
+// quadro de papel com borda de madeira (a ficha do alto e os quadradinhos)
+function quadro(x, y, w, h, r, cor, borda, grosso, sombra) {
+  if (sombra) { g.fillStyle = "rgba(69,28,5,.28)"; caixa(x + 1, y + 4, w - 2, h, r); g.fill(); }
+  caixa(x, y, w, h, r); g.fillStyle = cor; g.fill(); g.lineWidth = grosso; g.strokeStyle = borda; g.stroke();
 }
 // etiqueta redonda com um número
 function selo(x, y, s, cor, corTexto) {

@@ -10,10 +10,16 @@ const NOME = {
 const NOMES = {
   wood: "madeiras", stone: "pedras", stick: "gravetos", fiber: "fibras", plank: "tábuas", brick: "tijolos", hardwood: "madeiras duras",
 };
-// de onde vem cada material: o botão do papel leva até lá
-const BOSQUE = ["Ir ao Bosque", "bosque"], CAVERNA = ["Ir à Caverna", "caverna"], PRADO = ["Ir ao Prado", "prado"], PASSEIO = ["Ir passear", "praca"];
+// nome curto, para caber no quadradinho da ficha
+const CURTO = {
+  wood: "Madeira", stone: "Pedra", stick: "Graveto", fiber: "Fibra", crystal: "Cristal", copper: "Cobre", wheat: "Trigo", hardwood: "Madeira dura",
+  fishing_line: "Carretel", fabric: "Tecido", yarn: "Novelo", plank: "Tábua", brick: "Tijolo", ribbon: "Fita", bolt: "Parafuso", wildflower: "Flor",
+  river_shell: "Concha", color_button: "Botão", bird_feather: "Pena", golden_leaf: "Folha", moon_pebble: "Pedrinha", shiny_pebble: "Pedrinha",
+};
+// de onde vem cada material: o botão da ficha leva até lá
+const PASSEIO = ["Ir passear", "praca"], BUSCA = lugar => ["Buscar", lugar];
 const ONDE = {
-  wood: BOSQUE, stone: BOSQUE, hardwood: BOSQUE, crystal: CAVERNA, copper: CAVERNA, fiber: PRADO,
+  wood: BUSCA("bosque"), stone: BUSCA("bosque"), hardwood: BUSCA("bosque"), crystal: BUSCA("caverna"), copper: BUSCA("caverna"), fiber: BUSCA("prado"),
   wheat: ["Ir à horta", "horta"], fishing_line: ["Ir à banca", "banca"],
   yarn: PASSEIO, ribbon: PASSEIO, bolt: PASSEIO, wildflower: PASSEIO, river_shell: PASSEIO, color_button: PASSEIO,
   bird_feather: PASSEIO, golden_leaf: PASSEIO, moon_pebble: PASSEIO, shiny_pebble: PASSEIO,

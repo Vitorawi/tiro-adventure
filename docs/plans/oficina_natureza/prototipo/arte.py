@@ -149,7 +149,24 @@ COPIAS = { "raspas": "stage/prop_shavings.png", "gruta": "lake/rock_cave.png",
     "aba_mochila": "home/home_tab_bag.png", 
     "sair": "market/tab_out.png",  "mochila": "home/home_tab_bag.png",
     "bilhete": None, "bilhete_ouro": None,
+    # a régua, a caixa e os cartões das telas novas
+    "caixa": "horta/box2.png", "cartao": "horta/card.png", "cartao_ouro": "horta/card_want.png",
+    "disco": "recipe_book/rb_tab.png", "disco_on": "recipe_book/rb_tab_on.png",
+    "soquete": "home/home_tab_socket.png", "rotulo": "home/home_tab_label.png", "placa_volta": "pen/sign_back.png",
+    "pedreira": "lake/rocks.png", "pedra_grande": "lake/boulder.png",
 }
+# desenhos de outras frentes, só no protótipo
+FRENTES = Path("/mnt/project-files")
+def frentes():
+    for n in ("capim", "arvore_verde", "margaridas", "buxo_grande"):
+        grava(cabe(Image.open(FRENTES / f"praca/arte/pecas/{n}.png").convert("RGBA"), 420), n, 88)
+    lug = Image.open(FRENTES / "mapa/arte/lugares_1.png").convert("RGBA").crop((0, 500, 505, 965))
+    grava(cabe(lug.crop(lug.getbbox()), 300), "ic_natureza", 88)
+    nuv = Image.open(FRENTES / "mapa/arte/nuvens_1.png").convert("RGBA")
+    c = Image.open(SAIDA / "c_parado.webp").convert("RGBA"); c = c.crop((40, 0, 225, 165)); grava(c.crop(c.getbbox()), "c_cara", 90)
+    for i, q in enumerate([(570, 100, 1030, 440), (1070, 160, 1500, 430), (570, 610, 1090, 900)]):
+        c = nuv.crop(q); grava(cabe(c.crop(c.getbbox()), 460), f"nuvem{i+1}", 86)
+
 
 
 def copias():
@@ -279,6 +296,7 @@ if __name__ == "__main__":
     cenas()
     pecas()
     copias()
+    frentes()
     extras()
     novas()
     materiais()
