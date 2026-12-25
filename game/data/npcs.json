@@ -61,7 +61,7 @@
     "strip": {"tag": "Feirante", "bye": "Obrigado! Volte sempre.", "bust": "res://assets/sprites/ui/missions/person_merchant.png", "tint": ["#dfedf7", "#a9cbe6"], "dx": 0, "level": "#8cbde4"},
     "name": "Feirante",
     "requirements": {
-      "chapter": 18
+      "chapter": 3
     },
     "services": [
       "market",
@@ -71,7 +71,12 @@
     "role": "Comércio e encomendas",
     "portrait": "res://assets/sprites/ui/portraits/merchant.png",
     "icon": "coin",
-    "greeting": "Vamos fazer negócio?"
+    "greeting": "Vamos fazer negócio?",
+    "introduction": [
+      "Oi! Eu sou o Feirante. Senti o cheirinho da sua comida lá da estrada!",
+      "Todo dia eu paro aqui e digo os pratos que eu quero. Você cozinha e me traz.",
+      "Eu pago em moedas. Prato com mais estrelas vale mais!"
+    ]
   },
   "artisan": {
     "strip": {"tag": "Artesã", "bye": "Que beleza! Obrigada.", "bust": "res://assets/sprites/ui/missions/person_artisan.png", "tint": ["#f3e3f4", "#d9b4dd"], "dx": 0, "level": "#c99bd0"},

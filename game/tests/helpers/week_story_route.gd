@@ -407,6 +407,20 @@ func first_wish() -> void:
 	claim("lais_first_wish")
 
 
+## Capítulo 3, depois do desejo: o Feirante se apresenta, pede uma sopinha e recebe a primeira encomenda.
+func first_cart() -> void:
+	action("conversa")
+	state.talk_to("merchant")
+	claim("cart_meet")
+	var asked: Dictionary = db.quests.week_cart_order.goals[0]
+	recipe("vegetable_soup")
+	verify.call(state.goal_value(asked) >= 1, "A sopinha pronta cumpre o primeiro objetivo da encomenda")
+	action("carroça")
+	ok(state.fulfill_order("cart_soup"), "Primeira encomenda do Feirante")
+	verify.call(state.progress.stat("cart_delivery") == 1 and state.goal_value(asked) >= 1, "Entregue, o prato pedido segue feito")
+	claim("week_cart_order")
+
+
 func day_two() -> void:
 	var before: int = state.coins
 	at(2, 11)
@@ -414,6 +428,7 @@ func day_two() -> void:
 	state.update_week()
 	verify.call(state.coins - before == 30, "Atualizar o relógio não repete o Bom dia")
 	first_wish()
+	first_cart()
 	# Capítulo 4: galinheiro e prato com ovo.
 	funds(60)
 	before = state.coins
@@ -427,9 +442,6 @@ func day_two() -> void:
 	serve(recipe("egg_mash"))
 	verify.call(key_done("egg"), "Ovo simultâneo na História e em Para crescer")
 	claim("week_egg_dish")
-	cart(false)
-	verify.call(state.progress.stat("cart_delivery") >= 1, "Pelo menos um pedido da carroça")
-	claim("week_cart_order")
 	# Capítulo 5: biscoitos e Senta.
 	recipe("week_oat_biscuit")
 	claim("week_biscuits")

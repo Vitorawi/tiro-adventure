@@ -173,9 +173,9 @@ func give_order(id: String, stars: int) -> void:
 
 
 func run_cart_rules() -> void:
-	state.call("dev_content_day", 3)
-	check(state.call("cart_order_ids").is_empty(), "sem pedidos no capítulo 3")
-	check(state.call("buy_shop_item", "cart_ball") == "Continue a História", "compras fechadas no capítulo 3")
+	state.call("dev_content_day", 2)
+	check(state.call("cart_order_ids").is_empty(), "sem pedidos no capítulo 2")
+	check(state.call("buy_shop_item", "cart_ball") == "Continue a História", "compras fechadas no capítulo 2")
 	day(5)
 	check(show_order("cart_papinha"), "a papinha da vizinhança sai com alguma semente")
 	var ids: Array = state.call("cart_order_ids")
@@ -223,7 +223,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var cart := room.find_child("week_cart", true, false) as Sprite2D
-	check(cart != null and not cart.visible, "carroça escondida no mapa antes do capítulo 4")
+	check(cart != null and not cart.visible, "carroça escondida no mapa antes do capítulo 3")
 	if cart == null:
 		quit(1)
 		return

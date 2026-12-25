@@ -2255,7 +2255,7 @@
       "coins": 25,
       "special": false,
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       },
       "trick": "sit",
       "tip": 5
@@ -2286,7 +2286,7 @@
       "coins": 40,
       "special": false,
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       }
     },
     "cart_soup_egg": {
@@ -2388,7 +2388,7 @@
       "coins": 100,
       "special": true,
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       }
     },
     "cart_special_biscuits": {
@@ -3085,16 +3085,16 @@
       "rewards": {}
     },
     {
-      "name": "O primeiro desejo",
+      "name": "O Feirante chegou",
       "opens": {"text": "O galinheiro abriu!", "icon": "res://assets/sprites/ui/missions/open_galinheiro.png"},
-      "description": "O Tiro vai pedir uma coisa. Atenda o primeiro desejo.",
+      "description": "Atenda o primeiro desejo do Tiro, conheça o Feirante e leve a primeira encomenda.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "As galinhas",
       "opens": {"text": "O palco abriu!", "icon": "res://assets/sprites/ui/missions/open_palco.png", "go": {"world": "farm", "place": "week_training"}},
-      "description": "Monte o galinheiro, pegue ovos, faça um prato com ovo e entregue pratos na carroça.",
+      "description": "Monte o galinheiro, pegue ovos e faça um prato com ovo.",
       "target": "",
       "rewards": {}
     },
@@ -3318,7 +3318,7 @@
       "place": "week_cart",
       "npc": "merchant",
       "requirements": {
-        "story_day": 4
+        "story_day": 3
       }
     },
     "farm_stall": {

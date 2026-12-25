@@ -119,6 +119,7 @@ Fim do capítulo é abrir a caixinha.
   `show_chapter`).
 - **Uma por vez.** Se abrirem duas, a segunda espera a primeira: tocar em Ir leva até lá; fazer outra coisa passa para a próxima. A ordem é: prêmio
   para pegar, novidade, pedido.
+- **No meio do capítulo também:** um passo da história com `opens` em `quests.json` ("O Feirante chegou!") é anunciado quando chega a vez dele.
 - **Quem não tocar não perde nada:** o lugar novo fica com a bolinha de novidade até a primeira visita.
 - Frases por tipo (até 22 letras): mundo e lugar, "A lagoa abriu!"; pessoa, "A Nina chegou!"; passeio, "Caminho novo: Mirante"; prato, truque ou função,
   "Truque novo: Rola!". Os tipos de hoje são os de `Places.unlock_view` (função, mundo, lugar, pessoa, passeio e jeito do Tiro).

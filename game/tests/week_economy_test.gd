@@ -117,11 +117,14 @@ func _depots() -> void:
 
 func _cart_schedule() -> void:
 	var catalog: Dictionary = db.get("progression").cart_catalog
-	_fresh(3)
-	check(state.call("shop_error", "week_cart") != "" and (state.call("cart_order_ids") as Array).is_empty(), "capítulo 3: carroça fechada")
-	state.call("dev_content_day", 4)
-	check(state.call("shop_error", "week_cart") == "", "capítulo 4: carroça aberta")
-	for chapter in range(4, 12):
+	_fresh(2)
+	check(state.call("shop_error", "week_cart") != "" and (state.call("cart_order_ids") as Array).is_empty(), "capítulo 2: carroça fechada")
+	state.call("dev_content_day", 3)
+	check(state.call("shop_error", "week_cart") == "", "capítulo 3: carroça aberta")
+	for seed_value in [1, 7, 42, 99]:
+		state.get("growth").taste_seed = seed_value
+		check("cart_soup" in (state.call("cart_order_ids") as Array), "a sopinha da primeira encomenda está no quadro em qualquer dia do capítulo 3")
+	for chapter in range(3, 12):
 		state.call("dev_content_day", chapter)
 		for seed_value in [1, 7, 42, 99]:
 			state.get("growth").taste_seed = seed_value

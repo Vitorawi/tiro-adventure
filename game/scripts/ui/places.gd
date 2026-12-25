@@ -33,6 +33,9 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 	if kind == "trick_show" and not Packs.has_all(["quintal"]):
 		PackGate.open(["quintal"], TrickUi.open_show_panel)  # a janela desenha o Tiro e o palco do pacote
 		return
+	if kind == "week_cart" and GameState.merchant_intro_due() and MissionTalk.can_open():
+		open_npc("merchant")  # primeira visita: ele se apresenta e diz o que quer; depois a carroça abre os pedidos
+		return
 	match kind:
 		"house":
 			Events.sheet_requested.emit(place.name, HouseUi.bed() if arg == "bed" else HouseUi.wall())
@@ -71,7 +74,8 @@ static func _panel(kind: String, arg: String, world_id: String = "village") -> C
 		"trick_show":
 			return TrickUi.show_panel()
 		"week_cart":
-			GameState.note_recipe_hint("cart")
+			if GameState.recipe_book_open():
+				GameState.note_recipe_hint("cart")  # antes do Livro a pista não diz nada e cobre o Entregar
 			return OrdersUi.build_cart()
 		"week_yard":
 			return YardPlay.menu()
@@ -721,6 +725,8 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 			var project_go: Dictionary = Database.project(key).get("go", {})
 			if not project_go.is_empty():
 				return project_go
+		"cart_dish":
+			return {"world": "house", "place": "recipe:" + str(goal.get("recipe", "")), "spot": "stove"}
 		"have", "deliver":
 			for source: Dictionary in Database.item_sources(key):
 				var target := goal_target(source)

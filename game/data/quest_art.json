@@ -167,6 +167,7 @@
     "week_dish:fish": "missions/fish",
     "week_dish:fruit": "missions/banana",
     "stat:dish_ready": "missions/stove",
+    "cart_dish:cart_soup": "home/food_vegetable_soup",
     "stat:cart_delivery": "missions/cart",
     "stat:cart_special": "missions/cart",
     "stat:cart_special_3stars": "missions/cart",
