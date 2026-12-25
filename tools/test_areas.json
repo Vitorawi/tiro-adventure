@@ -183,6 +183,7 @@
     "expansion_test",
     "projects_test",
     "bench_test",
+    "buy_balloon_test",
     "garden_picnic_test",
     "journey_test",
     "animals_chain_test",
@@ -1223,9 +1224,16 @@
         "game/scripts/ui/sell_ui.gd",
         "game/tests/shop_test.gd",
         "game/tests/shop_shots.gd",
-        "game/tests/petshop_test.gd"
+        "game/tests/petshop_test.gd",
+        "game/data/buy.json",
+        "game/scripts/ui/buy_info.gd",
+        "game/scripts/ui/buy_balloon.gd",
+        "game/scripts/ui/buy_shop.gd",
+        "game/scripts/world/buy_ghost.gd",
+        "game/tests/buy_balloon_test.gd"
       ],
       "tests": [
+        "buy_balloon_test",
         "cart_test",
         "shop_test",
         "petshop_test",

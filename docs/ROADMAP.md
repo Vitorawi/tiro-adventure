@@ -2,7 +2,11 @@
 
 ## Estado atual
 
-**Quintal e palco só quando dá para usar (25/12/2026, publicado a pedido do Vitor; para voltar: `912cb0b7`).** O quintal de brincadeiras surge no capítulo 10, com "O quintal abriu!" e o Ir na faixa (antes estava à vista desde o capítulo 1, todo trancado). O palco de truques surge depois dos primeiros biscoitos do capítulo 5, com "O palco abriu!"; a caixinha do capítulo 4 passou a dizer "Biscoito novo!". Teste `map_ready_test`.
+**Quintal e palco só quando dá para usar (25/12/2026, publicado a pedido do Vitor; para voltar: `95d94fe5`).** O quintal de brincadeiras surge no capítulo 10, com "O quintal abriu!" e o Ir na faixa (antes estava à vista desde o capítulo 1, todo trancado). O palco de truques surge depois dos primeiros biscoitos do capítulo 5, com "O palco abriu!"; a caixinha do capítulo 4 passou a dizer "Biscoito novo!". Teste `map_ready_test`.
+
+**Cadeado novo e balãozinho de compra do mapa (25/12/2026, publicado a pedido do Vitor).** Um cadeado só no jogo, com a patinha do Tiro na fechadura: balança ao toque, brilha de vez em quando e abre quando se compra. No mapa, juntou as moedas, ele abre e vira um "+" verde. Peças em `Padlock` e `BuyMark`, arte em `tools/cadeado_art.py`. Falta: o iPhone de verdade.
+
+**Comprar no próprio lugar (25/12/2026, publicado a pedido do Vitor).** Pedido do Vitor: menus de compra mais animados, fluidos e sem cara de popup. Construções, ampliações, espaço da fila, Mochila → Ampliar, canteiro e pet shop agora acontecem no lugar: a câmera chega perto, a coisa flutua, um balão com um botão, as moedas voam e ela cai com poeira. Desenho em `docs/plans/comprar/README.md`. Falta: o iPhone de verdade e juntar com a banca e o galinheiro, que têm conversas próprias.
 
 **Começo do jogo com calma (25/12/2026, publicado a pedido do Vitor; para voltar: `db83c626`).** Uma coisa de cada vez até o Filhotinho: o Banho só aparece quando ele termina de comer, a Bolinha quando acaba o banho, o Mapa quando acaba a brincadeira, e a caminha e o fogão esperam o Tiro ir ver. Antes o botão seguinte aparecia no instante em que ele começava, e o banho e a bolinha dados no meio nem tocavam. Regras no `CLAUDE.md` ("Começo do jogo com calma") e em `docs/plans/home/README.md`. A fala da patinha também espera ele comer (`lesson_guide.gd`; a conversa de crescimento está reescrevendo esse arquivo e mantém a espera). Próximo: o Vitor sentir no celular.
 
