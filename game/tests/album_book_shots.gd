@@ -279,7 +279,7 @@ func _run() -> void:
 		await pause(0.6)
 		await shot("carta_1e_espiando")
 		await pause(1.4)
-		await tap(up)
+		await tap(book().find_child("UpgradeButton", true, false))
 		await pause(0.5)
 		await shot("carta_2_subindo")
 		await pause(1.35)

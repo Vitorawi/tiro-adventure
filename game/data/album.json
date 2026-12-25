@@ -2351,6 +2351,7 @@
       "on": "week_farewell",
       "when": {},
       "photo": {
+        "illustration": "res://assets/sprites/ui/album/illustrated/h_week_group.png",
         "scene": "farm",
         "pose": {
           "clip": "give_paw",
@@ -2369,7 +2370,6 @@
           "screen": "tasks"
         }
       },
-      "provisional": true,
       "album": {
         "todo": "Almoçar com a vovó",
         "who": "bloblo",
