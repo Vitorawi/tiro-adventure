@@ -198,13 +198,12 @@ func _test_ready_art() -> void:
 	var listed: PackedStringArray = box_script.call("art_paths")
 	check((hands.get("_art_todo") as PackedStringArray).is_empty() and (hands.get("_art") as Array).size() > listed.size(), "o Sítio carrega os desenhos da caixa aos poucos")
 	var bag := main.find_child("BagScreen", true, false) as Control
-	var list_body := (bag.get("_list") as Control).get("_body") as Node
-	var bag_nodes := list_body.get_children()
+	var bag_nodes := bag.find_children("*", "", true, false)
 	Motion.reduced = false  # com a barra de abas descendo de verdade
 	var current := await open_box(0)
 	await wait(0.5)
 	Motion.reduced = true
-	check(list_body.get_children() == bag_nodes, "a barra descendo não refaz a Mochila escondida")
+	check(bag.find_children("*", "", true, false) == bag_nodes, "a barra descendo não refaz a Mochila escondida")
 	var pictures: Array[Node] = current.find_children("*", "TextureRect", true, false)
 	pictures.append_array(farm.find_child("SeedAim", true, false).find_children("*", "Sprite2D", true, false))
 	for node in pictures:

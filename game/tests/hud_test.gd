@@ -52,8 +52,8 @@ func _structure() -> void:
 	check(main.find_child("VersionLabel", true, false) == null, "a versão saiu do HUD")
 	check(main.find_child("DevButton", true, false).visible == load("res://scripts/util/build_info.gd").call("is_dev"), "DEV só aparece na versão dev")
 	# Telas sem mundo não ficam embaixo do HUD (60 px).
-	# Missões é uma página de tela inteira (`MissionPage`), com as próprias margens (mission_page_test).
-	for pair: Array in [["PetScreen", "Margin"], ["BagScreen", "Margin"]]:
+	# Missões e Mochila são páginas de tela inteira, com as próprias margens (mission_page_test, bag_page_test).
+	for pair: Array in [["PetScreen", "Margin"]]:
 		var margin := main.find_child(pair[0], true, false).find_child(pair[1], true, false) as MarginContainer
 		check(margin != null and margin.get_theme_constant("margin_top") >= 136, "%s deixa 136 px para as duas linhas do HUD" % pair[0])
 		check(margin.get_theme_constant("margin_bottom") >= 96, "%s deixa 96 px para o rodapé" % pair[0])

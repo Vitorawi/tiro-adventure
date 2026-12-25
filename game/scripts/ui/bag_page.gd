@@ -18,6 +18,7 @@ const BALLOON_UP := 380.0
 const FEET_UP := 424.0
 const CLOSE_UP := 158.0
 const SPACE_AT := Vector2(8.0, 86.0)
+const BOOK_AT := Vector2(34.0, 40.0)  # o canto livre do alto
 const HERO_X := 200.0
 const HERO_W := 176.0
 const TOUCH := Vector2(150.0, 196.0)   # o que não é da estante: acima da faixa e dos cartões para baixo
@@ -84,6 +85,7 @@ var _queued := false
 var _want_depot := ""
 var _want_item := ""
 var _drag: Dictionary = {}
+var _finger := 0
 var _blocked_main: Node
 var _world_bar: CanvasItem
 
@@ -784,6 +786,8 @@ func _pick(id: String) -> void:
 ## O que muda na tela quando algo vem para a frente: brilho, Tiro e balão.
 func _enter_front() -> void:
 	_dots.visible = false
+	if _leave != null:
+		_leave.visible = false  # um X por vez: o do balão
 	_show_rays(true)
 	_sync_space(true)
 	var id := _sel
@@ -848,6 +852,8 @@ func _shut(quiet_end: bool = false) -> void:
 	_tiro.leave()
 	var remade := _remake_front()
 	_dots.visible = true
+	if _leave != null:
+		_leave.visible = true
 	_sync(true)
 	var at := _page_of(id) if id != "" else -1
 	var cell: BagCell = _shelves[at].cell_of(id) if at >= 0 else null
@@ -1206,8 +1212,21 @@ func _store() -> void:
 
 # --- Toque ------------------------------------------------------------------------------------------------------------------------
 
+## O dedo é lido direto (e o mouse que o Godot imita dele, ignorado): no iPhone um dedo pode sair com outro número, e aí o
+## mouse imitado para de vir.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_finger = event.index
+			_press(event.position)
+		elif event.index == _finger and not _drag.is_empty():
+			_let_go(event.position)
+	elif event is InputEventScreenDrag:
+		if event.index == _finger and not _drag.is_empty():
+			_move(event.position)
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed and not _busy and _sel == "" and _buying == "":
 				_go_to(clampi(roundi(_goal) + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, _shelves.size() - 1))
@@ -1369,7 +1388,7 @@ func _place() -> void:
 	if _leave != null:
 		_leave.position = Vector2(150.0, _base - CLOSE_UP)
 	if _book == null and solo == "":
-		_book = CookV2.header_button(_stage, "BagRecipeBook", "book", Vector2.ZERO, PetNotebook.open.bind("recipes"))
+		_book = CookV2.header_button(_stage, "BagRecipeBook", "book", BOOK_AT, PetNotebook.open.bind("recipes"))
 		_book.visible = false
 	if _shown and size != _built_for:
 		_settle()

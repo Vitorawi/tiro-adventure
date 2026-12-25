@@ -393,26 +393,16 @@ func _notices() -> void:
 		check(notice.node_on_screen() == strip and strip.get_global_rect().end.y < 200.0, "%d: no Mapa o aviso sai em cima" % size.x)
 		notice.finish_current()
 		await _show(&"bag")
-		check(not strip.is_visible_in_tree(), "%d: na Mochila não há faixa" % size.x)
-		var list := main.find_child("BagScreen", true, false).get("_list") as Object
-		var measured := 0
-		for depot: String in ["fridge", "silo", "warehouse", "chest"]:
-			list.call("choose_storage", depot)
+		check(not strip.is_visible_in_tree(), "%d: na Mochila não há faixa da história" % size.x)
+		var space := main.find_child("BagSpace", true, false) as Control
+		check(space.is_visible_in_tree(), "%d: a faixa é a do espaço" % size.x)
+		for text: String in ["Aviso na Mochila", "Um aviso bem mais comprido, que precisa de duas linhas para caber"]:
+			notice.notify("info", text)
 			await _settle()
-			var expand := main.find_child("ExpandStorage", true, false) as Control
-			for text: String in ["Aviso na Mochila", "Um aviso bem mais comprido, que precisa de duas linhas para caber"]:
-				notice.notify("info", text)
-				await _settle()
-				var toast: Control = main.get_node("Toast")
-				check(notice.node_on_screen() == toast and not strip.is_visible_in_tree(), "%d: na Mochila o aviso sai embaixo" % size.x)
-				var rect := toast.get_global_rect()
-				check(rect.end.y <= (main.find_child("BagTab", true, false) as Control).get_global_rect().position.y, "%d: acima da barra de abas (%s)" % [size.x, rect])
-				if expand != null and expand.is_visible_in_tree():
-					measured += 1
-					check(not rect.intersects(expand.get_global_rect()), "%d: o aviso não cobre Ampliar (%s, %s)" % [size.x, depot, expand.get_global_rect()])
-				notice.finish_current()
-			list.call("choose_storage", depot)  # de volta a Tudo
-		check(measured > 0, "%d: havia um Ampliar para medir" % size.x)
+			check(notice.node_on_screen() == strip and not space.is_visible_in_tree(), "%d: o aviso toma o lugar dela" % size.x)
+			notice.finish_current()
+			await _settle()
+			check(space.is_visible_in_tree(), "%d: e ela volta" % size.x)
 	root.size = SIZES[0]
 	await _wait(6)
 
@@ -504,8 +494,7 @@ func _lessons() -> void:
 		check(_marks().pet == "•", "pronto para crescer acende a aba Tiro")
 	else:
 		check(false, "o Tiro devia estar pronto para crescer: " + str(state.call("grow_error")))
-	var inside := ["BagScreen", "BagFilters", "BagGrid", "BagRecipeBook", "ExpandStorage", "PendingGifts", "StoreGifts", "NotebookTab_fridge",
-		"NotebookTab_silo", "NotebookTab_warehouse", "NotebookTab_chest", "NotebookTab_special"]
+	var inside := ["BagScreen", "BagPage", "BagSpace", "BagCards", "BagBalloon", "BagGo", "BagRecipeBook", "ExpandStorage", "PendingGifts", "StoreGifts"]
 	for lesson: Dictionary in db.week_tutorials:
 		var targets: Array[String] = [str(lesson.get("anchor", ""))]
 		for step: Dictionary in lesson.get("steps", []):
@@ -513,4 +502,4 @@ func _lessons() -> void:
 			check(str(step.get("screen", "")) != "bag", "%s: passo dentro da Mochila" % lesson.id)
 		check(str(lesson.get("resume", {}).get("screen", "")) != "bag", "%s: lição que mora na Mochila" % lesson.id)
 		for target: String in targets:
-			check(target not in inside and not target.begins_with("Item_") and not target.begins_with("BagGrid"), "%s: aponta para dentro da Mochila (%s)" % [lesson.id, target])
+			check(target not in inside and not target.begins_with("Item_") and not target.begins_with("BagDepot_"), "%s: aponta para dentro da Mochila (%s)" % [lesson.id, target])

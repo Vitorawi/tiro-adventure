@@ -6,7 +6,7 @@ Fontes geradas no Figma (arquivo "Tiro Adventure — Mochila", gpt-image-2.5-sun
   itens_1..3.png                                os itens que ainda eram pixel (grade 4x4, fundo branco)
 Os outros itens saem de folhas que já existiam (fase1, horta, pesca).
 
-Saída em game/assets/sprites/ui/bag/: depot_<id>.png (2x), shelf_<id>.png (3x), item_<id>.png (até 240 px) e a tabela
+Saída em game/assets/sprites/ui/bag/: depot_<id>.png (2x), shelf_<id>.png (2x), item_<id>.png (até 240 px) e a tabela
 game/data/bag_art.json (cor de cada item na barra e quanto de cada desenho é abertura).
 
 Uso: py -X utf8 -I tools/mochila_art.py [depositos] [prateleiras] [itens]    (sem argumento: tudo)
@@ -39,7 +39,7 @@ OPEN = (312, 430)  # abertura na tela de 360x780 (px lógicos); o motor estica n
 DEPOT_SCALE = 2
 SHELVES = {"fridge": (15, 72, 1010, 206), "silo": (15, 222, 1010, 396), "warehouse": (15, 416, 1010, 578),
            "chest": (15, 598, 1010, 758), "special": (15, 782, 1010, 946)}
-SHELF_W = 332 * 3
+SHELF_W = 332 * 2  # o dobro do tamanho na tela, como os lugares
 ITEM_PX = 240
 
 NEW = {
@@ -234,7 +234,9 @@ def items(table: dict) -> None:
             continue
         for path in (SPR / f"ui/home/food_{name}.png", ROOT / str(items_json[name].get("icon", "")).replace("res://", "game/")):
             if path.is_file():
-                table["items"][name] = {"color": main_color(Image.open(path))}
+                art = Image.open(path).convert("RGBA")
+                box = art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox() or (0, 0, *art.size)
+                table["items"][name] = {"color": main_color(art), "trim": [box[0], box[1], box[2] - box[0], box[3] - box[1]]}
                 break
     print(len(table["items"]), "itens")
 

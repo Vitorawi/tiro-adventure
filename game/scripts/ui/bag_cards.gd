@@ -135,6 +135,7 @@ func set_depots(depots: Array[String], at: String) -> void:
 ## O nível de cada cartão.
 func refresh(animate: bool = true) -> void:
 	for card: Card in _cards:
+		(card.get_node("DepotName") as Label).text = BagModel.short_name(card.depot)  # o cesto vira silo
 		var limited := BagModel.limited(card.depot)
 		var places := GameState.storage_capacity(card.depot) if limited else 0
 		var used := GameState.storage_used(card.depot) if limited else 0

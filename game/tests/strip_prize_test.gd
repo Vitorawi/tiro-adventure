@@ -313,7 +313,7 @@ func _tabs() -> void:
 	check(not strip.is_visible_in_tree(), "na Mochila nada")
 	notice.notify("info", "Aviso na Mochila")
 	await _wait(6)
-	check(notice.node_on_screen() == main.get_node("Toast") and not strip.is_visible_in_tree(), "o aviso sai embaixo")
+	check(notice.node_on_screen() == strip and strip.is_visible_in_tree(), "o aviso sai na faixa")
 	notice.finish_current()
 
 

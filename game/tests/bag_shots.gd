@@ -57,10 +57,11 @@ func rest(extra: float = 0.1) -> void:
 func shot(shot_name: String, wait: float = 0.15) -> void:
 	current = shot_name
 	await rest(wait)
-	for node_name: String in ["Toast", "MomentNotice"]:
-		var notice := main.find_child(node_name, true, false) as CanvasItem
-		if notice != null and not movie:
-			notice.hide()
+	for i in 12:  # os avisos do que a preparação mudou não fazem parte da tela
+		if str(main.get("_notice").call("showing")) == "":
+			break
+		main.get("_notice").call("finish_current")
+		await process_frame
 	await RenderingServer.frame_post_draw
 	var path := ProjectSettings.globalize_path(folder)
 	DirAccess.make_dir_recursive_absolute(path)

@@ -194,7 +194,7 @@ func set_space(state: Dictionary, animate: bool = true) -> void:
 	HomeUi.resize(_go.get_node("Caption") as Label, 17 if bool(state.get("built", true)) else 15)
 	_inside.position = Vector2(84.0, 3.0)
 	_inside.size = Vector2((SIZE.x - 101.0 if _go.visible else SIZE.x - 14.0) - 84.0, 49.0)
-	_balloon.self_modulate = Color(1.0, 0.86, 0.79) if full else Color.WHITE
+	_balloon.self_modulate = Color(1.0, 0.86, 0.79) if full and picked == "" else Color.WHITE
 	_tone = BagModel.skin(depot).tint
 	_tint.queue_redraw()
 	var words := ""
@@ -223,7 +223,7 @@ func set_space(state: Dictionary, animate: bool = true) -> void:
 	else:
 		words = "Só cabem mais " if tight else ("Cabem mais " if left > 1 else "Cabe mais ")
 		number = str(left)
-	_say(words, number, tail, RED if full else Palette.WOOD_INK, RED if tight else GREEN, not limited)
+	_say(words, number, tail, RED if full and picked == "" else Palette.WOOD_INK, RED if tight and picked == "" else GREEN, not limited)
 	_bar.visible = limited
 	_bar.position = Vector2(2.0, 27.0)
 	_bar.size = Vector2(_inside.size.x - 4.0, 17.0)
@@ -299,7 +299,8 @@ func _fill(state: Dictionary, animate: bool) -> void:
 		tones[id] = BagModel.color(id)
 	var put := func(p: float) -> void:
 		_bar.parts = order.map(func(id: String) -> Array:
-			return [id, tones[id], lerpf(float(old.get(id, 0.0)) if animate else float(target.get(id, 0.0)), float(target.get(id, 0.0)), p)])
+			return [id, tones[id], lerpf(float(old.get(id, 0.0)) if animate else float(target.get(id, 0.0)), float(target.get(id, 0.0)), p)]) \
+			.filter(func(piece: Array) -> bool: return float(piece[2]) > 0.0)
 		_bar.queue_redraw()
 	if animate:
 		_anim.run(&"bar", 450.0, put, [0.3, 1.2, 0.5, 1.0])

@@ -94,10 +94,12 @@ func _build(skin: Dictionary, above: float) -> void:
 	_name = HomeUi.text(self, "", Rect2(NAME_SIDE, art_h - float(skin.foot) + float(skin.name_y), W - NAME_SIDE * 2.0, float(skin.name_h)),
 		14, ink, edge, 3 if edge.a > 0.0 else 0, "ItemName")
 	var box := Rect2(_name.position, _name.size)
-	HomeText.fit(_name, Database.item_name(id), box.size.x, NAMES, 2)
+	var plan := HomeText.fit(_name, Database.item_name(id), box.size.x, NAMES, 2)
+	# Em duas linhas, letra menor: as duas ficam dentro da madeira.
+	_name.theme = HomeUi.theme(12 if int(plan.lines) > 1 else int(plan.px), ink, edge, 3 if edge.a > 0.0 else 0)
 	_name.position = box.position
 	_name.size = box.size
-	_name.add_theme_constant_override("line_spacing", -4)
+	_name.add_theme_constant_override("line_spacing", -5)
 	var badge := UiKit.surface(Palette.WOOD_INK, 13)
 	badge.border_color = Palette.WOOD_CREAM
 	badge.set_border_width_all(2)

@@ -12,6 +12,10 @@ const USED_IN := {"stove": "Vira prato no fogão", "blender": "Vai no liquidific
 	"mill": "Usa no moinho", "dairy": "Usa na queijaria", "sewing": "Usa na costura", "atelier": "Usa no ateliê",
 	"chicken_coop": "Ração das galinhas", "cow_barn": "Ração das vacas"}
 const MAX_SOURCES := 2
+const SOLD_AT := {"farm_stall": "Compra na banca", "week_cart": "Compra na carroça", "market": "Compra no Feirante", "petshop": "Compra no pet shop"}
+const MADE_IN := {"stove": "Faz no fogão", "blender": "Faz no liquidificador", "workbench": "Faz na bancada", "mill": "Faz no moinho",
+	"dairy": "Faz na queijaria", "sewing": "Faz na costura", "atelier": "Faz no ateliê", "chicken_coop": "Vem das galinhas",
+	"cow_barn": "Vem das vacas"}
 ## Cada lugar: água do cartão (alto e baixo), fundo do desenho na faixa e a prateleira (altura, onde a coisa pisa, faixa do
 ## nome e as cores dele).
 const SKIN := {
@@ -28,6 +32,7 @@ const SKIN := {
 }
 
 static var _art: Dictionary = {}
+static var _trimmed: Dictionary = {}
 
 
 static func art() -> Dictionary:
@@ -133,7 +138,18 @@ static func picture(id: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path) as Texture2D
 	var food := StationWood.food_texture(id)
-	return food if food != null else Database.item_icon(id)
+	var texture := food if food != null else Database.item_icon(id)
+	var trim: Array = art().items.get(id, {}).get("trim", [])
+	if texture == null or trim.is_empty() or DishArt.texture(id) != null:
+		return texture
+	# O desenho do jogo tem folga em volta: recortado, ele pisa na prateleira como os outros.
+	if not _trimmed.has(id):
+		var cut := AtlasTexture.new()
+		cut.atlas = texture
+		cut.region = Rect2(trim[0], trim[1], trim[2], trim[3])
+		cut.filter_clip = true
+		_trimmed[id] = cut
+	return _trimmed[id]
 
 
 static func picture_path(id: String) -> String:
@@ -145,7 +161,9 @@ static func picture_path(id: String) -> String:
 static func color(id: String) -> Color:
 	var data: Dictionary = art().items.get("map_piece" if id.begins_with("map_piece") else id, {})
 	if data.has("color"):
-		return Color(str(data.color))
+		var tone := Color(str(data.color))
+		# Ovo e leite são quase da cor da barra vazia: um tom acima, para o pedaço deles aparecer.
+		return tone if tone.s > 0.3 or tone.v < 0.85 else Color.from_hsv(tone.h, 0.5, 0.88)
 	# Prato inventado: um tom de comida sempre igual para a mesma receita.
 	return Color.from_hsv(fmod(0.02 + absf(float(id.hash() % 97)) / 97.0 * 0.14, 1.0), 0.55, 0.9) if id.begins_with(DishRules.PREFIX) else PLAIN
 
@@ -286,8 +304,9 @@ static func _make(id: String, result: Array[Dictionary]) -> void:
 		var place := Database.place_with_panel("station:" + station)
 		if place[0] == "" or Places.world_error(place[0]) != "":
 			continue
-		var small := str(Database.progression.upgrades.get(Database.station_upgrade(station), {}).get("icon", "station_" + station))
-		result.append(_act("Use_" + station, "go", drawn(UiKit.ui_icon(small)), str(USED_IN.get(station, "Serve em outro lugar")),
+		# No fogão o desenho é o prato: o fogão já é o de "Faz no fogão".
+		var icon: Texture2D = load("res://assets/sprites/ui/missions/plate.png") if station == "stove" else station_icon(station)
+		result.append(_act("Use_" + station, "go", icon, str(USED_IN.get(station, "Serve em outro lugar")),
 			"Cozinhar" if station in ["stove", "blender"] else "Ir",
 			Places.go.bind({"world": place[0], "place": "recipe:" + str(best[station]), "spot": place[1]})))
 	for upgrade_id: String in Database.progression.upgrades:
@@ -306,19 +325,79 @@ static func _make(id: String, result: Array[Dictionary]) -> void:
 		break
 
 
-## Onde conseguir mais: os primeiros lugares abertos.
+## Onde conseguir: os primeiros lugares abertos, com o verbo de cada um ("Colhe nos canteiros").
 static func _find(id: String, result: Array[Dictionary]) -> void:
-	var found := 0
-	for source: Dictionary in SheetBuilder._sources(id):
-		var target: Dictionary = source.target
-		if str(source.name) == "" or target.is_empty() or (target.has("world") and Places.world_error(str(target.world)) != ""):
+	var said: Array[String] = []
+	for source: Dictionary in Database.item_sources(id):
+		var kind := str(source.key).get_slice(":", 0)
+		var name := str(source.key).get_slice(":", 1)
+		var target := Places.goal_target(source)
+		if target.is_empty() or kind == "feed" or (target.has("world") and Places.world_error(str(target.world)) != ""):
 			continue
-		var act := _act("Source_%d" % found, "go", drawn(source.icon), "Mais em " + str(source.name), "Ir", Places.go.bind(target))
+		var icon: Texture2D = null
+		var text := ""
+		match kind:
+			"harvest":
+				text = "Colhe na horta"
+				icon = load("res://assets/sprites/ui/missions/sprout.png")
+			"orchard":
+				text = "Colhe no pomar"
+				icon = picture(id)
+			"shop":
+				text = str(SOLD_AT.get(str(Database.progression.shop_items.get(name, {}).get("shop", "")), "Compra na banca"))
+				icon = load("res://assets/sprites/ui/missions/stall.png")
+			"fish":
+				text = "Pesca na lagoa"
+				icon = load("res://assets/sprites/ui/missions/pond.png")
+			"activity":
+				text = _site_of(id, name)
+				icon = drawn(UiKit.ui_icon(str(Database.progression.activities.get(name, {}).get("icon", ""))))
+			"walk":
+				text = "Acha passeando"
+				icon = load("res://assets/sprites/ui/missions/leash.png")
+			"find":
+				text = "O Tiro cava e acha"
+				icon = load("res://assets/sprites/ui/missions/mound.png")
+			"produce":
+				var station := _made_at(id)
+				text = str(MADE_IN.get(station, ""))
+				icon = station_icon(station)
+		if text == "" or text in said:
+			continue
+		said.append(text)
+		var act := _act("Source_%d" % (said.size() - 1), "go", icon, text, "Ir", Places.go.bind(target))
 		act["pill"] = "+"
 		result.append(act)
-		found += 1
-		if found >= MAX_SOURCES:
+		if said.size() >= MAX_SOURCES:
 			return
+	if said.is_empty():
+		for reward: Dictionary in Database.week_reward_sources(id):
+			var act := _act("Source_0", "go", load("res://assets/sprites/ui/missions/gift.png"), "Vem de prêmio", "Ver", Places.go.bind(reward.target))
+			act["pill"] = "+"
+			result.append(act)
+			return
+
+
+## Em que lugar da Natureza se busca (ou o pomar).
+static func _site_of(id: String, route: String) -> String:
+	if route == "orchard_harvest":
+		return "Colhe no pomar"
+	for site: String in Database.progression.nature_sites:
+		if id in (Database.progression.nature_sites[site].resources as Array):
+			return str({"trees": "Busca no Bosque", "rocks": "Busca na Caverna", "fibers": "Busca no Prado"}.get(site, "Busca na Natureza"))
+	return "Busca na Natureza"
+
+
+## Onde a coisa é feita (a estação da receita dela).
+static func _made_at(id: String) -> String:
+	for recipe_id: String in Database.recipes:
+		if Database.recipe_output(Database.recipes[recipe_id]) == id:
+			return str(Database.recipes[recipe_id].station)
+	return ""
+
+
+static func station_icon(station: String) -> Texture2D:
+	return drawn(UiKit.ui_icon(str(Database.progression.upgrades.get(Database.station_upgrade(station), {}).get("icon", "station_" + station))))
 
 
 ## Só a primeira letra vira minúscula ("Papinha de abóbora" no meio da frase; nomes próprios seguem como estão).

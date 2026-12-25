@@ -190,11 +190,9 @@ func _scenario(size: Vector2i) -> void:
 	# Mochila: cartão da bagagem com o motivo e sem botão de guardar.
 	main.call("show_screen", &"bag")
 	await frames()
-	var bag: Control = main.find_child("BagScreen", true, false)
-	var baggage: Control = bag.find_child("WalkBaggage", true, false)
-	check(baggage != null and bag.find_child("BaggageBlocked", true, false) != null and bag.find_child("StoreBaggage", true, false) == null, "%s: Mochila mostra a bagagem bloqueada" % tag)
-	check(baggage != null and has_text(baggage, "Sacola de passeio sem espaço"), "%s: motivo nomeia a sacola" % tag)
-	check(baggage != null and root.get_visible_rect().encloses(Rect2(baggage.global_position, baggage.size)), "%s: cartão cabe na tela" % tag)
+	var bag: Control = main.find_child("BagPage", true, false)
+	check(str(bag.call("depot")) == "chest" and not (bag.find_child("PendingGifts", true, false) as Control).visible, "%s: a Mochila abre na sacola lotada, sem Guardar" % tag)
+	check(has_text(bag.find_child("Space", true, false), "esperando"), "%s: e diz que há achados esperando" % tag)
 	await shot(tag, "mochila_bagagem_bloqueada")
 	# Painel da Praça.
 	var panel: Control = load("res://scripts/ui/progression_ui.gd").call("walks_panel")

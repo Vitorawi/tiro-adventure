@@ -114,42 +114,20 @@ func _run() -> void:
 	state.get("progress").seen.erase("ui:bag:carrot")
 	main.call("show_screen", &"bag")
 	await frames()
-	var bag: Control = main.find_child("InventoryList", true, false)
-	check(bag.find_child("Item_wheat", true, false) == null, "item zerado fora da grade")
+	var bag: Control = main.find_child("BagPage", true, false)
+	await _bag_rest(bag)
+	check(bag.find_child("Item_wheat", true, false) == null, "item zerado fora da estante")
 	check(not has_text(bag, "×0") and not has_text(bag, "x0"), "mochila sem quantidade zero")
-	check(bag.find_child("NewBadge", true, false) != null, "item novo ganha selo")
+	check(bag.find_child("NewBadge", true, false) != null, "item novo ganha estrela")
 	check(state.get("progress").seen.has("ui:bag:carrot"), "marca visto pelo GameState")
-	check(main.find_child("BagScreen", true, false).find_child("NotebookTab_fridge", true, false) != null, "filtro do depósito")
-	# A fileira de filtros fica fora da rolagem, na aba (nó BagFilters).
-	var screen: Node = main.find_child("BagScreen", true, false)
-	screen.find_child("NotebookTab_silo", true, false).emit_signal("pressed")
-	await frames()
-	check(bag.find_child("Item_carrot", true, false) != null and bag.find_child("Item_dog_food", true, false) == null, "Silo esconde comidas")
-	check(bool(screen.find_child("NotebookTab_silo", true, false).get_meta("selected", false)), "filtro escolhido marcado")
-	screen.find_child("NotebookTab_special", true, false).emit_signal("pressed")
-	await frames()
-	check(bag.find_child("Item_dog_food", true, false) != null and bag.find_child("Item_carrot", true, false) == null, "Especiais só o que não tem depósito")
-	screen.find_child("NotebookTab_all", true, false).emit_signal("pressed")
-	await frames()
-	check(bag.find_child("Item_dog_food", true, false) != null and bag.find_child("Item_carrot", true, false) != null, "Tudo mostra tudo")
-	check(bag.find_child("Section_fridge", true, false) != null and has_text(bag, "Geladeira"), "seção do depósito com nome")
-	bag.call("choose_storage", "fridge")
-	await frames()
-	check(bag.find_child("Item_carrot_snack", true, false) != null and bag.find_child("Item_carrot", true, false) == null and bag.find_child("Item_dog_food", true, false) == null, "depósito filtra grade, inclusive a ração sem depósito")
-	bag.call("choose_storage", "fridge")
-	await frames()
-	check(bag.find_child("Item_carrot", true, false) != null, "tocar depósito de novo remove filtro")
+	for pair: Array in [["silo", "Item_carrot"], ["fridge", "Item_carrot_snack"], ["special", "Item_dog_food"], ["warehouse", "Item_wood"]]:
+		bag.find_child("BagDepot_" + pair[0], true, false).emit_signal("pressed")
+		await _bag_rest(bag)
+		check(str(bag.call("depot")) == pair[0] and (bag.find_child(pair[1], true, false) as Control).is_visible_in_tree(), "cada coisa mora no lugar dela: " + pair[0])
 	main.call("show_screen", &"pet")
 	main.call("show_screen", &"bag")
-	await frames()
-	check(bag.find_child("NewBadge", true, false) == null, "Novo some na próxima abertura")
-	var sb: Script = load("res://scripts/ui/sheet_builder.gd")
-	var detail: Control = sb.call("item_detail", "wheat")
-	root.add_child(detail)
-	await frames()
-	check(has_text(detail, "Você não tem") and not has_text(detail, "×0"), "detalhe vazio é legível")
-	check(not detail.has_meta("sheet_size"), "detalhe com altura automática")
-	detail.queue_free()
+	await _bag_rest(bag)
+	check(bag.find_child("NewBadge", true, false) == null, "a estrela some na próxima abertura")
 	# Roupas: o mesmo nó responde ao toque para vestir e para tirar.
 	state.get("progress").collection.red_scarf = true
 	state.call("unequip", "neck")
@@ -173,3 +151,11 @@ func _run() -> void:
 	await frames()
 	print("LISTS TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)
+
+
+func _bag_rest(bag: Control) -> void:
+	await frames()
+	for i in 300:
+		if bool(bag.call("quiet")):
+			break
+		await process_frame

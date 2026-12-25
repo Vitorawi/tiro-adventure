@@ -357,32 +357,50 @@ func _place_rail() -> void:
 
 
 func _lane_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_drag_x = event.position.x
-			_drag_from = _slide
-			_dragged = false
-			_lane.accept_event()
-		elif _drag_x < INF:
-			var at := event.position as Vector2
-			_drag_x = INF
-			_lane.accept_event()
-			if _dragged:
-				return
-			for i in _sockets.size():
-				if Rect2(_rail.position + _sockets[i].position - Vector2(5.0, 5.0), Vector2(PX + 10.0, PX + 14.0)).has_point(at):
-					Haptics.tap()
-					choose(i)
-					return
-	elif event is InputEventMouseMotion and _drag_x < INF:
-		var moved := event.position.x as float - _drag_x
-		if absf(moved) > 6.0:
-			_dragged = true
-		if _dragged and _slide_max > 0.0:
-			_anim.stop([get_instance_id(), ^"_slide"])
-			_anim.stop(&"rail")
-			_slide = clampf(_drag_from - moved, 0.0, _slide_max)
-			_place_rail()
+	if event is InputEventScreenTouch:
+		_lane.accept_event()
+		_lane_press(event.position) if event.pressed else _lane_release(event.position)
+	elif event is InputEventScreenDrag:
+		_lane_move(event.position.x)
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		_lane.accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_lane.accept_event()
+		_lane_press(event.position) if event.pressed else _lane_release(event.position)
+	elif event is InputEventMouseMotion:
+		_lane_move(event.position.x)
+
+
+func _lane_press(at: Vector2) -> void:
+	_drag_x = at.x
+	_drag_from = _slide
+	_dragged = false
+
+
+func _lane_move(x: float) -> void:
+	if _drag_x == INF:
+		return
+	var moved := x - _drag_x
+	if absf(moved) > 6.0:
+		_dragged = true
+	if _dragged and _slide_max > 0.0:
+		_anim.stop([get_instance_id(), ^"_slide"])
+		_anim.stop(&"rail")
+		_slide = clampf(_drag_from - moved, 0.0, _slide_max)
+		_place_rail()
+
+
+func _lane_release(at: Vector2) -> void:
+	if _drag_x == INF:
+		return
+	_drag_x = INF
+	if _dragged:
+		return
+	for i in _sockets.size():
+		if Rect2(_rail.position + _sockets[i].position - Vector2(5.0, 5.0), Vector2(PX + 10.0, PX + 14.0)).has_point(at):
+			Haptics.tap()
+			choose(i)
+			return
 
 
 func _notification(what: int) -> void:

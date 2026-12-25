@@ -37,6 +37,8 @@ func frames(count: int = 4) -> void:
 ## Espera a tela sossegar.
 func rest() -> void:
 	await frames(2)
+	# Um aviso na faixa do alto toma o lugar da nossa por uns segundos: aqui ele já passou.
+	main.get("_notice").call("finish_current")
 	for i in 900:
 		var now := page()
 		if now == null or bool(now.call("quiet")):
@@ -130,6 +132,8 @@ func _run() -> void:
 # --- 1. Cada lugar com as coisas dele ----------------------------------------------------------------------------
 
 func _shelves() -> void:
+	for id: String in state.get("inventory").counts:
+		state.get("progress").seen["ui:bag:" + id] = true
 	state.get("progress").seen.erase("ui:bag:carrot")
 	main.call("show_screen", &"bag")
 	await rest()
@@ -276,6 +280,8 @@ func _give() -> void:
 
 func _grow() -> void:
 	fill({"carrot": 4, "potato": 2, "carrot_snack": 3, "egg": 2, "dog_food": 3, "wood": 60, "plank": 40, "stone": 40, "brick": 40, "bolt": 20, "copper": 20})
+	for id: String in ["own_business", "atelier_open"]:
+		state.get("progress").claimed_quests[id] = true
 	page().call("show_depot", "silo")
 	await rest()
 	var model: GDScript = load(MODEL)
