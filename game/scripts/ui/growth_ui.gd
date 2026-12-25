@@ -24,23 +24,6 @@ static func open(select: String = "") -> void:
 	FramePanel.open({"name": "GrowthScreen", "title": "Crescimento", "content": box, "left": [actions[0]], "right": [actions[1]]})
 
 
-## Entrega o passo pendente (sem o cartão "Passo concluído", que só repetiria o crescimento) e cresce.
-static func _claim_and_grow(pending: String) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	# O prêmio voa como nos outros caminhos de pegar (`claim_quest_fx` já avisa se não deu).
-	var error := ProgressionUi.claim_quest_fx(pending, tree.root.get_mouse_position())
-	if error != "":
-		return
-	var main := tree.root.get_node_or_null("Main")
-	if main != null and main.has_method("drop_quest_reward"):
-		main.call("drop_quest_reward", pending)
-	error = GameState.grow_error()
-	if error == "":
-		error = GameState.grow()
-	if error != "":
-		Events.toast_requested.emit(error)
-
-
 static func panel() -> Control:
 	var box := SheetBuilder.LiveBox.new(_build)
 	box.name = "GrowthPanel"
@@ -498,17 +481,7 @@ static func _build(box: VBoxContainer) -> void:
 			box.add_child(grow)
 			entering.append(grow)
 		elif info.ready and story_wait != "":
-			var pending := GameState.progress.current_main_quest()
-			if pending != "" and GameState.quest_error(pending) == "":
-				# O passo da história anterior está pronto e só falta pegar: o mesmo toque entrega o passo e cresce.
-				var claim := StepCardUi.go_button("Crescer!", func() -> void: _claim_and_grow(pending))
-				claim.name = "ClaimStep"
-				claim.set_meta("wood_primary", true)
-				claim.custom_minimum_size.y = 52.0
-				box.add_child(claim)
-				entering.append(claim)
-			else:
-				box.add_child(StepCardUi.lock_note(story_wait))
+			box.add_child(StepCardUi.lock_note(story_wait))
 		else:
 			var rec := recommended(info)
 			if not rec.is_empty():

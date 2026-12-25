@@ -5,15 +5,17 @@
 #   estufa e compra (a placa "$" dos canteiros fechados).
 # Saídas: game/assets/sprites/areas/farm/figma_*.{webp,png} e game/data/rooms/farm.json.
 # Coordenadas da sala = pixels do Figma relativos ao canto da paisagem (-3109, -959) vezes K (0,5): nada é reposicionado à mão,
-# toda peça fica no x,y que o Vitor deixou no Figma. Os canteiros são parte do desenho da ilha: o jogo só põe a planta por cima
-# e, nos fechados, a placa "compra". Construções ainda não abertas também mostram a placa.
+# toda peça fica no x,y que o Vitor deixou no Figma. Os nove canteiros pintados na ilha são apagados do fundo (`limpa_horta`): o
+# jogo desenha cada canteiro em camadas (PlotView, arte de tools/horta_art.py) no mesmo lugar, e a placa de preço só no próximo à
+# venda. Construções ainda não abertas mostram a placa "compra".
 # (A versão anterior, da página "Fazenda", está no histórico do git.)
 import json
 import math
 import os
+import random
 import sys
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageStat, ImageChops
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FIG = os.path.join(ROOT, "tools", "art", "sitio_vovo", "figma2")
@@ -54,9 +56,7 @@ BENCH_SRC = os.path.join(ROOT, "tools", "art", "sitio_vovo", "isometrico", "scen
 BENCH_W = 210
 BENCH_BASE = [[16, 188], [122, 134], [230, 188], [128, 242]]
 BENCH_LOT = (1347, 620)
-# as sete placas "$" do Figma (224x224), cada uma sobre um canteiro fechado
-SIGNS = [(-1053, 1040), (-886, 1126), (-886, 953), (-403, 1036), (-728, 1040), (-570, 1126), (-728, 1238)]
-SIGN_SIZE = 224
+SIGN_SIZE = 224  # placa "$" das construções fechadas
 # parte de baixo da peça (fração da altura) que forma a base no chão
 BAND = {"silo": 0.30, "celeiro": 0.42, "cural": 0.52, "galinheiro": 0.52, "lacticios": 0.42, "moinho": 0.26, "estufa": 0.42}
 OBJ = {"silo": "silo", "celeiro": "warehouse", "cural": "cow_barn", "galinheiro": "chicken_coop", "lacticios": "dairy", "moinho": "mill", "estufa": "greenhouse"}
@@ -300,6 +300,44 @@ def water_regions(ilha: Image.Image, carve: list, cell: int = 4, dilate: int = 6
     return polys
 
 
+def limpa_horta(cena: Image.Image) -> Image.Image:
+    """Apaga os canteiros pintados na praça da horta: areia feita de pedacinhos do próprio caminho, todos na mesma cor média
+    (sem manchas), dentro de um contorno macio em volta dos nove canteiros. Determinístico (semente fixa)."""
+    sorte = random.Random(7)
+    faixa = lambda c, a, b: c.point([255 if a <= v <= b else 0 for v in range(256)])
+    r, g, b = cena.split()
+    areia = ImageChops.darker(ImageChops.darker(faixa(r, 232, 255), faixa(g, 158, 192)), faixa(b, 84, 128))
+    px = areia.filter(ImageFilter.BoxBlur(13)).point([255 if v >= 250 else 0 for v in range(256)]).tobytes()
+    w = cena.width
+    pts = [(i % w, i // w) for i in range(0, len(px), 3) if px[i]]
+    pts = [p for p in pts if 40 < p[0] < w - 40 and 40 < p[1] < cena.height - 40]
+    base = sorte.sample(pts, min(400, len(pts)))
+    med = tuple(sum(cena.getpixel(p)[i] for p in base) // len(base) for i in range(3))
+    x0, y0, x1, y1 = 980, 880, 1510, 1280
+    chao = Image.new("RGB", (x1 - x0, y1 - y0), med)
+    rx, ry = 13, 11
+    macio = Image.new("L", (rx * 2, ry * 2), 0)
+    ImageDraw.Draw(macio).ellipse((3, 3, rx * 2 - 4, ry * 2 - 4), fill=235)
+    macio = macio.filter(ImageFilter.GaussianBlur(2.2))
+    for _ in range(7000):
+        sx, sy = sorte.choice(pts)
+        p = cena.crop((sx - rx, sy - ry, sx + rx, sy + ry))
+        if sorte.random() < 0.5:
+            p = p.transpose(Image.FLIP_LEFT_RIGHT)
+        d = [med[i] - v for i, v in enumerate(ImageStat.Stat(p).mean)]
+        p = Image.merge("RGB", [c.point([max(0, min(255, int(v + d[i]))) for v in range(256)]) for i, c in enumerate(p.split())])
+        chao.paste(p, (sorte.randint(995, 1495) - x0 - rx, sorte.randint(930, 1230) - y0 - ry), macio)
+    k = 3
+    m = Image.new("L", (chao.width * k, chao.height * k), 0)
+    praca = [(1244, 940), (1312, 975), (1478, 1068), (1486, 1080), (1476, 1092), (1312, 1186), (1244, 1222), (1176, 1186), (1012, 1092), (1004, 1080), (1012, 1068), (1176, 975)]
+    ImageDraw.Draw(m).polygon([((x - x0) * k, (y - y0) * k) for x, y in praca], fill=255)
+    m = m.resize(chao.size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(4))
+    limpo = cena.copy()
+    limpo.paste(chao, (x0, y0), m)
+    print("horta limpa:", len(pts), "pedaços de areia, cor", med)
+    return limpo
+
+
 def main() -> None:
     debug = "--debug" in sys.argv
     # --- fundo: paisagem + a ilha por cima, no lugar do Figma ---
@@ -309,7 +347,7 @@ def main() -> None:
     cena = fundo.resize((cw, ch), Image.LANCZOS)
     iw, ih = round(ILHA[2] * K), round(ILHA[3] * K)
     cena.alpha_composite(ilha.resize((iw, ih), Image.LANCZOS), tuple(R(ILHA[0], ILHA[1])))
-    cena = cena.convert("RGB")
+    cena = limpa_horta(cena.convert("RGB"))
     cena.save(os.path.join(ART, "figma_cena.webp"), quality=90, method=6)
     print("cena", cena.size)
 
@@ -383,7 +421,7 @@ def main() -> None:
         obstacles.append({"id": "lake" if i == 0 else f"river_{i}", "polygon": [P(*q) for q in w["poly"]]})
     print("água:", [len(w["poly"]) for w in waters], "vértices")
 
-    # --- canteiros: ficam no fundo; o objeto só guarda o losango, a planta e o balão ---
+    # --- canteiros: o objeto guarda o losango e o lugar; quem desenha é o PlotView ---
     objects: list[dict] = []
     bed_fp = []
     plot_pos = {}
@@ -395,18 +433,6 @@ def main() -> None:
         plot_pos[key] = P(cx, cy)
         # aproximação: o chão livre mais perto do próprio canteiro (abaixo de um canteiro do meio fica outro canteiro)
         objects.append({"id": f"plot_{idx}", "action": "plot", "plot": idx, "sprite": RES + "figma_canteiro_vazio.png", "always_behind": True, "pos": pos, "footprint": fp, "approach": P(cx, cy)})
-
-    # --- placas "compra" dos canteiros: as sete do Figma, cada uma no canteiro mais próximo ---
-    taken = set()
-    for sx, sy in SIGNS:
-        center = R(sx + SIGN_SIZE / 2, sy + SIGN_SIZE / 2)
-        base = R(sx + SIGN_SIZE / 2, sy + SIGN_SIZE)
-        best = min((k for k in PLOT_ORDER[2:] if k not in taken), key=lambda k: math.dist(plot_pos[k], center))
-        taken.add(best)
-        idx = PLOT_ORDER.index(best)
-        objects.append({"id": f"sign_plot_{idx}", "action": "buy_sign", "sign_plot": idx, "sprite": RES + "figma_compra.png",
-                        "pos": base, "footprint": [[base[0], base[1] - 12], [base[0] + 12, base[1] - 5], [base[0], base[1] + 2], [base[0] - 12, base[1] - 5]]})
-        print("placa", base, "-> canteiro", idx, best)
 
     def sort_shift_for(obj: dict) -> int:
         """Ordem por Y na altura dos cantos laterais da base, não no pé do desenho: atrás dos lados só se chega com Y

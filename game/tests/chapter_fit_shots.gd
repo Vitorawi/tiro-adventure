@@ -49,7 +49,7 @@ func _run() -> void:
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await create_timer(1.5).timeout
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()

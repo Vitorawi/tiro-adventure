@@ -3,12 +3,11 @@ extends SceneTree
 ## o troféu aparece na sala da Casa, o toque abre a página dela no almanaque e tudo sobrevive ao save.
 ## Relógio injetado e sem SaveManager: nada toca o disco.
 
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 const LEGENDS: Array[String] = ["legend_barriguda", "legend_relampago", "legend_vovo"]
 
 var state: Node
 var db: Node
-var motor: GDScript
-var bot: GDScript
 var card: GDScript
 var failures := 0
 var t := 1791979200.0
@@ -34,37 +33,16 @@ func _sealed(legend: String) -> int:
 	return int(state.call("photo_info", _photo(legend)).get("sealed", 0))
 
 
-## Uma briga inteira com o robô "bom", fechada como a tela fecha.
-func _catch(seed_value: int) -> Dictionary:
-	var plan: Dictionary = state.call("start_lake_cast", "")
-	if plan.is_empty():
-		return {}
-	var run: Object = motor.call("new_run", plan)
-	var brain: Object = bot.Brain.new("good", bot.SKILLS, seed_value)
-	var hooked := false
-	while not run.finished() and run.time < 200.0:
-		brain.think(run)
-		run.step()
-		run.events.clear()
-		if not hooked and run.hooked >= 0:
-			hooked = true
-			state.call("lake_hook", run.hooked)
-	if not hooked or not run.finished():
-		state.call("cancel_lake")
-		return {}
-	return state.call("lake_finish", run.report(), run)
-
-
 ## Pesca até pegar a lenda (avançando um dia a cada tentativa: é uma por dia).
 func _land(legend: String) -> bool:
 	for n in 40:
 		t += 86400.0
 		state.set("test_time", t)
 		state.call("dev_lake_ready", 5, "reel_rod" if legend == "legend_barriguda" else "angler_rod", "bait_dough" if legend == "legend_barriguda" else "bait_lure", "", legend)
-		var out := _catch(100 + n)
+		var out: Dictionary = LakePlay.fish(state, {"legend": true})
 		for id: String in db.get("fishing").fish:
 			state.get("inventory").call("remove", id, state.get("inventory").call("count", id))
-		if not out.is_empty() and bool(out.legend) and bool(out.caught) and str(out.fish) == legend:
+		if str(out.error) == "" and bool(out.legend) and bool(out.caught) and str(out.fish) == legend:
 			return true
 	return false
 
@@ -92,8 +70,6 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
 	state.set_script(load("res://tests/friend_clock.gd"))
-	motor = load("res://scripts/state/lake_fishing.gd")
-	bot = load("res://tests/helpers/lake_bot.gd")
 	card = load("res://scripts/ui/photo_card.gd")
 	root.get_node("Events").house_item_arrived.connect(func(id: String) -> void: arrivals.append(id))
 	state.set("test_time", t)
@@ -129,6 +105,11 @@ func _run() -> void:
 	# Toque no troféu: página da lenda no almanaque.
 	var sprite := _trophy(room, "legend_barriguda")
 	var middle: Vector2 = sprite.position + sprite.get_rect().get_center() * sprite.scale
+	# A Casa abre de perto no fogão: arrasta a câmera até o troféu, como a pessoa faz.
+	var off: Vector2 = (room.call("world_to_screen", middle) as Vector2) - room.size / 2.0
+	room.call("scroll_by", off)
+	await process_frame
+	check(room.get_global_rect().has_point(room.get_global_rect().position + (room.call("world_to_screen", middle) as Vector2)), "o troféu cabe na tela")
 	await _tap(room.get_global_rect().position + (room.call("world_to_screen", middle) as Vector2))
 	await create_timer(0.5).timeout
 	var almanac_script: GDScript = load("res://scripts/ui/fish_almanac.gd")
@@ -151,7 +132,7 @@ func _run() -> void:
 	for n in 30:
 		var from: Vector2 = room.call("random_floor_point", Vector2(300, 420))
 		for point: Vector2 in room.call("find_path", from, room.call("random_floor_point", from)):
-			check(point.distance_to(Vector2(392, 424)) > 6.0, "caminho não passa por dentro do troféu")
+			check(point.distance_to(_trophy(room, "legend_vovo").position) > 6.0, "caminho não passa por dentro do troféu")
 	room.queue_free()
 	await process_frame
 	print("LEGEND REWARDS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)

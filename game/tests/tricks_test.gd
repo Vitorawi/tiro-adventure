@@ -154,7 +154,9 @@ func _run() -> void:
 	p.claimed_quests["park_treat"] = true
 	p.claimed_quests["bloblo_chest"] = true  # passo da linha da Nina desde a etapa 08
 	var coins: int = state.get("coins")
-	state.call("_changed")  # a missão tem `auto_claim`: entrega sozinha, uma vez
+	state.call("_changed")  # completa sozinha; o prêmio espera o toque
+	check(p.claimed_quests.has("nina_trick") and state.get("coins") == coins, "missão do truque completa e guarda o prêmio")
+	check(state.call("claim_quest", "nina_trick") == "", "pegar o prêmio do truque")
 	check(p.claimed_quests.has("nina_trick") and state.get("coins") == coins + 15, "missão do truque paga uma vez")
 	state.call("from_dict", JSON.parse_string(JSON.stringify(state.call("to_dict"))))
 	p = state.get("progress")

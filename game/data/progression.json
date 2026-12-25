@@ -3051,69 +3051,98 @@
       "cooldown": 1800
     }
   },
+  "news": {
+    "text": {
+      "place:park/petshop": "O pet shop abriu!",
+      "walk:sunset_walk": "Caminho novo: Pôr do sol",
+      "walk:village_fair": "Caminho novo: Feirinha",
+      "walk:creek_walk": "Caminho novo: Prado",
+      "walk:bird_clearing": "Caminho novo: Clareira",
+      "walk:hill_view": "Caminho novo: Morro",
+      "place:park/bench": "O banco da Praça!",
+      "place:village/community": "A Nossa vila abriu!",
+      "place:village/festival": "Vai ter festa!",
+      "npc:artisan": "A Artesã chegou!",
+      "feature:dress": "Dá para vestir o Tiro!",
+      "feature:walk_diary": "Diário de passeios!",
+      "feature:legendary_walks": "Achados lendários!",
+      "personality:revealed": "O jeito dele apareceu!"
+    }
+  },
   "chapters": [
     {
       "name": "A caixinha",
+      "opens": {"text": "A banca abriu!", "icon": "res://assets/sprites/ui/missions/open_banca.png"},
       "description": "Cuide do Tiro em casa, veja ele crescer, conheça a vovó e faça a primeira papinha.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "A banca da vovó",
+      "opens": {"text": "O Tiro tem um desejo!", "icon": "res://assets/sprites/ui/missions/open_desejo.png"},
       "description": "Venda na banca, abra mais canteiros e faça a primeira sopinha.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "O primeiro desejo",
+      "opens": {"text": "O galinheiro abriu!", "icon": "res://assets/sprites/ui/missions/open_galinheiro.png"},
       "description": "O Tiro vai pedir uma coisa. Atenda o primeiro desejo.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "As galinhas",
+      "opens": {"text": "O palco abriu!", "icon": "res://assets/sprites/ui/missions/open_palco.png", "go": {"world": "farm", "place": "week_training"}},
       "description": "Monte o galinheiro, pegue ovos, faça um prato com ovo e entregue pratos na carroça.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "Senta!",
+      "opens": {"text": "A lagoa abriu!", "icon": "res://assets/sprites/ui/missions/open_lagoa.png"},
       "description": "Prepare biscoitos e ensine o Senta.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "A lagoa",
+      "opens": {"text": "O pomar abriu!", "icon": "res://assets/sprites/ui/missions/open_pomar.png"},
       "description": "Atravesse a ponte, pesque e prepare um prato com peixe.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "O pomar",
+      "opens": {"text": "Dá para inventar!", "icon": "res://assets/sprites/ui/missions/open_inventar.png"},
       "description": "Colha frutas e faça um prato com fruta.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "Cozinheiro inventor",
+      "opens": {"text": "Pedidos especiais!", "icon": "res://assets/sprites/ui/missions/open_carroca.png"},
       "description": "Invente pratos e abra o Livro de receitas.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "A carroça",
+      "opens": {"text": "O quintal abriu!", "icon": "res://assets/sprites/ui/missions/open_quintal.png"},
       "description": "Entregue uma encomenda especial na carroça e dê um banho com xampu.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "O quintal",
+      "opens": {"text": "Dentinhos chegando!", "icon": "res://assets/sprites/ui/missions/open_mordedor.png"},
       "description": "Brinque no quintal, aprenda mais truques e faça um show.",
       "target": "",
       "rewards": {}
     },
     {
       "name": "O primeiro dentinho",
+      "opens": {"text": "A coleira chegou!", "icon": "res://assets/sprites/ui/missions/open_coleira.png"},
       "description": "Dê o mordedor, sirva o almoço de despedida e veja o Tiro crescer.",
       "target": "",
       "rewards": {
@@ -3125,6 +3154,7 @@
     },
     {
       "name": "A coleira",
+      "opens": {"text": "A Pipoca chegou!", "icon": "res://assets/sprites/ui/missions/open_pipoca.png", "go": {"world": "park", "place": ""}},
       "description": "Ponha a coleira, vá a pé até a Praça, conheça a Nina e faça o primeiro passeio junto.",
       "target": "",
       "rewards": {
@@ -3134,6 +3164,7 @@
     },
     {
       "name": "A Pipoca",
+      "opens": {"text": "O Fred chegou!", "icon": "res://assets/sprites/ui/missions/open_fred.png"},
       "description": "Conheça a Pipoca, brinque com ela, ensine o Fala e passeie na Rua das flores.",
       "target": "",
       "rewards": {
@@ -3143,6 +3174,7 @@
     },
     {
       "name": "A trilha",
+      "opens": {"text": "A bancada chegou!", "icon": "res://assets/sprites/ui/missions/open_bancada.png"},
       "description": "Conheça o Fred e o Guia e entre no Bosque pela trilha.",
       "target": "",
       "rewards": {
@@ -3152,6 +3184,7 @@
     },
     {
       "name": "Mãos à obra",
+      "opens": {"text": "O curral chegou!", "icon": "res://assets/sprites/ui/missions/open_curral.png"},
       "description": "Monte a bancada e o armazém, faça o graveto, o caixote e a vara de molinete.",
       "target": "",
       "rewards": {
@@ -3161,6 +3194,7 @@
     },
     {
       "name": "Leite fresquinho",
+      "opens": {"text": "Truque novo: Rola!", "icon": "res://assets/sprites/ui/missions/open_rola.png"},
       "description": "Monte o curral, pegue leite e faça os primeiros pratos com leite.",
       "target": "",
       "rewards": {
@@ -3170,6 +3204,7 @@
     },
     {
       "name": "O mirante",
+      "opens": {"text": "A Vila abriu!", "icon": "res://assets/sprites/ui/missions/open_vila.png"},
       "description": "Acalme o Tiro, aprenda Rola, suba ao mirante e veja o Tiro virar Aventureiro.",
       "target": "",
       "rewards": {},
@@ -3648,7 +3683,7 @@
     },
     "piece_tiny_hook": {
       "shop": "farm_stall",
-      "name": "Anzol miudinho",
+      "name": "Anzol",
       "pieces": [
         "tiny_hook"
       ],
@@ -3658,11 +3693,11 @@
       "requirements": {
         "rod": "bamboo_rod"
       },
-      "description": "Peça da vara: boca pequena não escapa."
+      "description": "Ajuda da pesca: mais tempo para tocar no azul."
     },
     "piece_float": {
       "shop": "farm_stall",
-      "name": "Boinha alta",
+      "name": "Boinha",
       "pieces": [
         "float"
       ],
@@ -3673,7 +3708,7 @@
         "rod": "bamboo_rod",
         "fishing_level": 2
       },
-      "description": "Peça da vara: a isca fica lá em cima."
+      "description": "Ajuda da pesca: pode errar mais o caminho."
     },
     "week_pumpkin_seed": {
       "shop": "farm_stall",

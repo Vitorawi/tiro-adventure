@@ -9,8 +9,9 @@ extends Node2D
 ##   rotations/<direção>.png        pose parada por direção
 ##   walk/<direção>/frame_XX.png    caminhada (opcional)
 ##
-## Em sala com `iso_figures` (a Casa), quem tem `npcs.json → iso` ({body, height}) usa o boneco `IsoFigure`,
-## e a visita de um amigo usa `IsoFriend`. Sem corpo ilustrado, segue o sprite.
+## Em sala com `iso_figures` (a Casa), quem tem `npcs.json → iso` ({body, height, speed}) é desenhado: gente quadro a
+## quadro (`IsoPerson`), outros corpos pelo boneco `IsoFigure`; a visita de um amigo usa `IsoFriend`. Sem corpo ilustrado,
+## segue o sprite.
 
 const MIRROR := { "west": "east", "east": "west" }
 ## Distância máxima (px da sala) que o NPC se afasta do ponto de casa.
@@ -40,7 +41,7 @@ const CARESS_CHANCE := 0.25
 const CARESS_COOLDOWN := 40.0
 ## Andando até ele, chega antes de ele desistir de esperar.
 const CARESS_ARRIVE := 4.0
-const CARESS_SPEED_MAX := 75.0
+const CARESS_SPEED_MAX := 95.0
 
 var npc_id := ""
 var friend_id := ""
@@ -53,7 +54,7 @@ var mover := WalkMover.new()
 var _facing := "south"
 var _action := "idle"
 var _sprite: AnimatedSprite2D
-var _figure: Node2D  # IsoFigure (gente) ou IsoFriend (visita)
+var _figure: Node2D  # IsoPerson, IsoFigure ou IsoFriend (visita)
 var _figure_height := 0.0  # altura em pé, unidades de sala
 ## Segue o topo da cabeça: selo e petisco são filhos dele.
 var _crown: Node2D
@@ -63,6 +64,7 @@ var _talks := 0
 var _caressing := false
 var _caress_rest := 0.0  # espera até o próximo carinho
 var _walk_token := 0
+var _stroll := SPEED  # velocidade de passeio (`iso.speed`)
 var _speed := SPEED
 var _badge_seen := false
 const BADGE_PX := 38.0
@@ -119,11 +121,17 @@ func _build_figure() -> void:
 		_figure_height = float(_figure.call("height"))
 	else:
 		var spec: Dictionary = Database.npcs.get(npc_id, {}).get("iso", {})
-		if spec.is_empty() or not IsoFigure.has_body(str(spec.body)):
+		var body := str(spec.get("body", ""))
+		if IsoPerson.has_body(body):
+			_figure = IsoPerson.new()
+		elif IsoFigure.has_body(body):
+			_figure = IsoFigure.new()
+		else:
 			return
-		_figure = IsoFigure.new()
+		_stroll = float(spec.get("speed", SPEED))
+		_speed = _stroll
 		add_child(_figure)
-		_figure.call("setup", str(spec.body))
+		_figure.call("setup", body)
 		_figure_height = float(spec.height)
 	_figure.set("floor_squash", room.floor_squash())
 	_figure.call("set_height", _figure_height / maxf(scale.y, 0.01))
@@ -311,9 +319,9 @@ func _caress_spot(dog: DogWorld) -> Vector2:
 
 func _run_caress(dog: DogWorld, spot: Vector2) -> void:
 	var length := WalkPath.length(room.walk_path(position, spot))
-	_speed = clampf(length / CARESS_ARRIVE, SPEED, CARESS_SPEED_MAX)
+	_speed = clampf(length / CARESS_ARRIVE, _stroll, maxf(_stroll, CARESS_SPEED_MAX))
 	await _go_to(spot, dog)
-	_speed = SPEED
+	_speed = _stroll
 	if is_instance_valid(dog) and dog.is_waiting_caress() and position.distance_to(dog.position) <= CARESS_REACH \
 			and is_inside_tree() and room.is_visible_in_tree():
 		face_point(dog.position)
@@ -410,6 +418,14 @@ func _start_walk(path: PackedVector2Array) -> void:
 	mover.start(path, _speed, room.floor_squash())
 	position = mover.position
 	_facing = mover.cardinal_facing
+	if mover.speed() <= 0.0:
+		_turn_first()
+
+
+## Gente ilustrada vira no lugar para onde vai antes de sair andando.
+func _turn_first() -> void:
+	if _figure is IsoPerson:
+		mover.hold((_figure as IsoPerson).turn_time(mover.heading))
 
 
 func _process(delta: float) -> void:
@@ -421,7 +437,9 @@ func _process(delta: float) -> void:
 		_gesture_left -= delta
 		if _gesture_left <= 0.0:
 			_gesture = ""
-			if not mover.active():
+			if mover.active():
+				_turn_first()
+			else:
 				_play("idle", _facing)
 	if not mover.active():
 		if _figure != null and _action == "walk":
@@ -469,8 +487,11 @@ func _play(action: String, direction: String) -> void:
 
 
 func _pose_figure(action: String) -> void:
+	var person := _figure as IsoPerson
 	match action:
 		"walk":
+			if person != null:
+				person.set_remaining(mover.remaining() / maxf(scale.x, 0.01))
 			_figure.call("walk", mover.facing, mover.heading, mover.travelled / maxf(scale.x, 0.01), mover.ratio)
 		"sleep":
 			_figure.call("pose", "sit", &"se")  # só a visita dorme junto, e amigo não tem pose deitada
@@ -478,7 +499,10 @@ func _pose_figure(action: String) -> void:
 			if _gesture != "":
 				_figure.call("pose", _gesture, mover.facing)
 				return
-			# A Laís parada olha sempre para a frente.
+			if person != null:
+				person.stand_heading(mover.heading, not mover.active())  # parada de vez, nunca fica de costas
+				return
+			# O boneco de gente parado olha sempre para a frente.
 			if _is_person() and not mover.active() and String(mover.facing).begins_with("n"):
 				mover.face("s" + String(mover.facing).substr(1))
 				_facing = mover.cardinal_facing

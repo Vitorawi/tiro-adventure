@@ -64,12 +64,13 @@ func _land(species: String = "", cls: String = "", perfect: bool = false, caught
 	return LakePlay.fish(state, {"bait": bait, "species": species, "force": force})
 
 
+func _near(plan: Dictionary) -> Array:
+	return LakePlay.near(state, plan)
+
+
 func _hook() -> String:
 	var plan: Dictionary = state.call("start_lake_cast", "")
-	for row: Dictionary in plan.get("fish", []):
-		if bool(row.ok):
-			return state.call("lake_hook", int(row.i))
-	return "sem peixe"
+	return "sem peixe" if plan.is_empty() else state.call("lake_hook", int(_near(plan)[0].i))
 
 
 func _on_caught(fish_id: String, cm: float, cls: String, previous: float) -> void:
@@ -124,8 +125,7 @@ func _run() -> void:
 	_inv().add("bait_lure", 2)
 	for bait: String in ["bait_worm", "bait_dough", "bait_lure"]:
 		check(state.call("choose_bait", bait) == "" and state.call("lake_cast_error", "") == "", "4: vara 3 aceita " + bait)
-	check(state.call("choose_rod", "bamboo_rod") == "" and state.call("choose_bait", "bait_dough") != "", "4: escolher vara 1 recusa massa")
-	check(state.call("choose_rod", "reel_rod") != "", "4: não escolhe vara que não tem")
+	check(str(state.call("current_rod")) == "angler_rod", "4: a lagoa usa a melhor vara")
 
 	# 5. Tamanho, quantidade, recorde e contadores.
 	_fresh()
@@ -150,8 +150,7 @@ func _run() -> void:
 	_inv().add("bait_worm", 2)
 	state.call("choose_bait", "bait_worm")
 	var plan: Dictionary = state.call("start_lake_cast", "")
-	var first_ok: Dictionary = plan.fish.filter(func(row: Dictionary) -> bool: return bool(row.ok))[0]
-	check(int(first_ok.class_index) >= 2, "6: a linha seguinte tem um Grande (%s)" % str(first_ok))
+	check(_near(plan).any(func(row: Dictionary) -> bool: return int(row.class_index) >= 2), "6: a pescaria seguinte tem um Grande")
 
 	# 7. Geladeira cheia: o resultado fica guardado; liberar entrega uma vez; soltar encerra.
 	_fresh()
@@ -192,12 +191,12 @@ func _run() -> void:
 	_land("fish_lambari")
 	state.call("choose_bait", "bait_worm")
 	plan = state.call("start_lake_cast", "")
-	check(plan.fish.any(func(row: Dictionary) -> bool: return bool(row.ok) and str(row.id) == "fish_tilapia"), "10: a tilápia entra na lagoa")
+	check(_near(plan).any(func(row: Dictionary) -> bool: return str(row.id) == "fish_tilapia"), "10: a tilápia entra na lagoa")
 	_fresh()
 	_f().tutorial = {"step": 0, "done": false}
 	state.call("choose_bait", "bait_worm")
 	plan = state.call("start_lake_cast", "")
-	check(plan.fish.all(func(row: Dictionary) -> bool: return not bool(row.ok) or str(row.id) == "fish_lambari"), "10: no tutorial só lambari")
+	check(_near(plan).all(func(row: Dictionary) -> bool: return str(row.id) == "fish_lambari"), "10: no tutorial só lambari")
 	check(_hook() == "" and _inv().count("bait_worm") == 3, "10: no tutorial a minhoca não se gasta")
 
 	# 11. Dormindo e passeando.

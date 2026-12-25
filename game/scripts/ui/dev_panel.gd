@@ -128,7 +128,7 @@ static func _fishing(box: VBoxContainer) -> void:
 	_tool(tools, "Zerar pesca", GameState.dev_reset_fishing)
 	_tool(tools, "Conhecer todos os peixes", GameState.dev_know_all_fish)
 
-	_section(box, "Abrir a lagoa", "Escolha nível, vara, isca, peça e lenda e toque em Abrir.")
+	_section(box, "Abrir a lagoa", "Escolha nível, vara, isca, ajuda e lenda e toque em Abrir.")
 	var levels := _grid(box, 5)
 	for level: int in range(1, (Database.fishing.levels as Array).size() + 1):
 		_lake_choice(levels, box, "level", level, "Nv %d" % level)
@@ -138,7 +138,7 @@ static func _fishing(box: VBoxContainer) -> void:
 	for bait_id: String in Database.fishing.baits:
 		_lake_choice(kits, box, "bait", bait_id, Database.item_name(bait_id))
 	var pieces := _grid(box)
-	_lake_choice(pieces, box, "piece", "", "Sem peça")
+	_lake_choice(pieces, box, "piece", "", "Sem ajuda")
 	for piece_id: String in Database.fishing.pieces:
 		_lake_choice(pieces, box, "piece", piece_id, str(Database.fishing.pieces[piece_id].name))
 	var legends := _grid(box)
@@ -149,8 +149,9 @@ static func _fishing(box: VBoxContainer) -> void:
 
 
 ## "Testar um peixe": toca no peixe e ele já vem, sem vara, isca, hora nem nível. Não gasta nada e não conta no
-## almanaque; o X da lagoa volta para esta lista. Nós: `TrialHooked`, `TrialBait`, `Try_<peixe>` (meta `new_fight`).
+## almanaque; o X da lagoa volta para esta lista. Nós: `TrialHooked`, `TrialBait`, `TrialDiff_<0..2>`, `Try_<peixe>`.
 static var _trial_hooked := true
+static var _trial_diff := 1.0
 
 
 static func _fish_trial(box: VBoxContainer) -> void:
@@ -164,23 +165,24 @@ static func _fish_trial(box: VBoxContainer) -> void:
 		mode.custom_minimum_size = Vector2(0, 44)
 		mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		modes.add_child(mode)
-	var fresh: Array[String] = []
-	var old: Array[String] = []
-	for id: String in Database.fishing.fish.keys() + Database.fishing.legends.keys():
-		(fresh if LakeDuel.used_for(LakeFishing.data(), id) else old).append(id)
-	_section(box, "BRIGA NOVA (argola na patinha)")
-	_trial_grid(box, fresh, true)
-	_section(box, "Briga antiga (setas)")
-	_trial_grid(box, old, false)
+	var levels := _grid(box, 3)
+	for i in 3:
+		var level := UiKit.button(("> " if is_equal_approx(_trial_diff, i) else "") + ["Calmo", "Normal", "Bravo"][i], func() -> void:
+			_trial_diff = i
+			(box as SheetBuilder.LiveBox).refresh())
+		level.name = "TrialDiff_%d" % i
+		level.custom_minimum_size = Vector2(0, 44)
+		level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		levels.add_child(level)
+	_trial_grid(box, Database.fishing.fish.keys() + Database.fishing.legends.keys())
 
 
-static func _trial_grid(box: VBoxContainer, ids: Array[String], new_fight: bool) -> void:
+static func _trial_grid(box: VBoxContainer, ids: Array) -> void:
 	var grid := _grid(box)
 	for id: String in ids:
 		var legend: Dictionary = Database.fishing.legends.get(id, {})
 		var button := UiKit.button(Database.item_name(id) if legend.is_empty() else str(legend.name), _try_fish.bind(id))
 		button.name = "Try_" + id
-		button.set_meta("new_fight", new_fight)
 		button.icon = Database.item_icon(id if legend.is_empty() else str(legend.species))
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 30)
@@ -194,7 +196,7 @@ static func _trial_grid(box: VBoxContainer, ids: Array[String], new_fight: bool)
 
 static func _try_fish(id: String) -> void:
 	var main := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main")
-	LakeGame.open(main, {"trial": id, "trial_hooked": _trial_hooked,
+	LakeGame.open(main, {"trial": id, "trial_hooked": _trial_hooked, "trial_diff": _trial_diff,
 		"on_close": func() -> void: Events.sheet_requested.emit("Ferramentas DEV", panel())})
 
 

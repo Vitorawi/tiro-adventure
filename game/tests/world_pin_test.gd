@@ -106,13 +106,13 @@ func _run() -> void:
 	check(nature.disabled and nature.find_child("WorldLock", true, false).visible, "Natureza fechada tem cadeado")
 	check(nature.find_child("WorldPhoto", true, false).texture.resource_path.ends_with("map_nature_locked.png"), "Natureza fechada usa foto cinza")
 	farm.call("_animate_objects")
-	var locked_plot: Node2D = farm.find_child("plot_8", true, false).get_node("Indicator")
-	check(locked_plot.get("caption") == "" and not locked_plot.get("show_caption"), "horta sem escritura também não escreve nome no balão de compra")
+	var locked_plot: Sprite2D = farm.find_child("plot_8", true, false)
+	check(not locked_plot.has_node("Indicator"), "canteiro fechado da horta não tem balão nem nome")
 	print("WORLD_PIN TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)
 
 func _clean() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
 
@@ -201,7 +201,7 @@ func _quiet(room: Control) -> void:
 		stack.append_array(node.get_children())
 		var script: Script = node.get_script()
 		var kind: StringName = script.get_global_name() if script != null else &""
-		if kind in [&"NpcWorld", &"DogWorld", &"WorldBalloon", &"PlotIndicator", &"StationIndicator", &"RouteIndicator", &"WalkIndicator"]:
+		if kind in [&"NpcWorld", &"DogWorld", &"WorldBalloon", &"StationIndicator", &"RouteIndicator", &"WalkIndicator"]:
 			node.set_process(false)
 			(node as CanvasItem).visible = false
 

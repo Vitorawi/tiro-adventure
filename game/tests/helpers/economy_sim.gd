@@ -21,7 +21,7 @@ const CR := "\r"
 const LF := "\n"
 ## Ações que o jogador simulado pode pedir. Qualquer outra (inclusive dev_*) é violação de guarda.
 const ALLOWED: Array[String] = [
-	"claim_quest", "claim_routine", "claim_daily_gift", "talk", "open_screen", "feed", "bathe", "play", "pet",
+	"claim_quest", "take_prizes", "open_chapter_box", "claim_routine", "claim_daily_gift", "talk", "open_screen", "feed", "bathe", "play", "pet",
 	"brush", "hide", "sleep", "emergency_food", "plant_many", "water_many", "harvest_many", "cook", "collect_station",
 	"start_gathering", "collect_gathering", "start_walk", "collect_walk", "dig", "give_friend",
 	"collect_friend_visit", "fulfill_wish", "perform_trick", "learn_trick", "equip", "sell", "fulfill_order",
@@ -618,6 +618,21 @@ func execute(action: Dictionary) -> Dictionary:
 			var quest: Dictionary = Database.quests[str(args.id)]
 			out.extra = {"rewards": quest.rewards.duplicate(true) if not quest.has("shared_with") else {}, "deliveries": gs.call("_quest_deliveries", str(args.id))}
 			out.err = gs.claim_quest(str(args.id))
+			# O que não coube virou presente para guardar: não entra no inventário agora.
+			var waiting: Dictionary = gs.economy.pending.get("quest:" + str(args.id), {}).get("items", {})
+			for id: String in waiting:
+				out.extra.rewards.items[id] = int(out.extra.rewards.items.get(id, 0)) - int(waiting[id])
+		"take_prizes", "open_chapter_box":
+			var got: Dictionary = gs.take_prizes() if str(action.kind) == "take_prizes" else gs.open_chapter_box()
+			var given := {}
+			if got.has("entries"):
+				for entry: Dictionary in got.entries:
+					for id: String in entry.stored:
+						given[id] = int(given.get(id, 0)) + int(entry.stored[id])
+			else:
+				given = got.get("items", {}).duplicate()
+			out.extra = {"rewards": {"coins": int(got.get("coins", 0)), "items": given}}
+			out.err = "" if not got.is_empty() else "Nada esperando"
 		"claim_routine":
 			var data: Dictionary = gs.routine_data(str(args.kind), str(args.id))
 			out.extra = {"rewards": data.get("rewards", {}).duplicate(true)}
@@ -892,12 +907,6 @@ func side_effects(before: Dictionary, after: Dictionary) -> Dictionary:
 		parts.level = int(parts.level) + int(reward.get("coins", 0))
 		for id: String in reward.get("items", {}):
 			items[id] = int(items.get(id, 0)) + int(reward.items[id])
-	for chapter in range(int(before.chapter), int(after.chapter)):
-		var reward3: Dictionary = Database.progression.chapters[chapter - 1].get("rewards", {}) if chapter - 1 < Database.progression.chapters.size() else {}
-		coins += int(reward3.get("coins", 0))
-		parts.chapter = int(parts.chapter) + int(reward3.get("coins", 0))
-		for id: String in reward3.get("items", {}):
-			items[id] = int(items.get(id, 0)) + int(reward3.items[id])
 	return {"coins": coins, "items": items, "parts": parts}
 
 
@@ -964,7 +973,7 @@ func _expected(action: Dictionary, outcome: Dictionary) -> Dictionary:
 			coins = int(extra.get("coins", 0))
 			for id: String in extra.get("sold", {}):
 				items[id] = -int(extra.sold[id])
-		"fulfill_order", "claim_routine", "claim_daily_gift", "claim_quest", "fulfill_wish", "collect_gathering", "collect_activity", "open_treasure":
+		"fulfill_order", "claim_routine", "claim_daily_gift", "claim_quest", "take_prizes", "open_chapter_box", "fulfill_wish", "collect_gathering", "collect_activity", "open_treasure":
 			var rewards: Dictionary = extra.get("rewards", {})
 			coins = int(rewards.get("coins", 0))
 			for id: String in rewards.get("items", {}):
@@ -1046,9 +1055,12 @@ func _classify_flow(action: Dictionary, delta_coins: int, delta_items: Dictionar
 	var source := kind
 	var unique := false
 	match kind:
-		"claim_quest", "open_treasure":
+		"claim_quest", "take_prizes", "open_treasure":
 			unique = true
 			source = "quest"
+		"open_chapter_box":
+			unique = true
+			source = "chapter"
 		"harvest_many":
 			source = "harvest"
 		"sell":
@@ -1274,7 +1286,7 @@ func _log_project(action: Dictionary, ok: bool) -> void:
 
 
 func _detect_progress(kind: String, ok: bool) -> void:
-	if ok and kind in ["claim_quest", "start_project", "contribute_project"]:
+	if ok and kind in ["claim_quest", "take_prizes", "open_chapter_box", "start_project", "contribute_project"]:
 		last_progress_day = int(rel(gs.now()) / DAY)
 		last_progress_active = active_seconds
 	for id: String in gs.progress.claimed_quests:

@@ -44,11 +44,14 @@ func _main() -> String:
 
 
 func _quiet() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	# O toque que pega os prêmios que esperam (a faixa dourada chega na M1b).
+	state.call("take_prizes")
+	state.call("open_chapter_box")
 
 
 func game() -> Control:
@@ -93,7 +96,13 @@ func _guide_ok(guide: Node, label: String) -> void:
 
 
 func _accept(guide: Node) -> void:
+	# Um aviso passa na frente da fala na mesma faixa (M1b, tabela 1): o Entendi volta quando ele acaba.
 	var accept := _guide_button(guide)
+	for i in 80:
+		if accept != null and accept.is_visible_in_tree():
+			break
+		await create_timer(0.1).timeout
+		accept = _guide_button(guide)
 	check(accept != null and accept.is_visible_in_tree(), "Entendi visível")
 	if accept != null:
 		accept.pressed.emit()
@@ -109,22 +118,7 @@ func _pill_go(lesson: String = "") -> void:
 	var tutorial := main.find_child("WeekTutorial", true, false)
 	if pill != null and tutorial != null and tutorial.visible and str(tutorial.get("active")) != "":
 		check(not (tutorial.get("_anchor_rect") as Rect2).intersects(pill.get_global_rect()), "o guia não aponta a pílula (%s)" % lesson)
-	var button := main.find_child("NextStep", true, false) as Button
-	check(button != null and button.is_visible_in_tree(), "a pílula do passo está na tela (%s)" % [str(main.find_child("NextStep", true, false))])
-	if button == null:
-		return
-	# Um aviso (ou a fala que acabou de cumprir o papel) passa pela mesma faixa antes de o passo voltar.
-	for i in 80:
-		if not bool(button.call("has_notice")) and not bool(button.call("has_voice")):
-			break
-		await create_timer(0.1).timeout
-	check(not bool(button.call("has_voice")), "a fala da lição não fica presa na faixa (%s)" % lesson)
-	button.pressed.emit()
-	await create_timer(0.5).timeout
-	var go := main.find_child("StepCardGo", true, false) as Button
-	check(go != null, "o cartão do passo tem Ir")
-	if go != null:
-		go.pressed.emit()
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "a faixa tem o Ir (%s)" % lesson)
 	await create_timer(0.8).timeout
 
 
@@ -199,7 +193,8 @@ func _run() -> void:
 	_data()
 	state.call("dev_start_teething")
 	check(state.call("grow") == "", "cresce para Dentinhos")
-	check(state.call("claim_quest", "growth_3_teething") == "", "prêmio do crescimento")
+	check(_progress().claimed_quests.has("growth_3_teething"), "crescer completa o passo sozinho")
+	load("res://tests/helpers/strip_player.gd").calma(state)  # a coleira vem na caixinha do capítulo 11
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await frames(4)
@@ -220,7 +215,7 @@ func _data() -> void:
 	check(str(quests.park_tour.goals[0].key) == "park_tour" and str(quests.park_photo.goals[0].key) == "photo_open:h_first_walk", "objetivos novos por contador")
 	check(quests.nina_meet.requirements.quests == ["park_tour"], "a Nina só começa depois do passeio pela Praça")
 	for id: String in ["park_tour", "park_photo"]:
-		check(bool(quests[id].get("auto_claim", false)) and int(quests[id].rewards.coins) in range(10, 21), "%s: entrega sozinho, prêmio pequeno" % id)
+		check(int(quests[id].rewards.coins) in range(10, 21), "%s: prêmio pequeno" % id)
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
@@ -245,17 +240,9 @@ func _story() -> void:
 		return
 	await _tap(give)
 	check(int(state.get("inventory").call("count", "first_leash")) == 0, "um toque põe a coleira")
-	var celebration := main.get("_celebration") as CanvasLayer
-	var waited := 0
-	while not celebration.visible and waited < 40:
-		waited += 1
-		await create_timer(0.1).timeout
-	var go := celebration.find_child("Primary", true, false) as Button
-	check(go != null, "convite da coleira")
-	if go == null:
-		return
 	_rest()
-	go.pressed.emit()
+	check(main.find_child("ModalCard", true, false) == null, "a coleira não abre cartão: a faixa convida")
+	check(await load("res://tests/helpers/strip_player.gd").ir(self, main), "o Ir da coleira")
 	await frames(8)
 	var walk := game()
 	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "a ida começa")
@@ -279,13 +266,13 @@ func _story() -> void:
 	if guide == null:
 		return
 	check(_main() == "park_tour", "o passo só termina no Entendi final")
-	_accept(guide)
+	await _accept(guide)
 	guide = await _wait_guide("park_tour", 1)
 	_guide_ok(guide, "tour trilha")
 	if guide == null:
 		return
 	check(int(_progress().call("stat", "park_tour")) == 0, "ainda falta a trilha")
-	_accept(guide)
+	await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()
 	check(int(_progress().call("stat", "park_tour")) == 1, "o tour contou ao fim")
@@ -308,7 +295,7 @@ func _story() -> void:
 	for n in 2:
 		if guide == null:
 			break
-		_accept(guide)
+		await _accept(guide)
 		guide = await _wait_guide("walk_choice", n + 1)
 	var junto := main.find_child("LeashGo_park_loop", true, false) as Button
 	check(junto != null, "Passear junto no painel")

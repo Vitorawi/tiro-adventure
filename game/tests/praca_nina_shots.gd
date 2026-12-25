@@ -80,7 +80,7 @@ func _rest() -> void:
 
 
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			layer.hide()

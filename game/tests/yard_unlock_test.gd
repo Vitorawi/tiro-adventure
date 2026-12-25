@@ -117,7 +117,7 @@ func _run() -> void:
 	check(list16.find("farm_run") == list16.find("farm_milk") + 1 and list16.find("farm_run") + 1 == list16.find("farm_milk_porridge"), "farm_run entre farm_milk e o mingau: " + str(list16))
 	for id: String in ["week_hide", "farm_run"]:
 		var quest: Dictionary = quests[id]
-		check(bool(quest.get("auto_claim", false)) and int(quest.rewards.coins) == 10 and int(quest.goals[0].target) == 1, id + ": entrega sozinha, 10 moedas, alvo 1")
+		check(not quest.get("auto_claim", false) and int(quest.rewards.coins) == 10 and int(quest.goals[0].target) == 1, id + ": o prêmio espera o toque, 10 moedas, alvo 1")
 		check(quest.go.place == "week_yard", id + ": Ir leva ao quintal")
 	check(quests.farm_run.goals[0].key == "play_run" and quests.week_hide.goals[0].key == "play_air", "objetivos")
 

@@ -1,8 +1,8 @@
 class_name IsoFigure
 extends Node2D
-## Boneco ilustrado das salas: peças rígidas (corpo, cabeça, orelhas, rabo, braços) e tiras que dobram (pernas),
+## Boneco ilustrado do Tiro nas salas: peças rígidas (corpo, cabeça, orelhas, rabo) e tiras que dobram (pernas),
 ## numa única malha desenhada de um atlas. Origem nos pés. Parado é o desenho original; o movimento sai de conta.
-## Arte e dados gerados por tools/iso_figuras_art.py; ver docs/plans/isometrico/02_BONECOS.md.
+## Arte e dados gerados por tools/iso_figuras_art.py; ver docs/plans/isometrico/02_BONECOS.md. Gente é `IsoPerson`.
 
 const DATA_PATH := "res://data/iso_figures.json"
 const STANCE_RATIO := 0.58
@@ -15,7 +15,7 @@ const ROWS := 6
 const FALLBACKS := {"sit_back": "sit", "belly": "lie", "lie": "sit", "sleep": "lie", "sniff": "crouch",
 	"crouch": "sniff", "wave": "sit"}
 
-enum Kind { BODY, HEAD, EAR, TAIL, LEG, ARM, BLINK, PART }
+enum Kind { BODY, HEAD, EAR, TAIL, LEG, BLINK, PART }
 
 static var _data: Dictionary = {}
 
@@ -156,8 +156,7 @@ func set_height(units: float) -> void:
 	_stride = float(_info.stride) * grow
 	_lift_len = float(_info.lift) * grow
 	_bob_len = float(_info.bob) * grow
-	var wide := 0.36 if body_name == "lais" else 0.66
-	_shadow_size = Vector2(units * wide, units * wide * 0.30)
+	_shadow_size = Vector2(units * 0.66, units * 0.66 * 0.30)
 
 
 func height() -> float:
@@ -448,8 +447,6 @@ func _measure_head(mesh: FigureMesh, item: Dictionary, key: String) -> void:
 static func _kind_of(part_name: String) -> Kind:
 	if part_name.begins_with("leg"):
 		return Kind.LEG
-	if part_name.begins_with("arm"):
-		return Kind.ARM
 	if part_name.begins_with("ear"):
 		return Kind.EAR
 	match part_name:
@@ -524,7 +521,6 @@ func _build() -> void:
 	var forward := Vector2(_heading.x, _heading.y * floor_squash).normalized()
 	var quiet := 0.0 if Motion.reduced else 1.0
 	var idle := 1.0 - k
-	var lais := body_name == "lais"
 	var walking := _pose == ""
 
 	# Respiração (corpo estica um tiquinho a partir dos pés).
@@ -594,8 +590,6 @@ func _build() -> void:
 	var body_angle := 0.0
 	if _pose == "belly":
 		body_angle = sin(TAU * _time / 1.8) * deg_to_rad(2.5) * quiet
-	elif lais and walking:
-		body_angle = clampf(_heading.x * 2.0, -1.0, 1.0) * deg_to_rad(1.0) * k
 
 	# Cabeça: inclina no passo, parado de vez em quando, ou farejando.
 	var head_angle := sin(2.0 * TAU * (phi - 0.1)) * deg_to_rad(1.6) * k * _sign
@@ -645,19 +639,6 @@ func _build() -> void:
 					head_pivot, head_angle, move + head_shift)
 			Kind.TAIL:
 				_quad(mesh, first, at, box, sx, sy * breath, entry.pivot, tail_angle * _sign, move + trunk)
-			Kind.ARM:
-				# braço ao contrário das pernas
-				var foot := _foot(entry.phase)  # a fase do braço já é a oposta à da perna do mesmo lado
-				var reach := _stride * STANCE_RATIO
-				var forward_amount := 0.0
-				if reach > 0.001:
-					forward_amount = (foot.x * _heading.x + foot.y / floor_squash * _heading.y) / (reach * 0.5)
-				var dir_x := _heading.x if absf(_heading.x) > 0.35 else (0.35 if _heading.x >= 0.0 else -0.35)
-				var arm := forward_amount * deg_to_rad(16.0) * clampf(-dir_x * 1.6, -1.0, 1.0) * k
-				arm += sin(TAU * _time / period) * deg_to_rad(0.8) * idle * quiet * _sign
-				var shoulder: Vector2 = entry.pivot
-				_quad(mesh, first, at, box, sx, sy, shoulder, arm,
-					move + trunk + Vector2(0.0, shoulder.y * sy * (breath - 1.0)))
 			_:
 				_quad(mesh, first, at, box, sx, sy * breath, Vector2.ZERO, body_angle, move + trunk)
 
@@ -681,7 +662,7 @@ func _leg(mesh: FigureMesh, entry: Piece, sx: float, sy: float, move: Vector2, b
 	var box: Vector2 = entry.size
 	var foot := _foot(entry.phase)
 	var offset := Vector2(foot.x, foot.y - foot.z * lift_h) * k
-	var knee := forward.x * foot.z * lift_h * (0.45 if body_name == "lais" else 0.3) * k
+	var knee := forward.x * foot.z * lift_h * 0.3 * k
 	var first: int = entry.first
 	var x0 := at.x * sx
 	var x1 := (at.x + box.x) * sx

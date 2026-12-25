@@ -115,14 +115,10 @@ func _projected_transactions() -> void:
 	quests["__tx_quest"] = {"kind": "side", "name": "x", "goals": [{"type": "deliver", "key": "carrot", "target": 4}], "rewards": {"items": {"carrot": 6}}, "requirements": {}, "requires": []}
 	state.get("progress").owned["silo"] = true
 	state.get("inventory").add("carrot", 32)
-	var quest_before := _snapshot()
-	var quest_error: String = state.call("quest_error", "__tx_quest")
-	_check(quest_error != "", "missão com prêmio que não cabe fica bloqueada (net +2 com silo cheio)")
-	_check(state.call("claim_quest", "__tx_quest") == quest_error and _snapshot() == quest_before, "claim_quest bloqueada não altera nada")
-	state.get("inventory").remove("carrot", 2)
-	_check(state.call("quest_error", "__tx_quest") == "", "com 2 vagas livres, entregar 4 e receber 6 cabe")
+	_check(state.call("quest_error", "__tx_quest") == "", "entrega nunca é barrada por falta de espaço para o prêmio")
 	_check(state.call("claim_quest", "__tx_quest") == "", "recebe a missão")
-	_check(_inv("carrot") == 32, "30 − 4 + 6 = 32")
+	_check(_inv("carrot") == 32, "32 − 4 + 4 = 32: o que coube entrou")
+	_check(int(state.get("economy").pending.get("quest:__tx_quest", {}).get("items", {}).get("carrot", 0)) == 2, "o resto espera em Presentes para guardar")
 	quests.erase("__tx_quest")
 	# transaction_error: moedas, ingredientes e espaço projetado numa só consulta.
 	_fresh()

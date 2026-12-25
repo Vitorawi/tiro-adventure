@@ -1,7 +1,7 @@
 class_name TackleKit
 extends RefCounted
-## O que vai na linha (vara, isca, ajuda): nomes curtos, uma frase do que cada um faz, onde conseguir, quem pode
-## aparecer e a sugestão para o peixe que a pessoa procura. Só consultas e a ida até a loja; nenhuma regra nova.
+## O que vai na linha (vara, isca, ajuda): nomes curtos, uma frase do que cada um faz, onde conseguir e quem pode
+## aparecer. Só consultas e a ida até a loja; nenhuma regra nova.
 
 const ROD_NAME := {"bamboo_rod": "Bambu", "reel_rod": "Molinete", "angler_rod": "Pescador"}
 const ROD_TEXT := {"bamboo_rod": "Vai até o Raso", "reel_rod": "Chega ao Meio", "angler_rod": "Chega ao Fundo"}
@@ -9,10 +9,6 @@ const ROD_NEEDS := {"reel_rod": "Precisa do molinete", "angler_rod": "Precisa da
 const BAIT_NAME := {"bait_worm": "Minhoca", "bait_dough": "Massa", "bait_lure": "Isca artificial", "golden_worm": "Minhoca gorda"}
 const BAIT_TEXT := {"bait_worm": "Peixes do Raso", "bait_dough": "Peixes do Meio", "bait_lure": "Peixes do Fundo",
 		"golden_worm": "Só o peixe dourado"}
-const PIECE_NAME := {"tiny_hook": "Anzol", "float": "Boinha", "sinker": "Chumbada", "swivel": "Girador",
-		"steel_line": "Linha de aço", "glow": "Vaga-lume"}
-const PIECE_TEXT := {"tiny_hook": "Mais tempo para tocar", "float": "A isca fica em cima", "sinker": "A isca desce rápido",
-		"swivel": "A linha esquenta menos", "steel_line": "Ninguém rói a linha", "glow": "Peixes da noite a qualquer hora"}
 
 
 static func name_of(kind: String, id: String) -> String:
@@ -21,7 +17,7 @@ static func name_of(kind: String, id: String) -> String:
 			return str(ROD_NAME.get(id, "Vara"))
 		"bait":
 			return str(BAIT_NAME.get(id, "Isca"))
-	return "Nenhuma" if id == "" else str(PIECE_NAME.get(id, "Ajuda"))
+	return "Nenhuma" if id == "" else str(Database.fishing.pieces[id].name)
 
 
 static func text_of(kind: String, id: String) -> String:
@@ -30,7 +26,7 @@ static func text_of(kind: String, id: String) -> String:
 			return str(ROD_TEXT.get(id, ""))
 		"bait":
 			return str(BAIT_TEXT.get(id, ""))
-	return "Sem truque a mais" if id == "" else str(PIECE_TEXT.get(id, ""))
+	return "" if id == "" else str(Database.fishing.pieces[id].text)
 
 
 static func icon_of(kind: String, id: String) -> Texture2D:
@@ -115,52 +111,3 @@ static func who(bait: String, piece: String) -> Array[String]:
 			continue
 		ids.append(id)
 	return ids
-
-
-## O peixe que a pessoa procura (página aberta no almanaque, depois missão) pede outra coisa? {} = nada a sugerir.
-## {fish, label, rod?, bait?, piece?}: só o que ela já tem e está diferente.
-static func suggestion(interest: String = "") -> Dictionary:
-	var targets: Array[String] = []
-	if Database.fishing.fish.has(interest):
-		targets.append(interest)
-	targets.append_array(GameState._lake_wants().ids)
-	for id: String in targets:
-		var def: Dictionary = Database.fishing.fish.get(id, {})
-		if def.is_empty() or (id != interest and GameState.fish_known(id) >= 3):
-			continue
-		var out := {}
-		var bait := str(def.bait)
-		var rod := GameState.current_rod()
-		if not GameState.bait_allowed(rod, bait):
-			for other: String in Database.fishing.rods:
-				if GameState.fishing.has_rod(other) and GameState.bait_allowed(other, bait):
-					out["rod"] = other
-					break
-			if not out.has("rod"):
-				continue
-		if GameState.fishing.bait != bait and GameState.inventory.count(bait) > 0 and not GameState.bait_resting(bait):
-			out["bait"] = bait
-		var piece := str(def.get("piece", ""))
-		if piece != "" and GameState.has_piece(piece) and GameState.fishing.piece != piece:
-			out["piece"] = piece
-		if not out.is_empty():
-			return _named(out, id)
-	# A vovó pediu um peixe grande: massa no molinete.
-	if "farm_big_fish" in GameState.progress.active_steps().values() and GameState.fishing.has_rod("reel_rod") \
-			and GameState.fishing.bait not in ["bait_dough", "bait_lure"]:
-		var out := {"fish": "", "label": "Boa para peixe grande"}
-		if not GameState.bait_allowed(GameState.current_rod(), "bait_dough"):
-			out["rod"] = "reel_rod"
-		if GameState.inventory.count("bait_dough") > 0:
-			out["bait"] = "bait_dough"
-		return out
-	return {}
-
-
-static func _named(out: Dictionary, id: String) -> Dictionary:
-	var article := str(Database.fishing.fish[id].get("nick", "o")).get_slice(" ", 0)
-	var fish_name := Database.item_name(id) if LakeGame.seen(id) else "esse peixe"
-	out["fish"] = id
-	out["label"] = "Boa para %s %s" % [article if article in ["o", "a"] and fish_name != "esse peixe" else "", fish_name]
-	out["label"] = str(out.label).replace("  ", " ")
-	return out

@@ -302,7 +302,7 @@ static func goal_row(id: String, quest: Dictionary, index: int, is_next: bool, c
 	if not done:
 		# Toque no objetivo pendente: vai direto ao lugar dele.
 		var tap := BagUi.plain_button(func() -> void:
-			NextStep._close_popover()
+			_close_popover()
 			Places.go(Places.quest_target(id, goal)))
 		tap.name = "StepGoalGo_%d" % index
 		tap.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -428,7 +428,7 @@ static func action_row(id: String, mode: String = "step") -> Control:
 	actions.name = "StepActions"
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var help := help_button(func() -> void:
-		NextStep._close_popover()
+		_close_popover()
 		TaskHelp.open("quest", id))
 	help.name = "StepCardHelp" if mode == "step" else "QuestHelp_" + id
 	actions.add_child(help)
@@ -438,7 +438,7 @@ static func action_row(id: String, mode: String = "step") -> Control:
 	if not shortage.is_empty():
 		var depot_icon := UiKit.ui_icon(str(Database.progression.storage.get(str(shortage.depot), {}).get("icon", "tab_bag")))
 		go = go_button("Liberar espaço", func() -> void:
-			NextStep._close_popover()
+			_close_popover()
 			Places.go({"storage": str(shortage.depot)}), depot_icon if mode == "npc" else null)
 		go.name = "StepCardSpace" if mode == "step" else "QuestSpace_" + id
 	elif ready:
@@ -447,7 +447,7 @@ static func action_row(id: String, mode: String = "step") -> Control:
 		go.name = "ClaimQuest_" + id
 	else:
 		go = go_button("Ir", func() -> void:
-			NextStep._close_popover()
+			_close_popover()
 			Places.go(Places.quest_target(id)))
 		go.name = "StepCardGo" if mode == "step" else "QuestGo_" + id
 	actions.add_child(go)
@@ -665,3 +665,9 @@ static func go_button(caption: String, on_pressed: Callable, icon: Texture2D = n
 	label.name = "GoText"
 	row.add_child(label)
 	return result
+
+
+static func _close_popover() -> void:
+	var catcher := (Engine.get_main_loop() as SceneTree).root.find_child("PopoverCatcher", true, false)
+	if catcher != null:
+		catcher.queue_free()

@@ -43,7 +43,7 @@ func _data() -> void:
 		ids.append(id)
 	check(ids == ORDER15, "capítulo 15 na ordem: %s" % [ids])
 	check(str(quests.park_mel_treat.npc) == "nina" and str(quests.park_mel_treat.goals[0].key) == "friend_gift:mel", "o biscoito da Mel é passo da Nina")
-	check(bool(quests.park_mel_treat.get("auto_claim", false)) and int(quests.park_mel_treat.rewards.coins) in range(10, 21), "o passo da Mel entrega sozinho, prêmio pequeno")
+	check(int(quests.park_mel_treat.rewards.coins) in range(10, 21), "o passo da Mel prêmio pequeno")
 	check(int(quests.park_mel.rewards.items.get(BISCUIT, 0)) >= 1, "o prêmio de conhecer a Mel traz o biscoito que ela gosta")
 	check(str(state.call("friend_like_item", "mel")) == BISCUIT, "o favorito da Mel é o biscoito de aveia com leite")
 	var by_id := {}

@@ -38,6 +38,7 @@ Também sumiram da Casa a porta para o Sítio e 13 enfeites que o jogador ganha 
 | 1 | Andar liso, lugares de parar, toque no fogão | `01_ANDAR.md` | feita (vale para todos os mundos) |
 | 2 | Tiro e Laís ilustrados, montados por peças que se mexem | `02_BONECOS.md` | feita (só a Casa usa) |
 | 3 | Casa maior, com a porta e os enfeites de volta | `03_CASA.md` | feita; publicada em 24/12/2026 |
+| 5 | Laís desenhada quadro a quadro (andar e virar) | `04_LAIS.md` | feita em 25/12/2026 (só a Casa usa); falta o OK do Vitor para publicar |
 | 4 | Outros mundos | a escrever | espera o OK do Vitor na Casa |
 
 Regras: implementação em subagentes Sonnet, revisão de quem planejou; testes no nível `etapa`; nada publicado sem o
@@ -58,5 +59,6 @@ Vitor pedir; créditos do Scenario anotados aqui.
 ## Como refazer o vídeo
 
 `game/tests/house_video.gd` (roteiro, não é teste) filma a sala de verdade: `--cena=comeco` (filhote, carinho da Laís,
-fogão) e `--cena=completa` (adulto, parede de lembranças, porta, Casa de longe). Com `--fixed-fps 60` e
+fogão), `--cena=completa` (adulto, parede de lembranças, porta, Casa de longe) e `--cena=lais` (ela anda para todos os
+lados, a câmera chega perto, aceno e carinho no Tiro). Com `--fixed-fps 60` e
 `--quadros=<pasta>` grava um JPG por quadro, em 720×1560, para juntar depois num MP4.

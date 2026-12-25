@@ -39,7 +39,7 @@ func _close() -> void:
 
 ## Esconde cartões modais (nível, boas-vindas, passeio, comemoração) que atrapalhariam a captura.
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()
@@ -743,34 +743,18 @@ func _run() -> void:
 	await shot("d06_farm_zoom_out", 0.5)
 	await _world("house")
 	await shot("d07_house_ready", 0.5)
-	# --- Etapa 07: bandeja de ação da horta ---
+	# --- Horta: caixa de sementes, canteiros e botões de canto ---
 	await _world("farm")
 	world_farm.call("recenter")
 	await create_timer(0.5).timeout
-	var progress_seen: Dictionary = state.get("progress").seen
-	progress_seen["ui:tray_drag_hint"] = true
-	progress_seen["ui:tray_harvest_hint"] = true
 	_empty_plots()
 	world_farm.call("open_plot_tray", 4)
-	await shot("e01_tray_seeds", 0.5)
+	await shot("e01_seed_box", 0.8)
 	world_farm.call("close_tray")
-	# Interface 2: o plantio arrastando agora é a barra da horta (FarmDock), não mais a ActionTray.
-	var dock_script: Script = load("res://scripts/ui/farm_dock.gd")
-	world_farm.call("open_plot_tray", 1)
-	await create_timer(0.3).timeout
-	var dock: Control = dock_script.call("current")
-	var path: Array[Vector2] = []
-	for i in [1, 2, 3]:
-		path.append(_finger(world_farm, i) - Vector2(0, 40))
-	if dock != null:
-		dock.call("drag_points", path, false)
-	await shot("e02_tray_drag", 0.4)
-	if dock != null:
-		dock.call("release_drag")
-	await create_timer(0.3).timeout
+	await create_timer(0.5).timeout
 	_empty_plots()
 	world_farm.call("open_plot_tray", 9)
-	await shot("e03_tray_greenhouse", 0.5)
+	await shot("e03_seed_box_greenhouse", 0.8)
 	world_farm.call("close_tray")
 	world_farm.call("_on_object_tapped", "place:greenhouse", world_farm.find_child("greenhouse", true, false))
 	await shot("e03b_greenhouse_area", 0.5)
@@ -778,25 +762,19 @@ func _run() -> void:
 	state.call("plant", 5, "carrot")
 	state.call("water", 5)
 	world_farm.call("_on_plot_tapped", 5)
-	await shot("e04_tray_growing", 0.5)
+	await shot("e04_growing", 0.5)
 	world_farm.call("close_tray")
 	_empty_plots()
-	# O depósito cheio (itens do fogão acima) impediria colher: esvazia a mochila para a foice aparecer.
+	# O depósito cheio (itens do fogão acima) impediria colher: esvazia a mochila.
 	(state.get("inventory") as RefCounted).call("from_dict", {})
 	for i in 4:
 		state.call("plant", i, "carrot")
 	state.call("dev_finish_timers")
 	world_farm.call("_animate_objects")
+	await shot("e05_ready", 0.5)
 	world_farm.call("_on_plot_tapped", 1)
-	await shot("e05_harvest_no_tray", 0.5)
-	world_farm.call("close_tray")
+	await shot("e06_harvest", 0.5)
 	_empty_plots()
-	progress_seen.erase("ui:tray_drag_hint")
-	Motion.reduced = false
-	world_farm.call("open_plot_tray", 0)
-	await shot("e06_drag_hint", 1.0)
-	world_farm.call("close_tray")
-	Motion.reduced = true
 	# --- Etapa 08: bandeja nas estações, criações e Natureza ---
 	var bag: RefCounted = state.get("inventory")
 	bag.call("from_dict", {})
@@ -952,9 +930,6 @@ func _i2_07_shots() -> void:
 	state.get("progress").seen.intro = true
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
-	var progress_seen: Dictionary = state.get("progress").seen
-	progress_seen["ui:tray_drag_hint"] = 9
-	progress_seen["ui:tray_harvest_hint"] = true
 	var bag: RefCounted = state.get("inventory")
 	bag.call("from_dict", {})
 	await _start_main(1.5)
@@ -966,33 +941,17 @@ func _i2_07_shots() -> void:
 	bag.call("add", "potato", 20)
 	_empty_plots()
 	farm.call("_on_plot_tapped", 1)
-	await shot("i2_07_dock_plant", 0.6)
-	var dock_script: Script = load("res://scripts/ui/farm_dock.gd") if ResourceLoader.exists("res://scripts/ui/farm_dock.gd") else null
-	if dock_script != null:
-		var dock: Control = dock_script.call("current")
-		var path: Array[Vector2] = []
-		for i in [1, 2, 3]:
-			path.append(_finger(farm, i) - Vector2(0, 40))
-		dock.call("drag_points", path, false)
-		await shot("i2_07_dock_drag", 0.4)
-		dock.call("release_drag")
-		await create_timer(0.3).timeout
+	await shot("i2_07_dock_plant", 0.8)
 	farm.call("close_tray")
+	await create_timer(0.5).timeout
 	_empty_plots()
-	progress_seen.erase("ui:tray_drag_hint")
-	farm.call("open_plot_tray", 0)
-	await shot("i2_07_dock_hint", 0.6)
-	progress_seen["ui:tray_drag_hint"] = 9
-	farm.call("close_tray")
 	bag.call("from_dict", {})
 	bag.call("add", "carrot", 20)
 	for i in 4:
 		state.call("plant", i, "carrot")
 	state.call("dev_finish_timers")
 	farm.call("_animate_objects")
-	farm.call("_on_plot_tapped", 1)
 	await shot("i2_07_dock_harvest", 0.6)
-	farm.call("close_tray")
 	_empty_plots()
 	state.call("plant", 5, "carrot")
 	state.call("water", 5)
@@ -1102,10 +1061,6 @@ func _growth_visual_shots() -> void:
 
 
 ## Posição do dedo que deixa o fantasma da bandeja sobre o canteiro `index`.
-func _finger(room: Node, index: int) -> Vector2:
-	return (room.call("world_to_screen", room.call("plot_center", index)) as Vector2) + Vector2(0, 40)
-
-
 ## Etapa 01 dos ajustes: as quatro telas da linha de base (Missões prontas, Crescimento pronto, lista de
 ## mundos e conversa da Bloblo), cada uma com o próprio estado.
 func _aj_01_shots() -> void:
@@ -1159,8 +1114,6 @@ func _aj_03_shots() -> void:
 	state.get("progress").seen["intro"] = true
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
-	state.get("progress").seen["ui:tray_drag_hint"] = 9
-	state.get("progress").seen["ui:tray_harvest_hint"] = true
 	var bag: RefCounted = state.get("inventory")
 	bag.call("from_dict", {"carrot": 20, "potato": 20, "corn": 5})
 	await _start_main(1.5)
@@ -1172,9 +1125,6 @@ func _aj_03_shots() -> void:
 	farm.call("_on_plot_tapped", 1)
 	await shot("i2_07_dock_plant", 0.6)
 	farm.call("close_tray")
-	var dock_script: Script = load("res://scripts/ui/farm_dock.gd")
-	var dock: Control = dock_script.call("current")
-	if dock != null: dock.call("close")
 	for i: int in 4:
 		state.call("plant", i, "carrot")
 	state.call("buy_animal", "chicken_white")
@@ -1433,7 +1383,7 @@ func _i2_10_shots() -> void:
 		main.call("_flush_modals")
 		await shot(str(entry[0]) + "_1", 0.8)
 		var visible_count := 0
-		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+		for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 			if (main.get(member) as CanvasLayer).visible:
 				visible_count += 1
 		print("PAR ", entry[0], ": visíveis=", visible_count)

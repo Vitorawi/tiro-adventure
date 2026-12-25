@@ -64,6 +64,7 @@ func _run() -> void:
 	await _check_stove(house)
 	_mark("fogão")
 	await _check_gestures(house)
+	await _check_turning(house)
 	_mark("gestos")
 	_check_head(house)
 	await _check_visit(house)
@@ -122,7 +123,7 @@ func _check_figures(view: Control) -> void:
 	var dog: Node2D = view.get("_dog")
 	var lais: Node2D = view.call("npc_node", "lais")
 	check(_script_name(dog.get("_figure")) == "iso_figure.gd" and not _has_sprite(dog), "Casa: o Tiro é boneco")
-	check(_script_name(lais.get("_figure")) == "iso_figure.gd" and not _has_sprite(lais), "Casa: a Laís é boneco")
+	check(_script_name(lais.get("_figure")) == "iso_person.gd" and not _has_sprite(lais), "Casa: a Laís é desenhada quadro a quadro")
 	check(lais.get("_figure").get("body_name") == "lais", "corpo da Laís")
 	check(is_equal_approx(lais.call("body_size").y, 122.0), "altura da Laís %s" % str(lais.call("body_size")))
 
@@ -412,6 +413,53 @@ func _check_gestures(view: Control) -> void:
 	_quiet()
 
 
+## Ela vira no lugar antes de sair andando, chega andando para onde está virada e, parada, nunca fica de costas.
+func _check_turning(view: Control) -> void:
+	var lais: Node2D = view.call("npc_node", "lais")
+	var figure: Node2D = lais.get("_figure")
+	var mover: WalkMover = lais.get("mover")
+	lais.set_process(false)
+	figure.set("auto_advance", false)
+	mover.halt()
+	lais.set("_gesture", "")
+	lais.set("_caress_rest", 1000.0)  # sem carinho no meio
+	var from: Vector2 = view.call("nearest_floor_point", Vector2(430, 680))
+	for way: Vector2 in [Vector2(-0.4, -1.0), Vector2(1.0, -0.2), Vector2(0.2, 1.0), Vector2(-1.0, 0.1)]:
+		lais.position = from
+		var to: Vector2 = view.call("nearest_floor_point", from + way.normalized() * 110.0)
+		# De costas para onde vai.
+		mover.call("face_towards", to, from)
+		lais.call("_play", "idle", "south")
+		for i in 90:
+			figure.call("advance", STEP)
+		lais.call("_go_to", to)
+		check(mover.active(), "sem caminho até %s" % str(to))
+		var turning := 0
+		var worst := 0.0
+		var time := 0.0
+		while mover.active() and time < 12.0:
+			lais.call("_process", STEP)
+			figure.call("advance", STEP)
+			time += STEP
+			var off := absf(wrapf(float(figure.get("_yaw")) - rad_to_deg(atan2(mover.heading.x, mover.heading.y)), -180.0, 180.0))
+			if lais.position.distance_to(from) < 0.01:
+				turning += 1
+			elif mover.active():
+				worst = maxf(worst, off)
+		print("BONECOS virada: %.2f s parada antes de sair, andou %.0f° torta" % [turning * STEP, worst])
+		check(turning > 6 and turning * STEP < 0.7, "virou em %.2f s antes de sair" % (turning * STEP))
+		check(worst < 30.0, "saiu andando %.0f° torta" % worst)
+		check(lais.position.distance_to(to) < 1.0, "não chegou")
+		await process_frame  # o _go_to termina
+		lais.call("_process", STEP)
+		for i in 70:
+			figure.call("advance", STEP)
+		check(absf(figure.get("_yaw")) <= 45.0, "parou de costas ou de lado (%.0f°)" % figure.get("_yaw"))
+	lais.set("_caress_rest", 0.0)
+	lais.set_process(true)
+	figure.set("auto_advance", true)
+
+
 # 9) pulinho, latido, cavada, cabeça e chapéu -----------------------------------
 
 func _pose(figure: Node2D, action: String, facing: StringName) -> void:
@@ -431,6 +479,8 @@ func _check_head(view: Control) -> void:
 	for phase: String in ["puppy", "adult"]:
 		state.call("dev_set_phase", phase)
 		var tall: float = figure.call("height")
+		figure.set("_tilt_in", 1000.0)  # sem a inclinação sorteada da cabeça no meio da medida
+		figure.set("_tilt_time", 0.0)
 		for action: String in ["stand", "sit", "lie"]:
 			_pose(figure, action, &"se")
 			var right: Vector2 = figure.call("head_top")

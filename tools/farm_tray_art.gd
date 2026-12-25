@@ -4,7 +4,7 @@ extends SceneTree
 ## escala 1/3, como as da tela inicial, da Mochila, das Missões e do mini-cartão do passo).
 ## Uso: godot --headless --path game -s ../tools/farm_tray_art.gd   (depois: godot --headless --path game --import e
 ## troque mipmaps/generate=true nos farm_*.png.import, como nos outros home_*/mission_*/step_*).
-## As linhas "FRAME"/"SLOT" impressas aqui alimentam as constantes de `scripts/ui/farm_dock.gd`.
+## O menu saiu com a horta nova: hoje o jogo só usa farm_lock e farm_slot_lock (e o item_carrot); o resto não é mais lido.
 ## Também gera a cenoura nova (farm_carrot.png, grande) e `item_carrot.png` (64 px, ícone de item; sobrescreve o pixel antigo, guardado em item_carrot_pixel_old.png).
 
 const OUT := "res://assets/sprites/ui/home/"

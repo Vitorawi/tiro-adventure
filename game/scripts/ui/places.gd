@@ -750,8 +750,8 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return _panel_target("walks")
 			if key.begins_with("cook_named:"):
 				return {"world": "house", "place": "stove"}
-			if key.begins_with("feed_named:"):
-				return _panel_target("feed")
+			if key == "feed" or key.begins_with("feed:") or key.begins_with("feed_named:"):
+				return {"screen": "pet", "care": "feed", "hint": "Tiro → Comida"}
 			if key.begins_with("cart_item:"):
 				return {"world": "farm", "place": "week_cart"}
 			if key == "equip":
@@ -778,8 +778,6 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:" + key.trim_prefix("leash_walk:"), "leash": key.trim_prefix("leash_walk:"), "hint": "Passear junto"}
 			if key == "walk" or key.begins_with("walk:") or key.begins_with("walk_"):
 				return _panel_target("walks")
-			if key == "feed" or key.begins_with("feed:"):
-				return _panel_target("feed")
 			if key in ["harvest", "water"] or key.begins_with("harvest:"):
 				return _panel_target("farm")
 			if key == "find" or key.begins_with("find:"):
@@ -814,8 +812,6 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return goal_target({"type": "owned", "key": next if next != "" else "silo"})
 			if key == "wish" or key.begins_with("wish:"):
 				return {"screen": "pet", "care": "wish", "hint": "Tiro → desejo"}
-			if key == "feed":
-				return {"screen": "pet", "care": "feed", "hint": "Tiro → Comida"}
 			if key in ["bathe", "shampoo_bath", "play", "pet", "care_useful"] or key.begins_with("care_useful:"):
 				if key in ["bathe", "shampoo_bath", "play"]:
 					return {"screen": "pet", "care": "ball" if key == "play" else "sponge", "hint": "Tiro → Brincar" if key == "play" else "Tiro → Banho"}
@@ -851,6 +847,33 @@ static func _panel_target(panel: String) -> Dictionary:
 	return {"world": location[0], "place": place, "hint": "%s → %s" % [Database.worlds[location[0]].name, Database.worlds[location[0]].places[location[1]].name]}
 
 
+## O destino de um passo: o escrito para ele em `goal_go`; no primeiro, o `go` da missão (que já abre a receita ou a
+## compra certa); nos outros, o do próprio objetivo. Dar uma comida que ainda não existe leva a fazê-la.
+static func _step_target(quest: Dictionary, objective: Dictionary) -> Dictionary:
+	var key := str(objective.get("key", ""))
+	var written: Dictionary = quest.get("goal_go", {}).get(key, {})
+	var first: Dictionary = quest.goals[0]
+	if written.is_empty() and ((str(first.type) == str(objective.type) and str(first.get("key", "")) == key) or not _food_ready(key)):
+		written = quest.get("go", {})
+	if written.is_empty():
+		written = goal_target(objective)
+	return (written if not written.is_empty() else quest.get("go", {})).duplicate()
+
+
+## Falso só quando o passo é dar uma comida (`feed:<item>`, `feed_named:<prato>`) e não há nenhuma pronta.
+static func _food_ready(key: String) -> bool:
+	var asked := key.get_slice(":", 1)
+	if key.begins_with("feed:"):
+		return GameState.inventory.count(asked) > 0
+	if not key.begins_with("feed_named:"):
+		return true
+	for item: String in GameState.inventory.counts:
+		var dish := GameState.dish_of_item(item) if GameState.inventory.count(item) > 0 else {}
+		if not dish.is_empty() and str(DishRules.named(str(dish.type), dish.ingredients).get("id", "")) == asked:
+			return true
+	return false
+
+
 ## Primeiro objetivo pendente, com substituições opcionais do conteúdo.
 static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	var quest: Dictionary = Database.quests[id]
@@ -859,11 +882,7 @@ static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	if str(gift_goal.get("type", "")) == "week_delivered" and GameState.deliverable_gifts().has(str(gift_goal.get("key", ""))):
 		return {"screen": "pet", "hint": "Tiro → Dar"}
 	if not objective.is_empty() and GameState.week_quest_day(id) == 0:
-		var own := goal_target(objective)
-		# Objetivo sem destino próprio (abrir a foto, passeios guiados, "Tudo pronto?"): usa o "go" da missão.
-		if own.is_empty() and quest.has("go"):
-			own = (quest.get("goal_go", {}).get(str(objective.get("key", "")), quest.go) as Dictionary).duplicate()
-		return own
+		return _step_target(quest, objective)
 	var goal: Dictionary = objective
 	if goal.is_empty():
 		goal = ProgressionUi.current_goal(id)
@@ -938,7 +957,7 @@ static func go(target: Dictionary) -> void:
 		Events.screen_requested.emit(&"tasks")
 	elif target.get("feed", false):
 		Events.screen_requested.emit(&"pet")
-		Events.sheet_requested.emit("Dar comida", SheetBuilder.food_picker())
+		Events.care_requested.emit("feed")
 	elif target.has("storage"):
 		Events.sheet_requested.emit(GameState.storage_name(str(target.storage)), SheetBuilder.inventory_view(str(target.storage)))
 	elif target.has("notebook"):

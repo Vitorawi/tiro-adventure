@@ -31,6 +31,7 @@ var _glow: Control
 var _shadow: TextureRect
 var _animator: PetAnimator
 var _ask: AskBubble
+var _row_clear := false
 var _ask_tile := ""
 var _away_view: VBoxContainer
 var _away_postcard: TextureRect
@@ -267,8 +268,15 @@ func _show_side_button(button: SideButton, on: bool) -> void:
 	if not on: button.set_meta("hidden_once", true)
 
 
+## Os prêmios de uma missão estão no ar embaixo da faixa: a coluna da direita dá licença (`MissionDance`).
+func clear_row(on: bool) -> void:
+	_row_clear = on
+	_show_side(not _food_open())
+
+
 ## A coluna some (sem pegar o dedo) enquanto a roda de comidas está aberta.
 func _show_side(on: bool) -> void:
+	on = on and not _row_clear
 	for button: SideButton in [_manual, _album]:
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 	if _side_tween != null:

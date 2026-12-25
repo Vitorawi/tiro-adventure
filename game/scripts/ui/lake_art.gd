@@ -31,6 +31,64 @@ static func tex(id: String) -> Texture2D:
 	return _tex[id]
 
 
+## O que aparece em toda pescaria (a ajuda, a vara e os peixes entram por `want_plan`).
+const SCENE := ["water", "shore", "jetty", "rod_holder", "bait_worm", "bait_dough", "bait_lure", "wood_box", "wood_card", "wood_card_on", "wood_disc",
+		"wood_disc_on", "wood_pill", "wood_ok", "wood_close", "window_raso", "window_meio", "window_fundo", "book", "bubble", "coin", "splash",
+		"bubbles", "hold", "hand", "arena", "duel_ring", "duel_ring_ok", "duel_ring_gold", "duel_knob", "duel_paw_tired", "duel_paw_red", "mark_x",
+		"spark", "paw_on", "paw_off", "eyes_dark"]
+const POSES := ["wag", "curious", "watch", "alert", "pull_0", "pull_1", "pull_2", "pull_3"]
+## O que só um jeito de briga, um baú ou o fim usa: vem depois, com a lagoa já na tela.
+const LATER := ["anger", "steam", "chest_closed", "chest_open", "mud", "duel_goal", "duel_rail", "duel_stump", "fake", "orb_on", "orb_off", "boulder"]
+const LATER_POSES := ["super", "drag", "joy", "proud", "sad"]
+
+static var _queue: Array[String] = []
+static var _later: Array[String] = []
+
+
+## Põe na fila o que a pescaria `plan` pode mostrar com a isca do fundo `band`: a cena, os peixes dela e, dos que podem
+## dançar com essa isca, também a cara de frente e a força.
+static func want_plan(plan: Dictionary, band: String) -> void:
+	var list: Array = SCENE.duplicate()
+	list.append("rod_flat_" + str(plan.rod))
+	if str(plan.get("piece", "")) != "":
+		list.append("piece_" + str(plan.piece))
+	for row: Dictionary in plan.fish:
+		list.append(fish_piece(str(row.id)))
+	for i: int in plan.front.get(band, []):
+		var id := str(plan.fish[i].id)
+		list.append(face_piece(id))
+		list.append(fish_piece(id, true))
+	for pose: String in POSES:
+		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+	_put(_queue, list)
+	list = LATER.duplicate()
+	for pose: String in LATER_POSES:
+		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
+	_put(_later, list)
+
+
+static func _put(queue: Array[String], list: Array) -> void:
+	for id: String in list:
+		if not _tex.has(id) and not queue.has(id) and has(id):
+			queue.append(id)
+
+
+## Carrega da fila por até `budget` µs (pelo menos uma). Verdadeiro = acabou.
+static func load_some(budget: int) -> bool:
+	var until := Time.get_ticks_usec() + budget
+	while not _queue.is_empty():
+		tex(_queue.pop_front())
+		if Time.get_ticks_usec() >= until:
+			break
+	return _queue.is_empty()
+
+
+## Uma das que podem esperar (com a lagoa já na tela).
+static func load_later() -> void:
+	if not _later.is_empty():
+		tex(_later.pop_front())
+
+
 ## Tamanho da peça em unidades de tela.
 static func size(id: String) -> Vector2:
 	var s: Array = meta(id).get("size", [0, 0])
@@ -43,52 +101,6 @@ static func anchor(id: String, key: String, fallback := Vector2.ZERO) -> Vector2
 	if a is Array and (a as Array).size() >= 2:
 		return Vector2(float(a[0]), float(a[1])) / PX
 	return fallback
-
-
-## O que dizer para cada jeito que o peixe quer (etiqueta do cartãozinho).
-const WANT_WORDS := {"hops": "Dê pulinhos", "near_top": "Fique em cima", "slow_rise": "Suba devagar", "still_bottom": "Pare no chão",
-		"drag_bottom": "Arraste no chão", "still_plants": "Pare na planta", "still_rock": "Pare na pedra",
-		"still_wood": "Pare no tronco", "fast_side": "Vai e vem rápido", "flee": "Fuja dele", "fast_flee": "Fuja dele",
-		"still_then_pull": "Pare e puxe"}
-const HATE_WORDS := {"fast": "Devagar!", "deep": "Mais raso!", "off_bottom": "No chão!", "still": "Mexa a isca!"}
-
-
-## Desenho do jeito (cartãozinho, plaquinha e almanaque); "" = não há desenho (lenda).
-static func want_piece(likes: String) -> String:
-	var piece := "want_flee" if likes == "fast_flee" else "want_" + likes
-	return piece if has(piece) else ""
-
-
-static func want_word(likes: String) -> String:
-	return str(WANT_WORDS.get(likes, ""))
-
-
-static func hate_word(hates: String) -> String:
-	return str(HATE_WORDS.get(hates, "Devagar!"))
-
-
-## Onde está o dedo da mão fantasma fazendo o jeito `likes` (u, a partir do começo; `t` 0..1 em laço). `aim` é o rumo
-## do lugar marcado (ou para longe do peixe).
-static func hand_offset(likes: String, t: float, aim := Vector2.ZERO) -> Vector2:
-	var go := smoothstep(0.0, 1.0, minf(1.0, t * 1.6))
-	match likes:
-		"hops":
-			return Vector2(0.0, -30.0 * absf(sin(t * TAU)))
-		"slow_rise":
-			return Vector2(0.0, -56.0 * t)
-		"near_top", "still_plants", "still_rock", "still_wood", "still_bottom":
-			return aim.limit_length(80.0) * go
-		"drag_bottom":
-			return Vector2(42.0 * sin(t * TAU), aim.limit_length(60.0).y * go)
-		"fast_side":
-			return Vector2(46.0 * sin(t * TAU * 2.0), 0.0)
-		"flee", "fast_flee":
-			return aim.normalized() * 70.0 * go
-		"still_then_pull":
-			return Vector2(0.0, -54.0 * smoothstep(0.55, 0.75, t))
-		"pull_up":
-			return Vector2(0.0, -70.0 * smoothstep(0.15, 0.55, t))
-	return Vector2.ZERO
 
 
 const RARITY_NAMES := ["Comum", "Incomum", "Raro", "Muito raro"]
@@ -148,6 +160,38 @@ static func fish_piece(id: String, pull := false) -> String:
 	return base + "_pull" if pull and has(base + "_pull") else base
 
 
+## Tamanho de cada peixe sobre a própria arte: nadando na lagoa e na briga (a arte das lendas e do dourado é bem maior).
+const SWIM_SCALE := {"fish_lambari": 0.64, "fish_barrigudinho": 0.52, "fish_cara": 0.64, "fish_tilapia": 0.7, "fish_piau": 0.68, "fish_mandi": 0.68,
+		"fish_golden": 0.4, "fish_carp": 0.7, "fish_pacu": 0.68, "fish_tambaqui": 0.72, "fish_curimbata": 0.69, "fish_matrinxa": 0.68, "fish_cascudo": 0.64,
+		"fish_traira": 0.7, "fish_tucunare": 0.7, "fish_pintado": 0.72, "fish_aruana": 0.73, "fish_pirarara": 0.76, "fish_poraque": 0.72,
+		"legend_barriguda": 0.6, "legend_relampago": 0.6, "legend_vovo": 0.64}
+const FIGHT_SCALE := {"fish_golden": 0.62, "legend_barriguda": 0.76, "legend_relampago": 0.76, "legend_vovo": 0.78}
+
+
+static func swim_scale(id: String) -> float:
+	return float(SWIM_SCALE.get(id, 0.7))
+
+
+static func fight_scale(id: String) -> float:
+	return float(FIGHT_SCALE.get(id, 1.0))
+
+
+const FLOATS := {"cork": "float_classic", "duck": "float_duck", "lily": "float_leaf", "frog": "float_wave", "firefly": "float_stars",
+		"apple": "float_strawberry", "crown": "float_paw", "golden": "float_gold"}
+
+
+## Desenho da boia escolhida (`GameState.lake_float()`).
+static func float_piece(id: String) -> String:
+	return str(FLOATS.get(id, "float_classic"))
+
+
+## A cara de frente, de quando ele encara na lagoa.
+static func face_piece(id: String) -> String:
+	return "face_" + id.trim_prefix("fish_")
+
+
 ## Solta as texturas (ao sair da lagoa: a memória do celular é pouca).
 static func release() -> void:
 	_tex.clear()
+	_queue.clear()
+	_later.clear()

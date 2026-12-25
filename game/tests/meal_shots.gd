@@ -57,7 +57,7 @@ func _run() -> void:
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(1.5).timeout
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()

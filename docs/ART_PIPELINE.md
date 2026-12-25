@@ -1171,3 +1171,34 @@ Miniaturas: receita da etapa 06 acima (`tools/world_thumbs.gd`), cinco fotos + c
 cinzas, sem modificar a arte de origem. Pranchas finais: `prototipo/prancha.html#final_*`
 no plano Interface 2, comparando o tour inicial com `build/screenshots/i2_12_tour/` e
 os complementos `i2_12_extra_360x780/`. A etapa 12 não gerou arte nova do Tiro.
+
+## Planta nova da horta
+
+A horta desenha uma planta só por canteiro, em quatro fases, e o legume colhido (cartão da caixa de sementes, cesto e etiqueta do tempo).
+
+1. **Folha:** 1024×1024, fundo transparente, grade de 4×4: uma planta por linha e, nas colunas, broto, planta pequena, planta média e planta pronta com o legume à mostra. Referência de estilo: `tools/art/horta/fonte/plantas_1.png`.
+   Uma planta só em cada célula (nunca várias), vista levemente de cima, luz de cima à esquerda, sem terra e sem sombra no chão. O legume sozinho vem numa célula à parte (4ª linha de `plantas_3.png`) ou de outra folha do jogo, recortado em `legumes()`.
+2. Salve em `tools/art/horta/fonte/` e, em `tools/horta_art.py`, acrescente a cultura em `FOLHAS` e uma linha em `PLANTAS`: escala, tamanho do legume colhido, quanto o pé desce em cada fase, largura da terra na frente do caule
+   (0 = o legume já está no chão) e a cor atrás do legume no cartão. Redonda ou deitada (abóbora, melancia, batata) entra também em `MEIO`.
+3. `py -X utf8 -I tools/horta_art.py` (~10 s): grava `areas/farm/horta/p_<cultura>_1..4.png`, `ui/horta/v_<cultura>.png` e `game/data/farm_art.json`.
+4. `godot --headless --path game --import`, ligar `mipmaps/generate=true` nos `.import` novos e importar de novo.
+5. Dados do jogo em `game/data/crops.json` e `items.json`. `content_test` acusa cultura sem arte. Veja em `tests/farm_view_shots.gd` se ela está no centro e assentada na terra.
+
+Cartões, marcas e botões da horta (`tools/art/horta/pecas_ui.html`) são gerados por `py -X utf8 tools/horta_ui_art.py`, que usa o Chrome para tirar o mesmo desenho do protótipo.
+
+## Missões novas (24/12/2026): tela, faixa e novidades
+
+Tudo sai da arte em alta que o projeto já tem; nada foi gerado para esta tela. Saída em `game/assets/sprites/ui/missions/`.
+
+```powershell
+py -3 -X utf8 tools\missoes_art.py                # tudo; ou só uma parte: opens people faces backdrop icons pieces ("icons:fish,hen" = só esses)
+py -3 -X utf8 -I tools\missoes_ui_art.py          # balão, plaquinha e selos, fotografados no Chrome em 3x (playwright)
+& $env:GODOT_BIN --headless --path game --import
+py -X utf8 -I tools\web_lossy_imports.py          # a pasta está na lista ART; depois importar de novo
+```
+
+- `open_<x>.png` (400 px): o que cada capítulo abre ("A lagoa abriu!"). `person_<npc>.png` (780 px): a pessoa inteira. `face_<npc>.png`: o rosto do cartão de baixo.
+- `<desenho>.png` (160 px): um por objetivo ou prêmio. Qual desenho vai em qual missão fica em `game/data/quest_art.json` (`icons` troca o ícone pequeno antigo; `goals` vale por
+  `tipo:chave`, ganhando o começo mais comprido). Objetivo novo sem desenho: some uma linha ali; o `quest_art_test` avisa.
+- `road_*`, `gift`, `stamp`, `mini_0..8` (o Tirinho), `rays`, `room_soft` e as peças `ui_*` são da trilha, do balão e do prêmio.
+- Falta o **Guia** (`person_guide.png` e `face_guide.png`): até lá o jogo usa o retrato antigo em pixel. Para trocar, basta pôr os dois arquivos.

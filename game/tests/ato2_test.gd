@@ -43,12 +43,11 @@ func quest() -> String:
 
 ## Fecha cartões e folhas que a conclusão de um passo abre (a fila modal é da casca).
 func dismiss() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_quest_rewards", [] as Array[Dictionary])
 	await frames()
 
 
@@ -109,7 +108,8 @@ func _run() -> void:
 	await dismiss()
 	main.call("show_screen", &"pet")
 	await frames(3)
-	check(shown("MapTab") and shown("TasksTab") and not shown("BagTab"), "Tiro, Mapa e Missões no rodapé")
+	# Home nova (E1b): a aba Missões só chega depois do Filhotinho (`tab_tasks` → `growth_1_puppy`).
+	check(shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "só Tiro e Mapa no rodapé")
 	check(not shown("CoinsPill"), "sem pílula de moedas")
 
 	# Passo 9: o Sítio. A mão aponta Mapa, depois a pílula do mundo e o cartão do Sítio.
@@ -196,7 +196,7 @@ func _run() -> void:
 	if lesson != null:
 		lesson.call("_finish_food")
 	check(state.food_lesson_done() and state.coins == coins_start, "aula dada, nenhuma moeda ganha em todo o Ato 2")
-	check(state.quest_error("first_meal") == "", "o passo 14 pode ser pego")
+	check(state.progress.claimed_quests.has("first_meal"), "o passo 14 completa com a aula")
 	await claim("first_meal")
 	await frames(3)
 	# Fecho do capítulo 1: a lição do painel e o Filhotinho se entregam sozinhos.

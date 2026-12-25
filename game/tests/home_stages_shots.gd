@@ -45,14 +45,11 @@ func wants(tag: String) -> bool:
 
 
 func clear_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_quest_rewards", [] as Array[Dictionary])
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 
 
 func count_asks() -> Array[String]:

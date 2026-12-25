@@ -12,7 +12,7 @@ var main: Control
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(120.0).timeout.connect(func() -> void:
+	create_timer(180.0).timeout.connect(func() -> void:
 		push_error("PENDING GIFTS: tempo excedido")
 		quit(1))
 
@@ -53,8 +53,38 @@ func _run() -> void:
 	Motion.reduced = true
 	for size in SIZES:
 		await _scenario(size)
+	await _alone()
 	print("PENDING GIFTS TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures > 0 else 0)
+
+
+## Abriu espaço: o relógio de 1 s guarda sozinho só o prêmio de missão que não coube, o que couber, uma vez só e sem
+## perder nada. Os outros recibos (nível, passeio...) seguem esperando o toque.
+func _alone() -> void:
+	state.call("reset")
+	state.set("unlimited_storage", false)
+	state.call("dev_unlock_everything")
+	var owned: Dictionary = state.get("progress").owned
+	owned["fridge"] = true
+	for id: String in ["fridge_2", "fridge_3", "fridge_4", "fridge_5"]:
+		owned.erase(id)
+	state.get("economy").storage_floor.clear()
+	var inventory: Object = state.get("inventory")
+	inventory.counts.clear()
+	inventory.add("egg", 24)
+	state.call("_grant_automatic", "quest:lais_farm", {"coins": 20, "items": {"carrot_snack": 3}})
+	state.call("_grant_automatic", "leash:1", {"items": {"carrot_snack": 1}})
+	var coins := int(state.get("coins"))
+	await create_timer(1.6).timeout
+	check(int(inventory.count("carrot_snack")) == 0 and int(state.call("pending_reward_total")) == 4, "sozinho: sem espaço, nada entra")
+	inventory.remove("egg", 1)
+	await create_timer(1.6).timeout
+	check(int(inventory.count("carrot_snack")) == 1 and int(state.call("pending_reward_total")) == 3, "sozinho: entra o que cabe")
+	inventory.remove("egg", 5)
+	await create_timer(2.6).timeout
+	check(int(inventory.count("carrot_snack")) == 3, "sozinho: o resto da missão entra, uma vez só")
+	check(state.get("economy").pending.has("leash:1") and int(state.call("pending_reward_total")) == 1, "o que não é de missão espera o toque, mesmo com espaço")
+	check(int(state.get("coins")) == coins, "sozinho: moedas não são pagas de novo")
 
 
 func _scenario(size: Vector2i) -> void:

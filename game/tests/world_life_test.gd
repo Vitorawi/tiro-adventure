@@ -40,7 +40,8 @@ func _run() -> void:
 	# Antes do capítulo do pomar fica a árvore pintada com a plaquinha de cadeado; a macieira com cerca só depois.
 	check(orchard.self_modulate.a == 0.0 and farm.find_child("sign_orchard", true, false).visible, "Pomar trancado: árvore com cadeado")
 	var gh_sign: Sprite2D = farm.find_child("sign_greenhouse", true, false)
-	check(gh_sign != null and farm.find_child("sign_plot_4", true, false) != null, "Placas de compra existem (estufa e canteiro)")
+	var sale: int = state.get("unlocked_plots")
+	check(gh_sign != null and farm.call("plot_view", sale).call("layers").sign, "Placas de compra existem (estufa e canteiro à venda)")
 	_shot("farm_expansion_start")
 	var nav: AStarGrid2D = farm.get("_nav")
 	var gh_solid := Vector2i((greenhouse.position - Vector2(0, 30)) / 8.0)

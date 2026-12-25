@@ -40,12 +40,11 @@ func _node(node_name: String) -> Control:
 
 
 func _clear_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var modal: Variant = main.get(member)
 		if modal is CanvasLayer:
 			(modal as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_quest_rewards", [] as Array[Dictionary])
 
 
 ## Conclui os passos principais dos capítulos anteriores (`dev_complete_quest`) e abre o capítulo.

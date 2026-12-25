@@ -27,7 +27,7 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _hide_modals() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var node: Variant = main.get(member)
 		if node is CanvasLayer:
 			(node as CanvasLayer).hide()
@@ -35,8 +35,6 @@ func _hide_modals() -> void:
 	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
 		(intro as Node).queue_free()
 	main.set("_modal_queue", [] as Array[Callable])
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 
 
 func _clear() -> void:

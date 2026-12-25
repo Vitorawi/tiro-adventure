@@ -16,8 +16,6 @@ func shot(id: String) -> void:
 	root.get_texture().get_image().save_png(folder + id + ".png")
 
 func quiet() -> void:
-	main.set("_chapter_done", 0)
-	main.set("_announce_pending", false)
 	main.set("_modal_queue", [] as Array[Callable])
 	main.set("_photo_queue", [] as Array[String])
 	for member: String in ["_celebration", "_welcome", "_walk_result"]:

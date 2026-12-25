@@ -107,6 +107,11 @@ func toast_top() -> float:
 	return bottom + 8.0
 
 
+## Onde o mundo mora: é o que cresce quando o lugar se abre (`MissionDance.reveal`).
+func world_holder() -> Control:
+	return %WorldHolder
+
+
 ## Entra no mundo; `place` opcional abre um lugar ("stove"), personagem ("npc:bloblo")
 ## ou compra ("buy:oven") assim que chegar.
 func enter(world_id: String, place: String = "") -> void:

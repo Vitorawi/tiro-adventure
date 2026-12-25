@@ -54,8 +54,10 @@
       "trigger": "lais_bed",
       "surprise": "O Tiro se enroscou e dormiu dentro da caixinha.",
       "say": "Dormiu na caixinha!",
-      "label": "Fazer um prato com três estrelas",
+      "label": "Fazer prato de 3 estrelas",
       "counter": "week_three_stars",
+      "chapter": 2,
+      "go": {"world": "house", "place": "stove"},
       "target": 1,
       "rewards": {
         "items": {
@@ -69,6 +71,8 @@
       "say": "Latiu para as galinhas!",
       "label": "Pegar quatro ovos no dia",
       "counter": "produce:egg",
+      "chapter": 4,
+      "go": {"world": "farm", "place": "chicken_coop"},
       "target": 4,
       "rewards": {
         "items": {
@@ -80,8 +84,10 @@
       "trigger": "week_fish",
       "surprise": "O Tiro escorregou na beira da lagoa e se sacudiu.",
       "say": "Escorregou na lagoa!",
-      "label": "Pescar um peixe de tamanho médio",
+      "label": "Pescar um peixe médio",
       "counter": "fish_size:medium",
+      "chapter": 6,
+      "go": {"world": "farm", "place": "fishing"},
       "target": 1,
       "rewards": {
         "items": {
@@ -95,6 +101,8 @@
       "say": "Tentou pegar a banana!",
       "label": "Inventar dois pratos novos",
       "counter": "week_invention",
+      "chapter": 8,
+      "go": {"world": "house", "place": "cookbook:invent", "spot": "stove"},
       "target": 2,
       "rewards": {
         "coins": 10,
@@ -107,8 +115,10 @@
       "trigger": "week_bath",
       "surprise": "Ele correu do banho e voltou coberto de espuma!",
       "say": "Fugiu do banho!",
-      "label": "Entregar duas encomendas da carroça",
+      "label": "Entregar na carroça",
       "counter": "cart_delivery",
+      "chapter": 4,
+      "go": {"world": "farm", "place": "week_cart"},
       "target": 2,
       "rewards": {
         "coins": 15
@@ -118,8 +128,10 @@
       "trigger": "week_show",
       "surprise": "No meio do show, ele trocou o truque e espiou a plateia.",
       "say": "Trocou o truque!",
-      "label": "Fazer um show de 3 patinhas",
+      "label": "Show de 3 patinhas",
       "counter": "trick_show_perfect",
+      "chapter": 10,
+      "go": {"world": "farm", "place": "week_training"},
       "target": 1,
       "rewards": {
         "coins": 15,
@@ -133,8 +145,10 @@
       "trigger": "teeth_3_ring",
       "surprise": "O Tiro tentou roer o chinelo da vovó!",
       "say": "Tentou roer o chinelo!",
-      "label": "Completar os oito pratos diferentes antes da noite",
+      "label": "Fazer 8 pratos diferentes",
       "counter": "week_dishes_ready",
+      "chapter": 11,
+      "go": {"growth": true},
       "target": 1,
       "rewards": {
         "coins": 20

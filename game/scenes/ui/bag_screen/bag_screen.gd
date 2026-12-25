@@ -66,6 +66,8 @@ func _layout() -> void:
 	var bar := get_tree().root.find_child("TabBarArt", true, false) as Control
 	if bar != null and not bar.resized.is_connected(_layout):
 		bar.resized.connect(_layout)
+	if _geo_key != "" and not is_visible_in_tree():
+		return  # escondida: refaz ao aparecer (a barra de abas descendo refazia a lista a cada quadro)
 	# O tamanho do PAI: o do próprio nó cresce com o conteúdo e realimentaria as margens.
 	var base := (get_parent() as Control).size if get_parent() is Control and (get_parent() as Control).size.x > 0.0 else size
 	var g := CookV2.shell_geo(self, false, base)

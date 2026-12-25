@@ -345,9 +345,13 @@ func _run() -> void:
 		check(false, problem)
 	for problem: String in db.call("courage_problems"):
 		check(false, problem)
+	for problem: String in db.call("farm_art_problems"):
+		check(false, problem)
 	for problem: String in db.call("fishing_problems"):
 		check(false, problem)
 	for problem: String in db.call("shop_problems"):
+		check(false, problem)
+	for problem: String in db.call("mission_problems"):
 		check(false, problem)
 	for problem: String in db.call("stage_problems"):
 		check(false, problem)

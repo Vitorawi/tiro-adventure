@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Laboratório da pesca</title>
+<meta name="claude:search" content="Laboratório de um minigame de pesca para celular. Escolha um peixe na lagoa, chame-o até a isca, fisgue e brigue com um dedo: segure na patinha dourada, toque na azul e solte na vermelha. Tela em pé, desenho ilustrado de lagoa com o cachorro Tiro, para testar ideias e dar opinião sobre a dificuldade.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --creme: #fff3d6; --papel: #ffe9bd; --madeira: #9a6430; --tinta: #4a2408;
+    --verde: #5fae2e; --dourado: #ffc93c; --coral: #e8553f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0b2c57; }
+  body {
+    font-family: Fredoka, system-ui, sans-serif; color: var(--tinta);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  #tela { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  #safe { position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0; }
+  [hidden] { display: none !important; }
+
+  button {
+    font: 600 16px/1.15 Fredoka, system-ui, sans-serif; color: var(--tinta); cursor: pointer;
+    background: var(--creme); border: 2.5px solid var(--madeira); border-radius: 14px;
+    min-height: 46px; padding: 6px 12px; box-shadow: 0 3px 0 rgba(74, 36, 8, .45);
+    touch-action: manipulation; transition: transform .1s, box-shadow .1s;
+  }
+  button:active { transform: translateY(2px) scale(.97); box-shadow: 0 1px 0 rgba(74, 36, 8, .45); }
+  button:focus-visible { outline: 3px solid #1d8fe0; outline-offset: 2px; }
+
+  #voltar { position: fixed; z-index: 3; width: 44px; height: 44px; min-height: 44px; padding: 0;
+    border-radius: 50%; display: grid; place-items: center; }
+
+  .folha { position: fixed; z-index: 4; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: min(100vw, var(--palco, 100vw)); overflow-x: hidden; overflow-y: auto;
+    display: flex; flex-direction: column; touch-action: pan-y; overscroll-behavior: contain;
+    scrollbar-width: none; }
+  .folha::-webkit-scrollbar { display: none; }
+
+  /* começo */
+  .topo { flex: 1 0 auto; min-height: 90px; text-align: center;
+    padding: calc(env(safe-area-inset-top) + 10px) 10px 0; }
+  .topo h1 { margin: 0; font-size: 28px; font-weight: 700; color: var(--creme); line-height: 1.1;
+    -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
+  .topo p { display: inline-block; margin: 6px 0 0; padding: 3px 12px; font-size: 15px; font-weight: 600;
+    background: var(--creme); border: 2px solid var(--madeira); border-radius: 20px; }
+  .papel { flex: 0 0 auto; background: var(--creme); border: 3px solid var(--madeira); border-bottom: 0;
+    border-radius: 22px 22px 0 0; padding: 10px 10px calc(env(safe-area-inset-bottom) + 8px);
+    box-shadow: 0 -4px 16px rgba(6, 30, 60, .35); }
+  .regra { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 9px; padding: 0; list-style: none; }
+  .regra li { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+    font-size: 13px; font-weight: 600; line-height: 1.15; }
+  .regra img { width: 38px; height: 38px; object-fit: contain; }
+  .grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .cartao { display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 3px 3px 4px; min-height: 108px; background: var(--papel); }
+  .cartao .foto { width: 100%; height: 42px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#59c6e8, #2a86bd); border-radius: 9px; overflow: hidden; }
+  .cartao img { width: 90%; height: 100%; object-fit: contain; }
+  .cartao b { font-size: 15px; margin-top: 2px; }
+  .cartao small { font-size: 13px; font-weight: 500; line-height: 1.05; min-height: 28px;
+    display: flex; align-items: center; justify-content: center; text-align: center; color: #7a4a1c; }
+  .estrelas { display: flex; gap: 1px; justify-content: center; }
+  .estrelas svg { width: 15px; height: 15px; fill: #dcc391; stroke: #9a6430; stroke-width: 1.6; stroke-linejoin: round; }
+  .estrelas svg.on { fill: var(--dourado); stroke: var(--tinta); }
+  .tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .tres button[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
+  .tres.quatro { grid-template-columns: repeat(4, 1fr); }
+  #ajuda { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; padding: 2px; line-height: 1; }
+  #ajuda img { height: 24px; max-width: 34px; object-fit: contain; }
+  #ajudas { background: rgba(6, 26, 56, .6); justify-content: flex-end; }
+  #ajudas .caixa { position: relative; margin: auto 6px calc(env(safe-area-inset-bottom) + 6px); padding: 12px 1px 2px; text-align: center;
+    border: 13px solid transparent; border-image: url(art/caixa.webp) 34 fill / 13px / 0 stretch; animation: sobe .32s cubic-bezier(.2, 1.2, .45, 1) both; }
+  #ajudas h2 { margin: 0 0 10px; font-size: 23px; line-height: 1; }
+  #a-fechar { position: absolute; right: -16px; top: -18px; width: 48px; height: 48px; min-height: 48px; padding: 0; border: 0; box-shadow: none; background: none; }
+  #a-fechar img { width: 44px; height: 44px; }
+  .ajudas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ajuda { position: relative; display: block; min-height: 0; padding: 0 0 3px; text-align: center; background: none; border: 0; box-shadow: none;
+    border: 8px solid transparent; border-image: url(art/cartao.webp) 32 fill / 10px / 0 stretch; border-radius: 0; }
+  .ajuda canvas { display: block; width: 100%; aspect-ratio: 156 / 74; border-radius: 9px; background: #0b4a74; box-shadow: 0 0 0 1.6px #8a5a33; }
+  .ajuda .linha { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 6px; height: 26px; }
+  .ajuda .linha img { height: 26px; max-width: 26px; object-fit: contain; }
+  .ajuda b { font-size: 16.5px; font-weight: 700; }
+  .ajuda small { display: block; margin-top: 1px; font-size: 13px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
+  .ajuda .certo { position: absolute; right: -10px; top: -10px; display: none; }
+  .ajuda .certo img { width: 30px; height: 30px; }
+  .ajuda[aria-pressed="true"] { border-image-source: url(art/cartao_on.webp); border-image-slice: 36 fill; }
+  .ajuda[aria-pressed="true"] .certo { display: block; animation: estoura .3s cubic-bezier(.2, 1.8, .4, 1) both; }
+  #a-tirar { margin: 10px 0 2px; }
+  .sugere { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 64px; padding: 6px 10px; }
+  .sugere img { width: 40px; height: 48px; object-fit: contain; flex: 0 0 auto; }
+  .sugere b { display: block; font-size: 16px; }
+  .sugere small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.1; color: #6b3f16; }
+  #r-ajuda { margin: 8px auto 0; width: 100%; justify-content: center; border-color: #2f6a12; background: #eaf7d4; }
+  .nota { margin: 8px 0 0; text-align: center; font-size: 13px; font-weight: 500; color: #7a4a1c; }
+
+  /* resultado */
+  #resultado { justify-content: flex-end; }
+  #resultado .papel { margin-top: auto; text-align: center; animation: sobe .38s cubic-bezier(.2, 1.35, .45, 1) both;
+    max-height: none; }
+  @keyframes sobe { from { transform: translateY(105%); } to { transform: none; } }
+  #resultado h2 { margin: 0; font-size: 32px; line-height: 1.1; color: var(--verde);
+    -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
+  #resultado.perdeu h2 { color: #ff8a74; }
+  #r-peixe { display: block; margin: 0 auto; width: 150px; height: 78px; object-fit: contain; }
+  #r-estrelas svg { width: 40px; height: 40px; }
+  #r-estrelas svg.on { animation: estoura .45s cubic-bezier(.2, 1.8, .4, 1) both; }
+  #r-estrelas svg:nth-child(2) { animation-delay: .28s; }
+  #r-estrelas svg:nth-child(3) { animation-delay: .4s; }
+  #r-estrelas svg:nth-child(1) { animation-delay: .16s; }
+  @keyframes estoura { from { transform: scale(0) rotate(-50deg); } to { transform: none; } }
+  #r-tempo { margin: 4px 0 0; font-size: 15px; font-weight: 600; }
+  #r-dica { margin: 6px 0 0; padding: 6px 10px; font-size: 15px; font-weight: 600;
+    background: var(--papel); border-radius: 12px; }
+  #resultado h3 { margin: 10px 0 6px; font-size: 16px; }
+  .voto { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .voto span { width: 48px; flex: 0 0 auto; text-align: left; font-size: 13px; font-weight: 700; }
+  .voto .tres { flex: 1; margin: 0; }
+  .voto button { font-size: 14px; padding: 4px; }
+  #r-chamada { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: #7a4a1c; }
+  #ir { display: block; width: 100%; margin: 0 0 7px; min-height: 50px; }
+  .treino { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .treino span { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.1; }
+  .treino button { min-height: 44px; padding: 4px 14px; }
+  .treino button[aria-pressed="true"] { background: var(--dourado); border-color: var(--tinta); }
+  #r-gostei { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+  #r-gostei svg { width: 20px; height: 20px; fill: none; stroke: var(--tinta); stroke-width: 2.2; }
+  #r-gostei[aria-pressed="true"] { background: #ffd4cc; border-color: var(--coral); }
+  #r-gostei[aria-pressed="true"] svg { fill: var(--coral); }
+  .acoes { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .principal { background: var(--verde); border-color: #2f6a12; color: #fff; font-size: 20px; min-height: 54px;
+    -webkit-text-stroke: 4px #2f6a12; paint-order: stroke fill; }
+  .linha2 { display: flex; gap: 8px; }
+  .linha2 button { flex: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Lagoa da pescaria"></canvas>
+<div id="safe"></div>
+
+<button id="voltar" type="button" aria-label="Voltar para a escolha do peixe" hidden>
+  <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M13.5 4 6 11l7.5 7" fill="none" stroke="#4a2408" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<div id="comeco" class="folha" hidden>
+  <div class="topo">
+    <h1>Laboratório da pesca</h1>
+  </div>
+  <div class="papel">
+    <ul class="regra">
+      <li><img data-art="hold" src="art/hold.webp" alt="Patinha dourada">Siga</li>
+      <li><img data-art="duel_paw_tired" src="art/duel_paw_tired.webp" alt="Patinha azul">Toque rápido</li>
+      <li><img data-art="duel_paw_red" src="art/duel_paw_red.webp" alt="Patinha vermelha">Solte</li>
+    </ul>
+    <button type="button" class="principal" id="ir">Ir para a lagoa</button>
+    <div class="treino" id="treino" role="group" aria-label="Treinar com um peixe">
+      <span>Ou treine com um peixe:</span>
+      <button type="button" data-t="chamar">Chamar</button>
+      <button type="button" data-t="brigar">Brigar</button>
+    </div>
+    <div class="grade" id="grade"></div>
+    <div class="tres quatro" id="dificuldade" role="group" aria-label="Dificuldade e ajuda">
+      <button type="button" data-d="calmo">Calmo</button>
+      <button type="button" data-d="normal">Normal</button>
+      <button type="button" data-d="bravo">Bravo</button>
+      <button type="button" id="ajuda" aria-label="Escolher uma ajuda"><img alt="" hidden><span>Ajuda</span></button>
+    </div>
+    <p class="nota">As partidas ficam guardadas aqui para afinar a dificuldade.</p>
+  </div>
+</div>
+
+<div id="resultado" class="folha" hidden>
+  <div class="papel" role="dialog" aria-labelledby="r-titulo">
+    <h2 id="r-titulo"></h2>
+    <img id="r-peixe" alt="">
+    <div class="estrelas" id="r-estrelas"></div>
+    <p id="r-tempo"></p>
+    <p id="r-chamada"></p>
+    <p id="r-dica"></p>
+    <button type="button" class="sugere" id="r-ajuda" hidden><img alt=""><span><b></b><small></small></span></button>
+    <h3>Como foi?</h3>
+    <div class="voto" id="voto-chamar">
+      <span>Chamar</span>
+      <div class="tres" id="r-voto-chamar" role="group" aria-label="Como foi chamar?">
+        <button type="button" data-v="facil">Fácil</button>
+        <button type="button" data-v="medida">Na medida</button>
+        <button type="button" data-v="dificil">Difícil</button>
+      </div>
+    </div>
+    <div class="voto">
+      <span>Brigar</span>
+      <div class="tres" id="r-voto" role="group" aria-label="Como foi brigar?">
+        <button type="button" data-v="facil">Fácil</button>
+        <button type="button" data-v="medida">Na medida</button>
+        <button type="button" data-v="dificil">Difícil</button>
+      </div>
+    </div>
+    <button type="button" id="r-gostei" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.8 2.5 12.4 2.5 8.8A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 9.5 1.8c0 3.600-2.5 7-9.500 11.7Z" stroke-linejoin="round"/></svg>
+      Gostei
+    </button>
+    <div class="acoes">
+      <button type="button" class="principal" id="r-denovo">De novo</button>
+      <div class="linha2">
+        <button type="button" id="r-outro">Outro peixe</button>
+        <button type="button" id="r-mais">Mais difícil</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="ajudas" class="folha" hidden>
+  <div class="caixa" role="dialog" aria-labelledby="a-titulo">
+    <h2 id="a-titulo">Leve uma ajuda</h2>
+    <button type="button" id="a-fechar" aria-label="Fechar"><img data-art="fechar" src="art/fechar.webp" alt=""></button>
+    <div class="ajudas" id="a-grade"></div>
+    <button type="button" id="a-tirar">Ir sem ajuda</button>
+  </div>
+</div>
+
+<script src="art.js"></script>
+<script src="ajudas.js"></script>
+<script src="motor.js"></script>
+<script src="lago.js"></script>
+<script src="tiro.js"></script>
+<script src="banca.js"></script>
+<script src="demos.js"></script>
+<script src="lagoa.js"></script>
+<script src="tela.js"></script>
+</body>
+</html>

@@ -59,6 +59,7 @@ var _count_pill: Panel
 var _count_label: Label
 var _sparks: Array[TextureRect] = []
 var _coins_target: int = -1  # valor para onde o número está contando (-1 = ainda não mostrou)
+var _coins_held := 0  # já pagas e ainda voando: só entram no número quando chegam
 var _coins_shown: int = 0
 var _count_tween: Tween
 var _row2_right: Control
@@ -245,7 +246,7 @@ func refresh(animate: bool = true) -> void:
 	var gear_x := GEAR_POS.x if coins else FACE_POS.x - 6.0 - GEAR_SIZE.x
 	settings_button.position.x = gear_x - (GEAR_HIT.x - GEAR_SIZE.x) / 2.0
 	dev_button.position = Vector2(gear_x - 2.0, 52.0)
-	_set_coins(GameState.coins, animate)
+	_set_coins(GameState.coins - _coins_held, animate)
 
 
 ## O rostinho só existe depois da primeira refeição (ou já Filhotinho) e chega com um pulo. Devolve true se chegou agora.
@@ -400,6 +401,28 @@ func _set_coins(value: int, animate: bool) -> void:
 ## Centro da pílula de moedas na tela: as moedas do `CollectFx` voam até aqui.
 func coins_target() -> Vector2:
 	return coins_label.get_global_rect().get_center()
+
+
+## Antes de pagar um prêmio que vai voar: estas moedas só entram no número quando chegarem.
+func hold_coins(amount: int) -> void:
+	_coins_held += maxi(amount, 0)
+
+
+## Uma moedinha chegou à pílula, com a parte dela.
+func release_coins(part: int) -> void:
+	_coins_held = maxi(0, _coins_held - part)
+	_set_coins(GameState.coins - _coins_held, false)
+	if Motion.reduced:
+		return
+	coins_pill.pivot_offset = coins_pill.size / 2.0
+	_anim.run(&"coin", 130, func(p: float) -> void:
+		coins_pill.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [1.0, 1.12, 1.0], p)))
+
+
+## Fim ou corte da dança: o número certo na hora.
+func release_all() -> void:
+	_coins_held = 0
+	_set_coins(GameState.coins, false)
 
 
 ## O prêmio chegou à pílula: brilho dourado curto, independente da contagem das moedas.

@@ -23,6 +23,10 @@ signal quest_completed(id: String)
 ## O jogador deu ao Tiro um item pedido para crescer; `advanced` = a entrega também concluiu o passo da história.
 signal keepsake_given(item: String, advanced: bool)
 signal chapter_completed(index: int)
+## Um prêmio entrou na fila de espera; a lista foi pega; a caixinha do capítulo foi aberta (GameState).
+signal prize_ready(entry: Dictionary)
+signal prizes_taken(result: Dictionary)
+signal chapter_box_opened(result: Dictionary)
 ## Subiu de nível; `rewards` já foi entregue (soma dos níveis atingidos).
 signal level_up(level: int, rewards: Dictionary)
 ## O desejo do Tiro mudou (chegou um novo ou foi atendido).

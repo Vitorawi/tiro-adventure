@@ -100,7 +100,7 @@ func _fresh(hour: int, with_meal: bool, phase: String = "puppy") -> void:
 
 
 func _hide_cards() -> void:
-	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony", "_quest_reward"]:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
 		var layer: Variant = main.get(member)
 		if layer is CanvasLayer:
 			(layer as CanvasLayer).hide()

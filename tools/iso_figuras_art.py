@@ -1,4 +1,6 @@
-"""Gera os bonecos ilustrados das salas (atlas + JSON) a partir das folhas em tools/art/casa_iso/fonte/.
+"""Gera os bonecos ilustrados do Tiro nas salas (atlas + JSON) a partir das folhas em tools/art/casa_iso/fonte/.
+
+A Laís é desenhada quadro a quadro: tools/iso_pessoa_art.py.
 
 Uso: py -X utf8 tools/iso_figuras_art.py [--debug]
   --debug grava em build/iso_figuras/ a sobreposição colorida das máscaras e o boneco parado x desenho.
@@ -22,7 +24,6 @@ DEBUG_DIR = ROOT / "build" / "iso_figuras"
 DEBUG = "--debug" in sys.argv
 
 DOG_HEIGHT_PX = 240          # altura do cachorro parado no atlas
-LAIS_HEIGHT_PX = 300
 ATLAS_W = 1024
 PAD = 5
 
@@ -32,7 +33,6 @@ GAIT = {
     "young": {"height": 75, "stride": 36, "lift": 5.0, "bob": 1.5},
     "mocinho": {"height": 80, "stride": 42, "lift": 5.5, "bob": 1.4},
     "adult": {"height": 84, "stride": 42, "lift": 5.5, "bob": 1.4},
-    "lais": {"height": 122, "stride": 56, "lift": 6.0, "bob": 1.6},
 }
 SQUASH = 0.58
 STANCE = 0.58
@@ -150,18 +150,6 @@ def shifted(img, dx, dy):
     return out
 
 
-def piece_on_canvas(piece_name, size, mapping):
-    """Peça da folha da Laís registrada no desenho inteiro (escala + um ponto)."""
-    x, y, w, h = FIG["lais"]["pieces"][piece_name]
-    piece = clear_hidden(sheet(FIG["lais"]["sheet"]).crop((x, y, x + w, y + h)))
-    fx, fy = mapping["from"]
-    tx, ty = mapping["to"]
-    sx, sy = mapping["sx"], mapping["sy"]
-    # AFFINE do PIL: destino -> origem.
-    return piece.convert("RGBa").transform(
-        size, Image.AFFINE, (1 / sx, 0, fx - tx / sx, 0, 1 / sy, fy - ty / sy), Image.BICUBIC).convert("RGBA")
-
-
 # --- montagem de uma vista ----------------------------------------------------
 
 class Part:
@@ -210,7 +198,7 @@ def connected(mask, solid_mask, seed):
     return mul(mask, dilate(work.point(lambda v: 255 if v == 128 else 0), 2))
 
 
-def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
+def build_view(draw, spec, order, *, body_name="body"):
     """Recorta `draw` nas partes descritas em `spec` (nome -> {poly, body_cut, ...}); `order` de trás p/ frente.
 
     Devolve dict nome -> Part, com o corpo (`body_name`), as partes e, nas pernas longe, a camada escondida
@@ -224,7 +212,7 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
         if name == body_name or name not in spec or "poly" not in spec[name]:
             continue
         cores[name] = poly_mask(size, spec[name]["poly"])
-    raise_cut = 16 if piece_fill is None else 0
+    raise_cut = 16
     cuts = {n: below_line(size, [[x, y - raise_cut] for x, y in spec[n]["body_cut"]]) for n in cores
             if "body_cut" in spec[n]}
 
@@ -246,52 +234,11 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
         elif name == "head" and "pivot" in spec[name]:
             px, py = spec[name]["pivot"]
             tips[name] = mul(solid, union(box_mask(px + 40, 0, size[0], py + 40), box_mask(0, 0, size[0], py - 90)))
-        elif name.startswith("arm") and piece_fill is not None:
-            py = spec[name]["pivot"][1]
-            outside_torso = piece_fill.getchannel("A").point(lambda v: 255 if v < 60 else 0)
-            tips[name] = mul(mul(solid, outside_torso), box_mask(0, py + 20, size[0], size[1]))
-    head_core = cores.get("head", empty)
     grow(cores, tips, empty, 16)
-    grow(cores, limbs, empty, 90 if piece_fill is None else 7)
+    grow(cores, limbs, empty, 90)
     head_core = cores.get("head", empty)
-    cloth = {}
-    if piece_fill is not None:
-        # Laís: a perna só leva calça e tênis; o braço nunca leva calça (nada de fio de cabelo ou retalho solto).
-        r, g, b = draw.convert("RGB").split()
-        blue = ImageChops.subtract(b, r).point(lambda v: 255 if v > 18 else 0)
-        light = mul(mul(r.point(lambda v: 255 if v > 150 else 0), g.point(lambda v: 255 if v > 135 else 0)),
-                    b.point(lambda v: 255 if v > 118 else 0))
-        jeans = erode(dilate(union(blue, light), 1), 1)
-        for name in cores:
-            if name.startswith("leg"):
-                ankle = poly_mask(size, [[0, spec[name]["paw"] - 24], [size[0], spec[name]["paw"] - 24],
-                                         [size[0], size[1]], [0, size[1]]])
-                hair = ImageChops.subtract(r, b).point(lambda v: 255 if v > 45 else 0)
-                cloth[name] = union(minus(dilate(jeans, 4), hair), ankle)
-            elif name.startswith("arm"):
-                cloth[name] = minus(solid, dilate(ImageChops.subtract(b, r).point(lambda v: 255 if v > 6 else 0), 1))
-            if name in cloth:
-                cores[name] = mul(cores[name], cloth[name])
-            if name.startswith("arm"):  # só pele e o contorno dela: cabelo não vai com o braço
-                skin = mul(r.point(lambda v: 255 if v > 168 else 0), b.point(lambda v: 255 if v > 50 else 0))
-                skin = dilate(erode(dilate(erode(skin, 1), 1), 0), 1)
-                skin = erode(dilate(skin, 5), 5)
-                cloth[name] = mul(cloth[name], dilate(skin, round(size[1] / 170)))
-                cores[name] = mul(cores[name], cloth[name])
-            if name.startswith("arm"):  # abertura: tufos de cabelo e linguetas finas ficam com o tronco
-                slim = round(size[1] / 130)
-                opened = dilate(erode(cores[name], slim), slim + 1)
-                cores[name] = mul(cores[name], opened)
-                cloth[name] = mul(cloth[name], dilate(opened, 3))
-    cover = {n: mul(dilate(c, 3), cloth[n]) if n in cloth else dilate(c, 3) for n, c in cores.items()}
+    cover = {n: dilate(c, 3) for n, c in cores.items()}
     remove_core = {n: dilate(c, 1) for n, c in cores.items()}
-    for n in cores:
-        if n.startswith("arm"):  # o contorno escuro do braço não fica para trás no tronco
-            cover[n] = dilate(cover[n], 2)
-            remove_core[n] = dilate(remove_core[n], 2)
-            if n in cloth:
-                cover[n] = mul(cover[n], cloth[n])
-                remove_core[n] = mul(remove_core[n], cloth[n])
 
     any_cover = empty
     for n in cores:
@@ -313,14 +260,12 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
     removal = empty
     for name, core in cores.items():
         info = spec[name]
-        kind = "leg" if name.startswith("leg") else ("arm" if name.startswith("arm") else "rigid")
+        kind = "leg" if name.startswith("leg") else "rigid"
         rm = remove_core[name]
         if name in cuts:
             rm = mul(rm, cuts[name])
         if kind == "rigid" and not name.startswith("ear"):
             rm = minus(rm, dilate(body_only, 4 if name == "tail" else 2))
-        elif kind == "arm":
-            rm = minus(dilate(remove_core[name], 1), dilate(body_only, 1))
         removal = union(removal, rm)
 
         hidden_by = front_of(name)
@@ -336,7 +281,7 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
             up = empty
             for step in range(2, 28, 2):
                 up = union(up, ImageChops.offset(visible, 0, -step))
-            up = mul(minus(minus(mul(up, solid), cuts[name]), hidden_by), cloth.get(name, solid))
+            up = minus(minus(mul(up, solid), cuts[name]), hidden_by)
             visible = union(visible, up)
         layer = with_alpha(draw, soft_out(visible))
         if kind == "leg" and name in cuts:
@@ -349,11 +294,6 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
         elif hidden.getbbox() and name in ("head", "tail"):
             fill = extend_fill(draw, source, mul(hidden, solid), 14)
             layer = Image.alpha_composite(fill, layer)
-        if kind in ("arm", "leg") and piece_fill is not None:
-            slim = round(size[1] / 150)
-            alpha = layer.getchannel("A")
-            opened = dilate(erode(alpha, slim), slim + 1)
-            layer.putalpha(ImageChops.darker(alpha, opened))
         parts[name] = Part(name, layer, kind)
         src_name = info.get("copy") or info.get("under_copy")
         if src_name:
@@ -372,29 +312,14 @@ def build_view(draw, spec, order, *, body_name="body", piece_fill=None):
     for name in cores:
         if not name.startswith("leg"):
             under_parts = union(under_parts, remove_core[name])
-        elif piece_fill is None and name in cuts and order.index(name) > order.index(body_name):
+        elif name in cuts and order.index(name) > order.index(body_name):
             # barriga: a faixa logo abaixo do corte da perna da frente continua com pelo (sem degrau quando ela sai)
             lower = below_line(size, [[x, y - raise_cut + 26] for x, y in spec[name]["body_cut"]])
             under_parts = union(under_parts, minus(mul(remove_core[name], cuts[name]), lower))
     fill_region = mul(mul(removal, solid), under_parts)
     if fill_region.getbbox():
-        under = extend_fill(draw, mul(body_only, solid), fill_region, 14 if piece_fill is None else 4)
-        if piece_fill is not None:
-            under = Image.alpha_composite(under, with_alpha(piece_fill, fill_region))
+        under = extend_fill(draw, mul(body_only, solid), fill_region, 14)
         body = Image.alpha_composite(under, body)
-
-    if piece_fill is not None:
-        # Laís: fios soltos e contornos finos que sobram em volta das mãos e da cintura (sem o braço viram riscos).
-        near = empty
-        for name in cores:
-            if name.startswith("arm"):
-                near = union(near, dilate(cores[name], round(size[1] / 40)))
-        hips = min(spec[n]["pivot"][1] for n in cores if n.startswith("arm")) + 20
-        near = union(near, box_mask(0, hips, size[0], size[1]))
-        slim = round(size[1] / 150)
-        alpha = body.getchannel("A")
-        opened = dilate(erode(alpha.point(lambda v: 255 if v > 90 else 0), slim), slim + 1)
-        body.putalpha(ImageChops.darker(alpha, union(opened, ImageChops.invert(near))))
 
     # a cabeça perde as orelhas
     ear_names = [n for n in cores if n.startswith("ear")]
@@ -553,7 +478,6 @@ def leg_data(name, spec, paws, foot, scale, need):
 
 
 DOG_PHASE = {"leg_nf": 0.0, "leg_fh": 0.02, "leg_ff": 0.5, "leg_nh": 0.52}
-LAIS_PHASE = {"leg_near": 0.0, "leg_far": 0.5, "leg_r": 0.0, "leg_l": 0.5}
 
 
 def finish(body_build, views_meta, poses_meta, height_units):
@@ -661,76 +585,11 @@ def build_dog(name, who, sheet_name, atlases_extra=None):
     return layers, meta
 
 
-def build_lais():
-    fig = FIG["lais"]
-    layers = {}
-    meta = {"views": {}, "poses": {}, "compose": {}}
-
-    def piece(name):
-        x, y, w, h = fig["pieces"][name]
-        return clear_hidden(sheet(fig["sheet"]).crop((x, y, x + w, y + h)))
-
-    full = piece("full_se")
-    box = full.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-    draw_h = box[3] - box[1]
-    scale = LAIS_HEIGHT_PX / draw_h
-    need = gait_need("lais", draw_h)
-    for view_name, view in fig["views"].items():
-        draw = piece(view["full"])
-        torso = piece_on_canvas(view["torso"], draw.size, view["torso_map"])
-        spec = {k: v for k, v in view.items() if isinstance(v, dict) and k != "torso_map"}
-        order = view["order"]
-        for name, info in spec.items():
-            if name.startswith("leg"):
-                info["paw_seed"] = tuple(info["paw_point"])
-        parts = build_view(draw, spec, order, piece_fill=torso)
-        if "blink" in order:
-            closed = piece(view["closed"])
-            closed_canvas = Image.new("RGBA", draw.size, (0, 0, 0, 0))
-            closed_canvas.paste(closed, (0, 0))
-            parts["blink"] = Part("blink", eye_patch(draw, closed_canvas, view["eyes"]), "blink")
-        foot = view["foot"]
-        entries = []
-        for part_name in order:
-            part = parts[part_name]
-            key = f"{view_name}/{part_name}"
-            layers[key] = part.img
-            entry = {"name": part_name, "key": key, "kind": part.kind}
-            info = spec.get(part_name, {})
-            if "pivot" in info:
-                entry["pivot"] = scaled_point(info["pivot"], foot, scale)
-            if part_name.startswith("leg"):
-                top = min(info["top"], info["paw"] - need)
-                entry["top"] = round((top - foot[1]) * scale, 2)
-                entry["paw"] = round((info["paw"] - foot[1]) * scale, 2)
-                entry["paw_point"] = scaled_point(info["paw_point"], foot, scale)
-                entry["phase"] = LAIS_PHASE[part_name]
-            if part_name.startswith("arm"):
-                # braço ao contrário da perna do mesmo lado
-                side = part_name[4:]
-                entry["phase"] = LAIS_PHASE.get("leg_" + side, 0.0) + 0.5
-            entries.append(entry)
-        meta["views"][view_name] = {"parts": entries, "foot": foot}
-        meta["compose"][view_name] = (draw, foot)
-
-    for pose_name, pose in fig["poses"].items():
-        draw = piece(pose["piece"])
-        b = draw.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-        foot = pose.get("foot", [(b[0] + b[2]) // 2, b[3] - 12])
-        key = f"{pose_name}/body"
-        layers[key] = draw
-        meta["poses"][pose_name] = {"parts": [{"name": "body", "key": key, "kind": "rigid"}], "foot": foot,
-                                    "mirror": False, "view": "se"}
-        meta["compose"][pose_name] = (draw, foot)
-    meta["scale"] = scale
-    return layers, meta
-
-
 def pack_bodies(built):
     """`built` = {corpo: (layers, meta)}; corpos de `built` que dividem retângulos são empacotados juntos."""
     atlases = {}
     result = {}
-    groups = [["puppy"], ["young", "adult"], ["lais"]]
+    groups = [["puppy"], ["young", "adult"]]
     for group in groups:
         metas = [built[g][1] for g in group]
         scale = metas[0]["scale"]
@@ -829,7 +688,6 @@ def main():
     # adulto: mesma folha com outra pelagem, mesmos recortes
     built["adult"] = build_dog("adult", "jovem", FIG["adulto"]["sheet"])
     built["adult"][1]["scale"] = built["young"][1]["scale"]
-    built["lais"] = build_lais()
     atlases, packed = pack_bodies(built)
     atlases["mocinho"] = Image.blend(atlases["young"], atlases["adult"], FIG["mocinho"]["amount"])
     packed["mocinho"] = packed["young"]
@@ -837,11 +695,11 @@ def main():
 
     data = {"_leia": "Gerado por tools/iso_figuras_art.py; não editar à mão. Coordenadas em px do atlas, contadas "
                      "a partir dos pés.", "stance": STANCE, "bodies": {}}
-    for body in ("puppy", "young", "mocinho", "adult", "lais"):
+    for body in ("puppy", "young", "mocinho", "adult"):
         _layers, meta = built[body]
         pos, boxes, scale = packed[body]
         entry = {"atlas": f"res://assets/sprites/characters/iso/{body}.png",
-                 "height_px": DOG_HEIGHT_PX if body != "lais" else LAIS_HEIGHT_PX}
+                 "height_px": DOG_HEIGHT_PX}
         entry.update(GAIT[body])
         entry["views"] = {}
         entry["poses"] = {}

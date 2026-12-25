@@ -52,53 +52,60 @@ func _run() -> void:
 	state.get("progress").seen.intro = true
 	state.call("_mark_all_seen")
 	state.call("dev_restart_routines")
-	# Três descrições atuais: não depende da diária sorteada no dia.
+	# As coisas do dia: três diárias num pedido só, com os passos na tela.
+	state.call("dev_jump_to_chapter", 18)
+	state.call("dev_restart_routines")
+	state.call("take_prizes")
+	state.call("open_chapter_box")
+	(state.get("news") as Array).clear()
 	state.call("routine_ids", "daily")
 	state.get("progress").routines.daily.ids = ["harvest", "cook", "order"]
 	state.get("progress").routines.daily.claimed = {}
 	state.get("progress").routines.daily.base = state.get("progress").stats.duplicate()
+	state.call("_changed")
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	Motion.reduced = true
 	await frames()
 	main.call("show_screen", &"tasks")
 	await frames()
-	var tasks: Control = main.find_child("TasksScreen", true, false)
-	tasks.call("choose_group", "timed")
-	await frames()
-	var daily: Control = tasks.find_child("Routines_daily", true, false)
-	check(daily != null, "seção diária existe")
-	if daily:
-		print("LISTS: altura diária = ", daily.size.y)
-		check(daily.size.y < 300, "três diárias e título ocupam menos de 300 px")
-		tasks.call("choose_routine_detail", "daily", "harvest")
-		await frames()
-		check(has_text(tasks.find_child("RoutineDetail_daily_harvest", true, false), "Colha os canteiros do sítio."), "instrução inteira preservada no detalhe")
-		tasks.call("choose_routine_detail", "daily", "harvest")
-		await frames()
-		daily = tasks.find_child("Routines_daily", true, false)
-		check(daily.find_children("*", "RingProgress", true, false).size() == 3, "três anéis de progresso")
+	var page: Control = main.find_child("MissionPage", true, false)
+	page.call("show_request", "today")
+	await create_timer(0.4).timeout
+	var card: Dictionary = page.get("_content")
+	check(card.key == "today" and (card.slots as Array).size() == 3, "três diárias, três selos: %s" % str(card.key))
+	for i in 3:
+		var label := str(state.call("routine_data", "daily", ["harvest", "cook", "order"][i]).name)
+		check(card.slots.size() == 3 and str(card.slots[i].text) == label, "instrução inteira preservada: " + label)
+	var reward := 0
 	for id: String in state.call("routine_ids", "daily"):
 		var goal: Dictionary = state.call("routine_data", "daily", id).goal
+		reward += int(state.call("routine_data", "daily", id).rewards.coins)
 		state.get("progress").stats[goal.key] = state.get("progress").stat(goal.key) + int(state.call("routine_target", "daily", id))
 	state.call("_changed")
 	await frames()
-	check(main.find_child("ClaimAllRoutines", true, false) != null, "Pegar tudo com várias prontas")
-	check(primary_count(tasks) == 0 and main.find_child("ClaimAllRoutines", true, false).theme_type_variation == &"SmallGoButton", "Pegar tudo pequeno no HUD, sem principal repetido")
-	state.set("xp", 0)
+	state.call("_queue_prize", {"id": "test:extra", "npc": "lais", "rewards": {"coins": 3}})
+	state.call("_changed")
+	await frames()
+	main.set("_modal_queue", [] as Array[Callable])
+	for member: String in ["_celebration", "_welcome", "_growth_ceremony", "_walk_result"]: main.get(member).hide()
+	page.call("show_request", "prizes")
+	await create_timer(0.5).timeout
+	card = page.get("_content")
+	check(card.btn_text == "Pegar tudo" and card.key == "*", "várias prontas: Pegar tudo (%s)" % str(card.btn_text))
 	var before: int = state.get("coins")
-	var reward := 0
-	for id: String in state.call("routine_ids", "daily"):
-		reward += int(state.call("routine_data", "daily", id).rewards.coins)
-	events.items_gained.connect(func(_items: Dictionary, coins: int, _origin: Vector2) -> void: gains += coins)
-	var claim: Button = main.find_child("ClaimAllRoutines", true, false)
-	if claim: claim.pressed.emit()
+	var gained := [0]
+	events.items_gained.connect(func(_items: Dictionary, coins: int, _origin: Vector2) -> void: gained[0] += coins)
+	var waiting := 0
+	for entry: Dictionary in state.call("prizes_waiting"):
+		waiting += int(entry.rewards.get("coins", 0))
+	var balloon := page.find_child("MissionBalloon", true, false)
+	balloon.action.emit("claim")
 	await create_timer(0.1).timeout
 	await frames()
-	check(state.get("coins") == before + reward, "Pegar tudo paga exatamente as três diárias")
-	check(gains == reward, "CollectFx recebe as moedas exatas")
-	check(tasks.find_child("Routine_daily_harvest", true, false) == null, "linha recebida sai da lista")
-	check(main.find_child("ClaimAllRoutines", true, false) == null, "ação some após receber")
+	check(state.get("coins") == before + waiting and waiting >= reward + 3, "Pegar tudo paga exatamente o que esperava")
+	check(gained[0] == waiting, "o voo recebe as moedas exatas")
+	check((state.call("prizes_waiting") as Array).is_empty() and page.get("_content").key != "today", "o que foi recebido sai da tela")
 	var after: int = state.get("coins")
 	check(state.call("claim_routine", "daily", "harvest") != "" and state.get("coins") == after, "não duplica prêmio")
 	# Mochila: quantidade zero, depósito, categorias, Novo e reabertura.

@@ -42,6 +42,8 @@ var walks: Dictionary = {}
 var friends: Dictionary = {}
 ## Pesca (data/fishing.json): catálogo de varas, iscas, peixes, peças e lendas (o motor lê lake_fishing.json).
 var fishing: Dictionary = {}
+## Desenho da horta (data/farm_art.json, gerado por tools/horta_art.py): fases e medidas de cada planta.
+var farm_art: Dictionary = {}
 ## Coragem do Tiro (data/courage.json): degraus, fontes de pontos e avisos.
 var courage: Dictionary = {}
 ## Passear junto (data/leash.json): regras do minijogo, sustos e eventos de história.
@@ -60,6 +62,8 @@ var cooking: Dictionary = {}
 var dish_art: Dictionary = {}
 ## Cenas com personagem no topo das estações, da carroça e da banca (data/stage.json): fundo, personagem, falas.
 var stage: Dictionary = {}
+## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
+var quest_art: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
 var dishes: Dictionary = {}
 var recipe_book: Dictionary = {}
@@ -203,14 +207,20 @@ func fishing_problems() -> Array[String]:
 	return problems
 
 
-## Pesca v2 (lagoa viva): textos e fundo de cada peixe, peças, lendas e golpes do motor.
+## Lagoa viva: textos e fundo de cada peixe, a dança e a briga de cada um no motor, ajudas e lendas.
 func _lake_problems(problems: Array[String]) -> void:
 	var lake := LakeFishing.data()
-	var moves: Dictionary = lake.get("moves", {})
 	var pieces: Dictionary = fishing.get("pieces", {})
-	var likes := ["hops", "near_top", "still_plants", "slow_rise", "still_wood", "still_bottom", "still_then_pull", "drag_bottom",
-			"fast_side", "still_rock", "flee", "fast_flee"]
+	var helps: Dictionary = lake.get("helps", {})
+	var dances: Dictionary = lake.get("call", {}).get("fish", {})
+	var fights: Dictionary = lake.get("duel", {}).get("fish", {})
 	var fish: Dictionary = fishing.get("fish", {})
+	var legends: Dictionary = fishing.get("legends", {})
+	for id: String in fish.keys() + legends.keys():
+		if not dances.has(id):
+			problems.append("lake_fishing: sem dança para " + id)
+		if (fights.get(id, {}).get("rounds", []) as Array).is_empty():
+			problems.append("lake_fishing: sem briga para " + id)
 	for fish_id: String in fish:
 		var def: Dictionary = fish[fish_id]
 		for key: String in ["nick", "tip_call", "tip_fight", "says", "fact"]:
@@ -222,26 +232,23 @@ func _lake_problems(problems: Array[String]) -> void:
 			problems.append("fishing: hora inválida em " + fish_id)
 		if str(def.get("piece", "")) != "" and not pieces.has(str(def.piece)):
 			problems.append("fishing: peça inexistente em " + fish_id)
-		if str(def.get("likes", "")) not in likes:
-			problems.append("fishing: jeito inválido em " + fish_id)
-		if not moves.has(str(def.get("move", ""))):
-			problems.append("fishing: golpe inexistente em " + fish_id)
+		if str(dances.get(fish_id, {}).get("band", "")) != str(def.get("zone", "")):
+			problems.append("lake_fishing: fundo diferente do catálogo em " + fish_id)
 		if int(def.get("rarity", -1)) not in [0, 1, 2, 3]:
 			problems.append("fishing: raridade inválida em " + fish_id)
-		if not lake.get("species", {}).has(fish_id):
-			problems.append("lake_fishing: sem números para " + fish_id)
 	if (lake.get("rarity", {}).get("weights", []) as Array).size() != 4:
 		problems.append("lake_fishing: a raridade pede quatro pesos")
 	for piece_id: String in pieces:
 		if not fishing.get("rods", {}).has(str(pieces[piece_id].get("rod", ""))):
-			problems.append("fishing: peça sem vara " + piece_id)
-	var legends: Dictionary = fishing.get("legends", {})
+			problems.append("fishing: ajuda sem vara " + piece_id)
+		if not helps.has(piece_id) or str(helps[piece_id].name) != str(pieces[piece_id].get("name", "")):
+			problems.append("lake_fishing: ajuda diferente do catálogo " + piece_id)
 	for legend_id: String in legends:
 		if not fish.has(str(legends[legend_id].get("species", ""))):
 			problems.append("fishing: lenda sem espécie " + legend_id)
-		var phases: Array = lake.get("legend_phases", {}).get(legend_id, [])
-		if phases.size() != 3 or phases.any(func(move: Variant) -> bool: return not moves.has(str(move))):
-			problems.append("lake_fishing: fases inválidas de " + legend_id)
+		for key: String in ["nick", "tip_call", "tip_fight", "says"]:
+			if str(legends[legend_id].get(key, "")) == "":
+				problems.append("fishing: %s sem %s" % [legend_id, key])
 	if (lake.get("levels", []) as Array).size() != (fishing.get("levels", []) as Array).size():
 		problems.append("lake_fishing: níveis diferentes do catálogo")
 
@@ -607,6 +614,7 @@ func _init() -> void:
 	walks = _load("res://data/walks.json")
 	friends = _load("res://data/friends.json")
 	fishing = _load("res://data/fishing.json")
+	farm_art = _load("res://data/farm_art.json")
 	courage = _load("res://data/courage.json")
 	leash = _load("res://data/leash.json")
 	leash_course = _load("res://data/leash_course.json")
@@ -618,6 +626,7 @@ func _init() -> void:
 	cooking = _load("res://data/cooking.json")
 	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
+	quest_art = _load("res://data/quest_art.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
 	album = _load("res://data/album.json")
@@ -757,14 +766,32 @@ func need_color(id: String) -> Color:
 	return Color.from_string(needs.get(id, {}).get("color", ""), Color(0.45, 0.8, 0.4))
 
 
-## Sprite da planta madura no canteiro.
-func crop_texture(crop_id: String) -> Texture2D:
-	return _texture(crops.get(crop_id, {}).get("sprite", ""))
+## Planta no canteiro numa das quatro fases (1 a 4) e o legume inteiro, já colhido.
+func crop_stage_texture(crop_id: String, stage: int) -> Texture2D:
+	return _texture("res://assets/sprites/areas/farm/horta/p_%s_%d.png" % [crop_id, clampi(stage, 1, 4)])
 
 
-## Sprites gerais do sítio (ex.: "sprout" = broto crescendo).
-func farm_texture(key: String) -> Texture2D:
-	return _texture(farm.get(key, ""))
+func produce_texture(crop_id: String) -> Texture2D:
+	return _texture("res://assets/sprites/ui/horta/v_%s.png" % crop_id)
+
+
+## Toda cultura do jogo precisa de desenho e medidas na horta.
+func farm_art_problems() -> Array[String]:
+	var result: Array[String] = []
+	for crop_id: String in crops:
+		var data: Dictionary = farm_art.get("crops", {}).get(crop_id, {})
+		if data.is_empty():
+			result.append("farm_art: sem medidas para " + crop_id)
+			continue
+		for key: String in ["stages", "base", "lip"]:
+			if (data.get(key, []) as Array).size() != 4:
+				result.append("farm_art: %s sem as quatro fases em %s" % [crop_id, key])
+		for stage in range(1, 5):
+			if crop_stage_texture(crop_id, stage) == null:
+				result.append("farm_art: falta o desenho %s fase %d" % [crop_id, stage])
+		if produce_texture(crop_id) == null:
+			result.append("farm_art: falta o legume " + crop_id)
+	return result
 
 
 func _texture(path: String) -> Texture2D:
@@ -955,6 +982,46 @@ func ensure_dish(id: String) -> bool:
 
 
 ## Problemas do dishes.json (lista vazia = coerente): itens, ordem, regras, duplas e pratos com nome.
+## Problemas das frases e donos das missões (lista vazia = coerente): o que cada caixinha abre, as novidades
+## anunciadas, o dono das semanais e das medalhas e o destino dos desafios da vovó.
+func mission_problems() -> Array[String]:
+	var problems: Array[String] = []
+	var chapters: Array = progression.get("chapters", [])
+	for index in mini(17, chapters.size()):
+		var opens: Dictionary = chapters[index].get("opens", {})
+		var text := str(opens.get("text", ""))
+		if text == "" or text.length() > 22:
+			problems.append("chapters[%d].opens: texto vazio ou com mais de 22 letras" % index)
+		if not ResourceLoader.exists(str(opens.get("icon", ""))):
+			problems.append("chapters[%d].opens: ícone inexistente %s" % [index, opens.get("icon", "")])
+	var texts: Dictionary = progression.get("news", {}).get("text", {})
+	if texts.is_empty():
+		problems.append("news.text vazio")
+	for key: String in texts:
+		var kind := key.get_slice(":", 0)
+		var id := key.get_slice(":", 1)
+		var known := false
+		match kind:
+			"place": known = worlds.get(id.get_slice("/", 0), {}).get("places", {}).has(id.get_slice("/", 1))
+			"walk": known = walks.get("walks", {}).has(id)
+			"npc": known = npcs.has(id)
+			"feature": known = progression.get("features", {}).has(id)
+			"personality": known = id == "revealed"
+		if not known:
+			problems.append("news.text: chave desconhecida " + key)
+	for id: String in routines.get("weekly", {}).get("missions", {}):
+		if not npcs.has(str(routines.weekly.missions[id].get("npc", ""))):
+			problems.append("routines.weekly.%s: npc desconhecido" % id)
+	for id: String in week_routine.get("lines", {}):
+		var npc := str(week_routine.lines[id].get("npc", ""))
+		if npc != "tiro" and not npcs.has(npc):
+			problems.append("week_routine.lines.%s: npc desconhecido" % id)
+	for entry: Dictionary in week_story.get("days", []):
+		if int(entry.get("chapter", 0)) < 1 or (entry.get("go", {}) as Dictionary).is_empty():
+			problems.append("week_story.days (%s): falta chapter ou go" % entry.get("counter", ""))
+	return problems
+
+
 ## Problemas do stage.json (lista vazia = coerente): arquivos de arte e falas mínimas de cada cena.
 func stage_problems() -> Array[String]:
 	var problems: Array[String] = []

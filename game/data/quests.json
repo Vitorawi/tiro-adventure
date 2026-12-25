@@ -102,6 +102,7 @@
     "npc": "lais",
     "name": "Um presente na mochila",
     "dialogue": "Deixei um presente para ele na sua mochila. Dá uma olhada!",
+    "bye": "Agora cabe tudo!",
     "goals": [
       {
         "type": "stat",
@@ -146,7 +147,6 @@
   },
   "lais_growth": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "Como ele cresce",
     "dialogue": "Ele comeu a papinha que vocês fizeram! Olha como ele está mudando.",
@@ -170,6 +170,7 @@
     "npc": "bloblo",
     "name": "A primeira horta",
     "dialogue": "Plante cenoura e batata. Crescem rapidinho!",
+    "bye": "Que lindas! Obrigada.",
     "goals": [
       {
         "type": "stat",
@@ -222,6 +223,7 @@
     "npc": "lais",
     "name": "Um peixinho para o Tiro",
     "dialogue": "Filhote cresce comendo de tudo um pouquinho. Peixe faz bem para os dentinhos que estão nascendo! A vovó tem uma lagoa cheia deles.",
+    "bye": "Pescou direitinho!",
     "goals": [
       {
         "type": "quest",
@@ -242,6 +244,7 @@
     "npc": "lais",
     "name": "Onde guardar?",
     "dialogue": "A comida dele precisa ficar fresquinha. Precisamos de um lugar para guardar a colheita.",
+    "bye": "Tudo fresquinho!",
     "goals": [
       {
         "type": "owned",
@@ -257,7 +260,6 @@
   },
   "first_kitchen": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "A primeira papinha",
     "dialogue": "Vamos fazer a primeira papinha!",
@@ -266,7 +268,7 @@
         "type": "stat",
         "key": "together:puppy_mash",
         "target": 1,
-        "label": "Fazer a papinha no Cozinhar junto"
+        "label": "Cozinhar a papinha juntos"
       }
     ],
     "rewards": {},
@@ -280,6 +282,7 @@
     }
   },
   "first_meal": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "A papinha caseira",
     "dialogue": "Agora é com você: dê a papinha que vocês fizeram.",
@@ -305,6 +308,7 @@
     "npc": "lais",
     "name": "Ensopado para a vovó",
     "dialogue": "Vamos fazer um ensopado para a vovó Bloblo? Ela cuida tanto dele.",
+    "bye": "A vovó vai amar!",
     "goals": [
       {
         "type": "quest",
@@ -383,6 +387,7 @@
     "npc": "bloblo",
     "name": "O armazém",
     "dialogue": "Tanto material precisa de casa: com três tábuas a gente levanta o armazém.",
+    "bye": "Cada coisa no lugar!",
     "goals": [
       {
         "type": "owned",
@@ -399,13 +404,13 @@
     "go": {
       "world": "farm",
       "place": "buy:warehouse"
-    },
-    "auto_claim": true
+    }
   },
   "main_4_bench": {
     "npc": "bloblo",
     "name": "A bancada",
     "dialogue": "Quanta madeira! Com uma bancada eu faço tábua, tijolo e um mundo de coisas.",
+    "bye": "Que bancada forte!",
     "goals": [
       {
         "type": "owned",
@@ -425,20 +430,20 @@
     "go": {
       "world": "farm",
       "place": "buy:workbench"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_more_crops": {
     "npc": "bloblo",
     "name": "Ajude na horta",
     "dialogue": "Preciso de ajuda na horta, querido! Planta, rega e colhe: com mais colheita, o cesto mexe.",
+    "bye": "Que cesto cheio!",
     "goals": [
       {
         "type": "stat",
         "key": "harvest",
         "target": 8,
         "fresh": true,
-        "label": "Colher 8 hortaliças"
+        "label": "Colher hortaliças"
       }
     ],
     "rewards": {
@@ -456,18 +461,17 @@
     }
   },
   "bloblo_sell_surplus": {
-    "auto_claim": true,
-    "claim_sheet": false,
     "npc": "bloblo",
     "name": "Sobrou? Vende!",
     "dialogue": "Sobrou colheita? Vende na minha banca e vê as moedas crescerem.",
+    "bye": "Nada se perde!",
     "goals": [
       {
         "type": "stat",
         "key": "sold:farm",
         "target": 6,
         "fresh": true,
-        "label": "Vender 6 colheitas na banca"
+        "label": "Vender colheita na banca"
       }
     ],
     "rewards": {
@@ -487,14 +491,15 @@
   "bloblo_dig": {
     "npc": "bloblo",
     "name": "O faro do Tiro",
-    "dialogue": "Olha o Tiro farejando ali! Toque no montinho brilhando e ele cava. O que ele achar fica guardado no Caderninho, em Achados.",
+    "dialogue": "Olha o Tiro farejando! Toque no montinho que brilha e ele cava.",
+    "bye": "Que faro bom!",
     "goals": [
       {
         "type": "stat",
         "key": "find",
         "target": 2,
         "fresh": true,
-        "label": "Cavar 2 montinhos do Tiro"
+        "label": "Cavar com o Tiro"
       }
     ],
     "rewards": {
@@ -511,13 +516,14 @@
     "npc": "bloblo",
     "name": "Capricha no tempero",
     "dialogue": "Quem cozinha junto com carinho faz prato de estrela! Tenta caprichar, vai.",
+    "bye": "Que capricho!",
     "goals": [
       {
         "type": "stat",
         "key": "dish_stars:2",
         "target": 1,
         "fresh": true,
-        "label": "Cozinhar 1 prato com 2 estrelas"
+        "label": "Fazer prato de 2 estrelas"
       }
     ],
     "rewards": {
@@ -541,6 +547,7 @@
     "npc": "bloblo",
     "name": "Ensopado para a vovó",
     "dialogue": "Ai, que saudade de um ensopado! Faz um pra mim?",
+    "bye": "Hmm, que cheirinho!",
     "goals": [
       {
         "type": "deliver",
@@ -569,13 +576,14 @@
     "npc": "bloblo",
     "name": "Ovos frescos",
     "dialogue": "As galinhas estão botando! Junta uns ovos para a gente.",
+    "bye": "Bem fresquinhos!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:egg",
         "target": 6,
         "fresh": true,
-        "label": "Pegar 6 ovos"
+        "label": "Pegar ovos"
       }
     ],
     "rewards": {
@@ -598,13 +606,14 @@
     "npc": "bloblo",
     "name": "Freguês fiel",
     "dialogue": "O Feirante gostou da nossa comida! Vamos atender mais uns pedidos dele?",
+    "bye": "Ele já é freguês!",
     "goals": [
       {
         "type": "stat",
         "key": "cart_delivery",
         "target": 3,
         "fresh": true,
-        "label": "Entregar 3 pedidos na carroça"
+        "label": "Entregar na carroça"
       }
     ],
     "rewards": {
@@ -625,6 +634,7 @@
     "npc": "bloblo",
     "name": "Peixes da lagoa",
     "dialogue": "Cada peixe tem o seu jeito. Pega o lambari, o cará e a tilápia e eu anoto tudo no caderninho!",
+    "bye": "Que pescaria boa!",
     "goals": [
       {
         "type": "stat",
@@ -665,7 +675,8 @@
   "bloblo_big_tilapia": {
     "npc": "bloblo",
     "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Escolha a sombra maior e capriche.",
+    "dialogue": "Quero ver uma tilápia das grandes! Chame a maior e capriche.",
+    "bye": "Que peixão!",
     "goals": [
       {
         "type": "stat",
@@ -698,18 +709,19 @@
     "npc": "bloblo",
     "name": "Cesta de frutas",
     "dialogue": "Que tal uma cesta de frutas do pomar para a vovó? Maçã e banana, três de cada.",
+    "bye": "Vai virar torta!",
     "goals": [
       {
         "type": "deliver",
         "key": "apple",
         "target": 3,
-        "label": "Entregar 3 maçãs"
+        "label": "Entregar maçãs"
       },
       {
         "type": "deliver",
         "key": "banana",
         "target": 3,
-        "label": "Entregar 3 bananas"
+        "label": "Entregar bananas"
       }
     ],
     "rewards": {
@@ -730,6 +742,7 @@
     "npc": "bloblo",
     "name": "A escritura do sítio",
     "dialogue": "Você leva jeito! Quer um pedaço do sítio só seu?",
+    "bye": "O sítio é de vocês!",
     "goals": [
       {
         "type": "owned",
@@ -754,13 +767,14 @@
     "npc": "bloblo",
     "name": "Orgulho da vovó",
     "dialogue": "O Feirante trouxe um pedido especial! Se entregar com três estrelas, a vovó fica toda orgulhosa.",
+    "bye": "Que orgulho, meu bem!",
     "goals": [
       {
         "type": "stat",
         "key": "cart_special_3stars",
         "target": 1,
         "fresh": true,
-        "label": "Entregar uma encomenda especial com 3 estrelas"
+        "label": "Pedido de 3 estrelas"
       }
     ],
     "rewards": {
@@ -780,19 +794,20 @@
   "bloblo_chew_ring": {
     "npc": "bloblo",
     "name": "O mordedor da vovó",
-    "dialogue": "Costurei uma argolinha de pano; molha, gela e ele morde à vontade. Só preciso de cenouras para a massa e uns moranguinhos para o recheio!",
+    "dialogue": "Uma argolinha de pano gelada alivia os dentinhos! Só preciso de cenouras e moranguinhos.",
+    "bye": "Geladinho, ele vai amar!",
     "goals": [
       {
         "type": "deliver",
         "key": "carrot",
         "target": 6,
-        "label": "Entregar 6 cenouras"
+        "label": "Entregar cenouras"
       },
       {
         "type": "deliver",
         "key": "strawberry",
         "target": 3,
-        "label": "Entregar 3 morangos"
+        "label": "Entregar morangos"
       }
     ],
     "rewards": {
@@ -813,10 +828,10 @@
   },
   "bloblo_meet": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "bloblo",
     "name": "A vovó Bloblo",
     "dialogue": "Oi, querido! Amigo da Laís é meu amigo. Vem ver as plantações!",
+    "bye": "Que bom ver vocês!",
     "goals": [
       {
         "type": "stat",
@@ -931,7 +946,7 @@
         "type": "stat",
         "key": "produce:accessory_set",
         "target": 1,
-        "label": "Fazer 1 conjunto de acessórios"
+        "label": "Fazer acessórios"
       }
     ],
     "rewards": {
@@ -998,13 +1013,13 @@
         "type": "stat",
         "key": "produce:carrot_snack",
         "target": 2,
-        "label": "Cozinhar 2 lanches de cenoura"
+        "label": "Fazer lanche de cenoura"
       },
       {
         "type": "stat",
         "key": "produce:vegetable_soup",
         "target": 1,
-        "label": "Cozinhar 1 sopa de legumes"
+        "label": "Fazer sopa de legumes"
       },
       {
         "type": "stat",
@@ -1117,7 +1132,8 @@
   "main_9_coop": {
     "npc": "bloblo",
     "name": "Novos moradores",
-    "dialogue": "Com tábuas fazemos um galinheiro! Depois, compre suas galinhas no galinheiro, uma por uma. Plante milho nos canteiros para alimentar as amigas.",
+    "dialogue": "Com tábuas a gente faz um galinheiro! Depois é só trazer as galinhas.",
+    "bye": "Bem-vindas, galinhas!",
     "goals": [
       {
         "type": "owned",
@@ -1141,12 +1157,13 @@
     "npc": "bloblo",
     "name": "Ovos fresquinhos",
     "dialogue": "Suas galinhas gostam de milho. Plante nos canteiros, colha e leve ao galinheiro para alimentá-las. Recolha os ovos: com 8 você conhece a ruiva!",
+    "bye": "Que cestinha linda!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:egg",
         "target": 2,
-        "label": "Alimente a galinha e pegue 2 ovos"
+        "label": "Pegar ovos"
       }
     ],
     "rewards": {
@@ -1160,11 +1177,12 @@
     "npc": "bloblo",
     "name": "As vaquinhas chegaram",
     "dialogue": "Agora um curral! Ele chega vazio: compre as vaquinhas uma por uma. Elas adoram trigo.",
+    "bye": "Cabe todo mundo!",
     "goals": [
       {
         "type": "owned",
         "key": "cow_barn",
-        "label": "Construir o curral das vacas"
+        "label": "Construir o curral"
       }
     ],
     "rewards": {
@@ -1181,12 +1199,13 @@
     "npc": "bloblo",
     "name": "Do grão à farinha",
     "dialogue": "Construa o moinho e transforme trigo em farinha.",
+    "bye": "Farinha bem fininha!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:flour",
         "target": 2,
-        "label": "Moa trigo e pegue 2 farinhas"
+        "label": "Fazer farinha no moinho"
       },
       {
         "type": "owned",
@@ -1208,12 +1227,13 @@
     "npc": "bloblo",
     "name": "Feito no nosso sítio",
     "dialogue": "Com o leite da sua vaca, faça queijo para mim.",
+    "bye": "Que queijo bonito!",
     "goals": [
       {
         "type": "deliver",
         "key": "cheese",
         "target": 2,
-        "label": "Faça e entregue 2 queijos"
+        "label": "Entregar queijos"
       },
       {
         "type": "owned",
@@ -1235,6 +1255,7 @@
     "npc": "bloblo",
     "name": "A primeira vaquinha",
     "dialogue": "O curral está vazio. Junte moedas e compre a sua primeira vaquinha!",
+    "bye": "Muuu! Ela gostou.",
     "goals": [
       {
         "type": "stat",
@@ -1258,12 +1279,13 @@
     "npc": "bloblo",
     "name": "Leite fresquinho",
     "dialogue": "Dê trigo à vaquinha. Com 8 leites a vaca caramelo chega à loja!",
+    "bye": "Leite fresquinho!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:milk",
         "target": 2,
-        "label": "Alimente a vaca e pegue 2 leites"
+        "label": "Pegar leite da vaca"
       }
     ],
     "rewards": {
@@ -1277,12 +1299,13 @@
     "npc": "bloblo",
     "name": "Café da nossa fazenda",
     "dialogue": "Ovos, farinha e queijo, tudo do nosso sítio! Entregue o café da manhã na Vila.",
+    "bye": "Café da manhã perfeito!",
     "goals": [
       {
         "type": "stat",
         "key": "order:farm_breakfast",
         "target": 1,
-        "label": "Entregue o pedido Café da manhã"
+        "label": "Entregar o café da manhã"
       }
     ],
     "rewards": {
@@ -1299,11 +1322,12 @@
     "npc": "guide",
     "name": "Tudo no seu lugar",
     "dialogue": "Madeira, pedra e fibra espalhadas por aí... Um armazém resolve! A pedra vem da Caverna.",
+    "bye": "Tudo no seu lugar.",
     "goals": [
       {
         "type": "owned",
         "key": "warehouse",
-        "label": "Construir o armazém no sítio"
+        "label": "Construir o armazém"
       }
     ],
     "rewards": {
@@ -1317,13 +1341,14 @@
     "npc": "bloblo",
     "name": "Tábuas para ampliar",
     "dialogue": "Agora que tem bancada, faça duas tábuas. Elas servem para ampliar o que você quiser.",
+    "bye": "Tábuas de primeira!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:plank",
         "target": 2,
         "fresh": true,
-        "label": "Fazer 2 tábuas"
+        "label": "Fazer tábuas"
       }
     ],
     "rewards": {
@@ -1344,13 +1369,14 @@
     "npc": "bloblo",
     "name": "Uma entrega para o parafuso",
     "dialogue": "Entregue uma encomenda na Vila. Leve este outro parafuso para o primeiro aumento.",
+    "bye": "Parafuso merecido!",
     "goals": [
       {
         "type": "stat",
         "key": "orders",
         "target": 1,
         "fresh": true,
-        "label": "Entregar 1 encomenda"
+        "label": "Entregar uma encomenda"
       }
     ],
     "rewards": {
@@ -1373,6 +1399,7 @@
     "npc": "bloblo",
     "name": "Mais espaço onde importa",
     "dialogue": "Amplie o que mais aperta: o silo, a geladeira ou o armazém. Você escolhe!",
+    "bye": "Bem melhor assim!",
     "goals": [
       {
         "type": "stat",
@@ -1395,12 +1422,13 @@
     "npc": "bloblo",
     "name": "Uma casa organizada",
     "dialogue": "Três ampliações e tudo tem seu lugar. Que casa organizada!",
+    "bye": "Casa arrumada!",
     "goals": [
       {
         "type": "stat",
         "key": "storage_upgrades",
         "target": 3,
-        "label": "Fazer 3 ampliações"
+        "label": "Ampliar os depósitos"
       }
     ],
     "rewards": {
@@ -1417,6 +1445,7 @@
     "npc": "merchant",
     "name": "Boas-vindas à feira",
     "dialogue": "Chegou com a Laís? Sou o feirante. Aqui sua colheita vale moedas!",
+    "bye": "Volte sempre!",
     "goals": [
       {
         "type": "stat",
@@ -1439,13 +1468,14 @@
     "npc": "merchant",
     "name": "Nada de desperdício",
     "dialogue": "Separe o que vai usar e venda cinco produtos que sobraram.",
+    "bye": "Nada de desperdício!",
     "goals": [
       {
         "type": "stat",
         "key": "sold",
         "target": 5,
         "fresh": true,
-        "label": "Vender 5 produtos na feira"
+        "label": "Vender na feira"
       }
     ],
     "rewards": {
@@ -1463,6 +1493,7 @@
     "npc": "merchant",
     "name": "Cliente satisfeito",
     "dialogue": "Veja os ingredientes do pedido e entregue uma encomenda.",
+    "bye": "Cliente feliz!",
     "goals": [
       {
         "type": "stat",
@@ -1487,13 +1518,14 @@
     "npc": "merchant",
     "name": "Freguês da casa",
     "dialogue": "Atenda mais dois pedidos da vizinhança. Depois vamos montar sua própria banca!",
+    "bye": "Já tem freguesia!",
     "goals": [
       {
         "type": "stat",
         "key": "orders",
         "target": 2,
         "fresh": true,
-        "label": "Entregar mais 2 encomendas"
+        "label": "Entregar encomendas"
       }
     ],
     "rewards": {
@@ -1511,18 +1543,19 @@
     "npc": "merchant",
     "name": "Dois sabores na feira",
     "dialogue": "Cada vizinho pede uma coisa. Entregue uma cesta de legumes e uns petiscos. O que você já entregou vale!",
+    "bye": "Que variedade!",
     "goals": [
       {
         "type": "stat",
         "key": "order:vegetables",
         "target": 1,
-        "label": "Entregar a Cesta da vizinhança"
+        "label": "Entregar a Cesta"
       },
       {
         "type": "stat",
         "key": "order:snacks",
         "target": 1,
-        "label": "Entregar os Petiscos para a feira"
+        "label": "Entregar os Petiscos"
       }
     ],
     "rewards": {
@@ -1540,13 +1573,14 @@
     "npc": "guide",
     "name": "Primeiro caminho",
     "dialogue": "No Bosque, escolha madeira e volte para recolher quando estiver pronta.",
+    "bye": "Boa madeira, essa.",
     "goals": [
       {
         "type": "stat",
         "key": "activity:lane",
         "target": 1,
         "fresh": true,
-        "label": "Pegar 1 busca na Trilha do bosque"
+        "label": "Buscar madeira no Bosque"
       }
     ],
     "rewards": {
@@ -1559,13 +1593,13 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 20,
-    "auto_claim": true
+    "order": 20
   },
   "guide_open_cave": {
     "npc": "guide",
     "name": "A porta da Caverna",
     "dialogue": "Atrás do Bosque fica a Caverna. Abra-a para achar pedra.",
+    "bye": "Cuidado com a cabeça!",
     "goals": [
       {
         "type": "owned",
@@ -1584,6 +1618,7 @@
     "npc": "guide",
     "name": "Pedras da caverna",
     "dialogue": "Na Caverna encontramos pedra para construir. Busque pedra e depois toque para pegar. Pedras da margem ou Pedreira contam, inclusive as buscas que você já pegou.",
+    "bye": "Pedra boa, essa.",
     "goals": [
       {
         "type": "stat",
@@ -1593,7 +1628,7 @@
           "activity:deep_quarry"
         ],
         "target": 1,
-        "label": "Pegar 1 busca de pedra na Caverna"
+        "label": "Buscar pedra na Caverna"
       }
     ],
     "rewards": {
@@ -1607,13 +1642,14 @@
     "npc": "guide",
     "name": "Fibras do prado",
     "dialogue": "O Prado tem fibras para o ateliê. Recolha sua primeira coleta lá.",
+    "bye": "Fibra boa dá boa corda.",
     "goals": [
       {
         "type": "stat",
         "key": "activity:meadow",
         "target": 1,
         "fresh": true,
-        "label": "Pegar 1 busca no Prado das fibras"
+        "label": "Buscar fibras no Prado"
       }
     ],
     "rewards": {
@@ -1627,6 +1663,7 @@
     "npc": "guide",
     "name": "O mapa completo",
     "dialogue": "Esse mapa... é da Clareira Escondida! Vamos lá?",
+    "bye": "Achou o tesouro!",
     "goals": [
       {
         "type": "have",
@@ -1673,6 +1710,7 @@
     "npc": "bloblo",
     "name": "Docinho da Laís",
     "dialogue": "Morango é o docinho preferido da Laís. Planta e colhe um pra ela?",
+    "bye": "Docinho! A Laís amou.",
     "goals": [
       {
         "type": "stat",
@@ -1701,6 +1739,7 @@
     "npc": "bloblo",
     "name": "Abóbora gorducha",
     "dialogue": "Agora a abóbora. Demora, mas vira uma papinha que o Tiro adora!",
+    "bye": "Que abóbora gorducha!",
     "goals": [
       {
         "type": "stat",
@@ -1729,6 +1768,7 @@
     "npc": "bloblo",
     "name": "A favorita dos cachorros",
     "dialogue": "Batata-doce é a favorita dos cachorros. Planta no seu terreno novo!",
+    "bye": "Assadinha fica ótima!",
     "goals": [
       {
         "type": "stat",
@@ -1757,6 +1797,7 @@
     "npc": "lais",
     "name": "Papinha de peixe",
     "dialogue": "Peixe cozido faz bem para os dentinhos dele. Faz uma papinha com a tilápia e uma batata!",
+    "bye": "Que papinha boa!",
     "goals": [
       {
         "type": "stat",
@@ -1787,6 +1828,7 @@
     "npc": "bloblo",
     "name": "Uma vara melhor",
     "dialogue": "Vara de bambu é boa pra lambari. Peixe grande pede molinete! Vamos fazer uma na bancada?",
+    "bye": "Essa vai longe!",
     "goals": [
       {
         "type": "stat",
@@ -1813,13 +1855,13 @@
       "world": "farm",
       "place": "recipe:reel_rod",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_carp": {
     "npc": "bloblo",
     "name": "O peixe do fundo",
     "dialogue": "Lá no fundo mora uma carpa velha e esperta. Com a massa de milho no anzol, quem sabe você a convence!",
+    "bye": "Que carpa bonita!",
     "goals": [
       {
         "type": "stat",
@@ -1849,8 +1891,9 @@
     "npc": "bloblo",
     "name": "O almanaque dos peixes",
     "dialogue": "Anotei tudo num livro: onde cada peixe mora, do que gosta e como briga. Dá uma olhada!",
+    "bye": "Boa leitura!",
     "goals": [
-      {"type": "stat", "key": "almanac_open", "target": 1, "label": "Abrir o almanaque dos peixes"}
+      {"type": "stat", "key": "almanac_open", "target": 1, "label": "Abrir o almanaque"}
     ],
     "rewards": {"items": {"bait_worm": 3}},
     "kind": "line",
@@ -1861,23 +1904,25 @@
   },
   "almanac_piece": {
     "npc": "bloblo",
-    "name": "A pecinha certa",
-    "dialogue": "Cada peixe tem uma pecinha que ajuda, o almanaque diz qual. Na minha banca tem o anzol miudinho!",
+    "name": "A ajuda certa",
+    "dialogue": "Cada peixe combina com uma ajuda, o almanaque diz qual. Na minha banca tem o Anzol!",
+    "bye": "Esperteza pura!",
     "goals": [
-      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a peça dele"}
+      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a ajuda dele"}
     ],
     "rewards": {"coins": 10, "items": {"bait_worm": 5}},
     "kind": "line",
     "line": "almanac",
     "order": 20,
-    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → caixa de pesca"}
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → Ajuda"}
   },
   "almanac_legend": {
     "npc": "bloblo",
     "name": "Uma sombra enorme",
     "dialogue": "Dizem que há peixes velhos e enormes na lagoa. Com prática e uma boa vara, um dia um deles aparece!",
+    "bye": "Eu sabia que existia!",
     "goals": [
-      {"type": "stat", "key": "legend", "target": 1, "label": "Pegar o primeiro peixe lendário"}
+      {"type": "stat", "key": "legend", "target": 1, "label": "Pescar um peixe lendário"}
     ],
     "rewards": {"coins": 40, "items": {"bait_dough": 4}},
     "kind": "line",
@@ -1890,6 +1935,7 @@
     "npc": "bloblo",
     "name": "Um peixe grande",
     "dialogue": "Com a vara de molinete e a massa de milho na lagoa, dá para pescar peixe grande. Ele rende um ensopado e tanto!",
+    "bye": "Nossa, que tamanhão!",
     "goals": [
       {
         "type": "stat",
@@ -1907,13 +1953,13 @@
     },
     "kind": "main",
     "chapter": 16,
-    "order": 45,
-    "auto_claim": true
+    "order": 45
   },
   "lais_fish_stew": {
     "npc": "lais",
     "name": "Ensopado de peixe",
     "dialogue": "Peixe grande pede prato de gente grande: ensopado com cenoura e batata! E sobrou banana com leite: fiz picolés. Guarde para um amigo.",
+    "bye": "Que panelada boa!",
     "goals": [
       {
         "type": "stat",
@@ -1942,20 +1988,20 @@
     },
     "kind": "main",
     "chapter": 16,
-    "order": 50,
-    "auto_claim": true
+    "order": 50
   },
   "guide_angler": {
     "npc": "guide",
     "name": "Pescaria do guia",
     "dialogue": "Antes de guiar trilhas eu pescava naquela lagoa do sítio. Com madeira de lei, fibra e cobre dá para montar uma vara de pescador. Quer que eu ensine?",
+    "bye": "Boa pescaria.",
     "goals": [
       {
         "type": "stat",
         "key": "talk:guide",
         "target": 1,
         "fresh": true,
-        "label": "Falar com o Guia da trilha"
+        "label": "Falar com o Guia"
       }
     ],
     "rewards": {
@@ -1974,7 +2020,8 @@
   "guide_angler_rod": {
     "npc": "guide",
     "name": "Vara do pescador",
-    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa e tem um nó a mais!",
+    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa!",
+    "bye": "Vara de respeito.",
     "goals": [
       {
         "type": "stat",
@@ -2007,6 +2054,7 @@
     "npc": "guide",
     "name": "O gigante do fundo",
     "dialogue": "Dizem que um pintado enorme vive no fundo da lagoa. Com a isca artificial, quem sabe você o fisga!",
+    "bye": "Nunca vi um igual!",
     "goals": [
       {
         "type": "stat",
@@ -2067,6 +2115,7 @@
     "npc": "lais",
     "name": "Picolé pro calor",
     "dialogue": "Algo geladinho alivia os dentinhos dele. Com um liquidificador, o morango vira picolé!",
+    "bye": "Picolé para todos!",
     "goals": [
       {
         "type": "owned",
@@ -2091,6 +2140,7 @@
     "npc": "nina",
     "name": "Uma amiga na praça",
     "dialogue": "Oi! Eu sou a Nina. Venha falar comigo: eu explico o passeio.",
+    "bye": "Que bom te conhecer!",
     "goals": [
       {
         "type": "stat",
@@ -2109,19 +2159,19 @@
       "quests": [
         "park_tour"
       ]
-    },
-    "auto_claim": true
+    }
   },
   "nina_walk": {
     "npc": "nina",
     "name": "Primeiro passeio",
     "dialogue": "Agora é com vocês! Passeiem juntos ou deixem o Tiro ir sozinho.",
+    "bye": "Que passeio gostoso!",
     "goals": [
       {
         "type": "stat",
         "key": "walk:park_loop",
         "target": 1,
-        "label": "Passear na Volta na praça (junto ou deixando ir)"
+        "label": "Dar a Volta na Praça"
       }
     ],
     "rewards": {
@@ -2137,13 +2187,13 @@
       "quests": [
         "nina_meet"
       ]
-    },
-    "auto_claim": true
+    }
   },
   "nina_routes": {
     "npc": "nina",
     "name": "Rua das flores",
     "dialogue": "Depois de três voltas, conhece a Rua das flores. Tem flor pra todo lado!",
+    "bye": "Cheirinho de flor!",
     "goals": [
       {
         "type": "stat",
@@ -2171,13 +2221,13 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 50,
-    "auto_claim": true
+    "order": 50
   },
   "nina_rare": {
     "npc": "nina",
     "name": "Coisa rara",
     "dialogue": "Dizem que nos passeios aparece coisa rara. Me mostra uma?",
+    "bye": "Nossa, que raro!",
     "goals": [
       {
         "type": "stat",
@@ -2202,6 +2252,7 @@
     "npc": "nina",
     "name": "Pet shop novo",
     "dialogue": "Vamos montar o pet shop com graveto e fita?",
+    "bye": "Ficou uma graça!",
     "goals": [
       {
         "type": "owned",
@@ -2223,12 +2274,13 @@
     "npc": "nina",
     "name": "Desfile na praça",
     "dialogue": "Ganhou um lenço! Veste nele pra gente ver?",
+    "bye": "Que estilo, Tiro!",
     "goals": [
       {
         "type": "stat",
         "key": "equip",
         "target": 1,
-        "label": "Vestir um apetrecho no Tiro"
+        "label": "Vestir o Tiro"
       }
     ],
     "rewards": {
@@ -2250,6 +2302,7 @@
     "npc": "nina",
     "name": "Feito à mão",
     "dialogue": "Com flores e fita dá uma coroa linda. Costura uma?",
+    "bye": "Feito com carinho!",
     "goals": [
       {
         "type": "stat",
@@ -2275,6 +2328,7 @@
     "npc": "nina",
     "name": "Amiga da Pipoca",
     "dialogue": "A Pipoca é doida por passeio. Venha conhecer ela!",
+    "bye": "Já são amigos!",
     "goals": [
       {
         "type": "stat",
@@ -2294,19 +2348,19 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 30,
-    "auto_claim": true
+    "order": 30
   },
   "nina_friends": {
     "npc": "nina",
     "name": "Turma da praça",
     "dialogue": "O Tiro já tem fama! Faça amizade com mais cachorros.",
+    "bye": "Que turma linda!",
     "goals": [
       {
         "type": "stat",
         "key": "friend_level",
         "target": 4,
-        "label": "Chegar a 4 de amizade com a turma"
+        "label": "Fazer amigos na Praça"
       }
     ],
     "rewards": {
@@ -2320,6 +2374,7 @@
     "npc": "nina",
     "name": "Fala, Tiro!",
     "dialogue": "Vou te ensinar o Fala. Desenhe o zigue-zague no quadrado quando o cartão chegar ao anel!",
+    "bye": "Que latido bonito!",
     "goals": [
       {
         "type": "stat",
@@ -2338,13 +2393,13 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 40,
-    "auto_claim": true
+    "order": 40
   },
   "nina_roll": {
     "npc": "nina",
     "name": "Rola, Tiro!",
     "dialogue": "Ele confia em você. Agora o rola!",
+    "bye": "Rolou igual bolinha!",
     "goals": [
       {
         "type": "stat",
@@ -2363,8 +2418,7 @@
     },
     "kind": "line",
     "line": "nina",
-    "order": 80,
-    "auto_claim": true
+    "order": 80
   },
   "merchant_first_sale": {
     "npc": "merchant",
@@ -2372,13 +2426,14 @@
     "line": "merchant",
     "name": "Moedas na hora",
     "dialogue": "Traga um produto que sobrou e venda aqui comigo. As vendas que você fez no sítio não contam para esta missão.",
+    "bye": "Bom negócio!",
     "goals": [
       {
         "type": "stat",
         "key": "sold:village",
         "target": 1,
         "fresh": true,
-        "label": "Vender um produto ao Feirante"
+        "label": "Vender ao Feirante"
       }
     ],
     "rewards": {
@@ -2399,6 +2454,7 @@
     "line": "merchant",
     "name": "Um negócio seu",
     "dialogue": "Monte sua banca: nela chegam contratos maiores, que também rendem materiais para ampliar seus depósitos.",
+    "bye": "Que banca bonita!",
     "goals": [
       {
         "type": "owned",
@@ -2424,12 +2480,13 @@
     "line": "merchant",
     "name": "Primeiros contratos",
     "dialogue": "Sua banca está aberta! Entregue seis contratos, de pelo menos dois tipos. Você recebe moedas e materiais de ampliação.",
+    "bye": "Negócio fechado!",
     "goals": [
       {
         "type": "stat",
         "key": "contracts",
         "target": 6,
-        "label": "Entregar 6 contratos da sua banca"
+        "label": "Entregar contratos"
       }
     ],
     "rewards": {
@@ -2447,11 +2504,12 @@
     "line": "merchant",
     "name": "Mais espaço na banca",
     "dialogue": "Seus primeiros clientes chegaram. Amplie sua banca (900 moedas) para receber novos contratos.",
+    "bye": "Agora cabe mais!",
     "goals": [
       {
         "type": "owned",
         "key": "stall_2",
-        "label": "Ampliar a banca para o nível 2"
+        "label": "Ampliar a banca"
       }
     ],
     "rewards": {
@@ -2469,12 +2527,13 @@
     "line": "merchant",
     "name": "Clientes da vila",
     "dialogue": "Continue atendendo os contratos e preparando seus produtos. Vamos chegar a doze entregas da banca, de pelo menos três tipos.",
+    "bye": "A vila adorou!",
     "goals": [
       {
         "type": "stat",
         "key": "contracts",
         "target": 12,
-        "label": "Somar 12 contratos da sua banca"
+        "label": "Entregar contratos"
       }
     ],
     "rewards": {
@@ -2492,11 +2551,12 @@
     "line": "merchant",
     "name": "Uma banca de verdade",
     "dialogue": "Agora sua banca pode virar referência na vila. Faça a última ampliação!",
+    "bye": "A melhor da feira!",
     "goals": [
       {
         "type": "owned",
         "key": "stall_3",
-        "label": "Ampliar a banca para o nível 3"
+        "label": "Ampliar a banca"
       }
     ],
     "rewards": {
@@ -2514,12 +2574,13 @@
     "line": "merchant",
     "name": "A vila conta com você",
     "dialogue": "Prepare a Encomenda para eventos. É o primeiro grande pedido da sua banca completa.",
+    "bye": "A festa vai ser linda!",
     "goals": [
       {
         "type": "stat",
         "key": "order:festival_contract",
         "target": 1,
-        "label": "Entregar a Encomenda para eventos"
+        "label": "Entregar para a festa"
       }
     ],
     "rewards": {
@@ -2539,12 +2600,13 @@
     "npc": "guide",
     "name": "Um brinquedo para o Tiro",
     "dialogue": "Com tecido e gravetos dá para trançar um brinquedo na bancada. Se faltar graveto, corte madeira lá mesmo!",
+    "bye": "Ele vai adorar!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:braided_toy",
         "target": 1,
-        "label": "Fazer 1 brinquedo trançado"
+        "label": "Fazer brinquedo trançado"
       }
     ],
     "rewards": {
@@ -2563,12 +2625,13 @@
     "npc": "guide",
     "name": "Peças para os próximos planos",
     "dialogue": "Aquele conjunto de acessórios que você fez no ateliê já conta. Guarde esta cinta de ferro para o que vem aí.",
+    "bye": "Trabalho bem feito.",
     "goals": [
       {
         "type": "stat",
         "key": "produce:accessory_set",
         "target": 1,
-        "label": "Ter feito 1 conjunto de acessórios"
+        "label": "Fazer acessórios"
       }
     ],
     "rewards": {
@@ -2584,12 +2647,13 @@
     "npc": "guide",
     "name": "Uma cesta para compartilhar",
     "dialogue": "Petiscos e bebidas numa cesta: perfeito para dividir com os amigos da vila.",
+    "bye": "Cesta caprichada!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:picnic_pack",
         "target": 1,
-        "label": "Fazer 1 cesta do encontro"
+        "label": "Fazer a cesta do encontro"
       }
     ],
     "rewards": {
@@ -2603,12 +2667,13 @@
     "npc": "nina",
     "name": "O sabor da descoberta",
     "dialogue": "O mirtilo do tesouro virou petisco! Quando o Tiro pedir um, dê a ele.",
+    "bye": "Ele pediu mais!",
     "goals": [
       {
         "type": "stat",
         "key": "feed:blueberry_treat",
         "target": 1,
-        "label": "Dar o petisco de mirtilo ao Tiro"
+        "label": "Dar petisco de mirtilo"
       }
     ],
     "rewards": {
@@ -2706,7 +2771,7 @@
         "type": "project",
         "key": "park_picnic",
         "target": 1,
-        "label": "Terminar o piquenique da Praça"
+        "label": "Terminar o piquenique"
       }
     ],
     "rewards": {},
@@ -2723,7 +2788,7 @@
         "type": "stat",
         "key": "project_use:park_picnic",
         "target": 1,
-        "label": "Chamar o Tiro ao piquenique"
+        "label": "Chamar o Tiro ao parque"
       }
     ],
     "rewards": {
@@ -2811,16 +2876,16 @@
     }
   },
   "week_silo": {
-    "auto_claim": true,
     "npc": "bloblo",
     "name": "O cesto encheu",
-    "dialogue": "O cesto da horta já está cheio, e ainda tem muita colheita pela frente! Vamos montar o silo: cabe o dobro.",
+    "dialogue": "O cesto da horta encheu, e ainda vem muita colheita! Vamos montar o silo: cabe o dobro.",
+    "bye": "Agora cabe tudo!",
     "goals": [
       {
         "type": "owned",
         "key": "silo",
         "target": 1,
-        "label": "Montar o silo no sítio"
+        "label": "Montar o silo"
       }
     ],
     "rewards": {},
@@ -2833,10 +2898,10 @@
     }
   },
   "lais_photo": {
-    "auto_claim": true,
     "npc": "lais",
     "name": "A foto da chegada",
     "dialogue": "Tirei uma foto de vocês! Vamos abrir?",
+    "bye": "Ficou linda, né?",
     "goals": [
       {
         "type": "stat",
@@ -2855,7 +2920,6 @@
   },
   "lais_farm": {
     "auto_claim": true,
-    "claim_sheet": false,
     "npc": "lais",
     "name": "Ir ao Sítio",
     "dialogue": "Filhotinho come comida de verdade: uma vez de dia e uma de noite. Quem planta tudo isso é a vovó Bloblo.",
@@ -2880,6 +2944,7 @@
     "npc": "lais",
     "name": "A vovó Bloblo",
     "dialogue": "A vovó mora aqui ao lado. Vá dar um oi!",
+    "bye": "Ela adorou vocês!",
     "goals": [
       {
         "type": "quest",
@@ -2901,7 +2966,8 @@
   "teeth_3_ring": {
     "npc": "bloblo",
     "name": "O mordedor",
-    "dialogue": "O Tiro está mordendo até meu chinelo. Compre o kit na banca e entregue em Para crescer.",
+    "dialogue": "Ele está mordendo até o meu chinelo! Na banca tem o que precisa para um mordedor.",
+    "bye": "Ele não larga mais!",
     "goals": [
       {
         "type": "week_delivered",
@@ -2926,6 +2992,7 @@
     }
   },
   "growth_3_teething": {
+    "auto_claim": true,
     "npc": "bloblo",
     "name": "Almoço de despedida e Dentinhos",
     "dialogue": "Cozinhe três pratos e sirva à vovó, à Laís e ao Tiro. Vamos tirar uma foto juntos antes de ele crescer.",
@@ -2934,7 +3001,7 @@
         "type": "stat",
         "key": "week_farewell",
         "target": 1,
-        "label": "Servir o almoço de despedida"
+        "label": "Dar o almoço de despedida"
       },
       {
         "type": "growth",
@@ -2974,6 +3041,7 @@
     "order": 45
   },
   "growth_6_explorer": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Um pequeno aventureiro",
     "dialogue": "Ele está mais forte e curioso. Um pequeno aventureiro!",
@@ -2981,7 +3049,7 @@
       {
         "type": "growth",
         "key": "explorer",
-        "label": "Cuidar do Tiro até ele crescer"
+        "label": "Virar Aventureiro"
       }
     ],
     "rewards": {},
@@ -2998,7 +3066,7 @@
         "type": "stat",
         "key": "shampoo_bath",
         "target": 1,
-        "label": "Dar um banho com xampu de ervas"
+        "label": "Banho com xampu de ervas"
       }
     ],
     "rewards": {
@@ -3026,6 +3094,7 @@
     "order": 35
   },
   "growth_9_young": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Pelo de mocinho",
     "dialogue": "O pelo dele está mudando de cor! Que mocinho lindo.",
@@ -3033,7 +3102,7 @@
       {
         "type": "growth",
         "key": "young",
-        "label": "Cuidar do Tiro até ele crescer"
+        "label": "Virar Mocinho"
       }
     ],
     "rewards": {},
@@ -3042,6 +3111,7 @@
     "order": 40
   },
   "growth_12_adult": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Azul e dourado",
     "dialogue": "Olha só: azul e dourado! O filhotinho da caixinha cresceu.",
@@ -3049,7 +3119,7 @@
       {
         "type": "growth",
         "key": "adult",
-        "label": "Cuidar do Tiro até ele crescer"
+        "label": "Ver o Tiro adulto"
       }
     ],
     "rewards": {},
@@ -3061,6 +3131,7 @@
     "npc": "lais",
     "name": "O primeiro desejo",
     "dialogue": "Toque no balão do Tiro e atenda o que ele está pedindo.",
+    "bye": "Ele ficou tão feliz!",
     "goals": [
       {
         "type": "stat",
@@ -3081,12 +3152,13 @@
     "npc": "bloblo",
     "name": "A banca da vovó",
     "dialogue": "Venda quatro cenouras e leve semente de abóbora e aveia.",
+    "bye": "Olha só, moedinhas!",
     "goals": [
       {
         "type": "stat",
         "key": "sold:farm:carrot",
         "target": 4,
-        "label": "Vender quatro cenouras na banca"
+        "label": "Vender cenouras na banca"
       },
       {
         "type": "stat",
@@ -3116,6 +3188,7 @@
     "npc": "bloblo",
     "name": "A horta cresce",
     "dialogue": "Abra mais dois canteiros e plante a abóbora.",
+    "bye": "Que hortão bonito!",
     "goals": [
       {
         "type": "week_plots",
@@ -3142,10 +3215,10 @@
     }
   },
   "week_fridge": {
-    "auto_claim": true,
     "npc": "bloblo",
     "name": "A geladeira",
     "dialogue": "Sopinha precisa de geladeira para guardar os legumes. Compre uma para a cozinha!",
+    "bye": "Tudo bem fresquinho!",
     "goals": [
       {
         "type": "owned",
@@ -3167,6 +3240,7 @@
     "npc": "bloblo",
     "name": "A primeira sopinha",
     "dialogue": "Sopinha é comida de verdade para o Tiro. Faça uma com cenoura e batata.",
+    "bye": "Que cheirinho bom!",
     "goals": [
       {
         "type": "stat",
@@ -3190,7 +3264,8 @@
   "week_invent": {
     "npc": "bloblo",
     "name": "Cozinheiro inventor",
-    "dialogue": "A panela ganhou a aba Inventar. Misture ingredientes e crie um prato novo.",
+    "dialogue": "Que tal uma receita só sua? Misture ingredientes e veja o que sai da panela!",
+    "bye": "Que ideia gostosa!",
     "goals": [
       {
         "type": "stat",
@@ -3216,7 +3291,8 @@
   "week_book": {
     "npc": "bloblo",
     "name": "O Livro de receitas",
-    "dialogue": "Cada prato que você faz fica anotado e te dá pontos de cozinheiro. Abra o Livro de receitas e veja suas habilidades.",
+    "dialogue": "Tudo o que você cozinha fica no meu Livro de receitas. Dê uma olhada!",
+    "bye": "Agora é todo seu!",
     "goals": [
       {
         "type": "stat",
@@ -3236,13 +3312,14 @@
   "week_coop": {
     "npc": "bloblo",
     "name": "As galinhas da vovó",
-    "dialogue": "O kit traz o galinheiro e um canteiro de milho. As galinhas a gente compra depois, com o dinheiro da colheita. A banca devolve 20 moedas na compra.",
+    "dialogue": "Quer ter galinhas? O kit traz o galinheiro e um canteiro de milho!",
+    "bye": "As galinhas vão amar!",
     "goals": [
       {
         "type": "stat",
         "key": "buy:week_coop",
         "target": 1,
-        "label": "Comprar e montar o galinheiro"
+        "label": "Montar o galinheiro"
       }
     ],
     "rewards": {},
@@ -3257,7 +3334,8 @@
   "week_hen": {
     "npc": "bloblo",
     "name": "A primeira galinha",
-    "dialogue": "O galinheiro está vazio! Venda a colheita na banca, junte 30 moedas e compre a sua primeira galinha.",
+    "dialogue": "O galinheiro está vazio! Venda a colheita, junte moedas e traga a primeira galinha.",
+    "bye": "Bem-vinda, galinha!",
     "goals": [
       {
         "type": "stat",
@@ -3282,7 +3360,8 @@
   "week_eggs": {
     "npc": "bloblo",
     "name": "O primeiro ovo",
-    "dialogue": "Plante milho, alimente a galinha e recolha o primeiro ovo. Experimente uma papinha de batata e ovo.",
+    "dialogue": "Galinha come milho. Plante, dê de comer a ela e pegue o primeiro ovo!",
+    "bye": "Que ovo bonito!",
     "goals": [
       {
         "type": "stat",
@@ -3308,12 +3387,13 @@
     "npc": "bloblo",
     "name": "Biscoito de treino",
     "dialogue": "As aulas pedem um biscoito cada. Prepare três de aveia.",
+    "bye": "Crocantes! Perfeitos.",
     "goals": [
       {
         "type": "stat",
         "key": "week_oat_biscuit",
         "target": 3,
-        "label": "Fazer três biscoitos de aveia"
+        "label": "Fazer biscoitos de aveia"
       }
     ],
     "rewards": {},
@@ -3329,13 +3409,14 @@
   "week_sit": {
     "npc": "bloblo",
     "name": "Senta!",
-    "dialogue": "Mostre o Senta, marque o acerto e premie. Um biscoito vale por aula.",
+    "dialogue": "Passe o dedo no desenho e ele senta! Cada aula gasta um biscoito.",
+    "bye": "Sentou direitinho!",
     "goals": [
       {
         "type": "stat",
         "key": "trick:sit",
         "target": 3,
-        "label": "Acertar o Senta três vezes"
+        "label": "Treinar o Senta"
       }
     ],
     "rewards": {},
@@ -3351,12 +3432,13 @@
     "npc": "lais",
     "name": "Vai buscar!",
     "dialogue": "Agora ele pode buscar a bolinha. Jogue mais duas vezes.",
+    "bye": "Que pontaria!",
     "goals": [
       {
         "type": "stat",
         "key": "yard:ball",
         "target": 2,
-        "label": "Brincar de buscar duas vezes",
+        "label": "Brincar de bolinha",
         "fresh": true
       }
     ],
@@ -3373,6 +3455,7 @@
     "npc": "bloblo",
     "name": "A ponte",
     "dialogue": "A lagoa fica depois da ponte. Pode usar a minha vara de bambu.",
+    "bye": "Que lagoa calma, né?",
     "goals": [
       {
         "type": "stat",
@@ -3394,6 +3477,7 @@
     "npc": "bloblo",
     "name": "O primeiro peixe",
     "dialogue": "Pesque dois peixes. Um deles já pode ir para a panela.",
+    "bye": "Que peixão bonito!",
     "goals": [
       {
         "type": "stat",
@@ -3414,13 +3498,14 @@
   "week_fish_dish": {
     "npc": "bloblo",
     "name": "Um prato com peixe",
-    "dialogue": "Sirva uma refeição com peixe. Ela vale aqui e em Para crescer.",
+    "dialogue": "Peixe deixa ele forte! Faça um prato com peixe e dê ao Tiro.",
+    "bye": "Comeu tudinho!",
     "goals": [
       {
         "type": "week_dish",
         "key": "fish",
         "target": 1,
-        "label": "Dar uma refeição com peixe"
+        "label": "Dar um prato com peixe"
       }
     ],
     "rewards": {},
@@ -3442,6 +3527,7 @@
     "npc": "bloblo",
     "name": "O portão do pomar",
     "dialogue": "Colha duas maçãs e duas bananas. As árvores carregam de novo depois.",
+    "bye": "Docinhas! Obrigada.",
     "goals": [
       {
         "type": "stat",
@@ -3470,13 +3556,14 @@
   "week_fruit_dish": {
     "npc": "bloblo",
     "name": "Um prato com fruta",
-    "dialogue": "Fruta com aveia dá mingau. Faça um mingau de banana e dê ao Tiro.",
+    "dialogue": "Fruta com aveia dá mingau. Que tal um de banana para ele?",
+    "bye": "Ele lambeu o focinho!",
     "goals": [
       {
         "type": "week_dish",
         "key": "fruit",
         "target": 1,
-        "label": "Dar uma refeição com fruta"
+        "label": "Dar um prato com fruta"
       }
     ],
     "rewards": {},
@@ -3498,6 +3585,7 @@
     "npc": "bloblo",
     "name": "Dá a pata",
     "dialogue": "Traga um biscoito para a próxima aula.",
+    "bye": "Toca aqui, Tiro!",
     "goals": [
       {
         "type": "stat",
@@ -3518,13 +3606,14 @@
   "week_rope": {
     "npc": "lais",
     "name": "Chuva de petiscos",
-    "dialogue": "Olha o esquilo soltando petiscos! Empilhem e levem ao pote, duas vezes.",
+    "dialogue": "Olha o esquilo soltando petiscos! Empilhe na cabeça dele e leve ao pote.",
+    "bye": "Choveu petisco!",
     "goals": [
       {
         "type": "stat",
         "key": "play_catch",
         "target": 2,
-        "label": "Jogar duas vezes a Chuva de petiscos"
+        "label": "Jogar Chuva de petiscos"
       }
     ],
     "rewards": {},
@@ -3539,21 +3628,22 @@
   "week_cart_order": {
     "npc": "merchant",
     "name": "A carroça",
-    "dialogue": "Parei no portão e vi a comida caseira do sítio. Traga pratos prontos, que eu pago bem: quanto mais estrelas, melhor!",
+    "dialogue": "Senti o cheirinho da comida do sítio! Traga pratos prontos: mais estrelas, mais moedas.",
+    "bye": "Que delícia! Obrigado.",
     "goals": [
       {
         "type": "stat",
         "key": "dish_ready",
         "target": 1,
         "fresh": true,
-        "label": "Cozinhar no fogão um prato que ele pede"
+        "label": "Cozinhar o que ele pediu"
       },
       {
         "type": "stat",
         "key": "cart_delivery",
         "target": 1,
         "fresh": true,
-        "label": "Entregar um pedido de pratos na carroça"
+        "label": "Entregar na carroça"
       }
     ],
     "goal_go": {
@@ -3575,13 +3665,14 @@
   "week_cart_special": {
     "npc": "merchant",
     "name": "Encomenda especial",
-    "dialogue": "Hoje tenho uma encomenda especial, com pedido grande e pagamento muito melhor. Capriche nos pratos!",
+    "dialogue": "Hoje o pedido é especial: maior, e paga muito melhor. Capriche!",
+    "bye": "Capricho! Volte sempre.",
     "goals": [
       {
         "type": "stat",
         "key": "cart_special",
         "target": 1,
-        "label": "Entregar uma encomenda especial da carroça"
+        "label": "Entregar o pedido especial"
       }
     ],
     "rewards": {},
@@ -3598,6 +3689,7 @@
     "npc": "lais",
     "name": "Banho de filhote",
     "dialogue": "O Feirante trouxe xampu de filhote. Vamos caprichar na espuma?",
+    "bye": "Que pelo macio!",
     "goals": [
       {
         "type": "stat",
@@ -3632,6 +3724,7 @@
     "npc": "bloblo",
     "name": "Deita",
     "dialogue": "Mais um truque para mostrar na varanda.",
+    "bye": "Que fofura deitadinho!",
     "goals": [
       {
         "type": "stat",
@@ -3652,13 +3745,14 @@
   "week_egg_dish": {
     "npc": "bloblo",
     "name": "Um prato com ovo",
-    "dialogue": "Faça uma papinha de ovo com batata e dê ao Tiro. Se ele já comeu uma refeição com ovo, este passo já está pronto.",
+    "dialogue": "Batata com ovo dá uma papinha ótima. Faça uma e dê ao Tiro!",
+    "bye": "Raspou o pratinho!",
     "goals": [
       {
         "type": "week_dish",
         "key": "egg",
         "target": 1,
-        "label": "Dar uma refeição com ovo na fase Filhotinho"
+        "label": "Dar um prato com ovo"
       }
     ],
     "rewards": {},
@@ -3680,6 +3774,7 @@
     "npc": "bloblo",
     "name": "O show do Tiro",
     "dialogue": "A Laís e eu estamos na varanda. Mostre três truques que o Tiro já conhece.",
+    "bye": "Bravo! Bravíssimo!",
     "goals": [
       {
         "type": "stat",
@@ -3700,7 +3795,8 @@
   "week_hide": {
     "npc": "lais",
     "name": "Pega no ar!",
-    "dialogue": "O graveto novo ficou ótimo! A vovó vai jogar ele para o alto, junto com outras coisas. Ajude o Tiro a pegar no pulo!",
+    "dialogue": "A vovó vai jogar o graveto novo para o alto. Ajude o Tiro a pegar no pulo!",
+    "bye": "Que salto!",
     "goals": [
       {
         "type": "stat",
@@ -3718,32 +3814,32 @@
     "go": {
       "world": "farm",
       "place": "week_yard"
-    },
-    "auto_claim": true
+    }
   },
   "bloblo_secret": {
     "npc": "bloblo",
     "name": "O segredo do ensopado",
     "secret": true,
     "dialogue": "Psiu... tem um jeito antigo de deixar ele forte mais rápido. Mas não é fácil.",
+    "bye": "Nosso segredinho, hein?",
     "goals": [
       {
         "type": "stat",
         "key": "find_item:golden_worm",
         "target": 1,
-        "label": "Achar uma minhoca gorda (cave os montinhos)"
+        "label": "Achar a minhoca gorda"
       },
       {
         "type": "stat",
         "key": "fish:fish_golden",
         "target": 1,
-        "label": "Pescar o peixe dourado (1 mordida por dia)"
+        "label": "Pescar o peixe dourado"
       },
       {
         "type": "stat",
         "key": "produce:golden_stew",
         "target": 1,
-        "label": "Fazer o Ensopado Dourado (Cozinhar junto, 3 estrelas)"
+        "label": "Fazer o Ensopado Dourado"
       }
     ],
     "rewards": {
@@ -3779,6 +3875,7 @@
     "npc": "lais",
     "name": "A primeira coleira",
     "dialogue": "Ele já tem dentinhos e quer ver o mundo. Trouxe uma coleira só dele!",
+    "bye": "Ficou lindo nele!",
     "goals": [
       {
         "type": "week_delivered",
@@ -3796,13 +3893,13 @@
     "go": {
       "screen": "pet",
       "hint": "Tiro → Dar"
-    },
-    "auto_claim": true
+    }
   },
   "park_training": {
     "npc": "lais",
     "name": "Até a Praça",
     "dialogue": "Vamos a pé até a Praça? No caminho eu te ensino: pular, agachar e pulo duplo!",
+    "bye": "Vocês foram ótimos!",
     "goals": [
       {
         "type": "stat",
@@ -3819,19 +3916,19 @@
     "order": 15,
     "go": {
       "leash": "training"
-    },
-    "auto_claim": true
+    }
   },
   "park_tour": {
     "npc": "lais",
     "name": "Conhecer a Praça",
     "dialogue": "Chegamos! Vem, eu te mostro a Praça: o portão dos passeios e a trilha.",
+    "bye": "É linda, não é?",
     "goals": [
       {
         "type": "stat",
         "key": "park_tour",
         "target": 1,
-        "label": "Conhecer a Praça com a Laís"
+        "label": "Conhecer a Praça"
       }
     ],
     "rewards": {
@@ -3842,13 +3939,13 @@
     "order": 17,
     "go": {
       "world": "park"
-    },
-    "auto_claim": true
+    }
   },
   "park_meet_nina": {
     "npc": "nina",
     "name": "Uma amiga na Praça",
     "dialogue": "Oi! Eu sou a Nina. Venha falar comigo: eu explico o passeio.",
+    "bye": "Que bom te conhecer!",
     "goals": [
       {
         "type": "quest",
@@ -3870,11 +3967,12 @@
     "npc": "nina",
     "name": "Primeiro passeio",
     "dialogue": "Agora é com vocês! Passeiem juntos ou deixem o Tiro ir sozinho.",
+    "bye": "Que passeio gostoso!",
     "goals": [
       {
         "type": "quest",
         "key": "nina_walk",
-        "label": "Concluir Primeiro passeio"
+        "label": "Dar a Volta na Praça"
       }
     ],
     "rewards": {},
@@ -3890,6 +3988,7 @@
     "npc": "lais",
     "name": "Um baú para os achados",
     "dialogue": "Vocês trouxeram gravetos! Vamos montar um baú lá em casa para guardar os achados.",
+    "bye": "Cabe muito mais agora!",
     "goals": [
       {
         "type": "owned",
@@ -3906,19 +4005,19 @@
     "go": {
       "world": "house",
       "place": "buy:chest"
-    },
-    "auto_claim": true
+    }
   },
   "park_photo": {
     "npc": "lais",
     "name": "A foto do passeio",
     "dialogue": "Tirei uma foto do primeiro passeio de vocês! Vamos abrir?",
+    "bye": "Que pose! Adorei.",
     "goals": [
       {
         "type": "stat",
         "key": "photo_open:h_first_walk",
         "target": 1,
-        "label": "Abrir a foto do primeiro passeio"
+        "label": "Abrir a foto do passeio"
       }
     ],
     "rewards": {
@@ -3929,19 +4028,19 @@
     "order": 50,
     "go": {
       "notebook": "album"
-    },
-    "auto_claim": true
+    }
   },
   "park_goal": {
     "npc": "lais",
     "name": "Rumo ao Aventureiro",
     "dialogue": "Agora o objetivo é o Tiro virar Aventureiro! Vem ver o que falta para ele crescer.",
+    "bye": "Ele chega lá!",
     "goals": [
       {
         "type": "stat",
         "key": "growth_tour",
         "target": 1,
-        "label": "Ver o que falta para o Tiro crescer"
+        "label": "Ver o que ele precisa"
       }
     ],
     "rewards": {
@@ -3952,13 +4051,13 @@
     "order": 5,
     "go": {
       "growth": true
-    },
-    "auto_claim": true
+    }
   },
   "park_pipoca": {
     "npc": "nina",
     "name": "A Pipoca",
     "dialogue": "Essa é a Pipoca! Ela é agitada, mas é um amor. Toque nela para conhecer.",
+    "bye": "Já são amigos!",
     "goals": [
       {
         "type": "quest",
@@ -3980,12 +4079,13 @@
     "npc": "nina",
     "name": "Brincar junto",
     "dialogue": "Os dois querem a mesma bolinha. Joga para eles!",
+    "bye": "Que dupla!",
     "goals": [
       {
         "type": "stat",
         "key": "play_duo:pipoca",
         "target": 1,
-        "label": "Brincar de bolinha com a Pipoca"
+        "label": "Jogar bola com a Pipoca"
       }
     ],
     "rewards": {
@@ -4000,13 +4100,13 @@
     "go": {
       "world": "park",
       "place": "friend:pipoca"
-    },
-    "auto_claim": true
+    }
   },
   "park_treat": {
     "npc": "nina",
     "name": "Um petisco para a Pipoca",
     "dialogue": "Quer ser amigo de verdade? Dê um petisco para a Pipoca: ela ganha um coração!",
+    "bye": "Ela amou! Obrigada.",
     "goals": [
       {
         "type": "stat",
@@ -4024,13 +4124,13 @@
     "go": {
       "world": "park",
       "place": "friend:pipoca"
-    },
-    "auto_claim": true
+    }
   },
   "park_talk": {
     "npc": "nina",
     "name": "Fala, Tiro!",
     "dialogue": "Vou ensinar um truque: Fala! Ele late quando você pede.",
+    "bye": "Que latido bonito!",
     "goals": [
       {
         "type": "quest",
@@ -4052,6 +4152,7 @@
     "npc": "nina",
     "name": "Rua das flores",
     "dialogue": "Aqui do lado tem uma rua cheia de flores. Vamos?",
+    "bye": "Cheirinho de flor!",
     "goals": [
       {
         "type": "quest",
@@ -4072,6 +4173,7 @@
     "npc": "nina",
     "name": "O cachorro velho",
     "dialogue": "Aquele beagle de orelhão é o Fred. Ele conhece todos os cheiros da Praça.",
+    "bye": "O Fred gostou dele!",
     "goals": [
       {
         "type": "stat",
@@ -4092,13 +4194,13 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
-    },
-    "auto_claim": true
+    }
   },
   "trail_fred_treat": {
     "npc": "nina",
     "name": "Um petisco para o Fred",
     "dialogue": "O Fred adora chips de batata-doce. Dê um para ele: o segundo amigo com coração!",
+    "bye": "O Fred abanou o rabo!",
     "goals": [
       {
         "type": "stat",
@@ -4116,13 +4218,13 @@
     "go": {
       "world": "park",
       "place": "friend:fred"
-    },
-    "auto_claim": true
+    }
   },
   "park_forest_tour": {
     "npc": "guide",
     "name": "Conhecer o Bosque",
     "dialogue": "Chegamos ao Bosque! Eu sou o Guia daqui. Deixa eu te mostrar como se busca madeira por aqui.",
+    "bye": "Bem-vindos ao Bosque.",
     "goals": [
       {
         "type": "stat",
@@ -4134,7 +4236,7 @@
         "type": "stat",
         "key": "forest_tour",
         "target": 1,
-        "label": "Conhecer o Bosque com o Guia"
+        "label": "Conhecer o Bosque"
       }
     ],
     "rewards": {
@@ -4152,19 +4254,19 @@
     "go": {
       "world": "nature",
       "place": "npc:guide"
-    },
-    "auto_claim": true
+    }
   },
   "trail_walk": {
     "npc": "nina",
     "name": "Um passeio novo: a trilha",
     "dialogue": "O Tiro está corajoso! Abriu um passeio novo: a trilha até o Bosque.",
+    "bye": "Que coragem, Tiro!",
     "goals": [
       {
         "type": "stat",
         "key": "leash_walk:forest_trail",
         "target": 1,
-        "label": "Passear junto pela Trilha do Bosque"
+        "label": "Passear junto na trilha"
       }
     ],
     "rewards": {
@@ -4175,13 +4277,13 @@
     "order": 20,
     "go": {
       "leash": "forest_trail"
-    },
-    "auto_claim": true
+    }
   },
   "trail_wood": {
     "npc": "guide",
     "name": "Madeira",
     "dialogue": "Madeira boa fica caída no chão do Bosque. Vamos juntar?",
+    "bye": "Boa madeira, essa.",
     "goals": [
       {
         "type": "quest",
@@ -4203,6 +4305,7 @@
     "npc": "guide",
     "name": "Pedrinhas",
     "dialogue": "No riacho tem pedrinhas lisinhas. Sua avó vai gostar.",
+    "bye": "Lisinhas. Bom olho!",
     "goals": [
       {
         "type": "quest",
@@ -4224,6 +4327,7 @@
     "npc": "bloblo",
     "name": "Tábuas",
     "dialogue": "Três madeiras viram uma tábua. Faz seis: com elas a gente levanta o armazém!",
+    "bye": "Ficaram ótimas!",
     "goals": [
       {
         "type": "stat",
@@ -4243,19 +4347,19 @@
       "world": "farm",
       "place": "recipe:plank",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "build_chew": {
     "npc": "lais",
     "name": "Um graveto só dele",
     "dialogue": "Ele rói tudo! Que tal um graveto de mastigar feito em casa?",
+    "bye": "Ele amou o graveto!",
     "goals": [
       {
         "type": "stat",
         "key": "produce:stick_chew",
         "target": 1,
-        "label": "Fazer o graveto de mastigar"
+        "label": "Fazer o graveto do Tiro"
       },
       {
         "type": "week_delivered",
@@ -4274,13 +4378,13 @@
       "world": "farm",
       "place": "recipe:stick_chew",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "cart_crate": {
     "npc": "merchant",
     "name": "Um caixote para a feira",
     "dialogue": "Carroça sem caixote não anda! Me faz um? Pago bem.",
+    "bye": "Firme! Vai vender bem.",
     "goals": [
       {
         "type": "stat",
@@ -4292,7 +4396,7 @@
         "type": "stat",
         "key": "cart_item:crate",
         "target": 1,
-        "label": "Entregar o caixote na carroça"
+        "label": "Entregar o caixote"
       }
     ],
     "rewards": {
@@ -4311,13 +4415,13 @@
         "place": "week_cart"
       }
     },
-    "npc_world": "farm",
-    "auto_claim": true
+    "npc_world": "farm"
   },
   "build_reel_rod": {
     "npc": "bloblo",
     "name": "Uma vara melhor",
     "dialogue": "Com tábua, graveto e linha nova eu faço uma vara que pega peixe grande.",
+    "bye": "Essa vai longe!",
     "goals": [
       {
         "type": "quest",
@@ -4334,13 +4438,13 @@
       "world": "farm",
       "place": "recipe:reel_rod",
       "spot": "workbench"
-    },
-    "auto_claim": true
+    }
   },
   "park_mel": {
     "npc": "nina",
     "name": "A Mel",
     "dialogue": "Essa é a Mel. Vive cheirando flor... e adora um passeio calmo. Ela está na Praça: toque nela!",
+    "bye": "A Mel já é fã dele!",
     "goals": [
       {
         "type": "stat",
@@ -4361,12 +4465,13 @@
     "go": {
       "world": "park",
       "place": "friend:mel"
-    },
-    "auto_claim": true
-  },  "park_mel_treat": {
+    }
+  },
+  "park_mel_treat": {
     "npc": "nina",
     "name": "Um biscoito para a Mel",
-    "dialogue": "A Mel é louca por biscoito de aveia com leite: fiz uns para você. Dê um a ela: o terceiro amigo com coração!",
+    "dialogue": "A Mel é louca por biscoito de aveia com leite. Fiz uns para você: dê um a ela!",
+    "bye": "Ela lambeu tudo!",
     "goals": [
       {
         "type": "stat",
@@ -4384,14 +4489,14 @@
     "go": {
       "world": "park",
       "place": "friend:mel"
-    },
-    "auto_claim": true
+    }
   },
 
   "farm_cow_barn": {
     "npc": "bloblo",
     "name": "O curral",
     "dialogue": "As tábuas deram! Agora dá para montar o curral.",
+    "bye": "Que curral caprichado!",
     "goals": [
       {
         "type": "owned",
@@ -4408,13 +4513,13 @@
     "go": {
       "world": "farm",
       "place": "buy:cow_barn"
-    },
-    "auto_claim": true
+    }
   },
   "farm_first_cow": {
     "npc": "bloblo",
     "name": "A primeira vaca",
     "dialogue": "Curral sem vaca é só cercado. Vamos escolher a primeira?",
+    "bye": "Muuu! Ela gostou.",
     "goals": [
       {
         "type": "stat",
@@ -4432,13 +4537,13 @@
     "go": {
       "world": "farm",
       "place": "cow_barn"
-    },
-    "auto_claim": true
+    }
   },
   "farm_milk": {
     "npc": "bloblo",
     "name": "Trigo e leite",
     "dialogue": "Ela come trigo e dá leite. Planta trigo e dá de comer para ela.",
+    "bye": "Leite fresquinho!",
     "goals": [
       {
         "type": "stat",
@@ -4468,19 +4573,19 @@
         "world": "farm",
         "place": "cow_barn"
       }
-    },
-    "auto_claim": true
+    }
   },
   "farm_run": {
     "npc": "bloblo",
     "name": "Corrida no quintal",
     "dialogue": "O balde encheu! Ele ficou doido para correr, vá brincar de Corrida com ele.",
+    "bye": "Que fôlego, Tiro!",
     "goals": [
       {
         "type": "stat",
         "key": "play_run",
         "target": 1,
-        "label": "Jogar a Corrida no quintal"
+        "label": "Jogar a Corrida"
       }
     ],
     "rewards": {
@@ -4492,19 +4597,19 @@
     "go": {
       "world": "farm",
       "place": "week_yard"
-    },
-    "auto_claim": true
+    }
   },
   "farm_milk_porridge": {
     "npc": "bloblo",
     "name": "Mingau com leite",
     "dialogue": "Mingau de aveia com leite e banana, receita da minha avó. Quentinho!",
+    "bye": "Ficou bem cremoso!",
     "goals": [
       {
         "type": "stat",
         "key": "cook_named:mingau_aveia_leite",
         "target": 1,
-        "label": "Cozinhar o mingau de aveia com leite"
+        "label": "Fazer mingau com leite"
       },
       {
         "type": "stat",
@@ -4522,13 +4627,13 @@
     "go": {
       "world": "house",
       "place": "stove"
-    },
-    "auto_claim": true
+    }
   },
   "park_bolota": {
     "npc": "nina",
     "name": "O Bolota",
-    "dialogue": "O Bolota é medroso igual ao Tiro e só aparece para quem já é Valente. Ele é louco por picolé de banana com leite: dê um a ele e o Tiro chega a Destemido!",
+    "dialogue": "O Bolota é medroso igual ao Tiro. Ele adora picolé de banana com leite: dê um a ele!",
+    "bye": "Viraram amigos!",
     "goals": [
       {
         "type": "stat",
@@ -4540,7 +4645,7 @@
         "type": "stat",
         "key": "friend_gift:bolota",
         "target": 1,
-        "label": "Dar o picolé de banana com leite ao Bolota"
+        "label": "Dar um picolé ao Bolota"
       },
       {
         "type": "courage",
@@ -4558,13 +4663,13 @@
     "go": {
       "world": "park",
       "place": "friend:bolota"
-    },
-    "auto_claim": true
+    }
   },
   "lookout_roll": {
     "npc": "nina",
     "name": "Rola, Tiro!",
     "dialogue": "Ele está tão corajoso que já pode aprender o Rola! Vá treinar com a Nina, na Praça.",
+    "bye": "Rolou igual bolinha!",
     "goals": [
       {
         "type": "stat",
@@ -4580,19 +4685,19 @@
     "go": {
       "world": "park",
       "place": "training"
-    },
-    "auto_claim": true
+    }
   },
   "lookout_walk": {
     "npc": "lais",
     "name": "O mirante",
-    "dialogue": "Lá de cima dá para ver a mata inteira. No caminho pode passar uma bicicleta e assustar o Tiro: segure a coleira (botão Segurar) até ela passar. Vamos subir juntos?",
+    "dialogue": "Lá de cima dá para ver a mata inteira! Se passar uma bicicleta, segure a coleira até ela ir embora.",
+    "bye": "Que vista linda!",
     "goals": [
       {
         "type": "stat",
         "key": "leash_walk:park_lookout",
         "target": 1,
-        "label": "Passear junto até o Mirante"
+        "label": "Ir junto até o Mirante"
       },
       {
         "type": "courage",
@@ -4609,19 +4714,19 @@
     "order": 20,
     "go": {
       "leash": "park_lookout"
-    },
-    "auto_claim": true
+    }
   },
   "park_check": {
     "npc": "lais",
     "name": "Tudo pronto?",
-    "dialogue": "Ele cumpriu o mirante! Vamos ver no Para crescer se falta alguma coisa antes de o Tiro virar um aventureiro.",
+    "dialogue": "Ele chegou ao mirante! Vamos ver se falta alguma coisa para ele crescer.",
+    "bye": "Falta pouquinho!",
     "goals": [
       {
         "type": "stat",
         "key": "growth_check",
         "target": 1,
-        "label": "Conferir se está tudo pronto para crescer"
+        "label": "Ver se está tudo pronto"
       }
     ],
     "rewards": {
@@ -4632,19 +4737,19 @@
     "order": 30,
     "go": {
       "growth": true
-    },
-    "auto_claim": true
+    }
   },
   "guide_pebbles": {
     "npc": "guide",
     "name": "Pedrinhas do riacho",
     "dialogue": "No riacho tem pedrinhas lisinhas. Sua avó vai gostar.",
+    "bye": "Lisinhas. Bom olho!",
     "goals": [
       {
         "type": "stat",
         "key": "activity:pebbles",
         "target": 1,
-        "label": "Pegar pedrinhas no riacho"
+        "label": "Buscar pedrinhas no riacho"
       },
       {
         "type": "courage",
@@ -4666,13 +4771,13 @@
     },
     "kind": "line",
     "line": "guide",
-    "order": 21,
-    "auto_claim": true
+    "order": 21
   },
   "turma_pipoca2": {
     "npc": "nina",
     "name": "Pipoca: 2º coração",
     "dialogue": "A Pipoca já é de casa! Cozinhe o que ela pede e ela vai gostar ainda mais.",
+    "bye": "Ela não desgruda!",
     "goals": [
       {
         "type": "stat",
@@ -4700,13 +4805,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_pipoca3": {
     "npc": "nina",
     "name": "Pipoca: melhor amiga",
     "dialogue": "Mais uns presentes e a Pipoca vira sua melhor amiga.",
+    "bye": "Melhores amigos!",
     "goals": [
       {
         "type": "stat",
@@ -4731,13 +4836,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_pacoca": {
     "npc": "nina",
     "name": "Conhecer a Paçoca",
     "dialogue": "A Pipoca trouxe uma amiga! É pequena, mas corre muito. Vá dizer oi.",
+    "bye": "Que fofa, a Paçoca!",
     "goals": [
       {
         "type": "stat",
@@ -4762,13 +4867,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_fred": {
     "npc": "nina",
     "name": "Fred: melhor amigo",
     "dialogue": "O Fred é calado, mas adora um prato bem feito.",
+    "bye": "O Fred sorriu!",
     "goals": [
       {
         "type": "stat",
@@ -4797,13 +4902,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_nuvem": {
     "npc": "nina",
     "name": "Conhecer o Nuvem",
     "dialogue": "O Fred trouxe um amigo grandão e calmo. Vá dizer oi ao Nuvem.",
+    "bye": "O Nuvem veio brincar!",
     "goals": [
       {
         "type": "stat",
@@ -4828,13 +4933,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_mel": {
     "npc": "nina",
     "name": "Mel: melhor amiga",
     "dialogue": "A Mel cheira tudo! Descubra os pratos que ela mais gosta.",
+    "bye": "Que amizade doce!",
     "goals": [
       {
         "type": "stat",
@@ -4862,13 +4967,13 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_bolota": {
     "npc": "nina",
     "name": "Bolota: melhor amigo",
     "dialogue": "O Bolota é bem medroso. Com carinho (e comida), ele vira seu melhor amigo!",
+    "bye": "O Bolota criou coragem!",
     "goals": [
       {
         "type": "stat",
@@ -4896,19 +5001,19 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   },
   "turma_all": {
     "npc": "nina",
     "name": "A turma completa",
     "dialogue": "Os seis são seus melhores amigos! Esse lenço é de toda a turma.",
+    "bye": "A turma toda junta!",
     "goals": [
       {
         "type": "stat",
         "key": "friend_level",
         "target": 18,
-        "label": "Os seis amigos no 3º coração"
+        "label": "Todos no 3º coração"
       }
     ],
     "rewards": {
@@ -4927,7 +5032,6 @@
     "go": {
       "world": "park",
       "place": "friends"
-    },
-    "auto_claim": true
+    }
   }
 }
