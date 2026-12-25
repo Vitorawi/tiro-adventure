@@ -4,6 +4,7 @@
     "role": "Trouxe o Tiro para você",
     "portrait": "res://assets/sprites/ui/portraits/lais.png",
     "sprite_dir": "res://assets/sprites/characters/npc_lais/",
+    "iso": {"body": "lais", "height": 122},
     "icon": "tab_house",
     "greeting": "Oi! Vamos cuidar do Tiro juntos?",
     "portrait_animations": {}

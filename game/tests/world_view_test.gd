@@ -123,11 +123,22 @@ func _framing() -> void:
 		var at := _on_screen(farm, plot.position)
 		inside = inside and Rect2(Vector2.ZERO, farm.size).has_point(at)
 	check(inside, "os 9 canteiros da horta aparecem na tela")
+	# A Casa grande abre de perto e é medida num celular: a pintura passa das laterais e o resto se vê arrastando.
+	var square := root.size
+	root.size = Vector2i(360, 780)
+	for i in 3:
+		await process_frame
 	var house := await _enter("house")
+	house.call("_show_whole_room")
 	var dog: Node2D = house.get("_dog")
 	check(dog != null and Rect2(Vector2.ZERO, house.size).has_point(_on_screen(house, dog.position)), "Casa: o Tiro está dentro da tela")
+	var opening := house.size.x / float(root.get_node("Database").call("room", "house").framing_width)
+	check(is_equal_approx(float(house.get("_zoom")), opening), "Casa: abre de perto (framing_width)")
 	var content: Control = house.get("_content")
-	check(is_equal_approx(content.size.x * float(house.get("_zoom")), house.size.x), "Casa: cenário inteiro na largura, sem cortar as laterais")
+	check(content.size.x * float(house.get("_zoom")) >= house.size.x, "Casa: a pintura cobre a largura")
+	root.size = square
+	for i in 3:
+		await process_frame
 	for id: String in ["park", "village"]:
 		var room := await _enter(id)
 		check(float(room.get("_zoom")) >= 0.8 and float(room.get("_zoom")) <= 0.9, id + ": zoom entre 0,8 e 0,9")

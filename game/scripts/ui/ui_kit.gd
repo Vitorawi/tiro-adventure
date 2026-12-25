@@ -48,6 +48,29 @@ static func filter_for(texture: Texture2D) -> CanvasItem.TextureFilter:
 	return CanvasItem.TEXTURE_FILTER_NEAREST if is_pixel(texture) else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+static var _used_rects: Dictionary = {}
+
+
+## Parte desenhada de uma imagem (sem a sobra transparente nem sombra fraca), com cache.
+static func used_rect(texture: Texture2D) -> Rect2:
+	var key := texture.resource_path
+	if not _used_rects.has(key):
+		var full := Rect2(Vector2.ZERO, texture.get_size())
+		var image := texture.get_image()
+		if image == null or image.is_empty():
+			return full
+		if image.is_compressed():
+			image.decompress()
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(image, 0.5)
+		var found := Rect2()
+		for polygon: PackedVector2Array in mask.opaque_to_polygons(Rect2i(Vector2i.ZERO, mask.get_size()), 0.5):
+			for point in polygon:
+				found = Rect2(point, Vector2.ZERO) if found == Rect2() else found.expand(point)
+		_used_rects[key] = found if found.has_area() else full
+	return _used_rects[key]
+
+
 ## Retângulo de `texture` centrado em `center` dentro de um quadrado de `px`, sem deformar (desenho em `_draw`).
 static func fit_rect(texture: Texture2D, center: Vector2, px: float) -> Rect2:
 	var native := texture.get_size()

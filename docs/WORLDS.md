@@ -139,7 +139,7 @@ há céu, paisagem ao longe e chão. Campos opcionais em `rooms/<id>.json` (sem 
   externos cobrem a lateral de terra com a mesma textura do chão, alinhada pelas coordenadas UV do mundo. O contorno de cima
   segue a grama; o de baixo passa de toda a imagem para não sobrar terra solta. Sem textura, usa `ground` ou `edge_cover_color`.
   `tools/edge_cover.ps1 <png>` sugere o contorno superior (confira na imagem antes de usar).
-- A Casa usa `background_size` para definir o espaço lógico do mapa (600 × 656). A textura pode ter maior resolução. Piso, posições, obstáculos e pontos de interação usam esse espaço lógico. As margens de `background_bleed` (esquerda, topo, direita, base) estendem a arte do bairro além desse espaço.
+- A Casa usa `background_size` para definir o espaço lógico do mapa (1000 × 900). A textura pode ter maior resolução. Piso, posições, obstáculos e pontos de interação usam esse espaço lógico. As margens de `background_bleed` (esquerda, topo, direita, base) estendem a arte do bairro além desse espaço.
 - Na Casa, `framing: "content_width"` usa `framing_width` como largura útil da ilustração na abertura e ao recentralizar. O pote e o liquidificador usam `touch_minimum` para aceitar também toques próximos em espaço livre.
 - `framing`: `"width"` (padrão: a maquete ocupa a largura toda, centrada em `view_center` ou no meio), `"height"` ou `"fit"`
   (sala inteira). `initial_zoom` e `view_center` têm prioridade. O zoom mínimo (`min_zoom`; padrão = o menor entre a sala inteira
@@ -181,6 +181,24 @@ há céu, paisagem ao longe e chão. Campos opcionais em `rooms/<id>.json` (sem 
 - `WorldsScreen`: sem cabeçalho. `WorldBar` (abaixo do HUD, y 64, ignora o mouse): pílula `WorldPill` (`MapButton`: ícone do mundo +
   `map_name` + down vetorial em pílula CARD com sombra; abre o seletor de mundos), botão de ícone `PlacesButton` (painel "Lugares", sempre
   esse título) e, à direita em coluna, `NpcFace` por personagem (`NpcRow`; selo "!" = missão nova, check = pronta; `Places.npc_badge`).
+
+### Casa ilustrada: campos novos da sala
+
+A Casa (`rooms/house.json`) é GERADA por `py -X utf8 tools/build_house.py` (nunca edite o JSON à mão); a arte, 2 px por
+unidade da sala, vem de `tools/casa_iso_art.py` (`areas/house/casa/`). Teste: `house_room_test`; capturas:
+`tests/house_iso_probe.gd -- --parte=estados|camera|vida|compras --out=<pasta>`.
+
+| Campo | Onde | O que faz |
+|---|---|---|
+| `zoom_cover_inset` `[cima, baixo]` | sala | Px de tela: no menor zoom (e no arrasto) a pintura só precisa cobrir a faixa entre o topo e a barra de abas; em cima sobra o céu da mesma cor. |
+| `scale` | objeto | Arte em alta resolução (0,5 nos móveis, 0,15 nos troféus). Âncoras de balões, alfinete, `sort_shift` (dado em unidades de sala) e "?" da receita acompanham a escala. |
+| `busy_sprite` | estação | PNG do mesmo tamanho mostrado enquanto produz (`busy_frames` continua valendo). |
+| `busy_shake` | estação | Tremidinha de ±0,012 rad a 14 Hz em volta da base enquanto produz (parada com "Menos animação" e sala escondida). |
+| `busy_steam` `[x, y]` | estação | Fumacinha saindo desse ponto da sala, na frente do móvel e atrás dos balões. |
+| `use_first` | objeto | Conta como móvel de uso: quem para não o tapa e o toque nele vale por cima de quem passa. |
+| `iso_figures` | sala | Bonecos ilustrados no lugar dos sprites; o passeio prefere a parte da sala que está na tela (4 em cada 5 vezes) e o filtro é sempre suave. |
+| `floor_squash` | sala | Quanto a tela achata a vertical do chão (0,577 na Casa; andar e folgas usam isso). |
+| `spots` | sala | Lugares de vida: `pos`, `do` (`sit`, `lie`, `nap`, `sniff`, `look`), `face`, `upgrade` opcional. |
 
 ## Como criar um mundo novo (receita)
 

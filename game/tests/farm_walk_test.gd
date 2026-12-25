@@ -245,12 +245,11 @@ func _audit(tag: String) -> void:
 	var samples := 0
 	var no_path := 0
 	for r: Array in routes:
-		var path: PackedVector2Array = room.call("find_path", r[0], r[1])
+		# O caminho liso é o que o Tiro e os NPCs de fato percorrem.
+		var path: PackedVector2Array = room.call("walk_path", r[0], r[1])
 		if path.is_empty():
 			no_path += 1
 			continue
-		if is_instance_valid(dog):
-			path = dog.call("_simplify", path)
 		var line := PackedVector2Array()
 		for i: int in range(1, path.size()):
 			var a: Vector2 = path[i - 1]

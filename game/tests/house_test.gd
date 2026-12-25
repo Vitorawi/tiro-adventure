@@ -173,8 +173,10 @@ func _room_and_ui() -> void:
 	state._changed()
 	await create_timer(0.2).timeout
 	var objects: Array = room.get("_objects")
-	check(objects.filter(func(o: Sprite2D) -> bool: return not str(o.name).begins_with("trophy_")).size() == 7, "sete móveis na Casa completa")
-	for id: String in ["fridge", "stove", "sofa", "dog_bed", "bowl", "chest", "blender"]:
+	# Os enfeites da história (`house:*`) também são objetos da sala; os móveis comprados continuam sete.
+	var furniture := objects.filter(func(o: Sprite2D) -> bool: return o.visible and str(o.get_meta("action")).begins_with("place:"))
+	check(furniture.size() == 7, "sete móveis na Casa completa: %s" % [furniture.map(func(o: Sprite2D) -> String: return o.name)])
+	for id: String in ["fridge", "stove", "sofa", "bed_luxe", "named_bowl", "chest", "blender"]:  # caminha e tigela novas tomam o lugar
 		var sprite := room.find_child(id, true, false) as Sprite2D
 		check(sprite != null and sprite.is_visible_in_tree() and sprite.self_modulate.a == 1.0, "móvel disponível: " + id)
 	check(room.get("_dog").sleep_spot == "bed", "descansa na caminha comprada")

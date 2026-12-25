@@ -1,26 +1,124 @@
 {
-  "background": "res://assets/sprites/areas/house/apartment/room.webp",
-  "backdrop": {
-    "sky": ["#bddff4", "#fbebd3"],
-    "ground": "#8e796b",
-    "clouds": false
-  },
+  "background": "res://assets/sprites/areas/house/casa/room.webp",
+  "background_size": [1000, 900],
+  "background_bleed": [15, 275, 15, 185],
+  "backdrop": {"sky": ["#c0e2f3", "#c0e2f3"], "ground": "#8e796b", "clouds": false},
   "framing": "content_width",
+  "framing_width": 410,
+  "view_center": [450, 430],
+  "zoom_cover": true,
+  "zoom_cover_inset": [84, 84],
   "depth_sort": true,
-  "view_center": [300, 328],
-  "floor": [[45, 379], [192, 302], [234, 324], [296, 293], [363, 326], [386, 317], [388, 346], [491, 399], [534, 375], [554, 386], [554, 452], [300, 607], [45, 454]],
+  "floor": [[500, 314], [946, 571], [500, 829], [54, 571]],
+  "obstacles": [
+    {
+      "id": "counter",
+      "polygon": [[394, 338], [434, 364], [500, 332], [567, 366], [610, 340], [500, 276]]
+    },
+    {"id": "table", "polygon": [[584, 380], [690, 433], [732, 410], [618, 356]]},
+    {"id": "sideboard", "polygon": [[738, 488], [900, 573], [932, 554], [770, 460]]},
+    {
+      "id": "plant_left",
+      "polygon": [[87, 560], [79, 571], [60, 575], [41, 571], [33, 560], [41, 549], [60, 545], [79, 549]]
+    },
+    {
+      "id": "plant_right",
+      "polygon": [[969, 560], [961, 571], [942, 575], [923, 571], [915, 560], [923, 549], [942, 545], [961, 549]]
+    }
+  ],
+  "zones": [
+    {
+      "id": "door",
+      "action": "place:door",
+      "label": "Sítio",
+      "label_pos": [188, 270],
+      "requirements": {"quests": ["growth_1_puppy"]},
+      "polygon": [[139, 325], [235, 272], [235, 441], [139, 495]]
+    }
+  ],
   "objects": [
+    {
+      "id": "doormat",
+      "decoration": true,
+      "sort_shift": 60,
+      "sprite": "res://assets/sprites/areas/house/casa/doormat.png",
+      "scale": 0.5,
+      "pos": [216, 514]
+    },
+    {
+      "id": "paw_rug",
+      "action": "house:paw_rug",
+      "requirements": {"house": ["paw_rug"]},
+      "touch_minimum": 44,
+      "sort_shift": 60,
+      "sprite": "res://assets/sprites/areas/house/casa/paw_rug.png",
+      "scale": 0.5,
+      "pos": [405, 566]
+    },
+    {
+      "id": "star_garland",
+      "action": "house:star_garland",
+      "requirements": {"house": ["star_garland"]},
+      "touch_minimum": 44,
+      "sprite": "res://assets/sprites/areas/house/casa/star_garland.png",
+      "scale": 0.5,
+      "pos": [134, 413]
+    },
+    {
+      "id": "height_chart",
+      "action": "house:height_chart",
+      "requirements": {"house": ["height_chart"]},
+      "touch_minimum": 44,
+      "decor": "chart",
+      "wall": "left",
+      "ruler": [4, 201, 54],
+      "sprite": "res://assets/sprites/areas/house/casa/height_chart.png",
+      "scale": 0.5,
+      "pos": [245, 451]
+    },
+    {
+      "id": "memory_shelf",
+      "action": "house:memory_shelf",
+      "requirements": {"house": ["memory_shelf"]},
+      "touch_minimum": 44,
+      "decor": "shelf",
+      "wall": "right",
+      "shelf": [20, 11, 212],
+      "sprite": "res://assets/sprites/areas/house/casa/memory_shelf.png",
+      "scale": 0.5,
+      "pos": [826, 416]
+    },
+    {
+      "id": "photo_wall",
+      "action": "house:photo_wall",
+      "requirements": {"house": ["photo_wall"]},
+      "touch_minimum": 44,
+      "decor": "wall",
+      "wall": "right",
+      "slots": [[42.3, 64.2, 43, 43, 5.6], [104.2, 67.2, 42.5, 42.5, 0], [166.6, 62.8, 42.5, 42.5, -6]],
+      "sprite": "res://assets/sprites/areas/house/casa/photo_wall.png",
+      "scale": 0.5,
+      "pos": [823, 369]
+    },
+    {
+      "id": "big_portrait",
+      "action": "house:big_portrait",
+      "requirements": {"house": ["big_portrait"]},
+      "touch_minimum": 44,
+      "sprite": "res://assets/sprites/areas/house/casa/big_portrait.png",
+      "scale": 0.5,
+      "pos": [916, 451]
+    },
     {
       "id": "trophy_legend_barriguda",
       "decoration": true,
       "decor": "trophy",
       "touch_minimum": 44,
       "action": "house:trophy_legend_barriguda",
-      "requirements": { "house": ["trophy_legend_barriguda"] },
+      "requirements": {"house": ["trophy_legend_barriguda"]},
       "sprite": "res://assets/sprites/areas/house/trophy_legend_barriguda.png",
-      "scale": 0.25,
-      "pos": [392, 432],
-      "footprint": [[374, 424], [392, 415], [410, 424], [392, 433]]
+      "scale": 0.15,
+      "pos": [780, 418]
     },
     {
       "id": "trophy_legend_relampago",
@@ -28,11 +126,10 @@
       "decor": "trophy",
       "touch_minimum": 44,
       "action": "house:trophy_legend_relampago",
-      "requirements": { "house": ["trophy_legend_relampago"] },
+      "requirements": {"house": ["trophy_legend_relampago"]},
       "sprite": "res://assets/sprites/areas/house/trophy_legend_relampago.png",
-      "scale": 0.25,
-      "pos": [392, 432],
-      "footprint": [[374, 424], [392, 415], [410, 424], [392, 433]]
+      "scale": 0.15,
+      "pos": [824, 443]
     },
     {
       "id": "trophy_legend_vovo",
@@ -40,100 +137,210 @@
       "decor": "trophy",
       "touch_minimum": 44,
       "action": "house:trophy_legend_vovo",
-      "requirements": { "house": ["trophy_legend_vovo"] },
+      "requirements": {"house": ["trophy_legend_vovo"]},
       "sprite": "res://assets/sprites/areas/house/trophy_legend_vovo.png",
-      "scale": 0.25,
-      "pos": [392, 432],
-      "footprint": [[374, 424], [392, 415], [410, 424], [392, 433]]
+      "scale": 0.15,
+      "pos": [868, 468]
+    },
+    {
+      "id": "gold_frame",
+      "action": "house:gold_frame",
+      "requirements": {"house": ["gold_frame"]},
+      "touch_minimum": 44,
+      "decor": "frame",
+      "wall": "right",
+      "slots": [[46.5, 44.8, 58, 55, 0]],
+      "sprite": "res://assets/sprites/areas/house/casa/gold_frame.png",
+      "scale": 0.5,
+      "pos": [906, 488]
     },
     {
       "id": "fridge",
       "action": "place:fridge",
       "label": "Geladeira",
-      "label_pos": [111, 213],
+      "label_pos": [311, 270],
       "upgrade": "fridge",
-      "sprite": "res://assets/sprites/areas/house/apartment/fridge.png",
-      "pos": [111, 386],
-      "footprint": [[77, 371], [111, 356], [145, 371], [111, 386]],
-      "approach": [134, 399]
+      "approach": [350, 472],
+      "sprite": "res://assets/sprites/areas/house/casa/fridge.png",
+      "scale": 0.5,
+      "pos": [311, 451],
+      "sort_shift": 8,
+      "footprint": [[270, 424], [322, 401], [352, 418], [300, 441]]
     },
     {
       "id": "stove",
       "action": "place:stove",
       "station": "stove",
       "label": "Fogão",
-      "label_pos": [187, 229],
+      "label_pos": [387, 286],
       "upgrade": "stove",
-      "sprite": "res://assets/sprites/areas/house/apartment/stove.png",
-      "busy_frames": "res://assets/sprites/areas/house/apartment/cooking/",
-      "pos": [187, 350],
-      "footprint": [[151, 334], [187, 318], [223, 334], [187, 350]],
-      "approach": [208, 363]
+      "busy_sprite": "res://assets/sprites/areas/house/casa/stove_on.png",
+      "busy_steam": [379, 316],
+      "approach": [422, 432],
+      "sprite": "res://assets/sprites/areas/house/casa/stove.png",
+      "scale": 0.5,
+      "pos": [387, 413],
+      "sort_shift": 8,
+      "footprint": [[348, 387], [396, 366], [425, 383], [377, 404]]
     },
     {
       "id": "chest",
       "action": "place:chest",
-      "upgrade": "chest",
-      "sprite": "res://assets/sprites/areas/house/apartment/chest.png",
-      "pos": [478, 463],
-      "approach": [440, 472],
-      "footprint": [[443, 448], [478, 433], [513, 448], [478, 463]],
       "label": "Baú",
-      "label_pos": [478, 371]
+      "label_pos": [293, 606],
+      "upgrade": "chest",
+      "approach": [325, 705],
+      "sprite": "res://assets/sprites/areas/house/casa/chest.png",
+      "scale": 0.5,
+      "pos": [293, 704],
+      "sort_shift": 8,
+      "footprint": [[253, 678], [303, 658], [334, 674], [284, 694]]
     },
     {
       "id": "bowl",
-      "touch_minimum": 44,
       "action": "place:bowl",
-      "sprite": "res://assets/sprites/areas/house/apartment/bowl.png",
-      "pos": [289, 541]
+      "touch_minimum": 44,
+      "hidden_by": ["named_bowl"],
+      "approach": [572, 476],
+      "sprite": "res://assets/sprites/areas/house/casa/bowl.png",
+      "scale": 0.5,
+      "pos": [612, 492],
+      "sort_shift": 8,
+      "footprint": [[633, 473], [627, 480], [612, 483], [597, 480], [591, 473], [597, 466], [612, 463], [627, 466]]
+    },
+    {
+      "id": "named_bowl",
+      "action": "place:bowl",
+      "touch_minimum": 44,
+      "decoration": true,
+      "upgrade": "named_bowl",
+      "approach": [572, 476],
+      "sprite": "res://assets/sprites/areas/house/casa/named_bowl.png",
+      "scale": 0.5,
+      "pos": [612, 492],
+      "sort_shift": 8,
+      "footprint": [[633, 473], [627, 480], [612, 483], [597, 480], [591, 473], [597, 466], [612, 463], [627, 466]]
     },
     {
       "id": "sofa",
       "action": "place:sofa",
       "upgrade": "sofa",
-      "sprite": "res://assets/sprites/areas/house/apartment/sofa.png",
-      "pos": [139, 505],
-      "footprint": [[74, 477], [139, 449], [204, 477], [139, 505]],
-      "approach": [195, 489]
+      "approach": [670, 656],
+      "sprite": "res://assets/sprites/areas/house/casa/sofa.png",
+      "scale": 0.5,
+      "pos": [712, 660],
+      "sort_shift": 8,
+      "footprint": [[647, 611], [705, 583], [782, 621], [724, 649]]
     },
     {
       "id": "dog_bed",
       "action": "place:bed",
       "upgrade": "dog_bed",
-      "sprite": "res://assets/sprites/areas/house/apartment/dog_bed.png",
-      "pos": [410, 512],
-      "approach": [384, 507],
-      "footprint": [[368, 494], [410, 476], [452, 494], [410, 512]]
+      "hidden_by": ["bed_soft", "bed_luxe"],
+      "approach": [371, 588],
+      "sprite": "res://assets/sprites/areas/house/casa/dog_bed.png",
+      "scale": 0.5,
+      "pos": [308, 600],
+      "sort_shift": 8,
+      "footprint": [[354, 569], [341, 584], [308, 590], [275, 584], [262, 569], [275, 554], [308, 548], [341, 554]]
+    },
+    {
+      "id": "bed_soft",
+      "action": "place:bed",
+      "upgrade": "bed_soft",
+      "decoration": true,
+      "hidden_by": ["bed_luxe"],
+      "approach": [371, 588],
+      "sprite": "res://assets/sprites/areas/house/casa/bed_soft.png",
+      "scale": 0.5,
+      "pos": [308, 600],
+      "sort_shift": 8,
+      "footprint": [[357, 567], [343, 583], [308, 590], [273, 583], [259, 567], [273, 551], [308, 544], [343, 551]]
+    },
+    {
+      "id": "bed_luxe",
+      "action": "place:bed",
+      "upgrade": "bed_luxe",
+      "decoration": true,
+      "approach": [371, 588],
+      "sprite": "res://assets/sprites/areas/house/casa/bed_luxe.png",
+      "scale": 0.5,
+      "pos": [308, 600],
+      "sort_shift": 8,
+      "footprint": [[354, 565], [341, 581], [308, 588], [275, 581], [262, 565], [275, 549], [308, 542], [341, 549]]
+    },
+    {
+      "id": "arrival_box",
+      "action": "house:arrival_box",
+      "requirements": {"house": ["arrival_box"]},
+      "touch_minimum": 44,
+      "sprite": "res://assets/sprites/areas/house/casa/arrival_box.png",
+      "scale": 0.5,
+      "pos": [508, 534],
+      "sort_shift": 8,
+      "footprint": [[472, 506], [508, 488], [544, 506], [508, 524]]
+    },
+    {
+      "id": "laundry_basket",
+      "action": "house:laundry_basket",
+      "requirements": {"house": ["laundry_basket"]},
+      "touch_minimum": 44,
+      "sprite": "res://assets/sprites/areas/house/casa/laundry_basket.png",
+      "scale": 0.5,
+      "pos": [108, 598],
+      "sort_shift": 8,
+      "footprint": [[133, 575], [126, 584], [108, 588], [90, 584], [83, 575], [90, 566], [108, 562], [126, 566]]
+    },
+    {
+      "id": "toy_basket",
+      "action": "house:toy_basket",
+      "requirements": {"house": ["toy_basket"]},
+      "touch_minimum": 44,
+      "sprite": "res://assets/sprites/areas/house/casa/toy_basket.png",
+      "scale": 0.5,
+      "pos": [618, 748],
+      "sort_shift": 8,
+      "footprint": [[642, 725], [635, 734], [618, 738], [601, 734], [594, 725], [601, 716], [618, 712], [635, 716]]
     },
     {
       "id": "blender",
-      "touch_minimum": 44,
       "action": "place:blender",
       "label": "Liquidificador",
-      "label_pos": [480, 239],
+      "label_pos": [603, 259],
       "upgrade": "blender",
       "station": "blender",
-      "sprite": "res://assets/sprites/areas/house/apartment/blender.png",
-      "pos": [480, 304],
-      "approach": [407, 367],
-      "z_index": 1
+      "touch_minimum": 44,
+      "busy_sprite": "res://assets/sprites/areas/house/casa/blender_on.png",
+      "busy_shake": true,
+      "approach": [566, 418],
+      "z_index": 1,
+      "sprite": "res://assets/sprites/areas/house/casa/blender.png",
+      "scale": 0.5,
+      "pos": [603, 323]
     }
   ],
+  "spots": [
+    {"pos": [460, 630], "do": "lie", "face": "se"},
+    {"pos": [552, 672], "do": "sit", "face": "sw"},
+    {"pos": [438, 505], "do": "sniff", "face": "ne"},
+    {"pos": [204, 538], "do": "sit", "face": "nw"},
+    {"pos": [832, 596], "do": "look", "face": "ne"},
+    {"pos": [618, 536], "do": "sit", "face": "sw"},
+    {"pos": [440, 720], "do": "lie", "face": "se"}
+  ],
   "points": {
-    "dog_start": [291, 419],
-    "npc_lais": [306, 359],
-    "door_in": [72, 380],
-    "bowl": [264, 534],
-    "sleep": [140, 471],
-    "sleep_approach": [195, 489],
-    "bed_sleep": [410, 492],
-    "bed_approach": [384, 507],
-    "friend_visit": [328, 459]
+    "dog_start": [485, 672],
+    "npc_lais": [422, 530],
+    "door_in": [214, 526],
+    "bowl": [572, 472],
+    "sleep": [678, 600],
+    "sleep_approach": [670, 656],
+    "bed_sleep": [308, 572],
+    "bed_approach": [371, 588],
+    "friend_visit": [560, 630]
   },
-  "background_size": [600, 656],
-  "background_bleed": [11, 325, 13, 327],
   "dog_scale": 1.35,
-  "framing_width": 556,
-  "navigation_margin": 6
+  "navigation_margin": 8,
+  "floor_squash": 0.577,
+  "iso_figures": true
 }
