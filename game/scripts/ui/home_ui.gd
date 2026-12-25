@@ -19,6 +19,11 @@ static func tex(file: String) -> Texture2D:
 	return load(DIR + "home_" + file + ".png") as Texture2D
 
 
+## Desenho da pasta sem o prefixo `home_` (as tigelas, por exemplo).
+static func tex_plain(file: String) -> Texture2D:
+	return load(DIR + file + ".png") as Texture2D
+
+
 ## Imagem estática posta em `rect` (como o protótipo: ignora tamanho próprio e mantém a proporção, centrada).
 static func pic(host: Control, file: String, rect: Rect2, node_name: String = "", pixel: bool = false, cover: bool = false) -> TextureRect:
 	var result := TextureRect.new()

@@ -98,6 +98,7 @@ func _run() -> void:
 	route.claim("welcome")
 	route.ato_one()
 	state.acknowledge_growth("puppy")
+	state.progress.seen["ui:growth_list"] = true  # a lista nova, logo depois da festa, tem teste próprio
 	state.week.tutorial["arrival"] = {"done": true}  # a abertura já foi vista: as mãos do Ato 2 podem aparecer
 	state.week.tutorial["missions"] = {"done": true}  # o balão das Missões vem logo depois do Pegar do welcome
 	coins_start = state.coins
@@ -196,7 +197,7 @@ func _run() -> void:
 	check(state.feed("puppy_mash"), "dar a papinha")
 	check(state.progress.stat("feed:puppy_mash") == 2 and state.well_fed_days() == 1, "a papinha da aula vale a patinha da chegada, uma só")
 	if lesson != null:
-		lesson.call("_finish_food")
+		lesson.call("day_lesson_done")  # a tela Dia e noite acabou de contar
 	check(state.food_lesson_done() and state.coins == coins_start, "aula dada, nenhuma moeda ganha em todo o Ato 2")
 	check(state.progress.claimed_quests.has("first_meal"), "o passo 14 completa com a aula")
 	await claim("first_meal")
@@ -209,6 +210,7 @@ func _run() -> void:
 	await frames(3)
 	check(state.progress.claimed_quests.has("growth_1_puppy") and state.growth.phase == "puppy", "virar Filhotinho fecha o capítulo 1 sozinho")
 	state.acknowledge_growth("puppy")
+	state.progress.seen["ui:growth_list"] = true  # a lista nova, logo depois da festa, tem teste próprio
 	await dismiss()
 
 	# Capítulo 2: moedas, banca e Missões aparecem; a história segue pela banca.

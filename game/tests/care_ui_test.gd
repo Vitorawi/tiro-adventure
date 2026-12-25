@@ -204,22 +204,11 @@ func _run() -> void:
 	var brave_need := 0
 	for row: Dictionary in state.growth_info().requirements:
 		if str(row.id) == "pillars": brave_need = int(row.need)
-	var panel: Control = load("res://scripts/ui/growth_ui.gd").panel()
-	events.sheet_requested.emit("Crescimento", panel)
+	load("res://scripts/ui/growth_ui.gd").open("pillars")
 	await frames(10)
-	var dots := panel.find_child("GrowthDots_brave", true, false)
-	check(dots != null and brave_need > 2 and dots.get_child_count() == brave_need, "Coragem em bolinhas: %d" % brave_need)
-	if dots == null:
-		print("CARE UI TEST: FAIL")
-		quit(1)
-		return
-	var filled := 0
-	for dot: Node in dots.get_children():
-		if bool(dot.get_meta("filled", false)): filled += 1
-	check(filled == 2, "2 bolinhas cheias (●●○)")
-	(panel.find_child("GrowthReq_pillars", true, false) as Button).pressed.emit()
-	await frames(2)
-	check(root.find_child("GrowthNextStep", true, false) != null, "próximo passo na janelinha")
+	var card := root.find_child("GrowthNextCard", true, false)
+	check(card != null and str(card.get_meta("step")) == "pillars" and brave_need > 2, "o crescimento abre no pedido de carinho")
+	check(card != null and (card.find_child("StepCount", true, false) as Label).text == "2/%d" % brave_need, "2 de %d carinhos" % brave_need)
 	await shot("growth_dots")
 	events.sheet_close_requested.emit()
 	await frames(10)

@@ -236,6 +236,7 @@ func _timed_speech() -> void:
 	state.note_growth_lesson()
 	check(state.grow() == "", "virou Filhotinho: " + str(state.grow_error()))
 	state.acknowledge_growth("puppy")
+	state.progress.seen["ui:growth_list"] = true  # a lista nova, que vem logo depois da festa, tem teste próprio
 	check(state.plant(0, "carrot") == "", "outra cenoura na terra")
 	state.advance_clock(3600.0)
 	state.week.tutorial["meal_day"] = {"done": true}

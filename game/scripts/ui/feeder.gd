@@ -291,7 +291,7 @@ func refuse() -> void:
 
 
 func _on_pressed() -> void:
-	if offering():
+	if offering() and not GameState.food_lesson_running():  # na aula o toque abre a tela Dia e noite
 		store(_offered, get_viewport_rect().size * Vector2(0.5, 0.72))
 	else:
 		MealUi.open_today()

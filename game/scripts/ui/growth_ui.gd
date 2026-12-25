@@ -1,38 +1,22 @@
 class_name GrowthUi
 extends RefCounted
-## Consulta do crescimento. Toda ação continua no GameState; o painel atualiza sem fechar.
-## Visual: folha de madeira ilustrada (Sheet em modo `sheet_wood`), peças de `StepCardUi`/`CodexUi`/`WelcomeSheet`.
-
-const PLATE := 68.0
-const NAME_W := 76.0  # coluna do nome da fase sob o retrato (cabe "Recém-chegado" em duas linhas)  # pratinho do retrato (agora → depois)
-const TILE_H := 72.0  # quadradinho de um passo
+## O crescimento em palavras e desenhos: o que cada pedido pede, a frase, o desenho e para onde o botão leva
+## (`step_view`, `step_art`, `how`, `recommended`), a entrega de presentes (`give`) e a Caderneta (`history`).
+## A tela é a `GrowthPage`; toda regra continua no GameState.
 
 
-## `select` = id do passo que já abre escolhido (a aula da comida abre na linha das patinhas: "days").
+## `select` = id do pedido que já abre em destaque (a aula da comida e o "Ver" de uma missão usam).
 static func open(select: String = "") -> void:
 	GameState.note_screen_opened("growth")  # conta `open:growth` (passo 6 do Ato 1)
-	# O resumo do avatar (popover) não fica aberto por cima da folha.
+	# O resumo do avatar (popover) não fica aberto por cima da tela.
 	var tree := Engine.get_main_loop() as SceneTree
 	var catcher := tree.root.find_child("PopoverCatcher", true, false)
 	if catcher != null:
 		catcher.queue_free()
-	var box := panel()
-	if select != "":
-		box.set_meta("selected", select)
-		box.set_meta("auto_open", select)
-	var actions := _header_actions()  # (i) à esquerda da placa, caderneta à direita
-	FramePanel.open({"name": "GrowthScreen", "title": "Crescimento", "content": box, "left": [actions[0]], "right": [actions[1]]})
-
-
-static func panel() -> Control:
-	var box := SheetBuilder.LiveBox.new(_build)
-	box.name = "GrowthPanel"
-	box.set_meta("tick_refresh", false)
-	box.add_theme_constant_override("separation", 4)
-	box.set_meta("sheet_wood", true)
-	box.set_meta("sheet_fit_content", true)
-	box.set_meta("sheet_actions", _header_actions)
-	return box
+	var page := GrowthPage.new()
+	page.selected = select
+	page.lesson = LessonGuide.growth_lesson_due()
+	FramePanel.open({"name": "GrowthScreen", "page": page})
 
 
 static func missing(info: Dictionary) -> int:
@@ -49,17 +33,6 @@ static func fraction(info: Dictionary) -> float:
 		if row.done: sum += 1.0
 		elif row.type == "moments": sum += clampf(float(row.have) / maxf(1.0, float(row.need)), 0.0, 1.0)
 	return sum / rows.size()
-
-
-## Resumo do avatar: só o que falta, com a ação de cada passo (toque leva a fazer).
-static func compact_steps(info: Dictionary) -> Array[Dictionary]:
-	var steps: Array[Dictionary] = []
-	for req: Dictionary in info.requirements:
-		if req.done or req.type == "given": continue
-		var step := step_view(req)
-		step["title"] = step.short
-		steps.append(step)
-	return steps
 
 
 const PILLAR_SHORT := {"brave": "Carinho", "smart": "Brincar", "coat": "Banho"}
@@ -83,9 +56,9 @@ static func step_view(req: Dictionary) -> Dictionary:
 			view.title = str({"brave": "Carinho", "smart": "Brincadeiras", "coat": "Banho e escova"}.get(view.pillar, req.label))
 			view.icon = UiKit.ui_icon(str(PILLAR_ACTION_ICON.get(view.pillar, "action_pet")))
 		"feed":
-			view.short = "Refeições"
 			view.unit = "refeições"
 			var food := GameState.favorite_food() if req.item == "favorite" else str(req.item)
+			view.short = "Favorita" if req.item == "favorite" else ("Comer" if req.item == "any" else Database.item_name(food).get_slice(" ", 0))
 			if req.item == "any": view.title = "Dar comida"
 			elif req.item == "favorite" and not GameState.favorite_found(): view.title = "Comida favorita"
 			else: view.title = Database.item_name(food)
@@ -191,6 +164,51 @@ static func step_view(req: Dictionary) -> Dictionary:
 		_:
 			view.callback = go
 	return view
+
+
+## Desenho grande de cada pedido (os mesmos das Missões).
+static func step_art(req: Dictionary) -> Texture2D:
+	var file := ""
+	match str(req.get("type", "")):
+		"dishes": file = "missions/plate"
+		"dish_stars": file = "missions/star"
+		"invented_dish": file = "missions/invent"
+		"dish_key": file = str({"egg": "missions/egg", "fish": "missions/fish", "fruit": "missions/apple", "milk": "missions/milk"}.get(str(req.group), "missions/plate"))
+		"trick_level": file = "trick/menu_" + str(req.trick)
+		"courage": file = "courage/courage_medal_3"
+		"friends": file = "leash/friend_pipoca_sit"
+		"moments": file = str({"brave": "missions/heart", "smart": "missions/ball", "coat": "missions/bath"}.get(str(req.pillar), "missions/heart"))
+		"owned": file = "missions/bed" if str(req.upgrade) == "dog_bed" else ""
+		"deliver": return QuestArt.item(str(req.item))
+		"collection": return QuestArt.item(str(req.collection))
+		"feed":
+			var food := GameState.favorite_food() if req.item == "favorite" and GameState.favorite_found() else str(req.item)
+			if food in ["any", "favorite"]: file = "home/taste_favorite" if food == "favorite" else "home/bowl_full"
+			else: return QuestArt.item(food)
+		"stat":
+			var counter := str(req.get("counter", ""))
+			if counter.begins_with("together:"): return QuestArt.item(counter.trim_prefix("together:"))
+			file = str({"well_fed_day": "day/paw_gold", "feed": "home/bowl_full", "bathe": "missions/bath", "play": "missions/ball",
+				"play_catch": "missions/biscuit", "play_run": "missions/frisbee", "trick_learned": "missions/trophy", "walk": "missions/leash",
+				"leash_walk": "missions/leash", "routes": "missions/sign"}.get(counter, ""))
+		_: # os do pelo de seda não têm tipo
+			file = str({"coat": "missions/bath", "brush_days": "missions/star", "shampoo": "missions/shampoo"}.get(str(req.get("id", "")), ""))
+	var path := QuestArt.DIR + file + ".png"
+	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else step_view(req).icon
+
+
+## O que fazer, numa frase curta (`how` do growth.json); quando o jogo sabe algo melhor (já tem o item, falta um
+## ingrediente, ele está pedindo), vale a dica do momento.
+static func how(req: Dictionary, step: Dictionary) -> String:
+	var hint := str(step.get("hint", ""))
+	if hint != "" and (bool(step.get("hint_good", false)) or str(req.get("type", "")) in ["deliver", "feed"]):
+		return hint
+	var text := str(req.get("how", ""))
+	if text == "":
+		return hint if hint != "" else explain_text(req)
+	if req.has("types_need"):
+		text += " Tipos: %d de %d." % [mini(int(req.types_have), int(req.types_need)), int(req.types_need)]
+	return text.replace("{need}", str(int(req.get("need", 1))))
 
 
 ## Ícone do requisito da semana do filhote (patinha, prato, brincadeira...). Patinha e pratos são provisórios (E16).
@@ -303,7 +321,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 					view.action = "Passear"
 					view.hint = "Cada caminho novo conta"
 				"well_fed_day":
-					view.action = "Ver Hoje"
+					view.action = "Ver"
 					view.hint = "De dia e de noite"
 				"play":
 					view.action = "Brincar"
@@ -332,7 +350,7 @@ static func _week_hint(view: Dictionary, req: Dictionary) -> void:
 ## Onde nasce a lembrança, numa linha: quem dá, qual estação faz ou onde se acha.
 static func _source_hint(item: String) -> String:
 	if item == "chew_ring" and GameState.farm_week_active():
-		return "Na banca" if GameState.shop_item_locked("week_teether") != "" else "Compre na banca"
+		return "Logo ela chega na banca da vovó." if GameState.shop_item_locked("week_teether") != "" else "Compre na banca da vovó."
 	var giver := TaskHelp.reward_source_text(item)
 	if giver != "": return giver.split(" · ")[0]
 	var source := TaskHelp.best_source(item)
@@ -343,7 +361,7 @@ static func _source_hint(item: String) -> String:
 	return "Veja onde conseguir"
 
 
-## O passo que vale fazer primeiro: lembrança já na mão, cuidado que ele está pedindo, a comida
+## O pedido que vale fazer primeiro: lembrança já na mão, cuidado que ele está pedindo, a comida
 ## (começo concreto) e, por fim, o primeiro que falta.
 static func recommended(info: Dictionary) -> Dictionary:
 	var pending: Array = info.requirements.filter(func(row: Dictionary) -> bool: return not row.done and row.type != "given")
@@ -352,565 +370,15 @@ static func recommended(info: Dictionary) -> Dictionary:
 		if req.type == "deliver" and GameState.deliver_growth_error(str(req.item)) == "": return req
 	for req: Dictionary in pending:
 		if req.type == "moments" and bool(step_view(req).hint_good): return req
+	if MealUi.asking_period() != "":  # hora de comer: a patinha de hoje está esperando
+		for req: Dictionary in pending:
+			if str(req.get("counter", "")) == "well_fed_day": return req
 	for req: Dictionary in pending:
 		if req.type == "feed": return req
+	for req: Dictionary in pending:
+		if req.type != "deliver": return req  # presente que ainda não está na mão fica por último
 	return pending[0]
 
-
-## Barra em segmentos: um por passo, verde quando feito.
-static func progress_strip(done: int, total: int, height: int = 10) -> HBoxContainer:
-	var strip := UiKit.hbox(4)
-	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for i in maxi(1, total):
-		var piece := Panel.new()
-		piece.name = "Segment_%d" % i
-		piece.custom_minimum_size = Vector2(0, height)
-		piece.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var style := UiKit.surface(Palette.GO if i < done else Palette.SUNKEN, height / 2)
-		piece.add_theme_stylebox_override("panel", style)
-		piece.set_meta("filled", i < done)
-		strip.add_child(piece)
-	return strip
-
-
-## Anel com o ícone do passo: enche conforme a quantidade.
-static func step_ring(step: Dictionary, px: int) -> RingProgress:
-	var ring := RingProgress.new()
-	ring.custom_minimum_size = Vector2(px, px)
-	ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ring.color = Palette.HONEY
-	ring.thickness = 4.0
-	# Ícone 40 independente do cálculo geométrico do RingProgress genérico.
-	var half := mini(40, px) / 2
-	var image := UiKit.icon(step.icon, half * 2)
-	image.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	image.offset_left = -half
-	image.offset_top = -half
-	image.offset_right = half
-	image.offset_bottom = half
-	ring.add_child(image)
-	ring.progress = float(step.have) / maxf(1.0, float(step.need))
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return ring
-
-
-## Grupos de passos: o tipo do requisito (e, nos "stat", o contador) decide a gaveta. O que não casa vai para "Outros".
-const GROUPS := [
-	{"id": "food", "name": "Comida", "icon": "need_hunger"},
-	{"id": "care", "name": "Cuidados", "icon": "heart"},
-	{"id": "play", "name": "Brincar", "icon": "action_play"},
-	{"id": "walks", "name": "Passeios", "icon": "action_walk"},
-	{"id": "tricks", "name": "Truques", "icon": "trick_paw"},
-	{"id": "gifts", "name": "Presentes", "icon": "item_bed_gift"},
-	{"id": "other", "name": "Outros", "icon": "rare_star"}]
-const ROW_H := 46.0
-const GROUP_OPEN_MAX := 3  # com mais pendências que isto, só a gaveta do passo recomendado abre sozinha
-
-
-static func group_of(req: Dictionary) -> String:
-	var counter := str(req.get("counter", ""))
-	match str(req.type):
-		"feed", "dishes", "dish_stars", "invented_dish", "dish_key":
-			return "food"
-		"moments":
-			return "care"
-		"courage", "friends":
-			return "walks"
-		"trick_level":
-			return "tricks"
-		"deliver", "owned", "collection":
-			return "gifts"
-		"stat":
-			if counter in ["well_fed_day", "feed"] or counter.begins_with("together:"): return "food"
-			if counter in ["leash_walk", "walk", "routes"]: return "walks"
-			if counter == "bathe": return "care"
-			if counter == "trick_learned": return "tricks"
-			if counter in ["play", "play_catch", "play_run"]: return "play"
-	return "other"
-
-
-## Passos agrupados na ordem de `GROUPS`; dentro de cada grupo, os pendentes primeiro (a ordem do JSON se mantém em cada metade).
-static func grouped(steps: Array) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	for group: Dictionary in GROUPS:
-		var pending: Array = []
-		var done: Array = []
-		for req: Dictionary in steps:
-			if group_of(req) != str(group.id): continue
-			(done if req.done else pending).append(req)
-		if pending.is_empty() and done.is_empty(): continue
-		result.append({"id": group.id, "name": group.name, "icon": group.icon, "pending": pending, "done": done,
-			"total": pending.size() + done.size()})
-	return result
-
-
-## A frase do herói muda com o estado: quanto falta, "falta só um" ou pronto.
-static func phrase(info: Dictionary, missing_steps: int, story_wait: String) -> String:
-	if info.ready:
-		return "Pronto para crescer!" if story_wait == "" else "Tudo pronto! Falta só a história."
-	if missing_steps == 1:
-		return "Falta só 1 passo!"
-	var next_name := str(info.next.name)
-	if next_name.length() > 12:  # nome comprido (Azul e Dourado) cabe melhor sob a silhueta; a frase fica curta
-		return "Faltam %d passos" % missing_steps
-	return "Faltam %d passos para %s" % [missing_steps, next_name]
-
-
-static func _build(box: VBoxContainer) -> void:
-	var info := GameState.growth_info()
-	var silk := GameState.silk_info()
-	box.set_meta("phase", info.phase)
-	box.add_theme_constant_override("separation", 8)
-	var first := not box.has_meta("intro_done")
-	var entering: Array = []
-	var visible_steps: Array = info.requirements.filter(func(req: Dictionary) -> bool: return req.type != "given")
-	var complete: int = visible_steps.filter(func(req: Dictionary) -> bool: return req.done).size()
-	var story_wait := GameState.week_growth_error(str(info.next.id)) if not info.next.is_empty() else ""
-	var hero := _hero(info, complete, visible_steps.size(), story_wait)
-	box.add_child(hero)
-	entering.append(hero)
-	if not info.next.is_empty():
-		if info.ready and story_wait == "":
-			var grow := StepCardUi.go_button("Crescer!", func() -> void:
-				var error := GameState.grow()
-				if error != "": Events.toast_requested.emit(error))
-			grow.name = "GrowButton"
-			grow.set_meta("wood_primary", true)
-			grow.custom_minimum_size.y = 52.0
-			box.add_child(grow)
-			entering.append(grow)
-		elif info.ready and story_wait != "":
-			box.add_child(StepCardUi.lock_note(story_wait))
-		else:
-			var rec := recommended(info)
-			if not rec.is_empty():
-				var next_card := _next_card(step_view(rec), rec)
-				box.add_child(next_card)
-				entering.append(next_card)
-		var steps := _steps(box, info, visible_steps)
-		entering.append_array(steps)
-	elif silk.adult and not silk.next.is_empty():
-		_silk_requirements(box, silk)
-		if silk.ready:
-			var shine := StepCardUi.go_button("Mais brilho!", func() -> void:
-				var error := GameState.brighten()
-				if error != "": Events.toast_requested.emit(error))
-			shine.name = "SilkButton"
-			shine.set_meta("wood_primary", true)
-			box.add_child(shine)
-		else:
-			var lacking: Dictionary = silk.requirements.filter(func(row: Dictionary) -> bool: return not row.done)[0]
-			var wait := StepCardUi.lock_note("Falta: " + str(lacking.label), Callable(), _silk_step(lacking).icon)
-			wait.name = "SilkLock"
-			box.add_child(wait)
-	else:
-		var done := StepCardUi.wood("Ele cresceu com você. Continue cuidando do Tiro!", 18)
-		done.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(done)
-	if first:
-		box.set_meta("intro_done", true)
-		Motion.stagger_in(entering, 0.06)
-		var meter := box.find_child("GrowthProgress", true, false) as Control
-		if meter != null:
-			_animate_bar.call_deferred(meter)
-
-
-## A barra do herói enche de zero até o valor quando o painel abre (só na primeira montagem; Menos animação pula).
-static func _animate_bar(target_meter: Variant) -> void:
-	# Chamada adiada: o painel pode ter sido refeito/liberado antes (um objeto liberado não converte para `Control`).
-	if Motion.reduced or not is_instance_valid(target_meter):
-		return
-	var meter := target_meter as Control
-	if meter == null or not meter.is_inside_tree():
-		return
-	var fill := meter.find_child("Fill", true, false) as Control
-	if fill == null or not fill.visible:
-		return
-	var target := fill.size.x
-	var floor_w := StepCardUi.FILL_H
-	if target <= floor_w:
-		return
-	fill.size.x = floor_w
-	meter.create_tween().tween_property(fill, "size:x", target, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-## A folha recebe os controles de consulta no título (botões redondos de madeira); o herói fica só com as fases.
-static func _header_actions() -> Array[Control]:
-	var details := NpcFace.wood_button("info", func() -> void:
-		var care := PillarUi.panel()
-		Events.sheet_requested.emit("Cuidados do Tiro", care))
-	details.name = "GrowthDetails"
-	var book := NpcFace.wood_button("list", history)
-	book.name = "GrowthHistoryButton"
-	for button: Button in [details, book]:
-		button.custom_minimum_size = Vector2(44, 44)
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return [details, book]
-
-
-## Coloca `inner` (centralizado, no tamanho mínimo dele) dentro de um pratinho de madeira.
-static func _plated(inner: Control, plate_name: String) -> Control:
-	var plate: Control = WelcomeSheet._plate(PLATE, null, plate_name)
-	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	plate.add_child(inner)
-	inner.set_anchors_preset(Control.PRESET_CENTER)
-	var half := inner.custom_minimum_size / 2.0
-	inner.offset_left = -half.x
-	inner.offset_right = half.x
-	inner.offset_top = -half.y
-	inner.offset_bottom = half.y
-	return plate
-
-
-## Agora → depois: retratos do mesmo tamanho em pratinhos de madeira, com nomes abaixo.
-## Herói: o Tiro de hoje, a silhueta da próxima fase e, no meio, a frase do momento com a barra de passos.
-static func _hero(info: Dictionary, complete: int, total: int, story_wait: String) -> Control:
-	var inner_px := PLATE - 16.0
-	var silk := GameState.silk_info()
-	var card := MissionUi.card("card", Vector4i(10, 10, 10, 10), "GrowthHeroCard", 10)
-	var column := UiKit.vbox(6)
-	MissionUi.body(card).add_child(column)
-	var hero := UiKit.hbox(6)
-	hero.name = "GrowthHero"
-	hero.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_child(hero)
-	var now := UiKit.vbox(2)
-	var dog := PetAnimator.portrait(int(inner_px))
-	dog.custom_minimum_size = Vector2(inner_px, inner_px)
-	dog.name = "CurrentDog"
-	now.add_child(_plated(dog, "CurrentPlate"))
-	now.add_child(_phase_name(str(info.current.name)))
-	now.custom_minimum_size.x = NAME_W
-	hero.add_child(now)
-	var silk_next: bool = silk.adult and not silk.next.is_empty()
-	# Centro: frase + barra + n/m (some quando não há mais o que cumprir).
-	var center := UiKit.vbox(4)
-	center.name = "GrowthSummary"
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	var words := ""
-	var fraction_done := 1.0
-	var counts := ""
-	if not info.next.is_empty():
-		words = phrase(info, total - complete, story_wait)
-		fraction_done = float(complete) / maxf(1.0, float(total))
-		counts = "%d/%d" % [complete, total]
-	elif silk_next:
-		var rows: Array = silk.requirements
-		var silk_done: int = rows.filter(func(row: Dictionary) -> bool: return row.done).size()
-		words = "Pronto para brilhar!" if silk.ready else "Faltam %d passos" % (rows.size() - silk_done)
-		fraction_done = float(silk_done) / maxf(1.0, float(rows.size()))
-		counts = "%d/%d" % [silk_done, rows.size()]
-	else:
-		words = "Ele cresceu com você!"
-	var phrase_label := StepCardUi.wood(words, 15)
-	phrase_label.name = "GrowthPhrase"
-	phrase_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	phrase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	phrase_label.custom_minimum_size.x = 60.0
-	phrase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.add_child(phrase_label)
-	hero.add_child(center)
-	if not info.next.is_empty():
-		var then := UiKit.vbox(2)
-		then.custom_minimum_size.x = NAME_W
-		var shadow := silhouette(info.next, maxi(1, info.requirements.size() - missing(info)), info.ready, "NextSilhouette", int(inner_px), true)
-		then.add_child(_plated(shadow, "NextPlate"))
-		var name_label := _phase_name(str(info.next.name))
-		name_label.add_theme_color_override("font_color", Color(Palette.WOOD_INK, 0.6))
-		then.add_child(name_label)
-		hero.add_child(then)
-	elif silk_next:
-		var then := UiKit.vbox(2)
-		then.custom_minimum_size.x = NAME_W
-		var preview_holder := Control.new()
-		preview_holder.name = "SilkSilhouette"
-		preview_holder.custom_minimum_size = Vector2(inner_px, inner_px)
-		preview_holder.clip_contents = true
-		var preview := UiKit.icon(load(str(info.current.art.dir.pet) + "idle_breathe/frame_00.png"), 0)
-		preview.material = DogLook.material()
-		(preview.material as ShaderMaterial).set_shader_parameter("sheen", float(silk.next.sheen))
-		preview_holder.add_child(preview)
-		_fit_static(preview, int(inner_px))
-		then.add_child(_plated(preview_holder, "NextPlate"))
-		then.add_child(_phase_name(str(silk.next.name)))
-		hero.add_child(then)
-	if counts != "":
-		var meter_row := UiKit.hbox(8)
-		meter_row.name = "GrowthMeter"
-		meter_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		var meter := StepCardUi.bar(fraction_done, 18.0, "GrowthProgress")
-		meter_row.add_child(meter)
-		var count_label := StepCardUi.wood(counts, 18)
-		count_label.name = "GrowthCount"
-		meter_row.add_child(count_label)
-		column.add_child(meter_row)
-	if not info.next.is_empty():
-		var unlocks := _unlocks(info)
-		column.add_child(unlocks)
-	return card
-
-## Nunca parte uma palavra: quando a maior palavra não cabe na largura do rótulo, reduz a fonte até `min_px`.
-static func fit_words(label: Label, min_px: int) -> void:
-	var base_px: int = label.get_theme_font_size("font_size")
-	var refit := func() -> void:
-		if not is_instance_valid(label):
-			return
-		var width: float = label.size.x
-		if width < 20.0:
-			return
-		var font: Font = label.get_theme_font("font")
-		var px := base_px
-		while px > min_px:
-			var widest := 0.0
-			for word in label.text.replace("-", " ").split(" ", false):
-				widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-			if widest <= width:
-				break
-			px -= 1
-		label.add_theme_font_size_override("font_size", px)
-	label.resized.connect(refit)
-	refit.call_deferred()
-
-
-## Nome da fase sob o retrato: uma linha só, na fonte da madeira.
-static func _phase_name(text: String) -> Label:
-	var result := StepCardUi.wood(text, 15)
-	fit_words(result, 12)
-	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	result.custom_minimum_size.x = 60.0
-	return result
-
-
-## O passo recomendado em destaque: ícone, nome, o que fazer, progresso e a ação (verde). Some quando tudo está pronto.
-static func _next_card(step: Dictionary, req: Dictionary) -> Control:
-	var card := MissionUi.card("card", Vector4i(12, 10, 12, 12), "GrowthNextCard", 10)
-	var body := UiKit.vbox(6)
-	MissionUi.body(card).add_child(body)
-	var caption := StepCardUi.wood("Próximo passo", 14, Color(Palette.WOOD_INK, 0.65))
-	caption.name = "GrowthNextCaption"
-	body.add_child(caption)
-	var detail := _step_detail(step, true, req, 0.0)
-	var action := detail.find_child("GrowthNextAction", true, false) as Control
-	if action == null:
-		body.add_child(detail)
-		return card
-	# Texto à esquerda, o botão verde AO LADO (à direita), centrado na altura.
-	action.get_parent().remove_child(action)
-	var line := UiKit.hbox(10)
-	line.name = "GrowthNextLine"
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(detail)
-	action.custom_minimum_size = Vector2(124, 48)
-	action.size_flags_horizontal = Control.SIZE_SHRINK_END
-	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(action)
-	body.add_child(line)
-	return card
-
-
-## As gavetas de passos. Cada grupo é um cartão com cabeçalho (ícone, nome, n/m e barrinha): o que tem pendência fica aberto com
-## os pendentes primeiro; o completo fica recolhido numa linha com ✓ (tocar abre e fecha). Os quadradinhos existem sempre
-## (recolhidos só ficam escondidos); a escolha do passo e das gavetas mora nas metas da caixa e sobrevive às reconstruções.
-static func _steps(box: VBoxContainer, info: Dictionary, visible_steps: Array) -> Array:
-	var views: Dictionary = {}
-	var tiles: Dictionary = {}
-	var reqs: Dictionary = {}
-	var first_id := str(recommended(info).get("id", ""))
-	for req: Dictionary in visible_steps:
-		views[str(req.id)] = step_view(req)
-		reqs[str(req.id)] = req
-	var overrides: Dictionary = box.get_meta("open_groups", {})
-	var seen_done: Array = box.get_meta("done_ids", [])
-	var fresh_done: Array = []
-	var list := UiKit.vbox(8)
-	list.name = "GrowthSteps"
-	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(list)
-	var open_step := func(id: String) -> void:
-		box.set_meta("selected", id)
-		_open_step(tiles, views[id], reqs[id], id == first_id, tiles[id])
-	var cards: Array = []
-	# Poucos passos: toda gaveta com pendência abre. Muitos (lista longa): abre só a do passo recomendado e a do escolhido;
-	# as outras ficam numa linha com n/m e barrinha, e tocar abre (a escolha de quem toca vale nas reconstruções).
-	var pending_total: int = visible_steps.filter(func(req: Dictionary) -> bool: return not req.done).size()
-	var focus: Array[String] = []
-	for key: String in [first_id, str(box.get_meta("selected", ""))]:
-		if reqs.has(key): focus.append(group_of(reqs[key]))
-	for group: Dictionary in grouped(visible_steps):
-		var gid := str(group.id)
-		var all_done: bool = group.pending.is_empty()
-		var lesson_open: bool = not bool(GameState.week.tutorial.get("growth_lesson", {}).get("done", false))  # a aula aponta passos feitos
-		var is_open: bool = bool(overrides.get(gid, lesson_open or (not all_done and (pending_total <= GROUP_OPEN_MAX or focus.has(gid)))))
-		var card := MissionUi.card("card", Vector4i(10, 6, 10, 8), "GrowthGroup_" + gid, 10)
-		var body := UiKit.vbox(4)
-		MissionUi.body(card).add_child(body)
-		var done_count: int = group.done.size()
-		var head := _group_head(group, done_count, is_open, func() -> void:
-			var map: Dictionary = box.get_meta("open_groups", {}).duplicate()
-			map[gid] = not is_open
-			box.set_meta("open_groups", map)
-			(box as SheetBuilder.LiveBox).refresh())
-		body.add_child(head)
-		var rows := UiKit.vbox(4)
-		rows.name = "GroupRows_" + gid
-		rows.visible = is_open
-		rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for req: Dictionary in group.pending + group.done:
-			var id := str(req.id)
-			var tile := _step_tile(views[id])
-			tile.pressed.connect(open_step.bind(id))
-			tile.set_meta("recommended", id == first_id)
-			_style_tile(tile, false)
-			tiles[id] = tile
-			rows.add_child(tile)
-			if bool(req.done) and not seen_done.is_empty() and not seen_done.has(id):
-				fresh_done.append(tile)
-		body.add_child(rows)
-		list.add_child(card)
-		cards.append(card)
-	var done_ids: Array = []
-	for req: Dictionary in visible_steps:
-		if req.done: done_ids.append(str(req.id))
-	box.set_meta("done_ids", done_ids if not done_ids.is_empty() else [""])
-	for tile: Control in fresh_done:
-		_glow.call_deferred(tile)
-	# A aula da comida abre já a janelinha do passo pedido.
-	var auto := str(box.get_meta("auto_open", ""))
-	if auto != "" and tiles.has(auto):
-		box.remove_meta("auto_open")
-		var timer := (Engine.get_main_loop() as SceneTree).create_timer(Motion.SHEET_IN + 0.1)
-		timer.timeout.connect(func() -> void:
-			if is_instance_valid(tiles[auto]) and (tiles[auto] as Control).is_visible_in_tree():
-				open_step.call(auto))
-	return cards
-
-
-## Brilho rápido (uma vez) no passo que acabou de ser concluído.
-static func _glow(tile: Control) -> void:
-	if Motion.reduced or not is_instance_valid(tile) or not tile.is_inside_tree():
-		return
-	tile.modulate = Color(1.7, 1.5, 0.9)
-	tile.create_tween().tween_property(tile, "modulate", Color.WHITE, 0.9).set_trans(Tween.TRANS_SINE)
-
-
-## Cabeçalho da gaveta: ícone, nome, n/m (ou ✓ quando completa) e a setinha que abre/fecha. O cabeçalho todo é o botão.
-static func _group_head(group: Dictionary, done_count: int, is_open: bool, on_toggle: Callable) -> Button:
-	var head := BagUi.plain_button(on_toggle)
-	head.name = "GrowthGroupHead_" + str(group.id)
-	head.custom_minimum_size = Vector2(0, 44)
-	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.set_meta("open", is_open)
-	var line := UiKit.hbox(8)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(line)
-	StepCardUi.stretch(line)
-	line.offset_left = 2
-	line.offset_right = -2
-	var icon := UiKit.icon(UiKit.ui_icon(str(group.icon)), 32)
-	icon.texture_filter = UiKit.filter_for(icon.texture)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(icon)
-	var title := StepCardUi.wood(str(group.name), 19)
-	title.name = "GroupName"
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(title)
-	# Barra fina entre o nome e o n/m: o que falta e o que já foi, numa linha só.
-	var meter := StepCardUi.bar(float(done_count) / maxf(1.0, float(group.total)), 12.0, "GroupBar_" + str(group.id))
-	meter.custom_minimum_size = Vector2(36, 12)
-	line.add_child(meter)
-	if group.pending.is_empty():
-		var medal := StepCardUi.done_medal(26.0, "GroupDone")
-		medal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(medal)
-	else:
-		var count := StepCardUi.wood("%d/%d" % [done_count, group.total], 17)
-		count.name = "GroupCount"
-		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(count)
-	var chevron := UiKit.ctl("down" if is_open else "chev", 18, Palette.WOOD_INK)
-	chevron.name = "GroupChevron"
-	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(chevron)
-	return head
-
-
-## Linha de um passo: anel com o ícone, nome (até duas linhas) e, à direita, n/m, bolinhas do pilar ou o ✓ de feito.
-static func _step_tile(step: Dictionary) -> Button:
-	var tile := BagUi.plain_button(func() -> void: pass)
-	tile.name = "GrowthReq_" + str(step.id)
-	tile.custom_minimum_size = Vector2(0, ROW_H)
-	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.set_meta("done", bool(step.done))
-	var art := Panel.new()
-	art.name = "Frame"
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(art)
-	StepCardUi.stretch(art)
-	var line := UiKit.hbox(8)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(line)
-	StepCardUi.stretch(line)
-	line.offset_left = 8
-	line.offset_right = -8
-	line.offset_top = 3
-	line.offset_bottom = -3
-	var ring := step_ring(step, 36)
-	ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(ring)
-	var name_label := StepCardUi.wood(str(step.title), 15, Color(Palette.WOOD_INK, 0.65) if step.done else Palette.WOOD_INK)
-	name_label.name = "StepName"
-	fit_words(name_label, 12)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_label.custom_minimum_size.x = 40.0
-	line.add_child(name_label)
-	if step.done:
-		var check := StepCardUi.done_medal(24.0, "StepCheck")
-		check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(check)
-	elif step.type == "moments":
-		var dots := PillarUi.dots(int(step.have), int(step.need))
-		dots.name = "GrowthDots_" + str(step.pillar)
-		dots.alignment = BoxContainer.ALIGNMENT_END
-		dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(dots)
-	else:
-		var count := StepCardUi.wood("%d/%d" % [step.have, step.need], 17)
-		count.name = "StepCount"
-		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(count)
-	return tile
-
-
-## Fundo da linha: feito = verde claro; o recomendado = contorno mel; o escolhido (janelinha aberta) = contorno laranja.
-static func _style_tile(tile: Button, selected: bool) -> void:
-	var frame := tile.find_child("Frame", true, false) as Panel
-	if frame == null:
-		return
-	var done := bool(tile.get_meta("done", false))
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(12)
-	style.bg_color = Palette.GO_SOFT if done else Palette.PAPER
-	style.border_color = Color("c9935f")
-	style.set_border_width_all(2)
-	if done:
-		style.border_color = Color("9bcf9e")
-	elif selected:
-		style.border_color = Palette.WOOD_PICK
-		style.set_border_width_all(3)
-	elif bool(tile.get_meta("recommended", false)):
-		style.border_color = Palette.HONEY
-		style.set_border_width_all(3)
-	frame.add_theme_stylebox_override("panel", style)
 
 ## Texto que explica o requisito: `explain` do growth.json (com {need} e {types}) ou, na falta, um genérico do tipo.
 static func explain_text(req: Dictionary) -> String:
@@ -926,165 +394,6 @@ static func explain_text(req: Dictionary) -> String:
 			_: text = "Cumpra este passo com o Tiro."
 	return text.replace("{need}", str(int(req.get("need", req.get("qty", 1))))).replace("{types}", str(int(req.get("types_need", req.get("types", 0)))))
 
-
-## Fecha a janelinha do passo (se houver) na hora.
-static func _close_pop() -> void:
-	var catcher := (Engine.get_main_loop() as SceneTree).root.find_child("PopoverCatcher", true, false)
-	if catcher != null and catcher.get_parent() != null:
-		catcher.get_parent().remove_child(catcher)
-		catcher.queue_free()
-
-
-## Abre a janelinha de madeira do passo, ancorada no quadradinho. O escolhido leva a moldura laranja enquanto ela está aberta.
-static func _open_step(tiles: Dictionary, step: Dictionary, req: Dictionary, highlight: bool, anchor: Control) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var host := tree.root.get_node_or_null("Main") as Control
-	if host == null:
-		host = tree.current_scene as Control
-	if host == null:
-		return
-	var card := _step_pop(step, req, highlight)
-	var pop := Popover.open(host, anchor, card, 0.0, host.size.y - 96.0)
-	var restyle := func(selected_id: String) -> void:
-		for key: String in tiles:
-			if is_instance_valid(tiles[key]):
-				_style_tile(tiles[key], key == selected_id)
-	restyle.call(str(step.id))
-	var catcher := pop.get_parent()
-	catcher.tree_exited.connect(func() -> void:
-		if tree.root.find_child("PopoverCatcher", true, false) == null: restyle.call(""))
-
-
-## Janelinha do passo: título + "?", o que precisa (explicação), progresso, caminho, estado e a ação.
-static func _step_pop(step: Dictionary, req: Dictionary, highlight: bool) -> Control:
-	var width := minf(320.0, StepCardUi.card_width())
-	var card := MissionUi.card("card", Vector4i(12, 10, 12, 10), "GrowthStepPop", 10)
-	card.set_meta("popover_bare", true)
-	card.custom_minimum_size.x = width
-	MissionUi.body(card).add_child(_step_detail(step, false, req, width - 24.0))
-	return card
-
-
-## `compact` = a versão do cartão de próximo passo (sem "?", cartela de patinhas nem caminho: isso fica na janelinha).
-static func _step_detail(step: Dictionary, compact: bool, req: Dictionary, inner_width: float = 296.0) -> Control:
-	var highlight := compact
-	var detail := UiKit.vbox(6)
-	detail.name = "GrowthNextStep" if compact else "GrowthDetail_" + str(step.id)
-	if inner_width > 0.0:
-		detail.custom_minimum_size.x = inner_width
-	# Linha das patinhas: o "?" reabre a aula da comida e a cartela mostra os carimbos (F02B).
-	var paws: bool = str(req.get("counter", "")) == "well_fed_day" and GameState.food_clock_on()
-	var head := UiKit.hbox(8)
-	var icon := UiKit.icon(step.icon, 32)
-	icon.name = "StepIcon"
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(icon)
-	var title := StepCardUi.wood(str(step.title), 20)
-	title.name = "StepTitle"
-	fit_words(title, 14)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size.x = 40.0
-	head.add_child(title)
-	if (not step.done or paws) and not compact:
-		var help := StepCardUi.help_button(func() -> void:
-			_close_pop()
-			if paws: MealReview.open()
-			else: TaskHelp.open("growth_req", str(step.id)))
-		help.name = "GrowthHelp"
-		head.add_child(help)
-	detail.add_child(head)
-	var explain := StepCardUi.wood(explain_text(req), 15)
-	explain.name = "GrowthExplain_" + str(step.id)
-	explain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	explain.custom_minimum_size.x = maxf(inner_width, 40.0)
-	detail.add_child(explain)
-	# Progresso: barra com n/m; completo = medalhão "Feito!".
-	var progress := UiKit.hbox(8)
-	progress.name = "StepProgress"
-	if step.done:
-		progress.add_child(StepCardUi.done_medal(24.0, "StepDone"))
-		var done_label := StepCardUi.wood("Corpo completo" if req.type == "feed" and req.has("body_level") else "Feito!", 17, Palette.GO_INK)
-		done_label.name = "GrowthHint_" + str(step.id)
-		progress.add_child(done_label)
-	else:
-		if int(step.need) > 1 or not compact:
-			progress.add_child(StepCardUi.bar(float(step.have) / maxf(1.0, float(step.need)), 18.0, "StepBar"))
-		progress.add_child(StepCardUi.wood("%d/%d" % [step.have, step.need], 17))
-		if int(step.need) <= 1 and compact:
-			progress.visible = false
-	detail.add_child(progress)
-	if paws and not compact:
-		detail.add_child(PawCard.build("PawCard"))
-	var teether_shop: bool = step.item == "chew_ring" and step.give == "" and GameState.farm_week_active()
-	if not step.done and not teether_shop and not compact:
-		var target: Dictionary = TaskHelp.describe("growth_req", str(step.id)).target
-		var path := _step_path(target, step)
-		if path != null: detail.add_child(path)
-	if step.done:
-		return detail
-	var hint := StepCardUi.wood(str(step.hint), 15, Palette.GO_INK if step.hint_good else Color(Palette.WOOD_INK, 0.75))
-	hint.name = "GrowthSource_" + str(step.item) if step.type == "deliver" and step.give == "" else "GrowthHint_" + str(step.id)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = maxf(inner_width, 40.0)
-	hint.visible = str(step.hint) != ""
-	detail.add_child(hint)
-	var callback: Callable = step.callback
-	var button := StepCardUi.go_button(str(step.action), func() -> void:
-		_close_pop()
-		callback.call())
-	button.name = "GrowthNextAction" if highlight else "GrowthAct_" + str(step.id)
-	button.set_meta("growth_action", true)
-	button.set_meta("wood_primary", true)
-	if step.give != "":
-		button.name = "GiveGrowth_" + str(step.give)  # mesmo nome do Dar da Mochila
-	detail.add_child(button)
-	return detail
-
-
-## O que muda quando ele crescer: dá vontade de completar.
-static func _unlocks(info: Dictionary) -> Control:
-	var row := UiKit.vbox(4)
-	row.name = "GrowthUnlocks"
-	row.tooltip_text = "Ao crescer"
-	var lead := StepCardUi.wood("Ao crescer:", 14, Color(Palette.WOOD_INK, 0.7))
-	lead.name = "UnlocksLead"
-	lead.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(lead)
-	var prizes := HFlowContainer.new()
-	prizes.name = "NextUnlocks"
-	prizes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prizes.add_theme_constant_override("h_separation", 4)
-	prizes.add_theme_constant_override("v_separation", 4)
-	for text: String in info.next.get("unlocks_text", []):
-		for prize: String in text.split(" · "):
-			prizes.add_child(StepCardUi.wood_chip(UiKit.ui_icon("rare_star"), prize))
-	row.add_child(prizes)
-	row.visible = prizes.get_child_count() > 0
-	return row
-
-
-## Caminho visual derivado do destino já usado pela ajuda, sem inventar destino ou regra.
-static func _step_path(target: Dictionary, step: Dictionary) -> Control:
-	var row := HFlowContainer.new()  # quebra de linha: dois chips longos não cabem lado a lado na janelinha
-	row.add_theme_constant_override("h_separation", 4)
-	row.add_theme_constant_override("v_separation", 4)
-	row.name = "GrowthPath_" + str(step.id)
-	var world: Dictionary = Database.worlds.get(str(target.get("world", "")), {})
-	var place := str(target.get("spot", target.get("place", ""))).trim_prefix("place:")
-	var data: Dictionary = world.get("places", {}).get(place, {})
-	if target.get("screen", "") == "pet":
-		row.add_child(StepCardUi.wood_chip(UiKit.ui_icon("tab_pet"), "Tiro"))
-	elif not world.is_empty():
-		row.add_child(StepCardUi.wood_chip(UiKit.ui_icon(str(world.get("icon", ""))), str(world.name)))
-	else:
-		row.free()
-		return null
-	if not data.is_empty():
-		row.add_child(StepCardUi.wood("›", 20))
-		row.add_child(StepCardUi.wood_chip(UiKit.ui_icon(str(data.get("icon", ""))), str(data.name)))
-	return row
 
 static func history() -> void:
 	var book := SheetBuilder.LiveBox.new(_build_history)
@@ -1152,24 +461,12 @@ static func _build_history(box: VBoxContainer) -> void:
 		card.add_child(_note("Brilho %d de %d" % [n + 1, silk.max]))
 
 
-static func _silk_step(req: Dictionary) -> Dictionary:
+static func silk_step(req: Dictionary) -> Dictionary:
 	var id := str(req.id)
 	var icon := str({"coat": "pillar_coat", "brush_days": "action_brush", "shampoo": "item_herb_shampoo"}[id])
-	return {"id": id, "type": "silk", "short": str({"coat": "Pelagem", "brush_days": "Escovar", "shampoo": "Xampu"}[id]),
-		"title": str(req.label), "have": mini(int(req.have), int(req.need)), "need": int(req.need), "done": bool(req.done), "icon": UiKit.ui_icon(icon)}
-
-
-static func _silk_requirements(box: VBoxContainer, silk: Dictionary) -> void:
-	var card := MissionUi.card("card", Vector4i(10, 8, 10, 8), "SilkRequirements", 10)
-	var list := UiKit.vbox(4)
-	MissionUi.body(card).add_child(list)
-	for req: Dictionary in silk.requirements:
-		var step := _silk_step(req)
-		var tile := _step_tile(step)
-		tile.name = "SilkReq_" + str(req.id)
-		_style_tile(tile, false)
-		list.add_child(tile)
-	box.add_child(card)
+	var hint := str({"coat": "Banho e escova quando ele pedir.", "brush_days": "Escove o pelo dele em dias diferentes.", "shampoo": "Dê banho com o xampu de ervas."}[id])
+	return {"id": id, "type": "silk", "hint": hint, "hint_good": false, "give": "", "action": "Cuidar", "callback": TaskHelp._go.bind({"screen": "pet"}), "short": str({"coat": "Pelagem", "brush_days": "Escovar", "shampoo": "Xampu"}[id]),
+		"title": str({"coat": "Banho e escova", "brush_days": "Escovar o pelo", "shampoo": "Xampu de ervas"}[id]), "have": mini(int(req.have), int(req.need)), "need": int(req.need), "done": bool(req.done), "icon": UiKit.ui_icon(icon)}
 
 
 static func _center(text: String, variation: StringName = &"") -> Label:

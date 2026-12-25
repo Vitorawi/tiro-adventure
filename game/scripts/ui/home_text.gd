@@ -30,6 +30,7 @@ static func fit(label: Label, text: String, width: float, sizes: Array[int], max
 	label.add_theme_constant_override("line_spacing", -1)
 	HomeUi.resize(label, int(plan.px))
 	label.text = str(plan.text)
+	label.set_meta("lines_over", int(plan.lines) > max_lines)  # não coube nem na menor letra: as capturas acusam
 	return plan
 
 

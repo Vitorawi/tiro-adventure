@@ -18,7 +18,7 @@ static func body() -> VBoxContainer:
 	var box := UiKit.vbox(10)
 	box.name = "MealReview"
 	box.add_child(_day_bar())
-	var need := PawCard.need()
+	var need := MealUi.paws_needed()
 	var lines: Array[Dictionary] = [
 		{"name": "Rule_paw", "icons": [UiKit.ctl_icon("sun"), UiKit.ctl_icon("moon"), UiKit.ui_icon("find_paw")], "text": "Dia + noite = 1 patinha"},
 		{"name": "Rule_bowl", "icons": [preload("res://assets/sprites/ui/home/bowl_stored.png")], "text": "Tigela: ele come sozinho"},

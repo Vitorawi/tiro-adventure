@@ -191,7 +191,7 @@ func _run() -> void:
 	_tab_check()
 	state.call("feed", "puppy_mash")
 	if lesson != null:
-		lesson.call("_finish_food")
+		lesson.call("day_lesson_done")  # a tela Dia e noite acabou de contar
 	await _wait(0.6)
 	await _claim("first_meal")
 	_clear_modals()

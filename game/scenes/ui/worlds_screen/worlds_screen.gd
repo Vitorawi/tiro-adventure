@@ -24,6 +24,7 @@ var _idle := 0.0
 var _hinted: Dictionary = {}  # passos que já ganharam a seta da dica parada
 var _transition: WorldTransition
 var _visit: int = 0  # invalida setas/painéis de uma viagem substituída por outra
+var _opening := -1  # a visita que está para abrir um lugar
 
 
 func _ready() -> void:
@@ -90,6 +91,11 @@ func _resume_room_input() -> void:
 ## A viagem entre mundos (nuvens) está acontecendo: a linha 2 do HUD espera.
 func is_traveling() -> bool:
 	return _transition != null and _transition.busy
+
+
+## O "Ir" já mostrou onde fica e o lugar abre em um instante: nenhuma fala nova entra nesse meio-tempo.
+func is_opening_place() -> bool:
+	return _opening == _visit
 
 
 func is_map_open() -> bool:
@@ -179,7 +185,9 @@ func _point_destination(world_id: String, place: String, visit: int) -> void:
 		return
 	# "Ir": a seta mostra ONDE fica a coisa e o painel abre logo depois.
 	if room and room.point_at(Places.highlight_action(place)):
+		_opening = visit
 		get_tree().create_timer(POINT_DELAY).timeout.connect(func() -> void:
+			if _opening == visit: _opening = -1
 			if visit == _visit and current_world == world_id and is_visible_in_tree() and not is_map_open():
 				Places.run(world_id, place))
 	else:

@@ -280,10 +280,6 @@ func _ui_check() -> void:
 	await create_timer(0.3).timeout
 	_shot("tasks_help")
 	events.emit_signal("sheet_close_requested")
-	events.emit_signal("sheet_requested", "Crescimento", ui.call("skills_panel"))
-	await create_timer(0.3).timeout
-	_shot("tasks_growth")
-	events.emit_signal("sheet_close_requested")
 	events.emit_signal("sheet_requested", "Coleção", ui.call("collection_panel"))
 	await create_timer(0.3).timeout
 	_shot("tasks_collection")

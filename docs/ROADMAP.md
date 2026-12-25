@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Crescimento e Dia e noite explicados sem pressa (25/12/2026, local; publicar só com o OK do Vitor).** As duas telas viraram páginas inteiras, e a Laís explica nelas uma fala por toque. Crescimento: o Tiro maior ao lado, pintado aos poucos conforme as coisas são feitas, régua enchendo, um pedido em destaque e a grade do que falta. Dia e noite: a varanda metade dia, metade noite, uma tigela em cada lado e a patinha que se completa quando ele come nos dois. Desenho, regras e arquivos em `docs/plans/crescer/README.md`.
+
 **Começo do jogo com calma (25/12/2026, publicado a pedido do Vitor; para voltar: `db83c626`).** Uma coisa de cada vez até o Filhotinho: o Banho só aparece quando ele termina de comer, a Bolinha quando acaba o banho, o Mapa quando acaba a brincadeira, e a caminha e o fogão esperam o Tiro ir ver. Antes o botão seguinte aparecia no instante em que ele começava, e o banho e a bolinha dados no meio nem tocavam. Regras no `CLAUDE.md` ("Começo do jogo com calma") e em `docs/plans/home/README.md`. A fala da patinha também espera ele comer (`lesson_guide.gd`; a conversa de crescimento está reescrevendo esse arquivo e mantém a espera). Próximo: o Vitor sentir no celular.
 
 **Capítulo 3 com a chegada do Feirante (25/12/2026, publicado a pedido do Vitor; para voltar: `94a0aba8`).** O capítulo 3 tinha só o desejo. Agora: o desejo, "O Feirante chegou!" na faixa com o Ir, ele se apresenta em três falas curtas na carroça e pede uma sopinha (o pedido diz o prato e o Ir abre a receita). O capítulo 4 ficou só com as galinhas. A tela da carroça não foi mexida: o layout novo está sendo feito com a banca da vovó. Teste `cart_arrival_test`. Falta o Vitor ver no celular.

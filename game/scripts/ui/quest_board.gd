@@ -151,6 +151,10 @@ static func line(gifts: bool = true) -> Dictionary:
 	var prizes := GameState.prizes_waiting()
 	if not prizes.is_empty():
 		return {"state": "prize", "key": "prizes", "npc": str(prizes[0].npc), "prizes": prizes}
+	# A papinha já foi, mas a aula da comida só acaba na tela Dia e noite: a história espera por ela.
+	var lesson: Dictionary = Database.week_story.get("food_lesson", {})
+	if GameState.food_lesson_running() and GameState.progress.claimed_quests.has(str(lesson.get("quest", ""))):
+		return {"state": "lesson", "key": "lesson:food", "npc": str(lesson.npc), "text": str(lesson.bowls), "go": {"meal": true}}
 	var item := gift() if gifts else ""
 	if item != "":
 		return {"state": "gift", "key": "gift:" + item, "npc": "tiro", "item": item}

@@ -275,10 +275,6 @@ func _run() -> void:
 	root.add_child(chain)
 	check(chain.find_child("NatureLevel_rocks_4", true, false) != null, "Cadeia mostra os quatro níveis")
 	chain.queue_free()
-	var skills: Control = load("res://scripts/ui/progression_ui.gd").call("skills_panel")
-	root.add_child(skills)
-	check(skills.name == "GrowthPanel", "antigo painel de atributos abre Crescimento; níveis locais continuam no painel da Natureza")
-	skills.queue_free()
 	main.queue_free()
 	await process_frame
 	print("NATURE TEST: ", "PASS" if failures == 0 else "FAIL")

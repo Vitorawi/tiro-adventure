@@ -210,12 +210,28 @@ func _data() -> void:
 	for pair: Array in [["growth_tour", "park_goal"], ["pipoca_treat", "park_treat"]]:
 		var lesson: Dictionary = by_id.get(pair[0], {})
 		check(not lesson.is_empty() and str(lesson.quest) == pair[1] and bool(lesson.late) and int(lesson.day) == 13, "lição %s presa a %s" % [pair[0], pair[1]])
-	check(str(by_id.growth_tour.steps[0].target) == "GrowthHeroCard" and str(by_id.growth_tour.steps[2].target) == "GrowthSteps", "o tour do Para crescer aponta o herói e a lista")
+	check(bool(by_id.growth_tour.native), "quem conta o tour é a própria tela de crescimento")
 	check(not by_id.has("walk_menu"), "a Rua das flores não tem lição: o menu de passeios já se explica")
 
 
+## A conversa da tela de crescimento, toque a toque; o passo só conta quando ela acaba.
+func _growth_talk(lesson: String, count: int, counter: String) -> void:
+	await create_timer(0.6).timeout
+	var page := main.find_child("GrowthPanel", true, false)
+	check(page != null and str(page.get("lesson")) == lesson and bool(page.call("teaching")), "a tela de crescimento conta a conversa " + lesson)
+	if page == null: return
+	var talk: Control = page.get("talk")
+	for n in count:
+		check(_stat(counter) == 0 and int(talk.get("index")) == n, "a conversa só conta na última fala (%d)" % n)
+		await create_timer(1.2).timeout
+		var spot: Rect2 = talk.call("target_rect")
+		if spot.has_area(): page.call("choose", str(page.get("steps")[-1].id))
+		talk.call("advance")
+	check(not bool(talk.call("running")), "acabou em %d falas" % count)
+
+
 func _story() -> void:
-	# 1. Rumo ao Aventureiro: Ir abre o Para crescer; o guia explica o herói, o próximo passo e a lista em três falas.
+	# 1. Rumo ao Aventureiro: Ir abre o crescimento; a Laís apresenta o próximo Tiro e a lista em três falas, no toque.
 	check(_main() == "park_goal", "o capítulo 13 começa pelo Para crescer: " + _main())
 	await create_timer(1.0).timeout
 	await _pill_go()
@@ -225,13 +241,7 @@ func _story() -> void:
 			break
 	check(main.find_child("GrowthHeroCard", true, false) != null, "o Ir abriu o painel Para crescer")
 	var guide: Node
-	for n in 3:
-		guide = await _wait_guide("growth_tour", n)
-		await _guide_ok(guide, "growth_%d" % n)
-		if guide == null:
-			return
-		check(_stat("growth_tour") == 0, "o tour só conta na última fala (passo %d)" % n)
-		await _accept(guide)
+	await _growth_talk("tour", 3, "growth_tour")
 	await create_timer(0.5).timeout
 	_quiet()
 	check(_stat("growth_tour") == 1, "o tour do Para crescer contou")

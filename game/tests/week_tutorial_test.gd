@@ -155,8 +155,18 @@ func run() -> void:
 	route.ok(state.grow(), "Virar Filhotinho no fim do capítulo 1")
 	await wait_ui(0.6)
 	state.acknowledge_growth("puppy")  # a cerimônia do Filhotinho já foi vista (senão os cartões do dia esperam)
-	await dismiss()
 	main.call("show_screen", &"pet")
+	await dismiss()
+	# Depois da festa a tela de crescimento volta sozinha com o próximo Tiro e a lista nova, antes do presente do capítulo.
+	for i in 20:
+		if find("GrowthPanel") != null: break
+		await wait_ui(0.2)
+	check(find("GrowthPanel") != null and str(find("GrowthPanel").get("lesson")) == "list", "depois da festa, a lista nova do Filhotinho")
+	if find("GrowthPanel") != null:
+		await hear(find("GrowthPanel"))
+	check(state.progress.seen.has("ui:growth_list"), "a lista nova é apresentada uma vez")
+	await wait_ui(0.4)
+	check(find("GrowthPanel") == null, "a conversa acabou: volta sozinha para o Tiro")
 	await settle_cards()
 	# Com prêmio ou novidade na faixa a lição espera a pessoa pegar (M1b); aqui já pegou tudo.
 	state.take_prizes()
@@ -403,6 +413,14 @@ func until_visible(id: String) -> void:
 		await wait_ui()
 
 
+## Ouve a conversa de uma página (crescimento, dia e noite) até o fim.
+func hear(page: Control) -> void:
+	for i in 12:
+		if not is_instance_valid(page) or not bool(page.get("talk").call("running")): return
+		page.get("talk").call("advance")
+		await wait_ui(0.1)
+
+
 func settle_cards() -> void:
 	for i in 7:
 		if not main.call("notice_blocked"):
@@ -511,9 +529,16 @@ func cook_first_meal(kitchen: Control) -> void:
 		await wait_ui()
 	check(state.progress.stat("feed:puppy_mash") == 2, "Dar ao Tiro serve a papinha cozida (a da caixinha foi a primeira) plate=%s bowl=%s pet=%s menu=%s beat=%s root=%s enr=%s run=%s feed=%s meals=%s menuvis=%s" % [str(plate.get_global_rect()) if plate else "-", str(bowl_target), str(find("PetScreen").get_global_rect()) if find("PetScreen") else "-", str(find("FoodMenu").get_global_rect()) if find("FoodMenu") else "-", str(lesson_guide.get("beat")), str(root.size), str(load("res://scripts/ui/week_tutorial.gd").call("enrolled")), str(state.food_lesson_running()), str(state.progress.stat("feed")), str(state.meal_items_owned()), str(find("FoodMenu").visible) if find("FoodMenu") else "-"])
 	await wait_ui(0.5)
-	check(lesson_guide.get("beat") == 2 and bool(state.meal_info().paw), "Comer na aula dá a patinha garantida")
-	await lesson_next(lesson_guide, 3)
+	await lesson_next(lesson_guide, 2)  # quando ele termina de comer
+	var bowls := find("MealDay")
+	await tap(bowls)
+	await wait_ui(0.5)
+	var day_page := find("TodayPanel")
+	check(day_page != null and str(day_page.get("lesson")) == "first", "As tigelas abrem a tela Dia e noite explicando")
+	if day_page != null:
+		await hear(day_page)
 	await lesson_next(lesson_guide, 0)
+	check(bool(state.meal_info().paw), "A aula dá a primeira patinha")
 	check(state.food_lesson_done() and shown("clock") == false, "A aula termina e entrega o relógio (a lição antiga do relógio não repete)")
 
 

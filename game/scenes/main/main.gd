@@ -514,7 +514,7 @@ func _growth_on_the_way() -> bool:
 
 ## Algo cobre a linha 2: folha, seletor, bandeja, viagem, cartão (ou a cerimônia que vai abrir) ou bloqueio por chave.
 func _row2_covered() -> bool:
-	return not _row2_blockers.is_empty() or _card_open() or _growth_on_the_way() \
+	return not _row2_blockers.is_empty() or _card_open() or _growth_on_the_way() or LessonGuide.list_coming() \
 		or (get_node("Sheet") as Control).call("is_open") or ActionTray.current != null or SeedBox.current() != null \
 		or %WorldsScreen.is_traveling() or (%WorldsScreen.is_visible_in_tree() and %WorldsScreen.is_map_open())
 

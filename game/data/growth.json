@@ -46,6 +46,7 @@
       "requirements": [
         {
           "id": "feed",
+          "how": "Quando ele tem fome, dê comida.",
           "explain": "Dê comida ao Tiro uma vez: toque no botão da Comida.",
           "type": "stat",
           "counter": "feed",
@@ -54,6 +55,7 @@
         },
         {
           "id": "bath",
+          "how": "Sujou? Esfregue a esponja nele.",
           "explain": "Dê um banho: arraste a esponja e esfregue o Tiro.",
           "type": "stat",
           "counter": "bathe",
@@ -62,6 +64,7 @@
         },
         {
           "id": "play",
+          "how": "Jogue a bolinha para ele.",
           "explain": "Brinque com ele uma vez: toque na bolinha embaixo.",
           "type": "stat",
           "counter": "play",
@@ -70,6 +73,7 @@
         },
         {
           "id": "bed",
+          "how": "Um cantinho para ele dormir.",
           "explain": "Compre a caminha do Tiro, para ele ter onde dormir.",
           "type": "owned",
           "upgrade": "dog_bed",
@@ -77,6 +81,7 @@
         },
         {
           "id": "home_mash",
+          "how": "Faça a papinha no fogão e dê a ele.",
           "explain": "Faça a primeira papinha no fogão com o Cozinhar junto e dê ao Tiro.",
           "type": "stat",
           "counter": "together:puppy_mash",
@@ -114,6 +119,7 @@
         },
         {
           "id": "days",
+          "how": "Comeu de dia e de noite? Ganhou uma.",
           "explain": "Dia + noite = 1 patinha. Junte {need}.",
           "type": "stat",
           "counter": "well_fed_day",
@@ -123,6 +129,7 @@
         },
         {
           "id": "dishes",
+          "how": "Dê pratos que ele nunca comeu.",
           "explain": "Cozinhe {need} pratos diferentes, de pelo menos {types} tipos (papinha, sopinha, mingau), e dê ao Tiro.",
           "type": "dishes",
           "qty": 8,
@@ -136,6 +143,7 @@
         },
         {
           "id": "star_dish",
+          "how": "Cozinhe junto e ganhe 2 estrelas.",
           "explain": "Cozinhe junto no fogão e acerte os passos até ganhar 2 estrelas. Depois dê o prato ao Tiro.",
           "type": "dish_stars",
           "stars": 2,
@@ -144,6 +152,7 @@
         },
         {
           "id": "invented",
+          "how": "Invente um prato no fogão e dê a ele.",
           "explain": "Na aba Inventar do fogão, monte um prato seu e dê ao Tiro.",
           "type": "invented_dish",
           "qty": 1,
@@ -151,6 +160,7 @@
         },
         {
           "id": "key_egg",
+          "how": "Dê a ele um prato que leva ovo.",
           "explain": "Dê ao Tiro uma refeição feita com ovo.",
           "type": "dish_key",
           "group": "egg",
@@ -159,6 +169,7 @@
         },
         {
           "id": "key_fruit",
+          "how": "Dê a ele um prato que leva fruta.",
           "explain": "Dê ao Tiro uma refeição feita com fruta.",
           "type": "dish_key",
           "group": "fruit",
@@ -167,6 +178,7 @@
         },
         {
           "id": "key_fish",
+          "how": "Dê a ele um prato que leva peixe.",
           "explain": "Dê ao Tiro uma refeição feita com peixe.",
           "type": "dish_key",
           "group": "fish",
@@ -175,6 +187,7 @@
         },
         {
           "id": "play",
+          "how": "Brinque com a bolinha ou no quintal.",
           "explain": "Brinque {need} vezes com ele: na bolinha ou no quintal.",
           "type": "stat",
           "counter": "play",
@@ -183,6 +196,7 @@
         },
         {
           "id": "catch",
+          "how": "Brinque de Chuva de petiscos no quintal.",
           "explain": "Jogue a Chuva de petiscos no quintal: empilhe os petiscos e leve ao pote.",
           "type": "stat",
           "counter": "play_catch",
@@ -192,6 +206,7 @@
         },
         {
           "id": "tricks",
+          "how": "Ensine truques na Aula do Tiro.",
           "explain": "Ensine {need} truques na Aula do Tiro.",
           "type": "stat",
           "counter": "trick_learned",
@@ -202,6 +217,7 @@
         },
         {
           "id": "sit_good",
+          "how": "Treine o Senta até ele saber bem.",
           "explain": "Treine o Senta na Aula do Tiro até ele saber bem.",
           "type": "trick_level",
           "trick": "sit",
@@ -243,6 +259,7 @@
         },
         {
           "id": "courage",
+          "how": "Passeios e amigos novos dão coragem.",
           "explain": "Passeie junto, conheça caminhos e amigos: cada degrau da coragem vale pontos. Chegue a {need}.",
           "type": "courage",
           "level": "adventurer",
@@ -251,6 +268,7 @@
         },
         {
           "id": "walks",
+          "how": "Saia para passear pela Praça.",
           "explain": "Passeie {need} vezes, junto ou deixando ele ir com a Laís. Pelo painel Passeios, no portão da Praça.",
           "type": "stat",
           "counter": "walk",
@@ -259,6 +277,7 @@
         },
         {
           "id": "routes",
+          "how": "Passeie por caminhos que ele não conhece.",
           "explain": "Passeie por {need} caminhos diferentes. Cada caminho novo conta uma vez.",
           "type": "stat",
           "counter": "routes",
@@ -267,6 +286,7 @@
         },
         {
           "id": "friends",
+          "how": "Dê petiscos aos amigos da Praça.",
           "explain": "Dê petiscos aos amigos da Praça até {need} deles ganharem um coração.",
           "type": "friends",
           "hearts": 1,
@@ -275,6 +295,7 @@
         },
         {
           "id": "tricks",
+          "how": "Aprenda também com a Nina, na Praça.",
           "explain": "Ensine {need} truques ao todo: os da Aula do Tiro, o Fala e o Rola da Nina.",
           "type": "stat",
           "counter": "trick_learned",
@@ -284,6 +305,7 @@
         },
         {
           "id": "run",
+          "how": "Brinque de Corrida no quintal.",
           "explain": "Jogue a Corrida no quintal: deslize para trocar de faixa e desviar. Ela abre com o primeiro leite.",
           "type": "stat",
           "counter": "play_run",
@@ -293,6 +315,7 @@
         },
         {
           "id": "care_smart",
+          "how": "Brinque quando ele pedir.",
           "explain": "Brincar e descobrir coisas novas valem momentos de Esperteza. Junte {need}.",
           "type": "moments",
           "pillar": "smart",
@@ -309,6 +332,7 @@
         },
         {
           "id": "milk_meal",
+          "how": "Dê a ele um prato que leva leite.",
           "explain": "Dê ao Tiro uma refeição com leite: mingau de aveia com leite e banana, por exemplo.",
           "type": "dish_key",
           "group": "milk",
@@ -325,6 +349,7 @@
         },
         {
           "id": "days",
+          "how": "Comeu de dia e de noite? Ganhou uma.",
           "explain": "Dia + noite = 1 patinha. Junte {need} nesta fase.",
           "type": "stat",
           "counter": "well_fed_day",
@@ -362,6 +387,7 @@
       "requirements": [
         {
           "id": "pillars",
+          "how": "Faça carinho quando ele pedir.",
           "explain": "Carinho quando ele pede e novidades valem momentos de Coragem. Junte {need}.",
           "type": "moments",
           "pillar": "brave",
@@ -370,6 +396,7 @@
         },
         {
           "id": "care_smart",
+          "how": "Brinque quando ele pedir.",
           "explain": "Brincar e descobrir coisas novas valem momentos de Esperteza. Junte {need}.",
           "type": "moments",
           "pillar": "smart",
@@ -378,6 +405,7 @@
         },
         {
           "id": "care_coat",
+          "how": "Dê banho quando ele pedir e escove.",
           "explain": "Banho quando ele pede e escovar valem momentos de Pelagem. Junte {need}.",
           "type": "moments",
           "pillar": "coat",
@@ -430,6 +458,7 @@
       "requirements": [
         {
           "id": "pillars",
+          "how": "Faça carinho quando ele pedir.",
           "explain": "Carinho quando ele pede e novidades valem momentos de Coragem. Junte {need}.",
           "type": "moments",
           "pillar": "brave",
@@ -438,6 +467,7 @@
         },
         {
           "id": "care_smart",
+          "how": "Brinque quando ele pedir.",
           "explain": "Brincar e descobrir coisas novas valem momentos de Esperteza. Junte {need}.",
           "type": "moments",
           "pillar": "smart",
@@ -446,6 +476,7 @@
         },
         {
           "id": "care_coat",
+          "how": "Dê banho quando ele pedir e escove.",
           "explain": "Banho quando ele pede e escovar valem momentos de Pelagem. Junte {need}.",
           "type": "moments",
           "pillar": "coat",
@@ -469,6 +500,7 @@
         },
         {
           "id": "bow",
+          "how": "Costure o lacinho na Praça.",
           "explain": "Costure o lacinho do Tiro na Costura da Praça.",
           "type": "collection",
           "collection": "topknot_bow"

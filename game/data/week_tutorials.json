@@ -820,34 +820,11 @@
       "id": "growth_tour",
       "day": 13,
       "title": "Para crescer",
-      "format": "hand",
-      "npc": "lais",
-      "sequence": true,
-      "finish": "growth_tour",
-      "text": "Aqui estão todos os passos para o Tiro virar Aventureiro, por grupo.",
-      "steps": [
-        {
-          "target": "GrowthHeroCard",
-          "say": "Agora ele vai virar Aventureiro!",
-          "advance": "tap"
-        },
-        {
-          "target": "GrowthNextCard",
-          "say": "O próximo passo fica aqui.",
-          "advance": "tap"
-        },
-        {
-          "target": "GrowthSteps",
-          "say": "E aqui, tudo o que falta.",
-          "advance": "tap"
-        }
-      ],
-      "done": "growth_tour",
+      "format": "new",
+      "text": "Cada quadradinho é uma coisa que falta. Toque nele para ver como fazer.",
+      "native": true,
       "quest": "park_goal",
-      "late": true,
-      "resume": {
-        "growth": true
-      }
+      "late": true
     },
     {
       "id": "pipoca_hi",
@@ -1004,22 +981,11 @@
     {
       "id": "meal_day",
       "day": 1,
-      "title": "Sol e lua",
-      "format": "balloon",
-      "text": "Sol e lua: as comidinhas do dia.",
-      "steps": [
-        {
-          "target": "MealDay",
-          "say": "Sol e lua: toque nas tigelas."
-        }
-      ],
-      "anchor": "MealDay",
-      "say": "Sol e lua: toque nas tigelas.",
-      "after_quest": "first_meal",
-      "after": "food_lesson_done",
-      "done": "open:meal_today",
-      "npc": "lais",
-      "point": true
+      "title": "Dia e noite",
+      "format": "new",
+      "text": "Ele come uma vez de dia e uma de noite. As duas metades formam uma patinha.",
+      "native": true,
+      "quest": "first_meal"
     },
     {
       "id": "wood_order",
@@ -1499,29 +1465,11 @@
       "id": "growth_check",
       "day": 17,
       "title": "Tudo pronto?",
-      "format": "hand",
-      "npc": "lais",
-      "sequence": true,
-      "finish": "growth_check",
-      "text": "Veja aqui o que ainda falta. Quando tudo estiver pronto, o Tiro cresce!",
-      "steps": [
-        {
-          "target": "GrowthHeroCard",
-          "say": "Falta pouco para ele crescer!",
-          "advance": "tap"
-        },
-        {
-          "target": "GrowthSteps",
-          "say": "Toque no que falta: ele te leva.",
-          "advance": "tap"
-        }
-      ],
-      "done": "growth_check",
+      "format": "new",
+      "text": "O que ainda não está verde é o que falta. Toque e siga o Ir.",
+      "native": true,
       "quest": "park_check",
-      "late": true,
-      "resume": {
-        "growth": true
-      }
+      "late": true
     }
   ]
 }

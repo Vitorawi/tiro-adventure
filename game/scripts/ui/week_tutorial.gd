@@ -181,8 +181,9 @@ func _pick() -> void:
 			continue
 		if lesson.has("idle") and not _idle_ready(lesson):
 			continue  # só ajuda quem demora: o gesto já foi ensinado antes
-		if str(lesson.format) == "balloon" and (not _strip_free(main) or LessonGuide.is_active() or main.call("notice_blocked")):
-			continue  # apresentar uma aba ou as tigelas: só com a tela livre, nunca em cima da aula nem de um painel
+		if str(lesson.format) == "balloon" and (not _strip_free(main) or LessonGuide.is_active() or main.call("notice_blocked") \
+				or bool((main.get_node("%WorldsScreen") as Control).call("is_opening_place"))):
+			continue  # apresentar uma aba ou as tigelas: só com a tela livre, nunca em cima da aula, de um painel ou do lugar que o Ir vai abrir
 		if lesson.id == "feed" and (GameState.food_lesson_startable() or GameState.food_lesson_running()):
 			continue  # a aula da comida cuida de arrastar a papinha (F02B)
 		if lesson.has("after") and GameState.progress.stat(str(lesson.after)) < int(lesson.get("after_min", 1)):

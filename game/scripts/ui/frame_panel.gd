@@ -8,6 +8,9 @@ extends Control
 ## `FramePanel.open({name, title, content, left, right})`: `content` é o corpo pronto (um `LiveBox`, que se refaz sozinho) e vai numa
 ## rolagem por dentro (`FrameScroll`/`FrameBar`); `left`/`right` são botões redondos de madeira (44 px de toque) que ficam ao lado da
 ## placa, o da direita colado ao X. Nenhuma regra mora aqui.
+##
+## `FramePanel.open({name, page})` abre uma página inteira no lugar da moldura (Crescimento, Dia e noite): `page` é um Control que
+## cobre a tela toda, com o HUD escondido e as abas por cima, e recebe `place(tamanho, base)` (base = onde começam as abas).
 
 const TAP := 44.0
 
@@ -28,6 +31,7 @@ var _layout_key := ""
 var _content: Control
 var _buttons: Array[Control] = []
 var _banner: Control
+var _page: Control
 
 
 ## Abre a tela (uma só por vez; fecha o fogão, o livro, o caderninho e qualquer folha). Devolve o painel, ou null sem a casca.
@@ -80,6 +84,8 @@ func close(immediate: bool = false) -> void:
 		_host.resized.disconnect(_apply_layout)
 	if is_instance_valid(_blocked_main):
 		_blocked_main.call("set_row2_blocker", "frame_panel", false)
+		if _page != null:
+			_blocked_main.call("set_hud_hidden", "frame_page", false)
 	if is_instance_valid(_world_bar) and _world_bar_was:
 		_world_bar.visible = true
 	_world_bar = null
@@ -128,7 +134,9 @@ func _build(host: Control) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = 4
 	z_as_relative = false
-	_catcher = CookV2.make_catcher(host, str(name) + "Catcher", func() -> void: close())
+	_page = _spec.get("page") as Control
+	if _page == null:
+		_catcher = CookV2.make_catcher(host, str(name) + "Catcher", func() -> void: close())
 	host.add_child(self)
 	_apply_layout()
 	host.resized.connect(_apply_layout)
@@ -138,6 +146,8 @@ func _build(host: Control) -> void:
 	if host.has_method("set_row2_blocker"):
 		_blocked_main = host
 		host.call("set_row2_blocker", "frame_panel", true)
+		if _page != null:
+			host.call("set_hud_hidden", "frame_page", true)
 	_world_bar = host.find_child("WorldBar", true, false) as CanvasItem
 	if _world_bar != null:
 		_world_bar_was = _world_bar.visible
@@ -157,6 +167,14 @@ func _apply_layout() -> void:
 	geo = g
 	position = Vector2.ZERO
 	size = _host.size
+	if _page != null:
+		if _page.get_parent() == null:
+			add_child(_page)
+		_page.position = Vector2.ZERO
+		_page.size = size
+		var bottom := float(_host.call("notice_bottom", 0.0)) + 4.0 if _host.has_method("notice_bottom") else g.frame_bottom
+		_page.call("place", size, minf(bottom, g.frame_bottom))
+		return
 	if is_instance_valid(_layer):
 		remove_child(_layer)
 		_layer.queue_free()
@@ -235,6 +253,6 @@ func _place(button: Control, center: Vector2) -> void:
 	_buttons.append(button)
 
 
-## O Control do corpo (o `LiveBox`), para teste.
+## O Control do corpo (o `LiveBox` ou a página inteira), para teste.
 func body() -> Control:
-	return _content
+	return _content if _page == null else _page
