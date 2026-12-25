@@ -936,13 +936,13 @@ func set_guided(tile_name: String) -> void:
 
 ## Botão que está chamando → a animação que ele vai pedir.
 const TILE_CLIPS := {"FoodButton": &"eat_enter", "Care_sponge": &"bath", "Care_ball": &"play_ball", "SleepButton": &"sleep_enter"}
-var _warmed := ""
+var _warm_tile := ""
 
 
 func _sync_hot() -> void:
 	var calling := _guided if _guided != "" else _asking
-	if calling != _warmed and not GameState.dog.sleeping and is_instance_valid(PetAnimator.home):
-		_warmed = calling
+	if calling != _warm_tile and not GameState.dog.sleeping and is_instance_valid(PetAnimator.home):
+		_warm_tile = calling
 		if TILE_CLIPS.has(calling): PetAnimator.home.warm([TILE_CLIPS[calling]])
 	for child: Node in _row.get_children():
 		var tile := child as CareTile

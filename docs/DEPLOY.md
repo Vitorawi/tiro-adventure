@@ -21,7 +21,8 @@ O export usa o preset **"Web"** de `game/export_presets.cfg` e gera `build/web/`
 `game/web/shell.html` substitui o HTML padrão; `loading.js` escolhe a arte antes
 de iniciar o motor. **Primeira vez** (`newborn`): o quarto da home escurecido com a
 caixinha fechada (`loading/room.webp` e `box.webp`) no lugar exato do jogo; a caixa
-treme (CSS). Voltando (`arrived`, `puppy`): `loading/puppy.webp`; de Dentinhos em
+treme (CSS) e o quarto já leva a cor do entardecer ou da noite (`loading-tint`, as mesmas
+horas e cores do `PetScreen`). Voltando (`arrived`, `puppy`): `loading/puppy.webp`; de Dentinhos em
 diante, `loading/farm.webp`. As contas de `loading.js` usam a unidade do jogo
 (`u = min(largura/360, altura/780)`) e repetem `PetBackdrop`/`paws_y()`: se o lugar
 do quarto, das patas ou da caixa mudar no jogo, mude lá também. Ao terminar, a barra
