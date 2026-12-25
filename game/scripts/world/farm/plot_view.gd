@@ -22,6 +22,8 @@ const DROP_HITS := 0.19
 const BOOST_SECONDS := 0.7
 const BOOST_DELAY := 0.32
 const INK := Color("5a2c12")
+## O que aparece ao plantar e ao regar (carregado antes pelas `FarmHands`).
+const SOW_ART: Array[String] = ["mound", "foot_shadow", "lip_mid", "lip_dry", "lip_wet"]
 
 var index := -1
 var center := Vector2.ZERO
