@@ -6,7 +6,7 @@ extends Button
 ## Conteúdo: {id, icon: Texture2D, name, price (-1 = sem), poor, count, count_name, seal, seal_name, small: Texture2D,
 ## face: Texture2D, locked, note, selected, faded, done}
 
-const SIZE := Vector2(94.0, 100.0)
+const SIZE := Vector2(94.0, 104.0)
 const ART := "res://assets/sprites/ui/horta/"
 const INK := Color("5a2c12")
 const SOFT := Color("8a4f24")
@@ -15,8 +15,9 @@ const LOCK_INK := Color("ffe9c4")
 const TINT := Color("ffe391")
 const NAMES: Array[int] = [14, 13]
 const NAMES_LONG: Array[int] = [13, 12]
-const PIC := Rect2(17.0, 7.0, 60.0, 50.0)
-const PIC_SHORT := Rect2(19.0, 5.0, 56.0, 43.0)  # nome em duas linhas: o desenho encolhe um pouco
+const PRICE_Y := 73.0  # o preço fica longe da borda de baixo: colado nela o cartão parecia apertado (pedido do Vitor)
+const PIC := Rect2(17.0, 5.0, 60.0, 47.0)
+const PIC_SHORT := Rect2(19.0, 4.0, 56.0, 38.0)  # nome em duas linhas: o desenho encolhe um pouco
 
 var id := ""
 var data: Dictionary = {}
@@ -60,21 +61,21 @@ func _init(box: Vector2 = SIZE) -> void:
 
 
 func _build() -> void:
-	_art = _pic("card", Rect2(-8, -8, 110, 116), "Art")
+	_art = _pic("card", Rect2(Vector2(-8, -8), SIZE + Vector2(16, 16)), "Art")
 	_art.stretch_mode = TextureRect.STRETCH_SCALE
-	_tint = _pic("card_tint", Rect2(9, 3, 76, 60), "Tint")
+	_tint = _pic("card_tint", Rect2(9, 2, 76, 58), "Tint")
 	_tint.stretch_mode = TextureRect.STRETCH_SCALE
 	_tint.modulate = TINT
 	_shade = _pic("", PIC, "Shade")
 	_shade.modulate = Color(0.27, 0.12, 0.02, 0.28)
 	picture = _pic("", PIC, "Picture")
-	_small = _pic("", Rect2(56, 28, 28, 28), "WithIcon")
+	_small = _pic("", Rect2(56, 25, 28, 28), "WithIcon")
 	_lock = _pic("lock", Rect2(35, 19, 24, 30), "LockIcon")
 	_done = SeedBox.pic(inner, load(CookV2.DIR + "cv_check.png") as Texture2D, Rect2(66, 4, 24, 24), "DoneCheck")
-	_caption = HomeUi.text(inner, "", Rect2(4, 58, SIZE.x - 8.0, 18), 14, INK, INK, 0, "Caption")
-	_coin = SeedBox.pic(inner, QuestArt.icon("coin"), Rect2(24, 78, 17, 17), "Coin")
-	_price = HomeUi.text(inner, "", Rect2(43, 77, 40, 18), 15, INK, INK, 0, "Price")
-	_note = HomeUi.text(inner, "", Rect2(5, 77, SIZE.x - 10.0, 18), 12, LOCK_INK, INK, 0, "LockText")
+	_caption = HomeUi.text(inner, "", Rect2(4, 52, SIZE.x - 8.0, 18), 14, INK, INK, 0, "Caption")
+	_coin = SeedBox.pic(inner, QuestArt.icon("coin"), Rect2(24, PRICE_Y + 1.0, 17, 17), "Coin")
+	_price = HomeUi.text(inner, "", Rect2(43, PRICE_Y, 40, 18), 15, INK, INK, 0, "Price")
+	_note = HomeUi.text(inner, "", Rect2(5, PRICE_Y, SIZE.x - 10.0, 18), 12, LOCK_INK, INK, 0, "LockText")
 	_count = _pill(Color("f0d7a8"), "CountPill")
 	_count_text = HomeUi.text(_count, "", Rect2(0, 0, 28, 18), 13, INK, INK, 0, "Text")
 	_seal = _pill(Color("ffc02e"), "SealPill")
@@ -123,7 +124,7 @@ func dress(content: Dictionary) -> void:
 	picture.modulate = Color(0, 0, 0, 0.42) if locked else Color(1, 1, 1, 0.45 if faded else 1.0)
 	_shade.visible = not locked and not faded
 	_lock.visible = locked
-	_caption.position = Vector2(4, 48.0 if two else 58.0)
+	_caption.position = Vector2(4, 41.0 if two else 52.0)
 	_caption.size = Vector2(SIZE.x - 8.0, 30.0 if two else 18.0)
 	_caption.modulate.a = 0.6 if faded else 1.0
 	_ink(_caption, LOCK_INK if locked else INK)
@@ -135,8 +136,8 @@ func dress(content: Dictionary) -> void:
 		_ink(_price, POOR if bool(content.get("poor", false)) else INK)
 		var wide := HomeText.width_of(_price.text, 15)
 		var left := (SIZE.x - 17.0 - 3.0 - wide) / 2.0
-		_coin.position = Vector2(left, 78)
-		_price.position = Vector2(left + 20.0 - 2.0, 77)
+		_coin.position = Vector2(left, PRICE_Y + 1.0)
+		_price.position = Vector2(left + 20.0 - 2.0, PRICE_Y)
 		_price.size = Vector2(wide + 4.0, 18)
 	# O motivo comprido não cabe aqui: quem vende fala ele inteiro no toque.
 	var note := str(content.get("note", ""))

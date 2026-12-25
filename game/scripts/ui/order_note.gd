@@ -74,17 +74,22 @@ func dress(content: Dictionary) -> void:
 
 ## Alfinete: verde quando já dá para entregar, dourado no pedido especial, vermelho nos outros.
 func _pin(ready: bool, special: bool) -> void:
+	pin(_body, Vector2(TALL.x / 2.0 - 8.0, -7), Color8(74, 178, 62) if ready else (Color8(242, 172, 44) if special else Color8(220, 70, 56)))
+
+
+## Cabeça do alfinete, de qualquer papel preso (o bilhete daqui e a notinha da venda).
+static func pin(host: Control, at: Vector2, color: Color) -> void:
 	var head := Panel.new()
 	head.name = "Pin"
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.position = Vector2(TALL.x / 2.0 - 8.0, -7)
+	head.position = at
 	head.size = Vector2(16, 16)
-	var style := SeedBox._pill(Color8(74, 178, 62) if ready else (Color8(242, 172, 44) if special else Color8(220, 70, 56)), 8, Color(0.25, 0.08, 0.02, 0.55), 1)
+	var style := SeedBox._pill(color, 8, Color(0.25, 0.08, 0.02, 0.55), 1)
 	style.shadow_color = Color(0.2, 0.08, 0.02, 0.35)
 	style.shadow_size = 2
 	style.shadow_offset = Vector2(1, 3)
 	head.add_theme_stylebox_override("panel", style)
-	_body.add_child(head)
+	host.add_child(head)
 	HomeUi.patch(head, Rect2(3.5, 3, 5, 4), Color(1, 1, 1, 0.75), 2)
 
 

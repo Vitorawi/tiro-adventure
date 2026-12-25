@@ -203,6 +203,7 @@ def papel():
             return novo
         meio = aperta_eixo(aperta_eixo(c, 200, True), 200, False)
         grava(meio, nome)
+    notinha()
     k = 4
     w, h = 72, 84
     im = Image.new("RGBA", (w * k, h * k))
@@ -217,6 +218,32 @@ def papel():
     d.polygon([(x * k, y * k) for x, y in fora], fill=borda)
     d.polygon([(x * k, y * k) for x, y in dentro], fill=creme)
     grava(im.resize((w, h), Image.LANCZOS), "tail")
+
+
+def notinha():
+    """Notinha da venda: papel creme de largura fixa (164 + 6 de cada lado, x3), cantos redondos em cima e picote embaixo."""
+    k, w, h = 2, 528, 240
+    im = Image.new("RGBA", (w * k, h * k))
+    x0, x1, y0, y1, dentes = 18, w - 18, 18, h - 18, 12
+    passo = (x1 - x0) / dentes
+
+    def forma(m, cor):  # m = quanto a forma encolhe para dentro (o traço é a diferença)
+        camada = Image.new("RGBA", im.size)
+        d = ImageDraw.Draw(camada)
+        base = y1 - 20
+        d.rounded_rectangle([(x0 + m) * k, (y0 + m) * k, (x1 - m) * k, (y0 + 90) * k], 30 * k - m * k, fill=cor)
+        d.rectangle([(x0 + m) * k, (y0 + 45) * k, (x1 - m) * k, (base - m) * k], fill=cor)
+        for i in range(dentes):
+            a, b = x0 + i * passo, x0 + (i + 1) * passo
+            a, b = (a + m if i == 0 else a), (b - m if i == dentes - 1 else b)
+            meio = x0 + (i + 0.5) * passo
+            d.polygon([(a * k, (base - m - 1) * k), (b * k, (base - m - 1) * k), (b * k, (base - m) * k), (meio * k, (y1 - m * 1.25) * k), (a * k, (base - m) * k)], fill=cor)
+        return camada
+    sombra = forma(0, (60, 26, 6, 95))
+    im.alpha_composite(sombra.transform(im.size, Image.AFFINE, (1, 0, 0, 0, 1, -8 * k)).filter(ImageFilter.GaussianBlur(5 * k)))
+    im.alpha_composite(forma(0, (120, 66, 30, 255)))
+    im.alpha_composite(forma(7, (255, 244, 224, 255)))
+    grava(im.resize((w, h), Image.LANCZOS), "note")
 
 
 def itens():

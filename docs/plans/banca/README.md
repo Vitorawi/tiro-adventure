@@ -17,8 +17,14 @@ meio, uma placa com UM botão e os produtos em cartões com páginas. A barra da
 | Carroça | Feirante, toldo vermelho | Pedidos · Comprar · Sair |
 
 **Vender.** Tocar num produto joga um na cesta; segurar joga vários. Dá para juntar produtos diferentes e vender tudo de uma vez. O cartão mostra
-quanto ainda sobra, a placa mostra a conta, − e + mexem no último e "Tudo" leva o resto dele. Vender: os produtos voam para a pessoa, ela paga
-e as moedas voam para o contador.
+quanto ainda sobra, a placa mostra a conta e "Tudo" leva o resto do último. Vender: os produtos voam para a pessoa, ela paga e as moedas voam
+para o contador.
+
+**A notinha** (pedido do Vitor em 25/12: "uma notinha que aparece do lado com os itens, quantidade e valores, que facilita tirar"). Com o primeiro
+produto na cesta, a cesta e a pessoa vão para a esquerda e um papel preso por alfinete cai do lado direito: uma linha por produto, com o desenho,
+quantos e quanto vale. O − tira um (segurar tira vários) e o × tira o produto inteiro; o que sai volta voando para o cartão. O papel cresce e
+encolhe com as linhas; se não cabem todas, "1 de 2" com a seta vira a página. Enquanto ela está ali, o balão da fala some (o lugar é o mesmo). Ao
+vender, a patinha carimba a notinha e ela voa para a mão de quem comprou. Em Comprar é um pacote por vez, então ficam o − e o + do balcão.
 
 **Comprar.** Um pacote por vez. O mesmo botão muda conforme o que falta: verde "Comprar", laranja "Vender" (faltam moedas), "Ver" (depósito
 cheio) ou "Ir" (falta material). Comprar: as moedas saem do contador para a mão de quem vende e o produto pula na sacola de papel. Dá para levar
@@ -35,6 +41,7 @@ O que uma missão pede vem primeiro na lista, com o rostinho de quem pediu.
 | --- | --- |
 | A tela | `scripts/ui/market_stall.gd` (`MarketStall.make(where, aba, pacote)/current()/close_current()`; `where` = `farm`, `village` ou `cart`) |
 | Cartão | `scripts/ui/page_card.gd` (`PageCard.dress({...})`) |
+| Notinha da venda | `scripts/ui/sale_note.gd` (`SaleNote.fill(linhas, foco, altura)`; sinais `less/out/holding`; quem mexe na cesta é a banca, em `_remove`) |
 | Bilhete da carroça | `scripts/ui/order_note.gd` (`OrderNote extends PageCard`) |
 | Páginas de cartões | `scripts/ui/card_pager.gd` (`CardPager.fill(lista)`, `turn`, `show_id`; sinais `tapped/held/turned`). Reutilizável em outra tela |
 | Portas de entrada | `SellUi.build(mundo)` e `OrdersUi.build_cart()`; a `Sheet.open` reconhece a tela e abre em cheio |
@@ -45,7 +52,8 @@ O que uma missão pede vem primeiro na lista, com o rostinho de quem pediu.
 cesta, na página dele; item que não se vende abre a venda comum. Pacote da aba Comprar continua sendo `shop:<pacote>`.
 
 Nomes que os testes e o guia usam: `ShopScreen`/`CartScreen`, `SellBoard`/`CartBoard`, `SellGrid`/`BuyGrid`/`OrderGrid`, `Sell_<item>`, `Buy_<pacote>`,
-`Order_<pedido>`, `Minus`/`Plus`/`QuantityMax`/`QuantityValue`, `PlateHint`/`PlateName`/`PlateNote`, `SellTotalValue`/`BuyTotalValue`/`OrderReward` e
+`Order_<pedido>`, `Minus`/`Plus` (só em Comprar), `QuantityMax`/`QuantityValue`, `SaleNote`, `Line_<item>` (`LineCount`, `LineValue`), `NoteMinus_<item>`,
+`NoteOut_<item>`, `NoteMore`, `PlateHint`/`PlateName`/`PlateNote`, `SellTotalValue`/`BuyTotalValue`/`OrderReward` e
 `NotebookTab_sell|buy|orders`/`CloseButton`. **O botão da placa troca de nome** conforme o que faz: `SellSelected`, `BuyItem`, `Locked_BuyItem` (meta `reason`),
 `DeliverOrder`, `Locked_DeliverOrder`, `KitAssemblyGo`, `GoHarvest`. Nada vem escolhido ao abrir (só o pacote do "Ir" ou o pedido da vez).
 

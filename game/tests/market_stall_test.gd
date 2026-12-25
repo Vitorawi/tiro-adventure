@@ -111,6 +111,7 @@ func _run() -> void:
 	await _selling()
 	await _buying()
 	await _from_item()
+	await _long_note()
 	await _cart()
 	await _leaving()
 	print("MARKET STALL TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -141,8 +142,20 @@ func _selling() -> void:
 	var price := func(id: String) -> int: return state.call("sale_price", id, "farm")
 	check(label("SellTotalValue") == str(2 * price.call("carrot") + price.call("potato")), "total de vários produtos juntos")
 	check((find("Sell_carrot").find_child("Have", true, false) as Label).text.contains("10"), "o cartão mostra o que sobra")
-	await tap("Minus")
-	check(label("QuantityValue") == "2", "menos tira o último escolhido")
+	await wait(0.5)
+	check(find("SaleNote") != null and find("Line_carrot") != null and find("Line_potato") != null, "a notinha mostra cada produto escolhido")
+	check(note("carrot", "LineCount") == "×2" and note("carrot", "LineValue") == str(2 * price.call("carrot")), "com a quantidade e o valor da linha")
+	check(find("Minus") == null or not find("Minus").is_visible_in_tree(), "vender não tem − e + no balcão: é tudo na notinha")
+	await tap("NoteMinus_potato")
+	check(label("QuantityValue") == "2" and find("Line_potato") == null, "o − tira um, e a linha sai quando acaba")
+	await tap("Sell_wood", 1.3)
+	var many := int(note("wood", "LineCount").trim_prefix("×"))
+	check(many >= 5, "segurar o cartão encheu a linha (%d)" % many)
+	await tap("NoteMinus_wood", 0.9)
+	check(find("Line_wood") == null or int(note("wood", "LineCount").trim_prefix("×")) <= many - 3, "segurar o − tira vários")
+	await tap("Sell_wood")
+	await tap("NoteOut_wood")
+	check(find("Line_wood") == null and label("QuantityValue") == "2" and have("wood") == 9, "o × tira o produto inteiro, sem vender")
 	await tap("Sell_egg", 1.1)
 	check(int(label("QuantityValue")) >= 4, "segurar joga vários (%s)" % label("QuantityValue"))
 	await tap("QuantityMax") if find("QuantityMax").is_visible_in_tree() else null
@@ -188,6 +201,40 @@ func _buying() -> void:
 	await tap("CloseButton")
 	await wait(0.5)
 	check(stall() == null, "Sair fecha a banca")
+
+
+func note(id: String, what: String) -> String:
+	var line := find("Line_" + id)
+	return (line.find_child(what, true, false) as Label).text if line != null else ""
+
+
+## Muitos produtos: a notinha não estica sem fim, ganha páginas; e a cesta mostra um de cada.
+func _long_note() -> void:
+	stock({"carrot": 30, "potato": 5, "egg": 4, "strawberry": 7, "stone": 3, "wood": 9, "old_horseshoe": 2, "carrot_snack": 3}, 50)
+	await open("place:early_market")
+	var ids: Array = stall().call("_sellable")
+	for id: String in ids:
+		stall().call("_put", id, 30)
+	await wait(1.2)
+	check(find("NoteMore") != null and stall().find_children("Line_*", "", true, false).size() < ids.size(), "produtos demais viram páginas")
+	var paper := find("SaleNote").get_global_rect()
+	check(paper.end.y <= find("Plate").get_global_rect().position.y, "a notinha não cobre a placa (%s)" % paper)
+	var before: String = stall().find_children("Line_*", "", true, false)[0].name
+	await tap("NoteMore")
+	await wait(0.4)
+	check(stall().find_children("Line_*", "", true, false)[0].name != before, "tocar na página mostra os outros")
+	for id: String in ids:
+		check(int(stall().call("_count_goods", id)) >= 1, "a cesta mostra um de cada: " + id)
+	for id: String in ids.slice(0, ids.size() - 1):
+		stall().call("_remove", id, 99)
+	await wait(0.6)
+	check(find("NoteMore") == null and stall().find_children("Line_*", "", true, false).size() == 1, "tirando, a notinha encolhe")
+	await tap("NoteOut_" + str(ids[ids.size() - 1]))
+	await wait(0.6)
+	check(find("SaleNote") == null and find("SellSelected") == null and find("Speech").modulate.a > 0.9, "cesta vazia: a notinha sai e a pessoa volta a falar")
+	check(state.get("coins") == 50, "nada foi vendido")
+	await tap("CloseButton")
+	await wait(0.5)
 
 
 ## A apresentação automática de um personagem espera a banca fechar (senão a conversa abria por cima dela).

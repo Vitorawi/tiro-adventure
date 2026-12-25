@@ -1,8 +1,8 @@
 class_name MarketStall
 extends Control
 ## A banca (Sítio: vovó; Vila: Feirante) e a carroça, em tela cheia: a pessoa atrás do balcão, uma cesta em cima dele e os
-## produtos em cartões com páginas. Vender: tocar no produto joga um na cesta, segurar joga vários. Comprar: um pacote por
-## vez na cesta. Carroça: a cesta mostra os pratos do pedido. Uma placa com UM botão fecha o negócio.
+## produtos em cartões com páginas. Vender: tocar no produto joga um na cesta, segurar joga vários; ao lado, a notinha
+## (`SaleNote`) mostra cada produto escolhido, com − e × para tirar. Comprar: um pacote por vez na cesta. Carroça: a cesta mostra os pratos do pedido. Uma placa com UM botão fecha o negócio.
 ## Só mostra e chama o `GameState`; preços, limites e motivos vêm dele. Docs: docs/plans/banca/README.md.
 ##
 ## Tudo é desenhado numa tela de 360 de largura (`_canvas`) ampliada para o aparelho. Mora na casca por cima da barra de abas
@@ -12,7 +12,7 @@ const DIR := "res://assets/sprites/ui/market/"
 const WIDE := 360.0
 const TALL := 780.0
 const MIN_TALL := 700.0
-const DESK := 296.0  # onde o balcão começa numa tela de 360×780
+const DESK := 290.0  # onde o balcão começa numa tela de 360×780
 const INK := Color("5a2c12")
 const SOFT := Color("8a4f24")
 const POOR := Color("c23b22")
@@ -35,6 +35,8 @@ const SPOTS := {
 	10: [Vector3(0, 90, 50), Vector3(-36, 86, 48), Vector3(36, 86, 48), Vector3(-19, 69, 46), Vector3(20, 69, 46),
 		Vector3(-59, 72, 42), Vector3(59, 72, 42), Vector3(0, 57, 44), Vector3(-41, 58, 42), Vector3(41, 58, 42)]}
 const FULL := 10
+const NOTE_TOP := 101.0  # logo abaixo do toldo e do rosto do Tiro
+const NOTE_EDGE := 8.0
 
 ## O que aconteceu fora daqui e a carroça conta ao reabrir (o truque da gorjeta): {paid, tip}.
 static var news: Dictionary = {}
@@ -100,6 +102,8 @@ var _tail: TextureRect
 var _speech: Label
 var _said := ""
 var _air := Control.new()
+var _sale_note: SaleNote  # vender: a notinha com o que está na cesta
+var _aside := 0.0         # 0 = cesta no meio; 1 = cesta e pessoa para a esquerda, com a notinha ao lado
 var _clock := 0.0
 var _hold := {}
 var _main: Node
@@ -227,6 +231,9 @@ func close(immediate: bool = false) -> void:
 	_anim.run(&"bar", 260, func(p: float) -> void: _bar.position.y = _bar_y() + 130.0 * p, AWAY)
 	_anim.run(&"awning", 260, func(p: float) -> void: _awning.position.y = _awning_y() - 130.0 * p, AWAY)
 	_anim.to(_balloon, ^"modulate:a", 0.0, 110)
+	if _sale_note != null:
+		_sale_note.leave()
+		_sale_note = null
 	_anim.run(&"person", 260, func(p: float) -> void: _person.position.y = _person_y() + (_person.size.y + 40.0) * p, AWAY)
 	_anim.run(&"place", 260, func(p: float) -> void:
 		_place.modulate.a = 1.0 - p
@@ -380,12 +387,12 @@ func _build_desk() -> void:
 	_group(_goods_box, _basket, "Goods")
 	_pic(_basket, art("basket_front.png"), Rect2(Vector2.ZERO, BASKET), "Front")
 	_group(_quantity, _desk, "QuantityRow")
-	_minus = _tap_button(_quantity, "Minus", _step.bind(-1))
-	_plus = _tap_button(_quantity, "Plus", _step.bind(1))
+	_minus = _tap_button(_quantity, "Minus", _once.bind(_step.bind(-1)))
+	_plus = _tap_button(_quantity, "Plus", _once.bind(_step.bind(1)))
 	for button: Button in [_minus, _plus]:
 		button.size = Vector2(54, 58)
 		_pic(button, load(HomeUi.DIR + ("station_minus" if button == _minus else "station_plus") + ".png") as Texture2D, Rect2(6, 5, 42, 47), "Picture")
-		button.button_down.connect(func() -> void: _hold = {"by": -1 if button == _minus else 1, "next": Time.get_ticks_msec() + 380, "n": 0})
+		button.button_down.connect(func() -> void: _hold = {"act": _step.bind(-1 if button == _minus else 1), "next": Time.get_ticks_msec() + 380, "n": 0})
 		button.button_up.connect(func() -> void: _hold = {})
 	_badge = HomeUi.patch(_quantity, Rect2(0, 0, 40, 26), CREAM, 13)
 	_badge.name = "Quantity"
@@ -394,12 +401,12 @@ func _build_desk() -> void:
 	_badge_text = HomeUi.text(_badge, "", Rect2(0, 0, 40, 25), 17, INK, INK, 0, "QuantityValue")
 	_group(_plate, _desk, "Plate")
 	_plate_art = paper(_plate, "Paper")
-	_name = HomeUi.text(_plate, "", Rect2(14, 7, 150, 20), 16, INK, INK, 0, "PlateName")
+	_name = HomeUi.text(_plate, "", Rect2(14, 5, 150, 20), 16, INK, INK, 0, "PlateName")
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_coin = _pic(_plate, QuestArt.icon("coin"), Rect2(13, 28, 22, 22), "Coin")
-	_total = HomeUi.text(_plate, "", Rect2(38, 27, 90, 24), 20, INK, INK, 0, "TotalValue")
+	_coin = _pic(_plate, QuestArt.icon("coin"), Rect2(13, 26, 21, 21), "Coin")
+	_total = HomeUi.text(_plate, "", Rect2(37, 24, 90, 24), 20, INK, INK, 0, "TotalValue")
 	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_note = HomeUi.text(_plate, "", Rect2(14, 28, 170, 22), 14, POOR, INK, 0, "PlateNote")
+	_note = HomeUi.text(_plate, "", Rect2(14, 26, 170, 22), 14, POOR, INK, 0, "PlateNote")
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hint = HomeUi.text(_plate, "", Rect2(0, 0, 332, 56), 17, INK, INK, 0, "PlateHint")
 	_max = _tap_button(_plate, "QuantityMax", _all)
@@ -424,7 +431,7 @@ func _build_desk() -> void:
 		_pager.maker = func() -> PageCard: return OrderNote.new() if mode == "orders" else PageCard.new()
 	_group(_ghosts, _desk, "Ghosts")
 	for i in 3:
-		var ghost := _pic(_ghosts, SeedBox.art("card_lock"), Rect2(i * (PageCard.SIZE.x + CardPager.GAP) - 8.0, -8, 110, 116), "Ghost_%d" % i)
+		var ghost := _pic(_ghosts, SeedBox.art("card_lock"), Rect2(Vector2(i * (PageCard.SIZE.x + CardPager.GAP) - 8.0, -8), PageCard.SIZE + Vector2(16, 16)), "Ghost_%d" % i)
 		ghost.stretch_mode = TextureRect.STRETCH_SCALE
 		ghost.modulate.a = 0.55
 
@@ -542,7 +549,7 @@ func _layout() -> void:
 	var tall := minf(232.0, _y - 82.0)
 	var look := _person.texture.get_size()
 	_person.size = Vector2(tall * look.x / look.y, tall)
-	_person.position = Vector2(_v.x / 2.0 - 68.0 - _person.size.x / 2.0, _person_y())
+	_person.position.y = _person_y()
 	_person.pivot_offset = Vector2(_person.size.x / 2.0, tall)
 	var wide := _v.x + 24.0
 	_top.position = Vector2(-12, _y)
@@ -554,15 +561,17 @@ func _layout() -> void:
 	_front.scale = Vector2.ONE * k
 	_front.position = Vector2(-12, edge - 1.0)
 	_front.size = Vector2(900, (_v.y + 60.0 - edge) / k)
-	_basket.position = Vector2((_v.x - BASKET.x) / 2.0, edge - 16.0 - BASKET.y)
+	_basket.position.y = edge - 16.0 - BASKET.y
+	_stand(_aside)
+	_place_sale_note()
 	_minus.position = Vector2(_v.x / 2.0 - 162.0, _y + 14.0)
 	_plus.position = Vector2(_v.x / 2.0 + 108.0, _y + 14.0)
 	_quantity.size = Vector2(_v.x, 0)
 	_plate.size = Vector2(332, 56)
-	_plate.position = Vector2((_v.x - 332.0) / 2.0, edge + 8.0 + spare * 0.2)
+	_plate.position = Vector2((_v.x - 332.0) / 2.0, edge + 6.0 + spare * 0.2)
 	_plate.pivot_offset = _plate.size / 2.0
 	fit_paper(_plate_art, Rect2(Vector2.ZERO, _plate.size))
-	_max.position = Vector2(160, 4)
+	_max.position = Vector2(153, 4)
 	_act.position = Vector2(212, 4)
 	_pager.position = Vector2(0, _plate.position.y + 56.0 + spare * 0.2)
 	_pager.size = Vector2(_v.x, CardPager.TOP + PageCard.SIZE.y * 2.0 + CardPager.GAP + 8.0)
@@ -584,6 +593,25 @@ func _layout() -> void:
 	_place_balloon()
 	_place_badge()
 	_settle_goods()
+
+
+## Cesta e pessoa no lugar: `p` = 0 no meio, 1 para a esquerda (a notinha ocupa a direita).
+func _stand(p: float) -> void:
+	_aside = p
+	var middle := lerpf(_v.x / 2.0, (_v.x - SaleNote.WIDE - NOTE_EDGE) / 2.0 + 2.0, p)
+	_basket.position.x = middle - BASKET.x / 2.0
+	_basket.scale = Vector2.ONE * _basket_zoom()
+	_person.position.x = lerpf(_v.x / 2.0 - 68.0, middle - 8.0, p) - _person.size.x / 2.0
+	_badge_spot()
+
+
+func _basket_zoom() -> float:
+	return lerpf(1.0, 0.88, _aside)
+
+
+## Um ponto da cesta na tela da banca.
+func _basket_point(inside: Vector2) -> Vector2:
+	return _desk.position + _basket.position + _basket.pivot_offset + (inside - _basket.pivot_offset) * _basket_zoom()
 
 
 func _person_y() -> float:
@@ -637,18 +665,16 @@ func _opening_line() -> String:
 			return _order_line()
 		"buy":
 			return _pack_line() if _pack != "" else "Dê uma olhada!"
-	if _last != "" and _bag.has(_last):
-		return StageScene.fala(_scene, "sell", {"item": Database.item_name(_last), "price": GameState.sale_price(_last, _world())})
 	return StageScene.fala(_scene, "idle" if not _sellable().is_empty() else "empty")
 
 
-func _say(text: String) -> void:
+func _say(text: String, delay: float = 0.0) -> void:
 	if text == "" or text == _said:
 		return
 	_said = text
 	_place_balloon()
 	if _arrived or not _in_shell:
-		_pop_balloon(0.0)
+		_pop_balloon(delay)
 
 
 func _place_balloon() -> void:
@@ -669,6 +695,9 @@ func _place_balloon() -> void:
 
 
 func _pop_balloon(delay: float) -> void:
+	if _sale_note != null:  # o lugar do balão é da notinha
+		_anim.to(_balloon, ^"modulate:a", 0.0, 90)
+		return
 	_anim.run(&"balloon", 220, func(p: float) -> void:
 		_balloon.modulate.a = minf(1.0, p * 2.0)
 		_balloon.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.7, 1.05, 1.0], p)), HomeAnim.EASE_OUT, delay)
@@ -858,49 +887,59 @@ func _put(id: String, n: int) -> void:
 		if node != null: node.wiggle()
 		return
 	n = mini(n, left)
-	var fresh := not _bag.has(id)
 	_bag[id] = int(_bag.get(id, 0)) + n
 	_last = id
 	_thanks = ""
 	Haptics.tap()
 	if node != null: node.squash()
+	if _count_goods(id) == 0:
+		_make_room()
 	for i in mini(n, FULL):
 		_toss(id, item_art(id), node, i * 45.0)
-	if fresh:
-		_say(StageScene.fala(_scene, "sell", {"item": Database.item_name(id), "price": GameState.sale_price(id, _world())}))
 	_fill()
 	_dress_plate()
 
 
-## − e +: tira ou põe do último produto; em Comprar, muda quantos pacotes.
-func _step(by: int) -> void:
-	if closing:
+## O × da notinha tira o produto inteiro; o − tira um (`n` = quantos).
+func _remove(id: String, n: int) -> void:
+	if closing or not _bag.has(id):
 		return
-	if mode == "sell":
-		if by > 0:
-			_put(_last, 1)
-			return
-		if not _bag.has(_last):
-			return
-		_bag[_last] = int(_bag[_last]) - 1
-		_take_back(_last, int(_bag[_last]))
-		if int(_bag[_last]) <= 0:
-			_bag.erase(_last)
-			_last = str(_bag.keys()[-1]) if not _bag.is_empty() else ""
-	elif mode == "buy" and _pack != "":
-		var next := clampi(_qty + by, 1, maxi(1, GameState.shop_max_qty(_pack)))
-		if next == _qty:
-			_nudge(_plus if by > 0 else _minus)
-			return
-		_qty = next
-		if by > 0:
-			_toss(_pack, pack_art(_pack, GameState.shop_pack(_pack)), _pager.card(_pack))
-		else:
-			_take_back(_pack, _qty)
+	_bag[id] = maxi(0, int(_bag[id]) - n)
+	_last = id
+	_take_back(id, int(_bag[id]))
+	if int(_bag[id]) <= 0:
+		_bag.erase(id)
+		_last = str(_bag.keys()[-1]) if not _bag.is_empty() else ""
+	_top_up()
 	_thanks = ""
 	Haptics.tap()
 	_fill()
 	_dress_plate()
+
+
+## Comprar: − e + mudam quantos pacotes.
+func _step(by: int) -> void:
+	if closing or mode != "buy" or _pack == "":
+		return
+	var next := clampi(_qty + by, 1, maxi(1, GameState.shop_max_qty(_pack)))
+	if next == _qty:
+		_nudge(_plus if by > 0 else _minus)
+		return
+	_qty = next
+	if by > 0:
+		_toss(_pack, pack_art(_pack, GameState.shop_pack(_pack)), _pager.card(_pack))
+	else:
+		_take_back(_pack, _qty)
+	_thanks = ""
+	Haptics.tap()
+	_fill()
+	_dress_plate()
+
+
+## O toque de um botão que também repete quando segurado: soltar depois de repetir não conta mais um.
+func _once(act: Callable) -> void:
+	if int(_hold.get("n", 0)) == 0:
+		act.call()
 
 
 ## "Tudo" (vender) ou "Máx" (comprar).
@@ -1076,13 +1115,9 @@ func _toss(id: String, texture: Texture2D, from: Control, delay: float = 0.0) ->
 	good.visible = false
 	_anim.run(good, 390, func(p: float) -> void:
 		good.visible = true
-		good.position = start.lerp(_basket_corner() + _spot_at(good), p) - Vector2(0, 74.0 * 4.0 * p * (1.0 - p))
+		good.position = start.lerp(_basket_point(_spot_at(good)), p) - Vector2(0, 74.0 * 4.0 * p * (1.0 - p))
 		good.picture.rotation = spin * sin(PI * p)
-		good.scale = Vector2.ONE.lerp(_spot_zoom(good), p) * float(HomeAnim.keys([0.0, 0.45, 1.0], [1.0, 1.2, 1.0], p)), [0.3, 0.25, 0.6, 1.0], delay, _land.bind(good))
-
-
-func _basket_corner() -> Vector2:
-	return _desk.position + _basket.position
+		good.scale = Vector2.ONE.lerp(_spot_zoom(good) * _basket_zoom(), p) * float(HomeAnim.keys([0.0, 0.45, 1.0], [1.0, 1.2, 1.0], p)), [0.3, 0.25, 0.6, 1.0], delay, _land.bind(good))
 
 
 func _land(good: Good) -> void:
@@ -1098,11 +1133,31 @@ func _land(good: Good) -> void:
 
 func _shake_basket() -> void:
 	_anim.run(&"basket", 240, func(p: float) -> void:
-		_basket.scale = HomeAnim.keys([0.0, 0.3, 0.65, 1.0], [Vector2.ONE, Vector2(1.03, 0.95), Vector2(0.985, 1.025), Vector2.ONE], p))
+		_basket.scale = HomeAnim.keys([0.0, 0.3, 0.65, 1.0], [Vector2.ONE, Vector2(1.03, 0.95), Vector2(0.985, 1.025), Vector2.ONE], p) * _basket_zoom())
+
+
+## Cesta cheia e chega um produto novo: um repetido dos mais numerosos dá o lugar, para tudo o que foi escolhido aparecer.
+func _make_room() -> void:
+	if _goods.size() < FULL:
+		return
+	var most := ""
+	for good: Good in _goods:
+		if most == "" or _count_goods(good.id) > _count_goods(most):
+			most = good.id
+	if _count_goods(most) > 1:
+		_take_back(most, _count_goods(most) - 1)
+
+
+## Saiu gente da cesta e sobrou lugar: entram os que estavam só na conta.
+func _top_up() -> void:
+	for id: String in _bag:
+		while _goods.size() < FULL and _count_goods(id) < int(_bag[id]):
+			_drop_in(id, item_art(id), false, 120.0)
 
 
 ## Volta para o cartão (o − ou a troca). `keep` = quantos deste ficam.
 func _take_back(id: String, keep: int) -> void:
+	var wait := 0.0
 	while _count_goods(id) > mini(keep, FULL):
 		var index := _goods.size() - 1
 		while _goods[index].id != id:
@@ -1110,8 +1165,9 @@ func _take_back(id: String, keep: int) -> void:
 		var good := _goods[index]
 		_goods.remove_at(index)
 		var card := _pager.card(id)
-		var home := _canvas_point(card) if card != null and _pager.page_of(id) == _pager.page else _basket_corner() + Vector2(BASKET.x / 2.0, -30.0)
-		_send(good, home + Vector2(0, 24), 240, 26.0, 0.9, 0.0)
+		var home := _canvas_point(card) if card != null and _pager.page_of(id) == _pager.page else _basket_point(Vector2(BASKET.x / 2.0, -30.0))
+		_send(good, home + Vector2(0, 24), 240, 26.0, 0.9, wait)
+		wait += 28.0
 	_arrange(true)
 
 
@@ -1124,7 +1180,8 @@ func _send(good: Good, to: Vector2, ms: float, up: float, zoom: float, delay: fl
 	if good.get_parent() == _goods_box:
 		_goods_box.remove_child(good)
 		_air.add_child(good)
-		good.position += _basket_corner()
+		good.position = _basket_point(good.position)
+		good.scale *= _basket_zoom()
 	var start := good.position
 	var from := good.scale.x
 	_anim.run(good, ms, func(p: float) -> void:
@@ -1314,7 +1371,7 @@ func _dress_plate(fresh: bool = false) -> void:
 	_total.visible = worth >= 0
 	_note.visible = note != ""
 	var more := str(data.get("max", ""))
-	var text_w := 142.0 if more != "" else 192.0
+	var text_w := 136.0 if more != "" else 192.0
 	if data.has("name"):
 		HomeText.fit(_name, str(data.name), text_w, [17, 16, 15, 14, 13, 12] as Array[int], 1)
 		_name.size = Vector2(text_w, 22)
@@ -1330,6 +1387,7 @@ func _dress_plate(fresh: bool = false) -> void:
 	_dress_bonus(int(data.get("bonus", 0)))
 	_dress_action(data)
 	_place_badge()
+	_dress_sale_note()
 	if fresh:
 		_anim.run(_plate, 240, func(p: float) -> void: _plate.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [0.94, 1.03, 1.0], p)))
 
@@ -1343,7 +1401,7 @@ func _dress_bonus(percent: int) -> void:
 			pill.queue_free()
 		return
 	if pill == null:
-		pill = HomeUi.patch(_plate, Rect2(0, 29, 66, 21), Color("ffc02e"), 10)
+		pill = HomeUi.patch(_plate, Rect2(0, 26, 66, 21), Color("ffc02e"), 10)
 		pill.name = "StarBonus"
 		_pic(pill, load(MissionBalloon.DIR + "star.png") as Texture2D, Rect2(4, 2, 17, 17), "Star")
 		HomeUi.text(pill, "", Rect2(20, 0, 44, 21), 13, INK, INK, 0, "Text")
@@ -1386,27 +1444,82 @@ func _place_badge() -> void:
 			n += int(_bag[id])
 	elif mode == "buy" and _pack != "" and _kit.is_empty():
 		n = _qty
-	var steps := mode == "sell" and n > 0
-	if mode == "buy" and n > 0:
-		steps = GameState.shop_max_qty(_pack) > 1 or _qty > 1
+	# Vender tira pela notinha; o − e o + do balcão são só de Comprar.
+	var steps := mode == "buy" and n > 0 and (GameState.shop_max_qty(_pack) > 1 or _qty > 1)
+	var counted := steps or (mode == "sell" and n > 0)
 	_minus.visible = steps
 	_plus.visible = steps
-	_badge.visible = steps
-	_quantity.visible = steps
-	if not steps:
+	_badge.visible = counted
+	_quantity.visible = counted
+	if not counted:
 		return
-	var can_more := GameState.inventory.count(_last) > int(_bag.get(_last, 0)) if mode == "sell" else GameState.shop_max_qty(_pack) > _qty
-	_plus.modulate.a = 1.0 if can_more else 0.45
-	_minus.modulate.a = 1.0 if mode == "sell" or _qty > 1 else 0.45
+	if steps:
+		_plus.modulate.a = 1.0 if GameState.shop_max_qty(_pack) > _qty else 0.45
+		_minus.modulate.a = 1.0 if _qty > 1 else 0.45
 	var before := _badge_text.text
 	_badge_text.text = str(n)
 	var wide := maxf(34.0, HomeText.width_of(_badge_text.text, 17) + 20.0)
 	_badge.size = Vector2(wide, 26)
 	_badge_text.size = Vector2(wide, 25)
-	_badge.position = Vector2((_v.x - wide) / 2.0, _basket.position.y + BASKET.y - 31.0)
 	_badge.pivot_offset = _badge.size / 2.0
+	_badge_spot()
 	if before != _badge_text.text and is_inside_tree():
 		_anim.run(_badge, 200, func(p: float) -> void: _badge.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [1.0, 1.22, 1.0], p)))
+
+
+func _badge_spot() -> void:
+	_badge.position = Vector2(_basket.position.x + (BASKET.x - _badge.size.x) / 2.0, _basket.position.y + BASKET.y - 31.0)
+
+
+# --- Notinha da venda -------------------------------------------------------------------
+
+func _place_sale_note() -> void:
+	if _sale_note == null:
+		return
+	_sale_note.position = Vector2(_v.x - SaleNote.WIDE - NOTE_EDGE, NOTE_TOP)
+	var lines: Array[Dictionary] = []
+	for id: String in _bag:
+		lines.append({"id": id, "icon": item_art(id), "count": int(_bag[id]), "value": int(_bag[id]) * GameState.sale_price(id, _world())})
+	_sale_note.fill(lines, _last, _y + _top.size.y - 4.0 - NOTE_TOP)
+
+
+## Aparece com o primeiro produto na cesta (a cesta e a pessoa abrem espaço) e vai embora com o último.
+func _dress_sale_note() -> void:
+	var on := mode == "sell" and not _bag.is_empty()
+	if not on:
+		if _sale_note != null:
+			_sale_note.leave()
+			_drop_sale_note(120.0)
+		return
+	var fresh := _sale_note == null
+	if fresh:
+		_sale_note = SaleNote.new()
+		_canvas.add_child(_sale_note)
+		_canvas.move_child(_sale_note, _air.get_index())
+		_sale_note.less.connect(func(id: String) -> void: _once(_remove.bind(id, 1)))
+		_sale_note.out.connect(func(id: String) -> void: _remove(id, int(_bag.get(id, 0))))
+		_sale_note.holding.connect(func(id: String, down: bool) -> void:
+			_hold = {"act": _remove.bind(id, 1), "next": Time.get_ticks_msec() + 380, "n": 0} if down else {})
+		_pop_balloon(0.0)
+		_make_way(1.0)
+	_place_sale_note()
+	if fresh:
+		_sale_note.enter(80.0 if _arrived else 560.0)
+
+
+func _drop_sale_note(wait: float) -> void:
+	_sale_note = null
+	_hold = {}
+	_make_way(0.0, maxf(0.0, wait - 180.0))  # vendido: a cesta só volta ao meio depois que a notinha saiu dali
+	_pop_balloon(wait)
+
+
+func _make_way(to: float, wait: float = 0.0) -> void:
+	if not is_inside_tree() or not _arrived:
+		_stand(to)
+		return
+	var from := _aside
+	_anim.run(&"aside", 320, func(p: float) -> void: _stand(lerpf(from, to, p)), HOP, wait)
 
 
 ## Frase dourada na placa por um instante; depois ela volta a convidar.
@@ -1462,8 +1575,11 @@ func _sell() -> void:
 		_dress_plate()
 		return
 	Haptics.success()
+	if _sale_note != null:
+		_sale_note.sold(_hand())
+		_drop_sale_note(700.0)
 	_pay(total, hud)
-	_say(StageScene.fala(_scene, "sold"))
+	_say(StageScene.fala(_scene, "sold"), 700.0)
 	_thank("Vendido! +%d" % total)
 	_fill()
 
@@ -1644,7 +1760,7 @@ func _process(delta: float) -> void:
 	if not _hold.is_empty() and Time.get_ticks_msec() >= int(_hold.next):
 		_hold.n = int(_hold.n) + 1
 		_hold.next = Time.get_ticks_msec() + maxi(60, 140 - int(_hold.n) * 8)
-		_step(int(_hold.by))
+		(_hold.act as Callable).call()
 	if Motion.reduced:
 		return
 	_clock += delta

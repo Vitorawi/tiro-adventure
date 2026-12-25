@@ -79,7 +79,7 @@ func shot(name: String, measure: bool = true) -> void:
 func _measure(name: String) -> void:
 	var screen := root.get_visible_rect()
 	var gap := 1.0
-	for node_name: String in ["Plate", "SellSelected", "BuyItem", "Locked_BuyItem", "DeliverOrder", "Locked_DeliverOrder", "QuantityMax", "Minus", "Plus", "Speech", "NotebookTab_sell", "NotebookTab_buy", "NotebookTab_orders", "CloseButton"]:
+	for node_name: String in ["Plate", "SellSelected", "BuyItem", "Locked_BuyItem", "DeliverOrder", "Locked_DeliverOrder", "QuantityMax", "Minus", "Plus", "Speech", "SaleNote", "NoteMore", "NotebookTab_sell", "NotebookTab_buy", "NotebookTab_orders", "CloseButton"]:
 		var node := find(node_name)
 		if node == null or not node.is_visible_in_tree():
 			continue
@@ -99,6 +99,15 @@ func _measure(name: String) -> void:
 	for rect: Rect2 in cards:
 		check(rect.position.y >= plate.end.y - 0.5, "%s: cartão por baixo da placa" % name)
 		check(rect.end.y <= bar.position.y + 14.0, "%s: cartão entra na barra (%s x %s)" % [name, rect.end.y, bar.position.y])
+	var paper := find("SaleNote")
+	if paper != null:
+		var rect := paper.get_global_rect()
+		check(not rect.intersects(Rect2(screen.size.x - 204.0, 0, 204, 88)), "%s: notinha no HUD (%s)" % [name, rect])
+		check(rect.end.y <= plate.position.y, "%s: notinha na placa" % name)
+		check(rect.position.x >= find("Front").get_global_rect().end.x - 6.0, "%s: notinha na cesta" % name)
+		check(find("Speech").modulate.a < 0.05, "%s: balão por baixo da notinha" % name)
+		for button: Node in paper.find_children("Note*", "Button", true, false):
+			check((button as Control).get_global_rect().size.x >= 44.0 and (button as Control).get_global_rect().size.y >= 44.0, "%s: %s menor que 44" % [name, button.name])
 	var speech := find("Speech")
 	if speech != null and speech.modulate.a > 0.5:
 		check(not speech.get_global_rect().intersects(Rect2(screen.size.x - 204.0, 0, 204, 70)), "%s: balão no HUD" % name)
@@ -193,6 +202,18 @@ func _photos() -> void:
 		press("Sell_potato")
 		await wait(1.0)
 		await shot("a5_cheia")
+		press("NoteOut_egg")
+		await wait(0.1)
+		await shot("a5b_tirando", false)
+		await wait(0.7)
+		await shot("a5c_tirou")
+		for id: String in ["wood", "stone", "strawberry", "egg", "old_horseshoe"]:
+			stall().call("_put", id, 2)
+		await wait(1.0)
+		await shot("a5d_muitos")
+		press("NoteMore")
+		await wait(0.6)
+		await shot("a5e_pagina")
 		press("SellSelected")
 		await wait(0.42)
 		await shot("a6_vendendo", false)
@@ -365,9 +386,15 @@ func _video() -> void:
 		for i in 3:
 			await _tap("Sell_carrot", 0.12)
 		await _tap("Sell_potato", 0.2)
+		await _tap("Sell_potato", 0.2)
 		await _tap("Sell_egg", 0.45)
-		await _tap("QuantityMax", 0.8)
-		await _tap("SellSelected", 2.7)
+		await _tap("QuantityMax", 1.1)
+		await _tap("Sell_wood", 0.25)
+		await _tap("Sell_wood", 0.9)
+		await _tap("NoteMinus_carrot", 0.6)
+		await _tap("NoteMinus_carrot", 0.9)
+		await _tap("NoteOut_wood", 1.3)
+		await _tap("SellSelected", 3.0)
 		var view := find("SellGrid").get_global_rect().get_center()
 		await _swipe(view + Vector2(100, 10), view + Vector2(-110, 10))
 		await _tap("Sell_old_horseshoe", 0.25)
