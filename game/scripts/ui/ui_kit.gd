@@ -37,7 +37,7 @@ static func is_pixel(texture: Texture2D) -> bool:
 	if texture is AtlasTexture and texture.atlas != null: return is_pixel(texture.atlas)
 	var path := texture.resource_path
 	if DogLook.is_illustrated(texture): return false
-	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/", "/ui/lake/"]:
+	for folder in ["/ui/home/", "/ui/portraits/", "/ui/stage/", "/ui/yard/", "/ui/trick/", "/ui/leash/", "/ui/courage/", "/ui/lake/", "/ui/marks/"]:
 		if path.contains(folder): return false
 	if path.contains("/ui/icons/"): return texture.get_width() <= 48
 	if path.contains("/characters/"): return true
