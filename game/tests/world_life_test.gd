@@ -58,11 +58,13 @@ func _run() -> void:
 		await process_frame
 		waited += 1
 	check(dog.position.distance_to(before_walk) > 1.0, "Tiro interrompe o passeio e se aproxima da colheita")
-	var sprite: AnimatedSprite2D = dog.get("_sprite")
+	# O filhote é desenhado quadro a quadro também no Sítio (sem sprite): confere o gesto pedido e o que ele desenha.
 	var deadline := Time.get_ticks_msec() + 10000
-	while not str(sprite.animation).begins_with("eat_") and Time.get_ticks_msec() < deadline:
+	while str(dog.get("_action")) != "eat" and Time.get_ticks_msec() < deadline:
 		await create_timer(0.1).timeout
-	check(str(sprite.animation).begins_with("eat_"), "Tiro chega e cheira a colheita")
+	check(str(dog.get("_action")) == "eat", "Tiro chega e cheira a colheita")
+	var figure: Node2D = dog.get("_figure")
+	check(dog.get("_sprite") == null and figure != null and str(figure.call("current_pose")) == "sniff", "filhote fareja a colheita no desenho quadro a quadro")
 	if "--screenshots" in OS.get_cmdline_user_args():
 		await create_timer(1.1).timeout
 		_shot("tiro_harvest_reaction")

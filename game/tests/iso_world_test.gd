@@ -139,6 +139,9 @@ func _check_phases(view: Control) -> void:
 		var expected: Array = PHASES[phase]
 		var tall: float = figure.call("height") * dog.scale.y
 		check(figure.get("body_name") == expected[0], "%s: corpo %s" % [phase, figure.get("body_name")])
+		# O filhote é desenhado quadro a quadro (iso_pet_test cuida dele); as outras fases seguem em peças.
+		var drawer := "iso_pet.gd" if expected[0] == "puppy" else "iso_figure.gd"
+		check(_script_name(figure) == drawer, "%s: desenhado por %s" % [phase, _script_name(figure)])
 		check(absf(tall - expected[1]) < 0.01 and absf(dog.call("body_size").y - expected[1]) < 0.01, "%s: altura %.1f" % [phase, tall])
 	_quiet()
 
@@ -186,7 +189,8 @@ func _slip(view: Control, dog: Node2D, way: Vector2, raw: bool) -> float:
 
 func _check_feet(view: Control) -> void:
 	var dog: Node2D = view.get("_dog")
-	for phase: String in ["puppy", "adult"]:
+	# Só os corpos feitos de peças têm pata para conferir; o filhote quadro a quadro fica no iso_pet_test.
+	for phase: String in ["teething", "adult"]:
 		state.call("dev_set_phase", phase)
 		for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var slip := _slip(view, dog, way, false)
@@ -476,8 +480,11 @@ func _check_head(view: Control) -> void:
 	var figure: Node2D = dog.get("_figure")
 	figure.set("auto_advance", false)
 	dog.set_process(false)
-	for phase: String in ["puppy", "adult"]:
+	# Os corpos feitos de peças (o filhote quadro a quadro tem a conferência da cabeça no iso_pet_test).
+	for phase: String in ["teething", "adult"]:
 		state.call("dev_set_phase", phase)
+		figure = dog.get("_figure")
+		figure.set("auto_advance", false)
 		var tall: float = figure.call("height")
 		figure.set("_tilt_in", 1000.0)  # sem a inclinação sorteada da cabeça no meio da medida
 		figure.set("_tilt_time", 0.0)
