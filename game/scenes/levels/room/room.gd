@@ -2531,6 +2531,9 @@ func open_station_tray(station_id: String, focus: String = "", center_camera: bo
 	if str(Database.stations.get(station_id, {}).get("kind", "")) != "animal":
 		CookPanel.open(self, station_id, focus)  # fogão e estações de fazer coisas: painel v2 (criações seguem na bandeja)
 		return
+	if PenScreen.handles(station_id):
+		PenScreen.open_for(self, station_id, home)  # galinheiro: o quintal vivo
+		return
 	var anchor := object_anchor(home)
 	# A bandeja "madeira ilustrada" fica presa embaixo, acima das abas: a câmera não precisa subir o objeto.
 	StationTray.station(self, station_id, anchor, focus)
@@ -2955,6 +2958,38 @@ func _collect_station(station_id: String, point: Vector2) -> bool:
 	return true
 
 
+## Pega do mapa o que os animais deixaram pronto: os ovos saltam do abrigo para o cesto da horta, passam em quem pediu e vão
+## à Mochila. false = nada pronto ou nada coube (o aviso já saiu): quem chama entra no abrigo.
+func _pick_shelter(station_id: String) -> bool:
+	if GameState.station(station_id).ready_count(GameState.now()) <= 0:
+		return false
+	var received := GameState.collect(station_id)
+	if received.is_empty():
+		return false
+	var home := station_sprite(station_id) as Sprite2D
+	var origin := world_to_screen(home.position - Vector2(0.0, 46.0)) if home != null else size / 2.0
+	if _hands == null or Motion.reduced:
+		Events.items_gained.emit(received, 0, origin)
+		return true
+	var product := str(Database.pens[station_id].product)
+	if not _hands.fx.looks.has(product):
+		_hands.fx.looks[product] = PenScreen.unit_art(station_id)
+	_hands.offer(received)
+	_hands.fx.burst(received, origin)
+	_hands.fx.dust(origin + Vector2(0.0, 30.0) * _zoom)
+	Haptics.tap()
+	if home != null:
+		if not home.has_meta("rest_scale"):
+			home.set_meta("rest_scale", home.scale)
+		var rest: Vector2 = home.get_meta("rest_scale")
+		home.scale = rest
+		var hop := home.create_tween()
+		hop.tween_property(home, "scale", rest * Vector2(1.05, 0.94), 0.09)
+		hop.tween_property(home, "scale", rest * Vector2(0.98, 1.04), 0.12)
+		hop.tween_property(home, "scale", rest, 0.14).set_trans(Tween.TRANS_SINE)
+	return true
+
+
 ## Objetos com "requirements" (ex.: baú da Clareira) só existem depois que a história os revela;
 ## "seen_sprite" troca o desenho quando a marca em progress.seen existe (baú aberto).
 func _refresh_gated() -> void:
@@ -3126,6 +3161,11 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 		else:
 			var origin := world_to_screen(target.position) if target is Node2D else Vector2(-1, -1)
 			Events.items_gained.emit(route.get("rewards", {}).get("items", {}), int(route.get("rewards", {}).get("coins", 0)), origin)
+		return
+	# Abrigo com tela própria: com ovo pronto o toque já pega tudo daqui do mapa; sem ovo (ou sem espaço), entra.
+	if target is Sprite2D and PenScreen.handles(_station_of(target)) and GameState.has_upgrade(_station_of(target)):
+		if not _pick_shelter(_station_of(target)):
+			open_station_tray(_station_of(target), "", false, target)
 		return
 	if target is Sprite2D and _collect_station(_station_of(target), target.position):
 		return  # Coleta no mapa termina aqui, inclusive quando o depósito está cheio.
@@ -3299,7 +3339,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or BuyBalloon.current() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
 		return true
 	return CardViewer.is_open() or AlbumScreen.is_open()
 
@@ -3542,6 +3582,8 @@ func _update_recenter() -> void:
 		return
 	var center := (size / 2.0 - _content.position) / _zoom
 	var away := _framed and not _buying and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
+	if PenScreen.current() != null:
+		away = false  # a câmera só chegou perto para entrar no galinheiro
 	if away and not _recenter.visible:
 		_recenter.visible = true
 		Motion.pop_in(_recenter)

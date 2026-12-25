@@ -344,7 +344,15 @@ func _busy() -> void:
 	check(not steam.emitting and blender.rotation == 0.0, "acabou: sem fumaça e parado")
 
 
-## 7. Balão 16 unidades acima do desenho, com qualquer escala.
+## O móvel como está escrito em `rooms/house.json`.
+func _placed(id: String) -> Dictionary:
+	for data: Dictionary in db.call("room", "house").objects:
+		if data.get("id", "") == id:
+			return data
+	return {}
+
+
+## 7. Balão 16 unidades acima do desenho (ou onde a sala manda), com qualquer escala.
 func _balloon() -> void:
 	for id: String in ["stove", "blender"]:
 		var sprite := _sprite(id)
@@ -354,7 +362,11 @@ func _balloon() -> void:
 		var anchor: Vector2 = indicator.get("anchor")
 		var on_room: Vector2 = view.call("screen_to_world", view.call("world_to_screen", sprite.position) + anchor * float(view.get("_zoom")))
 		var top: float = (sprite.get_transform() * sprite.get_rect()).position.y
-		check(absf(on_room.y - (top - 16.0)) < 1.0, "%s: balão em %.1f, desenho começa em %.1f" % [id, on_room.y, top])
+		var fixed: Array = _placed(id).get("balloon_at", [])
+		if fixed.is_empty():
+			check(absf(on_room.y - (top - 16.0)) < 1.0, "%s: balão em %.1f, desenho começa em %.1f" % [id, on_room.y, top])
+		else:  # posto à mão, ao lado do móvel, para os botões da tela não o cobrirem
+			check(anchor.is_equal_approx(Vector2(float(fixed[0]), float(fixed[1]))), "%s: balão em %s, a sala pede %s" % [id, anchor, fixed])
 		var drawn: Vector2 = indicator.get_global_transform_with_canvas() * anchor
 		check(drawn.distance_to(view.call("world_to_screen", on_room)) < 2.0, "%s: balão desenhado fora do lugar" % id)
 	# O "?" da receita nova é uma bolinha, não um ovo (a altura da linha do texto não pode esticá-lo).

@@ -44,11 +44,12 @@ func take_ready(now: float) -> Array[String]:
 
 
 ## Mantém a quantidade do lote alimentado, mesmo se novos animais forem comprados.
-func take_ready_batches(now: float) -> Array[Dictionary]:
+## `slot` >= 0: só o lote daquele lugar (criações, um ninho por vez).
+func take_ready_batches(now: float, slot: int = -1) -> Array[Dictionary]:
 	var done: Array[Dictionary] = []
 	var pending: Array[Dictionary] = []
 	for entry in queue:
-		if float(entry["ready_at"]) <= now:
+		if float(entry["ready_at"]) <= now and (slot < 0 or int(entry.get("slot", -1)) == slot):
 			done.append(entry)
 		else:
 			pending.append(entry)

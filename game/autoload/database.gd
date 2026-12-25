@@ -44,6 +44,8 @@ var friends: Dictionary = {}
 var fishing: Dictionary = {}
 ## Desenho da horta (data/farm_art.json, gerado por tools/horta_art.py): fases e medidas de cada planta.
 var farm_art: Dictionary = {}
+## Telas dos abrigos (data/pens.json): lugares, ração e produto de cada uma. Abrigo fora daqui usa a bandeja antiga.
+var pens: Dictionary = {}
 ## Coragem do Tiro (data/courage.json): degraus, fontes de pontos e avisos.
 var courage: Dictionary = {}
 ## Passear junto (data/leash.json): regras do minijogo, sustos e eventos de história.
@@ -617,6 +619,7 @@ func _init() -> void:
 	friends = _load("res://data/friends.json")
 	fishing = _load("res://data/fishing.json")
 	farm_art = _load("res://data/farm_art.json")
+	pens = _load("res://data/pens.json")
 	courage = _load("res://data/courage.json")
 	leash = _load("res://data/leash.json")
 	leash_course = _load("res://data/leash_course.json")

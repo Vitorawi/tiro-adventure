@@ -564,6 +564,9 @@ static func _recipe_card(parent: VBoxContainer, recipe_id: String, _station_full
 
 
 static func open_animal_shop(station_id: String) -> void:
+	if PenScreen.current() != null and PenScreen.current().station == station_id:
+		PenScreen.current().open_shop(PenScreen.current().yard.free_spot())
+		return
 	Events.sheet_requested.emit("Comprar animais", animal_shop(station_id))
 
 

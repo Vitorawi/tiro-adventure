@@ -167,20 +167,21 @@ func _run() -> void:
 	await shot("03_montagem")
 	await tap_control("KitAssemblyGo")
 	await pause(1.3)
-	if main.find_child("ActionTray", true, false) == null:
+	if main.find_child("PenScreen", true, false) == null:
 		room.call("open_station_tray", "chicken_coop")
+		await pause(1.0)
 	state.get("inventory").call("add", "corn", 4)
 	events.state_changed.emit()
 	await pause()
 	await shot("04_galinheiro")
-	await tap_control("AnimalAction")
+	await tap_control("PenFeed")
 	var queue: Array = state.call("station", "chicken_coop").queue
 	check(queue.size() == 1 and queue[0].job.seconds == 1800.0 and queue[0].job.qty == 1, "fila pelo toque: um ovo por galinha em trinta minutos")
 	if not queue.is_empty():
 		queue[0]["ready_at"] = 0.0
 		check(state.call("collect", "chicken_coop") == {"egg": 1}, "recolhe o ovo")
 	check(state.call("recipe_seconds", "eggs") == 1800, "lotes seguintes levam 30 minutos")
-	room.call("close_tray")
+	load("res://scripts/ui/pen/pen_screen.gd").call("close_current", true)
 	await pause(0.6)
 	# E11: o primeiro lote de ovos também abre o cartão Achado!.
 	(main.get("_celebration") as CanvasLayer).hide()
