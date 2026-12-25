@@ -306,7 +306,7 @@ func choose(id: String) -> void:
 
 # --- Capa e folha fechada ---------------------------------------------------------------------------
 
-## A foto escolhida (ou a mais nova) e o índice: cada página com o que já tem.
+## A foto da Home (ou a mais nova) e o índice: cada página com o que já tem.
 func _cover() -> void:
 	_title("Álbum do Tiro", 26)
 	var pages := GameState.album_pages()
@@ -323,6 +323,10 @@ func _cover() -> void:
 		var rect := at(CENTER - s / 2.0, 70, s, s)
 		spots[shown] = rect
 		_tiles[shown] = _tile(shown, rect, TILTS[3], TAPES[0], false)
+		if shown in GameState.featured_photos():
+			var tag := panel(self, at(CENTER + s / 2.0 - 74.0, 70.0 + s - 11.0, 74, 24), Color("dff0bb"), 12 * k, Color("5d8a2a"), 2 * k, "OnHome")
+			HomeUi.text(tag, "Na Home", Rect2(Vector2.ZERO, tag.size), px(13), Color("35600f"))
+			tag.rotation_degrees = -2.0
 	var y := 78.0 + s + 20.0
 	var cells: Array = []
 	cells.append_array(open)

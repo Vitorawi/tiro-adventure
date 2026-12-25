@@ -75,6 +75,15 @@ func tap(node: Variant) -> void:
 	await process_frame
 
 
+## A aula chegou no toque em `button`?
+func needs(button: String) -> bool:
+	for i in 260:
+		if str((book().get("card") as Control).get("_need")) == button: return true
+		await pause(0.05)
+	check(false, "a aula não pediu " + button)
+	return false
+
+
 func rub() -> void:
 	var area: Rect2 = (book().find_child("Film", true, false) as Control).get_global_rect()
 	press(area.position + area.size * 0.12, true)
@@ -147,16 +156,36 @@ func _run() -> void:
 		await pause(0.2)
 		check(state.photo_rarity("f_bath") == 0 and str(book().get("lesson")) == "pick", "aula: outra foto não abre")
 		await tap(spot.get_center())
-		await pause(1.2)
+		await pause(1.35)
 		await shot("aula_2_revelar")
 		await rub()
 		await pause(0.9)
 		await shot("aula_4_estrela")
+		await needs("Star_4")
+		await pause(1.0)
+		await shot("aula_5_espiar")
+		await tap(book().find_child("Star_4", true, false))
+		await pause(1.5)
+		await shot("aula_6_rara")
+		await pause(1.2)
+		await shot("aula_7_holografica")
+		await needs("UpgradeButton")
+		await pause(1.0)
+		await shot("aula_8_melhorar")
+		await tap(book().find_child("UpgradeButton", true, false))
+		await pause(2.2)
+		await shot("aula_9_brilhante")
+		await needs("LuckButton")
+		await pause(1.0)
+		await shot("aula_a_sorte")
+		await tap(book().find_child("LuckButton", true, false))
 		await pause(2.4)
-		await shot("aula_5_colada")
+		await shot("aula_b_rara")
 		await pause(3.4)
+		await shot("aula_c_colada")
+		await pause(3.6)
 		check(state.album_tutorial_done() and str(book().get("lesson")) == "", "aula: terminou")
-		await shot("aula_6_depois")
+		await shot("aula_d_depois")
 	if wants("paginas") or wants("capa"):
 		await fresh()
 		state.growth.phase = "teething"
@@ -224,7 +253,7 @@ func _run() -> void:
 	if wants("carta"):
 		await fresh()
 		state.finish_album_tutorial()
-		state.finish_album_more()
+		state.finish_album_stars()
 		state.dev_take_photo("h_arrival", 1)
 		state.dev_take_photo("f_bath", 3)
 		state.dev_take_photo("h_growth_puppy", 4)
@@ -237,6 +266,19 @@ func _run() -> void:
 		await shot("carta_1")
 		var up := book().find_child("UpgradeButton", true, false) as Control
 		check(up != null, "carta: Melhorar liberado")
+		await tap(book().find_child("HelpButton", true, false))
+		await pause(0.6)
+		await shot("carta_1b_como_funciona")
+		await tap(book().find_child("CloseHelp", true, false))
+		await tap(book().find_child("HomeButton", true, false))
+		await pause(0.25)
+		await shot("carta_1c_indo_para_home")
+		await pause(1.6)
+		await shot("carta_1d_na_home")
+		await tap(book().find_child("Star_3", true, false))
+		await pause(0.6)
+		await shot("carta_1e_espiando")
+		await pause(1.4)
 		await tap(up)
 		await pause(0.5)
 		await shot("carta_2_subindo")
@@ -265,7 +307,7 @@ func _run() -> void:
 	if wants("sorte"):
 		await fresh()
 		state.finish_album_tutorial()
-		state.finish_album_more()
+		state.finish_album_stars()
 		state.dev_take_photo("h_arrival", 1)
 		state.coins = 30
 		album.open("h_arrival")
@@ -313,8 +355,6 @@ func _run() -> void:
 		await tap(book().find_child("StepGo", true, false))
 		await pause(1.6)
 		await shot("presente_2")
-		await tap(book().find_child("UpgradeButton", true, false))
-		await pause(5.5)
-		check(state.photo_rarity("h_arrival") == 2 and state.inventory.count("wood") == 6, "presente: grátis")
+		check(await needs("Star_4"), "presente: a aula das estrelas começa")
 	print("ALBUM BOOK SHOTS: %s" % ("PASS" if failures == 0 else "%d FAIL" % failures))
 	quit(0 if failures == 0 else 1)

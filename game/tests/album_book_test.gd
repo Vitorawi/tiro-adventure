@@ -94,6 +94,15 @@ func rub() -> void:
 	press(area.get_center(), false)
 
 
+func card() -> Control:
+	return book().get("card") as Control
+
+
+## A aula chegou no toque em `button`?
+func needs(button: String) -> bool:
+	return await until(func() -> bool: return str(card().get("_need")) == button and shown(button), 14.0)
+
+
 func text() -> String:
 	return str((node("StepText") as Label).text).replace("\n", " ")
 
@@ -124,7 +133,14 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	root.get_node("Events").world_requested.connect(func(world: String, place: String) -> void: gone.append([world, place]))
+	# `-- --only=_pages,_card` roda só essas partes.
+	var only := ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
 	for part: Callable in [_lesson, _half_lesson, _pages, _card, _luck_and_cover, _box]:
+		if only != "" and str(part.get_method()) not in only.split(","):
+			load("res://scripts/ui/motion.gd").set("reduced", true)
+			continue
 		await part.call()
 		printerr("%s ok %d ms" % [part.get_method(), Time.get_ticks_msec()])
 		load("res://scripts/ui/motion.gd").set("reduced", true)  # a aula roda com as animações; o resto, sem elas
@@ -155,10 +171,26 @@ func _lesson() -> void:
 	await tap_photo("h_arrival")
 	check(await until(func() -> bool: return shown("Film")), "o filme cobre a foto")
 	await pause(0.5)
-	check(state.photo_rarity("h_arrival") == 0 and text() == "Passe o dedo nela para revelar!", "tocar não revela: é passar o dedo")
+	check(state.photo_rarity("h_arrival") == 0 and text() == "Ela está escondida! Passe o dedo na foto.", "tocar não revela: é passar o dedo")
+	check(shown("RubTip") and await until(func() -> bool: return shown("RubHand")), "a foto diz Passe o dedo e a mãozinha mostra")
+	await tap(node("Film").get_global_rect().get_center())
+	check(state.photo_rarity("h_arrival") == 0 and not shown("RubHand"), "um toque só não revela e a mão sai da frente")
+	check(await until(func() -> bool: return shown("RubHand") and shown("RubTip"), 2.0), "e volta logo a mostrar")
 	await rub()
-	check(state.photo_rarity("h_arrival") == 1, "o dedo revelou a foto (1 estrela)")
-	check(await until(func() -> bool: return str(book().get("lesson")) == ""), "a aula acaba sozinha")
+	check(state.photo_rarity("h_arrival") == 1 and not shown("RubTip"), "o dedo revelou a foto (1 estrela)")
+	check(await needs("Star_4") and await until(func() -> bool: return text().contains("até 4")), "a Laís pede para espiar: " + text())
+	await tap_node("Star_2")
+	check(str(card().get("_need")) == "Star_4" and int(card().get("_level")) == 1, "outro toque não atrapalha")
+	await tap_node("Star_4")
+	check(await until(func() -> bool: return int(card().get("_level")) == 4) and state.photo_rarity("h_arrival") == 1, "espia a holográfica sem ganhar nada")
+	check(await needs("UpgradeButton") and shown("UpgradeButton") and not shown("LuckButton"), "agora só o Melhorar")
+	check(int(card().get("_level")) == 1, "a foto voltou a ser como é")
+	await tap_node("UpgradeButton")
+	check(await needs("LuckButton") and state.photo_rarity("h_arrival") == 2 and state.coins == 0, "Melhorar de presente: 2 estrelas, sem cobrar")
+	check(shown("LuckButton") and not shown("UpgradeButton"), "agora só a Sorte")
+	await tap_node("LuckButton")
+	check(await until(func() -> bool: return state.photo_rarity("h_arrival") == 3) and state.coins == 0, "Sorte de presente: 3 estrelas")
+	check(await until(func() -> bool: return str(book().get("lesson")) == "", 14.0) and not state.album_stars_pending(), "a aula acaba sozinha")
 	check(state.album_tutorial_done() and state.album_unlocked(), "aula cumprida, fotos liberadas")
 	await until(func() -> bool: return shown("StepOpen"))
 	check(shown("CloseAlbum") and shown("StepOpen") and text().contains("2 fotos novas"), "agora a faixa chama as outras: " + text())
@@ -181,12 +213,32 @@ func _half_lesson() -> void:
 	check(not state.album_tutorial_done(), "aula no meio")
 	album().call("open")
 	await pause(0.2)
-	check(state.album_tutorial_done() and str(book().get("lesson")) == "" and shown("CloseAlbum"), "abre normal e dá a aula por cumprida")
+	check(state.album_tutorial_done() and str(book().get("lesson")) == "" and shown("CloseAlbum"), "abre normal, sem repetir o gesto")
+	album().call("open", "first_days")
+	state.open_photo_card("f_bath")
+	await until(func() -> bool: return text() == "Quer deixar uma foto mais bonita?")
+	check(text() == "Quer deixar uma foto mais bonita?", "a aula das estrelas fica no convite: " + text())
+	await tap_node("StepGo")
+	check(await needs("Star_4") and not shown("CloseCard") and not shown("HomeButton"), "e continua na foto grande")
+	await tap_node("Star_4")
+	check(await needs("UpgradeButton"), "espiou")
+	await tap_node("UpgradeButton")
+	check(await needs("LuckButton"), "melhorou")
+	# O jogo fecha no meio: a volta só falta a Sorte.
+	album().call("close")
+	await process_frame
+	check(state.photo_rarity("h_arrival") == 2 and state.album_stars_pending(), "parou na metade")
+	album().call("open", "h_arrival")
+	check(await needs("LuckButton") and not shown("UpgradeButton"), "a volta pula o que já foi")
+	await tap_node("LuckButton")
+	check(await until(func() -> bool: return shown("CloseCard") and shown("UpgradeButton") or shown("FetchButton"), 9.0), "no fim fica o painel de sempre")
+	check(state.photo_rarity("h_arrival") == 3 and not state.album_stars_pending() and state.coins == 0, "3 estrelas, tudo de presente")
 
 
 func _pages() -> void:
 	await fresh()
 	state.finish_album_tutorial()
+	state.finish_album_stars()
 	state.growth.phase = "puppy"
 	state.dev_take_photo("h_arrival", 2)
 	state.dev_take_photo("h_first_trick", 1)
@@ -197,6 +249,12 @@ func _pages() -> void:
 	check(book().get("cur") == 0 and node("AlbumTab_first_days") != null, "abre na capa, com o índice")
 	await tap(node("AlbumTab_farm").get_global_rect().get_center())
 	check(await until(func() -> bool: return book().get("cur") == 2), "o índice leva à página")
+	await pause(0.1)
+	await tap_node("StartPage")
+	check(await until(func() -> bool: return book().get("cur") == 0) and not shown("StartPage"), "Início volta para a capa")
+	await pause(0.1)
+	await tap(node("AlbumTab_farm").get_global_rect().get_center())
+	await until(func() -> bool: return book().get("cur") == 2)
 	await pause(0.1)
 	# Virar com o dedo: um pouquinho volta, bastante vira.
 	for pair: Array in [[40.0, 2], [170.0, 1]]:
@@ -227,7 +285,7 @@ func _pages() -> void:
 func _card() -> void:
 	await fresh()
 	state.finish_album_tutorial()
-	state.finish_album_more()
+	state.finish_album_stars()
 	state.dev_take_photo("h_arrival", 1)
 	state.inventory.add("wood", 4)
 	state.inventory.add("stone", 2)
@@ -248,8 +306,14 @@ func _card() -> void:
 	check(int(node("Star_2").get_meta("has")) == 1 and int(node("Star_3").get_meta("has")) == 0, "duas estrelas acesas")
 	await tap_node("Star_1")
 	check(state.photo_shown_rarity("h_arrival") == 1, "tocar na primeira estrela mostra a foto daquele jeito")
+	check(shown("AlbumCard") and shown("LevelName") and (node("LevelName") as Label).text == "Comum", "a foto continua aberta, com o nome do jeito dela")
 	await tap_node("Star_4")
-	check(state.photo_shown_rarity("h_arrival") == 1, "estrela que ainda não tem não muda nada")
+	check(int(card().get("_level")) == 4 and state.photo_shown_rarity("h_arrival") == 1, "estrela que falta: só espia")
+	check(await until(func() -> bool: return int(card().get("_level")) == 1), "e a foto volta a ser como é")
+	await tap_node("HelpButton")
+	check(shown("AlbumHelp") and shown("Level_4"), "o ? explica")
+	await tap_node("CloseHelp")
+	check(not shown("AlbumHelp") and shown("AlbumCard"), "e fecha sem fechar a foto")
 
 
 func _luck_and_cover() -> void:
@@ -263,8 +327,9 @@ func _luck_and_cover() -> void:
 	check(await until(func() -> bool: return state.coins == 0), "a Sorte cobra 40")
 	check(state.photo_rarity("h_arrival") >= 2, "e nunca tira estrela")
 	check(await until(func() -> bool: return shown("CloseCard"), 9.0), "volta para o painel")
-	await tap_node("CoverButton")
-	check(state.featured_photos() == ["h_arrival"], "foi para a capa")
+	await tap_node("HomeButton")
+	check(state.featured_photos() == ["h_arrival"] and bool(node("HomeButton").get_meta("on")), "foi para a Home")
+	check(shown("AlbumCard"), "sem fechar a foto")
 	await tap_node("CloseCard")
 	await pause(0.2)
 	check(not shown("AlbumCard") and album().call("is_open"), "o X da foto volta para a página")

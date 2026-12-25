@@ -10,12 +10,12 @@ static func available() -> bool:
 	return GameState.album_available()
 
 
-## Há foto nova, página cheia com a caixinha fechada ou o primeiro Melhorar esperando (selo do botão).
+## Há foto nova, página cheia com a caixinha fechada ou a aula das estrelas esperando (selo do botão).
 static func has_new() -> bool:
 	if not GameState.photo_alerts_enabled() or not GameState.album_unlocked():
 		return false
 	return not GameState.photos_unseen().is_empty() or not GameState.sealed_photos().is_empty() or not GameState.album_gifts().is_empty() \
-		or GameState.album_more_ready()
+		or GameState.album_stars_pending()
 
 
 ## `target`: "" (a capa, ou a página da foto nova), id de página ou id de foto.

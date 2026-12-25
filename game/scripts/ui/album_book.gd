@@ -5,17 +5,19 @@ extends Control
 ## A página vira seguindo o dedo. Embaixo, uma faixa diz uma coisa só: foto nova para revelar, caixinha da página
 ## cheia ou o que fazer pela foto que falta, com um botão. Foto nova e foto grande moram no `AlbumCard`.
 ##
-## A aula (`lais_photo`) é a primeira foto: tocar nela, passar o dedo e vê-la colar na página. Até ela terminar nenhuma
-## outra foto se revela (a trava é do `GameState.open_photo_card_error`, então vale de qualquer lugar do jogo).
+## "Início" volta de qualquer página para a capa.
+##
+## A aula (`lais_photo`) é a primeira foto: tocar nela, passar o dedo, espiar as quatro estrelas, melhorar e tentar a
+## Sorte de presente (`AlbumCard._teach`) e vê-la colar na página. Até ela terminar nenhuma outra foto se revela (a trava
+## é do `GameState.open_photo_card_error`, então vale de qualquer lugar do jogo).
 
 const STRIP_Z := 1
 const CLOSE_MS := 140.0
 const SAY := {
 	"pick": "Tirei fotos dele! Toque nesta.",
-	"rub": "Passe o dedo nela para revelar!",
-	"shown": "Ficou linda! Agora ela mora no Álbum.",
+	"rub": "Ela está escondida! Passe o dedo na foto.",
 	"page": "Encha a página e ganhe a caixinha!",
-	"more": "Dá para melhorar a foto! Toque nela.",
+	"more": "Quer deixar uma foto mais bonita?",
 	"index": "Toque numa página para abrir.",
 	"done": "Página completa! Ficou linda.",
 }
@@ -25,7 +27,7 @@ static var _current: AlbumBook
 var k := 1.0
 var views: Array = []
 var cur := 0
-var lesson := ""  ## "", "pick", "rub", "shown" ou "page"
+var lesson := ""  ## "", "pick", "rub" ou "page"
 var card := AlbumCard.new()
 var strip := SpeakerStrip.new()
 var _left := 0.0
@@ -40,6 +42,7 @@ var _busy := false
 var _strip_box := Control.new()
 var _prev: Button
 var _next: Button
+var _start: Button
 var _dots := Control.new()
 var _close: Button
 var _hand := GuideHand.new()
@@ -109,9 +112,9 @@ func _init() -> void:
 func _ready() -> void:
 	_prev = _arrow(true)
 	_next = _arrow(false)
-	_close = BagUi.plain_button(close)
-	_close.name = "CloseAlbum"
-	Motion.press(_close)
+	_start = AlbumCard.tap_button(func() -> void: turn_to(0), "StartPage", Vector2(94, 46))
+	add_child(_start)
+	_close = AlbumCard.tap_button(close, "CloseAlbum", Vector2.ONE * 48.0)
 	add_child(_close)
 	add_child(card)
 	add_child(_strip_box)
@@ -125,6 +128,9 @@ func _ready() -> void:
 	_hand.z_as_relative = false
 	card.revealed.connect(_paste)
 	card.closed.connect(_card_closed)
+	card.says.connect(func(words: String) -> void:
+		_strip_box.visible = words != ""
+		if words != "": _voice("lais", words))
 	GameState.note_album_opened()
 	_take_screen(true)
 	_fit()
@@ -190,9 +196,7 @@ func back() -> void:
 # --- Montagem -----------------------------------------------------------------------------------------
 
 func _arrow(left: bool) -> Button:
-	var button := BagUi.plain_button(func() -> void: turn_to(cur + (-1 if left else 1)))
-	button.name = "PrevPage" if left else "NextPage"
-	Motion.press(button)
+	var button := AlbumCard.tap_button(func() -> void: turn_to(cur + (-1 if left else 1)), "PrevPage" if left else "NextPage", Vector2.ONE * 48.0)
 	add_child(button)
 	return button
 
@@ -212,21 +216,37 @@ func _fit() -> void:
 	_strip_box.size = Vector2(344.0 * k, 60)
 	strip.set_width(344.0 * k)
 	for button: Button in [_prev, _next]:
-		var spot := at(84 if button == _prev else 244, high - 52.0, 48, 48)
+		var spot := at(108 if button == _prev else 268, high - 52.0, 48, 48)
 		button.position = spot.position
 		button.size = spot.size
 		for child in button.get_children(): child.free()
 		var art := CookV2.contained(button, "arrow", spot.size / 2.0, 44.0 * k, "Art")
 		art.pivot_offset = art.size / 2.0
 		if button == _prev: art.scale.x = -1.0
+	_draw_start(at(8, high - 51.0, 96, 46))
 	var spot := at(308, 4, 48, 48)
 	_close.position = spot.position
 	_close.size = spot.size
 	for child in _close.get_children(): child.free()
 	CookV2.contained(_close, "close", spot.size / 2.0, 40.0 * k, "Art")
-	_dots.position = at(130, high - 50.0, 0, 0).position
+	_dots.position = at(154, high - 50.0, 0, 0).position
 	card.fit(size, k, _left)
 	if not views.is_empty(): _draw_page()
+
+
+## "Início", com a casinha: volta para a capa e o índice.
+func _draw_start(spot: Rect2) -> void:
+	_start.position = spot.position
+	_start.size = spot.size
+	for child in _start.get_children(): child.free()
+	AlbumPage.panel(_start, Rect2(0, 2 * k, spot.size.x, 42 * k), Color("fff6e4"), 21 * k, Color("6a3214"), 3 * k, "Pill")
+	var house := HouseMark.new()
+	house.name = "House"
+	house.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	house.position = Vector2(11, 11) * k
+	house.size = Vector2(24, 23) * k
+	_start.add_child(house)
+	HomeUi.text(_start, "Início", Rect2(36 * k, 2 * k, 52 * k, 41 * k), roundi(16.0 * k), Color("5a2c12"), Color.WHITE, 0, "Caption")
 
 
 ## As folhas de agora: capa (com duas páginas ou mais), as abertas e a próxima fechada.
@@ -300,6 +320,7 @@ func _redraw_soon() -> void:
 
 func _sync_foot() -> void:
 	var quiet := lesson != "" or card.mode != "" or _box != null
+	_start.visible = not quiet and cur > 0 and views[0] is String and views[0] == AlbumPage.COVER
 	_prev.visible = not quiet and cur > 0
 	_next.visible = not quiet and cur < views.size() - 1
 	_close.visible = not quiet
@@ -374,7 +395,7 @@ func _sync_strip() -> void:
 			_gold("gift", gift, "Página cheia!", "Abrir", _open_box)
 			return
 		var teach := GameState.album_lesson_photo()
-		if GameState.album_more_ready() and GameState.album_page_of(teach) == index:
+		if GameState.album_stars_pending() and GameState.album_page_of(teach) == index:
 			_voice("lais", SAY.more, "Ver", _open_card.bind(teach))
 			return
 	if fresh >= 0 and (not here is int or _missing(int(here)) == ""):
@@ -384,8 +405,8 @@ func _sync_strip() -> void:
 		_gold("gift", gift, "Tem página cheia!", "Ver", turn_to.bind(full))
 		return
 	if here is String and here == AlbumPage.COVER:
-		if GameState.album_more_ready():
-			_voice("lais", "Dá para melhorar uma foto!", "Ver", _open_card.bind(GameState.album_lesson_photo()))
+		if GameState.album_stars_pending():
+			_voice("lais", SAY.more, "Ver", _open_card.bind(GameState.album_lesson_photo()))
 		else:
 			_voice("lais", SAY.index)
 		return
@@ -615,8 +636,9 @@ func _spot(id: String) -> Rect2:
 
 func _open_card(id: String) -> void:
 	if _busy or card.mode != "" or GameState.photo_rarity(id) <= 0: return
-	card.open_photo(id, _spot(id))
+	card.open_photo(id, _spot(id), id == GameState.album_lesson_photo() and GameState.album_stars_pending())
 	_under_card(true)
+	if card.lesson: _strip_box.visible = false
 
 
 func _reveal(id: String) -> void:
@@ -735,7 +757,8 @@ func _box_done() -> void:
 
 # --- A aula ---------------------------------------------------------------------------------------------
 
-## A primeira foto ainda espera? A Laís mostra. Quem já a revelou sem terminar a aula não repete nada.
+## A primeira foto ainda espera? A Laís mostra. Quem já a revelou e fechou o jogo no meio não repete o gesto: a aula das
+## estrelas continua de onde parou, pelo convite da faixa.
 func _start_lesson() -> bool:
 	var photo := GameState.album_lesson_photo()
 	if GameState.album_tutorial_done() or not GameState.album.has_photo(photo): return false
@@ -759,12 +782,6 @@ func _lesson_rub() -> void:
 	_strip_box.visible = true
 
 
-## As estrelas apareceram (chamado pelo `AlbumCard`).
-func lesson_shown() -> void:
-	lesson = "shown"
-	_voice("lais", SAY.shown)
-
-
 func _lesson_page() -> void:
 	lesson = "page"
 	_voice("lais", SAY.page)
@@ -782,3 +799,18 @@ func _lesson_page() -> void:
 		_hand.tap(func() -> Vector2:
 			var button := strip.find_child("StepOpen", true, false) as Control
 			return button.get_global_rect().get_center() if button != null and button.is_visible_in_tree() else Vector2.INF)
+
+
+## A casinha do "Início".
+class HouseMark extends Control:
+	func _draw() -> void:
+		var u := size.x / 24.0
+		var ink := Color("6a3214")
+		var wall := PackedVector2Array([Vector2(4.5, 11) * u, Vector2(12, 4.5) * u, Vector2(19.5, 11) * u, Vector2(19.5, 21.5) * u, Vector2(4.5, 21.5) * u])
+		draw_colored_polygon(wall, Color("e88a35"))
+		wall.append(wall[0])
+		draw_polyline(wall, ink, 2.2 * u, true)
+		draw_rect(Rect2(Vector2(9.7, 14.5) * u, Vector2(4.6, 7) * u), Color("fff3dc"))
+		var roof := PackedVector2Array([Vector2(1.8, 11.6) * u, Vector2(12, 2.2) * u, Vector2(22.2, 11.6) * u])
+		draw_polyline(roof, ink, 3.6 * u, true)
+		for point in roof: draw_circle(point, 1.8 * u, ink)

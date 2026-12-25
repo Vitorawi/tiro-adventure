@@ -126,7 +126,11 @@ def jogo():
     filme().save(os.path.join(pasta, "film.png"), optimize=True)
     for n, p in pecas().items():
         lado = {"camera": 260, "clover": 144, "pin": 120, "star": 132, "star_off": 132}.get(n, 180)
-        p.resize((lado, round(p.height * lado / p.width)), Image.LANCZOS).save(os.path.join(pasta, n + ".png"), optimize=True)
+        p = p.resize((lado, round(p.height * lado / p.width)), Image.LANCZOS)
+        # Respiro transparente e medidas múltiplas de 8: sem ele o contorno da beirada some quando a peça é reduzida.
+        cheia = Image.new("RGBA", (-(-(p.width + 6) // 8) * 8, -(-(p.height + 6) // 8) * 8), (0, 0, 0, 0))
+        cheia.paste(p, ((cheia.width - p.width) // 2, (cheia.height - p.height) // 2))
+        cheia.save(os.path.join(pasta, n + ".png"), optimize=True)
     pasta = os.path.join(ALBUM, "sketch"); os.makedirs(pasta, exist_ok=True)
     for id in fotos():
         b = base(id)

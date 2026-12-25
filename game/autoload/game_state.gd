@@ -6787,7 +6787,7 @@ func _dev_week_finish() -> void:
 	finish_food_lesson()
 	note_growth_lesson()
 	finish_album_tutorial()
-	finish_album_more()
+	finish_album_stars()
 	week.tutorial["arrival"] = {"done": true, "skipped": true}
 	for lesson: Dictionary in Database.week_tutorials:
 		if not bool(lesson.get("late", false)):
@@ -7975,10 +7975,12 @@ func _tutorial_level(id: String, action: String) -> int:
 	var forced: Array = config.get("forced", [])
 	if id != str(config.get("photo", "")) or forced.is_empty():
 		return 0
-	if not album_tutorial_done():
-		return int(forced[0]) if action == "open" and album_tutorial_step() > 0 else 0
-	# Parte 2 (quando surgem os materiais): Melhorar de presente.
-	return photo_rarity(id) + 1 if action == "upgrade" and album_more_ready() and album_more_step() > 0 else 0
+	if action == "open":
+		return int(forced[0]) if not album_tutorial_done() and album_tutorial_step() > 0 else 0
+	# A aula das estrelas: um Melhorar e uma Sorte de presente, nesta ordem, uma vez cada.
+	if not album_stars_pending(): return 0
+	var improved := bool(album.tutorial.get("gift_upgrade", false))
+	return photo_rarity(id) + 1 if (action == "upgrade" and not improved) or (action == "reroll" and improved) else 0
 
 
 ## A foto da aula do Álbum (a da chegada).
@@ -8038,14 +8040,25 @@ func reroll_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
 	if photo_rarity(id) <= 0: return "Revele a foto primeiro"
 	if photo_styles_complete(id): return "Essa foto já tem todas as versões"
+	if photo_luck_free(id): return ""
 	var cost := reroll_cost(id)
 	return transaction_error(cost.items, {}, int(cost.coins))
+
+
+## A primeira Sorte da foto da chegada é presente da Laís (logo depois do Melhorar de presente).
+func photo_luck_free(id: String) -> bool:
+	return _tutorial_level(id, "reroll") > 0
 
 
 ## Tentar a sorte: paga moedas e sorteia outra versão (mesmas chances e garantias).
 func reroll_photo(id: String) -> String:
 	var error := reroll_photo_error(id)
 	if error != "": return error
+	var forced := _tutorial_level(id, "reroll")
+	if forced > 0:
+		_count("photo_rerolls")
+		_apply_photo_roll(id, forced, "tutorial", false, "reroll")
+		return ""
 	coins -= int(reroll_cost(id).coins)
 	album.photos[id]["rerolls"] = int(album.photos[id].get("rerolls", 0)) + 1
 	_count("photo_rerolls")
@@ -8086,6 +8099,7 @@ func upgrade_photo(id: String) -> String:
 		coins -= int(cost.coins)
 	album.photos[id]["upgrades"] = int(album.photos[id].get("upgrades", 0)) + 1
 	_count("photo_upgrades")
+	if free: album.tutorial["gift_upgrade"] = true
 	_apply_photo_roll(id, int(cost.level), "tutorial" if free else "upgrade", false, "upgrade")
 	return ""
 
@@ -8228,23 +8242,25 @@ func _check_album_rewards() -> void:
 func feature_photo_error(id: String) -> String:
 	if not album.has_photo(id): return "Você ainda não tem essa foto"
 	if photo_rarity(id) <= 0: return "Revele a foto primeiro"
-	if id in album.featured: return "Ela já está na capa"
+	if id in album.featured: return "Ela já está na Home"
 	return ""
 
 
-## A parede tem um lugar só: a foto nova entra direto no lugar da que estava.
+## Pôr na Home: um lugar só (o botão do Álbum no quarto do Tiro, a capa do Álbum e, quando existe, a moldura dourada).
+## A foto nova entra direto no lugar da que estava.
 func feature_photo(id: String) -> String:
 	var error := feature_photo_error(id)
 	if error != "": return error
 	album.featured.append(id)
 	while album.featured.size() > int(_cards().get("featured_slots", 1)):
 		album.featured.pop_front()
+	if house_has("gold_frame"): album.main_photo = id
 	_changed()
 	return ""
 
 
 func unfeature_photo(id: String) -> String:
-	if id not in album.featured: return "Ela não está na capa"
+	if id not in album.featured: return "Ela não está na Home"
 	album.featured.erase(id)
 	_changed()
 	return ""
@@ -8293,32 +8309,13 @@ func note_growth_lesson() -> void:
 	_changed()
 
 
-## Parte 2 da aula do Álbum (Melhorar) está esperando o jogador abrir o Álbum? Só quando ele já junta os materiais
-## que melhorar a foto da chegada pede (a aula dá esse primeiro de presente).
-func album_more_ready() -> bool:
-	var photo := str(_cards().get("tutorial", {}).get("photo", ""))
-	if not album_tutorial_done() or bool(album.tutorial.get("more_done", false)) or photo_rarity(photo) <= 0:
-		return false
-	var cost := upgrade_cost(photo)
-	if cost.is_empty():
-		return false
-	for item: String in cost.items:
-		if inventory.count(item) < int(cost.items[item]):
-			return false
-	return true
+## A aula das estrelas (espiar, Melhorar e Sorte, na foto da chegada) ainda não terminou? Vem logo depois de revelar a
+## primeira foto; quem fez a aula antiga, sem ela, recebe o convite no Álbum. Com quatro estrelas não há o que ensinar.
+func album_stars_pending() -> bool:
+	return not bool(album.tutorial.get("more_done", false)) and photo_rarity(album_lesson_photo()) in [1, 2, 3]
 
 
-func album_more_step() -> int:
-	return int(album.tutorial.get("more_step", 0))
-
-
-func advance_album_more(step: int) -> void:
-	if bool(album.tutorial.get("more_done", false)) or step <= album_more_step(): return
-	album.tutorial["more_step"] = clampi(step, 0, 6)
-	_changed()
-
-
-func finish_album_more() -> void:
+func finish_album_stars() -> void:
 	if bool(album.tutorial.get("more_done", false)): return
 	album.tutorial["more_done"] = true
 	_changed()
