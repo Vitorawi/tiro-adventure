@@ -19,7 +19,8 @@
         "res://assets/sprites/ui/yard/rain/treat_gold.png",
         "res://assets/sprites/ui/yard/rain/treat_cheese.png",
         "res://assets/sprites/ui/yard/rain/jar.png",
-        "res://assets/sprites/ui/yard/rain/label.png"
+        "res://assets/sprites/ui/yard/rain/label.png",
+        "res://assets/sprites/ui/trick/play/hat_party.png"
       ],
       "probe": "res://assets/sprites/ui/yard/ball/cat_run_0.png"
     },

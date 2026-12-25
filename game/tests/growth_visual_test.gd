@@ -51,7 +51,9 @@ func _run() -> void:
 				check(Rect2(Vector2.ZERO, portrait.custom_minimum_size).encloses(drawn), "retrato inteiro " + str(phase.id) + "/" + str(clip))
 			check(is_equal_approx(factor.x, factor.y), "retrato sem distorção")
 		check(world.sprite_dir == look.dir_world, "mundo atualizado sem recarregar")
-		var world_frames: SpriteFrames = world.get("_sprite").sprite_frames
+		# Na Casa quem desenha é o boneco ilustrado; os quadros em pixel seguem valendo nos outros mundos.
+		check(world.get("_sprite") == null and world.get("_figure").body_name == ["puppy", "puppy", "young", "young", "mocinho", "adult"][i], "boneco da fase " + str(phase.id))
+		var world_frames: SpriteFrames = world.call("_build_frames")
 		for action: String in ["idle", "walk", "sit", "sleep", "sniff", "dig", "eat", "bark"]:
 			var found := false
 			for animation: String in world_frames.get_animation_names():
@@ -71,8 +73,8 @@ func _run() -> void:
 				check(texture.resource_path.ends_with("reference.png") if look.body == "puppy" else texture.resource_path.begins_with(look.dir_pet), "quadro do corpo certo")
 		var walker: AnimatedSprite2D = pet.get("_away_walker")
 		check(walker.sprite_frames.get_frame_texture("walk", 0).resource_path == look.idle_front if look.body == "puppy" else walker.sprite_frames.get_frame_texture("walk", 0).resource_path.begins_with(look.dir_world), "passeio atualizado")
-		for item: CanvasItem in [animator._target, world._sprite, hud_head, walker, small._target]:
-			if look.body == "puppy" and item != world._sprite:
+		for item: CanvasItem in [animator._target, hud_head, walker, small._target]:
+			if look.body == "puppy":
 				check(item.material == null, "bebê ilustrado sem shader pixel")
 			else:
 				check(item.material is ShaderMaterial and is_equal_approx(float((item.material as ShaderMaterial).get_shader_parameter("coat")), look.coat), "shader na fase " + str(phase.id))

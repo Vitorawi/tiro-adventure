@@ -9,6 +9,16 @@ static func pose_texture(body: String) -> Texture2D:
 static func is_illustrated(texture: Texture2D) -> bool:
 	if texture is AtlasTexture: return is_illustrated(texture.atlas)
 	return texture != null and texture.resource_path.contains("/tiro_pet_puppy_animaref/")
+## Corpo ilustrado das salas e altura do Tiro (unidades de sala) em cada fase: os bonecos e a régua usam o mesmo.
+const FIGURES := {"newborn": ["puppy", 58.0], "puppy": ["puppy", 64.0], "teething": ["young", 70.0],
+	"explorer": ["young", 75.0], "young": ["mocinho", 80.0], "adult": ["adult", 84.0]}
+
+
+static func figure(phase: String = "") -> Dictionary:
+	var entry: Array = FIGURES.get(phase if phase != "" else GameState.growth.phase, FIGURES.adult)
+	return {"body": entry[0], "height": entry[1]}
+
+
 ## Liga imagens estáticas ao mesmo estado visual que os animadores, sem material compartilhado.
 
 static func material() -> ShaderMaterial:

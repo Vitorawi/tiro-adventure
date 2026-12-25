@@ -18,6 +18,9 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "iso_world_test",
+    "walk_engine_test",
+    "iso_figure_test",
     "album_art_test",
     "packs_test",
     "courage_test",
@@ -190,6 +193,8 @@
     "album_test",
     "legend_rewards_test",
     "house_test",
+    "house_walls_test",
+    "house_room_test",
     "album_secrets_test",
     "photo_rarity_test",
     "photo_art_test",
@@ -1036,6 +1041,14 @@
     },
     "world": {
       "paths": [
+        "game/tests/iso_figure_test.gd",
+        "game/data/iso_figures.json",
+        "tools/iso_figuras_art.py",
+        "game/tests/iso_world_test.gd",
+        "game/tests/walk_engine_test.gd",
+        "game/scenes/entities/npc_world/*",
+        "game/scenes/entities/dog_world/*",
+        "game/scripts/world/*",
         "game/data/worlds.json",
         "game/data/rooms/*",
         "game/scenes/levels/*",
@@ -1055,6 +1068,11 @@
         "tools/build_farm_island.py"
       ],
       "tests": [
+        "iso_world_test",
+        "walk_engine_test",
+        "iso_figure_test",
+        "house_walls_test",
+        "house_room_test",
         "worlds_test",
         "world_life_test",
         "world_view_test",
@@ -1125,12 +1143,24 @@
     },
     "house": {
       "paths": [
+        "game/tests/iso_figure_test.gd",
+        "game/data/iso_figures.json",
+        "tools/iso_figuras_art.py",
+        "game/tests/iso_world_test.gd",
         "game/data/house.json",
         "game/scripts/ui/house*",
         "game/scripts/ui/corner_decor.gd",
-        "game/tests/house_test.gd"
+        "game/tests/house_test.gd",
+        "game/scripts/world/iso_friend.gd",
+        "game/tests/house_walls_test.gd",
+        "game/tests/house_room_test.gd"
       ],
       "tests": [
+        "iso_world_test",
+        "walk_engine_test",
+        "iso_figure_test",
+        "house_walls_test",
+        "house_room_test",
         "house_test"
       ]
     },

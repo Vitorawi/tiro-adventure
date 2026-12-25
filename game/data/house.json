@@ -132,7 +132,7 @@
     {
       "id": "arrival_box",
       "name": "Caixinha da chegada",
-      "icon": "res://assets/sprites/areas/house/arrival_box.png",
+      "icon": "res://assets/sprites/areas/house/casa/arrival_box.png",
       "photo": "h_arrival"
     },
     {
@@ -143,16 +143,19 @@
     {
       "id": "stick_chew",
       "name": "Mordedor",
+      "icon": "res://assets/sprites/areas/house/casa/stick_chew.png",
       "photo": "h_growth_explorer"
     },
     {
       "id": "soft_brush",
       "name": "Escova",
+      "icon": "res://assets/sprites/ui/icons/action_brush.png",
       "photo": "h_growth_young"
     },
     {
       "id": "courage_medal",
       "name": "Medalhinha",
+      "icon": "res://assets/sprites/ui/leash/hud/medal.png",
       "photo": "h_courage"
     }
   ],
