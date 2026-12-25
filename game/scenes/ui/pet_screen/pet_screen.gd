@@ -257,6 +257,14 @@ func _place_side() -> void:
 		if button.visible: slot += 1
 
 
+## Um botão da direita que acabou de ser apresentado chega saltando (na abertura do jogo ele já está lá).
+func _show_side_button(button: SideButton, on: bool) -> void:
+	if button.visible == on: return
+	button.visible = on
+	if on and button.has_meta("hidden_once"): button.arrive()
+	if not on: button.set_meta("hidden_once", true)
+
+
 ## A coluna some (sem pegar o dedo) enquanto a roda de comidas está aberta.
 func _show_side(on: bool) -> void:
 	for button: SideButton in [_manual, _album]:
@@ -491,7 +499,8 @@ func _refresh_inner() -> void:
 	if dog.sleeping and _mood_bubble.visible: _mood_bubble.hide()
 	_sync_ask()
 	_new_badge.visible = PetNotebook.has_new()
-	_album.visible = AlbumScreen.available()
+	_show_side_button(_manual, GameState.progress.feature_unlocked("tab_map"))  # no começo a direita fica limpa
+	_show_side_button(_album, AlbumScreen.available())
 	if _album.visible: _album.sync()
 	_place_side()
 	feeder.sync()

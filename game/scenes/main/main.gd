@@ -193,6 +193,7 @@ func _ready() -> void:
 	_hud.dev_button.pressed.connect(func() -> void:
 		Events.sheet_requested.emit("Ferramentas DEV", DevPanel.panel()))
 	_hud.refresh(false)
+	_hud.next_step.visibility_changed.connect(_sync_strip_room)
 	show_screen(&"pet")
 	# Jogo novo: a Laís chega com o Tiro e apresenta a casa (uma vez só).
 	if IntroScene.should_show():
@@ -486,6 +487,11 @@ func tabs_hidden() -> bool:
 
 ## Linha 2 do HUD: esconde por uma chave (a roleta, a barra da horta... pedem por aqui) ou pelos bloqueios
 ## automáticos de `_check_row2`.
+## No Mapa a faixa só aparece quando uma lição fala: a pílula do mundo e os rostos descem enquanto isso.
+func _sync_strip_room() -> void:
+	%WorldsScreen.set_strip_room(_hud.next_step.visible and _current_screen == &"map")
+
+
 func set_row2_blocker(key: String, on: bool) -> void:
 	if on:
 		_row2_blockers[key] = true
@@ -499,6 +505,12 @@ func _row2_empty() -> bool:
 	return _current_screen in [&"tasks", &"bag"] and not _hud.next_step.visible and not _hud.row2_right_used()
 
 
+## Só a roda de comidas recolhe a linha 2: a lição ainda pode falar na faixa (o Tiro sobe, mas não chega nela).
+func _only_food_wheel() -> bool:
+	return _row2_blockers.size() == 1 and _row2_blockers.has("food_wheel") and not _card_open() \
+		and not (get_node("Sheet") as Control).call("is_open")
+
+
 ## A linha 2 está recolhida (folha, seletor, bandeja, viagem, cartão, bloqueio por chave ou vazia).
 func _row2_hidden() -> bool:
 	return _row2_empty() or not _row2_blockers.is_empty() or _card_open() or (get_node("Sheet") as Control).call("is_open") \
@@ -508,6 +520,7 @@ func _row2_hidden() -> bool:
 
 func _check_row2() -> void:
 	var hidden := _row2_hidden()
+	_hud.next_step.voice_row = not hidden or _only_food_wheel()
 	_hud.set_row2_shown(not hidden)
 	if hidden != _row2_was_hidden:
 		_row2_was_hidden = hidden
@@ -630,6 +643,7 @@ func show_screen(id: StringName) -> void:
 	# Na aba Tiro as peças flutuam: sem encaixar no pixel, senão andam aos saltos.
 	get_viewport().snap_2d_transforms_to_pixel = id != &"pet"
 	_hud.next_step.shown_on_screen = id == &"pet"
+	_sync_strip_room()
 	set_tab_joined(id == &"pet")
 	GameState.note_screen_opened(String(id))
 	for screen_id: StringName in _screens:

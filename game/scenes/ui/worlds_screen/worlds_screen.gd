@@ -267,6 +267,33 @@ func _build_world_bar() -> void:
 	faces.unique_name_in_owner = true
 
 
+## Quando uma lição fala na faixa do alto também no Mapa, a pílula do mundo e os rostos descem para dar lugar a ela.
+const STRIP_ROOM := 56.0
+var _strip_room := false
+var _strip_tween: Tween
+
+
+func set_strip_room(on: bool) -> void:
+	if on == _strip_room:
+		return
+	_strip_room = on
+	var bar := %WorldView.get_node("WorldBar") as Control
+	var target := STRIP_ROOM if on else 0.0
+	if _strip_tween:
+		_strip_tween.kill()
+	if Motion.reduced or not is_visible_in_tree():
+		_place_bar(target)
+		return
+	_strip_tween = create_tween()
+	_strip_tween.tween_method(_place_bar, bar.offset_top, target, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _place_bar(top: float) -> void:
+	var bar := %WorldView.get_node("WorldBar") as Control
+	bar.offset_top = top
+	bar.offset_bottom = top
+
+
 ## Nome do mundo na pílula e os rostos dos personagens (selo "!" = missão nova, check = pronta).
 ## Só refaz se algo mudou (refazer com o dedo na tela "engoliria" o toque).
 func _refresh_header() -> void:

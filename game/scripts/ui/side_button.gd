@@ -64,6 +64,17 @@ func _ready() -> void:
 	badge.position = Vector2(65, 6) - badge.size / 2.0
 
 
+## O botão chega na tela pela primeira vez: nasce do tamanho de um ponto e salta.
+func arrive() -> void:
+	if Motion.reduced or not is_visible_in_tree():
+		return
+	pivot_offset = Vector2(size.x / 2.0, DISC_CENTER.y)
+	scale = Vector2.ONE * 0.01
+	var tween := create_tween()
+	tween.tween_property(self, "scale", Vector2.ONE * 1.18, 0.24).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", Vector2.ONE, 0.14)
+
+
 ## O disco dá um pulinho (ex.: foto nova na capa).
 func pop() -> void:
 	if _pop != null:
