@@ -60,6 +60,8 @@ Pronta na branch `claude/project-thread-kg3uqo`, **não publicada: falta o OK do
 do balão: onde consegue, vender, dar ao Tiro e, por último, onde se usa (uma bolinha por lugar, nunca uma por receita).
 
 - Fotos conferidas em 360×780, 390×844 e 412×915, vídeo da visita inteira, toque de verdade em `bag_touch_test`.
+- Carregamento: na tela do Tiro, parada, vêm os desenhos pequenos (um a cada 0,25 s); ao abrir, só a página à vista; depois, um desenho por
+  vez, as vizinhas, os quadros do Tiro e as bolinhas. No PC cheio: primeira abertura ~130 ms (Missões ~100), depois ~28 ms; trocar de coisa ~2 ms.
 - Saíram `InventoryList` e o detalhe antigo do `ItemUi` (dele ficam só as peças que outras telas usam).
 - `text_budget_test` já falhava antes (fontes de outras telas e a bandeja antiga do fogão).
 - Imagens: guardadas em perto de 3x do tamanho na tela (prateleiras 2x, sem diferença à vista) e comprimidas no deploy. Desenho novo

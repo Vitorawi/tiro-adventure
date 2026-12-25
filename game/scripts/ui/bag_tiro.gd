@@ -62,6 +62,15 @@ static func frame(pattern: String, index: int) -> Texture2D:
 	return _frames[path]
 
 
+## Traz um quadro que ainda falta. Falso = estão todos.
+static func warm() -> bool:
+	for path: String in paths():
+		if not _frames.has(path):
+			_frames[path] = load(path)
+			return true
+	return false
+
+
 static func paths() -> Array[String]:
 	var result: Array[String] = []
 	for pattern: String in [RUN, SIT, JUMP]:

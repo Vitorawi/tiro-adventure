@@ -23,6 +23,9 @@ var _row_h := 138.0
 var _filled := false
 var _art := TextureRect.new()
 var _void: Label
+var _key := ""
+var _boards: Array[TextureRect] = []
+var _kept: Array[Texture2D] = []   # desenhos trazidos antes da hora
 
 
 ## `top` e `bottom`: o vão entre a faixa e os cartões.
@@ -48,7 +51,7 @@ func _build(top: float, bottom: float) -> void:
 	var gap: Array = data.open
 	var tall := (bottom - top) / (float(gap[3]) - float(gap[1]))
 	MissionBalloon._picture(_art, self, "Depot")
-	_art.texture = load(BagModel.DIR + "depot_%s.png" % key)
+	_key = key
 	_art.stretch_mode = TextureRect.STRETCH_SCALE
 	_art.position = Vector2(OPEN_X - float(gap[0]), top - float(gap[1]) * tall)
 	_art.size = Vector2(float(data.size[0]), float(data.size[1]) * tall)
@@ -66,7 +69,7 @@ func _build(top: float, bottom: float) -> void:
 			under.position = Vector2(OPEN_X, float(skin.h) - 3.0)
 			under.size = Vector2(312.0, 16.0)
 		var board := MissionBalloon._picture(TextureRect.new(), row, "Board")
-		board.texture = load(BagModel.DIR + "shelf_%s.png" % key)
+		_boards.append(board)
 		board.stretch_mode = TextureRect.STRETCH_SCALE
 		board.position = Vector2(SHELF_X, 0.0)
 		board.size = Vector2(SHELF_W, float(skin.h))
@@ -101,6 +104,9 @@ func fill() -> void:
 	if _filled:
 		return
 	_filled = true
+	_art.texture = load(BagModel.DIR + "depot_%s.png" % _key)
+	for board: TextureRect in _boards:
+		board.texture = load(BagModel.DIR + "shelf_%s.png" % _key)
 	var art_h := clampf(_row_h - 52.0, 64.0, 90.0)
 	var above := minf(86.0, _row_h - float(skin.h) + float(skin.foot) + 2.0)
 	for i in ids.size():
@@ -108,6 +114,20 @@ func fill() -> void:
 		cell.position = Vector2(FIRST_X + (i % 3) * STEP, float(skin.foot) - art_h)
 		rows[i / 3].add_child(cell)
 		cells.append(cell)
+	_kept.clear()
+
+
+## Traz UM desenho desta página antes de ela ser vista. Falso = não falta nenhum. Num celular cada um custa uns milésimos: um
+## por vez não se nota, todos juntos travam a rolagem.
+func warm() -> bool:
+	if _filled:
+		return false
+	var step := _kept.size()
+	if step >= ids.size() + 2:
+		fill()
+		return true
+	_kept.append(load(BagModel.DIR + "%s_%s.png" % ["depot" if step == 0 else "shelf", _key]) as Texture2D if step < 2 else BagModel.picture(ids[step - 2]))
+	return true
 
 
 func filled() -> bool:

@@ -35,6 +35,7 @@ const SKIN := {
 
 static var _art: Dictionary = {}
 static var _trimmed: Dictionary = {}
+static var _icons: Dictionary = {}
 
 
 static func art() -> Dictionary:
@@ -230,7 +231,7 @@ static func acts(id: String, ask: Dictionary) -> Array[Dictionary]:
 	if price > 0 and amount > 0 and GameState.ato2_done():  # sem moeda nem banca antes do capítulo 2
 		var place := Database.place_with_panel("sell")
 		if place[0] != "" and Places.world_error(place[0]) == "":
-			var sell := _act("SellItem", "go", load("res://assets/sprites/ui/missions/coin.png"), "Vender na banca", "Vender",
+			var sell := _act("SellItem", "go", _icon("coin"), "Vender na banca", "Vender",
 				Places.go.bind({"world": place[0], "place": "market:sell", "item": id}))
 			sell["pill"] = str(price)
 			result.append(sell)
@@ -238,7 +239,7 @@ static func acts(id: String, ask: Dictionary) -> Array[Dictionary]:
 		_give(id, item, ask, result)
 	_make(id, result)
 	if amount > 0 and Database.fishing.get("baits", {}).has(id) and Places.world_error("farm") == "" and not GameState.fishing.rods.is_empty():
-		result.append(_act("Fish", "go", load("res://assets/sprites/ui/missions/pond.png"), "Pescar na lagoa", "Ir", Places.go.bind({"world": "farm", "place": "fishing"})))
+		result.append(_act("Fish", "go", _icon("pond"), "Pescar na lagoa", "Ir", Places.go.bind({"world": "farm", "place": "fishing"})))
 	return result
 
 
@@ -306,7 +307,7 @@ static func _make(id: String, result: Array[Dictionary]) -> void:
 		if place[0] == "" or Places.world_error(place[0]) != "":
 			continue
 		# No fogão o desenho é o prato: o fogão já é o de "Faz no fogão".
-		var icon: Texture2D = load("res://assets/sprites/ui/missions/plate.png") if station == "stove" else station_icon(station)
+		var icon: Texture2D = _icon("plate") if station == "stove" else station_icon(station)
 		result.append(_act("Use_" + station, "go", icon, str(USED_IN.get(station, "Serve em outro lugar")),
 			"Cozinhar" if station in ["stove", "blender"] else "Ir",
 			Places.go.bind({"world": place[0], "place": "recipe:" + str(best[station]), "spot": place[1]})))
@@ -318,7 +319,7 @@ static func _make(id: String, result: Array[Dictionary]) -> void:
 		var target := Places.goal_target({"type": "owned", "key": upgrade_id})
 		if target.is_empty():
 			continue
-		var icon := drawn(UiKit.ui_icon(str(upgrade.get("icon", ""))))
+		var icon := _small(str(upgrade.get("icon", "")))
 		for depot: String in Database.progression.storage:
 			if upgrade_id in Database.progression.storage[depot].get("levels", []) or upgrade_id == str(Database.progression.storage[depot].building):
 				icon = depot_icon(depot)
@@ -340,25 +341,25 @@ static func _find(id: String, result: Array[Dictionary]) -> void:
 		match kind:
 			"harvest":
 				text = "Colhe na horta"
-				icon = load("res://assets/sprites/ui/missions/sprout.png")
+				icon = _icon("sprout")
 			"orchard":
 				text = "Colhe no pomar"
 				icon = picture(id)
 			"shop":
 				text = str(SOLD_AT.get(str(Database.progression.shop_items.get(name, {}).get("shop", "")), "Compra na banca"))
-				icon = load("res://assets/sprites/ui/missions/stall.png")
+				icon = _icon("stall")
 			"fish":
 				text = "Pesca na lagoa"
-				icon = load("res://assets/sprites/ui/missions/pond.png")
+				icon = _icon("pond")
 			"activity":
 				text = _site_of(id, name)
-				icon = drawn(UiKit.ui_icon(str(Database.progression.activities.get(name, {}).get("icon", ""))))
+				icon = _small(str(Database.progression.activities.get(name, {}).get("icon", "")))
 			"walk":
 				text = "Acha passeando"
-				icon = load("res://assets/sprites/ui/missions/leash.png")
+				icon = _icon("leash")
 			"find":
 				text = "O Tiro cava e acha"
-				icon = load("res://assets/sprites/ui/missions/mound.png")
+				icon = _icon("mound")
 			"produce":
 				var station := _made_at(id)
 				text = str(MADE_IN.get(station, ""))
@@ -373,7 +374,7 @@ static func _find(id: String, result: Array[Dictionary]) -> void:
 			return
 	if said.is_empty():
 		for reward: Dictionary in Database.week_reward_sources(id):
-			var act := _act("Source_0", "go", load("res://assets/sprites/ui/missions/gift.png"), "Vem de prêmio", "Ver", Places.go.bind(reward.target))
+			var act := _act("Source_0", "go", _icon("gift"), "Vem de prêmio", "Ver", Places.go.bind(reward.target))
 			act["pill"] = "+"
 			result.append(act)
 			return
@@ -398,7 +399,36 @@ static func _made_at(id: String) -> String:
 
 
 static func station_icon(station: String) -> Texture2D:
-	return drawn(UiKit.ui_icon(str(Database.progression.upgrades.get(Database.station_upgrade(station), {}).get("icon", "station_" + station))))
+	return _small(str(Database.progression.upgrades.get(Database.station_upgrade(station), {}).get("icon", "station_" + station)))
+
+
+static func _small(icon_name: String) -> Texture2D:
+	var key := "small:" + icon_name
+	if not _icons.has(key):
+		_icons[key] = drawn(UiKit.ui_icon(icon_name))
+	return _icons[key]
+
+
+## Desenho pequeno das bolinhas. Fica guardado: ler do pacote a cada toque custava mais que montar o balão.
+static func _icon(name: String) -> Texture2D:
+	if not _icons.has(name):
+		_icons[name] = load("res://assets/sprites/ui/missions/%s.png" % name)
+	return _icons[name]
+
+
+## Traz uma bolinha que ainda falta. Falso = estão todas.
+static func warm() -> bool:
+	for name: String in ["sprout", "coin", "plate", "stall", "pond", "leash", "mound", "gift"]:
+		if not _icons.has(name):
+			_icon(name)
+			return true
+	for station: String in USED_IN:
+		if GameState.has_upgrade(Database.station_upgrade(station)):
+			var before := _icons.size()
+			station_icon(station)
+			if _icons.size() > before:
+				return true
+	return false
 
 
 ## Só a primeira letra vira minúscula ("Papinha de abóbora" no meio da frase; nomes próprios seguem como estão).

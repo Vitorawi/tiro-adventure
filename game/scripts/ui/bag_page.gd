@@ -28,6 +28,7 @@ const SPRING := Vector2(230.0, 26.0)
 const LEAN := Vector2(170.0, 11.0)
 const LEAN_MAX := 13.0
 const HOP_EVERY := 2.6
+const WARM_EVERY := 0.12
 const IO := [0.65, 0.0, 0.35, 1.0]
 const BACK := [0.3, 1.5, 0.5, 1.0]
 const ART := "res://assets/sprites/ui/missions/"
@@ -56,6 +57,7 @@ var _book: Button
 var _leave: Button
 var _confetti: CPUParticles2D
 var _hopper := Timer.new()
+var _warmer := Timer.new()
 var _next_step: Control
 
 var _base := 0.0          # o pé da tela (sem o que a barra cresce em telas largas)
@@ -139,6 +141,9 @@ func _init() -> void:
 	_hopper.wait_time = HOP_EVERY
 	_hopper.timeout.connect(_hop_one)
 	add_child(_hopper)
+	_warmer.wait_time = WARM_EVERY
+	_warmer.timeout.connect(_warm_one)
+	add_child(_warmer)
 	set_process(false)
 
 
@@ -379,6 +384,7 @@ func _open() -> void:
 
 func _close() -> void:
 	_hopper.stop()
+	_warmer.stop()
 	_drag = {}
 	_settle()
 	set_process(false)
@@ -594,12 +600,27 @@ func _jump(at: int) -> void:
 
 func _put_track() -> void:
 	_track.position.x = -_pos * PITCH
+	# Só a página à vista carrega na hora; as vizinhas vêm depois, um desenho por vez (`_warm_one`). Tela larga já vê a beirada delas.
+	var seen := 1.02 if size.x > 395.0 else 0.98
 	for i in _shelves.size():
-		var near := absf(i - _pos) <= 1.02
-		_shelves[i].visible = near
-		if near and not _shelves[i].filled():
+		var far := absf(i - _pos)
+		_shelves[i].visible = far <= 1.02
+		if far <= seen and not _shelves[i].filled():
 			_shelves[i].fill()
 			_mark(_shelves[i], false)
+
+
+## Com a tela parada, traz as vizinhas e os quadros do Tiro, um desenho por vez.
+func _warm_one() -> void:
+	if _busy or _moving or not _drag.is_empty() or _anim.busy(&"soft") or _anim.busy(&"want"):
+		return
+	for i: int in [_page + 1, _page - 1]:
+		if i >= 0 and i < _shelves.size() and _shelves[i].warm():
+			if _shelves[i].filled():
+				_mark(_shelves[i], false)
+			return
+	if not BagTiro.warm() and not BagModel.warm():
+		_warmer.stop()
 
 
 ## Outra página na frente: a faixa, os cartões e as bolinhas acompanham.
@@ -611,6 +632,8 @@ func _arrived(animate: bool) -> void:
 		_at = place
 		_sync(animate)
 	_dots.queue_redraw()
+	if _shown:
+		_warmer.start()
 
 
 func _sync(animate: bool) -> void:
