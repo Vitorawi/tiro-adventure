@@ -26,6 +26,7 @@
     "mission_parts_test",
     "mission_fx_test",
     "mission_motion_test",
+    "cart_arrival_test",
     "mission_talk_test",
     "quest_prizes_test",
     "quest_board_test",
@@ -499,6 +500,7 @@
         "game/scripts/ui/quest_board.gd",
         "game/scripts/ui/mission_page.gd",
         "game/scripts/ui/mission_talk.gd",
+        "game/tests/cart_arrival_test.gd",
         "game/tests/mission_talk_test.gd",
         "game/tests/helpers/talk.gd",
         "game/scenes/ui/tasks_screen/*",
@@ -529,6 +531,7 @@
       "tests": [
         "home_farm_guide_test",
         "mission_page_test",
+        "cart_arrival_test",
         "mission_talk_test",
         "strip_prize_test",
         "quest_art_test",
