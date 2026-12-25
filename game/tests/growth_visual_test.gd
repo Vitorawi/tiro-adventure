@@ -27,8 +27,6 @@ func _run() -> void:
 	var hud: Node = main.find_child("TopBar", true, false)
 	var room: Node = main.find_child("World_house", true, false)
 	var world: Node = room.get("_dog")
-	var intro: Node = load("res://scenes/ui/intro/intro.gd").new()
-	root.add_child(intro)
 	var animator_script: Script = load("res://scripts/ui/pet_animator.gd")
 	var portrait: Control = animator_script.call("portrait")
 	root.add_child(portrait)
@@ -66,8 +64,6 @@ func _run() -> void:
 			check(found, "ação do mundo " + action)
 		var hud_head := hud.find_child("HudHead", true, false) as TextureRect
 		check(hud_head.texture == load("res://scripts/ui/home_ui.gd").call("head_texture"), "HUD atualizado")
-		# Abertura por gestos: o Tiro da chegada é a caixinha ilustrada (quadros `ui/intro/box_*`), fixa e sem shader de fase.
-		check(intro.get("_tiro") is Control and (intro.get("_tiro") as Control).material == null, "intro com a caixinha ilustrada")
 		check(ResourceLoader.exists(look.idle_front), "frontal existe")
 		for clip: StringName in animator_script.get("FPS"):
 			check(not animator._frames[clip].is_empty(), "clipe " + str(clip))
@@ -105,7 +101,6 @@ func _run() -> void:
 	state.call("dev_complete_growth_reqs")
 	check(state.call("grow") == "", "cresce pela ação real")
 	check(animator._look.body == "young" and world.sprite_dir == state.call("dog_look").dir_world, "grew troca imediatamente")
-	intro.queue_free()
 	portrait.queue_free()
 	main.queue_free()
 	await process_frame

@@ -58,7 +58,7 @@ func _run() -> void:
 	state.dev_complete_quest("week_soup")
 	state.progress.seen.intro = true
 	state._mark_all_seen()
-	for seen: String in ["arrival", "missions", "home_tour", "home_claim", "food", "clock", "morning", "weak"]:
+	for seen: String in ["arrival", "missions", "food", "clock", "morning", "weak"]:
 		state.week.tutorial[seen] = {"done": true}
 	state.week.food_lesson = true
 	state.update_wishes()

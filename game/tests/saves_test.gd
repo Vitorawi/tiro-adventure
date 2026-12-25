@@ -63,6 +63,15 @@ func _run() -> void:
 	var settings_path: String = manager.call("_settings_path")
 	check(JSON.parse_string(FileAccess.get_file_as_string(settings_path)).default_slot == created, "Padrão fica gravado em configurações")
 
+	# Quem já tirou o Tiro da caixinha não vê a caixa fechada de novo ao abrir o jogo.
+	manager.call("switch_slot", created)
+	check(manager.call("loading_preview_phase") == "newborn", "Antes da chegada: caixinha")
+	state.call("mark_seen", ["intro"] as Array[String])
+	manager.call("save_game")
+	check(manager.call("loading_preview_phase") == "arrived", "Já saiu da caixa: a abertura mostra o filhote")
+	manager.call("switch_slot", 4)
+	check(manager.call("loading_preview_phase") == "arrived", "E vale também com outro save aberto")
+
 	manager.call("delete_slot", created)
 	check(not FileAccess.file_exists(manager.call("slot_path", created)), "Excluir apaga o arquivo")
 	check(manager.get("default_slot") == manager.get("active_slot"), "Padrão nunca aponta para um save apagado")

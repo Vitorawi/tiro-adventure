@@ -36,10 +36,8 @@ func _run() -> void:
 	current_scene = main
 	await process_frame
 	# Conclui só as falas da introdução; não conversa com Laís nem faz carinho.
-	var intro_script: Script = load("res://scenes/ui/intro/intro.gd")
-	for child: Node in main.get_children():
-		if child.get_script() == intro_script:
-			for i in 6: child.call("_advance")
+	var intro: Variant = main.get("_intro")
+	if is_instance_valid(intro): (intro as Node).call("_finish")
 	await create_timer(0.7).timeout
 	# Ato 1: a chegada fica na tela do Tiro; a Casa só é visitada (e dá a primeira Coragem) quando o Mapa abre.
 	check(moments.is_empty() and care().have == 0, "a chegada fica na tela do Tiro, sem visitar a Casa ainda")
@@ -54,9 +52,8 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	var step: Dictionary = growth_ui.call("step_view", care())
 	check(step.have == 1 and step.need == 3 and not step.done, "consulta da UI mostra 1/3 incompleto")
-	var label: Control = main.find_child("MomentText", true, false)
-	check(label.get("text") == "Momento de Coragem!", "aviso literal da primeira chegada")
-	print("COURAGE_START: aviso inicial capturado = '", label.get("text"), "'; fonte = ", moments)
+	# O momento não abre mais texto: só o ícone do pilar voa até o rostinho no alto.
+	check(not (main.find_child("MomentNotice", true, false) as Control).visible, "a primeira Coragem não abre aviso")
 	if "--screenshots" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		var folder := ProjectSettings.globalize_path("res://../build/screenshots/carinho")

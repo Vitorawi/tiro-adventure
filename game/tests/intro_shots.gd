@@ -1,19 +1,17 @@
 extends SceneTree
-## Capturas da abertura por gestos (caixinha, carinho na cabeça, Tiro fora). NÃO é teste.
+## Capturas da chegada (caixa fechada, abrindo, carinho, patas na borda, pulo, pouso, caixa saindo). NÃO é teste.
 ## Rodar SEM --headless: & $env:GODOT_BIN --path game --resolution 360x780 -s res://tests/intro_shots.gd
-## PNGs em build/screenshots/intro_gestos/. Imprime FAIL se algo sair da tela, alvo < 44, texto cortado,
-## houver botão na abertura ou a mão cobrir a caixinha/cabeça de um jeito que atrapalhe.
+## PNGs em build/screenshots/chegada/. Imprime FAIL se um alvo sair da tela ou a faixa sumir.
 
-const FOLDER := "res://../build/screenshots/intro_gestos/"
+const FOLDER := "res://../build/screenshots/chegada/"
 var main: Control
-var intro: Node
-var guide: Control
+var intro: Control
 var failures := 0
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-	create_timer(120).timeout.connect(func() -> void: quit(1))
+	create_timer(100.0).timeout.connect(func() -> void: quit(1))
 
 
 func _check(ok: bool, message: String) -> void:
@@ -22,7 +20,7 @@ func _check(ok: bool, message: String) -> void:
 		print("  FAIL: ", message)
 
 
-func _wait(seconds: float = 0.5) -> void:
+func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
 	await process_frame
 
@@ -37,11 +35,10 @@ func _pointer(at: Vector2, down: bool) -> void:
 	root.push_input(event, true)
 
 
-func _move(from: Vector2, to: Vector2) -> void:
+func _move(to: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = to
 	event.global_position = to
-	event.relative = to - from
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	root.push_input(event, true)
 
@@ -51,95 +48,79 @@ func _rect(node_name: String) -> Rect2:
 	return node.get_global_rect() if node != null and node.is_visible_in_tree() else Rect2()
 
 
-## Foto + conferências da tela da abertura. `target` = nome do alvo da mão neste passo.
-func _save(shot_name: String, target: String, hand_expected: bool, pause: float = 0.6) -> void:
-	await _wait(pause)
+## Foto de agora, sem esperar. `target` = alvo que tem de estar à vista ("" = nenhum).
+func _save(shot_name: String, target: String = "") -> void:
 	await RenderingServer.frame_post_draw
 	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
-	var card := intro.find_child("IntroCard", true, false) as Control
-	_check(card != null and screen.encloses(card.get_global_rect()), "%s: cartão da Laís fora da tela" % shot_name)
-	var buttons := intro.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).is_visible_in_tree())
-	_check(buttons.is_empty(), "%s: a abertura não pode ter botão" % shot_name)
-	var text := intro.get("_text") as Label
-	_check(text.get_line_count() <= text.get_visible_line_count() and text.get_minimum_size().y <= text.size.y + 1.0, "%s: texto da Laís cortado" % shot_name)
-	var stage := intro.find_child("ArrivalStage", true, false) as Control
-	_check(stage.get_global_rect().end.y <= card.get_global_rect().position.y + 1.0, "%s: o palco encosta no cartão" % shot_name)
-	var area := _rect(target)
-	_check(area.has_area() and screen.encloses(area) and area.size.x >= 44.0 and area.size.y >= 44.0, "%s: alvo %s fora da tela ou menor que 44 px (%s)" % [shot_name, target, str(area)])
-	if target == "ArrivalHead":
-		_check(area.size.x >= 88.0, "%s: cabeça com menos de 88 px de largura" % shot_name)
-	var hint := guide.find_child("WeekTutorialHint", true, false) as Control
-	_check(hint == null or not hint.is_visible_in_tree(), "%s: o balão da mão cobre a cena" % shot_name)
-	var hand := guide.get("_hand") as Control
-	_check(hand.visible == hand_expected, "%s: mão %s" % [shot_name, "deveria aparecer" if hand_expected else "deveria estar escondida"])
-	if hand.visible:
-		_check(screen.encloses(hand.get_global_rect()), "%s: mão fora da tela" % shot_name)
-		_check(str(guide.get("active")) == "arrival", "%s: lição da abertura não está ativa" % shot_name)
+	if target != "":
+		var area := _rect(target)
+		_check(area.has_area() and screen.encloses(area), "%s: alvo %s fora da tela (%s)" % [shot_name, target, str(area)])
+	var strip := main.get("_hud").get("next_step") as Control
+	_check(strip.is_visible_in_tree(), "%s: a faixa sumiu" % shot_name)
 	var path := ProjectSettings.globalize_path(FOLDER)
 	DirAccess.make_dir_recursive_absolute(path)
 	var image := root.get_texture().get_image()
 	image.save_png(path + "%s_%dx%d.png" % [shot_name, image.get_width(), image.get_height()])
 
 
+## Vai e vem com o dedo na cabeça até `done` valer.
+func _rub(done: Callable) -> void:
+	var centre := _rect("ArrivalHead").get_center()
+	_pointer(centre, true)
+	var way := 1.0
+	for i in 60:
+		if done.call():
+			break
+		_move(centre + Vector2(44.0 * way, 0.0))
+		way = -way
+		await process_frame
+	_pointer(centre, false)
+
+
 func _run() -> void:
 	var saver: Node = root.get_node("SaveManager")
 	root.get_node("Events").state_changed.disconnect(Callable(saver, "_schedule_save"))
+	root.get_node("Events").week_tutorial_changed.disconnect(Callable(saver, "_schedule_save"))
 	for child: Node in saver.get_children():
 		if child is Timer:
 			child.queue_free()
-	saver.set("_save_path", str(load("res://scripts/util/build_info.gd").call("data_dir")) + "intro_gestos_descartavel.json")
-	var state: Node = root.get_node("GameState")
-	state.call("reset")
+	saver.set("_save_path", str(load("res://scripts/util/build_info.gd").call("data_dir")) + "chegada_descartavel.json")
+	root.get_node("GameState").call("reset")
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
-	await _wait(1.5)
+	await _wait(0.5)
 	intro = main.get("_intro")
-	guide = main.find_child("WeekTutorial", true, false) as Control
 	if intro == null:
-		print("FAIL: a abertura não abriu")
+		print("FAIL: a chegada não abriu")
 		quit(1)
 		return
-	# a) Caixinha fechada com a mão pedindo o toque.
-	await _save("a_caixinha", "ArrivalBox", true)
-	# Toque real na caixinha: ela abre e as orelhinhas aparecem.
+	main.find_child("PetScreen", true, false).set("preview_hour", 12)
+	root.get_node("GameState").call("_changed")
+	await _wait(2.2)  # fala na faixa, "Au!" e a mãozinha
+	await _save("a_fechada", "ArrivalBox")
 	var at := _rect("ArrivalBox").get_center()
 	_pointer(at, true)
 	_pointer(at, false)
-	await _wait(0.1)
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(FOLDER + "a2_balanca.png")
-	await _wait(0.9)
-	_check(int(intro.get("_index")) == 1, "o toque na caixinha não abriu")
-	# b) Orelhinhas e a mão esfregando a cabeça.
-	await _save("b_orelhinhas", "ArrivalHead", true)
-	# c) Meio do carinho: o dedo passa na cabeça, corações saem e o Tiro sobe.
-	var head := _rect("ArrivalHead")
-	var finger := head.get_center()
-	_pointer(finger, true)
-	var sign := 1.0
-	for i in 8:
-		var next := Vector2(finger.x + 60.0 * sign, _rect("ArrivalHead").get_center().y)
-		_move(finger, next)
-		finger = next
-		sign = -sign
-		await process_frame
-	await _wait(0.1)
-	_check(int(intro.get("_frame")) == 3, "o carinho não fez a cabecinha sair (quadro %s)" % str(intro.get("_frame")))
-	await _save("c_carinho", "ArrivalHead", false, 0.05)
-	# Termina de esfregar: ele sai.
-	for i in 12:
-		var next := Vector2(finger.x + 60.0 * sign, _rect("ArrivalHead").get_center().y)
-		_move(finger, next)
-		finger = next
-		sign = -sign
-		await process_frame
-	_pointer(finger, false)
-	await _wait(0.15)
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(FOLDER + "c2_pulo.png")
-	await _wait(0.6)
-	_check(int(intro.get("_index")) == 2, "o carinho não fez o Tiro sair")
-	# d) Ele saiu, a mão pede o toque no Tiro.
-	await _save("d_saiu", "ArrivalTiro", true)
-	print("INTRO SHOTS: ", "OK" if failures == 0 else "FAIL (%d)" % failures)
+	await _wait(0.65)
+	await _save("b_tampa_voando")
+	await _wait(1.6)
+	await _save("c_orelhinhas", "ArrivalHead")
+	await _rub(func() -> bool: return bool(intro.get("_half")))
+	await _wait(0.45)
+	await _save("d_metade", "ArrivalHead")
+	await _rub(func() -> bool: return int(intro.get("state")) == 3)
+	await _wait(0.75)
+	await _save("e_patas_na_borda")
+	await _wait(0.55)
+	await _save("f_pulo")
+	await _wait(0.65)
+	await _save("g_pouso", "ArrivalTiro")
+	await _wait(1.0)
+	await _save("h_esse_e_o_tiro", "ArrivalTiro")
+	await _wait(1.45)
+	await _save("i_caixa_saindo")
+	await _wait(1.5)
+	_check(main.get("_intro") == null or not is_instance_valid(main.get("_intro")), "a chegada não terminou")
+	await _save("j_home")
+	print("CHEGADA SHOTS: ", "OK" if failures == 0 else "FAIL (%d)" % failures)
 	quit(failures)

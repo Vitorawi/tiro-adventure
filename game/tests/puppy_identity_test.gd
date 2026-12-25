@@ -35,18 +35,6 @@ func _run() -> void:
 	var world: Node = main.find_child("World_house", true, false)
 	assert(str(world.get("_dog").get("sprite_dir")) == str(look.dir_world), "Map art stays unchanged")
 	await _shot("home")
-	# The introduction uses the same exact reference, cropped to a full portrait.
-	var intro: Node = load("res://scenes/ui/intro/intro.gd").new()
-	root.add_child(intro)
-	await _frames()
-	# Abertura por gestos: o Tiro da chegada é a caixinha ilustrada fixa (`ui/intro/box_*`), não mais o recorte da referência.
-	var intro_pet: Control = intro.get("_tiro")
-	assert(intro_pet != null and intro_pet.material == null)
-	intro_pet.modulate.a = 1.0
-	intro_pet.scale = Vector2.ONE
-	await _shot("intro")
-	intro.queue_free()
-	await _frames()
 	var portrait: Control = load("res://scripts/ui/pet_animator.gd").call("portrait", 96)
 	root.add_child(portrait)
 	await _frames()

@@ -1,6 +1,11 @@
 class_name WeekTutorial
 extends TutorialGuide
-## Apresenta uma lição de cada vez, no controle que executa a ação do jogo.
+## Apresenta uma lição de cada vez, no controle que executa a ação do jogo: a frase vai para a faixa do topo (ou para o
+## balãozinho, com folha ou painel aberto), a mãozinha mostra o gesto e nada escurece nem bloqueia o toque.
+
+## Alvos da fileira de cuidados: quem chama a atenção é o botão pulsando, sem contorno.
+const CARE_BUTTONS: Array[String] = ["FoodButton", "Care_sponge", "Care_ball", "SleepButton", "BrushTile"]
+const TAB_SCREENS := {"PetTab": "pet", "MapTab": "map", "TasksTab": "tasks", "BagTab": "bag"}
 
 var main: Control
 var active := ""
@@ -10,22 +15,14 @@ var _anchor_rect := Rect2()
 var _anchor_name := ""
 ## Algo já estava aberto quando o balão atual apareceu (não é resposta ao toque da pessoa).
 var _open_when_shown := false
-## Depois do carinho do tour, segura o próximo balão até o Tiro levantar (mínimo de segundos para a animação começar).
-const TAB_SCREENS := {"PetTab": "pet", "MapTab": "map", "TasksTab": "tasks", "BagTab": "bag"}
-const TIRO_SETTLE := 0.8
-var _waiting_tiro := false
-var _wait_tiro := 0.0
 ## Folga depois que o cuidado termina, antes da próxima lição (o Tiro volta ao descanso).
 const CARE_QUIET := 0.6
 var _care_quiet := 0.0
 var _skip: Button
-## Pausa entre o carinho que cumpre o primeiro desejo e o passo seguinte (balão de novo, com véu).
+## Pausa entre o carinho que cumpre o primeiro desejo e o passo seguinte (balão de novo).
 const WISH_PAUSE_MS := 2200
 var _wish_ready_ms := -1
-var _accept: Button
-var _hint: PanelContainer
-var _label: Label
-var _tip_go: Button
+var _press_at := Vector2.INF
 var _elapsed := 0.0
 var _resume_pending := true
 var _idle_since: Dictionary = {}
@@ -54,35 +51,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_focus(false)
-	_build_hand()
-	_build_balloon(self, "bloblo")
-	_accept = StepCardUi.go_button("Entendi", _accept_balloon)
-	_accept.name = "TutorialAccept"
-	_balloon.add_child(_accept)
-	_hint = PanelContainer.new()
-	_hint.name = "WeekTutorialHint"
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Palette.WOOD_CREAM
-	style.border_color = Palette.HONEY
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	_hint.add_theme_stylebox_override("panel", style)
-	add_child(_hint)
-	var row := UiKit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_child(row)
-	_label = StepCardUi.wood("", 16)
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.custom_minimum_size.x = 150
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_label)
-	_tip_go = StepCardUi.go_button("Ir", _go_from_tip)
-	row.add_child(_tip_go)
+	_build_hint("WeekTutorialHint", "TutorialAccept", _accept_balloon)
+	_hint.show()
 	# "Pular" discreto (pílula amarela pequena, alvo 44): o único destaque da tela é a mão.
 	_skip = ItemUi._action_button("Pular", true, 78.0, _skip_current)
 	_skip.text = "Pular"
@@ -92,24 +62,32 @@ func _ready() -> void:
 	_skip.name = "TutorialSkip"
 	_skip.custom_minimum_size.x = 78
 	add_child(_skip)
+	_build_hand(self)
+	var strip := _strip_of(main)
+	if strip != null:
+		strip.voice_next.connect(func() -> void:
+			if _voice_owner == self and visible: _accept_balloon())
+	visibility_changed.connect(_on_visibility_changed)
 	hide()
+
+
+## Saiu de cena: a fala e o botão pulsando saem junto, na hora.
+func _on_visibility_changed() -> void:
+	if not visible:
+		_press_at = Vector2.INF
+		_hush(main)
+		_guide_care("")
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
-	var intro := is_instance_valid(main.get("_intro"))
-	var blocked: bool = (main.call("story_card_pending") and not intro) or CardViewer.is_open() or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
+	# A chegada cuida de si (fala e mãozinha próprias).
+	var blocked: bool = is_instance_valid(main.get("_intro")) or bool(main.call("story_card_pending")) or CardViewer.is_open() \
+		or AlbumTutorial.is_active() or LessonGuide.is_active() or _fishing_busy() \
 		or CookTogether.current() != null  # o minigame ensina sozinho: a fala da lição não aparece por cima dele
 	if blocked:
 		hide()
 		return
-	if _waiting_tiro:
-		# Depois do carinho: o próximo balão só vem quando o Tiro levanta e volta ao descanso.
-		_wait_tiro -= delta
-		if _wait_tiro > 0.0 or PetAnimator.home_petting():
-			hide()
-			return
-		_waiting_tiro = false
 	# Depois de um cuidado (comendo, banho, bola): a próxima lição só aparece quando a animação acaba e o Tiro
 	# descansa um instante. A lição que já está na tela (no meio dos passos) continua.
 	# Com uma folha aberta o jogador já está agindo (ex.: "Ele já comeu?"): a lição dela aparece na hora.
@@ -125,28 +103,21 @@ func _process(delta: float) -> void:
 			return
 	if _elapsed >= 0.08:
 		_elapsed = 0.0
-		_pick(intro)
+		_pick()
 	if not visible:
 		return
 	if active == "fetch" and is_instance_valid(YardPlay.current) and not YardPlay.current.result.is_empty():
 		finish("fetch")
 		hide()
 		return
-	if _watch_sequence():
-		return
 	var target := _anchor_rect
 	if not target.has_area():
 		hide()
 		return
-	_layout_week(target, delta)
+	_layout_week(target)
 
 
-func _pick(intro: bool) -> void:
-	if intro:
-		var arrival: Dictionary = Database.week_tutorials[0]
-		var index := mini(int(GameState.week.tutorial.get("arrival_step", 0)), arrival.steps.size() - 1)
-		_present(arrival, index, arrival.steps[index].target)
-		return
+func _pick() -> void:
 	# A semana acaba no Dentinhos; só as lições marcadas `"late": true` (Praça e mata) seguem depois disso.
 	var late_phase := GameState.growth.phase_index() >= GameState.growth.phase_index("teething")
 	if not enrolled():
@@ -422,85 +393,75 @@ func _present(lesson: Dictionary, index: int, anchor: String) -> void:
 		active = lesson.id
 		step = index
 		_shown = lesson
-		_enter_sequence_step()
-		_update_copy()
-		if active != "arrival":
-			var data := record(active)
-			var new_step := maxi(int(data.get("step", -1)), index)
-			if new_step != int(data.get("step", -1)) or GameState.week.tutorial.get("resume", "") != active:
-				data.step = new_step
-				var dock := FarmDock.current()
-				if active == "garden" and index == 1 and dock != null:
-					data.plot = dock.plot_index
-				GameState.week.tutorial[active] = data
-				if lesson.has("resume"):
-					GameState.week.tutorial.resume = active
-				Events.week_tutorial_changed.emit()
+		_label.text = _say()
+		var data := record(active)
+		var new_step := maxi(int(data.get("step", -1)), index)
+		if new_step != int(data.get("step", -1)) or GameState.week.tutorial.get("resume", "") != active:
+			data.step = new_step
+			var dock := FarmDock.current()
+			if active == "garden" and index == 1 and dock != null:
+				data.plot = dock.plot_index
+			GameState.week.tutorial[active] = data
+			if lesson.has("resume"):
+				GameState.week.tutorial.resume = active
+			Events.week_tutorial_changed.emit()
 	show()
 
 
-func _update_copy() -> void:
-	var guided := _shown.has("steps")
-	var pointing: bool = _shown.get("point", false)  # balão que também aponta (anel + mão) para a aba, sem escurecer a tela
-	var speaking := guided and _shown.has("npc")  # passo guiado com a fala de um personagem (o tour da casa)
-	_veil.visible = guided or pointing
-	_balloon.visible = _shown.format == "balloon" or speaking
-	_hint.visible = (guided and not speaking) or _shown.format in ["tip", "list"]
-	var tip: bool = _shown.format == "tip"
-	_tip_go.visible = tip or _shown.format == "list"
-	_label.text = str(_shown.steps[step].say) if guided else str(_shown.get("say", _shown.text))
-	# A abertura é só gesto: a fala fica no cartão da Laís, aqui só a mão (sem balão e sem véu).
-	var arrival := guided and active == "arrival"
-	if arrival:
-		_hint.hide()
-	# Passo com gesto sobre o Tiro (esfregar, jogar, arrastar a comida): sem véu, para ele aparecer limpo.
-	var clear := guided and (arrival or _veil_free(_shown.steps[step]))
-	for rect: ColorRect in _rects:
-		rect.color.a = 0.0 if (pointing or clear) else 0.5
-	_skip.visible = active != "arrival"
-	_skip.custom_minimum_size.x = 110.0 if active == "cook" else 78.0
-	_skip.text = "Pular guia" if active == "cook" else "Pular"
-	var skip_caption := _skip.find_child("Caption", false, false) as Label
-	if skip_caption != null:
-		skip_caption.text = _skip.text
-	if _balloon.visible:
-		_balloon.queue_free()
-		remove_child(_balloon)
-		_build_balloon(self, str(_shown.npc))
-		_balloon_label.text = str(_shown.steps[step].say) if speaking else str(_shown.say)
-		_accept = StepCardUi.go_button("Entendi", _accept_balloon)
-		_accept.name = "TutorialAccept"
-		_accept.visible = not speaking or str(_shown.steps[step].get("advance", "")) == "tap"
-		_balloon.add_child(_accept)
-		move_child(_skip, -1)
+func _say() -> String:
+	return str(_shown.steps[step].say) if _shown.has("steps") else str(_shown.get("say", _shown.text))
 
 
-func _layout_week(target: Rect2, delta: float) -> void:
+## Fala só de leitura: termina no "Entendi" (ou tocando no que ela aponta).
+func _needs_ok() -> bool:
+	return str(_shown.get("format", "")) == "balloon" or (_shown.has("steps") and str(_shown.steps[step].get("advance", "")) == "tap")
+
+
+func _layout_week(target: Rect2) -> void:
 	var screen := get_viewport_rect().size
-	if _veil.visible:
-		var extra := Rect2()
-		if _shown.has("steps") and _shown.steps[step].has("also"):
-			extra = _target(str(_shown.steps[step].also))
-		_layout_focus(target, screen, extra)
-		var points := _gesture(target, str(_shown.steps[step].get("gesture", "tap"))) if _shown.has("steps") else [target.get_center() + Vector2(-7, 12), target.get_center()]
-		if _shown.has("steps") and str(_shown.steps[step].get("advance", "")) == "tap":
-			_hand.visible = false  # o toque é no "Entendi" do balão, não no destaque
-		elif active == "wish" and step == 1:
-			_hand.visible = false  # cartão aberto: a fala pede para tocar fora dele, não no cartão
-		else:
-			_guide_hand(delta, points[0], points[1])
-	var bubble: Control = _balloon if _balloon.visible else _hint
-	var width := minf(320.0, screen.x - 28.0)
-	if bubble == _hint:
-		width = minf(280.0, width)
-	bubble.size.x = width
-	var height := bubble.get_combined_minimum_size().y
-	# O balão e o Pular desviam do alvo e, no desejo, do cartão inteiro (o pedido nunca fica escondido atrás da fala).
+	var tile := _anchor_name if _anchor_name in CARE_BUTTONS else ""
+	# No quarto (botões de cuidado e pratos da roda) quem chama é a peça e a mãozinha, sem contorno.
+	_layout_focus(Rect2() if tile != "" or _anchor_name.begins_with("Care_") else target, screen)
+	_guide_care(tile)
+	if (_needs_ok() and _shown.format != "balloon") or (active == "wish" and step == 1):
+		_hand.rest()  # leitura (ou cartão aberto: a fala pede para tocar fora dele): sem gesto para mostrar
+	else:
+		_show_gesture(target)
+	var bubble_rect: Rect2
+	if _shown.has("steps") and bool(_shown.steps[step].get("mute", false)):
+		# O próprio botão já diz tudo (ex.: "Crescer!"): só a mãozinha.
+		_hush(main)
+		_hint.hide()
+	elif _strip_free(main):
+		var strip := _strip_of(main)
+		_hint.hide()
+		_speak(strip, str(_shown.get("npc", "lais")), _say(), "next" if _needs_ok() else "")
+		bubble_rect = strip.get_global_rect()
+	else:
+		_hush(main)
+		bubble_rect = _place_hint(target, screen)
+	_place_skip(target, bubble_rect, screen)
+
+
+## O balãozinho fica perto do alvo, sem cobri-lo.
+func _place_hint(target: Rect2, screen: Vector2) -> Rect2:
+	_hint.show()
+	_accept.visible = _needs_ok()
+	var width := minf(280.0, screen.x - 28.0)
+	_hint.size.x = width
+	var height := _hint.get_combined_minimum_size().y
+	# O balão desvia do alvo e, no desejo, do cartão inteiro (o pedido nunca fica escondido atrás da fala).
 	var avoid := target
 	if active == "wish":
 		var wish_card := _control_rect("WishCard")
 		if wish_card.has_area():
 			avoid = avoid.merge(wish_card)
+	# Na tábua do fogão a fala sobe para cima dela: o nome e os ingredientes do prato ficam à vista.
+	if _anchor_name == "TogetherButton":
+		for part: String in ["DetailName", "DetailTime"]:
+			var piece := _control_rect(part)
+			if piece.has_area():
+				avoid = avoid.merge(piece)
 	var y := avoid.position.y - height - 14.0
 	if y < 58.0 or avoid.size.y > screen.y * 0.65:
 		y = avoid.end.y + 14.0
@@ -510,18 +471,32 @@ func _layout_week(target: Rect2, delta: float) -> void:
 	# a fala vai embaixo dela quando cabe, para não cobrir o jogo.
 	if _minigame() and target.end.y + 14.0 + height <= screen.y - 12.0:
 		y = target.end.y + 14.0
-	if active == "arrival":
-		y = minf(y, screen.y - 275.0)
 	if (active.begins_with("home_") or active in ["place_stove", "bowl"]) and _sheet_open():
 		# Com uma folha aberta o balão (e o Pular) ficam acima dela, sem cobrir o texto do cartão.
 		var panel := main.get_node("Sheet").get_node("Panel") as Control
 		y = clampf(panel.get_global_rect().position.y - height - 8.0, 64.0, y)
-	bubble.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
-	bubble.size = Vector2(width, height)
+	# Com a janela de compra aberta o balão fica acima dela: não cobre o que ela mostra.
+	var purchase := PurchaseCard.current()
+	if purchase != null:
+		y = clampf(purchase.frame.get_global_rect().position.y - height - 8.0, 64.0, y)
+	_hint.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
+	_hint.size = Vector2(width, height)
+	return Rect2(_hint.position, _hint.size)
+
+
+## Sem "Pular" no primeiro dia nem na aba do Tiro: lá é só fazer.
+func _place_skip(target: Rect2, bubble_rect: Rect2, screen: Vector2) -> void:
+	_skip.visible = int(_shown.day) != 1 and not (str(main.get("_current_screen")) == "pet" and not _sheet_open())
+	if not _skip.visible:
+		return
 	_skip.size = _skip.get_combined_minimum_size()
-	var bubble_rect := Rect2(bubble.position, bubble.size)
+	var avoid := target
+	if active == "wish":
+		var wish_card := _control_rect("WishCard")
+		if wish_card.has_area():
+			avoid = avoid.merge(wish_card)
 	var faces := _control_rect("NpcRow")  # rostos de personagem (canto de cima à direita)
-	var needs := _target("CareRow")  # a fileira dos cuidados
+	var needs := _care_row_rect()  # a fileira dos cuidados
 	var world_pill := _control_rect("MapButton")
 	var places_button := _control_rect("PlacesButton")
 	var sw := _skip.size.x
@@ -552,6 +527,12 @@ func _layout_week(target: Rect2, delta: float) -> void:
 	_skip.position = Vector2(best.x, clampf(best.y, 10.0, screen.y - sh - 12.0))
 
 
+func _guide_care(tile: String) -> void:
+	var tray := main.find_child("CareTray", true, false)
+	if tray != null:
+		tray.call("set_guided", tile)
+
+
 ## Retângulos dos textos da folha/painel aberto (o Pular não cobre título, tempo nem nome do cartão apontado).
 func _text_rects_under_layer() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
@@ -574,37 +555,30 @@ func _text_rects_under_layer() -> Array[Rect2]:
 	return rects
 
 
-func _gesture(rect: Rect2, style: String) -> Array:
+## A mãozinha faz o gesto do passo.
+func _show_gesture(rect: Rect2) -> void:
 	var center := rect.get_center()
+	var style := str(_shown.steps[step].get("gesture", "tap")) if _shown.has("steps") else "tap"
 	match style:
 		"plot":
 			var plot := _target("@plot", true)
-			return [center, plot.get_center() if plot.has_area() else center + Vector2(0, -100)]
+			_guide_hand(center, plot.get_center() if plot.has_area() else center + Vector2(0, -100))
 		"feed":
+			var head: Rect2 = main.find_child("PetScreen", true, false).call("head_rect")  # solta a comida na cabeça dele
+			_guide_hand(center, head.get_center() + Vector2(0, DragGhost.LIFT))
+		"throw":
 			var pet := main.find_child("PetScreen", true, false)
-			var head: Rect2 = pet.call("head_rect")  # solta a comida na cabeça dele
-			return [center, head.get_center() + Vector2(0, DragGhost.LIFT)]
-		"slide": return [center - Vector2(36, 0), center + Vector2(42, 0)] if active != "fetch" and active != "name" else [center, center + Vector2(18, -60)]
-		"up": return [center + Vector2(0, 42), center - Vector2(0, 36)]
-		"down": return [center - Vector2(0, 36), center + Vector2(0, 42)]
-		"serve": return [center - Vector2(60, 40), center + Vector2(60, 42)]
-		"circle":
-			var angle := _demo_time * 2.6
-			var p := center + Vector2.from_angle(angle) * rect.size.x * 0.48
-			return [p, p]
-		"hold": return [center, center]
-		"rub":
-			# Esfregando a cabeça da caixinha: vai e volta sobre ela.
-			var p := center + Vector2(sin(_demo_time * 7.0) * minf(rect.size.x * 0.3, 44.0), 0.0)
-			return [p, p]
+			_guide_hand(center, Vector2(get_viewport_rect().size.x * 0.5 + 106.0, float(pet.call("head_top")) + 120.0))
+		"slide":
+			if active == "fetch":
+				_guide_hand(center, center + Vector2(18, -60))
+			else:
+				_guide_hand(center - Vector2(36, 0), center + Vector2(42, 0))
+		"up": _guide_hand(center + Vector2(0, 42), center - Vector2(0, 36))
 		"scrub":
-			# Da esponja até as costas do Tiro, esfregando de um lado para o outro.
-			var pet := main.find_child("PetScreen", true, false)
-			var back: Rect2 = pet.call("back_rect")
-			var wobble := Vector2(sin(_demo_time * 7.0) * 26.0, 0.0)
-			var from := center if str(_shown.steps[step].target) != "@tiro" else back.get_center() + Vector2(-26, 0)
-			return [from, back.get_center() + wobble]
-	return [center + Vector2(-7, 12), center]
+			var back: Vector2 = (main.find_child("PetScreen", true, false).call("back_rect") as Rect2).get_center()
+			_hand.rub(back if str(_shown.steps[step].target) == "@tiro" else center, back)
+		_: _hand.tap(center)
 
 
 func _target(anchor: String, behind: bool = false) -> Rect2:
@@ -612,8 +586,6 @@ func _target(anchor: String, behind: bool = false) -> Rect2:
 		return Rect2()
 	if anchor.begins_with("@"):
 		return _special_target(anchor.trim_prefix("@"), behind)
-	if anchor == "CareRow":
-		return _care_row_rect()
 	var rect := _control_rect(anchor)
 	if anchor == "QuantityRow" and rect.has_area():
 		var sell := _control_rect("SellSelected")
@@ -850,7 +822,7 @@ func _card_closed(skipped: bool, lesson: Dictionary) -> void:
 
 
 func _skip_current() -> void:
-	if active != "" and active != "arrival":
+	if active != "":
 		_finish_extra(_shown)
 		finish(active, true)
 		hide()
@@ -864,43 +836,28 @@ func _accept_balloon() -> void:
 	hide()
 
 
-## Passos com `gesture` sobre o Tiro rodam sem véu cinza (só a mão e o balão); `"veil": false` faz o mesmo em qualquer passo.
-func _veil_free(step_data: Dictionary) -> bool:
-	return str(step_data.get("gesture", "")) in ["scrub", "rub", "up", "feed", "hold"] or step_data.get("veil", true) == false
-
-
-## Ao entrar num passo da sequência que espera um carinho, guarda quantos carinhos já existiam.
-func _enter_sequence_step() -> void:
-	if not (_shown.get("sequence", false) and _shown.has("steps")):
+## Tocar no que uma fala de leitura aponta vale como o "Entendi" (o toque segue para o jogo).
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT or not visible or not _needs_ok():
 		return
-	if str(_shown.steps[step].get("advance", "")) != "pet":
-		return
-	var data := record(str(_shown.id))
-	if not data.has("pet_base") or int(data.get("pet_seq", -1)) != step:
-		data.pet_base = GameState.progress.stat("pet")
-		data.pet_seq = step
-		GameState.week.tutorial[str(_shown.id)] = data
+	if click.pressed:
+		_press_at = click.position if _anchor_rect.has_point(click.position) else Vector2.INF
+	elif _press_at.is_finite():
+		if click.position.distance_to(_press_at) < 12.0:
+			_accept_tapped.call_deferred(active, step)
+		_press_at = Vector2.INF
 
 
-## Avança o passo que depende de um acontecimento do jogo. Devolve true se avançou.
-func _watch_sequence() -> bool:
-	if active == "" or not visible or not (_shown.get("sequence", false) and _shown.has("steps")):
-		return false
-	if str(_shown.steps[step].get("advance", "")) != "pet":
-		return false
-	if GameState.progress.stat("pet") > int(record(active).get("pet_base", 1 << 30)):
-		_next_sequence_step()
-		_waiting_tiro = true
-		_wait_tiro = TIRO_SETTLE
-		return true
-	return false
+func _accept_tapped(id: String, at: int) -> void:
+	if active == id and step == at and not record(id).get("done", false):
+		_accept_balloon()
 
 
 func _next_sequence_step() -> void:
 	var data := record(active)
 	var next := int(data.get("seq", 0)) + 1
 	data.seq = next
-	data.erase("pet_base")
 	GameState.week.tutorial[active] = data
 	if next >= _shown.steps.size():
 		_finish_extra(_shown)
@@ -910,13 +867,12 @@ func _next_sequence_step() -> void:
 		_reset_hand()
 	hide()
 	Events.week_tutorial_changed.emit()
-	Events.state_changed.emit()  # o botão Cuidar e a pílula do passo se atualizam com o tour
+	Events.state_changed.emit()
 
 
-## Lições que dão um objetivo ao terminar (ou ao pular): o tour da casa nova, o da Praça e o da régua de coragem.
+## Lições que dão um objetivo ao terminar (ou ao pular): o passeio pela Praça e as lições do Para crescer.
 func _finish_extra(lesson: Dictionary) -> void:
 	match str(lesson.get("finish", "")):
-		"home_tour": GameState.finish_home_tour()
 		"park_tour": GameState.finish_park_tour()
 		"courage_tour": GameState.finish_courage_tour()
 		"growth_tour": GameState.finish_growth_tour()

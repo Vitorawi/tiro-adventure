@@ -9,6 +9,7 @@ const SIZE := Vector2(46.0, 82.0)
 const TIP := Vector2(27.0, 3.0)  ## a ponta do dedo dentro do desenho
 const LATE := 0.65  ## espera depois que o passo começa
 const BACK := 2.4  ## espera depois que a pessoa solta o dedo
+const ROOM := 62.0  ## altura que a mão precisa abaixo do ponto; sem ela (abas), a mão vem de cima, apontando para baixo
 
 ## Quadros de cada gesto: duração, momentos, deslocamento (x, y), escala e transparência.
 const TAP := [1.5, [0.0, 0.2, 0.42, 0.62, 0.9, 1.0],
@@ -116,6 +117,7 @@ func _process(delta: float) -> void:
 	if not from.is_finite() or not to.is_finite():
 		if visible: hide()
 		return
+	rotation = PI if kind == "tap" and from.y + ROOM > get_viewport_rect().size.y else 0.0
 	if Motion.reduced:
 		_pose(from, 1.0, 1.0)
 	else:
@@ -132,7 +134,8 @@ func _draw_gesture(from: Vector2, to: Vector2) -> void:
 	match kind:
 		"tap":
 			var p := _phase(float(TAP[0]))
-			_pose(from + (HomeAnim.keys(TAP[1], TAP[2], p) as Vector2), HomeAnim.keys(TAP[1], TAP[3], p), HomeAnim.keys(TAP[1], TAP[4], p))
+			var way: Vector2 = HomeAnim.keys(TAP[1], TAP[2], p)
+			_pose(from + way.rotated(rotation), HomeAnim.keys(TAP[1], TAP[3], p), HomeAnim.keys(TAP[1], TAP[4], p))
 		"pat":
 			var p := _phase(PAT_TIME)
 			var d := _width

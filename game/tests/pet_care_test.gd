@@ -373,7 +373,7 @@ func _run() -> void:
 	sprite.gui_input.emit(touch)
 	pet.call("hold_tick", 1.3)
 	var feedback: Label = pet.find_child("MoodLabel", true, false)
-	check("Momento de Coragem!" in feedback.text, "carinho anuncia momento real")
+	check(int(state.get("growth").phase_moments.brave) == 1 and not "Momento" in feedback.text, "carinho conta sem o Tiro falar texto de sistema")
 	state.get("dog").needs.happiness = 100.0
 	pet.call("hold_end")
 	pet.set("_last_pet_feedback", -10.0)
@@ -415,7 +415,7 @@ func _test_play_feedback() -> void:
 	state.get("growth").phase_moments.smart = 0
 	tap("ball")
 	var mood: Label = pet.find_child("MoodLabel", true, false)
-	check(mood.text.begins_with("Momento de Esperteza"), "brincar anuncia o ganho nomeado")
+	check(int(state.get("growth").phase_moments.smart) == 1 and not "Momento" in mood.text, "brincar conta sem o Tiro falar texto de sistema")
 	tap("ball")
 	check("satisfeito" in mood.text, "brincadeira satisfeita explica ausência de momento")
 	pet.call("_refresh")

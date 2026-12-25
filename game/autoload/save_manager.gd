@@ -327,15 +327,21 @@ func _save_settings() -> void:
 
 
 ## Dica visual para o HTML, sempre do slot padrão. O progresso continua só no save.
+## "arrived" = ainda recém-chegado, mas já saiu da caixinha: a abertura não mostra mais a caixa fechada.
 func loading_preview_phase() -> String:
 	var phase := "newborn"
+	var out_of_box := false
 	if default_slot == active_slot:
 		phase = GameState.growth.phase
+		out_of_box = GameState.progress.seen.has("intro")
 	elif FileAccess.file_exists(slot_path(default_slot)):
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(slot_path(default_slot)))
 		if data is Dictionary and int(data.get("save_version", 0)) == SAVE_VERSION:
 			phase = str(data.get("state", {}).get("growth", {}).get("phase", "newborn"))
-	return phase if phase in ["newborn", "puppy", "teething", "explorer", "young", "adult"] else "newborn"
+			out_of_box = data.get("state", {}).get("progression", {}).get("seen", {}).has("intro")
+	if phase in ["puppy", "teething", "explorer", "young", "adult"]:
+		return phase
+	return "arrived" if out_of_box else "newborn"
 
 
 func _sync_loading_preview() -> void:

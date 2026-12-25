@@ -34,6 +34,8 @@ func capture(id: String) -> void:
 	root.get_texture().get_image().save_png(folder.path_join("%s_%d.png" % [id, root.size.x]))
 
 func _run() -> void:
+	for key: String in ["auto_claim", "claim_sheet"]:
+		root.get_node("Database").quests.welcome.erase(key)  # aqui se mede o "Pegar" do welcome; no jogo ele se entrega sozinho
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
 	saver.free()

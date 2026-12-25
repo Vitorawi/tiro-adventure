@@ -29,6 +29,12 @@ const RING_WIDTH := 4.6
 const RING_LIT := Color("ffb92e")
 const RING_READY := Color("8fdc3f")
 const RING_OFF := Color("8a5a38")
+## Voo da estrela do Tiro até o rostinho (o `fly` do protótipo).
+const STAR_SIZE := 40.0
+const STAR_MS := 720.0
+const STAR_CURVE := [0.45, 0.05, 0.55, 0.95]
+## Na primeira refeição o rostinho chega pulando antes de a estrela sair.
+const FACE_IN_MS := 420.0
 
 var coins_label: Label
 var coins_pill: Control
@@ -46,6 +52,9 @@ var _ring_need := 0
 var _ring_ready := false
 var _ring_phase := -1
 var _ring_shown := false
+var _ring_lit := 0  # quantos pedacinhos já acenderam (um novo só acende quando a estrela chega)
+var _face_known := false  # o primeiro `refresh` não anima o rostinho
+var _star: TextureRect
 var _count_pill: Panel
 var _count_label: Label
 var _sparks: Array[TextureRect] = []
@@ -228,7 +237,8 @@ func row2_right_used() -> bool:
 
 ## Atualiza retrato, anel do crescimento e moedas. `animate` falso = só põe os valores (primeira vez).
 func refresh(animate: bool = true) -> void:
-	_refresh_ring(animate)
+	var arrived := _refresh_face(animate)
+	_refresh_ring(animate, FACE_IN_MS + 300.0 if arrived else 0.0)
 	_refresh_head()
 	var coins: bool = GameState.ato2_done()  # sem moedas nos Atos 1 e 2: a pílula aparece no capítulo 2
 	coins_pill.visible = coins
@@ -238,8 +248,21 @@ func refresh(animate: bool = true) -> void:
 	_set_coins(GameState.coins, animate)
 
 
-## O anel só é redesenhado quando a conta muda; passo novo dá o pulinho e as faíscas.
-func _refresh_ring(animate: bool) -> void:
+## O rostinho só existe depois da primeira refeição (ou já Filhotinho) e chega com um pulo. Devolve true se chegou agora.
+func _refresh_face(animate: bool) -> bool:
+	var there := GameState.progress.stat("feed") > 0 or GameState.growth.phase_index() > 0
+	var arrived := there and not avatar_button.visible and _face_known and animate and not Motion.reduced
+	avatar_button.visible = there
+	_face_known = true
+	if arrived:
+		_anim.run(&"face", FACE_IN_MS, func(p: float) -> void:
+			avatar_button.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.7, 1.0], [0.0, 1.2, 1.0], p)))
+	return arrived
+
+
+## O anel só é redesenhado quando a conta muda; passo novo manda uma estrela do Tiro (se ele está à vista), que acende
+## o pedacinho com o pulinho e as faíscas.
+func _refresh_ring(animate: bool, delay: float = 0.0) -> void:
 	var info := GameState.growth_info()
 	var need: int = info.requirements.size() if not info.next.is_empty() else 0
 	var have: int = need - GrowthUi.missing(info) if need > 0 else 0
@@ -253,13 +276,53 @@ func _refresh_ring(animate: bool) -> void:
 	_ring_ready = ready
 	_ring_phase = phase
 	_ring_shown = true
-	_ring.queue_redraw()
 	_count_pill.visible = need > 0
-	_count_label.text = "%d/%d" % [have, need] if need > 0 else ""
-	if rose and animate and not Motion.reduced:
-		_anim.run(&"face", 520, func(p: float) -> void:
-			avatar_button.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.33, 0.66, 1.0], [1.0, 1.28, 0.95, 1.0], p)))
-		SpeakerStrip.sparks(avatar_button, _anim, _sparks, Vector2(31.0, 31.0), 54.0)
+	var pet := _pet_in_view() if rose and animate and not Motion.reduced else null
+	if pet != null:
+		_fly_star(pet, delay)
+	else:
+		_anim.stop(&"star")
+		if _star != null:
+			_star.hide()
+		_light(rose and animate and not Motion.reduced)
+
+
+func _light(pop: bool) -> void:
+	_ring_lit = _ring_have
+	_ring.queue_redraw()
+	_count_label.text = "%d/%d" % [_ring_lit, _ring_need] if _ring_need > 0 else ""
+	if not pop:
+		return
+	_anim.run(&"face", 520, func(p: float) -> void:
+		avatar_button.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.33, 0.66, 1.0], [1.0, 1.28, 0.95, 1.0], p)))
+	SpeakerStrip.sparks(avatar_button, _anim, _sparks, Vector2(31.0, 31.0), 54.0)
+
+
+func _pet_in_view() -> Control:
+	var pet := get_parent().find_child("PetScreen", true, false) as Control
+	return pet if pet != null and pet.is_visible_in_tree() and is_visible_in_tree() else null
+
+
+func _fly_star(pet: Control, delay: float) -> void:
+	if _star == null:
+		_star = TextureRect.new()
+		_star.name = "HudStar"
+		_star.texture = load(HomeUi.DIR + "step_sparkle.png")
+		_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_star.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_star.size = Vector2.ONE * STAR_SIZE
+		_star.pivot_offset = _star.size / 2.0
+		_star.z_index = 4
+		add_child(_star)
+	var from := Vector2(pet.global_position.x + pet.size.x / 2.0, float(pet.call("head_top")) + 60.0)
+	var way := avatar_button.get_parent_control().global_position + FACE_POS + Vector2.ONE * FACE / 2.0 - from
+	var middle := Vector2(way.x * 0.4, minf(way.y * 0.4, 0.0) - 46.0)
+	_anim.run(&"star", STAR_MS, func(p: float) -> void:
+		_star.visible = p > 0.0 and p < 1.0
+		_star.global_position = from - _star.size / 2.0 + (HomeAnim.keys([0.0, 0.45, 1.0], [Vector2.ZERO, middle, way], p) as Vector2)
+		_star.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 1.0], [0.4, 1.25, 0.55], p)), STAR_CURVE, delay, _light.bind(true))
 
 
 ## Um pedacinho por passo, começando em cima (o `ring` do protótipo). Sem próxima fase: anel inteiro dourado.
@@ -274,7 +337,7 @@ func _draw_ring() -> void:
 	for i in _ring_need:
 		var from := -PI / 2.0 + (i * (piece + gap) + gap / 2.0) / RING_RADIUS
 		var to := from + piece / RING_RADIUS
-		var color := (RING_READY if _ring_have >= _ring_need else RING_LIT) if i < _ring_have else RING_OFF
+		var color := (RING_READY if _ring_lit >= _ring_need else RING_LIT) if i < _ring_lit else RING_OFF
 		_ring.draw_arc(centre, RING_RADIUS, from, to, maxi(4, int(72.0 / _ring_need) + 2), color, RING_WIDTH, true)
 		if _ring_need <= 8:  # pontas redondas
 			for angle: float in [from, to]:

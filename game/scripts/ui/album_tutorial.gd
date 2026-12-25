@@ -129,7 +129,8 @@ func _go(next: String) -> void:
 		_balloon_label.text = SAY[next]
 	if next == "version":
 		_best = viewer.level
-	_hand.visible = next == "tilt"
+	if next != "tilt":
+		_hand.rest()
 	_stamp.visible = next == "reroll" or next == "upgrade"
 	_strike.visible = false
 	if _stamp.visible:
@@ -190,7 +191,7 @@ func _process(delta: float) -> void:
 					_go("version")
 			elif viewer.tilt.length() >= DRAG_NEEDED:
 				_wait = AFTER_TILT
-				_hand.visible = false
+				_hand.rest()
 		"version":
 			if _wait > 0.0:
 				_wait -= delta
@@ -205,7 +206,7 @@ func _process(delta: float) -> void:
 	_layout()
 	if phase == "tilt":
 		var center := target_rect().get_center()
-		_guide_hand(delta, center - Vector2(40, 0), center + Vector2(40, 0))
+		_guide_hand(center - Vector2(40, 0), center + Vector2(40, 0))
 
 
 ## Espera a fila modal esvaziar e a tela do Álbum estar de pé; sem o Álbum aberto, desiste.
@@ -253,7 +254,7 @@ func _build_layer() -> void:
 	_arrow.name = "TutorialArrow"
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil.add_child(_arrow)
-	_build_hand()
+	_build_hand(_veil)
 	_stamp = PanelContainer.new()
 	_stamp.name = "TutorialStamp"
 	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -169,16 +169,14 @@ func _run() -> void:
 	state.pet()
 	await frames(3)
 	var notice: PanelContainer = main.find_child("MomentNotice", true, false)
-	check(notice.visible and (main.find_child("MomentText", true, false) as Label).text == "Momento de Coragem!", "aviso Momento de Coragem!")
+	# Nada de texto: só o ícone do pilar voa até o rostinho no alto (`Notice.fly_to_avatar`).
+	check(int(state.growth.phase_moments.brave) == 1 and not notice.visible, "momento de Coragem conta sem abrir aviso")
 	await create_timer(0.7).timeout
 	await shot("moment_notice")
-	await create_timer(1.2).timeout
-	check(not notice.visible, "aviso some sozinho")
-	# Momento vindo de passeio, mundo ou desejo usa o mesmo aviso.
 	events.moment_gained.emit("smart", "wish:play")
 	await frames(3)
-	check(notice.visible and (main.find_child("MomentText", true, false) as Label).text == "Momento de Esperteza!", "aviso também para momento do desejo")
-	await create_timer(1.4).timeout
+	check(not notice.visible, "nem o momento do desejo")
+	await create_timer(0.6).timeout
 	Motion.reduced = true
 
 	# --- Atender some com o balão ---
@@ -199,13 +197,22 @@ func _run() -> void:
 	check(main.find_child("WishCard", true, false) == null, "cartão fechou")
 
 	# --- Painel de crescimento e caderninho: bolinhas e de onde vêm ---
+	# A primeira fase que pede Coragem em bolinhas é a do Mocinho.
+	state.growth.phase = "explorer"
 	state.growth.phase_moments = {"brave": 2, "smart": 0, "coat": 0}
 	state._changed()
+	var brave_need := 0
+	for row: Dictionary in state.growth_info().requirements:
+		if str(row.id) == "pillars": brave_need = int(row.need)
 	var panel: Control = load("res://scripts/ui/growth_ui.gd").panel()
 	events.sheet_requested.emit("Crescimento", panel)
 	await frames(10)
 	var dots := panel.find_child("GrowthDots_brave", true, false)
-	check(dots != null and dots.get_child_count() == 3, "Coragem pede 3 bolinhas")
+	check(dots != null and brave_need > 2 and dots.get_child_count() == brave_need, "Coragem em bolinhas: %d" % brave_need)
+	if dots == null:
+		print("CARE UI TEST: FAIL")
+		quit(1)
+		return
 	var filled := 0
 	for dot: Node in dots.get_children():
 		if bool(dot.get_meta("filled", false)): filled += 1
@@ -223,7 +230,7 @@ func _run() -> void:
 	check(cares.find_child("OriginGo_walk", true, false) != null, "fonte com lugar tem Ir")
 	check(cares.find_child("PetGrowthHint", true, false) == null and cares.find_child("PlayGrowthHint", true, false) == null, "sem texto de recarga")
 	var dots_brave := cares.find_child("PillarDots_brave", true, false)
-	check(dots_brave != null and dots_brave.get_child_count() == 3, "caderninho: Coragem em bolinhas")
+	check(dots_brave != null and dots_brave.get_child_count() == brave_need, "caderninho: Coragem em bolinhas")
 	await shot("cares")
 	events.sheet_close_requested.emit()
 	await frames(10)

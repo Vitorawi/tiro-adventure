@@ -50,6 +50,7 @@ var _pointed_item := ""
 var _ghost: TextureRect
 var _known: Dictionary = {}
 var _asking := ""
+var _guided := ""  # o botão da lição que está falando
 var _asleep := false
 var _row_ready := false
 
@@ -908,8 +909,11 @@ func _refresh_row() -> void:
 		else:
 			anim.stop([tile.get_instance_id(), ^"position:x"])  # uma animação antiga para outro lugar não continua
 		tile.set_level(_level_of(tile))
-		tile.set_hot(str(tile.name) == _asking and not GameState.dog.sleeping)
-	# Antes da caixinha tudo aparece pela regra "save sem caixinha": não conta como já visto.
+		tile.set_hot(str(tile.name) == (_guided if _guided != "" else _asking) and not GameState.dog.sleeping)
+	# Antes da caixinha tudo aparece pela regra "save sem caixinha": não conta como já visto, para cada botão
+	# chegar pulando no passo dele.
+	if GameState.progress.stat("arrival_box") == 0:
+		_known.clear()
 	if GameState.progress.stat("arrival_box") > 0 or count > 0:
 		_row_ready = true
 
@@ -917,9 +921,21 @@ func _refresh_row() -> void:
 ## Só o botão do pedido atual pulsa ("" = nenhum).
 func set_asking(tile_name: String) -> void:
 	_asking = tile_name
+	_sync_hot()
+
+
+## A lição aponta um botão: é ele que pulsa.
+func set_guided(tile_name: String) -> void:
+	if tile_name == _guided:
+		return
+	_guided = tile_name
+	_sync_hot()
+
+
+func _sync_hot() -> void:
 	for child: Node in _row.get_children():
 		var tile := child as CareTile
-		if tile != null: tile.set_hot(str(tile.name) == _asking and not GameState.dog.sleeping)
+		if tile != null: tile.set_hot(str(tile.name) == (_guided if _guided != "" else _asking) and not GameState.dog.sleeping)
 
 
 ## A roda abre: os botões saem de cena.

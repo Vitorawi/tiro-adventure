@@ -1,5 +1,7 @@
 {
   "welcome": {
+    "auto_claim": true,
+    "claim_sheet": false,
     "npc": "lais",
     "name": "Conhecer a casa nova",
     "dialogue": "Esta é a casa nova do Tiro. Vem, eu te mostro tudo.",
@@ -70,6 +72,7 @@
     }
   },
   "lais_play": {
+    "auto_claim": true,
     "npc": "lais",
     "name": "Hora de brincar",
     "dialogue": "Agora ele quer brincar!",

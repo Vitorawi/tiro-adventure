@@ -196,9 +196,8 @@ func _ready() -> void:
 	_hud.next_step.visibility_changed.connect(_sync_strip_room)
 	show_screen(&"pet")
 	# Jogo novo: a Laís chega com o Tiro e apresenta a casa (uma vez só).
-	if IntroScene.should_show():
-		_intro = IntroScene.new()
-		add_child(_intro)
+	if ArrivalScene.should_show():
+		start_arrival()
 	# Voltou depois de um tempo (ou abriu o jogo): presente do dia e o que ficou pronto.
 	var saver := get_node_or_null("/root/SaveManager")
 	if saver:
@@ -382,9 +381,21 @@ func _waiting_care() -> bool:
 	return false
 
 
+## A chegada do Tiro na caixinha (jogo novo e o botão de rever do DEV).
+func start_arrival() -> void:
+	if _arriving():
+		return
+	_intro = ArrivalScene.new()
+	_screens[&"pet"].call("host_arrival", _intro)
+
+
+func _arriving() -> bool:
+	return is_instance_valid(_intro) and _intro.is_inside_tree()
+
+
 ## Algum cartão grande (introdução, comemoração, boas-vindas, volta do passeio, cerimônia) está na tela.
 func _card_open() -> bool:
-	return (is_instance_valid(_intro) and _intro.is_inside_tree()) or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or _quest_reward.visible or PackGate.current() != null
+	return _arriving() or _celebration.visible or _welcome.visible or _walk_result.visible or _growth_ceremony.visible or _quest_reward.visible or PackGate.current() != null
 
 
 ## Avisos esperam enquanto houver cartão aberto ou cartão na fila (mesma regra do `_flush_modals`).
@@ -520,7 +531,8 @@ func _row2_hidden() -> bool:
 
 func _check_row2() -> void:
 	var hidden := _row2_hidden()
-	_hud.next_step.voice_row = not hidden or _only_food_wheel()
+	# Na chegada a linha 2 se recolhe, mas a Laís continua falando na faixa.
+	_hud.next_step.voice_row = not hidden or _only_food_wheel() or _arriving()
 	_hud.set_row2_shown(not hidden)
 	if hidden != _row2_was_hidden:
 		_row2_was_hidden = hidden
@@ -590,9 +602,7 @@ var _bar_down := 0.0:
 
 func set_food_wheel(open: bool, dishes: int = 0) -> void:
 	food_wheel_open = open
-	if _food_anim == null:
-		_food_anim = HomeAnim.new()
-		add_child(_food_anim)
+	_need_food_anim()
 	var buttons := 100.0 if open and dishes > 5 else 0.0
 	var whole := 130.0 if open and dishes <= 5 else 0.0
 	for entry: Array in [["_buttons_down", buttons, 320.0, [0.3, 1.2, 0.5, 1.0]], ["_bar_down", whole, 600.0, [0.3, 1.15, 0.5, 1.0]]]:
@@ -604,6 +614,25 @@ func set_food_wheel(open: bool, dishes: int = 0) -> void:
 			_food_anim.stop([get_instance_id(), prop])  # abriu e fechou no mesmo instante: a descida não continua sozinha
 		else:
 			_food_anim.to(self, prop, entry[1], entry[2], entry[3])
+
+
+func _need_food_anim() -> void:
+	if _food_anim == null:
+		_food_anim = HomeAnim.new()
+		add_child(_food_anim)
+
+
+## No primeiro dia só existe a tela do Tiro: a barra de baixo chega junto com o Mapa, subindo.
+func _sync_first_tabs() -> void:
+	var waiting := not GameState.progress.feature_unlocked("tab_map")
+	if _tab_art == null or waiting == _tab_blockers.has("first_day"):
+		return
+	set_tabs_hidden("first_day", waiting)
+	if waiting or Motion.reduced:
+		return
+	_need_food_anim()
+	_bar_down = 130.0
+	_food_anim.to(self, ^"_bar_down", 0.0, 600.0, [0.3, 1.15, 0.5, 1.0])
 
 
 func _place_tab_bar() -> void:
@@ -693,6 +722,11 @@ func _warm_glyphs() -> void:
 
 
 func _on_tab_pressed(id: StringName) -> void:
+	# Na chegada e antes do Mapa a barra só some no desenho: os botões invisíveis não podem levar para outra tela.
+	if _arriving() or _tab_blockers.has("first_day"):
+		for screen_id: StringName in _tabs:
+			_tabs[screen_id].button_pressed = screen_id == _current_screen
+		return
 	# Passear junto: a barra de abas fica colada nos botões do jogo; um toque nela pergunta antes de sair.
 	if is_instance_valid(LeashWalk.current) and LeashWalk.current.hold_tab():
 		for screen_id: StringName in _tabs:
@@ -822,10 +856,12 @@ func _refresh_guide() -> void:
 
 func _refresh_guide_inner() -> void:
 	_refresh_tasks_badge()
-	# Cada aba só aparece quando a história a apresenta (Ato 1: só o Tiro; Mapa no passo 5; Missões e Mochila no fim).
+	# Cada aba só aparece quando a história a apresenta (Ato 1: sem barra; Mapa no passo 5; Missões depois do
+	# Filhotinho; Mochila na primeira colheita).
 	%MapTab.visible = GameState.progress.feature_unlocked("tab_map")
 	%TasksTab.visible = GameState.progress.feature_unlocked("tab_tasks")
 	%BagTab.visible = GameState.progress.feature_unlocked("bag")
+	_sync_first_tabs()
 	# O próximo passo (linha 2 do HUD) chama o olhar para a história; a aba Missões não pulsa mais.
 
 

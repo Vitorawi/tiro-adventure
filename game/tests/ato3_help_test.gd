@@ -37,7 +37,7 @@ func run() -> void:
 		ids[id] = true
 		by_chapter[int(lesson.day)] = int(by_chapter.get(int(lesson.day), 0)) + 1
 		var quest := str(lesson.get("quest", lesson.get("after_quest", "")))
-		if id == "arrival" or lesson.get("native", false):
+		if lesson.get("native", false):
 			continue
 		check(quest != "" and db.quests.has(quest), "a lição %s está presa a um passo da história (%s)" % [id, quest])
 		if quest != "" and db.quests.has(quest) and db.quests[quest].get("kind") == "main":

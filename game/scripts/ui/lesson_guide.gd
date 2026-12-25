@@ -1,15 +1,17 @@
 class_name LessonGuide
 extends TutorialGuide
-## Duas lições guiadas curtas do Novo fluxo (F02B), com a Laís e a mão do tutorial:
-##  - "growth": lição do painel de crescimento (passo `lais_growth`): três falas, uma por toque, apontando a grade de passos,
-##    os ✓ acesos e a barra do avatar no HUD. Some sozinha se o painel fechar (e volta na próxima abertura até concluir).
-##  - "food": aula da comida (passo `week_story.json → food_lesson.quest`), em 3 toques e uma fala só para qualquer hora:
-##    1 arrastar a papinha ao Tiro → 2 o disco da metade ganha ✓ e a primeira patinha voa ao avatar (garantida a qualquer
-##    hora) → 3 painel Crescer na linha das patinhas.
+## Duas lições guiadas curtas, com a Laís e a mãozinha, sem véu e sem "Pular":
+##  - "growth": uma fala só no balãozinho quando o painel de crescimento abre pela primeira vez (passo `lais_growth`);
+##    2,5 s depois a lição conclui sozinha. Some se o painel fechar antes (e volta na próxima abertura).
+##  - "food": aula da comida (passo `week_story.json → food_lesson.quest`): 1 levar a papinha à boca → 2 "uma patinha!"
+##    na faixa por 3,5 s, com a patinha voando ao rostinho → 3 (só do Filhotinho em diante) o painel Crescer na linha
+##    das patinhas, com "Entendi".
 ## As falas ficam em `week_story.json → food_lesson`. O passo salvo da aula é do `GameState` (`food_lesson_data`): fechar o
-## jogo no meio retoma no mesmo toque. Nós: `LessonGuide`, `TutorialVeil`, `TutorialBalloon`, `LessonNext`, `LessonSkip`, `LessonPaw`.
+## jogo no meio retoma no mesmo toque. Nós: `LessonGuide`, `TutorialVeil` (só o contorno), `LessonHint`, `LessonNext`,
+## `LessonPaw`.
 
-const FOOD_BEATS := 3
+const GROWTH_SECONDS := 2.5
+const PAW_SECONDS := 3.5
 
 static var current: LessonGuide
 
@@ -18,10 +20,9 @@ var kind := ""  ## "", "growth" ou "food"
 var beat := 0
 var _text := ""
 var _target := Rect2()
-var _accept: Button
-var _skip: Button
 var _elapsed := 0.0
 var _retry := 0.0
+var _left := 0.0  # quanto falta para a fala de leitura seguir sozinha (só conta com ela na tela)
 var _paw: TextureRect
 
 
@@ -34,21 +35,11 @@ func _ready() -> void:
 	name = "LessonGuide"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_build_focus(true)
-	_build_hand()
-	_build_balloon(self, str(Database.week_story.food_lesson.get("npc", "lais")), 64.0)  # menor: não esconde o painel
-	var row := UiKit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_balloon.add_child(row)
-	_accept = StepCardUi.go_button(str(Database.week_story.food_lesson.next), _on_next)
-	_accept.name = "LessonNext"
-	_accept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_accept)
-	# O "Pular" é a mesma pílula pequena do WeekTutorial, fora do balão (canto da tela, acima ou abaixo dele).
-	_skip = StepCardUi.go_button("Pular", _on_skip)
-	_skip.name = "LessonSkip"
-	_skip.custom_minimum_size.x = 78
-	add_child(_skip)
+	_build_focus(false)
+	_build_hint("LessonHint", "LessonNext", _on_next)
+	_build_hand(self)
+	visibility_changed.connect(func() -> void:
+		if not visible: _hush(main))
 	hide()
 
 
@@ -63,7 +54,11 @@ func _process(delta: float) -> void:
 		_elapsed = 0.0
 		_tick()
 	if kind != "" and visible:
-		_layout(delta)
+		_layout()
+		if _left > 0.0:
+			_left -= delta
+			if _left <= 0.0:
+				_after_reading()
 
 
 # --- Máquina de passos -------------------------------------------------------------------------
@@ -112,37 +107,45 @@ func _growth_due() -> bool:
 func _enter(next_beat: int) -> void:
 	beat = next_beat
 	_retry = 0.0
-	_text = ""
+	_left = 0.0
 	var story: Dictionary = Database.week_story.food_lesson
 	if kind == "growth":
-		_text = str(story.growth[beat - 1])
+		_text = str(story.growth)
+		_left = GROWTH_SECONDS
 	else:
 		GameState.set_food_lesson_step(beat)
 		match beat:
 			1:
 				_text = str(story.feed)
-				_retry = 0.8
+				_retry = 0.45
 				GameState.set_food_lesson_step(1, {"feed0": GameState.progress.stat("feed")} if not GameState.food_lesson_data().has("feed0") else {})
 				_open_food_menu()
 			2:
 				_text = str(story.paw)
+				_left = PAW_SECONDS
 				GameState.grant_lesson_paw(_fed_item())
 				_fly_paw()
 			3:
 				_text = str(story.grow)
-				GameState.set_food_lesson_step(3)
 				_retry = 0.8
 				GrowthUi.open("days")
-	_balloon_label.text = _text
-	for rect: ColorRect in _rects:
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE if (kind == "food" and beat == 1) else Control.MOUSE_FILTER_STOP
-	_accept.visible = not (kind == "food" and beat == 1)
+	_label.text = _text
 	_reset_hand()
 	_target = _target_rect()
-	if _target.has_area():
-		show()
+	show()
+
+
+## A fala de leitura acabou: a do crescimento conclui a lição; a da patinha vai à cartela (ou termina).
+func _after_reading() -> void:
+	if kind == "growth":
+		WeekTutorial.finish("growth_lesson")
+		GameState.note_growth_lesson()
+		_stop()
+	elif _has_days_row():
+		# A cartela só existe do Filhotinho em diante; antes, o painel é apresentado pela lição dele.
+		_enter(3)
 	else:
-		hide()
+		_finish_food()
 
 
 func _tick_growth() -> void:
@@ -150,7 +153,7 @@ func _tick_growth() -> void:
 	if panel == null or not panel.is_visible_in_tree() or GameState.progress.claimed_quests.has("lais_growth"):
 		_stop()  # o painel fechou: a lição some e volta quando ele abrir de novo
 		return
-	_follow_target()
+	show()
 
 
 func _tick_food() -> void:
@@ -161,9 +164,12 @@ func _tick_food() -> void:
 			if GameState.progress.stat("feed") > int(saved.get("feed0", GameState.progress.stat("feed"))):
 				_enter(2)
 				return
-			if _retry <= 0.0 and not _menu_open():
+			if _retry <= 0.0:
 				_retry = 0.8
-				_open_food_menu()
+				if not _menu_open():
+					_open_food_menu()
+				elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+					_keep_item_front()
 		3:
 			if _retry <= 0.0:
 				_retry = 0.5
@@ -171,7 +177,7 @@ func _tick_food() -> void:
 					_reveal_paw_card()
 				else:
 					GrowthUi.open("days")  # fechou o painel sem querer: abre de novo na linha das patinhas
-	_follow_target()
+	show()
 
 
 ## O painel Crescer rola ate a cartela de patinhas (com 13 passos ela fica abaixo da dobra).
@@ -182,40 +188,8 @@ func _reveal_paw_card() -> void:
 		scroll.ensure_control_visible(card)
 
 
-func _follow_target() -> void:
-	_target = _target_rect()
-	if _target.has_area():
-		if not visible:
-			show()
-	else:
-		hide()
-
-
 func _on_next() -> void:
-	if kind == "growth":
-		if beat < 3:
-			_enter(beat + 1)
-		else:
-			WeekTutorial.finish("growth_lesson")
-			GameState.note_growth_lesson()
-			_stop()
-		return
-	if kind != "food":
-		return
-	# A fala 3 (seis patinhas → Dentinhos) só existe quando o painel já mostra a linha das patinhas: antes do Filhotinho,
-	# a aula termina na patinha e o painel de crescimento é apresentado pela lição dele (passo "Como ele cresce").
-	if beat < FOOD_BEATS and not (beat == 2 and not _has_days_row()):
-		_enter(beat + 1)
-	else:
-		_finish_food()
-
-
-func _on_skip() -> void:
-	if kind == "growth":
-		WeekTutorial.finish("growth_lesson", true)
-		GameState.note_growth_lesson()
-		_stop()
-	elif kind == "food":
+	if kind == "food" and beat == 3:
 		_finish_food()
 
 
@@ -223,6 +197,7 @@ func _on_skip() -> void:
 func _stop() -> void:
 	kind = ""
 	beat = 0
+	_left = 0.0
 	hide()
 
 
@@ -270,20 +245,22 @@ func _open_food_menu() -> void:
 		care.call("open_food_menu")
 
 
+## O prato da aula tem de estar na frente (só o da frente sobe até a boca): a roda pode ter parado noutro.
+func _keep_item_front() -> void:
+	var wheel := main.find_child("FoodMenu", true, false)
+	if wheel != null:
+		wheel.call("reveal", GameState.food_lesson_item())
+
+
 func _target_rect() -> Rect2:
 	match kind:
-		"growth":
-			match beat:
-				1: return _rect("GrowthSteps")
-				# Dois exemplos do que já está feito: a caminha e a papinha caseira (senão, o passo feito mais à mão).
-				2: return _done_tile("GrowthReq_bed", 0)
-				3: return _done_tile("GrowthReq_home_mash", 1)
+		"growth": return _rect("GrowthSteps")
 		"food":
 			match beat:
 				1:
-					var item := _rect("Care_" + _fed_item_in_menu())
+					var item := _rect("Care_" + GameState.food_lesson_item())
 					return item if item.has_area() else _rect("FoodPlate")  # sem o prato à vista, a placa da roda
-				2: return _rect("MealDay")  # o disco da metade ganha o ✓ e a patinha voa dali ao avatar
+				2: return _rect("MealDay")  # o disco da metade ganha o ✓ e a patinha voa dali ao rostinho
 				3:
 					var card := _rect("PawCard")  # a cartela (Patinhas 1/6) fica na linha das patinhas
 					if card.has_area():
@@ -298,26 +275,6 @@ static func _has_days_row() -> bool:
 		if str(req.get("id", "")) == "days":
 			return true
 	return false
-
-
-## Quadradinho de um passo já feito do painel de crescimento: o pedido, ou o n-ésimo passo com ✓, ou a grade toda.
-func _done_tile(preferred: String, fallback_index: int) -> Rect2:
-	var wanted := main.find_child(preferred, true, false) as Control
-	if wanted != null and wanted.is_visible_in_tree():
-		return wanted.get_global_rect()
-	var done: Array[Control] = []
-	for tile: Node in main.find_children("GrowthReq_*", "Button", true, false):
-		var button := tile as Button
-		if button.is_visible_in_tree() and button.find_child("StepCheck", true, false) != null:
-			done.append(button)
-	if done.size() > fallback_index:
-		return done[fallback_index].get_global_rect()
-	return _rect("GrowthSteps")
-
-
-## A refeição que está no cardápio e vai ser arrastada (a papinha da aula).
-func _fed_item_in_menu() -> String:
-	return GameState.food_lesson_item()
 
 
 func _rect(node_name: String) -> Rect2:
@@ -336,46 +293,42 @@ func _rect(node_name: String) -> Rect2:
 	return Rect2()
 
 
-func _layout(delta: float) -> void:
+func _layout() -> void:
 	_place_above_siblings()
 	var screen := get_viewport_rect().size
-	var hole := _layout_focus(_target, screen)
-	var width := minf(320.0, screen.x - 24.0)
-	_balloon.size = Vector2(width, 0.0)
-	var height := _balloon.get_combined_minimum_size().y
-	var below := hole.end.y + 12.0
-	var above := hole.position.y - height - 12.0
-	var top := Hud.HEIGHT + 4.0
-	var limit := screen.y - height - 6.0
-	var y := above
-	if above < top or (hole.get_center().y < screen.y * 0.4 and below <= limit):
-		y = below
-	if y > limit:
-		y = above
-	if kind == "food" and beat == 1:
-		y = top  # no arrasto o balao fica no alto: nao cobre o Tiro (alvo de soltar) nem a mao
-	y = clampf(y, top, maxf(top, limit))
-	if (kind == "growth" or (kind == "food" and beat == 3)) and main.get_node("Sheet").call("is_open"):
-		# Com uma folha aberta embaixo (Hoje, Crescimento) o balão fica acima dela: não cobre o título nem a explicação.
-		var panel := main.get_node("Sheet").get_node("Panel") as Control
-		var over := panel.get_global_rect().position.y - height - 8.0
-		if over >= top:
-			y = over
-	_balloon.position = Vector2(clampf(hole.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
-	_balloon.size = Vector2(width, height)
-	_skip.size = _skip.get_combined_minimum_size()
-	var skip_x := screen.x - _skip.size.x - 12.0
-	var skip_y := y - _skip.size.y - 4.0
-	if skip_y < top - 4.0 or hole.intersects(Rect2(Vector2(skip_x, skip_y), _skip.size)):
-		skip_y = y + height + 4.0
-	_skip.position = Vector2(skip_x, clampf(skip_y, 10.0, screen.y - _skip.size.y - 12.0))
-	var center := _target.get_center()
-	if kind == "food" and beat == 1:
-		var pet := _pet()
-		var head: Rect2 = pet.call("head_rect") if pet != null else Rect2(center, Vector2.ZERO)
-		_guide_hand(delta, center, head.get_center() + Vector2(0, DragGhost.LIFT))
+	_target = _target_rect()
+	var feeding := kind == "food" and beat == 1
+	_layout_focus(Rect2() if feeding else _target, screen)  # o prato da roda não leva contorno
+	if feeding and _target.has_area():
+		var head: Rect2 = _pet().call("head_rect")
+		_guide_hand(_target.get_center(), head.get_center() + Vector2(0, DragGhost.LIFT))
 	else:
-		_guide_hand(delta, center + Vector2(-7, 12), center)
+		_hand.rest()  # fala de leitura: não há gesto para mostrar
+	if _strip_free(main):
+		_hint.hide()
+		_speak(_strip_of(main), str(Database.week_story.food_lesson.get("npc", "lais")), _text, "")
+		return
+	_hush(main)
+	_hint.show()
+	_accept.visible = kind == "food" and beat == 3
+	var width := minf(300.0, screen.x - 28.0)
+	_hint.size.x = width
+	var height := _hint.get_combined_minimum_size().y
+	var top := Hud.HEIGHT + 4.0
+	var limit := maxf(top, screen.y - height - 80.0)
+	var y := _target.position.y - height - 14.0 if _target.has_area() else top
+	if y < top:
+		y = _target.end.y + 14.0 if _target.get_center().y < screen.y * 0.4 else top
+	if main.get_node("Sheet").call("is_open"):
+		var panel := main.get_node("Sheet").get_node("Panel") as Control
+		y = minf(y, maxf(top, panel.get_global_rect().position.y - height - 8.0))
+	_hint.position = Vector2((screen.x - width) * 0.5, clampf(y, top, limit))
+	_hint.size = Vector2(width, height)
+	# No painel de crescer a fala ocupa o lugar do botão ainda trancado, em vez de cobrir metade dele.
+	var lock := _rect("LockHint") if kind == "growth" else Rect2()
+	if lock.has_area():
+		_hint.position = lock.position - Vector2(3.0, 3.0)
+		_hint.size = lock.size + Vector2(6.0, 6.0)
 
 
 # --- A patinha que voa ----------------------------------------------------------------------

@@ -116,7 +116,7 @@ func _run() -> void:
 	check(not shown("CoinsPill"), "sem pílula de moedas no Ato 1")
 	check(state.quest_error("welcome") != "", "o Pegar da primeira missão espera o passeio pela casa")
 	state.call("finish_home_tour")
-	check(state.quest_error("welcome") == "", "o fim do passeio libera o Pegar")
+	check(state.progress.claimed_quests.has("welcome"), "o fim do passeio entrega o passo sozinho")
 	await claim("welcome")
 	check(state.inventory.count("puppy_mash") == 1, "a papinha pronta veio da caixinha")
 	check(state.coins == coins_start, "a caixinha não paga moeda")
@@ -141,13 +141,12 @@ func _run() -> void:
 	check(discs() == ["FoodButton", "Care_sponge", "Care_ball"], "Brincar entrou na fileira: " + str(discs()))
 	check(not shown("MapTab"), "ainda sem Mapa")
 	check(state.play(), "jogar a bolinha")
-	check(state.inventory.count("bed_gift") == 0, "a caminha ainda não chegou")
 	await claim("lais_play")
 	check(state.inventory.count("bed_gift") == 1, "a caminha vem direto para o inventário")
 	check(state.coins == coins_start, "brincar não paga moeda")
 
 	# Passo 5: a caminha na Casa. Aparece o Mapa (só a Casa), sem pílula do mundo.
-	check(shown("MapTab") and shown("TasksTab") and not shown("BagTab"), "o Mapa entra no rodapé (Missões já estão desde o Pegar do welcome)")
+	check(shown("MapTab") and not shown("TasksTab") and not shown("BagTab"), "o Mapa entra no rodapé (Missões só depois do Filhotinho)")
 	var upgrade: Dictionary = db.progression.upgrades.dog_bed
 	check(int(upgrade.cost) == 0 and str(upgrade.get("verb", "")) == "Colocar", "a caminha é grátis e a folha diz Colocar")
 	check(state.upgrade_error("dog_bed") == "", "a caminha pode ser colocada: " + str(state.upgrade_error("dog_bed")))
@@ -169,7 +168,7 @@ func _run() -> void:
 	check(state.growth.phase == "newborn" and state.grow_error() != "", "ainda não cresce: falta a papinha caseira")
 	await frames(3)
 	check(not shown("AlbumButton"), "o botão do Álbum espera a foto do capítulo 2")
-	check(shown("TasksTab") and not shown("BagTab"), "Missões desde o começo; a Mochila espera o fim do Ato 1")
+	check(not shown("TasksTab") and not shown("BagTab"), "Missões só depois do Filhotinho; a Mochila espera o fim do Ato 1")
 	check(state.photo_sealed("h_arrival") > 0 and not state.album_tutorial_done(), "a carta da chegada espera fechada")
 	check(state.coins == coins_start, "nenhuma moeda ganha em todo o Ato 1")
 	check(not shown("CoinsPill"), "a pílula de moedas só volta no capítulo 2")
@@ -180,7 +179,7 @@ func _run() -> void:
 	var lessons := {}
 	for lesson: Dictionary in db.week_tutorials:
 		lessons[str(lesson.id)] = lesson
-	var wanted := {"home_tour": "welcome", "home_claim": "welcome", "home_feed": "lais_feed", "home_bath": "lais_bath", "home_play": "lais_play", "home_bed": "lais_bed",
+	var wanted := {"home_feed": "lais_feed", "home_bath": "lais_bath", "home_play": "lais_play", "home_bed": "lais_bed",
 		"home_growth": "lais_growth", "home_grow": "growth_1_puppy", "home_album": "lais_photo"}
 	for id: String in wanted:
 		check(lessons.has(id) and str(lessons[id].get("quest", "")) == str(wanted[id]), "lição %s presa ao passo %s" % [id, wanted[id]])
