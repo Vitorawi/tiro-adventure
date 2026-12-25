@@ -207,6 +207,8 @@ func _release_shell(immediate: bool) -> void:
 func _exit_tree() -> void:
 	if not closing:
 		closing = true
+		if is_instance_valid(_blocked_main) and _blocked_main.is_queued_for_deletion():
+			_blocked_main = null  # o jogo inteiro está saindo: não há casca para devolver
 		_release_shell(true)
 	if _current == self:
 		_current = null
@@ -1897,8 +1899,8 @@ func _on_tab(id: String) -> void:
 
 ## `quiet` = veio de um pedido: quem chamou escolhe o prato.
 func _go_tab(invent: bool, quiet: bool = false) -> void:
-	if invent == invent_mode:
-		return
+	if invent == invent_mode or (invent and not _tabs.has("invent")):
+		return  # o Inventar ainda não abriu na história
 	invent_mode = invent
 	_run += 1
 	_want_item = ""

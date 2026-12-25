@@ -118,11 +118,16 @@ func dress(view: Dictionary, animate: bool = false) -> void:
 	_ring.visible = who != null
 	_face.texture = who
 	if who != null:
-		_face.texture_filter = UiKit.filter_for(who)
+		_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # rosto reduzido: pixel nítido sairia serrilhado
 	var changed := _title != str(view.name)
 	_title = str(view.name)
 	var wide := 140.0 if who != null else 166.0
-	var plan := HomeText.fit(_name, str(view.name), wide, [17, 16, 15, 14, 13] as Array[int], 2)
+	# Uma linha sempre que couber (até 14 px): sobra respiro para o aviso e os ingredientes.
+	var single := HomeText.width_of(str(view.name), 14) <= wide
+	var sizes: Array[int] = [17, 16, 15, 14]
+	if not single:
+		sizes = [15, 14, 13]
+	var plan := HomeText.fit(_name, str(view.name), wide, sizes, 1 if single else 2)
 	var tall := HomeText.height_of(int(plan.lines), int(plan.px))
 	var top := maxf(4.0, (60.0 - tall - 18.0) / 2.0)
 	_name.position = Vector2(8, top)
@@ -215,7 +220,16 @@ func _dress_units(units: Array, animate: bool) -> void:
 		if int(unit.need) > 1:
 			HomeUi.text(node, "×%d" % int(unit.need), Rect2(3, 1, 22, 15), 12, SOFT, Color.WHITE, 3, "Need")
 		var label := HomeUi.text(node, "", Rect2(-1, 38, wide + 2.0, 16), 13, {"ok": GREEN, "miss": RED, "hole": SOFT}[state], INK, 0, "Text")
-		HomeText.fit(label, str(unit.label), wide, [13, 12] as Array[int], 1)
+		var words := str(unit.label)
+		if HomeText.width_of(words, 12) > wide:  # "Peixe grande": duas linhas, com o desenho um pouco menor
+			label.position = Vector2(-1, 26)
+			label.size = Vector2(wide + 2.0, 30)
+			if art != null:
+				(node.get_node("Picture") as TextureRect).position.y = 1
+				(node.get_node("Picture") as TextureRect).size.y = 26
+			HomeText.fit(label, words, wide, [12] as Array[int], 2)
+		else:
+			HomeText.fit(label, words, wide, [13, 12] as Array[int], 1)
 		if state == "ok" and bool(unit.get("mark", true)):
 			SeedBox.pic(node, CookV2.tex("check"), Rect2(wide - 14.0, -4, 18, 18), "Check")
 		elif state == "miss":

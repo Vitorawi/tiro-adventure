@@ -42,7 +42,7 @@ func _build() -> void:
 	for i in 2:
 		_miss_pics.append(SeedBox.pic(_miss, null, Rect2(4 + i * 21, 3, 21, 21), "MissingIcon_%d" % i))
 	_spark = SeedBox.pic(inner, SeedBox.art("star"), Rect2(-5, -4, 26, 26), "Combines")
-	_ring = HomeUi.patch(inner, Rect2(area.x - 26.0, -4, 31, 31), Color.WHITE, 16)
+	_ring = HomeUi.patch(inner, Rect2(area.x - 28.0, -4, 31, 31), Color.WHITE, 16)
 	_ring.name = "Asker"
 	_ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_ring.add_theme_stylebox_override("panel", SeedBox._pill(Color8(255, 236, 190), 16, INK, 2))
@@ -73,9 +73,13 @@ func dress(content: Dictionary) -> void:
 	var pantry := content.has("count")
 	picture.position = Vector2(8, 11) if pantry else Vector2(20, 6)
 	picture.size = Vector2(area.x - 16.0, 58) if pantry else Vector2(area.x - 40.0, 36)
-	_caption.position = Vector2(3, 72) if pantry else Vector2(4, 42)
-	_caption.size = Vector2(area.x - 6.0, 20) if pantry else Vector2(area.x - 8.0, 37)
-	HomeText.fit(_caption, str(content.get("name", "")), area.x - (6.0 if pantry else 8.0), [13, 12] as Array[int], 1 if pantry else 3)
+	var words := str(content.get("name", ""))
+	var two := pantry and HomeText.width_of(words, 12) > area.x - 6.0  # "Peixe grande"
+	if two:
+		picture.size.y = 48
+	_caption.position = Vector2(3, 61 if two else 72) if pantry else Vector2(4, 42)
+	_caption.size = Vector2(area.x - 6.0, 32 if two else 20) if pantry else Vector2(area.x - 8.0, 37)
+	HomeText.fit(_caption, words, area.x - (6.0 if pantry else 8.0), [13, 12] as Array[int], (2 if two else 1) if pantry else 3)
 	_caption.modulate.a = 0.72 if faded else 1.0
 	for i in 3:
 		_stars[i].visible = stars >= 0
@@ -91,7 +95,7 @@ func dress(content: Dictionary) -> void:
 		_miss_pics[i].visible = i < missing.size()
 		_miss_pics[i].texture = missing[i] if i < missing.size() else null
 		_miss_pics[i].texture_filter = UiKit.filter_for(_miss_pics[i].texture) if _miss_pics[i].visible else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_miss.position = Vector2(-5, -4)
+	_miss.position = Vector2(-1, -4)
 	_miss.size = Vector2(8.0 + 21.0 * mini(2, missing.size()), 27)
 	var who: Texture2D = content.get("face")
 	_ring.visible = who != null

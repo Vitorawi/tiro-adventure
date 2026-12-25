@@ -53,10 +53,6 @@ func _enter(world: String) -> Control:
 	return room
 
 
-func _view() -> Control:
-	return main.find_child("InventView", true, false) as Control
-
-
 func _run() -> void:
 	cook = load("res://scripts/ui/cook_panel.gd")
 	var saver: Node = root.get_node("SaveManager")
@@ -93,22 +89,19 @@ func _run() -> void:
 	await _open_station("stove", "house")
 	panel().call("_set_mode", true)
 	await create_timer(0.3).timeout
-	_view().call("choose_type", "mingau")
-	_view().call("set_slot", 0, "oat")
-	_view().call("set_slot", 1, "banana")
-	_view().call("set_slot", 2, "milk")
+	for ingredient: String in ["aveia", "banana", "leite"]:
+		panel().call("put", ingredient)
+		await create_timer(0.6).timeout
 	await shot("b_inventar_mingau_com_leite", 0.5)
 
-	# (c) janelinha de um segundo espaço com um leite já no prato: leite apagado com a nota.
-	_view().call("set_slot", 2, "")
-	_view().call("choose_type", "papinha")
-	_view().call("set_slot", 0, "potato")
-	_view().call("set_slot", 1, "milk")
-	_view().call("open_picker", 2)
+	# (c) um leite já na panela: o segundo fica apagado.
+	panel().call("_go_tab", false)
+	panel().call("_go_tab", true)
+	for ingredient: String in ["batata", "leite"]:
+		panel().call("put", ingredient)
+		await create_timer(0.6).timeout
 	await shot("c_so_um_leite_por_prato", 0.5)
-	_view().call("close_picker")
 	# (c2) o cartão grande forçado a dois leites.
-	_view().call("set_slot", 2, "milk") if false else null
 	var forced: Dictionary = state.call("dish_preview", "papinha", ["potato", "milk", "milk"])
 	print("  prévia forçada: ", forced.state, " / ", forced.reason)
 	_check(str(forced.state) == "blocked" and str(forced.reason) == "Só um leite por prato", "[c2] bloqueio de dois leites")

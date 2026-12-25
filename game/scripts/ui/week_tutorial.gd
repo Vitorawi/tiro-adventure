@@ -741,7 +741,10 @@ func _growth_dish_rect() -> Rect2:
 ## Aula do Inventar: um ingrediente da caixa, mais um que combina e, quando o prato sai, o botão Junto.
 func _invent_target(id: String) -> Rect2:
 	var kitchen := CookPanel.current() as KitchenPanel
-	return kitchen.tutorial_rect(id) if kitchen != null and kitchen.visible and not _minigame() else Rect2()
+	if kitchen == null or not kitchen.visible or _minigame():
+		return Rect2()
+	_seen_node = kitchen  # o alvo é da tela aberta: não é "algo por trás dela"
+	return kitchen.tutorial_rect(id)
 
 
 func _can_announce(lesson: Dictionary) -> bool:

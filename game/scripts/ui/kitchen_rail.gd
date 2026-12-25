@@ -72,7 +72,7 @@ class Ticket:
 		paper.visible = not gold.visible
 		dish.texture = data.picture
 		face.texture = KitchenOrders.face(str(data.who))
-		face.texture_filter = UiKit.filter_for(face.texture) if face.texture != null else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		fire.visible = hot and not done
 		count.visible = int(data.need) > 1 and not fire.visible and not done
 		count_text.text = "%d/%d" % [int(data.have), int(data.need)]
@@ -81,11 +81,18 @@ class Ticket:
 		count.size.x = wide
 		count_text.size.x = wide
 		text.visible = not done
-		HomeText.fit(text, str(data.text), 73.0, [13, 12] as Array[int], 2)
+		HomeText.fit(text, short(str(data.text)), 73.0, [13, 12] as Array[int], 2)
 		button.visible = done
 		button_text.text = "Dar" if str(data.done) == "give" else "Levar"
 		if done and not was:
 			bump()
+
+	## Palavra que não cabe no papel ("Ração de crescimento"): fica só o começo; o nome inteiro está no cartão da receita.
+	static func short(words: String) -> String:
+		for word: String in words.split(" ", false):
+			if HomeText.width_of(word, 12) > 64.0:
+				return words.get_slice(" de ", 0).get_slice(" com ", 0)
+		return words
 
 	func bump() -> void:
 		if Motion.reduced or not is_inside_tree(): return

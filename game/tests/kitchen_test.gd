@@ -19,7 +19,7 @@ func _initialize() -> void:
 	if not shots:
 		root.size = Vector2i(360, 780)
 	_run.call_deferred()
-	create_timer(420).timeout.connect(func() -> void:
+	create_timer(300).timeout.connect(func() -> void:
 		print("TEMPO ESGOTADO")
 		quit(1))
 
@@ -189,12 +189,16 @@ func _run() -> void:
 	await wait(0.8)
 	_hide_modals()
 	house = main.find_child("World_house", true, false) as Control
+	await _scenarios()
+	print(str(get_script().resource_path).get_file().get_basename() + ": %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	quit(int(failures > 0))
+
+
+func _scenarios() -> void:
 	await _dishes()
 	await _queue()
 	await _invent()
 	await _story()
-	print("kitchen_test: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
-	quit(int(failures > 0))
 
 
 func _dishes() -> void:
