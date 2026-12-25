@@ -452,6 +452,7 @@ func _on_given(item: String, from: Vector2) -> void:
 		_act(item)
 		return
 	_flying = true
+	pet_screen.call("_sync_ask")  # o balão não pede comida com o prato já a caminho
 	var texture: Texture2D = StationWood.food_texture(item)
 	if texture == null:
 		texture = Database.item_icon(item)
