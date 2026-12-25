@@ -1,6 +1,6 @@
 # Banca nova: vender e comprar
 
-**Situação (25/12/2026): no jogo, na branch `claude/project-thread-hawyw3`, esperando o OK do Vitor. Nada foi publicado.**
+**Situação (25/12/2026): publicada a pedido do Vitor.**
 
 Pedido do Vitor: deixar a banca de compra e venda no mesmo padrão das missões e do menu, "uma tela mega linda e animada para compra e venda".
 Só a tela mudou: preços, limites, prêmios, falas de missão e save são os mesmos (`SAVE_VERSION` 47).

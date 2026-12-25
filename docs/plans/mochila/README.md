@@ -56,7 +56,7 @@ Vídeo: grave uma visita inteira com `--fixed-fps 30` (antes do `-s`) e `--movie
 
 ## Estado (25/12/2026)
 
-Pronta na branch `claude/project-thread-kg3uqo`, **não publicada: falta o OK do Vitor**. Ele aprovou o estilo no protótipo e pediu a ordem
+**Publicada a pedido do Vitor.** Ele aprovou o estilo no protótipo e pediu a ordem
 do balão: onde consegue, vender, dar ao Tiro e, por último, onde se usa (uma bolinha por lugar, nunca uma por receita).
 
 - Fotos conferidas em 360×780, 390×844 e 412×915, vídeo da visita inteira, toque de verdade em `bag_touch_test`.
