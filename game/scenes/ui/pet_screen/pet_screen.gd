@@ -84,7 +84,7 @@ var night := 0.0:
 		_night_rect.visible = night > 0.001
 		_night_rect.color = Color.WHITE.lerp(NIGHT, 0.8 * night)
 ## Para onde a noite está indo (0 ou 1).
-var _night_goal := 0.0
+var _night_goal := -1.0  # -1 = ainda não olhou: o jogo que abre com ele dormindo já começa escuro
 ## Sobe o quarto e o Tiro (px) enquanto a faixa de comidas está aberta, para a cabeça ficar acima dela.
 var lift := 0.0:
 	set(value):
@@ -577,7 +577,7 @@ func _refresh_inner() -> void:
 	if _album.visible: _album.sync()
 	_place_side()
 	feeder.sync()
-	_animator.set_sleeping(dog.sleeping)
+	_animator.set_sleeping(dog.sleeping, _night_goal < 0.0)
 	_animator.set_sad(dog.get_need(dog.lowest_need(now), now) < MOOD_LOW)
 	_sync_night(dog.sleeping)
 	_update_light()
@@ -585,7 +585,7 @@ func _refresh_inner() -> void:
 
 func _sync_night(sleeping: bool) -> void:
 	var goal := 1.0 if sleeping else 0.0
-	if not is_inside_tree() or not is_visible_in_tree():
+	if _night_goal < 0.0 or not is_inside_tree() or not is_visible_in_tree():
 		_anim.stop([get_instance_id(), ^"night"])
 		night = goal
 	elif goal != _night_goal or (absf(night - goal) > 0.001 and not _anim.busy([get_instance_id(), ^"night"])):
@@ -991,10 +991,7 @@ func _on_dog_input(event: InputEvent) -> void:
 		if GameState.walking() or _care.get("_pressed") != "":
 			return
 		if GameState.dog.sleeping:
-			if GameState.growth.pending_reveal != "":
-				GameState.set_sleeping(false)
-			else:
-				_float_text("z", button.global_position)  # sem aviso de texto: só mais um "z"
+			GameState.set_sleeping(false)  # tocar nele acorda, como o botão
 			return
 		var fed := _fed_line()
 		say(fed if fed != "" else _mood_text(), 3.0 if fed != "" else MOOD_SECONDS)

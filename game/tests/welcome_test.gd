@@ -1,5 +1,6 @@
 extends SceneTree
-## Presente do dia, nível com presente e cartão "bem-vindo de volta", sem gravar o save pessoal.
+## Presente do dia, nível com presente e a volta ao jogo sem a janela "bem-vindo de volta", sem gravar o save pessoal.
+## O caminho inteiro (fechar, passar o dia e abrir) está em `home_return_test`.
 
 var failures: int = 0
 var state: Node
@@ -71,7 +72,7 @@ func _run() -> void:
 	var persisted: Dictionary = state.call("to_dict")
 	state.call("from_dict", persisted)
 	check(state.get("level") == 1 and state.get("xp") == 1300, "Save mantém contador interno e nível congelado")
-	# Tela: cartão abre, recebe presente e fecha.
+	# Tela: voltar depois de um tempo não abre janela; o presente espera na faixa do alto e um Pegar entrega.
 	state.call("reset")
 	state.call("dev_complete_quest", "lais_bed")
 	# Algo pronto enquanto estava fora: um canteiro e uma sopa no fogão.
@@ -85,28 +86,31 @@ func _run() -> void:
 	root.add_child(main)
 	await process_frame
 	var welcome: Node = main.get("_welcome")
-	welcome.call("open")
-	await process_frame
-	check(welcome.visible, "Cartão visível")
-	check(_find_button(welcome, "Pegar") != null, "Botão Pegar presente")
+	main.call("_maybe_welcome", 60.0)
+	check(state.call("daily_gift_error") == "", "Um minuto fora não oferece nada")
+	food_before = state.get("inventory").count("dog_food")
+	main.call("_maybe_welcome", 3600.0)
+	main.call("_maybe_welcome", 3600.0)
+	await create_timer(0.5).timeout
+	check(not welcome.visible and (main.get("_modal_queue") as Array).is_empty(), "Voltar não abre janela, mesmo com coisa pronta")
+	check(state.call("daily_gift_error") == "Já pegou hoje" and state.get("prizes").list.size() == 1, "O presente espera na fila, uma vez")
+	var claim: Button = null
+	for i in 60:
+		claim = main.find_child("StepClaim", true, false) as Button
+		if claim != null and claim.is_visible_in_tree():
+			break
+		await create_timer(0.05).timeout
+	check(claim != null and claim.is_visible_in_tree(), "A faixa mostra o Pegar")
 	_shot("welcome_back")
-	_find_button(welcome, "Pegar").emit_signal("pressed")
-	await process_frame
-	check(state.call("daily_gift_error") == "Já pegou hoje" and _find_button(welcome, "Pegar") == null, "Pegar entrega e some o botão")
-	_find_button(welcome, "Vamos lá!").emit_signal("pressed")
-	check(not welcome.visible, "Vamos lá fecha")
+	if claim != null:
+		claim.pressed.emit()
+	for i in 60:
+		if state.get("prizes").list.is_empty():
+			break
+		await create_timer(0.05).timeout
+	check(state.get("prizes").list.is_empty() and state.get("inventory").count("dog_food") == food_before + 3, "Pegar entrega uma vez")
 	print("WELCOME TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)
-
-
-func _find_button(node: Node, text: String) -> Button:
-	if node is Button and (node as Button).text == text:
-		return node as Button
-	for child in node.get_children():
-		var found := _find_button(child, text)
-		if found:
-			return found
-	return null
 
 
 func _shot(name: String) -> void:

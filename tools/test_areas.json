@@ -151,6 +151,7 @@
     "invent_lesson_test",
     "pet_care_test",
     "home_care_test",
+    "home_return_test",
     "guide_layers_test",
     "home_wish_test",
     "home_farm_guide_test",
@@ -392,6 +393,7 @@
         "game/scripts/ui/album_button.gd",
         "game/tests/home_tabs_test.gd",
         "game/tests/home_care_test.gd",
+        "game/tests/home_return_test.gd",
         "game/tests/home_strip_test.gd",
         "game/scripts/ui/arrival_scene.gd",
         "game/tests/arrival_test.gd",
@@ -402,6 +404,7 @@
         "home_wish_test",
         "home_farm_guide_test",
         "home_care_test",
+        "home_return_test",
         "guide_hand_test", "home_strip_test", "arrival_test",
         "food_wheel_test",
         "home_tabs_test"
@@ -1172,6 +1175,7 @@
         "intro_test",
         "world_pin_test",
         "home_tabs_test",
+        "home_return_test",
         "lake_game_test",
         "fishing_tutorial_test"
       ]
@@ -1332,6 +1336,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
+        "home_return_test",
         "ato2_test"
       ]
     },

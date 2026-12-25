@@ -844,7 +844,7 @@ func walk_baggage_error() -> String:
 	return pending_blocked_text(plan)
 
 
-const PRIZE_SOURCES := ["quest", "chapter", "today", "recipe", "weekly", "week_line", "week_challenge"]  # recibos de prêmio de missão
+const PRIZE_SOURCES := ["quest", "chapter", "today", "recipe", "weekly", "week_line", "week_challenge", "daily"]  # recibos de prêmio da faixa
 
 ## Guarda sozinho o que cabe da bagagem (ao voltar, ao carregar o save e a cada tick, assim que houver espaço). O que não
 ## couber continua seguro em `pending_return.left`. Idempotente: sem bagagem ou sem espaço não faz nada.
@@ -4340,6 +4340,8 @@ func _receipt_label(auto_id: String) -> String:
 			return "Hoje no Sítio"
 		"recipe":
 			return "Ingrediente do dia"
+		"daily":
+			return "Presente do dia"
 		"weekly":
 			return str(Database.routines.get("weekly", {}).get("missions", {}).get(auto_id.get_slice(":", 2), {}).get("name", "Semanal"))
 		"purchase":
@@ -6291,6 +6293,21 @@ func claim_daily_gift() -> String:
 	progress.daily_gift = {"period": routine_period("daily"), "count": int(progress.daily_gift.count) + 1}
 	_changed()
 	return ""
+
+
+## Põe o presente de hoje na fila de prêmios: ele espera o toque na faixa dourada, atrás do que já estava lá. Um por
+## vez: enquanto o de outro dia não for pego, o de hoje não entra (nem o ciclo anda).
+func offer_daily_gift() -> void:
+	var period := routine_period("daily")
+	var id := "daily:" + period
+	var rewards := daily_gift_rewards()
+	if rewards.is_empty() or str(progress.daily_gift.period) == period or prize_done(id) \
+			or requirement_error(Database.progression.settings.get("welcome_requirements", {})) != "" \
+			or prizes.list.any(func(entry: Dictionary) -> bool: return str(entry.kind) == "daily"):
+		return
+	progress.daily_gift = {"period": period, "count": int(progress.daily_gift.count) + 1}
+	_queue_prize({"id": id, "kind": "daily", "npc": "lais", "title": "Presente de hoje!", "rewards": rewards})
+	_changed()
 
 
 ## Coletas prontas por mundo, contadas por canteiro/lote/vaga, sem missões nem novidades.

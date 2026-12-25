@@ -135,7 +135,11 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   fala, anel nem mãozinha) e volta quando ele fecha; só fala do que está dentro do painel de cima (`WeekTutorial._open_layers/_top_layer/_behind_layer`;
   painel novo entra em `_open_layers`). Teste `guide_layers_test`.
 - **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.
-- **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
+- **E5 — Noite e volta ao jogo (essencial feito em 25/12/2026)** (contrato: `etapas/E5_NOITE_E_VOLTA.md`). Abrir o jogo mostra direto o quarto:
+  o presente do dia espera na faixa dourada (`GameState.offer_daily_gift`, prêmio `daily:<data>`), Bom dia e Boa noite são registrados sem cartão
+  (as 30 moedas do dia 2 saem num aviso) e quem cresceu dormindo ganha o aviso e o Acordar pulsando. O jogo que abre com ele dormindo já começa
+  escuro, com ele deitado; tocar nele também acorda. Teste `home_return_test`; fotos 12, 13, 17 e 22 a 24 de `home_stages_shots` em
+  `build/screenshots/home_e5/`. Fora: o "Shhh" da hora de dormir e o pulinho do número do Mapa.
 - **E6 — As outras abas (essencial feito em 25/12/2026).** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos. No Mapa a pílula do
   mundo, os rostos e os selos ficam 8 px abaixo da faixa com a plaquinha (`WorldsScreen.STRIP_ROOM` 72, mais o que uma fala comprida crescer);
   quem fica 15 s parado ganha a mãozinha no Ir (`NextStep.hint_go`, uma vez por pedido, nunca junto com a do guia) e a seta só quando não há Ir à

@@ -123,6 +123,7 @@ func _run() -> void:
 	await _act_one()
 	await _week()
 	await _later()
+	await _return()
 	var out := FileAccess.open(ProjectSettings.globalize_path(folder) + "pedidos.txt", FileAccess.WRITE)
 	if out != null:
 		out.store_string("\n".join(lines) + "\n")
@@ -203,6 +204,48 @@ func _puppy_gift() -> void:
 	node("PetScreen").set("preview_hour", 12)
 
 
+## A volta ao jogo: o presente do dia na faixa, o Bom dia do dia 2 e quem cresceu dormindo.
+func _return() -> void:
+	state.call("dev_start_teething")
+	(node("WeekTutorial") as Control).set_process(false)
+	(node("WeekTutorial") as Control).hide()
+	node("PetScreen").set("preview_hour", 9)
+	state.call("dev_set_phase", "puppy")
+	state.call("dev_week_goto", 2)
+	state.call("dev_week_hour", 9)
+	state.call("update_week")
+	var notice: Object = main.get("_notice")
+	var calm := func() -> void:
+		state.call("take_prizes")
+		state.call("open_chapter_box")
+		state.get("news").clear()
+		while notice.call("queued") > 0 or notice.call("showing") != "":
+			notice.call("finish_current")
+		node("MoodBubble").hide()
+	await pet()
+	await wait(1.0)
+	calm.call()
+	state.get("progress").daily_gift = {"period": "", "count": 1}
+	main.call("_maybe_welcome", 3600.0)
+	await shot("22_voltou_presente", 1.6)
+	calm.call()
+	state.get("week").routine = {}
+	state.get("progress").seen.erase("week_morning:2")
+	state.get("economy").granted["week_morning:2"] = true
+	state.call("_changed")
+	await shot("23_bom_dia_dia2", 1.4)
+	calm.call()
+	state.call("dev_set_phase", "explorer")
+	state.call("dev_complete_growth_reqs")
+	state.get("dog").needs["energy"] = 20.0
+	state.call("set_sleeping", true)
+	node("PetScreen").set("preview_hour", 21)
+	await pet()
+	calm.call()
+	state.call("grow")
+	await shot("24_cresceu_dormindo", 1.8)
+
+
 ## Só o desejo no balão: sem presente para dar, sem comida do dia pendente e bem cuidado.
 func wish(id: String) -> void:
 	state.get("inventory").counts.erase("first_leash")
@@ -262,7 +305,7 @@ func _later() -> void:
 		state.get("news").clear()
 		(node("WeekTutorial") as Control).set_process(true)
 		main.call("show_screen", &"tasks")
-		for _i in 7:  # Boa noite e outros cartões do pulo no tempo não interessam aqui
+		for _i in 7:  # os cartões do pulo no tempo não interessam aqui
 			clear_modals()
 			await wait(0.5)
 		await shot("18_missoes_coleira", 0.3)

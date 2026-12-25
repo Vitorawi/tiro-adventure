@@ -71,14 +71,6 @@ func _sheet_ok(label: String) -> void:
 			_check(control.size.y >= 40.0, label + ": botão baixo " + str(control.name))
 
 
-func _card_ok(label: String) -> void:
-	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
-	for card_name: String in ["WeekNight", "WeekMorning"]:
-		var card := node(card_name)
-		if card != null and card.is_visible_in_tree():
-			_check(screen.encloses(card.get_global_rect()), label + ": cartão fora da tela " + str(card.get_global_rect()))
-
-
 func _fresh(hour: int, with_meal: bool, phase: String = "puppy") -> void:
 	if main != null:
 		main.queue_free()
@@ -207,7 +199,7 @@ func _run() -> void:
 	_lesson_ok("painel 3")
 	await _save("painel_3")
 
-	# --- Boa noite do dia 1 e Bom dia do dia 2 ---
+	# --- Folha Hoje, "?", cartela, fome ---
 	await _fresh(15, true)
 	db.week_story.food_lesson["quest"] = "lais_photo"
 	state.week.food_lesson = true
@@ -217,52 +209,6 @@ func _run() -> void:
 	state.inventory.add("puppy_mash", 2)
 	_hide_cards()
 	main.set("_modal_queue", [] as Array[Callable])
-	_at(1, 23)
-	var night: Dictionary = state.take_week_card(state.week_card_candidates().filter(func(c: Dictionary) -> bool: return c.kind == "night")[0])
-	main.get("_celebration").call("show_week_card", night)
-	await create_timer(0.7).timeout
-	_card_ok("Boa noite")
-	await _save("boa_noite_dia1")
-	var scroll := node("WeekCardBody") as ScrollContainer
-	if scroll != null:
-		scroll.scroll_vertical = 9999
-		await create_timer(0.3).timeout
-		await _save("boa_noite_dia1_fim")
-	main.get("_celebration").hide()
-	_at(2, 9)
-	var morning: Dictionary = state.take_week_card(state.week_card_candidates().filter(func(c: Dictionary) -> bool: return c.kind == "morning")[0])
-	main.get("_celebration").call("show_week_card", morning)
-	await create_timer(0.7).timeout
-	_card_ok("Bom dia")
-	await _save("bom_dia_dia2")
-	main.get("_celebration").hide()
-	state.week.stored.clear()
-	state.week.served.append({"period": "moon", "item": "puppy_mash", "day": 1, "hour": 16, "minute": 0, "seen": false})
-	var morning2 := {"kind": "morning", "day": 2, "civil": 0, "news": db.week_routine.news[1], "missed": true, "yesterday": {"sun": {"on_time": true, "item": "puppy_mash"}, "missed": true}, "gift": false,
-		"first_day": true, "before_lunch": false, "served": state.served_notes()}
-	main.get("_celebration").call("show_week_card", morning2)
-	await create_timer(0.7).timeout
-	_card_ok("Bom dia fraco")
-	await _save("bom_dia_sem_patinha_recado")
-	main.get("_celebration").hide()
-	var morning3 := {"kind": "morning", "day": 3, "civil": 0, "news": db.week_routine.news[2], "missed": false,
-		"yesterday": {"paw": true, "sun": {"on_time": true, "item": "puppy_mash"}, "moon": {"on_time": true, "item": "puppy_mash", "stored": true}}, "gift": false,
-		"first_day": false, "before_lunch": false, "served": state.served_notes()}
-	main.get("_celebration").call("show_week_card", morning3)
-	await create_timer(0.7).timeout
-	_card_ok("Bom dia com patinha")
-	await _save("bom_dia_com_patinha_recado")
-	main.get("_celebration").hide()
-	var night3 := {"kind": "night", "day": 3, "civil": 0, "news": db.week_routine.news[2], "next": db.week_routine.news[3], "arrival": false, "first_night": false,
-		"deal": {}, "store_offer": false, "paw_total": 2, "meals": {"paw": true, "sun": {"on_time": true}, "moon": {"on_time": true}},
-		"dish": "puppy_mash", "done": 3, "seal": true}
-	main.get("_celebration").call("show_week_card", night3)
-	await create_timer(0.7).timeout
-	_card_ok("Boa noite comum")
-	await _save("boa_noite_comum")
-	main.get("_celebration").hide()
-
-	# --- Folha Hoje, "?", cartela, fome ---
 	_at(2, 9)
 	load("res://scripts/ui/meal_ui.gd").call("open_today")
 	await create_timer(0.8).timeout

@@ -24,17 +24,10 @@ func wait_for(id: String, required: bool = true) -> Node:
 		var child := main.find_child(id, true, false) as CanvasItem
 		if is_instance_valid(child) and child.is_visible_in_tree():
 			return child
-		if id in ["WeekMorning", "WeekNight"] and (card("UnlockGo") != null or card("UnlockClose") != null):
-			dismiss()
 		await create_timer(0.06).timeout
 	if required:
 		check(false, id + " deveria estar visível")
 	return null
-
-
-func card(id: String) -> Node:
-	var node: Node = main.get("_celebration").find_child(id, true, false)
-	return node if main.get("_celebration").visible else null
 
 
 func start_main() -> void:
@@ -51,10 +44,6 @@ func reopen() -> void:
 	saver.load_game()
 	saver.last_saved_at = state.now()
 	start_main()
-
-
-func dismiss() -> void:
-	main.get("_celebration").hide()
 
 
 func snap(name: String) -> void:
@@ -176,33 +165,36 @@ func run() -> void:
 	saver.last_saved_at = state.now()
 	start_main()
 	check(await wait_for("CloseCeremony") != null, "A cerimônia de Filhotinho chega primeiro")
-	check(card("WeekMorning") == null and card("WeekNight") == null, "Cartões da rotina esperam a cerimônia")
+	check(not state.progress.seen.has("week_morning:2") and not state.week_card_candidates().is_empty(), "O Bom dia espera a cerimônia")
 	main.get("_growth_ceremony").call("_close")
-	check(await wait_for("WeekMorning") != null, "Bom dia após a cerimônia")
+	# Nem Bom dia nem Boa noite abrem cartão: os dois são registrados em silêncio e as 30 moedas saem num aviso.
+	var notice: Object = main.get("_notice")
+	for i in 70:
+		if notice.text_on_screen().ends_with("+30 moedas"):
+			break
+		await create_timer(0.06).timeout
+	check(notice.text_on_screen().ends_with("+30 moedas"), "O aviso do dia 2 conta as moedas (%s)" % notice.text_on_screen())
 	check(state.progress.seen.has("week_morning:2"), "Presente aparece no Bom dia do dia 2")
 	await snap("01_bom_dia")
-	dismiss()
-	# Menos telas: fora do dia da chegada o Boa noite não abre cartão; a noite é registrada em silêncio.
-	await create_timer(0.8).timeout
-	check(card("WeekNight") == null, "Boa noite do dia 2 não abre cartão")
+	check(not main.get("_celebration").visible, "Bom dia e Boa noite do dia 2 não abrem cartão")
 	var civil_day: int = state.week_day_number()
 	check(bool(state.week.routine.get("days", {}).get(str(civil_day), {}).get("night", false)), "a noite foi registrada em silêncio")
 	await check_board()
 	var balance: int = state.coins
 	await reopen()
 	await create_timer(0.45).timeout
-	check(card("WeekMorning") == null and card("WeekNight") == null and state.week_card_candidates().is_empty(), "Cartões vistos sobrevivem à reabertura")
+	check(not main.get("_celebration").visible and main.get("_notice").text_on_screen() == "" and state.week_card_candidates().is_empty(), "O que já foi registrado sobrevive à reabertura")
 	check(str(state.week_daily_rows()[2].id) == selected and state.coins == balance, "Sorteio e moedas preservados")
 	main.queue_free()
 	await process_frame
 
 	route.at(4, 9)
 	await reopen()
-	check(await wait_for("WeekMorning") != null, "Retorno após faltar abre o Bom dia atual")
+	await create_timer(0.45).timeout
+	check(not main.get("_celebration").visible and state.week_card_candidates().is_empty(), "Retorno após faltar registra o Bom dia atual, sem cartão")
 	check(state.progress.chapter_index() == 6 and state.quest_unlocked("week_bridge"), "Faltar dias preserva o capítulo atrasado")
-	check(card("WeekMorning").find_child("WeekCardDay", true, false) != null and state.week.day_record(3).get("missed", false), "Ontem sem patinha: só um carinho, sem castigo")
+	check(state.week.day_record(3).get("missed", false), "Ontem ficou sem patinha, sem castigo")
 	await snap("02_bom_dia_fraco")
-	dismiss()
 	var stored := "week_lunchbox"
 	check(state.feed(stored), "A marmita da vovó vira a comidinha do dia")
 	check(state.meals_on_time(4) == 1, "A marmita conta como ✓ de dia")

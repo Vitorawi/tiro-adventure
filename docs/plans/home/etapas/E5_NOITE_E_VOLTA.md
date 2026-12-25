@@ -82,6 +82,8 @@ no lugar de um prêmio da história (entra na fila, atrás); `SAVE_VERSION` não
   `daily_claim_touch_test`, `economy_transactions_test`, `pending_gifts_test`, `quest_prizes_test`, `strip_prize_test`, `meal_ui_test`, `meal_rules_test`, `day_clock_test`, `absence_test`, `secret_stew_test`,
   `play_week_test`, `growth_visual_test`, `ready_badges_test`, `notice_test`.
 - `tests/journey_screens.gd`: contar as telas grandes antes e depois e escrever os dois números aqui.
+  **Medido em 25/12/2026: 4 antes, 2 depois** (sobram as duas cerimônias de crescer; saíram o Bom dia e o Boa noite). A régua antiga dizia 14: ainda
+  contava 9 capítulos e 1 "Novo!", que já saem na faixa desde as Missões novas; o roteiro foi corrigido.
 - Fotos: `home_stages_shots -- --out=home_e5 --only=12_dormindo,13_noite,17_filhote_dormindo`, mais: voltou com presente (faixa dourada), Bom dia do dia 2, cresceu dormindo. Três larguras.
 - `welcome_shots.gd` e a parte dos cartões em `food_lesson_shots.gd` perdem o sentido: tire os casos mortos.
 
@@ -95,3 +97,13 @@ existe; ninguém perde nem ganha moeda a mais.
 - **A janela "Bem-vindo de volta!" deixa de abrir.** Padrão: sim, presente na faixa. Para voltar é uma linha em `_maybe_welcome`.
 - **Bom dia sem resumo de ontem** (sol, lua, patinha). O resumo continua ao tocar nas tigelas. Padrão: sim.
 - **O presente do dia espera na faixa** se a pessoa não pegar, em vez de ser oferecido de novo depois. Padrão: sim, um por vez.
+
+## Registro (essencial feito em 25/12/2026)
+
+Tudo do item 2 está no jogo. Três escolhas na hora de fazer:
+
+- **A saudação segue a hora:** quem abre o dia 2 à tarde ou à noite lê "Boa tarde!" ou "Boa noite! +30 moedas".
+- **Tocar nele dormindo acorda** (o item 2.4 pede; antes só saía mais um "z", como dizia a E1a).
+- **O jogo que abre com ele dormindo já mostra ele deitado**, sem a cena de deitar, além do quarto escuro.
+
+O EXTRA (item 3) ficou de fora.

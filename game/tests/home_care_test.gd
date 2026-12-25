@@ -454,6 +454,9 @@ func _room(screen: Vector2i) -> void:
 	state.call("dev_start_teething")
 	state.call("dev_belly_clock", false)
 	state.call("dev_week_hour", 12)
+	# O atalho DEV dá uma papinha de verdade na hora do relógio do computador: entre 6h e 16h o ✓ do dia já vinha aceso
+	# e "vazio: nada aceso" falhava conforme a hora. Aqui o almoço começa sempre por dar.
+	state.get("week").days.erase(str(state.call("_routine_day_number")))
 	state.call("finish_album_tutorial")
 	state.call("update_week")
 	state.call("dev_take_photo", "h_arrival", 1)

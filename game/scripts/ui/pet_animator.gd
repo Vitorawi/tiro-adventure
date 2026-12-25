@@ -179,7 +179,8 @@ func _load_clip(clip: StringName) -> void:
 	_frames[clip] = list
 
 
-func set_sleeping(value: bool) -> void:
+## `settled`: já dormia quando a tela abriu, então aparece deitado, sem a cena de deitar.
+func set_sleeping(value: bool, settled := false) -> void:
 	if value == _sleeping:
 		return
 	_sleeping = value
@@ -195,7 +196,7 @@ func set_sleeping(value: bool) -> void:
 		# This preserves pose continuity instead of restarting another clip.
 		if _clip in [&"sleep_enter", &"sleep_exit"]: return
 		if value:
-			_play(&"sleep_enter", 1)
+			_play(&"sleep_loop" if settled else &"sleep_enter", 1)
 		elif _clip == &"sleep_loop":
 			_play(&"sleep_exit", 1)
 		else:
