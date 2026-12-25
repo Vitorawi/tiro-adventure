@@ -16,9 +16,16 @@ static func botao(main: Node, button_name: String) -> Button:
 	return null
 
 
-## O Ir da faixa, como o jogador: pega o que estiver dourado e toca em Ir. false se o Ir não apareceu.
+## O Ir do pedido na faixa, como o jogador: pega o que estiver dourado, deixa passar a novidade ("A Praça abriu!" também
+## tem um Ir, que leva para lá) e toca em Ir. false se o Ir não apareceu.
 static func ir(tree: SceneTree, main: Node) -> bool:
+	var state := tree.root.get_node("GameState")
 	for i in 40:
+		var news: Dictionary = state.call("news_now")
+		if not news.is_empty():
+			state.call("dismiss_news", str(news.key))
+			await tree.create_timer(0.3).timeout
+			continue
 		var gold := botao(main, "StepOpen")
 		if gold == null:
 			gold = botao(main, "StepClaim")

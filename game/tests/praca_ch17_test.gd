@@ -37,7 +37,7 @@ func _data() -> void:
 	check(int(quests.park_check.rewards.coins) in range(10, 21), "o Tudo pronto? prêmio pequeno")
 	check(int(quests.lookout_walk.order) < int(quests.park_check.order) and int(quests.park_check.order) < int(quests.growth_6_explorer.order), "o Tudo pronto? vem entre o Mirante e o crescer")
 	var speech := str(quests.lookout_walk.dialogue)
-	check("Segurar" in speech and "carinho" not in speech, "a fala do Mirante manda segurar a coleira, não fazer carinho: " + speech)
+	check("segure a coleira" in speech and "carinho" not in speech, "a fala do Mirante manda segurar a coleira, não fazer carinho: " + speech)
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):
 		by_id[str(lesson.id)] = lesson
@@ -124,7 +124,7 @@ func _story() -> void:
 		if guide == null:
 			return
 		check(_stat("growth_check") == 0, "a conferência só conta no último Entendi (passo %d)" % n)
-		_accept(guide)
+		await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()
 	check(_stat("growth_check") == 1, "a conferência contou")

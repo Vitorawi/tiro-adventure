@@ -99,6 +99,14 @@ func _run() -> void:
 		if button == null:
 			continue
 		var point := button.get_global_rect().get_center()
+		# O prêmio do dia é a soma das três; o que mais ficou pronto junto (as encomendas também fecham um pedido do
+		# Feirante) vem no mesmo Pegar tudo.
+		var today := 0
+		for prize: Dictionary in state.call("prizes_waiting"):
+			if prize.kind == "today":
+				today += int(prize.rewards.get("coins", 0))
+		check(today == total, "o prêmio do dia soma as três: %d de %d" % [today, total])
+		total = int(state.call("prizes_total").coins)
 		var coins: int = state.get("coins")
 		await touch(point, true)
 		state.call("_changed")

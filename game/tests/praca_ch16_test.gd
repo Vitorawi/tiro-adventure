@@ -51,7 +51,8 @@ func _data() -> void:
 	check(str(quests.farm_big_fish.goals[0].key) == "fish_big" and int(quests.farm_big_fish.rewards.coins) in range(10, 21), "o peixe grande é passo novo, por contador, prêmio pequeno")
 	check(int(quests.lais_fish_stew.rewards.items.get(POPSICLE, 0)) >= 1, "o prêmio do ensopado traz o picolé do Bolota")
 	check(str(state.call("friend_like_item", "bolota")) == POPSICLE, "o favorito do Bolota é o picolé de banana com leite")
-	check("Valente" in str(quests.park_bolota.dialogue) and "Destemido" in str(quests.park_bolota.dialogue), "a fala do Bolota explica Valente e Destemido")
+	# Plano das missões, regra 5 ("Frase curta"): a fala diz só o que fazer; o degrau de coragem é um passo do pedido.
+	check("picolé" in str(quests.park_bolota.dialogue) and "Destemido" in str(quests.park_bolota.goals[2].label), "a fala do Bolota pede o picolé e o passo diz Destemido")
 	check(str(quests.farm_milk.goal_go["produce:milk"].place) == "cow_barn", "o Ir do leite leva ao curral")
 	var by_id := {}
 	for lesson: Dictionary in db.get("week_tutorials"):

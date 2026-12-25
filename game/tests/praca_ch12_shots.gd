@@ -280,14 +280,14 @@ func _story() -> void:
 	if guide == null:
 		return
 	check(_main() == "park_tour", "o passo só termina no Entendi final")
-	_accept(guide)
+	await _accept(guide)
 	guide = await _wait_guide("park_tour", 1)
 	_guide_ok(guide, "tour trilha")
 	await shot("a2_tour_trilha")
 	if guide == null:
 		return
 	check(int(_progress().call("stat", "park_tour")) == 0, "ainda falta a trilha")
-	_accept(guide)
+	await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()
 	check(int(_progress().call("stat", "park_tour")) == 1, "o tour contou ao fim")
@@ -310,7 +310,7 @@ func _story() -> void:
 	for n in 2:
 		if guide == null:
 			break
-		_accept(guide)
+		await _accept(guide)
 		guide = await _wait_guide("walk_choice", n + 1)
 	var junto := main.find_child("LeashGo_park_loop", true, false) as Button
 	check(junto != null, "Passear junto no painel")

@@ -162,7 +162,7 @@ func _story() -> void:
 		if guide == null:
 			return
 		check(_stat("forest_tour") == 0, "o tour só conta no último Entendi (passo %d)" % n)
-		_accept(guide)
+		await _accept(guide)
 	await create_timer(0.5).timeout
 	_quiet()
 	check(_stat("forest_tour") == 1, "o tour do Bosque contou")
