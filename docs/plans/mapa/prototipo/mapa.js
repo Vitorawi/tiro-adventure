@@ -6,8 +6,8 @@ const cv = document.getElementById("c"), g = cv.getContext("2d");
 const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- arte ---------- */
-const NOMES = ["terreno", "rotor", "lock_body", "lock_bow", "glint", "face_lais", "face_nina", "face_bloblo", "leash",
-  "carrot", "egg", "gift", "socket", "sign_back", "bfly0", "bfly1", "hud_top", "hud_abas", "faixa"];
+const NOMES = ["terreno", "rotor", "lock_body", "lock_bow", "glint", "face_lais", "face_nina", "face_bloblo", "face_merchant", "leash",
+  "carrot", "egg", "wood", "biscuit", "gift", "socket", "sign_back", "bfly0", "bfly1", "hud_top", "hud_abas", "faixa"];
 for (let i = 0; i < 9; i++) NOMES.push("mini_" + i);
 for (let i = 0; i < 8; i++) NOMES.push("nuvem_" + i);
 for (const l of ["house", "farm", "park", "nature", "village"]) NOMES.push("lugar_" + l, "cena_" + l);
@@ -32,7 +32,7 @@ const semente = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; retur
 const ESC = .3 * .95;
 /* caixa: recorte na folha; é por ela que fumaça, moinho e água acham o lugar certo */
 const L = {
-  house: { nome: "Casa", c: [240, 1530], caixa: [12, 63, 477, 463], pe: 38 },
+  house: { nome: "Casa", c: [240, 1530], caixa: [30, 38, 993, 969], esc: 134 / 963, pe: 38 }, // o sobrado tem folha própria
   farm: { nome: "Sítio", c: [673, 1307], caixa: [510, 51, 1013, 486], pe: 140 },
   park: { nome: "Praça", c: [255, 1041], caixa: [1041, 70, 1528, 496], pe: 42, falta: ["Passeie com a", "Laís até lá"], icone: "leash", ir: true },
   nature: { nome: "Natureza", c: [677, 795], caixa: [9, 506, 501, 954], pe: 138, falta: ["Pela trilha do", "mirante da Praça"], icone: "leash" },
@@ -41,10 +41,10 @@ const L = {
 const ORDEM = ["house", "farm", "park", "nature", "village"];
 for (const id of ORDEM) {
   const p = L[id]; p.id = id; p.x = p.c[0] * K; p.y = p.c[1] * K;
-  p.w = (p.caixa[2] - p.caixa[0]) * ESC; p.h = (p.caixa[3] - p.caixa[1]) * ESC; p.base = p.y + 33;
+  p.esc = p.esc || ESC; p.w = (p.caixa[2] - p.caixa[0]) * p.esc; p.h = (p.caixa[3] - p.caixa[1]) * p.esc; p.base = p.y + 33;
   p.toque = -9; p.abriu = -9; p.espia = -9;
 }
-const local = (p, fx, fy) => [(fx - (p.caixa[0] + p.caixa[2]) / 2) * ESC, (fy - p.caixa[3]) * ESC];
+const local = (p, fx, fy) => [(fx - (p.caixa[0] + p.caixa[2]) / 2) * p.esc, (fy - p.caixa[3]) * p.esc];
 
 /* ---------- estrada: anel de cada clareira + pontes ---------- */
 const RX = 66, RY = 37;
@@ -93,9 +93,12 @@ const E = {
   revela: null, botaoT: 0, abriuT: -9, poeira: [], brilho: [], faixaIr: false, mar: -9, marX: 0, marY: 0,
 };
 const FASES = [
-  { aberto: ["house", "farm"], conhecido: [], pedido: { lugar: "farm", face: "face_lais", txt: ["Colher as", "cenouras"] }, pinos: {} },
-  { aberto: ["house", "farm"], conhecido: ["park", "nature", "village"], pedido: { lugar: "park", face: "face_lais", txt: ["Passear até", "a Praça"] }, pinos: { farm: "carrot" } },
-  { aberto: ORDEM.slice(), conhecido: [], pedido: { lugar: "park", face: "face_lais", txt: ["Brincar com", "a Pipoca"] }, pinos: { farm: "egg", nature: "gift" } },
+  { aberto: ["house", "farm"], conhecido: [], pedido: { lugar: "farm", face: "face_lais", txt: ["Colher as", "cenouras"] },
+    avisos: { farm: { pronto: ["carrot"], verbo: "Colher", missao: "face_bloblo" } } },
+  { aberto: ["house", "farm"], conhecido: ["park", "nature", "village"], pedido: { lugar: "park", face: "face_lais", txt: ["Passear até", "a Praça"] },
+    avisos: { farm: { pronto: ["carrot", "egg"], verbo: "Pegar" }, house: { missao: "face_lais" } } },
+  { aberto: ORDEM.slice(), conhecido: [], pedido: { lugar: "park", face: "face_lais", txt: ["Brincar com", "a Pipoca"] },
+    avisos: { house: { pronto: ["biscuit"], verbo: "Pegar" }, farm: { pronto: ["carrot", "egg"], verbo: "Pegar", missao: "face_bloblo" }, park: { missao: "face_nina" }, nature: { pronto: ["wood"], verbo: "Pegar" }, village: { missao: "face_merchant" } } },
 ];
 let F = FASES[1];
 const aberto = id => F.aberto.includes(id);
@@ -129,7 +132,7 @@ function abreLugar(id) {
   anda(2.1, t => {
     if (t > .5 && !p.festa) {
       p.festa = true;
-      F = { aberto: F.aberto.concat(id), conhecido: F.conhecido.filter(v => v !== id), pedido: { lugar: id, face: "face_lais", txt: ["Falar com", "a Nina"] }, pinos: F.pinos };
+      F = { aberto: F.aberto.concat(id), conhecido: F.conhecido.filter(v => v !== id), pedido: { lugar: id, face: "face_lais", txt: ["Falar com", "a Nina"] }, avisos: Object.assign({}, F.avisos, id === "park" ? { park: { missao: "face_nina" } } : {}) };
       for (let i = 0; i < 26; i++) { const a = semente(i) * TAU, v = 60 + semente(i + 40) * 95; E.brilho.push({ x: p.x, y: p.y - 34, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: E.t, d: .7 + semente(i + 9) * .7, k: i % 3 }); }
     }
   }, () => { p.festa = false; E.modo = "mapa"; });
@@ -149,7 +152,7 @@ function tocar(x, y) {
   if (E.modo !== "mapa") return;
   if (dentro(x, y, [0, 8, 122, 62]) || y > H - 92) { fechar(E.cur); return; }
   if (E.balao && L[E.balao].ir && dentro(x, y, botaoIr())) { const id = E.balao; abreLugar(id); return; }
-  let melhor = null, dm = 1e9;
+  let melhor = ORDEM.find(id => aberto(id) && F.avisos[id] && L[id].zona && dentro(x, y, L[id].zona)) || null, dm = melhor ? 0 : 1e9;
   for (const id of ORDEM) {
     const p = L[id], [px, py] = pos(p);
     if (Math.abs(x - px) < 74 && y > py - 86 && y < py + 58) { const d = Math.hypot(x - px, y - py + 15); if (d < dm) { dm = d; melhor = id; } }
@@ -227,7 +230,7 @@ function fumaca(p, fx, fy, k, tam) {
   g.globalAlpha = 1;
 }
 const VIDA = {
-  house(p) { fumaca(p, 297, 78, .1, 1.1); },
+  house(p) { fumaca(p, 614, 58, .1, 1); fumaca(p, 205, 308, .5, .6); },
   farm(p) {
     fumaca(p, 722, 64, .4, .85);
     const [x, y] = local(p, 888, 229), s = 58; g.save(); g.translate(x, y); g.rotate(E.t * .85 + (E.t - p.toque < .9 ? sai((E.t - p.toque) / .9) * 5 : 0));
@@ -356,21 +359,62 @@ function cadeado(p) {
   g.restore();
 }
 
-/* ---------- pinos: no máximo um por lugar ---------- */
-function pino(p) {
-  if (!aberto(p.id) && !(F.pedido.lugar === p.id && conhecido(p.id))) return;
-  const ped = F.pedido.lugar === p.id, ic = ped ? F.pedido.face : F.pinos[p.id]; if (!ic) return;
-  if (ped && conhecido(p.id)) return; // trancado: quem fala é o cadeado
-  const t0 = Math.max(E.abriuT + .75, p.abriu + 1.75), k = mola(fatia(E.t - t0, 0, .38)); if (k <= 0) return;
-  const lado = p.id === "farm" ? -1 : 1, r = ped ? 21 : 17, pul = calmo ? 0 : Math.abs(Math.sin(E.t * 2.6 + p.x)) * 4;
-  const x = p.x + lado * 41, y = p.base + DY + E.puxa - p.h - 7 - pul + (p.id === "park" ? 10 : 6);
-  g.save(); g.translate(x, y + r); g.scale(k, k); g.translate(0, -r);
-  const forma = () => { g.beginPath(); g.arc(0, 0, r, Math.PI * .5 + .36, Math.PI * 2.5 - .36); g.lineTo(-lado * 3, r + 8); g.closePath(); };
-  g.save(); g.translate(0, 2.4); forma(); g.fillStyle = "rgba(50,30,12,.3)"; g.fill(); g.restore();
-  const f = g.createLinearGradient(0, -r, 0, r); if (ped) { f.addColorStop(0, "#ffe88c"); f.addColorStop(1, "#ffb92e"); } else { f.addColorStop(0, "#fffdf8"); f.addColorStop(1, "#fbe7c9"); }
-  forma(); g.fillStyle = f; g.fill(); g.strokeStyle = "#6b3a18"; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
-  const q = A[ic]; g.save(); if (ped) { g.beginPath(); g.arc(0, 0, r - 2.6, 0, TAU); g.fillStyle = "#fff1d6"; g.fill(); g.clip(); const w = r * 2.05; g.drawImage(q, -w / 2, -w * .5, w, w * q.height / q.width); }
-  else { const w = r * 1.36 * Math.min(1, q.width / q.height), h = w * q.height / q.width; g.drawImage(q, -w / 2, -h / 2, w, h); } g.restore(); g.restore();
+/* ---------- avisos: verde com o que está pronto, dourado com o rosto de quem tem missão ---------- */
+function visto(x, y, r) { // selinho verde de pronto
+  g.fillStyle = "#6b3a18"; g.beginPath(); g.arc(x, y, r + 1.7, 0, TAU); g.fill(); g.fillStyle = "#2b9946"; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = r * .32; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(x - r * .46, y + r * .04); g.lineTo(x - r * .1, y + r * .4); g.lineTo(x + r * .5, y - r * .34); g.stroke();
+}
+function exclama(x, y, r) { // selinho vermelho de quem chama
+  g.fillStyle = "#6b3a18"; g.beginPath(); g.arc(x, y, r + 1.7, 0, TAU); g.fill(); g.fillStyle = "#e5483c"; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = r * .34; g.lineCap = "round"; g.beginPath(); g.moveTo(x, y - r * .52); g.lineTo(x, y + r * .1); g.stroke(); g.beginPath(); g.arc(x, y + r * .53, r * .2, 0, TAU); g.fill();
+}
+const AR = 22; // meia altura do balão
+const largAviso = v => v.face ? 50 : AR * 2 + (v.itens.length - 1) * 31;
+function aviso(v, x, y, k, fase_) { // o rosto pede um balão mais alto que o das coisas
+  const w = largAviso(v) / 2, verde = !v.face, AL = v.face ? 25 : AR, topo = AR - AL * 2, cor = verde ? ["#6fcf5a", "#2b9946"] : ["#ffe07a", "#ffb01f"];
+  const pul = calmo ? 0 : Math.max(0, Math.sin(E.t * 3.1 + fase_)) * (v.chama ? 6 : 3.5);
+  g.save(); g.translate(x, y + AR + 16); g.scale(k, k); g.translate(0, -AR - 16 - pul);
+  if (v.chama && !calmo) { // o pedido da vez: um brilho que respira atrás
+    const q = 1 + Math.sin(E.t * 3.1) * .08, f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, "rgba(255,226,120,.95)"); f.addColorStop(.55, "rgba(255,214,90,.5)"); f.addColorStop(1, "rgba(255,210,80,0)");
+    g.save(); g.scale(47 * q, 47 * q); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore();
+  }
+  const forma = r => { g.beginPath(); g.roundRect(-w - r, topo - r, (w + r) * 2, (AL + r) * 2, AL + r); };
+  const bico = (r, c) => { g.beginPath(); g.moveTo(-9 - r, AR); g.lineTo(0, AR + 20 + r * 1.5); g.lineTo(9 + r, AR); g.closePath(); g.fillStyle = c; g.fill(); };
+  g.save(); g.translate(0, 3); forma(2); g.fillStyle = "rgba(50,30,12,.32)"; g.fill(); g.restore();
+  bico(2, "#6b3a18"); forma(2); g.fillStyle = "#6b3a18"; g.fill();
+  const f = g.createLinearGradient(0, -AR, 0, AR); f.addColorStop(0, cor[0]); f.addColorStop(1, cor[1]);
+  bico(0, cor[1]); forma(0); g.fillStyle = f; g.fill(); forma(-3.6); g.fillStyle = "#fff8ea"; g.fill();
+  if (v.face) {
+    const q = A[v.face], z = 45; g.save(); forma(-3.6); g.clip(); g.drawImage(q, -z / 2, topo + 3, z, z * q.height / q.width); g.restore();
+  } else v.itens.forEach((n, i) => { // cada coisa pronta dá o seu pulinho
+    const q = A[n], e = Math.min(33 / q.width, 32 / q.height), c = (E.t * .8 + i * .22 + fase_) % 1.6, h = calmo ? 0 : morro(fatia(c, 0, .32)) * 5;
+    g.save(); g.translate((i - (v.itens.length - 1) / 2) * 31, -1.5 - h); g.rotate(Math.sin(c * 12) * .1 * (c < .5 ? 1 : 0)); g.drawImage(q, -q.width * e / 2, -q.height * e / 2, q.width * e, q.height * e); g.restore();
+  });
+  // a palavra, na mesma cor do balão
+  const px = 13, lw = mede(v.txt, px) + 15, ty = AR + 4;
+  g.fillStyle = "#6b3a18"; pilula(-lw / 2 - 1.8, ty - 9.8, lw + 3.6, 19.6, 10); g.fill(); g.fillStyle = verde ? "#2b9946" : "#ffc23c"; pilula(-lw / 2, ty - 8, lw, 16, 8); g.fill();
+  texto(v.txt, 0, ty + .6, px, verde ? "#fff" : "#5a3418");
+  if (verde) visto(w - 4, topo + 5, 8); else exclama(w - 5, topo + 6, 8.5);
+  g.restore();
+}
+function avisosDe(p) {
+  const a = F.avisos[p.id]; if (!a || !aberto(p.id)) return;
+  const k = mola(fatia(E.t - Math.max(E.abriuT + .62 + Math.abs(ORDEM.indexOf(p.id) - ORDEM.indexOf(E.cur)) * .08, p.abriu + 1.75), 0, .4)); if (k <= 0) return;
+  const l = []; if (a.missao) l.push({ face: a.missao, txt: "Missão", chama: F.pedido.lugar === p.id }); if (a.pronto) l.push({ itens: a.pronto, txt: a.verbo });
+  const total = l.reduce((s, v) => s + largAviso(v), 0) + (l.length - 1) * 12, y = Math.max(p.base + DY + E.puxa - p.h - 11, 104); let x = cl(p.x - total / 2, 12, W - 12 - total);
+  p.zona = [x - 6, y - 32, total + 12, 74]; // tocar no aviso também leva ao lugar
+  let some = 1; // com o balão do cadeado aberto, o aviso que ficaria atrás dele dá licença
+  if (E.balao && conhecido(E.balao)) { const b = caixaBalao(E.balao); if (x < b.x + b.w && x + total > b.x && y + 45 > b.y - 12 && y - 32 < b.y + b.h) some = 1 - sai(fatia(E.t - E.balaoT, 0, .2)); }
+  if (some <= 0) return;
+  l.forEach((v, i) => { const w = largAviso(v); aviso(v, x + w / 2, y, k * some, p.x + i * 1.6); x += w + 12; });
+}
+/* no botão fechado: só o que está pronto em outro lugar */
+function selinho() {
+  const id = ORDEM.find(v => v !== E.cur && aberto(v) && F.avisos[v] && F.avisos[v].pronto); if (!id) return;
+  const q = A[F.avisos[id].pronto[0]], r = 15, e = Math.min(23 / q.width, 22 / q.height), h = calmo ? 0 : Math.max(0, Math.sin(E.t * 3.1)) * 3;
+  g.save(); g.translate(38, -66 - h); g.fillStyle = "rgba(50,30,12,.3)"; g.beginPath(); g.arc(0, 2.4, r + 2, 0, TAU); g.fill();
+  for (const [c, z] of [["#6b3a18", r + 2], ["#3fae4c", r], ["#fff8ea", r - 3]]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, z, 0, TAU); g.fill(); }
+  g.drawImage(q, -q.width * e / 2, -q.height * e / 2, q.width * e, q.height * e); visto(11, 10, 6); g.restore();
 }
 
 /* ---------- Tirinho ---------- */
@@ -481,7 +525,7 @@ function mapa() {
   for (const id of ORDEM) nome(L[id]);
   poeira();
   if (E.modo !== "cena") tiro().faz();
-  borboletas(); for (const id of ORDEM) pino(L[id]);
+  borboletas(); for (const id of ORDEM) avisosDe(L[id]);
   brilhos();
 }
 
@@ -496,13 +540,13 @@ function cobre(n, zoom, x, y) { // foto do lugar cobrindo a tela, com o centro e
 }
 function botao(k) { // k: 0 escondido, 1 no lugar
   if (k <= 0) return;
-  const id = E.cur, p = L[id], a = ADESIVO[id], dt = E.t - E.botaoT, m = mola(fatia(dt, 0, .42)), z = 84 / (p.w / ESC) / .9 * m;
+  const id = E.cur, p = L[id], a = ADESIVO[id], dt = E.t - E.botaoT, m = mola(fatia(dt, 0, .42)), z = 84 / A["lugar_" + id].width * m;
   const res = calmo ? 0 : Math.sin(E.t * 2) * .012, ap = E.dedo && E.modo === "cena" && dentro(E.dedo.x, E.dedo.y, [BOT.x - 48, BOT.y - 52, 96, 104]) ? .94 : 1;
   g.save(); g.globalAlpha = cl(k * 1.4); g.translate(BOT.x, BOT.y + 34); g.scale(ap, ap);
   sombra(0, -3, 44, 12, .42 * m);
   g.save(); g.scale(1 - res, 1 + res); g.drawImage(a.c, -a.c.width * z / 2, -a.c.height * z + a.m * z, a.c.width * z, a.c.height * z); 
-  const s = z * .9 / ESC * 1; g.save(); g.scale(s, s); if (m > .9) VIDA[id](p); g.restore(); g.restore();
-  g.save(); g.translate(0, 8); g.scale(m, m); etiqueta(p.nome, 0, 0, 16, false); g.restore(); g.restore();
+  const s = 84 / p.w * m; g.save(); g.scale(s, s); if (m > .9) VIDA[id](p); g.restore(); g.restore();
+  g.save(); g.translate(0, 8); g.scale(m, m); etiqueta(p.nome, 0, 0, 16, false); g.restore(); if (m > .9) selinho(); g.restore();
 }
 function interface_() {
   const o = E.o, cena = 1 - vai(fatia(o, 0, .38));
@@ -543,7 +587,7 @@ function quadro() {
   // o botão: ao abrir, a miniatura voa para o lugar dela
   if (o <= 0) botao(1);
   else if (E.modo === "abrindo") {
-    const q = fatia(o, 0, .86), e = vai(q), p = L[E.cur], a = ADESIVO[E.cur], z0 = 84 / (p.w / ESC) / .9, z1 = ESC / .9, z = mix(z0, z1, e) * (1 + morro(q) * .35), x = mix(BOT.x, p.x, e), y = mix(BOT.y + 34, p.base + DY, e) - morro(q) * 40;
+    const q = fatia(o, 0, .86), e = vai(q), p = L[E.cur], a = ADESIVO[E.cur], z0 = 84 / A["lugar_" + E.cur].width, z1 = p.w / A["lugar_" + E.cur].width, z = mix(z0, z1, e) * (1 + morro(q) * .35), x = mix(BOT.x, p.x, e), y = mix(BOT.y + 34, p.base + DY, e) - morro(q) * 40;
     if (o < .97) { g.save(); g.globalAlpha = 1 - fatia(o, .88, .97); g.drawImage(a.c, x - a.c.width * z / 2, y - a.c.height * z + a.m * z, a.c.width * z, a.c.height * z); g.restore(); }
   }
   if (E.modo === "mapa") { balao(); recado(); }

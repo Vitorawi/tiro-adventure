@@ -3,7 +3,9 @@
 Pedido: o botão do alto à esquerda (a pílula com o nome do lugar) está feio, e o mapa que abre ao tocar
 precisa ser "bem legal, bem animado", com todas as artes repensadas, inclusive as coisas trancadas.
 
-**Estado:** protótipo tocável pronto, esperando a opinião do Vitor. Nada disto está no jogo ainda.
+**Estado:** o Vitor gostou do protótipo (25/12, 16:41) e pediu dois acertos, já feitos nele: a Casa como um sobrado de
+cidadezinha e avisos bem claros do que está pronto e de quem tem missão. Os nomes dos lugares ficam. A parte do jogo
+está em andamento; publicar pede um novo OK.
 Protótipo: `docs/plans/mapa/prototipo/index.html` (canvas; sirva a pasta com qualquer servidor local).
 Arte: fontes do Scenario em `tools/art/mapa/fonte/` (pedidos em `PEDIDOS.md`), recorte `tools/mapa_art.py`
 (`--prototipo <pasta>` grava o protótipo; sem argumento grava `game/assets/sprites/ui/map/`).
@@ -17,8 +19,13 @@ Arte: fontes do Scenario em `tools/art/mapa/fonte/` (pedidos em `PEDIDOS.md`), r
 3. **O mapa:** uma paisagem só (morros, rio, pontes, estrada) com os cinco lugares ligados pela estrada. O nome
    de cada um fica embaixo dele; o lugar atual tem a etiqueta dourada e o Tirinho parado na frente.
 4. **Ir:** tocou num lugar aberto, o Tirinho corre pela estrada até lá e a câmera mergulha antes de ele chegar.
-5. **Avisos:** no máximo um balãozinho por lugar: o rosto de quem pede (dourado, no destino do pedido da vez)
-   ou o desenho do que está pronto lá. Saem a lista de selos e os cartões-postais.
+5. **Avisos** (pedido dele: "deixar mais claro"): dois sinais, sempre com a palavra escrita, em cima do lugar.
+   **Verde** = está pronto: o desenho do que está pronto (até dois), ✓ e "Colher" (só plantas) ou "Pegar".
+   **Dourado** = alguém chama: o rosto de quem é, "!" e "Missão". Com os dois, missão à esquerda e pronto à direita.
+   Tocar no aviso leva ao lugar. Lugar trancado não tem aviso: quem fala é o cadeado. O lugar do pedido da vez brilha.
+   No botão fechado, um selinho verde mostra o que está pronto em outro lugar.
+6. **A Casa** é a nossa: sobrado coral de esquina com sacada, casinha do Tiro na porta e duas casas vizinhas. Nada de
+   casa de sítio (a primeira versão parecia a da vovó).
 
 ## O que está trancado: três estados
 - **Ainda não apareceu na história** (antes do capítulo 12): mar de nuvens sobre a parte de cima do mapa, com a torre
@@ -29,7 +36,7 @@ Arte: fontes do Scenario em `tools/art/mapa/fonte/` (pedidos em `PEDIDOS.md`), r
 
 ## Medidas (tela de 360 de largura; terreno 1088×2352)
 - Centro das clareiras: Vila (108, 209), Natureza (263, 309), Praça (99, 405), Sítio (262, 509), Casa (93, 595).
-- Miniatura: folha × 0,285; base 33 abaixo do centro; etiqueta 38 abaixo; anel da estrada 66 × 37.
+- Miniatura: folha × 0,285 (o sobrado, 134 de largura); base 33 abaixo do centro; etiqueta 38 abaixo; anel da estrada 66 × 37.
 - Em tela baixa o terreno sobe até 66 (corta só o céu); abaixo de 706 de altura a tela inteira encolhe.
 - Estradas, pontes, rio, chaminés, moinho, fonte e cachoeira: tabelas no começo de `prototipo/mapa.js`.
 

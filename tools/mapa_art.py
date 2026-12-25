@@ -5,7 +5,7 @@
     py -X utf8 -I tools/mapa_art.py --prototipo <pasta>  # peças do protótipo (webp)
 
 Fontes em tools/art/mapa/fonte/ (Scenario): a paisagem com cinco clareiras, a folha
-com os cinco lugares mais as pás do moinho, e a folha de nuvens.
+com os lugares mais as pás do moinho, o sobrado da Casa e a folha de nuvens.
 """
 import argparse
 import os
@@ -18,12 +18,14 @@ JOGO = os.path.join(RAIZ, "game", "assets", "sprites", "ui", "map")
 
 # caixa de cada desenho na folha (contorno medido, com 2 px de folga)
 LUGARES = {
-    "house": (12, 63, 477, 463),
     "farm": (510, 51, 1013, 486),
     "park": (1041, 70, 1528, 496),
     "nature": (9, 506, 501, 954),
     "village": (523, 526, 1055, 947),
 }
+# a Casa tem folha própria: o sobrado de esquina, com as casinhas vizinhas
+SOBRADO = (30, 38, 993, 969)
+SOBRADO_LARGURA = 402
 ROTOR = (1119, 581, 1456, 912)
 NUVENS = [
     (606, 129, 1045, 424),
@@ -75,6 +77,8 @@ def pecas():
     out = {"lugar_" + k: lug.crop(c) for k, c in LUGARES.items()}
     # todos na mesma escala: 0,9 da folha dá 3 pontos por unidade de tela
     out = {k: reduz(v, round(v.width * 0.9)) for k, v in out.items()}
+    sob = limpa(Image.open(os.path.join(FONTE, "sobrado_1.png")).convert("RGBA"))
+    out["lugar_house"] = reduz(sob.crop(SOBRADO), SOBRADO_LARGURA)
     out["rotor"] = reduz(lug.crop(ROTOR), 170)
     for i, c in enumerate(NUVENS):
         n = nuv.crop(c)
