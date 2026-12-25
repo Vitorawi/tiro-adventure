@@ -151,6 +151,12 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   Teste `home_tabs_test`; prancha das quatro abas em `tests/home_tabs_shots.gd` → `build/screenshots/home_e6/`. Fora: nuvem ilustrada da viagem
   (precisa de arte) e aviso da Mochila na faixa.
 
+- **Compasso do começo (25/12/2026).** Pedido do Vitor: "o começo ficou meio corrido, tem que esperar as animações terminar".
+  Até o Filhotinho, uma coisa de cada vez (`HomePace`, `scripts/ui/home_pace.gd`). Medido no vídeo do computador, do prato na boca
+  até o botão Banho: antes 0 s, agora 8,8 s (ele come tudo, a estrela voa no fim); do banho até a Bolinha: antes 0 s, agora 5,1 s;
+  da bolinha até o Mapa: antes 0 s, agora 4,9 s. Peça nova da home que se revela na história usa
+  `visible = liberado and (visible or not HomePace.holding())`: só segura o que ainda não chegou. Teste `home_pace_test`.
+
 À parte, se o Vitor quiser: do Dentinhos em diante o Tiro ainda é pixel e destoa do quarto ilustrado.
 
 ## Notas para quem implementar

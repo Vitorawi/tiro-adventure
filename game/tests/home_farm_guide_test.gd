@@ -242,7 +242,7 @@ func _timed_speech() -> void:
 	main.call("show_screen", &"pet")
 	await calm()
 	check((main.get("_map_badge") as Control).visible, "depois da primeira refeição o Mapa volta a contar o que está pronto")
-	check(await until(func() -> bool: return shown("missions"), 6.0), "a aba Missões é apresentada (%s)" % guide.get("active"))
+	check(await until(func() -> bool: return shown("missions"), 10.0), "a aba Missões é apresentada, quando ele termina de comer (%s)" % guide.get("active"))
 	check(bool(guide.call("_reading")) and voice() == "Suas missões ficam aqui!", "fala de leitura, na faixa: " + voice())
 	check(seen("VoiceNext") == null, "sem Entendi")
 	var began := Time.get_ticks_msec()

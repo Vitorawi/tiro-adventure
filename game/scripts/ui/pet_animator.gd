@@ -189,6 +189,7 @@ func set_sleeping(value: bool, settled := false) -> void:
 	if value == _sleeping:
 		return
 	_sleeping = value
+	_care_next = &""
 	if _clip in CARE_SEQUENCE: _chain.clear()
 	_belly_up = false
 	_next = &""
@@ -232,12 +233,41 @@ static func home_petting() -> bool:
 const CARE_WINDOW := 8000  # só espera logo depois de um cuidado de verdade
 const CARE_CLIPS := [&"eat_enter", &"eat_loop", &"eat_exit", &"bath", &"play_ball", &"eat", &"happy_jump", &"shake_off"]
 
+const CARES := [&"feed", &"bathe", &"play"]
+
 var _care_started := -100000
+var _care: StringName = &""       ## o cuidado que ele está curtindo agora ("" = nenhum)
+var _care_next: StringName = &""  ## outro cuidado dado no meio: ele termina este e curte o outro em seguida
 
 ## Ainda no meio de um cuidado que o jogador acabou de dar (comendo, no banho, brincando ou no carinho)?
 func caring() -> bool:
+	if _care != &"" or _care_next != &"": return true
 	if Time.get_ticks_msec() - _care_started > CARE_WINDOW: return false
 	return petting() or _clip in CARE_CLIPS
+
+
+## Quanto falta (s) para ele terminar de curtir o cuidado, já contando o que vem em seguida (0 = nada tocando).
+func care_left() -> float:
+	if _care == &"": return _care_seconds(_care_next)
+	var left := _seconds_from(_clip, _frame) - _clock + maxi(_loops_left - 1, 0) * _seconds_from(_clip, 0)
+	for clip: StringName in _chain: left += _seconds_from(clip, 0)
+	return maxf(left, 0.01) + _care_seconds(_care_next)
+
+
+func _care_seconds(action: StringName) -> float:
+	var total := 0.0
+	for clip: StringName in {&"feed": FEEDING, &"bathe": [&"bath"], &"play": [&"play_ball"]}.get(action, []): total += _seconds_from(clip, 0)
+	return total
+
+
+## Duração de um clipe a partir de um quadro.
+func _seconds_from(clip: StringName, frame: int) -> float:
+	if _animaref_enabled():
+		var total := 0.0
+		var list: Array = ANIMAREF.CLIPS.get(clip, [])
+		for i in range(frame, list.size()): total += float(list[i])
+		return total
+	return maxi((_frames.get(clip, []) as Array).size() - frame, 0) / float(FPS.get(clip, 6.0))
 
 
 ## O Tiro da tela inicial ainda está curtindo um cuidado (ou a bolinha ainda está voando até ele).
@@ -261,6 +291,10 @@ func play_lesson_pose(clip: StringName) -> void:
 func react(action: StringName) -> void:
 	if action in [&"feed", &"bathe", &"play", &"pet"]:
 		_care_started = Time.get_ticks_msec()
+	if action in CARES and not _sleeping and action != _care and (_care != &"" or _belly_up or _clip in BELLY_SEQUENCE):
+		_care_next = action  # nada se perde: ele termina o que está fazendo e curte este em seguida
+		end_stroke()
+		return
 	if _clip in CARE_SEQUENCE: return
 	for id: String in Database.progression.tricks:
 		if action == StringName(Database.progression.tricks[id].animation) and not _sleeping:
@@ -272,6 +306,7 @@ func react(action: StringName) -> void:
 		return
 	if action == &"pet" and _clip != IDLE:
 		return  # o carinho com o dedo já está animando
+	if action in CARES: _care = action
 	if action == &"pet" and _reaction_available(&"pet_head"):
 		_chain.clear()
 		_play(&"pet_head", 1)
@@ -393,6 +428,7 @@ func _play(clip: StringName, loops: int, reverse := false) -> void:
 			clip = PUPPY_ALIASES.get(clip, clip)
 		if not ANIMAREF.CLIPS.has(clip) or not _reaction_available(clip): clip = IDLE
 	_clip = clip
+	if clip not in CARE_CLIPS and _chain.is_empty(): _care = &""
 	_frame = 0
 	_clock = 0.0
 	_loops_left = loops
@@ -427,6 +463,11 @@ func _process(delta: float) -> void:
 				return
 	var list: Array = _clip_frames()
 	var resting := _clip == IDLE
+	if resting and _care_next != &"":
+		var next_care := _care_next
+		_care_next = &""
+		react(next_care)
+		return
 	if resting and not _warm.is_empty():
 		_warm_next(delta)
 	if resting and not _sleeping:

@@ -238,10 +238,12 @@ func row2_right_used() -> bool:
 
 ## Atualiza retrato, anel do crescimento e moedas. `animate` falso = só põe os valores (primeira vez).
 func refresh(animate: bool = true) -> void:
-	var arrived := _refresh_face(animate)
-	_refresh_ring(animate, FACE_IN_MS + 300.0 if arrived else 0.0)
+	if not HomePace.star_waits():  # ele acabou de ganhar o cuidado: o rostinho e a estrela vêm quando ele terminar
+		var arrived := _refresh_face(animate)
+		_refresh_ring(animate, FACE_IN_MS + 300.0 if arrived else 0.0)
 	_refresh_head()
-	var coins: bool = GameState.ato2_done()  # sem moedas nos Atos 1 e 2: a pílula aparece no capítulo 2
+	# Sem moedas nos Atos 1 e 2: a pílula aparece no capítulo 2 (e espera ele terminar de comer).
+	var coins: bool = GameState.ato2_done() and (coins_pill.visible or not HomePace.holding())
 	coins_pill.visible = coins
 	var gear_x := GEAR_POS.x if coins else FACE_POS.x - 6.0 - GEAR_SIZE.x
 	settings_button.position.x = gear_x - (GEAR_HIT.x - GEAR_SIZE.x) / 2.0
