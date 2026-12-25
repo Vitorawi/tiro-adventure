@@ -1055,7 +1055,8 @@ func _growth_visual_shots() -> void:
 	for entry: Array in [["puppy", "t16_farm_puppy"], ["adult", "t17_farm_adult"]]:
 		state.call("dev_set_phase", entry[0])
 		dog.call("_play", "idle", "south")
-		(dog.get("_sprite") as AnimatedSprite2D).pause()
+		if dog.get("_sprite") != null:  # o filhote é desenhado quadro a quadro, sem sprite
+			(dog.get("_sprite") as AnimatedSprite2D).pause()
 		_hide_modals()
 		await shot(entry[1], 0.3)
 
