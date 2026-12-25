@@ -3414,6 +3414,7 @@
     "name": "Senta!",
     "dialogue": "Passe o dedo no desenho e ele senta! Cada aula gasta um biscoito.",
     "bye": "Sentou direitinho!",
+    "opens": {"text": "O palco abriu!", "icon": "res://assets/sprites/ui/missions/open_palco.png"},
     "goals": [
       {
         "type": "stat",
