@@ -2521,6 +2521,9 @@ func open_station_tray(station_id: String, focus: String = "", center_camera: bo
 	if str(Database.stations.get(station_id, {}).get("kind", "")) != "animal":
 		CookPanel.open(self, station_id, focus)  # fogão e estações de fazer coisas: painel v2 (criações seguem na bandeja)
 		return
+	if PenScreen.handles(station_id):
+		PenScreen.open_for(self, station_id, home)  # galinheiro: o quintal vivo
+		return
 	var anchor := object_anchor(home)
 	# A bandeja "madeira ilustrada" fica presa embaixo, acima das abas: a câmera não precisa subir o objeto.
 	StationTray.station(self, station_id, anchor, focus)
@@ -3019,6 +3022,10 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 			var origin := world_to_screen(target.position) if target is Node2D else Vector2(-1, -1)
 			Events.items_gained.emit(route.get("rewards", {}).get("items", {}), int(route.get("rewards", {}).get("coins", 0)), origin)
 		return
+	# Abrigo com tela própria: tocar nele entra, com ovo pronto ou não (os ovos se pegam lá dentro).
+	if target is Sprite2D and PenScreen.handles(_station_of(target)) and GameState.has_upgrade(_station_of(target)):
+		open_station_tray(_station_of(target), "", false, target)
+		return
 	if target is Sprite2D and _collect_station(_station_of(target), target.position):
 		return  # Coleta no mapa termina aqui, inclusive quando o depósito está cheio.
 	if target is Sprite2D and str(target.get_meta("upgrade", "")) == "greenhouse" and GameState.has_upgrade("greenhouse"):
@@ -3434,6 +3441,8 @@ func _update_recenter() -> void:
 		return
 	var center := (size / 2.0 - _content.position) / _zoom
 	var away := _framed and (absf(_zoom - _home_zoom) > _home_zoom * RECENTER_ZOOM_DELTA or (center - _home_center).length() * _zoom > RECENTER_DISTANCE)
+	if PenScreen.current() != null:
+		away = false  # a câmera só chegou perto para entrar no galinheiro
 	if away and not _recenter.visible:
 		_recenter.visible = true
 		Motion.pop_in(_recenter)

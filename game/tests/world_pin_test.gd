@@ -59,10 +59,13 @@ func _run() -> void:
 	_mouse(farm, local, true)
 	_mouse(farm, local, false)
 	await frames()
-	var tray: Control = load("res://scripts/ui/action_tray.gd").get("current")
-	check(tray != null and tray.get("options").get("title", "") == "Galinheiro", "toque rápido abre bandeja do galinheiro")
-	farm.call("close_tray")
+	var pen: Control = load("res://scripts/ui/pen/pen_screen.gd").call("current")
+	check(pen != null and pen.get("station") == "chicken_coop", "toque rápido entra no galinheiro")
+	if pen != null:
+		pen.call("close", true)
 	await frames()
+	farm.call("_tween_camera", point, 1.0, 0.0)  # entrar aproximou a câmera
+	await create_timer(0.4).timeout
 	# Arrastar cancela o segurar, preservando a câmera.
 	_mouse(farm, local, true)
 	var motion := InputEventMouseMotion.new()

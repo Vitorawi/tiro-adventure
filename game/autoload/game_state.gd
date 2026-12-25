@@ -3067,13 +3067,14 @@ func cook_many_error(recipe_id: String, count: int, slot: int = -1) -> String:
 
 
 ## Coleta tudo o que está pronto na estação. Retorna os itens recebidos.
-func collect(station_id: String) -> Dictionary:
+## `slot` >= 0: só o lote do animal daquele lugar (a tela do abrigo pega ninho por ninho).
+func collect(station_id: String, slot: int = -1) -> Dictionary:
 	var specialty := false
 	var received := {}
 	var blocked := ""
 	var partial_text := ""
 	var kept: Array[Dictionary] = []
-	for entry: Dictionary in station(station_id).take_ready_batches(now()):
+	for entry: Dictionary in station(station_id).take_ready_batches(now(), slot):
 		var recipe_id: String = entry.recipe
 		# O contrato do lote vale o que foi pago ao começar; sem snapshot (entrada montada à mão), a receita atual.
 		var job: Dictionary = entry.get("job", {})

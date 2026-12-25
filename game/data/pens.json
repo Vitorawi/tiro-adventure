@@ -1,0 +1,14 @@
+{
+  "chicken_coop": {
+    "animal": "hen",
+    "recipe": "eggs",
+    "feed": "corn",
+    "product": "egg",
+    "spots": [[96, 396], [264, 396], [96, 528], [264, 528]],
+    "feast": [180, 474],
+    "board": [315, 304],
+    "eggs": {"chicken_white": "egg_white", "chicken_brown": "egg_brown", "chicken_black": "egg_brown"},
+    "no_feed": {"title": "Acabou o milho", "button": "Plantar", "go": "crop:corn"},
+    "short": {"chicken_white": "Branquinha", "chicken_brown": "Ruiva", "chicken_black": "Pretinha"}
+  }
+}

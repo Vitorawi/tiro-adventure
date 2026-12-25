@@ -415,6 +415,8 @@ func notice_bottom(height: float) -> float:
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
 			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
+	if PenScreen.current() != null:
+		limit = minf(limit, PenScreen.current().notice_limit())
 	var sheet := get_node("Sheet") as Control
 	if bool(sheet.call("is_open")):
 		limit = minf(limit, (sheet.get_node("Panel") as Control).get_global_rect().position.y - 24.0)
@@ -678,6 +680,7 @@ func show_screen(id: StringName) -> void:
 		LeashWalk.current.cancel()  # o Passear junto também fica abaixo das abas
 	if LakeGame.running():
 		LakeGame.current.cancel()  # "Ir" de um aviso: sai da lagoa antes
+	PenScreen.close_current(id == &"map")  # o galinheiro também fica abaixo das abas
 	RecipeBookPanel.close_current(true)  # o Livro de receitas não fica por cima de outra tela
 	NotebookPanel.close_current(true)  # nem o Caderninho
 	FramePanel.close_current(true)
@@ -797,6 +800,11 @@ func _on_tab_pressed(id: StringName) -> void:
 
 
 func _on_world_requested(world_id: String, place: String) -> void:
+	if PenScreen.current() != null:
+		if PenScreen.current().answers(world_id, place):
+			PenScreen.current().nudge()  # o Ir já trouxe até aqui: só mostra o que falta fazer
+			return
+		PenScreen.close_current(true)  # o mapa volta antes de alguém o procurar
 	%WorldsScreen.enter(world_id, place)
 	show_screen(&"map")
 
