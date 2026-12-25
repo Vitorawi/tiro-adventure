@@ -28,6 +28,7 @@ var _pips: Array[Panel] = []
 var _gift: Control
 var _sealed: Array[Control] = []
 var _tabs: Array = []  ## [Rect2, view]
+var _padlock: Padlock  ## o da página que ainda não abriu
 var _clock := 0.0
 
 
@@ -366,7 +367,7 @@ func _closed_tab(rect: Rect2) -> void:
 	paper.position = rect.position
 	paper.modulate.a = 0.75
 	add_child(paper)
-	_picture(paper, UiKit.ctl_icon("lock"), Rect2(rect.size / 2.0 - Vector2(9, 9) * k, Vector2(18, 18) * k), "Lock").modulate = TODO_INK
+	Padlock.put(paper, rect.size / 2.0, 17.0 * k, "Lock")
 
 
 ## A próxima página que ainda não abriu (-1 = todas abertas).
@@ -388,15 +389,17 @@ func _closed() -> void:
 	var sketch := SKETCH % str((data.photos as Array)[0])
 	if ResourceLoader.exists(sketch):
 		_picture(root, load(sketch) as Texture2D, Rect2(root.size * 0.068, Vector2(root.size.x * 0.864, root.size.x * 0.728)), "Sketch")
-	HomeUi.text(root, "?", Rect2(0, root.size.y * 0.8, root.size.x, root.size.y * 0.17), px(22), TODO_INK)
+	_padlock = Padlock.put(root, Vector2(root.size.x / 2.0, root.size.y * 0.885), 25.0 * k, "Lock")
+	_padlock.alive = true
 	var words := HomeUi.text(self, "Esta página abre\n" + str(data.get("opens", "")), at(34, y + 200, 306, 64), px(20), Palette.WOOD_INK, Palette.WOOD_INK, 0, "OpensWhen")
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 # --- Toque e laços ----------------------------------------------------------------------------------
 
-## O que está em `point` (coordenadas da folha): {photo}, {tab}, {gift} ou {}.
+## O que está em `point` (coordenadas da folha): {photo}, {tab}, {gift}, {lock} ou {}.
 func hit(point: Vector2) -> Dictionary:
+	if _padlock != null and (_padlock.get_parent() as Control).get_rect().has_point(point): return {"lock": _padlock}
 	for entry: Array in _tabs:
 		if (entry[0] as Rect2).grow(2.0 * k).has_point(point): return {"tab": entry[1]}
 	if _gift != null and Rect2(_gift.position + (_gift.get_parent() as Control).position, _gift.size).grow(4.0 * k).has_point(point): return {"gift": true}

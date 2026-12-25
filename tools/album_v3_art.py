@@ -1,4 +1,4 @@
-"""Arte do Álbum em tela cheia (caderno de fotos). Fontes em tools/art/album_v3/fonte/ (Figma, 25/12/2026).
+"""Arte do Álbum em tela cheia (caderno de fotos). Fontes em tools/art/album_v3/fonte/ (Figma; melhorar.png e a foto do almoço são do Scenario; 25/12/2026).
   py -X utf8 tools/album_v3_art.py jogo       -> game/assets/sprites/ui/album/book/*.png e sketch/<id>.png
   py -X utf8 tools/album_v3_art.py prototipo  -> build/album_prototipo/img/*.webp
 Depois do "jogo": --import do Godot (e tools/web_lossy_imports.py, que o deploy já roda)."""

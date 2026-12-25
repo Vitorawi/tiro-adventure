@@ -594,6 +594,8 @@ func tap(point: Vector2) -> void:
 		return
 	if hit.has("tab"):
 		turn_to(views.find(hit.tab))
+	elif hit.has("lock"):
+		(hit.lock as Padlock).rattle()
 	elif hit.has("gift"):
 		_tap_gift()
 	elif hit.has("photo"):
