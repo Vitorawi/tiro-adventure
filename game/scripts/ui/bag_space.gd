@@ -21,7 +21,8 @@ class Bar extends Control:
 	var places := 1
 	var free := 0
 	var picked := ""
-	var _bed := UiKit.surface(Color("dcc095"), 9)
+	const EMPTY := Color("b48a5e")  # mais escura que ovo, leite e petisco: o vazio nunca parece cheio
+	var _bed := UiKit.surface(EMPTY, 9)
 	var _ring := UiKit.surface(Color.WHITE, 10)
 
 	func _init() -> void:
@@ -40,7 +41,7 @@ class Bar extends Control:
 				continue
 			var tone: Color = parts[i][1]
 			if picked != "" and picked != str(parts[i][0]):
-				tone = tone.lerp(Color("dcc095"), 0.72)
+				tone = tone.lerp(EMPTY, 0.72)
 			var piece := StyleBoxFlat.new()
 			piece.bg_color = tone
 			piece.corner_detail = 5

@@ -21,7 +21,7 @@ window.go = async (names, fps, want) => {
   const muxer = new Mp4Muxer.Muxer({target: new Mp4Muxer.ArrayBufferTarget(), video: {codec: 'avc', width: w, height: h}, fastStart: 'in-memory'});
   let bad = null;
   const enc = new VideoEncoder({output: (c, m) => muxer.addVideoChunk(c, m), error: e => bad = e});
-  enc.configure({codec: 'avc1.640028', width: w, height: h, bitrate: 5_000_000, framerate: fps, hardwareAcceleration: 'prefer-software'});
+  enc.configure({codec: 'avc1.640028', width: w, height: h, bitrate: 3_000_000, framerate: fps, hardwareAcceleration: 'prefer-software'});
   const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high';
   for (let i = 0; i < names.length; i++) {
     const im = await createImageBitmap(await (await fetch(names[i])).blob());

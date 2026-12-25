@@ -12,6 +12,8 @@ const USED_IN := {"stove": "Vira prato no fogão", "blender": "Vai no liquidific
 	"mill": "Usa no moinho", "dairy": "Usa na queijaria", "sewing": "Usa na costura", "atelier": "Usa no ateliê",
 	"chicken_coop": "Ração das galinhas", "cow_barn": "Ração das vacas"}
 const MAX_SOURCES := 2
+# Coisa quase branca pareceria barra vazia: o ovo fica da cor da gema e o leite, azulado.
+const PALE := {"egg": "#ffc95c", "milk": "#b9dcf0"}
 const SOLD_AT := {"farm_stall": "Compra na banca", "week_cart": "Compra na carroça", "market": "Compra no Feirante", "petshop": "Compra no pet shop"}
 const MADE_IN := {"stove": "Faz no fogão", "blender": "Faz no liquidificador", "workbench": "Faz na bancada", "mill": "Faz no moinho",
 	"dairy": "Faz na queijaria", "sewing": "Faz na costura", "atelier": "Faz no ateliê", "chicken_coop": "Vem das galinhas",
@@ -161,9 +163,7 @@ static func picture_path(id: String) -> String:
 static func color(id: String) -> Color:
 	var data: Dictionary = art().items.get("map_piece" if id.begins_with("map_piece") else id, {})
 	if data.has("color"):
-		var tone := Color(str(data.color))
-		# Ovo e leite são quase da cor da barra vazia: um tom acima, para o pedaço deles aparecer.
-		return tone if tone.s > 0.3 or tone.v < 0.85 else Color.from_hsv(tone.h, 0.5, 0.88)
+		return Color(str(PALE.get(id, data.color)))
 	# Prato inventado: um tom de comida sempre igual para a mesma receita.
 	return Color.from_hsv(fmod(0.02 + absf(float(id.hash() % 97)) / 97.0 * 0.14, 1.0), 0.55, 0.9) if id.begins_with(DishRules.PREFIX) else PLAIN
 
