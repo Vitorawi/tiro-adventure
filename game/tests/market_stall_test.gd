@@ -190,6 +190,15 @@ func _buying() -> void:
 	check(stall() == null, "Sair fecha a banca")
 
 
+## A apresentação automática de um personagem espera a banca fechar (senão a conversa abria por cima dela).
+func _waits_for_talk() -> void:
+	var blocked := false
+	for view: Node in get_nodes_in_group("room_views"):
+		if str(view.get("room_id")) == "farm":  # escondida atrás da banca: vale a pergunta, não a visibilidade
+			blocked = bool(view.call("_intro_blocked"))
+	check(blocked, "conversa automática espera a banca fechar")
+
+
 ## O "Vender" do detalhe de um item abre a banca com ele na cesta, na página dele; item que não se vende abre a venda comum.
 func _from_item() -> void:
 	stock({"carrot": 12, "potato": 5, "egg": 4, "strawberry": 7, "stone": 3, "wood": 9, "old_horseshoe": 2, "carrot_snack": 3}, 50)
@@ -201,6 +210,7 @@ func _from_item() -> void:
 	var pager := find("SellGrid")
 	check(pager != null and int(pager.get("page")) == int(pager.call("page_of", "old_horseshoe")), "na página dele")
 	check(have("old_horseshoe") == 2 and state.get("coins") == 50, "nada é vendido sozinho")
+	_waits_for_talk()
 	await tap("CloseButton")
 	await wait(0.5)
 	places.call("go", {"world": "farm", "place": "market:sell", "item": "nao_existe"})
