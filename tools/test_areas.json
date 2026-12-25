@@ -64,7 +64,7 @@
     "praca_trail_test",
     "praca_workshop_test",
     "praca_milk_test",
-    "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
+    "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test", "trick_play_test", "trick_rules_test", "trick_menu_test", "trick_game_test",
     "praca_explorer_test",
     "praca_prototype_test",
     "fishing_test",
@@ -572,7 +572,7 @@
         "week_story_test",
         "week_routine_test",
         "week_tutorial_test",
-        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "walks": {
@@ -734,7 +734,7 @@
         "farm_market_label_test",
         "farm_walk_test",
         "partial_collect_test",
-        "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
+        "map_ready_test", "yard_unlock_test", "yard_ball_test", "yard_ball_bots_test", "yard_ball_state_test", "yard_ball_levels_test", "yard_rain_test", "yard_rain_menu_test", "yard_rain_ui_test", "yard_ball_ui_test"
       ]
     },
     "park": {

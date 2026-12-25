@@ -140,6 +140,9 @@
         "icon": "action_play",
         "description": "Bolinha, cordinha e outras brincadeiras.",
         "panel": "week_yard",
+        "requirements": {
+          "story_day": 10
+        },
         "hidden": true
       },
       "week_training": {

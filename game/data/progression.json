@@ -3093,7 +3093,7 @@
     },
     {
       "name": "As galinhas",
-      "opens": {"text": "O palco abriu!", "icon": "res://assets/sprites/ui/missions/open_palco.png", "go": {"world": "farm", "place": "week_training"}},
+      "opens": {"text": "Biscoito novo!", "icon": "res://assets/sprites/ui/missions/biscuit.png"},
       "description": "Monte o galinheiro, pegue ovos e faça um prato com ovo.",
       "target": "",
       "rewards": {}

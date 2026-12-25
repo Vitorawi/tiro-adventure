@@ -57,6 +57,7 @@ func day(date: int, hour: int) -> void:
 	# Este teste escalona as brincadeiras pelo dia: Corrida e Pega no ar! voltam a abrir por dia (hoje abrem por objeto).
 	for gated: String in ["run", "air"]:
 		(state.call("yard_rules").opens as Dictionary).erase(gated)
+	(root.get_node("Database").worlds.farm.places.week_yard as Dictionary).erase("requirements")  # e o lugar abre junto
 	for kind: String in STAGGER:
 		days[kind] = chapter if int(STAGGER[kind]) <= date else 99
 	# Com o capítulo 10 aberto todas as lições da semana chegariam juntas e cobririam a brincadeira.

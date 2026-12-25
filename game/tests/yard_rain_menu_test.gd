@@ -134,10 +134,11 @@ func _open_menu() -> Control:
 
 
 func _menu() -> void:
-	# Trancada: cartão de sempre, sem coleção.
+	# Antes do capítulo 10 o quintal nem abre: não há cartão trancado para ver.
 	state.call("dev_content_day", 5)
 	await _open_menu()
 	check(_find("RainSkins") == null and _find("RainLevel") == null, "trancada não mostra coleção nem nível")
+	check(_find("YardMenu") == null, "o menu do quintal não abre antes de a história chegar")
 	state.call("dev_content_day", 15)
 	_play()["rain_level"] = 4
 	_play()["rain_xp"] = 50
