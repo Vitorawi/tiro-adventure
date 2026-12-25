@@ -28,6 +28,16 @@ Chegou moeda com o balão aberto: ele muda sozinho para Comprar.
 - **Loja** (`BuyShop.open_shop("petshop")`): o Tiro prova a roupa da vez (`PetAnimator.try_on`, não muda o save); ração e bolsinha aparecem
   ao lado dele. Comprou, ele sai vestido e a loja continua aberta, com Vestir/Tirar.
 
+## O cadeado e o balãozinho do mapa
+
+Pedido do Vitor (25/12/2026): "muda também esse símbolo meio morto do cadeado, deixar algo mais animado e bonito".
+
+- Um desenho só no jogo inteiro (`tools/cadeado_art.py`), com a fechadura em forma de patinha. `Padlock` cuida do movimento.
+- **Tocou e segue trancado:** balança pendurado e a argola tenta abrir. **Comprou:** a argola estala para cima, ele pula e cai.
+- **Sozinho:** um balancinho com brilho a cada 3,4 s, só no cadeado que importa (o do balão, o próximo espaço da fila, o do mapa).
+- **No mapa (`BuyMark`):** falta moeda ou material = cadeado; já dá para comprar = ele abre na hora e o balão vira verde com "+".
+- Com "Menos animação" nada balança; o estado certo aparece direto.
+
 ## Onde mexer
 
 | Quero | Vá para |
