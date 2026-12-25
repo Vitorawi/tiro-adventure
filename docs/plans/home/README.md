@@ -1,7 +1,7 @@
 # Home nova do Tiro
 
 **Situação (25/12/2026): aprovada ("pode começar a colocar a home no jogo"). E1a e E1b prontas e publicadas juntas, porque o
-Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2 e E3 prontas (locais). Próxima: E4.**
+Vitor não quis o guia antigo (tela escura, "Entendi", "Pular") no começo. E2, E3, E4 e E6 prontas. Falta a E5 (com outro agente).**
 Prova de que o Godot faz igual e liso: `build/home_prova_godot/` (vídeo lado a lado, medidas; 1ª abertura da roda sem nenhum quadro
 acima de 33 ms, no computador; iPhone ainda não medido).
 Worktree `home` (branch `worktree-home`), a partir da main `b6712ee3`. **Publicação liberada por etapa (24/12, "melhor já fazer o oficial e ir publicando"):** cada etapa
@@ -124,7 +124,7 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   devolve a faixa ao pedido depois de 9 s, com a mãozinha no lugar. Alvo novo `@ir` (`NextStep.go_rect`): a mãozinha aponta o Ir da faixa, só
   no pedido da própria lição; ninguém mais procura mundo na lista. Horta: cenoura, batata logo em seguida, colher; a caixa de sementes fecha ao
   colher e o cesto passa em quem pediu antes da Mochila (`FarmHands.offer`, `FarmFx.asker_*`). `place_stove` e `lais_bed` abrem a janela já no
-  primeiro Ir. Número do Mapa só depois da primeira refeição. Na aba Missões a lição não põe texto. Primeiro dia: **43 → 36 toques**.
+  primeiro Ir. Número do Mapa só depois da primeira refeição. Na aba Missões a lição fica calada (sem texto e sem mão). Primeiro dia: **43 → 36 toques**.
 - **E3 — A rotina (capítulos 2 a 11) (feita em 25/12/2026)** (contrato: `etapas/E3_ROTINA.md`). O desejo não abre cartão: tocar no balão já
   resolve ali (`PetScreen._answer_wish`) ou, com a pílula **Ir**, leva ao lugar; feita a coisa, `PetScreen._watch_wish` atende sozinho (uma vez,
   com corações, quando ele termina de curtir; feita fora da aba, ao voltar; dormindo não). Saíram `WishUi.balloon_card` e os nós `WishCard/WishTake/WishGo`.
@@ -134,7 +134,11 @@ Ainda para perguntar a ele: a faixa do próximo passo **também no Mapa** (em 26
   **Regra das camadas (vale para toda lição):** com qualquer painel, folha, bandeja, conversa ou cartão aberto por cima do alvo, a lição cala (sem
   fala, anel nem mãozinha) e volta quando ele fecha; só fala do que está dentro do painel de cima (`WeekTutorial._open_layers/_top_layer/_behind_layer`;
   painel novo entra em `_open_layers`). Teste `guide_layers_test`.
-- **E4 — Dentinhos em diante.** Coleira, passeio (Tiro fora de casa), achados, amigos em visita.
+- **E4 — Dentinhos em diante (feita em 25/12/2026)** (contrato: `etapas/E4_DENTINHOS.md`). Ele volta do passeio sozinho e nada para o jogo: aviso
+  dourado "O Tiro voltou do passeio!" para quem está em outra aba, pontinho na aba Tiro e o balão com **Ver** (logo depois do presente); Ver pede o
+  cartão por `Events.walk_result_requested`. Passear junto continua mostrando o cartão na hora. O postal inteiro (`AwayOpen`) abre os Passeios. As lições
+  `leash_on` e `stick_give` saíram: a faixa e o balão já trazem o Dar (63 lições). Lições dos capítulos 12 a 17 com até 44 letras. Amigo em visita no
+  balão (`VisitBubble`, "Oi!"): é a mesma visita da Casa do Mapa. Testes `home_walk_return_test`, `guide_layers_test`.
 - **E5 — Noite e volta ao jogo.** Dormir, Boa noite/Bom dia, "Que bom que você voltou".
 - **E6 — As outras abas (essencial feito em 25/12/2026).** Mapa, Missões e Mochila com a mesma faixa e os mesmos avisos. No Mapa a pílula do
   mundo, os rostos e os selos ficam 8 px abaixo da faixa com a plaquinha (`WorldsScreen.STRIP_ROOM` 72, mais o que uma fala comprida crescer);
