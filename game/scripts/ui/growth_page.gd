@@ -141,6 +141,11 @@ func recommended() -> Dictionary:
 
 # --- Montagem --------------------------------------------------------------------------------------------------
 
+## O papel passa por trás das abas, mas o toque ali é delas.
+func _has_point(point: Vector2) -> bool:
+	return point.y < _bottom
+
+
 func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom
@@ -433,7 +438,7 @@ func _build_sheet() -> void:
 static func paper(host: Control, tall: float) -> void:
 	var sheet := Panel.new()
 	sheet.name = "Paper"
-	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE  # quem segura o toque é a página, que para nas abas
 	var style := StyleBoxFlat.new()
 	style.bg_color = PAPER
 	style.border_color = Palette.WOOD_INK

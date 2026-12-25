@@ -83,6 +83,11 @@ func teaching() -> bool:
 	return lesson != "" and talk.running()
 
 
+## O papel passa por trás das abas, mas o toque ali é delas.
+func _has_point(point: Vector2) -> bool:
+	return point.y < _bottom
+
+
 func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom

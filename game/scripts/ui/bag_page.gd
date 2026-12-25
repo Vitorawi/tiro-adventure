@@ -17,6 +17,7 @@ const DOTS_UP := 207.0
 const BALLOON_UP := 380.0
 const FEET_UP := 424.0
 const CLOSE_UP := 158.0
+const TABS_UP := 104.0  # o topo da barra de abas
 const SPACE_AT := Vector2(8.0, 86.0)
 const BOOK_AT := Vector2(34.0, 40.0)  # o canto livre do alto
 const HERO_X := 200.0
@@ -1234,6 +1235,11 @@ func _store() -> void:
 
 
 # --- Toque ------------------------------------------------------------------------------------------------------------------------
+
+## Por cima do mapa a barra de abas continua à vista, e o toque ali é dela.
+func _has_point(point: Vector2) -> bool:
+	return _leave == null or point.y < _base - TABS_UP
+
 
 ## O dedo é lido direto (e o mouse que o Godot imita dele, ignorado): no iPhone um dedo pode sair com outro número, e aí o
 ## mouse imitado para de vir.
