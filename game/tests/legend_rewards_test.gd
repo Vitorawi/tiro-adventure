@@ -3,12 +3,11 @@ extends SceneTree
 ## o troféu aparece na sala da Casa, o toque abre a página dela no almanaque e tudo sobrevive ao save.
 ## Relógio injetado e sem SaveManager: nada toca o disco.
 
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
 const LEGENDS: Array[String] = ["legend_barriguda", "legend_relampago", "legend_vovo"]
 
 var state: Node
 var db: Node
-var motor: GDScript
-var bot: GDScript
 var card: GDScript
 var failures := 0
 var t := 1791979200.0
@@ -34,37 +33,16 @@ func _sealed(legend: String) -> int:
 	return int(state.call("photo_info", _photo(legend)).get("sealed", 0))
 
 
-## Uma briga inteira com o robô "bom", fechada como a tela fecha.
-func _catch(seed_value: int) -> Dictionary:
-	var plan: Dictionary = state.call("start_lake_cast", "")
-	if plan.is_empty():
-		return {}
-	var run: Object = motor.call("new_run", plan)
-	var brain: Object = bot.Brain.new("good", bot.SKILLS, seed_value)
-	var hooked := false
-	while not run.finished() and run.time < 200.0:
-		brain.think(run)
-		run.step()
-		run.events.clear()
-		if not hooked and run.hooked >= 0:
-			hooked = true
-			state.call("lake_hook", run.hooked)
-	if not hooked or not run.finished():
-		state.call("cancel_lake")
-		return {}
-	return state.call("lake_finish", run.report(), run)
-
-
 ## Pesca até pegar a lenda (avançando um dia a cada tentativa: é uma por dia).
 func _land(legend: String) -> bool:
 	for n in 40:
 		t += 86400.0
 		state.set("test_time", t)
 		state.call("dev_lake_ready", 5, "reel_rod" if legend == "legend_barriguda" else "angler_rod", "bait_dough" if legend == "legend_barriguda" else "bait_lure", "", legend)
-		var out := _catch(100 + n)
+		var out: Dictionary = LakePlay.fish(state, {"legend": true})
 		for id: String in db.get("fishing").fish:
 			state.get("inventory").call("remove", id, state.get("inventory").call("count", id))
-		if not out.is_empty() and bool(out.legend) and bool(out.caught) and str(out.fish) == legend:
+		if str(out.error) == "" and bool(out.legend) and bool(out.caught) and str(out.fish) == legend:
 			return true
 	return false
 
@@ -92,8 +70,6 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
 	state.set_script(load("res://tests/friend_clock.gd"))
-	motor = load("res://scripts/state/lake_fishing.gd")
-	bot = load("res://tests/helpers/lake_bot.gd")
 	card = load("res://scripts/ui/photo_card.gd")
 	root.get_node("Events").house_item_arrived.connect(func(id: String) -> void: arrivals.append(id))
 	state.set("test_time", t)

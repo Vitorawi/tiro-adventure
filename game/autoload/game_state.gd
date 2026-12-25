@@ -3078,7 +3078,7 @@ func collect(station_id: String) -> Dictionary:
 				_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
 				_add_player_xp(int(job.player_xp))
 				received[output] = 1
-				Events.notice_requested.emit("gold", "Peça nova: %s!" % Database.item_name(output), "")
+				Events.notice_requested.emit("gold", "Ajuda nova: %s!" % Database.item_name(output), "")
 			continue
 		if bool(job.collection):
 			if not progress.collection.has(output):
@@ -4383,7 +4383,7 @@ func requirement_error(requirements: Dictionary) -> String:
 	if requirements.has("rod") and not fishing.has_rod(str(requirements.rod)):
 		return "Ganhe a " + str(Database.fishing.get("rods", {}).get(str(requirements.rod), {}).get("name", requirements.rod)).to_lower()
 	if requirements.has("piece") and not fishing.pieces.has(str(requirements.piece)):
-		return "Ganhe a peça: " + str(Database.fishing.get("pieces", {}).get(str(requirements.piece), {}).get("name", requirements.piece))
+		return "Ganhe a ajuda: " + str(Database.fishing.get("pieces", {}).get(str(requirements.piece), {}).get("name", requirements.piece))
 	for item_id: String in requirements.get("items", {}):
 		if inventory.count(item_id) < int(requirements["items"][item_id]):
 			return "Falta " + Database.item_name(item_id)
@@ -9177,10 +9177,8 @@ func has_rod(id: String) -> bool:
 	return fishing.has_rod(id)
 
 
-## Vara em uso: a escolhida ou, sem escolha, a de maior nível ("" = nenhuma).
+## Vara em uso: sempre a melhor que a pessoa tem ("" = nenhuma).
 func current_rod() -> String:
-	if fishing.rod != "" and fishing.has_rod(fishing.rod):
-		return fishing.rod
 	var best := ""
 	var best_tier := -1
 	for id: String in fishing.rods:
@@ -9211,24 +9209,6 @@ func fishing_error() -> String:
 		return "Ele está dormindo"
 	if walking():
 		return away_text()
-	return ""
-
-
-func choose_rod_error(id: String) -> String:
-	if not fishing.has_rod(id):
-		return "Você ainda não tem essa vara"
-	return "Termine a pesca primeiro" if _fishing_busy() else ""
-
-
-func choose_rod(id: String) -> String:
-	var error := choose_rod_error(id)
-	if error != "":
-		return error
-	fishing.rod = id
-	var accepted: Array = Database.fishing.rods[id].baits
-	if fishing.bait != "" and fishing.bait not in accepted:
-		fishing.bait = ""
-	_changed()
 	return ""
 
 
@@ -9386,6 +9366,16 @@ func fishing_tutorial_done() -> bool:
 	return bool(fishing.tutorial.get("done", false))
 
 
+## Coisas da lagoa que a pessoa já fez ou já viu ("dropped", "called", "red"...): as ajudas da primeira vez somem.
+## Gravar não salva na hora (vai junto na próxima mudança).
+func lake_lesson(key: String, fallback: Variant = false) -> Variant:
+	return fishing.lessons.get(key, fallback)
+
+
+func learn_lake(key: String, value: Variant = true) -> void:
+	fishing.lessons[key] = value
+
+
 ## Só avança (nunca volta) e só enquanto o tutorial não terminou.
 func advance_fishing_tutorial(step: int) -> void:
 	if fishing_tutorial_done() or step <= fishing_tutorial_step():
@@ -9457,7 +9447,7 @@ func give_piece(id: String) -> bool:
 
 func choose_piece_error(id: String) -> String:
 	if id != "" and not fishing.pieces.has(id):
-		return "Você ainda não tem essa peça"
+		return "Você ainda não tem essa ajuda"
 	return "Termine a pesca primeiro" if _fishing_busy() else ""
 
 
@@ -9481,22 +9471,26 @@ func lake_open_error() -> String:
 	return away_text() if walking() else ""
 
 
+## A isca pode ir para a água agora? ("" = pode.)
+func lake_bait_error(id: String) -> String:
+	if id == "" or not bait_allowed(current_rod(), id):
+		return "Precisa de uma vara melhor" if id != "" else "Escolha a isca"
+	if inventory.count(id) <= 0:
+		return "Sem " + _lower_name(id)
+	return "O peixe dourado só volta amanhã" if bait_resting(id) else ""
+
+
 func lake_cast_error(piece: String = "") -> String:
 	var error := lake_open_error()
 	if error != "":
 		return error
 	if _fishing_busy():
 		return "Já tem uma pesca em andamento"
-	var rod := current_rod()
-	var bait := fishing.bait
-	if bait == "" or not bait_allowed(rod, bait):
-		return "Escolha a isca"
-	if inventory.count(bait) <= 0:
-		return "Sem " + _lower_name(bait)
-	if bait_resting(bait):
-		return "O peixe dourado só volta amanhã"
+	error = lake_bait_error(fishing.bait)
+	if error != "":
+		return error
 	if piece != "" and not fishing.pieces.has(piece):
-		return "Você ainda não tem essa peça"
+		return "Você ainda não tem essa ajuda"
 	return ""
 
 
@@ -9524,9 +9518,18 @@ func _lake_wants() -> Dictionary:
 					ids.append(id)
 	var guarantees: Dictionary = Database.fishing.get("story_guarantee", {})
 	for id: String in guarantees:
-		if fishing.record(id).is_empty() and int(fishing.bait_casts.get(fishing.bait, 0)) >= int(guarantees[id]) - 1 and id not in ids:
+		var bait := str(Database.fishing.fish[id].bait)
+		if fishing.record(id).is_empty() and int(fishing.bait_casts.get(bait, 0)) >= int(guarantees[id]) - 1 and id not in ids:
 			ids.append(id)
 	return {"ids": ids, "large": large}
+
+
+## Isca do peixe que uma missão pede agora ("" = nenhuma): fica marcada na caixa e já vem escolhida.
+func lake_wish_bait() -> String:
+	var wants := _lake_wants()
+	for id: String in wants.ids:
+		return str(LakeFishing.species_def(id).bait)
+	return "bait_dough" if bool(wants.large) and fishing.has_rod("reel_rod") else ""
 
 
 func _legend_tried_today() -> bool:
@@ -9536,25 +9539,25 @@ func _legend_tried_today() -> bool:
 	return false
 
 
-## Lenda que ronda a lagoa nesta linha ("" = nenhuma): do nível 5 em diante, no máximo uma por dia.
+## Lenda que ronda a lagoa nesta pescaria ("" = nenhuma): do nível 5 em diante, no máximo uma por dia, e só no fundo
+## de uma isca que a pessoa tem.
 func _lake_legend(rng: RandomNumberGenerator) -> String:
 	if _dev_lake_legend != "":
 		return _dev_lake_legend
 	if not fishing.tutorial.done or not LakeFishing.feature("legend", fishing_level()) or _legend_tried_today():
 		return ""
-	var depth := float(LakeFishing.data().rods[current_rod()].depth)
 	var pool: Array = []
 	for id: String in Database.fishing.get("legends", {}):
-		var def := LakeFishing.species_def(id)
-		if str(def.bait) == fishing.bait and float(LakeFishing.data().bands[str(def.zone)].y[0]) < depth:
+		if lake_bait_error(str(LakeFishing.species_def(id).bait)) == "":
 			pool.append(id)
 	if pool.is_empty() or rng.randf() >= float(LakeFishing.data().plan.legend_chance):
 		return ""
 	return str(pool[rng.randi_range(0, pool.size() - 1)])
 
 
-## Lança a linha: devolve o plano da lagoa ({} = ver `lake_cast_error`). NÃO gasta a isca.
-## `piece` = peça a usar nesta linha ("" = nenhuma) e fica escolhida.
+## Começa uma pescaria: devolve o plano da lagoa ({} = ver `lake_cast_error`). NÃO gasta a isca. A lagoa tem peixe nos
+## três fundos, então trocar a isca no meio é só `LakeFishing.Run.set_bait` (menos a minhoca gorda, que pede outro plano).
+## `piece` = ajuda desta pescaria ("" = nenhuma) e fica escolhida.
 func start_lake_cast(piece: String = "") -> Dictionary:
 	if lake_cast_error(piece) != "":
 		return {}
@@ -9584,20 +9587,24 @@ func start_lake_cast(piece: String = "") -> Dictionary:
 	return plan
 
 
-## Tiro animado: uma bolha com moedas a mais, na água rasa da isca (vai no plano, então o `replay` refaz igual).
+## Tiro animado: uma bolha com moedas a mais, no caminho da isca (vai no plano, então o `replay` refaz igual).
 func _add_animated_bubble(plan: Dictionary) -> void:
-	var config: Dictionary = LakeFishing.data()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:animated" % int(plan.seed))
-	var band: Dictionary = config.bands[str(config.bait_band.get(str(plan.bait), "raso"))]
-	var prize: Dictionary = config.bubbles.prizes[0]
-	(plan.bubbles as Array).append({"id": (plan.bubbles as Array).size(), "x": snappedf(rng.randf_range(-90.0, 90.0), 1.0),
-			"y": snappedf(rng.randf_range(40.0, float(band.y[0]) + 40.0), 1.0),
+	var prize: Dictionary = LakeFishing.data().bubbles.prizes[0]
+	(plan.bubbles as Array).append({"id": (plan.bubbles as Array).size(), "x": snappedf(rng.randf_range(110.0, 250.0), 1.0),
+			"y": snappedf(rng.randf_range(90.0, 200.0), 1.0),
 			"coins": rng.randi_range(int(prize.coins[0]), int(prize.coins[1])), "items": {}, "chest": false, "animated": true})
 
 
 func lake_plan() -> Dictionary:
 	return _lake.get("plan", {})
+
+
+## Isca que o peixe `i` do plano mordeu (a do fundo dele).
+func lake_hook_bait(i: int) -> String:
+	var row: Dictionary = lake_plan().fish[i]
+	return LakeFishing.GOLDEN_BAIT if str(row.id) == LakeFishing.GOLDEN else LakeFishing.bait_of(str(row.band))
 
 
 func lake_hook_error(i: int) -> String:
@@ -9606,14 +9613,12 @@ func lake_hook_error(i: int) -> String:
 		return "A linha não está na água"
 	if _fishing_busy():
 		return "Já tem uma pesca em andamento"
-	if i < 0 or i >= (plan.fish as Array).size() or not bool(plan.fish[i].ok):
-		return "Esse peixe não morde essa isca"
-	if inventory.count(str(plan.bait)) <= 0:
-		return "Sem " + _lower_name(str(plan.bait))
-	return ""
+	if i < 0 or i >= (plan.fish as Array).size():
+		return "Esse peixe não está na lagoa"
+	return lake_bait_error(lake_hook_bait(i))
 
 
-## Fisgou: gasta a isca (a artificial só às vezes; no tutorial nunca) e grava o peixe.
+## Fisgou: gasta a isca que ele mordeu (a artificial só às vezes; no tutorial nunca) e grava o peixe.
 func lake_hook(i: int) -> String:
 	var error := lake_hook_error(i)
 	if error != "":
@@ -9621,7 +9626,7 @@ func lake_hook(i: int) -> String:
 	var plan := lake_plan()
 	var row: Dictionary = plan.fish[i]
 	var id := str(row.id)
-	var bait := str(plan.bait)
+	var bait := lake_hook_bait(i)
 	var c := {"lake": true, "seed": int(plan.seed), "n": int(plan.n), "bait": bait, "rod": str(plan.rod), "fish": id,
 			"state": "fighting", "spent": false, "chest": false, "at": now(), "i": i}
 	fishing.cast = c
@@ -9649,7 +9654,8 @@ func lake_hook(i: int) -> String:
 ## Fecha a briga pelo relatório (`LakeFishing.Run.report()`). Devolve {} se não há o que fechar. Com a geladeira
 ## cheia o resultado fica guardado (`full` = motivo): chame de novo depois de abrir espaço ou `release_fish()`.
 ## {caught, fish, legend, cm, class, qty, perfect, paws, first, record, previous_cm, xp, level, level_up, streak,
-## bubbles, items, chest, coins, full, reason, challenge {have, need, done_now}, almanac [fundos completados], new_floats}
+## bubbles, items, chest, coins, full, reason, why (chave de `LAKE_WHY`), help (ajuda que resolve), challenge {have, need,
+## done_now}, almanac [fundos completados], new_floats}
 func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dictionary:
 	var c: Dictionary = fishing.cast
 	if not bool(c.get("lake", false)) or str(c.get("state", "")) != "fighting":
@@ -9660,7 +9666,7 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 	if plan.is_empty() or int(report.get("seed", plan.get("seed", -1))) != int(plan.seed):
 		return {}
 	var run := live
-	if run == null or not run.finished() or int(run.plan.get("seed", -1)) != int(plan.seed) or run.level != int(plan.level):
+	if run == null or not run.finished() or int(run.plan.get("seed", -1)) != int(plan.seed):
 		run = LakeFishing.replay(plan, report)
 	if not run.finished() or run.hooked != int(c.i):
 		return {}
@@ -9670,14 +9676,15 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 			"class_index": int(data.class_index), "qty": int(data.qty), "perfect": bool(data.perfect), "paws": int(data.paws),
 			"knots_lost": int(data.knots_lost), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
 			"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": (data.bubbles as Array).size(),
-			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why),
+			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why), "help": lake_help_for(run), "piece": run.piece,
 			"challenge": {}, "almanac": [], "new_floats": []}
 	_lake_bubbles(c, data, out)
-	for miss in run.misses:
+	for miss in run.lake.spat:
 		_count("fish_miss")
 	if id == str(secret_config().get("fish", "")) and bool(out.caught) and bool(secret_config().get("need_perfect", true)) and not bool(out.perfect):
 		out.caught = false
 		out.reason = "golden"
+		out.why = "golden"
 		out.qty = 0
 		out.paws = 0
 	return _lake_deliver(out)
@@ -9753,7 +9760,7 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 		out.previous_cm = info.previous_cm
 		out.record = info.record
 		out.xp = info.xp
-		var piece_used := str(lake_plan().get("piece", ""))
+		var piece_used := str(out.get("piece", ""))
 		if piece_used != "" and piece_used == str(Database.fishing.fish.get(id, {}).get("piece", "")):
 			_count("fish_piece")
 		_lake_challenge(out)
@@ -9830,6 +9837,29 @@ func note_fish_tried(id: String) -> void:
 	_changed()
 
 
+## O que faltou quando ele escapou, sempre dizendo o que o dedo faz.
+const LAKE_WHY := {"off": "Siga a patinha com o dedo", "edge": "Leve ele de volta para o verde", "red": "Ficou vermelha? Tire o dedo",
+		"free": "Dourada? Segure e siga", "idle": "Grudou? Sacuda sem parar", "golden": "Este só vale sem perder nenhum nó"}
+
+
+## A ajuda (que a pessoa tem e não está usando) que resolve o que deu errado nesta pescaria; "" = nenhuma.
+func lake_help_for(run: LakeFishing.Run) -> String:
+	var fails: Array[String] = []
+	if run.state == "escaped":
+		fails.append(run.duel.last_fail)
+	if run.lake.scares >= 2:
+		fails.append("scare")
+	if run.lake.spat >= 1:
+		fails.append("spit")
+	if run.lake.lost - run.lake.spat >= 2:
+		fails.append("far")
+	for why in fails:
+		var help := LakeFishing.help_for_fail(why, fishing.pieces, run.piece)
+		if help != "":
+			return help
+	return ""
+
+
 ## Dicas já abertas: {call, fight, last}; "" = ainda não.
 func fish_tips(id: String) -> Dictionary:
 	var def := LakeFishing.species_def(id)
@@ -9837,9 +9867,7 @@ func fish_tips(id: String) -> Dictionary:
 	var known := fish_known(id) if Database.fishing.get("fish", {}).has(id) else int(fishing.legends.get(id, {}).get("count", 0))
 	var last := ""
 	if int(met.get("lost", 0)) > 0:
-		last = str({"heat": "A linha ficou vermelha: solte antes", "side": "Ele correu e você foi junto: puxe para o lado contrário",
-				"snag": "Enrolou: puxe para o meio", "gnaw": "Ele roeu a linha laranja: solte antes",
-				"far": "Ele foi longe demais: recolha quando ele cansar", "time": "A briga demorou demais: recolha mais"}.get(str(met.get("why", "")), ""))
+		last = str(LAKE_WHY.get(str(met.get("why", "")), ""))
 	return {"call": str(def.get("tip_call", "")) if bool(met.get("seen", false)) or known > 0 else "",
 			"fight": str(def.get("tip_fight", "")) if int(met.get("tried", 0)) > 0 or known > 0 else "", "last": last}
 
@@ -10043,7 +10071,9 @@ func dev_lake_ready(level: int, rod: String = "bamboo_rod", bait: String = "bait
 	_lake = {}
 	fishing.cast = {}
 	give_rod(rod)
-	fishing.rod = rod
+	# Só as varas até a escolhida (a lagoa usa sempre a melhor).
+	var tier := int(Database.fishing.rods[rod].tier)
+	fishing.rods = fishing.rods.filter(func(id: String) -> bool: return int(Database.fishing.rods[id].tier) <= tier)
 	fishing.bait = bait
 	inventory.add(bait, maxi(0, 20 - inventory.count(bait)))
 	if piece != "":

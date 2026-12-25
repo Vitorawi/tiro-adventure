@@ -35,7 +35,7 @@ Campos: `nick` (apelido), `hour` (any/morning/night), `piece` (peça que ajuda),
 | fish_poraque* | Poraquê · o elétrico | 60–140 | 44 | night | glow | slow_rise | shock | Suba o vaga-lume devagar | Brilhou? Solte antes do choque! | "Bzzz… desculpa!" | Parece uma enguia, mas não é: é parente dos peixes de rio daqui. |
 
 `fish_golden` (minhoca gorda, regras atuais): Peixe dourado · a lenda da vovó. likes slow_rise, move golden (mistura).
-Fala: "Você me achou!" Curiosidade: "Só a vovó sabia onde ele morava." Para chamar: "Só a minhoca gorda serve" · Na briga: "Sem perder nenhum nó!"
+Fala: "Shhh… é o nosso segredo!" Curiosidade: "Só a vovó sabia onde ele morava." Para chamar: "Só a minhoca gorda serve" · Na briga: "Sem perder nenhum nó!"
 
 ## Lendários (sem item: foto, moedas e volta para a água)
 | id | Nome | De quem | Briga | Fala |

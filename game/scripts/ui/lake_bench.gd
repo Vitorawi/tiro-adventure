@@ -1,155 +1,390 @@
-extends Control
-## A bancadinha da lagoa: enquanto a pessoa mira, três botões grandes com o que vai na linha (Vara · Isca · Ajuda).
-## Tocar abre só aquela escolha (`tackle_box.gd`). Nós (testes): `Bench_rod`, `Bench_bait`, `Bench_piece`, todos com os
-## metas `value` (o nome escrito) e `star` (sugestão para o peixe procurado).
+class_name LakeBench
+extends RefCounted
+## A caixa de pesca, embaixo da lagoa: três iscas e uma ajuda. A escolhida abre e mostra, na água da fundura dela, quem vem
+## comer. Só desenho e toque: quem troca é o `LakeGame`. Porte de `tools/lab_briga/banca.js`.
 
-const KINDS := ["rod", "bait", "piece"]
-const TITLE := {"rod": "Vara", "bait": "Isca", "piece": "Ajuda"}
-const W := 108.0
-const H := 86.0
-const GAP := 8.0
-const SAFE := 30.0        ## a barrinha de baixo do iPhone
-const INK := Color("4a2408")
-const SOFT := Color("8a5a2c")
-const RED := Color("c0392b")
-const SUN := Color("ffd93b")
-const WOOD_EDGE := Color("5a3414")
+const TALL := 127.0
+const TRAY_X := 3.0
+const TRAY_W := 354.0
+const CARD_H := 102.0
+const CARD_OPEN := 133.0
+const CARD_SHUT := 58.0
+const CARD_GAP := 5.0
+const CARD_X := 12.0
+const HELP_X := 311.0
+const WORM := "bait_worm"
+const GOLDEN := "golden_worm"
+const BADGE := preload("res://assets/sprites/ui/home/mission_tab_badge.png")
+const LOCK := preload("res://assets/sprites/ui/home/farm_lock.png")
+const NAMES := {"bait_worm": "Minhoca", "bait_dough": "Massa", "bait_lure": "Isquinha", "golden_worm": "Gorda"}
+const DEEPS := {"raso": "Raso", "meio": "Meio", "fundo": "Fundo"}
+## lugares dos peixes na janelinha aberta: a partir da isca, em duas fileiras
+const SPOTS := [[[64, 33]], [[68, 20], [90, 47]], [[60, 17], [93, 33], [62, 51]], [[57, 16], [96, 28], [59, 45], [97, 53]]]
+const FISH_W := {"fish_lambari": 40.0, "fish_tilapia": 48.0, "fish_carp": 42.0, "fish_pacu": 39.0, "fish_tambaqui": 41.0, "fish_cascudo": 41.0,
+		"fish_traira": 46.0, "fish_pintado": 48.0, "fish_poraque": 48.0, "fish_golden": 48.0}
 
-var game: LakeGame
-var buttons := {}
-var _font: Font
-var _time := 0.0
-var _height := 780.0
-## Textura carregada dentro do `_draw` precisa ficar guardada, senão sai branca.
-var _icons := {}
+const UNSEEN := Color8(14, 88, 148)
+const IDLE_VEIL := Color(1.0, 0.953, 0.839, 0.16)
+const LOCK_VEIL := Color(0.043, 0.173, 0.341, 0.45)
+const ROD_LINE := Color("fff3d6")
+const EDGE_ON := Color("a8640f")
+const EDGE := Color("8a5a33")
+const HALO := Color(0.024, 0.118, 0.227, 0.75)
+const NONE_LEFT := Color("9b1c10")
+const PLATE := Color("fff3d6")
+
+var scene: LakeScene
+
+var _first := WORM  ## o que o primeiro cartão mostra: a minhoca comum ou a gorda
+var _on := WORM
+var _help := ""
+var _wide := PackedFloat32Array([CARD_SHUT, CARD_SHUT, CARD_SHUT])
+var _speed := PackedFloat32Array([0.0, 0.0, 0.0])
+var _age := 9.0
+var _help_age := 9.0
+var _clock := 0.0
+var _press := ""
+var _press_k := 0.0
+var _shaking := ""
+var _shake_t := 0.0
+var _told := ""
+var _told_t := 0.0
+var _wish := ""
 
 
-func setup(p_game: LakeGame, k: float, height_u: float) -> void:
-	game = p_game
-	_height = height_u
-	scale = Vector2.ONE * k
-	size = Vector2(360.0, height_u)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	if buttons.is_empty():
-		_font = load(HomeUi.FONT) as Font
-		for kind: String in KINDS:
-			var button := BagUi.plain_button(game.open_box.bind(kind))
-			button.name = "Bench_" + kind
-			button.custom_minimum_size = Vector2(W, H)
-			button.size = Vector2(W, H)
-			button.draw.connect(_draw_button.bind(button, kind))
-			button.button_down.connect(button.queue_redraw)
-			button.button_up.connect(button.queue_redraw)
-			add_child(button)
-			buttons[kind] = button
-	var left := (360.0 - W * 3.0 - GAP * 2.0) * 0.5
+func _init(p_scene: LakeScene) -> void:
+	scene = p_scene
+
+
+func reset() -> void:
+	var lake := scene.run.lake
+	_on = lake.bait_id
+	_first = GOLDEN if _on == GOLDEN else WORM
+	_help = lake.help
+	_age = 9.0
+	_help_age = 9.0
+	_press = ""
+	_press_k = 0.0
+	_shake_t = 0.0
+	_told_t = 0.0
+	_wish = GameState.lake_wish_bait()
+	var ids := _ids()
 	for i in 3:
-		var button: Button = buttons[KINDS[i]]
-		button.position = Vector2(left + i * (W + GAP), _height - SAFE - H)
-		button.pivot_offset = button.size * 0.5
+		_wide[i] = CARD_OPEN if ids[i] == _on else CARD_SHUT
+		_speed[i] = 0.0
 
 
-## Centro do botão em coordenadas da lagoa (u), para o item voar até ele.
-func spot(kind: String) -> Vector2:
-	var button: Button = buttons[kind]
-	return button.position + button.size * 0.5
+func _ids() -> Array[String]:
+	return [_first, "bait_dough", "bait_lure"]
 
 
-func rect_u(kind: String) -> Rect2:
-	var button: Button = buttons[kind]
-	return Rect2(button.position, button.size)
+func _golden_shown() -> bool:
+	return not bool(scene.run.plan.tutorial) and (_first == GOLDEN or GameState.inventory.count(GOLDEN) > 0)
 
 
-## Toque em cima da bancadinha nunca lança a linha.
-func blocks(at: Vector2) -> bool:
-	return visible and Rect2(0, _height - SAFE - H - 10.0, 360.0, H + SAFE + 10.0).has_point(at)
+## A isca que o toque em `id` pede (o disco dourado troca a minhoca do primeiro cartão).
+func bait_of(id: String) -> String:
+	if id != "golden":
+		return id
+	return WORM if _first == GOLDEN else GOLDEN
 
 
-func value_of(kind: String) -> String:
-	match kind:
-		"rod":
-			return TackleKit.name_of("rod", GameState.current_rod())
-		"bait":
-			var bait := GameState.fishing.bait
-			if bait == "" or GameState.inventory.count(bait) <= 0:
-				return "Acabou!"
-			return "%s ×%d" % [TackleKit.name_of("bait", bait).get_slice(" ", 0), GameState.inventory.count(bait)]
-	return TackleKit.name_of("piece", GameState.fishing.piece)
+## Não deu para trocar: o cartão treme e a plaquinha diz o que fazer.
+func refuse(bait: String) -> void:
+	_shaking = "golden" if bait != _first and (bait == GOLDEN or bait == WORM) else bait
+	_shake_t = 0.35
+	var rod := str(scene.run.plan.rod)
+	if GameState.bait_resting(bait):
+		tell("Só volta amanhã")
+	elif not GameState.bait_allowed(rod, bait):
+		tell(str(TackleKit.ROD_NEEDS.get(TackleKit.rod_for(bait), "Precisa de uma vara melhor")))
+	else:
+		tell(str(TackleKit.where("bait", bait).text))
 
 
-func tick(delta: float) -> void:
-	_time += delta
-	if visible:
-		refresh()
+func tell(text: String) -> void:
+	_told = text
+	_told_t = 2.2
 
 
-func refresh() -> void:
-	var wanted := TackleKit.suggestion(LakeGame.interest)
-	for kind: String in KINDS:
-		var button: Button = buttons[kind]
-		button.set_meta("value", value_of(kind))
-		button.set_meta("star", wanted.has(kind))
-		button.queue_redraw()
+func telling() -> bool:
+	return _told_t > 0.0
 
 
-func _draw_button(button: Button, kind: String) -> void:
-	if GameState.current_rod() == "":
+func update(delta: float) -> void:
+	var lake := scene.run.lake
+	_clock += delta
+	_age += delta
+	_help_age += delta
+	_shake_t = maxf(0.0, _shake_t - delta)
+	_told_t = maxf(0.0, _told_t - delta)
+	if lake.bait_id != _on:
+		_on = lake.bait_id
+		_age = 0.0
+		if _on == GOLDEN or _on == WORM:
+			_first = _on
+	if lake.help != _help:
+		_help = lake.help
+		_help_age = 0.0
+	_press_k += ((1.0 if _press != "" else 0.0) - _press_k) * minf(1.0, delta * 24.0)
+	var ids := _ids()
+	for i in 3:
+		var goal := CARD_OPEN if ids[i] == _on else CARD_SHUT
+		if scene.reduced:
+			_wide[i] = goal
+			continue
+		var left := minf(delta, 0.1)
+		while left > 1e-6:
+			var h := minf(left, 1.0 / 60.0)
+			_speed[i] += (goal - _wide[i]) * 330.0 * h
+			_speed[i] *= exp(-24.0 * h)
+			_wide[i] += _speed[i] * h
+			left -= 1.0 / 60.0
+
+
+func press(id: String) -> void:
+	_press = id
+
+
+func top() -> float:
+	return scene.height - scene.safe_bottom - 5.0 - TALL
+
+
+## Os quatro lugares de tocar, já com a largura do momento: {id, box}.
+func _boxes(drop := 0.0) -> Array[Dictionary]:
+	var y := top() + 12.0 + drop
+	var list: Array[Dictionary] = []
+	var x := CARD_X
+	var ids := _ids()
+	for i in 3:
+		list.append({"id": ids[i], "box": Rect2(x, y - (4.0 if ids[i] == _on else 0.0), _wide[i], CARD_H)})
+		x += _wide[i] + CARD_GAP
+	list.append({"id": "help", "box": Rect2(HELP_X - 35.0, y, 72.0, CARD_H)})
+	return list
+
+
+func _golden_spot() -> Vector2:
+	return Vector2(TRAY_X + 18.0, top() + 2.0)
+
+
+## O que está embaixo do dedo: id da isca, "help", "golden" (o disco) ou "".
+func at(point: Vector2) -> String:
+	if bool(scene.run.plan.tutorial):
+		return ""
+	if _golden_shown() and point.distance_to(_golden_spot()) <= 25.0:
+		return "golden"
+	for entry in _boxes():
+		var b: Rect2 = entry.box
+		if point.x >= b.position.x - 3.0 and point.x <= b.end.x + 3.0 and point.y >= b.position.y - 8.0 and point.y <= b.end.y + 14.0:
+			return entry.id
+	return ""
+
+
+## De onde a isca (ou a ajuda) sai voando.
+func spot(id: String) -> Vector2:
+	if id == "golden":
+		return _golden_spot()
+	for entry in _boxes():
+		if entry.id == id:
+			var b: Rect2 = entry.box
+			if id == "help":
+				return Vector2(HELP_X, b.position.y + 36.0)
+			return Vector2(b.position.x + minf(b.size.x / 2.0, 27.0), b.position.y + 38.0)
+	return Vector2(HELP_X, top() + 48.0)
+
+
+# --- Desenho --------------------------------------------------------------------------------------------------------
+
+## Espécies que aparecem na janelinha: as que estão na água e as da fila (até 4).
+func _guests(bait: String) -> Array[String]:
+	var ids: Array[String] = []
+	if bait == GOLDEN:
+		ids.append("fish_golden")
+		return ids
+	var plan := scene.run.plan
+	var band := str(LakeFishing.data().bait_band.get(bait, "raso"))
+	for i: int in (plan.front[band] as Array) + (plan.queue[band] as Array):
+		var id := str(plan.fish[i].id)
+		if ids.size() < 4 and not ids.has(id):
+			ids.append(id)
+	return ids
+
+
+## Peixe da janelinha (virado para a isca), cortado por ela.
+func _guest(pen: LakePen, clip: Rect2, id: String, x: float, y: float, wide: float, tint: Color) -> void:
+	var art := LakeArt.fish_piece(id)
+	var tex := LakeArt.tex(art)
+	if tex == null:
 		return
-	var value := str(button.get_meta("value", value_of(kind)))
-	var empty := value == "Acabou!"
-	var down := button.is_pressed()
-	var sink := 3.0 if down else 0.0
-	var pulse := 0.0 if Motion.reduced or not empty else 0.5 + 0.5 * sin(_time * 6.0)
-	var open := is_instance_valid(game.box) and str(game.box.get("kind")) == kind
-	var key_card := "on" if open else "card"
-	if not _icons.has(key_card):
-		_icons[key_card] = FrameCard.card_style(open, 0.0, 0.0)
-	var box: StyleBoxTexture = _icons[key_card]
-	box.modulate_color = Color.WHITE.lerp(Color("ffb3a4"), 0.5 + 0.5 * pulse) if empty else Color.WHITE
-	button.draw_style_box(box, Rect2(0, sink, W, H - 3))
-	_text(button, Vector2(W * 0.5, 14 + sink), str(TITLE[kind]), 13, SOFT, W - 34.0)
-	var id := GameState.current_rod() if kind == "rod" else (GameState.fishing.bait if kind == "bait" else GameState.fishing.piece)
-	if kind == "bait" and id == "":
-		id = "bait_worm"
-	var key := kind + ":" + id
-	if not _icons.has(key):
-		_icons[key] = TackleKit.icon_of(kind, id)
-	var icon: Texture2D = _icons[key]
-	var area := Vector2(58, 36)
-	var unit := minf(area.x / icon.get_width(), area.y / icon.get_height())
-	var drawn := icon.get_size() * unit
-	button.draw_texture_rect(icon, Rect2(Vector2(W * 0.5, 42 + sink) - drawn * 0.5, drawn), false,
-			Color(1, 1, 1, 0.35 if kind == "piece" and id == "" else 1.0))
-	_text(button, Vector2(W * 0.5, 67 + sink), value, 15, RED if empty else INK, W - 14.0)
-	# Selinho de trocar: duas setinhas.
-	var at := Vector2(W - 13.0, 13.0 + sink)
-	button.draw_circle(at, 10.0, SUN, true, -1.0, true)
-	button.draw_arc(at, 10.0, 0.0, TAU, 24, WOOD_EDGE, 1.6, true)
-	for side: float in [-1.0, 1.0]:
-		var y := at.y + side * 3.2
-		button.draw_line(Vector2(at.x - 5.0, y), Vector2(at.x + 5.0, y), INK, 1.8, true)
-		var tip := Vector2(at.x + side * 5.5, y)
-		button.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 4.0, -3.2), tip + Vector2(-side * 4.0, 3.2)]), INK)
-	if kind == "piece" and GameState.fishing.piece == "" and not GameState.fishing.pieces.is_empty():
-		var plus := Vector2(W * 0.5 + 30.0, 46 + sink)
-		button.draw_circle(plus, 10.0, Color("3faa46"), true, -1.0, true)
-		button.draw_line(plus - Vector2(5, 0), plus + Vector2(5, 0), Color.WHITE, 3.0)
-		button.draw_line(plus - Vector2(0, 5), plus + Vector2(0, 5), Color.WHITE, 3.0)
-	if bool(button.get_meta("star", false)):
-		var beat := 1.0 if Motion.reduced else 1.0 + 0.12 * sin(_time * 6.0)
-		var center := Vector2(14, 10 + sink)
-		var points := PackedVector2Array()
-		for i in 10:
-			points.append(center + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * (13.0 if i % 2 == 0 else 6.0) * beat)
-		button.draw_colored_polygon(points, SUN)
-		points.append(points[0])
-		button.draw_polyline(points, WOOD_EDGE, 1.6, true)
+	var px := tex.get_width() / wide
+	var whole := Rect2(x - wide * 0.5, y - tex.get_height() / px * 0.5, wide, tex.get_height() / px)
+	var part := whole.intersection(clip)
+	if part.size.x <= 0.2 or part.size.y <= 0.2:
+		return
+	var from := Rect2(Vector2(whole.end.x - part.end.x, part.position.y - whole.position.y) * px, part.size * px)
+	pen.save()
+	pen.move(part.position.x * 2.0 + part.size.x, 0.0)
+	pen.grow(-1.0, 1.0)
+	pen.picture(art, from, part, tint)
+	pen.restore()
 
 
-func _text(button: Button, at: Vector2, text: String, px: int, color: Color, room: float) -> void:
-	var size_px := px
-	while size_px > 12 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > room:
-		size_px -= 1
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	button.draw_string(_font, Vector2(at.x - width * 0.5, at.y + size_px * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+## A janelinha: a água daquela fundura, a isca pendurada e, na escolhida, os peixes chegando.
+func _window(pen: LakePen, bait: String, x: float, y: float, w: float, h: float, on: bool, gone: bool) -> void:
+	var still := scene.reduced
+	var band := str(LakeFishing.data().bait_band.get(bait, "raso"))
+	var locked := not GameState.bait_allowed(str(scene.run.plan.rod), bait)
+	var clip := Rect2(x, y, w, h)
+	pen.window("window_" + band, x, y, w, h, 9.0, CARD_OPEN, 0.35)
+	if not on:
+		pen.box(x, y, w, h, 9.0, IDLE_VEIL)
+	var bx := x + lerpf(w / 2.0, 24.0, clampf((w - 42.0) / 50.0, 0.0, 1.0))
+	var sway := 0.0 if still else sin(_clock * 1.9 + x * 0.05) * (0.12 if on else 0.05)
+	var s := 0.86 if on else 0.8
+	if on:
+		var list := _guests(bait)
+		if not list.is_empty():
+			var spots: Array = SPOTS[list.size() - 1]
+			for i in list.size():
+				var id := list[i]
+				var e := 1.0 if still else smoothstep(0.0, 1.0, (_age - 0.1 - i * 0.07) / 0.42)
+				if e <= 0.0:
+					continue
+				var wide := float(FISH_W.get(id, 0.0))
+				if wide <= 0.0:
+					wide = 48.0 if LakeFishing.is_legend(id) else LakeArt.size(LakeArt.fish_piece(id)).x * 0.28
+				var fx := x + float(spots[i][0]) + (1.0 - e) * 80.0 + (0.0 if still else sin(_clock * 1.1 + i * 2.0) * 2.4)
+				var fy := y + float(spots[i][1]) + (0.0 if still else sin(_clock * 1.7 + i * 1.6) * 1.8)
+				pen.glow("white", fx, fy, wide * 0.62, 0.3 * smoothstep(0.6, 1.0, e))
+				_guest(pen, clip, id, fx, fy, wide, Color.WHITE if LakeGame.seen(id) else UNSEEN)
+	if not gone and pen.ready(bait):
+		var line := PackedVector2Array([Vector2(bx, y), Vector2(bx + sway * 12.0, y + 9.0)])
+		pen.line(line, 2.6, LakePen.INK)
+		pen.line(line, 1.3, ROD_LINE)
+		if on:
+			pen.glow("gold", bx, y + 32.0, 26.0, 0.45)
+		var out := not locked and GameState.inventory.count(bait) <= 0
+		pen.save()
+		pen.alpha = 0.45 if out else 1.0
+		pen.move(bx + sway * 12.0, y + 8.0)
+		pen.turn(-sway)
+		pen.grow(s, s)
+		pen.stamp(bait, LakeArt.anchor(bait, "ring"))
+		pen.restore()
+	if locked:
+		pen.box(x, y, w, h, 9.0, LOCK_VEIL)
+		pen.texture(LOCK, x + w / 2.0, y + h / 2.0, 22.0)
+	pen.box(x, y, w, h, 9.0, Color.TRANSPARENT, 1.8, EDGE_ON if on else EDGE)
+
+
+func _card(pen: LakePen, id: String, b: Rect2, gone: bool) -> void:
+	var on := id == _on
+	var mid := b.get_center()
+	if on and not scene.reduced and _age < 0.3:
+		var pop := 1.0 + 0.05 * sin(PI * _age / 0.3)
+		pen.grow_at(mid.x, mid.y, pop, pop)
+	if on:
+		pen.glow("gold", mid.x, mid.y, 84.0, 0.5)
+	pen.nine("wood_card_on" if on else "wood_card", b.position.x, b.position.y, b.size.x, b.size.y, 0.9 if on else 0.85)
+	_window(pen, id, b.position.x + 6.0, b.position.y + 6.0, b.size.x - 12.0, 66.0, on, gone)
+	var open := clampf((b.size.x - CARD_SHUT) / (CARD_OPEN - CARD_SHUT), 0.0, 1.0)
+	pen.text(str(NAMES[id]), mid.x, b.position.y + 86.0, lerpf(13.0, 17.0, open), LakePen.INK, "center", 0.0, LakePen.INK, b.size.x - 8.0)
+	if GameState.bait_allowed(str(scene.run.plan.rod), id):
+		var amount := GameState.inventory.count(id)
+		var px := b.position.x + 9.0
+		var py := b.position.y + 55.0
+		pen.nine("wood_pill", px, py, 27.0, 15.0, 0.5)
+		pen.text("×%d" % amount, px + 13.5, py + 8.0, 12.0, NONE_LEFT if amount <= 0 else LakePen.INK, "center", 0.0, LakePen.INK, 25.0)
+	if id == _wish:
+		pen.texture(BADGE, b.position.x + 8.0, b.position.y + 7.0, 18.0)
+	if on and open > 0.6:
+		pen.alpha = smoothstep(0.6, 1.0, open)
+		var deep := str(DEEPS.get(str(LakeFishing.data().bait_band.get(id, "raso")), "Raso"))
+		pen.text(deep, b.end.x - 25.0, b.position.y + 15.0, 12.5, LakePen.CREAM, "center", 3.4, HALO, 60.0)
+		pen.alpha = 1.0
+		var k := 1.0 if scene.reduced else LakeFx.back_out(clampf((_age - 0.12) / 0.22, 0.0, 1.0))
+		if k > 0.0:
+			pen.piece("wood_ok", b.end.x - 19.0, b.end.y - 16.0, 23.0 * k)
+
+
+## A ajuda mora num botão redondo, separado das iscas. Vazio, pede uma com o "+".
+func _help_slot(pen: LakePen, b: Rect2, gone: bool) -> void:
+	var has := _help != ""
+	var x := HELP_X
+	var y := b.position.y + 38.0
+	var still := scene.reduced
+	var pop := 1.0 + 0.12 * sin(PI * _help_age / 0.3) if has and not still and _help_age < 0.3 else 1.0
+	if has:
+		pen.glow("gold", x, y, 48.0, 0.5)
+	pen.piece("wood_disc_on" if has else "wood_disc", x, y, 62.0 * pop)
+	var art := "piece_" + _help
+	if has and not gone and pen.ready(art):
+		var s := LakeArt.size(art)
+		var k := 38.0 / maxf(s.x, s.y)
+		pen.save()
+		pen.move(x, y)
+		pen.turn(0.0 if still else sin(_clock * 2.0) * 0.08)
+		pen.grow(k * pop, k * pop)
+		pen.stamp(art, s / 2.0)
+		pen.restore()
+	elif not has:
+		var s := 10.0 + (0.0 if still else 0.8 * sin(_clock * 3.2))
+		for style: Array in [[8.4, LakePen.INK], [4.6, LakePen.SUN]]:
+			pen.segment(x - s, y, x + s, y, style[0], style[1])
+			pen.segment(x, y - s, x, y + s, style[0], style[1])
+	var title := str(Database.fishing.pieces[_help].name) if has else "Ajuda"
+	pen.text(title, x, b.position.y + 86.0, 14.0, LakePen.INK, "center", 0.0, LakePen.INK, 76.0)
+
+
+## O disquinho dourado da minhoca gorda, mordendo o canto da caixa.
+func _golden_disc(pen: LakePen, drop: float) -> void:
+	var c := _golden_spot() + Vector2(0.0, drop)
+	if _shake_t > 0.0 and _shaking == "golden" and not scene.reduced:
+		c.x += sin(_shake_t * 60.0) * 4.0
+	var bait := bait_of("golden")
+	pen.glow("gold", c.x, c.y, 34.0, 0.7)
+	pen.disc(c.x, c.y, 21.0, LakePen.INK)
+	pen.disc(c.x, c.y, 18.5, LakePen.SUN)
+	pen.ring(c.x, c.y, 15.5, 1.6, LakePen.CREAM)
+	var s := LakeArt.size(bait)
+	if s.y > 0.0:
+		var k := 30.0 / s.y
+		pen.image(bait, c.x - s.x * k / 2.0, c.y - s.y * k / 2.0, s.x * k, s.y * k)
+
+
+func draw(pen: LakePen, drop: float, gone := "") -> void:
+	if drop > TALL + 24.0:
+		return
+	var y := top() + drop
+	pen.glow("shade", 180.0, y + TALL, 230.0, 0.35)
+	pen.nine("wood_box", TRAY_X, y, TRAY_W, TALL + 1.0)
+	var list := _boxes(drop)
+	var open: Array[Dictionary] = []
+	var order: Array[Dictionary] = []
+	for entry in list:
+		if entry.id == _on:
+			open.append(entry)
+		else:
+			order.append(entry)
+	order.append_array(open)
+	for entry in order:
+		var id: String = entry.id
+		var b: Rect2 = entry.box
+		var press := 1.0 - 0.045 * _press_k if _press == id else 1.0
+		pen.save()
+		if _shake_t > 0.0 and _shaking == id and not scene.reduced:
+			pen.move(sin(_shake_t * 60.0) * 4.0, 0.0)
+		pen.grow_at(b.get_center().x, b.get_center().y, press, press)
+		if id == "help":
+			_help_slot(pen, b, gone == "help")
+		else:
+			_card(pen, id, b, gone == id)
+		pen.restore()
+	if _golden_shown():
+		_golden_disc(pen, drop)
+	if _told_t > 0.0 and drop < 1.0:
+		var wide := minf(330.0, LakePen.text_width(_told, 15.0) + 28.0)
+		pen.alpha = clampf(_told_t / 0.2, 0.0, 1.0)
+		pen.box(180.0 - wide / 2.0, y - 32.0, wide, 27.0, 13.0, PLATE, 2.0, EDGE)
+		pen.text(_told, 180.0, y - 18.5, 15.0, LakePen.INK, "center", 0.0, LakePen.INK, wide - 20.0)
+		pen.alpha = 1.0

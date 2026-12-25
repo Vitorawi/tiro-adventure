@@ -203,14 +203,20 @@ func fishing_problems() -> Array[String]:
 	return problems
 
 
-## Pesca v2 (lagoa viva): textos e fundo de cada peixe, peças, lendas e golpes do motor.
+## Lagoa viva: textos e fundo de cada peixe, a dança e a briga de cada um no motor, ajudas e lendas.
 func _lake_problems(problems: Array[String]) -> void:
 	var lake := LakeFishing.data()
-	var moves: Dictionary = lake.get("moves", {})
 	var pieces: Dictionary = fishing.get("pieces", {})
-	var likes := ["hops", "near_top", "still_plants", "slow_rise", "still_wood", "still_bottom", "still_then_pull", "drag_bottom",
-			"fast_side", "still_rock", "flee", "fast_flee"]
+	var helps: Dictionary = lake.get("helps", {})
+	var dances: Dictionary = lake.get("call", {}).get("fish", {})
+	var fights: Dictionary = lake.get("duel", {}).get("fish", {})
 	var fish: Dictionary = fishing.get("fish", {})
+	var legends: Dictionary = fishing.get("legends", {})
+	for id: String in fish.keys() + legends.keys():
+		if not dances.has(id):
+			problems.append("lake_fishing: sem dança para " + id)
+		if (fights.get(id, {}).get("rounds", []) as Array).is_empty():
+			problems.append("lake_fishing: sem briga para " + id)
 	for fish_id: String in fish:
 		var def: Dictionary = fish[fish_id]
 		for key: String in ["nick", "tip_call", "tip_fight", "says", "fact"]:
@@ -222,26 +228,23 @@ func _lake_problems(problems: Array[String]) -> void:
 			problems.append("fishing: hora inválida em " + fish_id)
 		if str(def.get("piece", "")) != "" and not pieces.has(str(def.piece)):
 			problems.append("fishing: peça inexistente em " + fish_id)
-		if str(def.get("likes", "")) not in likes:
-			problems.append("fishing: jeito inválido em " + fish_id)
-		if not moves.has(str(def.get("move", ""))):
-			problems.append("fishing: golpe inexistente em " + fish_id)
+		if str(dances.get(fish_id, {}).get("band", "")) != str(def.get("zone", "")):
+			problems.append("lake_fishing: fundo diferente do catálogo em " + fish_id)
 		if int(def.get("rarity", -1)) not in [0, 1, 2, 3]:
 			problems.append("fishing: raridade inválida em " + fish_id)
-		if not lake.get("species", {}).has(fish_id):
-			problems.append("lake_fishing: sem números para " + fish_id)
 	if (lake.get("rarity", {}).get("weights", []) as Array).size() != 4:
 		problems.append("lake_fishing: a raridade pede quatro pesos")
 	for piece_id: String in pieces:
 		if not fishing.get("rods", {}).has(str(pieces[piece_id].get("rod", ""))):
-			problems.append("fishing: peça sem vara " + piece_id)
-	var legends: Dictionary = fishing.get("legends", {})
+			problems.append("fishing: ajuda sem vara " + piece_id)
+		if not helps.has(piece_id) or str(helps[piece_id].name) != str(pieces[piece_id].get("name", "")):
+			problems.append("lake_fishing: ajuda diferente do catálogo " + piece_id)
 	for legend_id: String in legends:
 		if not fish.has(str(legends[legend_id].get("species", ""))):
 			problems.append("fishing: lenda sem espécie " + legend_id)
-		var phases: Array = lake.get("legend_phases", {}).get(legend_id, [])
-		if phases.size() != 3 or phases.any(func(move: Variant) -> bool: return not moves.has(str(move))):
-			problems.append("lake_fishing: fases inválidas de " + legend_id)
+		for key: String in ["nick", "tip_call", "tip_fight", "says"]:
+			if str(legends[legend_id].get(key, "")) == "":
+				problems.append("fishing: %s sem %s" % [legend_id, key])
 	if (lake.get("levels", []) as Array).size() != (fishing.get("levels", []) as Array).size():
 		problems.append("lake_fishing: níveis diferentes do catálogo")
 

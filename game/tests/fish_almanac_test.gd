@@ -1,5 +1,5 @@
 extends SceneTree
-## Almanaque dos peixes (pesca v2): abre, cada nível de conhecimento, todos os peixes e lendas sem texto cortado,
+## Almanaque dos peixes: abre, cada nível de conhecimento, todos os peixes e lendas sem texto cortado,
 ## virar a folha por gesto real e pelas setas, novidade, fechar devolve HUD e abas, o caderninho leva à página.
 ## --headless --path game -s res://tests/fish_almanac_test.gd
 
@@ -170,9 +170,9 @@ func _by_attempt() -> void:
 	check(_find("FightCard").find_child("Trick", true, false) != null, "tentado: Para vencer")
 	_layout("tentado")
 	met["fish_cara"]["lost"] = 1
-	met["fish_cara"]["why"] = "heat"
+	met["fish_cara"]["why"] = "red"
 	await _show("fish_cara")
-	check(_find("LastTime") != null and "linha ficou vermelha" in (_find("LastTime") as Label).text, "escapou: o motivo de verdade")
+	check(_find("LastTime") != null and "tire o dedo" in (_find("LastTime") as Label).text.to_lower(), "escapou: o motivo de verdade")
 	_layout("escapou")
 	met.erase("fish_cara")
 

@@ -118,8 +118,8 @@ func run() -> void:
 	check(_cast_error() == "", "no dia seguinte morde de novo")
 	check(_fish_once(true) == "", "pescaria Perfeita termina")
 	check(state.inventory.count("fish_golden") == 1 and state.progress.stat("fish:fish_golden") >= 1, "peixe dourado pescado")
-	var species: Dictionary = load("res://scripts/state/lake_fishing.gd").data().species
-	check(float(species.fish_golden.pull) > float(species.fish_tilapia.pull), "puxada mais forte que a da tilápia")
+	var fights: Dictionary = load("res://scripts/state/lake_fishing.gd").data().duel.fish
+	check((fights.fish_golden.rounds as Array).size() > (fights.fish_tilapia.rounds as Array).size(), "briga mais longa que a da tilápia")
 	var plain: Array = []
 	for id: String in db.fishing.rods.bamboo_rod.baits:
 		plain.append(id)

@@ -4,7 +4,6 @@ extends RefCounted
 ## Só dados e consultas puras; as regras (lake_hook/lake_finish) ficam no GameState.
 
 var rods: Array[String] = []  ## varas possuídas, em ordem de chegada
-var rod: String = ""  ## vara escolhida ("" = a melhor)
 var bait: String = ""  ## última isca escolhida
 var xp: int = 0
 ## fish_id -> {best_cm, best_class, count, gigantes, perfects, first_at}
@@ -16,8 +15,8 @@ var bait_casts: Dictionary = {}  ## isca -> pescas com ela (garantia da históri
 var tutorial: Dictionary = {"step": 0, "done": false}
 var seq: int = 0  ## contador de partidas (entra na semente)
 # Lagoa viva (pesca v2): opcionais no save.
-var pieces: Array[String] = []  ## peças da vara possuídas
-var piece: String = ""  ## peça em uso ("" = nenhuma)
+var pieces: Array[String] = []  ## ajudas que a pessoa tem
+var piece: String = ""  ## ajuda em uso ("" = nenhuma)
 var known: Dictionary = {}  ## fish_id -> 1 fisgou, 2 pegou, 3 pegou com três patinhas
 var streak: int = 0  ## peixes seguidos sem escapar (sair da lagoa zera)
 var legends: Dictionary = {}  ## legend_id -> {count, best_at, day}
@@ -26,11 +25,11 @@ var float_id: String = ""
 var challenge: Dictionary = {}  ## {day, kind, have, done, seals, species}
 var met: Dictionary = {}  ## fish_id -> {seen, tried, lost, why}: o que já se viu e tentou
 var rare_wait: int = 0  ## lançamentos seguidos sem aparecer um raro (sorte que acumula)
+var lessons: Dictionary = {}  ## o que a tela já ensinou (chaves da `LakeLagoon` e da `LakeFight`)
 
 
 func reset() -> void:
 	rods.clear()
-	rod = ""
 	bait = ""
 	xp = 0
 	records = {}
@@ -49,6 +48,7 @@ func reset() -> void:
 	challenge = {}
 	met = {}
 	rare_wait = 0
+	lessons = {}
 
 
 func has_rod(id: String) -> bool:
@@ -76,13 +76,13 @@ func shift_time(seconds: float) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"rods": rods.duplicate(), "rod": rod, "bait": bait, "xp": xp,
+		"rods": rods.duplicate(), "bait": bait, "xp": xp,
 		"records": records.duplicate(true), "cast": cast.duplicate(true),
 		"since_large": since_large, "bait_casts": bait_casts.duplicate(),
 		"tutorial": tutorial.duplicate(), "seq": seq,
 		"pieces": pieces.duplicate(), "piece": piece, "known": known.duplicate(), "streak": streak,
 		"legends": legends.duplicate(true), "floats": floats.duplicate(), "float_id": float_id, "challenge": challenge.duplicate(true),
-		"met": met.duplicate(true), "rare_wait": rare_wait,
+		"met": met.duplicate(true), "rare_wait": rare_wait, "lessons": lessons.duplicate(),
 	}
 
 
@@ -91,7 +91,6 @@ func from_dict(data: Dictionary) -> void:
 	for id: Variant in data.get("rods", []):
 		if str(id) not in rods:
 			rods.append(str(id))
-	rod = str(data.get("rod", ""))
 	bait = str(data.get("bait", ""))
 	xp = maxi(0, int(data.get("xp", 0)))
 	var loaded: Dictionary = data.get("records", {})
@@ -133,6 +132,7 @@ func from_dict(data: Dictionary) -> void:
 		met[id] = {"seen": bool(seen.get("seen", false)), "tried": maxi(0, int(seen.get("tried", 0))),
 				"lost": maxi(0, int(seen.get("lost", 0))), "why": str(seen.get("why", ""))}
 	rare_wait = maxi(0, int(data.get("rare_wait", 0)))
+	lessons = (data.get("lessons", {}) as Dictionary).duplicate()
 	var saved_challenge: Dictionary = data.get("challenge", {})
 	if not saved_challenge.is_empty():
 		challenge = {"day": int(saved_challenge.get("day", 0)), "kind": str(saved_challenge.get("kind", "")),

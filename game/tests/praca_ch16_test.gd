@@ -192,8 +192,7 @@ func _story() -> void:
 	_quiet()
 	check(_progress().claimed_quests.has("farm_milk_porridge") and _main() == "farm_big_fish", "o mingau entregou sozinho; próximo: o peixe grande (%s)" % _main())
 
-	# 6. Peixe grande: Ir leva à lagoa; a caixa de pesca abre sozinha -> molinete -> massa de milho -> pescar.
-	state.call("choose_rod", "bamboo_rod")
+	# 6. Peixe grande: Ir leva à lagoa; massa de milho na caixa de iscas -> pescar.
 	state.get("inventory").call("add", "bait_worm", 3)
 	await create_timer(1.0).timeout
 	await _pill_go("big_fish")
@@ -209,40 +208,29 @@ func _story() -> void:
 	if game == null:
 		return
 	check(not (main.find_child("WeekTutorial", true, false) as Control).visible, "com a lagoa aberta o guia sai da frente")
-	# A vovó pediu um peixe grande: a folha certa abre sozinha (a da isca, se o molinete já é a vara em uso).
-	var rod := game.find_child("Rod_reel_rod", true, false) as BaseButton
-	if rod != null and str(state.call("current_rod")) != "reel_rod":
-		rod.pressed.emit()
-		await frames(4)
-		(game.find_child("Bench_bait", true, false) as BaseButton).pressed.emit()
-		await frames(4)
-	var bait := game.find_child("Bait_bait_dough", true, false) as BaseButton
-	check(bait != null, "a massa de milho na folha da isca")
-	if bait == null:
-		return
-	bait.pressed.emit()
-	await frames(4)
-	check(str((state.get("fishing") as RefCounted).get("bait")) == "bait_dough", "a massa vai na linha")
-	var bot := load("res://tests/helpers/lake_bot.gd") as GDScript
 	game.set("manual", true)
 	game.set_process(false)
+	game.call("advance", 0.1)
+	check(str(state.call("current_rod")) == "reel_rod" and str(game.call("pick_bait", "bait_dough")) == "", "a massa vai na linha")
+	check(str((state.get("fishing") as RefCounted).get("bait")) == "bait_dough", "a isca escolhida é a massa")
 	# Até vir um dos peixes do ensopado (a massa também atrai outros do Meio).
+	var player: Object = (load("res://tests/helpers/lake_bot.gd") as GDScript).new("bom", game.get("scene"))
+	game.set("robot", func(run: Object) -> void: player.think(run))
 	var stew := false
-	for attempt in 30:
-		var brain: RefCounted = bot.get("Brain").new("good", bot.get("SKILLS"), 5 + attempt)
-		game.set("robot", func(run: Object) -> void: brain.call("think", run))
-		var guard := 0
-		while str(game.get("phase")) in ["play", "landed"] and guard < 60 * 180:
-			game.call("advance", 1.0 / 60.0)
-			guard += 1
-		if str(game.get("phase")) == "card":
-			stew = str((game.get("outcome") as Dictionary).fish) in ["fish_carp", "fish_pacu", "fish_tambaqui"]
-			if stew:
+	for attempt in 20:
+		for guard in 60 * 180:
+			if str(game.get("phase")) == "card":
 				break
-			game.call("again")
-			await frames(2)
-		if int(state.get("inventory").call("count", "bait_dough")) <= 0:
+			game.call("advance", 1.0 / 60.0)
+			player.thaw(game.get("scene"))
+		var out: Dictionary = game.get("outcome")
+		stew = str(game.get("phase")) == "card" and bool(out.caught) and str(out.fish) in ["fish_carp", "fish_pacu", "fish_tambaqui"]
+		if stew:
+			break
+		if int(state.get("inventory").call("count", "bait_dough")) <= 1:
 			state.get("inventory").call("add", "bait_dough", 3)
+		game.call("again")
+		await frames(2)
 	check(str(game.get("phase")) == "card", "o peixe veio: " + str(game.get("phase")))
 	game.call("leave")
 	await create_timer(0.5).timeout

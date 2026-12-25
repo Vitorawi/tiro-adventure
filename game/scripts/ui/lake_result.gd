@@ -1,15 +1,24 @@
 extends Control
-## Cartão do peixe, compacto, na própria lagoa (o Tiro comemorando no deque continua à vista): faixa mordendo a
+## Cartão do fim, compacto, na própria lagoa (o Tiro no deque continua à vista). "Pegou!": faixa mordendo a
 ## borda, o peixe nadando na vinheta com a fala num balão, nome e apelido, tamanho com régua fina e recorde, três
-## patinhas + ganhos, prêmios à parte e uma linha de botões (almanaque redondo + "Pescar mais"). Tocar adianta.
+## patinhas + ganhos, prêmios à parte e uma linha de botões (almanaque redondo + "Pescar de novo"). Tocar adianta.
+## "Cará escapou!", no mesmo molde: o peixe indo embora, o motivo com a patinha da cor, a ajuda sugerida e "Tentar de novo".
 ## Com a geladeira cheia: "Abrir espaço" ou "Soltar". O X da lagoa fica por cima (é do `LakeGame`).
 ## Nós (testes): `ResultCard`, `ResultFish`, `ResultName`, `ResultSays`, `ResultCm`, `ResultNew`, `ResultRecord`,
-## `ResultPaws`, `ResultGains`, `ResultAgain`, `ResultAlmanac`, `ResultRoom`, `ResultRelease`.
+## `ResultPaws`, `ResultGains`, `ResultAgain`, `ResultAlmanac`, `ResultRoom`, `ResultRelease`, `ResultStreak`, `ResultWhy`,
+## `ResultTry`, `ResultXp`, `ResultCoins`.
 
 const COIN := "res://assets/sprites/ui/home/step_coin.png"
 const ALMANAC := "res://scripts/ui/fish_almanac.gd"
 const PAW_AT := [0.6, 0.78, 0.96]
 const WATER_H := 132.0
+const FIRST_FISH := "Seu primeiro peixe! Eu sabia!"  ## a vovó, na primeira pescaria
+const BLUE := Color("2b8fd6")
+const BLUE_EDGE := Color("123f63")
+const TRY_FILL := Color("eaf7d4")
+const TRY_EDGE := Color("2f6a12")
+const STAR_EDGE := Color("9a6430")
+const BOOK := 52.0
 
 var game: LakeGame
 var out: Dictionary = {}
@@ -27,7 +36,7 @@ var _lit := 0
 var _data: Dictionary = {}
 
 
-func setup(p_game: LakeGame, p_out: Dictionary, _k: float, height_u: float) -> void:
+func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 	game = p_game
 	out = p_out
 	full = str(out.get("full", "")) != ""
@@ -40,34 +49,25 @@ func setup(p_game: LakeGame, p_out: Dictionary, _k: float, height_u: float) -> v
 	_data = Database.fishing.legends[id] if legend else Database.fishing.fish[id]
 	var dim := FrameCard.dim(self)
 	dim.gui_input.connect(_gui_input)
+	if not bool(out.caught):
+		_build_escape(id, legend)
+		return
 	var extras: Array[Array] = []
 	if not full:
 		extras = _extras()
 	var tall := WATER_H + 122.0 + extras.size() * 36.0 + (26.0 if full else 0.0) + 56.0
-	_window = LakeWindow.open(self, _head(), tall, Callable(), false)
-	_window.name = "ResultCard"
-	var title := _window.find_child("RibbonTitle", true, false) as Label
-	if title != null and title.text.length() > 14:
-		title.position.y += 3.0  # letra menor: desce para o meio da placa
-	_window.gui_input.connect(_gui_input)
-	# Logo abaixo da linha d'água (o Tiro no deque fica à vista), sem sair da tela.
-	var under := LakeStage.surface_for(height_u) * (size.x / 360.0) - 40.0
-	_window.position.y = roundf(minf(maxf(_window.position.y, under), size.y - _window.size.y - 24.0))
-	_window.position.x -= game.global_position.x
-	var body := _window.body
-	_width = FrameCard.inner_width()
-	var zone := "lendas" if legend else str(_data.get("zone", "raso"))
-	LakeWindow.water(body, Rect2(0, 0, _width, WATER_H), zone)
-	_fish = LakeFishView.new(id, clampf(112.0 + float(out.cm) * 0.3, 116.0, 148.0))
-	_fish.name = "ResultFish"
-	body.add_child(_fish)
-	_home = Vector2(_width * 0.34, 72.0)
-	# A fala dele, num cartãozinho.
-	var say := Rect2(_width - 128.0, 8.0, 120.0, 64.0)
-	LakeWindow.card(body, say)
-	LakeWindow.txt(body, str(_data.says), say.grow_individual(-7, -5, -7, -5), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 3,
-			"ResultSays")
-	_rarity(body, 3 if legend else int(_data.get("rarity", 0)))
+	var body := _open(_head(), tall)
+	var first_ever := game.tutorial
+	_scene_top(body, id, legend, FIRST_FISH if first_ever else str(_data.says), clampf(112.0 + float(out.cm) * 0.3, 116.0, 148.0))
+	if first_ever:
+		var face := TextureRect.new()
+		face.texture = ProgressionUi.npc_portrait("bloblo")
+		var frame := StepCardUi.portrait_frame(face, 46.0, "ResultGranny")
+		frame.position = Vector2(_width - 50.0, 76.0)
+		frame.size = Vector2(46, 46)
+		body.add_child(frame)
+	elif int(out.streak) >= 2:
+		_streak(body)
 	_name_row(body, WATER_H + 6.0)
 	_size_row(body, WATER_H + 40.0)
 	_paw_row(body, WATER_H + 78.0)
@@ -85,10 +85,9 @@ func setup(p_game: LakeGame, p_out: Dictionary, _k: float, height_u: float) -> v
 		_button(body, "Abrir espaço", "green", 172.0, "ResultRoom", game.make_room, Vector2(_width * 0.5 - 62.0, row_y))
 		_button(body, "Soltar", "yellow", 108.0, "ResultRelease", game.release_fish, Vector2(_width * 0.5 + 88.0, row_y))
 	elif ResourceLoader.exists(ALMANAC):
-		_book_button(body, Vector2(30.0, row_y), "" if legend else id)
-		_button(body, "Pescar mais", "green", 210.0, "ResultAgain", game.again, Vector2(_width * 0.5 + 30.0, row_y))
+		_book_and_again(body, "Pescar de novo", "" if legend else id, row_y)
 	else:
-		_button(body, "Pescar mais", "green", 232.0, "ResultAgain", game.again, Vector2(_width * 0.5, row_y))
+		_button(body, "Pescar de novo", "green", 232.0, "ResultAgain", game.again, Vector2(_width * 0.5, row_y))
 	if bool(out.first) and not full and not legend:
 		_tag("ResultNew", "Novo no almanaque!")
 	if Motion.reduced:
@@ -96,6 +95,110 @@ func setup(p_game: LakeGame, p_out: Dictionary, _k: float, height_u: float) -> v
 		_lit = int(out.paws)
 		_show_paws()
 	tick(0.0)
+
+
+func _open(title_text: String, tall: float) -> Control:
+	_window = LakeWindow.open(self, title_text, tall, Callable(), false)
+	_window.name = "ResultCard"
+	var title := _window.find_child("RibbonTitle", true, false) as Label
+	if title != null and title.text.length() > 14:
+		title.position.y += 3.0  # letra menor: desce para o meio da placa
+	_window.gui_input.connect(_gui_input)
+	# A faixa do meio da moldura é curta: com mipmap a madeira dos lados vira um borrão.
+	var art := _window.get_node_or_null("Art") as Control
+	if art != null:
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Logo abaixo da linha d'água (o Tiro no deque fica à vista), sem sair da tela.
+	var under := game.to_screen(Vector2(0.0, game.scene.surface)).y - game.global_position.y - 40.0
+	_window.position.y = roundf(minf(maxf(_window.position.y, under), size.y - _window.size.y - 24.0))
+	_window.position.x -= game.global_position.x
+	_width = FrameCard.inner_width()
+	return _window.body
+
+
+## A vinheta com o peixe, a fala dele e a raridade.
+func _scene_top(body: Control, id: String, legend: bool, says: String, length: float) -> void:
+	LakeWindow.water(body, Rect2(0, 0, _width, WATER_H), "lendas" if legend else str(_data.get("zone", "raso")))
+	_fish = LakeFishView.new(id, length)
+	_fish.name = "ResultFish"
+	body.add_child(_fish)
+	_home = Vector2(_width * 0.34, 72.0)
+	var say := Rect2(_width - 128.0, 8.0, 120.0, 64.0)
+	LakeWindow.card(body, say)
+	LakeWindow.txt(body, says, say.grow_individual(-7, -5, -7, -5), 13, CookV2.INK, HORIZONTAL_ALIGNMENT_CENTER, 3,
+			"ResultSays")
+	_rarity(body, 3 if legend else int(_data.get("rarity", 0)))
+
+
+## "3 seguidos", pílula azul no canto da água.
+func _streak(body: Control) -> void:
+	var word := "%d seguidos" % int(out.streak)
+	var wide := FrameCard.text_w(word, 14) + 22.0
+	var pill := _flat(body, Rect2(_width - 10.0 - wide, WATER_H - 32.0, wide, 24.0), BLUE, BLUE_EDGE, 12)
+	pill.name = "ResultStreak"
+	LakeWindow.txt(pill, word, Rect2(0, 0, wide, 23), 14, LakePen.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _flat(parent: Control, rect: Rect2, fill: Color, edge: Color, radius: int) -> Panel:
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.position = rect.position
+	panel.size = rect.size
+	parent.add_child(panel)
+	return panel
+
+
+func _build_escape(id: String, legend: bool) -> void:
+	var help := str(out.get("help", ""))
+	var who := _name() + " escapou!"
+	var body := _open(who if who.length() <= 19 else "Escapou!", WATER_H + 54.0 + (74.0 if help != "" else 0.0) + (38.0 if int(out.get("xp", 0)) > 0 else 0.0) + 62.0)
+	_scene_top(body, id, legend, str(_data.says), 120.0)
+	_home = Vector2(_width * 0.32, 66.0)
+	# O motivo, com a patinha da cor certa.
+	var why := str(out.get("why", ""))
+	var reason := str(GameState.LAKE_WHY.get(why, "Ele fugiu"))
+	var text_w := minf(FrameCard.text_w(reason, 16) + 4.0, _width - 46.0)
+	var x := roundf((_width - 46.0 - text_w) * 0.5)
+	LakeWindow.pic(body, LakeArt.tex("duel_paw_red" if why == "red" else "hold"), Vector2(x + 19.0, WATER_H + 28.0), Vector2(38, 38))
+	LakeWindow.txt(body, reason, Rect2(x + 46.0, WATER_H + 8.0, text_w, 40), 16, CookV2.INK, HORIZONTAL_ALIGNMENT_LEFT, 2, "ResultWhy")
+	var y := WATER_H + 54.0
+	if help != "":
+		_suggestion(body, help, y)
+		y += 74.0
+	var xp := int(out.get("xp", 0))
+	if xp > 0:
+		_center(body, _xp_pill(xp, "ResultXp"), y + 17.0)
+		y += 38.0
+	if ResourceLoader.exists(ALMANAC):
+		_book_and_again(body, "Tentar de novo", "" if legend else id, y + 32.0)
+	else:
+		_button(body, "Tentar de novo", "green", 232.0, "ResultAgain", game.again, Vector2(_width * 0.5, y + 32.0))
+	if Motion.reduced:
+		_t = 9.0
+	tick(0.0)
+
+
+## "Tente com: <ajuda>": o cartão de papel que já leva a ajuda.
+func _suggestion(body: Control, help: String, y: float) -> void:
+	var rect := Rect2(0, y, _width, 66)
+	_flat(body, rect, TRY_FILL, TRY_EDGE, 14)
+	LakeWindow.pic(body, LakeArt.tex("piece_" + help), rect.position + Vector2(28, 33), Vector2(40, 48))
+	var text_w := _width - 58.0
+	var says := str(LakeFishing.data().helps[help].text)
+	var two := FrameCard.text_w(says, 14) > text_w
+	LakeWindow.txt(body, "Tente com: " + str(Database.fishing.pieces[help].name), Rect2(52, y + (5.0 if two else 10.0), text_w, 22), 16, CookV2.INK)
+	LakeWindow.txt(body, says, Rect2(52, y + (27.0 if two else 34.0), text_w, 34 if two else 20), 14, LakeWindow.SOFT, HORIZONTAL_ALIGNMENT_LEFT, 2 if two else 1)
+	var button := BagUi.plain_button(game.again.bind(help))
+	button.name = "ResultTry"
+	button.position = rect.position
+	button.size = rect.size
+	body.add_child(button)
 
 
 func _head() -> String:
@@ -124,7 +227,7 @@ func _rarity(body: Control, tier: int) -> void:
 ## Nome grande e o apelido ao lado.
 func _name_row(body: Control, y: float) -> void:
 	var nick := "voltou à água" if bool(out.get("legend", false)) else str(_data.get("nick", ""))
-	var title := _name()
+	var title := _name() + (" ×%d" % int(out.qty) if int(out.qty) > 1 else "")
 	var px := 22
 	while px > 16 and FrameCard.text_w(title, px) + 8.0 + FrameCard.text_w(nick, 14) > _width:
 		px -= 1
@@ -171,28 +274,62 @@ func _draw_bar() -> void:
 		_bar.draw_line(Vector2(mark, -3), Vector2(mark, 15), Color("c0392b"), 2.0)
 
 
-## As três patinhas e a pílula do que veio deste peixe.
+## As três patinhas e as pílulas do que veio deste peixe.
 func _paw_row(body: Control, y: float) -> void:
 	var holder := Control.new()
 	holder.name = "ResultPaws"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(holder)
-	var gains := _gains()
-	var coins := _own_coins()
-	var pill: Control = null
-	if not full and gains != "":
-		pill = FrameCard.pill(gains, load(COIN) as Texture2D if coins > 0 else null, "neutral", "ResultGains", Callable(), 16)
-		body.add_child(pill)
-		pill.reset_size()
-		_late.append(pill)
-	var paws_w := 120.0
-	var x := (_width - paws_w - (10.0 + pill.size.x if pill != null else 0.0)) * 0.5
+	var gains: HBoxContainer = null
+	if not full and (int(out.xp) > 0 or _own_coins() > 0):
+		gains = UiKit.hbox(4)
+		gains.name = "ResultGains"
+		gains.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if int(out.xp) > 0:
+			gains.add_child(_xp_pill(int(out.xp), "ResultXp"))
+		if _own_coins() > 0:
+			gains.add_child(_small_pill("+%d" % _own_coins(), load(COIN) as Texture2D, "ResultCoins"))
+		body.add_child(gains)
+		gains.reset_size()
+		_late.append(gains)
+	var paws_w := 118.0
+	var x := (_width - paws_w - (8.0 + gains.size.x if gains != null else 0.0)) * 0.5
 	for i in 3:
 		var paw := LakeWindow.pic(holder, LakeArt.tex("paw_off"), Vector2(x + 18.0 + i * 41.0, y + 18.0), Vector2(36, 36))
 		paw.pivot_offset = paw.size * 0.5
 		_paws.append(paw)
-	if pill != null:
-		pill.position = Vector2(x + paws_w + 10.0, y + 18.0 - pill.size.y * 0.5)
+	if gains != null:
+		gains.position = Vector2(x + paws_w + 8.0, y + 18.0 - gains.size.y * 0.5).round()
+
+
+## Pílula pequena: ícone + número.
+func _small_pill(value: String, icon: Texture2D, node_name: String) -> PanelContainer:
+	var pill := FrameCard.pill(value, icon, "neutral", node_name, Callable(), 16)
+	pill.add_theme_stylebox_override("panel", FrameCard.style("pill_neutral", 0.5, 38, 9.0, 2.0))
+	pill.custom_minimum_size.y = 34.0
+	if icon != null:
+		(pill.get_node("Row").get_child(0) as Control).custom_minimum_size = Vector2(22, 22)
+	return pill
+
+
+## O XP é a estrela do "Nv." do HUD, sem a palavra.
+func _xp_pill(xp: int, node_name: String) -> PanelContainer:
+	var pill := _small_pill("+%d" % xp, null, node_name)
+	var star := Control.new()
+	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star.custom_minimum_size = Vector2(22, 22)
+	star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	star.draw.connect(func() -> void:
+		var points := PackedVector2Array()
+		for i in 10:
+			points.append(Vector2(11.0, 12.0) + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * (11.0 if i % 2 == 0 else 5.3))
+		star.draw_colored_polygon(points, LakePen.SUN)
+		points.append(points[0])
+		star.draw_polyline(points, STAR_EDGE, 1.8, true))
+	var row := pill.get_node("Row")
+	row.add_child(star)
+	row.move_child(star, 0)
+	return pill
 
 
 func _center(body: Control, node: Control, y: float) -> void:
@@ -227,6 +364,14 @@ func _book_button(body: Control, center: Vector2, page: String) -> void:
 	body.add_child(button)
 
 
+## O livro e o botão verde, centrados juntos no miolo.
+func _book_and_again(body: Control, caption: String, page: String, y: float) -> void:
+	var wide := minf(210.0, _width - BOOK - 8.0)
+	var x := roundf((_width - BOOK - 8.0 - wide) * 0.5)
+	_book_button(body, Vector2(x + BOOK * 0.5, y), page)
+	_button(body, caption, "green", wide, "ResultAgain", game.again, Vector2(x + BOOK + 8.0 + wide * 0.5, y))
+
+
 ## Nó sem desenho só para testes e leitores: o texto do que está pintado.
 func _tag(node_name: String, value: String) -> void:
 	var node := Control.new()
@@ -251,18 +396,6 @@ func _button(body: Control, caption: String, kind: String, width: float, node_na
 	button.position = (center - button.size * 0.5).round()
 
 
-## Só o que veio deste peixe (os prêmios do almanaque e do desafio vão em linhas próprias).
-func _gains() -> String:
-	var list: Array[String] = []
-	if int(out.qty) > 1:
-		list.append("×%d" % int(out.qty))
-	if int(out.xp) > 0:
-		list.append("+%d XP" % int(out.xp))
-	if _own_coins() > 0:
-		list.append("+%d" % _own_coins())
-	return "  ".join(list)
-
-
 ## Linhas dos prêmios que não são do peixe: [ícone, texto, moedas].
 func _extras() -> Array[Array]:
 	var rows: Array[Array] = []
@@ -277,6 +410,7 @@ func _extras() -> Array[Array]:
 	return rows
 
 
+## Só as moedas deste peixe (as do almanaque e do desafio vão em linhas próprias).
 func _own_coins() -> int:
 	var coins := int(out.coins)
 	for row in _extras():
@@ -286,6 +420,14 @@ func _own_coins() -> int:
 
 func tick(delta: float) -> void:
 	_t += delta
+	if _fish != null and not bool(out.caught):
+		# Indo embora, de costas para o balão: entra e sai de leve.
+		var away := 0.0 if Motion.reduced else sin(_t * 1.1)
+		_fish.position = _home + Vector2(-away * 18.0, 0.0 if Motion.reduced else sin(_t * 2.2) * 3.0)
+		_fish.scale = Vector2(-1.0, 1.0) * (1.0 - 0.06 * away)
+		_fish.facing = -1.0
+		_fish.swim(delta, 40.0)
+		return
 	while _lit < int(out.paws) and _t >= float(PAW_AT[_lit]):
 		_lit += 1
 		Haptics.tap()

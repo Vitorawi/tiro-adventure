@@ -665,7 +665,7 @@
   "bloblo_big_tilapia": {
     "npc": "bloblo",
     "name": "Tilápia das grandes",
-    "dialogue": "Quero ver uma tilápia das grandes! Escolha a sombra maior e capriche.",
+    "dialogue": "Quero ver uma tilápia das grandes! Chame a maior e capriche.",
     "goals": [
       {
         "type": "stat",
@@ -1861,16 +1861,16 @@
   },
   "almanac_piece": {
     "npc": "bloblo",
-    "name": "A pecinha certa",
-    "dialogue": "Cada peixe tem uma pecinha que ajuda, o almanaque diz qual. Na minha banca tem o anzol miudinho!",
+    "name": "A ajuda certa",
+    "dialogue": "Cada peixe combina com uma ajuda, o almanaque diz qual. Na minha banca tem o Anzol!",
     "goals": [
-      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a peça dele"}
+      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a ajuda dele"}
     ],
     "rewards": {"coins": 10, "items": {"bait_worm": 5}},
     "kind": "line",
     "line": "almanac",
     "order": 20,
-    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → caixa de pesca"}
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → Ajuda"}
   },
   "almanac_legend": {
     "npc": "bloblo",
@@ -1974,7 +1974,7 @@
   "guide_angler_rod": {
     "npc": "guide",
     "name": "Vara do pescador",
-    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa e tem um nó a mais!",
+    "dialogue": "Na bancada: 3 madeiras de lei, 4 fibras e 2 cobres. Vara boa chega ao fundo da lagoa!",
     "goals": [
       {
         "type": "stat",
