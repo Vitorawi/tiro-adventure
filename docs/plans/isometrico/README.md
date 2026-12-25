@@ -57,6 +57,9 @@ Vitor pedir; créditos do Scenario anotados aqui.
 | Móveis em alta (12 desenhos) | 5 |
 | **Total** | **40** |
 
+Fora desta tabela: Laís quadro a quadro (ver `04_LAIS.md`) e Tiro bebê quadro a quadro, **444 CU** (guia 10, doze
+clipes de 31 e três testes jogados fora; detalhe em `05_TIRO_BEBE.md`).
+
 ## Como refazer o vídeo
 
 `game/tests/house_video.gd` (roteiro, não é teste) filma a sala de verdade: `--cena=comeco` (filhote, carinho da Laís,

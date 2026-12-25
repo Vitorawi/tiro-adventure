@@ -12,7 +12,7 @@ até ganharem os próprios quadros.
 
 | Onde | O que |
 |---|---|
-| Andar | Passinho de filhote em 8 direções (5 desenhadas + espelho). O passo segue o chão: um ciclo a cada meia altura andada, no máximo 2,2 ciclos por segundo (correndo, ou pequeno como no Sítio, a passada estica em vez de as patas dispararem). Entre duas direções a troca é uma passagem de 0,1 s, nunca um corte. |
+| Andar | Passinho de filhote em 8 direções (5 desenhadas + espelho). O passo segue o chão: um ciclo a cada meia altura andada, no máximo 2,2 ciclos por segundo (correndo, ou pequeno como no Sítio, a passada estica em vez de as patas dispararem). O corpo gira até o rumo do caminho a 450° por segundo: numa quina ele passa pela vista do meio (0,2 s numa quina de 90°) e, saindo parado, começa do lado para onde olhava. Entre duas vistas a troca é uma passagem de 0,1 s, nunca um corte. |
 | Parar e virar | Para na direção em que vinha, espera um instante e vira para a diagonal da frente com passinhos (um desenho a cada 15°). De costas ele fica como parou; a sala pede a frente depois de 2 s. |
 | Parado | Respira. De frente-lado abana o rabo e pisca de vez em quando. Quando comemora, late de boca aberta com a patinha no ar e dá os pulinhos de sempre. |
 | Casa | Senta (carinho da Laís, espera da receita), deita e dorme (chão, sofá, caminha), fareja (comida pronta, fogão). |
@@ -77,12 +77,16 @@ altura por ciclo (patas apoiadas andando 16 px por quadro numa figura de 591 px)
   `pet_state()` mostra o que está desenhado (testes). Sem malha: só troca de recorte, com o desenho anterior sumindo
   por baixo do novo (o corpo nunca fica transparente no meio da passagem).
 - `DogWorld`: `_setup_body()` monta `IsoPet` quando o corpo tem quadros, em **qualquer** sala (`_wants_figure`); nas
-  salas sem `iso_figures` a altura é `DogLook.figure().height × FIGURE_FLAT (0,8) × dog_scale` (Sítio: 36 unidades,
-  perto do sprite). Ao crescer com a sala aberta ele troca de desenhista no mesmo lugar (`_refresh_look`). Cavar com
+  salas sem `iso_figures` a altura é `DogLook.figure().height × FIGURE_FLAT (1,0) × dog_scale` (Sítio: 45 unidades).
+  O vídeo que o Vitor viu tinha 0,8 (36 unidades, o tamanho do sprite antigo) e ele pediu "um pouco maior no Sítio". Ao crescer com a sala aberta ele troca de desenhista no mesmo lugar (`_refresh_look`). Cavar com
   `IsoPet` dura pelo menos `PET_DIG_SECONDS` (1,5 s) para a entrada e o laço aparecerem.
 - O passo: `walk` só soma o chão andado; `advance` transforma em fase com a passada (`stride`, 0,5 da altura) ou, se
-  isso desse mais de `PET_CADENCE` (2,2) ciclos por segundo, com uma passada maior. No Sítio (ele tem 36 unidades e anda
-  a ~55 por segundo) é o teto que vale: sem ele as patas davam 3 ciclos por segundo.
+  isso desse mais de `PET_CADENCE` (2,2) ciclos por segundo, com uma passada maior. No Sítio (ele tem 45 unidades e anda
+  a ~55 por segundo) é o teto que vale: sem ele as patas davam 2,4 ciclos por segundo, e 3 nos mundos menores.
+- A virada: `walk` guarda o rumo (`_aim`) e `_walk_step` gira `_turned` até ele (`PET_WALK_TURN`), escolhendo a vista
+  pelo giro atual, com folga (`PET_SLACK`) e no mínimo `PET_VIEW_SECONDS` em cada vista. O `walk_engine_test` acusa
+  quina viva em 8 de 120 caminhos do Sítio (já era assim antes desta parte); com o giro, a quina não aparece mais como
+  troca seca de lado no bebê. Com "Menos animação" ele vira na hora.
 - Gestos pedidos que o bebê não tem (`sit_back`, `belly`) caem nos parecidos (`PET_FALLBACKS`). `react("dig")` troca o
   laço de farejar pelo de cavar; `react("bark")` espera ele estar de frente (e vira, se estava de costas).
 - Dados: `game/data/iso_pet.json` (`views.<vista>.stand/walk/offset`, `turn[]`, `clips.<gesto>.enter/frames/fps/loop/
@@ -91,7 +95,7 @@ altura por ciclo (patas apoiadas andando 16 px por quadro numa figura de 591 px)
 ## 4. Conferência
 
 - Teste `iso_pet_test` (áreas `world` e `house`): dados e recortes, passo que segue o chão nas 8 direções e o teto do
-  passo correndo, vistas na ordem e sem piscar no limite, parar e virar, vida parado, gestos (entrada, laço, sair,
+  passo correndo, vistas na ordem e sem piscar no limite, quina de 90° e meia-volta pelas vistas do meio, parar e virar, vida parado, gestos (entrada, laço, sair,
   deitado → dormindo, cavar), Menos animação, a cabeça (espelha de um lado para o outro, sobe com `set_lift`) e o
   `DogWorld` na Casa e no Sítio (inclusive crescendo e voltando).
 - `iso_world_test` confere as patas e a cabeça só dos corpos de peças (Dentinhos em diante) e que cada fase usa o
