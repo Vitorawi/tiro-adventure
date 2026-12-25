@@ -10,3 +10,8 @@
 *.mp3 binary
 *.ttf binary
 *.otf binary
+
+# Toda conversa acrescenta um parágrafo nestes três: ao juntar, ficam os dois lados
+CLAUDE.md merge=union
+AGENTS.md merge=union
+docs/ROADMAP.md merge=union

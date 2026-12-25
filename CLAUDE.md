@@ -214,7 +214,8 @@ Refeições e Corpo alinhados (20/10/2026): `growth.json → feed.body_level` ga
 Atualizações de 20/10/2026: fotos continuam registradas desde a chegada, mas avisos/bolinhas/boas-vindas só após conhecer o Álbum (`GameState.photo_alerts_enabled`, contador persistido `open:album`; compatibilidade com fotos já vistas/seções abertas). Missão opcional `lais_album` da Laís após `lais_play`, linha `lais_memories`, apresenta o caminho e usa destino `{notebook: "album"}` em `Places.go`; 110 missões, 49 principais. `note_album_section/open_album_photo` registram a primeira visita; não há replay de avisos das fotos anteriores. Carinho: `GameState.pet_growth_info` consulta a recarga real de 120 s; balão do Tiro mostra ganho/espera/reserva, caderninho e ajuda explicam. Ver registros mais recentes no ROADMAP.
 
 O projeto é desenvolvido alternando **Claude Code** (lê `CLAUDE.md`) e **Codex** (lê `AGENTS.md`).
-- **Publicação só quando o Vitor pedir.** Correções ficam locais até uma solicitação explícita de publicar; não fazer push na `main` automaticamente (ela dispara o deploy).
+- **Publicação só quando o Vitor pedir.** Não fazer push na `main` sem o OK dele (ela dispara o deploy na hora).
+- **Trabalho não fica só no computador (pedido do Vitor, 25/12/2026).** Cada conversa faz commit e `git push` da **própria branch** (`claude/...`) no GitHub ao fim de cada etapa e antes de parar; isso não publica nada. É assim que uma conversa no PC e outra na nuvem se enxergam. Ao começar, e antes de juntar ou publicar: `git fetch origin` e `git merge origin/main`. Nunca dar push na branch de outra conversa nem forçar o push. O repositório é público: nada de senha ou token.
 - `CLAUDE.md` e `AGENTS.md` têm **o mesmo conteúdo** (inclusive o título): ao editar um, copie para o outro.
 - Ao terminar uma tarefa, atualize a seção **"Estado atual"** de `docs/ROADMAP.md` (o que foi feito,
   o que ficou pela metade, próximos passos). É por ali que o outro agente continua.
