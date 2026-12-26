@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pts2wucu4ty3"
-path="res://.godot/imported/fundo_meio.webp-1ecfc51d45db0d7a19a1eac07571f48d.ctex"
+uid="uid://831f8uq8lf53"
+path="res://.godot/imported/fundo_esquerda_00.webp-24db7b3dec0697e8caf80ad4cbf45c6f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/areas/park/praca/fundo_meio.webp"
-dest_files=["res://.godot/imported/fundo_meio.webp-1ecfc51d45db0d7a19a1eac07571f48d.ctex"]
+source_file="res://assets/sprites/areas/park/praca/fundo_esquerda_00.webp"
+dest_files=["res://.godot/imported/fundo_esquerda_00.webp-24db7b3dec0697e8caf80ad4cbf45c6f.ctex"]
 
 [params]
 

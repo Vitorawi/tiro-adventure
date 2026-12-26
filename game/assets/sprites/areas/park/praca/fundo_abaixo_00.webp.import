@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://canr0dp36mty3"
-path="res://.godot/imported/fundo_abaixo.webp-de5478a5bb11ee7ceafff9991308848a.ctex"
+uid="uid://cwlya6mcmorxr"
+path="res://.godot/imported/fundo_abaixo_00.webp-faf54753e37c42d496d222c3f2b3ea3e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/areas/park/praca/fundo_abaixo.webp"
-dest_files=["res://.godot/imported/fundo_abaixo.webp-de5478a5bb11ee7ceafff9991308848a.ctex"]
+source_file="res://assets/sprites/areas/park/praca/fundo_abaixo_00.webp"
+dest_files=["res://.godot/imported/fundo_abaixo_00.webp-faf54753e37c42d496d222c3f2b3ea3e.ctex"]
 
 [params]
 

@@ -32,6 +32,7 @@ func _run() -> void:
 	for id: String in ["park_leash", "park_training", "park_tour"]:
 		progress.claimed_quests[id] = true
 	progress.stats["leash_training"] = 1
+	_warming()
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await frames(6)
@@ -54,6 +55,20 @@ func _run() -> void:
 	await _callouts(room, life)
 	await _hidden(life)
 	_finish()
+
+
+## Os desenhos chegam um por vez antes da visita, a conta termina e nada fica preso na memória depois.
+func _warming() -> void:
+	var data: Dictionary = root.get_node("Database").call("room_life", "park_life")
+	var life: GDScript = load("res://scripts/world/park/park_life.gd")
+	var steps := 0
+	while steps < 200 and life.call("warm_next", data):
+		steps += 1
+	check(steps >= data.backs.size() and steps < 200, "aquecer carrega um desenho por vez e termina (%d)" % steps)
+	check(not life.call("warm_next", data), "aquecida, não carrega de novo")
+	life.call("cool")
+	check(life.call("warm_next", data), "ao sair, os desenhos são soltos")
+	life.call("cool")
 
 
 ## A abertura mostra a fonte, o portão e o lugar da Nina sem arrastar a tela.

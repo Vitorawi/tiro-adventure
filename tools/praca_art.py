@@ -30,6 +30,8 @@ DATA = ROOT / "tools/art/praca_opus/planta/praca_pecas.json"  # medidas para o b
 PX = 1.4  # pixels por unidade da prévia
 PAD = 4  # sobra transparente em volta de cada peça (o vento desloca até 3 px)
 ATLAS_W = 1536
+TILE = 700  # maior lado de um pedaço do chão, em pixels
+LAP = 4  # pixels que um ladrilho repete do vizinho
 WALL_STEP = 74.0  # fatias do muro: cada uma tem o próprio lugar na ordem de desenho
 SIZES = {  # largura em unidades da prévia das peças que não estão no assado
     "cacho1": 58, "cacho2": 70, "cacho3": 46, "cacho4": 46, "folha": 82,
@@ -50,6 +52,26 @@ def resized(image: Image.Image, width: float, height: float) -> Image.Image:
     if image.mode != "RGBA":
         return image.resize(size, Image.LANCZOS)
     return image.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
+
+
+def tiles(image: Image.Image, name: str, left: float, right: float, bottom: float, top: float, most: int) -> list[dict]:
+    """Parte um fundo grande em ladrilhos: abrir uma imagem enorme de uma vez trava o celular por um instante. Os
+    vizinhos repetem LAP pixels, então a emenda não aparece."""
+    for old in OUT.glob(f"fundo_{name}*.webp"):
+        old.unlink()
+    columns, rows = math.ceil(image.width / most), math.ceil(image.height / most)
+    made = []
+    for row in range(rows):
+        for column in range(columns):
+            x0, x1 = round(image.width * column / columns), round(image.width * (column + 1) / columns)
+            y0, y1 = round(image.height * row / rows), round(image.height * (row + 1) / rows)
+            x1, y1 = min(image.width, x1 + LAP), min(image.height, y1 + LAP)
+            tile = name if columns * rows == 1 else f"{name}_{row}{column}"
+            image.crop((x0, y0, x1, y1)).save(OUT / f"fundo_{tile}.webp", quality=93, method=5)
+            wide, high = (right - left) / image.width, (top - bottom) / image.height
+            made.append({"name": tile, "left": left + x0 * wide, "right": left + x1 * wide,
+                         "top": top - y0 * high, "bottom": top - y1 * high})
+    return made
 
 
 def matted(folder: Path, name: str) -> Image.Image:
@@ -121,8 +143,8 @@ def main() -> None:
         image = image.resize((round((right - left) * px), round((y1 - y0 + 8) * px)), Image.LANCZOS)
         if name == "esquerda":
             image = soften_strip(image)
-        image.save(OUT / f"fundo_{name}.webp", quality=93, method=5)
-        backs.append({"name": name, "left": left, "right": right, "bottom": y0 - 4, "top": y1 + 4})
+        # Nuvens e rio se mexem lendo o desenho em volta: esses pedaços ficam inteiros, senão a emenda apareceria.
+        backs += tiles(image, name, left, right, y0 - 4, y1 + 4, 9999 if name in ("vale", "direita", "beira") else TILE)
 
     # 2. Peças em pé num atlas só
     widths = dict(SIZES)

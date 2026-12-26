@@ -88,11 +88,21 @@ func close_map() -> void:
 func _warm_map() -> void:
 	while is_visible_in_tree() and open_world_count() > 1 and MapArt.warm_next():
 		await get_tree().create_timer(0.05).timeout
+	_warm_park()
+
+
+## A praça é o mundo mais cheio: os desenhos dela também chegam antes, um por vez e com folga entre eles.
+func _warm_park() -> void:
+	if _views.has("park") or Places.world_error("park") != "": return
+	var data := Database.room_life("park_life")
+	while is_visible_in_tree() and not _views.has("park") and ParkLife.warm_next(data):
+		await get_tree().create_timer(0.12).timeout
 
 
 func _forget_map() -> void:
 	if not is_visible_in_tree():
 		%MapView.forget()
+		ParkLife.cool()
 
 
 func _suspend_room_input() -> void:
@@ -189,6 +199,7 @@ func _switch_world(world_id: String) -> void:
 		_views[world_id] = _build_world(world_id)
 		%WorldHolder.add_child(_views[world_id])
 		if is_traveling(): _views[world_id].set_process_input(false)
+		if world_id == "park": ParkLife.cool()
 	for id: String in _views:
 		_views[id].visible = id == world_id
 	%WorldView.show()

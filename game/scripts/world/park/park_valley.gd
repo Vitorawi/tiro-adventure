@@ -27,7 +27,7 @@ func setup(life: ParkLife, data: Dictionary) -> void:
 		sprite.centered = false
 		sprite.position = piece.position
 		sprite.scale = piece.size / sprite.texture.get_size()
-		if back[0] in ["vale", "direita", "beira"]:
+		if back[0] in ["vale", "direita", "beira"]:  # os que têm céu ou água; o chão parado vem em ladrilhos
 			var paint := life.wind_material("park_valley")
 			paint.set_shader_parameter(&"piece", Vector4(piece.position.x, piece.position.y, piece.size.x, piece.size.y))
 			paint.set_shader_parameter(&"map_mask", map)
