@@ -62,7 +62,15 @@ func dress(content: Dictionary) -> void:
 	_paper.modulate = Color(0.86, 0.79, 0.69) if locked else Color.WHITE
 	_sketch.dress(content.get("icon"), 0.0 if locked else float(content.get("part", 0.0)), not fresh)
 	_sketch.modulate.a = 0.55 if locked else 1.0
-	HomeText.fit(_caption, str(content.get("name", "")), area.x - 9.0, [14, 13, 12] as Array[int], 1)
+	var words := str(content.get("name", ""))
+	var two := HomeText.width_of(words, 12) > area.x - 9.0  # "Brinquedo trançado": duas linhas, e o desenho encolhe um pouco
+	_caption.position.y = area.y - (38.0 if two else 27.0)
+	_caption.size.y = 32.0 if two else 20.0
+	_sketch.size.y = area.y - (48.0 if two else 38.0)
+	var sizes: Array[int] = [14, 13, 12]
+	if two:
+		sizes = [13, 12]
+	HomeText.fit(_caption, words, area.x - 9.0, sizes, 2 if two else 1)
 	_check.visible = bool(content.get("can", false)) and not locked
 	if locked and _padlock == null:
 		_padlock = Padlock.put(inner, Vector2(area.x / 2.0, 38.0), 32.0)

@@ -181,12 +181,15 @@ func _dress_units(units: Array, y: float, tall: float, animate: bool) -> void:
 		var card := HomeUi.patch(node, Rect2(0, 0, wide, tall), Color.WHITE, 12)
 		card.name = "Card"
 		card.add_theme_stylebox_override("panel", SeedBox._pill(Color("fffdf6") if ok else Color("fdeee6"), 12, Color("8fbf63") if ok else Color("e0a08c"), 2))
-		var art := SketchPic.new(node, Rect2(wide / 2.0 - 21.0, 3, 42, tall - 37.0))
+		var art := SketchPic.new(node, Rect2(wide / 2.0 - 21.0, 3, 42, tall - 39.0))
 		art.dress(unit.icon, float(unit.have) / float(unit.need))
-		var title := HomeUi.text(node, "", Rect2(1, tall - 34.0, wide - 2.0, 15), 12, INK, INK, 0, "Name")
-		HomeText.fit(title, str(unit.name), wide - 3.0, [13, 12, 11] as Array[int], 1)
+		var title := HomeUi.text(node, "", Rect2(1, tall - 36.0, wide - 2.0, 15), 12, INK, INK, 0, "Name")
+		var full := str(unit.name)
+		if HomeText.width_of(full, 12) > wide - 3.0:
+			full = full.get_slice(" ", 0)  # "Flor do campo" vira "Flor": o desenho diz o resto
+		HomeText.fit(title, full, wide - 3.0, [13, 12] as Array[int], 1)
 		var words := "tem %d" % int(unit.need) if ok else "%d de %d" % [int(unit.have), int(unit.need)]
-		var label := HomeUi.text(node, words, Rect2(0, tall - 19.0, wide, 16), 14, GREEN if ok else RED, INK, 0, "Text")
+		var label := HomeUi.text(node, words, Rect2(0, tall - 21.5, wide, 16), 14, GREEN if ok else RED, INK, 0, "Text")
 		HomeText.fit(label, words, wide, [14, 13, 12] as Array[int], 1)
 		if ok:
 			SeedBox.pic(node, CookV2.tex("check"), Rect2(wide - 13.0, -5, 18, 18), "Check")

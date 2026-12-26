@@ -30,6 +30,7 @@ func _init(host: Control = null, box: Rect2 = Rect2(), node_name: String = "Pict
 func dress(art: Texture2D, value: float, soft: bool = false) -> void:
 	var changed := texture != art
 	texture = art
+	texture_filter = UiKit.filter_for(art) if art != null else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if soft and not changed:
 		ease_to(value)
 	else:
@@ -63,3 +64,4 @@ func _apply() -> void:
 		fresh.shader = SHADER
 		material = fresh
 	(material as ShaderMaterial).set_shader_parameter("part", part)
+	(material as ShaderMaterial).set_shader_parameter("light", 0.45 if texture != null and UiKit.is_pixel(texture) else 0.0)
