@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapas 3 a 5 da praça: portão, muro, banco, postes, flores, árvores, rua e o Tiro quadro a quadro.
+"""Etapas 3 a 5 da praça e a trilha: portão, muro, banco, postes, flores, árvores, rua, portal do bosque e o Tiro quadro a quadro.
 
 As folhas do Scenario já vieram recortadas. Aqui cada peça vai para um atlas só, no tamanho em
 que aparece com a câmera mais perto, e o Tiro bebê do jogo é reduzido com os dados que a página usa.
@@ -9,7 +9,7 @@ Uso: python3 planta/preparar_jardim.py
 """
 import json
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import preparar_ipe
 from preparar_ipe import AQUI, FONTE, abrir, b64, embalar, emendar, sangrar, tom
@@ -29,7 +29,16 @@ PECAS = {
     "pote": ("moveis", (1288, 1308, 1518, 1488), 140),
     "oliveira": ("arvores", (12, 190, 508, 826), 560), "branca": ("arvores", (526, 186, 1006, 826), 560), "cerejeira": ("arvores", (1028, 192, 1522, 826), 560),
     "moita": ("arvores", (20, 952, 498, 1346), 290), "moitaLaranja": ("arvores", (530, 946, 1002, 1346), 290), "moitaRosa": ("arvores", (1032, 948, 1508, 1346), 290),
+    # a trilha
+    "portal": ("trilha", (20, 20, 760, 770), 700), "carvalho": ("trilha", (752, 20, 1480, 850), 620), "pinheiros": ("trilha", (1462, 40, 2046, 745), 540),
+    "redonda": ("trilha", (20, 745, 540, 1296), 480), "betula": ("trilha", (545, 690, 925, 1296), 480), "tronco": ("trilha", (940, 850, 1580, 1296), 400),
+    "placa": ("trilha", (1620, 752, 1980, 1296), 300), "pedra": ("trilha", (10, 1296, 378, 1616), 230), "pedras": ("trilha", (380, 1335, 668, 1612), 170),
+    "samambaia": ("trilha", (664, 1296, 1034, 1638), 210), "samambaia2": ("trilha", (1040, 1355, 1275, 1600), 160),
+    "cogumelos": ("trilha", (1285, 1340, 1505, 1600), 130), "cogumelos2": ("trilha", (1515, 1355, 1730, 1590), 120), "mirtilo": ("trilha", (1735, 1355, 2046, 1605), 180),
+    "toco": ("trilha", (30, 1610, 420, 2020), 270), "campainhas": ("trilha", (490, 1645, 830, 2010), 200), "capinzal": ("trilha", (900, 1605, 1365, 2020), 260),
 }
+TERRA = (1604, 1642, 1844, 1882)  # o chão de terra batida, dentro da folha da trilha
+MANCHAS = [(58, 52, 36), (0, 112, 30), (208, 152, 36), (28, 176, 26), (18, 200, 26), (226, 90, 22), (222, 20, 26), (0, 176, 24)]  # folha, pedra e raiz que se repetiriam (x, y, raio)
 JOGO = AQUI.parents[3] / "game"
 REDUZ = .8  # o Tiro do jogo tem 168 pontos de altura; aqui bastam uns 134
 
@@ -68,6 +77,18 @@ def so_a_peca(im):
     return im.crop(im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox())
 
 
+def terra_limpa(folha):
+    """A amostra de terra sem folha nem pedra: cada mancha vira um pedaço limpo do meio, com a beirada macia."""
+    im = folha.crop(TERRA)
+    base = im.copy()
+    for i, (x, y, r) in enumerate(MANCHAS):
+        de = (122 + i % 3 * 8, 105 + i * 13 % 60)
+        molde = Image.new("L", (r * 2, r * 2), 0)
+        ImageDraw.Draw(molde).ellipse((5, 5, r * 2 - 6, r * 2 - 6), fill=255)
+        im.paste(base.crop((de[0] - r, de[1] - r, de[0] + r, de[1] + r)), (x - r, y - r), molde.filter(ImageFilter.GaussianBlur(4)))
+    return im
+
+
 def tiro():
     """Reduz a folha do Tiro bebê e guarda só o que a página usa: andar, girar, sentar, deitar e cheirar."""
     corpo = json.loads((JOGO / "data" / "iso_pet.json").read_text())["bodies"]["puppy"]
@@ -89,12 +110,14 @@ def main():
         im = so_a_peca(folhas[folha].crop(caixa))
         k = min(1, lado / max(im.size))
         im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-        if folha == "arvores":  # puxa o verde para o fim de tarde, como a grama
+        if folha == "arvores" or folha == "trilha" and nome not in ("portal", "tronco", "toco", "placa"):  # puxa o verde para o fim de tarde, como a grama
             im = tom(im, (1.04, .97, .86))
         pecas[nome] = sangrar(im, 3)
     atlas, lugar = embalar(pecas)
     rua = emendar(tom(Image.open(FONTE / "rua.webp").convert("RGBA"), (1.0, .93, .84))).resize((640, 640), Image.LANCZOS)
-    arte = {"atlas": b64("atlas", atlas, 86), "rua": b64("rua", rua, 78), "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}}
+    # a terra da trilha: sem as folhas da borda da amostra e repetível nos dois sentidos
+    terra = emendar(tom(terra_limpa(folhas["trilha"]), (1.1, 1.02, .9)).resize((512, 512), Image.LANCZOS), 100)
+    arte = {"terra": b64("terra", terra, 80), "atlas": b64("atlas", atlas, 86), "rua": b64("rua", rua, 78), "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}}
     (AQUI / "pagina" / "arte_jardim.js").write_text("const JARDIM = " + json.dumps(arte, separators=(",", ":")) + ";\n")
     tiro()
 

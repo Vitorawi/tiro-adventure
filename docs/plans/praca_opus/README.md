@@ -157,3 +157,23 @@ banco, dorme à noite). A página abre em "A praça"; em "De perto" a câmera o 
 
 Conferido em Chrome no tamanho de celular (390×844, 360×780 e 360×640) com toques de verdade, sem erro, e o Tiro andando sozinho
 por 7 minutos simulados sem ficar preso. O desenho no iPhone não foi medido.
+
+## A trilha e a paisagem
+
+Pedido do Vitor (26/12/2026, 13:21): "Isso faça a trilha q eh algo q libera antes mesmo e pensa um fundo bem bonito e que vê uma
+sensação de grandeza sabe e case onde o mapa está".
+
+**Paisagem.** Uma pintura só (`fonte/paisagem.webp`) preparada por `planta/preparar_paisagem.py` e desenhada por
+`planta/pagina/paisagem.js`. Segue o vale do mapa do jogo: a vila com a torre do relógio e a cachoeira atrás, o rio do lado direito,
+a Casa embaixo à esquerda, montanhas e o sol se pondo no alto. Um mapa de máscaras diz onde há água, céu e mata, e o shader faz o
+rio e a cachoeira correrem, as nuvens passarem, as copas balançarem e a noite chegar, com lua, estrelas e janelas acesas. A pintura
+não tem gente nem bicho. Paisagem e peças da trilha custaram 12 créditos (110 nesta conversa). Ela é mais macia que as peças da praça de propósito, porque está longe.
+
+**Trilha.** Peças em `fonte/trilha.webp` (recorte em `preparar_jardim.py`), lugar e vida em `planta/pagina/trilha.js`: estrada de
+terra, arco de galhos com dois lampiões e a patinha, toco com lampião, placa, tronco caído, samambaias, cogumelos, raios de sol,
+borboletas e folhas douradas. O arco é desenhado em duas metades, para o Tiro passar por dentro. Tocar num lampião anoitece. O
+passeio do Tiro (`tiro.js`) ganhou a estrada e ideias novas na trilha.
+
+Conferido em Chrome no tamanho de celular (390×844 e 360×640): toque real no lampião, os quatro cantos da vista arrastando com o
+dedo e o Tiro andando sozinho por 400 segundos simulados, sem erro. O desenho no iPhone não foi medido, e a página ficou 2,3 MB
+mais pesada.

@@ -1,7 +1,7 @@
 // Portão, muro, rua, bancos, postes, canteiros, árvores e a noite.
 // Tudo que é arte mora numa malha só (um desenho por quadro); o vento e o dedo mexem os pontos na placa de vídeo.
 const ARTE_JARDIM = {};
-for (const [n, cor] of [["atlas", 0], ["rua", 1]]) {
+for (const [n, cor] of [["atlas", 0], ["rua", 1], ["terra", 1]]) {
   const t = ARTE_JARDIM[n] = new T.Texture(), im = new Image(); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4;
   if (cor) { t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; }
   im.src = JARDIM[n]; ESPERA.push(im.decode().then(() => { t.image = im; t.needsUpdate = true; }));
@@ -9,9 +9,9 @@ for (const [n, cor] of [["atlas", 0], ["rua", 1]]) {
 
 const PORTAO = { z: 872, x: [475, 685], vao: [499, 661], alto: 176 }, MURO = { frente: 884, fundo: 860, alto: 50 };
 // postes: x, z e a altura da lâmpada na tela
-const POSTES = [[265, -195], [-230, 235], [368, 700], [612, 560]], LUZ_POSTE = 183, LUZ_PILAR = 206;
+const POSTES = [[265, -195], [-230, 235], [368, 700], [612, 560]], LUZ_POSTE = 183, LUZ_PILAR = 206, BRILHOS = 110;
 // árvores e moitas: x, z, desenho, largura
-const ARVORES = [[-1340, -180, "oliveira", 250], [-1120, -130, "branca", 190], [-820, 150, "oliveira", 235], [-640, 80, "cerejeira", 180], [-1380, -900, "branca", 250], [-760, -1370, "oliveira", 210], [-560, -1330, "branca", 250],
+const ARVORES = [[-820, 150, "oliveira", 235], [-640, 80, "cerejeira", 180], [-760, -1370, "oliveira", 210], [-560, -1330, "branca", 250],
   [-370, -1380, "cerejeira", 190], [130, -1010, "oliveira", 215], [330, -800, "branca", 190], [790, -330, "oliveira", 240], [812, 40, "branca", 205], [150, 742, "cerejeira", 205], [-330, 800, "oliveira", 215]];
 const MOITAS = [
   // por dentro do muro
@@ -33,7 +33,7 @@ class Jardim {
   constructor(s, X, Y, DIR, ipe) {
     this.s = s; this.X = X; this.Y = Y; this.D = DIR; this.ipe = ipe; this.lista = []; this.alvos = []; this.conta = 0; this.toques = []; this.passos = []; this.noite = 0; this.querNoite = 0; this.relogio = 0; this.ordem = [];
     this.uni = { tex: { value: ARTE_JARDIM.atlas }, uT: LUZ.uT, uRaj: LUZ.uRaj, uX: { value: X }, uY: { value: Y }, uToque: { value: [0, 1, 2, 3, 4, 5].map(() => new T.Vector2(-1, 0)) } };
-    this.mat = this.pintura(); this.rua(); this.muro(); this.portao(); this.moveis(); this.plantas(); this.juntar(); this.sombras(); this.escuro();
+    this.mat = this.pintura(); this.rua(); this.muro(); this.portao(); this.moveis(); Trilha.montar(this); this.plantas(); this.juntar(); this.sombras(); this.escuro();
   }
 
   // ---------- a malha ----------
@@ -158,7 +158,7 @@ class Jardim {
 
   // ---------- árvores, moitas e flores ----------
   plantas() {
-    for (const [x, z, n, w] of ARVORES) { const id = ++this.conta, r = this.em_pe(n, x + 12, z + 12, w, { us: [0, .25, .5, .75, 1], vs: [0, .2, .4, .6, .74, 1], id, jeito: (u, v) => [15 * Math.pow(1 - v, 1.5), v > .72 ? 0 : 2.8] }); this.alvo("planta", { x: r.x + w * .06, y: r.y + r.h * .24, w: w * .88, h: r.h * .74 }, { id, petala: n === "cerejeira" ? "rosa" : n === "branca" ? "branca" : "folha", x0: x, y0: r.h * .8, z0: z, grande: w }); }
+    for (const [x, z, n, w] of ARVORES) { const id = ++this.conta, r = this.em_pe(n, x + 12, z + 12, w, { us: [0, .25, .5, .75, 1], vs: [0, .2, .4, .6, .74, 1], id, jeito: (u, v) => [15 * Math.pow(1 - v, 1.5), v > .72 ? 0 : 2.8] }); this.alvo("planta", { x: r.x + w * .06, y: r.y + r.h * .24, w: w * .88, h: r.h * .74 }, { id, petala: n === "cerejeira" ? "rosa" : n === "branca" ? "branca" : /betula|redonda/.test(n) ? "amarela" : "folha", x0: x, y0: r.h * .8, z0: z, grande: w }); }
     for (const [x, z, n, w] of MOITAS) {
       const flor = /tulipas|margaridas|amarelas|rosa$|lavanda|raminhos/.test(n) && n !== "moitaRosa", id = ++this.conta, r = this.em_pe(n, x + w * .13, z + w * .13, w, { us: [0, .5, 1], vs: [0, .35, .7, 1], id, jeito: flor ? (u, v) => [13 * (1 - v), 2 * (1 - v)] : (u, v) => [7 * (1 - v), 1.9 * (1 - v * .8)], vira: sorte() > .5 });
       this.alvo("planta", r, { id, petala: /Rosa|roseira|rosa|tulipas/.test(n) ? "rosa" : /Laranja|amarelas/.test(n) ? "amarela" : n === "margaridas" ? "branca" : "folha", x0: x, y0: r.h * .6, z0: z });
@@ -175,14 +175,14 @@ class Jardim {
     for (const [x, z2, ao, n, w] of CANTEIROS) { const q = .69, a = w * .7071 * q * 2, l = w * .7071 * (1 - q) * 2; o.caixa(ao === "x" ? a : l, 22, ao === "x" ? l : a, c, x, 11, z2); }
     for (const [x, z2, n, w] of ARVORES) { const h = w * 1.28 / .8165; o.cil(w * .06, w * .09, h * .4, c, x, h * .2, z2, 8); for (const [a, b, d, e] of [[0, .62, 0, .34], [-.2, .52, .1, .24], [.2, .52, -.1, .24], [.08, .5, .2, .22], [0, .8, 0, .24]]) o.bola(w * e, c, x + a * w, h * b, z2 + d * w); }
     for (const [x, z2, n, w] of MOITAS) if (/moita|roseira|buxo/.test(n)) o.bola(w * .36, c, x, w * .28, z2); else o.bola(w * .22, c, x, w * .3, z2);
-    o.cil(18, 22, 14, c, TIGELA.x, 7, TIGELA.z, 12);
+    o.cil(18, 22, 14, c, TIGELA.x, 7, TIGELA.z, 12); Trilha.sombras(o, c);
     const m = o.malha(); m.material = new T.MeshLambertMaterial({ colorWrite: false, depthWrite: false }); m.receiveShadow = false; m.renderOrder = -1; this.s.add(m);
     for (const f of this.folhas) { const q = new Obra(); q.caixa(80, 6, 3, c, f === this.folhas[0] ? 40 : -40, 16, 0).caixa(80, 6, 3, c, f === this.folhas[0] ? 40 : -40, 78, 0); for (let i = 0; i < 6; i++) q.caixa(4, 90, 3, c, (f === this.folhas[0] ? 1 : -1) * (8 + i * 13.5), 50, 0); const e = q.malha(); e.material = m.material; e.receiveShadow = false; e.renderOrder = -1; f.add(e); }
   }
 
   // ---------- noite: um véu azul por cima de tudo, furado pela luz de cada lampião ----------
   escuro() {
-    this.lampadas = [...POSTES.map(([x, z]) => ({ x, z, h: LUZ_POSTE, r: 330, k: 1 })), ...PORTAO.x.map(x => ({ x, z: PORTAO.z + 4, h: LUZ_PILAR, r: 230, k: .8 }))].map(l => ({ ...l, chao: this.tela(l.x, l.z), topo: this.tela(l.x, l.z).map((v, i) => i ? v + l.h : v), a: 0 }));
+    this.lampadas = [...POSTES.map(([x, z]) => ({ x, z, h: LUZ_POSTE, r: 330, k: 1 })), ...PORTAO.x.map(x => ({ x, z: PORTAO.z + 4, h: LUZ_PILAR, r: 230, k: .8 })), ...Trilha.lampadas].map(l => ({ ...l, chao: this.tela(l.x, l.z), topo: this.tela(l.x, l.z).map((v, i) => i ? v + l.h : v), a: 0 }));
     const N = this.lampadas.length, V4 = f => this.lampadas.map(f);
     this.veu = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
       uniforms: { uNoite: { value: 0 }, uVista: { value: new T.Vector4() }, uL: { value: V4(l => new T.Vector4(...l.chao, l.topo[1], l.r)) }, uA: { value: V4(() => 0) } }, transparent: true, depthTest: false, depthWrite: false,
@@ -193,19 +193,19 @@ class Jardim {
         c+=vec3(.92,.62,.16)*min(1.1,s)+vec3(.7,.55,.25)*min(1.,g); gl_FragColor=vec4(mix(vec3(1.),c,uNoite)*.5,1.); }`,
     })); this.veu.frustumCulled = false; this.veu.renderOrder = 50; this.veu.visible = false; this.s.add(this.veu);
     // brilhos: halo dos lampiões, vaga-lumes e mariposas
-    const M = 70; this.brilho = { p: new Float32Array(M * 12), c: new Float32Array(M * 16) }; const g = this.brilho.g = new T.BufferGeometry(), uv = [], ix = [];
+    const M = BRILHOS; this.brilho = { p: new Float32Array(M * 12), c: new Float32Array(M * 16) }; const g = this.brilho.g = new T.BufferGeometry(), uv = [], ix = [];
     for (let i = 0; i < M; i++) { uv.push(-1, 1, 1, 1, -1, -1, 1, -1); ix.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 1); }
     g.setAttribute("position", new T.BufferAttribute(this.brilho.p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute("cor", new T.BufferAttribute(this.brilho.c, 4).setUsage(T.DynamicDrawUsage)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
     this.brilho.m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: `attribute vec4 cor; varying vec4 vC; varying vec2 vUv; void main(){ vUv=uv; vC=cor; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
       fragmentShader: `varying vec4 vC; varying vec2 vUv; void main(){ float d=length(vUv), a=pow(max(0.,1.-d),2.2); gl_FragColor=vec4(vC.rgb,a*vC.a); }` }));
     this.brilho.m.frustumCulled = false; this.brilho.m.renderOrder = 51; this.brilho.m.visible = false; this.s.add(this.brilho.m);
-    const cantos = [[-300, 90], [430, -160], [120, 470], [640, 320], [780, 620], [300, 780], [-60, -380], [560, 200]];
-    this.vaga = Array.from({ length: 26 }, (_, i) => { const [x, z] = cantos[i % 8]; return { x: x + acaso(-90, 90), z: z + acaso(-90, 90), y: acaso(18, 95), f: acaso(0, 9), v: acaso(.35, .8), r: acaso(25, 60), p: acaso(.5, 1.1) }; });
+    const cantos = [[-300, 90], [430, -160], [120, 470], [640, 320], [780, 620], [300, 780], [-60, -380], [560, 200], [-1010, -330], [-1230, -400], [-1420, -420], [-1180, -190], [-1080, -560]];
+    this.vaga = Array.from({ length: 42 }, (_, i) => { const [x, z] = cantos[i % cantos.length]; return { x: x + acaso(-90, 90), z: z + acaso(-90, 90), y: acaso(18, 95), f: acaso(0, 9), v: acaso(.35, .8), r: acaso(25, 60), p: acaso(.5, 1.1) }; });
     this.mari = this.lampadas.flatMap((l, i) => [0, 1].map(k => ({ l, f: k * 3 + i, v: 2.6 + k * .9 + i * .2 })));
   }
   halo(x, y, z, r, [a, b, c], forca) {
-    const n = this.nb++, { X, Y } = this, p = this.brilho.p, q = this.brilho.c; if (n >= 70) return;
+    const n = this.nb++, { X, Y } = this, p = this.brilho.p, q = this.brilho.c; if (n >= BRILHOS) return;
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([i, j], k) => { p.set([x + (X.x * i + Y.x * j) * r, y + Y.y * j * r, z + (X.z * i + Y.z * j) * r], n * 12 + k * 3); q.set([a, b, c, forca], n * 16 + k * 4); });
   }
   // acende ou apaga tudo, um lampião de cada vez, a partir do que foi tocado
@@ -242,14 +242,14 @@ class Jardim {
     // noite
     this.relogio += dt; const q = this.querNoite; this.noite += Math.sign(q - this.noite) * Math.min(Math.abs(q - this.noite), dt / (q ? 2.6 : 1.9)); const n = this.noite * this.noite * (3 - 2 * this.noite); this.escuridao = n;
     this.lampadas.forEach((l, i) => { const quer = this.relogio > (l.espera ?? 0) ? q : 1 - q; l.a += (quer - l.a) * (1 - Math.exp(-dt * (quer ? 7 : 5))); const pisca = quer && l.a < .93 ? .75 + .25 * Math.sin(this.relogio * 46 + i) : 1; this.veu.material.uniforms.uA.value[i] = l.a * l.k * pisca * (.97 + .03 * Math.sin(VENTO.t * 7.3 + i * 2.1)); });
-    this.veu.visible = this.brilho.m.visible = n > .002 || this.lampadas[0].a > .01;
-    if (this.veu.visible) {
+    this.veu.visible = n > .002 || this.lampadas[0].a > .01; this.brilho.m.visible = true;
+    {
       const U = this.veu.material.uniforms; U.uNoite.value = n; const c = cam.position; U.uVista.value.set(c.dot(this.X) + (cam.left + cam.right) / 2, c.dot(this.Y) + (cam.top + cam.bottom) / 2, (cam.right - cam.left) / 2, (cam.top - cam.bottom) / 2);
       this.nb = 0; const t = VENTO.t, A = U.uA.value;
-      this.lampadas.forEach((l, i) => { const y = l.h / this.Y.y; this.halo(l.x, y, l.z, 74, [1, .66, .28], A[i] * .5 * (.25 + .75 * n)); this.halo(l.x, y, l.z, 24, [1, .9, .6], A[i] * .6); });
-      for (const v of this.vaga) { const x = v.x + Math.sin(t * v.v + v.f) * v.r + Math.sin(t * v.v * 2.3 + v.f * 2) * 14, z = v.z + Math.cos(t * v.v * .8 + v.f) * v.r, y = v.y + Math.sin(t * v.v * 1.7 + v.f) * 18, b = Math.pow(Math.max(0, Math.sin(t * v.p * 1.6 + v.f * 3)), 1.6) * n; this.halo(x, y, z, 15, [.86, 1, .34], b * .75); this.halo(x, y, z, 4.5, [1, 1, .8], b); }
+      this.lampadas.forEach((l, i) => { const y = l.h / this.Y.y; this.halo(l.x, y, l.z, 74, [1, .66, .28], Math.max(A[i] * .5 * (.25 + .75 * n), l.dia ? .2 + .04 * Math.sin(t * 5 + i * 2) : 0)); this.halo(l.x, y, l.z, 24, [1, .9, .6], A[i] * .6); });
+      if (n > .01) for (const v of this.vaga) { const x = v.x + Math.sin(t * v.v + v.f) * v.r + Math.sin(t * v.v * 2.3 + v.f * 2) * 14, z = v.z + Math.cos(t * v.v * .8 + v.f) * v.r, y = v.y + Math.sin(t * v.v * 1.7 + v.f) * 18, b = Math.pow(Math.max(0, Math.sin(t * v.p * 1.6 + v.f * 3)), 1.6) * n; this.halo(x, y, z, 15, [.86, 1, .34], b * .75); this.halo(x, y, z, 4.5, [1, 1, .8], b); }
       for (const m of this.mari) { const l = m.l, k = A[this.lampadas.indexOf(l)] * n; if (k > .05) this.halo(l.x + Math.sin(t * m.v + m.f) * 24, l.h / this.Y.y + Math.sin(t * m.v * 1.7 + m.f) * 14, l.z + Math.cos(t * m.v * .9 + m.f) * 24, 5, [1, .95, .8], k * .8); }
-      this.brilho.g.setDrawRange(0, Math.min(70, this.nb) * 6); this.brilho.g.attributes.position.needsUpdate = this.brilho.g.attributes.cor.needsUpdate = true;
+      this.brilho.g.setDrawRange(0, Math.min(BRILHOS, this.nb) * 6); this.brilho.g.attributes.position.needsUpdate = this.brilho.g.attributes.cor.needsUpdate = true;
     }
     return mexeu;
   }

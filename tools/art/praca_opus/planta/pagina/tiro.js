@@ -4,15 +4,18 @@ const FOLHA_TIRO = new T.Texture(); FOLHA_TIRO.colorSpace = T.SRGBColorSpace; FO
 
 // ---------- por onde dá para andar: uma grade; as pedras custam menos que a grama ----------
 const PASSEIO = (() => {
-  const C = 20, X0 = -430, Z0 = -430, N = 66, M = 67, custo = new Float32Array(N * M), segs = [];
+  const C = 20, X0 = -1510, Z0 = -690, N = 120, M = 80, custo = new Float32Array(N * M), segs = [];
   for (const t of TRECHOS.slice(0, 2)) for (let i = 1; i < t.length; i++) segs.push([NOS[t[i - 1]], NOS[t[i]]]);
-  const bola = [[0, 0, 158], [ONDE_IPE.x, ONDE_IPE.z, 46], [TIGELA.x, TIGELA.z, 30], ...POSTES.map(p => [p[0], p[1], 24]), ...PORTAO.x.map(x => [x, PORTAO.z, 40]), ...ARVORES.map(a => [a[0], a[1], a[3] * .13]), ...MOITAS.filter(m => /moita|roseira|buxo/.test(m[2])).map(m => [m[0], m[1], m[3] * .36]), [446, 893, 34], [714, 893, 34]];
+  // o caminho até a trilha, a estradinha debaixo do portal e o cantinho do toco
+  const mato = []; for (const l of [["a5", "c1", "t1", "t2", "trilha"].map(k => NOS[k]), ESTRADA.slice(0, 4), [NOS.trilha, [-1010, -330]], [NOS.trilha, [-930, -440]]]) for (let i = 1; i < l.length; i++) mato.push([l[i - 1], l[i]]);
+  const bola = [[0, 0, 158], [ONDE_IPE.x, ONDE_IPE.z, 46], [TIGELA.x, TIGELA.z, 30], ...POSTES.map(p => [p[0], p[1], 24]), ...PORTAO.x.map(x => [x, PORTAO.z, 40]), ...ARVORES.map(a => [a[0], a[1], a[3] * .13]), ...MOITAS.filter(m => /moita|roseira|buxo/.test(m[2])).map(m => [m[0], m[1], m[3] * .36]), [446, 893, 34], [714, 893, 34], ...Trilha.troncos.map(t => [...t, 34]), [TOCO.x, TOCO.z, 44], [-944, -508, 20]];
   const caixa = [[-400, 850, 470, 895], [690, 850, 880, 895]];
   for (const [x, z, ao, n, w] of CANTEIROS) { const a = w * .36 * (ao === "x" ? 1.4 : .75), b = w * .36 * (ao === "x" ? .75 : 1.4); caixa.push([x - a, z - b, x + a, z + b]); }
   for (const b of BANCOS) { const a = b.ao === "x" ? 72 : 36, c = b.ao === "x" ? 36 : 72; caixa.push([b.x - a, b.z - c, b.x + a, b.z + c]); }
-  const preso = (x, z) => x > 846 || x < -425 || z > 925 || z > 846 && Math.abs(x - 580) > 78 || z < -425 || x + z < -640 || bola.some(b => Math.hypot(x - b[0], z - b[1]) < b[2]) || caixa.some(c => x > c[0] && x < c[2] && z > c[1] && z < c[3]);
-  const reta = (x, z) => Math.min(...segs.map(([a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u); }));
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const x = X0 + i * C, z = Z0 + j * C; custo[j * N + i] = preso(x, z) ? 0 : Math.hypot(x, z) < 372 || reta(x, z) < 62 ? 1 : 1.35; }
+  const ate = (l, x, z) => { let m = 1e9; for (const [a, b] of l) { const dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u)); } return m; };
+  const naTrilha = (x, z) => ate(mato, x, z), fora = (x, z) => x < -425 || z < -425 || x + z < -640;
+  const preso = (x, z) => x > 846 || z > 925 || z > 846 && Math.abs(x - 580) > 78 || fora(x, z) && naTrilha(x, z) > 66 || bola.some(b => Math.hypot(x - b[0], z - b[1]) < b[2]) || caixa.some(c => x > c[0] && x < c[2] && z > c[1] && z < c[3]);
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const x = X0 + i * C, z = Z0 + j * C; custo[j * N + i] = preso(x, z) ? 0 : Math.hypot(x, z) < 372 || Math.min(ate(segs, x, z), naTrilha(x, z)) < 62 ? 1 : 1.35; }
   const de = (x, z) => [Math.max(0, Math.min(N - 1, Math.round((x - X0) / C))), Math.max(0, Math.min(M - 1, Math.round((z - Z0) / C)))];
   // a casa livre mais perto de um ponto
   const livre = (x, z) => { const [a, b] = de(x, z); let m = null; for (let R = 0; R < 26 && !m; R++) for (let j = b - R; j <= b + R; j++) for (let i = a - R; i <= a + R; i++) if (Math.max(Math.abs(i - a), Math.abs(j - b)) === R && i >= 0 && j >= 0 && i < N && j < M && custo[j * N + i]) { const d = Math.hypot(X0 + i * C - x, Z0 + j * C - z); if (!m || d < m.d) m = { d, n: j * N + i }; } return m ? m.n : 0; };
@@ -27,7 +30,7 @@ const PASSEIO = (() => {
     const c = []; for (let n = f; n >= 0 && n !== s; n = veio[n]) c.unshift({ x: X0 + n % N * C, z: Z0 + Math.floor(n / N) * C }); if (c.length) c[c.length - 1] = fim; else return [];
     const r = []; let a = p; for (let i = 0; i < c.length;) { let k = i; for (let j = i; j < Math.min(c.length, i + 14); j++) if (limpo(a, c[j])) k = j; r.push(c[k]); a = c[k]; i = k + 1; } return r;
   }
-  return { rota, preso, livre: (x, z) => { const n = livre(x, z); return { x: X0 + n % N * C, z: Z0 + Math.floor(n / N) * C }; } };
+  return { rota, preso, naTrilha, livre: (x, z) => { const n = livre(x, z); return { x: X0 + n % N * C, z: Z0 + Math.floor(n / N) * C }; } };
 })();
 
 class Tirinho {
@@ -62,7 +65,8 @@ class Tirinho {
   // o que ele resolve fazer quando ninguém chama
   ideia(noite) {
     const v = [["ipê", -318, 8, () => this.faz(noite ? "sleep" : "lie", noite ? 16 : 9, 45)], ["fonte", 118, 128, () => this.faz("wag", 4, -135)], ["borda", 172, 30, () => this.faz("sit", 6, -45)], ["rua", 588, 914, () => this.faz("sit", 6, 45)], ["tigela", TIGELA.x, TIGELA.z, null],
-      ["canteiro", 470, 278, () => this.faz("sniff", 3.6, 135)], ["tulipa", 300, 526, () => this.faz("sniff", 3.2, -45)], ["buraco", 640, 260, () => this.faz("dig", 2.6, 45)], ["gramado", 560, 330, () => this.faz("lie", 8, 45)], ["lavanda", 392, 86, () => this.faz("sniff", 3.4, 45)], ["meio", 330, 420, () => this.faz("bark", 1.2, 45)], ["poste", 380, 648, () => this.faz(noite ? "sit" : "wag", noite ? 9 : 3, 45)], ["banco", 0, 0, null]].filter(o => !this.lembra.includes(o[0]));
+      ["canteiro", 470, 278, () => this.faz("sniff", 3.6, 135)], ["tulipa", 300, 526, () => this.faz("sniff", 3.2, -45)], ["buraco", 640, 260, () => this.faz("dig", 2.6, 45)], ["gramado", 560, 330, () => this.faz("lie", 8, 45)], ["lavanda", 392, 86, () => this.faz("sniff", 3.4, 45)], ["meio", 330, 420, () => this.faz("bark", 1.2, 45)], ["poste", 380, 648, () => this.faz(noite ? "sit" : "wag", noite ? 9 : 3, 45)], ["banco", 0, 0, null],
+      ["samambaia", -1240, -455, () => this.faz("sniff", 3.4, -135)], ["toco", -1004, -340, () => this.faz(noite ? "lie" : "sit", noite ? 11 : 6, -45)], ["portal", -1060, -418, () => this.faz("wag", 3, 45)]].filter(o => !this.lembra.includes(o[0]));
     const o = v[Math.floor(sorte() * v.length)]; this.lembra = [...this.lembra, o[0]].slice(-6);
     if (o[0] === "tigela") this.beber(); else if (o[0] === "banco") this.noBanco(BANCOS[sorte() > .5 ? 1 : 0]); else this.vai(o[1], o[2], o[3], .92);
   }

@@ -92,16 +92,16 @@ LUZ.uCopa.value = ARTE.ipe;
 
 // ---------- chão ----------
 // A grama é lida "de pé" na tela (esticada pelo ângulo), para as folhinhas parecerem levantadas.
-const matGrama = () => comSombra(arteNoChao(), `
+const matGrama = (fim = "") => comSombra(arteNoChao(), `
   vec2 g=vec2((vMundo.x-vMundo.z)*.7071,-(vMundo.x+vMundo.z)*.4082);
   float rj=rajadaEm(g.x), onda=sin(uT*1.6-g.x*.021+g.y*.017)*.5+.5;
   vec2 b=vec2((onda-.5)*2.2+rj*3.4*sin(uT*5.+g.x*.05+g.y*.09),0.);
   vec3 ga=texture2D(uGrama,(g+b)/310.).rgb, gb=texture2D(uGrama,(vec2(-g.x,g.y)-b)/257.+.37).rgb;
   float n1=nuvenzinha(vMundo.xz/150.), n2=nuvenzinha(vMundo.xz/420.+7.);
   vec3 gr=mix(ga,gb,smoothstep(.35,.65,n1));
-  gr=mix(vec3(dot(gr,vec3(.3,.6,.1))),gr,.86); gr*=mix(vec3(.66,1.02,.86),vec3(.88,1.06,1.10),n2);
+  gr=mix(vec3(dot(gr,vec3(.3,.6,.1))),gr,.86); gr*=mix(vec3(.67,1.07,.62),vec3(.90,1.12,.78),n2);
   gr*=1.+(.05*onda+.22*min(rj,1.)*(.4+.6*onda));
-  diffuseColor.rgb*=gr;`, { uGrama: { value: ARTE.grama } });
+  diffuseColor.rgb*=gr; ${fim}`, { uGrama: { value: ARTE.grama } });
 
 const RAIO_PISO = 388;
 function disco2(raio, corte, x, z, y, giro = 0) { // recorte redondo do desenho do piso
@@ -230,7 +230,7 @@ class Ipe {
   }
   // o que cai na água da fonte (ipe.tanque) fica boiando lá
   pousar(x, z, n) {
-    const r = Math.hypot(x, z); if (r < 128 || x < -1300 || x > 820 || z > 820 || z < -1200) return;
+    const r = Math.hypot(x, z); if (r < 128 || x < -1470 || x > 820 || z > 820 || z < -1200) return;
     const s = Math.random(); this.noChao.push({ x, z, y: 2 + Math.random() * .8, n: n || (s < .72 ? PETALAS[Math.floor(Math.random() * 6)] : s < .95 ? FLORES[Math.floor(Math.random() * 3)] : FOLHAS[Math.floor(Math.random() * 3)]), g: acaso(0, 6.283), a: 0 }); if (this.noChao.length > 330) this.noChao.shift();
   }
   voar(p, vx, vy, vz) { if (this.noAr.length < 200) this.noAr.push({ ...p, vx, vy, vz, t: acaso(0, 9), w: acaso(1.6, 3.4), r: acaso(0, 6.283), h: 0 }); }
