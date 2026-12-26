@@ -23,6 +23,7 @@ var atlas_size := Vector2.ONE
 var wind := ParkWind.new()
 var ipe := ParkIpe.new()
 var fountain := ParkFountain.new()
+var close_up := FountainCloseUp.new()
 ## Bolinha macia e anel, usados pela água e pelas sombrinhas.
 var dot := _round_texture([0.0, 0.45, 1.0], [1.0, 0.85, 0.0])
 var ring := _round_texture([0.0, 0.62, 0.8, 1.0], [0.0, 0.0, 1.0, 0.0])
@@ -140,6 +141,8 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	fountain.position = to_room(Vector3.ZERO)
 	fountain.setup(self)
 	add_child(fountain)
+	close_up.setup(room, fountain)
+	add_child(close_up)
 	_gate.setup(self)
 	add_child(_gate)
 	_petals.setup(self)
@@ -159,6 +162,8 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 
 func _on_visibility_changed() -> void:
 	set_process(is_visible_in_tree())
+	if not is_visible_in_tree():
+		close_up.leave()
 
 
 func _add_pieces(data: Dictionary) -> void:
@@ -294,6 +299,8 @@ func _brush(at: Vector2, on_floor: Vector2) -> void:
 func tap(point: Vector2) -> bool:
 	var on_fountain := Vector2(0, -90) if _callouts[0].touched(point) else point - fountain.position
 	if fountain.tap(on_fountain):
+		if close_up.can_open():
+			close_up.open()
 		return true
 	for index: int in range(_pieces.size() - 1, -1, -1):
 		if _pieces[index].tilt > 0.5 and _pieces[index].position.y > ipe.position.y and _pieces[index].touched(point):

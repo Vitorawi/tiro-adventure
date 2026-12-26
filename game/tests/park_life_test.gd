@@ -53,6 +53,7 @@ func _run() -> void:
 	_opening(room)
 	_paths(room)
 	await _callouts(room, life)
+	await _close_up(room, life)
 	await _hidden(life)
 	_finish()
 
@@ -126,6 +127,34 @@ func _callouts(room: Control, life: Node2D) -> void:
 	await frames(12)
 	check(main.find_child("LeashGo_park_loop", true, false) != null or main.find_child("WalkCard_park_loop", true, false) != null, "o portão abre os passeios")
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
+	await frames(6)
+
+
+## A fonte de perto: a câmera chega, o jogo atrás descansa com a cena aberta e tudo volta ao lugar.
+func _close_up(room: Control, life: Node2D) -> void:
+	var close_up: Node = life.get("close_up")
+	var fountain: Node2D = life.get("fountain")
+	check(not close_up.call("can_open"), "fora da Web o toque só espirra água")
+	var center: Vector2 = room.call("camera_center")
+	var zoom: float = room.call("camera_zoom")
+	var fps := Engine.max_fps
+	close_up.call("open")
+	await create_timer(1.3).timeout
+	check(float(room.call("camera_zoom")) > zoom * 1.5, "a câmera chega perto da fonte")
+	check((room.call("camera_center") as Vector2).distance_to(fountain.position) < 90.0, "a fonte fica no meio da tela")
+	close_up.call("heard", "pronta")
+	check(not RenderingServer.render_loop_enabled and Engine.max_fps == 10, "com a cena aberta, o jogo atrás descansa")
+	check(state.get("progress").seen.has("ui:fountain_close:1"), "a dica conta uma vez")
+	close_up.call("heard", "saiu")
+	check(RenderingServer.render_loop_enabled and Engine.max_fps == fps, "ao sair, o jogo volta a desenhar")
+	await create_timer(0.9).timeout
+	check((room.call("camera_center") as Vector2).distance_to(center) < 3.0 and absf(float(room.call("camera_zoom")) - zoom) < 0.01, "a câmera volta para onde estava")
+	close_up.call("open")
+	close_up.call("heard", "pronta")
+	main.call("show_screen", &"pet")
+	await frames(3)
+	check(int(close_up.get("stage")) == 0 and RenderingServer.render_loop_enabled, "sair da Praça fecha a cena")
+	main.call("show_screen", &"map")
 	await frames(6)
 
 

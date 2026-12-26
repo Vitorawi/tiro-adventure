@@ -10,9 +10,11 @@ const TAU = Math.PI * 2, MUNDO = 600, ALTO = 844;
 const tela = document.getElementById('cena');
 const dica = document.getElementById('dica');
 const espera = document.getElementById('espera');
-const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Dentro do jogo (game/web/fonte.js) a página de fora diz se é para mexer menos, se mostra a dica e ouve quando abriu, falhou ou a pessoa quer sair.
+const JOGO = window.TIRO_JOGO || null;
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(JOGO && JOGO.calmo);
 const gl = tela.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: /quadros/.test(location.hash) });
-if (!gl) { espera.textContent = 'Este navegador não consegue abrir a cena.'; return; }
+if (!gl) { if (JOGO) JOGO.falhou(); espera.textContent = 'Este navegador não consegue abrir a cena.'; return; }
 
 /* ---------- contas ---------- */
 let semente = 20261226;
@@ -580,14 +582,14 @@ function quadroTiro() {
   return [V.stand, esp];
 }
 function desenhaTiro() {
-  const [nome, esp] = quadroTiro(), q = Q.frames[nome], r = q.rect, e = escala(tiro.y), k = 80 * e / 240;
-  const pulo = Math.sin(tiro.pulo * Math.PI) * 16 * e, x = tiro.x - cam, y = tiro.y - pulo, w = r[2] * k, h = r[3] * k;
-  const x0 = esp ? x - (q.at[0] + r[2]) * k : x + q.at[0] * k, y0 = y + q.at[1] * k, cx = x0 + w / 2;
+  const [nome, esp] = quadroTiro(), q = Q.frames[nome], r = q.rect, e = escala(tiro.y), k = 80 * e / 240, kr = k / (Q.esc || 1);
+  const pulo = Math.sin(tiro.pulo * Math.PI) * 16 * e, x = tiro.x - cam, y = tiro.y - pulo, w = r[2] * kr, h = r[3] * kr;
+  const x0 = esp ? x - q.at[0] * k - w : x + q.at[0] * k, y0 = y + q.at[1] * k, cx = x0 + w / 2;
   const s = sombraEm(tiro.x, tiro.y), l = mistura(1.03, .80, s);
   // sombra comprida do sol, para a frente, e o contato das patas
   usar(TX.tiro);
   const u0 = r[0] / TX.tiro.w, u1 = (r[0] + r[2]) / TX.tiro.w, v0 = r[1] / TX.tiro.h, v1 = (r[1] + r[3]) / TX.tiro.h, ua = esp ? u1 : u0, ub = esp ? u0 : u1;
-  const inc = (tiro.x - SOL.x) * .16, pe = tiro.y + (q.at[1] + r[3]) * k * .5 - 5 * e, comp = h * .80;
+  const inc = (tiro.x - SOL.x) * .16, pe = tiro.y + (q.at[1] * k + h) * .5 - 5 * e, comp = h * .80;
   pinta(.24, .09, .20, .30 * (1 - s * .7) * (1 - noite), 0, 1, 0, 2.6);
   quad(x0 + inc, pe + comp, x0 + w + inc, pe + comp, x0 + w, pe, x0, pe, ua, v0, ub, v1);
   sombraNoChao(tiro.x, tiro.y + 1, 74 * e * (1 - pulo * .01), 25 * e, .50);
@@ -927,12 +929,13 @@ async function abrir() {
   medir(); cam = entre(88, 0, MUNDO - VW); semeiaChao(); passoCachos(1 / 60);
   for (let i = 0; i < 240; i++) passo(1 / 60); // a cena já abre em movimento
   desenha(); espera.classList.add('fim'); tela.classList.add('pronta');
-  dica.textContent = 'Toque no chão, na árvore, na fonte e no poste'; setTimeout(() => dica.classList.add('visivel'), 1200); setTimeout(() => dica.classList.remove('visivel'), 11000);
+  if (!JOGO || JOGO.dica) { dica.textContent = 'Toque no chão, na árvore, na fonte e no poste'; setTimeout(() => dica.classList.add('visivel'), 1200); setTimeout(() => dica.classList.remove('visivel'), 11000); }
   if (!manual) requestAnimationFrame((t) => { antes = t; requestAnimationFrame(roda); });
-  window.PRACA.pronta = true;
+  window.PRACA.pronta = true; if (JOGO) JOGO.pronta();
 }
-tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (JOGO) JOGO.falhou(); else location.reload(); });
+if (JOGO) addEventListener('keydown', (e) => { if (e.key === 'Escape') JOGO.sair(); });
 // Para conferir e filmar quadro a quadro.
 window.PRACA = { pronta: false, parar() { manual = true; }, avancar(s) { for (let i = Math.round(s * 60); i > 0; i--) passo(1 / 60); desenha(); }, toca, camera(x) { if (x !== undefined) { cam = x; camV = 0; } return cam; }, tiro, pombas, estado: () => ({ T, noite, jato, cam, dpr, VW, ar: noAr.length, chao: noChao.length, gotas: gotas.length }) };
-abrir().catch((e) => { espera.classList.remove('fim'); espera.textContent = 'Não consegui abrir a cena: ' + e.message; console.error(e); });
+abrir().catch((e) => { if (JOGO) { console.error(e); JOGO.falhou(); return; } espera.classList.remove('fim'); espera.textContent = 'Não consegui abrir a cena: ' + e.message; console.error(e); });
 })();

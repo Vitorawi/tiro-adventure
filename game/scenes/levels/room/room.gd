@@ -3496,6 +3496,19 @@ func recenter() -> void:
 	_tween_camera(_home_center, _home_zoom)
 
 
+## Para quem leva a câmera a um lugar e depois a devolve (a fonte de perto).
+func camera_center() -> Vector2:
+	return (size / 2.0 - _content.position) / _zoom
+
+
+func camera_zoom() -> float:
+	return _zoom
+
+
+func fly_to(center: Vector2, target_zoom: float, seconds: float) -> void:
+	_tween_camera(center, target_zoom, seconds)
+
+
 ## Muda o zoom mantendo fixo o ponto da sala sob `pivot` (coordenadas desta tela).
 func _zoom_at(pivot: Vector2, new_zoom: float) -> void:
 	if size.x <= 0.0 or size.y <= 0.0:

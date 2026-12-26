@@ -38,18 +38,18 @@ def stage(target):
     for name, value in values.items():
         html = html.replace(name, value)
     shutil.copytree(root / 'game/web/loading', target / 'loading', dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.import'))
-    for name in ['loading.js', 'packs.js']:
+    for name in ['loading.js', 'packs.js', 'fonte.js']:
         shutil.copy2(root / 'game/web' / name, target / name)
     (target / 'index.html').write_text(html, encoding='utf-8')
     worker = target / 'index.service.worker.js'
     text, count = re.subn(r'// Tiro loading assets\nCACHED_FILES\.push\(\.\.\..*?\);\n',
-                          lambda m: '// Tiro loading assets\nCACHED_FILES.push(...%s);\n' % json.dumps(['loading.js', 'packs.js'] + FILES),
+                          lambda m: '// Tiro loading assets\nCACHED_FILES.push(...%s);\n' % json.dumps(['loading.js', 'packs.js', 'fonte.js'] + FILES),
                           worker.read_text(encoding='utf-8'))
     assert count == 1, 'Service worker sem a lista do carregamento'
     worker.write_text(text, encoding='utf-8')
     (target / 'dev').mkdir(exist_ok=True)
     if not (target / 'dev/index.pck').exists():
-        for name in ['index.html', 'loading.js', 'packs.js']:
+        for name in ['index.html', 'loading.js', 'packs.js', 'fonte.js']:
             shutil.copy2(target / name, target / 'dev' / name)
         shutil.copytree(target / 'loading', target / 'dev/loading', dirs_exist_ok=True)
 

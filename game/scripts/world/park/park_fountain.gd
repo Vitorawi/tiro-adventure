@@ -188,7 +188,7 @@ func tap(point: Vector2) -> bool:
 	var inside := (spot - Vector2(POOL.x, POOL.y)) / Vector2(POOL.z, POOL.w)
 	var side := absf(spot.x - 640.0)
 	if spot.y > 60.0 and (spot.y < 480.0 and side < 330.0 or spot.y < 800.0 and side < 160.0):
-		_spray()
+		spray()
 	elif inside.length() < 1.0:
 		_ripple(inside, 1.0)
 		var at := Vector2(POOL.x, POOL.y) + inside * Vector2(POOL.z, POOL.w)
@@ -199,14 +199,14 @@ func tap(point: Vector2) -> bool:
 			one.speed += away.normalized() * maxf(0.0, 0.75 - away.length()) * 0.9
 		_scare(at, 330.0)
 	elif spot.y > 430.0 and Vector2((spot.x - RIM.x) / 590.0, (spot.y - 760.0) / 400.0).length() < 1.0:
-		_spray()
+		spray()
 	else:
 		return false
 	Haptics.tap()
 	return true
 
 
-func _spray() -> void:
+func spray() -> void:
 	_jet_target = 1.25
 	_scare(MIDDLE, INF)
 	for _index: int in 26:
