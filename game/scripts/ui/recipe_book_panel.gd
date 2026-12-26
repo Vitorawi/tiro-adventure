@@ -8,15 +8,15 @@ extends Control
 ##
 ## De cima para baixo: faixa do cozinheiro (`ChefCard`), abas de tipo (`BookTypes`, `BookType_<tipo>`), filtro (`BookFilters`,
 ## `BookFilter_<id>`) e a grade de pratos (`BookGrid`, `BookDish_<chave>`) que ocupa o resto da altura. Por cima, um painel de baixo
-## (tábua `cv_plank` + fundo escurecido `BookDim`): prato (`BookDishSheet`), caminho do cozinheiro (`ChefPath`) ou receitas
-## secretas (`BookSecretSheet`). Os dados vêm de `RecipeBookUi` e do `GameState`; nenhuma regra mora aqui.
+## (tábua `cv_plank` + fundo escurecido `BookDim`): prato (`BookDishSheet`) ou receitas
+## secretas (`BookSecretSheet`). A faixa do cozinheiro leva às habilidades, que moram na cozinha (`KitchenSkills`). Os dados vêm de `RecipeBookUi` e do `GameState`; nenhuma regra mora aqui.
 ##
 ## Nós para teste: `RecipeBookScreen` (esta), `RecipeBook` (camada), `ChefCard` (`ChefName`, `ChefPoints`, `ChefBar`, `ChefBadge`),
 ## `BookTypes`, `BookType_<tipo>` (metas `selected`, `locked`), `BookFilters`, `BookFilter_all|can|new` (meta `selected`), `BookGrid`
 ## (`BookScroll`, `BookBar`, `ListFade`), `BookDish_<chave>` (metas `known`, `can`; `DishBowl`, `DishName`, `DishStatus` com `DishStars`,
 ## `CanTick` ou `DishMissing`, `DishHint`, `DishIngredient_<i>`), `BookSecret`, `BookEmpty`, `BookInventNote`, `BookDim`, `BookDishSheet`
 ## (`BookDishBowl`, `BookDishName`, `BookDishTaste`, `BookLevels`, `LevelPill_<i>`, `LevelName_<i>`, `BookNextLevel`, `BookNeed_<ingrediente>`,
-## `BookQueue`, `BookCookTogether`, `BookInvent`, `BookFetch`), `ChefPath` (`ChefTitle`, `ChefHow`, `ChefSkill_<id>`, `ChefTag`, `ChefNextBar`),
+## `BookQueue`, `BookCookTogether`, `BookInvent`, `BookFetch`),
 ## `BookSecretSheet` (`BookSecret_<id>`, `SecretSee_<id>`, `SecretGo_<id>_<n>`) e `BookSheetClose`.
 
 const INK := CookV2.INK
@@ -37,7 +37,7 @@ static var _current: RecipeBookPanel
 
 var type_id := ""
 var filter := "all"
-var panel_kind := ""  # "", "dish", "chef", "secret"
+var panel_kind := ""  # "", "dish", "secret"
 var dish_key := ""
 var geo: CookV2.Geo
 var closing := false
@@ -340,7 +340,7 @@ func _chef_strip(rect: Rect2) -> void:
 	var arrow := _plain("ChefArrow", Vector2(rect.size.x - 31.0, rect.size.y / 2.0 - 11.0), Vector2(22, 22))
 	card.add_child(arrow)
 	CookV2.contained(arrow, "arrow", Vector2(11, 11), 22.0, "Art")
-	CookV2.tap_target(card, func() -> void: _open_sheet("chef"))
+	CookV2.tap_target(card, func() -> void: RecipeBookUi.open_kitchen("skills"))
 
 
 # --- Abas de tipo --------------------------------------------------------------------------------
@@ -602,7 +602,7 @@ func _sheet(shrink: float = 0.0) -> void:
 	_content.add_child(dim)
 	var sheet_top := _tabs_y + g.disc + 16.0
 	var plank := Rect2(g.ix0 - 3.0, sheet_top + shrink, g.iw + 6.0, g.cream_bot - 4.0 - sheet_top - shrink)
-	var sheet := _plain({"dish": "BookDishSheet", "chef": "ChefPath", "secret": "BookSecretSheet"}[panel_kind], plank.position, plank.size)
+	var sheet := _plain({"dish": "BookDishSheet", "secret": "BookSecretSheet"}[panel_kind], plank.position, plank.size)
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP  # o toque dentro da tábua nunca chega ao fundo escurecido
 	_content.add_child(sheet)
 	CookV2.box(sheet, "plank", Rect2(Vector2.ZERO, plank.size), 48, CookV2.Geo.PLANK_K, "Panel")
@@ -613,8 +613,6 @@ func _sheet(shrink: float = 0.0) -> void:
 	match panel_kind:
 		"dish":
 			_dish_sheet(sheet, x0, x1, top, bottom)
-		"chef":
-			_chef_sheet(sheet, x0, x1, top, bottom)
 		_:
 			_secret_sheet(sheet, x0, x1, top, bottom)
 	var close_rect := Rect2(x1 - 28.0, top + 1.0, 28.0, 28.0)
@@ -781,64 +779,6 @@ func _ingredients(content: Control, entry: Dictionary, known: bool, can: bool, x
 			end_y = y + 86.0
 		CookV2.small_button(content, "BookFetch", "Buscar", rect, RecipeBookUi.fetch_missing.bind(entry), false, true)
 	return end_y
-
-
-# --- Caminho do cozinheiro -----------------------------------------------------------------------
-
-func _chef_sheet(sheet: Control, x0: float, x1: float, top: float, bottom: float) -> void:
-	var chef := GameState.chef_info()
-	var rows: Array = GameState.chef_levels()
-	var level := int(chef.level)
-	var text_w := x1 - x0 - 34.0
-	CookV2.txt(sheet, "Nível: %s" % str(chef.name), Rect2(x0, top, text_w, 22), 15, INK, HORIZONTAL_ALIGNMENT_LEFT, 12, 1, NO_TEXT, 0, "ChefTitle")
-	var how := "%d pontos · +1 por prato, +2 por prato novo e as estrelas do Cozinhar junto" % int(chef.score)
-	var how_lines := mini(2, CookV2.line_count(how, text_w, 11))
-	CookV2.txt(sheet, how, Rect2(x0, top + 24.0, text_w, 14.0 * how_lines), 11, SOFT, HORIZONTAL_ALIGNMENT_LEFT, 11, how_lines, NO_TEXT, 0, "ChefHow").vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var list_top := top + 24.0 + 14.0 * how_lines + 6.0
-	var lane := _sheet_lane_in(sheet, x0, x1, list_top, bottom, 56.0)
-	lane.scroll.name = "ChefScroll"
-	var width := _lane_width(x0, x1)
-	var y := 4.0
-	for i in rows.size():
-		y += _chef_row(lane.content, rows, i, level, int(chef.score), Vector2(4, y), width) + 4.0
-	lane.finish(y + 2.0)
-	lane.scroll.move_to(_sheet_offset)
-	lane.sync()
-
-
-## Uma habilidade: disco `cv_tab` com o ícone, nome, texto que quebra e, à direita, ✓ (já ganha) ou os pontos que pedem.
-## Devolve a altura da linha.
-func _chef_row(content: Control, rows: Array, index: int, level: int, score: int, pos: Vector2, width: float) -> float:
-	var row: Dictionary = rows[index]
-	var skill: Dictionary = row.skill
-	var got := index <= level
-	var next := index == level + 1
-	var text_w := width - 52.0 - 56.0
-	var lines := CookV2.line_count(str(skill.text), text_w, 11)
-	var height := maxf(50.0, 24.0 + 13.0 * lines + 8.0 + (9.0 if next else 0.0))
-	var holder := _plain("ChefSkill_" + str(skill.id), pos, Vector2(width, height))
-	holder.set_meta("state", "got" if got else ("next" if next else "locked"))
-	content.add_child(holder)
-	CookV2.box(holder, "tray", Rect2(0, 0, width, height), 64, minf(height, 56.0) / 189.0, "Art")
-	CookV2.contained(holder, "tab_on" if got else "tab", Vector2(26, height / 2.0), 40.0, "Disc")
-	if got or next:
-		CookV2.picture(holder, UiKit.ui_icon(str(skill.icon)), Vector2(26, height / 2.0), Vector2(26, 26), "SkillIcon")
-	else:
-		var lock := CookV2.file_texture(HomeUi.DIR + "farm_lock.png")
-		CookV2.picture(holder, lock, Vector2(26, height / 2.0), Vector2(18, 18.0 * lock.get_height() / lock.get_width()), "LockIcon")
-	CookV2.txt(holder, str(skill.name), Rect2(52, 5, text_w, 18), 14, INK, HORIZONTAL_ALIGNMENT_LEFT, 12, 1, NO_TEXT, 0, "SkillName")
-	var detail := CookV2.txt(holder, str(skill.text), Rect2(52, 23, text_w, 13.0 * lines), 11, SOFT if not got else INK, HORIZONTAL_ALIGNMENT_LEFT, 11, lines, NO_TEXT, 0, "SkillText")
-	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	if got:
-		CookV2.contained(holder, "check", Vector2(width - 22.0, 18), 22.0, "ChefDone")
-	else:
-		CookV2.txt(holder, "%d pts" % int(row.points), Rect2(width - 52.0, 9, 44, 16), 11, SOFT, HORIZONTAL_ALIGNMENT_RIGHT, 11, 1, NO_TEXT, 0, "ChefTag")
-	if next:
-		var base := int(rows[index - 1].points)
-		CookV2.progress_bar(holder, Rect2(52, 23.0 + 13.0 * lines + 3.0, width - 52.0 - 12.0, 6), float(score - base) / float(maxi(1, int(row.points) - base)), "ChefNextBar")
-	if not got and not next:
-		holder.modulate.a = 0.75
-	return height
 
 
 # --- Receitas secretas -------------------------------------------------------------------------

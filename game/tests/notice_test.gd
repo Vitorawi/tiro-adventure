@@ -212,9 +212,9 @@ func _gold_and_away() -> void:
 	await _clear()
 	notice.notify("gold", "Cozinheiro nível 1: Faro!")
 	await process_frame
-	var art := toast.find_child("PillArt", true, false) as CanvasItem
-	check(notice.showing() == "gold" and art.self_modulate != Color.WHITE, "conquista usa a pílula dourada")
-	check(toast.size.y >= 52.0, "a conquista é um pouco maior (%s)" % str(toast.size))
+	var banner := main.find_child("GoldNotice", true, false) as Control
+	check(notice.showing() == "gold" and not toast.visible, "conquista não usa a pílula de texto")
+	check(banner.visible and banner.get_global_rect().position.y < 140.0, "conquista aparece na faixa dourada do alto (%s)" % str(banner.get_global_rect()))
 	await _clear()
 	main.call("show_screen", &"pet")
 	root.get_node("Events").emit_signal("notice_requested", "info_away", "Hora da comidinha!", "")

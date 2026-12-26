@@ -38,7 +38,6 @@ PIECES: dict[str, tuple[str, tuple[int, int, int, int], float, str]] = {
     "bowl": (MOVEIS, (1600, 700, 1980, 1000), 36, ""),
     "blender": (MOVEIS, (120, 1030, 400, 1480), 57, ""),
     "blender_on": (MOVEIS, (600, 1030, 900, 1490), 57, ""),
-    "arrival_box": (ENFEITES, (30, 60, 500, 490), 68, ""),
     "laundry_basket": (ENFEITES, (540, 60, 980, 480), 58, ""),
     "toy_basket": (ENFEITES, (1060, 60, 1480, 470), 54, ""),
     "paw_rug": (ENFEITES, (1530, 110, 2040, 450), 60, ""),

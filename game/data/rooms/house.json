@@ -270,17 +270,6 @@
       "footprint": [[354, 565], [341, 581], [308, 588], [275, 581], [262, 565], [275, 549], [308, 542], [341, 549]]
     },
     {
-      "id": "arrival_box",
-      "action": "house:arrival_box",
-      "requirements": {"house": ["arrival_box"]},
-      "touch_minimum": 44,
-      "sprite": "res://assets/sprites/areas/house/casa/arrival_box.png",
-      "scale": 0.5,
-      "pos": [508, 534],
-      "sort_shift": 8,
-      "footprint": [[472, 506], [508, 488], [544, 506], [508, 524]]
-    },
-    {
       "id": "laundry_basket",
       "action": "house:laundry_basket",
       "requirements": {"house": ["laundry_basket"]},

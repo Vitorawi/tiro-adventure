@@ -208,7 +208,7 @@ func _notices() -> void:
 	notice.notify("gold", "Receita completa: Ensopado especial da vovó com tudo que a horta dá e mais um pouco de carinho do Tiro, para os dias de festa")
 	await frames()
 	check((part("StripBalloon") as NinePatchRect).texture.resource_path.ends_with("strip_gold.png"), "conquista: balão dourado")
-	check(step().size.y > 58.0 and text.theme.default_font_size == 13, "texto comprido diminui até 13 e o balão cresce (%s)" % str(step().size))
+	check(step().size.y > 58.0 and text.theme.default_font_size == 14, "texto comprido diminui até 14 e o balão cresce (%s)" % str(step().size))
 	notice.finish_current()
 	await frames()
 	check(is_equal_approx(step().size.y, 58.0), "e volta à altura normal")
