@@ -124,10 +124,11 @@ func hide_modals_after() -> void:
 
 func open_mode(id: String) -> Node:
 	_hide_modals()
+	load("res://scripts/ui/play_box.gd").call("close_current", true)
 	yard.call("open")
 	await pause(0.3)
 	tap(id)
-	await pause(0.22)
+	await pause(0.7)
 	var game := main.get_node_or_null("YardPlay")
 	check(game != null, "menu abriu " + id)
 	return game

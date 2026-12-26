@@ -2662,6 +2662,14 @@ func buy_sprite(upgrade: String) -> Sprite2D:
 	return null
 
 
+## Onde está, na sala, o desenho do lugar `place_id` (vazio = não está à vista).
+func place_bounds(place_id: String) -> Rect2:
+	for sprite: Sprite2D in _objects:
+		if str(sprite.get_meta("action", "")) == "place:" + place_id and sprite.visible and sprite.texture != null:
+			return BuyGhost.bounds_of(sprite)
+	return Rect2()
+
+
 ## O que está à venda agora nesta sala (o "+" ou a placa à vista), da esquerda para a direita.
 func buy_spots() -> Array[String]:
 	var spots: Array[Sprite2D] = []
@@ -3363,7 +3371,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or BuyBalloon.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
 		return true
 	return AlbumScreen.is_open()
 

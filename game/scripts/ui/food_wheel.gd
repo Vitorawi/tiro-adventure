@@ -672,7 +672,7 @@ func _process(delta: float) -> void:
 	if not is_open:
 		return
 	# Um aviso tocado pode abrir uma tela por baixo da roda (caderninho, Livro, Hoje): ela sai da frente.
-	if FramePanel.current() != null or MarketStall.current() != null or NotebookPanel.current() != null or RecipeBookPanel.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null or BagPage.overlay() != null:
+	if FramePanel.current() != null or MarketStall.current() != null or NotebookPanel.current() != null or RecipeBookPanel.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or BagPage.overlay() != null:
 		close()
 		return
 	if Motion.reduced:

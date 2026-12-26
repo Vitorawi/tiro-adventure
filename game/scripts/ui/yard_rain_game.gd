@@ -89,6 +89,9 @@ var _hud_wish := "-"
 var _hud_fill := -1.0
 var _hud_paws := -1
 var _hint_queue: Array[String] = []
+var _start_panel: YardStart    # a escolha do cestinho antes da primeira partida
+var _lift := 0.0               # quanto o campo sobe enquanto ela está aberta
+var _asked := false
 var _hints_seen: Array[String] = []   # gravadas só no fim ou na saída
 
 # Dedo.
@@ -286,13 +289,61 @@ func _prepare_run(tutorial: bool) -> bool:
 func _enter() -> void:
 	var tutorial := bool(round_data.get("tutorial", false))
 	state = "tutorial" if tutorial else "banner"
+	_asked = _asked or tutorial   # quem veio da aula segue direto
 	_layout()
 	_tut_panel.visible = tutorial
 	_tut_hand.hide()
 	_banner.hide()
 	if not tutorial:
-		_show_banner()
+		if _asked or manual:
+			_show_banner()
+		else:
+			open_start()
 	_refresh_hud()
+
+
+## A escolha do cestinho: o campo espera parado, com o Tiro à vista acima da caixa.
+func open_start() -> void:
+	_asked = true
+	state = "ready"
+	_banner.hide()
+	YardStart.quiet(_hud, _exit, true)
+	_start_panel = YardStart.make("catch")
+	_start_panel.z_index = HUD_Z + 5
+	add_child(_start_panel)
+	_start_panel.picked.connect(func(id: String) -> void: _world.call("set_skin", id))
+	_start_panel.play.connect(_leave_start)
+	_lift = _start_panel.lift_for(float(_world.call("ground_px")) * _px, size.y)
+
+
+func _leave_start() -> void:
+	_start_panel = null
+	if Motion.reduced or manual:
+		_lift = 0.0
+		_after_start()
+		return
+	var tween := create_tween()
+	tween.tween_property(self, "_lift", 0.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(_after_start)
+
+
+## Direto para a partida, sem a escolha (testes e capturas).
+func skip_start() -> void:
+	if _start_panel == null:
+		return
+	_start_panel.leave()
+	_start_panel = null
+	_lift = 0.0
+	_after_start()
+
+
+## O campo voltou ao lugar: placar e o aviso do nível.
+func _after_start() -> void:
+	if state != "ready":
+		return
+	YardStart.quiet(_hud, _exit, false)
+	state = "banner"
+	_show_banner()
 
 
 func _measure() -> void:
@@ -717,7 +768,7 @@ func _step_keys(delta: float) -> void:
 
 func _step_shake(delta: float) -> void:
 	if _shake <= 0.0:
-		_world.position = Vector2.ZERO
+		_world.position = Vector2(0.0, -_lift)
 		return
 	_shake = maxf(0.0, _shake - delta)
 	_world.position = Vector2(sin(_time * 72.0) * 16.0, cos(_time * 57.0) * 8.0) * _shake * _px
@@ -808,7 +859,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _finger_down(index: int, point: Vector2) -> void:
-	if run == null or confirming or state in ["loading", "ending", "done"]:
+	if run == null or confirming or state in ["loading", "ready", "ending", "done"]:
 		return
 	if _exit.visible and Rect2(_exit.position, _exit.size).has_point(point):
 		return
@@ -934,6 +985,9 @@ class WishPlate extends Control:
 
 
 func _ask_exit() -> void:
+	if state == "ready":
+		_close()   # nada começou: sai sem perguntar
+		return
 	if state == "done" or confirming:
 		return
 	confirming = true
