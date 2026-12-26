@@ -260,7 +260,7 @@ O que baixou a parada: um segundo dela era o navegador montando os efeitos no pr
 imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0,12 s, depois de a aba Mapa abrir. Quem entra direto por
 "Ir", sem ter passado pela aba Mapa, ainda pega a pausa inteira, atrás das nuvens da viagem. **Não medido: iPhone.**
 
-### Ajustes depois de o Vitor ver no iPhone (26/12/2026, na branch, esperando o OK para publicar)
+### Ajustes depois de o Vitor ver no iPhone (26/12/2026, publicados com o OK do Vitor às 20:11)
 
 - **Fundo travado.** O arrasto para na borda do desenho: não aparece mais nada além dele, nem no esticado do fim do gesto.
 - **Mais leve.** Vale, nuvens e fonte com menos camadas transparentes por cima umas das outras, e a grama lisa de trás não é mais desenhada.
