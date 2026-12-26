@@ -270,6 +270,28 @@ func _place_say() -> void:
 	_say_box.queue_redraw()
 
 
+## A lição fala no balão de quem ajuda e fica à vista até a pessoa fazer. Uma resposta ao toque passa na frente por um
+## instante e a frase volta em seguida (o guia chama a cada quadro).
+func guide_say(text: String) -> void:
+	if text == "":
+		guide_hush()
+		return
+	if text == _guided and (_say_box.label.text == text or _say_box.modulate.a > 0.01):
+		return
+	_guided = text
+	_anim.stop(&"say")
+	_say_box.label.text = text
+	_say_box.scale = Vector2.ONE
+	_say_box.modulate.a = 1.0
+	_place_say()
+
+
+func guide_hush() -> void:
+	if _guided != "" and _say_box.label.text == _guided:
+		_say_box.modulate.a = 0.0
+	_guided = ""
+
+
 func _place_helper(delta: float) -> void:
 	_nod += delta
 	var bend := 0.0

@@ -12,7 +12,7 @@ const PLACES := [
 	["coop", "week_coop", "farm", "shop:week_coop", []],
 	["invent", "week_invent", "house", "stove", ["InventHalf"], ["stove"]],
 	["wood_order", "cart_crate", "farm", "week_cart", []],
-	["plank_make", "build_planks", "farm", "workbench", [], ["workbench"]],
+	["plank_make", "build_planks", "farm", "workbench", ["Dish_cut_sticks"], ["workbench"]],  # com outra coisa escolhida, a vovó diz qual é
 	["walk_choice", "park_first_walk", "park", "walk", []],
 	["milk_dish", "farm_milk_porridge", "house", "stove", ["InventHalf"], ["stove"]],
 ]
