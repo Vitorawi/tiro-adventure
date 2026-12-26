@@ -78,13 +78,13 @@ for (const l of LUGARES) {
 function modeloDe(l) { return l.livre ? l.ideia : l.id; }
 function vestir(l, anima) {
   if (l.aberto) l.grupo.remove(l.aberto.g); l.aberto = erguer(modeloDe(l)); l.grupo.add(l.aberto.g); if (anima && !quieto) l.k = 0;
-  l.placa.textContent = !l.livre ? l.nome : l.ideia === "vazio" ? "Livre" : IDEIAS[l.ideia].nome; l.placa.className = "placa" + (l.livre ? " livre" : "") + (l === escolhido ? " escolhida" : ""); if (r) r.shadowMap.needsUpdate = true;
+  l.placa.textContent = !l.livre ? l.nome : l.ideia === "vazio" ? "Livre" : IDEIAS[l.ideia].nome; l.placa.className = "placa" + (l.placa.className ? "" : " some") + (l.livre ? " livre" : "") + (l === escolhido ? " escolhida" : ""); if (r) r.shadowMap.needsUpdate = true;
 }
 
 // ---------- ficha ----------
 function ficha() {
   const l = escolhido, f = $("ficha"); for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", !l && b.dataset.modo === modo);
-  if (!l) { f.innerHTML = `<p>${modo === "toda" ? "O que está em blocos ainda vai virar desenho." : modo === "perto" ? "Toque no chão e o Tiro vai." : modo === "trilha" ? "Toque num lampião e anoitece." : "Toque num poste e anoitece."}</p>`; return; }
+  if (!l) { f.innerHTML = `<p>${modo === "toda" ? "O que está em blocos ainda vai virar desenho." : modo === "perto" ? "Toque no chão e o Tiro vai." : modo === "trilha" ? "Toque num lampião e anoitece." : "Toque na fonte, no portão ou num poste."}</p>`; return; }
   const d = l.livre ? IDEIAS[l.ideia] : l;
   f.innerHTML = `<div class="linha"><h2>${d.titulo || d.nome}</h2><span class="selo ${l.livre ? "novo" : ""}">${l.livre ? "Livre" : "Capítulo " + l.cap}</span></div><p>${d.texto}</p>`
     + (l.passeios ? `<ul>${l.passeios.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : "") + (d.vivo ? `<p class="vivo">${d.vivo}</p>` : "")
@@ -106,6 +106,12 @@ const ipe = new Ipe(s, EIXO_X, EIXO_Y, DIR), fonte = ipe.tanque = new Fonte(s, E
 const PERTINHO = { fonte: [118, 128], amigos: [560, 330], portao: [588, 914], livre1: [-300, 330], livre2: [330, -300], pet: [60, -400], piquenique: [-300, -300], trilha: [-1240, -455], mirante: [-330, -260] };
 function levar(l) { const [x, z] = PERTINHO[l.id]; tiro.vai(x, z, () => tiro.faz("wag", 3), 1.3); if (l.id === "portao") jardim.abrir(5); }
 
+// ---------- a fonte de pertinho e os lugares que chamam ----------
+const mergulho = new Mergulho({ vista, centro: centroVago, noite: v => v === undefined ? !!jardim.querNoite : v === !!jardim.querNoite || jardim.clarear(v), chegou: () => {}, saiu: v => Object.assign(alvo, v) }, quieto);
+function verFonte() { fonte.tocar("alto"); segue = false; voo = null; mergulho.entrar(); }
+const chamas = new Chamas(s, $("chamas"), { fonte: verFonte, portao: () => escolher(lugar("portao")), trilha: () => escolher(lugar("trilha")) }, naTela);
+function lugar(id) { return LUGARES.find(l => l.id === id); }
+
 // ---------- dedo ----------
 const dedos = new Map(); let mexeu = 0, vel = { x: 0, y: 0 }, pinca = 0;
 tela.addEventListener("pointerdown", e => { tela.setPointerCapture?.(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (voo) { voo = null; Object.assign(alvo, vista); } if (dedos.size === 1) mexeu = 0; vel = { x: 0, y: 0 }; pinca = 0; });
@@ -125,12 +131,13 @@ function tocar(x, y) {
   for (const l of LUGARES) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 8 && y < c.bottom + 8) return escolher(l); }
   const raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); const p = new T.Vector3(); raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -20), p);
   const [tx, ty] = [(x - W / 2) / vista.z + vista.x, (centroVago() - y) / vista.z + vista.y];
-  const molha = vista.z > .3 && fonte.acertou(tx, ty); if (molha) { fonte.tocar(molha); if (molha === "alto" && Math.hypot(tiro.x, tiro.z) < 460) tiro.vai(118, 128, () => tiro.faz("bark", 1.2, -135), 1.4); return; }
+  if (fonte.acertou(tx, ty)) return verFonte();
   if (vista.z > .3 && ipe.acertou(tx, ty)) return ipe.sacudir();
   const a = vista.z > .3 && jardim.acertou(tx, ty);
   if (a) {
     if (a.tipo === "poste") return jardim.anoitecer(a.lampada);
-    if (a.tipo === "portao") { jardim.abrir(); if (tiro.z < 880) tiro.vai(588, 914, () => tiro.faz("bark", 1.2, 45), 1.3); return; }
+    if (a.tipo === "portao") return escolher(lugar("portao"));
+    if (a.portal) return escolher(lugar("trilha"));
     if (a.tipo === "banco") return tiro.noBanco(a.banco);
     if (a.tipo === "tigela") return tiro.beber();
     jardim.balancar(a); if (a.grande || a.raso) return;
@@ -147,16 +154,18 @@ function desenhar(t, dt, mostra = true) {
     const u = Math.max(0, Math.min(1, ((voo.t += dt) - .7) / 3.4)), e = u * u * u * (u * (u * 6 - 15) + 10), { de, para } = voo; vista.z = alvo.z = de.z * Math.pow(para.z / de.z, e);
     const g = (1 / vista.z - 1 / de.z) / (1 / para.z - 1 / de.z); for (const c of ["x", "y"]) vista[c] = alvo[c] = de[c] + (para[c] - de[c]) * g; if (u >= 1) voo = null;
   }
-  if (segue) acompanhar(); const k = quieto ? 1 : 1 - Math.exp(-dt * (segue ? 2.6 : 6)); for (const c of ["x", "y", "z"]) vista[c] += (alvo[c] - vista[c]) * k; aplicar();
+  mergulho.passo(dt); if (mergulho.tampada) return; const livre = mergulho.fora;
+  if (segue) acompanhar(); const k = quieto ? 1 : 1 - Math.exp(-dt * (segue ? 2.6 : 6)); if (livre) for (const c of ["x", "y", "z"]) vista[c] += (alvo[c] - vista[c]) * k; aplicar();
   let nasce = false;
   for (const l of LUGARES) {
     const e = l.aberto;
     if (l.k < 1) { l.k = Math.min(1, l.k + dt * 1.7); const u = l.k - 1; e.g.scale.setScalar(1 + 2.7 * u * u * u + 1.7 * u * u); nasce = true; }
     if (!quieto || !t) for (const p of e.passos) p(t, dt);
     const [x, y] = naTela(l.x, ALTO[modeloDe(l)] || 105, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z;
-    l.grupo.visible = l === escolhido; l.placa.classList.toggle("some", modo !== "toda" || !!PRONTOS[l.id]);
+    l.grupo.visible = l === escolhido; l.placa.classList.toggle("some", modo !== "toda" || !!PRONTOS[l.id] && l.id !== "amigos");
     l.placa.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
+  chamas.passo(dt, { vista, W, H, sobra, meio: centroVago(), noite: jardim.escuridao, calma: !voo && !dedos.size, escolhido: escolhido?.id });
   if (!quieto || !t) for (const p of cenario) p(t, dt);
   if (nasce) r.shadowMap.needsUpdate = true;
   const eu = tiro.passo(quieto ? 0 : dt, jardim.querNoite); ipe.passo(quieto ? 0 : dt, eu); fonte.passo(quieto ? 0 : dt, eu);
@@ -173,7 +182,8 @@ else {
     r.shadowMap.needsUpdate = true; let antes = 0, t = 0;
     const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
-    window.__planta = { passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, abertura, LUGARES, r, tiro, jardim, ipe, bancos: BANCOS, olhar: (x, y, z) => { Object.assign(alvo, { x, y, z }); Object.assign(vista, alvo); }, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
+    setTimeout(() => mergulho.adiantar(), 6500);
+    window.__planta = { mergulho, chamas, passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, abertura, LUGARES, r, tiro, jardim, ipe, bancos: BANCOS, olhar: (x, y, z) => { Object.assign(alvo, { x, y, z }); Object.assign(vista, alvo); }, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
   });
 }
 }

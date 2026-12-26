@@ -38,18 +38,59 @@
   #modos button { min-height: 46px; border-radius: 99px; background: #f6e4c2; }
   #modos button[aria-pressed=true] { background: var(--verde); color: #fff; }
   :focus-visible { outline: 3px solid #2f7fb8; outline-offset: 2px; }
+  /* a fonte de pertinho: a primeira cena por cima da praça, com a lufada dourada no meio */
+  #perto { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+  #perto-cena { display: block; touch-action: none; outline: none; opacity: 0; }
+  body[data-fonte=dentro] #perto { pointer-events: auto; background: #c98a4e; }
+  body[data-fonte=dentro] #perto-cena { opacity: 1 !important; }
+  body[data-fonte=dentro] :is(#cena, #sol, #placas) { visibility: hidden; }
+  body:not([data-fonte=dentro], [data-fonte=abrindo], [data-fonte=juntando], [data-fonte=fechando]) #perto { visibility: hidden; }
+  #perto-espera { display: none; }
+  #perto-dica { position: fixed; width: max-content; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 40px); padding: 10px 18px; border-radius: 99px; background: rgba(255,244,222,.94); text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .6s; }
+  body[data-fonte=dentro] #perto-dica.visivel { opacity: 1; }
+  #veu { position: fixed; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .7s ease-in-out; background: radial-gradient(95% 62% at 50% 58%, rgba(255,241,196,.86), rgba(255,206,120,.62) 46%, rgba(250,170,86,.42)); }
+  #veu.cheio { opacity: 1; }
+  body:not([data-fonte=fora], [data-fonte=dentro]) #veu { pointer-events: auto; }
+  #veu i { position: absolute; left: 0; top: 0; width: 19px; height: 13px; border-radius: 75% 30% 70% 35%; background: linear-gradient(120deg, #fff0a0, #ffc928 55%, #f09a12); animation: lufada var(--t) var(--d) linear infinite paused; }
+  body:not([data-fonte=fora], [data-fonte=dentro]) #veu i { animation-play-state: running; }
+  @keyframes lufada { from { transform: translate(-12vw, var(--y)) scale(var(--e)) rotate(var(--g)); } to { transform: translate(112vw, calc(var(--y) + var(--q))) scale(var(--e)) rotate(calc(var(--g) + 620deg)); } }
+  #voltar { position: fixed; left: 12px; top: calc(12px + env(safe-area-inset-top)); min-height: 46px; padding: 0 18px 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 99px; background: var(--claro); box-shadow: 0 3px 0 #b77a42, 0 6px 16px rgba(90,45,15,.25); font: 600 16px "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; opacity: 0; transform: translateY(-70px); pointer-events: none; transition: opacity .35s, transform .45s cubic-bezier(.3,1.5,.5,1); }
+  body[data-fonte=dentro] #voltar { opacity: 1; transform: none; pointer-events: auto; }
+  #voltar:active { transform: translateY(2px); }
+  #painel { transition: transform .5s cubic-bezier(.3,.9,.4,1); }
+  body:not([data-fonte=fora], [data-fonte=voltando]) #painel { transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .45s ease-in, visibility 0s .45s; }
+  /* o que dá para tocar chama sozinho: balãozinho vivo em cima, luz no chão embaixo */
+  #chamas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .3s; }
+  body:not([data-fonte=fora]) #chamas { opacity: 0; visibility: hidden; }
+  .chama { position: absolute; left: 0; top: 0; padding: 0; background: none; pointer-events: auto; will-change: transform; }
+  .chama[hidden] { display: none; }
+  .chama b { position: relative; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 5px; border-radius: 99px; background: var(--claro); border: 2.5px solid #b9713a; box-shadow: 0 3px 0 #8d4f25, 0 7px 14px rgba(80,38,12,.3); font: 600 16px "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; white-space: nowrap; transform-origin: 50% 130%; animation: pulinho 3.6s var(--f, 0s) infinite; }
+  .chama svg { display: block; width: 32px; height: 32px; }
+  .chama b::after { content: ""; position: absolute; left: 50%; bottom: -8.5px; width: 13px; height: 13px; margin-left: -6.5px; background: var(--claro); border: solid #b9713a; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 4px 0; transform: rotate(45deg); }
+  .chama.beira b::after { display: none; }
+  .chama .seta { display: none; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; }
+  .chama.beira .seta { display: block; }
+  .chama:active b { animation: none; transform: scale(.94); }
+  .chama .ch { display: block; transform: scale(0); transition: transform .4s cubic-bezier(.3,1.7,.5,1); }
+  .chama.viva .ch { transform: none; }
+  @keyframes pulinho { 0%, 62%, 100% { transform: none; } 68% { transform: scale(1.07,.9); } 77% { transform: translateY(-13px) scale(.96,1.06) rotate(-2.5deg); } 86% { transform: scale(1.05,.93); } 93% { transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .chama b, #veu i { animation: none; } }
   #reserva { display: none; position: fixed; inset: 0 0 auto; width: 100%; }
 </style>
 </head>
-<body>
+<body data-fonte="fora">
 <canvas id="cena" role="img" aria-label="A praça vista de cima e de lado, com o Tiro andando"></canvas>
 <div id="sol"></div>
 <img id="reserva" alt="Maquete da praça com os lugares marcados">
 <div id="placas"></div>
+<div id="chamas"></div>
+<div id="perto"><canvas id="perto-cena" tabindex="0" role="img" aria-label="A fonte de pertinho, com a árvore amarela e o Tiro. Toque para a cena reagir."></canvas><div id="perto-espera"></div><div id="perto-dica"></div></div>
 <section id="painel">
   <div id="ficha" aria-live="polite"></div>
   <div id="modos"><button data-modo="primeira" aria-pressed="true">Praça</button><button data-modo="trilha" aria-pressed="false">Trilha</button><button data-modo="perto" aria-pressed="false">De perto</button><button data-modo="toda" aria-pressed="false">Tudo</button></div>
 </section>
+<div id="veu"></div>
+<button id="voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7a4420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg>Voltar</button>
 <script src="tres.js"></script>
 <script src="lugares.js"></script>
 <script src="blocos.js"></script>
@@ -64,6 +105,8 @@
 <script src="tiro.js"></script>
 <script src="arte_paisagem.js"></script>
 <script src="paisagem.js"></script>
+<script src="perto.js"></script>
+<script src="chamas.js"></script>
 <script src="planta.js"></script>
 </body>
 </html>

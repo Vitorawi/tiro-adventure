@@ -1,13 +1,15 @@
 // A paisagem em volta da praça: uma pintura só, atrás de tudo, que a placa de vídeo põe para andar.
 // O rio corre, a cachoeira cai, as copas vão com o mesmo vento da praça, as nuvens passam e a serra fica mais longe.
 const ARTE_PAISAGEM = {};
-for (const n of ["img", "mapa"]) {
-  const t = ARTE_PAISAGEM[n] = new T.Texture(), im = new Image(); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 2;
+for (const n of ["alto", "baixo", "ceu", "mapa"]) {
+  const t = ARTE_PAISAGEM[n] = new T.Texture(), im = new Image(); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = n === "alto" ? 4 : 2;
   im.src = PAISAGEM[n]; ESPERA.push(im.decode().then(() => { t.image = im; t.needsUpdate = true; }));
 }
 // a pintura em unidades da tela: x de -1200 a 1200, y de 2950 (céu) a -2059 (rio lá embaixo)
 const VALE = { x: 1200, topo: 2950, pe: -2059, sol: [-665, 2381], cachoeira: [705, 1405, 1700], chamines: [[-880, 1815], [-555, 1776], [-626, -845]] };
 // quanto a serra acompanha a câmera: é isso que faz ela parecer longe
+// a metade de baixo começa um pouco antes do meio, para as duas se emendarem
+const METADE_DE_BAIXO = 1860 / 3840;
 const LONGE = `uniform vec2 uCam; vec2 longe(vec2 p){ float d=smoothstep(1150.,2300.,p.y); return p+vec2(uCam.x*.22,(uCam.y-900.)*.1)*d; }`;
 
 class Paisagem {
@@ -20,42 +22,52 @@ class Paisagem {
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; ix.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setAttribute("rio", new T.Float32BufferAttribute(rio, 1)); g.setIndex(ix);
     por(g, new T.ShaderMaterial({
-      uniforms: { ...base, tex: { value: ARTE_PAISAGEM.img }, mapa: { value: ARTE_PAISAGEM.mapa } }, depthTest: false, depthWrite: false,
+      uniforms: { ...base, alto: { value: ARTE_PAISAGEM.alto }, baixo: { value: ARTE_PAISAGEM.baixo }, ceu: { value: ARTE_PAISAGEM.ceu }, mapa: { value: ARTE_PAISAGEM.mapa } }, depthTest: false, depthWrite: false,
       vertexShader: `attribute float rio; uniform vec3 uX,uY; varying vec2 vUv,vP; varying float vRio; ${LONGE} void main(){ vUv=uv; vP=position.xy; vRio=rio; vec2 q=longe(position.xy); ${NO_LUGAR} }`,
-      fragmentShader: `uniform sampler2D tex,mapa; uniform float uT,uNoite; uniform vec2 uRaj[3]; varying vec2 vUv,vP; varying float vRio;
+      fragmentShader: `uniform sampler2D alto,baixo,ceu,mapa; uniform float uT,uNoite; uniform vec2 uRaj[3]; varying vec2 vUv,vP; varying float vRio;
         float azar(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
         float nevoa(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(azar(i),azar(i+vec2(1,0)),f.x),mix(azar(i+vec2(0,1)),azar(i+vec2(1,1)),f.x),f.y); }
+        // a pintura em duas metades: a de cima tem o dobro de pontos
+        vec3 pinta(vec2 u){ float v=1.-u.y; vec3 a=texture2D(alto,vec2(u.x,1.-v*2.)).rgb, b=texture2D(baixo,vec2(u.x,1.-(v-${METADE_DE_BAIXO})/${(1 - METADE_DE_BAIXO)})).rgb; return mix(a,b,smoothstep(.487,.498,v)); }
+        // as nuvens sozinhas: a pintura menos o céu limpo. Vão embora por um lado e voltam pelo outro, espelhadas, sem emenda
+        vec3 limpo(vec2 u){ return texture2D(ceu,vec2(u.x,1.-(1.-u.y)*3840./520.)).rgb; }
+        vec3 nuvem(vec2 p){ float x=abs(mod(p.x+1200.,4800.)-2400.); vec2 u=vec2(1.-x/2400.,(p.y+2059.)/5009.);
+          float k=smoothstep(.06,.3,texture2D(mapa,u).b)*smoothstep(105.,150.,length(vec2(u.x*2400.-1200.,p.y)-vec2(${VALE.sol.map(v => v + ".").join(",")})))*smoothstep(2940.,2925.,p.y);
+          return (pinta(u)-limpo(u))*k; }
         void main(){
           vec3 m=texture2D(mapa,vUv).rgb; vec2 P=vP, K=vec2(1./2400.,1./5009.), S=P-vec2(${VALE.sol.map(v => v + ".").join(",")}); float ds=length(S);
           vec3 c;
-          if(m.b>.02&&P.y>2200.){ // céu: a mesma pintura anda devagar para o lado, em duas passadas que se revezam
-            float f=uT/46., a=fract(f), b=fract(f+.5), k=m.b*smoothstep(110.,300.,ds); vec2 ga=vec2((a-.5)*170.*k,0.)*K, gb=vec2((b-.5)*170.*k,0.)*K;
-            c=mix(texture2D(tex,vUv-ga).rgb,texture2D(tex,vUv-gb).rgb,abs(a-.5)*2.);
+          if(m.b>.02&&P.y>2200.){ // céu: o fundo fica, o sol também, e as nuvens passam em duas alturas, cada uma no seu passo
+            c=limpo(vUv)+(azar(P)-.5)*.008; float disco=smoothstep(97.,93.,ds); c=mix(c,vec3(1.,.95,.60),disco);
+            vec2 onda=vec2(5.*sin(uT*.21+P.y*.02),3.*sin(uT*.27+P.x*.011));
+            vec3 perto_=nuvem(P+onda+vec2(-uT*13.,0.)), alta=nuvem(vec2(P.x*1.7+900.-uT*9.,2950.-(2950.-P.y)*1.45+onda.y));
+            c+=(perto_+alta*.55*(1.-min(1.,length(perto_)*5.)))*(1.-disco*.45);
+            c=mix(pinta(vUv),c,smoothstep(.02,.14,m.b));
             float luz=dot(c,vec3(.3,.59,.11)); vec3 n=mix(vec3(.98,.70,.62),vec3(.50,.52,.60),smoothstep(2230.,2800.,P.y))+(luz-.68)*.35*smoothstep(150.,420.,ds);
             c=mix(c,n,uNoite*max(smoothstep(.02,.3,m.b),smoothstep(.52,.68,luz)));
           } else {
             float r=0.; for(int i=0;i<3;i++){ float d=uRaj[i].x-(P.x+700.)/430.; r+=uRaj[i].y*(d<0.?exp(d*3.2):exp(-d*.95)); }
-            float perto=1.-smoothstep(1100.,2100.,P.y)*.75; vec2 d=vec2(0.);
-            d+=m.g*perto*(1.+r*1.6)*vec2(1.7*sin(uT*1.5-P.x*.013+P.y*.021)+.8*sin(uT*3.1+P.x*.043-P.y*.037),.8*sin(uT*1.9+P.x*.031));
+            float perto=1.-smoothstep(1100.,2100.,P.y)*.5, onda=.5+.5*sin(P.x*.0052+P.y*.0021-uT*.62+sin(P.x*.0017)*2.), rajada=onda*onda*onda; vec2 d=vec2(0.);
+            d+=m.g*perto*(.8+r*1.6+rajada*1.7)*vec2(1.7*sin(uT*1.5-P.x*.013+P.y*.021)+.8*sin(uT*3.1+P.x*.043-P.y*.037),.8*sin(uT*1.9+P.x*.031));
             // rio: riscos de luz que descem com a corrente; na cachoeira, mais depressa e mais juntos
             float q=m.r*smoothstep(1395.,1440.,P.y)*step(P.y,1730.), l=P.x-vRio;
             d+=m.r*vec2(2.6*sin(uT*2.1+P.y*.05+l*.04),1.6*sin(uT*1.7+l*.07));
-            c=texture2D(tex,vUv+d*K).rgb;
+            c=pinta(vUv+d*K);
             if(m.r>.03){
               float v=P.y+uT*mix(62.,330.,q), e=mix(16.,7.,q), w=nevoa(vec2(l/e+sin(v*.011)*1.1,v/mix(74.,96.,q))), w2=nevoa(vec2(l/(e*.62)+7.,(v+uT*20.)/52.+3.));
               float risco=smoothstep(.62,.86,w)*.6+smoothstep(.76,.94,w2)*.7, brilho=pow(nevoa(vec2(P.x/6.,P.y/4.)+vec2(uT*.9,-uT*.6)),9.);
               c+=m.r*(vec3(.55,.62,.5)*risco*mix(.42,.75,q)+vec3(1.,.9,.62)*brilho*1.3*(1.-uNoite*.5)); c*=1.-m.r*.1*smoothstep(.45,.15,w);
             }
-            c*=1.+m.g*perto*(.05*sin(uT*1.6-P.x*.012)+.14*min(r,1.)*(.5+.5*sin(uT*2.3+P.x*.02)));
+            c*=1.+m.g*perto*(.05*sin(uT*1.6-P.x*.012)+.14*min(r,1.)*(.5+.5*sin(uT*2.3+P.x*.02))+.13*rajada*(1.-uNoite*.6));
             // sombra de nuvem passeando pelos morros
-            float o=smoothstep(.46,.74,nevoa(vec2(P.x/520.-uT*.022,P.y/240.+3.))); c*=mix(vec3(1.),vec3(.80,.78,.92),o*smoothstep(1050.,1450.,P.y)*(1.-uNoite)*.75);
+            float o=smoothstep(.46,.74,nevoa(vec2(P.x/520.-uT*.055,P.y/240.+3.))); c*=mix(vec3(1.),vec3(.74,.71,.88),o*smoothstep(1050.,1450.,P.y)*(1.-uNoite)*.75);
           }
           // à noite a água e as serras perdem a cor de tarde
           { float q=dot(c,vec3(.3,.59,.11)); c=mix(c,vec3(q)*vec3(.92,.95,1.05),uNoite*max(m.r*.62,smoothstep(1750.,2250.,P.y)*(1.-smoothstep(.0,.2,m.b))*.45)); }
           // bruma dourada entre as serras e raios do sol
-          float b=smoothstep(1880.,2060.,P.y)*(1.-smoothstep(2120.,2330.,P.y)), z=nevoa(vec2(P.x/330.-uT*.03,P.y/95.))*.6+nevoa(vec2(P.x/140.+uT*.045,P.y/60.+9.))*.4;
-          c=mix(c,mix(vec3(1.,.83,.70),vec3(.60,.62,.95),uNoite),b*smoothstep(.34,.8,z)*.6);
-          float g=atan(S.y,S.x), raio=nevoa(vec2(g*5.+uT*.05,1.))*.6+nevoa(vec2(g*11.-uT*.07,4.))*.4;
+          float b=smoothstep(1880.,2060.,P.y)*(1.-smoothstep(2120.,2330.,P.y)), z=nevoa(vec2(P.x/330.-uT*.075,P.y/95.+.3*sin(uT*.1)))*.6+nevoa(vec2(P.x/140.+uT*.1,P.y/60.+9.))*.4;
+          c=mix(c,mix(vec3(1.,.83,.70),vec3(.60,.62,.95),uNoite),b*smoothstep(.34,.8,z)*.72);
+          float g=atan(S.y,S.x), raio=nevoa(vec2(g*5.+uT*.09,1.))*.6+nevoa(vec2(g*11.-uT*.13,4.))*.4;
           c+=(1.-uNoite)*(vec3(1.,.66,.26)*exp(-ds/330.)*(.30+.05*sin(uT*.8))+vec3(1.,.72,.34)*smoothstep(.42,.85,raio)*exp(-ds/640.)*smoothstep(80.,170.,ds)*.34);
           gl_FragColor=vec4(c,1.); }`,
     }), -10);

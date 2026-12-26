@@ -33,7 +33,7 @@ const Trilha = {
     // duas metades: a perna da direita nasce mais atrás, e o Tiro passa no meio
     const r = j.em_pe("portal", P.x + k, P.z + k, P.w, { quina: .512, us: [0, .2, .4, .512], vs: [0, .16, .34, 1], id, jeito: copa });
     j.em_pe("portal", P.x + k, P.z + k, P.w, { quina: .512, frente: 5 - .095 * h * 1.414, us: [.512, .6, .8, 1], vs: [0, .16, .34, 1], id, jeito: copa });
-    j.alvo("planta", { x: r.x, y: r.y + h * .62, w: P.w, h: h * .38 }, { id, petala: "folha", x0: P.x, y0: h * .85, z0: P.z, grande: P.w * .8 });
+    j.alvo("planta", { x: r.x, y: r.y + h * .62, w: P.w, h: h * .38 }, { id, petala: "folha", x0: P.x, y0: h * .85, z0: P.z, grande: P.w * .8, portal: 1 });
     const L = POSTES.length + 2; [.331, .698].forEach((u, i) => j.alvo("poste", { x: r.x + u * P.w - 24, y: r.y + .42 * h, w: 48, h: 62 }, { lampada: L + i }));
     // lampiões: onde a luz fica na tela e onde ela bate no chão
     const luz = (u, v, pe, R) => { const [x, z] = noMundo(r.x + u * P.w, r.y + pe * h); return { x, z, h: (1 - v - pe) * h, r: R, k: .9, dia: 1 }; };

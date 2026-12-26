@@ -209,6 +209,8 @@ class Jardim {
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([i, j], k) => { p.set([x + (X.x * i + Y.x * j) * r, y + Y.y * j * r, z + (X.z * i + Y.z * j) * r], n * 12 + k * 3); q.set([a, b, c, forca], n * 16 + k * 4); });
   }
   // acende ou apaga tudo, um lampião de cada vez, a partir do que foi tocado
+  // muda de uma vez, sem o acender aos poucos: usado quando a praça está escondida
+  clarear(v) { this.querNoite = this.noite = v ? 1 : 0; this.relogio = 0; for (const l of this.lampadas) { l.espera = -1; l.a = this.querNoite; } }
   anoitecer(de = 0) {
     this.querNoite = this.querNoite ? 0 : 1; this.relogio = 0; const o = this.lampadas[de] || this.lampadas[0];
     this.lampadas.forEach(l => l.espera = (this.querNoite ? .35 : .05) + Math.hypot(l.x - o.x, l.z - o.z) / (this.querNoite ? 520 : 1300)); navigator.vibrate?.(10);

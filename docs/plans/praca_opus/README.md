@@ -177,3 +177,25 @@ passeio do Tiro (`tiro.js`) ganhou a estrada e ideias novas na trilha.
 Conferido em Chrome no tamanho de celular (390×844 e 360×640): toque real no lampião, os quatro cantos da vista arrastando com o
 dedo e o Tiro andando sozinho por 400 segundos simulados, sem erro. O desenho no iPhone não foi medido, e a página ficou 2,3 MB
 mais pesada.
+
+## A fonte que abre de perto, os lugares óbvios e o fundo nítido
+
+Pedido do Vitor (26/12/2026, 14:19): "ao clicar na fonte, meio que a imagem ia para aquela outra animação que você tinha feito [...]
+reaproveitando tudo, sem refazer nada"; "tem que ficar mais claro onde é a entrada da natureza, o portão, que essas coisas são
+clicáveis [...] não quero mexer na arte"; "o fundo lá atrás, só achei que ficou meio embaçado [...] botar um pouquinho de movimento".
+
+**Fonte de perto.** Tocar na fonte leva a câmera até ela, um clarão dourado com pétalas passa e a primeira prévia aparece no lugar,
+com as duas fontes no mesmo ponto da tela. Nada foi redesenhado: `planta/montar_fonte.py` copia `previa/` para dentro da página (as
+cópias ficam fora do git; rode-o depois de baixar o projeto ou de mudar a prévia). `planta/pagina/perto.js` conduz a ida e a volta. A
+arte de perto só carrega depois que a praça já abriu, e a noite passa de uma para a outra.
+
+**Lugares óbvios.** `planta/pagina/chamas.js`: balãozinho com pulinhos em cima da fonte, do portão ("Passear") e da trilha, e uma luz
+dourada que abre no chão. Fora da tela, o balão vira uma seta na beirada, só quando o lugar está perto. O desenho não mudou.
+
+**Fundo.** A metade de cima da pintura foi aumentada duas vezes (`fonte/paisagem_alto.webp`, SeedVR2 no Scenario, 3 créditos; 113
+nesta conversa) e entra como imagem própria. `preparar_paisagem.py` calcula também o céu sem nuvens: a pintura menos esse céu dá só as
+nuvens, que agora passam andando em duas alturas enquanto o sol e a serra ficam. O vento atravessa a mata em ondas, a neblina e as
+sombras das nuvens andam mais, e os raios do sol giram devagar.
+
+Conferido em Chrome em 390×844 e 360×640, com toques de verdade nos três balões e em Voltar, de dia e de noite, sem erro. O iPhone
+não foi medido. A página ficou 1,2 MB mais pesada na abertura; a fonte de perto são mais 5 MB, baixados depois.
