@@ -11676,6 +11676,17 @@ func from_dict(data: Dictionary) -> void:
 	_changed()
 
 
+## O Caderno do Tiro mostrou estas coisas (entraram com cor na folha). `opening` = foi a tela que abriu.
+func see_in_notebook(ids: Array, opening: bool = false) -> void:
+	for id: String in ids:
+		notebook.shown[id] = true
+	if opening:
+		notebook.opened += 1
+		notebook.quiet = false
+	if opening or not ids.is_empty():
+		_changed()
+
+
 ## Save de antes do Caderno do Tiro: conhece o que os contadores provam que já passou pela mão, e nada disso vira novidade.
 func _seed_notebook() -> void:
 	for id: String in Database.items:

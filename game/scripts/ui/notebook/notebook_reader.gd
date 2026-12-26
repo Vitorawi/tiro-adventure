@@ -53,12 +53,12 @@ func pose(which: String) -> void:
 
 ## Reage e volta sozinho ao que estava fazendo.
 func react(which: String, ms: float = 1500.0, hop: bool = true) -> void:
+	if Motion.reduced:
+		return
 	pose(which)
 	if hop:
 		anim.run("hop", 460, _hop, HomeAnim.LINEAR)
 	anim.stop("back")
-	if Motion.reduced:
-		return
 	anim.run("back", ms, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0, func() -> void: pose(resting))
 
 

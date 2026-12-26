@@ -312,6 +312,8 @@ func set_open(p: float) -> void:
 	if _cover != null:
 		_cover.visible = p <= 0.5
 		_cover.transform = Transform2D(Vector2(maxf(0.001, cos(p * PI)), -0.16 * sin(p * PI)), Vector2(0, 1), Vector2(SPINE, 0))
+	for half: Node2D in [_left, _right]:  # a fitinha do meio só desce quando o livro se abre
+		(half.get_node("Window") as Control).size.y = size.y - 18.0 * clampf(2.0 - p * 2.0, 0.0, 1.0)
 	(get_node("Shadow") as Panel).position.x = 8.0 if p > 0.5 else SPINE
 	(get_node("Shadow") as Panel).size.x = (WIDE - 16.0) if p > 0.5 else WIDE - SPINE - 6.0
 	var rest := maxf(0.0, 1.0 - p * 5.0)
@@ -337,11 +339,13 @@ func _build_cover() -> void:
 	add_child(_cover)
 	var tall_box := size.y - 18.0
 	var w := WIDE - SPINE
-	PlayBox.wood(NotebookKit.group(_cover, "Wood", Rect2(0, 0, w, tall_box)))
-	NotebookKit.fill(_cover, NotebookKit.fade("crease", [Color(0.2, 0.07, 0.0, 0.0), Color(0.2, 0.07, 0.0, 0.42), Color(1.0, 0.8, 0.5, 0.25), Color(1, 0.8, 0.5, 0)], [0.0, 0.4, 0.6, 1.0], Vector2(0, 0.5), Vector2(1, 0.5)),
+	var face := NotebookKit.group(_cover, "Face", Rect2(0, 0, w, tall_box))
+	PlayBox.wood(NotebookKit.group(face, "Wood", Rect2(0, 0, w, tall_box)))
+	NotebookKit.fill(face, NotebookKit.fade("crease", [Color(0.2, 0.07, 0.0, 0.0), Color(0.2, 0.07, 0.0, 0.42), Color(1.0, 0.8, 0.5, 0.25), Color(1, 0.8, 0.5, 0)], [0.0, 0.4, 0.6, 1.0], Vector2(0, 0.5), Vector2(1, 0.5)),
 		Rect2(17, 10, 12, tall_box - 20.0), "Crease")
-	NotebookKit.text(_cover, "Caderno\ndo Tiro", Rect2(30, tall_box * 0.17, w - 46.0, 50), [22], Color8(255, 233, 189), "Title", 2, 0, Color8(74, 32, 9), 5)
-	var disc := NotebookKit.pic(_cover, KitchenFx.art("res://assets/sprites/ui/recipe_book/rb_tab.png"), Rect2(w / 2.0 + 6.0 - 38.0, tall_box * 0.64 - 38.0, 76, 76), "Disc")
+	for i: int in 2:
+		NotebookKit.text(face, ["Caderno", "do Tiro"][i], Rect2(30, tall_box * 0.17 + 25.0 * i, w - 46.0, 28), [23], Color8(255, 233, 189), "Title%d" % i, 1, 0, Color8(74, 32, 9), 5)
+	var disc := NotebookKit.pic(face, KitchenFx.art("res://assets/sprites/ui/recipe_book/rb_tab.png"), Rect2(w / 2.0 + 6.0 - 38.0, tall_box * 0.64 - 38.0, 76, 76), "Disc")
 	NotebookKit.pic(disc, KitchenFx.art("res://assets/sprites/ui/day/paw_gold.png"), Rect2(17, 15, 42, 42), "Paw")
 
 

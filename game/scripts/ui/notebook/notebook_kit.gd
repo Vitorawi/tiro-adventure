@@ -63,8 +63,10 @@ static func paper(color: Color, radius: int, border: Color = Color.TRANSPARENT, 
 ## Texto na maior letra de `sizes` que couber. `align`: -1 esquerda, 0 meio, 1 direita. `edge` = contorno.
 static func text(host: Node, value: String, box: Rect2, sizes: Array[int], color: Color, node_name: String = "Text", lines: int = 1,
 		align: int = 0, outline: Color = Color.TRANSPARENT, edge: int = 0) -> Label:
-	var label := HomeUi.text(host, value, box, sizes[0], color, outline, edge, node_name)
-	label.set_meta("plan", HomeText.fit(label, value, box.size.x, sizes, lines))
+	var label := HomeUi.text(host, "", box, sizes[0], color, outline, edge, node_name)  # vazio: a frase inteira alargaria a caixa
+	var plan := HomeText.fit(label, value, box.size.x, sizes, lines)
+	label.set_meta("plan", plan)
+	label.theme = HomeUi.theme(int(plan.px), color, outline, edge)  # fora da árvore o ajuste do tamanho perde a cor
 	label.position = box.position
 	label.size = box.size
 	label.horizontal_alignment = [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_CENTER, HORIZONTAL_ALIGNMENT_RIGHT][align + 1]
@@ -78,7 +80,7 @@ static func wide(value: String, px: int) -> float:
 ## Área de toque que afunda. Deixa o gesto passar para quem está embaixo (o livro vira a folha com o dedo em cima de um
 ## botão); quem está sendo arrastado não conta como toque.
 static func tap(host: Node, node_name: String, box: Rect2, action: Callable) -> Button:
-	var button := BagUi.plain_button(Callable())
+	var button := BagUi.plain_button(func() -> void: pass)
 	button.name = node_name
 	button.custom_minimum_size = Vector2.ZERO
 	button.position = box.position
@@ -139,7 +141,9 @@ static func go(host: Node, value: String, box: Rect2, action: Callable, node_nam
 	plate.position = Vector2(-4.0, -3.0) * k
 	button.add_child(plate)
 	var tall := box.size.y > 44.0
-	var sizes: Array[int] = [19, 18, 17, 16] if tall else [16, 15, 14, 13]
+	var sizes: Array[int] = [16, 15, 14, 13]
+	if tall:
+		sizes = [19, 18, 17, 16]
 	text(button, value, Rect2(10, -2, box.size.x - 20, box.size.y), sizes, Color8(255, 251, 233), "Caption", 1, 0, Color8(138, 69, 8), 5)
 	return button
 

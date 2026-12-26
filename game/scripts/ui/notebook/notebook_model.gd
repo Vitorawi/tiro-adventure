@@ -139,15 +139,12 @@ static func count(place_id: String) -> Vector2i:
 
 
 static func mark_shown(ids: Array) -> void:
-	for id: String in ids:
-		GameState.notebook.shown[id] = true
+	GameState.see_in_notebook(ids)
 
 
-## Primeira vez num save de antes do caderno: tudo o que ele já conhecia entra colorido, sem festa.
-static func settle() -> void:
-	if GameState.notebook.quiet:
-		mark_shown(fresh())
-		GameState.notebook.quiet = false
+## O caderno abriu. Primeira vez num save de antes dele: tudo o que já conhecia entra colorido, sem festa.
+static func note_opened() -> void:
+	GameState.see_in_notebook(fresh() if GameState.notebook.quiet else [], true)
 
 
 # --- Nome e desenho --------------------------------------------------------------------------
@@ -181,7 +178,7 @@ static func picture(id: String) -> Texture2D:
 
 
 static func face(npc: String) -> Texture2D:
-	return BagModel.face(npc)
+	return load(DIR + "part_tiro.png") if npc == "tiro" else BagModel.face(npc)
 
 
 ## "mission:sprout", "book:greenhouse", "item:wood", "friend:pipoca", "station:atelier" ou "market:...".
@@ -317,9 +314,31 @@ static func _clothes_origins(plain: String) -> Array[Dictionary]:
 			if plain in Database.finds.sets[key].get("rewards", {}).get("collections", []):
 				found.append(_origin("mound", Places.goal_target({"type": "stat", "key": "find:" + str(Database.finds.sets[key].world)}), str(Database.finds.sets[key].name)))
 				break
+	if plain == "week_chef_hat":  # a nona habilidade de cozinheiro
+		found.append(_origin("stove", {"world": "house", "place": "stove"}, "Nível máximo", [], "Cozinheiro"))
 	if found.is_empty():
-		found.append(_origin("gift", {"screen": "tasks"}, "", [], "Prêmio", icon("mission:gift")))
+		for quest_id: String in Database.routines.weekly.missions:
+			var week: Dictionary = Database.routines.weekly.missions[quest_id]
+			if plain in week.get("rewards", {}).get("collections", []):
+				var asker := str(week.get("npc", "bloblo"))
+				found.append(_origin("gift", {"screen": "tasks"}, "Pedido da semana", [], BagModel.who(asker), face(asker)))
+				break
 	return _open_first(found)
+
+
+## Coleção de tesouros completa com o prêmio esperando; "" quando não há.
+static func prize(place_id: String = "tesouros") -> String:
+	if place_id == "tesouros":
+		for id: String in Database.finds.sets:
+			if id not in GameState.finds.claimed_sets and GameState.find_set_progress(id) >= Database.finds.sets[id].items.size():
+				return id
+	return ""
+
+
+## "O Feirante" vira "do Feirante"; "A vovó", "da vovó".
+static func of(who: String) -> String:
+	if who.begins_with("O "): return "do " + who.substr(2)
+	return "da " + who.substr(2) if who.begins_with("A ") else ("de " + who if who != "" else "")
 
 
 static func _open_first(list: Array[Dictionary]) -> Array[Dictionary]:

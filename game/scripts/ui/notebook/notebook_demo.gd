@@ -34,7 +34,10 @@ func _init(which: String = "plantar", box: Vector2 = Vector2(308, 180)) -> void:
 	add_child(anim)
 
 
+## Uma vez só por folha: quem espera a vez é sempre a mesma demonstração (duas juntas misturariam os passos).
 func play() -> void:
+	if _run > 0:
+		return
 	_run += 1
 	var mine := _run
 	while mine == _run and is_inside_tree():

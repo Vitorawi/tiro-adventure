@@ -103,6 +103,11 @@ func _build_place() -> void:
 	var name := str(data.name)
 	_tag = _text(name, Rect2(12, tall - 61, 138, 30), [25, 23, 21], NotebookKit.INK, "PlaceName", 1, -1, 7)
 	_count_pill(have)
+	var prize := NotebookModel.prize(view.id)
+	if prize != "":
+		var button := NotebookKit.go(sides[1], "Pegar prêmio", _at(Rect2(156, tall - 45, 142, 40)), func() -> void: act.emit("claim", prize))
+		button.name = "ClaimFind_" + prize
+		return
 	var wide_go := minf(138.0, 38.0 + NotebookKit.wide(str(data.go.text), 16) + 10.0)
 	_go(str(data.go.text), Rect2(298 - wide_go, tall - 43, wide_go, 38), data.go.to, NotebookModel.closed(data.go.to))
 
@@ -201,7 +206,10 @@ func _build_item() -> void:
 	_tap("FigureTap", Rect2(spot - Vector2.ONE * wide / 2.0, Vector2.ONE * wide), func() -> void:
 		NotebookKit.squash(holder)
 		act.emit("poke", spot))
-	_text(name, Rect2(5, spot.y + wide / 2.0, 144, 42 if long else 24), [16, 15, 14] if long else [19, 18], NotebookKit.INK, "ItemName", 2 if long else 1)
+	var letters: Array[int] = [19, 18]
+	if long:
+		letters = [16, 15, 14]
+	_text(name, Rect2(5, spot.y + wide / 2.0, 144, 42 if long else 24), letters, NotebookKit.INK, "ItemName", 2 if long else 1)
 	if words != "":
 		var w := NotebookKit.wide(words, 14) + 22.0
 		var pill := NotebookKit.panel(sides[0], Rect2(77 - w / 2.0, tall - 28, w, 23), NotebookKit.paper(Color8(111, 174, 53), 12, Color8(255, 250, 232), 2), "HavePill")
@@ -277,8 +285,9 @@ func _origin_row(y: float, a: float, way: Dictionary, count: int) -> void:
 	var name := str(way.name)
 	var note := str(way.note) if str(way.kind) != "person" and _note_fits(way, count) else ""
 	if str(way.kind) == "gift":
-		note = "de " + name
-		name = "Presente"
+		if note == "":
+			note = NotebookModel.of(name)
+			name = "Presente"
 	if note == "":
 		NotebookKit.text(box, name, Rect2(x, 0, w, a), [16, 15, 14, 13], NotebookKit.INK, "OriginName", 2, -1)
 	else:
@@ -400,7 +409,7 @@ static func _trick_closed(lesson: bool, target: Dictionary) -> String:
 
 
 func _build_day() -> void:
-	var entries := GameState.growth.diary
+	var entries := NotebookTray.diary()
 	var entry: Dictionary = entries[clampi(int(view.id), 0, entries.size() - 1)] if not entries.is_empty() else {}
 	var side := minf(96.0, tall - 60.0)
 	var photo := NotebookKit.group(sides[0], "Photo", Rect2(77 - side / 2.0 - 9.0, 12, side + 18.0, side + 34.0))
@@ -409,7 +418,8 @@ func _build_day() -> void:
 	NotebookKit.panel(photo, Rect2(9, 9, side, side), NotebookKit.paper(Color8(216, 236, 214), 5), "Sky")
 	NotebookKit.pic(photo, day_picture(entry), Rect2(9 + side * 0.09, 9 + side * 0.09, side * 0.82, side * 0.82), "DayPicture")
 	NotebookKit.text(photo, day_when(entry), Rect2(4, side + 9.0, side + 10.0, 22), [14, 13, 12], NotebookKit.LIGHT, "DayWhen")
-	_text(str(entry.get("text", "As lembranças dele vão aparecer aqui.")), Rect2(164, 10, 134, tall - 20), [19, 18, 17, 16, 15, 14], NotebookKit.INK, "DayText", 5)
+	var words := str(entry.get("text", "As lembranças dele vão aparecer aqui."))
+	_text(words.left(1).to_upper() + words.substr(1), Rect2(164, 10, 134, tall - 20), [19, 18, 17, 16, 15, 14], NotebookKit.INK, "DayText", 5)
 	_tap("PhotoTap", Rect2(20, 10, 114, tall - 20), func() -> void:
 		NotebookKit.squash(photo)
 		act.emit("say", NotebookModel.line("diary")))

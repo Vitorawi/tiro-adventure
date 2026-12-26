@@ -1,0 +1,270 @@
+extends SceneTree
+## Capturas e filme do Caderno do Tiro (`NotebookScreen`). NÃO é teste da suíte, mas FALHA (código 1) se a tela sair torta.
+## Rodar SEM --headless, na resolução desejada:
+##   godot --path game --resolution 360x780 --fixed-fps 60 -s res://tests/caderno_shots.gd -- --out=caderno [--only=mundo,tiro]
+## Partes: comeco, mundo, novidade, tiro, ajuda. Com --movie depois do --, grava os quadros de uma
+## visita inteira em <out>/filme/ (monte com tools/quadros_video.py). Não grava o save pessoal.
+
+var state: Node
+var main: Control
+var folder := "res://../build/screenshots/caderno/"
+var only: Array[String] = []
+var movie := false
+var recording := false
+var frames := 0
+var finger: Panel
+var failures := 0
+var current := ""
+
+
+func _initialize() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			folder = "res://../build/screenshots/%s/" % arg.trim_prefix("--out=")
+		elif arg.begins_with("--only="):
+			only.assign(arg.trim_prefix("--only=").split(","))
+		elif arg == "--movie":
+			movie = true
+	_run.call_deferred()
+	create_timer(300.0).timeout.connect(func() -> void:
+		push_error("CADERNO SHOTS: tempo excedido em " + current)
+		quit(1))
+
+
+func _fail(message: String) -> void:
+	failures += 1
+	push_error("CADERNO SHOTS [%s]: %s" % [current, message])
+
+
+func screen() -> Control:
+	return main.find_child("NotebookScreen", true, false) as Control
+
+
+func part(node_name: String) -> Control:
+	return screen().find_child(node_name, true, false) as Control
+
+
+## Fora do filme, os quadros do meio não são desenhados (só valem com `--fixed-fps`): fica bem mais rápido.
+func wait(seconds: float) -> void:
+	RenderingServer.render_loop_enabled = movie
+	await create_timer(seconds).timeout
+
+
+func shot(shot_name: String, before: float = 0.3) -> void:
+	current = shot_name
+	await wait(before)
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var path := ProjectSettings.globalize_path(folder)
+	DirAccess.make_dir_recursive_absolute(path)
+	var image := root.get_texture().get_image()
+	image.save_png(path + "%dx%d_%s.png" % [image.get_width(), image.get_height(), shot_name])
+	_audit()
+
+
+## Nada de botão fora da tela nem de texto cortado.
+func _audit() -> void:
+	if screen() == null:
+		return
+	var view := Rect2(Vector2.ZERO, screen().size)
+	for node: Node in screen().find_children("*", "Label", true, false):
+		var label := node as Label
+		if not label.is_visible_in_tree() or label.text == "" or label.modulate.a < 0.1:
+			continue
+		var font := label.get_theme_font("font")
+		var px := label.get_theme_font_size("font_size")
+		if label.autowrap_mode == TextServer.AUTOWRAP_OFF and font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x + 1.5:
+			_fail("texto maior que o lugar: %s (%s)" % [label.text, label.get_parent().name])
+		var box := label.get_global_transform() * Rect2(Vector2.ZERO, label.size)
+		if (box.position.x < -1.0 or box.end.x > view.end.x + 1.0) and box.intersects(view) and not _clipped(label):
+			_fail("texto saindo da tela: %s" % label.text)
+
+
+## Dentro de uma fileira ou caixa que rola, passar da beirada é o normal.
+func _clipped(node: Node) -> bool:
+	var up := node.get_parent()
+	while up is Control and up != screen():
+		if (up as Control).clip_contents:
+			return true
+		up = up.get_parent()
+	return false
+
+
+func tap(node: Control) -> void:
+	if node == null:
+		_fail("não achei onde tocar")
+		return
+	await touch(node.get_global_transform() * (node.size / 2.0))
+
+
+func touch(at: Vector2) -> void:
+	if finger != null:
+		finger.position = at - finger.size / 2.0
+		finger.show()
+		await wait(0.12)
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await wait(0.08 if movie else 0.03)
+	if finger != null:
+		finger.hide()
+
+
+func swipe(from: Vector2, to: Vector2, seconds: float = 0.35) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = from
+	press.global_position = from
+	root.push_input(press, true)
+	var steps := 12
+	for i in steps:
+		var move := InputEventMouseMotion.new()
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		move.position = from.lerp(to, (i + 1.0) / steps)
+		move.global_position = move.position
+		move.relative = (to - from) / steps
+		root.push_input(move, true)
+		if finger != null:
+			finger.position = move.position - finger.size / 2.0
+			finger.show()
+		await wait(seconds / steps)
+	press = press.duplicate()
+	press.pressed = false
+	press.position = to
+	press.global_position = to
+	root.push_input(press, true)
+	if finger != null:
+		finger.hide()
+
+
+func open(where: String = "") -> void:
+	load("res://scripts/ui/notebook/notebook_screen.gd").call("open", where)
+	await wait(3.4)
+
+
+func shut() -> void:
+	load("res://scripts/ui/notebook/notebook_screen.gd").call("close_current", true)
+	await process_frame
+
+
+func wants(which: String) -> bool:
+	return only.is_empty() or which in only
+
+
+func _hide_modals() -> void:
+	for member: String in ["_celebration", "_welcome", "_walk_result", "_growth_ceremony"]:
+		var node: Variant = main.get(member)
+		if node is CanvasLayer:
+			(node as CanvasLayer).hide()
+	var intro: Variant = main.get("_intro")
+	if is_instance_valid(intro) and (intro as Node).is_inside_tree():
+		(intro as Node).queue_free()
+	main.set("_modal_queue", [] as Array[Callable])
+
+
+func _run() -> void:
+	var saver: Node = root.get_node("SaveManager")
+	root.get_node("Events").state_changed.disconnect(Callable(saver, "_schedule_save"))
+	for child: Node in saver.get_children():
+		if child is Timer:
+			child.queue_free()
+	saver.set("_save_path", str(load("res://scripts/util/build_info.gd").call("data_dir")) + "caderno_shots_descartavel.json")
+	state = root.get_node("GameState")
+	Motion.reduced = false
+	state.call("reset")
+	state.get("progress").seen["intro"] = true
+	if wants("comeco") and not movie:
+		state.call("_mark_all_seen")
+		main = load("res://scenes/main/main.tscn").instantiate()
+		root.add_child(main)
+		await wait(1.0)
+		_hide_modals()
+		await open()
+		await shot("a_comeco")
+		shut()
+		main.queue_free()
+		await process_frame
+		state.call("reset")
+	state.call("dev_start_praca")
+	state.call("_mark_all_seen")
+	state.get("notebook").quiet = false
+	state.get("notebook").opened = 3
+	state.call("_seed_notebook")
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	await wait(1.0)
+	_hide_modals()
+	if movie:
+		await _movie()
+	else:
+		await _parts()
+	print("CADERNO SHOTS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+func _parts() -> void:
+	if wants("abrir"):
+		load("res://scripts/ui/notebook/notebook_screen.gd").call("open", "")
+		for t: float in [0.45, 0.3, 0.3, 0.3, 0.3]:
+			await shot("aa_abrir_%d" % Time.get_ticks_msec(), t)
+		shut()
+	if wants("mundo"):
+		await open("place:horta")
+		await shot("b_horta")
+		await tap(part("Card_carrot"))
+		await shot("c_cenoura", 2.0)
+		await tap(part("Card_wheat"))
+		await shot("d_trigo_a_lapis", 2.0)
+		for id: String in ["criacoes", "lagoa", "bancada", "natureza", "passeios", "vila", "feira", "tesouros", "presentes", "amigos"]:
+			var disc := part("Disc_" + id)
+			disc.emit_signal("pressed") if disc is Button else screen().call("_open_place", id)
+			await shot("e_" + id, 1.8)
+		shut()
+	if wants("tiro"):
+		await open("tiro")
+		await shot("t_truques")
+		screen().call("_open_group", "roupas")
+		await shot("t_roupas", 2.0)
+		screen().call("_open_group", "diario")
+		await shot("t_diario", 2.0)
+		shut()
+	if wants("ajuda"):
+		await open("help")
+		for i in 6:
+			screen().call("_open_help", i)
+			await shot("u_ajuda_%d" % i, 2.4)
+		shut()
+	if wants("novidade"):
+		_discover()
+		load("res://scripts/ui/notebook/notebook_screen.gd").call("open", "")
+		await shot("w_nova_1", 2.2)
+		for i in 5:
+			await shot("w_nova_%d" % (i + 2), 0.4)
+		screen().call("_open_place", "tesouros")
+		await shot("w_premio", 2.0)
+		await tap(part("ClaimFind_farm_set"))
+		await shot("w_premio_pego", 0.5)
+		await wait(4.0)
+		await tap(part("Notes").get_child(0) as Control)
+		await shot("w_bilhete", 1.6)
+		shut()
+
+
+## Coisas que ele acabou de achar, para ver a novidade chegar.
+func _discover() -> void:
+	state.get("inventory").call("add", "wheat", 2)
+	state.get("inventory").call("add", "stone", 3)
+	for id: String in ["old_horseshoe", "hen_feather", "grandma_button", "old_coin"]:
+		state.get("inventory").call("add", id, 1)
+		state.get("progress").stats["find_item:" + id] = 1
+
+
+func _movie() -> void:
+	pass

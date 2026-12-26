@@ -4,6 +4,7 @@
     {
       "id": "horta",
       "name": "Horta",
+      "of": "da Horta",
       "icon": "mission:sprout",
       "go": {
         "text": "Ir à horta",
@@ -26,6 +27,7 @@
     {
       "id": "criacoes",
       "name": "Criações",
+      "of": "das Criações",
       "icon": "mission:coop",
       "go": {
         "text": "Ver os bichos",
@@ -48,6 +50,7 @@
     {
       "id": "lagoa",
       "name": "Lagoa",
+      "of": "da Lagoa",
       "icon": "mission:pond",
       "go": {
         "text": "Ir pescar",
@@ -81,6 +84,7 @@
     {
       "id": "bancada",
       "name": "Bancada",
+      "of": "da Bancada",
       "icon": "mission:workbench",
       "go": {
         "text": "Ir à bancada",
@@ -100,6 +104,7 @@
     {
       "id": "natureza",
       "name": "Natureza",
+      "of": "da Natureza",
       "icon": "item:wood",
       "go": {
         "text": "Ir buscar",
@@ -118,6 +123,7 @@
     {
       "id": "passeios",
       "name": "Passeios",
+      "of": "dos Passeios",
       "icon": "mission:leash",
       "go": {
         "text": "Ir passear",
@@ -136,6 +142,7 @@
     {
       "id": "vila",
       "name": "Vila",
+      "of": "da Vila",
       "icon": "mission:mill",
       "go": {
         "text": "Ir à Vila",
@@ -157,6 +164,7 @@
     {
       "id": "feira",
       "name": "Feira",
+      "of": "da Feira",
       "icon": "mission:stall",
       "go": {
         "text": "Ir às compras",
@@ -175,6 +183,7 @@
     {
       "id": "tesouros",
       "name": "Tesouros",
+      "of": "dos Tesouros",
       "icon": "mission:mound",
       "go": {
         "text": "Ir farejar",
@@ -200,6 +209,7 @@
     {
       "id": "presentes",
       "name": "Presentes",
+      "of": "dos Presentes",
       "icon": "mission:gift",
       "go": {
         "text": "Ver o Tiro",
@@ -217,6 +227,7 @@
     {
       "id": "amigos",
       "name": "Amigos",
+      "of": "dos Amigos",
       "icon": "friend:pipoca",
       "go": {
         "text": "Ir à Praça",
@@ -422,6 +433,7 @@
     }
   },
   "names": {},
+  "short": {"sweet_potato": "Batata doce", "accessory_set": "Acessórios", "#miner_helmet": "Capacete", "#bow_tie": "Gravata borboleta", "#explorer_backpack": "Mochilinha", "#sponge_uniform": "Uniforme", "#sponge_hat": "Chapéu do Siri", "#community_ribbon": "Lenço da turma"},
   "leave_out": ["gororoba"],
   "not_dishes": ["bait_dough", "herb_shampoo"],
   "bait_zone": {
