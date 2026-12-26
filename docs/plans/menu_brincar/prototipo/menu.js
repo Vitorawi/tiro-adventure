@@ -1,13 +1,13 @@
-// Protótipo dos menus de brincar e de truques. Tudo em 360 x 780, como no jogo.
-// Quatro quadros grandes e vivos na tela: tocar num deles já começa.
-// ?t=segundos&menu=nina congela um quadro, para tirar foto.
-const W = 360, H = 780, TABS = 697, G = 470, INK = "#5b3417";
+// Protótipo do menu de brincar e de truques. Tudo em 360 x 780, como no jogo.
+// É um menu rápido: toca no quintal (ou no palco, ou na Nina), a caixa sobe e o mapa continua à vista.
+// ?t=segundos&cena=quintal|palco|nina congela um quadro, para tirar foto.
+const W = 360, H = 780, INK = "#5b3417";
 const canvas = document.getElementById("c"), cx = canvas.getContext("2d");
 const query = new URLSearchParams(location.search);
 const FROZEN = query.has("t");
 let S = 1, now = 0;
 
-const sheets = [], bg = {}, dark = {};
+const sheets = [], art = {}, dark = {};
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const span = (t, a, b) => clamp((t - a) / (b - a));
@@ -63,77 +63,84 @@ function heart(x, y, r, a = 1) {
 }
 function hearts(t, x, y) { for (let i = 0; i < 3; i++) { const p = span(t, i * .18, i * .18 + 1); if (p > 0 && p < 1) heart(x + (i - 1) * 26 + Math.sin(p * 7 + i) * 5, y - p * 52, 8 * outBack(span(p, 0, .3)), 1 - span(p, .7, 1)); } }
 function burst(t, x, y, r = 60, n = 9) { const p = span(t, 0, .65); if (p <= 0 || p >= 1) return; for (let i = 0; i < n; i++) { const a = i / n * TAU + .3, d = outCubic(p) * r; pic("spark", x + Math.cos(a) * d, y + Math.sin(a) * d, 20 * (1 - p), { mid: 1, rot: p * 3 }); } }
-function tiro(name, x, y, h, o = {}) { shadow(x, G + 3, h * .3 * (1 - clamp((G - y) / 260)), .24); pic(name, x, y, h, o); }
 
-// ---------- as brincadeiras, em miniatura ----------
+// Pose nova do Tiro: todas saem da folha na mesma escala, então o tamanho dele não muda.
+const PUP = .325;
+const pose = (name, x, y, o = {}) => pic(name, x, y, ART[name][4] * PUP * (o.k ?? 1), o);
+const hopOf = (u, a, b) => Math.sin(span(u, a, b) * Math.PI);
+const squash = (u, at, len = .22, k = .16) => { const p = Math.sin(span(u, at, at + len) * Math.PI) * k; return { sx: 1 + p, sy: 1 - p }; };
+
+// ---------- as quatro brincadeiras ----------
+// Cada quadrinho tem 160 x 124; o chão (pé do Tiro) fica em G.
+const CW = 160, CH = 124, G = 108;
 const PLAY = {
-	ball(t) {
-		const u = t % 5.2;
-		const bx = lerp(180, 318, outCubic(span(u, .1, 1.35))), fly = span(u, .1, .85), hop = span(u, .85, 1.25);
-		const by = fly < 1 ? lerp(560, G - 14, fly) - Math.sin(fly * Math.PI) * 170 : G - 14 - Math.sin(hop * Math.PI) * 26;
-		if (u < 1.62) { shadow(bx, G + 3, 12); pic("ball_red", bx, by, 34, { mid: 1, rot: u * 9 }); }
-		if (u < .45) tiro("tiro_ready", 104, G, 104, { sy: 1 - .06 * Math.sin(u * 14) });
-		else if (u < 1.6) { const x = lerp(104, 272, smooth(span(u, .45, 1.6))); tiro(frame("run", u * 15, 6), x, G, 106, { flip: 1 }); dust(u, x - 46); }
-		else if (u < 2.75) { const x = lerp(272, 180, smooth(span(u, 1.72, 2.75))); tiro(frame("carry", u * 13, 6), x, G, 106, { flip: u > 1.74, sy: 1 - .1 * Math.sin(span(u, 1.6, 1.8) * Math.PI) }); }
-		else if (u < 4.25) { const h = Math.abs(Math.sin(span(u, 2.85, 3.85) * TAU)) * 26; tiro("tiro_ball", 180, G - h, 122, { sy: 1 + h * .002 }); hearts(u - 2.9, 180, G - 128); }
-		else { const p = span(u, 4.3, 5.2); tiro(frame("run", u * 14, 6), lerp(180, 104, smooth(p)), G, 106); pic("ball_red", 188 + p * 10, G - 14 + p * 130, 34, { mid: 1, rot: p * 6 }); }
+	ball(t) { // chama a bolinha, pula, agarra e faz festa
+		const u = t % 3.6;
+		if (u < 1.25) {
+			const q = u / 1.25, x = lerp(176, 118, q), y = G - 10 - Math.abs(Math.sin(q * Math.PI * 2.5)) * lerp(78, 46, q);
+			shadow(x, G + 1, 11); pic("ball_red", x, y, 31, { mid: 1, rot: -u * 8 });
+			shadow(62, G + 1, 40); pose("b0", 62, G + 2, { flip: 0, sy: 1 + Math.sin(u * 16) * .02, rot: Math.sin(u * 16) * .02 });
+		} else if (u < 2.15) {
+			const j = hopOf(u, 1.3, 2.15), x = lerp(66, 84, span(u, 1.3, 1.8));
+			shadow(x, G + 1, 36 - j * 12, .2); pose("b1", x, G + 4 - j * 11, squash(u, 1.25, .16, .2));
+			if (u < 1.72) { const q = span(u, 1.25, 1.72); pic("ball_red", lerp(118, 127, q), lerp(G - 50, 20, outCubic(q)), 31, { mid: 1, rot: -u * 8 }); }
+			else pic("ball_red", 127, 20 + (u - 1.72) * 26, 31, { mid: 1 });
+			burst(u - 1.72, 127, 20, 38, 8);
+		} else {
+			const h = Math.abs(Math.sin(span(u, 2.3, 3.2) * TAU)) * 9;
+			shadow(80, G + 1, 40); pose("b2", 80, G + 2 - h, squash(u, 2.13));
+			const roll = span(u, 2.15, 2.6); pic("ball_red", lerp(127, 140, outCubic(roll)), lerp(30, G - 14, Math.min(1, roll * 1.6) ** 2), 31, { mid: 1, rot: roll * 5 });
+			hearts(u - 2.35, 78, 40);
+		}
 	},
-	catch(t) {
-		const T = 6.4, u = t % T, drops = [[.5, 92, "bone"], [1.35, 236, "apple"], [2.2, 150, "carrot"], [3.05, 268, "cheese"], [3.9, 180, "strawberry"]];
-		pic("r_branch", 180, 326, 112);
-		let sx = 180; for (const [i, d] of drops.entries()) { const from = i ? drops[i - 1] : [-.6, 180]; if (u >= from[0]) sx = lerp(from[1], d[1], smooth(span(u, from[0] + .15, d[0] - .05))); }
-		if (u > 3.95) sx = 180;
-		const moving = drops.some((d, i) => u > (i ? drops[i - 1][0] : -.6) + .15 && u < d[0] - .05), back = drops.find(d => u < d[0]);
-		pic(moving ? frame("sq", u * 16, 8) : "r_squirrel_drop", sx, 296 + (moving ? 0 : Math.sin(u * 9) * 2), 60, { flip: back && back[1] < sx });
-		let x = 180, run = false, dir = 1;
-		for (const [i, d] of drops.entries()) { const a = i ? drops[i - 1][0] + .8 : -.4, b = d[0] + .66, from = i ? drops[i - 1][1] : 180; if (u >= a) { x = lerp(from, d[1], smooth(span(u, a, b))); run = u < b; dir = d[1] > from ? 1 : -1; } }
-		const done = u > 4.85, hop = done ? Math.abs(Math.sin(span(u, 4.95, 6.1) * TAU)) * 22 : 0;
-		tiro(done && hop > 2 ? "r_tiro_joy" : run ? frame("rain_run", u * 15, 8) : "r_tiro_idle_0", x, G - hop, 118, { flip: dir < 0 && run });
-		const top = G - 108 - hop, sway = run ? Math.sin(u * 13) * 2 * dir : 0;
-		pic("r_basket_straw", x + sway, top + 8, 30);
-		drops.forEach((d, i) => {
-			const land = d[0] + .8, slot = top - 8 - i * 17;
-			if (u > d[0] && u < land) { const p = span(u, d[0], land); pic("r_treat_" + d[2], d[1], lerp(296, slot, p * p), 27, { mid: 1, rot: p * 4 }); }
-			else if (u >= land && u < 5.9) pic("r_treat_" + d[2], x + sway * (1 + i * .8), slot, 27 * (1 - span(u, 5.6 + i * .04, 5.9)), { mid: 1, rot: Math.sin(i * 9) * .25, sy: 1 - .3 * Math.sin(span(u, land, land + .25) * Math.PI) });
-			if (u > land) burst(u - land, d[1], slot, 26, 5);
-		});
-		if (done) burst(u - 5, 180, top - 40, 80, 11);
+	rain(t) { // petiscos caem; ele se estica com o cesto
+		const u = t % 3.8, kinds = ["bone", "apple", "carrot", "cheese", "strawberry"];
+		const fall = (i, x, at, end, big = 25) => { const p = (u - at) / (end - at); if (p > 0 && p < 1) pic("treat_" + kinds[i], x, lerp(-16, 52, p * (.6 + .4 * p)), big, { mid: 1, rot: p * 5 + i }); };
+		for (let i = 0; i < 6; i++) { const p = ((t * .42 + i * .37) % 1); pic("treat_" + kinds[i % 5], [16, 146, 34, 128, 8, 152][i], lerp(-14, 128, p), 17, { mid: 1, rot: t * 2 + i, alpha: .9 }); }
+		const lean = u > .9 && u < 2.35;
+		if (!lean && u < .9) { fall(0, 80, .1, .8); shadow(80, G + 1, 32); pose("c0", 80, G + 3, { sy: 1 + Math.sin(u * 9) * .02, ...squash(u, .78, .2, .1) }); burst(u - .78, 80, 50, 26, 5); }
+		else if (lean) {
+			const left = u < 1.62, x = left ? lerp(84, 74, outCubic(span(u, .9, 1.15))) : lerp(74, 92, outCubic(span(u, 1.62, 1.85)));
+			fall(1, 44, .8, 1.38); fall(2, 118, 1.5, 2.1);
+			shadow(x, G + 1, 30); pose("c1", x, G + 3 - hopOf(u, left ? .9 : 1.62, left ? 1.4 : 2.1) * 6, { flip: !left, k: .97 });
+			burst(u - 1.36, 46, 46, 26, 5); burst(u - 2.08, 118, 46, 26, 5);
+		} else { const h = Math.abs(Math.sin(span(u, 2.5, 3.4) * TAU)) * 8; shadow(80, G + 1, 36); pose("c2", 80, G + 3 - h, { ...squash(u, 2.35), k: 1.02 }); burst(u - 2.42, 80, 44, 66, 11); hearts(u - 2.6, 80, 36); }
 	},
-	run(t) {
-		const T = 5.6, u = t % T, road = p => { const q = p ** 1.7; return { y: lerp(300, G + 40, q), s: lerp(.24, 1.12, q) }; };
-		const X = (lane, p) => 180 + lane * 104 * road(p).s;
-		cx.save(); cx.beginPath(); cx.rect(0, 300, W, 330); cx.clip();
-		for (let i = 0; i < 9; i++) { const a = (i + t * 4.2 % 1) / 9, b = a + .055, A = road(a * 1.25), B = road(b * 1.25); cx.fillStyle = "rgba(255,255,190,.2)"; cx.beginPath(); cx.moveTo(180 - 165 * A.s, A.y); cx.lineTo(180 + 165 * A.s, A.y); cx.lineTo(180 + 165 * B.s, B.y); cx.lineTo(180 - 165 * B.s, B.y); cx.fill(); }
-		cx.restore();
-		const letters = [[.95, -1, "t"], [1.85, 1, "i"], [2.95, 0, "r"], [3.85, -1, "o"]], mud = [[1.85, -1], [2.45, 0], [3.85, 1]];
-		const far = .84, seen = 1.5;
-		const things = [...letters.map(l => ({ at: l[0], lane: l[1], pic: "letter_" + l[2], h: 46, up: 24, take: 1 })), ...mud.map(m => ({ at: m[0], lane: m[1], pic: "mud", h: 40, up: 0 }))];
-		things.sort((a, b) => b.at - a.at);
-		for (const o of things) { const p = far * (1 - (o.at - u) / seen); if (p <= 0 || p > 1.25 || (o.take && u > o.at)) continue; const r = road(p); if (o.take) shadow(X(o.lane, p), r.y + 4, 20 * r.s); pic(o.pic, X(o.lane, p), r.y + (o.take ? -8 * r.s + Math.sin(u * 7) * 3 : 10 * r.s), o.h * r.s, {}); }
-		const lane = lerp(lerp(lerp(0, -1, smooth(span(u, .4, .75))), 1, smooth(span(u, 1.2, 1.6))), 0, smooth(span(u, 2.0, 2.3))) + lerp(0, -1, smooth(span(u, 3.2, 3.6))) + lerp(0, 1, smooth(span(u, 4.2, 4.6)));
-		const jump = Math.sin(span(u, 2.25, 2.72) * Math.PI) * 58, x = X(lane, far), end = u > 4.35, spin = Math.sin(span(u, 4.55, 5.3) * Math.PI) * 46;
-		tiro(end && u < 5.35 ? "tiro_leap" : jump > 3 ? "back_0" : frame("back", u * 13, 6), x, G + 6 - jump - spin, 112);
-		letters.forEach((l, i) => { const got = span(u, l[0], l[0] + .3), sx = 180 + (i - 1.5) * 42, wave = end ? Math.sin(span(u, 4.4 + i * .08, 4.8 + i * .08) * Math.PI) * 12 : 0; cx.fillStyle = "rgba(91,52,23,.32)"; round(sx - 17, 255, 34, 34, 8); cx.fill(); if (got > 0) { const p = outCubic(got); pic("letter_" + l[2], lerp(X(l[1], far), sx, p), lerp(G - 30, 272, p) - wave, lerp(48, 36, p), { mid: 1 }); burst(u - l[0] - .25, sx, 272, 28, 6); } });
-		if (end) burst(u - 4.6, x, G - 90, 90, 12);
+	run(t) { // galope com a pista correndo e a barreira
+		const u = t % 2.9, hx = lerp(330, -110, span(u, .5, 2.05));
+		for (let i = 0; i < 5; i++) { const p = (t * 2.1 + i * .2) % 1; cx.fillStyle = `rgba(255,255,255,${.6 * Math.sin(p * Math.PI)})`; round(170 - p * 230, [22, 40, 58, 74, 30][i], 34, 3, 1.5); cx.fill(); }
+		const j = hopOf(u, .95, 1.62), air = u > .95 && u < 1.62;
+		shadow(80, G + 1, 44 - j * 16, .24);
+		if (!air) for (let i = 0; i < 3; i++) { const p = (t * 3 + i / 3) % 1; cx.fillStyle = `rgba(255,238,214,${.75 * (1 - p)})`; cx.beginPath(); cx.arc(40 - p * 34, G - 2 - p * 10, 3 + p * 6, 0, TAU); cx.fill(); }
+		hurdle(hx, G + 5, 0);
+		if (air) pose("r2", 84, G - 2 - j * 20, { rot: lerp(-.12, .14, span(u, .95, 1.62)) });
+		else { const k = Math.floor(t * 8) % 2; pose(k ? "r1" : "r0", 82, G + 2 - (k ? 5 : 0), squash(u, 1.6, .18, .12)); }
+		hurdle(hx, G + 5, 1);
 	},
-	air(t) {
-		const T = 4.8, u = t % T, up = outBack(span(u, .15, .5)) - smooth(span(u, 1.2, 1.5)), swing = lerp(-.7, .35, smooth(span(u, .5, .72)));
-		pic("grandma_arm", 66, G + 22 - up * 62, 92, { rot: swing * up });
-		const fly = span(u, .66, 1.55), fx = lerp(86, 214, fly), fy = lerp(G - 120, G - 196, Math.sin(fly * Math.PI / 2)) - Math.sin(fly * Math.PI) * 34;
-		const j = Math.sin(span(u, 1.22, 1.98) * Math.PI), ty = G - j * 86, got = u > 1.55 && u < 3.7;
-		const ring = span(u, .8, 1.1) * (1 - span(u, 1.6, 1.75));
-		if (ring > 0) { cx.save(); cx.globalAlpha = ring; cx.strokeStyle = "#ffd84a"; cx.lineWidth = 5; cx.setLineDash([12, 8]); cx.lineDashOffset = -t * 40; cx.beginPath(); cx.arc(214, G - 192, 32 + Math.sin(t * 10) * 2, 0, TAU); cx.stroke(); cx.restore(); }
-		pic("bush", 58, G + 22, 88, { sx: 1 + Math.sin(u * 6) * .012 });
-		const cheer = got && u > 2.1 ? Math.abs(Math.sin(span(u, 2.3, 3.3) * TAU)) * 20 : 0, crouch = Math.sin(span(u, 1.02, 1.24) * Math.PI) * .16 + Math.sin(span(u, 1.98, 2.2) * Math.PI) * .14;
-		const pose = u > 1.22 && u < 1.98 ? "tiro_leap" : u < 1.22 ? "tiro_ready" : cheer > 3 ? "tiro_leap" : frame("catch", u * 8, 6);
-		tiro(pose, 214, ty - cheer, 116, { sy: 1 - crouch, sx: 1 + crouch * .7 });
-		if (u > .5 && !got && u < 1.6) pic("frisbee", fx, fy, 27, { mid: 1, rot: -.25 + Math.sin(u * 20) * .12 });
-		if (got) pic("frisbee", 214, ty - cheer - 58, 27, { mid: 1, rot: .1 });
-		if (u >= 3.7) { const p = span(u, 3.7, 4.4); if (p < 1) pic("frisbee", lerp(214, 66, p), lerp(G - 60, G - 40, p) - Math.sin(p * Math.PI) * 120, 27, { mid: 1, rot: p * 5 }); }
-		burst(u - 1.56, 214, G - 192, 62, 9); hearts(u - 2.3, 214, G - 128);
+	air(t) { // agacha, voa e morde o disco
+		const u = t % 3.5;
+		if (u < 1.05) {
+			const q = u / 1.05; shadow(66, G + 1, 40); pose("p0", 66, G + 2, { sy: 1 - Math.sin(u * 15) * .025 - span(u, .85, 1.05) * .1, sx: 1 + span(u, .85, 1.05) * .07 });
+			if (q > .25) disk(lerp(196, 128, span(q, .25, 1)), lerp(66, 24, span(q, .25, 1)), t);
+		} else if (u < 2.5) {
+			const p = span(u, 1.05, 2.5), slow = p < .5 ? .5 * (1 - (1 - 2 * p) ** 2) : .5 + .5 * (2 * p - 1) ** 2, up = Math.sin(slow * Math.PI), x = lerp(62, 96, slow), y = G + 2 - up * 34, got = u > 1.62;
+			shadow(x, G + 1, 42 - up * 16, .18);
+			if (!got) disk(lerp(128, 134, span(u, 1.05, 1.62)), lerp(24, 26, span(u, 1.05, 1.62)), t);
+			pose(got ? "p2" : "p1", x, y, { rot: lerp(-.16, .1, slow) }); burst(u - 1.62, 126, 30, 46, 9);
+		} else { const h = Math.abs(Math.sin(span(u, 2.62, 3.4) * TAU)) * 8; shadow(84, G + 1, 40); pose("p2", 84, G + 2 - h, { ...squash(u, 2.48), rot: .1 }); hearts(u - 2.55, 86, 36); }
 	},
 };
-function dust(u, x) { for (let i = 0; i < 3; i++) { const p = (u * 3 + i / 3) % 1; cx.fillStyle = `rgba(255,250,215,${.6 * (1 - p)})`; cx.beginPath(); cx.arc(x - p * 26, G - 3 - p * 10, 3 + p * 7, 0, TAU); cx.fill(); } }
+function disk(x, y, t) { // o mesmo disco que ele segura na boca
+	cx.save(); cx.translate(x, y); cx.rotate(-.2 + Math.sin(t * 22) * .1); cx.lineWidth = 2;
+	const ring = (dy, rx, ry, fill) => { cx.beginPath(); cx.ellipse(0, dy, rx, ry, 0, 0, TAU); cx.fillStyle = fill; cx.fill(); };
+	ring(3, 18, 8, "#a51f16"); ring(0, 18, 8, "#ea3a25"); ring(0, 13, 5.4, "#ffc83a"); ring(0, 8.5, 3.4, "#ea3a25"); cx.strokeStyle = "#5e160e"; cx.beginPath(); cx.ellipse(0, 1.5, 18.6, 9.6, 0, 0, TAU); cx.stroke(); cx.restore();
+}
+function hurdle(x, y, front) { // desenhada em duas metades: o Tiro passa no meio
+	cx.save(); cx.translate(x, y); cx.lineCap = "round";
+	const post = px => { cx.strokeStyle = "#8a3a1d"; cx.lineWidth = 7; cx.beginPath(); cx.moveTo(px, 0); cx.lineTo(px, -32); cx.stroke(); cx.strokeStyle = "#fff"; cx.lineWidth = 3.6; cx.stroke(); };
+	if (!front) post(9); else { post(-9); cx.save(); cx.transform(1, -.32, 0, 1, 0, -27); round(-13, -7, 26, 13, 4); cx.fillStyle = "#8a3a1d"; cx.fill(); round(-11.5, -5.5, 23, 10, 3); cx.fillStyle = "#fff"; cx.fill(); cx.clip(); cx.fillStyle = "#ee4b43"; for (let i = 0; i < 3; i++) cx.fillRect(-13 + i * 10, -8, 5, 16); cx.restore(); }
+	cx.restore();
+}
 
 // ---------- truques ----------
 const arc = (a, b, r = .8, n = 40) => Array.from({ length: n }, (_, i) => { const q = lerp(a, b, i / (n - 1)); return [Math.cos(q) * r, Math.sin(q) * r]; });
@@ -160,79 +167,85 @@ function trail(path, x, y, r, p, color, wide, alpha = 1) {
 	cx.restore(); return [x + tip[0] * r, y + tip[1] * r];
 }
 const CYCLE = 3.7;
-// O dedo desenha o gesto no disco do canto; daí sai um brilho e o Tiro faz o truque.
 const drawn = t => smooth(span(t % CYCLE, .35, 1.05));
-function performs(id, t, x, h, from) {
-	const k = TRICK[id], u = t % CYCLE, clip = "t_" + k.clip;
-	const again = id === "roll" || id === "spin" || id === "jump" || id === "talk", at = (u - 1.3) * 12;
-	let pose = clip + "_0";
-	if (at > 0) { if (again) { if (at < 16) pose = frame(clip, at, 8); } else pose = u < 2.9 ? frame(clip, Math.min(at, 7), 8) : frame(clip, Math.max(0, 7 - (u - 2.9) * 14), 8); }
-	shadow(x, G + 3, h * .34);
-	const hop = Math.sin(span(u, 2.75, 3.15) * Math.PI) * (again ? 16 : 0);
-	pic(pose, x, G - hop, h * ART[pose][4] / 299, { sy: 1 + Math.sin(t * 3) * .012 });
-	const fly = span(u, 1.05, 1.32); if (from && fly > 0 && fly < 1) for (let i = 0; i < 5; i++) { const q = clamp(fly - i * .07); pic("spark", lerp(from[0], x, q) + Math.sin(q * 8) * 10, lerp(from[1], G - h * .5, outCubic(q)), 28 - i * 3, { mid: 1, rot: q * 5 }); }
-	if (id === "talk" && u > 1.35 && u < 2.8) { const p = outBack(span(u, 1.35, 1.6)) * (1 - span(u, 2.6, 2.8)); cx.save(); cx.translate(x + h * .1, G - h * 1.14); cx.scale(p, p); cx.rotate(.1); words("Au au!", 0, 0, 34, "#fff", { stroke: 9 }); cx.restore(); }
-	burst(u - 2.0, x, G - h * .7, h * .7, 9);
+function performs(id, t, x, h, from, y = G) {
+	const u = t % CYCLE, clip = "t_" + TRICK[id].clip, again = ["roll", "spin", "jump", "talk"].includes(id), at = (u - 1.25) * 13;
+	let now_ = clip + "_0";
+	if (at > 0) { if (again) { if (at < 16) now_ = frame(clip, at, 8); } else now_ = u < 2.9 ? frame(clip, Math.min(at, 7), 8) : frame(clip, Math.max(0, 7 - (u - 2.9) * 14), 8); }
+	shadow(x, y + 1, h * .36);
+	pic(now_, x, y + 2 - hopOf(u, 2.75, 3.15) * (again ? 9 : 0), h * ART[now_][4] / 299, { sy: 1 + Math.sin(t * 3) * .012 });
+	const fly = span(u, 1.05, 1.3); if (from && fly > 0 && fly < 1) for (let i = 0; i < 4; i++) { const q = clamp(fly - i * .08); pic("spark", lerp(from[0], x, q), lerp(from[1], y - h * .5, outCubic(q)) - Math.sin(q * 3) * 8, 17 - i * 2, { mid: 1, rot: q * 5 }); }
+	if (id === "talk" && u > 1.3 && u < 2.8) { const p = outBack(span(u, 1.3, 1.55)) * (1 - span(u, 2.6, 2.8)); cx.save(); cx.translate(x + 26, 14); cx.scale(p, p); cx.rotate(.1); words("Au au!", 0, 0, 18, "#fff", { w: 700, stroke: 5 }); cx.restore(); }
+	burst(u - 1.95, x, y - h * .7, h * .62, 8);
 }
-const trickStage = id => t => performs(id, t, 196, 150, [96, G - 176]);
-function showStage(t) {
-	const list = ["sit", "spin", "paw", "jump"], id = list[Math.floor(t / CYCLE) % 4], u = t % CYCLE, cheer = u > 1.8 && u < 3.3, f = cheer ? Math.floor(u * 7) % 4 : 0;
-	performs(id, t, 180, 132);
-	pic("bloblo_" + f, 58, G + 62, 168); pic("lais_" + f, 304, G + 62 - (cheer ? Math.abs(Math.sin(u * 8)) * 10 : 0), 168);
-}
+const trick = id => t => performs(id, t, 98, 98, [28, 28]);
+function show(t) { performs(["sit", "spin", "paw", "jump"][Math.floor(t / CYCLE) % 4], t, 80, 92, null, G - 8); }
 
 // ---------- os três menus ----------
-// view = [centro, largura] do pedaço de cena que aparece no quadro.
 const MENUS = {
-	quintal: { bg: "yard", sign: "Sítio", say: ["Vamos", "brincar!"], extra: "ball_red", top: 166, items: [
-		{ name: "Bolinha", color: "#ee4b43", edge: "#a92a26", stage: PLAY.ball, view: [198, 236], from: 2.9 },
-		{ name: "Chuva de petiscos", color: "#f28a1c", edge: "#ad5708", stage: PLAY.catch, view: [180, 232], from: 1.2 },
-		{ name: "Corrida", color: "#2f9be8", edge: "#1a62a0", stage: PLAY.run, view: [180, 240], from: 1.1, lock: "Abre com o leite", still: 1.55 },
-		{ name: "Pega no ar!", color: "#8f59dc", edge: "#5c3399", stage: PLAY.air, view: [148, 236], from: 1.3, lock: "Dê o graveto a ele", still: 1.5 }] },
-	truques: { bg: "aula", sign: "Sítio", say: ["Qual", "truque?"], extra: "hat_party", top: 166, items: [
-		{ name: "Senta", trick: "sit", stars: 3, from: 0 }, { name: "Dá a pata", trick: "paw", stars: 1, from: .9 }, { name: "Deita", trick: "down", stars: 0, from: 1.9 },
-		{ name: "Show do Tiro", color: "#d8433f", edge: "#952420", stage: showStage, bg: "show", view: [180, 344], from: 1.2 }] },
-	nina: { bg: "praca", sign: "Praça", say: ["Qual truque", "hoje?"], top: 272, items: [
-		{ name: "Fala", trick: "talk", note: "Ele já sabe", from: 1.2 }, { name: "Rola", trick: "roll", note: "Novo!", from: 0 },
-		{ name: "Pula", trick: "jump", lock: "Primeiro o Rola", from: 0 }, { name: "Gira", trick: "spin", lock: "Primeiro o Pula", from: 0 }] },
+	quintal: { say: "Do que vamos brincar?", extra: "ball_red", items: [
+		{ name: "Bolinha", bg: "bola", color: "#ee4b43", edge: "#a92a26", stage: PLAY.ball, from: .3 },
+		{ name: "Chuva de petiscos", bg: "chuva", color: "#f28a1c", edge: "#a04d05", stage: PLAY.rain, from: 1.0 },
+		{ name: "Corrida", bg: "corrida", color: "#2f9be8", edge: "#17588f", stage: PLAY.run, from: .5, slide: 1, lock: "Abre com o leite", still: 1.28 },
+		{ name: "Pega no ar!", bg: "pega", color: "#8f59dc", edge: "#553092", stage: PLAY.air, from: 1.5, lock: "Dê o graveto a ele", still: 1.5 }] },
+	palco: { say: "Qual truque hoje?", extra: "hat_party", items: [
+		{ name: "Senta", bg: "verde", trick: "sit", stars: 3, from: .1 }, { name: "Dá a pata", bg: "girassol", trick: "paw", stars: 1, from: 1 },
+		{ name: "Deita", bg: "lavanda", trick: "down", stars: 0, from: 2 }, { name: "Show do Tiro", bg: "palco", color: "#d8433f", edge: "#8d2220", stage: show, from: 1.5 }] },
+	nina: { say: "Qual truque hoje?", items: [
+		{ name: "Fala", bg: "corrida", trick: "talk", note: "Ele já sabe", from: 1.2 }, { name: "Rola", bg: "verde", trick: "roll", note: "Novo!", from: .2 },
+		{ name: "Pula", bg: "girassol", trick: "jump", lock: "Primeiro o Rola", from: 2, still: 1.7 }, { name: "Gira", bg: "lavanda", trick: "spin", lock: "Primeiro o Pula", from: 2.6, still: 1.6 }] },
 };
 const DARKER = { sit: "#2f7a2b", paw: "#a8246c", down: "#1c5ca0", talk: "#9c2b23", roll: "#ab4f0b", jump: "#a9760c", spin: "#5c3399" };
-for (const m of Object.values(MENUS)) for (const it of m.items) if (it.trick) Object.assign(it, { color: TRICK[it.trick].color, edge: DARKER[it.trick], stage: trickStage(it.trick), view: [180, 226] });
-const NAMES = [["quintal", "Quintal"], ["truques", "Truques"], ["nina", "Nina"]];
-const BAND = 44, SPOT = 864;   // altura da faixa do nome; linha do chão nas pinturas (800 de largura)
-let menu = query.get("menu") ?? "quintal", opened = 0, open = query.has("aberto"), touched = false;
-let iris = null, going = null, down = -1, squeeze = [0, 0, 0, 0], shake = [-9, -9, -9, -9];
-const items = () => MENUS[menu].items, locked = it => it.lock && !open;
-function place(i) { const top = MENUS[menu].top, h = (687 - top - 10) / 2; return [9 + (i % 2) * 176, top + (i >> 1) * (h + 10), 166, h]; }
+for (const m of Object.values(MENUS)) for (const it of m.items) if (it.trick) Object.assign(it, { color: TRICK[it.trick].color, edge: DARKER[it.trick], stage: trick(it.trick) });
 
-function goMenu(id) { if (id !== menu && !iris) iris = { at: now, to: id, done: false }; }
-function tapCard(i) { touched = true; if (locked(items()[i])) shake[i] = now; else going = { at: now, i }; }
+// A caixa: mesma família da caixa de sementes. Sobe em um quarto de segundo.
+const BOX = { x: 4, y: 456, w: 352, h: 318 };
+let place = "sitio", menu = "quintal", open = false, changed = -9, opened = 0, locks = false, touched = false;
+let drag = 0, going = null, down = -1, squeeze = [0, 0, 0, 0], shake = [-9, -9, -9, -9], poke = { yard: -9, stage: -9, nina: -9, extra: -9, dev: -9 }, trip = null, note = null;
+const items = () => MENUS[menu].items, locked = it => it.lock && locks;
+const cell = i => [BOX.x + 12 + (i % 2) * (CW + 8), BOX.y + 32 + (i >> 1) * (CH + 18), CW, CH];
+const lift = () => { const t = now - changed; return open ? outBack(span(t, 0, .3)) : 1 - smooth(span(t, 0, .2)); };
 
-// Fundo da página: a mesma pintura, embaçada (desenhada uma vez, bem pequena).
-const soft = {};
-function haze(name) {
-	if (!soft[name]) { const c = soft[name] = document.createElement("canvas"); c.width = 45; c.height = 98; const d = c.getContext("2d"); d.imageSmoothingQuality = "high"; d.drawImage(bg[name], 0, 0, 45, 98); d.fillStyle = "rgba(255,252,226,.3)"; d.fillRect(0, 0, 45, 98); }
-	return soft[name];
+function openMenu(id) { if (open && id === menu) return; menu = id; open = true; changed = opened = now; drag = 0; touched = true; shake = [-9, -9, -9, -9]; }
+function closeMenu() { if (open) { open = false; changed = now; } }
+
+// ---------- o mapa de verdade ----------
+function view() { // fechado: enquadramento do jogo; aberto: chega perto sem sair do lugar
+	const k = smooth(clamp(lift()));
+	if (place === "praca") { const z = lerp(1, 1.22, k); return { z, x: Math.min(0, lerp(0, 180 - 118 * z, k)), y: Math.min(0, lerp(0, 330 - 372 * z, k)), im: "mapa_praca", w: 360 }; }
+	const near = menu === "palco" ? [240, 352] : [284, 326], z = lerp(1.25, 1.62, k);
+	return { z, x: lerp(180 - 262 * 1.25, 180 - near[0] * z, k), y: lerp(372 - 345 * 1.25, 276 - near[1] * z, k), im: "mapa_sitio", w: 520 };
 }
-// A cena viva dentro de um retângulo; `grow` de 0 (quadro) a 1 (tela inteira).
-function scene(it, i, x, y, w, h, grow) {
-	const im = bg[it.bg ?? MENUS[menu].bg], k = w / 800, room = h - BAND * (1 - grow), lock = locked(it);
-	const from = Math.max(0, SPOT - (it.trick ? .84 : it.bg ? .82 : .88) * room / k), floor = y + (SPOT - from) * k;
-	cx.drawImage(im, 0, from, 800, Math.min(1778 - from, h / k), x, y, w, Math.min(1778 - from, h / k) * k);
-	const wide = lerp(it.view[1], 360, grow), s = w / wide, mid = lerp(it.view[0], 180, grow);
-	cx.save(); cx.translate(x + w / 2, floor); cx.scale(s, s); cx.translate(-mid, -G);
-	const t = now - opened + it.from; it.stage(lock ? it.still ?? 0 : t);
+function map() {
+	const v = view(); cx.save(); cx.translate(v.x, v.y); cx.scale(v.z, v.z);
+	cx.drawImage(art[v.im], 0, 0, v.w, 780);
+	if (place === "sitio") {
+		const thing = (name, x, y, w, id, on) => { const s = now - poke[id], hop = s > 0 && s < .5 ? Math.sin(s / .5 * Math.PI * 2) * Math.exp(-s * 5) * .2 : 0, live = Math.sin(now * 2.2 + x) * .006; pic(name, x + w / 2, y, w * ART[name][4] / ART[name][3], { sx: 1 - hop * .6, sy: 1 + hop + live }); };
+		thing("yard", 214.5, 370.6, 146, "yard"); thing("stage", 160.1, 402.2, 147.3, "stage");
+	}
 	cx.restore();
-	if (it.trick && grow < .5) disc(it, x + 33, y + 34, 25, t, lock);
-	if (lock) { cx.fillStyle = "rgba(58,40,66,.4)"; cx.fillRect(x, y, w, h); }
+}
+const onMap = (x, y) => { const v = view(), X = (x - v.x) / v.z, Y = (y - v.y) / v.z; if (place === "praca") return X > 20 && X < 175 && Y > 290 && Y < 440 ? "nina" : ""; if (X > 160 && X < 307 && Y > 300 && Y < 402 && Y > 352 - (X - 160) * .05 - 40 && (Y - 300) > (X - 160) * .28 - 6) return "stage"; if (X > 214 && X < 360 && Y > 258 + Math.max(0, X - 262) * .62 && Y < 371) return "yard"; return ""; };
+function hud() {
+	const k = clamp(lift());
+	if (k < 1) { cx.save(); cx.globalAlpha = 1 - k; cx.drawImage(art.hud_faixa, 0, 13.3 - k * 60, 360, 146.7); cx.restore(); const side = art[place === "praca" ? "hud_lados2" : "hud_lados"]; cx.drawImage(side, 0, 0, 480, 355, -k * 170, 165, 160, 118.3); cx.drawImage(side, 840, 0, 240, 355, 280 + k * 90, 165, 80, 118.3); }
+	cx.drawImage(art.hud_canto, 150, 0, 210, 78.7);
+}
+
+// ---------- os quadrinhos ----------
+function scene(it, i, w, h, grow) {
+	const lock = locked(it), t = now - opened + it.from, im = art["bg_" + it.bg], big = Math.max(w / 762, h / 506) * (1.05 + .03 * Math.sin(now * .5 + i));
+	if (it.slide && !lock) { const wide = 762 * big, off = (now * 95) % (wide * 2); for (let n = 0; n < 3; n++) { cx.save(); const x = n * wide - off; if (n % 2) { cx.translate(x + wide, 0); cx.scale(-1, 1); } else cx.translate(x, 0); cx.drawImage(im, 0, h - 506 * big, wide + 1, 506 * big); cx.restore(); } }
+	else cx.drawImage(im, (w - 762 * big) / 2 + Math.sin(now * .6 + i) * 2, h - 506 * big, 762 * big, 506 * big);
+	return () => { const s = Math.min(w / CW, h / CH * 1.02); cx.save(); cx.translate(w / 2, h - (CH - G) * s - grow * h * .24); cx.scale(s, s); cx.translate(-CW / 2, -G); it.stage(lock ? it.still ?? 0 : t); if (it.trick && !grow) disc(it, 28, 28, 19, lock ? 1.1 : t, lock); cx.restore(); };
 }
 function disc(it, x, y, r, t, lock) {
 	const k = TRICK[it.trick], live = lock ? 1 : t % CYCLE < 3.3 ? drawn(t) : 1, u = t % CYCLE;
-	cx.fillStyle = "#fff9ea"; cx.strokeStyle = k.color; cx.lineWidth = 3.5; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.stroke();
-	trail(k.path, x, y, r * .6, 1, "#ead9b4", r * .19);
-	const tip = trail(k.path, x, y, r * .6, live, k.color, r * .19);
-	if (live === 1) arrow(k.path, x, y, r * .6, k.color, r * .19);
-	if (!lock && u > .1 && u < 1.25) pic("hand", tip[0] + 9, tip[1] + 15, 34, { mid: 1 });
+	cx.fillStyle = "#fff9ea"; cx.strokeStyle = k.color; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.stroke();
+	trail(k.path, x, y, r * .6, 1, "#ead9b4", r * .2);
+	const tip = trail(k.path, x, y, r * .6, live, k.color, r * .2);
+	if (live === 1) arrow(k.path, x, y, r * .6, k.color, r * .2);
+	if (!lock && u > .1 && u < 1.2) pic("hand", tip[0] + 7, tip[1] + 11, 25, { mid: 1 });
 }
 function arrow(path, x, y, r, color, wide) {
 	const b = path[path.length - 1], a = path[path.length - 3] ?? path[0], q = Math.atan2(b[1] - (a ?? path[0])[1], b[0] - (a ?? path[0])[0]);
@@ -246,96 +259,115 @@ function padlock(x, y, w, at, seed) {
 	cx.restore();
 }
 function card(i) {
-	const it = items()[i], lock = locked(it), [x, y, w, h] = place(i), enter = outBack(span(now - opened, .08 + i * .07, .5 + i * .07));
-	if (now - opened < .08 + i * .07) return;
-	const s = now - shake[i], jolt = s > 0 && s < .4 ? Math.sin(s * 50) * 5 * (1 - s / .4) : 0, k = enter * (1 - squeeze[i] * .055);
-	cx.save(); cx.translate(x + w / 2 + jolt, y + h / 2); cx.scale(k, k); cx.translate(-x - w / 2, -y - h / 2);
-	round(x, y + 5, w, h, 24); cx.fillStyle = lock ? "#6d6070" : it.edge; cx.fill();          // a grossura de botão
-	round(x, y, w, h, 24); cx.fillStyle = "#fff"; cx.fill();
-	cx.save(); round(x + 4, y + 4, w - 8, h - 8, 20); cx.clip();
-	scene(it, i, x + 4, y + 4, w - 8, h - 8, 0);
-	const by = y + h - 4 - BAND; cx.fillStyle = lock ? "#85778c" : it.color; cx.fillRect(x, by, w, BAND + 4); cx.fillStyle = "rgba(255,255,255,.24)"; cx.fillRect(x, by, w, 4);
-	const glint = ((now - i * .55) % 4.4) / .8; if (!lock && glint > 0 && glint < 1) { cx.save(); cx.beginPath(); cx.rect(x, by, w, BAND); cx.clip(); cx.fillStyle = "rgba(255,255,255,.3)"; cx.translate(x + lerp(-30, w + 30, glint), by + 20); cx.rotate(.4); cx.fillRect(-9, -60, 18, 120); cx.restore(); }
+	const it = items()[i], lock = locked(it), [x, y, w, h] = cell(i), since = now - opened - .05 - i * .035;
+	if (since < 0) return;
+	const away = going ? smooth(span(now - going.at, 0, .16)) : 0; if (going && going.i === i) return;
+	const s = now - shake[i], jolt = s > 0 && s < .4 ? Math.sin(s * 50) * 5 * (1 - s / .4) : 0, k = outBack(span(since, 0, .28)) * (1 - squeeze[i] * .07) * (1 - away * .3);
+	cx.save(); cx.globalAlpha = 1 - away; cx.translate(x + w / 2 + jolt, y + h / 2); cx.scale(k, k); cx.translate(-w / 2, -h / 2);
+	round(-1, 5, w + 2, h + 3, 21); cx.fillStyle = "rgba(60,28,8,.35)"; cx.fill();
+	round(0, 4, w, h, 20); cx.fillStyle = lock ? "#5d4f63" : it.edge; cx.fill();
+	round(0, 0, w, h, 20); cx.fillStyle = lock ? "#b9aebd" : "#fff"; cx.fill();
+	cx.save(); round(3, 3, w - 6, h - 6, 17); cx.clip(); cx.translate(3, 3); const acts = scene(it, i, w - 6, h - 6, 0); cx.translate(-3, -3);
+	const fade = cx.createLinearGradient(0, h - 46, 0, h - 3); fade.addColorStop(0, it.color + "00"); fade.addColorStop(1, it.color); 
+	if (lock) { cx.translate(3, 3); acts(); cx.translate(-3, -3); }
+	cx.fillStyle = fade; if (lock) { cx.globalCompositeOperation = "saturation"; cx.globalAlpha *= .55; cx.fillStyle = "#777"; cx.fillRect(0, 0, w, h); cx.globalAlpha /= .55; cx.globalCompositeOperation = "source-over"; cx.fillStyle = "rgba(52,34,82,.44)"; cx.fillRect(0, 0, w, h); }
+	else cx.fillRect(0, h - 46, w, 46);
 	cx.restore();
-	const mid = x + w / 2, wall = { w: 700, stroke: 5, sc: lock ? "#564a5c" : it.edge };
-	if (lock) { padlock(mid, by - 23, 40, shake[i], i); words(it.name, mid, by + 17, 16, "#fff", wall); words(it.lock, mid, by + 33, 13, "#fff", { stroke: 3, sc: "#564a5c" }); }
-	else words(it.name, mid, by + (it.note ? 25 : 22), it.name.length > 13 ? 17 : 22, "#fff", wall);
-	if (it.stars !== undefined && !lock) for (let n = 0; n < 3; n++) { const on = n < it.stars; pic("star", mid + (n - 1) * 25, by - 3 - (n === 1 ? 3 : 0), 25, { mid: 1, dark: !on, alpha: on ? 1 : .5, rot: on ? Math.sin(now * 2 + n) * .07 : 0 }); }
-	if (it.note && !lock) { const fresh = it.note === "Novo!", nw = fresh ? 62 : 92, b = fresh ? 1 + Math.sin(now * 5) * .05 : 1; cx.save(); cx.translate(mid, by - 4); cx.scale(b, b); round(-nw / 2, -13, nw, 26, 13); cx.fillStyle = fresh ? "#ffd84a" : "#fff9ea"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = INK; cx.stroke(); words(it.note, 0, 1, 14); cx.restore(); }
+	if (!lock) { // a cabeça pode sair por cima do quadrinho; os lados, não
+		cx.save(); cx.beginPath(); cx.roundRect(3, 3, w - 6, h - 6, 17); cx.rect(12, -16, w - 24, 36); cx.clip(); cx.translate(3, 3); acts(); cx.restore();
+		cx.save(); round(3, 3, w - 6, h - 6, 17); cx.clip(); cx.globalAlpha *= .9; cx.fillStyle = fade; cx.fillRect(0, h - 30, w, 30);
+		const glint = ((now - i * .6) % 4.6) / .7; if (glint > 0 && glint < 1) { cx.fillStyle = "rgba(255,255,255,.28)"; cx.translate(lerp(-40, w + 40, glint), h / 2); cx.rotate(.4); cx.fillRect(-10, -120, 20, 240); } cx.restore();
+	}
+	const px = it.name.length > 13 ? 16.5 : 20, wall = { w: 700, stroke: 5, sc: lock ? "#43364a" : it.edge };
+	if (lock) { padlock(w / 2, h * .4, 40, shake[i], i); words(it.name, w / 2, h - 33, 18, "#fff", wall); words(it.lock, w / 2, h - 14, 13, "#fff", { stroke: 3.5, sc: "#43364a" }); }
+	else words(it.name, w / 2, h - 16, px, "#fff", wall);
+	if (it.stars !== undefined && !lock) for (let n = 0; n < 3; n++) { const on = n < it.stars; pic("star", w - 58 + n * 21, 15, 20, { mid: 1, dark: !on, alpha: on ? 1 : .55, rot: on ? Math.sin(now * 2 + n) * .08 : 0 }); }
+	if (it.note && !lock) { const fresh = it.note === "Novo!", nw = fresh ? 58 : 86, b = fresh ? 1 + Math.sin(now * 5) * .05 : 1; cx.save(); cx.translate(w - nw / 2 - 4, 12); cx.scale(b, b); round(-nw / 2, -11, nw, 22, 11); cx.fillStyle = fresh ? "#ffd84a" : "#fff9ea"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = INK; cx.stroke(); words(it.note, 0, 1, 13); cx.restore(); }
 	cx.restore();
 }
-// O quadro tocado cresce até virar o jogo.
+function box() {
+	const k = lift(); if (k <= 0 && !open) return;
+	const dip = (1 - k) * 350 + drag + (going ? smooth(span(now - going.at, .05, .3)) * (now - going.at > 2.3 ? 1 - smooth(span(now - going.at, 2.3, 2.6)) : 1) * 350 : 0);
+	if (menu === "nina") bust(k, dip);
+	cx.save(); cx.translate(0, dip);
+	const im = art.caixa, c = 72, f = 1 / 3, inner = BOX.h - c * 2 * f; // só o miolo estica
+	cx.drawImage(im, 0, 0, 1056, c, BOX.x, BOX.y, BOX.w, c * f); cx.drawImage(im, 0, c, 1056, 828 - 2 * c, BOX.x, BOX.y + c * f - .3, BOX.w, inner + .6); cx.drawImage(im, 0, 828 - c, 1056, c, BOX.x, BOX.y + BOX.h - c * f, BOX.w, c * f);
+	for (let i = 0; i < 4; i++) if (i !== down) card(i); if (down >= 0) card(down);
+	const say = MENUS[menu].say; cx.font = "600 17px Fredoka"; const tw = cx.measureText(say).width + 34, mid = MENUS[menu].extra ? 180 : 168;
+	cx.save(); cx.translate(mid, BOX.y + 3); const p = outBack(span(now - opened, .1, .34)); cx.scale(p, p); round(-tw / 2, -17, tw, 34, 17); cx.fillStyle = "#fff3d3"; cx.fill(); round(-tw / 2 + 3, -14, tw - 6, 28, 14); cx.fillStyle = "#6e3b1a"; cx.fill(); words(say, 0, 1, 17, "#fff6df"); cx.restore();
+	pic("close", 338, BOX.y + 2, 40, { mid: 1 });
+	if (MENUS[menu].extra) { const s = now - poke.extra, b = 1 + (s > 0 && s < .4 ? Math.sin(s / .4 * Math.PI) * .2 : 0); cx.save(); cx.translate(24, BOX.y + 2); cx.scale(b, b); cx.beginPath(); cx.arc(0, 0, 20, 0, TAU); cx.fillStyle = "#6e3b1a"; cx.fill(); cx.beginPath(); cx.arc(0, 0, 17.5, 0, TAU); cx.fillStyle = "#fff6df"; cx.fill(); pic(MENUS[menu].extra, 0, 0, 25, { mid: 1, rot: Math.sin(now * 2.2) * .14 }); cx.restore(); }
+	cx.restore();
+}
+function bust(k, dip) { // a Nina atrás da caixa, falando
+	const u = (now - opened) % 6, clap = u > 3 && u < 4.2, joy = going, one = joy ? "nina_3" : clap ? "nina_2" : u < 1.4 || u > 5 ? "nina_1" : "nina_0";
+	pic(one, 268, BOX.y + 96 + dip * .8 - (clap ? Math.abs(Math.sin(u * 11)) * 4 : 0), 262 * ART[one][4] / 494, { sy: 1 + Math.sin(now * 2.6) * .008 });
+	const p = open ? outBack(span(now - opened, .22, .46)) : 1 - span(now - changed, 0, .1); if (p <= 0 || going) return;
+	cx.save(); cx.translate(200, BOX.y - 78 + Math.sin(now * 2) * 1.5); cx.scale(p, p); cx.beginPath(); cx.roundRect(-178, -32, 158, 62, 22); cx.moveTo(-22, -10); cx.quadraticCurveTo(-8, -10, 6, -18); cx.quadraticCurveTo(-4, 4, -22, 10);
+	cx.strokeStyle = INK; cx.lineWidth = 5; cx.lineJoin = "round"; cx.stroke(); cx.fillStyle = "#fffaf0"; cx.fill(); words("Escolhe um que", -99, -11, 17); words("eu ensino!", -99, 11, 17); cx.restore();
+}
+// O quadrinho tocado cresce até virar o jogo.
 function grown() {
-	const t = now - going.at, it = items()[going.i], p = smooth(span(t, 0, .42)) - smooth(span(t, 2.2, 2.6)), [x, y, w, h] = place(going.i);
-	const X = lerp(x, 0, p), Y = lerp(y, 0, p), A = lerp(w, W, p), B = lerp(h, H, p);
-	cx.save(); round(X, Y, A, B, 24 * (1 - p)); cx.clip(); scene(it, going.i, X, Y, A, B, p); cx.restore();
-	cx.lineWidth = 5 * (1 - p); if (p < .98) { cx.strokeStyle = "#fff"; round(X + 2, Y + 2, A - 4, B - 4, 22 * (1 - p)); cx.stroke(); }
-	const q = outBack(span(t, .4, .7)) * (1 - span(t, 2, 2.2));
-	cx.save(); cx.translate(180, 150); cx.scale(q, q); words(it.name + "!", 0, 0, it.name.length > 13 ? 32 : 44, "#fff", { w: 700, stroke: 10, sc: it.edge }); words("aqui a partida começa", 0, 38, 17, "#fff", { stroke: 5 }); cx.restore();
-	if (t > 2.62) { going = null; }
+	const t = now - going.at, it = items()[going.i], back = smooth(span(t, 2.3, 2.6)), p = smooth(span(t, .02, .36)) - back, [x, y, w, h] = cell(going.i);
+	const pop = hopOf(t, 0, .2) * 5, X = lerp(x, 0, p) - pop, Y = lerp(y, 0, p) - pop, A = lerp(w, W, p) + pop * 2, B = lerp(h, H, p) + pop * 2;
+	round(X, Y, A, B, 20 * (1 - p)); cx.fillStyle = "#fff"; cx.fill();
+	cx.save(); round(X + 3 * (1 - p), Y + 3 * (1 - p), A - 6 * (1 - p), B - 6 * (1 - p), 17 * (1 - p)); cx.clip(); cx.translate(X, Y); scene(it, going.i, A, B, p)(); cx.restore();
+	const q = outBack(span(t, .34, .6)) * (1 - span(t, 2.1, 2.3));
+	cx.save(); cx.translate(180, 170); cx.scale(q, q); words(it.name, 0, 0, it.name.length > 13 ? 34 : 46, "#fff", { w: 700, stroke: 10, sc: it.edge }); words("aqui a partida começa", 0, 42, 17, "#fff", { stroke: 5, sc: it.edge }); cx.restore();
+	if (t > 2.6) { going = null; opened = now - 5; }
 }
-function header() {
-	const m = MENUS[menu], slide = outBack(span(now - opened, .1, .5)), off = (1 - slide) * 150;
-	if (menu === "nina") {
-		const u = (now - opened) % 6, clap = u > 3 && u < 4.2, joy = going && now - going.at < .5, pose = joy ? "nina_3" : clap ? "nina_2" : u < 1.4 || u > 5 ? "nina_1" : "nina_0";
-		cx.save(); cx.translate(0, (1 - slide) * 200); pic(pose, 262, 352 + (clap ? -Math.abs(Math.sin(u * 11)) * 4 : 0), 250 * ART[pose][4] / 494, { sy: 1 + Math.sin(now * 2.6) * .008 }); cx.restore();
-		const p = outBack(span(now - opened, .45, .8)); cx.save(); cx.translate(196, 214 + Math.sin(now * 2) * 1.5); cx.scale(p, p);
-		cx.beginPath(); cx.roundRect(-180, -30, 160, 60, 22); cx.moveTo(-22, -10); cx.quadraticCurveTo(-8, -10, 4, -20); cx.quadraticCurveTo(-4, 4, -22, 10); cx.fillStyle = "#fffaf0"; cx.strokeStyle = INK; cx.lineWidth = 5; cx.lineJoin = "round"; cx.stroke(); cx.fill();
-		words(m.say[0], -100, -10, 18); words(m.say[1], -100, 12, 18); cx.restore();
-	} else m.say.forEach((line, n) => { let x = 0; cx.font = "700 26px Fredoka"; const full = cx.measureText(line).width; for (let i = 0; i < line.length; i++) { const w = cx.measureText(line.slice(0, i + 1)).width - x, p = outBack(span(now - opened, .15 + (n * 6 + i) * .025, .45 + (n * 6 + i) * .025)); cx.save(); cx.translate(218 - full / 2 + x + w / 2, 119 + n * 27 + Math.sin(now * 2.2 + i * .55 + n) * 1.3); cx.scale(p, p); words(line[i], 0, 0, 26, "#fff", { w: 700, stroke: 8 }); cx.restore(); cx.font = "700 26px Fredoka"; x += w; } });
-	cx.save(); cx.translate(-off, 0); pic("sign_back", 71, 158, 56); words(m.sign, 92, 130, menu === "nina" ? 15 : 17); cx.restore();
-	if (m.extra) { cx.save(); cx.translate(326 + off * .6, 131); cx.beginPath(); cx.arc(0, 0, 25, 0, TAU); cx.fillStyle = "#fff6df"; cx.fill(); cx.lineWidth = 3.5; cx.strokeStyle = "#8a5a2b"; cx.stroke(); pic(m.extra, 0, 0, 32, { mid: 1, rot: Math.sin(now * 2.2) * .12 }); cx.restore(); }
+function hint() { // a mãozinha mostra onde tocar, só enquanto ninguém tocou
+	if (open || touched || now - changed < 1) return; const v = view(), p = (now * .75) % 1, tap = hopOf(p, .35, .6), q = place === "praca" ? [92, 382] : [290, 335];
+	const x = v.x + q[0] * v.z, y = v.y + q[1] * v.z; if (p > .5) { cx.strokeStyle = `rgba(255,255,255,${1 - span(p, .5, .95)})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(x, y, 8 + span(p, .5, .95) * 26, 0, TAU); cx.stroke(); }
+	pic("hand", x + 14, y + 20 - tap * 8, 46, { mid: 1 });
 }
-function tabs() {
-	pic("tabbar", 180, H + 4, H + 4 - TABS + 4, { sx: 372 / (ART.tabbar[3] * (H + 8 - TABS) / ART.tabbar[4]) });
-	["pet", "map", "tasks", "bag"].forEach((n, i) => { const x = 48 + i * 88; if (i === 1) pic("halo", x, 733, 62, { mid: 1, alpha: .8 }); pic("tab_" + n, x, 731, 34, { mid: 1 }); words(["Tiro", "Mapa", "Missões", "Mochila"][i], x, 762, 13, "#fff3d6"); });
-}
-function strip() { // só do protótipo: troca de menu
-	round(8, 8, 344, 44, 22); cx.fillStyle = "rgba(255,250,238,.95)"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "rgba(91,52,23,.4)"; cx.stroke();
-	NAMES.forEach(([id, name], i) => { const x = 12 + i * 112, on = (iris ? iris.to : menu) === id; if (on) { round(x, 12, 112, 36, 18); cx.fillStyle = "#ffcf5c"; cx.fill(); } words(name, x + 56, 31, 16, INK); });
-	if (items().some(i => i.lock)) { round(224, 60, 128, 34, 17); cx.fillStyle = "rgba(255,250,238,.9)"; cx.fill(); cx.stroke(); words(open ? "ver trancados" : "destrancar tudo", 288, 78, 13); }
-}
-function guide() {
-	if (touched || now - opened < 3) return; const [x, y, w, h] = place(menu === "nina" ? 1 : 0), p = (now - opened) % 1.7, tap = Math.sin(span(p, .5, .8) * Math.PI);
-	pic("hand", x + w * .74, y + h * .66 - tap * 9, 62 * (1 - tap * .08), { mid: 1 });
-}
+function toast() { if (!note) return; const t = now - note.at, p = outBack(span(t, 0, .25)) * (1 - span(t, 1.9, 2.1)); if (t > 2.1) { note = null; return; } cx.font = "600 15px Fredoka"; const w = cx.measureText(note.text).width + 36; cx.save(); cx.translate(180, open ? BOX.y - 44 : 660); cx.scale(p, p); round(-w / 2, -18, w, 36, 18); cx.fillStyle = "#fff9ea"; cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = INK; cx.stroke(); words(note.text, 0, 1, 15); cx.restore(); }
 function draw() {
 	cx.setTransform(S, 0, 0, S, 0, 0); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
-	cx.drawImage(haze(MENUS[menu].bg), 0, -10, W, 800);
-	header(); for (let i = 0; i < 4; i++) if (i !== down) card(i); if (down >= 0) card(down);
-	tabs(); strip(); if (!going) guide(); else grown();
-	if (iris) { const t = now - iris.at, r = t < .3 ? lerp(520, 0, smooth(t / .3)) : lerp(0, 520, smooth(span(t, .36, .7))); if (t >= .3 && !iris.done) { iris.done = true; menu = iris.to; opened = now + .06; touched = false; shake = [-9, -9, -9, -9]; } cx.fillStyle = "#6bbf4a"; cx.beginPath(); cx.rect(0, 0, W, H); cx.arc(180, G - 60, Math.max(r, .01), 0, TAU, true); cx.fill(); if (t > .72) iris = null; }
+	map(); hud(); cx.drawImage(art.hud_abas, 0, 660 + clamp(lift()) * 130, 360, 120); box(); hint(); if (going) grown(); toast();
+	if (trip) { const t = now - trip.at, a = Math.sin(span(t, 0, .5) * Math.PI); if (t >= .25 && !trip.done) { trip.done = true; place = place === "sitio" ? "praca" : "sitio"; menu = place === "praca" ? "nina" : "quintal"; touched = false; changed = -9; } cx.fillStyle = `rgba(255,253,244,${Math.min(1, a * 1.15)})`; cx.fillRect(0, 0, W, H); if (t > .5) trip = null; }
 }
 let last = 0;
 function step(ms) {
 	const dt = Math.min(.05, (ms - last) / 1000 || 0); last = ms; now += dt;
-	for (let i = 0; i < 4; i++) squeeze[i] += ((i === down ? 1 : 0) - squeeze[i]) * (1 - Math.exp(-dt * 22));
+	for (let i = 0; i < 4; i++) squeeze[i] += ((i === down ? 1 : 0) - squeeze[i]) * (1 - Math.exp(-dt * 24));
+	if (!start && drag > 0) drag = Math.max(0, drag - dt * 900);
 	draw(); if (!FROZEN) requestAnimationFrame(step);
 }
 
 // ---------- dedo ----------
 let start = null;
-function spot(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
-const under = (x, y) => [0, 1, 2, 3].find(i => { const [a, b, w, h] = place(i); return x > a - 4 && x < a + w + 4 && y > b - 4 && y < b + h + 5; }) ?? -1;
-canvas.addEventListener("pointerdown", e => { start = spot(e); if (!going && !iris) down = under(...start); });
-canvas.addEventListener("pointermove", e => { if (start && down >= 0 && under(...spot(e)) !== down) down = -1; });
+const spot = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const under = (x, y) => [0, 1, 2, 3].find(i => { const [a, b, w, h] = cell(i); return x > a - 4 && x < a + w + 4 && y > b - 8 && y < b + h + 8; }) ?? -1;
+canvas.addEventListener("pointerdown", e => { if (going || trip) return; start = spot(e); if (open) down = under(...start); });
+canvas.addEventListener("pointermove", e => { if (!start || !open) return; const q = spot(e), dy = q[1] - start[1]; if (start[1] > BOX.y - 20 && dy > 10) { drag = dy; down = -1; } else if (down >= 0 && under(...q) !== down) down = -1; });
 canvas.addEventListener("pointercancel", () => { down = -1; start = null; });
 addEventListener("pointerup", () => {
-	if (!start) return; const [x, y] = start, was = down; down = -1; start = null;
-	if (going || iris) return;
-	if (y < 56) goMenu(NAMES[clamp(Math.floor((x - 12) / 112), 0, 2)][0]);
-	else if (y < 100 && x > 220 && items().some(i => i.lock)) { open = !open; touched = true; }
-	else if (was >= 0) tapCard(was);
+	if (!start) return; const [x, y] = start, was = down, pulled = drag; down = -1; start = null;
+	if (pulled > 60) { closeMenu(); drag = 0; return; } if (pulled > 10) return;
+	if (x > 155 && x < 197 && y < 54) { locks = !locks; note = { at: now, text: locks ? "Mostrando como fica trancado" : "Tudo destrancado" }; return; }
+	if (open && y > BOX.y - 20) {
+		if (x > 312 && y < BOX.y + 26) closeMenu();
+		else if (x < 50 && y < BOX.y + 26 && MENUS[menu].extra) { poke.extra = now; note = { at: now, text: menu === "quintal" ? "Aqui ficam as suas bolinhas" : "Aqui ficam os chapéus dele" }; }
+		else if (was >= 0) { if (locked(items()[was])) shake[was] = now; else going = { at: now, i: was }; }
+		return;
+	}
+	if (!open && x < 160 && y > 170 && y < 235) { trip = { at: now, done: false }; return; }
+	const hit = onMap(x, y);
+	if (hit) { poke[hit] = now; const id = { yard: "quintal", stage: "palco", nina: "nina" }[hit]; if (open && id === menu) closeMenu(); else openMenu(id); } else closeMenu();
 });
 
 async function boot() {
 	const get = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
-	const names = ["yard", "aula", "show", "praca"];
-	const all = await Promise.all([...Array(SHEETS).keys()].map(i => get(`atlas_${i}.webp`)).concat(names.map(n => get(`bg_${n}.webp`))));
-	all.slice(0, SHEETS).forEach(im => sheets.push(im)); names.forEach((n, i) => bg[n] = all[SHEETS + i]);
+	const names = ["bg_bola", "bg_chuva", "bg_corrida", "bg_pega", "bg_verde", "bg_girassol", "bg_lavanda", "bg_palco", "mapa_sitio", "mapa_praca", "caixa", "hud_canto", "hud_faixa", "hud_lados", "hud_lados2", "hud_abas"];
+	const all = await Promise.all([...Array(SHEETS).keys()].map(i => get(`atlas_${i}.webp`)).concat(names.map(n => get(n + ".webp"))));
+	all.slice(0, SHEETS).forEach(im => sheets.push(im)); names.forEach((n, i) => art[n] = all[SHEETS + i]);
 	try { await document.fonts.load("700 30px Fredoka"); } catch (e) { /* segue com a fonte do aparelho */ }
 	resize(); const wait = document.getElementById("wait"); wait.style.opacity = 0; setTimeout(() => wait.remove(), 300);
-	if (FROZEN) { opened = -.001; if (query.has("vai")) going = { at: +query.get("vai"), i: +(query.get("sel") ?? 0) }; now = +query.get("t"); draw(); document.title = "pronto"; window.shot = t => { now = t; draw(); }; return; }
-	requestAnimationFrame(ms => { last = ms; step(ms); });
+	if (FROZEN) {
+		const c = query.get("cena"); locks = query.has("trancado"); changed = opened = 0; if (c) { if (c === "nina") place = "praca"; menu = c; open = true; touched = true; poke[{ quintal: "yard", palco: "stage", nina: "nina" }[c]] = 0; } else { changed = -9; if (query.has("praca")) { place = "praca"; menu = "nina"; } }
+		if (query.has("vai")) going = { at: +query.get("vai"), i: +(query.get("sel") ?? 0) }; now = +query.get("t"); draw(); document.title = "pronto"; window.shot = t => { now = t; draw(); }; return;
+	}
+	changed = -9; requestAnimationFrame(ms => { last = ms; step(ms); });
 }
 boot();
