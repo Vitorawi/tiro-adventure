@@ -95,6 +95,10 @@ func _guide_ok(guide: Node, label: String) -> void:
 	var steps: Array = guide.get("_shown").get("steps", [])
 	if int(guide.get("step")) in range(steps.size()) and bool(steps[int(guide.get("step"))].get("mute", false)):
 		return  # o botão já diz tudo: só a mãozinha
+	var host := guide.call("_host_on_screen") as Control
+	if host != null:  # a tela tem quem fale (banca, carroça, bancada, panela): a frase sai ali, e nada flutua por cima
+		check(str(host.get("_guided")) != "" and not (guide.get("_hint") as Control).visible, "%s: quem fala é a própria tela" % label)
+		return
 	var bubble := guide.get("_hint") as Control
 	check(bubble != null and bubble.visible and view.encloses(bubble.get_global_rect().grow(-1.0)), "%s: balão dentro da tela (%s)" % [label, bubble.get_global_rect() if bubble != null else "?"])
 	check(bubble == null or not bubble.get_global_rect().intersects(anchor.grow(-6.0)), "%s: o balão não cobre o alvo" % label)

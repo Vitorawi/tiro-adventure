@@ -150,20 +150,20 @@ func _layouts() -> void:
 		check(_find(pair[1]).visible == pair[2], "%s: %s %s" % [pair[0], pair[1], "some" if pair[2] else "aparece"])
 
 
-## O que a home já mandava continua igual: nada de plaquinha, raios ou prêmios, e a faixa na altura de sempre.
+## O que a home já mandava continua igual: nada de plaquinha, raios ou prêmios, e a faixa na altura de quem tem desenhos.
 func _old_content() -> void:
 	var carrot: Texture2D = load("res://scripts/ui/quest_art.gd").call("item", "carrot")
 	for btn: String in ["", "go", "claim", "next"]:
 		strip.call("set_content", {"key": "lais", "tag": "Laís", "text": "Colher cenouras", "pips": carrot, "have": 1, "need": 3,
 			"btn": btn, "btn_text": "Ir"})
 		await _wait()
-		check(strip.size == Vector2(344.0, 58.0), "antigo: tamanho %s" % strip.size)
+		check(strip.size == Vector2(344.0, 64.0), "antigo: tamanho %s" % strip.size)
 		check(_find("StripTint").visible and not _find("StripPrize").visible and not _find("StripRays").visible
 			and not _find("StepPrizes").visible and not _find("StripShine").visible, "antigo: peça nova à vista")
 		check((_find("Pip_2") as Control).visible and not (_find("Pip_3") as Control).visible, "antigo: três desenhos")
 		if btn == "go":
 			var button := _find("StepGo")
-			check(button.position == Vector2(263.0, 5.0) and button.size == Vector2(72.0, 48.0), "antigo: botão %s" % button.position)
+			check(button.position == Vector2(263.0, 8.0) and button.size == Vector2(72.0, 48.0), "antigo: botão %s" % button.position)
 	strip.call("set_content", {"key": "notice:x", "item": carrot, "text": "As cenouras cresceram!", "tone": "bad", "notice": true})
 	await _wait()
 	check((_find("StripBalloon") as NinePatchRect).texture.resource_path.ends_with("strip_bad.png"), "aviso de erro")

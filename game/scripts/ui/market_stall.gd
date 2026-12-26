@@ -101,6 +101,7 @@ var _balloon_art: NinePatchRect
 var _tail: TextureRect
 var _speech: Label
 var _said := ""
+var _guided := ""  # a última frase que a lição pediu
 var _air := Control.new()
 var _sale_note: SaleNote  # vender: a notinha com o que está na cesta
 var _aside := 0.0         # 0 = cesta no meio; 1 = cesta e pessoa para a esquerda, com a notinha ao lado
@@ -481,14 +482,13 @@ func _mark_tabs() -> void:
 		(_tabs[id].button as Button).set_meta("selected", chosen)
 	if not _tabs.has("buy"):
 		return
-	# "!" enquanto há pacote liberado ainda não visto.
+	# A flor enquanto há pacote liberado ainda não visto.
 	var button := _tabs.buy.button as Button
 	var badge := button.get_node_or_null("NewBadge") as Control
 	var fresh := mode != "buy" and _packs().any(func(id: String) -> bool:
 		return GameState.shop_item_locked(id) == "" and not GameState.progress.seen.has("shop_item:" + id))
 	if fresh and badge == null:
-		badge = _pic(button, load(HomeUi.DIR + "mission_tab_badge.png") as Texture2D, Rect2(60, -4, 22, 23), "NewBadge")
-		HomeUi.text(badge, "!", Rect2(0, 0, 22, 21), 15, Color.WHITE, Color("7a1408"), 3)
+		Marks.pin_novelty(button, Vector2(71, 7), 27.0)
 	elif not fresh and badge != null:
 		button.remove_child(badge)
 		badge.queue_free()
@@ -682,6 +682,25 @@ func _say(text: String, delay: float = 0.0) -> void:
 	_place_balloon()
 	if _arrived or not _in_shell:
 		_pop_balloon(delay)
+
+
+## A lição fala pela boca de quem vende: uma voz só, no balão dele, e nada solto por cima da tela. Cada fala vem uma vez;
+## depois dela quem vende segue reagindo ao que a pessoa faz.
+func guide_say(text: String) -> void:
+	if text == _guided:
+		return
+	_guided = text
+	_say(text)
+
+
+## A lição acabou: se a frase dela ainda está no balão, volta a de sempre.
+func guide_hush() -> void:
+	if _guided == "":
+		return
+	var still := _said == _guided
+	_guided = ""
+	if still:
+		_say(_opening_line())
 
 
 func _place_balloon() -> void:
