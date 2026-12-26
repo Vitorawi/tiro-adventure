@@ -138,7 +138,7 @@ func _run() -> void:
 	state.get("progress").claimed_quests["week_biscuits"] = true  # o palco surge depois dos primeiros biscoitos
 	events.state_changed.emit()
 	var notebook: Script = load("res://scripts/ui/pet_notebook.gd")
-	check((notebook.call("tabs") as Array).any(func(tab: Dictionary) -> bool: return tab.id == "tricks"), "o caderninho tem a aba Truques no dia 2")
+	check(notebook.call("where", "tricks") == "tiro:truques", "o caderninho leva aos truques")
 	main.call("_on_world_requested", "farm", "week_training")
 	await pause(1.0)
 	_hide_modals()

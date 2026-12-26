@@ -104,16 +104,16 @@ static func on(button: Button, action: Callable) -> void:
 static func ease_to(node: CanvasItem, property: String, target: Variant, seconds: float, curve: Array) -> void:
 	if not node.is_inside_tree():
 		return
-	var key := "tween_" + property
+	var key := "tween_" + property.replace(":", "_")
 	if node.has_meta(key) and is_instance_valid(node.get_meta(key)):
 		(node.get_meta(key) as Tween).kill()
 	if Motion.reduced:
-		node.set(property, target)
+		node.set_indexed(property, target)
 		return
-	var from: Variant = node.get(property)
+	var from: Variant = node.get_indexed(property)
 	var tween := node.create_tween()
 	node.set_meta(key, tween)
-	tween.tween_method(func(p: float) -> void: node.set(property, lerp(from, target, HomeAnim.bezier(curve, p))), 0.0, 1.0, seconds)
+	tween.tween_method(func(p: float) -> void: node.set_indexed(property, lerp(from, target, HomeAnim.bezier(curve, p))), 0.0, 1.0, seconds)
 
 
 ## Amassa e volta, como tudo que se toca no jogo.

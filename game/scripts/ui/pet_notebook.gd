@@ -46,7 +46,7 @@ static func has_new() -> bool:
 static func confirm_unlocks() -> void:
 	var keys: Array[String] = []
 	for key: String in GameState.new_unlocks():
-		if key in ["feature:growth_tab", "feature:dress", "feature:finds", "feature:tricks"] or key.begins_with("collection:") or key.begins_with("trick:"):
+		if key in ["feature:growth_tab", "feature:dress", "feature:finds", "feature:tricks", "feature:fish_book"] or key.begins_with("collection:") or key.begins_with("trick:"):
 			keys.append(key)
 	if not keys.is_empty():
 		GameState.mark_seen(keys)

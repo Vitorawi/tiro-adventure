@@ -346,6 +346,8 @@ static func _clothes_origins(plain: String) -> Array[Dictionary]:
 				var asker := str(week.get("npc", "bloblo"))
 				found.append(_origin("gift", {"screen": "tasks"}, "Pedido da semana", [], BagModel.who(asker), face(asker)))
 				break
+	if found.is_empty():  # lembrança de uma missão que não existe mais: só quem ganhou naquela época a vê
+		found.append(_origin("gift", {"screen": "pet"}, "", [], BagModel.who("lais"), face("lais")))
 	return _open_first(found)
 
 

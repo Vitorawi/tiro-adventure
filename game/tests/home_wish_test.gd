@@ -64,7 +64,7 @@ func calm() -> void:
 		(main.get(member) as CanvasLayer).hide()
 	events.sheet_close_requested.emit()
 	load("res://scripts/ui/frame_panel.gd").call("close_current")
-	load("res://scripts/ui/notebook_panel.gd").call("close_current")
+	load("res://scripts/ui/notebook/notebook_screen.gd").call("close_current", true)
 	var buy: Object = load("res://scripts/ui/purchase_card.gd").call("current")
 	if buy != null:
 		buy.call("close")
@@ -140,7 +140,7 @@ func _every_wish() -> void:
 		await process_frame
 		var mood := pet.find_child("MoodBubble", true, false) as Control
 		var here: bool = (mood.visible and id == "pet") or bool(tray.call("food_open")) or (tray.get("_choice") as Control).visible \
-			or load("res://scripts/ui/notebook_panel.gd").call("current") != null or before.keys().any(func(key: String) -> bool: return stat(key) > int(before[key]))
+			or load("res://scripts/ui/notebook/notebook_screen.gd").call("current") != null or before.keys().any(func(key: String) -> bool: return stat(key) > int(before[key]))
 		check(here or not worlds.is_empty(), "%s: o toque resolve ou leva (%s)" % [id, worlds])
 		check(main.find_child("WishCard", true, false) == null, "%s: sem cartão" % id)
 		if id in ["meet", "walk", "walk_long", "train", "dig"]:

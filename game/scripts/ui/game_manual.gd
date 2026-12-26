@@ -4,7 +4,7 @@ extends RefCounted
 ## Recursos, receitas, tempos e destinos são derivados do conteúdo do Database.
 
 
-## Atalhos do Manual: o conteúdo mora no Caderninho (`CodexUi`, seções Recursos e Estações).
+## Atalho antigo do Manual: abre o Caderninho (`NotebookScreen`), na folha da bancada ou na Ajuda.
 static func open(section: String = "resources") -> void:
 	PetNotebook.open(section if section in ["stations", "tutorials"] else "resources")
 

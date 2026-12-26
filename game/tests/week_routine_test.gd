@@ -84,17 +84,19 @@ func check_board() -> void:
 	check(state.week_daily_rows().all(func(row: Dictionary) -> bool: return bool(row.done)), "As três diárias do dia concluídas")
 	await snap("04_missoes")
 	var events := root.get_node("Events")
-	events.sheet_requested.emit("Caderninho", load("res://scripts/ui/pet_notebook.gd").panel("missions"))
-	var selection := await wait_for("NotebookLine_clock") as Button
-	check(main.find_child("NotebookLine_grandma", true, false) != null and main.find_child("NotebookLine_friends", true, false) != null,
-		"Três linhas no Caderninho")
-	if selection:
-		await create_timer(0.45).timeout
-		selection = main.find_child("NotebookLine_clock", true, false) as Button
-		selection.pressed.emit()
-	var go := await wait_for("WeekGo_Line_lunches") as Button
-	check(main.find_child("WeekLine_full_week", true, false) != null, "Linha contém passos futuros")
+	var notebook := load("res://scripts/ui/pet_notebook.gd")
+	notebook.call("open", "missions")
+	await create_timer(1.0).timeout
+	var page: Object = load("res://scripts/ui/notebook/notebook_screen.gd").call("current")
+	check(page != null, "As medalhas moram no Caderninho")
+	var medals: Array = load("res://scripts/ui/notebook/notebook_model.gd").call("medals")
+	for id: String in ["invention", "lunches", "full_week"]:
+		check(medals.any(func(row: Dictionary) -> bool: return str(row.id) == id), "Medalha no Caderninho: " + id)
+	page.call("go", "tiro:medalhas:lunches")
+	await create_timer(0.8).timeout
 	await snap("05_caderninho")
+	var go := page.call("find_child", "NotebookGo", true, false) as Button
+	check(go != null, "Medalha por fazer tem o Ir")
 	if go:
 		go.pressed.emit()
 	check(await wait_for("TodayPanel") != null, "Ir da linha usa a folha Hoje")

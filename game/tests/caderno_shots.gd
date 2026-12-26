@@ -194,9 +194,9 @@ func _run() -> void:
 		state.call("reset")
 	state.call("dev_start_praca")
 	state.call("_mark_all_seen")
-	state.get("notebook").quiet = false
-	state.get("notebook").opened = 3
 	state.call("_seed_notebook")
+	state.get("notebook").opened = 3
+	state.call("see_in_notebook", load("res://scripts/ui/notebook/notebook_model.gd").call("fresh"), true)
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await wait(1.0)
@@ -259,6 +259,16 @@ func _parts() -> void:
 			screen().call("_open_help", i)
 			await shot("u_ajuda_%d" % i, 2.4)
 		shut()
+	if wants("tudo"):  # jogo adiantado: roupas de missões antigas e nada trancado
+		state.call("dev_unlock_everything")
+		state.call("dev_grant_cosmetics")
+		await open("tiro")
+		screen().call("_open_group", "roupas")
+		await shot("z_roupas", 5.0)
+		for id: String in ["farm_ribbon", "merchant_apron", "red_scarf"]:
+			screen().call("go", "tiro:roupas:" + id)
+			await shot("z_" + id, 3.0)
+		shut()
 	if wants("novidade"):
 		_discover()
 		load("res://scripts/ui/notebook/notebook_screen.gd").call("open", "")
@@ -284,5 +294,73 @@ func _discover() -> void:
 		state.get("progress").stats["find_item:" + id] = 1
 
 
+# --- O filme ---------------------------------------------------------------------------------------------------------
+
+## Uma visita inteira, com o dedo à vista: `--resolution 720x1560 --fixed-fps 30 ... -- --movie --out=filme_caderno`.
 func _movie() -> void:
-	pass
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	var look := StyleBoxFlat.new()
+	look.bg_color = Color(1.0, 1.0, 1.0, 0.55)
+	look.border_color = Color(0.25, 0.12, 0.05, 0.55)
+	look.set_border_width_all(2)
+	look.set_corner_radius_all(20)
+	finger = Panel.new()
+	finger.size = Vector2(40.0, 40.0)
+	finger.add_theme_stylebox_override("panel", look)
+	finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	finger.hide()
+	layer.add_child(finger)
+	main.call("show_screen", &"pet")
+	_discover()
+	await wait(2.0)
+	_hide_modals()
+	for i in 200:  # os avisos do começo passam antes de gravar
+		main.get("_notice").call("finish_current")
+		await process_frame
+	var path := ProjectSettings.globalize_path(folder)
+	DirAccess.make_dir_recursive_absolute(path)
+	RenderingServer.frame_post_draw.connect(func() -> void:
+		if recording:
+			root.get_texture().get_image().save_jpg(path + "q_%05d.jpg" % frames, 0.92)
+			frames += 1)
+	recording = true
+	await _visit()
+	recording = false
+	print("filme: %d quadros" % frames)
+
+
+func _visit() -> void:
+	await wait(1.0)
+	await tap(main.find_child("ManualButton", true, false) as Control)
+	await wait(7.0)  # abre, e o que ele achou ganha cor
+	await tap(part("Card_carrot"))
+	await wait(2.4)
+	await tap(part("Card_wheat"))  # novidade: o pincel passa
+	await wait(4.2)
+	await tap(part("Card_pumpkin"))  # ainda a lápis
+	await wait(2.6)
+	await tap(part("Disc_criacoes"))
+	await wait(2.6)
+	await tap(part("Disc_lagoa"))
+	await wait(2.6)
+	screen().call("_open_place", "tesouros")
+	await wait(2.4)
+	await tap(part("Card_old_horseshoe"))
+	await wait(4.2)
+	await tap(part("Disc_tesouros"))
+	await wait(2.2)
+	if part("ClaimFind_farm_set") != null:
+		await tap(part("ClaimFind_farm_set"))
+		await wait(5.0)
+	await tap(part("Tab_tiro"))
+	await wait(3.0)
+	await tap(part("Disc_roupas"))
+	await wait(2.8)
+	await tap(part("Tab_ajuda"))
+	await wait(4.0)
+	await tap(part("Help_pescar"))
+	await wait(5.0)
+	await tap(part("Tab_sair"))
+	await wait(1.5)

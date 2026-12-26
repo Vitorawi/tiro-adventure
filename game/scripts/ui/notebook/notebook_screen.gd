@@ -99,7 +99,7 @@ func _aim(where: String, fresh: Array[String]) -> void:
 			group = parts[1] if parts.size() > 1 and parts[1] in GROUPS else "truques"
 			view = _first_of(group)
 			if parts.size() > 2:
-				view.id = parts[2]
+				view.id = "#" + parts[2].trim_prefix("#") if group == "roupas" else parts[2]
 		"help":
 			tab = "ajuda"
 			view = {"t": "demo", "id": parts[1] if parts.size() > 1 else str(Database.codex.helps[0].id)}

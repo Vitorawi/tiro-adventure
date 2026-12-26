@@ -146,7 +146,7 @@ func fill(list: Array[Dictionary], chosen: String, animate: bool) -> void:
 			var tween := one.create_tween()
 			tween.tween_interval(0.06 + i * 0.045)
 			tween.tween_method(func(p: float) -> void: one.scale = Vector2.ONE * HomeAnim.bezier(NotebookKit.SPRING, p), 0.01, 1.0, 0.34)
-	_move_to(_x if few else _seat_for(chosen), false)
+	_move_to(0.0 if few else _seat_for(chosen), false)
 
 
 func refresh(list: Array[Dictionary]) -> void:

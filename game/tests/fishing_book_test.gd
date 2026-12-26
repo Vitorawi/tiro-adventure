@@ -1,5 +1,5 @@
 extends SceneTree
-## Pesca, etapa 09: caderno de peixes (filtro Peixes na Coleção), detalhe da espécie, rotinas de pesca, encomendas e o
+## Pesca, etapa 09: o livro dos peixes, a página de cada espécie, rotinas de pesca, encomendas e o
 ## petisco de lambari. Relógio injetado e sem SaveManager.
 ## --headless --path game -s res://tests/fishing_book_test.gd
 
@@ -37,24 +37,6 @@ func _fresh() -> void:
 	state.set("coins", 500)
 
 
-func _view(filter: String) -> Dictionary:
-	return sections.call("view", "collection", filter, {})
-
-
-func _has_filter(view: Dictionary, id: String) -> bool:
-	for entry: Dictionary in view.filters:
-		if str(entry.id) == id:
-			return true
-	return false
-
-
-func _tiles(view: Dictionary) -> Array:
-	var result: Array = []
-	for block: Dictionary in view.blocks:
-		result.append_array(block.get("tiles", []))
-	return result
-
-
 func _run() -> void:
 	var saver: Node = root.get_node("SaveManager")
 	root.remove_child(saver)
@@ -64,8 +46,8 @@ func _run() -> void:
 	state.set_script(load("res://tests/friend_clock.gd"))
 	Motion.reduced = true
 	sections = load("res://scripts/ui/codex_sections.gd")
-	_filter()
-	_tiles_and_detail()
+	_unlock()
+	_almanac()
 	_routines()
 	_orders_and_treat()
 	_sources_and_help()
@@ -73,30 +55,27 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# 1. O filtro só existe com a vara; o "Novo!" aparece uma vez.
-func _filter() -> void:
+# 1. O livro dos peixes só existe com a vara; o "Novo!" aparece uma vez.
+func _unlock() -> void:
 	_fresh()
-	check(not _has_filter(_view("clothes"), "fish"), "1: sem vara não há filtro Peixes")
 	check(not ("feature:fish_book" in state.call("new_unlocks")), "1: sem vara não há Novo!")
 	state.call("give_rod", "bamboo_rod")
-	check(_has_filter(_view("clothes"), "fish"), "1: com a vara o filtro aparece")
 	check("feature:fish_book" in state.call("new_unlocks"), "1: Novo! do caderno")
 	state.call("mark_seen", ["feature:fish_book"] as Array[String])
 	check(not ("feature:fish_book" in state.call("new_unlocks")), "1: Novo! só uma vez")
 
 
-# 2/3. O filtro mostra um cartão só, o livro, com a contagem; tocar (ou abrir um peixe) leva ao almanaque.
-func _tiles_and_detail() -> void:
+# 2/3. A contagem do livro, e abrir um peixe leva à página dele.
+func _almanac() -> void:
 	_fresh()
 	state.call("give_rod", "bamboo_rod")
-	var view := _view("fish")
-	check(str(view.filter) == "fish" and view.blocks.size() == 1 and bool(view.blocks[0].get("almanac", false)), "2: um cartão do almanaque")
-	check(int(view.blocks[0].caught) == 0 and int(view.blocks[0].total) == 18 and not bool(view.blocks[0]["new"]), "2: 0 de 18, sem novidade")
-	_f().records["fish_lambari"] = {"best_cm": 12.5, "best_class": "large", "count": 3, "gigantes": 1, "perfects": 2, "first_at": 1.0}
-	view = _view("fish")
-	check(int(view.blocks[0].caught) == 1 and bool(view.blocks[0]["new"]), "2: pegou 1 e há novidade")
-	sections.call("fish_open", "fish_lambari")
 	var almanac_script: GDScript = load("res://scripts/ui/fish_almanac.gd")
+	var info: Dictionary = state.call("almanac_info")
+	check(int(info.caught) == 0 and int(info.total) == 18 and not bool(almanac_script.call("any_new")), "2: 0 de 18, sem novidade")
+	_f().records["fish_lambari"] = {"best_cm": 12.5, "best_class": "large", "count": 3, "gigantes": 1, "perfects": 2, "first_at": 1.0}
+	info = state.call("almanac_info")
+	check(int(info.caught) == 1 and bool(almanac_script.call("any_new")), "2: pegou 1 e há novidade")
+	sections.call("fish_open", "fish_lambari")
 	var almanac: Node = almanac_script.call("current")
 	check(almanac != null and str(almanac.get("page_id")) == "fish_lambari", "3: abrir um peixe leva à página dele")
 	almanac_script.call("close")

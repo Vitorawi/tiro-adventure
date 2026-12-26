@@ -53,17 +53,6 @@ func run() -> void:
 			if lesson.id == balloon:
 				check(bool(lesson.get("point", false)), "o balão %s também aponta (mão e anel) para a aba" % balloon)
 
-	# 2. Manual: um grupo por capítulo, com o nome do capítulo.
-	var model := {}
-	var manual: Control = load("res://scripts/ui/week_tutorial.gd").call("manual_body", model, func() -> void: pass)
-	root.add_child(manual)
-	check(manual.find_child("TutorialChapter_1", true, false) != null, "Manual tem o grupo do capítulo 1")
-	var heading := manual.find_child("TutorialChapter_5", true, false) as Label
-	check(heading != null and "Senta" in heading.text, "grupo do capítulo 5 leva o nome do capítulo")
-	for lesson: Dictionary in db.week_tutorials:
-		check(manual.find_child("TutorialReview_" + str(lesson.id), true, false) != null, "página da lição no Manual: " + str(lesson.id))
-	manual.queue_free()
-
 	# 3. Só faltam as patinhas: o desafio do dia aparece na pílula; sem isso, não.
 	state.reset()
 	state.call("_count", "arrival_box")
