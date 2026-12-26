@@ -8,7 +8,7 @@ const T0 := 1791957600.0  # 08:00 UTC
 var state: Node
 var db: Node
 var failures := 0
-var toasts: Array[String] = []
+
 
 
 func _initialize() -> void:
@@ -50,7 +50,6 @@ func _run() -> void:
 	root.get_node("SaveManager").free()
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
-	root.get_node("Events").toast_requested.connect(func(text: String) -> void: toasts.append(text))
 	var rules: Dictionary = db.growth.week_play
 
 	# 1. Dados: só Bolinha e Chuva abrem por capítulo; Pega no ar! e Corrida abrem por objeto.
@@ -72,8 +71,11 @@ func _run() -> void:
 	check(str(state.call("start_yard_round", "air").get("error", "")) == "Dê o graveto ao Tiro", "não começa a rodada trancada")
 
 	# 3. O menu mostra os trancados apagados, com o motivo, e tocar explica.
+	var host := Control.new()
+	host.size = Vector2(360, 780)
+	root.add_child(host)
 	var menu: Control = load("res://scripts/ui/play_box.gd").new()
-	root.add_child(menu)
+	menu.call("_build", host)
 	await process_frame
 	check(_hint_text(menu, "YardAir") == "Dê o graveto ao Tiro", "cartão do Pega no ar! com o motivo: " + _hint_text(menu, "YardAir"))
 	check(_hint_text(menu, "YardRun") == "Pegue o primeiro leite", "cartão da Corrida com o motivo: " + _hint_text(menu, "YardRun"))
@@ -81,8 +83,8 @@ func _run() -> void:
 	var air_card := menu.find_child("YardAir", true, false) as Button
 	check(air_card != null and not air_card.disabled and str(air_card.get_meta("reason", "")) == "Dê o graveto ao Tiro", "o cartão trancado recebe o toque")
 	air_card.pressed.emit()
-	check(toasts.has("Dê o graveto ao Tiro"), "tocar no trancado explica")
-	menu.queue_free()
+	check(root.find_child("YardPlay", true, false) == null and not bool(menu.get("closing")), "tocar no trancado só balança: o motivo já está escrito")
+	host.queue_free()
 
 	# 4. Graveto dado ao Tiro abre o Pega no ar! (a Corrida não).
 	state.call("dev_set_phase", "teething")

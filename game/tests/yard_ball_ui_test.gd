@@ -169,7 +169,7 @@ func _menu_and_tutorial() -> void:
 	var card := main.find_child("YardBall", true, false) as Button
 	check(card != null, "cartão da Bolinha no menu do quintal")
 	await _click(card)
-	await frames(6)
+	await create_timer(0.7).timeout   # o cartão cresce até virar a brincadeira
 	var game := _game()
 	check(game != null and game.find_child("BallStage", true, false) != null, "o cartão abre a tela nova")
 	if game == null:
