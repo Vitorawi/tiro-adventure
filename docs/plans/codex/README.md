@@ -3,15 +3,14 @@
 Pedido do Vitor em 25/12/2026: repensar o Caderninho inteiro (o almanaque, com os materiais, as estações e o resto) do
 mesmo jeito que a Mochila foi repensada, com referências de bons codex, animado e fácil de usar.
 
-**Situação:** é um **protótipo**; a tela do jogo continua a antiga. Endereço: https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
-Só vai para o jogo depois do OK dele, e publicar o jogo pede outro OK.
+**Situação:** aprovado em 26/12/2026 e **pronto no jogo, só na branch** `claude/project-thread-9z5tum`. Publicar pede outro
+OK. Protótipo que ele aprovou: https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
 
 | Quando (São Paulo) | O que ele disse |
 |---|---|
 | 25/12, 23:20 | Gostou muito do desenho a lápis que se completa (fica). O livro precisava da madeira do jogo. **Prato de cozinha não entra**, porque a lista ficaria gigante |
 | 26/12, 01:57 | A versão com capa de tábuas ainda não era a referência certa: quer mais amadeirado, arredondado, aconchegante, bem animado e bonito, como as telas que já estão no ar |
-
-A terceira versão, de 26/12 às 04:38, responde ao segundo recado e espera a opinião dele.
+| 26/12, 10:15 | "Gostei do códex. Pode implementar" (a terceira versão, de 04:38) |
 
 ## O que estava ruim
 
@@ -82,6 +81,31 @@ Textos: nome da coisa, número e um botão. Sem parágrafo.
 - Não dá prêmio nem trava nada; "conhecer" é só ter tido a coisa uma vez, contado pelo que o jogo já guarda.
 - Entradas que outras telas usam continuam valendo na versão do jogo: `collection:finds` abre Tesouros; `recipes` abre o Livro; `album` abre
   o Álbum; `tutorials` abre Ajuda; `missions` leva à aba Missões.
+
+## No jogo
+
+| Peça | Arquivo |
+|---|---|
+| Porta (botão da home, "Ir" que levam a uma folha) | `scripts/ui/pet_notebook.gd` |
+| Tela, abertura e barra de baixo | `scripts/ui/notebook/notebook_screen.gd` |
+| Cantinho com os bilhetes; o Tiro lendo | `notebook_room.gd`, `notebook_reader.gd` |
+| Livro que vira a folha; o que vai em cada folha | `notebook_book.gd`, `notebook_page.gd` |
+| Caixa de cartões e fileira de lugares | `notebook_tray.gd`, `notebook_strip.gd`, `notebook_card.gd` |
+| Demonstração das ajudas; o truque na folha | `notebook_demo.gd`, `notebook_trick.gd` |
+| O que mostrar (só consulta) | `notebook_model.gd` + `data/codex.json` |
+| O que já se conhece e o que já ganhou cor (save) | `scripts/state/notebook_state.gd` |
+| Lápis que vira cor | `ink_pic.gd` + `assets/shaders/notebook_ink.gdshader` |
+| Arte | `assets/sprites/ui/notebook/`, por `tools/caderno_art.py` |
+
+**Mudou em relação ao protótipo:** entrou o grupo Medalhas em Tiro (o que se conta no jogo, que antes ficava em Missões do
+caderninho) e a lista escrita de tutoriais virou as seis ajudas animadas.
+
+**Coisa nova no jogo:** o arrumado é pôr o id na lista do lugar dela em `data/codex.json`. Se ninguém puser, o item entra
+sozinho no lugar de onde sai; peixe, roupa e truque também entram sozinhos. Animal, amigo e pessoa precisam da lista. O
+`caderno_test` acusa item sem lugar, sem desenho ou sem jeito de conseguir.
+
+**Peso:** na nuvem, sem placa de vídeo, a tela gasta 23 ms por quadro e a home 17 ms (eram 28 antes de pintar a mesa, a parede
+e o lápis só onde aparecem). Falta medir no iPhone.
 
 ## Protótipo
 
