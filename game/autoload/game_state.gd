@@ -1417,6 +1417,38 @@ func trick_available_error(id: String) -> String:
 	return requirement_error(Database.progression.tricks[id].get("requirements", {}))
 
 
+## Por que o cartão do truque está trancado ("" = aberto), curto. Dormindo, passeando ou sem biscoito não tranca.
+func trick_closed_text(id: String) -> String:
+	if not trick_is_lesson(id):
+		for previous: String in Database.progression.tricks:
+			if previous == id:
+				break
+			if not trick_is_lesson(previous) and not bool(progress.tricks.get(previous, false)):
+				return "Primeiro o " + str(Database.progression.tricks[previous].name)
+	var rules: Dictionary = Database.progression.tricks[id].get("requirements", {})
+	if requirement_error(rules) == "" or (_dev_lesson_open and trick_is_lesson(id)):
+		return ""
+	if rules.has("growth") and requirement_error({"growth": rules.growth}) != "":
+		for phase: Dictionary in Database.growth.phases:
+			if str(phase.id) == str(rules.growth):
+				return "Na fase " + str(phase.name)
+	if rules.has("courage_level") and requirement_error({"courage_level": rules.courage_level}) != "":
+		return "Precisa de coragem"
+	return "Continue a História"
+
+
+## O mesmo para o cartão do Show.
+func trick_show_closed_text() -> String:
+	var rules: Dictionary = Database.progression.trick_settings.show
+	if _dev_show_open:
+		return ""
+	if content_day() < int(rules.day):
+		return "Continue a História"
+	if has_upgrade("dairy"):
+		return "Deu lugar à queijaria"
+	return "Aprenda os três" if learned_lesson_tricks().size() < int(rules.learned) else ""
+
+
 func learn_trick_error(id: String) -> String:
 	if trick_is_lesson(id):
 		return "Aprenda na Aula do Tiro"

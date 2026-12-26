@@ -24,6 +24,11 @@ A bolinha e o cestinho saíram do menu e são escolhidos no começo de cada jogo
 
 Nenhuma regra, prêmio ou save mudou.
 
-## Truques e Nina
+## Truques e Nina (só na branch, até o Vitor ver)
 
-O mesmo desenho está no protótipo (`prototipo/menu.js`, `MENUS.palco` e `MENUS.nina`). Vai só para a branch até o Vitor ver.
+- A mesma `PlayBox`, com `kind`: `stage` (palco do Sítio: Senta, Dá a pata, Deita e Show do Tiro) e `nina` (Fala, Rola,
+  Pula, Gira, com ela atrás da caixa, `Teacher`). `PlayBox.items(kind)` monta os cartões.
+- O gesto se desenha no disco e o Tiro faz o truque, em laço. Estrelas ou etiqueta embaixo do disco, nunca na cabeça dele.
+- Biscoitos no canto esquerdo (`CookieCount`): cada aula gasta um; tocar diz como conseguir.
+- Fantasias no começo do Show (`YardStart` "show"). Sair da aula ou do show volta à caixa.
+- O treino da Nina (`TrickTraining`) continua a mesma janela.

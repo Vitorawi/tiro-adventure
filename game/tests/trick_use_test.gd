@@ -220,10 +220,10 @@ func _show() -> void:
 	await pause(1.0)
 	_hide_modals()
 	await shot("04_janela_show")
-	_tap("ShowStart")
-	await pause(0.4)
+	_tap("OpenTrickShow")
+	await pause(0.9)
 	var overlay := main.get_node_or_null("TrickShow")
-	check(overlay != null, "o botão Começar o show abre o palco no capítulo 10")
+	check(overlay != null, "o cartão do Show abre o palco no capítulo 10")
 	if overlay == null:
 		return
 	overlay.call("cancel")
