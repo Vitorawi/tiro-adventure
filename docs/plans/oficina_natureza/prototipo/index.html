@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bancada e Natureza</title>
+<meta name="claude:search" content="Protótipo tocável de duas telas de um jogo de celular: a bancada, com uma ficha que mostra o que cada projeto precisa e uma caixa de cartões, e o mapa da Natureza, onde tocar num lugar abre um menu com os castores livres e o que eles podem buscar. Inclui também ateliê, costura e moinho no mesmo modelo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+@font-face { font-family: Fredoka; src: url(fontes/Fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: block; }
+@font-face { font-family: Nunito; src: url(fontes/Nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: block; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #3a2210; overscroll-behavior: none; }
+body { display: grid; place-items: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#tela { display: block; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#espera { position: fixed; inset: 0; display: grid; place-items: center; font: 600 20px Fredoka, sans-serif; color: #ffe9bd; background: #3a2210; }
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Protótipo da bancada e do Bosque"></canvas>
+<div id="espera">Abrindo a bancada…</div>
+<script>const cenas = {}; let cena = "sitio";</script>
+<script src="base.js"></script>
+<script src="dados.js"></script>
+<script src="oficina.js"></script>
+<script src="natureza.js"></script>
+<script src="sitio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

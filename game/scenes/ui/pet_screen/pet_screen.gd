@@ -64,7 +64,7 @@ const SIDE_LATE := 1.6
 var _side_late := false
 ## Comedouro do quarto (nó `MealDay`); a roda de comidas fala com ele.
 var feeder: Feeder
-var _new_badge: Label
+var _new_badge: Control
 var _night_rect: ColorRect
 var _zz: Label
 var _motes: Array[Panel] = []
@@ -502,7 +502,7 @@ func _wish_ready() -> bool:
 
 ## Um cartão, uma folha ou um minijogo está por cima do quarto?
 func _covered() -> bool:
-	if FramePanel.current() != null or MarketStall.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null or BagPage.overlay() != null: return true
+	if FramePanel.current() != null or NotebookScreen.current() != null or MarketStall.current() != null or PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or BagPage.overlay() != null: return true
 	var shell := get_tree().root.get_node_or_null("Main")
 	return shell != null and shell.has_method("card_waiting") and (bool(shell.call("card_waiting")) or bool(shell.call("minigame_running")) \
 		or bool(shell.get_node("Sheet").call("is_open")))
@@ -685,7 +685,7 @@ func _on_tiro_said(text: String) -> void:
 func _pulse_album_badge(_id: String) -> void:
 	_refresh.call_deferred()
 	(func() -> void:
-		var badge: Label = _album.badge if _album != null else null
+		var badge: Control = _album.badge if _album != null else null
 		if badge != null and badge.is_visible_in_tree() and not Motion.reduced:
 			badge.pivot_offset = badge.size / 2.0
 			var tween := badge.create_tween().set_loops(2)

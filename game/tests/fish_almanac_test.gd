@@ -252,12 +252,13 @@ func _from_notebook() -> void:
 	state.call("give_rod", "bamboo_rod")
 	load("res://scripts/ui/pet_notebook.gd").call("open", "collection:fish")
 	await frames(10)
-	var notebook := main.find_child("PetNotebook", true, false)
-	var card: Control = notebook.find_child("AlmanacBook", true, false) if notebook != null else null
-	check(card != null and card.has_meta("on_tap"), "caderninho mostra o cartão do almanaque")
+	await create_timer(1.0).timeout
+	var notebook := main.find_child("NotebookScreen", true, false)
+	var card: Button = notebook.find_child("AlmanacBook", true, false) if notebook != null else null
+	check(card != null, "a Lagoa do Caderninho mostra o livro dos peixes")
 	if card == null:
 		return
-	(card.get_meta("on_tap") as Callable).call()
+	card.pressed.emit()
 	await frames(4)
 	check(_almanac() != null and _page_id() == "", "o cartão abre o almanaque")
 	book.call("close")

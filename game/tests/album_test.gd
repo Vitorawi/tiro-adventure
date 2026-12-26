@@ -368,8 +368,6 @@ func _interface() -> void:
 	state.set_sleeping(false)
 	var screen: GDScript = load("res://scripts/ui/album_screen.gd")
 	check(screen.call("has_new"), "botão do Álbum ganha o selo com foto nova")
-	var ids: Array = notebook.tabs().map(func(t: Dictionary) -> String: return t.id)
-	check(not ("album" in ids), "o caderninho não tem mais aba Álbum")
 	var lines: Array = state.welcome_ready_lines().filter(func(l: Dictionary) -> bool: return l.kind == "photo")
 	check(lines.size() == 1 and int(lines[0].count) >= 1, "boas-vindas tem a linha de foto nova")
 	for id: String in state.sealed_photos():

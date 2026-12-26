@@ -242,13 +242,6 @@ func test_tutorial() -> void:
 		await create_timer(0.3).timeout
 	check(bool(state.get("week").tutorial.get("recipe_book", {}).get("done", false)), "a lição termina e fica registrada")
 	check(guide.get("active") != "recipe_book" or not guide.visible, "o balão some depois do último passo")
-	# O Manual de tutoriais lista a página no capítulo 8.
-	var manual := load("res://scripts/ui/week_tutorial.gd") as Script
-	var model := {}
-	var body: Control = manual.call("manual_body", model, func() -> void: pass)
-	root.add_child(body)
-	check(body.find_child("TutorialReview_recipe_book", true, false) != null, "Manual de tutoriais tem a página do Livro")
-	body.queue_free()
 
 
 func test_celebration() -> void:

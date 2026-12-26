@@ -9,7 +9,7 @@ const ART_H := 41.0
 
 ## O desenho, centrado no disco (o filho usa posições a partir do centro). Dá os pulinhos.
 var art: Control
-var badge: Label
+var badge: Control
 var _disc: Control
 var _clock := 0.0
 var _pop: Tween
@@ -51,16 +51,13 @@ func _init(node_name: String = "SideButton", caption: String = "", badge_name: S
 	var plate := HomeUi.pic(self, "tab_label", Rect2(0, 49, 84, 25), "SidePlate")
 	plate.stretch_mode = TextureRect.STRETCH_SCALE
 	HomeUi.text(self, caption, Rect2(0, 48, 84, 25), 13, Palette.WOOD_INK, Palette.WOOD_INK, 0, "Caption")
-	badge = UiKit.alert_badge()
-	badge.name = badge_name
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge = Marks.novelty(28.0, badge_name)
 	badge.hide()
 	add_child(badge)
 	Motion.press(self)
 
 
 func _ready() -> void:
-	badge.reset_size()
 	badge.position = Vector2(65, 6) - badge.size / 2.0
 
 

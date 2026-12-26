@@ -123,6 +123,7 @@ func _check_menu_art() -> void:
 		var id := str(skin.id) if skin is Dictionary else str(skin)
 		needed.append("res://assets/sprites/ui/yard/rain/basket_%s.png" % id)
 		needed.append("res://assets/sprites/ui/yard/rain/basket_%s_front.png" % id)
+	needed.append_array(load("res://scripts/ui/bag_tiro.gd").call("paths"))  # o Tiro que aparece na Mochila
 	for path: String in needed:
 		check(ResourceLoader.exists(path) and _pack_of(path) == "", "menu precisa no principal: " + path)
 

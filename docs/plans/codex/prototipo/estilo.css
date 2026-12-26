@@ -1,0 +1,131 @@
+/* Cores e jeito das telas que já estão no jogo: caixa de sementes, cozinha e home. */
+:root{--tinta:#5a2c12;--claro:#8d5a35;--creme:#fff3dc;--madeira:#6a3214;--mola:cubic-bezier(.34,1.56,.64,1);--volta:cubic-bezier(.3,1.7,.5,1)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;background:#4a240f;touch-action:none;overscroll-behavior:none}
+body{font-family:Nunito,sans-serif;font-weight:800;color:var(--tinta)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:block}
+#palco{position:absolute;left:0;top:0;width:360px;transform-origin:0 0;overflow:hidden;background:#6a3214}
+#palco>div,.abs{position:absolute}
+.toque{position:absolute;transition:transform .2s var(--volta)}
+.toque.aperta{transform:scale(.93);transition-duration:.07s}
+
+/* a sala */
+#sala{left:0;top:0;width:360px;height:332px;background:url(arte/sala.webp) 0 0/360px 332px}
+.luz{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,238,170,.95),rgba(255,200,90,.42) 34%,rgba(255,190,80,0));animation:luz 3.2s ease-in-out infinite alternate;mix-blend-mode:screen}
+@keyframes luz{0%{opacity:.35;transform:scale(.8)}100%{opacity:1;transform:scale(1.08)}}
+.po{position:absolute;border-radius:50%;background:#fff3c4;animation:po linear infinite;pointer-events:none}
+@keyframes po{0%{transform:translate(0,0);opacity:0}15%{opacity:.85}80%{opacity:.6}100%{transform:translate(34px,-74px);opacity:0}}
+#varal{right:0;top:0;width:232px;height:110px;transform-origin:100% 0;transition:transform .42s var(--mola)}
+#varal.sobe{transform:translateY(-104px)}
+#varal svg{position:absolute;left:0;top:0;width:100%;height:30px;overflow:visible}
+.bilhete{position:absolute;transform-origin:50% 4%;background:url(arte/u_bilhete.webp) 0 0/100% 100%;filter:drop-shadow(0 3px 2px rgba(60,25,5,.35))}
+.balanca{position:absolute;inset:0;transform-origin:50% 4%;animation:balanca 3.4s ease-in-out infinite alternate}
+@keyframes balanca{0%{transform:rotate(-2.6deg)}100%{transform:rotate(2.6deg)}}
+.bilhete img{position:absolute;right:-7px;bottom:-1px;width:44%;border-radius:50%}
+
+/* a mesa, o livro e o Tiro */
+#movel{left:0;top:0;width:360px;height:100%}
+#mesa{position:absolute;left:0;width:360px;height:900px;background:url(arte/mesa.webp) 0 0/360px 433px,#7d4a26;background-repeat:repeat-y;box-shadow:0 -6px 12px rgba(70,30,8,.45)}
+#mesa::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(#ffc98a,rgba(255,190,120,0));opacity:.75}
+#livro{position:absolute;left:1px;width:358px;filter:drop-shadow(0 7px 6px rgba(60,25,8,.45))}
+#livro canvas.base{position:absolute;left:0;top:0;width:358px}
+#folhas{position:absolute;perspective:1500px;perspective-origin:50% 30%}
+.par{position:absolute;top:0;height:100%}
+.meia{position:absolute;top:0;bottom:0;overflow:hidden}
+.meia.e{background:url(arte/papel_e.webp) 0 0/100% 100%;border-radius:9px 0 0 9px}
+.meia.d{background:url(arte/papel_d.webp) 0 0/100% 100%;border-radius:0 9px 9px 0}
+.folha{position:absolute;top:0;bottom:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;z-index:5}
+.folha>.meia{inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.folha>.costas{transform:rotateY(180deg)}
+.sombra{position:absolute;inset:0;pointer-events:none;opacity:0;background:rgba(80,38,10,.6)}
+.lombada{position:absolute;top:0;bottom:0;width:36px;pointer-events:none;background:linear-gradient(90deg,rgba(130,78,34,0),rgba(130,78,34,.3) 49%,rgba(130,78,34,.3) 51%,rgba(130,78,34,0))}
+.capa{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.capa canvas{position:absolute;inset:0;width:100%;height:100%}
+.capa .titulo{position:absolute;left:30px;right:18px;top:19%;text-align:center;font:600 22px/23px Fredoka;color:#ffe9bd;text-shadow:0 2px 0 #4a2009,0 0 2px #4a2009,0 -1px 0 #4a2009}
+.dobra{position:absolute;left:21px;top:11px;bottom:12px;width:7px;background:linear-gradient(90deg,rgba(60,22,6,0),rgba(60,22,6,.55) 45%,rgba(255,226,170,.4) 62%,rgba(255,226,170,0))}
+.miolo{position:absolute;border-radius:27px;background:repeating-linear-gradient(0deg,#fff5da 0 2px,#e6cb98 2px 3px);border:3px solid #6b2f12;border-top-color:#8a4a20;box-shadow:0 9px 12px rgba(60,20,5,.45);box-sizing:border-box}
+.miolo::after{content:"";position:absolute;right:34px;bottom:-19px;width:15px;height:24px;background:linear-gradient(90deg,#c3251f,#ec4a3d 45%,#b71f1a);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+.capa i{position:absolute;left:calc(50% + 6px);top:64%;width:74px;height:74px;margin:-37px;background:url(arte/u_disco.webp) 0 0/100% 100%;filter:drop-shadow(0 2px 1px rgba(60,25,8,.6))}
+.capa i::after{content:"";position:absolute;inset:14px;background:url(arte/p_pata.webp) 50%/contain no-repeat}
+#tiro{position:absolute;transform-origin:50% 100%}
+#tiro i{position:absolute;inset:0;background:url(arte/leitor.webp) 0 0/800% 100%;transform-origin:50% 100%;animation:respira 2.6s ease-in-out infinite alternate}
+@keyframes respira{0%{transform:scale(1)}100%{transform:scale(1.014,1.026)}}
+#balao{z-index:12;height:42px;border-radius:17px;background:linear-gradient(#fffdf6,#fff1d6);border:2.5px solid var(--madeira);box-shadow:0 3px 5px rgba(60,25,8,.35);display:flex;align-items:center;padding:0 15px;font:600 15px/1.08 Fredoka;pointer-events:none;opacity:0;transform-origin:0 70%}
+#balao::before{content:"";position:absolute;left:-10px;top:15px;width:14px;height:14px;background:#fff5e0;border:solid var(--madeira);border-width:0 0 2.5px 2.5px;transform:skewX(35deg) rotate(45deg);border-radius:0 0 0 4px}
+
+/* o que está escrito e desenhado no livro */
+.fig{position:absolute;background-repeat:no-repeat;pointer-events:none}
+.rosto{border-radius:50%;background-color:#ffe6b0;box-shadow:0 0 0 3px #fff6e0,0 0 0 6px #8a4a20,0 5px 6px 4px rgba(90,45,15,.3);scale:.92}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.cena{position:absolute;pointer-events:none;overflow:hidden;border-radius:8px}
+.cena canvas{position:absolute;inset:0;width:100%;height:100%}
+.cena.borrada::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 10px 7px #fdf2dc;border-radius:inherit}
+.letra{position:absolute;font:600 17px/1.02 Fredoka;color:var(--tinta);pointer-events:none}
+.contorno{color:var(--tinta);text-shadow:2px 0 0 #fff7e4,-2px 0 0 #fff7e4,0 2px 0 #fff7e4,0 -2px 0 #fff7e4,1.5px 1.5px 0 #fff7e4,-1.5px 1.5px 0 #fff7e4,1.5px -1.5px 0 #fff7e4,-1.5px -1.5px 0 #fff7e4,0 3px 3px rgba(90,45,15,.45)}
+.miudo{position:absolute;font-size:12px;line-height:1.05;color:var(--claro);pointer-events:none}
+.ficha{position:absolute;display:flex;align-items:center;justify-content:center;height:22px;padding:0 9px;border-radius:11px;font:600 13px/1 Fredoka;background:#6fae35;color:#fffbe9;border:2px solid #fff7e4;box-shadow:0 2px 2px rgba(90,45,15,.35);pointer-events:none;white-space:nowrap}
+.ficha.mel{background:#ffd259;color:var(--tinta)}
+.papelzinho{position:absolute;border-radius:13px;background:rgba(222,170,100,.2);box-shadow:inset 0 0 0 1.5px rgba(176,116,58,.16);pointer-events:none}
+.disco{position:absolute;background:url(arte/u_disco.webp) 0 0/100% 100%;filter:drop-shadow(0 2px 1px rgba(90,45,15,.45))}
+.disco img{position:absolute;inset:7%;width:86%;height:86%;object-fit:contain}
+.conta{position:absolute;left:-4px;right:-4px;text-align:center;font:600 12px/1 Fredoka;color:#3f8a2c;text-shadow:1.5px 0 0 #fff7e4,-1.5px 0 0 #fff7e4,0 1.5px 0 #fff7e4,0 -1.5px 0 #fff7e4;pointer-events:none}
+.conta.nao{color:#d04a22}
+.laranja{position:absolute;height:37px;background:url(arte/u_ir.webp) 0 0/100% 100%;font:600 16px/1 Fredoka;color:#fffbe9;text-shadow:0 1.5px 0 #8a4508,0 0 3px #8a4508;display:flex;align-items:center;justify-content:center;white-space:nowrap;transition:transform .2s var(--volta);padding-bottom:1px}
+.laranja.g{height:48px;font-size:20px;background-image:url(arte/u_ir_g.webp)}
+.laranja.aperta{transform:scale(.93);transition-duration:.07s}
+.outra{position:absolute;width:30px;height:30px;border-radius:50%;background:linear-gradient(#fff9e6,#f1dcb0);border:2px solid var(--madeira);display:grid;place-items:center;transition:transform .2s var(--volta)}
+.outra.aperta{transform:scale(.88)}
+.outra svg,.seta svg{width:14px;height:14px;fill:none;stroke:var(--tinta);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+
+/* a caixa: a mesma das sementes */
+#caixa{left:4px;width:352px;filter:drop-shadow(0 -2px 5px rgba(70,30,8,.4))}
+#caixa>canvas{position:absolute;inset:0;width:100%;height:100%}
+.rola{position:absolute;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.rola::-webkit-scrollbar{display:none}
+#discos{left:9px;width:334px;top:4px;height:70px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 318px,transparent);mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 318px,transparent)}
+.lugar{position:absolute;top:0;width:60px;height:68px;transition:transform .2s var(--volta)}
+.lugar.aperta{transform:scale(.93);transition-duration:.07s}
+.lugar i{position:absolute;left:7px;top:7px;width:46px;height:46px;background:url(arte/u_disco.webp) 0 0/100% 100%;transition:transform .3s var(--mola);filter:drop-shadow(0 2px 1px rgba(60,25,8,.5))}
+.lugar svg{position:absolute;left:5px;top:5px;width:50px;height:50px;transform:rotate(-90deg);overflow:visible;transition:transform .3s var(--mola)}
+.lugar circle{fill:none;stroke-width:4.5;stroke-linecap:round}
+.lugar .fundo{stroke:rgba(66,26,6,.45)}
+.lugar .anel{stroke:#8ed04a;transition:stroke-dashoffset .7s ease-out}
+.lugar b{position:absolute;left:-6px;right:-6px;bottom:3px;text-align:center;font:600 13px/1 Fredoka;color:#fff6e2;text-shadow:2px 0 0 #3c1604,-2px 0 0 #3c1604,0 2px 0 #3c1604,0 -2px 0 #3c1604,1.5px 1.5px 0 #3c1604,-1.5px 1.5px 0 #3c1604,1.5px -1.5px 0 #3c1604,-1.5px -1.5px 0 #3c1604,0 3px 1px #3c1604}
+.lugar.on i{transform:translateY(-2px) scale(1.24);background-image:url(arte/u_disco_on.webp)}
+.lugar.on svg{opacity:0}
+.lugar.on b{color:#ffe07a}
+.flor{position:absolute;width:24px;height:23px;background:url(arte/flor.webp) 50%/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(60,25,8,.5));pointer-events:none;z-index:3}
+#cartas{left:10px;width:332px;scroll-snap-type:x mandatory}
+.pg{position:absolute;top:0;width:332px;height:100%;scroll-snap-align:start}
+.carta{position:absolute;border-radius:14px;border:2.5px solid #7c4220;background:linear-gradient(#fffdf6,#f8ecd4);box-shadow:inset 0 -4px 0 #ecd3a8,inset 0 2px 0 #fff,0 3px 2px rgba(60,25,8,.4);transition:transform .2s var(--volta)}
+.carta.aperta{transform:scale(.93);transition-duration:.07s}
+.carta.on{border-color:#7a3c12;background:linear-gradient(#fff9d2,#ffdf78);box-shadow:inset 0 -4px 0 #f4bf45,inset 0 2px 0 #fffbe6,0 0 0 3px #ffcf3f,0 4px 5px rgba(60,25,8,.45);z-index:2}
+.carta b{position:absolute;left:1px;right:1px;bottom:4px;height:25px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:12px;line-height:12px;letter-spacing:-.2px;text-wrap:balance}
+.carta.falta b{color:#a27a57}
+.carta .cara{position:absolute;left:-3px;top:-5px;width:27px;height:27px;z-index:3}
+.carta .cena{left:4px;right:4px;top:4px;border-radius:8px}
+#pontos{left:0;right:0;height:16px;display:flex;justify-content:center;align-items:center;gap:6px;position:absolute;pointer-events:none}
+#pontos i{width:7px;height:7px;border-radius:50%;background:rgba(66,26,6,.5);transition:transform .2s,background .2s}
+#pontos i.on{background:#ffe07a;transform:scale(1.35)}
+.seta{position:absolute;width:54px;height:30px;display:grid;place-items:center;opacity:1;transition:opacity .2s}
+.seta svg{stroke:#ffe9c2;width:17px;height:17px;filter:drop-shadow(0 1.5px 0 #3c1604)}
+.seta.some{opacity:.22}
+
+/* a barra da home */
+#barra{left:0;right:0;bottom:0;height:74px;z-index:20;display:flex;justify-content:space-around;padding:0 8px}
+#barra::before{content:"";position:absolute;inset:0 -3px -7px;background:url(arte/u_barra.webp) 0 0/100% 100%;filter:drop-shadow(0 -3px 4px rgba(60,30,10,.35))}
+#barra button{position:relative;width:78px;height:74px}
+#barra i{position:absolute;left:12px;top:-6px;width:54px;height:54px;background:url(arte/u_disco.webp) 0 0/100% 100%;filter:drop-shadow(0 2px 1px rgba(60,30,10,.5));display:grid;place-items:center;transition:transform .28s var(--mola)}
+#barra img{width:39px;height:39px;object-fit:contain}
+#barra span{position:absolute;left:0;right:0;bottom:12px;text-align:center;font:600 14px/1 Fredoka;color:#fff3dc;text-shadow:2px 0 0 #2c0f02,-2px 0 0 #2c0f02,0 2px 0 #2c0f02,0 -2px 0 #2c0f02,1.5px 1.5px 0 #2c0f02,-1.5px 1.5px 0 #2c0f02,1.5px -1.5px 0 #2c0f02,-1.5px -1.5px 0 #2c0f02,0 3px 1px #2c0f02}
+#barra .on i{transform:translateY(-5px) scale(1.2);background-image:url(arte/u_disco_on.webp)}
+#barra button.aperta i{transform:scale(.9)}
+#ar{inset:0;pointer-events:none;z-index:40}
+.foto{position:absolute;border-radius:20px;border:3px solid #7c4220;background:linear-gradient(#fffdf6,#f8ecd4);box-shadow:inset 0 -5px 0 #ecd3a8,0 8px 16px rgba(50,20,5,.5)}
+
+/* as ajudas em movimento */
+.mini{position:absolute;width:35px;height:30px;background:url(arte/mini.webp) 0 0/317px 30px no-repeat;pointer-events:none;animation:anda .62s steps(9) infinite}
+@keyframes anda{to{background-position-x:-317px}}
+.mao{position:absolute;width:40px;height:70px;background:url(arte/mao.webp) 0 0/contain no-repeat;z-index:12;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(60,30,10,.35));transform-origin:55% 0}
+.cao{position:absolute;background-repeat:no-repeat;transform-origin:50% 100%;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.mini,.luz,.po,.balanca,#tiro i{animation:none}}

@@ -83,9 +83,10 @@ static func open() -> void:
 	Places.open("farm", "week_yard")
 
 
-static func menu() -> Control:
+## O menu rápido por cima da tela à vista (`PlayBox`).
+static func menu() -> void:
 	_warm_screens()
-	return PlayMenuUi.yard_menu()
+	PlayBox.open()
 
 
 ## A Chuva compila a tela e o mundo (~0,2 s na Web): com o menu parado ninguém vê; no toque, via-se um engasgo.

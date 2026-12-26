@@ -141,9 +141,8 @@ func _run() -> void:
 			await frames()
 		var plate: Control = menu.find_child("FoodPlate", true, false)
 		check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva o alvo da cabeça em " + str(viewport))
-		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
-		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
-		check(badge.size.x >= badge.get_combined_minimum_size().x and badge.size.y > 0, "selo do caderninho tem espaço para o texto")
+		var badge: Control = pet.find_child("NotebookNewBadge", true, false)
+		check(badge.size.x >= 24.0 and is_equal_approx(badge.size.x, badge.size.y), "caderninho: a flor de coisa nova, redonda e à vista")
 		tray.call("close_food_menu")
 		await create_timer(0.1).timeout
 		await frames()
@@ -261,7 +260,7 @@ func _run() -> void:
 	# Manual padrão e abas reveladas progressivamente.
 	pet.find_child("ManualButton", true, false).pressed.emit()
 	await frames()
-	check(main.find_child("PetNotebook", true, false) != null, "caderninho abre Manual por padrão")
+	check(main.find_child("NotebookScreen", true, false) != null, "o botão abre o Caderninho")
 	var notebook: Script = load("res://scripts/ui/pet_notebook.gd")
 	# Antes da primeira visita, fotos ficam guardadas sem avisos ou fila retroativa.
 	state.call("dev_reset_album")
@@ -302,28 +301,12 @@ func _run() -> void:
 	await create_timer(2.2).timeout
 	for member: String in ["_celebration", "_welcome", "_walk_result"]: (main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
-	check((notebook.call("tabs") as Array).size() == 5, "cinco consultas após liberar (o Livro de receitas e o Álbum têm tela própria)")
-	# Consultar uma aba confirma só seus desbloqueios, sem apagar novidades das outras.
+	# Abrir o caderno confirma os desbloqueios que moram nele.
 	for key: String in ["feature:dress", "feature:tricks"]:
 		progress.seen.erase(key)
 	notebook.call("open", "manual")
 	await frames()
-	for section: String in ["collection", "tricks"]:
-		var tab: Control = main.find_child("NotebookTab_" + section, true, false)
-		check(tab.find_child("NewBadge", true, false) != null, "aba com novidades marcada: " + section)
-	notebook.call("open", "growth")
-	await frames()
-	check(not notebook.call("section_has_new", "growth"), "Crescimento já estava à vista: sem novidade")
-	check(notebook.call("section_has_new", "collection") and notebook.call("section_has_new", "tricks"), "outras abas continuam com aviso")
-	if "--notebook-shots" in OS.get_cmdline_user_args():
-		for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
-			root.size = viewport
-			notebook.call("open", "manual")
-			await frames()
-			var folder := ProjectSettings.globalize_path("res://../build/screenshots/notebook_alerts")
-			DirAccess.make_dir_recursive_absolute(folder)
-			await RenderingServer.frame_post_draw
-			check(root.get_texture().get_image().save_png(folder.path_join("manual_%d.png" % viewport.x)) == OK, "captura das abas com aviso")
+	check(not (state.call("new_unlocks") as Array).has("feature:dress"), "abrir o caderno confirma as novidades dele")
 	# Uso frequente não muda a posição: todas as comidas seguem a ordem do catálogo.
 	var added := 0
 	for id: String in root.get_node("Database").get("items"):
@@ -353,7 +336,7 @@ func _run() -> void:
 	for section: String in ["growth", "collection", "tricks"]:
 		notebook.call("open", section)
 		await frames()
-		check(main.find_child("PetNotebook", true, false) != null, "aba do caderninho: " + section)
+		check(main.find_child("NotebookScreen" if section != "growth" else "GrowthPanel", true, false) != null, "destino do caderninho: " + section)
 	pet.set("preview_hour", 22)
 	pet.call("_update_light")
 	check(pet.find_child("Stars", true, false).visible, "estrelas à noite")

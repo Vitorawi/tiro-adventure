@@ -127,8 +127,9 @@ func _ready() -> void:
 			_meal_counted.call_deferred(period))
 	Events.photo_taken.connect(_queue_photo)
 	Events.photo_sealed.connect(_queue_photo)
-	# Achado do faro: um balão de madeira junto do montinho (`FindBubble`), sem tela cheia (mapa completo também).
+	# Achado do faro: um balão junto do montinho (`FindBubble`), sem tela cheia (mapa completo também).
 	Events.find_discovered.connect(_on_find_discovered)
+	Events.find_shown.connect(_recipe_piece_notice)
 	# Pedaço de receita: aviso curto; o cartão só aparece quando a receita fica completa.
 	# Antes do Livro de receitas abrir, os pedaços entram em silêncio. O pedaço que vem numa cavada com achado
 	# novo entra no mesmo balão do achado (o sinal chega antes do achado, na mesma cavada).
@@ -138,7 +139,8 @@ func _ready() -> void:
 		var total := maxi(1, (Database.recipe_book.secrets.get(id, {}).get("pieces", []) as Array).size())
 		if count < total:
 			_dig_piece = {"id": id, "count": count, "total": total}
-			_recipe_piece_notice.call_deferred()
+			if not GameState.find_waiting:
+				_recipe_piece_notice.call_deferred()
 			return
 		# Receita completa: só um aviso dourado (tocar abre o livro), sem cartão que prende a tela.
 		_notice.notify("gold", "Receita completa: " + str(GameState.recipe_secret(id).get("name", "")), UiKit.ui_icon("item_map_piece"),
@@ -412,6 +414,8 @@ func notice_bottom(height: float) -> float:
 	var seeds := SeedBox.current()
 	if seeds != null:
 		limit = minf(limit, seeds.screen_top() - 6.0)
+	if PlayBox.current() != null:
+		limit = minf(limit, PlayBox.current().screen_top() - 6.0)
 	# O balão "Mais um canteiro" aberto também empurra o aviso para cima.
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
@@ -455,7 +459,7 @@ func hud_hidden() -> bool:
 
 
 ## Painéis que só COBREM o HUD (cozinha e Livro de receitas): não são minijogo, os avisos de info continuam saindo.
-const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album"]
+const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album", "notebook"]
 
 
 func minigame_running() -> bool:
@@ -674,10 +678,11 @@ func _apply_tab_slide(slide: float) -> void:
 ## Telas que se abrem por cima das abas: nenhuma fica no ar quando se troca de aba, nem debaixo do Álbum.
 func close_panels() -> void:
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)
 	BagPage.close_overlay(true)
 	BuyBalloon.close_current(true)
+	PlayBox.close_current(true)
 	MarketStall.close_current(true)
 	AlbumScreen.close()
 

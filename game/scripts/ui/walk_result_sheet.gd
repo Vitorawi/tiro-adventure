@@ -307,8 +307,7 @@ func _cell(node_name: String, icon: Texture2D, text: String, is_new: bool) -> Co
 	cell.add_child(count)
 	SellUi.place(count, 0.0, 0.0, 1.0, 0.0, 0.0, DISC + 2.0, 0.0, DISC + 24.0)
 	if is_new:
-		var badge := CookV2.box(cell, "ribbon_new", Rect2(CELL_W - 46.0, -2.0, 46.0, 46.0 * 127.0 / 325.0), 0, 18.0 / 127.0, "NewBadge")
-		CookV2.txt(badge, "Novo!", Rect2(8.0, 1.0, 30.0, 14.0), 12, CookV2.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, Color(0, 0, 0, 0), 0, "NewText")
+		Marks.pin_novelty(cell, Vector2(CELL_W - 11.0, 8.0), 26.0)
 	return cell
 
 

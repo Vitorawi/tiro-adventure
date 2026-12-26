@@ -52,6 +52,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/sprites/ui/yard/ball/ball_%s.png" % str(skin.id)), "bolinha sem arte: " + str(skin.id))
 	await _menu_and_tutorial()
 	await _match_and_again()
+	await _start_choice()
 	await _exits()
 	await _duo()
 
@@ -148,6 +149,7 @@ func _until_ready(game: Control, limit: float = 8.0) -> void:
 
 func _manual(game: Control) -> void:
 	game.set("manual", true)
+	game.call("skip_start")
 	game.set_process(false)
 
 
@@ -166,10 +168,8 @@ func _menu_and_tutorial() -> void:
 	await create_timer(0.6).timeout
 	var card := main.find_child("YardBall", true, false) as Button
 	check(card != null, "cartão da Bolinha no menu do quintal")
-	await _collection_from_menu()
-	card = main.find_child("YardBall", true, false) as Button
 	await _click(card)
-	await frames(6)
+	await create_timer(0.7).timeout   # o cartão cresce até virar a brincadeira
 	var game := _game()
 	check(game != null and game.find_child("BallStage", true, false) != null, "o cartão abre a tela nova")
 	if game == null:
@@ -199,26 +199,52 @@ func _menu_and_tutorial() -> void:
 	check((game.find_child("BallScore", true, false) as Control).visible, "placar da partida")
 
 
-## Cartão do quintal (nível, desafio, botão) e a janela da coleção.
-func _collection_from_menu() -> void:
-	check(main.find_child("BallLevel", true, false) != null and main.find_child("ChallengeCount", true, false) != null,
-			"o cartão mostra nível e desafio de hoje")
-	var skins := main.find_child("BallSkins", true, false) as Button
-	check(skins != null and skins.size.x >= 44.0 and skins.size.y >= 44.0, "botão Bolinhas com alvo de 44")
-	await _click(skins)
-	await create_timer(0.5).timeout
-	var grid := main.find_child("BallGrid", true, false) as GridContainer
-	check(grid != null and grid.get_child_count() == 8, "coleção com as 8 bolinhas")
-	if grid == null:
+## A escolha antes da partida (`YardStart`): nível, desafio, as oito bolinhas, trocar, trancada, sair e jogar.
+func _start_choice() -> void:
+	var old := _game()
+	if old != null:
+		old.call("cancel")
+		await frames(4)
+	yard.call("start", "ball")
+	await create_timer(0.7).timeout
+	var game := _game()
+	check(game != null and str(game.get("state")) == "ready", "a partida espera a escolha")
+	if game == null:
 		return
-	check(bool(grid.get_child(0).get_meta("selected")), "a vermelhinha começa escolhida")
-	for tile: Control in grid.get_children():
-		check(tile.size.x >= 44.0 and tile.size.y >= 44.0, "quadrado tocável: " + tile.name)
-	await _click(main.find_child("Skin_galaxy", true, false) as Control)
-	check(str(state.call("ball_skin")) == "red", "bolinha que falta não é usada")
-	await _click(main.find_child("BallSkinsBack", true, false) as Control)
-	await create_timer(0.5).timeout
-	check(main.find_child("YardBall", true, false) != null, "Voltar leva ao quintal")
+	var box := game.find_child("YardStart", true, false) as Control
+	check(box != null and box.find_child("StartLevel", true, false) != null and box.find_child("ChallengeCount", true, false) != null,
+			"mostra o nível e o desafio de hoje")
+	if box == null:
+		return
+	var tiles: Dictionary = box.get("_tiles")
+	check(tiles.size() == 8, "as 8 bolinhas à vista")
+	var frame := root.get_visible_rect()
+	for tile: Control in tiles.values():
+		check(tile.size.x >= 44.0 and tile.size.y >= 44.0 and frame.encloses(tile.get_global_rect()), "quadrado tocável e na tela: " + tile.name)
+	var chosen := str(state.call("ball_skin"))
+	check(bool((tiles[chosen] as Control).get_meta("selected")), "a dele começa escolhida")
+	await _click(tiles["galaxy"] as Control)
+	check(str(state.call("ball_skin")) == chosen, "bolinha que falta não é usada")
+	check((box.find_child("StartName", true, false) as Label).text == "Vire mestre no nível 10", "e a caixa diz como ganhar")
+	state.get("week").play["ball_level"] = 3
+	game.call("cancel")
+	await frames(4)
+	check(_game() == null, "sair da escolha não pergunta nada")
+	yard.call("start", "ball")
+	await create_timer(0.7).timeout
+	game = _game()
+	box = game.find_child("YardStart", true, false) as Control
+	tiles = box.get("_tiles")
+	check((tiles["tennis"] as Control).find_child("NewSkin", true, false) != null, "a que acabou de ganhar vem marcada")
+	await _click(tiles["tennis"] as Control)
+	var stage := game.find_child("BallStage", true, false)
+	check(str(state.call("ball_skin")) == "tennis" and str(stage.get("skin")) == "tennis", "tocar troca a bolinha do jogo na hora")
+	await _click(box.find_child("StartPlay", true, false) as Control)
+	await create_timer(0.6).timeout
+	check(str(game.get("state")) == "banner" and is_zero_approx(float(game.get("_lift"))), "Jogar começa a partida")
+	check((state.call("ball_skins") as Array).all(func(skin: Dictionary) -> bool: return not bool(skin.new)), "e as novas ficam vistas")
+	game.call("cancel")
+	await frames(4)
 
 
 ## Fecha os cartões "Bolinha nova!" que estejam na frente do fim da partida.

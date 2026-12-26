@@ -1,6 +1,6 @@
 class_name FramePanel
 extends Control
-## Casca única das telas de consulta (Crescimento, Hoje): a moldura do fogão v2 (a mesma do `NotebookPanel` e do Livro de receitas)
+## Casca única das telas de consulta (Crescimento, Hoje): a moldura do fogão v2 (a mesma do Livro de receitas)
 ## no lugar da folha de madeira `Sheet`. Control filho da casca (`Main`), z 4 absoluto (abaixo do HUD e das abas), placa com o
 ## título em cima, X redondo, miolo creme entre o HUD e a tábua de abas e a linha 2 do HUD escondida enquanto aberto.
 ## Toque fora, X, Esc, abrir outra folha/tela, viajar ou trocar de aba fecham.
@@ -44,7 +44,7 @@ static func open(spec: Dictionary) -> FramePanel:
 		_current.close(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()
 	var panel := FramePanel.new()

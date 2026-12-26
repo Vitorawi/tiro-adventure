@@ -1,17 +1,10 @@
 class_name PlayMenuUi
 extends RefCounted
-## Menus ilustrados do quintal (brincadeiras) e do Caderno de truques: cartões de papel com o ícone de cada brincadeira ou
-## truque (arte do Scenario, `tools/pega_aula_art.py` → `ui/yard/menu_*.png` e `ui/trick/menu_*.png`).
+## Menu ilustrado do Caderno de truques: cartões de papel com o ícone de cada truque (arte do Scenario,
+## `tools/pega_aula_art.py` → `ui/trick/menu_*.png`). O menu de brincar é a `PlayBox`.
 
-const YARD_DIR := "res://assets/sprites/ui/yard/"
 const TRICK_DIR := "res://assets/sprites/ui/trick/"
 const SOFT := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-const MODES := [
-	["ball", "Bolinha", "YardBall", "Jogue e veja ele buscar"],
-	["catch", "Chuva de petiscos", "YardCatch", "Empilhe e leve ao pote"],
-	["run", "Corrida", "YardRun", "Desvie e junte T-I-R-O"],
-	["air", "Pega no ar!", "YardAir", "Pule na hora certa"],
-]
 
 
 static func _icon(path: String, px: float) -> TextureRect:
@@ -58,96 +51,8 @@ static func _tap_card(node_name: String, card: Control, on_pressed: Callable, lo
 	return button
 
 
-# --- Quintal --------------------------------------------------------------------------------------------------------
-static func yard_menu() -> Control:
-	var column := UiKit.vbox(10)
-	column.name = "YardMenu"
-	column.set_meta("frame_card", true)  # janela v2 de moldura reta (PurchaseCard), no lugar da folha de madeira
-	var lead := _label("Do que o Tiro quer brincar?", 17)
-	column.add_child(lead)
-	var grid := GridContainer.new()
-	grid.name = "YardMenuGrid"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	column.add_child(grid)
-	for mode: Array in MODES:
-		grid.add_child(_yard_card(mode))
-	return column
-
-
-static func _yard_card(mode: Array) -> Control:
-	var id := str(mode[0])
-	var locked := not GameState.yard_open(id)
-	var card := FrameCard.card("", false, 8.0, 8.0)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var inside := UiKit.vbox(2)
-	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(inside)
-	var fetch := id == "ball" and not locked
-	var rain := id == "catch" and not locked
-	# A Bolinha e a Chuva mostram o escolhido na coleção.
-	var icon: Control
-	if rain:
-		icon = YardRainUi.Basket.new(GameState.rain_skin(), true, Vector2(84, 70))
-		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	else:
-		icon = _icon(YardBallUi.DIR + "ball_%s.png" % GameState.ball_skin(), 70.0) if fetch else _icon(YARD_DIR + "menu_%s.png" % id, 82.0)
-	icon.name = "MenuIcon"
-	inside.add_child(icon)
-	# A Bolinha e a Chuva têm o mesmo miolo: o nome numa linha só mantém as duas alinhadas.
-	inside.add_child(_label(str(mode[1]), 15 if fetch or rain else 17))
-	var reason := GameState.yard_lock_text(id) if locked else ""
-	var hint := _label(reason if locked else str(mode[3]), 13, Palette.WOOD_INK.lerp(Color.WHITE, 0.3))
-	hint.name = "Hint"
-	inside.add_child(hint)
-	if fetch:
-		hint.hide()   # o nível e o desafio dizem mais que a dica
-		YardBallUi.menu_lines(inside)
-	elif rain:
-		hint.hide()
-		YardRainUi.menu_lines(inside)
-	var line := UiKit.hbox(4)
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.custom_minimum_size.y = 22.0
-	inside.add_child(line)
-	if locked:
-		icon.modulate = Color(0.55, 0.52, 0.48, 0.75)
-		line.add_child(UiKit.icon(FrameCard.lock_icon(), 18))
-	else:
-		line.add_child(UiKit.icon(load(YARD_DIR + "trophy.png") as Texture2D, 18))
-		var record := StepCardUi.wood(str(GameState.yard_record(id)), 14)
-		record.name = "Record_" + id
-		line.add_child(record)
-		var left := GameState.yard_rewards_left(id)
-		if left > 0:
-			line.add_child(UiKit.icon(UiKit.ui_icon("rare_star"), 18))
-			var prize := StepCardUi.wood("×%d" % left, 14, Palette.GO_INK)
-			prize.name = "Prize_" + id
-			line.add_child(prize)
-	var tap := _tap_card(str(mode[2]), card, YardPlay.start.bind(id), locked, reason)
-	if fetch or rain:
-		var skins := YardBallUi.skins_button(open_ball_collection) if fetch else YardRainUi.skins_button(open_rain_collection)
-		tap.add_child(skins)
-		skins.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
-		skins.position = Vector2(-4, -4)
-		tap.resized.connect(func() -> void: skins.position = Vector2(tap.size.x - 46.0, -4.0))
-	return tap
-
-
-static func open_ball_collection() -> void:
-	Events.sheet_requested.emit("Bolinhas", YardBallUi.collection(func() -> void:
-		Events.sheet_requested.emit("Quintal", yard_menu())))
-
-
-static func open_rain_collection() -> void:
-	Events.sheet_requested.emit("Cestinhos", YardRainUi.collection(func() -> void:
-		Events.sheet_requested.emit("Quintal", yard_menu())))
-
-
 # --- Caderno de truques ---------------------------------------------------------------------------------------------
-## Menus de truques e do Show abrem na mesma janela v2 de moldura reta do quintal.
+## Menus de truques e do Show abrem na janela v2 de moldura reta (`PurchaseCard`).
 static func framed(content: Control) -> Control:
 	content.set_meta("frame_card", true)
 	return content

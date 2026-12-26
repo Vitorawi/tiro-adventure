@@ -5,6 +5,9 @@
       "name": "Quintal do Tiro",
       "folders": ["res://assets/sprites/ui/yard/ball", "res://assets/sprites/ui/yard/rain", "res://assets/sprites/ui/yard/anim", "res://assets/sprites/ui/trick/play", "res://assets/sprites/ui/trick/anim"],
       "keep": [
+        "res://assets/sprites/ui/yard/anim/run_*.png",
+        "res://assets/sprites/ui/yard/anim/jump_*.png",
+        "res://assets/sprites/ui/trick/anim/paw_*.png",
         "res://assets/sprites/ui/yard/ball/ball_*.png",
         "res://assets/sprites/ui/yard/ball/balloon_pink.png",
         "res://assets/sprites/ui/yard/ball/duck.png",

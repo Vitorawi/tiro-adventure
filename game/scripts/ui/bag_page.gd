@@ -14,7 +14,7 @@ const TOP := 160.0          # o vão das prateleiras, abaixo da faixa
 const BOTTOM_UP := 214.0    # e acima dos cartões (medidas do pé da tela para cima)
 const CARDS_UP := 190.0
 const DOTS_UP := 207.0
-const BALLOON_UP := 380.0
+const BALLOON_UP := 396.0
 const FEET_UP := 424.0
 const CLOSE_UP := 158.0
 const TABS_UP := 104.0  # o topo da barra de abas
@@ -230,7 +230,7 @@ static func open_content(node: Control) -> bool:
 	close_overlay(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()

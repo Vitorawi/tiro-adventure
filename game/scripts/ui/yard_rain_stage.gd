@@ -254,6 +254,15 @@ func sy(y: float) -> float:
 	return mouth_px() + (y - mouth) * FEET_GAP / (ground - mouth)
 
 
+## Troca o cestinho antes da partida.
+func set_skin(id: String) -> void:
+	if not _art.has("basket_" + id):
+		return
+	skin = id
+	_set_tex(_basket, "basket_" + skin, "bottom")
+	_set_tex(_basket_front, "basket_" + skin + "_front", "bottom")
+
+
 ## Onde o Tiro está desenhado (patas).
 func tiro_point() -> Vector2:
 	return Vector2(_last_px, ground_px())
@@ -333,6 +342,10 @@ func _build_field() -> void:
 	var bottom := Vector2(180.0, 780.0 + extra)
 	for i in 4:   # quatro faixas de 200 px360, de cima para baixo
 		_sprite(self, "field_%d" % i, bottom - Vector2(0, 200.0 * (3 - i)), "bottom", 1.0 / 3.2, Z_FIELD)
+	# O chão continua embaixo (espelhado) para quando o campo sobe, na escolha do cestinho.
+	for i in 2:
+		var below := _sprite(self, "field_%d" % (3 - i), bottom + Vector2(0, 199.5 * i - 0.5), "bottom", 1.0 / 3.2, Z_FIELD - 1)
+		below.scale.y = -below.scale.y
 	if extra > -20.0:
 		_sprite(self, "field_top", bottom - Vector2(0, 800.0), "bottom", 1.0 / 3.2, Z_FIELD)
 

@@ -96,7 +96,7 @@ func _run() -> void:
 	main.call("show_screen", &"pet")
 	check(await until(on_bubble), "com a tela livre a lição aponta o balão (%s · %s)" % [guide.get("active"), main.find_child("PetScreen", true, false).call("_wanted")])
 	var panels := {
-		"Caderninho": [func() -> void: ui("notebook_panel").call("open", "resources"), func() -> void: ui("notebook_panel").call("close_current")],
+		"Caderninho": [func() -> void: ui("notebook/notebook_screen").call("open"), func() -> void: ui("notebook/notebook_screen").call("close_current", true)],
 		"Álbum": [func() -> void: ui("album_screen").call("open"), func() -> void: ui("album_screen").call("close")],
 		"Crescimento": [func() -> void: ui("growth_ui").call("open"), func() -> void: ui("frame_panel").call("close_current")],
 		"Livro de receitas": [func() -> void: ui("recipe_book_panel").call("open"), func() -> void: ui("recipe_book_panel").call("close_current")],

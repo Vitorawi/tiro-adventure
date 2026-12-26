@@ -17,6 +17,11 @@ signal height_changed(height: float)
 
 const BASE_HEIGHT := 58.0
 const WORDS_X := 109.0
+# Com desenhos embaixo da frase a faixa cresce e eles se afastam do cotovelo de quem fala e da borda de baixo.
+const PRIZE_HEIGHT := 68.0
+const PRIZE_X := 118.0
+const PIPS_HEIGHT := 64.0
+const PIPS_X := 115.0
 const BUTTON_NAMES := {"go": "StepGo", "claim": "StepClaim", "give": "StepGive", "open": "StepOpen", "help": "StepHelp", "next": "VoiceNext"}
 const GREEN_BUTTONS := ["claim", "give", "open", "next"]
 const SIZES: Array[int] = [17, 16, 15, 14]
@@ -54,6 +59,7 @@ void fragment() {
 }
 """
 
+const WHO_Y := -69.0
 const FEET := 9.0  # quanto do busto (128) fica escondido atrás da borda de baixo da faixa
 
 var _anim := HomeAnim.new()
@@ -99,6 +105,7 @@ var _unfold := false   # o balão já estava no lugar (era a trilha): só as pe�
 var _landing := false  # quem fala (ou o desenho da novidade) vem voando: o lugar dele espera vazio
 var _sway := 0.0
 var _height := BASE_HEIGHT
+var _words_x := WORDS_X
 
 
 func _init() -> void:
@@ -149,7 +156,7 @@ func _init() -> void:
 	_tint_paint.shader = preload("res://assets/shaders/home_tint.gdshader")
 	_tint.material = _tint_paint
 	_gray.shader = preload("res://assets/shaders/home_gray.gdshader")
-	_who = _box(self, Rect2(3.0, -69.0, 112.0, 124.0), "StripWho")
+	_who = _box(self, Rect2(3.0, WHO_Y, 112.0, 124.0), "StripWho")
 	_who.clip_contents = true
 	_bust = _box(_who, Rect2(0.0, 0.0, 112.0, 124.0), "StepBust")
 	_bust.pivot_offset = Vector2(50.0, 124.0)
@@ -512,7 +519,9 @@ func _put_words(content: Dictionary) -> void:
 		right = 116.0 if bool(content.get("many", false)) else (101.0 if btn != "" else 16.0)
 	elif btn != "":
 		right = 86.0
-	var width := size.x - WORDS_X - right
+	var prizes: Array = content.get("prizes", []) if gold else []
+	_words_x = WORDS_X if prizes.is_empty() else PRIZE_X
+	var width := size.x - _words_x - right
 	var need := int(content.get("need", 0))
 	var text := str(content.get("text", ""))
 	var fallback := str(content.get("fallback", ""))
@@ -525,10 +534,15 @@ func _put_words(content: Dictionary) -> void:
 		if int(plan.lines) > 1 or HomeText.width_of(str(plan.text), int(plan.px)) > width:
 			plan = HomeText.fit(_line, text, width, GOLD_WRAP_SIZES)
 	elif drawn:
-		# Com desenhos a frase fica numa linha só; se não couber, eles saem.
-		plan = HomeText.fit(_line, text, width, SIZES, 1)
-		if int(plan.lines) > 1 or HomeText.width_of(str(plan.text), int(plan.px)) > width:
-			drawn = false
+		# Com desenhos a frase fica numa linha só; se nem mais perto de quem fala ela couber, eles saem.
+		drawn = false
+		for x: float in [PIPS_X, WORDS_X]:
+			_words_x = x
+			width = size.x - x - right
+			plan = HomeText.fit(_line, text, width, SIZES, 1)
+			if int(plan.lines) == 1 and HomeText.width_of(str(plan.text), int(plan.px)) <= width:
+				drawn = true
+				break
 	var counted := need > UNIT_PIPS and not gold and not content.get("pips") is Array
 	if not gold and not drawn:
 		plan = HomeText.fit(_line, text, width, sizes)
@@ -538,7 +552,6 @@ func _put_words(content: Dictionary) -> void:
 			plan = HomeText.fit(_line, str(plan.text).replace("\n", " "), width, [14] as Array[int])
 	var lines := int(plan.lines)
 	var text_height := HomeText.height_of(lines, int(plan.px))
-	var prizes: Array = content.get("prizes", []) if gold else []
 	var extra := 0.0
 	if not prizes.is_empty():
 		extra = PRIZE_ROW + 1.0
@@ -552,9 +565,13 @@ func _put_words(content: Dictionary) -> void:
 	# Três linhas e plaquinha (que entra por baixo): o balão cresce para as duas não se encostarem.
 	if lines > 2 and not gold and not (content.get("prizes", []) as Array).is_empty():
 		height = maxf(height, total + 20.0)
+	if not prizes.is_empty():
+		height = maxf(height, PRIZE_HEIGHT)
+	elif drawn:
+		height = maxf(height, PIPS_HEIGHT)
 	_resize(height)
 	var top := (height - 9.0 - total) / 2.0
-	_words.position = Vector2(WORDS_X, 3.0)
+	_words.position = Vector2(_words_x, 3.0)
 	_words.size = Vector2(width, height - 9.0)
 	_line.position = Vector2(0.0, roundf(top))
 	_line.size = Vector2(width, ceilf(text_height))
@@ -623,7 +640,7 @@ func _put_plate(content: Dictionary) -> void:
 	var shown := mini(prizes.size(), MAX_PRIZES)
 	_plate.visible = shown > 0
 	var right := size.x - (89.0 if str(content.get("btn", "")) != "" else 14.0)
-	var left := _tag.position.x + _tag.size.x + 6.0 if _tag.visible else WORDS_X
+	var left := _tag.position.x + _tag.size.x + 6.0 if _tag.visible else _words_x
 	while shown > 1 and _lay_plate(prizes, shown) > right - left:
 		shown -= 1
 	var width := _lay_plate(prizes, shown)
@@ -697,8 +714,16 @@ func _resize(height: float) -> void:
 	_glow.size = size + Vector2.ONE * 6.0
 	_shine.size = size - Vector2.ONE * 6.0
 	_shine_paint.set_shader_parameter("area", _shine.size)
-	_tag.position = Vector2(15.0, 48.0)
+	# Quem fala e a etiqueta acompanham a borda de baixo.
+	_who.position.y = WHO_Y + _drop()
+	_tag.position = Vector2(15.0, 48.0 + _drop())
+	_rays.position.y = -84.0 + _drop()
 	height_changed.emit(height)
+
+
+## Quanto a faixa cresceu para baixo.
+func _drop() -> float:
+	return _height - BASE_HEIGHT
 
 
 func _rise(delay: float, ms: float = 440.0) -> void:
@@ -890,12 +915,12 @@ func speaker_art() -> Texture2D:
 
 ## Onde o busto de alguém fica com a faixa parada, na tela: é de lá que ele voa, ou onde pousa.
 func person_home(art: Texture2D) -> Rect2:
-	return get_global_transform() * Rect2(3.0, -64.0, 128.0 * art.get_width() / art.get_height(), 128.0)
+	return get_global_transform() * Rect2(3.0, -64.0 + _drop(), 128.0 * art.get_width() / art.get_height(), 128.0)
 
 
 ## Onde fica o desenho da novidade.
 func picture_home() -> Rect2:
-	return get_global_transform() * Rect2(13.0, -20.0, 72.0, 72.0)
+	return get_global_transform() * Rect2(13.0, -20.0 + _drop(), 72.0, 72.0)
 
 
 ## As peças somem e o balão fica: ele vira a trilha, ou a próxima fala entra nele.
@@ -990,7 +1015,7 @@ func take_button_away() -> void:
 
 ## Só a frase, no meio da dança ("Obrigada!", "Valeu!"): `right` é o espaço que fica livre à direita.
 func say(text: String, right: float) -> void:
-	var width := maxf(40.0, size.x - WORDS_X - right)
+	var width := maxf(40.0, size.x - _words_x - right)
 	var plan := HomeText.fit(_line, text, width, GOLD_SIZES)
 	var height := HomeText.height_of(int(plan.lines), int(plan.px))
 	(_pips[0].get_parent() as Control).visible = false
@@ -1031,7 +1056,7 @@ func turn_to(content: Dictionary, quick: bool = false) -> void:
 
 ## Parte do busto que sobe acima da faixa: o toque nela também vale (coordenadas da faixa).
 func bust_rect() -> Rect2:
-	return Rect2(3.0, -64.0, 100.0, 64.0) if _shown else Rect2()
+	return Rect2(3.0, -64.0 + _drop(), 100.0, 64.0 - _drop()) if _shown else Rect2()
 
 
 ## Balanço parado do busto (o ícone de aviso fica quieto). Na dourada: a pessoa pula, o botão pulsa, o brilho

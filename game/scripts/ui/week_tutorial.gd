@@ -79,6 +79,7 @@ func _on_visibility_changed() -> void:
 	if not visible:
 		_press_at = Vector2.INF
 		_hush(main)
+		_quiet_host()
 		_guide_care("")
 
 
@@ -226,7 +227,7 @@ func _note_map_tap() -> void:
 
 ## Algo abriu por cima do mapa (folha, compra, caixa de sementes, bandeja, lagoa).
 func _map_opened() -> bool:
-	var opened := _sheet_open() or PurchaseCard.current() != null or BuyBalloon.current() != null or SeedBox.current() != null
+	var opened := _sheet_open() or PurchaseCard.current() != null or BuyBalloon.current() != null or SeedBox.current() != null or PlayBox.current() != null
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree():
 			opened = opened or ActionTray.is_open(room)
@@ -253,7 +254,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), BagPage.overlay(), AlbumBook.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), PenScreen.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -480,15 +481,36 @@ func _layout_week(target: Rect2) -> void:
 		# O próprio botão já diz tudo: só a mãozinha.
 		_hush(main)
 		_hint.hide()
+		_quiet_host()
 	elif _strip_free(main):
 		_hint.hide()
+		_quiet_host()
 		if _spoken < VOICE_MAX or _reading():
 			_speak(_strip_of(main), str(_shown.get("npc", "lais")), _say())
 		else:
 			_hush(main)  # já falou o bastante: a faixa volta a mostrar o pedido, com o Ir
 	else:
 		_hush(main)
+		var host := _host_on_screen()
+		if host != null and not _reading():
+			_hint.hide()
+			host.call("guide_say", _say())  # na banca, na carroça e na bancada quem fala é quem está na cena
+			return
 		_place_hint(target, screen)
+
+
+## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada): a lição usa essa voz.
+func _host_on_screen() -> Control:
+	if MarketStall.current() != null:
+		return MarketStall.current()
+	var bench := CookPanel.current()
+	return bench if bench != null and bench.can_guide() else null
+
+
+func _quiet_host() -> void:
+	var host := _host_on_screen()
+	if host != null:
+		host.call("guide_hush")
 
 
 ## A página de Missões à vista já tem a fala da pessoa e o botão (Ir, Dar): ali a lição não mostra nada, nem a mãozinha
@@ -527,6 +549,10 @@ func _place_hint(target: Rect2, screen: Vector2) -> void:
 	var purchase := PurchaseCard.current()
 	if purchase != null:
 		y = clampf(purchase.frame.get_global_rect().position.y - height - 8.0, 64.0, y)
+	# Painel de moldura (passeios...): a fala vai no vão entre o topo e a placa, para não cobrir os cartões.
+	var framed := FramePanel.current()
+	if framed != null and purchase == null:
+		y = maxf(Hud.ROW2_TOP - height - 6.0, 58.0)
 	_hint.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
 	_hint.size = Vector2(width, height)
 
@@ -835,7 +861,7 @@ func _sheet_open() -> bool:
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.
 func _modal_open() -> bool:
-	return PurchaseCard.current() != null or BuyBalloon.current() != null or bool(main.call("_card_open"))
+	return PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or bool(main.call("_card_open"))
 
 
 func _minigame() -> bool:
@@ -900,52 +926,3 @@ func _resume() -> void:
 			else:
 				Places.go(lesson.resume)
 			return
-
-
-static func manual_body(model: Dictionary, refresh: Callable) -> Control:
-	var box := UiKit.vbox(8)
-	box.name = "WeekTutorialManual"
-	var selected := str(model.get("tutorial", ""))
-	if selected != "":
-		var back := StepCardUi.go_button("Todos os tutoriais", func() -> void:
-			model.erase("tutorial")
-			model.scroll = 0
-			refresh.call())
-		box.add_child(back)
-		for lesson: Dictionary in Database.week_tutorials:
-			if lesson.id != selected:
-				continue
-			var card := StepCardUi.inner_card(box, "TutorialReview_" + selected)
-			card.add_child(StepCardUi.wood(str(lesson.title), 20))
-			var text := StepCardUi.wood(str(lesson.text), 17)
-			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			card.add_child(text)
-			if selected == "food":
-				card.add_child(MealReview.body())  # o desenho do dia de 24 h, o mesmo do "?" da folha Hoje
-			break
-		return box
-	var last := GameState.week_last_chapter()  # um grupo por capítulo da semana (1 a 11) e o "Quando acontecer" (dia 0)
-	for lesson: Dictionary in Database.week_tutorials:
-		last = maxi(last, int(lesson.day))  # lições tardias (Praça e mata, capítulos 12 em diante) ganham o grupo do capítulo delas
-	for day in range(1, last + 2):
-		var chapters: Array = Database.progression.get("chapters", [])
-		var title := "Quando acontecer"
-		if day <= last:
-			title = "Capítulo %d" % day
-			if day <= chapters.size():
-				title += " · " + str(chapters[day - 1].get("name", ""))
-		var heading := StepCardUi.wood(title, 18)
-		heading.name = "TutorialChapter_%d" % (day if day <= last else 0)
-		box.add_child(heading)
-		for lesson: Dictionary in Database.week_tutorials:
-			if int(lesson.day) != (day if day <= last else 0):
-				continue
-			var id := str(lesson.id)
-			var show_lesson := func() -> void:
-				model.tutorial = id
-				model.scroll = 0
-				refresh.call()
-			var button := StepCardUi.go_button(str(lesson.title), show_lesson)
-			button.name = "TutorialReview_" + id
-			box.add_child(button)
-	return box

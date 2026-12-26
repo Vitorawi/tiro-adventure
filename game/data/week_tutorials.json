@@ -442,7 +442,8 @@
       "steps": [
         {
           "target": "InventHalf",
-          "say": "Toque em Inventar."
+          "say": "Toque em Inventar.",
+          "mute": true
         },
         {
           "target": "@inv_slot",
@@ -680,8 +681,8 @@
       "text": "No portão, o Feirante pede pratos prontos. Cozinhe o que ele pede, toque em Entregar e ganhe mais com mais estrelas.",
       "steps": [
         {
-          "target": "OrderGrid",
-          "say": "Veja o que o Feirante quer."
+          "target": "Locked_DeliverOrder",
+          "say": "Cozinhe um pedido e traga aqui!"
         },
         {
           "target": "DeliverOrder",
@@ -690,7 +691,7 @@
         },
         {
           "target": "NotebookTab_buy",
-          "say": "Aqui ele também vende."
+          "say": "Aqui eu também vendo!"
         }
       ],
       "resume": {
@@ -992,7 +993,7 @@
       "steps": [
         {
           "target": "Order_cart_wood_crate",
-          "say": "O caixote ficou pronto! Entregue."
+          "say": "Que caixote bonito! Entregue aqui."
         }
       ],
       "done": "cart_item:crate",
@@ -1032,7 +1033,8 @@
       "steps": [
         {
           "target": "InventHalf",
-          "say": "Toque em Inventar."
+          "say": "Toque em Inventar.",
+          "mute": true
         },
         {
           "target": "@inv_milk",

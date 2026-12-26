@@ -432,10 +432,6 @@ func _hunger_snack_review() -> void:
 	check(shown("GrowthReq_days") and str(node("GrowthNextCard").get_meta("step")) == "days", "o crescimento abre no pedido das patinhas")
 	root.get_node("Events").sheet_close_requested.emit()
 	await frames(2)
-	var manual: Control = load("res://scripts/ui/week_tutorial.gd").call("manual_body", {"tutorial": "food"}, func() -> void: pass)
-	root.add_child(manual)
-	check(manual.find_child("TutorialReview_food", true, false) != null and manual.find_child("MealReview", true, false) != null, "Manual: página Comida e crescimento com o desenho")
-	manual.queue_free()
 	var lessons: Array = db.week_tutorials
 	var ids: Array = lessons.map(func(row: Dictionary) -> String: return str(row.id))
 	check(ids.count("food") == 1 and not ids.has("clock") and not ids.has("weak") and bool(lessons[ids.find("food")].get("native", false)),

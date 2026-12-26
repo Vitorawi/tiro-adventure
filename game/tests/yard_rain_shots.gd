@@ -92,6 +92,7 @@ func _open(level: int, tutorial: bool = false) -> Control:
 		await process_frame
 	_current = yard.get("current")
 	_current.set("manual", true)
+	_current.call("skip_start")
 	_current.set_process(false)
 	_current.call("finish_load")
 	var notice: Variant = main.get("_notice")

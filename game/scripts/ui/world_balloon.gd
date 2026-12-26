@@ -3,6 +3,9 @@ extends Node2D
 ## Balão compartilhado. O retângulo de toque usa o espaço do pai e acompanha a escala.
 
 const DIAMETER := 44.0
+const FLOWER := 54.0
+const START_PIN := preload("res://assets/sprites/ui/home/buy_pin_go.png")
+
 var state: String = "progress"
 var texture: Texture2D
 var progress: float = 0.0
@@ -24,6 +27,7 @@ var bounces := true:
 var ready_since := 0
 var _elapsed := 0.0
 var _bob := Node2D.new()
+var _flower: Marks.Novelty  # estado "spark": coisa nova neste lugar
 var _check: Texture2D
 var _font: Font
 var _signature: Array = []
@@ -49,7 +53,19 @@ func refresh() -> void:
 	if signature != _signature:
 		_signature = signature
 		queue_redraw()
+	_sync_flower()
 	_wake()
+
+
+func _sync_flower() -> void:
+	if state != "spark":
+		if _flower != null: _flower.hide()
+		return
+	if _flower == null:
+		_flower = Marks.novelty(FLOWER, "Novelty", true)
+		add_child(_flower)
+	_flower.position = anchor + draw_offset - Vector2.ONE * FLOWER / 2.0
+	_flower.show()
 
 
 ## Acompanha o zoom sem tamanho mínimo nem afastamento: a âncora fica presa ao mapa.
@@ -63,7 +79,7 @@ func set_zoom(value: float) -> void:
 
 ## Só gira o `_process` quando há pulinho a disparar ou a acompanhar.
 func _needs_tick() -> bool:
-	return state == "spark" or (state == "ready" and bounces) or _bob.position != _last_bob or _bob.position != Vector2.ZERO
+	return (state == "ready" and bounces) or _bob.position != _last_bob or _bob.position != Vector2.ZERO
 
 
 func _wake() -> void:
@@ -73,7 +89,7 @@ func _wake() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	_elapsed += delta
-	if state in ["ready", "spark"] and (bounces or state == "spark") and not Motion.reduced and _elapsed >= (2.0 if state == "spark" else Motion.WORLD_BOUNCE):
+	if state == "ready" and bounces and not Motion.reduced and _elapsed >= Motion.WORLD_BOUNCE:
 		_elapsed = 0.0
 		Motion.bounce(_bob)
 	if _bob.position != _last_bob:
@@ -95,14 +111,16 @@ func _draw_balloon() -> void:
 		draw_circle(center, 6, Palette.ALERT)
 		return
 	if state == "spark":
-		draw_circle(center + Vector2(0, 2), 13, Palette.SHADOW)
-		draw_circle(center, 13, Palette.HONEY)
-		draw_texture_rect(UiKit.ctl_icon("spark"), Rect2(center - Vector2(9, 9), Vector2(18, 18)), false, Palette.CARD)
-		return
+		return  # quem desenha é a flor (`_flower`)
 	var ready := state == "ready"
-	draw_circle(center + Vector2(0, 2), 22, Palette.SHADOW)
-	draw_colored_polygon(PackedVector2Array([center + Vector2(-7, 17), center + Vector2(0, 29), center + Vector2(7, 17)]), Palette.HONEY if state == "buy" else Palette.CARD)
-	draw_circle(center, 22, Palette.HONEY if state == "buy" else Color(Palette.CARD, 0.95))
+	if state == "buy":
+		# A obra a começar usa o mesmo balãozinho verde das compras (`BuyMark`).
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		draw_texture_rect(START_PIN, Rect2(center - Vector2(28, 28), Vector2(56, 66)), false)
+	else:
+		draw_circle(center + Vector2(0, 2), 22, Palette.SHADOW)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-7, 17), center + Vector2(0, 29), center + Vector2(7, 17)]), Palette.CARD)
+		draw_circle(center, 22, Color(Palette.CARD, 0.95))
 	if state == "queued":
 		for i: int in 12:
 			var start := TAU * i / 12.0 - PI / 2
@@ -115,8 +133,6 @@ func _draw_balloon() -> void:
 		texture_filter = UiKit.filter_for(texture)
 		draw_texture_rect(texture, UiKit.fit_rect(texture, center, 32.0), false, Color(Palette.CARD, 0.6) if state == "queued" else Color.WHITE)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	if state == "buy":
-		draw_texture_rect(corner_texture if corner_texture != null else UiKit.ctl_icon("plus"), Rect2(center - Vector2(12, 12), Vector2(24, 24)), false, Palette.CARD)
 	var corner := _check if ready else (null if state == "buy" else corner_texture)
 	if corner:
 		draw_circle(center + Vector2(17, 15), 11, Palette.CARD)
@@ -125,8 +141,9 @@ func _draw_balloon() -> void:
 	if show_caption and caption != "":
 		var width := _font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16
 		if _legend_box == null: _legend_box = UiKit.surface(Palette.CARD, 12, true)
-		draw_style_box(_legend_box, Rect2(center + Vector2(-width / 2, 28), Vector2(width, 24)))
-		_text(caption, center + Vector2(0, 44), 12, Palette.INK)
+		var drop := 8.0 if state == "buy" else 0.0
+		draw_style_box(_legend_box, Rect2(center + Vector2(-width / 2, 28 + drop), Vector2(width, 24)))
+		_text(caption, center + Vector2(0, 44 + drop), 12, Palette.INK)
 
 
 func _text(value: String, baseline: Vector2, font_size: int, color: Color) -> void:

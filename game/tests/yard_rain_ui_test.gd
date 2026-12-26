@@ -115,6 +115,7 @@ func _click(control: Control) -> void:
 
 func _manual(game: Control) -> void:
 	game.set("manual", true)
+	game.call("skip_start")
 	game.set_process(false)
 
 
@@ -387,7 +388,7 @@ func _cancel_loading() -> void:
 	while str(loading.get("state")) == "loading" and guard < 300:
 		guard += 1
 		await process_frame
-	check(str(loading.get("state")) in ["banner", "play"], "a carga termina sozinha: " + str(loading.get("state")))
+	check(str(loading.get("state")) in ["ready", "banner", "play"], "a carga termina sozinha: " + str(loading.get("state")))
 	await create_timer(0.4).timeout
 	check(loading.find_child("RainLoading", true, false) == null, "a capa some")
 	loading.call("cancel")

@@ -362,7 +362,7 @@ func _pump() -> void:
 	if blocked.is_valid() and bool(blocked.call()):
 		# Cartão aberto: só o erro urgente passa por cima de nada (a regra vale para todos).
 		return
-	if (SeedBox.current() != null or MarketStall.current() != null) and str(_queue[0].kind) != "error":
+	if (SeedBox.current() != null or PlayBox.current() != null or MarketStall.current() != null) and str(_queue[0].kind) != "error":
 		return  # caixa de sementes ou banca aberta: só o erro aparece; o resto espera
 	_current = _queue.pop_front()
 	if str(_current.kind) == "moment":

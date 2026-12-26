@@ -27,6 +27,7 @@ var quests: Dictionary = {}
 var week_tutorials: Array = []
 var week_story: Dictionary = {}
 var week_routine: Dictionary = {}
+var codex: Dictionary = {}  # Caderno do Tiro: os lugares, os grupos, quem dá e as falas
 var npcs: Dictionary = {}
 var collections: Dictionary = {}
 ## Mundos (casa, sítio, vila...): lugares, personagens e requisitos (data/worlds.json).
@@ -66,6 +67,8 @@ var dish_art: Dictionary = {}
 var stage: Dictionary = {}
 ## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
 var quest_art: Dictionary = {}
+## Lugares da tela do crescer e nome curto de cada pedido (data/growth_places.json); quem lê é o `GrowthPlaces`.
+var growth_places: Dictionary = {}
 ## Frase curta e ganho de cada compra (data/buy.json); quem lê é o `BuyInfo`.
 var buy: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
@@ -532,6 +535,10 @@ func growth_problems() -> Array[String]:
 			if req_id == "" or req_ids.has(req_id):
 				problems.append(id + ": requisito duplicado ou vazio")
 			req_ids[req_id] = true
+			if str(req.get("type", "")) != "given":
+				var seat: Dictionary = growth_places.get("steps", {}).get(id, {}).get(req_id, growth_places.get("steps", {}).get("*", {}).get(req_id, {}))
+				if str(seat.get("name", "")) == "" or not growth_places.get("places", {}).has(str(seat.get("place", ""))):
+					problems.append("%s: pedido %s sem lugar ou nome em growth_places.json" % [id, req_id])
 			if req.has("hook") and not growth.get("hooks", {}).has(str(req.hook)):
 				problems.append(id + ": gancho desconhecido " + str(req.hook))
 			var ref := ""
@@ -628,6 +635,7 @@ func _init() -> void:
 	week_tutorials = _load("res://data/week_tutorials.json").get("tutorials", [])
 	week_story = _load("res://data/week_story.json")
 	week_routine = _load("res://data/week_routine.json")
+	codex = _load("res://data/codex.json")
 	npcs = _load("res://data/npcs.json")
 	collections = _load("res://data/collections.json")
 	worlds = _load("res://data/worlds.json")
@@ -654,6 +662,7 @@ func _init() -> void:
 	buy = _load("res://data/buy.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
+	growth_places = _load("res://data/growth_places.json")
 	album = _load("res://data/album.json")
 	house = _load("res://data/house.json")
 	legacy = _load("res://data/legacy_r0.json")

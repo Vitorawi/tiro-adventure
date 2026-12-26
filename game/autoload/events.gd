@@ -65,6 +65,7 @@ signal tiro_said(text: String)
 signal items_gained(items: Dictionary, coins: int, origin: Vector2)
 ## Novo item do álbum ou mudas iniciais: cartão na fila de comemorações.
 signal find_discovered(result: Dictionary)
+signal find_shown  # a escavação acabou: o achado já saiu da terra
 ## Recolheu um passeio: resumo para o cartão "Volta do passeio" (ver WalkResult).
 signal walk_collected(result: Dictionary)
 ## Tocou no balão "Ver" da volta do passeio: a casca abre o cartão (`GameState.walk_result_view`).

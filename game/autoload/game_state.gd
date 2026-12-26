@@ -62,6 +62,8 @@ var album_sleep_spot: String:
 var album_water_drag: bool = false
 ## Economia protegida: revisão, piso legado de capacidade, presentes a guardar e recompensas já pagas.
 var economy := EconomyState.new()
+## O que o Caderno do Tiro já conhece e já mostrou.
+var notebook := NotebookState.new()
 ## Prêmios que esperam o toque (missões, Hoje, caixinha...) e novidades por anunciar ("chapter:N", "step:<passo>" ou
 ## chave de `news.text`).
 var prizes := PrizeQueue.new()
@@ -133,6 +135,8 @@ func reset() -> void:
 	dog = DogState.new()
 	dog.setup(now())
 	inventory = Inventory.new()
+	notebook = NotebookState.new()
+	inventory.met = notebook.met
 	var start_items: Dictionary = Database.start.get("inventory", {})
 	for id: String in start_items:
 		inventory.add(id, int(start_items[id]))
@@ -334,9 +338,15 @@ func dig_error(world: String) -> String:
 		return "Nada para cavar aqui"
 	return storage_error(find_reward(world).get("items", {}))
 
-func dig(world: String, origin: Vector2 = Vector2(-1, -1)) -> Dictionary:
+## Verdadeiro enquanto o Tiro cava um achado que já foi pago: os avisos da cavada esperam `Events.find_shown`.
+var find_waiting := false
+
+
+## `show` falso: o achado já entra, mas quem chamou anuncia depois da animação, por `show_find(resultado)`.
+func dig(world: String, origin: Vector2 = Vector2(-1, -1), show: bool = true) -> Dictionary:
 	if dig_error(world) != "":
 		return {}
+	find_waiting = not show
 	if world == "farm":
 		_recipe_source("dig")
 	var reward := find_reward(world)
@@ -366,10 +376,19 @@ func dig(world: String, origin: Vector2 = Vector2(-1, -1)) -> Dictionary:
 	result["announcement"] = reward.get("announcement", "")
 	result["unlock_label"] = reward.get("unlock_label", "")
 	result["origin"] = origin
-	Events.items_gained.emit(result.items, result.coins, origin)
-	if not fresh.is_empty() or result.label != "":
-		Events.find_discovered.emit(result)
+	if show:
+		show_find(result)
 	return result
+
+
+## O achado voa para a Mochila e, se for novidade, ganha o balão.
+func show_find(result: Dictionary) -> void:
+	Events.items_gained.emit(result.items, result.coins, result.origin)
+	if not (result.new as Array).is_empty() or result.label != "":
+		Events.find_discovered.emit(result)
+	find_waiting = false
+	Events.find_shown.emit()
+
 
 func find_album_count() -> int:
 	var total := 0
@@ -11535,6 +11554,7 @@ func to_dict() -> Dictionary:
 		"park": park.to_dict(),
 		"album": album.to_dict(),
 		"economy": economy.to_dict(),
+		"notebook": notebook.to_dict(),
 		"prizes": prizes.to_array(),
 		"news": news.duplicate(),
 	}
@@ -11618,6 +11638,11 @@ func from_dict(data: Dictionary) -> void:
 	news.assign(data.get("news", []))
 	_news_signature = ""
 	_news_muted = false
+	notebook = NotebookState.new()
+	notebook.from_dict(data.get("notebook", {}))
+	inventory.met = notebook.met
+	for item: String in inventory.counts:
+		if not item.begins_with(DishRules.PREFIX): notebook.met[item] = true
 	_seed_mastery()
 	_migrate_leash_training()
 	_migrate_yard_objects()
@@ -11646,7 +11671,34 @@ func from_dict(data: Dictionary) -> void:
 	return_due_walk(false)
 	_auto_store_baggage()
 	_settle_fishing_on_load()
+	if not data.has("notebook"):
+		_seed_notebook()
 	_changed()
+
+
+## O Caderno do Tiro mostrou estas coisas (entraram com cor na folha). `opening` = foi a tela que abriu.
+func see_in_notebook(ids: Array, opening: bool = false) -> void:
+	for id: String in ids:
+		notebook.shown[id] = true
+	if opening:
+		notebook.opened += 1
+		notebook.quiet = false
+	if opening or not ids.is_empty():
+		_changed()
+
+
+## Save de antes do Caderno do Tiro: conhece o que os contadores provam que já passou pela mão, e nada disso vira novidade.
+func _seed_notebook() -> void:
+	for id: String in Database.items:
+		if id.begins_with(DishRules.PREFIX):
+			continue
+		for kind: String in ["produce", "harvest", "find_item", "walk_item", "fish", "bought", "feed", "cart_item", "orchard"]:
+			if progress.stat("%s:%s" % [kind, id]) > 0:
+				notebook.met[id] = true
+				break
+		if progress.seen.has("ui:bag:" + id) or growth.delivered.values().any(func(given: Dictionary) -> bool: return given.has(id)):
+			notebook.met[id] = true
+	notebook.quiet = true
 
 
 func _ensure_stations() -> void:

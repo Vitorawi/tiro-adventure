@@ -98,5 +98,5 @@ func _run() -> void:
 	room.queue_free()
 	rec.call("stop_recording")
 	_row("TrickUi.panel (Caderno de truques)", _t(func(): var p: Control = load("res://scripts/ui/trick_ui.gd").call("panel"); main.add_child(p); p.queue_free(), 2))
-	_row("YardPlay.menu (Quintal do Tiro)", _t(func(): var p: Control = load("res://scripts/ui/yard_play.gd").call("menu"); main.add_child(p); p.queue_free(), 2))
+	_row("PlayBox (Quintal do Tiro)", _t(func(): var p: Control = load("res://scripts/ui/play_box.gd").new(); main.add_child(p); p.queue_free(), 2))
 	quit(0)

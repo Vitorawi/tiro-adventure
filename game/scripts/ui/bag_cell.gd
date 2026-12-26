@@ -5,9 +5,9 @@ extends Button
 
 const W := 104.0
 const ART_W := 90.0
-const NAME_SIDE := 13.0
+const NAME_SIDE := 5.0
 const COUNT_H := 25.0
-const NAMES: Array[int] = [14, 13, 12]
+const NAMES: Array[int] = [14, 13, 12, 11]
 
 static var _shade: GradientTexture2D
 static var _shine: GradientTexture2D
@@ -23,7 +23,7 @@ var _glow: TextureRect
 var _name: Label
 var _count: Panel
 var _number: Label
-var _star: TextureRect
+var _star: Control
 var _face: Panel
 var _shown := -1
 
@@ -35,6 +35,18 @@ static func make(item: String, skin: Dictionary, height: float, above: float) ->
 	cell.art_h = height
 	cell._build(skin, above)
 	return cell
+
+
+## Nome em até duas linhas na madeira: se nem a menor letra couber, corta no fim com "…" (o nome inteiro está no balão).
+func _fit_name(full: String, width: float) -> Dictionary:
+	var plan := HomeText.fit(_name, full, width, NAMES, 2)
+	var words := full.split(" ")
+	while int(plan.lines) > 2 and words.size() > 1:
+		words.remove_at(words.size() - 1)
+		while words.size() > 1 and words[words.size() - 1] in ["e", "de", "com"]:
+			words.remove_at(words.size() - 1)
+		plan = HomeText.fit(_name, " ".join(words).trim_suffix(",") + "…", width, NAMES, 2)
+	return plan
 
 
 ## Mancha macia (sombra no chão ou brilho atrás), uma textura só para todas.
@@ -94,9 +106,9 @@ func _build(skin: Dictionary, above: float) -> void:
 	_name = HomeUi.text(self, "", Rect2(NAME_SIDE, art_h - float(skin.foot) + float(skin.name_y), W - NAME_SIDE * 2.0, float(skin.name_h)),
 		14, ink, edge, 3 if edge.a > 0.0 else 0, "ItemName")
 	var box := Rect2(_name.position, _name.size)
-	var plan := HomeText.fit(_name, Database.item_name(id), box.size.x, NAMES, 2)
+	var plan := _fit_name(Database.item_name(id), box.size.x)
 	# Em duas linhas, letra menor: as duas ficam dentro da madeira.
-	_name.theme = HomeUi.theme(12 if int(plan.lines) > 1 else int(plan.px), ink, edge, 3 if edge.a > 0.0 else 0)
+	_name.theme = HomeUi.theme(mini(12, int(plan.px)) if int(plan.lines) > 1 else int(plan.px), ink, edge, 3 if edge.a > 0.0 else 0)
 	_name.position = box.position
 	_name.size = box.size
 	_name.add_theme_constant_override("line_spacing", -5)
@@ -131,9 +143,8 @@ func recount() -> bool:
 
 func set_fresh(on: bool) -> void:
 	if on and _star == null:
-		_star = MissionBalloon._picture(TextureRect.new(), self, "NewBadge")
-		_star.texture = load("res://assets/sprites/ui/missions/star.png")
-		_star.size = Vector2(30.0, 30.0)
+		_star = Marks.novelty(30.0)
+		add_child(_star)
 		_star.position = Vector2(9.0, art_h - float(get_meta("above")) + 1.0)
 		_star.pivot_offset = _star.size / 2.0
 	elif not on and _star != null:
@@ -250,7 +261,6 @@ func breathe(clock: float) -> void:
 		_glow.modulate.a = 0.75 + 0.25 * sin(clock * TAU / 1.5)
 	if _star != null:
 		var wave := sin(clock * TAU / 1.6)
-		_star.rotation = deg_to_rad(8.0) * wave
 		_star.scale = Vector2.ONE * (1.08 + 0.08 * wave)
 
 

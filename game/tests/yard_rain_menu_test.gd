@@ -130,73 +130,60 @@ func _open_menu() -> Control:
 	await create_timer(0.35).timeout
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_yard")
 	await create_timer(0.7).timeout
-	return _find("PurchaseCard")
+	return _find("PlayBox")
 
 
 func _menu() -> void:
-	# Antes do capítulo 10 o quintal nem abre: não há cartão trancado para ver.
+	# Antes do capítulo 10 o quintal nem abre.
 	state.call("dev_content_day", 5)
 	await _open_menu()
-	check(_find("RainSkins") == null and _find("RainLevel") == null, "trancada não mostra coleção nem nível")
 	check(_find("YardMenu") == null, "o menu do quintal não abre antes de a história chegar")
 	state.call("dev_content_day", 15)
-	_play()["rain_level"] = 4
-	_play()["rain_xp"] = 50
-	_play()["rain_challenge"] = {"day": int(state.call("week_day_number")), "kind": "pot", "have": 12, "done": false}
-	var card := await _open_menu()
-	check(_label("RainLevel") == "Nível 4", "nível no cartão: " + _label("RainLevel"))
-	check(_find("RainLevelBar") != null, "barra no cartão")
-	check(_label("ChallengeCount") != "", "desafio no cartão")
-	var skins := _find("RainSkins")
-	check(skins != null and skins.size.x >= 44.0 and skins.size.y >= 44.0, "botão Cestinhos >= 44")
-	check(_find("RainSkinsNew") != null, "selo de cestinho novo (nível 4 já dá o chapéu)")
+	check(await _open_menu() != null, "o menu abre")
 	var rain := _find("YardCatch")
 	var ball := _find("YardBall")
 	check(rain != null and ball != null and rain.size.is_equal_approx(ball.size) and is_equal_approx(rain.global_position.y, ball.global_position.y),
 			"cartão do tamanho e alinhado com o da Bolinha")
-	var ball_level := ball.find_child("BallLevel", true, false) as Control
-	check(is_equal_approx(ball_level.global_position.y, _find("RainLevel").global_position.y), "linhas de nível na mesma altura")
-	_audit(card.get("frame") as Control, "menu")
+	check(_find("RainSkins") == null and _find("RainLevel") == null, "sem coleção nem nível no menu: só as brincadeiras")
 	await shot("a_menu")
-	_play()["rain_challenge"] = {"day": int(state.call("week_day_number")), "kind": "tower", "have": 2, "done": true}
-	await _open_menu()
-	check(_find("ChallengeDone") != null, "desafio pronto mostra o visto")
-	await shot("b_menu_desafio_pronto")
 
 
+## A escolha do cestinho, antes da partida (`YardStart`).
 func _collection() -> void:
+	state.get("progress").seen["yard_rain_tutorial"] = true
 	_play()["rain_level"] = 4
+	_play()["rain_xp"] = 50
 	_play().erase("rain_seen")
-	await _open_menu()
-	await _press("RainSkins")
+	_play()["rain_challenge"] = {"day": int(state.call("week_day_number")), "kind": "tower", "have": 2, "done": true}
+	await _press("YardCatch")
+	await create_timer(0.8).timeout
+	var game := _find("YardPlay")
+	check(game != null, "a Chuva abre")
+	if game == null:
+		return
+	game.call("finish_load")
 	await create_timer(0.6).timeout
-	var card := _find("PurchaseCard")
-	check(_find("RainCollection") != null, "coleção aberta")
-	var grid := _find("RainGrid") as GridContainer
-	check(grid != null and grid.columns == 4 and grid.get_child_count() == 8, "grade 4x2")
+	check(str(game.get("state")) == "ready", "a partida espera a escolha")
+	check(_label("StartLevel") == "Nível 4" and _find("StartLevelBar") != null, "nível na caixa: " + _label("StartLevel"))
+	check(_find("ChallengeDone") != null, "desafio pronto mostra o visto")
+	var box := _find("YardStart")
+	var tiles: Dictionary = box.get("_tiles")
+	check(tiles.size() == 8, "os 8 cestinhos à vista")
+	for tile: Control in tiles.values():
+		check(tile.size.x >= 44.0 and tile.size.y >= 44.0 and root.get_visible_rect().encloses(tile.get_global_rect()), "quadrado tocável e na tela: " + tile.name)
 	check(_find("NewSkin") != null, "cestinho novo marcado")
-	_audit(card.get("frame") as Control, "colecao")
-	for tile: Node in grid.get_children():
-		var caption := tile.find_child("Caption", true, false) as Label
-		check((tile as Control).get_global_rect().grow(0.5).encloses(caption.get_global_rect()), "legenda dentro do quadrado: " + str(tile.name))
-	await shot("c_colecao")
-	check((state.call("rain_skins") as Array).all(func(skin: Dictionary) -> bool: return not bool(skin["new"])), "novos vistos")
+	await shot("c_escolha")
 	await _press("Skin_straw")
-	check(str(state.call("rain_skin")) == "straw", "usar o chapéu")
-	check(_label("BigBasketName") == "Chapéu de palha" and str(_find("BigBasket").get("skin")) == "straw", "cestinho grande mudou")
-	var toasts: Array[String] = []
-	var listen := func(text: String) -> void: toasts.append(text)
-	root.get_node("Events").toast_requested.connect(listen)
+	check(str(state.call("rain_skin")) == "straw" and str(game.find_child("RainStage", true, false).get("skin")) == "straw", "tocar troca o cestinho do jogo na hora")
+	check(_label("StartName") == "Chapéu de palha", "e a caixa diz o nome")
 	await _press("Skin_crown")
-	root.get_node("Events").toast_requested.disconnect(listen)
-	check(str(state.call("rain_skin")) == "straw" and toasts.size() == 1 and toasts[0].contains("10"), "bloqueado explica: " + str(toasts))
-	await create_timer(0.3).timeout
-	await shot("d_colecao_escolhido")
-	await _press("RainSkinsBack")
+	check(str(state.call("rain_skin")) == "straw" and _label("StartName").contains("10"), "o que falta diz como ganhar: " + _label("StartName"))
+	await shot("d_escolha_chapeu")
+	await _press("StartPlay")
 	await create_timer(0.6).timeout
-	check(_find("YardCatch") != null and _find("RainSkinsNew") == null, "voltou ao quintal sem selo")
-	await shot("e_menu_com_chapeu")
-	root.get_node("Events").sheet_close_requested.emit()
+	check(str(game.get("state")) == "banner" and is_zero_approx(float(game.get("_lift"))), "Jogar começa a partida")
+	check((state.call("rain_skins") as Array).all(func(skin: Dictionary) -> bool: return not bool(skin["new"])), "novos vistos")
+	game.call("cancel")
 	await create_timer(0.4).timeout
 
 

@@ -43,10 +43,6 @@ func run() -> void:
  for member in ['_celebration','_welcome','_walk_result']: main.get(member).hide()
  main.set('_modal_queue',[] as Array[Callable])
  var tray: Control=main.find_child('CareTray',true,false)
- var manual: Control=load('res://scripts/ui/pet_notebook.gd').call('panel','resources:care')
- root.add_child(manual)
- check(manual.find_child('Resource_herb_shampoo',true,false)!=null,'xampu aparece no Manual')
- manual.free()
  var help: Dictionary=load('res://scripts/ui/task_help.gd').call('describe','growth_req','shampoo')
  # Aventureiro: próximo crescimento é Mocinho e inclui os banhos.
  check(help.target.get('screen','')=='pet' and help.needs.is_empty(),'Como fazer leva ao banho quando já tem xampu')

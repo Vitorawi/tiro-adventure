@@ -305,24 +305,36 @@ func _put() -> void:
 func _put_tag() -> void:
 	var amount := int(content.get("count", 0))
 	var count := str(amount) if amount > 1 else ""
+	var full := str(content.name)
 	var px := 17
+	var wide := 0.0
 	for candidate: int in [17, 16, 15, 14, 13]:
 		px = candidate
-		if HomeText.width_of(str(content.name), px) + (0.0 if count == "" else 7.0 + HomeText.width_of(count, px)) <= 226.0:
+		wide = HomeText.width_of(full, px)
+		if wide + (0.0 if count == "" else 7.0 + HomeText.width_of(count, px)) <= 226.0:
 			break
-	HomeUi.resize(_tag_name, px)
+	var tall := 27.0
+	if wide + (0.0 if count == "" else 7.0 + HomeText.width_of(count, px)) > 226.0:
+		# Nome enorme de prato: duas linhas, com a etiqueta subindo o que cresceu.
+		var plan := HomeText.fit(_tag_name, full, 204.0, [14, 13, 12] as Array[int], 2)
+		px = int(plan.px)
+		wide = float(plan.width)
+		tall = 40.0
+	else:
+		HomeUi.resize(_tag_name, px)
+		_tag_name.text = full
 	HomeUi.resize(_tag_count, px)
-	_tag_name.text = str(content.name)
 	_tag_name.position = Vector2(13.0, 0.0)
-	_tag_name.size = Vector2(ceilf(HomeText.width_of(_tag_name.text, px)), 27.0)
+	_tag_name.size = Vector2(ceilf(wide), tall)
 	var x := 13.0 + _tag_name.size.x
 	_tag_count.visible = count != ""
 	if count != "":
 		_tag_count.text = count
 		_tag_count.position = Vector2(x + 7.0, 0.0)
-		_tag_count.size = Vector2(ceilf(HomeText.width_of(count, px)), 27.0)
+		_tag_count.size = Vector2(ceilf(HomeText.width_of(count, px)), tall)
 		x += 7.0 + _tag_count.size.x
-	_tag.size = Vector2(x + 13.0, 27.0)
+	_tag.position.y = -15.0 - (tall - 27.0)
+	_tag.size = Vector2(x + 13.0, tall)
 
 
 func _socket(act: Dictionary, index: int) -> Button:

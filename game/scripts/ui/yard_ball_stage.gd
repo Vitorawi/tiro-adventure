@@ -322,6 +322,10 @@ func _build_field() -> void:
 	var field := _sprite(self, "field", bottom, "bottom", -20)
 	field.offset = -Vector2(576, 2560)
 	field.scale = Vector2.ONE / 3.2
+	# O chão continua embaixo (espelhado) para quando o campo sobe, na escolha da bolinha.
+	var below := _sprite(self, "field", bottom + Vector2(0, -0.5), "bottom", -21)
+	below.offset = -Vector2(576, 2560)
+	below.scale = Vector2(1, -1) / 3.2
 	var top := _sprite(self, "field_top", bottom - Vector2(0, 800.0), "bottom", -20)
 	top.offset = -Vector2(576, 640)
 	top.scale = Vector2.ONE / 3.2
@@ -1230,6 +1234,21 @@ func is_blocked(tramp: Dictionary) -> bool:
 		if str(o.kind) == "hen" and str(o.state) == "sit" and int(o.get("lane", 1)) == int(tramp.lane):
 			return true
 	return false
+
+
+## Troca a bolinha antes da partida: a da almofada, a da boca e a cor do rastro.
+func set_skin(id: String) -> void:
+	if not SKINS.has(id) or id == skin:
+		return
+	var old := tex(ball_art())
+	skin = id
+	for node: Node in find_children("*", "Sprite2D", true, false):
+		if (node as Sprite2D).texture == old:
+			(node as Sprite2D).texture = tex(ball_art())
+	for view: Dictionary in _balls.values():
+		var trail: Line2D = view.trail
+		trail.gradient.set_color(0, Color(TRAILS[skin], 0.0))
+		trail.gradient.set_color(1, TRAILS[skin])
 
 
 func ball_art() -> String:

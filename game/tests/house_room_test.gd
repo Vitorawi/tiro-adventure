@@ -370,10 +370,10 @@ func _balloon() -> void:
 			check(anchor.is_equal_approx(Vector2(float(fixed[0]), float(fixed[1]))), "%s: balão em %s, a sala pede %s" % [id, anchor, fixed])
 		var drawn: Vector2 = indicator.get_global_transform_with_canvas() * anchor
 		check(drawn.distance_to(view.call("world_to_screen", on_room)) < 2.0, "%s: balão desenhado fora do lugar" % id)
-	# O "?" da receita nova é uma bolinha, não um ovo (a altura da linha do texto não pode esticá-lo).
+	# O focinho da receita nova é uma bolinha, não um ovo.
 	check(state.recipe_can_sniff(), "com a Casa completa há receita para descobrir")
 	var mark := _sprite("stove").get_node_or_null("RecipeSniff") as Control
-	check(mark != null and is_equal_approx(mark.size.x, mark.size.y) and is_equal_approx(mark.size.x, 26.0), "bolinha do ? redonda (%s)" % [mark.size if mark != null else Vector2.ZERO])
+	check(mark != null and is_equal_approx(mark.size.x, mark.size.y) and is_equal_approx(mark.size.x, 38.0), "bolinha do focinho redonda (%s)" % [mark.size if mark != null else Vector2.ZERO])
 
 
 ## 8. Caminhos lisos sempre no chão, e 30 s andando sem um quadro fora dele.

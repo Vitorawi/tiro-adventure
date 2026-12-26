@@ -948,8 +948,9 @@ static func routine_card(box: VBoxContainer, kind: String, id: String, primary: 
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var title := UiKit.hbox(2)
 	if ready:
-		var badge := UiKit.alert_badge()
+		var badge := UiKit.badge(1)
 		badge.name = "ReadyDot"
+		badge.text = "!"
 		title.add_child(badge)
 	var name_label := UiKit.fill_label(str(data.name), &"StrongLabel")
 	title.add_child(name_label)

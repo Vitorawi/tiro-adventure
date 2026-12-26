@@ -237,7 +237,6 @@ static func fetch_missing(entry: Dictionary) -> void:
 
 ## Abre o Livro de receitas (tela própria, no mesmo molde do fogão). `filter` = "secrets" abre direto as receitas secretas.
 static func open(filter: String = "") -> RecipeBookPanel:
-	PetNotebook.visit("recipes")
 	return RecipeBookPanel.open(filter)
 
 

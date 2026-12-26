@@ -39,7 +39,7 @@ func menu(name: String, locked: Array) -> void:
 	_hide_modals()
 	load("res://scripts/ui/places.gd").call("open", "farm", "week_yard")
 	await create_timer(0.7).timeout
-	var card := main.find_child("PurchaseCard", true, false) as Control
+	var card := main.find_child("PlayBox", true, false) as Control
 	check(card != null, name + ": menu aberto")
 	var screen := Rect2(Vector2.ZERO, Vector2(root.size))
 	for id: String in ["YardBall", "YardCatch", "YardRun", "YardAir"]:

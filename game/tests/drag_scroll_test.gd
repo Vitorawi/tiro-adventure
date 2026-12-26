@@ -349,7 +349,6 @@ func _run() -> void:
 		if only in ["", "synthetic"]: await scenario_synthetic()
 		if only in ["", "sheet"]: await scenario_sheet()
 		if only in ["", "tasks"]: await scenario_screen("Missões", &"tasks")
-		if only in ["", "codex"]: await scenario_sheet_view("Caderninho", func() -> Control: return load("res://scripts/ui/pet_notebook.gd").call("panel", "resources"), "Caderninho")
 		if only in ["", "sell"]: await scenario_sheet_view("Feira", func() -> Control: return load("res://scripts/ui/market_ui.gd").call("sell", "farm"), "Feira")
 		if only in ["", "station"]: await scenario_sheet_view("Estações", func() -> Control: return load("res://scripts/ui/sheet_builder.gd").call("station_view", "stove"), "Fogão")
 		if only in ["", "story"]: await scenario_story()

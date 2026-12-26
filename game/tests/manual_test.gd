@@ -26,41 +26,11 @@ func _run() -> void:
 	var before: Dictionary = state.call("to_dict").duplicate(true)
 	for id: String in db.get("items"):
 		check(not (manual.call("sources", id) as Array).is_empty(), id + ": precisa explicar uma fonte")
-	# Catálogo do Caderninho: todos os itens aparecem (mesmo sem estar na mochila), um filtro por categoria.
-	var notebook: Script = load("res://scripts/ui/pet_notebook.gd")
-	var sections: Script = load("res://scripts/ui/codex_sections.gd")
-	var categories := {}
+	# Tudo que se junta tem uma folha no Caderninho, e a consulta sabe dizer de onde a coisa vem.
+	var model: Script = load("res://scripts/ui/notebook/notebook_model.gd")
 	for id: String in db.get("items"):
-		categories[str(db.get("items")[id].get("category", "product"))] = true
-	for category: String in categories:
-		var catalog: Control = notebook.call("panel", "resources:" + category)
-		root.add_child(catalog)
-		check(catalog.find_child("NotebookTab_" + category, true, false) != null or category == "care", category + ": filtro da categoria")
-		for id: String in db.get("items"):
-			if str(db.get("items")[id].get("category", "product")) == category:
-				check(catalog.find_child("Resource_" + id, true, false) != null, id + ": deve aparecer sem estar na mochila")
-		catalog.free()
-	var stations: Control = notebook.call("panel", "stations")
-	root.add_child(stations)
-	check(stations.find_child("Station_blender", true, false) != null and _has_text(stations, "Liquidificador"), "Liquidificador aparece no catálogo")
-	check(stations.find_child("Crop_carrot", true, false) == null, "plantas só no filtro delas")
-	stations.free()
-	# Detalhe enxuto da estação: bloqueio com motivo (sem navegação proibida) ou Ir; estação comprável leva à compra.
-	var locked_seen := false
-	var buy_seen := false
-	for id: String in db.get("stations"):
-		var detail: Control = sections.call("station_detail", id)
-		root.add_child(detail)
-		for lock: Node in detail.find_children("Locked_ManualGo_*", "HBoxContainer", true, false):
-			locked_seen = true
-			check(str(lock.get_meta("reason", "")) != "" and lock.find_child("LockIcon", true, false) != null, id + ": bloqueio sem motivo")
-		check(_button_with_text(detail, "Bloqueado") == null, id + ": não oferece navegação proibida")
-		if _has_prefix(detail, "Compre: "):
-			buy_seen = true
-			check(detail.find_children("ManualGo_*", "Button", true, false).size() == 1, id + ": compra tem Ir")
-		detail.free()
-	check(locked_seen, "Mundos/lugares fechados precisam de cadeado com motivo")
-	check(buy_seen, "Estações ainda não compradas precisam de atalho de compra (Ir + Compre: ...)")
+		if not model.call("is_dish", id) and not id in db.get("codex").leave_out:
+			check(str(model.call("place_of", id)) != "", id + ": precisa morar em algum lugar do caderno")
 	check(state.call("to_dict") == before, "Consultar o manual não altera progresso/inventário")
 	state.call("dev_unlock_everything")  # home nova: o Caderninho só entra depois do primeiro dia
 	state.get("progress").seen["intro"] = true
@@ -72,7 +42,7 @@ func _run() -> void:
 	_shot("manual_home")
 	button.pressed.emit()
 	await create_timer(0.2).timeout
-	check(main.find_child("PetNotebook", true, false) != null, "Atalho abre manual")
+	check(main.find_child("NotebookScreen", true, false) != null, "Atalho abre manual")
 	_shot("manual_resources")
 	manual.call("open_item", "carrot_snack")
 	await create_timer(0.8).timeout
@@ -84,6 +54,7 @@ func _run() -> void:
 	_shot("manual_crop")
 	manual.call("open", "stations")
 	await create_timer(0.2).timeout
+	check(main.find_child("NotebookScreen", true, false) != null, "Atalho das estações abre o caderno na bancada")
 	_shot("manual_stations")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	state.call("dev_unlock_everything")
@@ -108,27 +79,6 @@ func _run() -> void:
 	await process_frame
 	print("MANUAL TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(1 if failures else 0)
-
-
-func _has_text(node: Node, value: String) -> bool:
-	if node == null:
-		return false
-	if (node is Label or node is Button) and node.get("text") == value:
-		return true
-	for child: Node in node.get_children():
-		if _has_text(child, value):
-			return true
-	return false
-
-
-func _button_with_text(node: Node, value: String) -> Button:
-	if node is Button and node.text == value:
-		return node
-	for child: Node in node.get_children():
-		var found := _button_with_text(child, value)
-		if found:
-			return found
-	return null
 
 
 func _shot(file_name: String) -> void:
