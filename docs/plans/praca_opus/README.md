@@ -266,8 +266,8 @@ imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0
 - **Mais leve.** Vale, nuvens e fonte com menos camadas transparentes por cima umas das outras, e a grama lisa de trás não é mais desenhada.
   Saiu também a linha escura fina nas montanhas, perto do sol.
 - **Entrada.** Os efeitos são montados ainda na tela do Tiro, a sala é montada enquanto o Tirinho corre no mapa e a corrida ficou mais curta.
-  Maior parada na Web sem placa de vídeo: de 2,3 a 2,5 s para 1,0 a 1,2 s abrindo o jogo e indo direto, e para cerca de 0,6 s quando a
-  pessoa fica alguns segundos antes no mapa.
+  Maior parada na Web sem placa de vídeo: de 2,3 a 2,5 s para 0,64 a 0,76 s abrindo o jogo e indo direto.
+  A folha `vivo.png`, a maior, é preparada primeiro: por último, a sala esperava por ela e a parada voltava a 1,1 s.
 
 ### A fonte de perto
 
