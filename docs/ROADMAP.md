@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Mapa vivo (26/12/2026, na branch `claude/project-thread-3wqz1l`, sem publicar).** O mapa e o botão do alto à esquerda foram refeitos: vale ilustrado em tela cheia, Tirinho correndo pela estrada, lugares travados sob nuvens com cadeado e balão, avisos do que está pronto e de quem chama. Saíram a folha de madeira, as fotos dos mundos e `ui/worlds`. Passaram os 16 testes do que ele toca, mais os do mapa. Falta: OK do Vitor para publicar e conferir no iPhone. Ver `docs/plans/mapa/README.md`.
+
 **Casa sem a caixinha da chegada (25/12/2026, publicado a pedido do Vitor).** Pedido do Vitor: a caixinha não fica na Casa, e tocar nela abria o Álbum sem ele querer. Saiu do chão e da prateleira de lembranças (`house.json`, `rooms/house.json` pelo `tools/build_house.py`, `HouseUi`). A cena da chegada, o contador `arrival_box`, o Álbum e os saves não mudaram; na noite da caminha a fala agora é "Dormiu na caminha!".
 
 **Juntando as telas novas (25/12/2026, publicadas a pedido do Vitor; para voltar: `46006626`).** Crescimento, Dia e noite, banca, Tiro bebê, galinheiro, Mochila e Álbum já estão juntos, e a cozinha nova entrou logo depois (para voltar só ela: `cf53d47f`). As passagens de uma tela para outra foram testadas: nas páginas de Crescimento e Dia e noite e na Mochila por cima do mapa a barra de abas não respondia, e o Álbum abria embaixo da banca e da compra; consertado. A suíte inteira rodou com o Álbum (265 testes): só as falhas que a versão no ar também tem, mais `yard_rain_test` e `fishing_story_test`, que dependem de sorteio e às vezes falham na main também. Com a cozinha, as passagens foram testadas de novo, com ela incluída: o Álbum abria embaixo dela; consertado.

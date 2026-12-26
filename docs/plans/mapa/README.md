@@ -4,8 +4,11 @@ Pedido: o botão do alto à esquerda (a pílula com o nome do lugar) está feio,
 precisa ser "bem legal, bem animado", com todas as artes repensadas, inclusive as coisas trancadas.
 
 **Estado:** o Vitor gostou do protótipo (25/12, 16:41) e pediu dois acertos, já feitos nele: a Casa como um sobrado de
-cidadezinha e avisos bem claros do que está pronto e de quem tem missão. Os nomes dos lugares ficam. A parte do jogo
-está em andamento; publicar pede um novo OK.
+cidadezinha e avisos bem claros do que está pronto e de quem tem missão. Os nomes dos lugares ficam. Em
+26/12 o mapa entrou no jogo, na branch `claude/project-thread-3wqz1l`; publicar pede um novo OK.
+Código: `game/scripts/ui/world_selector.gd` (a tela), `game/scripts/ui/map/` (as peças), `world_card.gd`, `world_pill.gd`
+(o botão). Testes `world_map_test`, `world_selector_test`; filme `game/tests/world_map_film.gd` (uso no topo dele).
+Falta: ver no iPhone de verdade.
 Protótipo: `docs/plans/mapa/prototipo/index.html` (canvas; sirva a pasta com qualquer servidor local).
 Arte: fontes do Scenario em `tools/art/mapa/fonte/` (pedidos em `PEDIDOS.md`), recorte `tools/mapa_art.py`
 (`--prototipo <pasta>` grava o protótipo; sem argumento grava `game/assets/sprites/ui/map/`).

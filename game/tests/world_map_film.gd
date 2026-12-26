@@ -66,6 +66,8 @@ func _run() -> void:
 	state.get("progress").seen["map:ready"] = true
 	for id: String in ["house", "farm"]:
 		state.get("progress").seen["map:" + id] = true
+	for id: String in root.get_node("Database").get("npcs"):
+		state.get("progress").seen["npc_intro:" + id] = true
 	var plots: Array = state.get("plots")
 	plots[0] = {"crop": "carrot", "planted_at": 1.0, "ready_at": 2.0}
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate()
