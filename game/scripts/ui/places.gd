@@ -30,15 +30,16 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 	var panel: String = place.get("panel", "")
 	var kind := panel.get_slice(":", 0)
 	var arg := panel.get_slice(":", 1) if ":" in panel else ""
-	if kind == "trick_show" and not Packs.has_all(["quintal"]):
-		PackGate.open(["quintal"], TrickUi.open_show_panel)  # a janela desenha o Tiro e o palco do pacote
-		return
 	if kind == "week_cart" and GameState.merchant_intro_due() and MissionTalk.can_open():
 		open_npc("merchant")  # primeira visita: ele se apresenta e diz o que quer; depois a carroça abre os pedidos
 		return
 	match kind:
 		"week_yard":
 			YardPlay.menu()
+		"trick_lesson", "trick_show":
+			TrickUi.open()
+		"tricks":
+			TrickUi.open_nina()
 		"house":
 			Events.sheet_requested.emit(place.name, HouseUi.bed() if arg == "bed" else HouseUi.wall())
 		"travel":
@@ -71,12 +72,6 @@ static func place_error(place: Dictionary) -> String:
 
 static func _panel(kind: String, arg: String, world_id: String = "village") -> Control:
 	match kind:
-		"tricks":
-			return TrickUi.panel(true)
-		"trick_lesson":
-			return TrickUi.lesson_panel()
-		"trick_show":
-			return TrickUi.show_panel()
 		"week_cart":
 			if GameState.recipe_book_open():
 				GameState.note_recipe_hint("cart")  # antes do Livro a pista não diz nada e cobre o Entregar

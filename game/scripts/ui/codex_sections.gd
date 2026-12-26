@@ -496,7 +496,7 @@ static func _tricks() -> Dictionary:
 			var teacher := "Aula no Sítio" if lesson else "A Nina ensina"
 			tiles.append({"name": "TrickLocked_" + id, "icon": _icon(str(def.icon)), "caption": str(def.name), "dim": true, "mark": "lock",
 				"sub": teacher, "on_tap": Events.toast_requested.emit.bind("%s: %s" % [str(def.name), teacher])})
-	var foot := StepCardUi.go_button("Caderno de truques", TrickUi.open_lessons)
+	var foot := StepCardUi.go_button("Caderno de truques", TrickUi.open)
 	return {"filters": [], "filter": "", "foot": foot, "empty": "Treine no tapete do Sítio com a vovó",
 		"blocks": [{"tiles": tiles, "ratio": CAPTION_RATIO}] if not tiles.is_empty() else []}
 

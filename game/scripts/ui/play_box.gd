@@ -1,32 +1,50 @@
 class_name PlayBox
 extends Control
-## Menu rápido de brincar: uma caixa igual à de sementes sobe por cima do Sítio (sem escurecer), com as quatro
-## brincadeiras animadas. Tocar numa delas já começa. Fecha no X, tocando fora, puxando para baixo ou no Esc.
-## Desenho e números em docs/plans/menu_brincar/README.md. Abre por `YardPlay.open()` (o quintal ou o botão Brincar).
+## Menu rápido de brincar e de truques: uma caixa igual à de sementes sobe por cima do mapa (sem escurecer), com quatro
+## cartões animados. Tocar num deles já começa. Fecha no X, tocando fora, puxando para baixo ou no Esc.
+## Três caixas (`MENUS`): o quintal (`YardPlay.open()`), o palco do Sítio (`TrickUi.open()`) e a Nina na Praça
+## (`TrickUi.open_nina()`). Desenho e números em docs/plans/menu_brincar/README.md.
 
 const WIDTH := 352.0
 const HEIGHT := 318.0
 const BOTTOM := 6.0
 const SLOP := 12.0
 const PULL := 60.0                # puxou isto para baixo: fecha
-const TITLE := "Do que vamos brincar?"
 const KEY := "play_box"
 const LIFT := 170.0               # quanto o Tiro sobe quando o menu abre na tela dele
+## node = nome da caixa; place = lugar do mapa para onde a câmera olha.
+const MENUS := {
+	"yard": {"title": "Do que vamos brincar?", "node": "YardMenu", "place": "week_yard"},
+	"stage": {"title": "Qual truque hoje?", "node": "TrickNotebook", "place": "week_training"},
+	"nina": {"title": "Qual truque hoje?", "node": "NinaMenu", "place": ""},
+}
 const GAMES: Array[Dictionary] = [
 	{"id": "ball", "node": "YardBall", "name": "Bolinha", "color": Color("ee4b43"), "edge": Color("a92a26"), "from": 0.3, "still": 0.3},
 	{"id": "catch", "node": "YardCatch", "name": "Chuva de petiscos", "color": Color("f28a1c"), "edge": Color("a04d05"), "from": 1.0, "still": 1.2},
 	{"id": "run", "node": "YardRun", "name": "Corrida", "color": Color("2f9be8"), "edge": Color("17588f"), "from": 0.5, "still": 1.28, "slide": true},
 	{"id": "air", "node": "YardAir", "name": "Pega no ar!", "color": Color("8f59dc"), "edge": Color("553092"), "from": 1.5, "still": 1.5},
 ]
+## Cor do cartão de cada truque (a da trilha dele, `edge` mais escura) e o fundo.
+const TRICKS := {
+	"sit": {"edge": Color("2f7a2b"), "bg": "sit", "from": 0.1},
+	"paw": {"edge": Color("a8246c"), "bg": "paw", "from": 1.0},
+	"lie_down": {"edge": Color("1c5ca0"), "bg": "lie_down", "from": 2.0},
+	"talk": {"edge": Color("9c2b23"), "bg": "run", "from": 1.2},
+	"roll": {"edge": Color("ab4f0b"), "bg": "sit", "from": 0.2},
+	"jump": {"edge": Color("a9760c"), "bg": "paw", "from": 2.0},
+	"spin": {"edge": Color("5c3399"), "bg": "lie_down", "from": 2.6},
+}
 
 static var _current: PlayBox
 
+var kind := "yard"
 var closing := false
 var _host: Control
 var _main: Node
 var _room: RoomView
 var _pet: Control
 var _box: Control
+var _nina: Teacher
 var _cards: Array[PlayCard] = []
 var _pending: Array = []          # [cartão, caminho] que falta carregar, um por quadro
 var _rest_y := 0.0
@@ -40,11 +58,13 @@ var _bar_was := false
 var _age := 0.0
 
 
-## Abre por cima da tela à vista. Já aberta: fecha (tocar de novo no quintal).
-static func open() -> PlayBox:
+## Abre por cima da tela à vista. A mesma já aberta: fecha (tocar de novo no quintal).
+static func open(which: String = "yard") -> PlayBox:
 	if current() != null:
-		current().close()
-		return null
+		var same := current().kind == which
+		current().close(not same)
+		if same:
+			return null
 	var shell := GameState.get_tree().root.get_node_or_null("Main") as Control
 	var room: RoomView = null
 	for node: Node in GameState.get_tree().get_nodes_in_group("room_views"):
@@ -61,6 +81,7 @@ static func open() -> PlayBox:
 		_current.free()
 	var box := PlayBox.new()
 	_current = box
+	box.kind = which
 	box._room = room
 	box._build(shell)
 	return box
@@ -90,16 +111,20 @@ func _build(shell: Control) -> void:
 	_host.add_child(self)
 	size = _host.size
 	_box = Control.new()
-	_box.name = "YardMenu"
+	_box.name = str(MENUS[kind].node)
 	_box.size = Vector2(WIDTH, HEIGHT)
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	if kind == "nina":
+		_nina = Teacher.new()
+		add_child(_nina)
 	add_child(_box)
 	_place()
 	wood(_box)
-	for i in GAMES.size():
+	var list := items(kind)
+	for i in list.size():
 		var card := PlayCard.new()
 		_box.add_child(card)
-		card.setup(GAMES[i], GameState.yard_lock_text(GAMES[i].id) if not GameState.yard_open(GAMES[i].id) else "", i)
+		card.setup(list[i], str(list[i].reason), i)
 		card.position = Vector2(12.0 + (i % 2) * 168.0, 32.0 + (i / 2) * 142.0)
 		card.set_meta("home", card.position)
 		card.visible = false
@@ -109,8 +134,10 @@ func _build(shell: Control) -> void:
 		_cards.append(card)
 		for path in card.art_paths():
 			_pending.append([card, path])
-	title(_box, TITLE, WIDTH / 2.0 - 12.0)
+	title(_box, str(MENUS[kind].title), WIDTH / 2.0 - (0.0 if kind == "stage" else 12.0))
 	_make_close()
+	if kind == "stage":
+		_make_cookies()
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	if _main != null:
 		_main.call("set_row2_blocker", KEY, true)
@@ -128,9 +155,39 @@ func _build(shell: Control) -> void:
 		_slide_to(_rest_y, 0.32, true)
 
 
+# --- O que cada caixa oferece -------------------------------------------------------
+
+static func items(which: String) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if which == "yard":
+		for game: Dictionary in GAMES:
+			list.append(game.merged({"reason": "" if GameState.yard_open(game.id) else GameState.yard_lock_text(game.id)}))
+		return list
+	for id: String in Database.progression.tricks:
+		if GameState.trick_is_lesson(id) != (which == "stage"):
+			continue
+		var look: Dictionary = TRICKS[id]
+		var card := {"id": id, "node": ("LessonTrain_" if which == "stage" else "Train_") + id, "name": str(Database.progression.tricks[id].name),
+			"color": Color(str(TrickPlay.trick_def(id).color)), "edge": look.edge, "bg": look.bg, "from": look.from, "still": 1.7}
+		if which == "stage":
+			card["reason"] = GameState.trick_closed_text(id)
+			card["stars"] = GameState.trick_level(id)
+		else:
+			var known := bool(GameState.progress.tricks.get(id, false))
+			card["reason"] = "" if known else GameState.trick_closed_text(id)
+			card["note"] = "Já sabe" if known else "Novo!"
+		list.append(card)
+	if which == "stage":
+		list.append({"id": "show", "node": "OpenTrickShow", "name": "Show do Tiro", "color": Color("d8433f"), "edge": Color("8d2220"),
+			"from": 1.5, "still": 1.7, "reason": GameState.trick_show_closed_text()})
+	return list
+
+
 func _place() -> void:
 	_rest_y = _host.size.y - BOTTOM - HEIGHT
 	_box.position = Vector2(roundf((_host.size.x - WIDTH) / 2.0), _rest_y)
+	if _nina != null:
+		_nina.follow(_box.position, 0.0)
 
 
 ## No Sítio a câmera chega perto do quintal; na aba do Tiro ele sobe um pouco para continuar à vista.
@@ -141,7 +198,7 @@ func _look(on: bool) -> void:
 			if _bar != null:
 				_bar_was = _bar.visible
 				_bar.visible = false
-			var yard := _room.place_bounds("week_yard")
+			var yard := _room.place_bounds(str(MENUS[kind].place))
 			if yard.size.x > 0.0:
 				var top := _host.global_position.y + Hud.ROW2_TOP
 				_room.frame_spot(yard, Rect2(_host.global_position.x + 16.0, top, _host.size.x - 32.0, screen_top() - top - 8.0))
@@ -207,13 +264,39 @@ func _make_close() -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
-	button.position = Vector2(308, -24)
-	button.size = Vector2(52, 52)
+	button.position = Vector2(308, -22)
+	button.size = Vector2(48, 48)
 	button.pivot_offset = button.size / 2.0
-	SeedBox.pic(button, SeedBox.art("close"), Rect2(6, 6, 40, 40), "Picture")
+	SeedBox.pic(button, SeedBox.art("close"), Rect2(6, 4, 40, 40), "Picture")
 	button.button_down.connect(func() -> void: button.scale = Vector2.ONE * 0.9)
 	button.button_up.connect(func() -> void: button.scale = Vector2.ONE)
 	button.pressed.connect(close)
+	_box.add_child(button)
+
+
+## Na caixa do palco: quantos biscoitos ele tem (cada aula gasta um). Tocar diz como conseguir.
+func _make_cookies() -> void:
+	var count := 0
+	for item: String in GameState.trick_lesson_cookies():
+		count += GameState.inventory.count(item)
+	var button := Button.new()
+	button.name = "CookieCount"
+	button.focus_mode = Control.FOCUS_NONE
+	button.set_meta("count", count)
+	for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(phase, StyleBoxEmpty.new())
+	button.position = Vector2(4, -24)
+	button.size = Vector2(76, 50)
+	button.pivot_offset = button.size / 2.0
+	var pill := Panel.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff6df") if count > 0 else Color("ffd9cf"), 18, Color("6e3b1a"), 3))
+	pill.position = Vector2(0, 8)
+	pill.size = Vector2(72, 36)
+	button.add_child(pill)
+	SeedBox.pic(pill, Database.item_icon("apple_biscuit"), Rect2(5, 3, 30, 30), "Picture")
+	HomeUi.text(pill, str(count), Rect2(34, 0, 34, 35), 18, SeedBox.INK if count > 0 else Palette.ALERT_INK)
+	button.pressed.connect(TaskHelp.open.bind("item", "apple_biscuit"))
 	_box.add_child(button)
 
 
@@ -258,6 +341,8 @@ func _enter(card: PlayCard) -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _nina != null:
+		_nina.follow(_box.position, _box.position.y - _rest_y)
 	if closing:
 		return
 	var budget := Time.get_ticks_usec() + 5000
@@ -279,14 +364,23 @@ func _pick(card: PlayCard) -> void:
 		card.refuse()
 		return
 	var id := str(card.data.id)
-	var problem := GameState.yard_error(id)
+	var problem := _problem(id)
 	if problem != "":
+		var cookies := _box.get_node_or_null("CookieCount") as Control
+		if cookies != null and int(cookies.get_meta("count")) == 0 and id != "show":
+			Motion.shake(cookies)
 		Events.toast_requested.emit(problem)
 		return
 	Haptics.tap()
-	if Motion.reduced:
+	if Motion.reduced or kind == "nina":
+		if _nina != null and not Motion.reduced:
+			_picked = true
+			_nina.happy = true
+			await get_tree().create_timer(0.3).timeout
+			if closing or not is_inside_tree():
+				return
 		close(true)
-		YardPlay.start(id)
+		_start(id)
 		return
 	# O cartão cresce até virar a brincadeira: ela abre por baixo dele e ele some.
 	_picked = true
@@ -301,11 +395,33 @@ func _pick(card: PlayCard) -> void:
 	if not is_inside_tree():
 		return
 	await get_tree().process_frame
-	YardPlay.start(id)
+	_start(id)
 	_leave(true)
 	var fade := create_tween()
 	fade.tween_property(card, "modulate:a", 0.0, 0.2)
 	fade.tween_callback(queue_free)
+
+
+## O que impede agora (dormindo, passeando, sem biscoito): o cartão está aberto, mas não dá neste momento.
+func _problem(id: String) -> String:
+	if kind == "yard":
+		return GameState.yard_error(id)
+	if id == "show":
+		return GameState.trick_show_error()
+	if kind == "stage":
+		return GameState.trick_lesson_error(id)
+	return GameState.perform_trick_error(id) if bool(GameState.progress.tricks.get(id, false)) else GameState.learn_trick_error(id)
+
+
+func _start(id: String) -> void:
+	if kind == "yard":
+		YardPlay.start(id)
+	elif id == "show":
+		TrickUi.start_show()
+	elif kind == "stage":
+		TrickUi.start_lesson(id)
+	else:
+		TrickUi.start(id)
 
 
 func close(immediate: bool = false) -> void:
@@ -329,7 +445,7 @@ func _leave(immediate: bool) -> void:
 	closing = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name = "PlayBoxClosing"
-	_box.name = "YardMenuClosing"
+	_box.name = _box.name + "Closing"
 	for connection: Array in [[Events.sheet_requested, _on_sheet], [Events.sheet_close_requested, close], [Events.world_requested, _on_world]]:
 		if (connection[0] as Signal).is_connected(connection[1]):
 			(connection[0] as Signal).disconnect(connection[1])
@@ -413,3 +529,62 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(_slide):
 			_slide.kill()
 		_box.position.y = _rest_y + _pull
+
+
+## A Nina atrás da caixa: acena, bate palma e chama com um balão.
+class Teacher extends Control:
+	const HIGH := 262.0
+	const FOOT_X: Array[float] = [163.0 / 249.0, 152.0 / 257.0, 103.0 / 237.0, 117.0 / 260.0]   # o corpo no mesmo lugar
+	const LINES := ["Escolhe um que", "eu ensino!"]
+	var happy := false
+	var _time := 0.0
+	var _art: Array[Texture2D] = []
+	var _balloon: Control
+
+	func _init() -> void:
+		name = "NinaTeacher"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in 4:
+			_art.append(load(PlayActs.DIR + "nina_%d.png" % i) as Texture2D)
+		_balloon = Control.new()
+		_balloon.name = "NinaBalloon"
+		_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_balloon.size = Vector2(158, 62)
+		_balloon.position = Vector2(22, -110)
+		_balloon.pivot_offset = Vector2(170, 40)
+		_balloon.draw.connect(_draw_balloon)
+		add_child(_balloon)
+		for i in 2:
+			var line := HomeUi.text(_balloon, LINES[i], Rect2(0, 7 + i * 22, 158, 24), 17, SeedBox.INK)
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if not Motion.reduced:
+			_balloon.scale = Vector2.ZERO
+
+	## `box` = canto da caixa; `dip` = quanto ela ainda está abaixo do lugar (a Nina desce um pouco menos).
+	func follow(box: Vector2, dip: float) -> void:
+		position = Vector2(box.x - 4.0, box.y - dip * 0.2)
+
+	func _process(delta: float) -> void:
+		if Motion.reduced:
+			return
+		_time += delta
+		var p := clampf((_time - 0.24) / 0.24, 0.0, 1.0)
+		_balloon.scale = Vector2.ONE * (0.0 if happy else 1.0 + 2.7 * pow(p - 1.0, 3.0) + 1.7 * pow(p - 1.0, 2.0))
+		queue_redraw()
+
+	func _draw() -> void:
+		var u := fmod(_time, 6.0)
+		var clap := u > 3.0 and u < 4.2
+		var i := 3 if happy else (2 if clap else (1 if u < 1.4 or u > 5.0 else 0))
+		var texture := _art[i]
+		var area := texture.get_size() * HIGH / 494.0
+		var foot := Vector2(268.0, 96.0 - (absf(sin(u * 11.0)) * 4.0 if clap else 0.0))
+		draw_set_transform(foot, 0.0, Vector2(1.0, 1.0 + sin(_time * 2.6) * 0.008))
+		draw_texture_rect(texture, Rect2(-area * Vector2(FOOT_X[i], 1.0), area), false)
+
+	func _draw_balloon() -> void:
+		var tail := PackedVector2Array([Vector2(150, 22), Vector2(184, 14), Vector2(152, 44)])
+		_balloon.draw_colored_polygon(tail, Color("fffaf0"))
+		_balloon.draw_polyline(tail, SeedBox.INK, 2.5, true)
+		_balloon.draw_style_box(SeedBox._pill(Color("fffaf0"), 22, SeedBox.INK, 2), Rect2(Vector2.ZERO, _balloon.size))
+		_balloon.draw_colored_polygon(PackedVector2Array([Vector2(146, 24), Vector2(158, 21), Vector2(158, 40), Vector2(146, 42)]), Color("fffaf0"))

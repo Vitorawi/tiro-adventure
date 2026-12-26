@@ -456,7 +456,7 @@ func _header_spec() -> Dictionary:
 		var phase: Dictionary = Database.growth.phases[GameState.growth.phase_index()]
 		return {"icon": HomeUi.head_texture(), "title": str(phase.name), "right": str(phase.age), "fraction": GrowthUi.fraction(GameState.growth_info()), "tap": GrowthUi.open, "name": "GrowthGo"}
 	if section == "tricks":
-		return {"icon": CodexUi.tex("icon_tricks"), "title": "Caderno de truques", "right": "", "fraction": -1.0, "tap": TrickUi.open_lessons, "name": "TricksGo"}
+		return {"icon": CodexUi.tex("icon_tricks"), "title": "Caderno de truques", "right": "", "fraction": -1.0, "tap": TrickUi.open, "name": "TricksGo"}
 	return {}
 
 

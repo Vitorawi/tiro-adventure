@@ -221,7 +221,6 @@ func _blocked_actions() -> void:
 	var panels := {
 		"Encomendas": load("res://scripts/ui/market_ui.gd").call("orders"),
 		"Banca": load("res://scripts/ui/market_ui.gd").call("orders", "", "contracts"),
-		"Truques": load("res://scripts/ui/trick_ui.gd").call("panel", true),
 		"Passeios": progression_ui.call("walks_panel"),
 		"Amigo": load("res://scripts/ui/friend_ui.gd").call("panel", "pipoca"),
 		"Achados": load("res://scripts/ui/find_ui.gd").call("album"),
