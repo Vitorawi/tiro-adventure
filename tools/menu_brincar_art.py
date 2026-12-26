@@ -4,7 +4,6 @@
 Fontes em tools/art/menu_brincar/fonte/ (Scenario):
   praca.png     fundo da Praça, na mesma composição do quintal da aula
   nina.png      a Nina de corpo inteiro em quatro poses (o filhotinho da esquerda sobra e sai)
-  caixote.png   o caixote de brinquedos: vira a parte de trás e a da frente
 
 Uso: python3 tools/menu_brincar_art.py ; depois `godot --headless --path game --import`.
 """
@@ -22,8 +21,6 @@ NINA_TALL = 520  # altura da pose mais alta, em pixels do arquivo
 NINA_COLUMNS = [(16, 453), (453, 820), (820, 1163), (1163, 1536)]
 PUPPY = (216, 520)  # o filhotinho que sobrou: tudo à esquerda e abaixo disto
 CRATE_WIDE = 1080
-RIM_Y = 113  # linha de cima da tábua da frente do caixote, na fonte
-RIM_X = (153, 1131)  # entre os dois postes da frente
 
 
 def shrink(image: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -57,24 +54,11 @@ def nina() -> dict:
     return info
 
 
-def crate() -> dict:
-    image = Image.open(SRC / "caixote.png").convert("RGBA")
-    box = image.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
-    scale = CRATE_WIDE / (box[2] - box[0])
-    whole = image.crop(box)
-    size = (CRATE_WIDE, round(whole.height * scale))
-    front = np.asarray(image).copy()
-    front[: RIM_Y, RIM_X[0] : RIM_X[1], 3] = 0
-    rim = round((RIM_Y - box[1]) * scale)
-    back = shrink(whole, size).crop((0, 0, CRATE_WIDE, rim + 30))
-    back.save(OUT / "crate_back.png")
-    shrink(Image.fromarray(front, "RGBA").crop(box), size).save(OUT / "crate_front.png")
-    return {"crate": {"size": list(size), "rim": rim, "inner": [round((x - box[0]) * scale) for x in RIM_X]}}
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    data = nina() | crate()
+    data = nina()
     Image.open(SRC / "praca.png").convert("RGB").save(OUT / "praca.webp", quality=90, method=6)
     print(json.dumps(data, indent=1))
 

@@ -30,12 +30,10 @@ def items():
     for who in ("lais", "bloblo"):
         for i in range(4):
             yield f"{who}_{i}", f"trick/play/{who}_{i}.png", 0.55
-    for name in ("disc", "spark", "hat_party", "hat_tophat"):
+    for name in ("spark", "hat_party"):
         yield name, f"trick/play/{name}.png", 0.6
     for i in range(4):
         yield f"nina_{i}", f"play/nina_{i}.png", 0.95
-    yield "crate_back", "play/crate_back.png", 0.9
-    yield "crate_front", "play/crate_front.png", 0.9
     yield "ball_red", "yard/ball/ball_red.png", 1.0
     yield "sign_back", "pen/sign_back.png", 0.9
     yield "star", "horta/star.png", 0.6
