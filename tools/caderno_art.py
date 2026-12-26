@@ -9,7 +9,7 @@ import functools
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 from scipy import ndimage
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -33,7 +33,7 @@ FOLHAS = {
                                      "week_chef_hat"]),
     "pecas.webp": (4, 3, "part", ["book", "tiro", "help", "", "", "", "brush", "", "", "", "", ""]),
 }
-TRUQUES = ("sit", "paw", "lie_down", "roll", "spin", "talk")
+TRUQUES = ("sit", "paw", "lie_down", "roll", "spin", "talk", "jump")
 # As patas de cada uma das oito poses do leitor na folha: é por elas que as poses se alinham.
 PATAS = [(81, 556), (592, 556), (1103, 556), (1614, 556), (81, 1068), (591, 1068), (1104, 1068), (1618, 1068)]
 
@@ -108,7 +108,15 @@ def livro() -> None:
     grava(aberto.crop((13, 100, 1525, 920)).resize((1080, 586), Image.LANCZOS), "book.png")
     # A folha que vira é a própria página, recortada sem a capa.
     for lado, x0, x1 in (("left", 128, 768), ("right", 768, 1412)):
-        grava(aberto.convert("RGB").crop((x0, 133, x1, 747)).resize((460, 440), Image.LANCZOS), f"page_{lado}.webp")
+        folha = aberto.convert("RGB").crop((x0, 133, x1, 747)).resize((460, 440), Image.LANCZOS)
+        # Cantos de fora redondos, como o papel do livro: sem isto a folha virando mostra quinas.
+        mascara = Image.new("L", (460 * 4, 440 * 4), 255)
+        fora = Image.new("L", mascara.size, 0)
+        ImageDraw.Draw(fora).rounded_rectangle((0, 0, 460 * 4 - 1, 440 * 4 - 1), 27 * 4, fill=255)
+        metade = (0, 0, 920, 1760) if lado == "left" else (920, 0, 1840, 1760)
+        mascara.paste(fora.crop(metade), metade)
+        folha.putalpha(mascara.resize((460, 440), Image.LANCZOS))
+        grava(folha, f"page_{lado}.webp")
 
 
 def leitor() -> None:
@@ -129,7 +137,8 @@ def leitor() -> None:
 def truques() -> None:
     """Uma fita de seis quadros por truque, todos com as patas na mesma linha."""
     for truque in TRUQUES:
-        quadros = [Image.open(UI / f"trick/anim/{truque}_{q}.png").convert("RGBA") for q in range(6)]
+        pasta = "yard" if truque == "jump" else "trick"
+        quadros = [Image.open(UI / f"{pasta}/anim/{truque}_{q}.png").convert("RGBA") for q in range(6)]
         largura = max(q.width for q in quadros)
         fita = Image.new("RGBA", (largura * 6, 300))
         for q, im in enumerate(quadros):
