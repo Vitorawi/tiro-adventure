@@ -10,6 +10,8 @@ FOLHAS = {
     'c_miudezas': (4, 4, ['poste', 'tulipas', 'cosmos', 'margaridas', 'capim', 'cone', 'barreira', 'arco',
                           'costura', 'placa', 'catavento', 'bebedouro', 'passaro_pe', 'passaro_bica',
                           'passaro_voa_cima', 'passaro_voa_baixo']),
+    'd_detalhes': (4, 4, ['sorvete', 'banca_flores', 'baloes', 'bicicleta', 'correio', 'pedras', 'tronco', 'floreira',
+                          'pato_pe', 'pato_agua', 'gato', 'esquilo', 'vitoria', 'taboa', 'pedrinhas', 'carrinho_mao']),
 }
 
 def componentes(mask):

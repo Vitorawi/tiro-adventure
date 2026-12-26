@@ -6,10 +6,28 @@ estilo de desenho que o jogo já usa, casado com o que fica em cima dele (as pla
 ficaram bonitas, mas descasadas do mapa). Manter o que a Praça já tem e deixar espaços livres para
 ela crescer depois, como no Sítio. O Sítio só vem depois de ele aprovar a Praça.
 
-**Estado (26/12/2026): só o protótipo tocável, esperando a opinião dele. Nada entrou no jogo.**
+**Estado (26/12/2026): só o protótipo tocável, na segunda versão, esperando a opinião dele. Nada entrou no jogo.**
 
 - Protótipo tocável (privado dele): https://claude.ai/artifact/TUeiy8K7CTMbSg4eZ7dhjp
-- Fotos: `praca_viva.jpg` (dia) e `praca_viva_noite.jpg`, nesta pasta.
+- Fotos: `praca_por_do_sol.jpg` (versão atual). `praca_viva.jpg` e `praca_viva_noite.jpg` são da primeira versão.
+
+## O que o Vitor disse da primeira versão (26/12/2026)
+
+"Achei a praça meio sem vida, sem detalhes. Muito verde. Eu gosto mais com mais vida, pôr do sol que tem, por exemplo, o Sítio."
+
+A segunda versão responde a isso:
+
+- **Luz do Sítio.** Uma paisagem pintada cobre o mundo (céu de pôr do sol, morros, a cidadezinha, campo dourado com
+  flores e pedras, plantas grandes nos cantos de baixo), gerada com a cena do Sítio como referência. Como no Sítio, o
+  zoom mais afastado mostra a altura inteira, então o céu aparece sempre. As peças ganham o tom dourado no preparo
+  (`TARDE` em `montar_previa.py`; no jogo, um `CanvasModulate`). Sombras compridas, clarão e raios do sol, poeira
+  dourada, postes já acesos.
+- **Menos verde.** Gramado na cor do campo, mureta de pedra clara no lugar da cerca viva, árvores de outono e ipê
+  roxo (recoloridos da árvore verde e do ipê rosa, sem custo), poucas árvores de fora, floreiras no lugar dos buxos.
+- **Mais detalhe.** Florzinhas em moitas e pedrinhas na beira dos caminhos (desenhadas em código), estradinhas
+  curvas que saem dos portões e somem na paisagem (a de cima vai até a cidade), laguinho com vitória-régia e taboas.
+- **Mais vida.** Patos nadando (fogem do toque), pato na margem, gato dormindo no calçadão, esquilo, pipa presa
+  na barreira do treino, balões, carrinho de sorvete, banca de flores, bicicleta, caixa de correio, carrinho de mão.
 - Fonte do protótipo, arte e ferramentas: `tools/art/praca_viva/`.
 - Branch: `claude/project-thread-sls9rw`.
 
@@ -26,7 +44,7 @@ tudo ao mesmo tempo.
 | Fundo pintado em resolução baixa, coisas novas descasadas | Chão nítido em qualquer zoom (textura repetida) e peças no mesmo traço |
 | Mapa parado | Vento em grama, árvores, flores, bandeirinhas e cata-vento; água da fonte; pássaros, borboletas, pétalas |
 | Crescer o mapa pede repintar tudo | Lugar novo = uma peça + uma linha de dados; os lotes livres já existem no desenho |
-| Peso | 3 texturas de chão + 29 peças = 4,7 MB em WebP para a praça inteira |
+| Peso | paisagem + 3 texturas de chão + 47 peças = 6,5 MB em WebP para a praça inteira (2,2 MB são o atlas do Tiro, que o jogo já tem) |
 
 ## A planta da Praça
 
@@ -59,7 +77,9 @@ Tudo sai de uma função só, `vento(x, y)`: uma onda calma mais rajadas que atr
 | Pássaros | pousam, bicam e fogem do toque e do Tiro (4 poses) | 4 desenhos pequenos |
 | Borboletas, vaga-lumes, sombra de nuvem | código | código |
 | Tiro bebê | o atlas de verdade (`tiro_bebe_quadros.png`), passeia e vai aonde se toca | já existe |
-| Dia e noite | escurece por multiplicação e acende os postes | extra do protótipo, o jogo não tem hoje |
+| Laguinho | água, ondas e brilhos em código; patos em duas peças que nadam em volta | um desenho só |
+| Pipa, poeira dourada, raios do sol | código | código |
+| Tarde e noite | escurece por multiplicação e acende os postes | extra do protótipo, o jogo não tem hoje |
 
 Nenhuma peça tem animação quadro a quadro: o movimento vem de código. Isso mantém o peso baixo e
 a troca de peça barata. O protótipo baixa a qualidade sozinho se o aparelho não acompanha.
@@ -67,9 +87,11 @@ a troca de peça barata. O protótipo baixa a qualidade sozinho se o aparelho n�
 ## Arte
 
 - Sempre no Scenario (`model_openai-gpt-image-2-5-sunburst`), com uma imagem do próprio jogo como
-  referência de estilo. Gasto até aqui: **27 créditos**.
+  referência de estilo. Gasto até aqui: **58 créditos** (27 na primeira versão, 31 na segunda).
 - Três folhas em grade, em fundo liso: construções (3 × 2), árvores (3 × 2) e miudezas (4 × 4).
   Três texturas de chão vistas de cima: grama, areia e calçada de pedras.
+- Segunda versão: `f_paisagem.png` (2400 × 1600, 15 créditos; referência = a cena do Sítio, para pegar a luz) e
+  `d_detalhes.png` (folha 4 × 4 de carrinhos, bichos e miudezas, 16 créditos).
 - Fontes em `tools/art/praca_viva/arte/fonte/`. São arte de **teste**: servem para julgar o
   conceito. A arte final da Praça pode aproveitar a maior parte, mas deve ser revista peça a peça.
 
@@ -78,9 +100,10 @@ a troca de peça barata. O protótipo baixa a qualidade sozinho se o aparelho n�
 Na pasta `tools/art/praca_viva/` (precisa de Python com Pillow e numpy):
 
 ```sh
+mkdir -p arte/pecas arte/texturas previa/arte
 python3 -I ferramentas/recortar.py arte/fonte arte/pecas          # folhas -> peças soltas + medidas.json
-python3 -I ferramentas/texturas.py arte/fonte previa/arte         # chãos sem emenda, em WebP
-python3 -I ferramentas/montar_previa.py ../../.. .                # peças em WebP, Tiro bebê e previa/index.html
+python3 -I ferramentas/texturas.py arte/fonte arte/texturas       # chãos sem emenda, em WebP
+python3 -I ferramentas/montar_previa.py ../../.. .                # peças na luz da tarde, paisagem, Tiro bebê e previa/index.html
 python3 -m http.server 8765 --directory previa                    # abrir http://localhost:8765
 ```
 
@@ -96,7 +119,7 @@ quadro; `window.__praca` expõe câmera, vento, noite, fase e toque.
    `sewing`, `community`/`bench`, piquenique, ponto dos amigos (`friend_1`), `npc_nina`, montinhos
    do faro. O teste é o que já existe (`park_test`, os `praca_*`) mais um de caminho como o
    `farm_walk_test`.
-2. **Chão:** o gerador assa o chão parado (grama, caminhos, calçada, canteiros) numa textura só,
+2. **Fundo e chão:** a paisagem pintada entra como o fundo da sala (como `figma_cena.webp` no Sítio). O gerador assa o chão parado (grama, caminhos, calçada, canteiros) numa textura só,
    no dobro da resolução. Em cima dele, um nó `MapLife` desenha o que se mexe num `_draw` único
    (grama, pétalas, água), como o `FarmFx` faz na horta.
 3. **Vento nas peças:** um shader pequeno de `canvas_item` que entorta o vértice pela altura
