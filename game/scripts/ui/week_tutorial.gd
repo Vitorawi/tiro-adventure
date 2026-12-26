@@ -254,7 +254,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookPanel.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), PenScreen.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):

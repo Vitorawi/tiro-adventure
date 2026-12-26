@@ -153,7 +153,7 @@ func open_in_shell() -> bool:
 	FramePanel.close_current(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()
 	_current = self

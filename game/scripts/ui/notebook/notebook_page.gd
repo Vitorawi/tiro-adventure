@@ -41,6 +41,7 @@ func _init(what: Dictionary = {}, height: float = 180.0) -> void:
 		"item": _build_item()
 		"wear": _build_item()
 		"trick": _build_trick()
+		"medal": _build_medal()
 		"day": _build_day()
 		"demo": _build_demo()
 	for i in 2:
@@ -103,6 +104,8 @@ func _build_place() -> void:
 	var name := str(data.name)
 	_tag = _text(name, Rect2(12, tall - 61, 138, 30), [25, 23, 21], NotebookKit.INK, "PlaceName", 1, -1, 7)
 	_count_pill(have)
+	if str(view.id) == "lagoa" and GameState.progress.feature_unlocked("fish_book"):
+		_almanac_button()
 	var prize := NotebookModel.prize(view.id)
 	if prize != "":
 		var button := NotebookKit.go(sides[1], "Pegar prêmio", _at(Rect2(156, tall - 45, 142, 40)), func() -> void: act.emit("claim", prize))
@@ -110,6 +113,26 @@ func _build_place() -> void:
 		return
 	var wide_go := minf(138.0, 38.0 + NotebookKit.wide(str(data.go.text), 16) + 10.0)
 	_go(str(data.go.text), Rect2(298 - wide_go, tall - 43, wide_go, 38), data.go.to, NotebookModel.closed(data.go.to))
+
+
+## Na Lagoa, o livro dos peixes (tamanhos, recordes e segredos) é outra tela: abre por cima daqui.
+func _almanac_button() -> void:
+	var holder := NotebookKit.group(sides[1], "Almanac", Rect2(HALF - 56, 6, 50, 50))
+	NotebookKit.panel(holder, Rect2(0, 0, 50, 50), NotebookKit.paper(Color8(255, 246, 224), 25, Color8(138, 74, 32), 3), "AlmanacDisc")
+	NotebookKit.pic(holder, NotebookModel.icon("mission:almanac"), Rect2(7, 7, 36, 36), "AlmanacIcon")
+	if FishAlmanac.any_new():
+		Marks.pin_novelty(holder, Vector2(45, 6), 22.0)
+	NotebookKit.tap(holder, "AlmanacBook", Rect2(0, 0, 50, 50), func() -> void:
+		NotebookKit.squash(holder)
+		act.emit("almanac", ""))
+
+
+## O maior que ele já pescou; tocar abre a página deste peixe no livro dos peixes.
+func _record_row(y: float, a: float, id: String) -> void:
+	var box := _row(y, a, "Record")
+	NotebookKit.pic(box, NotebookModel.icon("mission:almanac"), Rect2(6, (a - 28.0) / 2.0, 28, 28), "RecordIcon")
+	NotebookKit.text(box, "Maior: " + CodexSections.fish_cm(float(GameState.fishing.record(id).get("best_cm", 0.0))), Rect2(38, 0, 103, a), [14, 13, 12], NotebookKit.INK, "RecordText", 1, -1)
+	NotebookKit.tap(box, "FishRecord", Rect2(0, 0, 145, a), func() -> void: act.emit("almanac", id))
 
 
 func _count_pill(have: Vector2i) -> void:
@@ -234,6 +257,8 @@ func _build_facts(id: String, known: bool) -> void:
 			NotebookKit.go(sides[1], "Tirar" if worn else "Vestir", Rect2(10, tall - 44, 134, 38), func() -> void: act.emit("wear", bare), "WearButton")
 		return
 	rows.append([44.0, _origin_row.bind(way, ways.size())])
+	if Database.fishing.fish.has(id) and not GameState.fishing.record(id).is_empty():
+		rows.append([42.0, _record_row.bind(id)])
 	if not (way.needs as Array).is_empty():
 		rows.append([42.0, _needs_row.bind(way.needs)])
 	if str(way.kind) == "person":
@@ -406,6 +431,42 @@ static func _trick_closed(lesson: bool, target: Dictionary) -> String:
 	if lesson:
 		return NotebookModel.closed(TrickUi.lesson_target())
 	return NotebookModel.closed(target)
+
+
+func _build_medal() -> void:
+	var data := NotebookModel.medal(str(view.id))
+	if data.is_empty():
+		return
+	var side := minf(118.0, tall - 44.0)
+	var ring := Rect2(77 - side / 2.0, tall / 2.0 - side / 2.0, side, side)
+	if data.done:
+		NotebookKit.glow(sides[0], ring.grow(26.0), Color(1.0, 0.82, 0.3, 0.75))
+	var plate := NotebookKit.panel(sides[0], ring, NotebookKit.paper(Color8(255, 214, 92) if data.done else Color8(250, 238, 214), int(side / 2.0),
+		Color8(222, 154, 38) if data.done else Color8(205, 170, 122), 5), "Medal")
+	var small := side * 0.68
+	var pic := NotebookKit.pic(plate, NotebookModel.icon(str(Database.codex.medals.get(data.id, "mission:star"))),
+		Rect2((side - small) / 2.0, (side - small) / 2.0, small, small), "MedalPicture") as InkPic
+	pic.part = 1.0 if data.done else 0.0
+	_text(str(data.name), Rect2(160, 10, 142, 42), [20, 19, 18, 17, 16], NotebookKit.INK, "MedalName", 2)
+	_text(str(data.label), Rect2(160, 54, 142, tall - 54 - 80), [15, 14, 13, 12], NotebookKit.LIGHT, "MedalText", 5)
+	var gifts := QuestArt.prizes(data.get("rewards", {}), 0, 2)
+	if data.done:
+		var tag := NotebookKit.panel(sides[1], Rect2(8, tall - 45, 100, 30), NotebookKit.paper(Color8(111, 174, 53), 15, Color8(255, 250, 232), 2), "MedalDone")
+		NotebookKit.text(tag, "Conquistou!", Rect2(0, -1, 100, 30), [15, 14], Color8(255, 251, 233), "DoneText", 1, 0, Color8(60, 96, 20), 3)
+		return
+	var bar := NotebookKit.panel(sides[1], Rect2(8, tall - 72, 92, 13), NotebookKit.paper(Color8(226, 200, 158), 7, Color8(178, 128, 76), 1), "MedalBar")
+	var share := clampf(float(int(data.value)) / maxi(1, int(data.target)), 0.0, 1.0)
+	if share > 0.0:
+		NotebookKit.panel(bar, Rect2(1, 1, maxf(11.0, 90.0 * share), 11), NotebookKit.paper(Color8(111, 174, 53), 6), "MedalFill")
+	_text("%d de %d" % [int(data.value), int(data.target)], Rect2(254, tall - 77, 48, 22), [14, 13, 12], NotebookKit.INK, "MedalCount")
+	var wide := 138.0
+	for i in gifts.size():
+		var gift := NotebookKit.group(sides[1], "MedalPrize_%d" % i, Rect2(108 - i * 46.0, tall - 48, 40, 42))
+		NotebookKit.pic(gift, gifts[i].icon, Rect2(3, -2, 32, 32), "PrizePicture")
+		NotebookKit.text(gift, "+%d" % int(gifts[i].amount), Rect2(0, 24, 40, 17), [13, 12], NotebookKit.INK, "PrizeAmount", 1, 0)
+		wide = 96.0 - i * 46.0
+	if wide > 60.0:
+		_go("Ir" if wide < 130.0 else "Ir até lá", Rect2(162, tall - 46, wide, 38), data.go, NotebookModel.line("closed") if data.locked else "")
 
 
 func _build_day() -> void:

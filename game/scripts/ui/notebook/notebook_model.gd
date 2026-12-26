@@ -128,6 +128,10 @@ static func fresh() -> Array[String]:
 	return all().filter(is_new)
 
 
+static func has_fresh() -> bool:
+	return all().any(is_new)
+
+
 static func place_fresh(place_id: String) -> bool:
 	return (place(place_id).get("items", []) as Array).any(is_new)
 
@@ -145,6 +149,7 @@ static func mark_shown(ids: Array) -> void:
 ## O caderno abriu. Primeira vez num save de antes dele: tudo o que já conhecia entra colorido, sem festa.
 static func note_opened() -> void:
 	GameState.see_in_notebook(fresh() if GameState.notebook.quiet else [], true)
+	PetNotebook.confirm_unlocks()
 
 
 # --- Nome e desenho --------------------------------------------------------------------------
@@ -190,6 +195,7 @@ static func icon(code: String) -> Texture2D:
 		"book": path = DIR + "item_%s.png" % name
 		"market": path = "res://assets/sprites/ui/market/%s.png" % name
 		"friend": path = "res://assets/sprites/ui/leash/friend_%s_sit.png" % name
+		"ui": path = "res://assets/sprites/ui/%s.png" % name
 		"station": return BagModel.station_icon(name)
 		"item": return picture(name)
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
@@ -201,6 +207,23 @@ static func scene(place_id: String) -> Texture2D:
 
 static func line(key: String) -> String:
 	return str(Database.codex.say.get(key, ""))
+
+
+# --- Medalhas ----------------------------------------------------------------------------------
+
+## As conquistas da primeira semana (as três linhas de `week_routine.json`): a lápis até o prêmio sair.
+static func medals() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for line_id: String in Database.week_routine.lines:
+		list.append_array(GameState.week_line_rows(line_id))
+	return list
+
+
+static func medal(id: String) -> Dictionary:
+	for row: Dictionary in medals():
+		if str(row.id) == id:
+			return row
+	return {}
 
 
 # --- De onde vem -----------------------------------------------------------------------------

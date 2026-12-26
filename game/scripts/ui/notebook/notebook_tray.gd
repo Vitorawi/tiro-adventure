@@ -11,7 +11,7 @@ signal doing
 
 const WIDE := 352.0
 const GAP := 7.0
-const GROUPS := [["truques", "Truques", "part_tiro.png"], ["roupas", "Roupas", "wear_yellow_bow.png"], ["diario", "Diário", "part_book.png"]]
+const GROUPS := [["truques", "Truques", "part_tiro.png"], ["roupas", "Roupas", "wear_yellow_bow.png"], ["medalhas", "Medalhas", ""], ["diario", "Diário", "part_book.png"]]
 const DAYS := {"photo": "Foto nova", "taste": "Provou!", "grew": "Cresceu!", "walk": "Passeio", "rare": "Achado raro", "silk": "Pelagem", "spot": "Carinho"}
 const ARROW := "res://assets/sprites/ui/cook_v2/cv_arrow.png"
 
@@ -210,7 +210,7 @@ func _discs() -> Array[Dictionary]:
 				"share": float(have.x) / maxi(1, have.y), "fresh": NotebookModel.place_fresh(place.id)})
 		return list
 	for group: Array in GROUPS:
-		list.append({"id": group[0], "name": group[1], "icon": NotebookKit.art(group[2]),
+		list.append({"id": group[0], "name": group[1], "icon": NotebookKit.art(group[2]) if group[2] != "" else NotebookModel.icon("mission:trophy"),
 			"fresh": group[0] == "roupas" and NotebookModel.fresh().any(func(id: String) -> bool: return id[0] == "#")})
 	return list
 
@@ -261,6 +261,10 @@ func _tiro_cards() -> Array[Dictionary]:
 		"roupas":
 			for id: String in clothes():
 				list.append(_thing(id))
+		"medalhas":
+			for row: Dictionary in NotebookModel.medals():
+				list.append({"id": str(row.id), "name": str(row.name), "texture": NotebookModel.icon(str(Database.codex.medals.get(row.id, "mission:star"))),
+					"part": 1.0 if row.done else 0.0, "selected": str(row.id) == chosen})
 		"diario":
 			var entries := diary()
 			for i in entries.size():

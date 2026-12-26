@@ -9,7 +9,7 @@ const MIN_TALL := 560.0
 const BAR := 74.0
 const KEY := "notebook"
 const TABS := [["mundo", "Mundo", "part_book.png"], ["tiro", "Tiro", "part_tiro.png"], ["ajuda", "Ajuda", "part_help.png"], ["sair", "Sair", ""]]
-const GROUPS: Array[String] = ["truques", "roupas", "diario"]
+const GROUPS: Array[String] = ["truques", "roupas", "medalhas", "diario"]
 const FLY_MAX := 3  # novidades que chegam voando, uma a uma; o resto já espera na bolinha
 
 static var _current: NotebookScreen
@@ -52,7 +52,7 @@ var _serial := 0
 
 # --- Abrir e fechar por fora ----------------------------------------------------------------------
 
-## `where`: "" (a última folha), "place:<lugar>", "item:<id>", "tiro:<truques|roupas|diario>[:<id>]" ou "help[:<ajuda>]".
+## `where`: "" (a última folha), "place:<lugar>", "item:<id>", "tiro:<truques|roupas|medalhas|diario>[:<id>]" ou "help[:<ajuda>]".
 static func open(where: String = "") -> void:
 	if is_instance_valid(_current) and not _current.closing:
 		_current.go(where)
@@ -130,6 +130,11 @@ func _first_of(which: String) -> Dictionary:
 	match which:
 		"roupas":
 			return {"t": "wear", "id": NotebookTray.clothes()[0]}
+		"medalhas":
+			for row: Dictionary in NotebookModel.medals():
+				if not row.done and not row.locked:
+					return {"t": "medal", "id": str(row.id)}
+			return {"t": "medal", "id": str(NotebookModel.medals()[0].id)}
 		"diario":
 			return {"t": "day", "id": "0"}
 	return {"t": "trick", "id": NotebookTray.tricks()[0]}
@@ -230,13 +235,13 @@ func _exit_tree() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and not closing:
+	if event.is_action_pressed("ui_cancel") and not closing and FishAlmanac.current() == null:
 		get_viewport().set_input_as_handled()
 		close()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not closing:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not closing and FishAlmanac.current() == null:
 		close()
 
 
@@ -294,7 +299,6 @@ func _build() -> void:
 	_desk.add_child(reader)
 	reader.place(Rect2(6, _book_y + 9.0 - _side * NotebookReader.RATIO, _side, _side * NotebookReader.RATIO))
 	reader.dress()
-	NotebookKit.tap(_desk, "ReaderTap", Rect2(10, reader.position.y + 4.0, _side - 8.0, _side * NotebookReader.RATIO - 12.0), _poke_reader)
 	tray = NotebookTray.new()
 	_stage.add_child(tray)
 	tray.position = Vector2(4, _tray_y)
@@ -314,6 +318,7 @@ func _build() -> void:
 	_tight = _book_y - 50.0 < 14.0 + note * 1.42
 	room.fill_notes(NotebookModel.wanted(), note)
 	room.noted.connect(_open_note)
+	_build_reader_tap()
 	_build_bar(tall)
 	_air = KitchenFx.new()
 	_air.name = "Air"
@@ -337,6 +342,20 @@ func _build_table(y: float) -> void:
 	wood.scale = Vector2.ONE * k
 	var lip := NotebookKit.fill(_table, NotebookKit.fade("lip", [Color(1.0, 0.79, 0.54, 0.75), Color(1.0, 0.79, 0.54, 0.0)] as Array[Color], [0.0, 1.0] as Array[float], Vector2(0, 0), Vector2(0, 1)), Rect2(0, 0, _v.x, 7), "TableLip")
 	lip.stretch_mode = TextureRect.STRETCH_SCALE
+
+
+## O toque no Tiro. O pedaço de cima, à direita, é do primeiro bilhete pendurado: ele fica na frente.
+func _build_reader_tap() -> void:
+	var area := Rect2(10, reader.position.y + 4.0, _side - 8.0, _side * NotebookReader.RATIO - 12.0)
+	if room.notes.is_empty():
+		NotebookKit.tap(_desk, "ReaderTap", area, _poke_reader)
+		return
+	var note := room.notes[0]
+	var cut := note.position.x - 2.0
+	var low := maxf(area.position.y, note.position.y + note.size.y + 4.0)
+	NotebookKit.tap(_desk, "ReaderTap", Rect2(area.position, Vector2(cut - area.position.x, area.size.y)), _poke_reader)
+	if low < area.end.y:
+		NotebookKit.tap(_desk, "ReaderTapSide", Rect2(cut, low, area.end.x - cut, area.end.y - low), _poke_reader)
 
 
 func _build_bar(tall: float) -> void:
@@ -484,6 +503,10 @@ func _mute(node: Node) -> void:
 ## Fecha rápido e leva ao lugar.
 func _depart(target: Dictionary) -> void:
 	if _busy or closing or target.is_empty():
+		return
+	var page := PetNotebook.where(str(target.get("notebook", "")))
+	if page != "":
+		go(page)
 		return
 	var to := TrickUi.lesson_target() if target.has("tricks") else target
 	closing = true
@@ -694,6 +717,12 @@ func _on_card(id: String) -> void:
 			_show({"t": "trick", "id": id})
 		"roupas":
 			_open_item(id, tray.card(id), "wear")
+		"medalhas":
+			tray.mark(id)
+			var won := bool(NotebookModel.medal(id).get("done", false))
+			reader.react("happy" if won else "think", 1700)
+			_say(_line("medal" if won else "medal_later"))
+			_show({"t": "medal", "id": id})
 		"diario":
 			tray.mark(id)
 			reader.react("laugh", 1600)
@@ -774,7 +803,7 @@ func _open_group(id: String) -> void:
 	group = id
 	var first := _first_of(id)
 	reader.react("happy", 1400)
-	_say(_line({"truques": "tricks", "roupas": "clothes", "diario": "diary"}[id]))
+	_say(_line({"truques": "tricks", "roupas": "clothes", "medalhas": "medals", "diario": "diary"}[id]))
 	tray.show_tiro(id, str(first.id))
 	_show(first)
 
@@ -892,6 +921,8 @@ func _on_act(kind: String, value: Variant) -> void:
 			_poke(_spot())
 		"claim":
 			_claim(str(value))
+		"almanac":
+			FishAlmanac.open(_main, str(value))
 
 
 func _use(id: String) -> void:

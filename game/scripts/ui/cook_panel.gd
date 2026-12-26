@@ -117,7 +117,7 @@ var _invent_locked := false
 static func open(for_room: RoomView, id: String = "stove", focus: String = "") -> CookPanel:
 	if is_instance_valid(_current):
 		_current.close(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)
 	# O fogão é a cozinha em tela cheia; as outras estações de fazer coisas são a oficina.
 	var panel: CookPanel = load("res://scripts/ui/%s_panel.gd" % ("kitchen" if id == "stove" else "workshop")).new()

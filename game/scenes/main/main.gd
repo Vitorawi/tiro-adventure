@@ -459,7 +459,7 @@ func hud_hidden() -> bool:
 
 
 ## Painéis que só COBREM o HUD (cozinha e Livro de receitas): não são minijogo, os avisos de info continuam saindo.
-const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album"]
+const HUD_COVER_KEYS: Array[String] = ["cook_panel", "recipe_book", "album", "notebook"]
 
 
 func minigame_running() -> bool:
@@ -678,7 +678,7 @@ func _apply_tab_slide(slide: float) -> void:
 ## Telas que se abrem por cima das abas: nenhuma fica no ar quando se troca de aba, nem debaixo do Álbum.
 func close_panels() -> void:
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)
 	BagPage.close_overlay(true)
 	BuyBalloon.close_current(true)

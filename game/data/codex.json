@@ -432,6 +432,14 @@
       "place": "vila"
     }
   },
+  "medals": {
+    "invention": "ui:recipe_book/rb_bowl_new", "flavors": "ui:recipe_book/rb_bowl_petisco", "pair": "mission:invent", "five": "mission:book",
+    "types": "ui:recipe_book/rb_bowl_sopinha", "complete_dish": "mission:plate", "pairs": "mission:open_inventar", "favorite": "mission:heart",
+    "secret": "mission:golden_stew", "chef": "ui:recipe_book/rb_chef_hat",
+    "pet": "mission:cara", "play": "mission:ball", "sit_meal": "ui:trick/menu_sit", "train": "mission:open_palco", "skilled": "mission:ribbon",
+    "tricks": "ui:trick/menu_paw", "shows": "ui:trick/menu_show",
+    "paw": "ui:day/paw_gold", "streak": "mission:stamp", "lunches": "ui:day/sun", "perfect": "mission:star", "nights": "ui:day/moon", "full_week": "mission:trophy"
+  },
   "names": {},
   "short": {"sweet_potato": "Batata doce", "accessory_set": "Acessórios", "#miner_helmet": "Capacete", "#bow_tie": "Gravata borboleta", "#explorer_backpack": "Mochilinha", "#sponge_uniform": "Uniforme", "#sponge_hat": "Chapéu do Siri", "#community_ribbon": "Lenço da turma"},
   "leave_out": ["gororoba"],
@@ -469,6 +477,9 @@
     "tricks": "Olha o que eu sei fazer!",
     "clothes": "Minhas roupinhas!",
     "diary": "Lembra desse dia?",
+    "medals": "Minhas medalhas!",
+    "medal": "Essa eu ganhei!",
+    "medal_later": "Essa ainda falta!",
     "coins": "Moedinhas da banca!",
     "page": "Página %s!",
     "closed": "Isso abre mais tarde!",

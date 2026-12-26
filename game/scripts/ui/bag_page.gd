@@ -230,7 +230,7 @@ static func open_content(node: Control) -> bool:
 	close_overlay(true)
 	CookPanel.close_current(true)
 	RecipeBookPanel.close_current(true)
-	NotebookPanel.close_current(true)
+	NotebookScreen.close_current(true)
 	FramePanel.close_current(true)
 	ActionTray.close_current(true)
 	Events.sheet_close_requested.emit()

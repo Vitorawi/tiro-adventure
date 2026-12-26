@@ -54,13 +54,13 @@ func dress(content: Dictionary) -> void:
 		var words := HomeText.fit(_caption, str(content.name), area.x - 9.0, SMALL, 2)
 		var two := int(words.lines) > 1
 		_caption.size = Vector2(area.x - 8.0, 30.0 if two else 18.0)
-		_caption.position = Vector2(4, area.y - (36.0 if two else 25.0))
+		_caption.position = Vector2(4, area.y - (38.5 if two else 25.0))
 		_caption.theme = HomeUi.theme(_caption.theme.default_font_size, INK if part > 0.0 or bool(content.get("fresh", false)) else DIM)
 	_mark(bool(content.get("fresh", false)))
 
 
 func _seat(content: Dictionary) -> void:
-	var under := 27.0 if HomeText.fit(_caption, str(content.name), area.x - 9.0, SMALL, 2).lines < 2 else 37.0
+	var under := 27.0 if HomeText.fit(_caption, str(content.name), area.x - 9.0, SMALL, 2).lines < 2 else 38.0
 	var side := minf(area.x - 10.0, area.y - under - 4.0)
 	var box := Rect2((area.x - side) / 2.0, (area.y - under - side) / 2.0 + 1.0, side, side)
 	if bool(content.get("dog", false)):  # quadro do truque: o Tiro enche o cartão
