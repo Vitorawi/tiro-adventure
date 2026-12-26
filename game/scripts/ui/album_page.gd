@@ -246,8 +246,7 @@ func _tile(id: String, rect: Rect2, tilt: float, tape: String, chosen: bool) -> 
 		_picture(inside, art("film"), Rect2(s * 0.068, s * 0.068, s * 0.864, s * 0.728), "NewFilm", TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 		_picture(inside, load(PhotoCard.FRAMES_DIR + "frame_1.png") as Texture2D, Rect2(Vector2.ZERO, rect.size), "CardFrame", TextureRect.STRETCH_SCALE)
 		_caption(inside, "Foto nova!")
-		var badge := panel(inside, Rect2(s - 41.0 * k, -8.0 * k, 46.0 * k, 21.0 * k), Color("e2503d"), 11 * k, Color("fff3dc"), 2.0 * k, "NewBadge")
-		HomeUi.text(badge, "Nova", Rect2(Vector2.ZERO, badge.size), px(12.5), Color.WHITE)
+		Marks.pin_novelty(inside, Vector2(s - 12.0 * k, 8.0 * k), 36.0 * k)
 		_sealed.append(inside)
 		return root
 	inside.add_child(PhotoCard.make(id, s, {"level": level, "effects": false}))

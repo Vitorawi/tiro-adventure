@@ -36,6 +36,9 @@ func check(name: String) -> void:
 	if rect.end.y > screen.size.y - 90:
 		failures.append(name + ": balão sobre as abas")
 	for label: Label in card.find_children("*", "Label", true, false):
+		var text_box := label.get_global_rect()
+		if text_box.position.x < rect.position.x + 20.0 or text_box.end.x > rect.end.x - 20.0 or text_box.end.y > rect.end.y - 14.0:
+			failures.append(name + ": texto colado na borda em " + label.name)
 		var font := label.get_theme_font("font")
 		var px := label.get_theme_font_size("font_size")
 		var lines := maxi(1, label.get_line_count())
@@ -54,6 +57,11 @@ func dig(farm: Control) -> void:
 	farm.call("point_at", "find")
 	await create_timer(1.2).timeout
 	farm.call("_dig_find")
+	# O achado é dado na hora; o balão espera o Tiro correr, cavar e o achado sair da terra.
+	for tick in 90:
+		if main.find_child("FindBubble", true, false) != null:
+			return
+		await create_timer(0.1).timeout
 
 
 func _run() -> void:
@@ -86,15 +94,14 @@ func _run() -> void:
 		if bubble:
 			bubble.call("close")
 		await create_timer(0.4).timeout
-	# 4) o quarto pedaço do mapa ainda abre a festa grande.
+	# 4) o quarto pedaço do mapa também é só o balão ("Mapa completo!").
 	for n in [2, 3]:
 		state.get("progress").count("find_item:map_piece_%d" % n, 1)
 	var result := {"new": ["map_piece_4"], "items": {"map_piece_4": 1}, "label": "", "icon": "find_paw", "origin": Vector2(180, 500)}
 	state.get("progress").count("find_item:map_piece_4", 1)
 	root.get_node("Events").emit_signal("find_discovered", result)
 	await create_timer(1.0).timeout
-	if not main.get_node("Celebration").visible:
-		failures.append("d_mapa_completo: festa grande não abriu")
+	check("d_mapa_completo")
 	await shot("d_mapa_completo")
 	if failures.is_empty():
 		print("FIND BUBBLE SHOTS: OK")

@@ -319,7 +319,7 @@ const TAB_HEIGHT := 44.0
 
 
 ## Bandeja de madeira com uma aba por grupo (`entries`: id, text, alert). A escolhida é amarela, as outras de madeira;
-## `alert` põe o selo vermelho "!" (nó `NewBadge`) no canto de cima. Cada aba é um Button `NotebookTab_<id>`.
+## `alert` põe a flor de novidade (nó `NewBadge`) no canto de cima. Cada aba é um Button `NotebookTab_<id>`.
 ## Quem chama dá posição e tamanho (largura qualquer, altura `TRAY_HEIGHT`); as abas se dividem por igual.
 static func tabs(entries: Array[Dictionary], selected: String, on_choose: Callable) -> Control:
 	var result := Control.new()
@@ -377,13 +377,7 @@ static func tabs(entries: Array[Dictionary], selected: String, on_choose: Callab
 			inside.add_child(lock)
 			inside.add_child(text(str(entry.text), 16, Palette.WOOD_CREAM, 3))
 		if entry.get("alert", false):
-			var mark := TextureRect.new()
-			mark.name = "NewBadge"
-			mark.texture = tex("tab_badge")
-			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			mark.stretch_mode = TextureRect.STRETCH_SCALE
-			mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var mark := Marks.novelty(26.0)
 			tab.add_child(mark)
 			mark.anchor_left = 1.0
 			mark.anchor_right = 1.0

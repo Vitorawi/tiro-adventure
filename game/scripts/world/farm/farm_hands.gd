@@ -672,6 +672,13 @@ func offer(items: Dictionary) -> void:
 			return
 
 
+## Uma animação longa (o Tiro cavando) segura a conta da faixa até o achado aparecer.
+func hold_strip(seconds: float) -> void:
+	var strip := _strip()
+	if strip != null and not strip.waiting_at().is_finite():
+		strip.expect(seconds)
+
+
 func _bag_arrive() -> void:
 	var host := room.main_host()
 	var faces: Variant = host.get("_faces") if host != null else null

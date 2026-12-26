@@ -45,6 +45,10 @@ func words(node: Node) -> String:
 	for label: Label in node.find_children("*", "Label", true, false): all += label.text + "\n"
 	return all
 
+## O que o quadro do alto diz ("Faltam 7 para crescer").
+func count_text() -> String:
+	return str(piece("GrowthCount").get_meta("text", ""))
+
 func open(select: String = "") -> void:
 	ui.call("open", select)
 	await frames()
@@ -114,8 +118,10 @@ func _every_phase() -> void:
 			var help: Dictionary = load("res://scripts/ui/task_help.gd").call("describe", "growth_req", str(req.id))
 			check(str(help.action) != "" and not help.target.is_empty(), "pedido com ação e destino: %s/%s" % [id, req.id])
 		if not info.requirements.is_empty():
-			check(words(piece("GrowthHeader")).contains("para crescer"), "a placa diz quantos faltam: " + id)
-			check(piece("GrowthNextAction") != null and piece("GrowthNextCard").get_meta("step") != "", "um pedido em destaque, com um botão: " + id)
+			check(count_text().contains("para crescer"), "a placa diz quantos faltam: " + id)
+			check(piece("GrowthNextCard") == null, "abre mostrando todos os pedidos, sem escolher um: " + id)
+			await click(piece("GrowthReq_" + str(info.requirements[0].id)))
+			check(piece("GrowthNextCard") != null and (piece("GrowthNextAction") != null or piece("GrowthNextCard").find_children("GiveGrowth_*", "", true, false).size() == 1), "tocar mostra como fazer, com um botão: " + id)
 	(piece("GrowthHistoryButton") as Button).pressed.emit()
 	await frames()
 	check(main.find_child("GrowthHistory", true, false) != null, "a caderneta abre da página")
@@ -130,8 +136,8 @@ func _touch_and_help() -> void:
 	state.get("growth").phase_dishes = {"papinha:cenoura": {"type": "papinha", "ingredients": ["cenoura"], "meal": true}, "petisco:cenoura": {"type": "petisco", "ingredients": ["cenoura"], "meal": false}}
 	done_all_but("teething", ["dishes", "tricks"])
 	await open()
-	check(words(piece("GrowthHeader")).contains("Faltam 2"), "Faltam 2 para crescer")
-	check(words(piece("GrowthRuler")).contains("10/12") or str(piece("GrowthRuler").get_meta("text", "")) == "10/12" or is_equal_approx(float(page().call("goal_level")), 10.0 / 12.0), "a régua enche com o que já foi feito")
+	check(count_text().contains("Faltam 2"), "Faltam 2 para crescer")
+	check(is_equal_approx(float(page().call("painted")), 10.25 / 12.0), "o próximo Tiro ganha cor com o que já foi feito, e um pouco com o que está no meio")
 	check(piece("GrowthReq_key").get_meta("done") and piece("GrowthReq_key").find_child("StepCheck", true, false) != null, "feito = verde com check")
 	check(not piece("GrowthReq_dishes").get_meta("done"), "o que falta fica branco")
 	await click(piece("GrowthReq_dishes"))
@@ -146,7 +152,7 @@ func _touch_and_help() -> void:
 	(state.get("growth").done.teething as Dictionary)["tricks"] = true
 	state.call("_changed")
 	await frames()
-	check(piece("GrowthReq_tricks").get_meta("done") and words(piece("GrowthHeader")).contains("Falta 1"), "o carimbo entra na mesma tela")
+	check(piece("GrowthReq_tricks").get_meta("done") and count_text().contains("Falta 1"), "o carimbo entra na mesma tela")
 	await click(piece("CloseButton"))
 	await frames()
 	check(page() == null and (main.get("_hud") as Control).is_visible_in_tree(), "o X fecha e o HUD volta")
@@ -162,6 +168,7 @@ func _give_and_grow() -> void:
 	state.get("inventory").add("stick", 1)
 	await open()
 	var before: int = state.get("inventory").count("stick")
+	await click(piece("GrowthReq_fixture_key"))
 	check(piece("GiveGrowth_stick") != null, "com o item na mão o botão é o Dar")
 	await click(piece("GiveGrowth_stick"))
 	check(state.get("inventory").count("stick") == before - 1 and page() != null, "Dar consome um e a tela fica")
@@ -175,7 +182,7 @@ func _give_and_grow() -> void:
 	await frames()
 	if page() == null: await open()
 	check(piece("GrowButton") != null and piece("GrowthNextCard") == null, "tudo feito: só o Crescer!")
-	check(words(piece("GrowthHeader")).contains("Pronto para crescer"), "e a placa avisa")
+	check(count_text().contains("Pronto para crescer"), "e a placa avisa")
 	check(state.call("deliver_growth", "stick") != "", "entrega repetida não consome")
 	await click(piece("GrowButton"))
 	check(state.get("growth").phase == "puppy" and main.get("_growth_queued").has("puppy"), "o Crescer! muda a fase e chama a cerimônia")
@@ -204,7 +211,7 @@ func talk_through(label: String) -> Array[String]:
 		lines.append(words(talk.get("strip")).strip_edges())
 		await click_at(Vector2(180, 330))
 		check(int(talk.get("index")) == index, label + ": toque apressado não pula a fala %d" % index)
-		await create_timer(2.6).timeout
+		await create_timer(3.0).timeout
 		check(bool(talk.call("running")) and int(talk.get("index")) == index, label + ": a fala %d espera a pessoa" % index)
 		var spot: Rect2 = talk.call("target_rect")
 		if spot.has_area():

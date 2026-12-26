@@ -50,6 +50,11 @@ func stop(key: Variant) -> void:
 
 
 ## Alguma animação em andamento? (`key` = só aquela.)
+## Larga tudo no estado em que está (quem vai ser refeito não pode deixar movimento apontando para peça que saiu).
+func clear() -> void:
+	_jobs.clear()
+
+
 func busy(key: Variant = null) -> bool:
 	return not _jobs.is_empty() if key == null else _jobs.has(key)
 

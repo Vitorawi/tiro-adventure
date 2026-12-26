@@ -1662,7 +1662,7 @@ func _invent_view() -> Dictionary:
 			"red": true, "main": {"text": "Ir " + where[1] if not where.is_empty() else "Como conseguir", "kind": "go", "run": fetch.bind(_want_item)}})
 		return view
 	if picks.is_empty():
-		view.merge({"name": str(order.text) if not order.is_empty() else "Invente um prato!", "sub": "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
+		view.merge({"name": str(order.text) if not order.is_empty() else "Invente um prato!", "sub": _guided if _guided != "" else "Jogue %s na panela" % ("2 ou 3" if space() > 2 else "2"),
 			"main": {"text": "Me dá uma ideia!", "kind": "go", "run": idea, "node": "IdeaButton"}})
 		return view
 	if type_id == "":
@@ -1695,6 +1695,19 @@ func _invent_view() -> Dictionary:
 ## Os itens da mochila que pagam a panela, um por ingrediente.
 func _picked_items() -> Array:
 	return GameState._expand_picks(GameState.dish_inputs(picks))
+
+
+## A frase da lição vai no próprio cartão da receita, enquanto a panela está vazia; depois o cartão já diz o que falta.
+func can_guide() -> bool:
+	return true
+
+
+func guide_say(text: String) -> void:
+	if text == _guided:
+		return
+	_guided = text
+	if invent_mode and picks.is_empty() and not _busy:
+		_refresh_card()
 
 
 func _refresh_card(animate: bool = false) -> void:

@@ -141,9 +141,8 @@ func _run() -> void:
 			await frames()
 		var plate: Control = menu.find_child("FoodPlate", true, false)
 		check(not plate.get_global_rect().intersects(pet.call("head_rect")), "a roda preserva o alvo da cabeça em " + str(viewport))
-		var badge: Label = pet.find_child("NotebookNewBadge", true, false)
-		check(badge.text == "!" and badge.get_theme_color("font_color") == Color.WHITE, "caderninho: exclamação branca sobre bolinha vermelha")
-		check(badge.size.x >= badge.get_combined_minimum_size().x and badge.size.y > 0, "selo do caderninho tem espaço para o texto")
+		var badge: Control = pet.find_child("NotebookNewBadge", true, false)
+		check(badge.size.x >= 24.0 and is_equal_approx(badge.size.x, badge.size.y), "caderninho: a flor de coisa nova, redonda e à vista")
 		tray.call("close_food_menu")
 		await create_timer(0.1).timeout
 		await frames()

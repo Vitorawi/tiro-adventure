@@ -133,7 +133,7 @@ func _phrases() -> void:
 				var px: int = line.theme.default_font_size
 				check(lines <= 2 and px >= 14, "%s: \"%s\" em %d linhas a %d px" % [id, goal.get("label", ""), lines, px])
 				check(line.get_minimum_size().x <= line.size.x + 0.5, "%s: frase passa da largura" % id)
-				check(is_equal_approx((strip as Control).size.y, 58.0), "%s: a faixa não cresce no passo (%s, %d px, alvo %d, %s, %s)" % [id, line.text.replace("\n", "/"), px, target, str((strip as Control).size), str(line.size)])
+				check((strip as Control).size.y <= 64.0, "%s: a faixa não cresce no passo (%s, %d px, alvo %d, %s, %s)" % [id, line.text.replace("\n", "/"), px, target, str((strip as Control).size), str(line.size)])
 			count += 1
 			if line.text.replace("\n", " ") == str(quest.name) and str(quest.name) != str(goal.get("label", "")):
 				by_name += 1

@@ -334,9 +334,15 @@ func dig_error(world: String) -> String:
 		return "Nada para cavar aqui"
 	return storage_error(find_reward(world).get("items", {}))
 
-func dig(world: String, origin: Vector2 = Vector2(-1, -1)) -> Dictionary:
+## Verdadeiro enquanto o Tiro cava um achado que já foi pago: os avisos da cavada esperam `Events.find_shown`.
+var find_waiting := false
+
+
+## `show` falso: o achado já entra, mas quem chamou anuncia depois da animação, por `show_find(resultado)`.
+func dig(world: String, origin: Vector2 = Vector2(-1, -1), show: bool = true) -> Dictionary:
 	if dig_error(world) != "":
 		return {}
+	find_waiting = not show
 	if world == "farm":
 		_recipe_source("dig")
 	var reward := find_reward(world)
@@ -366,10 +372,19 @@ func dig(world: String, origin: Vector2 = Vector2(-1, -1)) -> Dictionary:
 	result["announcement"] = reward.get("announcement", "")
 	result["unlock_label"] = reward.get("unlock_label", "")
 	result["origin"] = origin
-	Events.items_gained.emit(result.items, result.coins, origin)
-	if not fresh.is_empty() or result.label != "":
-		Events.find_discovered.emit(result)
+	if show:
+		show_find(result)
 	return result
+
+
+## O achado voa para a Mochila e, se for novidade, ganha o balão.
+func show_find(result: Dictionary) -> void:
+	Events.items_gained.emit(result.items, result.coins, result.origin)
+	if not (result.new as Array).is_empty() or result.label != "":
+		Events.find_discovered.emit(result)
+	find_waiting = false
+	Events.find_shown.emit()
+
 
 func find_album_count() -> int:
 	var total := 0

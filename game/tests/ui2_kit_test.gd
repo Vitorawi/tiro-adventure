@@ -168,8 +168,8 @@ func _caso_segmented() -> void:
 	for id: String in ["a", "b"]:
 		var tab := row.find_child("NotebookTab_" + id, true, false) as Button
 		_target(tab, "aba " + id)
-		var mark := tab.find_child("NewBadge", true, false) as Label
-		check(mark != null and mark.text == ("2" if id == "a" else ""), "aba mostra contador/pontinho")
+		var mark := tab.find_child("NewBadge", true, false) as Control
+		check(mark != null and (mark is Label and (mark as Label).text == "2") == (id == "a"), "aba mostra contador ou a flor de coisa nova")
 	var selected := row.find_child("NotebookTab_a", true, false) as Button
 	check((selected.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.CARD, "aba ativa branca")
 	row.free()

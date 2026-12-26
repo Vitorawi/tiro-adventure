@@ -79,6 +79,7 @@ func _on_visibility_changed() -> void:
 	if not visible:
 		_press_at = Vector2.INF
 		_hush(main)
+		_quiet_host()
 		_guide_care("")
 
 
@@ -480,15 +481,36 @@ func _layout_week(target: Rect2) -> void:
 		# O próprio botão já diz tudo: só a mãozinha.
 		_hush(main)
 		_hint.hide()
+		_quiet_host()
 	elif _strip_free(main):
 		_hint.hide()
+		_quiet_host()
 		if _spoken < VOICE_MAX or _reading():
 			_speak(_strip_of(main), str(_shown.get("npc", "lais")), _say())
 		else:
 			_hush(main)  # já falou o bastante: a faixa volta a mostrar o pedido, com o Ir
 	else:
 		_hush(main)
+		var host := _host_on_screen()
+		if host != null and not _reading():
+			_hint.hide()
+			host.call("guide_say", _say())  # na banca, na carroça e na bancada quem fala é quem está na cena
+			return
 		_place_hint(target, screen)
+
+
+## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada): a lição usa essa voz.
+func _host_on_screen() -> Control:
+	if MarketStall.current() != null:
+		return MarketStall.current()
+	var bench := CookPanel.current()
+	return bench if bench != null and bench.can_guide() else null
+
+
+func _quiet_host() -> void:
+	var host := _host_on_screen()
+	if host != null:
+		host.call("guide_hush")
 
 
 ## A página de Missões à vista já tem a fala da pessoa e o botão (Ir, Dar): ali a lição não mostra nada, nem a mãozinha
@@ -527,6 +549,10 @@ func _place_hint(target: Rect2, screen: Vector2) -> void:
 	var purchase := PurchaseCard.current()
 	if purchase != null:
 		y = clampf(purchase.frame.get_global_rect().position.y - height - 8.0, 64.0, y)
+	# Painel de moldura (passeios...): a fala vai no vão entre o topo e a placa, para não cobrir os cartões.
+	var framed := FramePanel.current()
+	if framed != null and purchase == null:
+		y = maxf(Hud.ROW2_TOP - height - 6.0, 58.0)
 	_hint.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
 	_hint.size = Vector2(width, height)
 
