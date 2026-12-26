@@ -189,6 +189,7 @@ func _open(level: int, friend: String, seen_tutorial: bool = true) -> Control:
 		quit(1)
 		return null
 	game.set("manual", true)
+	game.call("skip_start")
 	game.set_process(false)
 	wait = 0.6
 	pending = {}
@@ -404,6 +405,7 @@ func _from_menu(skin: String, level: int, warm: float) -> Control:
 	var yard: GDScript = load("res://scripts/ui/yard_play.gd")
 	var game := yard.get("current") as Control
 	game.set("manual", true)
+	game.call("skip_start")
 	game.set_process(false)
 	wait = 0.4
 	pending = {}

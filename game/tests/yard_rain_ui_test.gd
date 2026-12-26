@@ -115,6 +115,7 @@ func _click(control: Control) -> void:
 
 func _manual(game: Control) -> void:
 	game.set("manual", true)
+	game.call("skip_start")
 	game.set_process(false)
 
 

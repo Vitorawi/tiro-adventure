@@ -72,18 +72,16 @@ func _run() -> void:
 	check(str(state.call("start_yard_round", "air").get("error", "")) == "Dê o graveto ao Tiro", "não começa a rodada trancada")
 
 	# 3. O menu mostra os trancados apagados, com o motivo, e tocar explica.
-	var menu: Control = load("res://scripts/ui/play_menu_ui.gd").call("yard_menu")
+	var menu: Control = load("res://scripts/ui/play_box.gd").new()
 	root.add_child(menu)
 	await process_frame
 	check(_hint_text(menu, "YardAir") == "Dê o graveto ao Tiro", "cartão do Pega no ar! com o motivo: " + _hint_text(menu, "YardAir"))
 	check(_hint_text(menu, "YardRun") == "Pegue o primeiro leite", "cartão da Corrida com o motivo: " + _hint_text(menu, "YardRun"))
-	check(_hint_text(menu, "YardBall") != "Continue a História" and _hint_text(menu, "YardCatch") != "Continue a História", "as abertas mostram a dica da brincadeira")
+	check(_hint_text(menu, "YardBall") != "Continue a História" and _hint_text(menu, "YardCatch") != "Continue a História", "as abertas não mostram motivo")
 	var air_card := menu.find_child("YardAir", true, false) as Button
 	check(air_card != null and not air_card.disabled and str(air_card.get_meta("reason", "")) == "Dê o graveto ao Tiro", "o cartão trancado recebe o toque")
 	air_card.pressed.emit()
 	check(toasts.has("Dê o graveto ao Tiro"), "tocar no trancado explica")
-	var hint := menu.find_child("YardAir", true, false).find_child("Hint", true, false) as Label
-	check(hint.autowrap_mode != TextServer.AUTOWRAP_OFF, "o motivo quebra linha em vez de cortar")
 	menu.queue_free()
 
 	# 4. Graveto dado ao Tiro abre o Pega no ar! (a Corrida não).

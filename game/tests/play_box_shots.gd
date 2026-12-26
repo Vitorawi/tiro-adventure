@@ -37,6 +37,27 @@ func clear() -> void:
 		if layer is CanvasLayer: layer.hide()
 
 
+## A escolha antes da partida: caixa, troca, uma trancada e o Jogar.
+func start_box(label: String, skin: String) -> void:
+	await shot(label + "_a")
+	var tile := main.find_child(skin, true, false) as Control
+	if tile != null:
+		tap(tile)
+		await create_timer(0.5).timeout
+		await shot(label + "_b")
+	tap(main.find_child("Skin_galaxy", true, false) if label.begins_with("5") else main.find_child("YardStart", true, false).get("_tiles").values()[7])
+	await create_timer(0.5).timeout
+	await shot(label + "_c")
+	tap(main.find_child("StartPlay", true, false))
+	for i in 4:
+		await create_timer(0.14).timeout
+		await shot("%s_d%d" % [label, i])
+	var game: Variant = load("res://scripts/ui/yard_play.gd").get("current")
+	if is_instance_valid(game):
+		game.call("cancel")
+	await create_timer(0.6).timeout
+
+
 func _run() -> void:
 	state = root.get_node("GameState")
 	root.get_node("Events").state_changed.disconnect(Callable(root.get_node("SaveManager"), "_schedule_save"))
@@ -52,6 +73,10 @@ func _run() -> void:
 		state.week.tutorial[str(lesson.id)] = {"done": true}
 	state.call("_mark_all_seen")
 	state.call("dev_week_hour", 10)
+	for mark: String in ["yard_ball_tutorial", "yard_rain_tutorial", "npc_intro:bloblo"]:
+		state.get("progress").seen[mark] = true
+	state.call("dev_ball_ready", 5)
+	state.call("dev_rain_ready", 5)
 	if "--all" in OS.get_cmdline_user_args():
 		state.call("dev_content_day", 16)
 		state.get("progress").stats["produce:milk"] = 1
@@ -81,12 +106,14 @@ func _run() -> void:
 		await create_timer(0.09).timeout
 		await shot("4_cresce_%d" % i)
 	await create_timer(1.0).timeout
-	await shot("5_jogo")
-	var game: Variant = load("res://scripts/ui/yard_play.gd").get("current")
-	if is_instance_valid(game):
-		game.call("cancel")
+	await start_box("5_bolinha", "Skin_tennis")
 	await create_timer(0.6).timeout
 	await shot("6_voltou")
+	load("res://scripts/ui/yard_play.gd").call("open")
+	await create_timer(1.2).timeout
+	tap(main.find_child("YardCatch", true, false))
+	await create_timer(3.0).timeout
+	await start_box("6_chuva", "Skin_bucket")
 	main.call("show_screen", &"pet")
 	await create_timer(0.8).timeout
 	load("res://scripts/ui/yard_play.gd").call("open")

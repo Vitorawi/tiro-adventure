@@ -96,6 +96,9 @@ var _hud_paws := -1
 var _wish_bump := 0.0
 var _shake := 0.0
 var _seen_messages: Dictionary = {}
+var _start_panel: YardStart    # a escolha da bolinha antes da primeira partida
+var _lift := 0.0               # quanto o campo sobe enquanto ela está aberta
+var _asked := false
 
 
 func _ready() -> void:
@@ -159,6 +162,7 @@ func _start_match(tutorial: bool) -> void:
 	_dragging = false
 	_message.hide()
 	state = "tutorial" if tutorial else "banner"
+	_asked = _asked or tutorial   # quem veio da aula segue direto
 	_build_world()
 	_layout()
 	if tutorial:
@@ -168,9 +172,61 @@ func _start_match(tutorial: bool) -> void:
 	else:
 		_tut_panel.hide()
 		_tut_hand.hide()
-		_show_banner()
+		if _asked or manual or duo != "":
+			_show_banner()
+		else:
+			open_start()
 		_warm_texts()
 	_refresh_hud()
+
+
+## A escolha da bolinha: o campo espera parado, com o Tiro à vista acima da caixa.
+func open_start() -> void:
+	_asked = true
+	state = "ready"
+	_banner.hide()
+	YardStart.quiet(_hud, _exit, true)
+	_start_panel = YardStart.make("ball")
+	_start_panel.z_index = HUD_Z + 5
+	add_child(_start_panel)
+	_start_panel.picked.connect(func(id: String) -> void: _world.call("set_skin", id))
+	_start_panel.play.connect(_leave_start)
+	_set_lift(_start_panel.lift_for(_on_screen(_world.call("seat")).y + 40.0 * _unit, size.y))
+
+
+func _leave_start() -> void:
+	_start_panel = null
+	if Motion.reduced or manual:
+		_set_lift(0.0)
+		_after_start()
+		return
+	var tween := create_tween()
+	tween.tween_method(_set_lift, _lift, 0.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(_after_start)
+
+
+## Direto para a partida, sem a escolha (testes e capturas).
+func skip_start() -> void:
+	if _start_panel == null:
+		return
+	_start_panel.leave()
+	_start_panel = null
+	_set_lift(0.0)
+	_after_start()
+
+
+## O campo voltou ao lugar: placar e o aviso do nível.
+func _after_start() -> void:
+	if state != "ready":
+		return
+	YardStart.quiet(_hud, _exit, false)
+	state = "banner"
+	_show_banner()
+
+
+func _set_lift(px: float) -> void:
+	_lift = px
+	_place_world()
 
 
 func _build_world() -> void:
@@ -200,7 +256,7 @@ func _measure() -> void:
 ## A câmera desce `CAMERA_DOWN` u: o mundo inteiro desce e os pontos da tela passam por `_on_screen`.
 func _place_world() -> void:
 	_world.scale = Vector2.ONE * _unit
-	_world.position = Vector2(0.0, StageScript.CAMERA_DOWN * _unit)
+	_world.position = Vector2(0.0, StageScript.CAMERA_DOWN * _unit - _lift)
 
 
 func _on_screen(point: Vector2) -> Vector2:
@@ -895,7 +951,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _touch_down(point: Vector2) -> void:
-	if run == null or confirming or state in ["ending", "done"]:
+	if run == null or confirming or state in ["ready", "ending", "done"]:
 		return
 	if state == "banner":
 		_banner.hide()
@@ -1094,6 +1150,9 @@ class WishPlate extends Control:
 
 func _ask_exit() -> void:
 	if state == "done" or confirming:
+		return
+	if state == "ready":
+		_close()   # nada começou: sai sem perguntar
 		return
 	confirming = true
 	_dragging = false

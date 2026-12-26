@@ -58,6 +58,7 @@ func _screens() -> Dictionary:
 		"compra": ["farm", sheet.call("Silo", "progression_ui", "purchase", "silo_2"), now.call("buy_balloon")],
 		"banca": ["farm", func() -> void: ui("places").call("run", "farm", "market:sell"), now.call("market_stall")],
 		"galinheiro": ["farm", func() -> void: _station("farm", "chicken_coop"), now.call("pen/pen_screen")],
+		"brincar": ["farm", func() -> void: ui("play_box").call("open"), now.call("play_box")],
 		"conversa": ["farm", func() -> void: ui("places").call("open_npc", "bloblo"), now.call("mission_talk")],
 		"fogão": ["house", func() -> void: _station("house", "stove"), now.call("cook_panel")],
 	}

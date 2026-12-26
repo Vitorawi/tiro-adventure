@@ -95,7 +95,7 @@ func _build(shell: Control) -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_box)
 	_place()
-	_make_wood()
+	wood(_box)
 	for i in GAMES.size():
 		var card := PlayCard.new()
 		_box.add_child(card)
@@ -109,7 +109,7 @@ func _build(shell: Control) -> void:
 		_cards.append(card)
 		for path in card.art_paths():
 			_pending.append([card, path])
-	_make_title()
+	title(_box, TITLE, WIDTH / 2.0 - 12.0)
 	_make_close()
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	if _main != null:
@@ -163,7 +163,8 @@ func _look(on: bool) -> void:
 
 # --- Peças --------------------------------------------------------------------------
 
-func _make_wood() -> void:
+## A madeira da caixa de sementes, do tamanho de `box`, com a sombra.
+static func wood(box: Control) -> void:
 	var shadow := Panel.new()
 	var style := SeedBox._pill(SeedBox.INK, 32, SeedBox.INK, 0)
 	style.shadow_color = Color(0.2, 0.08, 0.02, 0.4)
@@ -172,31 +173,32 @@ func _make_wood() -> void:
 	shadow.add_theme_stylebox_override("panel", style)
 	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shadow.position = Vector2(6, 6)
-	shadow.size = Vector2(WIDTH - 12.0, HEIGHT - 12.0)
-	_box.add_child(shadow)
+	shadow.size = box.size - Vector2(12, 12)
+	box.add_child(shadow)
 	# A madeira da caixa de sementes tem 3 pixels por ponto e 276 de altura: só o miolo estica.
-	var wood := NinePatchRect.new()
-	wood.name = "Wood"
-	wood.texture = SeedBox.art("box2")
-	wood.patch_margin_top = 72
-	wood.patch_margin_bottom = 72
-	wood.size = Vector2(WIDTH, HEIGHT) * 3.0
-	wood.scale = Vector2.ONE / 3.0
-	wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(wood)
+	var planks := NinePatchRect.new()
+	planks.name = "Wood"
+	planks.texture = SeedBox.art("box2")
+	planks.patch_margin_top = 72
+	planks.patch_margin_bottom = 72
+	planks.size = box.size * 3.0
+	planks.scale = Vector2.ONE / 3.0
+	planks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(planks)
 
 
-func _make_title() -> void:
+## O título numa pílula presa na borda de cima da caixa, com o meio em `middle`.
+static func title(box: Control, value: String, middle: float) -> void:
 	var font := load(HomeUi.FONT) as Font
-	var width := ceilf(font.get_string_size(TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 36.0
-	var title := Panel.new()
-	title.name = "BoxTitle"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 17, SeedBox.CREAM, 3))
-	title.size = Vector2(width, 34)
-	title.position = Vector2(roundf(WIDTH / 2.0 - 12.0 - width / 2.0), -14.0)
-	_box.add_child(title)
-	HomeUi.text(title, TITLE, Rect2(0, 0, width, 33), 17, SeedBox.CREAM)
+	var width := ceilf(font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 36.0
+	var pill := Panel.new()
+	pill.name = "BoxTitle"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 17, SeedBox.CREAM, 3))
+	pill.size = Vector2(width, 34)
+	pill.position = Vector2(roundf(middle - width / 2.0), -14.0)
+	box.add_child(pill)
+	HomeUi.text(pill, value, Rect2(0, 0, width, 33), 17, SeedBox.CREAM)
 
 
 func _make_close() -> void:
