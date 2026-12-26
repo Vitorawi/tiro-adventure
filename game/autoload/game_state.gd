@@ -8542,8 +8542,6 @@ func house_has(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var rule: Dictionary = def.get("rule", {})
-	if rule.has("before_house") and house_has(str(rule.before_house)):
-		return false
 	if rule.has("growth") and growth.phase_index() < growth.phase_index(str(rule.growth)):
 		return false
 	if rule.has("keepsakes") and keepsakes_delivered().size() < int(rule.keepsakes):

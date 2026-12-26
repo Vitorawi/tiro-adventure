@@ -103,8 +103,8 @@
   "days": [
     {
       "trigger": "lais_bed",
-      "surprise": "O Tiro se enroscou e dormiu dentro da caixinha.",
-      "say": "Dormiu na caixinha!",
+      "surprise": "O Tiro se enroscou e dormiu na caminha nova.",
+      "say": "Dormiu na caminha!",
       "label": "Fazer prato de 3 estrelas",
       "counter": "week_three_stars",
       "chapter": 2,

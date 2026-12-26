@@ -51,7 +51,6 @@ FEET = {
     "stove": box((-39, -18), (-10, -1), (38, -22)),
     "sofa": box((-65, -41), (12, -3), (70, -31)),
     "chest": box((-40, -18), (-9, -2), (41, -22)),
-    "arrival_box": box((-36, -20), (0, -2), (36, -20)),
     "dog_bed": oval(46, 21, -23),
     "bed_soft": oval(49, 23, -25),
     "bed_luxe": oval(46, 23, -27),
@@ -101,7 +100,6 @@ BED = (-192, 292)
 CHEST = (-207, 396)
 BOWL = (112, 184)
 BLENDER = (103, 23)
-BOX = (8, 226)
 
 
 def room() -> dict:
@@ -128,10 +126,9 @@ def room() -> dict:
         thing("dog_bed", BED, action="place:bed", upgrade="dog_bed", hidden_by=["bed_soft", "bed_luxe"], approach=(-129, 288)),
         thing("bed_soft", BED, action="place:bed", upgrade="bed_soft", decoration=True, hidden_by=["bed_luxe"], approach=(-129, 288)),
         thing("bed_luxe", BED, action="place:bed", upgrade="bed_luxe", decoration=True, approach=(-129, 288)),
-        reward("arrival_box", BOX),
         reward("laundry_basket", (-392, 290)),
         reward("toy_basket", (118, 440)),
-        thing("blender", BLENDER, action="place:blender", label="Liquidificador", label_pos=(BLENDER[0], BLENDER[1] - 64), upgrade="blender", station="blender",
+        thing("blender", BLENDER, action="place:blender", label="Liquidificador", label_pos=(BLENDER[0], BLENDER[1] - 64), upgrade="blender", balloon_at=[-42, -4], station="blender",
               touch_minimum=44, busy_sprite=ART + "blender_on.png", busy_shake=True, approach=(66, 118), z_index=1),
     ]
     x0, y0, w, h = PAINT
