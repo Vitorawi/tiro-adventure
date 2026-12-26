@@ -6,7 +6,6 @@ import base64
 import functools
 import json
 import math
-import random
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -58,30 +57,23 @@ def lapis(im: Image.Image) -> Image.Image:
     return pronto
 
 
-def mancha(w: int, h: int, semente: int, margem: int = 26) -> Image.Image:
-    """Borda de aquarela: um retângulo de beira irregular."""
-    rnd = random.Random(semente)
-    fases = [(rnd.uniform(0, 6.28), rnd.uniform(0.6, 1.0)) for _ in range(5)]
-    pontos = []
-    passos = 220
-    for i in range(passos):
-        a = i / passos * math.tau
-        onda = sum(math.sin(a * f + fases[k][0]) * fases[k][1] for k, f in enumerate((3, 5, 9, 14, 23)))
-        c, s = math.cos(a), math.sin(a)
-        n = 5.0
-        raio = (abs(c) ** n + abs(s) ** n) ** (-1 / n)
-        folga = margem * 0.55 + onda * margem * 0.15
-        pontos.append((w / 2 + c * raio * (w / 2 - folga), h / 2 + s * raio * (h / 2 - folga)))
-    m = Image.new("L", (w, h))
-    ImageDraw.Draw(m).polygon(pontos, fill=255)
-    return m.filter(ImageFilter.GaussianBlur(3))
-
-
 def cabe(im: Image.Image, lado: int) -> Image.Image:
     caixa = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
     im = im.crop(caixa) if caixa else im
     k = min(lado / im.width, lado / im.height)
     return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+
+
+def estica(im: Image.Image, w: int, h: int, canto: int) -> Image.Image:
+    """As pontas ficam na proporção certa e só o miolo estica."""
+    if not canto:
+        canto = w // 6
+    ponta = round(canto * im.height / h)
+    pronto = Image.new("RGBA", (w, h))
+    pronto.paste(im.crop((0, 0, ponta, im.height)).resize((canto, h), Image.LANCZOS), (0, 0))
+    pronto.paste(im.crop((ponta, 0, im.width - ponta, im.height)).resize((w - 2 * canto, h), Image.LANCZOS), (canto, 0))
+    pronto.paste(im.crop((im.width - ponta, 0, im.width, im.height)).resize((canto, h), Image.LANCZOS), (w - canto, 0))
+    return pronto
 
 
 @functools.lru_cache(maxsize=None)
@@ -145,15 +137,13 @@ def desenho(id_: str) -> Image.Image:
 # ---------------------------------------------------------------- páginas
 
 FALTA = {"wood": "Bosque", "hardwood": "Bosque", "stone": "Bosque", "copper": "Caverna", "crystal": "Caverna", "fiber": "Prado"}
-FOGAO = [r for r, v in RECEITAS.items() if v["station"] == "stove"]
-PETISCO = ["carrot_snack", "corn_crunch", "sweet_potato_chips", "mint_snack", "egg_scramble", "lambari_crunch", "oat_biscuit", "apple_biscuit", "cheese_bites"]
-PRATO = ["puppy_mash", "mashed_potato", "pumpkin_mash", "egg_mash", "fish_mash", "banana_mash", "milk_porridge", "vegetable_soup", "fish_stew"]
-ESPECIAL = ["growth_kibble", "picnic_pack", "treat_box", "blueberry_treat", "birthday_cake", "herb_fish", "golden_stew", "gororoba", "bait_dough"]
+# Prato de cozinha não entra no caderno (pedido do Vitor): quem cuida deles é o Livro de receitas.
+PRATOS = {r["output"] for r in RECEITAS.values() if r.get("output") and (r["station"] in ("stove", "blender") or ITENS[r["output"]].get("feed"))}
+PRATOS -= {"bait_dough", "herb_shampoo"}
 PAGINAS = {
     "horta": ["Horta", "Ir para a horta", [["Canteiros", ["carrot", "potato", "pumpkin", "zucchini", "corn", "wheat", "strawberry", "watermelon", "sweet_potato"]],
                                           ["Pomar e estufa", ["apple", "banana", "herbs", "blueberry"]]]],
-    "cozinha": ["Cozinha", "Ir cozinhar", [["Papinhas e sopas", PRATO], ["Petiscos", PETISCO], ["Especiais", ESPECIAL],
-                                          ["Liquidificador", ["frozen_carrot", "strawberry_pop", "strawberry_juice", "herb_shampoo"]]]],
+    "cozinha": ["Receitas", "Abrir as receitas", []],
     "criacoes": ["Criações", "Ver os bichos", [["Galinheiro", ["egg", "&chicken_white", "&chicken_brown", "&chicken_black"]],
                                                ["Curral", ["milk", "&cow_white", "&cow_brown", "&cow_spotted"]]]],
     "lagoa": ["Lagoa", "Ir pescar", [["No raso", [f for f, v in PESCA.items() if v["zone"] == "raso"]],
@@ -169,7 +159,7 @@ PAGINAS = {
     "tesouros": ["Tesouros", "Ir farejar", [["Sítio e Praça", ["old_horseshoe", "hen_feather", "grandma_button", "old_coin", "lost_ball", "bone_keychain", "shiny_pebble", "dog_tag"]],
                                             ["Vila e Natureza", ["marble", "old_ticket", "silver_spoon", "pocket_watch", "pinecone", "creek_shell", "owl_feather", "fossil"]],
                                             ["Mapa rasgado", ["map_piece_1", "map_piece_2", "map_piece_3", "map_piece_4"]]]],
-    "presentes": ["Presentes", "Ver o Tiro", [["Do Tiro", ["chew_ring", "basic_brush", "first_leash", "courage_medal", "squeaky_ball", "puppy_shampoo", "bed_gift", "week_bed_cloth", "week_lunchbox", "stove_gift", "milk_tooth"]]]],
+    "presentes": ["Presentes", "Ver o Tiro", [["Do Tiro", ["chew_ring", "basic_brush", "first_leash", "courage_medal", "squeaky_ball", "puppy_shampoo", "herb_shampoo", "bed_gift", "week_bed_cloth", "week_lunchbox", "stove_gift", "milk_tooth"]]]],
     "amigos": ["Amigos", "Ir para a Praça", [["Os cachorros", ["!pipoca", "!fred", "!mel", "!bolota", "!pacoca", "!nuvem"]],
                                             ["As pessoas", ["@face_lais", "@face_bloblo", "@face_merchant", "@face_nina", "@talk_guide", "@face_artisan"]]]],
 }
@@ -206,7 +196,7 @@ def caminhos(id_: str) -> list:
         lista.append(["greenhouse", {}, 7200 if id_ == "herbs" else 14400, 6, ""])
     for receita in RECEITAS.values():
         saida = receita.get("output") or "#" + str(receita.get("output_collection", ""))
-        if saida == id_:
+        if saida == id_ and id_ not in PRATOS:
             lista.append([receita["station"], receita["inputs"], receita["seconds"], receita.get("qty", 1), ""])
     if id_ in FALTA:
         lista.append([FALTA[id_].lower(), {}, 900, 4, ""])
@@ -230,10 +220,7 @@ def caminhos(id_: str) -> list:
         preco = (30 if abrigo == "chicken_coop" else 80) + CONFIG["animals"][id_[1:]]["price_extra"]
         lista.append([abrigo, {"@coin": preco}, 0, 1, ""])
     if id_.startswith("!"):
-        quer = AMIGOS[id_[1:]]["wishes"][0]["likes"]
-        quer = {"dish:biscoito:aveia+leite": "oat_biscuit", "dish:petisco:banana+leite": "banana", "dish:papinha:cenoura+batata": "puppy_mash",
-                "dish:papinha:cenoura+peixe": "fish_mash"}.get(quer, quer)
-        lista.append(["praca", {quer: 1}, 0, 1, ""])
+        lista.append(["praca", {}, 0, 1, ""])
     return lista
 
 
@@ -252,13 +239,12 @@ def nome(id_: str) -> str:
 
 # Um jogador de exemplo, no capítulo 8.
 TEM = {"carrot": 7, "potato": 4, "pumpkin": 2, "zucchini": 0, "corn": 9, "egg": 3, "apple": 5, "oat": 2, "rice": 0, "dog_food": 1, "bait_worm": 6,
-       "carrot_snack": 2, "puppy_mash": 1, "mashed_potato": 0, "pumpkin_mash": 0, "egg_mash": 1, "corn_crunch": 0, "vegetable_soup": 1, "oat_biscuit": 3,
-       "egg_scramble": 0, "gororoba": 0, "fish_lambari": 2, "fish_cara": 1, "fish_barrigudinho": 0, "old_horseshoe": 1, "hen_feather": 1,
+       "fish_lambari": 2, "fish_cara": 1, "fish_barrigudinho": 0, "old_horseshoe": 1, "hen_feather": 1,
        "grandma_button": 1, "map_piece_1": 1, "&chicken_white": 2, "&chicken_brown": 1, "carrot_seed": 0, "pumpkin_seed": 0, "bed_gift": 0,
        "week_bed_cloth": 0, "stove_gift": 0, "squeaky_ball": 1, "puppy_shampoo": 0, "basic_brush": 1, "milk_tooth": 1, "bolt": 2,
        "@face_lais": 0, "@face_bloblo": 0, "@face_merchant": 0, "#yellow_bow": 1, "week_lunchbox": 0, "@coin": 146}
 LARGURAS: dict = {}
-NOVIDADES = {"banana": 2, "fish_tilapia": 1, "banana_mash": 1}
+NOVIDADES = {"banana": 2, "fish_tilapia": 1, "&chicken_black": 1}
 
 
 def main() -> None:
@@ -271,13 +257,8 @@ def main() -> None:
         for i, id_ in enumerate(nomes):
             c, l = i % 2, i // 2
             im = folha.crop((round(c * w) + 14, round(l * h) + 14, round((c + 1) * w) - 14, round((l + 1) * h) - 14)).resize((720, 468), Image.LANCZOS)
-            beira = mancha(720, 468, i + 7 * l)
-            cor = im.convert("RGBA")
-            cor.putalpha(beira)
-            cor.save(saida / "arte" / f"{id_}.webp", quality=82, alpha_quality=70, method=4)
-            risco = lapis(im)
-            risco.putalpha(ImageChops.multiply(risco.getchannel("A"), beira))
-            risco.save(saida / "arte" / f"{id_}_l.webp", quality=60, alpha_quality=55, method=4)
+            im.save(saida / "arte" / f"{id_}.webp", quality=82, method=4)
+            lapis(im).save(saida / "arte" / f"{id_}_l.webp", quality=60, alpha_quality=55, method=4)
 
     ids = []
     for _titulo, _ir, folhas in PAGINAS.values():
@@ -285,7 +266,7 @@ def main() -> None:
             ids += [i for i in lista if i not in ids]
     roupas = ["#" + r for r in ROUPAS if "#" + r in NOVOS]
     ids += [i for i in roupas if i not in ids]
-    extras = [v[1] for v in LUGARES.values()] + ["@coin", "@heart", "@face_lais", "@face_bloblo", "@face_merchant", "@face_nina", "@face_artisan"]
+    extras = [v[1] for v in LUGARES.values()] + ["@coin", "@heart", "@face_lais", "@face_bloblo", "@face_merchant", "@face_nina", "@face_artisan", "vegetable_soup"]
     ids += [i for i in extras if i not in ids]
     nos, usos = {}, {}
     for i in list(ids):
@@ -302,8 +283,11 @@ def main() -> None:
                 if j != "@coin" and i not in usos.setdefault(j, []):
                     usos[j].append(i)
         nos[i] = {"n": nome(i), "de": modos}
-    for i, lista in usos.items():
-        if i in nos:
+    for i in nos:
+        lista = [j for j in usos.get(i, []) if j not in PRATOS]
+        if any(i in r["inputs"] and r.get("output") in PRATOS for r in RECEITAS.values()):
+            lista.insert(0, "*cozinhar")
+        if lista:
             nos[i]["vira"] = lista
     for i in nos:
         if ITENS.get(i, {}).get("feed"):
@@ -362,10 +346,22 @@ def main() -> None:
     for reacao in ("favorite", "liked", "odd", "grimace"):
         cabe(Image.open(UI / f"home/taste_{reacao}.png").convert("RGBA"), 96).save(saida / "arte" / f"g_{reacao}.webp", quality=88)
     cabe(Image.open(UI / "cook_together/hand.png").convert("RGBA"), 200).save(saida / "arte/mao.webp", quality=88)
-    for papel, largura in (("capa", 900), ("folha", 900)):
+    for papel, largura in (("capa_madeira", 800), ("folha_madeira", 800)):
         if (FONTE / f"{papel}.webp").exists():
             im = Image.open(FONTE / f"{papel}.webp").convert("RGB")
+            fora = im.copy()
+            for canto in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
+                ImageDraw.floodfill(fora, canto, (255, 0, 255), thresh=70)
+            cheio = Image.fromarray(np.where((np.asarray(fora) == (255, 0, 255)).all(axis=2), 0, 255).astype(np.uint8))
+            im.putalpha(cheio.filter(ImageFilter.MinFilter(3)))
             im.resize((largura, im.height * largura // im.width), Image.LANCZOS).save(saida / "arte" / f"{papel}.webp", quality=84)
+
+    # A madeira é a do jogo: a prateleira da Mochila, a barra da home, o quadro dos cuidados e o botão do Álbum.
+    for peca, arquivo in (("quadro", "home/home_nova_care_frame"), ("disco", "recipe_book/rb_tab"), ("disco_on", "recipe_book/rb_tab_on"), ("tabuas", "market/counter_front")):
+        Image.open(UI / f"{arquivo}.png").convert("RGBA").save(saida / "arte" / f"u_{peca}.webp", quality=88)
+    for peca, arquivo, w, h, canto in (("prateleira", "bag/shelf_warehouse", 352, 42, 28), ("tabua", "bag/shelf_warehouse", 236, 26, 20),
+                                       ("barra", "home/home_tabbar", 366, 81, 0), ("ir", "album/book/boost_go", 216, 48, 22)):
+        estica(Image.open(UI / f"{arquivo}.png").convert("RGBA"), w * 3, h * 3, canto * 3).save(saida / "arte" / f"u_{peca}.webp", quality=88)
 
     pacote = {"atlas": {"ids": ids, "col": colunas, "lin": linhas}, "nos": nos, "lugares": LUGARES,
               "paginas": {k: {"t": v[0], "ir": v[1], "f": v[2]} for k, v in PAGINAS.items()},

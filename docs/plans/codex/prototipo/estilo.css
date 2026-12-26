@@ -5,14 +5,15 @@ body{font-family:Nunito,sans-serif;color:var(--tinta);font-weight:800}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:block}
 #palco{position:absolute;left:0;top:0;width:360px;transform-origin:0 0;overflow:hidden;background:#6d4425}
 #palco>div,.abs{position:absolute}
-#chao{inset:0;background:radial-gradient(circle at 50% 35%,#a8713f,#6d4425 75%)}
+#chao{inset:0;background:linear-gradient(rgba(45,20,8,.35),rgba(45,20,8,.55)),url(arte/u_tabuas.webp) 0 0/900px 213px}
 #livro{inset:0;perspective:1500px}
-.folha{position:absolute;inset:0;background:var(--papel) url(arte/folha.webp) 0 0/100% 100%;transform-origin:0 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.folha{isolation:isolate;position:absolute;inset:0;transform-origin:0 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.folha::before{content:"";position:absolute;left:0;right:0;top:0;bottom:58px;background:url(arte/folha_madeira.webp) 0 0/100% 100%;border:solid transparent;border-width:28px;background-origin:border-box;border-image:url(arte/folha_madeira.webp) 78 fill/28px}
 .folha .sombra{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(60,30,10,.55),rgba(60,30,10,.12) 45%,rgba(60,30,10,.35))}
-.conteudo{position:absolute;inset:0}
-.capa{position:absolute;inset:0;transform-origin:0 50%;overflow:hidden;border-radius:0 14px 14px 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;z-index:30}
-.capa div{position:absolute;left:0;right:0;top:0;background:url(arte/capa.webp) 0 0/100% 100%}
-.capa b{position:absolute;left:19%;width:72.5%;top:55.4%;height:14%;display:flex;align-items:center;justify-content:center;text-align:center;font:600 25px/1.05 Fredoka;color:#6b3d1c}
+.conteudo{position:absolute;inset:15px 0 0}
+.capa{position:absolute;inset:0;transform-origin:0 50%;overflow:hidden;border-radius:0 22px 22px 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;z-index:30}
+.capa div{position:absolute;left:0;right:0;top:0;background:url(arte/capa_madeira.webp) 0 0/100% 100%}
+.capa b{position:absolute;left:23%;width:61%;top:52.5%;height:9.6%;display:flex;align-items:center;justify-content:center;text-align:center;font:600 23px/1 Fredoka;color:#6b3d1c}
 .fig{position:absolute;background-repeat:no-repeat;pointer-events:none}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .cena{position:absolute;pointer-events:none}
@@ -24,30 +25,31 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .sub{position:absolute;left:20px;right:10px;text-align:center;font-size:14px;color:#8d5f39;pointer-events:none}
 .falta{color:#a5754b}
 .verde,.creme{position:absolute;height:46px;border-radius:23px;border:2.5px solid #4a2c13;font:600 18px/1 Fredoka;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:transform .16s var(--mola)}
-.verde{color:#fffbe9;background:linear-gradient(#8ad45a,#55b53a 48%,#3f9d2f 52%,#348a28);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 3px 0 #2c5a1c;text-shadow:0 1.5px 0 #2c6a1c}
+.verde{color:#fffbe9;border:0;background:url(arte/u_ir.webp) 0 0/100% 100%;height:48px;font-size:19px;text-shadow:0 1.5px 0 #8a4508,0 0 3px #8a4508}
 .creme{background:linear-gradient(#fff9e6,#f1dcb0);box-shadow:inset 0 2px 0 #fff,0 3px 0 #b98c55}
 .verde.aperta,.creme.aperta{transform:scale(.95)}
 .redondo{position:absolute;width:44px;height:44px;border-radius:50%;border:2.5px solid #4a2c13;background:linear-gradient(#fff9e6,#f1dcb0);box-shadow:inset 0 2px 0 #fff,0 3px 0 #b98c55;display:grid;place-items:center;transition:transform .16s var(--mola),opacity .2s}
 .redondo svg{width:20px;height:20px;stroke:#6b3d1c;stroke-width:4;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .cheio svg{fill:#6b3d1c;stroke-width:1.5}
 .redondo.aperta{transform:scale(.9)}
-#barra{left:0;right:0;bottom:0;height:74px;background:linear-gradient(#b87b42,#93592b 22%,#7d4822);border-top:3px solid #4a2c13;box-shadow:inset 0 3px 0 #d79c5c,0 -4px 10px rgba(60,30,10,.22);z-index:20;display:flex;justify-content:space-around;padding:0 8px}
+#barra{left:0;right:0;bottom:0;height:74px;z-index:20;display:flex;justify-content:space-around;padding:0 8px}
+#barra::before{content:"";position:absolute;inset:0 -3px -7px;background:url(arte/u_barra.webp) 0 0/100% 100%;filter:drop-shadow(0 -3px 4px rgba(60,30,10,.35))}
 #barra button{position:relative;width:78px;height:74px}
-#barra i{position:absolute;left:14px;top:-9px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fffaf0,#f2ddb0);border:2.5px solid #4a2c13;box-shadow:0 3px 0 rgba(60,30,10,.45);display:grid;place-items:center;transition:transform .26s var(--mola),background .2s}
+#barra i{position:absolute;left:13px;top:-9px;width:52px;height:52px;background:url(arte/u_disco.webp) 0 0/100% 100%;filter:drop-shadow(0 2px 1px rgba(60,30,10,.5));display:grid;place-items:center;transition:transform .26s var(--mola)}
 #barra img{width:36px;height:36px;object-fit:contain}
 #barra span{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:600 14px/1 Fredoka;color:#fff1cf;text-shadow:0 1.5px 0 #4a2c13}
-#barra .on i{transform:translateY(-7px) scale(1.1);background:radial-gradient(circle at 40% 30%,#fff3c2,#f8c348)}
+#barra .on i{transform:translateY(-7px) scale(1.18);background-image:url(arte/u_disco_on.webp)}
 #barra button.aperta i{transform:scale(.9)}
-.pede{position:absolute;height:56px;border-radius:17px;background:rgba(255,252,240,.78);border:2px solid #d9b987;box-shadow:0 2px 0 rgba(160,110,60,.35)}
+.pede{position:absolute;height:54px;border-radius:15px;background:linear-gradient(#fffaf0,#fbe9c6);border:2.5px solid #6b3517;box-shadow:inset 0 0 0 2px #d99a5f,0 2px 0 rgba(90,45,15,.45)}
 .pede img{position:absolute;right:4px;bottom:3px;width:36px;height:36px}
 .selo{position:absolute;pointer-events:none}
 .bolha{position:absolute;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#e8502f;border:2px solid #fff6e0;color:#fff;font:600 13px/18px Fredoka;text-align:center;pointer-events:none}
 .mini{position:absolute;width:35px;height:30px;background:url(arte/mini.webp) 0 0/317px 30px no-repeat;pointer-events:none;animation:anda .62s steps(9) infinite}
 @keyframes anda{to{background-position-x:-317px}}
 .trilha{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.trilha path{fill:none;stroke:#c08d58;stroke-width:4.5;stroke-linecap:round;stroke-dasharray:.1 10}
-.disco{position:absolute;border-radius:50%;background:radial-gradient(circle at 42% 32%,#fffdf5,#f6e4bd);border:2.5px solid #b98650;box-shadow:0 3px 0 rgba(150,100,50,.3)}
-.disco.sim{border-color:#4a2c13;background:radial-gradient(circle at 42% 32%,#fff7d6,#f9cf67)}
+.trilha path{fill:none;stroke:#c08d58;stroke-width:4.5;stroke-linecap:round;stroke-dasharray:.1 8}
+.disco{position:absolute;background:url(arte/u_disco.webp) 0 0/100% 100%;filter:drop-shadow(0 2px 1px rgba(90,45,15,.4))}
+.disco.sim{background:url(arte/u_disco_on.webp) 50% 50%/118% 118%;}
 .etq{position:absolute;text-align:center;font-size:12.5px;line-height:1.1;pointer-events:none;text-wrap:balance}
 .etq em{display:block;font-style:normal;font:600 13px/1.15 Fredoka;color:#3f8a2c}
 .etq em.nao{color:#c2512b}
@@ -55,9 +57,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .fala{position:absolute;border-radius:20px;background:#fffdf4;border:2.5px solid #4a2c13;box-shadow:0 3px 0 rgba(90,50,20,.35);font-size:15px;line-height:1.15;display:flex;align-items:center;gap:9px;padding:5px 14px 5px 6px;z-index:15}
 .fala img{width:44px;height:44px;flex:none}
 .cao{position:absolute;background-repeat:no-repeat;transform-origin:50% 100%;pointer-events:none}
-.aba{position:absolute;height:44px;border-radius:15px;font:600 15px/1 Fredoka;color:#8d5f39;display:flex;align-items:center;justify-content:center;transition:background .2s,transform .16s var(--mola)}
-.aba.on{background:linear-gradient(#ffe292,#f7bf45);color:#5b341b;border:2.5px solid #4a2c13;box-shadow:inset 0 2px 0 #fff3c6,0 2px 0 #a8712b}
-.linha{position:absolute;left:26px;right:16px;height:46px;border-bottom:2px dashed #e0c496;display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.1}
+.aba{position:absolute;height:44px;border-radius:14px;font:600 16px/1 Fredoka;color:#fff1cf;text-shadow:0 1.5px 0 #4a2310;background:linear-gradient(#a65a30,#8a4522);border:2.5px solid #4a2310;box-shadow:inset 0 2px 0 rgba(255,200,140,.4),0 2px 0 rgba(74,35,16,.5);display:flex;align-items:center;justify-content:center;transition:background .2s,transform .16s var(--mola)}
+.aba.on{background:linear-gradient(#ffe292,#f7bf45);color:#5b341b;text-shadow:none;box-shadow:inset 0 2px 0 #fff3c6,0 2px 0 #8a4522}
+.linha{position:absolute;left:32px;right:26px;height:46px;border-bottom:2px dashed #e0c496;display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.1}
 .linha b{margin-left:auto;font:600 13px/1 Fredoka;color:#a5754b;white-space:nowrap}
 .mao{position:absolute;width:40px;height:70px;background:url(arte/mao.webp) 0 0/contain no-repeat;z-index:12;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(60,30,10,.35));transform-origin:55% 0}
 .pontinhos{position:absolute;left:20px;right:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
@@ -65,3 +67,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pontinhos i.on{background:#c67a2c;transform:scale(1.25)}
 #ar{inset:0;pointer-events:none;z-index:40}
 @media (prefers-reduced-motion:reduce){.mini{animation:none}}
+.quadro{position:absolute;border:solid transparent;border-image:url(arte/u_quadro.webp) 74/1;pointer-events:none}
+.quadro.cheio::before{content:"";position:absolute;inset:-10px;border-radius:14px;background:radial-gradient(circle,#fffbee,#fbe7bd);z-index:-1}
+.placa{position:absolute;transform:translate(-50%,-50%);height:1.5em;padding:0 .6em;border-radius:.55em;white-space:nowrap;display:flex;align-items:center;gap:.32em;font-family:Fredoka;font-weight:600;color:#fff3d6;background:linear-gradient(#8a4a28,#6b3517);border:2px solid #42200d;box-shadow:inset 0 1.5px 0 rgba(255,200,140,.4),0 2px 2px rgba(60,30,10,.35);pointer-events:none;z-index:2}
+.placa em{font-style:normal;color:#ffd873;font-size:.92em}
+.prateleira{position:absolute;background:url(arte/u_prateleira.webp) 0 0/100% 100%;filter:drop-shadow(0 3px 2px rgba(60,30,10,.35));pointer-events:none}
+.gravado{display:flex;align-items:center;justify-content:center;color:#fff3d6;text-shadow:0 1px 0 #4a1d0c,0 0 3px #4a1d0c;font-size:12.5px;line-height:1.02}
+.gravado.falta{color:#efc9a0}
+.prateleira.curta{background-image:url(arte/u_tabua.webp)}
+.cena img,.cena canvas{border-radius:6px}

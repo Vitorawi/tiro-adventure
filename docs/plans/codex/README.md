@@ -4,7 +4,9 @@ Pedido do Vitor em 25/12/2026: repensar o Caderninho inteiro (o almanaque, com o
 mesmo jeito que a Mochila foi repensada, com referências de bons codex, animado e fácil de usar.
 
 **Situação:** protótipo tocável mostrado a ele em 25/12/2026, às 18:26 (São Paulo): https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
-Sem resposta ainda. A tela do jogo continua a antiga; o que já existe por dentro está em "No jogo".
+Em 25/12, às 23:20, ele respondeu: gostou muito do desenho a lápis que se completa; o livro precisava da madeira do resto do
+jogo; e **prato de cozinha não entra no Caderno**, porque a lista ficaria gigante. O protótipo foi atualizado com isso em
+26/12/2026 e espera o OK dele. A tela do jogo continua a antiga; o que já existe por dentro está em "No jogo".
 
 ## O que estava ruim
 
@@ -44,13 +46,16 @@ Embaixo, a barra de madeira com quatro bolinhas, igual às outras telas novas: *
 
 1. **Abrir.** A capa vira. O que é novo desde a última vez cai na página como figurinha, ganha cor e voa para o lugar dele.
 2. **Mundo.** "Estão pedindo" (até três pedidos abertos, com o rosto de quem pede) e doze lugares, cada um um desenho que
-   ganha cor conforme se conhece: Horta, Cozinha, Criações, Lagoa, Bancada, Natureza, Passeios, Vila, Feira, Tesouros,
-   Presentes e Amigos.
-3. **Página do lugar.** O desenho grande, "7 de 13", a grade e UM botão verde ("Ir para a horta"). Passar o dedo de lado vira a folha.
+   ganha cor conforme se conhece: Horta, Receitas, Criações, Lagoa, Bancada, Natureza, Passeios, Vila, Feira, Tesouros,
+   Presentes e Amigos. **Receitas é só uma porta:** abre o Livro de receitas, sem lista nem conta aqui.
+3. **Página do lugar.** O desenho grande, "7 de 13", as coisas em prateleiras de madeira e UM botão laranja ("Ir para a horta"). Passar o dedo de lado vira a folha.
 4. **O caminho.** Tocar numa coisa mostra a linha inteira: o que precisa (tem/precisa), onde se faz e em quanto tempo, a coisa
-   grande no meio e para que serve. Tocar em qualquer vizinho leva o caminho para ele. Um botão verde leva até lá.
-5. **Tiro.** Do que gosta (carinhas; o que falta provar está a lápis), Truques (tocou, ele faz), Roupas (tocou, ele veste) e Diário.
+   grande no meio e para que serve. Tocar em qualquer vizinho leva o caminho para ele. Um botão laranja leva até lá. Ingrediente mostra só "Cozinhar" no lugar dos pratos.
+5. **Tiro.** Truques (tocou, ele faz), Roupas (tocou, ele veste) e Diário.
 6. **Ajuda.** Seis demonstrações com a mãozinha, em laço, e "Quero fazer!". No lugar da lista de tutoriais.
+
+**Madeira:** capa de tábuas com dobradiças, folha com moldura e argolas, cenas em quadrinhos, nomes em plaquinhas e a prateleira da
+Mochila. As peças são as do jogo (`montar.py` diz quais); só a capa e a folha são novas. Sem placa de título no alto.
 
 Textos: nome da coisa, número e um botão. Sem parágrafo.
 

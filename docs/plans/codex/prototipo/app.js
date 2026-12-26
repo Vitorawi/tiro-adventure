@@ -1,6 +1,6 @@
 "use strict";
 /* Caderno do Tiro: protótipo de tocar. Uma regra só: a lápis = ainda não conheceu; colorido = já teve. */
-const D = window.D, L = 360, BARRA = 74;
+const D = window.D, L = 360, BARRA = 74, ALTO = 15, MEIO = 183;
 const palco = document.getElementById("palco"), livro = document.getElementById("livro"), barra = document.getElementById("barra"), ar = document.getElementById("ar");
 const calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
 let H = 700, esc = 1;
@@ -136,6 +136,7 @@ function respinga(pai, x, y, lado) {
 const paginas = Object.keys(D.paginas);
 const doLugar = p => [...new Set(D.paginas[p].f.flatMap(f => f[1]))];
 const conta = p => { const t = doLugar(p); return [t.filter(conhece).length, t.length]; };
+const porta = p => !D.paginas[p].f.length;
 const fracao = p => { const [a, b] = conta(p); return a === b ? 1 : a ? .14 + .8 * a / b : 0; };
 function cena(pai, p, x, y, w, h, quanto = fracao(p)) {
   const e = el("cena", pai, { left: x, top: y, width: w, height: h });
@@ -146,6 +147,8 @@ function cena(pai, p, x, y, w, h, quanto = fracao(p)) {
   e.pintar = q => { quanto = q; return imagem(p).then(i => pinta(tela, i, 0, 0, 720, 468, semente, quanto)); };
   e.crescer = async (de, ate, ms = 700) => { const i = await imagem(p); quanto = ate; await rola(ms, t => pinta(tela, i, 0, 0, 720, 468, semente, de + (ate - de) * t)); };
   e.pintar(quanto);
+  const g = Math.min(20, w * .12);
+  el("quadro", e, { inset: `${-g * .5}px`, borderWidth: g });
   return e;
 }
 function botao(pai, texto, x, y, w, fn, classe = "verde") {
@@ -255,40 +258,44 @@ addEventListener("pointerup", soltaDedo);
 addEventListener("pointercancel", soltaDedo);
 
 /* ------------------------------------------------ Mundo */
-const PEDEM = [["vegetable_soup", "merchant"], ["fish_mash", "lais"], ["bait_dough", "bloblo"]];
+const PEDEM = [["crate", "merchant"], ["soft_brush", "lais"], ["corn", "bloblo"]];
 const porPintar = new Set();
 let novidades = Object.keys(D.novos), explicou = false;
 VISTAS.mundo = (c, v, f) => {
-  const u = H - BARRA, folga = Math.max(0, u - 486), topo = 10 + folga * .12;
+  const u = H - BARRA - ALTO, folga = Math.max(0, u - 472), topo = 10 + folga * .12;
   el("lbl", c, { top: topo + 1 }).textContent = "Estão pedindo";
   PEDEM.forEach(([id, quem], k) => {
-    const b = el("toque pede", c, { left: 23 + k * 109, top: topo + 20, width: 103 }, "button");
+    const b = el("toque pede", c, { left: MEIO - 159 + k * 108, top: topo + 19, width: 102 }, "button");
     b.dataset.e = k;
-    fig(b, id, 32, 26, 50).dataset.k = "fig:" + id;
+    fig(b, id, 31, 26, 48).dataset.k = "fig:" + id;
     const r = el("", b, {}, "img"); r.src = `arte/r_${quem}.webp`;
     toque(b, () => vai({ t: "caminho", id }));
   });
-  const y0 = topo + 84, passo = (u - y0 - 6) / 4, w = Math.min(106, (passo - 22) * 720 / 468), h = w * 468 / 720;
+  const y0 = topo + 81, passo = (u - y0 - 4) / 4, w = Math.min(98, (passo - 26) * 720 / 468), h = w * 468 / 720;
   paginas.forEach((p, k) => {
-    const [a, b] = conta(p), x = 23 + (k % 3) * 109, y = y0 + ((k / 3) | 0) * passo + (passo - h - 20) / 2;
+    const [a, b] = conta(p), x = MEIO - 160 + (k % 3) * 108, y = y0 + ((k / 3) | 0) * passo + (passo - h - 14) / 2;
     const bt = el("toque", c, { left: x, top: y, width: 104, height: h + 20 }, "button");
     bt.dataset.e = k + 2;
     const antes = f.antes = f.antes || {};
     const ce = cena(bt, p, (104 - w) / 2, 0, w, h);
     ce.dataset.k = "cena:" + p; antes[p] = ce;
-    const n = el("nome", bt, { top: h + 1, fontSize: 14 });
-    n.innerHTML = `${D.paginas[p].t} <span class="falta">${a}/${b}</span>`;
-    ce.conta = n.querySelector("span");
-    if (a === b) { const s = el("selo", bt, { right: 0, top: h - 24, width: 30 }, "img"); s.src = "arte/p_selo.webp"; }
+    const n = placa(bt, "", 52, h + 4, 13);
+    n.innerHTML = D.paginas[p].t + (porta(p) ? "" : ` <em>${a}/${b}</em>`);
+    ce.conta = n.querySelector("em");
+    if (a === b && !porta(p)) { const s = el("selo", bt, { right: 0, top: h - 24, width: 30 }, "img"); s.src = "arte/p_selo.webp"; }
     const novas = doLugar(p).filter(i => porPintar.has(i)).length;
     if (novas) bolha(bt, novas);
-    toque(bt, () => vai({ t: "pag", p, i: Math.max(0, D.paginas[p].f.findIndex(x => x[1].some(i => porPintar.has(i)))) }));
+    toque(bt, () => porta(p) ? parte(p, D.paginas[p]) : vai({ t: "pag", p, i: Math.max(0, D.paginas[p].f.findIndex(x => x[1].some(i => porPintar.has(i)))) }));
   });
   if (novidades.length) f.entra.push(() => chegaram(f));
 };
+function placa(pai, texto, x, y, letra = 17) {
+  const b = el("placa", pai, { left: x, top: y, fontSize: letra }); b.textContent = texto;
+  return b;
+}
 function bolha(pai, n) { const b = el("bolha", pai, { right: 0, top: -5 }); b.textContent = n; pula(b); return b; }
 function fala(pai, quem, texto, y) {
-  const b = el("fala", pai, { left: 26, width: 318, top: y, height: 56 });
+  const b = el("fala", pai, { left: 24, width: 318, top: y, height: 56 });
   b.innerHTML = `<img src="arte/r_${quem}.webp"><span>${texto}</span>`;
   anim(b, [{ transform: "translateY(-70px)", opacity: 0 }, { transform: "none", opacity: 1 }], 420, { easing: mola });
   return b;
@@ -298,13 +305,13 @@ async function chegaram(f) {
   const lista = novidades; novidades = [];
   await imagem("itens");
   ocupado = true;
-  const u = H - BARRA, veu = el("abs", f.c, { left: 0, top: 0, width: L, height: u, background: "radial-gradient(circle at 52% 46%,rgba(249,237,212,.97) 42%,rgba(249,237,212,.55))", zIndex: 6 });
+  const u = H - BARRA - ALTO, veu = el("abs", f.c, { left: 0, top: 0, width: L, height: u, background: "radial-gradient(circle at 52% 46%,rgba(249,237,212,.97) 42%,rgba(249,237,212,.55))", zIndex: 6 });
   let pressa = false;
   veu.addEventListener("pointerdown", () => (pressa = true));
   anim(veu, [{ opacity: 0 }, { opacity: 1 }], 180);
   const t = el("titulo", veu, { top: u * .5 - 118, fontSize: 30 }); t.textContent = "Coisa nova!"; pula(t, 60);
   const ad = lista.map((id, k) => {
-    const lado = 98, e = el("abs", f.c, { left: 187 + (k - 1) * 104 - lado / 2, top: u * .5 - lado / 2, width: lado, height: lado, zIndex: 7, pointerEvents: "none" });
+    const lado = 98, e = el("abs", f.c, { left: MEIO + (k - 1) * 104 - lado / 2, top: u * .5 - lado / 2, width: lado, height: lado, zIndex: 7, pointerEvents: "none" });
     const pap = el("", e, { width: lado, height: lado, position: "absolute" }, "img"); pap.src = "arte/p_adesivo.webp";
     fig(e, id, lado / 2, lado / 2, 74, true);
     const n = el("nome", e, { top: lado + 5, fontSize: 14 }); n.textContent = nomeDe(id); e.n = n;
@@ -331,7 +338,7 @@ async function chegaram(f) {
   ocupado = false;
   if (!explicou && f.isConnected) {
     explicou = true;
-    const b = fala(f.c, "lais", "O que vocês já conhecem ganha cor. O resto fica a lápis!", 10 + Math.max(0, u - 486) * .12);
+    const b = fala(f.c, "lais", "O que vocês já conhecem ganha cor. O resto fica a lápis!", 10 + Math.max(0, u - 472) * .12);
     await espera(4600);
     anim(b, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-50px)" }], 260).then(() => b.remove());
   }
@@ -339,47 +346,47 @@ async function chegaram(f) {
 
 /* ------------------------------------------------ uma página de lugar */
 VISTAS.pag = (c, v, f) => {
-  const pg = D.paginas[v.p], [sub, itens] = pg.f[v.i], u = H - BARRA;
-  const col = itens.length > 9 ? 4 : 3, lin = Math.ceil(itens.length / col), passo = lin > 2 ? 90 : 104, larg = 326 / col;
-  const hc = Math.max(92, Math.min(214, u - lin * passo - 112)), wc = hc * 720 / 468;
-  const ce = cena(c, v.p, 187 - wc / 2, 6, wc, hc);
-  ce.dataset.k = "cena:" + v.p;
-  const [a, b] = conta(v.p), yT = hc - 12;
-  el("titulo", c, { top: yT }).textContent = pg.t;
-  el("sub", c, { top: yT + 30 }).innerHTML = `${pg.f.length > 1 ? sub + " · " : ""}<span style="color:#3f8a2c">${a} de ${b}</span>`;
-  const y0 = yT + 52, sobra = u - 58 - y0 - lin * passo, desce = Math.max(0, sobra / 2);
+  const pg = D.paginas[v.p], [sub, itens] = pg.f[v.i], u = H - BARRA - ALTO;
+  const col = itens.length > 9 ? 4 : 3, lin = Math.ceil(itens.length / col), passo = lin > 2 ? 88 : 106, larg = col > 3 ? 76 : 104, pe = pg.f.length > 1 ? 70 : 60;
+  const hc = Math.max(78, Math.min(190, u - lin * passo - pe - 56)), wc = hc * 720 / 468;
+  cena(c, v.p, MEIO - wc / 2, 8, wc, hc).dataset.k = "cena:" + v.p;
+  const [a, b] = conta(v.p), yT = hc + 8;
+  placa(c, pg.t, MEIO, yT, 20);
+  el("sub", c, { top: yT + 19 }).innerHTML = `${pg.f.length > 1 ? sub + " · " : ""}<span style="color:#3f8a2c">${a} de ${b}</span>`;
+  const y0 = yT + 38, desce = Math.max(0, (u - pe - y0 - lin * passo) / 2);
+  for (let l = 0; l < lin; l++) el("prateleira", c, { left: 7, width: 352, top: y0 + desce + (l + 1) * passo - 39, height: 42 });
   itens.forEach((id, k) => {
-    const l = (k / col) | 0, naLinha = Math.min(col, itens.length - l * col), x = 187 + (k % col - (naLinha - 1) / 2) * larg, y = y0 + desce + l * passo;
+    const l = (k / col) | 0, naLinha = Math.min(col, itens.length - l * col), x = MEIO + (k % col - (naLinha - 1) / 2) * larg, y = y0 + desce + l * passo;
     const bt = el("toque", c, { left: x - larg / 2, top: y, width: larg, height: passo }, "button");
     bt.dataset.e = k;
-    const lado = Math.min(66, larg - 8, passo - 29), novo = porPintar.has(id), e = fig(bt, id, larg / 2, lado / 2, lado, conhece(id) && !novo);
+    const lado = Math.min(70, larg - 6, passo - 37), novo = porPintar.has(id), e = fig(bt, id, larg / 2, passo - 35 - lado / 2, lado, conhece(id) && !novo);
     e.dataset.k = "fig:" + id;
-    const n = el("nome" + (conhece(id) ? "" : " falta"), bt, { top: lado + 1, padding: "0 2px" }); n.textContent = nomeDe(id);
+    const n = el("nome gravado" + (conhece(id) ? "" : " falta"), bt, { top: passo - 33, height: 30, padding: col > 3 ? "0 2px" : "0 9px" }); n.textContent = nomeDe(id);
     if (novo) f.entra.push(async () => { porPintar.delete(id); await pintaFig(e, id, lado, 250); if (e.isConnected) { const s = bolha(bt, "Novo!"); s.style.right = larg / 2 - 46 + "px"; } });
     toque(bt, () => vai({ t: "caminho", id }));
   });
   const n = lugarNaSeq(v), yB = u - 54;
-  redondo(c, 22, 8, GRADE, () => trocaAba("mundo")).classList.add("cheio");
+  redondo(c, 24, 4, GRADE, () => trocaAba("mundo")).classList.add("cheio");
   redondo(c, 24, yB, ESQ, () => vira(-1));
-  botao(c, pg.ir, 79, yB, 216, () => parte(v.p, pg));
-  if (n < seq.length - 1) redondo(c, 306, yB, DIR, () => vira(1));
-  if (pg.f.length > 1) { const p = el("pontinhos", c, { top: yB - 13 }); pg.f.forEach((_, i) => el(i === v.i ? "on" : "", p, {}, "i")); }
+  botao(c, pg.ir, 76, yB, 212, () => parte(v.p, pg));
+  if (n < seq.length - 1) redondo(c, 296, yB, DIR, () => vira(1));
+  if (pg.f.length > 1) { const p = el("pontinhos", c, { top: yB - 12 }); pg.f.forEach((_, i) => el(i === v.i ? "on" : "", p, {}, "i")); }
 };
 
 /* ------------------------------------------------ o caminho: de onde vem, o que é, no que vira */
 const tempo = s => !s ? "" : s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " h";
-const espalha = (n, passo) => Array.from({ length: n }, (_, i) => 187 + (i - (n - 1) / 2) * passo);
+const espalha = (n, passo) => Array.from({ length: n }, (_, i) => MEIO + (i - (n - 1) / 2) * passo);
 VISTAS.caminho = (c, v, f) => {
-  const id = v.id, no = D.nos[id], u = H - BARRA, m = v.m || 0, modo = no.de[m];
+  const id = v.id, no = D.nos[id], u = H - BARRA - ALTO, m = v.m || 0, modo = no.de[m];
   const itens = modo ? Object.entries(modo[1]) : [], temI = itens.length > 0;
   const usos = [...(no.vira || []), ...(no.come ? ["*tiro"] : [])], pg = v.u || 0, porVez = usos.length > 4 ? 3 : 4, vistos = usos.slice(pg * porVez, pg * porVez + porVez);
   const mais = usos.length > porVez;
   const baixa = u < 560;
-  const y = { i: u * .085, e: u * (temI ? (baixa ? .272 : .283) : .18), c: u * (baixa ? .508 : .53), n: u * (baixa ? .616 : .642), u: Math.min(u * .812, u - 117), b: u - 53 };
-  if (!modo) y.c = u * .4, y.n = u * .53;
+  const y = { i: u * .085, e: u * (temI ? (baixa ? .272 : .283) : .18), c: u * (baixa ? .522 : .545), u: Math.min(u * .812, u - 117), b: u - 53 };
+  if (!modo) y.c = u * .4;
   const linhas = [], svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "trilha"); svg.setAttribute("viewBox", `0 0 ${L} ${H}`); c.appendChild(svg);
-  const lado = Math.min(138, u * (baixa ? .198 : .215));
+  const lado = Math.min(138, u * (baixa ? .195 : .215)), borda = lado / 2 + 7;
   const xs = espalha(itens.length, itens.length > 3 ? 72 : 88);
   if (temI) itens.forEach(([i, q], k) => {
     const tem = D.tem[i] || 0, d = 52, bt = el("toque", c, { left: xs[k] - 42, top: y.i - d / 2, width: 84, height: 88 }, "button");
@@ -388,7 +395,7 @@ VISTAS.caminho = (c, v, f) => {
     const e = el("etq", bt, { left: 0, width: 84, top: d - 1 });
     e.innerHTML = `${i === "@coin" ? "Moedas" : nomeDe(i)}<em class="${tem >= q ? "" : "nao"}">${tem}/${q}</em>`;
     if (i !== "@coin") toque(bt, () => vai({ t: "caminho", id: i }));
-    linhas.push([xs[k], y.i + 59, 187, y.e - 32]);
+    linhas.push([xs[k], y.i + 59, MEIO, y.e - 32]);
   });
   const xe = espalha(no.de.length, 104);
   no.de.forEach((mo, k) => {
@@ -400,22 +407,22 @@ VISTAS.caminho = (c, v, f) => {
     else fig(bt, lu[1], 52, d / 2, d - 10, true);
     const t = [tempo(mo[2]), mo[3] > 1 ? "rende " + mo[3] : "", mo[4]].filter(Boolean).join(" · ");
     el("etq", bt, { left: -8, width: 120, top: d + 4 }).innerHTML = `${quem ? "Presente: " : ""}${lu[0]}${t ? `<em style="color:#a5642a">${t}</em>` : ""}`;
-    toque(bt, () => aqui ? (lu[2] && vai({ t: "pag", p: lu[2], i: 0 })) : mostra({ ...v, m: k }));
-    if (aqui) linhas.push([xe[k], y.e + d / 2 + 35, 187, y.c - lado / 2 + 2]);
+    toque(bt, () => aqui ? (lu[2] && (porta(lu[2]) ? parte(lu[2], D.paginas[lu[2]]) : vai({ t: "pag", p: lu[2], i: 0 }))) : mostra({ ...v, m: k }));
+    if (aqui) linhas.push([xe[k], y.e + d / 2 + 35, MEIO, y.c - borda - 2]);
   });
   /* a mancha de tinta atrás da estrela da página */
-  const halo = el("abs", c, { left: 187 - lado * .82, top: y.c - lado * .74, width: lado * 1.64, height: lado * 1.48, background: `radial-gradient(closest-side,rgba(243,190,80,${conhece(id) ? .5 : .16}),rgba(243,190,80,0))` });
+  const halo = el("abs", c, { left: MEIO - lado * .82, top: y.c - lado * .74, width: lado * 1.64, height: lado * 1.48, background: `radial-gradient(closest-side,rgba(243,190,80,${conhece(id) ? .6 : .16}),rgba(243,190,80,0))` });
   halo.dataset.e = 0;
-  const e = fig(c, id, 187, y.c, lado, conhece(id) && !porPintar.has(id));
+  el("quadro cheio", c, { left: MEIO - borda, top: y.c - borda, width: borda * 2, height: borda * 2, borderWidth: 19 }).dataset.e = 0;
+  const e = fig(c, id, MEIO, y.c - 5, lado - 12, conhece(id) && !porPintar.has(id));
   e.dataset.k = "fig:" + id;
-  if (porPintar.has(id)) f.entra.push(() => { porPintar.delete(id); pintaFig(e, id, lado, 200); });
+  if (porPintar.has(id)) f.entra.push(() => { porPintar.delete(id); pintaFig(e, id, lado - 12, 200); });
   else f.entra.push(() => anim(e, [{ transform: "none" }, { transform: "translateY(-5px)" }, { transform: "none" }], 2600, { easing: "ease-in-out", iterations: calmo ? 1 : Infinity }));
-  const t = el("titulo", c, { top: y.n - 4, fontSize: nomeDe(id).length > 17 ? 22 : 26 }); t.textContent = nomeDe(id); t.dataset.e = 1;
-  const q = D.tem[id], s = el("sub", c, { top: y.n + 25 }); s.dataset.e = 1;
-  s.textContent = id[0] === "@" || id[0] === "!" ? (conhece(id) ? "Já se conhecem" : "Ainda não se conhecem") : q ? "Você tem " + q : conhece(id) ? "Você já conhece" : "Ainda está a lápis";
+  const q = D.tem[id], t = placa(c, nomeDe(id), MEIO, y.c + borda - 2, nomeDe(id).length > 17 ? 17 : 20); t.dataset.e = 1;
+  if (q) t.insertAdjacentHTML("beforeend", ` <em>${q}</em>`);
   if (vistos.length) {
     const larg = mais ? 72 : 78, xu = espalha(vistos.length + (mais ? 1 : 0), larg);
-    const lb = el("lbl", c, { top: y.u - 42 }); lb.textContent = id[0] === "&" ? "" : "Serve para"; lb.dataset.e = 4;
+    const lb = el("lbl", c, { top: y.u - 41 }); lb.textContent = id[0] === "&" ? "" : "Serve para"; lb.dataset.e = 4;
     vistos.forEach((i, k) => {
       const d = 50, bt = el("toque", c, { left: xu[k] - larg / 2, top: y.u - d / 2, width: larg, height: d + 28 }, "button");
       bt.dataset.e = 5 + k;
@@ -423,6 +430,10 @@ VISTAS.caminho = (c, v, f) => {
         const r = el("abs", bt, { left: larg / 2 - 24, top: 1, width: 48 }, "img"); r.src = "arte/g_liked.webp";
         el("etq", bt, { left: 0, width: larg, top: d + 1 }).textContent = "O Tiro come";
         toque(bt, () => { anim(r, [{ transform: "none" }, { transform: "scale(1.3) rotate(-10deg)" }, { transform: "scale(1.2) rotate(9deg)" }, { transform: "none" }], 620); respinga(bt, larg / 2, 25, 50); });
+      } else if (i === "*cozinhar") {
+        fig(bt, "@stove", larg / 2, d / 2, d, true);
+        el("etq", bt, { left: 0, width: larg, top: d + 1 }).textContent = "Cozinhar";
+        toque(bt, () => parte("cozinha", D.paginas.cozinha));
       } else {
         fig(bt, i, larg / 2, d / 2, d).dataset.k = "fig:" + i;
         el("etq" + (conhece(i) ? "" : " falta"), bt, { left: 0, width: larg, top: d + 1 }).textContent = nomeDe(i);
@@ -439,20 +450,19 @@ VISTAS.caminho = (c, v, f) => {
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path"), my = (y1 + y2) / 2;
     p.setAttribute("d", `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`);
     svg.appendChild(p);
-    f.entra.push(() => { if (!calmo) p.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -20.2 }], { duration: 1100, iterations: Infinity }); });
+    f.entra.push(() => { if (!calmo) p.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -16.2 }], { duration: 1100, iterations: Infinity }); });
     anim(p, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 240 + k * 60 });
   });
-  redondo(c, 22, 8, ESQ, volta);
+  redondo(c, 24, 4, ESQ, volta);
   const lug = modo && D.lugares[modo[0]], pag = lug ? lug[2] : no.p && no.p[0];
-  if (pag) botao(c, D.paginas[pag].ir, 77, y.b, 220, () => parte(pag, D.paginas[pag]));
-  else botao(c, "Ver o Tiro", 77, y.b, 220, () => trocaAba("tiro"));
+  if (pag) botao(c, D.paginas[pag].ir, 73, y.b, 220, () => parte(pag, D.paginas[pag]));
+  else botao(c, "Ver o Tiro", 73, y.b, 220, () => trocaAba("tiro"));
 };
 
 /* ------------------------------------------------ o Tiro */
-const GOSTA = [["puppy_mash", "favorite"], ["oat_biscuit", "liked"], ["carrot_snack", "liked"], ["egg_mash", "liked"], ["corn_crunch", "odd"], ["gororoba", "grimace"], ["banana_mash", ""], ["fish_mash", ""]];
 const TRUQUES = [["sit", "Senta", 1], ["paw", "Dá a pata", 1], ["lie_down", "Deita", 1], ["roll", "Rola", 0], ["spin", "Gira", 0], ["talk", "Fala", 0]];
-const DIARIO = [["fish_tilapia", "Pescou a primeira tilápia", "Hoje"], ["@face_merchant", "Conheceu o Feirante", "Hoje"], ["bed_gift", "Dormiu na caminha nova", "Ontem"], ["puppy_mash", "Provou a primeira papinha", "Domingo"], ["milk_tooth", "Virou Filhotinho", "Domingo"]];
-const ABAS = [["gosta", "Gosta de"], ["truques", "Truques"], ["roupas", "Roupas"], ["diario", "Diário"]];
+const DIARIO = [["fish_tilapia", "Pescou a primeira tilápia", "Hoje"], ["@face_merchant", "Conheceu o Feirante", "Hoje"], ["bed_gift", "Dormiu na caminha nova", "Ontem"], ["carrot", "Colheu a primeira cenoura", "Domingo"], ["milk_tooth", "Virou Filhotinho", "Domingo"]];
+const ABAS = [["truques", "Truques"], ["roupas", "Roupas"], ["diario", "Diário"]];
 function cachorro(pai, x, pe, alt) {
   const e = el("cao", pai); let laco = 0;
   const poe = (t, q) => { const w = D.truques[t] * alt / 300; e.style.width = w + "px"; e.style.height = alt + "px"; e.style.left = x - w / 2 + "px"; e.style.top = pe - alt + "px"; e.style.backgroundImage = `url(arte/t_${t}.webp)`; e.style.backgroundSize = `${w * 6}px ${alt}px`; e.style.backgroundPosition = `${-q * w}px 0`; };
@@ -463,30 +473,18 @@ function cachorro(pai, x, pe, alt) {
   return e;
 }
 VISTAS.tiro = (c, v, f) => {
-  const u = H - BARRA, aba = v.a || "gosta", alt = Math.max(150, Math.min(250, u - 330)), pe = alt + 14;
-  el("abs", c, { left: 187 - 140, top: pe - alt * .82, width: 280, height: alt * .95, background: "radial-gradient(closest-side,rgba(120,190,90,.42),rgba(243,190,80,.24) 65%,rgba(243,190,80,0))" });
-  el("abs", c, { left: 187 - alt * .3, top: pe - 11, width: alt * .6, height: 18, borderRadius: "50%", background: "rgba(90,50,20,.22)" });
-  const cao = cachorro(c, 187, pe, alt); cao.dataset.k = "cao";
-  const rosto = el("abs", c, { left: 187 + alt * .36, top: pe - alt * .98, width: 52, opacity: 0, zIndex: 5 }, "img");
+  const u = H - BARRA - ALTO, aba = v.a || "truques", alt = Math.max(150, Math.min(250, u - 336)), pe = alt + 8;
+  el("abs", c, { left: MEIO - 140, top: pe - alt * .82, width: 280, height: alt * .95, background: "radial-gradient(closest-side,rgba(120,190,90,.42),rgba(243,190,80,.24) 65%,rgba(243,190,80,0))" });
+  el("prateleira curta", c, { left: MEIO - 118, width: 236, top: pe - 9, height: 26 });
+  el("abs", c, { left: MEIO - alt * .3, top: pe - 11, width: alt * .6, height: 18, borderRadius: "50%", background: "rgba(90,50,20,.22)" });
+  const cao = cachorro(c, MEIO, pe, alt); cao.dataset.k = "cao";
+  const rosto = el("abs", c, { left: MEIO + alt * .36, top: pe - alt * .98, width: 52, opacity: 0, zIndex: 5 }, "img");
   const reage = g => { rosto.src = `arte/g_${g}.webp`; anim(rosto, [{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .2 }, { transform: "scale(1)", opacity: 1, offset: .8 }, { transform: "scale(.6)", opacity: 0 }], 1500); };
-  toque(el("abs", c, { left: 187 - alt * .4, top: pe - alt, width: alt * .8, height: alt }, "button"), () => { cao.alegra(); reage("favorite"); });
-  ABAS.forEach(([a, t], k) => toque(Object.assign(el("aba" + (a === aba ? " on" : ""), c, { left: 21 + k * 82.5, top: pe + 14, width: 80 }, "button"), { textContent: t }), () => a !== aba && mostra({ t: "tiro", a })));
-  const y0 = pe + 70, resto = u - y0 - 6;
-  if (aba === "gosta") GOSTA.forEach(([id, g], k) => {
-    const x = 64 + (k % 4) * 82, y = y0 + ((k / 4) | 0) * Math.min(112, resto / 2) + 4, bt = el("toque", c, { left: x - 41, top: y, width: 82, height: 94 }, "button");
-    bt.dataset.e = k;
-    const e = fig(bt, id, 41, 31, 62, !!g); e.dataset.k = "fig:" + id;
-    if (g) { const r = el("abs", bt, { left: 54, top: -6, width: 28 }, "img"); r.src = `arte/g_${g}.webp`; }
-    const n = el("nome" + (g ? "" : " falta"), bt, { top: 64 }); n.textContent = g ? nomeDe(id) : "Falta provar";
-    toque(bt, async () => {
-      if (!g) return vai({ t: "caminho", id });
-      const a = caixa(e), voa = fig(f.c, id, a.x + a.w / 2, a.y + a.h / 2, 62, true); voa.style.zIndex = 9;
-      await anim(voa, [{ transform: "none" }, { transform: `translate(${(187 - a.x - 31) * .5}px,${(pe - alt * .55 - a.y - 31) * .6 - 50}px) scale(1.1)`, offset: .5 }, { transform: `translate(${187 - a.x - 31}px,${pe - alt * .55 - a.y - 31}px) scale(.35)` }], 460, { easing: "ease-in" });
-      voa.remove(); reage(g); cao.alegra();
-    });
-  });
+  toque(el("abs", c, { left: MEIO - alt * .4, top: pe - alt, width: alt * .8, height: alt }, "button"), () => { cao.alegra(); reage("favorite"); });
+  ABAS.forEach(([a, t], k) => toque(Object.assign(el("aba" + (a === aba ? " on" : ""), c, { left: MEIO - 159 + k * 108, top: pe + 24, width: 102 }, "button"), { textContent: t }), () => a !== aba && mostra({ t: "tiro", a })));
+  const y0 = pe + 78, resto = u - y0 - 6;
   if (aba === "truques") TRUQUES.forEach(([t, nome, sabe], k) => {
-    const x = 78 + (k % 3) * 109, y = y0 + ((k / 3) | 0) * Math.min(112, resto / 2) + 2, bt = el("toque", c, { left: x - 52, top: y, width: 104, height: 98 }, "button"), alt2 = 70, w = D.truques[t] * alt2 / 300;
+    const x = 75 + (k % 3) * 108, y = y0 + ((k / 3) | 0) * Math.min(112, resto / 2) + 2, bt = el("toque", c, { left: x - 52, top: y, width: 104, height: 98 }, "button"), alt2 = 70, w = D.truques[t] * alt2 / 300;
     bt.dataset.e = k;
     el("abs", bt, { left: 52 - w / 2, top: 2, width: w, height: alt2, background: `url(arte/t_${t}.webp) ${-5 * w}px 0/${w * 6}px ${alt2}px no-repeat`, filter: sabe ? "" : "sepia(1) saturate(.6) brightness(1.5) opacity(.38)" });
     el("nome" + (sabe ? "" : " falta"), bt, { top: 75, fontSize: 14 }).textContent = nome;
@@ -495,7 +493,7 @@ VISTAS.tiro = (c, v, f) => {
   if (aba === "roupas") {
     const pg = v.g || 0, lin = resto > 270 ? 3 : 2, por = lin * 4, lista = [...D.roupas].sort((a, b) => conhece(b) - conhece(a)), nPg = Math.ceil(lista.length / por);
     lista.slice(pg * por, (pg + 1) * por).forEach((id, k) => {
-      const x = 64 + (k % 4) * 82, y = y0 + ((k / 4) | 0) * ((resto - 48) / lin), bt = el("toque", c, { left: x - 41, top: y, width: 82, height: 82 }, "button");
+      const x = 62 + (k % 4) * 81, y = y0 + ((k / 4) | 0) * ((resto - 48) / lin), bt = el("toque", c, { left: x - 41, top: y, width: 82, height: 82 }, "button");
       bt.dataset.e = k;
       fig(bt, id, 41, 27, 54).dataset.k = "fig:" + id;
       el("nome" + (conhece(id) ? "" : " falta"), bt, { top: 55, fontSize: 12 }).textContent = nomeDe(id);
@@ -503,7 +501,7 @@ VISTAS.tiro = (c, v, f) => {
     });
     const p = el("pontinhos", c, { top: u - 34 }); for (let i = 0; i < nPg; i++) el(i === pg ? "on" : "", p, {}, "i");
     if (pg) redondo(c, 24, u - 52, ESQ, () => mostra({ ...v, g: pg - 1 }));
-    if (pg < nPg - 1) redondo(c, 306, u - 52, DIR, () => mostra({ ...v, g: pg + 1 }));
+    if (pg < nPg - 1) redondo(c, 296, u - 52, DIR, () => mostra({ ...v, g: pg + 1 }));
   }
   if (aba === "diario") DIARIO.slice(0, Math.floor(resto / 47)).forEach(([id, t, quando], k) => {
     const l = el("linha", c, { top: y0 - 4 + k * 47 }); l.dataset.e = k;
@@ -515,25 +513,25 @@ VISTAS.tiro = (c, v, f) => {
 /* ------------------------------------------------ Ajuda: vê o gesto, não lê */
 const AJUDAS = [["plantar", "Plantar", "horta", "Puxe a semente e passe por cima da terra."], ["cozinhar", "Cozinhar", "cozinha", "Jogue as comidas na panela e toque no botão."], ["pescar", "Pescar", "lagoa", "Leve a isca até o peixe e siga a cor."], ["farejar", "Farejar", "tesouros", "Viu um montinho? Toque que o Tiro cava."], ["passear", "Passear", "passeios", "Toque para pular. Segure para agachar."], ["truque", "Truques", "amigos", "Desenhe com o dedo e o Tiro obedece."]];
 VISTAS.ajuda = (c) => {
-  const u = H - BARRA, w = 150, h = w * 468 / 720, y0 = 58, passo = (u - y0 - 4) / 3;
-  el("titulo", c, { top: 18 }).textContent = "Como faz?";
+  const u = H - BARRA - ALTO, w = 140, h = w * 468 / 720, y0 = 52, passo = (u - y0 - 4) / 3;
+  placa(c, "Como faz?", MEIO, 26, 21);
   AJUDAS.forEach(([id, t, p], k) => {
-    const bt = el("toque", c, { left: 28 + (k % 2) * 162, top: y0 + ((k / 2) | 0) * passo + (passo - h - 26) / 2, width: w, height: h + 26 }, "button");
+    const bt = el("toque", c, { left: MEIO - 152 + (k % 2) * 164, top: y0 + ((k / 2) | 0) * passo + (passo - h - 18) / 2, width: w, height: h + 26 }, "button");
     bt.dataset.e = k;
     cena(bt, p, 0, 0, w, h, 1).dataset.k = "aj:" + id;
-    el("nome", bt, { top: h + 1, fontSize: 17, fontFamily: "Fredoka", fontWeight: 600 }).textContent = t;
+    placa(bt, t, w / 2, h + 3, 16);
     toque(bt, () => vai({ t: "demo", id }));
   });
 };
 VISTAS.demo = (c, v, f) => {
-  const [id, t, p, texto] = AJUDAS.find(a => a[0] === v.id), u = H - BARRA, hc = Math.min(200, u - 384), wc = hc * 720 / 468;
-  cena(c, p, 187 - wc / 2, 6, wc, hc, 1).dataset.k = "aj:" + id;
-  el("titulo", c, { top: hc - 12 }).textContent = t;
-  const y0 = hc + 26, hp = u - y0 - 134, q = el("abs", c, { left: 27, top: y0, width: 320, height: hp, borderRadius: "24px", background: "rgba(255,252,240,.8)", border: "2.5px solid #d9b987", overflow: "hidden" });
-  const b = el("fala", c, { left: 27, width: 320, top: u - 122, height: 56 });
+  const [id, t, p, texto] = AJUDAS.find(a => a[0] === v.id), u = H - BARRA - ALTO, hc = Math.min(190, u - 384), wc = hc * 720 / 468;
+  cena(c, p, MEIO - wc / 2, 8, wc, hc, 1).dataset.k = "aj:" + id;
+  placa(c, t, MEIO, hc + 8, 20);
+  const y0 = hc + 36, hp = u - y0 - 134, q = el("abs", c, { left: 25, top: y0, width: 316, height: hp, borderRadius: "24px", background: "rgba(255,252,240,.8)", border: "3px solid #6b3517", overflow: "hidden" });
+  const b = el("fala", c, { left: 25, width: 316, top: u - 122, height: 56 });
   b.innerHTML = `<img src="arte/r_lais.webp"><span>${texto}</span>`;
-  redondo(c, 22, 8, ESQ, volta);
-  botao(c, "Quero fazer!", 77, u - 54, 220, () => parte(p, D.paginas[p]));
+  redondo(c, 24, 4, ESQ, volta);
+  botao(c, "Quero fazer!", 73, u - 54, 220, () => parte(p, D.paginas[p]));
   f.entra.push(async () => { const meu = visita; while (visita === meu && f.isConnected) { q.textContent = ""; await DEMOS[id](q, hp); await espera(700); if (calmo) await new Promise(r => setTimeout(r, 2500)); } });
 };
 function mao(q, x, y) {
@@ -566,7 +564,7 @@ const DEMOS = {
     if (!calmo) px.animate([{ transform: "none" }, { transform: "translate(-12px,5px)" }, { transform: "none" }], { duration: 1500, iterations: Infinity });
     await m.aperta(.85); anim(i, [{ transform: "none" }, { transform: `translate(118px,${h * .34}px)` }], 1100, { easing: "ease-in-out" }); await m.vai(188, h * .74, 1100);
     i.remove(); respinga(q, 200, h * .64, 60);
-    const o = el("disco", q, { left: 236 - 52, top: h * .66 - 52, width: 104, height: 104, background: "none", border: "7px solid #f6b62c" }); pula(o);
+    const o = el("abs", q, { borderRadius: "50%", left: 236 - 52, top: h * .66 - 52, width: 104, height: 104, background: "none", border: "7px solid #f6b62c" }); pula(o);
     await m.vai(262, h * .8, 340); await m.vai(212, h * .82, 340); await m.vai(240, h * .74, 300); await espera(200);
   },
   async farejar(q, h) {
@@ -613,7 +611,7 @@ function trocaAba(id) {
 let capa = null, recado = null;
 const poeBarra = (sim, ms = 380) => anim(barra, sim ? [{ transform: "translateY(110px)" }, { transform: "none" }] : [{ transform: "none" }, { transform: "translateY(110px)" }], ms);
 function fazCapa() {
-  capa = el("capa", null); capa.innerHTML = `<div style="height:${Math.max(720, H)}px"><b>Caderno<br>do Tiro</b></div>`;
+  capa = el("capa", null); capa.innerHTML = `<div style="height:${Math.max(640, H)}px"><b>Caderno do Tiro</b></div>`;
   capa.addEventListener("click", abre); livro.appendChild(capa);
 }
 async function abre() {
@@ -653,7 +651,7 @@ function parte(p, pg) {
     const y = H * .5 - 190, ce = cena(recado, p, 12, y, 336, 218, 1); pula(ce, 0, 480);
     const d = el("mini", recado, { left: -40, top: y + 186, scale: "1.9", transformOrigin: "50% 100%" }); anim(d, [{ left: "-40px" }, { left: "158px" }], 1100, { easing: "linear" }).then(() => (d.style.animationPlayState = "paused"));
     const b = el("fala", recado, { left: 24, width: 312, top: y + 236, height: 62 });
-    b.innerHTML = `<img src="arte/r_lais.webp"><span>No jogo, o caderno fecha e vocês chegam aqui: ${pg.t}.</span>`; pula(b, 260);
+    b.innerHTML = `<img src="arte/r_lais.webp"><span>${porta(p) ? "No jogo, aqui abre o Livro de receitas." : `No jogo, o caderno fecha e vocês chegam aqui: ${pg.t}.`}</span>`; pula(b, 260);
     const v = botao(recado, "Abrir o caderno", 70, y + 316, 220, () => { livro.getAnimations().forEach(a => a.cancel()); abre(); }); v.style.pointerEvents = "auto"; pula(v, 420);
   });
 }
@@ -662,5 +660,5 @@ addEventListener("resize", () => { const h = H; medir(); if (Math.abs(h - H) > 6
 barra.style.transform = "translateY(110px)";
 fazCapa();
 anim(livro, [{ transform: "scale(.6) translateY(120px)", opacity: 0 }, { transform: "scale(.86) translateY(-10px)", opacity: 1 }], 520, { easing: mola });
-Promise.all([imagem("itens"), imagem("itens_l"), imagem("folha"), document.fonts.ready]).then(() => espera(900)).then(() => { if (capa && !recado) abre(); });
+Promise.all([imagem("itens"), imagem("itens_l"), imagem("folha_madeira"), imagem("u_prateleira"), imagem("u_quadro"), document.fonts.ready]).then(() => espera(900)).then(() => { if (capa && !recado) abre(); });
 paginas.forEach(p => { imagem(p); imagem(p + "_l"); });
