@@ -200,6 +200,16 @@ unidade da sala, vem de `tools/casa_iso_art.py` (`areas/house/casa/`). Teste: `h
 | `floor_squash` | sala | Quanto a tela achata a vertical do chão (0,577 na Casa; andar e folgas usam isso). |
 | `spots` | sala | Lugares de vida: `pos`, `do` (`sit`, `lie`, `nap`, `sniff`, `look`), `face`, `upgrade` opcional. |
 
+### Praça nova: campos novos da sala
+
+A Praça (`rooms/park.json`) é GERADA por `python3 -I tools/build_park.py`, junto com `data/park_life.json` (nunca edite à mão); a arte
+vem de `tools/praca_art.py`. Teste: `park_life_test`; fotos e filme: `tests/park_life_shots.gd`.
+
+| Campo | Onde | O que faz |
+|---|---|---|
+| `life` | sala | Nome do arquivo em `data/` com a parte viva (`Database.room_life`); a `RoomView` cria a `ParkLife` como filha do mundo, na mesma ordem de quem está na frente. |
+| `sprite_scale` | sala | Multiplica o tamanho de quem ainda usa sprite (Nina, Pipoca), sem mexer no Tiro. |
+
 ## Como criar um mundo novo (receita)
 
 ### Sítio ampliado e construções (13/10/2026)
@@ -358,7 +368,7 @@ Toda missão deve ter um destino válido e acessível quando liberada: valide co
 ## Praça (Etapa 06)
 
 - Mundo `park` (`worlds.json`, entre `farm` e `village`; abre com `quests: ["main_2_order"]`, a primeira
-  encomenda). Sala `rooms/park.json` (fundo `areas/park/park.png`, `dog_scale` 0,5): zona `walk_gate`
+  encomenda). Sala `rooms/park.json` (hoje gerada, ver "Praça nova"): zona `walk_gate`
   (`place:walk`, etiqueta "Passeio") e pontos `dog_start`, `npc_nina`, `npc_dog_pipoca`, `walk_marker`.
 - `walk_marker` = onde o `WalkIndicator` (tempo / "Recolher") aparece; tocar nele ou no portão com o
   passeio pronto recolhe direto. O lugar `walk` usa o painel `walks` (`ProgressionUi.walks_panel`).

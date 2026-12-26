@@ -16,9 +16,6 @@ const CALLOUTS := [
 ]
 const BUTTERFLIES := [[-590, 540, Color("ff9f3d")], [-330, 640, Color("8fb4ff")], [-690, 720, Color("ffd65a")]]
 
-## Desenhos já carregados, à espera de a pessoa entrar na praça.
-static var _warm: Dictionary = {}
-
 var atlas: Texture2D
 var atlas_size := Vector2.ONE
 var wind := ParkWind.new()
@@ -91,25 +88,6 @@ static func _round_texture(offsets: Array, alphas: Array) -> GradientTexture2D:
 	texture.fill_from = Vector2(0.5, 0.5)
 	texture.fill_to = Vector2(1.0, 0.5)
 	return texture
-
-
-## Carrega o próximo desenho pesado que falta, para a chegada não parar a tela; falso quando já está tudo pronto.
-## A folha das peças (`vivo.png`) fica de fora: é a maior de todas e entra no instante em que a tela troca.
-static func warm_next(data: Dictionary) -> bool:
-	var files: Array[String] = [ART + "ipe.png", ART + "fonte.png", MASKS + "fonte_mascara.png", MASKS + "vale_mapa.png",
-		MASKS + "ceu.png", MASKS + "sombra_copa.png"]
-	for back: Array in data.backs:
-		files.append(ART + "fundo_%s.webp" % back[0])
-	for file: String in files:
-		if not _warm.has(file):
-			_warm[file] = load(file)
-			return true
-	return false
-
-
-## A sala já segura os desenhos dela (ou a pessoa foi embora sem entrar).
-static func cool() -> void:
-	_warm.clear()
 
 
 func region(id: String) -> Rect2:

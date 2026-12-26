@@ -232,3 +232,30 @@ mexem, saem diferentes. **Falta o iPhone de verdade:** aqui não há placa de v�
 **No jogo (Godot).** As mesmas regras: chão e sombras paradas em imagem pronta, poucas camadas vivas (copa, água, pétalas, nuvens), a
 sombra da copa numa folha pequena, a fonte de perto carregada sob demanda (`data/packs.json`) e a sala parada quando está escondida.
 Medir na versão Web exportada antes de mostrar.
+
+## No jogo (26/12/2026, na branch, sem publicar)
+
+Pedido do Vitor (15:27): "Pode colocar a praça com esses cuidados aí no jogo."
+
+- **De onde sai.** `tools/praca_art.py` recorta a arte da prévia para `game/assets/sprites/areas/park/praca/` (o que se vê) e `praca_dados/`
+  (máscaras). `tools/build_park.py` grava `rooms/park.json` (chão, lugares, objetos) e `data/park_life.json` (peças vivas). Mudou a planta
+  ou um desenho: rode os dois, depois `--import`.
+- **Quem faz o quê** (`game/scripts/world/park/`): `ParkLife` monta e dá o compasso; `ParkWind` vento e rajadas; `ParkIpe`, `ParkPetals`,
+  `ParkFountain`, `ParkGate`, `ParkPiece` (plantas, bancos e postes), `ParkValley` (paisagem, rio, nuvens, fumaça, revoada, matinhos),
+  `ParkCallout` (balões), `ParkWarm` (preparo antes de entrar). Os shaders são `park_*`.
+- **O que continua igual.** Passeios, trilha, treino, amigos, banco, piquenique, pet shop, costura, faro e história: mesmas ações, só em
+  lugares novos. A Nina e os amigos seguem com os desenhos de antes, como ele pediu.
+- **Fonte.** Tocar faz o jato subir, espirra água e espanta os passarinhos. A fonte de perto da prévia ainda não está no jogo: pesa perto
+  de 5 MB e deve vir como pacote sob demanda (`data/packs.json`).
+- **Peso.** O pacote principal cresceu 4,4 MB (89,6 para 93,9 MB).
+
+Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; serve só para comparar):
+
+| Medida | Praça antiga | Nova, primeira versão | Nova, agora | Sítio |
+|---|---|---|---|---|
+| Maior parada ao entrar pelo mapa | 433 ms | 1.883 ms | 433 a 609 ms | 700 a 800 ms |
+| Quadros por segundo parado na sala | 33 | 17 | 17 a 18 | 18 |
+
+O que baixou a parada: um segundo dela era o navegador montando os efeitos no primeiro uso. O `ParkWarm` desenha cada efeito e cada
+imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0,12 s, depois de a aba Mapa abrir. Quem entra direto por
+"Ir", sem ter passado pela aba Mapa, ainda pega a pausa inteira, atrás das nuvens da viagem. **Não medido: iPhone.**
