@@ -37,6 +37,8 @@ static func open(world_id: String, place_id: String, from_object: bool = false) 
 		open_npc("merchant")  # primeira visita: ele se apresenta e diz o que quer; depois a carroça abre os pedidos
 		return
 	match kind:
+		"week_yard":
+			YardPlay.menu()
 		"house":
 			Events.sheet_requested.emit(place.name, HouseUi.bed() if arg == "bed" else HouseUi.wall())
 		"travel":
@@ -79,8 +81,6 @@ static func _panel(kind: String, arg: String, world_id: String = "village") -> C
 			if GameState.recipe_book_open():
 				GameState.note_recipe_hint("cart")  # antes do Livro a pista não diz nada e cobre o Entregar
 			return OrdersUi.build_cart()
-		"week_yard":
-			return YardPlay.menu()
 		"friends":
 			return FriendsUi.panel()
 		"community":

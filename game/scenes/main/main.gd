@@ -412,6 +412,8 @@ func notice_bottom(height: float) -> float:
 	var seeds := SeedBox.current()
 	if seeds != null:
 		limit = minf(limit, seeds.screen_top() - 6.0)
+	if PlayBox.current() != null:
+		limit = minf(limit, PlayBox.current().screen_top() - 6.0)
 	# O balão "Mais um canteiro" aberto também empurra o aviso para cima.
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
@@ -678,6 +680,7 @@ func close_panels() -> void:
 	FramePanel.close_current(true)
 	BagPage.close_overlay(true)
 	BuyBalloon.close_current(true)
+	PlayBox.close_current(true)
 	MarketStall.close_current(true)
 	AlbumScreen.close()
 

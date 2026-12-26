@@ -2,28 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://t00xwhocyjkv"
-path="res://.godot/imported/praca.webp-55bce1bba690fbd39107c1d321838c47.ctex"
+uid="uid://db2pwlmrlarb8"
+path="res://.godot/imported/b2.png-bc22b41020b5144aceca930a0a8c38ed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/play/praca.webp"
-dest_files=["res://.godot/imported/praca.webp-55bce1bba690fbd39107c1d321838c47.ctex"]
+source_file="res://assets/sprites/ui/play/b2.png"
+dest_files=["res://.godot/imported/b2.png-bc22b41020b5144aceca930a0a8c38ed.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

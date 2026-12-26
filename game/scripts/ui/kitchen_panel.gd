@@ -142,6 +142,7 @@ func _build(focus: String) -> void:
 	ActionTray.close_current(true)
 	if SeedBox.current() != null:
 		SeedBox.current().close(true)
+	PlayBox.close_current(true)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true

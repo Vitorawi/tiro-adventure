@@ -26,7 +26,7 @@ def game_items():
     for name in ("spark", "hat_party"):
         yield name, f"trick/play/{name}.png", 0.6
     for i in range(4):
-        yield f"nina_{i}", f"play/nina_{i}.png", 0.95
+        yield f"nina_{i}", FONTE / f"nina_{i}.png", 0.95
     yield "ball_red", "yard/ball/ball_red.png", 0.8
     yield "star", "horta/star.png", 0.6
     yield "lock_body", "home/lock_body.png", 0.8
