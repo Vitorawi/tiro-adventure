@@ -3,8 +3,9 @@
 Pedido do Vitor (25/12/2026): repensar a tela da Natureza (pegar madeira e o resto) e a da bancada, e fazer da bancada o
 **padrão de tudo que é construir** (bancada, ateliê, costura, moinho, queijaria, liquidificador).
 
-**Situação (25/12/2026): protótipo pronto para tocar (`prototipo/`), esperando a opinião do Vitor. Nada disto está no jogo.**
-Ordem combinada: protótipo para tocar no celular → opinião dele → jogo → OK dele para publicar.
+**Situação (26/12/2026):** a bancada foi aprovada e está no jogo, na branch, sem publicar (`WorkshopPanel`; ver o fim do CLAUDE.md).
+A Natureza (castores) está só no protótipo e **parada a pedido do Vitor**, que não tem certeza se gostou. No protótipo v2 ela é um
+menu sobre o mapa (`prototipo/natureza.js`), não mais a janela da oficina nem um lugar em que se entra.
 
 ## O protótipo
 - `prototipo/index.html` + `base.js` (desenho, toque, voos), `dados.js` (receitas e tempos do jogo), `oficina.js`, `bosque.js`,
