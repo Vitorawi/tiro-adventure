@@ -1,10 +1,10 @@
 extends Control
-## Aba Mapa: mundo atual (WorldView) e lista de cinco destinos por cima (MapView).
+## Aba Mapa: mundo atual (WorldView) e o mapa vivo dos cinco lugares por cima (MapView, `WorldSelector`).
 ##
 ## Os mundos vêm de data/worlds.json. Mundo com "room" vira uma sala (RoomView:
 ## casa, sítio); sem "room" vira uma tela com a imagem "banner" + cartões dos
 ## personagens e lugares. O mundo ocupa a tela toda (o HUD flutua por cima); a barra do mundo
-## mostra a pílula do mundo (abre a lista de mundos), o botão "Lugares" e os rostos dos
+## mostra o adesivo do lugar (abre o mapa), o botão "Lugares" e os rostos dos
 ## personagens dali (com selo quando há missão), para nunca ser preciso adivinhar onde tocar.
 
 const ROOM_SCENE := preload("res://scenes/levels/room/room.tscn")
@@ -14,6 +14,8 @@ const POINT_DELAY := 0.8
 ## Barra do mundo: margem lateral e altura (na linha 2 do HUD, que começa em 76).
 const BAR_MARGIN := 10.0
 const BAR_TOP := Hud.ROW2_TOP
+## Fora da aba há este tempo, os desenhos do mapa saem da memória.
+const FORGET_MAP := 45.0
 
 var current_world := "house"
 var _views: Dictionary = {}  # world_id -> Control (criado na primeira visita e mantido)
@@ -31,11 +33,16 @@ func _ready() -> void:
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			GameState.note_world_visit(current_world)
-			if _header_stale: _refresh_header())
+			if _header_stale: _refresh_header()
+			_warm_map()
+		else:
+			get_tree().create_timer(FORGET_MAP).timeout.connect(_forget_map))
 	_build_world_bar()
 	%MapButton.pressed.connect(show_map)
 	%MapView.chosen.connect(enter)
 	%MapView.closed.connect(_resume_room_input)
+	# Com o mapa cobrindo tudo, a sala atrás dele não precisa ser desenhada.
+	%MapView.covering.connect(func(on: bool) -> void: %WorldHolder.visibility_layer = 0 if on else 1)
 	# A pílula do mundo e os rostos não aparecem atrás do seletor.
 	%MapView.visibility_changed.connect(func() -> void:
 		var bar := find_child("WorldBar", true, false)
@@ -49,6 +56,7 @@ func _ready() -> void:
 	timer.wait_time = 1.0
 	timer.autostart = true
 	timer.timeout.connect(_refresh_header)
+	timer.timeout.connect(_refresh_button)
 	timer.timeout.connect(func() -> void:
 		if is_map_open(): %MapView.refresh(current_world))
 	add_child(timer)
@@ -65,7 +73,7 @@ func open_world_count() -> int:
 
 
 func show_map() -> void:
-	if _transition.busy: return
+	if is_traveling(): return
 	if open_world_count() <= 1: return
 	Events.sheet_close_requested.emit()
 	_suspend_room_input()
@@ -73,7 +81,18 @@ func show_map() -> void:
 
 
 func close_map() -> void:
-	%MapView.dismiss()
+	%MapView.leave()
+
+
+## Vai carregando os desenhos do mapa, um por vez, enquanto a pessoa olha a sala.
+func _warm_map() -> void:
+	while is_visible_in_tree() and open_world_count() > 1 and MapArt.warm_next():
+		await get_tree().create_timer(0.05).timeout
+
+
+func _forget_map() -> void:
+	if not is_visible_in_tree():
+		%MapView.forget()
 
 
 func _suspend_room_input() -> void:
@@ -83,14 +102,14 @@ func _suspend_room_input() -> void:
 
 
 func _resume_room_input() -> void:
-	if _transition.busy: return
+	if is_traveling(): return
 	for view: Control in _views.values():
 		view.set_process_input(true)
 
 
 ## A viagem entre mundos (nuvens) está acontecendo: a linha 2 do HUD espera.
 func is_traveling() -> bool:
-	return _transition != null and _transition.busy
+	return _transition != null and (_transition.busy or %MapView.is_leaving())
 
 
 ## O "Ir" já mostrou onde fica e o lugar abre em um instante: nenhuma fala nova entra nesse meio-tempo.
@@ -99,7 +118,7 @@ func is_opening_place() -> bool:
 
 
 func is_map_open() -> bool:
-	return %MapView.visible
+	return %MapView.is_open()
 
 
 ## Reserva espaço para o aviso abaixo da pílula e dos rostos, sem cobrir os botões do mapa.
@@ -131,10 +150,22 @@ func enter(world_id: String, place: String = "") -> void:
 	_visit += 1
 	var visit := _visit
 	# Durante a nuvem, o pedido mais recente espera a troca atual e então segue.
-	while _transition.busy:
+	while is_traveling():
 		await get_tree().process_frame
 		if visit != _visit: return
 	var animate := world_id != current_world and is_visible_in_tree() and not Motion.reduced
+	if is_map_open() and is_visible_in_tree() and not Motion.reduced:
+		# Do mapa, a sala nova já está pronta atrás dele e cresce de dentro do lugar escolhido.
+		Events.sheet_close_requested.emit()
+		_switch_world(world_id)
+		_suspend_room_input()
+		%MapView.current = world_id
+		%MapView.leave()
+		while %MapView.is_leaving():
+			await get_tree().process_frame
+		if visit != _visit: return
+		await _point_destination(world_id, place, visit)
+		return
 	%MapView.dismiss()
 	if animate:
 		Events.sheet_close_requested.emit()
@@ -157,10 +188,9 @@ func _switch_world(world_id: String) -> void:
 	if fresh_view:
 		_views[world_id] = _build_world(world_id)
 		%WorldHolder.add_child(_views[world_id])
-		if _transition.busy: _views[world_id].set_process_input(false)
+		if is_traveling(): _views[world_id].set_process_input(false)
 	for id: String in _views:
 		_views[id].visible = id == world_id
-	%MapView.hide()
 	%WorldView.show()
 	if entering: _views[world_id].present_labels()
 	_header_key = ""
@@ -241,7 +271,7 @@ func _build_world_bar() -> void:
 	left.name = "BarLeft"
 	left.add_theme_constant_override("separation", 6)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.position = Vector2(Hud.SIDE, BAR_TOP + (Hud.ROW2_HEIGHT - WorldPill.HEIGHT) / 2.0)
+	left.position = Vector2(4.0, BAR_TOP - 4.0)
 	bar.add_child(left)
 	var pill := WorldPill.new()
 	pill.name = "MapButton"
@@ -331,6 +361,12 @@ func _refresh_header() -> void:
 	PerfRecorder.end("worlds.header", perf)
 
 
+## O selinho do botão do mapa: algo pronto em outro lugar.
+func _refresh_button() -> void:
+	if %WorldView.is_visible_in_tree() and (%MapButton as Control).visible and not is_map_open():
+		(%MapButton as WorldPill).set_news(MapNews.elsewhere(current_world))
+
+
 func _refresh_header_inner() -> void:
 	var world: Dictionary = Database.worlds.get(current_world, {})
 	var worlds := open_world_count()
@@ -349,6 +385,7 @@ func _refresh_header_inner() -> void:
 	%WorldTitle.text = world.get("name", "")
 	(%MapButton as WorldPill).set_world(current_world)
 	(%MapButton as Control).visible = worlds > 1
+	_refresh_button()
 	for child in %NpcRow.get_children():
 		%NpcRow.remove_child(child)  # sai da árvore já: um botão novo com o mesmo nome (Amigos) não ganha número no nome
 		child.queue_free()

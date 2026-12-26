@@ -203,6 +203,9 @@ func _shell() -> void:
 	var bar := main.find_child("WorldBar", true, false) as CanvasItem
 	check(bool(main.call("hud_hidden")) and not bar.is_visible_in_tree(), "o HUD e a pílula do mundo somem")
 	check(not bool(main.call("minigame_running")), "a cozinha não é minijogo: os avisos aparecem")
+	(main.get("_notice").get("_queue") as Array).clear()  # uma conquista dourada do preparo sairia antes
+	main.get("_notice").call("finish_current")
+	await wait(0.4)
 	root.get_node("Events").emit_signal("toast_requested", "Aviso de teste")
 	await wait(0.4)
 	var toast := main.find_child("Toast", true, false) as Control

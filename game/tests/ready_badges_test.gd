@@ -15,6 +15,16 @@ func stuck_baggage() -> void:
 	state.get("inventory").from_dict({"stick": state.call("storage_capacity", "chest")})
 	state.get("walk_state").pending_return = {"id": "park_loop", "started_at": 0.0, "ready_at": 0.0, "returned_at": 0.0, "seed": 1, "result": {}, "left": {"stick": 1}, "rewards_applied": true, "result_shown": true}
 
+## O desenho de um aviso no mapa ("collections", "finds", "treasure", "missions" ou "rewards"); null = não está lá.
+func status(world: String, kind: String) -> Control:
+	for part: String in ["ready", "call"]:
+		var notice := main.find_child("Notice_%s_%s" % [world, part], true, false)
+		if notice:
+			var picture := notice.find_child("WorldStatus_" + kind, true, false) as Control
+			if picture:
+				return picture
+	return null
+
 func frames() -> void:
 	for i in 4: await process_frame
 
@@ -101,10 +111,8 @@ func _run() -> void:
 	var worlds: Control = main.find_child("WorldsScreen", true, false)
 	worlds.call("show_map")
 	await frames()
-	var farm := main.find_child("WorldCard_farm", true, false)
-	var village := main.find_child("WorldCard_village", true, false)
-	check(farm.find_child("WorldStatus_collections", true, false) != null, "linha identifica coletas do mundo")
-	check(village.find_child("WorldStatus_collections", true, false) == null, "mundo sem coleta não avisa por missão nova")
+	check(status("farm", "collections") != null, "o aviso mostra o que está pronto no Sítio")
+	check(status("village", "collections") == null, "mundo sem coleta não avisa por missão nova")
 	await frames()
 	await shot("world_collections")
 	state.get("inventory").from_dict({})
@@ -116,9 +124,9 @@ func _run() -> void:
 	state.get("plots")[1].crop = ""
 	state.get("progress").activity = {}
 	await create_timer(1.15).timeout
-	check(farm.find_child("WorldStatus_collections", true, false) == null, "coletas somem enquanto seletor está aberto")
+	check(status("farm", "collections") == null, "coletas somem enquanto seletor está aberto")
 	check(main.get("_map_badge").text == "4", "temporizador atualiza total")
-	# O carrossel separa achados das coletas sem alterar o total legado da aba.
+	# O mapa separa achados das coletas sem alterar o total legado da aba.
 	state.get("finds").worlds["house"] = {"pending": 1, "next_at": state.call("now") + 99999, "seed": 1, "spot": 0, "dug": 0}
 	state.get("progress").claimed_quests.erase("welcome")
 	state.get("progress").stats["arrival_box"] = 1
@@ -128,28 +136,26 @@ func _run() -> void:
 	check(state.call("world_ready_counts").get("house", 0) == 2, "total existente continua somando produção e achado uma vez")
 	worlds.call("show_map")
 	await frames()
-	var house: Control = main.find_child("WorldCard_house", true, false)
 	state.get("progress").claimed_quests.erase("welcome")  # o relógio do jogo já pode tê-la concluído nestes quadros
-	house.call("refresh", "farm")
+	(main.find_child("MapView", true, false) as Node).call("refresh", "farm")
 	for category: String in ["rewards", "collections", "finds"]:
-		var row: Control = house.find_child("WorldStatus_" + category, true, false)
-		check(row != null, "cartão mostra categoria " + category)
-		if row: check(house.get_global_rect().encloses(row.get_global_rect()), "categoria cabe no cartão: " + category)
+		var row := status("house", category)
+		check(row != null, "o lugar mostra o desenho de " + category)
+		if row: check(Rect2(Vector2.ZERO, main.size).encloses(row.get_global_rect()), "o desenho cabe na tela: %s %s em %s" % [category, row.get_global_rect(), main.size])
 	await shot("world_categories_house_%d" % root.size.x)
 	state.get("progress").claimed_quests["welcome"] = true
 	var nature_before: Dictionary = places.call("world_summary", "nature")
 	state.get("progress").seen.erase("treasure_opened")
 	var nature_summary: Dictionary = places.call("world_summary", "nature")
 	check(nature_summary.treasure == 1 and nature_summary.collections == nature_before.collections, "baú disponível não é coleta")
-	var nature_card: Control = main.find_child("WorldCard_nature", true, false)
-	nature_card.call("refresh", "house")
+	(main.find_child("MapView", true, false) as Node).call("refresh", "house")
 	await frames()
-	check(nature_card.find_child("WorldStatus_treasure", true, false) != null, "cartão de Natureza identifica tesouro separado")
+	check(status("nature", "treasure") != null, "a Natureza mostra o tesouro separado")
 	await shot("world_categories_nature_%d" % root.size.x)
 	state.get("finds").worlds.house.pending = 0
 	state.get("progress").seen["treasure_opened"] = true
 	await create_timer(1.15).timeout
-	check(house.find_child("WorldStatus_finds", true, false) == null, "achado some da lista quando não está mais pendente")
+	check(status("house", "finds") == null, "achado some da lista quando não está mais pendente")
 	check(places.call("world_summary", "nature").treasure == 0, "baú aberto deixa de avisar")
 	print("READY BADGES TEST: ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

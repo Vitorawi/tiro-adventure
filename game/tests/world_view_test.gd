@@ -299,7 +299,7 @@ func _world_bar() -> void:
 	var bar: Control = worlds.find_child("WorldBar", true, false)
 	check(bar != null and bar.mouse_filter == Control.MOUSE_FILTER_IGNORE, "a barra do mundo não bloqueia o arrasto")
 	var pill := worlds.get_node("%MapButton") as Button
-	check(pill.get_script() == load("res://scripts/ui/world_pill.gd") and pill.text == "Sítio" and pill.icon != null, "pílula mostra ícone e nome do mundo")
+	check(pill.get_script() == load("res://scripts/ui/world_pill.gd") and pill.text == "Sítio" and pill.tooltip_text == "", "o botão mostra o desenho e o nome do lugar")
 	check(pill.size.y >= 44.0 and pill.global_position.y >= 60.0, "pílula fica abaixo do HUD")
 	var places := worlds.get_node("%PlacesButton") as Button
 	check(places.text == "" and places.find_child("Disc", true, false) != null and places.size.x >= 44.0, "lugares é um botão de ícone de 44")

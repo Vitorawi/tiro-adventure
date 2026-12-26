@@ -509,7 +509,7 @@ func _put_words(content: Dictionary) -> void:
 	var btn := str(content.get("btn", ""))
 	var right := float(content.get("right", 12.0))  # quem põe algo na ponta da faixa pede o espaço
 	if gold:
-		right = 116.0 if bool(content.get("many", false)) else 101.0
+		right = 116.0 if bool(content.get("many", false)) else (101.0 if btn != "" else 16.0)
 	elif btn != "":
 		right = 86.0
 	var width := size.x - WORDS_X - right

@@ -185,7 +185,7 @@ func _chapter_twelve() -> void:
 	check(str(load("res://scripts/ui/progression_ui.gd").call("quest_go_text", target)) == "Ir até a Praça", "botão: Ir até a Praça")
 	check(not bool(_progress().call("npc_visible", "dog_pipoca")), "a Pipoca ainda não está na Praça")
 	check(str(state.call("leash_walk_error", "park_loop")) != "", "o passeio da Nina ainda não abre")
-	# 2. O cartão trancado da Praça, no seletor do Mapa, começa a caminhada.
+	# 2. A Praça trancada, no mapa, conta como se chega e o Ir do balão começa a caminhada.
 	_rest()
 	var worlds := main.find_child("WorldsScreen", true, false)
 	worlds.call("show_map")
@@ -194,8 +194,12 @@ func _chapter_twelve() -> void:
 	check(card != null and card.disabled, "cartão da Praça trancado")
 	card.emit_signal("locked_pressed", "park")
 	await frames(8)
+	var go_button := main.find_child("WorldGo", true, false) as Button
+	check(go_button != null and go_button.visible, "o balão da Praça trancada oferece o Ir")
+	go_button.pressed.emit()
+	await frames(8)
 	var walk := game()
-	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "tocar no cartão trancado começa a ida até a Praça (treino)")
+	check(walk != null and bool(walk.get("_training")) and bool(walk.get("_arrival")), "o Ir do balão começa a ida até a Praça (treino)")
 	if walk == null:
 		return
 	walk.set("manual", true)
