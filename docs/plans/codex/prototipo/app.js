@@ -1,9 +1,12 @@
 "use strict";
-/* Caderno do Tiro: protótipo de tocar. Uma regra só: a lápis = ainda não conheceu; colorido = já teve. */
-const D = window.D, L = 360, BARRA = 74, ALTO = 15, MEIO = 183;
-const palco = document.getElementById("palco"), livro = document.getElementById("livro"), barra = document.getElementById("barra"), ar = document.getElementById("ar");
+/* Caderno do Tiro, versão 3: um cantinho de leitura numa tela só.
+   Uma regra: a lápis = ainda não conheceu; colorido = já teve. Toque numa coisa e a folha do livro vira para ela. */
+const D = window.D, L = 360, BARRA = 74;
+const $ = id => document.getElementById(id);
+const palco = $("palco"), sala = $("sala"), varal = $("varal"), mesa = $("mesa"), livro = $("livro"), tiro = $("tiro"), balao = $("balao"), bandeja = $("caixa"), barra = $("barra"), ar = $("ar");
 const calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
 let H = 700, esc = 1;
+const G = {};
 
 /* ------------------------------------------------ base */
 function medir() {
@@ -11,6 +14,16 @@ function medir() {
   H = Math.min(innerHeight / esc, 820);
   palco.style.height = H + "px";
   palco.style.transform = `translate(${(innerWidth - L * esc) / 2}px,${(innerHeight - H * esc) / 2}px) scale(${esc})`;
+  G.lin = H >= 752 ? 3 : 2;
+  G.carta = H < 600 ? 66 : H < 630 ? 71 : 76;
+  G.bandeja = 76 + G.lin * G.carta + (G.lin - 1) * 7 + 30;
+  G.yB = H - BARRA - G.bandeja + 3;
+  G.tiro = Math.min(124, 100 + Math.max(0, H - 560) * .2);
+  G.hc = Math.max(170, Math.min(228, G.yB - G.tiro * .73 + 5));
+  G.yL = G.yB - G.hc + 1;
+  G.hp = G.hc - 33;
+  G.yM = G.yL + Math.min(46, G.hc * .22);
+  G.longe = Math.max(0, Math.min(322 - G.yM, (H - G.hc - G.tiro * .73 - 70) / 2));
 }
 function el(classe, pai, css = {}, tag = "div") {
   const e = document.createElement(tag);
@@ -26,14 +39,15 @@ function anim(e, quadros, ms = 300, op = {}) {
 }
 const mola = "cubic-bezier(.34,1.56,.64,1)";
 const pula = (e, atraso = 0, ms = 380) => anim(e, [{ transform: "scale(0)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], ms, { delay: atraso, easing: mola, fill: "backwards" });
-let arrastou = false;
+const amassa = (e, ms = 420) => anim(e, [{ transform: "none" }, { transform: "scale(1.14,.84)", offset: .22 }, { transform: "scale(.93,1.1)", offset: .5 }, { transform: "scale(1.03,.98)", offset: .76 }, { transform: "none" }], ms, { easing: "ease-out", fill: "none" });
+let ocupado = false, arrastou = false;
 function toque(e, fn) {
   e.addEventListener("pointerdown", () => e.classList.add("aperta"));
   for (const n of ["pointerup", "pointerleave", "pointercancel"]) e.addEventListener(n, () => e.classList.remove("aperta"));
   e.addEventListener("click", ev => { ev.stopPropagation(); if (!arrastou && !ocupado) fn(ev); });
   return e;
 }
-function caixa(e) {
+function caixaDe(e) {
   const a = e.getBoundingClientRect(), b = palco.getBoundingClientRect();
   return { x: (a.left - b.left) / esc, y: (a.top - b.top) / esc, w: a.width / esc, h: a.height / esc };
 }
@@ -41,6 +55,17 @@ const imagens = {};
 function imagem(src) {
   if (!imagens[src]) imagens[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = "arte/" + src + ".webp"; });
   return imagens[src];
+}
+const nitido = () => Math.min(3, (window.devicePixelRatio || 1) * esc);
+/* a moldura estica só o miolo: os cantos redondos ficam como no desenho */
+async function moldura(tela, src, w, h, b, e, ate = [0, 0, 1, 1]) {
+  const i = await imagem(src), k = nitido(), c = tela.getContext("2d");
+  tela.width = Math.round(w * k); tela.height = Math.round(h * k);
+  c.scale(k, k); c.imageSmoothingQuality = "high";
+  const sx = i.width * ate[0], sy = i.height * ate[1], sw = i.width * (ate[2] - ate[0]), sh = i.height * (ate[3] - ate[1]);
+  const X = [0, b[0], sw - b[2], sw], Y = [0, b[1], sh - b[3], sh], x = [0, b[0] * e, w - b[2] * e, w], y = [0, b[1] * e, h - b[3] * e, h];
+  for (let l = 0; l < 3; l++) for (let n = 0; n < 3; n++)
+    if (X[n + 1] > X[n] && Y[l + 1] > Y[l]) c.drawImage(i, sx + X[n], sy + Y[l], X[n + 1] - X[n], Y[l + 1] - Y[l], x[n] - .2, y[l] - .2, x[n + 1] - x[n] + .4, y[l + 1] - y[l] + .4);
 }
 
 /* ------------------------------------------------ tinta: o pincel vai e volta, com a beirada torta da aquarela */
@@ -113,9 +138,9 @@ async function pintaFig(e, id, lado, atraso = 0) {
   const img = await imagem("itens"), tela = el("", e, {}, "canvas"), k = casa[id];
   tela.width = tela.height = 168;
   await espera(atraso);
-  const pincel = el("abs", e, { width: lado * .5, zIndex: 3 }, "img");
+  const pincel = el("abs", e, { width: lado * .55, zIndex: 3 }, "img");
   pincel.src = "arte/p_pincel.webp";
-  await rola(820, t => {
+  await rola(980, t => {
     pinta(tela, img, (k % D.atlas.col) * 168, ((k / D.atlas.col) | 0) * 168, 168, 168, 3, t);
     const f = Math.min(3.999, t * 4), n = f | 0, u = f - n;
     pincel.style.transform = `translate(${(n % 2 ? 1 - u : u) * lado * .8 - lado * .08}px,${(f / 4) * lado * .8 - lado * .42}px) rotate(${n % 2 ? -8 : 6}deg)`;
@@ -123,416 +148,312 @@ async function pintaFig(e, id, lado, atraso = 0) {
   anim(pincel, [{ opacity: 1 }, { opacity: 0 }], 160).then(() => pincel.remove());
   vesteFig(e, id, lado, true); tela.remove();
   respinga(e, lado / 2, lado / 2, lado);
-  return anim(e, [{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], 380, { easing: mola, fill: "none" });
+  return anim(e, [{ transform: "scale(1)" }, { transform: "scale(1.24)" }, { transform: "scale(1)" }], 420, { easing: mola, fill: "none" });
 }
-function respinga(pai, x, y, lado) {
+function respinga(pai, x, y, lado, brilha = false) {
   const cores = ["#f3b335", "#55b53a", "#4aa3d8", "#e8502f"];
   for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.28 + .3, d = lado * (.62 + (i % 3) * .12), t = 5 + (i % 3) * 2;
-    const g = el("abs", pai, { left: x - t / 2, top: y - t / 2, width: t, height: t, borderRadius: "50%", background: cores[i % 4], pointerEvents: "none" });
-    anim(g, [{ transform: "translate(0,0) scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1)`, opacity: 1, offset: .6 }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d * 1.1 + 8}px) scale(0)`, opacity: 0 }], 620).then(() => g.remove());
+    const a = (i / 9) * 6.28 + .3, d = lado * (.62 + (i % 3) * .12), t = brilha ? 11 + (i % 3) * 4 : 5 + (i % 3) * 2;
+    const g = el("abs", pai, { left: x - t / 2, top: y - t / 2, width: t, height: t, borderRadius: brilha ? 0 : "50%", background: brilha ? "url(arte/u_brilho.webp) 50%/contain no-repeat" : cores[i % 4], pointerEvents: "none", zIndex: 4 });
+    anim(g, [{ transform: "translate(0,0) scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1) rotate(40deg)`, opacity: 1, offset: .6 }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d * 1.1 + 8}px) scale(0) rotate(90deg)`, opacity: 0 }], 620, { delay: brilha ? (i % 3) * 50 : 0 }).then(() => g.remove());
   }
 }
-const paginas = Object.keys(D.paginas);
+/* a figura sai de um lugar da tela e cai em outro, em arco */
+async function voa(id, de, ate, ms = 460, cor = conhece(id)) {
+  const lado = ate.w, e = el("abs", ar, { left: ate.x, top: ate.y, width: lado, height: lado }), f = fig(e, id, lado / 2, lado / 2, lado, cor);
+  const dx = de.x + de.w / 2 - ate.x - lado / 2, dy = de.y + de.h / 2 - ate.y - lado / 2, k = de.w / lado;
+  anim(f, [{ transform: "rotate(0)" }, { transform: `rotate(${dx > 0 ? -14 : 14}deg)`, offset: .45 }, { transform: "rotate(0)" }], ms);
+  await anim(e, [{ transform: `translate(${dx}px,${dy}px) scale(${k})`, easing: "cubic-bezier(.3,0,.6,1)" }, { transform: `translate(${dx * .42}px,${dy * .4 - 54}px) scale(${(k + 1) / 2 + .16})`, offset: .55, easing: "cubic-bezier(.4,0,.8,.7)" }, { transform: "none" }], ms, { easing: "linear" });
+  e.remove();
+}
+const paginas = ["horta", "criacoes", "lagoa", "bancada", "natureza", "passeios", "vila", "feira", "tesouros", "presentes", "amigos"];
+const ICONES = { horta: "@sprout", criacoes: "@coop", lagoa: "@pond", bancada: "@workbench", natureza: "@bosque", passeios: "@leash", vila: "@mill", feira: "@stall", tesouros: "@mound", presentes: "*presente", amigos: "!pipoca" };
 const doLugar = p => [...new Set(D.paginas[p].f.flatMap(f => f[1]))];
 const conta = p => { const t = doLugar(p); return [t.filter(conhece).length, t.length]; };
-const porta = p => !D.paginas[p].f.length;
 const fracao = p => { const [a, b] = conta(p); return a === b ? 1 : a ? .14 + .8 * a / b : 0; };
 function cena(pai, p, x, y, w, h, quanto = fracao(p)) {
-  const e = el("cena", pai, { left: x, top: y, width: w, height: h });
-  const risco = el("", e, {}, "img"), tela = el("", e, {}, "canvas");
+  const e = el("cena", pai, { left: x, top: y, width: w, height: h }), lw = Math.max(w, h * 720 / 468), hi = lw * 468 / 720, d = (h - hi) * .55, ex = (w - lw) / 2;
+  const risco = el("abs", e, { left: ex, top: d, width: lw, height: hi }, "img"), tela = el("", e, { inset: "auto", left: ex, top: d, width: lw, height: hi }, "canvas");
   risco.src = `arte/${p}_l.webp`;
-  tela.width = Math.min(720, Math.round(w * 2.6)); tela.height = Math.round(tela.width * 468 / 720);
-  const semente = paginas.indexOf(p) + 1;
+  tela.width = Math.min(720, Math.round(lw * 2.6)); tela.height = Math.round(tela.width * 468 / 720);
+  const semente = Object.keys(D.paginas).indexOf(p) + 1;
   e.pintar = q => { quanto = q; return imagem(p).then(i => pinta(tela, i, 0, 0, 720, 468, semente, quanto)); };
   e.crescer = async (de, ate, ms = 700) => { const i = await imagem(p); quanto = ate; await rola(ms, t => pinta(tela, i, 0, 0, 720, 468, semente, de + (ate - de) * t)); };
   e.pintar(quanto);
-  const g = Math.min(20, w * .12);
-  el("quadro", e, { inset: `${-g * .5}px`, borderWidth: g });
   return e;
 }
-function botao(pai, texto, x, y, w, fn, classe = "verde") {
-  const b = el(classe, pai, { left: x, top: y, width: w }, "button");
+function laranja(pai, texto, x, y, w, fn, grande = false) {
+  const b = el("laranja" + (grande ? " g" : ""), pai, { left: x, top: y, width: w }, "button");
   b.textContent = texto;
   return toque(b, fn);
 }
-function redondo(pai, x, y, d, fn) {
-  const b = el("redondo", pai, { left: x, top: y, zIndex: 8 }, "button");
-  b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-  return toque(b, fn);
-}
-const ESQ = "M15 4 7 12l8 8", DIR = "M9 4l8 8-8 8", GRADE = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
+const ESQ = "M15 4 7 12l8 8", DIR = "M9 4l8 8-8 8";
 
-/* ------------------------------------------------ navegação: folha que vira ou figura que voa */
-let ocupado = false, atual = null, pilha = [], folhaAtual = null, visita = 0;
+/* ------------------------------------------------ o Tiro que lê junto */
+const POSE = { olha: 0, pisca: 1, le: 2, feliz: 3, opa: 4, pensa: 5, ri: 6, aponta: 7 };
+let poseBase = "olha", poseVez = 0;
+function pose(n) { tiro.firstChild.style.backgroundPosition = `${POSE[n] / 7 * 100}% 0`; }
+async function reage(n, ms = 1500, pulo = true) {
+  const vez = ++poseVez;
+  pose(n);
+  if (pulo) anim(tiro, [{ transform: "none" }, { transform: "scale(1.07,.9)", offset: .18 }, { transform: "translateY(-9px) scale(.97,1.05)", offset: .48 }, { transform: "scale(1.04,.95)", offset: .78 }, { transform: "none" }], 460, { easing: "ease-out", fill: "none" });
+  await espera(ms);
+  if (vez === poseVez) pose(poseBase);
+}
+(async () => { for (;;) { await espera(2600 + Math.random() * 2600); const vez = poseVez; if (tiro.firstChild.style.backgroundPosition.startsWith("0%")) { pose("pisca"); await espera(150); if (vez === poseVez) pose(poseBase); } if (calmo) return; } })();
+let falaVez = 0;
+async function fala(texto, ms = 2600) {
+  const vez = ++falaVez, tinha = balao.classList.contains("on");
+  balao.style.width = ""; balao.textContent = texto;
+  const largo = 360 - G.xBalao - 8;
+  balao.style.maxWidth = largo + "px"; balao.style.fontSize = texto.length > 25 ? "14px" : "";
+  balao.classList.add("on");
+  varal.classList.toggle("sobe", G.aperta);
+  balao.getAnimations().forEach(a => a.cancel());
+  anim(balao, tinha ? [{ transform: "scale(.94)", opacity: 1 }, { transform: "none", opacity: 1 }] : [{ transform: "scale(.2)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], tinha ? 220 : 340, { easing: mola });
+  await espera(calmo ? 60 : ms); if (calmo) await new Promise(r => setTimeout(r, ms));
+  if (vez === falaVez) calaBoca();
+}
+function calaBoca() {
+  falaVez++;
+  if (!balao.classList.contains("on")) return;
+  balao.classList.remove("on"); varal.classList.remove("sobe");
+  anim(balao, [{ transform: "none", opacity: 1 }, { transform: "scale(.6)", opacity: 0 }], 180);
+}
+
+/* ------------------------------------------------ o livro */
+const CAPA = { esq: 22, topo: 9, larg: 308 };
+let folhas = null, vivo = null, vista = null, giro = null;
 const VISTAS = {};
-function criaFolha(vista) {
-  const f = el("folha", null), c = el("conteudo", f);
-  f.som = el("sombra", f);
-  f.vista = vista; f.c = c; f.entra = [];
-  VISTAS[vista.t](c, vista, f);
-  return f;
+/* a dupla de páginas inteira; a mesma vista escrita duas vezes sai igual, e é isso que deixa a folha virar */
+function dupla(v, op = {}) {
+  const e = el("par", null, { left: 0, width: CAPA.larg });
+  el("meia e", e, { left: 0, width: CAPA.larg / 2 }); el("meia d", e, { left: CAPA.larg / 2, width: CAPA.larg / 2 });
+  e.entra = []; e.op = op; e.v = v;
+  VISTAS[v.t](e, v, G.hp);
+  el("lombada", e, { left: CAPA.larg / 2 - 18 });
+  return e;
 }
-const chaves = f => { const m = {}; f.querySelectorAll("[data-k]").forEach(e => (m[e.dataset.k] = m[e.dataset.k] || e)); return m; };
-async function mostra(vista, modo = "voa") {
-  if (ocupado) return;
-  ocupado = true; visita++;
-  const velha = folhaAtual, nova = criaFolha(vista);
-  atual = vista; folhaAtual = nova;
-  marcaBarra();
-  if (!velha) livro.appendChild(nova);
-  else if (modo === "vira") {
-    livro.insertBefore(nova, velha);
-    await gira(velha, 0, 1);
-    velha.remove();
-  } else if (modo === "volta") {
-    nova.style.transform = "rotateY(-100deg)";
-    livro.appendChild(nova);
-    await gira(nova, 1, 0);
-    velha.remove();
-  } else {
-    livro.appendChild(nova);
-    const antes = chaves(velha), depois = chaves(nova);
-    anim(nova, [{ opacity: 0 }, { opacity: 1 }], 170);
-    for (const k in depois) if (antes[k]) {
-      const a = caixa(antes[k]), b = caixa(depois[k]);
-      antes[k].style.visibility = "hidden";
-      depois[k].style.transformOrigin = "0 0"; depois[k].voou = true;
-      anim(depois[k], [{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px) scale(${a.w / b.w},${a.h / b.h})`, zIndex: 9 }, { transform: "none", zIndex: 9 }], 440, { easing: "cubic-bezier(.3,1.25,.5,1)", fill: "backwards" })
-        .then(() => (depois[k].style.transformOrigin = ""));
-    }
-    nova.querySelectorAll("[data-e]").forEach(e => { if (!e.voou) pula(e, 120 + 34 * +e.dataset.e); });
-    setTimeout(() => velha.remove(), calmo ? 0 : 420);
-    await espera(230);
-  }
-  ocupado = false;
-  nova.entra.forEach(fn => fn());
+function metade(lado, par) {
+  const m = el("par", null, { left: lado === "d" ? CAPA.larg / 2 : 0, width: CAPA.larg / 2, overflow: "hidden" });
+  par.style.left = lado === "d" ? -CAPA.larg / 2 + "px" : "0"; m.appendChild(par);
+  return m;
 }
+function comecaGiro(v, dir, op = {}) {
+  terminaGiro();
+  const g = { v, dir, velho: vivo, velha: vista, novo: dupla(v, op) };
+  folhas.insertBefore(g.novo, vivo);
+  g.resto = metade(dir > 0 ? "e" : "d", vivo); folhas.appendChild(g.resto);
+  g.folha = el("folha", folhas, { left: CAPA.larg / 2, width: CAPA.larg / 2, transformOrigin: "0 50%" });
+  const lado = (qual, par) => { const m = metade(qual, par); m.className = "meia"; m.style.left = "0"; g.folha.appendChild(m); m.som = el("sombra", m); return m; };
+  g.frente = lado("d", dupla(dir > 0 ? g.velha : v, { ...op, copia: true }));
+  g.costas = lado("e", dupla(dir > 0 ? v : g.velha, { ...op, copia: true })); g.costas.classList.add("costas");
+  g.chao = el("sombra", g.resto);
+  g.poe = p => {
+    g.p = p;
+    const a = dir > 0 ? p : 1 - p, s = Math.sin(a * Math.PI);
+    g.folha.style.transform = `rotateY(${-180 * a}deg) skewY(${-5 * s}deg) scaleX(${1 - .05 * s})`;
+    g.frente.som.style.opacity = s * .34; g.costas.som.style.opacity = s * .3; g.chao.style.opacity = s * .16;
+  };
+  g.fim = passou => {
+    if (giro !== g) return;
+    giro = null; g.vez = -1;
+    g.folha.remove(); g.resto.remove();
+    if (passou) { vivo = g.novo; vista = v; vivo.entra.forEach(f => f()); }
+    else { g.velho.style.left = "0"; folhas.appendChild(g.velho); g.novo.remove(); vivo = g.velho; }
+  };
+  g.poe(0);
+  giro = g;
+  return g;
+}
+function terminaGiro() { if (giro) giro.fim(true); }
 const suave = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-function poeGiro(f, p) { f.style.transform = `rotateY(${-100 * p}deg)`; f.som.style.opacity = Math.sin(Math.min(1, p) * Math.PI / 2) * .75; }
-function gira(f, de, ate, ms = 520) {
-  return rola(ms * Math.max(.35, Math.abs(ate - de)), t => poeGiro(f, de + (ate - de) * suave(t))).then(() => { f.som.style.opacity = 0; });
+async function correGiro(g, ate, ms) {
+  const de = g.p, vez = g.vez = (g.vez || 0) + 1;
+  await rola(ms * Math.max(.3, Math.abs(ate - de)), t => { if (g.vez === vez) g.poe(de + (ate - de) * suave(t)); });
+  if (g.vez === vez) g.fim(ate === 1);
 }
-function vai(vista, modo) { if (ocupado) return; pilha.push(atual); mostra(vista, modo); }
-function volta() { if (ocupado) return; const v = pilha.pop() || { t: "mundo" }; mostra(v, "voa"); }
-const seq = paginas.flatMap(p => D.paginas[p].f.map((_, i) => ({ t: "pag", p, i })));
-const lugarNaSeq = v => v.t === "mundo" ? -1 : seq.findIndex(s => s.p === v.p && s.i === v.i);
-const naSeq = n => n < 0 ? { t: "mundo" } : seq[n];
-function vira(lado) {
-  const n = lugarNaSeq(atual) + lado;
-  if (n < -1 || n >= seq.length || ocupado) return;
-  pilha = n < 0 ? [] : [{ t: "mundo" }];
-  mostra(naSeq(n), lado > 0 ? "vira" : "volta");
+/* a ordem do caderno: cada lugar e, em seguida, as coisas dele */
+const ORDEM = paginas.flatMap(p => [{ t: "lugar", p }, ...doLugar(p).map(id => ({ t: "item", id, p }))]);
+const ondeFica = v => v.t === "lugar" ? ORDEM.findIndex(o => o.t === "lugar" && o.p === v.p) : ORDEM.findIndex(o => o.id === v.id && (!v.p || o.p === v.p));
+const vezDe = v => v.t === "roupa" ? 1000 + D.roupas.indexOf(v.id) : v.t === "truque" ? 900 + v.k : v.t === "dia" ? 1100 + v.k : v.t === "demo" ? 2000 + v.k : ondeFica(v);
+const mesma = (a, b) => a && b && a.t === b.t && a.id === b.id && a.k === b.k && (a.t !== "lugar" || a.p === b.p) && (a.m || 0) === (b.m || 0) && (a.g || 0) === (b.g || 0);
+async function mostra(v, op = {}) {
+  if (mesma(v, vista) && !giro) { op.igual && op.igual(); return; }
+  if (giro) terminaGiro();
+  const dir = op.dir || (vezDe(v) >= vezDe(vista) ? 1 : -1);
+  const temVoo = op.de && v.id && casa[v.id] !== undefined;
+  const g = comecaGiro(v, dir, { voa: temVoo });
+  marca(v);
+  const correr = correGiro(g, 1, op.ms || 470);
+  if (temVoo) {
+    const n = g.novo, a = n.alvo;
+    const chao = { x: livroX() + CAPA.esq + a.x - a.lado / 2, y: G.yL + CAPA.topo + a.y - a.lado / 2, w: a.lado, h: a.lado };
+    await Promise.all([voa(v.id, op.de, chao, 520, conhece(v.id) && !porPintar.has(v.id)), correr]);
+    if (vivo === n && n.isConnected) { a.e.style.visibility = ""; amassa(a.e); respinga(n, a.x, a.y, a.lado * .8, conhece(v.id)); n.pousou && n.pousou(); }
+  } else await correr;
 }
-/* a folha acompanha o dedo */
-let dedo = null;
-livro.addEventListener("pointerdown", e => { arrastou = false; dedo = !ocupado && atual && (atual.t === "pag" || atual.t === "mundo") ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null; });
-addEventListener("pointermove", e => {
-  if (!dedo || e.pointerId !== dedo.id) return;
-  const dx = (e.clientX - dedo.x) / esc, dy = (e.clientY - dedo.y) / esc;
-  if (!dedo.lado) {
-    if (Math.abs(dx) < 11 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-    const lado = dx < 0 ? 1 : -1, n = lugarNaSeq(atual) + lado;
-    arrastou = true;
-    if (n < -1 || n >= seq.length || ocupado) { dedo = null; return; }
-    ocupado = true; visita++;
-    dedo.lado = lado; dedo.nova = criaFolha(naSeq(n)); dedo.velha = folhaAtual;
-    if (lado > 0) livro.insertBefore(dedo.nova, dedo.velha);
-    else { poeGiro(dedo.nova, 1); livro.appendChild(dedo.nova); }
-  }
-  dedo.p = Math.max(0, Math.min(1, (dedo.lado > 0 ? -dx : dx) / 290));
-  poeGiro(dedo.lado > 0 ? dedo.velha : dedo.nova, dedo.lado > 0 ? dedo.p : 1 - dedo.p);
-});
-async function soltaDedo() {
-  const d = dedo; dedo = null;
-  setTimeout(() => (arrastou = false), 30);
-  if (!d || !d.lado) return;
-  const passa = d.p > .32 || (d.p > .06 && performance.now() - d.t < 260), f = d.lado > 0 ? d.velha : d.nova, de = d.lado > 0 ? d.p : 1 - d.p;
-  await gira(f, de, d.lado > 0 ? (passa ? 1 : 0) : (passa ? 0 : 1), 420);
-  if (passa) { d.velha.remove(); folhaAtual = d.nova; atual = d.nova.vista; pilha = atual.t === "mundo" ? [] : [{ t: "mundo" }]; marcaBarra(); }
-  else d.nova.remove();
-  ocupado = false;
-  if (passa) d.nova.entra.forEach(fn => fn());
-}
-addEventListener("pointerup", soltaDedo);
-addEventListener("pointercancel", soltaDedo);
+/* a mesma página de novo, sem virar a folha */
+function refaz() { if (giro) terminaGiro(); const n = dupla(vista, { pronto: true }); folhas.replaceChild(n, vivo); vivo = n; n.entra.forEach(f => f()); }
+const livroX = () => 1;
 
-/* ------------------------------------------------ Mundo */
-const PEDEM = [["crate", "merchant"], ["soft_brush", "lais"], ["corn", "bloblo"]];
+/* ------------------------------------------------ lugar: a cena inteira nas duas páginas */
 const porPintar = new Set();
-let novidades = Object.keys(D.novos), explicou = false;
-VISTAS.mundo = (c, v, f) => {
-  const u = H - BARRA - ALTO, folga = Math.max(0, u - 472), topo = 10 + folga * .12;
-  el("lbl", c, { top: topo + 1 }).textContent = "Estão pedindo";
-  PEDEM.forEach(([id, quem], k) => {
-    const b = el("toque pede", c, { left: MEIO - 159 + k * 108, top: topo + 19, width: 102 }, "button");
-    b.dataset.e = k;
-    fig(b, id, 31, 26, 48).dataset.k = "fig:" + id;
-    const r = el("", b, {}, "img"); r.src = `arte/r_${quem}.webp`;
-    toque(b, () => vai({ t: "caminho", id }));
-  });
-  const y0 = topo + 81, passo = (u - y0 - 4) / 4, w = Math.min(98, (passo - 26) * 720 / 468), h = w * 468 / 720;
-  paginas.forEach((p, k) => {
-    const [a, b] = conta(p), x = MEIO - 160 + (k % 3) * 108, y = y0 + ((k / 3) | 0) * passo + (passo - h - 14) / 2;
-    const bt = el("toque", c, { left: x, top: y, width: 104, height: h + 20 }, "button");
-    bt.dataset.e = k + 2;
-    const antes = f.antes = f.antes || {};
-    const ce = cena(bt, p, (104 - w) / 2, 0, w, h);
-    ce.dataset.k = "cena:" + p; antes[p] = ce;
-    const n = placa(bt, "", 52, h + 4, 13);
-    n.innerHTML = D.paginas[p].t + (porta(p) ? "" : ` <em>${a}/${b}</em>`);
-    ce.conta = n.querySelector("em");
-    if (a === b && !porta(p)) { const s = el("selo", bt, { right: 0, top: h - 24, width: 30 }, "img"); s.src = "arte/p_selo.webp"; }
-    const novas = doLugar(p).filter(i => porPintar.has(i)).length;
-    if (novas) bolha(bt, novas);
-    toque(bt, () => porta(p) ? parte(p, D.paginas[p]) : vai({ t: "pag", p, i: Math.max(0, D.paginas[p].f.findIndex(x => x[1].some(i => porPintar.has(i)))) }));
-  });
-  if (novidades.length) f.entra.push(() => chegaram(f));
+const FALAS = {
+  garden: "Dá para plantar!", orchard: "Cresce no pomar!", greenhouse: "Nasce na estufa!", workbench: "Dá para fazer na bancada!", atelier: "Faz no ateliê!", blender: "Faz no liquidificador!", stove: "Faz no fogão!",
+  chicken_coop: "Mora com as galinhas!", cow_barn: "Vem do curral!", mill: "O moinho faz!", dairy: "Vem da queijaria!", sewing: "Dá para costurar!", pond: "Mora na lagoa!", stall: "Vende na banca!", cart: "O Feirante vende!",
+  bosque: "Tem no Bosque!", caverna: "Tem na Caverna!", prado: "Tem no Prado!", leash: "A gente acha passeando!", mound: "Eu acho farejando!", praca: "Mora na Praça!"
 };
-function placa(pai, texto, x, y, letra = 17) {
-  const b = el("placa", pai, { left: x, top: y, fontSize: letra }); b.textContent = texto;
-  return b;
-}
-function bolha(pai, n) { const b = el("bolha", pai, { right: 0, top: -5 }); b.textContent = n; pula(b); return b; }
-function fala(pai, quem, texto, y) {
-  const b = el("fala", pai, { left: 24, width: 318, top: y, height: 56 });
-  b.innerHTML = `<img src="arte/r_${quem}.webp"><span>${texto}</span>`;
-  anim(b, [{ transform: "translateY(-70px)", opacity: 0 }, { transform: "none", opacity: 1 }], 420, { easing: mola });
-  return b;
-}
-/* o que chegou desde a última vez cai na folha, voa para o lugar dele e o desenho ganha mais tinta */
-async function chegaram(f) {
-  const lista = novidades; novidades = [];
-  await imagem("itens");
-  ocupado = true;
-  const u = H - BARRA - ALTO, veu = el("abs", f.c, { left: 0, top: 0, width: L, height: u, background: "radial-gradient(circle at 52% 46%,rgba(249,237,212,.97) 42%,rgba(249,237,212,.55))", zIndex: 6 });
-  let pressa = false;
-  veu.addEventListener("pointerdown", () => (pressa = true));
-  anim(veu, [{ opacity: 0 }, { opacity: 1 }], 180);
-  const t = el("titulo", veu, { top: u * .5 - 118, fontSize: 30 }); t.textContent = "Coisa nova!"; pula(t, 60);
-  const ad = lista.map((id, k) => {
-    const lado = 98, e = el("abs", f.c, { left: MEIO + (k - 1) * 104 - lado / 2, top: u * .5 - lado / 2, width: lado, height: lado, zIndex: 7, pointerEvents: "none" });
-    const pap = el("", e, { width: lado, height: lado, position: "absolute" }, "img"); pap.src = "arte/p_adesivo.webp";
-    fig(e, id, lado / 2, lado / 2, 74, true);
-    const n = el("nome", e, { top: lado + 5, fontSize: 14 }); n.textContent = nomeDe(id); e.n = n;
-    anim(e, [{ transform: `translateY(-${u * .6}px) rotate(${k * 30 - 50}deg) scale(1.3)` }, { transform: `rotate(${[-6, 3, 7][k]}deg)` }], 520, { delay: 160 + k * 130, easing: "cubic-bezier(.3,1.4,.5,1)" });
-    return e;
-  });
-  for (let i = 0; i < 17 && !pressa; i++) await espera(100);
-  anim(veu, [{ opacity: 1 }, { opacity: 0 }], 300).then(() => veu.remove());
-  await Promise.all(ad.map(async (e, k) => {
-    const id = lista[k], p = D.nos[id].p[0], alvo = f.antes[p];
-    await espera(k * 190);
-    e.n.remove();
-    const a = caixa(e), b = caixa(alvo), dx = b.x + b.w / 2 - a.x - a.w / 2, dy = b.y + b.h / 2 - a.y - a.h / 2;
-    await anim(e, [{ transform: "none" }, { transform: `translate(${dx * .45}px,${dy * .45 - 46}px) scale(.8) rotate(-12deg)`, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.24)` }], 540, { easing: "ease-in" });
-    e.remove();
-    const de = fracao(p);
-    D.tem[id] = D.novos[id]; porPintar.add(id);
-    respinga(alvo, b.w / 2, b.h / 2, 70);
-    anim(alvo, [{ transform: "scale(1)" }, { transform: "scale(1.14)" }, { transform: "scale(1)" }], 420, { easing: mola, fill: "none" });
-    alvo.conta.textContent = conta(p).join("/");
-    bolha(alvo.parentNode, doLugar(p).filter(i => porPintar.has(i)).length);
-    await alvo.crescer(de, fracao(p));
-  }));
-  ocupado = false;
-  if (!explicou && f.isConnected) {
-    explicou = true;
-    const b = fala(f.c, "lais", "O que vocês já conhecem ganha cor. O resto fica a lápis!", 10 + Math.max(0, u - 472) * .12);
-    await espera(4600);
-    anim(b, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-50px)" }], 260).then(() => b.remove());
-  }
-}
-
-/* ------------------------------------------------ uma página de lugar */
-VISTAS.pag = (c, v, f) => {
-  const pg = D.paginas[v.p], [sub, itens] = pg.f[v.i], u = H - BARRA - ALTO;
-  const col = itens.length > 9 ? 4 : 3, lin = Math.ceil(itens.length / col), passo = lin > 2 ? 88 : 106, larg = col > 3 ? 76 : 104, pe = pg.f.length > 1 ? 70 : 60;
-  const hc = Math.max(78, Math.min(190, u - lin * passo - pe - 56)), wc = hc * 720 / 468;
-  cena(c, v.p, MEIO - wc / 2, 8, wc, hc).dataset.k = "cena:" + v.p;
-  const [a, b] = conta(v.p), yT = hc + 8;
-  placa(c, pg.t, MEIO, yT, 20);
-  el("sub", c, { top: yT + 19 }).innerHTML = `${pg.f.length > 1 ? sub + " · " : ""}<span style="color:#3f8a2c">${a} de ${b}</span>`;
-  const y0 = yT + 38, desce = Math.max(0, (u - pe - y0 - lin * passo) / 2);
-  for (let l = 0; l < lin; l++) el("prateleira", c, { left: 7, width: 352, top: y0 + desce + (l + 1) * passo - 39, height: 42 });
-  itens.forEach((id, k) => {
-    const l = (k / col) | 0, naLinha = Math.min(col, itens.length - l * col), x = MEIO + (k % col - (naLinha - 1) / 2) * larg, y = y0 + desce + l * passo;
-    const bt = el("toque", c, { left: x - larg / 2, top: y, width: larg, height: passo }, "button");
-    bt.dataset.e = k;
-    const lado = Math.min(70, larg - 6, passo - 37), novo = porPintar.has(id), e = fig(bt, id, larg / 2, passo - 35 - lado / 2, lado, conhece(id) && !novo);
-    e.dataset.k = "fig:" + id;
-    const n = el("nome gravado" + (conhece(id) ? "" : " falta"), bt, { top: passo - 33, height: 30, padding: col > 3 ? "0 2px" : "0 9px" }); n.textContent = nomeDe(id);
-    if (novo) f.entra.push(async () => { porPintar.delete(id); await pintaFig(e, id, lado, 250); if (e.isConnected) { const s = bolha(bt, "Novo!"); s.style.right = larg / 2 - 46 + "px"; } });
-    toque(bt, () => vai({ t: "caminho", id }));
-  });
-  const n = lugarNaSeq(v), yB = u - 54;
-  redondo(c, 24, 4, GRADE, () => trocaAba("mundo")).classList.add("cheio");
-  redondo(c, 24, yB, ESQ, () => vira(-1));
-  botao(c, pg.ir, 76, yB, 212, () => parte(v.p, pg));
-  if (n < seq.length - 1) redondo(c, 296, yB, DIR, () => vira(1));
-  if (pg.f.length > 1) { const p = el("pontinhos", c, { top: yB - 12 }); pg.f.forEach((_, i) => el(i === v.i ? "on" : "", p, {}, "i")); }
+VISTAS.lugar = (c, v, h) => {
+  const s = cena(c, v.p, 2, 1, 304, h - 2, c.op.copia || c.op.pronto ? undefined : 0), [a, b] = conta(v.p), pg = D.paginas[v.p];
+  s.classList.add("borrada");
+  if (c.op.copia) s.pintar(0);
+  c.cena = s;
+  if (!c.op.copia) c.entra.push(() => s.crescer(0, fracao(v.p), 760));
+  const t = el("letra contorno", c, { left: 12, top: h - 58, fontSize: 24 }); t.textContent = pg.t;
+  const f = c.ficha = el("ficha" + (a === b ? " mel" : ""), c, { left: 11, top: h - 31 }); f.textContent = `${a} de ${b}`;
+  const w = Math.min(140, 34 + pg.ir.length * 8.4);
+  laranja(c, pg.ir, 298 - w, h - 42, w, () => parte(v.p));
 };
 
-/* ------------------------------------------------ o caminho: de onde vem, o que é, no que vira */
+/* ------------------------------------------------ uma coisa: à esquerda ela, à direita de onde vem e para que serve */
 const tempo = s => !s ? "" : s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " h";
-const espalha = (n, passo) => Array.from({ length: n }, (_, i) => MEIO + (i - (n - 1) / 2) * passo);
-VISTAS.caminho = (c, v, f) => {
-  const id = v.id, no = D.nos[id], u = H - BARRA - ALTO, m = v.m || 0, modo = no.de[m];
-  const itens = modo ? Object.entries(modo[1]) : [], temI = itens.length > 0;
-  const usos = [...(no.vira || []), ...(no.come ? ["*tiro"] : [])], pg = v.u || 0, porVez = usos.length > 4 ? 3 : 4, vistos = usos.slice(pg * porVez, pg * porVez + porVez);
-  const mais = usos.length > porVez;
-  const baixa = u < 560;
-  const y = { i: u * .085, e: u * (temI ? (baixa ? .272 : .283) : .18), c: u * (baixa ? .522 : .545), u: Math.min(u * .812, u - 117), b: u - 53 };
-  if (!modo) y.c = u * .4;
-  const linhas = [], svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "trilha"); svg.setAttribute("viewBox", `0 0 ${L} ${H}`); c.appendChild(svg);
-  const lado = Math.min(138, u * (baixa ? .195 : .215)), borda = lado / 2 + 7;
-  const xs = espalha(itens.length, itens.length > 3 ? 72 : 88);
-  if (temI) itens.forEach(([i, q], k) => {
-    const tem = D.tem[i] || 0, d = 52, bt = el("toque", c, { left: xs[k] - 42, top: y.i - d / 2, width: 84, height: 88 }, "button");
-    bt.dataset.e = 3 + k;
-    fig(bt, i, 42, d / 2, d).dataset.k = "fig:" + i;
-    const e = el("etq", bt, { left: 0, width: 84, top: d - 1 });
-    e.innerHTML = `${i === "@coin" ? "Moedas" : nomeDe(i)}<em class="${tem >= q ? "" : "nao"}">${tem}/${q}</em>`;
-    if (i !== "@coin") toque(bt, () => vai({ t: "caminho", id: i }));
-    linhas.push([xs[k], y.i + 59, MEIO, y.e - 32]);
-  });
-  const xe = espalha(no.de.length, 104);
-  no.de.forEach((mo, k) => {
-    const aqui = k === m, quem = mo[0][0] === "=" ? mo[0].slice(1) : "", lu = D.lugares[mo[0]] || [nomeDe("@face_" + quem), "", ""], d = aqui ? 58 : 46;
-    const bt = el("toque", c, { left: xe[k] - 52, top: y.e - d / 2, width: 104, height: d + 32, opacity: aqui ? 1 : .8 }, "button");
-    bt.dataset.e = 2;
-    el("disco" + (aqui ? " sim" : ""), bt, { left: 52 - d / 2, top: 0, width: d, height: d });
-    if (quem) { const r = el("abs", bt, { left: 52 - d / 2 + 3, top: 3, width: d - 6 }, "img"); r.src = `arte/r_${quem}.webp`; }
-    else fig(bt, lu[1], 52, d / 2, d - 10, true);
-    const t = [tempo(mo[2]), mo[3] > 1 ? "rende " + mo[3] : "", mo[4]].filter(Boolean).join(" · ");
-    el("etq", bt, { left: -8, width: 120, top: d + 4 }).innerHTML = `${quem ? "Presente: " : ""}${lu[0]}${t ? `<em style="color:#a5642a">${t}</em>` : ""}`;
-    toque(bt, () => aqui ? (lu[2] && (porta(lu[2]) ? parte(lu[2], D.paginas[lu[2]]) : vai({ t: "pag", p: lu[2], i: 0 }))) : mostra({ ...v, m: k }));
-    if (aqui) linhas.push([xe[k], y.e + d / 2 + 35, MEIO, y.c - borda - 2]);
-  });
-  /* a mancha de tinta atrás da estrela da página */
-  const halo = el("abs", c, { left: MEIO - lado * .82, top: y.c - lado * .74, width: lado * 1.64, height: lado * 1.48, background: `radial-gradient(closest-side,rgba(243,190,80,${conhece(id) ? .6 : .16}),rgba(243,190,80,0))` });
-  halo.dataset.e = 0;
-  el("quadro cheio", c, { left: MEIO - borda, top: y.c - borda, width: borda * 2, height: borda * 2, borderWidth: 19 }).dataset.e = 0;
-  const e = fig(c, id, MEIO, y.c - 5, lado - 12, conhece(id) && !porPintar.has(id));
-  e.dataset.k = "fig:" + id;
-  if (porPintar.has(id)) f.entra.push(() => { porPintar.delete(id); pintaFig(e, id, lado - 12, 200); });
-  else f.entra.push(() => anim(e, [{ transform: "none" }, { transform: "translateY(-5px)" }, { transform: "none" }], 2600, { easing: "ease-in-out", iterations: calmo ? 1 : Infinity }));
-  const q = D.tem[id], t = placa(c, nomeDe(id), MEIO, y.c + borda - 2, nomeDe(id).length > 17 ? 17 : 20); t.dataset.e = 1;
-  if (q) t.insertAdjacentHTML("beforeend", ` <em>${q}</em>`);
-  if (vistos.length) {
-    const larg = mais ? 72 : 78, xu = espalha(vistos.length + (mais ? 1 : 0), larg);
-    const lb = el("lbl", c, { top: y.u - 41 }); lb.textContent = id[0] === "&" ? "" : "Serve para"; lb.dataset.e = 4;
-    vistos.forEach((i, k) => {
-      const d = 50, bt = el("toque", c, { left: xu[k] - larg / 2, top: y.u - d / 2, width: larg, height: d + 28 }, "button");
-      bt.dataset.e = 5 + k;
-      if (i === "*tiro") {
-        const r = el("abs", bt, { left: larg / 2 - 24, top: 1, width: 48 }, "img"); r.src = "arte/g_liked.webp";
-        el("etq", bt, { left: 0, width: larg, top: d + 1 }).textContent = "O Tiro come";
-        toque(bt, () => { anim(r, [{ transform: "none" }, { transform: "scale(1.3) rotate(-10deg)" }, { transform: "scale(1.2) rotate(9deg)" }, { transform: "none" }], 620); respinga(bt, larg / 2, 25, 50); });
-      } else if (i === "*cozinhar") {
-        fig(bt, "@stove", larg / 2, d / 2, d, true);
-        el("etq", bt, { left: 0, width: larg, top: d + 1 }).textContent = "Cozinhar";
-        toque(bt, () => parte("cozinha", D.paginas.cozinha));
-      } else {
-        fig(bt, i, larg / 2, d / 2, d).dataset.k = "fig:" + i;
-        el("etq" + (conhece(i) ? "" : " falta"), bt, { left: 0, width: larg, top: d + 1 }).textContent = nomeDe(i);
-        toque(bt, () => vai({ t: "caminho", id: i }));
-      }
-    });
-    if (mais) {
-      const b = redondo(c, xu[vistos.length] - 22, y.u - 19, DIR, () => mostra({ ...v, u: (pg + 1) * porVez >= usos.length ? 0 : pg + 1 }));
-      b.dataset.e = 9;
-    }
+const GENTE = { "@face_lais": ["Casa", "@house", "Cuida do Tiro com você", "presentes"], "@face_bloblo": ["Sítio", "@coop", "Ensina a plantar e a pescar", "horta"], "@face_merchant": ["Sítio", "@cart", "Compra pratos na carroça", "feira"], "@face_nina": ["Praça", "@leash", "Ensina truques", "amigos"], "@talk_guide": ["Bosque", "@bosque", "Mostra as trilhas", "natureza"], "@face_artisan": ["Vila", "@sewing", "Costura as roupas", "vila"] };
+VISTAS.item = VISTAS.roupa = (c, v, h) => {
+  const id = v.id, no = D.nos[id], m = v.m || 0, modo = no.de[m], nova = porPintar.has(id), cor = conhece(id) && !nova, tem = D.tem[id];
+  const longo = no.n.length > 14, lado = Math.min(128, h - (tem ? 56 : 38) - (longo ? 20 : 0)), y = lado / 2 + (tem ? 4 : 10);
+  el("abs", c, { left: 77 - lado * .72, top: y - lado * .62, width: lado * 1.44, height: lado * 1.24, borderRadius: "50%", background: `radial-gradient(closest-side,rgba(255,199,84,${cor ? .62 : .2}),rgba(255,199,84,0))` });
+  const e = fig(c, id, 77, y, lado, cor);
+  if (GENTE[id]) e.classList.add("rosto");
+  c.alvo = { e, x: 77, y, lado };
+  if (c.op.voa) e.style.visibility = "hidden";
+  const base = y + lado / 2 + 1, n = el("letra", c, { left: 5, width: 144, top: base, textAlign: "center", fontSize: longo ? 16 : 19 }); n.textContent = no.n;
+  if (tem) { const f = el("ficha", c, { left: 77, top: h - 27, transform: "translateX(-50%)" }); f.textContent = id[0] === "#" ? "é do Tiro" : "tem " + tem; }
+  if (!c.op.copia) {
+    const pintar = () => { porPintar.delete(id); pintaFig(e, id, lado, 160).then(() => chegouCor(id)); };
+    if (nova) c.op.voa ? (c.pousou = pintar) : c.entra.push(pintar);
+    e.style.pointerEvents = "auto";
+    toque(e, () => { amassa(e); respinga(c, 77, y, lado * .7, true); });
   }
-  linhas.forEach(([x1, y1, x2, y2], k) => {
-    if (y2 - y1 < 6) return;
-    const p = document.createElementNS("http://www.w3.org/2000/svg", "path"), my = (y1 + y2) / 2;
-    p.setAttribute("d", `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`);
-    svg.appendChild(p);
-    f.entra.push(() => { if (!calmo) p.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -16.2 }], { duration: 1100, iterations: Infinity }); });
-    anim(p, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 240 + k * 60 });
-  });
-  redondo(c, 24, 4, ESQ, volta);
-  const lug = modo && D.lugares[modo[0]], pag = lug ? lug[2] : no.p && no.p[0];
-  if (pag) botao(c, D.paginas[pag].ir, 73, y.b, 220, () => parte(pag, D.paginas[pag]));
-  else botao(c, "Ver o Tiro", 73, y.b, 220, () => trocaAba("tiro"));
+  /* a página da direita: um cartão para cada resposta */
+  const linhas = [];
+  let pag = no.p && no.p[0], texto = pag && D.paginas[pag] ? D.paginas[pag].ir : "";
+  const roupa = id[0] === "#", nota = t => (y0, a) => { el("letra", c, { left: 164, width: 132, top: y0, height: a, display: "flex", alignItems: "center", fontSize: 14, lineHeight: "16px" }).textContent = t; };
+  if (modo) {
+    const quem = modo[0][0] === "=" ? modo[0].slice(1) : "", lu = D.lugares[modo[0]] || ["Presente", "", ""];
+    if (lu[2]) { pag = lu[2]; texto = D.paginas[pag].ir; }
+    linhas.push([42, (y0, a) => origem(c, y0, a, quem ? "" : lu[1], quem, quem ? "Presente" : lu[0], quem ? "de " + ({ lais: "Laís", bloblo: "vovó", merchant: "Feirante", nina: "Nina" })[quem] : [tempo(modo[2]), modo[3] > 1 && no.de.length < 2 ? "dá " + modo[3] : "", modo[4]].filter(Boolean).join(" · "), no.de.length > 1 ? () => mostra({ ...v, m: (m + 1) % no.de.length }, { dir: 1 }) : null)]);
+    const itens = Object.entries(modo[1]);
+    if (itens.length && !(roupa && tem)) linhas.push([41, (y0, a) => fila(c, y0, a, "Precisa", itens.map(([i, q]) => [i, `${D.tem[i] || 0}/${q}`, (D.tem[i] || 0) >= q]))]);
+  } else if (GENTE[id]) {
+    const g = GENTE[id]; pag = g[3]; texto = g[0] === "Praça" ? "Ir à Praça" : "";
+    linhas.push([42, (y0, a) => origem(c, y0, a, casa[g[1]] === undefined ? "@coop" : g[1], "", g[0], "é onde mora")], [40, nota(g[2])]);
+  }
+  if (roupa) { linhas.push([40, nota(vestido === id ? "Ele está usando!" : conhece(id) ? "Já é do Tiro. Quer ver nele?" : modo ? "Ele vai ficar lindo!" : "Ganhe nas missões e na Vila.")]); if (conhece(id)) texto = vestido === id ? "Tirar" : "Vestir"; else if (!modo) texto = ""; }
+  const usos = [...(no.vira || []), ...(no.come ? ["*tiro"] : [])];
+  if (usos.length) {
+    const por = usos.length > 3 ? 2 : 3, g = (v.g || 0) % Math.ceil(usos.length / por);
+    linhas.push([36, (y0, a) => fila(c, y0, a, "Serve", usos.slice(g * por, g * por + por).map(i => [i]), usos.length > por ? () => mostra({ ...v, g: g + 1 }, { dir: 1 }) : null, usos.length - por)]);
+  }
+  const vao = 4, sobra = () => h - 6 - (texto ? 44 : 4) - vao * (linhas.length - 1), total = () => linhas.reduce((t, l) => t + l[0], 0);
+  if (linhas.length > 2 && sobra() < total() * .84) linhas.pop();
+  const cabe = Math.min(1, sobra() / total()); linhas.forEach(l => (l[0] *= cabe));
+  const livre = sobra(), soma = total(), mais = Math.max(0, Math.min(18, (livre - soma) / linhas.length));
+  let yy = 5 + Math.max(0, livre - soma - mais * linhas.length) / 2;
+  linhas.forEach(([alt, fn]) => { el("papelzinho", c, { left: 158, top: yy, width: 144, height: alt + mais }); fn(yy, alt + mais); yy += alt + mais + vao; });
+  if (texto) laranja(c, texto, 160, h - 42, 140, () => roupa && conhece(id) ? veste(id) : parte(pag));
 };
+function origem(c, y, a, ic, quem, nome, nota, outra) {
+  const l = Math.min(outra ? 38 : 48, a - 2), x = 161, tx = x + l + 4, w = (outra ? 268 : 301) - tx, d = el("disco", c, { left: x, top: y + (a - l) / 2, width: l, height: l });
+  if (quem) { const r = el("", d, {}, "img"); r.src = `arte/r_${quem}.webp`; } else fig(d, ic, l / 2, l / 2, l * .84, true);
+  const t = el("abs", c, { left: tx, width: w, top: y, height: a, display: "flex", flexDirection: "column", justifyContent: "center", gap: 3, pointerEvents: "none" });
+  const n = el("letra", t, { position: "static", fontSize: nome.length > 9 || outra ? 14 : 16 }); n.textContent = nome;
+  if (nota) el("miudo", t, { position: "static" }).textContent = nota;
+  if (outra) { const b = el("outra", c, { left: 269, top: y + a / 2 - 15 }, "button"); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${DIR}"/></svg>`; toque(b, outra); }
+}
+function fila(c, y, a, nome, itens, mais, quantos) {
+  const x = nome === "Serve" ? 197 : 206, passo = Math.min(nome === "Serve" ? 42 : 44, (299 - x - (mais ? 32 : 0)) / itens.length);
+  el("miudo", c, { left: 164, top: y, height: a, display: "flex", alignItems: "center" }).textContent = nome;
+  itens.forEach(([i, cont, ok], k) => {
+    const bt = el("toque", c, { left: x + k * passo, top: y, width: passo, height: a }, "button"), meio = passo / 2, l = Math.min(passo, cont ? a - 10 : a - 3, 42), my = cont ? l / 2 + 1 : a / 2;
+    if (i === "*tiro") { const r = el("abs", bt, { left: meio - l * .43, top: my - l * .43, width: l * .86 }, "img"); r.src = "arte/g_liked.webp"; toque(bt, () => { anim(r, [{ transform: "none" }, { transform: "scale(1.35) rotate(-10deg)" }, { transform: "scale(1.2) rotate(9deg)" }, { transform: "none" }], 620, { fill: "none" }); fala("Eu como tudinho!"); reage("ri", 1700); }); return; }
+    if (i === "*cozinhar") { fig(bt, "@stove", meio, my, l, true); toque(bt, () => parte("cozinha")); return; }
+    const f = fig(bt, i, meio, my, l, i === "@coin" || conhece(i));
+    if (cont) el("conta" + (ok ? "" : " nao"), bt, { top: Math.min(my + l / 2 - 3, a - 13) }).textContent = i === "@coin" ? cont.split("/")[1] : cont;
+    toque(bt, () => i === "@coin" ? fala("Moedinhas da banca!") : abreItem(i, caixaDe(f)));
+  });
+  /* uma coisa só: cabe o nome ao lado */
+  if (itens.length === 1 && !mais) el("letra", c, { left: x + passo + 3, width: 298 - x - passo, top: y, height: a, display: "flex", alignItems: "center", fontSize: 13, lineHeight: "14px" }).textContent = { "*tiro": "O Tiro come", "*cozinhar": "Cozinhar", "@coin": "Moedas" }[itens[0][0]] || nomeDe(itens[0][0]);
+  if (mais) { const b = el("outra", c, { left: 269, top: y + a / 2 - 15, font: "600 13px/1 Fredoka" }, "button"); b.textContent = "+" + quantos; toque(b, mais); }
+}
+/* a roupa sai da página, voa até ele e fica; tocar de novo tira */
+let vestido = null;
+function poeRoupa() {
+  tiro.querySelectorAll(".fig").forEach(e => e.remove());
+  if (!vestido) return null;
+  const e = fig(tiro, vestido, G.tiro * .3, G.tiro * .235, G.tiro * .31, true); e.style.rotate = "-20deg"; e.style.pointerEvents = "none"; e.style.filter = "drop-shadow(0 2px 1px rgba(60,25,8,.45))";
+  return e;
+}
+async function veste(id) {
+  if (ocupado) return;
+  if (vestido === id) { vestido = null; poeRoupa(); fala("Depois eu uso de novo!"); reage("pisca", 1200); return refaz(); }
+  ocupado = true; vestido = id;
+  const e = poeRoupa(), para = caixaDe(e); e.style.visibility = "hidden"; pose("opa");
+  await voa(id, caixaDe(vivo.alvo.e), para, 560, true);
+  e.style.visibility = ""; pula(e); respinga(ar, para.x + para.w / 2, para.y + para.h / 2, 60, true); ocupado = false;
+  fala("Fiquei lindo?"); reage("feliz", 1900); refaz();
+}
 
-/* ------------------------------------------------ o Tiro */
+/* ------------------------------------------------ o que o Tiro sabe, veste e viveu */
 const TRUQUES = [["sit", "Senta", 1], ["paw", "Dá a pata", 1], ["lie_down", "Deita", 1], ["roll", "Rola", 0], ["spin", "Gira", 0], ["talk", "Fala", 0]];
 const DIARIO = [["fish_tilapia", "Pescou a primeira tilápia", "Hoje"], ["@face_merchant", "Conheceu o Feirante", "Hoje"], ["bed_gift", "Dormiu na caminha nova", "Ontem"], ["carrot", "Colheu a primeira cenoura", "Domingo"], ["milk_tooth", "Virou Filhotinho", "Domingo"]];
-const ABAS = [["truques", "Truques"], ["roupas", "Roupas"], ["diario", "Diário"]];
 function cachorro(pai, x, pe, alt) {
   const e = el("cao", pai); let laco = 0;
   const poe = (t, q) => { const w = D.truques[t] * alt / 300; e.style.width = w + "px"; e.style.height = alt + "px"; e.style.left = x - w / 2 + "px"; e.style.top = pe - alt + "px"; e.style.backgroundImage = `url(arte/t_${t}.webp)`; e.style.backgroundSize = `${w * 6}px ${alt}px`; e.style.backgroundPosition = `${-q * w}px 0`; };
   e.faz = async t => { const meu = ++laco; for (const q of [0, 1, 2, 3, 4, 5, 4, 5, 4, 5]) { if (meu !== laco || !e.isConnected) return; poe(t, q); await espera(q > 3 ? 190 : 100); } if (t === "lie_down" || t === "roll") for (const q of [3, 2, 1]) { if (meu !== laco) return; poe(t, q); await espera(90); } poe("paw", 0); };
-  e.alegra = () => anim(e, [{ transform: "none" }, { transform: "scale(1.08,.88)" }, { transform: "translateY(-26px) scale(.96,1.06)" }, { transform: "scale(1.05,.94)" }, { transform: "none" }], 620, { fill: "none" });
+  e.poe = poe;
   poe("paw", 0);
   if (!calmo) e.animate([{ transform: "scale(1)" }, { transform: "scale(1.012,.985)" }, { transform: "scale(1)" }], { duration: 2400, iterations: Infinity, easing: "ease-in-out" });
   return e;
 }
-VISTAS.tiro = (c, v, f) => {
-  const u = H - BARRA - ALTO, aba = v.a || "truques", alt = Math.max(150, Math.min(250, u - 336)), pe = alt + 8;
-  el("abs", c, { left: MEIO - 140, top: pe - alt * .82, width: 280, height: alt * .95, background: "radial-gradient(closest-side,rgba(120,190,90,.42),rgba(243,190,80,.24) 65%,rgba(243,190,80,0))" });
-  el("prateleira curta", c, { left: MEIO - 118, width: 236, top: pe - 9, height: 26 });
-  el("abs", c, { left: MEIO - alt * .3, top: pe - 11, width: alt * .6, height: 18, borderRadius: "50%", background: "rgba(90,50,20,.22)" });
-  const cao = cachorro(c, MEIO, pe, alt); cao.dataset.k = "cao";
-  const rosto = el("abs", c, { left: MEIO + alt * .36, top: pe - alt * .98, width: 52, opacity: 0, zIndex: 5 }, "img");
-  const reage = g => { rosto.src = `arte/g_${g}.webp`; anim(rosto, [{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .2 }, { transform: "scale(1)", opacity: 1, offset: .8 }, { transform: "scale(.6)", opacity: 0 }], 1500); };
-  toque(el("abs", c, { left: MEIO - alt * .4, top: pe - alt, width: alt * .8, height: alt }, "button"), () => { cao.alegra(); reage("favorite"); });
-  ABAS.forEach(([a, t], k) => toque(Object.assign(el("aba" + (a === aba ? " on" : ""), c, { left: MEIO - 159 + k * 108, top: pe + 24, width: 102 }, "button"), { textContent: t }), () => a !== aba && mostra({ t: "tiro", a })));
-  const y0 = pe + 78, resto = u - y0 - 6;
-  if (aba === "truques") TRUQUES.forEach(([t, nome, sabe], k) => {
-    const x = 75 + (k % 3) * 108, y = y0 + ((k / 3) | 0) * Math.min(112, resto / 2) + 2, bt = el("toque", c, { left: x - 52, top: y, width: 104, height: 98 }, "button"), alt2 = 70, w = D.truques[t] * alt2 / 300;
-    bt.dataset.e = k;
-    el("abs", bt, { left: 52 - w / 2, top: 2, width: w, height: alt2, background: `url(arte/t_${t}.webp) ${-5 * w}px 0/${w * 6}px ${alt2}px no-repeat`, filter: sabe ? "" : "sepia(1) saturate(.6) brightness(1.5) opacity(.38)" });
-    el("nome" + (sabe ? "" : " falta"), bt, { top: 75, fontSize: 14 }).textContent = nome;
-    toque(bt, () => { if (sabe) { cao.faz(t); reage("liked"); } else { const b = fala(f.c, "nina", "Esse eu ensino para vocês na Praça!", 10); setTimeout(() => b.remove(), 2600); } });
-  });
-  if (aba === "roupas") {
-    const pg = v.g || 0, lin = resto > 270 ? 3 : 2, por = lin * 4, lista = [...D.roupas].sort((a, b) => conhece(b) - conhece(a)), nPg = Math.ceil(lista.length / por);
-    lista.slice(pg * por, (pg + 1) * por).forEach((id, k) => {
-      const x = 62 + (k % 4) * 81, y = y0 + ((k / 4) | 0) * ((resto - 48) / lin), bt = el("toque", c, { left: x - 41, top: y, width: 82, height: 82 }, "button");
-      bt.dataset.e = k;
-      fig(bt, id, 41, 27, 54).dataset.k = "fig:" + id;
-      el("nome" + (conhece(id) ? "" : " falta"), bt, { top: 55, fontSize: 12 }).textContent = nomeDe(id);
-      toque(bt, () => vai({ t: "caminho", id }));
-    });
-    const p = el("pontinhos", c, { top: u - 34 }); for (let i = 0; i < nPg; i++) el(i === pg ? "on" : "", p, {}, "i");
-    if (pg) redondo(c, 24, u - 52, ESQ, () => mostra({ ...v, g: pg - 1 }));
-    if (pg < nPg - 1) redondo(c, 296, u - 52, DIR, () => mostra({ ...v, g: pg + 1 }));
+VISTAS.truque = (c, v, h) => {
+  const [t, nome, sabe] = TRUQUES[v.k], alt = Math.min(140, h - 18);
+  if (sabe) el("abs", c, { left: 4, top: 8, width: 146, height: h - 14, background: "radial-gradient(closest-side,rgba(142,208,90,.6),rgba(255,214,110,.35) 60%,rgba(255,214,110,0))" });
+  el("abs", c, { left: 77 - alt * .3, top: h - 21, width: alt * .6, height: 13, borderRadius: "50%", background: "rgba(90,50,20,.2)" });
+  const cao = cachorro(c, 77, h - 13, alt);
+  if (!sabe) { cao.poe(t, 5); cao.style.filter = "sepia(1) saturate(.6) brightness(1.5) opacity(.4)"; }
+  el("letra", c, { left: 160, width: 142, top: h * .12, fontSize: 23, textAlign: "center" }).textContent = nome;
+  if (sabe) {
+    const y = h * .12 + 30, a = h - 54 - y; el("papelzinho", c, { left: 160, top: y, width: 142, height: a }); gesto(c, t, 160, y, 142, a);
+    if (!c.op.copia) c.entra.push(() => cao.faz(t));
+    laranja(c, "Fazer de novo", 162, h - 48, 138, () => { cao.faz(t); reage("feliz", 1600); });
+  } else {
+    el("papelzinho", c, { left: 160, top: h * .12 + 28, width: 142, height: 50 }); origem(c, h * .12 + 28, 50, "", "nina", "Nina", "ensina na Praça");
+    laranja(c, "Ir à Praça", 166, h - 48, 130, () => parte("amigos"));
   }
-  if (aba === "diario") DIARIO.slice(0, Math.floor(resto / 47)).forEach(([id, t, quando], k) => {
-    const l = el("linha", c, { top: y0 - 4 + k * 47 }); l.dataset.e = k;
-    const s = el("", l, { width: 38, height: 38, position: "relative", flex: "none" }); fig(s, id, 19, 19, 40, true);
-    l.insertAdjacentHTML("beforeend", `<span>${t}</span><b>${quando}</b>`);
-  });
+};
+/* o gesto do truque, desenhado sem parar com a mãozinha em cima */
+const GESTOS = { sit: "M71 54V10", lie_down: "M71 8V50", paw: "M56 8V34a15 15 0 0 0 30 0V27" };
+function gesto(pai, t, x, y, w, h) {
+  const d = GESTOS[t], anda = (n, v) => calmo ? "" : `<animate attributeName="${n}" values="${v}" keyTimes="0;.15;.62;.9;1" dur="2.2s" repeatCount="indefinite"/>`;
+  const q = el("abs", pai, { left: x, top: y, width: w, height: h });
+  q.innerHTML = `<svg viewBox="0 0 142 66" width="100%" height="100%"><path d="${d}" fill="none" stroke="#e3c79a" stroke-width="13" stroke-linecap="round"/><path d="${d}" pathLength="100" fill="none" stroke="#f6a21c" stroke-width="13" stroke-linecap="round" stroke-dasharray="100 200" stroke-dashoffset="0">${anda("stroke-dashoffset", "100;100;0;0;100")}${anda("opacity", "0;1;1;1;0")}</path>${calmo ? "" : `<g><image href="arte/mao.webp" x="-9" y="-4" width="30" height="34"/><animateMotion path="${d}" keyPoints="0;0;1;1;1" keyTimes="0;.15;.62;.9;1" calcMode="linear" dur="2.2s" repeatCount="indefinite"/>${anda("opacity", "0;1;1;1;0")}</g>`}</svg>`;
+}
+VISTAS.dia = (c, v, h) => {
+  const [id, t, quando] = DIARIO[v.k], lado = Math.min(96, h - 60);
+  const f = el("abs", c, { left: 77 - lado / 2 - 9, top: 13, width: lado + 18, height: lado + 34, background: "#fffdf6", border: "2px solid #c99a63", borderRadius: "7px", boxShadow: "0 4px 6px rgba(90,45,15,.3)", transform: "rotate(-4deg)" });
+  el("abs", f, { left: 7, top: 7, right: 7, height: lado, borderRadius: "4px", background: "linear-gradient(#cfeaf3,#d8edb4)" });
+  fig(f, id, lado / 2 + 7, lado / 2 + 7, lado * .82, true);
+  el("miudo", f, { left: 0, right: 0, bottom: 6, textAlign: "center", fontSize: 13 }).textContent = quando;
+  el("letra", c, { left: 166, width: 134, top: 0, height: h - 6, display: "flex", alignItems: "center", textAlign: "center", justifyContent: "center", fontSize: 20, lineHeight: "24px" }).textContent = t;
 };
 
 /* ------------------------------------------------ Ajuda: vê o gesto, não lê */
-const AJUDAS = [["plantar", "Plantar", "horta", "Puxe a semente e passe por cima da terra."], ["cozinhar", "Cozinhar", "cozinha", "Jogue as comidas na panela e toque no botão."], ["pescar", "Pescar", "lagoa", "Leve a isca até o peixe e siga a cor."], ["farejar", "Farejar", "tesouros", "Viu um montinho? Toque que o Tiro cava."], ["passear", "Passear", "passeios", "Toque para pular. Segure para agachar."], ["truque", "Truques", "amigos", "Desenhe com o dedo e o Tiro obedece."]];
-VISTAS.ajuda = (c) => {
-  const u = H - BARRA - ALTO, w = 140, h = w * 468 / 720, y0 = 52, passo = (u - y0 - 4) / 3;
-  placa(c, "Como faz?", MEIO, 26, 21);
-  AJUDAS.forEach(([id, t, p], k) => {
-    const bt = el("toque", c, { left: MEIO - 152 + (k % 2) * 164, top: y0 + ((k / 2) | 0) * passo + (passo - h - 18) / 2, width: w, height: h + 26 }, "button");
-    bt.dataset.e = k;
-    cena(bt, p, 0, 0, w, h, 1).dataset.k = "aj:" + id;
-    placa(bt, t, w / 2, h + 3, 16);
-    toque(bt, () => vai({ t: "demo", id }));
-  });
-};
-VISTAS.demo = (c, v, f) => {
-  const [id, t, p, texto] = AJUDAS.find(a => a[0] === v.id), u = H - BARRA - ALTO, hc = Math.min(190, u - 384), wc = hc * 720 / 468;
-  cena(c, p, MEIO - wc / 2, 8, wc, hc, 1).dataset.k = "aj:" + id;
-  placa(c, t, MEIO, hc + 8, 20);
-  const y0 = hc + 36, hp = u - y0 - 134, q = el("abs", c, { left: 25, top: y0, width: 316, height: hp, borderRadius: "24px", background: "rgba(255,252,240,.8)", border: "3px solid #6b3517", overflow: "hidden" });
-  const b = el("fala", c, { left: 25, width: 316, top: u - 122, height: 56 });
-  b.innerHTML = `<img src="arte/r_lais.webp"><span>${texto}</span>`;
-  redondo(c, 24, 4, ESQ, volta);
-  botao(c, "Quero fazer!", 73, u - 54, 220, () => parte(p, D.paginas[p]));
-  f.entra.push(async () => { const meu = visita; while (visita === meu && f.isConnected) { q.textContent = ""; await DEMOS[id](q, hp); await espera(700); if (calmo) await new Promise(r => setTimeout(r, 2500)); } });
+const AJUDAS = [["plantar", "Plantar", "horta", "Puxe a semente até a terra!"], ["cozinhar", "Cozinhar", "cozinha", "Jogue tudo na panela!"], ["pescar", "Pescar", "lagoa", "Leve a isca até o peixe!"], ["farejar", "Farejar", "tesouros", "Viu um montinho? Toque nele!"], ["passear", "Passear", "passeios", "Toque para pular!"], ["truque", "Truques", "amigos", "Desenhe com o dedo e eu faço!"]];
+VISTAS.demo = (c, v, h) => {
+  const q = el("abs", c, { left: 2, top: 2, width: 304, height: h - 4, overflow: "hidden", borderRadius: "8px" }), k = 304 / 320, d = el("abs", q, { left: 0, top: 0, width: 320, height: (h - 4) / k, transform: `scale(${k})`, transformOrigin: "0 0" });
+  const fundo = cena(q, AJUDAS[v.k][2], 0, 0, 304, h - 4, 1); fundo.classList.add("borrada"); fundo.style.opacity = .3; q.insertBefore(fundo, d);
+  if (!c.op.copia) c.entra.push(async () => { while (vivo === c && c.isConnected) { d.textContent = ""; await DEMOS[AJUDAS[v.k][0]](d, (h - 4) / k); await espera(800); if (calmo) await new Promise(r => setTimeout(r, 2500)); } });
 };
 function mao(q, x, y) {
   const m = el("mao", q, { left: -22, top: -4 }); let em = [x, y];
@@ -591,74 +512,358 @@ const DEMOS = {
   }
 };
 
-/* ------------------------------------------------ capa, barra e saída */
-const DISCOS = [["mundo", "Mundo", "caderno"], ["tiro", "Tiro", "tiro"], ["ajuda", "Ajuda", "ajuda"], ["sair", "Sair", "sair"]];
+
+/* ------------------------------------------------ a caixa de baixo: lugares e cartões */
+let aba = "mundo", escolhidoLugar = "horta", grupo = "truques", cartas = null, discos = null;
+const flor = (pai, x, y, l = 24) => { const f = el("flor", pai, { left: x, top: y, width: l, height: l * .97 }); return f; };
+const temFlor = p => doLugar(p).some(i => porPintar.has(i));
+function anel(b, q) { const c = b.querySelector(".anel"); if (c) c.style.strokeDashoffset = 141.4 * (1 - q); }
+function disco(pai, x, id, nome, ic, q) {
+  const b = el("lugar", pai, { left: x }, "button"); b.dataset.p = id;
+  b.innerHTML = `${q === undefined ? "" : `<svg viewBox="0 0 50 50"><circle class="fundo" cx="25" cy="25" r="22.5"/><circle class="anel" cx="25" cy="25" r="22.5" stroke-dasharray="141.4" stroke-dashoffset="${141.4 * (1 - q)}"/></svg>`}<i></i><b>${nome}</b>`;
+  const i = b.querySelector("i");
+  if (ic[0] === "*" || ic.startsWith("arte")) { const m = el("abs", i, { left: 7, top: 6, width: 32, height: 32, objectFit: "contain" }, "img"); m.src = ic === "*presente" ? "arte/u_presente.webp" : ic; }
+  else fig(i, ic, 23, 22, 37, true);
+  return b;
+}
+function enche(rapido) {
+  bandeja.querySelectorAll(".rola,#pontos,.seta,.laranja,.solta").forEach(e => e.remove());
+  cartas = null; discos = null;
+  if (aba === "ajuda") return encheAjuda(rapido);
+  discos = el("rola", bandeja); discos.id = "discos";
+  if (aba === "mundo") {
+    paginas.forEach((p, k) => {
+      const [a, b] = conta(p), bt = disco(discos, 3 + k * 61, p, D.paginas[p].t, ICONES[p], a / b);
+      if (temFlor(p)) bt.flor = flor(bt, 40, 1);
+      toque(bt, () => abreLugar(p));
+    });
+    el("abs", discos, { left: 3 + paginas.length * 61 + 6, top: 0, width: 1, height: 1 });
+  } else [["truques", "Truques", "arte/p_tiro.webp"], ["roupas", "Roupas", "#yellow_bow"], ["diario", "Diário", "arte/p_caderno.webp"]].forEach(([g, t, ic], k) => toque(disco(discos, 47 + k * 90, g, t, ic), () => abreGrupo(g)));
+  if (!rapido) [...discos.children].forEach((e, k) => k < 7 && pula(e, 60 + k * 45));
+  arrastavel(discos);
+  distribui(rapido);
+}
+function listaAtual() {
+  if (aba === "mundo") return doLugar(escolhidoLugar).map(id => ({ v: { t: "item", id, p: escolhidoLugar }, n: nomeDe(id), id }));
+  if (grupo === "roupas") return [...D.roupas].sort((a, b) => conhece(b) - conhece(a)).map(id => ({ v: { t: "roupa", id }, n: nomeDe(id), id }));
+  if (grupo === "diario") return DIARIO.map(([id, , q], k) => ({ v: { t: "dia", k }, n: ["Pescaria", "Amigo novo", "Caminha", "Colheita", "Cresceu!"][k], id, cor: true }));
+  return TRUQUES.map(([t, n, sabe], k) => ({ v: { t: "truque", k }, n, truque: t, cor: sabe }));
+}
+function distribui(rapido, dir = 1) {
+  const velhas = cartas; bandeja.querySelectorAll("#pontos,.seta").forEach(e => e.remove());
+  if (velhas) { velhas.id = ""; velhas.style.pointerEvents = "none"; velhas.remove(); }
+  const lista = listaAtual(), col = aba === "tiro" && grupo !== "roupas" ? 3 : 4, por = col * G.lin, w = (332 - (col - 1) * 7) / col, lin = lista.length > por ? G.lin : Math.max(2, Math.ceil(lista.length / col)), hc = Math.min(108, (G.lin * G.carta + (G.lin - 1) * 7 - (lin - 1) * 7) / lin);
+  cartas = el("rola", bandeja, { top: 71, height: lin * hc + (lin - 1) * 7 + 10 }); cartas.id = "cartas";
+  const nPg = Math.ceil(lista.length / por);
+  for (let p = 0; p < nPg; p++) {
+    const pg = el("pg", cartas, { left: p * 332 });
+    lista.slice(p * por, (p + 1) * por).forEach((it, k) => {
+      const b = el("carta" + (it.id && !it.cor && !conhece(it.id) ? " falta" : ""), pg, { left: (k % col) * (w + 7), top: 4 + ((k / col) | 0) * (hc + 7), width: w, height: hc }, "button");
+      b.v = it.v; const lado = Math.min(w - 10, hc - 30);
+      if (it.truque) { const a = lado + 4, wt = D.truques[it.truque] * a / 300; el("abs", b, { left: (w - 5) / 2 - wt / 2, top: 0, width: wt, height: a, background: `url(arte/t_${it.truque}.webp) ${-5 * wt}px 0/${wt * 6}px ${a}px no-repeat`, filter: it.cor ? "" : "sepia(1) saturate(.6) brightness(1.5) opacity(.45)" }); if (!it.cor) b.classList.add("falta"); }
+      else b.fig = fig(b, it.id, (w - 5) / 2, (hc - 28) / 2 + 1, lado, it.cor || (conhece(it.id) && !porPintar.has(it.id)));
+      const n = el("", b, {}, "b"); n.textContent = it.n; if (it.n.split(" ").some(p => p.length > 10) && col === 4) n.style.letterSpacing = "-.55px";
+      if (porPintar.has(it.id) && it.v.t === "item") b.flor = flor(b, w - 24, -6);
+      if (!rapido && p === 0) anim(b, [{ transform: `translate(${dir * 30}px,14px) scale(.7)`, opacity: 0 }, { opacity: 1, offset: .5 }, { transform: "none", opacity: 1 }], 330, { delay: 30 + (dir > 0 ? k % col : col - 1 - k % col) * 32 + ((k / col) | 0) * 40, easing: mola, fill: "backwards" });
+      toque(b, () => tocaCarta(b, it));
+    });
+  }
+  arrastavel(cartas);
+  if (nPg > 1) {
+    const p = el("", bandeja, { bottom: 13 }); p.id = "pontos"; for (let i = 0; i < nPg; i++) el(i ? "" : "on", p, {}, "i");
+    const s = [-1, 1].map(d => { const b = el("seta" + (d < 0 ? " some" : ""), bandeja, { bottom: 6, left: d < 0 ? 22 : 276 }, "button"); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d < 0 ? ESQ : DIR}"/></svg>`; toque(b, () => vaiPagina(Math.round(cartas.scrollLeft / 332) + d)); return b; });
+    const minhas = cartas;
+    cartas.addEventListener("scroll", () => { if (cartas !== minhas) return; const n = Math.round(cartas.scrollLeft / 332); [...p.children].forEach((e, i) => (e.className = i === n ? "on" : "")); s[0].classList.toggle("some", n === 0); s[1].classList.toggle("some", n === nPg - 1); }, { passive: true });
+  }
+  marca(giro ? giro.v : vista, true);
+}
+const vaiPagina = n => cartas.scrollTo({ left: Math.max(0, n) * 332, behavior: calmo ? "auto" : "smooth" });
+/* no computador, arrastar com o mouse também rola */
+function arrastavel(e) {
+  let d = null;
+  e.addEventListener("pointerdown", ev => { if (ev.pointerType === "mouse") d = { x: ev.clientX, s: e.scrollLeft }; });
+  addEventListener("pointermove", ev => { if (!d || !e.isConnected) return; const dx = (ev.clientX - d.x) / esc; if (Math.abs(dx) > 5) { arrastou = true; e.style.scrollSnapType = "none"; } if (arrastou) e.scrollLeft = d.s - dx; });
+  addEventListener("pointerup", () => { if (!d) return; d = null; if (!arrastou) return; e.style.scrollSnapType = ""; setTimeout(() => (arrastou = false), 40); });
+}
+function marca(v, parado) {
+  if (discos) [...discos.children].forEach(b => { const on = b.dataset.p === (aba === "mundo" ? escolhidoLugar : grupo); if (b.dataset.p) b.classList.toggle("on", on); if (on && !b.jaVisto) { const x = b.offsetLeft - 137; discos.scrollTo({ left: x, behavior: calmo || parado ? "auto" : "smooth" }); } });
+  if (!cartas) return;
+  cartas.querySelectorAll(".carta").forEach(b => {
+    const on = b.v && v && b.v.t === v.t && b.v.id === v.id && b.v.k === v.k; b.classList.toggle("on", on);
+    if (on) { const pg = b.parentNode.offsetLeft / 332; if (pg !== Math.round(cartas.scrollLeft / 332)) parado ? (cartas.scrollLeft = pg * 332) : vaiPagina(pg); }
+  });
+}
+function tocaCarta(b, it) {
+  if (it.id && it.v.t !== "dia") return abreItem(it.id, caixaDe(b.fig), it.v.t, b);
+  amassa(b, 300);
+  if (it.v.t === "dia") { reage("ri", 1600); fala(["Fisguei sozinho!", "Ele comprou minha sopa!", "Que soneca boa!", "Eu ajudei a regar!", "Olha meu dentinho!"][it.v.k]); }
+  else if (it.cor) { reage("feliz", 1700); fala("Esse eu já sei!"); } else { reage("pensa", 1700); fala("Esse a Nina me ensina!"); }
+  mostra(it.v);
+}
+function frase(id) {
+  const no = D.nos[id], m = no.de[0];
+  if (porPintar.has(id)) return "Olha, coisa nova!";
+  if (GENTE[id]) return conhece(id) ? "Eu gosto dessa pessoa!" : "Quem será?";
+  if (id[0] === "#") return conhece(id) ? "Esse é meu!" : "Quero usar um dia!";
+  if (!m) return "Que gostoso!";
+  if (m[0][0] === "=") return conhece(id) ? "Foi presente!" : "Um dia vão me dar!";
+  return FALAS[m[0]] || "Eu sei onde tem!";
+}
+function abreItem(id, de, tipo = "item", carta) {
+  if (vista && vista.id === id && !giro) { amassa(vivo.alvo.e); respinga(vivo, vivo.alvo.x, vivo.alvo.y, vivo.alvo.lado * .7, true); reage("ri", 1200); return; }
+  const p = tipo === "item" ? D.nos[id].p[0] : "";
+  if (carta) amassa(carta, 300);
+  if (tipo === "item" && (aba !== "mundo" || p !== escolhidoLugar)) { const outraAba = aba !== "mundo"; aba = "mundo"; const d = paginas.indexOf(p) > paginas.indexOf(escolhidoLugar) ? 1 : -1; escolhidoLugar = p; outraAba ? enche() : distribui(false, d); marcaBarra(); }
+  fala(frase(id), 3000);
+  if (porPintar.has(id)) reage("opa", 2400); else { poseVez++; pose("le"); espera(620).then(() => reage(conhece(id) ? "feliz" : "pensa", 1500)); }
+  mostra({ t: tipo, id, p }, { de });
+}
+/* a tinta secou: a flor some, o anel cresce e o cartão fica colorido */
+function chegouCor(id) {
+  const p = D.nos[id].p[0];
+  if (cartas) cartas.querySelectorAll(".carta").forEach(b => { if (b.v && b.v.id === id) { vesteFig(b.fig, id, parseFloat(b.fig.style.width), true); b.classList.remove("falta"); amassa(b); if (b.flor) { const f = b.flor; b.flor = null; anim(f, [{ transform: "none", opacity: 1 }, { transform: "scale(1.5) rotate(60deg)", opacity: 1, offset: .4 }, { transform: "scale(0) rotate(160deg)", opacity: 0 }], 460).then(() => f.remove()); } } });
+  if (discos) [...discos.children].forEach(b => { if (b.dataset.p === p && b.flor && !temFlor(p)) { b.flor.remove(); b.flor = null; } });
+  const [a, b] = conta(p); reage("ri", 1900); fala(`Agora são ${a} de ${b}!`, 2600);
+}
+function abreLugar(p) {
+  const d = paginas.indexOf(p) >= paginas.indexOf(escolhidoLugar) ? 1 : -1, muda = p !== escolhidoLugar, [a, b] = conta(p);
+  escolhidoLugar = p;
+  if (muda) distribui(false, d);
+  reage(a ? "feliz" : "pensa", 1400);
+  fala(temFlor(p) ? "Tem coisa nova aqui!" : a === b ? "Já vi tudo daqui!" : a ? `Faltam ${b - a} para colorir!` : "Aqui eu ainda não fui!");
+  mostra({ t: "lugar", p }, { igual: () => vivo.cena && vivo.cena.crescer(0, fracao(p), 760) });
+}
+function abreGrupo(g) {
+  const ordem = ["truques", "roupas", "diario"], d = ordem.indexOf(g) >= ordem.indexOf(grupo) ? 1 : -1; grupo = g;
+  const v = g === "truques" ? { t: "truque", k: 1 } : g === "roupas" ? { t: "roupa", id: "#yellow_bow" } : { t: "dia", k: 0 };
+  reage("feliz", 1400); fala(g === "truques" ? "Olha o que eu sei fazer!" : g === "roupas" ? "Minhas roupinhas!" : "Lembra desse dia?");
+  mostra(v, { dir: d }); distribui(false, d);
+}
+function encheAjuda(rapido) {
+  const topo = 13, alto = G.bandeja - 13 - 14 - 54, w = 105.5, hc = (alto - 7) / 2;
+  AJUDAS.forEach(([, t, p], k) => {
+    const b = el("carta solta", bandeja, { left: 11 + (k % 3) * (w + 7), top: topo + ((k / 3) | 0) * (hc + 7), width: w, height: hc }, "button"); b.v = { t: "demo", k };
+    const s = cena(b, p, 0, 0, w - 13, hc - 31, 1); s.style.left = s.style.right = s.style.top = "4px"; s.style.width = w - 13 + "px";
+    el("", b, { fontSize: 14, height: 22, bottom: 4 }, "b").textContent = t;
+    if (!rapido) pula(b, 30 + k * 40);
+    toque(b, () => { amassa(b, 300); ajuda(k); });
+  });
+  const bt = laranja(bandeja, "Quero fazer!", 88, G.bandeja - 64, 176, () => parte(AJUDAS[vista.k][2]), true); if (!rapido) pula(bt, 320);
+}
+function marcaAjuda(k) { bandeja.querySelectorAll(".solta").forEach(b => b.classList.toggle("on", b.v.k === k)); }
+function ajuda(k) { marcaAjuda(k); reage("feliz", 1500); fala(AJUDAS[k][3], 6000); mostra({ t: "demo", k }); }
+
+/* ------------------------------------------------ barra de baixo */
+const DISCOS = [["mundo", "Mundo", "p_caderno"], ["tiro", "Tiro", "p_tiro"], ["ajuda", "Ajuda", "p_ajuda"], ["sair", "Sair", "u_sair"]];
 DISCOS.forEach(([id, t, p]) => {
   const b = el("", barra, {}, "button"); b.id = "b_" + id;
-  b.innerHTML = `<i><img src="arte/p_${p}.webp"></i><span>${t}</span>`;
+  b.innerHTML = `<i><img src="arte/${p}.webp"></i><span>${t}</span>`;
   toque(b, () => trocaAba(id));
 });
-const raiz = v => v.t === "tiro" ? "tiro" : v.t === "ajuda" || v.t === "demo" ? "ajuda" : "mundo";
-function marcaBarra() { const r = raiz(atual); DISCOS.forEach(([id]) => document.getElementById("b_" + id).classList.toggle("on", id === r)); }
+function marcaBarra() { DISCOS.forEach(([id]) => $("b_" + id).classList.toggle("on", id === aba)); }
 function trocaAba(id) {
-  if (ocupado) return;
   if (id === "sair") return fecha();
-  if (atual.t === id) return;
-  const ordem = ["mundo", "tiro", "ajuda"], de = ordem.indexOf(raiz(atual)), para = ordem.indexOf(id);
-  pilha = [];
-  mostra({ t: id }, para > de ? "vira" : para < de ? "volta" : "voa");
+  if (id === aba) return id === "mundo" ? abreLugar(escolhidoLugar) : 0;
+  const ordem = ["mundo", "tiro", "ajuda"], dir = ordem.indexOf(id) > ordem.indexOf(aba) ? 1 : -1;
+  aba = id; marcaBarra();
+  const v = id === "mundo" ? { t: "lugar", p: escolhidoLugar } : id === "tiro" ? { t: "truque", k: 1 } : { t: "demo", k: 0 };
+  if (id === "tiro") grupo = "truques";
+  mostra(v, { dir }); enche();
+  if (id === "ajuda") { marcaAjuda(0); fala(AJUDAS[0][3], 6000); reage("feliz", 1500); }
+  else if (id === "tiro") { fala("Olha o que eu sei fazer!"); reage("ri", 1500); } else { reage("feliz", 1200); calaBoca(); }
 }
-let capa = null, recado = null;
-const poeBarra = (sim, ms = 380) => anim(barra, sim ? [{ transform: "translateY(110px)" }, { transform: "none" }] : [{ transform: "none" }, { transform: "translateY(110px)" }], ms);
-function fazCapa() {
-  capa = el("capa", null); capa.innerHTML = `<div style="height:${Math.max(640, H)}px"><b>Caderno do Tiro</b></div>`;
-  capa.addEventListener("click", abre); livro.appendChild(capa);
+
+/* ------------------------------------------------ bilhetes de quem está pedindo */
+const PEDEM = [["crate", "merchant", "O Feirante quer um caixote!"], ["soft_brush", "lais", "A Laís quer uma escova!"], ["corn", "bloblo", "A vovó pediu milho!"]];
+function fazVaral() {
+  varal.textContent = "";
+  const cabe = G.yL - 8 > 82, w = Math.min(56, 46 + (H - 560) * .1), h = w * 1.42;
+  G.aperta = G.yL - 50 < 14 + h;
+  [[86, 17], [152, 20], [205, 26]].forEach(([x, y], k) => {
+    const [id, quem, texto] = PEDEM[k];
+    const b = el("toque", varal, { left: x - w / 2, top: y - 8, width: w, height: h }, "button"), s = el("balanca", b, { animationDelay: -k * 1.1 + "s" });
+    const n = el("bilhete", s, { left: 0, top: 0, width: w, height: h });
+    const f = fig(n, id, w * .5, h * .57, w * .7); const r = el("", n, {}, "img"); r.src = `arte/r_${quem}.webp`;
+    toque(b, () => { abreItem(id, caixaDe(f)); fala(texto, 3200); });
+  });
 }
+
+/* ------------------------------------------------ montar a sala */
+function monta(rapido) {
+  medir();
+  G.xTiro = 6; G.xBalao = G.xTiro + G.tiro + 5;
+  sala.textContent = "";
+  [[62, 22], [87, 29], [101, 20], [127, 14], [184, 11], [212, 23], [241, 29], [268, 22], [286, 13], [310, 32]].forEach(([x, y], k) => el("luz", sala, { left: x, top: y, animationDelay: -(k * .73) % 3.2 + "s", animationDuration: 2.4 + (k % 4) * .6 + "s" }));
+  for (let k = 0; k < 9; k++) el("po", sala, { left: 90 + (k * 47) % 190, top: 90 + (k * 31) % 120, width: 2 + k % 3, height: 2 + k % 3, animationDuration: 6 + k % 4 + "s", animationDelay: -k * 1.3 + "s" });
+  mesa.style.top = G.yM + "px";
+  livro.style.top = G.yL + "px"; livro.style.height = G.hc + "px";
+  livro.textContent = "";
+  const base = el("base", livro, { height: G.hc + 18 }, "canvas"); moldura(base, "livro", 358, G.hc + 18, [0, 120, 0, 160], 358 / 1080);
+  G.base = base;
+  folhas = el("", livro, { left: CAPA.esq, top: CAPA.topo, width: CAPA.larg, height: G.hp }); folhas.id = "folhas";
+  bandeja.style.top = G.yB + "px"; bandeja.style.height = G.bandeja + "px"; bandeja.textContent = "";
+  moldura(el("", bandeja, {}, "canvas"), "u_caixa", 352, G.bandeja, [90, 90, 90, 90], 1 / 3);
+  tiro.style.width = G.tiro + "px"; tiro.style.height = G.tiro * 273 / 330 + "px"; tiro.style.top = G.yL + 9 - G.tiro * 273 / 330 + "px"; tiro.style.left = G.xTiro + "px";
+  if (!tiro.firstChild) { el("", tiro, {}, "i"); toque(tiro, () => { reage(["ri", "feliz", "pisca"][(Math.random() * 3) | 0], 1300); respinga(ar, G.xTiro + G.tiro * .5, G.yL - G.tiro * .45, 54, true); if (aberto) fala(["Au au!", "Lê comigo?", "Gosto de você!", "Que cheirinho de livro!"][(Math.random() * 4) | 0], 1800); }); }
+  poeRoupa();
+  balao.style.left = G.xBalao + "px"; balao.style.top = G.yL - 46 + "px";
+  fazVaral();
+}
+
+/* ------------------------------------------------ abrir e fechar */
+let aberto = false, capa = null, recado = null, conheceu = false;
+const desloca = 179 / 2;
+function poeCapa() {
+  capa = el("folha", livro, { left: 179, width: 179, height: G.hc, transformOrigin: "0 50%", perspective: "none" });
+  const f = el("capa", capa); moldura(el("", f, {}, "canvas"), "u_caixa", 179, G.hc, [90, 90, 90, 90], 1 / 3); el("", f, {}, "i");
+  const c = el("capa", capa, { transform: "rotateY(180deg)" }); moldura(el("", c, {}, "canvas"), "livro", 179, G.hc + 18, [0, 120, 0, 160], 358 / 1080, [0, 0, .5, 1]);
+  c.firstChild.style.height = G.hc + 18 + "px";
+  el("dobra", f); el("titulo", f).innerHTML = "Caderno<br>do Tiro";
+  G.miolo = el("miolo", null, { left: 179, width: 179, height: G.hc }); livro.insertBefore(G.miolo, G.base);
+  livro.style.perspective = "1500px";
+}
+const movel = $("movel");
+const poeAbertura = p => {
+  movel.style.transform = p === 1 ? "" : `translateY(${G.longe * (1 - p)}px)`;
+  capa.style.transform = `rotateY(${-180 * p}deg)`;
+  livro.style.transform = `translateX(${-desloca * (1 - p)}px)`;
+  G.base.style.clipPath = p === 1 ? "" : `inset(0 0 0 ${p < .04 ? 64 : 50}%)`;
+  const falta = Math.max(0, 1 - p * 5); G.miolo.style.transform = `translate(${6 * falta}px,${8 * falta}px)`; G.miolo.style.opacity = falta ? 1 : 0;
+  tiro.style.transform = `translateX(${(180 - G.xTiro - G.tiro / 2) * (1 - p)}px)`;
+};
+function fechado() { if (!capa) poeCapa(); poeAbertura(0); [bandeja, barra].forEach(e => (e.style.transform = "translateY(420px)")); varal.style.opacity = 0; }
 async function abre() {
   if (ocupado || !capa) return;
   ocupado = true;
-  if (recado) { recado.remove(); recado = null; }
-  if (!folhaAtual) { atual = { t: "mundo" }; folhaAtual = criaFolha(atual); livro.insertBefore(folhaAtual, capa); marcaBarra(); }
-  livro.getAnimations().forEach(a => a.cancel());
-  anim(livro, [{ transform: "scale(.86) translateY(-10px)" }, { transform: "none" }], 620, { easing: "ease-in-out", fill: "none" });
-  await rola(640, t => (capa.style.transform = `rotateY(${-105 * suave(t)}deg)`));
-  capa.remove(); capa = null;
-  poeBarra(true);
+  if (recado) { const r = recado; recado = null; anim(r, [{ opacity: 1 }, { opacity: 0, transform: "scale(.8)" }], 160).then(() => r.remove()); }
+  if (foto) { const f = foto; foto = null; await anim(f, [{ transform: "none", opacity: 1 }, { transform: "translateY(16px) scale(.5)", opacity: 0 }], 200, { easing: "ease-in" }); f.remove(); anim(livro, [{ opacity: 0 }, { opacity: 1 }], 140); }
+  poseBase = "olha"; pose("opa");
+  vista = vista || { t: "lugar", p: escolhidoLugar };
+  const v = vista;
+  vivo = null; folhas.textContent = "";
+  await rola(860, t => poeAbertura(suave(t)));
+  capa.remove(); capa = null; G.miolo.remove(); livro.style.transform = tiro.style.transform = ""; livro.style.perspective = "";
+  vivo = dupla(v); folhas.appendChild(vivo); anim(vivo, [{ opacity: 0 }, { opacity: 1 }], 200);
+  enche(); marcaBarra(); if (aba === "ajuda") marcaAjuda(v.k);
+  anim(bandeja, [{ transform: "translateY(420px)" }, { transform: "none" }], 520, { easing: "cubic-bezier(.25,1.25,.45,1)" }).then(a => { bandeja.style.transform = ""; a.cancel(); });
+  anim(barra, [{ transform: "translateY(120px)" }, { transform: "none" }], 460, { delay: 80, easing: "cubic-bezier(.25,1.25,.45,1)" }).then(a => { barra.style.transform = ""; a.cancel(); });
+  varal.style.opacity = 1; [...varal.children].forEach((e, k) => anim(e, [{ transform: "translateY(-120px)" }, { transform: "none" }], 620, { delay: 200 + k * 120, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" }));
+  reage("feliz", 1200, false);
+  vivo.entra.forEach(f => f());
+  aberto = true;
+  await espera(560);
   ocupado = false;
-  folhaAtual.entra.forEach(fn => fn());
+  if (novidades.length) chegaram();
 }
 async function fecha(levar) {
-  ocupado = true; visita++;
-  poeBarra(false, 240);
-  fazCapa();
-  capa.style.transform = "rotateY(-105deg)";
-  anim(livro, [{ transform: "none" }, { transform: "scale(.86) translateY(-10px)" }], 560, { easing: "ease-in-out" });
-  await rola(560, t => (capa.style.transform = `rotateY(${-105 * (1 - suave(t))}deg)`));
-  folhaAtual.remove(); folhaAtual = null; atual = null; pilha = [];
-  if (levar) await levar();
-  else convida();
+  if (ocupado || !aberto) return;
+  ocupado = true; aberto = false; terminaGiro(); calaBoca();
+  anim(bandeja, [{ transform: "none" }, { transform: "translateY(420px)" }], 320, { easing: "ease-in", fill: "none" }).then(() => 0); bandeja.style.transform = "translateY(420px)";
+  anim(barra, [{ transform: "none" }, { transform: "translateY(120px)" }], 260, { easing: "ease-in", fill: "none" }); barra.style.transform = "translateY(420px)";
+  varal.style.opacity = 0;
+  pose("pisca");
+  const velho = vivo; vivo = null; if (velho) velho.remove();
+  poeCapa(); poeAbertura(1);
+  await rola(640, t => poeAbertura(1 - suave(t)));
+  amassa(tiro, 380);
+  poseBase = "olha"; pose(poseBase);
   ocupado = false;
+  if (levar) levar(); else convida();
 }
-function convida() {
-  recado = el("abs", ar, { left: 0, right: 0, bottom: 26, height: 50, pointerEvents: "none" });
-  const b = botao(recado, "Toque para abrir", 80, 0, 200, abre); b.style.pointerEvents = "auto"; pula(b);
+let foto = null;
+function convida(texto = "Abrir o caderno", y = G.yL + G.longe + G.hc + 14) {
+  recado = el("abs", ar, { left: 0, right: 0, top: Math.min(y, H - 58), height: 50, pointerEvents: "none" });
+  const b = laranja(recado, texto, 74, 0, 212, abre, true); b.style.pointerEvents = "auto"; pula(b);
+  if (!foto) toque(capa, abre);
 }
-/* o botão verde: no jogo o caderno fecha e a pessoa chega no lugar */
-function parte(p, pg) {
+/* o botão laranja: no jogo o caderno fecha e a pessoa cai no lugar. Aqui o livro vira a foto de onde ela chegaria */
+function parte(p) {
   fecha(async () => {
-    await anim(livro, [{ transform: "scale(.86) translateY(-10px)", opacity: 1 }, { transform: `scale(.2) translateY(${H * 2}px)`, opacity: 0 }], 380, { easing: "ease-in" });
-    recado = el("abs", ar, { inset: "0" });
-    const y = H * .5 - 190, ce = cena(recado, p, 12, y, 336, 218, 1); pula(ce, 0, 480);
-    const d = el("mini", recado, { left: -40, top: y + 186, scale: "1.9", transformOrigin: "50% 100%" }); anim(d, [{ left: "-40px" }, { left: "158px" }], 1100, { easing: "linear" }).then(() => (d.style.animationPlayState = "paused"));
-    const b = el("fala", recado, { left: 24, width: 312, top: y + 236, height: 62 });
-    b.innerHTML = `<img src="arte/r_lais.webp"><span>${porta(p) ? "No jogo, aqui abre o Livro de receitas." : `No jogo, o caderno fecha e vocês chegam aqui: ${pg.t}.`}</span>`; pula(b, 260);
-    const v = botao(recado, "Abrir o caderno", 70, y + 316, 220, () => { livro.getAnimations().forEach(a => a.cancel()); abre(); }); v.style.pointerEvents = "auto"; pula(v, 420);
+    const h = 186;
+    foto = el("foto", movel, { left: 26, top: G.yL, width: 308, height: h + 56 }); movel.insertBefore(foto, tiro);
+    cena(foto, p, 6, 6, 290, h - 6, 1);
+    const n = el("letra", foto, { left: 10, right: 10, bottom: 9, height: 42, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 17, lineHeight: "20px" }); n.textContent = p === "cozinha" ? "No jogo, aqui abre o Livro de receitas." : "No jogo, você cai direto aqui!";
+    anim(livro, [{ opacity: 1 }, { opacity: 0 }], 200);
+    respinga(ar, 180, G.yL + G.longe + 90, 110, true); reage("ri", 2600);
+    await anim(foto, [{ transform: "translateY(20px) scale(.5)", opacity: 0 }, { opacity: 1, offset: .3 }, { transform: "none", opacity: 1 }], 480, { easing: mola });
+    if (foto) convida("Voltar ao caderno", G.yL + G.longe + h + 68);
   });
 }
-medir();
-addEventListener("resize", () => { const h = H; medir(); if (Math.abs(h - H) > 6 && atual && !ocupado) { folhaAtual.remove(); folhaAtual = criaFolha(atual); livro.appendChild(folhaAtual); folhaAtual.entra.forEach(fn => fn()); } });
-barra.style.transform = "translateY(110px)";
-fazCapa();
-anim(livro, [{ transform: "scale(.6) translateY(120px)", opacity: 0 }, { transform: "scale(.86) translateY(-10px)", opacity: 1 }], 520, { easing: mola });
-Promise.all([imagem("itens"), imagem("itens_l"), imagem("folha_madeira"), imagem("u_prateleira"), imagem("u_quadro"), document.fonts.ready]).then(() => espera(900)).then(() => { if (capa && !recado) abre(); });
+
+/* ------------------------------------------------ o que chegou desde a última vez */
+let novidades = Object.keys(D.novos);
+async function chegaram() {
+  const lista = novidades; novidades = [];
+  await imagem("itens");
+  fala("Achei coisa nova!", 2600); reage("opa", 2300);
+  await espera(420);
+  await Promise.all(lista.map(async (id, k) => {
+    await espera(k * 330);
+    const p = D.nos[id].p[0], b = discos && [...discos.children].find(e => e.dataset.p === p); if (!b) { D.tem[id] = D.novos[id]; porPintar.add(id); return; }
+    const alvo = caixaDe(b.querySelector("i")), de = { x: 150 + k * 34, y: G.yL + G.hc * .4, w: 20, h: 20 }, meio = { x: 122 + k * 76 - 6, y: G.yL + G.hc * .34, w: 66, h: 66 };
+    await voa(id, de, meio, 420, true);
+    const pausa = el("abs", ar, { left: meio.x, top: meio.y, width: 66, height: 66 }); fig(pausa, id, 33, 33, 66, true); amassa(pausa);
+    respinga(ar, meio.x + 33, meio.y + 33, 50, true);
+    await espera(620); pausa.remove();
+    await voa(id, meio, { x: alvo.x + 5, y: alvo.y + 5, w: 36, h: 36 }, 480, true);
+    D.tem[id] = D.novos[id]; porPintar.add(id);
+    if (!b.isConnected) return;
+    amassa(b); const [a, t] = conta(p); anel(b, a / t);
+    if (!b.flor) { b.flor = flor(b, 40, 1); anim(b.flor, [{ transform: "scale(0) rotate(-140deg)" }, { transform: "none" }], 520, { easing: mola }); }
+  }));
+  if (aba === "mundo") { if (vista.t === "lugar" && !giro) { distribui(true); const s = vivo.cena, [a, b] = conta(vista.p); if (s) { s.crescer(fracao(vista.p) - .06, fracao(vista.p), 600); vivo.ficha.textContent = `${a} de ${b}`; amassa(vivo.ficha); } } else distribui(true); }
+  if (!conheceu) { conheceu = true; await espera(500); if (aberto) { reage("feliz", 2600); fala("O que está a lápis falta!", 4200); } }
+}
+
+/* ------------------------------------------------ passar a página com o dedo */
+let dedo = null;
+livro.addEventListener("pointerdown", e => { arrastou = false; dedo = aberto && !ocupado && vista && (vista.t === "lugar" || vista.t === "item") ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null; });
+addEventListener("pointermove", e => {
+  if (!dedo || e.pointerId !== dedo.id) return;
+  const dx = (e.clientX - dedo.x) / esc, dy = (e.clientY - dedo.y) / esc;
+  if (!dedo.g) {
+    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+    terminaGiro();
+    const dir = dx < 0 ? 1 : -1, v = ORDEM[ondeFica(vista) + dir];
+    arrastou = true;
+    if (!v) { dedo = null; return; }
+    dedo.dir = dir; dedo.g = comecaGiro(v, dir);
+  }
+  dedo.p = Math.max(0, Math.min(1, -dx * dedo.dir / 250));
+  if (giro === dedo.g) dedo.g.poe(dedo.p);
+});
+async function soltaDedo() {
+  const d = dedo; dedo = null;
+  setTimeout(() => (arrastou = false), 40);
+  if (!d || !d.g || giro !== d.g) return;
+  const passa = d.p > .3 || (d.p > .04 && performance.now() - d.t < 280), v = d.g.v;
+  if (passa) {
+    const p = v.p, muda = p !== escolhidoLugar;
+    escolhidoLugar = p; if (muda) distribui(false, d.dir); marca(v);
+    if (v.t === "item") { fala(frase(v.id)); reage(porPintar.has(v.id) ? "opa" : conhece(v.id) ? "feliz" : "pensa", 1500); } else { reage("feliz", 1300); fala("Página da " + D.paginas[p].t + "!"); }
+  }
+  await correGiro(d.g, passa ? 1 : 0, 420);
+}
+addEventListener("pointerup", soltaDedo);
+addEventListener("pointercancel", soltaDedo);
+
+/* ------------------------------------------------ vida: de vez em quando uma coisa da caixa dá um pulinho */
+setInterval(() => {
+  if (calmo || !aberto || !cartas || document.hidden) return;
+  const pg = cartas.children[Math.round(cartas.scrollLeft / 332)], vivas = pg ? [...pg.children].filter(b => b.fig && !b.classList.contains("falta") && !b.classList.contains("on")) : [];
+  const b = vivas[(Math.random() * vivas.length) | 0];
+  if (b) anim(b.fig, [{ transform: "none" }, { transform: "scale(1.12,.86)", offset: .2 }, { transform: "translateY(-7px) rotate(-7deg)", offset: .5 }, { transform: "scale(1.08,.92)", offset: .8 }, { transform: "none" }], 620, { easing: "ease-in-out", fill: "none" });
+}, 1700);
+
+/* ------------------------------------------------ começo */
+monta(); fechado();
+addEventListener("resize", () => {
+  const h = H, w = esc; medir(); if (Math.abs(h - H) < 4 && Math.abs(w - esc) < .01) return;
+  const v = vista, estava = aberto; giro = null; if (foto) { foto.remove(); foto = null; livro.getAnimations().forEach(a => a.cancel()); } monta(); capa = null;
+  if (!estava) { fechado(); if (recado) { recado.remove(); recado = null; convida(); } return; }
+  vivo = dupla(v, { pronto: true }); folhas.appendChild(vivo); vivo.entra.forEach(f => f()); enche(true); marca(v, true); if (aba === "ajuda") marcaAjuda(v.k);
+});
+anim(livro, [{ opacity: 0 }, { opacity: 1 }], 300, { fill: "none" });
+Promise.all([...["itens", "itens_l", "livro", "u_caixa", "leitor", "papel_e", "papel_d", "horta", "horta_l", "u_disco", "u_barra", "sala", "mesa"].map(imagem), document.fonts.ready]).then(() => espera(850)).then(() => { if (capa && !recado) abre(); });
 paginas.forEach(p => { imagem(p); imagem(p + "_l"); });
+["g0", "g1", "g2", "u_disco_on", "u_brilho", "flor", "t_paw", "t_sit"].forEach(imagem);

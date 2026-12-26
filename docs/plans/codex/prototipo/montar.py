@@ -11,7 +11,7 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 from scipy import ndimage
 
 RAIZ = Path(__file__).resolve().parents[4]
@@ -141,7 +141,7 @@ FALTA = {"wood": "Bosque", "hardwood": "Bosque", "stone": "Bosque", "copper": "C
 PRATOS = {r["output"] for r in RECEITAS.values() if r.get("output") and (r["station"] in ("stove", "blender") or ITENS[r["output"]].get("feed"))}
 PRATOS -= {"bait_dough", "herb_shampoo"}
 PAGINAS = {
-    "horta": ["Horta", "Ir para a horta", [["Canteiros", ["carrot", "potato", "pumpkin", "zucchini", "corn", "wheat", "strawberry", "watermelon", "sweet_potato"]],
+    "horta": ["Horta", "Ir à horta", [["Canteiros", ["carrot", "potato", "pumpkin", "zucchini", "corn", "wheat", "strawberry", "watermelon", "sweet_potato"]],
                                           ["Pomar e estufa", ["apple", "banana", "herbs", "blueberry"]]]],
     "cozinha": ["Receitas", "Abrir as receitas", []],
     "criacoes": ["Criações", "Ver os bichos", [["Galinheiro", ["egg", "&chicken_white", "&chicken_brown", "&chicken_black"]],
@@ -150,17 +150,17 @@ PAGINAS = {
                                      ["No meio", [f for f, v in PESCA.items() if v["zone"] == "meio"]],
                                      ["No fundo", [f for f, v in PESCA.items() if v["zone"] == "fundo"]],
                                      ["Iscas e linha", ["bait_worm", "bait_dough", "bait_lure", "golden_worm", "fishing_line"]]]],
-    "bancada": ["Bancada", "Ir para a bancada", [["Feito à mão", ["plank", "brick", "stick", "crate", "stool", "birdhouse", "garden_fence", "braided_toy", "stick_chew", "soft_brush", "lantern"]]]],
+    "bancada": ["Bancada", "Ir à bancada", [["Feito à mão", ["plank", "brick", "stick", "crate", "stool", "birdhouse", "garden_fence", "braided_toy", "stick_chew", "soft_brush", "lantern"]]]],
     "natureza": ["Natureza", "Ir buscar", [["Bosque, Caverna e Prado", ["wood", "hardwood", "stone", "copper", "crystal", "fiber"]]]],
     "passeios": ["Passeios", "Ir passear", [["Achados do caminho", ["ribbon", "wildflower", "color_button", "yarn", "smooth_pebble", "river_shell", "wild_mint", "bird_feather", "golden_leaf", "moon_pebble"]]]],
-    "vila": ["Vila", "Ir para a Vila", [["Moinho, queijaria e ateliê", ["flour", "cheese", "fabric", "accessory_set"]],
+    "vila": ["Vila", "Ir à Vila", [["Moinho, queijaria e ateliê", ["flour", "cheese", "fabric", "accessory_set"]],
                                         ["Mesa de costura", ["#topknot_bow", "#flower_crown", "#shell_collar", "#knit_sweater", "#feather_hat", "#golden_cape"]]]],
     "feira": ["Feira", "Ir às compras", [["Na banca", ["oat", "rice", "dog_food", "carrot_seed", "pumpkin_seed", "bolt", "iron_band"]]]],
     "tesouros": ["Tesouros", "Ir farejar", [["Sítio e Praça", ["old_horseshoe", "hen_feather", "grandma_button", "old_coin", "lost_ball", "bone_keychain", "shiny_pebble", "dog_tag"]],
                                             ["Vila e Natureza", ["marble", "old_ticket", "silver_spoon", "pocket_watch", "pinecone", "creek_shell", "owl_feather", "fossil"]],
                                             ["Mapa rasgado", ["map_piece_1", "map_piece_2", "map_piece_3", "map_piece_4"]]]],
     "presentes": ["Presentes", "Ver o Tiro", [["Do Tiro", ["chew_ring", "basic_brush", "first_leash", "courage_medal", "squeaky_ball", "puppy_shampoo", "herb_shampoo", "bed_gift", "week_bed_cloth", "week_lunchbox", "stove_gift", "milk_tooth"]]]],
-    "amigos": ["Amigos", "Ir para a Praça", [["Os cachorros", ["!pipoca", "!fred", "!mel", "!bolota", "!pacoca", "!nuvem"]],
+    "amigos": ["Amigos", "Ir à Praça", [["Os cachorros", ["!pipoca", "!fred", "!mel", "!bolota", "!pacoca", "!nuvem"]],
                                             ["As pessoas", ["@face_lais", "@face_bloblo", "@face_merchant", "@face_nina", "@talk_guide", "@face_artisan"]]]],
 }
 # De onde vem: [lugar, o que precisa, segundos, quanto rende]
@@ -325,9 +325,9 @@ def main() -> None:
             im.paste(fig, (k % 8 * GRANDE + (GRANDE - fig.width) // 2, k // 8 * GRANDE + (GRANDE - fig.height) // 2))
         im.save(saida / f"arte/g{folha_}.webp", quality=80, alpha_quality=70, method=4)
 
-    pecas = ["caderno", "tiro", "ajuda", "sair", "lupa", "lapis", "pincel", "selo", "fita", "adesivo", "pata", "respingos"]
-    for k, p in enumerate(pecas):
-        cabe(grade("pecas.webp", 4, 3, k % 4, k // 4), 260).save(saida / "arte" / f"p_{p}.webp", quality=86)
+    for p in ("caderno", "tiro", "ajuda", "pincel", "adesivo", "pata"):
+        k = ["caderno", "tiro", "ajuda", "sair", "lupa", "lapis", "pincel", "selo", "fita", "adesivo", "pata", "respingos"].index(p)
+        cabe(grade("pecas.webp", 4, 3, k % 4, k // 4), 200).save(saida / "arte" / f"p_{p}.webp", quality=86)
     for truque in ("sit", "paw", "lie_down", "roll", "spin", "talk"):
         quadros = [Image.open(UI / f"trick/anim/{truque}_{q}.png").convert("RGBA") for q in range(6)]
         w = max(q.width for q in quadros)
@@ -346,22 +346,8 @@ def main() -> None:
     for reacao in ("favorite", "liked", "odd", "grimace"):
         cabe(Image.open(UI / f"home/taste_{reacao}.png").convert("RGBA"), 96).save(saida / "arte" / f"g_{reacao}.webp", quality=88)
     cabe(Image.open(UI / "cook_together/hand.png").convert("RGBA"), 200).save(saida / "arte/mao.webp", quality=88)
-    for papel, largura in (("capa_madeira", 800), ("folha_madeira", 800)):
-        if (FONTE / f"{papel}.webp").exists():
-            im = Image.open(FONTE / f"{papel}.webp").convert("RGB")
-            fora = im.copy()
-            for canto in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
-                ImageDraw.floodfill(fora, canto, (255, 0, 255), thresh=70)
-            cheio = Image.fromarray(np.where((np.asarray(fora) == (255, 0, 255)).all(axis=2), 0, 255).astype(np.uint8))
-            im.putalpha(cheio.filter(ImageFilter.MinFilter(3)))
-            im.resize((largura, im.height * largura // im.width), Image.LANCZOS).save(saida / "arte" / f"{papel}.webp", quality=84)
-
-    # A madeira é a do jogo: a prateleira da Mochila, a barra da home, o quadro dos cuidados e o botão do Álbum.
-    for peca, arquivo in (("quadro", "home/home_nova_care_frame"), ("disco", "recipe_book/rb_tab"), ("disco_on", "recipe_book/rb_tab_on"), ("tabuas", "market/counter_front")):
-        Image.open(UI / f"{arquivo}.png").convert("RGBA").save(saida / "arte" / f"u_{peca}.webp", quality=88)
-    for peca, arquivo, w, h, canto in (("prateleira", "bag/shelf_warehouse", 352, 42, 28), ("tabua", "bag/shelf_warehouse", 236, 26, 20),
-                                       ("barra", "home/home_tabbar", 366, 81, 0), ("ir", "album/book/boost_go", 216, 48, 22)):
-        estica(Image.open(UI / f"{arquivo}.png").convert("RGBA"), w * 3, h * 3, canto * 3).save(saida / "arte" / f"u_{peca}.webp", quality=88)
+    cantinho(saida / "arte")
+    pecas_do_jogo(saida / "arte")
 
     pacote = {"atlas": {"ids": ids, "col": colunas, "lin": linhas}, "nos": nos, "lugares": LUGARES,
               "paginas": {k: {"t": v[0], "ir": v[1], "f": v[2]} for k, v in PAGINAS.items()},
@@ -371,6 +357,52 @@ def main() -> None:
         if (Path(__file__).parent / solto).exists():
             (saida / solto).write_text((Path(__file__).parent / solto).read_text(encoding="utf-8"), encoding="utf-8")
     print(len(ids), "desenhos;", len(nos), "nós;", sum(f.stat().st_size for f in saida.rglob("*") if f.is_file()) // 1024, "KB")
+
+
+def cantinho(arte: Path) -> None:
+    """O canto de leitura: a sala fica presa em cima, a mesa sobe ou desce com a altura do celular."""
+    quarto = Image.open(FONTE / "cantinho.webp").convert("RGB")
+    quarto.crop((0, 0, 1024, 944)).resize((800, 738), Image.LANCZOS).save(arte / "sala.webp", quality=80, method=4)
+    # A mesa nasceu laranja demais: um pouco do marrom da caixa de sementes por cima.
+    mesa = quarto.crop((0, 948, 1024, 2180)).resize((800, 963), Image.LANCZOS)
+    mesa = Image.blend(mesa, ImageChops.multiply(mesa, Image.new("RGB", mesa.size, (214, 176, 168))), 0.75)
+    # E depois menos avermelhada, da família do marrom das outras telas.
+    h, sat, val = mesa.convert("HSV").split()
+    mesa = Image.merge("HSV", (h.point(lambda v: v + 4 if v < 128 else (v + 4) % 256), sat.point(lambda v: int(v * 0.8)), val.point(lambda v: min(255, int(v * 1.04))))).convert("RGB")
+    mesa.save(arte / "mesa.webp", quality=74, method=4)
+    livro = Image.open(FONTE / "livro_redondo.webp").convert("RGBA").crop((13, 100, 1525, 920))
+    livro.resize((1080, round(820 * 1080 / 1512)), Image.LANCZOS).save(arte / "livro.webp", quality=88, method=4)
+    for lado, x0, x1 in (("e", 128, 768), ("d", 768, 1412)):
+        Image.open(FONTE / "livro_redondo.webp").convert("RGB").crop((x0, 133, x1, 747)).resize((460, 440), Image.LANCZOS).save(arte / f"papel_{lado}.webp", quality=84)
+    # O Tiro que lê: oito poses alinhadas pelas patas, para trocar sem pular.
+    folha = np.array(Image.open(FONTE / "tiro_leitor.webp").convert("RGBA"))
+    rotulos, _n = ndimage.label(folha[:, :, 3] > 24)
+    patas = [(81, 556), (592, 556), (1103, 556), (1614, 556), (81, 1068), (591, 1068), (1104, 1068), (1618, 1068)]
+    fita = Image.new("RGBA", (580 * 8, 480))
+    for k, (x, y) in enumerate(patas):
+        partes = np.unique(rotulos[y - 60:y - 6, x + 20:x + 350])
+        # Cada pose é uma mancha só: a orelha do vizinho não entra no quadro.
+        limpo = folha.copy()
+        limpo[~np.isin(rotulos, partes[partes > 0])] = 0
+        x0, y0 = max(0, x - 102), max(0, y - 472)
+        pose = Image.fromarray(limpo).crop((x0, y0, min(folha.shape[1], x + 478), y))
+        fita.paste(pose, (k * 580 + x0 - (x - 102), 480 - pose.height))
+    fita.resize((330 * 8, 273), Image.LANCZOS).save(arte / "leitor.webp", quality=88, method=4)
+
+
+def pecas_do_jogo(arte: Path) -> None:
+    """As mesmas peças das telas que já estão no jogo: caixa de sementes, cozinha, Álbum, home e Missões."""
+    for peca, arquivo, largura in (("caixa", "horta/box2", 1056), ("disco", "recipe_book/rb_tab", 200), ("disco_on", "recipe_book/rb_tab_on", 240),
+                                   ("bilhete", "kitchen/note", 181), ("sair", "kitchen/tab_out", 150), ("presente", "missions/gift", 150),
+                                   ("brilho", "horta/spark", 66), ("moldura", "home/home_nova_care_frame", 0)):
+        fonte = UI / f"{arquivo}.png"
+        im = Image.open(fonte if fonte.exists() else fonte.with_suffix(".webp")).convert("RGBA")
+        if largura and largura < im.width:
+            im = im.resize((largura, im.height * largura // im.width), Image.LANCZOS)
+        im.save(arte / f"u_{peca}.webp", quality=90)
+    for peca, arquivo, w, h, canto in (("barra", "home/home_tabbar", 366, 81, 0), ("ir", "album/book/boost_go", 150, 40, 24), ("ir_g", "album/book/boost_go", 216, 48, 26)):
+        estica(Image.open(UI / f"{arquivo}.png").convert("RGBA"), w * 3, h * 3, canto * 3).save(arte / f"u_{peca}.webp", quality=90)
+    cabe(Image.open(FONTE / "bloom.png").convert("RGBA"), 96).save(arte / "flor.webp", quality=90)
 
 
 def fonte_css(saida: Path) -> None:

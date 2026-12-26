@@ -3,10 +3,15 @@
 Pedido do Vitor em 25/12/2026: repensar o Caderninho inteiro (o almanaque, com os materiais, as estações e o resto) do
 mesmo jeito que a Mochila foi repensada, com referências de bons codex, animado e fácil de usar.
 
-**Situação:** protótipo tocável mostrado a ele em 25/12/2026, às 18:26 (São Paulo): https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
-Em 25/12, às 23:20, ele respondeu: gostou muito do desenho a lápis que se completa; o livro precisava da madeira do resto do
-jogo; e **prato de cozinha não entra no Caderno**, porque a lista ficaria gigante. O protótipo foi atualizado com isso em
-26/12/2026 e espera o OK dele. A tela do jogo continua a antiga; o que já existe por dentro está em "No jogo".
+**Situação:** é um **protótipo**; a tela do jogo continua a antiga. Endereço: https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
+Só vai para o jogo depois do OK dele, e publicar o jogo pede outro OK.
+
+| Quando (São Paulo) | O que ele disse |
+|---|---|
+| 25/12, 23:20 | Gostou muito do desenho a lápis que se completa (fica). O livro precisava da madeira do jogo. **Prato de cozinha não entra**, porque a lista ficaria gigante |
+| 26/12, 01:57 | A versão com capa de tábuas ainda não era a referência certa: quer mais amadeirado, arredondado, aconchegante, bem animado e bonito, como as telas que já estão no ar |
+
+A terceira versão, de 26/12 às 04:38, responde ao segundo recado e espera a opinião dele.
 
 ## O que estava ruim
 
@@ -39,23 +44,35 @@ jogo; e **prato de cozinha não entra no Caderno**, porque a lista ficaria gigan
 
 ## A ideia
 
-Um caderno de campo de verdade, em tela cheia. **Uma regra só: o que vocês já conhecem é colorido; o que falta está a lápis.**
-Nada fica escondido: tudo que existe está desenhado, dá para tocar e ver de onde vem.
+Um cantinho de leitura na casa da árvore: janela, luzinhas, almofadas, a mesa de madeira e **o Tiro lendo com a pessoa, com as
+patinhas em cima do livro**. **Uma regra só: o que vocês já conhecem é colorido; o que falta está a lápis.** Nada fica
+escondido: tudo que existe está desenhado, dá para tocar e ver de onde vem.
 
-Embaixo, a barra de madeira com quatro bolinhas, igual às outras telas novas: **Mundo · Tiro · Ajuda · Sair**.
+Tudo cabe numa tela, sempre no mesmo lugar, e nada abre por cima:
 
-1. **Abrir.** A capa vira. O que é novo desde a última vez cai na página como figurinha, ganha cor e voa para o lugar dele.
-2. **Mundo.** "Estão pedindo" (até três pedidos abertos, com o rosto de quem pede) e doze lugares, cada um um desenho que
-   ganha cor conforme se conhece: Horta, Receitas, Criações, Lagoa, Bancada, Natureza, Passeios, Vila, Feira, Tesouros,
-   Presentes e Amigos. **Receitas é só uma porta:** abre o Livro de receitas, sem lista nem conta aqui.
-3. **Página do lugar.** O desenho grande, "7 de 13", as coisas em prateleiras de madeira e UM botão laranja ("Ir para a horta"). Passar o dedo de lado vira a folha.
-4. **O caminho.** Tocar numa coisa mostra a linha inteira: o que precisa (tem/precisa), onde se faz e em quanto tempo, a coisa
-   grande no meio e para que serve. Tocar em qualquer vizinho leva o caminho para ele. Um botão laranja leva até lá. Ingrediente mostra só "Cozinhar" no lugar dos pratos.
-5. **Tiro.** Truques (tocou, ele faz), Roupas (tocou, ele veste) e Diário.
-6. **Ajuda.** Seis demonstrações com a mãozinha, em laço, e "Quero fazer!". No lugar da lista de tutoriais.
+| Lugar | O que é |
+|---|---|
+| Alto | O Tiro, que reage e fala num balão curto; três bilhetes no varal com o que estão pedindo e o rosto de quem pede |
+| Meio | O livro redondo aberto, com duas páginas: tudo o que se toca aparece aqui |
+| Embaixo | A caixa de madeira da horta e da cozinha: bolinhas dos lugares e cartões em páginas |
+| Barra | **Mundo · Tiro · Ajuda · Sair**, igual às outras telas novas |
 
-**Madeira:** capa de tábuas com dobradiças, folha com moldura e argolas, cenas em quadrinhos, nomes em plaquinhas e a prateleira da
-Mochila. As peças são as do jogo (`montar.py` diz quais); só a capa e a folha são novas. Sem placa de título no alto.
+1. **Abrir.** O livro fechado sobe para a mesa, abre, e a caixa, a barra e os bilhetes chegam. O que é novo leva a **flor**
+   (`Marks.novelty`, a mesma do resto do jogo); ao tocar, a tinta entra no desenho, a flor cai e a conta do lugar sobe.
+2. **Mundo.** Onze lugares: Horta, Criações, Lagoa, Bancada, Natureza, Passeios, Vila, Feira, Tesouros, Presentes e Amigos. A
+   cena do lugar ocupa as duas páginas e ganha cor conforme se conhece ("5 de 24"), com UM botão laranja ("Ir pescar").
+3. **Uma coisa.** O cartão voa da caixa para a página, a folha vira de verdade, e a página da direita diz de onde vem, o que
+   precisa (tem/precisa), para que serve e leva até lá. Tocar em qualquer desenho pequeno vai para ele. Ingrediente de prato
+   mostra só "Cozinhar"; as receitas continuam no Livro de receitas.
+4. **Tiro.** Truques (ele faz na página e a mãozinha mostra o gesto; os que faltam mostram quem ensina), Roupas ("Vestir": a
+   roupa voa da página para o Tiro e fica nele) e Diário.
+5. **Ajuda.** Seis demonstrações em laço dentro do livro e "Quero fazer!". No lugar da lista de tutoriais.
+
+Passar o dedo no livro vira a folha acompanhando o dedo; passar na caixa troca a página de cartões. Se a tela é baixa, o livro e
+os cartões encolhem juntos, e nada fica atrás da barra. Com "Menos animação" a folha troca direto e as mãozinhas ficam paradas.
+
+**Madeira:** a caixa, a barra, as bolinhas, os cartões e o botão são as peças das telas publicadas (`montar.py` diz quais); só a
+sala, o livro e o Tiro leitor são novos. Sem placa de título no alto.
 
 Textos: nome da coisa, número e um botão. Sem parágrafo.
 
@@ -63,7 +80,7 @@ Textos: nome da coisa, número e um botão. Sem parágrafo.
 
 - O Caderno mostra o catálogo inteiro desde o começo (pedido antigo do Vitor), agora a lápis.
 - Não dá prêmio nem trava nada; "conhecer" é só ter tido a coisa uma vez, contado pelo que o jogo já guarda.
-- Entradas que outras telas usam continuam valendo: `collection:finds` abre Tesouros; `recipes` abre o Livro; `album` abre
+- Entradas que outras telas usam continuam valendo na versão do jogo: `collection:finds` abre Tesouros; `recipes` abre o Livro; `album` abre
   o Álbum; `tutorials` abre Ajuda; `missions` leva à aba Missões.
 
 ## Protótipo
