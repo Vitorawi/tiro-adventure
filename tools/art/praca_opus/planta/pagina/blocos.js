@@ -87,15 +87,8 @@ function borboletas(g, n, raio, cor) {
 const MODELO = {
   fonte(g) {
     const o = new Obra();
-    o.torno([[112, 0], [112, 10], [104, 14], [104, 32], [113, 36], [113, 44], [94, 44], [94, 20]], COR.pedra2, 0, 0);
-    o.torno([[27, 34], [27, 50], [15, 56], [13, 78], [22, 92], [11, 98], [15, 102], [44, 118], [52, 130], [52, 134], [43, 134], [38, 126]], COR.pedra2, 0, 0);
-    o.torno([[12, 128], [8, 146], [22, 154], [22, 158], [7, 160], [7, 164]], COR.pedra2, 0, 0).bola(11, COR.pedra2, 0, 174, 0);
     banco(o, -20, -205, 0); poste(o, 215, -215); poste(o, -215, 215);
-    g.add(o.malha(), disco(95, AGUA, 0, 37, 0), disco(44, AGUA, 0, 130, 0));
-    const an = [];
-    an.push(nuvem(g, new T.IcosahedronGeometry(3.4, 0), "#e6fdff", 150, (h, i, t) => { const j = i % 15, u = (t * .85 + i / 150 * 10) % 1, a = j / 15 * 6.283; const r = 48 + u * 32; h.position.set(Math.cos(a) * r, 134 + 26 * u - 122 * u * u, Math.sin(a) * r); h.scale.setScalar(1.1 - u * .35); }));
-    an.push(nuvem(g, new T.IcosahedronGeometry(3, 0), "#e6fdff", 24, (h, i, t) => { const u = (t * .9 + i / 24) % 1, a = i * 2.4; h.position.set(Math.cos(a) * u * 34, 176 + 90 * u * (1 - u) * 1.6 - 44 * u, Math.sin(a) * u * 34); h.scale.setScalar(1); }));
-    return an;
+    g.add(o.malha()); return []; // a pedra e a água estão em fonte.js
   },
   portao(g) {
     const o = new Obra(), z = 212;

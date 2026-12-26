@@ -47,8 +47,8 @@ const centroVago = () => (H - sobra) / 2;
 let modo = "perto";
 // a tela de abertura: fonte em cima, amigos à direita, portão embaixo
 function primeira() { const [x, y] = naTela(270, 60, 250); alvo.x = x + 20; alvo.y = y + 45; alvo.z = Math.min(W / 850, (H - sobra) / 960); }
-// de perto: a peça da etapa, o ipê com a pedra e a grama em volta
-function perto() { const [x, y] = naTela(-300, 100, 0); alvo.x = x + 14; alvo.y = y + 34; alvo.z = Math.min(1.1, W / 560, (H - sobra) / 830); }
+// de perto: a peça da etapa, a fonte, com o ipê ao lado
+function perto() { alvo.x = -40; alvo.y = 92; alvo.z = Math.min(1.1, W / 460, (H - sobra) / 640); }
 const VISTAS = { perto, primeira, toda: inteira };
 function inteira() { alvo.x = 0; alvo.y = 190; alvo.z = zmin; }
 function verModo(m) { modo = m; escolhido = null; for (const l of LUGARES) l.placa.classList.remove("escolhida"); ficha(); medir(); VISTAS[m](); }
@@ -110,7 +110,7 @@ function vestir(l, anima) {
 // ---------- ficha ----------
 function ficha() {
   const l = escolhido, f = $("ficha"); for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", !l && b.dataset.modo === modo);
-  if (!l) { f.innerHTML = modo === "toda" ? `<p>Sete lugares e dois espaços livres.</p>` : modo === "perto" ? `<p>Toque no ipê e no chão.</p>` : `<p>É assim que a praça abre.</p>`; return; }
+  if (!l) { f.innerHTML = modo === "toda" ? `<p>Sete lugares e dois espaços livres.</p>` : modo === "perto" ? `<p>Toque na água, na pedra e no ipê.</p>` : `<p>É assim que a praça abre.</p>`; return; }
   const d = l.livre ? IDEIAS[l.ideia] : l;
   f.innerHTML = `<div class="linha"><h2>${d.titulo || d.nome}</h2><span class="selo ${l.livre ? "novo" : ""}">${l.livre ? "Livre" : "Capítulo " + l.cap}</span></div><p>${d.texto}</p>`
     + (l.passeios ? `<ul>${l.passeios.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : "") + (d.vivo ? `<p class="vivo">${d.vivo}</p>` : "")
@@ -135,7 +135,7 @@ function rota(de, ate) {
 }
 const ponto = n => ({ x: NOS[n][0], z: NOS[n][1], no: n });
 const tiro = new Bicho(s, "tiro_walk", 78), pos = { x: NOS.a1[0], z: NOS.a1[1], no: "a1" }; let caminho = [], some = 0, olha = false, saida = null;
-tiro.m.renderOrder = 2; const ipe = new Ipe(s, EIXO_X, EIXO_Y, DIR);
+tiro.m.renderOrder = 2; const ipe = new Ipe(s, EIXO_X, EIXO_Y, DIR), fonte = ipe.tanque = new Fonte(s, EIXO_X, EIXO_Y, DIR);
 // no pedaço de perto ele vai até o dedo, dando a volta na fonte
 function chamar(x, z) {
   const q = Math.min(1, 368 / Math.hypot(x, z)); x *= q; z *= q; const m = Math.hypot(x, z); if (m < 165) { x *= 165 / (m || 1); z *= 165 / (m || 1); }
@@ -143,6 +143,11 @@ function chamar(x, z) {
   const dx = x - pos.x, dz = z - pos.z, u = Math.max(0, Math.min(1, -(pos.x * dx + pos.z * dz) / (dx * dx + dz * dz || 1)));
   if (Math.hypot(pos.x + dx * u, pos.z + dz * u) < 150) { const n = Math.ceil(Math.abs(d) / .5); for (let i = 1; i < n; i++) { const c = a + d * i / n; caminho.push({ x: Math.cos(c) * R, z: Math.sin(c) * R }); } }
   caminho.push({ x, z }); pos.no = Object.keys(NOS).filter(n => /^a\d$/.test(n)).sort((p, q) => Math.hypot(NOS[p][0] - x, NOS[p][1] - z) - Math.hypot(NOS[q][0] - x, NOS[q][1] - z))[0];
+}
+// a fonte jorrou alto: se ele está por perto, vem ver
+let festa = 0;
+function festejar() {
+  festa = 1; if (modo !== "perto" || escolhido) return; const m = Math.hypot(pos.x, pos.z) || 1; if (m < 420) chamar(pos.x / m * 168, pos.z / m * 168);
 }
 const FORA = { portao: [580, 912, 0], trilha: [-1370, -290, 0], mirante: [-1050, -1200, 84] };
 function levar(l) {
@@ -154,7 +159,11 @@ function andar(t, dt) {
   tiro.m.visible = tiro.sb.visible = !some;
   if (some) { some -= dt; if (some <= 0) { some = 0; caminho = saida || []; saida = null; } return; }
   const a = caminho[0];
-  if (!a) { tiro.quadro("tiro_proud", 0, olha); tiro.ir(pos.x, altura, pos.z); return; }
+  if (!a) {
+    // o jorro alto deixa ele contente: pula na borda da fonte
+    const pulo = festa > 0 && fonte.jato > .25 ? Math.abs(Math.sin(t * 7.5)) * 20 * Math.min(1, fonte.jato * 1.6) : 0; if (fonte.jato < .2) festa = 0; if (festa) olha = pos.x - pos.z > 0;
+    tiro.quadro("tiro_proud", 0, olha); tiro.ir(pos.x, altura, pos.z, pulo); return;
+  }
   const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), passo = (modo === "perto" ? 190 : 330) * dt, k = Math.min(1, passo / (d || 1));
   pos.x += dx * k; pos.z += dz * k; altura += ((a.sobe || 0) - altura) * k; if (Math.abs(dx - dz) > 2) olha = dx - dz < 0;
   tiro.quadro("tiro_walk", t * (modo === "perto" ? 8 : 11), olha); tiro.ir(pos.x, altura, pos.z);
@@ -180,6 +189,7 @@ function tocar(x, y) {
   for (const l of LUGARES) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 8 && y < c.bottom + 8) return escolher(l); }
   const raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); const p = new T.Vector3(); raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -20), p);
   const [tx, ty] = [(x - W / 2) / vista.z + vista.x, (centroVago() - y) / vista.z + vista.y];
+  const molha = vista.z > .3 && fonte.acertou(tx, ty); if (molha) { fonte.tocar(molha); if (molha === "alto") festejar(); return; }
   if (vista.z > .3 && ipe.acertou(tx, ty)) return ipe.sacudir();
   if (modo === "perto" && !escolhido) { ipe.espalhar(p.x, p.z, 85, 120); if (Math.hypot(p.x, p.z) < 520) chamar(p.x, p.z); return; }
   const l = LUGARES.map(l => [Math.hypot(l.x - p.x, l.z - p.z), l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 290 && l[1] !== escolhido ? l[1] : null);
@@ -202,7 +212,7 @@ function desenhar(t, dt, mostra = true) {
   }
   if (!quieto || !t) for (const p of cenario) p(t, dt);
   if (nasce) r.shadowMap.needsUpdate = true;
-  const px = pos.x, pz = pos.z; andar(t, dt); ipe.passo(quieto ? 0 : dt, { x: pos.x, z: pos.z, anda: Math.hypot(pos.x - px, pos.z - pz) > .2 });
+  const px = pos.x, pz = pos.z; andar(t, dt); const eu = { x: pos.x, z: pos.z, anda: Math.hypot(pos.x - px, pos.z - pz) > .2 }; ipe.passo(quieto ? 0 : dt, eu); fonte.passo(quieto ? 0 : dt, eu);
   const q = ipe.sombraEm(pos.x, pos.z); tiro.m.material.color.setRGB(1 - .38 * q, 1 - .46 * q, 1 - .34 * q); if (mostra) r.render(s, cam);
 }
 medir(); ficha(); medir(); perto(); Object.assign(vista, alvo);

@@ -116,8 +116,8 @@ ideia e os botões Primeira tela e Praça toda. Fluidez no iPhone não medida.
 Cada etapa troca um bloco da maquete por arte viva, no mesmo link. Ele vê o desenho e o movimento, experimenta no
 iPhone e só então começa a próxima. Por enquanto sem Nina e sem amigos. Para o jogo só depois do conjunto aprovado.
 
-1. **Ipê e chão** (feita, esperando a opinião dele)
-2. Fonte
+1. **Ipê e chão** (feita; ele respondeu "Continua")
+2. **Fonte** (feita, esperando a opinião dele)
 3. Portão
 4. Banco, postes, flores e a noite
 5. Tudo junto, com o Tiro andando na tela inteira
@@ -131,3 +131,13 @@ borboletas. Tocar no ipê sacode; tocar no chão chama o Tiro e levanta as péta
 
 Conferido em Chrome no tamanho de celular (390×844 e 360×640), sem erro. A conta do movimento leva meio milésimo de
 segundo por quadro; o desenho no iPhone não foi medido. `ver.js` agora usa sorteio fixo, para as fotos saírem iguais.
+
+**Etapa 2.** 5 créditos (63 nesta conversa). Um desenho só de pedra, sem água (`fonte/fonte_iso.webp`), recorte e máscaras da
+água em `planta/preparar_fonte.py`, vida em `planta/pagina/fonte.js`: jorro no alto, 13 fios que transbordam da taça e
+balançam no vento, ondinhas onde cada fio cai, luz do sol na água, reflexo da coluna, gotas, sombra do ipê na pedra. As pétalas
+que caem do ipê dentro do tanque passam a boiar. Quatro passarinhos andam na borda, bicam, cochilam, fogem do toque e do Tiro
+e voltam. Tocar na água faz onda e respingo; tocar na pedra faz o jorro subir, e o Tiro vem pular perto. O passarinho reusa os
+quadros da primeira prévia. A página abre em "De perto".
+
+Conferido em Chrome no tamanho de celular (390×844, 360×780 e 360×640), sem erro. A conta do movimento, com o ipê junto, leva
+0,7 milésimo de segundo por quadro; o desenho no iPhone não foi medido.

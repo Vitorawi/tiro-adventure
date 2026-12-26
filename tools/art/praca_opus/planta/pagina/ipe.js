@@ -145,14 +145,14 @@ function chaoDeArte(s) {
 
 // ---------- lote de plaquinhas: muitos desenhos soltos numa malha só ----------
 class Lote {
-  constructor(max, ordem) {
-    this.n = 0; const g = this.g = new T.BufferGeometry(), ix = new Uint16Array(max * 6);
+  constructor(max, ordem, arte = Lote.ipe ||= { tex: ARTE.atlas, q: IPE.q, tam: IPE.tam }) {
+    this.n = 0; this.arte = arte; const g = this.g = new T.BufferGeometry(), ix = new Uint16Array(max * 6);
     this.p = new Float32Array(max * 12); this.u = new Float32Array(max * 8); this.c = new Float32Array(max * 16);
     for (let i = 0; i < max; i++) ix.set([0, 2, 1, 2, 3, 1].map(k => i * 4 + k), i * 6);
     g.setAttribute("position", new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute("uv", new T.BufferAttribute(this.u, 2).setUsage(T.DynamicDrawUsage));
     g.setAttribute("cor", new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage)); g.setIndex(new T.BufferAttribute(ix, 1));
-    this.m = new T.Mesh(g, Lote.mat ||= new T.ShaderMaterial({
-      uniforms: { ...LUZ, tex: { value: ARTE.atlas } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+    this.m = new T.Mesh(g, arte.mat ||= new T.ShaderMaterial({
+      uniforms: { ...LUZ, tex: { value: arte.tex } }, transparent: true, depthWrite: false, side: T.DoubleSide,
       vertexShader: `attribute vec4 cor; varying vec2 vUv; varying vec4 vC; varying vec3 vM; void main(){ vUv=uv; vC=cor; vM=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
       // cor.r > 1 marca o que fica no chão e recebe a sombra da copa
       fragmentShader: `uniform sampler2D tex; varying vec2 vUv; varying vec4 vC; varying vec3 vM; ${GLSL_LUZ}
@@ -163,12 +163,12 @@ class Lote {
   // quatro cantos: cima-esq, cima-dir, baixo-esq, baixo-dir
   canto(i, x, y, z) { const k = (this.n * 4 + i) * 3; this.p[k] = x; this.p[k + 1] = y; this.p[k + 2] = z; }
   fecha(nome, r, g, b, a, chao, vira) {
-    const q = IPE.q[nome], [w, h] = IPE.tam, k = this.n * 8, x0 = q[0] / w, x1 = (q[0] + q[2]) / w, y0 = 1 - q[1] / h, y1 = 1 - (q[1] + q[3]) / h, e = vira ? x1 : x0, d = vira ? x0 : x1;
+    const q = this.arte.q[nome], [w, h] = this.arte.tam, k = this.n * 8, x0 = q[0] / w, x1 = (q[0] + q[2]) / w, y0 = 1 - q[1] / h, y1 = 1 - (q[1] + q[3]) / h, e = vira ? x1 : x0, d = vira ? x0 : x1;
     this.u.set([e, y0, d, y0, e, y1, d, y1], k); for (let i = 0; i < 4; i++) this.c.set([r + (chao ? 2 : 0), g, b, a], this.n * 16 + i * 4); this.n++;
   }
   // virada para a câmera; (ax, ay) é o ponto do desenho que fica preso; "tomba" empurra o alto de lado
   plaquinha(x, y, z, nome, w, giro = 0, ax = .5, ay = 1, tomba = 0, luz = 1, a = 1, chao = false, achata = 1, vira = false) {
-    const q = IPE.q[nome], h = w * q[3] / q[2], c = Math.cos(giro), s = Math.sin(giro), X = Lote.X, Y = Lote.Y;
+    const q = this.arte.q[nome], h = w * q[3] / q[2], c = Math.cos(giro), s = Math.sin(giro), X = Lote.X, Y = Lote.Y;
     for (let i = 0; i < 4; i++) {
       const u = i % 2, v = i >> 1; let dx = (u - ax) * w * achata + (v ? 0 : tomba), dy = (ay - v) * h; const ex = dx * c - dy * s, ey = dx * s + dy * c;
       this.canto(i, x + X.x * ex + Y.x * ey, y + X.y * ex + Y.y * ey, z + X.z * ex + Y.z * ey);
@@ -176,7 +176,7 @@ class Lote {
     this.fecha(nome, luz, luz, luz, a, chao, vira);
   }
   deitada(x, y, z, nome, w, giro, luz = 1, a = 1, preta = false) {
-    const q = IPE.q[nome], h = w * q[3] / q[2], c = Math.cos(giro), s = Math.sin(giro);
+    const q = this.arte.q[nome], h = w * q[3] / q[2], c = Math.cos(giro), s = Math.sin(giro);
     for (let i = 0; i < 4; i++) { const dx = (i % 2 - .5) * w, dz = ((i >> 1) - .5) * h; this.canto(i, x + dx * c - dz * s, y, z + dx * s + dz * c); }
     preta ? this.fecha(nome, .28, .12, .10, a, false) : this.fecha(nome, luz, luz, luz, a, true);
   }
@@ -228,6 +228,7 @@ class Ipe {
     for (let i = 0; i < 210; i++) por(-1440 + sorte() * 2300, -1400 + sorte() * 2250, 34 + sorte() * 26, i % 17 === 0 ? "musgo" : i % 23 === 0 ? "pedrinhas" : undefined);
     this.matos.sort((a, b) => a.x + a.z - b.x - b.z);
   }
+  // o que cai na água da fonte (ipe.tanque) fica boiando lá
   pousar(x, z, n) {
     const r = Math.hypot(x, z); if (r < 128 || x < -1300 || x > 820 || z > 820 || z < -1200) return;
     const s = Math.random(); this.noChao.push({ x, z, y: 2 + Math.random() * .8, n: n || (s < .72 ? PETALAS[Math.floor(Math.random() * 6)] : s < .95 ? FLORES[Math.floor(Math.random() * 3)] : FOLHAS[Math.floor(Math.random() * 3)]), g: acaso(0, 6.283), a: 0 }); if (this.noChao.length > 330) this.noChao.shift();
@@ -278,6 +279,7 @@ class Ipe {
       const q = this.noAr[i], v = V.em((q.x - q.z) * .707); q.t += dt; const alto = Math.min(1, q.y / 60 + .25), solta = 1 - Math.exp(-dt * 1.7);
       q.vx += (X.x * v * 95 * alto + Math.cos(q.t * q.w) * 26 - q.vx) * solta; q.vz += (X.z * v * 95 * alto + Math.sin(q.t * q.w * .8) * 26 - q.vz) * solta; q.vy += (-46 - Math.cos(q.t * q.w * 1.3) * 20 + v * 12 - q.vy) * solta;
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += dt * q.w * .8;
+      if (this.tanque && q.vy < 0 && this.tanque.pega(q)) { this.noAr.splice(i, 1); continue; }
       if (q.y <= 3 && q.vy < 0) { this.noAr.splice(i, 1); this.pousar(q.x, q.z, q.n); const u = this.noChao[this.noChao.length - 1]; if (u && u.x === q.x) { u.g = q.r; u.a = 1; } continue; }
       const flor = q.n[0] === "f" && q.n[1] === "l", w = flor ? 20 : 15, ac = .35 + .65 * Math.abs(Math.cos(q.t * q.w * 1.1));
       if (q.y < 130) R.deitada(q.x + q.y * 1.305, 1.8, q.z + q.y * .286, q.n, w * ac, q.r, 1, .30 * (1 - q.y / 130), true);
