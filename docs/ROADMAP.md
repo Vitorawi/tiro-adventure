@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Farejar, alfinete e "coisa nova" (26/12/2026, pronto na branch `claude/project-thread-blhg06`, falta o OK do Vitor para publicar).** Montinho grande com terra que se mexe e cheiro subindo; o Tiro corre até ele, cava, o achado sai do buraco com raios e ganha um balão com o nome. Uma flor no lugar de todo círculo amarelo de novidade, um alfinete azul para "é aqui" e o balãozinho verde nas obras. Peças comuns em `Marks`. Pendente: ver no iPhone.
+**Farejar, alfinete e "coisa nova" (26/12/2026, pronto na branch `claude/project-thread-blhg06`, falta o OK do Vitor para publicar).** Montinho de terra fofa, baixinho e com a patinha marcada (a primeira versão, grande e acesa, parecia um vulcão), com cheiro subindo; o Tiro corre até ele, cava, o achado sai do buraco com raios e ganha um balão com o nome. Uma flor no lugar de todo círculo amarelo de novidade, um alfinete azul para "é aqui" e o balãozinho verde nas obras. Peças comuns em `Marks`. Pendente: ver no iPhone.
 
 **Casa sem a caixinha da chegada (25/12/2026, publicado a pedido do Vitor).** Pedido do Vitor: a caixinha não fica na Casa, e tocar nela abria o Álbum sem ele querer. Saiu do chão e da prateleira de lembranças (`house.json`, `rooms/house.json` pelo `tools/build_house.py`, `HouseUi`). A cena da chegada, o contador `arrival_box`, o Álbum e os saves não mudaram; na noite da caminha a fala agora é "Dormiu na caminha!".
 

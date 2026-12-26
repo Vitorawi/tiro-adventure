@@ -1,6 +1,7 @@
 class_name DigSite
 extends Node2D
-## O montinho do faro, grande e vivo: a terra respira, a luz sai pela rachadura e o cheiro sobe em fitas.
+## O montinho do faro: terra fofa e baixinha, com a patinha do Tiro, que respira enquanto o cheiro sobe em fitas.
+## Fica um pouco maior que o Tiro e nada nele acende por dentro: grande e com luz, parecia um vulcão (Vitor, 26/12/2026).
 ## No toque, o Tiro corre até ele e cava: a terra voa, o buraco abre e o achado sai lá de dentro.
 ## Só mostra: quem dá o achado é o `GameState.dig`, ANTES da dança. `done` avisa a hora de ele voar para a Mochila.
 ## Medidas em pixels de tela no enquadramento inicial da sala (a sala põe a escala do nó); a origem é o chão.
@@ -9,19 +10,21 @@ signal done(at: Vector2)  # ponto da sala onde o achado está quando a dança ac
 
 enum Step { WAIT, CALLED, DIGGING, SHOWING, CLOSING }
 
-const WIDTH := 98.0
-const ART := {"mound": Vector2(326, 216), "mound_half": Vector2(326, 236), "hole": Vector2(326, 217)}
-const FOOT := {"mound": 196.0, "mound_half": 214.0, "hole": 196.0}  # a linha do chão em cada desenho
-const CRACK := Vector2(2.0, -40.0)
-const SIDE := 54.0  # onde o Tiro para, ao lado da terra
-const REACH := 50.0  # raio do toque
+const WIDTH := 62.0
+const ART := {"mound": Vector2(206, 100), "mound_half": Vector2(206, 104), "hole": Vector2(206, 102)}
+const FOOT := {"mound": 84.0, "mound_half": 86.0, "hole": 78.0}  # a linha do chão em cada desenho
+const MIDDLE := {"mound": 100.0, "mound_half": 105.0, "hole": 122.0}  # o meio da terra (no buraco, o meio dele)
+const TOP := Vector2(0.0, -20.0)  # de onde saem o cheiro e a terra
+const SIDE := 38.0  # onde o Tiro para, ao lado da terra
+const REACH := 38.0  # raio do toque
 const CALL_LIMIT := 3.4  # se ele não chegar, a terra se abre assim mesmo
+const CLOD_TINT := Color(1.4, 1.35, 1.3)  # os torrões na cor clara da terra nova
 const HALF_AT := 0.55
 const HOLE_AT := 1.2
 const SHOW := 1.05
 const CLOSE := 2.6
-const RISE := 74.0
-const ITEM := 60.0
+const RISE := 66.0
+const ITEM := 54.0
 
 var step := Step.WAIT
 var facing := 1.0  # lado em que o Tiro está (a fita do cheiro se enrola para lá)
@@ -66,7 +69,7 @@ func side_point(side: float) -> Vector2:
 
 
 func touched(point: Vector2, zoom: float) -> bool:
-	var middle := position + Vector2(0.0, -26.0) * scale
+	var middle := position + Vector2(0.0, -14.0) * scale
 	return point.distance_to(middle) <= maxf(REACH * scale.x, 40.0 / maxf(zoom, 0.01))
 
 
@@ -103,7 +106,7 @@ func _set_piece(piece: String) -> void:
 	_piece = piece
 	_pop = 0.0 if piece != "mound" else 1.0
 	_mound.texture = Marks.art(piece)
-	_mound.offset = Vector2(-ART[piece].x / 2.0, -FOOT[piece])
+	_mound.offset = Vector2(-MIDDLE[piece], -FOOT[piece])
 	_mound.scale = Vector2.ONE * WIDTH / ART[piece].x
 
 
@@ -193,10 +196,10 @@ func _throw(count: int) -> void:
 		# A terra sai para o lado de fora do Tiro, em leque; um pouco cai em volta.
 		var away := -facing if randf() < 0.72 else facing
 		_clods.append({
-			"at": CRACK + Vector2(randf_range(-16, 16), randf_range(6, 16)),
-			"speed": Vector2(away * randf_range(25, 125), -randf_range(120, 265)),
-			"floor": randf_range(-4.0, 16.0), "turn": randf() * TAU, "spin": randf_range(-9, 9),
-			"px": randf_range(8, 17), "age": 0.0, "life": randf_range(0.8, 1.25), "big": randf() < 0.3})
+			"at": TOP + Vector2(randf_range(-11, 11), randf_range(4, 11)),
+			"speed": Vector2(away * randf_range(20, 95), -randf_range(105, 225)),
+			"floor": randf_range(-3.0, 11.0), "turn": randf() * TAU, "spin": randf_range(-9, 9),
+			"px": randf_range(5, 11), "age": 0.0, "life": randf_range(0.8, 1.25), "big": randf() < 0.3})
 
 
 func _finish() -> void:
@@ -212,7 +215,7 @@ func _finish() -> void:
 
 func _item_at(u: float) -> Vector2:
 	var up := 1.0 - pow(1.0 - u, 3.0)
-	return Vector2(0.0, -18.0 - RISE * up)
+	return Vector2(0.0, -10.0 - RISE * up)
 
 
 func _draw_ground() -> void:
@@ -221,29 +224,29 @@ func _draw_ground() -> void:
 	_ground.draw_set_transform(Vector2.ZERO)
 	if step != Step.WAIT:
 		return
-	# A luz chama de longe: uma argola clara sai do montinho de tempos em tempos.
-	Marks.glow(_ground, Vector2(0, -12), Vector2(WIDTH * 0.72, WIDTH * 0.42), Color(Marks.LIGHT, 0.32 + 0.14 * sin(_time * 2.4)))
+	# Chama de longe: uma argola clara sai do montinho de tempos em tempos.
+	Marks.glow(_ground, Vector2(0, -6), Vector2(WIDTH * 0.72, WIDTH * 0.4), Color(Marks.LIGHT, 0.2 + 0.1 * sin(_time * 2.4)))
 	var u := fmod(_time, 2.6) / 1.3
 	if u < 1.0:
-		Marks.ripple(_ground, Vector2(0, 0), lerpf(WIDTH * 0.42, WIDTH * 0.85, 1.0 - pow(1.0 - u, 2.0)), Color(1.0, 0.97, 0.82, 0.85 * (1.0 - u)), lerpf(5.0, 1.5, u))
+		Marks.ripple(_ground, Vector2(0, 0), lerpf(WIDTH * 0.45, WIDTH * 0.95, 1.0 - pow(1.0 - u, 2.0)), Color(1.0, 0.97, 0.82, 0.85 * (1.0 - u)), lerpf(5.0, 1.5, u))
 
 
 func _draw_front() -> void:
 	if step == Step.WAIT:
 		for i in 3:
 			var age := fmod(_time / 3.3 + i / 3.0, 1.0)
-			Marks.scent(_front, CRACK + Vector2((i - 1) * 13.0, 2.0), 66.0 + 8.0 * (i % 2), 9.0, age, _time + i * 2.1, facing if i != 1 else -facing)
+			Marks.scent(_front, TOP + Vector2((i - 1) * 11.0, 2.0), 52.0 + 8.0 * (i % 2), 7.0, age, _time + i * 2.1, facing if i != 1 else -facing)
 		for i in 3:
 			var turn := fmod(_time * 0.5 + i * 0.34, 1.0)
 			var shine := sin(clampf(turn * 2.0, 0.0, 1.0) * PI)
-			Marks.glint(_front, CRACK + Vector2([-24.0, 20.0, 2.0][i], [10.0, 4.0, -14.0][i]), 8.0 * shine, Color(1, 1, 1, shine))
+			Marks.glint(_front, TOP + Vector2([-18.0, 17.0, 1.0][i], [8.0, 5.0, -6.0][i]), 6.0 * shine, Color(1, 1, 1, shine))
 	if step == Step.SHOWING:
 		_draw_find()
 	for clod: Dictionary in _clods:
 		var fade := 1.0 - smoothstep(clod.life - 0.3, clod.life, clod.age)
 		_front.draw_set_transform(clod.at, clod.turn, Vector2.ONE)
 		var px: float = clod.px
-		_front.draw_texture_rect(Marks.art("clod" if clod.big else "clod_small"), Rect2(-px / 2.0, -px / 2.0, px, px * 0.88), false, Color(1, 1, 1, fade))
+		_front.draw_texture_rect(Marks.art("clod" if clod.big else "clod_small"), Rect2(-px / 2.0, -px / 2.0, px, px * 0.88), false, Color(CLOD_TINT, fade))
 	_front.draw_set_transform(Vector2.ZERO)
 
 
@@ -252,14 +255,14 @@ func _draw_find() -> void:
 	var u := clampf(_at / 0.42, 0.0, 1.0)
 	var at := _item_at(u) + Vector2(0.0, sin(_time * 4.0) * 1.5)
 	var grow := 0.35 + 0.65 * u + 0.22 * sin(u * PI)
-	var side := 150.0 * grow
+	var side := 128.0 * grow
 	Marks.glow(_front, at, Vector2.ONE * 52.0 * grow, Color(Marks.LIGHT, 0.5 * u))
 	_front.draw_set_transform(at, _time * 0.9, Vector2.ONE)
 	_front.draw_texture_rect(_rays, Rect2(-side / 2.0, -side / 2.0, side, side), false, Color(1.0, 0.95, 0.7, 0.9 * u))
 	var shown := mini(_icons.size(), 3)
 	for i in range(shown - 1, -1, -1):
 		# O principal no meio; os outros aparecem menores, um de cada lado.
-		var aside := Vector2.ZERO if i == 0 else Vector2(38.0 if i == 1 else -38.0, 12.0) * u
+		var aside := Vector2.ZERO if i == 0 else Vector2(34.0 if i == 1 else -34.0, 12.0) * u
 		var px := ITEM * grow * (1.0 if i == 0 else 0.62)
 		var icon := _icons[i]
 		_front.texture_filter = UiKit.filter_for(icon) if i == 0 else _front.texture_filter

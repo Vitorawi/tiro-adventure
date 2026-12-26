@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Recorta as folhas das marcas (novidade, alfinete, farejar) para game/assets/sprites/ui/marks/.
 
-Fontes do Scenario em tools/art/marcas/fonte/ (grade 3x3, fundo transparente). Cada peça sai do tamanho
+Fontes do Scenario em tools/art/marcas/fonte/ (grade 3x3, menos `terra_1`, uma fileira de três; fundo transparente). Cada peça sai do tamanho
 em que é usada, com 3 px de folga; `python3 tools/marcas_art.py` e depois `--import` no Godot.
 """
 from pathlib import Path
@@ -23,9 +23,9 @@ PIECES = {
     "bud": ("marcas_1", 2, 1, 160),
     "petal": ("marcas_1", 0, 2, 72),
     "paw": ("marcas_1", 2, 2, 120),
-    "mound": ("farejar_1", 0, 0, 320),
-    "mound_half": ("farejar_1", 1, 0, 320),
-    "hole": ("farejar_1", 2, 0, 320),
+    "mound": ("terra_1", 0, 0, 200),
+    "mound_half": ("terra_1", 1, 0, 200),
+    "hole": ("terra_1", 2, 0, 200),
     "clod": ("farejar_1", 0, 1, 72),
     "clod_small": ("farejar_1", 1, 1, 48),
     "scent": ("farejar_1", 0, 2, 200),
@@ -34,9 +34,11 @@ PIECES = {
 }
 # Só o maior pedaço da célula (as três pedrinhas de terra viram uma).
 ONE = {"clod_small", "scent", "paw_print"}
+# Linhas de cada folha (a da terra é uma fileira só).
+ROWS = {"terra_1": 1}
 
 
-def cell(sheet: np.ndarray, col: int, row: int) -> np.ndarray:
+def cell(sheet: np.ndarray, col: int, row: int, rows: int = 3) -> np.ndarray:
     """A célula inteira, com os pedaços cujo centro cai nela (o desenho pode passar um pouco da linha)."""
     h, w = sheet.shape[:2]
     labels, count = ndimage.label(sheet[..., 3] > 24)
@@ -44,7 +46,7 @@ def cell(sheet: np.ndarray, col: int, row: int) -> np.ndarray:
     if count == 0:
         return out
     centers = ndimage.center_of_mass(np.ones_like(labels), labels, range(1, count + 1))
-    keep = [i + 1 for i, (y, x) in enumerate(centers) if int(x * 3 / w) == col and int(y * 3 / h) == row]
+    keep = [i + 1 for i, (y, x) in enumerate(centers) if int(x * 3 / w) == col and int(y * rows / h) == row]
     mask = np.isin(labels, keep)
     grown = ndimage.binary_dilation(mask, iterations=6)
     others = ndimage.binary_dilation((labels > 0) & ~mask, iterations=1)
@@ -66,7 +68,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     sheets = {n: np.array(Image.open(SRC / f"{n}.png").convert("RGBA")) for n in {p[0] for p in PIECES.values()}}
     for name, (sheet, col, row, px) in PIECES.items():
-        piece = cell(sheets[sheet], col, row)
+        piece = cell(sheets[sheet], col, row, ROWS.get(sheet, 3))
         if name in ONE:
             piece = biggest(piece)
         solid = piece[..., 3] > 24

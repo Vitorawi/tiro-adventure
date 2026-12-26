@@ -1984,7 +1984,7 @@ func point_at(action: String, seconds: float = 5.0) -> bool:
 	if action == "find":
 		_refresh_find()
 		if is_instance_valid(_dig_spot):
-			anchor = _dig_spot.position + Vector2(0.0, -62.0) * _dig_spot.scale  # acima da terra, sem tapar a luz
+			anchor = _dig_spot.position + Vector2(0.0, -34.0) * _dig_spot.scale  # logo acima da terra, sem tapar a patinha
 	if action == "dog" and is_instance_valid(_dog):
 		anchor = _dog.call("head_point") if _dog.has_method("head_point") else _dog.position - Vector2(0.0, 52.0 * _dog.scale.y)
 	for npc: NpcWorld in _npcs:
@@ -3848,7 +3848,7 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 	if kind == "dig":
 		# Montinho do faro (DigSpot): a mão do tutorial aponta para ele.
 		if is_instance_valid(_dig_spot) and is_visible_in_tree():
-			var mound := world_to_screen(_dig_spot.position + Vector2(0.0, -24.0) * _dig_spot.scale)
+			var mound := world_to_screen(_dig_spot.position + Vector2(0.0, -14.0) * _dig_spot.scale)
 			if get_global_rect().grow(-24).has_point(mound):
 				return Rect2(mound - Vector2(44, 40), Vector2(88, 80))
 		return Rect2()
