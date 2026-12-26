@@ -3,8 +3,7 @@
 Pedido do Vitor em 25/12/2026: repensar o Caderninho inteiro (o almanaque, com os materiais, as estações e o resto) do
 mesmo jeito que a Mochila foi repensada, com referências de bons codex, animado e fácil de usar.
 
-**Situação:** aprovado em 26/12/2026 e **pronto no jogo, só na branch** `claude/project-thread-9z5tum`. Publicar pede outro
-OK. Protótipo que ele aprovou: https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
+**Situação:** aprovado e **publicado** em 26/12/2026, com o OK do Vitor (para voltar: `5707a024`). Protótipo que ele aprovou: https://claude.ai/artifact/3mkKqFTXNteF3nYWsi5cq5.
 
 | Quando (São Paulo) | O que ele disse |
 |---|---|
