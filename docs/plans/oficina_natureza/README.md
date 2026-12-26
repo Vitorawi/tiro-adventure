@@ -3,7 +3,7 @@
 Pedido do Vitor (25/12/2026): repensar a tela da Natureza (pegar madeira e o resto) e a da bancada, e fazer da bancada o
 **padrão de tudo que é construir** (bancada, ateliê, costura, moinho, queijaria, liquidificador).
 
-**Situação (26/12/2026):** a bancada foi aprovada e está no jogo, na branch, sem publicar (`WorkshopPanel`; ver o fim do CLAUDE.md).
+**Situação (26/12/2026):** a bancada foi aprovada e publicada a pedido dele (`WorkshopPanel`; ver o fim do CLAUDE.md).
 A Natureza (castores) está só no protótipo e **parada a pedido do Vitor**, que não tem certeza se gostou. No protótipo v2 ela é um
 menu sobre o mapa (`prototipo/natureza.js`), não mais a janela da oficina nem um lugar em que se entra.
 
