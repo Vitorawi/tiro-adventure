@@ -62,6 +62,8 @@ var album_sleep_spot: String:
 var album_water_drag: bool = false
 ## Economia protegida: revisão, piso legado de capacidade, presentes a guardar e recompensas já pagas.
 var economy := EconomyState.new()
+## O que o Caderno do Tiro já conhece e já mostrou.
+var notebook := NotebookState.new()
 ## Prêmios que esperam o toque (missões, Hoje, caixinha...) e novidades por anunciar ("chapter:N", "step:<passo>" ou
 ## chave de `news.text`).
 var prizes := PrizeQueue.new()
@@ -133,6 +135,8 @@ func reset() -> void:
 	dog = DogState.new()
 	dog.setup(now())
 	inventory = Inventory.new()
+	notebook = NotebookState.new()
+	inventory.met = notebook.met
 	var start_items: Dictionary = Database.start.get("inventory", {})
 	for id: String in start_items:
 		inventory.add(id, int(start_items[id]))
@@ -11550,6 +11554,7 @@ func to_dict() -> Dictionary:
 		"park": park.to_dict(),
 		"album": album.to_dict(),
 		"economy": economy.to_dict(),
+		"notebook": notebook.to_dict(),
 		"prizes": prizes.to_array(),
 		"news": news.duplicate(),
 	}
@@ -11633,6 +11638,11 @@ func from_dict(data: Dictionary) -> void:
 	news.assign(data.get("news", []))
 	_news_signature = ""
 	_news_muted = false
+	notebook = NotebookState.new()
+	notebook.from_dict(data.get("notebook", {}))
+	inventory.met = notebook.met
+	for item: String in inventory.counts:
+		if not item.begins_with(DishRules.PREFIX): notebook.met[item] = true
 	_seed_mastery()
 	_migrate_leash_training()
 	_migrate_yard_objects()
@@ -11661,7 +11671,23 @@ func from_dict(data: Dictionary) -> void:
 	return_due_walk(false)
 	_auto_store_baggage()
 	_settle_fishing_on_load()
+	if not data.has("notebook"):
+		_seed_notebook()
 	_changed()
+
+
+## Save de antes do Caderno do Tiro: conhece o que os contadores provam que já passou pela mão, e nada disso vira novidade.
+func _seed_notebook() -> void:
+	for id: String in Database.items:
+		if id.begins_with(DishRules.PREFIX):
+			continue
+		for kind: String in ["produce", "harvest", "find_item", "walk_item", "fish", "bought", "feed", "cart_item", "orchard"]:
+			if progress.stat("%s:%s" % [kind, id]) > 0:
+				notebook.met[id] = true
+				break
+		if progress.seen.has("ui:bag:" + id) or growth.delivered.values().any(func(given: Dictionary) -> bool: return given.has(id)):
+			notebook.met[id] = true
+	notebook.quiet = true
 
 
 func _ensure_stations() -> void:

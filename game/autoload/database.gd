@@ -27,6 +27,7 @@ var quests: Dictionary = {}
 var week_tutorials: Array = []
 var week_story: Dictionary = {}
 var week_routine: Dictionary = {}
+var codex: Dictionary = {}  # Caderno do Tiro: os lugares, os grupos, quem dá e as falas
 var npcs: Dictionary = {}
 var collections: Dictionary = {}
 ## Mundos (casa, sítio, vila...): lugares, personagens e requisitos (data/worlds.json).
@@ -634,6 +635,7 @@ func _init() -> void:
 	week_tutorials = _load("res://data/week_tutorials.json").get("tutorials", [])
 	week_story = _load("res://data/week_story.json")
 	week_routine = _load("res://data/week_routine.json")
+	codex = _load("res://data/codex.json")
 	npcs = _load("res://data/npcs.json")
 	collections = _load("res://data/collections.json")
 	worlds = _load("res://data/worlds.json")

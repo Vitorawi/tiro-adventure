@@ -1,0 +1,526 @@
+{
+  "schema": 1,
+  "places": [
+    {
+      "id": "horta",
+      "name": "Horta",
+      "icon": "mission:sprout",
+      "go": {
+        "text": "Ir à horta",
+        "to": {
+          "world": "farm",
+          "place": "plots"
+        }
+      },
+      "groups": [
+        {
+          "name": "Canteiros",
+          "items": ["carrot", "potato", "pumpkin", "zucchini", "corn", "wheat", "strawberry", "watermelon", "sweet_potato"]
+        },
+        {
+          "name": "Pomar e estufa",
+          "items": ["apple", "banana", "herbs", "blueberry"]
+        }
+      ]
+    },
+    {
+      "id": "criacoes",
+      "name": "Criações",
+      "icon": "mission:coop",
+      "go": {
+        "text": "Ver os bichos",
+        "to": {
+          "world": "farm",
+          "place": "chicken_coop"
+        }
+      },
+      "groups": [
+        {
+          "name": "Galinheiro",
+          "items": ["egg", "&chicken_white", "&chicken_brown", "&chicken_black"]
+        },
+        {
+          "name": "Curral",
+          "items": ["milk", "&cow_white", "&cow_brown", "&cow_spotted"]
+        }
+      ]
+    },
+    {
+      "id": "lagoa",
+      "name": "Lagoa",
+      "icon": "mission:pond",
+      "go": {
+        "text": "Ir pescar",
+        "to": {
+          "world": "farm",
+          "place": "fishing"
+        }
+      },
+      "groups": [
+        {
+          "name": "No raso",
+          "fish": "raso",
+          "items": []
+        },
+        {
+          "name": "No meio",
+          "fish": "meio",
+          "items": []
+        },
+        {
+          "name": "No fundo",
+          "fish": "fundo",
+          "items": []
+        },
+        {
+          "name": "Iscas e linha",
+          "items": ["bait_worm", "bait_dough", "bait_lure", "golden_worm", "fishing_line"]
+        }
+      ]
+    },
+    {
+      "id": "bancada",
+      "name": "Bancada",
+      "icon": "mission:workbench",
+      "go": {
+        "text": "Ir à bancada",
+        "to": {
+          "world": "farm",
+          "place": "workbench"
+        },
+        "buy": "workbench"
+      },
+      "groups": [
+        {
+          "name": "Bancada",
+          "items": ["plank", "brick", "stick", "crate", "stool", "birdhouse", "garden_fence", "braided_toy", "stick_chew", "soft_brush", "lantern"]
+        }
+      ]
+    },
+    {
+      "id": "natureza",
+      "name": "Natureza",
+      "icon": "item:wood",
+      "go": {
+        "text": "Ir buscar",
+        "to": {
+          "world": "nature",
+          "place": "trees"
+        }
+      },
+      "groups": [
+        {
+          "name": "Natureza",
+          "items": ["wood", "hardwood", "stone", "copper", "crystal", "fiber"]
+        }
+      ]
+    },
+    {
+      "id": "passeios",
+      "name": "Passeios",
+      "icon": "mission:leash",
+      "go": {
+        "text": "Ir passear",
+        "to": {
+          "world": "park",
+          "place": "walk"
+        }
+      },
+      "groups": [
+        {
+          "name": "Passeios",
+          "items": ["ribbon", "wildflower", "color_button", "yarn", "smooth_pebble", "river_shell", "wild_mint", "bird_feather", "golden_leaf", "moon_pebble"]
+        }
+      ]
+    },
+    {
+      "id": "vila",
+      "name": "Vila",
+      "icon": "mission:mill",
+      "go": {
+        "text": "Ir à Vila",
+        "to": {
+          "world": "village"
+        }
+      },
+      "groups": [
+        {
+          "name": "Moinho e ateliê",
+          "items": ["flour", "cheese", "fabric", "accessory_set"]
+        },
+        {
+          "name": "Mesa de costura",
+          "items": ["#topknot_bow", "#flower_crown", "#shell_collar", "#knit_sweater", "#feather_hat", "#golden_cape"]
+        }
+      ]
+    },
+    {
+      "id": "feira",
+      "name": "Feira",
+      "icon": "mission:stall",
+      "go": {
+        "text": "Ir às compras",
+        "to": {
+          "world": "farm",
+          "place": "early_market"
+        }
+      },
+      "groups": [
+        {
+          "name": "Feira",
+          "items": ["oat", "rice", "dog_food", "carrot_seed", "pumpkin_seed", "bolt", "iron_band"]
+        }
+      ]
+    },
+    {
+      "id": "tesouros",
+      "name": "Tesouros",
+      "icon": "mission:mound",
+      "go": {
+        "text": "Ir farejar",
+        "to": {
+          "world": "farm"
+        }
+      },
+      "groups": [
+        {
+          "name": "Sítio e Praça",
+          "items": ["old_horseshoe", "hen_feather", "grandma_button", "old_coin", "lost_ball", "bone_keychain", "shiny_pebble", "dog_tag"]
+        },
+        {
+          "name": "Vila e Natureza",
+          "items": ["marble", "old_ticket", "silver_spoon", "pocket_watch", "pinecone", "creek_shell", "owl_feather", "fossil"]
+        },
+        {
+          "name": "Mapa rasgado",
+          "items": ["map_piece_1", "map_piece_2", "map_piece_3", "map_piece_4"]
+        }
+      ]
+    },
+    {
+      "id": "presentes",
+      "name": "Presentes",
+      "icon": "mission:gift",
+      "go": {
+        "text": "Ver o Tiro",
+        "to": {
+          "screen": "pet"
+        }
+      },
+      "groups": [
+        {
+          "name": "Presentes",
+          "items": ["chew_ring", "basic_brush", "first_leash", "courage_medal", "squeaky_ball", "puppy_shampoo", "herb_shampoo", "bed_gift", "week_bed_cloth", "week_lunchbox", "stove_gift", "milk_tooth"]
+        }
+      ]
+    },
+    {
+      "id": "amigos",
+      "name": "Amigos",
+      "icon": "friend:pipoca",
+      "go": {
+        "text": "Ir à Praça",
+        "to": {
+          "world": "park"
+        }
+      },
+      "groups": [
+        {
+          "name": "Os cachorros",
+          "items": ["!pipoca", "!fred", "!mel", "!bolota", "!pacoca", "!nuvem"]
+        },
+        {
+          "name": "As pessoas",
+          "items": ["@lais", "@bloblo", "@merchant", "@nina", "@guide", "@artisan"]
+        }
+      ]
+    }
+  ],
+  "origins": {
+    "garden": {
+      "name": "Canteiro",
+      "icon": "mission:sprout",
+      "place": "horta",
+      "say": "Dá para plantar!"
+    },
+    "orchard": {
+      "name": "Pomar",
+      "icon": "item:apple",
+      "place": "horta",
+      "say": "Cresce no pomar!"
+    },
+    "greenhouse": {
+      "name": "Estufa",
+      "icon": "book:greenhouse",
+      "place": "horta",
+      "say": "Nasce na estufa!"
+    },
+    "stove": {
+      "name": "Fogão",
+      "icon": "mission:stove",
+      "place": "",
+      "say": "Faz no fogão!"
+    },
+    "blender": {
+      "name": "Liquidificador",
+      "icon": "mission:blender",
+      "place": "",
+      "say": "Faz no liquidificador!"
+    },
+    "workbench": {
+      "name": "Bancada",
+      "icon": "mission:workbench",
+      "place": "bancada",
+      "say": "Dá para fazer na bancada!"
+    },
+    "atelier": {
+      "name": "Ateliê",
+      "icon": "station:atelier",
+      "place": "vila",
+      "say": "Faz no ateliê!"
+    },
+    "chicken_coop": {
+      "name": "Galinheiro",
+      "icon": "mission:coop",
+      "place": "criacoes",
+      "say": "Mora com as galinhas!"
+    },
+    "cow_barn": {
+      "name": "Curral",
+      "icon": "mission:barn",
+      "place": "criacoes",
+      "say": "Vem do curral!"
+    },
+    "mill": {
+      "name": "Moinho",
+      "icon": "mission:mill",
+      "place": "vila",
+      "say": "O moinho faz!"
+    },
+    "dairy": {
+      "name": "Queijaria",
+      "icon": "mission:dairy",
+      "place": "vila",
+      "say": "Vem da queijaria!"
+    },
+    "sewing": {
+      "name": "Costura",
+      "icon": "book:sewing",
+      "place": "vila",
+      "say": "Dá para costurar!"
+    },
+    "pond": {
+      "name": "Lagoa",
+      "icon": "mission:pond",
+      "place": "lagoa",
+      "say": "Mora na lagoa!"
+    },
+    "stall": {
+      "name": "Banca",
+      "icon": "mission:stall",
+      "place": "feira",
+      "say": "Vende na banca!"
+    },
+    "cart": {
+      "name": "Carroça",
+      "icon": "mission:cart",
+      "place": "feira",
+      "say": "O Feirante vende!"
+    },
+    "bosque": {
+      "name": "Bosque",
+      "icon": "book:bosque",
+      "place": "natureza",
+      "say": "Tem no Bosque!"
+    },
+    "caverna": {
+      "name": "Caverna",
+      "icon": "book:caverna",
+      "place": "natureza",
+      "say": "Tem na Caverna!"
+    },
+    "prado": {
+      "name": "Prado",
+      "icon": "book:prado",
+      "place": "natureza",
+      "say": "Tem no Prado!"
+    },
+    "leash": {
+      "name": "Passeio",
+      "icon": "mission:leash",
+      "place": "passeios",
+      "say": "A gente acha passeando!"
+    },
+    "mound": {
+      "name": "Faro do Tiro",
+      "icon": "mission:mound",
+      "place": "tesouros",
+      "say": "Eu acho farejando!"
+    },
+    "praca": {
+      "name": "Praça",
+      "icon": "mission:open_praca",
+      "place": "amigos",
+      "say": "Mora na Praça!"
+    },
+    "petshop": {
+      "name": "Pet shop",
+      "icon": "mission:open_praca",
+      "place": "amigos",
+      "say": "Vende na Praça!"
+    }
+  },
+  "givers": {
+    "chew_ring": "bloblo",
+    "basic_brush": "lais",
+    "first_leash": "lais",
+    "courage_medal": "lais",
+    "bed_gift": "lais",
+    "week_bed_cloth": "bloblo",
+    "week_lunchbox": "bloblo",
+    "stove_gift": "bloblo",
+    "bolt": "bloblo",
+    "iron_band": "merchant",
+    "carrot_seed": "bloblo",
+    "pumpkin_seed": "bloblo"
+  },
+  "digs": {
+    "milk_tooth": "house",
+    "golden_worm": "farm"
+  },
+  "people": {
+    "lais": {
+      "where": "Casa",
+      "does": "Cuida do Tiro com você",
+      "place": "presentes"
+    },
+    "bloblo": {
+      "where": "Sítio",
+      "does": "Ensina a plantar e a pescar",
+      "place": "horta"
+    },
+    "merchant": {
+      "where": "Carroça",
+      "to": {"world": "farm", "place": "week_cart"},
+      "does": "Compra pratos e vende coisas",
+      "place": "feira"
+    },
+    "nina": {
+      "where": "Praça",
+      "does": "Ensina truques",
+      "place": "amigos"
+    },
+    "guide": {
+      "where": "Bosque",
+      "does": "Mostra as trilhas",
+      "place": "natureza"
+    },
+    "artisan": {
+      "where": "Vila",
+      "does": "Costura as roupas",
+      "place": "vila"
+    }
+  },
+  "names": {},
+  "leave_out": ["gororoba"],
+  "not_dishes": ["bait_dough", "herb_shampoo"],
+  "bait_zone": {
+    "raso": "bait_worm",
+    "meio": "bait_dough",
+    "fundo": "bait_lure"
+  },
+  "pictures": {
+    "bed_gift": "mission:bed",
+    "pumpkin_seed": "market:pack_week_pumpkin_seed"
+  },
+  "say": {
+    "new": "Olha, coisa nova!",
+    "found": "Achei coisa nova!",
+    "person": "Eu gosto dessa pessoa!",
+    "stranger": "Quem será?",
+    "mine": "Esse é meu!",
+    "want": "Quero usar um dia!",
+    "gift": "Foi presente!",
+    "gift_later": "Um dia vão me dar!",
+    "any": "Eu sei onde tem!",
+    "place_new": "Tem coisa nova aqui!",
+    "place_done": "Já vi tudo daqui!",
+    "place_left": "Faltam %d para colorir!",
+    "place_last": "Só falta 1 para colorir!",
+    "place_never": "Aqui eu ainda não fui!",
+    "trick": "Esse eu já sei!",
+    "trick_later": "Esse a Nina me ensina!",
+    "trick_yard": "Esse a gente treina no palco!",
+    "dressed": "Fiquei lindo?",
+    "undressed": "Depois eu uso de novo!",
+    "pencil": "O que está a lápis falta!",
+    "tricks": "Olha o que eu sei fazer!",
+    "clothes": "Minhas roupinhas!",
+    "diary": "Lembra desse dia?",
+    "coins": "Moedinhas da banca!",
+    "page": "Página %s!",
+    "closed": "Isso abre mais tarde!",
+    "closed_seed": "Essa plantinha vem mais tarde!",
+    "tap": ["Au au!", "Lê comigo?", "Gosto de você!", "Que cheirinho de livro!"]
+  },
+  "helps": [
+    {
+      "id": "plantar",
+      "name": "Plantar",
+      "scene": "horta",
+      "say": "Puxe a semente até a terra!",
+      "to": {
+        "world": "farm",
+        "place": "plots"
+      }
+    },
+    {
+      "id": "cozinhar",
+      "name": "Cozinhar",
+      "scene": "cozinha",
+      "say": "Jogue tudo na panela!",
+      "to": {
+        "world": "house",
+        "place": "stove"
+      }
+    },
+    {
+      "id": "pescar",
+      "name": "Pescar",
+      "scene": "lagoa",
+      "say": "Leve a isca até o peixe!",
+      "to": {
+        "world": "farm",
+        "place": "fishing"
+      }
+    },
+    {
+      "id": "farejar",
+      "name": "Farejar",
+      "scene": "tesouros",
+      "say": "Viu um montinho? Toque nele!",
+      "to": {
+        "world": "farm"
+      }
+    },
+    {
+      "id": "passear",
+      "name": "Passear",
+      "scene": "passeios",
+      "say": "Toque para pular!",
+      "to": {
+        "world": "park",
+        "place": "walk"
+      }
+    },
+    {
+      "id": "truques",
+      "name": "Truques",
+      "scene": "amigos",
+      "say": "Desenhe com o dedo e eu faço!",
+      "to": {
+        "tricks": true
+      }
+    }
+  ]
+}

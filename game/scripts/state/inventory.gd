@@ -3,6 +3,8 @@ extends RefCounted
 ## Itens do jogador: item_id -> quantidade.
 
 var counts: Dictionary = {}
+## Tudo o que já passou por aqui, mesmo que tenha acabado (o Caderno do Tiro colore o que está nesta lista).
+var met: Dictionary = {}
 
 
 func count(id: String) -> int:
@@ -12,6 +14,8 @@ func count(id: String) -> int:
 func add(id: String, amount: int = 1) -> void:
 	if id.begins_with(DishRules.PREFIX):
 		Database.ensure_dish(id)  # prato dinâmico: vira item conhecido (nome, ícone, depósito, preço)
+	else:
+		met[id] = true
 	counts[id] = count(id) + amount
 
 
