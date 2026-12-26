@@ -266,6 +266,7 @@ func _refresh_notices() -> void:
 				notice.pressed.connect(_tap.bind(id))
 				_notice_layer.add_child(notice)
 				_notices.append(notice)
+	_place_notices()  # nascem no lugar, sem um quadro no canto da tela
 
 
 func _place_notices() -> void:
