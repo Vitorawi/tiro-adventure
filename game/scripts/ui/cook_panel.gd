@@ -118,8 +118,8 @@ static func open(for_room: RoomView, id: String = "stove", focus: String = "") -
 		_current.close(true)
 	NotebookPanel.close_current(true)
 	FramePanel.close_current(true)
-	# O fogão é a cozinha em tela cheia; as outras estações continuam neste painel.
-	var panel: CookPanel = load("res://scripts/ui/kitchen_panel.gd").new() if id == "stove" else CookPanel.new()
+	# O fogão é a cozinha em tela cheia; as outras estações de fazer coisas são a oficina.
+	var panel: CookPanel = load("res://scripts/ui/%s_panel.gd" % ("kitchen" if id == "stove" else "workshop")).new()
 	panel.name = "CookPanel"
 	panel.room = for_room
 	panel.station_id = id
