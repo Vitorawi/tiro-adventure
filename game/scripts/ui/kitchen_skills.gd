@@ -23,7 +23,7 @@ const CELL := Vector2(113, 97)
 const EARNS: Array[Dictionary] = [
 	{"id": "cook", "text": "Cozinhar", "points": "+1", "icon": KDIR + "tab_cook.png"},
 	{"id": "together", "text": "Junto", "points": "até +3", "icon": KDIR + "skill_together.png"},
-	{"id": "new", "text": "Prato novo", "points": "+2", "icon": KDIR + "tab_invent.png"},
+	{"id": "new", "text": "Inventar", "points": "+2", "icon": KDIR + "tab_invent.png"},
 ]
 const RISE := [0.25, 1.14, 0.45, 1.0]
 const AWAY := [0.5, 0.0, 0.8, 0.6]
@@ -126,14 +126,15 @@ class Medal:
 			draw_circle(at, DISC / 2.0 + 5.0, Color("fffdf4"), true, -1.0, true)
 			draw_circle(at, DISC / 2.0 + 2.0, Color("e0671c"), true, -1.0, true)
 		var disc := KitchenFx.art("res://assets/sprites/ui/recipe_book/rb_tab.png")
-		draw_texture_rect(disc, Rect2(at - Vector2.ONE * DISC / 2.0, Vector2.ONE * DISC), false, Color(0.62, 0.47, 0.35) if locked else Color.WHITE)
+		draw_texture_rect(disc, Rect2(at - Vector2.ONE * DISC / 2.0, Vector2.ONE * DISC), false, Color(0.8, 0.66, 0.53) if locked else Color.WHITE)
 		if state == "next":
 			draw_arc(at, DISC / 2.0 - 3.0, 0.0, TAU, 48, Color(0.42, 0.2, 0.08, 0.35), 6.0, true)
-			draw_arc(at, DISC / 2.0 - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ratio, 0.02, 1.0), 48, Color("ffb01f"), 6.0, true)
+			if ratio > 0.01:
+				draw_arc(at, DISC / 2.0 - 3.0, -PI / 2.0, -PI / 2.0 + TAU * minf(ratio, 1.0), 48, Color("ffb01f"), 6.0, true)
 		if image != null:
 			var px := (52.0 if state != "next" else 46.0) * beat
 			draw_texture_rect(image, Rect2(at - Vector2.ONE * px / 2.0 - Vector2(0, 1), Vector2.ONE * px), false,
-				Color(0.24, 0.12, 0.06, 0.62) if locked else Color.WHITE)
+				Color(0.5, 0.33, 0.22, 0.72) if locked else Color.WHITE)
 		if state == "got" and not fresh:
 			draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/cook_v2/cv_check.png"), Rect2(at + Vector2(14, 12), Vector2(23, 23)), false)
 
@@ -185,6 +186,12 @@ class Demo:
 	func _art(path: String) -> Texture2D:
 		return KitchenFx.art(UI + path)
 
+	## O Tiro cozinheiro, com as patinhas na beirada de baixo da cena.
+	func _chef(pose: String, x: float, wide: float, hop: float = 0.0) -> void:
+		var texture := KitchenFx.art("res://assets/sprites/ui/cook_together/v3/chef_%s.png" % pose)
+		if texture != null:
+			draw_texture_rect(texture, Rect2(x - wide / 2.0, size.y - wide + 1.0 - hop, wide, wide), false)
+
 	func _word(text: String, at: Vector2, px: int, color: Color, scale_by: float = 1.0) -> void:
 		if scale_by <= 0.05:
 			return
@@ -208,44 +215,45 @@ class Demo:
 		var m := size / 2.0
 		match id:
 			"together":
-				_puffs(Vector2(42, 30))
-				_img(_art("kitchen/pan_open_r.png"), Vector2(42, 48 + sin(t * 9.0) * 1.2), 68.0, Color.WHITE, sin(t * 9.0) * 0.04)
-				_img(HomeUi.head_texture(), Vector2(82, 50 - absf(sin(t * 4.6)) * 5.0), 34.0, Color.WHITE, sin(t * 4.6) * 0.1)
+				_chef("happy" if t < 2.0 else "laugh", 36.0, 68.0)
+				_puffs(Vector2(88, 38))
+				_img(_art("kitchen/pan_open_r.png"), Vector2(88, 56 + sin(t * 9.0) * 1.0), 52.0, Color.WHITE, sin(t * 9.0) * 0.04)
 				for i in 3:
-					var at := Vector2(108 + i * 21.0, 34.0 - (6.0 if i == 1 else 0.0))
+					var at := Vector2(106 + i * 21.0, 22.0 - (6.0 if i == 1 else 0.0))
 					_img(_art("horta/star.png"), at, 24.0, Color(0.55, 0.4, 0.28, 0.4))
 					_img(_art("horta/star.png"), at, 28.0 * _pop(0.6 + i * 0.6))
 			"sniff":
-				var near := _in(0.3, 0.5)
-				_img(_art("cook_v2/cv_mystery_bowl.png"), Vector2(92, 46), 52.0)
-				_img(HomeUi.head_texture(), Vector2(lerpf(14.0, 40.0, near), 42.0 + (sin(t * 16.0) * 1.6 if t > 0.8 and t < 1.7 else 0.0)), 46.0, Color.WHITE, 0.12 * near)
-				if t > 0.8 and t < 1.8:
+				var smell := t > 0.5 and t < 1.9
+				_img(_art("cook_v2/cv_mystery_bowl.png"), Vector2(98, 52), 46.0)
+				_chef(("sniff_1" if fmod(t, 0.44) < 0.22 else "sniff_2") if smell else ("idle" if t < 0.5 else "happy"), 38.0, 72.0)
+				if smell:
 					for i in 3:
-						var p := fmod(t * 1.6 + i * 0.33, 1.0)
-						draw_circle(Vector2(lerpf(86.0, 62.0, p), 40.0 - sin(p * PI) * 6.0 + i * 3.0), 2.4, Color(0.75, 0.45, 0.2, 1.0 - p), true, -1.0, true)
-				var pop := _pop(1.8)
+						var p := fmod(t * 1.3 + i * 0.33, 1.0)
+						draw_circle(Vector2(lerpf(92.0, 54.0, p), 36.0 - sin(p * PI) * 9.0 + i * 3.0), 2.6, Color(0.78, 0.45, 0.18, 1.0 - p), true, -1.0, true)
+				var pop := _pop(1.9)
 				if pop > 0.0:
-					draw_circle(Vector2(136, 32), 22.0 * pop, Color("fffdf4"), true, -1.0, true)
-					_img(KitchenPanel.ingredient_art("carrot"), Vector2(136, 32), 34.0 * pop)
+					draw_circle(Vector2(117, 40), 4.0 * pop, Color("fffdf4"), true, -1.0, true)
+					draw_circle(Vector2(138, 24), 21.0 * pop, Color("fffdf4"), true, -1.0, true)
+					_img(KitchenPanel.ingredient_art("carrot"), Vector2(138, 24), 33.0 * pop)
 			"queue3", "chef_hat":
 				var count := 3 if id == "queue3" else 4
 				var hat := id == "chef_hat"
-				var left := 58.0 if hat else 0.0
+				var left := 66.0 if hat else 0.0
 				var step := (size.x - left) / count
 				for i in count:
 					var x := left + step * (i + 0.5)
 					var born := _pop(0.2 + i * (0.22 if i < count - 1 else 0.42))
-					var wide := (31.0 if hat else 46.0)
+					var wide := (25.0 if hat else 46.0)
 					if i == count - 1 and born > 0.0:
-						draw_circle(Vector2(x, 42), (19.0 if hat else 28.0) * born, Color(1.0, 0.8, 0.25, 0.75), true, -1.0, true)
+						draw_circle(Vector2(x, 42), (15.0 if hat else 28.0) * born, Color(1.0, 0.8, 0.25, 0.75), true, -1.0, true)
 					_img(_art("kitchen/pan_%s.png" % ["r", "b", "g", "y"][i]), Vector2(x, 42), wide * born)
 					if born >= 1.0 and not hat:
 						_puffs(Vector2(x, 24))
 				if hat:
-					_img(HomeUi.head_texture(), Vector2(30, 50), 42.0)
 					var fall := _in(1.3, 0.45)
-					var y := float(HomeAnim.keys([0.0, 0.7, 0.85, 1.0], [-24.0, 24.0, 18.0, 21.0], fall))
-					_img(_art("kitchen/skill_chef_hat.png"), Vector2(30, y), 38.0)
+					_chef("idle" if fall < 0.7 else "laugh", 36.0, 70.0)
+					var y := float(HomeAnim.keys([0.0, 0.7, 0.85, 1.0], [-26.0, 18.0, 13.0, 15.0], fall))
+					_img(_art("kitchen/skill_chef_hat.png"), Vector2(28, y), 38.0)
 				else:
 					_word("+1", Vector2(size.x - 14.0, 15), 17, Color("d2521a"), _pop(1.3))
 			"quick_fire":
@@ -384,18 +392,23 @@ func _make_earn() -> void:
 	_part(_earn, "SkillsEarn", EARN, stove)
 	HomeUi.text(_earn, "Ganhe", Rect2(3, 8, 50, 18), 14, CREAM, Color("2c160d"), 3, "Title")
 	SeedBox.pic(_earn, SeedBox.art("star"), Rect2(14, 27, 28, 28), "Star")
-	for i in EARNS.size():
-		var data := EARNS[i]
-		var button: Button = _panel.call("_button", _earn, "Earn_" + str(data.id), Rect2(53.0 + i * 96.0, 5, 93, 51), func() -> void: earn.emit(str(data.id)))
+	var list: Array[Dictionary] = []
+	for data in EARNS:
+		if str(data.id) != "new" or GameState.invent_open():
+			list.append(data)
+	var step := 288.0 / list.size()
+	for i in list.size():
+		var data := list[i]
+		var button: Button = _panel.call("_button", _earn, "Earn_" + str(data.id), Rect2(53.0 + i * step, 5, step - 3.0, 51), func() -> void: earn.emit(str(data.id)))
 		var back := Panel.new()
 		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		back.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff7e8"), 13, Color("7a3f1c"), 2))
 		back.size = button.size
 		button.add_child(back)
-		SeedBox.pic(button, load(str(data.icon)) as Texture2D, Rect2(3, 9, 32, 34), "Icon")
-		var text := HomeUi.text(button, str(data.text), Rect2(33, 6, 59, 18), 13, INK, INK, 0, "Text")
-		HomeText.fit(text, str(data.text), 58.0, [13, 12] as Array[int], 1)
-		HomeUi.text(button, str(data.points), Rect2(33, 23, 59, 23), 17, Color("d2521a"), INK, 0, "Points")
+		var left := (button.size.x - 93.0) / 2.0
+		SeedBox.pic(button, load(str(data.icon)) as Texture2D, Rect2(left + 3.0, 9, 32, 34), "Icon")
+		HomeUi.text(button, str(data.text), Rect2(left + 34.0, 6, 57, 18), 13, INK, INK, 0, "Text")
+		HomeUi.text(button, str(data.points), Rect2(left + 34.0, 23, 57, 23), 17, Color("d2521a"), INK, 0, "Points")
 
 
 func _make_box() -> void:
@@ -415,7 +428,8 @@ func _make_box() -> void:
 		medal.button = _panel.call("_button", _box, "Skill_" + medal.id, Rect2(Vector2.ZERO, medal.size), choose.bind(medal.id, true))
 		medal.button.add_child(medal)
 		medal.label = HomeUi.text(medal, str(skill.name), Rect2(-4, 71, medal.size.x + 8.0, 20), 14, CREAM, DARK, 5, "Text")
-		HomeText.fit(medal.label, str(skill.name), CELL.x - 6.0, [14, 13, 12] as Array[int], 1)
+		var plan := HomeText.fit(medal.label, str(skill.name), CELL.x - 6.0, [14, 13, 12] as Array[int], 1)
+		medal.label.theme = HomeUi.theme(int(plan.px), CREAM, DARK, 5)  # fora da árvore, o `fit` não acha a cor
 		medals.append(medal)
 
 
@@ -471,8 +485,9 @@ func refresh(animate: bool = true) -> void:
 	var next := int(data.next)
 	var ratio := 1.0 if next <= 0 else clampf(float(score - base) / maxf(1.0, next - base), 0.0, 1.0)
 	_level.text = str(level + 1)
-	_title.text = str(data.name)
-	_left.text = "Tudo aberto!" if next <= 0 else ("Falta 1" if next - score == 1 else "Faltam %d" % (next - score))
+	_left.visible = next > 0
+	_left.text = "" if next <= 0 else ("Falta 1" if next - score == 1 else "Faltam %d" % (next - score))
+	HomeText.fit(_title, str(data.name), 188.0 if next <= 0 else 180.0 - HomeText.width_of(_left.text, 14), [20, 18, 16, 15] as Array[int], 1)
 	_prize.texture = skill_art(str(rows[mini(level + 1, rows.size() - 1)].skill.id))
 	if _score != score:
 		var from := _bar.shown if _score >= 0 else 0.0
@@ -520,6 +535,8 @@ func _show_card() -> void:
 	if not got:
 		var left := maxi(0, int(row.points) - int(data.score))
 		text = "Falta 1 ponto" if left == 1 else "Faltam %d pontos" % left
+		if medal.fresh:
+			text = "Nova!"
 		ink = Color("9a4a10")
 		back = Color("ffe2a3")
 	_chip_text.text = text
@@ -631,6 +648,10 @@ func party(id: String) -> void:
 				_fx.sparks(_card.position + KitchenRecipe.BOX / 2.0, 10, 80.0)
 				_demo.show_skill(id)
 				_show_card()))
+
+
+func hat_point() -> Vector2:
+	return (_spots[_head] as Vector2) + Vector2(38, 36)
 
 
 ## Tirar no meio de uma festa: nada fica escuro.

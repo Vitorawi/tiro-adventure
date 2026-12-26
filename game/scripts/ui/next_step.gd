@@ -208,6 +208,7 @@ func show_notice(data: Dictionary) -> void:
 	var icon: Texture2D = data.icon
 	_notice = {"key": "notice:" + str(data.text), "item": icon, "text": str(data.text), "tone": str(data.get("tone", "")),
 		"tint": data.get("tint", TIRO_TINT), "notice": true}
+	_notice.merge(data.get("look", {}), true)
 	_sync()
 
 
@@ -639,6 +640,9 @@ func _tap_ok() -> bool:
 func _on_action(kind: String) -> void:
 	if kind == "next":
 		voice_next.emit()
+		return
+	if _kind == "notice" and not _notice.is_empty():  # o "Ver" de um aviso não mexe no pedido
+		notice_tapped.emit()
 		return
 	if dancing:
 		MissionDance.of(self).poke()

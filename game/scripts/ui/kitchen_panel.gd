@@ -109,7 +109,6 @@ class SkillsFace:
 	extends Control
 	var ratio := 0.0
 	var level := 1
-	var on := false
 	var fresh := false  # habilidade nova ainda não vista
 	var t := 0.0
 
@@ -130,7 +129,7 @@ class SkillsFace:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		draw_circle(at + Vector2(0, 2.5), 26.0, Color(0.2, 0.08, 0.02, 0.35), true, -1.0, true)
 		draw_circle(at, 26.0, WOOD, true, -1.0, true)
-		draw_circle(at, 24.0, Color("fff7e8") if not on else Color("ffd666"), true, -1.0, true)
+		draw_circle(at, 24.0, Color("fff7e8"), true, -1.0, true)
 		draw_arc(at, 21.5, 0.0, TAU, 40, Color("e3c595"), 5.0, true)
 		if ratio > 0.01:
 			draw_arc(at, 21.5, -PI / 2.0, -PI / 2.0 + TAU * ratio, 40, Color("ff9a1f"), 5.0, true)
@@ -284,11 +283,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE and visible:
 		get_viewport().set_input_as_handled()
-		close()
+		_back()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not closing and visible and is_inside_tree():
+		_back()
+
+
+## Voltar: das habilidades para os pratos; dos pratos, sai da cozinha.
+func _back() -> void:
+	if skills_mode and not _busy:
+		go_skills(false)
+	else:
 		close()
 
 
@@ -391,17 +398,18 @@ func _make() -> void:
 	_card.name = "Recipe"
 	_card.unit_pressed.connect(_tap_unit)
 	_canvas.add_child(_card)
+	_canvas.add_child(_skills)
 	_skills.setup(self, _anim, _fx)
 	_skills.earn.connect(_on_earn)
 	_skills.chosen.connect(func(id: String, got: bool) -> void:
 		_chef.react("happy" if got else "lick")
 		_say(["Essa eu já sei!", "Eu sei fazer!"].pick_random() if got else ["Quero aprender!", "Essa eu quero!"].pick_random()))
-	_canvas.add_child(_skills)
 	_make_bar()
 	_skills_button = _button(_canvas, "SkillsButton", Rect2(0, 0, 54, 54), toggle_skills)
 	_skills_face = SkillsFace.new()
 	_skills_face.size = Vector2(54, 54)
 	_skills_button.add_child(_skills_face)
+	HomeUi.text(_skills_button, "Habilidades", Rect2(-14, 53, 82, 17), 13, CREAM, BROWN, 5, "Text")
 	_canvas.add_child(_say_box)
 	_fx.name = "Air"
 	_canvas.add_child(_fx)
@@ -523,7 +531,7 @@ func _apply_layout() -> void:
 	_rail.queue_redraw()
 	_place_box(box_h, tabs)
 	_skills.place(_v, _card.position, _queue.position, Rect2(_box.position, _box.size))
-	_skills_button.position = Vector2(cx - 177.0, _pot.position.y - 56.0)
+	_skills_button.position = Vector2(cx - 169.0, maxf(99.0, _pot.position.y - 72.0))
 	_bar_box.position = Vector2(0, _bar_y)
 	_bar_art.size = Vector2(_v.x, 112)
 	var count := _tabs.size()
@@ -2040,6 +2048,8 @@ func go_skills(on: bool) -> void:
 	_mark_tabs()
 	_sync_few()
 	if on:
+		# o chapéu do botão vai para o cabeçalho; na volta, faz o caminho contrário
+		_fx.toss(CookV2.tex("chef_badge"), _skills_button.position + _skills_button.size / 2.0, _skills.hat_point(), {"px": 44.0, "end": 1.4, "up": 26.0, "turn": 360.0, "ms": 300.0})
 		_leave_cooking()
 		_apply_layout()
 		_enter_skills()
@@ -2114,10 +2124,9 @@ func _sync_skills(animate: bool) -> void:
 	var data := GameState.chef_info()
 	var next := int(data.next)
 	var base := int(data.points)
-	_skills_button.visible = skills_open()
+	_skills_button.visible = skills_open() and not skills_mode
 	_skills_face.level = int(data.level) + 1
 	_skills_face.ratio = 1.0 if next <= 0 else clampf(float(int(data.score) - base) / maxf(1.0, next - base), 0.0, 1.0)
-	_skills_face.on = skills_mode
 	_skills_face.fresh = not skills_mode and KitchenSkills.unseen() != ""
 	_skills_face.queue_redraw()
 	if skills_mode:

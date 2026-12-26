@@ -986,17 +986,21 @@ func _day_complete_notice() -> void:
 ## Degrau de coragem: "O Tiro está Valente!" em dourado, com a medalha do degrau.
 func _courage_notice(level: int) -> void:
 	var text := str(Database.courage.get("level_notice", "O Tiro está {name}!")).replace("{name}", GameState.courage_name(level))
-	_notice.notify("gold", text, CourageUi.art("courage", "courage_medal_%d" % level))
+	_notice.notify("gold", text, CourageUi.art("courage", "courage_medal_%d" % level), Callable(), {"tag": "Coragem"})
 
 
-## Nível de cozinheiro: aviso com o ícone da habilidade; tocar abre o Livro de receitas.
+## Nível de cozinheiro: a habilidade que chegou, na faixa dourada; "Ver" mostra ela na cozinha.
 func _chef_notice(level: int) -> void:
 	var rows: Array = GameState.chef_levels()
 	var skill: Dictionary = rows[clampi(level, 0, rows.size() - 1)].skill
-	_notice.notify("gold", "Cozinheiro nível %d: %s!" % [level, str(skill.name)], UiKit.ui_icon(str(skill.icon)), func() -> void:
+	_notice.notify("gold", "Nova habilidade: %s!" % str(skill.name), KitchenSkills.skill_art(str(skill.id)), func() -> void:
+		var kitchen := CookPanel.current() as KitchenPanel
+		if kitchen != null:
+			kitchen.go_skills(true)
+			return
 		ActionTray.close_current(true)
 		CookPanel.close_current(true)
-		PetNotebook.open("recipes"))
+		RecipeBookUi.open_kitchen("skills"), {"tag": "Cozinheiro %d" % (level + 1), "btn_text": "Ver"})
 
 func _on_moment_gained(pillar: String, _source: String) -> void:
 	if not Database.growth.pillars.has(pillar): return
