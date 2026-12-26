@@ -20,7 +20,6 @@ OUT = ROOT / "game/assets/sprites/ui/play"
 NINA_TALL = 520  # altura da pose mais alta, em pixels do arquivo
 NINA_COLUMNS = [(16, 453), (453, 820), (820, 1163), (1163, 1536)]
 PUPPY = (216, 520)  # o filhotinho que sobrou: tudo à esquerda e abaixo disto
-CRATE_WIDE = 1080
 
 
 def shrink(image: Image.Image, size: tuple[int, int]) -> Image.Image:
