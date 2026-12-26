@@ -43,9 +43,8 @@ func _run() -> void:
 	root.get_node("Events").house_item_arrived.connect(func(id: String) -> void: arrivals.append(id))
 	check(db.house_problems().is_empty(), "catálogo da Casa válido")
 	fresh()
-	check(state.house_has("arrival_box"), "caixinha desde a chegada")
 	for id: String in db.house.items:
-		if id != "arrival_box": check(not state.house_has(id), "ainda não chegou: " + id)
+		check(not state.house_has(id), "ainda não chegou: " + id)
 	check(decor.chart_marks().size() == 1, "régua começa na chegada")
 	state.growth.phase = "explorer"
 	state.growth.ceremonies = {"puppy": {"at": T0 + 10}, "teething": {"at": T0 + 20}}
@@ -56,8 +55,13 @@ func _run() -> void:
 	check(not state.house_has("memory_shelf"), "possuir lembrança não conta entrega")
 	state.growth.delivered = {"teething": {"chew_ring": 1}}
 	state._changed()
-	check(state.house_has("memory_shelf") and not state.house_has("arrival_box"), "caixinha vai para a prateleira")
-	check(decor.shelf_items().map(func(e: Dictionary) -> String: return e.id) == ["arrival_box", "chew_ring"], "prateleira só com entregues")
+	check(state.house_has("memory_shelf"), "a prateleira chega com a primeira lembrança")
+	check(decor.shelf_items().map(func(e: Dictionary) -> String: return e.id) == ["chew_ring"], "prateleira só com entregues")
+	# Save de antes de 25/12/2026, com a caixinha já anunciada: carrega igual e ela não volta.
+	state.progress.house.arrived["arrival_box"] = T0
+	state.progress.from_dict(JSON.parse_string(JSON.stringify(state.progress.to_dict())))
+	state._changed()
+	check(not state.house_has("arrival_box") and state.house_has("memory_shelf"), "save antigo abre sem a caixinha")
 	_rewards_and_photos()
 	_toys()
 	_purchases()

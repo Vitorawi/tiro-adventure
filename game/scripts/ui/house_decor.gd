@@ -162,9 +162,7 @@ static func _kilos(text: String) -> float:
 static func shelf_items() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for entry: Dictionary in Database.house.get("shelf", []):
-		var id := str(entry.id)
-		var here := GameState.keepsake_delivered(id) if id != "arrival_box" else GameState.house_has("memory_shelf")
-		if here:
+		if GameState.keepsake_delivered(str(entry.id)):
 			items.append(entry)
 	if GameState.house_has("old_camera"):
 		items.append({"id": "old_camera", "name": "Câmera antiga", "icon": "res://assets/sprites/areas/house/casa/old_camera.png"})
