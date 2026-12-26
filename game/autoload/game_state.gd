@@ -3109,7 +3109,7 @@ func collect(station_id: String, slot: int = -1) -> Dictionary:
 				_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
 				_add_player_xp(int(job.player_xp))
 				received[output] = 1
-				Events.notice_requested.emit("gold", "Vara nova: %s!" % Database.item_name(output), "")
+				Events.notice_requested.emit("gold", "Vara nova: %s!" % Database.item_name(output), output)
 			continue
 		if bool(job.get("piece", false)):
 			if give_piece(output):
@@ -3119,7 +3119,7 @@ func collect(station_id: String, slot: int = -1) -> Dictionary:
 				_discover("recipe:" + recipe_id, str(job.skill), int(job.skill_xp))
 				_add_player_xp(int(job.player_xp))
 				received[output] = 1
-				Events.notice_requested.emit("gold", "Ajuda nova: %s!" % Database.item_name(output), "")
+				Events.notice_requested.emit("gold", "Ajuda nova: %s!" % Database.item_name(output), output)
 			continue
 		if bool(job.collection):
 			if not progress.collection.has(output):
