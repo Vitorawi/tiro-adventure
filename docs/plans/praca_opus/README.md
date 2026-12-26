@@ -114,13 +114,14 @@ ideia e os botões Primeira tela e Praça toda. Fluidez no iPhone não medida.
 ## Em etapas (combinado em 26/12/2026)
 
 Cada etapa troca um bloco da maquete por arte viva, no mesmo link. Ele vê o desenho e o movimento, experimenta no
-iPhone e só então começa a próxima. Por enquanto sem Nina e sem amigos. Para o jogo só depois do conjunto aprovado.
+iPhone e só então começa a próxima. Em 26/12, 12:34, ele mandou seguir ("Vai mandando bala"), e as etapas 3 a 5 foram feitas em
+sequência. Por enquanto sem Nina e sem amigos. Para o jogo só depois do conjunto aprovado.
 
 1. **Ipê e chão** (feita; ele respondeu "Continua")
-2. **Fonte** (feita, esperando a opinião dele)
-3. Portão
-4. Banco, postes, flores e a noite
-5. Tudo junto, com o Tiro andando na tela inteira
+2. **Fonte** (feita; ele respondeu "Vai mandando bala ta ficando bom")
+3. **Portão** (feita)
+4. **Banco, postes, flores e a noite** (feita)
+5. **Tudo junto, com o Tiro andando na tela inteira** (feita, esperando a opinião dele sobre o conjunto)
 
 Depois, um por vez: trilha, mirante, pet shop, piquenique. Nina e amigos no fim, andando de verdade.
 
@@ -141,3 +142,18 @@ quadros da primeira prévia. A página abre em "De perto".
 
 Conferido em Chrome no tamanho de celular (390×844, 360×780 e 360×640), sem erro. A conta do movimento, com o ipê junto, leva
 0,7 milésimo de segundo por quadro; o desenho no iPhone não foi medido.
+
+**Etapas 3 e 4.** 35 créditos (98 nesta conversa). Desenhos em `fonte/` (`portao`, `moveis`, `arvores`, `rua`), recorte num atlas
+só em `planta/preparar_jardim.py`, vida em `planta/pagina/jardim.js`. O portão tem duas folhas de ferro presas por uma mola: abre
+sozinho quando o Tiro chega perto e balança ao assentar. A mureta tem trepadeiras que pendem no vento, e do lado de fora passa a
+rua de pedra. Bancos, quatro postes, canteiros, moitas, flores e a tigela de água são peças soltas: as plantas se dobram no vento,
+tremem quando o Tiro passa e soltam pétalas ao toque. Tocar num poste anoitece a partir dele, com as lâmpadas acesas, poças de luz
+no chão, mariposas e vaga-lumes. As posições ficam nas listas do começo de `jardim.js`.
+
+**Etapa 5.** Sem crédito novo. `planta/pagina/tiro.js` usa os desenhos quadro a quadro do Tiro bebê que já estão na Casa
+(`characters/iso/tiro_bebe_quadros.png`): anda em cinco vistas, vira de 15 em 15 graus, desvia de tudo por uma grade que prefere
+as pedras à grama e resolve sozinho o que fazer (fareja flor, bebe na tigela, deita embaixo do ipê, espia no portão, cava, sobe no
+banco, dorme à noite). A página abre em "A praça"; em "De perto" a câmera o acompanha. Os blocos só aparecem em "Praça toda".
+
+Conferido em Chrome no tamanho de celular (390×844, 360×780 e 360×640) com toques de verdade, sem erro, e o Tiro andando sozinho
+por 7 minutos simulados sem ficar preso. O desenho no iPhone não foi medido.

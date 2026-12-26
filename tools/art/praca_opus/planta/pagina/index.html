@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Planta da praça</title>
-<meta name="claude:search" content="Planta tocável da Praça do jogo Tiro Adventure, em maquete de blocos vista de cima e de lado. Abre na primeira tela do jogo, com fonte, amigos e portão, e mostra a praça toda com sete lugares e dois espaços livres para trocar de ideia.">
+<meta name="claude:search" content="Prévia tocável da Praça do jogo Tiro Adventure no ângulo da Casa: fonte, ipê, portão, bancos, postes e flores com movimento, noite ao tocar num poste e o Tiro andando sozinho. Também mostra a planta da praça toda, com os lugares que ainda são blocos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
   :root { color-scheme: light; --tinta: #4a2a17; --claro: #fff4de; --mel: #f3a712; --verde: #4f8f3a; }
   * { box-sizing: border-box; min-width: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #dcae72; color: var(--tinta);
-    font: 600 15px/1.35 "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    font: 600 15px/1.35 "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   h2, .placa { font-family: "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 600; }
   #cena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
   /* sol baixo entrando pelo alto, à esquerda */
@@ -34,7 +34,7 @@
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   #ideias button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 99px; background: #f6e4c2; }
   #ideias button[aria-pressed=true] { background: var(--verde); color: #fff; }
-  #modos { display: grid; grid-template-columns: 1fr 1.5fr 1.3fr; gap: 6px; margin-top: 10px; }
+  #modos { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 6px; margin-top: 10px; }
   #modos button { min-height: 46px; border-radius: 99px; background: #f6e4c2; }
   #modos button[aria-pressed=true] { background: var(--verde); color: #fff; }
   :focus-visible { outline: 3px solid #2f7fb8; outline-offset: 2px; }
@@ -42,22 +42,25 @@
 </style>
 </head>
 <body>
-<canvas id="cena" role="img" aria-label="Maquete da praça vista de cima e de lado"></canvas>
+<canvas id="cena" role="img" aria-label="A praça vista de cima e de lado, com o Tiro andando"></canvas>
 <div id="sol"></div>
 <img id="reserva" alt="Maquete da praça com os lugares marcados">
 <div id="placas"></div>
 <section id="painel">
   <div id="ficha" aria-live="polite"></div>
-  <div id="modos"><button data-modo="perto" aria-pressed="true">De perto</button><button data-modo="primeira" aria-pressed="false">Primeira tela</button><button data-modo="toda" aria-pressed="false">Praça toda</button></div>
+  <div id="modos"><button data-modo="primeira" aria-pressed="true">A praça</button><button data-modo="perto" aria-pressed="false">De perto</button><button data-modo="toda" aria-pressed="false">Praça toda</button></div>
 </section>
 <script src="tres.js"></script>
-<script src="figuras.js"></script>
 <script src="lugares.js"></script>
 <script src="blocos.js"></script>
 <script src="arte_ipe.js"></script>
 <script src="ipe.js"></script>
 <script src="arte_fonte.js"></script>
 <script src="fonte.js"></script>
+<script src="arte_jardim.js"></script>
+<script src="jardim.js"></script>
+<script src="arte_tiro.js"></script>
+<script src="tiro.js"></script>
 <script src="planta.js"></script>
 </body>
 </html>
