@@ -4,7 +4,7 @@ extends RefCounted
 ##   • Novidade ("coisa nova") = a flor que abre: `Marks.novelty(px)`. Nos botões, abas e cartões ela é calma
 ##     (só gira devagar); no mapa, `lively = true` dá pulinhos, brilhos e pétalas.
 ##   • É aqui = o alfinete azul (`WorldPin`), que quica no lugar para onde o jogo leva a pessoa.
-##   • Farejar = o montinho do Tiro (`DigSite`).
+##   • Farejar = o montinho do Tiro (`DigSite`) e, num móvel, o focinho que cheira (`Marks.sniff`).
 ## Os outros avisos seguem com o dono deles: verde = pronto para pegar, rosto dourado com "!" = alguém chama,
 ## vermelho com "!" = precisa de atenção.
 ## Arte em ui/marks/ (`tools/marcas_art.py`). Com "Menos animação" (`Motion.reduced`) tudo fica parado.
@@ -38,6 +38,17 @@ static func pin_novelty(parent: Node, center: Vector2, px: float = 22.0, node_na
 	var mark := novelty(px, node_name)
 	parent.add_child(mark)
 	mark.position = center - Vector2.ONE * px / 2.0
+	return mark
+
+
+## Tem alguma coisa para farejar aqui: o focinho do Tiro numa bolinha creme, com o cheiro subindo.
+static func sniff(px: float, node_name: String) -> Sniff:
+	var mark := Sniff.new()
+	mark.name = node_name
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.custom_minimum_size = Vector2.ONE * px
+	mark.size = mark.custom_minimum_size
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return mark
 
 
@@ -254,3 +265,35 @@ class Novelty extends Control:
 			var shine := sin(clampf(turn * 2.2, 0.0, 1.0) * PI)
 			var spot := middle + Vector2.from_angle(-2.4 + i * 1.55) * px * 0.56
 			Marks.glint(_front, spot, px * 0.15 * shine, Color(1, 1, 1, shine))
+
+
+## O focinho que cheira: dá duas fungadinhas de tempo em tempo e o cheiro sobe em fita.
+class Sniff extends Control:
+	const BEAT := 2.6
+
+	var _time := 0.0
+
+	func _ready() -> void:
+		set_process(not Motion.reduced)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var middle := size / 2.0
+		var radius := size.x / 2.0
+		for i in 2:
+			var age := fmod(_time * 0.42 + i * 0.5, 1.0) if not Motion.reduced else 0.4
+			Marks.scent(self, middle + Vector2((i * 2 - 1) * radius * 0.5, -radius * 0.7), radius * 1.5, radius * 0.24, age, _time, i * 2.0 - 1.0)
+		draw_circle(middle, radius, Color.WHITE, true, -1.0, true)
+		draw_circle(middle, radius - 2.0, Marks.OUTLINE, true, -1.0, true)
+		draw_circle(middle, radius - 3.6, Color("fff0cf"), true, -1.0, true)
+		var beat := fmod(_time, BEAT)
+		var puff := absf(sin(beat / 0.22 * PI)) if beat < 0.44 and not Motion.reduced else 0.0
+		var texture := Marks.art("nose")
+		var width := size.x * (0.78 + 0.07 * puff)
+		var box := Vector2(width, width * texture.get_height() / texture.get_width() * (1.0 - 0.06 * puff))
+		draw_texture_rect(texture, Rect2(middle - box / 2.0 + Vector2(0.0, 1.0 - puff), box), false)

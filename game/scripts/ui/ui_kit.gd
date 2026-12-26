@@ -121,11 +121,8 @@ static func ready_dot(px: int = 14) -> Control:
 
 
 ## Novidade pendente: o mesmo sinal no atalho, na aba e no conteúdo.
-static func alert_badge() -> Label:
-	var result := badge(1)
-	result.name = "NewBadge"
-	result.text = "!"
-	return result
+static func alert_badge() -> Control:
+	return Marks.novelty(24.0)
 
 
 static func label(text: String, variation: StringName = &"", color: Variant = null) -> Label:
@@ -580,7 +577,8 @@ static func segmented(entries: Array[Dictionary], selected: String, choose: Call
 			tab.theme_changed.connect(_fit_notebook_tab.bind(tab.get_instance_id(), int(entry.icon_px)))
 			_fit_notebook_tab.call_deferred(tab.get_instance_id(), int(entry.icon_px))
 		if entry.has("count") or entry.get("alert", false):
-			var mark := badge(int(entry.get("count", 0)))
+			var amount := int(entry.get("count", 0))
+			var mark: Control = badge(amount) if amount > 0 else Marks.novelty(20.0)
 			mark.name = "NewBadge"
 			tab.add_child(mark)
 			mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -832,21 +830,9 @@ static func dot() -> Control:
 	return badge(0)
 
 
+## Prêmio especial num chip: a mesma flor de coisa nova.
 static func spark(px: int = 22) -> Control:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(px, px)
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := surface(Palette.HONEY, px / 2)
-	if px != 22: style.set_content_margin_all(0)
-	panel.add_theme_stylebox_override("panel", style)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(ctl("spark", 13, Palette.CARD))
-	panel.add_child(center)
-	# Só o tamanho explícito ajusta o mínimo provisório; preserve os selos existentes.
-	if px != 22: panel.reset_size.call_deferred()
-	return panel
+	return Marks.novelty(px)
 
 
 static func ring(texture: Texture2D, progress: float, color: Color = Palette.SKY, px: int = 44) -> RingProgress:

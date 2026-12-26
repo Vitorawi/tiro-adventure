@@ -481,14 +481,13 @@ func _mark_tabs() -> void:
 		(_tabs[id].button as Button).set_meta("selected", chosen)
 	if not _tabs.has("buy"):
 		return
-	# "!" enquanto há pacote liberado ainda não visto.
+	# A flor enquanto há pacote liberado ainda não visto.
 	var button := _tabs.buy.button as Button
 	var badge := button.get_node_or_null("NewBadge") as Control
 	var fresh := mode != "buy" and _packs().any(func(id: String) -> bool:
 		return GameState.shop_item_locked(id) == "" and not GameState.progress.seen.has("shop_item:" + id))
 	if fresh and badge == null:
-		badge = _pic(button, load(HomeUi.DIR + "mission_tab_badge.png") as Texture2D, Rect2(60, -4, 22, 23), "NewBadge")
-		HomeUi.text(badge, "!", Rect2(0, 0, 22, 21), 15, Color.WHITE, Color("7a1408"), 3)
+		Marks.pin_novelty(button, Vector2(71, 7), 27.0)
 	elif not fresh and badge != null:
 		button.remove_child(badge)
 		badge.queue_free()

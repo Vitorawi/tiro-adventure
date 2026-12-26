@@ -409,6 +409,7 @@ func _brain() -> void:
 				_reacting = false
 				continue
 			if reaction.kind == &"dig":
+				_show_balloon(false)
 				_start_rush(target)
 			elif room.crowded(target, self):
 				target = room.rest_point(self, target, 70.0)
@@ -416,12 +417,14 @@ func _brain() -> void:
 			_zooming = false
 			_rush = 0.0
 			if not _reaction.is_empty() or GameState.dog.sleeping:
+				if reaction.kind == &"dig": _show_balloon(true)
 				_reacting = false
 				continue
 			# Só conta quando ele chegou: ponto inalcançável não gasta a "primeira vez".
 			if reaction.on_start.is_valid() and position.distance_to(target) <= 12.0:
 				reaction.on_start.call()
 			await _show_reaction(reaction.kind)
+			if reaction.kind == &"dig": _show_balloon(true)
 			# Reagiu: sai da frente do móvel.
 			if _reaction.is_empty() and not GameState.dog.sleeping and is_inside_tree():
 				await _clear_spot()
@@ -540,7 +543,7 @@ func _wait_caress() -> void:
 	_caress_seconds = 0.0
 
 
-## O balão do pedido some durante o carinho, para não tapar os dois, e volta depois.
+## O balão do pedido some durante o carinho e enquanto ele cava, para não tapar os dois, e volta depois.
 func _show_balloon(shown: bool) -> void:
 	if not is_inside_tree():
 		_balloon.modulate.a = 1.0

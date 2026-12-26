@@ -74,7 +74,7 @@ const STEAM_COLOR := Color(1.0, 0.96, 0.86, 0.55)
 const SHAKE_ANGLE := 0.012
 const SHAKE_HZ := 14.0
 ## Bolinha do "?" da receita a descobrir (unidades de sala).
-const SNIFF_SIZE := 26.0
+const SNIFF_SIZE := 38.0
 
 var _room: Dictionary = {}
 var _zoom := 1.0
@@ -1197,29 +1197,12 @@ func _refresh_object(sprite: Sprite2D) -> void:
 
 func _refresh_recipe_sniff(sprite: Sprite2D) -> void:
 	var possible := GameState.recipe_can_sniff()
-	var marker := sprite.get_node_or_null("RecipeSniff") as Label
+	var marker := sprite.get_node_or_null("RecipeSniff") as Control
 	if marker == null and possible:
-		marker = Label.new()
-		marker.name = "RecipeSniff"
-		marker.text = "?"
-		# Bolinha creme com borda mel: o "?" solto se perdia na parede.
-		marker.add_theme_font_size_override("font_size", 18)
-		marker.add_theme_color_override("font_color", Palette.WOOD_INK)
-		marker.add_theme_constant_override("outline_size", 0)
-		var bubble := StyleBoxFlat.new()
-		bubble.bg_color = Palette.CARD
-		bubble.border_color = Palette.HONEY
-		bubble.set_border_width_all(3)
-		bubble.set_corner_radius_all(int(SNIFF_SIZE / 2.0))
-		bubble.set_content_margin_all(0.0)  # com a margem da borda a altura da linha passaria de 26: viraria oval
-		marker.add_theme_stylebox_override("normal", bubble)
-		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		marker.custom_minimum_size = Vector2.ONE * SNIFF_SIZE
-		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker = Marks.sniff(SNIFF_SIZE, "RecipeSniff")
 		sprite.add_child(marker)
 	if marker != null:
-		# O "?" é filho do móvel: desfaz a escala dele (mesmo tamanho em qualquer arte), acima do canto direito.
+		# O focinho é filho do móvel: desfaz a escala dele (mesmo tamanho em qualquer arte), acima do canto direito.
 		var factor := 1.0 / maxf(absf(sprite.scale.x), 0.001)
 		var half := sprite.texture.get_width() * absf(sprite.scale.x) / 2.0
 		marker.scale = Vector2.ONE * factor

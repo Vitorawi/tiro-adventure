@@ -4,7 +4,9 @@ extends Control
 ## e quanto falta para completar o álbum (ou o mapa). Um balão só por cavada junta tudo o que veio.
 ## Não bloqueia nada: some sozinho em alguns segundos; tocar leva à Coleção → Achados. Fica abaixo das folhas e do HUD.
 
-const WIDTH := 256.0
+const WIDTH := 236.0  # o mínimo; cresce até MAX_WIDTH para o nome caber numa linha
+const MAX_WIDTH := 330.0
+const NAME_PX := 20
 const PLATE := 74.0
 const HOLD := 3.8
 const TAIL := 14.0
@@ -48,7 +50,6 @@ func _build(result: Dictionary, piece: Dictionary) -> void:
 	_card.name = "FindCard"
 	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_card.custom_minimum_size.x = minf(WIDTH, get_viewport_rect().size.x - EDGE * 2.0)
 	add_child(_card)
 
 	var art := Control.new()
@@ -104,8 +105,10 @@ func _build(result: Dictionary, piece: Dictionary) -> void:
 	var name_text := Database.item_name(item) if item != "" else str(result.get("label", ""))
 	if fresh.size() > 1:
 		name_text += " +%d" % (fresh.size() - 1)
-	var title := StepCardUi.wood(name_text, 20)
+	var title := StepCardUi.wood(name_text, NAME_PX)
 	title.name = "FindName"
+	var wanted := HomeText.width_of(name_text, NAME_PX) + PLATE + 12.0 + 34.0 + 4.0  # vão entre os dois e as margens
+	_card.custom_minimum_size.x = minf(clampf(wanted, WIDTH, MAX_WIDTH), get_viewport_rect().size.x - EDGE * 2.0)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(title)
 	for line: Control in _lines(result, item, piece):

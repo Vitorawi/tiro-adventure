@@ -1087,8 +1087,7 @@ func _dash(parent: Node, rect: Rect2) -> void:
 
 
 func _dot(parent: Node, center: Vector2) -> void:
-	var dot := _node(parent, "NewDot", Rect2(center - Vector2(6, 6), Vector2(12, 12)))
-	_round_box(dot, Color("e8432f"), 6, Color("fff6e0"))
+	Marks.pin_novelty(parent, center, 24.0, "NewDot")
 
 
 func _paws(parent: Node, at: Vector2, size_px: float, lit: int) -> Control:

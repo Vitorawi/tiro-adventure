@@ -23,7 +23,7 @@ var _glow: TextureRect
 var _name: Label
 var _count: Panel
 var _number: Label
-var _star: TextureRect
+var _star: Control
 var _face: Panel
 var _shown := -1
 
@@ -131,9 +131,8 @@ func recount() -> bool:
 
 func set_fresh(on: bool) -> void:
 	if on and _star == null:
-		_star = MissionBalloon._picture(TextureRect.new(), self, "NewBadge")
-		_star.texture = load("res://assets/sprites/ui/missions/star.png")
-		_star.size = Vector2(30.0, 30.0)
+		_star = Marks.novelty(30.0)
+		add_child(_star)
 		_star.position = Vector2(9.0, art_h - float(get_meta("above")) + 1.0)
 		_star.pivot_offset = _star.size / 2.0
 	elif not on and _star != null:
@@ -250,7 +249,6 @@ func breathe(clock: float) -> void:
 		_glow.modulate.a = 0.75 + 0.25 * sin(clock * TAU / 1.5)
 	if _star != null:
 		var wave := sin(clock * TAU / 1.6)
-		_star.rotation = deg_to_rad(8.0) * wave
 		_star.scale = Vector2.ONE * (1.08 + 0.08 * wave)
 
 

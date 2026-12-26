@@ -226,9 +226,9 @@ static func yellow(parent: Node, node_name: String, caption: String, rect: Rect2
 	return button
 
 
-## X de madeira ou seta para as bolinhas redondas do `FramePanel` não são necessárias aqui; este é o selo "!" de novidade no canto de `rect`.
-static func alert_badge(parent: Node, center: Vector2, px: float = 18.0) -> Control:
-	return CookV2.contained(parent, "alert", center, px, "NewBadge")
+## X de madeira ou seta para as bolinhas redondas do `FramePanel` não são necessárias aqui; esta é a flor de novidade, com o meio em `center`.
+static func alert_badge(parent: Node, center: Vector2, px: float = 24.0) -> Control:
+	return Marks.pin_novelty(parent, center, px)
 
 
 ## Filtro segmentado `cv_filter`/`cv_filter_on` em `rect` com um botão `NotebookTab_<id>` por trecho. `entries`: `{id, text, alert}`.
@@ -247,7 +247,7 @@ static func segmented(parent: Node, rect: Rect2, entries: Array, current: String
 		button.set_meta("selected", on)
 		CookV2.txt(button.get_node("Face"), str(data.text), Rect2(3, 0, seg - 6.0, rect.size.y), 14, CookV2.INK if on else SOFT, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, NONE, 0, "Text")
 		if bool(data.get("alert", false)):
-			alert_badge(holder, Vector2((index + 1) * seg - 14.0, 4.0), 16.0)
+			alert_badge(holder, Vector2((index + 1) * seg - 14.0, 4.0), 22.0)
 	return holder
 
 
