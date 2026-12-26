@@ -53,3 +53,23 @@ Custo no Scenario: 41 créditos (modelo `model_openai-gpt-image-2-5-sunburst`).
    em vez de um mapa grande cheio de coisas. Um canto novo custa perto de 40 créditos.
 4. A decidir com ele: quais lugares de hoje (passeios, trilha, treino, amigos) entram em cada canto; a noite
    não existe no jogo; as outras fases do Tiro ainda são pixel fora da Casa.
+
+## Avaliação: o mesmo pedaço no ângulo da Casa (26/12/2026)
+O Vitor "amou a qualidade, os detalhes, as sombras e a física" e perguntou se dá para manter tudo isso num ângulo mais
+isométrico, "meio de lado", igual ao da Casa, porque o mapa vai ser maior. Pediu para avaliar antes de fazer.
+
+- **Medido:** a prévia vê o chão quase de frente (uns 14°); a Casa vê de cima e de lado (uns 35°, losango de proporção
+  0,577, paredes a 30°).
+- **Por que ajuda num mapa maior:** no ângulo de hoje o céu ocupa quase metade da tela, o que está atrás encolhe e
+  some atrás do que está na frente. No da Casa tudo tem o mesmo tamanho em qualquer lugar e o mapa cresce para os
+  quatro lados. Comparação em blocos: `tools/art/praca_opus/maquete/` (sem crédito nenhum).
+- **Fica igual:** vento nos cachos, pétalas, programa da água, pombas, sombras (ficam até mais simples, porque a luz
+  corre no chão sempre no mesmo sentido), noite, nitidez de peças separadas. O Tiro bebê e a Laís já foram desenhados
+  para esse ângulo.
+- **Precisa ser redesenhado:** chão, fonte, árvore, poste, banco e mureta, vistos de cima e de lado (perto de 40
+  créditos). O chão vira pedras que se repetem, com luz, sombra e pétalas por cima, para continuar nítido num mapa
+  grande.
+- **O que se perde:** o horizonte. O sol e o céu saem da vista principal; o fim de tarde passa a ser luz dourada e
+  sombras compridas, com o pôr do sol aparecendo na beirada de trás do mapa, como no Sítio.
+- **Usar a maquete como guia:** a foto em blocos vai como referência para o Scenario, para o ângulo sair certo.
+- **Risco a medir:** mapa maior tem mais coisa se mexendo; só anima o que está na tela, e a fluidez se mede no iPhone.
