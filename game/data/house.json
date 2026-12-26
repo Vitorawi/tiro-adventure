@@ -1,14 +1,6 @@
 {
   "schema": 1,
   "items": {
-    "arrival_box": {
-      "name": "Caixinha da chegada",
-      "desc": "Foi aqui que o Tiro chegou.",
-      "rule": {
-        "before_house": "memory_shelf"
-      },
-      "silent": true
-    },
     "height_chart": {
       "name": "Régua da parede",
       "desc": "Um risquinho para cada fase do Tiro.",
@@ -129,12 +121,6 @@
     }
   },
   "shelf": [
-    {
-      "id": "arrival_box",
-      "name": "Caixinha da chegada",
-      "icon": "res://assets/sprites/areas/house/casa/arrival_box.png",
-      "photo": "h_arrival"
-    },
     {
       "id": "chew_ring",
       "name": "Argolinha",
