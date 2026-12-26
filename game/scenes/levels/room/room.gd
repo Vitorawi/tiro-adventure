@@ -74,7 +74,7 @@ const STEAM_COLOR := Color(1.0, 0.96, 0.86, 0.55)
 const SHAKE_ANGLE := 0.012
 const SHAKE_HZ := 14.0
 ## Bolinha do "?" da receita a descobrir (unidades de sala).
-const SNIFF_SIZE := 26.0
+const SNIFF_SIZE := 38.0
 
 var _room: Dictionary = {}
 var _zoom := 1.0
@@ -91,7 +91,7 @@ var _near_key: Array = []
 ## Construções ordenadas pelo chão que ocupam (sala com "depth_sort"): quem anda ao lado e à frente aparece na frente.
 var _depth_sprites: Array[Sprite2D] = []
 var _dog: DogWorld
-var _dig_spot: Node2D
+var _dig_spot: DigSite
 var _walk_marker: WalkIndicator
 var _find_reacted_seed := -1
 ## Só DEV: desenha os pontos candidatos para revisar o chão.
@@ -1197,29 +1197,12 @@ func _refresh_object(sprite: Sprite2D) -> void:
 
 func _refresh_recipe_sniff(sprite: Sprite2D) -> void:
 	var possible := GameState.recipe_can_sniff()
-	var marker := sprite.get_node_or_null("RecipeSniff") as Label
+	var marker := sprite.get_node_or_null("RecipeSniff") as Control
 	if marker == null and possible:
-		marker = Label.new()
-		marker.name = "RecipeSniff"
-		marker.text = "?"
-		# Bolinha creme com borda mel: o "?" solto se perdia na parede.
-		marker.add_theme_font_size_override("font_size", 18)
-		marker.add_theme_color_override("font_color", Palette.WOOD_INK)
-		marker.add_theme_constant_override("outline_size", 0)
-		var bubble := StyleBoxFlat.new()
-		bubble.bg_color = Palette.CARD
-		bubble.border_color = Palette.HONEY
-		bubble.set_border_width_all(3)
-		bubble.set_corner_radius_all(int(SNIFF_SIZE / 2.0))
-		bubble.set_content_margin_all(0.0)  # com a margem da borda a altura da linha passaria de 26: viraria oval
-		marker.add_theme_stylebox_override("normal", bubble)
-		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		marker.custom_minimum_size = Vector2.ONE * SNIFF_SIZE
-		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker = Marks.sniff(SNIFF_SIZE, "RecipeSniff")
 		sprite.add_child(marker)
 	if marker != null:
-		# O "?" é filho do móvel: desfaz a escala dele (mesmo tamanho em qualquer arte), acima do canto direito.
+		# O focinho é filho do móvel: desfaz a escala dele (mesmo tamanho em qualquer arte), acima do canto direito.
 		var factor := 1.0 / maxf(absf(sprite.scale.x), 0.001)
 		var half := sprite.texture.get_width() * absf(sprite.scale.x) / 2.0
 		marker.scale = Vector2.ONE * factor
@@ -1565,7 +1548,7 @@ func _use_hit(point: Vector2) -> bool:
 
 ## Consulta pura: a ordem acompanha os alvos físicos do toque, sem disparar nenhuma ação.
 func _target_at(point: Vector2) -> Dictionary:
-	if is_instance_valid(_dig_spot) and point.distance_to(_dig_spot.position) <= 28.0 / maxf(_zoom, 0.01): return {}
+	if is_instance_valid(_dig_spot) and _dig_spot.touched(point, _zoom): return {}
 	for action: String in _sparks:
 		var spark: WorldBalloon = _sparks[action]
 		if spark.visible and spark.hit_rect.has_point(point - spark.position): return _named_target(action)
@@ -2001,7 +1984,7 @@ func point_at(action: String, seconds: float = 5.0) -> bool:
 	if action == "find":
 		_refresh_find()
 		if is_instance_valid(_dig_spot):
-			anchor = _dig_spot.position - Vector2(0, 16)
+			anchor = _dig_spot.position + Vector2(0.0, -34.0) * _dig_spot.scale  # logo acima da terra, sem tapar a patinha
 	if action == "dog" and is_instance_valid(_dog):
 		anchor = _dog.call("head_point") if _dog.has_method("head_point") else _dog.position - Vector2(0.0, 52.0 * _dog.scale.y)
 	for npc: NpcWorld in _npcs:
@@ -2099,9 +2082,7 @@ func clear_pointer() -> void:
 func _handle_tap(point: Vector2) -> bool:
 	clear_pointer()
 	if is_instance_valid(_dig_spot):
-		var radius := 28.0 / maxf(_zoom, 0.01)
-		var dog_near := _dog and _dog.position.distance_to(_dig_spot.position) < 40.0
-		if point.distance_to(_dig_spot.position) <= radius or (dog_near and _dog.hit_test(point)):
+		if _dig_spot.touched(point, _zoom) or (_dog and _dig_spot.near(_dog.position) and _dog.hit_test(point)):
 			_dig_find()
 			return true
 	if _tap_balloon(point): return true
@@ -2895,33 +2876,76 @@ func _refresh_find() -> void:
 		_find_reacted_seed = -1
 		return
 	if not is_instance_valid(_dig_spot):
-		_dig_spot = Node2D.new()
+		_dig_spot = DigSite.new()
 		_dig_spot.name = "DigSpot"
 		_dig_spot.position = _vec(spots[int(entry.spot) % spots.size()])
+		# Do mesmo tamanho na tela em qualquer mundo, no enquadramento em que a sala abre.
+		_dig_spot.scale = Vector2.ONE / clampf(_initial_zoom(), 0.3, 2.0)
 		_world.add_child(_dig_spot)
-		var mound := Sprite2D.new()
-		mound.texture = load("res://assets/sprites/areas/fx/dig_spot.png")
-		mound.position.y = -8
-		_dig_spot.add_child(mound)
-		var sparkle := Sprite2D.new()
-		sparkle.texture = load("res://assets/sprites/areas/fx/fx_sparkle.png")
-		sparkle.position = Vector2(4, -22)
-		_dig_spot.add_child(sparkle)
-		var blink := sparkle.create_tween().set_loops()
-		blink.tween_property(sparkle, "modulate:a", 0.15, 0.65)
-		blink.tween_property(sparkle, "modulate:a", 1.0, 0.65)
 	if _dog and is_visible_in_tree() and not GameState.dog.sleeping and _find_reacted_seed != int(entry.seed):
 		_find_reacted_seed = int(entry.seed)
-		_dog.react_at(&"sniff", _dig_spot.position)
+		# Ele fareja, senta ao lado e fica mostrando o lugar.
+		var spot := _dig_spot.position
+		_dog.react_at(&"found", _dig_side(_dig_spot), func() -> void: _dog.face_point(spot))
 
+
+## Ponto livre ao lado do montinho, do lado mais perto do Tiro.
+func _dig_side(site: DigSite) -> Vector2:
+	if _dog == null:
+		return site.position
+	var side := 1.0 if _dog.position.x >= site.position.x else -1.0
+	var here := nearest_floor_point(site.side_point(side))
+	var there := nearest_floor_point(site.side_point(-side))
+	site.facing = side
+	if here.distance_to(site.side_point(side)) > there.distance_to(site.side_point(-side)) + 12.0:
+		site.facing = -side
+		return there
+	return here
+
+
+## O achado já é da pessoa no toque; o Tiro corre, cava e só então ele sai da terra e voa para a Mochila.
 func _dig_find() -> void:
+	if _dig_spot.busy():
+		return
 	var error := GameState.dig_error(world_id)
 	if error != "":
 		Events.toast_requested.emit(error)
 		return
-	var point := _dig_spot.position
-	if not GameState.dig(world_id, world_to_screen(point)).is_empty() and _dog:
-		_dog.react_at(&"dig", point)
+	var site := _dig_spot
+	var reward := GameState.find_reward(world_id)
+	if not Motion.reduced and _hands != null:
+		_hands.hold_strip(DigSite.HOLE_AT + DigSite.SHOW + 1.4)
+	# O montinho sai da conta da sala antes de pagar (`_refresh_find` o apagaria) e termina a dança sozinho.
+	_dig_spot = null
+	var result := GameState.dig(world_id, world_to_screen(site.position), false)
+	site.done.connect(func(at: Vector2) -> void:
+		result["origin"] = world_to_screen(at)
+		GameState.show_find(result))
+	var icons: Array[Texture2D] = []
+	var first: Array = result.new
+	for id: String in first + (reward.get("items", {}) as Dictionary).keys().filter(func(id: String) -> bool: return id not in first):
+		icons.append(FindBubble.picture(id))
+	if int(result.coins) > 0:
+		icons.append(UiKit.ui_icon("coin"))
+	if icons.is_empty():
+		icons.append(UiKit.ui_icon(str(result.icon)) if str(result.icon) != "" else Marks.art("paw"))
+	Haptics.tap()
+	var beside := _dig_side(site)
+	site.call_dog(icons)
+	if _dog and is_visible_in_tree() and not GameState.dog.sleeping:
+		_dog.rush_to(&"dig", beside, _start_digging.bind(site.get_instance_id()))
+	else:
+		site.dig(1.0)
+
+
+## O Tiro chegou ao lado do montinho (se ele não vier a tempo, a terra já se abriu sozinha).
+func _start_digging(site_id: int) -> void:
+	var site := instance_from_id(site_id) as DigSite
+	if site == null:
+		return
+	_dog.face_point(site.position)
+	site.dig(-1.0 if _dog.position.x < site.position.x else 1.0)
+
 
 func show_dig_spots() -> void:
 	if not BuildInfo.is_dev(): return
@@ -3832,9 +3856,9 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 	if kind == "dig":
 		# Montinho do faro (DigSpot): a mão do tutorial aponta para ele.
 		if is_instance_valid(_dig_spot) and is_visible_in_tree():
-			var mound := world_to_screen(_dig_spot.position + Vector2(0, -10))
+			var mound := world_to_screen(_dig_spot.position + Vector2(0.0, -14.0) * _dig_spot.scale)
 			if get_global_rect().grow(-24).has_point(mound):
-				return Rect2(mound - Vector2(36, 36), Vector2(72, 72))
+				return Rect2(mound - Vector2(44, 40), Vector2(88, 80))
 		return Rect2()
 	if kind.begins_with("place:"):
 		# Lugar tocável (sprite ou zona) com esta ação: a mão do guia aponta para ele.

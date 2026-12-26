@@ -405,11 +405,7 @@ static func _place_row(node_name: String, texture: Texture2D, title: String, go:
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(tag)
 	elif mark == "new":
-		var alert := UiKit.badge(1)
-		alert.name = "PlaceNew"
-		alert.text = "!"
-		alert.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(alert)
+		row.add_child(Marks.novelty(26.0, "PlaceNew"))
 	if dim:
 		tile.modulate.a = 0.55
 		label.modulate.a = 0.6

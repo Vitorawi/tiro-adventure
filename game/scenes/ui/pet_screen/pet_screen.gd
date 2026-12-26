@@ -64,7 +64,7 @@ const SIDE_LATE := 1.6
 var _side_late := false
 ## Comedouro do quarto (nó `MealDay`); a roda de comidas fala com ele.
 var feeder: Feeder
-var _new_badge: Label
+var _new_badge: Control
 var _night_rect: ColorRect
 var _zz: Label
 var _motes: Array[Panel] = []
@@ -685,7 +685,7 @@ func _on_tiro_said(text: String) -> void:
 func _pulse_album_badge(_id: String) -> void:
 	_refresh.call_deferred()
 	(func() -> void:
-		var badge: Label = _album.badge if _album != null else null
+		var badge: Control = _album.badge if _album != null else null
 		if badge != null and badge.is_visible_in_tree() and not Motion.reduced:
 			badge.pivot_offset = badge.size / 2.0
 			var tween := badge.create_tween().set_loops(2)

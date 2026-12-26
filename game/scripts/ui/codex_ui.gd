@@ -315,16 +315,9 @@ static func tab_px() -> int:
 	return px
 
 
-static func _new_dot(at: Vector2) -> TextureRect:
-	var dot := TextureRect.new()
-	dot.name = "NewBadge"
-	dot.texture = BagUi.tex("new")
-	dot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	dot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.size = Vector2(16, 16)
-	dot.position = at
+static func _new_dot(at: Vector2) -> Control:
+	var dot := Marks.novelty(22.0)
+	dot.position = at - Vector2(3.0, 3.0)
 	return dot
 
 

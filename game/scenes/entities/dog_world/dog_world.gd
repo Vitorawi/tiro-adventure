@@ -41,6 +41,9 @@ const FIGURE_WIDE := 0.72
 const FIGURE_FLAT := 1.0
 ## Cavando com o boneco quadro a quadro: a entrada e o laço precisam de pelo menos este tempo.
 const PET_DIG_SECONDS := 1.5
+const RUSH_SECONDS := 1.3  # corrida até o montinho
+const RUSH_TOP := 230.0
+const RUSH_REACH := 420.0
 const TOUCH_SLACK := 6.0
 ## Parado de costas sem motivo por este tempo: vira de frente.
 const TURN_FRONT_SECONDS := 2.0
@@ -63,6 +66,7 @@ var _album_sleep_spot: String = ""
 var sleep_approach := Vector2.INF
 
 var _zooming := false
+var _rush := 0.0  # velocidade mínima da corrida até o montinho (0 = andar normal)
 
 ## Movimento (posição, velocidade, lado) para quem desenha o personagem.
 var mover := WalkMover.new()
@@ -397,24 +401,30 @@ func _brain() -> void:
 		if not _reaction.is_empty():
 			var reaction := _reaction.duplicate()
 			_reaction.clear()
-			_zooming = reaction.kind == &"specialty"
+			_zooming = reaction.kind in [&"specialty", &"dig"]
 			_reacting = true
 			var target: Vector2 = reaction.target
 			if reaction.kind == &"caress":
 				await _wait_caress()
 				_reacting = false
 				continue
-			if room.crowded(target, self):
+			if reaction.kind == &"dig":
+				_show_balloon(false)
+				_start_rush(target)
+			elif room.crowded(target, self):
 				target = room.rest_point(self, target, 70.0)
 			await _go_to(target)
 			_zooming = false
+			_rush = 0.0
 			if not _reaction.is_empty() or GameState.dog.sleeping:
+				if reaction.kind == &"dig": _show_balloon(true)
 				_reacting = false
 				continue
 			# Só conta quando ele chegou: ponto inalcançável não gasta a "primeira vez".
 			if reaction.on_start.is_valid() and position.distance_to(target) <= 12.0:
 				reaction.on_start.call()
 			await _show_reaction(reaction.kind)
+			if reaction.kind == &"dig": _show_balloon(true)
 			# Reagiu: sai da frente do móvel.
 			if _reaction.is_empty() and not GameState.dog.sleeping and is_inside_tree():
 				await _clear_spot()
@@ -440,6 +450,34 @@ func react_at(kind: StringName, target: Vector2, on_start: Callable = Callable()
 		return
 	_reaction = {"kind": kind, "target": room.nearest_floor_point(target), "on_start": on_start}
 	set_meta("last_reaction", kind)
+
+
+## Corre para o ponto (o montinho do faro): quem espera na tela não fica olhando a terra parada.
+func rush_to(kind: StringName, target: Vector2, on_start: Callable) -> void:
+	react_at(kind, target, on_start)
+
+
+## Vindo de fora da tela ele já entra pela borda, no caminho certo; à vista, só corre mais.
+func _start_rush(target: Vector2) -> void:
+	var path := room.walk_path(position, target)
+	if path.size() < 2:
+		return
+	var view := Rect2(Vector2.ZERO, room.size).grow(40.0)
+	var seen := func(point: Vector2) -> bool: return view.has_point(room.world_to_screen(point) - room.global_position)
+	if not seen.call(position):
+		var left := path.size() - 1
+		var gone := 0.0
+		while left > 0 and seen.call(path[left]) and gone < RUSH_REACH:
+			gone += path[left].distance_to(path[left - 1])
+			left -= 1
+		if left > 0:
+			mover.halt()
+			position = room.nearest_floor_point(path[left])
+			path = room.walk_path(position, target)
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	_rush = clampf(length / RUSH_SECONDS, 0.0, RUSH_TOP)
 
 
 ## Acordado, à vista, sem reação e sem tapar móvel: pode ser chamado para um carinho (só visual).
@@ -505,7 +543,7 @@ func _wait_caress() -> void:
 	_caress_seconds = 0.0
 
 
-## O balão do pedido some durante o carinho, para não tapar os dois, e volta depois.
+## O balão do pedido some durante o carinho e enquanto ele cava, para não tapar os dois, e volta depois.
 func _show_balloon(shown: bool) -> void:
 	if not is_inside_tree():
 		_balloon.modulate.a = 1.0
@@ -531,6 +569,17 @@ func _show_reaction(kind: StringName) -> void:
 		await _clear_spot()
 		if not _reaction.is_empty() or GameState.dog.sleeping: return
 		face_point(sniffed + Vector2(0.0, -40.0))
+		_play("sit", _facing)
+		await _wait(20.0)
+		return
+	if kind == &"found":
+		# Achou um cheiro: fareja a terra, late e fica sentado apontando o lugar.
+		_play("sniff", _facing)
+		await _wait(1.8)
+		if not _reaction.is_empty() or GameState.dog.sleeping: return
+		_play("bark", _facing)
+		await _wait(0.9)
+		if not _reaction.is_empty() or GameState.dog.sleeping: return
 		_play("sit", _facing)
 		await _wait(20.0)
 		return
@@ -569,8 +618,9 @@ func _show_reaction(kind: StringName) -> void:
 	if kind == &"dig":
 		_play("dig", _facing)
 		var dig_seconds := float(Database.finds.settings.get("dig_seconds", 0.8))
-		await _wait(maxf(dig_seconds, PET_DIG_SECONDS) if _figure is IsoPet else dig_seconds)
-		return
+		await _wait(maxf(dig_seconds, PET_DIG_SECONDS) if _figure is IsoPet else maxf(dig_seconds, 1.25))
+		if not _reaction.is_empty() or GameState.dog.sleeping:
+			return
 	if kind == &"harvest" or kind == &"ready":
 		# A animação de focinho da comida também serve para cheirar de perto.
 		_play("eat", _facing)
@@ -780,7 +830,7 @@ func _cruise_speed() -> float:
 	var energy := GameState.dog.get_need("energy", GameState.now())
 	var speed := lerpf(SPEED_TIRED, SPEED_RESTED, energy / 100.0)
 	if _zooming: speed *= float(Database.growth.behaviors.world.zoomies_speed)
-	return speed
+	return maxf(speed, _rush)
 
 
 func _start_walk(path: PackedVector2Array) -> void:

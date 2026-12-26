@@ -414,7 +414,7 @@ func _section_tabs(y: float) -> void:
 		card.position = Vector2(3.0 + i * _tabs_step, 0)
 		card.set_meta("on_tap", _pick_section.bind(id))
 		if bool(entry.get("alert", false)):
-			CookV2.contained(card, "alert", Vector2(CookV2.Geo.DISC - 7.0, 7.0), 16.0, "NewBadge")
+			Marks.pin_novelty(card, Vector2(CookV2.Geo.DISC - 7.0, 7.0), 24.0)
 		tabs.content.add_child(card)
 	if entries.size() > int(lay.count):
 		var arrow := CookV2.button(_content, "NotebookTabArrow", Rect2(g.ix1 - CookV2.Geo.ARROW, y + CookV2.Geo.DISC / 2.0 - CookV2.Geo.ARROW / 2.0, CookV2.Geo.ARROW, CookV2.Geo.ARROW), _scroll_tabs)
@@ -578,7 +578,7 @@ func _filters(y: float, options: Array) -> void:
 			line.size = Vector2(1, 14)
 			inner.add_child(line)
 		if bool(entry.get("alert", false)):
-			CookV2.contained(inner, "alert", Vector2(rect.end.x - 8.0, 7.0), 14.0, "NewBadge")
+			Marks.pin_novelty(inner, Vector2(rect.end.x - 8.0, 7.0), 21.0)
 		var node := Control.new()
 		node.name = "NotebookTab_" + id
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -666,7 +666,7 @@ func _almanac_card(content: Control, block: Dictionary, y: float, grid_w: float)
 	CookV2.box(card, "pill_gold", Rect2(card.size.x / 2.0 - 52.0, 192, 104, 30), 38, 30.0 / 77.0, "OpenPill")
 	_t(card, "Abrir", Rect2(card.size.x / 2.0 - 52.0, 192, 104, 30), 15, INK, HORIZONTAL_ALIGNMENT_CENTER, 12, 1, "OpenText")
 	if bool(block.get("new", false)):
-		CookV2.contained(card, "alert", Vector2(card.size.x - 16.0, 16.0), 14.0, "NewBadge")
+		Marks.pin_novelty(card, Vector2(card.size.x - 16.0, 16.0), 21.0)
 	card.set_meta("on_tap", block.on_tap)
 	return y + height + 10.0
 
@@ -797,7 +797,7 @@ func _card(tile: Dictionary, kind: String, width: float, height: float) -> Contr
 				_t(card, count, Rect2(width - pill_w - 4.0, 4.0, pill_w, 18.0), 12, INK, HORIZONTAL_ALIGNMENT_CENTER, 9, 1, "Quantity")
 	_marks(card, tile, kind, width, height)
 	if bool(tile.get("badge", false)):
-		CookV2.contained(card, "alert", Vector2(width - 8.0, 8.0), 14.0, "NewBadge")
+		Marks.pin_novelty(card, Vector2(width - 8.0, 8.0), 21.0)
 	card.set_meta("on_tap", _tile_tap.bind(tile))
 	return card
 

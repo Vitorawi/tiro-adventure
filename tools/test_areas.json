@@ -124,6 +124,7 @@
     "onboarding_test",
     "flavors_test",
     "finds_test",
+    "dig_site_test",
     "park_test",
     "walks_test",
     "petshop_test",
@@ -700,12 +701,15 @@
         "game/data/finds.json",
         "game/scripts/state/find_state.gd",
         "game/scripts/ui/find*",
+        "game/scripts/world/dig_site.gd",
         "game/tests/finds_test.gd",
+        "game/tests/dig_site_test.gd",
         "game/tests/treasure_test.gd"
       ],
       "tests": [
         "recipe_book_test",
         "finds_test",
+        "dig_site_test",
         "treasure_test"
       ]
     },
