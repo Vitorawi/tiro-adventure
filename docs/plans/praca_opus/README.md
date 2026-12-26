@@ -233,7 +233,7 @@ mexem, saem diferentes. **Falta o iPhone de verdade:** aqui não há placa de v�
 sombra da copa numa folha pequena, a fonte de perto carregada sob demanda (`data/packs.json`) e a sala parada quando está escondida.
 Medir na versão Web exportada antes de mostrar.
 
-## No jogo (26/12/2026, na branch, sem publicar)
+## No jogo (26/12/2026, publicada com o OK do Vitor às 17:02)
 
 Pedido do Vitor (15:27): "Pode colocar a praça com esses cuidados aí no jogo."
 
