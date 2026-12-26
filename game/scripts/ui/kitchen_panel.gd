@@ -33,6 +33,7 @@ var goal := ""  # id do pedido escolhido no varal
 var orders: Array[Dictionary] = []
 var picks: Array[String] = []  # ingredientes na panela (Inventar)
 var type_id := ""
+var skills_mode := false  # a tela das habilidades no lugar dos pratos
 
 var _type_kept := false
 var _few := false
@@ -79,6 +80,9 @@ var _bar_art: TextureRect
 var _tabs: Dictionary = {}
 var _fx := KitchenFx.new()
 var _ghost: TextureRect
+var _skills := KitchenSkills.new()
+var _skills_button: Button
+var _skills_face: SkillsFace
 
 
 ## Balão de fala do Tiro: uma frase curta que some sozinha.
@@ -98,6 +102,45 @@ class Balloon:
 		draw_style_box(SeedBox._pill(Color8(255, 250, 240), 15, WOOD, 3), Rect2(Vector2.ZERO, size))
 		draw_colored_polygon(tail, Color8(255, 250, 240))
 		draw_polyline(tail, WOOD, 2.6, true)
+
+
+## O botão das habilidades: o chapéu de cozinheiro com o nível e, em volta, o quanto falta para a próxima.
+class SkillsFace:
+	extends Control
+	var ratio := 0.0
+	var level := 1
+	var on := false
+	var fresh := false  # habilidade nova ainda não vista
+	var t := 0.0
+
+	func _init() -> void:
+		name = "Face"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if fresh and not Motion.reduced and is_visible_in_tree():
+			t += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var at := size / 2.0
+		if fresh:
+			draw_set_transform(at, t * 0.5, Vector2.ONE * (1.0 + 0.06 * sin(t * 5.0)))
+			draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/missions/rays.png"), Rect2(-42, -42, 84, 84), false, Color(1.0, 0.86, 0.4, 0.9))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_circle(at + Vector2(0, 2.5), 26.0, Color(0.2, 0.08, 0.02, 0.35), true, -1.0, true)
+		draw_circle(at, 26.0, WOOD, true, -1.0, true)
+		draw_circle(at, 24.0, Color("fff7e8") if not on else Color("ffd666"), true, -1.0, true)
+		draw_arc(at, 21.5, 0.0, TAU, 40, Color("e3c595"), 5.0, true)
+		if ratio > 0.01:
+			draw_arc(at, 21.5, -PI / 2.0, -PI / 2.0 + TAU * ratio, 40, Color("ff9a1f"), 5.0, true)
+		draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/cook_v2/cv_chef_badge.png"), Rect2(at - Vector2(18, 18), Vector2(36, 35)), false)
+		var spot := at + Vector2(17, 17)
+		draw_circle(spot, 11.0, Color("fffdf4"), true, -1.0, true)
+		draw_circle(spot, 9.4, Color("e0671c"), true, -1.0, true)
+		var text := "!" if fresh else str(level)
+		var wide := HomeText.width_of(text, 14)
+		draw_string(HomeText.font(), spot + Vector2(-wide / 2.0, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fffdf4"))
 
 
 # --- Abrir e fechar -----------------------------------------------------------------------
@@ -139,6 +182,9 @@ func _build(focus: String) -> void:
 	_mark_tabs()
 	_apply_layout()
 	_refresh_everything(false)
+	if skills_mode:
+		_show_cooking(false)
+		_enter_skills()
 	_arrive()
 
 
@@ -249,6 +295,9 @@ func _notification(what: int) -> void:
 ## "Ir" de uma missão, do Livro ou de um amigo: `recipe:<id>`, `dish:<tipo>:<ingredientes>`, `invent`, `invent:<tipo>:<ingredientes>`
 ## ou `together:<...>` (abre o Cozinhar junto direto). Sem foco, o primeiro pedido que dá para atender já vem escolhido.
 func _open_focus(focus: String) -> void:
+	if focus == "skills":
+		skills_mode = true
+		focus = ""
 	var want := focus.trim_prefix("together:")
 	if Database.recipes.has(want):
 		want = "recipe:" + want
@@ -342,7 +391,17 @@ func _make() -> void:
 	_card.name = "Recipe"
 	_card.unit_pressed.connect(_tap_unit)
 	_canvas.add_child(_card)
+	_skills.setup(self, _anim, _fx)
+	_skills.earn.connect(_on_earn)
+	_skills.chosen.connect(func(id: String, got: bool) -> void:
+		_chef.react("happy" if got else "lick")
+		_say(["Essa eu já sei!", "Eu sei fazer!"].pick_random() if got else ["Quero aprender!", "Essa eu quero!"].pick_random()))
+	_canvas.add_child(_skills)
 	_make_bar()
+	_skills_button = _button(_canvas, "SkillsButton", Rect2(0, 0, 54, 54), toggle_skills)
+	_skills_face = SkillsFace.new()
+	_skills_face.size = Vector2(54, 54)
+	_skills_button.add_child(_skills_face)
 	_canvas.add_child(_say_box)
 	_fx.name = "Air"
 	_canvas.add_child(_fx)
@@ -415,7 +474,7 @@ func _make_tabs() -> void:
 
 func _mark_tabs() -> void:
 	for id: String in _tabs:
-		var chosen := id == ("invent" if invent_mode else "cook")
+		var chosen := not skills_mode and id == ("invent" if invent_mode else "cook")
 		(_tabs[id].on as Control).visible = chosen
 		(_tabs[id].off as Control).visible = not chosen
 		(_tabs[id].button as Button).set_meta("selected", chosen)
@@ -463,6 +522,8 @@ func _apply_layout() -> void:
 	_rail.size = Vector2(_v.x, 98)
 	_rail.queue_redraw()
 	_place_box(box_h, tabs)
+	_skills.place(_v, _card.position, _queue.position, Rect2(_box.position, _box.size))
+	_skills_button.position = Vector2(cx - 177.0, _pot.position.y - 56.0)
 	_bar_box.position = Vector2(0, _bar_y)
 	_bar_art.size = Vector2(_v.x, 112)
 	var count := _tabs.size()
@@ -649,6 +710,7 @@ func _refresh_everything(animate: bool) -> void:
 	_refresh_cards()
 	_refresh_pot()
 	_refresh_card(animate)
+	_sync_skills(animate)
 
 
 func _refresh_rail(animate: bool) -> void:
@@ -687,7 +749,8 @@ func _process(delta: float) -> void:
 			_refresh_slots()
 			_refresh_rail(true)
 			_refresh_card(true)
-			_fx.sparks(_queue.point(i), 8, 30.0)
+			if not skills_mode:
+				_fx.sparks(_queue.point(i), 8, 30.0)
 			break
 	if randf() < 0.32:
 		_steam()
@@ -697,7 +760,7 @@ func _steam() -> void:
 	if not _pot.bites.is_empty() and not _busy and _pot.bites.any(func(bite: KitchenPot.Bite) -> bool: return not bite.missing and not bite.hidden):
 		_fx.puff(_pot.position + _pot.soup_point() + Vector2(randf_range(-30, 30), -14), randf_range(18, 28), -24.0)
 	for i in _queue.slots.size():
-		if _queue.slots[i].state() == "busy" and randf() < 0.5:
+		if not skills_mode and _queue.slots[i].state() == "busy" and randf() < 0.5:
 			_fx.puff(_queue.point(i) + Vector2(randf_range(-6, 6), -14), 14.0, -20.0)
 
 
@@ -1906,6 +1969,8 @@ func _on_tab(id: String) -> void:
 
 ## `quiet` = veio de um pedido: quem chamou escolhe o prato.
 func _go_tab(invent: bool, quiet: bool = false) -> void:
+	if skills_mode:
+		go_skills(false)
 	if invent == invent_mode or (invent and not _tabs.has("invent")):
 		return  # o Inventar ainda não abriu na história
 	invent_mode = invent
@@ -1947,9 +2012,116 @@ func _set_mode(on: bool) -> void:
 
 func _sync_few() -> void:
 	var before := _few
-	_few = not invent_mode and not GameState.invent_open() and _entries().filter(func(entry: Dictionary) -> bool: return not bool(entry.locked)).size() <= FEW
+	_few = not skills_mode and not invent_mode and not GameState.invent_open() and _entries().filter(func(entry: Dictionary) -> bool: return not bool(entry.locked)).size() <= FEW
 	if before != _few:
 		_chips_key = ""
+
+
+# --- Habilidades ----------------------------------------------------------------------------
+
+## O chapéu só aparece quando já há o que mostrar: a primeira habilidade nova ou o Livro aberto.
+static func skills_open() -> bool:
+	return int(GameState.chef_info().level) > 0 or GameState.recipe_book_open()
+
+
+func toggle_skills() -> void:
+	if _busy or closing:
+		return
+	Haptics.tap()
+	go_skills(not skills_mode)
+
+
+## Troca os pratos pelas habilidades (e volta), sem sair do lugar: o Tiro, a panela e as abas ficam.
+func go_skills(on: bool) -> void:
+	if on == skills_mode or closing:
+		return
+	skills_mode = on
+	_run += 1
+	_mark_tabs()
+	_sync_few()
+	if on:
+		_leave_cooking()
+		_apply_layout()
+		_enter_skills()
+	else:
+		_skills.settle()
+		_skills.leave()
+		_apply_layout()
+		_show_cooking(true)
+		_refresh_cards()
+		_return_cooking()
+	_sync_skills(false)
+	Events.week_tutorial_changed.emit()
+
+
+func _enter_skills() -> void:
+	var fresh := KitchenSkills.unseen()
+	_skills.selected = ""
+	_skills.enter()
+	_pot_hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if fresh == "":
+		_chef.react("wave")
+		return
+	_skills.party(fresh)
+	GameState.mark_seen(["ui:chef_skill:" + fresh] as Array[String])
+	_chef.react("party")
+	_say("Aprendi!")
+
+
+func _show_cooking(on: bool) -> void:
+	for part: Control in [_rail, _card, _queue, _box]:
+		part.visible = on
+	_pot_hit.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+
+
+func _leave_cooking() -> void:
+	if Motion.reduced:
+		_show_cooking(false)
+		return
+	var from := [_rail.position, _card.position, _queue.position, _box.position]
+	var down := _v.y - _queue_y + 60.0
+	for key: StringName in [&"rail", &"card", &"queue", &"box"]:
+		_anim.stop(key)
+	_anim.run(&"cooking", 230, func(p: float) -> void:
+		_rail.position.y = -130.0 * p
+		_card.position.x = (from[1] as Vector2).x + 200.0 * p
+		_queue.position.y = (from[2] as Vector2).y + down * p
+		_box.position.y = (from[3] as Vector2).y + down * p, AWAY, 0.0, func() -> void:
+			_show_cooking(false)
+			_rail.position.y = 0.0)
+
+
+func _return_cooking() -> void:
+	if Motion.reduced:
+		return
+	var down := _v.y - _queue_y + 60.0
+	_anim.run(&"cooking", 400, func(p: float) -> void:
+		_rail.position.y = -130.0 * (1.0 - p)
+		_card.position.x = _card_x() + 200.0 * (1.0 - p)
+		_queue.position.y = _queue_y + down * (1.0 - p)
+		_box.position.y = _box_y + down * (1.0 - p), RISE, 60.0)
+	_pager.enter(0.12)
+
+
+func _on_earn(id: String) -> void:
+	if _busy or closing:
+		return
+	Haptics.tap()
+	_go_tab(id == "new" and _tabs.has("invent"))
+
+
+func _sync_skills(animate: bool) -> void:
+	var data := GameState.chef_info()
+	var next := int(data.next)
+	var base := int(data.points)
+	_skills_button.visible = skills_open()
+	_skills_face.level = int(data.level) + 1
+	_skills_face.ratio = 1.0 if next <= 0 else clampf(float(int(data.score) - base) / maxf(1.0, next - base), 0.0, 1.0)
+	_skills_face.on = skills_mode
+	_skills_face.fresh = not skills_mode and KitchenSkills.unseen() != ""
+	_skills_face.queue_redraw()
+	if skills_mode:
+		_skills.refresh(animate)
 
 
 # --- Fala do Tiro ---------------------------------------------------------------------------
@@ -1986,7 +2158,7 @@ func _place_say() -> void:
 
 ## Onde a lição aponta: "inv_slot" (o primeiro ingrediente), "inv_milk", "inv_picker" (mais um que combina), "inv_cook" (Junto).
 func tutorial_rect(id: String) -> Rect2:
-	if not invent_mode or _busy or closing:
+	if not invent_mode or skills_mode or _busy or closing:
 		return Rect2()
 	var state := judge(type_id, picks) if type_id != "" and not picks.is_empty() else ""
 	if id == "inv_cook":
