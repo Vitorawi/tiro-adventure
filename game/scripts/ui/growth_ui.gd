@@ -168,6 +168,10 @@ static func step_view(req: Dictionary) -> Dictionary:
 
 ## Desenho grande de cada pedido (os mesmos das Missões).
 static func step_art(req: Dictionary) -> Texture2D:
+	# Os itens que ainda são de pixel ganham aqui o desenho no traço da tela.
+	var drawn := str({"soft_brush": "growth/thing_brush", "courage_medal": "courage/courage_medal_5",
+		"topknot_bow": "growth/thing_bow"}.get(str(req.get("item", req.get("collection", ""))), ""))
+	if drawn != "": return load(QuestArt.DIR + drawn + ".png")
 	var file := ""
 	match str(req.get("type", "")):
 		"dishes": file = "home/food_vegetable_soup"
@@ -192,7 +196,7 @@ static func step_art(req: Dictionary) -> Texture2D:
 				"play_catch": "missions/biscuit", "play_run": "missions/frisbee", "trick_learned": "missions/trophy", "walk": "missions/leash",
 				"leash_walk": "missions/leash", "routes": "missions/sign"}.get(counter, ""))
 		_: # os do pelo de seda não têm tipo
-			file = str({"coat": "missions/bath", "brush_days": "missions/star", "shampoo": "missions/shampoo"}.get(str(req.get("id", "")), ""))
+			file = str({"coat": "missions/bath", "brush_days": "growth/thing_brush", "shampoo": "missions/shampoo"}.get(str(req.get("id", "")), ""))
 	var path := QuestArt.DIR + file + ".png"
 	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else step_view(req).icon
 

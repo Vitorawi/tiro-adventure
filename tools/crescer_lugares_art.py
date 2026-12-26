@@ -190,12 +190,11 @@ def toalha():
 
 def enfeites():
     sanefa()
-    for origem, nome, largo in [("leash/course/bunting.png", "deco_bunting.png", 292), ("leash/course/flowers.png", "deco_flowers.png", 171)]:
+    for origem, nome, largo in [("leash/course/flowers.png", "deco_flowers.png", 171)]:
         im = abrir(origem).convert("RGBA")
         salvar(im.resize((largo, round(im.height * largo / im.width)), Image.LANCZOS), nome)
     praca = abrir("leash/bg_park_loop_mid.png").convert("RGBA")
     peca(praca, (0.952, 0, 1, 1), "deco_lamp.png")
-    peca(praca, (0.165, 0, 0.35, 1), "deco_fountain.png")
 
 
 def peca(im, area, nome):
@@ -234,8 +233,49 @@ def sanefa():
     salvar(fim.resize((WIDE, alto), Image.LANCZOS), "deco_curtain.png")
 
 
+def brilho(lado=512, raios=14):
+    """Raios macios de luz atrás do próximo Tiro (o de `ui/fx/rays.png` é de pixel e fica riscado neste tamanho)."""
+    import numpy as np
+    y, x = np.mgrid[0:lado, 0:lado].astype(np.float32)
+    x = (x - lado / 2 + 0.5) / (lado / 2)
+    y = (y - lado / 2 + 0.5) / (lado / 2)
+    longe = np.sqrt(x * x + y * y)
+    volta = np.arctan2(y, x)
+    onda = np.clip(np.cos(volta * raios) * 1.6 + 0.35, 0, 1)
+    some = np.clip(1 - longe, 0, 1) ** 1.25
+    miolo = np.exp(-(longe / 0.42) ** 2) * 0.75
+    alfa = np.clip(onda * some * 0.62 + miolo, 0, 1)
+    folha = np.zeros((lado, lado, 4), np.uint8)
+    folha[..., :3] = (255, 246, 196)
+    folha[..., 3] = (alfa * 255).astype(np.uint8)
+    Image.fromarray(folha, "RGBA").save(OUT / "glow.png")
+
+
+def nuvem():
+    """Nuvenzinha do sonho dele (também usada em Dia e noite)."""
+    fonte = Path(__file__).resolve().parent / "art/trilha/fonte/nuvem.png"
+    salvar(Image.open(fonte).convert("RGBA").crop((10, 40, 1014, 708)).resize((756, 503), Image.LANCZOS), "cloud.png")
+
+
+def coisas():
+    """Desenhos dos pedidos que só existiam em pixel: a escova (a mesma do show) e o lacinho de topete, cor de vinho."""
+    escova = Image.open(UI / "trick/play/brush.png").convert("RGBA")
+    escova.thumbnail((176, 176), Image.LANCZOS)
+    salvar(escova, "thing_brush.png")
+    laco = Image.open(UI / "market/pack_cart_bow.png").convert("RGBA")
+    h, sat, v = laco.convert("RGB").convert("HSV").split()
+    h = h.point(lambda t: (t - 26) % 256)  # do amarelo para o vermelho
+    v = v.point(lambda t: int(t * 0.86))
+    vinho = Image.merge("HSV", (h, sat, v)).convert("RGBA")
+    vinho.putalpha(laco.getchannel("A"))
+    salvar(vinho, "thing_bow.png")
+
+
 if __name__ == "__main__":
     campo()
     fundos()
     chaos()
     enfeites()
+    brilho()
+    coisas()
+    nuvem()

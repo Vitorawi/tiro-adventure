@@ -15,6 +15,7 @@ const TILE := Color("fffdf7")
 const TILE_EDGE := Color("e6cda4")
 const TILE_DONE := Color("e2f3cd")
 const TILE_DONE_EDGE := Color("8fc458")
+const SPACIOUS := 262.0   # daqui para cima o cartão fica em cima dos dois, e não no meio
 const HERO := 192.0       # o alto da tela nos celulares pequenos
 const EDGE := 12.0        # margem dos lados
 const UNDER := 9.0        # folga entre os lugares e as abas
@@ -212,12 +213,13 @@ func _build_places(gifts: Array) -> void:
 	for req: Dictionary in steps:
 		var step := view_of(req)
 		var item := str(step.get("item", step.get("give", "")))
-		views[str(req.id)] = {"icon": GrowthUi.step_art(req), "short": step.short, "have": int(step.have), "need": int(step.need), "done": done(req),
+		views[str(req.id)] = {"icon": GrowthUi.step_art(req), "short": step.short, "have": mini(int(step.have), int(step.need) - 1) if _held.has(str(req.id)) else int(step.have), "need": int(step.need), "done": done(req),
 			"gift": not done(req) and str(step.give) != "" and (gifts.has(str(step.give)) or gifts.has(item))}
-	var rows := GrowthPlaces.plan(steps.map(func(req: Dictionary) -> String: return str(req.id)), _phase)
+	var coming := str(info.next.get("id", _phase))  # a tabela fala da fase para onde ele vai
+	var rows := GrowthPlaces.plan(steps.map(func(req: Dictionary) -> String: return str(req.id)), coming)
 	var wide := minf(size.x - EDGE * 2.0, 420.0)
 	var cell := GrowthPlaces.cell_for(rows, _bottom - UNDER - TAG_ROOM - HERO)
-	_places.build(rows, views, _phase, wide, cell, "SilkReq_" if info.shining else "GrowthReq_")
+	_places.build(rows, views, coming, wide, cell, "SilkReq_" if info.shining else "GrowthReq_")
 	_places.position = Vector2((size.x - wide) / 2.0, _bottom - UNDER - _places.size.y)
 
 
@@ -235,8 +237,8 @@ func _build_dogs() -> void:
 	_now = figure(str(info.phase))
 	_now_spot.add_child(_now)
 	if info.over: return
-	_glow = art(_next_spot, load("res://assets/sprites/ui/fx/rays.png"), Rect2(), "Glow")
-	_glow.modulate = Color(1.0, 0.93, 0.55, 0.75)
+	_glow = art(_next_spot, load(DIR + "glow.png"), Rect2(), "Glow")
+	_glow.modulate = Color(1.0, 0.95, 0.66, 0.9)
 	var coming := str(info.phase) if info.shining else str(info.next.id)
 	if coming == "puppy":
 		var small := figure(coming)
@@ -266,7 +268,9 @@ func _layout_hero() -> void:
 	var feet := tall - 27.0
 	var room := feet - top
 	var fits := room >= 74.0
-	var next_tall := clampf(room, 74.0, 210.0)
+	if not talking and room > 150.0:  # com gramado de sobra eles ficam embaixo do cartão (ou do botão de crescer)
+		room = maxf(150.0, feet - (112.0 if _can_grow() else 92.0))
+	var next_tall := clampf(room, 74.0, 220.0 if talking else 264.0)
 	var now_tall := next_tall * (0.94 if info.shining else 0.76)
 	if _next == null: now_tall = next_tall
 	var both := _show_next and _next != null
@@ -328,6 +332,11 @@ static func title(missing: int, ready: bool, wait: String, over: bool) -> String
 	return "Falta 1 para crescer!" if missing == 1 else "Faltam %d para crescer" % missing
 
 
+## Tudo feito e nada segurando: a tela mostra o botão de crescer.
+func _can_grow() -> bool:
+	return bool(info.ready) and _held.is_empty() and _grow_on and (str(info.wait) == "" or lesson == "first")
+
+
 ## O cartão do meio: quanto falta, em número grande. Tudo feito, ele vira o botão de crescer.
 func _build_count() -> void:
 	for old: Node in _card.get_children():
@@ -342,17 +351,17 @@ func _build_count() -> void:
 		HomeText.fit(HomeUi.text(_card, "", Rect2(8, 0, 244, 74), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthOver"),
 			"O Tiro já é grande! Continue cuidando dele todo dia.", 236.0, [20, 18] as Array[int], 2)
 		return
-	if ready and (str(info.wait) == "" or lesson == "first"):  # a aula cumpre o passo da história quando acaba
+	if _can_grow():  # a aula cumpre o passo da história quando acaba
 		_build_grow(words, talking)
 	elif ready:
 		_build_wait()
 	else:
 		var tall := _hero.size.y
-		var wide := 126.0
-		var spacious := tall > 262.0
+		var wide := 138.0
+		var spacious := tall > SPACIOUS
 		var rect := Rect2(size.x * 0.485 - wide / 2.0, clampf(tall * 0.5 - 62.0, 14.0, 60.0), wide, 104.0)
 		if spacious:
-			wide = 218.0
+			wide = 246.0
 			rect = Rect2(size.x / 2.0 - wide / 2.0, 14.0, wide, 74.0)
 		_card_box(rect)
 		var left := steps.size() - count_done()
@@ -372,7 +381,7 @@ func _build_count() -> void:
 			HomeUi.text(_card, "Falta" if left == 1 else "Faltam", Rect2(0.0, 5.0, wide, 20.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthPhrase")
 			HomeUi.text(_card, many, Rect2(0.0, 18.0, wide, 48.0), 44, ink, ink, 0, "GrowthNumber")
 			HomeUi.text(_card, "para crescer", Rect2(0.0, 61.0, wide, 20.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PhraseEnd")
-			HomeText.fit(HomeUi.text(_card, "", Rect2(0.0, 80.0, wide, 18.0), 13, Color("8f6a45"), ink, 0, "AnyOrder"), "na ordem que quiser", wide - 6.0, [13, 12] as Array[int], 1)
+			HomeText.fit(HomeUi.text(_card, "", Rect2(0.0, 80.0, wide, 18.0), 13, Color("8f6a45"), ink, 0, "AnyOrder"), "na ordem que quiser", wide - 14.0, [13, 12] as Array[int], 1)
 		(_card.find_child("GrowthNumber", false, false) as Control).pivot_offset = (_card.find_child("GrowthNumber", false, false) as Control).size / 2.0
 	_card.set_meta("text", words)
 
@@ -391,17 +400,23 @@ func _card_box(rect: Rect2) -> void:
 	style.shadow_offset = Vector2(0, 3)
 
 
-## Tudo feito: o botão que faz ele crescer, entre os dois Tiros.
+## Tudo feito: o botão que faz ele crescer, no lugar do cartão (nunca na frente da carinha deles).
 func _build_grow(words: String, talking: bool) -> void:
-	var wide := 176.0
-	var top := _hero.size.y - 118.0
+	var spacious := _hero.size.y > SPACIOUS
+	var wide := 176.0 if spacious or talking else 142.0
+	var tall := 64.0 if spacious or talking else 56.0
+	var top := 42.0 if spacious else 72.0
 	if talking: top = _hero.size.y - 84.0
-	_card.position = Vector2(size.x / 2.0 - wide / 2.0, top)
-	_card.size = Vector2(wide, 66.0)
+	_card.position = Vector2(size.x * (0.5 if spacious or talking else 0.485) - wide / 2.0, top)
+	_card.size = Vector2(wide, tall)
 	_card.pivot_offset = _card.size / 2.0
 	if not talking:
-		HomeUi.text(_card, words, Rect2(-30.0, -36.0, wide + 60.0, 30.0), 21, Color.WHITE, CookV2.PLAQUE_OUTLINE, 5, "GrowthPhrase")
-	var button := go_button(_card, Rect2(0.0, 0.0, wide, 64.0), "Mais brilho!" if info.shining else "Crescer!", true, 29)
+		var line := HomeUi.text(_card, words, Rect2(-30.0, -34.0, wide + 60.0, 30.0), 21, Color.WHITE, CookV2.PLAQUE_OUTLINE, 5, "GrowthPhrase")
+		if not spacious:
+			line.position = Vector2(-2.0, -52.0)
+			line.size = Vector2(wide + 4.0, 48.0)
+			HomeText.fit(line, words, 120.0, [20, 19, 18] as Array[int], 2)
+	var button := go_button(_card, Rect2(0.0, 0.0, wide, tall), "Mais brilho!" if info.shining else "Crescer!", true, 29 if spacious or talking else 25)
 	button.name = "SilkButton" if info.shining else "GrowButton"
 	button.pressed.connect(func() -> void:
 		var error := GameState.brighten() if info.shining else GameState.grow()

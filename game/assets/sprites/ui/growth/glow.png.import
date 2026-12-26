@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://btfrfxtit7qs5"
-path="res://.godot/imported/stone_now.png-390b3fb14cbfd765e622642182081915.ctex"
+uid="uid://b2c03igwi3nii"
+path="res://.godot/imported/glow.png-8eb9d6cd93279c165be62c364dbb0d4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/growth/stone_now.png"
-dest_files=["res://.godot/imported/stone_now.png-390b3fb14cbfd765e622642182081915.ctex"]
+source_file="res://assets/sprites/ui/growth/glow.png"
+dest_files=["res://.godot/imported/glow.png-8eb9d6cd93279c165be62c364dbb0d4e.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

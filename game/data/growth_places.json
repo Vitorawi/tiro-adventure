@@ -12,11 +12,11 @@
   },
   "steps": {
     "*": {
-      "feed": {"place": "cozinha", "name": "Comer"},
+      "feed": {"place": "cozinha", "name": "Comer", "from": "dê comida"},
       "home_mash": {"place": "cozinha", "name": "Papinha", "from": "feita por você"},
-      "bath": {"place": "casa", "name": "Banho"},
+      "bath": {"place": "casa", "name": "Banho", "from": "bem cheiroso"},
       "bed": {"place": "casa", "name": "Caminha", "from": "para dormir"},
-      "play": {"place": "quintal", "name": "Brincar"},
+      "play": {"place": "quintal", "name": "Brincar", "from": "com a bolinha"},
       "dishes": {"place": "cozinha", "name": "Pratos novos"},
       "star_dish": {"place": "cozinha", "name": "2 estrelas", "from": "cozinhe junto"},
       "invented": {"place": "cozinha", "name": "Inventado", "from": "crie um prato"},
@@ -24,11 +24,11 @@
       "key_fruit": {"place": "cozinha", "name": "Com fruta", "from": "do pomar"},
       "key_fish": {"place": "cozinha", "name": "Com peixe", "from": "da lagoa"},
       "milk_meal": {"place": "cozinha", "name": "Com leite", "from": "da vaquinha"},
-      "catch": {"place": "quintal", "name": "Petiscos"},
-      "run": {"place": "quintal", "name": "Corrida"},
+      "catch": {"place": "quintal", "name": "Petiscos", "from": "na chuva"},
+      "run": {"place": "quintal", "name": "Corrida", "from": "uma partida"},
       "care_smart": {"place": "quintal", "name": "Brincar"},
       "tricks": {"place": "palco", "name": "Truques"},
-      "sit_good": {"place": "palco", "name": "Senta"},
+      "sit_good": {"place": "palco", "name": "Senta", "from": "treine mais"},
       "days": {"place": "dia", "name": "Patinhas"},
       "courage": {"place": "praca", "name": "Coragem"},
       "walks": {"place": "praca", "name": "Passeios"},
@@ -38,7 +38,7 @@
       "care_coat": {"place": "casa", "name": "Banho"},
       "coat": {"place": "casa", "name": "Banho"},
       "brush_days": {"place": "casa", "name": "Escovar"},
-      "shampoo": {"place": "casa", "name": "Xampu"},
+      "shampoo": {"place": "casa", "name": "Xampu", "from": "no banho"},
       "bow": {"place": "presente", "name": "Lacinho", "from": "da costura"}
     },
     "teething": {
@@ -48,12 +48,12 @@
       "leash": {"place": "presente", "name": "Coleira", "from": "da história"},
       "key": {"place": "presente", "name": "Graveto", "from": "da bancada"},
       "meals": {"place": "cozinha", "name": "Ração"},
-      "fish_meal": {"place": "cozinha", "name": "Ensopado"},
+      "fish_meal": {"place": "cozinha", "name": "Ensopado", "from": "de peixe"},
       "tricks": {"place": "palco", "name": "Fala e Rola"}
     },
     "young": {
       "meals": {"place": "cozinha", "name": "Mingau"},
-      "fish_meal": {"place": "cozinha", "name": "Peixe com ervas"},
+      "fish_meal": {"place": "cozinha", "name": "Peixe"},
       "key": {"place": "presente", "name": "Escova", "from": "da bancada"}
     },
     "adult": {
