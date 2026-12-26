@@ -6,10 +6,10 @@ estilo de desenho que o jogo já usa, casado com o que fica em cima dele (as pla
 ficaram bonitas, mas descasadas do mapa). Manter o que a Praça já tem e deixar espaços livres para
 ela crescer depois, como no Sítio. O Sítio só vem depois de ele aprovar a Praça.
 
-**Estado (26/12/2026): só o protótipo tocável, na segunda versão, esperando a opinião dele. Nada entrou no jogo.**
+**Estado (26/12/2026): só o protótipo tocável, na TERCEIRA versão (praça pintada inteira com vida por cima), esperando a opinião dele. Nada entrou no jogo.**
 
 - Protótipo tocável (privado dele): https://claude.ai/artifact/TUeiy8K7CTMbSg4eZ7dhjp
-- Fotos: `praca_por_do_sol.jpg` (versão atual). `praca_viva.jpg` e `praca_viva_noite.jpg` são da primeira versão.
+- Fotos: `praca_profissional.jpg` (versão atual). `praca_por_do_sol.jpg` é da segunda versão; `praca_viva.jpg` e `praca_viva_noite.jpg`, da primeira.
 
 ## O que o Vitor disse da primeira versão (26/12/2026)
 
@@ -31,7 +31,39 @@ A segunda versão responde a isso:
 - Fonte do protótipo, arte e ferramentas: `tools/art/praca_viva/`.
 - Branch: `claude/project-thread-sls9rw`.
 
-## A ideia em uma frase
+## O que o Vitor disse da segunda versão (26/12/2026) e a terceira versão
+
+"Quase lá a Praça Pôr do Sol, mas dado que a gente tá usando um Fable, tem um Scenario, a gente podia fazer ela bem
+mais profissional. Tá bem pobrinha. Deixa ela bem robusta, bem divertida, bem detalhada, com vida."
+
+O defeito da segunda versão era de método: peças soltas coladas num gramado liso sempre parecem adesivos, e a praça
+ficava solta num campo vazio. **A terceira versão troca o método: a praça inteira é UMA pintura**, feita no Scenario
+com a cena do Sítio como referência (mesmo traço e mesma luz), em fundo transparente, posta por cima da paisagem de
+pôr do sol. É a mesma receita do Sítio (paisagem + ilha pintada). A vida vem de uma camada de código por cima.
+
+- **A pintura** (`arte/fonte/g_praca.png`, 3648 × 2272): rotunda de pedra portuguesa com a fonte de dois andares,
+  quatro bancos e lampiões; coreto com luzinhas e bandeirinhas; ipê amarelo, ipê rosa e jacarandá; fileira de três
+  lojinhas (pet shop, costura, sorveteria); feirinha (banca de flores, pipoca, balões); pista de treino cercada;
+  laguinho com ponte, píer e bebedouro; portão de pedra dos Passeios e portão de toras da Trilha; piquenique; dois
+  lotes livres com corda e placa em branco; gente (menina lendo, sorveteiro, criança com balão, senhor dando comida
+  aos pássaros) e três cachorros.
+- **A vida por cima** (tudo em código, nada quadro a quadro): copas que balançam com o vento (a pintura é
+  redesenhada em fatias dentro do retângulo de cada copa; a borda do retângulo fica parada, então não aparece
+  emenda nem fantasma), pétalas e folhas caindo de cada árvore na cor dela, água da fonte e do laguinho (ondinhas,
+  brilhos, fios, peixe que pula), pato nadando com rastro, pipoca pulando, luz dos lampiões e luzinhas do coreto
+  piscando, notas de música saindo do coreto, balõezinhos de humor em cima das pessoas e dos cachorros pintados,
+  passarinhos que pousam e fogem, borboletas, pipa, riscos de vento, sombra de nuvem, raios e poeira do sol, noite
+  com janelas acesas e vaga-lumes. O Tiro bebê passeia por uma rede de pontos nos caminhos.
+- **Toque:** cada lugar responde com o nome numa plaquinha e uma reação (fonte espirra, laguinho faz onda e o pato
+  foge, coreto toca música, pipoca estoura, árvore sacode e chove pétala, lote livre brilha). O Tiro vai até onde
+  se toca. Botões: Tarde/Noite, Vento, Música.
+- **O que mudou de ideia:** o chão por dados com texturas repetidas (seções abaixo) deu um resultado pobre. Vale a
+  pintura inteira, e o que cresce depois entra como peça nova pintada no mesmo estilo em cima dos lotes livres.
+- **Medidas da pintura** (para quem for levar ao jogo): o mundo do protótipo usa `S = 0,575` por pixel da pintura,
+  com a fonte em (0, 504); todas as posições (copas, lampiões, lugares de toque, lotes, pontos do caminho do Tiro,
+  pousos) estão no topo de `previa/src.html`, em pixels da pintura.
+
+## A ideia em uma frase (primeira e segunda versões)
 
 O chão deixa de ser uma pintura única. Ele é desenhado a partir de dados, com poucas texturas que
 se repetem sem emenda, e tudo o que é alto é uma peça ilustrada separada. Um único vento passa por
@@ -87,11 +119,14 @@ a troca de peça barata. O protótipo baixa a qualidade sozinho se o aparelho n�
 ## Arte
 
 - Sempre no Scenario (`model_openai-gpt-image-2-5-sunburst`), com uma imagem do próprio jogo como
-  referência de estilo. Gasto até aqui: **58 créditos** (27 na primeira versão, 31 na segunda).
+  referência de estilo. Gasto até aqui: **93 créditos** (27 na primeira versão, 31 na segunda, 35 na terceira).
 - Três folhas em grade, em fundo liso: construções (3 × 2), árvores (3 × 2) e miudezas (4 × 4).
   Três texturas de chão vistas de cima: grama, areia e calçada de pedras.
 - Segunda versão: `f_paisagem.png` (2400 × 1600, 15 créditos; referência = a cena do Sítio, para pegar a luz) e
   `d_detalhes.png` (folha 4 × 4 de carrinhos, bichos e miudezas, 16 créditos).
+- Terceira versão: `g_praca.png` (a praça inteira, pedida em 3840 × 2400, fundo transparente, qualidade alta, duas
+  opções por 35 créditos; a outra opção ficou só no Scenario). As folhas de peças não são mais usadas, só os
+  passarinhos e o pato.
 - Fontes em `tools/art/praca_viva/arte/fonte/`. São arte de **teste**: servem para julgar o
   conceito. A arte final da Praça pode aproveitar a maior parte, mas deve ser revista peça a peça.
 
@@ -103,13 +138,15 @@ Na pasta `tools/art/praca_viva/` (precisa de Python com Pillow e numpy):
 mkdir -p arte/pecas arte/texturas previa/arte
 python3 -I ferramentas/recortar.py arte/fonte arte/pecas          # folhas -> peças soltas + medidas.json
 python3 -I ferramentas/texturas.py arte/fonte arte/texturas       # chãos sem emenda, em WebP
-python3 -I ferramentas/montar_previa.py ../../.. .                # peças na luz da tarde, paisagem, Tiro bebê e previa/index.html
+python3 -I ferramentas/montar_previa.py ../../.. .                # praça pintada, paisagem, bichos, Tiro bebê e previa/index.html
 python3 -m http.server 8765 --directory previa                    # abrir http://localhost:8765
 ```
 
 `previa/src.html` é a fonte da página (os dados entram no lugar de `/*DADOS*/null`). Para filmar ou
 fotografar sem depender do relógio: `window.__manual = true`, depois `window.__passo(dt)` a cada
-quadro; `window.__praca` expõe câmera, vento, noite, fase e toque.
+quadro; `window.__praca` expõe câmera, vento, noite, música, toque e `I(x, y)` (pixel da pintura para o mundo).
+`ferramentas/ver4.js` (fotos com toques) e `ferramentas/filme.js` (filme quadro a quadro) usam Playwright e
+esperam a página em `localhost:8765`; os caminhos de saída estão no topo de cada um.
 
 ## Como levar para o jogo (só depois do OK dele)
 
@@ -119,11 +156,12 @@ quadro; `window.__praca` expõe câmera, vento, noite, fase e toque.
    `sewing`, `community`/`bench`, piquenique, ponto dos amigos (`friend_1`), `npc_nina`, montinhos
    do faro. O teste é o que já existe (`park_test`, os `praca_*`) mais um de caminho como o
    `farm_walk_test`.
-2. **Fundo e chão:** a paisagem pintada entra como o fundo da sala (como `figma_cena.webp` no Sítio). O gerador assa o chão parado (grama, caminhos, calçada, canteiros) numa textura só,
-   no dobro da resolução. Em cima dele, um nó `MapLife` desenha o que se mexe num `_draw` único
-   (grama, pétalas, água), como o `FarmFx` faz na horta.
-3. **Vento nas peças:** um shader pequeno de `canvas_item` que entorta o vértice pela altura
-   (`sway.gdshader`), com a rajada num parâmetro global. Vale no renderer Compatibility.
+2. **Fundo e chão:** paisagem + praça pintada viram a cena da sala (como `figma_cena.webp` no Sítio). O que é alto
+   na pintura (coreto, lojas, árvores, portões, postes, carrinhos) vira recorte com a base no chão, como os
+   `figma_corte_*` do Sítio, para o Tiro passar atrás. Em cima, um nó `MapLife` desenha o que se mexe num `_draw`
+   único (água, pétalas, luzes, notas, balõezinhos), como o `FarmFx` faz na horta.
+3. **Vento nas copas:** cada copa é um recorte com um shader pequeno de `canvas_item` que desloca o UV com a mesma
+   conta do protótipo (miolo anda, borda parada), com a rajada num parâmetro global. Vale no renderer Compatibility.
 4. **Arte** em `game/assets/sprites/areas/park/viva/`, com a pasta em `ART` de
    `tools/web_lossy_imports.py` (regra do jogo: ilustração sempre comprimida).
 5. **Sítio depois:** a mesma receita (gerador + chão assado + `MapLife` + shader do vento).
@@ -135,4 +173,9 @@ quadro; `window.__praca` expõe câmera, vento, noite, fase e toque.
 - **Dia e noite:** o jogo não tem isso nos mapas. No protótipo é só para mostrar a ideia.
 - **Miniatura do mapa:** o desenho da Praça no mapa novo (`/mnt/project-files/mapa/arte/lugares_1.png`)
   precisa bater com esta praça. A fonte no centro e os ipês já seguem essa miniatura.
-- **Fluidez:** medida só em Chrome sem placa de vídeo. Falta o iPhone dele.
+- **Gente e cachorros pintados:** na pintura há pessoas e cachorros parados. No jogo, decidir quais ficam (enfeite)
+  e quais saem para dar lugar à Nina, aos amigos e aos visitantes de verdade.
+- **Lojas novas:** sorveteria, banca de flores, pipoca, balões e coreto não existem no jogo. Podem entrar só como
+  enfeite com toque, ou virar lugares de verdade depois.
+- **Fluidez:** medida só em Chrome sem placa de vídeo. A pintura tem 3648 × 2272; no jogo ela entra comprimida e
+  talvez menor. Falta o iPhone dele.

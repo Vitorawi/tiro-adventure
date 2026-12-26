@@ -1,7 +1,8 @@
 """Prepara a previa tocavel: pecas em WebP ja na luz de fim de tarde, paisagem de fundo,
 dados do Tiro bebe e index.html com os dados embutidos.
 Uso: python3 -I montar_previa.py <repo do jogo> <pasta praca>
-Le <praca>/arte/pecas (recortar.py), <praca>/arte/texturas (texturas.py) e <praca>/arte/fonte/f_paisagem.png."""
+Le <praca>/arte/pecas (recortar.py), <praca>/arte/texturas (texturas.py) e, de <praca>/arte/fonte,
+f_paisagem.png (ceu, morros e campo) e g_praca.png (a praca inteira pintada, com fundo transparente)."""
 import sys, json, os
 import numpy as np
 from PIL import Image
@@ -51,12 +52,21 @@ def ancora_auto(im):
     x = float((cols * np.arange(w)).sum() / cols.sum()) / w
     return (round(x, 3), 0.965)
 
+# na terceira versao a praca e uma pintura so; das folhas soltas ficam apenas os bichos que se mexem
+PECAS_USADAS = ('passaro_pe', 'passaro_bica', 'passaro_voa_cima', 'passaro_voa_baixo', 'pato_agua')
+
 def main(repo, praca):
     pecas_dir = f'{praca}/arte/pecas'
     out = f'{praca}/previa'
+    os.makedirs(f'{out}/arte', exist_ok=True)
+    for velho in os.listdir(f'{out}/arte'):
+        os.remove(f'{out}/arte/{velho}')
     dados = {'pecas': {}}
+    ilha = Image.open(f'{praca}/arte/fonte/g_praca.png').convert('RGBA')
+    ilha.save(f'{out}/arte/praca.webp', quality=88, method=5)
+    dados['praca'] = [ilha.width, ilha.height]
     for arq in sorted(os.listdir(pecas_dir)):
-        if not arq.endswith('.png'):
+        if not arq.endswith('.png') or arq[:-4] not in PECAS_USADAS:
             continue
         n = arq[:-4]
         im = Image.open(f'{pecas_dir}/{arq}').convert('RGBA')
@@ -66,10 +76,6 @@ def main(repo, praca):
         ax, ay = ANCORAS.get(n) or ancora_auto(im)
         tarde(im).save(f'{out}/arte/{n}.webp', quality=90, method=5)
         dados['pecas'][n] = {'w': im.width, 'h': im.height, 'ax': ax, 'ay': ay}
-    for n, (base, escolhe, novo, sat, val) in VARIANTES.items():
-        im = troca_matiz(Image.open(f'{pecas_dir}/{base}.png').convert('RGBA'), escolhe, novo, sat, val)
-        tarde(im).save(f'{out}/arte/{n}.webp', quality=90, method=5)
-        dados['pecas'][n] = dict(dados['pecas'][base])
     # paisagem pintada (ceu, morros, cidadezinha e campo) e a cor do campo, para o gramado da praca casar com ela
     fundo = Image.open(f'{praca}/arte/fonte/f_paisagem.png').convert('RGB')
     fundo.save(f'{out}/arte/fundo.webp', quality=86, method=5)
@@ -77,7 +83,7 @@ def main(repo, praca):
     campo = meio.reshape(-1, 3).mean(axis=0)
     print('cor do campo', campo.round())
     # texturas na luz da tarde, e em meia resolucao para quando a camera esta longe
-    for n in ('grama', 'areia', 'calcada'):
+    for n in ('areia',):
         a = np.asarray(Image.open(f'{praca}/arte/texturas/{n}.webp').convert('RGB'), dtype=np.float32)
         if n == 'grama':
             media = a.reshape(-1, 3).mean(axis=0)
@@ -89,9 +95,6 @@ def main(repo, praca):
         t.resize((t.width // 2, t.height // 2), Image.LANCZOS).save(f'{out}/arte/{n}_2.webp', quality=88, method=5)
     # Tiro bebe: atlas e so os quadros usados
     tarde(Image.open(f'{repo}/game/assets/sprites/characters/iso/tiro_bebe_quadros.png'), TARDE_BICHO).save(f'{out}/arte/tiro.webp', quality=92, method=5)
-    pip = Image.open(f'{repo}/game/assets/sprites/ui/leash/friend_pipoca_sit.png').convert('RGBA')
-    tarde(pip, TARDE_BICHO).save(f'{out}/arte/pipoca.webp', quality=92, method=5)
-    dados['pecas']['pipoca'] = {'w': pip.width, 'h': pip.height, 'ax': 0.5, 'ay': 0.96}
     pet = json.load(open(f'{repo}/game/data/iso_pet.json'))['bodies']['puppy']
     q = lambda c: [c['rect'], [round(c['at'][0], 1), round(c['at'][1], 1)]]
     tiro = {'hp': pet['height_px'], 'stride': pet['stride'], 'views': {}, 'clips': {}}
