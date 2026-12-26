@@ -18,6 +18,17 @@ TROCAS = [
     ("parar() { manual = true; },",
      "parar() { manual = true; }, continuar() { if (!manual) return; manual = false; requestAnimationFrame((t) => { antes = t; requestAnimationFrame(roda); }); },\n"
      "  noite(v) { if (v !== undefined) noite = noiteAlvo = v ? 1 : 0; return !!noiteAlvo; }, passo, desenha, fonte: () => ({ x: (FONTE.x - cam) * S, y: fy(560) * S, u: S, W, meio: FONTE.x - VW / 2 }),\n "),
+    # entrar sem engasgar: as imagens são abertas fora da linha do jogo e sobem uma por quadro
+    ("const im = async (s) => { const i = new Image(); i.src = s; await i.decode(); return i; };",
+     "const folga = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));\n"
+     "  const im = async (s) => { try { const v = s.indexOf(','), l = atob(s.slice(v + 1)), n = l.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = l.charCodeAt(i); const b = await createImageBitmap(new Blob([u], { type: s.slice(5, s.indexOf(';')) }), { premultiplyAlpha: 'premultiply' }); return b; } catch (e) { const i = new Image(); i.src = s; await i.decode(); return i; } };"),
+    ("const [fundo, chao, arvore, atlas, tiroI] = await Promise.all(['fundo', 'chao', 'arvore', 'atlas', 'tiro'].map(n => im(ARTE[n])));",
+     "const abrindo = []; for (const n of ['fundo', 'chao', 'arvore', 'atlas', 'tiro']) { await folga(); abrindo.push(im(ARTE[n])); } const [fundo, chao, arvore, atlas, tiroI] = await Promise.all(abrindo);"),
+    ("TX = { fundo: textura(fundo), chao: textura(chao), arvore: textura(arvore), atlas: textura(atlas), tiro: textura(tiroI), fx: textura(desenhoEfeitos()), jato: textura(desenhoJato(), true) };",
+     "TX = {}; for (const [n, i] of Object.entries({ fundo, chao, arvore, atlas, tiro: tiroI })) { await folga(); TX[n] = textura(i); if (i !== arvore) i.close?.(); }\n"
+     "  await folga(); TX.fx = textura(desenhoEfeitos()); TX.jato = textura(desenhoJato(), true); await folga();"),
+    ("  medir(); cam = entre(88, 0, MUNDO - VW);", "  arvore.close?.(); await folga(); medir(); cam = entre(88, 0, MUNDO - VW);"),
+    ("  desenha(); espera.classList.add('fim');", "  await folga(); desenha(); await folga(); espera.classList.add('fim');"),
 ]
 
 

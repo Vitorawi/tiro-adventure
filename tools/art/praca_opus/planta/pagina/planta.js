@@ -7,7 +7,8 @@ try { r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBu
 const s = new T.Scene(); s.background = new T.Color("#8f9a45");
 s.add(new T.HemisphereLight("#ffe7d2", "#c98f80", 1.75));
 const sol = new T.DirectionalLight("#ffc27a", 2.5); sol.target.position.set(-290, 0, -265); s.add(sol.target); sol.position.set(-2090, 1380, -660); sol.castShadow = true;
-sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -1900, right: 1900, top: 1900, bottom: -1900, far: 6000 });
+// justo no tamanho do que faz sombra: a mesma nitidez com um terço da memória
+sol.shadow.mapSize.set(2624, 2112); Object.assign(sol.shadow.camera, { left: -1210, right: 1210, top: 1010, bottom: -935, far: 6000 });
 sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
 if (r) { r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; }
 
@@ -21,12 +22,13 @@ const cenario = [];
     const s1 = [q[0] - (q[0] - a[0]) / d * R, q[1] - (q[1] - a[1]) / d * R], s2 = [q[0] + (w[0] - q[0]) / e * R, q[1] + (w[1] - q[1]) / e * R];
     if (n) f.lineTo(s1[0], -s1[1]); else f.moveTo(s1[0], -s1[1]); f.quadraticCurveTo(q[0], -q[1], s2[0], -s2[1]); });
   // na rua a grama acaba no meio-fio; do lado do mato ela vai sumindo dentro da pintura
-  const grama = matGrama(GLSL_MARGEM + "float beirada=min(min(vMundo.x+1480.,vMundo.z+1450.),min(min((1330.+vMundo.x-vMundo.z)*.7071,margem+62.),(vMundo.x+vMundo.z+2550.)*.7071)); beirada+=(nuvenzinha(vMundo.xz/62.)-.5)*95.+(nuvenzinha(vMundo.xz/17.)-.5)*34.; diffuseColor.a*=smoothstep(8.,130.,beirada);");
-  grama.transparent = true; const ch = new T.Mesh(new T.ShapeGeometry(f, 10), grama); ch.rotation.x = -Math.PI / 2; ch.receiveShadow = true; ch.renderOrder = .15; s.add(ch);
-  comSombra(MAT); chaoDeArte(s); Trilha.terra(s);
+  const grama = matGrama("diffuseColor.a*=mancha.r;");
+  grama.transparent = true; const ch = new T.Mesh(new T.ShapeGeometry(f, 10), grama); ch.rotation.x = -Math.PI / 2; ch.renderOrder = .15; s.add(ch);
+  comSombra(MAT, "", {}, true); chaoDeArte(s); Trilha.terra(s);
+  // a sombra das árvores que passa da beirada e cai na margem do rio
+  const margem = new T.Mesh(new T.PlaneGeometry(480, 2380), new T.ShaderMaterial({ uniforms: LUZ, transparent: true, depthWrite: false, vertexShader: "varying vec3 vMundo; void main(){ vec4 p=modelMatrix*vec4(position,1.); vMundo=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }",
+    fragmentShader: `varying vec3 vMundo; ${GLSL_LUZ} void main(){ gl_FragColor=vec4(.29,.165,.29,sombraParada(vMundo)*.3); }` })); margem.rotation.x = -Math.PI / 2; margem.position.set(1000, -14, -260); margem.renderOrder = .1; s.add(margem);
   const jardim = new T.Group(); jardim.position.set(-300, 0, 90); s.add(jardim); cenario.push(borboletas(jardim, 4, 190, ["#fff4e2", "#f2a0b8", "#ffd35e", "#c9a6e8"]));
-  // sombra que passa da beirada e cai na paisagem
-  const base = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.ShadowMaterial({ color: "#4a2a4a", opacity: .3 })); base.rotation.x = -Math.PI / 2; base.position.y = -14; base.receiveShadow = true; base.renderOrder = .1; s.add(base);
 }
 
 // ---------- câmera no ângulo da Casa ----------
@@ -37,8 +39,10 @@ const EIXO_X = new T.Vector3(1, 0, -1).normalize(), EIXO_Y = new T.Vector3().cro
 const vista = { x: 0, y: 0, z: .2 }, alvo = { x: 0, y: 0, z: .2 };
 let W = 0, H = 0, sobra = 200, zmin = .15;
 const naTela = (x, y, z) => { const v = new T.Vector3(x, y, z); return [v.dot(EIXO_X), v.dot(EIXO_Y)]; };
+const leve = r && new Leve(r, s, sol), ritmo = new Ritmo(() => medir());
 function medir() {
-  W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); }
+  W = innerWidth; H = innerHeight; const pontos = Math.min(devicePixelRatio || 1, 2) * ritmo.fator, feito = W + " " + H + " " + pontos;
+  if (r && feito !== medir.feito) { medir.feito = feito; r.setPixelRatio(pontos); r.setSize(W, H, false); } // trocar o tamanho custa caro: só quando muda
   sobra = $("painel").offsetHeight + 8; zmin = Math.max(W / 2360, H / 4950);
 }
 const centroVago = () => (H - sobra) / 2;
@@ -78,7 +82,7 @@ for (const l of LUGARES) {
 function modeloDe(l) { return l.livre ? l.ideia : l.id; }
 function vestir(l, anima) {
   if (l.aberto) l.grupo.remove(l.aberto.g); l.aberto = erguer(modeloDe(l)); l.grupo.add(l.aberto.g); if (anima && !quieto) l.k = 0;
-  l.placa.textContent = !l.livre ? l.nome : l.ideia === "vazio" ? "Livre" : IDEIAS[l.ideia].nome; l.placa.className = "placa" + (l.placa.className ? "" : " some") + (l.livre ? " livre" : "") + (l === escolhido ? " escolhida" : ""); if (r) r.shadowMap.needsUpdate = true;
+  l.placa.textContent = !l.livre ? l.nome : l.ideia === "vazio" ? "Livre" : IDEIAS[l.ideia].nome; l.placa.className = "placa" + (l.placa.className ? "" : " some") + (l.livre ? " livre" : "") + (l === escolhido ? " escolhida" : ""); desenhar.sombra = 1;
 }
 
 // ---------- ficha ----------
@@ -167,23 +171,27 @@ function desenhar(t, dt, mostra = true) {
   }
   chamas.passo(dt, { vista, W, H, sobra, meio: centroVago(), noite: jardim.escuridao, calma: !voo && !dedos.size, escolhido: escolhido?.id });
   if (!quieto || !t) for (const p of cenario) p(t, dt);
-  if (nasce) r.shadowMap.needsUpdate = true;
+  if (nasce || desenhar.antes !== escolhido) { desenhar.sombra = 1; desenhar.antes = escolhido; }
   const eu = tiro.passo(quieto ? 0 : dt, jardim.querNoite); ipe.passo(quieto ? 0 : dt, eu); fonte.passo(quieto ? 0 : dt, eu);
-  if (jardim.passo(dt, eu, cam) && ++conta % 4 === 0) r.shadowMap.needsUpdate = true;
+  if (jardim.passo(dt, eu, cam) && ++conta % 4 === 0) desenhar.sombra ||= 2;
   const n = jardim.escuridao; vale.passo(vista, n); Trilha.passo(dt, VENTO.t, n, ipe, vista); sol.intensity = 2.5 - 1.5 * n; if (n !== antesNoite) { antesNoite = n; $("sol").style.opacity = 1 - n; }
-  const q = ipe.sombraEm(tiro.x, tiro.z); tiro.m.material.color.setRGB(1 - .38 * q, 1 - .46 * q, 1 - .34 * q); if (mostra) r.render(s, cam);
+  const q = ipe.sombraEm(tiro.x, tiro.z); tiro.m.material.color.setRGB(1 - .38 * q, 1 - .46 * q, 1 - .34 * q); if (mostra) { if (desenhar.sombra) leve.sombras(desenhar.sombra === 2 && [380, 780, 920, 1200]); desenhar.sombra = 0; leve.copaNoChao(); r.render(s, cam); }
 }
 function abertura() { inteira(); const de = { ...alvo }; primeira(); voo = { t: 0, de, para: { ...alvo } }; Object.assign(vista, de); }
 medir(); ficha(); medir(); primeira(); Object.assign(vista, alvo); if (!quieto && !window.__foto) abertura();
 if (!r) { tela.remove(); placas.remove(); const i = $("reserva"); i.src = "planta.jpg"; i.style.display = "block"; }
 else {
   addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : VISTAS[modo](); });
-  Promise.all(ESPERA).then(() => {
-    r.shadowMap.needsUpdate = true; let antes = 0, t = 0;
-    const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); };
+  Promise.all(ESPERA).then(async () => {
+    // tudo que ainda vai aparecer (noite, luzes, lugares) já fica pronto na placa de vídeo antes da abertura, para não engasgar na hora
+    const vistas = new Set(); s.traverse(o => { for (const m of [].concat(o.material || [])) for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (v?.isTexture && !v.isRenderTargetTexture && v.image) vistas.add(v); });
+    vistas.forEach(v => r.initTexture(v)); const grama = leve.manchas(), [A, B, C, D] = [EIXO_X.x, EIXO_X.z, EIXO_Y.x, EIXO_Y.z], det = A * D - B * C;
+    vale.recortar((X, Y) => grama((X * D - Y * B) / det, (Y * A - X * C) / det)); leve.sombras(); leve.copaNoChao(true); await r.compileAsync(s, cam);
+    let antes = 0, t = 0;
+    const quadro = agora => { if (!window.__parado) { ritmo.passo(agora - antes); const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
     setTimeout(() => mergulho.adiantar(), 6500);
-    window.__planta = { mergulho, chamas, passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, abertura, LUGARES, r, tiro, jardim, ipe, bancos: BANCOS, olhar: (x, y, z) => { Object.assign(alvo, { x, y, z }); Object.assign(vista, alvo); }, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
+    window.__planta = { cena: s, sol, ritmo, leve, mergulho, chamas, passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, abertura, LUGARES, r, tiro, jardim, ipe, bancos: BANCOS, olhar: (x, y, z) => { Object.assign(alvo, { x, y, z }); Object.assign(vista, alvo); }, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
   });
 }
 }

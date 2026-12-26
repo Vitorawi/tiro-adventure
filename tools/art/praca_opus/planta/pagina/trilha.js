@@ -25,7 +25,7 @@ const Trilha = {
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new T.Float32BufferAttribute(cor, 4)); g.setAttribute("normal", new T.Float32BufferAttribute(nn, 3)); g.setIndex(ix);
     const m = new T.Mesh(g, comSombra(arteNoChao({ map: ARTE_JARDIM.terra, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide }), `
       float beira=vColor.a+(nuvenzinha(vMundo.xz/13.)-.5)*.62+(nuvenzinha(vMundo.xz/44.)-.5)*.3; diffuseColor.a=smoothstep(.3,.62,beira); diffuseColor.rgb*=mix(vec3(.80,.86,.72),vec3(1.12,1.26,1.32),smoothstep(.42,.95,beira));`));
-    m.receiveShadow = true; m.renderOrder = .25; s.add(m);
+    m.renderOrder = .25; s.add(m);
   },
   // ---------- o que fica em pé ----------
   montar(j) {

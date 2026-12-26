@@ -13,6 +13,16 @@ const METADE_DE_BAIXO = 1860 / 3840;
 const LONGE = `uniform vec2 uCam; vec2 longe(vec2 p){ float d=smoothstep(1150.,2300.,p.y); return p+vec2(uCam.x*.22,(uCam.y-900.)*.1)*d; }`;
 
 class Paisagem {
+  // o que o gramado cobre por inteiro não precisa ser pintado por baixo dele: tampado(q) diz se um ponto da tela está coberto
+  recortar(tampado) {
+    const g = this.pintura, p = g.attributes.position, ix = g.index.array, fica = [];
+    for (let i = 0; i < ix.length; i += 3) {
+      const v = [0, 1, 2].map(k => [p.getX(ix[i + k]), p.getY(ix[i + k])]); let some = v.every(q => q[1] < 1140);
+      for (let a = 0; some && a <= 8; a++) for (let b = 0; some && a + b <= 8; b++) { const c = 8 - a - b; some = tampado((v[0][0] * a + v[1][0] * b + v[2][0] * c) / 8, (v[0][1] * a + v[1][1] * b + v[2][1] * c) / 8); }
+      if (!some) fica.push(ix[i], ix[i + 1], ix[i + 2]);
+    }
+    g.setIndex(fica); return fica.length / ix.length;
+  }
   constructor(s, X, Y) {
     Object.assign(this, { X, Y }); const base = this.uni = { uT: LUZ.uT, uRaj: LUZ.uRaj, uCam: { value: new T.Vector2() }, uNoite: { value: 0 }, uX: { value: X }, uY: { value: Y } };
     const por = (g, m, ordem) => { const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = ordem; s.add(o); return o; }, NO_LUGAR = `gl_Position=projectionMatrix*viewMatrix*vec4(uX*q.x+uY*q.y,1.);`;
@@ -20,7 +30,7 @@ class Paisagem {
     const N = 24, M = 80, p = [], uv = [], rio = [], ix = [], meioRio = y => { const l = PAISAGEM.rio; for (let i = 1; i < l.length; i++) if (y >= l[i][0]) { const k = (y - l[i][0]) / (l[i - 1][0] - l[i][0]); return l[i][1] + (l[i - 1][1] - l[i][1]) * Math.min(1, k); } return l[l.length - 1][1]; };
     for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const u = i / N, v = j / M, y = VALE.topo + (VALE.pe - VALE.topo) * v; p.push(-VALE.x + 2 * VALE.x * u, y, 0); uv.push(u, 1 - v); rio.push(meioRio(y)); }
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; ix.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setAttribute("rio", new T.Float32BufferAttribute(rio, 1)); g.setIndex(ix);
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setAttribute("rio", new T.Float32BufferAttribute(rio, 1)); g.setIndex(ix); this.pintura = g;
     por(g, new T.ShaderMaterial({
       uniforms: { ...base, alto: { value: ARTE_PAISAGEM.alto }, baixo: { value: ARTE_PAISAGEM.baixo }, ceu: { value: ARTE_PAISAGEM.ceu }, mapa: { value: ARTE_PAISAGEM.mapa } }, depthTest: false, depthWrite: false,
       vertexShader: `attribute float rio; uniform vec3 uX,uY; varying vec2 vUv,vP; varying float vRio; ${LONGE} void main(){ vUv=uv; vP=position.xy; vRio=rio; vec2 q=longe(position.xy); ${NO_LUGAR} }`,

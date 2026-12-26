@@ -21,14 +21,17 @@ const VENTO = {
 
 // ---------- sombra da copa: o chão pergunta à própria árvore, vista do lado do sol ----------
 const LUZ = {
+  uSombra: { value: null }, uParada: { value: null }, uChao: { value: null },
   uCopa: { value: null }, uT: { value: 0 }, uTombo: { value: 0 }, uSacode: { value: 0 },
   uPe: { value: ONDE_IPE }, uSol: { value: SOL_IPE },
   uLado: { value: new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), SOL_IPE).normalize() }, uAlto: { value: new T.Vector3() },
   uRaj: { value: [new T.Vector2(-9999, 0), new T.Vector2(-9999, 0), new T.Vector2(-9999, 0)] },
 };
 LUZ.uAlto.value.crossVectors(SOL_IPE, LUZ.uLado.value).normalize();
+// o pedaço do mundo guardado em papel (leve.js)
+const MUNDO = { x: -1500, z: -1480, lado: 2900 };
 const GLSL_LUZ = `
-uniform sampler2D uCopa; uniform float uT,uTombo,uSacode; uniform vec3 uPe,uSol,uLado,uAlto; uniform vec2 uRaj[3];
+uniform sampler2D uCopa,uSombra,uParada,uChao; uniform float uT,uTombo,uSacode; uniform vec3 uPe,uSol,uLado,uAlto; uniform vec2 uRaj[3];
 float azar(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float nuvenzinha(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(azar(i),azar(i+vec2(1,0)),f.x),mix(azar(i+vec2(0,1)),azar(i+vec2(1,1)),f.x),f.y); }
 float copaEm(vec2 q,float lod){
@@ -47,7 +50,7 @@ float furos(vec2 p,float tam){
     float r=mix(.16,.54,azar(k+5.1)); m=max(m,smoothstep(r,r*.45,length(o))*mix(.35,1.,a)); }
   return m;
 }
-float sombraIpe(vec3 p){
+float sombraIpeConta(vec3 p){
   vec3 d=p-uPe; if(dot(d.xz,uSol.xz)>60.) return 0.;
   vec2 q=vec2(dot(d,uLado),dot(d,uAlto)); float s=0.;
   if(abs(q.x)<${(LADO_IPE * .62).toFixed(1)}&&q.y<${(LADO_IPE * .84).toFixed(1)}){
@@ -60,6 +63,14 @@ float sombraIpe(vec3 p){
   float pe=1.-smoothstep(.25,1.,length(d.xz/vec2(150.,135.)));
   return max(s,pe*.8);
 }
+// a mesma sombra, já feita em leve.js: aqui é só ler
+float sombraIpe(vec3 p){
+  vec3 d=p-uPe; if(dot(d.xz,uSol.xz)>60.) return 0.; vec2 q=(vec2(dot(d,uLado),dot(d,uAlto))-vec2(-310.,-44.))/vec2(620.,464.);
+  return q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:textureLod(uSombra,q,0.).r;
+}
+vec2 noPapel(vec2 p){ return vec2(p.x-(${MUNDO.x}.),${MUNDO.z + MUNDO.lado}.-p.y)/${MUNDO.lado}.; }
+float sombraParada(vec3 p){ vec2 q=noPapel(p.xz-uSol.xz*p.y/uSol.y); return q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:textureLod(uParada,q,0.).r; }
+vec4 manchas(vec2 p){ vec2 q=noPapel(p); return textureLod(uChao,vec2(q.x,1.-q.y),0.); }
 float rajadaEm(float x){ float v=0.; for(int i=0;i<3;i++){ float d=uRaj[i].x-(x+700.)/430.; v+=uRaj[i].y*(d<0.?exp(d*3.2):exp(-d*.95)); } return v; }
 `;
 // Liga a sombra da copa num material comum do three. "pintar" troca a cor de base.
@@ -75,18 +86,19 @@ const naMargem = (x, z) => margem((x - z) * .7071, -(x + z) * .4082);
 // a mesma conta numa textura pequena, para os desenhos do chão: x de 240 a 1140, y de -960 a 1140, um ponto a cada 6
 const MAPA_MARGEM = (() => { const w = 150, h = 350, a = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a.fill(Math.max(0, Math.min(255, 128 + margem(243 + i * 6, -957 + j * 6) / 2)), (j * w + i) * 4, (j * w + i) * 4 + 4); const t = new T.DataTexture(a, w, h); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
 const GLSL_MARGEM = "vec2 pMargem=vec2((vMundo.x-vMundo.z)*.7071,-(vMundo.x+vMundo.z)*.4082); float margem=(texture2D(mMargem,clamp((pMargem-vec2(240.,-960.))/vec2(900.,2100.),0.,1.)).r*255.-128.)*2.;";
-function comSombra(m, pintar = "", unis = {}) {
+// de pé: blocos, que ainda recebem sombra um do outro; o chão lê a sombra pronta
+function comSombra(m, pintar = "", unis = {}, emPe = false) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, LUZ, unis);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMundo;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvMundo=(modelMatrix*vec4(transformed,1.)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vMundo;\n" + Object.keys(unis).map(n => `uniform sampler2D ${n};`).join("") + GLSL_LUZ)
       .replace("#include <map_fragment>", "#include <map_fragment>\n" + pintar)
-      .replace("#include <lights_fragment_begin>", "float solIpe=1.-sombraIpe(vMundo)*.92;\n" + T.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\( directLight/g, "directLight.color*=solIpe; RE_Direct( directLight"))
+      .replace("#include <lights_fragment_begin>", "float solIpe=1.-sombraIpe(vMundo)*.92, solChao=" + (emPe ? "1." : "1.-sombraParada(vMundo)") + ";\n" + T.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\( directLight/g, "directLight.color*=solIpe*solChao; RE_Direct( directLight"))
       // na sombra o ar também esfria um pouco, e as bolinhas de sol ficam mais douradas
       .replace("#include <opaque_fragment>", "outgoingLight*=mix(vec3(1.),vec3(.70,.60,.80),1.-solIpe);\n#include <opaque_fragment>");
   };
-  m.customProgramCacheKey = () => pintar + Object.keys(unis);
+  m.customProgramCacheKey = () => pintar + Object.keys(unis) + emPe;
   return m;
 }
 // As luzes da maquete são bem laranja; a arte já vem pintada, então aqui se compensa.
@@ -109,17 +121,17 @@ const matGrama = (fim = "") => comSombra(arteNoChao(), `
   float rj=rajadaEm(g.x), onda=sin(uT*1.6-g.x*.021+g.y*.017)*.5+.5;
   vec2 b=vec2((onda-.5)*2.2+rj*3.4*sin(uT*5.+g.x*.05+g.y*.09),0.);
   vec3 ga=texture2D(uGrama,(g+b)/310.).rgb, gb=texture2D(uGrama,(vec2(-g.x,g.y)-b)/257.+.37).rgb;
-  float n1=nuvenzinha(vMundo.xz/150.), n2=nuvenzinha(vMundo.xz/420.+7.);
-  vec3 gr=mix(ga,gb,smoothstep(.35,.65,n1));
-  gr=mix(vec3(dot(gr,vec3(.3,.6,.1))),gr,.86); gr*=mix(vec3(.67,1.07,.62),vec3(.90,1.12,.78),n2);
+  vec4 mancha=manchas(vMundo.xz);
+  vec3 gr=mix(ga,gb,mancha.g);
+  gr=mix(vec3(dot(gr,vec3(.3,.6,.1))),gr,.86); gr*=mix(vec3(.67,1.07,.62),vec3(.90,1.12,.78),mancha.b);
   gr*=1.+(.05*onda+.22*min(rj,1.)*(.4+.6*onda));
-  diffuseColor.rgb*=gr; ${fim}`, { uGrama: { value: ARTE.grama }, mMargem: { value: MAPA_MARGEM } });
+  diffuseColor.rgb*=gr; ${fim}`, { uGrama: { value: ARTE.grama } });
 
 const RAIO_PISO = 388;
 function disco2(raio, corte, x, z, y, giro = 0) { // recorte redondo do desenho do piso
   const g = new T.CircleGeometry(raio, 96), p = g.attributes.position, uv = g.attributes.uv, c = Math.cos(giro), s = Math.sin(giro);
   for (let i = 0; i < p.count; i++) { const a = p.getX(i) / raio * corte / 2, b = p.getY(i) / raio * corte / 2; uv.setXY(i, .5 + a * c - b * s, .5 + a * s + b * c); }
-  const m = new T.Mesh(g, disco2.mat ||= comSombra(arteNoChao({ map: ARTE.piso }))); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; return m;
+  const m = new T.Mesh(g, disco2.mat ||= comSombra(arteNoChao({ map: ARTE.piso }))); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); return m;
 }
 // Caminho: fileiras de lajes que acompanham a curva, sobre um filete de terra.
 const CAMINHOS = [];
@@ -138,7 +150,7 @@ function caminho(pontos, largura) {
   const g = new T.Group(), fil = Math.round(largura / 56), w = largura / fil, y = 1.05 - CAMINHOS.k * .06; CAMINHOS.k++;
   caminho.terra ||= comSombra(arteNoChao({ color: new T.Color("#8a7a3c").multiply(COR_ARTE), side: T.DoubleSide }));
   caminho.pedra ||= comSombra(arteNoChao({ map: ARTE.pedra, side: T.DoubleSide }));
-  const por = (geo, mat) => { const m = new T.Mesh(geo, mat); m.receiveShadow = true; g.add(m); };
+  const por = (geo, mat) => { g.add(new T.Mesh(geo, mat)); };
   por(tira(-largura / 2 - 5, largura / 2 + 5, y - .3, 0, 0), caminho.terra);
   for (let f = 0; f < fil; f++) por(tira(-largura / 2 + f * w + .6, -largura / 2 + (f + 1) * w - .6, y, .137 * (f * 3 + CAMINHOS.k), f % 2), caminho.pedra);
   return g;

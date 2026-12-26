@@ -203,3 +203,32 @@ não foi medido. A página ficou 1,2 MB mais pesada na abertura; a fonte de pert
 **Rio livre do lado direito.** O Vitor achou "quase perfeito", menos um pedaço da rua que atravessava o rio. Agora `ipe.js` guarda a
 margem do rio pintado (`MARGEM`, em unidades da tela): a rua, a grama e os matinhos param nela, com a beirada irregular. Se a pintura
 da paisagem mudar, a `MARGEM` precisa mudar junto.
+
+## Leve, antes de entrar no jogo
+
+Pedido do Vitor (26/12/2026, 15:06): "Gostei bastante antes de implementar garante q esta bem otimizado para não travar nem nada não
+precisa melhorar a arte de nenhum personagem ainda". Nenhum desenho mudou; mudou a hora em que cada conta é feita.
+
+- **`planta/pagina/leve.js`.** Três contas que se repetiam em cada ponto da tela agora ficam prontas em folhas na placa de vídeo: a
+  sombra da copa do ipê (refeita quadro sim, quadro não), a sombra do que fica parado (refeita só quando o portão ou um lugar se mexe)
+  e as manchas da grama (feitas uma vez).
+- **Nada desenhado à toa.** A pintura escondida embaixo do gramado e os pedaços da rua que ninguém vê saíram da conta. O mapa de
+  sombras ficou com um terço dos pontos, só em volta do que faz sombra.
+- **Tudo pronto antes de abrir.** Imagens e shaders sobem com a tela de espera ainda à vista; o tempo de abertura não aumentou.
+- **Fonte de perto.** `montar_fonte.py` agora abre as imagens fora da linha do jogo e sobe uma por quadro.
+- **Aparelho apertado.** `Ritmo` baixa um pouco a nitidez se a tela não acompanha, e volta atrás se isso não adiantar.
+
+| Medida (Chrome sem placa de vídeo; vale a comparação) | Antes | Agora |
+|---|---|---|
+| Pintar um quadro, visão de abertura | 628 ms | 240 ms |
+| Pintar um quadro, mapa todo | 434 ms | 243 ms |
+| Conta do jogo por quadro | 0,7 ms | 0,7 ms |
+| Maior parada ao entrar na fonte, processador 4× mais lento | 3,8 s | 0,35 s |
+| Abertura, processador 4× mais lento | 8,5 s | 8,5 s |
+
+Memória igual depois de 4.000 quadros. Fotos de antes e depois comparadas ponto a ponto: só pétalas, água, folhas e balões, que se
+mexem, saem diferentes. **Falta o iPhone de verdade:** aqui não há placa de vídeo, então os números servem só para comparar.
+
+**No jogo (Godot).** As mesmas regras: chão e sombras paradas em imagem pronta, poucas camadas vivas (copa, água, pétalas, nuvens), a
+sombra da copa numa folha pequena, a fonte de perto carregada sob demanda (`data/packs.json`) e a sala parada quando está escondida.
+Medir na versão Web exportada antes de mostrar.
