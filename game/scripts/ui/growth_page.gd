@@ -1,64 +1,83 @@
 class_name GrowthPage
 extends Control
-## A tela de crescimento (página inteira do `FramePanel`, nó `GrowthPanel`). Uma ideia só: cada coisa que vocês fazem
-## pinta mais um pedaço do Tiro de amanhã.
-##  - em cima, a sala da régua na porta: o Tiro de hoje e, do lado, o próximo, que é uma silhueta pintada dos pés às
-##    orelhas; a régua sobe junto (3/12);
-##  - embaixo, uma folha com UM pedido em destaque (o que fazer agora, com o botão) e um quadradinho por pedido. Tocar num
-##    quadradinho troca o pedido em destaque. Nada rola, nada abre janela.
+## A tela de crescimento (página inteira do `FramePanel`, nó `GrowthPanel`): em cima, no gramado, o Tiro de hoje, o
+## próximo e quanto falta; embaixo, TODOS os pedidos ao mesmo tempo, cada um no lugar em que se faz (`GrowthPlaces`).
+## Não há ordem nem "o próximo": a pessoa toca no que quiser e um balão nasce dali com o como fazer e um botão.
 ## As lições (`lesson`) são contadas pela Laís na própria tela (`PageTalk`), no toque da pessoa.
 ## Os textos e o destino de cada pedido vêm de `GrowthUi.step_view`; as regras, do `GameState`.
 
-const DOOR := preload("res://assets/sprites/ui/ceremony/door_bg.webp")
-const CEREMONY := "res://assets/sprites/ui/ceremony/"
 const CHECK := preload("res://assets/sprites/ui/home/step_done.png")
-const PAINT := preload("res://assets/shaders/growth_paint.gdshader")
-const BG_SIZE := Vector2(720, 1556)
-const SOURCE_K := 720.0 / 1088.0
-const RULER := Vector2(856, 982)  # face da régua na arte da cerimônia (x)
-const FEET := 1600.0  # pés do Tiro junto ao batente (y), na mesma arte
-const SHEET := 346.0
+const DIR := "res://assets/sprites/ui/growth/"
+const MEADOW := preload("res://assets/sprites/ui/growth/meadow.webp")
+const GIFT := "res://assets/sprites/ui/missions/gift.png"
 const PAPER := Color("fff6e6")
 const TILE := Color("fffdf7")
 const TILE_EDGE := Color("e6cda4")
 const TILE_DONE := Color("e2f3cd")
 const TILE_DONE_EDGE := Color("8fc458")
-const FILL_LOW := Color(0.36, 0.71, 0.18, 0.9)
-const FILL_TOP := Color(0.62, 0.88, 0.32, 0.9)
-const CARD_H := 96.0
+const HERO := 192.0       # o alto da tela nos celulares pequenos
+const EDGE := 12.0        # margem dos lados
+const UNDER := 9.0        # folga entre os lugares e as abas
+const TAG_ROOM := 15.0    # a etiqueta do primeiro lugar sobe um pouco
+const TALK_UNDER := 166.0 # até onde vai a faixa da Laís nas conversas
 
 ## Passos feitos com a tela fechada: carimbam na frente da pessoa quando ela abre (o `LessonGuide` preenche).
 static var fresh: Array[String] = []
 
 var info: Dictionary = {}
 var steps: Array = []  # requisitos à vista, na ordem do JSON (ou os da seda)
-var selected := ""
+var selected := ""     # o pedido com o balão aberto
 var lesson := ""  # "", "first", "list", "tour", "check"
 var leaves := false  # abriu sozinha (depois da festa): quando a conversa acaba, volta para o Tiro
 var talk: PageTalk
 
 var _anim := HomeAnim.new()
 var _bottom := 0.0
-var _scene := Control.new()
-var _bg := TextureRect.new()
-var _ruler := Control.new()
-var _now: IsoFigure
-var _next: IsoFigure
-var _paint := ShaderMaterial.new()
+var _back := TextureRect.new()
+var _hero := Control.new()
+var _butterflies: Array[TextureRect] = []
+var _glow: TextureRect
 var _now_spot := Control.new()
 var _next_spot := Control.new()
+var _now: IsoFigure
+var _next: Control  # o próximo, sentado: um desenho pronto (ou a figura, para o recém-chegado)
+var _card := Control.new()
 var _header := Control.new()
-var _sheet := Control.new()
-var _tiles: Dictionary = {}
-var _level := 0.0  # quanto do próximo Tiro está pintado agora (anda até `_goal_level`)
+var _places := GrowthPlaces.new()
+var _balloon: Balloon
 var _signature := ""
 var _phase := ""
 var _held: Array[String] = []  # passos feitos que a tela ainda mostra por fazer (carimbam já já)
 var _show_next := true
-var _sheet_on := true
+var _board_on := true
 var _grow_on := true  # na primeira aula o "Crescer!" só aparece na última fala
-var _feet := 0.0  # linha do chão: desce quando a folha não está na tela
 var _entered := false
+var _clock := 0.0
+
+
+## O balão do pedido: papel creme de borda dourada, com o rabinho na coisa tocada.
+class Balloon:
+	extends Control
+	const EDGE_COLOR := Color("f2b930")
+	const BACK := Color("fffdf6")
+	var tail := Vector2.ZERO  # ponta, nas medidas do balão
+
+	func _draw() -> void:
+		var style := StyleBoxFlat.new()
+		style.bg_color = BACK
+		style.border_color = EDGE_COLOR
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(20)
+		style.shadow_color = Color(0.30, 0.18, 0.02, 0.32)
+		style.shadow_size = 9
+		style.shadow_offset = Vector2(0, 4)
+		draw_style_box(style, Rect2(Vector2.ZERO, size))
+		var below := tail.y > size.y / 2.0
+		var root := size.y - 3.0 if below else 3.0
+		var x := clampf(tail.x, 32.0, size.x - 32.0)
+		var way := 1.0 if below else -1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 13.0, root), Vector2(x + 13.0, root), tail]), EDGE_COLOR)
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 9.0, root - way), Vector2(x + 9.0, root - way), tail - Vector2(0.0, 5.0 * way)]), BACK)
 
 
 func _init() -> void:
@@ -67,32 +86,33 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
 	add_child(_anim)
-	_scene.name = "GrowthHeroCard"
-	_scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_scene)
-	_bg.name = "GrowthRoom"
-	_bg.texture = DOOR
-	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene.add_child(_bg)
-	_ruler.name = "GrowthRuler"
-	_ruler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ruler.draw.connect(_draw_ruler)
-	_scene.add_child(_ruler)
-	_paint.shader = PAINT
+	_back.name = "GrowthMeadow"
+	_back.texture = MEADOW
+	_back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_back.stretch_mode = TextureRect.STRETCH_SCALE
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_back)
+	_hero.name = "GrowthHeroCard"
+	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hero)
+	for i in 2:
+		var butterfly := art(_hero, load(DIR + "butterfly_%d.png" % i), Rect2(0, 0, 19, 19), "Butterfly_%d" % i)
+		butterfly.pivot_offset = butterfly.size / 2.0
+		_butterflies.append(butterfly)
 	_next_spot.name = "NextSilhouette"
-	_next_spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene.add_child(_next_spot)
+	_next_spot.gui_input.connect(_touch_dog.bind(false))
+	_hero.add_child(_next_spot)
 	_now_spot.name = "CurrentDog"
-	_now_spot.gui_input.connect(_pet_him)
-	_scene.add_child(_now_spot)
+	_now_spot.gui_input.connect(_touch_dog.bind(true))
+	_hero.add_child(_now_spot)
+	_card.name = "GrowthCount"
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(_card)
+	add_child(_places)
+	_places.picked.connect(choose)
 	_header.name = "GrowthHeader"
 	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_header)
-	_sheet.name = "GrowthSheet"
-	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_sheet)
 	talk = PageTalk.new()
 	add_child(talk)
 	Events.state_changed.connect(refresh)
@@ -127,10 +147,6 @@ func count_done() -> int:
 	return steps.filter(done).size()
 
 
-func goal_level() -> float:
-	return 1.0 if steps.is_empty() else float(count_done()) / steps.size()
-
-
 func recommended() -> Dictionary:
 	if info.get("shining", false):
 		for req: Dictionary in steps:
@@ -150,8 +166,15 @@ func place(area: Vector2, bottom: float) -> void:
 	size = area
 	_bottom = bottom
 	talk.place(area)
+	var k := maxf(area.x / MEADOW.get_width(), area.y / MEADOW.get_height())
+	_back.size = MEADOW.get_size() * k
+	_back.position = Vector2((area.x - _back.size.x) / 2.0, 0.0)
+	_header.size = area
+	var close := round_button(_header, "CloseButton", "close", Vector2(area.x - 26.0, 28.0))
+	close.pressed.connect(func() -> void: FramePanel.close_current())
+	var book := round_button(_header, "GrowthHistoryButton", "book", Vector2(26.0, 28.0))
+	book.pressed.connect(func() -> void: GrowthUi.history())
 	_signature = ""
-	_feet = _feet_target()
 	refresh()
 	if not _entered:
 		_entered = true
@@ -167,32 +190,62 @@ func refresh() -> void:
 		_held.clear()
 	var rows: Array = steps.map(func(req: Dictionary) -> Array: return [req.id, req.have, done(req), req.get("types_have", 0)])
 	var gifts := GameState.deliverable_gifts()
-	var next := str([info.phase, rows, selected, info.ready, info.wait, gifts, size, _sheet_on])
+	var next := str([info.phase, rows, info.ready, info.wait, gifts, size, _board_on, _show_next, _grow_on, lesson])
 	if next == _signature:
 		return
 	_signature = next
 	if _phase != str(info.phase):
 		_phase = str(info.phase)
 		_build_dogs()
-		_level = goal_level()
-	_layout_scene()
-	_build_header()
-	_build_sheet()
-	_climb()
+	_header.visible = lesson == ""
+	_build_places(gifts)
+	_layout_hero()
+	_build_count()
+	_open_balloon()
+
+
+## Os lugares ocupam o que precisam, a partir de baixo; o que sobra é do gramado com os dois Tiros.
+func _build_places(gifts: Array) -> void:
+	_places.visible = _board_on and not steps.is_empty()
+	if steps.is_empty(): return
+	var views: Dictionary = {}
+	for req: Dictionary in steps:
+		var step := view_of(req)
+		var item := str(step.get("item", step.get("give", "")))
+		views[str(req.id)] = {"icon": GrowthUi.step_art(req), "short": step.short, "have": int(step.have), "need": int(step.need), "done": done(req),
+			"gift": not done(req) and str(step.give) != "" and (gifts.has(str(step.give)) or gifts.has(item))}
+	var rows := GrowthPlaces.plan(steps.map(func(req: Dictionary) -> String: return str(req.id)), _phase)
+	var wide := minf(size.x - EDGE * 2.0, 420.0)
+	var cell := GrowthPlaces.cell_for(rows, _bottom - UNDER - TAG_ROOM - HERO)
+	_places.build(rows, views, _phase, wide, cell, "SilkReq_" if info.shining else "GrowthReq_")
+	_places.position = Vector2((size.x - wide) / 2.0, _bottom - UNDER - _places.size.y)
+
+
+## Altura do gramado: até a primeira etiqueta de lugar.
+func _hero_tall() -> float:
+	return _places.position.y - TAG_ROOM if _board_on and not steps.is_empty() else minf(_bottom - 90.0, 430.0)
 
 
 func _build_dogs() -> void:
-	for old: IsoFigure in [_now, _next]:
-		if old != null: old.queue_free()
+	for host: Control in [_now_spot, _next_spot]:
+		for old: Node in host.get_children():
+			host.remove_child(old)
+			old.queue_free()
 	_next = null
 	_now = figure(str(info.phase))
 	_now_spot.add_child(_now)
-	if info.over:
-		return
-	_next = figure(str(info.phase) if info.shining else str(info.next.id))
-	_next.material = _paint
-	_next.auto_advance = false
-	_next_spot.add_child(_next)
+	if info.over: return
+	_glow = art(_next_spot, load("res://assets/sprites/ui/fx/rays.png"), Rect2(), "Glow")
+	_glow.modulate = Color(1.0, 0.93, 0.55, 0.75)
+	var coming := str(info.phase) if info.shining else str(info.next.id)
+	if coming == "puppy":
+		var small := figure(coming)
+		_next = Control.new()
+		_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_next.add_child(small)
+		_next_spot.add_child(_next)
+	else:
+		_next = art(_next_spot, load(DIR + ("next_adult.png" if coming in ["young", "adult"] else "next_young.png")), Rect2(), "NextDog")
 
 
 static func figure(phase: String) -> IsoFigure:
@@ -203,126 +256,67 @@ static func figure(phase: String) -> IsoFigure:
 	return figure
 
 
-## A sala inteira cabe na tela; com a folha embaixo ela sobe, e só a parte dos dois Tiros fica à vista.
-func _room_scale() -> float:
-	return maxf(size.x / BG_SIZE.x, size.y / BG_SIZE.y)
-
-
-func _feet_target() -> float:
-	return _sheet_top() - 27.0 if _sheet_on else size.y - (BG_SIZE.y - FEET * SOURCE_K) * _room_scale()
-
-
-## Os dois lado a lado, com os pés na mesma linha; o próximo é bem maior, para dar vontade.
-func _layout_scene() -> void:
-	var feet := _feet
-	var k := clampf((_bottom - SHEET - 27.0 - 146.0) / 150.0, 1.0, 1.3)
-	var scale_bg := _room_scale()
-	_scene.size = size
-	_bg.size = BG_SIZE * scale_bg
-	_bg.position = Vector2(size.x - _bg.size.x, feet - FEET * SOURCE_K * scale_bg)
-	var x0 := _bg.position.x + RULER.x * SOURCE_K * scale_bg
-	var x1 := _bg.position.x + RULER.y * SOURCE_K * scale_bg
-	var tall := 150.0 * k
-	var small := tall * 0.72
-	_ruler.position = Vector2(x0, feet - tall)
-	_ruler.size = Vector2(x1 - x0, tall)
-	_paint.set_shader_parameter("tall", tall)
-	_next_spot.position = Vector2(x0 - tall * 0.45 - tall * 0.4, feet - tall)
-	_next_spot.size = Vector2(tall * 0.8, tall)
-	_next_spot.visible = _show_next and _next != null
-	_ruler.visible = _show_next and _next != null
-	var now_x := _next_spot.position.x * 0.5 if _show_next and _next != null else size.x * 0.42
-	if _next == null: small = tall
-	_now_spot.position = Vector2(now_x - small * 0.4, feet - small)
-	_now_spot.size = Vector2(small * 0.8, small)
-	_now.set_height(small)
-	_now.position = Vector2(small * 0.42, small)
+## Hoje de um lado, amanhã do outro, com os pés na mesma linha. Na conversa a faixa da Laís ocupa o alto: eles descem
+## e, se não couberem, dão licença.
+func _layout_hero() -> void:
+	var tall := _hero_tall()
+	_hero.size = Vector2(size.x, tall)
+	var talking := lesson != ""
+	var top := TALK_UNDER + 6.0 if talking else 46.0
+	var feet := tall - 27.0
+	var room := feet - top
+	var fits := room >= 74.0
+	var next_tall := clampf(room, 74.0, 210.0)
+	var now_tall := next_tall * (0.94 if info.shining else 0.76)
+	if _next == null: now_tall = next_tall
+	var both := _show_next and _next != null
+	var now_x := size.x * 0.155 if both else size.x * 0.5
+	var next_x := size.x * 0.815
+	if talking and both:
+		now_x = size.x * 0.3
+		next_x = size.x * 0.68
+	elif room > 150.0 and both:  # muito gramado: os dois chegam mais perto, embaixo do cartão
+		now_x = size.x * 0.27
+		next_x = size.x * 0.70
+	_spot(_now_spot, now_x, feet, now_tall)
+	_now.set_height(now_tall)
+	_now.position = Vector2(_now_spot.size.x * 0.52, now_tall)
+	_name_tag(_now_spot, "NowTag", str(info.current.name), CookV2.PLAQUE_OUTLINE, Palette.WOOD_CREAM)
+	_now_spot.visible = fits or not talking
+	_next_spot.visible = both and (fits or not talking)
 	if _next != null:
-		_next.set_height(tall)
-		_next.position = Vector2(tall * 0.43, tall)
-		_next.advance(0.0)
-	_name_tag(_now_spot, "NowTag", str(info.current.name), Palette.WOOD_INK, Palette.WOOD_CREAM)
-	if _next != null:
+		_spot(_next_spot, next_x, feet, next_tall)
+		var side := next_tall * 1.42
+		_glow.size = Vector2(side, side)
+		_glow.pivot_offset = _glow.size / 2.0
+		_glow.position = _next_spot.size / 2.0 - _glow.size / 2.0
+		_next.size = _next_spot.size + Vector2(18.0, 0.0)
+		_next.position = Vector2(-9.0, 0.0)
+		_next.pivot_offset = Vector2(_next.size.x / 2.0, next_tall)
+		if _next.get_child_count() > 0:
+			var small := _next.get_child(0) as IsoFigure
+			small.set_height(next_tall)
+			small.position = Vector2(_next.size.x * 0.52, next_tall)
 		_name_tag(_next_spot, "NextTag", str(info.silk.next.name if info.shining else info.next.name), Palette.HONEY, Palette.WOOD_INK)
 
 
-## Plaquinha com o nome da fase, embaixo dos pés.
+func _spot(spot: Control, center: float, feet: float, tall: float) -> void:
+	spot.size = Vector2(tall * 0.86, tall)
+	spot.position = Vector2(center - spot.size.x / 2.0, feet - tall)
+	spot.pivot_offset = Vector2(spot.size.x / 2.0, tall)
+
+
+## Plaquinha com o nome da fase, embaixo dos pés, sempre inteira na tela.
 func _name_tag(host: Control, node_name: String, words: String, back: Color, ink: Color) -> void:
 	var old := host.find_child(node_name, false, false)
 	if old != null:
 		host.remove_child(old)
 		old.queue_free()
 	var width := HomeText.width_of(words, 14) + 18.0
-	var left := maxf(host.size.x / 2.0 - width / 2.0, 6.0 - host.position.x)
-	var tag := HomeUi.patch(host, Rect2(left, host.size.y + 3.0, width, 21.0), back, 11)
+	var left := clampf(host.size.x / 2.0 - width / 2.0, 6.0 - host.position.x, size.x - 6.0 - width - host.position.x)
+	var tag := HomeUi.patch(host, Rect2(left, host.size.y - 1.0, width, 21.0), back, 11)
 	tag.name = node_name
 	HomeUi.text(tag, words, Rect2(0, 0, width, 21), 14, ink, ink, 0, "Name")
-
-
-func _sheet_top() -> float:
-	return _bottom - SHEET if _sheet_on else _bottom
-
-
-# --- Cena ------------------------------------------------------------------------------------------------------
-
-## A régua enche do chão até a altura do próximo Tiro; a plaquinha escura diz quantos pedidos já foram.
-func _draw_ruler() -> void:
-	var area := _ruler.size
-	var top := area.y * (1.0 - _level)
-	if _level > 0.0:
-		var inside := Rect2(3.0, top, area.x - 6.0, area.y - top)
-		_ruler.draw_polygon(PackedVector2Array([inside.position, Vector2(inside.end.x, top), inside.end, Vector2(inside.position.x, inside.end.y)]),
-			PackedColorArray([FILL_TOP, FILL_TOP, FILL_LOW, FILL_LOW]))
-		_ruler.draw_line(Vector2(3.0, top), Vector2(area.x - 3.0, top), Color("fff2a8"), 3.0)
-	# A meta: um risco tracejado das orelhas do próximo até a régua.
-	var x := -area.y * 0.52
-	while x < area.x - 2.0:
-		_ruler.draw_line(Vector2(x, 0.0), Vector2(minf(x + 7.0, area.x - 2.0), 0.0), Color(Palette.WOOD_INK, 0.75), 2.0)
-		x += 12.0
-	if steps.is_empty():
-		return
-	var words := "%d/%d" % [count_done(), steps.size()]
-	var font := HomeText.font()
-	var wide := HomeText.width_of(words, 15) + 12.0
-	var center := Vector2(area.x / 2.0, clampf(top, 12.0, area.y - 12.0))
-	var pill := StyleBoxFlat.new()
-	pill.bg_color = Palette.WOOD_INK
-	pill.set_corner_radius_all(11)
-	_ruler.draw_style_box(pill, Rect2(center - Vector2(wide / 2.0, 11.0), Vector2(wide, 22.0)))
-	_ruler.draw_string(font, center + Vector2(-wide / 2.0, 5.5), words, HORIZONTAL_ALIGNMENT_CENTER, wide, 15, Palette.WOOD_CREAM)
-
-
-func _set_level(value: float) -> void:
-	_level = value
-	_paint.set_shader_parameter("level", value)
-	_ruler.queue_redraw()
-
-
-## A tinta e a régua sobem até onde os pedidos feitos mandam.
-func _climb() -> void:
-	var target := goal_level()
-	if is_equal_approx(target, _level) or not is_visible_in_tree():
-		_set_level(target)
-		_wake_next()
-		return
-	var from := _level
-	_anim.run(&"climb", 620, func(p: float) -> void: _set_level(lerpf(from, target, p)), HomeAnim.EASE_OUT, 0.0, _wake_next)
-
-
-## Completo: o próximo Tiro ganha vida.
-func _wake_next() -> void:
-	if _next == null: return
-	var alive := _level >= 0.999 and not steps.is_empty()
-	if alive and not _next.auto_advance:
-		_next.react("hop")
-	_next.auto_advance = alive
-
-
-func _pet_him(event: InputEvent) -> void:
-	var touch := event as InputEventMouseButton
-	if touch != null and touch.pressed and touch.button_index == MOUSE_BUTTON_LEFT:
-		Haptics.tap()
-		_now.react("hop")
 
 
 # --- Alto da tela ----------------------------------------------------------------------------------------------
@@ -334,34 +328,100 @@ static func title(missing: int, ready: bool, wait: String, over: bool) -> String
 	return "Falta 1 para crescer!" if missing == 1 else "Faltam %d para crescer" % missing
 
 
-func _build_header() -> void:
-	for old: Node in _header.get_children():
-		_header.remove_child(old)
+## O cartão do meio: quanto falta, em número grande. Tudo feito, ele vira o botão de crescer.
+func _build_count() -> void:
+	for old: Node in _card.get_children():
+		_card.remove_child(old)
 		old.queue_free()
-	_header.size = Vector2(size.x, 130.0)
-	_header.visible = lesson == ""
-	var wide := 236.0
-	var plaque := art(_header, load(CEREMONY + "plaque.png"), Rect2(size.x / 2.0 - wide / 2.0, 6.0, wide, wide * 96.0 / 302.0), "GrowthPlaque")
-	var words := title(steps.size() - count_done(), bool(info.ready) and _held.is_empty(), str(info.wait), bool(info.over))
-	var label := HomeUi.text(plaque, "", Rect2(18.0, 10.0, wide - 36.0, 46.0), 20, CookV2.PLAQUE_TEXT, CookV2.PLAQUE_OUTLINE, 3, "GrowthPhrase")
-	HomeText.fit(label, words, wide - 40.0, [21, 20, 19, 18] as Array[int], 1)
-	var close := round_button(_header, "CloseButton", "close", Vector2(size.x - 28.0, 36.0))
-	close.pressed.connect(func() -> void: FramePanel.close_current())
-	var book := round_button(_header, "GrowthHistoryButton", "book", Vector2(28.0, 36.0))
-	book.pressed.connect(func() -> void: GrowthUi.history())
-	var prize := _prize_text()
-	if prize != "" and _next != null:
-		var chip := HomeUi.patch(_header, Rect2(), Color(1.0, 0.97, 0.89, 0.94), 14)
-		chip.name = "GrowthUnlocks"
-		var line := HomeUi.text(chip, "", Rect2(), 14, Palette.WOOD_INK, Palette.WOOD_INK, 0, "UnlocksText")
-		var plan := HomeText.fit(line, prize, 190.0, [15, 14] as Array[int], 2)
-		var tall := maxf(28.0, HomeText.height_of(int(plan.lines), int(plan.px)) + 8.0)
-		var whole := 34.0 + ceilf(float(plan.width)) + 12.0
-		chip.size = Vector2(whole, tall)
-		chip.position = Vector2(clampf(_now_spot.position.x, 12.0, size.x - whole - 90.0), 84.0)
-		line.position = Vector2(34.0, 0.0)
-		line.size = Vector2(whole - 44.0, tall)
-		art(chip, load("res://assets/sprites/ui/missions/gift.png"), Rect2(7.0, tall / 2.0 - 11.0, 22.0, 22.0), "UnlocksIcon")
+	var ready := bool(info.ready) and _held.is_empty() and _grow_on
+	var talking := lesson != ""
+	_card.visible = not talking or ready
+	var words := title(steps.size() - count_done(), ready, str(info.wait), bool(info.over))
+	if info.over:
+		_card_box(Rect2(size.x / 2.0 - 130.0, 14.0, 260.0, 74.0))
+		HomeText.fit(HomeUi.text(_card, "", Rect2(8, 0, 244, 74), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthOver"),
+			"O Tiro já é grande! Continue cuidando dele todo dia.", 236.0, [20, 18] as Array[int], 2)
+		return
+	if ready and (str(info.wait) == "" or lesson == "first"):  # a aula cumpre o passo da história quando acaba
+		_build_grow(words, talking)
+	elif ready:
+		_build_wait()
+	else:
+		var tall := _hero.size.y
+		var wide := 126.0
+		var spacious := tall > 262.0
+		var rect := Rect2(size.x * 0.485 - wide / 2.0, clampf(tall * 0.5 - 62.0, 14.0, 60.0), wide, 104.0)
+		if spacious:
+			wide = 218.0
+			rect = Rect2(size.x / 2.0 - wide / 2.0, 14.0, wide, 74.0)
+		_card_box(rect)
+		var left := steps.size() - count_done()
+		var many := str(left)
+		var ink := Color("e0831a")
+		if spacious:
+			var first := "Falta" if left == 1 else "Faltam"
+			var number := HomeText.width_of(many, 44)
+			var before := HomeText.width_of(first, 20)
+			var after := HomeText.width_of("para crescer", 20)
+			var x := (wide - before - number - after - 14.0) / 2.0
+			HomeUi.text(_card, first, Rect2(x, 0.0, before + 2.0, 52.0), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthPhrase")
+			HomeUi.text(_card, many, Rect2(x + before + 7.0, -3.0, number + 2.0, 54.0), 44, ink, ink, 0, "GrowthNumber")
+			HomeUi.text(_card, "para crescer", Rect2(x + before + number + 14.0, 0.0, after + 2.0, 52.0), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PhraseEnd")
+			HomeUi.text(_card, "na ordem que quiser", Rect2(0.0, 46.0, wide, 20.0), 15, Color("8f6a45"), ink, 0, "AnyOrder")
+		else:
+			HomeUi.text(_card, "Falta" if left == 1 else "Faltam", Rect2(0.0, 5.0, wide, 20.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthPhrase")
+			HomeUi.text(_card, many, Rect2(0.0, 18.0, wide, 48.0), 44, ink, ink, 0, "GrowthNumber")
+			HomeUi.text(_card, "para crescer", Rect2(0.0, 61.0, wide, 20.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "PhraseEnd")
+			HomeText.fit(HomeUi.text(_card, "", Rect2(0.0, 80.0, wide, 18.0), 13, Color("8f6a45"), ink, 0, "AnyOrder"), "na ordem que quiser", wide - 6.0, [13, 12] as Array[int], 1)
+		(_card.find_child("GrowthNumber", false, false) as Control).pivot_offset = (_card.find_child("GrowthNumber", false, false) as Control).size / 2.0
+	_card.set_meta("text", words)
+
+
+func _card_box(rect: Rect2) -> void:
+	_card.position = rect.position
+	_card.size = rect.size
+	_card.pivot_offset = rect.size / 2.0
+	var back := HomeUi.patch(_card, Rect2(Vector2.ZERO, rect.size), Color(1.0, 0.985, 0.94, 0.95), 22)
+	back.name = "CountBack"
+	var style := back.get_theme_stylebox("panel") as StyleBoxFlat
+	style.border_color = Color.WHITE
+	style.set_border_width_all(3)
+	style.shadow_color = Color(0.25, 0.25, 0.05, 0.22)
+	style.shadow_size = 6
+	style.shadow_offset = Vector2(0, 3)
+
+
+## Tudo feito: o botão que faz ele crescer, entre os dois Tiros.
+func _build_grow(words: String, talking: bool) -> void:
+	var wide := 176.0
+	var top := _hero.size.y - 118.0
+	if talking: top = _hero.size.y - 84.0
+	_card.position = Vector2(size.x / 2.0 - wide / 2.0, top)
+	_card.size = Vector2(wide, 66.0)
+	_card.pivot_offset = _card.size / 2.0
+	if not talking:
+		HomeUi.text(_card, words, Rect2(-30.0, -36.0, wide + 60.0, 30.0), 21, Color.WHITE, CookV2.PLAQUE_OUTLINE, 5, "GrowthPhrase")
+	var button := go_button(_card, Rect2(0.0, 0.0, wide, 64.0), "Mais brilho!" if info.shining else "Crescer!", true, 29)
+	button.name = "SilkButton" if info.shining else "GrowButton"
+	button.pressed.connect(func() -> void:
+		var error := GameState.brighten() if info.shining else GameState.grow()
+		if error != "": Events.toast_requested.emit(error))
+
+
+## Tudo feito, mas a história ainda tem um passo antes.
+func _build_wait() -> void:
+	var step := GameState.progress.displayed_main_quest()
+	var target: Dictionary = Places.quest_target(step) if step != "" else {}
+	var go := lesson == "" and not target.is_empty() and not target.has("growth")
+	_card_box(Rect2(size.x / 2.0 - 74.0, 12.0, 148.0, 116.0 if go else 80.0))
+	_card.set_meta("reason", str(info.wait))
+	var line := HomeUi.text(_card, "", Rect2(8.0, 4.0, 132.0, 62.0), 16, Palette.WOOD_INK, Palette.WOOD_INK, 0, "LockHint")
+	line.set_meta("reason", str(info.wait))
+	HomeText.fit(line, str(info.wait), 130.0, [17, 16, 15, 14] as Array[int], 3)
+	if go:
+		var button := go_button(_card, Rect2(27.0, 68.0, 94.0, 40.0), "Ir", false, 19)
+		button.name = "GrowthNextAction"
+		button.pressed.connect(func() -> void: Places.go(target))
 
 
 ## O que ele ganha quando crescer.
@@ -372,6 +432,338 @@ func _prize_text() -> String:
 		for prize: String in text.split(" · "): texts.append(prize)
 	return texts[0] if not texts.is_empty() else ""
 
+
+# --- O balão do pedido -----------------------------------------------------------------------------------------
+
+func _open_balloon() -> void:
+	if _balloon != null:
+		remove_child(_balloon)
+		_balloon.queue_free()
+		_balloon = null
+	_places.mark("")
+	if selected == "" or not _places.visible: return
+	var req := _chosen()
+	if req.is_empty() or not _places.things.has(selected): return
+	_places.mark(selected)
+	var step := view_of(req)
+	var finished := done(req)
+	var action := not finished and lesson == ""
+	var counted := not finished and int(step.need) > 1
+	var wide := minf(size.x - 28.0, 300.0)
+	var inner := wide - 32.0
+	_balloon = Balloon.new()
+	_balloon.name = "GrowthNextCard"
+	_balloon.mouse_filter = Control.MOUSE_FILTER_STOP
+	_balloon.set_meta("step", selected)
+	add_child(_balloon)
+	move_child(_balloon, talk.get_index())
+	var inside := Control.new()
+	inside.name = "GrowthNextStep"
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balloon.add_child(inside)
+	var head := HomeUi.text(inside, "", Rect2(16.0, 10.0, inner, 26.0), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepTitle")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	HomeText.fit(head, str(step.title), inner, [20, 19, 18, 17, 16] as Array[int], 1)
+	var line := HomeUi.text(inside, "", Rect2(16.0, 37.0, inner, 20.0), 16, Color(Palette.WOOD_INK, 0.88), Palette.WOOD_INK, 0, "GrowthHint_" + str(step.id))
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var plan := HomeText.fit(line, "Feito! Isso já ajudou ele a crescer." if finished else GrowthUi.how(req, step), inner, [16, 15] as Array[int], 3)
+	line.size.y = HomeText.height_of(int(plan.lines), int(plan.px)) + 2.0
+	var y := 37.0 + line.size.y + 9.0
+	if counted:
+		var bar_wide := inner - (112.0 if action else 0.0) - 44.0
+		var middle := y + (22.0 if action else 9.0)
+		var bar := StepCardUi.bar(float(step.have) / maxf(1.0, float(step.need)), 16.0, "StepBar")
+		bar.custom_minimum_size.x = bar_wide
+		inside.add_child(bar)
+		bar.position = Vector2(16.0, middle - 8.0)
+		bar.size = Vector2(bar_wide, 16.0)
+		var amount := HomeUi.text(inside, "%d/%d" % [step.have, step.need], Rect2(16.0 + bar_wide + 5.0, middle - 11.0, 44.0, 22.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepCount")
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if action:
+		var gift := str(step.give) != ""
+		var button_wide := 104.0 if counted else 132.0
+		var left := wide - 16.0 - button_wide if counted else (wide - button_wide) / 2.0
+		var button := go_button(inside, Rect2(left, y, button_wide, 44.0), str(step.get("action_short", step.action)), gift, 20)
+		button.name = "GiveGrowth_" + str(step.give) if gift else "GrowthNextAction"
+		button.pressed.connect(step.callback)
+	var tall := y + (57.0 if action else (32.0 if counted else 5.0))
+	_balloon.size = Vector2(wide, tall)
+	inside.size = _balloon.size
+	# Nasce da coisa tocada: por cima dela se couber, senão embaixo da plaquinha.
+	var thing := _places.things[selected] as Control
+	var at := _places.position + _places.middle(selected)
+	var top_edge := TALK_UNDER + 8.0 if lesson != "" else 54.0
+	var above := at.y - 34.0
+	var under := _places.position.y + _places.get_global_transform().affine_inverse().basis_xform(thing.global_position - _places.global_position).y + thing.size.y + 14.0
+	var up := above - 12.0 - tall >= top_edge
+	_balloon.position = Vector2(clampf(at.x - wide / 2.0, 14.0, size.x - 14.0 - wide), above - 12.0 - tall if up else minf(under, _bottom - tall - 8.0))
+	_balloon.tail = Vector2(at.x, above if up else under - 12.0) - _balloon.position
+	_balloon.pivot_offset = _balloon.tail
+	_balloon.queue_redraw()
+
+
+func _chosen() -> Dictionary:
+	for req: Dictionary in steps:
+		if str(req.id) == selected: return req
+	return {}
+
+
+## Tocar numa coisa abre o balão dela; tocar de novo, ou fora, fecha.
+func choose(id: String) -> void:
+	if selected == id:
+		put_away()
+		return
+	Haptics.tap()
+	selected = id
+	_open_balloon()
+	_places.hop(id, 13.0)
+	if _balloon == null: return
+	var balloon := _balloon.get_instance_id()
+	_anim.run(&"card", 260, func(p: float) -> void:
+		var card := instance_from_id(balloon) as Control
+		if card == null: return
+		card.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.25, 1.05, 1.0], p))
+		card.modulate.a = minf(1.0, p * 3.0))
+
+
+func put_away() -> void:
+	if selected == "": return
+	selected = ""
+	_open_balloon()
+
+
+func _gui_input(event: InputEvent) -> void:
+	var touch := event as InputEventMouseButton
+	if touch != null and touch.pressed and touch.button_index == MOUSE_BUTTON_LEFT and lesson == "": put_away()
+
+
+## Tocar nele: um pulinho. Tocar no próximo: ele também, e conta o que vem com ele.
+func _touch_dog(event: InputEvent, today: bool) -> void:
+	var touch := event as InputEventMouseButton
+	if touch == null or not touch.pressed or touch.button_index != MOUSE_BUTTON_LEFT: return
+	Haptics.tap()
+	if today: _now.react("hop")
+	else:
+		_hop_next()
+		if lesson == "" and _prize_text() != "": Events.notice_requested.emit("info", "Ele ganha: " + _prize_text(), "")
+
+
+func tile(id: String) -> Button:
+	return _places.things.get(id) as Button
+
+
+## Pedido num ponto da tela (a lição deixa a pessoa tocar num de verdade).
+func tile_at(point: Vector2) -> String:
+	for id: String in _places.things:
+		if (_places.things[id] as Control).get_global_rect().has_point(global_position + point): return id
+	return ""
+
+
+# --- Entrada e carimbos ----------------------------------------------------------------------------------------
+
+func _enter() -> void:
+	if lesson != "":
+		_begin_lesson()
+		return
+	# O que ficou pronto desde a última visita ainda aparece por fazer: carimba agora, na frente da pessoa.
+	for req: Dictionary in steps:
+		if bool(req.done) and fresh.has(str(req.id)): _held.append(str(req.id))
+	fresh.clear()
+	if not _held.is_empty():
+		_signature = ""
+		refresh()
+	_places.enter(60.0)
+	if not Motion.reduced:
+		for spot: Control in [_now_spot, _next_spot]:
+			_pop(spot, 90.0 if spot == _now_spot else 190.0)
+		_pop(_card, 280.0)
+		if _balloon != null: _pop(_balloon, 620.0)
+	_stamp_held(980.0)
+
+
+func _pop(piece: Control, delay: float) -> void:
+	_anim.run([&"pop", piece.get_instance_id()], 380, func(p: float) -> void:
+		piece.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.4, 1.06, 1.0], p))
+		piece.modulate.a = minf(1.0, p * 2.5), HomeAnim.EASE_OUT, delay)
+
+
+func _stamp_held(delay: float) -> void:
+	if _held.is_empty(): return
+	_anim.run(&"stamp", 1, func(_p: float) -> void: pass, HomeAnim.LINEAR, delay, func() -> void:
+		if _held.is_empty(): return
+		stamp(_held[0])
+		_stamp_held(560.0))
+
+
+## O pedido vira dourado na frente da pessoa e o número do alto desce.
+func stamp(id: String) -> void:
+	if not _held.has(id): return
+	_held.erase(id)
+	refresh()
+	Haptics.success()
+	_places.celebrate(id)
+	var number := _card.find_child("GrowthNumber", false, false) as Control
+	if number == null: return
+	var which := number.get_instance_id()
+	_anim.run(&"number", 420, func(p: float) -> void:
+		var node := instance_from_id(which) as Control
+		if node != null: node.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.35, 0.7, 1.0], [0.6, 1.3, 0.95, 1.0], p)))
+
+
+## O gramado respira: borboletas, o brilho atrás do próximo e o botão de crescer pulsando.
+func _process(delta: float) -> void:
+	if Motion.reduced or not is_visible_in_tree(): return
+	_clock += delta
+	for i in _butterflies.size():
+		var t := _clock * (0.5 + i * 0.13) + i * 2.4
+		var center := Vector2(size.x * (0.30 + i * 0.36), minf(_hero.size.y * 0.24, 70.0) + i * 9.0)
+		_butterflies[i].position = center + Vector2(sin(t) * 34.0, sin(t * 2.3) * 11.0)
+		_butterflies[i].scale.x = 0.45 + 0.55 * absf(sin(_clock * 9.0 + i))
+	if _next != null and _next_spot.visible:
+		_glow.rotation = _clock * 0.12
+		if _next.get_child_count() == 0 and not _anim.busy(&"next"):
+			var breath := sin(_clock * 2.1) * 0.011
+			_next.scale = Vector2(1.0 - breath * 0.6, 1.0 + breath)
+	var grow := _card.find_child("*Button", false, false) as Control
+	if grow != null and not _anim.busy([&"pop", _card.get_instance_id()]) and not _anim.busy(&"grow"):
+		_card.scale = Vector2.ONE * (1.0 + maxf(0.0, sin(_clock * 4.0)) * 0.045)
+
+
+# --- Lições ----------------------------------------------------------------------------------------------------
+
+## Segura a tela no começo da história: nada feito, só o gramado com ele (na primeira, nem o próximo apareceu).
+func _begin_lesson() -> void:
+	_held.clear()
+	fresh.clear()
+	selected = ""
+	for req: Dictionary in steps:
+		if bool(req.done) and lesson == "first": _held.append(str(req.id))
+	_show_next = lesson != "first"
+	_grow_on = lesson != "first"
+	_board_on = false
+	_signature = ""
+	refresh()
+	talk.finished.connect(_lesson_done, CONNECT_ONE_SHOT)
+	talk.start("lais", _beats())
+
+
+func _say(key: String) -> String:
+	var texts: Dictionary = Database.week_story.growth_lesson[lesson]
+	return str(texts[key]).replace("{now}", str(info.current.name)).replace("{next}", str(info.next.get("name", ""))).replace("{left}", str(steps.size() - count_done()))
+
+
+func _beats() -> Array:
+	match lesson:
+		"first":
+			return [
+				{"text": _say("today")},
+				{"text": _say("tomorrow"), "enter": _reveal_next, "hold": 0.9},
+				{"text": _say("steps"), "enter": _reveal_board, "hold": 1.0},
+				{"text": _say("stamp"), "enter": _stamp_all, "hold": 2.8},
+				{"text": _say("grow"), "enter": _reveal_grow, "hold": 0.8}]
+		"list":
+			return [
+				{"text": _say("next"), "enter": _hop_next, "hold": 0.7},
+				{"text": _say("steps"), "enter": _reveal_board, "hold": 1.0},
+				{"text": _say("tap"), "target": _some_tile, "hit": _tap_tile, "hold": 0.5},
+				{"text": _say("back")}]
+		"tour":
+			return [
+				{"text": _say("next"), "enter": _hop_next, "hold": 0.7},
+				{"text": _say("steps"), "enter": _reveal_board, "hold": 1.0},
+				{"text": _say("tap"), "target": _some_tile, "hit": _tap_tile, "hold": 0.5}]
+	return [{"text": _say("next"), "enter": _hop_next, "hold": 0.6}, {"text": _say("steps"), "enter": _reveal_board, "hold": 1.0}]
+
+
+func _reveal_next() -> void:
+	var from := _now_spot.position.x
+	_show_next = true
+	_signature = ""
+	refresh()
+	var slide := _now_spot.position.x
+	_anim.run(&"now", 420, func(p: float) -> void: _now_spot.position.x = lerpf(from, slide, p))
+	_pop(_next_spot, 160.0)
+
+
+func _hop_next() -> void:
+	if _next == null: return
+	_anim.run(&"next", 460, func(p: float) -> void:
+		if _next == null: return
+		_next.scale = Vector2(float(HomeAnim.keys([0.0, 0.2, 0.55, 0.85, 1.0], [1.0, 1.08, 0.96, 1.05, 1.0], p)),
+			float(HomeAnim.keys([0.0, 0.2, 0.55, 0.85, 1.0], [1.0, 0.9, 1.06, 0.95, 1.0], p)))
+		_next.position.y = -sin(clampf((p - 0.2) / 0.6, 0.0, 1.0) * PI) * 12.0, HomeAnim.LINEAR)
+
+
+func _reveal_board() -> void:
+	_board_on = true
+	_signature = ""
+	refresh()
+	_places.enter(0.0)
+	for spot: Control in [_now_spot, _next_spot]:
+		if spot.visible: _pop(spot, 0.0)
+
+
+## A última fala: o botão de crescer aparece com ela, não antes.
+func _reveal_grow() -> void:
+	_held.clear()
+	_grow_on = true
+	_signature = ""
+	refresh()
+	_pop(_card, 0.0)
+
+
+func _stamp_all() -> void:
+	_stamp_held(300.0)
+
+
+## O pedido que a mãozinha mostra: um que ainda falta fazer.
+func _some_tile() -> Rect2:
+	for req: Dictionary in steps:
+		if not done(req) and str(req.type) != "deliver" and tile(str(req.id)) != null:
+			return tile(str(req.id)).get_global_rect()
+	return Rect2()
+
+
+func _tap_tile(point: Vector2) -> bool:
+	var id := tile_at(point)
+	if id == "": return false
+	if id != selected: choose(id)
+	return true
+
+
+func _lesson_done() -> void:
+	var finished := lesson
+	lesson = ""
+	selected = ""
+	_held.clear()
+	_grow_on = true
+	_board_on = true
+	_show_next = true
+	_signature = ""
+	refresh()
+	LessonGuide.growth_lesson_done(finished)
+	if leaves: FramePanel.close_current()
+
+
+## Para teste e para quem fecha a tela no meio: a lição ainda está falando?
+func teaching() -> bool:
+	return lesson != "" and talk.running()
+
+
+## Começa uma conversa com a tela já aberta (ele acabou de crescer: a lista nova chega aqui mesmo).
+func teach(which: String) -> void:
+	lesson = which
+	_begin_lesson()
+
+
+## A página aberta agora, se houver.
+static func current() -> GrowthPage:
+	var panel := FramePanel.current()
+	return panel.body() as GrowthPage if panel != null else null
+
+
+# --- Peças que outras páginas também usam (a do dia e noite) ---------------------------------------------------
 
 static func round_button(host: Control, node_name: String, piece: String, center: Vector2) -> Button:
 	var button := _bare_button()
@@ -405,33 +797,6 @@ static func art(host: Control, texture: Texture2D, rect: Rect2, node_name: Strin
 	picture.size = rect.size
 	host.add_child(picture)
 	return picture
-
-
-# --- Folha -----------------------------------------------------------------------------------------------------
-
-func _build_sheet() -> void:
-	for old: Node in _sheet.get_children():
-		_sheet.remove_child(old)
-		old.queue_free()
-	_tiles.clear()
-	_sheet.position = Vector2(0.0, _sheet_top())
-	_sheet.size = Vector2(size.x, SHEET)
-	_sheet.visible = _sheet_on
-	paper(_sheet, size.y - _sheet.position.y)
-	var wide := minf(size.x - 24.0, 404.0)
-	var left := (size.x - wide) / 2.0
-	if info.over:
-		_build_over(Rect2(left, 20.0, wide, SHEET - 40.0))
-		return
-	var ready := bool(info.ready) and _held.is_empty() and _grow_on
-	var top := Rect2(left, 13.0, wide, CARD_H)
-	if ready and (str(info.wait) == "" or lesson == "first"):  # a aula cumpre o passo da história quando acaba
-		_build_grow(top)
-	elif ready:
-		_build_wait(top)
-	else:
-		_build_card(top)
-	_build_tiles(Rect2(left, 13.0 + CARD_H + 13.0, wide, SHEET - CARD_H - 32.0))
 
 
 ## O papel creme de cantos redondos que sobe até as abas.
@@ -475,58 +840,6 @@ static func box(host: Control, rect: Rect2, node_name: String) -> Control:
 	return holder
 
 
-func _build_card(rect: Rect2) -> void:
-	var req := _chosen()
-	if req.is_empty(): return
-	var step := view_of(req)
-	var finished := done(req)
-	var card := box(_sheet, rect, "GrowthNextCard")
-	card.set_meta("step", str(req.id))
-	card.pivot_offset = rect.size / 2.0
-	var inside := Control.new()
-	inside.name = "GrowthNextStep"
-	inside.size = rect.size
-	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(inside)
-	var disc := HomeUi.pic(inside, "nova_disc", Rect2(9.0, 13.0, 70.0, 70.0), "StepDisc")
-	art(disc, GrowthUi.step_art(req), Rect2(11.0, 10.0, 48.0, 48.0), "StepIcon")
-	var action := not finished and lesson != "first"
-	var words := rect.size.x - 90.0 - (104.0 if action else 14.0)
-	var head := HomeUi.text(inside, "", Rect2(90.0, 9.0, words, 24.0), 20, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepTitle")
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	HomeText.fit(head, str(step.title), words, [20, 19, 18, 17, 16, 15] as Array[int], 1)
-	var counted := not finished and int(step.need) > 1
-	var line := HomeUi.text(inside, "", Rect2(90.0, 32.0, words, 34.0 if counted else 52.0), 15, Color(Palette.WOOD_INK, 0.86), Palette.WOOD_INK, 0, "GrowthHint_" + str(step.id))
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	line.vertical_alignment = VERTICAL_ALIGNMENT_TOP if counted else VERTICAL_ALIGNMENT_CENTER
-	HomeText.fit(line, "Feito! Isso já ajudou ele a crescer." if finished else GrowthUi.how(req, step), words, [15, 14, 13] as Array[int], 2 if counted else 3)
-	if finished:
-		art(inside, CHECK, Rect2(56.0, 56.0, 28.0, 28.0), "StepDone")
-		return
-	if counted:
-		var bar := StepCardUi.bar(float(step.have) / maxf(1.0, float(step.need)), 16.0, "StepBar")
-		bar.custom_minimum_size.x = words - 46.0
-		inside.add_child(bar)
-		bar.position = Vector2(90.0, 69.0)
-		bar.size = Vector2(words - 46.0, 16.0)
-		var amount := HomeUi.text(inside, "%d/%d" % [step.have, step.need], Rect2(90.0 + words - 42.0, 67.0, 42.0, 20.0), 16, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepCount")
-		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if not action: return
-	var gift := str(step.give) != ""
-	var button := go_button(inside, Rect2(rect.size.x - 99.0, 27.0, 90.0, 42.0), str(step.get("action_short", step.action)), gift, 19)
-	button.name = "GiveGrowth_" + str(step.give) if gift else "GrowthNextAction"
-	button.pressed.connect(step.callback)
-
-
-## O pedido em destaque: o que a pessoa tocou ou, sem escolha, o que vale fazer agora.
-func _chosen() -> Dictionary:
-	for req: Dictionary in steps:
-		if str(req.id) == selected: return req
-	var best := recommended()
-	if not best.is_empty() and not _held.has(str(best.id)): return best
-	return steps[0] if not steps.is_empty() else {}
-
-
 static func go_button(host: Control, rect: Rect2, caption: String, green: bool, px: int) -> Button:
 	var button := _bare_button()
 	button.position = rect.position - Vector2(0, 3)
@@ -554,68 +867,6 @@ static func go_button(host: Control, rect: Rect2, caption: String, green: bool, 
 	return button
 
 
-## Tudo feito: o botão que faz ele crescer, sozinho no lugar do pedido.
-func _build_grow(rect: Rect2) -> void:
-	var wide := minf(270.0, rect.size.x)
-	var button := go_button(_sheet, Rect2(rect.get_center() - Vector2(wide / 2.0, 34.0), Vector2(wide, 68.0)),
-		"Mais brilho!" if info.shining else "Crescer!", true, 30)
-	button.name = "SilkButton" if info.shining else "GrowButton"
-	button.pressed.connect(func() -> void:
-		var error := GameState.brighten() if info.shining else GameState.grow()
-		if error != "": Events.toast_requested.emit(error))
-
-
-## Tudo feito, mas a história ainda tem um passo antes.
-func _build_wait(rect: Rect2) -> void:
-	var card := box(_sheet, rect, "LockHint")
-	card.set_meta("reason", str(info.wait))
-	var disc := HomeUi.pic(card, "nova_disc", Rect2(9.0, 13.0, 70.0, 70.0), "StepDisc")
-	art(disc, load("res://assets/sprites/ui/missions/note.png"), Rect2(11.0, 10.0, 48.0, 48.0), "StepIcon")
-	var step := GameState.progress.displayed_main_quest()
-	var target: Dictionary = Places.quest_target(step) if step != "" else {}
-	var go := lesson == "" and not target.is_empty() and not target.has("growth")
-	var words := rect.size.x - 90.0 - (104.0 if go else 14.0)
-	var line := HomeUi.text(card, "", Rect2(90.0, 6.0, words, rect.size.y - 14.0), 17, Palette.WOOD_INK, Palette.WOOD_INK, 0, "LockText")
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	HomeText.fit(line, str(info.wait), words, [18, 17, 16] as Array[int], 2)
-	if go:
-		var button := go_button(card, Rect2(rect.size.x - 99.0, 27.0, 90.0, 42.0), "Ir", false, 19)
-		button.name = "GrowthNextAction"
-		button.pressed.connect(func() -> void: Places.go(target))
-
-
-func _build_over(rect: Rect2) -> void:
-	var line := HomeUi.text(_sheet, "", rect, 22, Palette.WOOD_INK, Palette.WOOD_INK, 0, "GrowthOver")
-	HomeText.fit(line, "O Tiro já é grande! Continue cuidando dele todo dia.", rect.size.x - 30.0, [22, 20, 18] as Array[int], 3)
-
-
-## Colunas para caber tudo sem rolar: poucos pedidos ganham quadradinhos grandes.
-static func columns(count: int) -> int:
-	return 3 if count <= 6 else (4 if count <= 12 else 5)
-
-
-func _build_tiles(rect: Rect2) -> void:
-	var grid := Control.new()
-	grid.name = "GrowthSteps"
-	grid.position = rect.position
-	grid.size = rect.size
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sheet.add_child(grid)
-	var cols := columns(steps.size())
-	var rows := ceili(float(steps.size()) / cols)
-	var gap := 8.0
-	var cell := Vector2((rect.size.x - gap * (cols - 1)) / cols, minf((rect.size.y - gap * (rows - 1)) / rows, 112.0))
-	var chosen := "" if info.ready else str(_chosen().get("id", ""))
-	for i in steps.size():
-		var in_row := mini(cols, steps.size() - (i / cols) * cols)
-		var shift := (rect.size.x - in_row * cell.x - (in_row - 1) * gap) / 2.0
-		var at := Vector2(shift + (i % cols) * (cell.x + gap), (i / cols) * (cell.y + gap))
-		var tile := _tile(steps[i], cell, str(steps[i].id) == chosen)
-		tile.position = at
-		grid.add_child(tile)
-		_tiles[str(steps[i].id)] = tile
-
-
 ## Quadradinho de papel: branco, verde (feito) ou com a moldura dourada (escolhido).
 static func plain_tile(cell: Vector2, finished: bool, chosen: bool) -> Button:
 	var tile := Button.new()
@@ -631,258 +882,3 @@ static func plain_tile(cell: Vector2, finished: bool, chosen: bool) -> Button:
 		tile.add_theme_stylebox_override(state, style)
 	Motion.press(tile)
 	return tile
-
-
-func _tile(req: Dictionary, cell: Vector2, chosen: bool) -> Button:
-	var step := view_of(req)
-	var finished := done(req)
-	var tile := plain_tile(cell, finished, chosen)
-	tile.name = ("SilkReq_" if info.shining else "GrowthReq_") + str(req.id)
-	tile.set_meta("done", finished)
-	var big := cell.y > 90.0
-	var name_h := 20.0 if big else 17.0
-	var side := minf(cell.x - 14.0, cell.y - name_h - 11.0)
-	art(tile, GrowthUi.step_art(req), Rect2((cell.x - side) / 2.0, 6.0, side, side), "StepIcon")
-	var label := HomeUi.text(tile, "", Rect2(2.0, cell.y - name_h - 4.0, cell.x - 4.0, name_h), 13, Palette.WOOD_INK, Palette.WOOD_INK, 0, "StepName")
-	var sizes: Array[int] = [13, 12]
-	if big: sizes = [16, 15, 14, 13]
-	HomeText.fit(label, str(step.short), cell.x - 7.0, sizes, 1)
-	if finished:
-		var medal := 28.0 if big else 23.0
-		art(tile, CHECK, Rect2(cell.x - medal + 4.0, -5.0, medal, medal), "StepCheck")
-	elif int(step.need) > 1:
-		var words := "%d/%d" % [step.have, step.need]
-		var wide := HomeText.width_of(words, 13) + 10.0
-		var pill := HomeUi.patch(tile, Rect2(cell.x - wide + 3.0, -5.0, wide, 19.0), Palette.WOOD_INK, 9)
-		pill.name = "StepCount"
-		HomeUi.text(pill, words, Rect2(0, 0, wide, 19), 13, Palette.WOOD_CREAM, Palette.WOOD_INK, 0, "Count")
-	tile.pressed.connect(func() -> void: choose(str(req.id)))
-	return tile
-
-
-## Tocar num quadradinho: o pedido em destaque passa a ser ele.
-func choose(id: String) -> void:
-	if info.get("ready", false) or id == str(_chosen().get("id", "")):
-		_bump(_sheet.find_child("GrowthNextCard", false, false) as Control)
-		return
-	Haptics.tap()
-	selected = id
-	refresh()
-	_bump(_sheet.find_child("GrowthNextCard", false, false) as Control)
-
-
-func _bump(card: Control) -> void:
-	if card == null: return
-	_anim.run(&"card", 240, func(p: float) -> void:
-		if is_instance_valid(card): card.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.45, 1.0], [0.94, 1.03, 1.0], p)))
-
-
-func tile(id: String) -> Button:
-	return _tiles.get(id) as Button
-
-
-## Quadradinho num ponto da tela (a lição deixa a pessoa tocar num de verdade).
-func tile_at(point: Vector2) -> String:
-	for id: String in _tiles:
-		if (_tiles[id] as Control).get_global_rect().has_point(global_position + point): return id
-	return ""
-
-
-# --- Entrada e carimbos ----------------------------------------------------------------------------------------
-
-func _enter() -> void:
-	if lesson != "":
-		_begin_lesson()
-		return
-	# O que ficou pronto desde a última visita ainda aparece por fazer: carimba agora, na frente da pessoa.
-	for req: Dictionary in steps:
-		if bool(req.done) and fresh.has(str(req.id)): _held.append(str(req.id))
-	fresh.clear()
-	if not _held.is_empty():
-		_signature = ""
-		_level = goal_level()
-		refresh()
-	_slide_in(0.0)
-	_stamp_held(520.0)
-
-
-## A folha sobe e os quadradinhos chegam em fila.
-func _slide_in(delay: float) -> void:
-	if Motion.reduced: return
-	var top := _sheet_top()
-	_anim.run(&"sheet", 300, func(p: float) -> void: _sheet.position.y = top + 60.0 * (1.0 - p), HomeAnim.EASE_OUT, delay)
-	var order := 0
-	for id: String in _tiles:
-		var tile_node := _tiles[id] as Control
-		_anim.run([&"tile", id], 260, func(p: float) -> void:
-			if is_instance_valid(tile_node):
-				tile_node.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.6, 1.06, 1.0], p))
-				tile_node.modulate.a = minf(1.0, p * 2.0), HomeAnim.EASE_OUT, delay + 90.0 + order * 34.0)
-		order += 1
-
-
-func _stamp_held(delay: float) -> void:
-	if _held.is_empty(): return
-	_anim.run(&"stamp", 1, func(_p: float) -> void: pass, HomeAnim.LINEAR, delay, func() -> void:
-		if _held.is_empty(): return
-		stamp(_held[0])
-		_stamp_held(430.0))
-
-
-## Um quadradinho ganha o carimbo verde; a régua e a pintura sobem um pedaço.
-func stamp(id: String) -> void:
-	if not _held.has(id): return
-	_held.erase(id)
-	refresh()
-	Haptics.success()
-	var node := _tiles.get(id) as Control
-	if node == null: return
-	node.z_index = 1
-	var check := node.find_child("StepCheck", false, false) as Control
-	if check != null: check.pivot_offset = check.size / 2.0
-	_anim.run([&"tile", id], 380, func(p: float) -> void:
-		if not is_instance_valid(node): return
-		node.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.35, 0.7, 1.0], [1.0, 1.16, 0.97, 1.0], p))
-		if check != null: check.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 0.75, 1.0], [2.4, 0.85, 1.1, 1.0], p)))
-
-
-# --- Lições ----------------------------------------------------------------------------------------------------
-
-## Segura a tela no começo da história: nada feito, folha fora, próximo Tiro ainda não apareceu.
-func _begin_lesson() -> void:
-	_held.clear()
-	fresh.clear()
-	for req: Dictionary in steps:
-		if bool(req.done) and lesson == "first": _held.append(str(req.id))
-	_show_next = lesson != "first"
-	_grow_on = lesson != "first"
-	_sheet_on = lesson == "check"
-	_signature = ""
-	_feet = _feet_target()
-	_level = goal_level()
-	refresh()
-	talk.finished.connect(_lesson_done, CONNECT_ONE_SHOT)
-	talk.start("lais", _beats())
-
-
-func _say(key: String) -> String:
-	var texts: Dictionary = Database.week_story.growth_lesson[lesson]
-	return str(texts[key]).replace("{now}", str(info.current.name)).replace("{next}", str(info.next.get("name", ""))).replace("{left}", str(steps.size() - count_done()))
-
-
-func _beats() -> Array:
-	match lesson:
-		"first":
-			return [
-				{"text": _say("today")},
-				{"text": _say("tomorrow"), "enter": _reveal_next, "hold": 0.9},
-				{"text": _say("steps"), "enter": _reveal_sheet, "hold": 0.9},
-				{"text": _say("stamp"), "enter": _stamp_all, "hold": 2.4},
-				{"text": _say("grow"), "enter": _reveal_grow, "hold": 0.8}]
-		"list":
-			return [
-				{"text": _say("next"), "enter": _hop_next, "hold": 0.7},
-				{"text": _say("steps"), "enter": _reveal_sheet, "hold": 0.9},
-				{"text": _say("tap"), "target": _some_tile, "hit": _tap_tile, "hold": 0.5},
-				{"text": _say("back")}]
-		"tour":
-			return [
-				{"text": _say("next"), "enter": _hop_next, "hold": 0.7},
-				{"text": _say("steps"), "enter": _reveal_sheet, "hold": 0.9},
-				{"text": _say("tap"), "target": _some_tile, "hit": _tap_tile, "hold": 0.5}]
-	return [{"text": _say("next"), "enter": _hop_next, "hold": 0.6}, {"text": _say("steps")}]
-
-
-func _reveal_next() -> void:
-	_show_next = true
-	_layout_scene()
-	var spot := _next_spot
-	spot.pivot_offset = Vector2(spot.size.x / 2.0, spot.size.y)
-	_anim.run(&"next", 480, func(p: float) -> void:
-		spot.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.3, 1.07, 1.0], p))
-		spot.modulate.a = minf(1.0, p * 2.5)
-		_ruler.modulate.a = p)
-	var slide := _now_spot.position.x
-	_anim.run(&"now", 420, func(p: float) -> void: _now_spot.position.x = lerpf(size.x * 0.42 - _now_spot.size.x / 2.0, slide, p))
-
-
-func _hop_next() -> void:
-	if _next == null: return
-	var spot := _next_spot
-	spot.pivot_offset = Vector2(spot.size.x / 2.0, spot.size.y)
-	_anim.run(&"next", 420, func(p: float) -> void:
-		spot.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [0.9, 1.08, 1.0], p)))
-
-
-func _reveal_sheet() -> void:
-	_sheet_on = true
-	_signature = ""
-	refresh()
-	_slide_in(120.0)
-	var from := _feet
-	_anim.run(&"room", 420, func(p: float) -> void:
-		_feet = lerpf(from, _feet_target(), p)
-		_layout_scene(), HomeAnim.EASE_IN_OUT)
-
-
-## A última fala: o botão de crescer aparece com ela, não antes.
-func _reveal_grow() -> void:
-	_grow_on = true
-	_signature = ""
-	refresh()
-	for piece: String in ["GrowButton", "LockHint"]:
-		var node := _sheet.find_child(piece, false, false) as Control
-		if node == null: continue
-		node.pivot_offset = node.size / 2.0
-		_anim.run(&"grow", 460, func(p: float) -> void:
-			if is_instance_valid(node): node.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.55, 1.0], [0.3, 1.1, 1.0], p)))
-
-
-func _stamp_all() -> void:
-	_stamp_held(300.0)
-
-
-## O quadradinho que a mãozinha mostra: um que não é o do cartão, para a troca aparecer.
-func _some_tile() -> Rect2:
-	var now := str(_chosen().get("id", ""))
-	for req: Dictionary in steps:
-		if not done(req) and str(req.id) != now and str(req.type) != "deliver" and tile(str(req.id)) != null:
-			return tile(str(req.id)).get_global_rect()
-	return Rect2()
-
-
-func _tap_tile(point: Vector2) -> bool:
-	var id := tile_at(point)
-	if id == "": return false
-	choose(id)
-	return true
-
-
-func _lesson_done() -> void:
-	var finished := lesson
-	lesson = ""
-	_held.clear()
-	_grow_on = true
-	_sheet_on = true
-	_feet = _feet_target()
-	_signature = ""
-	refresh()
-	LessonGuide.growth_lesson_done(finished)
-	if leaves: FramePanel.close_current()
-
-
-## Para teste e para quem fecha a tela no meio: a lição ainda está falando?
-func teaching() -> bool:
-	return lesson != "" and talk.running()
-
-
-## Começa uma conversa com a tela já aberta (ele acabou de crescer: a lista nova chega aqui mesmo).
-func teach(which: String) -> void:
-	lesson = which
-	_begin_lesson()
-
-
-## A página aberta agora, se houver.
-static func current() -> GrowthPage:
-	var panel := FramePanel.current()
-	return panel.body() as GrowthPage if panel != null else null

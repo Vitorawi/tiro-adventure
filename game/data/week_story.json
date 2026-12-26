@@ -32,25 +32,25 @@
   "growth_lesson": {
     "first": {
       "today": "Olha o Tiro hoje! Ele acabou de chegar.",
-      "tomorrow": "Logo ele fica assim, maior! Por enquanto, só a sombra.",
-      "steps": "Cada quadradinho é uma coisa que vocês fazem juntos.",
-      "stamp": "Fez uma? Ela pinta um pedaço dele!",
+      "tomorrow": "Logo ele fica assim, bem maior!",
+      "steps": "Ele cresce com o que vocês fazem juntos.",
+      "stamp": "Fez uma? Ela fica dourada!",
       "grow": "Vocês fizeram tudo. Agora ele já pode crescer!"
     },
     "list": {
       "next": "Agora vem este aqui: {next}!",
-      "steps": "Para ele crescer de novo, faltam estas {left} coisas.",
+      "steps": "Faltam estas {left} coisas, na ordem que quiser.",
       "tap": "Toque numa delas para ver como fazer.",
       "back": "Isso! Para voltar aqui, toque na carinha dele."
     },
     "tour": {
       "next": "Olha quem vem agora: {next}!",
-      "steps": "Para ele crescer, faltam estas {left} coisas.",
+      "steps": "Faltam estas {left} coisas, na ordem que quiser.",
       "tap": "Toque numa: ela mostra como fazer."
     },
     "check": {
       "next": "Falta pouco para ele virar {next}!",
-      "steps": "O que ainda não está verde é o que falta. Toque e siga o Ir."
+      "steps": "O que não está dourado é o que falta. Toque e siga o Ir."
     }
   },
   "pace": {

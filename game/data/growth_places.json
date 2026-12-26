@@ -1,0 +1,64 @@
+{
+  "_": "Tela do crescer: em que lugar cada pedido aparece, com o nome curto e de onde ele vem. `*` vale para qualquer fase; a fase ganha dela. Quem lê é o `GrowthPlaces`; os pedidos em si estão em growth.json.",
+  "order": ["cozinha", "praca", "quintal", "palco", "casa", "dia", "presente"],
+  "places": {
+    "cozinha": {"name": "Na cozinha", "color": "d9771f", "back": "back_cozinha.webp", "ground": "ground_cozinha.webp", "shelf": true},
+    "praca": {"name": "Na Praça", "color": "1f8f86", "back": "back_praca.webp", "ground": "ground_praca.png"},
+    "quintal": {"name": "No quintal", "color": "4f9a2a", "back": "back_quintal.webp", "ground": "ground_quintal.png"},
+    "palco": {"name": "Nos truques", "color": "c8433a", "back": "back_palco.webp", "ground": "ground_palco.webp"},
+    "casa": {"name": "Em casa", "color": "a0683a", "back": "back_casa.webp", "ground": "ground_casa.webp"},
+    "dia": {"name": "Dia e noite", "color": "4b55b8", "back": "back_dia.webp", "ground": "ground_dia.webp"},
+    "presente": {"name": "Presente", "color": "c2508a", "back": "back_presente.webp", "ground": "ground_presente.webp"}
+  },
+  "steps": {
+    "*": {
+      "feed": {"place": "cozinha", "name": "Comer"},
+      "home_mash": {"place": "cozinha", "name": "Papinha", "from": "feita por você"},
+      "bath": {"place": "casa", "name": "Banho"},
+      "bed": {"place": "casa", "name": "Caminha", "from": "para dormir"},
+      "play": {"place": "quintal", "name": "Brincar"},
+      "dishes": {"place": "cozinha", "name": "Pratos novos"},
+      "star_dish": {"place": "cozinha", "name": "2 estrelas", "from": "cozinhe junto"},
+      "invented": {"place": "cozinha", "name": "Inventado", "from": "crie um prato"},
+      "key_egg": {"place": "cozinha", "name": "Com ovo", "from": "do galinheiro"},
+      "key_fruit": {"place": "cozinha", "name": "Com fruta", "from": "do pomar"},
+      "key_fish": {"place": "cozinha", "name": "Com peixe", "from": "da lagoa"},
+      "milk_meal": {"place": "cozinha", "name": "Com leite", "from": "da vaquinha"},
+      "catch": {"place": "quintal", "name": "Petiscos"},
+      "run": {"place": "quintal", "name": "Corrida"},
+      "care_smart": {"place": "quintal", "name": "Brincar"},
+      "tricks": {"place": "palco", "name": "Truques"},
+      "sit_good": {"place": "palco", "name": "Senta"},
+      "days": {"place": "dia", "name": "Patinhas"},
+      "courage": {"place": "praca", "name": "Coragem"},
+      "walks": {"place": "praca", "name": "Passeios"},
+      "routes": {"place": "praca", "name": "Caminhos"},
+      "friends": {"place": "praca", "name": "Amigos"},
+      "pillars": {"place": "casa", "name": "Carinho"},
+      "care_coat": {"place": "casa", "name": "Banho"},
+      "coat": {"place": "casa", "name": "Banho"},
+      "brush_days": {"place": "casa", "name": "Escovar"},
+      "shampoo": {"place": "casa", "name": "Xampu"},
+      "bow": {"place": "presente", "name": "Lacinho", "from": "da costura"}
+    },
+    "teething": {
+      "key": {"place": "presente", "name": "Argolinha", "from": "da banca"}
+    },
+    "explorer": {
+      "leash": {"place": "presente", "name": "Coleira", "from": "da história"},
+      "key": {"place": "presente", "name": "Graveto", "from": "da bancada"},
+      "meals": {"place": "cozinha", "name": "Ração"},
+      "fish_meal": {"place": "cozinha", "name": "Ensopado"},
+      "tricks": {"place": "palco", "name": "Fala e Rola"}
+    },
+    "young": {
+      "meals": {"place": "cozinha", "name": "Mingau"},
+      "fish_meal": {"place": "cozinha", "name": "Peixe com ervas"},
+      "key": {"place": "presente", "name": "Escova", "from": "da bancada"}
+    },
+    "adult": {
+      "meals": {"place": "cozinha", "name": "Favorita"},
+      "key": {"place": "presente", "name": "Medalhinha", "from": "da história"}
+    }
+  }
+}

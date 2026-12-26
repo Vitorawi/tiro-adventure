@@ -66,6 +66,8 @@ var dish_art: Dictionary = {}
 var stage: Dictionary = {}
 ## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
 var quest_art: Dictionary = {}
+## Lugares da tela do crescer e nome curto de cada pedido (data/growth_places.json); quem lê é o `GrowthPlaces`.
+var growth_places: Dictionary = {}
 ## Frase curta e ganho de cada compra (data/buy.json); quem lê é o `BuyInfo`.
 var buy: Dictionary = {}
 ## Motor de pratos (data/dishes.json): ingredientes, tipos, duplas, pratos com nome. Regras em `DishRules`.
@@ -654,6 +656,7 @@ func _init() -> void:
 	buy = _load("res://data/buy.json")
 	_register_invented_recipe()
 	growth = _load("res://data/growth.json")
+	growth_places = _load("res://data/growth_places.json")
 	album = _load("res://data/album.json")
 	house = _load("res://data/house.json")
 	legacy = _load("res://data/legacy_r0.json")
