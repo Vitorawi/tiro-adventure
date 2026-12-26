@@ -34,6 +34,7 @@ ART = [
     "assets/sprites/characters/tiro_pet_puppy_illustrated", "assets/sprites/characters/iso", "assets/sprites/areas/house/casa",
     "assets/sprites/ui/missions", "assets/sprites/ui/day", "assets/sprites/ui/market", "assets/sprites/ui/pen", "assets/sprites/ui/bag",
     "assets/sprites/ui/kitchen", "assets/sprites/ui/marks", "assets/sprites/ui/workshop",
+    "assets/sprites/ui/growth",
 ]
 ART_MIN = 128 * 128
 KEEP_DIRS = ("tiro_pet_puppy_illustrated/idle_breathe",)

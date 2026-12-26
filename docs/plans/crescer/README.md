@@ -20,10 +20,18 @@ nem explicou".
 
 ## Crescimento (`GrowthPage`)
 
-- A cena é a sala da régua. À esquerda o Tiro de hoje, vivo; ao lado ele maior, só a sombra, que se **pinta dos pés às orelhas** a
-  cada coisa feita; a régua enche junto ("5/12"). A placa diz "Faltam 7 para crescer".
-- A folha tem o pedido da vez (desenho, frase de como fazer, quanto falta, um botão) e a grade com todos: verde com check = feito,
-  branco = falta. Tocar num quadradinho troca o pedido do cartão. Tudo feito: só o "Crescer!".
+Refeita em 26/12/2026. O Vitor recusou a placa no alto, o pé cortado, uma trilha (parecia "um depois do outro"), o fundo com
+imagem grande brigando com os ícones e, depois, a versão lisa demais. O que vale:
+
+- **Alto igual em todas as fases**, no gramado: "Faltam **7** para crescer" numa linha entre os dois botões redondos; o Tiro de
+  hoje e o próximo juntos no meio, pés e nomes na mesma linha. O próximo é um **desenho a lápis que ganha cor dos pés às orelhas**
+  conforme os pedidos ficam prontos (`painted()`: média do que já foi de cada um; shader `growth_sketch`). Tudo feito, o quadro vira o
+  botão "Crescer!".
+- **Todos os pedidos ao mesmo tempo, sem ordem**, separados pelo lugar em que se faz (`GrowthPlaces`): cozinha, Praça, quintal,
+  truques, casa, dia e noite, presente. Cada lugar tem fundo macio, chão nítido e as coisas em pé, com nome e "2 de 8" ou de onde
+  vem. Feito = plaquinha dourada e visto. Tocar numa coisa abre o balão dela (como fazer e um botão); tocar fora fecha.
+- Pedido novo em `growth.json` precisa de lugar e nome em `data/growth_places.json` (`Database.growth_problems` acusa) e de caber na
+  tela sem rolar. Arte: `tools/crescer_lugares_art.py` → `ui/growth/`; Tiros em `tools/art/crescer_tiros/`.
 - O que foi feito com a tela fechada se carimba na frente da pessoa quando ela abre (`GrowthPage.fresh`).
 - Conversas (`week_story.json → growth_lesson`): `first` (5 falas, passo `lais_growth`), `list` (4, logo depois de virar
   Filhotinho: a pessoa toca num pedido e vê como fazer), `tour` (3, capítulo 13) e `check` (2, capítulo 17).
@@ -51,8 +59,8 @@ nem explicou".
 ## Arquivos
 
 `scripts/ui/growth_page.gd`, `day_page.gd`, `page_talk.gd`, `growth_ui.gd` (só dados e textos dos pedidos), `meal_ui.gd` (idem para a
-comida), `lesson_guide.gd` (quem chama cada conversa), `frame_panel.gd` (modo página), `shaders/growth_paint` e `day_night`, arte em
+comida), `lesson_guide.gd` (quem chama cada conversa), `frame_panel.gd` (modo página), `growth_places.gd` (os lugares), `shaders/growth_sketch`, `growth_place` e `day_night`, arte em
 `tools/art/crescer_dia_noite/`. Saíram `PawCard`, a folha "Hoje", as gavetas e a janelinha do painel antigo.
 
 Capturas: `tests/growth_page_shots.gd` e `tests/day_page_shots.gd` (`-- --out= --only= [--gif]`, com medidas que falham). Testes:
-`growth_ui_test`, `meal_ui_test`, `food_lesson_test`; do zero até o Filhotinho: `home_first_day_walk.gd`.
+`growth_ui_test`, `meal_ui_test`, `food_lesson_test`; do zero até o Filhotinho: `home_first_day_walk.gd`. Filme: `tests/growth_page_film.gd` (`--cena=abrir|pronto`).
