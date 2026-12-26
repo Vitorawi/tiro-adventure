@@ -5,9 +5,9 @@ extends Button
 
 const W := 104.0
 const ART_W := 90.0
-const NAME_SIDE := 13.0
+const NAME_SIDE := 5.0
 const COUNT_H := 25.0
-const NAMES: Array[int] = [14, 13, 12]
+const NAMES: Array[int] = [14, 13, 12, 11]
 
 static var _shade: GradientTexture2D
 static var _shine: GradientTexture2D
@@ -35,6 +35,18 @@ static func make(item: String, skin: Dictionary, height: float, above: float) ->
 	cell.art_h = height
 	cell._build(skin, above)
 	return cell
+
+
+## Nome em até duas linhas na madeira: se nem a menor letra couber, corta no fim com "…" (o nome inteiro está no balão).
+func _fit_name(full: String, width: float) -> Dictionary:
+	var plan := HomeText.fit(_name, full, width, NAMES, 2)
+	var words := full.split(" ")
+	while int(plan.lines) > 2 and words.size() > 1:
+		words.remove_at(words.size() - 1)
+		while words.size() > 1 and words[words.size() - 1] in ["e", "de", "com"]:
+			words.remove_at(words.size() - 1)
+		plan = HomeText.fit(_name, " ".join(words).trim_suffix(",") + "…", width, NAMES, 2)
+	return plan
 
 
 ## Mancha macia (sombra no chão ou brilho atrás), uma textura só para todas.
@@ -94,9 +106,9 @@ func _build(skin: Dictionary, above: float) -> void:
 	_name = HomeUi.text(self, "", Rect2(NAME_SIDE, art_h - float(skin.foot) + float(skin.name_y), W - NAME_SIDE * 2.0, float(skin.name_h)),
 		14, ink, edge, 3 if edge.a > 0.0 else 0, "ItemName")
 	var box := Rect2(_name.position, _name.size)
-	var plan := HomeText.fit(_name, Database.item_name(id), box.size.x, NAMES, 2)
+	var plan := _fit_name(Database.item_name(id), box.size.x)
 	# Em duas linhas, letra menor: as duas ficam dentro da madeira.
-	_name.theme = HomeUi.theme(12 if int(plan.lines) > 1 else int(plan.px), ink, edge, 3 if edge.a > 0.0 else 0)
+	_name.theme = HomeUi.theme(mini(12, int(plan.px)) if int(plan.lines) > 1 else int(plan.px), ink, edge, 3 if edge.a > 0.0 else 0)
 	_name.position = box.position
 	_name.size = box.size
 	_name.add_theme_constant_override("line_spacing", -5)
