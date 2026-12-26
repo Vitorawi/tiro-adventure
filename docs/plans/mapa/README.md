@@ -5,7 +5,7 @@ precisa ser "bem legal, bem animado", com todas as artes repensadas, inclusive a
 
 **Estado:** o Vitor gostou do protótipo (25/12, 16:41) e pediu dois acertos, já feitos nele: a Casa como um sobrado de
 cidadezinha e avisos bem claros do que está pronto e de quem tem missão. Os nomes dos lugares ficam. Em
-26/12 o mapa entrou no jogo, na branch `claude/project-thread-3wqz1l`; publicar pede um novo OK.
+26/12 o mapa entrou no jogo e foi publicado, com o OK do Vitor. Falta conferir no iPhone.
 Código: `game/scripts/ui/world_selector.gd` (a tela), `game/scripts/ui/map/` (as peças), `world_card.gd`, `world_pill.gd`
 (o botão). Testes `world_map_test`, `world_selector_test`; filme `game/tests/world_map_film.gd` (uso no topo dele).
 Falta: ver no iPhone de verdade.
