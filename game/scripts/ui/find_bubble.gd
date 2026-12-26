@@ -1,21 +1,23 @@
 class_name FindBubble
 extends Control
-## Achado do faro em balão de madeira junto do montinho, sem tela cheia (pedido do Vitor, 01/12/2026: o cartão grande
-## "Novo achado!" a cada achado virava ~15 telas ao longo do jogo). Um balão só por cavada junta tudo o que veio:
-## o achado novo (ou a novidade, ex. mudas de morango), o progresso do álbum ou do mapa e o pedaço de receita.
-## Não bloqueia nada: some sozinho em alguns segundos; tocar leva à Coleção → Achados. Fica abaixo das folhas e do
-## HUD. O mapa completo e o tesouro continuam com a festa grande (`Celebration`).
+## Achado do faro num balão creme junto do buraco, sem tela cheia: o achado grande, com a flor de coisa nova, o nome
+## e quanto falta para completar o álbum (ou o mapa). Um balão só por cavada junta tudo o que veio.
+## Não bloqueia nada: some sozinho em alguns segundos; tocar leva à Coleção → Achados. Fica abaixo das folhas e do HUD.
 
-const WIDTH := 268.0
-const PLATE := 60.0
+const WIDTH := 256.0
+const PLATE := 74.0
 const HOLD := 3.8
 const TAIL := 14.0
-const GAP := 18.0  # folga entre a ponta do rabinho e o montinho
+const GAP := 6.0  # folga entre a ponta do rabinho e o achado
 const EDGE := 10.0
+const ART := 0.3114  # o balão das missões tem 1092 px para 340 de tela
+const BALLOON := preload("res://assets/sprites/ui/missions/ui_balloon.png")
+const TAIL_ART := preload("res://assets/sprites/ui/missions/ui_tail.png")
 
 static var current: FindBubble
 
 var _card: PanelContainer
+var _tail: TextureRect
 var _origin := Vector2(-1, -1)
 var _below := false
 var _timer := 0.0
@@ -53,26 +55,33 @@ func _build(result: Dictionary, piece: Dictionary) -> void:
 	art.name = "Art"
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(art)
-	var frame := StepCardUi.patch("frame", 42, 42)
+	var frame := NinePatchRect.new()
 	frame.name = "Frame"
-	frame.scale = Vector2.ONE / 3.0
+	frame.texture = BALLOON
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		frame.set_patch_margin(side, 130)
+	frame.scale = Vector2.ONE * ART
 	art.add_child(frame)
-	art.resized.connect(func() -> void: frame.size = art.size.max(Vector2.ONE) * 3.0)
-	var sparkle := StepCardUi.pic("sparkle", Vector2(20, 23), "FindSparkle")
-	sparkle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	sparkle.offset_left = -30.0
-	sparkle.offset_right = -10.0
-	sparkle.offset_top = -8.0
-	sparkle.offset_bottom = 15.0
-	art.add_child(sparkle)
+	_tail = TextureRect.new()
+	_tail.name = "Tail"
+	_tail.texture = TAIL_ART
+	_tail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tail.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tail.size = Vector2(30, 17)
+	_tail.pivot_offset = _tail.size / 2.0
+	art.add_child(_tail)
+	art.resized.connect(func() -> void: frame.size = art.size.max(Vector2.ONE) / ART)
 
 	var inner := MarginContainer.new()
 	inner.name = "Body"
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_theme_constant_override("margin_left", 16)
-	inner.add_theme_constant_override("margin_right", 16)
-	inner.add_theme_constant_override("margin_top", 14)
-	inner.add_theme_constant_override("margin_bottom", 22)  # a borda de baixo da moldura é mais grossa
+	inner.add_theme_constant_override("margin_left", 14)
+	inner.add_theme_constant_override("margin_right", 20)
+	inner.add_theme_constant_override("margin_top", 12)
+	inner.add_theme_constant_override("margin_bottom", 18)
 	_card.add_child(inner)
 	var row := UiKit.hbox(12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -83,56 +92,97 @@ func _build(result: Dictionary, piece: Dictionary) -> void:
 	var texture: Texture2D = Database.item_icon(item) if item != "" else UiKit.ui_icon(str(result.get("icon", "find_paw")))
 	row.add_child(_plate(texture))
 
-	var text := UiKit.vbox(3)
+	var text := UiKit.vbox(4)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(text)
-	var map_done := item.begins_with("map_piece_") and map_pieces() >= 4
-	var head_text := "Mapa completo!" if map_done else ("Novo achado!" if item != "" else "O Tiro achou!")
-	var head := StepCardUi.wood(head_text, 13, Palette.HONEY_INK)
-	head.name = "FindHead"
-	text.add_child(head)
+	if item.begins_with("map_piece_") and map_pieces() >= 4:
+		var head := StepCardUi.wood("Mapa completo!", 15, Palette.HONEY_INK)
+		head.name = "FindHead"
+		text.add_child(head)
 	var name_text := Database.item_name(item) if item != "" else str(result.get("label", ""))
 	if fresh.size() > 1:
 		name_text += " +%d" % (fresh.size() - 1)
-	var title := StepCardUi.wood(name_text, 18)
+	var title := StepCardUi.wood(name_text, 20)
 	title.name = "FindName"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(title)
-
-	var chips := HFlowContainer.new()
-	chips.name = "FindChips"
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chips.add_theme_constant_override("h_separation", 6)
-	chips.add_theme_constant_override("v_separation", 4)
-	for chip: Control in _chips(result, item, piece):
-		chips.add_child(chip)
-	if chips.get_child_count() > 0:
-		text.add_child(chips)
+	for line: Control in _lines(result, item, piece):
+		text.add_child(line)
 
 	UiKit.on_tap(_card, _open_album)
 	_card.resized.connect(_place)
 	_place.call_deferred()
 	if Motion.reduced:
 		return
-	_card.pivot_offset = Vector2(_card.custom_minimum_size.x / 2.0, 60.0)
-	Motion.pop_in(_card, Vector2.ONE, 0.7)
+	_card.pivot_offset = Vector2(_card.custom_minimum_size.x / 2.0, 90.0)
+	Motion.pop_in(_card, Vector2.ONE, 0.6)
 
 
-## Pílulas de progresso: álbum dos achados (ou pedaços do mapa), novidade liberada e pedaço de receita.
-static func _chips(result: Dictionary, item: String, piece: Dictionary) -> Array[Control]:
+## O que mais importa saber, uma linha para cada: álbum (ou mapa), novidade liberada e pedaço de receita.
+static func _lines(result: Dictionary, item: String, piece: Dictionary) -> Array[Control]:
 	var list: Array[Control] = []
 	if item.begins_with("map_piece_"):
-		list.append(StepCardUi.wood_chip(Database.item_icon("map_piece_1"), "%d/4 do mapa" % map_pieces(), "", Callable(), "FindCount"))
-	elif item != "":
-		list.append(StepCardUi.wood_chip(UiKit.ui_icon("find_paw"), "%d/16" % GameState.find_album_count(), "", Callable(), "FindCount"))
+		list.append(_progress(Database.item_icon("map_piece_1"), map_pieces(), 4, "FindCount"))
+	elif _in_album(item):
+		list.append(_progress(Marks.art("paw"), GameState.find_album_count(), album_total(), "FindCount"))
 	var unlock := str(result.get("unlock_label", ""))
-	if unlock != "":
-		list.append(StepCardUi.wood_chip(null, unlock, "have", Callable(), "FindUnlock"))
+	if unlock != "" and unlock != str(result.get("label", "")):
+		var note := StepCardUi.wood(unlock, 15, Palette.GO_INK)
+		note.name = "FindUnlock"
+		list.append(note)
 	if not piece.is_empty():
-		list.append(StepCardUi.wood_chip(Database.item_icon("map_piece_1"), "Receita %d/%d" % [int(piece.get("count", 0)), int(piece.get("total", 3))], "", Callable(), "FindRecipePiece"))
+		list.append(_progress(UiKit.ui_icon("item_map_piece"), int(piece.get("count", 0)), int(piece.get("total", 3)), "FindRecipePiece"))
 	return list
+
+
+static func _in_album(item: String) -> bool:
+	return Database.finds.get("album_groups", {}).values().any(func(items: Array) -> bool: return item in items)
+
+
+static func album_total() -> int:
+	var total := 0
+	for items: Array in Database.finds.get("album_groups", {}).values():
+		total += items.size()
+	return total
+
+
+## Desenho, barrinha e "3/16". A barra cresce do que era para o que ficou.
+static func _progress(icon: Texture2D, have: int, total: int, node_name: String) -> Control:
+	var line := UiKit.hbox(6)
+	line.name = node_name
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var picture := UiKit.icon(icon, 20)
+	picture.texture_filter = UiKit.filter_for(icon)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(picture)
+	var bar := Control.new()
+	bar.name = "Bar"
+	bar.custom_minimum_size = Vector2(40, 10)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.set_meta("fill", float(have) / maxf(total, 1.0) if Motion.reduced else float(maxi(have - 1, 0)) / maxf(total, 1.0))
+	bar.draw.connect(func() -> void:
+		var trough := StyleBoxFlat.new()
+		trough.bg_color = Color("e6cba0")
+		trough.set_corner_radius_all(5)
+		bar.draw_style_box(trough, Rect2(Vector2.ZERO, bar.size))
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color("ff8d5c")
+		fill.set_corner_radius_all(5)
+		var width := bar.size.x * float(bar.get_meta("fill"))
+		if width > 1.0:
+			bar.draw_style_box(fill, Rect2(0, 0, maxf(width, 10.0), bar.size.y)))
+	line.add_child(bar)
+	if not Motion.reduced:
+		bar.ready.connect(func() -> void:
+			bar.create_tween().tween_method(func(value: float) -> void:
+				bar.set_meta("fill", value)
+				bar.queue_redraw(), float(bar.get_meta("fill")), float(have) / maxf(total, 1.0), 0.6).set_delay(0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+	line.add_child(StepCardUi.wood("%d/%d" % [have, total], 15))
+	return line
 
 
 static func map_pieces() -> int:
@@ -142,43 +192,36 @@ static func map_pieces() -> int:
 	return pieces
 
 
+## O achado grande, com luz atrás e a flor da novidade no canto.
 static func _plate(texture: Texture2D) -> Control:
 	var hero := Control.new()
 	hero.name = "FindPlate"
 	hero.custom_minimum_size = Vector2(PLATE, PLATE)
 	hero.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := TextureRect.new()
-	plate.texture = load(HomeUi.DIR + "item_plate.png") as Texture2D
-	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate.stretch_mode = TextureRect.STRETCH_SCALE
-	plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero.add_child(plate)
-	StepCardUi.stretch(plate)
+	hero.draw.connect(func() -> void: Marks.glow(hero, hero.size / 2.0, Vector2.ONE * PLATE * 0.52, Color("ffcf6b")))
 	var icon := TextureRect.new()
 	icon.name = "FindIcon"
 	icon.texture = texture
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var px := 44.0
-	if texture != null and texture.get_width() <= 32:
-		# Ícone pixel: escala inteira e nítida (16 → 32, 32 → 32).
-		icon.texture_filter = UiKit.filter_for(icon.texture)
-		px = texture.get_width() * maxf(1.0, floorf(40.0 / texture.get_width()))
-	else:
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.texture_filter = UiKit.filter_for(texture)
+	# Ícone pixel: escala inteira e nítida (16 → 64, 32 → 64).
+	var px := 60.0
+	if texture != null and UiKit.is_pixel(texture):
+		px = texture.get_width() * maxf(1.0, floorf(66.0 / texture.get_width()))
 	hero.add_child(icon)
 	icon.set_anchors_preset(Control.PRESET_CENTER)
 	icon.offset_left = -px / 2.0
 	icon.offset_right = px / 2.0
 	icon.offset_top = -px / 2.0
 	icon.offset_bottom = px / 2.0
+	Marks.pin_novelty(hero, Vector2(PLATE - 8.0, 8.0), 30.0)
 	return hero
 
 
-## Acima do montinho (rabinho para baixo); sem espaço embaixo do HUD, abaixo dele (rabinho para cima).
+## Acima do buraco (rabinho para baixo); sem espaço embaixo do HUD, abaixo dele (rabinho para cima).
 func _place() -> void:
 	if not is_instance_valid(_card):
 		return
@@ -196,23 +239,13 @@ func _place() -> void:
 	var y := spot.y - GAP - TAIL - card_size.y
 	_below = y < top_limit
 	if _below:
-		y = spot.y + GAP + TAIL
+		y = spot.y + 80.0 + GAP + TAIL  # embaixo do buraco inteiro, sem tapar o Tiro
 	y = clampf(y, top_limit, maxf(top_limit, bottom_limit - card_size.y))
 	var x := clampf(spot.x - card_size.x / 2.0, EDGE, screen.x - EDGE - card_size.x)
 	_card.position = Vector2(x, y)
-	queue_redraw()
-
-
-func _draw() -> void:
-	if not is_instance_valid(_card) or _origin.x < 0.0:
-		return
-	var rect := Rect2(_card.position, _card.size)
-	var tip_x := clampf(_origin.x, rect.position.x + 30.0, rect.end.x - 30.0)
-	var base_y := rect.position.y + 4.0 if _below else rect.end.y - 8.0
-	var tip_y := base_y - TAIL - 4.0 if _below else base_y + TAIL + 4.0
-	var points := PackedVector2Array([Vector2(tip_x - 11.0, base_y), Vector2(tip_x + 11.0, base_y), Vector2(tip_x, tip_y)])
-	draw_colored_polygon(points, Color("fff3dc"))
-	draw_polyline(PackedVector2Array([points[0], points[2], points[1]]), Color("8a5427"), 3.0, true)
+	_tail.visible = _origin.x >= 0.0
+	_tail.position = Vector2(clampf(_origin.x - x, 40.0, card_size.x - 40.0) - 15.0, -13.0 if _below else card_size.y - 10.0)
+	_tail.flip_v = not _below
 
 
 func _process(delta: float) -> void:
