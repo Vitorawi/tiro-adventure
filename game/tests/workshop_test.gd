@@ -207,6 +207,7 @@ func _run() -> void:
 	await _stations()
 	await _full_table()
 	await _locked()
+	await _to_skills()
 	print(str(get_script().resource_path).get_file().get_basename() + ": %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(int(failures > 0))
 
@@ -324,3 +325,15 @@ func _locked() -> void:
 	var dressed: Array = (panel().get("_pager").get("_cards") as Dictionary).values()
 	check(not dressed.is_empty(), "a caixa mostra os projetos")
 	print("varal: ", (panel().get("orders") as Array).map(func(order: Dictionary) -> String: return order.id))
+
+
+## O "Ver" do aviso de habilidade nova, com a oficina aberta, leva à cozinha.
+func _to_skills() -> void:
+	_fresh()
+	await _open("plank")
+	panel().call("go_skills", true)
+	for i in 40:
+		await wait(0.2)
+		if panel() != null and bool(panel().get("skills_mode")):
+			break
+	check(panel() != null and str(panel().get("station_id")) == "stove" and bool(panel().get("skills_mode")), "o Ver das habilidades sai da oficina e abre a cozinha nelas")

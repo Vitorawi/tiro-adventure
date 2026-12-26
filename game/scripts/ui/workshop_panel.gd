@@ -45,7 +45,7 @@ static func art_of(item: String) -> Texture2D:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:  # peças da cozinha que a oficina não usa
-		for node: Node in [_queue, _card, _pot, _pot_hit, _chef_hit, _shade]:
+		for node: Node in [_queue, _card, _pot, _pot_hit, _chef_hit, _shade, _skills]:
 			if is_instance_valid(node) and node.get_parent() == null:
 				node.free()
 
@@ -122,6 +122,14 @@ func _tab_list() -> Array[Dictionary]:
 	return list
 
 
+## As habilidades moram na cozinha: o "Ver" do aviso sai da oficina e abre lá.
+func go_skills(on: bool) -> void:
+	if not on or closing:
+		return
+	close(true)
+	RecipeBookUi.open_kitchen("skills")
+
+
 func _mark_tabs() -> void:
 	for id: String in _tabs:
 		var chosen := id == station_id
@@ -133,9 +141,9 @@ func _mark_tabs() -> void:
 		var ready := 0
 		if id != "out" and not chosen:
 			ready = GameState.station(id).queue.filter(func(entry: Dictionary) -> bool: return float(entry.ready_at) <= GameState.now()).size()
-		var badge := button.get_node_or_null("Ready") as Panel
+		var badge := (_tabs[id].face as Control).get_node_or_null("Ready") as Panel
 		if badge == null and ready > 0:
-			badge = HomeUi.patch(button, Rect2(58, 0, 20, 20), Color("2b9946"), 10)
+			badge = HomeUi.patch(_tabs[id].face as Control, Rect2(58, 0, 20, 20), Color("2b9946"), 10)
 			badge.name = "Ready"
 			HomeUi.text(badge, "", Rect2(0, 0, 20, 19), 13, Color.WHITE, INK, 0, "Text")
 		if badge != null:
@@ -221,7 +229,11 @@ func _apply_layout() -> void:
 	var gap := minf(104.0, (_v.x - 8.0) / count)
 	var i := 0
 	for id: String in _tabs:
-		(_tabs[id].button as Control).position = Vector2(cx + (i - (count - 1) / 2.0) * gap - 43.0, 3)
+		var button := _tabs[id].button as Control
+		button.size.x = minf(TAB_W, gap)  # com muitas estações, cada toque fica só com a sua
+		button.pivot_offset = button.size / 2.0
+		button.position = Vector2(cx + (i - (count - 1) / 2.0) * gap - button.size.x / 2.0, 3)
+		(_tabs[id].face as Control).position.x = (button.size.x - TAB_W) / 2.0
 		i += 1
 	_fx.size = _v
 	_place_say()

@@ -119,14 +119,28 @@ class Slot:
 		draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/missions/coin.png"), Rect2(pill.position + Vector2(2, 2), Vector2(15, 15)), false)
 		_text(str(int(info.get("price", 0))), Rect2(pill.position + Vector2(16, 0), Vector2(wide - 18.0, 19)), 13, INK)
 
+	## O tempo é a moldura do cartão: uma linha dourada que dá a volta e fecha quando o prato fica pronto.
+	func _draw_time() -> void:
+		var path := KitchenQueue.around(size, 4.0, 10.0)
+		draw_polyline(path, Color("ecd3a4"), 4.0, true)
+		var share := clampf(1.0 - remaining() / maxf(1.0, float(info.get("seconds", 1.0))), 0.0, 1.0)
+		var done := KitchenQueue.part_of(path, share)
+		if done.size() < 2:
+			return
+		draw_polyline(done, Color("f59a1b"), 4.0, true)
+		draw_polyline(done, Color("ffd45e"), 1.6, true)
+		draw_circle(done[0], 2.0, Color("f59a1b"), true, -1.0, true)
+		var glow := 1.0 if Motion.reduced else 0.75 + 0.25 * sin(_t * 6.0)
+		draw_circle(done[-1], 6.0, Color(1.0, 0.72, 0.18, 0.4 * glow), true, -1.0, true)
+		draw_circle(done[-1], 4.2, Color("f08a10"), true, -1.0, true)
+		draw_circle(done[-1], 2.6, Color("fff3c4"), true, -1.0, true)
+
 	func _draw_food(now: String, lift: float) -> void:
 		draw_set_transform(Vector2(slide, lift + (1.5 if button_pressed else 0.0)))
 		var paper: Color = {"busy": Color("fff6e2"), "queued": Color("efd8b2"), "ready": Color("ffe79a")}[now]
 		draw_style_box(SeedBox._pill(paper, 13, Color("7a3f1c"), 2), Rect2(Vector2.ZERO, size))
 		if now == "busy":
-			var share := clampf(1.0 - remaining() / maxf(1.0, float(info.get("seconds", 1.0))), 0.0, 1.0)
-			if share > 0.02:
-				draw_style_box(SeedBox._pill(Color("f8aa2a"), 5, Color.TRANSPARENT, 0), Rect2(3, size.y - 19.0, maxf(9.0, (size.x - 6.0) * share), 16))
+			_draw_time()
 		var up := 0.0
 		var grow := 1.0
 		if now == "ready" and not Motion.reduced:
@@ -136,14 +150,19 @@ class Slot:
 				grow = float(HomeAnim.keys([0.0, 0.6, 0.82, 1.0], [0.0, 1.2, 0.94, 1.0], _born / 0.42))
 		if _food != null:
 			var full := _food.get_size()
-			var box := full * minf(minf(46.0, size.x - 10.0) / full.x, 32.0 / full.y) * grow
-			draw_texture_rect(_food, Rect2(Vector2((size.x - box.x) / 2.0, 34.0 - up - box.y), box), false, Color(1, 1, 1, 0.82 if now == "queued" else 1.0))
+			var box := full * minf(minf(46.0, size.x - 10.0) / full.x, (28.0 if now == "busy" else 32.0) / full.y) * grow
+			var simmer := 0.0 if now != "busy" or Motion.reduced else 0.7 * sin(_t * 5.0)
+			draw_texture_rect(_food, Rect2(Vector2((size.x - box.x) / 2.0, 34.0 - up - box.y + simmer), box), false, Color(1, 1, 1, 0.82 if now == "queued" else 1.0))
 		var label := Rect2(0, size.y - 19.0, size.x, 16)
 		match now:
 			"busy":
-				var flick := 1.0 if Motion.reduced else 1.0 + 0.06 * sin(_t * 12.0)
-				draw_texture_rect(KitchenFx.art(KDIR + "flame.png"), Rect2(12.0 - 8.5 * flick, 32.0 - 19.0 / flick, 17.0 * flick, 19.0 / flick), false)
-				_text(KitchenQueue.clock_text(remaining()), label, 14, INK, Color(1.0, 0.96, 0.88, 0.9))
+				# A chama ao lado do tempo, os dois juntos no meio.
+				var time := KitchenQueue.clock_text(remaining())
+				var wide := HomeText.width_of(time, 14)
+				var left := (size.x - wide - 14.0) / 2.0
+				var flick := 1.0 if Motion.reduced else 1.0 + 0.07 * sin(_t * 12.0)
+				draw_texture_rect(KitchenFx.art(KDIR + "flame.png"), Rect2(left + 6.0 - 6.0 * flick, size.y - 6.5 - 13.0 / flick, 12.0 * flick, 13.0 / flick), false)
+				_text(time, Rect2(left + 14.0, size.y - 21.5, wide, 16), 14, INK)
 			"queued":
 				_text("A seguir" if next and size.x >= 60.0 else "Espera", label, 13 if size.x >= 60.0 else 12, INK)
 			"ready":
@@ -218,6 +237,35 @@ func point(index: int) -> Vector2:
 	if index < 0 or index >= slots.size():
 		return position + BOX / 2.0
 	return position + slots[index].position + Vector2(slots[index].size.x / 2.0, 20.0)
+
+
+## A volta do cartão, do meio de cima para a direita, `inset` para dentro da borda.
+static func around(box: Vector2, inset: float, radius: float) -> PackedVector2Array:
+	var path := PackedVector2Array([Vector2(box.x / 2.0, inset)])
+	var near := inset + radius
+	for corner: Array in [[Vector2(box.x - near, near), -PI / 2.0], [Vector2(box.x - near, box.y - near), 0.0], [Vector2(near, box.y - near), PI / 2.0], [Vector2(near, near), PI]]:
+		for i in 9:
+			path.append((corner[0] as Vector2) + Vector2.from_angle(float(corner[1]) + PI / 16.0 * i) * radius)
+	path.append(path[0])
+	return path
+
+
+## O começo do caminho, até a fração pedida do comprimento.
+static func part_of(path: PackedVector2Array, share: float) -> PackedVector2Array:
+	var total := 0.0
+	for i in range(1, path.size()):
+		total += path[i - 1].distance_to(path[i])
+	var left := total * share
+	var result := PackedVector2Array([path[0]])
+	for i in range(1, path.size()):
+		var step := path[i - 1].distance_to(path[i])
+		if step >= left:
+			if left > 0.05:
+				result.append(path[i - 1].lerp(path[i], left / maxf(step, 0.001)))
+			break
+		result.append(path[i])
+		left -= step
+	return result
 
 
 ## "4:59", "1h 20".
