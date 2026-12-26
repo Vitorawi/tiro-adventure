@@ -125,7 +125,7 @@ func _shelf() -> void:
 	state._changed()
 	await process_frame
 	var names := func() -> Array: return node.get_children().map(func(c: Node) -> String: return str(c.name))
-	check(names.call() == ["Item_arrival_box", "Item_chew_ring"], "só o entregue: %s" % [names.call()])
+	check(names.call() == ["Item_chew_ring"], "só o entregue: %s" % [names.call()])
 	var shelf: Array = WALLS.memory_shelf.shelf
 	var map: Transform2D = decor.wall_transform("right", node.size)
 	for sprite: Sprite2D in node.get_children():
@@ -136,8 +136,6 @@ func _shelf() -> void:
 		var used: Rect2 = sprite.region_rect
 		check(used.size.y * sprite.scale.y <= 40.5 and is_equal_approx(sprite.scale.x, sprite.scale.y), "%s até 20 unidades" % sprite.name)
 		check(sprite.offset.y == -used.size.y, "%s encosta pela arte" % sprite.name)
-	var box := node.get_node("Item_arrival_box") as Sprite2D
-	check(box.region_rect.size.y < box.texture.get_height() - 8.0, "a sobra da caixinha fica de fora")
 	node.get_parent().queue_free()
 
 

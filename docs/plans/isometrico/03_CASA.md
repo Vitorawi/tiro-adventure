@@ -101,7 +101,7 @@ Os desenhos de parede (`wall: "left" | "right"`) são imagens de frente estreita
   58, 64, 70, 75, 80, 84 unidades = o dobro em pixels do PNG), 3 px, `Palette.ALERT_INK`, o último mais forte. Sem
   nomes nem datas na parede (o toque abre o Crescimento).
 - Filtro suave com mipmaps. `SLOPE` antigo e o desenho das moldurinhas em código saem.
-- `game/data/house.json → shelf[arrival_box].icon` e a câmera passam para `casa/arrival_box.png` e `casa/old_camera.png`.
+- A câmera da prateleira usa `casa/old_camera.png`. A caixinha da chegada saiu da Casa em 25/12/2026.
 
 ## 5. Importação
 
