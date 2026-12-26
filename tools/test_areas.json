@@ -126,6 +126,7 @@
     "finds_test",
     "dig_site_test",
     "park_test",
+    "park_life_test",
     "walks_test",
     "petshop_test",
     "friends_test",
@@ -759,6 +760,9 @@
     },
     "park": {
       "paths": [
+        "game/scripts/world/park/*",
+        "game/data/park_life.json",
+        "game/data/rooms/park.json",
         "game/data/courage.json",
         "game/data/leash.json",
         "game/data/leash_course.json",
@@ -804,6 +808,7 @@
         "game/tests/praca_prototype_test.gd"
       ],
       "tests": [
+        "park_life_test",
         "courage_test",
         "course_test",
         "course_window_test", "course_park_test", "course_street_test", "course_street2_test", "course_window_park_test", "course_window_street_test", "course_tutorial_test",

@@ -256,8 +256,8 @@ func _trail_place() -> void:
 	check(visible_places <= 4, "a Praça tem no máximo 4 lugares visíveis: %d" % visible_places)
 	var objects := 0
 	var room_json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms/park.json"))
-	for sprite: Dictionary in room_json.objects:
-		if str(sprite.get("action", "")) == "place:trail":
+	for spot: Dictionary in room_json.objects + room_json.zones:
+		if str(spot.get("action", "")) == "place:trail":
 			objects += 1
 	check(objects == 1 and room_json.points.has("npc_guide"), "a sala da Praça tem o portão da trilha e o ponto do Guia")
 	var nature_json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms/nature.json"))

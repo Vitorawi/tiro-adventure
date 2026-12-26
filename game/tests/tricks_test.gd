@@ -170,9 +170,9 @@ func _run() -> void:
 	room.set("world_id", "park")
 	root.add_child(room)
 	await process_frame
-	var target: Vector2 = room.call("nearest_floor_point", Vector2(150, 195))
-	var start: Vector2 = room.call("nearest_floor_point", Vector2(238, 262))
-	check(target.distance_to(Vector2(150, 195)) < 16 and not room.call("find_path", start, target).is_empty(), "cones alcançáveis sem mudar obstáculos")
+	var target: Vector2 = room.call("nearest_floor_point", Vector2(634, 1638))
+	var start: Vector2 = room.call("nearest_floor_point", Vector2(519, 1657))
+	check(target.distance_to(Vector2(634, 1638)) < 16 and not room.call("find_path", start, target).is_empty(), "lugar do treino alcançável sem mudar obstáculos")
 	room.queue_free()
 	await process_frame
 	print("TRICKS TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)

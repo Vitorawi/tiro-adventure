@@ -1,0 +1,123 @@
+extends SceneTree
+## A Praça nova por dentro: chamadas, toques, caminhos do Tiro e o quanto ela trabalha escondida.
+
+var failures := 0
+var state: Node
+var main: Control
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("Praça viva: " + message)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _run() -> void:
+	root.size = Vector2i(360, 780)
+	state = root.get_node("GameState")
+	root.get_node("SaveManager").set_process(false)
+	state.call("reset")
+	state.call("dev_start_praca")
+	var progress: RefCounted = state.get("progress")
+	progress.seen["intro"] = true
+	for id: String in ["park_leash", "park_training", "park_tour"]:
+		progress.claimed_quests[id] = true
+	progress.stats["leash_training"] = 1
+	main = load("res://scenes/main/main.tscn").instantiate()
+	root.add_child(main)
+	await frames(6)
+	main.call("_on_world_requested", "park", "")
+	main.call("show_screen", &"map")
+	for i in 240:
+		await process_frame
+		if main.find_child("World_park", true, false) != null and main.find_child("World_park", true, false).is_visible_in_tree():
+			break
+	await frames(20)
+	var room := main.find_child("World_park", true, false) as Control
+	check(room != null, "a sala abre")
+	if room == null:
+		_finish()
+		return
+	var life: Node2D = room.get("_life")
+	check(life != null, "a sala tem a parte viva")
+	_opening(room)
+	_paths(room)
+	await _callouts(room, life)
+	await _hidden(life)
+	_finish()
+
+
+## A abertura mostra a fonte, o portão e o lugar da Nina sem arrastar a tela.
+func _opening(room: Control) -> void:
+	var view := Rect2(Vector2(8, 130), room.size - Vector2(16, 220))
+	for spot: String in ["walk_marker", "npc_nina", "friend_1", "dog_start"]:
+		var at: Vector2 = (room.get("_content") as Control).position + (room.call("_point", spot) as Vector2) * float(room.get("_zoom"))
+		check(view.has_point(at), "%s aparece ao abrir (%s)" % [spot, at])
+
+
+## O Tiro alcança a pé tudo o que se usa na praça, sem pisar fora do chão.
+func _paths(room: Control) -> void:
+	var start: Vector2 = room.call("nearest_floor_point", room.call("_point", "dog_start"))
+	var goals := {"portão": room.call("_point", "walk_marker")}
+	for object: Dictionary in (room.get("_room") as Dictionary).objects:
+		if object.has("approach"):
+			goals[object.id] = Vector2(object.approach[0], object.approach[1])
+	for i in ((room.get("_room") as Dictionary).dig_spots as Array).size():
+		var dig: Array = room.get("_room").dig_spots[i]
+		goals["montinho %d" % i] = Vector2(dig[0], dig[1])
+	goals["trilha"] = Vector2(361, 1190)
+	for id: String in goals:
+		var near: Vector2 = room.call("nearest_floor_point", goals[id])
+		check(near.distance_to(goals[id]) <= 40.0, "%s: há chão por perto (%.0f)" % [id, near.distance_to(goals[id])])
+		check(near == start or not (room.call("find_path", start, near) as Array).is_empty(), id + ": há caminho")
+
+
+## As chamadas só aparecem quando o lugar já serve, e o toque nelas faz o mesmo que tocar no lugar.
+func _callouts(room: Control, life: Node2D) -> void:
+	var by_action := {}
+	for callout: Node2D in life.get("_callouts"):
+		by_action[str(callout.get("action"))] = callout
+	check((by_action["place:walk"] as Node2D).visible, "Passear chama desde que a Praça abre")
+	check(not (by_action["place:trail"] as Node2D).visible, "Trilha só chama depois que o caminho dela abre")
+	var lock: Dictionary = root.get_node("Database").walks.walks.forest_trail.requirements
+	var kept := lock.duplicate(true)
+	lock.clear()
+	life.call("_refresh_callouts")
+	check((by_action["place:trail"] as Node2D).visible, "Trilha chama quando dá para ir")
+	lock.merge(kept)
+	life.call("_refresh_callouts")
+	var sign: Node2D = by_action["place:walk"]
+	check(life.call("callout_at", sign.position + Vector2(0, -14)) == "place:walk", "o dedo na chamada acha o portão")
+	check(life.call("tap", (life.get("fountain") as Node2D).position + Vector2(0, -40)), "a fonte responde ao toque")
+	check(not life.call("tap", Vector2(20, 20)), "tocar longe não faz nada")
+	room.call("_on_object_tapped", "place:walk")
+	await frames(12)
+	check(main.find_child("LeashGo_park_loop", true, false) != null or main.find_child("WalkCard_park_loop", true, false) != null, "o portão abre os passeios")
+	load("res://scripts/ui/frame_panel.gd").call("close_current")
+	await frames(6)
+
+
+## Fora da vista, a praça não trabalha.
+func _hidden(life: Node2D) -> void:
+	main.call("show_screen", &"pet")
+	await frames(6)
+	var before: float = life.get("wind").time
+	await frames(10)
+	check(life.get("wind").time == before and not life.is_processing(), "escondida, a praça para")
+	main.call("show_screen", &"map")
+	await frames(10)
+	check(life.get("wind").time > before, "de volta à tela, ela continua")
+
+
+func _finish() -> void:
+	print("PARK LIFE TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(1 if failures else 0)

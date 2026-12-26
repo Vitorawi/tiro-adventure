@@ -218,17 +218,17 @@ func _map_check() -> void:
 	for item: String in ["plank:4", "brick:2"]:
 		state.call("contribute_project", "park_bench", item.get_slice(":", 0), int(item.get_slice(":", 1)))
 	await process_frame
-	check(bench.texture.resource_path.ends_with("bench_base.png") and is_equal_approx(bench.self_modulate.a, 1.0), "fase 1: banco de base, opaco")
+	check(bench.texture.resource_path.ends_with("banco_base.png") and is_equal_approx(bench.self_modulate.a, 1.0), "fase 1: banco de base, opaco")
 	for item: String in ["fabric", "braided_toy"]:
 		_inv().add(item, 5)
 	state.call("contribute_project", "park_bench", "fabric", 2)
 	state.call("contribute_project", "park_bench", "braided_toy", 1)
 	await process_frame
-	check(bench.texture.resource_path.ends_with("bench_comfort.png"), "fase 2: com almofada")
+	check(bench.texture.resource_path.ends_with("banco_almofada.png"), "fase 2: com almofada")
 	_inv().add("carrot_snack", 5)
 	state.call("contribute_project", "park_bench", "carrot_snack", 3)
 	await process_frame
-	check(bench.texture.resource_path.ends_with("bench_welcome.png") and not bench.get_node("ProjectMarker").visible, "obra pronta: banco final, sem balão")
+	check(bench.texture.resource_path.ends_with("banco_florido.png") and not bench.get_node("ProjectMarker").visible, "obra pronta: banco final, sem balão")
 	check(bench.get_meta("project") == "park_bench", "objeto da obra")
 
 

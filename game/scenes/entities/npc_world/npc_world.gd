@@ -113,7 +113,7 @@ func _ready() -> void:
 
 func _build_figure() -> void:
 	if friend_id != "":
-		if not friend_visit:
+		if not IsoFriend.HEIGHTS.has(friend_id):
 			return
 		_figure = IsoFriend.new()
 		add_child(_figure)

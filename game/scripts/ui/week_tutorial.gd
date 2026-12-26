@@ -14,6 +14,7 @@ var active := ""
 var step := -1
 var _shown: Dictionary = {}
 var _anchor_rect := Rect2()
+var _brought := ""  # último passo que chamou a câmera (`_bring_place`)
 var _anchor_name := ""
 ## O painel de cima neste quadro (`_top_layer`) e o controle que `_control_rect` achou por último.
 var _top: Control
@@ -365,7 +366,11 @@ func _locate(lesson: Dictionary) -> Dictionary:
 			finish(lesson.id)
 			return {}
 		var next_target := str(stages[seq].target)
-		return {"step": seq, "target": next_target} if _target(next_target).has_area() else {}
+		if _target(next_target).has_area():
+			return {"step": seq, "target": next_target}
+		if next_target.begins_with("@place_"):
+			_bring_place(next_target.trim_prefix("@place_"), "%s:%d" % [lesson.id, seq])
+		return {}
 	if stages.is_empty():
 		var anchor := str(lesson.get("anchor", ""))
 		return {"step": 0, "target": anchor} if _target(anchor).has_area() else {}
@@ -416,6 +421,16 @@ func _locate(lesson: Dictionary) -> Dictionary:
 
 
 ## A primeira horta: a cenoura, a batata logo em seguida (ela demora mais) e, quando algo ficar pronto, colher.
+## Lugar do passo fora da tela (mapa maior que o celular): a câmera desliza até ele, uma vez por passo.
+func _bring_place(place: String, key: String) -> void:
+	if _brought == key or _sheet_open() or _minigame() or _selector_open() or _modal_open():
+		return
+	for room: Node in get_tree().get_nodes_in_group("room_views"):
+		if room is RoomView and room.is_visible_in_tree() and room.show_place("place:" + place):
+			_brought = key
+			return
+
+
 func _locate_garden() -> Dictionary:
 	var crop := ""
 	if GameState.progress.stat("plant:carrot") == 0:
@@ -834,7 +849,11 @@ func _next_sequence_step() -> void:
 ## Lições que dão um objetivo ao terminar: o passeio pela Praça e as lições do Para crescer.
 func _finish_extra(lesson: Dictionary) -> void:
 	match str(lesson.get("finish", "")):
-		"park_tour": GameState.finish_park_tour()
+		"park_tour":
+			GameState.finish_park_tour()
+			var park := main.find_child("World_park", true, false) as RoomView
+			if _brought != "" and is_instance_valid(park) and park.is_visible_in_tree():
+				park.recenter()  # a câmera foi mostrar a trilha: volta para a praça, onde a Nina chega
 		"courage_tour": GameState.finish_courage_tour()
 		"growth_tour": GameState.finish_growth_tour()
 		"forest_tour": GameState.finish_forest_tour()

@@ -311,7 +311,11 @@ func _scene_and_ui() -> void:
 			_give_phase(entry[2], index)
 			await _settle()
 			var path := str((room.find_child(entry[3], true, false) as Sprite2D).texture.resource_path)
-			check(path.ends_with("_%s.png" % expected[index]), "%s: desenho da fase %d (%s)" % [entry[2], index + 1, path])
+			var drawing := ""
+			for spot: Dictionary in room.get("_room").objects:
+				if spot.id == entry[3]:
+					drawing = str(spot.project_sprites[expected[index]])
+			check(path != "" and path == drawing, "%s: desenho da fase %d (%s)" % [entry[2], index + 1, path])
 		check(int(room.get("navigation_revision")) > revision_before, entry[2] + ": navegação recalculada")
 		check((room.find_child(entry[3], true, false) as Sprite2D).self_modulate.a == 1.0, entry[2] + ": obra pronta opaca")
 	main.queue_free()

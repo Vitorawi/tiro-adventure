@@ -74,9 +74,9 @@ func _on_screen(room: Control, point: Vector2) -> Vector2:
 
 
 func _backdrops() -> void:
-	# Casa e Sítio são cena única (a imagem já traz céu, paisagem e chão): sem cobertura de borda, faixa distante nem gramado em tile.
+	# Casa, Sítio e Praça são cena única (a imagem já traz céu, paisagem e chão): sem cobertura de borda, faixa distante nem gramado em tile.
 	for id: String in ["house", "farm", "park", "village", "nature"]:
-		var own_scene := id in ["house", "farm"]
+		var own_scene := id in ["house", "farm", "park"]
 		var room := await _enter(id)
 		var backdrop: Control = room.get_node("Backdrop")
 		check(backdrop.size.is_equal_approx(room.size) and room.size.x > 0.0, id + ": o fundo cobre a tela toda")
@@ -139,9 +139,8 @@ func _framing() -> void:
 	root.size = square
 	for i in 3:
 		await process_frame
-	for id: String in ["park", "village"]:
-		var room := await _enter(id)
-		check(float(room.get("_zoom")) >= 0.8 and float(room.get("_zoom")) <= 0.9, id + ": zoom entre 0,8 e 0,9")
+	var village := await _enter("village")
+	check(float(village.get("_zoom")) >= 0.8 and float(village.get("_zoom")) <= 0.9, "village: zoom entre 0,8 e 0,9")
 	var nature := await _enter("nature")
 	check(is_equal_approx(float(nature.get("_zoom")), nature.size.x / (nature.get("_content") as Control).size.x), "Natureza: framing width")
 	for id: String in ["house", "farm", "park", "village", "nature"]:

@@ -92,6 +92,7 @@ var _near_key: Array = []
 var _depth_sprites: Array[Sprite2D] = []
 var _dog: DogWorld
 var _dig_spot: DigSite
+var _life: ParkLife
 var _walk_marker: WalkIndicator
 var _find_reacted_seed := -1
 ## Só DEV: desenha os pontos candidatos para revisar o chão.
@@ -206,6 +207,10 @@ func _ready() -> void:
 	var perf := PerfRecorder.begin()
 	_spawn_objects()
 	PerfRecorder.end("room.spawn_objects", perf)
+	if _room.has("life"):
+		perf = PerfRecorder.begin()
+		_spawn_life()
+		PerfRecorder.end("room.spawn_life", perf)
 	perf = PerfRecorder.begin()
 	_build_navigation()
 	PerfRecorder.end("room.build_navigation", perf)
@@ -1646,6 +1651,20 @@ func _sync_dog() -> void:
 		_spawn_dog()
 
 
+func dog_node() -> DogWorld:
+	return _dog
+
+
+## Sala com vida própria (a Praça): chão, plantas, água e vento montados pelo ParkLife.
+func _spawn_life() -> void:
+	var ground := Node2D.new()
+	ground.name = "LifeGround"
+	_background.add_sibling(ground)
+	_life = ParkLife.new()
+	_world.add_child(_life)
+	_life.setup(self, ground, Database.room_life(str(_room.life)))
+
+
 func _spawn_dog() -> void:
 	if not _room.get("points", {}).has("dog_start") or GameState.walking():
 		return  # sala sem o Tiro (ou o Tiro está passeando)
@@ -1675,6 +1694,9 @@ func _spawn_npcs() -> void:
 				npc.friend_id = id
 		npc.room = self
 		npc.scale = Vector2.ONE * float(_room.get("dog_scale", 1.0)) * float(Database.npcs.get(npc_id, {}).get("world_scale", 1.0))
+		# Quem ainda usa o sprite antigo entra na altura das pessoas desenhadas da mesma sala.
+		if npc.friend_id == "" and not Database.npcs.get(npc_id, {}).has("iso"):
+			npc.scale *= float(_room.get("sprite_scale", 1.0))
 		npc.home = nearest_floor_point(_point("npc_" + npc_id))
 		npc.position = npc.home
 		npc.visible = GameState.progress.npc_visible(npc_id)
@@ -2068,6 +2090,22 @@ func _reveal(anchor: Vector2) -> void:
 			_tween_camera(anchor, _zoom)
 
 
+## Desliza a câmera até o lugar com essa ação, sem seta (o guia fala dele). `false` = o lugar não existe nesta sala.
+func show_place(action: String) -> bool:
+	for sprite in _objects:
+		if str(sprite.get_meta("action", "")) == action and sprite.is_visible_in_tree():
+			_reveal(sprite.position)
+			return true
+	for zone: Dictionary in _room.get("zones", []):
+		if str(zone.get("action", "")) == action and zone.has("polygon") and GameState.requirement_error(zone.get("requirements", {})) == "":
+			var box := Rect2(_polygon(zone.polygon)[0], Vector2.ZERO)
+			for point: Vector2 in _polygon(zone.polygon):
+				box = box.expand(point)
+			_reveal(box.get_center())
+			return true
+	return false
+
+
 func _expire_pointer(id: int) -> void:
 	if is_instance_valid(_pointer) and _pointer.get_instance_id() == id:
 		clear_pointer()
@@ -2158,11 +2196,14 @@ func _handle_tap(point: Vector2) -> bool:
 		_flash(nearby)
 		_on_object_tapped(nearby.get_meta("action"), nearby)
 		return true
-	return false
+	return _life != null and _life.tap(point)
 
 
 ## Balões ficam acima do cenário: seu toque tem prioridade sobre etiquetas e personagens.
 func _tap_balloon(point: Vector2) -> bool:
+	if _life != null and _life.callout_at(point) != "":
+		_on_object_tapped(_life.callout_at(point))
+		return true
 	for action: String in _sparks:
 		var spark: WorldBalloon = _sparks[action]
 		if spark.visible and spark.hit_rect.has_point(point - spark.position):
@@ -3176,6 +3217,8 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 	var album_object := action.get_slice(":", 1) if ":" in action else action
 	if target != null and target.has_meta("house_item"): album_object = str(target.get_meta("house_item"))
 	GameState.note_object_tapped(album_object, world_id)
+	if action == "place:walk" and _life != null:
+		_life.open_gate()
 	if action == "place:sofa" and GameState.has_upgrade("sofa"):
 		GameState.set_sleeping(true, "sofa")
 	if target is Sprite2D and target.has_meta("project") and GameState.project_completed(target.get_meta("project")):
