@@ -4,6 +4,8 @@ extends Node2D
 
 const DIAMETER := 44.0
 const FLOWER := 54.0
+const START_PIN := preload("res://assets/sprites/ui/home/buy_pin_go.png")
+
 var state: String = "progress"
 var texture: Texture2D
 var progress: float = 0.0
@@ -111,9 +113,14 @@ func _draw_balloon() -> void:
 	if state == "spark":
 		return  # quem desenha é a flor (`_flower`)
 	var ready := state == "ready"
-	draw_circle(center + Vector2(0, 2), 22, Palette.SHADOW)
-	draw_colored_polygon(PackedVector2Array([center + Vector2(-7, 17), center + Vector2(0, 29), center + Vector2(7, 17)]), Palette.HONEY if state == "buy" else Palette.CARD)
-	draw_circle(center, 22, Palette.HONEY if state == "buy" else Color(Palette.CARD, 0.95))
+	if state == "buy":
+		# A obra a começar usa o mesmo balãozinho verde das compras (`BuyMark`).
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		draw_texture_rect(START_PIN, Rect2(center - Vector2(28, 28), Vector2(56, 66)), false)
+	else:
+		draw_circle(center + Vector2(0, 2), 22, Palette.SHADOW)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-7, 17), center + Vector2(0, 29), center + Vector2(7, 17)]), Palette.CARD)
+		draw_circle(center, 22, Color(Palette.CARD, 0.95))
 	if state == "queued":
 		for i: int in 12:
 			var start := TAU * i / 12.0 - PI / 2
@@ -126,8 +133,6 @@ func _draw_balloon() -> void:
 		texture_filter = UiKit.filter_for(texture)
 		draw_texture_rect(texture, UiKit.fit_rect(texture, center, 32.0), false, Color(Palette.CARD, 0.6) if state == "queued" else Color.WHITE)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	if state == "buy":
-		draw_texture_rect(corner_texture if corner_texture != null else UiKit.ctl_icon("plus"), Rect2(center - Vector2(12, 12), Vector2(24, 24)), false, Palette.CARD)
 	var corner := _check if ready else (null if state == "buy" else corner_texture)
 	if corner:
 		draw_circle(center + Vector2(17, 15), 11, Palette.CARD)
@@ -136,8 +141,9 @@ func _draw_balloon() -> void:
 	if show_caption and caption != "":
 		var width := _font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16
 		if _legend_box == null: _legend_box = UiKit.surface(Palette.CARD, 12, true)
-		draw_style_box(_legend_box, Rect2(center + Vector2(-width / 2, 28), Vector2(width, 24)))
-		_text(caption, center + Vector2(0, 44), 12, Palette.INK)
+		var drop := 8.0 if state == "buy" else 0.0
+		draw_style_box(_legend_box, Rect2(center + Vector2(-width / 2, 28 + drop), Vector2(width, 24)))
+		_text(caption, center + Vector2(0, 44 + drop), 12, Palette.INK)
 
 
 func _text(value: String, baseline: Vector2, font_size: int, color: Color) -> void:

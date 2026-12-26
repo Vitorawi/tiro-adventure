@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Farejar, alfinete e "coisa nova" (26/12/2026, pronto na branch `claude/project-thread-blhg06`, falta o OK do Vitor para publicar).** Montinho grande com terra que se mexe e cheiro subindo; o Tiro corre até ele, cava, o achado sai do buraco com raios e ganha um balão com o nome. Uma flor no lugar de todo círculo amarelo de novidade, um alfinete azul para "é aqui" e o balãozinho verde nas obras. Peças comuns em `Marks`. Pendente: ver no iPhone.
+
 **Casa sem a caixinha da chegada (25/12/2026, publicado a pedido do Vitor).** Pedido do Vitor: a caixinha não fica na Casa, e tocar nela abria o Álbum sem ele querer. Saiu do chão e da prateleira de lembranças (`house.json`, `rooms/house.json` pelo `tools/build_house.py`, `HouseUi`). A cena da chegada, o contador `arrival_box`, o Álbum e os saves não mudaram; na noite da caminha a fala agora é "Dormiu na caminha!".
 
 **Juntando as telas novas (25/12/2026, publicadas a pedido do Vitor; para voltar: `46006626`).** Crescimento, Dia e noite, banca, Tiro bebê, galinheiro, Mochila e Álbum já estão juntos, e a cozinha nova entrou logo depois (para voltar só ela: `cf53d47f`). As passagens de uma tela para outra foram testadas: nas páginas de Crescimento e Dia e noite e na Mochila por cima do mapa a barra de abas não respondia, e o Álbum abria embaixo da banca e da compra; consertado. A suíte inteira rodou com o Álbum (265 testes): só as falhas que a versão no ar também tem, mais `yard_rain_test` e `fishing_story_test`, que dependem de sorteio e às vezes falham na main também. Com a cozinha, as passagens foram testadas de novo, com ela incluída: o Álbum abria embaixo dela; consertado.

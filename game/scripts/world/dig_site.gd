@@ -19,7 +19,7 @@ const CALL_LIMIT := 3.4  # se ele não chegar, a terra se abre assim mesmo
 const HALF_AT := 0.55
 const HOLE_AT := 1.2
 const SHOW := 1.05
-const CLOSE := 1.3
+const CLOSE := 2.6
 const RISE := 74.0
 const ITEM := 60.0
 
@@ -52,6 +52,12 @@ func _ready() -> void:
 	_front.draw.connect(_draw_front)
 	_set_piece("mound")
 	set_process(not Motion.reduced)
+
+
+## A sala se desfez no meio da dança (trocou de save): o achado já é da pessoa, só não há mais o que mostrar.
+func _exit_tree() -> void:
+	if step in [Step.CALLED, Step.DIGGING, Step.SHOWING]:
+		GameState.find_waiting = false
 
 
 ## Ponto (da sala) onde o Tiro para para cavar, à esquerda (-1) ou à direita (1).
