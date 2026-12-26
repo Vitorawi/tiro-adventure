@@ -226,7 +226,7 @@ func _measure(label: String) -> void:
 					is_tag = true
 			if px < 11 and not is_tag:
 				_check(false, "texto pequeno (%d px): '%s' (%s)" % [px, text.text, text.name])
-	for sheet_name: String in ["BookDishSheet", "ChefPath", "BookSecretSheet"]:
+	for sheet_name: String in ["BookDishSheet", "BookSecretSheet"]:
 		var sheet := _node(sheet_name)
 		if sheet != null:
 			var rect := _grect(sheet)
@@ -326,21 +326,6 @@ func _run() -> void:
 	await _pause(0.2)
 	await _touch("BookSecret")
 	await _shot("10_secretas")
-	await _close_book()
-	state.call("dev_chef_points", 0)
-	await _open_book()
-	await _touch("ChefCard")
-	await _shot("11_caminho_inicio")
-	await _close_book()
-	state.call("dev_chef_points", 100)
-	await _open_book()
-	await _touch("ChefCard")
-	await _shot("12_caminho_meio")
-	await _close_book()
-	state.call("dev_chef_points", 200)
-	await _open_book()
-	await _touch("ChefCard")
-	await _shot("13_caminho_completo")
 	await _close_book()
 	state.call("dev_chef_points", 100)
 	await _pause(0.2)

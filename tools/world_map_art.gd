@@ -1,4 +1,5 @@
 extends SceneTree
+## ATENÇÃO (26/12/2026): o mapa vivo não usa mais as fotos, a placa nem os discos; daqui o jogo só usa map_frame.png e map_disc.png.
 ## Gera as peças do seletor de mundos "madeira ilustrada" em game/assets/sprites/ui/home/ (prefixo map_) a partir de
 ## IUREF/Maps-v1/Maps-v1_<n>.png (arte 3x, fundo transparente):
 ##  _1 Natureza (cartão largo), _2 Sítio, _3 Casa, _4 Praça, _5 Vila -> map_<mundo>.png e map_<mundo>_locked.png

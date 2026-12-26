@@ -7,12 +7,14 @@ extends Node
 ## 2) balão do Tiro (`Events.tiro_said`, na tela do Tiro e sobre ele no mapa);
 ## 3) texto (`error`, `info`): erro entra na hora; `info` NÃO faz fila: o novo substitui o que está na tela e a
 ##    fila guarda no máximo um (o último);
-## 4) conquista (`gold`): balão dourado, raro.
+## 4) conquista (`gold`): a faixa dourada, com desenho grande e festa, sempre no alto. Com a faixa coberta (cozinha,
+##    folha, painel) sai igualzinha no nó `GoldNotice`, no mesmo lugar.
 ## Prioridade: erro > conquista > momento > foto > info. Nada aparece com cartão modal aberto.
 
 const KINDS: Array[String] = ["error", "gold", "moment", "photo", "info"]
 const HOLD := {"error": 2.0, "gold": 3.0, "moment": 1.0, "photo": 2.4, "info": 2.0}
-const GOLD_TINT := Color(1.0, 0.84, 0.45)
+const GOLD_WITH_BUTTON := 4.6  # dá tempo de ler e de tocar em "Ver"
+const GOLD_WIDTH := 344.0
 const FADE := 0.3
 const SLIDE_FROM := 26.0  # o aviso sobe de baixo: começa tantos px abaixo da posição final
 const MAX_WIDTH := 300.0
@@ -46,6 +48,8 @@ var _tween: Tween
 var _tap: Callable = Callable()
 var _art: NinePatchRect
 var _on_strip := false  # o aviso atual está na faixa do topo
+var _gold: Button       # a faixa dourada própria, para quando a do topo está coberta
+var _gold_strip: SpeakerStrip
 var _slide_off: float = 0.0  # deslocamento de entrada (px abaixo da posição final); o tween leva a 0
 
 
@@ -62,6 +66,11 @@ func _process(_delta: float) -> void:
 		if not _strip_free():
 			_move_down()
 		return
+	if _gold.visible and str(_current.kind) == "gold":
+		if _strip_free():  # fechou a tela que cobria a faixa: a festa continua nela
+			_gold.hide()
+			_show_toast()
+		return
 	_place(_moment if str(_current.kind) == "moment" else _toast)
 
 
@@ -76,6 +85,7 @@ func setup(host: Control, hud: Hud, toast: PanelContainer, toast_text: Label, to
 	_hud.next_step.notice_tapped.connect(_on_strip_tap)
 	_build_skin()
 	_build_moment()
+	_build_gold()
 	Events.toast_requested.connect(func(text: String) -> void: notify("info", text))
 	Events.notice_requested.connect(func(kind: String, text: String, item: String) -> void:
 		notify(kind, text, _icon_for(item),
@@ -154,6 +164,25 @@ func _build_moment() -> void:
 	_host.add_child(_moment)
 
 
+## A conquista fora da faixa do topo: o mesmo desenho, no mesmo lugar, por cima da tela aberta.
+func _build_gold() -> void:
+	_gold = Button.new()
+	_gold.name = "GoldNotice"
+	_gold.focus_mode = Control.FOCUS_NONE
+	for style_name: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		_gold.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
+	_gold.size = Vector2(GOLD_WIDTH, SpeakerStrip.BASE_HEIGHT)
+	_gold.z_index = 12
+	_gold.visible = false
+	_gold_strip = SpeakerStrip.new()
+	_gold_strip.name = "GoldStrip"
+	_gold.add_child(_gold_strip)
+	_gold_strip.height_changed.connect(func(height: float) -> void: _gold.size.y = height)
+	_gold_strip.action_pressed.connect(func(_kind: String) -> void: _use_tap())
+	_gold.pressed.connect(_use_tap)
+	_host.add_child(_gold)
+
+
 func _pill(color: Color) -> StyleBoxFlat:
 	var style := UiKit.surface(color, 22)
 	style.border_color = Color("c9935f")
@@ -166,7 +195,8 @@ func _pill(color: Color) -> StyleBoxFlat:
 
 
 ## Põe um aviso na fila. `kind` desconhecido vira "info". `on_tap` só vale para o aviso tocável (foto, erro com item).
-func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable = Callable()) -> void:
+## `look` enfeita a conquista: {tag: plaquinha embaixo do desenho, btn_text: botão que chama `on_tap`}.
+func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable = Callable(), look: Dictionary = {}) -> void:
 	if kind == "info_away":
 		if on_pet_screen.is_valid() and bool(on_pet_screen.call()):
 			return
@@ -184,7 +214,7 @@ func notify(kind: String, text: String, icon: Texture2D = null, on_tap: Callable
 	if not _current.is_empty() and _on_screen() and str(_current.kind) == kind and str(_current.text) == text:
 		_renew_current()
 		return
-	var entry := {"kind": kind, "text": text, "icon": icon, "tap": on_tap}
+	var entry := {"kind": kind, "text": text, "icon": icon, "tap": on_tap, "look": look}
 	# Sem fila que escalona: um aviso de info esperando é trocado pelo mais novo.
 	if kind == "info":
 		for i in range(_queue.size() - 1, -1, -1):
@@ -212,6 +242,9 @@ func _renew_current() -> void:
 	if _on_strip:
 		_hud.next_step.strip.bounce()
 		return
+	if str(_current.kind) == "gold":
+		_gold_strip.bounce()
+		return
 	if str(_current.kind) != "moment" and not Motion.reduced:
 		node.pivot_offset = node.size / 2.0
 		var pulse := node.create_tween()  # posição é do `_process`: o pulinho é de escala
@@ -235,6 +268,8 @@ func node_on_screen() -> Control:
 		return null
 	if _on_strip:
 		return _hud.next_step
+	if str(_current.kind) == "gold":
+		return _gold
 	return _moment if str(_current.kind) == "moment" else _toast
 
 
@@ -267,6 +302,8 @@ func finish_current() -> void:
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moment.visible = false
 	_leave_strip()
+	if _gold.visible:
+		_gold_strip.leave(_gold.hide)
 	_current = {}
 	_tap = Callable()
 	_pump()
@@ -279,6 +316,8 @@ func _on_screen() -> bool:
 		return true
 	if str(_current.kind) == "moment":
 		return _moment.visible
+	if str(_current.kind) == "gold":
+		return _gold.visible
 	# Visível já conta (inclusive na entrada, ainda transparente): senão outro aviso "esquece" o atual no meio da entrada
 	# e ele para de ser reposicionado. A saída termina em `finish_current`, que esconde o nó.
 	return _toast.visible
@@ -291,6 +330,7 @@ func _replace_current() -> void:
 		_tween = null
 	_moment.visible = false
 	_toast.hide()
+	_gold.hide()
 	_leave_strip()
 	_current = {}
 	if str(old.kind) in ["moment", "photo", "gold"]:
@@ -340,10 +380,13 @@ func _show_toast() -> void:
 	if _strip_free():
 		_show_on_strip()
 		return
+	if kind == "gold":
+		_show_gold()
+		return
 	var ink := Palette.ALERT_INK if kind == "error" else Palette.WOOD_INK
-	# Erro: a mesma pílula com um toque avermelhado; conquista: mel dourado, fonte maior; o resto é creme neutro.
-	_art.self_modulate = Color(1.0, 0.82, 0.78) if kind == "error" else (GOLD_TINT if kind == "gold" else Color.WHITE)
-	_toast_text.theme = HomeUi.theme(FONT_PX + 2 if kind == "gold" else FONT_PX, ink)
+	# Erro: a mesma pílula com um toque avermelhado; o resto é creme neutro.
+	_art.self_modulate = Color(1.0, 0.82, 0.78) if kind == "error" else Color.WHITE
+	_toast_text.theme = HomeUi.theme(FONT_PX, ink)
 	_toast_icon.visible = true
 	if icon != null:
 		_toast_icon.texture = icon
@@ -351,10 +394,6 @@ func _show_toast() -> void:
 		_toast_icon.self_modulate = Color.WHITE
 	elif kind == "photo":
 		_toast_icon.texture = UiKit.ui_icon("album_story")
-		_toast_icon.texture_filter = UiKit.filter_for(_toast_icon.texture)
-		_toast_icon.self_modulate = Color.WHITE
-	elif kind == "gold":
-		_toast_icon.texture = UiKit.ui_icon("rare_star")
 		_toast_icon.texture_filter = UiKit.filter_for(_toast_icon.texture)
 		_toast_icon.self_modulate = Color.WHITE
 	elif text.begins_with("Missão concluída"):
@@ -372,11 +411,10 @@ func _show_toast() -> void:
 	_toast_text.custom_minimum_size.y = 0.0
 	_toast.reset_size()
 	# Duas linhas pedem mais ar em cima e embaixo; uma linha fica na altura mínima de 44.
-	var min_height := MIN_HEIGHT + (8.0 if kind == "gold" else 0.0)
-	_toast.custom_minimum_size.y = min_height
+	_toast.custom_minimum_size.y = MIN_HEIGHT
 	_toast.reset_size()
 	if _toast_text.get_line_count() > 1:
-		_toast.custom_minimum_size.y = min_height + 12.0
+		_toast.custom_minimum_size.y = MIN_HEIGHT + 12.0
 		_toast.reset_size()
 	_toast.pivot_offset = _toast.size / 2.0
 	_toast.mouse_filter = Control.MOUSE_FILTER_STOP if _tap.is_valid() else Control.MOUSE_FILTER_IGNORE
@@ -385,8 +423,6 @@ func _show_toast() -> void:
 	_toast.show()
 	if kind == "error":
 		Haptics.error()
-	elif kind == "gold":
-		Haptics.success()
 	_start_hold(_toast, kind, true)
 	_place(_toast)
 
@@ -398,8 +434,6 @@ func _show_on_strip() -> void:
 	if icon == null:
 		if kind == "photo":
 			icon = load(HomeUi.DIR + "codex_icon_album.png")
-		elif kind == "gold":
-			icon = UiKit.ui_icon("rare_star")
 		elif str(_current.text).begins_with("Missão concluída"):
 			icon = load(HomeUi.DIR + "step_done.png")
 		else:
@@ -411,13 +445,53 @@ func _show_on_strip() -> void:
 		data["tint"] = ["#ffe4dc", "#ffb4a2"]
 		Haptics.error()
 	elif kind == "gold":
-		Haptics.success()
+		data["look"] = _gold_look()
+		_cheer_haptic()
 	_hud.next_step.show_notice(data)
 	_start_hold(null, kind, true)
 
 
+## A conquista com a faixa do topo coberta.
+func _show_gold() -> void:
+	_toast.hide()
+	var content := _gold_look()
+	content.merge({"key": "notice:" + str(_current.text), "text": str(_current.text)})
+	_gold.position = Vector2(roundf((_host.size.x - GOLD_WIDTH) / 2.0), NextStep.POS.y)
+	_gold.move_to_front()  # o toque segue a ordem na árvore: sem isto a tela aberta depois pega o dedo
+	_gold.show()
+	_gold_strip.staying()
+	_gold_strip.reset()
+	_gold_strip.set_content(content)
+	_cheer_haptic()
+	_start_hold(null, "gold", true)
+
+
+## O jeito dourado: desenho grande com raios, festa na chegada, plaquinha e botão se quem avisou pediu.
+func _gold_look() -> Dictionary:
+	var look: Dictionary = _current.look
+	var icon: Texture2D = _current.icon
+	if icon == null:
+		icon = load("res://assets/sprites/ui/horta/star.png")
+	var pixel := UiKit.is_pixel(icon)
+	var button := str(look.get("btn_text", ""))
+	return {"gold": true, "cheer": true, "tone": "gold", "notice": true, "tag": str(look.get("tag", "")),
+		"item": icon if pixel else null, "picture": null if pixel else icon,
+		"btn": "open" if button != "" else "", "btn_text": button}
+
+
+## A festa da faixa já vibra; parada (Menos animação), quem vibra é o aviso.
+func _cheer_haptic() -> void:
+	if Motion.reduced:
+		Haptics.success()
+
+
 func _on_strip_tap() -> void:
-	if not _on_strip:
+	if _on_strip:
+		_use_tap()
+
+
+func _use_tap() -> void:
+	if _current.is_empty():
 		return
 	var tap := _tap
 	_tap = Callable()
@@ -431,9 +505,10 @@ func _start_hold(node: Control, kind: String, enter: bool) -> void:
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
-	if _on_strip:
+	if _on_strip or kind == "gold":
 		# A faixa anima sozinha: aqui só o tempo de leitura (mais a virada).
-		_tween.tween_interval(float(HOLD[kind]) + FADE)
+		var button := kind == "gold" and str(_current.look.get("btn_text", "")) != ""
+		_tween.tween_interval((GOLD_WITH_BUTTON if button else float(HOLD[kind])) + FADE)
 		_tween.tween_callback(finish_current)
 		return
 	if enter and not Motion.reduced:
@@ -463,7 +538,8 @@ func retarget() -> void:
 		if not _strip_free():
 			_move_down()
 		return
-	_place(_moment if str(_current.kind) == "moment" else _toast)
+	if str(_current.kind) != "gold":
+		_place(_moment if str(_current.kind) == "moment" else _toast)
 
 
 func _target_y(height: float) -> float:
