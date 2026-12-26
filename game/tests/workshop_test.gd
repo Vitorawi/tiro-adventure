@@ -137,7 +137,7 @@ func _measure(label: String) -> void:
 	var recipe := find("Recipe")
 	if recipe != null:
 		if recipe.position.y < (96.0 if not (panel().get("orders") as Array).is_empty() else 10.0):
-			bad.append("ficha em cima do varal (%.0f)" % recipe.position.y)
+			bad.append("ficha em cima do varal (%.0f, tela %s, mesa %.0f, alto %.0f)" % [recipe.position.y, panel().get("_v"), panel().get("_mesa"), recipe.size.y])
 		var button := recipe.find_child("QueueButton", true, false) as Control
 		if button != null and button.visible and not Rect2(Vector2.ZERO, recipe.size).encloses(Rect2(button.position, button.size)):
 			bad.append("botão fora da ficha")

@@ -192,14 +192,15 @@ func _apply_layout() -> void:
 	_bar_y = _v.y - 78.0
 	_box_y = _bar_y - box_h
 	var stage := _box_y + 4.0
-	var k := maxf(maxf(stage / FLOOR, _v.x / SCENE.x), 0.36)
+	var k := stage / FLOOR
+	var kx := maxf(k, _v.x / SCENE.x)  # tela quase quadrada: a cena alarga um pouco, a mesa não sobe
 	_mesa = stage - (FLOOR - TABLE) * k
 	_front = stage - (FLOOR - FRONT) * k
 	_queue_y = _mesa
 	_place.size = _v
-	_bg.size = SCENE * k
-	_bg.position = Vector2(clampf(cx - 82.0 - 594.0 * k, _v.x - SCENE.x * k, 0.0), stage - FLOOR * k)
-	_table.size = Vector2(SCENE.x, SCENE.y - TABLE + 4.0) * k
+	_bg.size = SCENE * Vector2(kx, k)
+	_bg.position = Vector2(clampf(cx - 82.0 - 594.0 * kx, _v.x - SCENE.x * kx, 0.0), stage - FLOOR * k)
+	_table.size = Vector2(SCENE.x * kx, (SCENE.y - TABLE + 4.0) * k)
 	_table.position = _bg.position + Vector2(0, (TABLE - 4.0) * k)
 	_floor.position = Vector2(0, _table.position.y + _table.size.y - 2.0)
 	_floor.size = Vector2(_v.x, maxf(0.0, _v.y - _floor.position.y))
@@ -363,7 +364,10 @@ func _has_ready() -> bool:
 
 func flush() -> void:
 	_dirty = false
+	var had := not orders.is_empty()
 	_read()
+	if had == orders.is_empty():
+		_apply_layout()  # o varal apareceu ou sumiu: a ficha muda de altura
 	if goal != "" and (order_of(goal).is_empty() or not _needs(order_of(goal))):
 		goal = _goal_for(_entry(selected))
 	_refresh_everything(true)
