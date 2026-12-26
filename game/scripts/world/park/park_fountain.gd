@@ -68,6 +68,7 @@ var _jet := 0.0
 var _jet_target := 0.0
 var _stone: ShaderMaterial
 var _threads: ShaderMaterial
+var _stirred_until := 0.0  # sem onda de toque, a água nem procura por elas
 var _touches := PackedVector4Array([Vector4(0, 0, -9, 0), Vector4(0, 0, -9, 0), Vector4(0, 0, -9, 0), Vector4(0, 0, -9, 0)])
 var _touch := 0
 var _falls: Array[Vector3] = []  # onde cada fio bate (xy) e a fase (z)
@@ -216,6 +217,8 @@ func _ripple(inside: Vector2, force: float) -> void:
 	_touches[_touch] = Vector4(inside.x * POOL_RADIUS, inside.y * POOL_RADIUS, _life.wind.time, force)
 	_touch = (_touch + 1) % _touches.size()
 	_stone.set_shader_parameter(&"touches", _touches)
+	_stone.set_shader_parameter(&"stirred", true)
+	_stirred_until = _life.wind.time + 3.0
 
 
 ## Pétala que chegou voando: se caiu na água, passa a boiar aqui.
@@ -264,6 +267,9 @@ func advance(delta: float, dog: Vector2, dog_moving: bool) -> void:
 	_jet_target = maxf(0.0, _jet_target - delta * 0.34)
 	_threads.set_shader_parameter(&"jet", _jet)
 	_stone.set_shader_parameter(&"jet", _jet)
+	if _stirred_until > 0.0 and _life.wind.time > _stirred_until:
+		_stirred_until = 0.0
+		_stone.set_shader_parameter(&"stirred", false)
 	var wind := _life.wind.at(0.0)
 	_move_floats(delta, wind)
 	_move_drops(delta, wind)

@@ -4,6 +4,7 @@ extends Node2D
 ## cachoeira e os bandos que cruzam o vale. Tudo o que se move aqui é conta de shader: o script só acerta o relógio.
 
 const SHADE := Rect2(270, 1195, 500, 360)
+const GRID := 12.5  # lado de cada quadradinho da malha do vale, em unidades de sala
 const SMOKE := [[Vector2(-880, 1815), 0.8], [Vector2(-555, 1776), 0.8], [Vector2(-626, -845), 1.5]]
 const FALL := Vector2(705, 1405)
 ## [quantos, altura, tamanho, velocidade, demora]
@@ -22,11 +23,7 @@ func setup(life: ParkLife, data: Dictionary) -> void:
 	var map: Texture2D = load(ParkLife.MASKS + "vale_mapa.png")
 	for back: Array in data.backs:
 		var piece := Rect2(back[1], back[2], back[3], back[4])
-		var sprite := Sprite2D.new()
-		sprite.texture = load(ParkLife.ART + "fundo_%s.webp" % back[0])
-		sprite.centered = false
-		sprite.position = piece.position
-		sprite.scale = piece.size / sprite.texture.get_size()
+		var drawing: Texture2D = load(ParkLife.ART + "fundo_%s.webp" % back[0])
 		if back[0] in ["vale", "direita", "beira"]:  # os que têm céu ou água; o chão parado vem em ladrilhos
 			var paint := life.wind_material("park_valley")
 			paint.set_shader_parameter(&"piece", Vector4(piece.position.x, piece.position.y, piece.size.x, piece.size.y))
@@ -34,9 +31,21 @@ func setup(life: ParkLife, data: Dictionary) -> void:
 			paint.set_shader_parameter(&"river", PackedFloat32Array(RIVER))
 			paint.set_shader_parameter(&"sky", back[0] == "vale")
 			if back[0] == "vale":
-				paint.set_shader_parameter(&"paint", sprite.texture)
+				paint.set_shader_parameter(&"clouds", load(ParkLife.ART + "nuvens.webp"))
 				paint.set_shader_parameter(&"clear_sky", load(ParkLife.MASKS + "ceu.png"))
-			sprite.material = paint
+			var alive := MeshInstance2D.new()
+			alive.name = "Vivo_" + str(back[0])
+			alive.mesh = _grid(piece.size)
+			alive.texture = drawing
+			alive.position = piece.position
+			alive.material = paint
+			add_child(alive)
+			continue
+		var sprite := Sprite2D.new()
+		sprite.texture = drawing
+		sprite.centered = false
+		sprite.position = piece.position
+		sprite.scale = piece.size / drawing.get_size()
 		add_child(sprite)
 	var shade := Sprite2D.new()
 	shade.texture = load(ParkLife.MASKS + "sombra_copa.png")
@@ -48,6 +57,24 @@ func setup(life: ParkLife, data: Dictionary) -> void:
 	_add_smoke()
 	_add_flocks()
 	_add_tufts(life, data.tufts)
+
+
+## Um retângulo em quadradinhos: o shader do vale faz as contas do vento nos cantos deles, e não em cada pixel.
+func _grid(size: Vector2) -> ArrayMesh:
+	var across := ceili(size.x / GRID)
+	var down := ceili(size.y / GRID)
+	var spots := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var order := PackedInt32Array()
+	for y: int in down + 1:
+		for x: int in across + 1:
+			var uv := Vector2(float(x) / across, float(y) / down)
+			uvs.append(uv)
+			spots.append(uv * size)
+			if x < across and y < down:
+				var at := y * (across + 1) + x
+				order.append_array([at, at + 1, at + across + 2, at, at + across + 2, at + across + 1])
+	return ParkLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(Vector2.ZERO, size))
 
 
 func tick(clock: float) -> void:

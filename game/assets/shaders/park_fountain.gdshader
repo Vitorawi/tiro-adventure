@@ -6,16 +6,22 @@ shader_type canvas_item;
 uniform sampler2D areas : filter_linear, repeat_disable;
 uniform bool top = false; // só a parte de cima
 uniform float jet = 0.0; // o jato subindo depois do toque
+uniform bool stirred = false; // tem onda de toque na água
 uniform vec4 touches[4]; // onde o dedo bateu (xy, em unidades da água), quando (z) e força (w)
 
-float wave(vec2 p, float falls, float n, float r) {
+// Fio d'água mais perto: onde ele cai (xy) e o ângulo dele (z).
+vec3 drip_near(vec2 p, float falls, float n) {
+	float a = floor(atan(p.y, p.x) / 6.28318 * n + 0.5) / n * 6.28318;
+	return vec3(vec2(cos(a), sin(a)) * falls, a);
+}
+
+float wave(vec2 p, vec3 drip, float r) {
 	float h = 0.30 * sin(p.x * 0.13 + clock * 1.5 + sin(p.y * 0.09 + clock * 0.7) * 1.6)
 		+ 0.26 * sin(p.y * 0.17 - clock * 1.2 + sin(p.x * 0.11 - clock * 0.5) * 1.5)
 		+ 0.16 * sin((p.x + p.y) * 0.29 + clock * 2.3);
-	float a = floor(atan(p.y, p.x) / 6.28318 * n + 0.5) / n * 6.28318;
-	float d = length(p - vec2(cos(a), sin(a)) * falls);
-	h += sin(d * 0.62 - clock * 8.5 + a * 3.0) * exp(-d * 0.085) * (0.95 + jet * 0.5);
-	if (r > 60.0) {
+	float d = length(p - drip.xy);
+	h += sin(d * 0.62 - clock * 8.5 + drip.z * 3.0) * exp(-d * 0.085) * (0.95 + jet * 0.5);
+	if (stirred && r > 60.0) {
 		for (int i = 0; i < 4; i++) {
 			float e = clock - touches[i].z;
 			if (e < 3.0) {
@@ -41,8 +47,9 @@ float sun_net(vec2 p) {
 }
 
 vec3 water(vec2 p, float R, float falls, float n, float shade) {
-	float here = wave(p, falls, n, R);
-	vec2 g = vec2(wave(p + vec2(1.6, 0.0), falls, n, R) - here, wave(p + vec2(0.0, 1.6), falls, n, R) - here) / 1.6;
+	vec3 drip = drip_near(p, falls, n);
+	float here = wave(p, drip, R);
+	vec2 g = vec2(wave(p + vec2(1.6, 0.0), drip, R) - here, wave(p + vec2(0.0, 1.6), drip, R) - here) / 1.6;
 	float r = length(p) / R;
 	float y = p.y / R;
 	vec3 c = mix(vec3(0.10, 0.44, 0.50), vec3(0.26, 0.68, 0.68), smoothstep(-1.0, 1.0, y + g.y * 1.2));

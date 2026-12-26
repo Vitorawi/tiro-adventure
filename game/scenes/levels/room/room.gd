@@ -1663,6 +1663,7 @@ func _spawn_life() -> void:
 	_life = ParkLife.new()
 	_world.add_child(_life)
 	_life.setup(self, ground, Database.room_life(str(_room.life)))
+	_background.visible = false  # o chão vivo cobre a sala toda: a grama lisa seria desenhada à toa
 
 
 func _spawn_dog() -> void:
@@ -1830,7 +1831,7 @@ func _gui_input(event: InputEvent) -> void:
 			_hold_timer.stop()
 		if _dragged:
 			_content.position += motion.relative
-			_clamp_content(OVERSCROLL)
+			_clamp_content(_drag_margin())
 			_drag_samples.append([Time.get_ticks_msec(), motion.relative])
 			_camera_changed()
 
@@ -3612,6 +3613,20 @@ func _clamped_position(pos: Vector2, margin: float) -> Vector2:
 	return pos
 
 
+## Quanto o dedo pode puxar além da borda. Num mundo pintado de ponta a ponta (`zoom_cover`) é zero: passar da borda
+## mostraria a cor lisa que existe atrás do desenho.
+func _drag_margin() -> float:
+	return 0.0 if bool(_room.get("zoom_cover", false)) else OVERSCROLL
+
+
+## O desenho tampa a tela inteira? Então o que está atrás dele não precisa ser desenhado.
+func _covers_screen() -> bool:
+	if not bool(_room.get("zoom_cover", false)):
+		return false
+	var drawn := Rect2(_content.position + _background.position * _zoom, _background.size * _zoom)
+	return drawn.grow(0.01).encloses(Rect2(Vector2.ZERO, size))
+
+
 func _clamp_content(margin: float = 0.0) -> void:
 	_content.position = _clamped_position(_content.position, margin)
 
@@ -3773,6 +3788,9 @@ func _spawn_clouds(count: int, cloud_scale: float, alpha: float, speed_min: floa
 ## Fundo acompanha a câmera devagar: o horizonte e a paisagem andam `parallax` do que o mundo anda.
 func _layout_backdrop() -> void:
 	if not _has_backdrop or size.x <= 0.0:
+		return
+	$Backdrop.visible = not _covers_screen()
+	if not $Backdrop.visible:
 		return
 	var moved := _content.position - _home_position
 	var horizon := size.y * _horizon + moved.y * _parallax

@@ -2,6 +2,7 @@ shader_type canvas_item;
 // Fios d'água da fonte: fitas que caem da taça (13) e arcos do jato (8). VERTEX = (de.x, de.y), UV = (altura no fio, lado),
 // COLOR = tipo e fase; o ponto de chegada vem em CUSTOM0 (xy chegada, z largura, w salto).
 #include "res://assets/shaders/park_wind.gdshaderinc"
+#include "res://assets/shaders/park_noise.gdshaderinc"
 
 uniform float jet = 0.0;
 varying vec3 strand; // lado, altura no fio, fase

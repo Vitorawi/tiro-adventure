@@ -8,7 +8,7 @@ extends Node2D
 enum { PICTURE, MESH, CROWD }
 
 ## Cada efeito é montado do jeito em que vai ser usado: num desenho comum, numa malha ou num desenho repetido.
-const EFFECTS := {"park_valley": PICTURE, "park_shade": PICTURE, "park_plant": PICTURE, "park_fountain": PICTURE, "park_glow": PICTURE,
+const EFFECTS := {"park_valley": MESH, "park_shade": PICTURE, "park_plant": PICTURE, "park_fountain": PICTURE, "park_glow": PICTURE,
 	"park_tree": MESH, "park_string": MESH, "park_tuft": MESH, "park_ray": MESH,
 	"park_puff": CROWD, "park_flock": CROWD, "park_petal": CROWD}
 const DOT := Rect2(2, 2, 1, 1)
@@ -53,6 +53,7 @@ static func _pictures(data: Dictionary) -> Array[String]:
 		ParkLife.MASKS + "vale_mapa.png", ParkLife.MASKS + "ceu.png", ParkLife.MASKS + "sombra_copa.png"]
 	for back: Array in data.backs:
 		files.append(ParkLife.ART + "fundo_%s.webp" % back[0])
+	files.append(ParkLife.ART + "nuvens.webp")
 	files.append(ParkLife.ART + "vivo.png")
 	return files
 

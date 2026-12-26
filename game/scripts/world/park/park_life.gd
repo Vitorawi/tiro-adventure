@@ -16,6 +16,8 @@ const CALLOUTS := [
 ]
 const BUTTERFLIES := [[-590, 540, Color("ff9f3d")], [-330, 640, Color("8fb4ff")], [-690, 720, Color("ffd65a")]]
 
+static var _noise: Texture2D
+
 var atlas: Texture2D
 var atlas_size := Vector2.ONE
 var wind := ParkWind.new()
@@ -98,8 +100,23 @@ func region(id: String) -> Rect2:
 func wind_material(shader: String) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
 	made.shader = load("res://assets/shaders/%s.gdshader" % shader)
+	if made.shader.get_shader_uniform_list().any(func(one: Dictionary) -> bool: return one.name == "noise_map"):
+		made.set_shader_parameter(&"noise_map", noise_texture())
 	wind.follow(made)
 	return made
+
+
+## Pontos sorteados (sempre os mesmos) que o `soft_noise` dos shaders lê no lugar de contas.
+static func noise_texture() -> Texture2D:
+	if _noise == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var dots := PackedByteArray()
+		dots.resize(64 * 64)
+		for index: int in dots.size():
+			dots[index] = rng.randi() % 256
+		_noise = ImageTexture.create_from_image(Image.create_from_data(64, 64, false, Image.FORMAT_L8, dots))
+	return _noise
 
 
 ## `ground` é a camada do chão, abaixo de todo mundo.

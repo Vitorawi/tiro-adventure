@@ -19,6 +19,7 @@ import math
 import random
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,7 @@ PX = 1.4  # pixels por unidade da prévia
 PAD = 4  # sobra transparente em volta de cada peça (o vento desloca até 3 px)
 ATLAS_W = 1536
 TILE = 700  # maior lado de um pedaço do chão, em pixels
+CLOUD_RANGE = 0.37  # quanto a nuvem clareia ou escurece o céu, no máximo (a mesma conta de park_valley.gdshader)
 LAP = 4  # pixels que um ladrilho repete do vizinho
 WALL_STEP = 74.0  # fatias do muro: cada uma tem o próprio lugar na ordem de desenho
 SIZES = {  # largura em unidades da prévia das peças que não estão no assado
@@ -125,6 +127,22 @@ def soften_strip(image: Image.Image) -> Image.Image:
     return image
 
 
+def clouds(valley: Path) -> Image.Image:
+    """Só as nuvens do desenho (desenho menos céu limpo), já com a borda macia e sem o sol: o efeito lê uma imagem em vez
+    de três. 128 = nada; cada cor vai de -0,37 a +0,37."""
+    paint = Image.open(valley).convert("RGB")
+    full = (paint.width, round(paint.width * 339 / 1200))
+    paint = np.asarray(paint.crop((0, 0, *full)), np.float32) / 255
+    clear = np.asarray(Image.open(MASKS / "ceu.png").resize(full, Image.BICUBIC), np.float32) / 255
+    chart = Image.open(MASKS / "vale_mapa.png").getchannel("B")
+    chart = chart.resize(full, Image.BICUBIC, (0, 0, chart.width, chart.height * 339 / 2504.5))
+    soft = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    y, x = np.mgrid[0:full[1], 0:full[0]].astype(np.float32) + 0.5
+    x, y = x / full[0] * 2400 - 1200, 2950 - y / full[1] * 678
+    k = soft(0.06, 0.3, np.asarray(chart, np.float32) / 255) * soft(105, 150, np.hypot(x + 665, y - 2381)) * soft(2940, 2925, y)
+    return Image.fromarray(np.uint8(np.clip((paint - clear) * k[..., None] / CLOUD_RANGE * 127 + 128.5, 0, 255)))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--pecas", type=Path, required=True)
@@ -196,6 +214,7 @@ def main() -> None:
     Image.open(args.pecas / "src_PAISAGEM_mapa.webp").convert("RGB").resize((460, 960)).save(MASKS / "vale_mapa.png")
     Image.open(args.pecas / "src_PAISAGEM_ceu.webp").convert("RGB").save(MASKS / "ceu.png")
     Image.open(args.assado / "sombra_copa.png").convert("L").resize((500, 360), Image.LANCZOS).save(MASKS / "sombra_copa.png")
+    clouds(OUT / "fundo_vale.webp").save(OUT / "nuvens.webp", quality=92, method=6)
     places = {}
     sheet = Image.open(SOURCE / "lugares.webp").convert("RGBA")
     for name, (cell, width) in PLACES.items():
