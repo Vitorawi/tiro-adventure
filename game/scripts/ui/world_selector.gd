@@ -5,6 +5,8 @@ extends Control
 ## Desenho e medidas em `docs/plans/mapa/README.md`; peças em `scripts/ui/map/`.
 
 signal chosen(world_id: String)
+## Um lugar foi escolhido e o Tirinho saiu correndo para lá (o `chosen` vem quando ele chega).
+signal heading(world_id: String)
 signal closed
 ## Verdadeiro quando o mapa cobre a sala inteira: ela não precisa ser desenhada.
 signal covering(on: bool)
@@ -448,6 +450,7 @@ func _tap(id: String) -> void:
 	_run_time = clampf(_road.total / RUN_PER_SECOND, 0.6, 1.35)
 	phase = Phase.RUNNING
 	_phase_at = _clock
+	heading.emit(id)
 
 
 ## O Tirinho corre pela estrada; perto do fim, o lugar se abre.

@@ -3,7 +3,8 @@ extends Node2D
 ## Prepara a Praça enquanto a pessoa ainda está em outro mundo, um pedacinho por vez, para a chegada não parar a tela:
 ## carrega os desenhos pesados e desenha uma vez, do tamanho de um ponto, cada desenho e cada efeito. É no primeiro uso
 ## que o navegador monta um efeito e guarda um desenho na placa de vídeo, e tudo isso junto levava mais de um segundo.
-## Fica atrás da sala, então ninguém vê.
+## Fica atrás da sala, então ninguém vê. Os efeitos quase não ocupam memória: são montados uma vez, com calma, ainda na
+## tela do Tiro (`step_effects`), e ficam. Os desenhos pesados só chegam na aba Mapa e saem com `cool`.
 
 enum { PICTURE, MESH, CROWD }
 
@@ -13,8 +14,10 @@ const EFFECTS := {"park_valley": MESH, "park_shade": PICTURE, "park_plant": PICT
 	"park_puff": CROWD, "park_flock": CROWD, "park_petal": CROWD}
 const DOT := Rect2(2, 2, 1, 1)
 
-## O que já foi preparado, à espera de a pessoa entrar na praça.
+## Os desenhos já preparados, à espera de a pessoa entrar na praça.
 static var _kept: Dictionary = {}
+## Os efeitos já montados.
+static var _paints: Dictionary = {}
 
 var _dot: Texture2D
 
@@ -22,22 +25,35 @@ var _dot: Texture2D
 ## Prepara o próximo que falta; falso quando já está tudo pronto.
 func step(data: Dictionary) -> bool:
 	var perf := PerfRecorder.begin()
-	var more := _next(data)
+	var more := _next_picture(data) or _next_effect()
 	PerfRecorder.end("park.warm", perf)
 	return more
 
 
-func _next(data: Dictionary) -> bool:
+## Só os efeitos; falso quando já estão todos montados.
+func step_effects() -> bool:
+	return _next_effect()
+
+
+static func effects_ready() -> bool:
+	return _paints.size() == EFFECTS.size()
+
+
+func _next_picture(data: Dictionary) -> bool:
 	for file: String in _pictures(data):
 		if not _kept.has(file):
 			_kept[file] = load(file)
 			_show(_kept[file], null, PICTURE)
 			return true
+	return false
+
+
+func _next_effect() -> bool:
 	for effect: String in EFFECTS:
-		if not _kept.has(effect):
+		if not _paints.has(effect):
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://assets/shaders/%s.gdshader" % effect)
-			_kept[effect] = paint
+			_paints[effect] = paint
 			_show(_dot_texture(), paint, EFFECTS[effect])
 			return true
 	return false
