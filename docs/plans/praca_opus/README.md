@@ -73,3 +73,41 @@ isométrico, "meio de lado", igual ao da Casa, porque o mapa vai ser maior. Pedi
   sombras compridas, com o pôr do sol aparecendo na beirada de trás do mapa, como no Sítio.
 - **Usar a maquete como guia:** a foto em blocos vai como referência para o Scenario, para o ângulo sair certo.
 - **Risco a medir:** mapa maior tem mais coisa se mexendo; só anima o que está na tela, e a fluidez se mede no iPhone.
+
+## Planta da praça inteira (26/12/2026, 10:40)
+O Vitor gostou do ângulo da Casa e pediu, antes da arte, um planejamento mais legal da praça, lembrando o que ela já
+tem (passeios etc.) e deixando lugar para espaços novos. **Só planejamento: nada no jogo, nenhum crédito gasto.**
+
+Maquete tocável (privada dele): https://claude.ai/artifact/CTQiky5TyC9EMBX1WN6Ajo. Código: `tools/art/praca_opus/planta/` (`pagina/` é o que se publica; `figuras.py` monta os cachorros a partir
+da arte do jogo; `ver.js` fotografa). Os textos, a posição e o capítulo de cada lugar ficam em `pagina/lugares.js`.
+
+**Forma:** 13 quadras em pé, no formato do celular, com ruas de pedra entre elas e a fonte no meio.
+
+| Lugar | Abre | O que já existe hoje e mora ali |
+|---|---|---|
+| Portão da rua | 12 | Volta na praça (12), Rua das flores (13), Feirinha da Vila (18) |
+| Largo da fonte | 12 | O centro; o canto da prévia. Ideia antiga: uma moedinha por dia |
+| Cantinho da Nina | 13 | Treino: Fala, Rola, Pula, Gira |
+| Gramado dos amigos | 13 | Seis amigos, petiscos, corações, Bolinha a dois |
+| Pet shop | 13 | Loja, bolsinha e mesa de costura (único prédio) |
+| Trilha do bosque | 14 | Trilha (14), Prado (Aventureiro + coragem), Clareira (Mocinho + 15 passeios) |
+| Subida do mirante | 16 | Pôr do sol (16, das 17h às 21h), Mirante da Praça (17), Mirante do morro (adulto + 25 passeios) |
+| Banco da Praça | 23 | Obra em três fases |
+| Piquenique da turma | 24 | Obra em três fases |
+| Quatro espaços livres | 19 a 22 | Hoje não há nada novo na praça do capítulo 18 ao 22 |
+
+**Mudança proposta nos passeios:** hoje os nove saem do mesmo portão e do mesmo menu; na planta cada um sai do lugar
+que combina com ele (rua, bosque, mirante). Requisitos, prêmios e capítulos não mudam.
+
+**Ideias para os livres** (trocáveis na maquete): parquinho, laguinho, jardim da turma, coreto, pista de obstáculos.
+Lugar ainda fechado aparece como gramado com sombra, sem placa de "em breve".
+
+**Ordem e custo (estimativa, no Scenario):**
+1. Portão e fonte no ângulo da Casa: perto de 40 créditos. Prova a qualidade antes do resto.
+2. Nina, amigos e pet shop: uns 40.
+3. Trilha e mirante: uns 30.
+4. Banco e piquenique: uns 20.
+5. Cada espaço novo, quando ele quiser: uns 20.
+
+Conferido em Chrome no tamanho de celular (390×844 e 360×640): toque em lugar e em placa, arrasto, pinça, troca de
+ideia e passagem dos capítulos. Fluidez no iPhone não medida.
