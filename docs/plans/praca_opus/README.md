@@ -81,33 +81,32 @@ tem (passeios etc.) e deixando lugar para espaços novos. **Só planejamento: na
 Maquete tocável (privada dele): https://claude.ai/artifact/CTQiky5TyC9EMBX1WN6Ajo. Código: `tools/art/praca_opus/planta/` (`pagina/` é o que se publica; `figuras.py` monta os cachorros a partir
 da arte do jogo; `ver.js` fotografa). Os textos, a posição e o capítulo de cada lugar ficam em `pagina/lugares.js`.
 
-**Forma:** 13 quadras em pé, no formato do celular, com ruas de pedra entre elas e a fonte no meio.
+**Segunda planta (11:24).** O Vitor achou a primeira (13 quadras coladas) "amontoada" e pediu que a tela de abertura
+mostre fácil "a praça e os amigos e o portão". Agora é um gramado só, com caminhos e grama vazia entre os lugares:
+sete lugares e dois espaços livres.
 
-| Lugar | Abre | O que já existe hoje e mora ali |
+**Tela de abertura:** fonte em cima, amigos à direita, portão embaixo, perto do polegar, e nada na frente deles. O resto
+aparece arrastando para cima.
+
+| Lugar | Abre | O que mora ali |
 |---|---|---|
-| Portão da rua | 12 | Volta na praça (12), Rua das flores (13), Feirinha da Vila (18) |
-| Largo da fonte | 12 | O centro; o canto da prévia. Ideia antiga: uma moedinha por dia |
-| Cantinho da Nina | 13 | Treino: Fala, Rola, Pula, Gira |
-| Gramado dos amigos | 13 | Seis amigos, petiscos, corações, Bolinha a dois |
-| Pet shop | 13 | Loja, bolsinha e mesa de costura (único prédio) |
+| Portão da rua (abertura) | 12 | Volta na praça (12), Rua das flores (13), Feirinha da Vila (18) |
+| Fonte (abertura) | 12 | O centro, com a moedinha do dia (ideia). O Banco da Praça (23) fica ao lado |
+| Gramado dos amigos (abertura) | 13 | Dois ou três amigos do dia; a Nina e o treino na beirada |
+| Pet shop | 13 | Loja, bolsinha e costura (único prédio), lá atrás |
 | Trilha do bosque | 14 | Trilha (14), Prado (Aventureiro + coragem), Clareira (Mocinho + 15 passeios) |
 | Subida do mirante | 16 | Pôr do sol (16, das 17h às 21h), Mirante da Praça (17), Mirante do morro (adulto + 25 passeios) |
-| Banco da Praça | 23 | Obra em três fases |
-| Piquenique da turma | 24 | Obra em três fases |
-| Quatro espaços livres | 19 a 22 | Hoje não há nada novo na praça do capítulo 18 ao 22 |
+| Piquenique da turma | 24 | Uma toalha na grama; antes da obra é gramado |
+| Dois espaços livres | quando ele quiser | Grama. Ideias: parquinho, laguinho, jardim da turma, coreto, pista |
 
 **Mudança proposta nos passeios:** hoje os nove saem do mesmo portão e do mesmo menu; na planta cada um sai do lugar
 que combina com ele (rua, bosque, mirante). Requisitos, prêmios e capítulos não mudam.
 
-**Ideias para os livres** (trocáveis na maquete): parquinho, laguinho, jardim da turma, coreto, pista de obstáculos.
-Lugar ainda fechado aparece como gramado com sombra, sem placa de "em breve".
-
 **Ordem e custo (estimativa, no Scenario):**
-1. Portão e fonte no ângulo da Casa: perto de 40 créditos. Prova a qualidade antes do resto.
-2. Nina, amigos e pet shop: uns 40.
+1. A tela de abertura (portão, fonte e gramado dos amigos): de 40 a 50 créditos.
+2. Pet shop, Nina e treino: uns 30.
 3. Trilha e mirante: uns 30.
-4. Banco e piquenique: uns 20.
-5. Cada espaço novo, quando ele quiser: uns 20.
+4. Piquenique: uns 10. Cada espaço novo, quando ele quiser: uns 20.
 
 Conferido em Chrome no tamanho de celular (390×844 e 360×640): toque em lugar e em placa, arrasto, pinça, troca de
-ideia e passagem dos capítulos. Fluidez no iPhone não medida.
+ideia e os botões Primeira tela e Praça toda. Fluidez no iPhone não medida.

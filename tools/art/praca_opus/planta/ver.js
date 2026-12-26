@@ -12,9 +12,9 @@ const { chromium } = require("playwright"), http = require("http"), fs = require
   const foto = async n => { await pg.screenshot({ path: path.join(saida, n + ".jpg"), type: "jpeg", quality: 88 }); };
   const passo = (dt, n) => pg.evaluate(([dt, n]) => __planta.passo(dt, n), [dt, n]);
   const toque = async (x, y) => { await pg.touchscreen.tap(x, y); };
-  await passo(.05, 4); await foto("a_tudo");
+  await passo(.05, 4); await foto("a_abertura");
   const cena = (process.argv[5] || "").split(",").filter(Boolean);
-  for (const id of cena) { if (/^\d+$/.test(id)) { await pg.evaluate(n => { __planta.escolher(null); __planta.capitulo(n); }, +id); } else await pg.evaluate(i => { __planta.capitulo(24); __planta.escolher(i); }, id); await pg.evaluate(() => { __planta.passo(.05, 2); }); await passo(.05, 30); await foto("c_" + id); }
+  for (const id of cena) { await pg.evaluate(i => i === "toda" || i === "primeira" ? __planta.verModo(i) : __planta.escolher(i), id); await pg.evaluate(() => __planta.passo(.05, 2)); await passo(.05, 40); await foto("c_" + id); }
   if (process.argv[6]) await require(path.resolve(process.argv[6]))({ pg, passo, foto, toque });
   await b.close(); sv.close();
 })();

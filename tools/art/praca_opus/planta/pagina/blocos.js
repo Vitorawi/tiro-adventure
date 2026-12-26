@@ -3,7 +3,6 @@
 const COR = { pedra: "#f2cf9c", pedra2: "#e2ad79", escuro: "#97828a", agua: "#38bfc0", mad: "#b9733c", mad2: "#8f5530", ferro: "#4c4454",
   grama: "#b5b254", folha: "#8f9d42", folha2: "#748b3b", am: "#fbc938", tronco: "#7a4b33", rosa: "#ee8fa0", lil: "#b48ad6", br: "#fff1d8",
   verm: "#d9553f", azul: "#5aa3c9", telha: "#cf6a43", luz: "#ffe39a", terra: "#b98552" };
-const P = 480; // tamanho de uma quadra
 
 let semente = 7;
 const sorte = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
@@ -54,9 +53,9 @@ function flores(o, x, z, w, d, cor, h = 16) {
   o.caixa(w, h, d, COR.pedra2, x, h / 2, z).caixa(w - 14, 6, d - 14, COR.folha2, x, h, z);
   for (let i = 0; i < w * d / 260; i++) o.bola(8 + sorte() * 5, i % 4 ? cor : COR.br, x + (sorte() - .5) * (w - 22), h + 8 + sorte() * 7, z + (sorte() - .5) * (d - 22));
 }
-function gramado(o, w = 370, d = 370, cor = COR.grama) {
-  o.caixa(w + 14, 6, d + 14, COR.pedra2, 0, 3, 0).caixa(w, 8, d, cor, 0, 5, 0);
-  for (let i = 0; i < 26; i++) { const x = (sorte() - .5) * (w - 30), z = (sorte() - .5) * (d - 30); o.por(new T.ConeGeometry(4, 9, 4), COR.folha, x, 12, z); if (i % 5 == 0) o.bola(4.5, [COR.br, COR.rosa, COR.am][i % 3], x + 12, 13, z); }
+// Gramado aberto: o chão da praça já é grama, então aqui só entram tufos e florzinhas, sem moldura.
+function gramado(o, w = 370, d = 370) {
+  for (let i = 0; i < 20; i++) { const x = (sorte() - .5) * w, z = (sorte() - .5) * d; o.por(new T.ConeGeometry(4, 10, 4), COR.folha, x, 12, z); if (i % 5 == 0) o.bola(4.5, [COR.br, COR.rosa, COR.am][i % 3], x + 12, 13, z); }
 }
 function disco(r, cor, x, y, z) { const m = new T.Mesh(new T.CircleGeometry(r, 48), cor); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; return m; }
 const AGUA = new T.MeshLambertMaterial({ color: COR.agua, emissive: "#0c5a63" });
@@ -92,7 +91,7 @@ const MODELO = {
     o.torno([[112, 0], [112, 10], [104, 14], [104, 32], [113, 36], [113, 44], [94, 44], [94, 20]], COR.pedra2, 0, 0);
     o.torno([[27, 34], [27, 50], [15, 56], [13, 78], [22, 92], [11, 98], [15, 102], [44, 118], [52, 130], [52, 134], [43, 134], [38, 126]], COR.pedra2, 0, 0);
     o.torno([[12, 128], [8, 146], [22, 154], [22, 158], [7, 160], [7, 164]], COR.pedra2, 0, 0).bola(11, COR.pedra2, 0, 174, 0);
-    banco(o, -20, -205, 0); poste(o, 200, -200); poste(o, -200, 200); flores(o, 205, 40, 44, 130, COR.rosa); flores(o, 40, 205, 130, 44, COR.lil);
+    banco(o, -20, -205, 0); poste(o, 215, -215); poste(o, -215, 215); flores(o, -205, -10, 44, 120, COR.rosa);
     g.add(o.malha(), disco(95, AGUA, 0, 37, 0), disco(44, AGUA, 0, 130, 0));
     const an = [arvore(g, -190, -150, 1.05, COR.am, 130)];
     an.push(nuvem(g, new T.IcosahedronGeometry(3.4, 0), "#e6fdff", 150, (h, i, t) => { const j = i % 15, u = (t * .85 + i / 150 * 10) % 1, a = j / 15 * 6.283; const r = 48 + u * 32; h.position.set(Math.cos(a) * r, 134 + 26 * u - 122 * u * u, Math.sin(a) * r); h.scale.setScalar(1.1 - u * .35); }));
@@ -103,29 +102,22 @@ const MODELO = {
   portao(g) {
     const o = new Obra(), z = 212;
     for (const x of [-92, 92]) { o.caixa(40, 128, 40, COR.pedra2, x, 64, z).caixa(52, 12, 52, COR.pedra, x, 132, z).bola(17, COR.pedra2, x, 152, z); }
-    for (const l of [-1, 1]) { o.caixa(100, 30, 22, COR.pedra2, l * 176, 15, z).caixa(106, 7, 28, COR.pedra, l * 176, 33, z); flores(o, l * 165, 150, 110, 50, l < 0 ? COR.rosa : COR.am); }
-    for (let i = 0; i < 9; i++) o.caixa(30, 3, 30, i % 2 ? COR.escuro : COR.br, 0, 1, -200 + i * 46, .785);
+    for (const l of [-1, 1]) flores(o, l * 168, 168, 100, 44, l < 0 ? COR.rosa : COR.am);
     g.add(o.malha());
     const folhas = [-1, 1].map(l => { const p = new T.Group(); p.position.set(l * 72, 0, z); const f = new Obra(); for (let i = 0; i < 6; i++) f.caixa(4, 84 - i * 4, 4, COR.ferro, -l * (6 + i * 12), 48 - i * 2, 0); f.caixa(66, 5, 5, COR.ferro, -l * 35, 22, 0).caixa(66, 5, 5, COR.ferro, -l * 35, 62, 0); p.add(f.malha()); g.add(p); return p; });
-    return [arvore(g, -170, -90, .8, COR.folha), t => folhas.forEach((p, i) => p.rotation.y = (i ? -1 : 1) * (-1.15 + Math.sin(t * .8 + i) * .05)), bandeiras(g, new T.Vector3(-92, 150, z), new T.Vector3(92, 150, z), 7, 14)];
-  },
-  nina(g) {
-    const o = new Obra(); gramado(o, 380, 380);
-    o.caixa(210, 4, 150, COR.lil, -10, 11, 20).caixa(186, 4, 126, COR.br, -10, 12.5, 20).caixa(160, 4, 100, COR.lil, -10, 14, 20);
-    for (let i = 0; i < 4; i++) o.por(new T.ConeGeometry(11, 32, 12), COR.telha, 130, 25, -120 + i * 60).cil(7, 8, 6, COR.br, 130, 24, -120 + i * 60);
-    o.caixa(6, 70, 6, COR.mad, -120, 44, -120).caixa(6, 70, 6, COR.mad, -40, 44, -120);
-    g.add(o.malha());
-    const arco = new T.Mesh(new T.TorusGeometry(34, 5, 8, 28), lisa(COR.verm)); arco.position.set(-80, 62, -120); arco.castShadow = true; g.add(arco);
-    return [arvore(g, -150, -160, .8, COR.rosa), arvore(g, -160, 140, .62, COR.folha), t => arco.rotation.y = Math.sin(t * 1.3) * .3, { cao: "tiro_proud", x: -10, z: 24, pula: 1, h: 62 }];
+    return [t => folhas.forEach((p, i) => p.rotation.y = (i ? -1 : 1) * (-1.15 + Math.sin(t * .8 + i) * .05)), bandeiras(g, new T.Vector3(-92, 150, z), new T.Vector3(92, 150, z), 7, 14)];
   },
   amigos(g) {
-    const o = new Obra(); gramado(o, 390, 390, "#c0ba58");
-    for (const [x, z] of [[150, -140], [172, -120], [150, -105]]) o.cil(13, 10, 9, COR.azul, x, 13, z, 16).cil(10, 10, 2, COR.terra, x, 18, z, 16);
-    flores(o, -165, 60, 30, 200, COR.am, 12);
+    const o = new Obra(); gramado(o, 340, 300);
+    o.cil(14, 11, 9, COR.azul, 150, 13, 80, 16).cil(11, 11, 2, COR.terra, 150, 18, 80, 16);
+    // o cantinho da Nina: um arco e dois cones na beirada
+    for (const x of [92, 160]) o.caixa(6, 62, 6, COR.mad, x, 38, -120);
+    for (const z of [-60, -10]) o.por(new T.ConeGeometry(11, 32, 12), COR.telha, 165, 25, z).cil(7, 8, 6, COR.br, 165, 24, z);
     g.add(o.malha());
+    const arco = new T.Mesh(new T.TorusGeometry(31, 5, 8, 28), lisa(COR.verm)); arco.position.set(126, 58, -120); arco.castShadow = true; g.add(arco);
     const bola = new T.Mesh(new T.IcosahedronGeometry(11, 2), lisa(COR.verm)); bola.castShadow = true; g.add(bola);
-    return [arvore(g, -150, -150, .9, COR.folha), t => { const u = t * .9; bola.position.set(Math.cos(u + .5) * 105, 20 + Math.abs(Math.sin(t * 4.2)) * 26, Math.sin(u + .5) * 95); bola.rotation.x = t * 5; },
-      { cao: "pipoca", x: 0, z: 0, rx: 105, rz: 95, v: .9, f: 0 }, { cao: "fred", rx: 105, rz: 95, x: 0, z: 0, v: .9, f: -.55 }, { cao: "mel_sit", x: 110, z: 130 }, { cao: "nuvem_sit", x: -90, z: 145, vira: 1 }];
+    return [t => { const u = t * .9; bola.position.set(-10 + Math.cos(u + .5) * 95, 20 + Math.abs(Math.sin(t * 4.2)) * 26, 10 + Math.sin(u + .5) * 85); bola.rotation.x = t * 5; arco.rotation.y = Math.sin(t * 1.3) * .3; },
+      { cao: "pipoca", x: -10, z: 10, rx: 95, rz: 85, v: .9, f: 0, h: 64 }, { cao: "fred", rx: 95, rz: 85, x: -10, z: 10, v: .9, f: -.6, h: 64 }, { cao: "mel_sit", x: 70, z: 135, h: 64 }];
   },
   pet(g) {
     const o = new Obra(); gramado(o, 380, 380, "#c2ab5c");
@@ -162,15 +154,6 @@ const MODELO = {
     const flor = new Obra(); flores(flor, 150, 150, 70, 60, COR.am); flores(flor, -160, 150, 60, 60, COR.rosa); g.add(flor.malha());
     return [t => luneta.rotation.y = Math.sin(t * .4) * .6, bandeiras(g, new T.Vector3(-160, 160, -20), new T.Vector3(110, 160, -70), 9, 20), arvore(g, 165, -150, .8, COR.am)];
   },
-  banco(g) {
-    const o = new Obra();
-    o.cil(160, 164, 6, COR.pedra2, 0, 3, 0, 40).cil(148, 148, 8, "#f8dcae", 0, 4, 0, 40);
-    banco(o, -30, -30, .785, 1.35); poste(o, 95, -95); flores(o, -190, 40, 40, 210, COR.am); flores(o, 40, -190, 210, 40, COR.rosa);
-    o.caixa(40, 6, 30, COR.verm, -14, 44, -44, .785);
-    o.cil(16, 12, 12, COR.azul, 60, 14, 60, 18);
-    g.add(o.malha());
-    return [arvore(g, -120, -120, 1, "#a7a944"), { cao: "bolota_sit", x: 30, z: 40, h: 44 }];
-  },
   piquenique(g) {
     const o = new Obra(); gramado(o, 385, 385);
     for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) o.caixa(26, 2.4, 26, (i + j) % 2 ? COR.br : COR.verm, -78 + i * 26, 11, -78 + j * 26);
@@ -180,7 +163,7 @@ const MODELO = {
     return [bandeiras(g, new T.Vector3(-150, 144, -120), new T.Vector3(150, 144, -120), 11, 24), arvore(g, -155, 150, .75, COR.folha), { cao: "pacoca_sit", x: 112, z: 20, vira: 1 }, { cao: "pipoca_sit", x: -20, z: 112 }];
   },
   // ---------- ideias para os espaços livres ----------
-  livre(g, k) { const o = new Obra(); gramado(o, 385, 385); g.add(o.malha()); return [arvore(g, -110, -110, .95, k % 2 ? COR.folha : "#a7a944"), arvore(g, 90, -140, .7, COR.folha2), arvore(g, -140, 80, .62, "#a7a944")]; },
+  vazio(g) { const o = new Obra(); gramado(o, 300, 300); g.add(o.malha()); return [arvore(g, -90, -90, .9, "#a7a944")]; },
   parquinho(g, _, estado) {
     const o = new Obra(); gramado(o, 385, 385); o.cil(150, 150, 5, "#f0d08c", 0, 9, 0, 36);
     for (const x of [-140, 40]) for (const l of [-1, 1]) o.cil(5, 6, 172, COR.verm, x, 90, -80 + l * 26, 9, 0, 0, -l * .3);
@@ -192,7 +175,7 @@ const MODELO = {
     // pêndulo de verdade: o toque soma velocidade, o atrito gasta
     const a = [.5, -.3], v = [0, 0]; estado.empurra = () => { v[0] += 2.4; v[1] += 1.8; };
     return [(t, dt) => { ass.forEach((p, i) => { v[i] += (-6.2 * Math.sin(a[i]) - v[i] * .1) * dt; if (Math.abs(a[i]) < .06 && Math.abs(v[i]) < .9) v[i] += Math.sign(v[i] || 1) * .5; a[i] = Math.max(-1.1, Math.min(1.1, a[i] + v[i] * dt)); p.rotation.x = a[i]; }); tab.rotation.z = estado.tabua = Math.sin(t * 1.6) * .2; },
-      arvore(g, 150, -150, .8, COR.am), { cao: "tiro_proud", x: -38, z: 100, y: () => 40 - Math.sin(estado.tabua) * 78, h: 52 }, { cao: "mel_sit", x: 118, z: 100, y: () => 40 + Math.sin(estado.tabua) * 78, h: 48, vira: 1 }];
+      arvore(g, -165, -165, .8, COR.am), { cao: "tiro_proud", x: -38, z: 100, y: () => 40 - Math.sin(estado.tabua) * 78, h: 52 }, { cao: "mel_sit", x: 118, z: 100, y: () => 40 + Math.sin(estado.tabua) * 78, h: 48, vira: 1 }];
   },
   laguinho(g) {
     const o = new Obra(); gramado(o, 390, 390);
