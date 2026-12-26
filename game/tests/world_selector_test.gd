@@ -1,5 +1,5 @@
 extends SceneTree
-## Lista real de cinco destinos, toque único, bloqueios e viagem com o painel esperando a nuvem.
+## O mapa vivo de verdade: cinco lugares, toque único, trancados que explicam no balão e viagem com o painel esperando a nuvem.
 
 var failures: int = 0
 var main: Control
@@ -64,8 +64,11 @@ func _run() -> void:
 	worlds.call("show_map")
 	await frames()
 	var locked_card: Button = worlds.find_child("WorldCard_village", true, false)
-	check(locked_card.visible and locked_card.disabled and locked_card.find_child("WorldLock", true, false).visible, "village: trancada com cadeado no capítulo 12")
-	check(str(locked_card.find_child("WorldHint", true, false).get("text")) == "Depois que o Tiro virar Aventureiro", "village: dica do Aventureiro")
+	check(locked_card.visible and locked_card.disabled and (locked_card.find_child("WorldLock", true, false) as Control).visible, "village: trancada com cadeado no capítulo 12")
+	locked_card.emit_signal("locked_pressed", "village")
+	await frames()
+	check(_balloon().visible and _words() == "Depois que o Tiro virar Aventureiro", "village: o balão explica (%s)" % _words())
+	check(not _go().visible, "village: sem Ir, porque ainda não há o que fazer")
 	for world: String in ["park", "nature"]:
 		var card: Button = worlds.find_child("WorldCard_" + world, true, false)
 		check(card.visible and card.disabled, world + ": visível e trancada até a coleira/trilha")
@@ -74,8 +77,12 @@ func _run() -> void:
 	state.call("_changed")
 	await frames()
 	check(not (worlds.find_child("WorldCard_park", true, false) as Button).disabled and (worlds.find_child("WorldCard_nature", true, false) as Button).disabled and locked_card.disabled, "depois do passo 2 só a Praça entra")
-	locked_card.pressed.emit()
-	check(worlds.get("current_world") == "house", "village: cartão fechado não permite viajar")
+	locked_card.emit_signal("locked_pressed", "village")
+	await frames()
+	check(worlds.get("current_world") == "house" and worlds.call("is_map_open"), "village: lugar fechado não permite viajar")
+	(worlds.find_child("WorldCard_nature", true, false) as Node).emit_signal("locked_pressed", "nature")
+	await frames()
+	check(_balloon().get("world_id") == "nature", "tocar em outro lugar trancado leva o balão para ele")
 	await _check_list("chapter12")
 	state.call("dev_unlock_everything")
 	state.call("_mark_all_seen")
@@ -96,25 +103,34 @@ func _run() -> void:
 	check(worlds.get("current_world") == "farm" and not worlds.call("is_map_open"), "Aba retoma o último mundo da sessão")
 	worlds.call("show_map")
 	await frames()
-	check(farm.find_child("CurrentWorld", true, false).visible, "lista identifica o mundo atual com Aqui")
+	check(farm.get("here") == true and (worlds.find_child("WorldCard_house", true, false) as Node).get("here") == false, "o nome do lugar atual fica dourado")
 	await _check_list("open")
-	await _tap(selector.global_position + Vector2(3, 80))
-	check(not worlds.call("is_map_open"), "toque no fundo fecha a lista")
+	await _tap(selector.global_position + Vector2(selector.size.x / 2.0, 90))
+	check(worlds.call("is_map_open"), "toque na paisagem não fecha o mapa")
+	(selector.find_child("CloseSelector", true, false) as Button).pressed.emit()
+	await frames()
+	check(not worlds.call("is_map_open"), "Voltar fecha o mapa")
 	check((main.find_child("World_farm", true, false) as Node).is_processing_input(), "Fechar restaura pinça da sala")
 	worlds.call("show_map")
-	selector.find_child("CloseSelector", true, false).pressed.emit()
-	check(not worlds.call("is_map_open"), "X também fecha")
+	await frames()
+	selector.call("_unhandled_key_input", InputEventKey.new())
+	check(worlds.call("is_map_open"), "outra tecla não fecha")
+	worlds.call("close_map")
+	await frames()
+	check(not worlds.call("is_map_open"), "a aba também fecha o mapa")
 	# O Ir funciona imediato em movimento reduzido, preservando a seta e o atraso do painel.
 	root.get_node("Events").emit_signal("world_requested", "village", "market")
 	check(worlds.get("current_world") == "village", "Ir troca imediatamente com movimento reduzido")
 	await create_timer(1.1).timeout
-	check(main.get_node("Sheet").call("is_open") or (load("res://scripts/ui/frame_panel.gd") as GDScript).call("current") != null, "Ir abre a feira após apontar")  # a banca é painel desde 05/12
+	var stall: GDScript = load("res://scripts/ui/market_stall.gd")
+	check(stall.call("current") != null, "Ir abre a banca após apontar")
+	stall.call("close_current")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	# Com movimento ligado, a troca só ocorre coberta e o destino espera o final.
 	Motion.reduced = false
 	root.get_node("Events").emit_signal("world_requested", "farm", "workbench")
 	check(worlds.get("current_world") == "village", "Mundo anterior permanece durante a entrada das nuvens")
-	await create_timer(0.28).timeout
+	await create_timer(0.42).timeout
 	check(worlds.get("current_world") == "farm", "Mundo troca sob a nuvem")
 	check(not main.get_node("Sheet").call("is_open"), "Painel espera as nuvens")
 	var tray_script: Script = load("res://scripts/ui/action_tray.gd")
@@ -168,37 +184,40 @@ func _check_list(phase: String) -> void:
 	for viewport: Vector2i in [Vector2i(360, 640), Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await frames()
-		var panel: Control = selector.find_child("WorldListPanel", true, false)
-		var list: Control = selector.find_child("WorldList", true, false)
-		check(list.get_child_count() == 5, "cinco mundos juntos")
-		check(panel.get_global_rect().position.y >= 64 and panel.get_global_rect().end.y <= main.get_node("Layout/TabBar").global_position.y, "lista entre HUD e abas em %s" % viewport)
+		var screen := Rect2(Vector2.ZERO, main.size)
+		var tabs_top: float = main.get_node("Layout/TabBar").global_position.y
+		var cards: Array[Node] = selector.find_children("WorldCard_*", "Button", true, false)
+		check(cards.size() == 5, "cinco lugares num mapa só")
 		var expected := 2 if phase == "locked" else 5
-		var visible_rows: Array[Control] = []
-		for row: Control in list.get_children():
-			if row.visible:
-				visible_rows.append(row)
-		check(visible_rows.size() == expected, "%d destinos visíveis na fase %s" % [expected, phase])
-		for row: Control in visible_rows:
-			check(row.is_visible_in_tree() and panel.get_global_rect().encloses(row.get_global_rect()), "destino inteiro visível em %s: %s" % [viewport, row.name])
-			check(row.size.y >= 64, "alvo de toque grande")
-			var hint: Control = row.get_node("WorldHint")
-			if hint.visible: check(row.get_global_rect().encloses(hint.get_global_rect()), "bloqueio cabe na linha: " + row.name)
-		var first: Control = visible_rows[0]
-		var second: Control = visible_rows[1]
-		var last: Control = visible_rows[expected - 1]
-		check(is_equal_approx(first.position.y, second.position.y) and second.position.x > first.position.x, "cartões em duas colunas")
-		if expected == 5:
-			check(last.size.x > first.size.x * 1.9, "último cartão (Natureza) ocupa as duas colunas")
-		else:
-			check(last.size.x < first.size.x * 1.1, "Casa e Sítio ficam em cartões quadrados")
-		check(selector.find_children("*", "ScrollContainer", true, false).is_empty(), "todos os destinos dispensam rolagem")
-		if "--list-shots" in OS.get_cmdline_user_args():
-			_hide_modals()
-			(main.get("_toast") as Control).hide()
-			var folder := ProjectSettings.globalize_path("res://../build/screenshots/world_list")
-			DirAccess.make_dir_recursive_absolute(folder)
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png(folder.path_join("%s_%dx%d.png" % [phase, viewport.x, viewport.y]))
+		var shown: Array[Control] = []
+		for card: Control in cards:
+			if card.visible:
+				shown.append(card)
+		check(shown.size() == expected, "%d lugares visíveis na fase %s" % [expected, phase])
+		for card: Control in shown:
+			var rect := card.get_global_rect()
+			check(screen.grow(12.0).encloses(rect) and rect.position.y >= 60.0 and rect.end.y <= tabs_top + 4.0, "lugar inteiro entre o alto e as abas em %s: %s %s" % [viewport, card.name, rect])
+			check(rect.size.x >= 64.0 and rect.size.y >= 64.0, "alvo de toque grande")
+			for other: Control in shown:
+				if other != card:
+					check(not other.get_global_rect().has_point(rect.get_center()), "%s: o meio dele é só dele (%s)" % [card.name, other.name])
+		for notice: Control in selector.find_children("Notice_*", "Button", true, false):
+			if notice.visible:
+				check(screen.encloses(notice.get_global_rect().grow(-6.0)), "aviso cabe na tela em %s: %s" % [viewport, notice.name])
+		check((selector.find_child("CloseSelector", true, false) as Control).get_global_rect().size.y >= 44.0, "Voltar tem alvo de 44")
+		check(selector.find_children("*", "ScrollContainer", true, false).is_empty(), "o mapa inteiro cabe sem rolagem")
+
+
+func _balloon() -> Control:
+	return selector.get("_balloon")
+
+
+func _words() -> String:
+	return str(_balloon().find_child("WorldHint", true, false).get("text"))
+
+
+func _go() -> Control:
+	return _balloon().find_child("WorldGo", true, false)
 
 
 func _hide_modals() -> void:
