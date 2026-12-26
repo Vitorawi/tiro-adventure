@@ -59,6 +59,7 @@ func _apply() -> void:
 	ink.set_shader_parameter("turn", float(turn))
 	ink.set_shader_parameter("faint", faint)
 	ink.set_shader_parameter("cols", float(cols))
+	ink.set_shader_parameter("solid", window.has_area())
 	if window.has_area():
 		ink.set_shader_parameter("window", Vector4(window.position.x, window.position.y, window.end.x, window.end.y))
 		ink.set_shader_parameter("soft", soft)

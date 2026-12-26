@@ -69,6 +69,12 @@ func layout(wide: float, low: float) -> void:
 	_line.position.x = _glow.shift
 
 
+## Com o livro aberto, a parede atrás dele não aparece: só é pintada até `y`. 0 = inteira.
+func trim(y: float) -> void:
+	clip_contents = y > 0.0
+	size.y = y if y > 0.0 else _glow.size.y
+
+
 func _process(delta: float) -> void:
 	if Motion.reduced or not is_visible_in_tree():
 		return

@@ -335,13 +335,26 @@ func _build_table(y: float) -> void:
 	soft.shadow_color = Color8(70, 30, 8, 115)
 	soft.shadow_size = 12
 	soft.shadow_offset = Vector2(0, -6)
-	var wood := NotebookKit.fill(_table, NotebookKit.art("table.webp"), Rect2(), "TableWood")
+	_planks(_table, Vector2.ZERO, "TableWood")
+	# com a caixa no lugar, só estes três pedaços da mesa aparecem: em volta do livro e nas duas beiradas da caixa
+	var edges := NotebookKit.group(_table, "TableEdges")
+	var low := _tray_y + 34.0 - y
+	var side := over + 28.0
+	for box: Rect2 in [Rect2(0, 0, _v.x, low), Rect2(0, low, side, _v.y - low), Rect2(_v.x - side, low, side, _v.y - low)]:
+		var cut := NotebookKit.group(edges, "Edge", box)
+		cut.clip_contents = true
+		_planks(cut, -box.position, "Wood")
+	var lip := NotebookKit.fill(_table, NotebookKit.fade("lip", [Color(1.0, 0.79, 0.54, 0.75), Color(1.0, 0.79, 0.54, 0.0)] as Array[Color], [0.0, 1.0] as Array[float], Vector2(0, 0), Vector2(0, 1)), Rect2(0, 0, _v.x, 7), "TableLip")
+	lip.stretch_mode = TextureRect.STRETCH_SCALE
+
+
+## As tábuas da mesa, emendadas até embaixo.
+func _planks(host: Node, at: Vector2, node_name: String) -> void:
+	var wood := NotebookKit.fill(host, NotebookKit.art("table.webp"), Rect2(at, Vector2.ZERO), node_name)
 	var k := _v.x / 800.0
 	wood.stretch_mode = TextureRect.STRETCH_TILE
 	wood.size = Vector2(800, (_v.y + 40.0) / k)
 	wood.scale = Vector2.ONE * k
-	var lip := NotebookKit.fill(_table, NotebookKit.fade("lip", [Color(1.0, 0.79, 0.54, 0.75), Color(1.0, 0.79, 0.54, 0.0)] as Array[Color], [0.0, 1.0] as Array[float], Vector2(0, 0), Vector2(0, 1)), Rect2(0, 0, _v.x, 7), "TableLip")
-	lip.stretch_mode = TextureRect.STRETCH_SCALE
 
 
 ## O toque no Tiro. O pedaço de cima, à direita, é do primeiro bilhete pendurado: ele fica na frente.
@@ -415,6 +428,11 @@ func _pose_open(p: float) -> void:
 	book.position.x = 1.0 - 89.5 * (1.0 - p)
 	reader.position.x = 6.0 + (180.0 - 6.0 - _side / 2.0) * (1.0 - p)
 	book.set_open(p)
+	# com o livro aberto e a caixa no lugar, a mesa atrás dela e a parede atrás do livro não aparecem: não são pintadas
+	var still := p >= 1.0
+	_table.get_node("TableWood").visible = not still
+	_table.get_node("TableEdges").visible = still
+	room.trim(_table.position.y + 12.0 if still else 0.0)
 
 
 func _enter() -> void:
