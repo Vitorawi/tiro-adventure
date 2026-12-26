@@ -6,10 +6,65 @@ estilo de desenho que o jogo já usa, casado com o que fica em cima dele (as pla
 ficaram bonitas, mas descasadas do mapa). Manter o que a Praça já tem e deixar espaços livres para
 ela crescer depois, como no Sítio. O Sítio só vem depois de ele aprovar a Praça.
 
-**Estado (26/12/2026): só o protótipo tocável, na TERCEIRA versão (praça pintada inteira com vida por cima), esperando a opinião dele. Nada entrou no jogo.**
+**Estado (26/12/2026): só o protótipo tocável, na QUARTA versão: um pedaço pequeno da praça feito por partes (chão pintado sozinho em alta resolução, cada coisa em pé como peça solta, nada pintado parado), esperando a opinião dele. Nada entrou no jogo.**
 
 - Protótipo tocável (privado dele): https://claude.ai/artifact/TUeiy8K7CTMbSg4eZ7dhjp
-- Fotos: `praca_profissional.jpg` (versão atual). `praca_por_do_sol.jpg` é da segunda versão; `praca_viva.jpg` e `praca_viva_noite.jpg`, da primeira.
+- Vídeo e foto da versão atual: `praca_por_partes.mp4` e `praca_por_partes.jpg` (pasta do projeto, `praca/`). `praca_profissional.jpg` é da terceira versão; `praca_por_do_sol.jpg`, da segunda; `praca_viva.jpg` e `praca_viva_noite.jpg`, da primeira.
+- A seção logo abaixo ("quarta versão") vale sobre tudo o que o resto deste arquivo diz de método, planta e arte.
+
+## O que o Vitor disse da terceira versão (26/12/2026) e a quarta versão: "palco, não quadro"
+
+"Ela não ficou tão bom não. Tem que botar o menos possível de personagem de prédio, porque se eles ficarem parados
+fica muito estranho. Se tiver alguma coisa, ela tem que ser dinâmica. Não pode ser algo chumbado, que senão ficou
+horrível. E a resolução também tá bem ruim. A qualidade não tá casando bem. Talvez tenha que fazer por partes, ou uma
+imagem em alta resolução. Mas você tem que botar um pouco menos coisa. Por exemplo, esses cachorros não tem condição.
+Eles vão ficar bloqueados lá."
+
+O que isso ensina, para a Praça e para qualquer mapa daqui em diante:
+
+1. **Nada vivo pintado.** Gente, cachorro e bicho desenhados na pintura ficam congelados e estragam o resto. Quem
+   aparece no mapa é personagem de verdade, que anda (Tiro, Nina, amigos), ou não aparece.
+2. **Pouco prédio.** Construção só a que tem função no jogo, e como peça própria. Nada de fachada de enfeite.
+3. **Nitidez de verdade.** A pintura única de 3648 px, espalhada pela praça inteira, dava menos de 2 px de desenho por
+   ponto do celular com a câmera perto. Agora o chão tem 4,76 px por unidade do mundo, e cada peça vem na mesma medida.
+4. **Menos coisa, com mais acabamento.** Poucos elementos, todos com sombra própria, luz do mesmo sol e movimento.
+
+**O método novo (o mesmo que o motor do jogo já usa nas salas):**
+
+- **Chão pintado sozinho** (`arte/fonte/h_chao`, 2352 × 3520, fundo transparente): gramado, calçada de pedra com a
+  estrela da rotunda, canteiros de flores, laguinho com vitórias-régias e um lote livre de terra. Sem nada em pé.
+- **Tudo que fica em pé é peça solta** (`arte/fonte/i_pecas`, uma folha de 3648 × 2272): duas árvores grandes
+  (sombra e ipê-amarelo), ipê-rosa, fonte, poste com cesta de flores, banco, bebedouro de pássaros e hortênsia.
+  Cada peça é ordenada por Y junto com quem anda (o Tiro passa atrás e na frente) e tem a própria sombra projetada.
+- **A vida é toda de coisas que se mexem:** copas e hortênsias balançando em fatias com rajadas de vento, pétalas e
+  folhas caindo, flores dos canteiros ondulando, água da fonte (jatos, respingos, anéis e névoa), laguinho (faixa de
+  luz, cinco carpas, anéis, duas libélulas), três pássaros que pousam no gramado, nos bancos, no bebedouro e na fonte
+  e fogem do toque, oito borboletas, bandeirinhas entre os postes, sol com raios e poeira dourada, vaga-lumes e luz dos
+  postes à noite, o Tiro bebê quadro a quadro passeando, sentando, farejando e latindo, e o lote livre com o
+  tracejado andando e o "+" balançando. Tocar em cada coisa mostra o nome e faz ela reagir.
+- A página desenha na nitidez do aparelho (até 3×), sem baixar a resolução para ganhar fluidez.
+
+Nesta rodada foi feito **só um pedaço** (rotunda, canteiros, laguinho e um lote), como o coordenador sugeriu, para
+acertar nitidez e movimento antes de fazer o resto. Gasto: 37 créditos do Scenario (18 do chão + 19 das peças);
+130 no total das quatro versões.
+
+**Como refazer a quarta versão:** fontes em `tools/art/praca_viva/arte/fonte/h_chao.webp` e `i_pecas.webp` (sem
+perda), página em `previa4/src.html`, gerador `ferramentas/montar_v4.py` (recorta as peças, faz sombras e máscaras de
+água, injeta as medidas e grava `previa4/index.html` + `previa4/arte/`):
+
+```
+python3 -I tools/art/praca_viva/ferramentas/montar_v4.py tools/art/praca_viva
+```
+
+Conferência: `ferramentas/ver_v4.js` (dez vistas em 390 × 844), `vivo_v4.js` (toques de verdade com a página
+rodando) e `filme_v4.js` (filme de 22 s quadro a quadro), todos com Playwright sobre um servidor local na pasta
+`previa4/`. A página aceita `window.__manual = true` antes de carregar (para o relógio) e expõe `window.__passo(dt)`
+e `window.__praca`. Conferido só em Chrome no tamanho de celular, sem erro; **iPhone não medido**.
+
+**Para o jogo (só depois do OK dele):** o chão vira o fundo da sala, cada peça vira objeto de `rooms/park.json` com
+`pos` e `footprint` (é exatamente o formato das salas), a água e o vento viram um nó que desenha por cima e um shader
+nas copas, e os lugares que a Praça já tem (portão dos Passeios, Trilha, treino da Nina, pet shop, costura, banco,
+piquenique) entram como peças próprias, uma a uma, cada qual com alguma coisa que se mexe.
 
 ## O que o Vitor disse da primeira versão (26/12/2026)
 

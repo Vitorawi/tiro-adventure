@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');
+(async()=>{
+  const dpr=+process.argv[2]||2;const out=process.argv[3]||'/tmp/p4/out';
+  const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:dpr,hasTouch:true,isMobile:true});
+  const p=await c.newPage();const err=[];p.on('console',m=>{if(m.type()==='error')err.push(m.text());});p.on('pageerror',e=>err.push('PAGE '+e.message));
+  await p.addInitScript(()=>{window.__manual=true;});
+  await p.goto('http://localhost:8741/index.html');
+  await p.waitForFunction(()=>window.__praca&&!document.getElementById('carga'),null,{timeout:30000});
+  await p.waitForTimeout(600);
+  const passo=async(n,dt)=>p.evaluate(([n,dt])=>{for(let i=0;i<n;i++)window.__passo(dt);},[n,dt||1/30]);
+  const vista=async(nome,x,y,z)=>{await p.evaluate(([x,y,z])=>{const c=window.__praca.cam;if(z)c.z=z;c.x=x;c.y=y;window.__praca.limita();},[x,y,z]);await passo(2);await p.screenshot({path:out+'/'+nome+'.jpg',type:'jpeg',quality:88});};
+  const t0=Date.now();await passo(90);const ms=(Date.now()-t0)/90;
+  await p.screenshot({path:out+'/a_abre.jpg',type:'jpeg',quality:88});
+  const info=await p.evaluate(()=>({z:window.__praca.cam.z,x:window.__praca.cam.x,y:window.__praca.cam.y}));
+  await vista('b_fonte',247,150,1.5);
+  await vista('c_arvores',247,90,1.2);
+  await passo(60);await vista('d_canteiros',247,330,1.3);
+  await vista('e_lago',150,560,1.5);
+  await vista('f_lote',360,570,1.4);
+  await vista('g_portao',247,690,1.3);
+  await p.evaluate(()=>window.__praca.rajada(1.4));await passo(40);await vista('h_vento',247,120,1.0);
+  await p.evaluate(()=>window.__praca.noite(1));await passo(60);await vista('i_noite',247,250,0.95);await vista('j_noite_fonte',247,200,1.5);
+  console.log(JSON.stringify({ms_por_quadro:ms,info,err}));
+  await b.close();
+})();
