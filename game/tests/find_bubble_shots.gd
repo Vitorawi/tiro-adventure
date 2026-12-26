@@ -36,6 +36,9 @@ func check(name: String) -> void:
 	if rect.end.y > screen.size.y - 90:
 		failures.append(name + ": balão sobre as abas")
 	for label: Label in card.find_children("*", "Label", true, false):
+		var text_box := label.get_global_rect()
+		if text_box.position.x < rect.position.x + 20.0 or text_box.end.x > rect.end.x - 20.0 or text_box.end.y > rect.end.y - 14.0:
+			failures.append(name + ": texto colado na borda em " + label.name)
 		var font := label.get_theme_font("font")
 		var px := label.get_theme_font_size("font_size")
 		var lines := maxi(1, label.get_line_count())

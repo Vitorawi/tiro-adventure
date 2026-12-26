@@ -2916,7 +2916,7 @@ func _dig_find() -> void:
 	var icons: Array[Texture2D] = []
 	var first: Array = result.new
 	for id: String in first + (reward.get("items", {}) as Dictionary).keys().filter(func(id: String) -> bool: return id not in first):
-		icons.append(Database.item_icon(id))
+		icons.append(FindBubble.picture(id))
 	if int(result.coins) > 0:
 		icons.append(UiKit.ui_icon("coin"))
 	if icons.is_empty():

@@ -38,11 +38,9 @@ var _next_clod := 0.0
 var _ground := Node2D.new()
 var _mound := Sprite2D.new()
 var _front := Node2D.new()
-var _rays: Texture2D
 
 
 func _ready() -> void:
-	_rays = load("res://assets/sprites/ui/fx/rays.png")
 	add_child(_ground)
 	_ground.draw.connect(_draw_ground)
 	_mound.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -250,15 +248,13 @@ func _draw_front() -> void:
 	_front.draw_set_transform(Vector2.ZERO)
 
 
-## O achado sobe do buraco, cresce e fica um instante no alto, com os raios girando atrás.
+## O achado sobe do buraco, cresce e fica um instante no alto, com uma luz branca e brilhos em volta
+## (raios amarelos aqui viram um girassol).
 func _draw_find() -> void:
 	var u := clampf(_at / 0.42, 0.0, 1.0)
 	var at := _item_at(u) + Vector2(0.0, sin(_time * 4.0) * 1.5)
 	var grow := 0.35 + 0.65 * u + 0.22 * sin(u * PI)
-	var side := 128.0 * grow
-	Marks.glow(_front, at, Vector2.ONE * 52.0 * grow, Color(Marks.LIGHT, 0.5 * u))
-	_front.draw_set_transform(at, _time * 0.9, Vector2.ONE)
-	_front.draw_texture_rect(_rays, Rect2(-side / 2.0, -side / 2.0, side, side), false, Color(1.0, 0.95, 0.7, 0.9 * u))
+	Marks.glow(_front, at, Vector2.ONE * 46.0 * grow, Color(1.0, 0.99, 0.93, 0.5 * u))
 	var shown := mini(_icons.size(), 3)
 	for i in range(shown - 1, -1, -1):
 		# O principal no meio; os outros aparecem menores, um de cada lado.
