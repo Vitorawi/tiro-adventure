@@ -53,6 +53,7 @@ var _card := Control.new()
 var _header := Control.new()
 var _places := GrowthPlaces.new()
 var _balloon: Balloon
+var _was_ready := false
 var _signature := ""
 var _phase := ""
 var _held: Array[String] = []  # passos feitos que a tela ainda mostra por fazer (carimbam já já)
@@ -203,6 +204,8 @@ func refresh() -> void:
 	if next == _signature:
 		return
 	_signature = next
+	if _can_grow() and lesson == "" and not _was_ready: selected = ""  # o último ficou pronto: o balão sai da frente do Crescer!
+	_was_ready = _can_grow()
 	if _phase != str(info.phase):
 		_phase = str(info.phase)
 		_build_dogs()

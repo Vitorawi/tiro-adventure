@@ -102,7 +102,12 @@ func _run() -> void:
 	_prepare(1, 0)
 	panel = _page()
 	await process_frame
-	check(panel.find_child("GrowthNextAction", true, false) != null and panel.find_child("SilkButton", true, false) == null, "faltando algo: o pedido da vez com o botão dele")
+	check(panel.find_child("SilkButton", true, false) == null, "faltando algo: sem o botão da seda")
+	for req: Dictionary in state.silk_info().requirements:
+		if bool(req.done): continue
+		panel.call("choose", str(req.id))
+		break
+	check(panel.find_child("GrowthNextAction", true, false) != null, "tocar no que falta mostra o botão dele")
 	panel.queue_free()
 	await process_frame
 	# Shader: brilho passa para o material e respeita Menos animação

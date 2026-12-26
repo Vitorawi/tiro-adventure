@@ -534,6 +534,10 @@ func growth_problems() -> Array[String]:
 			if req_id == "" or req_ids.has(req_id):
 				problems.append(id + ": requisito duplicado ou vazio")
 			req_ids[req_id] = true
+			if str(req.get("type", "")) != "given":
+				var seat: Dictionary = growth_places.get("steps", {}).get(id, {}).get(req_id, growth_places.get("steps", {}).get("*", {}).get(req_id, {}))
+				if str(seat.get("name", "")) == "" or not growth_places.get("places", {}).has(str(seat.get("place", ""))):
+					problems.append("%s: pedido %s sem lugar ou nome em growth_places.json" % [id, req_id])
 			if req.has("hook") and not growth.get("hooks", {}).has(str(req.hook)):
 				problems.append(id + ": gancho desconhecido " + str(req.hook))
 			var ref := ""
