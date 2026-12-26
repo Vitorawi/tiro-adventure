@@ -110,3 +110,24 @@ que combina com ele (rua, bosque, mirante). Requisitos, prêmios e capítulos n�
 
 Conferido em Chrome no tamanho de celular (390×844 e 360×640): toque em lugar e em placa, arrasto, pinça, troca de
 ideia e os botões Primeira tela e Praça toda. Fluidez no iPhone não medida.
+
+## Em etapas (combinado em 26/12/2026)
+
+Cada etapa troca um bloco da maquete por arte viva, no mesmo link. Ele vê o desenho e o movimento, experimenta no
+iPhone e só então começa a próxima. Por enquanto sem Nina e sem amigos. Para o jogo só depois do conjunto aprovado.
+
+1. **Ipê e chão** (feita, esperando a opinião dele)
+2. Fonte
+3. Portão
+4. Banco, postes, flores e a noite
+5. Tudo junto, com o Tiro andando na tela inteira
+
+Depois, um por vez: trilha, mirante, pet shop, piquenique. Nina e amigos no fim, andando de verdade.
+
+**Etapa 1.** 17 créditos (58 nesta conversa). Desenhos em `tools/art/praca_opus/fonte/` (`ipe_iso`, `chao_planta`, `grama`,
+`matinhos`), recorte em `planta/preparar_ipe.py`, vida em `planta/pagina/ipe.js`: copa que se dobra no vento, cada cacho
+preso como pêndulo, pétalas que caem, pousam e voam de novo, matinhos, sombra da copa com bolinhas de sol na pedra,
+borboletas. Tocar no ipê sacode; tocar no chão chama o Tiro e levanta as pétalas. A página abre em "O ipê".
+
+Conferido em Chrome no tamanho de celular (390×844 e 360×640), sem erro. A conta do movimento leva meio milésimo de
+segundo por quadro; o desenho no iPhone não foi medido. `ver.js` agora usa sorteio fixo, para as fotos saírem iguais.

@@ -13,39 +13,21 @@ if (r) { r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.sh
 
 const LIVRES = LUGARES.filter(l => l.livre);
 
-// ---------- chão: um terreno só, de grama, com caminhos de pedra pintados por cima ----------
-const LIM = { x0: -1480, x1: 900, z0: -1450, z1: 920 }, cenario = [];
+// ---------- chão: um terreno só; a grama e a pedra vêm de ipe.js ----------
+const cenario = [];
 {
   const beira = [[900, 920], [900, -430], [-120, -1450], [-1100, -1450], [-1480, -1070], [-1480, -150], [-410, 920]], f = new T.Shape();
   beira.forEach((a, n) => { const q = beira[(n + 1) % beira.length], w = beira[(n + 2) % beira.length], d = Math.hypot(q[0] - a[0], q[1] - a[1]), e = Math.hypot(w[0] - q[0], w[1] - q[1]), R = n === 5 || n === 6 ? 40 : 110;
     const s1 = [q[0] - (q[0] - a[0]) / d * R, q[1] - (q[1] - a[1]) / d * R], s2 = [q[0] + (w[0] - q[0]) / e * R, q[1] + (w[1] - q[1]) / e * R];
     if (n) f.lineTo(s1[0], -s1[1]); else f.moveTo(s1[0], -s1[1]); f.quadraticCurveTo(q[0], -q[1], s2[0], -s2[1]); });
-  const L = 4096, k = L / 2400, novo = () => { const c = document.createElement("canvas"); c.width = c.height = L; const q = c.getContext("2d"); q.setTransform(k, 0, 0, k, -LIM.x0 * k, -LIM.z0 * k); return q; };
-  const g = novo(), c = novo();
-  g.fillStyle = "#cbb968"; g.fillRect(LIM.x0, LIM.z0, 2400, 2400);
-  for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? "rgba(236,205,120,.10)" : "rgba(150,150,70,.09)"; g.beginPath(); g.ellipse(LIM.x0 + sorte() * 2400, LIM.z0 + sorte() * 2400, 60 + sorte() * 150, 40 + sorte() * 90, sorte() * 3, 0, 6.3); g.fill(); }
-  // caminho curvo passando pelos pontos
-  const traco = (q, nomes) => { const v = nomes.map(n => NOS[n]); q.beginPath(); q.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) q.quadraticCurveTo(...v[i], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2); q.lineTo(...v[v.length - 1]); };
-  const larg = n => n === 0 ? 170 : n === 1 ? 90 : 96;
-  c.lineCap = "round"; c.lineJoin = "round";
-  for (const [cor, a] of [[COR.pedra2, 16], [COR.pedra, 0]]) {
-    c.fillStyle = c.strokeStyle = cor; c.beginPath(); c.arc(0, 0, 380 + a / 2, 0, 6.3); c.fill();
-    TRECHOS.slice(0, -1).forEach((t, n) => { c.lineWidth = larg(n) + a; traco(c, n ? t : [...t, "saida"]); c.stroke(); });
-    c.fillRect(495 - a / 2, 760, 170 + a, 160);
-  }
-  // juntas das pedras, só por cima do piso
-  c.globalCompositeOperation = "source-atop"; c.strokeStyle = "rgba(190,125,70,.38)"; c.lineWidth = 2.4;
-  c.beginPath(); for (let q = -1500; q < 950; q += 56) { c.moveTo(q, -1500); c.lineTo(q, 950); c.moveTo(-1500, q); c.lineTo(950, q); } c.stroke();
-  c.fillStyle = COR.pedra; c.beginPath(); c.arc(0, 0, 371, 0, 6.3); c.fill(); c.beginPath();
-  for (let r = 175, n = 0; r < 372; r += 49, n++) { c.moveTo(r, 0); c.arc(0, 0, r, 0, 6.3); const m = Math.round(r / 11) * 2; if (r < 360) for (let i = 0; i < m; i++) { const a = (i + n % 2 / 2) / m * 6.2832; c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * Math.min(371, r + 49), Math.sin(a) * Math.min(371, r + 49)); } } c.stroke();
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c.canvas, 0, 0);
-  const tx = new T.CanvasTexture(g.canvas); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; tx.repeat.set(1 / 2400, 1 / 2400); tx.offset.set(-LIM.x0 / 2400, 1 + LIM.z0 / 2400);
-  const ch = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 44, bevelEnabled: false, curveSegments: 10 }), [new T.MeshLambertMaterial({ map: tx }), lisa(COR.terra)]);
+  const ch = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 44, bevelEnabled: false, curveSegments: 10 }), [matGrama(), lisa(COR.terra)]);
   ch.rotation.x = -Math.PI / 2; ch.position.y = -44; ch.receiveShadow = true; s.add(ch);
+  comSombra(MAT); chaoDeArte(s);
+  const jardim = new T.Group(); jardim.position.set(-300, 0, 90); s.add(jardim); cenario.push(borboletas(jardim, 4, 190, ["#fff4e2", "#f2a0b8", "#ffd35e", "#c9a6e8"]));
   const o = new Obra(), z = 872;
   for (const [x, w] of [[45, 846], [784, 184]]) o.caixa(w, 28, 20, COR.pedra2, x, 14, z).caixa(w + 6, 7, 28, COR.pedra, x, 31, z);
   s.add(o.malha());
-  for (const [x, z, t, c] of [[-1340, -180, 1, COR.folha], [-1120, -130, .8, "#a7a944"], [-820, 150, 1, COR.folha], [-640, 80, .7, COR.am], [-1380, -900, 1.1, COR.folha2], [-760, -1370, .9, COR.folha], [-560, -1330, 1.1, "#a7a944"], [-370, -1380, .8, COR.rosa], [130, -1010, .9, COR.folha], [330, -800, .8, COR.am], [790, -330, 1, COR.folha], [800, 30, .75, COR.rosa], [90, 730, .65, COR.am]]) cenario.push(arvore(s, x, z, t, c));
+  for (const [x, z, t, c] of [[-1340, -180, 1, COR.folha], [-1120, -130, .8, "#a7a944"], [-820, 150, 1, COR.folha], [-640, 80, .7, COR.am], [-1380, -900, 1.1, COR.folha2], [-760, -1370, .9, COR.folha], [-560, -1330, 1.1, "#a7a944"], [-370, -1380, .8, COR.rosa], [130, -1010, .9, COR.folha], [330, -800, .8, COR.am], [790, -330, 1, COR.folha], [800, 30, .75, COR.rosa]]) cenario.push(arvore(s, x, z, t, c));
   const base = new T.Mesh(new T.PlaneGeometry(12000, 12000), new T.MeshLambertMaterial({ color: "#d9c3a0" })); base.rotation.x = -Math.PI / 2; base.position.y = -46; base.receiveShadow = true; s.add(base);
 }
 
@@ -62,11 +44,14 @@ function medir() {
   sobra = $("painel").offsetHeight + 8; zmin = Math.max(.1, Math.min(W / 1960, (H - sobra - 30) / 1900));
 }
 const centroVago = () => (H - sobra) / 2;
-let modo = "primeira";
+let modo = "perto";
 // a tela de abertura: fonte em cima, amigos à direita, portão embaixo
 function primeira() { const [x, y] = naTela(270, 60, 250); alvo.x = x + 20; alvo.y = y + 45; alvo.z = Math.min(W / 850, (H - sobra) / 960); }
+// de perto: a peça da etapa, o ipê com a pedra e a grama em volta
+function perto() { const [x, y] = naTela(-300, 100, 0); alvo.x = x + 14; alvo.y = y + 34; alvo.z = Math.min(1.1, W / 560, (H - sobra) / 830); }
+const VISTAS = { perto, primeira, toda: inteira };
 function inteira() { alvo.x = 0; alvo.y = 190; alvo.z = zmin; }
-function verModo(m) { modo = m; escolhido = null; for (const l of LUGARES) l.placa.classList.remove("escolhida"); ficha(); medir(); m === "toda" ? inteira() : primeira(); }
+function verModo(m) { modo = m; escolhido = null; for (const l of LUGARES) l.placa.classList.remove("escolhida"); ficha(); medir(); VISTAS[m](); }
 function mirar(l) { const [x, y] = naTela(l.x, 30, l.z); alvo.x = x; alvo.y = y; alvo.z = Math.min(.62, W / 680, (H - sobra - 90) / 620); }
 function limitar(v) { v.z = Math.max(zmin * .92, Math.min(1.1, v.z)); v.x = Math.max(-900, Math.min(900, v.x)); v.y = Math.max(-700, Math.min(1000, v.y)); }
 function aplicar() {
@@ -93,10 +78,12 @@ class Bicho {
 }
 
 // ---------- quadras: cada uma guarda o modelo aberto e o gramado de antes ----------
+const AMIGOS = false;
 function erguer(modelo, k) {
   const g = new T.Group(), estado = {}, passos = [];
   for (const p of MODELO[modelo](g, k, estado)) {
     if (typeof p === "function") { passos.push(p); continue; }
+    if (!AMIGOS) continue; // os amigos entram no fim, andando de verdade
     const b = new Bicho(g, p.cao, p.h || 56), y = p.y || (() => 9);
     if (!p.rx) { b.quadro(p.cao, 0, p.vira); passos.push(t => b.ir(p.x, y(), p.z, p.pula ? Math.max(0, Math.sin(t * 5)) * (Math.sin(t * .9) > .2 ? 14 : 0) : 0)); continue; }
     let antes = 0;
@@ -123,7 +110,7 @@ function vestir(l, anima) {
 // ---------- ficha ----------
 function ficha() {
   const l = escolhido, f = $("ficha"); for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", !l && b.dataset.modo === modo);
-  if (!l) { f.innerHTML = modo === "toda" ? `<p>Sete lugares e dois espaços livres.</p>` : `<p>É assim que a praça abre.</p>`; return; }
+  if (!l) { f.innerHTML = modo === "toda" ? `<p>Sete lugares e dois espaços livres.</p>` : modo === "perto" ? `<p>Toque no ipê e no chão.</p>` : `<p>É assim que a praça abre.</p>`; return; }
   const d = l.livre ? IDEIAS[l.ideia] : l;
   f.innerHTML = `<div class="linha"><h2>${d.titulo || d.nome}</h2><span class="selo ${l.livre ? "novo" : ""}">${l.livre ? "Livre" : "Capítulo " + l.cap}</span></div><p>${d.texto}</p>`
     + (l.passeios ? `<ul>${l.passeios.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : "") + (d.vivo ? `<p class="vivo">${d.vivo}</p>` : "")
@@ -148,6 +135,15 @@ function rota(de, ate) {
 }
 const ponto = n => ({ x: NOS[n][0], z: NOS[n][1], no: n });
 const tiro = new Bicho(s, "tiro_walk", 78), pos = { x: NOS.a1[0], z: NOS.a1[1], no: "a1" }; let caminho = [], some = 0, olha = false, saida = null;
+tiro.m.renderOrder = 2; const ipe = new Ipe(s, EIXO_X, EIXO_Y, DIR);
+// no pedaço de perto ele vai até o dedo, dando a volta na fonte
+function chamar(x, z) {
+  const q = Math.min(1, 368 / Math.hypot(x, z)); x *= q; z *= q; const m = Math.hypot(x, z); if (m < 165) { x *= 165 / (m || 1); z *= 165 / (m || 1); }
+  const a = Math.atan2(pos.z, pos.x), b = Math.atan2(z, x), R = 178; let d = b - a; d -= Math.round(d / 6.2832) * 6.2832; caminho = []; some = 0; saida = null;
+  const dx = x - pos.x, dz = z - pos.z, u = Math.max(0, Math.min(1, -(pos.x * dx + pos.z * dz) / (dx * dx + dz * dz || 1)));
+  if (Math.hypot(pos.x + dx * u, pos.z + dz * u) < 150) { const n = Math.ceil(Math.abs(d) / .5); for (let i = 1; i < n; i++) { const c = a + d * i / n; caminho.push({ x: Math.cos(c) * R, z: Math.sin(c) * R }); } }
+  caminho.push({ x, z }); pos.no = Object.keys(NOS).filter(n => /^a\d$/.test(n)).sort((p, q) => Math.hypot(NOS[p][0] - x, NOS[p][1] - z) - Math.hypot(NOS[q][0] - x, NOS[q][1] - z))[0];
+}
 const FORA = { portao: [580, 912, 0], trilha: [-1370, -290, 0], mirante: [-1050, -1200, 84] };
 function levar(l) {
   some = 0; const fim = PERTO[l.id]; caminho = rota(pos.no, fim).map(ponto); saida = null;
@@ -159,9 +155,9 @@ function andar(t, dt) {
   if (some) { some -= dt; if (some <= 0) { some = 0; caminho = saida || []; saida = null; } return; }
   const a = caminho[0];
   if (!a) { tiro.quadro("tiro_proud", 0, olha); tiro.ir(pos.x, altura, pos.z); return; }
-  const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), passo = 330 * dt, k = Math.min(1, passo / (d || 1));
+  const dx = a.x - pos.x, dz = a.z - pos.z, d = Math.hypot(dx, dz), passo = (modo === "perto" ? 190 : 330) * dt, k = Math.min(1, passo / (d || 1));
   pos.x += dx * k; pos.z += dz * k; altura += ((a.sobe || 0) - altura) * k; if (Math.abs(dx - dz) > 2) olha = dx - dz < 0;
-  tiro.quadro("tiro_walk", t * 11, olha); tiro.ir(pos.x, altura, pos.z);
+  tiro.quadro("tiro_walk", t * (modo === "perto" ? 8 : 11), olha); tiro.ir(pos.x, altura, pos.z);
   if (k >= 1) { if (a.no) pos.no = a.no; caminho.shift(); if (!caminho.length && saida) some = 1.6; }
 }
 
@@ -183,6 +179,9 @@ tela.addEventListener("wheel", e => { e.preventDefault(); alvo.z *= Math.exp(-e.
 function tocar(x, y) {
   for (const l of LUGARES) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 8 && y < c.bottom + 8) return escolher(l); }
   const raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); const p = new T.Vector3(); raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -20), p);
+  const [tx, ty] = [(x - W / 2) / vista.z + vista.x, (centroVago() - y) / vista.z + vista.y];
+  if (vista.z > .3 && ipe.acertou(tx, ty)) return ipe.sacudir();
+  if (modo === "perto" && !escolhido) { ipe.espalhar(p.x, p.z, 85, 120); if (Math.hypot(p.x, p.z) < 520) chamar(p.x, p.z); return; }
   const l = LUGARES.map(l => [Math.hypot(l.x - p.x, l.z - p.z), l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 290 && l[1] !== escolhido ? l[1] : null);
 }
 
@@ -190,7 +189,7 @@ function tocar(x, y) {
 // parada na tela de abertura só ficam os três nomes dela; ao arrastar, os outros aparecem
 function naAbertura() { const [x, y] = naTela(270, 60, 250); return Math.hypot(alvo.x - x - 20, alvo.y - y - 45) < 60; }
 const ALTO = { pet: 215, coreto: 280, mirante: 190, fonte: 205, portao: 60, trilha: 250, amigos: 125, vazio: 60, parquinho: 195 };
-function desenhar(t, dt) {
+function desenhar(t, dt, mostra = true) {
   const k = quieto ? 1 : 1 - Math.exp(-dt * 6); for (const c of ["x", "y", "z"]) vista[c] += (alvo[c] - vista[c]) * k; aplicar();
   let nasce = false;
   for (const l of LUGARES) {
@@ -198,20 +197,23 @@ function desenhar(t, dt) {
     if (l.k < 1) { l.k = Math.min(1, l.k + dt * 1.7); const u = l.k - 1; e.g.scale.setScalar(1 + 2.7 * u * u * u + 1.7 * u * u); nasce = true; }
     if (!quieto || !t) for (const p of e.passos) p(t, dt);
     const [x, y] = naTela(l.x, ALTO[modeloDe(l)] || 105, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z;
-    l.placa.classList.toggle("some", modo === "primeira" && !escolhido && !l.primeira && vista.z > zmin * 1.6 && Math.hypot(vista.x - alvo.x, vista.y - alvo.y) < 60 && naAbertura());
+    l.placa.classList.toggle("some", modo === "perto" && !escolhido || modo === "primeira" && !escolhido && !l.primeira && vista.z > zmin * 1.6 && Math.hypot(vista.x - alvo.x, vista.y - alvo.y) < 60 && naAbertura());
     l.placa.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
   if (!quieto || !t) for (const p of cenario) p(t, dt);
   if (nasce) r.shadowMap.needsUpdate = true;
-  andar(t, dt); r.render(s, cam);
+  const px = pos.x, pz = pos.z; andar(t, dt); ipe.passo(quieto ? 0 : dt, { x: pos.x, z: pos.z, anda: Math.hypot(pos.x - px, pos.z - pz) > .2 });
+  const q = ipe.sombraEm(pos.x, pos.z); tiro.m.material.color.setRGB(1 - .38 * q, 1 - .46 * q, 1 - .34 * q); if (mostra) r.render(s, cam);
 }
-medir(); ficha(); medir(); primeira(); Object.assign(vista, alvo);
+medir(); ficha(); medir(); perto(); Object.assign(vista, alvo);
 if (!r) { tela.remove(); placas.remove(); const i = $("reserva"); i.src = "planta.jpg"; i.style.display = "block"; }
 else {
-  addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : modo === "toda" ? inteira() : primeira(); });
-  r.shadowMap.needsUpdate = true; let antes = 0, t = 0;
-  const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); };
-  requestAnimationFrame(quadro);
-  window.__planta = { passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, LUGARES, r, tiro, pos, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
+  addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : VISTAS[modo](); });
+  Promise.all(ESPERA).then(() => {
+    r.shadowMap.needsUpdate = true; let antes = 0, t = 0;
+    const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); };
+    requestAnimationFrame(quadro);
+    window.__planta = { passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, LUGARES, r, tiro, pos, onde: () => ({ modo, escolhido: escolhido?.id, vista: { ...vista } }) };
+  });
 }
 }

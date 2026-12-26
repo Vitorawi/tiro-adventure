@@ -6,8 +6,8 @@ const { chromium } = require("playwright"), http = require("http"), fs = require
   const sv = http.createServer((q, a) => { const p = path.join(raiz, q.url === "/" ? "index.html" : q.url.split("?")[0]); if (!fs.existsSync(p)) { a.writeHead(404); return a.end(); } a.writeHead(200, { "content-type": p.endsWith("js") ? "text/javascript" : p.endsWith("html") ? "text/html" : "image/jpeg" }); a.end(fs.readFileSync(p)); }).listen(0);
   const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const pg = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
-  pg.on("console", m => console.log(m.text().slice(0, 300))); pg.on("pageerror", e => console.log("ERRO", e.stack.slice(0, 500)));
-  await pg.addInitScript(() => { window.__parado = true; window.__foto = true; });
+  let falas = 0; pg.on("console", m => { if (!/ReadPixels/.test(m.text()) && ++falas < 6) console.log(m.text().slice(0, 900)); }); pg.on("pageerror", e => console.log("ERRO", e.stack.slice(0, 500)));
+  await pg.addInitScript(() => { window.__parado = true; window.__foto = true; let s = 7; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
   await pg.goto(`http://localhost:${sv.address().port}/`); await pg.waitForFunction(() => window.__planta, null, { timeout: 60000 }); await pg.waitForTimeout(300);
   const foto = async n => { await pg.screenshot({ path: path.join(saida, n + ".jpg"), type: "jpeg", quality: 88 }); };
   const passo = (dt, n) => pg.evaluate(([dt, n]) => __planta.passo(dt, n), [dt, n]);

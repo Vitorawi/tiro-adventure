@@ -12,6 +12,8 @@
     font: 600 15px/1.35 "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   h2, .placa { font-family: "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 600; }
   #cena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  /* sol baixo entrando pelo alto, à esquerda */
+  #sol { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 75% at 0% 0%, rgba(255,214,130,.32), rgba(255,190,110,.14) 45%, rgba(255,180,110,0) 72%), linear-gradient(200deg, rgba(120,60,110,0) 60%, rgba(120,60,110,.16)); }
   #placas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   .placa { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 99px; background: var(--claro); color: var(--tinta); font-size: 13px; line-height: 18px; white-space: nowrap;
     box-shadow: 0 2px 0 #b77a42; transition: opacity .3s; will-change: transform; }
@@ -32,7 +34,7 @@
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   #ideias button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 99px; background: #f6e4c2; }
   #ideias button[aria-pressed=true] { background: var(--verde); color: #fff; }
-  #modos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  #modos { display: grid; grid-template-columns: 1fr 1.5fr 1.3fr; gap: 6px; margin-top: 10px; }
   #modos button { min-height: 46px; border-radius: 99px; background: #f6e4c2; }
   #modos button[aria-pressed=true] { background: var(--verde); color: #fff; }
   :focus-visible { outline: 3px solid #2f7fb8; outline-offset: 2px; }
@@ -41,16 +43,19 @@
 </head>
 <body>
 <canvas id="cena" role="img" aria-label="Maquete da praça vista de cima e de lado"></canvas>
+<div id="sol"></div>
 <img id="reserva" alt="Maquete da praça com os lugares marcados">
 <div id="placas"></div>
 <section id="painel">
   <div id="ficha" aria-live="polite"></div>
-  <div id="modos"><button data-modo="primeira" aria-pressed="true">Primeira tela</button><button data-modo="toda" aria-pressed="false">Praça toda</button></div>
+  <div id="modos"><button data-modo="perto" aria-pressed="true">O ipê</button><button data-modo="primeira" aria-pressed="false">Primeira tela</button><button data-modo="toda" aria-pressed="false">Praça toda</button></div>
 </section>
 <script src="tres.js"></script>
 <script src="figuras.js"></script>
 <script src="lugares.js"></script>
 <script src="blocos.js"></script>
+<script src="arte_ipe.js"></script>
+<script src="ipe.js"></script>
 <script src="planta.js"></script>
 </body>
 </html>
