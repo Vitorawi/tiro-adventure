@@ -63,6 +63,18 @@ float sombraIpe(vec3 p){
 float rajadaEm(float x){ float v=0.; for(int i=0;i<3;i++){ float d=uRaj[i].x-(x+700.)/430.; v+=uRaj[i].y*(d<0.?exp(d*3.2):exp(-d*.95)); } return v; }
 `;
 // Liga a sombra da copa num material comum do three. "pintar" troca a cor de base.
+// a margem do rio pintado, em unidades da tela [x, y]: a grama, a rua e os matinhos param nela
+const MARGEM = [[560, 1130], [613, 1100], [750, 1048], [813, 995], [876, 943], [918, 885], [940, 848], [940, 785], [958, 722], [952, 628], [950, 533], [936, 470], [934, 418], [946, 344], [964, 239], [975, 176], [994, 50], [960, -20], [900, -60], [900, -150], [890, -205], [862, -260], [880, -315], [905, -365], [895, -430], [835, -500], [770, -560], [718, -625], [668, -690], [610, -760], [560, -825], [490, -880], [380, -915], [250, -930]];
+// distância até a margem: positiva do lado da praça
+function margem(X, Y) {
+  let d = 1e9, dentro = false; const n = MARGEM.length;
+  for (let i = 1; i < n; i++) { const [ax, ay] = MARGEM[i - 1], [bx, by] = MARGEM[i], vx = bx - ax, vy = by - ay, k = Math.max(0, Math.min(1, ((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy))); d = Math.min(d, Math.hypot(X - ax - vx * k, Y - ay - vy * k)); if (ay > Y !== by > Y && X < ax + (Y - ay) / vy * vx) dentro = !dentro; }
+  return dentro || Y > MARGEM[0][1] ? d : -d;
+}
+const naMargem = (x, z) => margem((x - z) * .7071, -(x + z) * .4082);
+// a mesma conta numa textura pequena, para os desenhos do chão: x de 240 a 1140, y de -960 a 1140, um ponto a cada 6
+const MAPA_MARGEM = (() => { const w = 150, h = 350, a = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a.fill(Math.max(0, Math.min(255, 128 + margem(243 + i * 6, -957 + j * 6) / 2)), (j * w + i) * 4, (j * w + i) * 4 + 4); const t = new T.DataTexture(a, w, h); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
+const GLSL_MARGEM = "vec2 pMargem=vec2((vMundo.x-vMundo.z)*.7071,-(vMundo.x+vMundo.z)*.4082); float margem=(texture2D(mMargem,clamp((pMargem-vec2(240.,-960.))/vec2(900.,2100.),0.,1.)).r*255.-128.)*2.;";
 function comSombra(m, pintar = "", unis = {}) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, LUZ, unis);
@@ -101,7 +113,7 @@ const matGrama = (fim = "") => comSombra(arteNoChao(), `
   vec3 gr=mix(ga,gb,smoothstep(.35,.65,n1));
   gr=mix(vec3(dot(gr,vec3(.3,.6,.1))),gr,.86); gr*=mix(vec3(.67,1.07,.62),vec3(.90,1.12,.78),n2);
   gr*=1.+(.05*onda+.22*min(rj,1.)*(.4+.6*onda));
-  diffuseColor.rgb*=gr; ${fim}`, { uGrama: { value: ARTE.grama } });
+  diffuseColor.rgb*=gr; ${fim}`, { uGrama: { value: ARTE.grama }, mMargem: { value: MAPA_MARGEM } });
 
 const RAIO_PISO = 388;
 function disco2(raio, corte, x, z, y, giro = 0) { // recorte redondo do desenho do piso
@@ -218,7 +230,7 @@ class Ipe {
   semear() {
     for (let i = 0; i < 230; i++) { const a = acaso(0, 6.283), d = Math.pow(Math.random(), .75) * (i % 5 ? 250 : 430), perto = i % 5 ? 90 : 170; this.pousar(ONDE_IPE.x + perto + Math.cos(a) * d * 1.05, ONDE_IPE.z + 20 + Math.sin(a) * d); }
     // matinhos: na beirada do piso, no pé da árvore, ao lado dos caminhos e soltos na grama
-    const livre = (x, z, folga) => Math.hypot(x, z) > RAIO_PISO + folga && CAMINHOS.every(([a, b, w]) => Math.hypot(a - x, b - z) > w + folga) && LUGARES.every(l => l.id === "fonte" || l.livre || Math.hypot(l.x - x, l.z - z) > 150);
+    const livre = (x, z, folga) => naMargem(x, z) > 34 && Math.hypot(x, z) > RAIO_PISO + folga && CAMINHOS.every(([a, b, w]) => Math.hypot(a - x, b - z) > w + folga) && LUGARES.every(l => l.id === "fonte" || l.livre || Math.hypot(l.x - x, l.z - z) > 150);
     const dentro = (x, z) => z < 850 && x < 850 && z > -1400 && x > -1440 && x + z > -2460 && x * .72 - z > -1190;
     const tipos = ["capim1", "capim2", "capim1", "trigo1", "capim2", "margarida", "violeta", "trevo", "trigo2", "papoula", "capim1", "margarida"];
     const por = (x, z, w, n) => { if (!livre(x, z, 9) || !dentro(x, z)) return; if (this.matos.some(o => Math.hypot(o.x - x, o.z - z) < (o.w + w) * .28)) return; this.matos.push({ x, z, w, n: n || tipos[Math.floor(sorte() * tipos.length)], f: sorte() * 6, e: 0, vira: sorte() > .5 }); };

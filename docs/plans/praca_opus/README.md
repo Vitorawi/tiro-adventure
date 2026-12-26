@@ -199,3 +199,7 @@ sombras das nuvens andam mais, e os raios do sol giram devagar.
 
 Conferido em Chrome em 390×844 e 360×640, com toques de verdade nos três balões e em Voltar, de dia e de noite, sem erro. O iPhone
 não foi medido. A página ficou 1,2 MB mais pesada na abertura; a fonte de perto são mais 5 MB, baixados depois.
+
+**Rio livre do lado direito.** O Vitor achou "quase perfeito", menos um pedaço da rua que atravessava o rio. Agora `ipe.js` guarda a
+margem do rio pintado (`MARGEM`, em unidades da tela): a rua, a grama e os matinhos param nela, com a beirada irregular. Se a pintura
+da paisagem mudar, a `MARGEM` precisa mudar junto.

@@ -16,12 +16,12 @@ const LIVRES = LUGARES.filter(l => l.livre);
 // ---------- chão: um terreno só; a grama e a pedra vêm de ipe.js ----------
 const cenario = [];
 {
-  const beira = [[900, 920], [900, -430], [-120, -1450], [-1100, -1450], [-1480, -1070], [-1480, -150], [-410, 920]], f = new T.Shape();
+  const beira = [[900, 920], [900, -700], [150, -1450], [-1100, -1450], [-1480, -1070], [-1480, -150], [-410, 920]], f = new T.Shape();
   beira.forEach((a, n) => { const q = beira[(n + 1) % beira.length], w = beira[(n + 2) % beira.length], d = Math.hypot(q[0] - a[0], q[1] - a[1]), e = Math.hypot(w[0] - q[0], w[1] - q[1]), R = n === 5 ? 40 : 118;
     const s1 = [q[0] - (q[0] - a[0]) / d * R, q[1] - (q[1] - a[1]) / d * R], s2 = [q[0] + (w[0] - q[0]) / e * R, q[1] + (w[1] - q[1]) / e * R];
     if (n) f.lineTo(s1[0], -s1[1]); else f.moveTo(s1[0], -s1[1]); f.quadraticCurveTo(q[0], -q[1], s2[0], -s2[1]); });
   // na rua a grama acaba no meio-fio; do lado do mato ela vai sumindo dentro da pintura
-  const grama = matGrama("float beirada=min(min(vMundo.x+1480.,vMundo.z+1450.),min((1330.-abs(vMundo.x-vMundo.z))*.7071,(vMundo.x+vMundo.z+2550.)*.7071)); beirada+=(nuvenzinha(vMundo.xz/62.)-.5)*95.+(nuvenzinha(vMundo.xz/17.)-.5)*34.; diffuseColor.a*=smoothstep(8.,130.,beirada);");
+  const grama = matGrama(GLSL_MARGEM + "float beirada=min(min(vMundo.x+1480.,vMundo.z+1450.),min(min((1330.+vMundo.x-vMundo.z)*.7071,margem+62.),(vMundo.x+vMundo.z+2550.)*.7071)); beirada+=(nuvenzinha(vMundo.xz/62.)-.5)*95.+(nuvenzinha(vMundo.xz/17.)-.5)*34.; diffuseColor.a*=smoothstep(8.,130.,beirada);");
   grama.transparent = true; const ch = new T.Mesh(new T.ShapeGeometry(f, 10), grama); ch.rotation.x = -Math.PI / 2; ch.receiveShadow = true; ch.renderOrder = .15; s.add(ch);
   comSombra(MAT); chaoDeArte(s); Trilha.terra(s);
   const jardim = new T.Group(); jardim.position.set(-300, 0, 90); s.add(jardim); cenario.push(borboletas(jardim, 4, 190, ["#fff4e2", "#f2a0b8", "#ffd35e", "#c9a6e8"]));

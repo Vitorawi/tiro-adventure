@@ -90,7 +90,9 @@ class Jardim {
     const g = new T.PlaneGeometry(3000, 2200, 60, 44); g.rotateX(-Math.PI / 2); g.translate(500, -13, 400); const p = g.attributes.position, uv = g.attributes.uv, c = [];
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), longe = Math.max(z - 915, x - 895), lado = Math.min(suave(-900, -380, x), suave(-900, -450, z)); uv.setXY(i, x / 330, z / 330); c.push(1, 1, 1, longe < -160 ? 0 : (1 - suave(120, 420, longe)) * lado); }
     g.setAttribute("color", new T.Float32BufferAttribute(c, 4));
-    const m = new T.Mesh(g, arteNoChao({ map: ARTE_JARDIM.rua, vertexColors: true, transparent: true, depthWrite: false })); m.receiveShadow = true; m.renderOrder = .2; this.s.add(m);
+    const m = new T.Mesh(g, comSombra(arteNoChao({ map: ARTE_JARDIM.rua, vertexColors: true, transparent: true, depthWrite: false }), `${GLSL_MARGEM}
+      // as pedras vão sumindo uma aqui, outra ali, e param antes da margem do rio
+      float falha=(nuvenzinha(vMundo.xz/46.)-.5)*.7+(nuvenzinha(vMundo.xz/15.)-.5)*.4; diffuseColor.a=smoothstep(.34,.6,vColor.a+falha*step(.001,vColor.a)*(1.-smoothstep(.9,1.,vColor.a)))*smoothstep(4.,34.,margem+falha*46.);`, { mMargem: { value: MAPA_MARGEM } })); m.receiveShadow = true; m.renderOrder = .2; this.s.add(m);
     // meio-fio: acompanha a beirada, com a esquina arredondada; o desenho da pedra se repete a cada 150
     const linha = [[-390, 912]]; for (let x = -240; x < 790; x += 150) linha.push([x, 912]); for (let i = 0; i <= 10; i++) { const u = i / 10, v = 1 - u; linha.push([790 * v * v + 1784 * u * v + 892 * u * u, 912 * v * v + 1824 * u * v + 802 * u * u]); } for (let z2 = 660; z2 > -500; z2 -= 150) linha.push([892, z2]);
     let u0 = 0; for (let i = 1; i < linha.length; i++) {
