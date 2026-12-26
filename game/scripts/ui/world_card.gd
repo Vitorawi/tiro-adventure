@@ -68,14 +68,14 @@ func setup(id: String) -> void:
 	_life = MapLife.new()
 	_life.id = id
 	_body.add_child(_life)
+	_front = Puffs.new()
+	_front.setup(self, true, foot)
+	add_child(_front)
 	_tag = Tag.new()
 	_tag.name = "WorldName"
 	_tag.text = place_name(id)
 	_tag.position = foot + Vector2(0.0, 5.0)
 	add_child(_tag)
-	_front = Puffs.new()
-	_front.setup(self, true, foot)
-	add_child(_front)
 	_lock = Padlock.put(self, foot + Vector2(0.0, -34.0), 41.0, "WorldLock")
 	_lock.alive = true
 	refresh("")

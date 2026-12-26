@@ -4,6 +4,8 @@ extends RefCounted
 
 const MOST := 2  # desenhos de coisa pronta num aviso (um de cada tipo sempre cabe)
 
+static var _drawings: Dictionary = {}
+
 
 ## {"ready": {"verb", "items": [{"kind", "art"}]}, "call": {"npc", "art", "text", "kind", "now"}}; a chave some sem nada.
 static func of(world_id: String) -> Dictionary:
@@ -58,19 +60,20 @@ static func _ready_items(world_id: String) -> Dictionary:
 			if world_id == _home_of("routes:" + str(Database.progression.nature_sites[site].groups[0])):
 				for entry: Dictionary in GameState.gathering_jobs(site):
 					if float(entry.ready_at) <= GameState.now():
-						_once(ids, str(entry.get("rewards", {}).get("items", {}).keys().front() if not entry.get("rewards", {}).get("items", {}).is_empty() else ""))
+						for item: String in entry.get("rewards", {}).get("items", {}):
+							_once(ids, item)
 		plants_only = ids.size() == plants and plants > 0
 		for id: String in ids:
 			picked.append({"kind": "collections", "art": QuestArt.item(id)})
 		if picked.is_empty():
 			picked.append({"kind": "collections", "art": MapArt.tex("coleira") if GameState.walk_ready() and world_id == _home_of("walks") \
-					else QuestArt.icon("gift")})
+					else _drawing("gift")})
 			plants_only = false
 	var extra: Array[Dictionary] = []
 	if int(summary.finds) > 0:
-		extra.append({"kind": "finds", "art": QuestArt.icon("mound")})
+		extra.append({"kind": "finds", "art": _drawing("mound")})
 	if int(summary.treasure) > 0:
-		extra.append({"kind": "treasure", "art": QuestArt.icon("chest")})
+		extra.append({"kind": "treasure", "art": _drawing("chest")})
 	picked = picked.slice(0, maxi(MOST - extra.size(), 1))
 	picked.append_array(extra)
 	var verb := "Pegar"
@@ -79,6 +82,12 @@ static func _ready_items(world_id: String) -> Dictionary:
 	elif picked.size() == 1 and int(summary.finds) > 0:
 		verb = "Cavar"
 	return {"verb": verb, "items": picked}
+
+
+static func _drawing(file: String) -> Texture2D:
+	if not _drawings.has(file):
+		_drawings[file] = load(QuestArt.DIR + "missions/%s.png" % file)
+	return _drawings[file]
 
 
 static func _once(ids: Array[String], id: String) -> void:

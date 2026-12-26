@@ -32,6 +32,7 @@ func _init() -> void:
 	_words.name = "WorldHint"
 	_words.theme = HomeUi.theme(PX, MapArt.INK)
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_words.clip_text = true  # sem isto a altura mínima do texto quebrado empurra as palavras para baixo
 	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_words.add_theme_constant_override("line_spacing", -1)
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE

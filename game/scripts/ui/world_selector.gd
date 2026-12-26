@@ -499,6 +499,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 class BackButton extends Button:
 	const SIZE := Vector2(114.0, 54.0)
 	const PX := 16
+	const SIGN := preload("res://assets/sprites/ui/pen/sign_back.png")
 
 	var _slide := 1.0
 
@@ -523,5 +524,5 @@ class BackButton extends Button:
 
 	func _draw() -> void:
 		draw_set_transform(Vector2(-(SIZE.x + 20.0) * _slide, 0.0), -0.05 * _slide)
-		draw_texture_rect(load("res://assets/sprites/ui/pen/sign_back.png") as Texture2D, Rect2(Vector2.ZERO, SIZE), false)
+		draw_texture_rect(SIGN, Rect2(Vector2.ZERO, SIZE), false)
 		MapArt.write(self, "Voltar", Vector2(77.0, 28.0), PX, Palette.WOOD_INK)

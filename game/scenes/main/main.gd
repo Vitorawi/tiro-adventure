@@ -550,7 +550,7 @@ func set_tab_joined(_on: bool) -> void:
 func _build_tab_art() -> void:
 	var bar := get_node("Layout/TabBar") as PanelContainer
 	_tab_art = HomeUi.pic(bar.get_parent() as Control, "tabbar", Rect2(), "TabBarArt")
-	_tab_art.z_index = 5
+	_tab_art.z_index = 6  # como as abas: o mapa (também 6, antes na árvore) fica atrás da madeira
 	bar.get_parent().move_child(_tab_art, bar.get_index())
 	_tab_art.anchor_left = 0.0
 	_tab_art.anchor_right = 1.0
