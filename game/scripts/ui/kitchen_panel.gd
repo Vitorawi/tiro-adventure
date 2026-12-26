@@ -3,7 +3,7 @@ extends CookPanel
 ## A cozinha do fogão em tela cheia (docs/plans/cozinha/COZINHA_NOVA.md): a mesma cozinha do Cozinhar junto. No alto o varal
 ## com quem está pedindo comida (`KitchenOrders`); no meio o Tiro atrás da panela e, ao lado, o cartão da receita
 ## (`KitchenRecipe`: cada ingrediente com "tem 7" ou "falta 1" e UMA ação clara); logo abaixo a fila numerada do fogão
-## (`KitchenQueue`) e a caixa de cartões em páginas; na barra, Cozinhar · Inventar · Livro · Sair.
+## (`KitchenQueue`) e a caixa de cartões em páginas; na barra, Cozinhar · Inventar · Livro · Habilidades · Sair.
 ##
 ## Cozinhar: tocar num prato joga os ingredientes na panela; o que falta vira sombra com "?" e o botão diz aonde ir.
 ## Inventar: tocar (ou puxar) um ingrediente joga ele na panela; os tipos que podem sair acendem.
@@ -24,6 +24,7 @@ const CREAM := Color("fff3dc")
 const WOOD := Color("6a3214")
 const RISE := [0.25, 1.14, 0.45, 1.0]
 const AWAY := [0.5, 0.0, 0.8, 0.6]
+const TAB_W := 86.0  # desenho de um botão da barra
 const COLORS: Array[String] = ["r", "b", "g", "y"]
 const FEW := 3  # até tantos pratos: uma fileira só, sem tipos nem páginas
 const WHOM := {"merchant": "o Feirante", "bloblo": "a vovó", "lais": "a Laís", "nina": "a Nina", "guide": "o Guia", "artisan": "a Artesã"}
@@ -81,8 +82,6 @@ var _tabs: Dictionary = {}
 var _fx := KitchenFx.new()
 var _ghost: TextureRect
 var _skills := KitchenSkills.new()
-var _skills_button: Button
-var _skills_face: SkillsFace
 
 
 ## Balão de fala do Tiro: uma frase curta que some sozinha.
@@ -104,42 +103,33 @@ class Balloon:
 		draw_polyline(tail, WOOD, 2.6, true)
 
 
-## O botão das habilidades: o chapéu de cozinheiro com o nível e, em volta, o quanto falta para a próxima.
-class SkillsFace:
+## O selo "!" do botão Habilidades, com raios atrás: há uma nova que a pessoa ainda não viu. Sem nada novo, some
+## (um número ali parecia aviso).
+class SkillsSeal:
 	extends Control
-	var ratio := 0.0
-	var level := 1
-	var fresh := false  # habilidade nova ainda não vista
+	var rays: TextureRect  # atrás do disco do botão
 	var t := 0.0
 
 	func _init() -> void:
-		name = "Face"
+		name = "Seal"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	func show_fresh(on: bool) -> void:
+		visible = on
+		rays.visible = on
+
 	func _process(delta: float) -> void:
-		if fresh and not Motion.reduced and is_visible_in_tree():
+		if not Motion.reduced and is_visible_in_tree():
 			t += delta
-			queue_redraw()
+			rays.rotation = t * 0.5
+			rays.scale = Vector2.ONE * (1.0 + 0.06 * sin(t * 5.0))
 
 	func _draw() -> void:
 		var at := size / 2.0
-		if fresh:
-			draw_set_transform(at, t * 0.5, Vector2.ONE * (1.0 + 0.06 * sin(t * 5.0)))
-			draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/missions/rays.png"), Rect2(-42, -42, 84, 84), false, Color(1.0, 0.86, 0.4, 0.9))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		draw_circle(at + Vector2(0, 2.5), 26.0, Color(0.2, 0.08, 0.02, 0.35), true, -1.0, true)
-		draw_circle(at, 26.0, WOOD, true, -1.0, true)
-		draw_circle(at, 24.0, Color("fff7e8"), true, -1.0, true)
-		draw_arc(at, 21.5, 0.0, TAU, 40, Color("e3c595"), 5.0, true)
-		if ratio > 0.01:
-			draw_arc(at, 21.5, -PI / 2.0, -PI / 2.0 + TAU * ratio, 40, Color("ff9a1f"), 5.0, true)
-		draw_texture_rect(KitchenFx.art("res://assets/sprites/ui/cook_v2/cv_chef_badge.png"), Rect2(at - Vector2(18, 18), Vector2(36, 35)), false)
-		var spot := at + Vector2(17, 17)
-		draw_circle(spot, 11.0, Color("fffdf4"), true, -1.0, true)
-		draw_circle(spot, 9.4, Color("e0671c"), true, -1.0, true)
-		var text := "!" if fresh else str(level)
-		var wide := HomeText.width_of(text, 14)
-		draw_string(HomeText.font(), spot + Vector2(-wide / 2.0, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fffdf4"))
+		draw_circle(at, 11.0, Color("fffdf4"), true, -1.0, true)
+		draw_circle(at, 9.4, Color("e0671c"), true, -1.0, true)
+		var wide := HomeText.width_of("!", 14)
+		draw_string(HomeText.font(), at + Vector2(-wide / 2.0, 5.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fffdf4"))
 
 
 # --- Abrir e fechar -----------------------------------------------------------------------
@@ -405,11 +395,6 @@ func _make() -> void:
 		_chef.react("happy" if got else "lick")
 		_say(["Essa eu já sei!", "Eu sei fazer!"].pick_random() if got else ["Quero aprender!", "Essa eu quero!"].pick_random()))
 	_make_bar()
-	_skills_button = _button(_canvas, "SkillsButton", Rect2(0, 0, 54, 54), toggle_skills)
-	_skills_face = SkillsFace.new()
-	_skills_face.size = Vector2(54, 54)
-	_skills_button.add_child(_skills_face)
-	HomeUi.text(_skills_button, "Habilidades", Rect2(-14, 53, 82, 17), 13, CREAM, BROWN, 5, "Text")
 	_canvas.add_child(_say_box)
 	_fx.name = "Air"
 	_canvas.add_child(_fx)
@@ -459,6 +444,8 @@ func _tab_list() -> Array[Dictionary]:
 		list.append({"id": "invent", "node": "InventHalf", "text": "Inventar", "icon": KDIR + "tab_invent.png"})
 	if GameState.recipe_book_open():
 		list.append({"id": "book", "node": "BookTab", "text": "Livro", "icon": "res://assets/sprites/ui/missions/book.png"})
+	if skills_open():
+		list.append({"id": "skills", "node": "SkillsButton", "text": "Habilidades", "icon": "res://assets/sprites/ui/cook_v2/cv_chef_badge.png"})
 	list.append({"id": "out", "node": "CloseButton", "text": "Sair", "icon": KDIR + "tab_out.png"})
 	return list
 
@@ -470,19 +457,32 @@ func _make_tabs() -> void:
 		old.queue_free()
 	_tabs.clear()
 	for data: Dictionary in _tab_list():
-		var button := _button(_bar_box, str(data.node), Rect2(0, 0, 86, 74), _on_tab.bind(str(data.id)))
-		var off := _pic(button, "res://assets/sprites/ui/recipe_book/rb_tab.png", Rect2(16, 0, 54, 54), "Disc")
-		var on := _pic(button, "res://assets/sprites/ui/recipe_book/rb_tab_on.png", Rect2(9.5, -5.5, 67, 66), "DiscOn")
-		var icon := _pic(button, str(data.icon), Rect2(23, 7, 40, 38), "Icon")
+		var button := _button(_bar_box, str(data.node), Rect2(0, 0, TAB_W, 74), _on_tab.bind(str(data.id)))
+		var face := _group(Control.new(), button, "Face")  # o desenho, sempre no meio do botão
+		var rays: TextureRect
+		if data.id == "skills":
+			rays = _pic(face, "res://assets/sprites/ui/missions/rays.png", Rect2(1, -15, 84, 84), "Rays")
+			rays.pivot_offset = Vector2(42, 42)
+			rays.modulate = Color(1.0, 0.86, 0.4, 0.9)
+		var off := _pic(face, "res://assets/sprites/ui/recipe_book/rb_tab.png", Rect2(16, 0, 54, 54), "Disc")
+		var on := _pic(face, "res://assets/sprites/ui/recipe_book/rb_tab_on.png", Rect2(9.5, -5.5, 67, 66), "DiscOn")
+		var icon := _pic(face, str(data.icon), Rect2(23, 7, 40, 38), "Icon")
 		icon.pivot_offset = Vector2(20, 19)
-		HomeUi.text(button, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
-		_tabs[str(data.id)] = {"button": button, "on": on, "off": off, "icon": icon}
+		HomeUi.text(face, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
+		_tabs[str(data.id)] = {"button": button, "face": face, "on": on, "off": off, "icon": icon}
+		if data.id == "skills":
+			var seal := SkillsSeal.new()
+			seal.rays = rays
+			seal.position = Vector2(50, 0)
+			seal.size = Vector2(22, 22)
+			face.add_child(seal)
+			_tabs.skills.seal = seal
 	_mark_tabs()
 
 
 func _mark_tabs() -> void:
 	for id: String in _tabs:
-		var chosen := not skills_mode and id == ("invent" if invent_mode else "cook")
+		var chosen := id == ("skills" if skills_mode else "invent" if invent_mode else "cook")
 		(_tabs[id].on as Control).visible = chosen
 		(_tabs[id].off as Control).visible = not chosen
 		(_tabs[id].button as Button).set_meta("selected", chosen)
@@ -531,14 +531,17 @@ func _apply_layout() -> void:
 	_rail.queue_redraw()
 	_place_box(box_h, tabs)
 	_skills.place(_v, _card.position, _queue.position, Rect2(_box.position, _box.size))
-	_skills_button.position = Vector2(cx - 169.0, maxf(99.0, _pot.position.y - 72.0))
 	_bar_box.position = Vector2(0, _bar_y)
 	_bar_art.size = Vector2(_v.x, 112)
 	var count := _tabs.size()
 	var gap := minf(104.0, (_v.x - 8.0) / count)
 	var i := 0
 	for id: String in _tabs:
-		(_tabs[id].button as Control).position = Vector2(cx + (i - (count - 1) / 2.0) * gap - 43.0, 3)
+		var button := _tabs[id].button as Control
+		button.size.x = minf(TAB_W, gap)  # com cinco botões, cada toque fica só com o seu
+		button.pivot_offset = button.size / 2.0
+		button.position = Vector2(cx + (i - (count - 1) / 2.0) * gap - button.size.x / 2.0, 3)
+		(_tabs[id].face as Control).position.x = (button.size.x - TAB_W) / 2.0
 		i += 1
 	_fx.size = _v
 	_place_say()
@@ -1973,6 +1976,7 @@ func _on_tab(id: String) -> void:
 		"book": RecipeBookUi.open()
 		"cook": _go_tab(false)
 		"invent": _go_tab(true)
+		"skills": go_skills(true)
 
 
 ## `quiet` = veio de um pedido: quem chamou escolhe o prato.
@@ -1994,8 +1998,7 @@ func _go_tab(invent: bool, quiet: bool = false) -> void:
 	if not quiet:
 		goal = ""
 	_mark_tabs()
-	var icon := _tabs["invent" if invent else "cook"].icon as Control
-	_anim.run(icon, 300, func(p: float) -> void: icon.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [0.8, 1.18, 1.0], p)))
+	_pop_tab("invent" if invent else "cook")
 	_sync_few()
 	_apply_layout()
 	_refresh_cards()
@@ -2013,6 +2016,13 @@ func _go_tab(invent: bool, quiet: bool = false) -> void:
 	Events.week_tutorial_changed.emit()
 
 
+func _pop_tab(id: String) -> void:
+	if not _tabs.has(id):
+		return
+	var icon := _tabs[id].icon as Control
+	_anim.run(icon, 300, func(p: float) -> void: icon.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [0.8, 1.18, 1.0], p)))
+
+
 ## Aba pedida por fora (a base chama assim).
 func _set_mode(on: bool) -> void:
 	_go_tab(on)
@@ -2027,16 +2037,9 @@ func _sync_few() -> void:
 
 # --- Habilidades ----------------------------------------------------------------------------
 
-## O chapéu só aparece quando já há o que mostrar: a primeira habilidade nova ou o Livro aberto.
+## O botão só aparece quando já há o que mostrar: a primeira habilidade nova ou o Livro aberto.
 static func skills_open() -> bool:
 	return int(GameState.chef_info().level) > 0 or GameState.recipe_book_open()
-
-
-func toggle_skills() -> void:
-	if _busy or closing:
-		return
-	Haptics.tap()
-	go_skills(not skills_mode)
 
 
 ## Troca os pratos pelas habilidades (e volta), sem sair do lugar: o Tiro, a panela e as abas ficam.
@@ -2048,8 +2051,9 @@ func go_skills(on: bool) -> void:
 	_mark_tabs()
 	_sync_few()
 	if on:
-		# o chapéu do botão vai para o cabeçalho; na volta, faz o caminho contrário
-		_fx.toss(CookV2.tex("chef_badge"), _skills_button.position + _skills_button.size / 2.0, _skills.hat_point(), {"px": 44.0, "end": 1.4, "up": 26.0, "turn": 360.0, "ms": 300.0})
+		_pop_tab("skills")
+		# o chapéu do botão vai para o cabeçalho
+		_fx.toss(CookV2.tex("chef_badge"), _tab_point("skills"), _skills.hat_point(), {"px": 44.0, "end": 1.4, "up": 26.0, "turn": 360.0, "ms": 300.0})
 		_leave_cooking()
 		_apply_layout()
 		_enter_skills()
@@ -2062,6 +2066,13 @@ func go_skills(on: bool) -> void:
 		_return_cooking()
 	_sync_skills(false)
 	Events.week_tutorial_changed.emit()
+
+
+func _tab_point(id: String) -> Vector2:
+	if not _tabs.has(id):
+		return Vector2(_v.x / 2.0, _bar_y)
+	var button := _tabs[id].button as Control
+	return _bar_box.position + button.position + Vector2(button.size.x / 2.0, 27.0)
 
 
 func _enter_skills() -> void:
@@ -2121,14 +2132,8 @@ func _on_earn(id: String) -> void:
 
 
 func _sync_skills(animate: bool) -> void:
-	var data := GameState.chef_info()
-	var next := int(data.next)
-	var base := int(data.points)
-	_skills_button.visible = skills_open() and not skills_mode
-	_skills_face.level = int(data.level) + 1
-	_skills_face.ratio = 1.0 if next <= 0 else clampf(float(int(data.score) - base) / maxf(1.0, next - base), 0.0, 1.0)
-	_skills_face.fresh = not skills_mode and KitchenSkills.unseen() != ""
-	_skills_face.queue_redraw()
+	if _tabs.has("skills"):
+		(_tabs.skills.seal as SkillsSeal).show_fresh(not skills_mode and KitchenSkills.unseen() != "")
 	if skills_mode:
 		_skills.refresh(animate)
 

@@ -19,14 +19,14 @@ De cima para baixo, numa tela de 360 de largura ampliada para o aparelho, acima 
    pronto diz "Pegar"; o trancado mostra cadeado e preço, e a compra (`BuyBalloon`) abre ali mesmo, com a cozinha aberta.
 4. **Caixa de cartões** em páginas (`KitchenPager`, `KitchenCard`): pedidos na frente, depois o que dá para fazer. O que falta
    aparece no canto do cartão. Trancada só entra se é ela que estão pedindo. Mesmo prato por duas receitas = um cartão.
-5. **Barra**: Cozinhar · Inventar · Livro · Sair.
+5. **Barra**: Cozinhar · Inventar · Livro · Habilidades · Sair.
 
 **Inventar:** tocar ou puxar um ingrediente joga na panela; os tipos que podem sair acendem; estrela marca o que combina.
 "Me dá uma ideia!" enche a panela com um prato que ainda não foi feito. Prato novo tem revelação (`NewDish`).
 
 ## Habilidades do cozinheiro (26/12/2026)
-- **Botão** `SkillsButton` ao lado do Tiro (chapéu com o nível; "!" quando há habilidade que a pessoa ainda não viu). O
-  cozinheiro do Livro (`ChefCard`) leva ao mesmo lugar: `RecipeBookUi.open_kitchen("skills")`.
+- **Botão** `SkillsButton` "Habilidades" na barra de baixo, entre Livro e Sair (pedido do Vitor: ao lado do Tiro ficava na
+  cara dele). Selo "!" só quando há habilidade que a pessoa ainda não viu; nada de número, que parecia aviso. O cozinheiro do Livro (`ChefCard`) leva ao mesmo lugar: `RecipeBookUi.open_kitchen("skills")`.
 - **Página** `KitchenSkills` (`kitchen_skills.gd`), na própria cozinha (`KitchenPanel.go_skills(ligado, id)`), sem janela por
   cima: em cima o nível, a barra e a próxima; no meio o Tiro e o cartão `SkillCard` com uma demonstração que se repete
   (`Demo`), uma frase (`recipe_book.json → chef[].skill.short`) e quanto falta; "Ganhe" (`Earn_cook/together/new`) leva a
