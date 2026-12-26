@@ -285,8 +285,9 @@ func _ornaments() -> void:
 		check(_touch(_sprite(id)) and sheets.has(titles[id]), "toque no enfeite abre o painel: %s (%s)" % [id, sheets])
 		events.sheet_close_requested.emit()
 		await process_frame
-	for id: String in ["height_chart", "star_garland", "big_portrait", "laundry_basket", "paw_rug", "arrival_box"]:
+	for id: String in ["height_chart", "star_garland", "big_portrait", "laundry_basket", "paw_rug"]:
 		check(str(_sprite(id).get_meta("action")) == "house:" + id, "ação do enfeite: " + id)
+	check(_sprite("arrival_box") == null, "a caixinha da chegada não fica na Casa")
 	events.world_requested.connect(func(world: String, _target: String) -> void: worlds.append(world))
 	state.progress.claimed_quests["growth_1_puppy"] = true
 	state._changed()
