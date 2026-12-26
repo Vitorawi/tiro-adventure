@@ -65,12 +65,12 @@ static func cool() -> void:
 
 
 static func _pictures(data: Dictionary) -> Array[String]:
-	var files: Array[String] = [ParkLife.ART + "ipe.png", ParkLife.ART + "fonte.png", ParkLife.MASKS + "fonte_mascara.png",
+	# A folha maior vem primeiro: a placa de vídeo leva um tempo para recebê-la, e a sala não pode esperar por isso.
+	var files: Array[String] = [ParkLife.ART + "vivo.png", ParkLife.ART + "ipe.png", ParkLife.ART + "fonte.png", ParkLife.MASKS + "fonte_mascara.png",
 		ParkLife.MASKS + "vale_mapa.png", ParkLife.MASKS + "ceu.png", ParkLife.MASKS + "sombra_copa.png"]
 	for back: Array in data.backs:
 		files.append(ParkLife.ART + "fundo_%s.webp" % back[0])
 	files.append(ParkLife.ART + "nuvens.webp")
-	files.append(ParkLife.ART + "vivo.png")
 	return files
 
 

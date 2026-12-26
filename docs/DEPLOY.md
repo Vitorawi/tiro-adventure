@@ -86,6 +86,8 @@ Imagens ilustradas grandes (álbum e clipes Animaref do bebê) entram no pacote 
 
 Em 24/12/2026 o pacote tinha voltado a 242 MB (minijogos novos sem compressão) e o jogo reiniciou no iPhone do Vitor no meio de um jogo; a causa provável é a memória, sem reprodução no computador. A ferramenta agora cobre também as pastas da lista `ART` (minijogos, cozinha, home, Sítio, Casa; peças menores que 128×128 e pixel art ficam sem perda): 242 → 129 MB. O deploy roda a ferramenta antes do `--import`, então arte nova nessas pastas já sai comprimida; **pasta nova de ilustração precisa entrar em `ART`**.
 
+**Fonte da Praça de perto (26/12/2026).** É uma página pequena que abre por cima do jogo, não faz parte do `index.pck`. `tools/package_web_loading.py` copia `game/web/fonte/` para `art/fonte/<nome>.<hash>` (3,3 MB), escreve esses nomes dentro do `fonte.js` e os põe na lista do cache `tiro-art-v1`. O jogo pede os arquivos em segundo plano quando a pessoa entra na Praça.
+
 **Fotos do álbum fora do pacote (24/12/2026).** `tools/build_album_art.py` roda depois do import e antes do export: tira do `.ctex` o WebP de cada foto do catálogo (sem recodificar), grava `art/album/<caminho>.<hash>.webp` e o mapa `data/album_files.json` (`{}` no git). O jogo baixa uma por vez quando a foto aparece (`scripts/ui/album_art.gd`, cache de 24 texturas); o service worker e `web/packs.js` guardam no cache `tiro-art-v1`. Sem internet e nunca vista, a carta fica no papel com a patinha. Teste `album_art_test`.
 
 1. Instalar a nova versão localmente + export templates.

@@ -245,8 +245,8 @@ Pedido do Vitor (15:27): "Pode colocar a praça com esses cuidados aí no jogo."
   `ParkCallout` (balões), `ParkWarm` (preparo antes de entrar). Os shaders são `park_*`.
 - **O que continua igual.** Passeios, trilha, treino, amigos, banco, piquenique, pet shop, costura, faro e história: mesmas ações, só em
   lugares novos. A Nina e os amigos seguem com os desenhos de antes, como ele pediu.
-- **Fonte.** Tocar faz o jato subir, espirra água e espanta os passarinhos. A fonte de perto da prévia ainda não está no jogo: pesa perto
-  de 5 MB e deve vir como pacote sob demanda (`data/packs.json`).
+- **Fonte.** Tocar nela (ou no balão Fonte) faz o jato subir, a câmera chega perto e a cena aprovada da primeira prévia aparece por cima
+  do jogo, com a placa Voltar. Ver "A fonte de perto" abaixo.
 - **Peso.** O pacote principal cresceu 4,4 MB (89,6 para 93,9 MB).
 
 Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; serve só para comparar):
@@ -259,3 +259,23 @@ Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; ser
 O que baixou a parada: um segundo dela era o navegador montando os efeitos no primeiro uso. O `ParkWarm` desenha cada efeito e cada
 imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0,12 s, depois de a aba Mapa abrir. Quem entra direto por
 "Ir", sem ter passado pela aba Mapa, ainda pega a pausa inteira, atrás das nuvens da viagem. **Não medido: iPhone.**
+
+### Ajustes depois de o Vitor ver no iPhone (26/12/2026, na branch, esperando o OK para publicar)
+
+- **Fundo travado.** O arrasto para na borda do desenho: não aparece mais nada além dele, nem no esticado do fim do gesto.
+- **Mais leve.** Vale, nuvens e fonte com menos camadas transparentes por cima umas das outras, e a grama lisa de trás não é mais desenhada.
+  Saiu também a linha escura fina nas montanhas, perto do sol.
+- **Entrada.** Os efeitos são montados ainda na tela do Tiro, a sala é montada enquanto o Tirinho corre no mapa e a corrida ficou mais curta.
+  Maior parada na Web sem placa de vídeo: de 2,3 a 2,5 s para 1,0 a 1,2 s abrindo o jogo e indo direto, e para cerca de 0,6 s quando a
+  pessoa fica alguns segundos antes no mapa.
+
+### A fonte de perto
+
+- **É a mesma cena**, sem refazer nada: `tools/art/praca_opus/previa/cena.js`. `python3 tools/fonte_de_perto.py` a leva para
+  `game/web/fonte/` (desenhos separados, folha do Tiro só com os quadros usados e a 3/4 do tamanho, placa Voltar). Mudou a prévia: rode de novo.
+- **Página própria.** `game/web/fonte.js` abre a cena num quadro (`iframe`) por cima do jogo; ao fechar o quadro sai inteiro, com a memória
+  dele. `tools/package_web_loading.py` põe os arquivos em `art/fonte/` com o hash no nome e na lista do que funciona sem rede.
+- **No jogo.** `FountainCloseUp` (`scripts/world/park/fountain_close_up.gd`): cinco segundos depois de entrar na Praça os 3,3 MB são guardados no
+  aparelho; com a cena aberta o jogo atrás para de desenhar. Não abriu em 15 s, sem rede ou sem WebGL 2: a câmera volta e fica o jato de sempre.
+  Depois de 2,5 s de espera um toque desiste. Fora da Web (testes, computador) ela não existe.
+- O Tiro da cena é o filhote da prévia, em qualquer fase. Desenho por fase fica para quando ele pedir arte de personagem.
