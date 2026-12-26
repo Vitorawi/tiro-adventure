@@ -13,7 +13,7 @@ signal covering(on: bool)
 
 const OPEN_TIME := 0.78
 const LEAVE_TIME := 0.66
-const RUN_PER_SECOND := 330.0
+const RUN_PER_SECOND := 420.0
 const DRAG := 9.0            # a partir daqui o dedo está puxando, não tocando
 const SEEN := "map:"         # lugares que já apareceram abertos neste mapa
 
@@ -308,7 +308,7 @@ func _shown_order() -> Array[String]:
 # --- Cada quadro ---
 
 func _process(delta: float) -> void:
-	_step(minf(delta, 0.05))
+	_step(minf(delta, 0.1))
 
 
 func _step(delta: float) -> void:
@@ -447,7 +447,7 @@ func _tap(id: String) -> void:
 		return
 	_goal = id
 	_road = MapArt.road(current, id)
-	_run_time = clampf(_road.total / RUN_PER_SECOND, 0.6, 1.35)
+	_run_time = clampf(_road.total / RUN_PER_SECOND, 0.55, 1.05)
 	phase = Phase.RUNNING
 	_phase_at = _clock
 	heading.emit(id)
