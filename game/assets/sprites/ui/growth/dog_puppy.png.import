@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cswgqfs4ib1uf"
-path="res://.godot/imported/next_adult.png-6460bcec3ff47f9e4108ec220c100260.ctex"
+uid="uid://dg7dy8v5bqcee"
+path="res://.godot/imported/dog_puppy.png-672313d28bcd901d02955ba9dac7e5eb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/growth/next_adult.png"
-dest_files=["res://.godot/imported/next_adult.png-6460bcec3ff47f9e4108ec220c100260.ctex"]
+source_file="res://assets/sprites/ui/growth/dog_puppy.png"
+dest_files=["res://.godot/imported/dog_puppy.png-672313d28bcd901d02955ba9dac7e5eb.ctex"]
 
 [params]
 

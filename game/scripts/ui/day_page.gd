@@ -266,7 +266,7 @@ func _build_half(period: String) -> void:
 	bowl.set_meta("rest", bowl.position)
 	bowl.set_meta("way", way)
 	if now:
-		_tiro = GrowthPage.figure(GameState.growth.phase)
+		_tiro = figure(GameState.growth.phase)
 		_tiro.name = "DayTiro"
 		_tiro.set_height(118.0)
 		_tiro.position = Vector2(-34.0 * way, -1.0)
@@ -714,3 +714,12 @@ func _lesson_done() -> void:
 	LessonGuide.day_lesson_done()
 	if finished == "first":
 		FramePanel.close_current()  # a história continua na tela do Tiro
+
+
+## O boneco do Tiro já sentado, sem mostrar a troca de pose.
+static func figure(phase: String) -> IsoFigure:
+	var tiro := IsoFigure.new()
+	tiro.setup(str(DogLook.figure(phase).body))
+	tiro.pose("sit", &"se")
+	for i in 2: tiro.advance(IsoFigure.POSE_SECONDS)
+	return tiro

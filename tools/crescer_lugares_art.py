@@ -271,6 +271,38 @@ def coisas():
     salvar(vinho, "thing_bow.png")
 
 
+def tiros():
+    """Os três Tiros sentados (`dog_<corpo>.png`) no mesmo tamanho e com os pés na mesma linha, e cada um a lápis
+    (`dog_<corpo>_pencil.png`): o próximo começa só no lápis e ganha cor conforme os pedidos ficam prontos."""
+    from PIL import ImageChops, ImageOps
+    fonte = Path(__file__).resolve().parent / "art/crescer_tiros"
+    for corpo in ("puppy", "young", "adult"):
+        im = Image.open(fonte / (corpo + ".png")).convert("RGBA")
+        if corpo == "puppy":  # veio do boneco do jogo, com uma sombra clara embaixo
+            im.putalpha(im.getchannel("A").point(lambda v: max(0, min(255, int((v - 90) * 1.55)))))
+        im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+        im = im.resize((round(im.width * 480 / im.height), 480), Image.LANCZOS)
+        folha = Image.new("RGBA", (400, 488), (120, 72, 40, 0))
+        folha.alpha_composite(im, ((400 - im.width) // 2, 5))
+        salvar(folha, "dog_%s.png" % corpo)
+        alfa = folha.getchannel("A")
+        papel = Image.new("RGB", folha.size, (190, 140, 96))
+        papel.paste(folha.convert("RGB"), (0, 0), alfa)
+        cinza = ImageOps.autocontrast(papel.convert("L"), cutoff=1).point(lambda v: 70 + int(v * 0.72))
+        cinza = cinza.filter(ImageFilter.GaussianBlur(1.0))
+        claro = cinza.filter(ImageFilter.GaussianBlur(7))
+        # o traço é onde o desenho é mais escuro que o que está em volta
+        traco = ImageChops.subtract(claro, cinza).point(lambda v: min(255, max(0, int(v * 7.5 - 26))))
+        sombra = cinza.point(lambda v: max(0, int((190 - v) * 0.42)))
+        dentro = alfa.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(1.0))
+        beira = ImageChops.multiply(alfa, ImageChops.invert(dentro)).point(lambda v: min(255, int(v * 1.25)))
+        tinta = ImageChops.lighter(ImageChops.lighter(traco, sombra), beira)
+        lapis = Image.composite(Image.new("RGB", folha.size, (118, 72, 42)), Image.new("RGB", folha.size, (255, 249, 234)), tinta)
+        lapis = lapis.convert("RGBA")
+        lapis.putalpha(alfa)
+        salvar(lapis, "dog_%s_pencil.png" % corpo)
+
+
 if __name__ == "__main__":
     campo()
     fundos()
@@ -279,3 +311,4 @@ if __name__ == "__main__":
     brilho()
     coisas()
     nuvem()
+    tiros()

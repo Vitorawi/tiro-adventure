@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1qvvikr8cdxu"
-path="res://.godot/imported/next_young.png-c7eec6af17dd6e3acaba920c1f306c1b.ctex"
+uid="uid://c0oi7gaqwv30t"
+path="res://.godot/imported/dog_adult_pencil.png-12b75f33d9bd96bea03518e19bf12063.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/growth/next_young.png"
-dest_files=["res://.godot/imported/next_young.png-c7eec6af17dd6e3acaba920c1f306c1b.ctex"]
+source_file="res://assets/sprites/ui/growth/dog_adult_pencil.png"
+dest_files=["res://.godot/imported/dog_adult_pencil.png-12b75f33d9bd96bea03518e19bf12063.ctex"]
 
 [params]
 
