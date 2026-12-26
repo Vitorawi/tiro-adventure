@@ -101,6 +101,7 @@ var _card_h := CARD_H
 var _cols := 2
 var _stage: StageScene
 var _stage_key := ""
+var _guided := ""  # a frase da lição, dita por quem recebe na bancada enquanto nada foi escolhido
 var _stage_hold := ""
 var _stage_hold_until := 0
 var _hud_held := false
@@ -620,7 +621,7 @@ func _update_stage() -> void:
 	var scene := _stage.scene_id
 	if entry.is_empty():
 		_stage.set_showcase("", "", "")
-		_say_once("idle|", StageScene.fala(scene, "idle"))
+		_say_once("idle|" + _guided, _guided if _guided != "" else StageScene.fala(scene, "idle"))
 		return
 	var effect := str(entry.get("effect", ""))
 	if effect != "":
@@ -639,6 +640,21 @@ func _update_stage() -> void:
 		_say_once("full|" + selected, StageScene.fala(scene, "full"))
 	else:
 		_say_once("error|%s|%s" % [selected, error], error)
+
+
+## A lição fala pela boca de quem está na cena (o mesmo contrato da `MarketStall`).
+func can_guide() -> bool:
+	return is_instance_valid(_stage)
+
+
+func guide_say(text: String) -> void:
+	if text != _guided:
+		_guided = text
+		_update_stage()
+
+
+func guide_hush() -> void:
+	guide_say("")
 
 
 ## Só troca a fala quando a situação mudou (e não por cima da fala de "feito" logo depois de agir).

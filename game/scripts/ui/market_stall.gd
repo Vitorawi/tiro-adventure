@@ -101,6 +101,7 @@ var _balloon_art: NinePatchRect
 var _tail: TextureRect
 var _speech: Label
 var _said := ""
+var _guided := ""  # a última frase que a lição pediu
 var _air := Control.new()
 var _sale_note: SaleNote  # vender: a notinha com o que está na cesta
 var _aside := 0.0         # 0 = cesta no meio; 1 = cesta e pessoa para a esquerda, com a notinha ao lado
@@ -682,6 +683,25 @@ func _say(text: String, delay: float = 0.0) -> void:
 	_place_balloon()
 	if _arrived or not _in_shell:
 		_pop_balloon(delay)
+
+
+## A lição fala pela boca de quem vende: uma voz só, no balão dele, e nada solto por cima da tela. Cada fala vem uma vez;
+## depois dela quem vende segue reagindo ao que a pessoa faz.
+func guide_say(text: String) -> void:
+	if text == _guided:
+		return
+	_guided = text
+	_say(text)
+
+
+## A lição acabou: se a frase dela ainda está no balão, volta a de sempre.
+func guide_hush() -> void:
+	if _guided == "":
+		return
+	var still := _said == _guided
+	_guided = ""
+	if still:
+		_say(_opening_line())
 
 
 func _place_balloon() -> void:
