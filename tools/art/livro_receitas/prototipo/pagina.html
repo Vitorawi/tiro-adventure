@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Livro de receitas</title>
-<meta name="claude:search" content="Protótipo tocável do Livro de receitas do Tiro Adventure, um jogo de celular. Um livro de cozinha aberto com pratos a lápis que ganham cor quando são descobertos e desafios que são coleções de pratos para fechar.">
+<meta name="claude:search" content="Protótipo tocável do Livro de receitas do Tiro Adventure, um jogo de celular. Um livro de cozinha com todos os pratos que a pessoa já descobriu e, embaixo, como está cada coleção de pratos.">
 <style>
 /*FONTE*/
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
@@ -25,16 +25,10 @@ img{display:block;pointer-events:none;-webkit-user-drag:none}
 .cell{border:2px solid #d9b27c;border-radius:12px;background:rgba(255,255,255,.72)}
 .cell.miss{border-color:#d8452b;background:#ffe3da}
 .cell.hole{border:2.5px dashed #c39458;background:rgba(255,250,238,.55)}
-.cell.ok{border-color:#8dbb4a;background:#f3f9df}
 .card{border-radius:14px;background:linear-gradient(#fffdf7,#fff6e2 60%,#f8e2b6);box-shadow:0 3px 3px rgba(60,24,4,.5),inset 0 0 0 1.5px rgba(255,255,255,.9)}
 .card.on{background:linear-gradient(#fff6c4,#ffdf6b);box-shadow:0 0 0 3px #f2b41e,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff3b0}
 .card.gold{background:linear-gradient(#fffbe0,#ffe07a 60%,#f6bd3a);box-shadow:0 0 0 2.5px #c98516,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff6c9}
 body .card.gold.on{box-shadow:0 0 0 2.5px #fff6c9,0 0 0 5.5px #e08a12,0 5px 5px rgba(60,24,4,.5)}
-.kind{border-radius:20px;background:rgba(60,24,6,.34);box-shadow:inset 0 2px 3px rgba(40,14,2,.45)}
-.kind.on{background:linear-gradient(#fffdf7,#fde9bf);box-shadow:0 3px 3px rgba(60,24,4,.5),inset 0 0 0 1.5px #fff}
-.talk{background:#fff;border:2.5px solid #a8662c;border-radius:16px;display:flex;align-items:center;justify-content:center;padding:6px 9px;text-align:center;font-size:14.5px;line-height:1.18;color:#5a2c12;box-shadow:0 2px 3px rgba(90,44,18,.25)}
-.talk span{position:static!important;text-wrap:balance}
-.talk:after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-8px;width:14px;height:14px;background:#fff;border:solid #a8662c;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);border-radius:0 0 4px 0}
 #screen{inset:0;background-size:100% 100%;cursor:pointer}
 </style>
 </head>

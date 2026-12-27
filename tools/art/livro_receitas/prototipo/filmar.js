@@ -1,11 +1,11 @@
 // Filma o protótipo com o relógio na mão: node filmar.js <pasta dos quadros> <parte> <partes>
 const { chromium } = require('playwright'), path = require('path');
-const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 49;
+const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 43;
 // [segundo, o que o dedo toca]
 const TAPS = [
-  [2.4, "faces['#cenoura'].c"], [4.4, "faces.papinha_cenoura_ovo_peixe.c"], [6.6, "goButton()"], [8.0, "faces['=ovo'].c"], [9.2, "faces['=peixe_grande'].c"],
-  [10.6, "goButton()"], [16.2, "faces['=peixe'].c"], [17.4, "goButton()"], [24.6, "head.firstChild"], [26.4, "faces['#biscoito'].c"], [28.4, "goButton()"],
-  [30.4, "view.clue"], [32.6, "goButton()"], [33.9, "faces['=maca'].c"], [35.2, "goButton()"], [41.0, "goButton()"], [44.6, "goButton()"],
+  [2.6, "nextB"], [4.4, "nextB"], [6.4, "prev"], [8.4, "prev"], [10.2, "view.cells.get(D.papinha_cenoura_batata)"], [13.2, "backBtn"],
+  [14.8, "cards.cenoura.c"], [17.6, "cards.papinha.c"], [20.2, "cards.biscoito.c"], [22.8, "view.cells.get(D.biscoito_aveia_maca)"], [25.0, "goButton()"],
+  [27.0, "document.getElementById('screen')"], [35.6, "mineBtn"], [38.2, "cards.secreta.c"],
 ];
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 });
