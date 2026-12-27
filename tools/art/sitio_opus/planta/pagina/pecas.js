@@ -87,6 +87,8 @@ function vaca(cor = COR.br, mancha = "#8a5a3f") {
 }
 function ovelha() { const o = new Obra(); for (let i = 0; i < 12; i++) { const a = i * 2.4; o.bola(16, i % 2 ? "#fff6e6" : "#f3e4cd", Math.cos(a) * 21, 34 + Math.sin(i * 1.7) * 11, Math.sin(a) * 13); } o.bola(12, "#6b5148", 34, 44, 0); for (const x of [-15, 15]) for (const z of [-8, 8]) o.caixa(6, 20, 6, "#6b5148", x, 10, z); return o.malha(false); }
 const SOMBRA = new T.MeshBasicMaterial({ color: "#5a3a24", transparent: true, opacity: .26, depthWrite: false });
+// cada bicho tem o seu pedaço do cercado, para não andarem um por dentro do outro
+function pedaco([x0, z0, x1, z1], cols, lin, i) { const w = (x1 - x0) / cols, d = (z1 - z0) / lin, c = i % cols, l = i / cols | 0; return [x0 + (c + .22) * w, z0 + (l + .22) * d, x0 + (c + .78) * w, z0 + (l + .78) * d]; }
 // passeia dentro do cercado: anda, para e belisca o chão
 function passear(g, bicho, r, [x0, z0, x1, z1], vel, belisca) {
   const eu = new T.Group(), sb = new T.Mesh(new T.CircleGeometry(r, 18), SOMBRA); sb.rotation.x = -PI / 2; sb.position.y = 2.5; bicho.rotation.order = "YXZ"; eu.add(bicho, sb); g.add(eu);

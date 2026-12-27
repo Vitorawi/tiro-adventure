@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Sítio novo, a ideia em 3D (27/12/2026, só desenho, nada no jogo).** Maquete tocável com o sítio dividido em áreas (casa e horta na frente, animais do outro lado do rio, rua de produção, pátio de guardar) em três momentos: começo, hoje e crescido. Próximo: a opinião do Vitor sobre a organização; depois, arte uma área por vez. Ver `docs/plans/sitio_novo/README.md`.
+**Sítio novo, a ideia em 3D (27/12/2026, só desenho, nada no jogo).** Maquete tocável com o sítio dividido em áreas (casa e horta na frente, animais do outro lado do rio, rua de produção, pátio de guardar) em três momentos: começo, hoje e crescido. Segunda versão no mesmo dia: áreas mais afastadas, lotes já preparados para produção, animais, horta e silo, o Feirante em pessoa e detalhes entre as áreas. Próximo: a opinião do Vitor sobre ela; depois, arte uma área por vez. Ver `docs/plans/sitio_novo/README.md`.
 
 **Livro de receitas novo (27/12/2026, publicado a pedido do Vitor; para voltar: `857a4f9d`).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
 

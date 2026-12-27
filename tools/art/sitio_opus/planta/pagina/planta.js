@@ -4,13 +4,13 @@ const tela = $("cena"), placas = $("placas"), quieto = matchMedia("(prefers-redu
 let r; try { r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: !!window.__foto }); } catch (e) { r = null; }
 // a mesma luz de fim de tarde da praça
 const s = new T.Scene(); s.background = new T.Color("#dcae72"); s.add(new T.HemisphereLight("#ffe7d2", "#c98f80", 1.75));
-const sol = new T.DirectionalLight("#ffc27a", 2.5); sol.target.position.set(0, 0, -100); s.add(sol.target); sol.position.set(-1800, 1380, -495); sol.castShadow = true;
-sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -2150, right: 2150, top: 2150, bottom: -2150, near: 10, far: 5200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
+const sol = new T.DirectionalLight("#ffc27a", 2.5); sol.target.position.set(0, 0, -100); s.add(sol.target); sol.position.set(-3000, 2300, -825); sol.castShadow = true;
+sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -2950, right: 2950, top: 2750, bottom: -2750, near: 10, far: 8200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
 if (r) { r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; }
 
 const chao = fazerChao(s), cenario = [];
 for (const [x, z, k, c] of MATO) cenario.push(arvore(s, x, z, k, [COR.folha, COR.folha2, COR.folha3][c]));
-{ const o = new Obra(); for (const [x, z, c] of [[-1500, 40, COR.rosa], [-1130, 500, COR.lil], [-900, 730, COR.am], [-60, 1190, COR.rosa], [700, 1190, COR.lil], [1190, 1100, COR.am], [1530, 420, COR.rosa], [1300, 850, COR.rosa], [860, -1190, COR.rosa], [420, -1240, COR.lil], [-1500, -1240, COR.am], [-90, -560, COR.rosa], [380, -520, COR.am], [-960, -540, COR.lil], [-420, -590, COR.am], [980, -760, COR.lil]]) moita(o, x, z, 1, c); s.add(o.malha()); }
+{ const o = new Obra(); for (const [x, z, c] of MOITAS) moita(o, x, z, 1, c); s.add(o.malha()); }
 
 // ---------- câmera no ângulo da Casa e da praça ----------
 const cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 16000), EL = 35.264 * PI / 180, DIR = new T.Vector3(Math.cos(EL) / Math.SQRT2, Math.sin(EL), Math.cos(EL) / Math.SQRT2);
@@ -18,12 +18,12 @@ cam.position.copy(DIR).multiplyScalar(7000); cam.lookAt(0, 0, 0); cam.updateMatr
 const EIXO_X = new T.Vector3(1, 0, -1).normalize(), EIXO_Y = new T.Vector3().crossVectors(DIR, EIXO_X).normalize(), vista = { x: 0, y: 0, z: .2 }, alvo = { x: 0, y: 0, z: .2 };
 let W = 0, H = 0, sobra = 200, cima = 64, zmin = .1, modo = "primeira", fase = 1, escolhido = null;
 const naTela = (x, y, z) => { const v = new T.Vector3(x, y, z); return [v.dot(EIXO_X), v.dot(EIXO_Y)]; }, centroVago = () => (cima + H - sobra) / 2;
-function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 2960, (H - sobra - cima) / 2100); }
-function primeira() { const [x, y] = naTela(30, 60, 45); alvo.x = x; alvo.y = y; alvo.z = Math.min(W / 800, (H - sobra - cima) / 720); }
-function inteira() { alvo.x = 135; alvo.y = 60; alvo.z = zmin; }
+function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 3680, (H - sobra - cima) / 2900); }
+function primeira() { const [x, y] = naTela(50, 60, 20); alvo.x = x; alvo.y = y; alvo.z = Math.min(W / 830, (H - sobra - cima) / 720); }
+function inteira() { alvo.x = 10; alvo.y = 190; alvo.z = zmin; }
 function verModo(m) { modo = m; escolhido = null; ficha(); medir(); m === "toda" ? inteira() : primeira(); }
 function mirar(l) { const [x, y] = naTela(l.x, 40, l.z); alvo.x = x; alvo.y = y; alvo.z = Math.min(.62, W / 700, (H - sobra - cima) / 560) * l.zoom; }
-function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1200, Math.min(1300, v.x)); v.y = Math.max(-950, Math.min(1150, v.y)); }
+function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1500, Math.min(1550, v.x)); v.y = Math.max(-1250, Math.min(1500, v.y)); }
 function aplicar() {
   const w = W / 2 / vista.z, h = H / 2 / vista.z, dy = (centroVago() - H / 2) / vista.z; cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.updateProjectionMatrix();
   cam.position.copy(DIR).multiplyScalar(7000).addScaledVector(EIXO_X, vista.x).addScaledVector(EIXO_Y, vista.y + dy); cam.updateMatrixWorld();
@@ -38,15 +38,15 @@ class Bicho { // o desenho do Tiro que já existe no jogo, virado para a câmera
 }
 const VIZ = {}; for (const t of TRECHOS) for (let i = 1; i < t.length; i++) { (VIZ[t[i]] ||= []).push(t[i - 1]); (VIZ[t[i - 1]] ||= []).push(t[i]); }
 function rota(de, ate) { const fila = [de], veio = { [de]: "" }; while (fila.length) { const n = fila.shift(); if (n === ate) break; for (const v of VIZ[n]) if (!(v in veio)) { veio[v] = n; fila.push(v); } } const c = []; for (let n = ate; n; n = veio[n]) c.unshift(n); return c; }
-const tiro = new Bicho(s, 82), pos = { x: -50, z: -40, no: "a" }; let caminho = rota("a", "h2"), olha = false, parado = 0;
-const LIVRE0 = ["porta", "a", "v", "b", "h2"];
+const tiro = new Bicho(s, 82), pos = { x: -60, z: 20, no: "a" }; let caminho = rota("a", "a2"), olha = false, parado = 0;
+const LIVRE0 = ["porta", "a", "a2", "v", "b"];
 function andar(t, dt) {
   const a = caminho[0]; if (!a) { tiro.quadro("tiro_proud", 0, olha); tiro.ir(pos.x, pos.z); parado += dt; if (parado > 3.5 && !escolhido) { const v = fase ? Object.keys(NOS) : LIVRE0; caminho = rota(pos.no, v[Math.random() * v.length | 0]); parado = 0; } return; }
   const [ax, az] = NOS[a], dx = ax - pos.x, dz = az - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, (escolhido ? 420 : 190) * dt / (d || 1)); pos.x += dx * k; pos.z += dz * k; if (Math.abs(dx - dz) > 2) olha = dx - dz < 0;
   tiro.quadro("tiro_walk", t * (escolhido ? 13 : 9), olha); tiro.ir(pos.x, pos.z); if (k >= 1) { pos.no = a; caminho.shift(); parado = 0; }
 }
 { // a vovó, em blocos, passeando no terreiro
-  const o = new Obra().por(new T.ConeGeometry(26, 70, 14), COR.lil, 0, 38, 0).por(new T.ConeGeometry(17, 42, 14), COR.br, 6, 34, 0).bola(17, "#f3c79c", 0, 82, 0, 2).bola(17, "#e9e2dc", -5, 87, 0, 2).bola(10, "#e9e2dc", -10, 104, 0, 2); cenario.push(passear(s, o.malha(false), 24, [-400, -100, 60, -30], 42, 0));
+  const o = new Obra().por(new T.ConeGeometry(26, 70, 14), COR.lil, 0, 38, 0).por(new T.ConeGeometry(17, 42, 14), COR.br, 6, 34, 0).bola(17, "#f3c79c", 0, 82, 0, 2).bola(17, "#e9e2dc", -5, 87, 0, 2).bola(10, "#e9e2dc", -10, 104, 0, 2); cenario.push(passear(s, o.malha(false), 24, [-410, 0, -90, 70], 42, 0));
 }
 
 // ---------- peças de cada fase ----------
@@ -83,7 +83,7 @@ function solta(e) { if (!dedos.delete(e.pointerId)) return; pinca = 0; if (mexeu
 tela.addEventListener("pointerup", solta); tela.addEventListener("pointercancel", solta);
 tela.addEventListener("wheel", e => { e.preventDefault(); alvo.z *= Math.exp(-e.deltaY * .0012); limitar(alvo); }, { passive: false });
 function tocar(x, y) {
-  const vale = LUGARES.filter(l => l.desde <= fase);
+  const vale = LUGARES.filter(l => l.desde <= fase && !(l.perto && vista.z < .3));
   for (const l of vale) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 10 && y < c.bottom + 10) return escolher(l); }
   const raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); const p = new T.Vector3(); raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -20), p);
   const l = vale.map(l => [Math.hypot(l.x - p.x, l.z - p.z) * l.zoom, l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 330 && l[1] !== escolhido ? l[1] : null);
@@ -93,11 +93,11 @@ function tocar(x, y) {
 function desenhar(t, dt, mostra = true) {
   const k = quieto ? 1 : 1 - Math.exp(-dt * 6); for (const c of ["x", "y", "z"]) vista[c] += (alvo[c] - vista[c]) * k; aplicar(); let nasce = false;
   for (const p of PECAS) { if (!p.g) continue; if (p.k < 1) { p.k = Math.min(1, p.k + dt * 1.9); const u = Math.max(0, p.k) - 1; p.g.scale.setScalar(p.k <= 0 ? .001 : 1 + 2.7 * u * u * u + 1.7 * u * u); nasce = true; } if (!quieto || !t) for (const a of p.passos) a(t, dt); }
-  const perto = modo === "primeira" && !escolhido && Math.abs(alvo.z - vista.z) < .3 && (() => { const [x, y] = naTela(30, 60, 45); return Math.hypot(alvo.x - x, alvo.y - y) < 60; })();
+  const perto = modo === "primeira" && !escolhido && Math.abs(alvo.z - vista.z) < .3 && (() => { const [x, y] = naTela(50, 60, 20); return Math.hypot(alvo.x - x, alvo.y - y) < 60; })();
   for (const l of LUGARES) {
     // a placa nunca fica cortada: encosta na borda enquanto o lugar aparece e some quando ele sai da tela
     const [x, y] = naTela(l.x, l.y, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z, m = (l.larga ||= l.placa.offsetWidth) / 2 + 8;
-    l.placa.classList.toggle("some", l.desde > fase || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender"].includes(l.id));
+    l.placa.classList.toggle("some", !!(l.desde > fase || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "feirante"].includes(l.id) || l.perto && vista.z < .3));
     l.placa.style.transform = `translate(${Math.max(m, Math.min(W - m, px)).toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
   if (!quieto || !t) { for (const p of cenario) p(t, dt); chao.correr(t); } if (nasce) r.shadowMap.needsUpdate = true; andar(t, dt); if (mostra) r.render(s, cam);

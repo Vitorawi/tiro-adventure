@@ -11,25 +11,31 @@ Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado d
 - O rio corta o sítio inteiro e termina na lagoa de pescar.
 - O melhor mapa do jogo: o mais intuitivo, o mais comfy.
 
+### O que ele disse da primeira versão (27/12/2026)
+
+"Tô gostando", mas: a horta mais perto da casa (leitura minha, a palavra se perdeu na voz); guardar pode ficar mais longe; faltou um comerciante; coisas "uma em cima da outra", "muito enxuto"; mais espaço para produção e animais, já preparado; mais detalhes no meio. A segunda versão da planta responde a isso e espera a opinião dele.
+
 ## A planta
 
 | Área | O que tem hoje | Como cresce |
 |---|---|---|
 | Casa da vovó | casa e terreiro, de onde saem os caminhos | não cresce, nunca muda de lugar |
 | Horta | 2 canteiros no começo, 9 hoje | um quadro de 9 por vez, para a frente; poço no meio |
-| Vender | banca da vovó e barraca do Feirante | mais uma barraca |
-| Guardar | silo e armazém no mesmo pátio | o silo ganha irmãos, o armazém fica mais comprido |
+| Vender | banca da vovó e o Feirante em pessoa, com a barraca e o burrinho | mais uma barraca |
+| Guardar | silo e armazém num pátio só deles, mais longe da casa | o silo ganha irmãos, o armazém fica mais comprido |
 | Animais | galinheiro e curral, do outro lado do rio | o cercado estica para trás; bicho novo no fim da fila |
 | Produção | rua com bancada, queijaria e moinho | o outro lado da rua |
 | Pomar e estufa | macieira, bananeira, estufa | mais árvores |
 | Lagoa | píer, no fim do rio | margem para um segundo píer |
 | Cantinho do Tiro | quintal de brincar e palco | brinquedos novos |
 
+**Lotes prontos:** já em "Hoje" cada área mostra onde cresce, com estacas, corda e plaquinha: um quadro da horta, dois de produção, dois cercados de animais, a base do próximo silo e as mudas do pomar. No sítio crescido ainda sobra um de cada, menos na horta.
+
 Regra: quando cresce, nada que já existe muda de lugar. Na maquete, o que ainda é ideia (36 canteiros, ovelhas, duas oficinas, silo a mais) só aparece em "Crescido".
 
 ## Maquete
 
-- Página: `tools/art/sitio_opus/planta/pagina/` (privada dele no Claude, "Planta do sítio"). `lugares.js` tem posições, textos, rio e estradas; `construcoes.js`, as peças por fase.
+- Página: `tools/art/sitio_opus/planta/pagina/` (privada dele no Claude, "Planta do sítio"). `lugares.js` tem posições, textos, rio e estradas; `construcoes.js`, as peças por fase; `detalhes.js`, os lotes, o Feirante e o que dá vida entre as áreas (varal, colmeias, patos, postes, piquenique, girassóis).
 - Fotos: `NODE_PATH=$(npm root -g) node tools/art/sitio_opus/planta/ver.js <saída> 390 844 1:primeira,1:toda`; toques: o mesmo com `toque.js` no fim; sítio inteiro: `inteiro.js`.
 
 ## Depois do OK dele
