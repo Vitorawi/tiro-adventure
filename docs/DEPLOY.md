@@ -1,5 +1,7 @@
 # Build e deploy
 
+O app de iPhone (TestFlight) tem página própria: `docs/IPHONE.md`.
+
 ## Build local
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\export_web.ps1

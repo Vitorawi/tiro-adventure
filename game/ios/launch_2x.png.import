@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drtglf54u4t8l"
-path="res://.godot/imported/launch_ios_2x.png-3fab8e6191ac30db8f5ac09ceeeffffe.ctex"
+uid="uid://buq2mvoboah1t"
+path="res://.godot/imported/launch_2x.png-d59f385cbe15e9aa80055a5da871ce76.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/launch_ios_2x.png"
-dest_files=["res://.godot/imported/launch_ios_2x.png-3fab8e6191ac30db8f5ac09ceeeffffe.ctex"]
+source_file="res://ios/launch_2x.png"
+dest_files=["res://.godot/imported/launch_2x.png-d59f385cbe15e9aa80055a5da871ce76.ctex"]
 
 [params]
 

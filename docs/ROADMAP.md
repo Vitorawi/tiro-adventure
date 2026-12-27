@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**App de iPhone pelo TestFlight (27/12/2026, só na branch `claude/project-thread-8idyml`).** Fluxo do GitHub que monta o app num Mac e envia ao TestFlight (`docs/IPHONE.md`). Falta: o Vitor ligar a conta da Apple (identificador, app, chave e quatro segredos), o primeiro envio, jogar no aparelho e o ícone definitivo. Para o botão "Run workflow" aparecer, o arquivo precisa ir para a `main` com o OK dele; aí sai o gatilho `push` do `ios.yml`.
+
 **Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, publicado a pedido do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
 
 **Praça: fonte de perto sem engasgar e gente menor (27/12/2026, publicada a pedido do Vitor).** A cena de perto deixava memória para trás a cada visita e podia fechar o jogo no iPhone; agora devolve tudo ao fechar e só carrega depois do voo da câmera. O Tiro, a Nina e os amigos ficaram menores em relação ao poste. Testes da Praça, dos amigos, dos bonecos e do andar passaram; medido só na Web em modo celular. Falta: o iPhone de verdade e o OK dele para publicar.
