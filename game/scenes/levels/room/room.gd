@@ -946,6 +946,8 @@ func _spawn_objects() -> void:
 					higher.name = "UpMark"
 					higher.up = true
 					higher.anchor = Vector2(0.0, _top_of(sprite) - 14.0)
+					if data.has("up_at"):  # onde os botões da tela não cobrem a seta (px do desenho)
+						higher.anchor = Vector2(float(data.up_at[0]), float(data.up_at[1]))
 					higher.hide()
 					sprite.add_child(higher)
 		if data.has("busy_frames"):

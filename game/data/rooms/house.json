@@ -161,6 +161,7 @@
       "label_pos": [311, 270],
       "upgrade": "fridge",
       "approach": [350, 472],
+      "up_at": [16, -112],
       "sprite": "res://assets/sprites/areas/house/casa/fridge.png",
       "scale": 0.5,
       "pos": [311, 451],

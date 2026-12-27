@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, na branch `claude/project-thread-t0lbq0`, esperando o OK do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
+**Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, publicado a pedido do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
 
 **Praça: fonte de perto sem engasgar e gente menor (27/12/2026, publicada a pedido do Vitor).** A cena de perto deixava memória para trás a cada visita e podia fechar o jogo no iPhone; agora devolve tudo ao fechar e só carrega depois do voo da câmera. O Tiro, a Nina e os amigos ficaram menores em relação ao poste. Testes da Praça, dos amigos, dos bonecos e do andar passaram; medido só na Web em modo celular. Falta: o iPhone de verdade e o OK dele para publicar.
 

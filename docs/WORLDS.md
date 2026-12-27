@@ -192,6 +192,7 @@ unidade da sala, vem de `tools/casa_iso_art.py` (`areas/house/casa/`). Teste: `h
 |---|---|---|
 | `zoom_cover_inset` `[cima, baixo]` | sala | Px de tela: no menor zoom (e no arrasto) a pintura só precisa cobrir a faixa entre o topo e a barra de abas; em cima sobra o céu da mesma cor. |
 | `scale` | objeto | Arte em alta resolução (0,5 nos móveis, 0,15 nos troféus). Âncoras de balões, alfinete, `sort_shift` (dado em unidades de sala) e "?" da receita acompanham a escala. |
+| `up_at` | objeto de depósito | Onde fica a seta verde de ampliar, quando no alto do desenho ela ficaria atrás de um botão da tela (geladeira da Casa). |
 | `busy_sprite` | estação | PNG do mesmo tamanho mostrado enquanto produz (`busy_frames` continua valendo). |
 | `busy_shake` | estação | Tremidinha de ±0,012 rad a 14 Hz em volta da base enquanto produz (parada com "Menos animação" e sala escondida). |
 | `busy_steam` `[x, y]` | estação | Fumacinha saindo desse ponto da sala, na frente do móvel e atrás dos balões. |
