@@ -116,6 +116,8 @@ func _run() -> void:
 	saver.free()
 	state = root.get_node("GameState")
 	db = root.get_node("Database")
+	# A Trilha do Bosque virou passeio de plataforma; aqui ela volta ao motor antigo, que ainda serve o Pôr do sol e o Mirante.
+	(db.get("leash_course").routes as Dictionary).erase("forest_trail")
 	var park_first: Dictionary = (db.get("walks").walks.park_loop.leash.first as Dictionary).duplicate(true)
 	(db.get("walks").walks.forest_trail.leash as Dictionary).erase("first")  # as voltas deste teste são as completas; a calma da 1ª vez é o caso 16
 	state.set_script(load("res://tests/friend_clock.gd"))

@@ -200,6 +200,8 @@ func _run() -> void:
 	state.set_script(load("res://tests/friend_clock.gd"))  # relógio injetado: o teste passa o tempo
 	events = root.get_node("Events")
 	db = root.get_node("Database")
+	# A Trilha do Bosque virou passeio de plataforma; aqui ela volta ao motor antigo, que ainda serve o Pôr do sol e o Mirante.
+	(db.get("leash_course").routes as Dictionary).erase("forest_trail")
 	# As voltas deste teste são as completas (cheiro, susto, amigo): a calma da 1ª vez (`leash.first`) tem teste próprio.
 	(db.get("walks").walks.park_loop.leash as Dictionary).erase("first")
 	leash = load("res://scripts/ui/leash_walk.gd")

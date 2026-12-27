@@ -241,7 +241,7 @@ func _buddy() -> void:
 	state.call("cancel_leash_walk", str(pipoca_plan.id))
 	# Fred: cheiros logo no começo. Bolota: aviso maior.
 	_rest()
-	var fred_plan: Dictionary = state.call("start_leash_walk", "forest_trail", "fred")
+	var fred_plan: Dictionary = state.call("start_leash_walk", "sunset_walk", "fred")
 	var latest := 0.0
 	for event: Dictionary in fred_plan.events:
 		if str(event.kind) == "scent":

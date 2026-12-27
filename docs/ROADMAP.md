@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Trilha do Bosque no passeio de plataforma (27/12/2026, na branch `claude/project-thread-9yhgj4`, sem publicar).** A trilha tem cenário, peças e dez níveis próprios, como a Rua das Flores. Testes do passeio, da história da trilha e do conteúdo passaram. Próximo: o Vitor ver o filme e, com o OK, publicar; depois Pôr do sol e Mirante, que seguem no jeito antigo. Ver `docs/plans/passeio_plataforma/06_TRILHA.md`.
+
 **Prateleira das missões (27/12/2026, publicada a pedido do Vitor).** Um cartão por missão entre a pessoa e o balão, para ver quantas são e tocar direto. Ver `docs/plans/missoes/README.md`.
 **Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, publicado a pedido do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro correndo no passeio escolhido com o cenário em camadas, os dez níveis em fila e os nove passeios à vista, cada fotinho viva. Botões e barra iguais aos da cozinha; patinhas ilustradas na régua dos níveis e caixa mais redonda (ajustes pedidos por ele). Ver `docs/plans/passeios_menu/README.md`. Próximo: ele conferir no iPhone.
 
