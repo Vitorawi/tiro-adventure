@@ -5,7 +5,7 @@ let r; try { r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDr
 // a mesma luz de fim de tarde da praça
 const s = new T.Scene(); s.background = new T.Color("#dcae72"); s.add(new T.HemisphereLight("#ffe7d2", "#c98f80", 1.75));
 const sol = new T.DirectionalLight("#ffc27a", 2.5); sol.target.position.set(0, 0, -100); s.add(sol.target); sol.position.set(-3000, 2300, -825); sol.castShadow = true;
-sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -2950, right: 2950, top: 2750, bottom: -2750, near: 10, far: 8200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
+sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -3050, right: 3050, top: 2900, bottom: -2900, near: 10, far: 8200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
 if (r) { r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; }
 
 const chao = fazerChao(s), cenario = [];
@@ -18,12 +18,12 @@ cam.position.copy(DIR).multiplyScalar(7000); cam.lookAt(0, 0, 0); cam.updateMatr
 const EIXO_X = new T.Vector3(1, 0, -1).normalize(), EIXO_Y = new T.Vector3().crossVectors(DIR, EIXO_X).normalize(), vista = { x: 0, y: 0, z: .2 }, alvo = { x: 0, y: 0, z: .2 };
 let W = 0, H = 0, sobra = 200, cima = 64, zmin = .1, modo = "primeira", fase = 1, escolhido = null;
 const naTela = (x, y, z) => { const v = new T.Vector3(x, y, z); return [v.dot(EIXO_X), v.dot(EIXO_Y)]; }, centroVago = () => (cima + H - sobra) / 2;
-function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 3680, (H - sobra - cima) / 2900); }
-function primeira() { const [x, y] = naTela(8, 60, 10); alvo.x = x; alvo.y = y; alvo.z = Math.min(W / 830, (H - sobra - cima) / 720); }
-function inteira() { alvo.x = 10; alvo.y = 190; alvo.z = zmin; }
+function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 3680, (H - sobra - cima) / 3240); }
+function primeira() { const [x, y] = naTela(50, 60, -50); alvo.x = x; alvo.y = y; alvo.z = Math.min(W / 860, (H - sobra - cima) / 720); }
+function inteira() { alvo.x = 10; alvo.y = 300; alvo.z = zmin; }
 function verModo(m) { modo = m; escolhido = null; ficha(); medir(); m === "toda" ? inteira() : primeira(); }
 function mirar(l) { const [x, y] = naTela(l.x, 40, l.z); alvo.x = x; alvo.y = y; alvo.z = Math.min(.62, W / 700, (H - sobra - cima) / 560) * l.zoom; }
-function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1500, Math.min(1550, v.x)); v.y = Math.max(-1250, Math.min(1500, v.y)); }
+function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1500, Math.min(1550, v.x)); v.y = Math.max(-1250, Math.min(1750, v.y)); }
 function aplicar() {
   const w = W / 2 / vista.z, h = H / 2 / vista.z, dy = (centroVago() - H / 2) / vista.z; cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.updateProjectionMatrix();
   cam.position.copy(DIR).multiplyScalar(7000).addScaledVector(EIXO_X, vista.x).addScaledVector(EIXO_Y, vista.y + dy); cam.updateMatrixWorld();
@@ -93,11 +93,11 @@ function tocar(x, y) {
 function desenhar(t, dt, mostra = true) {
   const k = quieto ? 1 : 1 - Math.exp(-dt * 6); for (const c of ["x", "y", "z"]) vista[c] += (alvo[c] - vista[c]) * k; aplicar(); let nasce = false;
   for (const p of PECAS) { if (!p.g) continue; if (p.k < 1) { p.k = Math.min(1, p.k + dt * 1.9); const u = Math.max(0, p.k) - 1; p.g.scale.setScalar(p.k <= 0 ? .001 : 1 + 2.7 * u * u * u + 1.7 * u * u); nasce = true; } if (!quieto || !t) for (const a of p.passos) a(t, dt); }
-  const perto = modo === "primeira" && !escolhido && Math.abs(alvo.z - vista.z) < .3 && (() => { const [x, y] = naTela(8, 60, 10); return Math.hypot(alvo.x - x, alvo.y - y) < 60; })();
+  const perto = modo === "primeira" && !escolhido && Math.abs(alvo.z - vista.z) < .3 && (() => { const [x, y] = naTela(50, 60, -50); return Math.hypot(alvo.x - x, alvo.y - y) < 60; })();
   for (const l of LUGARES) {
-    // a placa nunca fica cortada: encosta na borda enquanto o lugar aparece e some quando ele sai da tela
-    const [x, y] = naTela(l.x, l.y, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z, m = (l.larga ||= l.placa.offsetWidth) / 2 + 8;
-    l.placa.classList.toggle("some", !!(l.desde > fase || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "tiro"].includes(l.id)));
+    // a placa nunca fica cortada: encosta na borda enquanto o lugar aparece e some quando ele sai da tela; a banca só tem placa de perto, porque de longe ela é a própria casa
+    const [x, y] = l.longe && vista.z < .25 ? naTela(...l.longe) : naTela(l.x, l.y, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z, m = (l.larga ||= l.placa.offsetWidth) / 2 + 8;
+    l.placa.classList.toggle("some", !!(l.desde > fase || l.soPerto && vista.z < .25 || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "tiro", "jardim"].includes(l.id)));
     l.placa.style.transform = `translate(${Math.max(m, Math.min(W - m, px)).toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
   if (!quieto || !t) { for (const p of cenario) p(t, dt); chao.correr(t); } if (nasce) r.shadowMap.needsUpdate = true; andar(t, dt); if (mostra) r.render(s, cam);

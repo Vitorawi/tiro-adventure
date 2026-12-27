@@ -43,7 +43,7 @@ peca(592, 330, 1, 1, g => { // o espantalho espera no canto da cerca
 });
 
 // ---------- vender: banca da vovó e barraca do Feirante ----------
-peca(200, -235, 0, 2, g => {
+peca(360, -165, 0, 2, g => {
   const o = new Obra(); for (const x of [-78, 78]) for (const [z, h] of [[-42, 146], [44, 116]]) o.caixa(8, h, 8, COR.mad2, x, h / 2, z);
   o.caixa(164, 48, 46, COR.mad, 0, 24, 22).caixa(172, 7, 56, COR.palha, 0, 50, 22); toldo(o, 0, 134, 2, 190, 122);
   for (let i = 0; i < 4; i++) { const x = -60 + i * 40; o.caixa(34, 14, 34, COR.mad2, x, 60, 24); for (let j = 0; j < 5; j++) o.bola(8, [COR.lar, COR.verm, "#b7d47a", COR.am][i], x + (j % 3 - 1) * 10, 70 + (j > 2 ? 6 : 0), 20 + (j % 2) * 12); }

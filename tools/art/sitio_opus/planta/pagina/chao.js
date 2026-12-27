@@ -1,5 +1,5 @@
 // O terreno: um tabuleiro de grama partido em dois pelo rio, com as estradas pintadas por cima.
-const LADO = { x0: -2390, x1: 1960, z0: -2060, z1: 1960, t: 4400 };
+const LADO = { x0: -2390, x1: 1960, z0: -2480, z1: 1960, t: 4480 };
 const LEITO = (() => { // centro, direção e meia largura do rio em cada ponto; na lagoa ele abre
   const c = new T.CatmullRomCurve3(RIO.map(([x, z]) => new T.Vector3(x, 0, z))), v = [];
   for (let i = 0; i <= 260; i++) { const p = c.getPoint(i / 260), d = c.getTangent(i / 260), u = (p.x - 1530) / 185; v.push({ x: p.x, z: p.z, dx: d.x, dz: d.z, w: 66 + 8 * Math.sin(i * .21) + 205 * Math.exp(-u * u) }); }
@@ -13,7 +13,7 @@ function fazerChao(s) {
     const f = new T.Shape(), a = ponta(rio[0], LADO.x0), b = ponta(rio[rio.length - 1], LADO.x1); f.moveTo(a[0], -a[1]); for (const [x, z] of rio) f.lineTo(x, -z); f.lineTo(b[0], -b[1]);
     for (const p of new T.CatmullRomCurve3([b, ...volta, a].map(([x, z]) => new T.Vector3(x, 0, z)), false, "centripetal").getPoints(90).slice(1, -1)) f.lineTo(p.x, -p.z); return f;
   };
-  const formas = [forma(norte, [[1930, -420], [1640, -800], [1330, -1230], [960, -1560], [420, -1790], [-200, -1930], [-900, -1990], [-1650, -1980], [-2160, -1850], [-2370, -1420]]), forma(sul, [[1930, 480], [1760, 960], [1400, 1420], [980, 1760], [420, 1900], [-220, 1880], [-700, 1640], [-1040, 1210], [-1430, 780], [-1950, 560], [-2290, 120]])];
+  const formas = [forma(norte, [[1930, -420], [1640, -800], [1330, -1230], [960, -1560], [480, -1850], [40, -2180], [-520, -2330], [-1200, -2370], [-1820, -2350], [-2240, -2210], [-2372, -1700]]), forma(sul, [[1930, 480], [1760, 960], [1400, 1420], [980, 1760], [420, 1900], [-220, 1880], [-640, 1640], [-960, 1220], [-1360, 1010], [-1720, 850], [-2060, 560], [-2300, 120]])];
   const L = 4096, k = L / LADO.t, tela = document.createElement("canvas"); tela.width = tela.height = L; const g = tela.getContext("2d");
   const manchas = Array.from({ length: 520 }, () => [LADO.x0 + sorte() * LADO.t, LADO.z0 + sorte() * LADO.t, 60 + sorte() * 150, 40 + sorte() * 90, sorte() * 3]);
   const tx = new T.CanvasTexture(tela); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; tx.repeat.set(1 / LADO.t, 1 / LADO.t); tx.offset.set(-LADO.x0 / LADO.t, 1 + LADO.z0 / LADO.t);
@@ -34,6 +34,9 @@ function fazerChao(s) {
     }
     for (const [x, z] of PASSOS) { g.fillStyle = "#e9cfa6"; g.beginPath(); g.ellipse(x, z, 21, 16, x, 0, 6.3); g.fill(); }
     if (fase === 1) for (const [x, z, w, d] of CAMPOS) { caixa(g, x, z, w, d, 40); g.fillStyle = "rgba(255,238,176,.20)"; g.fill(); }
+    if (fase === 1) for (const [x, z, w, d] of MARCADOS) { caixa(g, x - w / 2, z - d / 2, w, d, 34); g.fillStyle = "rgba(255,238,176,.30)"; g.fill(); g.lineWidth = 6; g.setLineDash([22, 24]); g.strokeStyle = "rgba(255,248,220,.75)"; g.stroke(); g.setLineDash([]); }
+    for (const [r, cor] of [[64, "#c9985f"], [57, "#efc48b"]]) { g.fillStyle = cor; g.beginPath(); g.ellipse(120, -597, r, r, 0, 0, 6.3); g.fill(); } // a rodinha do jardim
+    for (const [de, x, z] of RODA) if (de === fase + 1) { g.fillStyle = "#b98455"; g.beginPath(); g.ellipse(x, z, 62, 48, 0, 0, 6.3); g.fill(); }
     for (const [de, ate, x, z, w, d, tipo] of LOTES) { // terra batida e varrida, esperando a próxima construção
       if (fase < de || fase > ate) continue; const [x0, z0] = [x - w / 2, z - d / 2];
       caixa(g, x0 - 8, z0 - 8, w + 16, d + 16, 30); g.fillStyle = "#c9a062"; g.fill(); caixa(g, x0, z0, w, d, 26); g.fillStyle = tipo === "cenoura" ? "#b98455" : tipo === "pata" ? "#d9c274" : "#e3b981"; g.fill();
@@ -72,12 +75,12 @@ peca(1400, -160, 1, 2, g => { // píer, vara e um peixe que pula
   return [t => { const u = t * .28 % 1 * 3.4; p.visible = u < 1; p.position.set(150 + u * 80, AGUA_Y - 14 + 300 * u * (1 - u), -150); p.rotation.z = 1.1 - u * 2.2; const v = (t * .5) % 1; onda.scale.setScalar(.4 + v * 1.8); onda.material.opacity = .8 * (1 - v); }];
 });
 const MATO = [ // árvores: x, z, tamanho, cor. Mais na volta do terreno, e umas soltas dando sombra no meio
-  [-2280, -1640, 1.05, 1], [-2060, -1900, .9, 0], [-1760, -1840, 1, 2], [-1240, -1900, .85, 0], [-1210, -1690, .7, 1], [-560, -1890, 1.05, 0], [-560, -1700, .75, 2], [120, -1760, 1, 1], [330, -1640, .8, 0], [200, -1430, .95, 2],
+  [-2290, -1560, 1, 1], [-2240, -2080, .85, 0], [-2330, -1880, .8, 1], [-590, -2210, .8, 0], [-1170, -2230, .85, 2], [40, -1990, 1, 1], [330, -1720, .8, 0], [240, -1430, .95, 2], [-1760, -2250, .8, 1],
   [560, -1560, .9, 0], [470, -1210, 1, 1], [330, -1080, .7, 0], [1290, -1190, .95, 0], [1500, -800, .9, 1], [1560, -720, .85, 0], [1760, -560, .95, 2], [1870, -300, .7, 0],
-  [-2260, -640, .95, 0], [-2130, -330, 1.05, 1], [-2180, 40, .85, 2], [-2020, 330, .9, 0], [-1490, -590, .8, 0], [-1130, -650, .95, 1], [-790, -690, .75, 2], [-1620, 560, .95, 1], [-1320, 520, .75, 0], [-1240, 790, 1, 2],
-  [-960, 1060, .95, 0], [-640, 1330, .8, 1], [-650, 1500, .9, 0], [-820, 900, .7, 2], [-120, 1790, .9, 1], [620, 1740, 1, 0], [900, 1590, .85, 1], [1180, 1420, 1.05, 0], [1450, 1130, .8, 2], [1700, 850, 1, 1], [1810, 420, .85, 0], [1680, 130, .7, 2],
-  [-470, -640, .72, 0], [-260, -520, .6, 2], [230, -560, .95, 1], [560, -520, .75, 0], [-800, 420, .55, 2]];
-const PASSOS = [[-140, 520], [-196, 536], [-252, 526], [-306, 540], [-640, -318], [-672, -270], [170, -330], [186, -390], [170, -450], [146, -508], [1270, 20], [1310, 70], [1360, 110], [-340, -470], [-300, -530], [-290, -600], [-300, -670], [640, 1260], [590, 1250], [540, 1262]];
-const VAGO = [[-460, -760, 760, 220], [-1580, -760, 540, 260], [-880, -780, 360, 170], [-1240, 470, 400, 220], [-660, 700, 520, 420], [-760, 170, 560, 260], [330, -400, 400, 260], [560, -760, 160, 420], [900, 120, 900, 900], [620, 1180, 430, 420], [1200, 150, 420, 700], [-1950, -700, 380, 460], [-2200, -1080, 1500, 60], [260, -1500, 420, 300], [-1160, -1800, 560, 180], [-560, 620, 400, 120]], CAMPO = [[30, 650, 480, 480], [650, 650, 480, 480]];
+  [-2260, -640, .95, 0], [-2130, -330, 1.05, 1], [-2180, 40, .85, 2], [-2020, 330, .9, 0], [-1490, -590, .8, 0], [-1130, -650, .95, 1], [-790, -690, .75, 2], [-1740, 640, .95, 1],
+  [-640, 1330, .8, 1], [-650, 1500, .9, 0], [-330, 960, .7, 2], [-120, 1790, .9, 1], [620, 1740, 1, 0], [900, 1590, .85, 1], [1180, 1420, 1.05, 0], [1450, 1130, .8, 2], [1700, 850, 1, 1], [1810, 420, .85, 0], [1680, 130, .7, 2],
+  [-470, -640, .72, 0], [-260, -520, .6, 2], [610, -640, .95, 1], [590, -430, .7, 0], [-800, 420, .55, 2]];
+const PASSOS = [[-140, 520], [-196, 536], [-252, 526], [-306, 540], [-640, -318], [-672, -270], [62, -130], [56, -185], [66, -240], [76, -296], [96, -346], [116, -392], [119, -440], [122, -488], [1270, 20], [1310, 70], [1360, 110], [640, 1260], [590, 1250], [540, 1262]];
+const VAGO = [[-460, -780, 380, 260], [-1580, -760, 540, 260], [-880, -780, 360, 170], [-900, 180, 560, 260], [-560, 700, 400, 420], [-1180, 890, 420, 90], [440, -400, 270, 260], [430, -780, 260, 300], [900, 120, 900, 900], [620, 1180, 430, 420], [1200, 150, 420, 700], [-1950, -700, 380, 460], [-2200, -1080, 1500, 60], [260, -1500, 420, 300], [-1160, -2240, 700, 60], [-1050, -1740, 640, 20], [-560, 620, 400, 120]], CAMPO = [[30, 650, 480, 480], [650, 650, 480, 480]];
 peca(0, 0, 0, 0, g => florir(g, [...VAGO, [60, 560, 900, 560], [560, 60, 520, 440], [-1500, -1700, 1400, 500], [-1800, 160, 900, 240], [-800, 520, 440, 500]], 900)); peca(0, 0, 1, 1, g => florir(g, [...VAGO, ...CAMPO, ...CAMPO], 760)); peca(0, 0, 2, 2, g => florir(g, VAGO, 640));
 function florir(g, areas, n) { const v = Array.from({ length: n }, (_, i) => { const [x, z, w, d] = areas[i % areas.length]; return [x + sorte() * w, z + sorte() * d, i]; }), m = new T.InstancedMesh(new T.IcosahedronGeometry(8, 0), new T.MeshLambertMaterial({ color: "#fff" }), n), h = new T.Object3D(), c = new T.Color(); m.frustumCulled = false; v.forEach(([x, z, i], j) => { h.position.set(x, 9, z); h.scale.setScalar(.6 + sorte() * .8); h.updateMatrix(); m.setMatrixAt(j, h.matrix); m.setColorAt(j, c.set([COR.br, COR.am, COR.rosa, COR.lil, COR.br][i % 5])); }); g.add(m); }
