@@ -18,9 +18,10 @@ on:
         description: "Abrir num iPhone simulado e guardar fotos"
         type: boolean
         default: false
-  # Enquanto o fluxo está sendo criado; sai quando ele for para a main.
+  # Enquanto o fluxo está sendo criado; sai quando ele for para a main. Só a 8idyml envia à Apple: a o6ew79 (fonte de
+  # perto no app) monta o app e abre num iPhone simulado, sem enviar.
   push:
-    branches: [claude/project-thread-8idyml]
+    branches: [claude/project-thread-8idyml, claude/project-thread-o6ew79]
     paths: [".github/workflows/ios.yml", "tools/ios/**", "game/export_presets.cfg"]
 
 permissions:
@@ -37,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: ${{ fromJSON(inputs.simulador && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+        maquina: ${{ fromJSON((inputs.simulador || github.ref_name == 'claude/project-thread-o6ew79') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.maquina }}
     concurrency:
       group: ios-${{ matrix.maquina }}
@@ -102,7 +103,7 @@ jobs:
           [ "$TUDO" = true ] || echo "::notice::O app montou, mas faltam os segredos da Apple para enviar ao TestFlight (docs/IPHONE.md)."
 
       - name: Enviar ao TestFlight
-        if: steps.apple.outputs.ok == 'true' && (github.event_name == 'push' || inputs.enviar)
+        if: steps.apple.outputs.ok == 'true' && (inputs.enviar || (github.event_name == 'push' && github.ref_name == 'claude/project-thread-8idyml'))
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

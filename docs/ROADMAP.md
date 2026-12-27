@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Fonte de perto dentro do app de iPhone (27/12/2026, só na branch `claude/project-thread-o6ew79`).** Tocar na fonte da Praça não abria nada no app, porque a cena só existia na Web. Agora ela abre num navegador embutido, com Voltar, e sai um aviso curto quando não abrir (na Web também, e dá para tocar de novo). Ver `docs/IPHONE.md`. Falta: juntar na branch do app e enviar ao TestFlight com o OK do Vitor, e ele ver no aparelho. Nessa hora, tirar a `o6ew79` do gatilho do `ios.yml`.
+
 **App de iPhone pelo TestFlight (27/12/2026, só na branch `claude/project-thread-8idyml`).** Fluxo do GitHub que monta o app num Mac e envia ao TestFlight (`docs/IPHONE.md`). Conta da Apple ligada e primeiro envio aceito (0.1.0, 4.1); no iPhone simulado o jogo abre até a caixinha da chegada, abaixo do recorte da câmera. Falta: o Vitor jogar no aparelho e o ícone definitivo. Para o botão "Run workflow" aparecer, o arquivo precisa ir para a `main` com o OK dele; aí sai o gatilho `push` do `ios.yml`.
 **Prateleira das missões (27/12/2026, publicada a pedido do Vitor).** Um cartão por missão entre a pessoa e o balão, para ver quantas são e tocar direto. Ver `docs/plans/missoes/README.md`.
 **Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, publicado a pedido do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro correndo no passeio escolhido com o cenário em camadas, os dez níveis em fila e os nove passeios à vista, cada fotinho viva. Botões e barra iguais aos da cozinha; patinhas ilustradas na régua dos níveis e caixa mais redonda (ajustes pedidos por ele). Ver `docs/plans/passeios_menu/README.md`. Próximo: ele conferir no iPhone.

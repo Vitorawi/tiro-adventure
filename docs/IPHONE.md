@@ -11,8 +11,11 @@ testar no aparelho como app de verdade e, mais tarde, para publicar na App Store
   Ícone (provisório) e imagem de abertura em `game/ios/`, fora do pacote do jogo.
 - **Identificador:** `com.vitorawi.tiroadventure`. Depois do primeiro envio, a Apple não deixa mais trocar.
 - **Número da versão:** `application/short_version` no preset; o número do envio é o da rodada no GitHub.
-- **Diferenças para a Web:** o progresso é outro (começa do zero), toda a arte vai dentro do app, não existe o aviso
-  "Nova versão!" (quem atualiza é o TestFlight) e a cena da fonte de perto não abre (o jato só sobe).
+- **Diferenças para a Web:** o progresso é outro (começa do zero), toda a arte vai dentro do app e não existe o aviso
+  "Nova versão!" (quem atualiza é o TestFlight).
+- **Fonte de perto:** é a mesma página da Web. `tools/ios/fonte.py` põe os arquivos dentro do app e
+  `tools/ios/FonteDePerto.swift` abre um navegador embutido por cima do jogo. Os dois conversam por arquivos em
+  `Documents/fonte` (`pedido` e `resposta`). Se a cena não abrir, o jogo avisa e deixa tocar de novo.
 
 ## Uma vez só: ligar a conta da Apple
 

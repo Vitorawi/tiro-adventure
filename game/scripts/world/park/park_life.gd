@@ -299,8 +299,7 @@ func _brush(at: Vector2, on_floor: Vector2) -> void:
 func tap(point: Vector2) -> bool:
 	var on_fountain := Vector2(0, -90) if _callouts[0].touched(point) else point - fountain.position
 	if fountain.tap(on_fountain):
-		if close_up.can_open():
-			close_up.open()
+		close_up.touched()
 		return true
 	for index: int in range(_pieces.size() - 1, -1, -1):
 		if _pieces[index].tilt > 0.5 and _pieces[index].position.y > ipe.position.y and _pieces[index].touched(point):

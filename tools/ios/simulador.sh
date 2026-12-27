@@ -17,11 +17,28 @@ xcrun simctl bootstatus "$ID" -b
 xcrun simctl install "$ID" "$APP"
 xcrun simctl launch --stdout="$FOTOS/jogo.log" --stderr="$FOTOS/jogo-erros.log" "$ID" com.vitorawi.tiroadventure
 for i in 1 2 3 4; do sleep 20; xcrun simctl io "$ID" screenshot "$FOTOS/foto$i.png"; done
+# A fonte de perto (tools/ios/FonteDePerto.swift): faz o pedido no lugar do jogo, espera a cena e fecha.
+DOCS="$(xcrun simctl get_app_container "$ID" com.vitorawi.tiroadventure data)/Documents"
+ls -la "$DOCS" "$DOCS/fonte" || true
+pede() { echo "$1" > "$DOCS/fonte/pedido.novo" && mv "$DOCS/fonte/pedido.novo" "$DOCS/fonte/pedido"; }
+FONTE=nada
+if [ -f "$DOCS/fonte/app" ]; then
+	pede "9000001 abre false true 1100"
+	for i in $(seq 60); do
+		[ -f "$DOCS/fonte/resposta" ] && { FONTE="$(cat "$DOCS/fonte/resposta")"; break; }
+		sleep 1
+	done
+	sleep 3; xcrun simctl io "$ID" screenshot "$FOTOS/foto5.png"
+	pede "9000002 fecha"; sleep 3; xcrun simctl io "$ID" screenshot "$FOTOS/foto6.png"
+fi
+echo "FONTE DE PERTO: $FONTE"
 # Fotos pequenas também no registro da rodada, para quem não consegue baixar o arquivo.
-for i in 1 2 4; do
+for i in 4 5 6; do
+	[ -f "$FOTOS/foto$i.png" ] || continue
 	sips -Z 1000 -s format jpeg -s formatOptions 60 "$FOTOS/foto$i.png" --out "$FOTOS/foto$i.jpg" >/dev/null
 	echo "FOTO$i $(base64 -i "$FOTOS/foto$i.jpg" | tr -d '\n')"
 done
 xcrun simctl listapps "$ID" >/dev/null
 tail -40 "$FOTOS/jogo.log" "$FOTOS/jogo-erros.log" || true
 xcrun simctl terminate "$ID" com.vitorawi.tiroadventure || { echo "O jogo fechou sozinho."; exit 1; }
+[ "$FONTE" = "9000001 pronta" ] || { echo "A fonte de perto não abriu no app."; exit 1; }

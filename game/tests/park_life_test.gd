@@ -172,6 +172,48 @@ func _close_up(room: Control, life: Node2D) -> void:
 	check(int(close_up.get("stage")) == 0 and RenderingServer.render_loop_enabled, "sair da Praça fecha a cena")
 	main.call("show_screen", &"map")
 	await frames(6)
+	await _close_up_app(close_up)
+
+
+## No app de iPhone a cena mora fora do jogo: pedido e resposta são arquivos. Aqui o teste faz o papel do app.
+func _close_up_app(close_up: Node) -> void:
+	const BOX := "user://fonte/"
+	DirAccess.make_dir_recursive_absolute(BOX)
+	var toasts: Array[String] = []
+	var note := func(text: String) -> void: toasts.append(text)
+	root.get_node("Events").connect("toast_requested", note)
+	close_up.set("_host", 2)
+	var fps := Engine.max_fps
+	close_up.call("touched")
+	var asked := FileAccess.get_file_as_string(BOX + "pedido").split(" ")
+	check(asked.size() == 5 and asked[1] == "abre" and asked[4] == "1100", "o app recebe o pedido inteiro: %s" % " ".join(asked))
+	_app_says("1 falhou")
+	await frames(3)
+	check(int(close_up.get("stage")) == 1, "resposta de outro pedido não vale")
+	_app_says(asked[0] + " pronta")
+	await frames(3)
+	check(int(close_up.get("stage")) == 2 and not RenderingServer.render_loop_enabled and Engine.max_fps == fps, "aberta no app: o jogo não desenha, mas não segura o dedo")
+	_app_says(asked[0] + " saiu")
+	await frames(3)
+	check(int(close_up.get("stage")) == 0 and RenderingServer.render_loop_enabled and toasts.is_empty(), "Voltar no app devolve o jogo, sem aviso")
+	close_up.call("touched")
+	close_up.set("_waited", 60.0)
+	await frames(3)
+	check(int(close_up.get("stage")) == 0 and toasts.size() == 1, "sem resposta, desiste e avisa")
+	check(FileAccess.get_file_as_string(BOX + "pedido").ends_with(" fecha"), "ao desistir, o app fecha a página")
+	check(close_up.call("can_open"), "depois de falhar dá para tentar de novo")
+	close_up.set("_host", 0)
+	root.get_node("Events").disconnect("toast_requested", note)
+	for file: String in ["pedido", "resposta"]:
+		DirAccess.remove_absolute(BOX + file)
+	DirAccess.remove_absolute(BOX)
+	await create_timer(0.9).timeout
+
+
+func _app_says(text: String) -> void:
+	var file := FileAccess.open("user://fonte/resposta", FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
 
 ## Fora da vista, a praça não trabalha.
