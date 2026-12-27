@@ -1,4 +1,8 @@
 {
+  "chains": [
+    {"title": "Caminha", "ids": ["dog_bed", "bed_soft", "bed_luxe"]},
+    {"title": "Minha banca", "ids": ["stall", "stall_2", "stall_3"]}
+  ],
   "upgrades": {
     "chest": {"say": "Guarda os achados do passeio!"},
     "chest_2": {"say": "Cabem mais achados!"},

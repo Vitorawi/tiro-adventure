@@ -56,7 +56,6 @@ var _dots := Control.new()
 var _balloon := BagBalloon.new()
 var _book: Button
 var _leave: Button
-var _confetti: CPUParticles2D
 var _hopper := Timer.new()
 var _warmer := Timer.new()
 var _next_step: Control
@@ -75,7 +74,6 @@ var _moving := false
 var _page := 0
 var _at := ""             # o lugar da frente
 var _sel := ""            # a coisa na frente
-var _buying := ""         # a ampliação na frente
 var _busy := false
 var _dirty := false
 var _asks: Dictionary = {}
@@ -164,7 +162,7 @@ func show_depot(depot: String) -> void:
 	if not _shown:
 		_want_depot = depot
 		return
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_shut()
 	var at := _first_page(depot)
 	if at >= 0:
@@ -178,7 +176,7 @@ func show_item(id: String) -> void:
 		return
 	if _sel == id:
 		return
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_settle()
 	var at := _page_of(id)
 	if at < 0:
@@ -325,7 +323,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.keycode != KEY_ESCAPE or not _shown:
 		return
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_shut()
 	elif overlay() == self:
 		_sink(false)
@@ -402,7 +400,6 @@ func _settle() -> void:
 	for key: StringName in [&"hero", &"talk", &"pay", &"want", &"jelly", &"wait"]:
 		_anim.stop(key)
 	_sel = ""
-	_buying = ""
 	_hero.visible = false
 	_hero_shadow.visible = false
 	_rays.visible = false
@@ -521,7 +518,7 @@ func _mark(shelf: BagShelf, animate: bool) -> void:
 
 func _refresh() -> void:
 	_read()
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_refresh_open()
 		return
 	var place := _at
@@ -536,13 +533,6 @@ func _refresh() -> void:
 
 ## O jogo mudou com o balão aberto: a coisa pode ter acabado, ou o que dá para fazer com ela mudou.
 func _refresh_open() -> void:
-	if _buying != "":
-		if GameState.has_upgrade(_buying):
-			_shut()
-		else:
-			_balloon.set_content(_grow_content(_buying))
-		_sync_space(true)
-		return
 	if GameState.inventory.count(_sel) <= 0 and only_item == "":
 		_shut()
 		return
@@ -656,14 +646,14 @@ func _sync_space(animate: bool) -> void:
 	var waiting := int(_gifts.total) if str(_gifts.blocked) == _at and not bool(_gifts.fits) else 0
 	_space.set_space({"depot": _at, "used": GameState.storage_used(_at) if limited else 0,
 		"places": GameState.storage_capacity(_at) if limited else 0, "items": things, "picked": _sel,
-		"can_grow": bigger != "" and _buying == "",
+		"can_grow": bigger != "", "can_pay": bigger != "" and GameState.upgrade_error(bigger) == "",
 		"built": not limited or GameState.has_upgrade(str(Database.progression.storage[_at].building)), "waiting": waiting}, animate)
 
 
 func _on_card(place: String) -> void:
 	if _busy:
 		return
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_shut()
 	var at := _first_page(place)
 	if at >= 0 and place != _at:
@@ -781,7 +771,7 @@ func _tiro_near() -> bool:
 
 ## A coisa salta da prateleira para a frente.
 func _pick(id: String) -> void:
-	if _busy or _sel != "" or _buying != "":
+	if _busy or _sel != "":
 		return
 	var shelf := _shelves[_page]
 	var cell := shelf.cell_of(id)
@@ -819,9 +809,8 @@ func _enter_front() -> void:
 		_tiro.come(func() -> void: _react(id))
 	_anim.run(&"talk", 1.0, func(_p: float) -> void: pass, HomeAnim.LINEAR, 130.0, func() -> void:
 		if _sel != "":
-			_balloon.set_content(_item_content(_sel))
-		elif _buying != "":
-			_balloon.set_content(_grow_content(_buying)))
+			_balloon.set_content(_item_content(_sel)))
+
 
 
 func _react(id: String) -> void:
@@ -859,7 +848,7 @@ func _rise() -> void:
 
 ## Guarda de volta. `quiet_end`: a coisa já foi embora voando.
 func _shut(quiet_end: bool = false) -> void:
-	if _sel == "" and _buying == "":
+	if _sel == "":
 		return
 	if _busy and not quiet_end:
 		return
@@ -869,7 +858,6 @@ func _shut(quiet_end: bool = false) -> void:
 	var id := _sel
 	_busy = true
 	_sel = ""
-	_buying = ""
 	_anim.stop(&"talk")
 	_balloon.leave()
 	_show_rays(false)
@@ -975,18 +963,11 @@ func _on_chosen(index: int) -> void:
 	if index >= acts.size():
 		return
 	var act: Dictionary = acts[index]
-	if _buying != "":
-		if bool(act.get("short", false)):
-			TaskHelp.open("item", str(act.item), int(act.need))
-		return
 	_tiro.think(BagModel.effects(_sel) if str(act.kind) == "feed" and _tiro.here else [])
 
 
 func _on_action(index: int) -> void:
 	if _busy:
-		return
-	if _buying != "":
-		_pay()
 		return
 	var acts: Array = _balloon.content.get("acts", [])
 	if _sel == "" or index >= acts.size():
@@ -1096,106 +1077,21 @@ func _wait(ms: float, then: Callable) -> void:
 
 # --- Ampliar ------------------------------------------------------------------------------------------------------------------
 
+## O balão de ampliar é o mesmo do mapa inteiro: por cima do mapa, a Mochila sai e a câmera chega no depósito.
 func _grow() -> void:
 	var id := BagModel.bigger(_at)
-	if _busy or id == "" or _sel != "" or _buying != "":
+	if _busy or id == "" or _sel != "":
 		return
-	_busy = true
-	_buying = id
-	Haptics.tap()
-	_shelves[_page].focus(1, _feet, _anim)
-	_dress_hero(BagModel.depot_icon(_at))
-	_enter_front()
-	_rise()
-
-
-## O balão da ampliação: quantos lugares passam a caber, o que falta e o preço no botão.
-func _grow_content(id: String) -> Dictionary:
-	var upgrade: Dictionary = Database.progression.upgrades[id]
-	var preview := GameState.storage_upgrade_preview(id)
-	var built := GameState.has_upgrade(str(Database.progression.storage[_at].building))
-	var title := BagModel.depot_name(_at) + " maior" if built else str(upgrade.name)
-	var acts: Array[Dictionary] = []
-	for item: String in upgrade.get("materials", {}):
-		var need := int(upgrade.materials[item])
-		var have := GameState.inventory.count(item)
-		acts.append({"node": "Need_" + item, "kind": "need", "icon": BagModel.picture(item), "text": Database.item_name(item), "btn": "",
-			"green": true, "pill": "%d/%d" % [mini(have, need), need], "short": have < need, "item": item, "need": need})
-	var closed := GameState.requirement_error(upgrade.get("requirements", {}))
-	var result := {"name": title, "count": 0, "acts": acts, "fixed": true, "arrows": false, "green": true,
-		"note": closed if closed != "" else "De %d para %d lugares" % [int(preview.get("from", 0)), int(preview.get("to", 0))]}
-	if closed == "":
-		result["coin"] = int(upgrade.get("cost", 0))
-		if int(result.coin) <= 0:
-			result["coin"] = -1
-			result["btn"] = "Construir" if not built else "Ampliar"
-	if acts.is_empty() and closed == "":
-		result["bar"] = [int(preview.get("from", 0)), int(preview.get("to", 1)), BagModel.skin(_at).low]
-	return result
-
-
-func _pay() -> void:
-	var id := _buying
-	var error := GameState.upgrade_error(id)
-	if error != "":
-		_balloon.refuse()
-		Haptics.error()
-		Events.toast_requested.emit(error)
-		return
-	_busy = true
-	var cost := int(Database.progression.upgrades[id].get("cost", 0))
-	GameState.buy_upgrade(id)
-	var hud := get_tree().root.find_child("TopBar", true, false) as Hud
-	var chest := _stage.global_position + Vector2(HERO_X, _feet - 80.0)
-	if cost > 0 and hud != null and not Motion.reduced:
-		MissionFx.of(self).coins(cost, hud.coins_target(), chest, 0.6, func(_part: int) -> void:
-			_jelly_hero(140.0, [0.0, 0.5, 1.0], [Vector2.ONE, Vector2(1.07, 0.95), Vector2.ONE]))
-	_wait(900.0 if cost > 0 else 60.0, func() -> void:
-		Haptics.big()
-		_party()
-		MissionFx.of(self).sparks(chest, 10, 90.0)
-		_jelly_hero(560.0, [0.0, 0.2, 0.45, 1.0], [Vector2.ONE, Vector2(0.86, 1.2), Vector2(1.28, 1.18), Vector2.ONE])
-		_tiro.hop()
-		_wait(680.0, func() -> void:
-			_shut(true)
-			_space.cheer()))
-
-
-func _party() -> void:
-	if Motion.reduced:
-		return
-	if _confetti == null:
-		_confetti = CPUParticles2D.new()
-		_confetti.name = "Confetti"
-		_confetti.texture = ModalCard._confetti_tex()
-		_confetti.amount = 40
-		_confetti.lifetime = 1.5
-		_confetti.one_shot = true
-		_confetti.emitting = false
-		_confetti.explosiveness = 0.95
-		_confetti.direction = Vector2(0.0, -1.0)
-		_confetti.spread = 75.0
-		_confetti.gravity = Vector2(0.0, 420.0)
-		_confetti.initial_velocity_min = 160.0
-		_confetti.initial_velocity_max = 330.0
-		_confetti.angle_max = 360.0
-		_confetti.angular_velocity_min = -360.0
-		_confetti.angular_velocity_max = 360.0
-		var tones := Gradient.new()
-		tones.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-		tones.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
-		tones.colors = PackedColorArray([Color("ff7b54"), Color("ffd23f"), Color("7bc950"), Color("5bb8f0"), Color("c88bf0")])
-		_confetti.color_initial_ramp = tones
-		_stage.add_child(_confetti)
-	_confetti.position = Vector2(HERO_X, _feet - 80.0)
-	_confetti.restart()
+	if overlay() == self:
+		_sink(true)
+	BuyBalloon.open(id)
 
 
 # --- Guardar o que chegou --------------------------------------------------------------------------------------------------------
 
 ## Cada coisa voa da faixa para o cartão do lugar dela; as que chegam com a página à vista caem na prateleira.
 func _store() -> void:
-	if _busy or _sel != "" or _buying != "":
+	if _busy or _sel != "":
 		return
 	_busy = true
 	CollectFx.quiet = true
@@ -1257,7 +1153,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed and not _busy and _sel == "" and _buying == "":
+			if event.pressed and not _busy and _sel == "":
 				_go_to(clampi(roundi(_goal) + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, _shelves.size() - 1))
 			return
 		if event.button_index != MOUSE_BUTTON_LEFT:
@@ -1275,7 +1171,7 @@ func _press(at: Vector2) -> void:
 	_drag = {}
 	if _busy:
 		return
-	if _sel != "" or _buying != "":
+	if _sel != "":
 		_drag = {"from": at, "front": true, "card": _balloon.visible and Rect2(_balloon.global_position - global_position, BagBalloon.SIZE).has_point(at)}
 		return
 	if at.y < TOUCH.x or at.y > _base - TOUCH.y or _shelves.is_empty():
@@ -1358,7 +1254,7 @@ func _poke() -> void:
 
 
 func _hop_one() -> void:
-	if not _shown or _busy or _moving or _sel != "" or _buying != "" or Motion.reduced or _shelves.is_empty() or not _drag.is_empty():
+	if not _shown or _busy or _moving or _sel != "" or Motion.reduced or _shelves.is_empty() or not _drag.is_empty():
 		return
 	var cells := _shelves[_page].cells
 	if not cells.is_empty():
@@ -1388,7 +1284,7 @@ func _process(delta: float) -> void:
 		_hero_bob.rotation_degrees = 1.4 * sin(turn)
 	if _rays.visible:
 		_rays.rotation = fmod(_clock / 26.0, 1.0) * TAU
-	if _sel == "" and _buying == "" and _page < _shelves.size():
+	if _sel == "" and _page < _shelves.size():
 		for cell: BagCell in _shelves[_page].cells:
 			cell.breathe(_clock)
 	_wake()

@@ -65,6 +65,7 @@ def pin(top: str, low: str, rim: str, shine: float, plus: str = "") -> str:
 
 PLUS = """<g stroke-linecap="round" fill="none"><path d="M84 52 V118 M51 85 H117" stroke="#1f5a14" stroke-width="30"/>
 <path d="M84 52 V118 M51 85 H117" stroke="#fffbe9" stroke-width="19"/></g>"""
+ARROW = PLUS.replace("M84 52 V118 M51 85 H117", "M84 120 V54 M54 82 L84 52 L114 82").replace('<g ', '<g stroke-linejoin="round" ')  # ampliar
 
 
 def draw(page, art: str) -> Image.Image:
@@ -102,7 +103,8 @@ if __name__ == "__main__":
         page.set_content(f'<body style="margin:0;background:transparent">{GLINT}</body>')
         star = Image.open(io.BytesIO(page.locator("svg").screenshot(omit_background=True))).convert("RGBa")
         star.resize((96, 96), Image.LANCZOS).convert("RGBA").save(os.path.join(UI, "home", "lock_glint.png"), optimize=True)
-        for name, art in (("buy_pin", pin("#fffdf3", "#ffe9bd", "#ffffff", 0.0)), ("buy_pin_go", pin("#a5e34a", "#3f9f22", "#c9f27c", 0.55, PLUS))):
+        for name, art in (("buy_pin", pin("#fffdf3", "#ffe9bd", "#ffffff", 0.0)), ("buy_pin_go", pin("#a5e34a", "#3f9f22", "#c9f27c", 0.55, PLUS)),
+                          ("buy_pin_up", pin("#a5e34a", "#3f9f22", "#c9f27c", 0.55, ARROW))):
             page.set_content(f'<body style="margin:0;background:transparent">{art}</body>')
             big = Image.open(io.BytesIO(page.locator("svg").screenshot(omit_background=True))).convert("RGBa")
             big.resize((168, 198), Image.LANCZOS).convert("RGBA").save(os.path.join(UI, "home", name + ".png"), optimize=True)

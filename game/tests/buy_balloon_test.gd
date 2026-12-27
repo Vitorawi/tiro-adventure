@@ -100,6 +100,8 @@ func _run() -> void:
 	await _arrows()
 	step("pet_shop")
 	await _pet_shop()
+	step("níveis")
+	await _levels()
 	Engine.time_scale = 1.0
 	print("buy_balloon_test: %s" % ("PASS" if failures == 0 else "%d FALHA(S)" % failures))
 	quit(1 if failures > 0 else 0)
@@ -217,9 +219,9 @@ func _queue_slot() -> void:
 	await wait(0.8)
 	check(current() != null and current().mode == "ui", "o espaço da fila abre o balão apontado")
 	check(is_instance_valid(panel) and panel.is_visible_in_tree(), "a cozinha continua aberta")
-	check(current().balloon.get_global_rect().position.y > slot.get_global_rect().end.y, "o balão não cobre o espaço")
+	check(not current().balloon.get_global_rect().intersects(slot.get_global_rect()), "o balão não cobre o espaço")
 	check(press("BuildUpgrade") and state.station_slots("stove") == 2, "compra o espaço")
-	await wait(3.0)
+	await wait(4.2)
 	check(current() == null and script_of("cook_panel").call("current") != null, "o balão sai e a cozinha fica")
 	panel.call("_open_upgrade", "stove_queue_2", panel.find_child("Slot_1", true, false))
 	await wait(0.8)
@@ -289,3 +291,28 @@ func _pet_shop() -> void:
 	await wait(0.6)
 	check(current().offer == "wear:blue_collar" and current().info.state == "missing", "a próxima mostra o que falta")
 	script_of("buy_balloon").call("close_current", true)
+
+
+## Ampliar: a trilha dos níveis, a marca verde no mapa e o que falta para o próximo.
+func _levels() -> void:
+	for id: String in ["silo", "warehouse"]:
+		state.dev_grant_upgrade(id)
+	var steps: Dictionary = script_of("buy_info").call("levels", "silo_2")
+	check(steps.ids.size() == 5, "o silo tem cinco níveis: " + str(steps.get("ids", [])))
+	check((script_of("buy_info").call("levels", "silo") as Dictionary).is_empty(), "construir pela primeira vez não é nível")
+	await go("farm")
+	var mark := (room("farm").call("buy_sprite", "silo") as Sprite2D).get_node("UpMark") as Node2D
+	state.coins = 0
+	root.get_node("Events").state_changed.emit()
+	await wait(0.2)
+	check(not mark.visible, "sem moedas o mapa não mostra a seta")
+	state.coins = 5000
+	root.get_node("Events").state_changed.emit()
+	await wait(0.2)
+	check(mark.visible, "quando dá para pagar a seta aparece em cima do silo")
+	script_of("buy_balloon").call("open", "silo_2")
+	await wait(1.2)
+	check(current().find_child("LevelTrack", true, false).visible and current().info.verb == "Ampliar", "o balão mostra a trilha e Ampliar")
+	check(press("BuildUpgrade") and state.has_upgrade("silo_2"), "amplia no toque")
+	await wait(4.2)
+	check(current() == null, "depois da festa o balão sai")
