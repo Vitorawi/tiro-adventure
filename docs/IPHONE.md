@@ -36,3 +36,12 @@ testar no aparelho como app de verdade e, mais tarde, para publicar na App Store
 GitHub, Actions, **iPhone (TestFlight)**, Run workflow. `dev` tem as ferramentas de teste e o gravador de desempenho;
 `prod` é o jogo normal. O botão só aparece com o arquivo na `main`. Sem os segredos, a rodada só confere se o app monta.
 Depois de enviado, a Apple ainda processa o app antes de ele aparecer no TestFlight. Cada versão vale 90 dias.
+
+**Primeiro envio:** 27/12/2026, versão 0.1.0 (4.1), aceita pela Apple e "Em testes" em menos de dez minutos.
+
+- Dá para fazer tudo pelo Safari do iPhone. No App Store Connect em português: **Distribuição** (no alto, à direita)
+  troca para **TestFlight**; o título **Compilações** abre o menu com **Teste interno**. "Adicionar para revisão" e os
+  avisos da China são da loja, não do teste.
+- O iPhone simulado só abre num Mac Intel (`macos-26-intel`), porque a biblioteca do Godot para o simulador é x86_64.
+  Demora uns 20 minutos e não segura o envio. Três fotos saem em base64 no registro (`FOTO1`, `FOTO2`, `FOTO4`).
+- **Até abril de 2027:** a Apple passa a exigir o Xcode 27 (SDK do iOS 27). Trocar a máquina no `ios.yml` antes disso.
