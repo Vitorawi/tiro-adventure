@@ -50,7 +50,9 @@ const TOUCH_STALE_MS := 1000
 const SLICE_WIDTH := 4
 ## Quadros por segundo das animações de móveis (ex.: fogão cozinhando).
 const OBJECT_FPS := 8.0
-## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/1.35),
+## `dog_scale` da Casa. As alturas dos bonecos (DogLook, npcs.json) valem nela e acompanham o `dog_scale` das outras salas.
+const HOME_SCALE := 1.35
+## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/HOME_SCALE),
 ## fração máxima de um móvel de uso que ele pode cobrir e folga mínima de outro personagem (de lado e de fundo, no chão).
 const DOG_BODY := Vector2(46.0, 62.0)
 const NPC_BODY := Vector2(44.0, 112.0)
@@ -379,7 +381,7 @@ func _use_objects() -> Array[Sprite2D]:
 
 ## Maior fração de um móvel de uso que o corpo parado em `point` cobriria estando na frente dele.
 func _use_cover(point: Vector2, walker: Node2D, objects: Array[Sprite2D]) -> float:
-	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / 1.35)
+	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / HOME_SCALE)
 	var body := Rect2(point.x - body_size.x / 2.0, point.y - body_size.y, body_size.x, body_size.y)
 	var worst := 0.0
 	for sprite: Sprite2D in objects:

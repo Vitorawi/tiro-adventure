@@ -8,13 +8,21 @@
   const DESISTE = 2500; // depois disto, um toque na tela desiste de esperar
   let caixa = null, avisa = null, relogio = 0;
 
+  // A cena devolve a memória de vídeo antes de o quadro sair. Sem isso cada visita deixava um resto para trás.
+  function solta(velha) {
+    const quadro = velha.querySelector('iframe');
+    try { if (quadro.contentWindow.PRACA) quadro.contentWindow.PRACA.acaba(); } catch (_) { /* ainda não tinha aberto */ }
+    quadro.removeAttribute('srcdoc');
+    velha.remove();
+  }
+
   function termina(como) {
     if (!caixa) return;
     const velha = caixa, quem = avisa;
-    caixa = null; avisa = null; clearTimeout(relogio);
+    caixa = null; avisa = null; clearTimeout(relogio); window.TiroFonte.ponte = null;
     velha.style.pointerEvents = 'none';
     velha.style.opacity = '0';
-    setTimeout(() => velha.remove(), como === 'saiu' ? 420 : 0);
+    setTimeout(() => solta(velha), como === 'saiu' ? 420 : 0);
     const jogo = document.getElementById('canvas');
     if (jogo) jogo.focus({ preventScroll: true });
     if (quem) quem(como);
@@ -27,7 +35,8 @@
     aberta: () => !!caixa,
     fecha() { termina('saiu'); },
     // `aviso` recebe 'pronta' (já cobre o jogo), 'saiu' (começou a sumir) ou 'falhou'.
-    abre(calmo, dica, aviso) {
+    // `chegada`: ms da câmera do jogo chegando perto. A cena só começa a ser montada depois, para o movimento sair liso.
+    abre(calmo, dica, chegada, aviso) {
       if (caixa) return;
       avisa = aviso;
       caixa = document.createElement('div');
@@ -60,8 +69,9 @@
       document.body.append(caixa);
       relogio = setTimeout(() => { if (caixa === minha) termina('falhou'); }, ESPERA);
       // Texto dentro do quadro, e não endereço: assim o service worker do jogo não o confunde com a página do jogo.
+      const chegou = new Promise((ok) => setTimeout(ok, chegada));
       fetch(ARQUIVOS['cena.html']).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
-        .then((texto) => { quadro.srcdoc = texto; })
+        .then((texto) => chegou.then(() => { if (caixa === minha) quadro.srcdoc = texto; }))
         .catch(() => { if (caixa === minha) termina('falhou'); });
     },
   };
