@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Praça: fonte de perto sem engasgar e gente menor (27/12/2026, local, sem publicar).** A cena de perto deixava memória para trás a cada visita e podia fechar o jogo no iPhone; agora devolve tudo ao fechar e só carrega depois do voo da câmera. O Tiro, a Nina e os amigos ficaram menores em relação ao poste. Testes da Praça, dos amigos, dos bonecos e do andar passaram; medido só na Web em modo celular. Falta: o iPhone de verdade e o OK dele para publicar.
+**Praça: fonte de perto sem engasgar e gente menor (27/12/2026, publicada a pedido do Vitor).** A cena de perto deixava memória para trás a cada visita e podia fechar o jogo no iPhone; agora devolve tudo ao fechar e só carrega depois do voo da câmera. O Tiro, a Nina e os amigos ficaram menores em relação ao poste. Testes da Praça, dos amigos, dos bonecos e do andar passaram; medido só na Web em modo celular. Falta: o iPhone de verdade e o OK dele para publicar.
 
 **Praça: fundo travado, mais leve e fonte de perto (26/12/2026, publicada a pedido do Vitor; para voltar: `abed0889`).** O arrasto não mostra mais nada além do desenho, a sala desenha menos e entra mais rápido (maior parada na Web sem placa de vídeo: de 2,4 s para 0,6 a 0,8 s) e tocar na fonte abre a cena de perto da primeira prévia, com Voltar. Passaram os testes da Praça, do mapa e dos pacotes, e a versão Web abriu, brincou, voltou, abriu de novo e aguentou ficar sem rede. Falta: o iPhone de verdade.
 

@@ -269,7 +269,7 @@ imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0
   Maior parada na Web sem placa de vídeo: de 2,3 a 2,5 s para 0,64 a 0,76 s abrindo o jogo e indo direto.
   A folha `vivo.png`, a maior, é preparada primeiro: por último, a sala esperava por ela e a parada voltava a 1,1 s.
 
-### Tamanho de quem anda (27/12/2026, local, sem publicar)
+### Tamanho de quem anda (27/12/2026, publicada a pedido do Vitor)
 
 Pedido dele: o Tiro e a Nina estavam quase do tamanho do poste. Em `tools/build_park.py`, `dog_scale` 1,35 virou 0,92 e `sprite_scale` 0,82 virou
 0,95: uma pessoa fica com uns 3/4 do poste e o Tiro com menos da metade. A altura dos bonecos ilustrados agora acompanha o `dog_scale` da sala
@@ -284,7 +284,7 @@ Pedido dele: o Tiro e a Nina estavam quase do tamanho do poste. Em `tools/build_
 - **No jogo.** `FountainCloseUp` (`scripts/world/park/fountain_close_up.gd`): cinco segundos depois de entrar na Praça os 3,3 MB são guardados no
   aparelho; com a cena aberta o jogo atrás para de desenhar. Não abriu em 15 s, sem rede ou sem WebGL 2: a câmera volta e fica o jato de sempre.
   Depois de 2,5 s de espera um toque desiste. Fora da Web (testes, computador) ela não existe.
-- **Memória (27/12/2026, local, sem publicar).** O jogo às vezes fechava no iPhone dele ao abrir a fonte. Na Web em modo celular, cada visita
+- **Memória (27/12/2026, publicada a pedido do Vitor).** O jogo às vezes fechava no iPhone dele ao abrir a fonte. Na Web em modo celular, cada visita
   deixava memória para trás: 200 MB em três visitas. Agora a cena só carrega depois que a câmera chega, abre um desenho por vez e solta cada um
   na hora (`createImageBitmap` + `close()`; com `<img>` sobravam 55 MB por visita), e ao fechar `PRACA.acaba()` devolve tudo à placa de vídeo.
   Desenhos menores (`ESCALAS` em `tools/fonte_de_perto.py`). Pico: de 1702 para uns 1400 MB; depois de fechar volta ao que a Praça gastava.
