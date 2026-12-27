@@ -242,13 +242,13 @@ func _ready() -> void:
 		indicator.group = data.get("group", "")
 		indicator.site = data.get("site", "")
 		indicator.position = _vec(data.pos)
-		indicator.z_index = 5
+		indicator.z_index = 4
 		_world.add_child(indicator)
 		_route_markers.append(indicator)
 	if _room.get("points", {}).has("walk_marker"):
 		_walk_marker = WalkIndicator.new()
 		_walk_marker.position = _point("walk_marker")
-		_walk_marker.z_index = 5
+		_walk_marker.z_index = 4
 		_world.add_child(_walk_marker)
 	perf_part = PerfRecorder.begin()
 	_setup_fishing()
@@ -2120,13 +2120,10 @@ func show_place(action: String) -> bool:
 		if str(sprite.get_meta("action", "")) == action and sprite.is_visible_in_tree():
 			_reveal(sprite.position)
 			return true
-	for zone: Dictionary in _room.get("zones", []):
-		if str(zone.get("action", "")) == action and zone.has("polygon") and GameState.requirement_error(zone.get("requirements", {})) == "":
-			var box := Rect2(_polygon(zone.polygon)[0], Vector2.ZERO)
-			for point: Vector2 in _polygon(zone.polygon):
-				box = box.expand(point)
-			_reveal(box.get_center())
-			return true
+	var box := zone_bounds(action)
+	if box.has_area():
+		_reveal(box.get_center())
+		return true
 	return false
 
 
@@ -2736,6 +2733,17 @@ func buy_sprite(upgrade: String) -> Sprite2D:
 	return null
 
 
+## A caixa, na sala, da zona pintada que faz `action` (vazio = não há ou ainda não abriu).
+func zone_bounds(action: String) -> Rect2:
+	for zone: Dictionary in _room.get("zones", []):
+		if str(zone.get("action", "")) == action and zone.has("polygon") and GameState.requirement_error(zone.get("requirements", {})) == "":
+			var box := Rect2(_polygon(zone.polygon)[0], Vector2.ZERO)
+			for point: Vector2 in _polygon(zone.polygon):
+				box = box.expand(point)
+			return box
+	return Rect2()
+
+
 ## Onde está, na sala, o desenho do lugar `place_id` (vazio = não está à vista).
 func place_bounds(place_id: String) -> Rect2:
 	for sprite: Sprite2D in _objects:
@@ -2809,7 +2817,7 @@ func buy_covers(upgrade: String) -> Array[Sprite2D]:
 func hush_balloons(on: bool, at_once: bool = false) -> void:
 	_buying = on
 	_update_recenter()
-	for member: Node in get_tree().get_nodes_in_group("world_balloons"):
+	for member: Node in get_tree().get_nodes_in_group("world_balloons") + get_tree().get_nodes_in_group("world_callouts"):
 		if is_ancestor_of(member):
 			(member as CanvasItem).create_tween().tween_property(member, "modulate:a", 0.0 if on else 1.0, 0.0 if at_once or Motion.reduced else 0.16)
 
@@ -3042,7 +3050,7 @@ func show_dig_spots() -> void:
 		marker.position = _vec(_room.dig_spots[index])
 		marker.polygon = PackedVector2Array([Vector2(-6,-6),Vector2(6,-6),Vector2(6,6),Vector2(-6,6)])
 		marker.color = Color(1, 0.2, 0.1, 0.8)
-		marker.z_index = 5
+		marker.z_index = 4
 		_world.add_child(marker)
 
 ## Ponto da sala → coordenadas da tela (de onde saltam as miniaturas e onde a bandeja aponta).
@@ -3461,7 +3469,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or WalkBox.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
 		return true
 	return AlbumScreen.is_open() or NotebookScreen.current() != null
 
@@ -3712,7 +3720,7 @@ func _build_recenter_button() -> void:
 	_recenter.name = "RecenterButton"
 	_recenter.mouse_filter = Control.MOUSE_FILTER_STOP  # o botão do UiKit deixa o toque passar; aqui ele chegaria ao mapa
 	_recenter.visible = false
-	_recenter.z_index = 5
+	_recenter.z_index = 4
 	_recenter.anchor_left = 1.0
 	_recenter.anchor_right = 1.0
 	_recenter.anchor_top = 1.0

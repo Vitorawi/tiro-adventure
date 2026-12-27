@@ -338,7 +338,7 @@ func _text_hierarchy() -> void:
 			check(not bool(first.get_meta("selected", false)) and bool(second.get_meta("selected", false)), "Feira: toque transfere seleção e contorno")
 		if title == "Passeios":
 			var walks_panel: Node = panels[title]
-			check(walks_panel.has_meta("frame_left") and walks_panel.has_meta("sheet_actions"), "Passeios: (i) ao lado da placa da moldura")
+			check(walks_panel.find_child("CloseBox", true, false) != null, "Passeios: a caixa tem o Sair")
 			for label: Node in panels[title].find_children("*", "Label", true, false):
 				if (label as Label).theme_type_variation == &"OverLabel":
 					check((label as Label).size.x >= (label as Label).get_theme_font("font").get_string_size((label as Label).text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, (label as Label).get_theme_font_size("font_size")).x, "Passeios: rótulo de seção cabe em uma linha")

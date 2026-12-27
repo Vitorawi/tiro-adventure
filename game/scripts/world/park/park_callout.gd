@@ -22,10 +22,11 @@ var _raised := 0.0
 
 func setup(icon: String, text: String, goes_to: String, phase: float) -> void:
 	action = goes_to
+	add_to_group("world_callouts")  # some junto com os balões (`RoomView.hush_balloons`)
 	_icon = icon
 	_text = text
 	_phase = phase
-	z_index = 5
+	z_index = 4
 	_font = load(HomeUi.FONT)
 	_half = (_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 34.0) * 0.5
 	_paper.bg_color = PAPER

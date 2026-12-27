@@ -3,6 +3,7 @@
 ## Estado atual
 
 **Prateleira das missões (27/12/2026, na branch `claude/project-thread-rb7zlb`, sem publicar: espera o OK do Vitor).** Um cartão por missão entre a pessoa e o balão, para ver quantas são e tocar direto. Ver `docs/plans/missoes/README.md`.
+**Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, publicado a pedido do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro correndo no passeio escolhido com o cenário em camadas, os dez níveis em fila e os nove passeios à vista, cada fotinho viva. Botões e barra iguais aos da cozinha; patinhas ilustradas na régua dos níveis e caixa mais redonda (ajustes pedidos por ele). Ver `docs/plans/passeios_menu/README.md`. Próximo: ele conferir no iPhone.
 
 **Livro de receitas novo (27/12/2026, publicado a pedido do Vitor; para voltar: `857a4f9d`).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
 

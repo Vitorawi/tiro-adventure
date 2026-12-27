@@ -89,8 +89,7 @@ func _round_story(route: String) -> void:
 
 ## Monta o menu de passeios de verdade (a LiveBox se constrói ao entrar na árvore) e devolve os nomes dos nós do cartão.
 func _card_names(id: String) -> Array[String]:
-	# A Trilha do Bosque fica fora da lista (`hidden_list`): ela mora no portão atrás do mirante (`trail_panel`).
-	var panel := (load("res://scripts/ui/walks_ui.gd") as GDScript).call("trail_panel" if id == "forest_trail" else "build") as Control
+	var panel := (load("res://scripts/ui/walks_ui.gd") as GDScript).call("detail_board", id) as Control
 	root.add_child(panel)
 	await process_frame
 	await process_frame
@@ -98,7 +97,7 @@ func _card_names(id: String) -> Array[String]:
 	var card := panel.find_child("WalkCard_" + id, true, false)
 	if card != null:
 		names.append("WalkCard")
-		for node: Node in card.find_children("*", "", true, false):
+		for node: Node in panel.find_children("*", "", true, false):
 			names.append(str(node.name))
 	panel.queue_free()
 	await process_frame
@@ -351,7 +350,6 @@ func _menu_check(route: String, required: bool, label: String) -> void:
 		return
 	check(("LeashGo_" + route) in names, label + ": tem Passear junto")
 	check((("StartWalk_" + route) in names) != required, label + ": Deixar " + ("some" if required else "aparece"))
-	check((("LeashRequired_" + route) in names) == required, label + ": nota do passo " + ("aparece" if required else "não aparece"))
 
 
 ## Menu depois de tudo: sem passo pedindo, os dois botões em todos os caminhos abertos.
