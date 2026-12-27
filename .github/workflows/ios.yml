@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: ${{ fromJSON((github.event_name == 'push' || inputs.simulador) && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+        maquina: ${{ fromJSON(inputs.simulador && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.maquina }}
     concurrency:
       group: ios-${{ matrix.maquina }}
