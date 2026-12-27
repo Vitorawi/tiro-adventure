@@ -2,7 +2,7 @@ extends SceneTree
 ## Capturas e filme do Caderno do Tiro (`NotebookScreen`). NÃO é teste da suíte, mas FALHA (código 1) se a tela sair torta.
 ## Rodar SEM --headless, na resolução desejada:
 ##   godot --path game --resolution 360x780 --fixed-fps 60 -s res://tests/caderno_shots.gd -- --out=caderno [--only=mundo,tiro]
-## Partes: comeco, mundo, novidade, tiro, ajuda. Com --movie depois do --, grava os quadros de uma
+## Partes: comeco, mundo, folhas, novidade, tiro, ajuda. Com --movie depois do --, grava os quadros de uma
 ## visita inteira em <out>/filme/ (monte com tools/quadros_video.py). Não grava o save pessoal.
 
 var state: Node
@@ -80,6 +80,32 @@ func _audit() -> void:
 		var box := label.get_global_transform() * Rect2(Vector2.ZERO, label.size)
 		if (box.position.x < -1.0 or box.end.x > view.end.x + 1.0) and box.intersects(view) and not _clipped(label):
 			_fail("texto saindo da tela: %s" % label.text)
+		if bool(label.get_meta("lines_over", false)):
+			_fail("texto com linha demais: %s" % label.text.replace("\n", " "))
+	_audit_seats(view)
+
+
+## A tela cobre o celular inteiro (sem tira vazia do lado) e o que está numa faixa da folha não passa da beirada dela.
+func _audit_seats(view: Rect2) -> void:
+	var canvas := screen().get("_canvas") as Control
+	var covered := canvas.get_global_transform() * Rect2(Vector2.ZERO, canvas.size)
+	if not covered.grow(1.0).encloses(screen().get_global_transform() * view):
+		_fail("a tela não cobre o celular: %s" % covered)
+	for paper: Node in screen().find_children("RowPaper", "", true, false):
+		var row := paper.get_parent() as Control
+		for thing: Node in row.find_children("*", "Control", true, false):
+			var item := thing as Control
+			if item is Button or not item.is_visible_in_tree():
+				continue
+			var wide := item.size.x
+			var left := 0.0
+			if item is Label:  # vale a letra, não a caixa dela
+				var font := item.get_theme_font("font")
+				wide = font.get_multiline_string_size((item as Label).text, HORIZONTAL_ALIGNMENT_LEFT, -1, item.get_theme_font_size("font_size")).x
+				left = (item.size.x - wide) * [0.0, 0.5, 1.0, 0.0][(item as Label).horizontal_alignment]
+			var x := (item.global_position.x - row.global_position.x) / canvas.scale.x + left
+			if x < -0.5 or x + wide > row.size.x + 0.5:
+				_fail("passou da faixa: %s em %s (%.0f a %.0f de %.0f)" % [item.name, row.name, x, x + wide, row.size.x])
 
 
 ## Dentro de uma fileira ou caixa que rola, passar da beirada é o normal.
@@ -227,9 +253,20 @@ func _parts() -> void:
 			disc.emit_signal("pressed") if disc is Button else screen().call("_open_place", id)
 			await shot("e_" + id, 1.8)
 		shut()
+	if wants("folhas"):  # uma de cada feitio: bicho, coisa larga, coisa alta, gente, amigo, com e sem preço
+		state.get("inventory").call("add", "milk", 12)
+		await open("place:criacoes")
+		await shot("f_criacoes")
+		for id: String in ["&chicken_white", "&cow_spotted", "milk", "fish_traira", "carrot", "carrot_seed", "lantern", "plank", "stone",
+				"map_piece_2", "week_bed_cloth", "@bloblo", "@artisan", "@guide", "courage_medal", "!pipoca", "chew_ring", "iron_band"]:
+			screen().call("go", "item:" + id)
+			await shot("f_" + id.trim_prefix("&").trim_prefix("@").trim_prefix("!"), 2.4)
+		shut()
 	if wants("tiro"):
 		await open("tiro")
 		await shot("t_truques")
+		screen().call("go", "tiro:truques:spin")
+		await shot("t_truque_da_nina", 2.4)
 		screen().call("_open_group", "roupas")
 		await shot("t_roupas", 2.0)
 		screen().call("_open_group", "diario")

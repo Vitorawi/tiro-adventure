@@ -84,1084 +84,947 @@
   ]
  },
  "items": {
-  "iron_band": {
+  "dog_food": {
    "size": [
-    208,
-    138
+    320,
+    277
    ],
-   "color": "#675854"
+   "color": "#d45045"
   },
-  "copper": {
+  "carrot_snack": {
    "size": [
-    199,
-    185
-   ],
-   "color": "#ab3705"
-  },
-  "crystal": {
-   "size": [
-    192,
-    199
-   ],
-   "color": "#32acf8"
-  },
-  "brick": {
-   "size": [
-    200,
-    182
-   ],
-   "color": "#d54825"
-  },
-  "fishing_line": {
-   "size": [
-    172,
-    209
-   ],
-   "color": "#eea656"
-  },
-  "crate": {
-   "size": [
-    221,
-    183
-   ],
-   "color": "#944c19"
-  },
-  "stool": {
-   "size": [
-    184,
-    201
-   ],
-   "color": "#904715"
-  },
-  "birdhouse": {
-   "size": [
-    192,
+    320,
     215
    ],
-   "color": "#cf3325"
+   "color": "#fdd38a"
   },
-  "garden_fence": {
+  "bed_gift": {
    "size": [
-    206,
-    186
+    320,
+    234
    ],
-   "color": "#f0e5d6"
+   "color": "#f7d4ab"
   },
-  "fabric": {
+  "vegetable_soup": {
    "size": [
-    231,
-    142
+    299,
+    320
    ],
-   "color": "#6bb7f7"
+   "color": "#8f8e8c"
   },
-  "treat_box": {
+  "apple_biscuit": {
    "size": [
-    202,
-    199
+    320,
+    313
    ],
-   "color": "#af1810"
+   "color": "#f1b06b"
   },
-  "accessory_set": {
+  "cheese": {
    "size": [
-    221,
-    210
+    307,
+    320
    ],
-   "color": "#b16f33"
+   "color": "#f9b245"
   },
-  "hardwood": {
-   "size": [
-    225,
-    185
-   ],
-   "color": "#6d2615"
-  },
-  "braided_toy": {
-   "size": [
-    223,
-    203
-   ],
-   "color": "#8f150a"
-  },
-  "picnic_pack": {
-   "size": [
-    233,
-    225
-   ],
-   "color": "#924610"
-  },
-  "lambari_crunch": {
-   "size": [
-    168,
-    227
-   ],
-   "color": "#b6670a"
-  },
-  "old_horseshoe": {
-   "size": [
-    188,
-    198
-   ],
-   "color": "#73706a"
-  },
-  "hen_feather": {
-   "size": [
-    176,
-    222
-   ],
-   "color": "#d52415"
-  },
-  "grandma_button": {
-   "size": [
-    185,
-    184
-   ],
-   "color": "#f03027"
-  },
-  "old_coin": {
-   "size": [
-    185,
-    193
-   ],
-   "color": "#f2b22b"
-  },
-  "lost_ball": {
-   "size": [
-    185,
-    189
-   ],
-   "color": "#eb3525"
-  },
-  "milk_tooth": {
-   "size": [
-    102,
-    127
-   ],
-   "color": "#f7ead1"
-  },
-  "bone_keychain": {
-   "size": [
-    177,
-    225
-   ],
-   "color": "#f9ebcb"
-  },
-  "shiny_pebble": {
-   "size": [
-    176,
-    163
-   ],
-   "color": "#94c473"
-  },
-  "dog_tag": {
-   "size": [
-    172,
-    221
-   ],
-   "color": "#f2b329"
-  },
-  "marble": {
-   "size": [
-    181,
-    181
-   ],
-   "color": "#f5c80c"
-  },
-  "old_ticket": {
-   "size": [
-    239,
-    187
-   ],
-   "color": "#f4cc8e"
-  },
-  "silver_spoon": {
-   "size": [
-    193,
-    215
-   ],
-   "color": "#b1a699"
-  },
-  "pocket_watch": {
-   "size": [
-    231,
-    213
-   ],
-   "color": "#914f05"
-  },
-  "pinecone": {
-   "size": [
-    178,
-    209
-   ],
-   "color": "#6d330f"
-  },
-  "creek_shell": {
-   "size": [
-    175,
-    165
-   ],
-   "color": "#f4d5ac"
-  },
-  "owl_feather": {
-   "size": [
-    170,
-    240
-   ],
-   "color": "#d2ae8d"
-  },
-  "fossil": {
-   "size": [
-    189,
-    193
-   ],
-   "color": "#cbad90"
-  },
-  "map_piece": {
-   "size": [
-    214,
-    208
-   ],
-   "color": "#f0b669"
-  },
-  "stick": {
-   "size": [
-    191,
-    185
-   ],
-   "color": "#6e3512"
-  },
-  "ribbon": {
-   "size": [
-    203,
-    199
-   ],
-   "color": "#d33350"
-  },
-  "wildflower": {
-   "size": [
-    198,
-    219
-   ],
-   "color": "#f8ce09"
-  },
-  "color_button": {
-   "size": [
-    183,
-    169
-   ],
-   "color": "#31c4ba"
-  },
-  "yarn": {
-   "size": [
-    214,
-    193
-   ],
-   "color": "#b02817"
-  },
-  "smooth_pebble": {
-   "size": [
-    187,
-    135
-   ],
-   "color": "#94a5b6"
-  },
-  "river_shell": {
-   "size": [
-    196,
-    182
-   ],
-   "color": "#f8cc90"
-  },
-  "wild_mint": {
+  "strawberry_pop": {
    "size": [
     221,
-    206
+    320
    ],
-   "color": "#4c920c"
+   "color": "#cb5148"
   },
-  "bird_feather": {
+  "strawberry_juice": {
    "size": [
-    190,
-    197
+    252,
+    320
    ],
-   "color": "#55afe6"
+   "color": "#eb6c77"
   },
-  "golden_leaf": {
+  "sweet_potato_chips": {
    "size": [
-    211,
-    206
+    300,
+    320
    ],
-   "color": "#f3ae02"
+   "color": "#cf6d28"
   },
-  "moon_pebble": {
+  "mint_snack": {
    "size": [
-    186,
-    187
+    320,
+    314
    ],
-   "color": "#fceeca"
+   "color": "#b2d497"
   },
-  "stick_chew": {
+  "blueberry_treat": {
    "size": [
-    225,
-    178
+    320,
+    314
    ],
-   "color": "#b16b2c"
+   "color": "#fdcd70"
   },
-  "lantern": {
+  "frozen_carrot": {
    "size": [
-    143,
-    231
+    320,
+    295
    ],
-   "color": "#8f4e15"
+   "color": "#fb9446"
   },
-  "herb_fish": {
+  "puppy_mash": {
    "size": [
-    235,
-    167
+    320,
+    310
    ],
-   "color": "#b06b31"
+   "color": "#915432"
   },
-  "courage_medal": {
+  "corn_crunch": {
    "size": [
-    218,
-    240
+    320,
+    298
    ],
-   "color": "#f8aa16"
+   "color": "#f2b127"
   },
-  "soft_brush": {
+  "growth_kibble": {
    "size": [
-    233,
-    240
+    304,
+    320
    ],
-   "color": "#964919"
+   "color": "#b1744a"
   },
-  "basic_brush": {
+  "egg_scramble": {
    "size": [
-    240,
-    218
+    320,
+    236
    ],
-   "color": "#a95529"
+   "color": "#fbd151"
   },
-  "squeaky_ball": {
+  "cheese_bites": {
    "size": [
-    215,
-    216
+    319,
+    320
    ],
-   "color": "#b0d034"
+   "color": "#efae4c"
   },
-  "first_leash": {
+  "milk_porridge": {
    "size": [
-    240,
-    226
+    320,
+    286
    ],
-   "color": "#b33124"
+   "color": "#708aae"
   },
-  "egg": {
+  "birthday_cake": {
    "size": [
-    240,
-    175
+    278,
+    320
    ],
-   "color": "#f8e7d0"
-  },
-  "milk": {
-   "size": [
-    131,
-    240
-   ],
-   "color": "#f7edd5"
-  },
-  "fish_mash": {
-   "size": [
-    240,
-    174
-   ],
-   "color": "#ea4734"
-  },
-  "fish_stew": {
-   "size": [
-    240,
-    194
-   ],
-   "color": "#8f4b27"
-  },
-  "golden_stew": {
-   "size": [
-    240,
-    199
-   ],
-   "color": "#ef9211"
-  },
-  "chew_ring": {
-   "size": [
-    240,
-    216
-   ],
-   "color": "#70aecb"
-  },
-  "herb_shampoo": {
-   "size": [
-    141,
-    240
-   ],
-   "color": "#6d9034"
-  },
-  "wood": {
-   "size": [
-    240,
-    224
-   ],
-   "color": "#8f4b27"
-  },
-  "stone": {
-   "size": [
-    240,
-    185
-   ],
-   "color": "#877769"
-  },
-  "fiber": {
-   "size": [
-    240,
-    197
-   ],
-   "color": "#76882d"
-  },
-  "plank": {
-   "size": [
-    240,
-    197
-   ],
-   "color": "#d58d4b"
-  },
-  "stove_gift": {
-   "size": [
-    203,
-    240
-   ],
-   "color": "#d4452c"
+   "color": "#8a5234"
   },
   "bolt": {
    "size": [
-    235,
-    236
+    319,
+    320
    ],
-   "color": "#969496"
+   "color": "#a8a6a7"
   },
-  "potato": {
+  "iron_band": {
    "size": [
-    224,
-    195
+    320,
+    210
    ],
-   "color": "#ebb767"
-  },
-  "apple": {
-   "size": [
-    213,
-    240
-   ],
-   "color": "#f14e32"
-  },
-  "zucchini": {
-   "size": [
-    224,
-    217
-   ],
-   "color": "#729333"
-  },
-  "oat": {
-   "size": [
-    212,
-    240
-   ],
-   "color": "#8d5012"
-  },
-  "rice": {
-   "size": [
-    240,
-    226
-   ],
-   "color": "#d5ac75"
-  },
-  "banana": {
-   "size": [
-    240,
-    229
-   ],
-   "color": "#e9ab17"
-  },
-  "watermelon": {
-   "size": [
-    178,
-    178
-   ],
-   "color": "#356b19"
-  },
-  "flour": {
-   "size": [
-    240,
-    236
-   ],
-   "color": "#d5ab72"
-  },
-  "blueberry": {
-   "size": [
-    185,
-    190
-   ],
-   "color": "#0b2970"
+   "color": "#675853"
   },
   "carrot": {
    "size": [
-    223,
-    227
+    314,
+    320
    ],
-   "color": "#fd8c08"
-  },
-  "corn": {
-   "size": [
-    217,
-    229
-   ],
-   "color": "#f6ad04"
-  },
-  "herbs": {
-   "size": [
-    204,
-    217
-   ],
-   "color": "#52ae12"
+   "color": "#fd8b0a"
   },
   "pumpkin": {
    "size": [
-    226,
-    224
+    320,
+    316
    ],
-   "color": "#f66f02"
+   "color": "#f76f03"
   },
-  "strawberry": {
+  "potato": {
    "size": [
-    211,
-    228
+    320,
+    278
    ],
-   "color": "#f00f15"
+   "color": "#ebb767"
   },
-  "sweet_potato": {
+  "stove_gift": {
    "size": [
-    230,
-    133
+    270,
+    320
    ],
-   "color": "#8f2f28"
+   "color": "#d4472f"
+  },
+  "wood": {
+   "size": [
+    320,
+    299
+   ],
+   "color": "#8f5029"
+  },
+  "stone": {
+   "size": [
+    320,
+    245
+   ],
+   "color": "#bab1a5"
+  },
+  "copper": {
+   "size": [
+    314,
+    289
+   ],
+   "color": "#923005"
+  },
+  "crystal": {
+   "size": [
+    306,
+    316
+   ],
+   "color": "#33aaf5"
+  },
+  "plank": {
+   "size": [
+    320,
+    262
+   ],
+   "color": "#aa6632"
+  },
+  "brick": {
+   "size": [
+    315,
+    288
+   ],
+   "color": "#d34b28"
+  },
+  "fishing_line": {
+   "size": [
+    265,
+    320
+   ],
+   "color": "#d89248"
+  },
+  "crate": {
+   "size": [
+    320,
+    264
+   ],
+   "color": "#904d1a"
+  },
+  "stool": {
+   "size": [
+    291,
+    315
+   ],
+   "color": "#8e4917"
+  },
+  "birdhouse": {
+   "size": [
+    289,
+    320
+   ],
+   "color": "#ca3829"
+  },
+  "garden_fence": {
+   "size": [
+    320,
+    288
+   ],
+   "color": "#efe4d5"
+  },
+  "fiber": {
+   "size": [
+    320,
+    262
+   ],
+   "color": "#68772c"
+  },
+  "fabric": {
+   "size": [
+    320,
+    198
+   ],
+   "color": "#6db6f6"
+  },
+  "apple": {
+   "size": [
+    284,
+    320
+   ],
+   "color": "#ef4f32"
+  },
+  "herbs": {
+   "size": [
+    301,
+    320
+   ],
+   "color": "#68b217"
+  },
+  "treat_box": {
+   "size": [
+    320,
+    311
+   ],
+   "color": "#ae1912"
+  },
+  "accessory_set": {
+   "size": [
+    320,
+    302
+   ],
+   "color": "#af7236"
   },
   "wheat": {
    "size": [
-    204,
-    221
+    294,
+    320
    ],
-   "color": "#ea930b"
+   "color": "#f2b32b"
   },
-  "dog_food": {
-   "color": "#d64e45",
-   "trim": [
-    1,
-    10,
-    142,
-    124
-   ]
+  "corn": {
+   "size": [
+    302,
+    320
+   ],
+   "color": "#f5ae06"
   },
-  "carrot_snack": {
-   "color": "#fcd38c",
-   "trim": [
-    1,
-    24,
-    142,
-    96
-   ]
+  "egg": {
+   "size": [
+    320,
+    233
+   ],
+   "color": "#f9e7d0"
   },
-  "pumpkin_mash": {
-   "color": "#f68917",
-   "trim": [
-    1,
-    7,
-    142,
-    130
-   ]
+  "milk": {
+   "size": [
+    175,
+    320
+   ],
+   "color": "#f7ebd5"
   },
-  "bed_gift": {
-   "color": "#f7d5aa",
-   "trim": [
-    3,
-    12,
-    57,
-    40
-   ]
+  "flour": {
+   "size": [
+    320,
+    314
+   ],
+   "color": "#d5ac74"
   },
-  "vegetable_soup": {
-   "color": "#8f8e8d",
-   "trim": [
-    5,
-    1,
-    134,
-    143
-   ]
+  "hardwood": {
+   "size": [
+    320,
+    263
+   ],
+   "color": "#6d2816"
   },
-  "apple_biscuit": {
-   "color": "#f1b16c",
-   "trim": [
-    1,
-    2,
-    142,
-    139
-   ]
+  "strawberry": {
+   "size": [
+    295,
+    320
+   ],
+   "color": "#cf080e"
   },
-  "cheese": {
-   "color": "#f6b144",
-   "trim": [
-    4,
-    1,
-    136,
-    142
-   ]
+  "blueberry": {
+   "size": [
+    293,
+    302
+   ],
+   "color": "#0b2c70"
   },
-  "strawberry_pop": {
-   "color": "#d05048",
-   "trim": [
-    23,
-    1,
-    98,
-    142
-   ]
+  "sweet_potato": {
+   "size": [
+    320,
+    184
+   ],
+   "color": "#d46a4a"
   },
-  "strawberry_juice": {
-   "color": "#d55569",
-   "trim": [
-    16,
-    1,
-    112,
-    142
-   ]
+  "old_horseshoe": {
+   "size": [
+    296,
+    314
+   ],
+   "color": "#918576"
   },
-  "mashed_potato": {
-   "color": "#fdf08f",
-   "trim": [
-    1,
-    1,
-    142,
-    142
-   ]
+  "hen_feather": {
+   "size": [
+    251,
+    320
+   ],
+   "color": "#d02817"
   },
-  "sweet_potato_chips": {
-   "color": "#f3912d",
-   "trim": [
-    5,
-    1,
-    134,
-    142
-   ]
+  "grandma_button": {
+   "size": [
+    291,
+    292
+   ],
+   "color": "#ee3228"
   },
-  "map_piece_1": {
-   "color": "#e5b570",
-   "trim": [
-    0,
-    4,
-    32,
-    24
-   ]
+  "old_coin": {
+   "size": [
+    293,
+    307
+   ],
+   "color": "#f2b02d"
   },
-  "map_piece_2": {
-   "color": "#e5b570",
-   "trim": [
-    0,
-    4,
-    32,
-    24
-   ]
+  "lost_ball": {
+   "size": [
+    294,
+    299
+   ],
+   "color": "#e93927"
   },
-  "map_piece_3": {
-   "color": "#e5b570",
-   "trim": [
-    0,
-    4,
-    32,
-    24
-   ]
+  "milk_tooth": {
+   "size": [
+    159,
+    196
+   ],
+   "color": "#f7e9d0"
   },
-  "map_piece_4": {
-   "color": "#e5b570",
-   "trim": [
-    0,
-    4,
-    32,
-    24
-   ]
+  "bone_keychain": {
+   "size": [
+    252,
+    320
+   ],
+   "color": "#fae9c9"
   },
-  "mint_snack": {
-   "color": "#b0d396",
-   "trim": [
-    1,
-    2,
-    142,
-    139
-   ]
+  "shiny_pebble": {
+   "size": [
+    278,
+    257
+   ],
+   "color": "#8eb46d"
   },
-  "blueberry_treat": {
-   "color": "#fcce6f",
-   "trim": [
-    1,
-    2,
-    142,
-    140
-   ]
+  "dog_tag": {
+   "size": [
+    251,
+    320
+   ],
+   "color": "#f4b32c"
   },
-  "frozen_carrot": {
-   "color": "#fa9444",
-   "trim": [
-    1,
-    7,
-    142,
-    131
-   ]
+  "marble": {
+   "size": [
+    282,
+    285
+   ],
+   "color": "#f8c60d"
   },
-  "puppy_mash": {
-   "color": "#93522f",
-   "trim": [
-    1,
-    3,
-    142,
-    138
-   ]
+  "old_ticket": {
+   "size": [
+    320,
+    248
+   ],
+   "color": "#f5cd8e"
   },
-  "egg_mash": {
-   "color": "#fad54e",
-   "trim": [
-    0,
-    8,
-    64,
-    47
-   ]
+  "silver_spoon": {
+   "size": [
+    290,
+    320
+   ],
+   "color": "#d2c8b4"
   },
-  "banana_mash": {
-   "color": "#6f89b2",
-   "trim": [
-    0,
-    4,
-    64,
-    57
-   ]
+  "pocket_watch": {
+   "size": [
+    320,
+    296
+   ],
+   "color": "#915105"
   },
-  "corn_crunch": {
-   "color": "#fccc2f",
-   "trim": [
-    1,
-    5,
-    142,
-    133
-   ]
+  "pinecone": {
+   "size": [
+    274,
+    320
+   ],
+   "color": "#6b3511"
   },
-  "growth_kibble": {
-   "color": "#cc8d52",
-   "trim": [
-    4,
-    1,
-    135,
-    142
-   ]
+  "creek_shell": {
+   "size": [
+    274,
+    261
+   ],
+   "color": "#f5d5ab"
   },
-  "egg_scramble": {
-   "color": "#fad44e",
-   "trim": [
-    1,
-    19,
-    142,
-    105
-   ]
+  "owl_feather": {
+   "size": [
+    225,
+    320
+   ],
+   "color": "#734a2b"
   },
-  "cheese_bites": {
-   "color": "#f1ae4a",
-   "trim": [
-    1,
-    1,
-    141,
-    142
-   ]
+  "fossil": {
+   "size": [
+    301,
+    307
+   ],
+   "color": "#caaf91"
   },
-  "milk_porridge": {
-   "color": "#6f89b1",
-   "trim": [
-    2,
-    8,
-    141,
-    126
-   ]
+  "stick": {
+   "size": [
+    304,
+    294
+   ],
+   "color": "#6b3613"
   },
-  "puppy_shampoo": {
-   "color": "#6c8e33",
-   "trim": [
-    14,
-    2,
-    35,
-    59
-   ]
+  "ribbon": {
+   "size": [
+    320,
+    314
+   ],
+   "color": "#ea4e6e"
   },
-  "birthday_cake": {
-   "color": "#8e5135",
-   "trim": [
-    10,
-    1,
-    124,
-    142
-   ]
+  "wildflower": {
+   "size": [
+    291,
+    320
+   ],
+   "color": "#4e6f11"
   },
-  "fish_lambari": {
-   "color": "#face06",
-   "trim": [
-    2,
-    17,
-    59,
-    30
-   ]
+  "color_button": {
+   "size": [
+    289,
+    263
+   ],
+   "color": "#31b8b1"
   },
-  "fish_cara": {
-   "color": "#ef6a08",
-   "trim": [
-    2,
-    12,
-    59,
-    40
-   ]
+  "yarn": {
+   "size": [
+    320,
+    288
+   ],
+   "color": "#ae2b18"
   },
-  "fish_tilapia": {
-   "color": "#706a53",
-   "trim": [
-    2,
-    13,
-    59,
-    38
-   ]
+  "smooth_pebble": {
+   "size": [
+    298,
+    215
+   ],
+   "color": "#95a5b4"
   },
-  "fish_carp": {
-   "color": "#b08833",
-   "trim": [
-    2,
-    15,
-    59,
-    34
-   ]
+  "river_shell": {
+   "size": [
+    312,
+    287
+   ],
+   "color": "#f8cb91"
   },
-  "fish_pacu": {
-   "color": "#f75613",
-   "trim": [
-    2,
-    11,
-    59,
-    42
-   ]
+  "wild_mint": {
+   "size": [
+    320,
+    303
+   ],
+   "color": "#6eac13"
   },
-  "fish_tambaqui": {
-   "color": "#b08b53",
-   "trim": [
-    2,
-    12,
-    59,
-    39
-   ]
+  "bird_feather": {
+   "size": [
+    301,
+    313
+   ],
+   "color": "#4c92cd"
   },
-  "fish_traira": {
-   "color": "#714d2b",
-   "trim": [
-    2,
-    20,
-    59,
-    23
-   ]
+  "golden_leaf": {
+   "size": [
+    320,
+    310
+   ],
+   "color": "#f5ad03"
   },
-  "fish_tucunare": {
-   "color": "#f25108",
-   "trim": [
-    2,
-    16,
-    59,
-    32
-   ]
+  "moon_pebble": {
+   "size": [
+    296,
+    298
+   ],
+   "color": "#fdedca"
   },
-  "fish_pintado": {
-   "color": "#8e7766",
-   "trim": [
-    2,
-    17,
-    59,
-    29
-   ]
+  "braided_toy": {
+   "size": [
+    320,
+    292
+   ],
+   "color": "#8e160b"
   },
-  "fish_golden": {
-   "color": "#f9ae0e",
-   "trim": [
-    2,
-    13,
-    59,
-    37
-   ]
+  "picnic_pack": {
+   "size": [
+    320,
+    310
+   ],
+   "color": "#914811"
   },
-  "fish_barrigudinho": {
-   "color": "#f77105",
-   "trim": [
-    2,
-    16,
-    59,
-    31
-   ]
+  "fish_mash": {
+   "size": [
+    320,
+    231
+   ],
+   "color": "#ea4836"
   },
-  "fish_piau": {
-   "color": "#f39408",
-   "trim": [
-    2,
-    19,
-    59,
-    26
-   ]
+  "fish_stew": {
+   "size": [
+    320,
+    259
+   ],
+   "color": "#8e4f28"
   },
-  "fish_mandi": {
-   "color": "#906834",
-   "trim": [
-    2,
-    14,
-    59,
-    36
-   ]
+  "lambari_crunch": {
+   "size": [
+    238,
+    320
+   ],
+   "color": "#b46a0b"
   },
-  "fish_curimbata": {
-   "color": "#cab290",
-   "trim": [
-    2,
-    15,
-    59,
-    34
-   ]
+  "squeaky_ball": {
+   "size": [
+    317,
+    320
+   ],
+   "color": "#cee74d"
   },
-  "fish_matrinxa": {
-   "color": "#f76917",
-   "trim": [
-    2,
-    16,
-    59,
-    32
-   ]
+  "herb_shampoo": {
+   "size": [
+    188,
+    320
+   ],
+   "color": "#90b24a"
   },
-  "fish_cascudo": {
-   "color": "#704d2e",
-   "trim": [
-    2,
-    14,
-    59,
-    35
-   ]
+  "chew_ring": {
+   "size": [
+    320,
+    287
+   ],
+   "color": "#36576b"
   },
-  "fish_aruana": {
-   "color": "#cdb593",
-   "trim": [
-    2,
-    19,
-    59,
-    25
-   ]
+  "stick_chew": {
+   "size": [
+    320,
+    254
+   ],
+   "color": "#ae6e30"
   },
-  "fish_pirarara": {
-   "color": "#f36f33",
-   "trim": [
-    2,
-    15,
-    59,
-    33
-   ]
+  "soft_brush": {
+   "size": [
+    312,
+    320
+   ],
+   "color": "#d78b43"
   },
-  "fish_poraque": {
-   "color": "#704928",
-   "trim": [
-    2,
-    23,
-    59,
-    18
-   ]
+  "courage_medal": {
+   "size": [
+    290,
+    320
+   ],
+   "color": "#f8a917"
+  },
+  "basic_brush": {
+   "size": [
+    320,
+    290
+   ],
+   "color": "#d78c4a"
   },
   "golden_worm": {
    "size": [
-    108,
-    132
+    172,
+    210
    ],
-   "color": "#f68f09"
+   "color": "#fab42c"
+  },
+  "golden_stew": {
+   "size": [
+    320,
+    265
+   ],
+   "color": "#ef9312"
   },
   "bait_worm": {
    "size": [
-    112,
-    132
+    178,
+    210
    ],
-   "color": "#fb6e6e"
+   "color": "#f96f6c"
   },
   "bait_dough": {
    "size": [
-    98,
-    132
+    156,
+    210
    ],
-   "color": "#fdd106"
+   "color": "#fed10a"
   },
   "bait_lure": {
    "size": [
-    118,
-    132
+    188,
+    210
    ],
-   "color": "#fb2a14"
+   "color": "#f73129"
   },
-  "gororoba": {
-   "color": "#66564e",
-   "trim": [
-    0,
-    1,
-    64,
-    62
-   ]
+  "herb_fish": {
+   "size": [
+    320,
+    229
+   ],
+   "color": "#4b720f"
   },
-  "oat_biscuit": {
-   "color": "#f2b16b",
-   "trim": [
-    0,
-    1,
-    64,
-    62
-   ]
+  "zucchini": {
+   "size": [
+    320,
+    310
+   ],
+   "color": "#739336"
+  },
+  "oat": {
+   "size": [
+    282,
+    320
+   ],
+   "color": "#8d500e"
+  },
+  "rice": {
+   "size": [
+    320,
+    301
+   ],
+   "color": "#d4ad77"
+  },
+  "banana": {
+   "size": [
+    320,
+    305
+   ],
+   "color": "#fed449"
+  },
+  "watermelon": {
+   "size": [
+    283,
+    283
+   ],
+   "color": "#8bb332"
+  },
+  "lantern": {
+   "size": [
+    197,
+    320
+   ],
+   "color": "#693813"
+  },
+  "first_leash": {
+   "size": [
+    320,
+    301
+   ],
+   "color": "#b23427"
+  },
+  "map_piece_1": {
+   "size": [
+    313,
+    289
+   ],
+   "color": "#f4cd8e"
+  },
+  "map_piece_2": {
+   "size": [
+    278,
+    314
+   ],
+   "color": "#f5cc8f"
+  },
+  "map_piece_3": {
+   "size": [
+    296,
+    295
+   ],
+   "color": "#f4cc8b"
+  },
+  "map_piece_4": {
+   "size": [
+    289,
+    297
+   ],
+   "color": "#f5cd8f"
   },
   "carrot_seed": {
-   "color": "#fd8f2d",
-   "trim": [
-    5,
-    2,
-    54,
-    60
-   ]
-  },
-  "pumpkin_seed": {
-   "color": "#f88e17",
-   "trim": [
-    2,
-    4,
-    59,
-    56
-   ]
+   "size": [
+    253,
+    320
+   ],
+   "color": "#e8b571"
   },
   "week_bed_cloth": {
-   "color": "#f7d5aa",
-   "trim": [
-    3,
-    12,
-    57,
-    40
-   ]
+   "size": [
+    320,
+    237
+   ],
+   "color": "#a9d3f2"
   },
   "week_lunchbox": {
-   "color": "#93512f",
-   "trim": [
-    0,
-    1,
-    64,
-    62
-   ]
+   "size": [
+    320,
+    272
+   ],
+   "color": "#ec704e"
+  },
+  "pumpkin_seed": {
+   "size": [
+    191,
+    223
+   ],
+   "color": "#ebc990"
+  },
+  "puppy_shampoo": {
+   "size": [
+    125,
+    227
+   ],
+   "color": "#8fd32f"
+  },
+  "pumpkin_mash": {
+   "color": "#f68917"
+  },
+  "mashed_potato": {
+   "color": "#fdf08f"
+  },
+  "egg_mash": {
+   "color": "#fad54e"
+  },
+  "banana_mash": {
+   "color": "#6f89b2"
+  },
+  "fish_lambari": {
+   "size": [
+    320,
+    164
+   ],
+   "color": "#fbcc07"
+  },
+  "fish_cara": {
+   "size": [
+    320,
+    218
+   ],
+   "color": "#ce742d"
+  },
+  "fish_tilapia": {
+   "size": [
+    320,
+    204
+   ],
+   "color": "#706b52"
+  },
+  "fish_carp": {
+   "size": [
+    320,
+    182
+   ],
+   "color": "#b18932"
+  },
+  "fish_pacu": {
+   "size": [
+    320,
+    229
+   ],
+   "color": "#f55213"
+  },
+  "fish_tambaqui": {
+   "size": [
+    320,
+    210
+   ],
+   "color": "#b08b52"
+  },
+  "fish_traira": {
+   "size": [
+    320,
+    127
+   ],
+   "color": "#704e2b"
+  },
+  "fish_tucunare": {
+   "size": [
+    320,
+    172
+   ],
+   "color": "#f15207"
+  },
+  "fish_pintado": {
+   "size": [
+    320,
+    159
+   ],
+   "color": "#8e7666"
+  },
+  "fish_golden": {
+   "size": [
+    320,
+    198
+   ],
+   "color": "#f9af0e"
+  },
+  "fish_barrigudinho": {
+   "size": [
+    320,
+    168
+   ],
+   "color": "#f97006"
+  },
+  "fish_piau": {
+   "size": [
+    320,
+    142
+   ],
+   "color": "#f49006"
+  },
+  "fish_mandi": {
+   "size": [
+    320,
+    196
+   ],
+   "color": "#70502d"
+  },
+  "fish_curimbata": {
+   "size": [
+    320,
+    183
+   ],
+   "color": "#cbb491"
+  },
+  "fish_matrinxa": {
+   "size": [
+    320,
+    175
+   ],
+   "color": "#ee5413"
+  },
+  "fish_cascudo": {
+   "size": [
+    320,
+    189
+   ],
+   "color": "#724d2d"
+  },
+  "fish_aruana": {
+   "size": [
+    320,
+    133
+   ],
+   "color": "#d5c7ae"
+  },
+  "fish_pirarara": {
+   "size": [
+    320,
+    183
+   ],
+   "color": "#f0491a"
+  },
+  "fish_poraque": {
+   "size": [
+    320,
+    98
+   ],
+   "color": "#6e4729"
+  },
+  "gororoba": {
+   "color": "#66564e"
+  },
+  "oat_biscuit": {
+   "color": "#f2b16b"
   }
  }
 }

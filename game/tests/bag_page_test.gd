@@ -114,6 +114,7 @@ func _run() -> void:
 		if main.get(member) is CanvasLayer:
 			(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	_sharp()
 	await _shelves()
 	await _space()
 	await _front()
@@ -130,6 +131,15 @@ func _run() -> void:
 
 
 # --- 1. Cada lugar com as coisas dele ----------------------------------------------------------------------------
+
+## Em destaque a coisa ocupa uns 350 px de verdade no iPhone: desenho miúdo ali aparece estourado.
+func _sharp() -> void:
+	var model: GDScript = load("res://scripts/ui/bag_model.gd")
+	for id: String in root.get_node("Database").get("items"):
+		if str(model.call("picture_path", id)) != "":
+			var native := (model.call("picture", id) as Texture2D).get_size()
+			check(maxf(native.x, native.y) >= 180.0, "%s: desenho miúdo para o destaque (%s)" % [id, native])
+
 
 func _shelves() -> void:
 	for id: String in state.get("inventory").counts:

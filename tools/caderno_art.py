@@ -12,6 +12,8 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 from scipy import ndimage
 
+from fase1_art import PORTRAITS
+
 RAIZ = Path(__file__).resolve().parents[1]
 UI = RAIZ / "game/assets/sprites/ui"
 FONTE = RAIZ / "tools/art/codex/fonte"
@@ -22,8 +24,8 @@ CENAS = {"cenas_a.webp": ["horta", "cozinha", "criacoes", "lagoa", "bancada", "n
          "cenas_b.webp": ["passeios", "vila", "feira", "tesouros", "presentes", "amigos"]}
 # folha: (colunas, linhas, prefixo, nomes na ordem da folha)
 FOLHAS = {
-    "faltavam.webp": (4, 4, "item", ["map_piece_1", "map_piece_2", "map_piece_3", "map_piece_4", "carrot_seed", "week_bed_cloth",
-                                     "week_lunchbox", "", "", "", "", "greenhouse", "bosque", "caverna", "prado", "sewing"]),
+    # As sete primeiras casas são da Mochila, que o Caderno reaproveita (tools/mochila_art.py, NOTEBOOK).
+    "faltavam.webp": (4, 4, "item", [""] * 11 + ["greenhouse", "bosque", "caverna", "prado", "sewing"]),
     "roupas.webp": (4, 4, "wear", ["plaid_bow", "flower_clip", "bow_tie", "sailor_scarf", "explorer_backpack", "star_glasses", "glow_collar",
                                    "red_scarf", "blue_collar", "yellow_bow", "rain_coat", "topknot_bow", "flower_crown", "shell_collar",
                                    "knit_sweater", "feather_hat"]),
@@ -33,6 +35,12 @@ FOLHAS = {
                                      "week_chef_hat"]),
     "pecas.webp": (4, 3, "part", ["book", "tiro", "help", "", "", "", "brush", "", "", "", "", ""]),
 }
+# Bichos do sítio e amigos: no mapa e no passeio são miúdos; aqui saem da folha original, no tamanho da página.
+ARTE = RAIZ / "tools/art"
+BICHOS = [(ARTE / "fase1/fonte/folha_5.png", 4, 4, {"animal_chicken_white": (1, 2), "animal_chicken_brown": (2, 2), "animal_chicken_black": (3, 2),
+                                                    "animal_cow_white": (0, 3), "animal_cow_brown": (1, 3), "animal_cow_spotted": (2, 3)}),
+          (ARTE / "praca_e_mata/fonte/P4.png", 4, 4, {"friend_pipoca": (3, 0), "friend_fred": (3, 1), "friend_mel": (3, 2), "friend_bolota": (3, 3)}),
+          (ARTE / "amigos_novos/fonte/A1.png", 4, 4, {"friend_pacoca": (3, 0), "friend_nuvem": (3, 2)})]
 TRUQUES = ("sit", "paw", "lie_down", "roll", "spin", "talk", "jump")
 # As patas de cada uma das oito poses do leitor na folha: é por elas que as poses se alinham.
 PATAS = [(81, 556), (592, 556), (1103, 556), (1614, 556), (81, 1068), (591, 1068), (1104, 1068), (1618, 1068)]
@@ -86,9 +94,35 @@ def figuras() -> None:
         for i, nome in enumerate(nomes):
             if nome:
                 grava(cabe(casas[(i % colunas, i // colunas)], 180 if prefixo == "part" else FIGURA), f"{prefixo}_{nome}.png")
-    for peixe in sorted((UI / "lake").glob("fish_*.png")):
-        if (UI / "icons" / f"item_{peixe.stem}.png").exists():
-            grava(cabe(Image.open(peixe).convert("RGBA"), FIGURA), f"item_{peixe.stem}.png")
+
+
+def bichos() -> None:
+    for folha, colunas, linhas, casas in BICHOS:
+        recortes = pedacos(folha, colunas, linhas)
+        for nome, casa in casas.items():
+            grava(cabe(recortes[casa], FIGURA), f"{nome}.png")
+
+
+def rostos() -> None:
+    """Gente em medalhão redondo: o retrato é um recorte quadrado e, solto no papel, aparecia cortado dos lados."""
+    n = FIGURA * 4
+    retratos = {**PORTRAITS, "artisan": ("artisan", 45, 0, 290)}
+    for npc in [*retratos, "guide"]:
+        if npc == "guide":  # ainda não tem desenho: o retrato em pixel, ampliado certinho
+            rosto = Image.open(UI.parent / "characters/npc_guide/portrait.png").convert("RGBA").resize((960, 960), Image.NEAREST)
+        else:
+            quem, x, y, lado = retratos[npc]
+            rosto = Image.open(UI / f"stage/char_{quem}.png").convert("RGBA").crop((x, y, x + lado, y + lado)).resize((n, n), Image.LANCZOS)
+        medalha = Image.new("RGBA", (n, n))
+        traco = ImageDraw.Draw(medalha)
+        traco.ellipse((8, 8, n - 8, n - 8), fill=(150, 92, 48, 255))
+        traco.ellipse((34, 34, n - 34, n - 34), fill=(255, 240, 208, 255))
+        fundo = Image.new("RGBA", (n, n), (246, 214, 160, 255))
+        fundo.alpha_composite(rosto)
+        furo = Image.new("L", (n, n))
+        ImageDraw.Draw(furo).ellipse((62, 62, n - 62, n - 62), fill=255)
+        medalha.paste(fundo, (0, 0), furo)
+        grava(medalha.resize((FIGURA, FIGURA), Image.LANCZOS), f"face_{npc}.png")
 
 
 def cantinho() -> None:
@@ -172,7 +206,7 @@ def tinta() -> None:
 
 if __name__ == "__main__":
     SAIDA.mkdir(parents=True, exist_ok=True)
-    for parte in (cenas, figuras, cantinho, livro, leitor, truques, tinta):
+    for parte in (cenas, figuras, bichos, rostos, cantinho, livro, leitor, truques, tinta):
         parte()
     arquivos = [f for f in SAIDA.iterdir() if f.suffix in (".png", ".webp")]
     print(len(arquivos), "arquivos,", sum(f.stat().st_size for f in arquivos) // 1024, "KB em", SAIDA.relative_to(RAIZ))

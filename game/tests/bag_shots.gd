@@ -160,7 +160,8 @@ func _rich() -> void:
 		"carrot_snack": 8, "carrot": 14, "pumpkin": 3, "potato": 9, "wheat": 5, "corn": 4, "strawberry": 6, "egg": 5, "milk": 3,
 		"cheese": 2, "pumpkin_mash": 4, "vegetable_soup": 2, "apple_biscuit": 5, "strawberry_juice": 2, "apple": 4,
 		"treat_box": 3, "bed_gift": 1, "stick": 9, "ribbon": 4, "wood": 12, "stone": 9, "copper": 6, "plank": 7, "brick": 4,
-		"fiber": 8, "dog_food": 12, "bolt": 6, "old_coin": 1, "lost_ball": 2, "pinecone": 3, "iron_band": 2, "bait_worm": 7}
+		"fiber": 8, "dog_food": 12, "bolt": 6, "old_coin": 1, "lost_ball": 2, "pinecone": 3, "iron_band": 2, "bait_worm": 7,
+		"carrot_seed": 1, "fish_carp": 2}
 	var dish: String = "dish_papinha_pumpkin+potato_2"
 	if db.call("ensure_dish", dish):
 		counts[dish] = 3
@@ -212,6 +213,11 @@ func _item() -> void:
 	if not cells.is_empty():
 		await tap_item(str(cells[0].get("id")))
 		await shot("m_especial", 0.5)
+		page().call("_shut")
+		await rest()
+	for pair: Array in [["carrot_seed", "w_semente"], ["fish_carp", "x_peixe"]]:  # os que já estouraram no iPhone
+		page().call("show_item", pair[0])
+		await shot(pair[1], 0.8)
 		page().call("_shut")
 		await rest()
 
@@ -472,7 +478,8 @@ func _audit() -> void:
 	if greens > 1:
 		_fail("%d botões verdes" % greens)
 	var cells := now.find_children("Item_*", "", true, false).filter(func(node: Node) -> bool:
-		return (node as Control).is_visible_in_tree() and view.encloses((node as Control).get_global_rect().grow(-2.0)))
+		var cell := node as Control
+		return cell.is_visible_in_tree() and cell.modulate.a > 0.05 and not _faded(cell, now) and view.encloses((node as Control).get_global_rect().grow(-2.0)))
 	for i in cells.size():
 		for j in range(i + 1, cells.size()):
 			var a := (cells[i] as Control).find_child("ItemName", false, false) as Label

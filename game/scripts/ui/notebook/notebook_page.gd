@@ -8,6 +8,10 @@ signal act(kind: String, value: Variant)
 
 const WIDE := 308.0
 const HALF := 154.0
+const BIG := 92.0  # o desenho grande nunca passa disto: maior, encosta no Tiro e no nome e perde a nitidez no celular
+const ROW_X := 7.0  # as faixas da folha da direita: a mesma sobra dos dois lados
+const ROW := 140.0
+const IN := 10.0  # do papelzinho até o que está escrito nele
 
 var view: Dictionary = {}
 var tall := 180.0
@@ -111,8 +115,9 @@ func _build_place() -> void:
 		var button := NotebookKit.go(sides[1], "Pegar prêmio", _at(Rect2(156, tall - 45, 142, 40)), func() -> void: act.emit("claim", prize))
 		button.name = "ClaimFind_" + prize
 		return
-	var wide_go := minf(138.0, 38.0 + NotebookKit.wide(str(data.go.text), 16) + 10.0)
-	_go(str(data.go.text), Rect2(298 - wide_go, tall - 43, wide_go, 38), data.go.to, NotebookModel.closed(data.go.to))
+	var closed := NotebookModel.closed(data.go.to)
+	var wide_go := minf(138.0, 38.0 + NotebookKit.wide(str(data.go.text), 16) + 10.0) if closed == "" else 130.0
+	_go(str(data.go.text), Rect2(298 - wide_go, tall - 43, wide_go, 38), data.go.to, closed)
 
 
 ## Na Lagoa, o livro dos peixes (tamanhos, recordes e segredos) é outra tela: abre por cima daqui.
@@ -130,9 +135,9 @@ func _almanac_button() -> void:
 ## O maior que ele já pescou; tocar abre a página deste peixe no livro dos peixes.
 func _record_row(y: float, a: float, id: String) -> void:
 	var box := _row(y, a, "Record")
-	NotebookKit.pic(box, NotebookModel.icon("mission:almanac"), Rect2(6, (a - 28.0) / 2.0, 28, 28), "RecordIcon")
-	NotebookKit.text(box, "Maior: " + CodexSections.fish_cm(float(GameState.fishing.record(id).get("best_cm", 0.0))), Rect2(38, 0, 103, a), [14, 13, 12], NotebookKit.INK, "RecordText", 1, -1)
-	NotebookKit.tap(box, "FishRecord", Rect2(0, 0, 145, a), func() -> void: act.emit("almanac", id))
+	NotebookKit.pic(box, NotebookModel.icon("mission:almanac"), Rect2(IN, (a - 28.0) / 2.0, 28, 28), "RecordIcon")
+	NotebookKit.text(box, "Maior: " + CodexSections.fish_cm(float(GameState.fishing.record(id).get("best_cm", 0.0))), Rect2(44, 0, ROW - 44.0 - IN, a), [14, 13, 12], NotebookKit.INK, "RecordText", 1, -1)
+	NotebookKit.tap(box, "FishRecord", Rect2(0, 0, ROW, a), func() -> void: act.emit("almanac", id))
 
 
 func _count_pill(have: Vector2i) -> void:
@@ -204,38 +209,35 @@ func _build_item() -> void:
 	var known := NotebookModel.known(id)
 	var bare := NotebookModel.bare(id)
 	var name := NotebookModel.title(id)
-	var long := NotebookKit.wide(name, 19) > 142.0
+	var long := NotebookKit.wide(name, 19) > HALF - 24.0
 	var kind := id[0]
 	var have := GameState.inventory.count(id) if kind not in ["#", "&", "!", "@"] else 0
 	if kind == "&": have = int(GameState.animals.get(bare, 0))
 	var words := "tem %d" % have if have > 0 else ""
 	if kind == "#" and known: words = "é do Tiro"
-	wide = minf(128.0, tall - (56.0 if words != "" else 38.0) - (20.0 if long else 0.0))
-	spot = Vector2(77, wide / 2.0 + (4.0 if words != "" else 10.0))
+	# desenho, nome e quantidade formam um grupo só, no meio da folha
+	var letters: Array[int] = [19, 18]
+	if long:
+		letters = [16, 15, 14]
+	var title := _text(name, Rect2(12, 0, HALF - 24.0, 24), letters, NotebookKit.INK, "ItemName", 2 if long else 1)
+	var name_tall := 40.0 if int(title.get_meta("plan").lines) > 1 else 24.0
+	var below := 5.0 + name_tall + (28.0 if words != "" else 0.0)
+	wide = minf(BIG, tall - below - 24.0)
+	spot = Vector2(77, maxf(14.0, (tall - wide - below) / 2.0) + wide / 2.0)
 	NotebookKit.glow(sides[0], Rect2(spot - Vector2(wide * 0.72, wide * 0.62), Vector2(wide * 1.44, wide * 1.24)), Color(1.0, 0.78, 0.33, 0.62 if known else 0.2))
 	var holder := NotebookKit.group(sides[0], "Figure", Rect2(spot - Vector2.ONE * wide / 2.0, Vector2.ONE * wide))
-	if kind == "@":
-		var ring := wide * 0.92
-		var box := Rect2((wide - ring) / 2.0, (wide - ring) / 2.0, ring, ring)
-		NotebookKit.panel(holder, box, NotebookKit.paper(Color8(138, 74, 32), int(ring / 2.0)), "Rim")
-		NotebookKit.panel(holder, box.grow(-3.0), NotebookKit.paper(Color8(255, 246, 224), int(ring / 2.0 - 3.0)), "Ring")
-		var plate := NotebookKit.panel(holder, box.grow(-6.0), NotebookKit.paper(Color8(255, 230, 176), int(ring / 2.0 - 6.0)), "Plate")
-		plate.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-		figure = InkPic.new(plate, NotebookModel.picture(id), Rect2(0, 0, ring - 12.0, ring - 12.0), 1.0, "Picture")
-	else:
-		figure = InkPic.new(holder, NotebookModel.picture(id), Rect2(0, 0, wide, wide), 1.0, "Picture")
+	figure = InkPic.new(holder, NotebookModel.picture(id), Rect2(0, 0, wide, wide), 1.0, "Picture")
 	figure.turn = absi(hash(id)) % 4
 	figure.part = 1.0 if known and not NotebookModel.is_new(id) else 0.0
 	_tap("FigureTap", Rect2(spot - Vector2.ONE * wide / 2.0, Vector2.ONE * wide), func() -> void:
 		NotebookKit.squash(holder)
 		act.emit("poke", spot))
-	var letters: Array[int] = [19, 18]
-	if long:
-		letters = [16, 15, 14]
-	_text(name, Rect2(5, spot.y + wide / 2.0, 144, 42 if long else 24), letters, NotebookKit.INK, "ItemName", 2 if long else 1)
+	var name_y := spot.y + wide / 2.0 + 5.0
+	title.position.y = name_y
+	title.size.y = name_tall
 	if words != "":
 		var w := NotebookKit.wide(words, 14) + 22.0
-		var pill := NotebookKit.panel(sides[0], Rect2(77 - w / 2.0, tall - 28, w, 23), NotebookKit.paper(Color8(111, 174, 53), 12, Color8(255, 250, 232), 2), "HavePill")
+		var pill := NotebookKit.panel(sides[0], Rect2(77 - w / 2.0, name_y + name_tall + 5.0, w, 23), NotebookKit.paper(Color8(111, 174, 53), 12, Color8(255, 250, 232), 2), "HavePill")
 		NotebookKit.text(pill, words, Rect2(0, -1, w, 23), [14], Color8(255, 251, 233), "HaveText", 1, 0, Color8(60, 96, 20), 3)
 	_build_facts(id, known)
 
@@ -254,13 +256,13 @@ func _build_facts(id: String, known: bool) -> void:
 		rows.append([42.0, _note_row.bind("Ele está usando!" if worn else ("Já é do Tiro. Quer ver nele?" if fits else "Já é do Tiro!"))])
 		_place_rows(rows, tall - 48.0 if fits else tall)
 		if fits:
-			NotebookKit.go(sides[1], "Tirar" if worn else "Vestir", Rect2(10, tall - 44, 134, 38), func() -> void: act.emit("wear", bare), "WearButton")
+			NotebookKit.go(sides[1], "Tirar" if worn else "Vestir", _at(_go_box()), func() -> void: act.emit("wear", bare), "WearButton")
 		return
 	rows.append([44.0, _origin_row.bind(way, ways.size())])
 	if Database.fishing.fish.has(id) and not GameState.fishing.record(id).is_empty():
 		rows.append([42.0, _record_row.bind(id)])
 	if not (way.needs as Array).is_empty():
-		rows.append([42.0, _needs_row.bind(way.needs)])
+		rows.append([40.0 if (way.needs as Array).size() == 1 else 46.0, _needs_row.bind(way.needs)])
 	if str(way.kind) == "person":
 		if str(way.note) != "":
 			rows.append([42.0, _note_row.bind(str(way.note))])
@@ -272,7 +274,7 @@ func _build_facts(id: String, known: bool) -> void:
 	if not uses.is_empty():
 		rows.append([40.0, _uses_row.bind(uses)])
 	_place_rows(rows, tall - 47.0)
-	_go(str(way.go) if str(way.go) != "" else "Ir até lá", Rect2(161, tall - 44, 140, 38), way.target, str(way.closed))
+	_go(str(way.go) if str(way.go) != "" else "Ir até lá", _go_box(), way.target, str(way.closed))
 
 
 ## Espalha as linhas no espaço da folha; faltando altura, todas encolhem juntas (e a última sai se nem assim couber).
@@ -291,22 +293,27 @@ func _place_rows(rows: Array[Array], free: float) -> void:
 
 
 func _row(y: float, a: float, node_name: String) -> Control:
-	var box := NotebookKit.group(sides[1], node_name, Rect2(4, y, 145, a))
-	NotebookKit.panel(box, Rect2(0, 0, 145, a), NotebookKit.paper(Color(0.871, 0.667, 0.392, 0.22), 13), "RowPaper")
+	var box := NotebookKit.group(sides[1], node_name, Rect2(ROW_X, y, ROW, a))
+	NotebookKit.panel(box, Rect2(0, 0, ROW, a), NotebookKit.paper(Color(0.871, 0.667, 0.392, 0.22), 13), "RowPaper")
 	return box
 
 
+## O botão no pé da folha da direita, no mesmo eixo das faixas.
+func _go_box(left: float = 0.0) -> Rect2:
+	return Rect2(HALF + ROW_X + 4.0 + left, tall - 47.0, ROW - 8.0 - left, 37)
+
+
 static func _note_fits(way: Dictionary, count: int) -> bool:
-	return NotebookKit.wide(str(way.note), 12) <= (62.0 if count > 1 else 96.0)
+	return NotebookKit.wide(str(way.note), 12) <= (60.0 if count > 1 else ROW - 48.0 - IN)
 
 
 ## De onde vem: o lugar, com uma nota curta. Havendo outro jeito, a setinha troca.
 func _origin_row(y: float, a: float, way: Dictionary, count: int) -> void:
 	var box := _row(y, a, "Origin")
-	var l := minf(38.0 if count > 1 else 42.0, a - 4.0)
-	var disc := NotebookKit.pic(box, way.icon, Rect2(4, (a - l) / 2.0, l, l), "OriginIcon")
-	var x := l + 8.0
-	var w := (112.0 if count > 1 else 142.0) - x
+	var l := minf(30.0 if count > 1 else 34.0, a - 8.0)
+	var disc := NotebookKit.pic(box, way.icon, Rect2(IN - 2.0, (a - l) / 2.0, l, l), "OriginIcon")
+	var x := IN + l + 4.0
+	var w := (104.0 if count > 1 else ROW - IN) - x
 	var name := str(way.name)
 	var note := str(way.note) if str(way.kind) != "person" and _note_fits(way, count) else ""
 	if str(way.kind) == "gift":
@@ -318,60 +325,69 @@ func _origin_row(y: float, a: float, way: Dictionary, count: int) -> void:
 	else:
 		NotebookKit.text(box, name, Rect2(x, a / 2.0 - 19.0, w, 21), [16, 15, 14, 13], NotebookKit.INK, "OriginName", 1, -1)
 		NotebookKit.text(box, note, Rect2(x, a / 2.0 + 1.0, w, 16), [13, 12], NotebookKit.LIGHT, "OriginNote", 1, -1)
-	var touch := NotebookKit.tap(box, "OriginTap", Rect2(0, 0, 145 if count < 2 else 110, a), func() -> void:
+	var touch := NotebookKit.tap(box, "OriginTap", Rect2(0, 0, ROW if count < 2 else 100.0, a), func() -> void:
 		NotebookKit.squash(disc)
 		act.emit("say", str(way.say)))
 	touch.set_meta("kind", way.kind)
 	if count > 1:
-		var next := NotebookKit.tap(box, "OtherWay", Rect2(103, a / 2.0 - 22.0, 44, 44), func() -> void: act.emit("way", 1))
-		NotebookKit.pic(next, KitchenFx.art(CookV2.DIR + "cv_arrow.png"), Rect2(7, 7, 30, 30), "Arrow")
+		var next := NotebookKit.tap(box, "OtherWay", Rect2(ROW - 42.0, a / 2.0 - 22.0, 44, 44), func() -> void: act.emit("way", 1))
+		NotebookKit.pic(next, KitchenFx.art(CookV2.DIR + "cv_arrow.png"), Rect2(8, 8, 28, 28), "Arrow")
 
 
+## O que precisa. Uma coisa só fica na mesma linha da palavra: desenho e número lado a lado. Várias viram colunas, com o
+## número embaixo; nos dois jeitos o conjunto fica no meio da altura da faixa.
 func _needs_row(y: float, a: float, needs: Array) -> void:
 	var box := _row(y, a, "Needs")
-	NotebookKit.text(box, "Precisa", Rect2(8, 0, 44, a), [13, 12], NotebookKit.LIGHT, "NeedsLabel", 1, -1)
-	var step := minf(46.0, 90.0 / needs.size())
-	var side := minf(a - 15.0, minf(step - 2.0, 30.0))
-	var x := 53.0 + (90.0 - step * needs.size()) / 2.0
+	NotebookKit.text(box, "Precisa", Rect2(IN, 0, 46, a), [13, 12], NotebookKit.LIGHT, "NeedsLabel", 1, -1)
+	var alone := needs.size() == 1
+	var step := ROW - 62.0 - IN if alone else minf(38.0, (ROW - 60.0 - 6.0) / needs.size())
+	var side := minf(28.0, a - 10.0) if alone else minf(a - 20.0, minf(step - 2.0, 26.0))
+	var x := 62.0 if alone else 60.0 + (ROW - 66.0 - step * needs.size()) / 2.0
 	for i in needs.size():
 		var need: Dictionary = needs[i]
 		var one := NotebookKit.tap(box, "Need_%s" % (str(need.id) if str(need.id) != "" else "coins"), Rect2(x + i * step, 0, step, a), func() -> void:
 			if bool(need.coins): act.emit("say", NotebookModel.line("coins"))
 			else: act.emit("item", str(need.id)))
-		NotebookKit.pic(one, need.texture, Rect2((step - side) / 2.0, 1, side, side), "NeedIcon")
 		var enough := int(need.have) >= int(need.need)
 		var words := str(int(need.need)) if bool(need.coins) else "%d/%d" % [mini(int(need.have), 99), int(need.need)]
-		NotebookKit.text(one, words, Rect2(-2, side - 1.0, step + 4.0, 15), [13, 12], NotebookKit.GREEN if enough else NotebookKit.RED, "NeedCount")
+		var color := NotebookKit.GREEN if enough else NotebookKit.RED
+		if alone:
+			NotebookKit.pic(one, need.texture, Rect2(0, (a - side) / 2.0, side, side), "NeedIcon")
+			NotebookKit.text(one, words, Rect2(side + 6.0, 0, step - side - 6.0, a), [16, 15, 14, 13, 12], color, "NeedCount", 1, -1)
+			continue
+		var top := (a - side - 14.0) / 2.0
+		NotebookKit.pic(one, need.texture, Rect2((step - side) / 2.0, top, side, side), "NeedIcon")
+		NotebookKit.text(one, words, Rect2(-2, top + side, step + 4.0, 14), [13, 12], color, "NeedCount")
 
 
 func _uses_row(y: float, a: float, uses: Array) -> void:
 	var box := _row(y, a, "Uses")
-	NotebookKit.text(box, "Serve", Rect2(8, 0, 36, a), [13, 12], NotebookKit.LIGHT, "UsesLabel", 1, -1)
+	NotebookKit.text(box, "Serve", Rect2(IN, 0, 36, a), [13, 12], NotebookKit.LIGHT, "UsesLabel", 1, -1)
 	var first := posmod(int(view.get("g", 0)) * 2, maxi(1, uses.size())) if uses.size() > 3 else 0
 	var shown: Array = []
 	for i in (2 if uses.size() > 3 else uses.size()):
 		if first + i < uses.size():
 			shown.append(uses[first + i])
-	var side := minf(a - 3.0, 36.0)
-	var x := 44.0
+	var side := minf(a - 8.0, 30.0 if shown.size() == 1 else 26.0)
+	var x := 50.0 if uses.size() == 1 else 51.0
 	for use: Dictionary in shown:
-		var one := NotebookKit.tap(box, "Use_%s" % str(use.id).trim_prefix("*"), Rect2(x, 0, 95 if shown.size() == 1 else 34, a), Callable())
-		var icon := NotebookKit.pic(one, use.texture, Rect2(0, (a - side) / 2.0, side if shown.size() == 1 else minf(side, 32.0), side), "UseIcon")
+		var one := NotebookKit.tap(box, "Use_%s" % str(use.id).trim_prefix("*"), Rect2(x, 0, ROW - x if shown.size() == 1 else 28.0, a), Callable())
+		var icon := NotebookKit.pic(one, use.texture, Rect2(0 if shown.size() == 1 else (28.0 - side) / 2.0, (a - side) / 2.0, side, side), "UseIcon")
 		NotebookKit.on(one, func() -> void:
 			NotebookKit.squash(icon)
 			act.emit("use", str(use.id)))
 		if shown.size() == 1:
-			NotebookKit.text(one, str(use.name), Rect2(side + 3.0, 0, 95 - side - 3.0, a), [14, 13, 12], NotebookKit.INK, "UseName", 2, -1)
-		x += 34.0
+			NotebookKit.text(one, str(use.name), Rect2(side + 4.0, 0, ROW - x - side - 9.0, a), [14, 13, 12], NotebookKit.INK, "UseName", 2, -1)
+		x += 28.0
 	if uses.size() > 3:
-		var more := NotebookKit.tap(box, "MoreUses", Rect2(104, a / 2.0 - 22.0, 44, 44), func() -> void: act.emit("uses", 1))
-		NotebookKit.panel(more, Rect2(6, 10, 32, 24), NotebookKit.paper(Color8(255, 250, 236), 12, Color8(178, 128, 76), 2), "MorePlate")
-		NotebookKit.text(more, "+%d" % (uses.size() - 2), Rect2(6, 9, 32, 24), [14, 13], NotebookKit.INK, "MoreText")
+		var more := NotebookKit.tap(box, "MoreUses", Rect2(ROW - 42.0, a / 2.0 - 22.0, 44, 44), func() -> void: act.emit("uses", 1))
+		NotebookKit.panel(more, Rect2(5, 11, 30, 22), NotebookKit.paper(Color8(255, 250, 236), 11, Color8(178, 128, 76), 2), "MorePlate")
+		NotebookKit.text(more, "+%d" % (uses.size() - 2), Rect2(5, 10, 30, 22), [13, 12], NotebookKit.INK, "MoreText")
 
 
 func _note_row(y: float, a: float, words: String) -> void:
 	var box := _row(y, a, "Note")
-	NotebookKit.text(box, words, Rect2(8, 0, 129, a), [14, 13, 12], NotebookKit.INK, "NoteText", 2)
+	NotebookKit.text(box, words, Rect2(IN, 0, ROW - 2.0 * IN, a), [14, 13, 12], NotebookKit.INK, "NoteText", 2)
 
 
 ## O desenho ganha cor em pinceladas; `done` quando termina.
@@ -406,7 +422,7 @@ func _build_trick() -> void:
 	var known := level > 0 or GameState.progress.tricks.has(id)
 	if known:
 		NotebookKit.glow(sides[0], Rect2(0, tall * 0.1, 154, tall * 0.86), Color(0.557, 0.816, 0.353, 0.55))
-	dog = NotebookTrick.new(sides[0], id, known, Vector2(77, tall - 13.0), minf(140.0, tall - 18.0))
+	dog = NotebookTrick.new(sides[0], id, known, Vector2(77, tall - 21.0), minf(112.0, tall - 26.0))
 	_tap("DogTap", Rect2(10, 14, 134, tall - 20), func() -> void: act.emit("trick", id))
 	_text(str(data.name), Rect2(160, 12, 142, 30), [23, 21, 19], NotebookKit.INK, "TrickName", 1)
 	if known:
@@ -437,7 +453,7 @@ func _build_medal() -> void:
 	var data := NotebookModel.medal(str(view.id))
 	if data.is_empty():
 		return
-	var side := minf(118.0, tall - 44.0)
+	var side := minf(94.0, tall - 52.0)
 	var ring := Rect2(77 - side / 2.0, tall / 2.0 - side / 2.0, side, side)
 	if data.done:
 		NotebookKit.glow(sides[0], ring.grow(26.0), Color(1.0, 0.82, 0.3, 0.75))
@@ -462,8 +478,8 @@ func _build_medal() -> void:
 	var wide := 138.0
 	for i in gifts.size():
 		var gift := NotebookKit.group(sides[1], "MedalPrize_%d" % i, Rect2(108 - i * 46.0, tall - 48, 40, 42))
-		NotebookKit.pic(gift, gifts[i].icon, Rect2(3, -2, 32, 32), "PrizePicture")
-		NotebookKit.text(gift, "+%d" % int(gifts[i].amount), Rect2(0, 24, 40, 17), [13, 12], NotebookKit.INK, "PrizeAmount", 1, 0)
+		NotebookKit.pic(gift, gifts[i].icon, Rect2(6, -2, 28, 28), "PrizePicture")
+		NotebookKit.text(gift, "+%d" % int(gifts[i].amount), Rect2(0, 22, 40, 17), [14, 13, 12], NotebookKit.INK, "PrizeAmount", 1, 0)
 		wide = 96.0 - i * 46.0
 	if wide > 60.0:
 		_go("Ir" if wide < 130.0 else "Ir até lá", Rect2(162, tall - 46, wide, 38), data.go, NotebookModel.line("closed") if data.locked else "")
@@ -472,8 +488,8 @@ func _build_medal() -> void:
 func _build_day() -> void:
 	var entries := NotebookTray.diary()
 	var entry: Dictionary = entries[clampi(int(view.id), 0, entries.size() - 1)] if not entries.is_empty() else {}
-	var side := minf(96.0, tall - 60.0)
-	var photo := NotebookKit.group(sides[0], "Photo", Rect2(77 - side / 2.0 - 9.0, 12, side + 18.0, side + 34.0))
+	var side := minf(82.0, tall - 68.0)
+	var photo := NotebookKit.group(sides[0], "Photo", Rect2(77 - side / 2.0 - 9.0, tall / 2.0 - side / 2.0 - 19.0, side + 18.0, side + 34.0))
 	photo.rotation = deg_to_rad(-4.0)
 	NotebookKit.panel(photo, Rect2(Vector2.ZERO, photo.size), NotebookKit.paper(Color8(255, 253, 246), 7, Color8(201, 154, 99), 2), "Polaroid")
 	NotebookKit.panel(photo, Rect2(9, 9, side, side), NotebookKit.paper(Color8(216, 236, 214), 5), "Sky")

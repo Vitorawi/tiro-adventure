@@ -171,19 +171,22 @@ static func picture(id: String) -> Texture2D:
 		"#":
 			var worn := DIR + "wear_%s.png" % plain
 			return load(worn) as Texture2D if ResourceLoader.exists(worn) else Database.item_icon(plain)
-		"&": return load(str(Database.animals[plain].sprite)) as Texture2D
-		"!": return icon("friend:" + plain)
+		# desenhos próprios da folha: os do mapa e do passeio são miúdos e ficavam serrilhados neste tamanho
+		"&": return _own("animal_" + plain, func() -> Texture2D: return load(str(Database.animals[plain].sprite)))
+		"!": return _own("friend_" + plain, func() -> Texture2D: return icon("friend:" + plain))
 		"@": return face(plain)
-	if Database.codex.pictures.has(id):
-		return icon(str(Database.codex.pictures[id]))
-	for path: String in [DIR + "item_%s.png" % id, "res://assets/sprites/ui/market/%s.png" % id, MISSIONS + "%s.png" % id]:
-		if ResourceLoader.exists(path):
-			return load(path) as Texture2D
-	return BagModel.picture(id)
+	return BagModel.picture(id)  # o mesmo desenho da Mochila, que é grande e aparece igual nas duas telas
+
+
+static func _own(file: String, other: Callable) -> Texture2D:
+	var path := DIR + file + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else other.call()
 
 
 static func face(npc: String) -> Texture2D:
-	return load(DIR + "part_tiro.png") if npc == "tiro" else BagModel.face(npc)
+	if npc == "tiro":
+		return load(DIR + "part_tiro.png")
+	return _own("face_" + npc, func() -> Texture2D: return BagModel.face(npc))
 
 
 ## "mission:sprout", "book:greenhouse", "item:wood", "friend:pipoca", "station:atelier" ou "market:...".

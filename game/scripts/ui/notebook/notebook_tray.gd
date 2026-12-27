@@ -11,6 +11,8 @@ signal doing
 
 const WIDE := 352.0
 const GAP := 7.0
+const SIDE := 16.0  # dos cartões até a beirada da caixa: a mesma sobra dos dois lados, sem subir na moldura
+const ROOM := WIDE - 2.0 * SIDE
 const GROUPS := [["truques", "Truques", "part_tiro.png"], ["roupas", "Roupas", "wear_yellow_bow.png"], ["medalhas", "Medalhas", ""], ["diario", "Diário", "part_book.png"]]
 const DAYS := {"photo": "Foto nova", "taste": "Provou!", "grew": "Cresceu!", "walk": "Passeio", "rare": "Achado raro", "silk": "Pelagem", "spot": "Carinho"}
 const ARROW := "res://assets/sprites/ui/cook_v2/cv_arrow.png"
@@ -56,15 +58,15 @@ func build(row_count: int, card_tall: float) -> void:
 	_wood = NotebookKit.group(self, "Wood", Rect2(Vector2.ZERO, size))
 	PlayBox.wood(_wood)
 	strip = NotebookStrip.new()
-	strip.position = Vector2(9, 4)
-	strip.size = Vector2(334, 72)
+	strip.position = Vector2(11, 4)
+	strip.size = Vector2(WIDE - 22.0, 72)
 	strip.picked.connect(_on_disc)
 	add_child(strip)
 	pager = CardPager.new()
 	pager.name = "Cards"
 	pager.prefix = "Card_"
-	pager.position = Vector2(2, 67)
-	pager.size = Vector2(348, size.y - 67.0)
+	pager.position = Vector2(SIDE - GAP, 67)
+	pager.size = Vector2(ROOM + 2.0 * GAP, size.y - 67.0)
 	pager.dots_y = size.y - 21.5 - 24.0 - 67.0
 	pager.maker = func() -> PageCard: return NotebookCard.new(pager.card_size)
 	add_child(pager)
@@ -163,7 +165,7 @@ func _deal(cols: int, list: Array[Dictionary], other: bool, animate: bool) -> vo
 		var rows := lines if list.size() > cols * lines else clampi(maxi(2, ceili(float(list.size()) / cols)), 1, lines)
 		pager.cols = cols
 		pager.rows = rows
-		pager.card_size = Vector2((332.0 - (cols - 1) * GAP) / cols, minf(108.0, (lines * tall + (lines - 1) * GAP - (rows - 1) * GAP) / rows))
+		pager.card_size = Vector2((ROOM - (cols - 1) * GAP) / cols, minf(108.0, (lines * tall + (lines - 1) * GAP - (rows - 1) * GAP) / rows))
 	pager.fill(list, other)
 	pager.layout()
 	if other:
@@ -283,11 +285,11 @@ static func diary() -> Array:
 # --- Ajuda ------------------------------------------------------------------------------------------
 
 func _build_help() -> void:
-	var w := 105.5
+	var w := (ROOM - 2.0 * GAP) / 3.0
 	var h := (size.y - 13.0 - 14.0 - 54.0 - GAP) / 2.0
 	var helps: Array = Database.codex.helps
 	for i in helps.size():
-		var button := NotebookKit.tap(self, "Help_" + str(helps[i].id), Rect2(11 + (i % 3) * (w + GAP), 13 + (i / 3) * (h + GAP), w, h), func() -> void: helped.emit(i))
+		var button := NotebookKit.tap(self, "Help_" + str(helps[i].id), Rect2(SIDE + (i % 3) * (w + GAP), 13 + (i / 3) * (h + GAP), w, h), func() -> void: helped.emit(i))
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 		var paper := NinePatchRect.new()
 		paper.name = "Art"
