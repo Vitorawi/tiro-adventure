@@ -6,7 +6,7 @@ module.exports = async ({ pg, saida }) => {
   let v = await onde(); confere("abre na primeira tela, em Hoje", v.modo === "primeira" && v.fase === 1, v);
   await pg.touchscreen.tap(...await placa("Horta")); v = await onde(); confere("tocar na placa abre a Horta", v.escolhido === "horta", v);
   await pg.tap('[data-modo="toda"]'); v = await onde(); confere("Sítio todo", v.modo === "toda" && !v.escolhido, v);
-  for (const [nome, id] of [["Animais", "animais"], ["Lagoa", "lagoa"], ["Produção", "producao"], ["Guardar", "guardar"], ["Cantinho do Tiro", "tiro"], ["Pomar e estufa", "estufa"], ["Vender", "vender"]]) {
+  for (const [nome, id] of [["Animais", "animais"], ["Lagoa", "lagoa"], ["Produção", "producao"], ["Guardar", "guardar"], ["Quintal do Tiro", "tiro"], ["Pomar e estufa", "estufa"], ["Vender", "vender"]]) {
     await pg.tap('[data-modo="toda"]'); await onde(); await pg.touchscreen.tap(...await placa(nome)); v = await onde(); confere("tocar em " + nome, v.escolhido === id, v);
   }
   await pg.tap('[data-fase="2"]'); v = await onde(); confere("Crescido mantém o lugar escolhido", v.fase === 2 && v.escolhido === "vender", v);

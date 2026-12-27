@@ -13,7 +13,11 @@ Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado d
 
 ### O que ele disse da primeira versão (27/12/2026)
 
-"Tô gostando", mas: a horta mais perto da casa (leitura minha, a palavra se perdeu na voz); guardar pode ficar mais longe; faltou um comerciante; coisas "uma em cima da outra", "muito enxuto"; mais espaço para produção e animais, já preparado; mais detalhes no meio. A segunda versão da planta responde a isso e espera a opinião dele.
+"Tô gostando", mas: a horta mais perto da casa (leitura minha, a palavra se perdeu na voz); guardar pode ficar mais longe; faltou um comerciante; coisas "uma em cima da outra", "muito enxuto"; mais espaço para produção e animais, já preparado; mais detalhes no meio. A segunda versão da planta respondeu a isso.
+
+### O que ele disse da segunda versão (27/12/2026)
+
+"Tá ficando bom", com três pedidos: o Feirante no portão da fazenda, "como se eu estivesse indo fora"; Guardar não precisa ficar tão perto da casa; as coisas do Tiro mais perto dela, o palquinho e as brincadeiras juntos, "como se fosse o quintalzinho dele". A terceira versão responde a isso e espera a opinião dele.
 
 ## A planta
 
@@ -21,13 +25,14 @@ Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado d
 |---|---|---|
 | Casa da vovó | casa e terreiro, de onde saem os caminhos | não cresce, nunca muda de lugar |
 | Horta | 2 canteiros no começo, 9 hoje | um quadro de 9 por vez, para a frente; poço no meio |
-| Vender | banca da vovó e o Feirante em pessoa, com a barraca e o burrinho | mais uma barraca |
-| Guardar | silo e armazém num pátio só deles, mais longe da casa | o silo ganha irmãos, o armazém fica mais comprido |
+| Quintal do Tiro | colado na casa: casinha, brinquedos e palquinho juntos, com cerquinha | brinquedos novos |
+| Vender | banca da vovó, ao lado da casa | fica como está |
+| Feirante | em pessoa, com carroça e burrinho, no portão do outro lado da ponte | fica sempre ali |
+| Guardar | silo e armazém num pátio só deles, no fundo do sítio | o silo ganha irmãos, o armazém fica mais comprido |
 | Animais | galinheiro e curral, do outro lado do rio | o cercado estica para trás; bicho novo no fim da fila |
 | Produção | rua com bancada, queijaria e moinho | o outro lado da rua |
 | Pomar e estufa | macieira, bananeira, estufa | mais árvores |
 | Lagoa | píer, no fim do rio | margem para um segundo píer |
-| Cantinho do Tiro | quintal de brincar e palco | brinquedos novos |
 
 **Lotes prontos:** já em "Hoje" cada área mostra onde cresce, com estacas, corda e plaquinha: um quadro da horta, dois de produção, dois cercados de animais, a base do próximo silo e as mudas do pomar. No sítio crescido ainda sobra um de cada, menos na horta.
 

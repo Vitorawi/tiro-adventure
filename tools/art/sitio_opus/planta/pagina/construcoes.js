@@ -49,7 +49,7 @@ peca(200, -235, 0, 2, g => {
   for (let i = 0; i < 4; i++) { const x = -60 + i * 40; o.caixa(34, 14, 34, COR.mad2, x, 60, 24); for (let j = 0; j < 5; j++) o.bola(8, [COR.lar, COR.verm, "#b7d47a", COR.am][i], x + (j % 3 - 1) * 10, 70 + (j > 2 ? 6 : 0), 20 + (j % 2) * 12); }
   o.caixa(38, 34, 38, COR.mad, 112, 17, 28).bola(17, COR.lar, 112, 42, 28); g.add(o.malha());
 });
-peca(520, -250, 1, 2, g => {
+peca(1010, -1095, 1, 2, g => {
   const o = new Obra(); for (const x of [-56, 56]) o.cil(29, 29, 9, COR.mad2, x, 29, 50, 18, 0, 0, PI / 2).cil(9, 9, 13, COR.am, x, 29, 51, 12, 0, 0, PI / 2);
   o.caixa(172, 13, 84, COR.mad, 0, 40, 0).caixa(172, 34, 7, COR.azul, 0, 62, 42).caixa(7, 34, 84, COR.azul, 86, 62, 0); for (const x of [-78, 78]) for (const z of [-38, 38]) o.caixa(7, 90, 7, COR.br, x, 90, z);
   const n = 9; for (let i = 0; i < n; i++) o.por(new T.CylinderGeometry(56, 56, 192 / n, 16, 1, false, 0, PI), i % 2 ? COR.br : COR.azul, -96 + (i + .5) * 192 / n, 130, 0, 0, PI / 2);
@@ -61,15 +61,15 @@ peca(840, -1150, 1, 2, g => { // porteira da estrada, depois da ponte
 
 // ---------- guardar: silo e armazém ----------
 function silo(o, x, z, r, h, cor) { o.cil(r + 6, r + 8, 14, COR.pedra2, x, 7, z, 26).cil(r, r, h, cor, x, h / 2, z, 26).por(new T.SphereGeometry(r + 3, 22, 9, 0, 6.3, 0, PI / 2), COR.telha, x, h, z).bola(8, COR.am, x, h + r + 6, z); for (let y = 46; y < h; y += 46) o.cil(r + 2, r + 2, 6, "#c98d55", x, y, z, 26); o.caixa(34, 48, 8, COR.mad2, x, 36, z + r).caixa(8, 40, 24, COR.luz, x + r, h * .66, z); }
-peca(-520, 610, 1, 1, g => { const o = new Obra(); silo(o, 0, 0, 62, 184, COR.creme); g.add(o.malha()); });
-peca(-520, 610, 2, 2, g => { const o = new Obra(); silo(o, 8, -12, 70, 236, COR.creme); silo(o, -175, 0, 60, 178, COR.creme); g.add(o.malha()); });
+peca(150, 1365, 1, 1, g => { const o = new Obra(); silo(o, 0, 0, 62, 184, COR.creme); g.add(o.malha()); });
+peca(150, 1365, 2, 2, g => { const o = new Obra(); silo(o, 8, -12, 70, 236, COR.creme); silo(o, 185, 0, 60, 178, COR.creme); g.add(o.malha()); });
 function armazem(g, w) {
   const o = new Obra(); o.caixa(w + 14, 12, 206, COR.pedra2, 0, 6, 0).caixa(w, 112, 190, COR.verm, 0, 62, 0).telhado(w, 190, 80, "#8f6a58", COR.verm, 0, 118, 0, 16);
   o.caixa(94, 88, 7, "#b8402f", 0, 54, 95).caixa(94, 7, 10, COR.br, 0, 98, 96).caixa(7, 88, 10, COR.br, -46, 54, 96).caixa(7, 88, 10, COR.br, 46, 54, 96).caixa(118, 7, 9, COR.br, 0, 54, 97, 0, .75).caixa(118, 7, 9, COR.br, 0, 54, 97, 0, -.75);
   for (const x of w > 260 ? [-120, 120] : []) o.caixa(46, 40, 8, COR.luz, x, 66, 95); o.caixa(8, 44, 44, COR.luz, w / 2, 78, 0).caixa(10, 6, 56, COR.br, w / 2, 53, 0).caixa(8, 34, 34, COR.br, w / 2 + 2, 140, 0);
   o.caixa(42, 42, 42, COR.mad, w / 2 + 44, 21, 60).caixa(36, 36, 36, COR.palha, w / 2 + 42, 18, 10); g.add(o.malha());
 }
-peca(-560, 900, 1, 1, g => armazem(g, 220)); peca(-600, 900, 2, 2, g => armazem(g, 340));
+peca(-290, 1420, 1, 1, g => armazem(g, 220)); peca(-350, 1420, 2, 2, g => armazem(g, 340));
 
 // ---------- animais, do outro lado do rio ----------
 function roda(o, x0, z0, x1, z1, cor, porta) { const p = porta; cerca(o, x0, z0, x1, z0, cor); cerca(o, x0, z0, x0, z1, cor); cerca(o, x1, z0, x1, z1, cor); cerca(o, x0, z1, p - 44, z1, cor); cerca(o, p + 44, z1, x1, z1, cor); }
@@ -92,15 +92,15 @@ peca(-920, -1420, 1, 1, g => curral(g, 4, 0)); peca(-920, -1420, 2, 2, g => curr
 peca(-1500, -1420, 2, 2, g => { const o = new Obra(); roda(o, -170, -240, 170, 180, COR.br, 0); o.caixa(150, 70, 90, COR.azul, 0, 35, -170).telhado(150, 90, 46, COR.br, COR.azul, 0, 70, -170, 14).caixa(46, 50, 7, "#3b6f8c", 0, 26, -125); g.add(o.malha()); return [0, 1, 2].map(i => passear(g, ovelha(), 28, pedaco([-160, -70, 160, 150], 3, 1, i), 24, -.12)); });
 
 // ---------- produção: uma rua de oficinas ----------
-peca(-980, -240, 1, 2, g => { // bancada: telheiro aberto com lenha e ferramentas
+peca(-1140, -240, 1, 2, g => { // bancada: telheiro aberto com lenha e ferramentas
   const o = new Obra(); o.caixa(216, 9, 170, COR.pedra2, 0, 4, 0); for (const x of [-94, 94]) for (const z of [-70, 70]) o.caixa(12, 122, 12, COR.mad2, x, 61, z); o.telhado(210, 160, 62, COR.mad, COR.mad2, 0, 120, 0, 18);
   o.caixa(200, 70, 8, COR.mad, 0, 60, -70).caixa(126, 11, 52, COR.palha, 8, 56, 26).caixa(12, 50, 40, COR.mad2, -44, 28, 26).caixa(12, 50, 40, COR.mad2, 60, 28, 26).caixa(54, 6, 13, COR.br, 16, 65, 24, .4).caixa(20, 14, 14, COR.verm, -26, 68, 30); toras(o, 158, 30, 3); g.add(o.malha());
 });
-peca(-1390, -245, 1, 2, g => { // queijaria
+peca(-1500, -245, 1, 2, g => { // queijaria
   const o = new Obra(); o.caixa(216, 12, 180, COR.pedra2, 0, 6, 0).caixa(200, 108, 160, COR.br, 0, 60, 0).telhado(200, 160, 76, COR.azul, COR.br, 0, 114, 0, 18).caixa(48, 74, 7, COR.mad2, -40, 46, 80).caixa(62, 38, 7, COR.luz, 44, 64, 80).caixa(7, 40, 60, COR.luz, 100, 66, 0);
   o.cil(34, 34, 18, COR.am, 0, 150, 84, 22, 0, 0, PI / 2).cil(6, 6, 20, "#dda420", -10, 156, 85, 10, 0, 0, PI / 2).cil(5, 5, 20, "#dda420", 12, 142, 85, 10, 0, 0, PI / 2); for (const [x, z] of [[122, 60], [144, 34], [124, 14]]) o.cil(12, 16, 40, COR.escuro, x, 20, z, 14).cil(8, 9, 12, COR.br, x, 44, z, 12); g.add(o.malha());
 });
-peca(-1790, -330, 1, 2, g => { // moinho na beira do rio, o marco que se vê de longe
+peca(-1870, -330, 1, 2, g => { // moinho na beira do rio, o marco que se vê de longe
   const o = new Obra(); o.cil(98, 104, 14, COR.pedra2, 0, 7, 0, 22).cil(58, 90, 238, COR.creme, 0, 126, 0, 18).cil(63, 63, 12, COR.mad, 0, 244, 0, 18).por(new T.ConeGeometry(78, 84, 18), COR.telha, 0, 290, 0).caixa(48, 76, 12, COR.mad2, 0, 48, 82, 0, 0, -.13).caixa(32, 32, 10, COR.luz, 0, 138, 74).caixa(10, 32, 32, COR.luz, 72, 138, 0);
   for (const [x, z] of [[104, 62], [126, 34]]) o.bola(23, COR.palha, x, 20, z).cil(6, 9, 11, COR.palha, x, 42, z, 9); g.add(o.malha());
   const eixo = new T.Group(); eixo.position.set(0, 226, 82); const p = new Obra().cil(11, 11, 26, COR.mad2, 0, 0, -6, 12, 0, 0, PI / 2); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + .4, c = Math.cos(a), s = Math.sin(a); p.caixa(134, 8, 7, COR.mad2, c * 70, s * 70, 6, 0, a).caixa(92, 36, 4, COR.br, c * 86 - s * 18, s * 86 + c * 18, 4, 0, a); } eixo.add(p.malha(false)); g.add(eixo); return [t => eixo.rotation.z = -t * .55];
@@ -119,11 +119,11 @@ const POMAR = [[-150, -110], [30, -110], [210, -110], [-150, 70], [30, 70], [210
 peca(1455, 365, 2, 2, g => POMAR.map(([x, z], i) => i % 3 === 1 ? bananeira(g, x, z, .95) : arvore(g, x, z, .8, i % 2 ? COR.folha2 : COR.folha, [COR.lar, 0, COR.verm, COR.am, 0, COR.rosa][i])));
 
 // ---------- cantinho do Tiro ----------
-peca(200, 1430, 1, 2, g => { // quintal de brincar
-  const o = new Obra(); o.caixa(96, 62, 88, COR.verm, -120, 31, -20).telhado(88, 96, 42, COR.azul, COR.verm, -120, 62, -20, 12).cil(20, 20, 6, "#5a2a20", -120, 28, 25, 16, 0, 0, PI / 2).caixa(40, 28, 6, "#5a2a20", -120, 14, 25);
+peca(-590, -140, 1, 2, g => { // quintal de brincar
+  const o = new Obra(); o.caixa(96, 62, 88, COR.verm, -92, 31, -34).telhado(88, 96, 42, COR.azul, COR.verm, -92, 62, -34, 12).cil(20, 20, 6, "#5a2a20", -92, 28, 11, 16, 0, 0, PI / 2).caixa(40, 28, 6, "#5a2a20", -92, 14, 11);
   for (const x of [38, 104]) o.caixa(7, 66, 7, COR.mad, x, 33, -46); o.cil(27, 21, 26, COR.palha, 30, 13, 66, 16).bola(11, COR.verm, 22, 30, 62).bola(11, COR.azul, 38, 31, 70).bola(11, COR.am, 32, 33, 56); for (const z of [30, 70, 110]) o.por(new T.ConeGeometry(11, 32, 12), COR.telha, 126, 16, z).cil(7, 8, 6, COR.br, 126, 15, z); g.add(o.malha());
   const arco = new T.Mesh(new T.TorusGeometry(30, 5, 8, 28), lisa(COR.am)); arco.position.set(71, 62, -46); arco.castShadow = true; g.add(arco); return [t => arco.rotation.y = Math.sin(t * 1.3) * .3];
 });
-peca(-250, 1500, 1, 2, g => { // palco de truques
+peca(-745, -410, 1, 2, g => { // palco de truques
   const o = new Obra(); o.caixa(240, 26, 160, COR.mad, 0, 13, 0).caixa(228, 5, 148, COR.palha, 0, 28, 0); for (const x of [-108, 108]) o.caixa(11, 164, 11, COR.mad2, x, 104, -70); o.caixa(216, 118, 6, COR.verm, 0, 92, -74); for (let i = 0; i < 9; i++) o.caixa(8, 118, 6, "#b8402f", -100 + i * 25, 92, -71); o.caixa(236, 26, 16, COR.am, 0, 176, -70); for (const x of [-70, 0, 70]) o.caixa(52, 24, 20, COR.mad, x, 12, 140); g.add(o.malha()); return [bandeiras(g, new T.Vector3(-108, 160, -58), new T.Vector3(108, 160, -58), 9, 9)];
 });

@@ -1,6 +1,6 @@
 // O que dá vida entre uma área e outra: lotes preparados, o comerciante e os detalhes do meio do caminho.
-const MOITAS = [[-1950, 470, COR.rosa], [-1520, 640, COR.lil], [-1060, 960, COR.am], [-780, 1390, COR.rosa], [330, 1820, COR.lil], [1060, 1590, COR.am], [1620, 620, COR.rosa], [1560, 1000, COR.lil], [1180, -1010, COR.rosa], [660, -1590, COR.lil],
-  [-2220, -1250, COR.am], [-330, -790, COR.rosa], [420, -640, COR.am], [-1330, -640, COR.lil], [-820, -650, COR.am], [1330, -820, COR.lil], [-1230, 180, COR.rosa], [-840, 200, COR.lil], [-180, 330, COR.am], [-160, 960, COR.rosa], [1240, 560, COR.am], [-560, -1230, COR.rosa], [420, -1330, COR.lil]];
+const MOITAS = [[-1950, 470, COR.rosa], [-1520, 640, COR.lil], [-1060, 960, COR.am], [-780, 1390, COR.rosa], [430, 1800, COR.lil], [1060, 1590, COR.am], [1620, 620, COR.rosa], [1560, 1000, COR.lil], [1300, -860, COR.rosa], [660, -1590, COR.lil],
+  [-2220, -1250, COR.am], [-330, -790, COR.rosa], [420, -640, COR.am], [-1330, -640, COR.lil], [-600, -650, COR.am], [1330, -820, COR.lil], [-1320, 190, COR.rosa], [-860, 210, COR.lil], [-560, 330, COR.am], [70, 1200, COR.rosa], [1240, 560, COR.am], [-560, -1230, COR.rosa], [420, -1330, COR.lil]];
 
 // ---------- peças pequenas ----------
 function poste(o, x, z) { o.cil(9, 11, 10, COR.pedra2, x, 5, z, 10).caixa(8, 112, 8, COR.mad2, x, 56, z).caixa(34, 7, 7, COR.mad2, x + 12, 108, z).caixa(20, 26, 20, "#fff3b0", x + 24, 88, z).caixa(13, 5, 13, COR.mad2, x + 24, 103, z); }
@@ -31,7 +31,7 @@ for (const [de, ate, x, z, w, d, tipo] of LOTES) peca(x, z, de, ate, g => {
 });
 
 // ---------- o comerciante, o burrinho e a freguesa do dia ----------
-peca(385, -120, 1, 2, g => {
+peca(885, -985, 1, 2, g => {
   const o = new Obra(); for (const l of [-9, 9]) o.cil(8, 9, 26, "#6b4a3a", l, 13, 0, 10).bola(9, COR.mad2, l, 4, 4);
   o.cil(20, 25, 46, COR.azul, 0, 46, 0, 16).caixa(25, 44, 5, COR.br, 0, 42, 21, 0, 0, -.1).caixa(16, 11, 4, COR.am, 0, 36, 26).cil(21, 21, 5, COR.mad2, 0, 54, 0, 16); // avental de quem vende
   o.bola(19, "#f0be90", 0, 86, 0, 2).bola(5, "#e59d74", 0, 84, 19, 2).bola(6.5, "#6b3f26", -6, 77, 17, 1).bola(6.5, "#6b3f26", 6, 77, 17, 1).bola(2.4, "#3a2418", -7, 91, 17, 1).bola(2.4, "#3a2418", 7, 91, 17, 1);
@@ -39,23 +39,23 @@ peca(385, -120, 1, 2, g => {
   const eu = new T.Group(), corpo = o.malha(), braco = new T.Group(); braco.position.set(22, 62, 4); braco.add(new Obra().caixa(11, 34, 11, COR.azul, 0, 16, 0).bola(8, "#f0be90", 0, 36, 0).bola(9, COR.verm, 0, 50, 0).cil(1.5, 1.5, 7, "#7f9440", 0, 60, 0, 5).malha(false)); eu.add(corpo, braco); eu.rotation.y = PI / 4; eu.scale.setScalar(1.12); g.add(eu); const s = new T.Mesh(new T.CircleGeometry(30, 20), SOMBRA); s.rotation.x = -PI / 2; s.position.y = 3; g.add(s);
   return [t => { braco.rotation.z = -.55 + Math.sin(t * 3.4) * .28 * (Math.sin(t * .7) > -.3 ? 1 : .15); eu.scale.y = 1.12 + Math.sin(t * 2.2) * .014; eu.rotation.y = PI / 4 + Math.sin(t * .6) * .22; }];
 });
-peca(650, -330, 1, 2, g => { // o burrinho descansa na sombra, amarrado
+peca(1205, -1070, 1, 2, g => { // o burrinho descansa na sombra, amarrado
   const o = new Obra().caixa(66, 34, 32, "#a5948f", 0, 48, 0).caixa(18, 34, 18, "#a5948f", 36, 70, 0, 0, -.5).caixa(36, 21, 20, "#b6a6a0", 54, 86, 0, 0, -.18).caixa(12, 15, 18, COR.br, 72, 81, 0).caixa(5, 24, 8, "#8c7b77", 40, 106, 7, 0, .15).caixa(5, 24, 8, "#8c7b77", 40, 106, -7, 0, .15).bola(2.6, "#3a2418", 60, 90, 11).caixa(44, 6, 36, COR.verm, -2, 67, 0).caixa(8, 30, 5, "#6b5a56", 26, 78, 0, 0, -.5).caixa(4, 30, 4, "#8c7b77", -35, 42, 0, 0, -.2);
   for (const x of [-24, 24]) for (const z of [-10, 10]) o.caixa(9, 32, 9, "#8c7b77", x, 16, z); const m = o.malha(); m.rotation.y = -.5; g.add(m); g.add(new Obra().caixa(9, 52, 9, COR.mad2, 74, 26, 40).caixa(50, 14, 26, COR.mad, 92, 7, 58).caixa(42, 8, 18, COR.palha, 92, 15, 58).malha()); return [t => m.rotation.z = -Math.max(0, Math.sin(t * .8)) * .05];
 });
-peca(0, 0, 1, 2, g => { const o = new Obra(); caixote(o, 636, -170, COR.verm); caixote(o, 684, -176, COR.am); barril(o, 318, -280, COR.rosa); o.caixa(150, 3, 74, COR.verm, 520, 2, -140).caixa(150, 4, 12, COR.br, 520, 2, -140); sacos(o, 610, -215); g.add(o.malha()); return [bandeiras(g, new T.Vector3(290, 142, -196), new T.Vector3(436, 126, -214), 7, 8)]; });
+peca(0, 0, 1, 2, g => { const o = new Obra(); caixote(o, 1128, -1000, COR.verm); caixote(o, 1178, -1008, COR.am); barril(o, 672, -1130, COR.rosa); barril(o, 1080, -1170, COR.am); o.caixa(150, 3, 74, COR.verm, 1010, 2, -985).caixa(150, 4, 12, COR.br, 1010, 2, -985); sacos(o, 1130, -1060); g.add(o.malha()); return [bandeiras(g, new T.Vector3(920, 140, -1200), new T.Vector3(1086, 130, -1132), 7, 8)]; });
 
 // ---------- em volta da casa ----------
 peca(0, 0, 0, 2, g => {
-  const o = new Obra(); for (const [x, z] of [[-455, -75], [16, -118], [700, 10]]) poste(o, x, z);
-  banco(o, -470, 130, 1); barril(o, -395, -52, COR.lil); flores(o, -455, -230, 40, 150, COR.am); banco(o, 330, -430); pedras(o, -560, -700); pedras(o, 470, -760, .8); pedras(o, 80, -700, .7);
-  o.cil(24, 28, 26, COR.mad2, -520, 13, -150, 12).cil(23, 23, 3, COR.palha, -520, 27, -150, 12).caixa(5, 46, 5, COR.mad, -512, 48, -150, 0, -.5).caixa(20, 13, 5, COR.ferro, -501, 66, -150, 0, -.5); // toco e machado
+  const o = new Obra(); for (const [x, z] of [[-430, -110], [16, -118], [700, 10]]) poste(o, x, z);
+  banco(o, -430, 140); barril(o, -395, -52, COR.lil); flores(o, -420, -250, 40, 130, COR.am); banco(o, 330, -430); pedras(o, -560, -700); pedras(o, 470, -760, .8); pedras(o, 80, -700, .7);
+  o.cil(24, 28, 26, COR.mad2, -620, 13, 560, 12).cil(23, 23, 3, COR.palha, -620, 27, 560, 12).caixa(5, 46, 5, COR.mad, -612, 48, 560, 0, -.5).caixa(20, 13, 5, COR.ferro, -601, 66, 560, 0, -.5); // toco e machado
   for (const [x, z] of [[70, -600], [128, -590], [100, -660]]) { o.caixa(46, 10, 46, COR.mad2, x, 8, z); for (let i = 0; i < 3; i++) o.caixa(40 - i * 3, 17, 40 - i * 3, i % 2 ? COR.am : "#f7dc8a", x, 22 + i * 18, z); o.caixa(48, 6, 48, COR.telha, x, 68, z).caixa(14, 5, 4, COR.mad2, x, 18, z + 21); } // colmeias
   for (let i = 0; i < 11; i++) girassol(o, -330 + (i % 6) * 40, -400 - (i / 6 | 0) * 40); g.add(o.malha());
   const abelhas = Array.from({ length: 7 }, (_, i) => { const m = new Obra().bola(4, i % 2 ? COR.am : "#5b4034", 0, 0, 0).malha(false); g.add(m); return [m, sorte() * 6, 40 + sorte() * 60]; });
   return [t => abelhas.forEach(([m, f, q]) => m.position.set(100 + Math.cos(t * 1.1 + f) * q, 74 + Math.sin(t * 2.3 + f) * 18, -615 + Math.sin(t * 1.4 + f * 2) * q))];
 });
-peca(-520, -370, 0, 2, g => { // varal com a roupa da vovó
+peca(-300, 270, 0, 2, g => { // varal com a roupa da vovó
   const o = new Obra(); for (const z of [-104, 104]) o.caixa(8, 108, 8, COR.mad2, 0, 54, z).caixa(46, 7, 7, COR.mad2, 0, 102, z); o.caixa(2, 2, 208, COR.br, 14, 103, 0).caixa(40, 22, 30, COR.palha, 40, 11, 78).bola(14, COR.br, 40, 26, 78); g.add(o.malha());
   const panos = [[-72, 44, 50, COR.br], [-22, 38, 42, COR.rosa], [26, 40, 58, COR.azul], [74, 36, 38, COR.am]].map(([z, w, h, c]) => { const p = new T.Mesh(new T.BoxGeometry(3, h, w), lisa(c)); p.geometry.translate(0, -h / 2, 0); p.position.set(14, 103, z); p.castShadow = true; g.add(p); return p; });
   return [t => panos.forEach((p, i) => p.rotation.z = .1 + Math.sin(t * 1.7 + i * .8) * .16)];
@@ -64,19 +64,28 @@ peca(350, -590, 1, 2, g => { // piquenique na beira do rio
   const o = new Obra(); for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) o.caixa(28, 3, 28, (i + j) % 2 ? COR.br : COR.verm, (i - 2) * 28, 2, (j - 1.5) * 28); o.caixa(36, 22, 26, COR.palha, 26, 14, -14).cil(9, 9, 12, COR.azul, -24, 9, 12, 10).bola(9, COR.lar, -30, 9, -18).bola(9, COR.verm, -10, 9, -24); g.add(o.malha());
 });
 
+// ---------- o quintal do Tiro, fechado por uma cerquinha branca, e a árvore grande do balanço ----------
+peca(0, 0, 1, 2, g => {
+  const o = new Obra(); cerca(o, -905, -520, -530, -520, COR.br); cerca(o, -905, -520, -905, -40, COR.br); moita(o, -870, -480, .7, COR.rosa); moita(o, -560, -486, .7, COR.am); moita(o, -872, -90, .6, COR.lil);
+  o.cil(20, 16, 8, COR.azul, -800, 4, -170, 16).cil(16, 16, 3, "#7fd3d6", -800, 8, -170, 16).bola(13, COR.verm, -838, 12, -220).caixa(26, 6, 6, COR.br, -470, 6, -196).bola(6, COR.br, -484, 7, -200).bola(6, COR.br, -484, 7, -191).bola(6, COR.br, -456, 7, -200).bola(6, COR.br, -456, 7, -191); g.add(o.malha()); // tigela, bola e osso
+});
+peca(-420, 540, 0, 2, g => {
+  arvore(g, 0, 0, 1.55, COR.folha); g.add(new Obra().caixa(12, 12, 150, COR.tronco, 0, 150, 62).malha()); const b = new T.Group(); b.position.set(0, 146, 96); b.add(new Obra().caixa(2.5, 116, 2.5, COR.palha, 0, -58, -20).caixa(2.5, 116, 2.5, COR.palha, 0, -58, 20).caixa(22, 5, 54, COR.verm, 0, -116, 0).malha()); g.add(b); return [t => b.rotation.z = Math.sin(t * 1.5) * .28];
+});
+
 // ---------- caminhos, produção, guardar e campo ----------
 peca(0, 0, 0, 2, g => { const o = new Obra(); for (const [x, z, k] of [[-1960, -640, 1.2], [1500, 760, 1.1], [-900, 640, .9], [700, 1640, 1], [-1980, -1740, 1], [1180, 1180, .8], [-420, -1700, .9]]) pedras(o, x, z, k); g.add(o.malha()); });
 peca(0, 0, 1, 2, g => {
-  const o = new Obra(); for (const [x, z] of [[-770, 105], [-1200, 105], [-1610, 105], [-1200, -24], [-720, -1060], [-420, -1060], [-1210, -1060], [840, -120], [1210, 12], [10, 1210], [-320, 720], [690, -1040]]) poste(o, x, z);
-  for (const [x, z, c] of [[-1130, -110, COR.rosa], [-1250, -110, COR.am], [-1560, -130, COR.lil], [-820, -100, COR.am], [900, -330, COR.lil], [-370, 730, COR.rosa], [-350, 840, COR.am]]) barril(o, x, z, c);
-  banco(o, -1200, -80); banco(o, -148, 420, 1); banco(o, 1230, -190); banco(o, 470, 1330, 1); sacos(o, -1660, -270); sacos(o, -1690, -215); toras(o, -800, -290, 3); toras(o, -800, -190, 2);
-  sacos(o, -420, 900); caixote(o, -410, 960, COR.lar); caixote(o, -700, 1000, COR.am); caixote(o, -652, 1010, COR.verm); feno(o, -780, 800, 1.57); feno(o, -780, 880, 1.57); feno(o, -770, 960, 1.2);
+  const o = new Obra(); for (const [x, z] of [[-880, 105], [-1320, 105], [-1690, 105], [-1320, -24], [-720, -1060], [-420, -1060], [-1230, -1060], [840, -120], [1210, 12], [10, 1240], [-10, 760], [690, -1040], [-400, 1600]]) poste(o, x, z);
+  for (const [x, z, c] of [[-1260, -90, COR.rosa], [-1376, -110, COR.am], [-1640, -130, COR.lil], [-1010, -110, COR.am], [900, -330, COR.lil], [-140, 1310, COR.rosa], [40, 1310, COR.am], [440, -300, COR.rosa]]) barril(o, x, z, c);
+  banco(o, -1390, -60); banco(o, -168, 420, 1); banco(o, 520, -300); banco(o, -140, 1010, 1); banco(o, 1230, -190); sacos(o, -1690, -290); sacos(o, -1710, -235); toras(o, -1310, -330, 3); toras(o, -1310, -240, 2);
+  sacos(o, -120, 1570); caixote(o, -170, 1600, COR.lar); caixote(o, 40, 1540, COR.am); caixote(o, 92, 1548, COR.verm); feno(o, 200, 1560); feno(o, 276, 1566, .1); feno(o, 236, 1610, -.2);
   for (const [x, z, a] of [[-1270, -1290, .4], [-1280, -1230, -.2], [-520, -1340, .9], [120, -1330, .3], [140, -1390, -.4]]) feno(o, x, z, a); for (let i = 0; i < 15; i++) girassol(o, 1200 + (i % 5) * 42, 640 + (i / 5 | 0) * 44);
-  o.cil(24, 27, 24, COR.mad2, -210, 12, 560, 12).cil(23, 23, 3, COR.palha, -210, 25, 560, 12); for (const [x, z] of [[-262, 540], [-160, 588]]) o.cil(13, 14, 18, COR.mad, x, 9, z, 10); // mesinha de toco
-  o.caixa(9, 90, 9, COR.mad2, 700, 45, -150).caixa(58, 17, 6, COR.palha, 716, 80, -146).caixa(58, 17, 6, COR.am, 684, 58, -146).caixa(9, 60, 9, COR.mad2, 960, 30, -1230).caixa(40, 26, 28, COR.verm, 960, 72, -1230); // setas e caixa de correio
+  o.cil(24, 27, 24, COR.mad2, -300, 12, 660, 12).cil(23, 23, 3, COR.palha, -300, 25, 660, 12); for (const [x, z] of [[-352, 640], [-250, 688]]) o.cil(13, 14, 18, COR.mad, x, 9, z, 10); // mesinha de toco
+  o.caixa(9, 90, 9, COR.mad2, 700, 45, -150).caixa(58, 17, 6, COR.palha, 716, 80, -146).caixa(58, 17, 6, COR.am, 684, 58, -146).caixa(9, 60, 9, COR.mad2, 560, 30, -1040).caixa(40, 26, 28, COR.verm, 560, 72, -1040); // setas e caixa de correio
   g.add(o.malha());
 });
-peca(-300, 440, 1, 2, g => { // carrinho de mão cheio de abóboras
+peca(-210, 860, 1, 2, g => { // carrinho de mão cheio de abóboras
   const o = new Obra(); o.caixa(74, 24, 48, COR.azul, 0, 34, 0).cil(16, 16, 8, COR.mad2, 48, 16, 0, 16, 0, 0, PI / 2).caixa(62, 6, 6, COR.mad, -58, 38, 20).caixa(62, 6, 6, COR.mad, -58, 38, -20).caixa(7, 30, 7, COR.mad2, -26, 15, 18).caixa(7, 30, 7, COR.mad2, -26, 15, -18); for (const [x, z, y] of [[-20, 0, 50], [10, 8, 52], [22, -12, 49], [-2, -8, 62]]) o.bola(15, COR.lar, x, y, z); const m = o.malha(); m.rotation.y = -.5; g.add(m);
 });
 peca(1455, 365, 1, 1, g => { // mudas do pomar, cada uma na sua estaca
