@@ -123,7 +123,7 @@ func _run() -> void:
 	var tray_script: Script = _script("station_tray")
 	var places: Script = _script("places")
 	# 1. Passeios: diário, exclusivos e a folha de passeios.
-	await _sheet("Diário de passeios", progression.call("walk_diary"), "a_diario")
+	await _sheet("Diário de passeios", load("res://scripts/ui/walks_ui.gd").call("diary"), "a_diario")
 	root.get_node("Events").emit_signal("sheet_requested", "Passeios", _script("walks_ui").call("build"))
 	await create_timer(0.8).timeout
 	await _save("b_passeios")

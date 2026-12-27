@@ -48,10 +48,16 @@ func _init(what: Dictionary = {}, height: float = 180.0) -> void:
 		"medal": _build_medal()
 		"day": _build_day()
 		"demo": _build_demo()
+		_: _build_other()
 	for i in 2:
 		var shade := NotebookKit.fill(sides[i], NotebookKit.fade("spine", [Color(0.51, 0.306, 0.133, 0.0), Color(0.51, 0.306, 0.133, 0.3)], [0.0, 1.0], Vector2(0, 0.5), Vector2(1, 0.5)),
 			Rect2(HALF - 18.0, 0, 18, tall) if i == 0 else Rect2(0, 0, 18, tall), "Spine")
 		shade.flip_h = i == 1
+
+
+## Folha de outro livro: quem estende a classe monta aqui.
+func _build_other() -> void:
+	pass
 
 
 func drop() -> void:

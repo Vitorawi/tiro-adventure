@@ -4,6 +4,7 @@
 
 **Caderno e Mochila: tamanhos e nitidez (27/12/2026, na branch, esperando o OK do Vitor).** Figuras menores e em alta, moeda e números na mesma linha, tela do Caderno sem faixa do lado no iPhone, semente em pacotinho e uma roupa só no peito do Tiro que lê. Ver `docs/plans/codex/README.md` e `docs/plans/mochila/README.md`.
 
+**Diário de passeios novo (27/12/2026, publicado a pedido do Vitor; para voltar: `10069094`).** Um livro dentro da caixa de passeios, com foto viva de cada lugar e os achados a lápis que ganham cor. Falta ver no iPhone. Ver `docs/plans/passeios_menu/README.md`.
 **Prateleira das missões (27/12/2026, publicada a pedido do Vitor).** Um cartão por missão entre a pessoa e o balão, para ver quantas são e tocar direto. Ver `docs/plans/missoes/README.md`.
 **Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, publicado a pedido do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro correndo no passeio escolhido com o cenário em camadas, os dez níveis em fila e os nove passeios à vista, cada fotinho viva. Botões e barra iguais aos da cozinha; patinhas ilustradas na régua dos níveis e caixa mais redonda (ajustes pedidos por ele). Ver `docs/plans/passeios_menu/README.md`. Próximo: ele conferir no iPhone.
 
