@@ -932,14 +932,41 @@ function acaba() {
   tela.width = tela.height = 1;
 }
 
+// ImageBitmap é o único jeito de soltar um desenho aberto na hora: com <img>, 55 MB por visita ficavam com o navegador.
+const bitmap = async (endereco) => createImageBitmap(await (await fetch(endereco)).blob(), { premultiplyAlpha: 'premultiply' });
+
+async function abreDesenho(endereco, solto) {
+  if (solto) { try { return await bitmap(endereco); } catch (_) { /* a página não deixa buscar: vai pelo jeito antigo */ } }
+  const i = new Image(); i.src = endereco; await i.decode();
+  return i;
+}
+
+// Há navegador que erra a transparência do ImageBitmap (borda clara em volta das peças). Um ponto branco meio transparente
+// tira a dúvida: já multiplicado, ele chega à placa de vídeo com a cor na metade.
+async function aceitaSolto() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 2;
+    const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, 0, 2, 2);
+    const ponto = await bitmap(c.toDataURL()), x = textura(ponto), lido = new Uint8Array(4), alvo = gl.createFramebuffer();
+    ponto.close();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, alvo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x.t, 0);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, lido);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(alvo); gl.deleteTexture(x.t);
+    return Math.abs(lido[0] - 128) < 8 && Math.abs(lido[3] - 128) < 8;
+  } catch (_) { return false; }
+}
+
 async function abrir() {
   // Um desenho por vez: aberto, entregue à placa de vídeo e solto. Todos abertos juntos estouravam a memória do iPhone.
+  const solto = await aceitaSolto();
   for (const nome of ['fundo', 'chao', 'arvore', 'atlas', 'tiro']) {
-    const i = new Image(); i.src = ARTE[nome]; await i.decode();
+    const i = await abreDesenho(ARTE[nome], solto);
     if (acabou) return;
     TX[nome] = textura(i, false, ARTE.tamanho && ARTE.tamanho[nome]);
     if (nome === 'arvore') { const c = document.createElement('canvas'); c.width = c.height = 40; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; copaMini = new Float32Array(1600); for (let j = 0; j < 1600; j++) copaMini[j] = d[j * 4 + 3] / 255; }
-    i.removeAttribute('src'); ARTE[nome] = null;
+    if (i.close) i.close(); else i.removeAttribute('src');
+    ARTE[nome] = null;
     await new Promise(requestAnimationFrame);
     if (acabou) return;
   }
