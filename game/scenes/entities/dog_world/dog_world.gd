@@ -128,7 +128,7 @@ func _wants_pet() -> bool:
 
 ## Altura do boneco nesta sala, em unidades de sala.
 func _figure_units() -> float:
-	return float(DogLook.figure().height) * (1.0 if room.iso_figures() else FIGURE_FLAT * scale.y)
+	return float(DogLook.figure().height) * (scale.y / RoomView.HOME_SCALE if room.iso_figures() else FIGURE_FLAT * scale.y)
 
 
 ## Monta (ou troca, quando a fase muda de tipo de desenho) o boneco ou o sprite.
@@ -216,7 +216,7 @@ func _raise(units: float) -> void:
 func body_size() -> Vector2:
 	if _figure != null:
 		return Vector2(_figure_height * FIGURE_WIDE, _figure_height)
-	return SPRITE_BODY * scale.x / 1.35
+	return SPRITE_BODY * scale.x / RoomView.HOME_SCALE
 
 
 ## Ponto acima da cabeça, coordenadas da sala.

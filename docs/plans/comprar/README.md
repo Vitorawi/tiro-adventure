@@ -56,6 +56,18 @@ brincadeiras ainda usam a janela `PurchaseCard`.
 No `MissionBalloon` entraram três chaves opcionais (as Missões não as usam): `btn_cost` (botão largo com moeda e preço), `label` nos
 prêmios (texto no lugar do número) e `plate_left`; e `aim(x)`, que leva o rabinho para o vão entre o nome e a plaquinha.
 
+## Ampliar: a trilha dos níveis (27/12/2026)
+
+Pedido do Vitor: um padrão para tudo que se amplia, com o progresso bem visual, e fácil de achar.
+
+- `LevelBalloon` (`scripts/ui/level_balloon.gd`): um desenho por nível. Colorido já tem, dourado é o próximo, a lápis são os que faltam. Tocar
+  num nível diz o que ele dá. Ao ampliar, a linha enche e o desenho ganha cor.
+- `BuyInfo.levels(id)` monta a cadeia pelos requisitos. Só vai em `data/buy.json → chains` a que não dá para deduzir. A primeira construção
+  não é nível.
+- Achar no mapa: seta verde `UpMark` em cima do que já dá para pagar (`RoomView.upgrade_spots`, `_payable_level`). Falta material: o balão diz
+  quanto e o Ir leva aonde ele nasce.
+- Mochila: `ExpandStorage` verde (dá para pagar) ou laranja (falta algo), sempre abrindo este balão.
+
 ## Regras do movimento
 
 As mesmas das Missões (`docs/plans/missoes/README.md`): balão 190 ms, voo 470 ms com arco de 34 px, câmera 480 ms. Nada escurece; os outros
@@ -69,4 +81,4 @@ Banca (venda, compra, encomendas e carroça) e galinheiro (compra de animais) t�
 ## Testes e vídeo
 
 - `tests/buy_balloon_test.gd` (suíte, área `shops`): dados, falta → compra, desistir, Menos animação, fila, Mochila, setas e pet shop.
-- `tests/buy_video.gd -- --cena=casa|sitio|depois|fila|mochila|roupas` com `--fotos=<pasta>` ou `--quadros=<pasta>` (filme quadro a quadro).
+- `tests/buy_video.gd -- --cena=casa|sitio|depois|fila|mochila|roupas|niveis|estados` com `--fotos=<pasta>` ou `--quadros=<pasta>` (filme quadro a quadro).

@@ -275,7 +275,7 @@ void main(){
 }`);
 
 /* ---------- texturas ---------- */
-function textura(img, repete) {
+function textura(img, repete, tamanho) { // `tamanho`: o da arte original, em que as contas são feitas, quando o arquivo vem menor
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -284,7 +284,7 @@ function textura(img, repete) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const m = repete ? gl.REPEAT : gl.CLAMP_TO_EDGE;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, m); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, m);
-  return { t, w: img.width, h: img.height };
+  return { t, w: tamanho ? tamanho[0] : img.width, h: tamanho ? tamanho[1] : img.height };
 }
 function desenhoEfeitos() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
@@ -900,10 +900,12 @@ function toca(x, y) {
 }
 
 /* ================= tamanho e relógio ================= */
+const NITIDEZ_MAX = JOGO ? 2.25 : 3; // dentro do jogo a memória do celular é dividida com ele
 function medir() {
+  if (acabou) return;
   const lw = innerWidth, lh = innerHeight; H = lh; W = Math.min(lw, Math.floor(lh * MUNDO / ALTO)); S = H / ALTO; VW = W / S;
   tela.style.width = W + 'px'; tela.style.height = H + 'px';
-  dpr = Math.min(window.devicePixelRatio || 1, 3) * nitidez; const w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr));
+  dpr = Math.min(window.devicePixelRatio || 1, NITIDEZ_MAX) * nitidez; const w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr));
   if (tela.width === w && tela.height === h && A_CENA) return;
   tela.width = w; tela.height = h; [A_CENA, A_LUZ, A_B1, A_B2].forEach(a => a && a.solta());
   A_CENA = alvo(w, h); const q = [Math.ceil(w / 4), Math.ceil(h / 4)]; A_LUZ = alvo(q[0], q[1]); A_B1 = alvo(q[0], q[1]); A_B2 = alvo(q[0], q[1]);
@@ -920,12 +922,55 @@ function roda(agora) {
   medidas.push(real); if (medidas.length === 90) { const m = medidas.slice().sort()[60]; medidas.length = 0; if (m > .0235 && dpr > 1.3) { nitidez *= .84; medir(); } }
 }
 
+// Devolve na hora a memória de vídeo: só tirar o quadro da página deixa isso para quando o navegador quiser.
+let acabou = false;
+function acaba() {
+  if (acabou) return;
+  acabou = true; manual = true;
+  Object.values(TX).forEach(x => gl.deleteTexture(x.t)); [A_CENA, A_LUZ, A_B1, A_B2].forEach(a => a && a.solta()); A_CENA = null;
+  const solta = gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext();
+  tela.width = tela.height = 1;
+}
+
+// ImageBitmap é o único jeito de soltar um desenho aberto na hora: com <img>, 55 MB por visita ficavam com o navegador.
+const bitmap = async (endereco) => createImageBitmap(await (await fetch(endereco)).blob(), { premultiplyAlpha: 'premultiply' });
+
+async function abreDesenho(endereco, solto) {
+  if (solto) { try { return await bitmap(endereco); } catch (_) { /* a página não deixa buscar: vai pelo jeito antigo */ } }
+  const i = new Image(); i.src = endereco; await i.decode();
+  return i;
+}
+
+// Há navegador que erra a transparência do ImageBitmap (borda clara em volta das peças). Um ponto branco meio transparente
+// tira a dúvida: já multiplicado, ele chega à placa de vídeo com a cor na metade.
+async function aceitaSolto() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 2;
+    const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, 0, 2, 2);
+    const ponto = await bitmap(c.toDataURL()), x = textura(ponto), lido = new Uint8Array(4), alvo = gl.createFramebuffer();
+    ponto.close();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, alvo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x.t, 0);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, lido);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(alvo); gl.deleteTexture(x.t);
+    return Math.abs(lido[0] - 128) < 8 && Math.abs(lido[3] - 128) < 8;
+  } catch (_) { return false; }
+}
+
 async function abrir() {
-  const im = async (s) => { const i = new Image(); i.src = s; await i.decode(); return i; };
-  const [fundo, chao, arvore, atlas, tiroI] = await Promise.all(['fundo', 'chao', 'arvore', 'atlas', 'tiro'].map(n => im(ARTE[n])));
-  TX = { fundo: textura(fundo), chao: textura(chao), arvore: textura(arvore), atlas: textura(atlas), tiro: textura(tiroI), fx: textura(desenhoEfeitos()), jato: textura(desenhoJato(), true) };
-  const c = document.createElement('canvas'); c.width = c.height = 40; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(arvore, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; copaMini = new Float32Array(1600); for (let i = 0; i < 1600; i++) copaMini[i] = d[i * 4 + 3] / 255;
-  for (const k of ['fundo', 'chao', 'arvore', 'atlas', 'tiro']) ARTE[k] = null;
+  // Um desenho por vez: aberto, entregue à placa de vídeo e solto. Todos abertos juntos estouravam a memória do iPhone.
+  const solto = await aceitaSolto();
+  for (const nome of ['fundo', 'chao', 'arvore', 'atlas', 'tiro']) {
+    const i = await abreDesenho(ARTE[nome], solto);
+    if (acabou) return;
+    TX[nome] = textura(i, false, ARTE.tamanho && ARTE.tamanho[nome]);
+    if (nome === 'arvore') { const c = document.createElement('canvas'); c.width = c.height = 40; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; copaMini = new Float32Array(1600); for (let j = 0; j < 1600; j++) copaMini[j] = d[j * 4 + 3] / 255; }
+    if (i.close) i.close(); else i.removeAttribute('src');
+    ARTE[nome] = null;
+    await new Promise(requestAnimationFrame);
+    if (acabou) return;
+  }
+  TX.fx = textura(desenhoEfeitos()); TX.jato = textura(desenhoJato(), true);
   medir(); cam = entre(88, 0, MUNDO - VW); semeiaChao(); passoCachos(1 / 60);
   for (let i = 0; i < 240; i++) passo(1 / 60); // a cena já abre em movimento
   desenha(); espera.classList.add('fim'); tela.classList.add('pronta');
@@ -933,9 +978,9 @@ async function abrir() {
   if (!manual) requestAnimationFrame((t) => { antes = t; requestAnimationFrame(roda); });
   window.PRACA.pronta = true; if (JOGO) JOGO.pronta();
 }
-tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (JOGO) JOGO.falhou(); else location.reload(); });
+tela.addEventListener('webglcontextlost', (e) => { if (acabou) return; e.preventDefault(); if (JOGO) JOGO.falhou(); else location.reload(); });
 if (JOGO) addEventListener('keydown', (e) => { if (e.key === 'Escape') JOGO.sair(); });
 // Para conferir e filmar quadro a quadro.
-window.PRACA = { pronta: false, parar() { manual = true; }, avancar(s) { for (let i = Math.round(s * 60); i > 0; i--) passo(1 / 60); desenha(); }, toca, camera(x) { if (x !== undefined) { cam = x; camV = 0; } return cam; }, tiro, pombas, estado: () => ({ T, noite, jato, cam, dpr, VW, ar: noAr.length, chao: noChao.length, gotas: gotas.length }) };
+window.PRACA = { pronta: false, acaba, parar() { manual = true; }, avancar(s) { for (let i = Math.round(s * 60); i > 0; i--) passo(1 / 60); desenha(); }, toca, camera(x) { if (x !== undefined) { cam = x; camV = 0; } return cam; }, tiro, pombas, estado: () => ({ T, noite, jato, cam, dpr, VW, ar: noAr.length, chao: noChao.length, gotas: gotas.length }) };
 abrir().catch((e) => { if (JOGO) { console.error(e); JOGO.falhou(); return; } espera.classList.remove('fim'); espera.textContent = 'Não consegui abrir a cena: ' + e.message; console.error(e); });
 })();

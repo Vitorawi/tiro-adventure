@@ -223,7 +223,7 @@ func _ampliar() -> void:
 	(page().find_child("ExpandStorage", true, false) as Button).pressed.emit()
 	await rest(0.7)
 	await shot("n_ampliar")
-	(page().find_child("BagGo", true, false) as Button).pressed.emit()
+	(root.find_child("BuildUpgrade", true, false) as Button).pressed.emit()
 	await create_timer(0.6).timeout
 	await rest(0.8)
 	await shot("o_ampliado")
@@ -374,7 +374,7 @@ func _movie() -> void:
 	await _pause(1.0)
 	await _finger_tap(page().find_child("ExpandStorage", true, false))
 	await _pause(1.4)
-	await _finger_tap(page().find_child("BagGo", true, false))
+	await _finger_tap(root.find_child("BuildUpgrade", true, false))
 	await _pause(3.2)
 	state.get("economy").pending["filme"] = {"label": "Filme", "items": {"apple": 2, "wood": 3, "stick": 2, "potato": 1}}
 	state.call("_changed")

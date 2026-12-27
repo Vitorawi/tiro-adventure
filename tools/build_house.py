@@ -115,7 +115,7 @@ def room() -> dict:
         *[thing(f"trophy_{name}", (x, y), decoration=True, decor="trophy", touch_minimum=44, action=f"house:trophy_{name}",
                 requirements={"house": [f"trophy_{name}"]}, sprite=f"{OLD}trophy_{name}.png", scale=0.15) for name, x, y in trophies],
         reward("gold_frame", (406, 188), decor="frame", wall="right", slots=[[46.5, 44.8, 58, 55, 0]]),
-        thing("fridge", FRIDGE, action="place:fridge", label="Geladeira", label_pos=(-189, -30), upgrade="fridge", approach=(-150, 172)),
+        thing("fridge", FRIDGE, action="place:fridge", label="Geladeira", label_pos=(-189, -30), upgrade="fridge", approach=(-150, 172), up_at=[16, -112]),
         thing("stove", STOVE, action="place:stove", station="stove", label="Fogão", label_pos=(-113, -14), upgrade="stove",
               busy_sprite=ART + "stove_on.png", busy_steam=at(-121, 16), approach=(-78, 132)),
         thing("chest", CHEST, action="place:chest", label="Baú", label_pos=(CHEST[0], CHEST[1] - 90), upgrade="chest", approach=(-175, 405)),

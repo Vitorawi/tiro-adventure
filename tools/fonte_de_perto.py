@@ -1,7 +1,8 @@
 """Leva a cena aprovada da fonte (tools/art/praca_opus/previa) para dentro do jogo: grava game/web/fonte/.
 
 A cena é a mesma, sem refazer nada. Muda só a embalagem: cada desenho vira um arquivo (em vez de texto dentro da página),
-e a folha do Tiro leva apenas os quadros que a cena usa, a 3/4 do tamanho, para caber folgada na memória do celular.
+no tamanho em que o celular o mostra (NITIDEZ_MAX em cena.js), e a folha do Tiro leva apenas os quadros que a cena usa.
+Maior que isso a tela não mostra, e a memória do iPhone, que já tem o jogo dentro, não aguenta.
 Uso: python3 tools/fonte_de_perto.py   (depois tools/package_web_loading.py põe tudo no export, com cache)
 """
 import base64
@@ -17,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PREVIA = ROOT / 'tools/art/praca_opus/previa'
 SAIDA = ROOT / 'game/web/fonte'
 SPRITES = ROOT / 'game/assets/sprites/ui'
-TIRO_ESCALA = 0.75
+ESCALAS = {'fundo': 0.75, 'chao': 0.75, 'arvore': 0.75, 'atlas': 0.72}  # as contas da cena seguem no tamanho original
+TIRO_ESCALA = 0.66
 CLIPES = ['wag', 'bark', 'sit', 'sit_in', 'lie', 'lie_in', 'sniff', 'sniff_in']  # os que cena.js toca
 LARGURA = 2048
 FOLGA = 4
@@ -34,6 +36,12 @@ def ler_arte():
     return imagens, dados
 
 
+def menor(desenho, escala):
+    # A conta usa a cor já multiplicada pela transparência: a borda não ganha halo.
+    tamanho = (round(desenho.width * escala), round(desenho.height * escala))
+    return desenho.convert('RGBa').resize(tamanho, Image.LANCZOS).convert('RGBA')
+
+
 def folha_do_tiro(folha, quadros):
     usados = {v['stand'] for v in quadros['views'].values()} | {q for v in quadros['views'].values() for q in v['walk']}
     for clipe in CLIPES:
@@ -42,8 +50,7 @@ def folha_do_tiro(folha, quadros):
     for nome in usados:
         x, y, w, h = quadros['frames'][nome]['rect']
         peca = folha.crop((x, y, x + w, y + h))
-        # A conta usa a cor já multiplicada pela transparência: a borda do pelo não ganha halo.
-        peca = peca.convert('RGBa').resize((round(w * TIRO_ESCALA), round(h * TIRO_ESCALA)), Image.LANCZOS).convert('RGBA')
+        peca = menor(peca, TIRO_ESCALA)
         pecas.append((nome, peca))
     pecas.sort(key=lambda p: (-p[1].height, p[0]))
     x = y = linha = 0
@@ -85,13 +92,17 @@ def placa_voltar():
 def main():
     SAIDA.mkdir(parents=True, exist_ok=True)
     imagens, dados = ler_arte()
-    for nome in ('fundo', 'chao', 'arvore', 'atlas'):
-        (SAIDA / (nome + '.webp')).write_bytes(imagens[nome])
+    tamanhos = {}
+    for nome, escala in ESCALAS.items():
+        desenho = Image.open(io.BytesIO(imagens[nome])).convert('RGBA')
+        tamanhos[nome] = desenho.size
+        menor(desenho, escala).save(SAIDA / (nome + '.webp'), quality=90, alpha_quality=95, method=6)
     tiro, quadros = folha_do_tiro(Image.open(io.BytesIO(imagens['tiro'])).convert('RGBA'), dados['quadros'])
     tiro.save(SAIDA / 'tiro.webp', quality=88, alpha_quality=95, method=6)
     placa_voltar().save(SAIDA / 'voltar.webp', quality=92, method=6)
     linhas = ['// Gerado por tools/fonte_de_perto.py. Não edite.', 'window.ARTE = {']
     linhas += ['  %s: "%s.webp",' % (n, n) for n in ('fundo', 'chao', 'arvore', 'atlas', 'tiro')]
+    linhas += ['  tamanho: %s,' % json.dumps(tamanhos, separators=(',', ':'))]
     linhas += ['  mapa: %s,' % json.dumps(dados['mapa'], separators=(',', ':')), '  quadros: %s,' % json.dumps(quadros, separators=(',', ':')), '};', '']
     (SAIDA / 'dados.js').write_text('\n'.join(linhas), encoding='utf-8')
     shutil.copyfile(PREVIA / 'cena.js', SAIDA / 'cena.js')

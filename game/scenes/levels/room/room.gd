@@ -50,7 +50,9 @@ const TOUCH_STALE_MS := 1000
 const SLICE_WIDTH := 4
 ## Quadros por segundo das animações de móveis (ex.: fogão cozinhando).
 const OBJECT_FPS := 8.0
-## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/1.35),
+## `dog_scale` da Casa. As alturas dos bonecos (DogLook, npcs.json) valem nela e acompanham o `dog_scale` das outras salas.
+const HOME_SCALE := 1.35
+## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/HOME_SCALE),
 ## fração máxima de um móvel de uso que ele pode cobrir e folga mínima de outro personagem (de lado e de fundo, no chão).
 const DOG_BODY := Vector2(46.0, 62.0)
 const NPC_BODY := Vector2(44.0, 112.0)
@@ -379,7 +381,7 @@ func _use_objects() -> Array[Sprite2D]:
 
 ## Maior fração de um móvel de uso que o corpo parado em `point` cobriria estando na frente dele.
 func _use_cover(point: Vector2, walker: Node2D, objects: Array[Sprite2D]) -> float:
-	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / 1.35)
+	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / HOME_SCALE)
 	var body := Rect2(point.x - body_size.x / 2.0, point.y - body_size.y, body_size.x, body_size.y)
 	var worst := 0.0
 	for sprite: Sprite2D in objects:
@@ -937,6 +939,17 @@ func _spawn_objects() -> void:
 			marker.name = "PurchaseMarker"
 			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			sprite.add_child(marker)
+			for depot: String in Database.progression.storage:
+				if Database.progression.storage[depot].building == data.upgrade:
+					sprite.set_meta("depot", depot)
+					var higher := BuyMark.new()
+					higher.name = "UpMark"
+					higher.up = true
+					higher.anchor = Vector2(0.0, _top_of(sprite) - 14.0)
+					if data.has("up_at"):  # onde os botões da tela não cobrem a seta (px do desenho)
+						higher.anchor = Vector2(float(data.up_at[0]), float(data.up_at[1]))
+					higher.hide()
+					sprite.add_child(higher)
 		if data.has("busy_frames"):
 			# Estação com animação enquanto produz (ex.: fogão cozinhando).
 			sprite.set_meta("station", data["station"])
@@ -1256,6 +1269,16 @@ func _refresh_buy_marks() -> void:
 	for sprite: Sprite2D in _objects:
 		if sprite.has_meta("upgrade") and sprite.get_node("PurchaseMarker").visible:
 			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+		if sprite.has_meta("depot"):
+			(sprite.get_node("UpMark") as BuyMark).visible = _payable_level(sprite) != ""
+
+
+## O próximo nível deste depósito, se já dá para pagar ("" = ainda não).
+func _payable_level(sprite: Sprite2D) -> String:
+	if not GameState.ato2_done() or not GameState.has_upgrade(str(sprite.get_meta("upgrade"))):
+		return ""
+	var next := GameState.storage_next_upgrade(str(sprite.get_meta("depot")))
+	return next if next != "" and GameState.upgrade_error(next) == "" else ""
 
 
 func _refresh_ownership() -> void:
@@ -2202,6 +2225,15 @@ func _handle_tap(point: Vector2) -> bool:
 
 ## Balões ficam acima do cenário: seu toque tem prioridade sobre etiquetas e personagens.
 func _tap_balloon(point: Vector2) -> bool:
+	for sprite: Sprite2D in _objects:
+		if not sprite.has_meta("depot") or not sprite.visible:
+			continue
+		var higher := sprite.get_node("UpMark") as BuyMark
+		if higher.visible and higher.hit_rect.has_point((point - sprite.position) / sprite.scale):
+			var next := _payable_level(sprite)
+			if next != "":
+				BuyBalloon.open(next)
+				return true
 	if _life != null and _life.callout_at(point) != "":
 		_on_object_tapped(_life.callout_at(point))
 		return true
@@ -2727,6 +2759,20 @@ func buy_spots() -> Array[String]:
 		var id := str(sprite.get_meta("upgrade"))
 		if id not in result and not Database.progression.upgrades[id].has("kit") and not Database.progression.upgrades[id].has("auto_grant"):
 			result.append(id)
+	return result
+
+
+## O próximo nível de cada coisa desta sala que já é da pessoa e já pode crescer, da esquerda para a direita.
+func upgrade_spots() -> Array[String]:
+	var found: Array[Dictionary] = []
+	for id: String in BuyInfo.next_levels():
+		var sprite := buy_sprite(BuyInfo.base_of(id))
+		if sprite != null:
+			found.append({"id": id, "x": sprite.position.x})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
+	var result: Array[String] = []
+	for entry: Dictionary in found:
+		result.append(entry.id)
 	return result
 
 

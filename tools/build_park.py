@@ -213,6 +213,7 @@ SPOTS = [((170, 330), "lie", "se"), ((-60, 330), "sit", "ne"), ((330, 180), "loo
 
 def build_room():
     gate = room(580, 872, 176)
+    # Tamanho de quem anda, medido pelo poste (102 de altura): pessoa 3/4 dele, o Tiro perto da metade.
     return {
         "background": ART + "grama.png", "background_size": list(SIZE), "life": "park_life",
         "backdrop": {"sky": ["#f7c98a", "#fbe3b4"], "ground": "#8f9a4c", "clouds": False},
@@ -222,7 +223,7 @@ def build_room():
         "spots": [{"pos": pt(room(*p)), "do": do, "face": face} for p, do, face in SPOTS],
         "points": {**{k: pt(room(*p)) for k, p in POINTS.items()}, "walk_marker": near(gate, 0, -6)},
         "dig_spots": [pt(room(*p)) for p in DIGS],
-        "dog_scale": 1.35, "sprite_scale": 0.82, "navigation_margin": 8, "navigation_full_cell": True, "main_floor_only": True, "floor_squash": 0.577, "iso_figures": True,
+        "dog_scale": 0.92, "sprite_scale": 0.95, "navigation_margin": 8, "navigation_full_cell": True, "main_floor_only": True, "floor_squash": 0.577, "iso_figures": True,
     }
 
 

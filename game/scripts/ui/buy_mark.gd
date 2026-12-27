@@ -5,6 +5,7 @@ extends WorldBalloon
 
 const PIN := preload("res://assets/sprites/ui/home/buy_pin.png")
 const PIN_GO := preload("res://assets/sprites/ui/home/buy_pin_go.png")
+const PIN_UP := preload("res://assets/sprites/ui/home/buy_pin_up.png")
 const COIN := preload("res://assets/sprites/ui/home/step_coin.png")
 const FONT := preload("res://assets/fonts/font_wood.tres")
 const SIZE := Vector2(56.0, 66.0)
@@ -12,7 +13,15 @@ const MIDDLE := Vector2(28.0, 28.0)   # o meio da bola, que fica na âncora
 const TIP := Vector2(0.0, 34.0)
 const HOP := 3.2                      # segundos entre um pulinho e outro do "+"
 
+const UP_SIZE := 0.8
+
 var price := 0
+## Marca de ampliar: a seta verde em cima de um depósito cujo próximo nível já dá para pagar. Sem preço; o toque abre a compra.
+var up := false:
+	set(value):
+		up = value
+		caption = "" if up else "preço"
+		can_buy = up
 var can_buy := false:
 	set(value):
 		if can_buy == value: return
@@ -97,13 +106,15 @@ func touched() -> void:
 func _draw_balloon() -> void:
 	var center := anchor + draw_offset + _bob.position
 	var tip := center + TIP
-	var up := sin(_hop * PI) if _hop < 1.0 else 0.0
+	var up_by := sin(_hop * PI) if _hop < 1.0 else 0.0
 	var press := sin(clampf(_hop * 4.0, 0.0, 1.0) * PI) if _hop < 0.25 else 0.0
-	draw_set_transform(tip - Vector2(0.0, 7.0 * up), 0.0, Vector2(1.0 + 0.08 * press, 1.0 - 0.1 * press) * _pop)
+	draw_set_transform(tip - Vector2(0.0, 7.0 * up_by), 0.0, Vector2(1.0 + 0.08 * press, 1.0 - 0.1 * press) * _pop * (UP_SIZE if up else 1.0))
 	var pin := Rect2(-TIP - MIDDLE, SIZE)
 	draw_texture_rect(PIN, Rect2(pin.position + Vector2(0.0, 2.0), SIZE), false, Padlock.SHADE)
-	draw_texture_rect(PIN_GO if _open else PIN, pin, false)
+	draw_texture_rect(PIN_UP if up else (PIN_GO if _open else PIN), pin, false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if up:
+		return
 	var text := str(price) if price > 0 else "Grátis"
 	var coin := 17.0 if price > 0 else 0.0
 	var width := ceilf(FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)

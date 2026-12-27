@@ -53,7 +53,8 @@ func can_open() -> bool:
 	return stage == CLOSED and not _failed and _answer_js != null
 
 
-## Começa a chegar perto. A cena aparece quando a página avisar que está pronta.
+## Começa a chegar perto. A página só monta a cena depois que a câmera chega, para as duas coisas não brigarem; ela aparece
+## quando a página avisar que está pronta.
 func open() -> void:
 	stage = OPENING
 	_spray_wait = SPRAY_EVERY
@@ -63,7 +64,7 @@ func open() -> void:
 	_room.fly_to(_fountain.position + Vector2(0, -60), _back_zoom * 1.9, ZOOM_SECONDS)
 	var hint := not GameState.progress.seen.has(SEEN % HINT_TIMES)
 	if _answer_js != null:
-		JavaScriptBridge.eval("window.TiroFonte.abre(%s, %s, (como) => window.tiroFonteDisse(como))" % [Motion.reduced, hint], true)
+		JavaScriptBridge.eval("window.TiroFonte.abre(%s, %s, %d, (como) => window.tiroFonteDisse(como))" % [Motion.reduced, hint, int(ZOOM_SECONDS * 1000.0)], true)
 
 
 ## O que a página conta: "pronta" (já cobre o jogo), "saiu" (começou a sumir) ou "falhou".

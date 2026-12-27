@@ -153,7 +153,7 @@ func _run() -> void:
 	await wait(0.5)
 	quiet()
 	_story_until("week_fridge" if scene in ["casa", "fila", "mochila", "cadeado"] else "main_4_materials")
-	main.call("_on_world_requested", {"sitio": "farm", "depois": "farm", "roupas": "park"}.get(scene, "house"), "")
+	main.call("_on_world_requested", {"sitio": "farm", "niveis": "farm", "depois": "farm", "roupas": "park"}.get(scene, "house"), "")
 	main.call("show_screen", &"map")
 	await wait(1.2)
 	quiet()
@@ -304,7 +304,7 @@ func _scene_mochila() -> void:
 	main.call("show_screen", &"bag")
 	await wait(0.5)
 	quiet()
-	await tap_node("NotebookTab_fridge")
+	await tap_node("BagDepot_fridge")
 	await wait(0.6)
 	recording = true
 	await shot("0_mochila")
@@ -320,6 +320,85 @@ func _scene_mochila() -> void:
 	await shot("4_cai")
 	await wait(2.0)
 	await shot("5_fim")
+
+
+## Um retrato de cada tipo de ampliação: falta material, trancada, último nível, caminha, moinho e a volta do mapa pela Mochila.
+func _scene_estados() -> void:
+	for id: String in ["stove", "dog_bed", "fridge", "silo", "silo_2", "silo_3", "warehouse", "warehouse_2", "chest", "chest_2", "chest_3", "chest_4", "mill", "stall", "stall_2"]:
+		state.dev_grant_upgrade(id)
+	state.progress.claimed_quests["own_business"] = true
+	state._mark_all_seen()
+	state.inventory.add("plank", 3)
+	coins(200)
+	await wait(0.6)
+	quiet()
+	var balloon := load("res://scripts/ui/buy_balloon.gd") as GDScript
+	for id: String in ["warehouse_3", "silo_4", "chest_5", "bed_soft", "stall_3"]:
+		balloon.call("open", id)
+		await wait(1.6)
+		await shot(id)
+		balloon.call("close_current", true)
+		await wait(0.3)
+	root.get_node("Events").sheet_requested.emit("Armazém", (load("res://scripts/ui/sheet_builder.gd") as GDScript).call("inventory_view", "warehouse"))
+	await wait(1.4)
+	await shot("bolsa_no_mapa")
+	await tap_node("ExpandStorage")
+	await wait(1.8)
+	await shot("bolsa_leva_ao_mapa")
+	balloon.call("close_current", true)
+	await wait(0.4)
+	(load("res://scripts/ui/cook_panel.gd") as GDScript).call("open", room(), "mill")
+	await wait(1.2)
+	for i in [3, 2, 1]:
+		if main.find_child("Slot_%d" % i, true, false) != null:
+			await tap_node("Slot_%d" % i)
+			break
+	await wait(1.5)
+	await shot("moinho")
+
+
+## As ampliações: a trilha dos níveis no silo, a seta para o armazém, a compra e a marca verde do mapa.
+func _scene_niveis() -> void:
+	for id: String in ["stove", "dog_bed", "fridge", "silo", "warehouse", "chest", "chicken_coop"]:
+		state.dev_grant_upgrade(id)
+	state._mark_all_seen()
+	state.inventory.add("plank", 4)
+	state.inventory.add("stone", 4)
+	coins(700)
+	await wait(0.8)
+	quiet()
+	print("AMPLIAR: ", room().call("upgrade_spots"))
+	await look("silo")
+	recording = true
+	await wait(0.5)
+	await shot("0_mapa")
+	var arrow := main.find_children("UpMark", "", true, false).filter(func(mark: Node) -> bool: return mark.is_visible_in_tree())
+	print("SETAS NO MAPA: ", arrow.map(func(mark: Node) -> String: return mark.get_parent().name))
+	var silo := room().call("buy_sprite", "silo") as Sprite2D
+	var mark := silo.get_node("UpMark") as Node2D
+	await tap(mark.get_global_transform_with_canvas() * (mark.get("anchor") as Vector2))
+	await wait(0.45)
+	await shot("1_chegando")
+	await wait(1.3)
+	await shot("2_silo")
+	await tap(main.find_child("Level_4", true, false).get_global_rect().get_center())
+	await wait(0.5)
+	await shot("3_nivel4")
+	await wait(2.4)
+	await tap_node("BalloonNext")
+	await wait(1.6)
+	await shot("4_outro")
+	await tap_node("BalloonPrev")
+	await wait(1.6)
+	await tap_node("BuildUpgrade")
+	await wait(0.5)
+	await shot("5_voando")
+	await wait(1.1)
+	await shot("6_cai")
+	await wait(0.6)
+	await shot("7_nivel2")
+	await wait(2.6)
+	await shot("8_fim")
 
 
 func _scene_sitio() -> void:
@@ -374,7 +453,11 @@ func _scene_depois() -> void:
 	await wait(0.6)
 	quiet()
 	recording = true
-	(load("res://scripts/ui/buy_balloon.gd") as GDScript).call("open", "silo_2")
+	var arrow := main.find_children("UpMark", "", true, false).filter(func(mark: Node) -> bool: return mark.is_visible_in_tree())
+	print("SETAS NO MAPA: ", arrow.map(func(mark: Node) -> String: return mark.get_parent().name))
+	var silo := room().call("buy_sprite", "silo") as Sprite2D
+	var mark := silo.get_node("UpMark") as Node2D
+	await tap(mark.get_global_transform_with_canvas() * (mark.get("anchor") as Vector2))
 	await wait(1.6)
 	await shot("0_silo_2")
 	await tap_node("BuildUpgrade")

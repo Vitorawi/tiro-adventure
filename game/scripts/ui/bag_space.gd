@@ -176,7 +176,7 @@ static func _button(host: Control, node_name: String, rect: Rect2, art: Texture2
 
 # --- O que a tela pede -----------------------------------------------------------------------------------------
 
-## {depot, used, places, items: [[id, quantidade]], picked: "" ou item, can_grow, waiting: coisas que não couberam}.
+## {depot, used, places, items: [[id, quantidade]], picked: "" ou item, can_grow, can_pay, waiting: coisas que não couberam}.
 func set_space(state: Dictionary, animate: bool = true) -> void:
 	if state == _state:
 		return
@@ -192,6 +192,9 @@ func set_space(state: Dictionary, animate: bool = true) -> void:
 	var tight := limited and not full and left <= places * 0.15
 	var picked := str(state.picked)
 	_go.visible = bool(state.can_grow) and picked == ""
+	var pays := bool(state.get("can_pay", false))  # verde: já dá para pagar
+	(_go.get_node("Art") as TextureRect).texture = MissionBalloon.GO_GREEN if pays else MissionBalloon.GO_ORANGE
+	(_go.get_node("Caption") as Label).add_theme_color_override("font_outline_color", Color("2f6a08") if pays else Color("8a3f00"))
 	(_go.get_node("Caption") as Label).text = "Ampliar" if bool(state.get("built", true)) else "Construir"
 	HomeUi.resize(_go.get_node("Caption") as Label, 17 if bool(state.get("built", true)) else 15)
 	_inside.position = Vector2(84.0, 3.0)

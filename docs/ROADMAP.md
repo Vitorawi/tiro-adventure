@@ -2,6 +2,10 @@
 
 ## Estado atual
 
+**Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, publicado a pedido do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
+
+**Praça: fonte de perto sem engasgar e gente menor (27/12/2026, publicada a pedido do Vitor).** A cena de perto deixava memória para trás a cada visita e podia fechar o jogo no iPhone; agora devolve tudo ao fechar e só carrega depois do voo da câmera. O Tiro, a Nina e os amigos ficaram menores em relação ao poste. Testes da Praça, dos amigos, dos bonecos e do andar passaram; medido só na Web em modo celular. Falta: o iPhone de verdade e o OK dele para publicar.
+
 **Praça: fundo travado, mais leve e fonte de perto (26/12/2026, publicada a pedido do Vitor; para voltar: `abed0889`).** O arrasto não mostra mais nada além do desenho, a sala desenha menos e entra mais rápido (maior parada na Web sem placa de vídeo: de 2,4 s para 0,6 a 0,8 s) e tocar na fonte abre a cena de perto da primeira prévia, com Voltar. Passaram os testes da Praça, do mapa e dos pacotes, e a versão Web abriu, brincou, voltou, abriu de novo e aguentou ficar sem rede. Falta: o iPhone de verdade.
 
 **Praça nova no ângulo da Casa (26/12/2026, publicada a pedido do Vitor).** A prévia aprovada virou a sala da Praça no jogo: ipê, fonte, portão, trilha, vale do pôr do sol, vento, pétalas, nuvens e noite, com todas as funções antigas nos mesmos lugares. A pausa ao entrar caiu de 1,9 s para 0,6 s ou menos na versão Web sem placa de vídeo (Sítio: 0,7 a 0,8 s). Próximos passos: ver no iPhone, fonte de perto em pacote sob demanda, mirante e, no fim, a Nina e os amigos ilustrados. Regras em `docs/plans/praca_opus/README.md`, "No jogo".
