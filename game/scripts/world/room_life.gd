@@ -6,6 +6,15 @@ extends Node2D
 
 const MARKS_EVERY := 0.25  # de quanto em quanto tempo se confere quem já pode ser tocado, em segundos
 
+const MARK_SLIDE := 70.0  # o quanto uma plaquinha desce pelo telhado para não ficar embaixo da faixa
+## Botões nos cantos (mundo, rostos, regador, cesto, centralizar): ali o nome precisa de mais folga dos lados.
+const MARK_SIDE := 6.0
+const MARK_LEFT_BUTTONS := 84.0
+const MARK_RIGHT_BUTTONS := 72.0
+const MARK_TOP_BUTTONS := 130.0
+const MARK_BOTTOM_BUTTONS := 240.0
+const MARK_BOTTOM := 120.0  # a barra de abas
+
 static var _noise: Texture2D
 
 var atlas: Texture2D
@@ -146,9 +155,22 @@ func advance_marks(step: float) -> void:
 	var zoom := place.get_scale().x
 	var near := zoom / _room.home_zoom()
 	var unit := clampf(near, 0.76, 1.12) / zoom
-	var clear := Rect2(Vector2(54, 150), _room.size - Vector2(108, 270))
+	var top := RoomView.head_room + (PlaceMark.HEIGHT + PlaceMark.LIFT + 5.0) * unit * zoom
 	for mark: PlaceMark in _marks:
-		mark.advance(step, wind.time, unit, near > 0.82 and clear.has_point(place * mark.home - _room.global_position))
+		var spot := place * mark.home - _room.global_position
+		mark.slide = clampf(top - spot.y, 0.0, MARK_SLIDE) / zoom
+		spot.y += mark.slide * zoom
+		mark.advance(step, wind.time, unit, near > 0.82 and _name_fits(spot, mark.half_open() * unit * zoom, top))
+
+
+## O nome cabe inteiro na vista, sem encostar nos botões dos cantos. `spot` = bico, em pontos da tela da sala.
+func _name_fits(spot: Vector2, half: float, top: float) -> bool:
+	if spot.y < top - 1.0 or spot.y > _room.size.y - MARK_BOTTOM:
+		return false
+	var by_buttons := spot.y < top + MARK_TOP_BUTTONS or spot.y > _room.size.y - MARK_BOTTOM_BUTTONS
+	var left := MARK_LEFT_BUTTONS if by_buttons else MARK_SIDE
+	var right := MARK_RIGHT_BUTTONS if by_buttons else MARK_SIDE
+	return spot.x - half > left and spot.x + half < _room.size.x - right
 
 
 func mark_of(action: String) -> PlaceMark:

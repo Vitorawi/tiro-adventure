@@ -1,6 +1,6 @@
 # Sítio novo
 
-Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado de todos". Primeiro a ideia em 3D, sem arte nenhuma, como na Praça, para ver a organização. **Nada do jogo mudou ainda.** O mapa atual continua sendo o de `tools/build_farm_figma.py`.
+Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado de todos". Primeiro veio a ideia em 3D, sem arte nenhuma, como na Praça, para ver a organização; depois a arte, parte por parte, na mesma prévia. Ele aprovou às 17:43 do mesmo dia e o mapa já está no jogo, na branch desta conversa: ver a última seção, "No jogo".
 
 ## O que ele pediu
 
@@ -84,7 +84,40 @@ O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** c
 - Página: `tools/art/sitio_opus/planta/pagina/` (privada dele no Claude, "Planta do sítio"). `lugares.js` tem posições, textos, rio e estradas; `construcoes.js`, as peças por fase; `detalhes.js`, os lotes, o Feirante e o que dá vida entre as áreas (varal, colmeias, patos, postes, piquenique, girassóis); `jardim.js`, as flores e os insetos.
 - Fotos: `NODE_PATH=$(npm root -g) node tools/art/sitio_opus/planta/ver.js <saída> 390 844 1:primeira,1:toda`; toques: o mesmo com `toque.js` no fim; sítio inteiro: `inteiro.js`.
 
-## Depois do OK dele
+## No jogo (27/12/2026, na branch; publicar espera o OK dele)
 
-1. Uma área por vez em desenho de verdade, começando pela casa com a horta, no método da Praça (`docs/plans/praca_opus/README.md`): peças soltas, só fica parado o que na vida real fica parado.
-2. No jogo: mapa gerado por um script novo, com os mesmos ids de objetos, para história, guia e saves não mudarem. A horta passar de 9 canteiros é mudança de regra e precisa de conversa própria.
+Ele aprovou a prévia às 17:43 ("Gostei podemos implementar") e pediu, às 18:12, um indicador melhor e único para as áreas clicáveis.
+
+- **De onde sai.** `tools/sitio_art.py` recorta a arte da prévia para `game/assets/sprites/areas/farm/sitio/`. `tools/build_farm.py` lê a planta
+  exportada (`planta/sitio_pecas.json` e `sitio_capim.json`, feitos por `planta/exportar.js`) e grava `rooms/farm.json` (sala, chão, bloqueios,
+  toques), `data/farm_life.json` (o que se mexe) e `data/farm_grass.bin` (o capim). Nada desses três se edita à mão: mude o gerador, rode e
+  depois `--import` se a arte mudou. Os ids dos objetos são os de antes, então história, guia e saves não mudaram.
+- **Quem faz o quê** (`game/scripts/world/farm/`): `FarmLife` monta e dá o compasso; `FarmLand` chão, rio, sombras e capim; `FarmCritters` e
+  `FarmThing` os bichinhos e o que gira ou balança. `RoomLife` é o que o Sítio e a Praça têm em comum; `ParkWind`, `ParkPiece` e `ParkLayer`
+  servem aos dois. Os shaders são `farm_*`.
+- **O que dá para tocar.** `PlaceMark` (`scripts/world/place_mark.gd`) é a plaquinha única, no Sítio e na Praça: disco de papel com o desenho
+  do lugar, que abre e mostra o nome quando ele entra bem na vista, com luz no chão; lugar novo leva a flor; some quando outro balão já fala
+  por ele ou quando o alfinete do guia está ali. Lista em `rooms/farm.json → marks` (o Sítio) e em `ParkLife` (a Praça). O que ainda se compra mostra o
+  cadeado ou o "+" no chão do próprio lote (`BuyMark`), sem a construção fantasma no caminho.
+  Quando a faixa do pedido cobre o telhado, a plaquinha desce até 70 px e fica logo abaixo dela (`RoomView.head_room`); perto dos
+  botões dos cantos o nome não abre, para nunca ficar cortado (`RoomLife._name_fits`).
+- **O que só aparece na hora.** Construção, Feirante, quintal e palco seguem a regra de sempre: só existem no mapa quando já servem. As coisas
+  soltas em volta deles (cesto de ovos, cones, bandeirinhas) vêm junto, pelo campo "dono" de cada peça.
+- **Horta.** Um terreno de 9 canteiros sem cerca no meio. Os outros dois aparecem ao lado, fechados, com porteira, capim alto e flores. Abrir
+  um deles é regra nova (hoje são 9 canteiros) e pede uma conversa própria.
+- **Leve.** Só se desenha o que está na tela: o chão vem em quadradinhos (onde só há grama, um efeito mais leve; embaixo do rio, nada) e o
+  capim em pedaços de 190 unidades. Escondido, o mapa não gasta nada. `WorldWarm` (`scripts/world/world_warm.gd`) prepara o Sítio e a Praça
+  um desenho por vez, ainda na tela do Tiro, e monta a sala atrás do mapa aberto.
+
+Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; serve só para comparar):
+
+| Medida | Sítio antigo | Sítio novo |
+|---|---|---|
+| Maior parada ao entrar pelo mapa | 700 a 800 ms | 170 a 180 ms (e uma de 670 ms com o mapa aberto) |
+| Quadros por segundo parado na sala | 18 | 15 |
+| Conta do jogo por quadro, sem desenhar | não medida | 1,5 a 1,9 ms |
+
+O que sobra é pintura de tela, que aqui é feita sem placa de vídeo. **Não medido: iPhone.**
+
+Fotos: `tests/farm_life_shots.gd -- --out=<pasta> --only=abertura,horta,...` (`--stage=start` para o começo do jogo). Conferir o andar:
+`tests/farm_walk_test.gd`.

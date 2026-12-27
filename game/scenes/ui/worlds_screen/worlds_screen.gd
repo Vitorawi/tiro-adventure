@@ -386,6 +386,7 @@ func _build_world_bar() -> void:
 ## faixa com a plaquinha do prêmio (y 158; a dourada e a fala acabam antes, e a barra não fica pulando entre elas) até o
 ## "!" do primeiro rosto, que sobe 6 px do disco, ficam 8 px livres.
 const STRIP_ROOM := 72.0
+const HUD_BOTTOM := 86.0  # onde o HUD acaba sem a faixa
 const SECRET_ROOM := 6.0  # o selo "Segredo" sobe mais que o "!"
 var _strip_room := false
 var _strip_extra := 0.0  # o que a faixa cresceu para baixo (fala comprida)
@@ -417,6 +418,7 @@ func _place_bar(top: float) -> void:
 	var bar := %WorldView.get_node("WorldBar") as Control
 	bar.offset_top = top
 	bar.offset_bottom = top
+	RoomView.head_room = HUD_BOTTOM + top
 
 
 ## Nome do mundo na pílula e os rostos dos personagens (selo "!" = missão nova, check = pronta).

@@ -678,18 +678,23 @@ WILD = .6
 LAWN = [950, 996, 262, 152]  # o gramado aparado da horta na sala: centro e meia medida do losango
 
 
+def turn_of(piece):
+    """A planta conta o giro com o Y para cima; a sala, com o Y para baixo."""
+    return round(-(piece.get("turn") or 0), 3) + 0.0
+
+
 def build_life():
     back, front, loose = sort_pieces()
     raw, bands = fixed(back, front)
     pieces = []
     for p in sorted(loose, key=lambda p: p["at"][1]):
         left, top, w, h = p["box"]
-        pieces.append([p["art"], r1(p["at"][0]), r1(p["at"][1]), r1(left), r1(top), r1(w), r1(h), int(bool(p.get("flip"))), round(p.get("wind") or 0, 2), round(p.get("turn") or 0, 3), p["of"]])
+        pieces.append([p["art"], r1(p["at"][0]), r1(p["at"][1]), r1(left), r1(top), r1(w), r1(h), int(bool(p.get("flip"))), round(p.get("wind") or 0, 2), turn_of(p), p["of"]])
     shades = [[p["of"], p["art"]] + [r1(v) for v in p["box"]] for p in plan["pieces"] if p.get("shadow")]
     alive = []
     for p in plan["alive"]:
         left, top, w, h = p["box"]
-        alive.append([p["art"], r1(p["at"][0]), r1(p["at"][1]), r1(left), r1(top), r1(w), r1(h), int(bool(p.get("flip"))), round(p.get("wind") or 0, 2), round(p.get("turn") or 0, 3), p["of"]])
+        alive.append([p["art"], r1(p["at"][0]), r1(p["at"][1]), r1(left), r1(top), r1(w), r1(h), int(bool(p.get("flip"))), round(p.get("wind") or 0, 2), turn_of(p), p["of"]])
     used = {p[0] for p in pieces} | {p[0] for p in alive} | {s[1] for s in shades}
     river = [[r1(v) if i in (0, 1, 4) else round(v, 3) for i, v in enumerate(p)] for p in plan["river"]]
     print(f"fixas: {len(back)} atrás, {len(front)} na frente; soltas: {len(loose)} ({sum(1 for p in loose if not p['of'])} sem dono); {len(raw) // 64} tufos e plantas em {len(bands)} faixas")

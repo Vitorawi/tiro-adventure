@@ -11,6 +11,7 @@ const PIVOTS := {
 	"balanco": Vector2(0.5, 0.0), "porteira_solto": Vector2(0.5, 0.0), "burro0_solto": Vector2(0.75, 0.05), "barco": Vector2(0.5, 0.62),
 }
 const DUCKS := Vector2(0.27, 0.54)  # trecho do rio onde a família nada
+const LAMPS_UNTIL := 800.0  # os fios do quintal à esquerda daqui são o varal de lâmpadas; os outros, a guirlanda
 const STILL := ["grade"]
 
 ## O que passa por cima de todo mundo (borboletas, fumaça, bandeirinhas).
@@ -187,6 +188,8 @@ func _draw_air(layer: ParkLayer) -> void:
 		if flag[0] == "fio":
 			layer.draw_set_transform(at, flag[3])
 			layer.draw_texture_rect_region(_life.atlas, Rect2(Vector2.ZERO, size), _life.region(flag[0]))
+			if flag[4] == "week_training" and at.x < LAMPS_UNTIL:
+				_draw_lamp(layer, at + Vector2.from_angle(flag[3]) * size.x * 0.5 + Vector2(0, 2.5), time)
 		else:
 			var flap := sin(time * 5.2 + at.x * 0.5) * (0.06 + 0.16 * push)
 			layer.draw_set_transform(at, float(flag[3]) + flap, Vector2(1.0, 0.92 + 0.08 * cos(time * 5.2 + at.x * 0.5)))
@@ -195,6 +198,15 @@ func _draw_air(layer: ParkLayer) -> void:
 	_draw_house(layer, time, seen)
 	for wing: Array in _wings:
 		_draw_wing(layer, wing, time, seen)
+
+
+## Lâmpada do varal do quintal: a bolinha quente e o halo que respira.
+func _draw_lamp(layer: ParkLayer, at: Vector2, time: float) -> void:
+	layer.draw_set_transform(at)
+	var glow := 0.3 * (0.72 + 0.18 * sin(time * 2.0 + at.x * 0.13))
+	layer.draw_texture_rect(_life.dot, Rect2(-11, -11, 22, 22), false, Color(1.0, 0.78, 0.36, glow))
+	layer.draw_circle(Vector2.ZERO, 2.3, Color(0.8, 0.52, 0.24))
+	layer.draw_circle(Vector2.ZERO, 1.8, Color(1.0, 0.91, 0.62))
 
 
 ## Fumaça da chaminé e a luz das janelas.

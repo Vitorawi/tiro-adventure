@@ -117,6 +117,8 @@ var _projects_snapshot: Array[String] = []
 var _quests_snapshot := -1
 var _labels: Array[Label] = []
 var _regions: Array[Node2D] = []
+## Até onde o alto da tela está ocupado (HUD e, quando há, a faixa do pedido). Quem escreve é a `WorldsScreen`.
+static var head_room := 86.0
 var _route_markers: Array[RouteIndicator] = []
 var _ready_counts: Dictionary = {}
 ## Brilho de pista do álbum por objeto, calculado no recálculo lento.

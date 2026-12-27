@@ -25,6 +25,8 @@ var fresh := false:
 			queue_redraw()
 ## Bico parado, na sala; `position` balança em volta dele.
 var home := Vector2.ZERO
+## Quanto ela desce (em pontos da sala) para não ficar embaixo da faixa do alto.
+var slide := 0.0
 
 var _picture: Texture2D
 var _text := ""
@@ -77,7 +79,7 @@ func advance(step: float, clock: float, unit: float, named: bool) -> void:
 	var beat := 0.0 if Motion.reduced else sin(clock * 2.6 + _phase)
 	var grown := _back(_here) * (1.0 - 0.14 * sin(_poke * PI))
 	scale = Vector2(grown * (1.0 - beat * 0.012), grown * (1.0 + beat * 0.02)) * unit
-	position = home + Vector2(0, beat * 2.0 * unit)
+	position = home + Vector2(0, slide + beat * 2.0 * unit)
 	if glow:
 		glow.visible = _open > 0.0
 		glow.modulate.a = _open
@@ -95,6 +97,11 @@ func touched(point: Vector2) -> bool:
 	return Rect2(-half, -HEIGHT - LIFT - 6.0, half * 2.0, HEIGHT + LIFT + 10.0).has_point((point - position) / scale)
 
 
+## Metade da largura com o nome aberto, em pontos de tela.
+func half_open() -> float:
+	return _wide * 0.5
+
+
 func _width() -> float:
 	return lerpf(HEIGHT, _wide, _back(_open))
 
@@ -109,8 +116,8 @@ func _draw() -> void:
 	var half := _width() * 0.5
 	var middle := -LIFT - HEIGHT * 0.5
 	draw_style_box(_paper, Rect2(-half, -LIFT - HEIGHT, half * 2.0, HEIGHT))
-	draw_colored_polygon(PackedVector2Array([Vector2(-7, -LIFT - 2), Vector2(7, -LIFT - 2), Vector2(0, 1)]), EDGE)
-	draw_colored_polygon(PackedVector2Array([Vector2(-5.2, -LIFT - 3), Vector2(5.2, -LIFT - 3), Vector2(0, -2.4)]), PAPER)
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, -LIFT - 3), Vector2(6, -LIFT - 3), Vector2(0, -1)]), PAPER)
+	draw_polyline(PackedVector2Array([Vector2(-7, -LIFT - 1), Vector2(0, 0), Vector2(7, -LIFT - 1)]), EDGE, 2.0, true)
 	var center := Vector2(-half + HEIGHT * 0.5, middle)
 	draw_circle(center, HEIGHT * 0.5 - 4.0, DISC, true, -1.0, true)
 	draw_texture_rect(_picture, UiKit.fit_rect(_picture, center, 28.0), false)
