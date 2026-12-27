@@ -26,10 +26,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios
-  cancel-in-progress: false
-
 env:
   GODOT: "4.7.2-stable"
 
@@ -43,6 +39,9 @@ jobs:
       matrix:
         maquina: ${{ fromJSON((github.event_name == 'push' || inputs.simulador) && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.maquina }}
+    concurrency:
+      group: ios-${{ matrix.maquina }}
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -89,13 +88,16 @@ jobs:
             -destination "generic/platform=iOS" -archivePath build/TiroAdventure.xcarchive -derivedDataPath build/ios-app \
             CODE_SIGNING_ALLOWED=NO > build/registro/montagem.log 2>&1 || { tail -80 build/registro/montagem.log; exit 1; }
           du -sh build/TiroAdventure.xcarchive/Products/Applications/*.app
+          plutil -p build/TiroAdventure.xcarchive/Products/Applications/*.app/Info.plist | grep -E "Encryption|Version|MinimumOS|Identifier|Icon"
 
       - name: Conferir os segredos da Apple
         id: apple
         if: matrix.maquina == 'macos-26'
         env:
           TUDO: ${{ secrets.APPLE_TEAM_ID != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+          TEM: "APPLE_TEAM_ID ${{ secrets.APPLE_TEAM_ID != '' }}, ASC_KEY_ID ${{ secrets.ASC_KEY_ID != '' }}, ASC_ISSUER_ID ${{ secrets.ASC_ISSUER_ID != '' }}, ASC_KEY_P8 ${{ secrets.ASC_KEY_P8 != '' }}"
         run: |
+          echo "Segredos guardados: $TEM"
           echo "ok=$TUDO" >> "$GITHUB_OUTPUT"
           [ "$TUDO" = true ] || echo "::notice::O app montou, mas faltam os segredos da Apple para enviar ao TestFlight (docs/IPHONE.md)."
 
