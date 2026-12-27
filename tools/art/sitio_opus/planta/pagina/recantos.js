@@ -3,7 +3,7 @@ const so = (de, ate, itens) => peca(0, 0, de, ate, g => { const o = new Obra(); 
 
 // ---------- guardar: silo e armazém crescem no mesmo lugar ----------
 const GUARDAR = [
-  { n: "silo", x: 150, z: 1365, de: 1, ate: 1, k: .64, ax: .5, ay: 355 }, { n: "silo", x: 150, z: 1365, de: 2, ate: 2, k: .72, ax: .5, ay: 355 }, { n: "silo", x: 345, z: 1365, de: 2, ate: 2, k: .58, ax: .5, ay: 355 },
+  { n: "silo", x: 150, z: 1365, de: 1, ate: 1, k: .64, ax: .5, ay: 355 }, { n: "silo", x: 150, z: 1365, de: 2, ate: 2, k: .72, ax: .5, ay: 355 }, { n: "silo", x: 330, z: 1395, de: 2, ate: 2, k: .56, ax: .5, ay: 355 },
   { n: "armazem", x: -300, z: 1420, de: 1, ate: 1, k: .66, ax: .49, ay: 335 }, { n: "armazem", x: -350, z: 1420, de: 2, ate: 2, k: .80, ax: .49, ay: 335 },
 ];
 for (const c of GUARDAR) { c.toca = 9; peca(c.x, c.z, c.de, c.ate, g => { const o = new Obra(); c.v = desenho(o, c.n, 0, 0, { k: c.k, ax: c.ax, ay: c.ay, sa: .28 }); g.add(o.malha()); }); }
@@ -28,7 +28,7 @@ const RECANTOS = (() => {
 
   // ---------- bichinhos ----------
   const PRA_LA = (a, b) => (b[0] - a[0]) - (b[1] - a[1]) < 0; // na tela, vai para a esquerda?
-  const coelhos = [{ de: 0, roda: [[-250, 330], [-330, 400], [-440, 420], [-520, 350], [-400, 330]] }, { de: 1, roda: [[560, -640], [620, -590], [668, -660], [600, -706]] }, { de: 1, roda: [[1330, 650], [1390, 640], [1420, 700], [1300, 740]] }].map(c => ({ ...c, i: 0, x: c.roda[0][0], z: c.roda[0][1], y: 0, modo: 0, t: Math.random() * 2, vira: false, pulos: 0 }));
+  const coelhos = [{ de: 0, roda: [[-250, 330], [-330, 400], [-440, 420], [-520, 350], [-400, 330]] }, { de: 1, roda: [[560, -640], [620, -590], [668, -660], [600, -706]] }, { de: 1, roda: [[1250, 930], [1320, 1000], [1400, 960], [1340, 900]] }].map(c => ({ ...c, i: 0, x: c.roda[0][0], z: c.roda[0][1], y: 0, modo: 0, t: Math.random() * 2, vira: false, pulos: 0 }));
   function coelho(l, c, dt, eu) { // senta, olha, come a cenourinha e segue aos pulinhos; se o Tiro chega perto, ele sai antes
     c.t += dt; const alvo = c.roda[(c.i + 1) % c.roda.length], d = Math.hypot(alvo[0] - c.x, alvo[1] - c.z); let n = "coelho0", y = 0, sx = 1, sy = 1;
     if (c.modo === 1) { const P = .4, u = c.t / P; if (u >= 1) { c.t = 0; if (d < 14) { c.modo = 0; c.i = (c.i + 1) % c.roda.length; c.come = Math.random() < .5; } } else if (u < .2) { n = "coelho2"; sy = .92; sx = 1.06; } else { const w = (u - .2) / .8, a = Math.min(1, dt * 118 / Math.max(1, d)); c.x += (alvo[0] - c.x) * a; c.z += (alvo[1] - c.z) * a; c.vira = PRA_LA([c.x, c.z], alvo); n = w < .85 ? "coelho3" : "coelho2"; y = 26 * 4 * w * (1 - w); } }

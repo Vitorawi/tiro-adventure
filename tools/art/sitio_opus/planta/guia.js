@@ -9,7 +9,7 @@ module.exports = async ({ pg, saida }) => {
   const jogos = {
     casa: () => { PECAS[0].monta(__guia); __guia.children.slice(1).forEach(m => m.visible = false); return [0, 150, 0, 560]; },
     canteiro: () => { const o = new Obra(); o.caixa(150, 16, 150, COR.mad, 0, 8, 0).caixa(128, 14, 128, COR.solo, 0, 12, 0); __guia.add(o.malha()); return [0, 10, 0, 260]; },
-    poco: () => { PECAS.find(p => p.x === 582 && p.z === 582).monta(__guia); return [0, 75, 0, 230]; },
+    poco: () => { PECAS.find(p => p.x < -150 && p.x > -240 && p.z > 380 && p.z < 420).monta(__guia); return [0, 75, 0, 230]; },
     casinha: () => { PECAS.find(p => p.x === -590 && p.z === -140).monta(__guia); return [-10, 40, 10, 420]; },
     palco: () => { PECAS.find(p => p.x === -745 && p.z === -410).monta(__guia); return [0, 70, 20, 440]; },
     ponte: () => { PECAS.find(p => p.x === PONTES[1][0] && p.ate === 2).monta(__guia); return [0, 20, 0, 420]; },

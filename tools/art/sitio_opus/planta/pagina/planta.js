@@ -24,6 +24,7 @@ function inteira() { alvo.x = 10; alvo.y = 330; alvo.z = zmin; }
 function verModo(m) { modo = m; escolhido = null; ficha(); medir(); m === "toda" ? inteira() : primeira(); }
 function mirar(l) { const [x, y] = naTela(l.x, 40, l.z); alvo.x = x; alvo.y = y; alvo.z = Math.min(.62, W / 700, (H - sobra - cima) / 560) * l.zoom; }
 function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1700, Math.min(1750, v.x)); v.y = Math.max(-1250, Math.min(1950, v.y)); }
+TERRENOS.abriu = (a, [x, z]) => { const [u, v] = naTela(a.x * .8 + x * .2, 20, a.z * .8 + z * .2); alvo.x = u; alvo.y = v; limitar(alvo); }; // comprou um terreno: a câmera desliza até ele, sem mudar o tamanho das coisas
 function aplicar() {
   const w = W / 2 / vista.z, h = H / 2 / vista.z, dy = (centroVago() - H / 2) / vista.z; cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.updateProjectionMatrix();
   cam.position.copy(DIR).multiplyScalar(7000).addScaledVector(EIXO_X, vista.x).addScaledVector(EIXO_Y, vista.y + dy); cam.updateMatrixWorld();
@@ -37,7 +38,7 @@ HORTA.colheu = () => tiro.festa();
 
 // ---------- peças de cada fase ----------
 function trocarFase(f, anima) {
-  fase = f; chao.pintar(f); HORTA.fase(f); let n = 0;
+  fase = f; TERRENOS.fase(f); chao.pintar(f); HORTA.fase(f); let n = 0;
   for (const p of PECAS) {
     const quer = f >= p.de && f <= p.ate; if (quer === !!p.g) continue;
     if (!quer) { s.remove(p.g); p.g.traverse(o => { o.geometry?.dispose(); }); p.g = null; continue; }
@@ -90,7 +91,7 @@ function desenhar(t, dt, mostra = true) {
   if (!quieto || !t) { for (const p of cenario) p(t, dt); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
   VENTO.passa(quieto ? 0 : dt); const v = chaoVivo.vento.value, rj = VENTO.rajadas.at(-1), a = rj ? VENTO.t - rj.t : 0; v.set(VENTO.t, rj ? rj.f * Math.min(1, a * 2) : 0, a * 430 - 900, .8);
   tiro.anda(dt, fase, !!escolhido, rota); const w = W / 2 / vista.z, h = H / 2 / vista.z, my = vista.y + (centroVago() - H / 2) / vista.z;
-  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); ANIMAIS.desenhar(lote, t, dt, fase, tiro); PORTAO.desenhar(lote, t, dt, fase, tiro); PRODUCAO.desenhar(lote, t, dt, fase); RECANTOS.desenhar(lote, t, dt, fase, tiro); CARINHO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
+  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); TERRENOS.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); ANIMAIS.desenhar(lote, t, dt, fase, tiro); PORTAO.desenhar(lote, t, dt, fase, tiro); PRODUCAO.desenhar(lote, t, dt, fase); RECANTOS.desenhar(lote, t, dt, fase, tiro); CARINHO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
 }
 if (!r) { document.body.classList.add("sem3d"); $("reserva").src = "planta.jpg"; }
 else {

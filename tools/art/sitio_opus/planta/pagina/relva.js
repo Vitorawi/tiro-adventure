@@ -6,11 +6,15 @@ const AR = `uniform vec4 uVento; // tempo, força da rajada, onde ela está, cla
   float rajadaEm(float x){ float d=(uVento.z-x)/430.; return uVento.y*(d<0.?exp(d*3.2):exp(-d*.95)); }
   float ventoEm(float x){ float t=uVento.x; return .34+.2*sin(t*.7-x*.006)+.14*sin(t*1.7-x*.013+1.)+rajadaEm(x); }
   float ondas(vec2 q){ return sin(q.x+1.7*sin(q.y*.83+.6))*sin(q.y*1.13+1.3*sin(q.x*.71+2.1)); }
+  uniform vec4 uCorte, uMato; // os quatro terrenos da horta: quanto já foi aparado e quanto mato tem (mesma conta de TERRENOS.varre)
+  float do_(vec4 v, vec2 p){ return p.x>${HORTA_LIN[1]}.?(p.y>${HORTA_LIN[1]}.?v.w:v.y):(p.y>${HORTA_LIN[1]}.?v.z:v.x); }
+  float naHorta(vec2 p){ return step(${HORTA_LIN[0]}.,p.x)*step(${HORTA_LIN[0]}.,p.y)*step(p.x,${HORTA_LIN[2]}.)*step(p.y,${HORTA_LIN[2]}.); }
+  float corteEm(vec2 p){ vec2 u=(p-${HORTA_LIN[1]}.)/${HORTA_LIN[2] - HORTA_LIN[1]}.; float s=u.x>0.?(u.y>0.?(u.x+u.y)*.5:u.x):max(u.y,0.), c=do_(uCorte,p)*1.05-.02; return naHorta(p)*smoothstep(s-.012,s+.012,c); }
   float nuvem(vec2 g){ vec2 q=g*.0026-vec2(uVento.x*.028,uVento.x*.009); return 1.-.17*smoothstep(.12,.75,ondas(q)+.28*ondas(q*2.3+4.)); }`;
 
 function chaoVivo(mat) {
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uGrama: { value: TEX.grama }, uTerra: { value: TEX.terra }, uVento: chaoVivo.vento });
+    Object.assign(sh.uniforms, { uGrama: { value: TEX.grama }, uTerra: { value: TEX.terra }, uVento: chaoVivo.vento, uCorte: chaoVivo.corte, uMato: chaoVivo.mato });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLugar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLugar=(modelMatrix*vec4(position,1.)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_pars_fragment>", `#include <map_pars_fragment>
       varying vec3 vLugar; uniform sampler2D uGrama,uTerra; ${AR}
@@ -24,8 +28,9 @@ function chaoVivo(mat) {
       float ha=texture2D(uGrama,ua).g, hb=texture2D(uGrama,ub).g; // a ponta do capim (mais clara) mexe, o pé fica
       vec3 ga=texture2D(uGrama,ua-vec2(balanco*ha,0.)).rgb, gb=texture2D(uGrama,ub+vec2(balanco*hb,0.)).rgb;
       float qual=smoothstep(-.12,.12,ondas(p*.0061)+.5*ondas(p*.017+3.)+(hb-ha)*.55), alto=mix(ha,hb,qual); vec3 gr=mix(vec3(.51,.51,.17),mix(ga,gb,qual),.66);
-      // o gramado da horta é aparado: mais liso e claro
-      float aparado=smoothstep(.755,.775,crua.g)*(1.-secura(crua)); gr=mix(gr,vec3(.52,.52,.18),aparado*.45);
+      // o gramado da horta é aparado: mais liso e claro, com as faixas por onde a foice passou; no terreno fechado o mato escurece o chão
+      vec2 beirada=p+7.*vec2(ondas(p*.03),ondas(p.yx*.034+2.))+(alto-.4)*22.; float aparado=corteEm(beirada)*(1.-secura(crua)), bravo=do_(uMato,p)*naHorta(beirada)*(1.-aparado);
+      crua=mix(crua,vec3(.804,.784,.431),aparado); gr=mix(gr,vec3(.52,.52,.18),aparado*.45)*(1.+aparado*.045*smoothstep(-.35,.35,sin(p.x*.0331+.3)))*mix(vec3(1.),vec3(.90,.95,.80),bravo);
       gr*=vec3(1.58,1.62,1.55)*mix(vec3(1.),crua/vec3(.773,.729,.384),.80)*(1.+rj*.20*smoothstep(.45,.8,alto));
       // o capim da beira entra por cima do caminho, e faz um risquinho de sombra na terra
       vec2 torto=9.*vec2(ondas(p*.021),ondas(p.yx*.024+2.))+4.*vec2(ondas(p*.063+1.),ondas(p.yx*.057)); // a beirada nunca é uma linha reta
@@ -38,7 +43,7 @@ function chaoVivo(mat) {
 /** A parede de terra na beira do rio e do terreno: areia clara em cima, molhada embaixo, com o capim caindo da ponta. */
 function barranco(mat) {
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uTerra: { value: TEX.terra }, uVento: chaoVivo.vento });
+    Object.assign(sh.uniforms, { uTerra: { value: TEX.terra }, uVento: chaoVivo.vento, uCorte: chaoVivo.corte, uMato: chaoVivo.mato });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLugar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLugar=(modelMatrix*vec4(position,1.)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vLugar; uniform sampler2D uTerra; ${AR}`).replace("#include <map_fragment>", `
@@ -50,16 +55,16 @@ function barranco(mat) {
   };
   return mat;
 }
-chaoVivo.vento = { value: new T.Vector4(0, 0, 0, .8) };
+chaoVivo.vento = { value: new T.Vector4(0, 0, 0, .8) }; chaoVivo.corte = { value: new T.Vector4(1, 0, 0, 0) }; chaoVivo.mato = { value: new T.Vector4() };
 
 // ---------- os tufos ----------
 const MAX_TUFOS = 16000, PE = .13; // PE: a parte do desenho que fica deitada na frente do pé
-const TUFO_VERT = `attribute vec2 iLugar; attribute vec4 iQ; attribute vec4 iJeito; attribute vec3 iCor; varying vec2 vUv; varying vec3 vCor; varying float vAlt; ${AR}
-  void main(){ vAlt=position.y;
-    float alt=position.y, sobe=(alt-${PE})*iQ.w*iJeito.x, up=max(0.,alt-${PE})/${(1 - PE).toFixed(2)};
+const TUFO_VERT = `attribute vec2 iLugar; attribute vec4 iQ; attribute vec4 iJeito; attribute vec3 iCor; attribute float iMato; varying vec2 vUv; varying vec3 vCor; varying float vAlt; ${AR}
+  void main(){ vAlt=position.y; float tam=iJeito.x*(iMato>.5?do_(uMato,iLugar):1.)*(1.-corteEm(iLugar)); // aparou, o tufo some
+    float alt=position.y, sobe=(alt-${PE})*iQ.w*tam, up=max(0.,alt-${PE})/${(1 - PE).toFixed(2)};
     vec2 g=vec2((iLugar.x-iLugar.y)*.7071,(iLugar.x+iLugar.y)*.4082);
     float w=ventoEm(g.x), treme=.16*sin(uVento.x*3.3+iJeito.z)*(.5+rajadaEm(g.x));
-    float lado=(position.x-.5)*iQ.z*iJeito.x+pow(up,1.6)*iQ.w*iJeito.x*(.20*w+treme)*iJeito.w;
+    float lado=(position.x-.5)*iQ.z*tam+pow(up,1.6)*iQ.w*tam*(.20*w+treme)*iJeito.w;
     vec3 v=vec3(iLugar.x+.7071*lado,1.8,iLugar.y-.7071*lado);
     if(sobe<0.){ v.x-=sobe*1.2247; v.z-=sobe*1.2247; } else v.y+=sobe/.8165;
     float u=iJeito.y>0.?position.x:1.-position.x; vUv=vec2(iQ.x+u*iQ.z,iQ.y+(1.-alt)*iQ.w)/vec2(${CHAO.tam.map(v => v.toFixed(1))});
@@ -75,15 +80,15 @@ const RELVA = {
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(linhas.flatMap(y => [0, y, 0, 1, y, 0])), 3));
     for (let i = 0; i < linhas.length - 1; i++) id.push(...[0, 1, 2, 2, 1, 3].map(v => v + i * 2));
     g.setIndex(id);
-    for (const [n, t] of [["iLugar", 2], ["iQ", 4], ["iJeito", 4], ["iCor", 3]]) g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(MAX_TUFOS * t), t));
+    for (const [n, t] of [["iLugar", 2], ["iQ", 4], ["iJeito", 4], ["iCor", 3], ["iMato", 1]]) g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(MAX_TUFOS * t), t));
     const m = new T.Mesh(g, new T.ShaderMaterial({
-      vertexShader: TUFO_VERT, fragmentShader: TUFO_FRAG, uniforms: { uTufos: { value: TEX.tufos }, uVento: chaoVivo.vento }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: TUFO_VERT, fragmentShader: TUFO_FRAG, uniforms: { uTufos: { value: TEX.tufos }, uVento: chaoVivo.vento, uCorte: chaoVivo.corte, uMato: chaoVivo.mato }, transparent: true, depthWrite: false, side: T.DoubleSide,
       blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
     }));
     m.frustumCulled = false; m.renderOrder = 4; cena.add(m); this.g = g; // atrás de tudo que é desenhado em pé
   },
   /** Olha a pintura do chão e semeia: moitinhas na beira dos caminhos, do rio e das peças; no meio do gramado, só alguns grupos. */
-  semear(tela, limpos) {
+  semear(tela, limpos, fase) {
     const L = 980, lado = LADO.t / L, c = document.createElement("canvas"); c.width = c.height = L;
     const x2 = c.getContext("2d", { willReadFrequently: true }); x2.drawImage(tela, 0, 0, L, L); const d = x2.getImageData(0, 0, L, L).data;
     let s = 11; const sor = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -109,13 +114,16 @@ const RELVA = {
       else if (tipo < .93) poe(X, Z, um(["trevos", "margaridas", "folhudo", "trevos"]), entre(.22, .29));
       else poe(X, Z, perto ? um(["medio2", "alto4"]) : um(["alto1", "alto2", "alto3", "alto4", "palha"]), entre(.24, .34));
     }
+    // o mato dos terrenos fechados: fechado e alto, e só aparece enquanto ninguém comprou
+    const [A, B, C] = HORTA_LIN, meio = (v, de) => v > de + 12 && v < de + C - B - 11;
+    if (fase) for (const [q, x0, z0] of [[1, B, A], [2, A, B], [3, B, B]]) if (fase === 1 || q === 3) for (let x = x0 + 20; x < x0 + C - B; x += 31) for (let z = z0 + 20; z < z0 + C - B; z += 31) { const X = x + entre(-13, 13), Z = z + entre(-13, 13); if (meio(X, x0) && meio(Z, z0)) { poe(X, Z, sor() < .55 ? um(["alto1", "alto2", "alto3", "alto4", "palha"]) : um(["medio1", "medio2", "medio3", "medio4", "folhudo", "margaridas"]), entre(.40, .60)); lista.at(-1).mato = 1; } }
     lista.sort((a, b) => a.x + a.z - b.x - b.z); // o de trás primeiro
     const n = Math.min(lista.length, MAX_TUFOS), a = this.g.attributes;
     for (let i = 0; i < n; i++) {
       const t = lista[i], alto = t.n[0] === "a" ? 1.25 : t.n[0] === "b" ? .8 : 1;
-      a.iLugar.array.set([t.x, t.z], i * 2); a.iQ.array.set(CHAO.q[t.n], i * 4); a.iJeito.array.set([t.k, sor() < .5 ? 1 : -1, sor() * 6.3, alto], i * 4); a.iCor.array.set(t.cor, i * 3);
+      a.iLugar.array.set([t.x, t.z], i * 2); a.iQ.array.set(CHAO.q[t.n], i * 4); a.iJeito.array.set([t.k, sor() < .5 ? 1 : -1, sor() * 6.3, alto], i * 4); a.iCor.array.set(t.cor, i * 3); a.iMato.array[i] = t.mato || 0;
     }
-    for (const k of ["iLugar", "iQ", "iJeito", "iCor"]) a[k].needsUpdate = true;
+    for (const k of ["iLugar", "iQ", "iJeito", "iCor", "iMato"]) a[k].needsUpdate = true;
     this.g.instanceCount = this.n = n;
   },
 };

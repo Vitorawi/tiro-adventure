@@ -14,15 +14,16 @@ const VENTO = {
 };
 
 // ---------- a folha de recortes ----------
-const PRECOS = [40, 60, 80, 100, 120, 150, 180, 200], [LARG, ALT] = SITIO.tam, ALTO_ATLAS = ALT + 72, foto = src => { const im = new Image(); im.src = src; return im; };
+const HORTA_LIN = [4, 592, 1180]; // onde passam as divisas dos quatro terrenos da horta, iguais nos dois sentidos
+const PRECOS = [40, 60, 80, 100, 120, 150, 180, 200], PRECO_TERRENO = [300, 600, 900], [LARG, ALT] = SITIO.tam, ALTO_ATLAS = ALT + 72, foto = src => { const im = new Image(); im.src = src; return im; };
 const folhaSitio = document.createElement("canvas"); folhaSitio.width = LARG; folhaSitio.height = ALTO_ATLAS;
 const textura = (im, o = {}) => Object.assign(new T.Texture(im), { flipY: false, premultiplyAlpha: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 4, colorSpace: T.NoColorSpace }, o);
 const TEX = { atlas: textura(folhaSitio), tiro: textura(), casa: textura(), grama: textura(null, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, premultiplyAlpha: false }), terra: textura(null, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, premultiplyAlpha: false }), tufos: textura() };
 const pintarAtlas = im => {
   const g = folhaSitio.getContext("2d"); g.clearRect(0, 0, LARG, ALTO_ATLAS); g.drawImage(im, 0, 0); g.font = "600 52px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#6b3d1c";
-  PRECOS.forEach((p, i) => { SITIO.q["p" + p] = [i * 112, ALT, 112, 66]; g.fillText(p, i * 112 + 56, ALT + 36); }); for (const [x, y, r] of [[0, 12, 17], [-22, -6, 8.5], [-9, -19, 9], [9, -19, 9], [22, -6, 8.5]]) { g.beginPath(); g.ellipse(940 + x, ALT + 38 + y, r, r * .92, 0, 0, 7); g.fill(); } TEX.atlas.needsUpdate = true;
+  PRECOS.concat(PRECO_TERRENO).forEach((p, i) => g.fillText(p, ONDE_PRECO(i)[0] + 56, ALT + 36)); for (const [x, y, r] of [[0, 12, 17], [-22, -6, 8.5], [-9, -19, 9], [9, -19, 9], [22, -6, 8.5]]) { g.beginPath(); g.ellipse(940 + x, ALT + 38 + y, r, r * .92, 0, 0, 7); g.fill(); } TEX.atlas.needsUpdate = true;
 };
-PRECOS.forEach((p, i) => SITIO.q["p" + p] = [i * 112, ALT, 112, 66]); SITIO.q.patinha = [904, ALT + 2, 72, 68];
+const ONDE_PRECO = i => [i * 112 + (i > 7 ? 104 : 0), ALT, 112, 66]; PRECOS.concat(PRECO_TERRENO).forEach((p, i) => SITIO.q["p" + p] = ONDE_PRECO(i)); SITIO.q.patinha = [904, ALT + 2, 72, 68];
 const ARTE = Promise.all([["atlas", SITIO.atlas], ["casa", SITIO.casa], ["grama", CHAO.grama], ["terra", CHAO.terra], ["tufos", CHAO.tufos], ["tiro", TIRO.img]].map(([n, src]) => { const im = foto(src); return im.decode().then(() => { if (n === "atlas") { pintarAtlas(im); document.fonts?.load("600 52px Fredoka", "0123456789").then(() => pintarAtlas(im), () => { }); } else { TEX[n].image = im; TEX[n].needsUpdate = true; } }); }));
 
 // ---------- o lote ----------
@@ -71,7 +72,7 @@ class Lote {
       let ant = -1;
       for (let i = 0; i < linhas.length; i++) {
         const l = linhas[i]; if (l === ant && i) continue;
-        const linha = Y => { const up = (ay - Y) * ky, curva = up > 0 ? forca * Math.pow(up / (ay * ky), 1.7) * h * ky * .085 : 0; return [0, 1].map(b => { let dx = (b * w - ax) * kx * vira, dy = up; const X = dx * co - dy * si, Z = dx * si + dy * co; if (o.sombra) { const s = Math.max(0, Z); return [X * .9 + curva + s * .67, Math.min(0, Z) - s * .5]; } return [X + curva + (o.dx || 0), Z + (o.dy || 0)]; }); };
+        const linha = Y => { const up = (ay - Y) * ky, curva = up > 0 ? forca * Math.pow(up / (ay * ky), 1.7) * h * ky * .085 : 0; return [0, 1].map(b => { const lx = (b * w - ax) * k; let dx = (b * w - ax) * kx * vira, dy = up + (o.cis || 0) * lx; const X = dx * co - dy * si, Z = dx * si + dy * co; if (o.sombra && o.desce) { const pe = lx * (o.desce - (o.cis || 0)), s = Math.max(0, Z + pe); return [X * .9 + curva + s * .67, Math.min(0, Z + pe) - pe - s * .5]; } if (o.sombra) { const s = Math.max(0, Z); return [X * .9 + curva + s * .67, Math.min(0, Z) - s * .5]; } return [X + curva + (o.dx || 0), Z + (o.dy || 0)]; }); };
         const Y = l * h, pts = linha(Y), cose = !o.sombra && !f.deitada && Y === ay && l < 1 ? 1.2 : 0, cima = cose ? linha(Y - cose) : pts; // a parte deitada começa um tiquinho antes: sem risco na emenda
         const u0 = (qx + .5) / tw, u1 = (qx + w - .5) / tw, vv = (qy + (l ? l < 1 ? Y : h - .5 : .5)) / th;
         if (i) { const p = this.n * 4 + 2; for (const b of [0, 1]) { this.ponto(p + b, f, pts[b][0], pts[b][1], b ? u1 : u0, vv); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } this.n++; }
@@ -101,7 +102,7 @@ cerca = function (o, x0, z0, x1, z1, cor) { // módulos de um mourão e as trave
 const malha0 = Obra.prototype.malha; Obra.prototype.malha = function (s) { let m; try { m = malha0.call(this, s); } catch (e) { m = new T.Group(); } for (const v of this.verdes || []) VERDE.push(Object.assign(v, { g: m })); return m; };
 
 // ---------- florzinhas soltas onde é grama (o capim mora em relva.js) ----------
-const SEM_MATO = [[4, 4, 545, 545], [625, 4, 526, 526], [4, 625, 526, 526], [625, 625, 526, 526], [-1020, -600, 285, 215], [-1055, -248, 190, 180], [-815, -322, 140, 90], [570, -965, 170, 170], [715, 1190, 170, 170]]; // onde tem piso ou brinquedo
+const SEM_MATO = [[HORTA_LIN[0], HORTA_LIN[0], HORTA_LIN[2] - 4, HORTA_LIN[2] - 4], [-1020, -600, 285, 215], [-1055, -248, 190, 180], [-815, -322, 140, 90], [570, -965, 170, 170], [715, 1190, 170, 170]]; // onde tem piso ou brinquedo
 let NA_ILHA = () => true; // o chão troca pelo contorno de verdade
 const MATINHOS = [], TIPOS = ["margarida", "violeta", "trigo1", "papoula", "margarida", "violeta", "trigo2"].filter(n => SITIO.q[n]);
 function semearMato(tela, k) { // olha a pintura do chão em tamanho pequeno e só nasce onde tem grama

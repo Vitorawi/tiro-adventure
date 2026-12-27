@@ -4,8 +4,8 @@ const LUGARES = [
   { id: "casa", x: -200, z: -215, y: 275, zoom: 1, desde: 0, nome: "Casa da vovó", cap: "Capítulo 1",
     texto: "O coração do sítio. Da varanda já se pisa na horta.", cresce: "Não cresce. É o ponto que nunca muda de lugar." },
   { id: "horta", x: 270, z: 270, y: 70, zoom: .95, desde: 0, nome: "Horta", cap: "Capítulo 1",
-    texto: ["Começa com 2 canteiros, na porta da casa.", "Os 9 canteiros de hoje, num quadro só, na porta da casa.", "Quatro quadros de 9 canteiros, com o poço no meio."],
-    cresce: "Ganha um quadro inteiro por vez, sempre para a frente. O próximo já está marcado." },
+    texto: ["Começa com 2 canteiros, na porta da casa.", "Um terreno grande com os 9 canteiros de hoje. Os próximos já aparecem do lado, fechados.", "Três terrenos abertos viram uma horta só, sem cerca no meio."],
+    cresce: "Cresce um terreno inteiro por vez. Comprou, a porteira abre, o mato sai e a cerca do meio vai embora." },
   { id: "vender", x: 400, z: -165, y: 215, soPerto: true, zoom: 1, desde: 0, nome: "Vender", cap: "Capítulo 2",
     texto: "A banca da vovó, do lado da horta: colheu, vendeu.", cresce: "Sobra gramado para uma banca maior." },
   { id: "jardim", x: 120, z: -755, y: 165, longe: [345, 0, -575], zoom: 1.1, desde: 0, nome: "Jardim", cap: "Ideia nova",
@@ -30,22 +30,21 @@ const FASES = ["Começo do jogo", "Tudo de hoje", "Sítio crescido"];
 const FRASES = ["Toque nos canteiros: plantar, regar e colher.", "Toque em tudo: bichos, moinho, varal, árvores de fruta e fogueira.", "Tudo crescido: mais galinhas, vacas e ovelhas."];
 // o rio, de uma ponta à outra do terreno, e as estradinhas de terra
 const RIO = [[-2940, -1050], [-2480, -1120], [-1900, -1060], [-1360, -1140], [-800, -1165], [-150, -1100], [350, -1165], [760, -1105], [1160, -945], [1440, -680], [1590, -400], [1690, -120], [1890, 100], [2400, 230]], LAGOA = [1665, -190];
+const POCO = [-196, 396]; // na beira do caminho, igual em todas as fases
 const PONTES = [[-1180, 1], [760, 0]]; // [x, desde]
 const ESTRADAS = [ // [desde, até, largura, pontos]
   [0, 2, 96, [[-60, 10], [60, -55], [760, -55]]], [1, 2, 92, [[-60, 40], [-2400, 40]]], [0, 2, 92, [[760, -55], [760, -1350], [940, -1520], [1420, -1760]]],
   [1, 2, 84, [[-60, 20], [-90, 500], [-50, 950], [-60, 1440]]], [1, 2, 84, [[-1180, 40], [-1180, -1400]]], [1, 2, 84, [[-2460, -1400], [60, -1400]]],
   [1, 1, 44, [[-1650, 40], [-1650, 600]]], [1, 1, 44, [[-1940, 600], [-600, 600]]], [2, 2, 84, [[-1650, 40], [-1650, 600]]], [2, 2, 84, [[-1940, 600], [-600, 600]]],
   [1, 1, 44, [[-1390, -1400], [-1390, -2090]]], [1, 1, 44, [[-2460, -2090], [-160, -2090]]], [2, 2, 84, [[-1390, -1400], [-1390, -2090]]], [2, 2, 84, [[-2460, -2090], [-160, -2090]]],
-  [1, 2, 84, [[760, -55], [1500, -55]]], [2, 2, 78, [[577, -30], [577, 1150]]], [2, 2, 78, [[-60, 577], [1150, 577]]], // a da lagoa entra reta no píer
+  [1, 2, 84, [[760, -55], [1500, -55]]], // a da lagoa entra reta no píer
 ];
 // lotes já preparados: [desde, até, x, z, largura, fundo, desenho da plaquinha]
 const LOTES = [
-  [1, 1, 888, 268, 512, 512, "cenoura"],
   [1, 1, -1440, 290, 250, 230, "martelo"], [1, 1, -1860, 290, 250, 230, "martelo"], [1, 2, -2280, 290, 250, 230, "martelo"],
   [2, 2, -760, 800, 250, 230, "martelo"], [2, 2, -1180, 800, 250, 230, "martelo"], [2, 2, -1600, 800, 250, 230, "martelo"],
   [1, 1, -1690, -1700, 380, 360, "pata"], [1, 2, -2240, -1700, 380, 360, "pata"], [2, 2, -380, -2340, 380, 330, "pata"], [2, 2, -970, -2340, 380, 330, "pata"], [2, 2, -1690, -2340, 380, 330, "pata"], [2, 2, -2240, -2340, 380, 330, "pata"], [1, 1, 330, 1375, 170, 170, "caixa"], [2, 2, 530, 1375, 160, 160, "caixa"],
 ];
-const CAMPOS = [[12, 632, 512, 512], [632, 632, 512, 512]]; // por onde a horta segue depois
 // a segunda rua, só marcada no gramado: [x, z, largura, fundo]
 const MARCADOS = [[-760, 800, 250, 230], [-1180, 800, 250, 230], [-1600, 800, 250, 230], [-380, -2340, 380, 330], [-970, -2340, 380, 330], [-1690, -2340, 380, 330], [-2240, -2340, 380, 330]];
 // a roda de flores: [desde, x, z, qual flor]

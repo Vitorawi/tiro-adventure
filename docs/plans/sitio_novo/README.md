@@ -33,12 +33,17 @@ A expansão da produção e dos animais já pensada e fácil, e "um espacinho pa
 - Canteiros "um pouquinho mais clean"; gostava do canteiro do jogo, que mostra a progressão do lado: melhorar, naquele estilo.
 - "Podemos deixar mais espaçado como um todo e mais detalhe, animação, para ficar bem bonito, confortável."
 
+### O que ele disse da horta (27/12/2026, 17:09 e 17:33)
+
+- "Achei estranho a horta, tem uma cerca no meio... legal se comprar o terreno grande e mostrar futuramente os próximos terrenos meio que fechados, que poderão abrir a cerca. O meio é feio." Nada passa pelo meio de um terreno: nem cerca, nem caminho, nem poço.
+- "Só cuidado que o último canteiro ficou atrás da fonte de água do poço." Nada alto na frente de canteiro.
+
 ## A planta
 
 | Área | O que tem hoje | Como cresce |
 |---|---|---|
 | Casa da vovó | casa e terreiro, de onde saem os caminhos | não cresce, nunca muda de lugar |
-| Horta | 2 canteiros no começo, 9 hoje | um quadro de 9 por vez, para a frente; poço no meio |
+| Horta | 2 canteiros no começo, 9 hoje | um terreno inteiro de 9 por vez (300, 600 e 900 na prévia), até 4 terrenos; o próximo já aparece ao lado, fechado |
 | Jardim (ideia nova) | canteiros redondos de flor entre a casa e o rio, bebedouro, colmeias; borboletas, abelhas, joaninhas e libélulas | um canteiro redondo por vez, até 6; o próximo já aparece com brotinhos |
 | Quintal do Tiro | colado na casa: casinha, brinquedos e palquinho juntos, com cerquinha | brinquedos novos |
 | Vender | banca da vovó, ao lado da casa | fica como está |
@@ -49,7 +54,7 @@ A expansão da produção e dos animais já pensada e fácil, e "um espacinho pa
 | Pomar e estufa | macieira, bananeira, estufa | mais árvores |
 | Lagoa | píer, no fim do rio | margem para um segundo píer |
 
-**Lotes prontos:** já em "Hoje" cada área mostra onde cresce, com estacas, corda e plaquinha: um quadro da horta, três de produção, dois cercados de animais, a base do próximo silo e as mudas do pomar. A segunda rua da produção e a dos animais ficam só marcadas no chão, com bandeirinhas, e viram lotes prontos no "Crescido" (sobram 4 oficinas e 5 cercados).
+**Lotes prontos:** já em "Hoje" cada área mostra onde cresce, com estacas, corda e plaquinha: os próximos terrenos da horta (estes com cerca, porteira e mato), três de produção, dois cercados de animais, a base do próximo silo e as mudas do pomar. A segunda rua da produção e a dos animais ficam só marcadas no chão, com bandeirinhas, e viram lotes prontos no "Crescido" (sobram 4 oficinas e 5 cercados).
 
 Regra: quando cresce, nada que já existe muda de lugar. Na maquete, o que ainda é ideia (36 canteiros, ovelhas, duas oficinas, silo a mais) só aparece em "Crescido".
 
@@ -70,6 +75,8 @@ O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** c
 - Teste novo: `reage.js` (tudo que se toca responde nas três fases, nenhum bicho some, lote longe do limite). Vídeo da parte 4: `filme4.js` (`CENA=0|1|2|3`).
 - **Chão novo (27/12/2026), a pedido dele** ("um grama bem mais realista"): três folhas novas em `fonte/` (`relva`, `terra`, `tufos`), que `planta/preparar_chao.py` nivela, emenda e grava em `pagina/arte_chao.js`. `relva.js` desenha tudo: `chaoVivo` (grama em duas camadas trocadas por manchas, terra com pedrinhas, beirada torta dos caminhos), `barranco` (parede de terra na margem do rio e na borda do terreno) e `RELVA`, cerca de 3 mil tufos numa malha só, que a placa de vídeo balança com o mesmo vento do chão. O pé do tufo se desmancha no gramado: tufo com pé escuro parece almofadinha. `chao.js` só pinta onde é grama, terra ou canteiro.
 - Vídeo do chão: `filme5.js` (`CENA=0|1|2`).
+- **Horta em terrenos (27/12/2026), a pedido dele:** `terrenos.js` cuida dos quatro terrenos de 9 canteiros. As divisas ficam em `HORTA_LIN` (`viva.js`), e os lugares dos canteiros em `QS` (`horta.js`). Fechado: capim alto, moitas, cerca de madeira, porteira e a placa do preço no único que já se pode comprar. Comprou: a porteira gira, a cerca entre os dois some, o mato é aparado (uniforms do chão, sem repintar), os canteiros brotam, a borda de fora ganha cerca branca e o próximo terreno aparece. A câmera desliza até ele, sem mudar o zoom. O poço foi para o outro lado da estradinha. Folha nova no Scenario: `terreno` (4 créditos).
+- Vídeo da horta: `filme6.js`. `horta_toque.js` compra os três terrenos por toque e planta num canteiro novo de cada um.
 - Conferido em Chrome no tamanho de celular (390×844 e 360×640), sem placa de vídeo. iPhone não testado.
 
 ## Maquete

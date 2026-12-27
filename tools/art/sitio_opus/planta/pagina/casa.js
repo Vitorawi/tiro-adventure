@@ -45,7 +45,7 @@ const VOVO = {
 };
 
 // ---------- passarinhos: pousam, ciscam e fogem quando o Tiro chega ----------
-const PASSAROS = [[-118, 172], [96, 540], [-352, -34]].map(([x, z], i) => ({ x, z, i, voo: 1, vira: i % 2, de: [x, z], para: [x, z], ate: 3 + i * 4 })), GALHINHOS = [[-118, 172], [96, 552], [-352, -34], [330, 560], [-240, 180], [560, 260], [-30, -70], [-420, 210], [240, 560]];
+const PASSAROS = [[-118, 172], [96, 566], [-352, -34]].map(([x, z], i) => ({ x, z, i, voo: 1, vira: i % 2, de: [x, z], para: [x, z], ate: 3 + i * 4 })), GALHINHOS = [[-118, 172], [96, 566], [-352, -34], [330, 568], [-240, 180], [566, 330], [-30, -70], [-420, 210], [240, 566]];
 function revoar(p, tudo) { const livre = GALHINHOS.filter(q => !PASSAROS.some(o => o.para[0] === q[0] && o.para[1] === q[1])); p.de = [p.x, p.z]; p.para = livre[Math.random() * livre.length | 0]; p.voo = 0; p.vira = p.para[0] - p.para[1] < p.de[0] - p.de[1]; }
 function passarinhos(l, t, dt, tx, tz) {
   for (const p of PASSAROS) {

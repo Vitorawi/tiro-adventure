@@ -146,6 +146,19 @@ def volta(im, pecas):
     pecas["lanterna"] = ipe.sangrar(luz.resize((round(96 * 330 / 464), round(154 * 330 / 464)), Image.LANCZOS), 3)
 
 
+def terrenos(im, pecas):
+    """Os terrenos da horta: a porteira de uma folha, a cerca de galho em módulos, a placa e o mato alto dos que ainda estão fechados."""
+    for nome, (x0, y0, x1, y1), eixo, cai in (("porteira_folha", (60, 50, 496, 494), 92, .077), ("rustica", (1016, 80, 1211, 420), 1045, .15), ("rustica_fim", (1419, 240, 1486, 500), 1448, .15)):
+        m = Image.new("RGBA", (x1 - x0, y1 - y0 + 60))
+        for x in range(x0, x1):  # a folha desce mais devagar que o sítio, que desce a 30 graus
+            m.paste(im.crop((x, y0, x + 1, y1)), (x - x0, 10 + round((x - eixo) * cai)))
+        if nome == "porteira_folha":
+            m = jardim.so_a_peca(m)
+        pecas[nome] = ipe.sangrar(m.crop((0, *m.getbbox()[1::2][:1], m.width, m.getbbox()[3])), 3)
+    for nome, caixa, lado in (("mourao", (646, 22, 852, 498), 330), ("placa_terreno", (20, 536, 480, 976), 330), ("mato_a", (506, 512, 996, 1000), 230), ("mato_b", (1004, 532, 1512, 1000), 230)):
+        pecas[nome] = ipe.sangrar(menor(jardim.so_a_peca(im.crop(caixa)), lado), 3)
+
+
 GUARDAR = {
     "silo": ((190, 14, 502, 510), 420), "armazem": ((578, 18, 1190, 578), 500), "estufa": ((90, 530, 634, 1002), 460),
     "laranjeira": ((1050, 570, 1394, 954), 310), "macieira": ((670, 586, 1006, 958), 310), "setas": ((1334, 946, 1498, 1250), 230),
@@ -378,6 +391,7 @@ def main():
             pecas[n] = ipe.sangrar(menor(jardim.so_a_peca(im.crop(cx)), lado), 3)
     canteiro_limpo(folha("canteiro2"), pecas)
     volta(folha("volta"), pecas)
+    terrenos(folha("terreno"), pecas)
     ponte(folha("rio"), pecas)
     catavento(folha("bichinhos"), pecas)
     miudezas(pecas)

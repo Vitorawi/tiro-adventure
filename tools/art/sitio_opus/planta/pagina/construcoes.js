@@ -16,12 +16,7 @@ peca(-200, -215, 0, 2, g => {
   const m = o.malha(); m.traverse(p => { if (p.isMesh) p.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); }); g.add(m); // a casa de verdade é o desenho (casa.js); estes blocos só fazem a sombra dela
 });
 
-// ---------- horta: quadros de 9 canteiros que se encaixam em volta do poço ----------
-// os canteiros moram em horta.js
-function cercado(de, ate, L, vaos, z0 = L) { // folga na frente, para o trilho dos canteiros aparecer inteiro; os vãos são as entradas
-  peca(0, 0, de, ate, g => { const o = new Obra(); for (const [a, b] of vaos) { cerca(o, a, z0, b, z0); if (z0 === L) cerca(o, L, a, L, b); } g.add(o.malha()); });
-}
-cercado(0, 0, 556, [[4, 370]], 240); cercado(1, 1, 556, [[4, 450]]); cercado(2, 2, 1186, [[4, 520], [640, 1080]]);
+// a horta mora em horta.js; os terrenos dela e as cercas, em terrenos.js
 // ---------- vender: banca da vovó e barraca do Feirante ----------
 peca(400, -165, 0, 2, g => { const o = new Obra(); desenho(o, "banca", 0, 0, { k: .52, ax: .6, ay: 333 }); g.add(o.malha()); });
 // guardar, pomar e estufa moram em recantos.js; as oficinas, em producao.js
