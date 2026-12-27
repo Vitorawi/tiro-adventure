@@ -114,6 +114,7 @@ func _run() -> void:
 		if main.get(member) is CanvasLayer:
 			(main.get(member) as CanvasLayer).hide()
 	main.set("_modal_queue", [] as Array[Callable])
+	_sharp()
 	await _shelves()
 	await _space()
 	await _front()
@@ -130,6 +131,15 @@ func _run() -> void:
 
 
 # --- 1. Cada lugar com as coisas dele ----------------------------------------------------------------------------
+
+## Em destaque a coisa ocupa uns 350 px de verdade no iPhone: desenho miúdo ali aparece estourado.
+func _sharp() -> void:
+	var model: GDScript = load("res://scripts/ui/bag_model.gd")
+	for id: String in root.get_node("Database").get("items"):
+		if str(model.call("picture_path", id)) != "":
+			var native := (model.call("picture", id) as Texture2D).get_size()
+			check(maxf(native.x, native.y) >= 180.0, "%s: desenho miúdo para o destaque (%s)" % [id, native])
+
 
 func _shelves() -> void:
 	for id: String in state.get("inventory").counts:
@@ -287,19 +297,28 @@ func _grow() -> void:
 	var model: GDScript = load(MODEL)
 	var next := str(model.call("bigger", "silo"))
 	check(next == "silo_3", "a próxima ampliação do silo (%s)" % next)
-	var before := int(state.call("storage_capacity", "silo"))
+	state.set("coins", 5000)
 	var target := int((state.call("storage_upgrade_preview", next) as Dictionary).to)
 	var cost := int(root.get_node("Database").progression.upgrades[next].cost)
 	await press("ExpandStorage")
-	check(text("BalloonText") == "De %d para %d lugares" % [before, target], "o balão diz quanto passa a caber (%s)" % text("BalloonText"))
-	check(str((node("BagGo").get_node("Caption") as Label).text) == str(cost), "o preço está no botão")
-	state.set("coins", 0)
-	await press("BagGo")
-	check(int(state.call("storage_capacity", "silo")) == before, "sem moeda não amplia")
-	state.set("coins", 5000)
-	await press("BagGo")
+	await create_timer(0.8).timeout
+	var buy := root.find_child("BuyBalloon", true, false) as Control
+	check(buy != null, "Ampliar abre o mesmo balão do mapa")
+	if buy == null:
+		return
+	var track := buy.find_child("LevelTrack", true, false) as Control
+	check(track != null and track.visible and buy.find_child("Level_5", true, false) != null, "a trilha mostra os cinco níveis")
+	var button := buy.find_child("BuildUpgrade", true, false) as Button
+	check(button != null, "dá para pagar: o botão é Ampliar")
+	button.pressed.emit()
+	await create_timer(0.1).timeout
+	if is_instance_valid(button):
+		button.pressed.emit()
+	await create_timer(0.3).timeout
 	check(int(state.call("storage_capacity", "silo")) == target and int(state.get("coins")) == 5000 - cost, "ampliou e pagou uma vez")
-	check(not node("BagBalloon").visible and space_text() == "Cabem mais %d" % int(state.call("storage_space", "silo")), "a faixa mostra o espaço novo (%s)" % space_text())
+	(load("res://scripts/ui/buy_balloon.gd") as GDScript).call("close_current", true)
+	await create_timer(0.2).timeout
+	check(space_text() == "Cabem mais %d" % int(state.call("storage_space", "silo")), "a faixa mostra o espaço novo (%s)" % space_text())
 
 
 # --- 6. Guardar o que chegou ----------------------------------------------------------------------------------------------------------

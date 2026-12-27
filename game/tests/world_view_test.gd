@@ -39,6 +39,7 @@ func _run() -> void:
 	await _backdrops()
 	await _framing()
 	await _camera()
+	await _edges()
 	await _taps()
 	await _world_bar()
 	await _labels()
@@ -74,9 +75,9 @@ func _on_screen(room: Control, point: Vector2) -> Vector2:
 
 
 func _backdrops() -> void:
-	# Casa e Sítio são cena única (a imagem já traz céu, paisagem e chão): sem cobertura de borda, faixa distante nem gramado em tile.
+	# Casa, Sítio e Praça são cena única (a imagem já traz céu, paisagem e chão): sem cobertura de borda, faixa distante nem gramado em tile.
 	for id: String in ["house", "farm", "park", "village", "nature"]:
-		var own_scene := id in ["house", "farm"]
+		var own_scene := id in ["house", "farm", "park"]
 		var room := await _enter(id)
 		var backdrop: Control = room.get_node("Backdrop")
 		check(backdrop.size.is_equal_approx(room.size) and room.size.x > 0.0, id + ": o fundo cobre a tela toda")
@@ -84,9 +85,12 @@ func _backdrops() -> void:
 		check(sky.visible and sky.texture != null, id + ": existe o céu")
 		check(not (room.get_node("Backdrop/Void") as Control).visible, id + ": nada de vazio escuro")
 		var ground: Control = room.get_node("%Ground")
-		check(ground.visible and is_equal_approx(ground.position.y, sky.size.y), id + ": chão começa onde o céu termina")
-		check(ground.position.y + ground.size.y >= room.size.y - 0.5, id + ": o chão vai até embaixo")
-		check(is_equal_approx(sky.size.x, room.size.x) and is_equal_approx(ground.size.x, room.size.x), id + ": céu e chão têm a largura da tela")
+		if own_scene:  # o desenho tampa a tela inteira: o que fica atrás nem é desenhado
+			check(not backdrop.visible and room.call("_covers_screen"), id + ": nada é desenhado atrás da arte")
+		else:
+			check(ground.visible and is_equal_approx(ground.position.y, sky.size.y), id + ": chão começa onde o céu termina")
+			check(ground.position.y + ground.size.y >= room.size.y - 0.5, id + ": o chão vai até embaixo")
+			check(is_equal_approx(sky.size.x, room.size.x) and is_equal_approx(ground.size.x, room.size.x), id + ": céu e chão têm a largura da tela")
 		check((room.find_child("EdgeCover", true, false) != null) == (not own_scene), id + ": a terra da lateral fica coberta (menos na cena única)")
 		var far: Control = room.get_node("%Far")
 		check(far.visible == (not own_scene), id + ": paisagem ao longe só nos mundos abertos")
@@ -139,9 +143,8 @@ func _framing() -> void:
 	root.size = square
 	for i in 3:
 		await process_frame
-	for id: String in ["park", "village"]:
-		var room := await _enter(id)
-		check(float(room.get("_zoom")) >= 0.8 and float(room.get("_zoom")) <= 0.9, id + ": zoom entre 0,8 e 0,9")
+	var village := await _enter("village")
+	check(float(village.get("_zoom")) >= 0.8 and float(village.get("_zoom")) <= 0.9, "village: zoom entre 0,8 e 0,9")
 	var nature := await _enter("nature")
 	check(is_equal_approx(float(nature.get("_zoom")), nature.size.x / (nature.get("_content") as Control).size.x), "Natureza: framing width")
 	for id: String in ["house", "farm", "park", "village", "nature"]:
@@ -216,6 +219,57 @@ func _camera() -> void:
 	farm.call("zoom_to", farm.size / 2.0, 1.5)
 	check(is_equal_approx(float(farm.get("_zoom")), 1.5), "zoom_to chega ao zoom pedido")
 	farm.call("recenter")
+	root.size = old_size
+	for i in 3:
+		await process_frame
+
+
+## O desenho cobre a parte da tela que a pessoa vê (na Casa, afastada ao máximo, em cima é o mesmo céu e embaixo ficam as abas).
+func _full(room: Control) -> bool:
+	var inset: Vector2 = room.call("_cover_inset")
+	var content: Control = room.get("_content")
+	var art: Control = room.get("_background")
+	var zoom := float(room.get("_zoom"))
+	var drawn := Rect2(content.position + art.position * zoom, art.size * zoom)
+	return drawn.grow(0.5).encloses(Rect2(0.0, inset.x, room.size.x, room.size.y - inset.x - inset.y))
+
+
+## Arrastar, jogar e afastar para qualquer lado: nas cenas únicas nunca aparece nada além do desenho.
+func _edges() -> void:
+	var old_size := root.size
+	root.size = Vector2i(390, 844)
+	for i in 3:
+		await process_frame
+	for id: String in ["house", "farm", "park"]:
+		var room := await _enter(id)
+		room.call("_show_whole_room")
+		var content: Control = room.get("_content")
+		for zoom: float in [0.05, 1.0, 1.6]:
+			room.call("_zoom_at", room.size / 2.0, zoom)
+			for way: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1), Vector2(-1, -1)]:
+				var at: Vector2 = room.size / 2.0
+				var down := InputEventMouseButton.new()
+				down.button_index = MOUSE_BUTTON_LEFT
+				down.pressed = true
+				down.position = at
+				room.call("_gui_input", down)
+				var clean := true
+				for step in 30:
+					var move := InputEventMouseMotion.new()
+					move.button_mask = MOUSE_BUTTON_MASK_LEFT
+					move.relative = way * 160.0
+					at += move.relative
+					move.position = at
+					room.call("_gui_input", move)
+					clean = clean and _full(room)
+				room.call("_stop_camera")
+				room.set("_velocity", way * 3000.0)
+				for step in 20:
+					room.call("_process", 1.0 / 60.0)
+					clean = clean and _full(room)
+				check(clean, "%s: puxar para %s com zoom %.2f não passa do desenho (%s)" % [id, way, zoom, content.position])
+				room.call("_stop_camera")
+		room.call("recenter")
 	root.size = old_size
 	for i in 3:
 		await process_frame

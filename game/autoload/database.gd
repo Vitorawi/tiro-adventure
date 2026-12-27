@@ -753,6 +753,11 @@ func room(id: String) -> Dictionary:
 	return _load("res://data/rooms/%s.json" % id)
 
 
+## O que se mexe numa sala com `life` (peças, matinhos, pedaços do fundo): só é lido quando ela abre.
+func room_life(id: String) -> Dictionary:
+	return _load("res://data/%s.json" % id)
+
+
 func item_name(id: String) -> String:
 	if not items.has(id) and not collections.has(id) and fishing.get("rods", {}).has(id):
 		return str(fishing.rods[id].get("name", id))
@@ -1199,6 +1204,7 @@ func dish_problems() -> Array[String]:
 			problems.append("dishes: %s com ícone inexistente" % entry.get("id", ""))
 	if not items.has(str(dishes.get("gororoba", {}).get("item", ""))):
 		problems.append("dishes: item da Gororoba inexistente")
+	problems.append_array(RecipeTitles.problems())
 	return problems
 
 

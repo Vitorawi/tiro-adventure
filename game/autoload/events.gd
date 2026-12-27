@@ -103,6 +103,7 @@ signal meal_stored(period: String)
 signal stored_meal_eaten(period: String)
 ## Prato do motor feito pela primeira vez (E03): chave `dish:<tipo>:<ingredientes>` e nome.
 signal recipe_piece_found(id: String, count: int)
+signal recipe_title_up(type_id: String, level: int)  # título novo de um tipo de prato no Livro (1 a 5)
 signal dish_discovered(key: String, dish_name: String)
 signal silk_up(level: int)
 ## Subiu de nível de cozinheiro (índice 0 a 8); abre a comemoração com a habilidade nova.

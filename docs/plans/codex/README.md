@@ -103,6 +103,12 @@ caderninho) e a lista escrita de tutoriais virou as seis ajudas animadas.
 sozinho no lugar de onde sai; peixe, roupa e truque também entram sozinhos. Animal, amigo e pessoa precisam da lista. O
 `caderno_test` acusa item sem lugar, sem desenho ou sem jeito de conseguir.
 
+**Tamanhos (27/12/2026, pedido do Vitor com foto do iPhone).** Na folha a figura tem 92 (`NotebookPage.BIG`), sempre com folga
+do lombo e do nome; cada faixa da direita tem ícone, nome e quantidade na mesma linha. O desenho de um item é o da Mochila
+(`BagModel.picture`, 320 px); bichos, amigos e rostos têm o próprio, de 240 px (`tools/caderno_art.py`). Desenho com menos de
+180 px estoura no iPhone, e o teste acusa. A tela é medida em 360 e ampliada a partir do canto (`_canvas`, pivô no zero). No
+peito do Tiro que lê cabe uma roupa só.
+
 **Peso:** na nuvem, sem placa de vídeo, a tela gasta 23 ms por quadro e a home 17 ms (eram 28 antes de pintar a mesa, a parede
 e o lápis só onde aparecem). Falta medir no iPhone.
 

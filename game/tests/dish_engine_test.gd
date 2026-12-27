@@ -58,13 +58,13 @@ func _data() -> void:
 	_check((db.get("dishes").duples as Array).size() == 16, "16 duplas (cremoso de banana e café da roça com o leite)")
 	_check((db.get("dishes").types as Dictionary).size() == 5, "5 tipos de prato")
 	var named: Array = db.get("dishes").named
-	_check(named.size() >= 32 and named.size() <= 34, "cerca de 25 pratos com nome próprio (%d)" % named.size())
+	_check(named.size() == 43, "43 pratos com nome próprio (%d)" % named.size())
 	var vovo := 0
 	var secret := 0
 	for entry: Dictionary in named:
 		vovo += 1 if entry.has("taught") else 0
 		secret += 1 if bool(entry.get("secret", false)) else 0
-	_check(vovo == 9 and secret == 4, "a vovó ensina 9 e há 4 secretas (%d, %d)" % [vovo, secret])
+	_check(vovo == 9 and secret == 14, "a vovó ensina 9 e há 14 secretas, 10 delas dos títulos (%d, %d)" % [vovo, secret])
 	_check(rules.call("order") == ["cenoura", "batata", "abobora", "abobrinha", "batata_doce", "aveia", "milho", "arroz", "ovo", "peixe", "maca", "banana", "melancia", "peixe_grande", "leite"], "ordem canônica dos ingredientes")
 	for item_id: String in ["zucchini", "oat", "rice", "banana", "watermelon", "gororoba"]:
 		_check(db.get("items").has(item_id) and db.call("item_icon", item_id) != null, "item %s com ícone" % item_id)

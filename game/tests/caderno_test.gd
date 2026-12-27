@@ -104,6 +104,8 @@ func _everything_has_a_page() -> void:
 	var clothes: Array = db.get("collections").keys().map(func(id: String) -> String: return "#" + id)
 	for id: String in all + clothes:
 		check(not (model.call("origins", id) as Array).is_empty(), id + ": o caderno diz como conseguir")
+		var picture: Texture2D = model.call("picture", id)
+		check(id.begins_with("#sponge") or maxf(picture.get_width(), picture.get_height()) >= 180.0, "%s: desenho miúdo estoura na folha (%s)" % [id, picture.get_size()])
 	check((model.call("medals") as Array).size() == 23, "as medalhas das três linhas da semana")
 
 
@@ -160,6 +162,11 @@ func _touching() -> void:
 	check(await until(func() -> bool: return screen() != null and part("PlaceName") != null), "o botão abre o caderno num lugar")
 	check(bool(main.call("hud_hidden")), "o caderno ocupa a tela inteira")
 	await wait(2.5)
+	for size: Vector2i in [Vector2i(428, 879), Vector2i(412, 915), Vector2i(360, 780)]:
+		root.size = size
+		await wait(0.4)
+		var canvas := (screen().get("_canvas") as Control).get_global_rect()
+		check(canvas.is_equal_approx(screen().get_global_rect()), "em %s o caderno cobre a tela, sem faixa do lado (%s)" % [size, canvas])
 	await tap("Disc_criacoes")
 	check(await until(func() -> bool: return text("PlaceName") == "Criações"), "tocar na bolinha troca de lugar (%s)" % text("PlaceName"))
 	await wait(1.0)

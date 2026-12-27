@@ -189,7 +189,7 @@ func _run() -> void:
 	# Pet shop, rotas, diário, coleção.
 	var progression: Script = _script("progression_ui")
 	await _sheet("Pomar", progression.call("routes_panel", "orchard"), "u_pomar")
-	await _sheet("Diário de passeios", progression.call("walk_diary"), "v_diario")
+	await _sheet("Diário de passeios", load("res://scripts/ui/walks_ui.gd").call("diary"), "v_diario")
 	await _sheet("Coleção", progression.call("collection_panel"), "w_colecao")
 	print("community_wood_shots: %d falha(s)" % failures)
 	quit(0 if failures == 0 else 1)

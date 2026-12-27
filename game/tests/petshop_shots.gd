@@ -117,7 +117,7 @@ func _run() -> void:
 	result.call("show_result", {"name":"Volta na praça", "legendary":"sponge_hat", "collections":["sponge_hat"],"items":{"ribbon":2}})
 	await shot("lendario_cartao")
 	result.hide()
-	await sheet("Diário", ui.call("walk_diary"))
+	await sheet("Diário", load("res://scripts/ui/walks_ui.gd").call("diary"))
 	await shot("diario_lendarios")
 	print("PETSHOP SHOTS: PASS")
 	quit()

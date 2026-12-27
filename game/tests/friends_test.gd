@@ -218,9 +218,10 @@ func _ui() -> void:
 	state.call("dev_reset_courage")  # Praça e mata: a Pipoca vira amiga no degrau 1 de coragem
 	check(npc.call("is_decor"), "antes do degrau 1 de coragem Pipoca continua decorativa")
 	state.call("dev_add_courage", 30)
-	var target: Vector2 = room.call("nearest_floor_point", Vector2(370, 230))
-	var start: Vector2 = room.call("nearest_floor_point", Vector2(238, 262))
-	check(target.distance_to(Vector2(370, 230)) < 16 and not room.call("find_path", start, target).is_empty(), "visitante em chão alcançável sem mudar obstáculos")
+	var place: Vector2 = room.call("_point", "friend_1")
+	var target: Vector2 = room.call("nearest_floor_point", place)
+	var start: Vector2 = room.call("nearest_floor_point", room.call("_point", "dog_start"))
+	check(target.distance_to(place) < 16 and not room.call("find_path", start, target).is_empty(), "visitante em chão alcançável sem mudar obstáculos")
 	var visitors := 0
 	for n: Node in room.get("_npcs"):
 		if n.get("npc_id") == "":

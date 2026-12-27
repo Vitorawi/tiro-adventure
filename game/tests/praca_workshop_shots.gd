@@ -93,9 +93,6 @@ func _run() -> void:
 	state.call("dev_content_day", 15)
 	load("res://scripts/ui/recipe_book_ui.gd").call("open", "")
 	await create_timer(0.8).timeout
-	var grid := main.find_child("BookGrid", true, false)
-	if grid != null and grid.get("scroll") != null:
-		grid.get("scroll").call("move_to", 100000.0)
 	await shot("f_livro_da_lagoa_funda")
 
 	print("PRACA WORKSHOP SHOTS: ", "PASS" if failures == 0 else "FALHOU (%d)" % failures)

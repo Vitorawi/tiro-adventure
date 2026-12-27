@@ -8,6 +8,8 @@ extends Control
 ## - "world": a construção está nesta sala. Várias à venda: as setas (ou arrastar o balão) passam de uma para a outra;
 ## - "ui": aberto por um espaço trancado dentro de um painel (`from`): o balão aponta para ele e o painel continua ali;
 ## - "stage": sem o lugar à vista (Mochila, outro mundo): o desenho grande fica em cima do balão.
+## Ampliação de algo que já é da pessoa: o mesmo balão com a trilha dos níveis em cima (`LevelBalloon`), e as setas passam
+## por tudo o que dá para ampliar na sala.
 ## Só mostra: preço, requisito e cobrança são do `GameState`; os textos, do `BuyInfo`.
 
 const Z := 7
@@ -16,6 +18,7 @@ const TAIL_ROOM := 34.0    # do pé da coisa até o balão (rabinho, nome e plaq
 const SIDE := 26.0
 const COIN_STEP := 46.0
 const STAY := 820.0        # quanto se admira a coisa nova antes de a câmera voltar
+const STAY_LEVEL := 2300.0 # idem quando a trilha dos níveis ainda anda
 const TAP_SLOP := 12.0
 const TURN := 44.0
 const DONE := preload("res://assets/sprites/ui/home/step_done.png")
@@ -27,7 +30,7 @@ var info: Dictionary = {}
 var mode := "stage"
 var closing := false
 var paid := false
-var balloon := MissionBalloon.new()
+var balloon := LevelBalloon.new()
 var _anim := HomeAnim.new()
 var _main: Control
 var _room: RoomView
@@ -112,6 +115,7 @@ func _init() -> void:
 	balloon.slot_tapped.connect(_on_slot)
 	balloon.prize_tapped.connect(_on_gain)
 	balloon.gui_input.connect(_on_balloon_input)
+	balloon.place = func(tall: float) -> float: return _balloon_at(tall).y
 
 
 func _ready() -> void:
@@ -141,7 +145,7 @@ func _view() -> Vector2:
 
 func _tabs_top() -> float:
 	var art := _main.find_child("TabBarArt", true, false) as Control
-	return art.global_position.y if art != null and art.is_visible_in_tree() else _view().y - 12.0
+	return minf(art.global_position.y if art != null and art.is_visible_in_tree() else INF, _view().y - 12.0)  # recolhidas, elas ficam abaixo da tela
 
 
 ## Fim da faixa do alto com a plaquinha (ou do HUD, sem ela).
@@ -153,10 +157,13 @@ func _top() -> float:
 	return strip.get_global_rect().end.y + 14.0 if strip != null and strip.is_visible_in_tree() else 78.0
 
 
-func _balloon_at() -> Vector2:
+## `tall`: a altura do balão (com a trilha dos níveis ele cresce para cima).
+func _balloon_at(tall: float) -> Vector2:
 	var x := roundf((_view().x - MissionBalloon.SIZE.x) / 2.0)
-	var low := _tabs_top() - GAP - MissionBalloon.SIZE.y
+	var low := _tabs_top() - GAP - tall
 	if mode == "ui":
+		if balloon.above:
+			return Vector2(x, _slot.position.y - 22.0 - tall)
 		return Vector2(x, minf(_slot.end.y + 30.0, low))
 	return Vector2(x, low)
 
@@ -164,7 +171,7 @@ func _balloon_at() -> Vector2:
 ## O espaço livre entre a faixa e o balão, onde a coisa aparece.
 func _show_area() -> Rect2:
 	var top := _top() + 10.0
-	var bottom := _balloon_at().y - TAIL_ROOM
+	var bottom := _balloon_at(LevelBalloon.height_of(_content())).y - TAIL_ROOM
 	return Rect2(SIDE, top, _view().x - SIDE * 2.0, maxf(60.0, bottom - top))
 
 
@@ -194,10 +201,15 @@ func _begin(id: String) -> void:
 		_room.hush_balloons(true)
 		_bar = _main.find_child("WorldBar", true, false) as CanvasItem
 		_fade_bar(false)
-	_spots = _offers()
 	_set_offer(id)
-	balloon.position = _balloon_at()
-	balloon.set_content(_content(), "enter:%d" % (170 if mode == "world" else 60))
+	_spots = _offers()
+	var content := _content()
+	var tall := LevelBalloon.height_of(content)
+	if mode == "ui" and not info.levels.is_empty() and _slot.end.y + 30.0 + tall > _tabs_top() - GAP and _slot.position.y - 22.0 - tall > 20.0:
+		balloon.above = true  # embaixo do espaço tocado não cabe
+		content = _content()
+	balloon.position = _balloon_at(tall)
+	balloon.set_content(content, "enter:%d" % (170 if mode == "world" else 60))
 	_name_button()
 	match mode:
 		"world":
@@ -217,7 +229,9 @@ func _pick_mode(id: String) -> String:
 ## O que as setas percorrem: tudo o que está à venda nesta sala.
 func _offers() -> Array[String]:
 	var none: Array[String] = []
-	return _room.buy_spots() if mode == "world" else none
+	if mode != "world":
+		return none
+	return _room.buy_spots() if BuyInfo.levels(offer).is_empty() else _room.upgrade_spots()
 
 
 ## A sala à vista, sem nada por cima.
@@ -320,7 +334,9 @@ func _squash(node: Control, key: StringName) -> void:
 
 func _content() -> Dictionary:
 	var result := {"key": offer, "name": info.name, "prizes": info.gains, "text": info.say, "btn": "", "btn_text": ""}
-	if mode == "ui":
+	if not info.levels.is_empty():
+		result.merge({"name": info.levels.title, "levels": info.levels}, true)
+	if mode == "ui" and not balloon.above:
 		# Só o rabinho e a plaquinha no alto, cada um de um lado: o nome da ampliação não ajuda quem tocou no espaço.
 		result.merge({"name": "", "plate_left": _slot.get_center().x > _view().x * 0.5}, true)
 	if _spots.size() > 1 and offer in _spots:
@@ -610,6 +626,9 @@ func _open_slot() -> void:
 func _landed() -> void:
 	if closing or not is_inside_tree():
 		return
+	if not info.levels.is_empty():
+		balloon.level_up(info.levels.won, func(spot: Vector2) -> void:
+			if is_inside_tree(): MissionFx.of(self).sparks(spot, 8, 40.0))
 	Haptics.big()
 	var fx := MissionFx.of(self)
 	var at := _goal()
@@ -624,12 +643,14 @@ func _landed() -> void:
 
 ## O balão sai da frente assim que os botões somem.
 func _after_paying() -> void:
+	if not info.levels.is_empty():
+		return  # a trilha ainda vai andar um nível
 	_anim.run(&"fold", 150.0, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, balloon.leave)
 
 
 ## Um instante para admirar, e a câmera volta.
 func _after_landing() -> void:
-	_anim.run(&"stay", STAY, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, close)
+	_anim.run(&"stay", STAY if info.levels.is_empty() else STAY_LEVEL, func(_p: float) -> void: pass, HomeAnim.LINEAR, 0.0, close)
 
 
 # --- Fechar -----------------------------------------------------------------------------------------------

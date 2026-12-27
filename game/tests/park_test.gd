@@ -249,7 +249,8 @@ func _room_checks() -> void:
 	await process_frame
 	check(panel.find_child("WalkSlot", true, false) == null and panel.find_child("CollectWalk", true, false) == null, "sem bagagem: nem espaço nem botão Guardar")
 	check(panel.find_child("WalkCard_park_loop", true, false) != null, "cartão do passeio")
-	check(panel.has_meta("frame_left") and panel.has_meta("sheet_actions"), "(i) do painel (botão redondo ao lado da placa)")
+	panel.call("choose", "park_loop")
+	await process_frame
 	var walk_error: String = state.call("walk_error", "park_loop")
 	var start := panel.find_child("StartWalk_park_loop", true, false)
 	if walk_error == "":

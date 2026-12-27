@@ -34,7 +34,6 @@ const SKIN := {
 }
 
 static var _art: Dictionary = {}
-static var _trimmed: Dictionary = {}
 static var _icons: Dictionary = {}
 
 
@@ -137,32 +136,21 @@ static func depot_icon(depot: String) -> Texture2D:
 
 ## O desenho grande da coisa: o da prateleira; prato montado por peças; ou o ícone do jogo.
 static func picture(id: String) -> Texture2D:
-	var path := DIR + "item_%s.png" % ("map_piece" if id.begins_with("map_piece") else id)
-	if ResourceLoader.exists(path):
+	var path := picture_path(id)
+	if path != "":
 		return load(path) as Texture2D
 	var food := StationWood.food_texture(id)
-	var texture := food if food != null else Database.item_icon(id)
-	var trim: Array = art().items.get(id, {}).get("trim", [])
-	if texture == null or trim.is_empty() or DishArt.texture(id) != null:
-		return texture
-	# O desenho do jogo tem folga em volta: recortado, ele pisa na prateleira como os outros.
-	if not _trimmed.has(id):
-		var cut := AtlasTexture.new()
-		cut.atlas = texture
-		cut.region = Rect2(trim[0], trim[1], trim[2], trim[3])
-		cut.filter_clip = true
-		_trimmed[id] = cut
-	return _trimmed[id]
+	return food if food != null else Database.item_icon(id)
 
 
 static func picture_path(id: String) -> String:
-	var path := DIR + "item_%s.png" % ("map_piece" if id.begins_with("map_piece") else id)
+	var path := DIR + "item_%s.png" % id
 	return path if ResourceLoader.exists(path) else ""
 
 
 ## A cor da coisa na barra do espaço.
 static func color(id: String) -> Color:
-	var data: Dictionary = art().items.get("map_piece" if id.begins_with("map_piece") else id, {})
+	var data: Dictionary = art().items.get(id, {})
 	if data.has("color"):
 		return Color(str(PALE.get(id, data.color)))
 	# Prato inventado: um tom de comida sempre igual para a mesma receita.

@@ -42,6 +42,10 @@ reconhece e abre na `BagPage`. Nenhuma regra, preço, capacidade ou formato de s
 Arte: gerada no Figma (`tools/art/mochila/fonte/`), recortada por `tools/mochila_art.py` para `game/assets/sprites/ui/bag/`. Item novo
 sem desenho próprio usa o do jogo (prato inventado = o prato montado por peças).
 
+**Item em destaque (27/12/2026, pedido do Vitor com foto do iPhone):** cabe em `BagPage.HERO_BOX` (128 × 114), do tamanho do
+Tiro; antes tomava a prateleira e aparecia borrado. Os desenhos têm até 320 px (`ITEM_PX`; folhas `alta_*.webp`, ampliadas no
+Scenario), o `bag_page_test` recusa menos de 180 px, e o Caderno do Tiro usa os mesmos. Semente é um pacotinho.
+
 ## Conferir
 
 ```powershell

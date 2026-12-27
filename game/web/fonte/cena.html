@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>A fonte de perto</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+    background: #3b2440; font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #palco { position: fixed; inset: 0; display: grid; place-items: center; }
+  #cena { display: block; touch-action: none; outline: none; }
+  #dica {
+    position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 0); width: max-content; max-width: 268px;
+    padding: 10px 18px; border-radius: 999px; background: rgba(255, 244, 222, .93); color: #5b3414;
+    font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; text-wrap: balance;
+    pointer-events: none; transition: opacity .6s ease; opacity: 0;
+  }
+  #dica.visivel { opacity: 1; }
+  #espera { display: none; }
+</style>
+</head>
+<body>
+<div id="palco"><canvas id="cena" tabindex="0" role="img" aria-label="A fonte da praça de perto, com a árvore amarela e o Tiro. Toque para a cena reagir."></canvas></div>
+<div id="espera"></div>
+<div id="dica"></div>
+<script>window.TIRO_JOGO = parent.TiroFonte.ponte;</script>
+<script src="dados.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>

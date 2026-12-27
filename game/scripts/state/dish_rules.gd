@@ -81,6 +81,15 @@ static func canon(ingredients: Array) -> Array[String]:
 	return result
 
 
+## Os ingredientes sem repetir, na ordem canônica: o que faz um prato ser "outro" no Livro e no desenho.
+static func distinct(ingredients: Array) -> Array[String]:
+	var result: Array[String] = []
+	for id: String in canon(ingredients):
+		if id not in result:
+			result.append(id)
+	return result
+
+
 static func ingredient(id: String) -> Dictionary:
 	return data().get("ingredients", {}).get(id, {})
 

@@ -253,6 +253,7 @@ func _layout() -> void:
 	_zoom = minf(size.x / WIDE, size.y / MIN_TALL)
 	_v = size / _zoom
 	if _built.is_equal_approx(_v) and _canvas != null:
+		_canvas.scale = Vector2.ONE * _zoom
 		return
 	var again := _canvas != null
 	if again:
@@ -261,6 +262,7 @@ func _layout() -> void:
 		_canvas.name = "Leaving"
 	_built = _v
 	_canvas = NotebookKit.group(self, "Canvas", Rect2(Vector2.ZERO, _v))
+	_canvas.pivot_offset = Vector2.ZERO  # amplia a partir do canto: pelo meio, a tela saía do lugar e sobrava uma faixa
 	_canvas.scale = Vector2.ONE * _zoom
 	_build()
 	if again:

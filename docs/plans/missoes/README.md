@@ -145,6 +145,10 @@ O Vitor adorou esta animação. Ela vai para o jogo com estes números, e as out
 
 ### Missão cheia
 
+- **Prateleira dos pedidos (27/12/2026, vale sobre as setas e o "1/5" descritos aqui).** Com dois pedidos ou mais, um cartão por pedido
+  fica numa tábua entre a pessoa e o balão (`MissionShelf`, `scripts/ui/mission_shelf.gd`): tocar escolhe, ossinho = história, barrinha =
+  quanto já fez, check = pronto. A pessoa encolhe um pouco (`MissionLayout.of(tamanho, true)`). Cartão nunca menor que 44: passando de sete,
+  a fila anda com o dedo. Arrastar o balão continua passando para o próximo. Vale também na conversa do mapa.
 - **Vários pedidos da mesma pessoa** passam um por vez. A etiqueta diz "Vovó 1/5", e as setas dos lados do botão (ou arrastar o balão)
   trazem o próximo pelo lado. O rosto dela embaixo leva o número. Terminou um, vem o seguinte. Ordem: o da história, depois os
   prontos para entregar, depois os outros. Nada fica escondido.

@@ -50,7 +50,9 @@ const TOUCH_STALE_MS := 1000
 const SLICE_WIDTH := 4
 ## Quadros por segundo das animações de móveis (ex.: fogão cozinhando).
 const OBJECT_FPS := 8.0
-## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/1.35),
+## `dog_scale` da Casa. As alturas dos bonecos (DogLook, npcs.json) valem nela e acompanham o `dog_scale` das outras salas.
+const HOME_SCALE := 1.35
+## Lugar de parar (ver docs/plans/isometrico/01_ANDAR.md): corpo parado em unidades de sala (vezes dog_scale/HOME_SCALE),
 ## fração máxima de um móvel de uso que ele pode cobrir e folga mínima de outro personagem (de lado e de fundo, no chão).
 const DOG_BODY := Vector2(46.0, 62.0)
 const NPC_BODY := Vector2(44.0, 112.0)
@@ -92,6 +94,7 @@ var _near_key: Array = []
 var _depth_sprites: Array[Sprite2D] = []
 var _dog: DogWorld
 var _dig_spot: DigSite
+var _life: ParkLife
 var _walk_marker: WalkIndicator
 var _find_reacted_seed := -1
 ## Só DEV: desenha os pontos candidatos para revisar o chão.
@@ -206,6 +209,10 @@ func _ready() -> void:
 	var perf := PerfRecorder.begin()
 	_spawn_objects()
 	PerfRecorder.end("room.spawn_objects", perf)
+	if _room.has("life"):
+		perf = PerfRecorder.begin()
+		_spawn_life()
+		PerfRecorder.end("room.spawn_life", perf)
 	perf = PerfRecorder.begin()
 	_build_navigation()
 	PerfRecorder.end("room.build_navigation", perf)
@@ -235,13 +242,13 @@ func _ready() -> void:
 		indicator.group = data.get("group", "")
 		indicator.site = data.get("site", "")
 		indicator.position = _vec(data.pos)
-		indicator.z_index = 5
+		indicator.z_index = 4
 		_world.add_child(indicator)
 		_route_markers.append(indicator)
 	if _room.get("points", {}).has("walk_marker"):
 		_walk_marker = WalkIndicator.new()
 		_walk_marker.position = _point("walk_marker")
-		_walk_marker.z_index = 5
+		_walk_marker.z_index = 4
 		_world.add_child(_walk_marker)
 	perf_part = PerfRecorder.begin()
 	_setup_fishing()
@@ -374,7 +381,7 @@ func _use_objects() -> Array[Sprite2D]:
 
 ## Maior fração de um móvel de uso que o corpo parado em `point` cobriria estando na frente dele.
 func _use_cover(point: Vector2, walker: Node2D, objects: Array[Sprite2D]) -> float:
-	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / 1.35)
+	var body_size := _body_size(walker, (DOG_BODY if walker is DogWorld else NPC_BODY) * float(_room.get("dog_scale", 1.0)) / HOME_SCALE)
 	var body := Rect2(point.x - body_size.x / 2.0, point.y - body_size.y, body_size.x, body_size.y)
 	var worst := 0.0
 	for sprite: Sprite2D in objects:
@@ -932,6 +939,17 @@ func _spawn_objects() -> void:
 			marker.name = "PurchaseMarker"
 			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
 			sprite.add_child(marker)
+			for depot: String in Database.progression.storage:
+				if Database.progression.storage[depot].building == data.upgrade:
+					sprite.set_meta("depot", depot)
+					var higher := BuyMark.new()
+					higher.name = "UpMark"
+					higher.up = true
+					higher.anchor = Vector2(0.0, _top_of(sprite) - 14.0)
+					if data.has("up_at"):  # onde os botões da tela não cobrem a seta (px do desenho)
+						higher.anchor = Vector2(float(data.up_at[0]), float(data.up_at[1]))
+					higher.hide()
+					sprite.add_child(higher)
 		if data.has("busy_frames"):
 			# Estação com animação enquanto produz (ex.: fogão cozinhando).
 			sprite.set_meta("station", data["station"])
@@ -1251,6 +1269,16 @@ func _refresh_buy_marks() -> void:
 	for sprite: Sprite2D in _objects:
 		if sprite.has_meta("upgrade") and sprite.get_node("PurchaseMarker").visible:
 			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+		if sprite.has_meta("depot"):
+			(sprite.get_node("UpMark") as BuyMark).visible = _payable_level(sprite) != ""
+
+
+## O próximo nível deste depósito, se já dá para pagar ("" = ainda não).
+func _payable_level(sprite: Sprite2D) -> String:
+	if not GameState.ato2_done() or not GameState.has_upgrade(str(sprite.get_meta("upgrade"))):
+		return ""
+	var next := GameState.storage_next_upgrade(str(sprite.get_meta("depot")))
+	return next if next != "" and GameState.upgrade_error(next) == "" else ""
 
 
 func _refresh_ownership() -> void:
@@ -1646,6 +1674,21 @@ func _sync_dog() -> void:
 		_spawn_dog()
 
 
+func dog_node() -> DogWorld:
+	return _dog
+
+
+## Sala com vida própria (a Praça): chão, plantas, água e vento montados pelo ParkLife.
+func _spawn_life() -> void:
+	var ground := Node2D.new()
+	ground.name = "LifeGround"
+	_background.add_sibling(ground)
+	_life = ParkLife.new()
+	_world.add_child(_life)
+	_life.setup(self, ground, Database.room_life(str(_room.life)))
+	_background.visible = false  # o chão vivo cobre a sala toda: a grama lisa seria desenhada à toa
+
+
 func _spawn_dog() -> void:
 	if not _room.get("points", {}).has("dog_start") or GameState.walking():
 		return  # sala sem o Tiro (ou o Tiro está passeando)
@@ -1675,6 +1718,9 @@ func _spawn_npcs() -> void:
 				npc.friend_id = id
 		npc.room = self
 		npc.scale = Vector2.ONE * float(_room.get("dog_scale", 1.0)) * float(Database.npcs.get(npc_id, {}).get("world_scale", 1.0))
+		# Quem ainda usa o sprite antigo entra na altura das pessoas desenhadas da mesma sala.
+		if npc.friend_id == "" and not Database.npcs.get(npc_id, {}).has("iso"):
+			npc.scale *= float(_room.get("sprite_scale", 1.0))
 		npc.home = nearest_floor_point(_point("npc_" + npc_id))
 		npc.position = npc.home
 		npc.visible = GameState.progress.npc_visible(npc_id)
@@ -1808,7 +1854,7 @@ func _gui_input(event: InputEvent) -> void:
 			_hold_timer.stop()
 		if _dragged:
 			_content.position += motion.relative
-			_clamp_content(OVERSCROLL)
+			_clamp_content(_drag_margin())
 			_drag_samples.append([Time.get_ticks_msec(), motion.relative])
 			_camera_changed()
 
@@ -2068,6 +2114,19 @@ func _reveal(anchor: Vector2) -> void:
 			_tween_camera(anchor, _zoom)
 
 
+## Desliza a câmera até o lugar com essa ação, sem seta (o guia fala dele). `false` = o lugar não existe nesta sala.
+func show_place(action: String) -> bool:
+	for sprite in _objects:
+		if str(sprite.get_meta("action", "")) == action and sprite.is_visible_in_tree():
+			_reveal(sprite.position)
+			return true
+	var box := zone_bounds(action)
+	if box.has_area():
+		_reveal(box.get_center())
+		return true
+	return false
+
+
 func _expire_pointer(id: int) -> void:
 	if is_instance_valid(_pointer) and _pointer.get_instance_id() == id:
 		clear_pointer()
@@ -2158,11 +2217,23 @@ func _handle_tap(point: Vector2) -> bool:
 		_flash(nearby)
 		_on_object_tapped(nearby.get_meta("action"), nearby)
 		return true
-	return false
+	return _life != null and _life.tap(point)
 
 
 ## Balões ficam acima do cenário: seu toque tem prioridade sobre etiquetas e personagens.
 func _tap_balloon(point: Vector2) -> bool:
+	for sprite: Sprite2D in _objects:
+		if not sprite.has_meta("depot") or not sprite.visible:
+			continue
+		var higher := sprite.get_node("UpMark") as BuyMark
+		if higher.visible and higher.hit_rect.has_point((point - sprite.position) / sprite.scale):
+			var next := _payable_level(sprite)
+			if next != "":
+				BuyBalloon.open(next)
+				return true
+	if _life != null and _life.callout_at(point) != "":
+		_on_object_tapped(_life.callout_at(point))
+		return true
 	for action: String in _sparks:
 		var spark: WorldBalloon = _sparks[action]
 		if spark.visible and spark.hit_rect.has_point(point - spark.position):
@@ -2662,6 +2733,17 @@ func buy_sprite(upgrade: String) -> Sprite2D:
 	return null
 
 
+## A caixa, na sala, da zona pintada que faz `action` (vazio = não há ou ainda não abriu).
+func zone_bounds(action: String) -> Rect2:
+	for zone: Dictionary in _room.get("zones", []):
+		if str(zone.get("action", "")) == action and zone.has("polygon") and GameState.requirement_error(zone.get("requirements", {})) == "":
+			var box := Rect2(_polygon(zone.polygon)[0], Vector2.ZERO)
+			for point: Vector2 in _polygon(zone.polygon):
+				box = box.expand(point)
+			return box
+	return Rect2()
+
+
 ## Onde está, na sala, o desenho do lugar `place_id` (vazio = não está à vista).
 func place_bounds(place_id: String) -> Rect2:
 	for sprite: Sprite2D in _objects:
@@ -2685,6 +2767,20 @@ func buy_spots() -> Array[String]:
 		var id := str(sprite.get_meta("upgrade"))
 		if id not in result and not Database.progression.upgrades[id].has("kit") and not Database.progression.upgrades[id].has("auto_grant"):
 			result.append(id)
+	return result
+
+
+## O próximo nível de cada coisa desta sala que já é da pessoa e já pode crescer, da esquerda para a direita.
+func upgrade_spots() -> Array[String]:
+	var found: Array[Dictionary] = []
+	for id: String in BuyInfo.next_levels():
+		var sprite := buy_sprite(BuyInfo.base_of(id))
+		if sprite != null:
+			found.append({"id": id, "x": sprite.position.x})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
+	var result: Array[String] = []
+	for entry: Dictionary in found:
+		result.append(entry.id)
 	return result
 
 
@@ -2721,7 +2817,7 @@ func buy_covers(upgrade: String) -> Array[Sprite2D]:
 func hush_balloons(on: bool, at_once: bool = false) -> void:
 	_buying = on
 	_update_recenter()
-	for member: Node in get_tree().get_nodes_in_group("world_balloons"):
+	for member: Node in get_tree().get_nodes_in_group("world_balloons") + get_tree().get_nodes_in_group("world_callouts"):
 		if is_ancestor_of(member):
 			(member as CanvasItem).create_tween().tween_property(member, "modulate:a", 0.0 if on else 1.0, 0.0 if at_once or Motion.reduced else 0.16)
 
@@ -2954,7 +3050,7 @@ func show_dig_spots() -> void:
 		marker.position = _vec(_room.dig_spots[index])
 		marker.polygon = PackedVector2Array([Vector2(-6,-6),Vector2(6,-6),Vector2(6,6),Vector2(-6,6)])
 		marker.color = Color(1, 0.2, 0.1, 0.8)
-		marker.z_index = 5
+		marker.z_index = 4
 		_world.add_child(marker)
 
 ## Ponto da sala → coordenadas da tela (de onde saltam as miniaturas e onde a bandeja aponta).
@@ -3176,6 +3272,8 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 	var album_object := action.get_slice(":", 1) if ":" in action else action
 	if target != null and target.has_meta("house_item"): album_object = str(target.get_meta("house_item"))
 	GameState.note_object_tapped(album_object, world_id)
+	if action == "place:walk" and _life != null:
+		_life.open_gate()
 	if action == "place:sofa" and GameState.has_upgrade("sofa"):
 		GameState.set_sleeping(true, "sofa")
 	if target is Sprite2D and target.has_meta("project") and GameState.project_completed(target.get_meta("project")):
@@ -3371,7 +3469,7 @@ func _intro_blocked() -> bool:
 	if worlds != null and (worlds.call("is_traveling") or worlds.call("is_map_open")):
 		return true
 	# Janelas v2 (compras, menus do quintal/truques, lojas e painéis) também seguram a apresentação.
-	if PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
+	if PurchaseCard.current() != null or BuyBalloon.current() != null or PlayBox.current() != null or WalkBox.current() != null or BagPage.overlay() != null or FramePanel.current() != null or MarketStall.current() != null or MissionTalk.current() != null or PenScreen.current() != null:
 		return true
 	return AlbumScreen.is_open() or NotebookScreen.current() != null
 
@@ -3450,6 +3548,19 @@ func _show_whole_room() -> void:
 ## Volta animada ao enquadramento inicial (botão de centralizar e duplo toque).
 func recenter() -> void:
 	_tween_camera(_home_center, _home_zoom)
+
+
+## Para quem leva a câmera a um lugar e depois a devolve (a fonte de perto).
+func camera_center() -> Vector2:
+	return (size / 2.0 - _content.position) / _zoom
+
+
+func camera_zoom() -> float:
+	return _zoom
+
+
+func fly_to(center: Vector2, target_zoom: float, seconds: float) -> void:
+	_tween_camera(center, target_zoom, seconds)
 
 
 ## Muda o zoom mantendo fixo o ponto da sala sob `pivot` (coordenadas desta tela).
@@ -3569,6 +3680,20 @@ func _clamped_position(pos: Vector2, margin: float) -> Vector2:
 	return pos
 
 
+## Quanto o dedo pode puxar além da borda. Num mundo pintado de ponta a ponta (`zoom_cover`) é zero: passar da borda
+## mostraria a cor lisa que existe atrás do desenho.
+func _drag_margin() -> float:
+	return 0.0 if bool(_room.get("zoom_cover", false)) else OVERSCROLL
+
+
+## O desenho tampa a tela inteira? Então o que está atrás dele não precisa ser desenhado.
+func _covers_screen() -> bool:
+	if not bool(_room.get("zoom_cover", false)):
+		return false
+	var drawn := Rect2(_content.position + _background.position * _zoom, _background.size * _zoom)
+	return drawn.grow(0.01).encloses(Rect2(Vector2.ZERO, size))
+
+
 func _clamp_content(margin: float = 0.0) -> void:
 	_content.position = _clamped_position(_content.position, margin)
 
@@ -3595,7 +3720,7 @@ func _build_recenter_button() -> void:
 	_recenter.name = "RecenterButton"
 	_recenter.mouse_filter = Control.MOUSE_FILTER_STOP  # o botão do UiKit deixa o toque passar; aqui ele chegaria ao mapa
 	_recenter.visible = false
-	_recenter.z_index = 5
+	_recenter.z_index = 4
 	_recenter.anchor_left = 1.0
 	_recenter.anchor_right = 1.0
 	_recenter.anchor_top = 1.0
@@ -3730,6 +3855,9 @@ func _spawn_clouds(count: int, cloud_scale: float, alpha: float, speed_min: floa
 ## Fundo acompanha a câmera devagar: o horizonte e a paisagem andam `parallax` do que o mundo anda.
 func _layout_backdrop() -> void:
 	if not _has_backdrop or size.x <= 0.0:
+		return
+	$Backdrop.visible = not _covers_screen()
+	if not $Backdrop.visible:
 		return
 	var moved := _content.position - _home_position
 	var horizon := size.y * _horizon + moved.y * _parallax

@@ -5,6 +5,7 @@ extends PageCard
 
 const DIM := Color("a27a57")
 const SMALL: Array[int] = [13, 12]
+const EDGE := 6.5  # do nome até a borda do cartão
 
 var _paper := NinePatchRect.new()
 var _flower: Control
@@ -23,7 +24,7 @@ func _build() -> void:
 	_paper.size = (area + Vector2(16, 16)) * 3.0
 	inner.add_child(_paper)
 	picture = InkPic.new(inner)
-	_caption = HomeUi.text(inner, "", Rect2(4, area.y - 30.0, area.x - 8.0, 25), 13, INK, INK, 0, "Caption")
+	_caption = HomeUi.text(inner, "", Rect2(EDGE, area.y - 30.0, area.x - 2.0 * EDGE, 25), 13, INK, INK, 0, "Caption")
 	_selected_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_selected_mark)
 
@@ -51,17 +52,17 @@ func dress(content: Dictionary) -> void:
 	elif not is_equal_approx(float(before.get("part", 1.0)), part):
 		_ink_to(part)
 	if str(before.get("name", "")) != str(content.name) or before.get("part") != content.get("part"):
-		var words := HomeText.fit(_caption, str(content.name), area.x - 9.0, SMALL, 2)
+		var words := HomeText.fit(_caption, str(content.name), area.x - 2.0 * EDGE, SMALL, 2)
 		var two := int(words.lines) > 1
-		_caption.size = Vector2(area.x - 8.0, 30.0 if two else 18.0)
-		_caption.position = Vector2(4, area.y - (38.5 if two else 25.0))
+		_caption.size = Vector2(area.x - 2.0 * EDGE, 30.0 if two else 18.0)
+		_caption.position = Vector2(EDGE, area.y - (39.5 if two else 26.0))
 		_caption.theme = HomeUi.theme(_caption.theme.default_font_size, INK if part > 0.0 or bool(content.get("fresh", false)) else DIM)
 	_mark(bool(content.get("fresh", false)))
 
 
 func _seat(content: Dictionary) -> void:
-	var under := 27.0 if HomeText.fit(_caption, str(content.name), area.x - 9.0, SMALL, 2).lines < 2 else 38.0
-	var side := minf(area.x - 10.0, area.y - under - 4.0)
+	var under := 28.0 if HomeText.fit(_caption, str(content.name), area.x - 2.0 * EDGE, SMALL, 2).lines < 2 else 39.0
+	var side := minf(area.x - 16.0, area.y - under - 6.0)
 	var box := Rect2((area.x - side) / 2.0, (area.y - under - side) / 2.0 + 1.0, side, side)
 	if bool(content.get("dog", false)):  # quadro do truque: o Tiro enche o cartão
 		box = Rect2((area.x - side) / 2.0 - 6.0, 0, side + 12.0, side + 6.0)

@@ -1103,12 +1103,13 @@ func _levels_ui() -> void:
 	var menu: Control = walks_ui.call("build")
 	root.get_node("Events").emit_signal("sheet_requested", "Passeios", menu)
 	await frames(4)
+	menu.call("choose", "sunset_walk")
+	await frames(2)
 	var medal := main.find_child("LevelMedal_sunset_walk", true, false)
-	check(medal != null and int(medal.get_meta("level")) == 6 and int(medal.get_meta("band")) == 1, "o cartão do caminho mostra o medalhão do nível (prata no 6)")
-	check(medal != null and medal.custom_minimum_size.x >= 44.0, "o medalhão é um alvo de 44 px")
+	check(medal != null and int(medal.get_meta("level")) == 6 and int(medal.get_meta("band")) == 1, "o palco mostra o medalhão do nível (prata no 6)")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	await frames(2)
-	var panel: Control = level_ui.call("panel", "sunset_walk")
+	var panel: Control = walks_ui.call("detail_board", "sunset_walk")
 	root.add_child(panel)
 	await frames(3)
 	var rows := 0
@@ -1121,7 +1122,12 @@ func _levels_ui() -> void:
 				"done": done += 1
 				"current": current += 1
 	check(rows == 10 and done == 5 and current == 1, "o detalhe tem 10 degraus: 5 feitos e 1 atual (%d/%d/%d)" % [rows, done, current])
-	check(panel.find_child("LevelHow", true, false) != null and panel.find_child("LevelRecord", true, false) != null and panel.find_child("LevelCombo", true, false) != null, "como subir, recorde e combo no detalhe")
+	panel.call("_tap_level", 6)
+	await frames(2)
+	check(panel.find_child("LevelRecord", true, false) != null and panel.find_child("LevelCombo", true, false) != null, "tocar no nível atual mostra recorde e combo")
+	panel.call("_tap_level", 9)
+	await frames(2)
+	check(panel.find_child("LevelChange_9", true, false) != null, "tocar num nível da frente diz o que ele traz")
 	check(str(level_ui.call("change_line", 4)).contains("susto") and str(level_ui.call("change_line", 6)).contains("Aviso"), "o que muda sai dos dados (%s | %s)" % [level_ui.call("change_line", 4), level_ui.call("change_line", 6)])
 	check(int(level_ui.call("band", 3)) == 0 and int(level_ui.call("band", 7)) == 2 and int(level_ui.call("band", 10)) == 3, "faixas bronze, ouro e estrela")
 	panel.free()
@@ -1129,12 +1135,10 @@ func _levels_ui() -> void:
 	_runner_fresh(3)
 	state.get("progress").stats["leash_walk:park_lookout"] = 0
 	state.call("dev_add_courage", 120)
-	var lists: Dictionary = walks_ui.call("_lists")
-	check("park_lookout" not in lists.open and "park_lookout" not in lists.closed, "Mirante escondido antes da história")
+	var box: GDScript = load("res://scripts/ui/walk_box.gd")
+	check(str(box.call("lock_reason", "park_lookout")) != "", "Mirante fechado antes da história")
 	state.get("progress").stats["leash_walk:park_lookout"] = 1
-	lists = walks_ui.call("_lists")
-	check("park_lookout" in lists.open, "Mirante na lista depois do primeiro passeio junto")
-	check("forest_trail" not in lists.open, "a Trilha continua só na entrada própria")
+	check(str(box.call("lock_reason", "park_lookout")) == "", "Mirante aberto depois do primeiro passeio junto")
 	# Faixa de início com a novidade: nível 4 traz +1 susto, só na primeira vez no nível.
 	_runner_fresh(3)
 	state.get("progress").stats["leash_walk:sunset_walk"] = 1

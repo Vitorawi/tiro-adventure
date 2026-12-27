@@ -54,6 +54,8 @@ var _clip := Control.new()   # recorte da pessoa: nada aparece abaixo do balão
 var _sway_box := Control.new()
 var _person := TextureRect.new()
 var balloon := MissionBalloon.new()
+var shelf := MissionShelf.new()  # os pedidos de quem está no meio
+var _shelved := false            # a prateleira está posta: a pessoa senta atrás dela
 var _faces := MissionFaces.new()
 var road := MissionRoad.new()
 var _relay := Timer.new()
@@ -116,6 +118,8 @@ func _init() -> void:
 	_clip.add_child(_sway_box)
 	_dress(_person, _sway_box, "Person")
 	_person.visible = false
+	add_child(shelf)
+	shelf.picked.connect(_on_shelf)
 	add_child(balloon)
 	balloon.action.connect(_on_action)
 	balloon.turned.connect(func(direction: int) -> void: _turn(direction))
@@ -466,6 +470,7 @@ func _apply(data: Dictionary, mode: String = "") -> void:
 	var complete := int(walked.need) == 0
 	road.set_road(0 if complete else int(walked.chapter), int(walked.have), int(walked.need), bool(walked.box))
 	_sync_road()
+	_set_shelf(data, mid)
 	_set_mid(mid, art, mode == "enter")
 	# Quem vem voando da faixa chega primeiro: o balão sobe vazio e fala depois.
 	_set_balloon(view.content, "enter:150" if mode == "enter" and _flying else mode)
@@ -519,7 +524,7 @@ func _view(data: Dictionary) -> Dictionary:
 			{"name": "Novo!", "btn": "go", "btn_text": "Ir"})}
 	var entry := _find(data.requests, _sel)
 	if not entry.is_empty():
-		return _request_view(entry, data)
+		return _request_view(entry)
 	_sel = "rest"
 	return {"npc": "tiro", "mid": "tiro", "art": null, "content": _content_of("rest", "tiro", "Tudo feito por hoje!",
 		{"btn": "play", "btn_text": "Brincar"})}
@@ -563,9 +568,7 @@ func _prize_view(data: Dictionary) -> Dictionary:
 			entry = other
 	var npc := _owner(entry)
 	var title := str(entry.get("title", ""))
-	var cards := _cards(npc, data)
 	return _person_view(npc, _content_of(_sel, npc, title if title != "" else "Completou!", {"gold": true,
-		"index": cards.find(_sel) + 1, "total": cards.size(),
 		"prizes": QuestArt.prizes(entry.rewards, 1 if bool(entry.bone) else 0), "btn": "claim", "btn_text": "Pegar"}))
 
 
@@ -582,14 +585,13 @@ func _talking(entry: Dictionary) -> bool:
 	return str(entry.talk) != "" and (_replay == str(entry.key) or not GameState.progress.seen.has("talk:" + str(entry.key)))
 
 
-func _request_view(entry: Dictionary, data: Dictionary) -> Dictionary:
+func _request_view(entry: Dictionary) -> Dictionary:
 	var npc := str(entry.npc)
 	var key := str(entry.key)
 	_at[npc] = key
 	if str(entry.quest) != "" and not "quest:" + str(entry.quest) in _seen:
 		_seen.append("quest:" + str(entry.quest))
-	var cards := _cards(npc, data)
-	var extra := {"index": cards.find(key) + 1, "total": cards.size(), "clock": 1 if int(entry.clock) > 0 else 0}
+	var extra := {"clock": 1 if int(entry.clock) > 0 else 0}
 	if _talking(entry):
 		var pieces := QuestBoard.talk(str(entry.talk))
 		_piece = clampi(_piece, 0, pieces.size() - 1)
@@ -630,12 +632,8 @@ func _set_faces(data: Dictionary) -> void:
 		var icon: Texture2D = null
 		var clock := 0
 		if not entry.is_empty():
-			var done := 0
-			for row: Dictionary in entry.steps:
-				done += int(bool(row.done))
 			var now: Dictionary = entry.steps[_step_of(entry)]
-			var part := 0.0 if bool(now.done) else float(now.have) / float(now.need)
-			level = (done + part) / float(entry.steps.size())
+			level = _level_of(entry)
 			icon = QuestArt.icon("today") if entry.kind == "today" else QuestArt.goal(now.goal)
 			clock = 1 if int(entry.clock) > 0 else 0
 		ready[npc] = cards[0].begins_with("prize:") \
@@ -650,6 +648,52 @@ func _set_faces(data: Dictionary) -> void:
 		var hot := bool(ready[npc]) and _sel != "*" and npc != selected
 		if tile.hot != hot:
 			tile.set_hot(hot)
+
+
+## A prateleira só com dois pedidos ou mais; ela diz quantos são, então o balão fica sem setas e sem o "1/5".
+func _shelf_keys(data: Dictionary) -> Array[String]:
+	var cards := _cards(_npc, data)
+	return cards if cards.size() > 1 and _sel in cards else [] as Array[String]
+
+
+func _set_shelf(data: Dictionary, mid: String) -> void:
+	var list: Array[Dictionary] = []
+	for key: String in _shelf_keys(data):
+		if key.begins_with("prize:"):
+			list.append({"key": key, "icon": QuestArt.icon("coin"), "level": 1.0, "ready": true, "story": false})
+			continue
+		var entry := _find(data.requests, key)
+		list.append({"key": key, "icon": QuestArt.icon("today") if entry.kind == "today" else QuestArt.goal(entry.steps[_step_of(entry)].goal),
+			"level": _level_of(entry), "ready": bool(entry.give), "story": entry.kind == "story"})
+	shelf.set_requests(list, _sel)
+	balloon.show_tail(list.is_empty())  # com a prateleira, quem diz de onde vem a fala é o cartão aceso
+	var on := not list.is_empty()
+	if on == _shelved:
+		return
+	_shelved = on
+	# Outra pessoa vindo: quem sai desce de onde está, e o lugar novo vale para quem chega.
+	if mid == _mid and _person.visible:
+		_anim.stop(&"person")
+		_put_person()
+
+
+func _level_of(entry: Dictionary) -> float:
+	var done := 0
+	for row: Dictionary in entry.steps:
+		done += int(bool(row.done))
+	var now: Dictionary = entry.steps[_step_of(entry)]
+	var part := 0.0 if bool(now.done) else float(now.have) / float(now.need)
+	return (done + part) / float(entry.steps.size())
+
+
+## Tocar num cartão da prateleira: aquele pedido entra no balão, vindo do lado dele.
+func _on_shelf(key: String) -> void:
+	if key == _sel:
+		if bool(_content.get("chat", false)):
+			_on_more()
+		return
+	var cards := _cards(_npc, _read())
+	_select(key, "deal:%d" % (1 if cards.find(key) > cards.find(_sel) else -1))
 
 
 # --- O meio: pessoa, novidade ou Tiro -------------------------------------------------------------------------
@@ -727,6 +771,7 @@ func _arrive_person(delay: float = 0.0) -> void:
 ## Põe a textura de quem está no meio, já no lugar final.
 func _put_person() -> void:
 	_sinking = false
+	_sit()
 	var texture := _mid_art
 	_person.visible = texture != null and _mid != "tiro"
 	if not _person.visible:
@@ -799,6 +844,7 @@ func _tiro_at() -> Vector2:
 
 
 func _show_tiro() -> void:
+	_sit()
 	if _tiro == null:
 		_make_tiro()
 	_tiro.visible = true
@@ -1207,6 +1253,9 @@ func fold(flies: bool) -> void:
 func clear_middle(flies: bool = false) -> void:
 	_folded = true
 	balloon.leave()
+	shelf.leave()
+	balloon.show_tail(true)
+	_shelved = false
 	_faces.leave()
 	_set_rays(false)
 	if _mid == "tiro":
@@ -1278,7 +1327,7 @@ static func _dress(node: TextureRect, host: Control, node_name: String) -> void:
 func _place() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	_layout = MissionLayout.of(size)
+	_sit()
 	var x0: float = _layout.x0
 	for back: TextureRect in [_home, _soft]:
 		var native := back.texture.get_size()
@@ -1286,11 +1335,7 @@ func _place() -> void:
 		back.position = (size - shown) / 2.0
 		back.size = shown
 	_rays.position = Vector2(x0 - 100.0, float(_layout.ptop) - 400.0)
-	var box: Rect2 = _layout.person_box
-	_clip.position = box.position
-	_clip.size = box.size
-	_sway_box.size = box.size
-	_sway_box.pivot_offset = Vector2(180.0, box.size.y)
+	shelf.position = _layout.shelf
 	balloon.position = _layout.balloon
 	_faces.position = Vector2(x0, _layout.faces_y)
 	road.position = (_layout.road as Rect2).position
@@ -1299,6 +1344,16 @@ func _place() -> void:
 		_put_person()
 	if _tiro != null:
 		_tiro.position = _tiro_at()
+
+
+## O lugar da pessoa: atrás do balão ou, com a prateleira, atrás dela.
+func _sit() -> void:
+	_layout = MissionLayout.of(size, _shelved)
+	var box: Rect2 = _layout.person_box
+	_clip.position = box.position
+	_clip.size = box.size
+	_sway_box.size = box.size
+	_sway_box.pivot_offset = Vector2(180.0, box.size.y)
 
 
 ## Só trabalha com a tela à vista e algo balançando ou girando.

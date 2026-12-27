@@ -192,6 +192,7 @@ unidade da sala, vem de `tools/casa_iso_art.py` (`areas/house/casa/`). Teste: `h
 |---|---|---|
 | `zoom_cover_inset` `[cima, baixo]` | sala | Px de tela: no menor zoom (e no arrasto) a pintura só precisa cobrir a faixa entre o topo e a barra de abas; em cima sobra o céu da mesma cor. |
 | `scale` | objeto | Arte em alta resolução (0,5 nos móveis, 0,15 nos troféus). Âncoras de balões, alfinete, `sort_shift` (dado em unidades de sala) e "?" da receita acompanham a escala. |
+| `up_at` | objeto de depósito | Onde fica a seta verde de ampliar, quando no alto do desenho ela ficaria atrás de um botão da tela (geladeira da Casa). |
 | `busy_sprite` | estação | PNG do mesmo tamanho mostrado enquanto produz (`busy_frames` continua valendo). |
 | `busy_shake` | estação | Tremidinha de ±0,012 rad a 14 Hz em volta da base enquanto produz (parada com "Menos animação" e sala escondida). |
 | `busy_steam` `[x, y]` | estação | Fumacinha saindo desse ponto da sala, na frente do móvel e atrás dos balões. |
@@ -199,6 +200,16 @@ unidade da sala, vem de `tools/casa_iso_art.py` (`areas/house/casa/`). Teste: `h
 | `iso_figures` | sala | Bonecos ilustrados no lugar dos sprites; o passeio prefere a parte da sala que está na tela (4 em cada 5 vezes) e o filtro é sempre suave. |
 | `floor_squash` | sala | Quanto a tela achata a vertical do chão (0,577 na Casa; andar e folgas usam isso). |
 | `spots` | sala | Lugares de vida: `pos`, `do` (`sit`, `lie`, `nap`, `sniff`, `look`), `face`, `upgrade` opcional. |
+
+### Praça nova: campos novos da sala
+
+A Praça (`rooms/park.json`) é GERADA por `python3 -I tools/build_park.py`, junto com `data/park_life.json` (nunca edite à mão); a arte
+vem de `tools/praca_art.py`. Teste: `park_life_test`; fotos e filme: `tests/park_life_shots.gd`.
+
+| Campo | Onde | O que faz |
+|---|---|---|
+| `life` | sala | Nome do arquivo em `data/` com a parte viva (`Database.room_life`); a `RoomView` cria a `ParkLife` como filha do mundo, na mesma ordem de quem está na frente. |
+| `sprite_scale` | sala | Multiplica o tamanho de quem ainda usa sprite (Nina, Pipoca), sem mexer no Tiro. |
 
 ## Como criar um mundo novo (receita)
 
@@ -358,7 +369,7 @@ Toda missão deve ter um destino válido e acessível quando liberada: valide co
 ## Praça (Etapa 06)
 
 - Mundo `park` (`worlds.json`, entre `farm` e `village`; abre com `quests: ["main_2_order"]`, a primeira
-  encomenda). Sala `rooms/park.json` (fundo `areas/park/park.png`, `dog_scale` 0,5): zona `walk_gate`
+  encomenda). Sala `rooms/park.json` (hoje gerada, ver "Praça nova"): zona `walk_gate`
   (`place:walk`, etiqueta "Passeio") e pontos `dog_start`, `npc_nina`, `npc_dog_pipoca`, `walk_marker`.
 - `walk_marker` = onde o `WalkIndicator` (tempo / "Recolher") aparece; tocar nele ou no portão com o
   passeio pronto recolhe direto. O lugar `walk` usa o painel `walks` (`ProgressionUi.walks_panel`).

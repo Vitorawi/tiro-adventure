@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Um pedacinho da praça</title>
+<meta name="claude:search" content="Prévia tocável de um pedaço pequeno da Praça do jogo Tiro Adventure, ao pôr do sol: uma árvore amarela no vento, uma fonte com água que corre, um poste, um banco e o Tiro bebê andando. Arraste para olhar em volta e toque no chão, na árvore, na fonte ou no poste para a cena reagir.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+    background: #3b2440; font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #palco { position: fixed; inset: 0; display: grid; place-items: center; }
+  #cena { display: block; touch-action: none; outline: none; opacity: 0; transition: opacity 1.1s ease; }
+  #cena.pronta { opacity: 1; }
+  #cena:focus-visible { box-shadow: 0 0 0 3px #ffd98a inset; }
+  #dica {
+    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 0); max-width: calc(100% - 40px);
+    padding: 10px 18px; border-radius: 999px; background: rgba(255, 244, 222, .93); color: #5b3414;
+    font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; text-wrap: balance;
+    pointer-events: none; transition: opacity .6s ease, transform .6s ease; opacity: 0;
+  }
+  #dica.visivel { opacity: 1; }
+  #espera { position: fixed; inset: 0; display: grid; place-items: center; color: #ffe3b0; font-size: 16px; font-weight: 700; transition: opacity .5s; padding: 24px; text-align: center; }
+  #espera.fim { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="palco"><canvas id="cena" tabindex="0" role="img" aria-label="Praça ao pôr do sol com uma árvore amarela, uma fonte e o Tiro bebê. Toque para a cena reagir."></canvas></div>
+<div id="espera">Abrindo a praça…</div>
+<div id="dica"></div>
+<script src="arte.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>

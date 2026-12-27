@@ -1,10 +1,9 @@
 class_name BagBalloon
 extends Control
 ## O balão da coisa escolhida na Mochila (340×182, o mesmo das Missões): o nome e quantas tem na etiqueta, uma frase, as
-## bolinhas do que dá para fazer com ela, um botão só, as setas para a vizinha e o X. Serve também para "Ampliar" (a barra de
-## lugares ou os materiais no lugar das bolinhas). Só mostra: quem faz é a `BagPage`.
+## bolinhas do que dá para fazer com ela, um botão só, as setas para a vizinha e o X. Só mostra: quem faz é a `BagPage`.
 ##
-## Conteúdo: {name, count, acts: [as do `BagModel.acts`], note, arrows, bar: [de, para, cor] ou [], coin: preço ou -1}
+## Conteúdo: {name, count, acts: [as do `BagModel.acts`], note, arrows}
 
 signal chosen(index: int)
 signal action(index: int)
@@ -18,7 +17,6 @@ const PX := 52.0
 const LANE_PAD := 6.0
 const TEXTS: Array[int] = [23, 21, 19, 17]
 const LONG: Array[int] = [18, 17, 16, 15, 14]
-const RED := Color("b3341f")
 
 var content: Dictionary = {}
 var current := 0
@@ -29,9 +27,7 @@ var _text: Label
 var _lane := Control.new()
 var _rail := Control.new()
 var _sockets: Array[Button] = []
-var _bar := BagSpace.Bar.new()
 var _go: Button
-var _coin: TextureRect
 var _prev: Button
 var _next: Button
 var _close: Button
@@ -76,18 +72,11 @@ func _init() -> void:
 	_inside.add_child(_lane)
 	_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lane.add_child(_rail)
-	_bar.name = "PlacesBar"
-	_bar.position = Vector2(38.0, 70.0)
-	_bar.size = Vector2(264.0, 20.0)
-	_inside.add_child(_bar)
 	_go = _button("BagGo", Rect2(91.0, 114.0, 158.0, 56.0), _inside)
 	var go_art := MissionBalloon._picture(TextureRect.new(), _go, "Art")
 	go_art.size = _go.size
 	go_art.stretch_mode = TextureRect.STRETCH_SCALE
 	HomeUi.text(_go, "", Rect2(0.0, 0.0, 158.0, 53.0), 23, Color.WHITE, Color("8a3f00"), 3, "Caption")
-	_coin = MissionBalloon._picture(TextureRect.new(), _go, "Coin")
-	_coin.texture = load("res://assets/sprites/ui/missions/coin.png")
-	_coin.size = Vector2(29.0, 29.0)
 	_go.pressed.connect(func() -> void: action.emit(current))
 	_prev = _arrow("BagPrev", Vector2(20.0, 119.0), true)
 	_prev.pressed.connect(func() -> void: turned.emit(-1))
@@ -194,9 +183,8 @@ func choose(index: int, animate: bool = true) -> void:
 		art.texture = MissionBalloon.SLOT_NOW if on else MissionBalloon.SLOT
 		art.position = -Vector2.ONE * pad
 		art.size = Vector2.ONE * (PX + pad * 2.0)
-	if not bool(content.get("fixed", false)):
-		_say(str(act.text))
-		_dress(str(act.btn), bool(act.green), -1)
+	_say(str(act.text))
+	_dress(str(act.btn), bool(act.green))
 	if animate:
 		var y := _text.position.y
 		_anim.run(&"text", 170.0, func(p: float) -> void:
@@ -223,19 +211,12 @@ func recount(amount: int) -> void:
 		_tag.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.35, 0.7, 1.0], [1.0, 1.12, 0.97, 1.0], p)))
 
 
-## O botão treme: faltou moeda ou material.
-func refuse() -> void:
-	_anim.run(_go, 260.0, func(p: float) -> void:
-		_go.scale = Vector2.ONE
-		_go.position.x = 91.0 + float(HomeAnim.keys([0.0, 0.25, 0.5, 0.75, 1.0], [0.0, -7.0, 7.0, -5.0, 0.0], p)))
-
-
 func go_point() -> Vector2:
 	return _go.get_global_rect().get_center()
 
 
 func _say(text: String) -> void:
-	var alone: bool = (content.get("acts", []) as Array).is_empty() and (content.get("bar", []) as Array).is_empty()
+	var alone: bool = (content.get("acts", []) as Array).is_empty()
 	var one := HomeText.width_of(text, TEXTS[-1]) <= 306.0
 	if one and not alone:
 		HomeText.fit(_text, text, 306.0, TEXTS, 1)
@@ -248,20 +229,13 @@ func _say(text: String) -> void:
 		_text.size = Vector2(296.0, 40.0 if not alone else 84.0)
 
 
-func _dress(caption: String, green: bool, coin: int) -> void:
-	_go.visible = caption != "" or coin >= 0
+func _dress(caption: String, green: bool) -> void:
+	_go.visible = caption != ""
 	_go.scale = Vector2.ONE
 	(_go.get_node("Art") as TextureRect).texture = MissionBalloon.GO_GREEN if green else MissionBalloon.GO_ORANGE
 	var label := _go.get_node("Caption") as Label
 	label.theme = HomeUi.theme(23, Color.WHITE, Color("2f6a08") if green else Color("8a3f00"), 3)
-	label.text = caption if coin < 0 else str(coin)
-	_coin.visible = coin >= 0
-	label.position.x = 0.0
-	if coin >= 0:
-		var wide := HomeText.width_of(label.text, 23)
-		var left := (158.0 - (29.0 + 8.0 + wide)) / 2.0
-		_coin.position = Vector2(left, 11.0)
-		label.position.x = 18.5
+	label.text = caption
 	_go.set_meta("green", green)
 
 
@@ -281,24 +255,15 @@ func _put() -> void:
 		socket.position = Vector2(i * STEP + (LANE_PAD if _slide_max > 0.0 else (LANE.size.x - wide) / 2.0), 5.0)
 		_sockets.append(socket)
 	_place_rail()
-	var bar: Array = content.get("bar", [])
-	_bar.visible = not bar.is_empty() and acts.is_empty()
-	if _bar.visible:
-		_bar.places = int(bar[1])
-		_bar.free = int(bar[1]) - int(bar[0])
-		var whole := float(bar[0]) / float(bar[1])
-		_anim.run(&"places", 450.0, func(p: float) -> void:
-			_bar.parts = [["now", bar[2], whole * p]]
-			_bar.queue_redraw(), [0.3, 1.2, 0.5, 1.0], 260.0)
 	var arrows := bool(content.get("arrows", false))
 	_prev.visible = arrows
 	_next.visible = arrows
 	_put_tag()
 	current = 0
-	if bool(content.get("fixed", false)) or acts.is_empty():
+	if acts.is_empty():
 		_say(str(content.get("note", "")))
-		_dress(str(content.get("btn", "")), bool(content.get("green", false)), int(content.get("coin", -1)))
-	if not acts.is_empty() and not bool(content.get("fixed", false)):
+		_dress(str(content.get("btn", "")), bool(content.get("green", false)))
+	else:
 		choose(int(content.get("start", 0)), false)
 
 
@@ -351,13 +316,13 @@ func _socket(act: Dictionary, index: int) -> Button:
 	var inset := 5.0 if bool(act.get("face", false)) else 8.0
 	MissionBalloon._show_art(icon, act.icon, Rect2(inset, inset, PX - inset * 2.0, PX - inset * 2.0))
 	if str(act.get("pill", "")) != "":
-		var short := bool(act.get("short", false))
-		var pill := HomeUi.patch(socket, Rect2(), RED if short else Palette.WOOD_INK, 9)
+		var pill := HomeUi.patch(socket, Rect2(), Palette.WOOD_INK, 9)
 		pill.name = "Pill"
 		var wide := maxf(22.0, ceilf(HomeText.width_of(str(act.pill), 12)) + 12.0)
 		pill.size = Vector2(wide, 17.0)
 		pill.position = Vector2((PX - wide) / 2.0, PX - 11.0)
-		HomeUi.text(pill, str(act.pill), Rect2(0.0, 0.0, wide, 17.0), 12, Palette.WOOD_CREAM, Palette.WOOD_INK, 0, "Count")
+		var plus := str(act.pill) == "+"  # a fonte desenha baixo na linha, e o "+" mais ainda: sobe para o meio da pílula
+		HomeUi.text(pill, str(act.pill), Rect2(0.0, -4.5 if plus else -1.5, wide, 17.0), 15 if plus else 12, Palette.WOOD_CREAM, Palette.WOOD_INK, 0, "Count")
 	socket.pressed.connect(choose.bind(index))
 	return socket
 

@@ -6,7 +6,7 @@ import sys
 import hashlib
 from web_memory import patch_engine
 
-# Arte fora do principal: packs/*.pck (minijogos) e art/**/*.webp (fotos do álbum). Cada uma tem o seu cache, fora do
+# Arte fora do principal: packs/*.pck (minijogos) e art/** (fotos do álbum e a fonte de perto). Cada uma tem o seu cache, fora do
 # prefixo do Godot (a versão nova não o apaga). O nome tem o hash do conteúdo, então o que está no cache vale para
 # sempre; na ativação sai só o que este canal não usa mais (prod e /dev/ dividem a origem: cada um mexe apenas no
 # próprio caminho).
@@ -41,6 +41,35 @@ self.addEventListener('fetch', (event) => {
 '''
 
 
+def fountain(source, output):
+    """A fonte da Praça de perto (game/web/fonte): arquivos com o hash no nome, em art/fonte, e a lista dentro do fonte.js."""
+    folder = output / 'art' / 'fonte'
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+    names = {}
+
+    def put(path, text=None):
+        data = path.read_bytes() if text is None else text.encode('utf-8')
+        name = '%s.%s%s' % (path.stem, hashlib.sha256(data).hexdigest()[:8], path.suffix)
+        (folder / name).write_bytes(data)
+        names[path.name] = 'art/fonte/' + name
+
+    # Primeiro os desenhos, depois quem os cita: o hash de cada um muda junto com o que ele usa.
+    for path in sorted((source / 'fonte').glob('*.webp')):
+        put(path)
+    put(source / 'fonte' / 'cena.js')
+    for path in [source / 'fonte' / 'dados.js', source / 'fonte' / 'cena.html']:
+        text = path.read_text(encoding='utf-8')
+        for name, target in names.items():
+            text = text.replace('"%s"' % name, '"%s"' % target)
+        put(path, text)
+    script = (source / 'fonte.js').read_text(encoding='utf-8')
+    if 'const ARQUIVOS = {};' not in script:
+        raise RuntimeError('fonte.js mudou; revisar a lista de arquivos da fonte.')
+    (output / 'fonte.js').write_text(script.replace('const ARQUIVOS = {};', 'const ARQUIVOS = %s;' % json.dumps(names)), encoding='utf-8')
+
+
 def package(output):
     source = Path(__file__).resolve().parents[1] / 'game' / 'web'
     output = Path(output)
@@ -57,18 +86,19 @@ def package(output):
     shutil.copytree(source / 'loading', output / 'loading', dirs_exist_ok=True)
     shutil.copy2(source / 'loading.js', output / 'loading.js')
     shutil.copy2(source / 'packs.js', output / 'packs.js')
+    fountain(source, output)
     worker = output / 'index.service.worker.js'
     text = worker.read_text(encoding='utf-8')
     text = text.replace('"index.js"', json.dumps(engine_url))
     marker = '// Tiro loading assets\n'
     if marker not in text:
-        files = ['loading.js', 'packs.js'] + ['loading/' + p.name for p in sorted((source / 'loading').glob('*.webp'))]
+        files = ['loading.js', 'packs.js', 'fonte.js'] + ['loading/' + p.name for p in sorted((source / 'loading').glob('*.webp'))]
         hook = 'const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);'
         if hook not in text:
             raise RuntimeError('Template de service worker mudou; revisar integração do loading.')
         text = text.replace(hook, marker + 'CACHED_FILES.push(...' + json.dumps(files) + ');\n' + hook)
     for kind, folder, pattern, tool in [('packs', 'packs', '*.pck', 'build_packs.py'),
-                                        ('art', 'art', '*.webp', 'build_album_art.py')]:
+                                        ('art', 'art', '*.*', 'build_album_art.py')]:
         if '// Tiro art %s\n' % kind in text:
             continue
         found = sorted(p.relative_to(output).as_posix() for p in (output / folder).rglob(pattern))

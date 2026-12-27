@@ -31,8 +31,79 @@ static func of(id: String) -> Dictionary:
 		reason = GameState.upgrade_error(id)
 		if reason != "":
 			state = "locked"
+	var steps := levels(id)
+	var verb := "Ampliar" if not steps.is_empty() else str(data.get("verb", "Construir" if data.has("materials") else "Comprar"))
 	return {"id": id, "name": str(data.get("name", "")), "say": say(id), "state": state, "reason": reason,
-		"verb": str(data.get("verb", "Construir" if data.has("materials") else "Comprar")), "cost": cost, "needs": needs, "gains": gains(id)}
+		"verb": verb, "cost": cost, "needs": needs, "gains": gains(id), "levels": steps}
+
+
+## Tudo o que se amplia, contado do mesmo jeito: a construção é o nível 1 e cada ampliação é mais um. {} = `id` não é ampliação
+## (ou a construção ainda não é da pessoa).
+## {title, owned, ids, icons, marks: o número embaixo de cada nível, says: a frase de cada nível, won: a de quem acabou de subir}.
+static func levels(id: String) -> Dictionary:
+	var chain := _chain(id)
+	if chain.is_empty() or id not in chain.ids or id == chain.ids[0] or not GameState.has_upgrade(chain.ids[0]):
+		return {}
+	var ids: Array[String] = chain.ids
+	var owned := 1
+	while owned < ids.size() and GameState.has_upgrade(ids[owned]):
+		owned += 1
+	var result := {"title": chain.title, "owned": owned, "ids": ids, "icons": [], "marks": [], "says": []}
+	for i in ids.size():
+		var amount := int((chain.values as Array)[i]) if chain.has("values") else 0
+		result.icons.append(chain.icon if chain.has("icon") else _small(ids[i]))
+		result.marks.append(str(amount) if amount > 0 else str(i + 1))
+		result.says.append("Nível %d: %s" % [i + 1, str(chain.word) % amount] if amount > 0 else (say(ids[i]) if i > 0 else str(chain.title)))
+	var next := ids.find(id)
+	result["won"] = "Nível máximo!" if next == ids.size() - 1 else ("Agora " + str(chain.word) % int(chain.values[next]) + "!" if chain.has("values") else "Subiu de nível!")
+	return result
+
+
+## O próximo nível de tudo o que a pessoa já tem, quando a história já deixa ampliar.
+static func next_levels() -> Array[String]:
+	var result: Array[String] = []
+	for id: String in Database.progression.upgrades:
+		if GameState.has_upgrade(id):
+			continue
+		var data := levels(id)
+		if not data.is_empty() and data.ids[data.owned] == id and GameState.requirement_error(Database.progression.upgrades[id].get("requirements", {})) == "":
+			result.append(id)
+	return result
+
+
+## {ids, title, values, word} da família de ampliações de `id`.
+static func _chain(id: String) -> Dictionary:
+	var ids: Array[String] = []
+	var values: Array[int] = []
+	for depot: String in Database.progression.storage:
+		var data: Dictionary = Database.progression.storage[depot]
+		if id != str(data.building) and id not in data.levels:
+			continue
+		ids.append(str(data.building))
+		values.append(int(data.base))
+		for step: String in data.levels:
+			ids.append(step)
+			values.append(values[-1] + int(Database.progression.upgrades[step].storage_capacity))
+		var floor_value := GameState.storage_floor(depot)
+		values.assign(values.map(func(value: int) -> int: return maxi(value, floor_value)))
+		return {"ids": ids, "title": str(data.name), "values": values, "word": "cabem %d"}
+	for station: String in Database.stations:
+		var data: Dictionary = Database.stations[station]
+		for key: String in ["slot_upgrades", "capacity_upgrades"]:
+			var steps := data.get(key, {}) as Dictionary
+			if not steps.has(id):
+				continue
+			ids.append(str(data.get("upgrade", station)))
+			values.append(int(data.slots if key == "slot_upgrades" else data.animal_capacity))
+			for step: String in steps:
+				ids.append(step)
+				values.append(values[-1] + int(steps[step]))
+			return {"ids": ids, "title": str(data.name), "values": values, "word": "%d na fila" if key == "slot_upgrades" else "cabem %d"}
+	for chain: Dictionary in Database.buy.get("chains", []):
+		if id in chain.ids:
+			ids.assign(chain.ids)
+			return {"ids": ids, "title": str(chain.title)}
+	return {}
 
 
 ## Uma roupa ("wear:<id>") ou um pacote ("pack:<id>") de loja.
@@ -43,7 +114,7 @@ static func _goods(offer: String) -> Dictionary:
 	var data: Dictionary = Database.collections[id] if kind == "wear" else GameState.shop_pack(id)
 	var cost := int(data.get("price", 0))
 	var result := {"id": offer, "name": str(data.name), "say": str(words.get("say", "")), "state": "ready", "reason": "",
-		"verb": "Comprar", "cost": cost, "needs": [_need("coins", "", QuestArt.icon("coin"), GameState.coins, cost)], "gains": []}
+		"verb": "Comprar", "cost": cost, "needs": [_need("coins", "", QuestArt.icon("coin"), GameState.coins, cost)], "gains": [], "levels": {}}
 	if kind == "wear":
 		if GameState.progress.collection.has(id):
 			var on: bool = GameState.progress.equipped.get(str(data.slot), "") == id
@@ -156,16 +227,16 @@ static func gains(id: String) -> Array[Dictionary]:
 	if not result.is_empty():
 		return result
 	var space := GameState.storage_upgrade_preview(id)
+	if not space.is_empty() and base_of(id) != id:
+		return [_gain(_small(id), "+%d" % (int(space.to) - int(space.from)), "")]
 	if not space.is_empty():
 		return [_gain(_small(id), "%d → %d" % [int(space.from), int(space.to)], "")]
 	for station: String in Database.stations:
 		var data: Dictionary = Database.stations[station]
 		if data.get("slot_upgrades", {}).has(id):
-			var slots := GameState.station_slots(station)
-			return [_gain(_small(id), "%d → %d" % [slots, slots + int(data.slot_upgrades[id])], "")]
+			return [_gain(_small(id), "+%d" % int(data.slot_upgrades[id]), "")]
 		if data.get("capacity_upgrades", {}).has(id):
-			var room := GameState.animal_capacity(station)
-			return [_gain(_small(id), "%d → %d" % [room, room + int(data.capacity_upgrades[id])], "")]
+			return [_gain(_small(id), "+%d" % int(data.capacity_upgrades[id]), "")]
 		if id == station or str(data.get("upgrade", "")) == id:
 			return _made_at(station)
 	return result

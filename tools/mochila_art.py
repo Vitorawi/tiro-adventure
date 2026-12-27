@@ -3,10 +3,10 @@
 Fontes geradas no Figma (arquivo "Tiro Adventure — Mochila", gpt-image-2.5-sunburst) em tools/art/mochila/fonte/:
   geladeira, silo, armazem, bau, mochila .png   cada depósito aberto, visto de frente, vazio
   prateleiras.png                               uma prateleira por depósito
-  itens_1..3.png                                os itens que ainda eram pixel (grade 4x4, fundo branco)
-Os outros itens saem de folhas que já existiam (fase1, horta, pesca).
+  itens_1..3.png                                os itens que ainda eram pixel (grade 4x4, fundo branco): os originais
+  alta_*.webp                                   todos os itens em alta, já recortados (é daqui que eles saem)
 
-Saída em game/assets/sprites/ui/bag/: depot_<id>.png (2x), shelf_<id>.png (2x), item_<id>.png (até 240 px) e a tabela
+Saída em game/assets/sprites/ui/bag/: depot_<id>.png (2x), shelf_<id>.png (2x), item_<id>.png (até 320 px) e a tabela
 game/data/bag_art.json (cor de cada item na barra e quanto de cada desenho é abertura).
 
 Uso: py -X utf8 -I tools/mochila_art.py [depositos] [prateleiras] [itens]    (sem argumento: tudo)
@@ -40,24 +40,30 @@ DEPOT_SCALE = 2
 SHELVES = {"fridge": (15, 72, 1010, 206), "silo": (15, 222, 1010, 396), "warehouse": (15, 416, 1010, 578),
            "chest": (15, 598, 1010, 758), "special": (15, 782, 1010, 946)}
 SHELF_W = 332 * 2  # o dobro do tamanho na tela, como os lugares
-ITEM_PX = 240
+ITEM_PX = 320  # o destaque da Mochila tem uns 350 px de verdade no iPhone
 
-NEW = {
-    "itens_1": ["iron_band", "copper", "crystal", "brick", "fishing_line", "crate", "stool", "birdhouse", "garden_fence", "fabric",
-                "treat_box", "accessory_set", "hardwood", "braided_toy", "picnic_pack", "lambari_crunch"],
-    "itens_2": ["old_horseshoe", "hen_feather", "grandma_button", "old_coin", "lost_ball", "milk_tooth", "bone_keychain", "shiny_pebble",
-                "dog_tag", "marble", "old_ticket", "silver_spoon", "pocket_watch", "pinecone", "creek_shell", "owl_feather"],
-    "itens_3": ["fossil", "map_piece", "stick", "ribbon", "wildflower", "color_button", "yarn", "smooth_pebble", "river_shell", "wild_mint",
-                "bird_feather", "golden_leaf", "moon_pebble", "stick_chew", "lantern", "herb_fish"],
+# Itens em alta: folhas de quadradinhos de 400 px, na ordem dos nomes (colunas, nomes). Vieram dos recortes antigos (itens_1..3,
+# fase1, horta, pesca, comidas), ampliados 4x no Scenario (recraft-crisp-upscale) porque estouravam na tela do celular.
+CELL = 400
+HIGH = {
+    "alta_comidas": (5, ["dog_food", "carrot_snack", "bed_gift", "vegetable_soup", "apple_biscuit", "cheese", "strawberry_pop", "strawberry_juice",
+      "sweet_potato_chips", "mint_snack", "blueberry_treat", "frozen_carrot", "puppy_mash", "corn_crunch", "growth_kibble",
+      "egg_scramble", "cheese_bites", "milk_porridge", "birthday_cake"]),
+    "alta_coisas_1": (7, ["bolt", "iron_band", "carrot", "pumpkin", "potato", "stove_gift", "wood", "stone", "copper", "crystal", "plank", "brick",
+      "fishing_line", "crate", "stool", "birdhouse", "garden_fence", "fiber", "fabric", "apple", "herbs", "treat_box", "accessory_set",
+      "wheat", "corn", "egg", "milk", "flour", "hardwood", "strawberry", "blueberry", "sweet_potato", "old_horseshoe", "hen_feather",
+      "grandma_button", "old_coin", "lost_ball", "milk_tooth", "bone_keychain", "shiny_pebble", "dog_tag", "marble", "old_ticket"]),
+    "alta_coisas_2": (7, ["silver_spoon", "pocket_watch", "pinecone", "creek_shell", "owl_feather", "fossil", "stick", "ribbon", "wildflower", "color_button",
+      "yarn", "smooth_pebble", "river_shell", "wild_mint", "bird_feather", "golden_leaf", "moon_pebble", "braided_toy", "picnic_pack",
+      "fish_mash", "fish_stew", "lambari_crunch", "squeaky_ball", "herb_shampoo", "chew_ring", "stick_chew", "soft_brush",
+      "courage_medal", "basic_brush", "golden_worm", "golden_stew", "bait_worm", "bait_dough", "bait_lure", "herb_fish", "zucchini",
+      "oat", "rice", "banana", "watermelon", "lantern", "first_leash"]),
 }
-HOLES = {"iron_band", "bone_keychain", "dog_tag", "stool", "picnic_pack", "lantern", "garden_fence", "pocket_watch", "ribbon", "wildflower"}
-FASE1 = {
-    "folha_1": ["", "", "", "", "", "", "", "", "", "", "courage_medal", "soft_brush", "", "", "", ""],
-    "folha_2": ["", "", "basic_brush", "squeaky_ball", "", "", "", "first_leash"] + [""] * 8,
-    "folha_3": ["egg", "milk", "", "", "", "", "", "fish_mash", "fish_stew", "golden_stew", "chew_ring", "herb_shampoo", "wood", "stone", "fiber", "plank"],
-    "folha_4": ["stove_gift", "@fridge", "", "", "", "", "@silo", "@chest", "@warehouse", "", "", "bolt", "", "", "@special", ""],
-    "folha_6": ["", "potato", "apple", "zucchini", "oat", "rice", "banana", "watermelon", "flour"] + [""] * 7,
-}
+# Desenhos que outras telas novas já tinham, tirados das folhas delas: os do Caderno (tools/caderno_art.py) e dois da banca
+# (tools/banca_art.py: folha e lugar na grade de 4x4).
+NOTEBOOK = ["map_piece_1", "map_piece_2", "map_piece_3", "map_piece_4", "carrot_seed", "week_bed_cloth", "week_lunchbox"]
+STALL = {"pumpkin_seed": ("itens_3", 14), "puppy_shampoo": ("itens_4", 4)}
+DEPOT_ICONS = {1: "fridge", 6: "silo", 7: "chest", 8: "warehouse", 14: "special"}  # lugar de cada depósito em pé na folha_4 da fase1
 
 
 def tool(name: str):
@@ -65,23 +71,6 @@ def tool(name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def punch(piece: Image.Image) -> Image.Image:
-    """Abre os furos brancos de dentro da peça (argola, vão da cerca, alça)."""
-    solid = Image.new("RGB", piece.size, (0, 0, 0))
-    solid.paste(piece, (0, 0), piece.getchannel("A"))
-    r, g, b = ImageChops.invert(solid).split()
-    dist = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: min(v, 254))
-    px = dist.load()
-    for y in range(0, dist.height, 3):
-        for x in range(0, dist.width - 6, 3):
-            if px[x, y] <= 5 and px[x + 3, y] <= 5 and px[x + 6, y] <= 5:
-                ImageDraw.floodfill(dist, (x, y), 255, thresh=26)
-    hole = dist.point(lambda v: 255 if v == 255 else 0)
-    result = piece.copy()
-    result.putalpha(ImageChops.subtract(piece.getchannel("A"), hole))
-    return result
 
 
 def cut(image: Image.Image, limit: int = 30) -> tuple:
@@ -203,41 +192,49 @@ def item(name: str, image: Image.Image, table: dict) -> None:
     table["items"][name] = {"size": list(image.size), "color": main_color(image)}
 
 
+def solid(image: Image.Image) -> Image.Image:
+    """Sem a sombra do chão: na prateleira quem faz a sombra é a tela."""
+    image = image.convert("RGBA")
+    image.putalpha(image.getchannel("A").point(lambda v: max(0, min(255, (v - 150) * 5 // 2))))
+    return image
+
+
 def items(table: dict) -> None:
-    fase1 = tool("fase1_art")
-    for file, names in NEW.items():
-        sheet = Image.open(SRC / f"{file}.png")
-        clean, (x, y) = cut(sheet, 26)
-        whole = Image.new("RGBA", sheet.size, (0, 0, 0, 0))
-        whole.paste(clean, (x, y))
-        for name, piece in zip(names, fase1.pieces_by_cell(whole)):
-            item(name, punch(piece) if name in HOLES else piece, table)
-    for file, names in FASE1.items():
-        pieces = fase1.pieces_by_cell(Image.open(ROOT / f"tools/art/fase1/fonte/{file}.png").convert("RGBA"))
-        for name, piece in zip(names, pieces):
-            if name.startswith("@"):  # o depósito em pé, para a faixa e o cartão
-                k = 200 / max(piece.size)
-                save(piece.resize((round(piece.width * k), round(piece.height * k)), Image.LANCZOS), "icon_" + name[1:])
-            elif name:
-                item(name, piece, table)
-    for path in sorted((SPR / "ui/horta").glob("v_*.png")):
-        item(path.stem[2:], Image.open(path), table)
-    for name in ("bait_worm", "bait_dough", "bait_lure", "golden_worm"):
-        item(name, Image.open(SPR / f"ui/lake/{name}.png"), table)
+    table["items"] = {}
+    table.pop("same", None)
+    pieces = tool("fase1_art").pieces_by_cell(Image.open(ROOT / "tools/art/fase1/fonte/folha_4.png").convert("RGBA"))
+    for at, name in DEPOT_ICONS.items():  # o depósito em pé, para a faixa e o cartão
+        k = 200 / max(pieces[at].size)
+        save(pieces[at].resize((round(pieces[at].width * k), round(pieces[at].height * k)), Image.LANCZOS), "icon_" + name)
+    for file, (columns, names) in HIGH.items():
+        sheet = Image.open(SRC / f"{file}.webp").convert("RGBA")
+        for at, name in enumerate(names):
+            x, y = at % columns * CELL, at // columns * CELL
+            item(name, sheet.crop((x, y, x + CELL, y + CELL)), table)
+    house = tool("casa_iso_art")
+    sheet, cell = house.PIECES["dog_bed"][:2]
+    item("bed_gift", solid(house.cut(Image.open(house.SRC / sheet), cell)), table)  # a caminha da Casa
+    notebook, stall = tool("caderno_art"), tool("banca_art")
+    cells = notebook.pedacos("faltavam.webp", 4, 4)
+    for at, name in enumerate(NOTEBOOK):
+        item(name, cells[(at % 4, at // 4)], table)
+    for name, (sheet, at) in STALL.items():
+        x, y = at % 4 * 256, at // 4 * 256
+        near = (max(0, x - 8), max(0, y - 8), min(1024, x + 264), min(1024, y + 264))  # o desenho passa um pouco da casa dele
+        art = stall.sem_branco(stall.abre(sheet, "RGB"), stall.VAOS[sheet]) if sheet in stall.VAOS else stall.limpa(stall.abre(sheet))
+        item(name, stall.maior(art.crop(near)), table)
     items_json = json.loads((ROOT / "game/data/items.json").read_text(encoding="utf8"))
-    for name in items_json:  # o que já é ilustrado e grande o bastante: só a cor
+    for name in items_json:
+        lake = SPR / f"ui/lake/{name}.png"
         if name in table["items"]:
             continue
-        lake = SPR / f"ui/lake/{name}.png"
-        if name.startswith("fish_") and lake.is_file():
+        if name.startswith("fish_") and lake.is_file():  # cópia: a arte da lagoa só chega ao celular quando a pessoa pesca
             item(name, Image.open(lake), table)
-            continue
-        for path in (SPR / f"ui/home/food_{name}.png", ROOT / str(items_json[name].get("icon", "")).replace("res://", "game/")):
-            if path.is_file():
-                art = Image.open(path).convert("RGBA")
-                box = art.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox() or (0, 0, *art.size)
-                table["items"][name] = {"color": main_color(art), "trim": [box[0], box[1], box[2] - box[0], box[3] - box[1]]}
-                break
+        else:  # montado por peças (DishArt): só a cor
+            for path in (SPR / f"ui/home/food_{name}.png", ROOT / str(items_json[name].get("icon", "")).replace("res://", "game/")):
+                if path.is_file():
+                    table["items"][name] = {"color": main_color(Image.open(path))}
+                    break
     print(len(table["items"]), "itens")
 
 

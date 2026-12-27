@@ -157,6 +157,7 @@ func _ready() -> void:
 	_build_tasks_badge()
 	_refresh_guide()
 	Events.moment_gained.connect(_on_moment_gained)
+	Events.recipe_title_up.connect(_recipe_title_notice)
 	var row2_timer := Timer.new()
 	row2_timer.wait_time = 0.2
 	row2_timer.autostart = true
@@ -416,12 +417,16 @@ func notice_bottom(height: float) -> float:
 		limit = minf(limit, seeds.screen_top() - 6.0)
 	if PlayBox.current() != null:
 		limit = minf(limit, PlayBox.current().screen_top() - 6.0)
+	if WalkBox.current() != null:
+		limit = minf(limit, WalkBox.current().screen_top() - 6.0)
 	# O balão "Mais um canteiro" aberto também empurra o aviso para cima.
 	for room: Node in get_tree().get_nodes_in_group("room_views"):
 		if room is RoomView and room.is_visible_in_tree() and room.farm_hands() != null:
 			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
 	if PenScreen.current() != null:
 		limit = minf(limit, PenScreen.current().notice_limit())
+	if RecipeBookPanel.current() != null:
+		return RecipeBookPanel.current().notice_line()
 	var kitchen := CookPanel.current() as KitchenPanel
 	if kitchen != null:
 		return kitchen.notice_line()  # sobre a fileira de tipos: a fila e o cartão da receita ficam à vista
@@ -683,6 +688,7 @@ func close_panels() -> void:
 	BagPage.close_overlay(true)
 	BuyBalloon.close_current(true)
 	PlayBox.close_current(true)
+	WalkBox.close_current(true)
 	MarketStall.close_current(true)
 	AlbumScreen.close()
 
@@ -1006,6 +1012,24 @@ func _chef_notice(level: int) -> void:
 		ActionTray.close_current(true)
 		CookPanel.close_current(true)
 		RecipeBookUi.open_kitchen("skills"), {"tag": "Cozinheiro %d" % (level + 1), "btn_text": "Ver"})
+
+
+## O Livro abriu: o aviso de título dá lugar à festa de lá.
+func recipe_book_opened() -> void:
+	_notice.drop("Título novo")
+
+
+## Título novo num tipo de prato: a festa é no Livro. Com ele aberto, não precisa de aviso.
+func _recipe_title_notice(type_id: String, level: int) -> void:
+	# A cozinha ainda está mostrando o prato novo: o título espera a vez dele.
+	await get_tree().process_frame
+	while is_inside_tree() and CookPanel.current() is KitchenPanel and (CookPanel.current() as KitchenPanel).cooking():
+		await get_tree().process_frame
+	if RecipeBookPanel.current() != null:
+		return
+	_notice.notify("gold", "%s %s!" % [RecipeTitles.names()[level - 1], RecipeTitles.of(type_id).of], BookSpread.bowl_art(type_id, level),
+		func() -> void: RecipeBookUi.open(type_id), {"tag": "Título novo", "btn_text": "Ver"})
+
 
 func _on_moment_gained(pillar: String, _source: String) -> void:
 	if not Database.growth.pillars.has(pillar): return

@@ -113,12 +113,12 @@ func _ready() -> void:
 
 func _build_figure() -> void:
 	if friend_id != "":
-		if not friend_visit:
+		if not IsoFriend.HEIGHTS.has(friend_id):
 			return
 		_figure = IsoFriend.new()
 		add_child(_figure)
 		_figure.call("setup", friend_id)
-		_figure_height = float(_figure.call("height"))
+		_figure_height = float(_figure.call("height")) * scale.y / RoomView.HOME_SCALE
 	else:
 		var spec: Dictionary = Database.npcs.get(npc_id, {}).get("iso", {})
 		var body := str(spec.get("body", ""))
@@ -132,7 +132,7 @@ func _build_figure() -> void:
 		_speed = _stroll
 		add_child(_figure)
 		_figure.call("setup", body)
-		_figure_height = float(spec.height)
+		_figure_height = float(spec.height) * scale.y / RoomView.HOME_SCALE
 	_figure.set("floor_squash", room.floor_squash())
 	_figure.call("set_height", _figure_height / maxf(scale.y, 0.01))
 	_figure.call("advance", 0.0)
@@ -142,7 +142,7 @@ func _build_figure() -> void:
 func body_size() -> Vector2:
 	if _figure != null:
 		return Vector2(_figure_height * (DOG_WIDE if friend_id != "" else PERSON_WIDE), _figure_height)
-	return SPRITE_BODY * scale.x / 1.35
+	return SPRITE_BODY * scale.x / RoomView.HOME_SCALE
 
 
 func _crown_target() -> Vector2:

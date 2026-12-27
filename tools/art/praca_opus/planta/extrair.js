@@ -1,0 +1,3 @@
+const fs=require('fs'),vm=require('vm');
+for(const [f,n] of [['arte_ipe.js','IPE'],['arte_jardim.js','JARDIM'],['arte_fonte.js','FONTE_ARTE'],['arte_paisagem.js','PAISAGEM']]){const c={};vm.createContext(c);vm.runInContext(fs.readFileSync(f,'utf8')+`;globalThis.o=${n}`,c);const o=c.o;console.log(n);for(const k in o)console.log(' ',k,typeof o[k]==='string'?o[k].slice(0,24)+' '+o[k].length:JSON.stringify(o[k]).slice(0,2600));
+ for(const k in o) if(typeof o[k]==='string'&&o[k].startsWith('data:')){fs.writeFileSync('/tmp/pk/src_'+n+'_'+k+'.webp',Buffer.from(o[k].split(',')[1],'base64'))} else if(typeof o[k]==='object') fs.writeFileSync('/tmp/pk/src_'+n+'_'+k+'.json',JSON.stringify(o[k]))}

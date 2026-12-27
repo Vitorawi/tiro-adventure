@@ -126,9 +126,6 @@ func _run() -> void:
 	state.call("dev_content_day", 16)
 	load("res://scripts/ui/recipe_book_ui.gd").call("open", "")
 	await create_timer(0.8).timeout
-	var grid := main.find_child("BookGrid", true, false)
-	if grid != null and grid.get("scroll") != null:
-		grid.get("scroll").call("move_to", 100000.0)
 	await _plain("f_livro_do_curral")
 	(root.get_node("Events") as Node).emit_signal("sheet_close_requested")
 	load("res://scripts/ui/recipe_book_ui.gd").call("close_current")

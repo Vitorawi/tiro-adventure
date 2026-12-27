@@ -5,7 +5,7 @@ extends Control
 const POSES: Array[String] = ["look", "blink", "read", "happy", "wow", "think", "laugh", "point"]
 const RATIO := 273.0 / 330.0
 ## Onde cada roupa fica, na largura dele: [meio x, meio y, tamanho, giro].
-const WEAR := {"head": [0.50, 0.135, 0.40, -6.0], "neck": [0.44, 0.665, 0.27, 0.0], "body": [0.46, 0.70, 0.34, 0.0]}
+const WEAR := {"head": [0.50, 0.135, 0.40, -6.0], "neck": [0.44, 0.665, 0.27, 0.0], "body": [0.45, 0.68, 0.29, 0.0]}
 const WEAR_OF := {"star_glasses": [0.505, 0.385, 0.40, 0.0], "flower_clip": [0.505, 0.385, 0.38, 0.0], "yellow_bow": [0.30, 0.235, 0.27, -20.0],
 	"plaid_bow": [0.30, 0.235, 0.27, -20.0], "topknot_bow": [0.5, 0.12, 0.26, 0.0]}
 
@@ -95,13 +95,16 @@ func _process(delta: float) -> void:
 
 # --- Roupas -------------------------------------------------------------------------------------
 
-## Veste o que ele está usando no jogo. `hide_id` fica escondida até chegar voando.
+## Veste o que ele está usando no jogo. `hide_id` fica escondida até chegar voando. No peito cabe
+## uma coisa só: a que acabou de vestir ou, sem ela, a do pescoço (juntas, viravam um montinho).
 func dress(hide_id: String = "") -> void:
 	for slot: String in _worn:
 		(_worn[slot] as Control).queue_free()
 	_worn.clear()
-	for slot: String in ["body", "neck", "head"]:
-		var id := str(GameState.progress.equipped.get(slot, ""))
+	var worn: Dictionary = GameState.progress.equipped
+	var chest := "body" if str(worn.get("neck", "")) == "" or (hide_id != "" and hide_id == str(worn.get("body", ""))) else "neck"
+	for slot: String in [chest, "head"]:
+		var id := str(worn.get(slot, ""))
 		var texture := NotebookModel.picture("#" + id) if id != "" and Database.collections.has(id) else null
 		if texture == null:
 			continue
