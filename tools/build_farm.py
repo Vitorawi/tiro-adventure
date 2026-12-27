@@ -15,7 +15,7 @@ import math
 import struct
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 PLANTA = ROOT / "tools/art/sitio_opus/planta"
@@ -561,7 +561,37 @@ def sort_pieces():
 
 
 BAND = 140
+STRIP = 190  # largura dos pedaços de cada faixa: o que está fora da tela não se desenha
 FLOATS = 16
+
+
+CELL = 25  # lado dos quadradinhos do chão, igual ao da FarmLand
+
+
+def ground_cells():
+    """Que chão tem cada quadradinho: "g" = só grama (o efeito leve), "m" = tem terra ou o gramado aparado da horta e
+    "." = todo debaixo do rio, que nem se desenha."""
+    paint = Image.open(GAME / "assets/sprites/areas/farm/sitio/chao.webp").getchannel("A")
+    paint = paint.filter(ImageFilter.MaxFilter(5)).resize(SIZE)  # quanto de terra tem ali: a partir de 121 ela aparece
+    water = Image.new("L", SIZE)
+    shores = [[], []]
+    for x, z, along, across, half in plan["river"]:
+        for side, sign in enumerate((-1, 1)):
+            shores[side].append(room(x + sign * across * half, z - sign * along * half))
+    ImageDraw.Draw(water).polygon([*shores[0], *reversed(shores[1])], fill=255)
+    water = water.filter(ImageFilter.MinFilter(7))
+    rows = []
+    for top in range(0, SIZE[1], CELL):
+        row = ""
+        for left in range(0, SIZE[0], CELL):
+            box = (left, top, min(left + CELL, SIZE[0]), min(top + CELL, SIZE[1]))
+            mown = any(abs(x - LAWN[0]) / LAWN[2] + abs(y - LAWN[1]) / LAWN[3] < 1.1 for x in (box[0], box[2]) for y in (box[1], box[3]))
+            if water.crop(box).getextrema()[0] == 255:
+                row += "."
+            else:
+                row += "m" if mown or paint.crop(box).getextrema()[1] > 118 else "g"
+        rows.append(row)
+    return rows
 
 
 def pack_vertices(items):
@@ -588,7 +618,7 @@ def fixed(back, front):
     tufts = []
     for n, x, y, w, h, flip, phase, sway, light, wild in grass["tufts"]:
         if wild:  # o mato dos terrenos fechados fica baixo e ralo: a cerca e as moitas de flor aparecem
-            if phase > .55:
+            if phase > .45:
                 continue
             w, h, light = w * WILD, h * WILD, light * .9
         # o pé do tufo fica um pouco acima da base do desenho
@@ -619,10 +649,29 @@ def fixed(back, front):
             limit = group[at]["y"] + BAND
             while end < len(group) and group[end]["y"] < limit:
                 end += 1
-            bands.append([name, len(raw) // 4 // FLOATS, end - at])
-            raw += pack_vertices(group[at:end])
+            for part in strips(group[at:end]):
+                bands.append([name, len(raw) // 4 // FLOATS, len(part)])
+                raw += pack_vertices(part)
             at = end
     return raw, bands
+
+
+def strips(band):
+    """Uma faixa cortada em pedaços lado a lado, da esquerda para a direita. Quem fica na frente de uma peça do pedaço
+    seguinte passa para ele, senão seria desenhado antes dela."""
+    where = [int(t["foot"][0] // STRIP) for t in band]
+    tall = [i for i, t in enumerate(band) if t["rect"][3] > 26]
+    for i, t in enumerate(band):
+        x, y, w, h = t["rect"]
+        for j in tall:
+            if j < i and where[j] > where[i]:
+                bx, by, bw, bh = band[j]["rect"]
+                if x < bx + bw and bx < x + w and y < by + bh and by < y + h:
+                    where[i] = where[j]
+    parts = {}
+    for i, t in enumerate(band):
+        parts.setdefault(where[i], []).append(t)
+    return [parts[k] for k in sorted(parts)]
 
 
 WILD = .6
@@ -644,7 +693,7 @@ def build_life():
     used = {p[0] for p in pieces} | {p[0] for p in alive} | {s[1] for s in shades}
     river = [[r1(v) if i in (0, 1, 4) else round(v, 3) for i, v in enumerate(p)] for p in plan["river"]]
     print(f"fixas: {len(back)} atrás, {len(front)} na frente; soltas: {len(loose)} ({sum(1 for p in loose if not p['of'])} sem dono); {len(raw) // 64} tufos e plantas em {len(bands)} faixas")
-    return {"size": list(SIZE), "lawn": LAWN, "atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
+    return {"size": list(SIZE), "lawn": LAWN, "ground": ground_cells(), "atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
             "alive": alive, "windows": plan["windows"], "chimney": plan["chimney"], "river": river}, raw
 
 

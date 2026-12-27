@@ -4,10 +4,11 @@ extends Node2D
 ## Tudo aqui é desenhado de uma vez só e fica abaixo de quem anda (só o capim da beirinha passa na frente).
 
 const CELL := 25.0  # lado dos quadradinhos do chão: as contas largas são feitas nos cantos deles
+const GROUNDS := {"g": "farm_grass", "m": "farm_ground"}  # letra do quadradinho -> efeito
 const WATER_DROP := 8.0  # quanto a água fica abaixo da beirada, em unidades da sala
 const COLUMNS := 6
 const SOFT := 0.9  # largura da borda que some aos poucos
-const BLADES := [0.0, 0.3, 0.6, 0.87, 1.0]  # alturas do tufo: a ponta anda mais que o pé
+const BLADES := [0.0, 0.35, 0.7, 1.0]  # alturas do tufo: a ponta anda mais que o pé
 const POKE_LIFE := 2.6
 
 ## Só o capim que nasce na frente das coisas; a `FarmLife` põe por cima de quem anda.
@@ -41,29 +42,35 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 
 # --- Chão ---
 
+## O chão em quadradinhos, em duas partes: onde só tem grama usa o efeito mais leve, e o que passa por baixo do rio nem
+## se desenha (`ground` em data/farm_life.json diz qual é qual).
 func _add_ground(size: Vector2, data: Dictionary) -> void:
-	var columns := int(ceil(size.x / CELL))
-	var rows := int(ceil(size.y / CELL))
+	var rows: Array = data.ground
+	var columns := str(rows[0]).length()
 	var spots := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	var order := PackedInt32Array()
-	for row: int in rows + 1:
+	for row: int in rows.size() + 1:
 		for column: int in columns + 1:
 			var spot := Vector2(minf(column * CELL, size.x), minf(row * CELL, size.y))
 			spots.append(spot)
 			uvs.append(spot / size)
-			if row < rows and column < columns:
-				var at := row * (columns + 1) + column
-				order.append_array([at, at + 1, at + columns + 2, at, at + columns + 2, at + columns + 1])
-	var ground := MeshInstance2D.new()
-	ground.name = "Ground"
-	ground.mesh = RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(Vector2.ZERO, size))
-	ground.texture = load(FarmLife.ART + "chao.webp")
-	ground.material = _life.wind_material("farm_ground")
-	(ground.material as ShaderMaterial).set_shader_parameter(&"grass", load(FarmLife.ART + "grama.webp"))
-	(ground.material as ShaderMaterial).set_shader_parameter(&"earth", load(FarmLife.ART + "terra.webp"))
-	(ground.material as ShaderMaterial).set_shader_parameter(&"lawn", Vector4(data.lawn[0], data.lawn[1], data.lawn[2], data.lawn[3]))
-	add_child(ground)
+	for kind: String in GROUNDS:
+		var order := PackedInt32Array()
+		for row: int in rows.size():
+			for column: int in columns:
+				if rows[row][column] == kind:
+					var at := row * (columns + 1) + column
+					order.append_array([at, at + 1, at + columns + 2, at, at + columns + 2, at + columns + 1])
+		var ground := MeshInstance2D.new()
+		ground.name = "Ground_" + kind
+		ground.mesh = RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(Vector2.ZERO, size))
+		ground.texture = load(FarmLife.ART + "chao.webp")
+		var paint := _life.wind_material(GROUNDS[kind])
+		paint.set_shader_parameter(&"grass", load(FarmLife.ART + "grama.webp"))
+		paint.set_shader_parameter(&"earth", load(FarmLife.ART + "terra.webp"))
+		paint.set_shader_parameter(&"lawn", Vector4(data.lawn[0], data.lawn[1], data.lawn[2], data.lawn[3]))
+		ground.material = paint
+		add_child(ground)
 
 
 # --- Rio ---
