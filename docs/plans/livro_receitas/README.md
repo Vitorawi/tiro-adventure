@@ -1,7 +1,7 @@
 # Livro de receitas (27/12/2026)
 
 Pedido do Vitor: refazer o livro com o layout da cozinha, aproveitando a tela sem o Tiro, divertido, e que dê vontade de criar pratos.
-Aprovado em protótipo (oito versões) às 10:43 de 27/12/2026: "Gostei". **Publicar só com o OK dele.**
+Aprovado em protótipo (oito versões) às 10:43 de 27/12/2026: "Gostei". Publicado a pedido dele no mesmo dia.
 
 ## O que ele quer e o que recusou
 - Quer: ver tudo o que já fez, o progresso de TODAS as papinhas até virar mestre, quantas e quais fez, as cinco melhores com estrelas e

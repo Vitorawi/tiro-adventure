@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Livro de receitas novo (27/12/2026, pronto na branch `claude/project-thread-bgytvt`, esperando o OK do Vitor para publicar).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: o OK dele e conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
+**Livro de receitas novo (27/12/2026, publicado a pedido do Vitor; para voltar: `857a4f9d`).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
 
 **Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, publicado a pedido do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
 
