@@ -93,7 +93,28 @@ function half(c) { return Math.ceil(c.total / 2); }
 const part = c => clamp(have(c) / c.total, 0, 1);
 const secretOf = c => all.find(d => d.secret === c.id);
 const closed = d => d.secret && !d.open && !d.known; // receita secreta ainda rasgada
-let clues = 0;
+// O que o Tiro achou de cada prato, e quantas vezes a pessoa já fez.
+const TASTE = { favorite: 'É o favorito!', liked: 'O Tiro adorou!', odd: 'Achou estranho', grimace: 'Fez careta!' };
+Object.entries({ papinha_cenoura_batata: 'favorite', biscoito_de_aveia: 'favorite', palitinho_da_horta: 'odd', bolinho_peixe: 'odd', biscoito_de_arroz: 'grimace' }).forEach(([id, t]) => { D[id].taste = t; });
+all.forEach(d => { d.taste = d.taste || 'liked'; d.made = [0, 1, 3, 7][d.stars]; });
+// As dicas: cartinhas de quem mora no jogo. Cada uma fala de um prato a lápis e já pinta um ingrediente dele.
+const WHO = { lais: 'Laís', bloblo: 'Vovó', merchant: 'Feirante', nina: 'Nina' };
+const TIP = {}, TIPS = [];
+function letter(id, who, dish, item, words, state = 'closed') { const t = TIP[id] = { id, who, dish: D[dish], item, words, state }; TIPS.push(t); return t; }
+letter('hoje', 'lais', 'papinha_cenoura_ovo', 'ovo', 'Hoje dá para fazer esta! Tem ovo e uma coisa da horta.');
+letter('cremosa', 'bloblo', 'papinha_cremosa', 'leite', 'Duas coisas da horta e um tiquinho de leite. Fica uma nuvem!');
+letter('gelado', 'nina', 'espetinho_gelado', 'maca', 'A Pipoca ama! É maçã com outra fruta bem vermelhinha.');
+letter('rosa', 'merchant', 'mingau_rosa', 'arroz', 'Levei arroz e uma fruta. O mingau saiu cor-de-rosa!', 'open');
+letter('aveia', 'bloblo', 'biscoito_aveia_abobora', 'aveia', 'Biscoito de aveia pede uma coisa laranja da horta.', 'done');
+letter('milho', 'nina', 'broinha_de_milho', 'milho', 'O Fred comeu três! Leva milho e ovo.', 'done');
+const tipOf = d => TIPS.find(t => t.dish === d && t.state !== 'done');
+function newTip(c) { // meio desafio: alguém escreve sobre um prato que ainda falta nele
+  const d = c.dishes.find(x => !x.known && !closed(x) && !tipOf(x)); if (!d) return null;
+  const free = d.items.filter(i => !d.sure.includes(i)), item = free[free.length - 1] || d.items[0], who = Object.keys(WHO)[(TIPS.length + 3) % 4];
+  const t = letter('n' + TIPS.length, who, d.id, item, `Lembrei de um! Leva ${ING[item][0].toLowerCase()}. O resto está no desenho.`);
+  TIPS.splice(1, 0, TIPS.pop()); t.fresh = true;
+  return t;
+}
 
 // --- Lápis que ganha cor ---------------------------------------------------------------------------------------------
 const loaded = {};
@@ -171,7 +192,7 @@ class Drawing {
 const names = d => ['d_' + d.id, 'p_' + d.id, 'm_' + d.id];
 const cover = c => ['c_' + c.id, 'u_' + c.id];
 // O que já se sabe do prato: o que acertou, e o ingrediente do desafio que está aberto.
-const sure = d => d.items.filter(i => d.sure.includes(i) || (mode !== 'wall' && CH[ch].item === i));
+const sure = d => d.items.filter(i => d.sure.includes(i) || (tab === 'desafios' && mode !== 'wall' && CH[ch].item === i));
 const wetOf = d => d.items.map(i => sure(d).includes(i) ? 1 : 0);
 
 // Um prato qualquer montado na hora, pela mesma conta do jogo (dish_art.gd): é o que sai de um palpite errado.
@@ -204,21 +225,38 @@ function outcome(type, items) { // o que sai da panela: um prato do livro, um pr
 
 // --- Montagem --------------------------------------------------------------------------------------------------------
 let book, pageL, pageR, flipBox, box, head, grid, dots, bar, fx, over, queued = 0;
-let mode = 'wall', ch = 'cenoura', chosen = '#cenoura', cardPage = 0, gridX = 0, busy = false, view = {}, faces = {}, tabFaces = {};
+let tab = 'pratos', last = { pratos: 'papinha_cenoura_batata', desafios: '#cenoura', dicas: '@hoje' }, fitas = {};
+let mode = 'wall', ch = 'cenoura', chosen = last.pratos, cardPage = 0, gridX = 0, busy = false, view = {}, faces = {}, tabFaces = {};
 let boxY = 0, bookH = 0;
 const BOX_H = 309, AREA = 218;
 let CW = 79, CH_ = 68, COLS = 4, ROWS = 3; // poucas coisas = cartões maiores, com o nome
 function gridSize() {
   const n = cells().length;
+  if (tab === 'pratos' && mode === 'wall') { COLS = 3; ROWS = 2; CW = 107; CH_ = 88; return; }
   COLS = mode === 'items' ? 5 : mode === 'wall' || n <= 6 ? 3 : 4; ROWS = mode === 'items' ? 3 : mode === 'wall' || n <= 8 ? 2 : 3;
   CW = [107, 79, 62][COLS - 3]; CH_ = ROWS === 2 ? 104 : 68;
 }
 function cells() {
+  if (mode === 'wall' && tab === 'pratos') return shelf();
+  if (mode === 'wall' && tab === 'dicas') return TIPS.map(t => '@' + t.id);
   if (mode === 'wall') return Object.keys(CH).map(id => '#' + id);
   if (mode === 'items') return Object.keys(ING).map(id => '=' + id);
   return CH[ch].dishes.map(d => d.id).concat(ch === 'invencao' ? ['+'] : []);
 }
-const spread = () => mode === 'wall' ? cells() : ['#' + ch].concat(CH[ch].dishes.map(d => d.id), ch === 'invencao' ? ['+'] : []);
+// Tudo o que a pessoa já criou, por tipo. Cada tipo começa numa página da caixa; sobrando lugar, a última carta leva aos que faltam.
+const KINDS = Object.keys(TYPE);
+function shelf() {
+  const out = [];
+  for (const k of KINDS) {
+    const mine = all.filter(d => d.known && d.type === k).sort((a, b) => (b.fresh || 0) - (a.fresh || 0));
+    mine.forEach(d => out.push(d.id));
+    if (out.length % 6 || !mine.length) out.push('~' + k);
+    while (out.length % 6) out.push(null);
+  }
+  return out;
+}
+const kindAt = page => { const id = cells()[page * 6]; return id[0] === '~' ? id.slice(1) : D[id].type; };
+const spread = () => tab !== 'desafios' && mode === 'wall' ? cells().filter(id => id && id[0] !== '~') : mode === 'wall' ? cells() : ['#' + ch].concat(CH[ch].dishes.map(d => d.id), ch === 'invencao' ? ['+'] : []);
 
 function layout() {
   const vw = innerWidth, vh = innerHeight;
@@ -237,8 +275,9 @@ function build() {
   const bg = pic(stage, 'bg', 0, 0, 0, 0, 'fill'), bw = Math.max(W, 360), bh = bw * 1755 / 808;
   bg.style.cssText = `left:${(W - bw) / 2}px;top:${boxY - 6 - 106 - 334 * bw / 360 + 28}px;width:${bw}px;height:${bh}px`;
   el(stage, 0, 0, W, boxY + 60).style.background = 'linear-gradient(rgba(70,32,10,.42),rgba(70,32,10,.2) 40%,rgba(60,24,6,.42))';
-  buildBook(cx);
   buildBox(cx);
+  buildFitas(cx);
+  buildBook(cx);
   buildBar(cx);
   fx = el(stage, 0, 0, W, H); fx.style.pointerEvents = 'none';
   over = el(stage, 0, 0, W, H); over.style.pointerEvents = 'none';
@@ -248,7 +287,7 @@ function build() {
 const PAGE = { w: 145, x0: 34, x1: 183, top: 41 };
 function buildBook(cx) {
   const top = H > 740 ? 26 : 16;
-  bookH = boxY - top + 6;
+  bookH = boxY - top + 14;
   book = el(stage, cx - 181, top, 362, bookH);
   book.style.filter = 'drop-shadow(0 7px 7px rgba(50,18,2,.45))';
   const slice = (n, y, h) => { pic(book, n, 0, y, 362, h, 'fill'); };
@@ -265,14 +304,15 @@ function fill(l, r, id, v) {
   v.l = l; v.r = r; v.h = bookH - 88;
   if (id[0] === '#') return fillCover(l, r, CH[id.slice(1)], v);
   if (id === '+') return fillInvent(l, r, v);
+  if (id[0] === '@') return fillTip(l, r, TIP[id.slice(1)], v);
   const d = v.d = D[id];
   plate(l, d, v);
   right(r, d, v);
 }
 // A folha da esquerda: o prato grande, o nome e as estrelas (ou a pista, enquanto ele é um mistério).
 function plate(l, d, v) {
-  const h = v.h, artH = Math.min(122, h - 92), top = Math.max(0, (h - artH - 92) / 2);
-  const tag = text(l, TYPE[d.type], 0, top, PAGE.w, 14, 't', 'color:#a3703f;');
+  const more = d.known ? 128 : 92, h = v.h, artH = Math.min(122, h - more), top = Math.max(0, (h - artH - more) / 2);
+  const tag = v.tag = text(l, d.known ? made(d) : TYPE[d.type], 0, top, PAGE.w, 14, 't', 'color:#a3703f;');
   v.artY = top + 20;
   if (d.known) { v.rays = pic(l, 'rays', PAGE.w / 2 - 78, v.artY + artH / 2 - 78, 156, 156); v.rays.style.opacity = .5; l.insertBefore(v.rays, tag); }
   if (closed(d)) { tag.textContent = 'Receita secreta'; v.art = torn(l, d, 4, v.artY, 137, artH); }
@@ -282,9 +322,17 @@ function plate(l, d, v) {
   v.name = text(l, d.known ? d.name : closed(d) ? `${d.pieces || 0} de 3 pedaços` : 'Que prato é esse?', 1, y, PAGE.w - 2, 15, 't w', 'height:36px;display:flex;align-items:center;justify-content:center;line-height:1.08;');
   if (!d.known) v.name.style.color = '#a3703f';
   v.stars = [0, 1, 2].map(i => { const s = pic(l, 'star', PAGE.w / 2 - 36 + i * 25, y + 40, 22, 22); s.style.cssText += i < d.stars ? '' : 'filter:grayscale(1) brightness(1.25);opacity:.38'; if (!d.known) s.style.opacity = 0; return s; });
-  if (!d.known && !closed(d) && clues > 0 && sure(d).length < d.items.length) {
-    v.clue = button(l, 'way', `Pista ×${clues}`, 12, y + 38, PAGE.w - 24, 34, () => useClue(d), 'brush', 15);
-  }
+  if (d.known) v.taste = reaction(l, d, y + 67);
+  const t = !d.known && tab === 'desafios' && tipOf(d);
+  if (t) v.clue = button(l, 'way', 'Dica da ' + WHO[t.who], 6, y + 38, PAGE.w - 12, 34, () => goTab('dicas', '@' + t.id), null, 14.5);
+  if (t && t.who === 'merchant') v.clue.lastChild.textContent = 'Dica do Feirante';
+}
+const made = d => d.made > 1 ? `Feito ${d.made} vezes` : 'Feito 1 vez';
+function reaction(l, d, y) { // o Tiro diz o que achou
+  const b = el(l, 0, y, PAGE.w, 30), w = 32 + TASTE[d.taste].length * 7.1, x = (PAGE.w - w) / 2;
+  b._face = pic(b, 'taste_' + d.taste, x, 0, 30, 30);
+  text(b, TASTE[d.taste], x + 34, 7, w - 32, 13.5, 't', 'text-align:left;color:#8a4f24;');
+  return b;
 }
 // A folha da direita: linhas grandes (desenho, nome e uma palavra embaixo) e UMA ação.
 function row(r, v, i, n, icon, title, note, css = '') {
@@ -356,7 +404,7 @@ function fillCover(l, r, c, v) {
     row(r, v, 0, 2, 's_medalha', 'Completo!', 'Que chef!', 'color:#4c7d17;');
     v.prize = c.fresh ? row(r, v, 1, 2, 'note_page', 'Ganhou', 'uma secreta', 'color:#4c7d17;') : row(r, v, 1, 2, 'star', '3 estrelas', `${gold} de ${c.total}`, 'color:#8a4f24;');
   } else {
-    const a = row(r, v, 0, 2, 'brush', c.gotHalf ? 'Pista' : `Faltam ${half(c) - have(c)}`, c.gotHalf ? 'já ganhou!' : 'uma pista', c.gotHalf ? 'color:#4c7d17;' : 'color:#8a4f24;');
+    const a = row(r, v, 0, 2, 'env', c.gotHalf ? 'Dica' : `Faltam ${half(c) - have(c)}`, c.gotHalf ? 'já ganhou!' : 'uma dica', c.gotHalf ? 'color:#4c7d17;' : 'color:#8a4f24;');
     if (c.gotHalf) a.classList.add('ok');
     if (half(c) - have(c) === 1 && !c.gotHalf) a._title.textContent = 'Falta 1';
     row(r, v, 1, 2, 'note_page', left === 1 ? 'Falta 1' : `Faltam ${left}`, 'uma secreta', 'color:#8a4f24;');
@@ -365,6 +413,61 @@ function fillCover(l, r, c, v) {
   if (c.fresh) v.go = button(r, 'go', 'Abrir!', 1, v.h - 49, PAGE.w - 2, 46, () => { const s = c.fresh; c.fresh = null; reveal(s); }, null, 19);
   else if (c.id === 'invencao') v.go = button(r, 'way', 'Inventar', 1, v.h - 49, PAGE.w - 2, 46, () => leave('invent'), null, 18);
   else v.go = button(r, 'way', c.done ? 'Ver pratos' : 'Descobrir', 1, v.h - 49, PAGE.w - 2, 46, () => open(c.id, next.id), null, 17);
+}
+// Uma cartinha: quem escreveu à esquerda, com a frase; à direita o envelope, que se abre e mostra o desenho a lápis.
+function fillTip(l, r, t, v) {
+  const h = v.h, ph = Math.min(150, h * .56), panel = ph * .66, pw = ph * .81;
+  v.tipOn = t;
+  const p = el(l, 6, h - panel - 4, PAGE.w - 12, panel); p.style.cssText += 'background:linear-gradient(#ffe3a3,#f7bf62);border:2.5px solid #a8662c;border-radius:16px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)';
+  const cut = el(l, 8, h - ph - 6, PAGE.w - 16, ph - 0.5); cut.style.cssText += 'overflow:hidden;border-radius:0 0 13px 13px';
+  v.person = pic(cut, 'person_' + t.who, (PAGE.w - 16 - pw) / 2, 0, pw, ph); v.person.style.transformOrigin = '50% 100%';
+  const open = t.state !== 'closed', by = Math.max(0, (h - ph - 6 - 116) / 2), bh = Math.min(108, h - ph - 16);
+  v.words = el(l, 0, by, PAGE.w, bh, 'talk', `<span>${open ? t.words : t.id === 'hoje' ? 'Bom dia! Olha a dica de hoje.' : ['Escrevi para você!', 'Tenho um segredo de cozinha!', 'Abre, abre!', 'Psiu! Lê isto aqui.'][Object.keys(WHO).indexOf(t.who)]}</span>`);
+  v.foot = 54;
+  const room = h - v.foot - 4;
+  if (!open) {
+    v.env = pic(r, 'env', 8, room / 2 - 52, PAGE.w - 16, 100);
+    v.go = button(r, 'go', 'Abrir!', 1, h - 49, PAGE.w - 2, 46, () => openTip(t), null, 19);
+    return;
+  }
+  sheet(r, t, v, room);
+  if (t.state === 'done') v.go = button(r, 'way', 'Ver prato', 1, h - 49, PAGE.w - 2, 46, () => goTab('pratos', t.dish.id), null, 17);
+  else v.go = button(r, 'way', 'Descobrir', 1, h - 49, PAGE.w - 2, 46, () => solve(t), null, 17);
+}
+function sheet(r, t, v, room) { // a folha que vem no envelope, com o desenho do prato
+  const d = t.dish, hh = Math.min(room, 200), y = (room - hh) / 2, b = v.sheet = el(r, 2, y, PAGE.w - 4, hh), a = hh * .5;
+  pic(b, 'letter', 0, 0, PAGE.w - 4, hh, 'fill');
+  v.art = new Drawing(b, names(d), 9, hh * .19, PAGE.w - 22, a, d.known ? 1 : 0, wetOf(d));
+  text(b, d.known ? d.name : TYPE[d.type], 10, hh * .19 + a + 3, PAGE.w - 28, d.known ? 13 : 15, 't w', `height:32px;display:flex;align-items:center;justify-content:center;line-height:1.05;color:${d.known ? '#5a2c12' : '#a3703f'};`);
+  if (t.state === 'done') { v.stamp = pic(b, 'stamp', PAGE.w - 62, hh * .19 + a * .42, 52, 52); v.stamp.style.transform = 'rotate(-12deg)'; }
+}
+function openTip(t) { // o envelope abre, a folha sobe de dentro dele e o pincel pinta o ingrediente da dica
+  if (busy) return; busy = true;
+  const v = view, h = v.h, room = h - v.foot - 4, r = v.r, d = t.dish;
+  v.go.remove(); v.go = null;
+  const y = room / 2 - 52;
+  run(420, p => { v.env.style.transform = `rotate(${Math.sin(p * 26) * 7 * (1 - p)}deg) scale(${1 + .08 * p})`; }, E.lin, 0, () => {
+    v.env.remove();
+    const back = pic(r, 'env_open', 8, y - 48, PAGE.w - 16, 148);
+    sparkle(...center(back), 12, 70);
+    t.state = 'open'; t.fresh = false; sheet(r, t, v, room);
+    const hh = v.sheet._h || parseFloat(v.sheet.style.height), top = parseFloat(v.sheet.style.top), front = el(r, 8, y - 48, PAGE.w - 16, 148);
+    front.style.cssText += 'clip-path:polygon(0 40%,46% 68%,50% 66%,54% 68%,100% 40%,100% 100%,0 100%)'; pic(front, 'env_open', 0, 0, PAGE.w - 16, 148);
+    const s = v.sheet; s.style.clipPath = 'inset(0 0 0 0)';
+    const mid = y + 40 - (top + hh / 2);
+    run(620, p => { s.style.transform = `translateY(${lerp(mid + 26, mid - 70, p)}px) scale(${lerp(.5, .62, p)})`; }, E.out, 0, () => {
+      r.appendChild(s);
+      run(420, p => { s.style.transform = `translateY(${(mid - 70) * (1 - p)}px) scale(${lerp(.62, 1, p)})`; [back, front].forEach(n => { n.style.opacity = Math.max(0, 1 - p * 1.8); n.style.transform = `translateY(${p * 60}px)`; }); }, E.back, 0, () => {
+        back.remove(); front.remove();
+        v.words.firstChild.textContent = t.words; pop(v.words, 1.08); pop(v.person, 1.04);
+        const k = d.items.indexOf(t.item);
+        v.art.brush(k, 1, 900, () => {
+          if (!d.sure.includes(t.item)) d.sure.push(t.item);
+          v.go = button(r, 'way', 'Descobrir', 1, h - 49, PAGE.w - 2, 46, () => solve(t), null, 17); pop(v.go, 1.1); busy = false; repaint();
+        });
+      });
+    });
+  });
 }
 function fillInvent(l, r, v) {
   const h = v.h;
@@ -382,13 +485,13 @@ function fillScore(r, d, v, score) {
       run(520, p => { art.whole = lerp(s.was, s.now, p) / c.total; art.paint(); });
       pop(b, 1.09); sparkle(...center(b._icon), 7, 34);
       b._note.textContent = s.done ? 'Fechou!' : `${s.now} de ${c.total}`; b._note.style.color = '#4c7d17'; b.classList.add('ok');
-      if (s.half) after(420, () => { b._note.textContent = '+1 pista!'; b._pic = pic(b._icon, 'brush', px * .34, -4, px * .8, px * .9); pop(b, 1.12); sparkle(...center(b._icon), 9, 42); });
+      if (s.half) after(420, () => { b._note.textContent = '+1 dica!'; pop(b, 1.12); sparkle(...center(b._icon), 9, 42); fly('env', center(b._icon), [W / 2 + 118, boxY + 20], 46, 800, 200, () => { bloom('dicas'); say('Chegou uma cartinha!'); }, 70); });
     });
   });
-  const shut = score.find(s => s.done);
+  const shut = score.find(s => s.done), here = tab === 'dicas';
   after(300 + score.length * 420, () => {
     if (view !== v) return;
-    v.go = shut ? button(r, 'go', 'Medalha!', 1, v.h - 49, PAGE.w - 2, 46, () => medal(shut.c), null, 19) : button(r, 'way', 'Próximo', 1, v.h - 49, PAGE.w - 2, 46, () => next(d), null, 18);
+    v.go = shut ? button(r, 'go', 'Medalha!', 1, v.h - 49, PAGE.w - 2, 46, () => medal(shut.c), null, 19) : button(r, 'way', here ? 'Guardar' : 'Próximo', 1, v.h - 49, PAGE.w - 2, 46, () => here ? stampTip(d) : next(d), null, 18);
     run(260, p => { v.go.style.opacity = p; });
     busy = false;
   });
@@ -399,9 +502,13 @@ function alive(t) {
   if (view.art && view.art.boil) view.art.boil(t);
   if (view.rays) view.rays.style.transform = `rotate(${t * 9}deg)`;
   if (view.steam) view.steam.forEach((n, i) => { const p = (t * .42 + i * .37) % 1; n.style.opacity = Math.sin(p * Math.PI) * .75; n.style.transform = `translateY(${12 - p * 20}px) scaleX(${1 + Math.sin(t * 2 + i) * .2})`; });
+  if (view.env) view.env.style.transform = busy ? view.env.style.transform : `rotate(${Math.sin(t * 9) * 3 * Math.max(0, Math.sin(t * 1.5))}deg)`;
+  if (view.person && !busy) view.person.style.transform = `rotate(${Math.sin(t * 1.7) * 1.2}deg) scaleY(${1 + Math.sin(t * 2.4) * .008})`;
+  if (view.taste) view.taste._face.style.transform = `rotate(${Math.sin(t * 3) * 6}deg) scale(${1 + Math.max(0, Math.sin(t * 2)) * .06})`;
+  for (const id in fitas) { const f = fitas[id]; f.cloth.style.transform = `perspective(300px) rotateX(${Math.sin(t * 1.5 + f.i) * 5}deg) skewX(${Math.sin(t * 1.1 + f.i * 1.4) * .9}deg)`; if (f.bloom) f.bloom.style.transform = `rotate(${t * 40}deg) scale(${1 + Math.sin(t * 4) * .08})`; }
   if (view.slots && !busy && !pressed) { const s = view.slots.find(b => !b._item); if (s) s.style.transform = `scale(${1 + Math.sin(t * 4) * .02})`; }
   if (view.go && !busy && !pressed) view.go.style.transform = `scale(${1 + Math.max(0, Math.sin(t * 2.6)) * .025})`;
-  for (const id in faces) { const f = faces[id], k = [0, 1.2, -1][(Math.floor(t * 4) + f.i) % 3]; if (f.wiggle) f.wiggle.style.transform = `rotate(${k}deg)`; if (f.medal) f.medal.style.transform = `rotate(${Math.sin(t * 1.6 + f.i) * 5}deg)`; }
+  for (const id in faces) { const f = faces[id], k = [0, 1.2, -1][(Math.floor(t * 4) + f.i) % 3]; if (f.wiggle) f.wiggle.style.transform = `rotate(${k}deg)`; if (f.bloom) f.bloom.style.transform = `rotate(${t * 40}deg)`; if (f.medal) f.medal.style.transform = `rotate(${Math.sin(t * 1.6 + f.i) * 5}deg)`; }
 }
 
 function steam(parent, x, y) {
@@ -468,7 +575,8 @@ function choose(id, done) { // vira o livro até a página pedida
   const list = spread(), dir = list.indexOf(id) >= list.indexOf(chosen) ? 1 : -1;
   if (mode === 'items') show('dishes');
   chosen = id;
-  if (mode === 'wall') ch = id.slice(1);
+  if (tab === 'desafios' && mode === 'wall') ch = id.slice(1);
+  seen(id);
   mark();
   const at = cells().indexOf(id), page = Math.floor(at / (COLS * ROWS));
   if (at >= 0 && page !== cardPage) toPage(page);
@@ -476,6 +584,7 @@ function choose(id, done) { // vira o livro até a página pedida
 }
 function step(dir) {
   if (busy) return;
+  if (mode === 'items' && tab === 'dicas') return shake(book);
   const list = spread(), i = list.indexOf(chosen) + dir;
   if (i >= 0 && i < list.length) return choose(list[i]);
   shake(book);
@@ -487,14 +596,35 @@ function open(id, dish) { // entra num desafio: a caixa vira os pratos dele e o 
   if (same) return refresh();
   turn(to, 1);
 }
-function wall() { // volta para a parede de desafios
+// As três fitas do livro: o que já criei, os desafios e as dicas.
+const TABS = ['pratos', 'desafios', 'dicas'];
+function goTab(to, id, done) {
   if (busy) return;
-  if (mode === 'wall') return pop(head._t);
+  if (to === tab && mode === 'wall' && !id) return pop(fitas[to].face, 1.1);
+  if (mode === 'wall') last[tab] = chosen;
+  const dir = TABS.indexOf(to) >= TABS.indexOf(tab) ? 1 : -1;
+  tab = to; chosen = id || last[to];
+  if (to === 'desafios') { if (chosen[0] !== '#') chosen = '#' + ch; ch = chosen.slice(1); }
+  fitas[to].fresh = false;
+  show('wall'); seen(chosen);
+  turn(chosen, dir, done);
+}
+function seen(id) { const d = D[id], t = id[0] === '@' ? TIP[id.slice(1)] : null, x = d && d.known ? d : t; if (x && x.fresh) { x.fresh = 0; const f = faces[id]; if (f && f.bloom) { f.bloom.remove(); f.bloom = null; } } }
+function bloom(to) { fitas[to].fresh = true; placeFitas(); pop(fitas[to].face, 1.2); }
+function wall() { // volta para o alto da parte em que a pessoa está
+  if (busy) return;
+  if (mode === 'wall') return tab === 'pratos' ? pop(fitas.pratos.face, 1.1) : goTab('pratos');
+  if (tab === 'dicas') { const t = TIPS.find(x => x.dish.id === chosen); chosen = '@' + t.id; show('wall'); return turn(chosen, -1); }
   const same = chosen === '#' + ch;
   chosen = '#' + ch; show('wall');
   if (same) refresh(); else turn(chosen, -1);
 }
 function pantry(d) { if (busy) return; show('items'); setRight(d); }
+function solve(t) { if (busy) return; chosen = t.dish.id; show('items'); turn(chosen, 1); } // da cartinha para o prato
+function stampTip(d) { // o prato descoberto volta para a cartinha, que ganha o carimbo
+  const t = TIPS.find(x => x.dish === d); chosen = '@' + t.id;
+  turn(chosen, -1, () => { const s = view.stamp, to = center(s); s.style.opacity = 0; busy = true; run(340, p => { s.style.opacity = Math.min(1, p * 3); s.style.transform = `scale(${lerp(3, 1, p)}) rotate(-12deg)`; }, E.in, 120, () => { shake(book); sparkle(...to, 12, 60); busy = false; repaint(); pop(faces[chosen].c, 1.14); }); });
+}
 function next(d) { // o próximo mistério do mesmo desafio
   const list = CH[ch].dishes, i = list.indexOf(d), rest = list.slice(i + 1).concat(list.slice(0, i + 1)).filter(x => !x.known && !closed(x));
   if (rest.length) choose((rest.find(x => x.items.every(k => ING[k][1] > 0)) || rest[0]).id); else wall();
@@ -503,6 +633,7 @@ function show(to) { // troca o que está na caixa
   const list = to === mode;
   mode = to; gridSize();
   cardPage = Math.max(0, Math.floor(cells().indexOf(chosen) / (COLS * ROWS)));
+  placeFitas(true);
   gridX = -cardPage * 344; grid.style.transform = `translateX(${gridX}px)`;
   buildHead(); buildGrid();
   if (!list || to !== 'items') cascade();
@@ -526,16 +657,34 @@ function buildBox(cx) {
   gridSize(); buildHead(); buildGrid();
   dragPages(holder);
 }
+// As fitas saem de baixo do livro. A da parte aberta fica mais comprida; dentro de um desafio elas se recolhem.
+function buildFitas(cx) {
+  const layer = el(stage, cx - 178, boxY - 13, 356, 0);
+  [['pratos', 'Pratos', 'c_papinha', 29], ['desafios', 'Desafios', 's_medalha', 27], ['dicas', 'Dicas', 'env', 31]].forEach(([id, name, icon, px], i) => {
+    const slide = el(layer, 7 + i * 115.5, 0, 111, 64), face = tap(el(slide, 0, 0, 111, 64), () => goTab(id)), cloth = el(face, 0, 0, 111, 64);
+    cloth.style.transformOrigin = '50% 0';
+    pic(cloth, 'fita_' + id, 0, 0, 111, 64, 'fill');
+    const w = px + 4 + name.length * 8.3, x = (111 - w) / 2;
+    pic(cloth, icon, x, 19 + (29 - px) / 2, px, px); text(cloth, name, x + px + 4, 25, w - px, 15.5, 't out', 'text-align:left;');
+    const old = fitas[id] || {};
+    fitas[id] = { slide, face, cloth, i, y: -70, fresh: old.fresh };
+  });
+  placeFitas();
+}
+function placeFitas(soft) {
+  for (const id in fitas) {
+    const f = fitas[id], on = id === tab, to = mode === 'wall' ? on ? 0 : -7 : -72, from = f.y;
+    f.y = to; f.cloth.style.filter = on ? '' : 'brightness(.8) saturate(.9)';
+    if (soft && from !== to) run(320, p => { f.slide.style.transform = `translateY(${lerp(from, to, p)}px)`; }, E.back, f.i * 40 + 1); else f.slide.style.transform = `translateY(${to}px)`;
+    if (f.fresh && !on && !f.bloom) f.bloom = pic(f.cloth, 'bloom', 84, 4, 27, 27);
+    if ((!f.fresh || on) && f.bloom) { f.bloom.remove(); f.bloom = null; }
+  }
+}
 function buildHead() {
   head.innerHTML = '';
   const c = CH[ch];
-  if (mode === 'wall') {
-    head._t = text(head, 'Desafios', 0, 15, 356, 22, 't out');
-    const m = Object.values(CH).filter(x => x.done).length;
-    pic(head, 's_medalha', 272, 9, 34, 34); text(head, `${m}/12`, 304, 18, 44, 16, 't out');
-    return;
-  }
-  const back = tap(el(head, 8, 2, 52, 52), () => { if (busy) return; if (mode === 'items') { show('dishes'); setRight(D[chosen]); } else wall(); });
+  if (mode === 'wall') return;
+  const back = tap(el(head, 8, 2, 52, 52), () => { if (busy) return; if (mode === 'items' && tab === 'desafios') { show('dishes'); setRight(D[chosen]); } else wall(); });
   pic(back, 'tab', 3, 2, 46, 46);
   el(back, 14, 13, 24, 24, '', '<svg width="24" height="24" viewBox="0 0 24 24" style="left:0;top:0"><path d="M15 4 L7 12 L15 20" fill="none" stroke="#6a3214" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   if (mode === 'items') { head._t = text(head, 'O que tem nele?', 58, 16, 240, 20, 't out'); return; }
@@ -546,13 +695,14 @@ function buildGrid() {
   grid.innerHTML = ''; faces = {};
   const per = COLS * ROWS, gap = COLS === 5 ? 4.6 : 4.6;
   cells().forEach((id, i) => {
+    if (!id) return;
     const page = Math.floor(i / per), c = i % COLS, r = Math.floor((i % per) / COLS);
     faces[id] = face(id, i, page * 344 + 4 + c * (CW + gap), 3 + r * (CH_ + 5));
   });
   mark(); drawDots();
 }
 function face(id, i, x, y) {
-  const c = tap(el(grid, x, y, CW, CH_), () => id[0] === '=' ? pick(id.slice(1)) : id[0] === '#' ? open(id.slice(1)) : choose(id)), f = { c, i }, tall = CH_ > 80, mid = CW / 2;
+  const c = tap(el(grid, x, y, CW, CH_), () => id[0] === '=' ? pick(id.slice(1)) : id[0] === '#' ? open(id.slice(1)) : id[0] === '~' ? missing(id.slice(1)) : choose(id)), f = { c, i }, tall = CH_ > 80, mid = CW / 2;
   f.paper = el(c, 1, 1, CW - 2, CH_ - 4, 'card');
   if (id[0] === '#') { // um desafio
     const k = CH[id.slice(1)];
@@ -570,11 +720,33 @@ function face(id, i, x, y) {
     if (used) f.base = 'card on';
     return f;
   }
+  if (id[0] === '~') { // os que ainda faltam deste tipo
+    const k = CH[id.slice(1)], n = k.total - have(k);
+    f.paper.style.opacity = .8;
+    pic(c, 'u_' + k.id, mid - 28, 8, 56, 42); text(c, n === 1 ? 'Falta 1' : `Faltam ${n}`, 0, 58, CW, 14, 't', 'color:#a3703f;');
+    return f;
+  }
+  if (id[0] === '@') { // uma cartinha
+    const t = TIP[id.slice(1)], day = t.id === 'hoje';
+    f.base = day && t.state !== 'done' ? 'card gold' : 'card';
+    if (t.state === 'closed') f.wiggle = pic(c, 'env', mid - 36, 13, 72, 54);
+    else if (t.state === 'open') f.wiggle = new Drawing(c, names(t.dish), mid - 36, 8, 72, 60, 0, wetOf(t.dish)).pencil;
+    else { pic(c, 'd_' + t.dish.id, mid - 36, 8, 72, 60); pic(c, 'stamp', CW - 41, 36, 36, 36).style.transform = 'rotate(-12deg)'; }
+    portrait(c, t.who, 4, 4, 36);
+    text(c, day ? 'Dica de hoje' : WHO[t.who], 0, 78, CW, 14.5);
+    if (t.fresh) f.bloom = pic(c, 'bloom', CW - 28, 2, 27, 27);
+    return f;
+  }
   if (id === '+') { pic(c, 't_invent', mid - 26, tall ? 14 : 4, 52, 46); text(c, 'Invente!', 0, tall ? 68 : 46, CW, tall ? 14 : 12.5); return f; }
   const d = D[id];
   if (closed(d)) {
     f.art = pic(c, 'note_page', mid - 18, 4, 36, 42).style.opacity = .8;
     text(c, '?', 0, 13, CW, 20); text(c, CH[d.secret].name, 0, 49, CW, 11.5, 't', 'color:#8a4f24;');
+  } else if (d.known && mode === 'wall') { // na minha coleção: o prato grande e o nome; três estrelas = cartão dourado
+    f.base = d.stars === 3 ? 'card gold' : 'card';
+    pic(c, 'd_' + id, mid - 35, 4, 70, 50);
+    text(c, shortName(d), 5, 56, CW - 10, 13, 't w', 'height:27px;display:flex;align-items:center;justify-content:center;line-height:1.02;');
+    if (d.fresh) f.bloom = pic(c, 'bloom', CW - 28, 2, 27, 27);
   } else if (d.known) {
     pic(c, 'd_' + id, mid - (tall ? 32 : 28), 5, tall ? 64 : 56, tall ? 50 : 43);
     if (tall) text(c, shortName(d), 4, 56, CW - 8, CW > 90 ? 13 : 12, 't w', 'height:26px;display:flex;align-items:center;justify-content:center;line-height:1.02;');
@@ -584,14 +756,28 @@ function face(id, i, x, y) {
   }
   return f;
 }
+function portrait(parent, who, x, y, px) { const n = el(parent, x, y, px, px); n.style.cssText += `border-radius:50%;border:2.5px solid #6a3214;overflow:hidden;background:#ffe2a6;box-shadow:0 0 0 1.5px #fff6e2`; pic(n, 'face_' + who, 0, 0, px - 5, px - 5, 'cover'); return n; }
+function missing(k) { if (busy) return; goTab('desafios', '#' + k, () => open(k)); }
 // na caixa o tipo já está claro, então o cartão diz só o resto do nome
 function shortName(d) { const n = d.name.replace(/^(Papinha|Petisco|Sopinha|Biscoito|Mingau) (de |do |da )?/, ''); return n[0].toUpperCase() + n.slice(1); }
-function mark() { for (const id in faces) faces[id].paper.className = faces[id].base || (id === chosen && mode === 'dishes' ? 'card on' : 'card'); }
+function mark() { const pick = mode === 'dishes' || (mode === 'wall' && tab !== 'desafios'); for (const id in faces) faces[id].paper.className = (faces[id].base || 'card') + (id === chosen && pick ? ' on' : ''); }
 const pages = () => Math.ceil(cells().length / (COLS * ROWS));
 function drawDots() {
   dots.innerHTML = '';
+  if (tab === 'pratos' && mode === 'wall') return drawKinds();
   const n = pages(); if (n < 2) return;
   for (let i = 0; i < n; i++) { const on = i === cardPage, d = el(dots, 178 - n * 12 + i * 24 + (on ? 0 : 5), 3, on ? 24 : 11, 11); d.style.cssText += `border-radius:6px;border:2px solid #4a200a;background:${on ? '#ffd84f' : '#4a200a'}`; }
+}
+// Embaixo dos meus pratos, os cinco tipos: o da página aberta mostra o nome. Tocar pula para ele.
+function drawKinds() {
+  const now = kindAt(cardPage), wide = 132, w = 42, x0 = 178 - (wide + 4 * w + 4 * 5) / 2;
+  let x = x0;
+  KINDS.forEach(k => {
+    const on = k === now, b = tap(el(dots, x, -27, on ? wide : w, 42), () => { const i = cells().findIndex(id => id && (id === '~' + k || (D[id] && D[id].type === k))); toPage(Math.floor(i / 6)); });
+    el(b, 0, 0, on ? wide : w, 40, on ? 'kind on' : 'kind'); pic(b, 'c_' + k, on ? 7 : 5, on ? 5 : 6, 32, 29);
+    if (on) { text(b, CH[k].name, 42, 12, 82, 15.5, 't', 'text-align:left;'); run(240, p => { b.style.transform = `scale(${.9 + .1 * p})`; }, E.back); }
+    x += (on ? wide : w) + 5;
+  });
 }
 function toPage(p) { cardPage = clamp(p, 0, pages() - 1); const a = gridX, b = -cardPage * 344; run(300, q => { gridX = lerp(a, b, q); grid.style.transform = `translateX(${gridX}px)`; }); drawDots(); }
 
@@ -676,7 +862,7 @@ async function attempt(d) {
   after(wait, () => {
     const extra = out.dish && !out.dish.known && !out.dish.secret ? out.dish : null, news = right.filter(i => !known.includes(i));
     serve(url, out.name, to);
-    if (extra) { extra.known = true; extra.stars = 1; count(extra); }
+    if (extra) { extra.known = true; extra.stars = extra.made = extra.fresh = 1; TIPS.forEach(t => { if (t.dish === extra) t.state = 'done'; }); fitas.pratos.fresh = true; count(extra); }
     d.tried = d.tried.concat(wrong.filter(i => !d.tried.includes(i)));
     d.picks = [];
     d.say = news.length ? (news.length > 1 ? 'Dois certos!' : `${ING[news[0]][0]}: ${ING[news[0]][4] === 'a' ? 'certa' : 'certo'}!`) : 'Olhe de novo!';
@@ -696,7 +882,7 @@ function serve(url, name, [x, y]) { // o prato que saiu aparece, diz o nome e va
 function count(d) { // em que desafios o prato conta, e o que cada um passou a dar
   return Object.values(CH).filter(c => c.dishes.includes(d)).map(c => {
     const now = have(c), s = { c, was: now - 1, now, half: !c.gotHalf && now >= half(c), done: !c.done && now >= c.total };
-    if (s.half) { c.gotHalf = true; clues++; }
+    if (s.half) { c.gotHalf = true; s.tip = newTip(c); }
     if (s.done) { c.done = true; const x = secretOf(c); if (x) { x.open = true; c.fresh = x; } }
     return s;
   }).sort((a, b) => (b.done - a.done) || (b.half - a.half) || ((b.c.id === ch) - (a.c.id === ch))).slice(0, 3);
@@ -708,7 +894,8 @@ function discover(d) {
   if (v.clue) v.clue.remove();
   run(900, p => { rays.style.opacity = p * .9; });
   v.art.brush('all', 1, 1150, () => {
-    d.known = true; d.stars = 1; queued++;
+    d.known = true; d.stars = 1; d.made = 1; d.fresh = 1; queued++;
+    TIPS.forEach(t => { if (t.dish === d) { t.state = 'done'; t.fresh = false; } });
     if (v.art.pencil) v.art.pencil.style.opacity = 0;
     run(520, p => { v.art.box.style.transform = `scale(${.86 + .14 * p})`; }, E.spring);
     sparkle(to[0], to[1], 18, 105);
@@ -717,22 +904,15 @@ function discover(d) {
     v.stars.forEach((s, i) => { run(360, p => { s.style.opacity = i ? .38 * p : p; s.style.filter = i ? 'grayscale(1) brightness(1.25)' : ''; s.style.transform = `scale(${i ? 1 : lerp(2.4, 1, p)})`; }, E.back, 260 + i * 90); });
     if (!/biscoito|petisco/.test(d.type)) v.steam = steam(pageL, PAGE.w / 2, v.artY + 24);
     fly('d_' + d.id, to, center(tabFaces.Cozinhar), 54, 760, 900, badge, 120);
-    show('dishes'); colorCard(d);
+    show(tab === 'desafios' ? 'dishes' : 'wall'); colorCard(d); fitas.pratos.fresh = true; placeFitas(true);
     const score = count(d);
-    after(1150, () => { run(130, p => { v.r.style.opacity = 1 - p; }, E.lin, 0, () => { v.r.innerHTML = ''; v.go = v.slots = null; fillScore(v.r, d, v, score); buildHead(); pop(head._n || head._t, 1.3); run(200, p => { v.r.style.opacity = p; }); }); });
+    after(1150, () => { run(130, p => { v.r.style.opacity = 1 - p; }, E.lin, 0, () => { v.r.innerHTML = ''; v.go = v.slots = null; fillScore(v.r, d, v, score); buildHead(); if (head._n) pop(head._n, 1.3); run(200, p => { v.r.style.opacity = p; }); }); });
   });
 }
-function colorCard(d) { const f = faces[d.id]; if (!f) return; f.c.style.zIndex = 3; run(620, p => { f.c.style.transform = `scale(${lerp(1.35, 1, p)})`; }, E.spring, 300); after(300, () => sparkle(...center(f.c), 8, 46)); }
-function useClue(d) { // a pista: o pincel mostra um ingrediente
-  if (busy) return; busy = true; clues--;
-  const v = view, known = sure(d), i = d.items.find(x => !known.includes(x));
-  run(200, p => { v.clue.style.opacity = 1 - p; });
-  v.art.brush(d.items.indexOf(i), 1, 800, () => { d.sure.push(i); busy = false; setRight(d); repaint(); const s = v.slots.find(x => x._item === i); if (s) pop(s, 1.12); });
-}
+function colorCard(d) { const f = faces[d.id] || faces['@' + (TIPS.find(t => t.dish === d) || {}).id]; if (!f) return; f.c.style.zIndex = 3; run(620, p => { f.c.style.transform = `scale(${lerp(1.35, 1, p)})`; }, E.spring, 300); after(300, () => sparkle(...center(f.c), 8, 46)); }
 function medal(c) { // fechou: volta para a capa, e a medalha cai em cima do desenho
   if (busy) return;
-  chosen = '#' + c.id; ch = c.id; show('wall');
-  turn(chosen, -1, () => {
+  goTab('desafios', '#' + c.id, () => {
     const v = view; busy = true;
     v.go.style.opacity = 0; v.prize.style.opacity = 0;
     const [x, y] = center(v.medal);
@@ -747,7 +927,7 @@ function medal(c) { // fechou: volta para a capa, e a medalha cai em cima do des
 }
 function reveal(d) { // a receita secreta que se ganha: os três pedaços se juntam e viram um desenho a lápis
   if (busy) return;
-  d.open = false; d.pieces = 3; ch = 'secreta'; chosen = d.id; show('dishes');
+  d.open = false; d.pieces = 3; tab = 'desafios'; ch = 'secreta'; chosen = d.id; show('dishes');
   turn(d.id, 1, () => {
     busy = true;
     const v = view, parts = v.art.box._parts, [x, y] = center(v.art.box);
@@ -759,7 +939,7 @@ function reveal(d) { // a receita secreta que se ganha: os três pedaços se jun
 
 // --- Cozinhar o que já conhece --------------------------------------------------------------------------------------------------
 function cook(d) {
-  if (busy) return; busy = true; queued++;
+  if (busy) return; busy = true; queued++; d.made++; view.tag.textContent = made(d); pop(view.tag, 1.2);
   const from = center(view.art.box);
   d.items.forEach(i => { ING[i][1]--; });
   pop(view.art.box, 1.12, 300);
