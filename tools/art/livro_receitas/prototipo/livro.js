@@ -19,8 +19,9 @@ function run(ms, fn, ease = E.out, delay = 0, done) {
 const after = (ms, fn) => run(0, () => {}, E.lin, ms, fn);
 function cut(t) { tweens = tweens.filter(x => x !== t); }
 const idle = new Set();
-function tick(t) {
-  now = t;
+let last = null;
+function tick(t) { // um quadro atrasado nunca faz a animação pular: o relógio anda no máximo 50 ms por quadro
+  now += last === null ? 0 : Math.min(50, t - last); last = t;
   for (const w of tweens.slice()) {
     if (!tweens.includes(w) || now < w.at) continue;
     const p = w.ms ? Math.min(1, (now - w.at) / w.ms) : 1;
@@ -56,6 +57,7 @@ function pop(n, big = 1.14, ms = 420) { run(ms, p => { n.style.transform = `scal
 function shake(n) { run(380, p => { n.style.transform = `translateX(${Math.sin(p * 22) * 6 * (1 - p)}px)`; }, E.lin); }
 function button(parent, kind, label, x, y, w, h, fn, icon, px = 17) {
   const b = el(parent, x, y, w, h, 'btn ' + kind, (icon ? `<img src="${ART[icon]}" style="width:${h * .5}px;height:${h * .5}px;object-fit:contain">` : '') + `<span class="l" style="font-size:${px}px">${label}</span>`);
+  b.style.willChange = 'transform';
   return tap(b, fn);
 }
 function center(n) { const r = n.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [(r.left + r.width / 2 - s.left) / zoom, (r.top + r.height / 2 - s.top) / zoom, r.width / zoom]; }
@@ -93,7 +95,9 @@ D.mingau_aveia_banana.fresh = true;
 // --- Lápis que ganha cor ---------------------------------------------------------------------------------------------
 const loaded = {};
 function image(name) { return loaded[name] || (loaded[name] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = ART[name]; })); }
-function pixels(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); }
+const pixelBank = new Map();
+function pixels(img) { if (!pixelBank.has(img)) pixelBank.set(img, readPixels(img)); return pixelBank.get(img); }
+function readPixels(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); }
 // A ordem em que o pincel passa dentro de uma caixa: faixas em vai e vem, com a borda tremida.
 function brushOrder(w, h, box, rows) {
   const out = new Float32Array(w * h), [bx, by, bw, bh] = box;
@@ -157,11 +161,7 @@ class Drawing {
       n.style.left = x - 10 + 'px'; n.style.top = y - 62 + 'px'; n.style.transform = `rotate(${Math.sin(v * 31) * 9}deg)`;
     }, E.lin, 0, () => { run(180, p => { n.style.opacity = 1 - p; }, E.lin, 0, () => n.remove()); if (done) done(); });
   }
-  boil(t) { // o traço a lápis treme de leve, como desenho feito à mão
-    if (!this.pencil) return;
-    const k = Math.floor(t * 4) % 3;
-    this.pencil.style.transform = `translate(${[0, .5, -.4][k]}px,${[0, -.4, .4][k]}px) rotate(${[0, .5, -.45][k]}deg)`;
-  }
+  sway(deg) { this.box.style.rotate = deg.toFixed(3) + 'deg'; } // o desenho inteiro balança junto, traço e tinta
 }
 const names = d => ['d_' + d.id, 'p_' + d.id, 'm_' + d.id];
 const cover = c => ['c_' + c.id, 'u_' + c.id];
@@ -223,7 +223,7 @@ function buildBook(cx) {
   const top = H > 740 ? 22 : 12;
   bookH = boxY - top + 8;
   book = el(stage, cx - 181, top, 362, bookH);
-  book.style.filter = 'drop-shadow(0 7px 7px rgba(50,18,2,.45))';
+  el(book, 10, 16, 342, bookH - 24).style.cssText += 'border-radius:22px;box-shadow:0 8px 9px rgba(50,18,2,.5)';
   const slice = (n, y, h) => { pic(book, n, 0, y, 362, h, 'fill'); };
   slice('book_b', 69, bookH - 69 - 93); slice('book_a', 0, 70); slice('book_c', bookH - 94, 94);
   pageL = el(book, PAGE.x0, PAGE.top, PAGE.w, bookH - 88);
@@ -238,7 +238,7 @@ function buildBook(cx) {
   arrows();
 }
 const chevron = (p, x, y, dir) => el(p, x, y, 24, 24, '', `<svg width="24" height="24" viewBox="0 0 24 24" style="left:0;top:0"><path d="${dir < 0 ? 'M15 4 L7 12 L15 20' : 'M9 4 L17 12 L9 20'}" fill="none" stroke="#6a3214" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
-function arrow(dir) { const b = tap(el(book, dir < 0 ? 2 : 314, bookH - 62, 46, 46), () => step(dir)); pic(b, 'tab', 3, 3, 40, 40); chevron(b, 11, 11, dir); return b; }
+function arrow(dir) { const b = tap(el(book, dir < 0 ? 2 : 314, bookH - 62, 46, 46), () => step(dir)); b.style.willChange = 'transform,opacity'; pic(b, 'tab', 3, 3, 40, 40); chevron(b, 11, 11, dir); return b; }
 function arrows() { // só aparece a seta de quem tem para onde ir
   const list = place.dish ? dishesOf(place.col) : null, i = list ? list.indexOf(place.dish) : place.at, n = list ? list.length : spreads(place.col);
   [[prev, i > 0], [nextB, i < n - 1], [backBtn, !!place.dish]].forEach(([b, on]) => { if (b._on === on) return; b._on = on; b.style.pointerEvents = on ? 'auto' : 'none'; run(200, p => { b.style.opacity = on ? p : 1 - p; }); });
@@ -265,16 +265,16 @@ function sheet(page, p, v) {
 function dishCell(page, d, x, y, w, h, v) {
   const big = w > 100, name = big ? 15 : 12.2, foot = d.known ? big ? 53 : 44 : d === '+' || closed(d) ? 29 : 4, a = Math.min(h - foot - 4, w * (big ? .8 : 1)), aw = Math.min(w - 6, a * 1.45), ax = (w - aw) / 2, b = el(page, x, y + (h - a - foot - 4) / 2, w, a + foot + 4);
   const label = (s, css = '') => text(b, s, 1, a + 3, w - 2, name, 't w', `height:${big ? 36 : 27}px;display:flex;align-items:center;justify-content:center;line-height:1.05;${css}`);
-  if (d === '+') { tap(b, () => leave()); v.live.push(['bob', pic(b, 't_invent', ax, 2, aw, a - 2)]); label('Invente!', 'color:#a3703f;'); return; }
+  if (d === '+') { tap(b, () => leave()); keep(v, 'bob', pic(b, 't_invent', ax, 2, aw, a - 2)); label('Invente!', 'color:#a3703f;'); return; }
   v.cells.set(d, b); tap(b, () => openDish(d));
   if (closed(d)) { const s = torn(b, d, ax + 4, 3, aw - 8, a - 4); b._art = s.box; label(d.pieces ? `${d.pieces} de 3` : 'Secreta', 'color:#a3703f;'); return; }
-  if (!d.known) { const art = new Drawing(b, names(d), ax, 2, aw, a, 0, wetOf(d)); v.live.push(['boil', art]); b._art = art.box; return; }
-  if (d.stars === 3) v.live.push(['rays', pic(b, 'rays', w / 2 - a * .62, a / 2 - a * .62, a * 1.24, a * 1.24)]);
+  if (!d.known) { const art = new Drawing(b, names(d), ax, 2, aw, a, 0, wetOf(d)); keep(v, 'boil', art); b._art = art.box; return; }
+  if (d.stars === 3) keep(v, 'rays', pic(b, 'rays', w / 2 - a * .62, a / 2 - a * .62, a * 1.24, a * 1.24));
   b._art = pic(b, 'd_' + d.id, ax, 2, aw, a); b._art.style.objectPosition = '50% 100%';
-  if (!/biscoito|petisco/.test(d.type)) v.live.push(['steam', steam(b, w / 2, a * .28, .72)]);
+  if (!/biscoito|petisco/.test(d.type)) keep(v, 'steam', steam(b, w / 2, a * .28, big ? .72 : .52));
   label(big ? d.name : shortName(d));
   for (let k = 0; k < 3; k++) { const s = pic(b, 'star', w / 2 - 20 + k * 14, a + (big ? 41 : 31), 12.5, 12.5); if (k >= d.stars) s.style.cssText += 'filter:grayscale(1) brightness(1.25);opacity:.4'; }
-  if (d.fresh) v.live.push(['bloom', pic(b, 'bloom', w / 2 + aw / 2 - 22, 0, 26, 26)]);
+  if (d.fresh) keep(v, 'bloom', pic(b, 'bloom', w / 2 + aw / 2 - 22, 0, 26, 26));
 }
 // A tigela já diz se é papinha ou sopinha: no desenho pequeno vai só o resto do nome.
 function shortName(d) { const n = d.name.replace(/^(Papinha|Petisco|Sopinha|Biscoito|Mingau) (de |do |da )?/, ''); return n[0].toUpperCase() + n.slice(1); }
@@ -283,16 +283,16 @@ function plate(l, d, v) {
   const more = d.known ? 128 : 78, h = v.h, artH = Math.min(140, h - more), top = Math.max(0, (h - artH - more) / 2);
   const tag = v.tag = text(l, d.known ? made(d) : closed(d) ? 'Receita secreta' : 'Falta descobrir', 0, top, PAGE.w, 14, 't', 'color:#a3703f;');
   v.artY = top + 20;
-  if (d.known) { const n = pic(null, 'rays', PAGE.w / 2 - 82, v.artY + artH / 2 - 82, 164, 164); l.insertBefore(n, tag); v.live.push(['rays', n]); }
+  if (d.known) { const n = pic(null, 'rays', PAGE.w / 2 - 82, v.artY + artH / 2 - 82, 164, 164); l.insertBefore(n, tag); keep(v, 'rays', n); }
   if (closed(d)) v.art = torn(l, d, 4, v.artY, 137, artH);
-  else { v.art = new Drawing(l, names(d), 2, v.artY, 141, artH, d.known ? 1 : 0, wetOf(d)); if (!d.known) v.live.push(['boil', v.art]); }
-  if (d.known && !/biscoito|petisco/.test(d.type)) v.live.push(['steam', steam(l, PAGE.w / 2, v.artY + 24)]);
+  else { v.art = new Drawing(l, names(d), 2, v.artY, 141, artH, d.known ? 1 : 0, wetOf(d)); if (!d.known) keep(v, 'boil', v.art); }
+  if (d.known && !/biscoito|petisco/.test(d.type)) keep(v, 'steam', steam(l, PAGE.w / 2, v.artY + 24));
   const y = v.artY + artH + 6;
   v.name = text(l, d.known ? d.name : closed(d) ? `${d.pieces || 0} de 3 pedaços` : 'Que prato é esse?', 1, y, PAGE.w - 2, 15.5, 't w', 'height:36px;display:flex;align-items:center;justify-content:center;line-height:1.08;');
   if (!d.known) { v.name.style.color = '#8a4f24'; return; }
   v.stars = [0, 1, 2].map(i => { const s = pic(l, 'star', PAGE.w / 2 - 36 + i * 25, y + 40, 22, 22); s.style.cssText += i < d.stars ? '' : 'filter:grayscale(1) brightness(1.25);opacity:.38'; return s; });
   const say = TASTE[d.taste], w = 32 + say.length * 7.1, b = v.taste = el(l, (PAGE.w - w) / 2, y + 67, w, 30);
-  v.live.push(['nod', pic(b, 'taste_' + d.taste, 0, 0, 30, 30)]); text(b, say, 34, 7, w - 32, 13.5, 't', 'text-align:left;color:#8a4f24;');
+  keep(v, 'nod', pic(b, 'taste_' + d.taste, 0, 0, 30, 30)); text(b, say, 34, 7, w - 32, 13.5, 't', 'text-align:left;color:#8a4f24;');
 }
 const made = d => d.made > 1 ? `Feito ${d.made} vezes` : 'Feito 1 vez';
 // A folha da direita: os ingredientes e a ação.
@@ -331,9 +331,17 @@ function right(r, d, v) {
   }
 }
 idle.add(() => {});
+// O que se mexe sozinho numa página. Cada peça tem a própria camada: mexer nela não redesenha o resto do livro.
+function keep(v, kind, n) {
+  const list = kind === 'steam' ? n : [kind === 'boil' ? n.box : n];
+  for (const x of list) x.style.willChange = 'transform,rotate,opacity';
+  v.live.push([kind, n]);
+}
+// Nas coleções passa uma onda: um desenho balança de cada vez e os outros descansam.
+function wave(t, k) { const u = ((t * .15 - k * .06) % 1 + 1) % 1; return u < .3 ? Math.sin(u / .3 * Math.PI * 2) * Math.sin(u / .3 * Math.PI) ** 2 * 5 : 0; }
 function alive(t) {
   (view.live || []).forEach(([kind, n], i) => {
-    if (kind === 'boil') n.boil(t + i * .4);
+    if (kind === 'boil') n.sway(Math.sin(t * 1.5 + i * .8) * 1.5);
     else if (kind === 'rays') { n.style.transform = `rotate(${t * 9}deg)`; n.style.opacity = .5; }
     else if (kind === 'bloom') n.style.transform = `rotate(${t * 40}deg) scale(${1 + Math.sin(t * 4) * .08})`;
     else if (kind === 'nod') n.style.transform = `rotate(${Math.sin(t * 3) * 6}deg) scale(${1 + Math.max(0, Math.sin(t * 2)) * .06})`;
@@ -343,7 +351,7 @@ function alive(t) {
   if (view.go && !busy && !pressed) view.go.style.transform = `scale(${1 + Math.max(0, Math.sin(t * 2.6)) * .025})`;
   if (pressed !== nextB) nextB.style.transform = `translateX(${Math.max(0, Math.sin(t * 3)) * 2.5}px)`;
   let k = 0;
-  for (const id in cards) { const f = cards[id]; k++; if (f.medal) f.medal.style.transform = `rotate(${Math.sin(t * 1.6 + k) * 5}deg)`; else if (f.art.pencil) f.art.boil(t + k); if (f.bloom) f.bloom.style.transform = `rotate(${t * 40}deg)`; }
+  for (const id in cards) { const f = cards[id]; k++; if (f.medal) f.medal.style.transform = `rotate(${Math.sin(t * 1.6 + k) * 5}deg)`; f.art.sway(wave(t, k)); if (f.bloom) f.bloom.style.transform = `rotate(${t * 40}deg)`; }
 }
 function steam(parent, x, y, s = 1) {
   const holder = el(parent, x, y, 0, 0); holder.style.transform = `scale(${s})`;
@@ -362,7 +370,7 @@ function torn(l, d, x, y, w, h) {
     move(s, off[0], off[1], 1, [-3, 3, 1][i]);
     return s;
   });
-  return { box: b, boil() {} };
+  return { box: b };
 }
 
 // --- Virar a folha -----------------------------------------------------------------------------------------------------
@@ -438,7 +446,7 @@ function buildBox(cx) {
 function card(c, x, y) {
   const b = tap(el(box, x, y, CW, CH), () => openAt(c.id)), f = cards[c.id] = { c: b };
   f.paper = el(b, 1, 1, CW - 2, CH - 3, 'card');
-  f.art = new Drawing(b, cover(c), CW / 2 - 21, 3, 42, 31, done(c) ? 1 : part(c));
+  f.art = new Drawing(b, cover(c), CW / 2 - 21, 3, 42, 31, done(c) ? 1 : part(c)); f.art.box.style.cssText += 'will-change:rotate;transform-origin:50% 90%';
   text(b, c.name, 0, 34, CW, 13);
   f.n = text(b, '', 0, 48, CW, 12.5, 't');
   note(c);
@@ -446,7 +454,7 @@ function card(c, x, y) {
 function note(c) {
   const f = cards[c.id], ok = done(c);
   f.n.textContent = `${have(c)} de ${c.total}`; f.n.style.color = ok ? '#4c7d17' : '#a3703f';
-  if (ok && !f.medal) f.medal = pic(f.c, 's_medalha', CW - 29, 0, 28, 28);
+  if (ok && !f.medal) { f.medal = pic(f.c, 's_medalha', CW - 29, 0, 28, 28); f.medal.style.willChange = 'transform'; }
 }
 function mark() {
   mineBtn._paper.className = 'card' + (place.col ? '' : ' on'); mineBtn._n.textContent = `${all.filter(d => d.known).length} de ${all.length + 7}`;
@@ -505,7 +513,7 @@ function discover(d) {
   const v = view, to = center(v.art.box); busy = true;
   run(200, p => { v.r.style.opacity = 1 - p; }, E.lin, 0, () => { v.r.innerHTML = ''; v.go = null; });
   const rays = pic(null, 'rays', PAGE.w / 2 - 100, v.artY + v.art.box.offsetHeight / 2 - 100, 200, 200);
-  v.l.insertBefore(rays, v.l.firstChild); v.live.push(['rays', rays]);
+  v.l.insertBefore(rays, v.l.firstChild); keep(v, 'rays', rays);
   v.art.brush('all', 1, 1250, () => {
     const was = new Map(Object.values(C).map(c => [c, have(c)]));
     d.known = true; d.stars = 1; d.made = 1; d.fresh = true; queued++;
@@ -603,11 +611,16 @@ addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 addEventListener('contextmenu', e => e.preventDefault());
 
 let size = '';
+// Abre as figuras dos pratos uma por vez, com o livro já na tela, para nenhuma folha engasgar ao virar.
+async function warm() { for (const n in ART) { const i = await image(n); if (i.decode) await i.decode().catch(() => {}); if (/^[dm]_/.test(n)) pixels(i); await new Promise(ok => setTimeout(ok, 12)); } }
+// As figuras vêm dentro da página como texto; viram arquivos na memória uma vez só, para não serem relidas a cada folha.
+for (const n in ART) { const [head, body] = ART[n].split(','), raw = atob(body), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); ART[n] = URL.createObjectURL(new Blob([bytes], { type: head.slice(5, head.indexOf(';')) })); }
 function start() { build(); idle.add(alive); enter(); size = innerWidth + 'x' + innerHeight; }
 addEventListener('resize', () => { const s = innerWidth + 'x' + innerHeight; if (s !== size) { size = s; busy = false; build(); idle.add(alive); } });
 document.fonts.ready.then(() => {
   start();
   if (window.FILM) return;
+  setTimeout(warm, 900);
   const loop = t => { tick(t); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 });

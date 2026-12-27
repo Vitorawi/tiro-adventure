@@ -1,11 +1,9 @@
 // Filma o protótipo com o relógio na mão: node filmar.js <pasta dos quadros> <parte> <partes>
 const { chromium } = require('playwright'), path = require('path');
-const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 43;
+const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 24;
 // [segundo, o que o dedo toca]
 const TAPS = [
-  [2.6, "nextB"], [4.4, "nextB"], [6.4, "prev"], [8.4, "prev"], [10.2, "view.cells.get(D.papinha_cenoura_batata)"], [13.2, "backBtn"],
-  [14.8, "cards.cenoura.c"], [17.6, "cards.papinha.c"], [20.2, "cards.biscoito.c"], [22.8, "view.cells.get(D.biscoito_aveia_maca)"], [25.0, "goButton()"],
-  [27.0, "document.getElementById('screen')"], [35.6, "mineBtn"], [38.2, "cards.secreta.c"],
+  [4.0, "nextB"], [6.6, "cards.cenoura.c"], [12.0, "view.cells.get(dishesOf('cenoura').find(d => !d.known))"], [15.0, "backBtn"], [17.2, "cards.papinha.c"], [21.0, "mineBtn"],
 ];
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 });
