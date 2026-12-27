@@ -23,13 +23,6 @@ function voar(m, i, vel, alto, espera) { // pulos suaves entre os canteiros que 
     m.position.set(de[0] + (para[0] - de[0]) * s + Math.sin(t * 3 + i) * 13 * h, de[1] + (para[1] - de[1]) * s + h * alto + Math.sin(t * 5 + i) * 6 * h, de[2] + (para[2] - de[2]) * s + Math.cos(t * 2.6 + i) * 13 * h); if (u >= 1) { de = para; pausa = .6 + Math.random() * espera; } return 1;
   };
 }
-peca(0, 0, 1, 2, g => {
-  const f = 1, passos = [];
-  if (f) for (let i = 0; i < 4; i++) { // libélulas na beira do rio
-    const m = new T.Group(), c = ["#3fb0b8", "#5b8fd6"][i % 2]; m.add(new Obra().caixa(34, 3.4, 3.4, c, -8, 0, 0).bola(5, c, 10, 1, 0, 0).malha(false)); const a = [-1, 1].flatMap(l => [6, -2].map(x => { const q = new T.Mesh(new T.PlaneGeometry(6, 24), new T.MeshBasicMaterial({ color: "#e8fffb", transparent: true, opacity: .75, side: T.DoubleSide })); q.rotation.x = -PI / 2; q.position.set(x, 2, l * 13); m.add(q); return q; })); g.add(m); const p = i * 1.9; passos.push(t => { const u = t * .5 + p, k = Math.floor(u), s = Math.min(1, (u - k) * 3), onde = n => [230 + Math.sin(n * 2.3 + p) * 300, 40 + Math.sin(n * 1.7) * 12, -872 + Math.cos(n * 3.1 + p) * 44], [A, B] = [onde(k), onde(k + 1)], e = s * s * (3 - 2 * s); m.position.set(A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e + Math.sin(t * 6 + p) * 2, A[2] + (B[2] - A[2]) * e); m.rotation.y = -Math.atan2(B[2] - A[2], B[0] - A[0]); a.forEach((q, j) => q.rotation.y = Math.sin(t * 34 + j) * .3); });
-  }
-  return passos;
-});
 const INSETOS = (() => {
   const CORES = ["azul", "rosa", "amarela"], CAMPO_ = [[-280, 260], [300, 800], [900, 300], [820, 900], [-560, 300], [1250, 300], [60, 470], [470, 60]];
   const faz = (n, f) => Array.from({ length: n }, (_, i) => f(i)), solto = () => new T.Group();

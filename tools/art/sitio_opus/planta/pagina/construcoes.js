@@ -91,12 +91,3 @@ peca(1080, -230, 1, 2, g => [arvore(g, -120, 0, .95, COR.folha, COR.verm), banan
 const POMAR = [[-150, -110], [30, -110], [210, -110], [-150, 70], [30, 70], [210, 70]];
 peca(1455, 365, 2, 2, g => POMAR.map(([x, z], i) => i % 3 === 1 ? bananeira(g, x, z, .95) : arvore(g, x, z, .8, i % 2 ? COR.folha2 : COR.folha, [COR.lar, 0, COR.verm, COR.am, 0, COR.rosa][i])));
 
-// ---------- cantinho do Tiro ----------
-peca(-590, -140, 1, 2, g => { // quintal de brincar
-  const o = new Obra(); o.caixa(96, 62, 88, COR.verm, -92, 31, -34).telhado(88, 96, 42, COR.azul, COR.verm, -92, 62, -34, 12).cil(20, 20, 6, "#5a2a20", -92, 28, 11, 16, 0, 0, PI / 2).caixa(40, 28, 6, "#5a2a20", -92, 14, 11);
-  for (const x of [38, 104]) o.caixa(7, 66, 7, COR.mad, x, 33, -46); o.cil(27, 21, 26, COR.palha, 30, 13, 66, 16).bola(11, COR.verm, 22, 30, 62).bola(11, COR.azul, 38, 31, 70).bola(11, COR.am, 32, 33, 56); for (const z of [30, 70, 110]) o.por(new T.ConeGeometry(11, 32, 12), COR.telha, 126, 16, z).cil(7, 8, 6, COR.br, 126, 15, z); g.add(o.malha());
-  const arco = new T.Mesh(new T.TorusGeometry(30, 5, 8, 28), lisa(COR.am)); arco.position.set(71, 62, -46); arco.castShadow = true; g.add(arco); return [t => arco.rotation.y = Math.sin(t * 1.3) * .3];
-});
-peca(-745, -410, 1, 2, g => { // palco de truques
-  const o = new Obra(); o.caixa(240, 26, 160, COR.mad, 0, 13, 0).caixa(228, 5, 148, COR.palha, 0, 28, 0); for (const x of [-108, 108]) o.caixa(11, 164, 11, COR.mad2, x, 104, -70); o.caixa(216, 118, 6, COR.verm, 0, 92, -74); for (let i = 0; i < 9; i++) o.caixa(8, 118, 6, "#b8402f", -100 + i * 25, 92, -71); o.caixa(236, 26, 16, COR.am, 0, 176, -70); for (const x of [-70, 0, 70]) o.caixa(52, 24, 20, COR.mad, x, 12, 140); g.add(o.malha()); return [bandeiras(g, new T.Vector3(-108, 160, -58), new T.Vector3(108, 160, -58), 9, 9)];
-});

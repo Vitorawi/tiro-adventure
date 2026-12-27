@@ -87,14 +87,14 @@ function desenhar(t, dt, mostra = true) {
     l.placa.classList.toggle("some", !!(l.desde > fase || l.soPerto && vista.z < .25 || ["casa", "horta"].includes(l.id) && vista.z > .3 && l !== escolhido || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "tiro", "jardim"].includes(l.id)));
     l.placa.style.transform = `translate(${Math.max(m, Math.min(W - m, px)).toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
-  if (!quieto || !t) { for (const p of cenario) p(t, dt); chao.correr(t); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
+  if (!quieto || !t) { for (const p of cenario) p(t, dt); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
   VENTO.passa(quieto ? 0 : dt); const v = chaoVivo.vento.value, rj = VENTO.rajadas.at(-1), a = rj ? VENTO.t - rj.t : 0; v.set(VENTO.t, rj ? rj.f * Math.min(1, a * 2) : 0, a * 430 - 900, .8);
   tiro.anda(dt, fase, !!escolhido, rota); const w = W / 2 / vista.z, h = H / 2 / vista.z, my = vista.y + (centroVago() - H / 2) / vista.z;
-  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote); lote.fecha(t); if (mostra) r.render(s, cam);
+  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
 }
 if (!r) { document.body.classList.add("sem3d"); $("reserva").src = "planta.jpg"; }
 else {
-  trocarFase(1, false); primeira(); Object.assign(vista, alvo); chao.correr(0); addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : modo === "toda" ? inteira() : primeira(); });
+  trocarFase(1, false); primeira(); Object.assign(vista, alvo); addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : modo === "toda" ? inteira() : primeira(); });
   let antes = 0, t = 0; const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); }; requestAnimationFrame(quadro);
   window.__planta = { tela: (x, y, z) => { const [u, v] = naTela(x, y, z); return [(u - vista.x) * vista.z + W / 2, centroVago() - (v - vista.y) * vista.z]; }, get pronto() { return !!lote.pronto; }, lote, passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, trocarFase, LUGARES, r, cena: s, olhar: (x, z, k) => { const [a, b] = naTela(x, 0, z); Object.assign(alvo, { x: a, y: b, z: k }); Object.assign(vista, alvo); }, onde: () => ({ modo, fase, escolhido: escolhido?.id, vista: { ...vista } }) };
 }

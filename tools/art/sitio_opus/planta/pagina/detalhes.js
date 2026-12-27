@@ -64,15 +64,6 @@ peca(500, -700, 1, 2, g => { // piquenique na beira do rio
   const o = new Obra(); for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) o.caixa(28, 3, 28, (i + j) % 2 ? COR.br : COR.verm, (i - 2) * 28, 2, (j - 1.5) * 28); o.caixa(36, 22, 26, COR.palha, 26, 14, -14).cil(9, 9, 12, COR.azul, -24, 9, 12, 10).bola(9, COR.lar, -30, 9, -18).bola(9, COR.verm, -10, 9, -24); g.add(o.malha());
 });
 
-// ---------- o quintal do Tiro, fechado por uma cerquinha branca, e a árvore grande do balanço ----------
-peca(0, 0, 1, 2, g => {
-  const o = new Obra(); cerca(o, -905, -520, -530, -520, COR.br); cerca(o, -905, -520, -905, -40, COR.br); moita(o, -870, -480, .7, COR.rosa); moita(o, -560, -486, .7, COR.am); moita(o, -872, -90, .6, COR.lil);
-  o.cil(20, 16, 8, COR.azul, -800, 4, -170, 16).cil(16, 16, 3, "#7fd3d6", -800, 8, -170, 16).bola(13, COR.verm, -838, 12, -220).caixa(26, 6, 6, COR.br, -470, 6, -196).bola(6, COR.br, -484, 7, -200).bola(6, COR.br, -484, 7, -191).bola(6, COR.br, -456, 7, -200).bola(6, COR.br, -456, 7, -191); g.add(o.malha()); // tigela, bola e osso
-});
-peca(-420, 540, 0, 2, g => {
-  arvore(g, 0, 0, 1.55, COR.folha); g.add(new Obra().caixa(12, 12, 150, COR.tronco, 0, 150, 62).malha()); const b = new T.Group(); b.position.set(0, 146, 96); b.add(new Obra().caixa(2.5, 116, 2.5, COR.palha, 0, -58, -20).caixa(2.5, 116, 2.5, COR.palha, 0, -58, 20).caixa(22, 5, 54, COR.verm, 0, -116, 0).malha()); g.add(b); return [t => b.rotation.z = Math.sin(t * 1.5) * .28];
-});
-
 // ---------- caminhos, produção, guardar e campo ----------
 peca(0, 0, 0, 2, g => { const o = new Obra(); for (const [x, z, k] of [[-1960, -640, 1.2], [1500, 760, 1.1], [-300, 1000, .8], [700, 1640, 1], [-2260, -1330, 1], [1180, 1180, .8], [60, -1640, .9]]) pedras(o, x, z, k); g.add(o.malha()); });
 peca(0, 0, 1, 2, g => {
@@ -90,15 +81,3 @@ peca(1455, 365, 1, 1, g => { // mudas do pomar, cada uma na sua estaca
 });
 peca(0, 0, 0, 1, g => { const o = new Obra(); for (const [x, z, k] of [[820, 760, 1], [240, 930, .8], [980, 1080, .7]]) pedras(o, x, z, k); for (const [x, z, c] of [[330, 760, COR.rosa], [940, 640, COR.am], [700, 1010, COR.lil]]) moita(o, x, z, .7, c); g.add(o.malha()); });
 peca(800, 1275, 1, 2, g => { const o = new Obra(); o.cil(30, 34, 5, COR.pedra2, 0, 3, 0, 16); for (let i = 0; i < 7; i++) o.bola(9, "#b89e8c", Math.cos(i * .9) * 28, 6, Math.sin(i * .9) * 28); o.cil(5, 5, 44, COR.mad2, 0, 8, 0, 8, .5, PI / 2).cil(5, 5, 44, COR.mad, 0, 11, 0, 8, -.6, PI / 2); for (const a of [.6, 2.4, 4.4]) o.cil(12, 13, 20, COR.mad, Math.cos(a) * 66, 10, Math.sin(a) * 66, 10); g.add(o.malha()); }); // roda de fogueira no gramado da frente
-
-// ---------- água e ar ----------
-peca(1640, -250, 1, 2, g => { // barquinho amarrado
-  const o = new Obra(), n = 7; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, w = 46 * Math.sqrt(1 - u * u * .82); o.caixa(24, 9, w, COR.mad, u * 62, 2, 0).caixa(24, 18, 6, i % 2 ? COR.verm : "#e2674f", u * 62, 11, w / 2).caixa(24, 18, 6, i % 2 ? COR.verm : "#e2674f", u * 62, 11, -w / 2); } o.caixa(14, 6, 40, COR.palha, -18, 16, 0).caixa(14, 6, 38, COR.palha, 26, 16, 0).caixa(110, 5, 5, COR.br, 0, 24, 14, .35); const m = o.malha(); m.position.y = AGUA_Y; m.rotation.y = -.9; g.add(m); return [t => { m.position.y = AGUA_Y + Math.sin(t * 1.3) * 2; m.rotation.z = Math.sin(t * 1.1) * .04; }];
-});
-function pato(cor) { return new Obra().bola(14, cor, 0, 8, 0).bola(9, cor, -10, 11, 0).bola(8.5, cor, 13, 23, 0).por(new T.ConeGeometry(4, 10, 6), COR.lar, 23, 22, 0, 0, -PI / 2).bola(1.8, "#3a2418", 17, 26, 6).bola(1.8, "#3a2418", 17, 26, -6).malha(false); }
-peca(0, 0, 0, 2, g => { // família de patos descendo o rio, e borboletas no campo
-  const ps = [0, 1, 2, 3].map(i => { const m = pato(i ? COR.am : COR.br); m.scale.setScalar(i ? .75 : 1.25); g.add(m); return m; });
-  return [t => {
-    ps.forEach((m, i) => { const u = (.18 + t * .006 - i * .0085) % .62 + .12, n = u * 260, p = LEITO[n | 0], q = LEITO[(n | 0) + 1], k = n % 1; m.position.set(p.x + (q.x - p.x) * k + p.dz * 18, AGUA_Y + 3 + Math.sin(t * 2 + i) * 1.4, p.z + (q.z - p.z) * k - p.dx * 18 + Math.sin(t * .8 + i) * 7); m.rotation.y = -Math.atan2(p.dz, p.dx); });
-  }];
-});

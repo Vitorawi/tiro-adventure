@@ -53,7 +53,7 @@ class Lote {
   pinta(p, c, a, q, t, l) { this.cor[p * 4] = c[0]; this.cor[p * 4 + 1] = c[1]; this.cor[p * 4 + 2] = c[2]; this.cor[p * 4 + 3] = a; this.que[p * 3] = q; this.que[p * 3 + 1] = t; this.que[p * 3 + 2] = l; }
   ponto(p, f, du, dv, u, v) { // o que fica abaixo do pé deita no chão, na frente; o resto sobe
     const o = f.o, y0 = o.y || 0, s = Math.SQRT1_2 * du, e = (o.f || 0) * .577; let x = f.x + s + e, z = f.z - s + e, y = y0 + e + dv / .8165;
-    if (f.deitada || y0 < 5 && dv < 0) { const d = -dv / .8165; x += d; z += d; y = f.deitada ? o.alt || 1.6 : 1.6; x += y; z += y; }
+    if (f.deitada || y0 < 5 && dv < 0) { const d = -dv / .8165; x += d; z += d; y = f.deitada ? o.alt || 1.6 : 1.6; x += y; z += y; } else if (y < 1.6) { const d = 1.6 - y; x += d; z += d; y += d; }
     this.v(p, x, y, z, u, v);
   }
   fecha(t) {
@@ -66,11 +66,12 @@ class Lote {
       const vira = o.vira ? -1 : 1, forca = o.vento ? o.vento * VENTO.em(f.x, f.z) : 0, linhas = forca ? [0, .28, .5, .75, ay / h, 1] : ay < h - 1 && ay > 0 ? [0, ay / h, 1] : [0, 1], tipo = o.sombra ? o.q ? 4 : 3 : o.q ? 1 : 0, cor = o.cor || BR, a = o.a ?? 1;
       let ant = -1;
       for (let i = 0; i < linhas.length; i++) {
-        const l = linhas[i]; if (l === ant && i) continue; const Y = l * h, up = (ay - Y) * ky, curva = up > 0 ? forca * Math.pow(up / (ay * ky), 1.7) * h * ky * .085 : 0;
-        const pts = [0, 1].map(b => { let dx = (b * w - ax) * kx * vira, dy = up; const X = dx * co - dy * si, Z = dx * si + dy * co; if (o.sombra) { const s = Math.max(0, Z); return [X * .9 + curva + s * .67, Math.min(0, Z) - s * .5]; } return [X + curva + (o.dx || 0), Z + (o.dy || 0)]; });
+        const l = linhas[i]; if (l === ant && i) continue;
+        const linha = Y => { const up = (ay - Y) * ky, curva = up > 0 ? forca * Math.pow(up / (ay * ky), 1.7) * h * ky * .085 : 0; return [0, 1].map(b => { let dx = (b * w - ax) * kx * vira, dy = up; const X = dx * co - dy * si, Z = dx * si + dy * co; if (o.sombra) { const s = Math.max(0, Z); return [X * .9 + curva + s * .67, Math.min(0, Z) - s * .5]; } return [X + curva + (o.dx || 0), Z + (o.dy || 0)]; }); };
+        const Y = l * h, pts = linha(Y), cose = !o.sombra && Y === ay && l < 1 ? 1.2 : 0, cima = cose ? linha(Y - cose) : pts; // a parte deitada começa um tiquinho antes: sem risco na emenda
         const u0 = (qx + .5) / tw, u1 = (qx + w - .5) / tw, vv = (qy + (l ? l < 1 ? Y : h - .5 : .5)) / th;
         if (i) { const p = this.n * 4 + 2; for (const b of [0, 1]) { this.ponto(p + b, f, pts[b][0], pts[b][1], b ? u1 : u0, vv); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } this.n++; }
-        if (i < linhas.length - 1) { const p = this.n * 4; for (const b of [0, 1]) { this.ponto(p + b, f, pts[b][0], pts[b][1], b ? u1 : u0, vv); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } }
+        if (i < linhas.length - 1) { const p = this.n * 4; for (const b of [0, 1]) { this.ponto(p + b, f, cima[b][0], cima[b][1], b ? u1 : u0, vv - cose / th); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } }
         ant = l;
       }
     }
@@ -116,11 +117,12 @@ cerca = function (o, x0, z0, x1, z1, cor) { // módulos de um mourão e as trave
 const malha0 = Obra.prototype.malha; Obra.prototype.malha = function (s) { let m; try { m = malha0.call(this, s); } catch (e) { m = new T.Group(); } for (const v of this.verdes || []) VERDE.push({ ...v, g: m }); return m; };
 
 // ---------- matinho: capim e florzinhas onde é grama ----------
+const SEM_MATO = [[-885, -510, 285, 215], [-885, -210, 190, 180], [-700, -300, 140, 90]]; // onde tem piso ou brinquedo
 const MATINHOS = [], TIPOS = ["capim1", "capim2", "trevo", "capim1", "margarida", "capim2", "violeta", "trigo1", "papoula", "trevo", "trigo2"].filter(n => SITIO.q[n]);
 function semearMato(tela, k) { // olha a pintura do chão em tamanho pequeno e só nasce onde tem grama
   const L = 560, c = document.createElement("canvas"); c.width = c.height = L; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(tela, 0, 0, L, L); const d = g.getImageData(0, 0, L, L).data, e = L / LADO.t; MATINHOS.length = 0; let s = 7; const sor = () => (s = s * 16807 % 2147483647) / 2147483647;
   const grama = (x, z) => { const i = (((z - LADO.z0) * e | 0) * L + ((x - LADO.x0) * e | 0)) * 4; return d[i] - d[i + 1] < 16; };
-  for (let i = 0; i < 1500 && MATINHOS.length < 430; i++) { const perto = i < 620, x = perto ? -900 + sor() * 2000 : -2200 + sor() * 4000, z = perto ? -900 + sor() * 1900 : -2200 + sor() * 4000, q = 34; if (grama(x, z) && grama(x + q, z) && grama(x - q, z) && grama(x, z + q) && grama(x, z - q) && Math.abs(z - RIO_Z(x)) > 170) MATINHOS.push({ x, z, n: TIPOS[sor() * TIPOS.length | 0], k: .2 + sor() * .1, vira: sor() < .5 }); }
+  for (let i = 0; i < 1500 && MATINHOS.length < 430; i++) { const perto = i < 620, x = perto ? -900 + sor() * 2000 : -2200 + sor() * 4000, z = perto ? -900 + sor() * 1900 : -2200 + sor() * 4000, q = 34; if (!SEM_MATO.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d) && grama(x, z) && grama(x + q, z) && grama(x - q, z) && grama(x, z + q) && grama(x, z - q) && Math.abs(z - RIO_Z(x)) > 170) MATINHOS.push({ x, z, n: TIPOS[sor() * TIPOS.length | 0], k: .2 + sor() * .1, vira: sor() < .5 }); }
 }
 const RIO_Z = x => { let m = 1e9, v = 0; for (const p of LEITO) { const d = Math.abs(p.x - x); if (d < m) { m = d; v = p.z; } } return v; };
 function lanterna(l, v) { // pendurada no gancho: balança no vento e ilumina em volta

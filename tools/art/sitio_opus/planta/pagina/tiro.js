@@ -14,7 +14,7 @@ const TIRINHO = (() => {
     const i = e - 1 - Math.floor(cena.u * c.fpsEntra * 1.2); if (i >= 0) q = c.entra[i]; else { cena = null; parado(); espera = .8 + Math.random() * 1.6; }
   }
   // o que ele inventa quando ninguém chama: [onde, o que faz, segundos, para onde olha, em que fase existe]
-  const IDEIAS = [["porta", "lie", 6, 30, 0], ["porta", "sleep", 9, 40, 0], ["a", "sit", 4, 45, 0], ["a", "wag", 2, -30, 0], ["h2", "sniff", 3, 90, 0], ["a", "sniff", 2.6, 80, 0], ["a2", "bark", 1, 50, 0], ["v", "sit", 3, 150, 0], ["y", "dig", 3, 60, 0], ["y2", "sniff", 3, 90, 0], ["b", "wag", 2, 60, 0], ["q", "dig", 3.4, 40, 1], ["t", "sit", 4, 45, 1], ["g", "sniff", 3, 60, 1], ["e", "wag", 2.4, 30, 1], ["fb", "lie", 5, 40, 1]];
+  const IDEIAS = [["porta", "lie", 6, 30, 0], ["porta", "sleep", 9, 40, 0], ["a", "sit", 4, 45, 0], ["a", "wag", 2, -30, 0], ["h2", "sniff", 3, 90, 0], ["a", "sniff", 2.6, 80, 0], ["a2", "bark", 1, 50, 0], ["v", "sit", 3, 150, 0], ["y", "dig", 3, 60, 0], ["y2", "sniff", 3, 90, 0], ["b", "wag", 2, 60, 0], ["q", "dig", 3.4, 40, 1], ["t", "sit", 4, 45, 1], ["g", "sniff", 3, 60, 1], ["e", "wag", 2.4, 30, 1], ["fb", "lie", 5, 40, 1], ["p", "wag", 3.4, 45, 1], ["p", "bark", 1, 45, 1], ["cs", "sleep", 9, 45, 1], ["ar", "wag", 1.6, -45, 1]];
   b.festa = () => { if (!b.caminho.length || !b.pressa) { b.caminho = b.pressa ? b.caminho : []; if (cena?.nome !== "wag") b.faz(Math.random() < .3 ? "bark" : "wag", 1.6, rumo(200, 100)); } };
   b.anda = (dt, fasejogo, preso, rota) => {
     t += dt; estica = 1 + Math.sin(t * 2.62) * .01; const alvo = b.caminho[0] && NOS[b.caminho[0]];
@@ -27,6 +27,9 @@ const TIRINHO = (() => {
     if (preso) { b.faz(["sit", "wag", "blink"][Math.random() * 3 | 0], 3); return; }
     const pode = IDEIAS.filter((e, i) => e[4] <= fasejogo && !ultimas.includes(i)), e = pode[Math.random() * pode.length | 0]; ultimas.push(IDEIAS.indexOf(e)); if (ultimas.length > 6) ultimas.shift(); b.depois = [e[1], e[2], e[3]]; b.pressa = false; b.caminho = rota(b.no, e[0]); if (b.caminho.length < 2) { b.caminho = []; b.faz(...b.depois); b.depois = null; }
   };
-  b.desenhar = l => { const o = { q, k: K, ax: -q[4] / q[2], ay: -q[5], vira, sy: estica }; l.chao("", b.x, b.z, { ...o, cam: 1, sombra: true, cor: ESCURO, a: .34 }); l.pe("", b.x, b.z, o); };
+  b.desenhar = (l, f) => {
+    const [y, ord] = degrau(b.x, b.z, f), o = { q, k: K, ax: -q[4] / q[2], ay: -q[5], vira, sy: estica }; if (y > 2) l.bola(b.x, y > 40 || !ord ? 2 : y, b.z, 30, ESCURO, .26, { sy: .5, ord: ord - 1 }); else l.chao("", b.x, b.z, { ...o, cam: 1, sombra: true, cor: ESCURO, a: .34 });
+    l.pe("", b.x, b.z, { ...o, y, ord });
+  };
   return b;
 })();
