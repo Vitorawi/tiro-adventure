@@ -49,7 +49,7 @@ Regra: quando cresce, nada que já existe muda de lugar. Na maquete, o que ainda
 
 ## Arte, parte por parte
 
-O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** casa, vovó, horta, banca, jardim, cercas, lampiões. **Parte 2 pronta (27/12/2026):** quintal do Tiro (palco, casinha, argola, brinquedos, balanço) e água (rio, lagoa, pontes, píer, barco, patos, peixes). 33 créditos no Scenario até aqui.
+O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** casa, vovó, horta, banca, jardim, cercas, lampiões. **Parte 2 pronta (27/12/2026):** quintal do Tiro (palco, casinha, argola, brinquedos, balanço) e água (rio, lagoa, pontes, píer, barco, patos, peixes). **Parte 3 pronta (27/12/2026):** galinheiro, curral, ovelhas e o portão com o Feirante, a carroça e o burrinho. 43 créditos no Scenario até aqui.
 
 - Fontes do Scenario em `tools/art/sitio_opus/fonte/`; `planta/preparar_sitio.py` recorta tudo e grava o atlas `pagina/arte_sitio.js` (o Tiro e a vovó em `arte_tiro.js`).
 - `viva.js` desenha todas as peças num lote só (`posta`, `chao`, `pe`, `bola`); `desenho(o, nome, x, z, opções)` põe uma peça dentro de uma construção por fase. `casa.js`, `horta.js`, `jardim.js` e `tiro.js` têm o movimento de cada parte.
@@ -57,7 +57,9 @@ O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** c
 - Testes com toque: `ver.js <saída> 390 844 1:primeira horta_toque.js` e `toque.js`; vídeo: `filme.js`.
 - `quintal.js`: peças do quintal, `degrau(x, z, fase)` (altura do Tiro no palco, na ponte e no pulo da argola) e o movimento (balanço, bolinha, bandeirinhas, luzes, papel picado). `agua.js`: a correnteza (`aguaViva`), `noLeito`/`beira` para pôr coisas no rio, pontes em duas camadas (o corrimão da frente cobre o Tiro), píer, barco e os bichos (`RIO_VIVO`).
 - Fotos de perto: `FOTOS=quintal,ponte,lagoa,rio,balanco,patos` com `perto2.js`; vídeo da parte 2: `filme2.js`.
-- Ainda em bloco: Feirante e portão, produção, animais, guardar, pomar e estufa, varal, piquenique, placa de setas e tocos.
+- `animais.js`: quem mora em cada cercado (`ANIMAIS.turma`), o passeio de cada bicho, `solta(x, z)` (milho: a roda de comer cabe inteira no cercado), ninhos com ovos e corações no toque. `portao.js`: porteira, carroça, Feirante e burrinho. Os cercados crescem por fase sem mudar de lugar.
+- Vídeo da parte 3: `filme3.js` (`CENA=0|1|2` filma só um pedaço, para rodar os três juntos). Fotos: `portao,galinheiro,curral,ovelhas` em `perto2.js`.
+- Ainda em bloco: produção, guardar, pomar e estufa, varal, piquenique, placa de setas e tocos.
 
 ## Maquete
 

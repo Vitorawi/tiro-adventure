@@ -22,16 +22,6 @@ function cercado(de, ate, L, portas) { peca(0, 0, de, ate, g => { const o = new 
 cercado(0, 1, 522); cercado(2, 2, 1156, true);
 // ---------- vender: banca da vovó e barraca do Feirante ----------
 peca(360, -165, 0, 2, g => { const o = new Obra(); desenho(o, "banca", 0, 0, { k: .52, ax: .6, ay: 333 }); g.add(o.malha()); });
-peca(1010, -1095, 1, 2, g => {
-  const o = new Obra(); for (const x of [-56, 56]) o.cil(29, 29, 9, COR.mad2, x, 29, 50, 18, 0, 0, PI / 2).cil(9, 9, 13, COR.am, x, 29, 51, 12, 0, 0, PI / 2);
-  o.caixa(172, 13, 84, COR.mad, 0, 40, 0).caixa(172, 34, 7, COR.azul, 0, 62, 42).caixa(7, 34, 84, COR.azul, 86, 62, 0); for (const x of [-78, 78]) for (const z of [-38, 38]) o.caixa(7, 90, 7, COR.br, x, 90, z);
-  const n = 9; for (let i = 0; i < n; i++) o.por(new T.CylinderGeometry(56, 56, 192 / n, 16, 1, false, 0, PI), i % 2 ? COR.br : COR.azul, -96 + (i + .5) * 192 / n, 130, 0, 0, PI / 2);
-  for (let i = 0; i < 4; i++) o.bola(14, [COR.verm, COR.am, COR.lar, COR.rosa][i], -54 + i * 36, 84, 16); o.caixa(90, 8, 8, COR.mad2, -128, 40, 0); g.add(o.malha());
-});
-peca(840, -1150, 1, 2, g => { // porteira da estrada, depois da ponte
-  const o = new Obra(); for (const x of [-78, 78]) o.caixa(16, 150, 16, COR.mad2, x, 75, -60); o.caixa(200, 17, 18, COR.mad, 0, 150, -60).caixa(110, 34, 8, COR.palha, 0, 118, -58); cerca(o, 86, -60, 250, -60, COR.mad); cerca(o, -86, -60, -230, -60, COR.mad); g.add(o.malha()); return [bandeiras(g, new T.Vector3(-78, 146, -50), new T.Vector3(78, 146, -50), 7, 6)];
-});
-
 // ---------- guardar: silo e armazém ----------
 function silo(o, x, z, r, h, cor) { o.cil(r + 6, r + 8, 14, COR.pedra2, x, 7, z, 26).cil(r, r, h, cor, x, h / 2, z, 26).por(new T.SphereGeometry(r + 3, 22, 9, 0, 6.3, 0, PI / 2), COR.telha, x, h, z).bola(8, COR.am, x, h + r + 6, z); for (let y = 46; y < h; y += 46) o.cil(r + 2, r + 2, 6, "#c98d55", x, y, z, 26); o.caixa(34, 48, 8, COR.mad2, x, 36, z + r).caixa(8, 40, 24, COR.luz, x + r, h * .66, z); }
 peca(150, 1365, 1, 1, g => { const o = new Obra(); silo(o, 0, 0, 62, 184, COR.creme); g.add(o.malha()); });
@@ -44,25 +34,8 @@ function armazem(g, w) {
 }
 peca(-290, 1420, 1, 1, g => armazem(g, 220)); peca(-350, 1420, 2, 2, g => armazem(g, 340));
 
-// ---------- animais, do outro lado do rio ----------
+// ---------- cercado com porta: os animais moram em animais.js ----------
 function roda(o, x0, z0, x1, z1, cor, porta) { const p = porta; cerca(o, x0, z0, x1, z0, cor); cerca(o, x0, z0, x0, z1, cor); cerca(o, x1, z0, x1, z1, cor); cerca(o, x0, z1, p - 44, z1, cor); cerca(o, p + 44, z1, x1, z1, cor); }
-function galinheiro(g, n, fundo) {
-  const o = new Obra(), z0 = -190 - fundo; roda(o, -230, z0, 230, 180, COR.br, 0); const cz = z0 + 100;
-  for (const x of [-92, 92]) for (const z of [-54, 54]) o.caixa(10, 34, 10, COR.mad2, x, 17, cz + z); o.caixa(214, 86, 126, COR.am, 0, 76, cz).telhado(214, 126, 62, COR.telha, COR.am, 0, 118, cz, 16).caixa(44, 48, 7, COR.mad2, 0, 62, cz + 63).caixa(40, 5, 92, COR.mad, 0, 20, cz + 104, 0, 0, .42);
-  for (const x of [-68, 68]) o.caixa(44, 32, 7, COR.br, x, 82, cz + 63); o.caixa(7, 34, 44, COR.br, 107, 82, cz);
-  for (let i = 0; i < n; i++) { const x = -160 + i % 4 * 106, z = cz + 170 + (i >> 2) * 82; if (Math.abs(x) < 30) continue; o.por(new T.TorusGeometry(19, 9, 6, 14), COR.palha, x, 9, z, 0, 0, PI / 2); if (i % 2) o.bola(8, COR.br, x, 14, z); }
-  o.caixa(74, 13, 24, COR.mad, 150, 7, 120).caixa(64, 6, 16, COR.am, 150, 14, 120); g.add(o.malha());
-  return Array.from({ length: n }, (_, i) => passear(g, galinha([COR.br, "#c9743f", "#5b4a4a"][i % 3]), 17, pedaco([-200, cz + 140, 200, 150], 4, n / 4, i), 34, -.5));
-}
-peca(-200, -1420, 1, 1, g => galinheiro(g, 4, 0)); peca(-200, -1420, 2, 2, g => galinheiro(g, 8, 130));
-function curral(g, n, fundo) {
-  const o = new Obra(), z0 = -190 - fundo, cz = z0 + 100; roda(o, -290, z0, 290, 180, COR.mad, 0);
-  o.caixa(300, 108, 160, COR.mad, -60, 54, cz).telhado(300, 160, 78, COR.palha, COR.mad, -60, 108, cz, 20).caixa(104, 80, 7, "#6b3f26", -60, 42, cz + 80).caixa(116, 8, 11, COR.br, -60, 84, cz + 81).caixa(7, 40, 54, "#6b3f26", 91, 62, cz);
-  for (const [x, z] of [[170, cz - 30], [226, cz - 26], [198, cz + 20]]) o.cil(28, 28, 44, COR.palha, x, 28, z, 16, 0, PI / 2); o.caixa(110, 22, 34, COR.pedra2, 206, 11, 130).caixa(98, 4, 24, "#42b4bd", 206, 22, 130); g.add(o.malha());
-  return Array.from({ length: n }, (_, i) => passear(g, vaca(i % 3 === 1 ? "#c98a54" : COR.br, i % 3 === 1 ? "#a5673c" : i % 3 ? "#4c4040" : "#8a5a3f"), 44, pedaco([-270, cz + 125, 250, 115], n / 2, 2, i), 22, 0));
-}
-peca(-920, -1420, 1, 1, g => curral(g, 4, 0)); peca(-920, -1420, 2, 2, g => curral(g, 6, 130));
-peca(-1500, -1420, 2, 2, g => { const o = new Obra(); roda(o, -170, -240, 170, 180, COR.br, 0); o.caixa(150, 70, 90, COR.azul, 0, 35, -170).telhado(150, 90, 46, COR.br, COR.azul, 0, 70, -170, 14).caixa(46, 50, 7, "#3b6f8c", 0, 26, -125); g.add(o.malha()); return [0, 1, 2].map(i => passear(g, ovelha(), 28, pedaco([-160, -70, 160, 150], 3, 1, i), 24, -.12)); });
 
 // ---------- produção: uma rua de oficinas ----------
 peca(-1140, -240, 1, 2, g => { // bancada: telheiro aberto com lenha e ferramentas

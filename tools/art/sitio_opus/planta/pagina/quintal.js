@@ -15,14 +15,15 @@ function degrau(x, z, f) {
   const d = (z - ARGOLA[1]) / 56; return Math.abs(x - ARGOLA[0]) < 26 && Math.abs(d) < 1 ? [38 * (1 - d * d), 0] : [0, 0];
 }
 
+/** Um fio que faz barriga entre dois pontos, com algo pendurado a cada passo. */
+function fio(l, a, b, queda, n, t, pendura, ord) {
+  const em = u => { const w = VENTO.em(a[0], a[2]), q = 4 * u * (1 - u); return [a[0] + (b[0] - a[0]) * u + q * Math.sin(t * 1.4) * 2.5 * w, a[1] + (b[1] - a[1]) * u - queda * q, a[2] + (b[2] - a[2]) * u - q * Math.sin(t * 1.4) * 2.5 * w]; };
+  for (let i = 0; i < n; i++) { const p = em(i / n), q = em((i + 1) / n), [U, V] = naTela(...p), [A, B] = naTela(...q), L = Math.hypot(A - U, B - V), k = .32; l.pe("fio", p[0], p[2], { y: p[1], k, sx: (L + 1) / 24 / k, ax: 0, ay: 3, giro: Math.atan2(B - V, A - U), ord }); }
+  for (let i = 0; i < n; i++) pendura(em((i + .5) / n), i, Math.atan2(naTela(...b)[1] - naTela(...a)[1], naTela(...b)[0] - naTela(...a)[0]));
+}
+
 const QUINTAL = (() => {
   const bola = { x: -640, z: -30, y: 0, vx: 0, vz: 0, vy: 0, gira: 0 }, papel = [], CORES = [[.93, .42, .34], [.98, .78, .28], [.36, .66, .78], [.95, .62, .74]]; let show = 0, balanco = .2, giroV = 0;
-  /** Um fio que faz barriga entre dois pontos, com algo pendurado a cada passo. */
-  function fio(l, a, b, queda, n, t, pendura, ord) {
-    const em = u => { const w = VENTO.em(a[0], a[2]), q = 4 * u * (1 - u); return [a[0] + (b[0] - a[0]) * u + q * Math.sin(t * 1.4) * 2.5 * w, a[1] + (b[1] - a[1]) * u - queda * q, a[2] + (b[2] - a[2]) * u - q * Math.sin(t * 1.4) * 2.5 * w]; };
-    for (let i = 0; i < n; i++) { const p = em(i / n), q = em((i + 1) / n), [U, V] = naTela(...p), [A, B] = naTela(...q), L = Math.hypot(A - U, B - V), k = .32; l.pe("fio", p[0], p[2], { y: p[1], k, sx: (L + 1) / 24 / k, ax: 0, ay: 3, giro: Math.atan2(B - V, A - U), ord }); }
-    for (let i = 0; i < n; i++) pendura(em((i + .5) / n), i, Math.atan2(naTela(...b)[1] - naTela(...a)[1], naTela(...b)[0] - naTela(...a)[0]));
-  }
   function rolar(dt, eu) {
     const dx = bola.x - eu.x, dz = bola.z - eu.z, d = Math.hypot(dx, dz); if (d < 34 && bola.y < 20) { const v = 190 + Math.random() * 80, a = Math.atan2(dz, dx) + (Math.random() - .5) * .6; bola.vx = Math.cos(a) * v; bola.vz = Math.sin(a) * v; bola.vy = 120; }
     bola.x += bola.vx * dt; bola.z += bola.vz * dt; bola.y += bola.vy * dt; bola.vy -= 520 * dt; if (bola.y < 0) { bola.y = 0; bola.vy = bola.vy < -50 ? -bola.vy * .5 : 0; }

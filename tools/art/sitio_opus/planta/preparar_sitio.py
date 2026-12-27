@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Arte do Sítio (casa da vovó, horta, jardim, quintal do Tiro e rio): recorta as folhas para a página.
+"""Arte do Sítio (casa da vovó, horta, jardim, quintal do Tiro, rio, animais e portão): recorta as folhas para a página.
 
 Lê `../fonte/` (Scenario), as folhas da praça que o sítio aproveita (grama, terra,
-matinhos, árvores) e as plantas da horta que já estão no jogo. Grava
+matinhos, árvores), as plantas da horta e as galinhas que já estão no jogo. Grava
 `pagina/arte_sitio.js`, com tudo em base64 e o lugar de cada peça no atlas.
 
 Uso: python3 tools/art/sitio_opus/planta/preparar_sitio.py [folha_de_conferencia.jpg]
@@ -11,7 +11,8 @@ import json
 import pathlib
 import sys
 
-from PIL import Image, ImageChops, ImageDraw
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parents[3]
@@ -21,7 +22,7 @@ sys.path.insert(0, str(PRACA / "planta"))
 import preparar_ipe as ipe  # noqa: E402
 import preparar_jardim as jardim  # noqa: E402
 
-ipe.LARGURA = 2048
+ipe.LARGURA = 3072
 
 # nome: (caixa na folha, lado maior no atlas em pixels)
 CANTEIRO = {
@@ -63,6 +64,34 @@ RIO = {
     "pedra0": ((46, 1250, 278, 1446), 150), "pedra1": ((318, 1290, 510, 1434), 130), "pedra2": ((554, 1310, 690, 1434), 90),
     "ninfeia": ((1326, 1294, 1490, 1430), 130), "folha": ((1146, 1310, 1306, 1426), 120),
 }
+ANIMAIS = {
+    "galinheiro": ((18, 0, 535, 565), 470), "estabulo": ((548, 0, 1166, 618), 520), "cocho": ((1180, 18, 1510, 270), 210),
+    "bebedouro_bicho": ((1186, 212, 1506, 476), 200), "fardos": ((1180, 440, 1470, 712), 200), "fardo": ((1195, 696, 1415, 894), 140),
+    "carroca": ((18, 560, 590, 1220), 520), "latao": ((1150, 866, 1290, 1070), 120), "cesto_ovos": ((1340, 898, 1492, 1072), 110),
+    "caixote_maca": ((1094, 1078, 1295, 1278), 140), "sacos": ((1296, 1084, 1512, 1284), 150),
+    "tapete": ((1136, 1262, 1497, 1500), 230), "pintinho0": ((100, 1314, 245, 1470), 84), "pintinho1": ((296, 1334, 446, 1470), 80),
+    "sal": ((528, 1228, 650, 1480), 150),
+}
+BICHOS = {
+    "vaca_dorme": ((40, 428, 390, 672), 226), "vaca_deita": ((802, 433, 1158, 672), 230), "bezerro": ((1220, 440, 1480, 684), 164),
+    "ovelha0": ((45, 1185, 355, 1464), 190), "ovelha1": ((415, 1185, 738, 1464), 198), "ovelha2": ((803, 1202, 1118, 1464), 193),
+    "choca": ((1202, 1203, 1494, 1466), 170),
+    "feirante0": ((45, 705, 312, 1164), 330), "feirante1": ((395, 705, 712, 1164), 330), "feirante2": ((790, 705, 1088, 1164), 330),
+    "feirante3": ((1145, 705, 1488, 1164), 330),
+}
+# o que balança preso num pino: (folha, caixa, escala, contorno do pedaço, pino), em pixels da folha
+SOLTOS = {
+    "vaca0": ("bichos", (25, 55, 382, 348), .68, [(327, 158), (350, 150), (380, 200), (380, 275), (352, 262), (333, 230), (331, 190), (328, 165)], (337, 162)),
+    "vaca1": ("bichos", (390, 55, 752, 348), .68, [(699, 158), (715, 150), (750, 200), (750, 275), (715, 262), (702, 235), (700, 205), (699, 190)], (703, 162)),
+    "vaca2": ("bichos", (755, 55, 1120, 348), .68, [(1064, 158), (1080, 150), (1115, 200), (1115, 275), (1085, 262), (1071, 240), (1069, 215), (1064, 200)], (1068, 162)),
+    "vaca3": ("bichos", (1142, 80, 1508, 358), .68, [(1449, 155), (1465, 145), (1500, 190), (1500, 262), (1470, 258), (1455, 235), (1452, 205), (1449, 180)], (1452, 158)),
+    "vaca4": ("bichos", (402, 363, 765, 672), .68, [(714, 470), (728, 462), (760, 510), (760, 590), (728, 585), (713, 562), (713, 520), (714, 495)], (717, 472)),
+    "burro0": ("burrinho", (60, 45, 492, 540), .62, [(418, 338), (434, 330), (480, 380), (480, 465), (440, 462), (421, 435), (419, 380), (419, 350)], (424, 340)),
+    "burro1": ("burrinho", (502, 138, 984, 540), .62, [(911, 338), (926, 330), (972, 380), (972, 465), (932, 462), (913, 435), (912, 350)], (916, 340)),
+    "burro2": ("burrinho", (1012, 235, 1512, 560), .62, [(1422, 325), (1438, 315), (1500, 360), (1500, 445), (1440, 440), (1427, 400), (1423, 345)], (1427, 327)),
+    "porteira": ("animais", (640, 590, 1090, 1205), .8, [(760, 757), (936, 860), (943, 975), (760, 975)], (848, 800)),
+}
+GALINHA = ["body", "head", "head_happy", "leg", "wing"]  # as peças da galinha do galinheiro do jogo
 # o corrimão da frente da ponte, em pixels do recorte: quem atravessa passa atrás dele
 CORRIMAO = [
     [(285, 448), (320, 415), (360, 378), (400, 348), (450, 315), (500, 288), (550, 266), (600, 250), (662, 237), (662, 272),
@@ -134,6 +163,64 @@ def ponte(im, pecas):
         pecas[nome] = ipe.sangrar(menor(p, 520), 3)
 
 
+def soltar(nome, folhas, pecas, pinos):
+    """Parte o desenho em corpo e pedaço que balança (rabo, placa). O corpo guarda um toco embaixo do pino."""
+    de, cx, k, forma, pino = SOLTOS[nome]
+    im = folhas[de].crop(cx)
+    if nome == "porteira":
+        im.paste((0, 0, 0, 0), (240, 0, 360, 30))  # a pontinha do estábulo, que é o vizinho de cima
+    caixa = im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox()
+    ox, oy = cx[0] + caixa[0], cx[1] + caixa[1]
+    im = im.crop(caixa)
+    m = Image.new("L", (im.width * 4, im.height * 4))
+    ImageDraw.Draw(m).polygon([((x - ox) * 4, (y - oy) * 4) for x, y in forma], fill=255)
+    m = m.resize(im.size, Image.LANCZOS)
+    pedaco, corpo = im.copy(), im.copy()
+    pedaco.putalpha(ImageChops.multiply(m, im.getchannel("A")))
+    if nome != "porteira":
+        m.paste(0, (0, 0, m.width, pino[1] - oy + 9))
+    corpo.putalpha(ImageChops.multiply(ImageChops.invert(m), im.getchannel("A")))
+    if nome != "porteira":
+        corpo = jardim.so_a_peca(corpo)
+    cp = pedaco.getbbox()
+    pedaco = pedaco.crop(cp)
+    for n, p in ((nome, corpo), (nome + "_solto", pedaco)):
+        pecas[n] = ipe.sangrar(p.resize((round(p.width * k), round(p.height * k)), Image.LANCZOS), 3)
+    px, py = pino[0] - ox, pino[1] - oy
+    pinos[nome] = [round(v, 1) for v in (px * k, py * k, (px - cp[0]) * k, (py - cp[1]) * k)]
+
+
+def malhada_preta(im):
+    """A mesma vaca com as manchas pretas: só o marrom muda, focinho, coleira e sino ficam."""
+    h, s, v = (np.asarray(c).astype(np.int16) for c in im.convert("RGB").convert("HSV").split())
+    marrom = np.clip((s - 78) / 34, 0, 1) * np.clip((192 - v) / 26, 0, 1) * ((h > 7) & (h < 24))
+    rgb = np.asarray(im.convert("RGB")).astype(np.float32)
+    cinza = rgb.mean(2, keepdims=True) * np.array([.62, .60, .66], np.float32)
+    m = Image.fromarray((marrom * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(1))
+    m = np.asarray(m).astype(np.float32)[..., None] / 255
+    nova = Image.fromarray((rgb * (1 - m) + cinza * m).clip(0, 255).astype(np.uint8)).convert("RGBA")
+    nova.putalpha(im.getchannel("A"))
+    return nova
+
+
+def animais(pecas):
+    folhas = {n: folha(n) for n in ("animais", "bichos", "burrinho")}
+    pinos = {}
+    for nome in SOLTOS:
+        soltar(nome, folhas, pecas, pinos)
+    for n in [f"vaca{i}{r}" for i in range(5) for r in ("", "_solto")] + ["vaca_dorme", "vaca_deita"]:
+        pecas["p" + n] = malhada_preta(pecas[n])
+    pen = SPRITES / "ui/pen"
+    for cor in ("white", "brown", "black"):
+        for n in GALINHA:
+            im = Image.open(pen / f"hen_{cor}_{n}.png").convert("RGBA")
+            pecas[f"g_{cor}_{n}"] = ipe.sangrar(im.resize((im.width // 2, im.height // 2), Image.LANCZOS), 3)
+    for n in ("nest", "nest_front", "egg_white", "egg_brown", "grain", "feather"):
+        im = Image.open(pen / f"{n}.png").convert("RGBA")
+        pecas[n] = ipe.sangrar(im.resize((im.width // 2, im.height // 2), Image.LANCZOS), 3)
+    return pinos
+
+
 def miudezas(pecas):
     """O que não precisa de desenho: a onda redonda em volta do que boia e o fio das bandeirinhas."""
     onda = Image.new("L", (560, 324))
@@ -142,6 +229,14 @@ def miudezas(pecas):
     onda = onda.resize((140, 81), Image.LANCZOS)
     pecas["onda"] = Image.merge("RGBA", [Image.new("L", onda.size, 255)] * 3 + [onda])
     pecas["fio"] = Image.new("RGBA", (24, 6), (122, 78, 44, 255))
+    im = Image.new("RGBA", (400, 370), (232, 84, 96, 0))  # o coração de quem ganhou carinho
+    d = ImageDraw.Draw(im)
+    for cor, r in (((255, 246, 232, 255), 0), ((232, 84, 96, 255), 26)):
+        d.ellipse((20 + r, 20 + r, 210 - r // 3, 210 - r), fill=cor)
+        d.ellipse((190 + r // 3, 20 + r, 380 - r, 210 - r), fill=cor)
+        d.polygon([(38 + r, 172 - r // 4), (200, 60 + r), (362 - r, 172 - r // 4), (200, 352 - r * 3 // 2)], fill=cor)
+    d.ellipse((82, 78, 130, 118), fill=(255, 190, 190, 255))
+    pecas["coracao"] = im.resize((80, 74), Image.LANCZOS)
     for i, abre in enumerate((0, 14)):  # a libélula, com a asa em cima e embaixo
         im = Image.new("RGBA", (640, 480), (255, 255, 255, 0))
         d = ImageDraw.Draw(im, "RGBA")
@@ -161,13 +256,14 @@ def miudezas(pecas):
 def main():
     pecas = {}
     for nome, caixas in (("canteiro", CANTEIRO), ("soltas", SOLTAS), ("volta", VOLTA), ("jardim", FLORES),
-                         ("quintal", QUINTAL), ("rio", RIO)):
+                         ("quintal", QUINTAL), ("rio", RIO), ("animais", ANIMAIS), ("bichos", BICHOS)):
         im = folha(nome)
         for n, (cx, lado) in caixas.items():
             pecas[n] = ipe.sangrar(menor(jardim.so_a_peca(im.crop(cx)), lado), 3)
     volta(folha("volta"), pecas)
     ponte(folha("rio"), pecas)
     miudezas(pecas)
+    pinos = animais(pecas)
     for n, arq in BICHINHOS.items():
         pecas[n] = ipe.sangrar(Image.open(SPRITES / f"ui/yard/{arq}.png").convert("RGBA"), 3)
     for i in "01":  # a mesma borboleta em mais duas cores
@@ -220,17 +316,17 @@ def main():
     arte = {
         "casa": ipe.b64("casa", casa, 86), "casaTam": casa.size, "casaCorte": [*caixa[:2], k],
         "grama": ipe.b64("grama", grama, 80), "terra": ipe.b64("terra", terra, 80), "atlas": ipe.b64("atlas", atlas, 86),
-        "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}, "plantas": plantas,
+        "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}, "plantas": plantas, "pinos": pinos,
     }
     (AQUI / "pagina/arte_sitio.js").write_text("const SITIO = " + json.dumps(arte, separators=(",", ":")) + ";\n")
     if len(sys.argv) > 1:
-        v = Image.new("RGB", (2048, atlas.height + 512), (110, 150, 120))
+        v = Image.new("RGB", (atlas.width, atlas.height + 512), (110, 150, 120))
         v.paste(atlas, (0, 0), atlas)
         v.paste(grama.resize((512, 512)), (0, atlas.height))
         v.paste(terra, (512, atlas.height))
         c = casa.resize((560, 560 * casa.height // casa.width))
         v.paste(c, (1100, atlas.height), c)
-        v.resize((1400, v.height * 1400 // 2048)).save(sys.argv[1], quality=85)
+        v.resize((1536, v.height * 1536 // v.width)).save(sys.argv[1], quality=85)
 
 
 if __name__ == "__main__":

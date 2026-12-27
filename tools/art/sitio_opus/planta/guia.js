@@ -15,6 +15,10 @@ module.exports = async ({ pg, saida }) => {
     ponte: () => { PECAS.find(p => p.x === PONTES[1][0] && p.ate === 2).monta(__guia); return [0, 20, 0, 420]; },
     pier: () => { PECAS.find(p => p.x === 1400 && p.z === -160).monta(__guia); return [20, 10, -20, 430]; },
     barco: () => { PECAS.find(p => p.x === 1640 && p.z === -250).monta(__guia); return [0, 0, 0, 230]; },
+    galinheiro: () => { PECAS.find(p => p.x === -200 && p.z === -1420 && p.ate === 1).monta(__guia); return [0, 62, -80, 330]; },
+    curral: () => { PECAS.find(p => p.x === -920 && p.z === -1420 && p.ate === 1).monta(__guia); return [-60, 80, -90, 430]; },
+    carroca: () => { PECAS.find(p => p.x === 1010 && p.z === -1095).monta(__guia); return [-10, 90, 0, 330]; },
+    porteira: () => { PECAS.find(p => p.x === 840 && p.z === -1150).monta(__guia); return [0, 80, -60, 330]; },
   };
   const so = process.env.GUIAS?.split(",");
   for (const [n, f] of Object.entries(jogos)) {

@@ -72,7 +72,7 @@ tela.addEventListener("wheel", e => { e.preventDefault(); alvo.z *= Math.exp(-e.
 function tocar(x, y) {
   const vale = LUGARES.filter(l => l.desde <= fase && !(l.perto && vista.z < .3));
   for (const l of vale) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 10 && y < c.bottom + 10) return escolher(l); }
-  const [px, pz] = noSitio(x, y), p = { x: px, z: pz }; if (vista.z > .24) { if (HORTA.toque(px, pz)) return; const [U, V] = naTela(-200, 150, -215), u = vista.x + (x - W / 2) / vista.z, v = vista.y + (centroVago() - y) / vista.z; if (Math.abs(u - U) < 190 && Math.abs(v - V) < 165) { CASA.toque(); return escolher(null); } }
+  const [px, pz] = noSitio(x, y), p = { x: px, z: pz }; if (vista.z > .24) { if (HORTA.toque(px, pz) || ANIMAIS.toque(px, pz, fase) || PORTAO.toque(px, pz, fase)) return; const [U, V] = naTela(-200, 150, -215), u = vista.x + (x - W / 2) / vista.z, v = vista.y + (centroVago() - y) / vista.z; if (Math.abs(u - U) < 190 && Math.abs(v - V) < 165) { CASA.toque(); return escolher(null); } }
   const l = vale.map(l => [Math.hypot(l.x - p.x, l.z - p.z) * l.zoom, l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 330 && l[1] !== escolhido ? l[1] : null);
 }
 
@@ -90,7 +90,7 @@ function desenhar(t, dt, mostra = true) {
   if (!quieto || !t) { for (const p of cenario) p(t, dt); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
   VENTO.passa(quieto ? 0 : dt); const v = chaoVivo.vento.value, rj = VENTO.rajadas.at(-1), a = rj ? VENTO.t - rj.t : 0; v.set(VENTO.t, rj ? rj.f * Math.min(1, a * 2) : 0, a * 430 - 900, .8);
   tiro.anda(dt, fase, !!escolhido, rota); const w = W / 2 / vista.z, h = H / 2 / vista.z, my = vista.y + (centroVago() - H / 2) / vista.z;
-  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
+  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); ANIMAIS.desenhar(lote, t, dt, fase, tiro); PORTAO.desenhar(lote, t, dt, fase, tiro); CARINHO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
 }
 if (!r) { document.body.classList.add("sem3d"); $("reserva").src = "planta.jpg"; }
 else {

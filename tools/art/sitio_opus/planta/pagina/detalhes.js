@@ -7,10 +7,10 @@ function poste(o, x, z) { desenho(o, "lampiao", x, z, { ax: 30 / 158, k: .4 }); 
 function banco(o, x, z, girado) { desenho(o, "banco", x, z, { vira: !!girado, k: .42, ay: 200 }); }
 function barril(o, x, z, cor) { desenho(o, "barril", x, z, { k: .3, ay: 184, cor: cor === COR.am ? [1.05, 1, .8] : null }); }
 function pedras(o, x, z, k = 1) { desenho(o, "pedras", x, z, { k: .46 * k, ay: 100 }); }
-function feno(o, x, z, a = 0) { o.caixa(66, 34, 40, COR.palha, x, 17, z, a).caixa(6, 36, 42, "#c99a3d", x + Math.cos(a) * 17, 17, z - Math.sin(a) * 17, a).caixa(6, 36, 42, "#c99a3d", x - Math.cos(a) * 17, 17, z + Math.sin(a) * 17, a); }
+function feno(o, x, z) { desenho(o, "fardo", x, z, { k: .5, ay: 84, sa: .26 }); }
 function girassol(o, x, z) { desenho(o, "girassois", x + (sorte() - .5) * 14, z + (sorte() - .5) * 14, { k: .29 + sorte() * .07, vira: sorte() < .5, vento: 1.1, sa: .2 }); }
-function caixote(o, x, z, cor) { o.caixa(42, 28, 36, COR.mad, x, 14, z).caixa(35, 4, 29, COR.mad2, x, 28, z); for (let i = 0; i < 6; i++) o.bola(8, cor, x + (i % 3 - 1) * 11, 32 + (i > 3 ? 7 : 0), z + (i % 2 - .5) * 13); }
-function sacos(o, x, z) { for (const [a, b, h] of [[0, 0, 0], [32, 4, 0], [16, 3, 25]]) o.bola(19, "#e3c492", x + a, 15 + h, z + b).cil(5, 9, 10, "#caa36c", x + a, 34 + h, z + b, 8); }
+function caixote(o, x, z, cor) { desenho(o, "caixote_maca", x, z, { k: .42, ay: 100, sa: .26, cor: cor === COR.verm ? null : [1.08, 1.04, .8] }); }
+function sacos(o, x, z) { desenho(o, "sacos", x + 10, z, { k: .5, ay: 110, sa: .26 }); }
 
 // ---------- lotes: estacas, corda, uma plaquinha com o desenho e o material já separado ----------
 const DESENHO = {
@@ -22,7 +22,7 @@ const DESENHO = {
 for (const [de, ate, x, z, w, d, tipo] of LOTES) peca(x, z, de, ate, g => {
   const o = new Obra(), a = w / 2, b = d / 2, estaca = (X, Z) => o.cil(5, 6, 40, COR.mad2, X, 20, Z, 8).cil(6, 6, 7, COR.br, X, 37, Z, 8);
   const lados = [[-a, -b, a, -b], [a, -b, a, b], [a, b, -a, b], [-a, b, -a, -b]];
-  if (tipo === "pata") { roda(o, -a, -b, a, b, COR.br, 0); o.caixa(96, 14, 26, COR.mad, a - 80, 7, -b + 46); feno(o, -a + 62, -b + 50, .3); feno(o, -a + 74, -b + 104, -.2); } // o cercado já está de pé, só falta o bicho
+  if (tipo === "pata") { roda(o, -a, -b, a, b, COR.br, 0); desenho(o, "cocho", a - 80, -b + 46, { k: .5, ay: 112, sa: .24 }); feno(o, -a + 62, -b + 50, .3); feno(o, -a + 74, -b + 104, -.2); } // o cercado já está de pé, só falta o bicho
   else for (const [x0, z0, x1, z1] of lados) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 125)), ang = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) estaca(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); o.caixa(L, 3, 3, COR.palha, (x0 + x1) / 2, 30, (z0 + z1) / 2, ang); }
   if (tipo === "martelo") { o.caixa(150, 10, 110, COR.pedra2, -14, 5, -18).caixa(136, 6, 96, COR.pedra, -14, 9, -18); toras(o, a - 62, b - 48, 3); for (let i = 0; i < 4; i++) o.caixa(70, 6, 16, i % 2 ? COR.palha : "#dcae5c", -a + 60, 4 + i * 6, b - 34, i * .12); }
   if (tipo === "caixa") o.cil(58, 62, 12, COR.pedra2, 0, 6, 0, 26).cil(50, 50, 5, COR.pedra, 0, 12, 0, 26);
@@ -31,21 +31,6 @@ for (const [de, ate, x, z, w, d, tipo] of LOTES) peca(x, z, de, ate, g => {
 });
 
 peca(0, 0, 1, 1, g => { const o = new Obra(); for (const [x, z, w, d] of MARCADOS) for (const a of [-1, 1]) for (const b of [-1, 1]) { const X = x + a * (w / 2 - 6), Z = z + b * (d / 2 - 6); o.cil(5, 6, 44, COR.mad2, X, 22, Z, 8).caixa(22, 14, 3, w > 300 ? COR.am : COR.lar, X + 11, 38, Z); } g.add(o.malha()); });
-
-// ---------- o comerciante, o burrinho e a freguesa do dia ----------
-peca(885, -985, 1, 2, g => {
-  const o = new Obra(); for (const l of [-9, 9]) o.cil(8, 9, 26, "#6b4a3a", l, 13, 0, 10).bola(9, COR.mad2, l, 4, 4);
-  o.cil(20, 25, 46, COR.azul, 0, 46, 0, 16).caixa(25, 44, 5, COR.br, 0, 42, 21, 0, 0, -.1).caixa(16, 11, 4, COR.am, 0, 36, 26).cil(21, 21, 5, COR.mad2, 0, 54, 0, 16); // avental de quem vende
-  o.bola(19, "#f0be90", 0, 86, 0, 2).bola(5, "#e59d74", 0, 84, 19, 2).bola(6.5, "#6b3f26", -6, 77, 17, 1).bola(6.5, "#6b3f26", 6, 77, 17, 1).bola(2.4, "#3a2418", -7, 91, 17, 1).bola(2.4, "#3a2418", 7, 91, 17, 1);
-  o.cil(33, 33, 4, COR.palha, 0, 99, -2, 20).cil(17, 21, 20, COR.palha, 0, 110, -2, 16).cil(21, 21, 6, COR.verm, 0, 103, -2, 16).caixa(11, 34, 11, COR.azul, -26, 50, 6, 0, -.4).bola(7, "#f0be90", -33, 33, 9);
-  const eu = new T.Group(), corpo = o.malha(), braco = new T.Group(); braco.position.set(22, 62, 4); braco.add(new Obra().caixa(11, 34, 11, COR.azul, 0, 16, 0).bola(8, "#f0be90", 0, 36, 0).bola(9, COR.verm, 0, 50, 0).cil(1.5, 1.5, 7, "#7f9440", 0, 60, 0, 5).malha(false)); eu.add(corpo, braco); eu.rotation.y = PI / 4; eu.scale.setScalar(1.12); g.add(eu); const s = new T.Mesh(new T.CircleGeometry(30, 20), SOMBRA); s.rotation.x = -PI / 2; s.position.y = 3; g.add(s);
-  return [t => { braco.rotation.z = -.55 + Math.sin(t * 3.4) * .28 * (Math.sin(t * .7) > -.3 ? 1 : .15); eu.scale.y = 1.12 + Math.sin(t * 2.2) * .014; eu.rotation.y = PI / 4 + Math.sin(t * .6) * .22; }];
-});
-peca(1205, -1070, 1, 2, g => { // o burrinho descansa na sombra, amarrado
-  const o = new Obra().caixa(66, 34, 32, "#a5948f", 0, 48, 0).caixa(18, 34, 18, "#a5948f", 36, 70, 0, 0, -.5).caixa(36, 21, 20, "#b6a6a0", 54, 86, 0, 0, -.18).caixa(12, 15, 18, COR.br, 72, 81, 0).caixa(5, 24, 8, "#8c7b77", 40, 106, 7, 0, .15).caixa(5, 24, 8, "#8c7b77", 40, 106, -7, 0, .15).bola(2.6, "#3a2418", 60, 90, 11).caixa(44, 6, 36, COR.verm, -2, 67, 0).caixa(8, 30, 5, "#6b5a56", 26, 78, 0, 0, -.5).caixa(4, 30, 4, "#8c7b77", -35, 42, 0, 0, -.2);
-  for (const x of [-24, 24]) for (const z of [-10, 10]) o.caixa(9, 32, 9, "#8c7b77", x, 16, z); const m = o.malha(); m.rotation.y = -.5; g.add(m); g.add(new Obra().caixa(9, 52, 9, COR.mad2, 74, 26, 40).caixa(50, 14, 26, COR.mad, 92, 7, 58).caixa(42, 8, 18, COR.palha, 92, 15, 58).malha()); return [t => m.rotation.z = -Math.max(0, Math.sin(t * .8)) * .05];
-});
-peca(0, 0, 1, 2, g => { const o = new Obra(); caixote(o, 1128, -1000, COR.verm); caixote(o, 1178, -1008, COR.am); barril(o, 672, -1130, COR.rosa); barril(o, 1080, -1170, COR.am); o.caixa(150, 3, 74, COR.verm, 1010, 2, -985).caixa(150, 4, 12, COR.br, 1010, 2, -985); sacos(o, 1130, -1060); g.add(o.malha()); return [bandeiras(g, new T.Vector3(920, 140, -1200), new T.Vector3(1086, 130, -1132), 7, 8)]; });
 
 // ---------- em volta da casa ----------
 peca(0, 0, 0, 2, g => {

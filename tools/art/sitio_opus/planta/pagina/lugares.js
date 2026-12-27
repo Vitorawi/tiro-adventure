@@ -27,7 +27,7 @@ const LUGARES = [
     texto: "O rio corta o sítio inteiro e termina aqui, com o píer para pescar.", cresce: "Sobra margem para um segundo píer." },
 ];
 const FASES = ["Começo do jogo", "Tudo de hoje", "Sítio crescido"];
-const FRASES = ["Toque nos canteiros: plantar, regar e colher.", "Casa, horta, quintal do Tiro e rio já desenhados.", "A horta com quatro quadros, todos tocáveis."];
+const FRASES = ["Toque nos canteiros: plantar, regar e colher.", "Toque nos bichos e no Feirante. Solte milho para as galinhas.", "Tudo crescido: mais galinhas, vacas e ovelhas."];
 // o rio, de uma ponta à outra do terreno, e as estradinhas de terra
 const RIO = [[-2560, -840], [-2100, -900], [-1600, -850], [-1100, -915], [-650, -930], [-150, -880], [350, -930], [760, -880], [1120, -745], [1380, -500], [1560, -260], [1720, -60], [2160, 120]];
 const PONTES = [[-960, 1], [760, 0]]; // [x, desde]
