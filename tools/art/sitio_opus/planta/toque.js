@@ -4,7 +4,7 @@ module.exports = async ({ pg, saida }) => {
   const confere = (nome, ok, v) => { console.log(ok ? "ok" : "FALHOU", nome); if (!ok) falhou.push([nome, v]); };
   const placa = nome => pg.evaluate(n => { const c = [...document.querySelectorAll(".placa")].find(p => p.textContent === n).getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; }, nome);
   let v = await onde(); confere("abre na primeira tela, em Hoje", v.modo === "primeira" && v.fase === 1, v);
-  await pg.touchscreen.tap(...await placa("Horta")); v = await onde(); confere("tocar na placa abre a Horta", v.escolhido === "horta", v);
+  await pg.touchscreen.tap(...await placa("Vender")); v = await onde(); confere("tocar na placa abre a banca", v.escolhido === "vender", v);
   await pg.tap('[data-modo="toda"]'); v = await onde(); confere("Sítio todo", v.modo === "toda" && !v.escolhido, v);
   for (const [nome, id] of [["Animais", "animais"], ["Lagoa", "lagoa"], ["Produção", "producao"], ["Guardar", "guardar"], ["Quintal do Tiro", "tiro"], ["Pomar e estufa", "estufa"], ["Jardim", "jardim"]]) {
     await pg.tap('[data-modo="toda"]'); await onde(); await pg.touchscreen.tap(...await placa(nome)); v = await onde(); confere("tocar em " + nome, v.escolhido === id, v);
@@ -12,7 +12,7 @@ module.exports = async ({ pg, saida }) => {
   await pg.tap('[data-fase="2"]'); v = await onde(); confere("Crescido mantém o lugar escolhido", v.fase === 2 && v.escolhido === "jardim", v);
   await pg.tap('[data-fase="0"]'); v = await onde(); confere("Começo", v.fase === 0, v);
   await pg.tap('[data-modo="primeira"]'); const a = await onde(), c = await pg.context().newCDPSession(pg), ponto = (x, y) => [{ x, y, id: 1 }];
-  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: ponto(200, 400) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: ponto(200 - i * 12, 400) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: ponto(300, 620) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: ponto(300 - i * 12, 620) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   v = await onde(); confere("arrastar move o sítio", v.vista.x > a.vista.x + 60, [a.vista, v.vista]);
   const dois = d => [{ x: 195 - d, y: 380, id: 1 }, { x: 195 + d, y: 380, id: 2 }];
   await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: dois(40) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: dois(40 + i * 8) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

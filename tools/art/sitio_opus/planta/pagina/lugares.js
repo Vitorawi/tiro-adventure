@@ -6,9 +6,9 @@ const LUGARES = [
   { id: "horta", x: 270, z: 270, y: 70, zoom: .95, desde: 0, nome: "Horta", cap: "Capítulo 1",
     texto: ["Começa com 2 canteiros, na porta da casa.", "Os 9 canteiros de hoje, num quadro só, na porta da casa.", "Quatro quadros de 9 canteiros, com o poço no meio."],
     cresce: "Ganha um quadro inteiro por vez, sempre para a frente. O próximo já está marcado." },
-  { id: "vender", x: 360, z: -165, y: 145, soPerto: true, zoom: 1, desde: 0, nome: "Vender", cap: "Capítulo 2",
+  { id: "vender", x: 360, z: -165, y: 215, soPerto: true, zoom: 1, desde: 0, nome: "Vender", cap: "Capítulo 2",
     texto: "A banca da vovó, do lado da horta: colheu, vendeu.", cresce: "Sobra gramado para uma banca maior." },
-  { id: "jardim", x: 120, z: -590, y: 105, longe: [180, 0, -530], zoom: 1.1, desde: 0, nome: "Jardim", cap: "Ideia nova",
+  { id: "jardim", x: 120, z: -590, y: 165, longe: [180, 0, -530], zoom: 1.1, desde: 0, nome: "Jardim", cap: "Ideia nova",
     texto: ["Dois canteirinhos redondos de flor, do lado da casa.", "Flores em roda, do lado da casa, com borboletas, abelhas, joaninhas e libélulas.", "A roda inteira florida, com as arvorezinhas de flor em volta."],
     cresce: "Ganha um canteiro redondo por vez. Flor nova pode trazer bichinho novo." },
   { id: "tiro", x: -620, z: -270, y: 360, zoom: .95, desde: 1, nome: "Quintal do Tiro", cap: "Capítulos 5 e 10",
@@ -27,7 +27,7 @@ const LUGARES = [
     texto: "O rio corta o sítio inteiro e termina aqui, com o píer para pescar.", cresce: "Sobra margem para um segundo píer." },
 ];
 const FASES = ["Começo do jogo", "Tudo de hoje", "Sítio crescido"];
-const FRASES = ["Só o que já dá para usar. O resto é campo florido.", "Cada coisa na sua área, com lotes já prontos para crescer.", "Mais horta, mais bichos e oficinas novas, e ainda sobra lote."];
+const FRASES = ["Toque nos canteiros: plantar, regar e colher.", "Casa, horta e jardim já desenhados. Toque nos canteiros!", "A horta com quatro quadros, todos tocáveis."];
 // o rio, de uma ponta à outra do terreno, e as estradinhas de terra
 const RIO = [[-2560, -840], [-2100, -900], [-1600, -850], [-1100, -915], [-650, -930], [-150, -880], [350, -930], [760, -880], [1120, -745], [1380, -500], [1560, -260], [1720, -60], [2160, 120]];
 const PONTES = [[-960, 1], [760, 0]]; // [x, desde]

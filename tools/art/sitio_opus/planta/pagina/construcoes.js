@@ -5,50 +5,23 @@ function peca(x, z, de, ate, monta) { PECAS.push({ x, z, de, ate, monta }); }
 // ---------- casa da vovó e terreiro ----------
 peca(-200, -215, 0, 2, g => {
   const o = new Obra();
-  o.caixa(330, 14, 280, COR.pedra2, 0, 7, 0).caixa(310, 142, 230, COR.creme, 0, 84, -18).telhado(310, 262, 122, COR.telha, COR.creme, 0, 154, -18, 24);
-  o.caixa(312, 24, 232, "#d9a679", 0, 25, -18);
-  for (const x of [-150, -50, 50, 150]) o.caixa(9, 112, 9, COR.mad, x, 70, 126); o.caixa(336, 9, 78, COR.telha, 0, 134, 124, 0, 0, .3); // varanda
-  o.caixa(330, 8, 60, COR.mad, 0, 17, 116).caixa(88, 11, 26, COR.pedra, 0, 6, 160);
-  o.caixa(58, 96, 8, COR.mad2, 0, 66, 99).bola(4, COR.am, 20, 64, 104).caixa(56, 46, 7, COR.luz, -98, 88, 98).caixa(56, 46, 7, COR.luz, 98, 88, 98).caixa(64, 6, 11, COR.mad, -98, 62, 101).caixa(64, 6, 11, COR.mad, 98, 62, 101);
-  o.caixa(7, 52, 60, COR.luz, 156, 92, -60).caixa(7, 52, 60, COR.luz, 156, 92, 44).caixa(11, 6, 70, COR.mad, 159, 64, -60).caixa(11, 6, 70, COR.mad, 159, 64, 44).cil(20, 20, 8, COR.luz, 157, 204, -18, 18, 0, PI / 2);
-  o.caixa(42, 96, 42, "#d9a679", -86, 262, -60).caixa(52, 10, 52, COR.telha2, -86, 312, -60);
-  flores(o, 190, -30, 42, 170, COR.rosa); flores(o, -118, 166, 96, 34, COR.lil); flores(o, 122, 166, 96, 34, COR.am);
-  g.add(o.malha()); const fumo = [0, 1, 2, 3].map(() => { const m = new T.Mesh(new T.IcosahedronGeometry(20, 2), lisa("#fffaf0", { transparent: true })); g.add(m); return m; });
-  return [t => fumo.forEach((m, i) => { const u = (t * .16 + i / 4) % 1; m.position.set(-86 + u * u * 74, 322 + u * 130, -60 - u * 16); m.scale.setScalar(.45 + u * 1.2); m.material.opacity = .85 * (1 - u); })];
+  o.caixa(222, 22, 262, COR.pedra2, 50, 11, -10).caixa(210, 158, 250, COR.creme, 50, 100, -10).telhado(250, 240, 140, COR.telha, COR.creme, 50, 178, -10, 26, 1); // casa: a empena é a frente
+  o.caixa(152, 22, 172, COR.pedra2, -120, 11, -50).caixa(140, 118, 160, COR.creme, -120, 80, -50).telhado(140, 184, 84, COR.telha, COR.creme, -128, 138, -50, 20); // o puxadinho da cozinha
+  o.caixa(142, 14, 96, COR.mad, -122, 11, 78); for (const x of [-188, -128, -58]) o.caixa(8, 50, 8, COR.br, x, 40, 122); o.caixa(136, 8, 7, COR.br, -122, 62, 122).caixa(7, 8, 88, COR.br, -188, 62, 78); // varandinha
+  o.caixa(74, 124, 8, COR.mad2, 50, 84, 116).bola(6, COR.am, 76, 80, 122).caixa(110, 11, 30, COR.pedra, 50, 16, 134).caixa(130, 8, 30, COR.pedra, 50, 4, 158); // porta e degraus
+  for (const x of [0, 100]) o.caixa(8, 34, 8, COR.mad, x, 146, 136, 0, 0, -.5); o.telhado(62, 116, 40, COR.telha, COR.mad, 50, 156, 138, 8, 1);
+  o.cil(24, 24, 8, COR.luz, 50, 248, 116, 18, 0, 0, PI / 2).caixa(54, 50, 7, COR.luz, -122, 96, 32).caixa(64, 7, 14, COR.mad, -122, 68, 35);
+  for (const z of [-78, 48]) o.caixa(7, 60, 58, COR.luz, 156, 108, z).caixa(16, 14, 70, COR.mad, 162, 70, z);
+  o.caixa(42, 110, 42, "#d9a679", 104, 290, -76).caixa(52, 11, 52, COR.telha2, 104, 348, -76);
+  const m = o.malha(); m.traverse(p => { if (p.isMesh) p.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); }); g.add(m); // a casa de verdade é o desenho (casa.js); estes blocos só fazem a sombra dela
 });
 
 // ---------- horta: quadros de 9 canteiros que se encaixam em volta do poço ----------
-const PASSO = 165, QUADRO = [20, 640];
-function canteiro(o, x, z) { o.caixa(150, 12, 150, COR.mad, x, 6, z).caixa(136, 12, 136, COR.solo, x, 9, z); for (let i = -2; i < 3; i++) o.caixa(128, 5, 9, "#7a4c31", x, 16, z + i * 26); }
-function quadro(q, de, ate, so) {
-  const [x0, z0] = [QUADRO[q % 2], QUADRO[q >> 1]];
-  peca(x0 + 247, z0 + 247, de, ate, g => {
-    const o = new Obra(), vivas = [];
-    for (let i = 0; i < 9; i++) {
-      const x = (i % 3 - 1) * PASSO, z = ((i / 3 | 0) - 1) * PASSO; if (so && !so.includes(i)) continue; canteiro(o, x, z);
-      const p = new Obra(); PLANTAS[so ? i % 2 * 0 : (i * 2 + (i / 3 | 0) + q * 5) % 6](p); const m = p.malha(); m.position.set(x, 13, z); m.scale.setScalar(1.12); g.add(m); const f = sorte() * 6; vivas.push(t => { m.rotation.z = Math.sin(t * 1.6 + f) * .035; });
-    }
-    g.add(o.malha()); return vivas;
-  });
-}
-quadro(0, 0, 0, [0, 1]); quadro(0, 1, 2); quadro(1, 2, 2); quadro(2, 2, 2); quadro(3, 2, 2);
+// os canteiros moram em horta.js
 function cercado(de, ate, L, portas) { peca(0, 0, de, ate, g => { const o = new Obra(), a = 4, b = L, m = (a + b) / 2, v = 52; for (const [x0, z0, x1, z1] of [[b, a, b, portas ? m - v : b], ...(portas ? [[b, m + v, b, b], [a, b, m - v, b], [m + v, b, b, b]] : [[a, b, b, b]])]) cerca(o, x0, z0, x1, z1); g.add(o.malha()); }); }
 cercado(0, 1, 522); cercado(2, 2, 1156, true);
-peca(582, 582, 1, 2, g => { // o poço no encontro dos quatro quadros
-  const o = new Obra().cil(43, 46, 40, COR.pedra2, 0, 20, 0, 16).cil(36, 36, 2, "#2e9fb0", 0, 41, 0, 16).cil(47, 47, 7, COR.pedra, 0, 38, 0, 16).cil(35, 35, 9, "#2e9fb0", 0, 38.5, 0, 16);
-  for (const x of [-38, 38]) o.caixa(8, 104, 8, COR.mad2, x, 76, 0); o.telhado(94, 78, 34, COR.telha, COR.mad, 0, 126, 0, 8).cil(4, 4, 80, COR.mad, 0, 100, 0, 8, 0, PI / 2); g.add(o.malha());
-});
-peca(592, 330, 1, 1, g => { // o espantalho espera no canto da cerca
-  const o = new Obra().cil(4, 5, 118, COR.mad2, 0, 59, 0, 7).caixa(92, 7, 7, COR.mad2, 0, 84, 0).caixa(40, 46, 22, COR.azul, 0, 76, 0).bola(19, COR.palha, 0, 116, 0, 2).cil(29, 29, 4, COR.mad, 0, 128, 0, 16).por(new T.ConeGeometry(17, 25, 14), COR.mad, 0, 142, 0); const m = o.malha(); g.add(m); return [t => m.rotation.z = Math.sin(t * 1.3) * .04];
-});
-
 // ---------- vender: banca da vovó e barraca do Feirante ----------
-peca(360, -165, 0, 2, g => {
-  const o = new Obra(); for (const x of [-78, 78]) for (const [z, h] of [[-42, 146], [44, 116]]) o.caixa(8, h, 8, COR.mad2, x, h / 2, z);
-  o.caixa(164, 48, 46, COR.mad, 0, 24, 22).caixa(172, 7, 56, COR.palha, 0, 50, 22); toldo(o, 0, 134, 2, 190, 122);
-  for (let i = 0; i < 4; i++) { const x = -60 + i * 40; o.caixa(34, 14, 34, COR.mad2, x, 60, 24); for (let j = 0; j < 5; j++) o.bola(8, [COR.lar, COR.verm, "#b7d47a", COR.am][i], x + (j % 3 - 1) * 10, 70 + (j > 2 ? 6 : 0), 20 + (j % 2) * 12); }
-  o.caixa(38, 34, 38, COR.mad, 112, 17, 28).bola(17, COR.lar, 112, 42, 28); g.add(o.malha());
-});
+peca(360, -165, 0, 2, g => { const o = new Obra(); desenho(o, "banca", 0, 0, { k: .52, ax: .6, ay: 333 }); g.add(o.malha()); });
 peca(1010, -1095, 1, 2, g => {
   const o = new Obra(); for (const x of [-56, 56]) o.cil(29, 29, 9, COR.mad2, x, 29, 50, 18, 0, 0, PI / 2).cil(9, 9, 13, COR.am, x, 29, 51, 12, 0, 0, PI / 2);
   o.caixa(172, 13, 84, COR.mad, 0, 40, 0).caixa(172, 34, 7, COR.azul, 0, 62, 42).caixa(7, 34, 84, COR.azul, 86, 62, 0); for (const x of [-78, 78]) for (const z of [-38, 38]) o.caixa(7, 90, 7, COR.br, x, 90, z);

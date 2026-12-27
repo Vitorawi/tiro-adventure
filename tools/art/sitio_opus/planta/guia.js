@@ -1,0 +1,18 @@
+// Fotografa peças da maquete sozinhas, no ângulo do jogo, para servir de guia de desenho.
+module.exports = async ({ pg, saida }) => {
+  const quais = await pg.evaluate(() => {
+    const s = __planta.cena, luz = o => o.isLight || o.type === "Object3D"; window.__guia = new T.Group();
+    for (const o of s.children) if (!luz(o)) o.visible = false; s.background = new T.Color("#ffffff"); s.add(__guia);
+    document.querySelectorAll("body > :not(canvas):not(script)").forEach(e => e.style.display = "none");
+    return Object.keys(window.GUIAS || {});
+  });
+  const jogos = {
+    casa: () => { PECAS[0].monta(__guia); __guia.children.slice(1).forEach(m => m.visible = false); return [0, 150, 0, 560]; },
+    canteiro: () => { const o = new Obra(); o.caixa(150, 16, 150, COR.mad, 0, 8, 0).caixa(128, 14, 128, COR.solo, 0, 12, 0); __guia.add(o.malha()); return [0, 10, 0, 260]; },
+    poco: () => { PECAS.find(p => p.x === 582 && p.z === 582).monta(__guia); return [0, 75, 0, 230]; },
+  };
+  for (const [n, f] of Object.entries(jogos)) {
+    await pg.evaluate(([f]) => { __guia.clear(); const [x, y, z, larg] = eval(f)(); const c = new T.OrthographicCamera(-larg / 2, larg / 2, larg / 2, -larg / 2, 1, 9000), e = 35.264 * Math.PI / 180; c.position.set(Math.cos(e) / Math.SQRT2, Math.sin(e), Math.cos(e) / Math.SQRT2).multiplyScalar(4000).add(new T.Vector3(x, y, z)); c.lookAt(x, y, z); __planta.r.setPixelRatio(1); __planta.r.setSize(1024, 1024, false); __planta.r.shadowMap.enabled = false; __planta.r.render(__planta.cena, c); }, ["(" + f + ")"]);
+    const d = await pg.evaluate(() => __planta.r.domElement.toDataURL("image/png")); require("fs").writeFileSync(`${saida}/guia_${n}.png`, Buffer.from(d.split(",")[1], "base64"));
+  }
+};

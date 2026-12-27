@@ -30,34 +30,20 @@ function aplicar() {
 }
 
 // ---------- quem anda ----------
-const folha = new T.Texture(); folha.colorSpace = T.SRGBColorSpace; folha.minFilter = T.LinearMipmapLinearFilter; { const im = new Image(); im.onload = () => { folha.image = im; folha.needsUpdate = true; }; im.src = FIG.img; }
-class Bicho { // o desenho do Tiro que já existe no jogo, virado para a câmera
-  constructor(pai, h) { this.h = h; this.m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: folha, transparent: true, alphaTest: .3 })); this.m.quaternion.copy(cam.quaternion); this.sb = new T.Mesh(new T.CircleGeometry(h * .32, 20), SOMBRA); this.sb.rotation.x = -PI / 2; pai.add(this.m, this.sb); }
-  quadro(nome, n, vira) { const q = FIG.q[nome], [x, y, w, h] = q[Math.floor(n) % q.length], [fw, fh] = FIG.size, uv = this.m.geometry.attributes.uv, a = x / fw, b = (x + w) / fw, c = 1 - y / fh, d = 1 - (y + h) / fh, e = vira ? b : a, f = vira ? a : b; uv.setXY(0, e, c); uv.setXY(1, f, c); uv.setXY(2, e, d); uv.setXY(3, f, d); uv.needsUpdate = true; this.m.scale.set(this.h * w / h, this.h, 1); }
-  ir(x, z) { this.m.position.set(x, this.h * .47, z).addScaledVector(DIR, 24); this.sb.position.set(x, 3, z); }
-}
 const VIZ = {}; for (const t of TRECHOS) for (let i = 1; i < t.length; i++) { (VIZ[t[i]] ||= []).push(t[i - 1]); (VIZ[t[i - 1]] ||= []).push(t[i]); }
 function rota(de, ate) { const fila = [de], veio = { [de]: "" }; while (fila.length) { const n = fila.shift(); if (n === ate) break; for (const v of VIZ[n]) if (!(v in veio)) { veio[v] = n; fila.push(v); } } const c = []; for (let n = ate; n; n = veio[n]) c.unshift(n); return c; }
-const tiro = new Bicho(s, 82), pos = { x: -60, z: 20, no: "a" }; let caminho = rota("a", "a2"), olha = false, parado = 0;
-const LIVRE0 = ["porta", "a", "a2", "v", "b"];
-function andar(t, dt) {
-  const a = caminho[0]; if (!a) { tiro.quadro("tiro_proud", 0, olha); tiro.ir(pos.x, pos.z); parado += dt; if (parado > 3.5 && !escolhido) { const v = fase ? Object.keys(NOS) : LIVRE0; caminho = rota(pos.no, v[Math.random() * v.length | 0]); parado = 0; } return; }
-  const [ax, az] = NOS[a], dx = ax - pos.x, dz = az - pos.z, d = Math.hypot(dx, dz), k = Math.min(1, (escolhido ? 420 : 190) * dt / (d || 1)); pos.x += dx * k; pos.z += dz * k; if (Math.abs(dx - dz) > 2) olha = dx - dz < 0;
-  tiro.quadro("tiro_walk", t * (escolhido ? 13 : 9), olha); tiro.ir(pos.x, pos.z); if (k >= 1) { pos.no = a; caminho.shift(); parado = 0; }
-}
-{ // a vovó, em blocos, passeando no terreiro
-  const o = new Obra().por(new T.ConeGeometry(26, 70, 14), COR.lil, 0, 38, 0).por(new T.ConeGeometry(17, 42, 14), COR.br, 6, 34, 0).bola(17, "#f3c79c", 0, 82, 0, 2).bola(17, "#e9e2dc", -5, 87, 0, 2).bola(10, "#e9e2dc", -10, 104, 0, 2); cenario.push(passear(s, o.malha(false), 24, [-410, 0, -90, 70], 42, 0));
-}
+const lote = new Lote(s), tiro = TIRINHO; let relogio = 0; ARTE.then(() => { CASA.montar(s); lote.pronto = true; if (r) r.shadowMap.needsUpdate = true; });
+HORTA.colheu = () => tiro.festa();
 
 // ---------- peças de cada fase ----------
 function trocarFase(f, anima) {
-  fase = f; chao.pintar(f); let n = 0;
+  fase = f; chao.pintar(f); HORTA.fase(f); let n = 0;
   for (const p of PECAS) {
     const quer = f >= p.de && f <= p.ate; if (quer === !!p.g) continue;
     if (!quer) { s.remove(p.g); p.g.traverse(o => { o.geometry?.dispose(); }); p.g = null; continue; }
     p.g = new T.Group(); p.g.position.set(p.x, 0, p.z); p.passos = p.monta(p.g) || []; s.add(p.g); p.k = anima && !quieto ? -.09 * n++ : 1; if (p.k < 1) p.g.scale.setScalar(.001);
   }
-  for (const b of $("fases").children) b.setAttribute("aria-pressed", +b.dataset.fase === f); if (escolhido && escolhido.desde > f) escolhido = null; if (!f) { pos.x = NOS.a[0]; pos.z = NOS.a[1]; pos.no = "a"; caminho = []; }
+  for (const b of $("fases").children) b.setAttribute("aria-pressed", +b.dataset.fase === f); if (escolhido && escolhido.desde > f) escolhido = null; if (!f) { [tiro.x, tiro.z] = NOS.a; tiro.no = "a"; tiro.caminho = []; }
   if (r) r.shadowMap.needsUpdate = true; ficha(); medir(); if (!escolhido) modo === "toda" ? inteira() : 0;
 }
 const da = v => Array.isArray(v) ? v[fase] : v;
@@ -66,17 +52,18 @@ function ficha() {
   $("ficha").innerHTML = l ? `<div class="linha"><h2>${l.nome}</h2><span class="selo">${da(l.cap)}</span></div><p>${da(l.texto)}</p><p class="cresce">${l.cresce}</p>` : `<h2>${FASES[fase]}</h2><p>${FRASES[fase]}</p>`;
 }
 for (const l of LUGARES) { l.placa = document.createElement("div"); l.placa.className = "placa"; l.placa.textContent = l.nome; placas.append(l.placa); }
-function escolher(l) { if (!l) return verModo(modo); escolhido = l; ficha(); medir(); mirar(l); caminho = rota(pos.no, PERTO[l.id]); }
+function escolher(l) { if (!l) return verModo(modo); escolhido = l; ficha(); medir(); mirar(l); tiro.vai(rota(tiro.no, PERTO[l.id]), true); }
 document.fonts?.ready.then(() => { for (const l of LUGARES) l.larga = 0; });
 $("modos").addEventListener("click", e => { const b = e.target.closest("[data-modo]"); if (b) verModo(b.dataset.modo); });
 $("fases").addEventListener("click", e => { const b = e.target.closest("[data-fase]"); if (b && +b.dataset.fase !== fase) trocarFase(+b.dataset.fase, true); });
 
 // ---------- dedo ----------
 const dedos = new Map(); let mexeu = 0, vel = { x: 0, y: 0 }, pinca = 0;
-tela.addEventListener("pointerdown", e => { tela.setPointerCapture?.(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) mexeu = 0; vel = { x: 0, y: 0 }; pinca = 0; });
+const noSitio = (x, y) => noChao(vista.x + (x - W / 2) / vista.z, vista.y + (centroVago() - y) / vista.z - .8165 * 15); let lida = false; // `lida` = o dedo está cuidando da horta, e a câmera fica quieta
+tela.addEventListener("pointerdown", e => { tela.setPointerCapture?.(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) { mexeu = 0; lida = vista.z > .24 && !!HORTA.pega(...noSitio(e.clientX, e.clientY)); } else lida = false; vel = { x: 0, y: 0 }; pinca = 0; });
 tela.addEventListener("pointermove", e => {
   const a = dedos.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; dedos.set(e.pointerId, [e.clientX, e.clientY]); mexeu += Math.abs(dx) + Math.abs(dy);
-  if (dedos.size === 1) { if (mexeu < 8) return; for (const v of [vista, alvo]) { v.x -= dx / vista.z; v.y += dy / vista.z; limitar(v); } alvo.z = vista.z; vel = { x: dx, y: dy }; }
+  if (dedos.size === 1) { if (mexeu < 8) return; if (lida) { for (let i = 0; i <= 1; i += .25) HORTA.passa(...noSitio(a[0] + dx * i, a[1] + dy * i)); return; } for (const v of [vista, alvo]) { v.x -= dx / vista.z; v.y += dy / vista.z; limitar(v); } alvo.z = vista.z; vel = { x: dx, y: dy }; }
   else { const [p, q] = [...dedos.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pinca) { alvo.z = vista.z *= d / pinca; limitar(vista); limitar(alvo); } pinca = d; mexeu = 99; }
 });
 function solta(e) { if (!dedos.delete(e.pointerId)) return; pinca = 0; if (mexeu < 8 && e.type === "pointerup") return tocar(e.clientX, e.clientY); if (!dedos.size) { alvo.x = vista.x - vel.x * 7 / vista.z; alvo.y = vista.y + vel.y * 7 / vista.z; limitar(alvo); } }
@@ -85,7 +72,7 @@ tela.addEventListener("wheel", e => { e.preventDefault(); alvo.z *= Math.exp(-e.
 function tocar(x, y) {
   const vale = LUGARES.filter(l => l.desde <= fase && !(l.perto && vista.z < .3));
   for (const l of vale) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 10 && y < c.bottom + 10) return escolher(l); }
-  const raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); const p = new T.Vector3(); raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -20), p);
+  const [px, pz] = noSitio(x, y), p = { x: px, z: pz }; if (vista.z > .24) { if (HORTA.toque(px, pz)) return; const [U, V] = naTela(-200, 150, -215), u = vista.x + (x - W / 2) / vista.z, v = vista.y + (centroVago() - y) / vista.z; if (Math.abs(u - U) < 190 && Math.abs(v - V) < 165) { CASA.toque(); return escolher(null); } }
   const l = vale.map(l => [Math.hypot(l.x - p.x, l.z - p.z) * l.zoom, l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 330 && l[1] !== escolhido ? l[1] : null);
 }
 
@@ -97,15 +84,18 @@ function desenhar(t, dt, mostra = true) {
   for (const l of LUGARES) {
     // a placa nunca fica cortada: encosta na borda enquanto o lugar aparece e some quando ele sai da tela; a banca só tem placa de perto, porque de longe ela é a própria casa
     const [x, y] = l.longe && vista.z < .25 ? naTela(...l.longe) : naTela(l.x, l.y, l.z), px = (x - vista.x) * vista.z + W / 2, py = centroVago() - (y - vista.y) * vista.z, m = (l.larga ||= l.placa.offsetWidth) / 2 + 8;
-    l.placa.classList.toggle("some", !!(l.desde > fase || l.soPerto && vista.z < .25 || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "tiro", "jardim"].includes(l.id)));
+    l.placa.classList.toggle("some", !!(l.desde > fase || l.soPerto && vista.z < .25 || ["casa", "horta"].includes(l.id) && vista.z > .3 && l !== escolhido || px < -30 || px > W + 30 || perto && !["casa", "horta", "vender", "tiro", "jardim"].includes(l.id)));
     l.placa.style.transform = `translate(${Math.max(m, Math.min(W - m, px)).toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-50%)`;
   }
-  if (!quieto || !t) { for (const p of cenario) p(t, dt); chao.correr(t); } if (nasce) r.shadowMap.needsUpdate = true; andar(t, dt); if (mostra) r.render(s, cam);
+  if (!quieto || !t) { for (const p of cenario) p(t, dt); chao.correr(t); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
+  VENTO.passa(quieto ? 0 : dt); const v = chaoVivo.vento.value, rj = VENTO.rajadas.at(-1), a = rj ? VENTO.t - rj.t : 0; v.set(VENTO.t, rj ? rj.f * Math.min(1, a * 2) : 0, a * 430 - 900, .8);
+  tiro.anda(dt, fase, !!escolhido, rota); const w = W / 2 / vista.z, h = H / 2 / vista.z, my = vista.y + (centroVago() - H / 2) / vista.z;
+  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote); lote.fecha(t); if (mostra) r.render(s, cam);
 }
 if (!r) { document.body.classList.add("sem3d"); $("reserva").src = "planta.jpg"; }
 else {
   trocarFase(1, false); primeira(); Object.assign(vista, alvo); chao.correr(0); addEventListener("resize", () => { medir(); escolhido ? mirar(escolhido) : modo === "toda" ? inteira() : primeira(); });
   let antes = 0, t = 0; const quadro = agora => { if (!window.__parado) { const dt = Math.min(.05, (agora - antes) / 1000 || .016); antes = agora; t += dt; desenhar(t, dt); } requestAnimationFrame(quadro); }; requestAnimationFrame(quadro);
-  window.__planta = { passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, trocarFase, LUGARES, r, cena: s, olhar: (x, z, k) => { const [a, b] = naTela(x, 0, z); Object.assign(alvo, { x: a, y: b, z: k }); Object.assign(vista, alvo); }, onde: () => ({ modo, fase, escolhido: escolhido?.id, vista: { ...vista } }) };
+  window.__planta = { tela: (x, y, z) => { const [u, v] = naTela(x, y, z); return [(u - vista.x) * vista.z + W / 2, centroVago() - (v - vista.y) * vista.z]; }, get pronto() { return !!lote.pronto; }, lote, passo(dt, n = 1) { for (let i = 0; i < n; i++) { t += dt; desenhar(t, dt, i === n - 1); } }, escolher: id => escolher(LUGARES.find(l => l.id === id) || null), verModo, trocarFase, LUGARES, r, cena: s, olhar: (x, z, k) => { const [a, b] = naTela(x, 0, z); Object.assign(alvo, { x: a, y: b, z: k }); Object.assign(vista, alvo); }, onde: () => ({ modo, fase, escolhido: escolhido?.id, vista: { ...vista } }) };
 }
 }

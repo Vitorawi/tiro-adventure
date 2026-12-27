@@ -8,7 +8,7 @@ const { chromium } = require("playwright"), http = require("http"), fs = require
   const pg = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
   let falas = 0; pg.on("console", m => { if (!/ReadPixels|ERR_|Failed to load/.test(m.text()) && ++falas < 6) console.log(m.text().slice(0, 900)); }); pg.on("pageerror", e => console.log("ERRO", e.stack.slice(0, 500)));
   await pg.addInitScript(() => { window.__parado = window.__foto = true; });
-  await pg.goto(`http://localhost:${sv.address().port}/`, { waitUntil: "domcontentloaded" }); await pg.waitForFunction(() => window.__planta, null, { timeout: 60000 }); await pg.waitForTimeout(300);
+  await pg.goto(`http://localhost:${sv.address().port}/`, { waitUntil: "domcontentloaded" }); await pg.waitForFunction(() => window.__planta?.pronto, null, { timeout: 25000 }); await pg.waitForTimeout(300);
   await pg.addStyleTag({ content: ".placa { transition: none !important; }" }); let antes = 1;
   for (const c of (process.argv[5] || "1:primeira").split(",")) {
     const [f, id] = c.split(":"); if (+f !== antes) await pg.evaluate(f => __planta.trocarFase(f, false), antes = +f);

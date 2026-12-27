@@ -39,12 +39,17 @@ function fazerChao(s) {
     for (const [de, x, z] of RODA) if (de === fase + 1) { g.fillStyle = "#b98455"; g.beginPath(); g.ellipse(x, z, 62, 48, 0, 0, 6.3); g.fill(); }
     for (const [de, ate, x, z, w, d, tipo] of LOTES) { // terra batida e varrida, esperando a próxima construção
       if (fase < de || fase > ate) continue; const [x0, z0] = [x - w / 2, z - d / 2];
+      if (tipo === "cenoura") { // a próxima horta: nove canteiros só cavados na grama, no mesmo passo dos de verdade
+        for (let i = 0; i < 9; i++) { const x = x0 + 18 + (i % 3) * 165, z = z0 + 18 + (i / 3 | 0) * 165; for (const [b, cor] of [[7, "#a9a04e"], [0, "#b98d57"], [-9, "#b08050"]]) { caixa(g, x - b, z - b, 146 + b * 2, 146 + b * 2, 34 + b); g.fillStyle = cor; g.fill(); }
+          g.lineWidth = 8; g.lineCap = "round"; for (const [d, cor] of [[0, "rgba(104,62,36,.30)"], [6, "rgba(236,190,130,.28)"]]) { g.strokeStyle = cor; for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(x + 22, z + 27 + j * 30 + d); g.quadraticCurveTo(x + 73, z + 20 + j * 30 + d, x + 124, z + 27 + j * 30 + d); g.stroke(); } } }
+        continue;
+      }
       caixa(g, x0 - 8, z0 - 8, w + 16, d + 16, 30); g.fillStyle = "#c9a062"; g.fill(); caixa(g, x0, z0, w, d, 26); g.fillStyle = tipo === "cenoura" ? "#b98455" : tipo === "pata" ? "#d9c274" : "#e3b981"; g.fill();
       g.save(); g.clip(); g.lineWidth = 7; g.strokeStyle = tipo === "cenoura" ? "rgba(120,72,42,.42)" : "rgba(160,110,60,.16)"; for (let i = 14; i < d; i += 27) { g.beginPath(); g.moveTo(x0, z0 + i); g.lineTo(x0 + w, z0 + i); g.stroke(); } g.restore();
     }
-    tx.needsUpdate = true;
+    tx.needsUpdate = true; semearMato(tela);
   }
-  for (const f of formas) { const m = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 60, bevelEnabled: false, curveSegments: 10 }), [new T.MeshLambertMaterial({ map: tx }), lisa(COR.terra)]); m.rotation.x = -PI / 2; m.position.y = -60; m.receiveShadow = m.castShadow = true; s.add(m); }
+  for (const f of formas) { const m = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 60, bevelEnabled: false, curveSegments: 10 }), [chaoVivo(new T.MeshLambertMaterial({ map: tx })), lisa(COR.terra)]); m.rotation.x = -PI / 2; m.position.y = -60; m.receiveShadow = m.castShadow = true; s.add(m); }
   // a água, um degrau abaixo da grama, e a bica no fim do tabuleiro
   const f = new T.Shape(); const a = [[LADO.x0, norte[0][1]], ...norte, [LADO.x1, norte[norte.length - 1][1]]], b = [[LADO.x0, sul[0][1]], ...sul, [LADO.x1, sul[sul.length - 1][1]]].reverse(); [...a, ...b].forEach(([x, z], i) => i ? f.lineTo(x, -z) : f.moveTo(x, -z));
   const agua = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 40, bevelEnabled: false }), [lisa("#45b3bd", { emissive: "#0d4a52" }), lisa("#7fd3d6", { emissive: "#1a5a60" })]); agua.rotation.x = -PI / 2; agua.position.y = AGUA_Y - 40; agua.receiveShadow = true; s.add(agua);
@@ -83,4 +88,5 @@ const MATO = [ // árvores: x, z, tamanho, cor. Mais na volta do terreno, e umas
 const PASSOS = [[-140, 520], [-196, 536], [-252, 526], [-306, 540], [-640, -318], [-672, -270], [62, -130], [56, -185], [66, -240], [76, -296], [96, -346], [116, -392], [119, -440], [122, -488], [1270, 20], [1310, 70], [1360, 110], [640, 1260], [590, 1250], [540, 1262]];
 const VAGO = [[-460, -780, 380, 260], [-1580, -760, 540, 260], [-880, -780, 360, 170], [-900, 180, 560, 260], [-560, 700, 400, 420], [-1180, 890, 420, 90], [440, -400, 270, 260], [430, -780, 260, 300], [900, 120, 900, 900], [620, 1180, 430, 420], [1200, 150, 420, 700], [-1950, -700, 380, 460], [-2200, -1080, 1500, 60], [260, -1500, 420, 300], [-1160, -2240, 700, 60], [-1050, -1740, 640, 20], [-560, 620, 400, 120]], CAMPO = [[30, 650, 480, 480], [650, 650, 480, 480]];
 peca(0, 0, 0, 0, g => florir(g, [...VAGO, [60, 560, 900, 560], [560, 60, 520, 440], [-1500, -1700, 1400, 500], [-1800, 160, 900, 240], [-800, 520, 440, 500]], 900)); peca(0, 0, 1, 1, g => florir(g, [...VAGO, ...CAMPO, ...CAMPO], 760)); peca(0, 0, 2, 2, g => florir(g, VAGO, 640));
-function florir(g, areas, n) { const v = Array.from({ length: n }, (_, i) => { const [x, z, w, d] = areas[i % areas.length]; return [x + sorte() * w, z + sorte() * d, i]; }), m = new T.InstancedMesh(new T.IcosahedronGeometry(8, 0), new T.MeshLambertMaterial({ color: "#fff" }), n), h = new T.Object3D(), c = new T.Color(); m.frustumCulled = false; v.forEach(([x, z, i], j) => { h.position.set(x, 9, z); h.scale.setScalar(.6 + sorte() * .8); h.updateMatrix(); m.setMatrixAt(j, h.matrix); m.setColorAt(j, c.set([COR.br, COR.am, COR.rosa, COR.lil, COR.br][i % 5])); }); g.add(m); }
+// flores do campo: moitas desenhadas, poucas e grandes, no lugar das bolinhas
+function florir(g, areas, n) { const o = new Obra(); for (let i = 0; i < n / 13; i++) { const [x, z, w, d] = areas[i % areas.length]; desenho(o, i % 3 ? "florzinhas" : ["r_margarida", "r_lavanda", "r_calendula"][i / 3 % 3 | 0], x + sorte() * w, z + sorte() * d, { k: (i % 3 ? .3 : .24) * (.8 + sorte() * .4), vira: sorte() < .5, vento: .8, sa: .22 }); } o.caixa(.01, .01, .01, COR.br, 0, -9, 0); g.add(o.malha()); }

@@ -21,7 +21,11 @@ Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado d
 
 ### O que ele disse da terceira versão (27/12/2026)
 
-A expansão da produção e dos animais já pensada e fácil, e "um espacinho para tipo um pomar de flor", "com as florzinhas, para ter uns insetos mais próximos da casa". A quarta versão responde a isso e espera a opinião dele.
+A expansão da produção e dos animais já pensada e fácil, e "um espacinho para tipo um pomar de flor", "com as florzinhas, para ter uns insetos mais próximos da casa". A quarta versão responde a isso.
+
+### O que ele disse da quarta versão (27/12/2026, 14:27)
+
+"Gostei bastante. Vamos começar por partes." Arte de verdade, bem detalhada, com movimento, "casado com os tamanhos do Tiro"; pode reinventar os canteiros e as plaquinhas de comprar; começar pela casa da vovó e pela horta. Ainda não vai para o jogo. Às 14:43 deu liberdade para seguir pelas partes sem esperar resposta a cada uma (publicar no jogo continua pedindo o OK dele).
 
 ## A planta
 
@@ -42,6 +46,15 @@ A expansão da produção e dos animais já pensada e fácil, e "um espacinho pa
 **Lotes prontos:** já em "Hoje" cada área mostra onde cresce, com estacas, corda e plaquinha: um quadro da horta, três de produção, dois cercados de animais, a base do próximo silo e as mudas do pomar. A segunda rua da produção e a dos animais ficam só marcadas no chão, com bandeirinhas, e viram lotes prontos no "Crescido" (sobram 4 oficinas e 5 cercados).
 
 Regra: quando cresce, nada que já existe muda de lugar. Na maquete, o que ainda é ideia (36 canteiros, ovelhas, duas oficinas, silo a mais) só aparece em "Crescido".
+
+## Arte, parte por parte
+
+O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** casa, vovó, horta, banca, jardim, cercas, lampiões.
+
+- Fontes do Scenario em `tools/art/sitio_opus/fonte/`; `planta/preparar_sitio.py` recorta tudo e grava o atlas `pagina/arte_sitio.js` (o Tiro e a vovó em `arte_tiro.js`).
+- `viva.js` desenha todas as peças num lote só (`posta`, `chao`, `pe`, `bola`); `desenho(o, nome, x, z, opções)` põe uma peça dentro de uma construção por fase. `casa.js`, `horta.js`, `jardim.js` e `tiro.js` têm o movimento de cada parte.
+- Horta: canteiro de vime, as florzinhas da borda contam o tempo, gota = sede, regador segue o dedo, a colheita voa para o cesto e só o próximo canteiro tem plaquinha de preço, numa tabuinha que balança.
+- Testes com toque: `ver.js <saída> 390 844 1:primeira horta_toque.js` e `toque.js`; vídeo: `filme.js`.
 
 ## Maquete
 
