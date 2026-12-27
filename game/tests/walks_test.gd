@@ -163,17 +163,34 @@ func _ui_checks() -> void:
 	var previous_motion := Motion.reduced
 	Motion.reduced = true
 	var ui: Script = load("res://scripts/ui/progression_ui.gd")
-	var diary: Control = ui.call("walk_diary")
+	var state := root.get_node("GameState")
+	var diary: Control = load("res://scripts/ui/walks_ui.gd").call("diary", "flower_street")
 	diary.theme = load("res://assets/theme/main_theme.tres")
 	root.add_child(diary)
 	await process_frame
-	check(diary.find_child("Diary_park_loop", true, false) != null, "diário tem passeio")
-	check(diary.find_child("Material_stick", true, false).modulate == Color.WHITE, "material encontrado colorido")
-	check(diary.find_child("Rare_flower_clip", true, false) != null, "diário tem raro em silhueta")
-	var found_pity := false
-	for node: Node in diary.find_children("Pity", "Label", true, false):
-		found_pity = found_pity or "Raro garantido em até" in (node as Label).text
-	check(found_pity, "garantia visível no diário")
+	var book: Variant = diary.get("_diary")
+	check(str(book.page.view.id) == "flower_street", "diário abre na folha pedida")
+	check(diary.find_child("Rare_flower_clip", true, false) != null, "raro na folha do passeio")
+	check("passeio" in (diary.find_child("Pity", true, false) as Label).text, "garantia visível no diário")
+	diary.call("turn_diary", "park_loop")
+	await process_frame
+	check(float(diary.find_child("Material_stick", true, false).get_node("Icon").get("part")) == 1.0, "material encontrado colorido")
+	check(diary.find_child("FoundCount", true, false) != null, "cartão conta os achados")
+	# Achado novo: a flor aparece no cartão e some depois de visto.
+	(diary.find_child("Material_stick", true, false) as Button).pressed.emit()
+	check(diary.find_child("FindTip", true, false) != null, "tocar no achado diz o nome")
+	diary.call("turn_diary", "flower_street")
+	state.get("progress").seen.erase("diary:stick")
+	diary.call("_refresh")
+	var marks: Node = diary.get("_cards")["park_loop"].get_node("Marks")
+	check(marks.get_child_count() == 2, "achado novo põe a flor no cartão")
+	diary.call("turn_diary", "park_loop")
+	await process_frame
+	check(state.get("progress").seen.has("diary:stick"), "ver a folha guarda o achado como visto")
+	diary.call("_refresh")
+	check(diary.get("_cards")["park_loop"].get_node("Marks").get_child_count() == 1, "a flor some depois de visto")
+	(diary.find_child("DiaryBack", true, false) as Button).pressed.emit()
+	check(not diary.call("diary_open") and str(diary.get("selected")) == "park_loop", "Passeios volta ao menu no passeio da folha")
 	diary.queue_free()
 	var clothes: Control = ui.call("_clothes_panel")
 	root.add_child(clothes)
@@ -229,9 +246,9 @@ func _announce_checks() -> void:
 	check(not main.get_node("Celebration").visible and (state.get("news") as Array).any(func(key: String) -> bool: return key.begins_with("walk:") or key == "feature:walk_diary"), "novidade do passeio na faixa, sem cartão: " + str(state.get("news")))
 	check(state.get("progress").seen.has("walk:flower_street"), "passeio anunciado fica visto")
 	main.get_node("Celebration").hide()
-	root.get_node("Events").emit_signal("sheet_requested", "Diário de passeios", load("res://scripts/ui/progression_ui.gd").call("walk_diary"))
+	root.get_node("Events").emit_signal("sheet_requested", "Passeios", load("res://scripts/ui/walks_ui.gd").call("diary"))
 	await create_timer(0.4).timeout
-	var sheet_panel: Control = main.get_node("Sheet").get_node("%Panel")
-	check(sheet_panel.get_global_rect().position.x >= -0.5 and sheet_panel.size.x <= root.get_visible_rect().size.x + 0.5, "diário e cabeçalho cabem na largura")
+	var board: Control = main.find_child("WalksBoard", true, false)
+	check(board != null and board.get_global_rect().position.x >= -0.5 and board.get_global_rect().end.x <= root.get_visible_rect().size.x + 0.5, "diário cabe na largura")
 	main.queue_free()
 	await process_frame
