@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Arte do Sítio (casa da vovó, horta, jardim, quintal do Tiro, rio, animais e portão): recorta as folhas para a página.
 
-Lê `../fonte/` (Scenario), as folhas da praça que o sítio aproveita (grama, terra,
-matinhos, árvores), as plantas da horta e as galinhas que já estão no jogo. Grava
+Lê `../fonte/` (Scenario), as folhas da praça que o sítio aproveita (matinhos e
+árvores; a grama e a terra saem do preparar_chao.py), as plantas da horta e as galinhas que já estão no jogo. Grava
 `pagina/arte_sitio.js`, com tudo em base64 e o lugar de cada peça no atlas.
 
 Uso: python3 tools/art/sitio_opus/planta/preparar_sitio.py [folha_de_conferencia.jpg]
@@ -426,19 +426,15 @@ def main():
     casa = ipe.sangrar(casa.resize((1100, round(casa.height * k)), Image.LANCZOS))
     pecas["grade"] = grade(casa)
     atlas, lugar = ipe.embalar(pecas)
-    grama = ipe.emendar(ipe.tom(Image.open(PRACA / "fonte/grama.webp").convert("RGBA"), (1.04, .93, .80))).resize((896, 896), Image.LANCZOS)
-    terra = ipe.emendar(ipe.tom(jardim.terra_limpa(ipe.abrir("trilha")), (1.1, 1.02, .9)).resize((512, 512), Image.LANCZOS), 100)
     arte = {
         "casa": ipe.b64("casa", casa, 86), "casaTam": casa.size, "casaCorte": [*caixa[:2], k],
-        "grama": ipe.b64("grama", grama, 80), "terra": ipe.b64("terra", terra, 80), "atlas": ipe.b64("atlas", atlas, 86),
+        "atlas": ipe.b64("atlas", atlas, 86),
         "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}, "plantas": plantas, "pinos": pinos, "sulcos": SULCO,
     }
     (AQUI / "pagina/arte_sitio.js").write_text("const SITIO = " + json.dumps(arte, separators=(",", ":")) + ";\n")
     if len(sys.argv) > 1:
         v = Image.new("RGB", (atlas.width, atlas.height + 512), (110, 150, 120))
         v.paste(atlas, (0, 0), atlas)
-        v.paste(grama.resize((512, 512)), (0, atlas.height))
-        v.paste(terra, (512, atlas.height))
         c = casa.resize((560, 560 * casa.height // casa.width))
         v.paste(c, (1100, atlas.height), c)
         v.resize((1536, v.height * 1536 // v.width)).save(sys.argv[1], quality=85)

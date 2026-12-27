@@ -17,13 +17,13 @@ const VENTO = {
 const PRECOS = [40, 60, 80, 100, 120, 150, 180, 200], [LARG, ALT] = SITIO.tam, ALTO_ATLAS = ALT + 72, foto = src => { const im = new Image(); im.src = src; return im; };
 const folhaSitio = document.createElement("canvas"); folhaSitio.width = LARG; folhaSitio.height = ALTO_ATLAS;
 const textura = (im, o = {}) => Object.assign(new T.Texture(im), { flipY: false, premultiplyAlpha: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 4, colorSpace: T.NoColorSpace }, o);
-const TEX = { atlas: textura(folhaSitio), tiro: textura(), casa: textura(), grama: textura(null, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, premultiplyAlpha: false }), terra: textura(null, { wrapS: T.MirroredRepeatWrapping, wrapT: T.MirroredRepeatWrapping, premultiplyAlpha: false }) };
+const TEX = { atlas: textura(folhaSitio), tiro: textura(), casa: textura(), grama: textura(null, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, premultiplyAlpha: false }), terra: textura(null, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, premultiplyAlpha: false }), tufos: textura() };
 const pintarAtlas = im => {
   const g = folhaSitio.getContext("2d"); g.clearRect(0, 0, LARG, ALTO_ATLAS); g.drawImage(im, 0, 0); g.font = "600 52px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#6b3d1c";
   PRECOS.forEach((p, i) => { SITIO.q["p" + p] = [i * 112, ALT, 112, 66]; g.fillText(p, i * 112 + 56, ALT + 36); }); for (const [x, y, r] of [[0, 12, 17], [-22, -6, 8.5], [-9, -19, 9], [9, -19, 9], [22, -6, 8.5]]) { g.beginPath(); g.ellipse(940 + x, ALT + 38 + y, r, r * .92, 0, 0, 7); g.fill(); } TEX.atlas.needsUpdate = true;
 };
 PRECOS.forEach((p, i) => SITIO.q["p" + p] = [i * 112, ALT, 112, 66]); SITIO.q.patinha = [904, ALT + 2, 72, 68];
-const ARTE = Promise.all([["atlas", SITIO.atlas], ["casa", SITIO.casa], ["grama", SITIO.grama], ["terra", SITIO.terra], ["tiro", TIRO.img]].map(([n, src]) => { const im = foto(src); return im.decode().then(() => { if (n === "atlas") { pintarAtlas(im); document.fonts?.load("600 52px Fredoka", "0123456789").then(() => pintarAtlas(im), () => { }); } else { TEX[n].image = im; TEX[n].needsUpdate = true; } }); }));
+const ARTE = Promise.all([["atlas", SITIO.atlas], ["casa", SITIO.casa], ["grama", CHAO.grama], ["terra", CHAO.terra], ["tufos", CHAO.tufos], ["tiro", TIRO.img]].map(([n, src]) => { const im = foto(src); return im.decode().then(() => { if (n === "atlas") { pintarAtlas(im); document.fonts?.load("600 52px Fredoka", "0123456789").then(() => pintarAtlas(im), () => { }); } else { TEX[n].image = im; TEX[n].needsUpdate = true; } }); }));
 
 // ---------- o lote ----------
 const VERT = `attribute vec4 cor; attribute vec3 que; varying vec2 vUv; varying vec4 vCor; varying vec3 vQue; void main(){ vUv=uv; vCor=cor; vQue=que; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -72,7 +72,7 @@ class Lote {
       for (let i = 0; i < linhas.length; i++) {
         const l = linhas[i]; if (l === ant && i) continue;
         const linha = Y => { const up = (ay - Y) * ky, curva = up > 0 ? forca * Math.pow(up / (ay * ky), 1.7) * h * ky * .085 : 0; return [0, 1].map(b => { let dx = (b * w - ax) * kx * vira, dy = up; const X = dx * co - dy * si, Z = dx * si + dy * co; if (o.sombra) { const s = Math.max(0, Z); return [X * .9 + curva + s * .67, Math.min(0, Z) - s * .5]; } return [X + curva + (o.dx || 0), Z + (o.dy || 0)]; }); };
-        const Y = l * h, pts = linha(Y), cose = !o.sombra && Y === ay && l < 1 ? 1.2 : 0, cima = cose ? linha(Y - cose) : pts; // a parte deitada começa um tiquinho antes: sem risco na emenda
+        const Y = l * h, pts = linha(Y), cose = !o.sombra && !f.deitada && Y === ay && l < 1 ? 1.2 : 0, cima = cose ? linha(Y - cose) : pts; // a parte deitada começa um tiquinho antes: sem risco na emenda
         const u0 = (qx + .5) / tw, u1 = (qx + w - .5) / tw, vv = (qy + (l ? l < 1 ? Y : h - .5 : .5)) / th;
         if (i) { const p = this.n * 4 + 2; for (const b of [0, 1]) { this.ponto(p + b, f, pts[b][0], pts[b][1], b ? u1 : u0, vv); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } this.n++; }
         if (i < linhas.length - 1) { const p = this.n * 4; for (const b of [0, 1]) { this.ponto(p + b, f, cima[b][0], cima[b][1], b ? u1 : u0, vv - cose / th); this.pinta(p + b, cor, a, tipo, o.treme || 0, 1); } }
@@ -85,26 +85,6 @@ class Lote {
 const ESCURO = [.29, .15, .13];
 /** Peça em pé com a sombra dela deitada no chão. */
 function posta(l, n, x, z, o = {}) { l.chao(n, x, z, { ...o, cam: 1, sombra: true, cor: ESCURO, a: (o.sa ?? .3) * (o.a ?? 1), treme: 0, dx: 0, dy: 0, f: 0, y: 0, ord: 0 }); l.pe(n, x, z, o); }
-
-// ---------- chão: a grama da praça, com vento, e a terra batida por cima da cor de cada lugar ----------
-function chaoVivo(mat) {
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uGrama: { value: TEX.grama }, uTerra: { value: TEX.terra }, uVento: chaoVivo.vento });
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLugar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLugar=(modelMatrix*vec4(position,1.)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLugar; uniform sampler2D uGrama,uTerra; uniform vec4 uVento;").replace("#include <map_fragment>", `
-      vec3 pinta=texture2D(map,vMapUv).rgb; vec3 crua=pow(pinta,vec3(.4545)); float seco=smoothstep(.055,.12,crua.r-crua.g);
-      vec2 p=vLugar.xz, g=vec2((p.x-p.y)*.7071,-(p.x+p.y)*.4082);
-      float onda=.5+.5*sin(uVento.x*1.3-g.x*.011+sin(g.y*.017)*1.3), rj=uVento.y*exp(-pow((g.x-uVento.z)/260.,2.));
-      vec2 b=vec2((onda-.5)*2.6+rj*4.*sin(uVento.x*7.-g.x*.05),0.);
-      vec3 ga=texture2D(uGrama,(g+b)/310.).rgb, gb=texture2D(uGrama,(vec2(-g.x,g.y)-b)/257.+.37).rgb; float mz=texture2D(uGrama,p/1900.).g; vec3 gr=mix(ga,gb,smoothstep(.45,.62,mz));
-      float cz=dot(gr,vec3(.3,.59,.11)); gr=mix(vec3(cz),gr,.80)*mix(vec3(.66,1.04,.62),vec3(.92,1.10,.76),smoothstep(.3,.7,texture2D(uGrama,p/1270.+.2).g));
-      gr*=1.+rj*.16*max(0.,sin(uVento.x*5.-g.x*.03)); gr*=mix(vec3(1.),crua/vec3(.772,.729,.384),.55);
-      vec3 te=crua*mix(vec3(1.),texture2D(uTerra,g/330.).rgb/vec3(.701,.421,.184),.62);
-      float borda=seco+(texture2D(uGrama,g/170.).g-.62)*1.5*seco*(1.-seco)*2.; diffuseColor.rgb=pow(mix(gr,te,clamp(borda,0.,1.)),vec3(2.2))*uVento.w;`);
-  };
-  return mat;
-}
-chaoVivo.vento = { value: new T.Vector4(0, 0, 0, .8) };
 
 // ---------- verde: as árvores e as moitas dos blocos viram desenho, e balançam ----------
 const VERDE = [], noMundo = g => { for (; g; g = g.parent) if (g.isScene) return true; return false; };
@@ -120,14 +100,14 @@ cerca = function (o, x0, z0, x1, z1, cor) { // módulos de um mourão e as trave
 };
 const malha0 = Obra.prototype.malha; Obra.prototype.malha = function (s) { let m; try { m = malha0.call(this, s); } catch (e) { m = new T.Group(); } for (const v of this.verdes || []) VERDE.push(Object.assign(v, { g: m })); return m; };
 
-// ---------- matinho: capim e florzinhas onde é grama ----------
+// ---------- florzinhas soltas onde é grama (o capim mora em relva.js) ----------
 const SEM_MATO = [[4, 4, 545, 545], [625, 4, 526, 526], [4, 625, 526, 526], [625, 625, 526, 526], [-1020, -600, 285, 215], [-1055, -248, 190, 180], [-815, -322, 140, 90], [570, -965, 170, 170], [715, 1190, 170, 170]]; // onde tem piso ou brinquedo
 let NA_ILHA = () => true; // o chão troca pelo contorno de verdade
-const MATINHOS = [], TIPOS = ["capim1", "capim2", "trevo", "capim1", "margarida", "capim2", "violeta", "trigo1", "papoula", "trevo", "trigo2"].filter(n => SITIO.q[n]);
+const MATINHOS = [], TIPOS = ["margarida", "violeta", "trigo1", "papoula", "margarida", "violeta", "trigo2"].filter(n => SITIO.q[n]);
 function semearMato(tela, k) { // olha a pintura do chão em tamanho pequeno e só nasce onde tem grama
   const L = 560, c = document.createElement("canvas"); c.width = c.height = L; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(tela, 0, 0, L, L); const d = g.getImageData(0, 0, L, L).data, e = L / LADO.t; MATINHOS.length = 0; let s = 7; const sor = () => (s = s * 16807 % 2147483647) / 2147483647;
   const grama = (x, z) => { const i = (((z - LADO.z0) * e | 0) * L + ((x - LADO.x0) * e | 0)) * 4; return d[i] - d[i + 1] < 16; };
-  for (let i = 0; i < 1800 && MATINHOS.length < 500; i++) { const perto = i < 760, x = perto ? -1120 + sor() * 2260 : -2560 + sor() * 4500, z = perto ? -1080 + sor() * 2100 : -2560 + sor() * 4460, q = 34; if (!SEM_MATO.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d) && grama(x, z) && grama(x + q, z) && grama(x - q, z) && grama(x, z + q) && grama(x, z - q) && Math.abs(z - RIO_Z(x)) > 170 && NA_ILHA(x + 46, z + 46) && NA_ILHA(x - 46, z - 46) && NA_ILHA(x + 46, z - 46) && NA_ILHA(x - 46, z + 46)) MATINHOS.push({ x, z, n: TIPOS[sor() * TIPOS.length | 0], k: .2 + sor() * .1, vira: sor() < .5 }); }
+  for (let i = 0; i < 1000 && MATINHOS.length < 230; i++) { const perto = i < 420, x = perto ? -1120 + sor() * 2260 : -2560 + sor() * 4500, z = perto ? -1080 + sor() * 2100 : -2560 + sor() * 4460, q = 34; if (!SEM_MATO.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d) && grama(x, z) && grama(x + q, z) && grama(x - q, z) && grama(x, z + q) && grama(x, z - q) && Math.abs(z - RIO_Z(x)) > 170 && NA_ILHA(x + 46, z + 46) && NA_ILHA(x - 46, z - 46) && NA_ILHA(x + 46, z - 46) && NA_ILHA(x - 46, z + 46)) MATINHOS.push({ x, z, n: TIPOS[sor() * TIPOS.length | 0], k: .2 + sor() * .1, vira: sor() < .5 }); }
 }
 const RIO_Z = x => { let m = 1e9, v = 0; for (const p of LEITO) { const d = Math.abs(p.x - x); if (d < m) { m = d; v = p.z; } } return v; };
 function lanterna(l, v) { // pendurada no gancho: balança no vento e ilumina em volta
