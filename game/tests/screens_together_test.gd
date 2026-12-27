@@ -59,6 +59,7 @@ func _screens() -> Dictionary:
 		"banca": ["farm", func() -> void: ui("places").call("run", "farm", "market:sell"), now.call("market_stall")],
 		"galinheiro": ["farm", func() -> void: _station("farm", "chicken_coop"), now.call("pen/pen_screen")],
 		"brincar": ["farm", func() -> void: ui("play_box").call("open"), now.call("play_box")],
+		"passeios": ["farm", func() -> void: events.sheet_requested.emit("Passeios", ui("walks_ui").call("build")), now.call("walk_box")],
 		"conversa": ["farm", func() -> void: ui("places").call("open_npc", "bloblo"), now.call("mission_talk")],
 		"fogão": ["house", func() -> void: _station("house", "stove"), now.call("cook_panel")],
 	}
@@ -112,9 +113,9 @@ func tap_tab(id: StringName) -> void:
 		await process_frame
 
 
-## A banca, o Álbum, o Caderninho, o Livro de receitas, a cozinha e a caixa de brincar cobrem a barra de abas: saem pelo botão deles. Nas outras, o dedo vai a Missões e volta ao Tiro.
+## A banca, o Álbum, o Caderninho, o Livro de receitas, a cozinha, a caixa de brincar e a de passeios cobrem a barra de abas: saem pelo botão deles. Nas outras, o dedo vai a Missões e volta ao Tiro.
 func clean(after: String) -> void:
-	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"], ["Caderninho", "Tab_sair"], ["Livro de receitas", "CloseButton"], ["fogão", "CloseButton"], ["brincar", "CloseBox"]]:
+	for own: Array in [["banca", "CloseButton"], ["Álbum", "CloseAlbum"], ["Caderninho", "Tab_sair"], ["Livro de receitas", "CloseButton"], ["fogão", "CloseButton"], ["brincar", "CloseBox"], ["passeios", "CloseBox"]]:
 		var over := (screens[own[0]][2] as Callable).call() as Control
 		if over != null:
 			(over.find_child(own[1], true, false) as Button).pressed.emit()

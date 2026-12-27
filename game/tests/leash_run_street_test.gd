@@ -108,14 +108,10 @@ func _street_race() -> void:
 ## O menu de passeios usa os textos de nível do percurso nas rotas de plataforma.
 func _menu_texts() -> void:
 	_fresh()
-	var menu: GDScript = load("res://scripts/ui/walk_menu_ui.gd")
+	var menu: GDScript = load("res://scripts/ui/walk_box.gd")
 	for route: String in ["park_loop", "flower_street"]:
 		for n in [4, 6]:
 			var expected := str(course.call("level_cfg", n, course.call("data"), route).get("text", ""))
-			var holder := Control.new()
-			main.add_child(holder)
-			menu.call("_level_info", holder, 0.0, 320.0, route, 1, n)
-			var label := holder.find_child("LevelChange_%d" % n, true, false) as Label
-			check(expected != "" and label != null and label.text == expected, "%s nível %d: '%s'" % [route, n, expected])
-			holder.queue_free()
+			var shown := str(menu.call("level_text", route, n))
+			check(expected != "" and shown != "" and expected.to_lower().contains(shown), "%s nível %d: '%s'" % [route, n, shown])
 	await frames(2)

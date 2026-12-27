@@ -255,7 +255,7 @@ func _purchase_seen(lesson: Dictionary) -> bool:
 
 ## Painéis, folhas, bandejas e cartões abertos. O que está atrás deles não ganha fala, anel nem mãozinha.
 func _open_layers() -> Array[Control]:
-	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
+	var found: Array[Control] = [FramePanel.current(), MarketStall.current(), PurchaseCard.current(), BuyBalloon.current(), PlayBox.current(), WalkBox.current(), BagPage.overlay(), AlbumBook.current(), NotebookScreen.current(), RecipeBookPanel.current(), CookPanel.current(),
 		MissionTalk.current(), PenScreen.current(), main.get_node_or_null("StoryBook") as Control]
 	var sheet := main.get_node("Sheet") as Control
 	if sheet.call("is_open"):
@@ -568,6 +568,9 @@ func _place_hint(target: Rect2, screen: Vector2) -> void:
 	var framed := FramePanel.current()
 	if framed != null and purchase == null:
 		y = maxf(Hud.ROW2_TOP - height - 6.0, 58.0)
+	# Caixa dos passeios: a fala fica acima do título, no pedaço de Praça que aparece.
+	if WalkBox.current() != null and purchase == null:
+		y = maxf(WalkBox.current().screen_top() - height - 6.0, 58.0)
 	_hint.position = Vector2(clampf(target.get_center().x - width * 0.5, 12.0, screen.x - width - 12.0), y)
 	_hint.size = Vector2(width, height)
 
@@ -875,7 +878,7 @@ func _selector_open() -> bool:
 
 
 func _sheet_open() -> bool:
-	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or MarketStall.current() != null or BagPage.overlay() != null or MissionTalk.current() != null
+	return main.get_node("Sheet").call("is_open") or FramePanel.current() != null or WalkBox.current() != null or MarketStall.current() != null or BagPage.overlay() != null or MissionTalk.current() != null
 
 
 ## Cartão grande (comemoração, compra) aberto por cima do mundo.
