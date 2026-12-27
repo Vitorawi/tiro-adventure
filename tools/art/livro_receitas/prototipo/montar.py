@@ -10,12 +10,21 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
+import pratos
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 UI = ROOT / "game/assets/sprites/ui"
 RAW = Path(sys.argv[1])
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 art = {}
+DRAWN = ("papinha_cenoura_batata", "papinha_batata_ovo", "mingau_aveia_banana", "petisco_cenoura", "papinha_de_peixe", "sopinha_de_legumes")
+# O desenho de cada desafio: começa a lápis e ganha cor com os pratos.
+COVERS = {
+    "cenoura": "i_cenoura.png", "ovo": "i_ovo.png", "peixe": "i_peixe.png", "abobora": "i_abobora.png",
+    "frutas": "i_maca.png", "invencao": "kitchen/tab_invent.png", "secreta": "missions/note.png",
+    **{t: f"recipe_book/rb_bowl_{t}.png" for t in ("papinha", "petisco", "sopinha", "biscoito", "mingau")},
+}
 
 
 def put(name, image, quality=88):
@@ -71,30 +80,39 @@ def cookbook():
 
 def main():
     cookbook()
-    for path in sorted(RAW.glob("d_*.png")):
-        image = fit(tight(Image.open(path)), 272)
-        put(path.stem, image, 84)
-        put("p" + path.stem[1:], pencil(image), 70)
+    dishes = pratos.catalog()
+    for dish in dishes:
+        image, mask = pratos.compose(dish["type"], dish["items"])
+        drawn = RAW / f"d_{dish['id']}.png"
+        if dish["known"] and dish["id"] in DRAWN and drawn.exists():
+            image = tight(Image.open(drawn))
+        size = fit(image, 272).size
+        image = image.resize(size, Image.LANCZOS)
+        put("d_" + dish["id"], image, 84)
+        if not dish["known"]:
+            put("p_" + dish["id"], pencil(image), 70)
+            put("m_" + dish["id"], mask.resize(size, Image.LANCZOS), 72)
     for path in sorted(RAW.glob("i_*.png")):
-        image = fit(tight(Image.open(path)), 112)
-        put(path.stem, image)
-        put("k" + path.stem[1:], pencil(image), 70)
+        image = tight(Image.open(path))
+        put(path.stem, fit(image, 112))
+        put("k" + path.stem[1:], pencil(fit(image, 112)), 70)
+    # As peças soltas: um palpite errado vira outro prato de verdade, montado na hora.
+    for path in sorted(pratos.DISH.glob("*.png")):
+        put("q_" + path.stem, Image.open(path).convert("RGBA"), 80)
+    for name, source in COVERS.items():
+        image = fit(tight(Image.open(RAW / source if source.startswith("i_") else UI / source)), 230)
+        put("c_" + name, image)
+        put("u_" + name, pencil(image), 70)
     simple = {
         "bg": ("cook_together/v3/kitchen.png", 0), "box": ("horta/box2.png", 0), "bar": ("home/home_tabbar.png", 0),
-        "note": ("kitchen/note.png", 0), "note_gold": ("kitchen/note_gold.png", 0),
         "tab": ("recipe_book/rb_tab.png", 0),
         "tab_on": ("recipe_book/rb_tab_on.png", 0), "t_cook": ("kitchen/tab_cook.png", 0), "t_invent": ("kitchen/tab_invent.png", 0),
         "t_book": ("missions/book.png", 0), "t_skill": ("cook_v2/cv_chef_badge.png", 0), "t_out": ("kitchen/tab_out.png", 0),
         "star": ("horta/star.png", 80), "coin": ("missions/coin.png", 90), "rays": ("missions/rays.png", 0),
-        "ribbon": ("cook_v2/cv_ribbon_new.png", 0), "brush": ("notebook/part_brush.png", 0), "box_open": ("missions/box_open.png", 260),
-        "box_lid": ("missions/box_lid.png", 260), "gift": ("missions/gift.png", 200), "heart": ("missions/heart.png", 70),
-        "pond": ("missions/pond.png", 120), "coop": ("missions/coop.png", 120), "cow": ("missions/cow.png", 130),
-        "hand": ("cook_together/hand.png", 150), "lock": ("horta/lock.png", 90), "note_page": ("missions/note.png", 150),
-        "cart": ("missions/cart.png", 130), "steam": ("horta/spark.webp", 0), "ink": ("notebook/ink.png", 0),
-        "pan": ("kitchen/pan_open_r.png", 150),
+        "ribbon": ("cook_v2/cv_ribbon_new.png", 0), "brush": ("notebook/part_brush.png", 0),
+        "heart": ("missions/heart.png", 70),
+        "note_page": ("missions/note.png", 150), "steam": ("horta/spark.webp", 0), "hand": ("cook_together/hand.png", 150),
     }
-    for t in ("papinha", "petisco", "sopinha", "biscoito", "mingau"):
-        simple["b_" + t] = (f"recipe_book/rb_bowl_{t}.png", 110)
     for name, (path, side) in simple.items():
         image = Image.open(UI / path).convert("RGBA")
         if name == "bg":
@@ -107,7 +125,7 @@ def main():
     font = base64.b64encode((HERE / "Fredoka.ttf").read_bytes()).decode()
     page = (HERE / "pagina.html").read_text()
     page = page.replace("/*FONTE*/", f"@font-face{{font-family:Fredoka;src:url(data:font/ttf;base64,{font});font-weight:300 700}}")
-    page = page.replace("/*ARTE*/", "const ART=" + json.dumps(art) + ";").replace("/*LIVRO*/", (HERE / "livro.js").read_text())
+    page = page.replace("/*ARTE*/", "const ART=" + json.dumps(art) + ";const CATALOG=" + json.dumps(dishes, ensure_ascii=False) + ";const PARTS=" + json.dumps(pratos.DATA) + ";").replace("/*LIVRO*/", (HERE / "livro.js").read_text())
     (HERE / "livro.html").write_text(page)
     print(len(art), "desenhos,", round(len(page) / 1e6, 2), "MB")
 
