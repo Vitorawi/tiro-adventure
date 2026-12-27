@@ -1,6 +1,6 @@
 # Menu de passeios: "Vamos passear?"
 
-Pedido do Vitor (27/12/2026): os balões da Praça apareciam por cima dos menus; e o menu de passeios precisava ser divertido, no estilo das telas novas, com os níveis claros e o máximo de passeios à vista. **Estado: pronto na branch, NÃO publicado.**
+Pedido do Vitor (27/12/2026): os balões da Praça apareciam por cima dos menus; e o menu de passeios precisava ser divertido, no estilo das telas novas, com os níveis claros e o máximo de passeios à vista. **Estado: publicado em 27/12/2026 com o OK dele.**
 
 ## Balões da Praça
 As chamadas (Fonte, Passear, Trilha) e as marcas da sala ficavam em z 5, por cima de painéis em z 4. Agora nada da sala passa de z 4, e `RoomView.hush_balloons` apaga também as chamadas (grupo `world_callouts`) enquanto a caixa está aberta. Trava em `park_life_test`.
