@@ -17,16 +17,24 @@ const BONE := preload("res://assets/sprites/ui/missions/road_bone.png")
 const FEET := 65.0       # onde os cartões pisam
 const LIFT := 7.0        # o escolhido sobe
 const DROP := 96.0       # a prateleira sai para trás do balão
+const TOUCH := 44.0      # largura mínima de um cartão; não cabendo todos assim, a fila anda com o dedo
+const VIEW := Rect2(6.0, -40.0, 348.0, 126.0)
+const DRAG := 8.0
 const BAR_BACK := Color("e3cda6")
 const BAR := Color("6fb43c")
 
 var _anim := HomeAnim.new()
 var _plank := NinePatchRect.new()
+var _view := Control.new()
 var _row := Control.new()
 var _keys: Array[String] = []
 var _cards: Dictionary = {}  # chave -> Button
 var _list: Array[Dictionary] = []
 var _selected := ""
+var _reach := 0.0        # quanto a fila pode andar (0 = cabe toda)
+var _from := 0.0         # onde o dedo encostou e onde a fila estava
+var _row_from := 0.0
+var _dragging := false
 
 
 func _init() -> void:
@@ -49,7 +57,13 @@ func _init() -> void:
 	_row.name = "Cards"
 	_row.size = SIZE
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_row)
+	_view.name = "View"
+	_view.position = VIEW.position
+	_view.size = VIEW.size
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_view)
+	_view.add_child(_row)
+	_row.position = -VIEW.position
 
 
 ## [{key, icon, level (0 a 1), ready, story}], na ordem dos pedidos.
@@ -77,7 +91,7 @@ func set_requests(list: Array[Dictionary], selected: String) -> void:
 		_anim.run(&"shelf", 320, func(p: float) -> void:
 			var lift := float(HomeAnim.keys([0.0, 0.7, 1.0], [DROP, -4.0, 0.0], p))
 			_plank.position.y = PLANK.position.y + lift
-			_row.position.y = lift, HomeAnim.EASE_OUT)
+			_row.position.y = lift - VIEW.position.y, HomeAnim.EASE_OUT)
 
 
 func leave() -> void:
@@ -87,7 +101,7 @@ func leave() -> void:
 		return
 	_anim.run(&"shelf", 180, func(p: float) -> void:
 		_plank.position.y = PLANK.position.y + DROP * p
-		_row.position.y = DROP * p, HomeAnim.EASE_IN, 0.0, func() -> void: visible = false)
+		_row.position.y = DROP * p - VIEW.position.y, HomeAnim.EASE_IN, 0.0, func() -> void: visible = false)
 
 
 func _build(list: Array[Dictionary]) -> void:
@@ -98,8 +112,13 @@ func _build(list: Array[Dictionary]) -> void:
 	var count := list.size()
 	# Até cinco com folga; com seis ou mais encosta, sem passar do alvo mínimo de toque.
 	var gap := 9.0 if count <= 5 else 3.0
-	var width := minf(54.0, floorf((PLANK.size.x - 10.0 - gap * (count - 1)) / count))
-	var left := (SIZE.x - (width * count + gap * (count - 1))) / 2.0
+	var width := clampf(floorf((PLANK.size.x - 10.0 - gap * (count - 1)) / count), TOUCH, 54.0)
+	var total := width * count + gap * (count - 1)
+	_reach = maxf(0.0, total + 6.0 - VIEW.size.x)
+	_view.clip_contents = _reach > 0.0
+	_dragging = false
+	_slide(0.0)
+	var left := maxf((SIZE.x - total) / 2.0, VIEW.position.x + 3.0)
 	for i in count:
 		var card := _make(str(list[i].key), width)
 		card.position = Vector2(left + i * (width + gap), FEET - card.size.y)
@@ -119,7 +138,10 @@ func _make(key: String, width: float) -> Button:
 	card.size = Vector2(width, 58.0)
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	card.pressed.connect(func() -> void: picked.emit(key))
+	card.pressed.connect(func() -> void:
+		if not _dragging:
+			picked.emit(key))
+	card.gui_input.connect(_on_drag)
 	var face := Control.new()
 	face.name = "Face"
 	face.size = card.size
@@ -175,6 +197,41 @@ func _put(card: Button, data: Dictionary) -> void:
 	fill.size.x = maxf(5.0, bar.size.x * level)
 
 
+## Com pedidos demais para a tábua, a fila anda junto com o dedo; soltar depois de arrastar não escolhe.
+func _on_drag(event: InputEvent) -> void:
+	if _reach <= 0.0:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_from = event.global_position.x
+		_row_from = _shift()
+		_dragging = false
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		var moved: float = event.global_position.x - _from
+		_dragging = _dragging or absf(moved) > DRAG
+		if _dragging:
+			_anim.stop(&"slide")
+			_slide(_row_from - moved)
+
+
+func _shift() -> float:
+	return -VIEW.position.x - _row.position.x
+
+
+func _slide(to: float) -> void:
+	_row.position.x = -VIEW.position.x - clampf(to, 0.0, _reach)
+
+
+## Traz o cartão escolhido inteiro para a vista, com um pedaço do vizinho.
+func _show_card(card: Button) -> void:
+	if _reach <= 0.0:
+		return
+	var from := _shift()
+	var right := card.position.x + card.size.x * 1.5 - VIEW.end.x
+	var left := card.position.x - card.size.x * 0.5 - VIEW.position.x
+	var to := clampf(clampf(from, right, left), 0.0, _reach)
+	_anim.run(&"slide", 220, func(p: float) -> void: _slide(lerpf(from, to, p)), HomeAnim.EASE_OUT)
+
+
 func _select(key: String) -> void:
 	if key == _selected:
 		return
@@ -185,3 +242,5 @@ func _select(key: String) -> void:
 		(face.get_node("Paper") as NinePatchRect).texture = CARD_NOW if id == key else CARD
 		card.z_index = 0
 		_anim.to(face, ^"position:y", -LIFT if id == key else 0.0, 220, FaceTile.SELECT)
+	if _cards.has(key):
+		_show_card(_cards[key])

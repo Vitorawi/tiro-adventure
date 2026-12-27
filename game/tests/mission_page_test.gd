@@ -303,6 +303,35 @@ func _people() -> void:
 	await close()
 
 
+## Pedidos demais para a tábua: a fila anda com o dedo, sem escolher, e o cartão escolhido vem para a vista.
+func _many_cards() -> void:
+	var shelf: Control = (load("res://scripts/ui/mission_shelf.gd") as GDScript).new()
+	page.add_child(shelf)
+	shelf.position = part("MissionShelf").position
+	var got: Array[String] = []
+	shelf.connect("picked", func(key: String) -> void: got.append(key))
+	var list: Array[Dictionary] = []
+	for i in 10:
+		list.append({"key": "x%d" % i, "icon": null, "level": 0.0, "ready": false, "story": false})
+	shelf.call("set_requests", list, "x0")
+	await settle()
+	var seen: Rect2 = (shelf.find_child("View", true, false) as Control).get_global_rect()
+	var last: Control = shelf.find_child("Request_x9", true, false)
+	check(last.size.x >= 44.0, "cartão com largura de dedo")
+	check(not seen.encloses(last.get_global_rect()), "com dez pedidos o último começa fora da vista")
+	var at := (shelf.find_child("Request_x5", true, false) as Control).get_global_rect().get_center()
+	await drag(at, at + Vector2(-220, 0))
+	await settle()
+	check(got.is_empty() and seen.encloses(last.get_global_rect()), "arrastar anda com a fila e não escolhe")
+	await tap_at(last.get_global_rect().get_center())
+	check(got == ["x9"], "tocar no último escolhe")
+	shelf.call("set_requests", list, "x0")
+	shelf.call("set_requests", list, "x9")
+	await settle()
+	check(seen.encloses(last.get_global_rect()), "o escolhido fica à vista")
+	shelf.queue_free()
+
+
 func _cards() -> void:
 	await at_chapter(16)
 	await open()
@@ -324,6 +353,7 @@ func _cards() -> void:
 	await tap("Request_" + first.replace(":", "_"))
 	await settle()
 	check(content().key == first, "tocar no primeiro cartão volta a ele")
+	await _many_cards()
 	var rect := balloon().get_global_rect()
 	var at := Vector2(rect.get_center().x, rect.position.y + 30)
 	await drag(at, at + Vector2(-100, 0))

@@ -33,12 +33,20 @@ func _real() -> void:
 	var shelf: Control = page.get("shelf")
 	await _step(movie, "a_abriu", 1.6)
 	for at: int in [3, 5, 1]:
-		await _tap(shelf.get_node("Cards").get_child(at))
+		await _tap(shelf.find_child("Cards", true, false).get_child(at))
 		await _step(movie, "b_cartao_%d" % at, 1.3)
 	if not movie:
 		state._count("fish:fish_carp")  # um pedido pronto na prateleira
 		state._changed()
 		await _step(movie, "d_pronto", 2.0)
+		# Muitos pedidos: a fila anda com o dedo.
+		var many: Array[Dictionary] = []
+		for i in 9:
+			many.append({"key": "x%d" % i, "icon": load("res://scripts/ui/quest_art.gd").call("item", ["carrot", "egg", "plank"][i % 3]), "level": i / 9.0, "ready": i == 0, "story": i == 1})
+		shelf.call("set_requests", many, "x0")
+		await _step(movie, "e_muitos", 1.0)
+		shelf.call("set_requests", many, "x7")
+		await _step(movie, "e_muitos_fim", 1.0)
 		return
 	for npc: String in ["nina", "guide", "bloblo"]:
 		await _tap(page.get("_faces").call("tile", npc))
