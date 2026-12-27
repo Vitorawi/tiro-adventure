@@ -322,7 +322,7 @@ function build() {
 }
 
 // --- Livro -----------------------------------------------------------------------------------------------------------
-const PAGE = { w: 145, x0: 34, x1: 183, top: 41 };
+const PAGE = { w: 129, x0: 42, x1: 189, top: 41 }; // folga de uns 9 pontos até a beirada do papel e até a dobra
 function buildBook(cx) {
   const top = H > 740 ? 22 : 12;
   bookH = boxY - top + 8;
@@ -379,10 +379,10 @@ function home(l, r, v) {
   const m = MASTER[place.kind], n = shown === null ? have(m) : shown, s = level(n, m), rh = (v.h - TOP) / 5, mid = i => TOP + (4.5 - i) * rh;
   text(l, m.name, 0, 0, PAGE.w, 18.5, 't', 'color:#8a3f1a;');
   // Onde a pessoa está fica num cartão dourado, que sobe quando ela ganha um título.
-  v.spot = el(l, 24, 2, 123, rh - 4, 'card on'); v.spot.style.opacity = s ? 1 : 0;
+  v.spot = el(l, 26, 2, PAGE.w - 26, rh - 4, 'card on'); v.spot.style.opacity = s ? 1 : 0;
   v.seat = i => { v.spot.style.transform = `translateY(${mid(i) - rh / 2}px)`; }; v.seat(Math.max(0, s - 1));
   // O tubo: o caldo sobe a cada prato novo e passa pelos cinco títulos.
-  const foot = rh * .36, len = rh * 4 + foot + 4, tube = el(l, 1, mid(4) - 4, 18, len + 4);
+  const foot = rh * .36, len = rh * 4 + foot + 4, tube = el(l, 2, mid(4) - 4, 18, len + 4);
   tube.style.cssText += 'border:2.5px solid #6a3214;border-radius:10px;background:linear-gradient(90deg,#e2c08a,#fff3d6 45%,#eed3a2);overflow:hidden;box-shadow:0 2px 2px rgba(80,34,6,.3)';
   const [a, b] = JUICE[m.id], juice = el(tube, 0, 0, 13, len + 20); juice.style.cssText += `top:100%;background:linear-gradient(90deg,${b},${a} 40%,${b});will-change:transform`;
   keep(v, 'wave', el(juice, 0, -4, 52, 6, '', `<svg width="52" height="6" style="left:0;top:0"><path d="M0 6V3Q3.25 0 6.5 3T13 3T19.5 3T26 3T32.5 3T39 3T45.5 3T52 3V6Z" fill="${a}"/></svg>`));
@@ -392,16 +392,16 @@ function home(l, r, v) {
   v.tip = n => { const c = center(tube); return [c[0], c[1] + len / 2 - full(n)]; };
   if (shown === null) { v.pour(0); run(800, p => v.pour(full(n) * p), E.io, 180); } else v.pour(full(n));
   v.rows = TITLES.map((name, i) => {
-    const c = tap(el(l, 24, mid(i) - rh / 2, 123, rh), () => pop(c, 1.06)), w = Math.min(54, (rh - 7) * 1.32), h = w / 1.32, f = { c };
-    f.stop = el(l, -2, mid(i) - 12, 24, 24);
+    const c = tap(el(l, 26, mid(i) - rh / 2, PAGE.w - 26, rh), () => pop(c, 1.06)), w = Math.min(43, (rh - 7) * 1.32), h = w / 1.32, f = { c };
+    f.stop = el(l, -1, mid(i) - 12, 24, 24);
     f.lit = on => { f.stop.innerHTML = ''; f.stop.style.cssText += `border-radius:50%;border:2.5px solid #6a3214;background:${on ? 'linear-gradient(#ffe680,#f6b628)' : '#fff6e2'}`; const st = pic(f.stop, 'star', 2, 1.5, 15, 15); if (!on) st.style.cssText += 'filter:grayscale(1) brightness(1.2);opacity:.45'; };
     f.lit(i < s);
-    f.art = new Drawing(c, bowl(m.id, i), 30 - w / 2 + 1, (rh - h) / 2, w, h, i < s ? 1 : i === s ? toNext(n, m) : 0); keep(v, 'boil', f.art);
-    if (i >= s && prize(m, i)) keep(v, 'nod', f.note = pic(c, 'note_page', 45, 0, 18, 21));
-    f.name = text(c, name, 55, rh / 2 - 15, 66, 12.4); f.note2 = text(c, '', 55, rh / 2 + 1, 66, 11.6);
+    f.art = new Drawing(c, bowl(m.id, i), 25 - w / 2, (rh - h) / 2, w, h, i < s ? 1 : i === s ? toNext(n, m) : 0); keep(v, 'boil', f.art);
+    if (i >= s && prize(m, i)) keep(v, 'nod', f.note = pic(c, 'note_page', 36, 1, 16, 19));
+    f.name = text(c, name, 46, rh / 2 - 15, 55, 11.2); f.note2 = text(c, '', 46, rh / 2, 55, 11);
     f.say = (n, s) => {
       const t = i === s - 1 ? count(n) : i === s ? missing(left(n, m)) : i > s ? 'com ' + m.goals[i] : '';
-      f.note2.textContent = t; f.note2.style.color = i === s ? '#c2521a' : i > s ? '#a98256' : '#8a4f24'; f.name.style.color = i < s ? '#5a2c12' : '#8f6238';
+      f.note2.textContent = t; f.note2.style.fontSize = t.length > 11 ? '9.8px' : '11px'; f.note2.style.color = i === s ? '#c2521a' : i > s ? '#a98256' : '#8a4f24'; f.name.style.color = i < s ? '#5a2c12' : '#8f6238';
       f.name.style.top = rh / 2 - (t ? 15 : 7) + 'px';
     };
     f.say(n, s);
@@ -412,26 +412,26 @@ function home(l, r, v) {
 const count = n => n === 1 ? '1 receita' : `${n} receitas`;
 // Quantas já fez, a que mais fez e as cinco melhores, pelas estrelas e por quantas vezes fez.
 function stats(r, v) {
-  const m = MASTER[place.kind], best = five(m), most = newest(m).sort((a, b) => b.made - a.made)[0], low = v.h < 290, top = low ? 48 : 60, sum = total(m) - (shown === null ? 0 : 1), half = PAGE.w / 2;
+  const m = MASTER[place.kind], best = five(m), most = newest(m).sort((a, b) => b.made - a.made)[0], low = v.h < 290, top = low ? 48 : 60, sum = total(m) - (shown === null ? 0 : 1), cut = 56, side = PAGE.w - cut - 4;
   r.innerHTML = '';
-  const one = (x, w) => el(r, x, 0, w, top, 'cell');
-  const A = one(0, half - 5), B = one(half - 1, half + 1);
-  v.sum = text(A, sum, 0, top / 2 - 23, half - 9, low ? 23 : 27, 't', 'color:#c2521a;'); text(A, done(m), 0, top / 2 + (low ? 3 : 7), half - 9, 12.5);
+  const one = (x, w) => el(r, x, 3, w, top, 'cell');
+  const A = one(0, cut), B = one(cut + 4, side);
+  v.sum = text(A, sum, 0, top / 2 - (sum > 999 ? 20 : 23), cut - 5, sum > 999 ? 21 : low ? 23 : 27, 't', 'color:#c2521a;'); text(A, done(m), 0, top / 2 + (low ? 3 : 7), cut - 5, 12.5);
   if (most) {
-    const c = tap(el(B, 0, 0, half - 3, top - 4), () => openDish(most)), h = top - 25;
-    pic(c, 'd_' + most.id, 1, 2, 42, h); text(c, '×' + most.made, 41, top / 2 - 20, 30, 15.5, 't', 'color:#c2521a;');
-    text(c, /a$/.test(done(m).slice(0, -1)) ? 'a mais feita' : 'o mais feito', 0, top - 20, half - 3, 11.4);
-  } else { pic(B, bowl(m.id, 0)[1], 14, 3, 42, top - 25); text(B, 'nenhum ainda', 0, top - 20, half - 3, 10.6, 't', 'color:#a3703f;'); }
-  const y0 = top + (low ? 4 : 9), rh = (v.h - y0 - 20) / 5;
+    const c = tap(el(B, 0, 0, side - 5, top - 4), () => openDish(most)), h = top - 25;
+    pic(c, 'd_' + most.id, 1, 3, 35, h - 1); text(c, '×' + most.made, 37, top / 2 - 20, 27, 14.5, 't', 'color:#c2521a;');
+    text(c, /a$/.test(done(m).slice(0, -1)) ? 'a mais feita' : 'o mais feito', 0, top - 20, side - 5, 10.8);
+  } else { pic(B, bowl(m.id, 0)[1], 12, 3, 40, top - 25); text(B, 'nenhum ainda', 0, top - 20, side - 5, 9.8, 't', 'color:#a3703f;'); }
+  const y0 = top + (low ? 6 : 11), rh = (v.h - y0 - 20) / 5;
   text(r, /^das/.test(m.of) ? 'As 5 melhores' : 'Os 5 melhores', 0, y0, PAGE.w, 15.5, 't', 'color:#8a3f1a;');
   const list = best.concat(ideas(m).slice(0, 5 - best.length)); v.cells = new Map();
   list.forEach((d, i) => {
-    const y = y0 + 20 + i * rh, b = tap(el(r, 0, y, PAGE.w, rh), () => openDish(d)), h = Math.min(rh - 3, 42), w = h * 1.32;
+    const y = y0 + 20 + i * rh, b = tap(el(r, 0, y, PAGE.w, rh), () => openDish(d)), h = Math.min(rh - 3, 38), w = h * 1.32;
     v.cells.set(d, b);
-    if (i) el(b, 6, -1, PAGE.w - 12, 0).style.borderTop = '1.5px dotted #d9b98a';
-    if (d.known) b._art = pic(b, 'd_' + d.id, 30 - w / 2, (rh - h) / 2, w, h); else { const a = new Drawing(b, names(d), 30 - w / 2, (rh - h) / 2, w, h, 0, wetOf(d)); keep(v, 'boil', a); b._art = a.box; }
-    for (let k = 0; k < 3; k++) { const s = pic(b, 'star', 60 + k * 16, rh / 2 - 8, 15.5, 15.5); if (k >= d.stars || !d.known) s.style.cssText += 'filter:grayscale(1) brightness(1.25);opacity:.4'; }
-    if (d.known) text(b, '×' + d.made, 109, rh / 2 - 9, 36, 15.5, 't', 'color:#8a4f24;');
+    if (i) el(b, 2, -1, PAGE.w - 4, 0).style.borderTop = '1.5px dotted #d9b98a';
+    if (d.known) b._art = pic(b, 'd_' + d.id, 25 - w / 2, (rh - h) / 2, w, h); else { const a = new Drawing(b, names(d), 25 - w / 2, (rh - h) / 2, w, h, 0, wetOf(d)); keep(v, 'boil', a); b._art = a.box; }
+    for (let k = 0; k < 3; k++) { const s = pic(b, 'star', 53 + k * 15.5, rh / 2 - 7.5, 15, 15); if (k >= d.stars || !d.known) s.style.cssText += 'filter:grayscale(1) brightness(1.25);opacity:.4'; }
+    if (d.known) text(b, '×' + d.made, 100, rh / 2 - 8.5, 30, 14.5, 't', 'color:#8a4f24;');
   });
 }
 const FOOT = 30;
@@ -448,15 +448,15 @@ function dishCell(page, d, x, y, w, h, v) {
 }
 // O que o prato leva, em desenhos pequenos. O que ainda não se sabe é um buraquinho.
 function bits(b, items, cx, y) {
-  items.forEach((i, k) => { const x = cx - items.length * 6.9 + k * 13.8; if (i) pic(b, 'i_' + i, x, y, 13.8, 13.8); else { const o = el(b, x + 1.5, y + 1.5, 10.5, 10.5); o.style.cssText += 'border:1.6px dashed #cfa877;border-radius:50%'; } });
+  items.forEach((i, k) => { const x = cx - items.length * 6.6 + k * 13.2; if (i) pic(b, 'i_' + i, x, y, 13.2, 13.2); else { const o = el(b, x + 1.5, y + 1.5, 10.5, 10.5); o.style.cssText += 'border:1.6px dashed #cfa877;border-radius:50%'; } });
 }
 // A receita: à esquerda o prato grande, o nome, as estrelas e o que o Tiro achou.
 function plate(l, d, v) {
   const more = d.known ? 128 : 78, h = v.h, artH = Math.min(140, h - more), top = Math.max(0, (h - artH - more) / 2);
   const tag = v.tag = text(l, d.known ? made(d) : d.secret ? 'Receita secreta' : 'Falta descobrir', 0, top, PAGE.w, 14, 't', 'color:#a3703f;');
   v.artY = top + 20;
-  if (d.known) { const n = pic(null, 'rays', PAGE.w / 2 - 82, v.artY + artH / 2 - 82, 164, 164); l.insertBefore(n, tag); keep(v, 'rays', n); }
-  { v.art = new Drawing(l, names(d), 2, v.artY, 141, artH, d.known ? 1 : 0, wetOf(d)); if (!d.known) keep(v, 'boil', v.art); }
+  if (d.known) { const n = pic(null, 'rays', PAGE.w / 2 - 74, v.artY + artH / 2 - 74, 148, 148); l.insertBefore(n, tag); keep(v, 'rays', n); }
+  { v.art = new Drawing(l, names(d), 3, v.artY, PAGE.w - 6, artH, d.known ? 1 : 0, wetOf(d)); if (!d.known) keep(v, 'boil', v.art); }
   if (d.known && !/biscoito|petisco/.test(d.type)) keep(v, 'steam', steam(l, PAGE.w / 2, v.artY + 24));
   const y = v.artY + artH + 6;
   v.name = text(l, d.known ? d.name : 'Que prato é esse?', 1, y, PAGE.w - 2, 15.5, 't w', 'height:36px;display:flex;align-items:center;justify-content:center;line-height:1.08;');
@@ -473,7 +473,7 @@ function row(r, v, i, n, icon, title, note, css = '') {
   const b = el(r, 1, y, PAGE.w - 2, hh, 'cell');
   b._icon = el(b, 5, (hh - px) / 2 - 2, px, px);
   if (icon) pic(b._icon, icon, 0, 0, px, px);
-  text(b, title, px + 9, hh / 2 - 19, PAGE.w - px - 18, 14, 't w', 'text-align:left;height:18px;display:flex;align-items:center;line-height:1;');
+  text(b, title, px + 9, hh / 2 - 19, PAGE.w - px - 14, title.length > 10 ? 11.6 : 14, 't w', 'text-align:left;height:18px;display:flex;align-items:center;line-height:1;');
   text(b, note, px + 9, hh / 2 + 1, PAGE.w - px - 18, 12.5, 't', 'text-align:left;' + css);
   return b;
 }
