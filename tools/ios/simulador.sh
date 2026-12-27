@@ -23,11 +23,14 @@ ls -la "$DOCS" "$DOCS/fonte" || true
 pede() { echo "$1" > "$DOCS/fonte/pedido.novo" && mv "$DOCS/fonte/pedido.novo" "$DOCS/fonte/pedido"; }
 FONTE=nada
 if [ -f "$DOCS/fonte/app" ]; then
+	# Como no jogo: a página é preparada ao entrar na Praça e aberta depois. O Mac simulando é muito lento.
+	pede "9000000 prepara"; sleep 60
 	pede "9000001 abre false true 1100"
-	for i in $(seq 60); do
+	for i in $(seq 240); do
 		[ -f "$DOCS/fonte/resposta" ] && { FONTE="$(cat "$DOCS/fonte/resposta")"; break; }
 		sleep 1
 	done
+	ls -la "$DOCS/fonte"; grep "Fonte de perto" "$FOTOS/jogo-erros.log" || true
 	sleep 3; xcrun simctl io "$ID" screenshot "$FOTOS/foto5.png"
 	pede "9000002 fecha"; sleep 3; xcrun simctl io "$ID" screenshot "$FOTOS/foto6.png"
 fi

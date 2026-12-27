@@ -19,11 +19,14 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 	private var carregou = false
 	private var espera: String? // o que rodar quando a página terminar de carregar
 
+	// Vai para o registro do aparelho; é por aqui que se descobre em que passo a cena parou.
+	private func anota(_ passo: String) { NSLog("Fonte de perto: %@", passo) }
+
 	func liga() {
 		try? FileManager.default.removeItem(at: caixa)
 		try? FileManager.default.createDirectory(at: caixa, withIntermediateDirectories: true)
 		let pasta = open(caixa.path, O_EVTONLY)
-		guard pasta >= 0, FileManager.default.fileExists(atPath: pagina.appendingPathComponent("app.html").path) else { return }
+		guard pasta >= 0, FileManager.default.fileExists(atPath: pagina.appendingPathComponent("app.html").path) else { return anota("sem a pasta ou sem a página") }
 		let novo = DispatchSource.makeFileSystemObjectSource(fileDescriptor: pasta, eventMask: .write, queue: .main)
 		novo.setEventHandler { [weak self] in self?.le() }
 		novo.resume()
@@ -37,6 +40,7 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 		let partes = texto.split(whereSeparator: { $0.isWhitespace }).map(String.init)
 		guard partes.count >= 2, partes[0] != ultimo else { return }
 		ultimo = partes[0]
+		anota("pedido \(partes[1])")
 		switch partes[1] {
 		case "prepara":
 			if web == nil { monta() }
@@ -55,13 +59,14 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 	}
 
 	private func responde(_ palavra: String, a pedido: String) {
+		anota("resposta \(palavra)")
 		try? "\(pedido) \(palavra)".write(to: caixa.appendingPathComponent("resposta"), atomically: true, encoding: .utf8)
 	}
 
 	private func monta() {
 		desmonta()
 		guard let janela = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-			.flatMap({ $0.windows }).first(where: { $0.windowLevel == .normal && $0.rootViewController != nil }) else { return }
+			.flatMap({ $0.windows }).first(where: { $0.windowLevel == .normal && $0.rootViewController != nil }) else { return anota("sem janela") }
 		let ajustes = WKWebViewConfiguration()
 		ajustes.setURLSchemeHandler(self, forURLScheme: Self.esquema)
 		ajustes.userContentController.add(self, name: "fonte")
@@ -125,12 +130,13 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 	func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
 		guard webView === web else { return }
 		carregou = true
+		anota("página carregada")
 		if let codigo = espera { espera = nil; roda(codigo) }
 	}
 
-	func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { falhou() }
-	func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { falhou() }
-	func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { falhou() }
+	func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { anota("\(error)"); falhou() }
+	func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { anota("\(error)"); falhou() }
+	func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { anota("o navegador caiu"); falhou() }
 
 	func webView(_ webView: WKWebView, start tarefa: WKURLSchemeTask) {
 		let url = tarefa.request.url!
