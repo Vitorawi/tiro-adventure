@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, só na branch `claude/project-thread-ljd8un`, esperando o OK do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro andando no passeio escolhido, os dez níveis em fila e os nove passeios à vista. Ver `docs/plans/passeios_menu/README.md`. Próximo: ele ver o vídeo e dizer se publica; depois, conferir no iPhone.
+**Menu de passeios novo e balões da Praça atrás dos menus (27/12/2026, só na branch `claude/project-thread-ljd8un`, esperando o OK do Vitor).** Tocar em Passear sobe a caixa "Vamos passear?": o Tiro correndo no passeio escolhido com o cenário em camadas, os dez níveis em fila e os nove passeios à vista, cada fotinho viva. Botões e barra iguais aos da cozinha (ajuste pedido por ele). Ver `docs/plans/passeios_menu/README.md`. Próximo: ele ver o vídeo e dizer se publica; depois, conferir no iPhone.
 
 **Livro de receitas novo (27/12/2026, publicado a pedido do Vitor; para voltar: `857a4f9d`).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
 
