@@ -1,6 +1,6 @@
 extends RefCounted
 ## Níveis do Passear junto na interface: medalhão (bronze 1-3, prata 4-6, ouro 7-9, estrela no 10), painel "Níveis — <caminho>"
-## (agora o detalhe do caminho em `WalkMenuUi`) e a faixa de início do passeio.
+## (agora o detalhe do caminho em `WalkBox`) e a faixa de início do passeio.
 ## Só monta; as regras e os números moram em `leash.json` e no `GameState` (`leash_level*`). Sem `class_name`: carregue com preload.
 
 const BRONZE := Color("c98a52")
@@ -126,13 +126,3 @@ static func change_line(n: int) -> String:
 	return " · ".join(parts)
 
 
-# --- Detalhe -----------------------------------------------------------------------------------------------------------
-
-## Abre o menu Passeios já no detalhe do caminho: trilha dos 10 níveis, o que muda em cada um, como subir, números e achados.
-static func open_panel(route: String) -> void:
-	WalkMenuUi.open_detail(route)
-
-
-## O menu Passeios aberto no detalhe do caminho (um `LiveBox` marcado `frame_panel`; para a casca ou, em teste, a folha comum).
-static func panel(route: String) -> Control:
-	return WalksUi.detail_board(route)

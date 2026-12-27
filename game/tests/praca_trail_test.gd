@@ -275,7 +275,7 @@ func _trail_place() -> void:
 	var lock := locked.find_child("Locked_LeashGo_forest_trail", true, false)
 	check(lock != null and str(lock.get_meta("reason", "")) == "Coragem: Corajosinho", "painel da trilha mostra o botão bloqueado com o motivo")
 	check(locked.find_child("LeashGo_forest_trail", true, false) == null, "sem botão verde antes do degrau 2")
-	check(locked.find_child("WalkCard_forest_trail", true, false) != null and locked.find_child("WalkCard_park_loop", true, false) == null, "só o cartão da trilha")
+	check(locked.find_child("WalkCard_forest_trail", true, false) != null and str(locked.get("selected")) == "forest_trail", "a entrada da trilha abre a caixa já nela")
 	locked.queue_free()
 	await process_frame
 	# Liberado: coragem 2 e o Guia conhecido.

@@ -1,8 +1,7 @@
 class_name WalksUi
 extends RefCounted
-## Entrada da folha "Passeios" (portão da Praça) e da entrada da Trilha. A tela vive em `WalkMenuUi` (molde v2: `FramePanel`, cartões
-## `cv_card`, detalhe de cada caminho); aqui ficam os pontos de entrada, a lista de caminhos liberados, o parceiro escolhido e as
-## peças de "Pode achar:" que o Diário de passeios ainda usa (`ProgressionUi.walk_exclusives`).
+## Entrada da folha "Passeios" (portão da Praça) e da entrada da Trilha. A tela vive em `WalkBox`
+## (a caixa que sobe por cima da Praça); aqui ficam os pontos de entrada, o parceiro escolhido e as peças de "Pode achar:" que o Diário de passeios ainda usa (`ProgressionUi.walk_exclusives`).
 ## Só monta; as regras ficam no `GameState`.
 
 const PLATE := 44.0                    # alvo de toque do achado (o pratinho desenhado tem DRAWN)
@@ -30,33 +29,17 @@ static var focus_route := ""
 
 static func build() -> Control:
 	GameState.note_screen_opened("walks")
-	return WalkMenuUi.board()
+	return WalkBox.make()
 
 
-## Entrada da trilha (Praça): a mesma folha, só com o cartão de um caminho (a Trilha do Bosque), aberto ou bloqueado.
+## Entrada da trilha (Praça): a mesma caixa, já na Trilha do Bosque, aberta ou bloqueada.
 static func trail_panel() -> Control:
-	return WalkMenuUi.board("forest_trail")
+	return WalkBox.make("forest_trail")
 
 
-## A folha já aberta no detalhe de um caminho (atalho dos medalhões de nível).
+## A caixa já aberta num caminho.
 static func detail_board(route: String) -> Control:
-	return WalkMenuUi.board("", route)
-
-
-## Passeios liberados (do mais curto ao mais longo) e só os 2 próximos bloqueados.
-static func _lists() -> Dictionary:
-	var open: Array[String] = []
-	var closed: Array[String] = []
-	for id: String in Database.walks.get("walks", {}):
-		if bool(Database.walks.walks[id].get("hidden_list", false)) and not GameState.walk_listed_later(id):
-			continue
-		if GameState.walk_lock_error(id) == "":
-			open.append(id)
-		elif closed.size() < 2:
-			closed.append(id)
-	open.sort_custom(func(a: String, b: String) -> bool:
-		return int(Database.walks.walks[a].seconds) < int(Database.walks.walks[b].seconds))
-	return {"open": open, "closed": closed}
+	return WalkBox.make(route)
 
 
 # --- Passeio em dupla (degrau 4) -------------------------------------------------------------

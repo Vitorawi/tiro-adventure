@@ -126,8 +126,24 @@ func _callouts(room: Control, life: Node2D) -> void:
 	room.call("_on_object_tapped", "place:walk")
 	await frames(12)
 	check(main.find_child("LeashGo_park_loop", true, false) != null or main.find_child("WalkCard_park_loop", true, false) != null, "o portão abre os passeios")
-	load("res://scripts/ui/frame_panel.gd").call("close_current")
-	await frames(6)
+	# Com a caixa aberta nada da Praça pode ficar por cima dela (a caixa vive em z 4 ou mais, na frente da sala).
+	var over: Array[String] = []
+	for item: Node in room.find_children("*", "CanvasItem", true, false):
+		if (item as CanvasItem).is_visible_in_tree() and _depth(item as CanvasItem) > 4:
+			over.append(str(room.get_path_to(item)))
+	check(over.is_empty(), "nada da sala por cima dos menus: %s" % [over])
+	for callout: Node2D in by_action.values():
+		check(callout.modulate.a < 0.05 or not callout.is_visible_in_tree(), "a chamada %s some com a caixa aberta" % callout.name)
+	load("res://scripts/ui/walk_box.gd").call("close_current")
+	await create_timer(0.9).timeout
+
+
+func _depth(item: CanvasItem) -> int:
+	var total := item.z_index
+	while item.z_as_relative and item.get_parent() is CanvasItem:
+		item = item.get_parent() as CanvasItem
+		total += item.z_index
+	return total
 
 
 ## A fonte de perto: a câmera chega, o jogo atrás descansa com a cena aberta e tudo volta ao lugar.
