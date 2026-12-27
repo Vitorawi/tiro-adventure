@@ -393,7 +393,7 @@ def build_room():
     data = {
         "background": ART + "chao.webp", "background_size": list(SIZE), "life": "farm_life",
         "backdrop": {"sky": ["#f6d3a0", "#fbe3b4"], "ground": "#8f8a3c", "clouds": False},
-        "framing": "content_width", "framing_width": 428, "view_center": [950, 905], "min_zoom": 0.42, "zoom_cover": True,
+        "framing": "content_width", "framing_width": 428, "view_center": [968, 905], "min_zoom": 0.42, "zoom_cover": True,
         "floor": floor, "obstacles": [{"id": "lake", "polygon": lake()}] + [{"id": f"bloqueio_{i}", "polygon": h} for i, h in enumerate(holes)],
         "regions": [], "zones": [], "objects": [], "spots": [], "points": {}, "dig_spots": [],
         "dog_scale": 0.92, "sprite_scale": 0.95, "animal_scale": 0.62, "navigation_margin": 8, "navigation_full_cell": True, "main_floor_only": True,
@@ -562,6 +562,10 @@ def fixed(back, front):
     """O capim e as plantas fixas numa fila só, por ordem de quem está na frente, em faixas."""
     tufts = []
     for n, x, y, w, h, flip, phase, sway, light, wild in grass["tufts"]:
+        if wild:  # o mato dos terrenos fechados fica baixo e ralo: a cerca e as moitas de flor aparecem
+            if phase > .55:
+                continue
+            w, h, light = w * WILD, h * WILD, light * .9
         # o pé do tufo fica um pouco acima da base do desenho
         tufts.append({"y": y, "rect": (x - w / 2, y - h * .87, w, h), "foot": (x, y), "art": plan["atlas"][grass["names"][n]], "flip": flip, "phase": phase, "sway": sway,
                       "light": light / 1.5, "kind": .2 if not wild else .5})
@@ -596,6 +600,10 @@ def fixed(back, front):
     return raw, bands
 
 
+WILD = .6
+LAWN = [950, 996, 262, 152]  # o gramado aparado da horta na sala: centro e meia medida do losango
+
+
 def build_life():
     back, front, loose = sort_pieces()
     raw, bands = fixed(back, front)
@@ -611,7 +619,7 @@ def build_life():
     used = {p[0] for p in pieces} | {p[0] for p in alive} | {s[1] for s in shades}
     river = [[r1(v) if i in (0, 1, 4) else round(v, 3) for i, v in enumerate(p)] for p in plan["river"]]
     print(f"fixas: {len(back)} atrás, {len(front)} na frente; soltas: {len(loose)} ({sum(1 for p in loose if not p['of'])} sem dono); {len(raw) // 64} tufos e plantas em {len(bands)} faixas")
-    return {"atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
+    return {"size": list(SIZE), "lawn": LAWN, "atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
             "alive": alive, "windows": plan["windows"], "chimney": plan["chimney"], "river": river}, raw
 
 

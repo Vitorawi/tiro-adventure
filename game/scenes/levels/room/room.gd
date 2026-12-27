@@ -94,7 +94,7 @@ var _near_key: Array = []
 var _depth_sprites: Array[Sprite2D] = []
 var _dog: DogWorld
 var _dig_spot: DigSite
-var _life: ParkLife
+var _life: RoomLife
 var _walk_marker: WalkIndicator
 var _find_reacted_seed := -1
 ## Só DEV: desenha os pontos candidatos para revisar o chão.
@@ -834,6 +834,7 @@ func _nearest_walkable(point: Vector2) -> Vector2i:
 # --- Montagem ----------------------------------------------------------------
 
 func _spawn_objects() -> void:
+	PlotView.px = float(_room.get("plot_px", PlotView.DEFAULT_PX))
 	for data: Dictionary in _room.get("objects", []):
 		if data.get("slice", false):
 			_spawn_sliced(load(data["sprite"]), _vec(data["pos"]))
@@ -1678,15 +1679,23 @@ func dog_node() -> DogWorld:
 	return _dog
 
 
-## Sala com vida própria (a Praça): chão, plantas, água e vento montados pelo ParkLife.
+## Sala com vida própria (a Praça e o Sítio): chão, plantas, água e vento montados pelo RoomLife dela.
 func _spawn_life() -> void:
 	var ground := Node2D.new()
 	ground.name = "LifeGround"
 	_background.add_sibling(ground)
-	_life = ParkLife.new()
+	_life = RoomLife.make(str(_room.life))
 	_world.add_child(_life)
 	_life.setup(self, ground, Database.room_life(str(_room.life)))
 	_background.visible = false  # o chão vivo cobre a sala toda: a grama lisa seria desenhada à toa
+
+
+## Este objeto da sala está à vista agora? (construção ainda não comprada fica transparente, não some)
+func has_object(id: String) -> bool:
+	for sprite: Sprite2D in _objects:
+		if sprite.name == id:
+			return sprite.visible and sprite.self_modulate.a > 0.0
+	return false
 
 
 func _spawn_dog() -> void:
@@ -2665,7 +2674,7 @@ func frame_plots(top_y: float, bottom_y: float) -> void:
 		if GameState.plot_status(index) == "locked":
 			continue
 		var diamond := plot_diamond(index)
-		var area := Rect2(plot_center(index) + Vector2(0, -60.0 * PlotView.PX), Vector2.ZERO)
+		var area := Rect2(plot_center(index) + Vector2(0, -60.0 * PlotView.px), Vector2.ZERO)
 		for point in diamond:
 			area = area.expand(point)
 		bounds = area if bounds.size == Vector2.ZERO else bounds.merge(area)
