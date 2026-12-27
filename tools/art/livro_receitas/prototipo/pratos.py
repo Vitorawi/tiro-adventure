@@ -86,6 +86,18 @@ def catalog():
     return out
 
 
+FRAME = (208, 176)
+
+
+def rules():
+    """As regras de cada tipo de prato no jogo: quantos ingredientes, quais aceita e de quais precisa."""
+    dishes = json.loads((ROOT / "game/data/dishes.json").read_text())
+    out = {"category": {k: v["category"] for k, v in dishes["ingredients"].items()}, "types": {}}
+    for id_, t in dishes["types"].items():
+        out["types"][id_] = {"min": t["min"], "max": max([t["max"]] + [m for _, m in t.get("max_by_day", [])]), "allow": t["allow"], "need": t["need"]}
+    return out
+
+
 def _load(name):
     return Image.open(DISH / f"{name}.png").convert("RGBA")
 
@@ -103,7 +115,7 @@ def mix_color(type_, items):
 
 
 def compose(type_, items):
-    """(desenho, máscara RGB com a cobertura do 1º, 2º e 3º ingrediente), recortados na mesma caixa."""
+    """(desenho, máscara RGB com a cobertura do 1º, 2º e 3º ingrediente), os dois na moldura FRAME."""
     wet = type_ in DATA["wet_types"]
     base, mask = _load("base_" + type_), _load("mask_" + type_)
     pad = int(base.height * DATA["pad"])
@@ -130,6 +142,7 @@ def compose(type_, items):
         for cover in covers:
             cover *= 1 - alpha
         covers[i] = np.maximum(covers[i], alpha)
-    box = canvas.getbbox()
+    # A mesma moldura para todos: a tigela tem sempre a mesma largura e fica apoiada na mesma linha.
+    box = (0, canvas.height - FRAME[1], FRAME[0], canvas.height)
     masks = Image.merge("RGB", [Image.fromarray((c * 255).astype(np.uint8)) for c in covers])
     return canvas.crop(box), masks.crop(box)

@@ -18,7 +18,6 @@ UI = ROOT / "game/assets/sprites/ui"
 RAW = Path(sys.argv[1])
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 art = {}
-DRAWN = ("papinha_cenoura_batata", "papinha_batata_ovo", "mingau_aveia_banana", "petisco_cenoura", "papinha_de_peixe", "sopinha_de_legumes")
 # O desenho de cada coleção: começa a lápis e ganha cor com os pratos.
 COVERS = {
     "cenoura": "i_cenoura.png", "ovo": "i_ovo.png", "peixe": "i_peixe.png", "abobora": "i_abobora.png",
@@ -83,15 +82,16 @@ def main():
     dishes = pratos.catalog()
     for dish in dishes:
         image, mask = pratos.compose(dish["type"], dish["items"])
-        drawn = RAW / f"d_{dish['id']}.png"
-        if dish["known"] and dish["id"] in DRAWN and drawn.exists():
-            image = tight(Image.open(drawn))
         size = fit(image, 272).size
         image = image.resize(size, Image.LANCZOS)
         put("d_" + dish["id"], image, 84)
         if not dish["known"]:
             put("p_" + dish["id"], pencil(image), 70)
             put("m_" + dish["id"], mask.resize(size, Image.LANCZOS), 72)
+    # As peças: com elas a página monta sozinha qualquer combinação, como o jogo faz.
+    for path in sorted(pratos.DISH.glob("*.png")):
+        if path.stem.startswith(("base_", "mask_", "ing_")) and "gororoba" not in path.stem:
+            put(path.stem, Image.open(path).convert("RGBA"), 88)
     for path in sorted(RAW.glob("i_*.png")):
         image = tight(Image.open(path))
         put(path.stem, fit(image, 112))
@@ -123,7 +123,7 @@ def main():
     font = base64.b64encode((HERE / "Fredoka.ttf").read_bytes()).decode()
     page = (HERE / "pagina.html").read_text()
     page = page.replace("/*FONTE*/", f"@font-face{{font-family:Fredoka;src:url(data:font/ttf;base64,{font});font-weight:300 700}}")
-    page = page.replace("/*ARTE*/", "const ART=" + json.dumps(art) + ";const CATALOG=" + json.dumps(dishes, ensure_ascii=False) + ";").replace("/*LIVRO*/", (HERE / "livro.js").read_text())
+    page = page.replace("/*ARTE*/", "const ART=" + json.dumps(art) + ";const CATALOG=" + json.dumps(dishes, ensure_ascii=False) + ";const PARTS=" + json.dumps({**pratos.DATA, "frame": pratos.FRAME, "order": pratos.ORDER}) + ";const RULES=" + json.dumps(pratos.rules(), ensure_ascii=False) + ";").replace("/*LIVRO*/", (HERE / "livro.js").read_text())
     (HERE / "livro.html").write_text(page)
     print(len(art), "desenhos,", round(len(page) / 1e6, 2), "MB")
 
