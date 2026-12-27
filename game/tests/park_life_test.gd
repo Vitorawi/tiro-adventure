@@ -105,20 +105,28 @@ func _paths(room: Control) -> void:
 		check(near == start or not (room.call("find_path", start, near) as Array).is_empty(), id + ": há caminho")
 
 
+## Confere quem já pode chamar e deixa a plaquinha terminar de entrar ou sair.
+func _settle_marks(life: Node2D) -> void:
+	life.call("refresh_marks")
+	for mark: Node2D in life.get("_marks"):
+		mark.call("advance", 1.0, 0.0, 1.0, true)
+
+
 ## As chamadas só aparecem quando o lugar já serve, e o toque nelas faz o mesmo que tocar no lugar.
 func _callouts(room: Control, life: Node2D) -> void:
 	var by_action := {}
-	for callout: Node2D in life.get("_callouts"):
+	for callout: Node2D in life.get("_marks"):
 		by_action[str(callout.get("action"))] = callout
+	_settle_marks(life)
 	check((by_action["place:walk"] as Node2D).visible, "Passear chama desde que a Praça abre")
 	check(not (by_action["place:trail"] as Node2D).visible, "Trilha só chama depois que o caminho dela abre")
 	var lock: Dictionary = root.get_node("Database").walks.walks.forest_trail.requirements
 	var kept := lock.duplicate(true)
 	lock.clear()
-	life.call("_refresh_callouts")
+	_settle_marks(life)
 	check((by_action["place:trail"] as Node2D).visible, "Trilha chama quando dá para ir")
 	lock.merge(kept)
-	life.call("_refresh_callouts")
+	_settle_marks(life)
 	var sign: Node2D = by_action["place:walk"]
 	check(life.call("callout_at", sign.position + Vector2(0, -14)) == "place:walk", "o dedo na chamada acha o portão")
 	check(life.call("tap", (life.get("fountain") as Node2D).position + Vector2(0, -40)), "a fonte responde ao toque")

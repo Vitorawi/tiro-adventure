@@ -8,7 +8,7 @@ const PLACES := {
 	"jardim": [1290, 760, 1.4], "oficinas": [400, 420, 1.1], "guardar": [450, 1140, 1.3], "animais": [1350, 330, 1.0],
 	"lagoa": [1600, 1130, 1.1], "pomar": [1450, 960, 1.4], "ponte": [941, 390, 1.6], "feirante": [1800, 800, 1.5], "rio": [600, 230, 1.0],
 }
-const LATE := ["silo", "warehouse", "workbench", "greenhouse", "orchard", "chicken_coop", "cow_barn", "mill", "dairy", "farm_deed"]
+const LATE := ["silo", "warehouse", "workbench", "greenhouse", "orchard", "chicken_coop", "cow_barn", "mill", "dairy", "farm"]
 
 var state: Node
 var main: Node
@@ -56,6 +56,10 @@ func _run() -> void:
 	if not "--hud" in OS.get_cmdline_user_args():
 		main.call("set_hud_hidden", "shots", true)
 		main.call("set_tabs_hidden", "shots", true)
+		for piece: String in ["WorldBar", "RecenterButton"]:
+			var node := main.find_child(piece, true, false) as CanvasItem
+			if node:
+				node.modulate.a = 0.0
 	var folder := ProjectSettings.globalize_path("res://../build/screenshots/%s/" % _arg("out", "farm_life"))
 	DirAccess.make_dir_recursive_absolute(folder)
 	var only := _arg("only", "").split(",", false)
@@ -64,7 +68,7 @@ func _run() -> void:
 			continue
 		var at: Array = PLACES[place]
 		if float(at[2]) > 0.0:
-			room.call("zoom_to", Vector2(at[0], at[1]), maxf(float(at[2]), room.call("_min_zoom")), 0.01)
+			room.call("_tween_camera", Vector2(at[0], at[1]), float(at[2]), 0.0)
 		await create_timer(0.7).timeout
 		RenderingServer.render_loop_enabled = true
 		for _i: int in 3:

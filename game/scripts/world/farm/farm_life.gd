@@ -111,6 +111,7 @@ func _process(delta: float) -> void:
 	wind.paint(Vector3(place.origin.x, place.origin.y, place.get_scale().x))
 	land.tick(step)
 	critters.advance(step, seen)
+	advance_marks(step)
 	var dog := _room.dog_node()
 	if dog != null and dog.mover.active():
 		_next_brush -= step

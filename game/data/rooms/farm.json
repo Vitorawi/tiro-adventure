@@ -38,7 +38,7 @@
     {"id": "lake", "polygon": [[1733, 1080], [1732, 1107], [1743, 1164], [1743, 1194], [1739, 1209], [1657, 1250], [1644, 1264], [1639, 1281], [1538, 1302], [1500, 1257], [1464, 1200], [1468, 1180], [1486, 1186], [1534, 1157], [1516, 1134], [1569, 1098], [1607, 1080], [1634, 1062]], "gate": [[1538, 1302], [1639, 1281]], "requirements": {"story_day": 6}, "action": "place:fishing", "plaque": [1606, 1176], "plaque_from": 5, "text": "Em breve"}
   ],
   "zones": [
-    {"id": "early_market", "action": "place:early_market", "polygon": [[1163, 932], [1148, 926], [1103, 924], [1083, 912], [1091, 898], [1111, 889], [1111, 875], [1106, 872], [1103, 861], [1123, 846], [1123, 838], [1128, 838], [1146, 846], [1186, 852], [1186, 886], [1194, 898], [1188, 904], [1188, 918], [1168, 932]], "label": "Vender Colheita", "label_pos": [1142, 825]},
+    {"id": "early_market", "action": "place:early_market", "polygon": [[1163, 932], [1148, 926], [1103, 924], [1083, 912], [1091, 898], [1111, 889], [1111, 875], [1106, 872], [1103, 861], [1123, 846], [1123, 838], [1128, 838], [1146, 846], [1186, 852], [1186, 886], [1194, 898], [1188, 904], [1188, 918], [1168, 932]], "label": "Vender Colheita", "label_pos": [1142, 889]},
     {"id": "bloblo_house", "action": "npc:bloblo", "polygon": [[954, 855], [929, 847], [892, 824], [903, 812], [846, 778], [846, 755], [849, 750], [877, 738], [877, 730], [863, 718], [863, 712], [900, 658], [1009, 655], [1017, 650], [1026, 650], [1072, 732], [1057, 747], [1057, 772], [1072, 804], [1000, 850], [966, 855]], "label": "Bloblo", "label_pos": [960, 640]},
     {"id": "lake", "action": "place:fishing", "polygon": [[1733, 1080], [1732, 1107], [1743, 1164], [1743, 1194], [1739, 1209], [1657, 1250], [1644, 1264], [1639, 1281], [1538, 1302], [1500, 1257], [1464, 1200], [1468, 1180], [1486, 1186], [1534, 1157], [1516, 1134], [1569, 1098], [1607, 1080], [1634, 1062]], "label": "Lagoa", "label_pos": [1606, 1176]}
   ],
@@ -47,11 +47,11 @@
     {"id": "plot_1", "action": "plot", "plot": 1, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [1008.3, 980.2], "footprint": [[1008.3, 923.8], [1054.3, 950.3], [1008.3, 976.9], [962.3, 950.3]], "approach": [1060, 948]},
     {"id": "plot_2", "action": "plot", "plot": 2, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [891.7, 980.2], "footprint": [[891.7, 923.8], [937.7, 950.3], [891.7, 976.9], [845.7, 950.3]], "approach": [844, 924]},
     {"id": "plot_3", "action": "plot", "plot": 3, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [950.0, 1013.9], "footprint": [[950.0, 957.4], [996.0, 984.0], [950.0, 1010.6], [904.0, 984.0]], "approach": [1060, 948]},
-    {"id": "plot_4", "action": "plot", "plot": 4, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [1066.7, 1013.9], "footprint": [[1066.7, 957.4], [1112.7, 984.0], [1066.7, 1010.6], [1020.7, 984.0]], "approach": [1116, 988]},
-    {"id": "plot_5", "action": "plot", "plot": 5, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [1008.3, 1047.5], "footprint": [[1008.3, 991.1], [1054.3, 1017.7], [1008.3, 1044.2], [962.3, 1017.7]], "approach": [1116, 988]},
-    {"id": "plot_6", "action": "plot", "plot": 6, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [833.3, 1013.9], "footprint": [[833.3, 957.4], [879.3, 984.0], [833.3, 1010.6], [787.3, 984.0]], "approach": [788, 956]},
-    {"id": "plot_7", "action": "plot", "plot": 7, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [891.7, 1047.5], "footprint": [[891.7, 991.1], [937.7, 1017.7], [891.7, 1044.2], [845.7, 1017.7]], "approach": [788, 956]},
-    {"id": "plot_8", "action": "plot", "plot": 8, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [950.0, 1081.2], "footprint": [[950.0, 1024.8], [996.0, 1051.4], [950.0, 1077.9], [904.0, 1051.4]], "approach": [1116, 988]},
+    {"id": "plot_4", "action": "plot", "plot": 4, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [1008.3, 1047.5], "footprint": [[1008.3, 991.1], [1054.3, 1017.7], [1008.3, 1044.2], [962.3, 1017.7]], "approach": [1116, 988]},
+    {"id": "plot_5", "action": "plot", "plot": 5, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [833.3, 1013.9], "footprint": [[833.3, 957.4], [879.3, 984.0], [833.3, 1010.6], [787.3, 984.0]], "approach": [788, 956]},
+    {"id": "plot_6", "action": "plot", "plot": 6, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [891.7, 1047.5], "footprint": [[891.7, 991.1], [937.7, 1017.7], [891.7, 1044.2], [845.7, 1017.7]], "approach": [788, 956]},
+    {"id": "plot_7", "action": "plot", "plot": 7, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [950.0, 1081.2], "footprint": [[950.0, 1024.8], [996.0, 1051.4], [950.0, 1077.9], [904.0, 1051.4]], "approach": [1116, 988]},
+    {"id": "plot_8", "action": "plot", "plot": 8, "sprite": "res://assets/sprites/areas/farm/figma_canteiro_vazio.png", "scale": 0.6624, "always_behind": true, "pos": [1066.7, 1013.9], "footprint": [[1066.7, 957.4], [1112.7, 984.0], [1066.7, 1010.6], [1020.7, 984.0]], "approach": [1116, 988]},
     {"id": "home", "pass_tap": true, "sprite": "res://assets/sprites/areas/farm/sitio/home.webp", "scale": 0.35708, "pos": [959.3, 858.5], "sort_shift": 1.9, "footprint": [[846, 778], [957, 721], [1073, 800], [961, 854]]},
     {"id": "market", "pass_tap": true, "sprite": "res://assets/sprites/areas/farm/sitio/market.webp", "scale": 0.35719, "pos": [1138.6, 934.4], "sort_shift": 11.4, "footprint": [[1109, 920], [1132, 905], [1189, 919], [1167, 934]]},
     {"id": "workbench", "action": "place:workbench", "upgrade": "workbench", "station": "workbench", "sprite": "res://assets/sprites/areas/farm/sitio/workbench.webp", "scale": 0.35745, "pos": [525.7, 570.9], "sort_shift": 38.8, "footprint": [[448, 516], [506, 486], [607, 538], [549, 568]], "buy_at": [527, 527], "approach": [588, 588], "label": "Bancada", "label_pos": [526, 392], "detail_label": true},
@@ -102,5 +102,22 @@
   "region_shade": false,
   "region_fence": false,
   "plot_signs": true,
-  "plot_px": 0.8385
+  "plot_px": 0.8385,
+  "marks": [
+    {"action": "npc:bloblo", "art": "res://assets/sprites/ui/missions/talk_bloblo.png", "text": "Vovó", "tip": [959.3, 654.1], "light": [959.3, 788.2, 300]},
+    {"action": "place:early_market", "art": "res://assets/sprites/ui/missions/coin.png", "text": "Banca", "tip": [1149.3, 842.4], "light": [1149.3, 919.8, 210]},
+    {"action": "place:week_training", "art": "res://assets/sprites/ui/missions/star.png", "text": "Truques", "tip": [813.9, 474.8], "light": [813.9, 594.7, 230]},
+    {"action": "place:week_yard", "art": "res://assets/sprites/ui/missions/ball.png", "text": "Brincar", "tip": [669.8, 571.8], "light": [669.8, 642.6, 200]},
+    {"action": "place:week_cart", "art": "res://assets/sprites/ui/missions/talk_merchant.png", "text": "Feirante", "tip": [1862.1, 692.0], "light": [1862.1, 807.4, 220]},
+    {"action": "place:workbench", "art": "res://assets/sprites/ui/missions/workbench.png", "text": "Bancada", "tip": [527.4, 410.0], "light": [527.4, 527.2, 250]},
+    {"action": "place:silo", "art": "res://assets/sprites/ui/missions/carrot.png", "text": "Silo", "tip": [523.2, 1076.6], "light": [523.2, 1182.0, 190]},
+    {"action": "place:warehouse", "art": "res://assets/sprites/ui/missions/wood.png", "text": "Armazém", "tip": [344.9, 999.0], "light": [344.9, 1104.6, 260]},
+    {"action": "place:chicken_coop", "art": "res://assets/sprites/ui/missions/egg.png", "text": "Galinhas", "tip": [1496.0, 336.4], "light": [1496.0, 460.8, 250]},
+    {"action": "place:cow_barn", "art": "res://assets/sprites/ui/missions/milk.png", "text": "Vacas", "tip": [1210.8, 151.0], "light": [1210.8, 288.8, 300]},
+    {"action": "place:mill", "art": "res://assets/sprites/ui/missions/flour.png", "text": "Moinho", "tip": [256.9, 178.2], "light": [256.9, 345.4, 230]},
+    {"action": "place:dairy", "art": "res://assets/sprites/ui/icons/item_cheese.png", "text": "Queijaria", "tip": [379.3, 326.4], "light": [379.3, 445.0, 270]},
+    {"action": "place:greenhouse", "art": "res://assets/sprites/ui/missions/strawberry.png", "text": "Estufa", "tip": [1539.3, 886.1], "light": [1539.3, 978.3, 260]},
+    {"action": "place:orchard", "art": "res://assets/sprites/ui/missions/apple.png", "text": "Pomar", "tip": [1360.3, 927.5], "light": [1360.3, 1009.4, 170]},
+    {"action": "place:fishing", "art": "res://assets/sprites/ui/missions/lambari.png", "text": "Pescar", "tip": [1468, 1086], "light": [1468, 1132, 170]}
+  ]
 }

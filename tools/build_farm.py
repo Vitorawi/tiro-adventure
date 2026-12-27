@@ -99,7 +99,7 @@ def base(id_):
 
 # ---------------------------------------------------------------- horta
 QS = (20, 639)
-ORDER = (0, 1, 3, 4, 2, 5, 6, 7, 8)  # plot_0 é o canto de cima; plot_1 fica à direita dele e plot_2 à esquerda
+ORDER = (0, 1, 3, 4, 5, 6, 7, 8, 2)  # plot_0 é o canto de cima; plot_1 à direita, plot_2 à esquerda; o do milho (plot_8) fica encostado neles
 BED = 46.0  # meia largura do canteiro na sala
 
 
@@ -410,13 +410,38 @@ def build_room():
     data["dig_spots"] = [near(room(*p)) for p in DIGS]
     data["spots"] = [{"pos": near(room(*p)), "do": do, "face": face} for p, do, face in SPOTS]
     data["objects"] = objects(near)
+    data["marks"] = marks(data["points"])
     data["regions"] = regions()
     data["zones"] = [
-        {"id": "early_market", "action": "place:early_market", "polygon": silhouette("market"), "label": "Vender Colheita", "label_pos": pt((BUILDINGS["market"]["at"][0] - 8, BUILDINGS["market"]["at"][1] - 98))},
+        {"id": "early_market", "action": "place:early_market", "polygon": silhouette("market"), "label": "Vender Colheita", "label_pos": pt((BUILDINGS["market"]["at"][0] - 8, BUILDINGS["market"]["at"][1] - 34))},
         {"id": "bloblo_house", "action": "npc:bloblo", "polygon": silhouette("home"), "label": "Bloblo", "label_pos": [960, 640]},
         {"id": "lake", "action": "place:fishing", "polygon": lake(), "label": "Lagoa", "label_pos": pt(room(1665, -190))},
     ]
     return data
+
+
+# Plaquinhas de "aqui dá para tocar" (`PlaceMark`): lugar -> desenho em assets/sprites/ui, nome e tamanho da luz no chão.
+MARKS = {
+    "home": ("npc:bloblo", "missions/talk_bloblo", "Vovó", 300), "market": ("place:early_market", "missions/coin", "Banca", 210),
+    "week_training": ("place:week_training", "missions/star", "Truques", 230), "week_yard": ("place:week_yard", "missions/ball", "Brincar", 200),
+    "week_cart": ("place:week_cart", "missions/talk_merchant", "Feirante", 220), "workbench": ("place:workbench", "missions/workbench", "Bancada", 250),
+    "silo": ("place:silo", "missions/carrot", "Silo", 190), "warehouse": ("place:warehouse", "missions/wood", "Armazém", 260),
+    "chicken_coop": ("place:chicken_coop", "missions/egg", "Galinhas", 250), "cow_barn": ("place:cow_barn", "missions/milk", "Vacas", 300),
+    "mill": ("place:mill", "missions/flour", "Moinho", 230), "dairy": ("place:dairy", "icons/item_cheese", "Queijaria", 270),
+    "greenhouse": ("place:greenhouse", "missions/strawberry", "Estufa", 260), "orchard": ("place:orchard", "missions/apple", "Pomar", 170),
+}
+
+
+def marks(points):
+    out = []
+    for id_, (action, art, text, glow) in MARKS.items():
+        shape, middle = furniture(id_)
+        top = BUILDINGS[id_]["at"][1] + BUILDINGS[id_]["box"][1]
+        out.append({"action": action, "art": f"res://assets/sprites/ui/{art}.png", "text": text, "tip": [r1(middle[0]), r1(top + 6)],
+                    "light": [r1(middle[0]), r1(middle[1]), glow]})
+    x, y = points["fishing_spot"]
+    out.append({"action": "place:fishing", "art": "res://assets/sprites/ui/missions/lambari.png", "text": "Pescar", "tip": [x, y - 46], "light": [x, y, 170]})
+    return out
 
 
 def regions():

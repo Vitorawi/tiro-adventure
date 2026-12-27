@@ -42,7 +42,7 @@ func _run() -> void:
 	main.call("_on_world_requested", "farm", "")
 	await _settle()
 	var farm: Control = main.find_child("World_farm", true, false)
-	check(farm.find_child("sign_chicken_coop", true, false) != null, "Placa de compra no lugar do galinheiro")
+	check(farm.find_child("chicken_coop", true, false).get_node("PurchaseMarker").visible, "Balão de compra no lote do galinheiro")
 	check(not farm.find_child("hen_1", true, false).get_node("PurchaseMarker").visible, "Não mostra marcador duplicado nas galinhas")
 	var planks: int = state.get("inventory").count("plank")
 	state.get("inventory").remove("plank", planks)
@@ -55,7 +55,7 @@ func _run() -> void:
 	check(buy_error == "", "Comprar galinheiro: " + buy_error)
 	check(state.get("coins") == construction_coins - 40 and state.get("inventory").count("plank") == planks, "Kit cobra moedas e devolve 20")
 	state.call("dev_grant_upgrade", "chicken_coop_2")  # as ampliações têm teste próprio em animals_slots_test
-	check(not farm.find_child("sign_chicken_coop", true, false).visible, "Compra tira a placa de compra")
+	check(not farm.find_child("chicken_coop", true, false).get_node("PurchaseMarker").visible, "Compra tira o balão de compra")
 	check(state.call("animal_count", "chicken_coop") == 0, "O kit traz o galinheiro vazio")
 	state.call("_changed")
 	check(not farm.find_child("hen_1", true, false).visible, "Sem galinha no mapa antes de comprar")

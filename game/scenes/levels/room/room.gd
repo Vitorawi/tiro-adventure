@@ -28,6 +28,7 @@ const OVERSCROLL := 48.0
 const TRAY_OBJECT_TOP := 150.0
 const TRAY_BASE_MAX := 250.0
 const TRAY_NAV_SPACE := 92.0
+const PIN_ROOM := 90.0  # perto do alfinete do guia a plaquinha do lugar dá licença
 ## Inércia: velocidade dos últimos 80 ms, que perde 10% por quadro (a 60 fps) até parar.
 const INERTIA_WINDOW_MS := 80
 const INERTIA_DECAY := 0.9
@@ -358,7 +359,7 @@ func floor_squash() -> float:
 ## Móvel que o jogador usa: estação, criação, canteiro, depósito (geladeira, baú, silo, armazém) ou "use_first".
 ## Coisas do Tiro (caminha, sofá, tigela) e enfeites ficam de fora.
 func _is_use_object(sprite: Sprite2D) -> bool:
-	if not sprite.visible or sprite.texture == null or sprite.has_meta("house_item") or sprite.has_meta("sign_plot") or sprite.has_meta("sign_upgrade"):
+	if not sprite.visible or sprite.texture == null or sprite.has_meta("house_item"):
 		return false
 	if sprite.has_meta("upgrade") and not GameState.has_upgrade(sprite.get_meta("upgrade")):
 		return false
@@ -611,7 +612,7 @@ func _build_navigation() -> void:
 		if data.has("footprint"):
 			if data.has("animal_station") and int(data.animal_slot) >= GameState.animal_count(data.animal_station):
 				continue
-			if data.has("upgrade") and not GameState.has_upgrade(data.upgrade) and not data.get("keep_visible", false):
+			if data.has("upgrade") and not GameState.has_upgrade(data.upgrade):
 				continue
 			if data.has("requirements") and GameState.requirement_error(data.requirements) != "":
 				continue
@@ -923,22 +924,15 @@ func _spawn_objects() -> void:
 			if data.has("balloon_at"):  # onde os botões da tela não cobrem o balão (px do desenho)
 				indicator.anchor = Vector2(float(data.balloon_at[0]), float(data.balloon_at[1]))
 			sprite.add_child(indicator)
-		# Placa "compra" (desenho do Figma): aparece no lugar da construção ou no canteiro enquanto fechados.
-		if data.has("sign_upgrade"):
-			sprite.set_meta("sign_upgrade", str(data.sign_upgrade))
-			if data.get("sign_always", false):
-				sprite.set_meta("sign_always", true)  # cadeado: à vista desde o começo, até comprar
-		if data.has("sign_plot"):
-			sprite.set_meta("sign_plot", int(data.sign_plot))
-		if data.get("buy_sign", false):
-			sprite.set_meta("buy_sign", true)  # a placa substitui o balão "+"
 		if data.has("upgrade"):
 			sprite.set_meta("upgrade", data.upgrade)
-			if data.get("keep_visible", false):
-				sprite.set_meta("keep_visible", true)  # desenho já pintado no mapa (ex.: a árvore do pomar): à vista antes da compra
 			var marker := BuyMark.new()
 			marker.name = "PurchaseMarker"
-			marker.price = int(Database.progression.upgrades.get(data.upgrade, {}).get("cost", 0))
+			marker.price = _buy_price(data.upgrade)
+			marker.z_as_relative = false
+			marker.z_index = 4  # acima das plantas e do capim da frente
+			if data.has("buy_at"):  # o lugar vazio onde a coisa vai ficar: o balão pousa no chão dele
+				marker.anchor = _vec(data.buy_at) - sprite.position - BuyMark.TIP
 			sprite.add_child(marker)
 			for depot: String in Database.progression.storage:
 				if Database.progression.storage[depot].building == data.upgrade:
@@ -1203,13 +1197,6 @@ func _refresh_object(sprite: Sprite2D) -> void:
 			_refresh_recipe_sniff(sprite)
 	if sprite.has_meta("plot"):
 		_update_plot(sprite)
-	if sprite.has_meta("sign_plot"):
-		# A plaquinha de compra fica no centro de todo canteiro ainda fechado (o toque explica o que falta).
-		sprite.visible = GameState.plot_status(int(sprite.get_meta("sign_plot"))) == "locked"
-	elif sprite.has_meta("sign_upgrade"):
-		var sign_upgrade := str(sprite.get_meta("sign_upgrade"))
-		# Mesma regra do antigo "+": só aparece quando a história já libera a compra.
-		sprite.visible = not GameState.has_upgrade(sign_upgrade) and (sprite.get_meta("sign_always", false) or GameState.requirement_error(Database.progression.upgrades.get(sign_upgrade, {}).get("requirements", {})) == "")
 	if sprite.has_meta("station") and (sprite.has_meta("busy_frames") or sprite.has_meta("busy_sprite") or _steams.has(sprite.name) or sprite in _shakers):
 		_refresh_busy(sprite)
 
@@ -1269,9 +1256,29 @@ func _refresh_buy_marks() -> void:
 	if not is_visible_in_tree(): return
 	for sprite: Sprite2D in _objects:
 		if sprite.has_meta("upgrade") and sprite.get_node("PurchaseMarker").visible:
-			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
+			(sprite.get_node("PurchaseMarker") as BuyMark).can_buy = _payable(sprite.get_meta("upgrade"))
 		if sprite.has_meta("depot"):
 			(sprite.get_node("UpMark") as BuyMark).visible = _payable_level(sprite) != ""
+
+
+## O que se compra pronto na banca (o kit do galinheiro) tem o preço e as regras da loja; o resto, os da construção.
+func _kit_of(upgrade: String) -> String:
+	return str(Database.progression.upgrades.get(upgrade, {}).get("kit", ""))
+
+
+func _buy_price(upgrade: String) -> int:
+	var kit := _kit_of(upgrade)
+	return int(Database.progression.shop_items[kit].price if kit != "" else Database.progression.upgrades.get(upgrade, {}).get("cost", 0))
+
+
+func _payable(upgrade: String) -> bool:
+	var kit := _kit_of(upgrade)
+	return (GameState.buy_shop_item_error(kit) if kit != "" else GameState.upgrade_error(upgrade)) == ""
+
+
+## O meio do balãozinho de compra de um objeto, na sala.
+func _buy_point(sprite: Sprite2D) -> Vector2:
+	return sprite.position + (sprite.get_node("PurchaseMarker") as BuyMark).anchor
 
 
 ## O próximo nível deste depósito, se já dá para pagar ("" = ainda não).
@@ -1308,7 +1315,7 @@ func _refresh_ownership_inner() -> void:
 		if sprite.has_meta("upgrade"):
 			var purchased := GameState.has_upgrade(sprite.get_meta("upgrade"))
 			var silhouette: bool = not purchased and sprite.get_meta("silhouette", false) and GameState.farm_week_active()
-			sprite.self_modulate = Color("#534632ba") if silhouette else Color(1, 1, 1, 1.0 if sprite.get_meta("keep_visible", false) else float(purchased))
+			sprite.self_modulate = Color("#534632ba") if silhouette else Color(1, 1, 1, float(purchased))
 			var region_locked := false
 			for data: Dictionary in _room.get("regions", []):
 				if data.id == sprite.get_meta("region", ""):
@@ -1318,8 +1325,8 @@ func _refresh_ownership_inner() -> void:
 			# Nos Atos 1 e 2 só o "+" dos presentes (caminha e fogão da vovó): os outros marcadores esperam o capítulo 2.
 			var ato1_ok: bool = GameState.ato2_done() or sprite.get_meta("upgrade") in ["dog_bed", "stove"]
 			var mark := sprite.get_node("PurchaseMarker") as BuyMark
-			mark.can_buy = available and not purchased and GameState.upgrade_error(sprite.get_meta("upgrade")) == ""
-			mark.visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false) and not sprite.get_meta("buy_sign", false)
+			mark.can_buy = available and not purchased and _payable(sprite.get_meta("upgrade"))
+			mark.visible = ato1_ok and not purchased and not region_locked and available and not sprite.get_meta("decoration", false)
 		if sprite.has_meta("animal_station"):
 			var roster := GameState.animal_roster(sprite.get_meta("animal_station"))
 			var slot: int = sprite.get_meta("animal_slot")
@@ -1544,12 +1551,40 @@ func _place_available(tag: Label) -> bool:
 	return not place.is_empty() and Places.place_error(place) == "" and (upgrade == "" or GameState.has_upgrade(upgrade))
 
 
+## O lugar já serve para alguma coisa e nenhum outro balão (pronto, produzindo, ampliar, alfinete do guia) fala por ele?
+func place_ready(action: String) -> bool:
+	if action.begins_with("npc:"):
+		if not GameState.progress.npc_visible(action.trim_prefix("npc:")): return false
+	else:
+		var place: Dictionary = Database.worlds.get(world_id, {}).get("places", {}).get(action.trim_prefix("place:"), {})
+		var upgrade: String = place.get("upgrade", "")
+		if place.is_empty() or Places.place_error(place) != "" or (upgrade != "" and not GameState.has_upgrade(upgrade)): return false
+	for sprite: Sprite2D in _objects:
+		if sprite.get_meta("action", "") != action or sprite.get_meta("decoration", false): continue
+		if not sprite.visible: return false
+		for child: Node in sprite.get_children():
+			if child is WorldBalloon and child.visible: return false
+	var mark := _life.mark_of(action)
+	return not is_instance_valid(_pointer) or mark == null or _pointer.position.distance_to(mark.home) > PIN_ROOM
+
+
+## Lugar aberto depois da primeira visita ao mapa e ainda não tocado: a plaquinha leva a flor das novidades.
+func is_new_place(action: String) -> bool:
+	return _places_initialized and action.begins_with("place:") and not GameState.progress.seen.get(_place_seen_key(action), false)
+
+
+## Zoom em que o mapa abre.
+func home_zoom() -> float:
+	return _initial_zoom()
+
+
 func _refresh_sparks() -> void:
 	if not _places_initialized: return
 	for spark: WorldBalloon in _sparks.values(): spark.hide()
 	for tag: Label in _labels:
 		if not _place_available(tag): continue
 		var action: String = tag.get_meta("tap_data").get("action", "")
+		if _life != null and _life.mark_of(action) != null: continue  # a plaquinha do lugar já leva a flor
 		if GameState.progress.seen.get(_place_seen_key(action), false): continue
 		if not _sparks.has(action):
 			var spark := WorldBalloon.new()
@@ -1578,6 +1613,8 @@ func _use_hit(point: Vector2) -> bool:
 ## Consulta pura: a ordem acompanha os alvos físicos do toque, sem disparar nenhuma ação.
 func _target_at(point: Vector2) -> Dictionary:
 	if is_instance_valid(_dig_spot) and _dig_spot.touched(point, _zoom): return {}
+	var mark := _life.mark_at(point) if _life != null else null
+	if mark != null: return _named_target(mark.action)
 	for action: String in _sparks:
 		var spark: WorldBalloon = _sparks[action]
 		if spark.visible and spark.hit_rect.has_point(point - spark.position): return _named_target(action)
@@ -1618,7 +1655,7 @@ func _named_target(action: String, sprite: Sprite2D = null, data: Dictionary = {
 		if not _label_eligible(tag): continue
 		if not data.is_empty() and source == data: return {"label": tag, "sprite": sprite}
 		if action != "" and source.get("action", "") == action:
-			if sprite != null and source.has("pos") and _vec(source.pos) != sprite.position: continue
+			if sprite != null and source.has("pos") and str(source.get("id", "")) != sprite.name: continue
 			return {"label": tag, "sprite": sprite}
 	return {}
 
@@ -1687,6 +1724,8 @@ func _spawn_life() -> void:
 	_life = RoomLife.make(str(_room.life))
 	_world.add_child(_life)
 	_life.setup(self, ground, Database.room_life(str(_room.life)))
+	for mark: Dictionary in _room.get("marks", []):
+		_life.add_mark(mark, ground)
 	_background.visible = false  # o chão vivo cobre a sala toda: a grama lisa seria desenhada à toa
 
 
@@ -2050,10 +2089,7 @@ func point_at(action: String, seconds: float = 5.0) -> bool:
 		var upgrade_id := action.trim_prefix("buy:")
 		for sprite in _objects:
 			if sprite.get_meta("upgrade", "") == upgrade_id and not GameState.has_upgrade(upgrade_id) and not sprite.get_meta("decoration", false):
-				anchor = sprite.position + Vector2(0, -44)
-				for sign_sprite: Sprite2D in _objects:  # com placa "compra", a seta aponta para ela
-					if sign_sprite.get_meta("sign_upgrade", "") == upgrade_id:
-						anchor = sign_sprite.position + Vector2(0, _top_of(sign_sprite))
+				anchor = _buy_point(sprite) + Vector2(0, 4)
 				break
 		if anchor == Vector2.INF:
 			action = Places.upgrade_place_action(upgrade_id)
@@ -2203,6 +2239,9 @@ func _handle_tap(point: Vector2) -> bool:
 			if sprite.get_meta("decoration", false) or not sprite.get_node("PurchaseMarker").visible:
 				continue
 			if (sprite.get_node("PurchaseMarker") as WorldBalloon).hit_rect.has_point((point - sprite.position) / sprite.scale):
+				if _kit_of(sprite.get_meta("upgrade")) != "":
+					Places.run(world_id, "shop:" + _kit_of(sprite.get_meta("upgrade")))
+					return true
 				Events.sheet_requested.emit(str(Database.progression.upgrades.get(sprite.get_meta("upgrade"), {}).get("name", "Construir")), ProgressionUi.purchase(sprite.get_meta("upgrade")))
 				return true
 			continue
@@ -2761,14 +2800,14 @@ func place_bounds(place_id: String) -> Rect2:
 	return Rect2()
 
 
-## O que está à venda agora nesta sala (o "+" ou a placa à vista), da esquerda para a direita.
+## O que está à venda agora nesta sala (o balãozinho de compra à vista), da esquerda para a direita.
 func buy_spots() -> Array[String]:
 	var spots: Array[Sprite2D] = []
 	for sprite: Sprite2D in _objects:
 		var id := str(sprite.get_meta("upgrade", ""))
 		if id == "" or GameState.has_upgrade(id) or sprite.has_meta("animal_station"):
 			continue
-		if (sprite.get_node("PurchaseMarker") as WorldBalloon).visible or _sign_of(id) != null:
+		if (sprite.get_node("PurchaseMarker") as WorldBalloon).visible:
 			spots.append(sprite)
 	spots.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool: return a.position.x < b.position.x)
 	var result: Array[String] = []
@@ -2793,29 +2832,9 @@ func upgrade_spots() -> Array[String]:
 	return result
 
 
-## A placa de compra sob um ponto da tela ("" = nenhuma).
-func buy_at(screen: Vector2) -> String:
-	var point := screen_to_world(screen)
-	for id: String in buy_spots():
-		var board := _sign_of(id)
-		if board != null and (board.get_transform() * board.get_rect()).grow(8.0).has_point(point):
-			return id
-	return ""
-
-
-func _sign_of(upgrade: String) -> Sprite2D:
-	for sprite: Sprite2D in _objects:
-		if sprite.visible and str(sprite.get_meta("sign_upgrade", "")) == upgrade:
-			return sprite
-	return null
-
-
-## O que sai da vista enquanto a coisa nova é mostrada: a placa dela e a peça que ela substitui.
+## O que sai da vista enquanto a coisa nova é mostrada: a peça que ela substitui.
 func buy_covers(upgrade: String) -> Array[Sprite2D]:
 	var result: Array[Sprite2D] = []
-	var board := _sign_of(upgrade)
-	if board != null:
-		result.append(board)
 	for sprite: Sprite2D in _objects:
 		if sprite.visible and upgrade in sprite.get_meta("hidden_by", []):
 			result.append(sprite)
@@ -3332,16 +3351,6 @@ func _on_object_tapped(action: String, target: Node = null) -> void:
 	match action:
 		"plot":
 			_on_plot_tapped(int(target.get_meta("plot")) if target else 0)
-		"buy_sign":
-			if target is Sprite2D and target.has_meta("sign_plot"):
-				_on_plot_tapped(int(target.get_meta("sign_plot")))
-			elif target is Sprite2D and target.has_meta("sign_upgrade"):
-				var sign_upgrade := str(target.get_meta("sign_upgrade"))
-				var kit := str(Database.progression.upgrades.get(sign_upgrade, {}).get("kit", ""))
-				if kit != "":
-					Places.run(world_id, "shop:" + kit)
-					return
-				Events.sheet_requested.emit(_purchase_title(sign_upgrade, "Construir"), ProgressionUi.purchase(sign_upgrade))
 		"treasure":
 			if target is Sprite2D:
 				_open_treasure(target)
@@ -4033,19 +4042,10 @@ func week_tutorial_rect(kind: String, include_planted: bool = false) -> Rect2:
 	if kind.begins_with("buy:"):
 		# Marcador "+" (compra) do objeto: sprite com `upgrade` ainda não adquirido.
 		var wanted := kind.trim_prefix("buy:")
-		for sign_sprite in _objects:
-			# Compra por placa (bancada, armazém): a placa de compra é o alvo, enquanto ela estiver à vista.
-			if sign_sprite.get_meta("sign_upgrade", "") == wanted and sign_sprite.visible and sign_sprite.is_visible_in_tree() and not GameState.has_upgrade(wanted):
-				# O recorte é a placa desenhada (com o mínimo de 64 px para o dedo), não o chão em volta.
-				var drawn: Rect2 = sign_sprite.get_transform() * sign_sprite.get_rect()
-				var plate := Rect2(world_to_screen(drawn.position), Vector2.ZERO).expand(world_to_screen(drawn.end))
-				if get_global_rect().grow(-24).has_point(plate.get_center()):
-					var side := Vector2(maxf(plate.size.x, 64.0), maxf(plate.size.y, 64.0))
-					return Rect2(plate.get_center() - side * 0.5, side)
 		for sprite in _objects:
 			if sprite.get_meta("upgrade", "") != wanted or GameState.has_upgrade(wanted) or sprite.get_meta("decoration", false):
 				continue
-			var spot := world_to_screen(sprite.position + Vector2(0, -34))
+			var spot := world_to_screen(_buy_point(sprite) + Vector2(0, 14))
 			if get_global_rect().grow(-24).has_point(spot):
 				return Rect2(spot - Vector2(34, 34), Vector2(68, 68))
 		return Rect2()

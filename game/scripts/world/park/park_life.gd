@@ -8,11 +8,11 @@ const ART := "res://assets/sprites/areas/park/praca/"
 const MASKS := "res://assets/sprites/areas/park/praca_dados/"
 const TREE := Vector2(-392, -86)  # pé do ipê na planta
 const RAYS := [[-930, 1120, 74, 0.2], [-800, 1180, 120, 1.7], [-640, 1150, 60, 3.1], [-520, 1210, 96, 4.4]]
-## [desenho, nome, ação, lugar na planta, altura do balão, onde fica a luz, tamanho dela]
+## [desenho, nome, ação, lugar na planta, altura da plaquinha, onde fica a luz, tamanho dela]
 const CALLOUTS := [
-	["drop", "Fonte", "", Vector2.ZERO, 116.0, Vector2.ZERO, 250.0],
-	["paw", "Passear", "place:walk", Vector2(580, 872), 98.0, Vector2(580, 905), 150.0],
-	["pine", "Trilha", "place:trail", Vector2(-1120, -440), 165.0, Vector2(-1085, -470), 190.0],
+	["horta/drop", "Fonte", "fountain", Vector2.ZERO, 116.0, Vector2.ZERO, 250.0],
+	["missions/leash", "Passear", "place:walk", Vector2(580, 872), 98.0, Vector2(580, 905), 150.0],
+	["notebook/item_bosque", "Trilha", "place:trail", Vector2(-1120, -440), 165.0, Vector2(-1085, -470), 190.0],
 ]
 const BUTTERFLIES := [[-590, 540, Color("ff9f3d")], [-330, 640, Color("8fb4ff")], [-690, 720, Color("ffd65a")]]
 
@@ -25,7 +25,6 @@ var _petals := ParkPetals.new()
 var _gate := ParkGate.new()
 var _pieces: Array[ParkPiece] = []
 var _butterflies: ParkLayer
-var _callouts: Array[ParkCallout] = []
 var _next_brush := 0.0
 
 
@@ -74,8 +73,8 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	add_child(_butterflies)
 	_add_rays()
 	_add_callouts(ground)
-	Events.state_changed.connect(_refresh_callouts)
-	_refresh_callouts()
+	Events.state_changed.connect(refresh_marks)
+	refresh_marks()
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
@@ -131,42 +130,27 @@ func _add_rays() -> void:
 
 
 func _add_callouts(ground: Node2D) -> void:
-	var paint := wind_material("park_glow")
-	for index: int in CALLOUTS.size():
-		var one: Array = CALLOUTS[index]
-		var callout := ParkCallout.new()
-		callout.name = "Callout_" + one[0]
-		callout.setup(one[0], one[1], one[2], index * 1.2)
-		var under: Vector2 = one[3]
-		callout.position = to_room(Vector3(under.x, 0, under.y)) - Vector2(0, one[4])
-		add_child(callout)
-		_callouts.append(callout)
-		var light: Vector2 = one[5]
-		var glow := Sprite2D.new()
-		glow.texture = dot
-		glow.material = paint
-		glow.position = to_room(Vector3(light.x, 0, light.y))
-		glow.scale = Vector2(1.0, 0.577) * float(one[6]) / dot.get_width()
-		ground.add_child(glow)
-		callout.glow = glow
+	for one: Array in CALLOUTS:
+		var tip := to_room(Vector3(one[3].x, 0, one[3].y)) - Vector2(0, one[4])
+		var light := to_room(Vector3(one[5].x, 0, one[5].y))
+		add_mark({"action": one[2], "art": "res://assets/sprites/ui/%s.png" % one[0], "text": one[1], "tip": [tip.x, tip.y], "light": [light.x, light.y, one[6]]}, ground)
 
 
-## O balão só fica enquanto o lugar já serve para alguma coisa e ninguém mais fala ali.
-func _refresh_callouts() -> void:
-	for callout: ParkCallout in _callouts:
-		if callout.action == "place:trail":
-			callout.visible = GameState.walk_lock_error("forest_trail") == ""
-		elif callout.action == "place:walk":
-			callout.visible = GameState.walk_state.current.is_empty() and GameState.walk_state.pending_return.is_empty()
-		callout.glow.visible = callout.visible
+func mark_wanted(action: String) -> bool:
+	match action:
+		"fountain":
+			return true
+		"place:trail":
+			return GameState.walk_lock_error("forest_trail") == ""
+		"place:walk":
+			return GameState.walk_state.current.is_empty() and GameState.walk_state.pending_return.is_empty()
+	return super(action)
 
 
-## Ação do balãozinho tocado; "" = nenhum.
+## A fonte não abre lugar nenhum da sala: quem responde é o `tap`.
 func callout_at(point: Vector2) -> String:
-	for callout: ParkCallout in _callouts:
-		if callout.action != "" and callout.touched(point):
-			return callout.action
-	return ""
+	var action := super(point)
+	return "" if action == "fountain" else action
 
 
 # --- A cada quadro ---
@@ -192,8 +176,7 @@ func _process(delta: float) -> void:
 		if _next_brush <= 0.0:
 			_next_brush = 0.16
 			_brush(dog.position, dog_at)
-	for callout: ParkCallout in _callouts:
-		callout.advance(wind.time)
+	advance_marks(step)
 	if seen.intersects(Rect2(200, 1050, 300, 200)):
 		_butterflies.queue_redraw()
 	PerfRecorder.end("park.process", perf)
@@ -211,7 +194,7 @@ func _brush(at: Vector2, on_floor: Vector2) -> void:
 
 ## Toque que não bateu em nada da sala: a fonte espirra, o ipê solta pétalas, as plantas balançam, as pétalas do chão pulam.
 func tap(point: Vector2) -> bool:
-	var on_fountain := Vector2(0, -90) if _callouts[0].touched(point) else point - fountain.position
+	var on_fountain := Vector2(0, -90) if mark_of("fountain").touched(point) else point - fountain.position
 	if fountain.tap(on_fountain):
 		if close_up.can_open():
 			close_up.open()

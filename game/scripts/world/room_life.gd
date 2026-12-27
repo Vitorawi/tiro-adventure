@@ -4,6 +4,8 @@ extends Node2D
 ## (`FarmLife`) montam cada um o seu; aqui fica o que é igual nos dois. É filha do mundo da sala, então as peças em pé
 ## entram na mesma ordem de quem está na frente.
 
+const MARKS_EVERY := 0.25  # de quanto em quanto tempo se confere quem já pode ser tocado, em segundos
+
 static var _noise: Texture2D
 
 var atlas: Texture2D
@@ -15,6 +17,8 @@ var ring := _round_texture([0.0, 0.62, 0.8, 1.0], [0.0, 0.0, 1.0, 0.0])
 
 var _regions: Dictionary = {}
 var _room: RoomView
+var _marks: Array[PlaceMark] = []
+var _marks_left := 0.0
 
 
 ## Vida de uma sala pelo nome que está no JSON dela ("park_life", "farm_life").
@@ -102,9 +106,72 @@ func tap(_point: Vector2) -> bool:
 	return false
 
 
-## Ação do balãozinho tocado; "" = nenhum.
-func callout_at(_point: Vector2) -> String:
-	return ""
+# --- Plaquinhas dos lugares que dá para tocar ---
+
+## Uma plaquinha: `{action, art, text, tip: [x, y], light: [x, y, largura]}`, em pontos da sala. A luz vai no `ground`.
+func add_mark(data: Dictionary, ground: Node2D) -> PlaceMark:
+	var mark := PlaceMark.new()
+	mark.name = "Mark_" + str(data.action).get_slice(":", 1)
+	mark.setup(data.art, data.text, data.action, Vector2(data.tip[0], data.tip[1]), _marks.size() * 1.2)
+	mark.glow = Sprite2D.new()
+	mark.glow.texture = dot
+	mark.glow.material = wind_material("park_glow")
+	mark.glow.position = Vector2(data.light[0], data.light[1])
+	mark.glow.scale = Vector2(1.0, 0.577) * float(data.light[2]) / dot.get_width()
+	mark.glow.visible = false
+	ground.add_child(mark.glow)
+	add_child(mark)
+	_marks.append(mark)
+	return mark
+
+
+## A plaquinha só fica enquanto o lugar já serve para alguma coisa e ninguém mais fala ali.
+func refresh_marks() -> void:
+	for mark: PlaceMark in _marks:
+		mark.wanted = mark_wanted(mark.action)
+		mark.fresh = mark.wanted and _room.is_new_place(mark.action)
+
+
+func mark_wanted(action: String) -> bool:
+	return _room.place_ready(action)
+
+
+## Um passo de todas. O nome abre quando o lugar está inteiro na vista e o mapa não está afastado.
+func advance_marks(step: float) -> void:
+	_marks_left -= step
+	if _marks_left <= 0.0:
+		_marks_left = MARKS_EVERY
+		refresh_marks()
+	var place := get_global_transform()
+	var zoom := place.get_scale().x
+	var near := zoom / _room.home_zoom()
+	var unit := clampf(near, 0.76, 1.12) / zoom
+	var clear := Rect2(Vector2(54, 150), _room.size - Vector2(108, 270))
+	for mark: PlaceMark in _marks:
+		mark.advance(step, wind.time, unit, near > 0.82 and clear.has_point(place * mark.home - _room.global_position))
+
+
+func mark_of(action: String) -> PlaceMark:
+	for mark: PlaceMark in _marks:
+		if mark.action == action:
+			return mark
+	return null
+
+
+## Ação da plaquinha tocada; "" = nenhuma.
+func callout_at(point: Vector2) -> String:
+	var mark := mark_at(point)
+	if mark == null:
+		return ""
+	mark.poke()
+	return mark.action
+
+
+func mark_at(point: Vector2) -> PlaceMark:
+	for mark: PlaceMark in _marks:
+		if mark.touched(point):
+			return mark
+	return null
 
 
 func open_gate() -> void:
