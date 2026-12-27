@@ -18,6 +18,7 @@ const BAR_TOP := Hud.ROW2_TOP
 const FORGET_MAP := 45.0
 ## Folga entre os efeitos da praça montados na tela do Tiro: um por vez, sem ninguém notar.
 const EFFECT_GAP := 0.6
+const WARM_WORLDS: Array[String] = ["farm", "park"]
 
 var current_world := "house"
 var _views: Dictionary = {}  # world_id -> Control (criado na primeira visita e mantido)
@@ -29,7 +30,7 @@ var _hinted: Dictionary = {}  # passos que já ganharam a seta da dica parada
 var _transition: WorldTransition
 var _visit: int = 0  # invalida setas/painéis de uma viagem substituída por outra
 var _opening := -1  # a visita que está para abrir um lugar
-var _hurry := false  # a pessoa já escolheu a praça: o que falta dela chega sem folga
+var _heading := ""  # mundo que a pessoa acabou de escolher no mapa: o que falta dele chega sem folga
 var _warming := false
 
 
@@ -44,7 +45,7 @@ func _ready() -> void:
 	_build_world_bar()
 	%MapButton.pressed.connect(show_map)
 	%MapView.chosen.connect(enter)
-	%MapView.heading.connect(func(world_id: String) -> void: _hurry = world_id == "park")
+	%MapView.heading.connect(func(world_id: String) -> void: _heading = world_id)
 	%MapView.closed.connect(_resume_room_input)
 	# Com o mapa cobrindo tudo, a sala atrás dele não precisa ser desenhada.
 	%MapView.covering.connect(func(on: bool) -> void: %WorldHolder.visibility_layer = 0 if on else 1)
@@ -66,7 +67,7 @@ func _ready() -> void:
 		if is_map_open(): %MapView.refresh(current_world))
 	add_child(timer)
 	enter(current_world)
-	_warm_effects()
+	_warm_ahead()
 
 
 ## Quantos mundos o jogador já pode visitar. Com um só (Ato 1: só a Casa) não há o que escolher: sem pílula nem seletor.
@@ -94,50 +95,62 @@ func close_map() -> void:
 func _warm_map() -> void:
 	while is_visible_in_tree() and open_world_count() > 1 and MapArt.warm_next():
 		await get_tree().create_timer(0.05).timeout
-	_warm_park()
+	_warm_rooms()
 
 
-## A praça é o mundo mais cheio: os desenhos dela também chegam antes, um por vez e com folga entre eles. Com o mapa
-## aberto, a sala inteira se monta atrás dele, e escolher a praça só mostra o que já está pronto.
-func _warm_park() -> void:
-	if _warming or _views.has("park") or Places.world_error("park") != "": return
+## Os mundos cheios, na ordem em que se preparam: os desenhos chegam antes, um por vez e com folga entre eles. Com o mapa
+## aberto, a sala inteira se monta atrás dele, e escolher o mundo só mostra o que já está pronto.
+func _warm_rooms() -> void:
+	if _warming: return
 	_warming = true
-	var data := Database.room_life("park_life")
-	var warm := ParkWarm.new()
+	var warm := WorldWarm.new()
 	add_child(warm)
 	move_child(warm, 0)
-	while is_visible_in_tree() and not _views.has("park") and warm.step(data):
-		await _breath(0.1)
-	warm.queue_free()
-	while is_visible_in_tree() and not _views.has("park"):
+	while is_visible_in_tree():
+		var todo := WARM_WORLDS.filter(_is_pending)
+		if _heading in todo: todo = [_heading]
+		if todo.is_empty(): break
+		if todo.any(warm.step):
+			await _breath(0.1)
+			continue
 		await _breath(0.3)
-		if is_map_open() and not _views.has("park") and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			_add_view("park")
-			_views.park.visible = false
-			_views.park.set_process_input(false)
+		if is_map_open() and _is_pending(todo[0]) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_add_view(todo[0])
+			_views[todo[0]].visible = false
+			_views[todo[0]].set_process_input(false)
+	warm.queue_free()
 	_warming = false
-	_hurry = false
+	_heading = ""
+
+
+## Mundo cheio que já dá para visitar e ainda não foi montado.
+func _is_pending(world_id: String) -> bool:
+	return not _views.has(world_id) and Places.world_error(world_id) == ""
 
 
 func _breath(seconds: float) -> void:
-	if _hurry:
+	if _heading in WARM_WORLDS:
 		await get_tree().process_frame
 	else:
 		await get_tree().create_timer(seconds).timeout
 
 
-## Os efeitos da praça, montados na tela do Tiro assim que ela pode ser visitada.
-func _warm_effects() -> void:
+## Na tela do Tiro, assim que cada mundo cheio pode ser visitado: os efeitos dos dois e os desenhos do Sítio, que é para
+## onde o "Ir" mais leva sem passar pelo mapa.
+func _warm_ahead() -> void:
 	var layer := CanvasLayer.new()  # não some junto com esta aba
 	layer.layer = -10
 	add_child(layer)
-	var warm := ParkWarm.new()
+	var warm := WorldWarm.new()
 	layer.add_child(warm)
-	while not ParkWarm.effects_ready():
-		var open := Places.world_error("park") == ""
-		await get_tree().create_timer(EFFECT_GAP if open else 5.0).timeout
-		if open:
-			warm.step_effects()
+	var todo: Array = WARM_WORLDS.duplicate()
+	while not todo.is_empty():
+		var open := todo.filter(func(id: String) -> bool: return Places.world_error(id) == "")
+		await get_tree().create_timer(5.0 if open.is_empty() else EFFECT_GAP).timeout
+		if open.is_empty(): continue
+		var id: String = open[0]
+		var more := warm.step(id) if id == "farm" and _is_pending(id) else warm.step_effects(id)
+		if not more: todo.erase(id)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	layer.queue_free()
@@ -146,7 +159,7 @@ func _warm_effects() -> void:
 func _forget_map() -> void:
 	if not is_visible_in_tree():
 		%MapView.forget()
-		ParkWarm.cool()
+		WorldWarm.cool("park")
 
 
 func _suspend_room_input() -> void:
@@ -255,7 +268,7 @@ func _switch_world(world_id: String) -> void:
 func _add_view(world_id: String) -> void:
 	_views[world_id] = _build_world(world_id)
 	%WorldHolder.add_child(_views[world_id])
-	if world_id == "park": ParkWarm.cool()
+	WorldWarm.cool(world_id)
 
 
 func _point_destination(world_id: String, place: String, visit: int) -> void:

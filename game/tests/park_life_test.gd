@@ -58,26 +58,25 @@ func _run() -> void:
 	_finish()
 
 
-## Os desenhos chegam um por vez antes da visita, a conta termina e nada fica preso na memória depois.
+## Os desenhos do Sítio e da Praça chegam um por vez antes da visita, a conta termina e nada fica preso na memória depois.
 func _warming() -> void:
-	var data: Dictionary = root.get_node("Database").call("room_life", "park_life")
-	var script: GDScript = load("res://scripts/world/park/park_warm.gd")
-	var warm: Node2D = script.new()
-	root.add_child(warm)
-	var steps := 0
-	while steps < 200 and warm.call("step", data):
-		steps += 1
-	check(steps >= data.backs.size() and steps < 200, "aquecer prepara um desenho ou efeito por vez e termina (%d)" % steps)
-	var used := {}
-	for file: String in DirAccess.get_files_at("res://assets/shaders"):
-		if file.begins_with("park_") and file.ends_with(".gdshader"):
-			used[file.get_basename()] = true
-	check(used.keys().all(func(effect: String) -> bool: return effect in script.get("EFFECTS")), "nenhum efeito da praça fica sem preparar")
-	check(not warm.call("step", data), "aquecida, não carrega de novo")
-	script.call("cool")
-	check(warm.call("step", data), "ao sair, os desenhos são soltos")
-	script.call("cool")
-	warm.free()
+	var script: GDScript = load("res://scripts/world/world_warm.gd")
+	for world: String in ["farm", "park"]:
+		var warm: Node2D = script.new()
+		root.add_child(warm)
+		var steps := 0
+		while steps < 200 and warm.call("step", world):
+			steps += 1
+		check(steps >= 8 and steps < 200, "%s: aquecer prepara um desenho ou efeito por vez e termina (%d)" % [world, steps])
+		var effects: Dictionary = script.get("EFFECTS")[world]
+		for file: String in DirAccess.get_files_at("res://assets/shaders"):
+			if file.begins_with(world + "_") and file.ends_with(".gdshader"):
+				check(file.get_basename() in effects, "%s é preparado antes da visita" % file)
+		check(not warm.call("step", world), "%s: aquecido, não carrega de novo" % world)
+		script.call("cool", world)
+		check(warm.call("step", world), "%s: ao sair, os desenhos são soltos" % world)
+		script.call("cool", world)
+		warm.free()
 
 
 ## A abertura mostra a fonte, o portão e o lugar da Nina sem arrastar a tela.
