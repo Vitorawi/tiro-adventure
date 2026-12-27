@@ -34,7 +34,7 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 	// "<número> prepara", "<número> abre <calmo> <dica> <ms da câmera>" ou "<número> fecha".
 	private func le() {
 		guard let texto = try? String(contentsOf: caixa.appendingPathComponent("pedido"), encoding: .utf8) else { return }
-		let partes = texto.split(separator: " ").map(String.init)
+		let partes = texto.split(whereSeparator: { $0.isWhitespace }).map(String.init)
 		guard partes.count >= 2, partes[0] != ultimo else { return }
 		ultimo = partes[0]
 		switch partes[1] {
