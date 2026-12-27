@@ -785,6 +785,10 @@ func _put_cost(caption: Label, cost: int) -> void:
 	price.size = Vector2(number, GO_RECT.size.y)
 
 
+func show_tail(on: bool) -> void:
+	_tail.visible = on
+
+
 ## Afinar o rabinho para quem está em cima: `x` é o meio dele, em px do balão. Ele fica no vão entre o nome e a
 ## plaquinha; sem vão, some.
 func aim(x: float) -> void:

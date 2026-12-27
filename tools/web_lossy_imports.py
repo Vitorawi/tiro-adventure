@@ -26,6 +26,7 @@ GLOBS = [
 # Ilustrações dos minijogos e das telas (24/12/2026: o pacote tinha voltado a 242 MB e o iPhone reiniciou no meio
 # de um jogo). Pasta nova de arte ilustrada: acrescente aqui. Peça pequena (< 128x128) fica sem perda: não pesa.
 ART = [
+    "assets/sprites/ui/walks",
     "assets/sprites/ui/map", "assets/sprites/ui/play",
     "assets/sprites/ui/leash", "assets/sprites/ui/stage", "assets/sprites/ui/trick", "assets/sprites/ui/yard",
     "assets/sprites/ui/lake", "assets/sprites/ui/cook_together", "assets/sprites/ui/cook_ui", "assets/sprites/ui/cook_v2",
