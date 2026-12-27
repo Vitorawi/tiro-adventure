@@ -177,7 +177,7 @@ func _init(content: Dictionary, pages: BookPages) -> void:
 
 
 static func rows_in(height: float) -> int:
-	return maxi(2, floori((height - HEAD) / 67.0))
+	return maxi(2, floori((height - HEAD) / 66.0))
 
 
 func drop() -> void:

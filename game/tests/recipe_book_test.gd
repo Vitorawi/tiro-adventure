@@ -342,6 +342,7 @@ func test_titles() -> void:
 	check(ups == [["papinha", 4]], "trigésima papinha dá o Chef: %s" % [ups])
 	check(str(state.call("dish_record", gift).get("source", "")) == "title" and (state.get("week").dishes as Dictionary).size() == before + 2, "e a receita secreta dele")
 	check((state.call("recipe_made", "papinha") as Dictionary).size() == 30, "a receita ganha só conta depois de feita")
+	await process_frame
 	var shelf: Dictionary = load("res://scripts/ui/recipe_book/book_model.gd").call("shelf", "papinha")
 	check(str(shelf.ideas[0].id) == "papinha:batata_doce+ovo+leite" or shelf.ideas.any(func(dish: Dictionary) -> bool: return str(dish.key) == gift and bool(dish.open)), "ela aparece aberta entre as que faltam")
 	make("papinha", ["carrot", "carrot"], 3, true)
@@ -478,7 +479,7 @@ func _run() -> void:
 		test_secrets()
 		test_ingredient_sources()
 		test_wish()
-		test_titles()
+		await test_titles()
 	await test_ui()
 	print("RECIPE BOOK TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(int(failures > 0))

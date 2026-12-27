@@ -256,6 +256,11 @@ static func covering() -> bool:
 	return CookPanel.current() is KitchenPanel
 
 
+## A tampa caiu e o prato está a caminho da fila (ou sendo mostrado, se for novo).
+func cooking() -> bool:
+	return _busy
+
+
 ## A cozinha cobre a tela toda: o mundo de trás não desenha nem anda enquanto ela está aberta.
 ## `later`: a cozinha está saindo da árvore, e mostrar as telas agora faria a casca criar nós no meio disso.
 func _pause_screens(on: bool, later: bool = false) -> void:

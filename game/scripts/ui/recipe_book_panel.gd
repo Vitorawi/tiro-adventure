@@ -241,6 +241,7 @@ func _build(main: Control, focus: String) -> void:
 	main.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hold_shell()
+	_main.call("recipe_book_opened")
 	GameState.note_screen_opened("recipes")  # conta `open:recipes` (passo do capítulo 8)
 	_dirty = false
 	_layout()

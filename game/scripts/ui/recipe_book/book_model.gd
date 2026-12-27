@@ -10,7 +10,8 @@ const FULL := 10  # com tantos pratos de um ingrediente, o desenho dele na caixa
 
 static var _cache: Dictionary = {}
 static var _cache_key := 0
-static var _possible: Dictionary = {}  # capítulo -> {tipo: {"cenoura+batata": ingredientes para inventar}}
+static var _cache_frame := -1
+static var _possible: Dictionary = {}  # capítulo -> {tipo: {"cenoura+batata": {items, key, name, named, secret}}}
 
 
 static func types() -> Array[String]:
@@ -23,10 +24,12 @@ static func types() -> Array[String]:
 
 ## Tudo de um tipo: {made: [feitos, o mais novo antes], ideas: [os que faltam], secrets: quantas receitas secretas ainda não vieram}.
 static func shelf(type_id: String) -> Dictionary:
-	var key := hash([GameState.week.dishes, GameState.week.recipe_book, GameState.content_day(), GameState.chef_skill("sniff")])
-	if key != _cache_key:
-		_cache.clear()
-		_cache_key = key
+	if _cache_frame != Engine.get_process_frames():  # a conferência custa alguns milésimos: uma por quadro
+		_cache_frame = Engine.get_process_frames()
+		var key := hash([GameState.week.dishes, GameState.week.recipe_book, GameState.content_day(), GameState.chef_skill("sniff")])
+		if key != _cache_key:
+			_cache.clear()
+			_cache_key = key
 	if not _cache.has(type_id):
 		_cache[type_id] = _read(type_id)
 	return _cache[type_id]
@@ -115,18 +118,23 @@ static func _combos(type_id: String) -> Dictionary:
 	var day := mini(GameState.DAY_LIMIT_BOOK, GameState.content_day())
 	if not _possible.has(day):
 		_possible.clear()
+		var names := {}
+		for named: Dictionary in Database.dishes.named:
+			names[GameState.dish_key(str(named.type), named.ingredients)] = named
 		var all := {}
 		for combo: Dictionary in GameState._recipe_combinations():
-			var list: Array = combo.ingredients
-			var single: PackedStringArray = []
-			for id: String in list:
+			var type := str(combo.type)
+			var single: Array[String] = []
+			for id: String in combo.ingredients:
 				if id not in single:
 					single.append(id)
-			var of_type: Dictionary = all.get_or_add(str(combo.type), {})
-			var id := "+".join(single)
+			var of_type: Dictionary = all.get_or_add(type, {})
+			var id := "+".join(PackedStringArray(single))
+			var key := "dish:%s:%s" % [type, "+".join(PackedStringArray(combo.ingredients))]  # as combinações já vêm na ordem do jogo
+			var named: Dictionary = names.get(key, {})
 			# De "cenoura" e "cenoura, cenoura", fica a que tem nome; sem nome, a mais simples.
-			if not of_type.has(id) or (DishRules.named(str(combo.type), of_type[id]).is_empty() and not DishRules.named(str(combo.type), list).is_empty()):
-				of_type[id] = list
+			if not of_type.has(id) or (not bool(of_type[id].named) and not named.is_empty()):
+				of_type[id] = {"items": single, "key": key, "name": DishRules.name_of(type, combo.ingredients), "named": not named.is_empty(), "secret": bool(named.get("secret", false))}
 		_possible[day] = all
 	return _possible[day].get(type_id, {})
 
@@ -155,21 +163,20 @@ static func _read(type_id: String) -> Dictionary:
 	for id: String in combos:
 		if done.has(id):
 			continue
-		var list: Array = combos[id]
-		var key := GameState.dish_key(type_id, list)
-		var named := DishRules.named(type_id, list)
+		var combo: Dictionary = combos[id]
+		var key := str(combo.key)
 		var recipe := str(ready.get(id, ""))
 		var open := recipe != "" or GameState.week.dishes.has(key)
 		var clue: Dictionary = clues.get(key, {})
-		if bool(named.get("secret", false)) and not open and clue.is_empty():
+		if bool(combo.secret) and not open and clue.is_empty():
 			hidden += 1
 			continue
-		var items := DishRules.distinct(list)
+		var items: Array = combo.items
 		var shown: Array = items if open else clue.get("shown", [items[0]] if sniff else [])
 		ideas.append({"id": type_id + ":" + id, "type": type_id, "items": items, "key": "recipe:" + recipe if recipe != "" else key, "recipe": recipe, "known": false,
-			"name": Database.item_name(Database.recipe_output(Database.recipes[recipe])) if recipe != "" else DishRules.name_of(type_id, list), "stars": 0, "made": 0, "order": -1,
-			"open": open, "secret": bool(named.get("secret", false)), "clue": str(clue.get("id", "")), "shown": shown,
-			"rank": (0 if open else 1 if not clue.is_empty() else 2 if not named.is_empty() else 3) * 10 + items.size(), "mix": hash(id) % 1009})
+			"name": Database.item_name(Database.recipe_output(Database.recipes[recipe])) if recipe != "" else str(combo.name), "stars": 0, "made": 0, "order": -1,
+			"open": open, "secret": bool(combo.secret), "clue": str(clue.get("id", "")), "shown": shown,
+			"rank": (0 if open else 1 if not clue.is_empty() else 2 if bool(combo.named) else 3) * 10 + items.size(), "mix": hash(id) % 1009})
 	ideas.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.mix) < int(b.mix) if int(a.rank) == int(b.rank) else int(a.rank) < int(b.rank))
 	return {"made": made, "ideas": ideas, "secrets": hidden}
 
@@ -213,7 +220,7 @@ static func made_word(dish: Dictionary) -> String:
 static func taste(dish: Dictionary) -> Array:
 	var item := str(GameState.week.recipe_book.get("tasted", {}).get(GameState._book_taste_key(str(dish.key)), ""))
 	if item == "":
-		return ["", "Ele não provou"]
+		return ["", "Falta ele provar"]
 	match str(GameState.growth.tastes.get(item, "")):
 		"loved": return ["favorite", "É o favorito!"]
 		"odd": return ["odd", "Achou estranho"]

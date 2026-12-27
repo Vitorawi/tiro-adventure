@@ -309,6 +309,13 @@ func finish_current() -> void:
 	_pump()
 
 
+## Tira da tela e da fila os avisos com esta etiqueta (a pessoa já está vendo aquilo).
+func drop(tag: String) -> void:
+	_queue.assign(_queue.filter(func(entry: Dictionary) -> bool: return str((entry.get("look", {}) as Dictionary).get("tag", "")) != tag))
+	if str((_current.get("look", {}) as Dictionary).get("tag", "")) == tag:
+		finish_current()
+
+
 func _on_screen() -> bool:
 	if _current.is_empty():
 		return false

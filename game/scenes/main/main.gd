@@ -1011,8 +1011,17 @@ func _chef_notice(level: int) -> void:
 		RecipeBookUi.open_kitchen("skills"), {"tag": "Cozinheiro %d" % (level + 1), "btn_text": "Ver"})
 
 
+## O Livro abriu: o aviso de título dá lugar à festa de lá.
+func recipe_book_opened() -> void:
+	_notice.drop("Título novo")
+
+
 ## Título novo num tipo de prato: a festa é no Livro. Com ele aberto, não precisa de aviso.
 func _recipe_title_notice(type_id: String, level: int) -> void:
+	# A cozinha ainda está mostrando o prato novo: o título espera a vez dele.
+	await get_tree().process_frame
+	while is_inside_tree() and CookPanel.current() is KitchenPanel and (CookPanel.current() as KitchenPanel).cooking():
+		await get_tree().process_frame
 	if RecipeBookPanel.current() != null:
 		return
 	_notice.notify("gold", "%s %s!" % [RecipeTitles.names()[level - 1], RecipeTitles.of(type_id).of], BookSpread.bowl_art(type_id, level),
