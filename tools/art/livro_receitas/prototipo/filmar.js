@@ -1,10 +1,10 @@
 // Filma o protótipo com o relógio na mão: node filmar.js <pasta dos quadros> <parte> <partes>
 const { chromium } = require('playwright'), path = require('path');
-const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 24;
+const [out, part, parts] = [process.argv[2], +process.argv[3], +process.argv[4]], FPS = 30, END = 27;
 // [segundo, o que o dedo toca, a faixa que ele arrasta, quanto]
 const TAPS = [
-  [2.2, "tiles.sopinha.c"], [4.0, "tiles.petisco.c"], [5.8, "shelf.ovo.c"], [7.8, "tiles.papinha.c"],
-  [9.6, "sw.children[3]"], [11.6, "tiles.biscoito.c", () => kinds, -200], [13.6, "tiles.bolo.c"], [15.4, "shelf.morango.c"], [17.4, "tiles.mingau.c"], [19.0, "tiles.sopinha.c", () => kinds, 230], [20.4, "tiles.papinha.c"], [22.0, "shelf.ovo.c", () => goods, -190],
+  [2.6, "tiles.sopinha.c"], [4.6, "tiles.papinha.c"], [6.6, "allBtn"], [8.4, "nextB"], [10.2, "shelf.ovo.c"],
+  [12.2, "[...view.cells].find(([d]) => !d.known)[1]"], [13.9, "view.go"], [15.3, "document.getElementById('screen')"],
 ];
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 });
