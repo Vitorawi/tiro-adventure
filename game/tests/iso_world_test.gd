@@ -50,9 +50,9 @@ func _run() -> void:
 	_quiet()
 
 	_mark("abrir o jogo")
-	var farm := await _enter("farm")
-	_check_sprites(farm)
-	_mark("Sítio")
+	var village := await _enter("village")
+	_check_sprites(village)
+	_mark("Vila")
 	var house := await _enter("house")
 	_mark("Casa")
 	_check_figures(house)
@@ -113,10 +113,10 @@ func _script_name(figure: Object) -> String:
 
 func _check_sprites(view: Control) -> void:
 	var dog: Node2D = view.get("_dog")
-	check(dog.get("_figure") == null and _has_sprite(dog), "Sítio: o Tiro segue em sprite")
+	check(dog.get("_figure") == null and _has_sprite(dog), "Vila: o Tiro segue em sprite")
 	for npc: Node2D in view.get("_npcs"):
-		check(npc.get("_figure") == null and _has_sprite(npc), "Sítio: personagem segue em sprite")
-	check(dog.call("body_size").is_equal_approx(Vector2(46, 62) * dog.scale.x / 1.35), "Sítio: body_size do sprite")
+		check(npc.get("_figure") == null and _has_sprite(npc), "Vila: personagem segue em sprite")
+	check(dog.call("body_size").is_equal_approx(Vector2(46, 62) * dog.scale.x / 1.35), "Vila: body_size do sprite")
 
 
 func _check_figures(view: Control) -> void:
