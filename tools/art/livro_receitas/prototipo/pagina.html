@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Livro de receitas</title>
+<meta name="claude:search" content="Protótipo tocável do Livro de receitas do Tiro Adventure, um jogo de celular. Um livro de cozinha com todos os pratos que a pessoa já descobriu e, embaixo, como está cada coleção de pratos.">
+<style>
+/*FONTE*/
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;background:#3a1a0a;overscroll-behavior:none;touch-action:none}
+body{font-family:Fredoka,system-ui,sans-serif;font-weight:600;color:#5a2c12;position:fixed;inset:0}
+#stage{position:absolute;left:50%;top:0;transform-origin:0 0;overflow:hidden;background:#7a4320}
+#stage *{position:absolute}
+img{display:block;pointer-events:none;-webkit-user-drag:none}
+.t{white-space:nowrap;text-align:center;line-height:1.12}
+.w{white-space:normal;text-wrap:balance}
+.out{color:#fff3dc;-webkit-text-stroke:3.4px #3c1604;paint-order:stroke fill;font-weight:600}
+.out span,.t span,.t b{position:static}
+.btn{border:3px solid #6a3214;border-radius:15px;color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 3px 0 rgba(70,28,6,.55);cursor:pointer}
+.btn>*{position:static!important}
+.btn .l{-webkit-text-stroke:3.6px var(--k);paint-order:stroke fill;white-space:nowrap;line-height:1}
+.go{background:linear-gradient(#a4dd4c,#6fbb27 55%,#5aa51c);--k:#2f6a08;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 3px 0 #3f6d12}
+.way{background:linear-gradient(#ffc44d,#f79a1f 55%,#ec8410);--k:#8a3c02;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 3px 0 #9a4a08}
+.cell{border:2px solid #d9b27c;border-radius:12px;background:rgba(255,255,255,.72)}
+.cell.miss{border-color:#d8452b;background:#ffe3da}
+.cell.hole{border:2.5px dashed #c39458;background:rgba(255,250,238,.55)}
+.card{border-radius:14px;background:linear-gradient(#fffdf7,#fff6e2 60%,#f8e2b6);box-shadow:0 3px 3px rgba(60,24,4,.5),inset 0 0 0 1.5px rgba(255,255,255,.9)}
+.card.on{background:linear-gradient(#fff6c4,#ffdf6b);box-shadow:0 0 0 3px #f2b41e,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff3b0}
+.card.gold{background:linear-gradient(#fffbe0,#ffe07a 60%,#f6bd3a);box-shadow:0 0 0 2.5px #c98516,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff6c9}
+body .card.gold.on{box-shadow:0 0 0 2.5px #fff6c9,0 0 0 5.5px #e08a12,0 5px 5px rgba(60,24,4,.5)}
+#switch{white-space:nowrap;position:absolute;top:calc(env(safe-area-inset-top) + 5px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:2px;border-radius:15px;background:rgba(40,16,4,.72);z-index:9}
+#switch button{font:600 12px Fredoka;color:#ffe9c4;background:none;border:0;border-radius:13px;padding:5px 9px;touch-action:manipulation}
+#switch button.on{background:#ffe07a;color:#5a2c12}
+#screen{inset:0;background-size:100% 100%;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="switch"><button data-full="0">Começo</button><button data-full="1" class="on">Meio</button><button data-full="2">Completo</button><button data-full="3">Mais tipos</button></div>
+<script>
+/*ARTE*/
+/*LIVRO*/
+</script>
+</body>
+</html>

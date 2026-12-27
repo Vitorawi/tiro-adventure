@@ -19,6 +19,11 @@ var faint := 1.0:
 		faint = value
 		_apply()
 
+var marks: Texture2D:  # pedaços já coloridos num desenho a lápis (branco = pintado)
+	set(value):
+		marks = value
+		_apply()
+
 var cols := 1  # quadros lado a lado na textura (fita de animação)
 var window := Rect2()  # pedaço à vista, em UV: as beiradas somem no papel (cena da página)
 var soft := Vector2(0.03, 0.05)
@@ -59,6 +64,9 @@ func _apply() -> void:
 	ink.set_shader_parameter("turn", float(turn))
 	ink.set_shader_parameter("faint", faint)
 	ink.set_shader_parameter("cols", float(cols))
+	ink.set_shader_parameter("marked", marks != null)
+	if marks != null:
+		ink.set_shader_parameter("marks", marks)
 	ink.set_shader_parameter("solid", window.has_area())
 	if window.has_area():
 		ink.set_shader_parameter("window", Vector4(window.position.x, window.position.y, window.end.x, window.end.y))

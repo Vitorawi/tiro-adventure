@@ -973,6 +973,112 @@
         "leite"
       ],
       "taught": 16
+    },
+    {
+      "id": "purezinho_real",
+      "name": "Purezinho real",
+      "type": "papinha",
+      "ingredients": [
+        "batata_doce",
+        "ovo",
+        "leite"
+      ],
+      "secret": true
+    },
+    {
+      "id": "creminho_dourado",
+      "name": "Creminho dourado",
+      "type": "papinha",
+      "ingredients": [
+        "abobora",
+        "milho",
+        "leite"
+      ],
+      "secret": true
+    },
+    {
+      "id": "tesourinho",
+      "name": "Tesourinho",
+      "type": "petisco",
+      "ingredients": [
+        "milho",
+        "ovo"
+      ],
+      "secret": true
+    },
+    {
+      "id": "arco_iris",
+      "name": "Arco-íris",
+      "type": "petisco",
+      "ingredients": [
+        "banana",
+        "melancia"
+      ],
+      "secret": true
+    },
+    {
+      "id": "banquete_da_vovo",
+      "name": "Banquete da vovó",
+      "type": "sopinha",
+      "ingredients": [
+        "abobora",
+        "batata_doce",
+        "peixe_grande"
+      ],
+      "secret": true
+    },
+    {
+      "id": "moqueca_da_lagoa",
+      "name": "Moqueca da lagoa",
+      "type": "sopinha",
+      "ingredients": [
+        "batata",
+        "abobrinha",
+        "peixe_grande"
+      ],
+      "secret": true
+    },
+    {
+      "id": "sonho_do_tiro",
+      "name": "Sonho do Tiro",
+      "type": "biscoito",
+      "ingredients": [
+        "aveia",
+        "melancia"
+      ],
+      "secret": true
+    },
+    {
+      "id": "biscoito_da_sorte",
+      "name": "Biscoito da sorte",
+      "type": "biscoito",
+      "ingredients": [
+        "arroz",
+        "maca"
+      ],
+      "secret": true
+    },
+    {
+      "id": "nuvem_doce",
+      "name": "Nuvem doce",
+      "type": "mingau",
+      "ingredients": [
+        "arroz",
+        "banana",
+        "leite"
+      ],
+      "secret": true
+    },
+    {
+      "id": "mingau_encantado",
+      "name": "Mingau encantado",
+      "type": "mingau",
+      "ingredients": [
+        "aveia",
+        "melancia",
+        "leite"
+      ],
+      "secret": true
     }
   ]
 }

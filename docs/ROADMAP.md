@@ -3,6 +3,7 @@
 ## Estado atual
 
 **App de iPhone pelo TestFlight (27/12/2026, só na branch `claude/project-thread-8idyml`).** Fluxo do GitHub que monta o app num Mac e envia ao TestFlight (`docs/IPHONE.md`). Conta da Apple ligada e primeiro envio aceito (0.1.0, 4.1); no iPhone simulado o jogo abre até a caixinha da chegada, abaixo do recorte da câmera. Falta: o Vitor jogar no aparelho e o ícone definitivo. Para o botão "Run workflow" aparecer, o arquivo precisa ir para a `main` com o OK dele; aí sai o gatilho `push` do `ios.yml`.
+**Livro de receitas novo (27/12/2026, publicado a pedido do Vitor; para voltar: `857a4f9d`).** O livro agora é da mesma família da cozinha: cinco títulos por tipo de prato, de Aprendiz a Mestre, com o caldo subindo num tubo, as cinco melhores, a lista com todos os pratos (os que faltam a lápis), filtro por ingrediente e festa quando entra um prato novo. Chef e Mestre dão uma receita secreta. Próximo: conferir no iPhone. Ver `docs/plans/livro_receitas/README.md`.
 
 **Ampliar em um padrão só, com a trilha dos níveis (27/12/2026, publicado a pedido do Vitor).** Baú, silo, geladeira, armazém, filas, galinheiro e as outras ampliações abrem o mesmo balão, com todos os níveis à vista; o mapa mostra uma seta verde no que já dá para ampliar. Próximo: o Vitor ver o vídeo e, com o OK, publicar. Ver `docs/plans/comprar/README.md`.
 

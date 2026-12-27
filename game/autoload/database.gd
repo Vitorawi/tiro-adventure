@@ -1204,6 +1204,7 @@ func dish_problems() -> Array[String]:
 			problems.append("dishes: %s com ícone inexistente" % entry.get("id", ""))
 	if not items.has(str(dishes.get("gororoba", {}).get("item", ""))):
 		problems.append("dishes: item da Gororoba inexistente")
+	problems.append_array(RecipeTitles.problems())
 	return problems
 
 

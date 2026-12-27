@@ -19,6 +19,8 @@ const DOTS := 7
 var cols := 3
 var rows := 2
 var card_size := PageCard.SIZE
+var gap := GAP
+var centered := false  # a última fileira, quando sobra lugar, fica no meio
 var maker := func() -> PageCard: return PageCard.new()  # outro tipo de cartão (bilhete da carroça)
 var prefix := "Card_"
 var page := 0
@@ -62,7 +64,7 @@ func pages() -> int:
 
 
 func step() -> float:
-	return cols * (card_size.x + GAP)
+	return cols * (card_size.x + gap)
 
 
 func ids() -> Array[String]:
@@ -74,14 +76,17 @@ func card(id: String) -> PageCard:
 
 
 func _place(index: int) -> Vector2:
-	var wide := step() - GAP
+	var wide := step() - gap
 	var side := (size.x - wide) / 2.0
 	var few := 0.0
-	if _ids.size() < cols:  # uma fileira curta fica no meio
-		few = (cols - _ids.size()) * (card_size.x + GAP) / 2.0
+	if centered:
+		var in_row := mini(cols, _ids.size() - index / cols * cols)
+		few = (cols - in_row) * (card_size.x + gap) / 2.0
+	elif _ids.size() < cols:  # uma fileira curta fica no meio
+		few = (cols - _ids.size()) * (card_size.x + gap) / 2.0
 	var slot := index % per_page()
-	var drop := (card_size.y + GAP) * 0.42 if rows > 1 and _ids.size() <= cols else 0.0  # uma fileira só: mais para o meio
-	return Vector2(side + few + (index / per_page()) * step() + (slot % cols) * (card_size.x + GAP), TOP + drop + (slot / cols) * (card_size.y + GAP))
+	var drop := (card_size.y + gap) * 0.42 if rows > 1 and _ids.size() <= cols else 0.0  # uma fileira só: mais para o meio
+	return Vector2(side + few + (index / per_page()) * step() + (slot % cols) * (card_size.x + gap), TOP + drop + (slot / cols) * (card_size.y + gap))
 
 
 func layout() -> void:

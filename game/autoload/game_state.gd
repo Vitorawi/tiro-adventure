@@ -2793,6 +2793,7 @@ func _note_dish(type_id: String, ingredients: Array, stars: int) -> void:
 	record["made"] = int(record.get("made", 0)) + 1
 	week.dishes[key] = record
 	_note_daily_ingredient(ingredients, fresh)
+	_sync_recipe_titles(type_id)
 
 
 ## Receita fixa do fogão preparada (uma vez por pedido de preparo).
@@ -2802,6 +2803,7 @@ func _note_recipe(recipe_id: String, stars: int = 1) -> void:
 	record["stars"] = maxi(int(record.get("stars", 0)), clampi(stars, 1, 3))
 	record["made"] = int(record.get("made", 0)) + 1
 	week.dishes[key] = record
+	_sync_recipe_titles(str(Database.recipes.get(recipe_id, {}).get("dish_type", "")))
 
 
 ## Tipo está aberto no dia do jogo (`dishes.json → types.<tipo>.opens`).
@@ -12484,6 +12486,60 @@ func _discover_book_dish(type_id: String, ingredients: Array, source: String) ->
 	chef_add(int(Database.recipe_book.chef_points.new_dish))
 	Events.dish_discovered.emit(key, DishRules.name_of(type_id, ingredients))
 	return true
+
+
+## Pratos diferentes já feitos de um tipo: {"cenoura+batata": {key, recipe, item, ingredients, stars, made, order}}. Repetir um
+## ingrediente não faz outro prato no Livro; receita fixa e invenção com os mesmos ingredientes contam uma vez só.
+func recipe_made(type_id: String) -> Dictionary:
+	var result := {}
+	var order := week.dishes.keys()
+	for entry: Dictionary in recipe_book_entries():
+		var record := dish_record(str(entry.key))
+		var made := int(record.get("made", 0))
+		if str(entry.type) != type_id or made <= 0:
+			continue
+		var ingredients := DishRules.distinct(entry.ingredients)
+		var id := "+".join(PackedStringArray(ingredients))
+		var old: Dictionary = result.get(id, {})
+		result[id] = {"key": entry.key if int(old.get("made", 0)) < made else old.key, "recipe": str(entry.get("recipe", "")) if int(old.get("made", 0)) < made else old.recipe,
+			"ingredients": ingredients, "stars": maxi(int(record.get("stars", 1)), int(old.get("stars", 0))), "made": made + int(old.get("made", 0)),
+			"order": maxi(order.find(str(entry.key)), int(old.get("order", -1)))}
+	return result
+
+
+## Título novo de um tipo de prato: guarda, entrega a receita secreta dele (se houver) e avisa. Só com o Livro aberto.
+## `announce` falso = o Livro está abrindo: a festa é lá dentro.
+func _sync_recipe_titles(type_id: String, announce: bool = true) -> void:
+	if not recipe_book_open() or RecipeTitles.goals(type_id).is_empty():
+		return
+	var titles := _recipe_book_section("titles")
+	var before := int(titles.get(type_id, 0))
+	var level := RecipeTitles.level(type_id, recipe_made(type_id).size())
+	if level <= before:
+		return
+	titles[type_id] = level
+	for title in range(before + 1, level + 1):
+		var gift := _named_book_recipe(RecipeTitles.gift(type_id, title))
+		if not gift.is_empty():
+			_discover_book_dish(type_id, gift.ingredients, "title")
+	if announce:
+		Events.recipe_title_up.emit(type_id, level)
+
+
+func sync_recipe_titles() -> void:
+	for type_id: String in DishRules.types():
+		_sync_recipe_titles(type_id, false)
+
+
+## Quantos pratos de um tipo o Livro já mostrou (-1 = nunca aberto nesse tipo). O que passou disso entra com festa.
+func recipe_shown(type_id: String) -> int:
+	return int(week.recipe_book.get("shown", {}).get(type_id, -1))
+
+
+func mark_recipe_shown(type_id: String, count: int) -> void:
+	if recipe_shown(type_id) != count:
+		_recipe_book_section("shown")[type_id] = count
+		_changed()
 
 
 func _recipe_book_section(id: String) -> Dictionary:

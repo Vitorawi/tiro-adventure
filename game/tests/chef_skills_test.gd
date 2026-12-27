@@ -213,7 +213,7 @@ func test_tutorial() -> void:
 		if row.id == "recipe_book":
 			lesson = row
 	check(lesson.get("steps", []).size() == 2 and lesson.get("sequence", false), "dois passos em sequência")
-	check(str(lesson.steps[0].target) == "ChefCard" and str(lesson.steps[1].target) == "BookTypes", "alvos do tutorial")
+	check(str(lesson.steps[0].target) == "TitleTube" and str(lesson.steps[1].target) == "BookGoods", "alvos do tutorial")
 	# A lição de Inventar também fala dos pontos de cozinheiro.
 	for row: Dictionary in lessons:
 		if row.id == "invent":
