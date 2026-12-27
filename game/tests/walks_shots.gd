@@ -70,10 +70,8 @@ func _run() -> void:
 	await _scroll_to("WalkCard_sunset_walk")
 	await shot("por_do_sol_fechado")
 	sunset.requirements.hours = [17, 21]
-	await _sheet("Diário de passeios", ui.call("walk_diary"))
+	await _sheet("Diário de passeios", load("res://scripts/ui/walks_ui.gd").call("diary"))
 	await shot("diario")
-	await _scroll_to("Diary_creek_walk")
-	await shot("diario_bloqueados")
 	root.get_node("Events").emit_signal("sheet_close_requested")
 	var card: Node = main.get_node("WalkResult")
 	var result := {"id": "park_loop", "name": "Volta na praça", "postcard": state.call("walk_postcard", "park_loop"), "items": {"stick": 2, "ribbon": 1}, "coins": 12, "needs": {"happiness": 20, "hygiene": -10}, "new": []}
