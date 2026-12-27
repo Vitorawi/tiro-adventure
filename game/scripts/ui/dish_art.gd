@@ -10,6 +10,7 @@ extends RefCounted
 const DIR := HomeUi.DIR + "dish/"
 const CACHE_LIMIT := 120
 const GOROROBA := "gororoba"
+const PAGE := Vector2i(208, 176)  # moldura dos pratos do Livro
 
 static var _cache: Dictionary = {}  # "tipo:ing+ing" -> ImageTexture, na ordem de uso (o primeiro é o mais antigo)
 static var _images: Dictionary = {}  # nome da peça -> Image RGBA8
@@ -64,11 +65,7 @@ static func _recipe_spec(item_id: String) -> Dictionary:
 
 
 static func unique(ingredients: Array) -> Array[String]:
-	var result: Array[String] = []
-	for ingredient: String in DishRules.canon(ingredients):
-		if ingredient not in result:
-			result.append(ingredient)
-	return result
+	return DishRules.distinct(ingredients)
 
 
 static func cache_key(type: String, ingredients: Array) -> String:
@@ -152,8 +149,37 @@ static func compose(type: String, ingredients: Array) -> Texture2D:
 	return result
 
 
+## O prato na moldura do Livro de receitas (`frame`): o recipiente sempre do mesmo tamanho e na mesma linha.
+static func compose_page(type: String, ingredients: Array) -> Texture2D:
+	return _page_texture(_draw_dish(type, ingredients, null, []))
+
+
+## Onde estão os ingredientes `shown` nesse prato, na mesma moldura (branco = pintar): o resto fica a lápis.
+static func compose_marks(type: String, ingredients: Array, shown: Array) -> Texture2D:
+	var base := piece("base_" + type)
+	if base == null:
+		return null
+	var marks := Image.create_empty(base.get_width(), base.get_height() + int(base.get_height() * float(data().get("pad", 0.0))), false, Image.FORMAT_RGBA8)
+	marks.fill(Color.BLACK)
+	return _page_texture(marks if _draw_dish(type, ingredients, marks, shown) != null else null)
+
+
+static func _page_texture(whole: Image) -> Texture2D:
+	if whole == null:
+		return null
+	var image := whole.get_region(Rect2i(0, whole.get_height() - PAGE.y, PAGE.x, PAGE.y))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
 ## A montagem em si (recortada na caixa opaca, sem mipmaps).
 static func compose_image(type: String, ingredients: Array) -> Image:
+	var canvas := _draw_dish(type, ingredients, null, [])
+	return canvas.get_region(canvas.get_used_rect()) if canvas != null else null
+
+
+## O prato inteiro, sem recorte. `marks` recebe a sombra branca dos ingredientes `shown` (os da frente cobrem os de trás).
+static func _draw_dish(type: String, ingredients: Array, marks: Image, shown: Array) -> Image:
 	var base := piece("base_" + type)
 	var mask := piece("mask_" + type)
 	var rect: Array = data().get("food_rects", {}).get(type, [])
@@ -201,7 +227,11 @@ static func compose_image(type: String, ingredients: Array) -> Image:
 		if wet:
 			at.y += roundf(part_size.y * float(data().get("sink", 0.0)))
 		canvas.blend_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(at.round()))
-	return canvas.get_region(canvas.get_used_rect())
+		if marks != null:
+			var ink := Image.create_empty(part.get_width(), part.get_height(), false, Image.FORMAT_RGBA8)
+			ink.fill(Color.WHITE if list[index] in shown else Color.BLACK)
+			marks.blend_rect_mask(ink, part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(at.round()))
+	return canvas
 
 
 ## Esvazia os caches (teste).

@@ -320,6 +320,20 @@ func _open_focus(focus: String) -> void:
 		_together_selected.call_deferred()
 
 
+## O mesmo pedido com a cozinha já aberta (o Livro devolve a pessoa para cá). "" = os pratos.
+func go_focus(focus: String) -> void:
+	visible = true
+	if focus == "skills":
+		go_skills(true)
+		return
+	_go_tab(focus.trim_prefix("together:").begins_with("invent"), focus != "")
+	if focus != "":
+		_open_focus(focus)
+	_refresh_everything(true)
+	if not invent_mode:
+		_pager.show_id(selected, false)
+
+
 ## Cartão do prato `tipo:ingredientes`: o do motor ou a receita fixa equivalente.
 func _entry_of_key(key: String) -> String:
 	for entry: Dictionary in _entries():
@@ -440,6 +454,11 @@ func _make_bar() -> void:
 
 
 func _tab_list() -> Array[Dictionary]:
+	return kitchen_tabs()
+
+
+## Os botões da barra de baixo (o Livro de receitas usa a mesma barra).
+static func kitchen_tabs() -> Array[Dictionary]:
 	var list: Array[Dictionary] = [{"id": "cook", "node": "DishesHalf", "text": "Cozinhar", "icon": KDIR + "tab_cook.png"}]
 	if GameState.invent_open():
 		list.append({"id": "invent", "node": "InventHalf", "text": "Inventar", "icon": KDIR + "tab_invent.png"})
@@ -459,26 +478,32 @@ func _make_tabs() -> void:
 	_tabs.clear()
 	for data: Dictionary in _tab_list():
 		var button := _button(_bar_box, str(data.node), Rect2(0, 0, TAB_W, 74), _on_tab.bind(str(data.id)))
-		var face := _group(Control.new(), button, "Face")  # o desenho, sempre no meio do botão
-		var rays: TextureRect
-		if data.id == "skills":
-			rays = _pic(face, "res://assets/sprites/ui/missions/rays.png", Rect2(1, -15, 84, 84), "Rays")
-			rays.pivot_offset = Vector2(42, 42)
-			rays.modulate = Color(1.0, 0.86, 0.4, 0.9)
-		var off := _pic(face, "res://assets/sprites/ui/recipe_book/rb_tab.png", Rect2(16, 0, 54, 54), "Disc")
-		var on := _pic(face, "res://assets/sprites/ui/recipe_book/rb_tab_on.png", Rect2(9.5, -5.5, 67, 66), "DiscOn")
-		var icon := _pic(face, str(data.icon), Rect2(23, 7, 40, 38), "Icon")
-		icon.pivot_offset = Vector2(20, 19)
-		HomeUi.text(face, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
-		_tabs[str(data.id)] = {"button": button, "face": face, "on": on, "off": off, "icon": icon}
-		if data.id == "skills":
-			var seal := SkillsSeal.new()
-			seal.rays = rays
-			seal.position = Vector2(50, 0)
-			seal.size = Vector2(22, 22)
-			face.add_child(seal)
-			_tabs.skills.seal = seal
+		_tabs[str(data.id)] = tab_face(button, data)
 	_mark_tabs()
+
+
+## O desenho de um botão da barra: {button, face, on, off, icon, seal (só nas Habilidades)}.
+static func tab_face(button: Button, data: Dictionary) -> Dictionary:
+	var face := NotebookKit.group(button, "Face")  # o desenho, sempre no meio do botão
+	var rays: TextureRect
+	if data.id == "skills":
+		rays = SeedBox.pic(face, load("res://assets/sprites/ui/missions/rays.png") as Texture2D, Rect2(1, -15, 84, 84), "Rays")
+		rays.pivot_offset = Vector2(42, 42)
+		rays.modulate = Color(1.0, 0.86, 0.4, 0.9)
+	var off := SeedBox.pic(face, load("res://assets/sprites/ui/recipe_book/rb_tab.png") as Texture2D, Rect2(16, 0, 54, 54), "Disc")
+	var on := SeedBox.pic(face, load("res://assets/sprites/ui/recipe_book/rb_tab_on.png") as Texture2D, Rect2(9.5, -5.5, 67, 66), "DiscOn")
+	var icon := SeedBox.pic(face, load(str(data.icon)) as Texture2D, Rect2(23, 7, 40, 38), "Icon")
+	icon.pivot_offset = Vector2(20, 19)
+	HomeUi.text(face, str(data.text), Rect2(-6, 52, 98, 17), 14, CREAM, Color("2c0f02"), 5, "Text")
+	var result := {"button": button, "face": face, "on": on, "off": off, "icon": icon}
+	if data.id == "skills":
+		var seal := SkillsSeal.new()
+		seal.rays = rays
+		seal.position = Vector2(50, 0)
+		seal.size = Vector2(22, 22)
+		face.add_child(seal)
+		result.seal = seal
+	return result
 
 
 func _mark_tabs() -> void:
@@ -738,11 +763,11 @@ func _refresh_rail(animate: bool) -> void:
 func _process(delta: float) -> void:
 	if closing:
 		return
-	var game := CookTogether.current()
-	if visible != (game == null):
-		visible = game == null
+	var away := CookTogether.current() != null or RecipeBookPanel.covering()
+	if visible == away:
+		visible = not away
 		_dirty = _dirty or visible
-	if game != null:
+	if away:
 		return
 	if not is_instance_valid(room) or not GameState.has_upgrade("stove") or _selector_open():
 		close(true)
@@ -1961,6 +1986,10 @@ func _shake(_node_name: String, _board: Control = null) -> void:
 
 ## Ingrediente que falta: vai direto para onde ele nasce (a caixa de sementes já abre nele, se for da horta).
 func fetch(item: String) -> void:
+	go_fetch(item)
+
+
+static func go_fetch(item: String) -> void:
 	var ingredient := DishRules.ingredient_of_item(item)
 	var origin: Dictionary = Database.recipe_book.ingredients.get(ingredient, {})
 	if Database.crops.has(item) and GameState.content_error("crop", item, Database.crops[item]) == "":

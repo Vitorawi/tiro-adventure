@@ -1,6 +1,8 @@
 extends SceneTree
 
-const LakePlay := preload("res://tests/helpers/lake_play.gd")## E11: regras, origens pelas ações reais e toque na interface. --screenshots usa a resolução da janela.
+const LakePlay := preload("res://tests/helpers/lake_play.gd")
+const Fill := preload("res://tests/helpers/recipe_book_fill.gd")
+## E11: regras, origens pelas ações reais e toque na interface. --screenshots usa a resolução da janela.
 
 var state: Node
 var database: Node
@@ -208,7 +210,7 @@ func test_secrets() -> void:
 	day(6)
 	var before: int = state.get("progress").call("stat", "dishes_known")
 	for def: Dictionary in database.get("dishes").named:
-		if not bool(def.get("secret", false)):
+		if not secrets.has(str(def.id)):
 			continue
 		var picks := {}
 		for ingredient: String in def.ingredients:
@@ -226,7 +228,7 @@ func test_secrets() -> void:
 	reset()
 	day(6)
 	for def: Dictionary in database.get("dishes").named:
-		if not bool(def.get("secret", false)):
+		if not secrets.has(str(def.id)):
 			continue
 		var picks := {}
 		for ingredient: String in def.ingredients:
@@ -319,39 +321,91 @@ func clear_modals() -> void:
 	main.set("_modal_queue", [] as Array[Callable])
 
 
+## Os cinco títulos de cada tipo: contam pratos diferentes, uma vez só, e alguns entregam uma receita secreta.
+func test_titles() -> void:
+	reset()
+	var titles: Script = load("res://scripts/state/recipe_titles.gd")
+	check((titles.call("problems") as Array).is_empty(), "títulos coerentes: %s" % [titles.call("problems")])
+	check([0, 1, 4, 5, 29, 30, 59, 60].map(func(n: int) -> int: return titles.call("level", "papinha", n)) == [0, 1, 1, 2, 3, 4, 4, 5], "metas da papinha")
+	check(int(titles.call("left", "papinha", 29)) == 1 and int(titles.call("left", "papinha", 60)) == 0, "quanto falta")
+	Fill.setup(state, {"papinha": 29})
+	inventory = state.get("inventory")
+	var ups: Array = []
+	var heard := func(type: String, level: int) -> void: ups.append([type, level])
+	events.recipe_title_up.connect(heard)
+	state.call("sync_recipe_titles")
+	check(ups.is_empty() and (state.call("recipe_made", "papinha") as Dictionary).size() == 29, "abrir o livro não avisa os títulos que já tinha")
+	var gift := key_for("papinha", ["batata_doce", "ovo", "leite"])
+	check((state.call("dish_record", gift) as Dictionary).is_empty(), "a receita do Chef ainda não veio")
+	var before := (state.get("week").dishes as Dictionary).size()
+	make("papinha", ["carrot", "carrot"])
+	check(ups == [["papinha", 4]], "trigésima papinha dá o Chef: %s" % [ups])
+	check(str(state.call("dish_record", gift).get("source", "")) == "title" and (state.get("week").dishes as Dictionary).size() == before + 2, "e a receita secreta dele")
+	check((state.call("recipe_made", "papinha") as Dictionary).size() == 30, "a receita ganha só conta depois de feita")
+	var shelf: Dictionary = load("res://scripts/ui/recipe_book/book_model.gd").call("shelf", "papinha")
+	check(str(shelf.ideas[0].id) == "papinha:batata_doce+ovo+leite" or shelf.ideas.any(func(dish: Dictionary) -> bool: return str(dish.key) == gift and bool(dish.open)), "ela aparece aberta entre as que faltam")
+	make("papinha", ["carrot", "carrot"], 3, true)
+	check(ups.size() == 1 and (state.call("recipe_made", "papinha") as Dictionary).size() == 30, "repetir não conta outra vez")
+	make("papinha", ["sweet_potato", "egg", "milk"])
+	check((state.call("recipe_made", "papinha") as Dictionary).size() == 31, "feita, conta")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(state.call("to_dict")))
+	state.call("from_dict", saved)
+	inventory = state.get("inventory")
+	make("papinha", ["potato", "zucchini"])
+	check(ups.size() == 1, "o título não repete depois de salvar e abrir")
+	events.recipe_title_up.disconnect(heard)
+
+
+func book() -> Control:
+	return node("RecipeBookScreen")
+
+
 func test_ui() -> void:
 	reset()
-	day(5)
-	for i in 6:
-		make("papinha", ["carrot", "corn"], 3, true)
-	make("papinha", ["pumpkin", "corn"])
-	state.call("talk_to", "bloblo")
-	inventory.call("add", "carrot", 4)
-	inventory.call("add", "corn", 5)
-	inventory.call("add", "potato", 2)
-	inventory.call("add", "egg", 2)
+	Fill.setup(state)
+	inventory = state.get("inventory")
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	await pause(0.6)
 	clear_modals()
 	load("res://scripts/ui/pet_notebook.gd").call("open", "recipes")
 	await pause(0.5)
-	check(node("RecipeBookScreen") != null and node("ChefCard") != null, "Livro em tela própria")
+	check(book() != null, "o caderno abre o Livro")
 	check(bool(main.call("hud_hidden")) and not bool(main.call("minigame_running")), "o livro cobre o HUD sem virar minijogo")
-	check(node("BookTitle") != null, "pílula do título no lugar da placa")
-	check(node("NotebookTab_resources") == null, "sem as abas do caderninho")
-	check(node("BookPot") == null and node("BookIngredients") == null, "sem Panela e sem barra de ingredientes")
-	var dish := node("BookDish_dish_papinha_cenoura+milho")
-	check(dish != null and bool(dish.get_meta("known")) and bool(dish.get_meta("can")), "prato feito e que dá para fazer")
-	await shot("01_livro")
-	await touch("BookFilter_new")
-	check(node("BookDish_dish_papinha_cenoura+milho") == null, "filtro Novas esconde os pratos já feitos")
-	await touch("BookFilter_all")
-	await touch("BookType_sopinha")
-	check(bool(node("BookType_sopinha").get_meta("selected")) and node("BookDish_dish_papinha_cenoura+milho") == null, "aba troca o tipo")
+	if book() == null:
+		return
+	var tabs: Control = book().find_child("KitchenTabs", true, false)
+	check(tabs.find_children("*", "Button", false, false).size() == 5, "a mesma barra da cozinha")
 	await touch("BookType_papinha")
-	await touch("BookDish_dish_papinha_cenoura+milho")
-	check(node("BookDishSheet") != null, "toque abre o painel do prato")
+	check((node("TotalMade") as Label).text == str(load("res://scripts/ui/recipe_book/book_model.gd").call("total", "papinha")), "quantas papinhas já fez")
+	check((node("Title_3").find_child("TitleLine", true, false) as Label).text == "29 receitas", "o título de agora diz quantas receitas tem")
+	check((node("Title_4").find_child("TitleLine", true, false) as Label).text == "Falta só 1!", "o próximo diz quanto falta")
+	check(node("Best_5") != null, "as cinco melhores")
+	await shot("01_abertura")
+	await touch("BookSeeAll")
+	var spread: Object = book().get("pages").get("spread")
+	check(int(book().get("at")) == 1 and (spread.get("cells") as Dictionary).size() == 24, "Ver todas: 24 pratos na folha (%d)" % (spread.get("cells") as Dictionary).size())
+	await touch("BookNext")
+	check(int(book().get("at")) == 2, "a seta vira a folha")
+	await touch("BookIng_ovo")
+	spread = book().get("pages").get("spread")
+	check(book().get("items") == ["ovo"] and (spread.get("cells") as Dictionary).keys().all(func(id: String) -> bool: return "ovo" in id), "o ingrediente filtra")
+	var known := ""
+	var hidden := ""
+	for id: String in spread.get("cells"):
+		if bool(spread.get("cells")[id].get_meta("known")): known = id
+		elif hidden == "": hidden = id
+	check(known != "" and hidden != "", "a folha tem feitos e a lápis")
+	await touch(str(spread.get("cells")[hidden].name))
+	check((node("BookDishName") as Label).text == "Que prato é esse?" and node("BookInvent") != null and node("BookQueue") == null, "o que falta não entrega a receita")
+	await touch("BookBack")
+	check(str(book().get("dish_id")) == "" and book().get("items") == ["ovo"], "voltar devolve a folha do filtro")
+	await touch(str(book().get("pages").get("spread").get("cells")[known].name))
+	var made: int = (load("res://scripts/ui/recipe_book/book_model.gd").call("find", known) as Dictionary).made
+	var queue: int = state.call("station", "stove").queue.size()
+	await touch("BookQueue")
+	check(state.call("station", "stove").queue.size() == queue + 1, "Cozinhar põe no fogão")
+	check((node("BookDishMade") as Label).text == "Feita %d vezes" % (made + 1), "e a conta anda na página")
 	await shot("03_receita")
 	await touch("BookCookTogether")
 	await pause(1.0)
@@ -359,12 +413,33 @@ func test_ui() -> void:
 	check(together != null, "da página da receita ao Cozinhar junto")
 	if together != null:
 		together.call("cancel")
-	main.call("show_screen", &"pet")
-	load("res://scripts/ui/pet_notebook.gd").call("open", "recipes")
+	await pause(0.4)
+	# Pela cozinha: ela fica por baixo, e o botão de baixo volta para ela.
+	var kitchen: Node = load("res://scripts/ui/cook_panel.gd").call("current")
+	check(kitchen != null, "o Junto abriu a cozinha")
+	if kitchen != null:
+		await touch("BookTab")
+		await pause(0.4)
+		check(book() != null and not (kitchen as Control).visible, "o Livro cobre a cozinha")
+		Fill.make(state, "mingau", ["arroz", "banana"], 1, 1)
+		events.state_changed.emit()
+		await pause(0.4)
+		var shown: int = state.call("recipe_shown", "mingau")
+		check(shown == 2, "prato de outro tipo espera a visita dele (%d)" % shown)
+		await touch("BookType_mingau")
+		check(int(state.call("recipe_shown", "mingau")) == 3, "a visita mostra o prato novo uma vez só")
+		(book().find_child("InventHalf", true, false) as Button).pressed.emit()
+		await pause(0.5)
+		check(book() == null and (kitchen as Control).visible and bool(kitchen.get("invent_mode")), "Inventar volta à cozinha, já na panela")
+		await touch("BookTab")
+		await pause(0.3)
+		(book().find_child("CloseButton", true, false) as Button).pressed.emit()
+		await pause(0.5)
+		check(book() == null and load("res://scripts/ui/cook_panel.gd").call("current") == null, "Sair fecha os dois")
+		check(not bool(main.call("hud_hidden")) and (main.get_node("Layout/Screens") as Control).visible, "e devolve o jogo")
+	load("res://scripts/ui/pet_notebook.gd").call("open", "recipes:secrets")
 	await pause(0.5)
-	await touch("BookSecret")
-	check(node("BookSecret_curau_do_tiro") != null, "toque na faixa abre as receitas secretas")
-	await shot("04_segredos")
+	check(book() != null, "abre pelas receitas secretas")
 	(load("res://scripts/ui/recipe_book_panel.gd") as GDScript).call("close_current", true)
 	await pause()
 	clear_modals()
@@ -403,6 +478,7 @@ func _run() -> void:
 		test_secrets()
 		test_ingredient_sources()
 		test_wish()
+		test_titles()
 	await test_ui()
 	print("RECIPE BOOK TEST: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(int(failures > 0))

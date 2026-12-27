@@ -157,6 +157,7 @@ func _ready() -> void:
 	_build_tasks_badge()
 	_refresh_guide()
 	Events.moment_gained.connect(_on_moment_gained)
+	Events.recipe_title_up.connect(_recipe_title_notice)
 	var row2_timer := Timer.new()
 	row2_timer.wait_time = 0.2
 	row2_timer.autostart = true
@@ -422,6 +423,8 @@ func notice_bottom(height: float) -> float:
 			limit = minf(limit, room.farm_hands().screen_top() - 6.0)
 	if PenScreen.current() != null:
 		limit = minf(limit, PenScreen.current().notice_limit())
+	if RecipeBookPanel.current() != null:
+		return RecipeBookPanel.current().notice_line()
 	var kitchen := CookPanel.current() as KitchenPanel
 	if kitchen != null:
 		return kitchen.notice_line()  # sobre a fileira de tipos: a fila e o cartão da receita ficam à vista
@@ -1006,6 +1009,15 @@ func _chef_notice(level: int) -> void:
 		ActionTray.close_current(true)
 		CookPanel.close_current(true)
 		RecipeBookUi.open_kitchen("skills"), {"tag": "Cozinheiro %d" % (level + 1), "btn_text": "Ver"})
+
+
+## Título novo num tipo de prato: a festa é no Livro. Com ele aberto, não precisa de aviso.
+func _recipe_title_notice(type_id: String, level: int) -> void:
+	if RecipeBookPanel.current() != null:
+		return
+	_notice.notify("gold", "%s %s!" % [RecipeTitles.names()[level - 1], RecipeTitles.of(type_id).of], BookSpread.bowl_art(type_id, level),
+		func() -> void: RecipeBookUi.open(type_id), {"tag": "Título novo", "btn_text": "Ver"})
+
 
 func _on_moment_gained(pillar: String, _source: String) -> void:
 	if not Database.growth.pillars.has(pillar): return

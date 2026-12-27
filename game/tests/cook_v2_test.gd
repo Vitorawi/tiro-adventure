@@ -94,7 +94,6 @@ func _run() -> void:
 			(main.get(member) as CanvasLayer).hide()
 		main.set("_modal_queue", [] as Array[Callable])
 		var size := Vector2i(root.get_visible_rect().size.round())
-		await _audit_book_tabs("%dx%d" % [size.x, size.y])
 		main.queue_free()
 		await frames(3)
 	print("COOK V2: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
@@ -136,16 +135,3 @@ func _audit_tabs(label: String, pattern: String, scroll_name: String, root_node:
 			tab_steps[width] = step
 		if cards.size() >= 5:
 			check(absf(float(tab_steps[width]) - step) < 0.6, "%s: passo %.1f diferente do das outras telas (%.1f)" % [label, step, tab_steps[width]])
-
-
-## O Livro de receitas usa a mesma fileira.
-func _audit_book_tabs(label: String) -> void:
-	var book: Script = load("res://scripts/ui/recipe_book_panel.gd")
-	book.call("open", "")
-	await frames(4)
-	var screen := main.find_child("RecipeBookScreen", true, false) as Control
-	check(screen != null, "%s: livro abre" % label)
-	if screen != null:
-		_audit_tabs(label + " livro", "BookType_*", "BookTypes", screen)
-	book.call("close_current", true)
-	await frames(3)

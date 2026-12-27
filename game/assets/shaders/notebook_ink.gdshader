@@ -8,6 +8,8 @@ uniform float faint = 1.0; // força do lápis
 uniform vec4 window = vec4(-9.0, -9.0, 9.0, 9.0); // pedaço à vista (UV): as beiradas somem no papel
 uniform vec2 soft = vec2(0.03); // largura do esfumado (UV)
 uniform float cols = 1.0; // quadros lado a lado na textura (fita de animação)
+uniform sampler2D marks : filter_linear, repeat_disable; // branco onde já está pintado (ingrediente conhecido de um prato)
+uniform bool marked = false;
 uniform bool solid = false; // desenho sem transparência (cena da página): não tem contorno para procurar
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -65,6 +67,8 @@ void fragment() {
 		else if (turn > 0.5) at = vec2(1.0 - at.x, at.y);
 		wet = clamp((part * 1.09 - textureLod(brush, at, 0.0).r) / 0.09, 0.0, 1.0);
 	}
+
+	if (marked) wet = max(wet, textureLod(marks, UV, 0.0).r);
 
 	float alpha = mix(ink, base.a, wet);
 	vec3 color = mix(INK * ink, base.rgb * base.a, wet) / max(alpha, 0.001);

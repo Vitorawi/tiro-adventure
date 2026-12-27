@@ -1,5 +1,65 @@
 {
   "open_chapter": 8,
+  "titles": {
+    "names": ["Aprendiz", "Ajudante", "Cozinheiro", "Chef", "Mestre"],
+    "types": {
+      "papinha": {
+        "name": "Papinhas",
+        "of": "das papinhas",
+        "made": "feitas",
+        "goals": [1, 5, 15, 30, 60],
+        "gifts": {
+          "4": "purezinho_real",
+          "5": "creminho_dourado"
+        },
+        "juice": ["ffbe55", "ef8519"]
+      },
+      "petisco": {
+        "name": "Petiscos",
+        "of": "dos petiscos",
+        "made": "feitos",
+        "goals": [1, 5, 12, 25, 50],
+        "gifts": {
+          "4": "tesourinho",
+          "5": "arco_iris"
+        },
+        "juice": ["e2a35b", "b5662a"]
+      },
+      "sopinha": {
+        "name": "Sopinhas",
+        "of": "das sopinhas",
+        "made": "feitas",
+        "goals": [1, 5, 12, 25, 50],
+        "gifts": {
+          "4": "banquete_da_vovo",
+          "5": "moqueca_da_lagoa"
+        },
+        "juice": ["b3d65f", "719f2c"]
+      },
+      "biscoito": {
+        "name": "Biscoitos",
+        "of": "dos biscoitos",
+        "made": "feitos",
+        "goals": [1, 4, 10, 18, 30],
+        "gifts": {
+          "4": "sonho_do_tiro",
+          "5": "biscoito_da_sorte"
+        },
+        "juice": ["ffd872", "dd9a2b"]
+      },
+      "mingau": {
+        "name": "Mingaus",
+        "of": "dos mingaus",
+        "made": "feitos",
+        "goals": [1, 4, 10, 18, 30],
+        "gifts": {
+          "4": "nuvem_doce",
+          "5": "mingau_encantado"
+        },
+        "juice": ["a9d6f8", "4a90d8"]
+      }
+    }
+  },
   "mastery": [
     {
       "name": "Nova",
