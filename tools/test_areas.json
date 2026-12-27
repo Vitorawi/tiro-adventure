@@ -1211,8 +1211,7 @@
         "game/tests/world_pin_test.gd",
         "game/tests/home_tabs_test.gd",
         "game/tests/lake_game_test.gd",
-        "game/tests/fishing_tutorial_test.gd",
-        "tools/build_farm_island.py"
+        "game/tests/fishing_tutorial_test.gd"
       ],
       "tests": [
         "farm_view_test",
