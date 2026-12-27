@@ -18,12 +18,7 @@ UI = ROOT / "game/assets/sprites/ui"
 RAW = Path(sys.argv[1])
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 art = {}
-# O desenho de cada coleção: começa a lápis e ganha cor com os pratos.
-COVERS = {
-    "cenoura": "i_cenoura.png", "ovo": "i_ovo.png", "peixe": "i_peixe.png", "abobora": "i_abobora.png",
-    "frutas": "i_maca.png", "invencao": "kitchen/tab_invent.png", "secreta": "missions/note.png",
-    **{t: f"recipe_book/rb_bowl_{t}.png" for t in ("papinha", "petisco", "sopinha", "biscoito", "mingau")},
-}
+KINDS = ("papinha", "petisco", "sopinha", "biscoito", "mingau")
 
 
 def put(name, image, quality=88):
@@ -72,13 +67,31 @@ def cookbook():
     leaf = sheet.crop((772, 168, 1392, 702))
     put("leaf", leaf.resize((440, 380), Image.LANCZOS), 82)
     put("leaf_l", leaf.transpose(Image.FLIP_LEFT_RIGHT).resize((440, 380), Image.LANCZOS), 82)
-    cells = ((10, 254), (280, 516), (520, 764), (768, 1008), (1016, 1308), (1300, 1530))
-    for name, (left, right) in zip(("crocante", "docinho", "cremoso", "fresquinho", "mar", "medalha"), cells):
-        put("s_" + name, fit(tight(sheet.crop((left, 880, right, 1180))), 130))
+    medal = fit(tight(sheet.crop((1306, 880, 1530, 1180))), 230)
+    put("s_medalha", medal)
+    put("u_medalha", pencil(medal), 70)
+
+
+def bowls():
+    """As tigelas de cada tipo, da simples à do mestre: todas na mesma moldura, apoiadas na mesma linha."""
+    sheet = Image.open(HERE.parent / "fonte/tigelas_mestre.webp").convert("RGBA")
+    rows, columns = (0, 410, 785, 1165, 1555, 2000), (0, 365, 795, 1200, 1600)
+    for r, kind in enumerate(KINDS):
+        plain = tight(Image.open(UI / f"recipe_book/rb_bowl_{kind}.png"))
+        steps = [plain.resize((315, round(plain.height * 315 / plain.width)), Image.LANCZOS)]
+        steps += [tight(sheet.crop((columns[c], rows[r], columns[c + 1], rows[r + 1]))) for c in range(4)]
+        for s, image in enumerate(steps):
+            frame = Image.new("RGBA", (420, 360))
+            image.thumbnail((420, 360), Image.LANCZOS)
+            frame.alpha_composite(image, ((420 - image.width) // 2, 360 - image.height))
+            frame = frame.resize((308, 264), Image.LANCZOS)
+            put(f"e_{kind}_{s}", frame)
+            put(f"v_{kind}_{s}", pencil(frame), 70)
 
 
 def main():
     cookbook()
+    bowls()
     dishes = pratos.catalog()
     for dish in dishes:
         image, mask = pratos.compose(dish["type"], dish["items"])
@@ -95,10 +108,7 @@ def main():
     for path in sorted(RAW.glob("i_*.png")):
         image = tight(Image.open(path))
         put(path.stem, fit(image, 112))
-    for name, source in COVERS.items():
-        image = fit(tight(Image.open(RAW / source if source.startswith("i_") else UI / source)), 230)
-        put("c_" + name, image)
-        put("u_" + name, pencil(image), 70)
+        put("u_" + path.stem[2:], pencil(fit(image, 112)), 70)
     simple = {
         "bg": ("cook_together/v3/kitchen.png", 0), "box": ("horta/box2.png", 0), "bar": ("home/home_tabbar.png", 0),
         "tab": ("recipe_book/rb_tab.png", 0),
