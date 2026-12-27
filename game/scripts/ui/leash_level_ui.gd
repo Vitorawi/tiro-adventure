@@ -1,5 +1,5 @@
 extends RefCounted
-## Níveis do Passear junto na interface: medalhão (bronze 1-3, prata 4-6, ouro 7-9, estrela no 10), painel "Níveis — <caminho>"
+## Níveis do Passear junto na interface: a patinha do nível (bronze 1-3, prata 4-6, ouro 7-9, com coroa no 10; creme = ainda falta), painel "Níveis — <caminho>"
 ## (agora o detalhe do caminho em `WalkBox`) e a faixa de início do passeio.
 ## Só monta; as regras e os números moram em `leash.json` e no `GameState` (`leash_level*`). Sem `class_name`: carregue com preload.
 
@@ -9,9 +9,13 @@ const GOLD := Color("f2c14e")
 const STAR := Color("ffd84a")
 const INK := Color("5a3a1e")
 const ROW_H := 58.0
+const PAWS := "res://assets/sprites/ui/walks/level_%d.png"  # faixas 0 a 3 e, no 4, a que ainda falta
+const MISSING := 4
+
+static var _paws := {}
 
 
-## Faixa de cor do nível: 0 bronze, 1 prata, 2 ouro, 3 estrela (nível 10).
+## Faixa de cor do nível: 0 bronze, 1 prata, 2 ouro, 3 coroa (nível 10).
 static func band(level: int) -> int:
 	var edges: Array = Database.leash.get("texts", {}).get("level_bands", [1, 4, 7, 10])
 	var result := 0
@@ -25,9 +29,9 @@ static func band_color(level: int) -> Color:
 	return [BRONZE, SILVER, GOLD, STAR][band(level)]
 
 
-## Medalhão: disco com o número (a estrela de 5 pontas no nível 10). `px` = diâmetro desenhado; o controle tem pelo menos 44 de lado.
-## Com `on_tap` vira botão (toque no disco).
-static func medal(level: int, px: float, node_name: String = "LevelMedal", on_tap: Callable = Callable()) -> Control:
+## Patinha com o número do nível. `px` = largura desenhada; o controle tem pelo menos 44 de lado quando é tocável.
+## Com `on_tap` vira botão; `missing` = nível que ainda falta (creme).
+static func medal(level: int, px: float, node_name: String = "LevelMedal", on_tap: Callable = Callable(), missing: bool = false) -> Control:
 	var side := maxf(px, 44.0) if on_tap.is_valid() else px
 	var node := Control.new()
 	node.name = node_name
@@ -36,7 +40,7 @@ static func medal(level: int, px: float, node_name: String = "LevelMedal", on_ta
 	node.set_meta("level", level)
 	node.set_meta("band", band(level))
 	node.mouse_filter = Control.MOUSE_FILTER_STOP if on_tap.is_valid() else Control.MOUSE_FILTER_IGNORE
-	node.draw.connect(func() -> void: _draw_medal(node, level, px))
+	node.draw.connect(func() -> void: _draw_medal(node, level, px, Vector2(-1.0, -1.0), missing))
 	if on_tap.is_valid():
 		node.gui_input.connect(func(event: InputEvent) -> void:
 			var click := event as InputEventMouseButton
@@ -48,32 +52,25 @@ static func medal(level: int, px: float, node_name: String = "LevelMedal", on_ta
 	return node
 
 
-static func _draw_medal(node: Control, level: int, px: float, at_center: Vector2 = Vector2(-1.0, -1.0)) -> void:
+static func _draw_medal(node: Control, level: int, px: float, at_center: Vector2 = Vector2(-1.0, -1.0), missing: bool = false) -> void:
 	var center := node.size * 0.5 if at_center.x < 0.0 else at_center
-	var r := px * 0.5
-	var color := band_color(level)
-	if band(level) == 3:
-		# Estrela: pontas atrás do disco.
-		var points := PackedVector2Array()
-		for n in 10:
-			var angle := -PI * 0.5 + TAU * float(n) / 10.0
-			points.append(center + Vector2(cos(angle), sin(angle)) * (r * (1.18 if n % 2 == 0 else 0.84)))
-		node.draw_colored_polygon(points, INK)
-		var inner := PackedVector2Array()
-		for p: Vector2 in points:
-			inner.append(center + (p - center) * 0.88)
-		node.draw_colored_polygon(inner, color)
-	else:
-		node.draw_circle(center, r, INK)
-		node.draw_circle(center, r - px * 0.07, color)
-		node.draw_arc(center, r - px * 0.2, 0.0, TAU, 24, color.lightened(0.35), maxf(1.0, px * 0.05), true)
+	var kind := MISSING if missing else band(level)
+	if not _paws.has(kind):
+		_paws[kind] = load(PAWS % kind)
+	var art := _paws[kind] as Texture2D
+	var foot := center.y + px * 0.462  # o pé fica no mesmo lugar em todas; a coroa do 10 sobe
+	var tall := px * art.get_height() / art.get_width()
+	node.draw_texture_rect(art, Rect2(center.x - px * 0.5, foot - tall, px, tall), false)
 	var font: Font = HomeUi.theme(18).default_font
-	var size_px := int(px * (0.42 if level >= 10 else 0.5))
+	var size_px := maxi(11, roundi(px * (0.4 if level >= 10 else 0.46)))
 	var text := str(level)
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	var at := Vector2(center.x - width * 0.5, center.y + size_px * 0.36)
-	node.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(1, 1, 1, 0.85))
-	node.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
+	var at := Vector2(center.x - width * 0.5, foot - px * 0.3 + size_px * 0.35)
+	if missing:
+		node.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color("6b4526"))
+		return
+	node.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, maxi(4, roundi(px * 0.14)), INK)
+	node.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color.WHITE)
 
 
 # --- O que muda em cada nível (tirado da tabela do leash.json) -------------------------------------------------------

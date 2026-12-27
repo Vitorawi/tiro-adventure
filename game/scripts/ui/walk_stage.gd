@@ -114,10 +114,10 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func setup(area: Rect2) -> void:
+func setup(area: Rect2, corner: float) -> void:
 	position = area.position
 	size = area.size
-	_back = Backdrop.new(size, 15.0)
+	_back = Backdrop.new(size, corner)
 	var rect := ColorRect.new()
 	rect.name = "Scene"
 	rect.size = size

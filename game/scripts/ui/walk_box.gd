@@ -1,6 +1,6 @@
 class_name WalkBox
 extends Control
-## Menu de passeios: a caixa de madeira (a mesma de sementes e de brincar) sobe por cima da Praça, sem escurecer.
+## Menu de passeios: uma caixa de madeira bem redonda sobe por cima da Praça, sem escurecer.
 ## Em cima, o lugar escolhido com a Laís e o Tiro correndo; no meio, os dez níveis e os botões (os mesmos da cozinha);
 ## embaixo, os nove passeios de uma vez, cada um com o Tiro correndo lá, e a barra Treinar · Diário · Sair no lugar das
 ## abas. Tocar num cartão só troca o palco: quem começa o passeio é o botão.
@@ -9,20 +9,24 @@ extends Control
 
 const LevelUi := preload("res://scripts/ui/leash_level_ui.gd")
 const WIDTH := 352.0
-const HEIGHT := 518.0
+const HEIGHT := 530.0             # o tamanho do desenho da caixa (BOX em tools/passeios_menu_art.py)
 const BAR := 78.0                 # a barra de baixo, no lugar das abas
-const SIDE := 12.0
+const SIDE := 20.0
 const INNER := WIDTH - SIDE * 2.0
 const SLOP := 12.0
 const PULL := 60.0                # puxou isto para baixo: fecha
 const KEY := "walk_box"
 const TITLE := "Vamos passear?"
-const STAGE := Rect2(SIDE, 24, INNER, 140)
-const INFO := Rect2(SIDE, 170, INNER, 72)
-const ACTIONS := Rect2(SIDE, 249, INNER, 48)
-const GRID_Y := 305.0
-const CARD := Vector2(104, 62)
-const CARD_GAP := Vector2(8, 7)
+const STAGE := Rect2(SIDE, 26, INNER, 127)
+const STAGE_ROUND := 24.0
+const INFO := Rect2(SIDE, 161, INNER, 83)
+const ACTIONS := Rect2(SIDE, 253, INNER, 48)
+const GRID_Y := 311.0
+const CARD := Vector2(98, 60)
+const CARD_GAP := Vector2(9, 7)
+const CARD_ROUND := 20
+const TRACK_Y := 30.0             # meio da régua dos níveis, dentro do balão
+const LINE_Y := 50.0              # a linha de baixo da régua
 const CARD_SPEED := 30.0          # px por segundo que o chão passa nos cartões
 const CARD_STRIDE := 25.0
 const LEVELS := 10
@@ -31,6 +35,7 @@ const SOFT := CookV2.INK_SOFT
 const NONE := Color(0, 0, 0, 0)
 const HONEY := Color8(246, 190, 70)
 const TRACK_OFF := Color8(222, 200, 164)
+const TRACK_EDGE := Color8(122, 74, 38)
 
 static var _current: WalkBox
 
@@ -153,10 +158,10 @@ func _build() -> void:
 	_box.position = Vector2(0, 30)
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_box)
-	PlayBox.wood(_box)
+	SeedBox.pic(_box, load("res://assets/sprites/ui/walks/box.webp") as Texture2D, Rect2(0, 0, WIDTH, HEIGHT), "Wood")
 	_stage = WalkStage.new()
 	_box.add_child(_stage)
-	_stage.setup(STAGE)
+	_stage.setup(STAGE, STAGE_ROUND)
 	_over = _layer("StageNotes", STAGE)
 	_info = _layer("WalkInfo", INFO)
 	_acts = _layer("WalkActions", ACTIONS)
@@ -317,21 +322,21 @@ func _baggage_here() -> bool:
 
 func _fill_over(reason: String, out: bool) -> void:
 	var data := GameState.walk_def(selected)
-	var title := HomeUi.text(_over, str(data.get("name", "")), Rect2(12, 6, INNER - 74.0, 28), 20, Color.WHITE, Color("5c3216"), 7, "WalkName")
+	var title := HomeUi.text(_over, str(data.get("name", "")), Rect2(17, 8, INNER - 84.0, 28), 20, Color.WHITE, Color("5c3216"), 7, "WalkName")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_ink(title, reason != "")
-	var time := chip(_over, Vector2(10, 36), clock_icon(), TimeText.short(int(data.get("seconds", 0))), "neutral", "WalkMinutes")
-	chip(_over, Vector2(14.0 + time.size.x, 36), Database.need_icon("energy"), str(int(data.get("energy", 0))), "neutral", "WalkEnergy")
+	var time := chip(_over, Vector2(15, 38), clock_icon(), TimeText.short(int(data.get("seconds", 0))), "neutral", "WalkMinutes")
+	chip(_over, Vector2(19.0 + time.size.x, 38), Database.need_icon("energy"), str(int(data.get("energy", 0))), "neutral", "WalkEnergy")
 	if reason != "":
-		Padlock.put(_over, Vector2(INNER - 32.0, 32), 40.0).alive = true
+		Padlock.put(_over, Vector2(INNER - 36.0, 34), 40.0).alive = true
 		return
 	if has_leash(selected):
 		var level := GameState.leash_level(selected)
-		var medal: Control = LevelUi.medal(level, 44.0, "LevelMedal_" + selected)
-		medal.position = Vector2(INNER - 54.0, 9)
+		var medal: Control = LevelUi.medal(level, 50.0, "LevelMedal_" + selected)
+		medal.position = Vector2(INNER - 62.0, 8)
 		medal.pivot_offset = medal.size / 2.0
 		_over.add_child(medal)
-		var best := paws(_over, Vector2(10, STAGE.size.y - 26.0), int(GameState.park.leash_best.get(selected, 0)), 18.0, "LeashBest_" + selected, 1.0)
+		var best := paws(_over, Vector2(16, STAGE.size.y - 28.0), int(GameState.park.leash_best.get(selected, 0)), 18.0, "LeashBest_" + selected, 1.0)
 		best.visible = GameState.progress.stat("leash_walk:" + selected) > 0
 		if not out:
 			_buddy_button()
@@ -343,7 +348,7 @@ func _buddy_button() -> void:
 	if ids.is_empty():
 		return
 	var chosen := WalksUi.chosen_buddy()
-	var button := _plain("LeashBuddy", Rect2(INNER - 56.0, 62, 48, 48), _next_buddy)
+	var button := _plain("LeashBuddy", Rect2(INNER - 61.0, 64, 48, 48), _next_buddy)
 	button.set_meta("chosen", chosen)
 	_over.add_child(button)
 	var disc := Panel.new()
@@ -374,61 +379,59 @@ func _next_buddy() -> void:
 
 # --- Níveis, espera e caminhos fechados ------------------------------------------------
 
+## O balão creme das falas, com a beira marrom e a sombrinha.
 func _paper() -> void:
-	var card := Panel.new()
+	const PAD := SpeakerStrip.BALLOON_PAD
+	var card := NinePatchRect.new()
 	card.name = "Paper"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override("panel", SeedBox._pill(SeedBox.CREAM, 15, Color("d9b07a"), 2))
-	card.size = INFO.size
+	card.texture = HomeUi.tex("nova_strip")
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		card.set_patch_margin(side, SpeakerStrip.BALLOON_MARGIN)
+	card.position = -Vector2.ONE * PAD
+	card.size = (INFO.size + Vector2.ONE * PAD * 2.0) * 3.0
+	card.scale = Vector2.ONE / 3.0
 	_info.add_child(card)
 
 
-## Os dez níveis de uma vez: feitos coloridos, o de agora maior e os que faltam a lápis; embaixo, uma linha só.
+## Os dez níveis de uma vez, uma patinha em cada: feitas coloridas, a de agora maior e as que faltam em creme, presas numa
+## régua que enche até a de agora; embaixo, uma linha só.
 func _fill_levels() -> void:
 	_paper()
 	var level := GameState.leash_level(selected)
-	var path := ShopV2.plain(_info, "LevelTrack_" + selected, Rect2(0, 0, INNER, 44))
+	var path := ShopV2.plain(_info, "LevelTrack_" + selected, Rect2(0, 0, INNER, 54))
 	path.set_meta("level", level)
-	var gap := (INNER - 24.0) / LEVELS
+	var gap := (INNER - 28.0) / LEVELS
 	path.draw.connect(func() -> void:
-		var from := Vector2(12.0 + gap * 0.5, 23)
-		path.draw_line(from, from + Vector2(gap * (LEVELS - 1), 0), TRACK_OFF, 6.0, true)
-		path.draw_line(from, from + Vector2(gap * (level - 1), 0), HONEY, 6.0, true))
+		var rail := Rect2(14.0 + gap * 0.5, TRACK_Y - 6.0, gap * (LEVELS - 1), 13)
+		path.draw_style_box(SeedBox._pill(TRACK_OFF, 7, TRACK_EDGE, 2), rail)
+		rail.size.x *= (level - 1.0) / (LEVELS - 1)
+		if level > 1:
+			path.draw_style_box(SeedBox._pill(HONEY, 7, TRACK_EDGE, 2), rail))
+	var now: Button
 	for n in range(1, LEVELS + 1):
 		var state := "done" if n < level else ("current" if n == level else "next")
-		var button := _plain("Level_%d" % n, Rect2(12.0 + gap * (n - 1), 1, gap, 44), _tap_level.bind(n))
+		var button := _plain("Level_%d" % n, Rect2(14.0 + gap * (n - 1), 8, gap, 46), _tap_level.bind(n))
 		button.set_meta("state", state)
 		button.set_meta("selected", n == level_shown)
 		path.add_child(button)
-		var px := 34.0 if state == "current" else 23.0
-		if state == "next":
-			_pencil_level(button, n, px)
-		else:
-			var medal: Control = LevelUi.medal(n, px, "Medal")
-			medal.position = Vector2(gap, 44.0) / 2.0 - Vector2(px, px) / 2.0
-			medal.pivot_offset = Vector2(px, px) / 2.0
-			button.add_child(medal)
-			if state == "current" and not Motion.reduced and is_inside_tree():
+		var px := 42.0 if state == "current" else (32.0 if n == level_shown else 27.0)
+		var medal: Control = LevelUi.medal(n, px, "Medal", Callable(), state == "next")
+		medal.position = Vector2(gap / 2.0, TRACK_Y - 8.0) - Vector2(px, px) / 2.0
+		medal.pivot_offset = Vector2(px, px) / 2.0
+		button.add_child(medal)
+		if state == "current":
+			now = button
+			if not Motion.reduced and is_inside_tree():
 				var pulse := medal.create_tween().set_loops()
-				pulse.tween_property(medal, "scale", Vector2.ONE * 1.1, 0.55).set_trans(Tween.TRANS_SINE)
+				pulse.tween_property(medal, "scale", Vector2.ONE * 1.08, 0.55).set_trans(Tween.TRANS_SINE)
 				pulse.tween_property(medal, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE)
+	now.move_to_front()  # a maior passa um pouco por cima das vizinhas
 	_level_line(level)
 
 
-## Nível que falta: a lápis, com um presentinho quando ele dá um achado além das moedas.
-func _pencil_level(button: Control, n: int, px: float) -> void:
-	var picked := n == level_shown
-	var disc := Panel.new()
-	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	disc.add_theme_stylebox_override("panel", SeedBox._pill(Color("fff6e0"), int(px), HONEY if picked else Color("b39a7c"), 3 if picked else 2))
-	disc.size = Vector2(px, px)
-	disc.position = (button.size - disc.size) / 2.0
-	button.add_child(disc)
-	HomeUi.text(button, str(n), Rect2(disc.position, disc.size), 13, Color("8d7358"))
-
-
 func _level_line(level: int) -> void:
-	var line := Rect2(12, 43, INNER - 24.0, 26)
+	var line := Rect2(16, LINE_Y, INNER - 32.0, 26)
 	if _said != "":
 		lbl(_info, _said, line, 14, "LeashBuddyText", INK, HORIZONTAL_ALIGNMENT_CENTER, 1, 12)
 		return
@@ -439,25 +442,25 @@ func _level_line(level: int) -> void:
 			var combo := int(record.get("combo", 0))
 			var half := line.size.x / 2.0
 			lbl(_info, "Recorde %d" % int(record.score), Rect2(line.position, Vector2(half - 6.0, 26)), 14, "LevelRecord", INK, HORIZONTAL_ALIGNMENT_RIGHT)
-			lbl(_info, "Combo ×%d" % combo, Rect2(line.position.x + half + 6.0, 43, half - 6.0, 26), 14, "LevelCombo", INK)
+			lbl(_info, "Combo ×%d" % combo, Rect2(line.position.x + half + 6.0, LINE_Y, half - 6.0, 26), 14, "LevelCombo", INK)
 			return
 		if level >= LEVELS:
 			lbl(_info, str(Database.leash.texts.get("level_max", "Mestre do caminho!")), line, 15, "LevelHow", INK, HORIZONTAL_ALIGNMENT_CENTER)
 			return
 		n = level + 1
-		var how := ShopV2.plain(_info, "LevelHow", Rect2(12, 43, 200, 26))
+		var how := ShopV2.plain(_info, "LevelHow", Rect2(16, LINE_Y, 200, 26))
 		how.set_meta("level", n)
 		paws(how, Vector2(0, 3), 3, 19.0, "HowPaws", 1.0)
 		lbl(how, "= nível %d" % n, Rect2(66, 0, 100, 26), 15, "Text", INK)
 		var gift := gift_chips(_info, Vector2.ZERO, selected, n, "LevelGoal_" + selected)
-		gift.position = Vector2(INNER - 12.0 - gift.size.x, 44)
+		gift.position = Vector2(INNER - 16.0 - gift.size.x, LINE_Y)
 		return
-	var right := 12.0
+	var right := 16.0
 	if n > level:
 		var gift := gift_chips(_info, Vector2.ZERO, selected, n, "LevelGift")
-		gift.position = Vector2(INNER - 12.0 - gift.size.x, 44)
+		gift.position = Vector2(INNER - 16.0 - gift.size.x, LINE_Y)
 		right += gift.size.x + 6.0
-	lbl(_info, "Nível %d: %s" % [n, level_text(selected, n)], Rect2(12, 43, INNER - 12.0 - right, 26), 14, "LevelChange_%d" % n, INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
+	lbl(_info, "Nível %d: %s" % [n, level_text(selected, n)], Rect2(16, LINE_Y, INNER - 16.0 - right, 26), 14, "LevelChange_%d" % n, INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 12)
 
 
 ## O que muda naquele nível, em poucas palavras.
@@ -481,17 +484,17 @@ func _tap_level(n: int) -> void:
 ## Caminho em que o Tiro vai sozinho: o que ele pode trazer.
 func _fill_alone() -> void:
 	_paper()
-	lbl(_info, "Aqui ele vai sozinho e pode trazer:", Rect2(12, 3, INNER - 24.0, 22), 14, "AloneText", INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_find_row(25.0)
+	lbl(_info, "Aqui ele vai sozinho e pode trazer:", Rect2(16, 9, INNER - 32.0, 22), 14, "AloneText", INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_find_row(32.0)
 
 
 func _find_row(y: float) -> void:
 	var finds := WalksUi._finds(selected)
 	var count := mini(finds.size(), 7)
-	var x := (INNER - count * 44.0 + 4.0) / 2.0
+	var x := (INNER - count * 42.0 + 2.0) / 2.0
 	for i in count:
 		var entry := finds[i]
-		var cell := _plain("Find_" + str(entry.id), Rect2(x + i * 44.0, y, 40, 44), func() -> void:
+		var cell := _plain("Find_" + str(entry.id), Rect2(x + i * 42.0, y, 40, 44), func() -> void:
 			Events.toast_requested.emit(str(entry.name) if bool(entry.have) else "Ele ainda não achou"))
 		_info.add_child(cell)
 		var icon := entry.icon as Texture2D
@@ -507,22 +510,22 @@ func _fill_locked(reason: String) -> void:
 	_paper()
 	var needs: Dictionary = GameState.walk_def(selected).get("requirements", {})
 	if needs.has("courage_level") and GameState.courage_level() < int(needs.courage_level) or needs.has("courage") and GameState.courage() < int(needs.courage):
-		var strip := ShopV2.plain(_info, "CourageStrip", Rect2(6, 4, INNER - 12.0, 66))
-		var bar := CourageUi.bar(INNER - 24.0)
+		var strip := ShopV2.plain(_info, "CourageStrip", Rect2(8, 11, INNER - 16.0, 66))
+		var bar := CourageUi.bar(INNER - 28.0)
 		bar.position = Vector2(6, 2)
 		strip.add_child(bar)
 		return
 	var walks := int((needs.get("stats", {}) as Dictionary).get("walk", 0))
 	if walks > 0 and GameState.progress.stat("walk") < walks:
 		var have := GameState.progress.stat("walk")
-		lbl(_info, "Passeios: %d de %d" % [have, walks], Rect2(12, 7, INNER - 24.0, 24), 16, "WalkCount", INK, HORIZONTAL_ALIGNMENT_CENTER)
-		var bar := ShopV2.plain(_info, "WalkCountBar", Rect2(24, 38, INNER - 48.0, 18))
+		lbl(_info, "Passeios: %d de %d" % [have, walks], Rect2(16, 13, INNER - 32.0, 24), 16, "WalkCount", INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var bar := ShopV2.plain(_info, "WalkCountBar", Rect2(28, 45, INNER - 56.0, 18))
 		bar.draw.connect(func() -> void:
 			bar.draw_style_box(SeedBox._pill(TRACK_OFF, 9, Color("b98a55"), 2), Rect2(Vector2.ZERO, bar.size))
 			bar.draw_style_box(SeedBox._pill(HONEY, 9, Color("b98a55"), 2), Rect2(0, 0, maxf(18.0, bar.size.x * have / walks), bar.size.y)))
 		return
-	lbl(_info, "O que espera ele lá:", Rect2(12, 3, INNER - 24.0, 22), 14, "AloneText", INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_find_row(25.0)
+	lbl(_info, "O que espera ele lá:", Rect2(16, 9, INNER - 32.0, 22), 14, "AloneText", INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_find_row(32.0)
 	_info.set_meta("reason", reason)
 
 
@@ -536,12 +539,12 @@ func _fill_out() -> void:
 	ring.color = HONEY
 	ring.track = TRACK_OFF
 	ring.size = Vector2(58, 58)
-	ring.position = Vector2(62, 7)
+	ring.position = Vector2(58, 14)
 	_info.add_child(ring)
 	_ring = ring
-	SeedBox.pic(_info, clock_icon(), Rect2(78, 23, 26, 26), "Clock")
-	lbl(_info, "Ele volta em", Rect2(136, 7, 160, 22), 14, "WalkOut", SOFT)
-	_time_label = lbl(_info, "", Rect2(136, 27, 160, 38), 26, "WalkTime", INK)
+	SeedBox.pic(_info, clock_icon(), Rect2(74, 30, 26, 26), "Clock")
+	lbl(_info, "Ele volta em", Rect2(132, 14, 160, 22), 14, "WalkOut", SOFT)
+	_time_label = lbl(_info, "", Rect2(132, 34, 160, 38), 26, "WalkTime", INK)
 	_show_time()
 	var armed := GameState.now() < WalksUi._armed_until()
 	button(_acts, "CancelWalk", "Toque de novo" if armed else "Chamar de volta", Rect2(Vector2.ZERO, ACTIONS.size), _call_back, false)
@@ -573,13 +576,13 @@ func _call_back() -> void:
 func _fill_baggage() -> void:
 	_paper()
 	var left: Dictionary = GameState.walk_state.baggage_left()
-	lbl(_info, "Ele voltou! Falta guardar:" if GameState.walk_baggage_error() == "" else "Sem espaço! Falta guardar:", Rect2(12, 6, INNER - 24.0, 22), 15, "BaggageTitle", INK, HORIZONTAL_ALIGNMENT_CENTER)
-	var strip := ShopV2.plain(_info, "BaggageChips", Rect2(0, 38, INNER, 30))
+	lbl(_info, "Ele voltou! Falta guardar:" if GameState.walk_baggage_error() == "" else "Sem espaço! Falta guardar:", Rect2(16, 11, INNER - 32.0, 22), 15, "BaggageTitle", INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var strip := ShopV2.plain(_info, "BaggageChips", Rect2(0, 43, INNER, 30))
 	var x := 0.0
 	for item_id: String in left:
 		var one := chip(strip, Vector2(x, 0), Database.item_icon(item_id), "×%d" % int(left[item_id]), "neutral", "Baggage_" + item_id, 14, 30.0)
 		x += one.size.x + 5.0
-	var shrink := minf(1.0, (INNER - 24.0) / maxf(1.0, x - 5.0))
+	var shrink := minf(1.0, (INNER - 32.0) / maxf(1.0, x - 5.0))
 	strip.scale = Vector2.ONE * shrink
 	strip.position.x = (INNER - (x - 5.0) * shrink) / 2.0
 	var error := GameState.walk_baggage_error()
@@ -709,13 +712,13 @@ func _add_card(id: String, index: int) -> void:
 	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scene.position = Vector2(3, 3)
 	scene.size = CARD - Vector2(6, 6)
-	var view := WalkStage.Backdrop.new(scene.size, 11.0)
+	var view := WalkStage.Backdrop.new(scene.size, CARD_ROUND - 4.0)
 	scene.material = view.paint
 	_scenes[id] = view
 	card.add_child(scene)
 	var dog := SeedBox.pic(card, null, Rect2(CARD.x / 2.0 - 21.0, 9, 42, 34), "Dog")
 	dog.visible = false
-	var title := HomeUi.text(card, str(GameState.walk_def(id).get("short", GameState.walk_def(id).get("name", ""))), Rect2(2, CARD.y - 25.0, CARD.x - 4.0, 22), 15, Color.WHITE, Color("5c3216"), 6, "WalkName")
+	var title := HomeUi.text(card, str(GameState.walk_def(id).get("short", GameState.walk_def(id).get("name", ""))), Rect2(2, CARD.y - 26.0, CARD.x - 4.0, 22), 15, Color.WHITE, Color("5c3216"), 6, "WalkName")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var marks := Control.new()
 	marks.name = "Marks"
@@ -737,7 +740,7 @@ func _dress_card(id: String) -> void:
 	card.set_meta("seal", seal)
 	card.set_meta("selected", on)
 	card.set_meta("reason", reason)
-	(card.get_node("Edge") as Panel).add_theme_stylebox_override("panel", SeedBox._pill(Color("fff3d6"), 14, Color("ffc93f") if on else Color("8a5a30"), 4 if on else 2))
+	(card.get_node("Edge") as Panel).add_theme_stylebox_override("panel", SeedBox._pill(Color("fff3d6"), CARD_ROUND, Color("ffc93f") if on else Color("8a5a30"), 4 if on else 2))
 	(_scenes[id] as WalkStage.Backdrop).paint.set_shader_parameter("pencil", 1.0 if reason != "" else 0.0)
 	(card.get_node("Dog") as Control).visible = reason == "" and not out
 	_ink(card.get_node("WalkName") as Label, reason != "")
@@ -761,8 +764,8 @@ func _dress_card(id: String) -> void:
 		Padlock.put(marks, Vector2(CARD.x / 2.0, 20), 24.0).alive = on
 	else:
 		if has_leash(id):
-			var medal: Control = LevelUi.medal(GameState.leash_level(id), 25.0, "CardLevel")
-			medal.position = Vector2(CARD.x - 31.0, 6)
+			var medal: Control = LevelUi.medal(GameState.leash_level(id), 28.0, "CardLevel")
+			medal.position = Vector2(CARD.x - 35.0, 5)
 			marks.add_child(medal)
 		if not walked:
 			Marks.pin_novelty(marks, Vector2(12, 12), 24.0)
