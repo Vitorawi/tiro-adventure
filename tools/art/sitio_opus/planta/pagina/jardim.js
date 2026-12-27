@@ -1,6 +1,6 @@
 // O jardim de flores do lado da casa: canteiros redondos em roda, o arco, o bebedouro e os insetos.
 const RAMO = { margarida: "r_margarida", tulipa: "r_tulipa", lavanda: "r_lavanda", rosa: "r_calendula", girassol: "girassois", hortensia: "r_hortensia" };
-const POUSOS = RODA.map(([, x, z]) => [x, z]), COLMEIAS = [[-215, -640], [-120, -735]];
+const POUSOS = RODA.map(([, x, z]) => [x, z]), COLMEIAS = [[-320, -760], [-255, -880]];
 for (const [de, x, z, tipo] of RODA) {
   peca(x, z, de, 2, g => {
     const o = new Obra(); desenho(o, "roda", 0, 0, { k: .52, ay: 98, ord: -150, sa: .26 }); const alto = tipo === "girassol", n = alto ? 5 : 7;
@@ -8,11 +8,11 @@ for (const [de, x, z, tipo] of RODA) {
   });
   if (de) peca(x, z, de - 1, de - 1, g => { const o = new Obra(); desenho(o, "roda", 0, 0, { k: .52, ay: 98, ord: -150, sa: .26 }); g.add(o.malha()); }); // o próximo já está cavado, com os brotinhos
 }
-peca(120, -597, 0, 2, g => { const o = new Obra(); desenho(o, "bebedouro", 0, 0, { k: .42, ay: 262 }); g.add(o.malha()); }); // no meio da roda
-peca(118, -392, 0, 2, g => { const o = new Obra(); desenho(o, "arco", 0, 0, { k: .4, ax: .458, ay: 395, vento: .1 }); g.add(o.malha()); }); // a entrada
-peca(0, 0, 1, 2, g => { const o = new Obra(); banco(o, 120, -724); desenho(o, "vasinhos", -30, -345, { k: .4, ay: 170 }); g.add(o.malha()); });
-peca(0, 0, 0, 2, g => [arvore(g, -112, -476, .5, COR.rosa), arvore(g, 405, -505, .62, "#f6dcd8")]);
-peca(0, 0, 1, 2, g => [arvore(g, 345, -776, .62, COR.lil), arvore(g, -110, -790, .6, COR.am)]);
+peca(120, -755, 0, 2, g => { const o = new Obra(); desenho(o, "bebedouro", 0, 0, { k: .42, ay: 262 }); g.add(o.malha()); }); // no meio da roda
+peca(118, -470, 0, 2, g => { const o = new Obra(); desenho(o, "arco", 0, 0, { k: .4, ax: .458, ay: 395, vento: .1 }); g.add(o.malha()); }); // a entrada
+peca(0, 0, 1, 2, g => { const o = new Obra(); banco(o, 120, -935); desenho(o, "vasinhos", -40, -428, { k: .4, ay: 170 }); g.add(o.malha()); });
+peca(0, 0, 0, 2, g => [arvore(g, -205, -610, .5, COR.rosa), arvore(g, 545, -395, .5, "#f6dcd8")]);
+peca(0, 0, 1, 2, g => [arvore(g, 440, -960, .62, COR.lil), arvore(g, -150, -985, .6, COR.am)]);
 
 // ---------- os insetos: voam de flor em flor, pousam um pouquinho e seguem ----------
 function voar(m, i, vel, alto, espera) { // pulos suaves entre os canteiros que já existem
@@ -24,7 +24,7 @@ function voar(m, i, vel, alto, espera) { // pulos suaves entre os canteiros que 
   };
 }
 const INSETOS = (() => {
-  const CORES = ["azul", "rosa", "amarela"], CAMPO_ = [[-280, 260], [300, 800], [900, 300], [820, 900], [-560, 300], [1250, 300], [60, 470], [470, 60]];
+  const CORES = ["azul", "rosa", "amarela"], CAMPO_ = [[-280, 260], [300, 800], [900, 300], [820, 900], [-760, 300], [1330, 320], [60, 470], [470, 60]];
   const faz = (n, f) => Array.from({ length: n }, (_, i) => f(i)), solto = () => new T.Group();
   const borboletas = faz(12, i => { const m = solto(); return { m, i, voa: voar(m, i, 95, 46, 2.4), cor: CORES[i % 3] }; }), abelhas = faz(9, i => { const m = solto(); return { m, i, voa: voar(m, i + 20, 150, 28, 1.1) }; });
   const asa = (l, cor, x, y, z, bate, vira, k) => { l.pe(cor + (bate > .45 ? 0 : 1), x, z, { y, k, ay: 60, vira, sx: .55 + .45 * Math.abs(bate * 2 - 1), giro: vira ? .25 : -.25, ord: 12 }); l.bola(x, 2, z, 9, ESCURO, .16, { sy: .5 }); };
@@ -35,6 +35,6 @@ const INSETOS = (() => {
     const casas = [...flores, ...COLMEIAS];
     for (const a of abelhas.slice(0, [4, 6, 9][f])) { const x0 = a.m.position.x; a.voa(t, dt, casas); const p = a.m.position; if (Math.abs(p.x - x0) > .2) a.vira = p.x < x0; l.pe("abelha" + (Math.floor(t * 18 + a.i) % 2), p.x, p.z, { y: p.y + 12, k: .17, ay: 56, vira: a.vira, ord: 14, giro: .12 * Math.sin(t * 4 + a.i) }); }
     for (let i = 0; i < [2, 4, 6][f]; i++) { const [x, z] = flores[i % flores.length], a = i * 2.1 + t * .11 + Math.sin(t * .9 + i) * .1, X = x + Math.cos(a) * 92, Z = z + Math.sin(a) * 92, d = -Math.sin(a) - Math.cos(a) > 0 ? 1 : -1; l.bola(X, 1.5, Z, 7, ESCURO, .3, { sy: .5 }); l.bola(X + d * 3.4, 5, Z - d * 3.4, 3.2, [.2, .1, .08], 1, { duro: .75 }); l.bola(X, 5.5, Z, 5.6, [.86, .2, .13], 1, { duro: .82, sy: .86, ord: 1 }); for (const [u, v] of [[-2, 1.5], [1.8, 2], [0, -1.6]]) l.bola(X + u, 6 + v, Z - u, 1.2, [.2, .1, .08], 1, { duro: .6, f: 1, ord: 2 }); }
-    for (let i = 0; i < 3; i++) { const u = (t * .45 + i * .37) % 1; l.bola(120 + (i - 1) * 13, 86 + (i % 2) * 4, -597 - (i - 1) * 13, 5 * Math.sin(u * PI), [1, 1, .95], .8, { luz: 1, f: 10, ord: 8, sy: .6 }); } // a água do bebedouro brilha
+    for (let i = 0; i < 3; i++) { const u = (t * .45 + i * .37) % 1; l.bola(120 + (i - 1) * 13, 86 + (i % 2) * 4, -755 - (i - 1) * 13, 5 * Math.sin(u * PI), [1, 1, .95], .8, { luz: 1, f: 10, ord: 8, sy: .6 }); } // a água do bebedouro brilha
   } };
 })();

@@ -27,6 +27,12 @@ A expansão da produção e dos animais já pensada e fácil, e "um espacinho pa
 
 "Gostei bastante. Vamos começar por partes." Arte de verdade, bem detalhada, com movimento, "casado com os tamanhos do Tiro"; pode reinventar os canteiros e as plaquinhas de comprar; começar pela casa da vovó e pela horta. Ainda não vai para o jogo. Às 14:43 deu liberdade para seguir pelas partes sem esperar resposta a cada uma (publicar no jogo continua pedindo o OK dele).
 
+### O que ele disse da arte (27/12/2026, 15:51 a 15:53)
+
+- "A ponte do lago ficou meio quebrada... o caminho vem e aí a ponte que ela foi pro lado, não ficou legal." O caminho precisa chegar reto na ponte.
+- Canteiros "um pouquinho mais clean"; gostava do canteiro do jogo, que mostra a progressão do lado: melhorar, naquele estilo.
+- "Podemos deixar mais espaçado como um todo e mais detalhe, animação, para ficar bem bonito, confortável."
+
 ## A planta
 
 | Área | O que tem hoje | Como cresce |
@@ -53,13 +59,16 @@ O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** c
 
 - Fontes do Scenario em `tools/art/sitio_opus/fonte/`; `planta/preparar_sitio.py` recorta tudo e grava o atlas `pagina/arte_sitio.js` (o Tiro e a vovó em `arte_tiro.js`).
 - `viva.js` desenha todas as peças num lote só (`posta`, `chao`, `pe`, `bola`); `desenho(o, nome, x, z, opções)` põe uma peça dentro de uma construção por fase. `casa.js`, `horta.js`, `jardim.js` e `tiro.js` têm o movimento de cada parte.
-- Horta: canteiro de vime, as florzinhas da borda contam o tempo, gota = sede, regador segue o dedo, a colheita voa para o cesto e só o próximo canteiro tem plaquinha de preço, numa tabuinha que balança.
+- Horta: canteiro limpo, com moldura de madeira redonda; a ripa da frente enche de verde (dourada = pronta), gota = sede, regador segue o dedo, a colheita voa para o cesto e só o próximo canteiro tem plaquinha de preço, numa tabuinha que balança.
 - Testes com toque: `ver.js <saída> 390 844 1:primeira horta_toque.js` e `toque.js`; vídeo: `filme.js`.
 - `quintal.js`: peças do quintal, `degrau(x, z, fase)` (altura do Tiro no palco, na ponte e no pulo da argola) e o movimento (balanço, bolinha, bandeirinhas, luzes, papel picado). `agua.js`: a correnteza (`aguaViva`), `noLeito`/`beira` para pôr coisas no rio, pontes em duas camadas (o corrimão da frente cobre o Tiro), píer, barco e os bichos (`RIO_VIVO`).
 - Fotos de perto: `FOTOS=quintal,ponte,lagoa,rio,balanco,patos` com `perto2.js`; vídeo da parte 2: `filme2.js`.
 - `animais.js`: quem mora em cada cercado (`ANIMAIS.turma`), o passeio de cada bicho, `solta(x, z)` (milho: a roda de comer cabe inteira no cercado), ninhos com ovos e corações no toque. `portao.js`: porteira, carroça, Feirante e burrinho. Os cercados crescem por fase sem mudar de lugar.
 - Vídeo da parte 3: `filme3.js` (`CENA=0|1|2` filma só um pedaço, para rodar os três juntos). Fotos: `portao,galinheiro,curral,ovelhas` em `perto2.js`.
-- Ainda em bloco: produção, guardar, pomar e estufa, varal, piquenique, placa de setas e tocos.
+- **Parte 4 pronta (27/12/2026), com o retorno dele:** mapa inteiro mais aberto, píer na direção do caminho (a madeira começa na terra e entra na água), canteiro novo e nenhum bloco sobrando. `producao.js`: moinho (as pás giram), queijaria, bancada, ateliê e docearia, celeiro e silo, estufa, macieira e bananeira, plaquinhas e fumaça. `recantos.js`: varal, fogueira, piquenique, placa de setas, tocos, cata-ventos, coelhos, esquilo, sapo e ouriço. Cinco folhas novas no Scenario (`oficinas`, `guardar`, `docearia`, `canteiro2`, `bichinhos`).
+- `chao.js`: `SEM_FLOR` diz onde não nasce flor; `viva.js`: `SEM_MATO` e `NA_ILHA` fazem o mesmo com o capim. O lote aguenta 14 mil desenhos por quadro (o sítio crescido inteiro usa 6,2 mil); se passar, some o que está na frente. De longe, peça miúda não é desenhada.
+- Teste novo: `reage.js` (tudo que se toca responde nas três fases, nenhum bicho some, lote longe do limite). Vídeo da parte 4: `filme4.js` (`CENA=0|1|2|3`).
+- Conferido em Chrome no tamanho de celular (390×844 e 360×640), sem placa de vídeo. iPhone não testado.
 
 ## Maquete
 

@@ -33,12 +33,12 @@ function aguaViva(s) {
 
 // ---------- pontes, píer e o que mora na beira ----------
 for (const p of PONTE_EM) peca(p.x, p.z, p.desde, 2, g => { const o = new Obra(), e = { k: .492, ax: .548, ay: 303 }; desenho(o, "ponte", 0, 0, { ...e, ord: 50, sa: .22 }); desenho(o, "ponte_frente", 0, 0, { ...e, ord: 180, sa: 0 }); g.add(o.malha()); });
-const PIER = [1340, -168], BARCO = [1590, -150];
-peca(PIER[0], PIER[1], 1, 2, g => { const o = new Obra(); desenho(o, "pier", 0, 0, { k: .52, ax: .211, ay: 290, sa: 0, ord: -110 }); g.add(o.malha()); });
+const PIER = [1482, -55], BARCO = [1580, -300];
+peca(PIER[0], PIER[1], 1, 2, g => { const o = new Obra(); desenho(o, "pier", 0, 0, { k: .52, ax: .211, ay: 290, sa: 0, ord: -110, vira: true }); g.add(o.malha()); });
 const RIO_VIVO = (() => {
-  const beira = [], ninfeias = [[1630, -390, 1], [1690, -330, 0], [1568, -440, 0], [1228, -628, 1], [1262, -574, 0], [1470, -440, 0], [1508, -490, 1], [1730, -250, 0]], gotas = [], ondas = [];
+  const beira = [], ninfeias = [[1448, -350, 1], [1505, -420, 0], [1424, -276, 0], [1236, -824, 1], [1300, -776, 0], [1884, -196, 1], [1862, -104, 0], [1908, -136, 0], [1790, -330, 1]], gotas = [], ondas = [];
   { // pedras, taboas e íris alternadas, com vãos limpos: a água precisa aparecer
-    let s = 11; const sor = () => (s = s * 16807 % 2147483647) / 2147483647, livre = (x, z) => x > LADO.x0 + 70 && x < LADO.x1 - 60 && !PONTES.some(([p]) => Math.abs(x - p) < 118) && Math.hypot(x - PIER[0], z - PIER[1]) > 130 && Math.hypot(x - 230, z + 872) > 90;
+    let s = 11; const sor = () => (s = s * 16807 % 2147483647) / 2147483647, livre = (x, z) => x > LADO.x0 + 70 && x < LADO.x1 - 60 && !PONTES.some(([p]) => Math.abs(x - p) < 118) && Math.hypot(x - PIER[0], z - PIER[1]) > 130 && Math.hypot(x - 230, z + 1110) > 90;
     for (const l of [1, -1]) for (let i = 8; i < 252; i += 3 + (sor() * 7 | 0)) { const p = noLeito(i / 260, l * 1.0), r = sor(); if (!livre(p.x, p.z)) continue; const pr = (n, q, u, v, e) => beira.push({ n, x: p.x - p.dz * l * v + p.dx * u, z: p.z + p.dx * l * v + p.dz * u, k: q * (.85 + sor() * .3), vira: sor() < .5, f: sor() * 9, ...e });
       if (r < .34) { pr("taboa", .42, 0, 6, { vento: 1.1 }); if (sor() < .6) pr("pedra2", .4, 34, 10); } else if (r < .5) { pr("iris", .4, 0, 0, { vento: .9 }); pr("pedra2", .36, -26, 12); } else if (r < .78) pr(sor() < .5 ? "pedra0" : "pedra1", .42, 0, 30, { na: 1 }); else pr("pedra2", .5, 0, 24, { na: 1 }); }
   }
@@ -46,7 +46,7 @@ const RIO_VIVO = (() => {
   const FILA = 4, ANDA = 46; let rastro = 0;
   const pato = c => { const T0 = 1500, v = ((c % (2 * T0)) + 2 * T0) % (2 * T0), ida = v < T0, d = ida ? v : 2 * T0 - v; return [.27 + d / T0 * .27, ida]; };
   const splash = (x, z, q) => { for (let i = 0; i < 9 * q; i++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 50; gotas.push({ x, z, y: 2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 90 + Math.random() * 90 * q, r: 2 + Math.random() * 2.6 }); } for (let i = 0; i < 2; i++) ondas.push({ x, z, t: -i * .25, q: q * 1.1 }); };
-  const peixe = { espera: 2, u: 1 }, cardume = Array.from({ length: 5 }, (_, i) => ({ f: i * 1.9, r: 70 + i * 24, x: 1530 + (i % 3 - 1) * 60, z: -330 + (i % 2) * 70, v: .22 + .05 * (i % 3) }));
+  const peixe = { espera: 2, u: 1 }, cardume = Array.from({ length: 5 }, (_, i) => ({ f: i * 1.9, r: 70 + i * 24, x: 1680 + (i % 3 - 1) * 50, z: -230 + (i % 2) * 70, v: .22 + .05 * (i % 3) }));
   const onda = (l, x, z, k, a, ord = 0) => l.pe("onda", x, z, { k, ay: 40, a, ord: ord - 60 });
   return { splash, pata: [0, 0], desenhar(l, t, dt, f) {
     const M = MARGEM_AGUA;
@@ -58,11 +58,11 @@ const RIO_VIVO = (() => {
       for (let j = 0; j < 2; j++) { const v = (t * .55 + i * .3 + j * .5) % 1; onda(l, X - (ida ? 8 : -8) * v * 2, Z, k * (.6 + v * .9), .5 * (1 - v)); } l.pe(ida ? n : n + "_volta", X, Z, { y: 0, dy: y, k, ay: SITIO.q[n][3] - 12, giro: Math.sin(t * 2.3 + i * 1.3 + .8) * .045, ord: -MARGEM_AGUA * 2 }); }
     if (f >= 1) { const s = Math.sin(t * 1.2); for (let j = 0; j < 2; j++) { const v = (t * .3 + j * .5) % 1; onda(l, BARCO[0] + M, BARCO[1] + M, .95 + v * .35, .3 * (1 - v), -40); } l.pe("barco", BARCO[0] + M, BARCO[1] + M, { k: .52, ay: 225, dy: s * 1.8, giro: Math.sin(t * .9) * .028, ord: -20 }); }
     if (f >= 1) for (let i = 0; i < 4; i++) { // libélulas: param no ar e disparam para o lado
-      const p = i * 1.9, u = t * .5 + p, k = Math.floor(u), e = suave(Math.min(1, (u - k) * 3)), onde = n => [[230, -872], [1000, -800], [1500, -470], [230, -872]][i].map((v, j) => v + (j ? Math.cos(n * 3.1 + p) * 60 : Math.sin(n * 2.3 + p) * 190)), A = onde(k), B = onde(k + 1), x = A[0] + (B[0] - A[0]) * e, z = A[1] + (B[1] - A[1]) * e, y = 46 + Math.sin(t * 6 + p) * 2;
+      const p = i * 1.9, u = t * .5 + p, k = Math.floor(u), e = suave(Math.min(1, (u - k) * 3)), onde = n => [[230, -1110], [1000, -1020], [1620, -400], [230, -1110]][i].map((v, j) => v + (j ? Math.cos(n * 3.1 + p) * 60 : Math.sin(n * 2.3 + p) * 190)), A = onde(k), B = onde(k + 1), x = A[0] + (B[0] - A[0]) * e, z = A[1] + (B[1] - A[1]) * e, y = 46 + Math.sin(t * 6 + p) * 2;
       l.bola(x + M, 0, z + M, 11, ESCURO, .16, { sy: .5, ord: -200 }); l.pe("libelula" + (t * 14 + i | 0) % 2, x, z, { y, k: .4, ay: 30, vira: B[0] - A[0] < B[1] - A[1], cor: i % 2 ? [.8, .85, 1.1] : [1, 1, 1], ord: 60 });
     }
     // de tempos em tempos um peixe pula na lagoa
-    if ((peixe.espera -= dt) < 0 && peixe.u >= 1) { peixe.u = 0; peixe.x = 1560 + Math.random() * 70; peixe.z = -300 - Math.random() * 90; peixe.lado = Math.random() < .5 ? 1 : -1; splash(peixe.x + M, peixe.z + M, .7); }
+    if ((peixe.espera -= dt) < 0 && peixe.u >= 1) { peixe.u = 0; peixe.x = 1720 + Math.random() * 60; peixe.z = -140 - Math.random() * 70; peixe.lado = Math.random() < .5 ? 1 : -1; splash(peixe.x + M, peixe.z + M, .7); }
     if (peixe.u < 1) { const u = peixe.u = Math.min(1, peixe.u + dt * 1.15), e = (u - .5) * 92 * peixe.lado * Math.SQRT1_2; l.pe("peixe", peixe.x + M + e, peixe.z + M - e, { y: 4 * 88 * u * (1 - u), k: .5, ay: 50, vira: peixe.lado < 0, giro: (peixe.lado > 0 ? 1 : -1) * (.5 - u * 2), a: Math.min(1, u * 9, (1 - u) * 9), ord: 10 }); if (u >= 1) { splash(peixe.x + M + e, peixe.z + M - e, 1); peixe.espera = 5 + Math.random() * 6; } }
     for (let i = ondas.length; i--;) { const o = ondas[i]; o.t += dt * .8; if (o.t > 1) { ondas.splice(i, 1); continue; } if (o.t > 0) onda(l, o.x, o.z, o.q * (.2 + o.t * .9), .75 * (1 - o.t)); }
     for (let i = gotas.length; i--;) { const g = gotas[i]; g.x += g.vx * dt; g.z += g.vz * dt; g.y += g.vy * dt; g.vy -= 420 * dt; if (g.y < 0) { gotas.splice(i, 1); continue; } l.bola(g.x, g.y, g.z, g.r, [.92, 1, .98], .9, { duro: .6, ord: 20 }); }

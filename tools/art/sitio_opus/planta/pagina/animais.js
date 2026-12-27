@@ -2,7 +2,7 @@
 const PINOS = SITIO.pinos;
 
 // ---------- o que cresce em cada fase ----------
-const CURRAL = { galinhas: [-200, -1420], vacas: [-920, -1420], ovelhas: [-1500, -1420] };
+const CURRAL = { galinhas: [-240, -1700], vacas: [-980, -1700], ovelhas: [-1690, -1700] };
 const COCHO = [CURRAL.galinhas[0] + 168, CURRAL.galinhas[1] + 128]; // ninguém pisa dentro do milho
 const fundoDe = f => f > 1 ? 130 : 0; // ao crescer, o cercado só estica para trás
 function galinheiro(g, fundo) {

@@ -11,8 +11,8 @@ module.exports = async ({ pg, saida }) => {
   }
   await pg.tap('[data-fase="2"]'); v = await onde(); confere("Crescido mantém o lugar escolhido", v.fase === 2 && v.escolhido === "jardim", v);
   await pg.tap('[data-fase="0"]'); v = await onde(); confere("Começo", v.fase === 0, v);
-  await pg.tap('[data-modo="primeira"]'); const a = await onde(), c = await pg.context().newCDPSession(pg), ponto = (x, y) => [{ x, y, id: 1 }];
-  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: ponto(300, 620) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: ponto(300 - i * 12, 620) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pg.tap('[data-modo="primeira"]'); const Y = Math.round(await pg.evaluate(() => innerHeight) * .7), a = await onde(), c = await pg.context().newCDPSession(pg), ponto = (x, y) => [{ x, y, id: 1 }];
+  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: ponto(300, Y) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: ponto(300 - i * 12, Y) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   v = await onde(); confere("arrastar move o sítio", v.vista.x > a.vista.x + 60, [a.vista, v.vista]);
   const dois = d => [{ x: 195 - d, y: 380, id: 1 }, { x: 195 + d, y: 380, id: 2 }];
   await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: dois(40) }); for (let i = 1; i < 9; i++) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: dois(40 + i * 8) }); await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

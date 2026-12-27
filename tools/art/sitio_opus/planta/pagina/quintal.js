@@ -1,10 +1,10 @@
 // O quintal do Tiro: a casinha, o palco, os brinquedos e o balanço da árvore. O que se mexe é desenhado aqui, a cada quadro.
-const PALCO = [-745, -410], CASINHA = [-795, -132], ARGOLA = [-645, -168], ARVORE_G = [-420, 540];
+const PALCO = [-880, -500], CASINHA = [-965, -170], ARGOLA = [-760, -190], ARVORE_G = [-420, 540];
 peca(0, 0, 1, 2, g => {
-  const o = new Obra(); cerca(o, -905, -520, -530, -520, COR.br); cerca(o, -905, -520, -905, -40, COR.br); moita(o, -870, -482, .7, COR.rosa); moita(o, -566, -490, .7, COR.am); moita(o, -874, -44, .5, COR.lil);
+  const o = new Obra(); cerca(o, -1075, -650, -655, -650, COR.br); cerca(o, -1075, -650, -1075, -40, COR.br); moita(o, -1034, -606, .7, COR.rosa); moita(o, -690, -616, .7, COR.am); moita(o, -1040, -46, .5, COR.lil);
   desenho(o, "palco", ...PALCO, { k: .6, ax: .51, ay: 415, sa: .26 }); desenho(o, "casinha", ...CASINHA, { k: .47, ax: .5, ay: 330, sa: .28 });
-  desenho(o, "argola", ...ARGOLA, { k: .52, ax: .5, ay: 208, sa: .24 }); desenho(o, "bolas", -575, -400, { k: .5, ay: 86 }); desenho(o, "tigela", -688, -58, { k: .44, ay: 58 }); desenho(o, "osso", -742, -22, { k: .42, ay: 42 }); desenho(o, "disco", -705, -4, { k: .36, ay: 34 });
-  for (const x of [-808, -628]) desenho(o, "banquinho", x, -256, { k: .4, ay: 100, sa: .24 }); for (const [x, z] of [[-548, -214], [-592, -92], [-560, -40]]) desenho(o, "cone", x, z, { k: .46, ay: 80, sa: .24 }); g.add(o.malha());
+  desenho(o, "argola", ...ARGOLA, { k: .52, ax: .5, ay: 208, sa: .24 }); desenho(o, "bolas", -690, -470, { k: .5, ay: 86 }); desenho(o, "tigela", -862, -96, { k: .44, ay: 58 }); desenho(o, "osso", -880, -34, { k: .42, ay: 42 }); desenho(o, "disco", -700, -44, { k: .36, ay: 34 });
+  for (const x of [-965, -775]) desenho(o, "banquinho", x, -335, { k: .4, ay: 100, sa: .24 }); for (const [x, z] of [[-660, -300], [-672, -190], [-650, -92]]) desenho(o, "cone", x, z, { k: .46, ay: 80, sa: .24 }); g.add(o.malha());
 });
 peca(ARVORE_G[0], ARVORE_G[1], 0, 2, g => { arvore(g, 0, 0, 1.55, COR.folha); });
 
@@ -23,12 +23,12 @@ function fio(l, a, b, queda, n, t, pendura, ord) {
 }
 
 const QUINTAL = (() => {
-  const bola = { x: -640, z: -30, y: 0, vx: 0, vz: 0, vy: 0, gira: 0 }, papel = [], CORES = [[.93, .42, .34], [.98, .78, .28], [.36, .66, .78], [.95, .62, .74]]; let show = 0, balanco = .2, giroV = 0;
+  const bola = { x: -820, z: -20, y: 0, vx: 0, vz: 0, vy: 0, gira: 0 }, papel = [], CORES = [[.93, .42, .34], [.98, .78, .28], [.36, .66, .78], [.95, .62, .74]]; let show = 0, balanco = .2, giroV = 0;
   function rolar(dt, eu) {
     const dx = bola.x - eu.x, dz = bola.z - eu.z, d = Math.hypot(dx, dz); if (d < 34 && bola.y < 20) { const v = 190 + Math.random() * 80, a = Math.atan2(dz, dx) + (Math.random() - .5) * .6; bola.vx = Math.cos(a) * v; bola.vz = Math.sin(a) * v; bola.vy = 120; }
     bola.x += bola.vx * dt; bola.z += bola.vz * dt; bola.y += bola.vy * dt; bola.vy -= 520 * dt; if (bola.y < 0) { bola.y = 0; bola.vy = bola.vy < -50 ? -bola.vy * .5 : 0; }
     const f = Math.exp(-dt * (bola.y ? .3 : 1.1)); bola.vx *= f; bola.vz *= f; bola.gira += (bola.vx - bola.vz) * Math.SQRT1_2 * dt / 13;
-    if (bola.x < -690 && bola.vx < 0 || bola.x > -400 && bola.vx > 0) bola.vx *= -.7; if (bola.z < -200 && bola.vz < 0 || bola.z > 30 && bola.vz > 0) bola.vz *= -.7;
+    if (bola.x < -900 && bola.vx < 0 || bola.x > -480 && bola.vx > 0) bola.vx *= -.7; if (bola.z < -200 && bola.vz < 0 || bola.z > 30 && bola.vz > 0) bola.vz *= -.7;
   }
   return { bola, empurra() { giroV += .9; }, desenhar(l, t, dt, f, eu) {
     { // o balanço, pendurado na copa: o vento empurra e ele volta sozinho
@@ -37,9 +37,9 @@ const QUINTAL = (() => {
     }
     if (f < 1) return; const [px, pz] = PALCO, la = Math.abs(eu.x - px) < 125 && eu.z < pz + 70 && eu.z > pz - 80; show += ((la ? 1 : 0) - show) * (1 - Math.exp(-dt * 3)); rolar(dt, eu);
     l.bola(bola.x, 2, bola.z, 13 - bola.y * .05, ESCURO, .3, { sy: .5, ord: -9e4 }); l.pe("bolinha", bola.x, bola.z, { y: bola.y + 14, k: .4, ay: 32, giro: bola.gira });
-    const topo = [px + 106, 232, pz - 74], lar = [-806, 184, -121];
-    fio(l, topo, [-372, 188, -300], 40, 11, t, (p, i, a) => l.pe("flamula" + i % 3, p[0], p[2], { y: p[1] + 2, k: .52, ay: 5, giro: a + Math.sin(t * 2.6 + i * .8) * (.06 + .22 * VENTO.em(p[0], p[2])), ord: 40 }), 39);
-    fio(l, [-901, 186, -484], lar, 34, 8, t, (p, i) => { const c = .72 + .18 * Math.sin(t * 2 + i * 1.7) + show * .3; l.bola(p[0], p[1] - 5, p[2], 4.4, [1, .86, .5], 1, { duro: .6, ord: 262 }); l.bola(p[0], p[1] - 5, p[2], 22, [1, .7, .28], .3 * c, { luz: 1, ord: 263 }); }, 260);
+    const topo = [px + 106, 232, pz - 74], lar = [-976, 184, -159];
+    fio(l, topo, [-372, 188, -300], 52, 15, t, (p, i, a) => l.pe("flamula" + i % 3, p[0], p[2], { y: p[1] + 2, k: .52, ay: 5, giro: a + Math.sin(t * 2.6 + i * .8) * (.06 + .22 * VENTO.em(p[0], p[2])), ord: 40 }), 39);
+    fio(l, [-1071, 186, -612], lar, 40, 10, t, (p, i) => { const c = .72 + .18 * Math.sin(t * 2 + i * 1.7) + show * .3; l.bola(p[0], p[1] - 5, p[2], 4.4, [1, .86, .5], 1, { duro: .6, ord: 262 }); l.bola(p[0], p[1] - 5, p[2], 22, [1, .7, .28], .3 * c, { luz: 1, ord: 263 }); }, 260);
     for (let i = 0; i < 6; i++) { const x = px - 104 + i * 41, c = .4 + .1 * Math.sin(t * 3 + i) + show * (.3 + .3 * Math.sin(t * 7 + i * 1.6)); l.bola(x, 30, pz + 80, 4, [1, .88, .56], 1, { duro: .6, ord: 104 }); l.bola(x, 36, pz + 80, 26, [1, .72, .3], .5 * c, { luz: 1, ord: 105 }); }
     if (show > .05) { // ele subiu no palco: a luz acende e chove papel picado
       l.bola(eu.x, 60, eu.z, 95, [1, .84, .5], .26 * show, { luz: 1, ord: 60 }); if (la && papel.length < 46 && Math.random() < dt * 16) papel.push({ x: px + (Math.random() - .5) * 230, z: pz + (Math.random() - .5) * 120, y: 250, f: Math.random() * 9, c: CORES[Math.random() * 4 | 0] });

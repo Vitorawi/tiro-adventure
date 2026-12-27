@@ -1,9 +1,9 @@
 // O portão da fazenda, onde a estrada vai embora: a porteira com a placa que balança, a carroça e o Feirante, e o burrinho dele.
-const PORTEIRA = [800, -1200], CARROCA = [1078, -1158], FEIRANTE = [936, -1020], BURRO = [1282, -1102];
+const PORTEIRA = [850, -1470], CARROCA = [1145, -1430], FEIRANTE = [996, -1290], BURRO = [1375, -1368];
 peca(0, 0, 1, 2, g => {
   const o = new Obra(), [px, pz] = PORTEIRA, [cx, cz] = CARROCA; cerca(o, px + 86, pz, px + 250, pz, COR.mad); cerca(o, px - 86, pz, px - 230, pz, COR.mad);
-  desenho(o, "carroca", cx, cz, { k: .6, ax: .52, ay: 436, sa: .3 }); desenho(o, "tapete", 1050, -1010, { k: .62, ay: 146, sa: 0, ord: -400 }); desenho(o, "caixote_maca", 1028, -1016, { k: .42, ay: 100, sa: .28 }); desenho(o, "cesto_ovos", 1074, -1008, { k: .42, ay: 92, sa: .28 });
-  sacos(o, 1160, -1044); barril(o, 662, -1130, COR.rosa); feno(o, 1206, -1012); moita(o, 1150, -1270, .55, COR.rosa); moita(o, 594, -1186, .5, COR.am); g.add(o.malha());
+  desenho(o, "carroca", cx, cz, { k: .6, ax: .52, ay: 436, sa: .3 }); desenho(o, "tapete", 1118, -1278, { k: .62, ay: 146, sa: 0, ord: -400 }); desenho(o, "caixote_maca", 1096, -1284, { k: .42, ay: 100, sa: .28 }); desenho(o, "cesto_ovos", 1142, -1276, { k: .42, ay: 92, sa: .28 });
+  sacos(o, 1232, -1312); barril(o, 668, -1400, COR.rosa); feno(o, 1300, -1262); moita(o, 1230, -1560, .55, COR.rosa); moita(o, 600, -1456, .5, COR.am); g.add(o.malha());
 });
 const PORTAO = (() => {
   let t = 0, oi = -9, maca = -9, perto = 0, giro = 0, vg = 0, zurra = -9; const b = { x: BURRO[0], z: BURRO[1], faz: "burro0", ate: 6 };

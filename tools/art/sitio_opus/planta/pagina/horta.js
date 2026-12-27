@@ -1,6 +1,6 @@
-// A horta: canteiros de vime que se plantam, regam e colhem com o dedo. As florzinhas da borda contam o tempo.
+// A horta: canteiros de toras que se plantam, regam e colhem com o dedo. O trilho verde nas toras da frente conta o tempo.
 const HORTA = (() => {
-  const P = 165, QS = [20, 640], LUZ = 9, CESTO = [-30, 92], TEMPO = 15, K = .452, ORDEM = [0, 1, 3, 4, 2, 5, 6, 7, 8], CULT = ["carrot", "potato", "strawberry", "corn", "pumpkin", "wheat"], ESTICA = [1.22, 1.06, 1, 1];
+  const P = 165, QS = [20, 640], LUZ = 9, CESTO = [-30, 92], TEMPO = 15, K = .376, MEIO = 185, SOBE = 9, ORDEM = [0, 1, 3, 4, 2, 5, 6, 7, 8], CULT = ["carrot", "potato", "strawberry", "corn", "pumpkin", "wheat"], ESTICA = [1.22, 1.06, 1, 1];
   const RETRATO = { // como cada fase do jogo começa: [cultura, quanto cresceu, com sede]
     0: [[0, .62], [1, .2]], 1: [[0, 1], [2, .72], [0, .46, 1], [3, .8], [4, 1], [1, .3], [5, .55]] };
   let camas = [], t = 0, soltos = [], gotas = [], poeira = [], reg = { x: 0, z: 0, X: 0, Z: 0, ate: -1, k: 0 }, cesto = { bate: -9, tem: [] }, vez = 0;
@@ -28,31 +28,39 @@ const HORTA = (() => {
   h.pega = (x, z) => pode(achar(x, z)); h.passa = (x, z) => { const c = achar(x, z); if (!pode(c)) return false; c.g >= 1 ? h.colher(c) : h.regar(c); return true; };
   h.toque = (x, z) => { const c = achar(x, z); if (!c) return false; if (h.passa(x, z)) return true; if (c.estado === "venda") h.comprar(c); else if (!c.planta) h.plantar(c); else c.toca = 0; return true; };
   h.pronto = () => camas.find(c => c.g >= 1);
-  // as oito florzinhas da borda, na ordem em que abrem (px a partir do meio da terra)
-  const BORDA = [[-150, 68], [-78, 108], [78, 108], [150, 68], [172, -42], [92, -92], [-92, -92], [-172, -42]];
+  // o trilho enche da esquerda para a frente e daí para a direita, como quem lê; `u` de 0 a 1
+  const PARTES = [["trilho_e", 0], ["trilho_d", .5]], roda = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  function trilho(l, c, u, k, pr) {
+    let ponta = null;
+    for (const [nome, de] of PARTES) {
+      const v = Math.min(1, Math.max(0, (u - de) * 2)); if (v <= 0) break;
+      const [ox, oy, ax, ay, bx, by] = SITIO.sulcos[nome], w = SITIO.q[nome][2], ate = v >= 1 ? 1 : (ax + (bx - ax) * v) / w, o = { k, ax: (260 - ox) / w, ay: MEIO - oy, ord: .3 };
+      l.chao(pr ? nome + "_ouro" : nome, c.x, c.z, { ...o, ate });
+      const s = pr ? (t * .55 + c.f) % 1.6 * 2 - de * 2 : v; if (s >= 0 && s <= 1 && (pr || v < 1 || u >= 1)) ponta = [(ox + ax + (bx - ax) * s - 260) * k, (MEIO - oy - ay - (by - ay) * s) * k];
+    }
+    if (ponta) { const a = ponta[0] / 1.4142, b = -ponta[1] / .8165, x = c.x + a + b, z = c.z - a + b; l.bola(x, 4, z, pr ? 15 : 8 + 1.5 * Math.sin(t * 4 + c.f), pr ? [1, .97, .78] : [.86, 1, .58], pr ? .85 : .7, { luz: 1, f: 4, ord: 30 }); }
+  }
   h.desenhar = (l, dt) => {
     t += dt; const mostra = Math.abs(l.ver[0] - l.ver[2]) < 2600;
     for (const c of camas) {
       if (c.estado === "nada") continue; c.toca += dt; c.muda += dt; const s = c.x + c.z;
-      if (c.estado === "venda") { // só o próximo está à venda: mato, e a tabuinha balançando no poste
-        const u = pulo(Math.min(1, Math.max(0, c.toca + .5) * 2.2)), b = .055 * Math.sin(t * 1.9 + c.f) * (.6 + VENTO.em(c.x, c.z)) + (c.toca > 0 && c.toca < 1 ? .25 * Math.exp(-c.toca * 4) * Math.sin(c.toca * 18) : 0);
-        l.chao("lote", c.x, c.z, { k: K * u, ay: 205, treme: .5 }); const kp = .46 * u, px = c.x + 14, pz = c.z + 26; posta(l, "poste", px, pz, { k: kp, ax: .24, ay: 292 });
-        const dx = (168 - 241 * .24) * kp, dy = (292 - 84) * kp, kt = .40 * u, o = { dx, dy, giro: b, f: 6, ord: 6 }; l.pe("tabuinha", px, pz, { ...o, k: kt, ax: .52, ay: 4 });
-        const D = 104 * .40, kn = .46 * u, km = .30 * u; l.pe("moeda", px, pz, { ...o, ord: 7, k: km, ax: .5 + 21 / km / 72 * u, ay: 36 - D * u / km }); l.pe("p" + c.preco, px, pz, { ...o, ord: 7, k: kn, ax: .5 - 11 / kn / 112 * u, ay: 33 - D * u / kn });
+      if (c.estado === "venda") { // só o próximo está à venda: o contorno respirando na grama e a plaquinha com o preço
+        const u = pulo(Math.min(1, Math.max(0, c.toca + .5) * 2.2)), toca = c.toca > 0 && c.toca < 1 ? Math.exp(-c.toca * 5) * Math.sin(c.toca * 20) : 0, b = .022 * Math.sin(t * 1.7 + c.f) * (.6 + VENTO.em(c.x, c.z)) + .14 * toca;
+        l.chao("lote", c.x, c.z, { k: K * (.6 + .4 * u) * (1 + .012 * Math.sin(t * 2.2)), ay: 160, a: .78 + .22 * Math.sin(t * 2.2) }); const kp = .40 * u; posta(l, "preco", c.x, c.z, { k: kp, dy: 4, giro: b, sy: 1 + .10 * toca });
+        for (const [n, X, Y, k, w, ay] of [["moeda", -46, 138, .25, .5, 36], ["p" + c.preco, 27, 148, .39, .5, 30]]) { const [dx, dy] = roda(X * kp, Y * kp, b); l.pe(n, c.x, c.z, { k: k * u, ax: w, ay, dx, dy: dy + 4, giro: b + .165, ord: 1 }); }
         continue;
       }
       if (c.nasce < 1) c.nasce = Math.min(1, c.nasce + dt * 1.9); const n = pulo(c.nasce), k = K * (.3 + .7 * n);
       if (c.planta && c.g < 1 && !c.sede) { c.g = Math.min(1, c.g + dt / TEMPO); if (c.g > .48 && !c.bebeu) { c.g = .48; c.sede = true; } }
       const molha = c.bebeu && c.planta ? 1 : 0; c.agua += Math.max(-dt * .25, Math.min(dt * 1.3, molha * (c.g > .85 ? .55 : 1) - c.agua));
-      l.chao("seco", c.x, c.z, { k, ay: 193 }); if (c.agua > .02) l.chao("molhado", c.x, c.z, { k, ay: 193, a: Math.min(1, c.agua), ord: .1 });
-      if (!c.planta) { if (mostra && c.nasce >= 1) { const u = .5 + .5 * Math.sin(t * 2.4 + c.f); l.pe("monte", c.x, c.z, { k: .24 * (1 + .05 * u), ay: 128, dy: 19, a: .92 }); } continue; } // vazio: o montinho com sementes convida
+      l.chao("seco", c.x, c.z, { k, ay: MEIO }); if (c.agua > .02) l.chao("molhado", c.x, c.z, { k, ay: MEIO, a: Math.min(1, c.agua), ord: .1 });
+      if (!c.planta) { if (mostra && c.nasce >= 1) { const u = .5 + .5 * Math.sin(t * 2.4 + c.f); l.pe("monte", c.x, c.z, { k: .30 * (1 + .06 * u), ay: 60, dy: SOBE, sy: 1 + .08 * u }); } continue; } // vazio: o montinho com sementes convida
       const e = estagio(c); if (e !== c.est) { c.est = e; c.muda = 0; }
-      const abertas = c.g * 8, pr = c.g >= 1;
-      if (mostra) BORDA.forEach(([X, Y], i) => { const a = abertas - i, q = a >= 1 ? "flor" : a > .45 ? "meia" : "botao", w = VENTO.em(c.x, c.z), g = .08 * w * Math.sin(t * 2 + i * 1.7 + c.f), z = Math.max(.35, a >= 1 ? pulo((a - 1) * 2.5) : 1); l.pe(q, c.x, c.z, { k: (q === "flor" ? .33 : .30) * z * n, dx: X * K, dy: 19 - Y * K, giro: g + (pr ? .12 * Math.sin(t * 5 + i) : 0), ord: Y > 0 ? 40 : -40 }); });
+      const pr = c.g >= 1; if (mostra) trilho(l, c, Math.max(.03, c.g), k, pr);
       const d = SITIO.plantas[CULT[c.c]], nome = CULT[c.c] + e, w = SITIO.q[nome], m = Math.min(1, c.muda * 2.1), cres = .55 + .45 * pulo(m), toca = c.toca < .8 ? Math.exp(-c.toca * 5) * Math.sin(c.toca * 22) : 0, pul = pr ? Math.max(0, Math.sin(t * 2.3 + c.f)) ** 6 : 0;
-      posta(l, nome, c.x, c.z, { k: .4 / .268 * d.k * ESTICA[e - 1], sy: cres * (1 + .05 * pul + .12 * toca), sx: (2 - cres) * (1 - .04 * pul - .08 * toca), ax: d.eixo[e - 1] / w[2], ay: w[3] - d.base[e - 1], dy: 19 + 4 * pul, vento: .7, treme: .5, giro: .07 * toca, sa: .28 });
+      posta(l, nome, c.x, c.z, { k: .4 / .268 * d.k * ESTICA[e - 1], sy: cres * (1 + .05 * pul + .12 * toca), sx: (2 - cres) * (1 - .04 * pul - .08 * toca), ax: d.eixo[e - 1] / w[2], ay: w[3] - d.base[e - 1], dy: SOBE + 4 * pul, vento: .7, treme: .5, giro: .07 * toca, sa: .28 });
       if (pr && mostra) for (let i = 0; i < 3; i++) { const u = (t * .5 + i / 3 + c.f) % 1, a = i * 2.1 + c.f + Math.floor(t * .5 + i / 3 + c.f) * 1.7; l.bola(c.x + Math.cos(a) * 46, 28 + u * 74, c.z + Math.sin(a) * 46, 10 * Math.sin(u * PI), [1, .88, .42], .75 * Math.sin(u * PI), { luz: 1, f: 12, ord: 45 }); }
-      if (c.sede) { const u = Math.abs(Math.sin(t * 2.4 + c.f)); l.pe("gota", c.x, c.z, { k: .46, dy: 88 + 9 * u, sy: 1 + .05 * u, ord: 60, f: 10 }); }
+      if (c.sede) { const u = Math.abs(Math.sin(t * 2.4 + c.f)); l.pe("gota", c.x, c.z, { k: .36, dy: 78 + 9 * u, sy: 1 + .05 * u, ord: 60, f: 10 }); }
     }
     // regador: vai atrás do dedo, inclina e derrama
     if (t < reg.ate + .25) { reg.k = Math.min(1, reg.k + dt * 5); const a = 1 - Math.exp(-dt * 11); reg.x += (reg.X - reg.x) * a; reg.z += (reg.Z - reg.z) * a; const sai = suave((t - reg.ate) * 4), u = pulo(reg.k) * (1 - sai), fim = suave((reg.ate - t) * 5), gi = .52 * fim * suave(reg.k * 1.4); l.pe("regador", reg.x + 34, reg.z - 34, { k: .52 * u, y: 74 + 5 * Math.sin(t * 6), ay: 120, giro: gi, ord: 160, f: 30 }); if (fim > .5 && reg.k > .5) for (let i = 0; i < 2; i++) gotas.push({ x: reg.x - 6 + Math.random() * 34 - 17, z: reg.z + 6 + Math.random() * 34 - 17, y: 88, v: -40 }); }
@@ -65,7 +73,7 @@ const HORTA = (() => {
   // o que mora em volta da horta
   h.enfeites = (l, f, dt) => {
     if (f > 0) { posta(l, "poco", 582, 582, { k: .46, ay: 330 }); posta(l, "balde", 655, 640, { k: .4 }); posta(l, "carrinho", -210, 860, { k: .42 }); }
-    if (f === 1) posta(l, "espantalho", -92, 330, { k: .5, giro: .05 * VENTO.em(-92, 330) * Math.sin(t * 1.4), treme: .7 }); posta(l, "correio", -470, -36, { k: .46 });
+    if (f === 1) posta(l, "espantalho", -112, 470, { k: .5, giro: .05 * VENTO.em(-112, 470) * Math.sin(t * 1.4), treme: .7 }); posta(l, "correio", -470, -36, { k: .46 });
   };
   return h;
 })();

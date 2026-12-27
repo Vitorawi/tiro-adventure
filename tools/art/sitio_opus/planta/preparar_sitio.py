@@ -26,9 +26,7 @@ ipe.LARGURA = 3072
 
 # nome: (caixa na folha, lado maior no atlas em pixels)
 CANTEIRO = {
-    "seco": ((30, 170, 492, 498), 462), "molhado": ((535, 170, 996, 498), 461), "lote": ((1030, 128, 1522, 523), 470),
-    "poste": ((125, 583, 450, 986), 300), "tabuinha": ((580, 638, 972, 928), 230), "gota": ((1180, 663, 1360, 928), 110),
-    "botao": ((22, 1170, 154, 1360), 64), "meia": ((177, 1145, 298, 1360), 70), "flor": ((320, 1097, 478, 1360), 84),
+    "gota": ((1180, 663, 1360, 928), 110),
     "pousado": ((517, 1162, 732, 1360), 90), "voando": ((787, 1133, 993, 1360), 96),
     "regador": ((1027, 1155, 1310, 1360), 190), "cesto": ((1314, 1143, 1514, 1372), 170),
 }
@@ -148,6 +146,110 @@ def volta(im, pecas):
     pecas["lanterna"] = ipe.sangrar(luz.resize((round(96 * 330 / 464), round(154 * 330 / 464)), Image.LANCZOS), 3)
 
 
+GUARDAR = {
+    "silo": ((190, 14, 502, 510), 420), "armazem": ((578, 18, 1190, 578), 500), "estufa": ((90, 530, 634, 1002), 460),
+    "laranjeira": ((1050, 570, 1394, 954), 310), "macieira": ((670, 586, 1006, 958), 310), "setas": ((1334, 946, 1498, 1250), 230),
+    "varal_a": ((42, 970, 146, 1206), 220), "varal_b": ((230, 994, 342, 1230), 220), "correio_f": ((1142, 986, 1270, 1242), 190),
+    "lencol": ((414, 1022, 606, 1238), 170), "avental": ((642, 1034, 758, 1238), 160), "bandana": ((778, 1050, 878, 1154), 84),
+    "cesto_roupa": ((914, 1062, 1098, 1230), 140), "muda": ((1394, 1278, 1510, 1474), 150), "piquenique": ((6, 1282, 390, 1510), 300),
+    "abobora": ((1122, 1290, 1390, 1490), 210), "fogueira": ((414, 1326, 602, 1462), 160), "toco": ((626, 1326, 790, 1470), 130),
+}
+DOCEARIA = {
+    "docearia": ((82, 30, 822, 782), 500), "docinhos": ((842, 122, 1506, 826), 330), "forno": ((1286, 802, 1522, 1118), 220),
+    "frutinhas": ((18, 850, 210, 1090), 160), "torta": ((494, 866, 666, 1086), 160), "bigorna": ((918, 874, 1094, 1094), 130),
+    "tecidos": ((682, 878, 910, 1094), 150), "cachorrinho": ((1102, 902, 1278, 1094), 120), "potes": ((218, 918, 482, 1090), 170),
+    "escada": ((690, 1170, 846, 1454), 210), "estaca": ((30, 1186, 150, 1446), 200), "lanterna_pedra": ((1086, 1186, 1226, 1462), 200),
+    "carrinho_flor": ((1238, 1202, 1522, 1462), 230), "marco": ((162, 1218, 290, 1438), 160), "amora": ((478, 1218, 682, 1442), 180),
+    "rolo": ((834, 1246, 1074, 1462), 180), "cogumelos": ((294, 1266, 474, 1446), 140),
+}
+OFICINAS = {
+    "bancada": ((130, 0, 654, 522), 480), "queijaria": ((778, 22, 1306, 550), 480), "moinho": ((222, 510, 562, 1030), 500),
+    "atelie": ((790, 530, 1322, 1050), 480), "rotor": ((14, 1010, 302, 1302), 280), "toras": ((318, 1070, 522, 1262), 190),
+    "cavalete": ((1338, 1090, 1522, 1278), 170), "farinha": ((706, 1110, 910, 1274), 170), "tabuas": ((522, 1114, 694, 1266), 150),
+    "latoes": ((922, 1122, 1054, 1274), 130), "cesto_la": ((1198, 1126, 1318, 1270), 120), "queijo": ((1070, 1170, 1190, 1270), 110),
+    "pl_martelo": ((70, 1322, 218, 1510), 130), "pl_queijo": ((254, 1322, 402, 1510), 130), "pl_trigo": ((442, 1322, 594, 1510), 130),
+    "pl_carretel": ((630, 1322, 782, 1510), 130), "pl_geleia": ((822, 1322, 970, 1506), 130), "espiga": ((1278, 1370, 1386, 1494), 90),
+    "lasca": ((1122, 1394, 1202, 1474), 56),
+}
+
+VIDA = {  # folha "bichinhos": quem mora no sítio sem ser de ninguém, o fogo e o que faltava nos vãos
+    "coelho0": ((46, 78, 306, 382), 150), "coelho1": ((378, 42, 606, 386), 166), "coelho2": ((640, 148, 898, 382), 126), "coelho3": ((908, 92, 1236, 358), 160),
+    "coelho4": ((1268, 60, 1508, 394), 162), "sapo0": ((42, 476, 242, 670), 96), "sapo1": ((284, 472, 510, 670), 108), "sapo2": ((536, 444, 856, 658), 150),
+    "ourico0": ((912, 468, 1186, 690), 128), "ourico1": ((1232, 468, 1498, 690), 125), "esquilo0": ((22, 726, 274, 998), 136), "esquilo1": ((286, 768, 634, 962), 174),
+    "esquilo2": ((638, 728, 898, 1002), 136), "chama0": ((930, 824, 1062, 1018), 130), "chama1": ((1108, 776, 1286, 1018), 162), "chama2": ((1346, 812, 1494, 1018), 138),
+    "bananeira": ((14, 1022, 378, 1474), 400), "casinha_ave": ((602, 1078, 778, 1474), 250), "bebedouro": ((778, 1162, 1030, 1474), 200),
+    "folha0": ((1034, 1222, 1182, 1394), 40), "folha1": ((1194, 1222, 1362, 1402), 40), "folha2": ((1374, 1234, 1518, 1406), 40),
+}
+
+SULCOS = (("trilho_e", (190, 620), (610, 879)), ("trilho_d", (941, 879), (1352, 624)))  # o centro do sulco nas duas toras da frente
+TERRA_C = [(176, 516), (742, 186), (806, 186), (1394, 528), (1360, 556), (838, 852), (808, 832), (742, 832), (706, 852), (172, 532)]
+
+
+def canteiro_limpo(im, pecas):
+    """O canteiro de toras: a terra seca e a molhada, o trilho que enche com a planta e a plaquinha de preço."""
+    cx = (18, 42, 1518, 1042)
+    m = Image.new("L", im.size)
+    ImageDraw.Draw(m).polygon(TERRA_C, fill=255)
+    h, _, v = im.convert("RGB").convert("HSV").split()
+    escuro = v.point(lambda q: 255 if q < 172 else max(0, 255 - (q - 172) * 9))  # a tora é mel claro: fica de fora
+    m = ImageChops.multiply(m.filter(ImageFilter.GaussianBlur(5)), escuro.filter(ImageFilter.GaussianBlur(1.5)))
+    ouro = im.convert("RGB")
+    for nome, tom_, cinza in (("seco", (1.20, 1.22, 1.22), .14), ("molhado", (.66, .62, .66), 0)):
+        c = np.asarray(ouro).astype(np.float32)
+        c = (c * (1 - cinza) + c.mean(2, keepdims=True) * cinza) * np.array(tom_, np.float32)
+        t = Image.composite(Image.fromarray(c.clip(0, 255).astype(np.uint8)), ouro, m).convert("RGBA")
+        t.putalpha(im.getchannel("A"))
+        pecas[nome] = ipe.sangrar(menor(t.crop(cx), 520), 3)
+    # o trilho: uma cápsula verde deitada no sulco, e a mesma dourada para quando está pronto
+    k = 520 / (cx[2] - cx[0])
+    for nome, a, b in SULCOS:
+        x0, y0, x1, y1 = min(a[0], b[0]) - 36, min(a[1], b[1]) - 36, max(a[0], b[0]) + 36, max(a[1], b[1]) + 36
+        for cor, tons in (("", ((52, 108, 26), (112, 204, 44), (164, 238, 82), (240, 255, 196))), ("_ouro", ((164, 88, 6), (255, 184, 20), (255, 222, 84), (255, 250, 214)))):
+            t = Image.new("RGBA", ((x1 - x0) * 2, (y1 - y0) * 2), (*tons[1], 0))
+            d = ImageDraw.Draw(t)
+            for r, dy, c in ((29, 0, tons[0]), (23, 0, tons[1]), (15, -6, tons[2]), (5, -12, tons[3])):
+                p, q = ((a[0] - x0) * 2, (a[1] - y0 + dy) * 2), ((b[0] - x0) * 2, (b[1] - y0 + dy) * 2)
+                if r == 5:  # o brilho não vai até as pontas
+                    p, q = [(u[0] + (w[0] - u[0]) * .06, u[1] + (w[1] - u[1]) * .06) for u, w in ((p, q), (q, p))]
+                d.line((*p, *q), fill=(*c, 255), width=r * 4)
+                for u in (p, q):
+                    d.ellipse((u[0] - r * 2, u[1] - r * 2, u[0] + r * 2, u[1] + r * 2), fill=(*c, 255))
+            pecas[nome + cor] = ipe.sangrar(t.resize((round((x1 - x0) * k), round((y1 - y0) * k)), Image.LANCZOS), 3)
+        SULCO[nome] = [round((x0 - cx[0]) * k, 1), round((y0 - cx[1]) * k, 1), round((a[0] - x0) * k, 1), round((a[1] - y0) * k, 1), round((b[0] - x0) * k, 1), round((b[1] - y0) * k, 1)]
+    # a tabuinha ganha um papel claro no meio, para o preço se ler de longe
+    t = jardim.so_a_peca(im.crop((54, 1106, 430, 1474)))
+    papel = Image.new("RGBA", (t.width * 2, t.height * 2), (255, 243, 214, 0))
+    d = ImageDraw.Draw(papel)
+    d.rounded_rectangle((150, 178, 612, 372), 60, fill=(150, 88, 34, 255))
+    d.rounded_rectangle((156, 188, 606, 372), 54, fill=(255, 243, 214, 255))
+    papel = papel.transform(papel.size, Image.AFFINE, (1, 0, 0, .165, 1, -.165 * 381), Image.BICUBIC).resize(t.size, Image.LANCZOS)
+    t.alpha_composite(papel)
+    pecas["preco"] = ipe.sangrar(menor(t, 240), 3)
+    # o próximo canteiro: só o contorno tracejado, do tamanho do de verdade
+    t = Image.new("RGBA", (1040, 640), (255, 246, 220, 0))
+    d = ImageDraw.Draw(t)
+    q, r = 330, 60  # um quadrado de cantos redondos, visto no ângulo do mapa
+    cantos = [(q - r, q - r, 0), (r - q, q - r, 90), (r - q, r - q, 180), (q - r, r - q, 270)]
+    linha = [(x + r * np.cos(np.radians(a0 + i * 6)), y + r * np.sin(np.radians(a0 + i * 6))) for x, y, a0 in cantos for i in range(16)]
+    linha.append(linha[0])
+    tela = [(520 + (x - y) * .7071, 320 + (x + y) * .40825) for x, y in linha]
+    d.polygon(tela, fill=(255, 246, 220, 62))
+    anda, traco, vao = 0., 56, 40
+    for (xa, ya), (xb, yb) in zip(tela, tela[1:]):
+        n = max(1, int(np.hypot(xb - xa, yb - ya) / 2))
+        for i in range(n):
+            if anda % (traco + vao) < traco:
+                x, y = xa + (xb - xa) * i / n, ya + (yb - ya) * i / n
+                d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=(255, 246, 220, 255))
+            anda += np.hypot(xb - xa, yb - ya) / n
+    pecas["lote"] = ipe.sangrar(t.resize((520, 320), Image.LANCZOS), 3)
+    pecas["broto"] = ipe.sangrar(menor(jardim.so_a_peca(im.crop((542, 1258, 806, 1474))), 130), 3)
+    pecas["monte"] = ipe.sangrar(menor(jardim.so_a_peca(im.crop((882, 1274, 1254, 1482))), 170), 3)
+
+
+SULCO = {}
+
+
 def ponte(im, pecas):
     """A ponte inteira e, por cima, só o corrimão da frente."""
     im = im.crop((66, 74, 830, 730))
@@ -253,15 +355,31 @@ def miudezas(pecas):
         pecas[f"libelula{i}"] = im.resize((96, 72), Image.LANCZOS)
 
 
+def catavento(im, pecas):
+    """A roda e o cabo separados, para a roda girar no lugar."""
+    cx, cy, r = 485, 1206, 92
+    roda = im.crop((cx - r, cy - r, cx + r, cy + r))
+    cabo = im.crop((468, 1284, 498, 1424))
+    m = Image.new("L", roda.size, 255)
+    ImageDraw.Draw(m).rectangle((r - 24, r + 60, r + 22, 2 * r), fill=0)  # o pedaço de cabo que aparece embaixo
+    roda.putalpha(ImageChops.multiply(roda.getchannel("A"), m))
+    pecas["cata_roda"] = ipe.sangrar(menor(roda, 104), 3)
+    pecas["cata_cabo"] = ipe.sangrar(cabo.resize((17, 122), Image.LANCZOS), 3)
+
+
 def main():
     pecas = {}
     for nome, caixas in (("canteiro", CANTEIRO), ("soltas", SOLTAS), ("volta", VOLTA), ("jardim", FLORES),
-                         ("quintal", QUINTAL), ("rio", RIO), ("animais", ANIMAIS), ("bichos", BICHOS)):
+                         ("quintal", QUINTAL), ("rio", RIO), ("animais", ANIMAIS), ("bichos", BICHOS),
+                         ("guardar", GUARDAR), ("docearia", DOCEARIA), ("oficinas", OFICINAS),
+                         ("bichinhos", VIDA)):
         im = folha(nome)
         for n, (cx, lado) in caixas.items():
             pecas[n] = ipe.sangrar(menor(jardim.so_a_peca(im.crop(cx)), lado), 3)
+    canteiro_limpo(folha("canteiro2"), pecas)
     volta(folha("volta"), pecas)
     ponte(folha("rio"), pecas)
+    catavento(folha("bichinhos"), pecas)
     miudezas(pecas)
     pinos = animais(pecas)
     for n, arq in BICHINHOS.items():
@@ -273,8 +391,6 @@ def main():
             c = Image.merge("HSV", (h.point(lambda q, g=giro: (q + g) % 256), sat, v)).convert("RGB").convert("RGBA")
             c.putalpha(b.getchannel("A"))
             pecas[f"{cor}{i}"] = c
-    # o molhado entra com o mesmo tamanho do seco: um clareia sobre o outro
-    pecas["molhado"] = pecas["molhado"].resize(pecas["seco"].size, Image.LANCZOS)
 
     m = ipe.abrir("matinhos")
     lw, lh = m.width // 4, m.height // 3
@@ -299,7 +415,6 @@ def main():
             pecas[f"{c}{i}"] = ipe.sangrar(Image.open(SPRITES / f"areas/farm/horta/p_{c}_{i}.png").convert("RGBA"), 3)
         pecas[f"v_{c}"] = ipe.sangrar(menor(Image.open(SPRITES / f"ui/horta/v_{c}.png").convert("RGBA"), 110), 3)
     pecas["moeda"] = ipe.sangrar(menor(Image.open(SPRITES / "ui/home/step_coin.png").convert("RGBA"), 72), 3)
-    pecas["monte"] = ipe.sangrar(Image.open(SPRITES / "areas/farm/horta/mound.png").convert("RGBA"), 3)
     for i in range(4):
         v = Image.open(SPRITES / f"ui/trick/play/bloblo_{i}.png").convert("RGBA")
         pecas[f"vovo{i}"] = ipe.sangrar(menor(v, 300), 3)
@@ -316,7 +431,7 @@ def main():
     arte = {
         "casa": ipe.b64("casa", casa, 86), "casaTam": casa.size, "casaCorte": [*caixa[:2], k],
         "grama": ipe.b64("grama", grama, 80), "terra": ipe.b64("terra", terra, 80), "atlas": ipe.b64("atlas", atlas, 86),
-        "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}, "plantas": plantas, "pinos": pinos,
+        "tam": atlas.size, "q": {n: [*lugar[n], *pecas[n].size] for n in lugar}, "plantas": plantas, "pinos": pinos, "sulcos": SULCO,
     }
     (AQUI / "pagina/arte_sitio.js").write_text("const SITIO = " + json.dumps(arte, separators=(",", ":")) + ";\n")
     if len(sys.argv) > 1:

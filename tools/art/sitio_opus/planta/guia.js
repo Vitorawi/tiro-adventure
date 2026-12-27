@@ -19,6 +19,14 @@ module.exports = async ({ pg, saida }) => {
     curral: () => { PECAS.find(p => p.x === -920 && p.z === -1420 && p.ate === 1).monta(__guia); return [-60, 80, -90, 430]; },
     carroca: () => { PECAS.find(p => p.x === 1010 && p.z === -1095).monta(__guia); return [-10, 90, 0, 330]; },
     porteira: () => { PECAS.find(p => p.x === 840 && p.z === -1150).monta(__guia); return [0, 80, -60, 330]; },
+    bancada: () => { PECAS.find(p => p.x === -1140 && p.z === -240).monta(__guia); return [10, 80, 0, 400]; },
+    queijaria: () => { PECAS.find(p => p.x === -1500 && p.z === -245).monta(__guia); return [0, 85, 0, 400]; },
+    moinho: () => { PECAS.find(p => p.x === -1870 && p.z === -330).monta(__guia); return [0, 165, 0, 470]; },
+    costura: () => { PECAS.find(p => p.x === -1010 && p.z === 285).monta(__guia); return [0, 70, 0, 400]; },
+    silo: () => { PECAS.find(p => p.x === 150 && p.z === 1365 && p.ate === 1).monta(__guia); return [0, 130, 0, 400]; },
+    armazem: () => { PECAS.find(p => p.x === -290 && p.z === 1420).monta(__guia); return [0, 80, 0, 420]; },
+    estufa: () => { PECAS.find(p => p.x === 1010 && p.z === -490).monta(__guia); return [0, 80, 0, 480]; },
+    varal: () => { PECAS.find(p => p.x === -300 && p.z === 270).monta(__guia); return [0, 50, 0, 330]; },
   };
   const so = process.env.GUIAS?.split(",");
   for (const [n, f] of Object.entries(jogos)) {

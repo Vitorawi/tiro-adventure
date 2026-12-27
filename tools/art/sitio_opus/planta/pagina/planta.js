@@ -5,7 +5,7 @@ let r; try { r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDr
 // a mesma luz de fim de tarde da praça
 const s = new T.Scene(); s.background = new T.Color("#dcae72"); s.add(new T.HemisphereLight("#ffe7d2", "#c98f80", 1.75));
 const sol = new T.DirectionalLight("#ffc27a", 2.5); sol.target.position.set(0, 0, -100); s.add(sol.target); sol.position.set(-3000, 2300, -825); sol.castShadow = true;
-sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -3050, right: 3050, top: 2900, bottom: -2900, near: 10, far: 8200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
+sol.shadow.mapSize.set(4096, 4096); Object.assign(sol.shadow.camera, { left: -3350, right: 3350, top: 3200, bottom: -3200, near: 10, far: 8200 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = 2; s.add(sol);
 if (r) { r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; }
 
 const chao = fazerChao(s), cenario = [];
@@ -18,12 +18,12 @@ cam.position.copy(DIR).multiplyScalar(7000); cam.lookAt(0, 0, 0); cam.updateMatr
 const EIXO_X = new T.Vector3(1, 0, -1).normalize(), EIXO_Y = new T.Vector3().crossVectors(DIR, EIXO_X).normalize(), vista = { x: 0, y: 0, z: .2 }, alvo = { x: 0, y: 0, z: .2 };
 let W = 0, H = 0, sobra = 200, cima = 64, zmin = .1, modo = "primeira", fase = 1, escolhido = null;
 const naTela = (x, y, z) => { const v = new T.Vector3(x, y, z); return [v.dot(EIXO_X), v.dot(EIXO_Y)]; }, centroVago = () => (cima + H - sobra) / 2;
-function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 3680, (H - sobra - cima) / 3240); }
+function medir() { W = innerWidth; H = innerHeight; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); } sobra = $("painel").offsetHeight + 14; cima = $("fases").offsetTop + $("fases").offsetHeight + 6; zmin = Math.min(W / 4060, (H - sobra - cima) / 3560); }
 function primeira() { const [x, y] = naTela(50, 60, -50); alvo.x = x; alvo.y = y; alvo.z = Math.min(W / 860, (H - sobra - cima) / 720); }
-function inteira() { alvo.x = 10; alvo.y = 300; alvo.z = zmin; }
+function inteira() { alvo.x = 10; alvo.y = 330; alvo.z = zmin; }
 function verModo(m) { modo = m; escolhido = null; ficha(); medir(); m === "toda" ? inteira() : primeira(); }
 function mirar(l) { const [x, y] = naTela(l.x, 40, l.z); alvo.x = x; alvo.y = y; alvo.z = Math.min(.62, W / 700, (H - sobra - cima) / 560) * l.zoom; }
-function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1500, Math.min(1550, v.x)); v.y = Math.max(-1250, Math.min(1750, v.y)); }
+function limitar(v) { v.z = Math.max(zmin * .9, Math.min(1.1, v.z)); v.x = Math.max(-1700, Math.min(1750, v.x)); v.y = Math.max(-1250, Math.min(1950, v.y)); }
 function aplicar() {
   const w = W / 2 / vista.z, h = H / 2 / vista.z, dy = (centroVago() - H / 2) / vista.z; cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.updateProjectionMatrix();
   cam.position.copy(DIR).multiplyScalar(7000).addScaledVector(EIXO_X, vista.x).addScaledVector(EIXO_Y, vista.y + dy); cam.updateMatrixWorld();
@@ -72,7 +72,7 @@ tela.addEventListener("wheel", e => { e.preventDefault(); alvo.z *= Math.exp(-e.
 function tocar(x, y) {
   const vale = LUGARES.filter(l => l.desde <= fase && !(l.perto && vista.z < .3));
   for (const l of vale) { const c = l.placa.getBoundingClientRect(); if (!l.placa.classList.contains("some") && x > c.left - 6 && x < c.right + 6 && y > c.top - 10 && y < c.bottom + 10) return escolher(l); }
-  const [px, pz] = noSitio(x, y), p = { x: px, z: pz }; if (vista.z > .24) { if (HORTA.toque(px, pz) || ANIMAIS.toque(px, pz, fase) || PORTAO.toque(px, pz, fase)) return; const [U, V] = naTela(-200, 150, -215), u = vista.x + (x - W / 2) / vista.z, v = vista.y + (centroVago() - y) / vista.z; if (Math.abs(u - U) < 190 && Math.abs(v - V) < 165) { CASA.toque(); return escolher(null); } }
+  const [px, pz] = noSitio(x, y), p = { x: px, z: pz }; if (vista.z > .24) { if (HORTA.toque(px, pz) || ANIMAIS.toque(px, pz, fase) || PORTAO.toque(px, pz, fase) || RECANTOS.toque(px, pz, fase) || PRODUCAO.toque(px, pz, fase)) return; const [U, V] = naTela(-200, 150, -215), u = vista.x + (x - W / 2) / vista.z, v = vista.y + (centroVago() - y) / vista.z; if (Math.abs(u - U) < 190 && Math.abs(v - V) < 165) { CASA.toque(); return escolher(null); } }
   const l = vale.map(l => [Math.hypot(l.x - p.x, l.z - p.z) * l.zoom, l]).sort((a, b) => a[0] - b[0])[0]; escolher(l[0] < 330 && l[1] !== escolhido ? l[1] : null);
 }
 
@@ -90,7 +90,7 @@ function desenhar(t, dt, mostra = true) {
   if (!quieto || !t) { for (const p of cenario) p(t, dt); } if (nasce) r.shadowMap.needsUpdate = true; relogio = t; if (!lote.pronto) { if (mostra) r.render(s, cam); return; }
   VENTO.passa(quieto ? 0 : dt); const v = chaoVivo.vento.value, rj = VENTO.rajadas.at(-1), a = rj ? VENTO.t - rj.t : 0; v.set(VENTO.t, rj ? rj.f * Math.min(1, a * 2) : 0, a * 430 - 900, .8);
   tiro.anda(dt, fase, !!escolhido, rota); const w = W / 2 / vista.z, h = H / 2 / vista.z, my = vista.y + (centroVago() - H / 2) / vista.z;
-  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); ANIMAIS.desenhar(lote, t, dt, fase, tiro); PORTAO.desenhar(lote, t, dt, fase, tiro); CARINHO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
+  lote.comeca([vista.x - w, my - h, vista.x + w, my + h]); porVerde(lote); CASA.desenhar(lote, dt); HORTA.desenhar(lote, dt); HORTA.enfeites(lote, fase, dt); VOVO.desenhar(lote, dt); RIO_VIVO.desenhar(lote, t, dt, fase); QUINTAL.desenhar(lote, t, dt, fase, tiro); ANIMAIS.desenhar(lote, t, dt, fase, tiro); PORTAO.desenhar(lote, t, dt, fase, tiro); PRODUCAO.desenhar(lote, t, dt, fase); RECANTOS.desenhar(lote, t, dt, fase, tiro); CARINHO.desenhar(lote, dt); INSETOS.desenhar(lote, t, dt, fase); passarinhos(lote, t, dt, tiro.x, tiro.z); tiro.desenhar(lote, fase); lote.fecha(t); if (mostra) r.render(s, cam);
 }
 if (!r) { document.body.classList.add("sem3d"); $("reserva").src = "planta.jpg"; }
 else {
