@@ -34,8 +34,15 @@ env:
   GODOT: "4.7.2-stable"
 
 jobs:
+  # O Mac comum monta e envia. O simulado fica num Mac Intel, porque o Godot só traz o motor do iPhone simulado
+  # para Intel; ele roda ao lado e não segura o envio.
   iphone:
-    runs-on: macos-26
+    name: ${{ matrix.maquina == 'macos-26' && 'Montar e enviar' || 'iPhone simulado' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: ${{ fromJSON((github.event_name == 'push' || inputs.simulador) && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+    runs-on: ${{ matrix.maquina }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +81,7 @@ jobs:
           GODOT_BIN="$HOME/godot/Godot.app/Contents/MacOS/Godot" bash tools/ios/projeto.sh
 
       - name: Montar o app
+        if: matrix.maquina == 'macos-26'
         run: |
           xcodebuild -version
           mkdir -p build/registro
@@ -84,6 +92,7 @@ jobs:
 
       - name: Conferir os segredos da Apple
         id: apple
+        if: matrix.maquina == 'macos-26'
         env:
           TUDO: ${{ secrets.APPLE_TEAM_ID != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
         run: |
@@ -100,14 +109,14 @@ jobs:
         run: bash tools/ios/enviar.sh build/TiroAdventure.xcarchive
 
       - name: Abrir num iPhone simulado
-        if: github.event_name == 'push' || inputs.simulador
-        timeout-minutes: 20
+        if: matrix.maquina != 'macos-26'
+        timeout-minutes: 40
         run: bash tools/ios/simulador.sh
 
       - uses: actions/upload-artifact@v4
-        if: always() && (github.event_name == 'push' || inputs.simulador)
+        if: always()
         with:
-          name: iphone-fotos
+          name: iphone-${{ matrix.maquina }}
           path: |
             build/ios-fotos/
             build/registro/
