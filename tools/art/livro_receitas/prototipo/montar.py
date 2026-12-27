@@ -109,6 +109,17 @@ def main():
         image = tight(Image.open(path))
         put(path.stem, fit(image, 112))
         put("u_" + path.stem[2:], pencil(fit(image, 112)), 70)
+    # Só para mostrar o livro crescendo: três tipos e quatro ingredientes que ainda não existem.
+    for name, path in {"bolo": "home/food_birthday_cake", "picole": "home/food_strawberry_pop", "suco": "home/food_strawberry_juice"}.items():
+        image = fit(tight(Image.open(UI / f"{path}.png").convert("RGBA")), 224)
+        put("z_" + name, image)
+        put("q_" + name, pencil(image), 70)
+    for name, item in {"trigo": "wheat", "morango": "strawberry", "mirtilo": "blueberry", "hortela": "wild_mint"}.items():
+        image = fit(tight(Image.open(UI / f"bag/item_{item}.png").convert("RGBA")), 112)
+        put("i_" + name, image)
+        put("u_" + name, pencil(image), 70)
+    # A prateleira dos tipos: só o miolo da tábua, que segue de um lado ao outro da tela.
+    put("rack", Image.open(UI / "bag/shelf_silo.png").convert("RGBA").crop((120, 24, 552, 110)))
     simple = {
         "bg": ("cook_together/v3/kitchen.png", 0), "box": ("horta/box2.png", 0), "bar": ("home/home_tabbar.png", 0),
         "tab": ("recipe_book/rb_tab.png", 0),

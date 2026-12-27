@@ -29,15 +29,15 @@ img{display:block;pointer-events:none;-webkit-user-drag:none}
 .card.on{background:linear-gradient(#fff6c4,#ffdf6b);box-shadow:0 0 0 3px #f2b41e,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff3b0}
 .card.gold{background:linear-gradient(#fffbe0,#ffe07a 60%,#f6bd3a);box-shadow:0 0 0 2.5px #c98516,0 4px 4px rgba(60,24,4,.5),inset 0 0 0 2px #fff6c9}
 body .card.gold.on{box-shadow:0 0 0 2.5px #fff6c9,0 0 0 5.5px #e08a12,0 5px 5px rgba(60,24,4,.5)}
-#switch{position:absolute;top:calc(env(safe-area-inset-top) + 5px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:2px;border-radius:15px;background:rgba(40,16,4,.72);z-index:9}
-#switch button{font:600 12px Fredoka;color:#ffe9c4;background:none;border:0;border-radius:13px;padding:5px 12px;touch-action:manipulation}
+#switch{white-space:nowrap;position:absolute;top:calc(env(safe-area-inset-top) + 5px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:2px;border-radius:15px;background:rgba(40,16,4,.72);z-index:9}
+#switch button{font:600 12px Fredoka;color:#ffe9c4;background:none;border:0;border-radius:13px;padding:5px 9px;touch-action:manipulation}
 #switch button.on{background:#ffe07a;color:#5a2c12}
 #screen{inset:0;background-size:100% 100%;cursor:pointer}
 </style>
 </head>
 <body>
 <div id="stage"></div>
-<div id="switch"><button data-full="0">Começo</button><button data-full="1" class="on">Meio</button><button data-full="2">Completo</button></div>
+<div id="switch"><button data-full="0">Começo</button><button data-full="1" class="on">Meio</button><button data-full="2">Completo</button><button data-full="3">Mais tipos</button></div>
 <script>
 /*ARTE*/
 /*LIVRO*/
