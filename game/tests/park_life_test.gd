@@ -172,6 +172,21 @@ func _close_up(room: Control, life: Node2D) -> void:
 	check(int(close_up.get("stage")) == 0 and RenderingServer.render_loop_enabled, "sair da Praça fecha a cena")
 	main.call("show_screen", &"map")
 	await frames(6)
+	var park := close_up.get_parent()
+	var sign_at: Vector2 = (park.get("_callouts") as Array)[0].position
+	var middle: Vector2 = park.get("fountain").position
+	close_up.set("_host", 2)
+	room.call("_handle_tap", sign_at - Vector2(0, 18))
+	check(int(close_up.get("stage")) == 1, "o balão da fonte ganha de quem passa na frente")
+	close_up.call("leave")
+	for spot: Vector2 in [middle - Vector2(0, 90), middle + Vector2(0, 60), middle + Vector2(-105, 0), middle + Vector2(100, 20)]:
+		park.call("tap", spot) # direto na Praça: o Tiro pode estar passeando bem ali
+		check(int(close_up.get("stage")) == 1, "tocar na fonte ou na luz do chão abre a cena: %s" % (spot - middle))
+		close_up.call("leave")
+		await create_timer(0.1).timeout
+	check(not bool(park.call("tap", middle + Vector2(0, 160))), "longe da luz nada abre")
+	close_up.set("_host", 0)
+	await create_timer(1.2).timeout
 	await _close_up_app(close_up)
 
 

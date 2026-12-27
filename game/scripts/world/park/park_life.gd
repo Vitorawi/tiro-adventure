@@ -241,10 +241,30 @@ func _refresh_callouts() -> void:
 		callout.glow.visible = callout.visible
 
 
+## O balãozinho da fonte: ele ganha de quem estiver passando na frente, como os outros dois.
+func tap_fountain_sign(point: Vector2) -> bool:
+	return _callouts[0].touched(point) and _tap_fountain(Vector2(0, -90))
+
+
+func _tap_fountain(on_fountain: Vector2) -> bool:
+	if not fountain.tap(on_fountain):
+		return false
+	close_up.touched()
+	return true
+
+
 ## Ação do balãozinho tocado; "" = nenhum.
 func callout_at(point: Vector2) -> String:
 	for callout: ParkCallout in _callouts:
 		if callout.action != "" and callout.touched(point):
+			return callout.action
+	return ""
+
+
+## Ação do lugar cuja luz no chão foi tocada; "" = nenhum.
+func lit_at(point: Vector2) -> String:
+	for callout: ParkCallout in _callouts:
+		if callout.action != "" and callout.lit(point):
 			return callout.action
 	return ""
 
@@ -297,9 +317,7 @@ func _brush(at: Vector2, on_floor: Vector2) -> void:
 
 ## Toque que não bateu em nada da sala: a fonte espirra, o ipê solta pétalas, as plantas balançam, as pétalas do chão pulam.
 func tap(point: Vector2) -> bool:
-	var on_fountain := Vector2(0, -90) if _callouts[0].touched(point) else point - fountain.position
-	if fountain.tap(on_fountain):
-		close_up.touched()
+	if _tap_fountain(point - fountain.position):
 		return true
 	for index: int in range(_pieces.size() - 1, -1, -1):
 		if _pieces[index].tilt > 0.5 and _pieces[index].position.y > ipe.position.y and _pieces[index].touched(point):
@@ -314,6 +332,9 @@ func tap(point: Vector2) -> bool:
 		if piece.tilt > 0.5 and piece.touched(point):
 			piece.shake(1.0)
 			return true
+	# A luz no chão em volta do lugar também abre, depois de tudo que tem desenho próprio.
+	if _callouts[0].lit(point):
+		return _tap_fountain(Vector2(0, -90))
 	_petals.scatter(to_floor(point), 90.0, 90.0, 0.9)
 	return false
 

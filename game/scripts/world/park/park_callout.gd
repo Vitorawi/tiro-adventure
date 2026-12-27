@@ -49,6 +49,11 @@ func touched(point: Vector2) -> bool:
 	return visible and Rect2(-_half - 5.0, -HEIGHT - 14.0, _half * 2.0 + 10.0, HEIGHT + 20.0).has_point(point - position)
 
 
+## Tocaram na luz do chão que marca o lugar: ela convida tanto quanto o balão.
+func lit(point: Vector2) -> bool:
+	return visible and glow != null and ((point - glow.position) / (glow.get_rect().size * glow.scale * 0.5)).length() < 1.0
+
+
 func _draw() -> void:
 	draw_style_box(_paper, Rect2(-_half, -HEIGHT - 6.0, _half * 2.0, HEIGHT))
 	draw_colored_polygon(PackedVector2Array([Vector2(-6, -8), Vector2(6, -8), Vector2(0, 1)]), EDGE)

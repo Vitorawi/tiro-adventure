@@ -2217,6 +2217,9 @@ func _handle_tap(point: Vector2) -> bool:
 		_flash(nearby)
 		_on_object_tapped(nearby.get_meta("action"), nearby)
 		return true
+	if _life != null and _life.lit_at(point) != "":
+		_on_object_tapped(_life.lit_at(point))
+		return true
 	return _life != null and _life.tap(point)
 
 
@@ -2231,6 +2234,8 @@ func _tap_balloon(point: Vector2) -> bool:
 			if next != "":
 				BuyBalloon.open(next)
 				return true
+	if _life != null and _life.tap_fountain_sign(point):
+		return true
 	if _life != null and _life.callout_at(point) != "":
 		_on_object_tapped(_life.callout_at(point))
 		return true
