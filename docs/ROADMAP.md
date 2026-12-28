@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Trilha do Bosque no passeio de plataforma (27/12/2026, na branch `claude/project-thread-9yhgj4`, sem publicar).** A trilha tem cenário, peças e dez níveis próprios, como a Rua das Flores. Testes do passeio, da história da trilha e do conteúdo passaram. Próximo: o Vitor ver o filme e, com o OK, publicar; depois Pôr do sol e Mirante, que seguem no jeito antigo. Ver `docs/plans/passeio_plataforma/06_TRILHA.md`.
+**Trilha do Bosque no passeio de plataforma (27/12/2026, publicada a pedido do Vitor).** A trilha tem cenário, peças e dez níveis próprios, como a Rua das Flores. Testes do passeio, da história da trilha e do conteúdo passaram. Próximo: ver no iPhone; depois Pôr do sol e Mirante, que seguem no jeito antigo. Ver `docs/plans/passeio_plataforma/06_TRILHA.md`.
 
 **Sítio novo no jogo (27/12/2026, publicado a pedido do Vitor; para voltar: `2f894262`).** O mapa por áreas que ele aprovou na prévia ("Gostei podemos implementar") virou a sala do jogo: casa e horta na abertura, quintal do Tiro e jardim ao lado, oficinas, animais do outro lado do rio, guardar, estufa e pomar perto da lagoa e o Feirante no portão. Tudo que já funcionava ficou com os mesmos ids. Junto, a plaquinha única dos lugares clicáveis (`PlaceMark`), igual no Sítio e na Praça. Próximo: ver no iPhone; ele decidir como se compram os outros dois terrenos da horta e o que se faz no jardim. Ver `docs/plans/sitio_novo/README.md`.
 **Diário de passeios novo (27/12/2026, publicado a pedido do Vitor; para voltar: `10069094`).** Um livro dentro da caixa de passeios, com foto viva de cada lugar e os achados a lápis que ganham cor. Falta ver no iPhone. Ver `docs/plans/passeios_menu/README.md`.
