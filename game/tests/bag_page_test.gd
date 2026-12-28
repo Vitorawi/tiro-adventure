@@ -385,6 +385,16 @@ func _overlay() -> void:
 	page().call("_shut")
 	await frames(3)
 	check(main.find_child("BagOverlay", true, false) == null, "fechar sai da tela")
+	# Pelo caminho de verdade do toque no mapa: os quatro depósitos abrem esta tela, nunca a folha antiga de compra.
+	var places: GDScript = load("res://scripts/ui/places.gd")
+	for spot: Array in [["farm", "silo"], ["farm", "warehouse"], ["house", "fridge"], ["house", "chest"]]:
+		_own([spot[1]], true)
+		places.call("open", spot[0], spot[1], true)
+		await rest()
+		check(str(page().name) == "BagOverlay" and str(page().call("depot")) == str(spot[1]), "tocar no mapa (%s) abre a estante dele" % spot[1])
+		check(node("ExpandStorage") != null, "e o Ampliar está lá (%s)" % spot[1])
+		page().call("_shut")
+		await frames(3)
 	# Trocar de aba fecha.
 	events.sheet_requested.emit("Silo", builder.call("inventory_view", "silo"))
 	await rest()

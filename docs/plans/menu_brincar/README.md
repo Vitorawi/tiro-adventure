@@ -24,7 +24,7 @@ A bolinha e o cestinho saíram do menu e são escolhidos no começo de cada jogo
 
 Nenhuma regra, prêmio ou save mudou.
 
-## Truques e Nina (só na branch, até o Vitor ver)
+## Truques e Nina (no ar desde 28/12/2026)
 
 - A mesma `PlayBox`, com `kind`: `stage` (palco do Sítio: Senta, Dá a pata, Deita e Show do Tiro) e `nina` (Fala, Rola,
   Pula, Gira, com ela atrás da caixa, `Teacher`). `PlayBox.items(kind)` monta os cartões.
