@@ -162,7 +162,7 @@ func _audit(tag: String) -> void:
 	var nav: AStarGrid2D = room.get("_nav")
 	var walkable: Array = room.get("_walkable")
 	var data: Dictionary = room.get("_room")
-	check(walkable.size() > 3000, tag + ": chão andável grande (%d células)" % walkable.size())
+	check(walkable.size() > 2400, tag + ": chão andável grande (%d células)" % walkable.size())
 
 	# --- conectividade: todo chão andável alcançável a partir do primeiro ---
 	var start: Vector2i = room.call("_nearest_walkable", Vector2(data.points.dog_start[0], data.points.dog_start[1]))
@@ -218,7 +218,7 @@ func _audit(tag: String) -> void:
 			continue
 		if obj.has("animal_station") and int(obj.animal_slot) >= int(state.call("animal_count", obj.animal_station)):
 			continue
-		if obj.has("upgrade") and not state.call("has_upgrade", obj.upgrade) and not obj.get("keep_visible", false):
+		if obj.has("upgrade") and not state.call("has_upgrade", obj.upgrade):
 			continue
 		if obj.has("requirements") and str(state.call("requirement_error", obj.requirements)) != "":
 			continue

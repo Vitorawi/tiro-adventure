@@ -51,7 +51,7 @@ func _run() -> void:
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await settle()
-		room.call("recenter")
+		room.call("_tween_camera", market.get_meta("anchor"), float(room.get("_zoom")), 0.0)  # a banca fica à direita da primeira tela
 		await settle()
 		dog_node.position = room.call("nearest_floor_point", Vector2(800, 700))  # longe da banca
 		room.call("_sort_walkers")

@@ -19,6 +19,7 @@ static var dragging := false  # o dedo está virando a folha: nenhum botão cont
 var anim: HomeAnim
 var page: NotebookPage  # a folha à vista (ou a que está chegando, no meio de uma virada)
 var tall := 180.0  # altura das folhas
+var titles: Array[String] = ["Caderno", "do Tiro"]  # as duas linhas da capa
 var beside := Callable()  # (direção) -> a folha vizinha, ou {} no fim
 var _left: Node2D
 var _right: Node2D
@@ -136,12 +137,17 @@ func _put(side: Control, host: Control, under: Node = null) -> void:
 
 
 func _make(view: Dictionary) -> NotebookPage:
-	var fresh := NotebookPage.new(view, tall)
+	var fresh := _new_page(view)
 	add_child(fresh)
 	fresh.act.connect(func(kind: String, value: Variant) -> void:
 		if _turn.is_empty() and _open >= 1.0:
 			acted.emit(kind, value))
 	return fresh
+
+
+## A folha deste livro (o Diário de passeios tem a dele).
+func _new_page(view: Dictionary) -> NotebookPage:
+	return NotebookPage.new(view, tall)
 
 
 ## Troca a folha sem virar (primeira vez, ou a mesma coisa com um dado novo).
@@ -344,7 +350,7 @@ func _build_cover() -> void:
 	NotebookKit.fill(face, NotebookKit.fade("crease", [Color(0.2, 0.07, 0.0, 0.0), Color(0.2, 0.07, 0.0, 0.42), Color(1.0, 0.8, 0.5, 0.25), Color(1, 0.8, 0.5, 0)], [0.0, 0.4, 0.6, 1.0], Vector2(0, 0.5), Vector2(1, 0.5)),
 		Rect2(17, 10, 12, tall_box - 20.0), "Crease")
 	for i: int in 2:
-		NotebookKit.text(face, ["Caderno", "do Tiro"][i], Rect2(30, tall_box * 0.17 + 25.0 * i, w - 46.0, 28), [23], Color8(255, 233, 189), "Title%d" % i, 1, 0, Color8(74, 32, 9), 5)
+		NotebookKit.text(face, titles[i], Rect2(30, tall_box * 0.17 + 25.0 * i, w - 46.0, 28), [23], Color8(255, 233, 189), "Title%d" % i, 1, 0, Color8(74, 32, 9), 5)
 	var disc := NotebookKit.pic(face, KitchenFx.art("res://assets/sprites/ui/recipe_book/rb_tab.png"), Rect2(w / 2.0 + 6.0 - 38.0, tall_box * 0.64 - 38.0, 76, 76), "Disc")
 	NotebookKit.pic(disc, KitchenFx.art("res://assets/sprites/ui/day/paw_gold.png"), Rect2(17, 15, 42, 42), "Paw")
 

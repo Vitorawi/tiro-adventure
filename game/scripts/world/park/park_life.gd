@@ -1,5 +1,5 @@
 class_name ParkLife
-extends Node2D
+extends RoomLife
 ## A Praça viva: monta o que `data/park_life.json` descreve (gerado por tools/build_park.py) e dá o compasso de tudo:
 ## vento, ipê, pétalas, fonte, portão, plantas e paisagem. É filha do mundo da sala, então as peças em pé entram na
 ## mesma ordem de quem está na frente. Parada e escondida ela não gasta nada; o que está fora da tela também não.
@@ -8,34 +8,23 @@ const ART := "res://assets/sprites/areas/park/praca/"
 const MASKS := "res://assets/sprites/areas/park/praca_dados/"
 const TREE := Vector2(-392, -86)  # pé do ipê na planta
 const RAYS := [[-930, 1120, 74, 0.2], [-800, 1180, 120, 1.7], [-640, 1150, 60, 3.1], [-520, 1210, 96, 4.4]]
-## [desenho, nome, ação, lugar na planta, altura do balão, onde fica a luz, tamanho dela]
+## [desenho, nome, ação, lugar na planta, altura da plaquinha, onde fica a luz, tamanho dela]
 const CALLOUTS := [
-	["drop", "Fonte", "", Vector2.ZERO, 116.0, Vector2.ZERO, 250.0],
-	["paw", "Passear", "place:walk", Vector2(580, 872), 98.0, Vector2(580, 905), 150.0],
-	["pine", "Trilha", "place:trail", Vector2(-1120, -440), 165.0, Vector2(-1085, -470), 190.0],
+	["horta/drop", "Fonte", "fountain", Vector2.ZERO, 116.0, Vector2.ZERO, 250.0],
+	["missions/leash", "Passear", "place:walk", Vector2(580, 872), 98.0, Vector2(580, 905), 150.0],
+	["notebook/item_bosque", "Trilha", "place:trail", Vector2(-1120, -440), 165.0, Vector2(-1085, -470), 190.0],
 ]
 const BUTTERFLIES := [[-590, 540, Color("ff9f3d")], [-330, 640, Color("8fb4ff")], [-690, 720, Color("ffd65a")]]
 
-static var _noise: Texture2D
-
-var atlas: Texture2D
-var atlas_size := Vector2.ONE
-var wind := ParkWind.new()
 var ipe := ParkIpe.new()
 var fountain := ParkFountain.new()
 var close_up := FountainCloseUp.new()
-## Bolinha macia e anel, usados pela água e pelas sombrinhas.
-var dot := _round_texture([0.0, 0.45, 1.0], [1.0, 0.85, 0.0])
-var ring := _round_texture([0.0, 0.62, 0.8, 1.0], [0.0, 0.0, 1.0, 0.0])
 
-var _regions: Dictionary = {}
-var _room: RoomView
 var _valley := ParkValley.new()
 var _petals := ParkPetals.new()
 var _gate := ParkGate.new()
 var _pieces: Array[ParkPiece] = []
 var _butterflies: ParkLayer
-var _callouts: Array[ParkCallout] = []
 var _next_brush := 0.0
 
 
@@ -48,76 +37,6 @@ static func to_floor(at: Vector2) -> Vector2:
 	var across := (at.x * 2.0 - 1200.0) / 0.7071
 	var down := (at.y * 2.0 - 2950.0) / 0.4082
 	return Vector2(across + down, down - across) * 0.5
-
-
-## Quadradinho de lado 1 com a origem no meio, para os desenhos repetidos.
-static func unit_quad() -> ArrayMesh:
-	return make_mesh(PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]),
-		PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), PackedInt32Array([0, 1, 2, 0, 2, 3]),
-		PackedColorArray(), PackedFloat32Array(), Rect2(-0.5, -0.5, 1, 1))
-
-
-## Malha 2D; `extra` são quatro números por ponto (CUSTOM0). `area` = até onde ela chega depois de o shader mexer.
-static func make_mesh(spots: PackedVector2Array, uvs: PackedVector2Array, order: PackedInt32Array, colors: PackedColorArray, extra: PackedFloat32Array, area: Rect2) -> ArrayMesh:
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = spots
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = order
-	if not colors.is_empty():
-		arrays[Mesh.ARRAY_COLOR] = colors
-	var format := 0
-	if not extra.is_empty():
-		arrays[Mesh.ARRAY_CUSTOM0] = extra
-		format = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-	mesh.custom_aabb = AABB(Vector3(area.position.x, area.position.y, 0), Vector3(area.size.x, area.size.y, 0))
-	return mesh
-
-
-static func _round_texture(offsets: Array, alphas: Array) -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array(offsets)
-	var colors := PackedColorArray()
-	for alpha: float in alphas:
-		colors.append(Color(1, 1, 1, alpha))
-	gradient.colors = colors
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.width = 64
-	texture.height = 64
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	return texture
-
-
-func region(id: String) -> Rect2:
-	return _regions[id]
-
-
-## Material de um shader que usa o vento; o relógio e as rajadas chegam sozinhos.
-func wind_material(shader: String) -> ShaderMaterial:
-	var made := ShaderMaterial.new()
-	made.shader = load("res://assets/shaders/%s.gdshader" % shader)
-	if made.shader.get_shader_uniform_list().any(func(one: Dictionary) -> bool: return one.name == "noise_map"):
-		made.set_shader_parameter(&"noise_map", noise_texture())
-	wind.follow(made)
-	return made
-
-
-## Pontos sorteados (sempre os mesmos) que o `soft_noise` dos shaders lê no lugar de contas.
-static func noise_texture() -> Texture2D:
-	if _noise == null:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 7
-		var dots := PackedByteArray()
-		dots.resize(64 * 64)
-		for index: int in dots.size():
-			dots[index] = rng.randi() % 256
-		_noise = ImageTexture.create_from_image(Image.create_from_data(64, 64, false, Image.FORMAT_L8, dots))
-	return _noise
 
 
 ## `ground` é a camada do chão, abaixo de todo mundo.
@@ -154,8 +73,8 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	add_child(_butterflies)
 	_add_rays()
 	_add_callouts(ground)
-	Events.state_changed.connect(_refresh_callouts)
-	_refresh_callouts()
+	Events.state_changed.connect(refresh_marks)
+	refresh_marks()
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
@@ -211,51 +130,30 @@ func _add_rays() -> void:
 
 
 func _add_callouts(ground: Node2D) -> void:
-	var paint := wind_material("park_glow")
-	for index: int in CALLOUTS.size():
-		var one: Array = CALLOUTS[index]
-		var callout := ParkCallout.new()
-		callout.name = "Callout_" + one[0]
-		callout.setup(one[0], one[1], one[2], index * 1.2)
-		var under: Vector2 = one[3]
-		callout.position = to_room(Vector3(under.x, 0, under.y)) - Vector2(0, one[4])
-		add_child(callout)
-		_callouts.append(callout)
-		var light: Vector2 = one[5]
-		var glow := Sprite2D.new()
-		glow.texture = dot
-		glow.material = paint
-		glow.position = to_room(Vector3(light.x, 0, light.y))
-		glow.scale = Vector2(1.0, 0.577) * float(one[6]) / dot.get_width()
-		ground.add_child(glow)
-		callout.glow = glow
+	for one: Array in CALLOUTS:
+		var tip := to_room(Vector3(one[3].x, 0, one[3].y)) - Vector2(0, one[4])
+		var light := to_room(Vector3(one[5].x, 0, one[5].y))
+		add_mark({"action": one[2], "art": "res://assets/sprites/ui/%s.png" % one[0], "text": one[1], "tip": [tip.x, tip.y], "light": [light.x, light.y, one[6]]}, ground)
 
 
-## O balão só fica enquanto o lugar já serve para alguma coisa e ninguém mais fala ali.
-func _refresh_callouts() -> void:
-	for callout: ParkCallout in _callouts:
-		if callout.action == "place:trail":
-			callout.visible = GameState.walk_lock_error("forest_trail") == ""
-		elif callout.action == "place:walk":
-			callout.visible = GameState.walk_state.current.is_empty() and GameState.walk_state.pending_return.is_empty()
-		callout.glow.visible = callout.visible
+func mark_wanted(action: String) -> bool:
+	match action:
+		"fountain":
+			return true
+		"place:trail":
+			return GameState.walk_lock_error("forest_trail") == ""
+		"place:walk":
+			return GameState.walk_state.current.is_empty() and GameState.walk_state.pending_return.is_empty()
+	return super(action)
 
 
-## Ação do balãozinho tocado; "" = nenhum.
+## A fonte não abre lugar nenhum da sala: quem responde é o `tap`.
 func callout_at(point: Vector2) -> String:
-	for callout: ParkCallout in _callouts:
-		if callout.action != "" and callout.touched(point):
-			return callout.action
-	return ""
+	var action := super(point)
+	return "" if action == "fountain" else action
 
 
 # --- A cada quadro ---
-
-## O pedaço da sala que está na tela.
-func view() -> Rect2:
-	var to_screen := get_global_transform()
-	return Rect2(-to_screen.origin / to_screen.get_scale(), _room.size / to_screen.get_scale())
-
 
 func _process(delta: float) -> void:
 	var step := minf(delta, 0.05)
@@ -278,8 +176,7 @@ func _process(delta: float) -> void:
 		if _next_brush <= 0.0:
 			_next_brush = 0.16
 			_brush(dog.position, dog_at)
-	for callout: ParkCallout in _callouts:
-		callout.advance(wind.time)
+	advance_marks(step)
 	if seen.intersects(Rect2(200, 1050, 300, 200)):
 		_butterflies.queue_redraw()
 	PerfRecorder.end("park.process", perf)
@@ -297,7 +194,7 @@ func _brush(at: Vector2, on_floor: Vector2) -> void:
 
 ## Toque que não bateu em nada da sala: a fonte espirra, o ipê solta pétalas, as plantas balançam, as pétalas do chão pulam.
 func tap(point: Vector2) -> bool:
-	var on_fountain := Vector2(0, -90) if _callouts[0].touched(point) else point - fountain.position
+	var on_fountain := Vector2(0, -90) if mark_of("fountain").touched(point) else point - fountain.position
 	if fountain.tap(on_fountain):
 		if close_up.can_open():
 			close_up.open()

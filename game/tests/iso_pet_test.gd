@@ -424,7 +424,7 @@ func _check_head() -> void:
 	Motion.reduced = false
 
 
-## O jogo de verdade: na Casa e no Sítio o bebê usa o boneco quadro a quadro; crescendo, volta ao desenho da fase.
+## O jogo de verdade: em toda sala o bebê usa o boneco quadro a quadro; crescendo, volta ao desenho da fase.
 func _check_rooms() -> void:
 	var saver := root.get_node("SaveManager")
 	root.remove_child(saver)
@@ -434,7 +434,7 @@ func _check_rooms() -> void:
 	state.progress.seen["intro"] = true
 	state.growth.phase = "puppy"
 	var room_scene: PackedScene = load("res://scenes/levels/room/room.tscn")
-	for id: String in ["house", "farm"]:
+	for id: String in ["house", "farm", "village"]:
 		var view: Control = room_scene.instantiate()
 		view.set("room_id", id)
 		view.set("world_id", id)
@@ -451,24 +451,21 @@ func _check_rooms() -> void:
 		check(figure != null and figure.get_script() == pet_script, id + ": bebê sem o boneco quadro a quadro")
 		check(dog.get("_sprite") == null, id + ": sprite sobrando")
 		var body: Vector2 = dog.call("body_size")
-		if id == "house":
-			check(is_equal_approx(body.y, 64.0), "Casa: altura %.1f" % body.y)
-		else:
-			var scale := float(view.get("_room").get("dog_scale", 1.0))
-			check(is_equal_approx(body.y, 64.0 * 1.0 * scale), "Sítio: altura %.1f" % body.y)
-			check(body.y > 30.0 and body.y < 50.0, "Sítio: tamanho fora do do sprite (%.1f)" % body.y)
+		var drawn: bool = view.call("iso_figures")  # Casa e Sítio: todas as fases em boneco ilustrado
+		var scale := float(view.get("_room").get("dog_scale", 1.0))
+		check(is_equal_approx(body.y, 64.0 * scale / (1.35 if drawn else 1.0)), "%s: altura %.1f" % [id, body.y])
 		var head: Vector2 = dog.call("head_point")
 		check(head.y < dog.position.y - body.y * 0.6, id + ": ponto da cabeça baixo")
-		# Cresceu: troca para o desenho da fase (boneco de peças na Casa, sprite no Sítio) sem sair do lugar.
+		# Cresceu: troca para o desenho da fase (boneco de peças na Casa e no Sítio, sprite na Vila) sem sair do lugar.
 		var place := dog.position
 		state.growth.phase = "teething"
 		state.call("_changed")
 		await process_frame
 		figure = dog.get("_figure")
-		if id == "house":
-			check(figure != null and figure.get_script() != pet_script, "Casa: Dentinhos ainda com os quadros do bebê")
+		if drawn:
+			check(figure != null and figure.get_script() != pet_script, id + ": Dentinhos ainda com os quadros do bebê")
 		else:
-			check(figure == null and dog.get("_sprite") != null, "Sítio: Dentinhos sem o sprite")
+			check(figure == null and dog.get("_sprite") != null, id + ": Dentinhos sem o sprite")
 		check(dog.position.distance_to(place) < 8.0, id + ": mudou de lugar ao crescer")
 		state.growth.phase = "puppy"
 		state.call("_changed")
