@@ -1,6 +1,6 @@
 extends SceneTree
 ## Filme do Sítio no jogo de verdade: plantar, regar e colher com o dedo (plantar, regar, colher) e um passeio pelo mapa inteiro
-## (mapa), com o Tiro andando. NÃO é teste. Não grava o save pessoal.
+## (mapa), com o Tiro andando. As cenas vale1, vale2 e vale3 mostram o mapa inteiro de longe, a lagoa e os bichos de perto. NÃO é teste. Não grava o save pessoal.
 ## Rodar SEM --headless e com velocidade fixa (o movimento sai liso mesmo com o computador ocupado):
 ##   & $env:GODOT_BIN --path game --resolution 390x844 --fixed-fps 30 -s res://tests/farm_film.gd [-- --cena=plantar]
 ## Quadros em build/screenshots/horta_filme/<cena>/; depois `py -X utf8 -I tools/farm_film_gif.py` monta os GIFs.
@@ -274,4 +274,42 @@ func _run() -> void:
 		farm.call("recenter")
 		await step(70)
 		_end()
+
+	if only.begins_with("vale"):
+		for id: String in ["chicken_white", "chicken_brown", "chicken_black", "cow_white", "cow_spotted"]:
+			(state.get("animals") as Dictionary)[id] = 2 if id == "chicken_white" else 1
+		await _plots(9, "rrsrssrs.", crops)
+		_begin(only)
+		match only:
+			"vale1":
+				await step(40)
+				await _look(990, 560, 0.0001, 3.0, 2.4)
+				await _look(1150, -650, 0.62, 3.0, 2.6)
+				await _look(900, 2150, 0.60, 4.0, 1.8)
+				await _look(968, 905, 1.05, 3.0, 0.6)
+			"vale2":
+				await _look(1620, 1110, 1.35, 0.0, 4.5)
+				await tap(_spot(Vector2(1690, 1000)), 8)
+				await hide_finger(60)
+				await _look(1440, 450, 1.7, 2.6, 0.8)
+				await tap(_spot(Vector2(1395, 470)), 8)
+				await hide_finger(110)
+			"vale3":
+				await _look(1180, 270, 1.6, 0.0, 1.2)
+				await tap(_spot((((farm.get("_life") as Node).get("critters").get("herd").get("cows") as Array)[1] as Node2D).position - Vector2(0, 20)), 8)
+				await hide_finger(60)
+				await _look(1820, 830, 1.5, 2.2, 0.6)
+				await tap(_spot(Vector2(1765, 795)), 8)
+				await hide_finger(70)
+				await _look(790, 1290, 1.7, 2.2, 1.8)
+		_end()
 	quit(0)
+
+
+func _look(x: float, y: float, zoom: float, seconds: float, rest: float) -> void:
+	farm.call("_tween_camera", Vector2(x, y), zoom, seconds)
+	await step(int((seconds + rest) * 30.0))
+
+
+func _spot(point: Vector2) -> Vector2:
+	return farm.call("world_to_screen", point) as Vector2

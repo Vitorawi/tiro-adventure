@@ -674,17 +674,6 @@ func _test_coop() -> void:
 	check(not (current.get("_arrow") as Control).visible and panel_box.get_global_rect().end.y <= (main.find_child("TabBar", true, false) as Control).global_position.y, "bandeja presa acima das abas, sem seta, depois de alimentar")
 	await create_timer(1.8).timeout
 	check(tray() == current, "bandeja permanece aberta como as outras estações")
-	# Uma galinha individual faz o mesmo que o abrigo.
-	var hen: Node = farm.find_child("hen_1", true, false)
-	if hen != null and hen.visible:
-		farm.call("close_tray")
-		farm.call("_on_object_tapped", "place:chicken_coop", hen)
-		await frames()
-		var inside: Variant = load("res://scripts/ui/pen/pen_screen.gd").call("current")
-		check(inside != null and str((inside as Node).get("station")) == "chicken_coop", "tocar numa galinha entra no galinheiro")
-		if inside != null:
-			(inside as Node).call("close", true)
-			await frames()
 	farm.call("close_tray")
 
 

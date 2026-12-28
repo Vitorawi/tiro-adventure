@@ -27,9 +27,11 @@ GRASS = ROOT / "tools/art/sitio_opus/planta/sitio_capim.json"
 
 U0, U1, V0, V1 = -1900, 2050, -1050, 1750  # o pedaço da prévia que vira a sala
 ROOM = ((U1 - U0) // 2, (V1 - V0) // 2)
+# O que se desenha passa da sala: o campo em volta, na mesma conta (esquerda, topo, direita, base, em unidades da sala).
+FIELD = (-170, -90, 2150, 2660)
 R2, FLAT, TALL = math.sqrt(0.5), 0.40825, 0.8165
 PX = 1.4  # pixels por unidade da prévia
-GROUND_PX = 0.75  # pixels do chão por unidade da sala
+GROUND_PX = 0.66  # pixels do chão por unidade da sala
 SHADE = (0.29, 0.15, 0.13)
 PAD = 4
 ATLAS_W = 2048
@@ -60,10 +62,26 @@ KEEP_FROM_BEDS = {"balde", "carrinho", "cesto", "correio", "espantalho", "poco"}
 SKIP = {"vovo0", "placa_terreno", "p300", "moeda", "onda", "vaca0", "vaca0_solto", "pvaca0", "pvaca0_solto", "bezerro", "choca",
         "egg_white", "nest", "nest_front", "pintinho0", "pintinho1", "tapete", ""}
 # Vivos: não são peças paradas; quem os move é o FarmLife. Só o desenho vai para o atlas.
+# O que o FarmWild e a FarmHerd movem quadro a quadro: desenho -> (tamanho na prévia, pé contado do topo; None = quase na base).
+POSES = {"coelho0": (.37, -6), "coelho1": (.37, -6), "coelho2": (.37, -6), "coelho3": (.37, -6), "coelho4": (.37, -6),
+         "sapo0": (.34, 78), "sapo1": (.34, 78), "sapo2": (.34, 84), "esquilo0": (.34, 129), "esquilo1": (.32, 84), "esquilo2": (.32, 128),
+         "ourico0": (.30, 95), "ourico1": (.30, 95), "voando": (.27, -4), "pousado": (.25, -4), "gato": (.37, -4), "gato_dorme": (.37, -4),
+         "chama0": (.44, -4), "chama1": (.44, -4), "chama2": (.44, -4), "pata": (.52, -12), "pata_volta": (.52, -12), "patinho": (.40, -12),
+         "patinho_volta": (.40, -12), "onda": (.60, 40), "folha0": (.40, 18), "folha1": (.40, 18), "folha2": (.40, 18), "bolinha": (.40, 32),
+         "coracao": (.30, 37), "feather": (.30, 17), "lasca": (.24, 28), "feirante0": (.40, 318), "feirante1": (.40, 318), "feirante2": (.40, 318),
+         "feirante3": (.40, 318), "pintinho0": (.25, -4), "pintinho1": (.25, -4), "bezerro": (.50, 140), "ovelha0": (.50, -14), "ovelha1": (.50, -14),
+         "ovelha2": (.50, -14), "vaca_deita": (.57, 124), "vaca_dorme": (.57, 128), "pvaca_deita": (.57, 124), "pvaca_dorme": (.57, 128),
+         "azul0": (.24, 60), "azul1": (.24, 60), "rosa0": (.24, 60), "rosa1": (.24, 60), "amarela0": (.24, 60), "amarela1": (.24, 60),
+         "abelha0": (.17, 56), "abelha1": (.17, 56), "libelula0": (.40, 30), "libelula1": (.40, 30)}
+POSE_X = {"feirante1": .58, "feirante2": .555, "feirante3": .62, "vaca_deita": .48, "vaca_dorme": .48, "pvaca_deita": .48, "pvaca_dorme": .48}
+# Corpo com rabo solto: (tamanho, do pé ao pino do rabo).
+TAILED = {**{f"{c}vaca{i}": (.57, 97, 110) for c in ("", "p") for i in range(5)}, **{f"burro{i}": (.43, 88, 109) for i in range(3)}}
+MOVED = {*POSES, *(name + end for name in TAILED for end in ("", "_solto"))}
+HEN = .44 * 2 / 3  # a galinha é montada em peças (as mesmas do galinheiro)
 ALIVE = {"abelha0", "abelha1", "amarela0", "amarela1", "azul0", "azul1", "rosa0", "rosa1", "libelula0", "libelula1", "peixe",
          "patinho_volta", "pata", "rotor", "cata_roda", "chama0", "coelho0", "coelho1", "esquilo0", "sapo0", "ourico1", "gato_dorme",
          "barco", "ninfeia", "folha", "porteira_solto", "burro0_solto", "fio", "flamula0", "flamula1", "flamula2", "pousado",
-         "feirante0", "burro0", "galo", "balanco"}
+         "feirante0", "burro0", "galo", "balanco", "lanterna", "lencol", "avental", "bandana", "pl_martelo", "pl_queijo", "pl_trigo"}
 
 
 def screen(x: float, z: float) -> tuple[float, float]:
@@ -114,14 +132,15 @@ def project(paint: Image.Image, side: dict, scale: float) -> Image.Image:
     """O quadrado do chão da prévia, deitado no ângulo da sala. `scale` = unidades da prévia por pixel."""
     k = paint.width / side["t"]
     r2, q = math.sqrt(2), 1 / FLAT
-    size = (round((U1 - U0) / scale), round((V1 - V0) / scale))
+    left, top = U0 + 2 * FIELD[0], V1 - 2 * FIELD[1]
+    size = (round(2 * (FIELD[2] - FIELD[0]) / scale), round(2 * (FIELD[3] - FIELD[1]) / scale))
     line = scale * r2 / 2 * k, scale * q / 2 * k
     return paint.transform(size, Image.AFFINE, (
-        line[0], line[1], ((-V1 * q + U0 * r2) / 2 - side["x0"]) * k,
-        -line[0], line[1], ((-V1 * q - U0 * r2) / 2 - side["z0"]) * k), Image.BICUBIC)
+        line[0], line[1], ((-top * q + left * r2) / 2 - side["x0"]) * k,
+        -line[0], line[1], ((-top * q - left * r2) / 2 - side["z0"]) * k), Image.BICUBIC)
 
 
-def lay_shadow(canvas: Image.Image, ink: Image.Image, piece: dict, scale: float, origin=(0.0, 0.0)) -> None:
+def lay_shadow(canvas: Image.Image, ink: Image.Image, piece: dict, scale: float, origin=FIELD) -> None:
     """Deita a silhueta da peça no chão, como o sol da tarde: ponto (X, altura) vira (X*0,9 + altura*0,67, -altura*0,5)."""
     o = piece["o"]
     s = shape(piece, ink.size)
@@ -242,7 +261,9 @@ def blades(source: Source) -> tuple[dict[str, Image.Image], list[list[float]], l
         qx, qy, qw, qh = tufts["iQ"][i * 4:i * 4 + 4]
         k, turn, phase, sway = tufts["iJeito"][i * 4:i * 4 + 4]
         x, y = screen(*tufts["iLugar"][i * 2:i * 2 + 2])
-        if not (-30 < x < ROOM[0] + 30 and -10 < y < ROOM[1] + 40):
+        if not (FIELD[0] - 30 < x < FIELD[2] + 30 and -60 < y < FIELD[3] + 20):
+            continue
+        if not (-60 < x < ROOM[0] + 60 and y < ROOM[1] + 60) and (i * 2654435761 >> 7) % 100 < 45:  # longe do sítio o capim é mais ralo
             continue
         name = by_corner[(round(qx), round(qy))]
         most[name] = max(most[name], k)
@@ -293,7 +314,7 @@ def main() -> None:
         return cuts[name]
 
     shade_px = GROUND_PX
-    shade = Image.new("L", (round(ROOM[0] * shade_px), round(ROOM[1] * shade_px)), 0)
+    shade = Image.new("L", (round((FIELD[2] - FIELD[0]) * shade_px), round((FIELD[3] - FIELD[1]) * shade_px)), 0)
     late: dict[str, Image.Image] = {}
     pieces, objects, alive, largest = [], [], [], defaultdict(float)
     for one in data["pecas"]:
@@ -304,17 +325,19 @@ def main() -> None:
         if name not in data["q"]:
             continue
         x, y = screen(one["x"], one["z"])
-        if not (-90 < x < ROOM[0] + 90 and -20 < y < ROOM[1] + 150):
+        if not (FIELD[0] - 90 < x < FIELD[2] + 90 and -20 < y < FIELD[3] + 60):
             continue
         whose = owner(one)
         if o.get("sombra"):
+            if name in MOVED:
+                continue
             if name in ALIVE and name not in {"burro0", "feirante0", "coelho0", "coelho1", "gato_dorme"}:
                 continue
             if whose:
                 late.setdefault(whose, Image.new("L", shade.size, 0))
             lay_shadow(late[whose] if whose else shade, cut(name), one, shade_px)
             continue
-        if one.get("deitada"):
+        if one.get("deitada") or name in MOVED:
             continue
         s = shape(one, cut(name).size) if not one.get("plana") else {"kx": one["k"], "ky": one["k"], "k": one["k"], "ax": cut(name).width / 2,
             "ay": cut(name).height / 2, "flip": False, "w": cut(name).width, "h": cut(name).height}
@@ -351,6 +374,21 @@ def main() -> None:
 
     # atlas: cada desenho na maior escala em que aparece
     regions = {name: resized(cuts[name], cuts[name].width * k * PX, cuts[name].height * k * PX) for name, k in largest.items()}
+    poses, tails = {}, {}
+    def pose(name: str, k: float, ax: float, ay: float) -> None:
+        image = cut(name)
+        regions[name] = resized(image, image.width * k * PX, image.height * k * PX)
+        poses[name] = [round(ax * k / 2, 2), round(ay * k / 2, 2)]
+    for name, (k, foot) in POSES.items():
+        pose(name, k, cut(name).width * POSE_X.get(name, .5), foot if foot > 0 else cut(name).height + foot)
+    for name, (k, gx, gy) in TAILED.items():
+        pin = data["pinos"][name.removeprefix("p")]
+        pose(name, k, pin[0] - gx, pin[1] + gy)
+        pose(name + "_solto", k, pin[2], pin[3])
+        tails[name] = [round(gx * k / 2, 2), round(-gy * k / 2, 2)]
+    for color in ("white", "brown", "black"):
+        for part in ("body", "head", "head_happy", "wing", "leg"):
+            pose(f"g_{color}_{part}", HEN, 0, 0)
     grass, tufts, grass_names = blades(source)
     regions |= grass
     print(len(pieces), "peças,", len(alive), "vivos,", len(objects), "construções,", len(tufts), "tufos")
@@ -362,7 +400,7 @@ def main() -> None:
             tint.putalpha(soft)
             regions["sombra_" + whose] = tint
             pieces.append({"art": "sombra_" + whose, "shadow": True, "of": whose, "at": [0, 0],
-                           "box": [round((max(0, box[0] - 2)) / shade_px, 1), round(max(0, box[1] - 2) / shade_px, 1),
+                           "box": [round(max(0, box[0] - 2) / shade_px + FIELD[0], 1), round(max(0, box[1] - 2) / shade_px + FIELD[1], 1),
                                    round(soft.width / shade_px, 1), round(soft.height / shade_px, 1)]})
     atlas, where = pack(regions)
     print("atlas", atlas.size, len(where))
@@ -373,7 +411,7 @@ def main() -> None:
 
     glows = [[*[round(v, 1) for v in house.at(x, y)], round(r * house.k * 0.4, 1)] for x, y, r in house.WINDOWS]
     DATA.write_text(json.dumps({"atlas_size": list(atlas.size), "atlas": where, "pieces": pieces, "alive": alive, "objects": objects,
-        "windows": glows, "chimney": [round(v, 1) for v in house.at(*house.CHIMNEY)],
+        "poses": poses, "tails": tails, "windows": glows, "chimney": [round(v, 1) for v in house.at(*house.CHIMNEY)],
         "river": [[round(p[k], 3) for k in ("x", "z", "dx", "dz", "w")] for p in data["LEITO"]]}, separators=(",", ":")))
     GRASS.write_text(json.dumps({"names": grass_names, "tufts": tufts}, separators=(",", ":")))
 

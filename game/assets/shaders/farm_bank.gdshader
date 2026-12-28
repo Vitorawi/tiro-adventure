@@ -7,7 +7,7 @@ varying float edge;
 
 void vertex() {
 	spot = VERTEX;
-	edge = COLOR.a;
+	edge = COLOR.a * smoothstep(-62.0, -14.0, VERTEX.y); // no alto ele se desfaz na pintura do vale
 	COLOR = vec4(1.0);
 }
 

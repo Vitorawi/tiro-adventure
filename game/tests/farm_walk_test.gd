@@ -120,19 +120,22 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-## Afastando ao máximo e arrastando para qualquer canto, a fotografia do Sítio cobre a tela inteira
+## Afastando ao máximo e arrastando para qualquer canto, o desenho do Sítio (com o vale atrás e o campo na frente) cobre a
+## tela inteira, e dá para ver o sítio de ponta a ponta
 ## (nunca aparece o céu/grama de fundo atrás dela), nas três telas de celular.
 func _check_cover() -> void:
 	var room := _room()
+	var bleed: Array = room.call("_bleed")
 	for viewport: Vector2i in [Vector2i(360, 780), Vector2i(390, 844), Vector2i(412, 915)]:
 		root.size = viewport
 		await settle(6)
 		var content: Control = room.get("_content")
 		room.call("_zoom_at", room.size / 2.0, 0.01)  # pede bem menos que o permitido
+		check(room.size.x / float(room.get("_zoom")) > 1700.0, "%s: afastado ao máximo dá para ver o sítio inteiro (cabem %d)" % [str(viewport), int(room.size.x / float(room.get("_zoom")))])
 		for push: Vector2 in [Vector2(5000, 5000), Vector2(-5000, -5000), Vector2(5000, -5000), Vector2(-5000, 5000)]:
 			content.position += push
 			room.call("_clamp_content")
-			var photo := Rect2(content.position, content.size * content.scale)
+			var photo := Rect2(content.position - Vector2(bleed[0], bleed[1]) * content.scale, (content.size + Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])) * content.scale)
 			var screen := Rect2(Vector2.ZERO, room.size)
 			check(photo.grow(0.5).encloses(screen), "%s: afastado ao máximo a foto cobre a tela (foto %s, tela %s, zoom %.3f)" % [str(viewport), str(photo), str(screen), float(room.get("_zoom"))])
 		room.call("recenter")
@@ -397,8 +400,8 @@ func _check_layers(tag: String, room: Control, nav: AStarGrid2D, walkable: Array
 
 
 func _draw(tag: String, room: Control, nav: AStarGrid2D, trails: Dictionary) -> void:
-	var image: Image = (room.get("_background") as TextureRect).texture.get_image()
-	image.convert(Image.FORMAT_RGBA8)
+	var image := Image.create((room.get("_content") as Control).size.x as int, (room.get("_content") as Control).size.y as int, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.45, 0.55, 0.25))
 	var floor_area := _poly(room.get("_room").floor)
 	var red := Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	red.fill(Color(1, 0.05, 0.05, 0.45))

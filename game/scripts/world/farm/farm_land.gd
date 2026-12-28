@@ -31,8 +31,7 @@ var _next_ripple := 0
 func setup(life: FarmLife, data: Dictionary) -> void:
 	_life = life
 	name = "FarmLand"
-	var size := Vector2(data.size[0], data.size[1])
-	_add_ground(size, data)
+	_add_ground(Rect2(data.field[0], data.field[1], data.field[2] - data.field[0], data.field[3] - data.field[1]), data)
 	_add_river(data.river)
 	_shade_list = data.shades
 	_shades = ParkLayer.make(_draw_shades, "Shades")
@@ -44,16 +43,16 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 
 ## O chão em quadradinhos, em duas partes: onde só tem grama usa o efeito mais leve, e o que passa por baixo do rio nem
 ## se desenha (`ground` em data/farm_life.json diz qual é qual).
-func _add_ground(size: Vector2, data: Dictionary) -> void:
+func _add_ground(field: Rect2, data: Dictionary) -> void:
 	var rows: Array = data.ground
 	var columns := str(rows[0]).length()
 	var spots := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	for row: int in rows.size() + 1:
 		for column: int in columns + 1:
-			var spot := Vector2(minf(column * CELL, size.x), minf(row * CELL, size.y))
-			spots.append(spot)
-			uvs.append(spot / size)
+			var spot := Vector2(minf(column * CELL, field.size.x), minf(row * CELL, field.size.y))
+			spots.append(field.position + spot)
+			uvs.append(spot / field.size)
 	for kind: String in GROUNDS:
 		var order := PackedInt32Array()
 		for row: int in rows.size():
@@ -63,7 +62,7 @@ func _add_ground(size: Vector2, data: Dictionary) -> void:
 					order.append_array([at, at + 1, at + columns + 2, at, at + columns + 2, at + columns + 1])
 		var ground := MeshInstance2D.new()
 		ground.name = "Ground_" + kind
-		ground.mesh = RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(Vector2.ZERO, size))
+		ground.mesh = RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), field)
 		ground.texture = load(FarmLife.ART + "chao.webp")
 		var paint := _life.wind_material(GROUNDS[kind])
 		paint.set_shader_parameter(&"grass", load(FarmLife.ART + "grama.webp"))
@@ -134,11 +133,12 @@ func _add_river(rows: Array) -> void:
 			for column: int in stride - 1:
 				var at := base + column
 				order.append_array([at - stride, at - stride + 1, at + 1, at - stride, at + 1, at])
-	var area := Rect2(-120, -60, 2300, 1560)
+	var area := Rect2(-400, -200, 2700, 3100)
 	var river := MeshInstance2D.new()
 	river.name = "River"
 	river.mesh = RoomLife.make_mesh(spots, uvs, order, colors, PackedFloat32Array(), area)
 	_flow = _life.wind_material("farm_river")
+	_flow.set_shader_parameter(&"net", load(FarmLife.ART + "agua_malha.png"))
 	river.material = _flow
 	add_child(river)
 	add_child(water)
@@ -167,11 +167,13 @@ func _add_bank(bank: Dictionary, index: int, side: int, edge: Vector2, out: Vect
 		bank.order.append_array([one - 8, one - 7, one + 1, one - 8, one + 1, one])
 
 
-## Lugar na água, de 0 (onde o rio nasce) a 1 (onde ele sai do Sítio).
-func on_river(part: float) -> Vector2:
+## Lugar na água, de 0 (onde o rio nasce) a 1 (onde ele some na frente); `lane` vai de uma beirada (-1) à outra (1).
+func on_river(part: float, lane := 0.0) -> Vector2:
 	var at := clampf(part, 0.0, 1.0) * (_river.size() - 1)
 	var index := mini(int(at), _river.size() - 2)
-	return _river[index].lerp(_river[index + 1], at - index)
+	var middle := _river[index].lerp(_river[index + 1], at - index)
+	var edge := (_shore[1][index] - _shore[0][index]) * 0.5
+	return middle + edge * lane
 
 
 func is_water(point: Vector2) -> bool:

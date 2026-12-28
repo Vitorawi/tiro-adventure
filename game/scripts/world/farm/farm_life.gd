@@ -7,10 +7,17 @@ extends RoomLife
 const ART := "res://assets/sprites/areas/farm/sitio/"
 const BRUSH_EVERY := 0.14  # de quanto em quanto tempo quem anda mexe no capim, em segundos
 const BRUSH := 30.0
+const SHARP := 2.8  # pontos do atlas por unidade da sala
 
+var valley := FarmValley.new()
 var land := FarmLand.new()
 var critters := FarmCritters.new()
 var plants: ShaderMaterial
+## Desenho -> pé, em unidades da sala, contado do canto de cima; e, nos que têm rabo solto, onde ele prende.
+var poses: Dictionary = {}
+var tails: Dictionary = {}
+## Onde o Tiro está, na planta; longe de tudo quando ele não está no Sítio.
+var dog_spot := Vector2(1e6, 1e6)
 
 var _pieces: Array[ParkPiece] = []
 var _owned: Dictionary = {}  # id do objeto da sala -> nós que só existem com ele
@@ -24,6 +31,21 @@ static func to_room(spot: Vector3) -> Vector2:
 	return Vector2(((spot.x - spot.z) * 0.7071 + 1900.0) * 0.5, (1750.0 + (spot.x + spot.z) * 0.40825 - spot.y * 0.8165) * 0.5)
 
 
+## O contrário: um ponto do chão da sala na planta (x, z).
+static func to_plan(point: Vector2) -> Vector2:
+	var across := (point.x * 2.0 - 1900.0) * 1.41421
+	var down := (point.y * 2.0 - 1750.0) / 0.40825
+	return Vector2(down + across, down - across) * 0.5
+
+
+## Um desenho com pé, no tamanho dele. Os desenhos olham para a esquerda (`side` 1); `turn` gira contra o relógio.
+func draw_pose(canvas: CanvasItem, art: String, at: Vector2, side: float, stretch: Vector2, turn: float, color := Color.WHITE) -> void:
+	var foot: Array = poses[art]
+	var source := region(art)
+	canvas.draw_set_transform(at, -turn, Vector2(side * stretch.x, stretch.y))
+	canvas.draw_texture_rect_region(atlas, Rect2(-Vector2(foot[0], foot[1]), source.size / SHARP), source, color)
+
+
 func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	_room = room
 	name = "FarmLife"
@@ -35,7 +57,11 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	for id: String in data.parts:
 		var box: Array = data.parts[id]
 		_regions[id] = Rect2(box[0], box[1], box[2], box[3])
+	poses = data.poses
+	tails = data.tails
 	plants = wind_material("park_plant")
+	valley.setup(self, data.valley)
+	ground.add_child(valley)
 	land.setup(self, data)
 	ground.add_child(land)
 	for one: Array in data.pieces:
@@ -44,6 +70,8 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	add_child(critters)
 	land.front.z_index = 3
 	add_child(land.front)
+	valley.front.z_index = 4
+	add_child(valley.front)
 	Events.state_changed.connect(func() -> void: _stale = true)
 	_refresh_owned()
 	_stale = true  # o que cada um tem só fica certo depois que a sala termina de montar
@@ -94,6 +122,7 @@ func _refresh_owned() -> void:
 				node.visible = now
 	if changed:
 		land.refresh_shades()
+	critters.herd.refresh()
 
 
 # --- O compasso ---
@@ -109,10 +138,12 @@ func _process(delta: float) -> void:
 	wind.advance(step)
 	var place := get_global_transform()
 	wind.paint(Vector3(place.origin.x, place.origin.y, place.get_scale().x))
+	valley.advance(seen)
 	land.tick(step)
+	var dog := _room.dog_node()
+	dog_spot = to_plan(dog.position) if dog != null else Vector2(1e6, 1e6)
 	critters.advance(step, seen)
 	advance_marks(step)
-	var dog := _room.dog_node()
 	if dog != null and dog.mover.active():
 		_next_brush -= step
 		if _next_brush <= 0.0:

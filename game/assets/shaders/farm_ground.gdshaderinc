@@ -6,6 +6,7 @@
 uniform sampler2D grass : repeat_enable, filter_linear_mipmap;
 
 varying vec4 wide; // mancha de grama, nuvem, rajada, faixa da foice
+varying float near; // o alto do Sítio se desfaz na pintura do vale
 varying vec4 tiles; // onde ler a grama, nos dois jeitos em que ela se repete
 #ifdef WITH_EARTH
 uniform sampler2D earth : repeat_enable, filter_linear_mipmap;
@@ -18,6 +19,7 @@ float waves(vec2 q) {
 }
 
 void vertex() {
+	near = smoothstep(-78.0, -8.0, VERTEX.y);
 	vec2 g = vec2(VERTEX.x * 2.0 - 1900.0, VERTEX.y * 2.0 - 1750.0);
 	vec2 p = vec2(g.y / 0.40825 + g.x * 1.41421, g.y / 0.40825 - g.x * 1.41421) * 0.5;
 	vec2 sky = g * 0.0026 - vec2(clock * 0.028, clock * 0.009);
@@ -38,7 +40,7 @@ void fragment() {
 	// a ponta da grama clareia quando a rajada passa
 	float shine = 1.0 + wide.z * clamp(blade.g - 0.45, 0.0, 0.35);
 #ifndef WITH_EARTH
-	COLOR = vec4((vec3(0.274, 0.281, 0.090) + blade * vec3(1.043, 1.069, 1.023)) * (0.2 + paint.rgb * vec3(1.035, 1.097, 2.083)) * (shine * wide.y), 1.0);
+	COLOR = vec4((vec3(0.274, 0.281, 0.090) + blade * vec3(1.043, 1.069, 1.023)) * (0.2 + paint.rgb * vec3(1.035, 1.097, 2.083)) * (shine * wide.y), near);
 #else
 	// a grama entra um pouquinho na terra onde ela é mais alta: a beirada do caminho sai recortada
 	float dry = (paint.a * 255.0 - 64.0) / 191.0 - clamp(blade.g - 0.38, 0.0, 0.4) * 0.6;
@@ -48,6 +50,6 @@ void fragment() {
 	green *= 1.0 + mown * 0.05 * smoothstep(-0.35, 0.35, sin(wide.w));
 	green *= (0.2 + tone * vec3(1.035, 1.097, 2.083)) * shine;
 	vec3 brown = tone * (vec3(0.38) + texture(earth, bed.xy).rgb * vec3(0.886, 1.319, 2.340)) * vec3(1.0, 0.85, 0.71);
-	COLOR = vec4(mix(green, brown, smoothstep(0.30, 0.70, dry)) * wide.y, 1.0);
+	COLOR = vec4(mix(green, brown, smoothstep(0.30, 0.70, dry)) * wide.y, near);
 #endif
 }

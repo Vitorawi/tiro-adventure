@@ -199,8 +199,8 @@ func _ready() -> void:
 	PerfRecorder.end("room.load_background", perf_part)
 	_content.size = _vec(_room.background_size) if _room.has("background_size") else _background.texture.get_size()
 	_background.size = _content.size
-	if _room.has("background_bleed"):
-		var bleed: Array = _room.background_bleed
+	var bleed := _bleed()
+	if not bleed.is_empty():
 		_background.position = -Vector2(bleed[0], bleed[1])
 		_background.size += Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])
 	perf_part = PerfRecorder.begin()
@@ -3537,12 +3537,18 @@ func _min_zoom() -> float:
 	return base
 
 
+## O que a câmera mostra além da sala: [esquerda, cima, direita, baixo], ou nada. `view_bleed` é a paisagem que a vida da
+## sala desenha em volta; `background_bleed`, a fotografia maior que o lugar (Casa).
+func _bleed() -> Array:
+	return _room.get("view_bleed", _room.get("background_bleed", []))
+
+
 ## Menor zoom em que a fotografia ainda cobre a tela inteira (`zoom_cover`): afastar além disso mostraria o
 ## fundo de céu/grama atrás da foto.
 func _cover_zoom() -> float:
 	var extent := _content.size
-	if _room.has("background_bleed"):
-		var bleed: Array = _room.background_bleed
+	var bleed := _bleed()
+	if not bleed.is_empty():
 		extent += Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])
 	if extent.x <= 0.0 or extent.y <= 0.0 or size.x <= 0.0 or size.y <= 0.0:
 		return 0.0
@@ -3677,11 +3683,11 @@ func _on_resized() -> void:
 ## Posição do conteúdo presa aos limites (maquete menor que a tela fica centrada). `margin` = folga
 ## para passar da borda (arrasto elástico).
 func _clamped_position(pos: Vector2, margin: float) -> Vector2:
-	# Salas com `background_bleed`: a câmera fica presa à fotografia inteira (sem folga elástica).
+	# Salas com paisagem em volta: a câmera fica presa ao desenho inteiro (sem folga elástica).
 	var origin := Vector2.ZERO
 	var extent := _content.size
-	if _room.has("background_bleed"):
-		var bleed: Array = _room.background_bleed
+	var bleed := _bleed()
+	if not bleed.is_empty():
 		origin = -Vector2(bleed[0], bleed[1])
 		extent = _content.size + Vector2(bleed[0] + bleed[2], bleed[1] + bleed[3])
 		margin = 0.0

@@ -6,6 +6,11 @@ var state: Node
 var main: Node
 
 
+## Os bichos vivos de um cercado do Sítio ("hens", "chicks" ou "cows").
+func _yard(farm: Control, kind: String) -> Array:
+	return ((farm.get("_life") as Node).get("critters").get("herd") as Node).get(kind)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -43,7 +48,7 @@ func _run() -> void:
 	await _settle()
 	var farm: Control = main.find_child("World_farm", true, false)
 	check(farm.find_child("chicken_coop", true, false).get_node("PurchaseMarker").visible, "Balão de compra no lote do galinheiro")
-	check(not farm.find_child("hen_1", true, false).get_node("PurchaseMarker").visible, "Não mostra marcador duplicado nas galinhas")
+	check(farm.find_children("PurchaseMarker", "", true, false).all(func(mark: Node) -> bool: return not str(mark.get_parent().name).begins_with("hen_")), "Não mostra marcador duplicado nas galinhas")
 	var planks: int = state.get("inventory").count("plank")
 	state.get("inventory").remove("plank", planks)
 	var lacking: Dictionary = state.call("to_dict").duplicate(true)
@@ -58,7 +63,7 @@ func _run() -> void:
 	check(not farm.find_child("chicken_coop", true, false).get_node("PurchaseMarker").visible, "Compra tira o balão de compra")
 	check(state.call("animal_count", "chicken_coop") == 0, "O kit traz o galinheiro vazio")
 	state.call("_changed")
-	check(not farm.find_child("hen_1", true, false).visible, "Sem galinha no mapa antes de comprar")
+	check(_yard(farm, "hens").is_empty(), "Sem galinha no mapa antes de comprar")
 	check(state.call("cook_error", "eggs") != "", "Sem galinhas ainda não produz ovos")
 	check(state.call("buy_animal", "chicken_brown") != "", "Ruiva espera 8 ovos")
 	var purchased: Dictionary = state.call("to_dict").duplicate(true)
@@ -77,12 +82,14 @@ func _run() -> void:
 	check(state.call("animal_count", "chicken_coop") == 0, "Abrir loja não entrega galinha")
 	if buy_button: buy_button.pressed.emit()
 	check(state.call("animal_count", "chicken_coop") == 1, "Primeira compra na loja entrega exatamente uma galinha")
-	check(farm.find_child("hen_1", true, false).visible and not farm.find_child("hen_2", true, false).visible, "Mapa mostra só a galinha comprada")
+	await process_frame
+	await process_frame
+	check(_yard(farm, "hens").size() == 1, "Mapa mostra só a galinha comprada")
 	animal_shop.queue_free()
 	await process_frame
 	check(state.get("coins") == saved_coins - 30, "Primeira compra cobra exatamente 30 moedas")
 	var dog: Node2D = farm.get("_dog")
-	check(not (farm.call("find_path", dog.position, (farm.find_child("hen_1", true, false) as Sprite2D).get_meta("approach")) as PackedVector2Array).is_empty(), "Animais acessíveis sem comprar estufa/pomar")
+	check(not (farm.call("find_path", dog.position, (farm.find_child("chicken_coop", true, false) as Sprite2D).get_meta("approach")) as PackedVector2Array).is_empty(), "Animais acessíveis sem comprar estufa/pomar")
 	check(not state.call("has_upgrade", "greenhouse"), "Comprar o galinheiro não libera outras expansões")
 	check(state.call("plant", 0, "corn") == "", "Plantar alimento das galinhas")
 	state.call("dev_finish_timers")
@@ -141,10 +148,12 @@ func _run() -> void:
 	check(state.get("inventory").count("milk") == milk - 2, "Queijo consome leite")
 	state.call("dev_advance_time", 1200)
 	check(state.call("collect", "dairy").get("cheese", 0) == 1, "Queijaria dá queijo")
-	check(farm.find_child("cow_1", true, false).self_modulate.a == 1, "Vacas aparecem no mapa")
-	check(farm.find_child("hen_1", true, false).self_modulate.a == 1, "Galinhas aparecem no mapa")
-	check(farm.find_child("hen_3", true, false) != null and farm.find_child("hen_4", true, false) != null, "Até quatro galinhas no mapa")
-	check(farm.find_child("hen_2", true, false).texture.resource_path.ends_with("chicken_brown.png"), "Variedade correta no mapa")
+	await process_frame
+	await process_frame
+	check(_yard(farm, "cows").size() == state.call("animal_count", "cow_barn"), "Vacas aparecem no mapa")
+	check(_yard(farm, "hens").size() == state.call("animal_count", "chicken_coop"), "Cada galinha comprada aparece no mapa")
+	check(_yard(farm, "chicks").size() == 3, "Com duas galinhas, os pintinhos aparecem")
+	check(_yard(farm, "hens").any(func(hen: Node) -> bool: return hen.get("color") == "brown"), "Variedade correta no mapa")
 	_produce("cow_barn", "milk", 1800, "milk", 8)
 	check(state.call("buy_animal", "cow_brown") == "", "Comprar vaca caramelo")
 	check(state.call("cook_many", "milk", 2) == "", "Alimentar duas vacas")

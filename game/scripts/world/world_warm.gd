@@ -10,8 +10,8 @@ enum { PICTURE, MESH, CROWD }
 
 ## Efeitos de cada mundo, montados do jeito em que vão ser usados: num desenho comum, numa malha ou num desenho repetido.
 const EFFECTS := {
-	"farm": {"farm_grass": MESH, "farm_ground": MESH, "farm_river": MESH, "farm_bank": MESH, "farm_tuft": CROWD,
-		"park_plant": PICTURE, "park_glow": PICTURE, "plot_wet": PICTURE},
+	"farm": {"farm_grass": MESH, "farm_ground": MESH, "farm_river": MESH, "farm_bank": MESH, "farm_tuft": CROWD, "farm_valley": MESH,
+		"farm_front": PICTURE, "park_plant": PICTURE, "park_glow": PICTURE, "plot_wet": PICTURE},
 	"park": {"park_valley": MESH, "park_shade": PICTURE, "park_plant": PICTURE, "park_fountain": PICTURE, "park_glow": PICTURE,
 		"park_tree": MESH, "park_string": MESH, "park_tuft": MESH, "park_ray": MESH,
 		"park_puff": CROWD, "park_flock": CROWD, "park_petal": CROWD},
@@ -68,7 +68,9 @@ func _next_picture(world: String) -> bool:
 ## A folha maior vem primeiro: a placa de vídeo leva um tempo para recebê-la, e a sala não pode esperar por isso.
 static func _pictures(world: String) -> Array[String]:
 	if world == "farm":
-		var found: Array[String] = [FarmLife.ART + "vivo.webp", FarmLife.ART + "chao.webp", FarmLife.ART + "grama.webp", FarmLife.ART + "terra.webp"]
+		var found: Array[String] = []
+		for id: String in ["vivo.webp", "vale.webp", "frente.webp", "chao.webp", "grama.webp", "terra.webp", "vale_nuvens.webp", "vale_ceu.png", "vale_mapa.png", "agua_malha.png"]:
+			found.append(FarmLife.ART + id)
 		for object: Dictionary in Database.room("farm").objects:
 			if object.sprite.begins_with(FarmLife.ART) and object.sprite not in found:
 				found.append(object.sprite)

@@ -164,7 +164,7 @@ func advance_marks(step: float) -> void:
 	var place := get_global_transform()
 	var zoom := place.get_scale().x
 	var near := zoom / _room.home_zoom()
-	var unit := clampf(near, 0.76, 1.12) / zoom
+	var unit := lerpf(0.54, clampf(near, 0.76, 1.12), smoothstep(0.2, 0.55, near)) / zoom  # com o mapa inteiro à vista elas ficam pequenas
 	var top := RoomView.head_room + (PlaceMark.HEIGHT + PlaceMark.LIFT + 5.0) * unit * zoom
 	for mark: PlaceMark in _marks:
 		var spot := place * mark.home - _room.global_position

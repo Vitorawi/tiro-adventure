@@ -5,8 +5,8 @@ extends SceneTree
 
 const PLACES := {
 	"abertura": [0, 0, 0], "longe": [950, 800, 0.0001], "casa": [930, 800, 1.6], "horta": [950, 1010, 1.5], "quintal": [720, 600, 1.4],
-	"jardim": [1290, 760, 1.4], "oficinas": [400, 420, 1.1], "guardar": [450, 1140, 1.3], "animais": [1350, 330, 1.0],
-	"lagoa": [1600, 1130, 1.1], "pomar": [1450, 960, 1.4], "ponte": [941, 390, 1.6], "feirante": [1800, 800, 1.5], "rio": [600, 230, 1.0],
+	"jardim": [1290, 760, 1.4], "oficinas": [400, 420, 1.1], "guardar": [450, 1140, 1.3], "animais": [1350, 330, 1.0], "galinhas": [1440, 440, 1.9], "vacas": [1180, 260, 1.6], "sapo": [1690, 1090, 1.7],
+	"lagoa": [1600, 1130, 1.1], "pomar": [1450, 960, 1.4], "ponte": [941, 390, 1.6], "feirante": [1800, 800, 1.5], "rio": [600, 230, 1.0], "vale": [990, -500, 0.45], "frente": [990, 2300, 0.5], "beira": [400, 60, 0.6], "campo": [1500, 1700, 0.6],
 }
 const LATE := ["silo", "warehouse", "workbench", "greenhouse", "orchard", "chicken_coop", "cow_barn", "mill", "dairy", "farm"]
 
@@ -38,6 +38,8 @@ func _run() -> void:
 			state.get("progress").owned[id] = true
 		else:
 			state.get("progress").owned.erase(id)
+	if _arg("stage", "late") == "late":
+		state.set("animals", {"chicken_white": 2, "chicken_brown": 1, "chicken_black": 1, "cow_white": 1, "cow_spotted": 1})
 	main = load("res://scenes/main/main.tscn").instantiate()
 	root.add_child(main)
 	for _i: int in 6:

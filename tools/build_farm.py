@@ -23,6 +23,8 @@ GAME = ROOT / "game"
 ART = "res://assets/sprites/areas/farm/sitio/"
 LEFT, TOP, SCALE = -1900.0, 1750.0, 2.0
 SIZE = (1975, 1400)
+FIELD = (-170, -90, 2150, 2660)  # até onde vai o chão de verdade, em volta da sala (igual a sitio_art.py)
+BLEED = [150, 1500, 155, 1200]  # o que a câmera mostra além da sala: esquerda, vale, direita, campo da frente
 R2, S = math.sqrt(0.5), 1 / math.sqrt(6)  # 0,7071 e 0,4082
 SQUASH = 0.57735  # quanto o chão achata de cima para baixo
 PIECE = 1 / 2.8  # as peças têm 2,8 pontos de desenho por unidade da sala
@@ -300,8 +302,6 @@ def outlines(mask):
 # ---------------------------------------------------------------- objetos
 SIGNS = {"workbench": "Bancada", "silo": "Silo", "warehouse": "Armazém", "greenhouse": "Estufa", "chicken_coop": "Galinheiro", "cow_barn": "Curral", "mill": "Moinho", "dairy": "Queijaria"}
 STATIONS = {"workbench", "chicken_coop", "cow_barn", "mill", "dairy"}
-HENS = [(-330, -1590), (-180, -1610), (-255, -1548), (-120, -1540)]
-COWS = [(-1090, -1630), (-900, -1640), (-1000, -1575), (-850, -1580)]
 
 
 def furniture(id_):
@@ -344,12 +344,6 @@ def objects(near):
         if "label" in o:
             o["label_pos"] = [round(shape["pos"][0]), round(BUILDINGS[id_]["at"][1] + BUILDINGS[id_]["box"][1] - 12)]
         out.append(o)
-    for kind, station, spots, art in (("hen", "chicken_coop", HENS, "chicken"), ("cow", "cow_barn", COWS, "cow")):
-        for i, spot in enumerate(spots):
-            c = room(*spot)
-            out.append({"id": f"{kind}_{i + 1}", "animal_station": station, "animal_slot": i, "action": "place:" + station, "upgrade": station,
-                        "sprite": f"res://assets/sprites/areas/farm/{art}.png", "pos": pt(c), "decoration": True, "animal_idle": True,
-                        "footprint": poly(diamond((c[0], c[1] - 3), 12)), "approach": near(c)})
     return out
 
 
@@ -393,7 +387,7 @@ def build_room():
     data = {
         "background": ART + "chao.webp", "background_size": list(SIZE), "life": "farm_life",
         "backdrop": {"sky": ["#f6d3a0", "#fbe3b4"], "ground": "#8f8a3c", "clouds": False},
-        "framing": "content_width", "framing_width": 428, "view_center": [968, 905], "min_zoom": 0.42, "zoom_cover": True,
+        "framing": "content_width", "framing_width": 428, "view_center": [968, 905], "min_zoom": 0.15, "zoom_cover": True, "view_bleed": BLEED,
         "floor": floor, "obstacles": [{"id": "lake", "polygon": lake()}] + [{"id": f"bloqueio_{i}", "polygon": h} for i, h in enumerate(holes)],
         "regions": [], "zones": [], "objects": [], "spots": [], "points": {}, "dig_spots": [],
         "dog_scale": 0.92, "sprite_scale": 0.95, "animal_scale": 0.62, "navigation_margin": 8, "navigation_full_cell": True, "main_floor_only": True,
@@ -571,21 +565,23 @@ CELL = 25  # lado dos quadradinhos do chão, igual ao da FarmLand
 def ground_cells():
     """Que chão tem cada quadradinho: "g" = só grama (o efeito leve), "m" = tem terra ou o gramado aparado da horta e
     "." = todo debaixo do rio, que nem se desenha."""
+    wide, tall = FIELD[2] - FIELD[0], FIELD[3] - FIELD[1]
     paint = Image.open(GAME / "assets/sprites/areas/farm/sitio/chao.webp").getchannel("A")
-    paint = paint.filter(ImageFilter.MaxFilter(5)).resize(SIZE)  # quanto de terra tem ali: a partir de 121 ela aparece
-    water = Image.new("L", SIZE)
+    paint = paint.filter(ImageFilter.MaxFilter(5)).resize((wide, tall))  # quanto de terra tem ali: a partir de 121 ela aparece
+    water = Image.new("L", (wide, tall))
     shores = [[], []]
     for x, z, along, across, half in plan["river"]:
         for side, sign in enumerate((-1, 1)):
-            shores[side].append(room(x + sign * across * half, z - sign * along * half))
+            px, py = room(x + sign * across * half, z - sign * along * half)
+            shores[side].append((px - FIELD[0], py - FIELD[1]))
     ImageDraw.Draw(water).polygon([*shores[0], *reversed(shores[1])], fill=255)
     water = water.filter(ImageFilter.MinFilter(7))
     rows = []
-    for top in range(0, SIZE[1], CELL):
+    for top in range(0, tall, CELL):
         row = ""
-        for left in range(0, SIZE[0], CELL):
-            box = (left, top, min(left + CELL, SIZE[0]), min(top + CELL, SIZE[1]))
-            mown = any(abs(x - LAWN[0]) / LAWN[2] + abs(y - LAWN[1]) / LAWN[3] < 1.1 for x in (box[0], box[2]) for y in (box[1], box[3]))
+        for left in range(0, wide, CELL):
+            box = (left, top, min(left + CELL, wide), min(top + CELL, tall))
+            mown = any(abs(x + FIELD[0] - LAWN[0]) / LAWN[2] + abs(y + FIELD[1] - LAWN[1]) / LAWN[3] < 1.1 for x in (box[0], box[2]) for y in (box[1], box[3]))
             if water.crop(box).getextrema()[0] == 255:
                 row += "."
             else:
@@ -678,6 +674,13 @@ WILD = .6
 LAWN = [950, 996, 262, 152]  # o gramado aparado da horta na sala: centro e meia medida do losango
 
 
+# As plantas grandes da frente: [desenho, meio, pé (o galho: topo), largura, espelhado, quanto corre com a câmera].
+FRONT = [["galho", 90, -1504, 640, 0, .6],
+         ["flores", 640, 2300, 270, 0, .7], ["flores", 1560, 2330, 290, 1, .7], ["canto_e", 60, 2360, 600, 0, 1], ["canto_d", 1950, 2350, 600, 0, 1],
+         ["mato_b", 420, 2470, 430, 0, 1.1], ["mato_a", 1010, 2430, 430, 0, 1.1], ["mato_b", 1600, 2480, 430, 1, 1.1],
+         *[[("mato_a", "mato_b")[i % 2], -200 + 330 * i, 2640 - 34 * (i % 3), 470, i % 2, 1.25] for i in range(9)]]
+
+
 def turn_of(piece):
     """A planta conta o giro com o Y para cima; a sala, com o Y para baixo."""
     return round(-(piece.get("turn") or 0), 3) + 0.0
@@ -695,11 +698,23 @@ def build_life():
     for p in plan["alive"]:
         left, top, w, h = p["box"]
         alive.append([p["art"], r1(p["at"][0]), r1(p["at"][1]), r1(left), r1(top), r1(w), r1(h), int(bool(p.get("flip"))), round(p.get("wind") or 0, 2), turn_of(p), p["of"]])
-    used = {p[0] for p in pieces} | {p[0] for p in alive} | {s[1] for s in shades}
+    used = {*plan["poses"], *(p[0] for p in pieces)} | {p[0] for p in alive} | {s[1] for s in shades}
     river = [[r1(v) if i in (0, 1, 4) else round(v, 3) for i, v in enumerate(p)] for p in plan["river"]]
     print(f"fixas: {len(back)} atrás, {len(front)} na frente; soltas: {len(loose)} ({sum(1 for p in loose if not p['of'])} sem dono); {len(raw) // 64} tufos e plantas em {len(bands)} faixas")
-    return {"size": list(SIZE), "lawn": LAWN, "ground": ground_cells(), "atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
-            "alive": alive, "windows": plan["windows"], "chimney": plan["chimney"], "river": river}, raw
+    valley = json.loads((ROOT / "tools/art/sitio_opus/planta/sitio_vale.json").read_text()) | {"front": FRONT}
+    return {"size": list(SIZE), "field": list(FIELD), "valley": valley, "poses": plan["poses"], "tails": plan["tails"], "lawn": LAWN, "ground": ground_cells(), "atlas": ART + "vivo.webp", "atlas_size": plan["atlas_size"], "parts": {k: v for k, v in plan["atlas"].items() if k in used}, "bands": bands, "pieces": pieces, "shades": shades,
+            "alive": alive, "windows": plan["windows"], "chimney": plan["chimney"], "river": river, "stones": stones()}, raw
+
+
+def stones():
+    """Pedras que ficam dentro da água: em volta delas a água faz ondinhas."""
+    out = []
+    for p in plan["pieces"]:
+        if p["art"] in ("pedra0", "pedra1", "pedra2"):
+            px, py = p["at"]
+            if any(math.hypot(px - room(x, z)[0], (py - 8 - room(x, z)[1]) / SQUASH) < half * .5 for x, z, _a, _b, half in plan["river"]):
+                out.append([r1(px), r1(py), r1(p["box"][2])])
+    return out
 
 
 def lines(data, wide=("floor", "bands", "windows")):
