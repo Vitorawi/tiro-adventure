@@ -23,8 +23,8 @@ GAME = ROOT / "game"
 ART = "res://assets/sprites/areas/farm/sitio/"
 LEFT, TOP, SCALE = -1900.0, 1750.0, 2.0
 SIZE = (1975, 1400)
-FIELD = (-170, -90, 2150, 2660)  # até onde vai o chão de verdade, em volta da sala (igual a sitio_art.py)
-BLEED = [150, 1950, 155, 1200]  # o que a câmera mostra além da sala: esquerda, vale, direita, campo da frente
+FIELD = (-170, -90, 2150, 2240)  # até onde vai o chão de verdade, em volta da sala (igual a sitio_art.py)
+BLEED = [150, 1950, 155, 760]  # o que a câmera mostra além da sala: esquerda, vale, direita, campo da frente
 R2, S = math.sqrt(0.5), 1 / math.sqrt(6)  # 0,7071 e 0,4082
 SQUASH = 0.57735  # quanto o chão achata de cima para baixo
 PIECE = 1 / 2.8  # as peças têm 2,8 pontos de desenho por unidade da sala
@@ -614,7 +614,7 @@ def fixed(back, front):
     tufts = []
     for n, x, y, w, h, flip, phase, sway, light, wild in grass["tufts"]:
         if wild:  # o mato dos terrenos fechados fica baixo e ralo: a cerca e as moitas de flor aparecem
-            if phase > .45:
+            if phase > .2:
                 continue
             w, h, light = w * WILD, h * WILD, light * .9
         # o pé do tufo fica um pouco acima da base do desenho
@@ -676,9 +676,8 @@ LAWN = [950, 996, 262, 152]  # o gramado aparado da horta na sala: centro e meia
 
 # As plantas grandes da frente: [desenho, meio, pé (o galho: topo), largura, espelhado, quanto corre com a câmera].
 FRONT = [["galho", 90, -1954, 640, 0, .6],
-         ["flores", 640, 2300, 270, 0, .7], ["flores", 1560, 2330, 290, 1, .7], ["canto_e", 60, 2360, 600, 0, 1], ["canto_d", 1950, 2350, 600, 0, 1],
-         ["mato_b", 420, 2470, 430, 0, 1.1], ["mato_a", 1010, 2430, 430, 0, 1.1], ["mato_b", 1600, 2480, 430, 1, 1.1],
-         *[[("mato_a", "mato_b")[i % 2], -200 + 330 * i, 2640 - 34 * (i % 3), 470, i % 2, 1.25] for i in range(9)]]
+         ["canto_e", 130, 1870, 1060, 0, 1], ["canto_d", 1960, 1850, 1060, 0, 1], ["flores", 700, 2010, 420, 0, .8], ["flores", 1440, 2020, 440, 1, .8],
+         *[[("mato_a", "mato_b")[i % 2], -160 + 370 * i, 2225 - 34 * (i % 3), 620, i % 2, 1.25] for i in range(7)]]
 
 
 def turn_of(piece):

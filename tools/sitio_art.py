@@ -28,10 +28,11 @@ GRASS = ROOT / "tools/art/sitio_opus/planta/sitio_capim.json"
 U0, U1, V0, V1 = -1900, 2050, -1050, 1750  # o pedaço da prévia que vira a sala
 ROOM = ((U1 - U0) // 2, (V1 - V0) // 2)
 # O que se desenha passa da sala: o campo em volta, na mesma conta (esquerda, topo, direita, base, em unidades da sala).
-FIELD = (-170, -90, 2150, 2660)
+FIELD = (-170, -90, 2150, 2240)
 R2, FLAT, TALL = math.sqrt(0.5), 0.40825, 0.8165
 PX = 1.4  # pixels por unidade da prévia
 GROUND_PX = 0.66  # pixels do chão por unidade da sala
+STEP = 15  # altura do degrau em volta do sítio, em unidades da sala
 SHADE = (0.29, 0.15, 0.13)
 PAD = 4
 ATLAS_W = 2048
@@ -89,6 +90,11 @@ def screen(x: float, z: float) -> tuple[float, float]:
     return ((x - z) * R2 - U0) / 2, (V1 + (x + z) * FLAT) / 2
 
 
+def nearer(y: float) -> float:
+    """Depois do sítio o chão vem na direção de quem olha: quanto tudo cresce ali (a mesma conta de campo.js e do shader do chão)."""
+    return 1 + 1.3 * min(1.1, max(0.0, (y - 1470) / 700))
+
+
 def resized(image: Image.Image, width: float, height: float) -> Image.Image:
     """Reduz sem franja: a cor é multiplicada pela transparência antes e dividida depois."""
     size = (max(1, round(width)), max(1, round(height)))
@@ -144,7 +150,7 @@ def lay_shadow(canvas: Image.Image, ink: Image.Image, piece: dict, scale: float,
     """Deita a silhueta da peça no chão, como o sol da tarde: ponto (X, altura) vira (X*0,9 + altura*0,67, -altura*0,5)."""
     o = piece["o"]
     s = shape(piece, ink.size)
-    strength = piece["o"].get("a", 0.3)
+    strength = min(0.62, piece["o"].get("a", 0.3) * 1.75)  # sol baixo: sombra que se vê
     if strength <= 0.01:
         return
     turn = -1 if s["flip"] else 1
@@ -192,12 +198,38 @@ def ground(source: Source, shade: Image.Image) -> Image.Image:
     red, green, _blue = paint.split()
     bare = ImageChops.subtract(red, green).point(lambda v: min(255, max(0, round((v / 255 - 0.035) / 0.10 * 255))))
     bare = project(bare.filter(ImageFilter.GaussianBlur(5)), side, scale)
+    near, bare = step(source, near, bare)
     dark = np.asarray(shade, np.float32)[..., None] / 255
     out = near * (1 - dark) + np.array(SHADE, np.float32) * dark
     image = Image.fromarray(np.uint8(np.clip(out * 255 + 0.5, 0, 255)))
     # o alfa nunca chega a zero: ali o WebP e a importação jogariam fora a cor (o shader desfaz esta conta)
     image.putalpha(bare.point(lambda v: 64 + round(v * 191 / 255)))
     return image
+
+
+def step(source: Source, paint: np.ndarray, bare: Image.Image) -> tuple[np.ndarray, Image.Image]:
+    """O sítio fica um degrau acima do campo: na beirada de baixo aparece a terra do barranco, com a sombra dele no campo."""
+    size, tall = bare.size, STEP * GROUND_PX
+    top = Image.new("L", size)
+    ImageDraw.Draw(top).polygon([tuple((v - o) * GROUND_PX for v, o in zip(screen(x, z), FIELD)) for x, z in source.data["VOLTA"]], fill=255)
+    ways = Image.new("L", size)  # estradas e rio passam sem degrau
+    pen = ImageDraw.Draw(ways)
+    for bed in source.data["LEITO"]:
+        x, y = ((v - o) * GROUND_PX for v, o in zip(screen(bed["x"], bed["z"]), FIELD))
+        w = (bed["w"] + 30) * 0.5 * GROUND_PX
+        pen.ellipse((x - w, y - w * 0.6, x + w, y + w * 0.6), fill=255)
+    ways = ImageChops.lighter(ways, bare.filter(ImageFilter.MaxFilter(21)))
+    open_ = 1 - np.asarray(ways.filter(ImageFilter.GaussianBlur(4)), np.float32) / 255
+    def under(down: float, right: float, blur: float) -> np.ndarray:
+        moved = ImageChops.subtract(ImageChops.offset(top, round(right), round(down)), top)
+        return np.asarray(moved.filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255 * open_
+    wall, cast = under(tall, 0, 0.7), under(tall * 3.2, tall * 1.6, 5)
+    lip = np.asarray(ImageChops.subtract(top, ImageChops.offset(top, 0, -round(tall * 1.4))).filter(ImageFilter.GaussianBlur(3)), np.float32) / 255 * open_
+    out = paint * (1 - cast[..., None] * 0.62) + np.array(SHADE, np.float32) * cast[..., None] * 0.62
+    out = out * (1 + lip[..., None] * 0.16)
+    out = out * (1 - wall[..., None]) + np.array((0.60, 0.40, 0.24), np.float32) * wall[..., None]
+    soil = np.maximum(np.asarray(bare, np.float32), wall * 255)
+    return out, Image.fromarray(np.uint8(np.clip(soil, 0, 255)))
 
 
 def loop(image: Image.Image, size: int) -> Image.Image:
@@ -265,8 +297,12 @@ def blades(source: Source) -> tuple[dict[str, Image.Image], list[list[float]], l
             continue
         if not (-60 < x < ROOM[0] + 60 and y < ROOM[1] + 60) and (i * 2654435761 >> 7) % 100 < 45:  # longe do sítio o capim é mais ralo
             continue
+        size = nearer(y)
+        if (i * 2246822519 >> 9) % 1000 > 1000 / size ** 2:  # maior e mais espaçado perto de quem olha
+            continue
+        k *= size
         name = by_corner[(round(qx), round(qy))]
-        most[name] = max(most[name], k)
+        most[name] = max(most[name], min(k, 1.6 * tufts["iJeito"][i * 4]))
         rows.append([names.index(name), round(x, 1), round(y, 1), round(qw * k / 2, 1), round(qh * k / 2, 1), 0 if turn > 0 else 1,
                      round(phase % math.tau / math.tau, 2), round(sway, 2), round(sum(tufts["iCor"][i * 3:i * 3 + 3]) / 3, 2), int(tufts["iMato"][i] > 0.5)])
     rows.sort(key=lambda row: row[2])

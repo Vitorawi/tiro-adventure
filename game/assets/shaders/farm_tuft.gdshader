@@ -34,7 +34,7 @@ void fragment() {
 	vec4 ink = texture(TEXTURE, UV);
 	float foot = look.y;
 	// o pé do tufo some no gramado e pega um pouco da cor dele
-	vec3 blade = mix(ink.rgb, vec3(0.66, 0.60, 0.17), mix(0.62, 0.26, smoothstep(0.1, 0.8, foot))) * vec3(1.06, 0.99, 0.88);
+	vec3 blade = mix(ink.rgb, vec3(0.66, 0.62, 0.22), mix(0.62, 0.26, smoothstep(0.1, 0.8, foot))) * vec3(0.96, 0.80, 0.34);
 	vec3 lit = mix(ink.rgb, blade * (1.0 + look.w * 0.16 * foot), look.z) * look.x;
 	COLOR = vec4(lit, ink.a * mix(1.0, smoothstep(0.02, 0.42, foot), look.z));
 }

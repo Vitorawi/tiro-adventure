@@ -181,7 +181,7 @@ def main() -> None:
     mapa = Image.merge("RGB", (como(agua).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1)), como(folha).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(4)), como(ar)))
     mapa.resize((576, round(576 * im.height / im.width)), Image.BOX).save(OUT / "vale_mapa.png")
 
-    pecas = {n: reduz(p, .62) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items()} | {"pas": pas}
+    pecas = {n: reduz(p, .8 if n.startswith("canto") else .62) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items()} | {"pas": pas}
     x = y = linha = 0
     onde, folha_w = {}, 1240
     for nome in sorted(pecas, key=lambda n: -pecas[n].height):

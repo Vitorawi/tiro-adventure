@@ -5,6 +5,8 @@
 
 uniform sampler2D grass : repeat_enable, filter_linear_mipmap;
 
+const vec3 SUNSET = vec3(0.96, 0.84, 0.36); // a grama no fim da tarde: oliva dourado, nunca verde-limão (igual em farm_tuft)
+
 varying vec4 wide; // mancha de grama, nuvem, rajada, faixa da foice
 varying float near; // o alto do Sítio se desfaz na pintura do vale
 varying vec4 tiles; // onde ler a grama, nos dois jeitos em que ela se repete
@@ -26,6 +28,9 @@ void vertex() {
 	float patch = (waves(p * 0.0061) + 0.5 * waves(p * 0.017 + 3.0)) * 4.17 + 0.5;
 	float cloud = 0.86 - 0.146 * smoothstep(0.12, 0.75, waves(sky) + 0.28 * waves(sky * 2.3 + 4.0));
 	wide = vec4(patch, cloud, 0.5 * calm * gust_at(VERTEX.x * 2.0 - 1200.0), p.x * 0.0331 + 0.3);
+	// depois do Sítio o campo vem na direção de quem olha: a grama abre em leque e cresce (as contas de campo.js e sitio_art.py)
+	float size = 1.0 + 1.3 * clamp((VERTEX.y - 1470.0) / 700.0, 0.0, 1.1);
+	g = vec2((VERTEX.x - 950.0) / size + 950.0, min(VERTEX.y, 1470.0 + 538.46 * log(size))) * 2.0 - vec2(1900.0, 1750.0);
 	tiles = vec4(g / 410.0, vec2(-g.x, g.y) / 447.0 + vec2(0.37, 0.61));
 #ifdef WITH_EARTH
 	bed = vec4(g / 430.0, (VERTEX.xy - lawn.xy) / lawn.zw);
@@ -40,7 +45,7 @@ void fragment() {
 	// a ponta da grama clareia quando a rajada passa
 	float shine = 1.0 + wide.z * clamp(blade.g - 0.45, 0.0, 0.35);
 #ifndef WITH_EARTH
-	COLOR = vec4((vec3(0.274, 0.281, 0.090) + blade * vec3(1.043, 1.069, 1.023)) * (0.2 + paint.rgb * vec3(1.035, 1.097, 2.083)) * (shine * wide.y), near);
+	COLOR = vec4((vec3(0.274, 0.281, 0.090) + blade * vec3(1.043, 1.069, 1.023)) * (0.2 + paint.rgb * vec3(1.035, 1.097, 2.083)) * SUNSET * (shine * wide.y), near);
 #else
 	// a grama entra um pouquinho na terra onde ela é mais alta: a beirada do caminho sai recortada
 	float dry = (paint.a * 255.0 - 64.0) / 191.0 - clamp(blade.g - 0.38, 0.0, 0.4) * 0.6;
@@ -48,8 +53,8 @@ void fragment() {
 	vec3 tone = paint.rgb * (1.0 + mown * vec3(0.20, 0.06, -0.02));
 	vec3 green = mix(vec3(0.51, 0.51, 0.17), blade, 0.66 - 0.26 * mown) * vec3(1.58, 1.62, 1.55);
 	green *= 1.0 + mown * 0.05 * smoothstep(-0.35, 0.35, sin(wide.w));
-	green *= (0.2 + tone * vec3(1.035, 1.097, 2.083)) * shine;
-	vec3 brown = tone * (vec3(0.38) + texture(earth, bed.xy).rgb * vec3(0.886, 1.319, 2.340)) * vec3(1.0, 0.85, 0.71);
+	green *= (0.2 + tone * vec3(1.035, 1.097, 2.083)) * SUNSET * shine;
+	vec3 brown = tone * (vec3(0.38) + texture(earth, bed.xy).rgb * vec3(0.886, 1.319, 2.340)) * vec3(1.03, 0.82, 0.60);
 	COLOR = vec4(mix(green, brown, smoothstep(0.30, 0.70, dry)) * wide.y, near);
 #endif
 }
