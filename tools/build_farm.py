@@ -554,8 +554,8 @@ def sort_pieces():
     return back, front, loose
 
 
-BAND = 140
-STRIP = 190  # largura dos pedaços de cada faixa: o que está fora da tela não se desenha
+BAND = 260
+STRIP = 480  # largura dos pedaços de cada faixa: o que está fora da tela não se desenha
 FLOATS = 16
 
 

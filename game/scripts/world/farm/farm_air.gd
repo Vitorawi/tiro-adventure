@@ -180,8 +180,10 @@ func _live(bit: Dictionary, delta: float) -> bool:
 
 # --- O desenho ---
 
-func draw(layer: ParkLayer, seen: Rect2) -> void:
+func draw(layer: ParkLayer, seen: Rect2, far: bool) -> void:
 	_draw_warm(layer, seen)
+	if far:
+		return
 	for index: int in MEADOW.size():
 		var beat := index * 1.7
 		var spot: Vector2 = MEADOW[index]

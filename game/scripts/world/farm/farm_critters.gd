@@ -14,6 +14,7 @@ const PIVOTS := {
 }
 const LAMPS_UNTIL := 800.0  # os fios do quintal à esquerda daqui são o varal de lâmpadas; os outros, a guirlanda
 const STILL := ["grade"]
+const FAR := 1250.0  # com mais do que isto à vista, o que é miudinho (insetos, folhas, ondinhas) nem se desenha
 const DUCKS := Vector2(0.172, 0.343)  # trecho do rio onde a família nada
 const DUCK_LAP := 65.0  # segundos para subir e descer
 const BOAT := Vector2(1600, -280)
@@ -245,7 +246,8 @@ func _dive(at: Vector2, strength: float) -> void:
 func _draw_water(layer: ParkLayer) -> void:
 	var time := _life.wind.time
 	var seen := _life.view().grow(40.0)
-	for index: int in _stones.size():
+	var far := seen.size.x > FAR
+	for index: int in 0 if far else _stones.size():
 		var at := Vector2(_stones[index][0], _stones[index][1])
 		if seen.has_point(at):
 			var size: float = float(_stones[index][2]) / 42.0
@@ -265,9 +267,12 @@ func _draw_water(layer: ParkLayer) -> void:
 		if seen.has_point(lily[1]):
 			var sway := sin(time * 0.8 + lily[4])
 			var at: Vector2 = lily[1] + Vector2(sway * 2.1, sway * -0.3)
-			_ring(layer, at + Vector2(0, 3), 0.85 + 0.08 * sway, 0.24)
+			if not far:
+				_ring(layer, at + Vector2(0, 3), 0.85 + 0.08 * sway, 0.24)
 			layer.stamp(_life.atlas, _life.region(lily[0]), at, lily[2], lily[3] + sway * 0.03, 1.0, Color.WHITE)
 	layer.draw_set_transform(Vector2.ZERO)
+	if far:
+		return
 	var boat := FarmLife.to_room(Vector3(BOAT.x, 0, BOAT.y))
 	if seen.has_point(boat):
 		for ring: int in 2:
@@ -321,7 +326,7 @@ func _draw_air(layer: ParkLayer) -> void:
 			_smoke(layer, one[1], one[2], time)
 	if _life.owns("mill"):
 		_flour(layer, seen, time)
-	air_bits.draw(layer, seen)
+	air_bits.draw(layer, seen, seen.size.x > FAR)
 	layer.draw_set_transform(Vector2.ZERO)
 	if _jump.part < 1.0:
 		var part: float = _jump.part
