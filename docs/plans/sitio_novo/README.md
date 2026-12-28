@@ -1,6 +1,6 @@
 # Sítio novo
 
-Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado de todos". Primeiro veio a ideia em 3D, sem arte nenhuma, como na Praça, para ver a organização; depois a arte, parte por parte, na mesma prévia. Ele aprovou às 17:43 do mesmo dia e o mapa já está no jogo, na branch desta conversa: ver a última seção, "No jogo".
+Pedido do Vitor (27/12/2026): repensar todo o mapa do Sítio, "o mais delicado de todos". Primeiro veio a ideia em 3D, sem arte nenhuma, como na Praça, para ver a organização; depois a arte, parte por parte, na mesma prévia. Ele aprovou às 17:43 do mesmo dia e o mapa está no jogo e no ar (21:01, "Publicar agora"): ver a última seção, "No jogo".
 
 ## O que ele pediu
 
@@ -84,7 +84,7 @@ O mesmo link vai trocando blocos por desenho. **Parte 1 pronta (27/12/2026):** c
 - Página: `tools/art/sitio_opus/planta/pagina/` (privada dele no Claude, "Planta do sítio"). `lugares.js` tem posições, textos, rio e estradas; `construcoes.js`, as peças por fase; `detalhes.js`, os lotes, o Feirante e o que dá vida entre as áreas (varal, colmeias, patos, postes, piquenique, girassóis); `jardim.js`, as flores e os insetos.
 - Fotos: `NODE_PATH=$(npm root -g) node tools/art/sitio_opus/planta/ver.js <saída> 390 844 1:primeira,1:toda`; toques: o mesmo com `toque.js` no fim; sítio inteiro: `inteiro.js`.
 
-## No jogo (27/12/2026, na branch; publicar espera o OK dele)
+## No jogo (27/12/2026, publicado a pedido dele)
 
 Ele aprovou a prévia às 17:43 ("Gostei podemos implementar") e pediu, às 18:12, um indicador melhor e único para as áreas clicáveis.
 
