@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Sítio no vale (28/12/2026, na branch, esperando o OK do Vitor).** Vale pintado atrás (no espírito do fundo antigo), campo com mato na frente, zoom que mostra o sítio inteiro, água igual à da prévia e todos os bichos dela: sapo, coelhos, esquilo, galinhas e vacas que andam. Falta: ver no iPhone, principalmente com o mapa inteiro na tela. Ver `docs/plans/sitio_novo/README.md`.
+**Sítio no vale (28/12/2026, na branch, esperando o OK do Vitor).** Vale pintado atrás (no espírito do fundo antigo), campo curto na frente numa pintura só, beiradas, barranco e sombras com a profundidade da prévia, grama dourada, zoom que mostra o sítio inteiro, água igual à da prévia e todos os bichos dela: sapo, coelhos, esquilo, galinhas e vacas que andam. Falta: ver no iPhone, principalmente com o mapa inteiro na tela. Ver `docs/plans/sitio_novo/README.md`.
 
 **Fonte de perto dentro do app de iPhone (27/12/2026, publicada a pedido do Vitor).** Tocar na fonte da Praça não abria nada no app, porque a cena só existia na Web. Agora ela abre num navegador embutido, com Voltar, e sai um aviso curto quando não abrir (na Web também, e dá para tocar de novo). No navegador a cena abre (conferido também no motor do Safari, com o jogo inteiro), mas a luz dourada no chão em volta da fonte não respondia ao toque: agora responde, assim como a do portão e a da trilha, e o balão Fonte ganha de quem passa na frente. Ver `docs/IPHONE.md`. Falta ele ver no aparelho.
 

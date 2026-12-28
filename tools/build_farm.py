@@ -155,7 +155,7 @@ def water(extra=1.0):
     return river_side(1, extra) + river_side(-1, extra)[::-1]
 
 
-SKIP_FLOOR = {"violeta", "florzinhas", "margarida", "papoula", "trigo1", "trigo2", "pedra0", "pedra1", "mato_a", "mato_b", "cogumelos", "taboa", "iris",
+SKIP_FLOOR = {"tapete", "violeta", "florzinhas", "margarida", "papoula", "trigo1", "trigo2", "pedra0", "pedra1", "mato_a", "mato_b", "cogumelos", "taboa", "iris",
               "trevo", "ponte", "ponte_frente", "pier", "cata_cabo", "correio_f_sombra", "bandana", "avental", "lencol"}
 FENCES = {"cerca", "rustica"}
 FEET = {"arv1": .13, "arv2": .11, "arv3": .13, "lampiao": .22, "poste": .3, "girassois": .3, "varal_a": .3, "bananeira": .16, "espantalho": .16, "mourao": .4,
@@ -583,7 +583,7 @@ def ground_cells():
     "." = todo debaixo do rio, que nem se desenha."""
     wide, tall = FIELD[2] - FIELD[0], FIELD[3] - FIELD[1]
     paint = Image.open(GAME / "assets/sprites/areas/farm/sitio/chao.webp").getchannel("A")
-    paint = paint.filter(ImageFilter.MaxFilter(5)).resize((wide, tall))  # quanto de terra tem ali: a partir de 121 ela aparece
+    paint = paint.filter(ImageFilter.MaxFilter(13)).resize((wide, tall))  # quanto de terra tem ali: a partir de 121 ela aparece
     water = Image.new("L", (wide, tall))
     shores = [[], []]
     for x, z, along, across, half in plan["river"]:

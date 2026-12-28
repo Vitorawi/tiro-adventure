@@ -13,8 +13,9 @@ void vertex() {
 
 void fragment() {
 	vec3 rough = texture(earth, spot / 110.0).rgb / vec3(0.70, 0.47, 0.265);
-	vec3 tone = mix(vec3(0.80, 0.61, 0.38), vec3(0.55, 0.38, 0.23), smoothstep(0.1, 0.7, UV.y));
-	tone = mix(tone, vec3(0.34, 0.27, 0.19), smoothstep(0.72, 0.96, UV.y));
-	tone = mix(tone, vec3(0.66, 0.48, 0.29), smoothstep(0.10, 0.32, fwidth(UV.y))); // de longe ele tem um ponto só de altura: uma cor só, sem tracinhos
+	vec3 tone = mix(vec3(0.60, 0.40, 0.25), vec3(0.47, 0.30, 0.19), smoothstep(0.10, 0.75, UV.y));
+	tone = mix(tone, vec3(0.34, 0.24, 0.16), smoothstep(0.78, 1.0, UV.y));
+	tone = mix(tone, vec3(0.46, 0.33, 0.18), smoothstep(0.10, 0.32, fwidth(UV.y))); // de longe ele tem um ponto só de altura: uma cor só, sem tracinhos
+	tone *= 1.0 - 0.28 * smoothstep(0.16, 0.0, UV.y); // a quina onde o chão acaba
 	COLOR = vec4(tone * mix(vec3(1.0), rough, 0.7), edge);
 }

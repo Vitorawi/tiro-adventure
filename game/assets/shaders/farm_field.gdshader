@@ -42,6 +42,6 @@ void fragment() {
 	}
 	// de perto a grama ganha os fiapos do chão do Sítio
 	float blade = texture(grass, (spot * 2.0 - vec2(1900.0, 1750.0)) / 410.0).g;
-	c *= 1.0 + m.g * ((blade - 0.42) * 0.55 + light.x);
+	c *= 1.0 + m.g * ((blade - 0.42) * 0.95 + light.x);
 	COLOR = vec4(c * light.y, m.b);
 }

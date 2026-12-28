@@ -117,7 +117,7 @@ Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; ser
 | Quadros por segundo parado na sala | 18 | 15 |
 | Conta do jogo por quadro, sem desenhar | não medida | 1,5 a 1,9 ms |
 
-O que sobra é pintura de tela, que aqui é feita sem placa de vídeo. **Não medido: iPhone.**
+O que sobra é pintura de tela, que aqui é feita sem placa de vídeo. **Não medido: iPhone.** Versão noite: adiada por ele (28/12).
 
 Fotos: `tests/farm_life_shots.gd -- --out=<pasta> --only=abertura,horta,...` (`--stage=start` para o começo do jogo). Conferir o andar:
 `tests/farm_walk_test.gd`.
@@ -129,13 +129,18 @@ mostrou no artefato deviam estar lá"; o Sítio "ficou meio travado", quase não
 zoom out", profundidade para trás e para a frente, um matinho na frente, e respeito ao fundo antigo ("parecia que o sítio estava num grande vale").
 
 - **O que a câmera mostra.** `view_bleed` em `rooms/farm.json` ([esquerda, cima, direita, baixo], em unidades da sala) é o quanto há de desenho em
-  volta: 1950 de vale e céu, 1200 de campo. Os lugares da sala não mudaram de número. O menor zoom é o que ainda cobre a tela, e nele cabe o sítio inteiro.
+  volta: 1950 de vale e céu, 560 de campo. Os lugares da sala não mudaram de número. O menor zoom é o que ainda cobre a tela, e nele cabe o sítio inteiro.
 - **Vale** (`FarmValley`, `farm_valley.gdshader`): pintura do Scenario feita sobre uma foto do próprio mapa, para o rio e a estrada casarem
   (`tools/art/sitio_opus/fonte/vale.webp`), no espírito do fundo antigo: sol baixo à esquerda, serra azulada, vila, moinho e celeiro. `tools/sitio_vale_art.py`
   separa céu, nuvens e pás do moinho, corta em três pedaços e faz o mapa do que é água, copa e céu. Quem está longe acompanha um pouco a câmera.
   O chão de verdade se desfaz na pintura nos primeiros 70 pontos do alto.
-- **Campo da frente.** O chão, o rio e duas estradas continuam até embaixo (`FIELD` em `sitio_art.py` e `build_farm.py`), com mata em grupos, trigo, girassóis
-  e fardos (`CAMPOS` em `exportar.js`). As plantas grandes (`fonte/frente.webp`, `FRONT` em `build_farm.py`) correm um pouco mais que a câmera.
+- **Campo da frente (refeito em 28/12, a pedido dele).** Curto e perto de quem olha: 560 unidades abaixo do Sítio, numa pintura única do Scenario
+  (`fonte/campo_frente.webp`, feita sobre uma foto do mapa para a estrada, o rio e as árvores casarem). Montar a frente com peças repetidas foi recusado
+  ("montagem bem porca"). `sitio_vale_art.py` corta em três e faz o mapa de rio, folha e emenda; `farm_field.gdshader` ondula a grama, corre o rio e
+  passa a mesma sombra de nuvem do chão, com os fiapos da grama de verdade por cima quando a câmera chega perto.
+- **Profundidade da prévia (28/12).** Ele não queria losangos, queria o volume da prévia: a beirada do caminho é recortada pelo capim e faz sombra na terra
+  (`farm_ground.gdshaderinc`), a água fica mais baixa que a margem, com parede de barro (`farm_bank`), e a sombra das pontes, do píer e das árvores cai na água
+  (`on_water` em `sitio_art.py`). A cor da grama é uma só, `SUNSET`, oliva dourado do fim da tarde: nunca voltar ao verde claro.
 - **Água** igual à da prévia: cor, malha de luz (`agua_malha.png`, lida duas vezes), espuma que vai e volta, riscos de sol, ondinhas nas pedras e no barco.
 - **Bichos.** `FarmActor` é um bicho com pé, sombra e desenho por vez; `FarmHen` é a galinha em peças. `FarmWild`: coelhos, esquilo, ouriço, sapo que troca de folha,
   passarinhos, gato, Feirante, burrinho. `FarmHerd`: as galinhas e vacas que a pessoa comprou (com pintinhos e bezerro a partir de dois), no lugar dos
@@ -149,6 +154,6 @@ zoom out", profundidade para trás e para a frente, um matinho na frente, e resp
 | Quadros por segundo parado / arrastando | 14,5 / 15,6 a 16 | 13,5 / 13,8 a 15,5 |
 | Mapa inteiro na tela | não existia | 8 |
 
-**Não medido: iPhone.** O pacote cresceu 3 MB. Scenario: 35 créditos (a primeira pintura do vale, com as árvores grandes demais, não foi usada).
+**Não medido: iPhone.** Versão noite: adiada por ele (28/12). O pacote cresceu 3 MB. Scenario: 35 créditos (a primeira pintura do vale, com as árvores grandes demais, não foi usada).
 
 Refazer: `exportar.js` → `sitio_art.py` → `sitio_vale_art.py` → `build_farm.py` → `--import`. Filme: `tests/farm_film.gd -- --cena=vale1|vale2|vale3`.

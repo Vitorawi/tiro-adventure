@@ -1,6 +1,6 @@
 extends SceneTree
 ## Filme do Sítio no jogo de verdade: plantar, regar e colher com o dedo (plantar, regar, colher) e um passeio pelo mapa inteiro
-## (mapa), com o Tiro andando. As cenas vale1, vale2 e vale3 mostram o mapa inteiro de longe, a lagoa e os bichos de perto. NÃO é teste. Não grava o save pessoal.
+## (mapa), com o Tiro andando. As cenas vale1, vale2 e vale3 mostram o mapa inteiro com o campo da frente e o vale, a lagoa e os bichos de perto. NÃO é teste. Não grava o save pessoal.
 ## Rodar SEM --headless e com velocidade fixa (o movimento sai liso mesmo com o computador ocupado):
 ##   & $env:GODOT_BIN --path game --resolution 390x844 --fixed-fps 30 -s res://tests/farm_film.gd [-- --cena=plantar]
 ## Quadros em build/screenshots/horta_filme/<cena>/; depois `py -X utf8 -I tools/farm_film_gif.py` monta os GIFs.
@@ -284,9 +284,11 @@ func _run() -> void:
 			"vale1":
 				await step(40)
 				await _look(990, 560, 0.0001, 3.0, 2.4)
-				await _look(1150, -650, 0.62, 3.0, 2.6)
-				await _look(900, 2150, 0.60, 4.0, 1.8)
-				await _look(968, 905, 1.05, 3.0, 0.6)
+				await _look(450, 1500, 0.72, 3.0, 1.6)
+				await _look(1000, 1640, 0.72, 3.0, 0.6)
+				await _look(1660, 1500, 0.85, 3.0, 2.2)
+				await _look(1150, -650, 0.62, 4.0, 1.8)
+				await _look(968, 905, 1.05, 3.0, 0.8)
 			"vale2":
 				await _look(1620, 1110, 1.35, 0.0, 4.5)
 				await tap(_spot(Vector2(1690, 1000)), 8)

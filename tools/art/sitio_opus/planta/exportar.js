@@ -21,7 +21,7 @@ const TROCAS = {
     .replace("g.drawImage(manchas, LADO.x0, LADO.z0, LADO.t, LADO.t);", "g.drawImage(manchas, LADO.x0, LADO.z0, LADO.t, LADO.t); pintarCampo(g);")
     .replace("if (fase) { g.beginPath(); g.arc(...POCO", "pintarTerreiros(g, a, caixa); if (fase) { g.beginPath(); g.arc(...POCO")
     .replace('for (const [x, z] of PASSOS) { g.fillStyle = "#e9cfa6"', 'pintarPisos(g, caixa); for (const [x, z] of PASSOS) { g.fillStyle = "#e9cfa6"'),
-  "agua.js": s => s.replace("i < 252; i += 3", "i < 349; i += 5").replace("Math.min(.9999, u)", "Math.min(1.357, u)"), // as pedras e as taboas seguem o rio até o fim
+  "agua.js": s => s.replace("i < 252; i += 3", "i < 349; i += 3").replace("r < .34", "r < .56").replace("r < .5)", "r < .70)").replace("r < .78", "r < .80").replace('sor() < .5 ? "pedra0" : "pedra1"', 'sor() < .25 ? "pedra1" : "pedra2"').replace("Math.min(.9999, u)", "Math.min(1.357, u)"), // as pedras e as taboas seguem o rio até o fim
   "relva.js": s => s.replace(/MAX_TUFOS = \d+/, "MAX_TUFOS = 60000").replace("L = 980", "L = 1600"),
   "recantos.js": s => s.replace(/^so\(1, 1, \[\[1310, 290\].*$/m, "").replace(/^peca\(1500, 640, 1, 2.*$/m, "") + ENFEITES,
 };

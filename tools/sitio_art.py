@@ -33,6 +33,8 @@ FIELD = (-170, -90, 2150, 1390)
 R2, FLAT, TALL = math.sqrt(0.5), 0.40825, 0.8165
 PX = 1.4  # pixels por unidade da prévia
 GROUND_PX = 0.66  # pixels do chão por unidade da sala
+WATER_DROP = 8  # quanto a água fica abaixo da beirada, em unidades da sala (igual ao da FarmLand)
+WATER_TILE = 160  # lado de cada pedaço de sombra na água, em pixels da pintura
 STEP = 15  # altura do degrau em volta do sítio, em unidades da sala
 SHADE = (0.29, 0.15, 0.13)
 PAD = 4
@@ -62,7 +64,7 @@ OBJECTS = {"casa": "home", "banca": "market", "palco": "week_training", "casinha
 SKIP_GROUPS = {"horta", "tiro"}
 KEEP_FROM_BEDS = {"balde", "carrinho", "cesto", "correio", "espantalho", "poco"}
 SKIP = {"vovo0", "placa_terreno", "p300", "moeda", "onda", "vaca0", "vaca0_solto", "pvaca0", "pvaca0_solto", "bezerro", "choca",
-        "egg_white", "nest", "nest_front", "pintinho0", "pintinho1", "tapete", ""}
+        "egg_white", "nest", "nest_front", "pintinho0", "pintinho1", ""}
 # Vivos: não são peças paradas; quem os move é o FarmLife. Só o desenho vai para o atlas.
 # O que o FarmWild e a FarmHerd movem quadro a quadro: desenho -> (tamanho na prévia, pé contado do topo; None = quase na base).
 POSES = {"coelho0": (.37, -6), "coelho1": (.37, -6), "coelho2": (.37, -6), "coelho3": (.37, -6), "coelho4": (.37, -6),
@@ -184,6 +186,29 @@ def lay_shadow(canvas: Image.Image, ink: Image.Image, piece: dict, scale: float,
     canvas.paste(ImageChops.screen(canvas.crop(box), cast), box)
 
 
+def on_water(bed: list[dict], shade: Image.Image) -> dict[str, Image.Image]:
+    """A sombra do que não tem dono (ponte, píer, árvores e pedras da beira) em cima da água, que cobre a pintura do chão.
+    Vai em pedaços, para não guardar o rio inteiro vazio."""
+    shores: list[list] = [[], []]
+    for p in bed:
+        for line, sign in zip(shores, (-1, 1)):
+            x, y = screen(p["x"] - p["dz"] * sign * p["w"], p["z"] + p["dx"] * sign * p["w"])
+            line.append(((x - FIELD[0]) * GROUND_PX, (y - FIELD[1]) * GROUND_PX))
+    river = Image.new("L", shade.size, 0)
+    ImageDraw.Draw(river).polygon([*shores[0], *reversed(shores[1])], fill=255)
+    river = ImageChops.darker(river, ImageChops.offset(river, 0, round(WATER_DROP * GROUND_PX)))  # embaixo do barranco
+    seen = ImageChops.multiply(shade, river)
+    parts = {}
+    for top in range(0, shade.height, WATER_TILE):
+        for left in range(0, shade.width, WATER_TILE):
+            box = (left, top, min(left + WATER_TILE, shade.width), min(top + WATER_TILE, shade.height))
+            if seen.crop(box).getextrema()[1] > 24:
+                part = Image.new("L", shade.size, 0)
+                part.paste(seen.crop(box), box)
+                parts[f"agua{left // WATER_TILE}_{top // WATER_TILE}"] = part
+    return parts
+
+
 def ground(source: Source, shade: Image.Image) -> Image.Image:
     """RGB = cor pintada com as sombras; A = quanto falta para a terra (128 = beirada, claro = terra)."""
     scale = 2 / GROUND_PX
@@ -192,8 +217,8 @@ def ground(source: Source, shade: Image.Image) -> Image.Image:
     near = np.asarray(project(paint, side, scale), np.float32) / 255
     # quanto é terra: no quadro grande, antes de reduzir, para a beirada sair no lugar certo
     red, green, _blue = paint.split()
-    bare = ImageChops.subtract(red, green).point(lambda v: min(255, max(0, round((v / 255 - 0.035) / 0.10 * 255))))
-    bare = project(bare.filter(ImageFilter.GaussianBlur(5)), side, scale)
+    bare = ImageChops.subtract(red, green).point(lambda v: min(255, max(0, round((v / 255 - 0.055) / 0.065 * 255))))
+    bare = project(bare.filter(ImageFilter.GaussianBlur(1.5)), side, scale)
     near, bare = step(source, near, bare)
     dark = np.asarray(shade, np.float32)[..., None] / 255
     out = near * (1 - dark) + np.array(SHADE, np.float32) * dark
@@ -424,6 +449,7 @@ def main() -> None:
     grass, tufts, grass_names = blades(source)
     regions |= grass
     print(len(pieces), "peças,", len(alive), "vivos,", len(objects), "construções,", len(tufts), "tufos")
+    late |= on_water(data["LEITO"], shade)
     for whose, mask in late.items():
         box = mask.getbbox()
         if box:
@@ -431,7 +457,7 @@ def main() -> None:
             tint = Image.new("RGBA", soft.size, tuple(round(c * 255) for c in SHADE) + (0,))
             tint.putalpha(soft)
             regions["sombra_" + whose] = tint
-            pieces.append({"art": "sombra_" + whose, "shadow": True, "of": whose, "at": [0, 0],
+            pieces.append({"art": "sombra_" + whose, "shadow": True, "of": "" if whose.startswith("agua") else whose, "at": [0, 0],
                            "box": [round(max(0, box[0] - 2) / shade_px + FIELD[0], 1), round(max(0, box[1] - 2) / shade_px + FIELD[1], 1),
                                    round(soft.width / shade_px, 1), round(soft.height / shade_px, 1)]})
     atlas, where = pack(regions)

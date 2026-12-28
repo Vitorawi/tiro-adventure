@@ -5,7 +5,7 @@
 
 uniform sampler2D grass : repeat_enable, filter_linear_mipmap;
 
-const vec3 SUNSET = vec3(0.96, 0.84, 0.36); // a grama no fim da tarde: oliva dourado, nunca verde-limão (igual em farm_tuft)
+const vec3 SUNSET = vec3(1.01, 0.885, 0.42); // a grama no fim da tarde: oliva dourado, nunca verde-limão (igual em farm_tuft)
 
 varying vec4 wide; // mancha de grama, nuvem, rajada, faixa da foice
 varying float near; // o alto do Sítio se desfaz na pintura do vale
@@ -13,7 +13,17 @@ varying vec4 tiles; // onde ler a grama, nos dois jeitos em que ela se repete
 #ifdef WITH_EARTH
 uniform sampler2D earth : repeat_enable, filter_linear_mipmap;
 uniform vec4 lawn = vec4(950.0, 996.0, 262.0, 152.0); // o gramado aparado da horta: centro e meia medida do losango
+uniform vec2 field = vec2(2320.0, 1480.0); // tamanho da pintura, em unidades da sala
 varying vec4 bed; // onde ler a terra e o lugar no losango da horta
+varying vec2 crooked; // quanto a beirada do caminho entorta aqui
+
+// Um passo na planta do Sítio (x, z) em pedacinho da pintura.
+vec2 on_paint(vec2 plan) {
+	return vec2((plan.x - plan.y) * 0.35355, (plan.x + plan.y) * 0.20413) / field;
+}
+
+// Quanto o chão é de terra neste ponto da pintura (0 = grama, 1 = caminho).
+#define DRYNESS(at) ((texture(TEXTURE, at).a * 255.0 - 64.0) / 191.0)
 #endif
 
 float waves(vec2 q) {
@@ -31,6 +41,7 @@ void vertex() {
 	tiles = vec4(g / 410.0, vec2(-g.x, g.y) / 447.0 + vec2(0.37, 0.61));
 #ifdef WITH_EARTH
 	bed = vec4(g / 430.0, (VERTEX.xy - lawn.xy) / lawn.zw);
+	crooked = 9.0 * vec2(waves(p * 0.021), waves(p.yx * 0.024 + 2.0)) + 4.0 * vec2(waves(p * 0.063 + 1.0), waves(p.yx * 0.057));
 #endif
 }
 
@@ -44,14 +55,16 @@ void fragment() {
 #ifndef WITH_EARTH
 	COLOR = vec4((vec3(0.274, 0.281, 0.090) + blade * vec3(1.043, 1.069, 1.023)) * (0.2 + paint.rgb * vec3(1.035, 1.097, 2.083)) * SUNSET * (shine * wide.y), near);
 #else
-	// a grama entra um pouquinho na terra onde ela é mais alta: a beirada do caminho sai recortada
-	float dry = (paint.a * 255.0 - 64.0) / 191.0 - clamp(blade.g - 0.38, 0.0, 0.4) * 0.6;
+	// o capim da beira entra por cima do caminho (que nunca é uma linha reta) e faz um risquinho de sombra na terra
+	float dry = DRYNESS(UV + on_paint(crooked));
+	dry = min(dry, DRYNESS(UV + on_paint(crooked + (blade.g - 0.38) * 30.0)));
+	float shaded = 1.0 - DRYNESS(UV + on_paint(crooked - vec2(7.0, 4.0)));
 	float mown = smoothstep(0.03, -0.03, abs(bed.z) + abs(bed.w) - 1.0 + (blade.g - 0.4) * 0.12) * (1.0 - smoothstep(0.2, 0.6, dry));
 	vec3 tone = paint.rgb * (1.0 + mown * vec3(0.20, 0.06, -0.02));
 	vec3 green = mix(vec3(0.51, 0.51, 0.17), blade, 0.66 - 0.26 * mown) * vec3(1.58, 1.62, 1.55);
 	green *= 1.0 + mown * 0.05 * smoothstep(-0.35, 0.35, sin(wide.w));
 	green *= (0.2 + tone * vec3(1.035, 1.097, 2.083)) * SUNSET * shine;
-	vec3 brown = tone * (vec3(0.38) + texture(earth, bed.xy).rgb * vec3(0.886, 1.319, 2.340)) * vec3(1.03, 0.82, 0.60);
+	vec3 brown = tone * (vec3(0.38) + texture(earth, bed.xy).rgb * vec3(0.886, 1.319, 2.340)) * vec3(1.03, 0.82, 0.60) * (1.0 - 0.30 * smoothstep(0.35, 0.65, shaded));
 	COLOR = vec4(mix(green, brown, smoothstep(0.30, 0.70, dry)) * wide.y, near);
 #endif
 }
