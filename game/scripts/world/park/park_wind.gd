@@ -8,6 +8,8 @@ const STRENGTH := Vector2(0.5, 1.05)
 
 var time := 0.0
 var calm := 1.0
+## De onde a rajada parte (a borda esquerda do que está na tela, em unidades do desenho).
+var from_x := -700.0
 var gusts: Array[Vector2] = [Vector2(-1, 0), Vector2(-1, 0), Vector2(-1, 0)]  # começo, força
 var _next := 2.5
 var _turn := 0
@@ -29,7 +31,7 @@ func advance(delta: float) -> void:
 
 
 func blow(strength: float) -> void:
-	gusts[_turn] = Vector2(time, strength)
+	gusts[_turn] = Vector2(time - (from_x + 700.0) / 430.0, strength)
 	_turn = (_turn + 1) % gusts.size()
 
 

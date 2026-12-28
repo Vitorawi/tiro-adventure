@@ -37,11 +37,10 @@ func _run() -> void:
 	var greenhouse: Sprite2D = farm.find_child("greenhouse", true, false)
 	var orchard: Sprite2D = farm.find_child("orchard", true, false)
 	check(greenhouse.self_modulate.a == 0.0, "Construções ainda não compradas invisíveis")
-	# Antes do capítulo do pomar fica a árvore pintada com a plaquinha de cadeado; a macieira com cerca só depois.
-	check(orchard.self_modulate.a == 0.0 and farm.find_child("sign_orchard", true, false).visible, "Pomar trancado: árvore com cadeado")
-	var gh_sign: Sprite2D = farm.find_child("sign_greenhouse", true, false)
+	# O pomar só aparece no capítulo dele: antes disso não há árvore, placa nem cadeado no lugar.
+	check(orchard.self_modulate.a == 0.0, "Pomar ainda não aparece")
 	var sale: int = state.get("unlocked_plots")
-	check(gh_sign != null and farm.call("plot_view", sale).call("layers").sign, "Placas de compra existem (estufa e canteiro à venda)")
+	check(farm.call("plot_view", sale).call("layers").sign, "Placa do canteiro à venda")
 	_shot("farm_expansion_start")
 	var nav: AStarGrid2D = farm.get("_nav")
 	var gh_solid := Vector2i((greenhouse.position - Vector2(0, 30)) / 8.0)
@@ -90,7 +89,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check(greenhouse.self_modulate.a == 1.0 and orchard.self_modulate.a == 1.0, "Construções compradas aparecem")
-	check(not gh_sign.visible, "Placa de compra some depois da compra")
+	check(not greenhouse.get_node("PurchaseMarker").visible, "Balão de compra some depois da compra")
 	check(nav.is_point_solid(gh_solid), "Estufa comprada continua ocupando o chão")
 	var bloblo_point := Vector2((farm.get("_room") as Dictionary).points.npc_bloblo[0], (farm.get("_room") as Dictionary).points.npc_bloblo[1])
 	check(not (farm.call("find_path", dog.position, bloblo_point) as PackedVector2Array).is_empty(), "Casa é alcançável")

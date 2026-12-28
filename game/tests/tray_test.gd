@@ -99,7 +99,7 @@ func _run() -> void:
 	empty_plots()
 	check((farm.call("plot_indices") as Array).size() == 9, "Sítio com os 9 canteiros do fundo (a estufa é bandeja)")
 	var boundary: Sprite2D = farm.find_child("greenhouse", true, false)
-	check(boundary.texture.resource_path.ends_with("figma_estufa.png") and boundary.get_meta("action") == "place:greenhouse", "estufa é uma construção com acesso próprio")
+	check(boundary.texture.resource_path.ends_with("sitio/greenhouse.webp") and boundary.get_meta("action") == "place:greenhouse", "estufa é uma construção com acesso próprio")
 	var greenhouse_panel: Control = load("res://scripts/ui/sheet_builder.gd").call("farm_view", "", true)
 	root.add_child(greenhouse_panel)
 	await process_frame

@@ -726,7 +726,10 @@
         "game/data/farm_art.json",
         "game/assets/shaders/plot_wet.gdshader",
         "game/tests/farm_week_test.gd",
-        "tools/build_farm_figma.py",
+        "tools/build_farm.py",
+        "game/scripts/world/room_life.gd",
+        "game/scripts/world/place_mark.gd",
+        "game/assets/shaders/farm_*",
         "game/data/crops.json",
         "game/data/rooms/farm.json",
         "game/scripts/ui/plot_tray.gd",
@@ -1208,8 +1211,7 @@
         "game/tests/world_pin_test.gd",
         "game/tests/home_tabs_test.gd",
         "game/tests/lake_game_test.gd",
-        "game/tests/fishing_tutorial_test.gd",
-        "tools/build_farm_island.py"
+        "game/tests/fishing_tutorial_test.gd"
       ],
       "tests": [
         "farm_view_test",

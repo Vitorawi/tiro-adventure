@@ -182,11 +182,10 @@ func _story() -> void:
 		if not (room.is_visible_in_tree() and room.get("_objects") != null):
 			continue
 		for sprite: Node in room.get("_objects"):
-			if sprite.get_meta("sign_upgrade", "") == "workbench" and (sprite as CanvasItem).is_visible_in_tree():
-				var drawn: Rect2 = (sprite as Node2D).get_transform() * (sprite as Sprite2D).get_rect()
-				plate_center = (room.call("world_to_screen", drawn.get_center()) as Vector2)
+			if sprite.name == &"workbench" and (sprite.get_node("PurchaseMarker") as CanvasItem).is_visible_in_tree():
+				plate_center = room.call("world_to_screen", (room.call("_buy_point", sprite) as Vector2) + Vector2(0, 10))
 				break
-	check(plate_center != Vector2.ZERO and plate_rect.has_point(plate_center), "o recorte contém o centro da placa desenhada (%s em %s)" % [plate_center, plate_rect])
+	check(plate_center != Vector2.ZERO and plate_rect.has_point(plate_center), "o recorte contém o balão da compra (%s em %s)" % [plate_center, plate_rect])
 	await _tap_at(plate_rect.get_center())
 	await create_timer(0.8).timeout
 	check(main.find_child("BuyBalloon", true, false) != null, "a compra abriu no lugar")

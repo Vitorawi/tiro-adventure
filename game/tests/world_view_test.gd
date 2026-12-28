@@ -120,7 +120,7 @@ func _backdrops() -> void:
 
 func _framing() -> void:
 	var farm := await _enter("farm")
-	check(is_equal_approx(float(farm.get("_zoom")), float(root.get_node("Database").call("room", "farm").initial_zoom)), "Sítio abre com o zoom do JSON (a cena preenche a altura)")
+	check(is_equal_approx(float(farm.get("_zoom")), farm.size.x / float(root.get_node("Database").call("room", "farm").framing_width)), "Sítio abre no enquadramento do JSON: a casa e a horta")
 	var inside := true
 	for index in 9:
 		var plot: Sprite2D = farm.find_child("plot_%d" % index, true, false)
@@ -188,8 +188,8 @@ func _camera() -> void:
 	# Elástico: pode passar 48 px da borda e volta ao soltar.
 	farm.set("_zoom", 1.0)
 	var hard: Vector2 = farm.call("_clamped_position", Vector2(500, 0), 0.0)
-	var soft: Vector2 = farm.call("_clamped_position", Vector2(500, 0), 48.0)
-	# O Sítio em ilha é uma fotografia única presa aos limites (como a Casa): sem folga elástica.
+	var soft: Vector2 = farm.call("_clamped_position", Vector2(500, 0), farm.call("_drag_margin"))
+	# O Sítio é pintado de ponta a ponta (como a Praça): sem folga elástica.
 	check(absf(soft.x - hard.x) == 0.0, "Sítio: câmera presa ao limite, sem passar da borda")
 	content.position = soft
 	farm.call("_settle_content")

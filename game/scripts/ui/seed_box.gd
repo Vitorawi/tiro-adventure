@@ -1192,7 +1192,7 @@ class AimMark extends Node2D:
 
 	func _init() -> void:
 		z_index = 3
-		scale = Vector2.ONE * PlotView.PX
+		scale = Vector2.ONE * PlotView.px
 		modulate.a = 0.0
 		_body = Node2D.new()
 		add_child(_body)
@@ -1233,7 +1233,7 @@ class AimMark extends Node2D:
 		_move = create_tween()
 		if was:
 			_body.scale = Vector2.ONE
-			var mid := Vector2((from.x + target.x) / 2.0, minf(from.y, target.y) - 20.0 * PlotView.PX)
+			var mid := Vector2((from.x + target.x) / 2.0, minf(from.y, target.y) - 20.0 * PlotView.px)
 			_move.tween_method(func(p: float) -> void:
 				var t := SeedBox.bezier(0.4, 0.05, 0.3, 1.0, p)
 				position = from.lerp(mid, t * 2.0) if t < 0.5 else mid.lerp(target, t * 2.0 - 1.0), 0.0, 1.0, 0.25)

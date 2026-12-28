@@ -11,9 +11,9 @@ const ROUND_HALVINGS := 3
 ## O caminho liso não passa deste fator do caminho da grade (senão refaz sem afastar das quinas).
 const LENGTH_LIMIT := 1.02
 ## Virada entre amostras acima disto é alisada (média com as vizinhas, sempre dentro do chão).
-const KINK_DEGREES := 11.0
+const KINK_DEGREES := 12.0
 const KINK_REACH := 5
-const KINK_PASSES := 60
+const KINK_PASSES := 12
 
 
 static func build(raw: PackedVector2Array, start: Vector2, free: Callable) -> PackedVector2Array:
@@ -102,7 +102,10 @@ static func _round(points: PackedVector2Array, free: Callable) -> PackedVector2A
 		var corner := points[i]
 		var to_before := points[i - 1] - corner
 		var to_after := points[i + 1] - corner
-		var reach := minf(ROUND_MAX, minf(to_before.length(), to_after.length()) * 0.5)
+		# O trecho entre duas quinas é dividido entre as duas curvas; o primeiro e o último são só de uma.
+		var before := to_before.length() * (1.0 if i == 1 else 0.5)
+		var after := to_after.length() * (1.0 if i == points.size() - 2 else 0.5)
+		var reach := minf(ROUND_MAX, minf(before, after))
 		var curve := PackedVector2Array()
 		for attempt in ROUND_HALVINGS + 1:
 			curve = _curve(corner + to_before.normalized() * reach, corner, corner + to_after.normalized() * reach, free)
