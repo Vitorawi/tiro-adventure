@@ -194,8 +194,9 @@ static func _is_slot_upgrade(upgrade_id: String) -> bool:
 
 ## Painel do lugar + cartões de compra das construções que se compram ali (somem ao comprar).
 static func _with_upgrades(panel: Control, upgrades: Array) -> Control:
-	# Painel em madeira (depósitos): a ampliação fica no botão "Expandir" do próprio painel, não em cartões embaixo.
-	if upgrades.is_empty() or bool(panel.get_meta("sheet_wood", false)):
+	# Depósito: abre a Mochila naquele lugar, e a ampliação mora no botão "Ampliar" de lá. Embrulhar a tela aqui faria a
+	# `Sheet` não a reconhecer e abrir a folha antiga, com os cartões de compra.
+	if upgrades.is_empty() or panel.has_meta("bag_page") or bool(panel.get_meta("sheet_wood", false)):
 		return panel
 	var box := UiKit.vbox(10)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
