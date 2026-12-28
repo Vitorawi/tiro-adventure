@@ -31,7 +31,8 @@ var w: Dictionary
 var plan: Dictionary
 var reduced := false
 
-var _themed := false           # Rua das Flores: os desenhos vêm de `course/flores/`
+var _themed := false           # Rua das Flores e Trilha do Bosque: os desenhos vêm da pasta do tema
+var _folder := ""              # `flores/`, `mata/` ou vazio (praça)
 var _winds: Array[Node2D] = []
 var _art: Dictionary = {}
 var _tex: Dictionary = {}
@@ -108,8 +109,9 @@ func setup(run_ref: LeashCourse.Run, world_dict: Dictionary, plan_dict: Dictiona
 	plan = plan_dict
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART))
 	_art = (parsed as Dictionary).get("images", {})
-	_themed = str(w.get("theme", "")) == "flower_street"
-	_leaf_color = Color("ff8fbd") if _themed else Color("8ccf35")
+	_folder = theme_folder(str(w.get("theme", "")))
+	_themed = _folder != ""
+	_leaf_color = Color("ff8fbd") if _folder == "flores/" else Color("8ccf35")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for id: String in LAYERS:
 		var layer := Node2D.new()
@@ -132,7 +134,7 @@ func setup(run_ref: LeashCourse.Run, world_dict: Dictionary, plan_dict: Dictiona
 	_build_flip_fx()
 	# Carrega já todas as peças: nenhuma leitura de disco no meio da corrida.
 	for name: String in _art:
-		if name.get_file() not in ["sky", "mid"] and (_themed or not name.begins_with("flores/")):
+		if name.get_file() not in ["sky", "mid"] and (not name.contains("/") or name.begins_with(_folder) and _themed):
 			tex(name)
 	var buddies: Array = [str((plan.get("buddy", {}) as Dictionary).get("id", ""))]
 	for spot: Dictionary in w.friends:
@@ -144,11 +146,21 @@ func setup(run_ref: LeashCourse.Run, world_dict: Dictionary, plan_dict: Dictiona
 			tex("friend_%s_sit" % id)
 
 
-## Na rua, o desenho com o mesmo nome em `flores/` vale no lugar do da praça.
+## Pasta dos desenhos de cada tema, dentro de `course/` (a praça mora na raiz).
+static func theme_folder(theme: String) -> String:
+	return {"flower_street": "flores/", "forest_trail": "mata/"}.get(theme, "")
+
+
+## Num caminho com tema, o desenho com o mesmo nome na pasta dele vale no lugar do da praça.
 func _res(name: String) -> String:
-	if _themed and not name.begins_with("flores/") and _art.has("flores/" + name):
-		return "flores/" + name
+	if _themed and not name.contains("/") and _art.has(_folder + name):
+		return _folder + name
 	return name
+
+
+## Peças que só existem nas pastas de tema (flor-mola, vento): fora delas valem as da rua.
+func _only(name: String) -> String:
+	return (_folder if _themed else "flores/") + name
 
 
 func tex(name: String) -> Texture2D:
@@ -644,7 +656,7 @@ func _spawn_plat(p: Dictionary, nodes: Array[Node], entry: Dictionary) -> void:
 			# No chão o girassol é baixo e o miolo fica um pouco acima da calçada; no alto pousa-se no miolo.
 			var high := top > 20.0
 			var tall := 0.62 if high else 0.52
-			var name := "flores/flower"
+			var name := _only("flower")
 			var sprite := _sprite(holder, name, Vector2.ZERO, "surface")
 			sprite.offset = _top_offset(name)
 			sprite.scale = Vector2((width + 14.0) / (float(_size(name).x) / 3.0) / 3.0, tall / 3.0)
@@ -885,7 +897,7 @@ func _spawn_wind(wind: Dictionary, nodes: Array[Node]) -> void:
 	nodes.append(holder)
 	var span := x1 - x0
 	var count := maxi(2, int(span / 90.0))
-	var gust := tex("flores/gust")
+	var gust := tex(_only("gust"))
 	var ribbons: Array[Sprite2D] = []
 	for n in count:
 		var sprite := Sprite2D.new()
@@ -898,14 +910,14 @@ func _spawn_wind(wind: Dictionary, nodes: Array[Node]) -> void:
 		ribbons.append(sprite)
 	var petals: Array[Sprite2D] = []
 	for n in int(span / 22.0):
-		var petal := _sprite(holder, "flores/petal_%d" % (n % 5), Vector2.ZERO, "center", 0.95)
+		var petal := _sprite(holder, _only("petal_%d" % (n % 5)), Vector2.ZERO, "center", 0.95)
 		petal.set_meta("x", fmod(float(n) * 137.0, maxf(span - 16.0, 1.0)) + 8.0)
 		petal.set_meta("phase", fmod(float(n) * 0.381, 1.0))
 		petals.append(petal)
 	for x: float in [x0 - 16.0, x1 + 16.0]:
 		var ground := ground_at(x)
 		if ground > -900.0:
-			nodes.append(_sprite(_layers.deco, "flores/vent", Vector2(x, -ground + 6.0), "foot"))
+			nodes.append(_sprite(_layers.deco, _only("vent"), Vector2(x, -ground + 6.0), "foot"))
 	holder.set_meta("ribbons", ribbons)
 	holder.set_meta("petals", petals)
 	holder.set_meta("top", float(wind.top))
@@ -992,6 +1004,26 @@ func _spawn_hazard(h: Dictionary, nodes: Array[Node], entry: Dictionary) -> void
 			node.visible = false
 			# O regador anda com o trecho (como os pombos): quem o carrega é um pombo, senão boiaria sozinho.
 			info["carrier"] = _sprite(node, "pigeon_0", Vector2(4.0, -128.0), "center", 0.95)
+		"thorns":
+			node = _sprite(_layers.hazards, "thorns", Vector2(x, -y + 4.0), "foot", 0.9)
+		"armadillo":
+			node = _sprite(_layers.hazards, "armadillo_0", Vector2(x, -y + 4.0), "foot")
+		"log":
+			node = _sprite(_layers.hazards, "log", Vector2(x, -y - 17.0), "center")
+		"moss":
+			node = _sprite(_layers.hazards, "moss", Vector2(x, -y + 3.0))
+		"honey":
+			node = _sprite(_layers.hazards, "honey", Vector2(x, -y - 26.0))
+			nodes.append(_crane(x, y + 26.0 + 78.0, 40.0))
+		"house":
+			node = _sprite(_layers.hazards, "house", Vector2(x, -y - 26.0))
+			nodes.append(_crane(x, y + 26.0 + float(_size("house").y) / 3.0 - 6.0, 40.0))
+		"owl":
+			node = Node2D.new()
+			node.position = Vector2(x, -y)
+			_layers.hazards.add_child(node)
+			info["owl"] = _sprite(node, "owl_0", Vector2(-6.0, -58.0), "eye", 1.1)
+			node.visible = false
 		"bee":
 			node = _sprite(_layers.hazards, "bee_0", Vector2(x, -y - 12.0), "center", 1.3)
 			nodes.append(_painter("back", Vector2(x, -y), _paint_bee_path.bind(float(h.amp))))
@@ -1288,7 +1320,7 @@ func _animate(t: float, _cam_x: float, delta: float) -> void:
 		node.position.x = moving
 		match str(info.kind):
 			"hedgehog":
-				var name := ("snail_%d" if skin == "snail" else "hedgehog_%d") % (int(moving / 7.0) % 2)
+				var name := (str({"snail": "snail_%d", "armadillo": "armadillo_%d"}.get(skin, "hedgehog_%d"))) % (int(moving / 7.0) % 2)
 				var texture := tex(name)
 				if (node as Sprite2D).texture != texture:
 					(node as Sprite2D).texture = texture
@@ -1299,7 +1331,14 @@ func _animate(t: float, _cam_x: float, delta: float) -> void:
 				node.visible = t >= float(h.t_start)
 				if not node.visible:
 					continue
-				if skin == "sprinkler":
+				if skin == "owl":
+					# A coruja desce num rasante: bate as asas e balança de leve.
+					var owl: Sprite2D = info.owl
+					var wings := tex("owl_%d" % (int(_time * 7.0) % 2))
+					if owl.texture != wings:
+						owl.texture = wings
+					owl.position.y = -58.0 + sin(_time * 9.0) * 3.0
+				elif skin == "sprinkler":
 					var can: Sprite2D = info.can
 					var texture := tex("sprinkler_%d" % (int(_time * 8.0) % 2))
 					if can.texture != texture:

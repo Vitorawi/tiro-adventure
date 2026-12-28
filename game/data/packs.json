@@ -35,7 +35,8 @@
         "res://assets/sprites/ui/leash/course/tiro_run_*.png",
         "res://assets/sprites/ui/leash/course/lais_run_*.png",
         "res://assets/sprites/ui/leash/course/friend_*_run_*.png",
-        "res://assets/sprites/ui/leash/course/flores/petal_*.png"
+        "res://assets/sprites/ui/leash/course/flores/petal_*.png",
+        "res://assets/sprites/ui/leash/course/mata/petal_*.png"
       ],
       "probe": "res://assets/sprites/ui/leash/course/ball.png"
     },

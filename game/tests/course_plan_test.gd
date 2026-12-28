@@ -44,6 +44,7 @@ func _run() -> void:
 	check((db.call("leash_course_problems") as Array).is_empty(), "leash_course.json coerente")
 	_plans("park_loop", "pipoca")
 	_plans("flower_street", "mel")
+	_plans("forest_trail", "fred")
 	_curve_and_variety()
 	_first()
 	_determinism_and_idle()
@@ -153,7 +154,7 @@ func _plans(route: String, friend: String) -> void:
 
 ## Três passeios seguidos no mesmo nível repetem no máximo 60% dos trechos.
 func _curve_and_variety() -> void:
-	for route: String in ["park_loop", "flower_street"]:
+	for route: String in ["park_loop", "flower_street", "forest_trail"]:
 		var worst := 0.0
 		var sum := 0.0
 		var count := 0
