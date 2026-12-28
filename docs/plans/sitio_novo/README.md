@@ -106,7 +106,7 @@ Ele aprovou a prévia às 17:43 ("Gostei podemos implementar") e pediu, às 18:1
 - **Horta.** Um terreno de 9 canteiros sem cerca no meio. Os outros dois aparecem ao lado, fechados, com porteira, capim alto e flores. Abrir
   um deles é regra nova (hoje são 9 canteiros) e pede uma conversa própria.
 - **Leve.** Só se desenha o que está na tela: o chão vem em quadradinhos (onde só há grama, um efeito mais leve; embaixo do rio, nada) e o
-  capim em pedaços de 190 unidades. Escondido, o mapa não gasta nada. `WorldWarm` (`scripts/world/world_warm.gd`) prepara o Sítio e a Praça
+  capim em pedaços de 480 unidades. Escondido, o mapa não gasta nada. `WorldWarm` (`scripts/world/world_warm.gd`) prepara o Sítio e a Praça
   um desenho por vez, ainda na tela do Tiro, e monta a sala atrás do mapa aberto.
 
 Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; serve só para comparar):
@@ -121,3 +121,34 @@ O que sobra é pintura de tela, que aqui é feita sem placa de vídeo. **Não me
 
 Fotos: `tests/farm_life_shots.gd -- --out=<pasta> --only=abertura,horta,...` (`--stage=start` para o começo do jogo). Conferir o andar:
 `tests/farm_walk_test.gd`.
+
+## O vale, o campo da frente e os bichos (28/12/2026)
+
+O que ele disse do mapa que foi ao ar (27/12, 23:32): "faltou coisa": as animações, a água da lagoa, o sapo, "todos os detalhes que você
+mostrou no artefato deviam estar lá"; o Sítio "ficou meio travado", quase não dava para ver lá embaixo. Pediu parecido com a Praça: "um ótimo
+zoom out", profundidade para trás e para a frente, um matinho na frente, e respeito ao fundo antigo ("parecia que o sítio estava num grande vale").
+
+- **O que a câmera mostra.** `view_bleed` em `rooms/farm.json` ([esquerda, cima, direita, baixo], em unidades da sala) é o quanto há de desenho em
+  volta: 1950 de vale e céu, 1200 de campo. Os lugares da sala não mudaram de número. O menor zoom é o que ainda cobre a tela, e nele cabe o sítio inteiro.
+- **Vale** (`FarmValley`, `farm_valley.gdshader`): pintura do Scenario feita sobre uma foto do próprio mapa, para o rio e a estrada casarem
+  (`tools/art/sitio_opus/fonte/vale.webp`), no espírito do fundo antigo: sol baixo à esquerda, serra azulada, vila, moinho e celeiro. `tools/sitio_vale_art.py`
+  separa céu, nuvens e pás do moinho, corta em três pedaços e faz o mapa do que é água, copa e céu. Quem está longe acompanha um pouco a câmera.
+  O chão de verdade se desfaz na pintura nos primeiros 70 pontos do alto.
+- **Campo da frente.** O chão, o rio e duas estradas continuam até embaixo (`FIELD` em `sitio_art.py` e `build_farm.py`), com mata em grupos, trigo, girassóis
+  e fardos (`CAMPOS` em `exportar.js`). As plantas grandes (`fonte/frente.webp`, `FRONT` em `build_farm.py`) correm um pouco mais que a câmera.
+- **Água** igual à da prévia: cor, malha de luz (`agua_malha.png`, lida duas vezes), espuma que vai e volta, riscos de sol, ondinhas nas pedras e no barco.
+- **Bichos.** `FarmActor` é um bicho com pé, sombra e desenho por vez; `FarmHen` é a galinha em peças. `FarmWild`: coelhos, esquilo, ouriço, sapo que troca de folha,
+  passarinhos, gato, Feirante, burrinho. `FarmHerd`: as galinhas e vacas que a pessoa comprou (com pintinhos e bezerro a partir de dois), no lugar dos
+  desenhos parados `hen_*`/`cow_*`. `FarmAir`: borboletas, abelhas, libélulas, folhas, pétalas, vaga-lumes, faíscas, corações, milho, papel picado do palco. As contas são as da prévia
+  (`recantos.js`, `animais.js`, `quintal.js`, `agua.js`), na planta; `FarmLife.to_room/to_plan` traduz. Tocar num bicho faz carinho; o galinheiro e o curral abrem na construção ou na plaquinha.
+- **Leve.** Com o mapa inteiro à vista o capim solto encolhe até sumir e o que é miudinho não é desenhado.
+
+| Chrome em modo celular, sem placa de vídeo, na mesma hora | No ar (5e14fb8b) | Com o vale |
+|---|---|---|
+| Maior parada ao entrar | 217 ms | 217 ms |
+| Quadros por segundo parado / arrastando | 14,5 / 15,6 a 16 | 13,5 / 13,8 a 15,5 |
+| Mapa inteiro na tela | não existia | 8 |
+
+**Não medido: iPhone.** O pacote cresceu 3 MB. Scenario: 35 créditos (a primeira pintura do vale, com as árvores grandes demais, não foi usada).
+
+Refazer: `exportar.js` → `sitio_art.py` → `sitio_vale_art.py` → `build_farm.py` → `--import`. Filme: `tests/farm_film.gd -- --cena=vale1|vale2|vale3`.
