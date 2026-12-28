@@ -190,7 +190,8 @@ def main() -> None:
     folha.save(OUT / "frente.webp", quality=92, method=5)
     cubo = [round(CANTO[0] + (MOINHO[0] + CUBO[0] / 5) / ESCALA, 1), round(CANTO[1] + (MOINHO[1] + CUBO[1] / 5) / ESCALA, 1)]
     DADOS.write_text(json.dumps({"box": [*CANTO, LARGO, BASE - CANTO[1]], "sun": [round(CANTO[0] + SOL[0] / ESCALA, 1), round(CANTO[1] + SOL[1] / ESCALA, 1)],
-                                 "mill": [*cubo, round(120 / ESCALA, 1)], "front_size": list(folha.size), "front_parts": onde}, indent=1))
+                                 "mill": [*cubo, round(120 / ESCALA, 1)], "high_sky": [[round(float(v), 3) for v in ceu[2:14, max(0, c - 20):c + 20].mean((0, 1))] for c in np.linspace(0, ceu.shape[1] - 1, 13).astype(int)],
+                                 "front_size": list(folha.size), "front_parts": onde}, indent=1))
     print(im.size, folha.size, onde)
 
 

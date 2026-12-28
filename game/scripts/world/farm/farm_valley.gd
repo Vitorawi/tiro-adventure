@@ -41,7 +41,7 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 	_paint.set_shader_parameter(&"clouds", load(FarmLife.ART + "vale_nuvens.webp"))
 	valley.material = _paint
 	add_child(valley)
-	_add_high_sky()
+	_add_high_sky(data.high_sky)
 	var sheet: Texture2D = load(FarmLife.ART + "frente.webp")
 	_mill.texture = _cut(sheet, data.front_parts.pas)
 	_mill.scale = Vector2.ONE * float(data.mill[2]) / _mill.texture.get_width()
@@ -67,18 +67,24 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 		_homes.append(Vector3(one[1], one[2], one[5]))
 
 
-## Continua a primeira linha do céu para cima, escurecendo aos poucos.
-func _add_high_sky() -> void:
+## Continua o alto do céu para cima, escurecendo aos poucos, e se desfaz dentro da pintura.
+func _add_high_sky(tones: Array) -> void:
+	var spots := PackedVector2Array()
+	var colors := PackedColorArray()
+	var order := PackedInt32Array()
+	var last := tones.size() - 1
+	var levels := [[-HIGH_SKY, Color(0.74, 0.74, 0.90, 1.0)], [0.0, Color.WHITE], [120.0, Color(1, 1, 1, 0)]]
+	for level: int in levels.size():
+		for index: int in tones.size():
+			var tone: Array = tones[index]
+			spots.append(Vector2(_box.position.x - 90.0 + (_box.size.x + 180.0) * index / last, _box.position.y + float(levels[level][0])))
+			colors.append(Color(tone[0], tone[1], tone[2]) * (levels[level][1] as Color))
+			if level > 0 and index > 0:
+				var at := level * tones.size() + index
+				order.append_array([at - tones.size() - 1, at - tones.size(), at, at - tones.size() - 1, at, at - 1])
 	var sky := MeshInstance2D.new()
 	sky.name = "HighSky"
-	var left := _box.position.x - 90.0
-	var right := _box.end.x + 90.0
-	var spots := PackedVector2Array([Vector2(left, _box.position.y - HIGH_SKY), Vector2(right, _box.position.y - HIGH_SKY), Vector2(right, _box.position.y + 1.0), Vector2(left, _box.position.y + 1.0)])
-	var top := 0.5 / 100.0
-	var dusk := Color(0.74, 0.74, 0.90)
-	sky.mesh = RoomLife.make_mesh(spots, PackedVector2Array([Vector2(0, top), Vector2(1, top), Vector2(1, top), Vector2(0, top)]), PackedInt32Array([0, 1, 2, 0, 2, 3]),
-		PackedColorArray([dusk, dusk, Color.WHITE, Color.WHITE]), PackedFloat32Array(), Rect2(spots[0], spots[2] - spots[0]))
-	sky.texture = load(FarmLife.ART + "vale_ceu.png")
+	sky.mesh = RoomLife.make_mesh(spots, spots, order, colors, PackedFloat32Array(), Rect2(spots[0], spots[-1] - spots[0]))
 	add_child(sky)
 
 
