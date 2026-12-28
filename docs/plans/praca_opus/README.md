@@ -242,7 +242,7 @@ Pedido do Vitor (15:27): "Pode colocar a praça com esses cuidados aí no jogo."
   ou um desenho: rode os dois, depois `--import`.
 - **Quem faz o quê** (`game/scripts/world/park/`): `ParkLife` monta e dá o compasso; `ParkWind` vento e rajadas; `ParkIpe`, `ParkPetals`,
   `ParkFountain`, `ParkGate`, `ParkPiece` (plantas, bancos e postes), `ParkValley` (paisagem, rio, nuvens, fumaça, revoada, matinhos),
-  `ParkCallout` (balões), `ParkWarm` (preparo antes de entrar). Os shaders são `park_*`.
+  `PlaceMark` (plaquinhas dos lugares, as mesmas do Sítio, em `scripts/world/`), `WorldWarm` (preparo antes de entrar, o mesmo do Sítio). Os shaders são `park_*`.
 - **O que continua igual.** Passeios, trilha, treino, amigos, banco, piquenique, pet shop, costura, faro e história: mesmas ações, só em
   lugares novos. A Nina e os amigos seguem com os desenhos de antes, como ele pediu.
 - **Fonte.** Tocar nela (ou no balão Fonte) faz o jato subir, a câmera chega perto e a cena aprovada da primeira prévia aparece por cima
@@ -256,7 +256,7 @@ Medido na versão Web em modo celular (390×844, Chrome sem placa de vídeo; ser
 | Maior parada ao entrar pelo mapa | 433 ms | 1.883 ms | 433 a 609 ms | 700 a 800 ms |
 | Quadros por segundo parado na sala | 33 | 17 | 17 a 18 | 18 |
 
-O que baixou a parada: um segundo dela era o navegador montando os efeitos no primeiro uso. O `ParkWarm` desenha cada efeito e cada
+O que baixou a parada: um segundo dela era o navegador montando os efeitos no primeiro uso. O `WorldWarm` (antes `ParkWarm`) desenha cada efeito e cada
 imagem do tamanho de um ponto, atrás da sala em que a pessoa está, um a cada 0,12 s, depois de a aba Mapa abrir. Quem entra direto por
 "Ir", sem ter passado pela aba Mapa, ainda pega a pausa inteira, atrás das nuvens da viagem. **Não medido: iPhone.**
 

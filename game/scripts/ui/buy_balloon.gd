@@ -461,11 +461,7 @@ func _gui_input(event: InputEvent) -> void:
 			_ghost.hop()
 			Haptics.tap()
 			return
-		var other := _room.buy_at(event.position) if still and mode == "world" and is_instance_valid(_room) else ""
-		if other != "" and other != offer:
-			turn_to(other)  # tocou na placa de outra: a compra passa para ela
-		else:
-			close()
+		close()
 
 
 ## Arrastar o balão para o lado traz a próxima.
