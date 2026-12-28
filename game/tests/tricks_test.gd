@@ -4,7 +4,6 @@ var state: Node
 var db: Node
 var failures: int = 0
 var announcements: int = 0
-var panels_opened: int = 0
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -53,10 +52,10 @@ func _run() -> void:
 	check(state.call("learn_trick", "roll") != "", "a sequência da Nina começa com Fala")
 	root.get_node("Events").connect("trick_learned", func(_id: String) -> void: announcements += 1)
 	root.get_node("Events").connect("sheet_requested", func(_title: String, content: Control) -> void:
-		panels_opened += 1
 		content.free())
-	load("res://scripts/ui/places.gd").call("open", "park", "training")
-	check(panels_opened == 1, "toque no lugar abre o Sheet do treino")
+	var cards: Array = load("res://scripts/ui/play_box.gd").call("items", "nina")
+	check(cards.size() == 4 and str(cards[0].reason) == "" and str(cards[0].note) == "Novo!" and str(cards[1].reason) == "Primeiro o Fala",
+			"a caixa da Nina: o Fala aberto e o Rola à espera dele: " + str(cards))
 	var started := Time.get_ticks_msec()
 	var training: Control = load("res://scenes/ui/trick_training/trick_training.tscn").instantiate()
 	training.set("trick_id", "talk")

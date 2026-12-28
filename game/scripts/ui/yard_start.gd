@@ -1,7 +1,7 @@
 class_name YardStart
 extends Control
-## Começo da Bolinha e da Chuva de petiscos: a caixa de madeira com o nível, o desafio de hoje, as bolinhas (ou
-## cestinhos) e o Jogar. Sobe por cima do próprio campo, que espera parado atrás; tocar numa bolinha já troca a do Tiro.
+## Começo da Bolinha, da Chuva de petiscos e do Show: a caixa de madeira com o nível, o desafio de hoje, as bolinhas
+## (cestinhos, fantasias) e o Jogar. Sobe por cima do próprio campo, que espera parado atrás; tocar numa bolinha já troca a do Tiro.
 ## Só na primeira partida de cada abertura (nunca na aula, no "Jogar de novo" nem na Bolinha a dois).
 ## Desenho em docs/plans/menu_brincar/README.md.
 
@@ -18,6 +18,8 @@ const KINDS := {
 		"progress": "ball_progress", "challenge": "ball_challenge"},
 	"catch": {"title": "Escolha o cestinho", "skins": "rain_skins", "now": "rain_skin", "use": "use_rain_skin", "see": "see_rain_skins",
 		"progress": "rain_progress", "challenge": "rain_challenge"},
+	"show": {"title": "Escolha a fantasia", "skins": "show_hats", "now": "show_hat", "use": "use_show_hat", "see": "see_show_hats",
+		"progress": "show_progress", "challenge": "show_challenge"},
 }
 
 var kind := "ball"
@@ -66,7 +68,7 @@ func _ready() -> void:
 	PlayBox.title(_box, str(KINDS[kind].title), WIDTH / 2.0)
 	_make_status()
 	_make_tiles()
-	var go := FrameCard.button("Jogar", "green", 210.0, "StartPlay", _go)
+	var go := FrameCard.button("Começar" if kind == "show" else "Jogar", "green", 210.0, "StartPlay", _go)
 	go.position = Vector2(roundf((WIDTH - 210.0) / 2.0), 240.0)
 	go.size = go.custom_minimum_size
 	go.pivot_offset = go.size / 2.0
@@ -122,8 +124,8 @@ func _make_status() -> void:
 		level.add_child(bar)
 	row.add_child(level)
 	var goal: Dictionary = _ask("challenge")
-	var script: GDScript = YardBallUi if kind == "ball" else YardRainUi
-	row.add_child(script.challenge_line("Hoje", str(goal.icon), int(goal.have), int(goal.need), bool(goal.done), 15))
+	var script: GDScript = {"ball": YardBallUi, "catch": YardRainUi, "show": TrickGameUi}[kind]
+	row.add_child(script.challenge_line("Hoje", str(goal.kind if kind == "show" else goal.icon), int(goal.have), int(goal.need), bool(goal.done), 15))
 
 
 func _make_tiles() -> void:
@@ -157,6 +159,9 @@ func _tile(skin: Dictionary) -> Button:
 	if kind == "ball":
 		art = YardBallUi.picture(YardBallUi.ball(id), 46.0, "Art")
 		art.size = Vector2(46, 46)
+	elif kind == "show":
+		art = YardBallUi.picture(TrickGameUi._art("hat_" + id), 48.0, "Art")
+		art.size = Vector2(48, 48)
 	else:
 		art = YardRainUi.Basket.new(id, false, Vector2(60, 46))
 		art.name = "Art"
@@ -188,7 +193,7 @@ func _mark(chosen: String) -> void:
 				Color("f5a81c") if on else Color("b98f56"), 4 if on else 2)
 		for phase: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 			tile.add_theme_stylebox_override(phase, style)
-	_line.text = str(_names.get(chosen, ""))
+	_line.text = str(_names.get(chosen, "Sem fantasia" if kind == "show" else ""))
 
 
 func _pick(id: String) -> void:
@@ -201,6 +206,8 @@ func _pick(id: String) -> void:
 		Motion.shake(tile.get_node("Art") as Control)
 		_line.text = str(_names[id])
 		return
+	if kind == "show" and bool(tile.get_meta("selected")):
+		id = "none"   # tocar de novo tira a fantasia
 	if GameState.call(str(KINDS[kind].use), id) != "":
 		return
 	Haptics.tap()

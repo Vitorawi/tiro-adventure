@@ -178,10 +178,6 @@ func _run() -> void:
 	for room: Node in rooms:
 		if room.has_method("close_tray"):
 			room.call("close_tray")
-	# Truques.
-	await _sheet("Truques", _script("trick_ui").call("panel", true), "m_truques_treino")
-	state.get("progress").tricks["paw"] = true
-	await _sheet("Truques", _script("trick_ui").call("panel", false), "n_truques")
 	# Casa.
 	var house: Script = _script("house_ui")
 	await _sheet("Caminha", house.call("bed"), "o_cama")

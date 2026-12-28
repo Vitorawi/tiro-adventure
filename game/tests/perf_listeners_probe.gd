@@ -97,6 +97,5 @@ func _run() -> void:
 			print("   %-32s %8.1f ms (x%d)" % [k, float(stats[k][1]) / 1000.0, stats[k][0]])
 	room.queue_free()
 	rec.call("stop_recording")
-	_row("TrickUi.panel (Caderno de truques)", _t(func(): var p: Control = load("res://scripts/ui/trick_ui.gd").call("panel"); main.add_child(p); p.queue_free(), 2))
 	_row("PlayBox (Quintal do Tiro)", _t(func(): var p: Control = load("res://scripts/ui/play_box.gd").new(); main.add_child(p); p.queue_free(), 2))
 	quit(0)

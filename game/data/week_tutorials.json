@@ -705,11 +705,11 @@
       "day": 10,
       "title": "Show de truques",
       "format": "hand",
-      "text": "Toque em Começar o show. O gesto aparece na tela: passe o dedo por cima.",
+      "text": "Toque no Show do Tiro, escolha a fantasia e comece. O gesto aparece na tela: passe o dedo por cima.",
       "steps": [
         {
-          "target": "ShowStart",
-          "say": "Passe o dedo por cima do desenho."
+          "target": "OpenTrickShow",
+          "say": "Toque no Show do Tiro."
         }
       ],
       "done": "trick_show",
@@ -1435,7 +1435,7 @@
       "title": "Rola, Tiro!",
       "format": "hand",
       "npc": "nina",
-      "text": "Vou ensinar o Rola. Toque em mim, escolha Treino e desenhe uma roda para a direita quando o cartão chegar ao anel.",
+      "text": "Vou ensinar o Rola. Toque no cartão dele e desenhe uma roda para a direita quando o cartão chegar ao anel.",
       "steps": [
         {
           "target": "@ir",
@@ -1444,7 +1444,7 @@
         },
         {
           "target": "Train_roll",
-          "say": "Toque em Treinar."
+          "say": "Toque no Rola."
         },
         {
           "target": "TrickPad",

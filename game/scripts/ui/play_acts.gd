@@ -1,6 +1,7 @@
 class_name PlayActs
 extends RefCounted
-## As ceninhas dos cartões do menu de brincar: o Tiro joga cada brincadeira em laço. Só desenho; o tempo entra pronto.
+## As ceninhas dos cartões do menu rápido: o Tiro joga cada brincadeira (ou faz cada truque) em laço. Só desenho; o
+## tempo entra pronto. Truque = o gesto se desenha no disco e ele faz; as folhas têm 4 x 2 quadros com o pé no mesmo ponto.
 ## O quadro tem 160 x 124 pontos e o pé do Tiro fica em `G`. Arte de `tools/menu_brincar_art.py` (`ui/play/`), menos a
 ## bolinha (a escolhida na coleção) e os petiscos, que ficam no pacote principal.
 
@@ -10,6 +11,14 @@ const PUP := 0.34667          # pontos por pixel das poses (todas na mesma escal
 const PX := 3.0               # pixels por ponto das peças de `hurdle` e `disk`
 const POSES := {"ball": ["b0", "b1", "b2"], "catch": ["c0", "c1", "c2"], "run": ["r0", "r1", "r2"], "air": ["p0", "p1", "p2"]}
 const PIECES := {"ball": ["spark"], "catch": ["spark"], "run": ["hurdle_back", "hurdle_front", "dust"], "air": ["disk", "spark"]}
+const TRICKS := ["sit", "paw", "lie_down", "talk", "roll", "jump", "spin"]
+const AGAIN := ["talk", "roll", "jump", "spin"]   # repetem o movimento; os outros seguram a pose
+const TRICK_FOOT := Vector2(256.0, 464.0) / Vector2(512.0, 472.0)
+const TRICK_PT := 0.238       # pontos por pixel dos quadros originais
+const TRICK_CELL := Vector2(512.0, 472.0) * TRICK_PT
+const CYCLE := 3.7            # um gesto e um truque
+const DISC := Vector2(29.0, 29.0)
+const HAND := "res://assets/sprites/ui/cook_together/hand.png"
 const TREATS := ["bone", "apple", "strawberry", "cheese", "gold"]
 
 static var _art: Dictionary = {}   # caminho -> Texture2D, só enquanto o menu está aberto
@@ -21,6 +30,11 @@ var _base := Transform2D.IDENTITY
 ## Desenhos da cena, do mais ao menos necessário: o menu carrega um por quadro, sem engasgar.
 static func paths(id: String) -> PackedStringArray:
 	var result: PackedStringArray = []
+	if id in TRICKS or id == "show":
+		for trick: String in ([id] if id != "show" else TRICKS.slice(0, 3)):
+			result.append(DIR + "trick_%s.png" % trick)
+		result.append_array([DIR + "spark.png", DIR + "shadow.png", HAND])
+		return result
 	for file: String in POSES.get(id, []) + PIECES.get(id, []) + ["shadow"]:
 		result.append(DIR + file + ".png")
 	if id == "ball":
@@ -61,7 +75,8 @@ static func release() -> void:
 	_art.clear()
 
 
-func draw(canvas: CanvasItem, id: String, t: float, base: Transform2D) -> void:
+## `disc` = mostra o disco do gesto (o cartão que cresce fica sem ele).
+func draw(canvas: CanvasItem, id: String, t: float, base: Transform2D, disc: bool = true) -> void:
 	_c = canvas
 	_base = base
 	match id:
@@ -69,6 +84,8 @@ func draw(canvas: CanvasItem, id: String, t: float, base: Transform2D) -> void:
 		"catch": _rain_act(t)
 		"run": _run_act(t)
 		"air": _air_act(t)
+		"show": _trick_act(TRICKS[int(t / CYCLE) % 3], t, 80.0, G - 8.0, false)
+		_: _trick_act(id, t, 102.0, G, disc)
 	_c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -258,3 +275,77 @@ func _air_act(t: float) -> void:
 		_shadow(84.0, 40.0)
 		_pose("p2", 84.0, G + 2.0 - absf(sin(_span(u, 2.62, 3.4) * TAU)) * 8.0, _squash(u, 2.48), 0.1)
 		_hearts(u - 2.55, 86.0, 36.0)
+
+
+# --- Os truques ---------------------------------------------------------------------
+
+func _frame(trick: String, i: int, x: float, y: float, stretch: Vector2) -> void:
+	var sheet := fetch(DIR + "trick_%s.png" % trick)
+	if sheet == null:
+		return
+	var cell := sheet.get_size() / Vector2(4.0, 2.0)
+	_c.draw_set_transform_matrix(_base * Transform2D(0.0, stretch, 0.0, Vector2(x, y)))
+	_c.draw_texture_rect_region(sheet, Rect2(-TRICK_CELL * TRICK_FOOT, TRICK_CELL), Rect2(Vector2(i % 4, i / 4) * cell, cell))
+
+
+## O gesto se desenha, as faíscas voam do disco para o Tiro e ele faz o truque.
+func _trick_act(trick: String, t: float, x: float, floor_y: float, disc: bool) -> void:
+	var u := fposmod(t, CYCLE)
+	var again := trick in AGAIN
+	var at := (u - 1.25) * 13.0
+	var i := 0
+	if at > 0.0:
+		if again:
+			i = int(at) % 8 if at < 16.0 else 0
+		else:
+			i = int(minf(at, 7.0)) if u < 2.9 else int(maxf(0.0, 7.0 - (u - 2.9) * 14.0))
+	_shadow(x, 36.0)
+	_frame(trick, i, x, floor_y + 2.0 - (_hop(u, 2.75, 3.15) * 9.0 if again else 0.0), Vector2(1.0, 1.0 + sin(t * 3.0) * 0.012))
+	var fly := _span(u, 1.05, 1.3)
+	if disc and fly > 0.0 and fly < 1.0:
+		for n in 4:
+			var q := clampf(fly - n * 0.08, 0.0, 1.0)
+			_mid(DIR + "spark.png", lerpf(DISC.x, x, q), lerpf(DISC.y, floor_y - 49.0, _out(q)) - sin(q * 3.0) * 8.0, 17.0 - n * 2.0, q * 5.0)
+	_burst(u - 1.95, x, floor_y - 68.0, 60.0, 8)
+	if disc:
+		_gesture(trick, u)
+
+
+## O disco creme com a trilha do gesto (a mesma do jogo) e a mãozinha que a percorre.
+func _gesture(trick: String, u: float) -> void:
+	var def := TrickPlay.trick_def(trick)
+	var color := Color(str(def.color))
+	_c.draw_set_transform_matrix(_base)
+	_c.draw_circle(DISC, 20.5, color, true, -1.0, true)
+	_c.draw_circle(DISC, 17.5, Color("fff9ea"), true, -1.0, true)
+	var trail := PackedVector2Array()
+	var length := 0.0
+	for p: Vector2 in TrickPlay.path(str(def.gesture)):
+		trail.append(DISC + p * 11.0)
+		if trail.size() > 1:
+			length += trail[-1].distance_to(trail[-2])
+	_line(trail, Color("ead9b4"))
+	var p := smoothstep(0.0, 1.0, _span(u, 0.35, 1.05)) if u < 3.3 else 1.0
+	var left := length * p
+	var done := PackedVector2Array([trail[0]])
+	for n in range(1, trail.size()):
+		var step := trail[n - 1].distance_to(trail[n])
+		if left <= 0.0:
+			break
+		done.append(trail[n - 1].lerp(trail[n], minf(1.0, left / maxf(step, 0.001))))
+		left -= step
+	_line(done, color)
+	if p >= 1.0:
+		var tip := trail[-1]
+		var along := (tip - trail[-4 if trail.size() > 4 else 0]).normalized()
+		var side := along.orthogonal()
+		_c.draw_colored_polygon(PackedVector2Array([tip + along * 6.0, tip - along * 2.5 + side * 5.0, tip - along * 2.5 - side * 5.0]), color)
+	if u > 0.1 and u < 1.2:
+		_mid(HAND, done[-1].x + 7.0, done[-1].y + 11.0, 25.0)
+
+
+func _line(points: PackedVector2Array, color: Color) -> void:
+	_c.draw_circle(points[0], 1.9, color, true, -1.0, true)
+	_c.draw_circle(points[-1], 1.9, color, true, -1.0, true)
+	if points.size() > 1:
+		_c.draw_polyline(points, color, 3.8, true)

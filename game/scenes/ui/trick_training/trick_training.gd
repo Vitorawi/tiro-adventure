@@ -86,7 +86,8 @@ func _ready() -> void:
 	_button.hide()
 	add_child(_button)
 	_back = WelcomeSheet._button("Voltar ao treino", false, 220.0, "TrickBack", func() -> void:
-		Events.sheet_requested.emit("Treino", TrickUi.panel(true)))
+		Events.sheet_close_requested.emit()
+		TrickUi.open_nina())
 	add_child(_back)
 	Events.state_changed.connect(_validate)
 	_hint.text = "Quando o cartão chegar ao anel, desenhe o %s no quadrado" % _gesture_name()

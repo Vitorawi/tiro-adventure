@@ -317,7 +317,7 @@ static func _park(box: VBoxContainer) -> void:
 		_tool(show, str(level), func() -> String:
 			GameState.dev_show_ready(level)
 			Events.sheet_close_requested.emit()
-			TrickUi.open_show_panel()
+			TrickUi.start_show()
 			return "Aberto")
 	var show_extra := _grid(box)
 	_tool(show_extra, "Ganhar todas as fantasias", func() -> String:

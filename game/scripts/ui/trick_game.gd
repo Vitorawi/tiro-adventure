@@ -85,6 +85,9 @@ var _touched := false
 var _attempted := false
 var _closing := false
 var _released := false
+var _start_panel: YardStart    # a escolha da fantasia antes do primeiro show
+var _lift := 0.0               # quanto o palco sobe enquanto ela está aberta
+var _asked := false
 var _accumulated := true
 var _main: Node
 var _paths: Array[String] = []
@@ -228,12 +231,65 @@ func _start_run() -> void:
 	_layout()
 	_exit.visible = mode != "meal"
 	if mode == "show":
-		state = "banner"
-		_show_banner()
+		if _asked or manual:
+			state = "banner"
+			_show_banner()
+		else:
+			open_start()
 	else:
 		state = "play"
 		_banner.hide()
 	_refresh_hud()
+
+
+## A escolha da fantasia: o palco espera, com o Tiro à vista acima da caixa.
+func open_start() -> void:
+	_asked = true
+	state = "ready"
+	_banner.hide()
+	YardStart.quiet(_hud, _exit, true)
+	_start_panel = YardStart.make("show")
+	_start_panel.z_index = 5
+	add_child(_start_panel)
+	if is_instance_valid(_cover):
+		move_child(_start_panel, _cover.get_index())
+	_start_panel.picked.connect(func(id: String) -> void: _stage.call("set_hat", id))
+	_start_panel.play.connect(_leave_start)
+	_set_lift(_start_panel.lift_for((float(_stage.get("feet_y")) + 26.0) * _k, size.y))
+
+
+func _leave_start() -> void:
+	_start_panel = null
+	if Motion.reduced or manual:
+		_set_lift(0.0)
+		_after_start()
+		return
+	var tween := create_tween()
+	tween.tween_method(_set_lift, _lift, 0.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(_after_start)
+
+
+## Direto para o show, sem a escolha (testes e capturas).
+func skip_start() -> void:
+	if _start_panel == null:
+		return
+	_start_panel.leave()
+	_start_panel = null
+	_set_lift(0.0)
+	_after_start()
+
+
+func _after_start() -> void:
+	if state != "ready" or _closing:
+		return
+	YardStart.quiet(_hud, _exit, false)
+	state = "banner"
+	_show_banner()
+
+
+func _set_lift(px: float) -> void:
+	_lift = px
+	_stage.position.y = -px
 
 
 func _build_stage() -> void:
@@ -261,6 +317,7 @@ func _on_resized() -> void:
 	_measure()
 	if absf(old_k - _k) > 0.001 or absf(old_extra - _extra) > 0.5:
 		_build_stage()
+		_stage.position.y = -_lift
 		# Os discos que já existiam voltam a ser desenhados.
 		for disc: Dictionary in run.discs:
 			_stage.call("on_event", {"type": "spawn", "disc": disc.id})
@@ -848,6 +905,9 @@ func _serve_meal(success: bool, given: Dictionary = {}) -> void:
 func _ask_exit() -> void:
 	if state == "done" or state == "ending" or confirming:
 		return
+	if state == "ready":
+		_back()   # nada começou: sai sem perguntar
+		return
 	_drop_finger()
 	confirming = true
 	_confirm = Control.new()
@@ -921,10 +981,10 @@ func _back() -> void:
 		if GameState.week.tutorial.erase("lesson"):
 			Events.week_tutorial_changed.emit()
 		GameState.cancel_trick_lesson(trick_id)
-		TrickUi.open_lessons()
+		TrickUi.open()
 	elif mode == "show":
 		GameState.cancel_trick_show()
-		TrickUi.open_show_panel()
+		TrickUi.open()
 
 
 func _release_host() -> void:

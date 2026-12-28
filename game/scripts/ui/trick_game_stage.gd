@@ -332,6 +332,11 @@ func _build_tiro(hat: String) -> void:
 	_put(tiro, Z_TIRO)
 
 
+## A fantasia escolhida no começo do show.
+func set_hat(id: String) -> void:
+	tiro.set_hat(id)
+
+
 func _build_badge() -> void:
 	_badge = Node2D.new()
 	_badge.name = "Chain"

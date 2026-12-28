@@ -1,13 +1,14 @@
 class_name PlayCard
 extends Button
-## Um cartão do menu de brincar (`PlayBox`): o fundo pintado, o Tiro jogando aquilo em laço (`PlayActs`) e o nome.
+## Um cartão do menu rápido (`PlayBox`): o fundo pintado, o Tiro jogando aquilo (ou fazendo o truque) em laço
+## (`PlayActs`) e o nome. Truque da vovó mostra as estrelas (`data.stars`); recado curto numa etiqueta (`data.note`).
 ## Trancado: parado, apagado, com o cadeado e o que falta (`Hint`). Tocado, cresce até cobrir a tela (`grow`).
 
 const SIZE := Vector2(160.0, 124.0)
 const EDGE := 3.0
 const LOCK_INK := Color("43364a")
 
-var data: Dictionary = {}      # id, name, color, edge, from, still, slide
+var data: Dictionary = {}      # id, node, name, color, edge, from, still, slide, bg, stars, note
 var reason := ""               # "" = aberta
 var clock := 0.0               # tempo da cena
 var turn := 0                  # lugar na caixa: os cartões não balançam juntos
@@ -20,6 +21,7 @@ var _front: ColorRect
 var _name: Label
 var _lock: Padlock
 var _hint: Label
+var _corner: Control
 var _area := SIZE
 var _grown := 0.0
 var _shake: Tween
@@ -71,8 +73,42 @@ func setup(info: Dictionary, lock_reason: String, order: int) -> void:
 	if closed:
 		_lock = Padlock.put(self, Vector2(SIZE.x / 2.0, SIZE.y * 0.36), 40.0)
 		_lock.alive = true
+	else:
+		if data.has("stars"):
+			_make_stars(int(data.stars))
+		if str(data.get("note", "")) != "":
+			_make_note(str(data.note))
 	clock = float(data.from)
 	_lay()
+
+
+## As três estrelas do truque, embaixo do disco do gesto.
+func _make_stars(level: int) -> void:
+	_corner = Control.new()
+	_corner.name = "Stars"
+	_corner.set_meta("stars", level)
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_corner)
+	var star := load("res://assets/sprites/ui/horta/star.png") as Texture2D
+	for i in 3:
+		var pic := SeedBox.pic(_corner, star, Rect2(5.0 + i * 16.0, 53, 17, 17), "Star_%d" % i)
+		if i >= level:
+			pic.modulate = Color(0.22, 0.14, 0.1, 0.5)
+
+
+## Etiqueta embaixo do disco ("Novo!", "Já sabe").
+func _make_note(value: String) -> void:
+	var fresh := value == "Novo!"
+	var width := 56.0 if fresh else 60.0
+	_corner = Panel.new()
+	_corner.name = "Note"
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_corner.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffd84a") if fresh else Color("fff9ea"), 12, SeedBox.INK, 2))
+	_corner.size = Vector2(width, 22)
+	_corner.position = Vector2(4, 51)
+	_corner.pivot_offset = _corner.size / 2.0
+	add_child(_corner)
+	HomeUi.text(_corner, value, Rect2(0, 0, width, 21), 13, SeedBox.INK)
 
 
 func _material(file: String) -> ShaderMaterial:
@@ -85,13 +121,17 @@ func _shade(layer: CanvasItem, key: String, value: Variant) -> void:
 	(layer.material as ShaderMaterial).set_shader_parameter(key, value)
 
 
+func _backdrop() -> String:
+	return PlayActs.DIR + "bg_%s.webp" % data.get("bg", data.id)
+
+
 ## Desenhos que o cartão usa, o fundo primeiro.
 func art_paths() -> PackedStringArray:
-	return PackedStringArray([PlayActs.DIR + "bg_%s.webp" % data.id]) + PlayActs.paths(str(data.id))
+	return PackedStringArray([_backdrop()]) + PlayActs.paths(str(data.id))
 
 
 func show_art() -> void:
-	_paint.texture = PlayActs.fetch(PlayActs.DIR + "bg_%s.webp" % data.id)
+	_paint.texture = PlayActs.fetch(_backdrop())
 	_shade(_paint, "picture", _paint.texture.get_size())
 	ready_to_show = true
 	_tick()
@@ -157,7 +197,7 @@ func _draw_actor() -> void:
 	var fit := minf(inner.size.x / SIZE.x, inner.size.y / SIZE.y * 1.02)
 	var foot := Vector2(inner.get_center().x, inner.end.y - (SIZE.y - PlayActs.G) * fit - _grown * inner.size.y * 0.24)
 	var base := Transform2D(0.0, Vector2(fit, fit), 0.0, foot - Vector2(SIZE.x / 2.0, PlayActs.G) * fit)
-	_acts.draw(_actor, str(data.id), float(data.still) if reason != "" or Motion.reduced else clock, base)
+	_acts.draw(_actor, str(data.id), float(data.still) if reason != "" or Motion.reduced else clock, base, _grown == 0.0)
 
 
 ## Tocaram e segue trancado: treme, o cadeado balança e o motivo dá um pulinho.
@@ -183,6 +223,8 @@ func grow(screen: Vector2, seconds: float) -> Tween:
 	var from := position
 	scale = Vector2.ONE
 	_name.visible = false
+	if _corner != null:
+		_corner.visible = false
 	var tween := create_tween()
 	tween.tween_method(func(p: float) -> void:
 		_grown = p

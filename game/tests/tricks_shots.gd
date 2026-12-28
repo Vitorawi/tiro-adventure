@@ -40,9 +40,6 @@ func _run() -> void:
 	var ui: Script = load("res://scripts/ui/trick_ui.gd")
 	load("res://scripts/ui/places.gd").call("open", "park", "training")
 	await shot("03_lista_bloqueados")
-	var scroll: ScrollContainer = main.find_child("Sheet").get_node("Panel/VBox/Scroll")
-	scroll.scroll_vertical = 10000
-	await shot("04_lista_fim")
 	for id: String in ["yellow_bow", "red_scarf", "rain_coat"]:
 		p.collection[id] = true
 		state.call("equip", id)
