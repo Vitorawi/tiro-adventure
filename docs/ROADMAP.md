@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-**Caderno e Mochila: tamanhos e nitidez (27/12/2026, na branch, esperando o OK do Vitor).** Figuras menores e em alta, moeda e números na mesma linha, tela do Caderno sem faixa do lado no iPhone, semente em pacotinho e uma roupa só no peito do Tiro que lê. Ver `docs/plans/codex/README.md` e `docs/plans/mochila/README.md`.
+**Caderno e Mochila: tamanhos e nitidez (27/12/2026, publicado a pedido do Vitor).** Figuras menores e em alta, moeda e números na mesma linha, tela do Caderno sem faixa do lado no iPhone, semente em pacotinho e uma roupa só no peito do Tiro que lê. Ver `docs/plans/codex/README.md` e `docs/plans/mochila/README.md`.
 
 **Sítio novo no jogo (27/12/2026, publicado a pedido do Vitor; para voltar: `2f894262`).** O mapa por áreas que ele aprovou na prévia ("Gostei podemos implementar") virou a sala do jogo: casa e horta na abertura, quintal do Tiro e jardim ao lado, oficinas, animais do outro lado do rio, guardar, estufa e pomar perto da lagoa e o Feirante no portão. Tudo que já funcionava ficou com os mesmos ids. Junto, a plaquinha única dos lugares clicáveis (`PlaceMark`), igual no Sítio e na Praça. Próximo: ver no iPhone; ele decidir como se compram os outros dois terrenos da horta e o que se faz no jardim. Ver `docs/plans/sitio_novo/README.md`.
 **Diário de passeios novo (27/12/2026, publicado a pedido do Vitor; para voltar: `10069094`).** Um livro dentro da caixa de passeios, com foto viva de cada lugar e os achados a lápis que ganham cor. Falta ver no iPhone. Ver `docs/plans/passeios_menu/README.md`.
