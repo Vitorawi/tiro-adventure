@@ -441,17 +441,16 @@
     "paw": "ui:day/paw_gold", "streak": "mission:stamp", "lunches": "ui:day/sun", "perfect": "mission:star", "nights": "ui:day/moon", "full_week": "mission:trophy"
   },
   "names": {},
-  "short": {"sweet_potato": "Batata doce", "accessory_set": "Acessórios", "#miner_helmet": "Capacete", "#bow_tie": "Gravata borboleta", "#explorer_backpack": "Mochilinha", "#sponge_uniform": "Uniforme", "#sponge_hat": "Chapéu do Siri", "#community_ribbon": "Lenço da turma"},
+  "short": {"fish_barrigudinho": "Barrigu- dinho", "dog_tag": "Medalha", "courage_medal": "Medalha coragem", "stove_gift": "Fogão da vovó", "sweet_potato": "Batata doce", "accessory_set": "Acessórios", "#explorer_charm": "Amuleto",
+    "#digger_bandana": "Bandana do faro",
+    "#walker_bandana": "Bandana do passeio",
+    "#miner_helmet": "Capacete", "#bow_tie": "Gravata borboleta", "#explorer_backpack": "Mochilinha", "#sponge_uniform": "Uniforme", "#sponge_hat": "Chapéu do Siri", "#community_ribbon": "Lenço da turma"},
   "leave_out": ["gororoba"],
   "not_dishes": ["bait_dough", "herb_shampoo"],
   "bait_zone": {
     "raso": "bait_worm",
     "meio": "bait_dough",
     "fundo": "bait_lure"
-  },
-  "pictures": {
-    "bed_gift": "mission:bed",
-    "pumpkin_seed": "market:pack_week_pumpkin_seed"
   },
   "say": {
     "new": "Olha, coisa nova!",

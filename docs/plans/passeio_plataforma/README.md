@@ -38,3 +38,5 @@ Etapas A (motor), B (tela) e C (arte) prontas para `park_loop`, publicadas a ped
 Trechos de osso novos: `osso_duplo`, `osso_andares`, `osso_tunel` (três ossos sempre em trechos diferentes).
 Medido: PC mediana 1,9 ms por quadro; Chrome emulado 60 qps, também com processador 4x mais lento.
 Falta: jogar em celular de verdade, levar treino e os outros quatro caminhos para este motor, som.
+
+27/12/2026: a Trilha do Bosque também veio para cá (`06_TRILHA.md`). Faltam `sunset_walk` e `park_lookout`.

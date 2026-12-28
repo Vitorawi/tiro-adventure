@@ -20,8 +20,8 @@ const CLOSE_UP := 158.0
 const TABS_UP := 104.0  # o topo da barra de abas
 const SPACE_AT := Vector2(8.0, 86.0)
 const BOOK_AT := Vector2(34.0, 40.0)  # o canto livre do alto
-const HERO_X := 200.0
-const HERO_W := 176.0
+const HERO_X := 188.0
+const HERO_BOX := Vector2(128.0, 114.0)  # maior que isso o desenho estoura na tela do celular
 const TOUCH := Vector2(150.0, 196.0)   # o que não é da estante: acima da faixa e dos cartões para baixo
 const FLICK := 0.22          # px por ms
 const FAR := 0.28            # ou tanto da página
@@ -709,7 +709,7 @@ func _spring(delta: float) -> void:
 # --- Uma coisa na frente ---------------------------------------------------------------------------------------------------
 
 func _dress_hero(texture: Texture2D) -> void:
-	_hero_size = BagModel.fit(texture, Vector2(HERO_W, clampf((_feet - 150.0) * 0.84, 118.0, 168.0)))
+	_hero_size = BagModel.fit(texture, HERO_BOX)
 	_hero_art.texture = texture
 	_hero_art.texture_filter = UiKit.filter_for(texture)
 	_hero_art.size = _hero_size

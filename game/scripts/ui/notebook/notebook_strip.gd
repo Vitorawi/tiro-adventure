@@ -5,8 +5,10 @@ extends Control
 
 signal picked(id: String)
 
-const STEP := 61.0
+const STEP := 65.0
 const SLOP := 9.0
+const FADE := 26.0
+const SHADE := Color8(118, 63, 34)
 const WOOD := Color(0.259, 0.102, 0.024, 0.45)
 const LEAF := Color8(142, 208, 74)
 const TAB := "res://assets/sprites/ui/recipe_book/"
@@ -18,6 +20,7 @@ var _x := 0.0
 var _speed := 0.0
 var _finger: Dictionary = {}
 var _slide: Tween
+var _shades: Array[TextureRect] = []
 
 
 ## Uma bolinha: o anel fica ATRÁS do disco, só a beirada aparece.
@@ -109,7 +112,22 @@ func _init() -> void:
 	_row.name = "Row"
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
+	for left: bool in [true, false]:
+		_shades.append(_shade(left))
 	set_process(false)
+
+
+## A beirada da fileira some na madeira: bolinha nenhuma aparece cortada a faca.
+func _shade(left: bool) -> TextureRect:
+	var blend := GradientTexture2D.new()
+	blend.gradient = Gradient.new()
+	blend.gradient.set_color(0, SHADE)
+	blend.gradient.set_color(1, Color(SHADE, 0.0))
+	blend.fill_from = Vector2(0.0 if left else 1.0, 0.0)
+	blend.fill_to = Vector2(1.0 if left else 0.0, 0.0)
+	var node := NotebookKit.fill(self, blend, Rect2(), "ShadeLeft" if left else "ShadeRight")
+	node.hide()
+	return node
 
 
 func disc(id: String) -> Disc:
@@ -174,6 +192,12 @@ func _seat_for(id: String) -> float:
 func _set_x(x: float) -> void:
 	_x = x
 	_row.position.x = x
+	for i in 2:  # só do lado em que ainda há bolinha para ver
+		var more := -x if i == 0 else x - _low()
+		_shades[i].visible = _ids.size() > 4 and more > 1.0
+		_shades[i].modulate.a = clampf(more / 24.0, 0.0, 1.0)
+		_shades[i].position = Vector2(0 if i == 0 else size.x - FADE, 0)
+		_shades[i].size = Vector2(FADE, size.y)
 
 
 func _move_to(x: float, animate: bool) -> void:

@@ -109,7 +109,7 @@ func _street_race() -> void:
 func _menu_texts() -> void:
 	_fresh()
 	var menu: GDScript = load("res://scripts/ui/walk_box.gd")
-	for route: String in ["park_loop", "flower_street"]:
+	for route: String in ["park_loop", "flower_street", "forest_trail"]:
 		for n in [4, 6]:
 			var expected := str(course.call("level_cfg", n, course.call("data"), route).get("text", ""))
 			var shown := str(menu.call("level_text", route, n))

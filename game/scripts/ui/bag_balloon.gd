@@ -321,7 +321,8 @@ func _socket(act: Dictionary, index: int) -> Button:
 		var wide := maxf(22.0, ceilf(HomeText.width_of(str(act.pill), 12)) + 12.0)
 		pill.size = Vector2(wide, 17.0)
 		pill.position = Vector2((PX - wide) / 2.0, PX - 11.0)
-		HomeUi.text(pill, str(act.pill), Rect2(0.0, 0.0, wide, 17.0), 12, Palette.WOOD_CREAM, Palette.WOOD_INK, 0, "Count")
+		var plus := str(act.pill) == "+"  # a fonte desenha baixo na linha, e o "+" mais ainda: sobe para o meio da pílula
+		HomeUi.text(pill, str(act.pill), Rect2(0.0, -4.5 if plus else -1.5, wide, 17.0), 15 if plus else 12, Palette.WOOD_CREAM, Palette.WOOD_INK, 0, "Count")
 	socket.pressed.connect(choose.bind(index))
 	return socket
 

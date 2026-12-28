@@ -14,6 +14,7 @@ const FEET_LAYERED := 0.865      # nos passeios com o chão da corrida
 const LEASH_COLOR := Color("e0362c")
 const LEASH_EDGE := Color("5a130f")
 const PETALS := 7
+const FALLING := {"flower_street": "flores/", "forest_trail": "mata/"}   # o que cai: pasta da corrida
 
 static var _art := {}
 
@@ -26,7 +27,7 @@ class Backdrop:
 	const MIDDLE := 0.3
 	const SINGLE_FAR := 0.3       # cena de um desenho só: o que fica atrás do chão
 	## Onde começa o chão nas cenas de um desenho só (0 = topo).
-	const SPLIT := {"forest_trail": 0.69, "sunset_walk": 0.775, "park_lookout": 0.86, "village_fair": 0.705,
+	const SPLIT := {"sunset_walk": 0.775, "park_lookout": 0.86, "village_fair": 0.705,
 			"creek_walk": 0.71, "bird_clearing": 0.665, "hill_view": 0.705}
 	const PARTS: Array[String] = ["layered", "split", "span", "roll", "pencil"]
 	static var _shader: Shader
@@ -189,8 +190,8 @@ func _draw_actors() -> void:
 	if not moving:
 		_figure(art(LEASH + "tiro_sniff_%d.png" % (int(_clock / 0.12) % 2)), Vector2(middle, foot_y), 50.0, Vector2(0.5, 0.98))
 		return
-	if route == "flower_street":
-		_draw_petals()
+	if FALLING.has(route):
+		_draw_petals(FALLING[route])
 	var beat := _ran / STRIDE
 	var dog_anchor := Vector2(162.0 / 306.0, 229.0 / 248.0)  # pontos do pé, da mão e da coleira: data/leash_course_art.json
 	if not lais:
@@ -211,13 +212,13 @@ func _draw_actors() -> void:
 	_actors.draw_polyline(line, LEASH_COLOR, 2.0, true)
 
 
-## Pétalas da Rua das Flores: caem de lado, como na corrida, e somem antes da beira.
-func _draw_petals() -> void:
+## Pétalas da Rua das Flores e folhas da Trilha: caem de lado, como na corrida, e somem antes da beira.
+func _draw_petals(folder: String) -> void:
 	for i in PETALS:
 		var life := fposmod(_clock * (0.16 + 0.02 * (i % 3)) + i * 0.37, 1.0)
 		var at := Vector2(fposmod(i * 97.0 - life * 190.0, size.x), 8.0 + life * (size.y - 26.0))
 		var edge := minf(minf(at.x, size.x - at.x) / 24.0, minf(life, 1.0 - life) * 8.0)
-		var petal := art(RUN + "flores/petal_%d.png" % (i % 5))
+		var petal := art(RUN + folder + "petal_%d.png" % (i % 5))
 		if petal == null or edge <= 0.0:
 			continue
 		_actors.draw_set_transform(at, _clock * 1.4 + i, Vector2.ONE * 0.3)
