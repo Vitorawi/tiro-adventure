@@ -3,6 +3,7 @@ extends Node2D
 ## O que há em volta do Sítio: o grande vale atrás (pintura que respira, moinho que gira, bandos e fumaça na vila) e as
 ## plantas grandes da frente, que passam mais depressa do que o chão quando a câmera anda. Longe da vista, não gasta nada.
 
+const HIGH_SKY := 460.0  # céu liso acima da pintura: de longe, a serra fica abaixo da faixa do alto
 const GRID := 20.0  # lado dos quadradinhos da malha do vale, em unidades da sala
 const MIDDLE := 990.0  # a câmera parada aqui deixa tudo no lugar da pintura
 const CLOSE := 0.10  # quanto as plantas da frente correm a mais que a câmera
@@ -40,6 +41,7 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 	_paint.set_shader_parameter(&"clouds", load(FarmLife.ART + "vale_nuvens.webp"))
 	valley.material = _paint
 	add_child(valley)
+	_add_high_sky()
 	var sheet: Texture2D = load(FarmLife.ART + "frente.webp")
 	_mill.texture = _cut(sheet, data.front_parts.pas)
 	_mill.scale = Vector2.ONE * float(data.mill[2]) / _mill.texture.get_width()
@@ -63,6 +65,21 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 		front.add_child(plant)
 		_plants.append(plant)
 		_homes.append(Vector3(one[1], one[2], one[5]))
+
+
+## Continua a primeira linha do céu para cima, escurecendo aos poucos.
+func _add_high_sky() -> void:
+	var sky := MeshInstance2D.new()
+	sky.name = "HighSky"
+	var left := _box.position.x - 90.0
+	var right := _box.end.x + 90.0
+	var spots := PackedVector2Array([Vector2(left, _box.position.y - HIGH_SKY), Vector2(right, _box.position.y - HIGH_SKY), Vector2(right, _box.position.y + 1.0), Vector2(left, _box.position.y + 1.0)])
+	var top := 0.5 / 100.0
+	var dusk := Color(0.74, 0.74, 0.90)
+	sky.mesh = RoomLife.make_mesh(spots, PackedVector2Array([Vector2(0, top), Vector2(1, top), Vector2(1, top), Vector2(0, top)]), PackedInt32Array([0, 1, 2, 0, 2, 3]),
+		PackedColorArray([dusk, dusk, Color.WHITE, Color.WHITE]), PackedFloat32Array(), Rect2(spots[0], spots[2] - spots[0]))
+	sky.texture = load(FarmLife.ART + "vale_ceu.png")
+	add_child(sky)
 
 
 func _cut(sheet: Texture2D, box: Array) -> AtlasTexture:

@@ -16,7 +16,7 @@ MATO.push([-1500, 330, .9, 0], [-1640, 470, .75, 2], [-2230, 250, .95, 1], [-188
   // em volta do sítio a mata vem em grupos, com campo aberto entre eles; na frente ela é mais rala, para a vista passar
   const grupo = (x, z) => Math.sin(x * .0021 + 1.9 * Math.sin(z * .0013)) * Math.sin(z * .0025 + 1.4 * Math.sin(x * .0017)) + .35 * Math.sin(x * .0067 + z * .0043);
   for (let i = 0; i < 16000; i++) { const x = LADO.x0 + sor() * LADO.t, z = LADO.z0 + sor() * LADO.t, U = (x - z) * .7071, V = -(x + z) * .40825, frente = V < -1150, g = grupo(x, z);
-    if (U < -2330 || U > 2490 || V < -3500 || V > 1790 || dentro(x, z) || perto(x, z) || g < (frente ? .60 : .02) || CAMPOS.some(([a, b, w, d]) => x > a - 130 && x < a + w + 130 && z > b - 130 && z < b + d + 130) || LEITO.some(p => Math.hypot(p.x - x, p.z - z) < p.w + 95) || !longeDe(x, z, MATO, (frente ? 125 : 170) + 130 * sor())) continue;
+    if (U < -2330 || U > 2490 || V < -3500 || V > 1790 || dentro(x, z) || Math.hypot(x - 1900, z + 160) < 340 || perto(x, z) || g < (frente ? .60 : .02) || CAMPOS.some(([a, b, w, d]) => x > a - 130 && x < a + w + 130 && z > b - 130 && z < b + d + 130) || LEITO.some(p => Math.hypot(p.x - x, p.z - z) < p.w + 95) || !longeDe(x, z, MATO, (frente ? 125 : 170) + 130 * sor())) continue;
     MATO.push([x, z, .72 + sor() * .42, sor() * 3 | 0]); }
 }`;
 // lavouras do campo da frente, só para ver: [x, z, largura, fundo, planta, tamanho, passo de lado, passo de fundo]
