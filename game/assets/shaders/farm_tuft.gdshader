@@ -22,6 +22,9 @@ void vertex() {
 	vec4 axis = vec4(MODEL_MATRIX[0].xy, MODEL_MATRIX[1].xy);
 	float lean = push * COLOR.b * pow(up, 1.6) * length(axis.zw) / max(length(axis.xy), 0.001) * 0.22;
 	VERTEX.x += lean;
+	if (COLOR.a < 0.65) { // com o mapa inteiro à vista o capim solto nem aparece: ele encolhe até sumir
+		VERTEX = mix(vec2(0.5, 0.87), VERTEX, smoothstep(0.24, 0.42, room_view.z));
+	}
 	UV = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
 	look = vec4(COLOR.r * 1.5, up, 1.0 - step(0.65, COLOR.a), gust);
 	COLOR = vec4(1.0);

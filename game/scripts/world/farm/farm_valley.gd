@@ -16,7 +16,7 @@ const FEATHERS := Color(0.27, 0.20, 0.32, 0.85)
 var front := Node2D.new()
 
 var _life: FarmLife
-var _paint: ShaderMaterial
+var _paints: Array[ShaderMaterial] = []
 var _sky := ParkLayer.new()
 var _mill := Sprite2D.new()
 var _plants: Array[Sprite2D] = []
@@ -28,19 +28,23 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 	_life = life
 	name = "FarmValley"
 	_box = Rect2(data.box[0], data.box[1], data.box[2], data.box[3])
-	var valley := MeshInstance2D.new()
-	valley.name = "Valley"
-	valley.mesh = _grid(_box.size)
-	valley.position = _box.position
-	valley.texture = load(FarmLife.ART + "vale.webp")
-	_paint = life.wind_material("farm_valley")
-	_paint.set_shader_parameter(&"piece", Vector4(_box.position.x, _box.position.y, _box.size.x, _box.size.y))
-	_paint.set_shader_parameter(&"sun", Vector2(data.sun[0], data.sun[1]))
-	_paint.set_shader_parameter(&"map_mask", load(FarmLife.ART + "vale_mapa.png"))
-	_paint.set_shader_parameter(&"clear_sky", load(FarmLife.ART + "vale_ceu.png"))
-	_paint.set_shader_parameter(&"clouds", load(FarmLife.ART + "vale_nuvens.webp"))
-	valley.material = _paint
-	add_child(valley)
+	for index: int in data.tiles.size():
+		var strip: Array = data.tiles[index]
+		var valley := MeshInstance2D.new()
+		valley.name = "Valley%d" % index
+		valley.mesh = _grid(_box.size, float(index) / data.tiles.size(), float(index + 1) / data.tiles.size())
+		valley.position = _box.position
+		valley.texture = load(FarmLife.ART + "vale_%d.webp" % index)
+		var paint := life.wind_material("farm_valley")
+		paint.set_shader_parameter(&"piece", Vector4(_box.position.x, _box.position.y, _box.size.x, _box.size.y))
+		paint.set_shader_parameter(&"strip", Vector2(strip[0], strip[1]))
+		paint.set_shader_parameter(&"sun", Vector2(data.sun[0], data.sun[1]))
+		paint.set_shader_parameter(&"map_mask", load(FarmLife.ART + "vale_mapa.png"))
+		paint.set_shader_parameter(&"clear_sky", load(FarmLife.ART + "vale_ceu.png"))
+		paint.set_shader_parameter(&"clouds", load(FarmLife.ART + "vale_nuvens.webp"))
+		valley.material = paint
+		_paints.append(paint)
+		add_child(valley)
 	_add_high_sky(data.high_sky)
 	var sheet: Texture2D = load(FarmLife.ART + "frente.webp")
 	_mill.texture = _cut(sheet, data.front_parts.pas)
@@ -95,21 +99,22 @@ func _cut(sheet: Texture2D, box: Array) -> AtlasTexture:
 	return made
 
 
-func _grid(size: Vector2) -> ArrayMesh:
-	var across := ceili(size.x / GRID)
+## A malha de uma faixa da pintura, de `from` a `to` da largura.
+func _grid(size: Vector2, from: float, to: float) -> ArrayMesh:
+	var across := ceili(size.x * (to - from) / GRID)
 	var down := ceili(size.y / GRID)
 	var spots := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var order := PackedInt32Array()
 	for y: int in down + 1:
 		for x: int in across + 1:
-			var uv := Vector2(float(x) / across, float(y) / down)
+			var uv := Vector2(lerpf(from, to, float(x) / across), float(y) / down)
 			uvs.append(uv)
 			spots.append(uv * size)
 			if x < across and y < down:
 				var at := y * (across + 1) + x
 				order.append_array([at, at + 1, at + across + 2, at, at + across + 2, at + across + 1])
-	return RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(Vector2(-90, 0), size + Vector2(180, 0)))
+	return RoomLife.make_mesh(spots, uvs, order, PackedColorArray(), PackedFloat32Array(), Rect2(size.x * from - 90.0, 0, size.x * (to - from) + 180.0, size.y))
 
 
 ## O quanto um ponto do vale acompanha a câmera (a mesma conta de farm_valley.gdshader).
@@ -121,7 +126,8 @@ func advance(seen: Rect2) -> void:
 	var eye := seen.get_center().x - MIDDLE
 	visible = seen.position.y < _box.end.y
 	if visible:
-		_paint.set_shader_parameter(&"eye", eye)
+		for paint: ShaderMaterial in _paints:
+			paint.set_shader_parameter(&"eye", eye)
 		_mill.position = Vector2(_homes[0].x + _follow(_homes[0].y, eye), _homes[0].y)
 		_mill.rotation = _life.wind.time * 0.42
 		_sky.queue_redraw()

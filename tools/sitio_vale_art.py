@@ -152,7 +152,13 @@ def main() -> None:
     im = Image.open(FONTE / "vale.webp").convert("RGB")
     im = im.crop((0, 0, im.width, round((BASE - CANTO[1]) * ESCALA)))
     limpa, pas = sem_pas(im)
-    limpa.save(OUT / "vale.webp", quality=93, method=5)
+    pedacos = []
+    # em três pedaços, com uma sobrinha de cada lado: um por vez, nenhum para a tela ao carregar
+    largo_px = im.width // 3
+    for i in range(3):
+        x0, x1 = max(0, i * largo_px - 6), min(im.width, (i + 1) * largo_px + 6)
+        limpa.crop((x0, 0, x1, im.height)).save(OUT / f"vale_{i}.webp", quality=93, method=5)
+        pedacos.append([round(x0 / im.width, 6), round((x1 - x0) / im.width, 6)])
 
     ceu = ceu_limpo(im)
     Image.fromarray(np.uint8(ceu * 255 + .5)).save(OUT / "vale_ceu.png")
@@ -175,9 +181,9 @@ def main() -> None:
     mapa = Image.merge("RGB", (como(agua).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1)), como(folha).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(4)), como(ar)))
     mapa.resize((576, round(576 * im.height / im.width)), Image.BOX).save(OUT / "vale_mapa.png")
 
-    pecas = {n: reduz(p, .82) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items()} | {"pas": pas}
+    pecas = {n: reduz(p, .62) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items()} | {"pas": pas}
     x = y = linha = 0
-    onde, folha_w = {}, 1600
+    onde, folha_w = {}, 1240
     for nome in sorted(pecas, key=lambda n: -pecas[n].height):
         w, h = pecas[nome].size
         if x + w + 8 > folha_w:
@@ -190,7 +196,7 @@ def main() -> None:
     folha.save(OUT / "frente.webp", quality=92, method=5)
     cubo = [round(CANTO[0] + (MOINHO[0] + CUBO[0] / 5) / ESCALA, 1), round(CANTO[1] + (MOINHO[1] + CUBO[1] / 5) / ESCALA, 1)]
     DADOS.write_text(json.dumps({"box": [*CANTO, LARGO, BASE - CANTO[1]], "sun": [round(CANTO[0] + SOL[0] / ESCALA, 1), round(CANTO[1] + SOL[1] / ESCALA, 1)],
-                                 "mill": [*cubo, round(120 / ESCALA, 1)], "high_sky": [[round(float(v), 3) for v in ceu[2:14, max(0, c - 20):c + 20].mean((0, 1))] for c in np.linspace(0, ceu.shape[1] - 1, 13).astype(int)],
+                                 "mill": [*cubo, round(120 / ESCALA, 1)], "tiles": pedacos, "high_sky": [[round(float(v), 3) for v in ceu[2:14, max(0, c - 20):c + 20].mean((0, 1))] for c in np.linspace(0, ceu.shape[1] - 1, 13).astype(int)],
                                  "front_size": list(folha.size), "front_parts": onde}, indent=1))
     print(im.size, folha.size, onde)
 

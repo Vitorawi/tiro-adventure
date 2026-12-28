@@ -7,6 +7,7 @@ shader_type canvas_item;
 #include "res://assets/shaders/park_noise.gdshaderinc"
 
 uniform vec4 piece; // onde a pintura fica na sala (xy) e o tamanho dela (zw)
+uniform vec2 strip = vec2(0.0, 1.0); // que parte da largura está nesta imagem: começo e tamanho
 uniform vec2 sun;
 uniform float eye = 0.0; // quanto a câmera andou de lado, em unidades da sala
 uniform sampler2D map_mask : filter_linear, repeat_disable;
@@ -50,7 +51,8 @@ vec3 cloud_at(vec2 uv) {
 void fragment() {
 	vec4 m = textureLod(map_mask, UV, 0.0);
 	vec2 flow = m.r * vec2(1.1 * sin(clock * 2.1 + spot.y * 0.10), 0.7 * sin(clock * 1.7 + spot.x * 0.09));
-	vec3 c = textureLod(TEXTURE, UV + (m.g * push + flow) / piece.zw, 0.0).rgb;
+	vec2 place = UV + (m.g * push + flow) / piece.zw;
+	vec3 c = textureLod(TEXTURE, vec2((place.x - strip.x) / strip.y, place.y), 0.0).rgb;
 	if (m.r > 0.02) {
 		// quanto mais perto, maiores as ondinhas; a água vem dos morros da direita e sai pela esquerda
 		float grain = mix(1.0, 0.45, far_of(spot.y));

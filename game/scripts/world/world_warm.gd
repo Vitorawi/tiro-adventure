@@ -69,7 +69,7 @@ func _next_picture(world: String) -> bool:
 static func _pictures(world: String) -> Array[String]:
 	if world == "farm":
 		var found: Array[String] = []
-		for id: String in ["vivo.webp", "vale.webp", "frente.webp", "chao.webp", "grama.webp", "terra.webp", "vale_nuvens.webp", "vale_ceu.png", "vale_mapa.png", "agua_malha.png"]:
+		for id: String in ["vivo.webp", "vale_0.webp", "vale_1.webp", "vale_2.webp", "frente.webp", "chao.webp", "grama.webp", "terra.webp", "vale_nuvens.webp", "vale_ceu.png", "vale_mapa.png", "agua_malha.png"]:
 			found.append(FarmLife.ART + id)
 		for object: Dictionary in Database.room("farm").objects:
 			if object.sprite.begins_with(FarmLife.ART) and object.sprite not in found:

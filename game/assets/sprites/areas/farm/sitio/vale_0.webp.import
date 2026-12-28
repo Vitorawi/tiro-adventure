@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjsotun4rkmlb"
-path="res://.godot/imported/vale.webp-f44517c89ba742616e28555732c822b1.ctex"
+uid="uid://cdayh0p3q8vwa"
+path="res://.godot/imported/vale_0.webp-5d2580b02ae2ee96d5c4406f1670d44f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/areas/farm/sitio/vale.webp"
-dest_files=["res://.godot/imported/vale.webp-f44517c89ba742616e28555732c822b1.ctex"]
+source_file="res://assets/sprites/areas/farm/sitio/vale_0.webp"
+dest_files=["res://.godot/imported/vale_0.webp-5d2580b02ae2ee96d5c4406f1670d44f.ctex"]
 
 [params]
 
