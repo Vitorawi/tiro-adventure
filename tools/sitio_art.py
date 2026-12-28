@@ -28,7 +28,8 @@ GRASS = ROOT / "tools/art/sitio_opus/planta/sitio_capim.json"
 U0, U1, V0, V1 = -1900, 2050, -1050, 1750  # o pedaço da prévia que vira a sala
 ROOM = ((U1 - U0) // 2, (V1 - V0) // 2)
 # O que se desenha passa da sala: o campo em volta, na mesma conta (esquerda, topo, direita, base, em unidades da sala).
-FIELD = (-170, -90, 2150, 2240)
+# Dali para baixo quem aparece é a pintura do campo da frente (tools/sitio_vale_art.py).
+FIELD = (-170, -90, 2150, 1390)
 R2, FLAT, TALL = math.sqrt(0.5), 0.40825, 0.8165
 PX = 1.4  # pixels por unidade da prévia
 GROUND_PX = 0.66  # pixels do chão por unidade da sala
@@ -88,11 +89,6 @@ ALIVE = {"abelha0", "abelha1", "amarela0", "amarela1", "azul0", "azul1", "rosa0"
 def screen(x: float, z: float) -> tuple[float, float]:
     """Chão da prévia (x para a direita e para baixo, z para a esquerda e para baixo) na sala do jogo."""
     return ((x - z) * R2 - U0) / 2, (V1 + (x + z) * FLAT) / 2
-
-
-def nearer(y: float) -> float:
-    """Depois do sítio o chão vem na direção de quem olha: quanto tudo cresce ali (a mesma conta de campo.js e do shader do chão)."""
-    return 1 + 1.3 * min(1.1, max(0.0, (y - 1470) / 700))
 
 
 def resized(image: Image.Image, width: float, height: float) -> Image.Image:
@@ -223,10 +219,14 @@ def step(source: Source, paint: np.ndarray, bare: Image.Image) -> tuple[np.ndarr
     def under(down: float, right: float, blur: float) -> np.ndarray:
         moved = ImageChops.subtract(ImageChops.offset(top, round(right), round(down)), top)
         return np.asarray(moved.filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255 * open_
-    wall, cast = under(tall, 0, 0.7), under(tall * 3.2, tall * 1.6, 5)
+    # perto do campo da frente o terreno vai se igualando: o barranco afina até sumir na grama
+    left = np.clip((1285 - (np.arange(size[1]) / GROUND_PX + FIELD[1])) / 130, 0, 1)[:, None]
+    wall, cast = np.zeros_like(open_), under(tall * 3.2, tall * 0.3, 5) * left
+    for part in (0.25, 0.5, 0.75, 1.0):
+        wall = np.where(left > part - 0.25, under(tall * part, 0, 0.7) * np.clip((left - part + 0.25) * 8, 0, 1), wall)
     lip = np.asarray(ImageChops.subtract(top, ImageChops.offset(top, 0, -round(tall * 1.4))).filter(ImageFilter.GaussianBlur(3)), np.float32) / 255 * open_
     out = paint * (1 - cast[..., None] * 0.62) + np.array(SHADE, np.float32) * cast[..., None] * 0.62
-    out = out * (1 + lip[..., None] * 0.16)
+    out = out * (1 + (lip * left)[..., None] * 0.16)
     out = out * (1 - wall[..., None]) + np.array((0.60, 0.40, 0.24), np.float32) * wall[..., None]
     soil = np.maximum(np.asarray(bare, np.float32), wall * 255)
     return out, Image.fromarray(np.uint8(np.clip(soil, 0, 255)))
@@ -297,10 +297,6 @@ def blades(source: Source) -> tuple[dict[str, Image.Image], list[list[float]], l
             continue
         if not (-60 < x < ROOM[0] + 60 and y < ROOM[1] + 60) and (i * 2654435761 >> 7) % 100 < 45:  # longe do sítio o capim é mais ralo
             continue
-        size = nearer(y)
-        if (i * 2246822519 >> 9) % 1000 > 1000 / size ** 2:  # maior e mais espaçado perto de quem olha
-            continue
-        k *= size
         name = by_corner[(round(qx), round(qy))]
         most[name] = max(most[name], min(k, 1.6 * tufts["iJeito"][i * 4]))
         rows.append([names.index(name), round(x, 1), round(y, 1), round(qw * k / 2, 1), round(qh * k / 2, 1), 0 if turn > 0 else 1,

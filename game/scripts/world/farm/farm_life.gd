@@ -64,6 +64,7 @@ func setup(room: RoomView, ground: Node2D, data: Dictionary) -> void:
 	ground.add_child(valley)
 	land.setup(self, data)
 	ground.add_child(land)
+	land.add_field(valley.make_field(data.valley.field))
 	for one: Array in data.pieces:
 		_add_piece(one)
 	critters.setup(self, data)

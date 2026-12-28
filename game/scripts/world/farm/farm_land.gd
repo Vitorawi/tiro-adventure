@@ -39,6 +39,11 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 	_add_tufts(data.bands)
 
 
+## O campo da frente entra por cima do chão, do rio e das sombras, e por baixo do capim.
+func add_field(field: Node2D) -> void:
+	_shades.add_sibling(field)
+
+
 # --- Chão ---
 
 ## O chão em quadradinhos, em duas partes: onde só tem grama usa o efeito mais leve, e o que passa por baixo do rio nem

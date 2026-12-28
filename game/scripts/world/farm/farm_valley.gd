@@ -1,18 +1,18 @@
 class_name FarmValley
 extends Node2D
-## O que há em volta do Sítio: o grande vale atrás (pintura que respira, moinho que gira, bandos e fumaça na vila) e as
-## plantas grandes da frente, que passam mais depressa do que o chão quando a câmera anda. Longe da vista, não gasta nada.
+## O que há em volta do Sítio: o grande vale atrás (pintura que respira, moinho que gira, bandos e fumaça na vila), o campo
+## da frente, perto de quem olha, e o galho do alto, que corre mais do que o chão. Longe da vista, não gasta nada.
 
 const HIGH_SKY := 460.0  # céu liso acima da pintura: de longe, a serra fica abaixo da faixa do alto
 const GRID := 20.0  # lado dos quadradinhos da malha do vale, em unidades da sala
 const MIDDLE := 990.0  # a câmera parada aqui deixa tudo no lugar da pintura
-const CLOSE := 0.10  # quanto as plantas da frente correm a mais que a câmera
+const CLOSE := 0.10  # quanto o galho da frente corre a mais que a câmera
 const SMOKE := [Vector2(1034, -944), Vector2(500, -915), Vector2(1108, -925), Vector2(2014, -905)]
 ## Bandos que cruzam o vale: [quantos, altura, tamanho, velocidade, atraso].
 const FLOCKS := [[6, -1130.0, 9.0, 21.0, 0.0], [4, -1010.0, 7.0, 16.0, 900.0], [5, -760.0, 11.0, -27.0, 400.0]]
 const FEATHERS := Color(0.27, 0.20, 0.32, 0.85)
 
-## As plantas da frente e o galho: a `FarmLife` põe por cima de quem anda.
+## O galho da frente: a `FarmLife` põe por cima de quem anda.
 var front := Node2D.new()
 
 var _life: FarmLife
@@ -22,6 +22,7 @@ var _mill := Sprite2D.new()
 var _plants: Array[Sprite2D] = []
 var _homes: Array[Vector3] = []  # lugar de cada planta e quanto ela corre
 var _box := Rect2()
+var _bend: ShaderMaterial  # plantas da frente
 
 
 func setup(life: FarmLife, data: Dictionary) -> void:
@@ -55,20 +56,40 @@ func setup(life: FarmLife, data: Dictionary) -> void:
 	_sky = ParkLayer.make(_draw_sky, "Sky")
 	add_child(_sky)
 	front.name = "FrontPlants"
-	var bend := life.wind_material("farm_front")
+	_bend = life.wind_material("farm_front")
 	for one: Array in data.front:
 		var plant := Sprite2D.new()
 		plant.texture = _cut(sheet, data.front_parts[one[0]])
 		plant.centered = false
 		var size := plant.texture.get_size()
 		plant.scale = Vector2.ONE * float(one[3]) / size.x
-		plant.offset = Vector2(-size.x * 0.5, 0.0 if one[0] == "galho" else -size.y)
+		plant.offset = Vector2(-size.x * 0.5, 0.0)
 		plant.flip_h = int(one[4]) != 0
-		plant.material = bend
-		plant.self_modulate = Color(0.0 if one[0] == "galho" else 1.0, 1, 1)
+		plant.material = _bend
 		front.add_child(plant)
 		_plants.append(plant)
 		_homes.append(Vector3(one[1], one[2], one[5]))
+
+
+## A pintura do campo da frente (o `FarmLand` diz em que camada ela entra).
+func make_field(data: Dictionary) -> Node2D:
+	var field := Node2D.new()
+	field.name = "FrontField"
+	var size := Vector2(data.box[2], data.box[3])
+	for index: int in data.tiles.size():
+		var strip: Array = data.tiles[index]
+		var part := MeshInstance2D.new()
+		part.mesh = _grid(size, float(index) / data.tiles.size(), float(index + 1) / data.tiles.size())
+		part.position = Vector2(data.box[0], data.box[1])
+		part.texture = load(FarmLife.ART + "campo_%d.webp" % index)
+		var paint := _life.wind_material("farm_field")
+		paint.set_shader_parameter(&"piece", Vector4(data.box[0], data.box[1], size.x, size.y))
+		paint.set_shader_parameter(&"strip", Vector2(strip[0], strip[1]))
+		paint.set_shader_parameter(&"map_mask", load(FarmLife.ART + "campo_mapa.png"))
+		paint.set_shader_parameter(&"grass", load(FarmLife.ART + "grama.webp"))
+		part.material = paint
+		field.add_child(part)
+	return field
 
 
 ## Continua o alto do céu para cima, escurecendo aos poucos, e se desfaz dentro da pintura.
@@ -131,9 +152,11 @@ func advance(seen: Rect2) -> void:
 		_mill.position = Vector2(_homes[0].x + _follow(_homes[0].y, eye), _homes[0].y)
 		_mill.rotation = _life.wind.time * 0.42
 		_sky.queue_redraw()
+	var near := smoothstep(1000.0, 1450.0, seen.size.y)  # de perto as plantas da frente saem da vista
+	_bend.set_shader_parameter(&"near", near)
 	for index: int in _plants.size():
 		var home := _homes[index + 1]
-		_plants[index].visible = absf(home.y - seen.get_center().y) < seen.size.y * 0.5 + 520.0
+		_plants[index].visible = near > 0.0 and absf(home.y - seen.get_center().y) < seen.size.y * 0.5 + 520.0
 		_plants[index].position = Vector2(home.x - eye * CLOSE * home.z, home.y)
 
 

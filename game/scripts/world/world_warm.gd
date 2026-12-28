@@ -10,7 +10,7 @@ enum { PICTURE, MESH, CROWD }
 
 ## Efeitos de cada mundo, montados do jeito em que vão ser usados: num desenho comum, numa malha ou num desenho repetido.
 const EFFECTS := {
-	"farm": {"farm_grass": MESH, "farm_ground": MESH, "farm_river": MESH, "farm_bank": MESH, "farm_tuft": CROWD, "farm_valley": MESH,
+	"farm": {"farm_grass": MESH, "farm_ground": MESH, "farm_river": MESH, "farm_bank": MESH, "farm_tuft": CROWD, "farm_valley": MESH, "farm_field": MESH,
 		"farm_front": PICTURE, "park_plant": PICTURE, "park_glow": PICTURE, "plot_wet": PICTURE},
 	"park": {"park_valley": MESH, "park_shade": PICTURE, "park_plant": PICTURE, "park_fountain": PICTURE, "park_glow": PICTURE,
 		"park_tree": MESH, "park_string": MESH, "park_tuft": MESH, "park_ray": MESH,
@@ -69,7 +69,7 @@ func _next_picture(world: String) -> bool:
 static func _pictures(world: String) -> Array[String]:
 	if world == "farm":
 		var found: Array[String] = []
-		for id: String in ["vivo.webp", "vale_0.webp", "vale_1.webp", "vale_2.webp", "frente.webp", "chao.webp", "grama.webp", "terra.webp", "vale_nuvens.webp", "vale_ceu.png", "vale_mapa.png", "agua_malha.png"]:
+		for id: String in ["vivo.webp", "vale_0.webp", "vale_1.webp", "vale_2.webp", "campo_0.webp", "campo_1.webp", "campo_2.webp", "campo_mapa.png", "frente.webp", "chao.webp", "grama.webp", "terra.webp", "vale_nuvens.webp", "vale_ceu.png", "vale_mapa.png", "agua_malha.png"]:
 			found.append(FarmLife.ART + id)
 		for object: Dictionary in Database.room("farm").objects:
 			if object.sprite.begins_with(FarmLife.ART) and object.sprite not in found:

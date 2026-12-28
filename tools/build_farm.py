@@ -23,8 +23,8 @@ GAME = ROOT / "game"
 ART = "res://assets/sprites/areas/farm/sitio/"
 LEFT, TOP, SCALE = -1900.0, 1750.0, 2.0
 SIZE = (1975, 1400)
-FIELD = (-170, -90, 2150, 2240)  # até onde vai o chão de verdade, em volta da sala (igual a sitio_art.py)
-BLEED = [150, 1950, 155, 760]  # o que a câmera mostra além da sala: esquerda, vale, direita, campo da frente
+FIELD = (-170, -90, 2150, 1390)  # até onde vai o chão de verdade, em volta da sala (igual a sitio_art.py)
+BLEED = [146, 1950, 155, 560]  # o que a câmera mostra além da sala: esquerda, vale, direita, campo da frente
 R2, S = math.sqrt(0.5), 1 / math.sqrt(6)  # 0,7071 e 0,4082
 SQUASH = 0.57735  # quanto o chão achata de cima para baixo
 PIECE = 1 / 2.8  # as peças têm 2,8 pontos de desenho por unidade da sala
@@ -36,6 +36,22 @@ BUILDINGS = {o["id"]: o for o in plan["objects"]}
 
 def room(x, z):
     return (((x - z) * R2 - LEFT) / SCALE, (TOP + (x + z) * S) / SCALE)
+
+
+# Daqui para baixo quem aparece é a pintura do campo da frente: só ficam as árvores que ela repete no mesmo lugar.
+CAMPO = 1340
+REPETIDAS = [(545, 1360), (708, 1392), (2060, 1395)]
+
+
+def no_sitio(p):
+    x, y = p["at"]
+    return y < CAMPO or p["art"].startswith("arv") and any(abs(x - a) < 30 and abs(y - b) < 30 for a, b in REPETIDAS)
+
+
+for group in ("pieces", "alive"):
+    plan[group] = [p for p in plan[group] if p.get("shadow") or no_sitio(p)]
+grass["tufts"] = [t for t in grass["tufts"] if t[2] < CAMPO + 90 - (t[1] * 7.3 + t[2] * 3.1) % 130]  # some aos poucos na emenda
+plan["river"] = [p for p in plan["river"] if room(p[0], p[1])[1] < CAMPO + 120]
 
 
 def r1(v):
@@ -674,10 +690,8 @@ WILD = .6
 LAWN = [950, 996, 262, 152]  # o gramado aparado da horta na sala: centro e meia medida do losango
 
 
-# As plantas grandes da frente: [desenho, meio, pé (o galho: topo), largura, espelhado, quanto corre com a câmera].
-FRONT = [["galho", 90, -1954, 640, 0, .6],
-         ["canto_e", 130, 1870, 1060, 0, 1], ["canto_d", 1960, 1850, 1060, 0, 1], ["flores", 700, 2010, 420, 0, .8], ["flores", 1440, 2020, 440, 1, .8],
-         *[[("mato_a", "mato_b")[i % 2], -160 + 370 * i, 2225 - 34 * (i % 3), 620, i % 2, 1.25] for i in range(7)]]
+# O que fica na frente de tudo: [desenho, meio, topo, largura, espelhado, quanto corre com a câmera].
+FRONT = [["galho", 90, -1954, 640, 0, .6]]
 
 
 def turn_of(piece):

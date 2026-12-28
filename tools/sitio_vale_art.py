@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""O que fica em volta do Sítio: o vale atrás (céu, serra, campos, rio) e as plantas grandes da frente.
+"""O que fica em volta do Sítio: o vale atrás (céu, serra, campos, rio) e o campo da frente, perto de quem olha.
 
   python3 -I tools/sitio_vale_art.py        (depois tools/build_farm.py e godot --headless --path game --import)
 
-Fontes do Scenario em tools/art/sitio_opus/fonte/: `vale.webp` (a pintura) e `frente.webp` (as seis moitas e o galho).
+Fontes do Scenario em tools/art/sitio_opus/fonte/: `vale.webp` e `campo_frente.webp` (as duas pinturas) e `frente.webp` (o galho).
 A pintura cobre 2440 unidades da sala de largura; a base dela encosta no alto do Sítio, onde o chão de verdade aparece aos
 poucos. O céu vai sem nuvens e as nuvens vão sozinhas (a diferença entre os dois), para elas passarem andando. O mapa
 pequeno diz ao shader o que é água (vermelho), folha que balança (verde) e céu (azul). As pás do moinho saem da pintura e
 viram uma peça que gira.
+O campo da frente entra por cima do chão do Sítio a partir de `CAMPO_SOLTO`: ali a cor da pintura é a da grama do jogo.
 """
 import json
 from pathlib import Path
@@ -25,6 +26,10 @@ CANTO = (-230, -1500)
 BASE = 60  # até onde a pintura desce, em unidades da sala
 ESCALA = 2304 / LARGO  # pontos da pintura por unidade
 SOL = (252, 340)  # em pontos da pintura
+# o campo da frente: canto e tamanho na sala, e onde ele aparece aos poucos
+CAMPO, CAMPO_SOLTO = (-150, 1220, 2280, 760), (1315, 1365)
+TOM = np.array([.9155, .9741, .8255])  # quanto falta para a pintura ter a cor da grama do jogo, lá no alto dela
+COPAS = [(1322, 1365, 78, 58), (1268, 1360, 52, 44)]  # árvores pintadas que passam da emenda: meio e meia medida
 # a linha das montanhas, em pontos da pintura
 SERRA = [(0, 358), (60, 352), (150, 372), (260, 368), (400, 372), (470, 352), (530, 345), (600, 360), (640, 344), (720, 350), (800, 360), (900, 322), (1010, 305), (1100, 322),
          (1200, 342), (1240, 330), (1330, 345), (1440, 360), (1500, 345), (1600, 328), (1700, 345), (1800, 352), (1870, 335), (1960, 300), (2050, 278), (2130, 296), (2180, 300), (2240, 282), (2303, 292)]
@@ -147,6 +152,39 @@ def malha(lado: int = 256, celas: int = 8) -> Image.Image:
     return Image.fromarray(np.uint8(rede * rede * (3 - 2 * rede) * 255))
 
 
+def campo() -> dict:
+    """A pintura do campo da frente, em três pedaços, e o mapa dela: água (vermelho), folha (verde), já inteira (azul)."""
+    im = Image.open(FONTE / "campo_frente.webp").convert("RGB")
+    k = im.width / CAMPO[2]
+    y = np.arange(im.height) / k + CAMPO[1]
+    w = 1 - np.clip((y - 1330) / 330, 0, 1)
+    w = (w * w * (3 - 2 * w))[:, None]
+    certa = Image.new("RGB", im.size)
+    for topo in range(0, im.height, 256):
+        faixa = np.asarray(im.crop((0, topo, im.width, topo + 256)), np.float32)
+        capim = np.clip((faixa[..., 1:2] / (faixa[..., 0:1] + 1) - .80) / .10, 0, 1)  # só a grama muda de cor, a estrada não
+        certa.paste(Image.fromarray(np.uint8(faixa * (1 + (TOM - 1) * w[topo:topo + 256, None] * capim))), (0, topo))
+    pedacos = []
+    for i in range(3):
+        x0, x1 = max(0, i * im.width // 3 - 6), min(im.width, (i + 1) * im.width // 3 + 6)
+        certa.crop((x0, 0, x1, im.height)).save(OUT / f"campo_{i}.webp", quality=92, method=5)
+        pedacos.append([round(x0 / im.width, 6), round((x1 - x0) / im.width, 6)])
+    meia = im.resize((im.width // 4, im.height // 4), Image.BOX)
+    r, g, b = (np.asarray(c).astype(int) for c in meia.split())
+    agua = (b > r + 14) & (g > r + 14) & (b > 80) & (np.arange(meia.width) > meia.width * .66)
+    folha = (g > r * .84) & (g > b + 24)
+    solta = np.clip((np.arange(meia.height) * 4 / k + CAMPO[1] - CAMPO_SOLTO[0]) / (CAMPO_SOLTO[1] - CAMPO_SOLTO[0]), 0, 1)
+    solta = np.repeat((solta * solta * (3 - 2 * solta))[:, None], meia.width, 1)
+    yy, xx = np.mgrid[0:meia.height, 0:meia.width] * 4 / k
+    for x, alto, a, c in COPAS:
+        d = np.hypot((xx + CAMPO[0] - x) / a, (yy + CAMPO[1] - alto) / c)
+        solta = np.maximum(solta, np.clip((1.04 - d) / .1, 0, 1))
+    como = lambda m: Image.fromarray(np.uint8(m * 255))
+    Image.merge("RGB", (como(agua).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.2)), como(folha).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(3)),
+                        como(solta))).save(OUT / "campo_mapa.png")
+    return {"box": list(CAMPO), "tiles": pedacos}
+
+
 def main() -> None:
     malha().save(OUT / "agua_malha.png")
     im = Image.open(FONTE / "vale.webp").convert("RGB")
@@ -181,9 +219,9 @@ def main() -> None:
     mapa = Image.merge("RGB", (como(agua).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1)), como(folha).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(4)), como(ar)))
     mapa.resize((576, round(576 * im.height / im.width)), Image.BOX).save(OUT / "vale_mapa.png")
 
-    pecas = {n: reduz(p, .8 if n.startswith("canto") else .62) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items()} | {"pas": pas}
+    pecas = {n: reduz(p, .62) for n, p in recortes(Image.open(FONTE / "frente.webp").convert("RGBA")).items() if n == "galho"} | {"pas": pas}
     x = y = linha = 0
-    onde, folha_w = {}, 1240
+    onde, folha_w = {}, 640
     for nome in sorted(pecas, key=lambda n: -pecas[n].height):
         w, h = pecas[nome].size
         if x + w + 8 > folha_w:
@@ -197,7 +235,7 @@ def main() -> None:
     cubo = [round(CANTO[0] + (MOINHO[0] + CUBO[0] / 5) / ESCALA, 1), round(CANTO[1] + (MOINHO[1] + CUBO[1] / 5) / ESCALA, 1)]
     DADOS.write_text(json.dumps({"box": [*CANTO, LARGO, BASE - CANTO[1]], "sun": [round(CANTO[0] + SOL[0] / ESCALA, 1), round(CANTO[1] + SOL[1] / ESCALA, 1)],
                                  "mill": [*cubo, round(120 / ESCALA, 1)], "tiles": pedacos, "high_sky": [[round(float(v), 3) for v in ceu[2:14, max(0, c - 20):c + 20].mean((0, 1))] for c in np.linspace(0, ceu.shape[1] - 1, 13).astype(int)],
-                                 "front_size": list(folha.size), "front_parts": onde}, indent=1))
+                                 "front_size": list(folha.size), "front_parts": onde, "field": campo()}, indent=1))
     print(im.size, folha.size, onde)
 
 

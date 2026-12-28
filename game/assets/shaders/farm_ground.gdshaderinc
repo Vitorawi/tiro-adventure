@@ -28,9 +28,6 @@ void vertex() {
 	float patch = (waves(p * 0.0061) + 0.5 * waves(p * 0.017 + 3.0)) * 4.17 + 0.5;
 	float cloud = 0.86 - 0.146 * smoothstep(0.12, 0.75, waves(sky) + 0.28 * waves(sky * 2.3 + 4.0));
 	wide = vec4(patch, cloud, 0.5 * calm * gust_at(VERTEX.x * 2.0 - 1200.0), p.x * 0.0331 + 0.3);
-	// depois do Sítio o campo vem na direção de quem olha: a grama abre em leque e cresce (as contas de campo.js e sitio_art.py)
-	float size = 1.0 + 1.3 * clamp((VERTEX.y - 1470.0) / 700.0, 0.0, 1.1);
-	g = vec2((VERTEX.x - 950.0) / size + 950.0, min(VERTEX.y, 1470.0 + 538.46 * log(size))) * 2.0 - vec2(1900.0, 1750.0);
 	tiles = vec4(g / 410.0, vec2(-g.x, g.y) / 447.0 + vec2(0.37, 0.61));
 #ifdef WITH_EARTH
 	bed = vec4(g / 430.0, (VERTEX.xy - lawn.xy) / lawn.zw);

@@ -35,7 +35,7 @@ void fragment() {
 	float foam = 1.0 - smoothstep(3.0 + lap, 8.0 + lap, d);
 	float line = 15.0 + 5.0 * sin(clock * 0.8 + UV.x * 0.02) + lap;
 	foam += 0.6 * (1.0 - smoothstep(0.6, 2.2, abs(d - line))) * smoothstep(0.35, 0.6, soft_noise(vec2(UV.x * 0.05 - clock * 0.3, 3.0)));
-	water = mix(water, vec3(0.97, 1.0, 0.94), clamp(foam, 0.0, 1.0) * 0.8);
+	water = mix(water, vec3(0.97, 1.0, 0.94), clamp(foam, 0.0, 1.0) * 0.8 * (1.0 - 0.75 * smoothstep(1.4, 3.0, fwidth(spot.x))));
 	// o sol baixo risca a água em faixas deitadas
 	vec2 flat_view = spot * 2.0;
 	float glint = soft_noise(vec2(flat_view.x / 34.0 + clock * 0.25, flat_view.y / 4.2 - clock * 0.5)) * soft_noise(vec2(flat_view.x / 90.0 - clock * 0.1, flat_view.y / 30.0 + clock * 0.07));
