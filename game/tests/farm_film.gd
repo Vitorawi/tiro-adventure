@@ -1,10 +1,17 @@
 extends SceneTree
-## Filme da horta no jogo de verdade: plantar, regar e colher com o dedo. NÃO é teste. Não grava o save pessoal.
+## Filme do Sítio no jogo de verdade: plantar, regar e colher com o dedo (plantar, regar, colher) e um passeio pelo mapa inteiro
+## (mapa), com o Tiro andando. NÃO é teste. Não grava o save pessoal.
 ## Rodar SEM --headless e com velocidade fixa (o movimento sai liso mesmo com o computador ocupado):
 ##   & $env:GODOT_BIN --path game --resolution 390x844 --fixed-fps 30 -s res://tests/farm_film.gd [-- --cena=plantar]
 ## Quadros em build/screenshots/horta_filme/<cena>/; depois `py -X utf8 -I tools/farm_film_gif.py` monta os GIFs.
 
 const FOLDER := "res://../build/screenshots/horta_filme/"
+## O passeio da cena "mapa": x, y e zoom da câmera, segundos da ida e segundos parado.
+const WALK := [
+	[740, 660, 1.0, 1.8, 2.2], [430, 480, 0.95, 2.0, 2.0], [780, 330, 0.95, 2.0, 1.2], [1240, 260, 1.0, 2.2, 2.0], [1490, 440, 1.0, 1.4, 2.0],
+	[1270, 760, 1.05, 1.8, 2.0], [1850, 820, 0.95, 2.2, 2.0], [1560, 1130, 0.95, 1.8, 2.6], [1400, 960, 1.0, 1.4, 1.4],
+	[440, 1110, 0.95, 2.8, 1.8], [950, 800, 0.0001, 2.4, 1.6],
+]
 
 var state: Node
 var main: Control
@@ -250,5 +257,21 @@ func _run() -> void:
 		await step(8)
 		await sweep([plot(3), plot(2), plot(0), plot(1), plot(5), plot(4), plot(6), plot(8), plot(7)] as Array[Vector2], 8)
 		await hide_finger(110)
+		_end()
+
+	if _wants("mapa"):
+		for id: String in ["chicken_white", "chicken_brown", "cow_white", "cow_brown"]:
+			(state.get("animals") as Dictionary)[id] = 2
+		await _plots(9, "rrsrssrs.", crops)
+		_begin("mapa")
+		await step(90)
+		_at = Vector2(300, 640)
+		await sweep([plot(0), plot(1), plot(3)] as Array[Vector2], 9)
+		await hide_finger(50)
+		for stop: Array in WALK:
+			farm.call("_tween_camera", Vector2(stop[0], stop[1]), float(stop[2]), float(stop[3]))
+			await step(int(stop[3] * 30.0) + int(stop[4] * 30.0))
+		farm.call("recenter")
+		await step(70)
 		_end()
 	quit(0)

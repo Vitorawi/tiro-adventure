@@ -262,7 +262,7 @@ func _test_camera_and_pinch() -> void:
 	farm.call("_zoom_at", (farm as Control).size / 2.0, 1.1)
 	await wait(0.2)
 	var cam := camera()
-	var start := Vector2(60, 230)
+	var start := Vector2(40, 330)  # abaixo do botão do mapa
 	check(int(hands().call("hit", start, false)) < 0, "o ponto de partida está fora dos canteiros")
 	await drag([start, start + Vector2(120, 30), center(3)])
 	check(status(3) == "ready", "arrasto que começa fora não colhe")

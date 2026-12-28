@@ -91,7 +91,9 @@ func _run() -> void:
 	var seen: Dictionary = state.get("progress").seen
 	seen.erase("ui:place_tapped:farm:early_market")
 	farm.call("_place_labels")
-	check(_spark_visible(farm, "place:early_market"), "banca aberta e ainda não visitada brilha")
+	var stall: Node2D = (farm.get("_life") as Node2D).call("mark_of", "place:early_market")
+	(farm.get("_life") as Node2D).call("refresh_marks")
+	check(stall.get("wanted") and stall.get("fresh"), "banca aberta e ainda não visitada leva a flor na plaquinha")
 	farm.call("_on_object_tapped", "place:early_market")
 	check(seen.get("ui:place_tapped:farm:early_market", false) and not _spark_visible(farm, "place:early_market"), "primeiro toque marca e apaga brilho")
 	root.get_node("Events").emit_signal("sheet_close_requested")

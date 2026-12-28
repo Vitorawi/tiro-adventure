@@ -3,10 +3,11 @@ extends Node2D
 ## Um canteiro da horta em camadas. Contrato em docs/plans/horta/JOGO.md.
 ## Este nó (filho do sprite do canteiro) é a camada de trás: sombra, canteiro, terra seca, terra molhada e a moldura
 ## do tempo. `_plant` (no mundo, ordenado por Y no pé) tem a planta; `_marks` (z 2) tem gota, "+", placa e "×N".
-## Os três têm escala `PX`: dentro deles vale o px de tela do protótipo (`build/horta_prototipo/app.js`).
+## Os três têm escala `px`: dentro deles vale o px de tela do protótipo (`build/horta_prototipo/app.js`).
 
-## Px de tela do protótipo (zoom 0,79) -> unidade da sala.
-const PX := 1.0 / 0.79
+## Px de tela do protótipo (zoom 0,79) -> unidade da sala. Cada sala pode ter a sua (`plot_px`); a `RoomView` ajusta antes de montar a horta.
+const DEFAULT_PX := 1.0 / 0.79
+static var px := DEFAULT_PX
 const AREA := "res://assets/sprites/areas/farm/horta/"
 const GROUP := "horta_plots"
 ## Canteiro desenhado com 109 px de largura (arte de 486x306).
@@ -110,7 +111,7 @@ func setup(plot_index: int, at: Vector2, world: Node2D) -> void:
 	center = at
 	_sprite = get_parent() as Sprite2D
 	add_to_group(GROUP)
-	scale = Vector2.ONE * PX / (_sprite.scale if _sprite else Vector2.ONE)
+	scale = Vector2.ONE * px / (_sprite.scale if _sprite else Vector2.ONE)
 	position = (at - _sprite.position) / _sprite.scale if _sprite else at
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# Posição do protótipo, só para cada canteiro se mexer num tempo diferente.
@@ -119,7 +120,7 @@ func setup(plot_index: int, at: Vector2, world: Node2D) -> void:
 	_build_bed()
 	_plant = _layer(world, "Planta%d" % plot_index, center + Vector2(0, FOOT))
 	_base = Node2D.new()
-	_base.position = Vector2(0, -FOOT / PX)
+	_base.position = Vector2(0, -FOOT / px)
 	_plant.add_child(_base)
 	_marks = _layer(world, "Sinais%d" % plot_index, center)
 	_marks.z_index = 2
@@ -130,7 +131,7 @@ func _layer(world: Node2D, layer_name: String, at: Vector2) -> Node2D:
 	var node := Node2D.new()
 	node.name = layer_name
 	node.position = at
-	node.scale = Vector2.ONE * PX
+	node.scale = Vector2.ONE * px
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world.add_child(node)
 	return node
@@ -685,7 +686,7 @@ func _ripe_motion() -> void:
 
 ## Onde a água bateu (ponto da sala): a terra escurece a partir dali.
 func wet_from(point: Vector2) -> void:
-	var local := (point - center) / PX
+	var local := (point - center) / px
 	_wet_from = Vector2(clampf(50.0 + local.x / 1.09, 18, 82), clampf(50.0 + local.y / 0.69, 26, 74)) / 100.0
 
 
@@ -693,7 +694,7 @@ func wet_from(point: Vector2) -> void:
 func hit_plant(point: Vector2) -> bool:
 	if _pl == null or _stage <= 2:
 		return false
-	var local := (point - center) / PX
+	var local := (point - center) / px
 	return absf(local.x) < 30.0 and local.y < 0.0 and local.y > -52.0
 
 
@@ -709,7 +710,7 @@ func _near_others() -> void:
 		var other := node as PlotView
 		if other == self or other.get_viewport() != get_viewport():
 			continue
-		var delta := (center - other.center) / PX
+		var delta := (center - other.center) / px
 		var distance := delta.length()
 		if distance < 112.0 and distance > 2.0:
 			other.kick((1.0 if delta.x >= 0.0 else -1.0) * 230.0 * (1.0 - distance / 112.0))

@@ -94,13 +94,9 @@ func tap(at: Vector2) -> void:
 		await wait(0.1)
 
 
-## Toca no "+" (ou na placa) de uma construção.
+## Toca no balãozinho de compra de uma construção.
 func tap_buy(id: String) -> void:
 	var view := room()
-	for sprite: Sprite2D in view.get("_objects"):
-		if str(sprite.get_meta("sign_upgrade", "")) == id and sprite.visible:
-			await tap(view.call("world_to_screen", sprite.position - Vector2(0, sprite.texture.get_height() * sprite.scale.y * 0.5)))
-			return
 	var target := view.call("buy_sprite", id) as Sprite2D
 	var marker := target.get_node("PurchaseMarker") as Node2D
 	await tap(marker.get_global_transform_with_canvas().origin - Vector2(0, 14))

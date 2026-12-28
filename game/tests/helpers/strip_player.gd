@@ -26,6 +26,10 @@ static func ir(tree: SceneTree, main: Node) -> bool:
 			state.call("dismiss_news", str(news.key))
 			await tree.create_timer(0.3).timeout
 			continue
+		var strip_now := main.find_child("NextStep", true, false) as Control
+		if strip_now != null and bool(strip_now.call("has_notice")):  # o Ir de um aviso leva para outro lugar: espera ele passar
+			await tree.create_timer(0.6).timeout
+			continue
 		var gold := botao(main, "StepOpen")
 		if gold == null:
 			gold = botao(main, "StepClaim")

@@ -30,6 +30,10 @@ const LINE_Y := 50.0              # a linha de baixo da régua
 const CARD_SPEED := 30.0          # px por segundo que o chão passa nos cartões
 const CARD_STRIDE := 25.0
 const LEVELS := 10
+const DIARY_TITLE := "Diário de passeios"
+const DIARY_H := 288.0            # altura do livro do diário, antes da escala
+const DIARY_K := 0.94
+const DIARY_Y := 21.0
 const INK := CookV2.INK
 const SOFT := CookV2.INK_SOFT
 const NONE := Color(0, 0, 0, 0)
@@ -70,13 +74,18 @@ var _bar_was := false
 var _age := 0.0
 var _tick := 0.0
 var _dirty := false
+var _diary: WalkDiaryBook         # o diário aberto no lugar do palco (null = menu de passeios)
+var _diary_id := ""               # a folha à vista
+var _first_fresh := {}            # primeira vez no diário: o que ainda vai ganhar cor em cada folha
 
 
 ## `route` = já aberta naquele caminho ("" = o melhor da vez).
-static func make(route: String = "") -> WalkBox:
+static func make(route: String = "", diary: bool = false) -> WalkBox:
 	var box := WalkBox.new()
 	box._asked = route
 	box._build()
+	if diary:
+		box.open_diary(true)
 	return box
 
 
@@ -283,6 +292,9 @@ func choose(id: String) -> void:
 
 func _refresh() -> void:
 	_dirty = false
+	if _diary != null:
+		_refresh_diary()
+		return
 	_time_label = null
 	_ring = null
 	for layer: Control in [_over, _info, _acts, _foot]:
@@ -672,11 +684,14 @@ func _place_bar(wide: float) -> void:
 func _fill_foot() -> void:
 	const PICS := "res://assets/sprites/ui/missions/"
 	var list: Array[Array] = []
-	if GameState.leash_training_done():
+	if _diary != null:
+		list.append(["DiaryBack", "Passeios", PICS + "leash.png", close_diary])
+		if WalkDiaryPage.legend_open():
+			list.append(["DiaryLegend", "Lendário", PICS + "trophy.png", func() -> void: turn_diary(WalkDiaryBook.LEGEND)])
+	elif GameState.leash_training_done():
 		list.append(["TrainingGo", "Treinar", PICS + "leash.png", func() -> void: LeashWalk.start_training()])
-	if GameState.progress.feature_unlocked("walk_diary"):
-		list.append(["WalkDiaryButton", "Diário", PICS + "photo.png", func() -> void:
-			Events.sheet_requested.emit("Diário de passeios", ProgressionUi.walk_diary())])
+	if _diary == null and GameState.progress.feature_unlocked("walk_diary"):
+		list.append(["WalkDiaryButton", "Diário", PICS + "photo.png", open_diary])
 	list.append(["CloseBox", "Sair", KitchenPanel.KDIR + "tab_out.png", close])
 	const STEP := 104.0
 	for i in list.size():
@@ -684,6 +699,186 @@ func _fill_foot() -> void:
 		var one := _plain(str(list[i][0]), Rect2(x, 3, KitchenPanel.TAB_W, 74), list[i][3])
 		_foot.add_child(one)
 		(KitchenPanel.tab_face(one, {"id": "walk", "text": list[i][1], "icon": list[i][2]}).on as Control).visible = false
+		if str(list[i][0]) == "WalkDiaryButton" and WalkDiaryBook.any_new():
+			Marks.pin_novelty(one, Vector2(KitchenPanel.TAB_W - 14.0, 12), 24.0)
+
+
+# --- O diário ------------------------------------------------------------------------------
+
+## O livro toma o lugar do palco; os nove cartões continuam ali e viram o índice dele.
+func open_diary(at_once: bool = false) -> void:
+	if _diary != null or closing:
+		return
+	_diary = WalkDiaryBook.new()
+	_diary.build(DIARY_H)
+	_diary.scale = Vector2.ONE * DIARY_K
+	_diary.beside = _beside
+	_diary.acted.connect(_on_diary_act)
+	_diary.settled.connect(func(view: Dictionary, _finger: bool) -> void: _on_page(str(view.id)))
+	_box.add_child(_diary)
+	_box.move_child(_diary, (_cards[routes()[0]] as Node).get_index())  # a fitinha do livro passa por trás dos cartões
+	if not GameState.progress.seen.has(WalkDiaryBook.OPENED):
+		# Quem já passeava: a cor entra folha por folha, sem encher os cartões de flores.
+		var all: Array[String] = routes()
+		for id in all:
+			_first_fresh[id] = WalkDiaryBook.fresh_finds(id)
+		WalkDiaryBook.mark_finds(all)
+	_diary_id = selected
+	_menu_visible(false)
+	at_once = at_once or Motion.reduced or not is_inside_tree()
+	_diary.show_now(_diary_view(selected))
+	if at_once:
+		_pose_diary(1.0)
+		_diary.page.enter.call_deferred(_diary.anim)
+	else:
+		_pose_diary(0.0)
+		_diary.modulate.a = 0.0
+		_diary.anim.run("fade", 130, func(p: float) -> void: _diary.modulate.a = p)
+		_diary.anim.run("open", 560, _pose_diary, HomeAnim.EASE_IN_OUT, 170, func() -> void: _diary.page.enter(_diary.anim))
+	WalkDiaryBook.mark_finds([_diary_id] as Array[String])
+	_refresh()
+
+
+## Volta ao menu, no passeio da folha que estava aberta.
+func close_diary() -> void:
+	if _diary == null or closing:
+		return
+	_drop_tip()
+	_diary.queue_free()
+	_diary = null
+	NotebookBook.dragging = false
+	_first_fresh.clear()
+	_menu_visible(true)
+	level_shown = 0
+	_said = ""
+	_refresh()
+	if is_inside_tree() and not Motion.reduced:
+		for layer: Control in [_stage, _over, _info, _acts]:
+			Motion.fade_in(layer)
+
+
+func diary_open() -> bool:
+	return _diary != null
+
+
+func _menu_visible(on: bool) -> void:
+	for layer: Control in [_stage, _over, _info, _acts]:
+		layer.visible = on
+	_stage.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	var old := _box.get_node_or_null("BoxTitle")
+	if old != null:
+		_box.remove_child(old)
+		old.queue_free()
+	PlayBox.title(_box, TITLE if on else DIARY_TITLE, WIDTH / 2.0 - (12.0 if on else 0.0))
+
+
+## 0 = livro fechado no meio da caixa, 1 = aberto.
+func _pose_diary(p: float) -> void:
+	_diary.set_open(p)
+	_diary.position = Vector2((WIDTH - NotebookBook.WIDE * DIARY_K) / 2.0 - (1.0 - p) * NotebookBook.SPINE / 2.0 * DIARY_K, DIARY_Y)
+
+
+func _diary_view(id: String, arriving: bool = true) -> Dictionary:
+	var view := WalkDiaryBook.view_of(id)
+	view.arriving = arriving
+	if _first_fresh.has(id):
+		view.fresh = _first_fresh[id]
+	return view
+
+
+static func diary_order() -> Array[String]:
+	var list := routes()
+	if WalkDiaryPage.legend_open():
+		list.append(WalkDiaryBook.LEGEND)
+	return list
+
+
+func _beside(dir: int) -> Dictionary:
+	_drop_tip()
+	var order := diary_order()
+	var at := order.find(str(_diary.page.view.id)) + dir
+	return _diary_view(order[at]) if at >= 0 and at < order.size() else {}
+
+
+func turn_diary(id: String) -> void:
+	if _diary == null or closing or id == _diary_id:
+		return
+	var order := diary_order()
+	_diary.turn_to(_diary_view(id), 1 if order.find(id) > order.find(_diary_id) else -1)
+	_look_at(id)
+
+
+func _look_at(id: String) -> void:
+	_drop_tip()
+	_diary_id = id
+	if _cards.has(id):
+		selected = id
+	for route: String in _cards:
+		_dress_card(route)
+
+
+## A folha assentou: o que era novidade nela já foi visto.
+func _on_page(id: String) -> void:
+	if closing:
+		return
+	_first_fresh.erase(id)
+	_look_at(id)
+	WalkDiaryBook.mark_finds([id] as Array[String])
+
+
+## Só refaz a folha se algo dela mudou (o jogo avisa mudanças o tempo todo).
+func _refresh_diary() -> void:
+	_fill_foot_again()
+	for id: String in _cards:
+		_dress_card(id)
+	if _diary.turning() or _diary.page == null:
+		return
+	var view := _diary_view(_diary_id, false)
+	if str(view.seal) != str(_diary.page.view.seal):
+		_diary.show_now(view)
+
+
+func _fill_foot_again() -> void:
+	for child in _foot.get_children():
+		_foot.remove_child(child)
+		child.queue_free()
+	_fill_foot()
+
+
+func _drop_tip() -> void:
+	var tip := _box.get_node_or_null("FindTip")
+	if tip != null:
+		_box.remove_child(tip)
+		tip.queue_free()
+
+
+## Tocou num achado: o nome sobe por cima dele e some sozinho.
+func _on_diary_act(kind: String, value: Variant) -> void:
+	if kind != "say":
+		return
+	_drop_tip()
+	var from := _diary.find_child(str(value.node), true, false) as Control
+	if from == null:
+		return
+	Haptics.tap()
+	NotebookKit.squash(from.get_node("Icon") as Control, 1.14)
+	var text := str(value.text)
+	var wide := minf(WIDTH - 40.0, ceilf((load(HomeUi.FONT) as Font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 28.0)
+	var tip := Panel.new()
+	tip.name = "FindTip"
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 15, SeedBox.CREAM, 2))
+	tip.size = Vector2(wide, 31)
+	var spot := _box.get_global_transform().affine_inverse() * from.get_global_transform() * Vector2(from.size.x / 2.0, 0)
+	tip.position = Vector2(clampf(spot.x - wide / 2.0, SIDE, WIDTH - SIDE - wide), maxf(24.0, spot.y - 25.0))
+	_box.add_child(tip)
+	HomeUi.text(tip, text, Rect2(0, 0, wide, 30), 15, SeedBox.CREAM)
+	if not is_inside_tree():
+		return
+	var life := tip.create_tween()
+	life.tween_interval(1.5)
+	life.tween_property(tip, "modulate:a", 0.0, 0.2)
+	life.tween_callback(tip.queue_free)
 
 
 ## Nome por cima da cena: claro na colorida, tinta escura no papel do caminho a lápis.
@@ -732,8 +927,10 @@ func _dress_card(id: String) -> void:
 	var reason := lock_reason(id)
 	var walked := GameState.progress.stat("walk:" + id) + GameState.progress.stat("leash_walk:" + id) > 0
 	var out := GameState.walk_state.active() and str(GameState.walk_state.current.get("id", "")) == id
-	var on := id == selected
-	var seal := "%s|%s|%s|%s|%d" % [reason, walked, out, on, GameState.leash_level(id)]
+	var on := id == (selected if _diary == null else _diary_id)
+	var found := Vector2i.ZERO if _diary == null else WalkDiaryPage.count(id)
+	var fresh := _diary != null and not WalkDiaryBook.fresh_finds(id).is_empty()
+	var seal := "%s|%s|%s|%s|%d|%s|%s" % [reason, walked, out, on, GameState.leash_level(id), found, fresh]
 	if str(card.get_meta("seal", "")) == seal:
 		return
 	var was_on := bool(card.get_meta("selected", false))
@@ -742,6 +939,7 @@ func _dress_card(id: String) -> void:
 	card.set_meta("reason", reason)
 	(card.get_node("Edge") as Panel).add_theme_stylebox_override("panel", SeedBox._pill(Color("fff3d6"), CARD_ROUND, Color("ffc93f") if on else Color("8a5a30"), 4 if on else 2))
 	(_scenes[id] as WalkStage.Backdrop).paint.set_shader_parameter("pencil", 1.0 if reason != "" else 0.0)
+	out = out and _diary == null
 	(card.get_node("Dog") as Control).visible = reason == "" and not out
 	_ink(card.get_node("WalkName") as Label, reason != "")
 	var marks := card.get_node("Marks")
@@ -762,6 +960,10 @@ func _dress_card(id: String) -> void:
 		SeedBox.pic(marks, clock_icon(), Rect2(CARD.x - 27.0, 11, 16, 16), "Clock")
 	elif reason != "":
 		Padlock.put(marks, Vector2(CARD.x / 2.0, 20), 24.0).alive = on
+	elif _diary != null:
+		_count_mark(marks, found)
+		if fresh:
+			Marks.pin_novelty(marks, Vector2(12, 12), 24.0)
 	else:
 		if has_leash(id):
 			var medal: Control = LevelUi.medal(GameState.leash_level(id), 28.0, "CardLevel")
@@ -773,10 +975,28 @@ func _dress_card(id: String) -> void:
 		Motion.bounce(card)
 
 
+## Quantos achados daquele passeio já vieram; dourado quando vieram todos.
+func _count_mark(marks: Node, found: Vector2i) -> void:
+	var full := found.x >= found.y
+	var pill := Panel.new()
+	pill.name = "FoundCount"
+	pill.set_meta("found", found)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", SeedBox._pill(HONEY if full else SeedBox.CREAM, 10, Color("8a5a30"), 1))
+	pill.size = Vector2(34, 21)
+	pill.position = Vector2(CARD.x - 41.0, 6)
+	marks.add_child(pill)
+	HomeUi.text(pill, "%d/%d" % [found.x, found.y], Rect2(0, 0, 34, 20), 14, INK)
+
+
 func _tap_card(id: String) -> void:
 	if _moved or closing:
 		return
 	Haptics.tap()
+	if _diary != null:
+		if _diary.is_inside_tree() and not _diary.anim.busy("open"):
+			turn_diary(id)
+		return
 	if lock_reason(id) != "":
 		Padlock.swing_inside(_cards[id])
 	choose(id)
@@ -931,7 +1151,7 @@ func _process(delta: float) -> void:
 		_tick = 0.0
 		_show_time()
 	if _dirty:
-		if GameState.walk_ready() != (_info.find_child("BaggageTitle", false, false) != null):
+		if _diary == null and GameState.walk_ready() != (_info.find_child("BaggageTitle", false, false) != null):
 			selected = _first_choice()
 		_refresh()
 
@@ -990,13 +1210,21 @@ func _on_resized() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		close()
+		_step_back()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if _host != null and key != null and key.pressed and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
+		_step_back()
+
+
+## Voltar: do diário para os passeios, dos passeios para o mapa.
+func _step_back() -> void:
+	if _diary != null:
+		close_diary()
+	else:
 		close()
 
 
@@ -1030,8 +1258,12 @@ func _input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion == null or _press == Vector2.INF:
 		return
-	if motion.position.distance_to(_press) > SLOP:
+	if motion.position.distance_to(_press) > SLOP and not _moved:
 		_moved = true
+		var way := motion.position - _press
+		if _diary != null and absf(way.x) > absf(way.y):
+			_press = Vector2.INF  # o dedo está virando a folha, não puxando a caixa
+			return
 	if _moved:
 		_pull = maxf(0.0, motion.position.y - _press.y - SLOP)
 		if is_instance_valid(_slide):

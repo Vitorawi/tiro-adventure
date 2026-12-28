@@ -229,7 +229,7 @@ func _brush(point: Vector2, vx: float) -> void:
 		var view := room.plot_view(index)
 		if view == null:
 			continue
-		var delta := (view.center - world) / PlotView.PX
+		var delta := (view.center - world) / PlotView.px
 		if absf(delta.x) < 30.0 and absf(delta.y - 16.0) < 32.0 and int(view.layers().stage) > 0:
 			view.kick(clampf(vx * 1.8, -80, 80))
 
@@ -244,7 +244,7 @@ func hit(point: Vector2, loose: bool) -> int:
 		var view := room.plot_view(index)
 		if view == null or (GameState.plot_status(index) == "locked" and not _is_sale(index)):
 			continue
-		var delta := (world - view.center) / PlotView.PX
+		var delta := (world - view.center) / PlotView.px
 		var score := absf(delta.x) / 46.0 + absf(delta.y) / 25.0
 		if score < best_score:
 			best_score = score
@@ -471,7 +471,7 @@ func _place_tag() -> void:
 		return
 	_tag.set_text(clock_text(float(GameState.plot(index).ready_at) - GameState.now()))
 	var at := _plot_screen(index) - global_position
-	_tag.position = Vector2(clampf(at.x - _tag.size.x / 2.0, 4.0, size.x - _tag.size.x - 4.0), at.y + 19.0 * room._zoom / 0.79)
+	_tag.position = Vector2(clampf(at.x - _tag.size.x / 2.0, 4.0, size.x - _tag.size.x - 4.0), at.y + 19.0 * room._zoom * PlotView.px)
 	_tag.pivot_offset = _tag.size / 2.0
 
 

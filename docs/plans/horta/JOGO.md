@@ -16,7 +16,7 @@ O desenho e o comportamento já estão **aprovados** no protótipo. Aqui está c
   (legumes `v_<cultura>`, caixa, cartões, cesto, regador, partículas). Geradas por `tools/horta_art.py` e `tools/horta_ui_art.py`. Arte em 3x; `card*`/`balloon` têm folga de 8 px em volta,
   `tool_*` 6 px, `aim_*`/`plus` 4 px, `spot` 3 px (sombra já incluída).
 - Medidas: `game/data/farm_art.json`, lido por `Database.farm_art`. Mesmos nomes do protótipo: `stages` = `CUT`, `drop_lift` = `DROP`, `crops.<id>.scale/veg/base/lip/tint/stages` = `s/v/b/lw/k/MED`.
-- Mapa: `rooms/farm.json` sem canteiros pintados no fundo e sem as sete placas "$" (gerador `tools/build_farm_figma.py`).
+- Mapa: `rooms/farm.json` sem canteiros pintados no fundo e sem as sete placas "$" (gerador `tools/build_farm.py`).
 - Regra: `GameState.plot_growth(index)` = quanto a planta já cresceu para o DESENHO (0 a 1). Regar corta 30% do que falta, então ela dá um salto na hora.
 
 ## Peças
