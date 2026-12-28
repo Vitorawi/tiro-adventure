@@ -135,6 +135,8 @@ func _run() -> void:
 	state = root.get_node("GameState")
 	state.set_script(load("res://tests/friend_clock.gd"))
 	db = root.get_node("Database")
+	# A Trilha do Bosque virou passeio de plataforma; aqui ela volta ao motor antigo, que ainda serve o Pôr do sol e o Mirante.
+	(db.get("leash_course").routes as Dictionary).erase("forest_trail")
 	# As voltas deste teste são as completas (cheiro, susto, amigo): a calma da 1ª vez (`leash.first`) tem teste próprio.
 	(db.get("walks").walks.sunset_walk.leash as Dictionary).erase("first")
 	# A Rua das Flores virou percurso de plataforma; o motor antigo é medido no pôr do sol, com um susto e sem requisitos.

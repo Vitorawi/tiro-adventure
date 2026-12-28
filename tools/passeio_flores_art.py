@@ -53,6 +53,10 @@ PAVE_TOP, PAVE_BOTTOM = 304, 377      # linhas da fonte: topo andável e pé do 
 PSCALE = 0.78                         # calçamento de ~19 u
 SOIL = 512
 MORTAR = (168, 78, 32)
+SPECKS = ((196, 98, 42), (146, 64, 26), (184, 90, 38))
+STONE_RIM = (112, 46, 16)
+SIDE_LINE = (62, 24, 8)
+GUST = ((255, 168, 214, 70), (255, 196, 228, 120), (255, 255, 255, 170), (255, 186, 222, 130))
 
 
 def paving_band(src: Image.Image) -> Image.Image:
@@ -109,7 +113,7 @@ def soil_tile(stones: list[Image.Image]) -> Image.Image:
     d = ImageDraw.Draw(tile)
     for _ in range(1500):
         x, y, rr = rnd.randrange(SOIL), rnd.randrange(SOIL), rnd.choice((2, 3, 3, 4, 5))
-        col = rnd.choice(((196, 98, 42), (146, 64, 26), (184, 90, 38)))
+        col = rnd.choice(SPECKS)
         for ox in (-SOIL, 0, SOIL):
             for oy in (-SOIL, 0, SOIL):
                 d.ellipse([x - rr + ox, y - rr + oy, x + rr + ox, y + rr + oy], fill=col)
@@ -140,7 +144,7 @@ def soil_tile(stones: list[Image.Image]) -> Image.Image:
             img = pa.resize(st.resize((round(wpx) * 2, (height + 3) * 2), Image.LANCZOS), 0.5)
             if rnd.random() < 0.5:
                 img = img.transpose(Image.FLIP_LEFT_RIGHT)
-            rim = Image.new("RGBA", (img.width + 4, img.height + 4), (112, 46, 16, 0))
+            rim = Image.new("RGBA", (img.width + 4, img.height + 4), STONE_RIM + (0,))
             silhouette = pad(img, 2).getchannel("A").filter(ImageFilter.MaxFilter(3))
             rim.putalpha(silhouette.point(lambda v: int(v * 0.85)))
             rim.alpha_composite(img, (2, 2))
@@ -162,7 +166,7 @@ def side_column(stones: list[Image.Image]) -> Image.Image:
     mortar.putalpha(ramp.resize(mortar.size))
     out.alpha_composite(mortar)
     line = Image.new("RGBA", (ss_w, SOIL), (0, 0, 0, 0))
-    ImageDraw.Draw(line).rectangle([edge + 1, 0, edge + 6, SOIL], fill=(62, 24, 8, 255))
+    ImageDraw.Draw(line).rectangle([edge + 1, 0, edge + 6, SOIL], fill=SIDE_LINE + (255,))
     out.alpha_composite(line)
     heights = [70, 58, 66, 60, 72, 56, 64, 66]
     y = 0
@@ -556,7 +560,7 @@ def laundry(part: dict) -> None:
     save("laundry", small, foot=(small.width / 2, small.height - 2), hem=2 + (690 - oy) * s)
 
 
-def sign(part: dict) -> None:
+def sign(part: dict, name: str = "shop_sign") -> None:
     """Placa de flor: sai a haste de parede e as correntes sobem até o alto."""
     img = part["img"]
     ox, oy = part["origin"]
@@ -581,15 +585,15 @@ def sign(part: dict) -> None:
     small = pa.resize(out, s)
     canvas = on_canvas(small, (small.width + 4, small.height + 2), (2, 0))
     top_x = 2 + sum(sum(c) / 2 for c in chains) / 2 * s
-    save("shop_sign", canvas, top=(top_x, 0), foot=(canvas.width / 2, canvas.height - 2))
+    save(name, canvas, top=(top_x, 0), foot=(canvas.width / 2, canvas.height - 2))
 
 
 def gust(singles: list[Image.Image]) -> None:
     """Redemoinho de vento com pétalas; 100% periódico na vertical."""
     w, h, ss = 132, 480, 3
     ribbon = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
-    for amp, phase, width, color in ((24, 0.0, 62, (255, 168, 214, 70)), (24, 0.0, 28, (255, 196, 228, 120)),
-                                     (24, 0.0, 5, (255, 255, 255, 170)), (36, 1.1, 8, (255, 186, 222, 130))):
+    for amp, phase, width, color in ((24, 0.0, 62, GUST[0]), (24, 0.0, 28, GUST[1]),
+                                     (24, 0.0, 5, GUST[2]), (36, 1.1, 8, GUST[3])):
         layer = Image.new("RGBA", ribbon.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         for y in range(0, h * ss, 2):
@@ -663,7 +667,7 @@ def main() -> None:
         print(step.__name__, "ok", flush=True)
     pa.meta.clear()
     pa.meta.update(made)
-    pa.write_meta(owned=pa.foreign)
+    pa.write_meta(owned=lambda key: pa.foreign(key) and not key.startswith("mata/"))
     files = list(OUT.glob("*.png")) + list(OUT.glob("*.webp")) + list(ROOT_OUT.glob("cracked_*.png")) + list(ROOT_OUT.glob("bee_*.png"))
     total = sum(p.stat().st_size for p in files)
     print(f"{len(made)} imagens, {len(files)} arquivos, {total / 1024 / 1024:.2f} MB")

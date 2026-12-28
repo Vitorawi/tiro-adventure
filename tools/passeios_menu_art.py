@@ -1,6 +1,6 @@
 """Cenas do menu de passeios (`ui/walks/scene_<rota>.webp`): cada caminho vira um rolo horizontal sem emenda,
 mais a versão pequena do cartão (`card_<rota>.webp`, metade do tamanho e também sem emenda).
-Volta na praça e Rua das Flores usam o cenário da corrida (`ui/leash/course/`): o céu vira a cena, e o fundo do meio
+Volta na praça, Rua das Flores e Trilha do Bosque usam o cenário da corrida (`ui/leash/course/`): o céu vira a cena, e o fundo do meio
 (`mid_<rota>.webp`) e o chão (`floor_<rota>.webp`) são camadas soltas, que passam em velocidades diferentes.
 
 Uso: python3 tools/passeios_menu_art.py   (depois: Godot --import e tools/web_lossy_imports.py)
@@ -27,7 +27,6 @@ BOX = (352, 530)  # tamanho da caixa no jogo (gravada com o dobro)
 
 # rota: (arquivo, topo do recorte, altura do recorte). O caminho por onde eles andam fica no pé do recorte.
 SCENES = {
-    "forest_trail": (OLD / "P7_bosque_far.jpg", 180, 540),
     "sunset_walk": (OLD / "P7_porsol_far.jpg", 180, 540),
     "park_lookout": (OLD / "P7_mirante_far.jpg", 180, 540),
     "village_fair": (NEW / "feirinha.jpg", 130, 540),
@@ -37,7 +36,7 @@ SCENES = {
 }
 
 # rota da corrida: (pasta do cenário, topo do recorte do céu)
-LAYERED = {"park_loop": (COURSE, 385), "flower_street": (COURSE / "flores", 330)}
+LAYERED = {"park_loop": (COURSE, 385), "flower_street": (COURSE / "flores", 330), "forest_trail": (COURSE / "mata", 480)}
 
 
 def save(image: Image.Image, name: str) -> None:

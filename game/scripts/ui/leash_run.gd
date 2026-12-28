@@ -598,7 +598,7 @@ func _level_banner() -> void:
 
 ## Céu e fundo do meio do tema do caminho.
 func _course_bg(name: String) -> Texture2D:
-	var folder := COURSE_DIR + ("flores/" if str(_w.get("theme", "")) == "flower_street" else "")
+	var folder: String = COURSE_DIR + WorldScript.theme_folder(str(_w.get("theme", "")))
 	return _any_tex(folder + name + ".webp")
 
 
@@ -1173,6 +1173,13 @@ func hint_active() -> String:
 	return _hint_id if _hint_left > 0.0 else ""
 
 
+## A frase do tema do caminho ganha da frase geral (o girassol da rua é um cogumelo na trilha).
+func _hint_text(id: String) -> String:
+	var themed: Dictionary = _course.get("themes", {}).get(str(_w.get("theme", "")), {}).get("hints", {})
+	var general: Dictionary = _course.get("texts", {}).get("hints", {})
+	return str(themed.get(id, general.get(id, EXTRA_HINTS.get(id, ""))))
+
+
 func _hint_offer(id: String, pad: String) -> bool:
 	if _training or _hint_left > 0.0 or _hint_wait > 0.0 or state != "walk" or id in _seen_hints or GameState.leash_hint_seen("course_" + id):
 		return false
@@ -1184,7 +1191,7 @@ func _hint_offer(id: String, pad: String) -> bool:
 	if banner != null:
 		banner.hide()
 		banner.queue_free()
-	_set_hint(str(_course.get("texts", {}).get("hints", {}).get(id, EXTRA_HINTS.get(id, ""))))
+	_set_hint(_hint_text(id))
 	_say.hide()
 	_say_left = 0.0
 	if pad != "":
