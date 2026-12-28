@@ -146,6 +146,7 @@ private final class FonteDePerto: NSObject, WKURLSchemeHandler, WKScriptMessageH
 				headerFields: ["Content-Type": tipo, "Content-Length": String(dados.count)]) else {
 			return tarefa.didFailWithError(URLError(.fileDoesNotExist))
 		}
+		anota("entrega \(url.lastPathComponent)")
 		tarefa.didReceive(resposta)
 		tarefa.didReceive(dados)
 		tarefa.didFinish()

@@ -8,6 +8,9 @@ xcodebuild build -project build/ios/TiroAdventure.xcodeproj -scheme TiroAdventur
 	-sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build/ios-sim \
 	ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO > "$FOTOS/montagem.log" 2>&1 || { grep -v "ld: warning" "$FOTOS/montagem.log" | tail -60; exit 1; }
 APP="$(find build/ios-sim/Build/Products -name TiroAdventure.app -type d | head -1)"
+# Aqui a cena é desenhada sem placa de vídeo e passa dos 15 s de espera; só nesta cópia do app ela espera mais.
+sed -i '' 's/const ESPERA = 15000;/const ESPERA = 230000;/' "$APP/fonte/fonte.js"
+grep -q "ESPERA = 230000" "$APP/fonte/fonte.js"
 ID="$(xcrun simctl list devices available -j | python3 -c "
 import json, sys
 ios = [d for nome, lista in json.load(sys.stdin)['devices'].items() if 'iOS' in nome for d in lista if 'iPhone' in d['name']]
