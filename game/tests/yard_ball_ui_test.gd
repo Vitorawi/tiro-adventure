@@ -166,9 +166,11 @@ func _menu_and_tutorial() -> void:
 	places.call("open", "farm", "week_yard")
 	await frames(10)
 	await create_timer(0.6).timeout
-	var card := main.find_child("YardBall", true, false) as Button
-	check(card != null, "cartão da Bolinha no menu do quintal")
+	var card := main.find_child("Stage_0", true, false) as Button
+	check(card != null, "a Bolinha é a primeira fase do caminho do quintal")
 	await _click(card)
+	await frames(6)
+	await _click(main.find_child("StagePlay", true, false) as Button)
 	await create_timer(0.7).timeout   # o cartão cresce até virar a brincadeira
 	var game := _game()
 	check(game != null and game.find_child("BallStage", true, false) != null, "o cartão abre a tela nova")

@@ -34,7 +34,7 @@
     {"id":"gold","name":"Dourada","how":"Chegue ao nível 10","trail":"gold","unlock":{"level":10}},
     {"id":"galaxy","name":"Galáxia","how":"Vire mestre no nível 10","trail":"galaxy","unlock":{"master":true}}
   ],
-  "progress": {"paws_xp":[15,50,100],"min_hits":5,"master_score": 3400},
+  "progress": {"paws_xp":[100,100,100],"min_hits":5,"master_score": 3400},
   "challenge": {"coins":10,"list":[{"kind":"far","need":5,"text":"no fundo","icon":"balloon_pink","min_level":1},{"kind":"balloon","need":6,"text":"balões","icon":"balloon_pink","min_level":1},{"kind":"duck","need":6,"text":"patinhos","icon":"duck","min_level":1},{"kind":"star","need":2,"text":"estrelas","icon":"star","min_level":6},{"kind":"hen","need":3,"text":"sustos na galinha","icon":"hen_walk_0","min_level":2},{"kind":"catch","need":2,"text":"bolinhas no ar","icon":"tiro_jump_1","min_level":1},{"kind":"wish","need":3,"text":"pedidos","icon":"gift","min_level":1}]},
   "levels": [
     {"level":1,"text":"Puxe mais para ir longe!","dangers":[],"waves":[{"still":"","tramp":false,"cat":false},{"still":"","tramp":false,"cat":false},{"still":"","tramp":false,"cat":false}],"tramp":83,"tramp_speed":0,"speed":30,"paws":[700,1200]},

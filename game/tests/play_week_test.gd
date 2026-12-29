@@ -127,7 +127,17 @@ func open_mode(id: String) -> Node:
 	load("res://scripts/ui/play_box.gd").call("close_current", true)
 	yard.call("open")
 	await pause(0.3)
-	tap(id)
+	var stage := ["YardBall", "YardCatch"].find(id)
+	if stage >= 0:
+		# Bolinha e Chuva são fases do caminho: a Chuva abre com uma estrela na Bolinha.
+		state.week.play["path_stars"] = {"ball:1": 1}
+		var path: Node = load("res://scripts/ui/play_box.gd").call("current")
+		path.call("_refresh")
+		path.call("play_stage", stage)
+	else:
+		tap("MoreTab")   # Corrida e Pega no ar moram na aba Mais
+		await pause(0.3)
+		tap(id)
 	await pause(0.7)
 	var game := main.get_node_or_null("YardPlay")
 	check(game != null, "menu abriu " + id)
@@ -177,7 +187,10 @@ func _run() -> void:
 	var catch_result: Dictionary = state.call("yard_rain_finish", int(catch_round.get("id", -1)), {})
 	check(catch_result.get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
 	check(state.call("yard_rain_finish", int(catch_round.get("id", -1)), {}).is_empty(), "rodada encerrada não aceita outro fim")
-	yard.call("open")
+	# Sair da fase volta sozinho para o caminho; Corrida e Pega no ar moram na aba Mais.
+	await pause(0.3)
+	check(load("res://scripts/ui/play_box.gd").call("current") != null, "sair da fase volta para o caminho")
+	tap("MoreTab")
 	await pause(0.4)
 	check(str(button("YardRun").get_meta("reason", "")) != "" and str(button("YardAir").get_meta("reason", "")) != "", "menu mostra o motivo das trancadas")
 	await shot("01_quintal")

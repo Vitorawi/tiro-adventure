@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Caminho do quintal (28/12/2026, só na branch `claude/project-thread-e6hkj0`, sem publicar):** o menu do quintal virou uma trilha de 20 fases (Bolinha e Chuva alternadas), com estrelas por fase, porteiras com baú e a barra de baixo no padrão da cozinha. Teste novo `yard_path_test` e os 14 testes que tocam o quintal passaram; campanha e simulador não rodados. Falta: o Vitor ver, ligar ao Para crescer, chefes, iPhone. Ver `docs/plans/caminho_quintal/README.md`.
+
 **App 0.1.3: Sítio no vale, menu de truques e da Nina, e os depósitos com a janela nova (28/12/2026, publicado a pedido do Vitor).** Ele não via no app a janela nova de ampliar. O código estava lá, mas tocar no silo, armazém, geladeira ou baú ainda abria a folha antiga: `Places._with_upgrades` embrulhava a tela da Mochila. Corrigido e coberto por teste. Também entrou o que só estava na branch: o menu de truques e o da Nina na caixa de brincar. Falta ver no iPhone.
 
 **Sítio no vale (28/12/2026, publicado a pedido do Vitor).** Vale pintado atrás (no espírito do fundo antigo), campo curto na frente numa pintura só, beiradas, barranco e sombras com a profundidade da prévia, grama dourada, zoom que mostra o sítio inteiro, água igual à da prévia e todos os bichos dela: sapo, coelhos, esquilo, galinhas e vacas que andam. Falta: ver no iPhone, principalmente com o mapa inteiro na tela. Ver `docs/plans/sitio_novo/README.md`.

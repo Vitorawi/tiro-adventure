@@ -51,7 +51,7 @@
     {"id":"serra","from":7,"steps":[{"x":-0.7,"dt":1.2},{"dx":75,"dt":0.75},{"dx":-39,"dt":0.75},{"dx":75,"dt":0.75},{"dx":-39,"dt":0.75},{"dx":75,"dt":0.75}]}
   ],
   "rewards": {"level_coins":3},
-  "progress": {"paws_xp":[15,50,100],"min_pot":8,"master_score":2250},
+  "progress": {"paws_xp":[100,100,100],"min_pot":8,"master_score":2250},
   "challenge": {"coins":10,"list":[
     {"kind":"pot","need":30,"text":"coisas no pote","icon":"pot","min_level":1},
     {"kind":"tower","need":2,"text":"torres de 7 ou mais","icon":"tower","min_level":1},

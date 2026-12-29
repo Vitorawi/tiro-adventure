@@ -536,6 +536,16 @@
       }
     },
     "limit": 3,
+    "path": {
+      "_nota": "Caminho do quintal: Bolinha e Chuva alternadas, nível a nível. 1 estrela abre a próxima fase; a cada per_gate fases, uma porteira pede o total de estrelas e entrega as moedas do baú.",
+      "per_gate": 5,
+      "gates": [
+        {"name": "Quintal", "stars": 8, "coins": 20},
+        {"name": "Horta", "stars": 18, "coins": 30},
+        {"name": "Beira do rio", "stars": 30, "coins": 40},
+        {"name": "Pomar", "stars": 42, "coins": 60}
+      ]
+    },
     "happiness": {
       "ball": 10,
       "squeak": 14,

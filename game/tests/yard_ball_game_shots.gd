@@ -401,7 +401,7 @@ func _film_match(game: Control, seconds: float, sub: String) -> void:
 
 
 func _from_menu(skin: String, level: int, warm: float) -> Control:
-	_press("YardBall")
+	load("res://scripts/ui/play_box.gd").call("current").call("play_stage", 0)   # a Bolinha é a primeira fase do caminho
 	var yard: GDScript = load("res://scripts/ui/yard_play.gd")
 	var game := yard.get("current") as Control
 	game.set("manual", true)

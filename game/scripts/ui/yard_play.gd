@@ -101,14 +101,15 @@ static func _warm_screens() -> void:
 
 
 ## `duo` = id do amigo da Bolinha a dois (só no modo "ball", aberto na `YardBallGame`).
-static func start(mode: String, duo: String = "") -> void:
+## `level` > 0 = uma fase do caminho do quintal.
+static func start(mode: String, duo: String = "", level: int = 0) -> void:
 	if is_instance_valid(current): return
 	# A Bolinha a dois usa o amigo correndo, que mora no pacote do passeio.
 	var packs: Array = ["quintal", "passeio"] if duo != "" else ["quintal"]
 	if not Packs.has_all(packs):
-		PackGate.open(packs, func() -> void: YardPlay.start(mode, duo))
+		PackGate.open(packs, func() -> void: YardPlay.start(mode, duo, level))
 		return
-	var round := GameState.start_duo(duo) if duo != "" else GameState.start_yard_round(mode)
+	var round := GameState.start_duo(duo) if duo != "" else GameState.start_yard_round(mode, level)
 	if round.has("error"):
 		Events.toast_requested.emit(str(round.error))
 		return
@@ -196,6 +197,11 @@ func _close() -> void:
 	current = null
 	hide()
 	queue_free()
+	# Veio de uma fase do caminho do quintal: volta para ele, com as estrelas novas.
+	if PlayBox.back_to_path:
+		PlayBox.back_to_path = false
+		if PlayBox.current() == null:
+			PlayBox.open.call_deferred("yard")
 
 
 func _exit_tree() -> void:
@@ -206,6 +212,7 @@ func _exit_tree() -> void:
 
 ## Sair pela aba, pelo Esc ou pelo voltar do celular: igual ao botão Sair (nada se perde).
 func cancel() -> void:
+	PlayBox.back_to_path = false
 	_close()
 
 

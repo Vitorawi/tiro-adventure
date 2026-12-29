@@ -574,6 +574,7 @@ func _progression() -> void:
 	check(state.call("rain_challenge").have == 0 and int(play.rain_challenge.day) == day, "dia novo sorteia outro")
 	play.rain_challenge = {"day": day, "kind": "pot", "have": 29, "done": false}
 	var coins: int = state.get("coins")
+	state.set("_dev_rain_open", true)   # joga no nível escrito à mão, sem montar o caminho
 	var round_data: Dictionary = state.call("start_yard_round", "catch")
 	var result: Dictionary = bot.call("play", state, int(round_data.id), "good", 3)
 	for key: String in ["xp_before", "xp_after", "xp_gain", "missing", "challenge", "new_skins", "master_now", "record", "new_record", "played_level", "happiness", "smart", "rewarded"]:
@@ -590,7 +591,7 @@ func _progression() -> void:
 			result = state.call("yard_rain_finish", int(round_data.id), run.call("report"))
 			var expected := 0
 			if n < 2:
-				expected = 60 if result.paws == 3 else (50 if result.paws == 2 else (15 if run.pot_items >= 8 else 0))
+				expected = 60 if result.paws == 3 else (100 if result.paws == 2 or run.pot_items >= 8 else 0)   # uma estrela já enche a barra
 			check(result.xp_gain == expected and result.level_up == (n < 2 and 40 + expected >= 100), "barra %s patinhas %d: %d" % [skill, result.paws, result.xp_gain])
 			check(result.missing == 0 if result.paws == 3 else result.missing > 0, "pontos que faltaram")
 	play.rain_level = 7

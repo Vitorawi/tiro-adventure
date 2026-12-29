@@ -140,10 +140,9 @@ func _menu() -> void:
 	check(_find("YardMenu") == null, "o menu do quintal não abre antes de a história chegar")
 	state.call("dev_content_day", 15)
 	check(await _open_menu() != null, "o menu abre")
-	var rain := _find("YardCatch")
-	var ball := _find("YardBall")
-	check(rain != null and ball != null and rain.size.is_equal_approx(ball.size) and is_equal_approx(rain.global_position.y, ball.global_position.y),
-			"cartão do tamanho e alinhado com o da Bolinha")
+	var rain := _find("Stage_1")
+	var ball := _find("Stage_0")
+	check(rain != null and ball != null and rain.size.is_equal_approx(ball.size), "a Chuva é a segunda fase do caminho, do tamanho da Bolinha")
 	check(_find("RainSkins") == null and _find("RainLevel") == null, "sem coleção nem nível no menu: só as brincadeiras")
 	await shot("a_menu")
 
@@ -155,7 +154,15 @@ func _collection() -> void:
 	_play()["rain_xp"] = 50
 	_play().erase("rain_seen")
 	_play()["rain_challenge"] = {"day": int(state.call("week_day_number")), "kind": "tower", "have": 2, "done": true}
-	await _press("YardCatch")
+	# O caminho até a Chuva 4: uma estrela em cada fase antes dela e a primeira porteira aberta.
+	_play()["path_stars"] = {"ball:1": 2, "catch:1": 2, "ball:2": 2, "catch:2": 2, "ball:3": 2, "catch:3": 2, "ball:4": 2}
+	_play()["path_gates"] = 1
+	_play()["ball_level"] = 5
+	var path := _find("PlayBox")
+	check(path != null and path.has_method("play_stage"), "o caminho está aberto")
+	if path != null:
+		path.call("_refresh")
+		path.call("play_stage", 7)
 	await create_timer(0.8).timeout
 	var game := _find("YardPlay")
 	check(game != null, "a Chuva abre")

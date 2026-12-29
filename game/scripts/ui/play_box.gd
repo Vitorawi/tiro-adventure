@@ -59,6 +59,10 @@ var _age := 0.0
 
 
 ## Abre por cima da tela à vista. A mesma já aberta: fecha (tocar de novo no quintal).
+## A partida de uma fase do caminho acabou e o caminho deve reabrir (a `YardPlay` olha isto ao fechar).
+static var back_to_path := false
+
+
 static func open(which: String = "yard") -> PlayBox:
 	if current() != null:
 		var same := current().kind == which
@@ -79,7 +83,8 @@ static func open(which: String = "yard") -> PlayBox:
 		room.close_tray()
 	if is_instance_valid(_current):
 		_current.free()
-	var box := PlayBox.new()
+	# O quintal é o caminho das fases; palco e Nina seguem na caixa de cartões.
+	var box: PlayBox = (load("res://scripts/ui/yard_path.gd") as GDScript).new() if which == "yard" else PlayBox.new()
 	_current = box
 	box.kind = which
 	box._room = room

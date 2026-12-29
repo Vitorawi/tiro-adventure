@@ -127,7 +127,7 @@ func _run() -> void:
 	load("res://scripts/ui/yard_play.gd").call("open")
 	await _wait(1.0)
 	_clear_modals()
-	await _press("YardBall")
+	load("res://scripts/ui/play_box.gd").call("current").call("play_stage", 0)   # a Bolinha é a primeira fase do caminho
 	await _wait(1.0)
 	print("  bolinha: ", _guide())
 	_check(_guide()[0] == "fetch", "bolinha: guia do Buscar")

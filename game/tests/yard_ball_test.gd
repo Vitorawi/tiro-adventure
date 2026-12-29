@@ -851,6 +851,7 @@ func _game_state() -> void:
 func _progression() -> void:
 	var state := root.get_node("GameState")
 	state.call("reset")
+	state.set("_dev_ball_open", true)   # joga no nível escrito à mão, sem montar o caminho
 	state.call("dev_week_goto", 7)
 	state.call("dev_content_day", 12)
 	var play: Dictionary = state.get("week").play
@@ -893,7 +894,7 @@ func _progression() -> void:
 			round_data = state.call("start_yard_round", "ball")
 			run = bot.call("run_match", round_data.plan, skill, 11 + n)
 			result = state.call("yard_ball_finish", int(round_data.id), run.call("report"))
-			var expected := 60 if result.paws == 3 else (50 if result.paws == 2 else (15 if run.hits >= 5 else 0))
+			var expected := 60 if result.paws == 3 else (100 if result.paws == 2 or run.hits >= 5 else 0)   # uma estrela já enche a barra
 			check(result.xp_gain == expected and result.level_up == (40 + expected >= 100) and state.call("yard_ball_level") == (6 if result.level_up else 5), "xp %s paws %d acertos %d: %d" % [skill, result.paws, run.hits, result.xp_gain])
 			check(result.missing == 0 if result.paws == 3 else result.missing > 0, "pontos que faltaram")
 	# Bolinhas derivadas do nível, dos selos e do mestre; save antigo com nível já vale.

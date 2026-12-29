@@ -45,6 +45,7 @@ var growth := GrowthState.new()
 var fishing := FishingState.new()
 var week := WeekState.new()
 var _yard_round: Dictionary = {}
+var _yard_pick := {}              # brincadeira -> nível da fase tocada por último (só na sessão)
 var _yard_serial := 0
 ## Refeição guardada (Deixar pronto) sendo comida: período e dia do jogo (só dentro de `_eat_stored`).
 var _forced_meal: String = ""
@@ -118,6 +119,7 @@ func reset() -> void:
 	_hunger_key = ""
 	_dev_belly_off = false
 	_yard_round.clear()
+	_yard_pick.clear()
 	_trick_lesson.clear()
 	_trick_show.clear()
 	_dev_show_open = false
@@ -1855,9 +1857,14 @@ func see_ball_skins() -> void:
 	_changed()
 
 
-func start_yard_round(kind: String) -> Dictionary:
+## `level` > 0 = uma fase do caminho (`yard_path`): precisa estar aberta. 0 = a fase escolhida por último ou a da frente.
+func start_yard_round(kind: String, level: int = 0) -> Dictionary:
 	var error := yard_error(kind)
 	if error != "": return {"error": error}
+	if level > 0:
+		error = yard_stage_error(kind, level)
+		if error != "": return {"error": error}
+		_yard_pick[kind] = level
 	if not _yard_round.is_empty(): return {"error": "Termine a brincadeira aberta."}
 	_yard_serial += 1
 	var variant_day := {"squeak": yard_open("squeak") and inventory.count("squeaky_ball") > 0}
@@ -1878,7 +1885,7 @@ func _plan_yard_ball(friend: String) -> void:
 	var balls: Dictionary = YardBall.data().balls
 	var opts := {"balls": int(balls.squeak if _yard_round.variant.squeak else balls.normal), "duo": friend,
 			"avoid": str(week.play.get("ball_scene", ""))}
-	_yard_round["level"] = yard_ball_level()
+	_yard_round["level"] = yard_stage_level("ball")
 	_yard_round["seed"] = randi() % 1000000000
 	_yard_round["plan"] = YardBall.plan(int(_yard_round.level), int(_yard_round.seed), opts)
 	_yard_round["tutorial"] = not yard_ball_tutorial_seen()
@@ -1944,6 +1951,8 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 			xp_gain = 100 - xp_before
 		elif run.done and (paws == 2 or run.hits >= int(progression.min_hits)):
 			xp_gain = int(progression.paws_xp[paws - 1])
+	var stars_before := yard_stage_stars("ball", level)
+	_note_stage_stars("ball", level, paws if paws >= 3 or (run.done and (paws == 2 or run.hits >= int(progression.min_hits))) else 0)
 	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
 	var level_coins := 0
 	if level_up:
@@ -1969,6 +1978,7 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.level_cfg(level).paws[paws - 1]) - run.score),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_ball_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
+			"stars": yard_stage_stars("ball", level), "stars_before": stars_before,
 			"new_record": run.score > previous, "brought": run.tiro_brought, "friend_brought": run.friend_brought, "throws": run.throws}, true)
 	return result
 
@@ -1984,6 +1994,147 @@ func _yard_valid(id: int, kind: String) -> bool:
 
 func _yard_seconds() -> float:
 	return Time.get_ticks_msec() / 1000.0
+
+
+# --- Caminho do quintal: fases, estrelas e porteiras (docs/plans/caminho_quintal) ---
+## Cada fase é a Bolinha ou a Chuva num nível (alternadas: Bolinha 1, Chuva 1, Bolinha 2...). As patinhas da melhor
+## partida são as estrelas da fase; 1 estrela abre a próxima; a cada `per_gate` fases há uma porteira que pede um total
+## de estrelas e guarda um baú. Números em `growth.json → week_play.path`.
+
+const PATH_KINDS: Array[String] = ["ball", "catch"]
+
+
+func yard_path_rules() -> Dictionary:
+	return yard_rules().path
+
+
+func _yard_kind_top(kind: String) -> int:
+	return ((YardBall.data() if kind == "ball" else YardRain.data()).levels as Array).size()
+
+
+func yard_stage_count() -> int:
+	return _yard_kind_top("ball") + _yard_kind_top("catch")
+
+
+## Lugar da fase no caminho (0 = a primeira); -1 se não é do caminho.
+func yard_stage_index(kind: String, level: int) -> int:
+	var at := PATH_KINDS.find(kind)
+	return -1 if at < 0 or level < 1 or level > _yard_kind_top(kind) else (level - 1) * 2 + at
+
+
+## Melhor nota da fase (0 a 3). Quem já tinha passado do nível antes do caminho existir fica com 2.
+func yard_stage_stars(kind: String, level: int) -> int:
+	var key := "%s:%d" % [kind, level]
+	var stored: Dictionary = week.play.get("path_stars", {})
+	if stored.has(key):
+		return clampi(int(stored[key]), 0, 3)
+	return 2 if level < (yard_ball_level() if kind == "ball" else yard_rain_level()) else 0
+
+
+func _note_stage_stars(kind: String, level: int, stars: int) -> void:
+	if yard_stage_index(kind, level) < 0 or stars <= yard_stage_stars(kind, level):
+		return
+	var stored: Dictionary = week.play.get("path_stars", {})
+	stored["%s:%d" % [kind, level]] = stars
+	week.play["path_stars"] = stored
+
+
+func yard_stars_total() -> int:
+	var total := 0
+	for kind: String in PATH_KINDS:
+		for level in range(1, _yard_kind_top(kind) + 1):
+			total += yard_stage_stars(kind, level)
+	return total
+
+
+func yard_gates_open() -> int:
+	return clampi(int(week.play.get("path_gates", 0)), 0, (yard_path_rules().gates as Array).size())
+
+
+## A fase `index` dá para jogar? A primeira sempre; as outras com 1 estrela na anterior e a porteira do trecho aberta.
+func yard_stage_open(index: int) -> bool:
+	if index <= 0:
+		return index == 0
+	if index >= yard_stage_count():
+		return false
+	var kind := PATH_KINDS[index % 2]
+	var level := index / 2 + 1
+	if yard_stage_stars(kind, level) > 0:
+		return true
+	var per := int(yard_path_rules().per_gate)
+	if index % per == 0 and yard_gates_open() < index / per:
+		return false
+	return yard_stage_stars(PATH_KINDS[(index - 1) % 2], (index - 1) / 2 + 1) > 0
+
+
+func yard_stage_error(kind: String, level: int) -> String:
+	var index := yard_stage_index(kind, level)
+	if index < 0: return "Essa fase não existe."
+	return "" if yard_stage_open(index) else "Ganhe uma estrela na fase anterior."
+
+
+## Nível da próxima partida sem escolha: o da fase tocada por último, senão a fase aberta mais adiante.
+func yard_stage_level(kind: String) -> int:
+	var picked := int(_yard_pick.get(kind, 0))
+	if picked > 0 and yard_stage_error(kind, picked) == "":
+		return picked
+	if (kind == "ball" and _dev_ball_open) or (kind == "catch" and _dev_rain_open):
+		return yard_ball_level() if kind == "ball" else yard_rain_level()
+	var best := 1
+	for level in range(1, _yard_kind_top(kind) + 1):
+		if yard_stage_open(yard_stage_index(kind, level)):
+			best = level
+	return best
+
+
+## O caminho inteiro para a tela: {stages [{index, kind, level, stars, open, text}], gates [{index (da porteira),
+## after (fase antes dela), need, coins, name, open, ready}], stars, max_stars, here (fase da frente),
+## next_gate (-1 = todas abertas)}.
+func yard_path() -> Dictionary:
+	var stages: Array[Dictionary] = []
+	var here := 0
+	for index in yard_stage_count():
+		var kind := PATH_KINDS[index % 2]
+		var level := index / 2 + 1
+		var cfg: Dictionary = YardBall.level_cfg(level) if kind == "ball" else YardRain.level_cfg(level)
+		var open := yard_stage_open(index)
+		if open:
+			here = index
+		stages.append({"index": index, "kind": kind, "level": level, "stars": yard_stage_stars(kind, level), "open": open, "text": str(cfg.get("text", ""))})
+	var total := yard_stars_total()
+	var gates: Array[Dictionary] = []
+	var per := int(yard_path_rules().per_gate)
+	var next_gate := -1
+	var list: Array = yard_path_rules().gates
+	for i in list.size():
+		var opened := i < yard_gates_open()
+		if not opened and next_gate < 0:
+			next_gate = i
+		gates.append({"index": i, "after": (i + 1) * per - 1, "need": int(list[i].stars), "coins": int(list[i].coins), "name": str(list[i].name),
+				"open": opened, "ready": not opened and i == yard_gates_open() and total >= int(list[i].stars)})
+	return {"stages": stages, "gates": gates, "stars": total, "max_stars": yard_stage_count() * 3, "here": here, "next_gate": next_gate}
+
+
+func open_yard_gate_error(index: int) -> String:
+	var list: Array = yard_path_rules().gates
+	if index < 0 or index >= list.size(): return "Essa porteira não existe."
+	if index < yard_gates_open(): return "Já está aberta."
+	if index > yard_gates_open(): return "Abra a porteira anterior primeiro."
+	var missing := int(list[index].stars) - yard_stars_total()
+	if missing > 0: return "Falta %d estrela." % missing if missing == 1 else "Faltam %d estrelas." % missing
+	return ""
+
+
+## Abre a porteira e entrega o baú (uma vez). Devolve {error} ou {coins}.
+func open_yard_gate(index: int) -> Dictionary:
+	var error := open_yard_gate_error(index)
+	if error != "": return {"error": error}
+	week.play["path_gates"] = index + 1
+	var prize := int(yard_path_rules().gates[index].coins)
+	_grant_automatic("yard_gate:%d" % index, {"coins": prize})
+	_count("yard_gate")
+	_changed()
+	return {"coins": prize}
 
 
 # --- Chuva de petiscos "A torre do Tiro" (motor `YardRain`, docs/plans/chuva) ---
@@ -2002,7 +2153,7 @@ func see_yard_rain_tutorial() -> void:
 
 ## Sorteia a partida da Chuva (nível atual, semente nova) e guarda na rodada: `level`, `seed`, `plan` e `tutorial`.
 func _plan_yard_rain() -> void:
-	_yard_round["level"] = yard_rain_level()
+	_yard_round["level"] = yard_stage_level("catch")
 	_yard_round["seed"] = randi() % 1000000000
 	_yard_round["plan"] = YardRain.plan(int(_yard_round.level), int(_yard_round.seed))
 	_yard_round["tutorial"] = not yard_rain_tutorial_seen()
@@ -2200,6 +2351,8 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 			xp_gain = 100 - xp_before
 		elif run.done and (paws == 2 or run.pot_items >= int(progression.min_pot)):
 			xp_gain = int(progression.paws_xp[paws - 1])
+	var stars_before := yard_stage_stars("catch", level)
+	_note_stage_stars("catch", level, paws if paws >= 3 or (run.done and (paws == 2 or run.pot_items >= int(progression.min_pot))) else 0)
 	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
 	var level_coins := 0
 	if level_up:
@@ -2222,6 +2375,7 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.level_cfg(level).paws[paws - 1]) - run.score),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_rain_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
+			"stars": yard_stage_stars("catch", level), "stars_before": stars_before,
 			"new_record": run.score > previous, "pot": run.pot_items, "deliveries": run.deliveries}, true)
 	return result
 
@@ -9420,6 +9574,7 @@ func dev_ball_ready(level: int) -> void:
 	if not BuildInfo.is_dev():
 		return
 	_dev_ball_open = true
+	_yard_pick.erase("ball")
 	week.play["ball_level"] = clampi(level, 1, (YardBall.data().levels as Array).size())
 	dog.sleeping = false
 	_changed()
@@ -9430,6 +9585,7 @@ func dev_rain_ready(level: int) -> void:
 	if not BuildInfo.is_dev():
 		return
 	_dev_rain_open = true
+	_yard_pick.erase("catch")
 	week.play["rain_level"] = clampi(level, 1, (YardRain.data().levels as Array).size())
 	dog.sleeping = false
 	_changed()
@@ -9485,6 +9641,7 @@ func dev_rain_all_skins() -> void:
 	if not BuildInfo.is_dev():
 		return
 	_dev_rain_open = true
+	_yard_pick.erase("catch")
 	week.play["rain_level"] = (YardRain.data().levels as Array).size()
 	week.play["rain_seals"] = maxi(_rain_seals(), 8)
 	week.play["rain_master"] = true
@@ -9510,6 +9667,7 @@ func dev_ball_all_skins() -> void:
 	if not BuildInfo.is_dev():
 		return
 	_dev_ball_open = true
+	_yard_pick.erase("ball")
 	week.play["ball_level"] = (YardBall.data().levels as Array).size()
 	week.play["ball_seals"] = maxi(_ball_seals(), 8)
 	week.play["ball_master"] = true
@@ -11597,6 +11755,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	_hunger_key = ""
 	_yard_round.clear()
+	_yard_pick.clear()
 	_trick_lesson.clear()
 	_trick_show.clear()
 	if data.is_empty():
