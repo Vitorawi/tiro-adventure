@@ -118,6 +118,9 @@ func _check_menu_art() -> void:
 	for skin: Variant in ball.skins:
 		var id := str(skin.id) if skin is Dictionary else str(skin)
 		needed.append("res://assets/sprites/ui/yard/ball/ball_%s.png" % id)
+	for level: Dictionary in ball.levels:  # o caminho mostra o desenho do objetivo de cada fase
+		if level.has("goal"):
+			needed.append("res://assets/sprites/ui/yard/ball/%s.png" % level.goal.icon)
 	var rain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/yard_rain.json"))
 	for skin: Variant in rain.skins:
 		var id := str(skin.id) if skin is Dictionary else str(skin)
