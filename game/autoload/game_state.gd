@@ -5184,21 +5184,18 @@ func _pay_customer_tiers(customer: String) -> void:
 
 # --- A banca do Feirante (regras puras em `MerchantRules`, números em data/merchant.json) ---------------------
 
-## O que aconteceu no último prato dado (só para a tela contar a história): prato, corações, moedas, o que acertou.
+## O que aconteceu no último prato dado (só para a tela contar a história): prato, estrelas e por quê, moedas, o que acertou.
 var merchant_result: Dictionary = {}
 
 
-## Corações, nível e o que falta para o próximo. Consulta pura.
+## Estrelas, nível e o que falta para o próximo (`MerchantRules.progress`). Consulta pura.
 func merchant_level() -> Dictionary:
-	var hearts := int(week.merchant.get("hearts", 0))
-	var level := MerchantRules.level_of(hearts)
-	var levels: Array = Database.merchant.levels
-	var from := int(levels[level].at)
-	var last := level >= levels.size() - 1
-	var to := from if last else int(levels[level + 1].at)
-	return {"level": level, "name": str(levels[level].name), "hearts": hearts, "from": from, "to": to, "last": last,
-		"left": maxi(0, to - hearts), "ratio": 1.0 if last else clampf(float(hearts - from) / float(to - from), 0.0, 1.0),
-		"next": {} if last else levels[level + 1].get("rewards", {})}
+	return MerchantRules.progress(merchant_stars())
+
+
+## Todas as estrelas que ele já deu (o primeiro jeito, em corações, valia uns três por estrela).
+func merchant_stars() -> int:
+	return int(week.merchant.get("stars", int(week.merchant.get("hearts", 0)) / 3))
 
 
 ## Os dois pedidos simples: {kind, key}. Consulta pura: sem nada guardado, os primeiros saem da semente do Tiro.
@@ -5247,21 +5244,12 @@ func merchant_shelf() -> Array[Dictionary]:
 	return shelf
 
 
-## Ingredientes que ele já provou, com o gosto dele (0, 1 ou 3); os que faltam não vêm.
+## Ingredientes que ele já provou: id -> ele adora?; os que faltam não vêm.
 func merchant_known() -> Dictionary:
 	var known := {}
 	for id: String in week.merchant.get("knows", []):
-		known[id] = MerchantRules.love(id)
+		known[id] = MerchantRules.loves(id)
 	return known
-
-
-## Quantas vezes ele provou um prato igual e o melhor prato até hoje: {item, hearts}.
-func merchant_best() -> Dictionary:
-	return week.merchant.get("best", {})
-
-
-func merchant_tasted() -> int:
-	return week.merchant.get("tasted", {}).size()
 
 
 func give_dish_error(item_id: String) -> String:
@@ -5272,7 +5260,7 @@ func give_dish_error(item_id: String) -> String:
 	return "" if inventory.count(item_id) > 0 else "Você não tem esse prato"
 
 
-## Dá um prato ao Feirante. Paga tudo de uma vez (moedas, corações, pedidos, encomenda fechada, prêmio do nível);
+## Dá um prato ao Feirante. Paga tudo de uma vez (moedas, estrelas, pedidos, encomenda fechada, prêmio do nível);
 ## `merchant_result` conta o que aconteceu, na ordem em que a tela mostra.
 func give_dish(item_id: String) -> String:
 	var reason := give_dish_error(item_id)
@@ -5280,33 +5268,38 @@ func give_dish(item_id: String) -> String:
 		return reason
 	var rules: Dictionary = Database.merchant
 	var state := _merchant_filled()
-	var before := MerchantRules.level_of(int(state.hearts))
+	var before := MerchantRules.level_of(int(state.stars))
 	var dish := dish_of_item(item_id)
 	var stars := cart_line_stars({}, item_id)
-	var note := MerchantRules.rate(dish.ingredients, stars, state.tasted.has(dish.key))
+	var repeated: bool = state.tasted.has(dish.key)
+	var reasons := MerchantRules.rate(dish.ingredients, stars, repeated)
+	var liked := MerchantRules.total(reasons)
 	var paid := roundi(float(maxi(1, sale_price(item_id))) * (1.0 + float(rules.pay_per_level) * before))
-	var hearts := int(note.hearts)
 	var met: Array[int] = []
 	for index in state.asks.size():
 		if MerchantRules.fits(state.asks[index], str(dish.type), dish.ingredients):
 			met.append(index)
-			hearts += int(rules.ask.hearts)
 			paid += int(rules.ask.coins)
+	if not met.is_empty():
+		reasons.append({"id": "ask", "text": "Era o pedido", "stars": met.size() * int(rules.stars.ask)})
 	var closed_now := _merchant_try_closed(state, dish.ingredients)
-	hearts += int(closed_now.get("hearts", 0))
+	if not closed_now.is_empty():
+		if not closed_now.opened.is_empty():
+			reasons.append({"id": "found", "text": "Abriu tampa", "stars": closed_now.opened.size() * int(rules.stars.found)})
+		if bool(closed_now.solved):
+			reasons.append({"id": "solved", "text": "Encomenda", "stars": int(closed_now.gain)})
+	var gain := MerchantRules.total(reasons)
 	paid += int(closed_now.get("coins", 0))
 	_week_touch()
 	inventory.remove(item_id, 1)
 	coins += paid
-	state.hearts = int(state.hearts) + hearts
+	state.stars = int(state.stars) + gain
 	state.tasted[dish.key] = int(state.tasted.get(dish.key, 0)) + 1
 	var learned: Array[String] = []
 	for id: String in DishRules.distinct(dish.ingredients):
 		if id not in state.knows:
 			state.knows.append(id)
 			learned.append(id)
-	if int(note.hearts) > int(state.best.get("hearts", 0)):
-		state.best = {"item": item_id, "hearts": int(note.hearts)}
 	for index in met:
 		state.recent.append("%s:%s" % [state.asks[index].kind, state.asks[index].key])
 	while state.recent.size() > int(rules.ask.keep):
@@ -5326,13 +5319,13 @@ func give_dish(item_id: String) -> String:
 		_count("merchant_closed")
 		if int(closed_now.stars) >= 3:
 			_count("cart_special_3stars")
-	var after := MerchantRules.level_of(int(state.hearts))
+	var after := MerchantRules.level_of(int(state.stars))
 	var prizes: Array[Dictionary] = []
 	for level in range(before + 1, after + 1):
 		var rewards: Dictionary = rules.levels[level].get("rewards", {})
 		_grant_automatic("merchant:%d" % level, rewards)
-		prizes.append({"level": level, "name": str(rules.levels[level].name), "rewards": rewards})
-	var goal := after + 1 - int(progress.stat("merchant_level"))  # nível como a pessoa lê: 1 a 5
+		prizes.append({"level": level, "rewards": rewards})
+	var goal := after + 1 - int(progress.stat("merchant_level"))  # nível como a pessoa lê: 1 a 10
 	if goal > 0:
 		_count("merchant_level", goal)
 	# Novos pedidos no lugar dos atendidos, já com o que abriu agora.
@@ -5342,8 +5335,8 @@ func give_dish(item_id: String) -> String:
 		var last: Variant = kept.pop_back()
 		kept.insert(mini(index, kept.size()), last)
 	week.merchant = fresh
-	merchant_result = {"item": item_id, "stars": stars, "hearts": hearts, "coins": paid, "note": note, "met": met, "closed": closed_now,
-		"learned": learned, "levels": prizes, "line": MerchantRules.line_for(int(note.hearts), not bool(note["new"]))}
+	merchant_result = {"item": item_id, "stars": stars, "gain": gain, "coins": paid, "reasons": reasons, "met": met, "closed": closed_now,
+		"learned": learned, "levels": prizes, "line": MerchantRules.line_for(liked, repeated)}
 	_changed()
 	return ""
 
@@ -5375,12 +5368,12 @@ func _merchant_try_closed(state: Dictionary, ingredients: Array) -> Dictionary:
 			missed.append(id)
 	closed.tries = int(closed.tries) + 1
 	var result := {"opened": opened, "missed": missed, "solved": together, "client": str(closed.client), "items": closed.items.duplicate(),
-		"hearts": opened.size() * int(rules.found), "coins": 0, "stars": 0, "hint": -1}
+		"gain": 0, "coins": 0, "stars": 0, "hint": -1}
 	if together:
 		var stars := MerchantRules.closed_stars(int(closed.tries), closed.items.size())
 		result.stars = stars
 		var prize := MerchantRules.closed_prize(stars, bool(closed.get("easy", false)))
-		result.hearts = int(result.hearts) + int(prize.hearts)
+		result.gain = int(prize.stars)
 		result.coins = int(prize.coins)
 		state.done = int(state.done) + 1
 		state.closed = {}
@@ -5396,11 +5389,13 @@ func _merchant_try_closed(state: Dictionary, ingredients: Array) -> Dictionary:
 ## O estado guardado, completo: faltando pedido ou encomenda fechada, sorteia (sempre igual para o mesmo momento do save).
 func _merchant_filled() -> Dictionary:
 	var state: Dictionary = week.merchant.duplicate(true)
-	for field: String in ["hearts", "done", "drawn"]:
+	state.stars = merchant_stars()
+	state.erase("hearts")
+	for field: String in ["done", "drawn"]:
 		state[field] = int(state.get(field, 0))
 	for field: String in ["asks", "recent", "knows", "used"]:
 		if not state.get(field) is Array: state[field] = []
-	for field: String in ["tasted", "best", "closed"]:
+	for field: String in ["tasted", "closed"]:
 		if not state.get(field) is Dictionary: state[field] = {}
 	var first := progress.stat("cart_delivery") <= 0
 	var need_closed: bool = state.closed.is_empty() and not first
@@ -5500,7 +5495,7 @@ func _merchant_draw_ask(state: Dictionary, pantry: Dictionary) -> Dictionary:
 ## Uma encomenda fechada que a pessoa consegue fazer: a próxima da lista, ou uma combinação possível.
 func _merchant_draw_closed(state: Dictionary, pantry: Dictionary) -> Dictionary:
 	var rules: Dictionary = Database.merchant.closed
-	var level := MerchantRules.level_of(int(state.hearts))
+	var level := MerchantRules.level_of(int(state.stars))
 	var rng := _merchant_rng(state)
 	var items: Array = []
 	if bool(pantry.free):

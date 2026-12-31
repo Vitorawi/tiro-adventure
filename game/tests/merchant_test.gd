@@ -1,5 +1,5 @@
 extends SceneTree
-## A banca do Feirante: pedidos simples, encomenda fechada, corações, níveis, moedas e o save.
+## A banca do Feirante: pedidos simples, encomenda fechada, estrelas, níveis, moedas e o save.
 ## `--sim` joga muitas partidas inteiras e imprime o ritmo (quantos pratos por nível e por encomenda).
 
 const DISHES := {
@@ -91,7 +91,7 @@ func _first_request() -> void:
 	check(shelf.size() == 1 and 0 in shelf[0].asks, "a prateleira mostra o que ele pediu")
 	var result := give("vegetable_soup")
 	check(state.inventory.count("vegetable_soup") == 0 and state.coins == before + int(result.coins) and result.coins >= 28, "paga na hora, nunca menos que a venda")
-	check(0 in result.met and result.hearts >= 4, "pedido atendido")
+	check(0 in result.met and result.gain >= 4, "pedido atendido")
 	check(state.progress.stat("cart_delivery") >= 1, "a história anda")
 	check(state.call("merchant_asks").size() == 2, "chega outro pedido no lugar")
 	check(state.call("merchant_asks")[0] != asks[0], "o pedido novo é diferente")
@@ -104,7 +104,7 @@ func _first_request() -> void:
 func _closed() -> void:
 	open_at(9)
 	check(state.call("invent_open"), "Inventar aberto no 9")
-	state.week.merchant = {"hearts": 40, "asks": [{"kind": "ing", "key": "milho"}, {"kind": "group", "key": "doce"}],
+	state.week.merchant = {"stars": 15, "asks": [{"kind": "ing", "key": "milho"}, {"kind": "group", "key": "doce"}],
 		"closed": {"client": "nina", "items": ["ovo", "banana"], "open": [], "misses": [], "tries": 0, "hints": ["ovo"]}}
 	state.progress.stats["cart_delivery"] = 3
 	var specials := int(state.progress.stat("cart_special"))
@@ -124,39 +124,47 @@ func _closed() -> void:
 	# Repetido vale menos do que novo.
 	var first := give(cook("papinha", ["batata", "abobrinha"]))
 	var again := give(cook("papinha", ["batata", "abobrinha"]))
-	check(int(again.note.hearts) < int(first.note.hearts), "repetido vale menos")
+	check(int(again.gain) < int(first.gain), "repetido vale menos")
 	# Junto (3 estrelas) vale mais.
-	check(rules().call("rate", ["ovo", "batata"], 3, false).hearts > rules().call("rate", ["ovo", "batata"], 1, false).hearts, "feito junto vale mais")
+	check(total(["ovo", "batata"], 3) == total(["ovo", "batata"], 1) + 1, "feito junto vale uma estrela a mais")
+
+
+func total(items: Array, quality: int) -> int:
+	return rules().call("total", rules().call("rate", items, quality, false))
 
 
 func _levels() -> void:
 	open_at(9)
 	state.progress.stats["cart_delivery"] = 3
-	state.week.merchant = {"hearts": 29}
+	state.week.merchant = {"stars": 9}
 	var coins := int(state.coins)
 	var eggs := int(state.inventory.count("potato"))
 	var result := give(cook("papinha", ["batata", "ovo"]))
+	check(int(result.gain) == int(rules().call("total", result.reasons)) and state.call("merchant_stars") == 9 + int(result.gain), "as estrelas de cada motivo somam o total")
 	check(result.levels.size() == 1 and state.call("merchant_level").level == 1, "subiu de nível")
 	check(state.coins == coins + int(result.coins) + int(result.levels[0].rewards.coins), "prêmio do nível pago uma vez")
 	check(state.inventory.count("potato") == eggs + 3 or not state.economy.pending.is_empty(), "ingredientes do nível")
 	check(state.progress.stat("merchant_level") == 2, "contador do nível como se lê: 2")
-	state.week.merchant.hearts = 29
+	state.week.merchant = {"hearts": 60}
+	var info: Dictionary = state.call("merchant_level")
+	check(info.stars == 20 and info.level == 2 and info.have == 0 and info.need == 20, "corações do primeiro jeito viram estrelas")
+	state.week.merchant = {"stars": 9}
 	coins = int(state.coins)
 	result = give(cook("papinha", ["batata", "ovo", "milho"]))
 	check(state.coins == coins + int(result.coins), "o mesmo prêmio não sai de novo")
-	state.week.merchant.hearts = 5000
-	check(state.call("merchant_level").last and state.call("merchant_level").ratio == 1.0, "no fim a barra fica cheia")
+	state.week.merchant.stars = 5000
+	check(state.call("merchant_level").last and state.call("merchant_level").level == 9, "no fim é o nível 10")
 
 
 func _save() -> void:
 	var data: Dictionary = state.week.to_dict()
 	var copy: RefCounted = load("res://scripts/state/week_state.gd").new()
 	copy.call("from_dict", JSON.parse_string(JSON.stringify(data)))
-	check(int(copy.merchant.hearts) == 5000, "o save guarda a banca")
+	check(int(copy.merchant.stars) == 5000, "o save guarda a banca")
 	data.erase("merchant")
 	copy.call("from_dict", data)
 	check(copy.merchant.is_empty(), "save antigo começa do zero")
-	state.week.merchant = {"asks": "estragado", "hearts": 7}
+	state.week.merchant = {"asks": "estragado", "stars": 7}
 	check(state.call("merchant_asks").size() == 2, "save estragado não trava a banca")
 
 
@@ -180,7 +188,7 @@ func _wood() -> void:
 ## Um jogador que dá pratos sem pensar muito: usa o que já sabe da encomenda e varia o resto.
 func _sim() -> void:
 	for chapter: int in [4, 6, 8, 11, 16]:
-		var made := [0, 0, 0, 0]
+		var made := [0, 0, 0, 0, 0, 0, 0, 0, 0]
 		var solved: Array[int] = []
 		var stars := [0, 0, 0, 0]
 		var coins := 0
@@ -210,7 +218,7 @@ func _sim() -> void:
 				for level in range(before, after):
 					made[level] += step + 1
 			coins += int(state.coins) - start
-		print("cap %d  pratos até os níveis 2..5: %s  encomendas por partida %.1f estrelas %s  moedas/prato %.1f  sem encomenda %d" % [
+		print("cap %d  pratos até os níveis 2..10: %s  encomendas por partida %.1f estrelas %s  moedas/prato %.1f  sem encomenda %d" % [
 			chapter, made.map(func(sum: int) -> String: return "%.1f" % (sum / 20.0)), (stars[1] + stars[2] + stars[3]) / 20.0, stars, float(coins) / total, fails])
 
 

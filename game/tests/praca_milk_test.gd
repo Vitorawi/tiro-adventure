@@ -215,7 +215,7 @@ func _friends() -> void:
 func _cart() -> void:
 	_progress().claimed_quests["farm_milk"] = true
 	_inv().get("counts").clear()
-	state.get("week").merchant = {"hearts": 0, "asks": [{"kind": "ing", "key": "leite"}, {"kind": "ing", "key": "peixe_grande"}]}
+	state.get("week").merchant = {"stars": 0, "asks": [{"kind": "ing", "key": "leite"}, {"kind": "ing", "key": "peixe_grande"}]}
 	_inv().call("add", "dish_petisco_banana+leite_1", 1)
 	var coins := int(state.get("coins"))
 	check(str(state.call("give_dish", "dish_petisco_banana+leite_1")) == "", "dá o picolé: " + str(state.call("give_dish_error", "dish_petisco_banana+leite_1")))

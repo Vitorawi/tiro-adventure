@@ -760,7 +760,7 @@
   "bloblo_special": {
     "npc": "bloblo",
     "name": "Orgulho da vovó",
-    "dialogue": "Acerte uma encomenda surpresa em poucos pratos: três estrelas deixam a vovó orgulhosa!",
+    "dialogue": "Acerte uma encomenda surpresa em poucos pratos e me deixa orgulhosa!",
     "bye": "Que orgulho, meu bem!",
     "goals": [
       {
@@ -768,7 +768,7 @@
         "key": "cart_special_3stars",
         "target": 1,
         "fresh": true,
-        "label": "Encomenda de 3 estrelas"
+        "label": "Acertar em poucos pratos"
       }
     ],
     "rewards": {

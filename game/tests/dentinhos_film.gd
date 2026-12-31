@@ -80,7 +80,7 @@ func _scene(id: String, text: String, seconds: float) -> void:
 		var dish: String = load("res://scripts/state/dish_rules.gd").call("make_id", "petisco", ["ovo", "banana"], 1)
 		state.inventory.from_dict({dish: 1})
 		state.progress.stats["cart_delivery"] = 9
-		state.week.merchant = {"hearts": 20, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
+		state.week.merchant = {"stars": 7, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
 			"known": ["cenoura", "batata", "banana"], "closed": {"client": "nina", "items": ["ovo", "banana"], "open": [],
 			"misses": ["cenoura"], "tries": 1, "hints": ["ovo"]}}
 	state.dev_week_hour(9)

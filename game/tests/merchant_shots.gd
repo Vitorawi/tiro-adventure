@@ -14,7 +14,7 @@ func dish(type_id: String, items: Array, stars := 1) -> String:
 
 
 ## Capítulo 9, terceiro nível quase cheio e uma encomenda da Nina com uma tampa já aberta.
-func middle(hearts: int = 92) -> void:
+func middle(stars: int = 35) -> void:
 	state.call("dev_week_goto", 10)
 	state.call("dev_content_day", 10)
 	var quests: Dictionary = db.get("quests")
@@ -26,7 +26,7 @@ func middle(hearts: int = 92) -> void:
 	state.get("progress").stats["cart_delivery"] = 9
 	state.get("inventory").call("from_dict", {})
 	state.set("coins", 120)
-	state.get("week").set("merchant", {"hearts": hearts, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
+	state.get("week").set("merchant", {"stars": stars, "asks": [{"kind": "ing", "key": "batata"}, {"kind": "group", "key": "doce"}],
 		"known": ["cenoura", "batata", "banana", "maca"], "closed": {"client": "nina", "items": ["ovo", "banana"], "open": [], "misses": ["cenoura"], "tries": 1, "hints": ["ovo"]}})
 	dish("papinha", ["batata", "ovo"], 3)
 	dish("petisco", ["maca", "cenoura"])
@@ -89,7 +89,7 @@ func _photos() -> void:
 		await wait(0.7)
 		await pic("b2_escolhido")
 		(find("MerchantBoard") as Control).call("_on_dish", "dish_papinha_batata+ovo_3")
-		for i in 10:
+		for i in 17:
 			await wait(0.62)
 			await pic("b3_dando_%02d" % i, false)
 		await wait(4.0)
@@ -97,7 +97,7 @@ func _photos() -> void:
 		(find("MerchantBoard") as Control).call("_choose", _petisco)
 		await wait(0.4)
 		(find("MerchantBoard") as Control).call("_on_dish", _petisco)
-		for i in 14:
+		for i in 20:
 			await wait(0.62)
 			await pic("b5_acertou_%02d" % i, false)
 		await wait(4.0)
@@ -138,7 +138,7 @@ func _pull(node_name: String) -> void:
 ## A volta inteira: ver o pedido na banca, dar um prato, abrir a tampa, ir cozinhar o que falta, voltar e acertar a encomenda.
 ## `--fixed-fps 30 --video --only=volta`.
 func _video() -> void:
-	middle(76)
+	middle(36)
 	for id: String in ["stove", "fridge"]:
 		state.call("dev_grant_upgrade", id)
 	state.get("inventory").call("from_dict", {})
@@ -151,7 +151,7 @@ func _video() -> void:
 	await super()
 	await wait(1.6)
 	await _tap("Dish_dish_papinha_batata+ovo_1", 1.2)
-	await _tap("DeliverOrder", 6.4)
+	await _tap("DeliverOrder", 13.0)
 	await _tap("Dish_cook", 3.2)
 	var cook := (load("res://scripts/ui/cook_panel.gd") as Script).call("current") as Control
 	if cook == null:
@@ -175,5 +175,5 @@ func _video() -> void:
 	cart()
 	await wait(2.2)
 	await _tap("Dish_dish_petisco_ovo+banana_1", 1.0)
-	await _tap("DeliverOrder", 9.5)
+	await _tap("DeliverOrder", 13.0)
 	await _tap("NotebookTab_levels", 3.0)

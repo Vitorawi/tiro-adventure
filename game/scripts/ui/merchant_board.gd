@@ -9,12 +9,14 @@ const SOFT := MarketStall.SOFT
 const CREAM := MarketStall.CREAM
 const GREEN_INK := MarketStall.GREEN_INK
 const HEART := Color("d3423a")
-const STRIP := Rect2(12, 6, 336, 46)
-const CLOSED := Rect2(12, 59, 336, 134)
-const ASKS := Rect2(12, 200, 336, 54)
-const SHELF_Y := 260.0
-const BAR := Rect2(52, 26, 176, 11)
-const TALL := 412.0
+const GOLD_INK := Color("b8690a")
+const STRIP := Rect2(12, 6, 336, 68)
+const CLOSED := Rect2(12, 81, 336, 134)
+const ASKS := Rect2(12, 222, 336, 54)
+const SHELF_Y := 282.0
+const SLOTS := Rect2(62, 25, 204, 38)  # as estrelas do nível, dez por fileira
+const TALL := 434.0
+const REASON_MS := 180.0
 const CLIENT_NAMES := {"bloblo": "a vovó", "nina": "a Nina", "lais": "a Laís"}
 
 var stall: MarketStall
@@ -24,9 +26,10 @@ var dancing := false
 
 var _anim := HomeAnim.new()
 var _strip := Control.new()
-var _fill: Panel
-var _strip_name: Label
+var _slots: Array[TextureRect] = []
+var _slot_box := Control.new()
 var _strip_left: Label
+var _total: Label  # todas as estrelas que ele já deu
 var _medal: Label
 var _prize := Control.new()
 var _body := Control.new()
@@ -36,7 +39,7 @@ var _shelf_name: Label
 var _lids: Array[Control] = []
 var _asks: Array[Control] = []
 var _misses := Control.new()
-var _hearts := 0
+var _stars := 0  # as que a faixa mostra agora (na dança, sobem uma a uma)
 var _run := 0  # cada dança tem o seu número: cortar é só passar para o próximo
 
 
@@ -81,8 +84,7 @@ func layout() -> void:
 func refresh(fresh: bool = false) -> void:
 	if dancing:
 		return
-	_hearts = int(GameState.merchant_level().hearts)
-	_dress_strip(GameState.merchant_level())
+	_dress_strip(GameState.merchant_stars())
 	for old: Node in _body.get_children():
 		_body.remove_child(old)
 		old.queue_free()
@@ -136,7 +138,7 @@ func show_dish(id: String) -> void:
 ## A primeira fala: as pistas da encomenda, ou o convite.
 func opening_line() -> String:
 	if page == "levels":
-		return "Cada prato que me traz enche a barra!"
+		return "Cada prato que eu provo te dá estrelas!"
 	var lines: Dictionary = Database.merchant.lines
 	if GameState.merchant_shelf().is_empty():
 		return str(lines.empty)
@@ -155,17 +157,18 @@ func _build_strip() -> void:
 	_strip.pivot_offset = STRIP.size / 2.0
 	var sheet := MarketStall.paper(_strip, "Paper")
 	_fit_low(sheet, STRIP.size)
-	var disc := HomeUi.patch(_strip, Rect2(8, 5, 36, 36), Color("e9a126"), 18)
+	HomeUi.text(_strip, "Nível", Rect2(6, 4, 50, 16), 13, SOFT, INK, 0, "LevelWord")
+	var disc := HomeUi.patch(_strip, Rect2(10, 20, 42, 42), Color("e9a126"), 21)
 	disc.name = "Medal"
-	disc.add_theme_stylebox_override("panel", SeedBox._pill(Color("f2b63c"), 18, Color("9a5a12"), 2))
-	_medal = HomeUi.text(disc, "1", Rect2(0, 0, 36, 34), 20, Color.WHITE, Color("7a3f08"), 5, "LevelNumber")
-	_strip_name = HomeUi.text(_strip, "", Rect2(52, 4, 110, 20), 15, INK, INK, 0, "LevelName")
-	_strip_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_strip_left = HomeUi.text(_strip, "", Rect2(150, 5, 78, 18), 13, HEART, INK, 0, "LevelLeft")
+	disc.pivot_offset = disc.size / 2.0
+	disc.add_theme_stylebox_override("panel", SeedBox._pill(Color("f2b63c"), 21, Color("9a5a12"), 2))
+	_medal = HomeUi.text(disc, "1", Rect2(0, 0, 42, 40), 24, Color.WHITE, Color("7a3f08"), 6, "LevelNumber")
+	SeedBox.pic(_strip, MarketStall.art("star_on.png"), Rect2(SLOTS.position.x, 3, 22, 22), "TotalIcon")
+	_total = HomeUi.text(_strip, "", Rect2(SLOTS.position.x + 23.0, 4, 36, 20), 17, GOLD_INK, INK, 0, "TotalNow")
+	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_strip_left = HomeUi.text(_strip, "", Rect2(SLOTS.position.x + 56.0, 4, SLOTS.size.x - 60.0, 20), 14, INK, INK, 0, "LevelLeft")
 	_strip_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	HomeUi.patch(_strip, BAR, Color("dcc19a"), 6).name = "Trough"
-	_fill = HomeUi.patch(_strip, BAR, Color("e8564b"), 6)
-	_fill.name = "HeartBar"
+	_put(_slot_box, _strip, "StarSlots")
 	_put(_prize, _strip, "NextPrize")
 	var tap := BagUi.plain_button(func() -> void:
 		if not dancing: stall.set_mode("levels" if page == "orders" else "orders"))
@@ -175,23 +178,48 @@ func _build_strip() -> void:
 	_strip.add_child(tap)
 
 
-func _dress_strip(info: Dictionary) -> void:
+## A faixa com essas estrelas: um lugar por estrela do nível, aceso para cada uma já ganha.
+func _dress_strip(stars: int) -> void:
+	_stars = stars
+	var info := MerchantRules.progress(stars)
 	_medal.text = str(int(info.level) + 1)
-	_strip_name.text = str(info.name)
-	_strip_left.text = "" if bool(info.last) else "faltam %d" % int(info.left)
-	_fill.size.x = maxf(11.0, BAR.size.x * float(info.ratio))
-	for old: Node in _prize.get_children():
-		_prize.remove_child(old)
-		old.queue_free()
+	_total.text = str(stars)
+	_strip_left.text = _left_text(info)
+	for box: Control in [_slot_box, _prize]:
+		for old: Node in box.get_children():
+			box.remove_child(old)
+			old.queue_free()
+	_slots.clear()
+	var need := int(info.need)
+	var px := 23.0 if need <= 10 else 18.5
+	for i in need:
+		var at := SLOTS.position + Vector2((i % 10) * SLOTS.size.x / 10.0 + (SLOTS.size.x / 10.0 - px) / 2.0, 6.0 if need <= 10 else (i / 10) * 19.0)
+		var slot := SeedBox.pic(_slot_box, null, Rect2(at, Vector2(px, px)), "Slot_%d" % i)
+		slot.pivot_offset = slot.size / 2.0
+		_slots.append(slot)
+		_light(i, i < int(info.have))
 	if bool(info.last):
-		HomeUi.text(_prize, "Você é mestre!", Rect2(236, 6, 92, 32), 13, SOFT, INK, 0, "Text")
+		for i in 10:
+			SeedBox.pic(_prize, MarketStall.art("star_on.png"), Rect2(62.0 + i * 26.0, 30, 25, 25), "Star_%d" % i)
 		return
+	# O presente do próximo nível, no fim da fileira.
 	var icons := _reward_list(info.next)
-	HomeUi.text(_prize, "Ganha", Rect2(236, 3, 92, 16), 12, SOFT, INK, 0, "Text")
-	var wide := 30.0
-	var left := 282.0 - icons.size() * wide / 2.0
+	HomeUi.text(_prize, "Ganha", Rect2(268, 4, 62, 18), 13, SOFT, INK, 0, "Text")
+	var px_gift := 28.0 if icons.size() < 3 else 24.0
 	for i in icons.size():
-		SeedBox.pic(_prize, icons[i].icon, Rect2(left + i * wide + 3.0, 18, 24, 24), "Prize_%d" % i)
+		var spot := Vector2(299.0 - icons.size() * 15.0 + i * 30.0 + (30.0 - px_gift) / 2.0, 29) if icons.size() < 3 else Vector2([272.0, 302.0, 287.0][i], [20.0, 20.0, 41.0][i])
+		SeedBox.pic(_prize, icons[i].icon, Rect2(spot, Vector2(px_gift, px_gift)), "Prize_%d" % i)
+
+
+static func _left_text(info: Dictionary) -> String:
+	if bool(info.last):
+		return "Nível máximo!"
+	return "%s %d para o nível %d" % ["falta" if int(info.left) == 1 else "faltam", int(info.left), int(info.level) + 2]
+
+
+func _light(index: int, on: bool) -> void:
+	_slots[index].texture = MarketStall.art("star_on.png" if on else "star_off.png")
+	_slots[index].modulate.a = 1.0 if on else 0.7
 
 
 ## [{icon, text}] de um prêmio: moedas primeiro.
@@ -256,14 +284,14 @@ func _closed_card() -> void:
 	var left := 84.0 + (186.0 - count * wide) / 2.0
 	for i in count:
 		_lids.append(_lid(card, data.lids[i], Rect2(left + i * wide, 26, wide, 78), i))
-	var stars := _put(Control.new(), card, "Stars")
-	for i in 3:
-		SeedBox.pic(stars, MarketStall.art("star_on.png" if i < int(data.stars) else "star_off.png"), Rect2(272 + i * 18.0, 28.0 + (4.0 if i != 1 else 0.0), 20, 20), "Star_%d" % i)
-	SeedBox.pic(card, QuestArt.icon("heart"), Rect2(273, 54, 20, 20), "Heart")
-	var gain := HomeUi.text(card, "+%d" % int(data.prize.hearts), Rect2(294, 53, 34, 21), 17, HEART, INK, 0, "PrizeHearts")
-	gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	SeedBox.pic(card, QuestArt.icon("coin"), Rect2(274, 77, 18, 18), "Coin")
-	var coins := HomeUi.text(card, "+%d" % int(data.prize.coins), Rect2(294, 75, 34, 21), 15, INK, INK, 0, "PrizeCoins")
+	var worth := _put(Control.new(), card, "Worth")
+	worth.position = Vector2(270, 24)
+	worth.size = Vector2(58, 52)
+	worth.pivot_offset = worth.size / 2.0
+	SeedBox.pic(worth, MarketStall.art("star_on.png"), Rect2(4, 0, 50, 50), "Star")
+	HomeUi.text(worth, "+%d" % int(data.prize.stars), Rect2(0, 10, 58, 32), 22, Color.WHITE, Color("8a4a05"), 7, "PrizeStars")
+	SeedBox.pic(card, QuestArt.icon("coin"), Rect2(275, 80, 18, 18), "Coin")
+	var coins := HomeUi.text(card, "+%d" % int(data.prize.coins), Rect2(295, 78, 34, 21), 15, INK, INK, 0, "PrizeCoins")
 	coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_button(card, func() -> void: _on_closed(data), "ClosedTap")
 	_put(_misses, card, "Misses")
@@ -290,7 +318,7 @@ func _dress_misses(ids: Array) -> void:
 		_misses.remove_child(old)
 		old.queue_free()
 	if ids.is_empty():
-		var tip := HomeUi.text(_misses, "Acertou um ingrediente, a tampa abre!", Rect2(0, 0, 308, 22), 13, SOFT, INK, 0, "Tip")
+		var tip := HomeUi.text(_misses, "Quanto antes acertar, mais estrelas!", Rect2(0, 0, 308, 22), 13, SOFT, INK, 0, "Tip")
 		HomeText.fit(tip, tip.text, 308.0, [13, 12] as Array[int], 1)
 		return
 	var label := HomeUi.text(_misses, "Não tem", Rect2(0, 1, 60, 22), 13, SOFT, INK, 0, "Label")
@@ -388,12 +416,12 @@ func _dress_ask(card: Control, ask: Dictionary, narrow: bool) -> void:
 	var two := int(words.lines) > 1
 	label.position.y = 3.0 if two else 7.0
 	label.size.y = 30.0 if two else 20.0
-	_gain(card, "heart", "+%d" % int(Database.merchant.ask.hearts), Vector2(left + (card.size.x - left - 6.0) / 2.0 - 20.0, 31))
+	_gain(card, "star", "+%d" % int(Database.merchant.stars.ask), Vector2(left + (card.size.x - left - 6.0) / 2.0 - 20.0, 31))
 
 
 func _gain(host: Control, icon: String, text: String, at: Vector2) -> void:
-	SeedBox.pic(host, QuestArt.icon(icon), Rect2(at + Vector2(0, 1), Vector2(16, 16)), "GainIcon")
-	var label := HomeUi.text(host, text, Rect2(at + Vector2(18, -1), Vector2(30, 18)), 14, HEART if icon == "heart" else INK, INK, 0, "Gain")
+	SeedBox.pic(host, MarketStall.art("star_on.png") if icon == "star" else QuestArt.icon(icon), Rect2(at + Vector2(-2, 0), Vector2(19, 19)), "GainIcon")
+	var label := HomeUi.text(host, text, Rect2(at + Vector2(18, -1), Vector2(30, 18)), 14, GOLD_INK if icon == "star" else INK, INK, 0, "Gain")
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
@@ -472,7 +500,7 @@ func _fill_shelf(fresh: bool) -> void:
 			parts.append(ingredient_art(id))
 		var chosen := str(dish.item) == picked
 		list.append({"id": str(dish.item), "icon": MarketStall.item_art(str(dish.item)), "name": "" if chosen else _short_name(dish), "parts": parts, "give": chosen,
-			"selected": chosen, "count": "×%d" % int(dish.qty) if int(dish.qty) > 1 else "", "seal": "Pediu" if not dish.asks.is_empty() else ""})
+			"selected": chosen, "count": "×%d" % int(dish.qty) if int(dish.qty) > 1 else "", "seal": "Pediu" if not dish.asks.is_empty() else ("Novo" if dish["new"] else "")})
 	list.append({"id": "cook", "icon": load("res://assets/sprites/ui/kitchen/tab_cook.png"), "name": "Cozinhar", "note": "outro prato" if not list.is_empty() else "um prato"})
 	_shelf_name.text = "Seus pratos prontos" if not shelf.is_empty() else "Nenhum prato pronto ainda"
 	_pager.fill(list, fresh)
@@ -592,58 +620,87 @@ func _dance(result: Dictionary, from: Vector2, hud: Hud, coins: int) -> void:
 	if eaten != null: eaten.modulate.a = 0.35
 	fx.fly(MarketStall.item_art(str(result.item)), _to_stage(from), mouth, 74.0, 520.0, 60.0, func() -> void: stall._cheer(true))
 	stall._say("Deixa eu provar...")
-	# 1. O que ele achou de cada coisa.
 	var clock := 760.0
-	_later(clock, func() -> void: _verdict(result, true))
-	var parts: int = result.note.parts.size() + _bonuses(result).size()
-	clock += 260.0 + parts * 210.0
 	_later(clock, func() -> void:
 		stall._say(str(result.line))
-		stall._cheer(int(result.note.hearts) >= 6))
+		stall._cheer(MerchantRules.total(result.reasons) >= 3))
 	clock += 500.0
-	# 2. Os pedidos que ele fez.
+	# 1. Os pedidos que ele fez.
 	for order in result.met.size():
 		var index := int(result.met[order])
 		_later(clock, func() -> void:
 			if index < _asks.size():
 				(_asks[index].get_node("Paper") as NinePatchRect).texture = MarketStall.art("paper_gold.png")
 				_pop(_asks[index])
-				var middle := _to_stage(_spot_of(_asks[index]) + _asks[index].size / 2.0)
-				fx.stamp(middle, 44.0, order, false)
-				fx.hearts(3, middle, 40.0)
+				var middle := _to_stage(_spot_of(_asks[index]) + Vector2(27, _asks[index].size.y / 2.0))
+				fx.stamp(middle, 42.0, order, false)
 				Haptics.tap())
 		clock += 520.0
-	# 3. A encomenda fechada.
+	# 2. A encomenda fechada.
 	clock = _dance_closed(result, clock, fx)
-	# 4. Corações na barra, moedas na conta.
+	# 3. Por que ganhou, uma linha por vez, e o total.
+	_later(clock, func() -> void: _verdict(result, true))
+	clock += 500.0 + result.reasons.size() * REASON_MS
+	# 4. As estrelas voam uma a uma para os lugares delas; moedas na conta.
 	_later(clock, func() -> void:
-		var bar := _to_stage(STRIP.position + BAR.get_center())
-		for i in mini(6, int(result.hearts)):
-			fx.fly(QuestArt.icon("heart"), _to_stage(Vector2(290, SHELF_Y + 40.0)), bar, 24.0, 520.0, 40.0, Callable(), i * 60.0)
 		if hud != null and is_instance_valid(hud):
 			fx.coins(coins, stall._global(stall._hand()), hud.coins_target(), 1.0, hud.release_coins, hud.flash_coins))
-	clock += 520.0
-	_later(clock, func() -> void: _fill_bar(result))
-	clock += 700.0 * (1 + result.levels.size())
+	clock = _dance_stars(int(result.gain), clock, fx)
 	if not result.levels.is_empty():
-		_later(clock - 500.0, func() -> void: _level_up(result.levels[-1]))
+		_later(clock, func() -> void: _level_up(result.levels))
 		clock += 2300.0
-	_later(clock + 900.0, skip)
+	_later(clock + 500.0, skip)
 
 
-func _bonuses(result: Dictionary) -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	if str(result.note.duo) != "":
-		list.append({"text": "Combina!", "hearts": int(Database.merchant.duo)})
-	if bool(result.note["new"]):
-		list.append({"text": "Novo!", "hearts": int(Database.merchant["new"])})
-	var stars := int(Database.merchant.stars[clampi(int(result.stars), 1, 3)])
-	if stars > 0:
-		list.append({"text": "Junto!", "hearts": stars})
-	return list
+## Cada estrela sai do total, voa e acende o próximo lugar. Encheu: o número do nível troca e a fileira recomeça.
+func _dance_stars(gain: int, clock: float, fx: MissionFx) -> float:
+	var step := clampf(1500.0 / maxi(1, gain), 110.0, 230.0)
+	var count := _stars
+	for n in gain:
+		var before := MerchantRules.progress(count)
+		count += 1
+		var target := count
+		if bool(before.last):
+			_later(clock, func() -> void: _dress_strip(target))
+			continue
+		_later(clock, _send_star.bind(int(before.have), target, fx))
+		clock += step
+		if int(before.left) == 1:
+			clock += 480.0
+			_later(clock, _next_level.bind(target, fx))
+			clock += 700.0
+	return clock + 700.0
 
 
-## A plaquinha do que ele achou, no lugar da prateleira: um ingrediente por vez com os corações dele, e o total.
+func _send_star(index: int, target: int, fx: MissionFx) -> void:
+	var slot := _slots[index]
+	fx.fly(MarketStall.art("star_on.png"), _to_stage(Vector2(303, SHELF_Y + 70.0)), _to_stage(_spot_of(slot) + slot.size / 2.0), 30.0, 420.0, 34.0, func() -> void:
+		if not dancing or index >= _slots.size():
+			return
+		_stars = target
+		_total.text = str(target)
+		_light(index, true)
+		_pop_big(_slots[index])
+		_strip_left.text = _left_text(MerchantRules.progress(target)) if index < _slots.size() - 1 else "Subiu de nível!"
+		Haptics.tap())
+
+
+func _next_level(target: int, fx: MissionFx) -> void:
+	_dress_strip(target)
+	_strip_left.text = "Subiu de nível!"
+	var medal := _medal.get_parent() as Control
+	_pop_big(medal)
+	fx.sparks(_to_stage(_spot_of(medal) + medal.size / 2.0), 12, 60.0)
+	Haptics.success()
+	_later(640.0, func() -> void: _strip_left.text = _left_text(MerchantRules.progress(_stars)))
+
+
+func _pop_big(node: Control) -> void:
+	_move(node, "pop", 320, func(piece: Control, p: float) -> void:
+		piece.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.35, 1.0], [0.6, 1.5, 1.0], p)), HomeAnim.EASE_OUT)
+
+
+## Por que ele deu essas estrelas, no lugar da prateleira: uma plaquinha por motivo, e o total na estrela grande.
 func _verdict(result: Dictionary, animate: bool) -> void:
 	for old: Node in _show.get_children():
 		_show.remove_child(old)
@@ -653,39 +710,36 @@ func _verdict(result: Dictionary, animate: bool) -> void:
 	var card := _card(_show, Rect2(12, SHELF_Y + 2.0, 336, 138), "VerdictCard")
 	if animate:
 		_move(card, "in", 260, func(piece: Control, p: float) -> void: piece.scale = Vector2.ONE * lerpf(0.86, 1.0, p), MarketStall.BACK)
-	HomeUi.text(card, "O que ele achou", Rect2(12, 5, 312, 18), 14, SOFT, INK, 0, "Title")
-	var parts: Array = result.note.parts
-	var order := 0
-	var wide := minf(72.0, 238.0 / maxi(1, parts.size()))
-	var left := 14.0 + (238.0 - wide * parts.size()) / 2.0
-	for part: Dictionary in parts:
-		var spot := _put(Control.new(), card, "Part_" + str(part.id))
-		spot.position = Vector2(left + order * wide, 26)
-		spot.size = Vector2(wide, 74)
-		spot.pivot_offset = spot.size / 2.0
-		SeedBox.pic(spot, ingredient_art(str(part.id)), Rect2(wide / 2.0 - 21.0, 0, 42, 42), "Icon")
-		_love_row(spot, int(part.love), Vector2(wide / 2.0, 53), 17.0)
-		_show_in(spot, order, animate)
-		order += 1
-	var bonuses := _bonuses(result)
-	var pill_wide := 80.0 if bonuses.size() == 3 else 100.0
-	var x := 14.0 + (238.0 - bonuses.size() * pill_wide) / 2.0
-	for bonus: Dictionary in bonuses:
-		var pill := HomeUi.patch(card, Rect2(x + 2.0, 102, pill_wide - 4.0, 24), Color("ffe08a"), 12)
-		pill.name = "Bonus_%d" % order
+	HomeUi.text(card, "Estrelas deste prato", Rect2(12, 5, 238, 18), 14, SOFT, INK, 0, "Title")
+	var reasons: Array = result.reasons
+	var rows := ceili(reasons.size() / 2.0)
+	var tall := minf(34.0, 106.0 / rows)
+	var top := 25.0 + (106.0 - rows * tall) / 2.0
+	for i in reasons.size():
+		var reason: Dictionary = reasons[i]
+		var worth := int(reason.stars)
+		var alone := i == reasons.size() - 1 and i % 2 == 0
+		var pill := HomeUi.patch(card, Rect2(10.0 + (61.0 if alone else (i % 2) * 122.0), top + (i / 2) * tall, 118, tall - 3.0), Color("ffe9a8") if worth > 0 else Color("e6d6b8"), 11)
+		pill.name = "Reason_" + str(reason.id)
 		pill.pivot_offset = pill.size / 2.0
-		var text := HomeUi.text(pill, "", Rect2(0, 0, pill_wide - 4.0, 23), 13, INK, INK, 0, "Text")
-		HomeText.fit(text, "%s +%d" % [bonus.text, int(bonus.hearts)], pill_wide - 6.0, [13, 12] as Array[int], 1)
-		_show_in(pill, order, animate)
-		x += pill_wide
-		order += 1
+		var left := 7.0
+		if reason.has("icon"):
+			SeedBox.pic(pill, ingredient_art(str(reason.icon)), Rect2(4, (pill.size.y - 20.0) / 2.0, 20, 20), "Icon")
+			left = 26.0
+		var text := HomeUi.text(pill, "", Rect2(left, 0, 80.0 - left, pill.size.y - 1.0), 13, INK if worth > 0 else SOFT, INK, 0, "Text")
+		HomeText.fit(text, str(reason.text), 82.0 - left, [13, 12] as Array[int], 1)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var count := HomeUi.text(pill, "+%d" % worth, Rect2(74, 0, 24, pill.size.y - 1.0), 14, GOLD_INK if worth > 0 else SOFT, INK, 0, "Count")
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		SeedBox.pic(pill, MarketStall.art("star_on.png" if worth > 0 else "star_off.png"), Rect2(98, (pill.size.y - 17.0) / 2.0, 17, 17), "Star")
+		_show_in(pill, i, animate)
 	var total := _put(Control.new(), card, "Total")
-	total.position = Vector2(258, 34)
-	total.size = Vector2(66, 80)
+	total.position = Vector2(256, 30)
+	total.size = Vector2(72, 80)
 	total.pivot_offset = total.size / 2.0
-	SeedBox.pic(total, QuestArt.icon("heart"), Rect2(3, 0, 60, 60), "Heart")
-	HomeUi.text(total, "+%d" % int(result.hearts), Rect2(0, 10, 66, 34), 24, Color.WHITE, Color("8c1f18"), 7, "TotalHearts")
-	_show_in(total, order + 1, animate)
+	SeedBox.pic(total, MarketStall.art("star_on.png"), Rect2(0, 0, 72, 72), "Star")
+	HomeUi.text(total, "+%d" % int(result.gain), Rect2(0, 18, 72, 38), 27, Color.WHITE, Color("8a4a05"), 8, "TotalStars")
+	_show_in(total, reasons.size(), animate)
 
 
 func _show_in(node: Control, order: int, animate: bool) -> void:
@@ -694,16 +748,7 @@ func _show_in(node: Control, order: int, animate: bool) -> void:
 	node.modulate.a = 0.0
 	_move(node, "in", 260, func(piece: Control, p: float) -> void:
 			piece.modulate.a = minf(1.0, p * 3.0)
-			piece.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.4, 1.15, 1.0], p)), HomeAnim.EASE_OUT, 120.0 + order * 210.0)
-
-
-## Corações de um ingrediente: 3 = adora, 1 = gosta, 0 = nem liga (contorno apagado).
-func _love_row(host: Control, love: int, middle: Vector2, px: float) -> void:
-	var count := maxi(1, love)
-	for i in count:
-		var heart := SeedBox.pic(host, QuestArt.icon("heart"), Rect2(middle.x - count * px / 2.0 + i * px, middle.y - px / 2.0, px, px), "Love_%d" % i)
-		if love == 0:
-			heart.modulate = Color(0.35, 0.3, 0.28, 0.35)
+			piece.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.6, 1.0], [0.4, 1.15, 1.0], p)), HomeAnim.EASE_OUT, 120.0 + order * REASON_MS)
 
 
 func _dance_closed(result: Dictionary, clock: float, fx: MissionFx) -> float:
@@ -772,11 +817,10 @@ func _note_misses(ids: Array, fx: MissionFx) -> void:
 	_dress_misses(old)
 	for i in ids.size():
 		var icon := _misses.get_node_or_null("Miss_" + str(ids[i])) as Control
-		var start := _show.find_child("Part_" + str(ids[i]), true, false) as Control
-		if icon == null or start == null:
+		if icon == null:
 			continue
 		icon.modulate.a = 0.0
-		fx.fly(ingredient_art(str(ids[i])), _to_stage(_spot_of(start) + Vector2(start.size.x / 2.0, 20)), _to_stage(_spot_of(icon) + Vector2(11, 11)), 26.0, 460.0, 30.0,
+		fx.fly(ingredient_art(str(ids[i])), stall._global(stall._person.position + stall._person.size * Vector2(0.5, 0.42)), _to_stage(_spot_of(icon) + Vector2(11, 11)), 26.0, 460.0, 30.0,
 			func() -> void:
 				if is_instance_valid(icon): icon.modulate.a = 0.75, i * 110.0)
 
@@ -789,53 +833,39 @@ func _solved(closed: Dictionary, fx: MissionFx) -> void:
 	stall.show_guest(who)
 	var card := _body.get_node_or_null("ClosedOrder") as Control
 	if card != null:
-		for i in int(closed.stars):
-			_later(200.0 + i * 260.0, func() -> void:
-				var star := card.get_node("Stars").get_child(i) as Control
-				star.pivot_offset = star.size / 2.0
-				_pop(star)
-				fx.sparks(_to_stage(_spot_of(star) + star.size / 2.0), 6, 30.0)
-				Haptics.tap())
+		_later(300.0, func() -> void:
+			if not card.has_node("Worth"): return
+			var worth := card.get_node("Worth") as Control
+			_pop_big(worth)
+			fx.sparks(_to_stage(_spot_of(worth) + worth.size / 2.0), 10, 44.0)
+			Haptics.tap())
 		_later(1000.0, func() -> void: fx.stamp(_to_stage(CLOSED.position + Vector2(177, 60)), 84.0))
 	fx.hearts(8, stall._global(Vector2(stall._v.x * 0.72, stall._y - 120.0)), 120.0)
 
 
-func _fill_bar(result: Dictionary) -> void:
-	var before := MerchantRules.level_of(_hearts)
-	var now := GameState.merchant_level()
-	var up := int(now.level) > before
-	var from := _fill.size.x
-	var to := BAR.size.x if up else maxf(11.0, BAR.size.x * float(now.ratio))
-	_pop(_strip)
-	_anim.run(&"bar", 620, func(p: float) -> void: _fill.size.x = lerpf(from, to, p), HomeAnim.EASE_OUT, 0.0, func() -> void:
-		if not dancing: return
-		_dress_strip(now)
-		if up: _pop(_strip))
-	var gain := HomeUi.text(_strip, "+%d" % int(result.hearts), Rect2(150, 5, 78, 18), 15, HEART, CREAM, 5, "GainNow")
-	_strip_left.text = ""
-	_move(gain, "up", 900, func(piece: Control, p: float) -> void:
-		piece.position.y = 5.0 - 10.0 * p
-		if p >= 1.0: piece.queue_free(), HomeAnim.EASE_OUT)
-
-
 ## Subiu de nível: faixa dourada no próprio balcão, com o que ganhou. Nada escurece.
-func _level_up(level: Dictionary) -> void:
+func _level_up(levels: Array) -> void:
 	for old: Node in _show.get_children():
 		_show.remove_child(old)
 		old.queue_free()
 	var card := _card(_show, Rect2(12, SHELF_Y + 2.0, 336, 142), "LevelUpCard", true)
 	_move(card, "in", 340, func(piece: Control, p: float) -> void: piece.scale = Vector2.ONE * lerpf(0.7, 1.0, p), MarketStall.BACK)
-	HomeUi.text(card, "Nível %d!" % (int(level.level) + 1), Rect2(12, 10, 312, 28), 24, INK, INK, 0, "Title")
-	HomeUi.text(card, str(level.name), Rect2(12, 38, 312, 20), 16, SOFT, INK, 0, "Name")
-	var list := _reward_list(level.rewards)
-	var wide := 84.0
+	HomeUi.text(card, "Nível %d!" % (int(levels[-1].level) + 1), Rect2(12, 12, 312, 32), 27, INK, INK, 0, "Title")
+	HomeUi.text(card, "Você ganhou", Rect2(12, 43, 312, 20), 15, SOFT, INK, 0, "Name")
+	var all := {"coins": 0, "items": {}}
+	for level: Dictionary in levels:
+		all.coins = int(all.coins) + int(level.rewards.get("coins", 0))
+		for id: String in level.rewards.get("items", {}):
+			all.items[id] = int(all.items.get(id, 0)) + int(level.rewards.items[id])
+	var list := _reward_list(all)
+	var wide := minf(84.0, 320.0 / list.size())
 	for i in list.size():
 		var spot := _put(Control.new(), card, "Reward_%d" % i)
 		spot.position = Vector2(168.0 - list.size() * wide / 2.0 + i * wide, 66)
 		spot.size = Vector2(wide, 60)
 		spot.pivot_offset = spot.size / 2.0
 		SeedBox.pic(spot, list[i].icon, Rect2(8, 6, 42, 42), "Icon")
-		HomeUi.text(spot, "+" + str(list[i].text), Rect2(46, 14, 38, 26), 18, INK, INK, 0, "Text").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		HomeUi.text(spot, "+" + str(list[i].text), Rect2(53, 14, 38, 26), 18, INK, INK, 0, "Text").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_show_in(spot, i, true)
 	stall._say("Você está ficando bom nisso!")
 	stall._cheer(true)
@@ -848,31 +878,28 @@ func _level_up(level: Dictionary) -> void:
 func _levels_page() -> void:
 	var now := GameState.merchant_level()
 	var levels: Array = Database.merchant.levels
-	var tall := 44.0
+	var cell_size := Vector2(165, 44)
 	for i in levels.size():
 		var current := i == int(now.level)
-		var row := _card(_body, Rect2(12, 59.0 + i * (tall + 4.0), 336, tall), "Level_%d" % (i + 1), current)
 		var got := i <= int(now.level)
-		var disc := HomeUi.patch(row, Rect2(9, 6, 32, 32), Color.WHITE, 16)
+		var row := _card(_body, Rect2(Vector2(12.0 + (i / 5) * 171.0, CLOSED.position.y + (i % 5) * 48.0), cell_size), "Level_%d" % (i + 1), current)
+		var disc := HomeUi.patch(row, Rect2(8, 6, 32, 32), Color.WHITE, 16)
 		disc.add_theme_stylebox_override("panel", SeedBox._pill(Color("f2b63c") if got else Color("d9c4a0"), 16, Color("9a5a12") if got else Color("b39a72"), 2))
 		HomeUi.text(disc, str(i + 1), Rect2(0, 0, 32, 30), 18, Color.WHITE, Color("7a3f08") if got else Color("9a835e"), 5, "Number")
-		var title := HomeUi.text(row, str(levels[i].name), Rect2(49, 4, 130, 20), 15, INK, INK, 0, "Name")
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var state := "Você está aqui" if current else ("Conseguiu!" if got else "%d corações" % int(levels[i].at))
-		var note := HomeUi.text(row, state, Rect2(49, 22, 130, 17), 13, GREEN_INK if got else SOFT, INK, 0, "State")
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if current:
+			HomeUi.text(row, "Você está aqui", Rect2(44, 12, 114, 20), 14, GREEN_INK, INK, 0, "State")
+			continue
+		if got:
+			HomeUi.text(row, "Conseguiu!", Rect2(44, 12, 114, 20), 14, SOFT, INK, 0, "State")
+			continue
+		SeedBox.pic(row, MarketStall.art("star_on.png"), Rect2(44, 12, 20, 20), "Star")
+		HomeUi.text(row, str(int(levels[i].at)), Rect2(65, 12, 30, 20), 14, INK, INK, 0, "At").horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var list := _reward_list(levels[i].get("rewards", {}))
 		for n in list.size():
-			var x := 330.0 - (list.size() - n) * 50.0
-			var icon := SeedBox.pic(row, list[n].icon, Rect2(x, 9, 25, 25), "Prize_%d" % n)
-			var text := HomeUi.text(row, str(list[n].text), Rect2(x + 26.0, 11, 24, 20), 13, INK, INK, 0, "PrizeText_%d" % n)
-			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			if got:
-				icon.modulate.a = 0.45
-				text.modulate.a = 0.45
-	var y := 59.0 + levels.size() * (tall + 4.0)
+			SeedBox.pic(row, list[n].icon, Rect2(159.0 - (list.size() - n) * 22.0, 11, 22, 22), "Prize_%d" % n)
+	var y := CLOSED.position.y + 5 * 48.0
 	var taste := _card(_body, Rect2(12, y, 336, 106), "Tastes")
-	HomeUi.text(taste, "O que ele gosta", Rect2(12, 3, 312, 18), 14, SOFT, INK, 0, "Title")
+	HomeUi.text(taste, "Ele adora", Rect2(12, 3, 312, 18), 14, SOFT, INK, 0, "Title")
 	var known := GameState.merchant_known()
 	var ids: Array = Database.dishes.ingredients.keys()
 	for i in ids.size():
@@ -884,5 +911,5 @@ func _levels_page() -> void:
 		spot.size = Vector2(cell, 40)
 		var pic := SketchPic.new(spot, Rect2(6, 0, 28, 28), "Picture")
 		pic.dress(ingredient_art(id), 1.0 if known.has(id) else 0.0)
-		if known.has(id):
-			_love_row(spot, int(known[id]), Vector2(cell / 2.0, 32), 11.0)
+		if bool(known.get(id, false)):
+			SeedBox.pic(spot, QuestArt.icon("heart"), Rect2(24, 18, 16, 16), "Loved")

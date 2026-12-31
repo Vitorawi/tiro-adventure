@@ -153,7 +153,7 @@ func run_cart_rules() -> void:
 	check(state.call("give_dish_error", "puppy_mash") != "", "Feirante fechado no capítulo 2")
 	check(state.call("buy_shop_item", "cart_ball") == "Continue a História", "compras fechadas no capítulo 2")
 	day(5)
-	state.get("week").merchant = {"hearts": 0, "asks": [{"kind": "type", "key": "papinha"}, {"kind": "ing", "key": "aveia"}]}
+	state.get("week").merchant = {"stars": 0, "asks": [{"kind": "type", "key": "papinha"}, {"kind": "ing", "key": "aveia"}]}
 	var before := coins()
 	check((state.call("merchant_asks") as Array).size() == 2, "dois pedidos simples no quadro")
 	check(state.call("give_dish", "vegetable_soup") == "Você não tem esse prato" and coins() == before, "sem o prato nada muda")
