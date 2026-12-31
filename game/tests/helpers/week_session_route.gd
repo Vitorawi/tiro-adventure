@@ -743,7 +743,7 @@ func chapter_eleven() -> void:
 		daily_extras()
 		for row: Dictionary in state.growth_info().requirements:
 			if str(row.id) == "stars" and not bool(row.done):
-				path(5, int(row.need))
+				path(10, int(row.need))
 		leave_until(state.now() + 600.0)
 	action("crescimento")
 	ok(state.grow(), "Virar Dentinhos")
