@@ -250,7 +250,7 @@ func _closed_card() -> void:
 	var ask := HomeUi.text(card, "", Rect2(8, 6, 250, 18), 14, SOFT, INK, 0, "Title")
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	ask.position.x = 14.0
-	ask.text = "O que %s quer comer?" % CLIENT_NAMES.get(who, "ela") if not bool(data.together) else "Agora todos no mesmo prato!"
+	ask.text = "Encomenda surpresa: o que %s quer?" % CLIENT_NAMES.get(who, "ela") if not bool(data.together) else "Agora todos no mesmo prato!"
 	var count: int = data.lids.size()
 	var wide := 64.0 if count == 3 else 78.0
 	var left := 84.0 + (186.0 - count * wide) / 2.0
