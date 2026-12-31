@@ -54,7 +54,7 @@ Com o robô ajustado às partidas do Vitor, cada desafio do meio sai em 37% a 86
 
 ## Falta
 1. O Vitor ver e dizer o que muda; iPhone de verdade.
-2. Missões do capítulo 6 e o crescer usarem as estrelas (conversa das missões). Sugestão: somar com as do quintal no mesmo pedido.
+2. Feito em `claude/project-thread-pzbg2x`: missão `week_reeds` no capítulo 6, e as estrelas somam com as do quintal no pedido do Dentinhos (`play_stars`).
 3. Raros do Meio e do Fundo (a arte só tem os seis do Raso).
 4. Robôs da campanha e do simulador não abrem os baús da lagoa; não rodados.
 
