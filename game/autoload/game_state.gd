@@ -2047,6 +2047,38 @@ func yard_stars_total() -> int:
 	return total
 
 
+## Fase mais adiante que já dá para jogar (1 a 20): é o "chegue à fase 3" das missões.
+func yard_stage_reached() -> int:
+	var reached := 1
+	while reached < yard_stage_count() and yard_stage_open(reached):
+		reached += 1
+	return reached
+
+
+## O caminho visto pelas missões e pelo crescer: três contadores calculados (nunca somados à mão).
+## `path_stage` = fase alcançada, `path_stars` = estrelas somadas, `path_gate` = portões abertos.
+func _sync_path_stats() -> void:
+	progress.stats["path_stage"] = yard_stage_reached()
+	progress.stats["path_stars"] = yard_stars_total()
+	progress.stats["path_gate"] = yard_gates_open()
+
+
+## Atalho DEV: anda no caminho de verdade até o contador valer `target` (2 estrelas em cada fase).
+func _dev_path(counter: String, target: int) -> void:
+	for index in yard_stage_count():
+		_sync_path_stats()
+		if progress.stat(counter) >= target:
+			return
+		var per := int(yard_path_rules().per_gate)
+		if index > 0 and index % per == 0:
+			week.play["path_gates"] = maxi(yard_gates_open(), index / per)
+			_sync_path_stats()
+			if progress.stat(counter) >= target:
+				return
+		_note_stage_stars(PATH_KINDS[index % 2], index / 2 + 1, 2)
+	_sync_path_stats()
+
+
 func yard_gates_open() -> int:
 	return clampi(int(week.play.get("path_gates", 0)), 0, (yard_path_rules().gates as Array).size())
 
@@ -2117,9 +2149,9 @@ func yard_path() -> Dictionary:
 
 func open_yard_gate_error(index: int) -> String:
 	var list: Array = yard_path_rules().gates
-	if index < 0 or index >= list.size(): return "Essa porteira não existe."
-	if index < yard_gates_open(): return "Já está aberta."
-	if index > yard_gates_open(): return "Abra a porteira anterior primeiro."
+	if index < 0 or index >= list.size(): return "Esse portão não existe."
+	if index < yard_gates_open(): return "Já está aberto."
+	if index > yard_gates_open(): return "Abra o portão anterior primeiro."
 	var missing := int(list[index].stars) - yard_stars_total()
 	if missing > 0: return "Falta %d estrela." % missing if missing == 1 else "Faltam %d estrelas." % missing
 	return ""
@@ -6979,8 +7011,9 @@ func _dev_teething_requirements() -> void:
 		var key := DishRules.key_of(str(combo.type), combo.ingredients)
 		growth.phase_dishes[key] = {"type": combo.type, "ingredients": DishRules.canon(combo.ingredients), "meal": true}
 		week.dishes["dish:" + key] = {"stars": 2 if i == 0 else 1, "made": 1, "day": 1}
-	progress.stats["play"] = progress.stat("play") + 8
-	progress.stats["play_catch"] = progress.stat("play_catch") + 1
+	for req: Dictionary in Database.growth.phases[growth.phase_index("teething")].requirements:
+		if str(req.get("counter", "")).begins_with("path_"):
+			_dev_path(str(req.counter), int(req.qty))
 	progress.stats["trick_learned"] = maxi(progress.stat("trick_learned"), 3)
 	progress.stats["trick:sit"] = maxi(progress.stat("trick:sit"), 8)
 	# Almoço de despedida servido (vovó, Laís e Tiro).
@@ -6998,7 +7031,9 @@ func _dev_week_things() -> void:
 		if str(quest.get("kind", "")) != "main" or int(quest.get("chapter", 99)) > 11:
 			continue
 		for goal: Dictionary in quest.goals:
-			if str(goal.type) == "stat":
+			if str(goal.type) == "stat" and str(goal.key).begins_with("path_"):
+				_dev_path(str(goal.key), int(goal.get("target", 1)))
+			elif str(goal.type) == "stat":
 				progress.stats[str(goal.key)] = maxi(progress.stat(str(goal.key)), int(goal.get("target", 1)))
 	# Presentes de montar já foram postos (cama e fogão), não sobram na Mochila.
 	for gift: String in ["bed_gift", "stove_gift"]:
@@ -7195,6 +7230,8 @@ func _dev_complete_quest_steps(id: String) -> void:
 		elif goal.type == "stat" and (str(goal.key).begins_with("leash_walk:") or str(goal.key) in ["leash_training", "park_tour", "courage_tour", "growth_tour", "forest_tour", "growth_check"] or str(goal.key).begins_with("photo_open:")):
 			# Praça e mata: o atalho DEV também conta o Passear junto que abre a Praça e a trilha.
 			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
+		elif goal.type == "stat" and str(goal.key).begins_with("path_"):
+			_dev_path(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
 			dev_add_courage(int(goal.get("target", 0)) - courage())
 	if not progress.claimed_quests.has(id):
@@ -9265,6 +9302,10 @@ func _migrate_yard_objects() -> void:
 		progress.claimed_quests["park_chest"] = true
 	if progress.claimed_quests.has("farm_milk_porridge") and not progress.claimed_quests.has("farm_run"):
 		progress.claimed_quests["farm_run"] = true
+	# O portão do quintal entrou antes do show: quem já fez o show não volta de passo.
+	if (progress.claimed_quests.has("week_show") or progress.claimed_quests.has("teeth_3_ring")) and not progress.claimed_quests.has("week_gate"):
+		progress.claimed_quests["week_gate"] = true
+	_sync_path_stats()
 
 
 ## O Feirante passou do capítulo 4 para o 3: quem já montou o galinheiro (ou já fez a encomenda) não volta de capítulo, e
@@ -11911,6 +11952,7 @@ func _changed() -> void:
 
 
 func _changed_inner() -> void:
+	_sync_path_stats()
 	_complete_quests()
 	_sync_week_farm()
 	_sync_auto_grants()

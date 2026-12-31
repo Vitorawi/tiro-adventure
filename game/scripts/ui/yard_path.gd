@@ -486,12 +486,12 @@ func _refresh() -> void:
 	var room := (_head.get_node("GoalBar") as Control).size.x
 	var next := int(_path.next_gate)
 	if next < 0 or next >= _gates.size():
-		goal.text = "Porteira aberta!"
+		goal.text = "Portão aberto!"
 		fill.size.x = room
 	else:
 		var need := int(_path.gates[next].need)
 		var missing := need - int(_path.stars)
-		goal.text = "Abra a porteira!" if missing <= 0 else ("Falta 1 para o baú" if missing == 1 else "Faltam %d para o baú" % missing)
+		goal.text = "Abra o portão!" if missing <= 0 else ("Falta 1 para o baú" if missing == 1 else "Faltam %d para o baú" % missing)
 		var base := int(_path.gates[next - 1].need) if next > 0 else 0
 		fill.size.x = room * clampf(float(int(_path.stars) - base) / maxf(1.0, float(need - base)), 0.0, 1.0)
 	(_head.get_node("GoalChest") as TextureRect).texture = _art("chest_open" if next < 0 or next >= _gates.size() else "chest")
@@ -555,7 +555,7 @@ func _tap_stage(index: int) -> void:
 	Haptics.tap()
 	if not bool(stage.open):
 		(button.get_node("LockIcon") as Padlock).rattle()
-		_open_balloon(index, "Fase %d" % (index + 1), "Passe pela porteira primeiro." if _gate_before(index) else "Ganhe uma estrela na fase anterior.", "")
+		_open_balloon(index, "Fase %d" % (index + 1), "Passe pelo portão primeiro." if _gate_before(index) else "Ganhe uma estrela na fase anterior.", "")
 		return
 	var text := str(stage.text)
 	_open_balloon(index, str(NAMES[stage.kind]), text, "Jogar!" if int(stage.stars) == 0 else "De novo!")
@@ -694,9 +694,9 @@ func _tap_gate(index: int) -> void:
 		_rattle_gate(button)
 		if state == "shut" and index == GameState.yard_gates_open():
 			var missing := int(_path.gates[index].need) - int(_path.stars)
-			_open_balloon(-2 - index, "Porteira do baú", ("Falta 1 estrela." if missing == 1 else "Faltam %d estrelas." % missing) + " Jogue de novo para ganhar mais.", "", _gate_spots[index] - Vector2(0, 40))
+			_open_balloon(-2 - index, "Portão do baú", ("Falta 1 estrela." if missing == 1 else "Faltam %d estrelas." % missing) + " Jogue de novo para ganhar mais.", "", _gate_spots[index] - Vector2(0, 40))
 		else:
-			_open_balloon(-2 - index, "Porteira do baú", GameState.open_yard_gate_error(index), "", _gate_spots[index] - Vector2(0, 40))
+			_open_balloon(-2 - index, "Portão do baú", GameState.open_yard_gate_error(index), "", _gate_spots[index] - Vector2(0, 40))
 		return
 	var result := GameState.open_yard_gate(index)
 	if result.has("error"):

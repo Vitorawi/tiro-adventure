@@ -793,6 +793,8 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				return _panel_target("walks")
 			if key in ["harvest", "water"] or key.begins_with("harvest:"):
 				return _panel_target("farm")
+			if key in ["path_stage", "path_stars", "path_gate"]:
+				return {"world": "farm", "place": "week_yard"}
 			if key == "find" or key.begins_with("find:"):
 				var world := key.trim_prefix("find:") if key.begins_with("find:") else "farm"
 				if key == "find":

@@ -186,23 +186,14 @@
           "label": "Prato com peixe"
         },
         {
-          "id": "play",
-          "how": "Brinque com a bolinha ou no quintal.",
-          "explain": "Brinque {need} vezes com ele: na bolinha ou no quintal.",
+          "id": "stars",
+          "how": "Ganhe estrelas nas fases do quintal.",
+          "explain": "Junte {need} estrelas no caminho do quintal. Cada fase vale até 3, e dá para jogar de novo e melhorar.",
           "type": "stat",
-          "counter": "play",
-          "qty": 8,
-          "label": "Brincar"
-        },
-        {
-          "id": "catch",
-          "how": "Brinque de Chuva de petiscos no quintal.",
-          "explain": "Jogue a Chuva de petiscos no quintal: empilhe os petiscos e leve ao pote.",
-          "type": "stat",
-          "counter": "play_catch",
-          "qty": 1,
-          "label": "Chuva de petiscos",
-          "hook": "play_catch"
+          "counter": "path_stars",
+          "qty": 10,
+          "total": true,
+          "label": "Estrelas do quintal"
         },
         {
           "id": "tricks",
@@ -631,11 +622,6 @@
   },
   "hooks": {
     "_nota": "Requisitos com `hook` só aparecem quando `live` é true. A etapa dona do sistema liga o gancho (E07 truques, E09 brincadeiras).",
-    "play_catch": {
-      "live": true,
-      "etapa": "E09",
-      "counter": "play_catch"
-    },
     "play_run": {
       "live": true,
       "etapa": "E09",

@@ -772,9 +772,9 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 						"bathe": ["Dê banho: toque em Cuidar, escolha Banho e esfregue o Tiro.", "sponge"],
 						"play": ["Brinque: toque em Cuidar, escolha Brincar e jogue a bolinha para cima.", "ball"]}
 					result = _base(str(row.label), str(care[counter][0]), {"screen": "pet", "care": str(care[counter][1])}, "Ir")
-				elif counter in ["play_catch", "play_run"]:
+				elif counter in ["path_stars", "play_run"]:
 					var guide := {
-						"play_catch": "No quintal, abra a Chuva de petiscos: empilhe os petiscos e leve ao pote.",
+						"path_stars": "No quintal, ganhe até 3 estrelas em cada fase. Dá para jogar de novo e melhorar.",
 						"play_run": "Deslize para trocar de faixa.",
 					}
 					if counter == "play_run" and not GameState.yard_open("run"):

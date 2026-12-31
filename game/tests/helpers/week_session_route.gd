@@ -696,11 +696,9 @@ func chapter_nine() -> void:
 
 
 func chapter_ten() -> void:
-	ball()
-	ball()
+	path(3)
 	claim("week_fetch")
-	arcade("catch")
-	arcade("catch")
+	path(5)
 	claim("week_rope")
 	lesson("paw")
 	lesson("sit")
@@ -708,9 +706,10 @@ func chapter_ten() -> void:
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
+	path(5, 8)
+	verify.call(not state.open_yard_gate(0).has("error"), "Abre o portão do quintal")
+	claim("week_gate")
 	serve(recipe("puppy_mash"))
-	ball()
-	ball()
 	action("show")
 	for i in 10:
 		action("show")
@@ -742,10 +741,9 @@ func chapter_eleven() -> void:
 			break
 		secret_if_open()
 		daily_extras()
-		# O Pega no ar! e a Corrida abrem por objeto (capítulos 15 e 16): a brincadeira que falta vem da Chuva de petiscos.
-		var play_row: Array = state.growth_info().requirements.filter(func(row: Dictionary) -> bool: return str(row.id) == "play" and not bool(row.done))
-		if not play_row.is_empty():
-			arcade("catch")
+		for row: Dictionary in state.growth_info().requirements:
+			if str(row.id) == "stars" and not bool(row.done):
+				path(5, int(row.need))
 		leave_until(state.now() + 600.0)
 	action("crescimento")
 	ok(state.grow(), "Virar Dentinhos")

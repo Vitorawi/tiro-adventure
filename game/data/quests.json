@@ -3434,16 +3434,15 @@
   },
   "week_fetch": {
     "npc": "lais",
-    "name": "Vai buscar!",
-    "dialogue": "Agora ele pode buscar a bolinha. Jogue mais duas vezes.",
+    "name": "Chegue à fase 3",
+    "dialogue": "O quintal abriu! Cada fase vencida abre a próxima. Vamos até a fase 3?",
     "bye": "Que pontaria!",
     "goals": [
       {
         "type": "stat",
-        "key": "yard:ball",
-        "target": 2,
-        "label": "Brincar de bolinha",
-        "fresh": true
+        "key": "path_stage",
+        "target": 3,
+        "label": "Chegar à fase 3"
       }
     ],
     "rewards": {},
@@ -3609,15 +3608,15 @@
   },
   "week_rope": {
     "npc": "lais",
-    "name": "Chuva de petiscos",
-    "dialogue": "Olha o esquilo soltando petiscos! Empilhe na cabeça dele e leve ao pote.",
-    "bye": "Choveu petisco!",
+    "name": "Chegue à fase 5",
+    "dialogue": "Ele não quer parar! Olha, já dá para ver o portão lá na frente. Vamos até a fase 5?",
+    "bye": "O portão está logo ali!",
     "goals": [
       {
         "type": "stat",
-        "key": "play_catch",
-        "target": 2,
-        "label": "Jogar Chuva de petiscos"
+        "key": "path_stage",
+        "target": 5,
+        "label": "Chegar à fase 5"
       }
     ],
     "rewards": {},
@@ -3796,6 +3795,34 @@
         "feed": true,
         "screen": "pet"
       }
+    }
+  },
+  "week_gate": {
+    "npc": "lais",
+    "name": "Abra o portão",
+    "dialogue": "O portão do quintal só abre com 8 estrelas. Faltou alguma? É só jogar a fase de novo!",
+    "bye": "Abriu! Tem até baú!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "path_stars",
+        "target": 8,
+        "label": "Juntar 8 estrelas"
+      },
+      {
+        "type": "stat",
+        "key": "path_gate",
+        "target": 1,
+        "label": "Abrir o portão"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 10,
+    "order": 50,
+    "go": {
+      "world": "farm",
+      "place": "week_yard"
     }
   },
   "week_show": {

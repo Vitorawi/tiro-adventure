@@ -93,7 +93,7 @@ func _run() -> void:
 	check(int(days.get("qty", 0)) == 6 and bool(days.get("total", false)), "Dentinhos pedem 6 patinhas contando o dia da chegada")
 	var teething_ids: Array = teething.requirements.map(func(req: Dictionary) -> String: return str(req.id))
 	# "name" (Chama o Tiro) virou "catch" (Chuva de petiscos) em 05/12; "run" (Corrida) foi para o Aventureiro em 21/12
-	for moved: String in ["star_dish", "invented", "catch"]:
+	for moved: String in ["star_dish", "invented", "stars"]:
 		check(teething_ids.count(moved) == 1, "Dentinhos recebeu " + moved)
 
 	# Caixinha: a fala final é da Laís e o save vira "de verdade" (as regras do Ato 1 passam a valer).

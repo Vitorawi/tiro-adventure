@@ -149,8 +149,53 @@ func _run() -> void:
 	load("res://scripts/ui/motion.gd").set("reduced", false)
 	await process_frame
 
+	_story()
 	print("Caminho do quintal: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)
+
+
+## O caminho nas missões e no crescer: contadores calculados, passo que anda sozinho e save de antes do portão.
+func _story() -> void:
+	var progress: Variant
+	state.call("reset")
+	state.call("dev_complete_quest", "week_bath") if state.has_method("dev_complete_quest") else state.call("_dev_complete_quest", "week_bath")
+	progress = state.get("progress")
+	check(progress.stat("path_stage") == 1 and progress.stat("path_stars") == 0 and progress.stat("path_gate") == 0, "começo: fase 1, sem estrelas")
+	check(str(progress.current_main_quest()) == "week_fetch", "o capítulo do quintal começa em chegar à fase 3: " + str(progress.current_main_quest()))
+	_give("ball", 1, 1)
+	state.call("_changed")
+	check(progress.stat("path_stage") == 2 and str(progress.current_main_quest()) == "week_fetch", "fase 2 ainda não basta")
+	_give("catch", 1, 1)
+	state.call("_changed")
+	check(progress.stat("path_stage") == 3 and str(progress.current_main_quest()) == "week_rope", "chegou à fase 3: o próximo é a fase 5")
+	_give("ball", 2, 1)
+	_give("catch", 2, 1)
+	state.call("_changed")
+	check(progress.claimed_quests.has("week_rope"), "chegou à fase 5")
+	state.call("_dev_complete_quest", "week_down")
+	check(str(progress.current_main_quest()) == "week_gate", "depois vem o portão: " + str(progress.current_main_quest()))
+	_give("ball", 1, 3)
+	_give("catch", 1, 3)
+	state.call("_changed")
+	check(progress.stat("path_stars") == 8 and str(progress.current_main_quest()) == "week_gate", "8 estrelas: falta abrir")
+	check(not state.call("open_yard_gate", 0).has("error") and str(progress.current_main_quest()) == "week_show", "abriu o portão: vem o show")
+	# Save de antes do portão, já depois do show: não volta de passo.
+	state.call("_dev_complete_quest", "week_show")
+	var old: Dictionary = state.call("to_dict")
+	old.progression.claimed_quests.erase("week_gate")
+	old.week.play.erase("path_gates")
+	state.call("from_dict", old)
+	check(state.get("progress").claimed_quests.has("week_gate") and str(state.get("progress").current_main_quest()) == "teeth_3_ring", "quem já fez o show segue em frente")
+	# Todo pedido da história e do crescer cabe no que já está pintado (fases 1 a 5, primeiro portão).
+	var db: Node = root.get_node("Database")
+	for quest: Dictionary in db.quests.values():
+		for goal: Dictionary in quest.goals:
+			if str(goal.get("key", "")).begins_with("path_"):
+				check(int(goal.target) <= {"path_stage": 5, "path_stars": 15, "path_gate": 1}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
+	for phase: Dictionary in db.growth.phases:
+		for req: Dictionary in phase.get("requirements", []):
+			if str(req.get("counter", "")) == "path_stars":
+				check(int(req.qty) <= 15 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
 
 
 func _fresh_play(menu: Control) -> Node:

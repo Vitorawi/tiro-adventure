@@ -164,7 +164,7 @@ func _run() -> void:
 	await pause(0.7)
 	day(1, 9)
 	check(not state.call("yard_open", "fetch") and not state.call("yard_open", "run"), "dia 1 só bolinha de pano e Chuva de petiscos")
-	check(not row("catch").is_empty() and not row("catch").done, "gancho da Chuva pendente")
+	check(not row("stars").is_empty() and int(row("stars").have) == 0, "estrelas do quintal pendentes")
 	# A tela da Chuva (`YardRainGame`): o dedo arrasta de qualquer lugar; a partida contada é fechada pelo motor.
 	var game := await open_mode("YardCatch")
 	if game == null:
@@ -185,7 +185,7 @@ func _run() -> void:
 	await pause(0.2)
 	var catch_round: Dictionary = state.call("start_yard_round", "catch")
 	var catch_result: Dictionary = state.call("yard_rain_finish", int(catch_round.get("id", -1)), {})
-	check(catch_result.get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
+	check(catch_result.get("done", false) and stat("play_catch") == 1 and int(row("stars").have) == 1, "a Chuva termina; sem nada no pote não dá estrela")
 	check(state.call("yard_rain_finish", int(catch_round.get("id", -1)), {}).is_empty(), "rodada encerrada não aceita outro fim")
 	# Sair da fase volta sozinho para o caminho; Corrida e Pega no ar ficam fora dele.
 	await pause(0.3)
@@ -195,7 +195,7 @@ func _run() -> void:
 	# A tela da Bolinha nova ainda não existe: a partida é jogada pelo motor e fechada pelo GameState.
 	var first_round: Dictionary = state.call("start_yard_round", "ball")
 	var first_result: Dictionary = state.call("yard_ball_finish", int(first_round.id), {})
-	check(first_result.get("score") == 0 and stat("play") == 2 and row("play").have == 2, "uma partida sem pontos no dia 1 conta")
+	check(first_result.get("score") == 0 and stat("play") == 2 and int(row("stars").have) == 1, "uma partida sem pontos no dia 1 conta")
 	hide_modals_after()
 
 	day(2, 9)
@@ -219,7 +219,7 @@ func _run() -> void:
 			check(outcome.get("happiness") == 0, "quarta partida sem Felicidade")
 	check(state.get("dog").needs.happiness >= happiness_before + 28.0, "três partidas dão Felicidade")
 	check(state.get("coins") == coins + paid and stat("moment:smart") == smart + 2, "moedas e teto do período")
-	check(stat("play") == play_count + 3 and int(row("play").have) == stat("play"), "só três partidas progridem")
+	check(stat("play") == play_count + 3 and int(row("stars").have) >= 2, "só três partidas contam como brincar, e as estrelas vão para o Para crescer")
 	hide_modals_after()
 	var save: Dictionary = state.call("to_dict")
 	state.call("from_dict", save)

@@ -30,6 +30,9 @@
     "idle_hint_max_chapter": 12,
     "stat_labels": {
       "leash_training": "caminhada até a Praça",
+      "path_stage": "fase do quintal",
+      "path_stars": "estrelas do quintal",
+      "path_gate": "portão do quintal",
       "sold:village": "produtos vendidos ao Feirante",
       "sold:farm": "produtos vendidos no Sítio",
       "walk": "passeios",

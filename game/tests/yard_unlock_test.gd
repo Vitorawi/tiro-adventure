@@ -155,7 +155,7 @@ func _run() -> void:
 		var ids: Array = (phase.get("requirements", []) as Array).map(func(row: Dictionary) -> String: return str(row.id))
 		if phase.id == "teething": teething_ids = ids
 		if phase.id == "explorer": explorer_ids = ids
-	check("run" not in teething_ids and "catch" in teething_ids, "Dentinhos pede a Chuva, não a Corrida")
+	check("run" not in teething_ids and "stars" in teething_ids, "Dentinhos pede estrelas, não a Corrida")
 	check("run" in explorer_ids, "Aventureiro pede a Corrida")
 	var explorer_run: Dictionary = {}
 	for phase: Dictionary in db.growth.phases:

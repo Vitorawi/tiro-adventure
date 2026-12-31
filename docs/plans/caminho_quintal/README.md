@@ -51,3 +51,7 @@ a Bolinha joga a Chuva para destravar o resto.
 - Chefes na quinta fase de cada trecho.
 - Cenário próprio de cada trecho (hoje é cor e flores, sem arte nova).
 - Ver no iPhone de verdade.
+
+## Na história e no crescer (31/12/2026)
+
+**Quintal na história e no crescer (31/12/2026, só na branch, esperando o Vitor ver).** Pedido do Vitor: missões do tipo "chegar até a fase 3" e "abrir o portão", e estrelas no lugar do "brincar" para crescer; os números são provisórios ("depois a gente faz a conta"). Capítulo 10: `week_fetch` = chegar à fase 3, `week_rope` = fase 5, e a missão nova `week_gate` (ordem 50, antes do show) = juntar 8 estrelas e abrir o portão. Dentinhos: o pedido `stars` (10, `total: true`) entrou no lugar de `play` (8) e `catch`; o Filhotinho e as fases de Aventureiro em diante não mudaram. **Contadores calculados** `path_stage`, `path_stars` e `path_gate` (`GameState._sync_path_stats`, antes de conferir as missões): nunca some neles à mão; em teste e DEV use `_dev_path(contador, alvo)`. Para trocar um número, mude só o `target` em `quests.json` ou o `qty` em `growth.json`. Nenhum pedido pode passar do trecho já pintado (fase 5, 15 estrelas, 1 portão): o `yard_path_test` cobra, suba o limite lá ao pintar outro. Quem já fez o show recebe `week_gate` sem prêmio (`_migrate_yard_objects`); `SAVE_VERSION` 47. No jogo a palavra é "portão". Fotos `tests/yard_story_shots.gd`.

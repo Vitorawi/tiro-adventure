@@ -59,7 +59,7 @@ func _run() -> void:
 	check(growth.phase_moments.is_empty() and growth.moments.brave == 3, "fase nova sem sobra e total preservado")
 	check(state.get("coins") == before_coins and state.get("inventory").count("dog_food") == before_food + 3, "presente exato (Ato 1: só ração, sem moeda)")
 	check(state.call("grow") != "" and state.get("coins") == before_coins, "clique repetido não paga")
-	check(row("play").have == 0 and row("dishes").have == 0, "fase nova começa sem brincadeiras nem pratos antigos")
+	check(row("stars").have == 0 and row("dishes").have == 0, "fase nova começa sem estrelas nem pratos antigos")
 	state.get("inventory").add("dog_food", 1)
 	state.call("feed", "dog_food")
 	check(row("dishes").have == 0, "ração não é prato")

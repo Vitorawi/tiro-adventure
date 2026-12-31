@@ -24,7 +24,7 @@
       "key_fruit": {"place": "cozinha", "name": "Com fruta", "from": "do pomar"},
       "key_fish": {"place": "cozinha", "name": "Com peixe", "from": "da lagoa"},
       "milk_meal": {"place": "cozinha", "name": "Com leite", "from": "da vaquinha"},
-      "catch": {"place": "quintal", "name": "Petiscos", "from": "na chuva"},
+      "stars": {"place": "quintal", "name": "Estrelas", "from": "no caminho"},
       "run": {"place": "quintal", "name": "Corrida", "from": "uma partida"},
       "care_smart": {"place": "quintal", "name": "Brincar"},
       "tricks": {"place": "palco", "name": "Truques"},

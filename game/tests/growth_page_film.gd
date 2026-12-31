@@ -102,8 +102,8 @@ func _run() -> void:
 		await _tap(_at("key_fish"))
 		await _hold(1.3)
 	else:
-		_done(["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "play", "catch", "tricks", "sit_good"])
-		for id: String in ["star_dish", "key_fruit", "key_fish", "catch", "sit_good"]: script.get("fresh").append(id)
+		_done(["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"])
+		for id: String in ["star_dish", "key_fruit", "key_fish", "stars", "sit_good"]: script.get("fresh").append(id)
 		ui.call("open")
 		await _hold(6.4)
 	print("quadros: ", saved)

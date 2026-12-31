@@ -216,6 +216,34 @@ func ball() -> void:
 	action("quintal")
 	verify.call(load("res://tests/helpers/yard_ball_bot.gd").play(state, int(round.get("id", -1)), "medium").get("done", false), "Partida de Bolinha")
 
+## O caminho do quintal como a pessoa joga: a fase da frente até `stage` abrir; com `stars`, rejoga as de menor nota e
+## abre o portão pintado. Devolve quantas partidas foram.
+func path(stage: int, stars: int = 0) -> int:
+	var plays := 0
+	while plays < 60:
+		var view: Dictionary = state.yard_path()
+		var pick := -1
+		if state.yard_stage_reached() < stage:
+			pick = int(view.here)
+		elif int(view.stars) < stars:
+			for entry: Dictionary in view.stages:
+				if bool(entry.open) and int(entry.stars) < 3 and (pick < 0 or int(entry.stars) < int(view.stages[pick].stars)):
+					pick = int(entry.index)
+		if pick < 0:
+			break
+		var kind := str(view.stages[pick].kind)
+		plays += 1
+		action("quintal")
+		var round: Dictionary = state.start_yard_round(kind, int(view.stages[pick].level))
+		verify.call(round.has("id"), "Abrir a fase %d" % (pick + 1))
+		state.advance_clock(51.0)
+		action("quintal")
+		var bot: GDScript = load("res://tests/helpers/yard_%s_bot.gd" % ("ball" if kind == "ball" else "rain"))
+		verify.call(bot.play(state, int(round.get("id", -1)), "medium").get("done", false), "Partida da fase %d" % (pick + 1))
+	verify.call(state.yard_stage_reached() >= stage and state.yard_stars_total() >= stars, "Caminho até a fase %d com %d estrelas" % [stage, stars])
+	return plays
+
+
 ## Uma partida inteira da Chuva de petiscos ou da Corrida no quintal (o relógio injetado anda o tempo da partida).
 func arcade(kind: String) -> void:
 	action("quintal")
@@ -522,11 +550,9 @@ func day_five() -> void:
 func day_six() -> void:
 	at(6, 11)
 	verify.call(state.yard_open("ball"), "O quintal abre no capítulo 10")
-	ball()
-	ball()
+	path(3)
 	claim("week_fetch")
-	arcade("catch")
-	arcade("catch")
+	path(5)
 	claim("week_rope")
 	lesson("paw")
 	lesson("sit")
@@ -534,12 +560,11 @@ func day_six() -> void:
 	lesson("lie_down")
 	lesson("sit")
 	claim("week_down")
-	# O Pega no ar! e a Corrida agora abrem por objeto (capítulos 15 e 16): as brincadeiras que faltam vêm do Cuidar.
-	for i in 3:
-		state.play()
+	path(5, 8)
+	verify.call(not state.open_yard_gate(0).has("error"), "Abre o portão do quintal")
+	claim("week_gate")
+	path(5, 10)
 	serve(recipe("puppy_mash"))
-	ball()
-	ball()
 	action("show")
 	for i in 10:
 		action("show")
