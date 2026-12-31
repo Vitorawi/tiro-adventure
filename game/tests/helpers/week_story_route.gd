@@ -560,7 +560,7 @@ func day_six() -> void:
 	path(5, 8)
 	verify.call(not state.open_yard_gate(0).has("error"), "Abre o portão do quintal")
 	claim("week_gate")
-	path(5, 10)
+	path(10, 25)
 	serve(recipe("puppy_mash"))
 	action("show")
 	for i in 10:
