@@ -53,6 +53,21 @@ Os pedidos de prato por dia do `cart_catalog` ficaram nos dados, sem uso; só os
 - "Encomenda surpresa" no texto, porque "fechada" podia parecer loja fechada.
 - As missões do capítulo 9 usam a encomenda nova; a meta de quantidade não mudou.
 
+## Moedas na primeira semana (robô por sessões, 31/12/2026)
+
+Média de seis sementes por perfil, até Dentinhos. "Antes" é a `main` ea3c6c54. O robô sempre acerta a encomenda de primeira;
+por isso a última coluna refaz a conta com ela pagando sempre o mínimo (1 estrela).
+
+| Perfil | Antes: total (carroça) | Banca nova: total (carroça) | Nova, só 1 estrela |
+| --- | --- | --- | --- |
+| regular | 1079 (551) | 1260 (713) | 1012 (508) |
+| muito | 1242 (723) | 1467 (935) | 1259 (722) |
+| perde_dia | 1076 (541) | 1335 (785) | 1165 (608) |
+
+A banca segue com 50% a 64% da renda, faltou moeda tantas vezes quanto antes (uma ou duas, sempre pouco) e as 18 execuções da banca nova
+chegaram a Dentinhos sem erro. Nenhum prêmio precisou mudar. Na conta de 1 estrela, uma das 18 parou por falta de cenoura do próprio
+robô (não de moeda); a versão antiga também teve duas execuções com erro.
+
 ## Falta
 
 O Vitor jogar, calibrar os números dos níveis e ver no iPhone.
