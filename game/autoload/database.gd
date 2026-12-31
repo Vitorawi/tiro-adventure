@@ -65,6 +65,8 @@ var cooking: Dictionary = {}
 var dish_art: Dictionary = {}
 ## Cenas com personagem no topo das estações, da carroça e da banca (data/stage.json): fundo, personagem, falas.
 var stage: Dictionary = {}
+## A banca do Feirante: níveis, pedidos, encomendas fechadas e o gosto dele (data/merchant.json); quem lê é o `MerchantRules`.
+var merchant: Dictionary = {}
 ## Desenho grande de cada objetivo e prêmio dos pedidos (data/quest_art.json); quem lê é o `QuestArt`.
 var quest_art: Dictionary = {}
 ## Lugares da tela do crescer e nome curto de cada pedido (data/growth_places.json); quem lê é o `GrowthPlaces`.
@@ -658,6 +660,7 @@ func _init() -> void:
 	cooking = _load("res://data/cooking.json")
 	dish_art = _load("res://data/dish_art.json")
 	stage = _load("res://data/stage.json")
+	merchant = _load("res://data/merchant.json")
 	quest_art = _load("res://data/quest_art.json")
 	buy = _load("res://data/buy.json")
 	_register_invented_recipe()
@@ -1067,6 +1070,11 @@ func mission_problems() -> Array[String]:
 		if int(entry.get("chapter", 0)) < 1 or (entry.get("go", {}) as Dictionary).is_empty():
 			problems.append("week_story.days (%s): falta chapter ou go" % entry.get("counter", ""))
 	return problems
+
+
+func merchant_problems() -> Array[String]:
+	var reason := MerchantRules.problem()
+	return [] if reason == "" else [reason]
 
 
 ## Problemas do stage.json (lista vazia = coerente): arquivos de arte e falas mínimas de cada cena.

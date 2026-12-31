@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "levels": [
+    {"at": 0, "name": "Ajudante"},
+    {"at": 30, "name": "Cozinheiro", "rewards": {"coins": 30, "items": {"potato": 3, "carrot": 3}}},
+    {"at": 100, "name": "Mão cheia", "rewards": {"coins": 50, "items": {"egg": 3, "oat": 3}}},
+    {"at": 220, "name": "Chef da banca", "rewards": {"coins": 80, "items": {"corn": 4, "egg": 4}}},
+    {"at": 400, "name": "Mestre", "rewards": {"coins": 120, "items": {"plank": 2, "egg": 6}}}
+  ],
+  "pay_per_level": 0.1,
+  "love": {"default": 1, "loved": 3, "plain": 0,
+    "loves": ["batata", "ovo", "milho", "melancia", "leite", "peixe_grande"],
+    "plains": ["aveia", "maca", "abobrinha"]},
+  "duo": 3,
+  "new": 2,
+  "stars": [0, 0, 1, 3],
+  "ask": {"hearts": 4, "coins": 6, "keep": 6},
+  "groups": {
+    "doce": {"name": "algo docinho", "tastes": ["docinho"], "icon": "banana"},
+    "creme": {"name": "algo cremoso", "tastes": ["cremoso"], "icon": "potato"},
+    "fresco": {"name": "algo fresquinho", "tastes": ["fresquinho"], "icon": "watermelon"}
+  },
+  "closed": {
+    "clients": ["bloblo", "nina", "lais"],
+    "hearts": [0, 10, 15, 20],
+    "coins": [0, 15, 25, 40],
+    "easy": 0.5,
+    "found": 2,
+    "three_level": 2,
+    "spare": [1, 3],
+    "list": [
+      [0, ["abobora", "ovo"]], [0, ["milho", "batata"]], [0, ["peixe", "batata"]],
+      [1, ["abobrinha", "milho"]], [1, ["aveia", "banana"]], [1, ["cenoura", "ovo"]],
+      [2, ["abobrinha", "peixe", "ovo"]], [2, ["arroz", "banana", "melancia"]], [2, ["abobora", "milho", "batata"]],
+      [3, ["leite", "aveia", "maca"]], [3, ["peixe_grande", "batata", "milho"]]
+    ]
+  },
+  "hints": {
+    "peixe": "vem da lagoa", "peixe_grande": "vem do fundo da lagoa", "ovo": "vem da galinha", "leite": "vem da vaca",
+    "cenoura": "faz croc", "abobora": "é laranja e docinha", "batata": "nasce embaixo da terra", "aveia": "é um grão dourado",
+    "milho": "tem grãos amarelos", "abobrinha": "é verde e fresquinha", "arroz": "é um grão branquinho",
+    "batata_doce": "nasce na terra e é doce", "maca": "cai da macieira", "banana": "vem num cacho", "melancia": "é grande e tem água"
+  },
+  "lines": {
+    "hello": "Me traz um prato que eu provo!",
+    "empty": "Faz um prato na cozinha e me traz!",
+    "wow": "Uau! Isso é incrível!", "great": "Que delícia! Quero mais!",
+    "good": "Gostei! Dá para caprichar mais.", "meh": "Hum... dá pro gasto.",
+    "again": "Esse eu já conheço. Inventa outro!",
+    "both": "Dois de uma vez!", "ask": "Era isso que eu queria!",
+    "solved": "Acertou a encomenda!", "together": "Agora faz um prato com todos juntos!"
+  }
+}

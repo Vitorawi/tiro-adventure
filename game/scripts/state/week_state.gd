@@ -40,6 +40,8 @@ var last_trick_show_day: int = -1
 var play: Dictionary = {}
 ## Último dia civil em que cada pedido da carroça foi entregue.
 var cart_deliveries: Dictionary = {}
+## A banca do Feirante (`GameState.merchant_*`): corações, pedidos, encomenda fechada, pratos provados e gostos descobertos.
+var merchant: Dictionary = {}
 ## E12: contadores do desafio corrente e os pratos servidos no almoço de despedida.
 var story_challenge: Dictionary = {}
 var farewell: Dictionary = {}
@@ -64,6 +66,7 @@ func reset() -> void:
 	farewell.clear()
 	play.clear()
 	cart_deliveries.clear()
+	merchant = {}
 	last_trick_show_day = -1
 	dishes = {}
 	recipe_book = {}
@@ -104,6 +107,7 @@ func to_dict() -> Dictionary:
 		"last_trick_show_day": last_trick_show_day,
 		"play": play.duplicate(true),
 		"cart_deliveries": cart_deliveries.duplicate(),
+		"merchant": merchant.duplicate(true),
 		"story_challenge": story_challenge.duplicate(),
 		"farewell": farewell.duplicate(),
 		"routine": routine.duplicate(true),
@@ -138,6 +142,8 @@ func from_dict(data: Dictionary) -> void:
 	var deliveries: Variant = data.get("cart_deliveries", {})
 	if deliveries is Dictionary:
 		cart_deliveries = deliveries.duplicate()
+	var bench: Variant = data.get("merchant", {})
+	merchant = bench.duplicate(true) if bench is Dictionary else {}
 	last_trick_show_day = int(data.get("last_trick_show_day", -1))
 	var play_data: Variant = data.get("play", {})
 	if play_data is Dictionary:
