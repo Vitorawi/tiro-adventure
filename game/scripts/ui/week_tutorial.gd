@@ -522,10 +522,12 @@ func _layout_week(target: Rect2) -> void:
 		_place_hint(target, screen)
 
 
-## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada): a lição usa essa voz.
+## A tela aberta que já tem alguém falando num balão próprio (banca, carroça, bancada, caixa de sementes): a lição usa essa voz.
 func _host_on_screen() -> Control:
 	if MarketStall.current() != null:
 		return MarketStall.current()
+	if SeedBox.current() != null:
+		return SeedBox.current()
 	var bench := CookPanel.current()
 	return bench if bench != null and bench.can_guide() else null
 

@@ -103,7 +103,7 @@ func run() -> void:
 		check(shown("garden") and guide.get("step") == 1, "Tocar na terra leva ao passo da semente (%s / %d, %s)" % [guide.get("active"), guide.get("step"), str(rect)])
 		await wait_ui(0.6)
 		await snap("02b_caixa")
-		check(hint().visible and voice() == "", "com a caixa de sementes a faixa recolhe: balãozinho")
+		check(not hint().visible and voice() == "" and box_title() == "Toque na cenoura.", "na caixa de sementes quem fala é o título dela (%s)" % box_title())
 		await wait_ui(2.6)  # ela se recolhe no toque e volta 2,4 s depois de soltar
 		check(hand().visible, "a mãozinha mostra a cenoura")
 		await reopen()
@@ -285,6 +285,11 @@ func strip() -> Control:
 ## A frase que a lição pôs na faixa ("" = nenhuma).
 func voice() -> String:
 	return str(strip().get("_voice").get("text", ""))
+
+
+func box_title() -> String:
+	var title := root.find_child("BoxTitle", true, false)
+	return str((title.get_node("Text") as Label).text) if title != null else ""
 
 
 func hint() -> Control:

@@ -6224,7 +6224,8 @@ func _step_base(goal: Dictionary) -> Dictionary:
 ## Conversa aberta com o personagem (objetivos "Falar com…").
 func talk_to(npc_id: String) -> void:
 	_talk_hints.erase(npc_id)
-	note_recipe_hint(npc_id)
+	if recipe_book_open():
+		note_recipe_hint(npc_id)  # antes do Livro a pista não diz nada e atrasa o pedido
 	var first_talk := progress.stat("talk:" + npc_id) == 0
 	_count("talk:" + npc_id)
 	if first_talk and npc_id in Database.courage.get("npc_first_ids", []):
