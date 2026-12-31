@@ -185,7 +185,7 @@ async function tapFish(id, shiny) {
   card = { id: shiny ? 'visit' : id, e };
   const known = caught(id), best = st.best[id];
   el('h2', '', e).textContent = shiny ? `${f.name} brilhante!` : known ? f.name : 'Quem será?';
-  el('div', 'sub', e).textContent = shiny ? 'Raro: ele logo vai embora' : known ? `${f.nick} · seu maior: ${best} cm` : f.nick;
+  el('div', 'sub', e).textContent = shiny ? 'Peixe raro: só uma chance!' : known ? `${f.nick} · seu maior: ${best} cm` : f.nick;
   if (shiny) el('div', '', e, `<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0"><img src="${art('e_rare_3')}" alt="" style="width:62px;animation:boiar 1.6s ease-in-out infinite"><div style="display:flex;align-items:center;gap:5px;font-size:20px"><img src="${art('e_coin')}" alt="" style="width:34px">+${P.shiny.coins}</div></div>`);
   else { const box = el('div', 'metas', e), s = starsOf(id); f.goals.forEach((g, i) => { const r = goalRow(id, i, s[i], box); if (!still) r.animate([{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }], { duration: 230, delay: 70 + i * 55, fill: 'backwards', easing: 'ease-out' }); }); }
   button('verde', e, `<img src="${art('e_bait_worm')}" alt=""><span class="l">Pescar</span>`, () => cast(id, shiny), 'Pescar');
