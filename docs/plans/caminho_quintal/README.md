@@ -68,3 +68,23 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 ## Na história e no crescer (31/12/2026)
 
 **Quintal na história e no crescer (31/12/2026, só na branch, esperando o Vitor ver).** Pedido do Vitor: missões do tipo "chegar até a fase 3" e "abrir o portão", e estrelas no lugar do "brincar" para crescer; os números são provisórios ("depois a gente faz a conta"). Capítulo 10: `week_fetch` = chegar à fase 3, `week_rope` = fase 5, e a missão nova `week_gate` (ordem 50, antes do show) = juntar 8 estrelas e abrir o portão. Dentinhos: o pedido `stars` (10, `total: true`) entrou no lugar de `play` (8) e `catch`; o Filhotinho e as fases de Aventureiro em diante não mudaram. **Contadores calculados** `path_stage`, `path_stars` e `path_gate` (`GameState._sync_path_stats`, antes de conferir as missões): nunca some neles à mão; em teste e DEV use `_dev_path(contador, alvo)`. Para trocar um número, mude só o `target` em `quests.json` ou o `qty` em `growth.json`. Nenhum pedido pode passar do trecho já pintado (fase 5, 15 estrelas, 1 portão): o `yard_path_test` cobra, suba o limite lá ao pintar outro. Quem já fez o show recebe `week_gate` sem prêmio (`_migrate_yard_objects`); `SAVE_VERSION` 47. No jogo a palavra é "portão". Fotos `tests/yard_story_shots.gd`.
+
+## Objetivo de cada fase e medidas (31/12/2026)
+
+| Fase | Conta | 1, 2 e 3 estrelas |
+|---|---|---|
+| 1 | balões | 5, 11, 20 |
+| 2 | petiscos no pote | 35, 64, 74 |
+| 3 | patinhos | 5, 11, 16 |
+| 4 | torres altas | 1, 4, 6 |
+| 5 | quiques no trampolim | 1, 4, 11 |
+
+Robôs, 24 partidas por fase:
+
+| Quem joga | Portão (8) | Dentinhos (15) |
+|---|---|---|
+| Bem | 3 partidas, 3 min | 6 partidas, 6 min |
+| Mais ou menos | 4 partidas, 4 min | 7 partidas, 7 min |
+| Devagar | 8 partidas, 8 min | 14 partidas, 15 min |
+
+As 15 supõem que as fases 6 a 10 rendam como as de 2 a 5. Da fase 6 em diante o objetivo próprio ainda não foi feito.

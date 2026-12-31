@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Cada fase do quintal com o seu objetivo (31/12/2026, só na branch `claude/project-thread-pzbg2x`, sem publicar).** Fases 1 a 5 com objetivo, cenário e cortes de estrela próprios; etiqueta "Missão" no caminho. Testes do quintal, missões, conteúdo e crescer PASS; `trick_game_test` segue com a falha antiga do gato. Esta parte separa da pesca e do Feirante sem conflito: `d8e4d407` + `668b41cd`, `26290f44`, `633b3ccc` (sete testes PASS). Falta: o Vitor ver, os números 8 e 15 e o iPhone.
+
 **As três frentes juntas, do começo ao Dentinhos (31/12/2026, só na branch `claude/project-thread-pzbg2x`, esperando o Vitor ver).** Quintal, Feirante e pesca ligados à história e ao crescer; vale sobre os números antigos dos parágrafos de cima. Tudo provisório, muda só no JSON: Dentinhos pede 15 estrelas (`play_stars` = quintal + lagoa, contador calculado, nunca some à mão) e 3 dias; missão nova `week_reeds` (cap. 6, 4 estrelas e abrir os juncos); `week_cart_special` pede a encomenda surpresa e o nível 2 do Feirante. **O Ir de uma planta que já está na terra** leva à pronta ou mostra quanto falta (`RoomView._crop_waiting`); só abre a caixa de sementes se faltar plantar. A fala da lição na `SeedBox` escreve no título da caixa (`guide_say`), sem balão por cima. Aviso de capítulo passado sai da faixa sozinho (`_sync_news`). Pista de receita só com o Livro aberto. Pista do Feirante cabe em duas linhas (`merchant_test`). Filme: `tests/dentinhos_film.gd`.
 
 Jogado na versão Web em 360×640, jogo novo até o Crescer! e um save por passo até o Dentinhos. Falta: ele ver, calcular os números e o iPhone de verdade. `seed_box_test` segue com o erro antigo de `_seed_wish`.
