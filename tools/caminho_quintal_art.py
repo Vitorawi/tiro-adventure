@@ -5,18 +5,18 @@ from collections import deque
 from pathlib import Path
 import json
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools/art/caminho_quintal/fonte"
 OUT = ROOT / "game/assets/sprites/ui/path"
 K = 1536 / 900.0
-ROWS = [(30, 218), (225, 440), (455, 655), (660, 860)]
+ROWS = [(32, 216), (238, 434), (436, 652), (656, 858)]
 # nome: (linha, coluna, lado maior em px, limiar do que é fundo; menor = o brilho em volta também some aos poucos)
 PIECES = {
-    "node": (0, 0, 216, 238), "node_now": (0, 1, 236, 120), "node_lock": (0, 2, 216, 238), "ball": (0, 3, 160, 238),
-    "treats": (1, 0, 180, 246), "star": (1, 1, 180, 238), "star_empty": (1, 2, 120, 238), "chest": (1, 3, 220, 238),
-    "chest_open": (2, 0, 240, 120), "gate_leaf": (2, 1, 260, 238), "btn_green": (2, 2, 330, 238), "btn_orange": (2, 3, 330, 238),
+    "node": (0, 0, 216, 238), "node_now": (0, 1, 216, 238), "node_lock": (0, 2, 216, 238), "ball": (0, 3, 160, 238),
+    "treats": (1, 0, 180, 238), "star": (1, 1, 180, 238), "star_empty": (1, 2, 120, 238), "chest": (1, 3, 220, 238),
+    "chest_open": (2, 0, 240, 238), "gate_leaf": (2, 1, 260, 238), "btn_green": (2, 2, 330, 238), "btn_orange": (2, 3, 330, 238),
     "sign": (3, 0, 320, 238), "icon_path": (3, 1, 200, 238), "icon_toys": (3, 2, 200, 238), "balloon": (3, 3, 320, 238),
 }
 # Bichos do Sítio (atlas do mapa), em células de 96 px: 6 por linha.
@@ -60,33 +60,6 @@ def cut(sheet: Image.Image, row: int, col: int, limit: int) -> Image.Image:
     return im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
 
 
-def bare_lock(im: Image.Image) -> Image.Image:
-    """Tira o cadeado pintado: no jogo ele é o `Padlock`, que balança e cai."""
-    wide, high = im.size
-    face = Image.new("L", im.size, 0)
-    ImageDraw.Draw(face).rounded_rectangle((wide * 0.31, high * 0.0, wide * 0.68, high * 0.70), 14, fill=255)
-    ImageDraw.Draw(face).rectangle((0, 0, wide, high * 0.20), fill=0)
-    flat = Image.new("RGBA", im.size, (226, 219, 203, 255))
-    return Image.composite(flat, im, face.filter(ImageFilter.GaussianBlur(3)))
-
-
-def alone(im: Image.Image) -> Image.Image:
-    """Só a estrela, sem os brilhinhos em volta (viram sujeira no tamanho do jogo)."""
-    pixels = np.asarray(im).copy()
-    solid = pixels[..., 3] > 60
-    keep = np.zeros_like(solid)
-    line = deque([(solid.shape[0] // 2, solid.shape[1] // 2)])
-    while line:
-        y, x = line.popleft()
-        if 0 <= y < solid.shape[0] and 0 <= x < solid.shape[1] and solid[y, x] and not keep[y, x]:
-            keep[y, x] = True
-            line.extend(((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)))
-    keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
-    pixels[~keep] = 0
-    one = Image.fromarray(pixels, "RGBA")
-    return one.crop(one.getchannel("A").getbbox())
-
-
 def fit(im: Image.Image, side: int) -> Image.Image:
     im = im.copy()
     im.thumbnail((side, side), Image.LANCZOS)
@@ -98,10 +71,8 @@ def main() -> None:
     sheet = Image.open(SRC / "pecas.webp").convert("RGB")
     for name, (row, col, side, limit) in PIECES.items():
         one = cut(sheet, row, col, limit)
-        if name == "node_lock":
-            one = bare_lock(one)
-        if name == "star":
-            one = alone(one)
+        if name == "gate_leaf":  # o mourão já está na pintura
+            one = one.crop((int(one.width * 0.235), 0, one.width, one.height))
         one = fit(one, side)
         one.save(OUT / f"{name}.png")
         print(name, one.size)

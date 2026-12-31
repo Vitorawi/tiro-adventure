@@ -3,7 +3,7 @@ shader_type canvas_item;
 // e a lagoa ondula. Medidas em 700 x 1400, as mesmas de `YardPath.PART`.
 const int MANY = 14;
 uniform vec4 spots[MANY];        // meio x, meio y, meia largura, meia altura (negativa = pendurado por cima)
-uniform vec4 pond = vec4(620.0, 1130.0, 120.0, 130.0);
+uniform vec4 pond = vec4(665.0, 1035.0, 125.0, 115.0);
 uniform float clock = 0.0;
 
 void fragment() {
@@ -15,7 +15,7 @@ void fragment() {
 		float tall = abs(s.w);
 		vec2 d = (at - s.xy) / vec2(max(s.z, 1.0), max(tall, 1.0));
 		float r = dot(d, d);
-		if (r < 1.0) {
+		if (s.z > 1.0 && r < 1.0) {
 			float up = s.w > 0.0 ? 0.5 - d.y * 0.5 : 0.5 + d.y * 0.5;
 			float w = (1.0 - r) * (1.0 - r) * up;
 			off.x += w * gust * 7.0 * sin(clock * 1.5 + float(i) * 1.7 + at.y * 0.012);
@@ -28,4 +28,7 @@ void fragment() {
 	off += wet * vec2(2.6 * sin(at.y * 0.11 + clock * 1.8), 1.6 * sin(at.x * 0.09 + clock * 1.4));
 	COLOR = texture(TEXTURE, UV + off / vec2(700.0, 1400.0));
 	COLOR.rgb += wet * 0.10 * pow(max(0.0, sin(at.x * 0.10 + at.y * 0.16 + clock * 1.6)), 6.0);
+	// Sombras largas e macias de nuvem passando devagar pelo gramado.
+	float cloud = sin(at.x * 0.006 + at.y * 0.003 - clock * 0.11) * sin(at.y * 0.0052 - at.x * 0.002 + clock * 0.07);
+	COLOR.rgb *= 1.0 - 0.10 * smoothstep(0.25, 0.8, cloud);
 }

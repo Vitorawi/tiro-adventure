@@ -119,7 +119,7 @@ func _run() -> void:
 	check(menu.find_child("StageBalloon", true, false) != null and _fresh_play(menu) == null, "fase fechada só explica")
 	var box := menu.find_child("YardMenu", true, false) as Control
 	var view := menu.find_child("PathView", true, false) as Control
-	check(box.get_global_rect().end.y <= 780.0 - 77.0 and view.get_global_rect().position.y >= 150.0, "cabe entre o topo e a barra")
+	check(box.get_global_rect().end.y <= 780.0 - 77.0 and box.get_global_rect().position.y >= 100.0 and box.get_global_rect().encloses(view.get_global_rect()), "cabe entre o topo e a barra")
 	for node: Node in menu.find_children("*", "Label", true, false):
 		var label := node as Label
 		if label.is_visible_in_tree() and label.get_global_rect().size.x > 0.0 and (label.get_global_rect().position.x < 0.0 or label.get_global_rect().end.x > 360.5):

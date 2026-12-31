@@ -23,8 +23,9 @@ Quer fases de verdade nas brincadeiras, como um mapinha, somando estrelas. Esta 
 ## Visual do primeiro trecho (31/12/2026)
 
 - Pedido dele: por partes, primeiro só o quintal, até o primeiro portão; bem animado, aconchegante, no estilo do jogo e lembrando o Sítio.
-- Uma pintura só (`trecho1.webp`, 700×1400 na medida de `PART`): portão no alto, cinco clareiras de pedra na trilha. Os tocos, a porteira, o baú e o Tiro ficam por cima.
-- Mexe: copas e varal no vento, lagoa, coelhos, sapo, patinho, borboletas, abelhas, folhas, lampiões, névoa e plaquinha. Com Menos animação fica parado.
+- Ele achou a primeira pintura detalhada demais ("ruim para ver", "cara de jogo antigo") e pediu limpo e moderno. **Vale para os próximos trechos:** gramado liso, trilha clara e larga, no máximo uns seis enfeites no trecho, todos na beirada.
+- Uma pintura só (`trecho1.webp`, 700×1400 na medida de `PART`), quase na caixa inteira; o alto é uma pílula creme por cima dela. Fases = botões redondos lisos: caramelo (feita), dourado (a vez), cinza claro (trancada), com o número na lateral.
+- Mexe pouco e devagar: copas, laguinho, sombra de nuvem, um coelho, sapo, patinho, duas borboletas, névoa e plaquinha. Com Menos animação fica parado.
 - Ao voltar de uma fase: as estrelas saltam, o Tiro anda pela trilha e o cadeado seguinte cai. Porteira: tocar abre as folhas e o baú pula.
 - Próximo trecho: pintar a continuação (a trilha entra embaixo onde esta sai em cima) e juntar as posições.
 - Arte: `tools/caminho_quintal_art.py`; cena viva: `scripts/ui/yard_path_scene.gd`; shader `path_scene.gdshader`.

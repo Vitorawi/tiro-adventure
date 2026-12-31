@@ -3,17 +3,14 @@ extends Control
 ## Um trecho pintado do Caminho do quintal e o que vive nele. `YardPath` cria três camadas:
 ##   "land"  a pintura com vento (`path_scene.gdshader`) e a névoa do alto;
 ##   "low"   bichos no chão, atrás das fases (coelho, sapo, patinho);
-##   "air"   o que passa na frente (borboletas, abelha, folhas, luz dos lampiões).
+##   "air"   o que passa na frente (borboletas).
 
 const DIR := "res://assets/sprites/ui/path/"
 const CELL := 96.0
 const GOLD := Color("ffd873")
-const RABBITS: Array[Dictionary] = [{"a": Vector2(140, 705), "b": Vector2(235, 668), "wait": 3.4}, {"a": Vector2(455, 950), "b": Vector2(585, 962), "wait": 4.6}]
+const RABBITS: Array[Dictionary] = [{"a": Vector2(560, 800), "b": Vector2(628, 742), "wait": 3.8}]
 const FLIES: Array[Dictionary] = [
-	{"at": Vector2(250, 990), "span": Vector2(70, 40), "cell": 0, "pace": 0.50}, {"at": Vector2(470, 770), "span": Vector2(60, 46), "cell": 2, "pace": 0.42},
-	{"at": Vector2(230, 280), "span": Vector2(60, 34), "cell": 0, "pace": 0.46}, {"at": Vector2(560, 560), "span": Vector2(52, 60), "cell": 4, "pace": 0.70},
-	{"at": Vector2(150, 1240), "span": Vector2(80, 50), "cell": 4, "pace": 0.62}, {"at": Vector2(100, 640), "span": Vector2(56, 40), "cell": 2, "pace": 0.38}]
-const LAMPS: Array[Vector2] = [Vector2(305, 64), Vector2(439, 64)]
+	{"at": Vector2(170, 960), "span": Vector2(70, 44), "cell": 0, "pace": 0.50}, {"at": Vector2(560, 300), "span": Vector2(64, 40), "cell": 2, "pace": 0.42}]
 
 var part := "land"
 var k := 0.5                     # pontos da tela por medida da pintura
@@ -81,7 +78,7 @@ func _draw() -> void:
 
 
 func _draw_low() -> void:
-	var one := 92.0 * k
+	var one := 104.0 * k
 	for i in RABBITS.size():
 		var rabbit: Dictionary = RABBITS[i]
 		# Fica, olha, dá três pulinhos até o outro canto e espera de novo.
@@ -100,9 +97,9 @@ func _draw_low() -> void:
 			_sprite(9 if hop > 0.12 and hop < 0.88 else 8, from.lerp(to, (floorf(p * 3.0) + smoothstep(0.1, 0.9, hop)) / 3.0) - Vector2(0, sin(hop * PI) * 9.0), one, to.x < from.x)
 	var croak := fposmod(clock, 5.0)
 	var jump := clampf((croak - 4.3) / 0.6, 0.0, 1.0)
-	_sprite(14 if jump > 0.05 and jump < 0.95 else (13 if fposmod(croak, 1.2) > 0.75 else 12), spot(Vector2(545, 1142)) - Vector2(0, sin(jump * PI) * 16.0), 74.0 * k)
+	_sprite(14 if jump > 0.05 and jump < 0.95 else (13 if fposmod(croak, 1.2) > 0.75 else 12), spot(Vector2(556, 1150)) - Vector2(0, sin(jump * PI) * 16.0), 74.0 * k)
 	var swim := sin(clock * 0.32)
-	var duck := spot(Vector2(622 + swim * 26.0, 1096 + sin(clock * 0.5) * 6.0))
+	var duck := spot(Vector2(652 + swim * 16.0, 1000 + sin(clock * 0.5) * 6.0))
 	for ring in 2:
 		var p := fposmod(clock * 0.45 + ring * 0.5, 1.0)
 		draw_set_transform(duck + Vector2(0, -2), 0.0, Vector2(1.0, 0.4))
@@ -112,9 +109,6 @@ func _draw_low() -> void:
 
 
 func _draw_air() -> void:
-	for i in LAMPS.size():
-		var beat := 0.85 + 0.1 * sin(clock * 5.3 + i * 2.0) + 0.05 * sin(clock * 13.0 + i)
-		_light(spot(LAMPS[i]), 150.0 * k * beat, Color(1.0, 0.82, 0.4, 0.75 * beat))
 	for i in FLIES.size():
 		var fly: Dictionary = FLIES[i]
 		var t := clock * float(fly.pace) + i * 1.9
@@ -122,22 +116,11 @@ func _draw_air() -> void:
 		var bee := int(fly.cell) == 4
 		var wing := int(clock * (16.0 if bee else 7.0)) % 2
 		_sprite(int(fly.cell) + wing, at + Vector2(0, 0.0 if bee else wing * -2.0), (84.0 if bee else 96.0) * k, cos(t) < 0.0, sin(t * 1.3) * 0.2)
-	for i in 9:
-		# Folhas que atravessam a vista, cada uma no seu passo.
-		var speed := 15.0 + i % 4 * 4.0
-		var high := size.y + 60.0
-		var y := fposmod(clock * speed + i * 137.0, high) - 30.0
-		var x := fposmod(i * 71.0 + clock * 6.0, size.x) + sin(clock * 0.9 + i) * 16.0
-		_sprite(15 + i % 3, Vector2(x, y), 88.0 * k, false, sin(clock * 1.4 + i * 1.3) * 0.7, Color(1, 1, 1, 0.9))
-	for i in 12:
-		# Pontinhos de sol que sobem e apagam.
-		var p := fposmod(clock * 0.13 + i * 0.083, 1.0)
-		_light(Vector2(fposmod(i * 97.0, size.x) + sin(clock * 0.7 + i) * 12.0, fposmod(i * 211.0, size.y) - p * 60.0), 9.0, Color(1.0, 0.95, 0.7, 0.9 * sin(p * PI)))
 
 
 ## A névoa dourada onde o caminho ainda não foi feito.
 class Haze extends Control:
-	const TOP := Color("ffdf85")
+	const TOP := Color("f7efc4")
 	var solid := 0.5
 	var clock := 0.0
 	var puff: Texture2D
@@ -163,7 +146,7 @@ class Haze extends Control:
 
 ## A porteira de duas folhas: `open` 0 fechada, 1 aberta. `hinge` são os dois mourões, na medida do nó.
 class Doors extends Control:
-	const POST := 0.20           # quanto do desenho é o mourão
+	const POST := 0.0            # quanto do desenho é o mourão
 	var art: Texture2D
 	var wide := 40.0
 	var open := 0.0:

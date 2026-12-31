@@ -9,9 +9,9 @@ extends PlayBox
 
 const TALL := 640.0               # altura da caixa (encolhe em tela baixa)
 const FOOT := 78.0                # barra de baixo
-const VIEW_X := 11.0
-const VIEW_TOP := 56.0
-const MIST := 92.0                # névoa por cima do último trecho pintado
+const VIEW_X := 8.0
+const HEAD := 56.0                # onde o cabeçalho termina, por cima da pintura
+const MIST := 128.0               # névoa por cima do último trecho pintado
 const PAINT := 664.0              # quanto dos 700 de largura da pintura cabe na janela
 const TAIL := 26.0                # bico do balão
 const NODE := 82.0                # largura do toco
@@ -20,17 +20,18 @@ const ART := "res://assets/sprites/ui/path/"
 ## anda e o que balança no vento (meio, meia largura, meia altura; altura negativa = pendurado).
 const PART := {
 	"picture": "trecho1.webp",
-	"stages": [Vector2(376, 1080), Vector2(331, 816), Vector2(412, 604), Vector2(329, 412), Vector2(375, 245)],
-	"gate": Vector2(372, 168), "posts": 67.0,
-	"way": [Vector2(380, 1390), Vector2(350, 1220), Vector2(376, 1088), Vector2(462, 960), Vector2(331, 823), Vector2(300, 745), Vector2(412, 610),
-		Vector2(480, 545), Vector2(329, 418), Vector2(300, 350), Vector2(375, 250), Vector2(425, 205), Vector2(372, 172)],
-	"way_at": [2, 4, 6, 8, 10, 12],
-	"sway": [Vector4(75, 80, 110, 110), Vector4(655, 285, 90, 130), Vector4(65, 880, 110, 120), Vector4(120, 1080, 110, -80), Vector4(207, 240, 60, 60),
-		Vector4(520, 465, 45, 50), Vector4(655, 575, 60, 60), Vector4(605, 1015, 80, 90), Vector4(195, 950, 80, 60), Vector4(35, 1290, 120, 110),
-		Vector4(210, 1290, 100, 80), Vector4(630, 1330, 130, 110), Vector4(280, 545, 60, 50), Vector4(60, 1175, 80, 60)]}
+	"stages": [Vector2(350, 1180), Vector2(458, 972), Vector2(302, 770), Vector2(464, 556), Vector2(302, 366)],
+	"gate": Vector2(371, 158), "posts": 54.0,
+	"way": [Vector2(370, 1395), Vector2(349, 1280), Vector2(350, 1188), Vector2(395, 1062), Vector2(458, 980), Vector2(392, 872), Vector2(302, 778),
+		Vector2(365, 650), Vector2(464, 564), Vector2(400, 458), Vector2(302, 374), Vector2(350, 262), Vector2(418, 205), Vector2(371, 162)],
+	"way_at": [2, 4, 6, 8, 10, 13],
+	"sway": [Vector4(83, 40, 100, 75), Vector4(655, 495, 90, 125), Vector4(45, 748, 70, 80), Vector4(55, 1262, 95, 90), Vector4(150, 1320, 75, 65),
+		Vector4(652, 1296, 80, 72)]}
 const PICS := "res://assets/sprites/ui/missions/"
 const DOG := "res://assets/sprites/ui/map/tirinho_%d.png"
-const GRASS := Color("a99a2c")
+const GRASS := Color("aeb03a")
+const INK := Color("6e3b1a")
+const EDGE := Color("c98850")     # a beirada lisa da caixa
 const NAMES := {"ball": "Bolinha", "catch": "Chuva de petiscos"}
 
 ## O que a pessoa foi jogar: na volta, as estrelas novas saltam e o Tiro anda até a fase que abriu.
@@ -79,7 +80,7 @@ func _build(shell: Control) -> void:
 	add_child(_box)
 	_place()
 	_make_foot()
-	wood(_box)
+	_smooth()
 	_make_view()
 	_make_head()
 	_make_more()
@@ -218,58 +219,67 @@ func _mark_tabs(more: bool) -> void:
 func _make_view() -> void:
 	var frame := Panel.new()
 	frame.name = "PathView"
-	frame.position = Vector2(VIEW_X, VIEW_TOP)
-	frame.size = Vector2(WIDTH - VIEW_X * 2.0, _high - VIEW_TOP - 11.0)
-	frame.add_theme_stylebox_override("panel", SeedBox._pill(GRASS, 22, Color("5b3413"), 0))
+	frame.position = Vector2(VIEW_X, VIEW_X)
+	frame.size = Vector2(WIDTH - VIEW_X * 2.0, _high - VIEW_X * 2.0)
+	frame.add_theme_stylebox_override("panel", SeedBox._pill(GRASS, 26, GRASS, 0))
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(frame)
 	_view = frame
-	var rim := Panel.new()
-	rim.name = "PathRim"
-	rim.position = frame.position - Vector2(3, 3)
-	rim.size = frame.size + Vector2(6, 6)
-	var style := SeedBox._pill(Color(0, 0, 0, 0), 25, Color("5b3413"), 4)
-	style.draw_center = false
-	rim.add_theme_stylebox_override("panel", style)
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(rim)
+
+
+## A caixa é lisa e clara: a pintura ocupa quase tudo.
+func _smooth() -> void:
+	var box := Panel.new()
+	box.name = "Edge"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := SeedBox._pill(EDGE, 34, Color("e2ab72"), 2)
+	style.shadow_color = Color(0.2, 0.08, 0.02, 0.35)
+	style.shadow_size = 14
+	style.shadow_offset = Vector2(0, -2)
+	box.add_theme_stylebox_override("panel", style)
+	box.size = _box.size
+	_box.add_child(box)
 
 
 ## No alto: quantas estrelas já tem e quanto falta para a próxima porteira.
 func _make_head() -> void:
-	_head = _plain("PathHead", Rect2(16, 12, WIDTH - 32, 38), _box)
+	_head = _plain("PathHead", Rect2(18, 16, WIDTH - 36, 42), _box)
 	var pill := Panel.new()
 	pill.name = "StarPill"
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", SeedBox._pill(Color("6e3b1a"), 17, SeedBox.CREAM, 3))
-	pill.size = Vector2(88, 35)
+	var style := SeedBox._pill(Color("fff6e2"), 21, Color("fff6e2"), 0)
+	style.shadow_color = Color(0.3, 0.16, 0.02, 0.22)
+	style.shadow_size = 5
+	style.shadow_offset = Vector2(0, 2)
+	pill.add_theme_stylebox_override("panel", style)
+	pill.size = _head.size
 	_head.add_child(pill)
-	SeedBox.pic(pill, _art("star"), Rect2(1, -4, 42, 40), "Star")
-	HomeUi.text(pill, "0", Rect2(40, 0, 44, 34), 19, SeedBox.CREAM, Palette.WOOD_INK, 0, "PathStars")
-	var goal := HomeUi.text(_head, "", Rect2(100, -2, WIDTH - 32 - 140, 20), 14, SeedBox.CREAM, Color("2c0f02"), 5, "PathGoal")
+	SeedBox.pic(pill, _art("star"), Rect2(7, 4, 34, 33), "Star")
+	HomeUi.text(pill, "0", Rect2(41, 0, 34, 41), 20, INK, INK, 0, "PathStars")
+	var bar_wide := _head.size.x - 84.0 - 54.0
+	var goal := HomeUi.text(_head, "", Rect2(84, 2, bar_wide, 20), 14, INK, INK, 0, "PathGoal")
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var trough := Panel.new()
 	trough.name = "GoalBar"
 	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	trough.add_theme_stylebox_override("panel", SeedBox._pill(Color("4a2409"), 6, Color("4a2409"), 0))
-	trough.position = Vector2(98, 20)
-	trough.size = Vector2(WIDTH - 32 - 134, 13)
+	trough.add_theme_stylebox_override("panel", SeedBox._pill(Color("ead6b2"), 5, Color("ead6b2"), 0))
+	trough.position = Vector2(84, 24)
+	trough.size = Vector2(bar_wide, 10)
 	_head.add_child(trough)
 	var fill := Panel.new()
 	fill.name = "Fill"
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffcf3f"), 4, Color("ffcf3f"), 0))
-	fill.position = Vector2(2, 2)
-	fill.size = Vector2(0, 9)
+	fill.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffbf2e"), 5, Color("ffbf2e"), 0))
+	fill.size = Vector2(0, 10)
 	trough.add_child(fill)
-	var chest := SeedBox.pic(_head, _art("chest"), Rect2(WIDTH - 32 - 44, -5, 46, 42), "GoalChest")
-	chest.pivot_offset = Vector2(23, 40)
+	var chest := SeedBox.pic(_head, _art("chest"), Rect2(_head.size.x - 48, 1, 40, 38), "GoalChest")
+	chest.pivot_offset = Vector2(20, 36)
 
 
 ## As brincadeiras que não têm fases (Corrida e Pega no ar): os mesmos cartões animados da caixa de sempre.
 func _make_more() -> void:
-	_more = _plain("PathMore", Rect2(0, VIEW_TOP, WIDTH, _high - VIEW_TOP), _box)
+	_more = _plain("PathMore", Rect2(0, HEAD + 4.0, WIDTH, _high - HEAD - 4.0), _box)
 	_more.visible = false
 	var at := 0
 	for game: Dictionary in items("yard"):
@@ -315,7 +325,6 @@ func _show_more(on: bool) -> void:
 	_close_balloon()
 	_more.visible = on
 	_view.visible = not on
-	(_box.get_node("PathRim") as Control).visible = not on
 	_mark_tabs(on)
 	Haptics.tap()
 
@@ -382,10 +391,10 @@ func _here() -> int:
 
 ## Depois da última porteira pintada, a plaquinha pendurada na névoa.
 func _make_soon() -> void:
-	var soon := SeedBox.pic(_track, _art("sign"), Rect2(_track.size.x / 2.0 - 62.0, -6, 124, 104), "SoonSign")
+	var soon := SeedBox.pic(_track, _art("sign"), Rect2(_track.size.x / 2.0 - 62.0, 52, 124, 104), "SoonSign")
 	soon.pivot_offset = Vector2(62, 0)
-	HomeUi.text(soon, "Mais fases", Rect2(0, 48, 124, 22), 15, Color("6e3b1a"))
-	HomeUi.text(soon, "em breve!", Rect2(0, 66, 124, 22), 14, Color("8a5a32"))
+	HomeUi.text(soon, "Mais fases", Rect2(0, 50, 124, 22), 15, Color("6e3b1a"))
+	HomeUi.text(soon, "em breve!", Rect2(0, 67, 124, 22), 14, Color("8a5a32"))
 
 
 ## A tela chega viva: cada toco pula no lugar, de baixo para cima.
@@ -405,37 +414,39 @@ func _make_stage(stage: Dictionary) -> Button:
 	var button := _bare("Stage_%d" % index, Rect2(_spots[index] - Vector2(44, 40), Vector2(88, 90)), _track, Callable())
 	button.pivot_offset = Vector2(44, 70)
 	button.pressed.connect(_tap_stage.bind(index))
-	var disc := SeedBox.pic(button, _art("node"), Rect2(44.0 - NODE / 2.0, 2, NODE, 72), "Disc")
+	var disc := SeedBox.pic(button, _art("node"), Rect2(44.0 - NODE / 2.0, 0, NODE, 80), "Disc")
 	disc.pivot_offset = Vector2(NODE / 2.0, 66)
-	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
+	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(26, 14, 36, 36), "Icon")
 	icon.pivot_offset = Vector2(20, 36)
-	var lock := Padlock.put(button, Vector2(44, 26), 27.0)
+	var lock := Padlock.put(button, Vector2(44, 30), 27.0)
 	lock.shaded = true
-	HomeUi.text(button, str(index + 1), Rect2(14, 47, 60, 22), 16, SeedBox.CREAM, Color("3f1b06"), 6, "Number")
+	HomeUi.text(button, str(index + 1), Rect2(14, 53, 60, 24), 18, SeedBox.CREAM, INK, 0, "Number")
 	for star in 3:
-		var one := SeedBox.pic(button, _art("star_empty"), Rect2(6.0 + star * 25.0, 64.0 + (5.0 if star == 1 else 0.0), 26, 25), "Star_%d" % star)
+		var one := SeedBox.pic(button, _art("star_empty"), Rect2(7.0 + star * 24.0, 77.0 + (4.0 if star == 1 else 0.0), 26, 25), "Star_%d" % star)
 		one.pivot_offset = Vector2(13, 13)
 	return button
 
 
-## O visual do toco: "lock" (musgo e cadeado), "now" (aro dourado) ou "open".
+## O visual do toco: "lock" (apagado e com cadeado), "now" (aro dourado) ou "open".
 func _dress(index: int, look: String) -> void:
 	var button := _stages[index]
 	var disc := button.get_node("Disc") as TextureRect
 	disc.texture = _art({"lock": "node_lock", "now": "node_now", "open": "node"}[look])
 	var wide := NODE + (9.0 if look == "now" else 0.0)
-	disc.position = Vector2(44.0 - wide / 2.0, -2.0 if look == "now" else 2.0)
-	disc.size = Vector2(wide, 80.0 if look == "now" else 72.0)
+	disc.position = Vector2(44.0 - wide / 2.0, -5.0 if look == "now" else 0.0)
+	disc.size = Vector2(wide, 88.0 if look == "now" else 80.0)
 	disc.pivot_offset = Vector2(wide / 2.0, 70)
 	(button.get_node("Icon") as CanvasItem).visible = look != "lock"
 	(button.get_node("LockIcon") as CanvasItem).visible = look == "lock"
-	(button.get_node("Number") as CanvasItem).modulate.a = 0.75 if look == "lock" else 1.0
+	(button.get_node("Number") as Label).add_theme_color_override("font_color", INK if look == "now" else SeedBox.CREAM)
 	for star in 3:
 		(button.get_node("Star_%d" % star) as CanvasItem).visible = look != "lock"
 
 
 func _star(index: int, star: int, on: bool) -> void:
-	(_stages[index].get_node("Star_%d" % star) as TextureRect).texture = _art("star" if on else "star_empty")
+	var one := _stages[index].get_node("Star_%d" % star) as TextureRect
+	one.texture = _art("star" if on else "star_empty")
+	one.self_modulate.a = 1.0 if on else 0.55
 
 
 func _make_gate(index: int) -> Button:
@@ -445,7 +456,7 @@ func _make_gate(index: int) -> Button:
 	var doors := YardPathScene.Doors.new()
 	doors.name = "Doors"
 	doors.art = _art("gate_leaf")
-	doors.wide = float(PART.posts) * _k + 9.0
+	doors.wide = float(PART.posts) * _k + 1.0
 	doors.size = Vector2(240, 52)
 	doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(doors)
@@ -497,7 +508,7 @@ func _refresh() -> void:
 	(_head.find_child("PathStars", true, false) as Label).text = str(int(_path.stars))
 	var goal := _head.get_node("PathGoal") as Label
 	var fill := _head.get_node("GoalBar/Fill") as Control
-	var room := (_head.get_node("GoalBar") as Control).size.x - 4.0
+	var room := (_head.get_node("GoalBar") as Control).size.x
 	var next := int(_path.next_gate)
 	if next < 0 or next >= _gates.size():
 		goal.text = "Porteira aberta!"
@@ -600,12 +611,12 @@ func _open_balloon(index: int, head: String, text: String, action: String, at: V
 	_balloon = card
 	var paper := NinePatchRect.new()
 	paper.texture = _art("balloon")
-	paper.patch_margin_left = 136
-	paper.patch_margin_right = 44
-	paper.patch_margin_top = 44
-	paper.patch_margin_bottom = 88
-	paper.size = card.size * 2.0
-	paper.scale = Vector2(-0.5 if right else 0.5, 0.5)
+	paper.patch_margin_left = 150
+	paper.patch_margin_right = 66
+	paper.patch_margin_top = 66
+	paper.patch_margin_bottom = 98
+	paper.size = card.size / 0.4
+	paper.scale = Vector2(-0.4 if right else 0.4, 0.4)
 	paper.position.x = wide if right else 0.0
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(paper)
@@ -625,8 +636,8 @@ func _open_balloon(index: int, head: String, text: String, action: String, at: V
 		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# O balão e o toco inteiros à vista.
 	var top := card.position.y + _track.position.y
-	if top < 6.0:
-		_slide_track(minf(0.0, _track.position.y + 6.0 - top))
+	if top < HEAD:
+		_slide_track(minf(0.0, _track.position.y + HEAD - top))
 	elif top + high + 110.0 > _view.size.y:
 		_slide_track(maxf(_view.size.y - _total, _track.position.y - (top + high + 110.0 - _view.size.y)))
 
