@@ -66,7 +66,7 @@ por isso a última coluna refaz a conta com ela pagando sempre o mínimo (1 estr
 
 A banca segue com 50% a 64% da renda, faltou moeda tantas vezes quanto antes (uma ou duas, sempre pouco) e as 18 execuções da banca nova
 chegaram a Dentinhos sem erro. Nenhum prêmio precisou mudar. Na conta de 1 estrela, uma das 18 parou por falta de cenoura do próprio
-robô (não de moeda); a versão antiga teve o mesmo tropeço em duas.
+robô (não de moeda); a versão antiga também teve duas execuções com erro.
 
 ## Falta
 
