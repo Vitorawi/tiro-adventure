@@ -68,7 +68,30 @@ def fit(im: Image.Image, side: int) -> Image.Image:
     return im
 
 
+def scenes() -> None:
+    """Cenários próprios das fases 3 (lagoa), 5 (noite) e 4 (pomar de outono), no molde dos campos da Bolinha e da Chuva."""
+    for source, folder, look in (("cena_lagoa", "ball", "pond"), ("cena_feira", "ball", "fair"), ("cena_pomar", "rain", "autumn")):
+        out = ROOT / "game/assets/sprites/ui/yard" / folder
+        img = Image.open(SRC / f"{source}.webp").convert("RGB")
+        w, h = img.size
+        if folder == "ball":
+            img.save(out / f"field_{look}.webp", quality=90, method=6)
+        else:
+            for i in range(4):
+                img.crop((0, 640 * i, w, 640 * (i + 1))).save(out / f"field_{look}_{i}.webp", quality=90, method=6)
+        # Telas mais altas que 800: o topo espelhado, sumindo na cor do céu.
+        band = 250
+        sky = img.crop((w // 2 - 140, 0, w // 2 + 140, 24)).resize((1, 1), Image.BOX).getpixel((0, 0))
+        strip = img.crop((0, 0, w, band)).transpose(Image.FLIP_TOP_BOTTOM)
+        ramp = Image.new("L", (1, band))
+        ramp.putdata([int(255 * max(0.0, min(1.0, 1.0 - (y - 40) / (band - 40.0)))) for y in range(band)][::-1])
+        top = Image.new("RGB", (w, 640), sky)
+        top.paste(Image.composite(strip, Image.new("RGB", strip.size, sky), ramp.resize(strip.size)), (0, 640 - band))
+        top.save(out / f"field_top_{look}.webp", quality=90, method=6)
+
+
 def main() -> None:
+    scenes()
     OUT.mkdir(parents=True, exist_ok=True)
     sheet = Image.open(SRC / "pecas.webp").convert("RGB")
     for name, (row, col, side, limit) in PIECES.items():

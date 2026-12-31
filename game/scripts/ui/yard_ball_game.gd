@@ -51,6 +51,8 @@ var _score_icon: TextureRect
 var _medals: Array[TextureRect] = []
 var _medal_fill: Control
 var _medal_art: TextureRect
+var _goal: YardGoal.Plate          # só nas fases com objetivo
+var _goal_level := 0
 var _exit: Button
 var _wish_plate: WishPlate
 var _wish_have := 0
@@ -186,7 +188,7 @@ func open_start() -> void:
 	state = "ready"
 	_banner.hide()
 	YardStart.quiet(_hud, _exit, true)
-	_start_panel = YardStart.make("ball")
+	_start_panel = YardStart.make("ball", run.level)
 	_start_panel.z_index = HUD_Z + 5
 	add_child(_start_panel)
 	_start_panel.picked.connect(func(id: String) -> void: _world.call("set_skin", id))
@@ -328,13 +330,13 @@ func _build_hud() -> void:
 	_score_label = _text("BallScore", 20)
 	_hud.add_child(_score_label)
 	for i in 3:
-		_medals.append(_picture(_hud, "Paw_%d" % i, _hud_tex("medal_off")))
+		_medals.append(_picture(_hud, "Paw_%d" % i, YardGoal.star(false)))
 	_medal_fill = Control.new()
 	_medal_fill.name = "MedalFill"
 	_medal_fill.clip_contents = true
 	_medal_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_medal_fill)
-	_medal_art = _picture(_medal_fill, "Gold", _hud_tex("medal"))
+	_medal_art = _picture(_medal_fill, "Gold", YardGoal.star(true))
 	_exit = BagUi.plain_button(_ask_exit)
 	_exit.name = "YardExit"
 	var art := _picture(_exit, "Art", _hud_tex("close"))
@@ -378,7 +380,7 @@ func _build_hud() -> void:
 func _draw_plates() -> void:
 	var rects: Array[Rect2] = [_duo_rect]
 	if state != "tutorial":
-		rects.append_array(_plates)
+		rects.append_array(_plates if _goal == null else [_plates[0]])
 	for plate: Rect2 in rects:
 		if plate.size.x > 0.0:
 			var box := _cream_box(int(plate.size.y * 0.5), 0.0, 0.0)
@@ -408,6 +410,8 @@ func _layout() -> void:
 	for i in 3:
 		_plates.append(Rect2(x, top, widths[i], h))
 		x += widths[i] + gap
+	if _goal != null:   # fase com objetivo: uma placa só, no lugar dos pontos e das estrelas soltas
+		_goal.place(Rect2(_plates[1].position, Vector2(_plates[2].end.x - _plates[1].position.x, h)), k)
 	var icon := 30.0 * k
 	_clock_icon.position = _plates[0].position + Vector2(6.0 * k, (h - icon) * 0.5)
 	_clock_icon.size = Vector2(icon, icon)
@@ -436,9 +440,9 @@ func _layout() -> void:
 
 func _show_banner() -> void:
 	var level := run.level
-	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % level
+	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % level if _goal == null else str(YardBall.goal(level).name)
 	var news := _banner.find_child("BannerNews", true, false) as Label
-	news.text = str(YardBall.level_cfg(level).text)
+	news.text = str(YardBall.level_cfg(level).text) if _goal == null else str(YardBall.goal(level).todo) + "!"
 	_banner.show()
 	_banner.reset_size()
 	_banner.position = Vector2((size.x - _banner.size.x) * 0.5, Hud.ROW1_TOP + 130.0 * _k_ui())
@@ -474,6 +478,8 @@ func say(text: String, once: String = "") -> void:
 
 ## O placar pula e conta até o valor (uns 0,4 s).
 func _step_score(delta: float) -> void:
+	if _goal != null:
+		_goal.step(run.value(), delta, manual or Motion.reduced)
 	var goal := float(run.score)
 	_shown_score = goal if Motion.reduced or goal < _shown_score \
 			else move_toward(_shown_score, goal, maxf(90.0, (goal - _shown_score) * 7.0) * delta)
@@ -483,9 +489,25 @@ func _step_score(delta: float) -> void:
 	_score_label.scale = Vector2.ONE * (1.0 + 0.35 * sin(_score_bump / 0.3 * PI))
 
 
+## Troca a placa quando a partida é de outra fase.
+func _sync_goal() -> void:
+	if _goal_level == run.level:
+		return
+	_goal_level = run.level
+	if _goal != null:
+		_goal.queue_free()
+		_goal = null
+	var goal := YardBall.goal(run.level)
+	if not goal.is_empty():
+		_goal = YardGoal.Plate.new("ball", goal)
+		_hud.add_child(_goal)
+	_layout()
+
+
 func _refresh_hud() -> void:
 	if run == null:
 		return
+	_sync_goal()
 	var tutorial := state == "tutorial"
 	for node: CanvasItem in [_clock_icon, _clock_label, _score_icon, _score_label, _medal_fill, _medals[0], _medals[1], _medals[2]]:
 		node.visible = not tutorial
@@ -497,11 +519,18 @@ func _refresh_hud() -> void:
 		if _hud_score >= 0 and not Motion.reduced:
 			_score_bump = 0.3
 		_hud_score = run.score
+	if _goal != null:
+		_goal.visible = not tutorial
+		for node: CanvasItem in [_score_icon, _score_label, _medal_fill, _medals[0], _medals[1], _medals[2]]:
+			node.hide()
+		_refresh_duo()
+		_gold_hint()
+		return
 	var cuts: Array = YardBall.level_cfg(run.level).paws
 	var lit := YardBall.paws_for(run.level, run.score)
 	if lit != _hud_paws:
 		for i in 3:
-			_medals[i].texture = _hud_tex("medal" if i < lit else "medal_off")
+			_medals[i].texture = YardGoal.star(i < lit)
 			if _hud_paws >= 0 and i >= _hud_paws and i < lit and not manual:
 				Motion.pulse(_medals[i])
 				Haptics.success()
@@ -527,7 +556,7 @@ func _refresh_hud() -> void:
 func _sync_wish() -> bool:
 	if is_same(run.wish, _wish_ref):
 		return false
-	_wish_ref = run.wish
+	_wish_ref = {} if run.wish.has("goal") else run.wish
 	_wish_fill = []
 	_wish_have = 0
 	_hud_wish = "-"
@@ -787,6 +816,8 @@ func _handle(events: Array[Dictionary]) -> void:
 		var ground: Vector2 = _world.call("project", x, z, 0.0)
 		var s := YardBall.scale_at(z)
 		match str(event.type):
+			"star_up":
+				_star_up(int(event.stars))
 			"throw":
 				Haptics.tap()
 				_world.call("dust", _world.call("seat") + Vector2(0, 20), 3, 24.0)
@@ -823,10 +854,15 @@ func _handle(events: Array[Dictionary]) -> void:
 					_world.call("kick_ball", int(event.get("id", -1)))
 				_world.call("particle", at + Vector2(0, -20.0 * s), burst, Color.WHITE, (74.0 + 20.0 * bounces) * s, Vector2.ZERO, 0.2)
 				# Número e multiplicador numa palavra só: nunca um cobre o outro.
-				var words := "+%d" % points   # o ×2 do trampolim sai escrito por cima
+				var made := str(event.get("kind", ""))
+				var counts := _goal != null and (bounces > 0 if str(YardBall.goal(run.level).kind) == "bonus"
+						else ("balloon" if made == "party" else made) == str(YardBall.goal(run.level).kind))
+				# Na fase com objetivo o número é a conta dela: o que não conta só faz festa.
+				var words := "+%d" % points if _goal == null else ("+1" if counts else "")   # o ×2 do trampolim sai escrito por cima
 				var golden := bool(event.get("gold", false))
-				_world.call("popup", at + Vector2(0, -34.0 * s), words, 38 if golden else 24 + 7 * bounces,
-						Color("ffd84a") if bounces > 0 or golden else Color.WHITE)
+				if words != "":
+					_world.call("popup", at + Vector2(0, -34.0 * s), words, 38 if golden or counts else 24 + 7 * bounces,
+							Color("ffd84a") if bounces > 0 or golden or counts else Color.WHITE)
 				if golden:
 					_world.call("gold_burst", at, 56.0 * s + 14.0)
 				if bounces > 0:
@@ -834,7 +870,7 @@ func _handle(events: Array[Dictionary]) -> void:
 				var ball_id := int(event.get("id", event.get("ball", -1)))
 				if bool(event.get("bonus", false)) or _bonus_balls.has(ball_id):
 					_bonus_balls.erase(ball_id)
-					_world.call("popup", at + Vector2(0, -74.0 * s), "Trampolim! ×2", 26, Color("ffd84a"))
+					_world.call("popup", at + Vector2(0, -74.0 * s), "Trampolim! ×2" if _goal == null else "Quicou!", 26, Color("ffd84a"))
 					_world.call("confetti", 30)
 				if golden or bounces > 0 or str(event.get("kind", "")) in ["star", "gift"] or bool(event.get("giant", false)):
 					Haptics.success()
@@ -860,7 +896,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				Haptics.big()
 			"catch_air":
 				say("Pegou no ar!")
-				_world.call("popup", at + Vector2(0, -40), "+%d" % int(event.points), 26, Color("ffd84a"))
+				if _goal == null:
+					_world.call("popup", at + Vector2(0, -40), "+%d" % int(event.points), 26, Color("ffd84a"))
 				_world.call("sparkle", at + Vector2(0, -30), 10)
 				Haptics.success()
 			"pick":
@@ -909,7 +946,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				_world.call("sparkle", at + Vector2(0, -20), 10)
 				Haptics.success()
 			"gift":
-				_world.call("popup", at + Vector2(0, -30), "+%d" % int(event.points), 30, Color("ffd84a"))
+				if _goal == null:
+					_world.call("popup", at + Vector2(0, -30), "+%d" % int(event.points), 30, Color("ffd84a"))
 				_world.call("sparkle", at + Vector2(0, -20), 12)
 				say("Presente do gatinho!")
 				Haptics.success()
@@ -923,7 +961,8 @@ func _handle(events: Array[Dictionary]) -> void:
 					_tap_asked += 1
 					say("Toque no Tiro!")
 			"distract_done":
-				_world.call("popup", at + Vector2(0, -50), "+%d" % int(event.points), 24, Color("ff8fb0"))
+				if _goal == null:
+					_world.call("popup", at + Vector2(0, -50), "+%d" % int(event.points), 24, Color("ff8fb0"))
 				_world.call("sparkle", at + Vector2(0, -30), 8, 14.0, Color("ff8fb0"))
 				Haptics.tap()
 			"party":
@@ -1162,7 +1201,7 @@ func _ask_exit() -> void:
 	_confirm.z_index = HUD_Z + 50
 	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_confirm)
-	FrameCard.dim(_confirm)
+	FrameCard.dim(_confirm).color = YardGoal.VEIL
 	var width := minf(size.x - 32.0, 320.0)
 	var card := PanelContainer.new()
 	card.name = "ConfirmCard"
@@ -1187,6 +1226,15 @@ func _ask_exit() -> void:
 	card.position = ((size - card.size) * 0.5).round()
 
 
+## Acendeu mais uma estrela: a partida para um tiquinho para comemorar.
+func _star_up(stars: int) -> void:
+	if _goal == null:
+		return
+	say(["", "1 estrela!", "2 estrelas!", "3 estrelas!"][stars])
+	Haptics.big()
+	_world.call("confetti", [0, 14, 26, 60][stars])
+
+
 func _keep_playing() -> void:
 	confirming = false
 	if is_instance_valid(_confirm):
@@ -1208,40 +1256,36 @@ func _show_end() -> void:
 	_card.z_index = HUD_Z + 100
 	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_card)
-	FrameCard.dim(_card)
+	FrameCard.dim(_card).color = YardGoal.VEIL
 	var width := FrameCard.inner_width()
 	var body := VBoxContainer.new()
 	body.name = "ResultBody"
 	body.add_theme_constant_override("separation", 8)
 	body.custom_minimum_size.x = width
-	var medals := HBoxContainer.new()
-	medals.name = "ResultPaws"
-	medals.alignment = BoxContainer.ALIGNMENT_CENTER
-	medals.add_theme_constant_override("separation", 10)
-	body.add_child(medals)
-	for i in 3:
-		var medal := _picture(medals, "ResultPaw_%d" % i, _hud_tex("medal" if i < int(outcome.paws) else "medal_off"))
-		medal.custom_minimum_size = Vector2(62, 62)
-		medal.pivot_offset = Vector2(31, 31)
-		if i < int(outcome.paws) and not Motion.reduced and not manual:
-			medal.scale = Vector2.ZERO
-			var tween := medal.create_tween()
-			tween.tween_interval(0.25 + 0.22 * i)
-			tween.tween_property(medal, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var points := _text("ResultScore", 34)
-	points.text = "%d pontos" % int(outcome.score)
+	var still := manual or Motion.reduced
+	var goal: Dictionary = outcome.get("goal", {})
+	body.add_child(YardGoal.stars_row(int(outcome.paws), still, _star_landed))
+	var points := _text("ResultScore", 34 if goal.is_empty() else 28)
+	points.text = "%d pontos" % int(outcome.score) if goal.is_empty() else YardGoal.amount(goal, int(outcome.goal_have))
 	body.add_child(points)
-	# Faltou pouco para a próxima patinha (até 20% dela).
+	if not goal.is_empty():
+		body.add_child(YardGoal.end_track(goal, int(outcome.goal_have), width, still))
+	# Quanto faltou para a próxima estrela (sem objetivo, só quando foi por pouco: até 20% dela).
 	var missing := int(outcome.get("missing", 0))
-	if missing > 0 and float(missing) <= 0.2 * float(int(outcome.score) + missing):
-		var close_call := _text("ResultMissing", 15)
-		close_call.text = "Faltaram %d para a %dª patinha" % [missing, int(outcome.paws) + 1]
+	if missing > 0 and (not goal.is_empty() or float(missing) <= 0.2 * float(int(outcome.score) + missing)):
+		var close_call := _text("ResultMissing", 16)
+		close_call.text = YardGoal.missing_text(goal, missing, int(outcome.paws) + 1)
 		body.add_child(close_call)
-	else:
+	elif goal.is_empty():
 		var record := _text("ResultRecord", 15)
 		record.text = "Novo recorde!" if bool(outcome.new_record) and int(outcome.score) > 0 else "Recorde: %d" % int(outcome.record)
 		body.add_child(record)
-	_level_part(body, outcome, width)
+	if goal.is_empty():
+		_level_part(body, outcome, width)
+	elif bool(outcome.level_up):
+		body.add_child(YardGoal.opened(YardGoal.phase("ball", int(outcome.played_level)) + 1))
+		Haptics.success()
+		_world.call("confetti", 60)
 	_challenge_part(body, outcome)
 	var chips := HFlowContainer.new()
 	chips.name = "ResultGains"
@@ -1269,11 +1313,13 @@ func _show_end() -> void:
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
 	if duo == "":
-		row.add_child(FrameCard.button("Jogar de novo", "green", 168.0, "BallAgain", _play_again))
-		row.add_child(FrameCard.button("Fechar", "yellow", 104.0, "BallClose", _close))
+		# Tudo feito, ou fase nova aberta: o verde leva adiante. Senão, chama para tentar outra vez.
+		var ahead := not goal.is_empty() and (bool(outcome.level_up) or int(outcome.paws) >= 3)
+		row.add_child(FrameCard.button("De novo" if ahead else "Jogar de novo", "yellow" if ahead else "green", 112.0 if ahead else 168.0, "BallAgain", _play_again))
+		row.add_child(FrameCard.button("Continuar" if ahead else "Fechar", "green" if ahead else "yellow", 160.0 if ahead else 104.0, "BallClose", _close))
 	else:
 		row.add_child(FrameCard.button("Oba!", "green", 168.0, "BallClose", _close))
-	var frame := FrameCard.new("Muito bem!", _close, false)
+	var frame := FrameCard.new("Muito bem!" if goal.is_empty() else YardGoal.TITLES[int(outcome.paws)], _close, false)
 	frame.name = "BallResultFrame"
 	_card.add_child(frame)
 	frame.body.add_child(body)
@@ -1291,6 +1337,11 @@ func _show_end() -> void:
 			var wait := _card.create_tween()
 			wait.tween_interval(2.0)
 			wait.tween_callback(_next_new_ball)
+
+
+## Cada estrela que chega solta uns papeizinhos.
+func _star_landed(_i: int) -> void:
+	_world.call("confetti", 14)
 
 
 ## Barra de nível do fim: enche do que era até o que ficou; subiu, vira a faixa do nível novo.

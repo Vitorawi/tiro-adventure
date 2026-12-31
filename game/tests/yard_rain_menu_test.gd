@@ -238,7 +238,7 @@ func _end_cases() -> void:
 	check(_find("ResultMissing") == null and _label("ResultRecord") == "Recorde: 1900", "longe da patinha mostra o recorde")
 	check(_find("ResultChallenge") == null, "desafio parado não aparece")
 	await _end("g_fim_2_patinhas_perto", {"paws": 2, "score": 1430, "missing": 70, "challenge": {"before": 3, "after": 18, "need": 30, "done_now": false}})
-	check(_label("ResultMissing") == "Faltaram 70 para a 3ª patinha", "perto: " + _label("ResultMissing"))
+	check(_label("ResultMissing") == "Faltaram 70 para a 3ª estrela", "perto: " + _label("ResultMissing"))
 	check(_find("ResultChallenge") != null, "desafio que andou aparece")
 	await _end("h_fim_3_patinhas_subiu", {"paws": 3, "score": 1620, "missing": 0, "new_record": true, "level": 4, "level_up": true, "level_coins": 12,
 			"coins": 30, "challenge": {"before": 18, "after": 30, "need": 30, "done_now": true}, "rewarded": true}, 4, 0)

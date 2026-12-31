@@ -438,7 +438,7 @@ func _reach() -> void:
 						continue
 					if not (event.kind in ["magnet", "umbrella"]):
 						goods += 1
-						if not bool(run.wish.done):
+						if not run.wish.is_empty() and not bool(run.wish.done):
 							asked += 1
 							wanted += 1 if event.kind == str(run.wish.kind) else 0
 					# Saindo, o pote espera fora da tela enquanto houver coisa boa na faixa onde vai parar.
@@ -540,7 +540,7 @@ func _game_state() -> void:
 		round_data = state.call("start_yard_round", "catch")
 		result = state.call("yard_rain_finish", int(round_data.id), {})
 		rewarded.append(result.rewarded)
-		check(result.score == 0 and result.paws == 1 and not result.level_up and result.xp_gain == 0 and result.coins == 0, "sem jogar: 0 ponto " + str(result))
+		check(result.score == 0 and result.paws == 0 and not result.level_up and result.xp_gain == 0 and result.coins == 0, "sem jogar: 0 ponto " + str(result))
 	check(rewarded == [true, true, false] and state.call("yard_rewards_left", "catch") == 0, "três prêmios por período " + str(rewarded))
 	state.call("see_yard_rain_tutorial")
 	round_data = state.call("start_yard_round", "catch")

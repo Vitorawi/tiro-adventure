@@ -156,7 +156,7 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 	root.z_index = CARD_Z
 	host.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	FrameCard.dim(root)
+	FrameCard.dim(root).color = YardGoal.VEIL
 	var leave := func(then: Callable) -> void:
 		if not is_instance_valid(root) or root.is_queued_for_deletion():
 			return
@@ -170,21 +170,30 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 	body.name = "ResultBody"
 	body.add_theme_constant_override("separation", 8)
 	body.custom_minimum_size.x = width
-	_paws_part(body, int(outcome.paws))
-	var points := _text("ResultScore", 34)
-	points.text = "%d pontos" % int(outcome.score)
+	var goal: Dictionary = outcome.get("goal", {})
+	body.add_child(YardGoal.stars_row(int(outcome.paws), Motion.reduced, func(_i: int) -> void: _confetti(root, 14)))
+	var points := _text("ResultScore", 34 if goal.is_empty() else 28)
+	points.text = "%d pontos" % int(outcome.score) if goal.is_empty() else YardGoal.amount(goal, int(outcome.goal_have))
 	body.add_child(points)
-	# Faltou pouco para a próxima patinha (até 20% dela).
+	if not goal.is_empty():
+		body.add_child(YardGoal.end_track(goal, int(outcome.goal_have), width, Motion.reduced))
+	# Quanto faltou para a próxima estrela (sem objetivo, só quando foi por pouco: até 20% dela).
 	var missing := int(outcome.get("missing", 0))
-	if missing > 0 and float(missing) <= 0.2 * float(int(outcome.score) + missing):
-		var close_call := _text("ResultMissing", 15)
-		close_call.text = "Faltaram %d para a %dª patinha" % [missing, int(outcome.paws) + 1]
+	if missing > 0 and (not goal.is_empty() or float(missing) <= 0.2 * float(int(outcome.score) + missing)):
+		var close_call := _text("ResultMissing", 16)
+		close_call.text = YardGoal.missing_text(goal, missing, int(outcome.paws) + 1)
 		body.add_child(close_call)
-	else:
+	elif goal.is_empty():
 		var record := _text("ResultRecord", 15)
 		record.text = "Novo recorde!" if bool(outcome.new_record) and int(outcome.score) > 0 else "Recorde: %d" % GameState.yard_record("catch")
 		body.add_child(record)
-	_level_part(root, body, outcome, width)
+	var level_up := bool(outcome.get("level_up", false))
+	if goal.is_empty():
+		_level_part(root, body, outcome, width)
+	elif level_up:
+		body.add_child(YardGoal.opened(YardGoal.phase("catch", int(outcome.get("played_level", 1))) + 1))
+		Haptics.success()
+		_confetti(root, 60)
 	_challenge_part(body, outcome)
 	var chips := HFlowContainer.new()
 	chips.name = "ResultGains"
@@ -208,9 +217,10 @@ static func open_end(host: Control, outcome: Dictionary, on_again: Callable, on_
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
-	row.add_child(FrameCard.button("Jogar de novo", "green", 168.0, "RainAgain", func() -> void: leave.call(on_again)))
-	row.add_child(FrameCard.button("Fechar", "yellow", 104.0, "RainClose", close))
-	var frame := _frame(root, "Muito bem!", "RainResultFrame", body, close)
+	var ahead := not goal.is_empty() and (level_up or int(outcome.paws) >= 3)
+	row.add_child(FrameCard.button("De novo" if ahead else "Jogar de novo", "yellow" if ahead else "green", 112.0 if ahead else 168.0, "RainAgain", func() -> void: leave.call(on_again)))
+	row.add_child(FrameCard.button("Continuar" if ahead else "Fechar", "green" if ahead else "yellow", 160.0 if ahead else 104.0, "RainClose", close))
+	var frame := _frame(root, "Muito bem!" if goal.is_empty() else YardGoal.TITLES[int(outcome.paws)], "RainResultFrame", body, close)
 	# Os selos só sabem a altura depois de quebrar a linha: a moldura acompanha.
 	body.minimum_size_changed.connect(_fit.bind(root, frame, body), CONNECT_DEFERRED)
 	var queue: Array[String] = []
@@ -252,27 +262,6 @@ static func _text(node_name: String, px: int) -> Label:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label
-
-
-static func _paws_part(body: VBoxContainer, paws: int) -> void:
-	var medals := HBoxContainer.new()
-	medals.name = "ResultPaws"
-	medals.alignment = BoxContainer.ALIGNMENT_CENTER
-	medals.add_theme_constant_override("separation", 10)
-	medals.set_meta("paws", paws)
-	body.add_child(medals)
-	for i in 3:
-		var texture := load(MEDAL_DIR + ("medal" if i < paws else "medal_off") + ".png") as Texture2D
-		var medal := YardBallUi.picture(texture, 62.0, "ResultPaw_%d" % i)
-		medal.pivot_offset = Vector2(31, 31)
-		medals.add_child(medal)
-		if i < paws and not Motion.reduced:
-			medal.scale = Vector2.ZERO
-			medal.tree_entered.connect(func() -> void:
-				var tween := medal.create_tween()
-				tween.tween_interval(0.25 + 0.22 * i)
-				tween.tween_property(medal, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT),
-					CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 ## Barra de nível: enche do que era até o que ficou; subiu, vira a faixa do nível novo.

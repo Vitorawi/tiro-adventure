@@ -23,6 +23,7 @@ const KINDS := {
 }
 
 var kind := "ball"
+var stage_level := 1
 var leaving := false
 var _box: Control
 var _line: Label
@@ -31,8 +32,9 @@ var _names: Dictionary = {}
 var _fresh := false
 
 
-static func make(which: String) -> YardStart:
+static func make(which: String, level: int = 1) -> YardStart:
 	var panel := YardStart.new()
+	panel.stage_level = level
 	panel.kind = which
 	panel.name = "YardStart"
 	return panel
@@ -112,12 +114,16 @@ func _make_status() -> void:
 	plate.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var progress: Dictionary = _ask("progress")
+	var aim: Dictionary = {} if kind == "show" else YardGoal.of(kind, stage_level)
 	var level := UiKit.hbox(6)
 	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var text := StepCardUi.wood("Mestre" if bool(progress.master) else "Nível %d" % int(progress.level), 16)
+	var text := StepCardUi.wood("Mestre" if bool(progress.master) else ("Nível %d" % int(progress.level) if aim.is_empty() else str(aim.name)), 16)
 	text.name = "StartLevel"
 	level.add_child(text)
-	if not bool(progress.max):
+	if not aim.is_empty():
+		level.add_child(YardGoal.icon(kind, aim, 26.0))
+		level.move_child(level.get_child(-1), 0)
+	elif not bool(progress.max):
 		var bar := YardBallUi.Bar.new(12.0, 64.0)
 		bar.name = "StartLevelBar"
 		bar.ratio = float(progress.xp) / 100.0

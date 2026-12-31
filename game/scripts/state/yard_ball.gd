@@ -72,22 +72,22 @@ static func paws_for(level: int, score: int) -> int:
 	return 1 + (1 if score >= int(cuts[0]) else 0) + (1 if score >= int(cuts[1]) else 0)
 
 
-## Objetivo da fase ({kind, need: [2ª, 3ª estrela], icon, name, todo, left}); vazio = vale a pontuação.
+## Objetivo da fase ({kind, need: [1ª, 2ª, 3ª estrela], icon, name, todo, left}); vazio = vale a pontuação.
 static func goal(level: int) -> Dictionary:
 	return level_cfg(level).get("goal", {})
 
 
-## Quanto a fase pede para a 2ª e a 3ª estrela (coisas do objetivo ou pontos).
+## Quanto a fase pede para cada estrela (coisas do objetivo ou pontos). Por pontos, a 1ª é de quem jogou.
 static func cuts(level: int) -> Array:
 	var want := goal(level)
-	return level_cfg(level).paws if want.is_empty() else want.need
+	return [0] + (level_cfg(level).paws as Array) if want.is_empty() else want.need
 
 
 ## Estrelas da partida: pelo objetivo da fase; sem objetivo, pela pontuação.
 static func paws_of(run: Run) -> int:
 	var need := cuts(run.level)
 	var have := run.value()
-	return 1 + (1 if have >= int(need[0]) else 0) + (1 if have >= int(need[1]) else 0)
+	return need.filter(func(cut: Variant) -> bool: return have >= int(cut)).size()
 
 
 # --- Plano ----------------------------------------------------------------------------------------------------------
@@ -279,7 +279,7 @@ class Run extends RefCounted:
 	## Pedido do Tiro: {kind, have, need, done, points}. Só troca quando cumprido (vazio só na aula).
 	var wish: Dictionary = {}
 	var _wish_index := 0
-	var stars_lit := 1
+	var stars_lit := 0
 	var _wish_wait := 0.0
 	var _wish_gap := 0.0
 	var far_hits := 0
@@ -356,6 +356,7 @@ class Run extends RefCounted:
 		d = YardBall.data()
 		level = int(plan.level)
 		cfg = YardBall.level_cfg(level)
+		stars_lit = 1 if YardBall.goal(level).is_empty() else 0
 		if not bool(plan.tutorial):
 			dangers = cfg.get("dangers", [])
 		_hen_t0 = float(d.obstacles.hen.first)

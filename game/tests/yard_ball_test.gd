@@ -241,7 +241,7 @@ func _preview_levels(levels: Array) -> void:
 
 ## Trampolim: bônus de pontaria, salta sozinho ao melhor alvo do fundo, vale o dobro e depois some um tempo.
 func _bonus() -> void:
-	var run := _empty(3)
+	var run := _empty(4)
 	run.plan.waves[0]["tramp_on"] = true
 	run.plan.waves[0]["tramp"] = 0.0
 	_face(run, "")
@@ -271,7 +271,7 @@ func _bonus() -> void:
 	var with_tramp := 0
 	var waves := 0
 	for seed in 60:
-		for level: int in [1, 3, 8]:
+		for level: int in [1, 4, 8]:
 			var plan: Dictionary = motor.call("plan", level, seed, {})
 			for w: Dictionary in plan.waves:
 				waves += 1 if level >= 3 else 0
@@ -424,7 +424,7 @@ func _event_types(run: Object, seconds: float) -> Array:
 
 func _obstacles() -> void:
 	# Galinha: cisca na frente de um alvo (sem trampolim), leva a bolinha que cai ou rola nela, e um toque espanta.
-	var run := _empty(2)
+	var run := _empty(5)
 	var seen: Array = []
 	while not (str(run.hen_at(run.time).state) == "sit") and run.time < 12.0:
 		run.step()
@@ -444,7 +444,7 @@ func _obstacles() -> void:
 	check(seen.has("steal") and seen.has("chase") and seen.has("combo_break") and run.combo == 0 and run.dangered == 1, "ela pega: combo zera")
 	var chase := _wait_back(run)
 	check(chase <= 4.0, "o Tiro persegue e traz (%.2f s)" % chase)
-	run = _empty(2)
+	run = _empty(5)
 	while str(run.hen_at(run.time).state) != "sit":
 		run.step()
 	run.step()
@@ -576,8 +576,8 @@ func _wishes() -> void:
 	var worst := 0.0
 	var worst_at := ""
 	var prizes: Array = []
-	for level: int in range(1, 11):
-		for seed in 3:
+	for level: int in range(4, 11):   # as fases 1 a 3 têm objetivo próprio, sem pedido
+		for seed in 4:
 			var run: Object = motor.call("new_run", motor.call("plan", level, 4000 + seed * 53 + level, {}))
 			var player: Object = bot.call("run_match", run.plan, "good" if seed > 0 else "bad", seed + level)
 			# Refaz passo a passo com os mesmos toques.
@@ -615,7 +615,7 @@ func _wishes() -> void:
 	check(lost == 0, "a contagem nunca se perde (%d)" % lost)
 	check(worst <= 1.5, "sempre há um alvo do pedido (falta máx. %.2f s, %s)" % [worst, worst_at])
 	check(prizes.size() > 20, "pedidos cumpridos nas partidas (%d)" % prizes.size())
-	var run := _empty()
+	var run := _empty(4)
 	run.wish = {"kind": "bear", "need": 1, "have": 0, "done": false, "points": 60}
 	_put(run, "bear", 1, -60.0)
 	run.throw(_drag(-60.0, 1.0))
@@ -659,7 +659,7 @@ func _rare_cases() -> void:
 
 ## Perigos: presentes e nunca fecham tudo.
 func _dangers() -> void:
-	for level: int in [2, 4, 5, 7, 9, 10]:
+	for level: int in [4, 5, 7, 9, 10]:
 		var run: Object = motor.call("new_run", motor.call("plan", level, 300 + level, {}))
 		var total := 0
 		var present := 0
@@ -837,7 +837,7 @@ func _game_state() -> void:
 	check(state.get("progress").stat("play_ball") + state.get("progress").stat("yard:ball") >= 1, "conta a brincadeira")
 	round_data = state.call("start_yard_round", "ball")
 	result = state.call("yard_ball_finish", int(round_data.id), {})
-	check(result.score == 0 and result.paws == 1 and not result.level_up and state.call("yard_ball_level") == 2, "sem jogar: 0 ponto, nível fica")
+	check(result.score == 0 and result.paws == 0 and not result.level_up and state.call("yard_ball_level") == 2, "sem jogar: 0 ponto, nível fica")
 	state.call("see_yard_ball_tutorial")
 	round_data = state.call("start_yard_round", "ball")
 	check(not round_data.tutorial, "tutorial visto")

@@ -52,6 +52,7 @@ const Z_FX := 80
 const Z_TEXT := 90
 
 var run: YardRain.Run
+var look := ""   # cenário da fase: "" quintal, "autumn" pomar de outono
 var extra := 0.0
 var reduced := false
 var skin := "wicker"
@@ -135,6 +136,8 @@ var _jar_sum := 0
 var _sum_label: Label
 var _sum_left := 0.0
 var _sum_total := 0
+var _sum_count := 0         # quantos petiscos desta entrega
+var _sum_words := ""
 var _pot_prev := 0.0
 var _pot_last_px := 0.0
 var _pot_side := 1.0
@@ -338,16 +341,35 @@ func _set_tex(sprite: Sprite2D, name: String, key: String) -> void:
 		sprite.offset = -_anchor(name, key)
 
 
+## A folha sem cor (só luz e sombra), para tingir com os tons do outono.
+func _leaf_white() -> Texture2D:
+	if _tex.get("leaf_white") == null:
+		var image := tex("leaf_0").get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		image.adjust_bcs(1.75, 1.0, 0.0)
+		_tex["leaf_white"] = ImageTexture.create_from_image(image)
+	return _tex["leaf_white"]
+
+
 func _build_field() -> void:
+	look = str(YardRain.level_cfg(run.level).get("look", ""))
+	var strip := "field_" if look == "" else "field_%s_" % look
+	var top_name := "field_top" if look == "" else "field_top_" + look
+	if look != "":
+		for i in 4:
+			_art[strip + str(i)] = {"size": [1152, 640], "bottom": [576, 640], "file": "%s%d.webp" % [strip, i]}
+		_art[top_name] = {"size": [1152, 640], "bottom": [576, 640], "file": top_name + ".webp"}
 	var bottom := Vector2(180.0, 780.0 + extra)
 	for i in 4:   # quatro faixas de 200 px360, de cima para baixo
-		_sprite(self, "field_%d" % i, bottom - Vector2(0, 200.0 * (3 - i)), "bottom", 1.0 / 3.2, Z_FIELD)
+		_sprite(self, strip + str(i), bottom - Vector2(0, 200.0 * (3 - i)), "bottom", 1.0 / 3.2, Z_FIELD)
 	# O chão continua embaixo (espelhado) para quando o campo sobe, na escolha do cestinho.
 	for i in 2:
-		var below := _sprite(self, "field_%d" % (3 - i), bottom + Vector2(0, 199.5 * i - 0.5), "bottom", 1.0 / 3.2, Z_FIELD - 1)
+		var below := _sprite(self, strip + str(3 - i), bottom + Vector2(0, 199.5 * i - 0.5), "bottom", 1.0 / 3.2, Z_FIELD - 1)
 		below.scale.y = -below.scale.y
 	if extra > -20.0:
-		_sprite(self, "field_top", bottom - Vector2(0, 800.0), "bottom", 1.0 / 3.2, Z_FIELD)
+		_sprite(self, top_name, bottom - Vector2(0, 799.7), "bottom", 1.0 / 3.2, Z_FIELD)
 
 
 func _line_at(px: float) -> float:
@@ -619,11 +641,18 @@ func on_event(event: Dictionary) -> void:
 			if _sum_left > 0.0:
 				_fly_sum()
 			_jar_sum += int(event.points)
-			_sum_label.text = "+%d" % _jar_sum
+			_sum_count += 1
+			_sum_label.text = "+%d" % _jar_sum if _goal_kind() == "" else str(_sum_count)
 			_sum_label.visible = true
 			_fly_to_jar(str(event.kind))
 		"deliver_end":
 			_sum_total = int(event.points)
+			_sum_words = "+%d" % _sum_total
+			if _goal_kind() == "pot":
+				_sum_words = "+%d" % int(event.count)
+			elif _goal_kind() == "tower":   # diz logo se a torre valeu ou quanto faltou
+				var short := 7 - int(event.count)
+				_sum_words = "Torre alta!" if short <= 0 else ("Faltou 1!" if short == 1 else "Faltaram %d!" % short)
 			_sum_left = 0.45
 		"wish_done":
 			_joy = 0.9
@@ -698,14 +727,20 @@ func _land_in_jar(flight: Dictionary) -> void:
 	sparkle(jar_point() + Vector2(randf_range(-20, 20), 0), 2, 12.0)
 
 
+## O objetivo da fase ("" quando valem os pontos).
+func _goal_kind() -> String:
+	return "" if bool(run.plan.get("tutorial", false)) else str(YardRain.goal(run.level).get("kind", ""))
+
+
 ## A soma da entrega (já com o multiplicador) sai do pote e voa até o placar.
 func _fly_sum() -> void:
 	_sum_left = 0.0
 	_jar_sum = 0
 	_sum_label.visible = false
 	if _sum_total > 0:
-		popup(_sum_label.position + _sum_label.size * 0.5, "+%d" % _sum_total, 28, GOLD, score_point)
+		popup(_sum_label.position + _sum_label.size * 0.5, _sum_words, 28, GOLD, score_point if not _sum_words.begins_with("Falt") else Vector2.INF)
 	_sum_total = 0
+	_sum_count = 0
 
 
 # --- Desenho por quadro ---------------------------------------------------------------------------------------------
@@ -1204,6 +1239,13 @@ func _render_extras(delta: float) -> void:
 	_leaf_wait -= delta
 	if _leaf_wait <= 0.0 and not reduced:
 		_leaf_wait = randf_range(1.2, 2.4)
+		if look == "autumn":   # folhas do pomar, coloridas e mais frequentes, só pelos lados
+			_leaf_wait = randf_range(0.45, 0.9)
+			var warm: Color = [Color("ffb52e"), Color("ff8a3c"), Color("ffd95a")][randi() % 3]
+			var edge := randf_range(8.0, 66.0)
+			particle(Vector2(edge if randf() < 0.5 else 360.0 - edge, release_px() + 60.0), _leaf_white(), warm, randf_range(12.0, 17.0),
+					Vector2(randf_range(-12.0, 12.0), randf_range(52.0, 78.0)), 6.0, 0.0, randf_range(-1.8, 1.8))
+			return
 		var side := 20.0 if randf() < 0.5 else 340.0
 		particle(Vector2(side + randf_range(-15, 15), _branch_top + 50.0), tex("leaf_%d" % (randi() % 3)), Color.WHITE, 14.0,
 				Vector2(randf_range(-16.0, 16.0), randf_range(26.0, 40.0)), 5.0, 0.0, randf_range(-1.5, 1.5))
