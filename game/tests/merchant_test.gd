@@ -37,6 +37,10 @@ func _run() -> void:
 	_save()
 	_wood()
 	_reach()
+	# A pista mora embaixo da tampa: tem de caber em duas linhas na tampa mais estreita (três ingredientes).
+	for hint: String in (rules().call("data") as Dictionary).hints.values():
+		var plan: Dictionary = load("res://scripts/ui/home_text.gd").call("_solve", hint, 61.0, [13, 12] as Array[int], 2)
+		check(int(plan.lines) <= 2 and float(plan.width) <= 61.0, "a pista cabe embaixo da tampa: " + hint)
 	print("merchant_test: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -627,7 +627,11 @@ func show_card() -> void:
 	for i in looks.size():
 		var def: Dictionary = looks[i]
 		pair.add_child(_photo(def, 94 if looks.size() == 1 else 76, 0.0 if looks.size() == 1 else tilts[i]))
-	hero.add_child(_vertical_ruler())
+	var ruler := _vertical_ruler()
+	if looks.size() == 1:  # uma foto só: a régua chega perto e o nome da fase cabe inteiro
+		pair.size.x = 150
+		ruler.position.x = 152
+	hero.add_child(ruler)
 	var card := ModalCard.open(self, {"title": "Cresceu!", "ribbon": Palette.HONEY,
 		"hero": hero, "confetti": not Motion.reduced, "haptic": "big"})
 	_confetti_behind(card)

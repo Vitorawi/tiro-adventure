@@ -36,10 +36,10 @@
     ]
   },
   "hints": {
-    "peixe": "vem da lagoa", "peixe_grande": "vem do fundo da lagoa", "ovo": "vem da galinha", "leite": "vem da vaca",
-    "cenoura": "faz croc", "abobora": "é laranja e docinha", "batata": "nasce embaixo da terra", "aveia": "é um grão dourado",
-    "milho": "tem grãos amarelos", "abobrinha": "é verde e fresquinha", "arroz": "é um grão branquinho",
-    "batata_doce": "nasce na terra e é doce", "maca": "cai da macieira", "banana": "vem num cacho", "melancia": "é grande e tem água"
+    "peixe": "vem da lagoa", "peixe_grande": "nada bem no fundo", "ovo": "vem da galinha", "leite": "vem da vaca",
+    "cenoura": "faz croc", "abobora": "laranja e docinha", "batata": "nasce na terra", "aveia": "um grão dourado",
+    "milho": "tem grãos amarelos", "abobrinha": "verde e fresquinha", "arroz": "grão branquinho",
+    "batata_doce": "raiz bem docinha", "maca": "cai da macieira", "banana": "vem num cacho", "melancia": "é quase só água"
   },
   "lines": {
     "hello": "Me traz um prato que eu provo!",
