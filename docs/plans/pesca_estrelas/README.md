@@ -79,8 +79,10 @@ Pedido do Vitor depois de jogar o protótipo: "Cada vez que a gente abrir estrel
 
 Só na prévia (`tools/art/pesca_estrelas/prototipo/`, montar com `python3 montar.py`), esperando o Vitor jogar. O jogo ainda usa os desafios antigos.
 
-- Uma regra só: na briga o peixe **cresce na tela** conforme a pessoa joga bem e encolhe um pouco quando ela erra. Tamanho = qualidade = estrelas, sem sorte: pegar 1, Grande 2 (k 0,58), Gigante 3 (k 0,76). Contas em `tamanho.js`.
-- A régua com as três estrelas aparece igual no cartão do peixe, no aviso da primeira vez, no alto da briga e no resultado ("Faltaram 4 cm para a 3ª estrela!").
-- Saíram os desafios por peixe (bolhas, noite, calma). Ficaram a escolha da vara e da fundura, as estrelas que abrem mais fundo e varas, e os raros.
+- Na briga o peixe **cresce na tela** conforme a pessoa joga bem e encolhe um pouco quando ela erra, sem sorte. Contas em `tamanho.js`.
+- **Três estrelas (pedido do Vitor, 31/12 à noite):** 1ª Pegou; 2ª **Pescou bem** (qualidade ≥ 0,58, em qualquer tamanho); 3ª **Gigante** (tamanho ≥ 0,76). O peixe só pode vir gigante depois da 2ª estrela dele: assim dá motivo para voltar.
+- **Raros:** os 18 peixes têm um raro, de outra cor, que vale **+2 estrelas** (no lugar das moedas). Aparece passando na lagoa com a etiqueta "Raro +2", tem linha própria no cartão, na página e no resultado. Total 90 estrelas. Ainda não medimos quanto isso apressa as varas e os lugares.
+- **Almanaque ligado ao peixe:** tocar no peixe abre o cartão, e "Ver mais" abre a página dele (onde mora, como chamar, como vencer, curiosidade, Pescar e Onde está). O livro no alto mostra os 18. No jogo já existe `FishAlmanac.open(host, peixe)`: na hora de passar, ligar nele.
+- Saíram os desafios por peixe (bolhas, noite, calma). Ficaram a escolha da vara e da fundura e as estrelas que abrem mais fundo e varas.
 - As estrelas da lagoa somam com as do quintal nas 25 do Dentinhos (a prévia começa com 8 de exemplo).
-- Medido com robôs (`node medida_tamanho.js`), dificuldade normal, perde/1/2/3 estrelas em %: iniciante 54/26/19/0, perfil do Vitor 22/17/47/15, médio 1/9/59/31, bom 1/0/17/83.
+- Medido com robôs (`node medida_tamanho.js`, 4º argumento 0 = antes da 2ª estrela, 1 = depois), dificuldade normal, perde/1/2/3 em %. Antes: iniciante 53/27/20/0, perfil do Vitor 21/17/62/0, médio 1/8/91/0, bom 1/0/99/0. Depois: 53/27/19/0, 21/17/31/31, 1/8/37/54, 1/0/3/96.
