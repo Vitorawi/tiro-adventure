@@ -32,6 +32,7 @@ static var _last_page := 0
 ## Canteiros com semente voando até eles (vale mesmo depois de a caixa fechar).
 static var _held: Dictionary = {}
 
+var _title: Panel
 var room: RoomView
 var aim := -1
 var page := 0
@@ -370,13 +371,37 @@ func _make_title() -> void:
 	style.shadow_size = 3
 	style.shadow_offset = Vector2(0, 3)
 	title.add_theme_stylebox_override("panel", style)
-	var font := load(HomeUi.FONT) as Font
-	var width := ceilf(font.get_string_size(TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x) + 46.0
-	title.position = Vector2(roundf((WIDTH - width) / 2.0), -19)
-	title.size = Vector2(width, 36)
 	_box.add_child(title)
-	var label := HomeUi.text(title, TITLE, Rect2(0, 0, width, 34), 18, CREAM)
+	_title = title
+	var label := HomeUi.text(title, "", Rect2(0, 0, 10, 34), 18, CREAM)
 	label.name = "Text"
+	_write_title(TITLE)
+
+
+## Na lição, o próprio título diz a frase do guia ("Toque na cenoura."): um balão ali em cima o cobria.
+func guide_say(text: String) -> void:
+	_write_title(text if text != "" else TITLE)
+
+
+func guide_hush() -> void:
+	_write_title(TITLE)
+
+
+func _write_title(text: String) -> void:
+	var label := _title.get_node("Text") as Label
+	if label.text == text:
+		return
+	var font := load(HomeUi.FONT) as Font
+	var px := 18
+	while px > 13 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > WIDTH - 150.0:
+		px -= 1
+	var width := minf(ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 46.0, WIDTH - 104.0)
+	HomeUi.resize(label, px)
+	label.text = text
+	label.position = Vector2.ZERO
+	label.size = Vector2(width, 34)
+	_title.position = Vector2(roundf((WIDTH - width) / 2.0), -19)
+	_title.size = Vector2(width, 36)
 
 
 func _make_round(node_name: String, texture: Texture2D, rect: Rect2, picture: Rect2, action: Callable) -> Button:
