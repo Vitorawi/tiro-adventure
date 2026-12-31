@@ -341,6 +341,14 @@ func _locate(lesson: Dictionary) -> Dictionary:
 		var shop_tab := main.find_child("NotebookTab_buy", true, false)
 		if shop_tab != null and not bool(shop_tab.get_meta("selected", false)) and _control_rect("NotebookTab_buy").has_area():
 			return {"step": 2, "target": "NotebookTab_buy"}
+	if lesson.id == "cart" and MarketStall.current() != null and GameState.progress.stat("cart_delivery") <= 0:
+		# Sem prato, a mão leva à cozinha; com prato, ao cartão dele e, escolhido, ao "Dar".
+		if _control_rect("DeliverOrder").has_area():
+			return {"step": 1, "target": "DeliverOrder"}
+		var shelf := GameState.merchant_shelf()
+		if not shelf.is_empty() and _control_rect("Dish_" + str(shelf[0].item)).has_area():
+			return {"step": 1, "target": "Dish_" + str(shelf[0].item)}
+		return {"step": 0, "target": "Dish_cook"} if _control_rect("Dish_cook").has_area() else {}
 	if lesson.id == "coop" and GameState.has_upgrade("chicken_coop") and not _target("KitAssemblyGo").has_area():
 		if int(record("coop").get("step", -1)) >= 2:
 			finish("coop")

@@ -31,7 +31,7 @@ static func tex(file: String) -> Texture2D:
 
 # --- Tela ----------------------------------------------------------------------------------
 
-## Carroça do Feirante: a mesma tela cheia da banca, com os pedidos do dia.
+## Carroça do Feirante: a mesma tela cheia da banca, com o que ele quer, os pratos prontos e o nível da pessoa.
 static func build_cart() -> Control:
 	return MarketStall.make("cart")
 
@@ -67,36 +67,6 @@ static func _go_button(face: Control, rect: Rect2, target: Dictionary) -> void:
 	go.position = Vector2(rect.position.x, rect.get_center().y - MissionUi.BUTTON.y / 2.0)
 	go.size = Vector2(rect.size.x + 1.0, MissionUi.BUTTON.y)
 	go.size = Vector2(rect.size.x, MissionUi.BUTTON.y)  # força o "resized": a moldura laranja acompanha o tamanho
-
-
-## Pedido da carroça: os pratos se fazem no fogão da Casa.
-static func _cart_target(view: Dictionary) -> Dictionary:
-	for line: Dictionary in view.get("lines", []):
-		if int(line.have) < int(line.count) and str(line.type) == "" and str(line.icon) != "":
-			return TaskHelp.describe("item", str(line.icon), int(line.count)).get("target", {"world": "house", "place": "stove"})
-	return {"world": "house", "place": "stove"}
-
-
-static func _offer_cart_trick(id: String, day: int) -> void:
-	var offer := GameState.cart_order_offer(id)
-	if day == GameState.cart_day() and not offer.is_empty():
-		MealUi.offer_trick(offer, func(success: Dictionary) -> void:
-			_finish_cart_order(id, day, success)
-			Places.open("farm", "week_cart"))
-	else:
-		_finish_cart_order(id, day, {})
-
-
-static func _finish_cart_order(id: String, day: int, offer: Dictionary) -> void:
-	var tip := int(offer.get("tip", 0)) if offer == GameState.cart_order_offer(id) else 0
-	var paid := int(GameState.cart_order_view(id).coins_now)  # antes da baixa: depois o prato já saiu do estoque
-	var error := GameState.fulfill_order(id, offer, day)
-	if error != "":
-		Events.toast_requested.emit(error)
-		return
-	MarketStall.news = {"paid": paid + tip, "tip": tip}  # quem conta é o Feirante, quando a carroça abre de novo
-	Events.items_gained.emit({}, paid + tip, Vector2(-1, -1))
-	Haptics.success()
 
 
 static func _screen() -> Vector2:

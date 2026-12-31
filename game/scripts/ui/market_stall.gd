@@ -2,7 +2,8 @@ class_name MarketStall
 extends Control
 ## A banca (Sítio: vovó; Vila: Feirante) e a carroça, em tela cheia: a pessoa atrás do balcão, uma cesta em cima dele e os
 ## produtos em cartões com páginas. Vender: tocar no produto joga um na cesta, segurar joga vários; ao lado, a notinha
-## (`SaleNote`) mostra cada produto escolhido, com − e × para tirar. Comprar: um pacote por vez na cesta. Carroça: a cesta mostra os pratos do pedido. Uma placa com UM botão fecha o negócio.
+## (`SaleNote`) mostra cada produto escolhido, com − e × para tirar. Comprar: um pacote por vez na cesta. No Feirante, quem ocupa o balcão é
+## o `MerchantBoard` (encomenda, pedidos e pratos prontos). Uma placa com UM botão fecha o negócio.
 ## Só mostra e chama o `GameState`; preços, limites e motivos vêm dele. Docs: docs/plans/banca/README.md.
 ##
 ## Tudo é desenhado numa tela de 360 de largura (`_canvas`) ampliada para o aparelho. Mora na casca por cima da barra de abas
@@ -38,12 +39,10 @@ const FULL := 10
 const NOTE_TOP := 101.0  # logo abaixo do toldo e do rosto do Tiro
 const NOTE_EDGE := 8.0
 
-## O que aconteceu fora daqui e a carroça conta ao reabrir (o truque da gorjeta): {paid, tip}.
-static var news: Dictionary = {}
 static var _current: MarketStall
 
 var place := "farm"  # farm, village ou cart
-var mode := "sell"   # sell, buy ou orders
+var mode := "sell"   # sell, buy; no Feirante, orders, levels e buy
 var closing := false
 
 var _scene := ""
@@ -52,7 +51,6 @@ var _bag: Dictionary = {}  # vender: item -> quantos estão na cesta
 var _last := ""            # o último produto tocado: é nele que o − e o + mexem
 var _pack := ""            # comprar: o pacote na cesta
 var _qty := 1
-var _order := ""           # carroça: o pedido escolhido
 var _kit: Dictionary = {}  # acabou de montar uma construção: a placa vira o "Ir"
 var _thanks := ""          # frase dourada da placa logo depois do negócio
 var _thanks_id := 0
@@ -95,6 +93,9 @@ var _ghosts := Control.new()
 var _bar := Control.new()
 var _bar_art: TextureRect
 var _tabs: Dictionary = {}
+var _board: MerchantBoard  # a carroça do Feirante: nível, encomenda fechada, pedidos e pratos
+var _skip: Button        # um toque pula a dança do prato
+var _guest: TextureRect  # quem encomendou aparece para buscar
 var _awning: TextureRect
 var _balloon := Control.new()
 var _balloon_art: NinePatchRect
@@ -124,10 +125,10 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 	stall.mode = "orders" if where == "cart" else "sell"
 	if first_mode == "buy" and not stall._packs().is_empty():
 		stall.mode = "buy"
+	if where == "cart" and first_mode == "levels":
+		stall.mode = "levels"
 	if stall.mode == "buy":
 		stall._choose_first_pack(pack)
-	elif stall.mode == "orders":
-		stall._choose_first_order()
 	elif pack in stall._sellable():
 		stall._bag[pack] = 1  # veio do Vender de um item: ele já está na cesta
 		stall._last = pack
@@ -374,6 +375,9 @@ func _build() -> void:
 	_tail = _pic(_balloon, art("tail.png"), Rect2(-20, 0, 24, 28), "Tail")
 	_speech = HomeUi.text(_balloon, "", Rect2(), 16, INK, INK, 0, "SpeechText")
 	_group(_air, _canvas, "Air")
+	if _board != null:
+		_skip = _tap_button(_canvas, "SkipTasting", _board.skip)
+		_skip.visible = false
 	_fill(true)
 	_dress_plate()
 	_say(_opening_line())
@@ -435,13 +439,14 @@ func _build_desk() -> void:
 	_pager.held.connect(_on_card_held)
 	_pager.tapped.connect(_on_card)
 	_desk.add_child(_pager)
-	if place == "cart":
-		_pager.maker = func() -> PageCard: return OrderNote.new() if mode == "orders" else PageCard.new()
 	_group(_ghosts, _desk, "Ghosts")
 	for i in 3:
 		var ghost := _pic(_ghosts, SeedBox.art("card_lock"), Rect2(Vector2(i * (PageCard.SIZE.x + CardPager.GAP) - 8.0, -8), PageCard.SIZE + Vector2(16, 16)), "Ghost_%d" % i)
 		ghost.stretch_mode = TextureRect.STRETCH_SCALE
 		ghost.modulate.a = 0.55
+	if place == "cart":
+		_board = MerchantBoard.create(self)
+		_desk.add_child(_board)
 
 
 # --- Barra de baixo -----------------------------------------------------------------
@@ -450,6 +455,7 @@ func _tab_list() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if place == "cart":
 		list.append({"id": "orders", "node": "NotebookTab_orders", "text": "Pedidos", "icon": load(MissionBalloon.DIR + "note.png")})
+		list.append({"id": "levels", "node": "NotebookTab_levels", "text": "Níveis", "icon": art("star_on.png")})
 	else:
 		list.append({"id": "sell", "node": "NotebookTab_sell", "text": "Vender", "icon": art("tab_sell.png")})
 	if not _packs().is_empty():
@@ -504,6 +510,8 @@ func _on_tab(id: String) -> void:
 		return
 	if _anim.busy(&"arrive"):
 		return
+	if _board != null:
+		_board.skip()
 	set_mode(id)
 
 
@@ -512,21 +520,23 @@ func set_mode(id: String, pack: String = "") -> void:
 	if id == mode and pack == "":
 		return
 	mode = id
-	if place != "cart":
+	if place == "cart":
+		_layout()
+	else:
 		SellUi.last_tab = mode
 	_kit = {}
 	_thanks = ""
 	_bag.clear()
 	_last = ""
-	_order = ""
 	_clear_goods()
 	if mode == "buy":
 		_choose_first_pack(pack)
-	elif mode == "orders":
-		_choose_first_order()
 	_mark_tabs()
 	_fill(true)
-	_pager.enter(0.04)
+	if boarding():
+		_board.enter(40.0)
+	else:
+		_pager.enter(0.04)
 	_dress_plate(true)
 	_show_goods(120.0)
 	_say(_opening_line())
@@ -534,6 +544,11 @@ func set_mode(id: String, pack: String = "") -> void:
 		var icon := _tabs[id].icon as Control
 		_anim.run(icon, 300, func(p: float) -> void: icon.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.4, 1.0], [0.8, 1.18, 1.0], p)))
 	_see_packs()
+
+
+## Pedidos e Níveis: quem ocupa o balcão é o quadro do Feirante, não a cesta.
+func boarding() -> bool:
+	return _board != null and mode in ["orders", "levels"]
 
 
 # --- Medidas ------------------------------------------------------------------------
@@ -547,6 +562,8 @@ func _layout() -> void:
 	_canvas.size = _v
 	var extra := _v.y - TALL
 	_y = DESK + clampf(extra, -80.0, 44.0)
+	if boarding():
+		_y = minf(_y, _bar_y() - MerchantBoard.TALL)
 	var spare := maxf(0.0, extra - 44.0)  # telas muito altas: a sobra abre os espaços
 	_place.size = _v
 	_place.pivot_offset = Vector2(_v.x / 2.0, _y)
@@ -584,6 +601,12 @@ func _layout() -> void:
 	_pager.size = Vector2(_v.x, CardPager.TOP + PageCard.SIZE.y * 2.0 + CardPager.GAP + 8.0)
 	_pager.dots_y = _pager.size.y - 21.0
 	_pager.layout()
+	if _board != null:
+		_board.position = Vector2((_v.x - WIDE) / 2.0, _y + 9.0)
+		_board.size = Vector2(WIDE, MerchantBoard.TALL)
+		_board.layout()
+		_skip.position = Vector2.ZERO
+		_skip.size = Vector2(_v.x, _bar_y())
 	_ghosts.position = Vector2((_v.x - PageCard.SIZE.x * 3.0 - CardPager.GAP * 2.0) / 2.0, _pager.position.y + CardPager.TOP + 44.0)
 	_bar.size = Vector2(_v.x, 104)
 	_bar.position = Vector2(0, _bar_y())
@@ -636,11 +659,6 @@ func _awning_y() -> float:
 ## Tudo chega: o lugar abre, o toldo desce, a pessoa sobe por trás do balcão, os cartões sobem um a um.
 func _arrive() -> void:
 	_see_packs()
-	if place == "cart" and not news.is_empty():
-		var tip := int(news.get("tip", 0))
-		_say("Que truque! Gorjeta de %d." % tip if tip > 0 else StageScene.fala(_scene, "done"))
-		_thank("Entregue! +%d" % int(news.paid))
-	news = {}
 	if Motion.reduced:
 		_arrived = true
 		_show_goods(0.0)
@@ -659,17 +677,18 @@ func _arrive() -> void:
 	_anim.run(&"person", 460, func(p: float) -> void: _person.position.y = _person_y() + (_person.size.y + 30.0) * (1.0 - p), BACK, 220.0)
 	_balloon.modulate.a = 0.0
 	_pop_balloon(620.0)
-	_pager.enter(0.2)
+	if boarding():
+		_board.enter(200.0)
+	else:
+		_pager.enter(0.2)
 
 
 # --- Fala ---------------------------------------------------------------------------
 
 func _opening_line() -> String:
 	match mode:
-		"orders":
-			if GameState.cart_order_ids().is_empty():
-				return GameState.shop_error("week_cart") + "."
-			return _order_line()
+		"orders", "levels":
+			return _board.opening_line()
 		"buy":
 			return _pack_line() if _pack != "" else "Dê uma olhada!"
 	return StageScene.fala(_scene, "idle" if not _sellable().is_empty() else "empty")
@@ -813,11 +832,16 @@ func _wanted_first(ids: Array[String], wanted: Dictionary) -> Array[String]:
 
 
 func _fill(fresh: bool = false) -> void:
-	_pager.prefix = {"sell": "Sell_", "buy": "Buy_", "orders": "Order_"}[mode]
-	_pager.name = {"sell": "SellGrid", "buy": "BuyGrid", "orders": "OrderGrid"}[mode]
-	var tall := mode == "orders"
-	_pager.rows = 1 if tall else 2
-	_pager.card_size = OrderNote.TALL if tall else PageCard.SIZE
+	var board := boarding()
+	if _board != null:
+		_board.visible = board
+	for node: Control in [_basket, _quantity, _plate, _pager, _ghosts]:
+		node.visible = not board
+	if board:
+		_board.set_page(mode, fresh)
+		return
+	_pager.prefix = {"sell": "Sell_", "buy": "Buy_"}[mode]
+	_pager.name = {"sell": "SellGrid", "buy": "BuyGrid"}[mode]
 	var list: Array[Dictionary] = []
 	match mode:
 		"sell":
@@ -830,9 +854,6 @@ func _fill(fresh: bool = false) -> void:
 			var wanted := _wanted(ids)
 			for id: String in _wanted_first(ids, wanted):
 				list.append(_buy_card(id, wanted))
-		"orders":
-			for id: String in GameState.cart_order_ids():
-				list.append(_order_card(id))
 	_pager.fill(list, fresh)
 	_ghosts.visible = list.is_empty()
 	if fresh and _pack != "" and mode == "buy":
@@ -866,19 +887,6 @@ func _buy_card(id: String, wanted: Dictionary) -> Dictionary:
 		"face": QuestArt.face(str(wanted[id])) if wanted.has(id) else null}
 
 
-func _order_card(id: String) -> Dictionary:
-	var view := GameState.cart_order_view(id)
-	var reason := GameState.order_error(id)
-	var gone := reason == "Já entregue"
-	var lines: Array[Dictionary] = []
-	for line: Dictionary in view.lines:
-		var small := str(line.get("with_icon", ""))
-		lines.append({"icon": item_art(str(line.icon)), "small": item_art(small) if small not in ["", str(line.icon)] else null,
-			"have": int(line.count) if gone else mini(int(line.have), int(line.count)), "count": int(line.count)})
-	return {"id": id, "name": str(view.name), "lines": lines, "price": int(view.coins_now), "special": bool(view.special),
-		"ready": reason == "", "gone": gone, "selected": id == _order}
-
-
 func _see_packs() -> void:
 	if mode != "buy":
 		return
@@ -893,7 +901,6 @@ func _on_card(id: String) -> void:
 	match mode:
 		"sell": _put(id, 1)
 		"buy": _pick_pack(id)
-		"orders": _pick_order(id)
 
 
 func _on_card_held(id: String) -> void:
@@ -901,7 +908,7 @@ func _on_card_held(id: String) -> void:
 		return
 	if mode == "buy" and id == _pack:
 		_step(1)
-	elif mode == "sell" or id not in [_pack, _order]:
+	elif mode == "sell" or id != _pack:
 		_on_card(id)
 
 
@@ -1029,49 +1036,6 @@ func _pack_line() -> String:
 ## Nome no meio da frase: "Leve aveia!".
 static func _inside(text: String) -> String:
 	return text.substr(0, 1).to_lower() + text.substr(1)
-
-
-func _choose_first_order() -> void:
-	var ids := GameState.cart_order_ids()
-	_order = ids[0] if not ids.is_empty() else ""
-	for id: String in ids:
-		if GameState.order_error(id) == "":
-			_order = id  # o que já dá para entregar vem escolhido
-			return
-
-
-func _pick_order(id: String) -> void:
-	var node := _pager.card(id)
-	if node != null: node.squash()
-	Haptics.tap()
-	if id == _order:
-		return
-	_order = id
-	_thanks = ""
-	_clear_goods()
-	_show_goods(0.0)
-	_say(_order_line())
-	_fill()
-	_dress_plate()
-
-
-func _order_line() -> String:
-	if _order == "":
-		return ""
-	var view := GameState.cart_order_view(_order)
-	var reason := GameState.order_error(_order)
-	if reason == "Já entregue":
-		return StageScene.fala(_scene, "done")
-	var words: PackedStringArray = []
-	for line: Dictionary in view.lines:
-		words.append(str(line.label) if str(line.get("type", "")) != "" or not line.has("item") else "%d %s" % [int(line.count), str(line.label)])
-	var asked := " e ".join(words) if words.size() < 3 else ", ".join(words.slice(0, words.size() - 1)) + " e " + words[words.size() - 1]
-	if reason != "":
-		return StageScene.fala(_scene, "order", {"item": asked})
-	var trick := str(Database.progression.cart_catalog[_order].get("trick", ""))
-	if trick != "" and not GameState.cart_order_offer(_order).is_empty():
-		return StageScene.fala(_scene, "tip", {"trick": str(Database.progression.tricks[trick].name), "tip": int(Database.progression.cart_catalog[_order].tip)})
-	return StageScene.fala(_scene, "ready")
 
 
 # --- Cesta ----------------------------------------------------------------------------
@@ -1246,10 +1210,6 @@ func _show_goods(delay: float) -> void:
 	elif mode == "buy" and _pack != "":
 		for i in _qty:
 			_drop_in(_pack, pack_art(_pack, GameState.shop_pack(_pack)), false, delay + i * 70.0)
-	elif mode == "orders" and _order != "" and not GameState.cart_order_delivered(_order):
-		for line: Dictionary in GameState.cart_order_view(_order).lines:
-			for i in int(line.count):
-				_drop_in(str(line.icon), item_art(str(line.icon)), i >= int(line.have), delay + _goods.size() * 70.0)
 	_arrange(false)
 
 
@@ -1323,7 +1283,7 @@ func _plate_content() -> Dictionary:
 	match mode:
 		"sell": return _sell_plate()
 		"buy": return _buy_plate()
-	return _order_plate()
+	return {}
 
 
 func _sell_plate() -> Dictionary:
@@ -1365,23 +1325,6 @@ func _buy_plate() -> Dictionary:
 	return plate
 
 
-func _order_plate() -> Dictionary:
-	if _order == "":
-		return {"hint": "Volte mais tarde"}
-	var view := GameState.cart_order_view(_order)
-	var reason := GameState.order_error(_order)
-	var plate := {"name": str(view.name), "total": int(view.coins_now), "total_name": "OrderReward", "bonus": roundi((float(view.get("mult", 1.0)) - 1.0) * 100.0)}
-	if reason == "":
-		plate.merge({"button": "DeliverOrder", "text": "Entregar", "kind": "claim", "run": _deliver})
-	elif reason == "Já entregue":
-		return {"hint": "Entregue! Amanhã tem mais."}
-	else:
-		var target := OrdersUi._cart_target(view)
-		plate.merge({"button": "Locked_DeliverOrder", "text": "Cozinhar" if str(target.get("place", "")) == "stove" else "Ir", "kind": "go",
-			"reason": reason, "run": _leave_to.bind(target)})
-	return plate
-
-
 func _dress_plate(fresh: bool = false) -> void:
 	var data := _plate_content()
 	var gold := bool(data.get("gold", false))
@@ -1410,29 +1353,11 @@ func _dress_plate(fresh: bool = false) -> void:
 	_max.visible = more != ""
 	(_max.get_node("Text") as Label).text = more
 	_max.set_meta("caption", more)
-	_dress_bonus(int(data.get("bonus", 0)))
 	_dress_action(data)
 	_place_badge()
 	_dress_sale_note()
 	if fresh:
 		_anim.run(_plate, 240, func(p: float) -> void: _plate.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.5, 1.0], [0.94, 1.03, 1.0], p)))
-
-
-## Carroça: pratos com mais estrelas pagam mais ("+25%").
-func _dress_bonus(percent: int) -> void:
-	var pill := _plate.get_node_or_null("StarBonus") as Panel
-	if percent <= 0:
-		if pill != null:
-			_plate.remove_child(pill)
-			pill.queue_free()
-		return
-	if pill == null:
-		pill = HomeUi.patch(_plate, Rect2(0, 26, 66, 21), Color("ffc02e"), 10)
-		pill.name = "StarBonus"
-		_pic(pill, load(MissionBalloon.DIR + "star.png") as Texture2D, Rect2(4, 2, 17, 17), "Star")
-		HomeUi.text(pill, "", Rect2(20, 0, 44, 21), 13, INK, INK, 0, "Text")
-	pill.position.x = 46.0 + HomeText.width_of(_total.text, 20)
-	(pill.get_node("Text") as Label).text = "+%d%%" % percent
 
 
 func _dress_action(data: Dictionary) -> void:
@@ -1696,32 +1621,64 @@ func _carry_home() -> void:
 		bag.modulate.a = 1.0 if p < 0.8 else (1.0 - p) * 5.0, [0.45, 0.05, 0.55, 0.95], leave, bag.queue_free)
 
 
-func _deliver() -> void:
-	if closing or _order == "":
+## Muda o jogo sem a tela se refazer no meio (a dança mostra depois).
+func quietly(act: Callable) -> String:
+	_quiet = true
+	var error := str(act.call())
+	_quiet = false
+	return error
+
+
+## Um toque em qualquer lugar pula a dança do prato.
+func hold_for_dance(on: bool) -> void:
+	if _skip != null:
+		_skip.visible = on
+
+
+## Quem encomendou aparece ao lado do Feirante, faz festa e vai embora com o prato.
+func show_guest(npc: String) -> void:
+	drop_guest()
+	_guest = _pic(_place, QuestArt.person(npc), Rect2(), "Guest")
+	var tall := minf(190.0, _y - 96.0)
+	var look := _guest.texture.get_size()
+	_guest.size = Vector2(tall * look.x / look.y, tall)
+	_guest.pivot_offset = Vector2(_guest.size.x / 2.0, tall)
+	var number := _guest.get_instance_id()
+	var stop := 6.0
+	_anim.run(&"guest", 2500, func(p: float) -> void:
+		var guest := instance_from_id(number) as Control
+		if guest == null: return
+		guest.position.x = float(HomeAnim.keys([0.0, 0.16, 0.86, 1.0], [-guest.size.x - 20.0, stop, stop, -guest.size.x - 20.0], p))
+		guest.position.y = _y + 6.0 - tall - 16.0 * absf(sin(p * PI * 9.0)) * (1.0 if p > 0.16 and p < 0.7 else 0.25), HomeAnim.LINEAR, 0.0, drop_guest)
+
+
+func drop_guest() -> void:
+	if is_instance_valid(_guest):
+		_guest.queue_free()
+	_guest = null
+
+
+## O pedido da oficina (caixote, banquinho): os materiais já estão feitos, é só entregar.
+func deliver_wood(id: String) -> void:
+	if closing:
 		return
-	var day := GameState.cart_day()
-	var offer := GameState.cart_order_offer(_order)
-	if not offer.is_empty():
-		var id := _order
-		close(true)
-		OrdersUi._offer_cart_trick(id, day)  # a gorjeta do truque; depois a carroça abre de novo
+	if GameState.order_error(id) != "":
+		_leave_to({"world": "farm", "place": "workbench"})
 		return
-	var paid := int(GameState.cart_order_view(_order).coins_now)
+	var paid := int(GameState.cart_order_view(id).coins_now)
 	var hud := _hud()
 	if hud != null:
 		hud.hold_coins(paid)
-	_quiet = true
-	var error := GameState.fulfill_order(_order, {}, day)
-	_quiet = false
+	var error := quietly(func() -> String: return GameState.fulfill_order(id, {}, GameState.cart_day()))
 	if error != "":
 		if hud != null: hud.release_all()
-		_explain(error)
+		_say(error + ".")
 		return
 	Haptics.success()
 	_pay(paid, hud)
-	_say(StageScene.fala(_scene, "done"))
-	_thank("Entregue! +%d" % paid)
+	_cheer(true)
 	_fill()
+	_say("Ficou firme, hein? Obrigado!")
 
 
 ## O botão não vale agora: balança e a pessoa explica.
@@ -1772,10 +1729,8 @@ func _on_state() -> void:
 	if mode == "buy" and _pack != "" and _pack not in _packs():
 		_pack = ""
 		_clear_goods()
-	if mode == "orders" and _order not in GameState.cart_order_ids():
-		_choose_first_order()
-		_clear_goods()
-		_show_goods(0.0)
+	if _board != null and _board.dancing:
+		return
 	_fill()
 	_dress_plate()
 
@@ -1798,5 +1753,7 @@ func _process(delta: float) -> void:
 
 ## O guia precisa apontar um cartão: se ele está em outra página, vai até ela.
 func show_card(node_name: String) -> void:
-	if node_name.begins_with(_pager.prefix):
+	if _board != null and node_name.begins_with("Dish_"):
+		_board.show_dish(node_name.trim_prefix("Dish_"))
+	elif node_name.begins_with(_pager.prefix):
 		_pager.show_id(node_name.trim_prefix(_pager.prefix))
