@@ -487,6 +487,8 @@ func lake(day: int) -> void:
 	catch_fish()
 	verify.call(state.progress.stat("fish") == 2, "Duas pescarias reais")
 	claim("week_fish")
+	state.call("_dev_lake", "lake_place:juncos", 1)  # o mapa da lagoa tem teste próprio
+	claim("week_reeds")
 	# A papinha de peixe do fogão pede tilápia; a pescaria do teste sorteia qualquer peixe.
 	state.inventory.add("fish_tilapia", 1)
 	serve(recipe("fish_mash"))

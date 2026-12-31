@@ -194,7 +194,7 @@ func _story() -> void:
 				check(int(goal.target) <= {"path_stage": 20, "path_stars": 60, "path_gate": 4}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
 	for phase: Dictionary in db.growth.phases:
 		for req: Dictionary in phase.get("requirements", []):
-			if str(req.get("counter", "")) == "path_stars":
+			if str(req.get("counter", "")) == "play_stars":
 				check(int(req.qty) <= 60 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
 
 

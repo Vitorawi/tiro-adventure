@@ -362,6 +362,10 @@ func _wanted() -> Dictionary:
 		return {"kind": "gift", "icon": Database.item_icon(gifts[0]), "pill": "Dar", "item": gifts[0]}
 	if GameState.walk_result_unseen():  # voltou do passeio: foi para isso que ela o mandou
 		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Ver"}
+	var asked := GameState.balloon_wish()
+	# A história pede para atender o Tiro: o desejo vem antes da fome, senão ele come e o pedido não anda.
+	if asked != "" and GameState.progress.current_main_quest() == "lais_first_wish":
+		return _wish_want(asked)
 	var meal := (MealUi.asking_period() != "" or (GameState.need_asking("hunger") and not HomePace.given("hunger"))) and _care_open("care_food")
 	var low := _lowest_asking()
 	if meal:
@@ -370,15 +374,23 @@ func _wanted() -> Dictionary:
 		var art: String = {"hygiene": "nova_ic_bath", "happiness": "nova_ic_play", "energy": "nova_ic_sleep"}[low]
 		var tile: String = {"hygiene": "Care_sponge", "happiness": "Care_ball", "energy": "SleepButton"}[low]
 		return {"kind": "need", "icon": HomeUi.tex(art), "tile": tile, "need": low}
-	var wish := GameState.balloon_wish()
-	if wish != "":
-		return {"kind": "wish", "icon": WishUi.icon(wish), "pill": "Ir" if WishUi.needs_trip(GameState.wish_now()) else ""}
+	if asked != "":
+		return _wish_want(asked)
 	var guest := _guest()
 	if guest != "":
 		return {"kind": "visit", "icon": FriendsUi.face(guest), "pill": "Oi!"}
 	if GameState.walk_ready():
 		return {"kind": "walk", "icon": HomeUi.tex("tab_bag"), "pill": "Guardar" if GameState.walk_baggage_error() == "" else "Ver"}
 	return nothing
+
+
+func _wish_want(wish: String) -> Dictionary:
+	return {"kind": "wish", "icon": WishUi.icon(wish), "pill": "Ir" if WishUi.needs_trip(GameState.wish_now()) else ""}
+
+
+## O botão do cuidado que ele está pedindo agora ("" = nenhum).
+func asking_tile() -> String:
+	return str(_wanted().get("tile", ""))
 
 
 func _care_open(feature: String) -> bool:

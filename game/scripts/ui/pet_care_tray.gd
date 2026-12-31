@@ -212,6 +212,9 @@ func point_at(id: String) -> void:
 		if not food_open():
 			open_food_menu()
 		return
+	if id == "wish" and pet_screen.has_method("asking_tile"):
+		# Sem desejo agora, mas com um cuidado pedindo: a mãozinha mostra esse cuidado (o Ir nunca fica mudo).
+		id = str({"FoodButton": "food", "Care_sponge": "sponge", "Care_ball": "ball", "SleepButton": "sleep"}.get(pet_screen.call("asking_tile"), "wish"))
 	var target: Control = pet_screen.find_child("WishBubble", true, false) if id == "wish" else _items.get(id)
 	if id != "wish": _refresh_row()
 	if target == null or (id != "wish" and not target.is_visible_in_tree()): return

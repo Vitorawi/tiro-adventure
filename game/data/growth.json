@@ -187,13 +187,13 @@
         },
         {
           "id": "stars",
-          "how": "Ganhe estrelas nas fases do quintal.",
-          "explain": "Junte {need} estrelas no caminho do quintal. Cada fase vale até 3, e dá para jogar de novo e melhorar.",
+          "how": "Ganhe estrelas no quintal ou na lagoa.",
+          "explain": "Junte {need} estrelas brincando no quintal ou pescando na lagoa. Vale onde você gostar mais!",
           "type": "stat",
-          "counter": "path_stars",
-          "qty": 10,
+          "counter": "play_stars",
+          "qty": 15,
           "total": true,
-          "label": "Estrelas do quintal"
+          "label": "Juntar estrelas"
         },
         {
           "id": "tricks",

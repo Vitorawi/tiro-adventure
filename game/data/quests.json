@@ -3535,6 +3535,34 @@
       "place": "fishing"
     }
   },
+  "week_reeds": {
+    "npc": "bloblo",
+    "name": "Atrás dos juncos",
+    "dialogue": "Tem peixe novo atrás dos juncos! Eles abrem com 4 estrelas: cada peixe vale até 3.",
+    "bye": "Olha quanta coisa nova!",
+    "goals": [
+      {
+        "type": "stat",
+        "key": "lake_stars",
+        "target": 4,
+        "label": "Ganhar 4 estrelas"
+      },
+      {
+        "type": "stat",
+        "key": "lake_place:juncos",
+        "target": 1,
+        "label": "Abrir os juncos"
+      }
+    ],
+    "rewards": {},
+    "kind": "main",
+    "chapter": 6,
+    "order": 25,
+    "go": {
+      "world": "farm",
+      "place": "fishing"
+    }
+  },
   "week_fish_dish": {
     "npc": "bloblo",
     "name": "Um prato com peixe",
@@ -3739,6 +3767,12 @@
         "key": "cart_special",
         "target": 1,
         "label": "Acertar a encomenda"
+      },
+      {
+        "type": "stat",
+        "key": "merchant_level",
+        "target": 2,
+        "label": "Chegar ao nível 2"
       }
     ],
     "rewards": {},

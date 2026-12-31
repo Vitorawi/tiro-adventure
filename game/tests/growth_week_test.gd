@@ -104,7 +104,7 @@ func _lists() -> void:
 	var puppy: Dictionary = db.growth.phases[1]
 	check(int(puppy.chapter) == 1 and not (puppy.rewards as Dictionary).has("coins"), "Filhotinho é do capítulo 1 e não paga moeda")
 	var teething: Dictionary = db.growth.phases[2]
-	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("counter", "")) == "path_stars").is_empty(), "o Dentinhos pede estrelas do quintal")
+	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("counter", "")) == "play_stars").is_empty(), "o Dentinhos pede estrelas do quintal")
 	var hooks: Dictionary = db.growth.hooks
 	for name: String in ["play_run", "trick_sit", "tricks_three"]:
 		check(hooks.has(name) and bool(hooks[name].live), "gancho %s ativado" % name)
@@ -141,7 +141,7 @@ func _first_phase() -> void:
 
 func _second_phase() -> void:
 	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
-	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 10, "números 3 dias, 8 pratos, 10 estrelas")
+	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 15, "números 3 dias, 8 pratos, 15 estrelas")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
 	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
 	# Os lanches também são pratos, o Gororoba não, e o progresso avisa.
@@ -197,7 +197,7 @@ func _second_phase() -> void:
 	check(row("days").done and int(row("days").have) == 3, "três dias bem alimentados, contando o da chegada")
 	play_times(8)
 	check(not row("stars").done, "brincar de bolinha não vale estrela")
-	state.call("_dev_path", "path_stars", 10)
+	state.call("_dev_path", "play_stars", 15)
 	check(row("stars").done, "10 estrelas do quintal")
 	state.get("progress").stats["trick:sit"] = 8
 	state.get("progress").stats["trick_learned"] = 3

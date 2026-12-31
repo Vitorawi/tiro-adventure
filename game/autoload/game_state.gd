@@ -2062,6 +2062,22 @@ func _sync_path_stats() -> void:
 	progress.stats["path_stars"] = yard_stars_total()
 	progress.stats["path_gate"] = yard_gates_open()
 	progress.stats["lake_stars"] = lake_star_total()
+	progress.stats["play_stars"] = yard_stars_total() + lake_star_total()  # quintal e lagoa juntos: o crescer pede estrelas, não o lugar
+
+
+## Atalho DEV: pega peixes de verdade no mapa da lagoa (2 estrelas em cada) até ter `target`, e abre os cantos no caminho.
+func _dev_lake(counter: String, target: int) -> void:
+	for place: Dictionary in LakeStars.places():
+		for id: String in place.fish:
+			_sync_path_stats()
+			if progress.stat(counter) >= target:
+				return
+			if not LakeStars.goals(id).is_empty() and lake_star_total() < 18:
+				fishing.stars[id] = [1, 1, 0]
+			_sync_path_stats()
+			while lake_place_ready() != "":
+				if open_lake_place(lake_place_ready()).is_empty():
+					break
 
 
 ## Atalho DEV: anda no caminho de verdade até o contador valer `target` (2 estrelas em cada fase).
@@ -7347,7 +7363,7 @@ func _dev_teething_requirements() -> void:
 		growth.phase_dishes[key] = {"type": combo.type, "ingredients": DishRules.canon(combo.ingredients), "meal": true}
 		week.dishes["dish:" + key] = {"stars": 2 if i == 0 else 1, "made": 1, "day": 1}
 	for req: Dictionary in Database.growth.phases[growth.phase_index("teething")].requirements:
-		if str(req.get("counter", "")).begins_with("path_"):
+		if str(req.get("counter", "")).begins_with("path_") or str(req.get("counter", "")) == "play_stars":
 			_dev_path(str(req.counter), int(req.qty))
 	progress.stats["trick_learned"] = maxi(progress.stat("trick_learned"), 3)
 	progress.stats["trick:sit"] = maxi(progress.stat("trick:sit"), 8)
@@ -7368,6 +7384,8 @@ func _dev_week_things() -> void:
 		for goal: Dictionary in quest.goals:
 			if str(goal.type) == "stat" and str(goal.key).begins_with("path_"):
 				_dev_path(str(goal.key), int(goal.get("target", 1)))
+			elif str(goal.type) == "stat" and str(goal.key).begins_with("lake_"):
+				_dev_lake(str(goal.key), int(goal.get("target", 1)))
 			elif str(goal.type) == "stat":
 				progress.stats[str(goal.key)] = maxi(progress.stat(str(goal.key)), int(goal.get("target", 1)))
 	# Presentes de montar já foram postos (cama e fogão), não sobram na Mochila.
@@ -7567,6 +7585,8 @@ func _dev_complete_quest_steps(id: String) -> void:
 			progress.stats[str(goal.key)] = maxi(int(progress.stats.get(str(goal.key), 0)), int(goal.get("target", 1)))
 		elif goal.type == "stat" and str(goal.key).begins_with("path_"):
 			_dev_path(str(goal.key), int(goal.get("target", 1)))
+		elif goal.type == "stat" and str(goal.key).begins_with("lake_"):
+			_dev_lake(str(goal.key), int(goal.get("target", 1)))
 		elif goal.type == "courage" and courage() < int(goal.get("target", 0)):
 			dev_add_courage(int(goal.get("target", 0)) - courage())
 	if not progress.claimed_quests.has(id):
@@ -9640,6 +9660,9 @@ func _migrate_yard_objects() -> void:
 	# O portão do quintal entrou antes do show: quem já fez o show não volta de passo.
 	if (progress.claimed_quests.has("week_show") or progress.claimed_quests.has("teeth_3_ring")) and not progress.claimed_quests.has("week_gate"):
 		progress.claimed_quests["week_gate"] = true
+	# Os Juncos entraram logo depois do primeiro peixe: quem já deu o prato com peixe não volta de capítulo.
+	if progress.claimed_quests.has("week_fish_dish") and not progress.claimed_quests.has("week_reeds"):
+		progress.claimed_quests["week_reeds"] = true
 	_sync_path_stats()
 
 
