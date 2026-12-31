@@ -135,9 +135,9 @@ func open_mode(id: String) -> Node:
 		path.call("_refresh")
 		path.call("play_stage", stage)
 	else:
-		tap("MoreTab")   # Corrida e Pega no ar moram na aba Mais
-		await pause(0.3)
-		tap(id)
+		# Corrida e Pega no ar não moram no caminho: a história começa a partida direto.
+		load("res://scripts/ui/play_box.gd").call("close_current", true)
+		load("res://scripts/ui/places.gd").call("run", "farm", "play:" + str({"YardRun": "run", "YardAir": "air"}[id]))
 	await pause(0.7)
 	var game := main.get_node_or_null("YardPlay")
 	check(game != null, "menu abriu " + id)
@@ -187,12 +187,10 @@ func _run() -> void:
 	var catch_result: Dictionary = state.call("yard_rain_finish", int(catch_round.get("id", -1)), {})
 	check(catch_result.get("done", false) and stat("play_catch") == 1 and row("catch").done, "a Chuva termina e conta no Para crescer")
 	check(state.call("yard_rain_finish", int(catch_round.get("id", -1)), {}).is_empty(), "rodada encerrada não aceita outro fim")
-	# Sair da fase volta sozinho para o caminho; Corrida e Pega no ar moram na aba Mais.
+	# Sair da fase volta sozinho para o caminho; Corrida e Pega no ar ficam fora dele.
 	await pause(0.3)
 	check(load("res://scripts/ui/play_box.gd").call("current") != null, "sair da fase volta para o caminho")
-	tap("MoreTab")
-	await pause(0.4)
-	check(str(button("YardRun").get_meta("reason", "")) != "" and str(button("YardAir").get_meta("reason", "")) != "", "menu mostra o motivo das trancadas")
+	check(str(state.call("yard_error", "run")) != "" and str(state.call("yard_error", "air")) != "", "as trancadas dizem o motivo")
 	await shot("01_quintal")
 	# A tela da Bolinha nova ainda não existe: a partida é jogada pelo motor e fechada pelo GameState.
 	var first_round: Dictionary = state.call("start_yard_round", "ball")

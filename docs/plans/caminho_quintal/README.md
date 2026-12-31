@@ -18,7 +18,8 @@ Quer fases de verdade nas brincadeiras, como um mapinha, somando estrelas. Esta 
   O baú paga uma vez: 20, 30, 40 e 60 moedas.
 - Tocar numa fase aberta mostra o balão com Jogar. Fase fechada só explica. Dá para rejogar qualquer fase aberta.
 - Ao sair da partida a tela volta ao caminho, as estrelas novas saltam e o Tirinho anda até a fase da vez.
-- A aba Mais guarda a Corrida e o Pega no ar, que não têm níveis.
+- A aba Progresso (`YardProgress`) mostra as estrelas de cada canto e as bolinhas, cestinhos e fantasias já ganhos. A Corrida e o Pega no ar, que não têm níveis, saíram do menu (31/12): a história e o Para crescer os abrem direto (`play:run`, `play:air`).
+- Caixa em moldura de madeira com flores só nos cantos (`moldura.webp`), fases em tocos (`pecas2.webp`): "padrão comfy e fazenda", sem voltar ao excesso de detalhe no chão.
 
 ## Visual do primeiro trecho (31/12/2026)
 

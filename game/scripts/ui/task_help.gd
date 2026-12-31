@@ -775,12 +775,12 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 				elif counter in ["play_catch", "play_run"]:
 					var guide := {
 						"play_catch": "No quintal, abra a Chuva de petiscos: empilhe os petiscos e leve ao pote.",
-						"play_run": "No quintal, abra a Corrida e deslize para trocar de faixa.",
+						"play_run": "Deslize para trocar de faixa.",
 					}
 					if counter == "play_run" and not GameState.yard_open("run"):
-						result = _base(str(row.label), "A Corrida abre com o primeiro leite da vaca. Depois, no quintal, deslize para trocar de faixa.", {"world": "farm", "place": "cow_barn"}, "Ir")
+						result = _base(str(row.label), "A Corrida abre com o primeiro leite da vaca. Nela, deslize para trocar de faixa.", {"world": "farm", "place": "cow_barn"}, "Ir")
 					else:
-						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "week_yard"}, "Ir")
+						result = _base(str(row.label), str(guide[counter]), {"world": "farm", "place": "play:run" if counter == "play_run" else "week_yard"}, "Ir")
 				elif counter.begins_with("together:"):
 					var dish := counter.trim_prefix("together:")
 					result = _base(str(row.label), "Faça %s no fogão com o Cozinhar junto." % Database.item_name(dish).to_lower(),

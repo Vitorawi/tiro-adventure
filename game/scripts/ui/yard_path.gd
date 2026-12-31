@@ -3,18 +3,19 @@ extends PlayBox
 ## Caminho do quintal: a caixa de brincar do Sítio em forma de trilha de fases (docs/plans/caminho_quintal).
 ## Cada fase é a Bolinha ou a Chuva num nível; as patinhas da partida viram estrelas; a cada cinco fases, uma
 ## porteira pede estrelas e guarda um baú. As regras moram no `GameState.yard_path()`; aqui é só a tela.
-## O chão é uma pintura por trecho (`PARTS`, arte de tools/caminho_quintal_art.py): só aparecem as fases dos trechos já
+## O chão é uma pintura por trecho (`PART`, arte de tools/caminho_quintal_art.py): só aparecem as fases dos trechos já
 ## pintados, e depois da última porteira o caminho entra na névoa. Trecho novo = uma pintura e as posições dela.
 ## Herda da `PlayBox` para valer tudo o que já olha `PlayBox.current()` (avisos, guia, câmera, abas).
 
 const TALL := 640.0               # altura da caixa (encolhe em tela baixa)
 const FOOT := 78.0                # barra de baixo
-const VIEW_X := 8.0
-const HEAD := 56.0                # onde o cabeçalho termina, por cima da pintura
+const FRAME := 0.27               # escala da moldura de madeira (peça de 1056 px)
+const VIEW := 19.0                # onde a pintura começa, debaixo da madeira
+const HEAD := 34.0                # onde o cabeçalho termina, por cima da pintura
 const MIST := 128.0               # névoa por cima do último trecho pintado
-const PAINT := 664.0              # quanto dos 700 de largura da pintura cabe na janela
+const PAINT := 620.0              # quanto dos 700 de largura da pintura cabe na janela
 const TAIL := 26.0                # bico do balão
-const NODE := 82.0                # largura do toco
+const NODE := 82.0                # largura do toco (o dourado tem flores dos lados e passa um pouco)
 const ART := "res://assets/sprites/ui/path/"
 ## Posições na pintura, em 700 x 1400: meio de cada fase, porteira (meio dos mourões, no chão), a trilha por onde o Tiro
 ## anda e o que balança no vento (meio, meia largura, meia altura; altura negativa = pendurado).
@@ -31,7 +32,8 @@ const PICS := "res://assets/sprites/ui/missions/"
 const DOG := "res://assets/sprites/ui/map/tirinho_%d.png"
 const GRASS := Color("aeb03a")
 const INK := Color("6e3b1a")
-const EDGE := Color("c98850")     # a beirada lisa da caixa
+const WOOD := Color("8a4a1e")     # contorno de madeira do papel e das etiquetas
+const PAPER := Color("fff3d6")
 const NAMES := {"ball": "Bolinha", "catch": "Chuva de petiscos"}
 
 ## O que a pessoa foi jogar: na volta, as estrelas novas saltam e o Tiro anda até a fase que abriu.
@@ -40,7 +42,7 @@ static var _went := {}
 var _high := TALL
 var _view: Control                # janela arredondada do caminho
 var _track: Control               # o caminho inteiro; anda para cima e para baixo
-var _more: Control                # as outras brincadeiras
+var _progress: YardProgress       # estrelas de cada canto e o que já ganhou
 var _head: Control
 var _path := {}
 var _spots: Array[Vector2] = []   # meio de cada fase, no caminho
@@ -80,10 +82,10 @@ func _build(shell: Control) -> void:
 	add_child(_box)
 	_place()
 	_make_foot()
-	_smooth()
 	_make_view()
+	_make_progress()
+	_make_frame()
 	_make_head()
-	_make_more()
 	_fill()
 	_main = _host if _host.has_method("set_row2_blocker") else null
 	if _main != null:
@@ -95,10 +97,7 @@ func _build(shell: Control) -> void:
 	Events.sheet_close_requested.connect(close)
 	Events.world_requested.connect(_on_world)
 	Events.state_changed.connect(_on_state)
-	if Motion.reduced:
-		while not _pending.is_empty():
-			_load_next()
-	else:
+	if not Motion.reduced:
 		_box.position.y = _host.size.y + 24.0
 		_slide_to(_rest_y, 0.34, true)
 	_welcome_back()
@@ -163,7 +162,7 @@ static func _art(id: String) -> Texture2D:
 	return load(ART + id + ".png") as Texture2D
 
 
-## Botão de madeira pintada (`btn_green` ou `btn_orange`) do tamanho pedido: só o miolo estica.
+## Botão de madeira pintada (`btn_green`) do tamanho pedido: só o miolo estica.
 static func _plank(parent: Control, id: String, rect: Rect2) -> NinePatchRect:
 	var face := NinePatchRect.new()
 	face.texture = _art(id)
@@ -182,7 +181,7 @@ static func _pic(path: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-## A barra de madeira de baixo, igual à da cozinha e à dos passeios: Caminho, Mais e Sair.
+## A barra de madeira de baixo, igual à da cozinha e à dos passeios: Caminho, Progresso e Sair.
 func _make_foot() -> void:
 	var bar := _plain("PathBar", Rect2(0, _high, WIDTH, FOOT), _box)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -190,24 +189,19 @@ func _make_foot() -> void:
 	var board := SeedBox.pic(bar, HomeUi.tex("tabbar"), Rect2((WIDTH - wide) / 2.0, 0, wide, 112), "Board")
 	board.stretch_mode = TextureRect.STRETCH_SCALE
 	var list: Array[Array] = [
-		["PathTab", "Caminho", ART + "icon_path.png", _show_more.bind(false)],
-		["MoreTab", "Mais", ART + "icon_toys.png", _show_more.bind(true)],
+		["PathTab", "Caminho", ART + "icon_path.png", _show_progress.bind(false)],
+		["ProgressTab", "Progresso", ART + "icon_stars.png", _show_progress.bind(true)],
 		["CloseBox", "Sair", KitchenPanel.KDIR + "tab_out.png", close]]
 	for i in list.size():
 		var x := WIDTH / 2.0 + (i - 1) * 104.0 - KitchenPanel.TAB_W / 2.0
 		var one := _bare(str(list[i][0]), Rect2(x, 3, KitchenPanel.TAB_W, 74), bar, list[i][3])
 		_tabs[str(list[i][0])] = KitchenPanel.tab_face(one, {"id": "path", "text": list[i][1], "icon": list[i][2]})
-		if i < 2:  # já são medalhões: ocupam o disco inteiro
-			var icon := _tabs[str(list[i][0])].icon as Control
-			icon.position = Vector2(18, 2)
-			icon.size = Vector2(50, 50)
-			icon.pivot_offset = Vector2(25, 25)
 	_mark_tabs(false)
 
 
-func _mark_tabs(more: bool) -> void:
+func _mark_tabs(progress: bool) -> void:
 	for id: String in _tabs:
-		var chosen := id == ("MoreTab" if more else "PathTab")
+		var chosen := id == ("ProgressTab" if progress else "PathTab")
 		(_tabs[id].on as Control).visible = chosen
 		(_tabs[id].off as Control).visible = not chosen
 		if not Motion.reduced and chosen and is_inside_tree():
@@ -219,8 +213,8 @@ func _mark_tabs(more: bool) -> void:
 func _make_view() -> void:
 	var frame := Panel.new()
 	frame.name = "PathView"
-	frame.position = Vector2(VIEW_X, VIEW_X)
-	frame.size = Vector2(WIDTH - VIEW_X * 2.0, _high - VIEW_X * 2.0)
+	frame.position = Vector2(VIEW, VIEW)
+	frame.size = Vector2(WIDTH - VIEW * 2.0, _high - VIEW * 2.0)
 	frame.add_theme_stylebox_override("panel", SeedBox._pill(GRASS, 26, GRASS, 0))
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -228,103 +222,83 @@ func _make_view() -> void:
 	_view = frame
 
 
-## A caixa é lisa e clara: a pintura ocupa quase tudo.
-func _smooth() -> void:
-	var box := Panel.new()
-	box.name = "Edge"
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := SeedBox._pill(EDGE, 34, Color("e2ab72"), 2)
-	style.shadow_color = Color(0.2, 0.08, 0.02, 0.35)
-	style.shadow_size = 14
-	style.shadow_offset = Vector2(0, -2)
-	box.add_theme_stylebox_override("panel", style)
-	box.size = _box.size
-	_box.add_child(box)
+## A moldura de tábuas arredondadas, com folhas e flores só nos cantos: fica por cima da beirada da pintura.
+func _make_frame() -> void:
+	var wood := NinePatchRect.new()
+	wood.name = "Frame"
+	wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wood.texture = _art("frame")
+	wood.patch_margin_left = 240
+	wood.patch_margin_right = 240
+	wood.patch_margin_top = 180
+	wood.patch_margin_bottom = 310
+	wood.scale = Vector2.ONE * FRAME
+	wood.size = _box.size / FRAME
+	wood.draw_center = false
+	_box.add_child(wood)
+
+
+## Papel creme com contorno de madeira: o cabeçalho e as etiquetas.
+static func _paper(parent: Control, rect: Rect2, radius: int, edge: int, node_name: String) -> Panel:
+	var sheet := Panel.new()
+	sheet.name = node_name
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", SeedBox._pill(PAPER, radius, WOOD, edge))
+	sheet.position = rect.position
+	sheet.size = rect.size
+	parent.add_child(sheet)
+	return sheet
 
 
 ## No alto: quantas estrelas já tem e quanto falta para a próxima porteira.
 func _make_head() -> void:
-	_head = _plain("PathHead", Rect2(18, 16, WIDTH - 36, 42), _box)
-	var pill := Panel.new()
-	pill.name = "StarPill"
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := SeedBox._pill(Color("fff6e2"), 21, Color("fff6e2"), 0)
-	style.shadow_color = Color(0.3, 0.16, 0.02, 0.22)
+	_head = _plain("PathHead", Rect2(34, -16, WIDTH - 68, 46), _box)
+	var sheet := _paper(_head, Rect2(Vector2.ZERO, _head.size), 20, 3, "HeadPaper")
+	var style := sheet.get_theme_stylebox("panel") as StyleBoxFlat
+	style.shadow_color = Color(0.2, 0.08, 0.0, 0.3)
 	style.shadow_size = 5
-	style.shadow_offset = Vector2(0, 2)
-	pill.add_theme_stylebox_override("panel", style)
-	pill.size = _head.size
-	_head.add_child(pill)
-	SeedBox.pic(pill, _art("star"), Rect2(7, 4, 34, 33), "Star")
-	HomeUi.text(pill, "0", Rect2(41, 0, 34, 41), 20, INK, INK, 0, "PathStars")
-	var bar_wide := _head.size.x - 84.0 - 54.0
-	var goal := HomeUi.text(_head, "", Rect2(84, 2, bar_wide, 20), 14, INK, INK, 0, "PathGoal")
+	style.shadow_offset = Vector2(0, 3)
+	# A estrela e o baú passam da beirada do papel.
+	SeedBox.pic(_head, load("res://assets/sprites/ui/recipe_book/rb_tab_on.png") as Texture2D, Rect2(-20, -9, 65, 64), "Medal")
+	SeedBox.pic(_head, _art("star"), Rect2(-7, 4, 39, 37), "Star")
+	HomeUi.text(_head, "0", Rect2(44, 0, 36, 45), 22, INK, INK, 0, "PathStars")
+	var bar_wide := _head.size.x - 84.0 - 50.0
+	var goal := HomeUi.text(_head, "", Rect2(84, 4, bar_wide, 20), 14, INK, INK, 0, "PathGoal")
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var trough := Panel.new()
 	trough.name = "GoalBar"
 	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	trough.add_theme_stylebox_override("panel", SeedBox._pill(Color("ead6b2"), 5, Color("ead6b2"), 0))
-	trough.position = Vector2(84, 24)
-	trough.size = Vector2(bar_wide, 10)
+	trough.add_theme_stylebox_override("panel", SeedBox._pill(Color("b98550"), 6, Color("8a4a1e"), 1))
+	trough.position = Vector2(84, 26)
+	trough.size = Vector2(bar_wide, 12)
 	_head.add_child(trough)
 	var fill := Panel.new()
 	fill.name = "Fill"
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffbf2e"), 5, Color("ffbf2e"), 0))
-	fill.size = Vector2(0, 10)
+	fill.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffc531"), 6, Color("8a4a1e"), 1))
+	fill.size = Vector2(0, 12)
 	trough.add_child(fill)
-	var chest := SeedBox.pic(_head, _art("chest"), Rect2(_head.size.x - 48, 1, 40, 38), "GoalChest")
-	chest.pivot_offset = Vector2(20, 36)
+	var chest := SeedBox.pic(_head, _art("chest"), Rect2(_head.size.x - 42, -8, 56, 52), "GoalChest")
+	chest.pivot_offset = Vector2(28, 50)
 
 
-## As brincadeiras que não têm fases (Corrida e Pega no ar): os mesmos cartões animados da caixa de sempre.
-func _make_more() -> void:
-	_more = _plain("PathMore", Rect2(0, HEAD + 4.0, WIDTH, _high - HEAD - 4.0), _box)
-	_more.visible = false
-	var at := 0
-	for game: Dictionary in items("yard"):
-		if GameState.PATH_KINDS.has(str(game.id)):
-			continue
-		var card := PlayCard.new()
-		_more.add_child(card)
-		card.setup(game, str(game.reason), at)
-		# Dois cartões grandes, um embaixo do outro, cabendo na caixa.
-		var room := _more.size.y - 48.0
-		var fit := minf(1.72, room / 2.0 / (PlayCard.SIZE.y + 9.0))
-		card.set_meta("fit", fit)
-		card.scale = Vector2.ONE * fit
-		card.position = Vector2(WIDTH / 2.0, room * (0.25 + 0.5 * at) + 2.0) - PlayCard.SIZE / 2.0
-		card.set_meta("home", card.position)
-		card.visible = false
-		card.button_down.connect(_squeeze.bind(card, true))
-		card.button_up.connect(_squeeze.bind(card, false))
-		card.pressed.connect(_pick_more.bind(card))
-		_cards.append(card)
-		for path in card.art_paths():
-			_pending.append([card, path])
-		at += 1
-	var note := HomeUi.text(_more, "Estas não têm fases: é só brincar.", Rect2(0, _more.size.y - 44.0, WIDTH, 22), 15, SeedBox.CREAM, Color("2c0f02"), 5, "MoreNote")
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+func _make_progress() -> void:
+	_progress = YardProgress.new()
+	_progress.name = "PathProgress"
+	_progress.position = _view.position
+	_progress.size = _view.size
+	_progress.visible = false
+	_box.add_child(_progress)
 
 
-func _pick_more(card: PlayCard) -> void:
-	_went = {}
-	PlayBox.back_to_path = false
-	# O cartão cresce a partir da caixa: a `PlayBox` espera que ele seja filho direto dela.
-	card.scale = Vector2.ONE
-	var at := card.global_position - _box.global_position
-	_more.remove_child(card)
-	_box.add_child(card)
-	card.position = at
-	_pick(card)
-
-
-func _show_more(on: bool) -> void:
-	if closing or _picked:
+func _show_progress(on: bool) -> void:
+	if closing or _picked or _progress.visible == on:
 		return
 	_close_balloon()
-	_more.visible = on
 	_view.visible = not on
+	_progress.visible = on
+	if on:
+		_progress.fill(_path, true)
 	_mark_tabs(on)
 	Haptics.tap()
 
@@ -414,15 +388,15 @@ func _make_stage(stage: Dictionary) -> Button:
 	var button := _bare("Stage_%d" % index, Rect2(_spots[index] - Vector2(44, 40), Vector2(88, 90)), _track, Callable())
 	button.pivot_offset = Vector2(44, 70)
 	button.pressed.connect(_tap_stage.bind(index))
-	var disc := SeedBox.pic(button, _art("node"), Rect2(44.0 - NODE / 2.0, 0, NODE, 80), "Disc")
-	disc.pivot_offset = Vector2(NODE / 2.0, 66)
-	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(26, 14, 36, 36), "Icon")
+	SeedBox.pic(button, _art("node"), Rect2(3, 0, NODE, 68), "Disc")
+	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
 	icon.pivot_offset = Vector2(20, 36)
-	var lock := Padlock.put(button, Vector2(44, 30), 27.0)
+	var lock := Padlock.put(button, Vector2(43, 27), 28.0)
 	lock.shaded = true
-	HomeUi.text(button, str(index + 1), Rect2(14, 53, 60, 24), 18, SeedBox.CREAM, INK, 0, "Number")
+	_paper(button, Rect2(28, 47, 32, 21), 10, 2, "Tag")
+	HomeUi.text(button, str(index + 1), Rect2(28, 47, 32, 20), 15, INK, INK, 0, "Number")
 	for star in 3:
-		var one := SeedBox.pic(button, _art("star_empty"), Rect2(7.0 + star * 24.0, 77.0 + (4.0 if star == 1 else 0.0), 26, 25), "Star_%d" % star)
+		var one := SeedBox.pic(button, _art("star_empty"), Rect2(7.0 + star * 24.0, 70.0 + (4.0 if star == 1 else 0.0), 26, 25), "Star_%d" % star)
 		one.pivot_offset = Vector2(13, 13)
 	return button
 
@@ -432,13 +406,12 @@ func _dress(index: int, look: String) -> void:
 	var button := _stages[index]
 	var disc := button.get_node("Disc") as TextureRect
 	disc.texture = _art({"lock": "node_lock", "now": "node_now", "open": "node"}[look])
-	var wide := NODE + (9.0 if look == "now" else 0.0)
-	disc.position = Vector2(44.0 - wide / 2.0, -5.0 if look == "now" else 0.0)
-	disc.size = Vector2(wide, 88.0 if look == "now" else 80.0)
-	disc.pivot_offset = Vector2(wide / 2.0, 70)
+	disc.position = Vector2(-7.0, -4.0) if look == "now" else Vector2(4.0, 0.0)
+	disc.size = Vector2(101, 76) if look == "now" else Vector2(NODE, 68)
 	(button.get_node("Icon") as CanvasItem).visible = look != "lock"
 	(button.get_node("LockIcon") as CanvasItem).visible = look == "lock"
-	(button.get_node("Number") as Label).add_theme_color_override("font_color", INK if look == "now" else SeedBox.CREAM)
+	for part: String in ["Tag", "Number"]:
+		(button.get_node(part) as CanvasItem).self_modulate.a = 0.6 if look == "lock" else 1.0
 	for star in 3:
 		(button.get_node("Star_%d" % star) as CanvasItem).visible = look != "lock"
 
@@ -463,10 +436,10 @@ func _make_gate(index: int) -> Button:
 	# À esquerda, a tábua com a conta; à direita, o baú.
 	var need := _plain("Need", Rect2(-3, 10, 82, 38), button)
 	need.pivot_offset = Vector2(41, 38)
-	for id: String in ["btn_orange", "btn_green"]:
-		_plank(need, id, Rect2(0, 0, 82, 38)).name = id
-	SeedBox.pic(need, _art("star"), Rect2(5, 5, 26, 25), "Star")
-	HomeUi.text(need, "", Rect2(26, 0, 54, 35), 16, Color.WHITE, Color("4a2409"), 5, "Count")
+	_paper(need, Rect2(2, 3, 78, 32), 16, 3, "Paper")
+	_plank(need, "btn_green", Rect2(0, 0, 82, 38)).name = "btn_green"
+	SeedBox.pic(need, _art("star"), Rect2(7, 6, 25, 24), "Star")
+	HomeUi.text(need, "", Rect2(29, 2, 48, 33), 16, INK, Color("2f6a17"), 0, "Count")
 	var chest := SeedBox.pic(button, _art("chest"), Rect2(170, 0, 58, 53), "Chest")
 	chest.pivot_offset = Vector2(29, 50)
 	return button
@@ -499,11 +472,13 @@ func _refresh() -> void:
 		var need := button.get_node("Need") as Control
 		need.visible = state != "open"
 		(need.get_node("btn_green") as CanvasItem).visible = state == "ready"
-		(need.get_node("btn_orange") as CanvasItem).visible = state != "ready"
+		(need.get_node("Paper") as CanvasItem).visible = state != "ready"
 		(need.get_node("Star") as CanvasItem).visible = state != "ready"
 		var count := need.get_node("Count") as Label
 		count.text = "Abrir!" if state == "ready" else "%d/%d" % [mini(int(_path.stars), int(gate.need)), int(gate.need)]
-		count.position.x = 14.0 if state == "ready" else 26.0
+		count.position = Vector2(17, 0) if state == "ready" else Vector2(29, 2)
+		count.add_theme_color_override("font_color", Color.WHITE if state == "ready" else INK)
+		count.add_theme_constant_override("outline_size", 5 if state == "ready" else 0)
 		(button.get_node("Chest") as TextureRect).texture = _art("chest_open" if state == "open" else "chest")
 	(_head.find_child("PathStars", true, false) as Label).text = str(int(_path.stars))
 	var goal := _head.get_node("PathGoal") as Label
@@ -780,6 +755,8 @@ func _on_state() -> void:
 	if closing or _picked or _track == null:
 		return
 	_refresh()
+	if _progress.visible:
+		_progress.fill(_path)
 
 
 # --- A volta da brincadeira ---------------------------------------------------------------
@@ -911,7 +888,7 @@ func _process(delta: float) -> void:
 			if i == _shown:
 				# A fase da vez quica: sobe, desce e amassa quando encosta.
 				var jump := absf(sin(_age * 2.9))
-				icon.position.y = 7.0 - jump * 13.0
+				icon.position.y = 7.0 - jump * 14.0
 				icon.scale = Vector2(1.0 + 0.16 * pow(1.0 - jump, 4.0), 1.0 - 0.16 * pow(1.0 - jump, 4.0))
 				icon.rotation = sin(_age * 1.45) * 0.14
 			else:

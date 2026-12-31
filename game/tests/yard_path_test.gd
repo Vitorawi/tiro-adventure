@@ -108,7 +108,7 @@ func _run() -> void:
 	menu.call("_build", host)
 	await process_frame
 	check(menu.find_child("YardMenu", true, false) != null and menu.find_child("Stage_4", true, false) != null and menu.find_child("SoonSign", true, false) != null, "a caixa do quintal é o caminho, com as cinco fases do primeiro trecho")
-	for id: String in ["PathTab", "MoreTab", "CloseBox", "Gate_0", "PathTiro"]:
+	for id: String in ["PathTab", "ProgressTab", "CloseBox", "Gate_0", "PathTiro"]:
 		check(menu.find_child(id, true, false) != null, "tem " + id)
 	check(str((menu.find_child("PathStars", true, false) as Label).text) == "7", "conta as estrelas no alto")
 	check(str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "shut", "porteira fechada até a fase antes dela")
@@ -124,8 +124,15 @@ func _run() -> void:
 		var label := node as Label
 		if label.is_visible_in_tree() and label.get_global_rect().size.x > 0.0 and (label.get_global_rect().position.x < 0.0 or label.get_global_rect().end.x > 360.5):
 			check(false, "texto fora da tela: " + label.text)
-	(menu.find_child("MoreTab", true, false) as Button).pressed.emit()
-	check((menu.find_child("PathMore", true, false) as Control).visible and menu.find_child("YardRun", true, false) != null and menu.find_child("YardAir", true, false) != null, "Mais mostra a Corrida e o Pega no ar")
+	(menu.find_child("ProgressTab", true, false) as Button).pressed.emit()
+	var progress := menu.find_child("PathProgress", true, false) as Control
+	check(progress.visible and not view.is_visible_in_tree(), "Progresso toma o lugar do mapa")
+	check(str((progress.find_child("PlaceStars", true, false) as Label).text) == "7/15", "conta as estrelas do quintal")
+	for game: String in ["ball", "catch", "show"]:
+		(progress.find_child("Game_" + game, true, false) as Button).pressed.emit()
+		var won := progress.find_children("Won_*", "Button", true, false)
+		check(won.size() == 8 and won.any(func(one: Node) -> bool: return bool(one.get_meta("owned"))), "oito coisas para ganhar em " + game)
+	check(menu.find_child("YardRun", true, false) == null, "a Corrida não mora mais no menu")
 	(menu.find_child("PathTab", true, false) as Button).pressed.emit()
 	# Porteira pronta: tocar abre e paga.
 	state.week.play["path_stars"] = {"ball:1": 3, "catch:1": 3, "ball:2": 2, "catch:2": 1, "ball:3": 1}

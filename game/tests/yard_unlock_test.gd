@@ -118,7 +118,7 @@ func _run() -> void:
 	for id: String in ["week_hide", "farm_run"]:
 		var quest: Dictionary = quests[id]
 		check(not quest.get("auto_claim", false) and int(quest.rewards.coins) == 10 and int(quest.goals[0].target) == 1, id + ": o prêmio espera o toque, 10 moedas, alvo 1")
-		check(quest.go.place == "week_yard", id + ": Ir leva ao quintal")
+		check(quest.go.place == {"week_hide": "play:air", "farm_run": "play:run"}[id], id + ": Ir começa a brincadeira direto")
 	check(quests.farm_run.goals[0].key == "play_run" and quests.week_hide.goals[0].key == "play_air", "objetivos")
 
 	_fresh()

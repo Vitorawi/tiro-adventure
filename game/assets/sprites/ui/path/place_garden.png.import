@@ -2,28 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm5elslniits0"
-path="res://.godot/imported/btn_orange.png-d4645b056df2ca8e4b454be94623c404.ctex"
+uid="uid://67a1qj83dhwc"
+path="res://.godot/imported/place_garden.png-ec694432eae8bd842a0cc7e6dc79d74f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/path/btn_orange.png"
-dest_files=["res://.godot/imported/btn_orange.png-d4645b056df2ca8e4b454be94623c404.ctex"]
+source_file="res://assets/sprites/ui/path/place_garden.png"
+dest_files=["res://.godot/imported/place_garden.png-ec694432eae8bd842a0cc7e6dc79d74f.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

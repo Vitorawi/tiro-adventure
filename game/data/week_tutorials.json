@@ -734,7 +734,7 @@
       "done": "yard:air",
       "resume": {
         "world": "farm",
-        "place": "week_yard"
+        "place": "play:air"
       },
       "quest": "week_hide",
       "late": true

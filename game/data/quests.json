@@ -3841,7 +3841,7 @@
     "order": 45,
     "go": {
       "world": "farm",
-      "place": "week_yard"
+      "place": "play:air"
     }
   },
   "bloblo_secret": {
@@ -4624,7 +4624,7 @@
     "order": 35,
     "go": {
       "world": "farm",
-      "place": "week_yard"
+      "place": "play:run"
     }
   },
   "farm_milk_porridge": {

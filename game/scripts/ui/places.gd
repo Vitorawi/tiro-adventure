@@ -257,6 +257,13 @@ static func open_leash(route: String) -> void:
 static func run(world_id: String, action: String) -> void:
 	if action == "growth":
 		GrowthUi.open()
+	elif action.begins_with("play:"):
+		# Brincadeira sem fases (Corrida, Pega no ar!): começa direto, porque ela não mora no caminho do quintal.
+		var closed := GameState.yard_error(action.trim_prefix("play:"))
+		if closed != "":
+			Events.toast_requested.emit(closed)
+		else:
+			YardPlay.start(action.trim_prefix("play:"))
 	elif action.begins_with("leash:"):
 		open_leash(action.trim_prefix("leash:"))
 	elif action.begins_with("friend_visit:"):
@@ -438,6 +445,8 @@ static func highlight_action(place: String) -> String:
 	var id := place.get_slice(":", 1) if ":" in place else place
 	var spot := id
 	match place.get_slice(":", 0) if ":" in place else "place":
+		"play":
+			spot = "week_yard"
 		"cookbook":
 			spot = "stove"
 		"recipe":

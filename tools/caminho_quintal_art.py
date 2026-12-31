@@ -14,11 +14,13 @@ K = 1536 / 900.0
 ROWS = [(32, 216), (238, 434), (436, 652), (656, 858)]
 # nome: (linha, coluna, lado maior em px, limiar do que é fundo; menor = o brilho em volta também some aos poucos)
 PIECES = {
-    "node": (0, 0, 216, 238), "node_now": (0, 1, 216, 238), "node_lock": (0, 2, 216, 238), "ball": (0, 3, 160, 238),
+    "ball": (0, 3, 160, 238),
     "treats": (1, 0, 180, 238), "star": (1, 1, 180, 238), "star_empty": (1, 2, 120, 238), "chest": (1, 3, 220, 238),
-    "chest_open": (2, 0, 240, 238), "gate_leaf": (2, 1, 260, 238), "btn_green": (2, 2, 330, 238), "btn_orange": (2, 3, 330, 238),
-    "sign": (3, 0, 320, 238), "icon_path": (3, 1, 200, 238), "icon_toys": (3, 2, 200, 238), "balloon": (3, 3, 320, 238),
+    "chest_open": (2, 0, 240, 238), "gate_leaf": (2, 1, 260, 238), "btn_green": (2, 2, 330, 238),
+    "sign": (3, 0, 320, 238), "balloon": (3, 3, 320, 238),
 }
+# Folha de fazenda (pecas2.webp, 3 x 3, já sem fundo): os tocos das fases e os ícones da barra e dos cantos.
+FARM = ["node", "node_now", "node_lock", "icon_path", "icon_stars", "place_yard", "place_garden", "place_river", "place_orchard"]
 # Bichos do Sítio (atlas do mapa), em células de 96 px: 6 por linha.
 LIFE = ["azul0", "azul1", "rosa0", "rosa1", "abelha0", "abelha1", "coelho0", "coelho1", "coelho2", "coelho3", "coelho4", "patinho",
         "sapo0", "sapo1", "sapo2", "folha0", "folha1", "folha2"]
@@ -76,6 +78,16 @@ def main() -> None:
         one = fit(one, side)
         one.save(OUT / f"{name}.png")
         print(name, one.size)
+    farm = Image.open(SRC / "pecas2.webp").convert("RGBA")
+    for i, name in enumerate(FARM):
+        cuts = (0, 460, 980, 1536)
+        one = farm.crop((i % 3 * 512, cuts[i // 3], i % 3 * 512 + 512, cuts[i // 3 + 1]))
+        one = one.crop(one.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+        # Os três tocos na mesma escala (o dourado é mais largo por causa das flores).
+        one = one.resize((round(one.width * 0.56), round(one.height * 0.56)), Image.LANCZOS) if i < 3 else fit(one, 190)
+        one.save(OUT / f"{name}.png")
+        print(name, one.size)
+    Image.open(SRC / "moldura.webp").convert("RGBA").save(OUT / "frame.png")
     for part in sorted(SRC.glob("trecho*.webp")):
         Image.open(part).convert("RGB").save(OUT / part.name, quality=90)
     life = json.loads((ROOT / "game/data/farm_life.json").read_text(encoding="utf-8"))["parts"]

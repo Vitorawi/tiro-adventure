@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Caminho do quintal, moldura de fazenda e aba Progresso (31/12/2026, só na branch `claude/project-thread-e6hkj0`, sem publicar):** caixa, alto, fases e barra refeitos em madeira e flores, a pedido do Vitor; a aba "Mais" virou "Progresso" (estrelas de cada canto e o que já ganhou em cada brincadeira). A Corrida e o Pega no ar só abrem pela história (`play:run`, `play:air`). Próximo: ele ver; depois pintar os outros três trechos. Falta o iPhone de verdade.
+
 **Caminho do quintal, visual novo até a primeira porteira (31/12/2026, só na branch `claude/project-thread-e6hkj0`, sem publicar):** pintura única do Scenario, refeita limpa e moderna a pedido dele (gramado liso, botões redondos lisos, poucos bichinhos); a tela mostra só as fases 1 a 5. `yard_path_test` e os testes afetados PASS; fotos em 360, 390 e 412 de largura. Falta: o Vitor ver, os outros três trechos, iPhone de verdade.
 
 **Caminho do quintal (28/12/2026, só na branch `claude/project-thread-e6hkj0`, sem publicar):** o menu do quintal virou uma trilha de 20 fases (Bolinha e Chuva alternadas), com estrelas por fase, porteiras com baú e a barra de baixo no padrão da cozinha. Teste novo `yard_path_test` e os 14 testes que tocam o quintal passaram; campanha e simulador não rodados. Falta: o Vitor ver, ligar ao Para crescer, chefes, iPhone. Ver `docs/plans/caminho_quintal/README.md`.
