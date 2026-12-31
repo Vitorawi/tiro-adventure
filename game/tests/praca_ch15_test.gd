@@ -274,8 +274,7 @@ func _story() -> void:
 	check(order != null, "o pedido de madeira da carroça")
 	if order == null:
 		return
-	await _tap(order)
-	check(_press("DeliverOrder"), "Entregar o caixote")
+	await _tap(order)  # o cartão pronto diz "Entregar!": um toque basta
 	await create_timer(0.8).timeout
 	_quiet()
 	check(_stat("cart_item:crate") >= 1 and _progress().claimed_quests.has("cart_crate"), "o caixote foi entregue")

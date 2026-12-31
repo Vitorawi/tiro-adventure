@@ -36,6 +36,7 @@ func _run() -> void:
 	_levels()
 	_save()
 	_wood()
+	_reach()
 	print("merchant_test: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -153,6 +154,16 @@ func _save() -> void:
 	check(copy.merchant.is_empty(), "save antigo começa do zero")
 	state.week.merchant = {"asks": "estragado", "hearts": 7}
 	check(state.call("merchant_asks").size() == 2, "save estragado não trava a banca")
+
+
+## Só pede o que a pessoa já consegue: abobrinha depende da semente, peixe grande de ter pescado um.
+func _reach() -> void:
+	open_at(15)
+	var pantry: Dictionary = state.call("_merchant_pantry")
+	check("batata" in pantry.ingredients and "peixe_grande" not in pantry.ingredients, "peixe grande só depois de pescar um")
+	state.call("_count", "fish:fish_carp")
+	check("peixe_grande" in state.call("_merchant_pantry").ingredients, "pescou: ele já pode pedir")
+	check(("abobrinha" in state.call("_merchant_pantry").ingredients) == (state.progress.stat("buy:week_zucchini_seed") > 0), "abobrinha segue a semente")
 
 
 func _wood() -> void:

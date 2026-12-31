@@ -18,6 +18,7 @@
     "test_circuit_selftest"
   ],
   "suite": [
+    "merchant_test",
     "market_stall_test",
     "seed_box_test",
     "farm_view_test",
@@ -1246,7 +1247,12 @@
         "game/scripts/ui/market_stall.gd",
         "game/scripts/ui/page_card.gd",
         "game/scripts/ui/card_pager.gd",
-        "game/scripts/ui/order_note.gd",
+        "game/scripts/ui/merchant_board.gd",
+        "game/scripts/ui/dish_card.gd",
+        "game/scripts/state/merchant_rules.gd",
+        "game/data/merchant.json",
+        "game/tests/merchant_test.gd",
+        "game/tests/helpers/merchant_player.gd",
         "game/tests/market_stall_test.gd",
         "game/tests/market_stall_shots.gd",
         "game/tests/cart_test.gd",
@@ -1261,6 +1267,7 @@
         "game/tests/praca_workshop_test.gd"
       ],
       "tests": [
+        "merchant_test",
         "market_stall_test",
         "recipe_book_test",
         "cart_test",
@@ -1279,7 +1286,12 @@
         "game/scripts/ui/market_stall.gd",
         "game/scripts/ui/page_card.gd",
         "game/scripts/ui/card_pager.gd",
-        "game/scripts/ui/order_note.gd",
+        "game/scripts/ui/merchant_board.gd",
+        "game/scripts/ui/dish_card.gd",
+        "game/scripts/state/merchant_rules.gd",
+        "game/data/merchant.json",
+        "game/tests/merchant_test.gd",
+        "game/tests/helpers/merchant_player.gd",
         "game/tests/market_stall_test.gd",
         "game/tests/market_stall_shots.gd",
         "game/tests/shop_test.gd",
@@ -1293,6 +1305,7 @@
       ],
       "tests": [
         "buy_balloon_test",
+        "merchant_test",
         "market_stall_test",
         "cart_test",
         "shop_test",

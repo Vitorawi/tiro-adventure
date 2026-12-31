@@ -5399,12 +5399,31 @@ func _merchant_filled() -> Dictionary:
 	return state
 
 
+## Ele só pede o que a pessoa já consegue: semente comprada, vaca que já deu leite, peixe grande que já saiu da lagoa.
+func _merchant_reach(ingredient_id: String) -> bool:
+	for item: String in DishRules.ingredient(ingredient_id).get("items", []):
+		if inventory.count(item) > 0:
+			return true
+		if Database.crops.has(item):
+			if requirement_error(Database.crops[item].get("requirements", {})) == "":
+				return true
+		elif ingredient_id == "leite":
+			if progress.stat("produce:milk") > 0:
+				return true
+		elif ingredient_id == "peixe_grande":
+			if progress.stat("fish:" + item) > 0:
+				return true
+		else:
+			return true
+	return false
+
+
 ## O que dá para cozinhar agora: ingredientes, tipos e as combinações. Antes do Inventar, só o que as receitas permitem.
 func _merchant_pantry() -> Dictionary:
 	var pantry := {"ingredients": [], "types": [], "sets": [], "free": invent_open()}
 	if bool(pantry.free):
 		for id: String in DishRules.data().ingredients:
-			if int(DishRules.ingredient(id).get("opens", 1)) <= content_day():
+			if int(DishRules.ingredient(id).get("opens", 1)) <= content_day() and _merchant_reach(id):
 				pantry.ingredients.append(id)
 		for type_id: Variant in DishRules.types():
 			if dish_type_open(str(type_id)): pantry.types.append(str(type_id))

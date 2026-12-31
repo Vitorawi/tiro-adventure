@@ -44,52 +44,6 @@ func _save(shot_name: String) -> void:
 	image.save_png(path + "%dx%d_%s.png" % [image.get_width(), image.get_height(), shot_name])
 
 
-## Semente do Tiro em que os pedidos de hoje trazem o modelo.
-func _show_orders(wanted: Array) -> void:
-	for seed_value in range(1, 600):
-		state.get("growth").taste_seed = seed_value
-		var ids: Array = state.call("cart_order_ids")
-		var ok := true
-		for id: String in wanted:
-			if id not in ids:
-				ok = false
-		if ok:
-			return
-
-
-func _dish_for(line: Dictionary, stars: int) -> String:
-	var rules: Object = load("res://scripts/state/dish_rules.gd")
-	for combo: Dictionary in rules.call("combinations", 11):
-		var item: String = rules.call("make_id", str(combo.type), combo.ingredients, stars)
-		if int(state.call("cart_line_stars", line, item)) > 0:
-			return item
-	return ""
-
-
-func _audit(shot_name: String) -> void:
-	var screen := root.get_visible_rect().size
-	var sheet := main.get_node("Sheet") as Control
-	var panel := sheet.get_node("%Panel") as Control
-	for node: Node in panel.find_children("*", "Control", true, false):
-		var control := node as Control
-		if not control.is_visible_in_tree() or control.size.x <= 0.0 or control.size.y <= 0.0:
-			continue
-		var rect := control.get_global_rect()
-		var exempt := String(control.name).begins_with("Frame") or String(control.name).begins_with("Wood") or control is NinePatchRect
-		if not exempt and (rect.end.x > screen.x + 0.5 or rect.position.x < -0.5):
-			_fail("%s: %s sai dos lados (%s)" % [shot_name, control.name, rect])
-		if control is BaseButton and String(control.name) in ["DeliverOrder", "ExpandStorage", "BagDepot_silo", "BagDepot_fridge", "CloseButton"] and control.size.y < 43.5:
-			_fail("%s: alvo %s pequeno (%s)" % [shot_name, control.name, control.size])
-		if control is Label and (control as Label).clip_text and control.get_minimum_size().y > control.size.y + 1.0:
-			_fail("%s: texto cortado em %s" % [shot_name, control.name])
-	for card: Node in panel.find_children("Order_*", "", true, false):
-		var greens := 0
-		for button: Node in card.find_children("DeliverOrder", "", true, false):
-			greens += 1
-		if greens > 1:
-			_fail("%s: mais de um verde no pedido %s" % [shot_name, card.name])
-
-
 func _run() -> void:
 	state = root.get_node("GameState")
 	var saver := root.get_node("SaveManager")
@@ -108,40 +62,6 @@ func _run() -> void:
 	root.add_child(main)
 	await _pause(0.8)
 	_hide_modals()
-	# Pedidos: comum de 3 estrelas pronto, comum com 2 estrelas pronto, especial por fazer.
-	_show_orders(["cart_papinha_pumpkin", "cart_soup_egg", "cart_special_soups"])
-	var catalog: Dictionary = root.get_node("Database").get("progression").cart_catalog
-	var ids: Array = state.call("cart_order_ids")
-	var stars := [3, 2, 0]
-	for index in ids.size():
-		if int(stars[index]) == 0:
-			var first: Dictionary = catalog[ids[index]].dishes[0]
-			state.get("inventory").add(_dish_for(first, 1), 1)  # o especial pede dois: só um à mão
-			continue
-		for line: Dictionary in catalog[ids[index]].dishes:
-			state.get("inventory").add(_dish_for(line, int(stars[index])), int(line.count))
-	main.call("_on_world_requested", "farm", "")
-	main.call("show_screen", &"map")
-	await _pause(1.0)
-	_hide_modals()
-	load("res://scripts/ui/places.gd").call("open", "farm", "week_cart")
-	await _pause(0.8)
-	await _save("carroca_topo")
-	_audit("carroca_topo")
-	var board := main.find_child("CartBoard", true, false)
-	if board == null:
-		_fail("a folha da carroça não abriu")
-	else:
-		var scroll := board.get_parent()
-		while scroll != null and not scroll is ScrollContainer:
-			scroll = scroll.get_parent()
-		if scroll is ScrollContainer:
-			var area := scroll as ScrollContainer
-			area.scroll_vertical = int(area.get_v_scroll_bar().max_value)
-			await _pause(0.4)
-			await _save("carroca_fim")
-	Events_close()
-	await _pause(0.4)
 	# Mochila: Silo comprado e botão Expandir.
 	state.get("progress").owned["silo"] = true
 	state.get("progress").owned["fridge"] = true
@@ -170,7 +90,3 @@ func _run() -> void:
 		await _save("mochila_silo")
 	print("ECONOMIA SEMANA CAPTURAS: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
-
-
-func Events_close() -> void:
-	root.get_node("Events").sheet_close_requested.emit()
