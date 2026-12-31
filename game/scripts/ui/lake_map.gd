@@ -1,12 +1,14 @@
 class_name LakeMap
 extends Control
-## O mapa das estrelas da pesca: a lagoa vista por dentro, que desce com o dedo. Cada peixe é uma sombra com três estrelas;
-## tocar mostra os desafios e o Pescar; as estrelas abrem os cantos (troncos e baú); às vezes passa um raro. Um desenho só, em
-## u, como a `LakeScene`; quem dá a escala é o `LakeGame`. As regras são do `GameState` (`lake_star_map`, `open_lake_place`);
-## aqui o que mudou só é contado. Protótipo: tools/art/pesca_estrelas/prototipo. Testes: `press(alvo)` e `spots`.
+## O mapa das estrelas da pesca: uma lagoa só, vista por dentro, que desce com o dedo. Embaixo a pessoa escolhe a vara, que
+## leva à água dela (Raso, Meio, Fundo); a linha desce junto com o dedo até onde ela quiser, quem está perto da isca acende e
+## é ele que vem no Pescar. Tocar num peixe mostra os desafios dele. As estrelas abrem água mais funda, baús e varas; às vezes
+## passa um raro. Um desenho só, em u, como a `LakeScene`; quem dá a escala é o `LakeGame`. As regras são do `GameState`
+## (`lake_star_map`, `open_lake_place`); aqui o que mudou só é contado. Protótipo: tools/art/pesca_estrelas/prototipo.
+## Testes: `press(alvo)` e `spots`.
 
 const SEA := 250.0  ## onde começa a água no mundo do mapa
-const MIDDLE := 300.0
+const MIDDLE := 350.0
 const SAND := 940.0  ## até aqui o desenho da água é só água (u, a partir da superfície)
 const ALMANAC := "res://scripts/ui/fish_almanac.gd"
 const RAYS := "res://assets/sprites/ui/missions/rays.png"
@@ -17,11 +19,16 @@ const GOLD_PAPER := Color("fff0a8")
 const GOLD := Color("d8930f")
 const SHADE := Color(0.03, 0.13, 0.18, 0.72)
 const FAR := Color(0.03, 0.16, 0.26, 0.42)
+const TIP := Vector2(214.0, SEA - 118.0)  ## ponta da vara, de onde a linha desce
+const FOCUS := 0.4  ## altura da tela onde a isca fica
+const REACH := 128.0  ## quem está a esta distância da isca é quem vem
+const TRAY := 92.0
 const ICONS := {"catch": "net", "cm": "goal_cm", "quick": "hand", "knots": "knots", "calm": "anger", "bubbles": "bubbles",
 		"night": "badge_moon", "ace": "paw_on"}
-const ART := ["water", "shore", "jetty", "lily", "rocks", "rock_cave", "log_small", "chest_closed", "chest_open", "trophy", "star_on", "star_off",
+const ART := ["water", "shore", "jetty", "lily", "rocks", "rock_cave", "chest_closed", "chest_open", "trophy", "star_on", "star_off",
 		"goal_cm", "net", "hand", "knots", "anger", "bubbles", "badge_moon", "paw_on", "rare_3", "bait_worm", "bait_dough", "bait_lure", "golden_worm",
-		"wood_close", "wood_disc", "book", "coin", "piece_float", "pup_wag", "pup_wag_tail", "rod_flat_reel_rod", "rod_flat_angler_rod"]
+		"wood_close", "wood_disc", "book", "coin", "piece_float", "pup_wag", "pup_wag_tail", "rod_flat_bamboo_rod", "rod_flat_reel_rod", "rod_flat_angler_rod",
+		"rod_head_bamboo_rod", "rod_head_reel_rod", "rod_head_angler_rod"]
 const SWIPE := 9.0
 const CARD_W := 340.0
 const HAND_AFTER := 7.0  ## parado este tempo, a mãozinha mostra um peixe
@@ -35,8 +42,12 @@ var world_end := 1450.0
 
 var _pen := LakePen.new()
 var _fish: Array[Dictionary] = []  ## {id, band, place, x, y, wide, tall, ph, sp, span, px, py, dir, face, pop, known, stars, shiny, open}
-var _gates: Array[Dictionary] = []  ## {id, name, y, need, open (0..1), shake}
-var _bands: Array[Dictionary] = []  ## fundos abaixo do Raso: {band, name, rod, y, open}
+var _gates: Array[Dictionary] = []  ## {id, name, y, end, need, rod, open (0..1), shake}
+var rod := 0  ## a vara escolhida (0 bambu, 1 molinete, 2 pescador)
+var hook := 340.0  ## onde a isca está agora, no mundo do mapa
+var near: Array[Dictionary] = []  ## os peixes perto da isca: um deles vem no Pescar
+var _rod_t := 9.0
+var _tray := 1.0  ## a caixa de baixo: 1 = à vista
 var _visit: Dictionary = {}
 var _middle := 0  ## pares de pedaços do miolo da água (um virado, um normal)
 var _total := 0
@@ -45,6 +56,7 @@ var _from := 0
 var _bar := 0.0
 var _coins := 0
 var _crown := false
+var _crown_name := "Raso"
 var _clock := 0.0
 var _card_t := 0.0
 var _hint := ""
@@ -77,9 +89,8 @@ func setup(p_game: LakeGame) -> void:
 
 static func art() -> Array:
 	var list: Array = ART.duplicate()
-	for band: String in LakeStars.data().map:
-		for id: String in LakeStars.data().map[band].fish:
-			list.append(id)
+	for id: String in LakeStars.data().map.fish:
+		list.append(id)
 	return list
 
 
@@ -100,33 +111,22 @@ func busy() -> bool:
 func _read() -> void:
 	_fish.clear()
 	_gates.clear()
-	_bands.clear()
-	var y := SEA
-	for band: String in LakeFishing.BANDS:
-		var data := GameState.lake_star_map(band)
-		var place: Dictionary = data.places[0]
-		if band == "raso":
-			var plan: Dictionary = LakeStars.data().map.raso
-			for one: Dictionary in data.places:
-				for row: Dictionary in one.fish:
-					var at: Array = plan.fish[row.id]
-					_add(row, band, str(one.id), Vector2(at[0], at[1]), float(at[2]), bool(one.open))
-				if not bool(one.open):
-					_gates.append({"id": str(one.id), "name": str(one.name), "y": float(plan.gates[one.id]), "need": int(one.need), "open": 0.0, "shake": 9.0})
-			var golden: Array = plan.fish.fish_golden
-			_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": [], "shiny": 0}, band, "toca", Vector2(golden[0], golden[1]), float(golden[2]),
-					bool(data.places[-1].open))
-			y = float(plan.end)
-		else:
-			_bands.append({"band": band, "name": str(place.name), "rod": str(LakeStars.place(str(place.id)).rod), "y": y, "open": bool(place.open)})
-			if not bool(place.open):
-				break
-			y += 150.0
-			for i in place.fish.size():
-				_add(place.fish[i], band, str(place.id), Vector2(104.0 if i % 2 == 0 else 256.0, y + (i / 2) * 134.0 + (22.0 if i % 2 == 1 else 0.0)), 118.0, true)
-			y += 3.0 * 134.0
+	var plan: Dictionary = LakeStars.data().map
+	var places: Array = GameState.lake_star_map().places
+	for i in places.size():
+		var one: Dictionary = places[i]
+		for row: Dictionary in one.fish:
+			var at: Array = plan.fish[row.id]
+			_add(row, str(one.band), str(one.id), Vector2(at[0], at[1]), float(at[2]), bool(row.open))
+		if not bool(one.open):
+			var next := str(places[i + 1].id) if i + 1 < places.size() else ""
+			_gates.append({"id": str(one.id), "name": str(one.name), "y": float(plan.gates[one.id]), "need": int(one.need), "rod": str(one.rod), "open": 0.0,
+					"end": float(plan.gates.get(next, plan.end)) + 30.0, "shake": 9.0})
+	var golden: Array = plan.fish.fish_golden
+	_add({"id": "fish_golden", "known": GameState.fish_known("fish_golden"), "stars": [], "shiny": 0}, "raso", "toca", Vector2(golden[0], golden[1]),
+			float(golden[2]), GameState.lake_place_open("toca"))
 	# O desenho da água acaba no chão de areia: entre o começo e ele cabem quantos pares de miolo forem precisos.
-	_middle = maxi(0, ceili((y + 200.0 - SEA - 1200.0) / (MIDDLE * 2.0)))
+	_middle = maxi(0, ceili((float(plan.end) - SEA - 1200.0) / (MIDDLE * 2.0)))
 	world_end = SEA + 1200.0 + _middle * MIDDLE * 2.0
 	_bars()
 	_bar = _bar_goal()
@@ -143,7 +143,7 @@ func _add(row: Dictionary, band: String, place: String, at: Vector2, wide: float
 			"dir": 1.0, "face": 1.0, "pop": 9.0, "known": int(row.known), "stars": (row.stars as Array).duplicate(), "shiny": int(row.shiny), "open": open})
 
 
-## A barra do alto: o próximo canto fechado; tudo aberto, todas as estrelas dos fundos que a vara alcança.
+## A barra do alto: o próximo canto fechado; tudo aberto, todas as estrelas da lagoa.
 func _bars() -> void:
 	_total = 0
 	for one in _fish:
@@ -153,7 +153,7 @@ func _bars() -> void:
 		_need = int(_gates[0].need)
 		_from = 0
 		for one: Dictionary in LakeStars.places():
-			if str(one.band) == "raso" and int(one.need) < _need:
+			if int(one.need) < _need:
 				_from = maxi(_from, int(one.need))
 	else:
 		_from = 0
@@ -175,13 +175,13 @@ func _read_visit() -> void:
 	var home := _of(id)
 	if home.is_empty():
 		return
-	# No meio do canto mais fundo já aberto, longe das estrelas dos outros.
+	# No meio do canto mais fundo já aberto do Raso, longe das estrelas dos outros.
 	var y := 402.0
 	if str(home.band) != "raso":
 		y = float(home.y) + 62.0
-	elif _gates.is_empty():
+	elif GameState.lake_place_open("toca"):
 		y = 884.0
-	elif str(_gates[0].id) == "toca":
+	elif GameState.lake_place_open("juncos"):
 		y = 578.0
 	_visit = {"id": id, "x": 180.0, "y": y, "wide": float(home.wide) * 1.08, "tall": float(home.tall) * 1.08, "ph": 0.0, "sp": 0.6, "span": 116.0,
 			"px": 180.0, "py": y, "dir": 1.0, "face": 1.0, "pop": 9.0, "open": true, "known": 2, "stars": [], "shiny": 0}
@@ -248,8 +248,11 @@ func enter(out: Dictionary = {}) -> void:
 		_cue(0.95 if not fresh.is_empty() else 0.1, func() -> void: _bars())
 	elif id != "" and not now.is_empty():
 		scroll = clampf(float(now.y) - height * 0.4, 0.0, _max_scroll())
+	elif out.is_empty():
+		_see_asked()
 	_cue(0.05, _next_gate)
 	if str(out.get("crown", "")) != "":
+		_crown_name = str(LakeStars.rod_of(str(out.crown)).deep)
 		_cue(0.3, func() -> void:
 			_crowned = 0.0
 			Haptics.big())
@@ -257,6 +260,15 @@ func enter(out: Dictionary = {}) -> void:
 	var visit := str(_visit.get("id", ""))
 	if visit != "" and visit != old_visit and not out.is_empty():
 		_cue(0.2, _show_visit)
+
+
+## Uma missão pede um peixe que está mais embaixo: a lagoa desce até ele.
+func _see_asked() -> void:
+	for id: String in _asked:
+		var one := _of(id)
+		if not one.is_empty() and bool(one.open) and 0 in (one.stars as Array) and not _shown(float(one.y), -60.0):
+			_cue(0.7, func() -> void: _look(float(one.y) - height * FOCUS, 0.9))
+			return
 
 
 func _cue(after: float, action: Callable) -> void:
@@ -286,6 +298,7 @@ func _next_gate() -> void:
 		if gift.is_empty():
 			return
 		gate["going"] = true
+		_tray = 1.0
 		_chest = {"t": 0.0, "from": Vector2(150.0, float(gate.y) + 50.0 - scroll), "open": false, "gift": gift}
 		_burst(Vector2(180.0, float(gate.y) + 50.0 - scroll), 18, [Color.WHITE, Color("bdf0ff"), Color("8ee06a")], 130.0)
 		Haptics.success()])
@@ -300,7 +313,15 @@ func _next_gate() -> void:
 				_bump.coin = 0.0
 				_coins = GameState.coins, i * 0.08)])
 	steps.append([1.9, func() -> void:
+		var new_rod := str(gate.rod)
 		_chest = {}
+		if new_rod != "":
+			var slot := _slot_of(new_rod)
+			_send("rod_head_" + new_rod, Vector2(180.0, height * 0.3), _slot(slot).get_center(), 110.0, func() -> void:
+				rod = slot
+				_rod_t = 0.0
+				_burst(_slot(slot).get_center(), 14, [LakePen.SUN, Color("fff6c8"), Color("ffc93c")])
+				Haptics.success())
 		var ids: Array = LakeStars.place(id).fish
 		var y := 0.0
 		for fish_id: String in ids:
@@ -316,7 +337,9 @@ func _next_gate() -> void:
 				if str(one.id) != "fish_golden":
 					_burst(Vector2(one.px, one.py - scroll), 10, [Color.WHITE, Color("bdf0ff")])
 		var many := (LakeStars.place(id).fish as Array).size()
-		tell("%d peixes novos!" % many if many > 1 else "Um peixe raro mora aqui!", "bubbles")])
+		tell("%d peixes novos!" % many if many > 1 else "Um peixe raro mora aqui!", "bubbles")
+		if GameState.lake_place_ready() != "":
+			_cue(1.4, _next_gate)])
 	# Entra antes do que já estava na fila (o raro espera o baú).
 	for i in steps.size():
 		_cues.insert(i, [0.0 if Motion.reduced else steps[i][0], steps[i][1]])
@@ -329,6 +352,8 @@ func tick(delta: float) -> void:
 		_clock += delta
 	_card_t += delta
 	_hint_t = maxf(0.0, _hint_t - delta)
+	_rod_t += delta
+	_tray = move_toward(_tray, 0.0 if card != "" else 1.0, delta * 5.0)
 	_idle = 0.0 if card != "" or busy() or _finger != -99 else _idle + delta
 	for key: String in _bump:
 		_bump[key] = float(_bump[key]) + delta
@@ -351,6 +376,7 @@ func tick(delta: float) -> void:
 		_vel *= exp(-delta * 3.6)
 	scroll = clampf(scroll, 0.0, _max_scroll())
 	_bar = lerpf(_bar, _bar_goal(), 1.0 - exp(-delta * 7.0))
+	_drop_line(delta)
 	for one in _fish:
 		_swim(one, delta)
 	if not _visit.is_empty():
@@ -381,9 +407,88 @@ func _swim(one: Dictionary, delta: float) -> void:
 		var a: float = _clock * float(one.sp) + float(one.ph)
 		one.px = float(one.x) + sin(a) * float(one.span)
 		one.py = float(one.y) + sin(a * 2.3) * 7.0
-		if absf(cos(a)) > 0.12:
+		if one in near:
+			one.dir = 1.0 if float(one.px) < TIP.x else -1.0  # olha para a isca
+		elif absf(cos(a)) > 0.12:
 			one.dir = signf(cos(a))
 	one.face = move_toward(float(one.face), float(one.dir), delta * 7.0)
+
+
+# --- A vara e até onde a linha desce ---------------------------------------------------------------------------------
+
+func _slot_of(id: String) -> int:
+	for i in LakeStars.rods().size():
+		if str(LakeStars.rods()[i].id) == id:
+			return i
+	return 0
+
+
+func _owns(i: int) -> bool:
+	return GameState.has_rod(str(LakeStars.rods()[i].id))
+
+
+## Até onde a linha da vara `i` vai hoje: o fim da água dela ou o começo da parte fechada.
+func _limit(i: int) -> float:
+	var one: Dictionary = LakeStars.rods()[i]
+	var deep := float(one.to)
+	for gate in _gates:
+		if float(gate.y) > float(one.from) - 100.0 and not bool(gate.get("going", false)):
+			deep = minf(deep, float(gate.y) - 34.0)
+	return deep
+
+
+## A isca acompanha o dedo; entrou na água de outra vara que a pessoa tem, a vara troca sozinha.
+func _drop_line(delta: float) -> void:
+	var eye := scroll + height * FOCUS
+	if _glide.is_empty() and not busy():
+		for i in range(LakeStars.rods().size() - 1, -1, -1):
+			if _owns(i) and (i == 0 or eye > float(LakeStars.rods()[i].from) - 60.0):
+				if i != rod:
+					rod = i
+					_rod_t = 0.0
+				break
+	var to := clampf(eye, float(LakeStars.rods()[rod].from), _limit(rod))
+	hook = to if Motion.reduced else lerpf(hook, to, 1.0 - exp(-delta * 9.0))
+	near.clear()
+	var band := str(LakeStars.rods()[rod].band)
+	var closest: Dictionary = {}
+	for one in _fish:
+		if not bool(one.open) or str(one.band) != band or str(one.id) == "fish_golden":
+			continue
+		var away := absf(float(one.y) - hook)
+		if away < REACH:
+			near.append(one)
+		if closest.is_empty() or away < absf(float(closest.y) - hook):
+			closest = one
+	if near.is_empty() and not closest.is_empty():
+		near.append(closest)
+
+
+func _pick_rod(i: int) -> void:
+	card = ""
+	var one: Dictionary = LakeStars.rods()[i]
+	if not _owns(i):
+		for gate in _gates:
+			if str(gate.rod) == str(one.id):
+				_shake_gate(gate)
+		return
+	if i != rod:
+		rod = i
+		_rod_t = 0.0
+	Haptics.tap()
+	var eye := scroll + height * FOCUS
+	if eye < float(one.from) or eye > _limit(i):
+		_look(float(one.from) + 40.0 - height * FOCUS, 0.76)
+
+
+## Pescar onde a isca está: um dos peixes perto dela, de preferência um que ainda tem estrela para dar.
+func _cast_here() -> void:
+	var bag: Array[String] = []
+	for one in near:
+		for n in 1 + 2 * (one.stars as Array).count(0) + (6 if str(one.id) in _asked else 0):
+			bag.append(str(one.id))
+	if not bag.is_empty():
+		_fish_for(bag.pick_random())
 
 
 func _max_scroll() -> float:
@@ -441,7 +546,7 @@ func finger_move(id: int, at: Vector2) -> void:
 	_travel += by.length()
 	if _travel <= SWIPE:
 		return
-	if _held in ["go", "close"]:
+	if _held in ["go", "close", "cast"] or _held.begins_with("rod:"):
 		return
 	_held = ""
 	if busy() or card != "":
@@ -456,7 +561,7 @@ func finger_up(id: int) -> void:
 	_finger = -99
 	var hit := _held
 	_held = ""
-	if _travel <= SWIPE or hit in ["go", "close"]:
+	if _travel <= SWIPE or hit in ["go", "close", "cast"] or hit.begins_with("rod:"):
 		if _spot(_finger_at) == hit:
 			press(hit)
 
@@ -475,7 +580,7 @@ func _spot(at: Vector2) -> String:
 	return ""
 
 
-## Toca num alvo pelo nome: "fish:<id>", "visit", "gate:<canto>", "band:<fundo>", "bar", "go", "close", "card", "exit", "book".
+## Toca num alvo pelo nome: "fish:<id>", "visit", "gate:<canto>", "rod:<vara>", "cast", "bar", "go", "close", "card", "exit", "book".
 func press(hit: String) -> void:
 	if hit == "exit":
 		game.ask_exit()
@@ -500,9 +605,10 @@ func press(hit: String) -> void:
 		for gate in _gates:
 			if str(gate.id) == hit.trim_prefix("gate:"):
 				_shake_gate(gate)
-	elif hit.begins_with("band:"):
-		var need := hit.trim_prefix("band:")
-		tell("Precisa da vara de molinete" if need == "meio" else "Precisa da vara do pescador", "net")
+	elif hit == "cast":
+		_cast_here()
+	elif hit.begins_with("rod:"):
+		_pick_rod(_slot_of(hit.trim_prefix("rod:")))
 
 
 func _tap_fish(id: String) -> void:
@@ -535,9 +641,7 @@ func _shake_gate(gate: Dictionary) -> void:
 	gate.shake = 0.0
 	Haptics.error()
 	var left := int(gate.need) - _total
-	if gate != _gates[0]:
-		tell("Primeiro abra o canto de cima", "star_on")
-	else:
+	if left > 0:
 		tell("Falta só 1 estrela!" if left == 1 else "Faltam %d estrelas" % left, "star_on")
 
 
@@ -547,11 +651,14 @@ func _bait_of(id: String) -> String:
 
 func _go() -> void:
 	var id := str(_of(card).id) if card != "" else ""
-	if id == "":
-		return
+	if id != "":
+		_fish_for(id)
+
+
+func _fish_for(id: String) -> void:
 	var error := GameState.lake_bait_error(_bait_of(id))
 	if error != "":
-		tell(str(TackleKit.where("bait", _bait_of(id)).text), _bait_of(id))
+		tell("Acabou! " + str(TackleKit.where("bait", _bait_of(id)).text), _bait_of(id))
 		return
 	card = ""
 	game.cast_for(id)
@@ -575,15 +682,16 @@ func _draw() -> void:
 	_draw_water()
 	_draw_shore()
 	_draw_scenery()
-	for one in _bands:
-		_draw_band(one)
+	_draw_line()
 	for one in _fish:
 		_draw_fish(one)
 	for gate in _gates:
 		_draw_gate(gate)
 	if not _visit.is_empty():
 		_draw_visit()
+	_draw_hook()
 	_draw_bits()
+	_draw_tray()
 	if _idle >= HAND_AFTER or (_total == 0 and card == "" and not busy()):
 		_draw_hand()
 	_draw_bar_top()
@@ -605,6 +713,11 @@ func _draw_water() -> void:
 	for i in _middle * 2:
 		_water_piece(SEA + SAND + i * MIDDLE, SAND - MIDDLE, MIDDLE, i % 2 == 0)
 	_water_piece(SEA + SAND + _middle * 2.0 * MIDDLE, SAND, 1200.0 - SAND, false)
+	# Escurece aos poucos com a fundura.
+	var tones: Array[Color] = []
+	for at: float in [scroll, scroll + height]:
+		tones.append(Color(0.01, 0.05, 0.17, 0.55 * clampf((at - SEA - 700.0) / (world_end - SEA - 700.0), 0.0, 1.0)))
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(360, 0), Vector2(360, height), Vector2(0, height)]), PackedColorArray([tones[0], tones[0], tones[1], tones[1]]))
 	# Luz entrando pela superfície.
 	if scroll < SEA + 440.0:
 		for i in 3:
@@ -620,9 +733,8 @@ func _draw_water() -> void:
 func _water_piece(y: float, from: float, tall: float, flip: bool) -> void:
 	if not _shown(y + tall * 0.5, tall * 0.5):
 		return
-	var dark := clampf((y - SEA - 900.0) / 2600.0, 0.0, 0.4)
 	draw_set_transform(Vector2(0.0, y - scroll + (tall if flip else 0.0)), 0.0, Vector2(1.0, -1.0 if flip else 1.0))
-	draw_texture_rect_region(LakeArt.tex("water"), Rect2(0, 0, 360, tall), Rect2(51.0, from * 2.56, 922.0, tall * 2.56), Color(1.0 - dark, 1.0 - dark, 1.0 - dark * 0.7))
+	draw_texture_rect_region(LakeArt.tex("water"), Rect2(0, 0, 360, tall), Rect2(51.0, from * 2.56, 922.0, tall * 2.56))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -659,11 +771,13 @@ func _draw_scenery() -> void:
 		_pen.turn(0.04 * sin(_clock * 1.3))
 		_pen.image("lily", -33.0, 0.0, 66.0, 66.0 * s.y / s.x)
 		_pen.restore()
-	for one: Array in [["rocks", 22.0, 540.0, 112.0, 1.0], ["rocks", 336.0, 862.0, 118.0, -1.0], ["rock_cave", 300.0, 1070.0, 150.0, 1.0]]:
+	for one: Array in [["rocks", 22.0, 540.0, 112.0, 1.0], ["rocks", 336.0, 862.0, 118.0, -1.0], ["rock_cave", 300.0, 1070.0, 150.0, 1.0],
+			["rock_cave", 34.0, 1510.0, 150.0, 1.0], ["rocks", 330.0, 1632.0, 124.0, -1.0], ["rocks", 25.0, 1994.0, 130.0, 1.0],
+			["rock_cave", 326.0, 2300.0, 150.0, -1.0], ["rocks", 326.0, 2446.0, 128.0, -1.0], ["rock_cave", 34.0, 2766.0, 160.0, 1.0]]:
 		if _shown(one[2], 80.0):
 			_pen.piece(str(one[0]), one[1], float(one[2]) - scroll, one[3], 1.0, one[4])
 	# Bolhas subindo devagar.
-	for i in 9:
+	for i in 20:
 		var k := fposmod(_clock * (0.12 + 0.03 * (i % 3)) + i * 0.37, 1.0)
 		var y := 420.0 + i * 118.0 - k * 200.0
 		if _shown(y, 10.0):
@@ -673,31 +787,86 @@ func _draw_scenery() -> void:
 			_pen.alpha = 1.0
 
 
-## O começo de um fundo guardado pela vara: a placa e, fechado, os vultos lá embaixo.
-func _draw_band(one: Dictionary) -> void:
-	var y := float(one.y) + 40.0
-	if _shown(y, 60.0):
-		var open := bool(one.open)
-		var title := str(one.name)
-		var sub := "" if open else ("Com a vara de molinete" if str(one.band) == "meio" else "Com a vara do pescador")
-		var wide := maxf(LakePen.text_width(title, 17), LakePen.text_width(sub, 14)) + (32.0 if open else 112.0)
-		var x := 180.0 - wide * 0.5
-		var tall := 38.0 if open else 56.0
-		_paper(x, y - scroll, wide, tall, 18.0)
-		if open:
-			_pen.text(title, 180.0, y + 19.0 - scroll, 17.0, LakePen.INK)
+## A vara na mão do Tiro e a linha até a isca.
+func _draw_line() -> void:
+	var tip := TIP.y - scroll
+	if tip > -40.0:
+		var id := "rod_flat_" + str(LakeStars.rods()[rod].id)
+		var turn := deg_to_rad(-22.0)
+		if not Motion.reduced and _rod_t < 0.42:
+			turn += 0.6 * exp(-_rod_t * 8.0) * cos(_rod_t * 14.0) * -1.0
+		_pen.save()
+		_pen.move(104.0, SEA - 72.0 - scroll)
+		_pen.turn(turn)
+		_pen.piece(id, 59.0, 0.0, 118.0)
+		_pen.restore()
+	_pen.line(PackedVector2Array([Vector2(TIP.x, maxf(tip, -4.0)), Vector2(TIP.x, hook - scroll - 6.0)]), 1.8, Color("fffae8"))
+
+
+func _draw_hook() -> void:
+	if not _shown(hook, 150.0) or card != "":
+		return
+	var y := hook - scroll
+	var bait := LakeFishing.bait_of(str(LakeStars.rods()[rod].band))
+	var ring := LakeArt.anchor(bait, "ring")
+	_pen.save()
+	_pen.move(TIP.x, y - 8.0)
+	_pen.turn(0.08 * sin(_clock * 1.7))
+	_pen.grow(0.8, 0.8)
+	_pen.stamp(bait, ring)
+	_pen.restore()
+	var label := "%d m" % maxi(1, roundi((hook - SEA) / 100.0))
+	var wide := LakePen.text_width(label, 14) + 16.0
+	_pen.box(TIP.x + 24.0, y - 3.0, wide, 22.0, 11.0, Color(0.29, 0.14, 0.03, 0.84))
+	_pen.text(label, TIP.x + 24.0 + wide * 0.5, y + 8.5, 14.0, LakePen.CREAM)
+
+
+## O lugar da vara `i` na caixa de baixo.
+func _slot(i: int) -> Rect2:
+	return Rect2(17.0 + i * 72.0, _tray_y() + 10.0 - (6.0 if i == rod else 0.0), 66.0, 72.0)
+
+
+func _tray_y() -> float:
+	var low := game.scene.safe_bottom if game != null and game.scene != null else 0.0
+	return height - low - TRAY - 10.0 + (1.0 - _tray) * (TRAY + 40.0 + low)
+
+
+## A caixa de baixo: três varas (a água de cada uma, ou as estrelas que faltam) e o Pescar.
+func _draw_tray() -> void:
+	if _tray <= 0.01:
+		return
+	var y := _tray_y()
+	_paper(6.0, y, 348.0, TRAY, 26.0)
+	var rods := LakeStars.rods()
+	for i in rods.size():
+		var one: Dictionary = rods[i]
+		var has := _owns(i)
+		var on := i == rod
+		var at := _slot(i)
+		if on and not Motion.reduced and _rod_t < 0.3:
+			at.position.y -= 9.0 * sin(PI * _rod_t / 0.3)
+		_pen.box(at.position.x, at.position.y, at.size.x, at.size.y, 17.0, Color("ffeda6") if on else (Color("fffdf7") if has else Color("efdcb8")),
+				3.0 if on else 2.0, Color("f0a91c") if on else Color("e6c793"))
+		var mid := at.get_center().x
+		_pen.piece("rod_head_" + str(one.id), mid, at.position.y + 28.0, 42.0, 1.0, 1.0, 1.0, 0.0, Color.WHITE if has else Color(0.16, 0.09, 0.03, 0.42))
+		if has:
+			_pen.text(str(one.deep), mid, at.position.y + 60.0, 14.0, LakePen.INK)
 		else:
-			_pen.piece("rod_flat_" + str(one.rod), x + 50.0, y + 28.0 - scroll, 74.0)
-			_pen.text(title, x + 96.0, y + 19.0 - scroll, 17.0, LakePen.INK, "left")
-			_pen.text(sub, x + 96.0, y + 39.0 - scroll, 14.0, LakeWindow.SOFT, "left")
-			spots["band:" + str(one.band)] = Rect2(x, y - scroll, wide, tall)
-	if not bool(one.open):
-		var i := 0
-		for id: String in ["fish_carp", "fish_tambaqui"] if str(one.band) == "meio" else ["fish_pintado", "fish_traira"]:
-			var fy := float(one.y) + 142.0 + i * 58.0
-			if _shown(fy, 50.0):
-				_pen.piece(id, (120.0 if i == 0 else 246.0) + sin(_clock * 0.5 + i * 2.0) * 18.0, fy - scroll, 124.0, 1.0, 1.0 if i == 0 else -1.0, 1.0, 0.0, FAR)
-			i += 1
+			_pen.piece("star_on", mid - 13.0, at.position.y + 60.0, 18.0)
+			_pen.text(str(_rod_need(str(one.id))), mid + 7.0, at.position.y + 60.5, 14.0, LakePen.INK)
+		if card == "":
+			spots["rod:" + str(one.id)] = at.grow(3.0)
+	var go := Rect2(236.0, y + 13.0, 106.0, 62.0)
+	_green(go, "Pescar", LakeFishing.bait_of(str(rods[rod].band)), _held == "cast", 1.0, 18.0)
+	if card == "":
+		spots["cast"] = go.grow(5.0)
+
+
+func _rod_need(id: String) -> int:
+	for one: Dictionary in LakeStars.places():
+		if str(one.get("rod", "")) == id:
+			return int(one.need)
+	return 0
 
 
 func _draw_fish(one: Dictionary) -> void:
@@ -708,6 +877,8 @@ func _draw_fish(one: Dictionary) -> void:
 	var tint := Color.WHITE if known else (SHADE if open else FAR)
 	if known and not open:
 		tint.a = 0.7
+	if one in near and card == "":
+		_pen.glow("gold", float(one.px), float(one.py) - scroll, float(one.wide) * 0.7, 0.4 + 0.08 * sin(_clock * 3.0))
 	_body(one, LakeArt.fish_piece(str(one.id)), tint)
 	var y := float(one.py) - scroll
 	if not known and open and str(one.id) != "fish_golden":
@@ -761,8 +932,7 @@ func _twinkle(at: Vector2, r: float) -> void:
 
 func _draw_gate(gate: Dictionary) -> void:
 	var y := float(gate.y)
-	var i := _gates.find(gate)
-	var bottom := float(_gates[i + 1].y) if i + 1 < _gates.size() else float(LakeStars.data().map.raso.end) - 6.0
+	var bottom := float(gate.end)
 	var gone := float(gate.open)
 	# Escuro no canto fechado: dá para ver que tem alguém lá.
 	var a := 0.56 * (1.0 - gone)
@@ -776,9 +946,6 @@ func _draw_gate(gate: Dictionary) -> void:
 					PackedColorArray([tones[n], tones[n], tones[n + 1], tones[n + 1]]))
 	if not _shown(y + 60.0, 90.0):
 		return
-	var away := gone * gone * 270.0
-	for side in [-1.0, 1.0]:
-		_pen.piece("log_small", 180.0 + side * (100.0 + away), y + 70.0 - scroll, 236.0, 1.0, -side, 1.0, side * (0.12 + gone * 0.3))
 	if gone > 0.0:
 		return
 	var shake := 0.09 * sin(float(gate.shake) * 34.0) * exp(-float(gate.shake) * 6.0)
@@ -786,7 +953,8 @@ func _draw_gate(gate: Dictionary) -> void:
 	_pen.move(180.0, y + 54.0 - scroll)
 	_pen.turn(shake)
 	_paper(-68.0, -29.0, 136.0, 58.0, 20.0)
-	_pen.piece("chest_closed", -38.0, -2.0, 44.0, 1.0, 1.0, 1.0, 0.04 * sin(_clock * 2.6))
+	var head := str(gate.rod) != ""
+	_pen.piece("rod_head_" + str(gate.rod) if head else "chest_closed", -38.0, -2.0, 42.0, 1.0, 1.0, 1.0, 0.04 * sin(_clock * 2.6))
 	_pen.text(str(gate.name), -10.0, -11.0, 17.0, LakePen.INK, "left")
 	_pen.piece("star_on", 0.0, 11.0, 22.0)
 	_pen.text("%d/%d" % [mini(_total, int(gate.need)), int(gate.need)], 14.0, 11.0, 16.0, LakePen.INK, "left")
@@ -799,8 +967,12 @@ func _paper(x: float, y: float, w: float, h: float, r: float, gold := false) -> 
 	_pen.box(x, y, w, h, r, GOLD_PAPER if gold else PAPER, 3.6, GOLD if gold else WOOD)
 
 
-## A mãozinha: na primeira vez no Lambari; depois, com a pessoa parada, no peixe que está mais perto de ganhar estrela.
+## A mãozinha: na primeira vez no Pescar; depois, com a pessoa parada, no peixe que está mais perto de ganhar estrela.
 func _draw_hand() -> void:
+	if _total == 0 and _asked.is_empty():
+		var tap := 0.5 + 0.5 * sin(_clock * 5.0)
+		_pen.piece("hand", 318.0 + tap * 6.0, _tray_y() + 62.0 + tap * 7.0, 38.0 + tap * 3.0)
+		return
 	var best: Dictionary = {}
 	for one in _fish:
 		if bool(one.open) and 0 in one.stars and (best.is_empty() or _shown(float(one.py), 0.0) and not _shown(float(best.py), 0.0)):
@@ -920,17 +1092,17 @@ static func draw_goal(pen: LakePen, rect: Rect2, goal: Array, on: bool, a := 1.0
 	pen.piece("star_on" if on else "star_off", rect.end.x - 25.0, mid, 34.0 * star, a)
 
 
-func _green(rect: Rect2, text: String, icon: String, down: bool, a: float) -> void:
+func _green(rect: Rect2, text: String, icon: String, down: bool, a: float, px := 22.0) -> void:
 	var y := rect.position.y + (3.0 if down else 0.0)
 	_pen.alpha = a
 	_pen.box(rect.position.x, rect.position.y + 4.0, rect.size.x, rect.size.y, 17.0, Color("2f5a0b"))
 	_pen.box(rect.position.x, y, rect.size.x, rect.size.y, 17.0, Color("6fbd26"), 2.6, Color("35650d"))
 	_pen.box(rect.position.x + 4.0, y + 4.0, rect.size.x - 8.0, rect.size.y * 0.42, 12.0, Color("9bd842"))
-	var wide := LakePen.text_width(text, 40) * 22.0 / 40.0
-	var x := rect.get_center().x
-	_pen.piece(icon, x - wide * 0.5 - 14.0, y + rect.size.y * 0.5, 30.0, a)
+	var wide := LakePen.text_width(text, 40) * px / 40.0
+	var x := rect.get_center().x + (px - 22.0) * 0.5
+	_pen.piece(icon, x - wide * 0.5 - px * 0.5 + 1.0, y + rect.size.y * 0.5, px * 1.36, a)
 	_pen.alpha = a
-	_pen.text(text, x + 10.0, y + rect.size.y * 0.5, 22.0, Color.WHITE, "center", 5.0, Color("35650d"))
+	_pen.text(text, x + 10.0, y + rect.size.y * 0.5, px, Color.WHITE, "center", 5.0, Color("35650d"))
 
 
 func _cm(value: float) -> String:
@@ -947,7 +1119,9 @@ func _draw_chest() -> void:
 	var turn := 0.0 if t < 0.6 or bool(_chest.open) else 0.15 * sin((t - 0.6) * 26.0)
 	if bool(_chest.open):
 		_rays(at, 0.8)
-	_pen.piece("chest_open" if bool(_chest.open) else "chest_closed", at.x, at.y, lerpf(46.0, 128.0, e) * (1.0 + 0.12 * sin(PI * k)), 1.0, 1.0, 1.0, turn)
+	var new_rod := str((_chest.gift as Dictionary).get("rod", ""))
+	var shape := "rod_head_" + new_rod if new_rod != "" else ("chest_open" if bool(_chest.open) else "chest_closed")
+	_pen.piece(shape, at.x, at.y, lerpf(46.0, 128.0, e) * (1.0 + 0.12 * sin(PI * k)), 1.0, 1.0, 1.0, turn)
 	if not bool(_chest.open):
 		return
 	var gift: Dictionary = _chest.gift
@@ -956,6 +1130,8 @@ func _draw_chest() -> void:
 		parts.append([item, "+%d" % int(gift.items[item])])
 	if str(gift.piece) != "":
 		parts.append(["piece_" + str(gift.piece), str(Database.fishing.pieces[str(gift.piece)].name)])
+	if new_rod != "":
+		_pen.word(str(Database.fishing.rods[new_rod].name) + "!", LakePen.SUN, at.y + 136.0, 1.0, 330.0)
 	var wide := 0.0
 	for part: Array in parts:
 		wide += 46.0 + LakePen.text_width(str(part[1]), 40) * 26.0 / 40.0 + 14.0
@@ -979,7 +1155,7 @@ func _draw_crown() -> void:
 	var at := Vector2(180.0, height * 0.36)
 	_rays(at, k)
 	_pen.piece("trophy", at.x, at.y, 150.0 * (k + 0.25 * sin(PI * k)))
-	_pen.word("Mestre do Raso!", LakePen.SUN, at.y + 104.0, k, 330.0)
+	_pen.word("Mestre do %s!" % _crown_name, LakePen.SUN, at.y + 104.0, k, 330.0)
 	_pen.piece("coin", 150.0, at.y + 148.0, 36.0 * k)
 	_pen.text("+%d" % int(LakeStars.data().crown.coins), 200.0, at.y + 149.0, 26.0 * maxf(0.1, k), LakePen.CREAM, "center", 5.5)
 
