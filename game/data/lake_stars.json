@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "active": false,
+  "goal_kinds": {
+    "catch": "Pegar",
+    "cm": "Com {n} cm ou mais",
+    "quick": "Toque rápido no azul",
+    "knots": "Sem perder nenhum nó",
+    "calm": "Sem dar susto nele",
+    "bubbles": "{n} bolhas no caminho",
+    "night": "Pescar à noite",
+    "ace": "Toque rápido e nenhum nó"
+  },
+  "fish": {
+    "fish_lambari": [
+      ["catch"],
+      ["knots"],
+      ["cm", 12]
+    ],
+    "fish_barrigudinho": [
+      ["catch"],
+      ["bubbles", 2],
+      ["cm", 5]
+    ],
+    "fish_tilapia": [
+      ["catch"],
+      ["quick"],
+      ["cm", 32]
+    ],
+    "fish_cara": [
+      ["catch"],
+      ["calm"],
+      ["cm", 17]
+    ],
+    "fish_mandi": [
+      ["catch"],
+      ["night"],
+      ["cm", 23]
+    ],
+    "fish_piau": [
+      ["catch"],
+      ["ace"],
+      ["cm", 29]
+    ],
+    "fish_carp": [
+      ["catch"],
+      ["calm"],
+      ["cm", 61]
+    ],
+    "fish_pacu": [
+      ["catch"],
+      ["quick"],
+      ["cm", 49]
+    ],
+    "fish_curimbata": [
+      ["catch"],
+      ["bubbles", 2],
+      ["cm", 51]
+    ],
+    "fish_tambaqui": [
+      ["catch"],
+      ["knots"],
+      ["cm", 75]
+    ],
+    "fish_matrinxa": [
+      ["catch"],
+      ["ace"],
+      ["cm", 47]
+    ],
+    "fish_cascudo": [
+      ["catch"],
+      ["night"],
+      ["cm", 37]
+    ],
+    "fish_traira": [
+      ["catch"],
+      ["calm"],
+      ["cm", 44]
+    ],
+    "fish_tucunare": [
+      ["catch"],
+      ["quick"],
+      ["cm", 58]
+    ],
+    "fish_aruana": [
+      ["catch"],
+      ["bubbles", 2],
+      ["cm", 76]
+    ],
+    "fish_pintado": [
+      ["catch"],
+      ["knots"],
+      ["cm", 92]
+    ],
+    "fish_pirarara": [
+      ["catch"],
+      ["night"],
+      ["cm", 102]
+    ],
+    "fish_poraque": [
+      ["catch"],
+      ["ace"],
+      ["cm", 116]
+    ]
+  },
+  "places": [
+    {
+      "id": "beirinha",
+      "name": "Beirinha",
+      "band": "raso",
+      "need": 0,
+      "fish": ["fish_lambari", "fish_barrigudinho", "fish_tilapia"]
+    },
+    {
+      "id": "juncos",
+      "name": "Juncos",
+      "band": "raso",
+      "need": 4,
+      "fish": ["fish_cara", "fish_mandi"],
+      "rewards": {
+        "coins": 20,
+        "items": {
+          "bait_worm": 3
+        }
+      }
+    },
+    {
+      "id": "toca",
+      "name": "Toca",
+      "band": "raso",
+      "need": 10,
+      "fish": ["fish_piau"],
+      "piece": "float",
+      "rewards": {
+        "coins": 30
+      }
+    },
+    {
+      "id": "meio",
+      "name": "Lagoa do Meio",
+      "band": "meio",
+      "need": 0,
+      "rod": "reel_rod",
+      "fish": ["fish_carp", "fish_pacu", "fish_curimbata", "fish_tambaqui", "fish_matrinxa", "fish_cascudo"]
+    },
+    {
+      "id": "fundo",
+      "name": "Lagoa Funda",
+      "band": "fundo",
+      "need": 0,
+      "rod": "angler_rod",
+      "fish": ["fish_traira", "fish_tucunare", "fish_aruana", "fish_pintado", "fish_pirarara", "fish_poraque"]
+    }
+  ],
+  "crown": {
+    "coins": 60
+  },
+  "shiny": {
+    "from_place": "juncos",
+    "first": 3,
+    "chance": 0.2,
+    "limit": 8,
+    "coins": 15
+  }
+}

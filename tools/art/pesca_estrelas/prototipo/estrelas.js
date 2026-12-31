@@ -1,0 +1,416 @@
+'use strict';
+// A lagoa das estrelas: o mapa que desce pela água, os três desafios de cada peixe, os cantos que abrem e os raros.
+// A pescaria é a do laboratório, sem mudança. Regras e textos: estrelas.json (PLANO).
+{
+const P = self.PLANO, Lab = self.Lab, W = 360, MAR = 250;           // MAR: onde começa a água, no mundo do mapa
+const FISH = Object.fromEntries(P.fish.map((f) => [f.id, f]));
+const TOTAL = P.fish.length * 3, ENTRE = 1420;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wait = (ms) => new Promise((r) => setTimeout(r, still ? ms * 0.4 : ms));
+const art = (n) => `art/${n}.webp`;
+const KEY = 'estrelas.v1';
+
+const novo = () => ({ stars: {}, best: {}, count: {}, pearl: {}, open: 0, coins: 0, tries: 0, luck: 0, visit: null, crown: false, small: 0, night: 'auto', skip: false, hand: true });
+let st = novo();
+try { st = Object.assign(novo(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* sem armazenamento */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* sem armazenamento */ } };
+const starsOf = (id) => st.stars[id] || [0, 0, 0];
+const total = () => P.fish.reduce((n, f) => n + starsOf(f.id).reduce((a, b) => a + b, 0), 0);
+const caught = (id) => (st.count[id] || 0) > 0;
+const night = () => { if (st.night !== 'auto') return st.night === 'sim'; const h = new Date().getHours(); return h >= 18 || h < 5; };
+
+// ---------------------------------------------------------------- peças
+
+const root = document.getElementById('lagoa-mapa');
+function el(tag, cls, parent, html, css) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; if (css) Object.assign(e.style, css); (parent || root).appendChild(e); return e; }
+function pic(name, parent, css, cls) { const e = el('img', cls, parent, undefined, css); e.src = art(name); e.alt = ''; return e; }
+function button(cls, parent, html, fn, label) { const b = el('button', cls, parent, html); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
+const pop = (e, ms = 360, from = 0.3) => e.animate([{ transform: `scale(${from})`, opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: still ? 1 : ms, easing: 'ease-out' });
+let K = 1, H = 737, top = 0, low = 0;
+function fit() {
+  const v = Lab.view; K = v.k || Math.min(innerWidth, innerHeight * 0.54) / 360; H = innerHeight / K;
+  top = (v.safeTop || 0) / K + 8; low = (v.safeBottom || 0) / K;
+  Object.assign(root.style, { height: `${H}px`, transform: `scale(${K}) translateX(-50%)` });
+  if (bar) bar.style.top = `${top}px`;
+}
+const place = (e) => { const a = root.getBoundingClientRect(), r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - a.left) / K, (r.top + r.height / 2 - a.top) / K]; };
+function fly(name, from, to, size = 30, ms = 640) {
+  const e = pic(name, root, { position: 'absolute', left: `${from[0] - size / 2}px`, top: `${from[1] - size / 2}px`, width: `${size}px`, zIndex: 60 });
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  return new Promise((r) => { e.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: `translate(${dx * 0.12}px,${dy * 0.12 + 26}px) scale(1.5) rotate(-14deg)`, opacity: 1, offset: 0.32 }, { transform: `translate(${dx}px,${dy}px) scale(.75) rotate(20deg)`, opacity: 1 }], { duration: still ? 1 : ms, easing: 'cubic-bezier(.5,0,.6,1)' }).onfinish = () => { e.remove(); r(); }; });
+}
+function sparks(x, y, n = 12, colors = ['#ffe27a', '#fff6c8', '#ffc93c'], parent = root, far = 70) {
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.28 + rnd(-0.2, 0.2), d = rnd(far * 0.5, far), s = rnd(5, 10);
+    const e = el('i', 'fx', parent, '', { left: `${x}px`, top: `${y}px`, width: `${s}px`, height: `${s}px`, borderRadius: i % 3 ? '50%' : '3px', background: colors[i % colors.length], zIndex: 61 });
+    e.animate([{ transform: 'translate(-50%,-50%) scale(1.2)' }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 18}px) scale(0) rotate(200deg)` }], { duration: rnd(520, 860), easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => e.remove();
+  }
+}
+function goalView(goal) {
+  const k = P.goal_kinds[goal[0]];
+  return { icon: k.icon, text: k.text.replace('{n}', goal[1]) };
+}
+function goalRow(id, i, on, parent) {
+  const g = goalView(FISH[id].goals[i]), row = el('div', `meta${on ? ' feita' : ''}`, parent);
+  row.innerHTML = `<div class="ic"><img src="${art(g.icon)}" alt=""></div><span></span><img class="st" src="${art(on ? 'e_star_on' : 'e_star_off')}" alt="">`;
+  row.querySelector('span').textContent = g.text;
+  row.setAttribute('aria-label', `${g.text}${on ? ', feito' : ''}`);
+  return row;
+}
+
+// ---------------------------------------------------------------- o mapa
+
+let bar, scroller, world, nodes = {}, gates = [], card = null, busy = false, raf = 0, last = 0, clock = 0;
+function build() {
+  root.textContent = ''; nodes = {}; gates = []; card = null;
+  scroller = el('div', 'rolo'); world = el('div', 'mundo', scroller);
+  world.style.height = `${ENTRE}px`;
+  pic('margem', world, { left: 0, top: `${MAR - 330}px`, width: '360px', height: '330px' });
+  pic('agua', world, { left: 0, top: `${MAR}px`, width: '360px', height: '1200px' });
+  pic('pier', world, { left: '-8px', top: `${MAR - 86}px`, width: '160px' });
+  const pup = el('div', '', world, '', { left: '34px', top: `${MAR - 129}px`, width: '104px', transformOrigin: '50% 100%' });
+  const tail = pic('rabo_wag', pup, { position: 'absolute', transformOrigin: '90% 80%' }), dog = pic('tiro_wag', pup, { width: '104px' });
+  const A = self.ARTE.tiro_wag, R = self.ARTE.rabo_wag, k = 104 / A.w;
+  Object.assign(tail.style, { width: `${R.w * k}px`, left: `${(A.pivot[0] - R.pivot[0]) * k}px`, top: `${(A.pivot[1] - R.pivot[1]) * k}px`, transformOrigin: `${R.pivot[0] * k}px ${R.pivot[1] * k}px` });
+  if (!still) { tail.animate([{ transform: 'rotate(-9deg)' }, { transform: 'rotate(15deg)' }], { duration: 260, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }); dog.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.012,.985)' }], { duration: 900, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }); dog.style.transformOrigin = '50% 100%'; }
+  world.appendChild(pup);
+  // raios de luz, vitórias-régias, pedras: poucos e só nas beiradas
+  if (!still) for (const [x, w, d] of [[60, 60, 0], [170, 90, 1.4], [285, 50, 0.7]]) el('i', '', world, '', { left: `${x}px`, top: `${MAR}px`, width: `${w}px`, height: '420px', background: 'linear-gradient(rgba(255,255,220,.45),rgba(255,255,220,0))', transform: 'skewX(-14deg)', transformOrigin: '0 0', animation: `raio 5s ${d}s ease-in-out infinite`, pointerEvents: 'none' });
+  pic('e_lily', world, { left: '292px', top: `${MAR - 6}px`, width: '66px', transformOrigin: '50% 0', animation: 'balanca 5s ease-in-out infinite' });
+  pic('e_rocks', world, { left: '-34px', top: '506px', width: '112px' });
+  pic('e_rocks', world, { left: '276px', top: '828px', width: '118px', transform: 'scaleX(-1)' });
+  pic('e_rock_cave', world, { left: '226px', top: '1000px', width: '150px' });
+  if (!still) for (let i = 0; i < 9; i++) { const s = rnd(6, 14); el('i', 'bolha', world, '', { left: `${rnd(12, 340)}px`, top: `${380 + i * 105}px`, width: `${s}px`, height: `${s}px`, animationDuration: `${rnd(5, 9)}s`, animationDelay: `${-rnd(0, 8)}s` }); }
+  // sombras do Meio, lá embaixo
+  for (const [n, x, y, w, d] of [['e_carp', 70, 1205, 120, 1], ['e_tambaqui', 210, 1262, 140, -1], ['e_pintado', 60, 1330, 170, 1]]) { const e = pic(n, world, { left: `${x}px`, top: `${y}px`, width: `${w}px`, filter: 'brightness(0)', opacity: 0.4 }); if (!still) e.animate([{ transform: `translateX(-16px) scaleX(${d})` }, { transform: `translateX(18px) scaleX(${d})` }], { duration: 5200, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }); }
+  const rod = el('div', 'placa', world, `<img src="art/vara_dough.webp" alt="" style="width:74px"><div><b>Lagoa do Meio</b><span style="font-size:14px;font-weight:500">Com a vara de molinete</span></div>`, { top: '1128px', padding: '8px 14px' });
+  rod.style.filter = 'saturate(.8)';
+  for (const f of P.fish) fishNode(f);
+  secretNode();
+  P.places.forEach((p, i) => { if (i && st.open < i) gateNode(p, i); });
+  bar = el('div', 'topo2');
+  const m = button('medida', bar, `<img src="${art('e_star_on')}" alt="" style="width:31px"><span class="n"></span><span class="t"><i></i></span><img class="bau" src="${art('e_chest_closed')}" alt="" style="width:35px">`, () => { const g = gates[0]; closeCard(); scrollTo(g ? g.y - H * 0.4 : 1000); }, 'Estrelas');
+  bar.star = m.firstElementChild;
+  el('div', 'moedas', bar, `<img src="${art('e_coin')}" alt=""><span></span>`);
+  paint(); fit(); visitNode();
+}
+function nextNeed() { const p = P.places[st.open + 1]; return p ? p.need : TOTAL; }
+function paint() {
+  const n = total(), from = P.places[st.open].need, need = nextNeed();
+  bar.querySelector('.n').textContent = `${n}/${need}`;
+  bar.querySelector('.t i').style.width = `${clamp((n - from) / (need - from), 0, 1) * 100}%`;
+  bar.querySelector('.bau').src = art(st.crown ? 'e_trophy' : st.open + 1 < P.places.length ? 'e_chest_closed' : 'e_trophy');
+  bar.querySelector('.moedas span').textContent = st.coins;
+  for (const id in nodes) if (nodes[id].paint) nodes[id].paint();
+  for (const g of gates) g.count.textContent = `${Math.min(n, g.need)}/${g.need}`;
+}
+function fishNode(f) {
+  const e = el('div', 'peixe', world), half = f.size / 2, a = self.ARTE[`peixe_${f.id}`], tall = f.size * a.h / a.w;
+  const body = el('div', 'corpo', e, '', { width: `${f.size}px`, left: `${-half}px`, top: `${-tall / 2}px` }), img = pic(`peixe_${f.id}`, body);
+  const pips = el('div', 'pips', e, '', { top: `${tall / 2 + 3}px` });
+  const hit = button('alvo', e, '', () => tapFish(f.id), f.name);
+  const node = { f, e, body, img, pips, hit, x: f.at[0], y: f.at[1], cx: f.at[0], cy: f.at[1], tall, ph: rnd(0, 6), sp: rnd(0.32, 0.46), dir: 1, face: 1, span: Math.min(46, f.at[0] - half - 8, W - 8 - half - f.at[0]) };
+  node.paint = () => {
+    const open = st.open >= f.place, s = starsOf(f.id);
+    e.classList.toggle('sombra', !caught(f.id)); e.classList.toggle('longe', !open);
+    pips.innerHTML = s.map((on) => `<img src="${art(on ? 'e_star_on' : 'e_star_off')}" alt="">`).join('') + (st.pearl[f.id] ? `<img class="perola" src="${art('e_rare_3')}" alt="">` : '');
+    hit.setAttribute('aria-label', `${caught(f.id) ? f.name : f.nick}, ${s.reduce((x, y) => x + y, 0)} de 3 estrelas`);
+  };
+  nodes[f.id] = node;
+}
+/** O peixe dourado da vovó: só um brilho na toca. */
+function secretNode() {
+  const e = el('div', 'peixe sombra', world), body = el('div', 'corpo', e, '', { width: '104px', left: '-52px', top: '-33px' });
+  pic('peixe_golden', body);
+  button('alvo', e, '', () => { if (st.open < 2) return shakeGate(); hint('Segredo da vovó: só vem com a minhoca gorda', 'e_golden_worm'); }, 'Segredo da vovó');
+  nodes.golden = { e, body, x: 262, y: 1108, cx: 262, cy: 1096, ph: 2, sp: 0.3, dir: 1, face: 1, span: 26, paint: () => e.classList.toggle('longe', st.open < 2) };
+}
+function gateNode(p, i) {
+  const bottom = i + 1 < P.places.length ? P.places[i + 1].y : 1118;
+  const dark = el('div', 'breu', world, '', { top: `${p.y + 34}px`, height: `${bottom - p.y}px` });
+  const e = el('div', 'porta', world, '', { top: `${p.y}px` });
+  pic('e_log_small', e, {}, 'tronco a'); pic('e_log_small', e, {}, 'tronco b');
+  const b = button('placa', e, `<img class="bau" src="${art('e_chest_closed')}" alt=""><div><b>${p.name}</b><span class="conta"><img src="${art('e_star_on')}" alt=""><span></span></span></div>`, () => shakeGate(i), `${p.name}, abre com ${p.need} estrelas`);
+  gates.push({ i, p, y: p.y, need: p.need, e, b, dark, count: b.querySelector('.conta span') });
+}
+function shakeGate(i) {
+  const g = gates.find((q) => q.i === i) || gates[0]; if (!g || busy) return;
+  closeCard(); scrollTo(g.y - H * 0.42);
+  g.b.animate([{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-5deg)' }, { transform: 'translateX(-50%) rotate(5deg)' }, { transform: 'translateX(-50%) rotate(-3deg)' }, { transform: 'translateX(-50%)' }], { duration: 420 });
+  const left = g.need - total();
+  hint(g !== gates[0] ? 'Primeiro abra o canto de cima' : left === 1 ? 'Falta só 1 estrela!' : `Faltam ${left} estrelas`, 'e_star_on');
+}
+let hintNode = null, hintTimer = 0;
+function hint(text, icon) {
+  hintNode?.remove(); clearTimeout(hintTimer);
+  hintNode = el('div', 'dica2', root, `<img src="${art(icon)}" alt="" style="height:26px;display:inline-block;vertical-align:-7px;margin-right:6px">`, { top: `${top + 62}px`, maxWidth: '330px', whiteSpace: 'normal', width: 'max-content', textAlign: 'center' });
+  hintNode.append(text); const me = hintNode;
+  me.animate([{ opacity: 0, transform: 'translate(-50%,-14px)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 220 });
+  hintTimer = setTimeout(() => me.remove(), 2600);
+}
+let glide = 0;
+function scrollTo(y, ms = 520) {
+  const from = scroller.scrollTop, to = clamp(y, 0, ENTRE - H), t0 = performance.now(), me = ++glide;
+  if (still || Math.abs(to - from) < 2) { scroller.scrollTop = to; return Promise.resolve(); }
+  return new Promise((r) => { const step = (t) => { if (me !== glide) return r(); const k = clamp((t - t0) / ms, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; scroller.scrollTop = from + (to - from) * e; k < 1 ? requestAnimationFrame(step) : r(); }; requestAnimationFrame(step); });
+}
+function move(t) {
+  raf = requestAnimationFrame(move);
+  const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t; if (!still) clock += dt;
+  const y0 = scroller.scrollTop - 120, y1 = y0 + H + 240;
+  for (const id in nodes) {
+    const n = nodes[id]; if (n.cy < y0 || n.cy > y1) continue;
+    const held = card && card.id === id, a = clock * n.sp + n.ph;
+    if (!held) { n.x = n.cx + Math.sin(a) * n.span; n.y = n.cy + Math.sin(a * 2.3) * 7; const v = Math.cos(a); if (Math.abs(v) > 0.12) n.dir = Math.sign(v); }
+    n.face += clamp(n.dir - n.face, -dt * 7, dt * 7);
+    const s = Math.abs(n.face) < 0.12 ? 0.12 * (n.dir || 1) : n.face;
+    n.e.style.transform = `translate(${n.x.toFixed(1)}px,${(n.y + (held ? Math.sin(clock * 2.4) * 3 : 0)).toFixed(1)}px)`;
+    n.body.style.transform = `scaleX(${s.toFixed(3)}) rotate(${(Math.sin(clock * 3 + n.ph) * 2.4).toFixed(2)}deg)`;
+    n.body.style.setProperty('--s', s < 0 ? -1 : 1);
+  }
+}
+
+// ---------------------------------------------------------------- o cartão do peixe
+
+function closeCard() { tests.hidden = root.hidden; if (!card) return; const c = card; card = null; c.e.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.8)' }], { duration: 140 }).onfinish = () => c.e.remove(); }
+async function tapFish(id, shiny) {
+  if (busy) return;
+  const f = FISH[id], n = nodes[shiny ? 'visit' : id];
+  if (st.open < f.place) return shakeGate(f.place);
+  if (card && card.id === (shiny ? 'visit' : id)) return;
+  closeCard(); tests.hidden = true; hand(false); hintNode?.remove();
+  const y = clamp(n.y - Math.max(top + 118, H * 0.27), 0, ENTRE - H), sy = n.y - y, e = el('div', `cartao2${shiny ? ' ouro' : ''}`, root, '', { top: `${sy + n.tall / 2 + 40}px` });
+  e.style.setProperty('--bx', `${clamp(n.x - 14, 34, 300)}px`);
+  card = { id: shiny ? 'visit' : id, e };
+  const known = caught(id), best = st.best[id];
+  el('h2', '', e).textContent = shiny ? `${f.name} brilhante!` : known ? f.name : 'Quem será?';
+  el('div', 'sub', e).textContent = shiny ? 'Raro: ele logo vai embora' : known ? `${f.nick} · seu maior: ${best} cm` : f.nick;
+  if (shiny) el('div', '', e, `<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0"><img src="${art('e_rare_3')}" alt="" style="width:62px;animation:boiar 1.6s ease-in-out infinite"><div style="display:flex;align-items:center;gap:5px;font-size:20px"><img src="${art('e_coin')}" alt="" style="width:34px">+${P.shiny.coins}</div></div>`);
+  else { const box = el('div', 'metas', e), s = starsOf(id); f.goals.forEach((g, i) => { const r = goalRow(id, i, s[i], box); if (!still) r.animate([{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }], { duration: 230, delay: 70 + i * 55, fill: 'backwards', easing: 'ease-out' }); }); }
+  button('verde', e, `<img src="${art('e_bait_worm')}" alt=""><span class="l">Pescar</span>`, () => cast(id, shiny), 'Pescar');
+  button('fechar', e, `<img src="${art('fechar')}" alt="">`, closeCard, 'Fechar');
+  e.animate([{ opacity: 0, transform: 'scale(.72)' }, { opacity: 1, transform: 'scale(1.03)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)' }], { duration: still ? 1 : 260, easing: 'ease-out' });
+  scrollTo(y, 380);
+}
+let handNode = null;
+function hand(on) {
+  handNode?.remove(); handNode = null;
+  if (!on) return;
+  const n = nodes.lambari;
+  handNode = pic('hand', n.e, { position: 'absolute', left: '4px', top: '4px', width: '50px', zIndex: 5 });
+  if (!still) handNode.animate([{ transform: 'translate(12px,14px) scale(1.12)' }, { transform: 'translate(0,0) scale(1)' }], { duration: 620, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+}
+
+// ---------------------------------------------------------------- o raro que passa
+
+function visitNode() {
+  nodes.visit?.e.remove(); delete nodes.visit;
+  if (!st.visit) return;
+  const f = FISH[st.visit], e = el('div', 'peixe brilho', world), a = self.ARTE[`peixe_${f.id}`], size = f.size * 1.08, tall = size * a.h / a.w;
+  const body = el('div', 'corpo', e, '', { width: `${size}px`, left: `${-size / 2}px`, top: `${-tall / 2}px` }); pic(`brilho_${f.id}`, body);
+  button('alvo', e, '', () => tapFish(f.id, true), `${f.name} brilhante`);
+  const cy = [398, 716, 930][st.open];
+  nodes.visit = { f, e, body, tall, x: 180, y: cy, cx: 180, cy, ph: 0, sp: 0.62, dir: 1, face: 1, span: 118 };
+  if (!still) nodes.visit.timer = setInterval(() => { if (!e.isConnected) return; const s = el('i', 'fx cintila', e, '', { left: `${rnd(-58, 44)}px`, top: `${rnd(-38, 26)}px` }); s.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.1) rotate(60deg)', offset: 0.5 }, { transform: 'scale(0) rotate(120deg)' }], { duration: 800 }).onfinish = () => s.remove(); }, 260);
+}
+function maybeVisit() {
+  if (st.visit) return false;
+  st.luck++;
+  const pool = P.fish.filter((f) => f.place <= st.open && caught(f.id) && !st.pearl[f.id]); if (!pool.length) return false;
+  const never = !Object.keys(st.pearl).length;
+  if (never ? st.luck >= P.shiny.first : Math.random() < P.shiny.chance || st.luck >= 8) { st.visit = pool[Math.floor(Math.random() * pool.length)].id; st.luck = 0; return true; }
+  return false;
+}
+
+// ---------------------------------------------------------------- pescar de verdade
+
+let run = null, swap = [];
+function paintShiny(id, on) {
+  for (const s of swap) Lab.IMG[s[0]] = s[1]; swap = [];
+  if (on) for (const t of ['', '_forca']) { const n = `peixe_${id}${t}`; swap.push([n, Lab.IMG[n]]); Lab.IMG[n] = Lab.IMG[`brilho_${id}${t}`]; }
+}
+async function cast(id, shiny) {
+  if (busy) return;
+  closeCard(); run = { id, shiny: !!shiny, night: night() };
+  if (shiny) { st.visit = null; }
+  save();
+  if (st.skip) return fake(id);
+  root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => { show(false); toWater(id); };
+}
+function toWater(id) {
+  paintShiny(run.id, run.shiny);
+  const f = FISH[id], n = starsOf(id).reduce((a, b) => a + b, 0), open = P.fish.filter((q) => q.place <= st.open && q.id !== id).map((q) => q.id);
+  Lab.callFish(id, n === 0 && f.place === 0 ? 'calmo' : 'normal');
+  const other = open[Math.floor(Math.random() * open.length)] || id, mix = run.shiny ? [id] : [id, other];
+  Lab.lago.stock({ fish: { raso: mix.map((q) => ({ id: q })), meio: [{ id: 'carpa' }, { id: 'pacu' }], fundo: [{ id: 'pintado' }] }, prizes: [[70, 118], [292, 150], [80, 232], [286, 268], [180, 300]].map(([x, y]) => ({ x, y })) });
+}
+/** Para conferir a progressão sem pescar: resultado sorteado. */
+function fake(id) {
+  const win = Math.random() < 0.9;
+  finish({ id, won: win, knots: Math.random() < 0.55 ? 3 : 2, lost: 0, quick: Math.random() < 0.6, calm: Math.random() < 0.6, bubbles: Math.floor(rnd(0, 4)), skill: rnd(0.3, 1) });
+}
+function fim(duel, called) {
+  const r = called ? called.data : {}, s = duel.stars();
+  finish({ id: duel.id, won: duel.state === 'won', knots: s, quick: !!r.perfectHook, calm: (r.scares || 0) === 0 && (r.spat || 0) === 0, bubbles: (r.prizes || 0) + (duel.prizes || 0), skill: s / 3, why: duel.lastFail });
+}
+function meets(goal, r) {
+  switch (goal[0]) {
+    case 'catch': return true;
+    case 'cm': return r.cm >= goal[1];
+    case 'quick': return r.quick;
+    case 'knots': return r.knots >= 3;
+    case 'calm': return r.calm;
+    case 'bubbles': return r.bubbles >= goal[1];
+    case 'night': return run.night;
+    case 'ace': return r.quick && r.knots >= 3;
+  }
+  return false;
+}
+const WHY = { off: 'Siga a patinha com o dedo', edge: 'Leve ele de volta para o verde', red: 'Ficou vermelha? Tire o dedo', free: 'Dourada? Segure e siga', idle: 'Grudou? Sacuda sem parar' };
+function finish(r) {
+  const f = FISH[r.id]; st.tries++;
+  if (!f) { show(true); return; }
+  if (r.won) {
+    const [a, b] = f.cm, big = st.small >= 4 ? 0.72 : 0;                      // quem espera ganha um grande
+    const k = clamp(Math.max(big, Math.pow(Math.random(), 1.15) * 0.75 + r.skill * 0.2 + st.small * 0.05), 0.03, 1);
+    r.cm = Math.round(a + (b - a) * k); st.small = k >= 0.7 ? 0 : st.small + 1;
+    const had = starsOf(r.id).slice(); r.had = had; r.now = f.goals.map((g, i) => (had[i] || (meets(g, r) ? 1 : 0)));
+    r.first = !caught(r.id); r.prev = st.best[r.id] || 0; r.shiny = run.shiny && r.id === run.id;
+    st.stars[r.id] = r.now; st.count[r.id] = (st.count[r.id] || 0) + 1; st.best[r.id] = Math.max(r.prev, r.cm);
+    if (r.shiny) { st.pearl[r.id] = 1; st.coins += P.shiny.coins; }
+  }
+  paintShiny('', false); save(); show(true); party(r);
+}
+
+// ---------------------------------------------------------------- peguei!
+
+function party(r) {
+  const f = FISH[r.id], e = el('div', 'festa'), won = r.won; busy = true; tests.hidden = true; hand(false);
+  pic('agua_raso', e, {}, 'fundo');
+  const mid = clamp(H * 0.27, 160, 214) + top * 0.4, a = self.ARTE[`peixe_${r.id}`], w = Math.min(224, 150 * a.w / a.h), h = w * a.h / a.w;
+  if (won) pic('e_rays', e, { top: `${mid - 210}px` }, 'raios');
+  const title = el('div', 'contorno', e, '', { position: 'absolute', left: 0, right: 0, top: `${top + 8}px`, textAlign: 'center', fontSize: '34px', fontWeight: 700 });
+  title.textContent = !won ? 'Escapou!' : r.shiny ? 'Brilhante!' : r.first ? `${f.name}!` : f.name;
+  const fish = pic(`${r.shiny ? 'brilho' : 'peixe'}_${r.id}`, e, { left: `${180 - w / 2}px`, top: `${mid - h / 2}px`, width: `${w}px` }, 'bicho');
+  if (!still) fish.animate(won ? [{ transform: 'translateY(160px) scale(.4) rotate(-40deg)', opacity: 0 }, { transform: 'translateY(-26px) scale(1.12) rotate(9deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(1) rotate(0)', opacity: 1 }] : [{ transform: 'none' }, { transform: 'translateX(-30px) rotate(6deg)', offset: 0.3 }, { transform: 'translate(330px,-40px) rotate(-14deg)' }], { duration: won ? 620 : 1300, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { if (won) fish.animate([{ transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg) translateY(-5px)' }], { duration: 900, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }); };
+  const sheet = el('div', 'folha2', e, '', { bottom: `${low + 14}px` });
+  if (!still) sheet.animate([{ transform: 'translateY(110%)' }, { transform: 'translateY(-8px)', offset: 0.75 }, { transform: 'none' }], { duration: 420, delay: won ? 240 : 0, fill: 'backwards', easing: 'ease-out' });
+  const go = () => { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => { e.remove(); busy = false; tests.hidden = false; back(r); }; };
+  const again = () => { e.remove(); busy = false; cast(r.id, false); };
+  if (!won) {
+    pic('tiro_sad', e, { position: 'absolute', left: '72px', top: `${mid - 20}px`, width: '216px' });
+    el('div', '', sheet, '', { fontSize: '19px', textAlign: 'center', margin: '6px 0 14px' }).textContent = WHY[r.why] || 'Quase! Tente de novo';
+    const d = el('div', 'dupla', sheet);
+    button('creme', d, 'Lagoa', go); button('verde', d, '<span class="l">De novo</span>', again);
+    if (run.shiny) d.querySelector('.verde').remove(), d.style.gridTemplateColumns = '1fr';
+    return;
+  }
+  if (r.first) { const s = el('div', 'diz', e, '', { left: '18px', top: `${mid + h / 2 + 6}px` }); s.textContent = f.says; s.style.display = H < 660 ? 'none' : ''; s.style.left = 'auto'; s.style.right = '16px'; s.style.top = `${mid - h / 2 - 48}px`; pop(s, 380); }
+  // régua: o tamanho cresce até parar
+  const [lo, hi] = f.cm, goal = f.goals.find((g) => g[0] === 'cm')[1], X = (c) => clamp((c - lo * 0.55) / (hi - lo * 0.55), 0.03, 1) * 296 + 3;
+  const rule = el('div', 'regua', sheet, '', { width: '304px', margin: '0 auto' }); pic('e_ruler', rule, {}, 'r');
+  el('i', 'meta-cm', rule, '', { left: `${X(goal)}px` }); const fill = el('i', 'cor', rule), val = el('div', 'val', rule);
+  const list = el('div', 'metas', sheet), rows = f.goals.map((g, i) => goalRow(r.id, i, r.had[i], list));
+  const fresh = r.now.map((n, i) => n && !r.had[i]);
+  const d = el('div', 'dupla', sheet); d.style.visibility = 'hidden';
+  if (fresh.some(Boolean)) { d.style.gridTemplateColumns = '1fr'; button('verde', d, '<span class="l">Oba!</span>', go); }
+  else { button('creme', d, 'Lagoa', go); button('verde', d, '<span class="l">De novo</span>', again); }
+  (async () => {
+    await wait(620);
+    const t0 = performance.now(), dur = still ? 1 : 850;
+    await new Promise((ok) => { const step = (t) => { const k = clamp((t - t0) / dur, 0, 1), q = 1 - Math.pow(1 - k, 3), c = lo * 0.6 + (r.cm - lo * 0.6) * q, x = X(c); fill.style.width = `${x}px`; val.style.left = `${clamp(x, 26, 270)}px`; val.textContent = `${Math.round(c)} cm`; k < 1 ? requestAnimationFrame(step) : ok(); }; requestAnimationFrame(step); });
+    val.textContent = r.cm > r.prev && r.prev ? `${r.cm} cm, recorde!` : `${r.cm} cm`; pop(val, 200, 0.8).onfinish = null; val.style.left = `${clamp(X(r.cm), val.offsetWidth / 2, 304 - val.offsetWidth / 2)}px`;
+    for (let i = 0; i < 3; i++) {
+      if (!fresh[i]) continue;
+      const row = rows[i], s = row.querySelector('.st'); row.classList.add('feita'); s.src = art('e_star_on');
+      s.animate([{ transform: 'scale(4) rotate(-60deg)', opacity: 0 }, { transform: 'scale(.8)', opacity: 1, offset: 0.6 }, { transform: 'scale(1.25)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: still ? 1 : 420, easing: 'ease-in' });
+      await wait(260); const [x, y] = place(s); sparks(x, y, 12); await wait(200);
+    }
+    d.style.visibility = ''; if (!still) pop(d, 260, 0.7);
+  })();
+}
+
+// ---------------------------------------------------------------- de volta ao mapa: as estrelas contam e o canto abre
+
+async function back(r) {
+  if (!r || !r.won) { if (maybeVisit()) await arrive(); save(); return; }
+  busy = true;
+  const n = nodes[r.id], before = r.had;
+  st.stars[r.id] = before; if (r.first) st.count[r.id] = 0; const pearl = st.pearl[r.id]; if (r.shiny) delete st.pearl[r.id];
+  paint(); st.stars[r.id] = r.now; if (r.first) st.count[r.id] = 1; if (r.shiny) st.pearl[r.id] = pearl;
+  const y = clamp(n.y - H * 0.38, 0, ENTRE - H); await scrollTo(y, 420);
+  if (r.first) { n.e.classList.remove('sombra'); sparks(n.x, n.y - scroller.scrollTop, 14, ['#fff', '#bdf0ff', '#ffe27a']); if (!still) n.img.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 480 }); await wait(420); }
+  for (let i = 0; i < 3; i++) if (r.now[i] && !before[i]) {
+    const p = n.pips.children[i]; p.src = art('e_star_on'); pop(p, 260); const at = place(p);
+    fly('e_star_on', at, place(bar.star), 34, 700).then(() => { bump(bar.star); });
+    await wait(260);
+  }
+  await wait(500); paint();
+  const p = P.places[st.open + 1];
+  if (p && total() >= p.need) await openGate(p);
+  else if (!p && total() >= TOTAL && !st.crown) await crown();
+  if (maybeVisit()) await arrive();
+  save(); busy = false;
+}
+const bump = (e) => e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.4) rotate(-10deg)' }, { transform: 'scale(1)' }], { duration: 300 });
+async function openGate(p) {
+  const g = gates.shift(); await wait(350);
+  await scrollTo(g.y - H * 0.4, 800);
+  const chest = g.b.querySelector('.bau'), at = place(chest);
+  bump(g.b.querySelector('.conta')); await wait(320);
+  const big = el('div', '', root, `<img src="${art('e_chest_closed')}" alt="" style="width:112px">`, { position: 'absolute', left: `${at[0] - 56}px`, top: `${at[1] - 56}px`, zIndex: 40, width: '112px' });
+  chest.style.visibility = 'hidden';
+  const cx = 180 - at[0], cy = H * 0.3 - at[1];
+  g.e.classList.add('aberta'); g.dark.classList.add('some'); sparks(180, H * 0.44, 16, ['#fff', '#bdf0ff', '#8ee06a'], root, 130);
+  await big.animate([{ transform: 'scale(.4)' }, { transform: `translate(${cx}px,${cy}px) scale(1.15)` }], { duration: still ? 1 : 620, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' }).finished;
+  await big.animate([0, -9, 9, -9, 9, 0].map((q) => ({ transform: `translate(${cx}px,${cy}px) scale(1.15) rotate(${q}deg)` })), { duration: still ? 1 : 520 }).finished;
+  big.firstElementChild.src = art('e_chest_open'); const mid = [180, H * 0.3]; sparks(mid[0], mid[1], 20, undefined, root, 120);
+  st.open++; st.coins += p.coins; save();
+  const gift = el('div', 'contorno', root, `<img src="${art('e_coin')}" alt="" style="width:40px;display:inline-block;vertical-align:-9px"> +${p.coins} &nbsp;<img src="${art(p.gift.icon)}" alt="" style="height:44px;display:inline-block;vertical-align:-12px"> ${p.gift.n > 1 ? `+${p.gift.n}` : p.gift.name}`, { position: 'absolute', left: 0, right: 0, textAlign: 'center', top: `${mid[1] + 66}px`, fontSize: '27px', fontWeight: 700, zIndex: 41 });
+  pop(gift, 420); for (let i = 0; i < 6; i++) { fly('e_coin', mid, place(bar.querySelector('.moedas img')), 26, 700 + i * 60); await wait(70); }
+  await wait(900); bar.querySelector('.moedas span').textContent = st.coins; await wait(500);
+  for (const q of [gift, big]) q.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).onfinish = () => q.remove();
+  const next = P.fish.filter((f) => f.place === st.open);
+  await scrollTo((next[0].at[1] + next[next.length - 1].at[1]) / 2 - H * 0.42, 900);
+  for (const f of next) { const n = nodes[f.id]; n.paint(); const y = n.y - scroller.scrollTop; sparks(n.x, y, 10, ['#fff', '#bdf0ff']); if (!still) n.img.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.2)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 460 }); await wait(280); }
+  g.e.remove(); g.dark.remove(); paint();
+  hint(next.length > 1 ? `${next.length} peixes novos!` : 'Um peixe raro!', 'bubbles');
+}
+async function crown() {
+  st.crown = true; st.coins += P.crown.coins; save(); await wait(300);
+  const t = el('div', '', root, '', { position: 'absolute', inset: 0, zIndex: 40, display: 'grid', placeItems: 'center', alignContent: 'center' });
+  pic('e_rays', t, { position: 'absolute', width: '460px', animation: 'gira 24s linear infinite', opacity: 0.8 }); const c = pic('e_trophy', t, { width: '150px', position: 'relative' });
+  el('div', 'contorno', t, 'Mestre do Raso!', { position: 'relative', fontSize: '36px', fontWeight: 700, margin: '8px 0' });
+  el('div', 'contorno', t, `<img src="${art('e_coin')}" alt="" style="width:36px;display:inline-block;vertical-align:-9px"> +${P.crown.coins} &nbsp;<img src="${art(P.crown.float)}" alt="" style="height:52px;display:inline-block;vertical-align:-16px"> ${P.crown.name}`, { position: 'relative', fontSize: '21px' });
+  pop(c, 600); for (let i = 0; i < 4; i++) { sparks(rnd(70, 290), rnd(H * 0.25, H * 0.6), 16, ['#ffe27a', '#ff9dab', '#9be15a', '#8edcff'], root, 100); await wait(420); }
+  await wait(900); t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => t.remove(); paint();
+}
+async function arrive() {
+  visitNode(); const n = nodes.visit; await scrollTo(n.cy - H * 0.42, 700);
+  if (!still) n.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+  sparks(n.x, n.y - scroller.scrollTop, 14); hint('Um raro apareceu!', 'e_rare_3');
+}
+
+// ---------------------------------------------------------------- entrar e sair
+
+const tests = document.createElement('div'); tests.id = 'provas'; document.body.appendChild(tests);
+function testBar() {
+  tests.textContent = '';
+  const b = (t, on, fn) => { const q = el('button', '', tests); q.type = 'button'; q.textContent = t; if (on !== null) q.setAttribute('aria-pressed', String(on)); q.addEventListener('click', fn); };
+  b('Teste: pular a pescaria', st.skip, () => { st.skip = !st.skip; save(); testBar(); });
+  b(night() ? 'Noite' : 'Dia', night(), () => { st.night = night() ? 'nao' : 'sim'; save(); testBar(); });
+  b('Recomeçar', null, () => { if (busy) return; st = Object.assign(novo(), { skip: st.skip }); save(); build(); scroller.scrollTop = 0; hand(true); testBar(); });
+}
+function show(on) {
+  root.hidden = !on; tests.hidden = !on; api.aberto = on;
+  if (on) { fit(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(move); visitNode(); paint(); } else cancelAnimationFrame(raf);
+}
+const api = self.Estrelas = {
+  aberto: false, fim,
+  voltou() { if (!api.aberto && api.on) { paintShiny('', false); show(true); save(); } },
+  get st() { return st; }, finish, tapFish, cast, get busy() { return busy; }, set run(v) { run = v; },
+};
+addEventListener('resize', () => requestAnimationFrame(fit));
+api.on = true; build(); show(true); testBar(); if (!total()) hand(true);
+}

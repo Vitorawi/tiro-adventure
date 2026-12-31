@@ -130,7 +130,7 @@ static func plan(opts: Dictionary) -> Dictionary:
 		var late: Array[Dictionary] = []
 		while picks.size() > limit:
 			late.push_front(picks.pop_back())
-		var pool := _pool(band, hour, piece)
+		var pool := _pool(band, hour, piece, opts.get("closed", []))
 		var luck := wait if band == target else 0
 		var taken: Array[String] = []
 		for row: Dictionary in picks:
@@ -226,11 +226,12 @@ static func _bubble_prize(rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## Peixes de um fundo que aparecem nesta hora (o vaga-lume traz os da noite a qualquer hora).
-static func _pool(band: String, hour: String, piece: String) -> Array:
+## `closed`: peixes de um canto que as estrelas ainda não abriram.
+static func _pool(band: String, hour: String, piece: String, closed: Array = []) -> Array:
 	var list: Array = []
 	for id: String in catalog().fish:
 		var def: Dictionary = catalog().fish[id]
-		if str(def.get("zone", "")) != band or bool(def.get("secret", false)):
+		if str(def.get("zone", "")) != band or bool(def.get("secret", false)) or id in closed:
 			continue
 		var when := str(def.get("hour", "any"))
 		var fits := not ((when == "night" and hour != "night" and piece != "glow") or (when == "morning" and hour != "morning"))

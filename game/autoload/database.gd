@@ -227,6 +227,7 @@ func fishing_problems() -> Array[String]:
 			problems.append("fishing: níveis fora de ordem")
 		last_xp = int(xp_needed)
 	_lake_problems(problems)
+	problems.append_array(LakeStars.problems(fishing))
 	var source: String = str(fishing.get("moment_first", {}).get("source", ""))
 	if source != "" and not growth.get("moments", {}).get("sources", {}).has(source):
 		problems.append("fishing: fonte de momento inexistente " + source)

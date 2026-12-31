@@ -2062,6 +2062,7 @@ func _sync_path_stats() -> void:
 	progress.stats["path_stage"] = yard_stage_reached()
 	progress.stats["path_stars"] = yard_stars_total()
 	progress.stats["path_gate"] = yard_gates_open()
+	progress.stats["lake_stars"] = lake_star_total()
 
 
 ## Atalho DEV: anda no caminho de verdade até o contador valer `target` (2 estrelas em cada fase).
@@ -10104,6 +10105,8 @@ func cancel_fishing() -> String:
 		return ""
 	if bool(c.get("spent", false)):
 		inventory.add(str(c.bait), 1)
+	if bool(c.get("shiny", false)):
+		fishing.shiny["visit"] = str(c.fish)  # saiu sem brigar até o fim: o raro continua por ali
 	fishing.cast = {}
 	_changed()
 	return ""
@@ -10120,6 +10123,8 @@ func _settle_fishing_on_load() -> void:
 					if bool(c.get("spent", false)):
 						inventory.add(str(c.bait), 1)
 						c["spent"] = false
+					if bool(c.get("shiny", false)):
+						fishing.shiny["visit"] = str(c.fish)
 					c["state"] = "interrupted"
 			"interrupted":
 				pass
@@ -10337,8 +10342,8 @@ func _lake_legend(rng: RandomNumberGenerator) -> String:
 
 ## Começa uma pescaria: devolve o plano da lagoa ({} = ver `lake_cast_error`). NÃO gasta a isca. A lagoa tem peixe nos
 ## três fundos, então trocar a isca no meio é só `LakeFishing.Run.set_bait` (menos a minhoca gorda, que pede outro plano).
-## `piece` = ajuda desta pescaria ("" = nenhuma) e fica escolhida.
-func start_lake_cast(piece: String = "") -> Dictionary:
+## `piece` = ajuda desta pescaria ("" = nenhuma) e fica escolhida. `target` = o peixe tocado no mapa das estrelas: vem com certeza.
+func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 	if lake_cast_error(piece) != "":
 		return {}
 	fishing.piece = piece
@@ -10348,13 +10353,16 @@ func start_lake_cast(piece: String = "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:opts" % seed_value)
 	var wants := _lake_wants()
+	if target != "" and lake_fish_open(target):
+		(wants.ids as Array).erase(target)
+		(wants.ids as Array).push_front(target)
 	var chest: Dictionary = Database.fishing.get("chest", {})
 	var rods: Dictionary = Database.fishing.rods
 	var plan := LakeFishing.plan({
 		"level": fishing_level(), "seed": seed_value, "rod": rod, "bait": fishing.bait, "piece": piece,
 		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
 		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
-		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait,
+		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait, "closed": _lake_closed(),
 		"chest_ok": fishing.tutorial.done and int(rods[rod].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
 	plan["n"] = fishing.seq - 1
@@ -10362,6 +10370,11 @@ func start_lake_cast(piece: String = "") -> Dictionary:
 		fishing.rare_wait = 0 if bool(plan.rare) else fishing.rare_wait + 1  # sorte que acumula
 	if fishing.tutorial.done and tiro_animated():
 		_add_animated_bubble(plan)
+	if target != "" and target == lake_visit():
+		for row: Dictionary in plan.fish:
+			if str(row.id) == target and bool(row.keep):
+				row["shiny"] = true
+				break
 	_lake = {"plan": plan}
 	_changed()
 	return plan
@@ -10410,6 +10423,9 @@ func lake_hook(i: int) -> String:
 	var c := {"lake": true, "seed": int(plan.seed), "n": int(plan.n), "bait": bait, "rod": str(plan.rod), "fish": id,
 			"state": "fighting", "spent": false, "chest": false, "at": now(), "i": i}
 	fishing.cast = c
+	if bool(row.get("shiny", false)):
+		c["shiny"] = true
+		fishing.shiny["visit"] = ""  # o raro só dá uma chance
 	var keep := float(Database.fishing.baits.get(bait, {}).get("keep_chance", 0.0))
 	if fishing.tutorial.done and (keep <= 0.0 or _fishing_rng("keep").randf() >= keep):
 		inventory.remove(bait, 1)
@@ -10457,7 +10473,9 @@ func lake_finish(report: Dictionary = {}, live: LakeFishing.Run = null) -> Dicti
 			"knots_lost": int(data.knots_lost), "first": false, "record": false, "previous_cm": 0.0, "xp": 0,
 			"level": fishing_level(), "level_up": false, "streak": fishing.streak, "bubbles": (data.bubbles as Array).size(),
 			"items": {}, "chest": {}, "coins": 0, "full": "", "reason": str(data.reason), "why": str(data.why), "help": lake_help_for(run), "piece": run.piece,
-			"challenge": {}, "almanac": [], "new_floats": []}
+			"challenge": {}, "almanac": [], "new_floats": [],
+			"quick": bool(data.perfect_hook), "calm": run.lake.scares == 0 and run.lake.spat == 0, "night": str(plan.hour) == "night",
+			"shiny": bool(c.get("shiny", false)), "stars": [], "new_stars": [], "visit": ""}
 	_lake_bubbles(c, data, out)
 	for miss in run.lake.spat:
 		_count("fish_miss")
@@ -10535,6 +10553,7 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 		var bait := str(c.bait)
 		fishing.known[id] = maxi(fish_known(id), 3 if bool(out.perfect) else 2)
 		fishing.streak += 1
+		var stars_before := lake_fish_stars(id)
 		var info := _deliver_fish(id, size, bool(out.perfect), bait)
 		out.first = info.first
 		out.previous_cm = info.previous_cm
@@ -10545,8 +10564,10 @@ func _lake_deliver(out: Dictionary) -> Dictionary:
 			_count("fish_piece")
 		_lake_challenge(out)
 		_lake_almanac(out)
+		_note_lake_stars(out, stars_before)
 		if not fishing.tutorial.done:
 			finish_fishing_tutorial()
+	out["visit"] = _roll_lake_visit()
 	out.streak = fishing.streak
 	out.level = fishing_level()
 	out.level_up = out.level > level_before
@@ -10712,6 +10733,192 @@ func _lake_almanac(out: Dictionary) -> void:
 		if bool(_grant_automatic("almanac:" + band, {"coins": prize}).paid):
 			out.coins += prize
 			out.almanac.append(band)
+
+
+# --- Estrelas da pesca (docs/plans/pesca_estrelas/README.md) ---
+
+## As três estrelas de um peixe. O que os recordes já provam (pegou, tamanho, linha inteira) vale para saves antigos.
+func lake_fish_stars(id: String) -> Array[int]:
+	var saved: Array = fishing.stars.get(id, [0, 0, 0])
+	var record := fishing.record(id)
+	var out: Array[int] = []
+	var goals := LakeStars.goals(id)
+	for i in goals.size():
+		var on := int(saved[i]) > 0
+		if not on and int(record.get("count", 0)) > 0:
+			match str(goals[i][0]):
+				"catch":
+					on = true
+				"cm":
+					on = float(record.get("best_cm", 0.0)) >= float(goals[i][1])
+				"knots":
+					on = int(record.get("perfects", 0)) > 0
+		out.append(int(on))
+	return out
+
+
+## Estrelas de um fundo ("raso", "meio", "fundo") ou de todos ("").
+func lake_star_total(band: String = "") -> int:
+	var sum := 0
+	for one: Dictionary in LakeStars.places():
+		if band == "" or str(one.band) == band:
+			for id: String in one.fish:
+				for star in lake_fish_stars(id):
+					sum += star
+	return sum
+
+
+func lake_place_error(id: String) -> String:
+	var one := LakeStars.place(id)
+	if one.is_empty():
+		return "Esse canto não existe"
+	if one.has("rod") and not fishing.has_rod(str(one.rod)):
+		return "Precisa de uma vara melhor"
+	if int(one.need) <= 0 or fishing.places.has(id):
+		return ""
+	var left := int(one.need) - lake_star_total(str(one.band))
+	if left > 0:
+		return "Falta só 1 estrela" if left == 1 else "Faltam %d estrelas" % left
+	return "Abra o baú"
+
+
+func lake_place_open(id: String) -> bool:
+	return lake_place_error(id) == ""
+
+
+## O peixe pode ser procurado? O canto dele está aberto ou ele já foi pego antes de as estrelas existirem.
+func lake_fish_open(id: String) -> bool:
+	var one := LakeStars.place_of(id)
+	return not one.is_empty() and (not LakeStars.active() or lake_place_open(str(one.id)) or fish_known(id) >= 2)
+
+
+## Peixes que ficam fora da água até as estrelas abrirem o canto deles. Os do Meio e do Fundo não entram: quem os guarda é
+## a vara (a isca não chega lá), e na tela eles seguem como vultos.
+func _lake_closed() -> Array[String]:
+	var out: Array[String] = []
+	if LakeStars.active():
+		for one: Dictionary in LakeStars.places():
+			if one.has("rod"):
+				continue
+			for id: String in one.fish:
+				if not lake_fish_open(id):
+					out.append(id)
+	return out
+
+
+## Canto que já tem as estrelas e espera o toque no baú ("" = nenhum).
+func lake_place_ready() -> String:
+	for one: Dictionary in LakeStars.places():
+		if int(one.need) > 0 and lake_place_error(str(one.id)) == "Abra o baú":
+			return str(one.id)
+	return ""
+
+
+## Abre o canto e paga o baú uma vez. Devolve {} se ainda não dá, ou {coins, items, piece, fish (os peixes novos)}.
+func open_lake_place(id: String) -> Dictionary:
+	if lake_place_ready() != id or id == "":
+		return {}
+	var one := LakeStars.place(id)
+	var rewards: Dictionary = (one.get("rewards", {}) as Dictionary).duplicate(true)
+	fishing.places.append(id)
+	_grant_automatic("lake_place:" + id, rewards)
+	var piece := str(one.get("piece", ""))
+	if piece != "" and not give_piece(piece):
+		piece = ""  # já tinha comprado essa ajuda
+	_count("lake_place:" + id)
+	_changed()
+	return {"coins": int(rewards.get("coins", 0)), "items": rewards.get("items", {}), "piece": piece, "fish": (one.fish as Array).duplicate()}
+
+
+## O mapa das estrelas de um fundo, só para ler: {stars, need, total, ready, visit, crown,
+## places: [{id, name, need, open, error, fish: [{id, known, open, best_cm, shiny, stars, goals: [{kind, text, on}]}]}]}
+func lake_star_map(band: String = "raso") -> Dictionary:
+	var out := {"stars": lake_star_total(band), "need": 0, "total": 0, "ready": lake_place_ready(), "visit": lake_visit(),
+			"crown": economy.granted.has("lake_crown:" + band), "places": []}
+	for one: Dictionary in LakeStars.places():
+		if str(one.band) != band:
+			continue
+		var error := lake_place_error(str(one.id))
+		var rows: Array = []
+		for id: String in one.fish:
+			var on := lake_fish_stars(id)
+			var goals: Array = []
+			for i in LakeStars.goals(id).size():
+				var goal: Array = LakeStars.goals(id)[i]
+				goals.append({"kind": str(goal[0]), "text": LakeStars.goal_text(goal), "on": on[i] > 0})
+			rows.append({"id": id, "known": fish_known(id), "open": lake_fish_open(id), "best_cm": float(fishing.record(id).get("best_cm", 0.0)),
+					"shiny": int(fishing.shiny.get("caught", {}).get(id, 0)), "stars": on, "goals": goals})
+			out.total += LakeStars.PER_FISH
+		if error != "" and out.need == 0:
+			out.need = int(one.need)
+		out.places.append({"id": str(one.id), "name": str(one.name), "need": int(one.need), "open": error == "", "error": error, "fish": rows})
+	if out.need == 0:
+		out.need = out.total
+	return out
+
+
+## Acende as estrelas desta pescaria: `out.stars` (como ficou) e `out.new_stars` (as que acenderam agora).
+func _note_lake_stars(out: Dictionary, before: Array[int]) -> void:
+	var id := str(out.fish)
+	if LakeStars.goals(id).is_empty():
+		return
+	var after := before.duplicate()
+	var fresh: Array[int] = []
+	var earned := LakeStars.earned(id, out)
+	for i in earned.size():
+		if earned[i] and before[i] == 0:
+			after[i] = 1
+			fresh.append(i)
+	fishing.stars[id] = after
+	out["stars"] = after
+	out["new_stars"] = fresh
+	if bool(out.get("shiny", false)):
+		var caught: Dictionary = fishing.shiny.get_or_add("caught", {})
+		caught[id] = int(caught.get(id, 0)) + 1
+		var prize := int(LakeStars.data().shiny.coins)
+		coins += prize
+		out.coins += prize
+		_count("fish_shiny")
+	var band := str(LakeStars.place_of(id).band)
+	var total := 0
+	for one: Dictionary in LakeStars.places():
+		if str(one.band) == band:
+			total += LakeStars.PER_FISH * (one.fish as Array).size()
+	if LakeStars.active() and lake_star_total(band) >= total:
+		var crown: Dictionary = LakeStars.data().crown
+		if bool(_grant_automatic("lake_crown:" + band, crown).paid):
+			out.coins += int(crown.get("coins", 0))
+			out["crown"] = band
+
+
+## O peixe raro que está passando agora ("" = nenhum).
+func lake_visit() -> String:
+	return str(fishing.shiny.get("visit", "")) if LakeStars.active() else ""
+
+
+## Depois de cada pescaria um raro pode aparecer: sempre de um peixe já conhecido e de canto aberto. A sorte acumula.
+func _roll_lake_visit() -> String:
+	var rules: Dictionary = LakeStars.data().shiny
+	if not LakeStars.active() or lake_visit() != "" or not lake_place_open(str(rules.from_place)):
+		return ""
+	var caught: Dictionary = fishing.shiny.get("caught", {})
+	var pool: Array[String] = []
+	for one: Dictionary in LakeStars.places():
+		for id: String in one.fish:
+			if fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
+				pool.append(id)
+	if pool.is_empty():
+		return ""
+	var luck := int(fishing.shiny.get("luck", 0)) + 1
+	fishing.shiny["luck"] = luck
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("shiny:%d:%d" % [growth.taste_seed, fishing.seq])
+	var comes := luck >= int(rules.first) if caught.is_empty() else rng.randf() < float(rules.chance) or luck >= int(rules.limit)
+	if not comes:
+		return ""
+	fishing.shiny["luck"] = 0
+	fishing.shiny["visit"] = pool[rng.randi_range(0, pool.size() - 1)]
+	return str(fishing.shiny.visit)
 
 
 # --- Desafio do dia ---
