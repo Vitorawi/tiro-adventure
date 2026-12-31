@@ -3,7 +3,7 @@ extends "res://tests/yard_ball_test.gd"
 
 
 func _parts() -> Array[Callable]:
-	return [_smaller, _gold, _double, _preview_hard, _replay_hard]
+	return [_smaller, _worth, _gold, _double, _preview_hard, _replay_hard]
 
 
 func _smaller() -> void:
@@ -24,6 +24,19 @@ func _smaller() -> void:
 		check(is_equal_approx(float(low.lo), float(bear.h) + float(b[1]) * size) and is_equal_approx(float(low.hi) - float(low.lo), (float(b[2]) - float(b[1])) * size)
 				and is_equal_approx(float(low.half), float(b[0]) * size), "nível %d: o urso encolhe com o pé no chão" % level)
 		check(is_equal_approx(float(high.half), float(run.d.bodies.balloon[0]) * size), "nível %d: o balão encolhe" % level)
+
+
+## Nas fases de objetivo, longe vale mais; no trampolim cada quique vale 1 e o resto não conta.
+func _worth() -> void:
+	for pair: Array in [[1, "balloon"], [1, "party"], [2, "duck"], [2, "ducks"], [4, "bear"], [5, "train"], [5, "loco"]]:
+		var got: Array = [1, 2, 3].map(func(lane: int) -> int: return motor.call("worth", pair[0], pair[1], lane))
+		check(got == [1, 2, 3], "nível %d: %s vale mais longe %s" % [pair[0], pair[1], got])
+	check(motor.call("worth", 2, "bear", 3) == 0 and motor.call("worth", 3, "bear", 3) == 0 and motor.call("worth", 7, "duck", 3) == 0, "o que não é da fase não conta")
+	var run: Object = motor.call("new_run", motor.call("plan", 2, 5, {}))
+	run.wish = {"kind": "duck", "need": 40, "have": 0, "done": false, "points": 0, "goal": true}
+	for lane in [1, 3]:
+		run._count_wish("duck", {"lane": lane})
+	check(run.value() == 4, "perto 1 e longe 3 somam 4: %d" % run.value())
 
 
 func _gold() -> void:

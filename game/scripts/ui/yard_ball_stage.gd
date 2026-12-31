@@ -2043,6 +2043,8 @@ func _paint_aim(node: Node2D) -> void:
 		if legs.size() > 1 and (bounced or _preview_share() >= 1.0):
 			var last: Vector3 = legs[-1].to
 			_ring_at(node, last, CORAL if bad != null else GOLD if bounced else Color(1, 1, 1, 0.9))
+	if touch and bad == null:
+		_worth_tag(node)
 	if bad != null:
 		for pass_n: Array in [[Color.WHITE, 14.0], [DOT_EDGE, 11.0], [CORAL, 6.5]]:
 			node.draw_line(cross + Vector2(-12, -12), cross + Vector2(12, 12), pass_n[0], pass_n[1], true)
@@ -2061,6 +2063,25 @@ func _paint_aim(node: Node2D) -> void:
 						Color("8a5a10", 0.7), 8.0 * s, true)
 				node.draw_polyline(PackedVector2Array([Vector2(at.x - 13.0 * s, y + 9.0 * s), Vector2(at.x, y), Vector2(at.x + 13.0 * s, y + 9.0 * s)]),
 						Color("ffe25a"), 4.5 * s, true)
+
+
+## Na fase com objetivo, a mira já diz quanto vale acertar ali.
+func _worth_tag(node: Node2D) -> void:
+	for o: Dictionary in run.objects:
+		if int(o.id) != int(_path.target):
+			continue
+		var worth := YardBall.worth(run.level, str(o.kind), int(o.lane))
+		if worth <= 0:
+			return
+		var font := load(HomeUi.FONT) as Font
+		var px := 22 + 4 * worth
+		var text := "+%d" % worth
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var at := project(float(_path.end_x), float(_path.end_z), float(_path.end_h)) + Vector2(24.0, -12.0)
+		at.x = minf(at.x, 352.0 - wide)
+		node.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 8, Color("6b3a12"))
+		node.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("ffd84a"))
+		return
 
 
 ## Anel redondo em volta de onde a bolinha vai encostar (o mesmo centro em que ela é desenhada).

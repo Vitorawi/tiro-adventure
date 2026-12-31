@@ -894,7 +894,7 @@ func _progression() -> void:
 			round_data = state.call("start_yard_round", "ball")
 			run = bot.call("run_match", round_data.plan, skill, 11 + n)
 			result = state.call("yard_ball_finish", int(round_data.id), run.call("report"))
-			var expected := 60 if result.paws == 3 else (100 if result.paws == 2 or run.hits >= 5 else 0)   # uma estrela já enche a barra
+			var expected := 60 if result.paws == 3 else (100 if result.paws == 2 or result.paws == 1 and run.hits >= 5 else 0)   # uma estrela já enche a barra
 			check(result.xp_gain == expected and result.level_up == (40 + expected >= 100) and state.call("yard_ball_level") == (6 if result.level_up else 5), "xp %s paws %d acertos %d: %d" % [skill, result.paws, run.hits, result.xp_gain])
 			check(result.missing == 0 if result.paws == 3 else result.missing > 0, "pontos que faltaram")
 	# Bolinhas derivadas do nível, dos selos e do mestre; save antigo com nível já vale.

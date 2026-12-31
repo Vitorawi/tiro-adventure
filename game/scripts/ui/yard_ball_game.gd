@@ -440,14 +440,16 @@ func _layout() -> void:
 
 func _show_banner() -> void:
 	var level := run.level
-	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % level if _goal == null else str(YardBall.goal(level).name)
-	var news := _banner.find_child("BannerNews", true, false) as Label
-	news.text = str(YardBall.level_cfg(level).text) if _goal == null else str(YardBall.goal(level).todo) + "!"
+	if _goal != null:
+		YardGoal.fill_banner(_banner, "ball", level)
+	else:
+		(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % level
+		(_banner.find_child("BannerNews", true, false) as Label).text = str(YardBall.level_cfg(level).text)
 	_banner.show()
 	_banner.reset_size()
-	_banner.position = Vector2((size.x - _banner.size.x) * 0.5, Hud.ROW1_TOP + 130.0 * _k_ui())
+	_banner.position = Vector2((size.x - _banner.size.x) * 0.5, Hud.ROW1_TOP + (130.0 if _goal == null else 84.0) * _k_ui())
 	_banner.pivot_offset = _banner.size * 0.5
-	_banner_left = BANNER_TIME
+	_banner_left = BANNER_TIME if _goal == null else YardGoal.intro_time("ball", level)
 	if not Motion.reduced and not manual:
 		_banner.scale = Vector2(0.7, 0.7)
 		_banner.create_tween().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -854,14 +856,15 @@ func _handle(events: Array[Dictionary]) -> void:
 					_world.call("kick_ball", int(event.get("id", -1)))
 				_world.call("particle", at + Vector2(0, -20.0 * s), burst, Color.WHITE, (74.0 + 20.0 * bounces) * s, Vector2.ZERO, 0.2)
 				# Número e multiplicador numa palavra só: nunca um cobre o outro.
-				var made := str(event.get("kind", ""))
-				var counts: Variant = _goal != null and (bounces > 0 if str(YardBall.goal(run.level).kind) == "bonus"
-						else {"party": "balloon", "ducks": "duck", "loco": "train"}.get(made, made) == str(YardBall.goal(run.level).kind))
+				var worth := int(event.get("worth", 0))
+				if _goal != null and bounces > 0 and str(YardBall.goal(run.level).kind) == "bonus":
+					worth = 1
+				var counts := worth > 0
 				# Na fase com objetivo o número é a conta dela: o que não conta só faz festa.
-				var words := "+%d" % points if _goal == null else ("+1" if counts else "")   # o ×2 do trampolim sai escrito por cima
+				var words := "+%d" % points if _goal == null else ("+%d" % worth if counts else "")   # o ×2 do trampolim sai escrito por cima
 				var golden := bool(event.get("gold", false))
 				if words != "":
-					_world.call("popup", at + Vector2(0, -34.0 * s), words, 38 if golden or counts else 24 + 7 * bounces,
+					_world.call("popup", at + Vector2(0, -34.0 * s), words, 28 + 8 * worth if counts else 38 if golden else 24 + 7 * bounces,
 							Color("ffd84a") if bounces > 0 or golden or counts else Color.WHITE)
 				if golden:
 					_world.call("gold_burst", at, 56.0 * s + 14.0)

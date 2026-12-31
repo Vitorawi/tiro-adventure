@@ -258,3 +258,103 @@ static func opened(number: int) -> Control:
 	center.name = "PhaseOpen"
 	center.add_child(FrameCard.pill("Fase %d aberta!" % number, star(true), "ok", "PhaseOpenPill", Callable(), 16))
 	return center
+
+
+## O aviso do começo da fase: o que fazer, quanto vale e o que cada estrela pede. Some com um toque.
+class Intro extends VBoxContainer:
+	const WIDE := 252.0
+	var _icons: Array[Control] = []
+	var _tap: Label
+	var _time := 0.0
+
+	func _init(game: String, level: int) -> void:
+		var goal := YardGoal.of(game, level)
+		name = "PhaseIntro"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		alignment = BoxContainer.ALIGNMENT_CENTER
+		custom_minimum_size.x = WIDE
+		add_theme_constant_override("separation", 4)
+		_line("IntroPhase", "Fase %d" % YardGoal.phase(game, level), 15, Color("a06a35"))
+		_line("BannerLevel", str(goal.name), 24, Palette.WOOD_INK)
+		var worths: Array = []
+		if game == "ball" and str(goal.kind) != "bonus":
+			for lane: Variant in goal.get("lanes", [1, 2, 3]):
+				worths.append([int(lane), YardBall.worth(level, str(goal.kind), int(lane))])
+		if worths.is_empty():
+			var stand := Control.new()
+			stand.custom_minimum_size = Vector2(WIDE, 74)
+			var picture := YardGoal.icon(game, goal, 70.0)
+			picture.position = Vector2(WIDE * 0.5 - 35.0, 2)
+			picture.pivot_offset = Vector2(35, 62)
+			stand.add_child(picture)
+			_icons.append(picture)
+			add_child(stand)
+		else:
+			add_child(_worth_row(game, goal, worths))
+		_line("BannerNews", str(goal.how), 17, Palette.WOOD_INK)
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 3
+		add_child(gap)
+		var track := Track.new(goal.need, 28.0)
+		track.name = "IntroTrack"
+		track.numbers = true
+		track.custom_minimum_size = Vector2(212, 46)
+		track.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		track.put(float(goal.need[2]))
+		add_child(track)
+		_tap = _line("IntroTap", "Toque para começar", 15, Color("4f8a1c"))
+
+	func _line(id: String, text: String, px: int, color: Color) -> Label:
+		var label := StepCardUi.wood(text, px, color)
+		label.name = id
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = WIDE
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(label)
+		return label
+
+	## Perto grande e "+1", longe pequeno e "+3": o mesmo desenho que a pessoa vai ver no campo.
+	func _worth_row(game: String, goal: Dictionary, worths: Array) -> Control:
+		var row := Control.new()
+		row.name = "IntroWorth"
+		row.custom_minimum_size = Vector2(WIDE, 84)
+		var step := 78.0
+		var left := WIDE * 0.5 - step * (worths.size() - 1) * 0.5
+		for i in worths.size():
+			var px: float = [58.0, 46.0, 35.0][int(worths[i][0]) - 1]
+			var picture := YardGoal.icon(game, goal, px)
+			picture.position = Vector2(left + step * i - px * 0.5, 58.0 - px)
+			row.add_child(picture)
+			var far := i == worths.size() - 1
+			var tag := StepCardUi.wood("+%d" % int(worths[i][1]), 24 if far else 18, Color("c8730a") if far else Palette.WOOD_INK)
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tag.position = Vector2(left + step * i - 30.0, 56.0 if not far else 53.0)
+			tag.size = Vector2(60, 28)
+			row.add_child(tag)
+			picture.pivot_offset = Vector2(px * 0.5, px)
+			_icons.append(picture)
+		return row
+
+	func _process(delta: float) -> void:
+		if Motion.reduced or not is_visible_in_tree():
+			return
+		_time += delta
+		for i in _icons.size():
+			var hop := maxf(0.0, sin(_time * 4.2 - i * 0.9))
+			_icons[i].scale = Vector2(1.04 - 0.1 * hop, 0.96 + 0.13 * hop)
+		_tap.modulate.a = 0.8 + 0.2 * sin(_time * 4.0)
+
+
+## Quanto o aviso espera sozinho: com calma na primeira vez, curtinho para quem já ganhou estrela ali.
+static func intro_time(game: String, level: int) -> float:
+	var stars: Dictionary = GameState.week.play.get("path_stars", {})
+	return 9.0 if int(stars.get("%s:%d" % [game, level], 0)) == 0 else 3.5
+
+
+## Põe o aviso da fase dentro da faixa do jogo (uma vez por partida).
+static func fill_banner(banner: PanelContainer, game: String, level: int) -> void:
+	for child: Node in banner.get_children():
+		banner.remove_child(child)
+		child.queue_free()
+	banner.add_child(Intro.new(game, level))

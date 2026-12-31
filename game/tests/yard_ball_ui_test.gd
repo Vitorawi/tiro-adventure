@@ -245,6 +245,9 @@ func _start_choice() -> void:
 	await _click(box.find_child("StartPlay", true, false) as Control)
 	await create_timer(0.6).timeout
 	check(str(game.get("state")) == "banner" and is_zero_approx(float(game.get("_lift"))), "Jogar começa a partida")
+	var intro := game.find_child("PhaseIntro", true, false) as Control
+	check(intro != null and (intro.find_child("IntroWorth", true, false) != null or int(game.get("run").level) == 3), "o aviso explica a fase")
+	check(intro != null and intro.find_child("IntroTap", true, false) != null and is_zero_approx(float(game.get("run").time)), "e o tempo espera")
 	check((state.call("ball_skins") as Array).all(func(skin: Dictionary) -> bool: return not bool(skin.new)), "e as novas ficam vistas")
 	game.call("cancel")
 	await frames(4)
@@ -288,7 +291,7 @@ func _match_and_again() -> void:
 	var game := _game()
 	if game == null:
 		return
-	_advance(game, 2.0)
+	_advance(game, 10.0)
 	var run: RefCounted = game.get("run")
 	check(str(game.get("state")) == "play", "a faixa do nível some e o jogo anda")
 	# Os 130 u de puxada cabem para baixo da bolinha, com 12 u de folga da borda.
@@ -386,7 +389,7 @@ func _exits() -> void:
 	var game := _game()
 	if game == null:
 		return
-	_advance(game, 2.0)
+	_advance(game, 10.0)
 	var time := float(game.get("run").time)
 	await _click(game.find_child("YardExit", true, false) as Control)
 	check(game.find_child("BallConfirm", true, false) != null, "o X pergunta antes")

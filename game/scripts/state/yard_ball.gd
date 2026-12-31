@@ -90,6 +90,15 @@ static func paws_of(run: Run) -> int:
 	return need.filter(func(cut: Variant) -> bool: return have >= int(cut)).size()
 
 
+## Quanto vale acertar uma coisa do objetivo em cada fileira: lá longe vale mais. 0 = não conta na fase.
+static func worth(level: int, kind: String, lane: int) -> int:
+	var want := goal(level)
+	if want.is_empty() or str(want.kind) == "bonus" \
+			or str({"party": "balloon", "ducks": "duck", "loco": "train"}.get(kind, kind)) != str(want.kind):
+		return 0
+	return int((data().goal_worth as Array)[clampi(lane, 1, 3) - 1])
+
+
 # --- Plano ----------------------------------------------------------------------------------------------------------
 
 ## Plano de uma partida. `opts`: {balls (3/4), duo (id do amigo), tutorial, avoid (cena que abriu a partida anterior)}.
@@ -1445,7 +1454,7 @@ class Run extends RefCounted:
 		if bonus:
 			ball.h = float(found[0].h)
 		_emit("hit", x, z, ball.h, {"id": ball.id, "points": total, "bounces": int(bonus), "bonus": bonus, "giant": ball.giant,
-				"kind": str(found[0].kind), "object": int(found[0].id), "gold": bool(found[0].get("gold", false))})
+				"kind": str(found[0].kind), "object": int(found[0].id), "worth": YardBall.worth(level, str(found[0].kind), int(found[0].lane)), "gold": bool(found[0].get("gold", false))})
 		if combo_mult() > combo_mult(before):
 			_emit("combo_up", x, z, ball.h, {"combo": combo, "mult": combo_mult()})
 		if combo % int(d.giant_every) == 0:
@@ -1539,9 +1548,10 @@ class Run extends RefCounted:
 			kind = "balloon"
 		if wish.is_empty() or bool(wish.done) or str(wish.kind) != kind:
 			return
-		wish.have = int(wish.have) + 1
 		if wish.has("goal"):
+			wish.have = int(wish.have) + YardBall.worth(level, kind, int(o.lane))
 			return
+		wish.have = int(wish.have) + 1
 		if int(wish.have) >= int(wish.need):
 			wish.done = true
 			wishes_done += 1
