@@ -168,6 +168,7 @@ static func items(which: String) -> Array[Dictionary]:
 		for game: Dictionary in GAMES:
 			list.append(game.merged({"reason": "" if GameState.yard_open(game.id) else GameState.yard_lock_text(game.id)}))
 		return list
+	var asked := asked_trick() if which == "stage" else ""
 	for id: String in Database.progression.tricks:
 		if GameState.trick_is_lesson(id) != (which == "stage"):
 			continue
@@ -177,6 +178,7 @@ static func items(which: String) -> Array[Dictionary]:
 		if which == "stage":
 			card["reason"] = GameState.trick_closed_text(id)
 			card["stars"] = GameState.trick_level(id)
+			card["asked"] = id == asked
 		else:
 			var known := bool(GameState.progress.tricks.get(id, false))
 			card["reason"] = "" if known else GameState.trick_closed_text(id)
@@ -184,8 +186,22 @@ static func items(which: String) -> Array[Dictionary]:
 		list.append(card)
 	if which == "stage":
 		list.append({"id": "show", "node": "OpenTrickShow", "name": "Show do Tiro", "color": Color("d8433f"), "edge": Color("8d2220"),
-			"from": 1.5, "still": 1.7, "reason": GameState.trick_show_closed_text()})
+			"from": 1.5, "still": 1.7, "reason": GameState.trick_show_closed_text(), "asked": asked == "show"})
 	return list
+
+
+## O cartão que a missão da vez está pedindo ("show" = o Show do Tiro; "" = nenhum).
+static func asked_trick() -> String:
+	for quest: String in GameState.progress.active_steps().values():
+		for goal: Dictionary in Database.quests[quest].goals:
+			var key := str(goal.get("key", ""))
+			if GameState.goal_value(goal) >= int(goal.get("target", 1)):
+				continue
+			if key.begins_with("trick:"):
+				return key.trim_prefix("trick:")
+			if key == "trick_show":
+				return "show"
+	return ""
 
 
 func _place() -> void:
@@ -300,8 +316,17 @@ func _make_cookies() -> void:
 	pill.size = Vector2(72, 36)
 	button.add_child(pill)
 	SeedBox.pic(pill, Database.item_icon("apple_biscuit"), Rect2(5, 3, 30, 30), "Picture")
-	HomeUi.text(pill, str(count), Rect2(34, 0, 34, 35), 18, SeedBox.INK if count > 0 else Palette.ALERT_INK)
-	button.pressed.connect(TaskHelp.open.bind("item", "apple_biscuit"))
+	if count > 0:
+		HomeUi.text(pill, str(count), Rect2(34, 0, 34, 35), 18, SeedBox.INK)
+		button.pressed.connect(TaskHelp.open.bind("item", "apple_biscuit"))
+	else:
+		# Sem biscoito não há aula: o próprio contador leva a fazer.
+		HomeUi.text(pill, "Fazer", Rect2(33, 0, 46, 35), 15, Palette.ALERT_INK)
+		pill.size.x = 82.0
+		button.size.x = 86.0
+		button.pressed.connect(func() -> void:
+			close(true)
+			Places.go({"world": "house", "place": "recipe:week_oat_biscuit"}))
 	_box.add_child(button)
 
 

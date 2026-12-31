@@ -135,18 +135,19 @@ func _build_scene() -> void:
 		_build_photo(table)
 
 
-## A foto da turma cai no meio da mesa.
+## A foto da turma aparece embaixo do nome.
 func _build_photo(table: float) -> void:
 	var photo := PhotoCard.make(str(Database.week_story.farewell.photo), 150)
 	photo.name = "GroupPhoto"
 	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene.add_child(photo)
-	photo.position = Vector2(size.x / 2.0 - 75.0, maxf(8.0, table - 176.0))
+	photo.position = Vector2(size.x / 2.0 - 75.0, minf(108.0, table - 160.0))
 	photo.pivot_offset = Vector2(75.0, 75.0)
 	photo.rotation = -0.05
 	if not Motion.reduced:
 		_anim.run(&"photo", 620, func(p: float) -> void:
-			if is_instance_valid(photo): photo.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.55, 0.8, 1.0], [0.1, 1.12, 0.96, 1.0], p)))
+			var shot := _scene.get_node_or_null("GroupPhoto") as Control
+			if shot != null: shot.scale = Vector2.ONE * float(HomeAnim.keys([0.0, 0.55, 0.8, 1.0], [0.1, 1.12, 0.96, 1.0], p)))
 
 
 func _build_sheet() -> void:
@@ -242,7 +243,8 @@ func _cheer(role: String) -> void:
 		return
 	var rest := face.position.y
 	_anim.run(&"cheer", 620, func(p: float) -> void:
-		if is_instance_valid(face): face.position.y = rest - absf(sin(p * TAU)) * 13.0 * (1.0 - p * 0.5))
+		var who_jumps := _scene.get_node_or_null("Face_" + role) as Control
+		if who_jumps != null: who_jumps.position.y = rest - absf(sin(p * TAU)) * 13.0 * (1.0 - p * 0.5))
 
 
 func _process(delta: float) -> void:

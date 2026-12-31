@@ -800,7 +800,7 @@ static func _growth_requirement(id: String, trail: Array[String]) -> Dictionary:
 			"dish_stars":
 				result = _base(str(row.label), "Cozinhe junto no fogão: o prato sai com mais estrelas.", {"world": "house", "place": "stove"}, "Ir")
 			"invented_dish":
-				result = _base(str(row.label), "No fogão, abra a aba Inventar e monte um prato novo.", {"world": "house", "place": "stove"}, "Ir")
+				result = _base(str(row.label), "No fogão, em Inventar, junte ingredientes num prato novo.", {"world": "house", "place": "cookbook:invent"}, "Ir")
 			"dish_key":
 				var group: Dictionary = Database.growth.get("key_groups", {}).get(str(row.group), {})
 				result = _base(str(row.label), "Dê ao Tiro uma refeição que leve %s." % str(group.get("name", "o ingrediente")), group.get("go", {"screen": "pet"}), "Ir")

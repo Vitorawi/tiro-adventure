@@ -22,6 +22,7 @@ var _name: Label
 var _lock: Padlock
 var _hint: Label
 var _corner: Control
+var _asked: Panel
 var _area := SIZE
 var _grown := 0.0
 var _shake: Tween
@@ -78,6 +79,8 @@ func setup(info: Dictionary, lock_reason: String, order: int) -> void:
 			_make_stars(int(data.stars))
 		if str(data.get("note", "")) != "":
 			_make_note(str(data.note))
+	if bool(data.get("asked", false)):
+		_make_asked()
 	clock = float(data.from)
 	_lay()
 
@@ -109,6 +112,19 @@ func _make_note(value: String) -> void:
 	_corner.pivot_offset = _corner.size / 2.0
 	add_child(_corner)
 	HomeUi.text(_corner, value, Rect2(0, 0, width, 21), 13, SeedBox.INK)
+
+
+## A missão da vez pede este cartão: etiqueta dourada no canto, com um pulinho de vez em quando.
+func _make_asked() -> void:
+	_asked = Panel.new()
+	_asked.name = "Asked"
+	_asked.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_asked.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffd84a"), 13, SeedBox.INK, 2))
+	_asked.size = Vector2(66, 25)
+	_asked.position = Vector2(SIZE.x - 71.0, 5)
+	_asked.pivot_offset = _asked.size / 2.0
+	add_child(_asked)
+	HomeUi.text(_asked, "Missão", Rect2(0, 0, 66, 24), 14, SeedBox.INK)
 
 
 func _material(file: String) -> ShaderMaterial:
@@ -146,6 +162,9 @@ func _process(delta: float) -> void:
 
 func _tick() -> void:
 	var moving := reason == "" and not Motion.reduced
+	if _asked != null and moving:
+		var hop := fposmod(clock, 2.4)
+		_asked.scale = Vector2.ONE * (1.0 + (0.14 * sin(hop / 0.5 * PI) if hop < 0.5 else 0.0))
 	_shade(_paint, "closeness", (1.05 + (0.03 * sin(clock * 0.5 + turn) if moving else 0.0)))
 	_shade(_paint, "shift", sin(clock * 0.6 + turn) * 2.0 if moving else 0.0)
 	_shade(_paint, "slide", clock * 95.0 if bool(data.get("slide", false)) and moving else -1.0)
@@ -223,6 +242,8 @@ func grow(screen: Vector2, seconds: float) -> Tween:
 	var from := position
 	scale = Vector2.ONE
 	_name.visible = false
+	if _asked != null:
+		_asked.visible = false
 	if _corner != null:
 		_corner.visible = false
 	var tween := create_tween()

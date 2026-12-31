@@ -1,6 +1,6 @@
 extends SceneTree
-## Fotos do caminho inteiro (as emendas entre os trechos) e do almoço da turma.
-## xvfb-run -a godot --path game --resolution 360x780 --fixed-fps 60 -s res://tests/path_parts_shots.gd -- [--only=caminho|almoco]
+## Fotos do caminho inteiro (as emendas entre os trechos) e do almoço da turma e o palco com o truque que a missão pede.
+## xvfb-run -a godot --path game --resolution 360x780 --fixed-fps 60 -s res://tests/path_parts_shots.gd -- [--only=caminho|almoco|palco]
 ## Saída: build/screenshots/caminho_inteiro/
 
 var state: Node
@@ -37,8 +37,8 @@ func _run() -> void:
 	state.call("dev_content_day", 10)
 	state.call("dev_week_hour", 10)
 	var args := " ".join(OS.get_cmdline_user_args())
-	if not args.contains("almoco"): await _path()
-	if not args.contains("caminho"): await _lunch()
+	for piece: Array in [["caminho", _path], ["almoco", _lunch], ["palco", _stage]]:
+		if not args.contains("--only=") or args.contains(piece[0]): await piece[1].call()
 	quit()
 
 
@@ -109,3 +109,23 @@ func _lunch() -> void:
 	await wait(0.6)
 	await snap("almoco_4_foto")
 	print("completo: ", state.call("week_farewell_complete"))
+
+
+func _stage() -> void:
+	for biscuits: int in [0, 4]:
+		state.call("reset")
+		state.get("progress").seen["intro"] = true
+		state.call("dev_set_phase", "puppy")
+		state.call("_dev_complete_quest", "week_biscuits")
+		state.call("dev_week_hour", 10)
+		for id: String in state.call("trick_lesson_cookies"): state.inventory.remove(id, state.inventory.count(id))
+		if biscuits > 0: state.inventory.add("oat_biscuit", biscuits)
+		var main: Node = load("res://scenes/main/main.tscn").instantiate()
+		root.add_child(main)
+		await wait(1.0)
+		load("res://scripts/ui/trick_ui.gd").call("open")
+		await wait(1.6)
+		await snap("palco_%d" % biscuits)
+		load("res://scripts/ui/play_box.gd").call("close_current", true)
+		main.queue_free()
+		await process_frame
