@@ -78,7 +78,7 @@ Vazio (sem torre) e atingido: só fica tonto 0,5 s, sem perder o controle (metad
 Ajudas: **guarda-chuva** (5+; protege de uma batida, fica aberto sobre a torre) e **ímã** (3+; 5 s puxando o que passa a ≤ 70 u). No máximo 1 de cada por partida,
 2 com pedido cumprido.
 
-## 9. Partida (45 s)
+## 9. Partida (35 s desde 31/12/2026; antes 45 s)
 2 ondas de 18 s + **Festa** de 9 s: dois esquilos, só coisa boa, tudo caindo, e a torre não cai. No fim, o que está na cabeça vai sozinho ao pote,
 valendo com o multiplicador. Mesma semente = mesma partida (motor puro, passo 1/60).
 

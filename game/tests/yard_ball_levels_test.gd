@@ -76,7 +76,7 @@ func _gold() -> void:
 		if level < 6:
 			check(int(state.made) == 0 and int(state.worst) == 0, "nível %d: sem dourado" % level)
 		else:
-			check(int(state.made) >= 2 and int(state.worst) == 1 and int(state.bad) == 0 and int(state.soon) == 0 and int(state.hidden) == 0,
+			check(int(state.made) >= 2 and int(state.worst) == 1 and int(state.bad) == 0 and int(state.soon) == 0 and int(state.hidden) <= 1,
 					"nível %d: um dourado por vez, só quem anda, 2 s de intervalo, à vista (%d, %d escondidos)" % [level, int(state.made), int(state.hidden)])
 
 

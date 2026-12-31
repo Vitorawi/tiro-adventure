@@ -73,27 +73,29 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 
 | Fase | Conta | 1, 2 e 3 estrelas |
 |---|---|---|
-| 1 | balões (pontos) | 12, 22, 40 |
-| 2 | petiscos no pote | 35, 64, 74 |
-| 3 | patinhos (pontos) | 14, 24, 38 |
-| 4 | torres altas | 1, 4, 6 |
-| 5 | quiques no trampolim | 1, 4, 11 |
-| 6 | morangos no pote | 7, 12, 19 |
-| 7 | ursinhos no bosque (pontos) | 8, 16, 32 |
-| 8 | petiscos dourados (noite) | 5, 8, 14 |
-| 9 | vagões do trenzinho na estação (pontos) | 12, 21, 36 |
-| 10 | pedidos do Tiro (arco-íris) | 1, 3, 6 |
+| 1 | balões (pontos) | 7, 19, 31 |
+| 2 | petiscos no pote | 26, 49, 55 |
+| 3 | patinhos (pontos) | 8, 16, 27 |
+| 4 | torres altas | 1, 3, 5 |
+| 5 | quiques no trampolim | 1, 3, 8 |
+| 6 | morangos no pote | 5, 9, 15 |
+| 7 | ursinhos no bosque (pontos) | 4, 12, 21 |
+| 8 | petiscos dourados (noite) | 2, 5, 10 |
+| 9 | vagões do trenzinho na estação (pontos) | 7, 12, 24 |
+| 10 | pedidos do Tiro (arco-íris) | 1, 2, 4 |
 
 **Longe vale mais (pedido do Vitor, 31/12/2026).** Nas fases da Bolinha que contam pontos, acertar na fileira da frente vale 1, no meio 2 e no fundo 3 (`yard_ball.json → goal_worth`, conta em `YardBall.worth`). O anel da mira mostra quanto vale. No trampolim cada quique conta 1; na Chuva nada mudou.
 
 **Aviso no começo.** Toda fase com objetivo abre com um aviso que explica o desafio (`YardGoal.Intro`, frase em `goal.how`, nós `PhaseIntro`, `IntroWorth`, `IntroTap`). O relógio só anda depois. Fase ainda sem estrela espera até 9 s, já jogada 3,5 s, e um toque começa na hora.
 
-Robôs, 24 partidas por fase (14 nas de pontos):
+**Toda fase dura 35 segundos** (pedido do Vitor, 31/12/2026; antes 50 na Bolinha e 45 na Chuva). As metas, os pontos das fases 11 a 20 e os desafios do dia foram refeitos para esse tempo.
+
+Robôs, 24 partidas por fase:
 
 | Quem joga | Portão (8) | 15 | Dentinhos (25) |
 |---|---|---|---|
-| Bem | 3 partidas, 3 min | 6 | 9 partidas, 9 min |
-| Mais ou menos | 4 partidas, 4 min | 7 | 12 partidas, 13 min |
-| Devagar | 7 partidas, 7 min | 11 | 33 partidas, 35 min |
+| Bem | 3 partidas, 3 min | 6 | 9 partidas, 8 min |
+| Mais ou menos | 4 partidas, 3 min | 7 | 12 partidas, 10 min |
+| Devagar | 7 partidas, 6 min | 11 | 25 partidas, 21 min |
 
 A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Não inclui as estrelas da lagoa, que também somam. Quem joga devagar depende de voltar a fases antigas.
