@@ -189,7 +189,7 @@ static func _wave(scene: Dictionary, level: int, rng: RandomNumberGenerator, opt
 	if not items.any(func(i: Dictionary) -> bool: return int(i.lane) == 1):
 		items.append(_item(fill, 1, 150.0 * mirror, 0.0, speed, level, rng.randf()))
 	if not items.any(func(i: Dictionary) -> bool: return int(i.lane) == 2):
-		var side := 140.0 * mirror
+		var side := (165.0 if fill == "bear" else 140.0) * mirror
 		items.append(_item(fill, 2, -side, 0.0, speed, level, rng.randf()))
 		if tramp:
 			items.append(_item(fill, 2, side, 0.0, speed, level, rng.randf()))
@@ -427,7 +427,7 @@ class Run extends RefCounted:
 		match str(YardBall.goal(level).get("kind", "")):
 			"":
 				return score
-			"balloon", "duck":
+			"balloon", "duck", "bear", "train":
 				return int(wish.get("have", 0))
 			var kind:
 				return int(tally().get(kind, 0))
@@ -1027,10 +1027,10 @@ class Run extends RefCounted:
 		_hen_spots.clear()
 		entering = float(d.match.enter)
 		var w: Dictionary = plan.waves[index]
-		# Na onda do trampolim o meio é dele: os patinhos do meio saem.
+		# Na onda do trampolim o meio é dele: patinhos, vagões e ursinhos do meio saem.
 		if bool(w.get("tramp_on", false)):
 			for o: Dictionary in objects:
-				if int(o.lane) == 2 and o.kind == "ducks" and o.state != "leave":
+				if int(o.lane) == 2 and o.kind in ["ducks", "train", "bear"] and o.state != "leave":
 					o.state = "leave"
 					o.t = 0.0
 		var kept: Array = objects.filter(func(o: Dictionary) -> bool: return str(o.kind) == wanted and o.state != "leave")
@@ -1476,6 +1476,7 @@ class Run extends RefCounted:
 			# A locomotiva vale um vagão: apita, balança e segue andando.
 			o["toot"] = time
 			_emit("toot", o.x, o.z, 40.0, {"object": o.id})
+			_count_wish("train", o)
 			return _points("loco", int(o.lane))
 		var rules: Dictionary = d.targets[kind]
 		var row_points := float(d.row_points[int(o.lane) - 1])
@@ -1553,7 +1554,7 @@ class Run extends RefCounted:
 		var want := YardBall.goal(level)
 		if not want.is_empty():
 			# Fase com objetivo: o Tiro só fala dele; o que ele quer nunca some do campo.
-			var object := str({"balloon": "balloon", "duck": "ducks"}.get(str(want.kind), ""))
+			var object := str({"balloon": "balloon", "duck": "ducks", "bear": "bear", "train": "train"}.get(str(want.kind), ""))
 			if object != "":
 				wish = {"kind": object, "need": int(want.need[1]), "have": 0, "done": false, "points": 0, "goal": true}
 			return
@@ -1584,7 +1585,7 @@ class Run extends RefCounted:
 		if kind == "blocks" and _alive(1) == 0:
 			lane = 1
 			x = 150.0 if _serial % 2 == 0 else -150.0
-		elif kind == "ducks":
+		elif kind in ["ducks", "train"]:
 			x = 0.0
 			var walking := objects.any(func(o: Dictionary) -> bool: return int(o.lane) == 2 and o.state != "leave" and o.kind in ["train", "ducks"])
 			lane = 3 if walking or tramp_width(2) > 0.0 else 2

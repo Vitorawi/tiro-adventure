@@ -70,7 +70,7 @@ static func choose(run: Object, profile: Dictionary, rng: RandomNumberGenerator)
 			var value: float = float(run._points(kind, int(target.lane)))
 			if bool(target.gold):
 				value *= float(d.gold.mult)
-			if not run.wish.is_empty() and not bool(run.wish.done) and str(run.wish.kind) == kind:
+			if not run.wish.is_empty() and not bool(run.wish.done) and str(run.wish.kind) == ("train" if kind == "loco" else kind):
 				value += (GOAL_PULL if run.wish.has("goal") else float(run.wish.points)) * float(profile.get("wishing", 1.5))
 			if str(_motor().call("goal", run.level).get("kind", "")) == "bonus" and bool(path.bonus):
 				value += GOAL_PULL * 3.0 * float(profile.get("wishing", 1.5))

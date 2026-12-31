@@ -78,13 +78,18 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 | 3 | patinhos | 5, 11, 16 |
 | 4 | torres altas | 1, 4, 6 |
 | 5 | quiques no trampolim | 1, 4, 11 |
+| 6 | morangos no pote | 7, 12, 19 |
+| 7 | ursinhos (bosque) | 3, 7, 14 |
+| 8 | petiscos dourados (noite) | 5, 8, 14 |
+| 9 | vagões do trenzinho (estação) | 3, 8, 13 |
+| 10 | pedidos do Tiro (arco-íris) | 1, 3, 6 |
 
 Robôs, 24 partidas por fase:
 
-| Quem joga | Portão (8) | Dentinhos (15) |
-|---|---|---|
-| Bem | 3 partidas, 3 min | 6 partidas, 6 min |
-| Mais ou menos | 4 partidas, 4 min | 7 partidas, 7 min |
-| Devagar | 8 partidas, 8 min | 14 partidas, 15 min |
+| Quem joga | Portão (8) | 15 | Dentinhos (25) |
+|---|---|---|---|
+| Bem | 3 partidas, 3 min | 6 | 9 partidas, 9 min |
+| Mais ou menos | 4 partidas, 4 min | 7 | 12 partidas, 13 min |
+| Devagar | 8 partidas, 8 min | 11 | 32 partidas, 34 min |
 
-As 15 supõem que as fases 6 a 10 rendam como as de 2 a 5. Da fase 6 em diante o objetivo próprio ainda não foi feito.
+A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Não inclui as estrelas da lagoa, que também somam. Quem joga devagar depende de voltar a fases antigas.

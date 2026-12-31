@@ -1,9 +1,9 @@
-"""Quantas partidas e quanto tempo levam as metas do caminho do quintal (fases 1 a 5).
+"""Quantas partidas e quanto tempo levam as metas do caminho do quintal (fases 1 a 13).
 
 Lê os pontos medidos por game/tests/yard_path_measure.gd (um f<fase>.json por fase) e refaz as
-estrelas com os cortes atuais dos JSON. As fases 6 a 10, depois do portão (8 estrelas), ainda não têm
-medida própria: a conta supõe que rendem como as fases 2 a 5. Uso:
-  py -X utf8 -I tools/yard_path_report.py <pasta com f1.json...f5.json> [segundos de menu por partida]
+estrelas com os cortes atuais dos JSON. As fases 6 a 10 abrem com o primeiro portão (8 estrelas) e as
+11 a 15 com o segundo (18); destas, só 11 a 13 são medidas (ainda por pontos). Uso:
+  py -X utf8 -I tools/yard_path_report.py <pasta com f1.json...f13.json> [segundos de menu por partida]
 """
 import json
 import random
@@ -15,12 +15,14 @@ GAME = Path(__file__).resolve().parent.parent / "game" / "data"
 CUTS = {}
 for name, first in (("yard_ball", 1), ("yard_rain", 2)):
     for index, level in enumerate(json.loads((GAME / f"{name}.json").read_text(encoding="utf-8"))["levels"]):
-        if "goal" in level:
-            CUTS[first + index * 2] = level["goal"]["need"]
+        if first + index * 2 > 13:
+            break
+        # Fase sem objetivo próprio conta pontos: 1 estrela por terminar.
+        CUTS[first + index * 2] = level["goal"]["need"] if "goal" in level else [1, *level["paws"]]
 folder = Path(sys.argv[1])
 menu = float(sys.argv[2]) if len(sys.argv) > 2 else 15.0
 people = {}
-for phase in range(1, 6):
+for phase in range(1, 14):
     for who, got in json.loads((folder / f"f{phase}.json").read_text())["people"].items():
         stars = [sum(score >= cut for cut in CUTS[phase]) for score in got["scores"]]
         people.setdefault(who, {})[phase] = (stars, got["seconds"])
@@ -30,22 +32,23 @@ for who, phases in people.items():
     for phase, (stars, seconds) in phases.items():
         share = [round(100 * stars.count(n) / len(stars)) for n in range(4)]
         print(f"  fase {phase} {CUTS[phase]}: 0/1/2/3 estrelas = {'/'.join(map(str, share))}%  ({seconds:.0f} s)")
-    # Joga em ordem; com as cinco abertas, volta à fase com menos estrelas.
-    marks = {"fase 3 aberta": [], "fase 5 aberta": [], "8 estrelas": [], "10 estrelas": [], "12 estrelas": [], "15 estrelas": []}
+    # Joga em ordem; com tudo aberto, volta à fase com menos estrelas.
+    marks = {"fase 3 aberta": [], "fase 5 aberta": [], "8 estrelas": [], "15 estrelas": [], "20 estrelas": [], "25 estrelas": []}
     rng = random.Random(7)
     for _ in range(2000):
         best, games, clock, reached = {}, 0, 0.0, {}
         while games < 300 and len(reached) < len(marks):
-            last = 10 if sum(best.values()) >= 8 else 5
+            have = sum(best.values())
+            last = 13 if have >= 18 else (10 if have >= 8 else 5)
             open_to = next((p for p in range(1, last + 1) if not best.get(p)), None)
             phase = open_to or min(best, key=lambda p: (best[p], rng.random()))
-            stars, seconds = phases[phase if phase <= 5 else 2 + phase % 4]
+            stars, seconds = phases[phase]
             best[phase] = max(best.get(phase, 0), rng.choice(stars))
             games += 1
             clock += seconds + menu
             total = sum(best.values())
             for mark, ok in (("fase 3 aberta", best.get(2)), ("fase 5 aberta", best.get(4)), ("8 estrelas", total >= 8),
-                             ("10 estrelas", total >= 10), ("12 estrelas", total >= 12), ("15 estrelas", total >= 15)):
+                             ("15 estrelas", total >= 15), ("20 estrelas", total >= 20), ("25 estrelas", total >= 25)):
                 if ok and mark not in reached:
                     reached[mark] = (games, clock / 60)
         for mark, value in reached.items():

@@ -3,7 +3,7 @@ extends RefCounted
 ## Perfis: "careful" (medroso: entrega de 2 em 2), "medium", "good", "greedy" (guloso: só torre cheia).
 
 ## `lapse`: até quanto das coisas a pessoa simplesmente não vê; o dia de cada um varia (ver `_init`).
-const SKILLS := {
+const SKILLS := {"wishing": false, 
 	"careful": {"react": 0.24, "noise": 10.0, "speed": 600.0, "dodge": 0.75, "lapse": 0.2, "deliver": [2, 2]},
 	"medium": {"react": 0.26, "noise": 11.0, "speed": 560.0, "dodge": 0.72, "lapse": 0.24, "deliver": [4, 6]},
 	"good": {"react": 0.15, "noise": 6.0, "speed": 850.0, "dodge": 0.95, "lapse": 0.2, "deliver": [0, 0]},
@@ -20,6 +20,7 @@ class Brain extends RefCounted:
 	var _going := false
 	var _delivered := 0
 	var _high := false
+	var _goal_kind := ""
 	var _bird_seen := -1.0
 	var _bird_flee := false
 	var _lapse := 0.0
@@ -35,7 +36,8 @@ class Brain extends RefCounted:
 		_keep = rng.randi_range(6, 8)
 		# Fase das torres altas: todo mundo tenta chegar a 7 antes de levar.
 		var goal: Dictionary = load("res://scripts/state/yard_rain.gd").call("goal", level)
-		_high = str(goal.get("kind", "")) == "tower"
+		_goal_kind = str(goal.get("kind", ""))
+		_high = _goal_kind == "tower"
 		_pick_threshold()
 
 	func _pick_threshold() -> void:
@@ -106,19 +108,28 @@ class Brain extends RefCounted:
 				if mem.dodge and not run.umbrella:
 					bads.append({"x": at_x, "eta": eta})
 			elif not full or item.kind in ["magnet", "umbrella"]:
-				goods.append({"x": at_x, "eta": eta})
+				goods.append({"x": at_x, "eta": eta, "kind": str(item.kind)})
 		# A coisa na mão do esquilo: já dá para ir andando.
 		if not full and str(run.phase) != "lesson":
 			for thrower: Dictionary in run.throwers:
 				if str(run.phase) != "end" and str(thrower.held) != "" and str(thrower.held) != "pinecone" and float(thrower.at) >= 0.0:
-					goods.append({"x": float(thrower.x), "eta": maxf(0.0, float(thrower.at) - now) + 1.4})
+					goods.append({"x": float(thrower.x), "eta": maxf(0.0, float(thrower.at) - now) + 1.4, "kind": str(thrower.held)})
 		goods.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.eta) < float(b.eta))
 		var wanted := target
 		var next := {}
+		var want := str({"strawberry": "strawberry", "gold": "gold"}.get(_goal_kind, ""))
+		if _goal_kind == "wish" and not run.wish.is_empty() and not bool(run.wish.done):
+			want = str(run.wish.kind)
 		for item: Dictionary in goods:
 			if absf(float(item.x) - float(run.x)) <= float(cfg.speed) * maxf(0.0, float(item.eta)) + half * 0.8:
-				next = item
-				break
+				# O que a fase pede vem primeiro; o resto só quando não há nada dele à mão.
+				if next.is_empty():
+					next = item
+					if want == "" or not bool(cfg.get("wishing", true)):
+						break
+				if str(item.kind) == want:
+					next = item
+					break
 		if not next.is_empty():
 			wanted = float(next.x) - (float(run.top_x()) - float(run.x)) * 0.5
 		_decide_delivery(run, next)

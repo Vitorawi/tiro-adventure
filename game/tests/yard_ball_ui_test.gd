@@ -366,7 +366,7 @@ func _open_ball(friend: String = "") -> Control:
 
 ## Do nível 4 em diante: placar em pontos e o pedido do Tiro na plaquinha.
 func _score_level() -> void:
-	state.call("dev_ball_ready", 4)
+	state.call("dev_ball_ready", 6)
 	var game := await _open_ball()
 	if game == null:
 		return

@@ -70,7 +70,9 @@ def fit(im: Image.Image, side: int) -> Image.Image:
 
 def scenes() -> None:
     """Cenários próprios das fases 3 (lagoa), 5 (noite) e 4 (pomar de outono), no molde dos campos da Bolinha e da Chuva."""
-    for source, folder, look in (("cena_lagoa", "ball", "pond"), ("cena_feira", "ball", "fair"), ("cena_pomar", "rain", "autumn")):
+    for source, folder, look in (("cena_lagoa", "ball", "pond"), ("cena_feira", "ball", "fair"), ("cena_pomar", "rain", "autumn"),
+            ("cena_morangos", "rain", "berry"), ("cena_bosque", "ball", "forest"), ("cena_noite", "rain", "night"),
+            ("cena_trem", "ball", "station"), ("cena_arcoiris", "rain", "rainbow")):
         out = ROOT / "game/assets/sprites/ui/yard" / folder
         img = Image.open(SRC / f"{source}.webp").convert("RGB")
         w, h = img.size

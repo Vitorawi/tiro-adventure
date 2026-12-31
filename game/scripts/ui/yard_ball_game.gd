@@ -855,8 +855,8 @@ func _handle(events: Array[Dictionary]) -> void:
 				_world.call("particle", at + Vector2(0, -20.0 * s), burst, Color.WHITE, (74.0 + 20.0 * bounces) * s, Vector2.ZERO, 0.2)
 				# Número e multiplicador numa palavra só: nunca um cobre o outro.
 				var made := str(event.get("kind", ""))
-				var counts := _goal != null and (bounces > 0 if str(YardBall.goal(run.level).kind) == "bonus"
-						else ("balloon" if made == "party" else made) == str(YardBall.goal(run.level).kind))
+				var counts: Variant = _goal != null and (bounces > 0 if str(YardBall.goal(run.level).kind) == "bonus"
+						else {"party": "balloon", "ducks": "duck", "loco": "train"}.get(made, made) == str(YardBall.goal(run.level).kind))
 				# Na fase com objetivo o número é a conta dela: o que não conta só faz festa.
 				var words := "+%d" % points if _goal == null else ("+1" if counts else "")   # o ×2 do trampolim sai escrito por cima
 				var golden := bool(event.get("gold", false))

@@ -500,7 +500,7 @@ func _build_hud() -> void:
 func _draw_plates() -> void:
 	if state == "tutorial":
 		return
-	for plate: Rect2 in ([_plates[0], _plates[1], _wish_rect] if _goal == null else [_plates[0]]) if _plates.size() == 2 else []:
+	for plate: Rect2 in ([_plates[0], _plates[1], _wish_rect] if _goal == null else [_plates[0], _wish_rect]) if _plates.size() == 2 else []:
 		if plate.size.x > 0.0:
 			var box := _cream_box(int(plate.size.y * 0.5), 0.0, 0.0)
 			box.set_border_width_all(3)
@@ -542,6 +542,8 @@ func _layout() -> void:
 	_plates = [clock, score]
 	if _goal != null:
 		_goal.place(Rect2(wish.position, Vector2(score.end.x - wish.position.x, h)), k)
+		# Na fase dos pedidos, o que ele quer agora fica logo embaixo do objetivo.
+		wish = Rect2(_goal.position.x + (_goal.size.x - wish.size.x) * 0.5, top + h + 5.0 * k, wish.size.x, h)
 	var icon := 28.0 * k
 	_clock_icon.position = clock.position + Vector2(6.0 * k, (h - icon) * 0.5)
 	_clock_icon.size = Vector2(icon, icon)
@@ -857,7 +859,7 @@ func _handle(events: Array[Dictionary]) -> void:
 				_wish_bump = 0.4
 			"wish_done":
 				_wish_bump = 0.4
-				say("Pedido pronto! +%d" % int(event.points), 1.5)
+				say("Pedido pronto!" if _goal != null else "Pedido pronto! +%d" % int(event.points), 1.5)
 				Haptics.big()
 			"gold_rain":
 				say("Chuva dourada!", 1.4)

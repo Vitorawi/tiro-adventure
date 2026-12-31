@@ -191,7 +191,7 @@
           "explain": "Junte {need} estrelas brincando no quintal ou pescando na lagoa. Vale onde você gostar mais!",
           "type": "stat",
           "counter": "play_stars",
-          "qty": 15,
+          "qty": 25,
           "total": true,
           "label": "Juntar estrelas"
         },
