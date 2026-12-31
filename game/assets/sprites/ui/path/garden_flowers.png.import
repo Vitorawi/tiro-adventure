@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://67a1qj83dhwc"
-path="res://.godot/imported/place_garden.png-ec694432eae8bd842a0cc7e6dc79d74f.ctex"
+uid="uid://dkei0mkil3104"
+path="res://.godot/imported/garden_flowers.png-99963d984d48814e9aaa7762fed31061.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/path/place_garden.png"
-dest_files=["res://.godot/imported/place_garden.png-ec694432eae8bd842a0cc7e6dc79d74f.ctex"]
+source_file="res://assets/sprites/ui/path/garden_flowers.png"
+dest_files=["res://.godot/imported/garden_flowers.png-99963d984d48814e9aaa7762fed31061.ctex"]
 
 [params]
 

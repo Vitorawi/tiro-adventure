@@ -4,7 +4,7 @@ extends Control
 ## usar (bolinhas, cestinhos e fantasias). Colorido = já é dele; sombra = falta. Só mostra: quem escolhe o que usar é o
 ## começo de cada brincadeira (`YardStart`).
 
-const PLACES := ["place_yard", "place_garden", "place_river", "place_orchard"]
+const PLACES := ["place_yard", "garden_flowers", "place_river", "place_orchard"]
 const GAMES: Array[Dictionary] = [
 	{"id": "ball", "name": "Bolinhas"},
 	{"id": "catch", "name": "Cestinhos"},

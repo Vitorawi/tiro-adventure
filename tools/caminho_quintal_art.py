@@ -80,6 +80,8 @@ def main() -> None:
         print(name, one.size)
     farm = Image.open(SRC / "pecas2.webp").convert("RGBA")
     for i, name in enumerate(FARM):
+        if name == "place_garden":
+            continue  # o Jardim usa garden_flowers.png (o mesmo arbusto da tela do crescer)
         cuts = (0, 460, 980, 1536)
         one = farm.crop((i % 3 * 512, cuts[i // 3], i % 3 * 512 + 512, cuts[i // 3 + 1]))
         one = one.crop(one.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())

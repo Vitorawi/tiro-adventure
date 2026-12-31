@@ -532,7 +532,7 @@
       "per_gate": 5,
       "gates": [
         {"name": "Quintal", "stars": 8, "coins": 20},
-        {"name": "Horta", "stars": 18, "coins": 30},
+        {"name": "Jardim", "stars": 18, "coins": 30},
         {"name": "Beira do rio", "stars": 30, "coins": 40},
         {"name": "Pomar", "stars": 42, "coins": 60}
       ]

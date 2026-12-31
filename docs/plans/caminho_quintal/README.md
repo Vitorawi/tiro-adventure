@@ -45,11 +45,24 @@ Quer fases de verdade nas brincadeiras, como um mapinha, somando estrelas. Esta 
 Quem já jogava: cada nível já passado vale 2 estrelas. Uma fase só abre se a anterior tiver estrela, então quem subiu só
 a Bolinha joga a Chuva para destravar o resto.
 
+## Os quatro trechos (31/12/2026)
+
+Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a 20), no estilo que ele aprovou: gramado liso e enfeites só na beirada. A trilha de um trecho continua na do outro sem emenda; o de cima fica atrás do portão. Depois da fase 20, névoa e a placa "Mais fases em breve!".
+
+## Escolhas provisórias, fáceis de mudar
+
+| O quê | Hoje | Onde |
+|---|---|---|
+| Patinhas do Dentinhos | 3 (eram 6) | `growth.json`, `teething` → `days` |
+| Estrelas do Dentinhos | 10 | `growth.json`, `teething` → `stars` |
+| Portões | 8, 18, 30, 42 | `growth.json` → `week_play.path.gates` |
+| Metas do capítulo 10 | fase 3, fase 5, portão | `quests.json` |
+
 ## O que falta decidir
 
-- Ligar ao Para crescer (a ideia era o Dentinhos pedir a segunda porteira, 18 estrelas) e o que fazer com os 6 dias.
+- Os números de verdade, depois que ele jogar.
+- Se as estrelas da pesca (`lake_stars`, branch `claude/project-thread-kla6in`) somam no mesmo pedido de estrelas do crescer. Sugestão da conversa da pesca: somar. Ao juntar, manter a linha `lake_stars` em `_sync_path_stats`.
 - Chefes na quinta fase de cada trecho.
-- Cenário próprio de cada trecho (hoje é cor e flores, sem arte nova).
 - Ver no iPhone de verdade.
 
 ## Na história e no crescer (31/12/2026)
