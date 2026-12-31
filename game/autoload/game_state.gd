@@ -10309,6 +10309,11 @@ func _lake_wants() -> Dictionary:
 	return {"ids": ids, "large": large}
 
 
+## Peixes que as missões pedem agora (o mapa das estrelas aponta para eles).
+func lake_asked() -> Array:
+	return _lake_wants().ids
+
+
 ## Isca do peixe que uma missão pede agora ("" = nenhuma): fica marcada na caixa e já vem escolhida.
 func lake_wish_bait() -> String:
 	var wants := _lake_wants()
@@ -10353,9 +10358,11 @@ func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:opts" % seed_value)
 	var wants := _lake_wants()
-	if target != "" and lake_fish_open(target):
+	if target != "" and (lake_fish_open(target) or target in wants.ids or not LakeStars.goals(target).size() > 0):
 		(wants.ids as Array).erase(target)
 		(wants.ids as Array).push_front(target)
+		if _size_star_due(target):
+			wants.large = true  # o garantido vem primeiro no plano: é ele que cresce
 	var chest: Dictionary = Database.fishing.get("chest", {})
 	var rods: Dictionary = Database.fishing.rods
 	var plan := LakeFishing.plan({
@@ -10891,6 +10898,16 @@ func _note_lake_stars(out: Dictionary, before: Array[int]) -> void:
 			out["crown"] = band
 
 
+## Já pegou este peixe `size_pity` vezes e ainda falta a estrela do tamanho? O próximo tocado no mapa vem grande.
+func _size_star_due(id: String) -> bool:
+	var goals := LakeStars.goals(id)
+	var on := lake_fish_stars(id)
+	for i in goals.size():
+		if str(goals[i][0]) == "cm" and on[i] == 0:
+			return int(fishing.record(id).get("count", 0)) >= int(LakeStars.data().get("size_pity", 3))
+	return false
+
+
 ## O peixe raro que está passando agora ("" = nenhum).
 func lake_visit() -> String:
 	return str(fishing.shiny.get("visit", "")) if LakeStars.active() else ""
@@ -10905,7 +10922,7 @@ func _roll_lake_visit() -> String:
 	var pool: Array[String] = []
 	for one: Dictionary in LakeStars.places():
 		for id: String in one.fish:
-			if fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
+			if id in rules.fish and fish_known(id) >= 2 and lake_fish_open(id) and not caught.has(id) and bait_allowed(current_rod(), str(LakeFishing.species_def(id).bait)):
 				pool.append(id)
 	if pool.is_empty():
 		return ""

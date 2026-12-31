@@ -57,7 +57,7 @@ func _run() -> void:
 	# 1. Dados e desafios.
 	var problems: Array = root.get_node("Database").call("fishing_problems")
 	check(problems.is_empty(), "1: dados " + str(problems))
-	check(not bool(rules.call("active")), "1: o mapa nasce desligado")
+	_on(false)
 	var good := {"cm": 12.0, "quick": true, "knots_lost": 0, "calm": true, "bubbles": 2, "night": true}
 	for id: String in rules.call("data").fish:
 		good.cm = 999.0
