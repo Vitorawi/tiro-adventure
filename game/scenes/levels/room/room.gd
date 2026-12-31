@@ -2678,6 +2678,14 @@ func _on_plot_tray_requested(crop_id: String, plot_index: int) -> void:
 		open_greenhouse_tray(crop_id)
 		return
 	var index := plot_index
+	if index < 0 and crop_id != "":
+		var waiting := _crop_waiting(crop_id)
+		if waiting >= 0:
+			if GameState.plot_status(waiting) == "ready":
+				point_at("plot:%d" % waiting)
+			else:
+				open_plot_tray(waiting, crop_id)
+			return
 	if index < 0:
 		for candidate in plot_indices():
 			if GameState.plot_status(candidate) == "empty" and (crop_id == "" or GameState.crop_plot_error(candidate, crop_id) == ""):
@@ -2688,6 +2696,42 @@ func _on_plot_tray_requested(crop_id: String, plot_index: int) -> void:
 			Events.toast_requested.emit("Todos os canteiros estão ocupados")
 			return
 	open_plot_tray(index, crop_id, plot_index >= 0)
+
+
+## O "Ir" de uma planta que já está na terra: a pronta é colhida; crescendo, mostra quanto falta quando o que cresce
+## já basta para os pedidos (senão a caixa de sementes abre para plantar mais). -1 = plantar.
+func _crop_waiting(crop_id: String) -> int:
+	var growing := -1
+	var plots := 0
+	var items := 0
+	for i in plot_indices():
+		if str(GameState.plot(i).get("crop", "")) != crop_id:
+			continue
+		match GameState.plot_status(i):
+			"ready":
+				return i
+			"growing":
+				plots += 1
+				items += int(GameState.plot_job(i).get("yield", {}).get(crop_id, 0))
+				if growing < 0:
+					growing = i
+	if growing < 0:
+		return -1
+	var asked := false
+	for id: String in Places.active_step_set():
+		for goal: Dictionary in Database.quests[id].goals:
+			var missing := int(goal.get("target", 1)) - GameState.goal_value(goal)
+			if missing <= 0:
+				continue
+			if str(goal.key) == "harvest:" + crop_id:
+				asked = true
+				if plots < missing:
+					return -1
+			elif str(goal.key) == crop_id:
+				asked = true
+				if items < missing:
+					return -1
+	return growing if asked else -1
 
 
 ## Canteiros desta sala visíveis (a estufa só aparece depois de comprada).

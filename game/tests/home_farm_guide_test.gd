@@ -189,6 +189,10 @@ func _garden() -> void:
 	var box := seen("SeedBox")
 	if box != null:
 		box.call("close", true)
+	# O "Ir" de quem já plantou mostra a que está crescendo, sem mandar plantar outra.
+	root.get_node("Events").plot_tray_requested.emit("potato", -1)
+	await wait(0.8)
+	check(seen("SeedBox") == null and bool(farm.get("_hands").get("_tag").visible), "o Ir mostra a batata crescendo")
 	Motion.reduced = false
 	state.advance_clock(3600.0)
 	check(await until(func() -> bool: return shown("garden", 3), 6.0), "pronto: colher")
