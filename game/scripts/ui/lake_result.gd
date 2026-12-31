@@ -47,8 +47,7 @@ func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 	var id := str(out.fish)
 	var legend := bool(out.get("legend", false))
 	_data = Database.fishing.legends[id] if legend else Database.fishing.fish[id]
-	var dim := FrameCard.dim(self)
-	dim.gui_input.connect(_gui_input)
+	_veil()
 	if not bool(out.caught):
 		_build_escape(id, legend)
 		return
@@ -95,6 +94,10 @@ func setup(p_game: LakeGame, p_out: Dictionary) -> void:
 		_lit = int(out.paws)
 		_show_paws()
 	tick(0.0)
+
+
+func _veil() -> void:
+	FrameCard.dim(self).gui_input.connect(_gui_input)
 
 
 func _open(title_text: String, tall: float) -> Control:

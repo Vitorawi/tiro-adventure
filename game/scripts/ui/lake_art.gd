@@ -41,6 +41,7 @@ const POSES := ["wag", "curious", "watch", "alert", "pull_0", "pull_1", "pull_2"
 const LATER := ["anger", "steam", "chest_closed", "chest_open", "mud", "duel_goal", "duel_rail", "duel_stump", "fake", "orb_on", "orb_off", "boulder"]
 const LATER_POSES := ["super", "drag", "joy", "proud", "sad"]
 
+static var shiny := ""  ## o peixe raro desta pescaria: a mesma arte, com a cor dele
 static var _queue: Array[String] = []
 static var _later: Array[String] = []
 
@@ -65,6 +66,11 @@ static func want_plan(plan: Dictionary, band: String) -> void:
 	for pose: String in LATER_POSES:
 		list.append_array(["pup_" + pose, "pup_" + pose + "_tail"])
 	_put(_later, list)
+
+
+## Outras figuras que a tela vai mostrar já (o mapa das estrelas).
+static func want(list: Array) -> void:
+	_put(_queue, list)
 
 
 static func _put(queue: Array[String], list: Array) -> void:
@@ -157,6 +163,8 @@ static func swim_shader() -> Shader:
 ## Nome da peça de arte de um peixe ("fish_carp" ou "legend_vovo"), calmo ou fazendo força.
 static func fish_piece(id: String, pull := false) -> String:
 	var base := id if has(id) else "fish_" + id
+	if base == shiny and has("shiny_" + base.trim_prefix("fish_")):
+		base = "shiny_" + base.trim_prefix("fish_")
 	return base + "_pull" if pull and has(base + "_pull") else base
 
 
@@ -187,11 +195,13 @@ static func float_piece(id: String) -> String:
 
 ## A cara de frente, de quando ele encara na lagoa.
 static func face_piece(id: String) -> String:
-	return "face_" + id.trim_prefix("fish_")
+	var name := id.trim_prefix("fish_")
+	return "shiny_face_" + name if id == shiny and has("shiny_face_" + name) else "face_" + name
 
 
 ## Solta as texturas (ao sair da lagoa: a memória do celular é pouca).
 static func release() -> void:
+	shiny = ""
 	_tex.clear()
 	_queue.clear()
 	_later.clear()

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "active": false,
+  "active": true,
   "goal_kinds": {
     "catch": "Pegar",
     "cm": "Com {n} cm ou mais",
@@ -160,6 +160,26 @@
     "first": 3,
     "chance": 0.2,
     "limit": 8,
-    "coins": 15
+    "coins": 15,
+    "fish": ["fish_lambari", "fish_barrigudinho", "fish_tilapia", "fish_cara", "fish_mandi", "fish_piau"]
+  },
+  "size_pity": 3,
+  "map": {
+    "raso": {
+      "fish": {
+        "fish_lambari": [104, 335, 78],
+        "fish_barrigudinho": [256, 352, 72],
+        "fish_tilapia": [170, 462, 108],
+        "fish_cara": [112, 676, 98],
+        "fish_mandi": [240, 768, 112],
+        "fish_piau": [132, 990, 116],
+        "fish_golden": [262, 1096, 104]
+      },
+      "gates": {
+        "juncos": 574,
+        "toca": 880
+      },
+      "end": 1128
+    }
   }
 }
