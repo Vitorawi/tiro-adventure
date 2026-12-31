@@ -336,7 +336,7 @@ func _powers() -> void:
 
 
 func _wish_and_party() -> void:
-	var run: Object = motor.call("new_run", motor.call("plan", 3, 8, {}))
+	var run: Object = motor.call("new_run", motor.call("plan", 6, 8, {}))
 	for thrower: Dictionary in run.throwers:
 		thrower.at = -1.0
 		thrower.held = ""

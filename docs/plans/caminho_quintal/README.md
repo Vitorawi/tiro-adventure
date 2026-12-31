@@ -68,3 +68,28 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 ## Na história e no crescer (31/12/2026)
 
 **Quintal na história e no crescer (31/12/2026, só na branch, esperando o Vitor ver).** Pedido do Vitor: missões do tipo "chegar até a fase 3" e "abrir o portão", e estrelas no lugar do "brincar" para crescer; os números são provisórios ("depois a gente faz a conta"). Capítulo 10: `week_fetch` = chegar à fase 3, `week_rope` = fase 5, e a missão nova `week_gate` (ordem 50, antes do show) = juntar 8 estrelas e abrir o portão. Dentinhos: o pedido `stars` (10, `total: true`) entrou no lugar de `play` (8) e `catch`; o Filhotinho e as fases de Aventureiro em diante não mudaram. **Contadores calculados** `path_stage`, `path_stars` e `path_gate` (`GameState._sync_path_stats`, antes de conferir as missões): nunca some neles à mão; em teste e DEV use `_dev_path(contador, alvo)`. Para trocar um número, mude só o `target` em `quests.json` ou o `qty` em `growth.json`. Nenhum pedido pode passar do trecho já pintado (fase 5, 15 estrelas, 1 portão): o `yard_path_test` cobra, suba o limite lá ao pintar outro. Quem já fez o show recebe `week_gate` sem prêmio (`_migrate_yard_objects`); `SAVE_VERSION` 47. No jogo a palavra é "portão". Fotos `tests/yard_story_shots.gd`.
+
+## Objetivo de cada fase e medidas (31/12/2026)
+
+| Fase | Conta | 1, 2 e 3 estrelas |
+|---|---|---|
+| 1 | balões | 5, 11, 20 |
+| 2 | petiscos no pote | 35, 64, 74 |
+| 3 | patinhos | 5, 11, 16 |
+| 4 | torres altas | 1, 4, 6 |
+| 5 | quiques no trampolim | 1, 4, 11 |
+| 6 | morangos no pote | 7, 12, 19 |
+| 7 | ursinhos (bosque) | 3, 7, 14 |
+| 8 | petiscos dourados (noite) | 5, 8, 14 |
+| 9 | vagões do trenzinho (estação) | 3, 8, 13 |
+| 10 | pedidos do Tiro (arco-íris) | 1, 3, 6 |
+
+Robôs, 24 partidas por fase:
+
+| Quem joga | Portão (8) | 15 | Dentinhos (25) |
+|---|---|---|---|
+| Bem | 3 partidas, 3 min | 6 | 9 partidas, 9 min |
+| Mais ou menos | 4 partidas, 4 min | 7 | 12 partidas, 13 min |
+| Devagar | 8 partidas, 8 min | 11 | 32 partidas, 34 min |
+
+A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Não inclui as estrelas da lagoa, que também somam. Quem joga devagar depende de voltar a fases antigas.

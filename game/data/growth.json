@@ -191,7 +191,7 @@
           "explain": "Junte {need} estrelas no caminho do quintal. Cada fase vale até 3, e dá para jogar de novo e melhorar.",
           "type": "stat",
           "counter": "path_stars",
-          "qty": 10,
+          "qty": 25,
           "total": true,
           "label": "Estrelas do quintal"
         },

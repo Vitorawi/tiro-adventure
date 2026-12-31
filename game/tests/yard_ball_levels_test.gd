@@ -1,26 +1,9 @@
 extends "res://tests/yard_ball_test.gd"
-## Níveis 6 a 10 (seção 18): alvos menores, dourado, pontos, prévia e replay; níveis 1 a 5 como antes.
-
-
-## Placar, passos e acertos do robô (bom e médio, sementes 11 e 42) nos níveis 1 a 5 antes da seção 18.
-const BEFORE := [[1539, 3019, 18], [2133, 3009, 22], [1017, 3022, 12], [1870, 3021, 16], [2628, 3002, 18], [3494, 3000, 21],
-		[1213, 3016, 15], [1857, 3000, 17], [2339, 3000, 17], [3346, 3007, 19], [1501, 3019, 18], [1188, 3015, 16], [3074, 3000, 18],
-		[2359, 3026, 21], [1819, 3000, 15], [1426, 3000, 14], [1753, 3047, 18], [2042, 3023, 18], [816, 3004, 11], [844, 3010, 14]]
+## Níveis 6 a 10 (seção 18): alvos menores, dourado, pontos, prévia e replay; os níveis 1 a 5 têm objetivo próprio.
 
 
 func _parts() -> Array[Callable]:
-	return [_unchanged, _smaller, _gold, _double, _preview_hard, _replay_hard]
-
-
-func _unchanged() -> void:
-	# Os níveis 1 a 3 têm objetivo próprio desde 31/12/2026; o 4 e o 5 seguem como eram.
-	var now: Array = []
-	for level in [4, 5]:
-		for skill: String in ["good", "medium"]:
-			for seed in [11, 42]:
-				var run: Object = bot.call("run_match", motor.call("plan", level, seed * 100 + level, {}), skill, seed)
-				now.append([run.score, run.steps, run.hits])
-	check(now == BEFORE.slice(12), "níveis 4 e 5 iguais a antes: " + str(now))
+	return [_smaller, _gold, _double, _preview_hard, _replay_hard]
 
 
 func _smaller() -> void:

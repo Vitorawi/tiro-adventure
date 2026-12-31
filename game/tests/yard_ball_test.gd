@@ -615,7 +615,7 @@ func _wishes() -> void:
 	check(lost == 0, "a contagem nunca se perde (%d)" % lost)
 	check(worst <= 1.5, "sempre há um alvo do pedido (falta máx. %.2f s, %s)" % [worst, worst_at])
 	check(prizes.size() > 20, "pedidos cumpridos nas partidas (%d)" % prizes.size())
-	var run := _empty(4)
+	var run := _empty(6)
 	run.wish = {"kind": "bear", "need": 1, "have": 0, "done": false, "points": 60}
 	_put(run, "bear", 1, -60.0)
 	run.throw(_drag(-60.0, 1.0))
@@ -677,7 +677,7 @@ func _dangers() -> void:
 						break
 				no_good += 0 if good else 1
 		# Na onda do trampolim não há varal (leitura do campo): no nível 7, sem galinha, o perigo cobre metade.
-		var least := 0.45 if level == 7 else (0.5 if level < 5 else 0.7)
+		var least := 0.45 if level in [4, 7] else (0.5 if level < 5 else 0.7)
 		check(present >= least * total, "nível %d: perigo presente %d%%" % [level, 100 * present / total])
 		check(no_good == 0, "nível %d: sempre há um alvo livre (%d)" % [level, no_good])
 

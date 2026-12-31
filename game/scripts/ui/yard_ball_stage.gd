@@ -394,6 +394,40 @@ func _paint_pond(node: Node2D) -> void:
 		node.draw_line(at - Vector2(wide, 0), at + Vector2(wide, 0), Color(1, 1, 1, 0.7 * glow), 1.8, true)
 
 
+## Bosque: os raios de sol respiram entre as copas e um pozinho dourado flutua na clareira.
+func _paint_forest(node: Node2D) -> void:
+	for i in 4:
+		var beat := 0.5 + 0.5 * sin(time * 0.55 + i * 1.7)
+		var from := _spot(214.0 + i * 19.0, 18.0)
+		var to := _spot(96.0 + i * 46.0, 250.0)
+		var wide := 7.0 + i * 1.5
+		var light := Color(1.0, 0.95, 0.66, 0.05 + 0.13 * beat)
+		node.draw_polygon(PackedVector2Array([from - Vector2(wide * 0.5, 0), from + Vector2(wide * 0.5, 0), to + Vector2(wide * 1.7, 0), to - Vector2(wide * 1.7, 0)]),
+				PackedColorArray([light, light, Color(light, 0.0), Color(light, 0.0)]))
+	var glow := tex("dot")
+	for i in 12:
+		var t := time * (0.1 + 0.015 * (i % 4)) + i * 1.9
+		var at := Vector2(180.0 + sin(t * 1.4 + i) * 160.0, _spot(0, 215.0 + 26.0 * i).y + cos(t * 1.8) * 20.0)
+		var beat := 0.35 + 0.65 * maxf(0.0, sin(time * 0.9 + i * 2.3))
+		var size_px := 7.0 + (i % 3) * 2.5
+		node.draw_texture_rect(glow, Rect2(at - Vector2.ONE * size_px * 0.5, Vector2.ONE * size_px), false, Color(1.0, 0.96, 0.7, 0.85 * beat))
+
+
+## Estação: a chaminé da casinha solta fumaça e as penugens do trigo passam com o vento.
+func _paint_station(node: Node2D) -> void:
+	var soft := tex("dot")
+	for i in 6:
+		var k := fposmod(time * 0.16 + i / 6.0, 1.0)
+		var at := _spot(320.0 - 34.0 * k * k - 6.0 * k, 126.0 - 58.0 * k)
+		var size_px := 9.0 + 24.0 * k
+		node.draw_texture_rect(soft, Rect2(at - Vector2.ONE * size_px * 0.5, Vector2.ONE * size_px), false, Color(1, 1, 1, 0.75 * sin(k * PI)))
+	for i in 9:
+		var x := fposmod(time * (16.0 + 3.0 * (i % 4)) + i * 71.0, 400.0) - 20.0
+		var y := _spot(0, 268.0 + 31.0 * i).y + sin(time * 0.9 + i * 1.6) * 11.0
+		var size_px := 5.0 + (i % 3) * 1.8
+		node.draw_texture_rect(soft, Rect2(x - size_px * 0.5, y - size_px * 0.5, size_px, size_px), false, Color(1.0, 0.99, 0.9, 0.9))
+
+
 ## Fundo vivo: duas nuvens bem leves passando devagar e duas borboletas sobre o gramado.
 func _paint_sky(node: Node2D) -> void:
 	if look == "fair":
@@ -401,6 +435,16 @@ func _paint_sky(node: Node2D) -> void:
 		return
 	if look == "pond":
 		_paint_pond(node)
+	elif look == "forest":
+		_paint_forest(node)
+	elif look == "station":
+		_paint_station(node)
+	if look != "forest":   # no bosque o céu é das copas
+		_paint_clouds(node)
+	_paint_butterflies(node)
+
+
+func _paint_clouds(node: Node2D) -> void:
 	var soft := tex("dot")
 	for i in 2:
 		var x := fposmod(time * (5.0 + 2.5 * i) + 230.0 * i, 520.0) - 80.0
@@ -408,6 +452,9 @@ func _paint_sky(node: Node2D) -> void:
 		for puff: Array in [[0.0, 0.0, 62.0], [30.0, -9.0, 54.0], [58.0, 2.0, 46.0]]:
 			var size_px := float(puff[2]) * (1.0 - 0.2 * i)
 			node.draw_texture_rect(soft, Rect2(x + float(puff[0]) - size_px * 0.5, y + float(puff[1]) - size_px * 0.3, size_px, size_px * 0.6), false, Color(1, 1, 1, 0.75))
+
+
+func _paint_butterflies(node: Node2D) -> void:
 	for i in 2:
 		var t := time * 0.23 + i * 2.6
 		var at := Vector2(180.0 + sin(t) * 150.0 + sin(t * 2.7) * 14.0, YardBall.lane_y(3.0, extra) - 22.0 + cos(t * 1.9) * 26.0 + i * 12.0)

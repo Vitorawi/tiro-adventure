@@ -171,7 +171,7 @@ func _collection() -> void:
 	game.call("finish_load")
 	await create_timer(0.6).timeout
 	check(str(game.get("state")) == "ready", "a partida espera a escolha")
-	check(_label("StartLevel") == "Nível 4" and _find("StartLevelBar") != null, "nível na caixa: " + _label("StartLevel"))
+	check(_label("StartLevel") == "Petiscos dourados", "nível na caixa: " + _label("StartLevel"))
 	check(_find("ChallengeDone") != null, "desafio pronto mostra o visto")
 	var box := _find("YardStart")
 	var tiles: Dictionary = box.get("_tiles")

@@ -52,6 +52,9 @@ const Z_FX := 80
 const Z_TEXT := 90
 
 var run: YardRain.Run
+## Lampiõezinhos da cerca da fase noturna, em px360 da pintura.
+const LAMPS: Array[Vector2] = [Vector2(12, 424), Vector2(54, 414), Vector2(92, 412), Vector2(130, 416), Vector2(169, 414), Vector2(200, 418),
+		Vector2(239, 416), Vector2(278, 416), Vector2(328, 418)]
 var look := ""   # cenário da fase: "" quintal, "autumn" pomar de outono
 var extra := 0.0
 var reduced := false
@@ -1246,6 +1249,13 @@ func _render_extras(delta: float) -> void:
 			particle(Vector2(edge if randf() < 0.5 else 360.0 - edge, release_px() + 60.0), _leaf_white(), warm, randf_range(12.0, 17.0),
 					Vector2(randf_range(-12.0, 12.0), randf_range(52.0, 78.0)), 6.0, 0.0, randf_range(-1.8, 1.8))
 			return
+		if look in ["berry", "rainbow"]:   # pétalas da cerejeira e da glicínia, só pelos lados
+			_leaf_wait = randf_range(0.35, 0.75)
+			var tint: Color = ([Color("ffb7cf"), Color("ffd3e0"), Color("ff9dbd")] if look == "berry" else [Color("cdb2ff"), Color("e3d2ff"), Color("ffc4e4")])[randi() % 3]
+			var from_side := randf_range(8.0, 66.0)
+			particle(Vector2(from_side if randf() < 0.5 else 360.0 - from_side, release_px() + 60.0), _leaf_white(), tint, randf_range(9.0, 13.0),
+					Vector2(randf_range(-16.0, 16.0), randf_range(34.0, 54.0)), 7.0, 0.0, randf_range(-1.4, 1.4))
+			return
 		var side := 20.0 if randf() < 0.5 else 340.0
 		particle(Vector2(side + randf_range(-15, 15), _branch_top + 50.0), tex("leaf_%d" % (randi() % 3)), Color.WHITE, 14.0,
 				Vector2(randf_range(-16.0, 16.0), randf_range(26.0, 40.0)), 5.0, 0.0, randf_range(-1.5, 1.5))
@@ -1253,7 +1263,37 @@ func _render_extras(delta: float) -> void:
 
 # --- Pintores -------------------------------------------------------------------------------------------------------
 
+func _spot(x: float, y: float) -> Vector2:
+	return Vector2(x, y - 20.0 + extra)
+
+
+## Noite: estrelas que piscam, as lâmpadas da cerca respirando e vaga-lumes sobre a grama.
+func _paint_night(node: Node2D) -> void:
+	for i in 16:
+		var at := _spot(44.0 + fposmod(i * 83.7, 272.0), 40.0 + fposmod(i * 47.3, 170.0))
+		if at.distance_to(_spot(268.0, 90.0)) < 48.0:
+			continue
+		var beat := maxf(0.0, sin(time * (0.8 + 0.13 * (i % 5)) + i * 2.4))
+		var arm := 1.6 + 3.2 * beat
+		var light := Color(1.0, 0.98, 0.86, 0.25 + 0.7 * beat)
+		node.draw_line(at - Vector2(arm, 0), at + Vector2(arm, 0), light, 1.3, true)
+		node.draw_line(at - Vector2(0, arm), at + Vector2(0, arm), light, 1.3, true)
+	for lamp: Vector2 in LAMPS:
+		var beat := 0.5 + 0.5 * sin(time * 1.5 + lamp.x)
+		var size_px := 24.0 + 9.0 * beat
+		node.draw_texture_rect(_dot, Rect2(_spot(lamp.x, lamp.y) - Vector2.ONE * size_px * 0.5, Vector2.ONE * size_px), false, Color(1.0, 0.8, 0.4, 0.3 + 0.3 * beat))
+	for i in 10:
+		var t := time * (0.15 + 0.02 * (i % 3)) + i * 2.1
+		var at := Vector2(180.0 + sin(t * 1.3 + i) * 165.0, _spot(0, 455.0 + 27.0 * i).y + cos(t * 2.1) * 15.0)
+		var beat := maxf(0.0, sin(time * 1.3 + i * 1.7))
+		node.draw_texture_rect(_dot, Rect2(at - Vector2(9, 9), Vector2(18, 18)), false, Color(1.0, 0.93, 0.5, 0.45 * beat))
+		node.draw_circle(at, 1.7, Color(1.0, 1.0, 0.8, 0.95 * beat))
+
+
 func _paint_sky(node: Node2D) -> void:
+	if look == "night":
+		_paint_night(node)
+		return
 	for i in 2:
 		var x := fposmod(time * (4.0 + 2.0 * i) + 250.0 * i + 30.0, 500.0) - 80.0
 		var y := release_px() + 55.0 + 85.0 * i

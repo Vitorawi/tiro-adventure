@@ -107,6 +107,8 @@ class ChallengeIcon extends Control:
 				_fit("treat_strawberry", Rect2(Vector2.ZERO, piece))
 			"gold":
 				_fit("treat_gold", all)
+			"strawberry":
+				_fit("treat_strawberry", all)
 			"basket":
 				_fit("basket_wicker", all)
 			"wish":

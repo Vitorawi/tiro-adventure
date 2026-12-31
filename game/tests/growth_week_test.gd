@@ -141,7 +141,7 @@ func _first_phase() -> void:
 
 func _second_phase() -> void:
 	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
-	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 10, "números 3 dias, 8 pratos, 10 estrelas")
+	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 25, "números 3 dias, 8 pratos, 25 estrelas")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
 	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
 	# Os lanches também são pratos, o Gororoba não, e o progresso avisa.
@@ -197,8 +197,8 @@ func _second_phase() -> void:
 	check(row("days").done and int(row("days").have) == 3, "três dias bem alimentados, contando o da chegada")
 	play_times(8)
 	check(not row("stars").done, "brincar de bolinha não vale estrela")
-	state.call("_dev_path", "path_stars", 10)
-	check(row("stars").done, "10 estrelas do quintal")
+	state.call("_dev_path", "path_stars", 25)
+	check(row("stars").done, "25 estrelas do quintal")
 	state.get("progress").stats["trick:sit"] = 8
 	state.get("progress").stats["trick_learned"] = 3
 	check(not bool(state.call("growth_info").ready), "falta o mordedor")

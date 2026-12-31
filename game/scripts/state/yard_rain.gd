@@ -181,6 +181,7 @@ class Run extends RefCounted:
 	var towers7 := 0
 	var fulls := 0
 	var golds := 0
+	var berries := 0
 	var saves := 0
 	var wishes_done := 0
 	var catches := 0
@@ -206,6 +207,7 @@ class Run extends RefCounted:
 	var _wish_drops := 0
 	var _wish_at := 0.0
 	var _drops := 0
+	var _gold_drops := 0
 	var _delivery := {}
 	var _delivery_wait := 0.0
 	var _extra_power := false
@@ -324,7 +326,8 @@ class Run extends RefCounted:
 
 	## Contagens da partida (desafio do dia).
 	func tally() -> Dictionary:
-		return {"pot": pot_items, "tower": towers7, "full": fulls, "gold": golds, "save": saves, "wish": wishes_done}
+		return {"pot": pot_items, "tower": towers7, "full": fulls, "gold": golds, "save": saves, "wish": wishes_done,
+				"strawberry": berries}
 
 	func report() -> Dictionary:
 		return {"v": 1, "seed": int(plan.seed), "level": level, "steps": steps, "inputs": inputs.duplicate(true)}
@@ -348,7 +351,7 @@ class Run extends RefCounted:
 		steps += 1
 		time = steps * YardRain.STEP
 		_step_tiro()
-		if not wish.is_empty() and bool(wish.done) and wishes_done < int(d.wish.max) and time >= _wish_at and phase != "end":
+		if not wish.is_empty() and bool(wish.done) and wishes_done < int(cfg.get("wish_max", d.wish.max)) and time >= _wish_at and phase != "end":
 			_new_wish()
 			_emit("wish_new", {"kind": wish.kind})
 		_step_phase()
@@ -453,11 +456,19 @@ class Run extends RefCounted:
 	func _pick_good() -> String:
 		_drops += 1
 		var wanted := "" if bool(wish.get("done", true)) else str(wish.kind)
-		if wanted != "" and float(_wish_drops) < float(d.spawn.wish_share) * _drops:
+		if wanted != "" and float(_wish_drops) < float(cfg.get("wish_share", d.spawn.wish_share)) * _drops:
 			_wish_drops += 1
 			return wanted
-		if _rng.randf() < float(d.spawn.gold_chance):
+		# Na fase dos dourados eles vêm em conta certa: a estrela não depende de sorte.
+		if cfg.has("gold_share"):
+			if float(_gold_drops) < float(cfg.gold_share) * _drops:
+				_gold_drops += 1
+				return "gold"
+		elif _rng.randf() < float(d.spawn.gold_chance):
 			return "gold"
+		# Fase de uma coisa só (os morangos): ela cai bem mais que as outras.
+		if cfg.has("favorite") and _rng.randf() < float(cfg.favorite_share):
+			return str(cfg.favorite)
 		var kinds: Array = d.wish.kinds
 		var pick := str(kinds[_rng.randi() % kinds.size()])
 		if pick == wanted:
@@ -972,6 +983,8 @@ class Run extends RefCounted:
 		pot_count += 1
 		if kind == "gold":
 			golds += 1
+		elif kind == "strawberry":
+			berries += 1
 		_delivery.sum = int(_delivery.sum) + int(d.points[kind])
 		_note_star()
 		_emit("deliver_item", {"kind": kind, "points": int(d.points[kind]), "index": int(_delivery.n)})
@@ -1022,8 +1035,8 @@ class Run extends RefCounted:
 	# --- Pedido ---
 
 	func _new_wish() -> void:
-		if not YardRain.goal(level).is_empty():
-			return   # fase com objetivo: o Tiro só fala dele
+		if str(YardRain.goal(level).get("kind", "wish")) != "wish":
+			return   # fase com outro objetivo: o Tiro só fala dele
 		if _wish_bag.is_empty():
 			_wish_bag = (d.wish.kinds as Array).duplicate()
 			_wish_bag.erase(str(wish.get("kind", "")))
@@ -1045,10 +1058,11 @@ class Run extends RefCounted:
 		score += points
 		wishes_done += 1
 		wish.done = true
-		_wish_at = time + float(d.wish.pause)
+		_note_star()
+		_wish_at = time + float(cfg.get("wish_pause", d.wish.pause))
 		_emit("wish_done", {"kind": kind, "points": points})
 		if phase == "wave":
-			gold_rain = float(d.wish.gold_rain)
+			gold_rain = float(cfg.get("wish_gold_rain", d.wish.gold_rain))
 			_calm()
 			_emit("gold_rain", {"seconds": gold_rain})
 		if not _extra_power and phase != "end":
