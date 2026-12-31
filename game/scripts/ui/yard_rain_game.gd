@@ -1032,7 +1032,7 @@ func _ask_exit() -> void:
 	_confirm.z_index = HUD_Z + 50
 	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_confirm)
-	FrameCard.dim(_confirm)
+	FrameCard.dim(_confirm).color = YardGoal.VEIL
 	var card := PanelContainer.new()
 	card.name = "ConfirmCard"
 	card.add_theme_stylebox_override("panel", _cream_box(22, 16.0, 14.0))

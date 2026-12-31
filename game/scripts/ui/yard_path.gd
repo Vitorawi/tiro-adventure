@@ -90,6 +90,7 @@ var _way := Curve2D.new()
 var _k := 0.5
 var _slider: Tween
 var _shown := -1                  # fase que tem o visual "da vez"
+var _asked: Panel                 # etiqueta "Missão" na fase ou no portão que a história pede
 
 
 func _build(shell: Control) -> void:
@@ -244,6 +245,7 @@ func _make_view() -> void:
 	frame.size = Vector2(WIDTH - VIEW * 2.0, _high - VIEW * 2.0)
 	frame.add_theme_stylebox_override("panel", SeedBox._pill(GRASS, 26, GRASS, 0))
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.clip_contents = true   # o recorte redondo só vale para o desenho: sem este, o dedo na barra acertava uma fase escondida atrás dela
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(frame)
 	_view = frame
@@ -368,6 +370,7 @@ func _fill() -> void:
 	_dog = SeedBox.pic(_track, _pic(DOG % 0), Rect2(0, 0, 62, 54), "PathTiro")
 	_dog.pivot_offset = Vector2(31, 50)
 	_make_soon()
+	_make_asked()
 	_layer("air")
 	_put_dog(_here())
 	_refresh()
@@ -518,6 +521,7 @@ func _refresh() -> void:
 		for star in 3:
 			_star(i, star, star < int(stage.stars))
 	_place_glow()
+	_place_asked()
 	for i in _gates.size():
 		var gate: Dictionary = _path.gates[i]
 		var button := _gates[i]
@@ -551,6 +555,41 @@ func _refresh() -> void:
 		fill.size.x = room * clampf(float(int(_path.stars) - base) / maxf(1.0, float(need - base)), 0.0, 1.0)
 	(_head.get_node("GoalChest") as TextureRect).texture = _art("chest_open" if next < 0 or next >= _gates.size() else "chest")
 	_head.set_meta("goal", goal.text)
+
+
+func _make_asked() -> void:
+	_asked = Panel.new()
+	_asked.name = "Asked"
+	_asked.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_asked.add_theme_stylebox_override("panel", SeedBox._pill(Color("ffd84a"), 13, SeedBox.INK, 2))
+	_asked.size = Vector2(66, 25)
+	_asked.pivot_offset = Vector2(33, 30)
+	_track.add_child(_asked)
+	HomeUi.text(_asked, "Missão", Rect2(0, 0, 66, 24), 14, SeedBox.INK)
+
+
+## O que a missão da vez pede neste caminho: {"stage": fase} ou {"gate": portão}; {} = nada daqui.
+static func asked_spot() -> Dictionary:
+	for quest: String in GameState.progress.active_steps().values():
+		for goal: Dictionary in Database.quests[quest].goals:
+			var target := int(goal.get("target", 1))
+			if GameState.goal_value(goal) >= target:
+				continue
+			if goal.get("key") == "path_stage":
+				return {"stage": target - 1}
+			if goal.get("key") == "path_gate":
+				return {"gate": target - 1}
+	return {}
+
+
+func _place_asked() -> void:
+	var spot := asked_spot()
+	_asked.visible = not spot.is_empty()
+	if spot.has("stage"):
+		_asked.position = _spots[int(spot.stage)] + Vector2(-33, -74)
+	elif spot.has("gate"):
+		_asked.position = _gate_spots[int(spot.gate)] + Vector2(-33, -78)
+	_asked.set_meta("rest", _asked.position.y)
 
 
 ## A luz fica embaixo da fase da vez ou da porteira que já pode abrir.
@@ -983,6 +1022,10 @@ func _process(delta: float) -> void:
 			if str(gate.get_meta("state")) == "ready":
 				(gate.get_node("Need") as Control).scale = Vector2.ONE * (1.0 + sin(_age * 5.0) * 0.06)
 				(gate.get_node("Chest") as Control).rotation = sin(_age * 16.0) * 0.07 * maxf(0.0, sin(_age * 2.4))
+		if _asked.visible:
+			var lift := absf(sin(_age * 2.4))
+			_asked.position.y = float(_asked.get_meta("rest")) - lift * 5.0
+			_asked.scale = Vector2(1.0 + 0.06 * pow(1.0 - lift, 4.0), 1.0 - 0.08 * pow(1.0 - lift, 4.0))
 		(_track.get_node("SoonSign") as Control).rotation = sin(_age * 1.3) * 0.035
 		if is_instance_valid(_balloon) and _balloon.has_node("StagePlay"):
 			(_balloon.get_node("StagePlay") as Control).rotation = sin(_age * 4.0) * 0.012

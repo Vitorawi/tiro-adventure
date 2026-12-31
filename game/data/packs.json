@@ -10,7 +10,7 @@
         "res://assets/sprites/ui/trick/anim/paw_*.png",
         "res://assets/sprites/ui/yard/ball/ball_*.png",
         "res://assets/sprites/ui/yard/ball/balloon_pink.png",
-        "res://assets/sprites/ui/yard/ball/duck.png",
+        "res://assets/sprites/ui/yard/ball/duck.png", "res://assets/sprites/ui/yard/ball/tramp.png",
         "res://assets/sprites/ui/yard/ball/star.png",
         "res://assets/sprites/ui/yard/ball/hen_walk_0.png",
         "res://assets/sprites/ui/yard/ball/tiro_jump_1.png",

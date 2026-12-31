@@ -3471,15 +3471,15 @@
   },
   "week_fetch": {
     "npc": "lais",
-    "name": "Chegue à fase 3",
-    "dialogue": "O quintal abriu! Cada fase vencida abre a próxima. Vamos até a fase 3?",
+    "name": "Siga os patinhos",
+    "dialogue": "O quintal abriu! Cada fase é uma brincadeira. Vamos até os patinhos, na fase 3?",
     "bye": "Que pontaria!",
     "goals": [
       {
         "type": "stat",
         "key": "path_stage",
         "target": 3,
-        "label": "Chegar à fase 3"
+        "label": "Patinhos: chegar à fase 3", "art": "yard/ball/duck"
       }
     ],
     "rewards": {},
@@ -3675,15 +3675,15 @@
   },
   "week_rope": {
     "npc": "lais",
-    "name": "Chegue à fase 5",
-    "dialogue": "Ele não quer parar! Olha, já dá para ver o portão lá na frente. Vamos até a fase 5?",
+    "name": "A noite do trampolim",
+    "dialogue": "Ele não quer parar! De noite tem trampolim, lá na fase 5. Vamos ver?",
     "bye": "O portão está logo ali!",
     "goals": [
       {
         "type": "stat",
         "key": "path_stage",
         "target": 5,
-        "label": "Chegar à fase 5"
+        "label": "Trampolim: chegar à fase 5", "art": "yard/ball/tramp"
       }
     ],
     "rewards": {},
@@ -3903,7 +3903,7 @@
   "week_show": {
     "npc": "bloblo",
     "name": "O show do Tiro",
-    "dialogue": "A Laís e eu estamos na varanda. Mostre três truques que o Tiro já conhece.",
+    "dialogue": "A Laís e eu estamos na varanda. Mostre os truques que o Tiro já sabe!",
     "bye": "Bravo! Bravíssimo!",
     "goals": [
       {

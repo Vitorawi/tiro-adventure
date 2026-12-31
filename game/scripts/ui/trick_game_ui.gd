@@ -229,11 +229,16 @@ static func lesson_result(host: Control, trick_id: String, result: Dictionary, a
 	var done := func() -> void: _leave(root, close)
 	var row := _actions(body)
 	var reason := GameState.trick_lesson_error(trick_id)
+	# Três estrelas: o verde leva adiante, como nas fases do quintal. Senão, chama para tentar outra vez.
+	var ahead := int(result.stars) >= 3
 	if reason == "":
-		row.add_child(FrameCard.button("De novo", "green", 168.0, "LessonAgain", func() -> void: _leave(root, again)))
+		row.add_child(FrameCard.button("De novo", "yellow" if ahead else "green", 112.0 if ahead else 168.0, "LessonAgain", func() -> void: _leave(root, again)))
 	else:
 		row.add_child(FrameCard.locked_button(reason, "LessonAgain", Callable(), 176.0))
-	row.add_child(FrameCard.button("Fechar", "yellow", 104.0, "LessonDone", done))
+	if ahead:
+		row.add_child(FrameCard.button("Continuar", "green", 160.0 if reason == "" else 104.0, "LessonDone", done))
+	else:
+		row.add_child(FrameCard.button("Fechar", "yellow", 104.0, "LessonDone", done))
 	_wrap(root, "Muito bem!" if int(result.stars) >= 2 else "Aula feita!", "LessonResultFrame", body, done)
 	if int(result.stars) == 3:
 		YardRainUi._confetti(root, 50)
@@ -288,8 +293,10 @@ static func show_result(host: Control, result: Dictionary, again: Callable, clos
 		note.custom_minimum_size.x = width
 		body.add_child(note)
 	var row := _actions(body)
-	row.add_child(FrameCard.button("De novo", "green", 168.0, "ShowAgain", func() -> void: _leave(root, again)))
-	row.add_child(FrameCard.button("Fechar", "yellow", 104.0, "ShowDone", done))
+	# O primeiro show do dia já valeu o prêmio: o verde leva adiante.
+	var ahead := bool(result.get("first_today", true))
+	row.add_child(FrameCard.button("De novo", "yellow" if ahead else "green", 112.0 if ahead else 168.0, "ShowAgain", func() -> void: _leave(root, again)))
+	row.add_child(FrameCard.button("Continuar" if ahead else "Fechar", "green" if ahead else "yellow", 160.0 if ahead else 104.0, "ShowDone", done))
 	_wrap(root, "Aplausos!", "ShowResultFrame", body, done)
 	var queue: Array[String] = []
 	for id: Variant in result.get("new_hats", []):
