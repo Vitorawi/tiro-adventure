@@ -9,12 +9,15 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wait = (ms) => new Promise((r) => setTimeout(r, still ? ms * 0.4 : ms));
 const art = (n) => `art/${n}.webp`;
-const KEY = 'estrelas.v1';
+const KEY = 'pesca.cresce.v1';
 
-const novo = () => ({ stars: {}, best: {}, count: {}, pearl: {}, open: 0, coins: 0, tries: 0, luck: 0, visit: null, crown: false, small: 0, night: 'auto', skip: false, hand: true, rod: 0, iscas: null });
+const novo = () => ({ stars: {}, best: {}, count: {}, pearl: {}, open: 0, coins: 0, tries: 0, luck: 0, visit: null, crown: false, small: 0, night: 'auto', skip: false, hand: true, rod: 0, iscas: null, bestK: {}, seen: {}, pronto: false });
 let st = novo();
 try { st = Object.assign(novo(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* sem armazenamento */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* sem armazenamento */ } };
+const CUTS = self.Tamanho.CUTS, LUG = self.Tamanho.lugar, QUINTAL = 8, META = 25;                   // as 8 do quintal são só um exemplo
+const cmAt = (id, k) => Math.round(FISH[id].cm[0] + (FISH[id].cm[1] - FISH[id].cm[0]) * k);
+const tiro = () => QUINTAL + total();
 const starsOf = (id) => st.stars[id] || [0, 0, 0];
 const total = () => P.fish.reduce((n, f) => n + starsOf(f.id).reduce((a, b) => a + b, 0), 0);
 const caught = (id) => (st.count[id] || 0) > 0;
@@ -47,6 +50,13 @@ function sparks(x, y, n = 12, colors = ['#ffe27a', '#fff6c8', '#ffc93c'], parent
     const e = el('i', 'fx', parent, '', { left: `${x}px`, top: `${y}px`, width: `${s}px`, height: `${s}px`, borderRadius: i % 3 ? '50%' : '3px', background: colors[i % colors.length], zIndex: 61 });
     e.animate([{ transform: 'translate(-50%,-50%) scale(1.2)' }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 18}px) scale(0) rotate(200deg)` }], { duration: rnd(520, 860), easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => e.remove();
   }
+}
+/** A régua do peixe: quanto maior, mais estrelas. k = tamanho mostrado; rec = o seu recorde. */
+function sizeBar(id, parent, k = 0, rec = 0) {
+  const e = el('div', 'tamanho', parent), fill = el('i', 'cheio', el('div', 'trilho', e)), set = (v) => { fill.style.width = `${LUG(v) * 100}%`; };
+  const stars = CUTS.map((c, i) => { const s = el('div', 'marca', e, '', { left: `${LUG(c) * 100}%` }), on = k > 0 && k >= c; const q = pic(on ? 'e_star_on' : 'e_star_off', s); el('b', '', s).textContent = i ? `${cmAt(id, c)} cm` : 'pegar'; return q; });
+  if (rec > 0) el('i', 'rec', e, '', { left: `${LUG(rec) * 100}%` });
+  set(k); return { e, set, stars };
 }
 function goalView(goal) {
   const k = P.goal_kinds[goal[0]];
@@ -91,7 +101,7 @@ function build() {
   bar = el('div', 'topo2');
   const m = button('medida', bar, `<img src="${art('e_star_on')}" alt="" style="width:31px"><span class="n"></span><span class="t"><i></i></span><img class="bau" src="${art('e_chest_closed')}" alt="" style="width:35px">`, () => { const g = gates[0]; closeCard(); if (g) shakeGate(g.i); else scrollTo(ENTRE); }, 'Estrelas');
   bar.star = m.firstElementChild;
-  el('div', 'moedas', bar, `<img src="${art('e_coin')}" alt=""><span></span>`);
+  bar.dente = button('dente', bar, `<img src="${art('tiro_rosto')}" alt=""><span></span>`, () => { const f = META - tiro(); hint(f > 0 ? `Faltam ${f} para o Tiro crescer` : 'O Tiro pode crescer!', 'e_star_on'); }, 'Estrelas para crescer');
   shelf(); paint(); fit(); visitNode();
 }
 function nextNeed() { const p = P.places[st.open + 1]; return p ? p.need : TOTAL; }
@@ -100,7 +110,7 @@ function paint() {
   bar.querySelector('.n').textContent = `${n}/${need}`;
   bar.querySelector('.t i').style.width = `${clamp((n - from) / (need - from), 0, 1) * 100}%`;
   bar.querySelector('.bau').src = art(st.crown ? 'e_trophy' : st.open + 1 < P.places.length ? 'e_chest_closed' : 'e_trophy');
-  bar.querySelector('.moedas span').textContent = st.coins;
+  const q = Math.min(META, tiro()); bar.dente.querySelector('span').textContent = `${q}/${META}`; bar.dente.style.setProperty('--q', `${q / META * 360}deg`); bar.dente.classList.toggle('pronto', q >= META);
   for (const id in nodes) if (nodes[id].paint) nodes[id].paint();
   for (const g of gates) g.count.textContent = `${Math.min(n, g.need)}/${g.need}`;
   paintShelf();
@@ -246,9 +256,9 @@ async function tapFish(id, shiny) {
   card = { id: shiny ? 'visit' : id, e };
   const known = caught(id), best = st.best[id];
   el('h2', '', e).textContent = shiny ? `${f.name} brilhante!` : known ? f.name : 'Quem será?';
-  el('div', 'sub', e).textContent = shiny ? 'Peixe raro: só uma chance!' : known ? `${f.nick} · seu maior: ${best} cm` : f.nick;
+  el('div', 'sub', e).textContent = shiny ? 'Peixe raro: só uma chance!' : known ? `Seu maior: ${best} cm` : f.nick;
   if (shiny) el('div', '', e, `<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0"><img src="${art('e_rare_3')}" alt="" style="width:62px;animation:boiar 1.6s ease-in-out infinite"><div style="display:flex;align-items:center;gap:5px;font-size:20px"><img src="${art('e_coin')}" alt="" style="width:34px">+${P.shiny.coins}</div></div>`);
-  else { const box = el('div', 'metas', e), s = starsOf(id); f.goals.forEach((g, i) => { const r = goalRow(id, i, s[i], box); if (!still) r.animate([{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }], { duration: 230, delay: 70 + i * 55, fill: 'backwards', easing: 'ease-out' }); }); }
+  else { const box = el('div', 'caixa', e); sizeBar(id, box, 0, 0).stars.forEach((q, i) => { if (starsOf(id)[i]) q.src = art('e_star_on'); }); const rec = st.bestK[id]; if (rec !== undefined) { const m = box.querySelector('.cheio'); m.style.width = 0; requestAnimationFrame(() => requestAnimationFrame(() => { m.style.width = `${LUG(rec) * 100}%`; })); } }
   button('verde', e, `<img src="${art(BAIT[WATER_OF(f)])}" alt=""><span class="l">Pescar</span>`, () => cast(id, shiny), 'Pescar');
   button('fechar', e, `<img src="${art('fechar')}" alt="">`, closeCard, 'Fechar');
   e.animate([{ opacity: 0, transform: 'scale(.72)' }, { opacity: 1, transform: 'scale(1.03)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)' }], { duration: still ? 1 : 260, easing: 'ease-out' });
@@ -301,7 +311,7 @@ async function cast(id, shiny) {
 }
 function toWater(id) {
   paintShiny(run.id, run.shiny);
-  const f = FISH[id], n = starsOf(id).reduce((a, b) => a + b, 0), w = WATER_OF(f), band = ['raso', 'meio', 'fundo'], open = P.fish.filter((q) => q.place <= st.open && q.id !== id && WATER_OF(q) === w).map((q) => q.id);
+  aviso?.remove(); const f = FISH[id], n = starsOf(id).reduce((a, b) => a + b, 0), w = WATER_OF(f), band = ['raso', 'meio', 'fundo'], open = P.fish.filter((q) => q.place <= st.open && q.id !== id && WATER_OF(q) === w).map((q) => q.id);
   self.ISCAS[0] = P.rods[w].id; useRod(w);
   Lab.callFish(id, n === 0 && f.place === 0 ? 'calmo' : 'normal');
   const other = open[Math.floor(Math.random() * open.length)] || id, mix = (run.shiny || id === 'cascudo' || other === 'cascudo' ? [id] : [id, other]).map((q) => ({ id: q }));
@@ -311,11 +321,13 @@ function toWater(id) {
 /** Para conferir a progressão sem pescar: resultado sorteado. */
 function fake(id) {
   const win = Math.random() < 0.9;
-  finish({ id, won: win, knots: Math.random() < 0.55 ? 3 : 2, lost: 0, quick: Math.random() < 0.6, calm: Math.random() < 0.6, bubbles: Math.floor(rnd(0, 4)), skill: rnd(0.3, 1) });
+  finish({ id, won: win, knots: Math.random() < 0.55 ? 3 : 2, lost: 0, quick: Math.random() < 0.6, calm: Math.random() < 0.6, bubbles: Math.floor(rnd(0, 4)), k: win ? rnd(0.35, 1) : rnd(0.1, 0.5) });
 }
+let feito = null;
 function fim(duel, called) {
+  if (feito === duel) return; feito = duel;
   const r = called ? called.data : {}, s = duel.stars();
-  finish({ id: duel.id, won: duel.state === 'won', knots: s, quick: !!r.perfectHook, calm: (r.scares || 0) === 0 && (r.spat || 0) === 0, bubbles: (r.prizes || 0) + (duel.prizes || 0), skill: s / 3, why: duel.lastFail });
+  finish({ id: duel.id, won: duel.state === 'won', knots: s, quick: !!r.perfectHook, calm: (r.scares || 0) === 0 && (r.spat || 0) === 0, bubbles: (r.prizes || 0) + (duel.prizes || 0), k: Lab.grow.k, why: duel.lastFail });
 }
 function meets(goal, r) {
   switch (goal[0]) {
@@ -335,12 +347,10 @@ function finish(r) {
   const f = FISH[r.id]; st.tries++;
   if (!f) { show(true); return; }
   if (r.won) {
-    const [a, b] = f.cm, big = st.small >= 4 ? 0.72 : 0;                      // quem espera ganha um grande
-    const k = clamp(Math.max(big, Math.pow(Math.random(), 1.15) * 0.75 + r.skill * 0.2 + st.small * 0.05), 0.03, 1);
-    r.cm = Math.round(a + (b - a) * k); st.small = k >= 0.7 ? 0 : st.small + 1;
-    const had = starsOf(r.id).slice(); r.had = had; r.now = f.goals.map((g, i) => (had[i] || (meets(g, r) ? 1 : 0)));
+    r.k = clamp(r.k, 0.02, 1); r.cm = cmAt(r.id, r.k); r.prevK = st.bestK[r.id];
+    const had = starsOf(r.id).slice(); r.had = had; r.now = CUTS.map((c, i) => (had[i] || r.k >= c ? 1 : 0));
     r.first = !caught(r.id); r.prev = st.best[r.id] || 0; r.shiny = run.shiny && r.id === run.id;
-    st.stars[r.id] = r.now; st.count[r.id] = (st.count[r.id] || 0) + 1; st.best[r.id] = Math.max(r.prev, r.cm);
+    st.stars[r.id] = r.now; st.count[r.id] = (st.count[r.id] || 0) + 1; st.best[r.id] = Math.max(r.prev, r.cm); st.bestK[r.id] = Math.max(r.prevK || 0, r.k);
     if (r.shiny) { st.pearl[r.id] = 1; st.coins += P.shiny.coins; }
   }
   paintShiny('', false); save(); show(true); party(r);
@@ -360,36 +370,33 @@ function party(r) {
   const sheet = el('div', 'folha2', e, '', { bottom: `${low + 14}px` });
   if (!still) sheet.animate([{ transform: 'translateY(110%)' }, { transform: 'translateY(-8px)', offset: 0.75 }, { transform: 'none' }], { duration: 420, delay: won ? 240 : 0, fill: 'backwards', easing: 'ease-out' });
   const go = () => { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => { e.remove(); busy = false; tests.hidden = false; back(r); }; };
-  const again = () => { e.remove(); busy = false; cast(r.id, false); };
+  const again = () => { e.remove(); busy = false; if (r.won && r.now.some((n, i) => n && !r.had[i])) { back(r).then(() => { if (!card && !root.hidden) cast(r.id, false); }); return; } cast(r.id, false); };
   if (!won) {
     pic('tiro_sad', e, { position: 'absolute', left: '72px', top: `${mid - 20}px`, width: '216px' });
-    el('div', '', sheet, '', { fontSize: '19px', textAlign: 'center', margin: '6px 0 14px' }).textContent = WHY[r.why] || 'Quase! Tente de novo';
+    el('div', '', sheet, '', { fontSize: '19px', textAlign: 'center', margin: '6px 0 14px' }).textContent = `Já estava com ${cmAt(r.id, clamp(r.k, 0, 1))} cm! ${WHY[r.why] || ''}`;
     const d = el('div', 'dupla', sheet);
     button('creme', d, 'Lagoa', go); button('verde', d, '<span class="l">De novo</span>', again);
     if (run.shiny) d.querySelector('.verde').remove(), d.style.gridTemplateColumns = '1fr';
     return;
   }
   if (r.first) { const s = el('div', 'diz', e, '', { left: '18px', top: `${mid + h / 2 + 6}px` }); s.textContent = f.says; s.style.display = H < 660 ? 'none' : ''; s.style.left = 'auto'; s.style.right = '16px'; s.style.top = `${mid - h / 2 - 48}px`; pop(s, 380); }
-  // régua: o tamanho cresce até parar
-  const [lo, hi] = f.cm, goal = f.goals.find((g) => g[0] === 'cm')[1], X = (c) => clamp((c - lo * 0.55) / (hi - lo * 0.55), 0.03, 1) * 296 + 3;
-  const rule = el('div', 'regua', sheet, '', { width: '304px', margin: '0 auto' }); pic('e_ruler', rule, {}, 'r');
-  el('i', 'meta-cm', rule, '', { left: `${X(goal)}px` }); const fill = el('i', 'cor', rule), val = el('div', 'val', rule);
-  const list = el('div', 'metas', sheet), rows = f.goals.map((g, i) => goalRow(r.id, i, r.had[i], list));
-  const fresh = r.now.map((n, i) => n && !r.had[i]);
+  const val = el('div', 'grande', sheet), box = sizeBar(r.id, sheet, 0, r.prevK || 0), fala = el('div', 'falta', sheet);
+  const fresh = r.now.map((n, i) => n && !r.had[i]), got = CUTS.filter((c) => r.k >= c).length;
   const d = el('div', 'dupla', sheet); d.style.visibility = 'hidden';
-  if (fresh.some(Boolean)) { d.style.gridTemplateColumns = '1fr'; button('verde', d, '<span class="l">Oba!</span>', go); }
+  if (fresh.some(Boolean) && got === 3) { d.style.gridTemplateColumns = '1fr'; button('verde', d, '<span class="l">Oba!</span>', go); }
   else { button('creme', d, 'Lagoa', go); button('verde', d, '<span class="l">De novo</span>', again); }
   (async () => {
     await wait(620);
-    const t0 = performance.now(), dur = still ? 1 : 850;
-    await new Promise((ok) => { const step = (t) => { const k = clamp((t - t0) / dur, 0, 1), q = 1 - Math.pow(1 - k, 3), c = lo * 0.6 + (r.cm - lo * 0.6) * q, x = X(c); fill.style.width = `${x}px`; val.style.left = `${clamp(x, 26, 270)}px`; val.textContent = `${Math.round(c)} cm`; k < 1 ? requestAnimationFrame(step) : ok(); }; requestAnimationFrame(step); });
-    val.textContent = r.cm > r.prev && r.prev ? `${r.cm} cm, recorde!` : `${r.cm} cm`; pop(val, 200, 0.8).onfinish = null; val.style.left = `${clamp(X(r.cm), val.offsetWidth / 2, 304 - val.offsetWidth / 2)}px`;
-    for (let i = 0; i < 3; i++) {
-      if (!fresh[i]) continue;
-      const row = rows[i], s = row.querySelector('.st'); row.classList.add('feita'); s.src = art('e_star_on');
-      s.animate([{ transform: 'scale(4) rotate(-60deg)', opacity: 0 }, { transform: 'scale(.8)', opacity: 1, offset: 0.6 }, { transform: 'scale(1.25)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: still ? 1 : 420, easing: 'ease-in' });
-      await wait(260); const [x, y] = place(s); sparks(x, y, 12); await wait(200);
-    }
+    const t0 = performance.now(), dur = still ? 1 : 500 + 900 * r.k; let lit = 0;
+    val.textContent = `${cmAt(r.id, 0)} cm`;
+    await new Promise((ok) => { const step = (t) => {
+      const q = clamp((t - t0) / dur, 0, 1), k = r.k * (1 - Math.pow(1 - q, 2)); box.set(k); val.textContent = `${cmAt(r.id, k)} cm`;
+      if (!still) fish.style.scale = 0.72 + 0.4 * k;
+      while (lit < got && k >= CUTS[lit] - 0.001) { const s = box.stars[lit++]; s.src = art('e_star_on'); s.animate([{ transform: 'scale(3) rotate(-50deg)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)' }], { duration: still ? 1 : 340 }); const [x, y] = place(s); sparks(x, y, 12); }
+      q < 1 ? requestAnimationFrame(step) : ok(); }; requestAnimationFrame(step); });
+    const miss = got < 3 ? cmAt(r.id, CUTS[got]) - r.cm : 0;
+    fala.textContent = got === 3 ? (r.prev && r.cm > r.prev ? 'Gigante! Recorde novo!' : 'Gigante!') : miss <= 0 ? 'Quase! Por um fio' : `${miss === 1 ? 'Faltou' : 'Faltaram'} ${miss} cm para ${got === 2 ? 'a 3ª' : 'a 2ª'} estrela!`;
+    pop(fala, 300, 0.7); await wait(got === 3 ? 700 : 350);
     d.style.visibility = ''; if (!still) pop(d, 260, 0.7);
   })();
 }
@@ -406,13 +413,14 @@ async function back(r) {
   if (r.first) { n.e.classList.remove('sombra'); sparks(n.x, n.y - scroller.scrollTop, 14, ['#fff', '#bdf0ff', '#ffe27a']); if (!still) n.img.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 480 }); await wait(420); }
   for (let i = 0; i < 3; i++) if (r.now[i] && !before[i]) {
     const p = n.pips.children[i]; p.src = art('e_star_on'); pop(p, 260); const at = place(p);
-    fly('e_star_on', at, place(bar.star), 34, 700).then(() => { bump(bar.star); });
+    fly('e_star_on', at, place(bar.star), 34, 700).then(() => { bump(bar.star); return fly('e_star_on', place(bar.star), place(bar.dente.firstElementChild), 24, 420); }).then(() => { bump(bar.dente); });
     await wait(260);
   }
-  await wait(500); paint();
+  await wait(1000); paint();
   let p = P.places[st.open + 1];
   if (p && total() >= p.need) while (p && total() >= p.need) { await openGate(p); p = P.places[st.open + 1]; }
   else if (!p && total() >= TOTAL && !st.crown) await crown();
+  if (!st.pronto && tiro() >= META) await cresce();
   if (maybeVisit()) await arrive();
   save(); busy = false;
 }
@@ -431,8 +439,7 @@ async function openGate(p) {
   if (!rod) big.firstElementChild.src = art('e_chest_open'); const mid = [180, H * 0.3]; sparks(mid[0], mid[1], 20, undefined, root, 120);
   st.open++; st.coins += p.coins; save();
   const gift = el('div', 'contorno', root, `<img src="${art('e_coin')}" alt="" style="width:40px;display:inline-block;vertical-align:-9px"> +${p.coins} ${p.gift ? `&nbsp;<img src="${art(p.gift.icon)}" alt="" style="height:44px;display:inline-block;vertical-align:-12px"> ${p.gift.n > 1 ? `+${p.gift.n}` : p.gift.name}` : `<br><span style="font-size:30px">${rod.name}!</span>`}`, { position: 'absolute', left: 0, right: 0, textAlign: 'center', top: `${mid[1] + 66}px`, fontSize: '27px', fontWeight: 700, zIndex: 41 });
-  pop(gift, 420); for (let i = 0; i < 6; i++) { fly('e_coin', mid, place(bar.querySelector('.moedas img')), 26, 700 + i * 60); await wait(70); }
-  await wait(900); bar.querySelector('.moedas span').textContent = st.coins; await wait(500);
+  pop(gift, 420); await wait(1500);
   if (rod) { const t = place(rod.b); await big.animate([{ transform: `translate(${cx}px,${cy}px) scale(1.15)` }, { transform: `translate(${t[0] - at[0]}px,${t[1] - at[1]}px) scale(.4)` }], { duration: still ? 1 : 620, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' }).finished; useRod(p.rod); paintShelf(); sparks(t[0], t[1], 14); }
   for (const q of [gift, big]) q.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).onfinish = () => q.remove();
   const next = P.fish.filter((f) => f.place === st.open);
@@ -440,6 +447,25 @@ async function openGate(p) {
   for (const f of next) { const n = nodes[f.id]; n.paint(); const y = n.y - scroller.scrollTop; sparks(n.x, y, 10, ['#fff', '#bdf0ff']); if (!still) n.img.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.2)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 460 }); await wait(280); }
   g.e.remove(); g.dark.remove(); paint();
   hint(next.length > 1 ? `${next.length} peixes novos!` : 'Um peixe raro!', 'bubbles');
+}
+/** Juntou as estrelas do crescer (quintal + lagoa). */
+async function cresce() {
+  st.pronto = true; save(); await wait(300);
+  const t = el('div', 'veu', root, '', { position: 'absolute', inset: 0, zIndex: 40, display: 'grid', placeItems: 'center', alignContent: 'center' });
+  pic('e_rays', t, { position: 'absolute', width: '460px', animation: 'gira 24s linear infinite', opacity: 0.9 }); const c = pic('tiro_inteiro', t, { width: '170px', position: 'relative' });
+  el('div', 'contorno', t, 'Estrelas completas!', { position: 'relative', fontSize: '32px', fontWeight: 700, margin: '10px 0 2px' }); el('div', 'contorno', t, 'Mais perto do Dentinhos', { position: 'relative', fontSize: '20px' });
+  pop(c, 600); for (let i = 0; i < 4; i++) { sparks(rnd(70, 290), rnd(H * 0.25, H * 0.6), 16, ['#ffe27a', '#ff9dab', '#9be15a', '#8edcff'], root, 100); await wait(420); }
+  await wait(1100); t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => t.remove(); paint();
+}
+/** Aviso no começo da briga, na primeira vez com cada peixe. O dedo passa por ele; some ao segurar. */
+let aviso = null;
+function apresenta(duel) {
+  aviso?.remove(); aviso = null; const f = FISH[duel.id]; if (!f || (st.seen[duel.id] || st.skip)) return;
+  st.seen[duel.id] = 1; save();
+  const e = aviso = el('div', 'aviso', document.body, '', { transform: `translateX(-50%) scale(${K})` });
+  el('span', '', e).textContent = 'Pesque bem e ele cresce!'; sizeBar(duel.id, e);
+  const off = () => { if (aviso !== e) return; aviso = null; clearInterval(t); e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220 }).onfinish = () => e.remove(); };
+  const t = setInterval(() => { if (Lab.mode !== 'fight' || Lab.duel !== duel || (duel.phase !== 'wait' && performance.now() - nasceu > 3400)) off(); }, 80), nasceu = performance.now();
 }
 async function crown() {
   st.crown = true; st.coins += P.crown.coins; save(); await wait(300);
@@ -463,7 +489,6 @@ function testBar() {
   tests.textContent = '';
   const b = (t, on, fn) => { const q = el('button', '', tests); q.type = 'button'; q.textContent = t; if (on !== null) q.setAttribute('aria-pressed', String(on)); q.addEventListener('click', fn); };
   b('Teste: pular a pescaria', st.skip, () => { st.skip = !st.skip; save(); testBar(); });
-  b(night() ? 'Noite' : 'Dia', night(), () => { st.night = night() ? 'nao' : 'sim'; save(); testBar(); });
   b('Recomeçar', null, () => { if (busy) return; st = Object.assign(novo(), { skip: st.skip }); save(); build(); scroller.scrollTop = 0; hookY = 340; hand(true); testBar(); });
 }
 function show(on) {
@@ -471,7 +496,7 @@ function show(on) {
   if (on) { fit(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(move); visitNode(); paint(); } else cancelAnimationFrame(raf);
 }
 const api = self.Estrelas = {
-  aberto: false, fim,
+  aberto: false, fim, apresenta, faixa: (id) => FISH[id]?.cm,
   voltou() { if (!api.aberto && api.on) { paintShiny('', false); show(true); save(); } },
   get st() { return st; }, finish, tapFish, cast, get busy() { return busy; }, set run(v) { run = v; },
 };

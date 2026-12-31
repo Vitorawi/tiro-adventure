@@ -108,3 +108,25 @@
 .caixa2 .vara.sem{background:#efdcb8}.caixa2 .vara.sem>img{filter:brightness(0) opacity(.42)}
 #lagoa-mapa .caixa2 .pesca{flex:1;width:auto;height:70px;gap:2px;padding:0 4px;font-size:19px}
 #lagoa-mapa .caixa2 .pesca img{height:28px;margin:0}
+
+/* o peixe cresce */
+.caixa{padding:4px 6px 0}
+.tamanho{position:relative;height:64px;margin:6px 22px 4px 16px}
+.tamanho .trilho{position:absolute;left:0;right:0;top:14px;height:16px;border-radius:9px;background:#e9d3a6;border:3px solid #7a4a1e;overflow:hidden}
+.tamanho .cheio{display:block;height:100%;width:0;background:linear-gradient(#ffd75e,#ffab1a);transition:width .55s cubic-bezier(.2,.8,.3,1)}
+.folha2 .tamanho .cheio{transition:none}
+.tamanho .marca{position:absolute;top:0;width:0;display:flex;flex-direction:column;align-items:center}
+.tamanho .marca img{width:40px;max-width:none;margin-top:-1px}
+.tamanho .marca b{font-size:14.5px;font-weight:700;color:#6b3d14;white-space:nowrap;margin-top:1px}
+.tamanho .rec{position:absolute;top:10px;width:4px;height:24px;margin-left:-2px;border-radius:2px;background:#d8402a;border:1px solid #fff}
+.grande{font-size:34px;font-weight:700;text-align:center;color:#c96a00;line-height:1.05}
+.falta{font-size:17.5px;font-weight:700;text-align:center;color:#4a2408;min-height:24px;margin:2px 0 10px}
+.dente{display:flex!important;align-items:center;gap:6px;height:46px;padding:0 11px 0 3px!important;border-radius:23px;background:linear-gradient(#fffaf0,#ffeecb);border:3px solid #9a6430!important;box-shadow:0 3px 0 #6d4119;color:#4a2408;font-size:17px;font-weight:700}
+.dente img{width:36px;height:36px;padding:4px;box-sizing:border-box;border-radius:50%;object-fit:contain;background:radial-gradient(closest-side,#fff3d6 78%,transparent 80%),conic-gradient(#ffab1a var(--q,0deg),#d9bd8a 0)}
+.dente.pronto{background:linear-gradient(#fff6b8,#ffcf4a)}
+.veu{background:radial-gradient(closest-side,rgba(255,240,180,.55),transparent)}
+.aviso{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform-origin:50% 100%;width:316px;z-index:30;pointer-events:none;padding:5px 12px 0;border-radius:24px;background:linear-gradient(#fffdf6,#fff0cf);border:4px solid #a86c36;box-shadow:0 5px 0 #6d4119;text-align:center;color:#4a2408;animation:sobe .35s ease-out}
+.aviso b{display:block;font-size:22px;font-weight:700}.aviso>span{display:block;font-size:17px;font-weight:600;margin-bottom:8px}
+.aviso .marca b{font-size:14.5px}
+@keyframes sobe{from{opacity:0;margin-bottom:-40px}to{opacity:1;margin-bottom:0}}
+.aviso>span{margin-bottom:0}.aviso .tamanho{height:54px;margin:2px 24px 0 18px}.aviso .marca img{width:34px;margin-top:2px}

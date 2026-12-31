@@ -1,0 +1,58 @@
+'use strict';
+// Quanto melhor a pessoa pesca, maior o peixe fica. Só olha a briga (motor.js) a cada passo; não muda nada nela e não tem sorte.
+// Cada rodada vale a mesma parte do crescimento: seguir na dourada, bater no azul e soltar no vermelho.
+{
+const PART = { follow: 0.45, taps: 0.35, red: 0.20 }, GOOD = 0.35, NEED = 22, BURN = 0.05, SNAP = 0.10, PRIZE = 0.03, HOOK = 0.04;
+const CUTS = [0, 0.58, 0.76];        // 1, 2 e 3 estrelas
+// cada peixe tem um jeito mais fácil ou mais difícil de seguir: isto deixa as três estrelas parecidas em todos (medida_tamanho.js)
+const EVEN = {lambari: 0.95, tilapia: 0.96, carpa: 0.96, pacu: 1.1, tambaqui: 1.03, cascudo: 1.17, traira: 0.96, pintado: 1, poraque: 0.92, barrigudinho: 1.02, cara: 0.96, piau: 0.91, mandi: 0.94, golden: 1.02, curimbata: 0.97, matrinxa: 1.07, tucunare: 1.07, aruana: 1.06, pirarara: 1.03, legend_barriguda: 1.02, legend_relampago: 1.09, legend_vovo: 1.01};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+class Growth {
+  constructor(duel, hook = 0) {
+    this.k = hook ? HOOK : 0; this.pops = []; this.rounds = duel.rounds; this.even = EVEN[duel.id] || 1; this.n = 0; this.seenWindows = 0;
+    this.parts = { follow: 0, taps: 0, red: 0 }; this.misses = { off: 0, burn: 0, taps: 0, snap: 0 };
+    this.open(duel);
+  }
+  open(d) { this.top = d.tire; this.span = Math.max(0.2, 1 - d.tire); this.redLeft = PART.red; this.lastTaps = 0; }
+  get share() { return this.n < this.rounds ? 1 / this.rounds : 0; }
+  add(v, kind) {
+    const gain = v * this.share * this.even; if (!gain) return;
+    this.k = clamp(this.k + gain, 0, 1); if (kind) this.parts[kind] += gain;
+  }
+  drop(v) { this.k = Math.max(0, this.k - v); }
+
+  /** Chamar logo depois de cada `duel.step()`, antes de esvaziar os eventos. */
+  look(d) {
+    if (d.phase === 'play' && d.tire > this.top) {
+      if (d.holding && d.good) this.add(PART.follow * (d.tire - this.top) / this.span * (d.gold ? 1 : GOOD), 'follow');
+      else if (d.style === 'stuck') this.add(PART.follow * (d.tire - this.top) / this.span, 'follow');
+      this.top = d.tire;
+    }
+    if (d.phase === 'pull' && d.pumpCount > this.lastTaps) {
+      const a = Math.min(1, this.lastTaps / NEED), b = Math.min(1, d.pumpCount / NEED); this.lastTaps = d.pumpCount;
+      this.add(PART.taps * (b - a), 'taps');
+    }
+    for (const e of d.events) {
+      if (e.type === 'letgo') { const v = Math.min(this.redLeft, PART.red / 2); this.redLeft -= v; this.add(v, 'red'); }
+      else if (e.type === 'round') { if (d.stats.windows.length > this.seenWindows) { this.seenWindows = d.stats.windows.length; this.n++; } this.open(d); }
+      else if (e.type === 'snap') { this.drop(SNAP); this.misses.snap++; }
+      else if (e.type === 'prizeGot') this.k = clamp(this.k + PRIZE, 0, 1);
+      else if (e.type === 'won') this.close(d);
+    }
+    if (d.burnt && !this.wasBurnt) { this.drop(BURN); this.misses.burn++; }
+    this.wasBurnt = d.burnt;
+  }
+  /** Ganhou: o que faltou de rodada vale o mesmo que ele vinha fazendo. */
+  close(d) {
+    this.add(this.redLeft * (this.misses.burn ? 0.5 : 1), 'red');
+    const done = Math.min(this.rounds, this.n + 1);
+    if (done < this.rounds) this.k = clamp(this.k * this.rounds / done, 0, 1);
+  }
+  get stars() { return this.k >= CUTS[2] ? 3 : this.k >= CUTS[1] ? 2 : 1; }
+}
+/** Onde cada tamanho aparece na régua: as três estrelas ficam bem separadas. */
+const lugar = (k) => { k = clamp(k, 0, 1); return k < CUTS[1] ? k / CUTS[1] * 0.46 : k < CUTS[2] ? 0.46 + (k - CUTS[1]) / (CUTS[2] - CUTS[1]) * 0.36 : 0.82 + (k - CUTS[2]) / (1 - CUTS[2]) * 0.18; };
+const api = { Growth, CUTS, lugar };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else self.Tamanho = api;
+}

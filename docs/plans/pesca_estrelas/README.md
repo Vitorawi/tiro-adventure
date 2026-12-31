@@ -74,3 +74,13 @@ Pedido do Vitor depois de jogar o protótipo: "Cada vez que a gente abrir estrel
 - **História:** a vara de molinete pode chegar antes do capítulo 15; aí os passos de fazer a vara e de pegar um peixe grande já contam como feitos. A bancada continua valendo para quem não juntou as estrelas.
 - **Falta:** raros do Meio e do Fundo, iPhone, campanha e simulador.
 
+
+## Ideia nova em prévia: quanto melhor você pesca, maior ele fica (31/12/2026)
+
+Só na prévia (`tools/art/pesca_estrelas/prototipo/`, montar com `python3 montar.py`), esperando o Vitor jogar. O jogo ainda usa os desafios antigos.
+
+- Uma regra só: na briga o peixe **cresce na tela** conforme a pessoa joga bem e encolhe um pouco quando ela erra. Tamanho = qualidade = estrelas, sem sorte: pegar 1, Grande 2 (k 0,58), Gigante 3 (k 0,76). Contas em `tamanho.js`.
+- A régua com as três estrelas aparece igual no cartão do peixe, no aviso da primeira vez, no alto da briga e no resultado ("Faltaram 4 cm para a 3ª estrela!").
+- Saíram os desafios por peixe (bolhas, noite, calma). Ficaram a escolha da vara e da fundura, as estrelas que abrem mais fundo e varas, e os raros.
+- As estrelas da lagoa somam com as do quintal nas 25 do Dentinhos (a prévia começa com 8 de exemplo).
+- Medido com robôs (`node medida_tamanho.js`), dificuldade normal, perde/1/2/3 estrelas em %: iniciante 54/26/19/0, perfil do Vitor 22/17/47/15, médio 1/9/59/31, bom 1/0/17/83.
