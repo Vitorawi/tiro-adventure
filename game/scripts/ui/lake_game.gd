@@ -8,6 +8,7 @@ extends Control
 signal closed
 
 const RESULT := "res://scripts/ui/lake_result.gd"
+const STAR_RESULT := "res://scripts/ui/lake_star_result.gd"
 const HELPS := "res://scripts/ui/lake_helps.gd"
 const GUIDE := "res://scripts/ui/lake_tutorial.gd"
 const ALMANAC := "res://scripts/ui/fish_almanac.gd"
@@ -25,6 +26,8 @@ var robot: Callable  ## func(run): joga no lugar da pessoa, antes de cada passo
 var run: LakeFishing.Run
 var scene: LakeScene
 var hud: LakeHud
+var map: LakeMap  ## o mapa das estrelas (só com `LakeStars.active()`)
+var target := ""  ## peixe tocado no mapa: vem com certeza nesta pescaria
 var card: Control
 var helps: Control
 var guide: Node
@@ -36,7 +39,7 @@ var trial_diff := 1.0  ## 0 calmo, 1 normal, 2 bravo
 var trial_piece := ""
 var trial_lessons := {}
 
-var phase := "loading"  ## loading | play | over | card | closing
+var phase := "loading"  ## loading | map | play | over | card | closing
 var confirming := false
 var tutorial := false
 var outcome: Dictionary = {}
@@ -140,6 +143,14 @@ func _build() -> void:
 	guide.name = "LakeGuide"
 	add_child(guide)
 	guide.call("setup", self)
+	if trial == "" and LakeStars.active():
+		LakeArt.want(LakeMap.art())
+		map = LakeMap.new()
+		map.name = "LakeMap"
+		map.z_index = 50
+		map.hide()
+		add_child(map)
+		map.setup(self)
 	_layout()
 	_first_round()
 	move_child(_cover, -1)
@@ -161,8 +172,8 @@ func _uncover() -> void:
 		return
 	var cover := _cover
 	_cover = null
-	scene.show()
-	hud.show()
+	scene.visible = phase != "map"
+	hud.visible = phase != "map"
 	if manual or Motion.reduced:
 		cover.queue_free()
 		return
@@ -179,7 +190,10 @@ func _layout() -> void:
 	_k = minf(area.x, area.y * 0.54) / 360.0
 	var tall := clampf(area.y / _k, 560.0, 860.0)
 	_origin = Vector2((area.x - 360.0 * _k) * 0.5, maxf(0.0, (area.y - tall * _k) * 0.5))
-	for node: Control in [scene, hud]:
+	var nodes: Array[Control] = [scene, hud]
+	if map != null:
+		nodes.append(map)
+	for node in nodes:
 		node.position = _origin
 		node.scale = Vector2.ONE * _k
 		node.call("layout", tall)
@@ -199,6 +213,54 @@ func _first_round() -> void:
 				return
 		else:
 			GameState.cancel_lake()
+	if map != null and GameState.fishing.tutorial.done:
+		_start(_still_plan())
+		_show_map({})
+		return
+	new_round()
+
+
+# --- O mapa das estrelas ---
+
+func _show_map(out: Dictionary) -> void:
+	_close_card()
+	close_helps()
+	scene.drop_finger()
+	target = ""
+	LakeArt.shiny = ""
+	phase = "map"
+	scene.hide()
+	hud.hide()
+	hud.refresh()
+	map.show()
+	map.enter(out)
+
+
+## Do cartão ou da lagoa de volta ao mapa: as estrelas que acenderam são contadas lá.
+func to_map() -> void:
+	if map == null or phase == "closing" or phase == "map":
+		return
+	var out := outcome if phase == "card" else {}
+	outcome = {}
+	if phase == "play":
+		GameState.cancel_lake()
+	_show_map(out)
+
+
+## Tocou em Pescar no cartão do peixe `id`.
+func cast_for(id: String) -> void:
+	if phase != "map":
+		return
+	var bait := str(LakeFishing.species_def(id).bait)
+	if GameState.fishing.bait != bait:
+		var error := GameState.choose_bait(bait)
+		if error != "":
+			map.tell(error, bait)
+			return
+	target = id
+	map.hide()
+	scene.show()
+	hud.show()
 	new_round()
 
 
@@ -227,9 +289,14 @@ func new_round() -> void:
 			run.start_fight(0)
 			scene.start_fight()
 		return
-	_ensure_bait()
+	if target == "" or GameState.lake_bait_error(GameState.fishing.bait) != "":
+		_ensure_bait()
 	var error := GameState.lake_cast_error(GameState.fishing.piece)
-	var plan := GameState.start_lake_cast(GameState.fishing.piece) if error == "" else {}
+	var plan := GameState.start_lake_cast(GameState.fishing.piece, target) if error == "" else {}
+	LakeArt.shiny = ""
+	for row: Dictionary in plan.get("fish", []):
+		if bool(row.get("shiny", false)):
+			LakeArt.shiny = str(row.id)
 	if plan.is_empty():
 		# Sem isca nenhuma: a lagoa fica de vitrine, com a caixa à mão para ver onde conseguir.
 		_start(_still_plan())
@@ -271,6 +338,10 @@ func _tick(delta: float) -> void:
 		return
 	if LakeArt.load_some(0) and Engine.get_process_frames() % 6 == 0:
 		LakeArt.load_later()
+	if phase == "map":
+		if not almanac_open():
+			map.tick(delta)
+		return
 	if not confirming and not is_instance_valid(helps) and not almanac_open():
 		scene.update(delta)
 	hud.tick(delta)
@@ -383,7 +454,7 @@ func _show_card() -> void:
 	_close_card()
 	phase = "card"
 	scene.drop_finger()
-	card = (load(RESULT) as GDScript).new()
+	card = (load(STAR_RESULT if map != null else RESULT) as GDScript).new()
 	card.name = "LakeResult"
 	card.z_index = 60
 	add_child(card)
@@ -418,6 +489,8 @@ func again(help := "") -> void:
 
 func open_almanac(fish_id := "") -> void:
 	scene.drop_finger()
+	if map != null:
+		map.drop_finger()
 	(load(ALMANAC) as GDScript).call("open", _main if _main != null else get_tree().root, fish_id)
 
 
@@ -455,7 +528,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_finger_down(event.index, event.position)
 		else:
-			scene.finger_up(event.index)
+			_finger_up(event.index)
 	elif event is InputEventScreenDrag:
 		_finger_move(event.index, event.position)
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
@@ -463,7 +536,7 @@ func _input(event: InputEvent) -> void:
 			if event.pressed:
 				_finger_down(MOUSE_ID, event.position)
 			else:
-				scene.finger_up(MOUSE_ID)
+				_finger_up(MOUSE_ID)
 		elif event is InputEventMouseMotion:
 			_finger_move(MOUSE_ID, event.position)
 
@@ -473,7 +546,14 @@ func _playing() -> bool:
 	return phase == "play" and _cover == null and not confirming and not is_instance_valid(helps) and not almanac_open()
 
 
+func _on_map() -> bool:
+	return phase == "map" and _cover == null and not almanac_open()
+
+
 func _finger_down(id: int, point: Vector2) -> void:
+	if _on_map():
+		map.finger_down(id, to_u(point))
+		return
 	if not _playing():
 		return
 	var at := to_u(point)
@@ -483,7 +563,17 @@ func _finger_down(id: int, point: Vector2) -> void:
 	scene.finger_down(id, at)
 
 
+func _finger_up(id: int) -> void:
+	if phase == "map":
+		map.finger_up(id)
+	else:
+		scene.finger_up(id)
+
+
 func _finger_move(id: int, point: Vector2) -> void:
+	if _on_map():
+		map.finger_move(id, to_u(point))
+		return
 	if not _playing():
 		return
 	if not get_global_rect().grow(-1.0).has_point(point):
@@ -524,6 +614,8 @@ func ask_exit() -> void:
 		return
 	if phase == "play" and run != null and run.state == "fight" and trial == "":
 		_show_confirm()
+	elif map != null and phase in ["play", "card"] and GameState.fishing.tutorial.done:
+		to_map()
 	else:
 		leave()
 
@@ -549,7 +641,16 @@ func _show_confirm() -> void:
 	buttons.size = Vector2(width, 44)
 	frame.body.add_child(buttons)
 	buttons.add_child(FrameCard.button("Continuar", "green", 160.0, "ConfirmKeep", keep_fishing))
-	buttons.add_child(FrameCard.button("Sair", "yellow", 120.0, "ConfirmEnd", leave))
+	buttons.add_child(FrameCard.button("Sair", "yellow", 120.0, "ConfirmEnd", _drop_fish))
+
+
+## Desistiu da briga: com o mapa, volta para ele.
+func _drop_fish() -> void:
+	keep_fishing()
+	if map != null and GameState.fishing.tutorial.done:
+		to_map()
+	else:
+		leave()
 
 
 func keep_fishing() -> void:
