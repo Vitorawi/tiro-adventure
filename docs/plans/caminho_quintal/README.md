@@ -54,7 +54,7 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 | O quê | Hoje | Onde |
 |---|---|---|
 | Patinhas do Dentinhos | 3 (eram 6) | `growth.json`, `teething` → `days` |
-| Estrelas do Dentinhos | 10 | `growth.json`, `teething` → `stars` |
+| Estrelas do Dentinhos | 25 | `growth.json`, `teething` → `stars` |
 | Portões | 8, 18, 30, 42 | `growth.json` → `week_play.path.gates` |
 | Metas do capítulo 10 | fase 3, fase 5, portão | `quests.json` |
 
@@ -98,4 +98,4 @@ Robôs, 24 partidas por fase:
 | Mais ou menos | 4 partidas, 3 min | 7 | 12 partidas, 10 min |
 | Devagar | 7 partidas, 6 min | 11 | 25 partidas, 21 min |
 
-A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Não inclui as estrelas da lagoa, que também somam. Quem joga devagar depende de voltar a fases antigas.
+A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Quem joga devagar depende de voltar a fases antigas.
