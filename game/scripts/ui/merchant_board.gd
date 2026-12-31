@@ -878,11 +878,11 @@ func _levels_page() -> void:
 	for i in ids.size():
 		var id := str(ids[i])
 		var cell := 40.0
-		var at := Vector2(8.0 + (i % 8) * cell, 21.0 + (i / 8) * 42.0)
+		var at := Vector2(8.0 + (i % 8) * cell, 20.0 + (i / 8) * 40.0)
 		var spot := _put(Control.new(), taste, "Taste_" + id)
 		spot.position = at
 		spot.size = Vector2(cell, 40)
 		var pic := SketchPic.new(spot, Rect2(6, 0, 28, 28), "Picture")
 		pic.dress(ingredient_art(id), 1.0 if known.has(id) else 0.0)
 		if known.has(id):
-			_love_row(spot, int(known[id]), Vector2(cell / 2.0, 33), 12.0)
+			_love_row(spot, int(known[id]), Vector2(cell / 2.0, 32), 11.0)
