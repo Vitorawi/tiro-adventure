@@ -24,7 +24,7 @@ def hue(img, turn, sat=1.25, val=1.06):
     out = Image.merge("HSV", (h, s, v)).convert("RGB").convert("RGBA"); out.putalpha(a); return out
 
 def pts(name): return {k: v for k, v in meta.get(name, {}).items() if isinstance(v, list) and k != "size"}
-GAME = dict(lambari="lambari", tilapia="tilapia", barrigudinho="barrigudinho", cara="cara", mandi="mandi", piau="piau", golden="golden")
+GAME = dict(lambari="lambari", tilapia="tilapia", barrigudinho="barrigudinho", cara="cara", mandi="mandi", piau="piau", golden="golden", curimbata="curimbata", matrinxa="matrinxa", tucunare="tucunare", aruana="aruana", pirarara="pirarara")
 TURN = dict(lambari=95, tilapia=150, barrigudinho=120, cara=135, mandi=150, piau=70)
 SCALE = dict(golden=0.62)
 for new, src in GAME.items():
@@ -39,14 +39,16 @@ def plain(name, path, side=None):
     img = Image.open(path).convert("RGBA")
     if side: img.thumbnail((side, side), Image.LANCZOS)
     save(name, img)
-for n in ("lily", "log_small", "rocks", "rock_cave", "boulder", "net", "knots", "ruler", "marker", "badge_moon", "badge_sun", "rare_3", "trophy", "chest_closed", "chest_open", "bait_worm", "golden_worm", "float_stars", "anger", "wood_pill"):
+for n in ("lily", "rocks", "rock_cave", "boulder", "net", "knots", "ruler", "marker", "badge_moon", "badge_sun", "rare_3", "trophy", "chest_closed", "chest_open", "bait_worm", "golden_worm", "float_stars", "anger", "wood_pill"):
     plain("e_" + n, LAKE / f"{n}.png")
 for n in ("star_on", "star_off"): plain("e_" + n, UI / f"cook_together/v3/{n}.png", 120)
 for n in ("coin", "rays"): plain("e_" + n, UI / f"missions/{n}.png", 420)
 for n in ("lambari", "tilapia"): pass
 r = Image.open(LAKE / "ruler.png").convert("RGBA"); r = r.crop((0, 0, 210, r.height)).rotate(28, expand=True, resample=Image.BICUBIC); save("e_ruler_icon", r)
 plain("e_vovo", UI / "missions/face_bloblo.png", 150)
-for n in ("carp", "tambaqui", "pintado"): plain("e_" + n, LAKE / f"fish_{n}.png")
+for bait, rod in dict(worm="bamboo", dough="reel", lure="angler").items():   # só o cabo da vara, inclinado: é o que se reconhece pequeno
+    img = Image.open(LAKE / f"rod_{rod}_rod.png").convert("RGBA").crop((0, 0, 480, 200)).rotate(48, expand=True, resample=Image.BICUBIC)
+    img = img.crop(img.getbbox()); img.thumbnail((230, 230), Image.LANCZOS); save(f"vara_h_{bait}", img)
 if (UI / "path/frame.png").exists(): plain("e_frame", UI / "path/frame.png")
 (OUT / "art.js").write_text("self.ARTE = " + json.dumps(arte, ensure_ascii=False) + ";\n")
 
@@ -57,23 +59,23 @@ def patch(file, pairs):
         assert a in t, (file, a); t = t.replace(a, b, 1)
     p.write_text(t)
 patch("tela.js", [
-    ("const WATER = {", "const WATER = { barrigudinho: 'raso', cara: 'raso', mandi: 'raso', piau: 'raso', golden: 'raso',"),
+    ("const WATER = {", "const WATER = { barrigudinho: 'raso', cara: 'raso', mandi: 'raso', piau: 'raso', golden: 'raso', curimbata: 'meio', matrinxa: 'meio', tucunare: 'fundo', aruana: 'fundo', pirarara: 'fundo',"),
     ("function showResult() {", "function showResult() {\n  if (self.Estrelas) return self.Estrelas.fim(duel, called);"),
     ("function menu() {", "function menu() {\n  if (self.Estrelas) queueMicrotask(() => self.Estrelas.voltou());"),
     ("  if (byHand) return;", "  if (byHand || (self.Estrelas && self.Estrelas.aberto)) { last = now; return; }"),
     ("self.Lab = {", "self.Lab = {\n  IMG,"),
 ])
-patch("lagoa.js", [("const SIZE = {", "const SIZE = { barrigudinho: 0.5, cara: 0.64, mandi: 0.7, piau: 0.68, golden: 0.78,")])
-patch("banca.js", [("const ORDER = ['worm', 'dough', 'lure'];", "const ORDER = ['worm'];"), ("const FISH_W = {", "const FISH_W = { barrigudinho: 34, cara: 42, mandi: 46, piau: 44, golden: 46,")])
+patch("lagoa.js", [("const SIZE = {", "const SIZE = { barrigudinho: 0.5, cara: 0.64, mandi: 0.7, piau: 0.68, golden: 0.78, curimbata: 0.7, matrinxa: 0.7, tucunare: 0.72, aruana: 0.74, pirarara: 0.74,")])
+patch("banca.js", [("const ORDER = ['worm', 'dough', 'lure'];", "const ORDER = self.ISCAS = ['worm'];"), ("for (const id of ORDER) guests[id]", "for (const id of ['worm', 'dough', 'lure']) guests[id]"), ("const FISH_W = {", "const FISH_W = { barrigudinho: 34, cara: 42, mandi: 46, piau: 44, golden: 46,")])
 fish = json.loads((ROOT / "game/data/fishing.json").read_text())["fish"]
 plan = json.loads((HERE / "estrelas.json").read_text())
 for f in plan["fish"]:
-    d = fish["fish_" + f["id"]]; f.update(cm=d["cm"], nick=d["nick"], says=d["says"], tip=d["tip_call"])
+    d = fish["fish_" + f.get("game", f["id"])]; f.update(cm=d["cm"], nick=d["nick"], says=d["says"], tip=d["tip_call"])
 shutil.copy(ROOT / "tools/art/livro_receitas/prototipo/Fredoka.ttf", OUT / "Fredoka.ttf")
 for f in ("estrelas.js", "estrelas.css"): shutil.copy(HERE / f, OUT / f)
 h = (OUT / "index.html").read_text()
 h = re.sub(r"<title>.*?</title>", "<title>Lagoa das estrelas</title>", h)
-h = re.sub(r'<meta name="claude:search" content="[^"]*">', '<meta name="claude:search" content="Protótipo de um jogo de pesca para celular em pé: uma lagoa ilustrada que desce, com peixes em sombra que ganham cor quando são pegos. Cada peixe tem três estrelas de desafio; juntar estrelas abre cantos novos, baús e peixes raros. A pescaria é jogada com um dedo.">', h)
+h = re.sub(r'<meta name="claude:search" content="[^"]*">', '<meta name="claude:search" content="Protótipo de um jogo de pesca para celular em pé: uma lagoa ilustrada que desce do raso ao fundo. Você escolhe a vara e até onde a linha desce; os peixes são sombras que ganham cor quando são pegos. Cada peixe tem três estrelas de desafio; juntar estrelas abre águas mais fundas, varas novas e peixes raros. A pescaria é jogada com um dedo.">', h)
 h = re.sub(r'<link[^>]*(fonts\.g)[^>]*>\s*', "", h)
 h = re.sub(r"(?m)^  button(\W)", r"  :where(body > :not(#lagoa-mapa):not(#provas)) button\1", h)
 h = h.replace("</head>", '<link rel="stylesheet" href="estrelas.css">\n</head>')

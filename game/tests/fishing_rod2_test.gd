@@ -135,6 +135,7 @@ func _baits_and_rods() -> void:
 	check(state.call("choose_bait", "bait_dough") != "", "3: a vara de bambu não aceita massa")
 	state.call("dev_give_rod", "reel_rod")
 	check(state.call("choose_bait", "bait_dough") == "" and state.call("lake_cast_error", "") == "", "3: o molinete aceita massa")
+	_f().places.assign(["juncos", "toca", "meio", "pedras"])  # as estrelas guardam a parte funda do Meio
 	var seen := {}
 	for n in 60:
 		_inv().add("bait_dough", 1)

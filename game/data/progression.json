@@ -3553,6 +3553,19 @@
       },
       "daily": 2
     },
+    "lure_farm": {
+      "shop": "farm_stall",
+      "name": "Isca artificial",
+      "items": {
+        "bait_lure": 1
+      },
+      "price": 25,
+      "icon": "item_bait_lure",
+      "requirements": {
+        "rod": "angler_rod"
+      },
+      "max": 3
+    },
     "worm_pack": {
       "shop": "farm_stall",
       "name": "Minhocas",

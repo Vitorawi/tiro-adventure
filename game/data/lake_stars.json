@@ -3,105 +3,33 @@
   "active": true,
   "goal_kinds": {
     "catch": "Pegar",
-    "cm": "Com {n} cm ou mais",
+    "cm": "Um grande: {n} cm",
     "quick": "Toque rápido no azul",
-    "knots": "Sem perder nenhum nó",
+    "knots": "Boa pesca: sem perder nó",
     "calm": "Sem dar susto nele",
     "bubbles": "{n} bolhas no caminho",
     "night": "Pescar à noite",
     "ace": "Toque rápido e nenhum nó"
   },
   "fish": {
-    "fish_lambari": [
-      ["catch"],
-      ["knots"],
-      ["cm", 12]
-    ],
-    "fish_barrigudinho": [
-      ["catch"],
-      ["bubbles", 2],
-      ["cm", 5]
-    ],
-    "fish_tilapia": [
-      ["catch"],
-      ["quick"],
-      ["cm", 32]
-    ],
-    "fish_cara": [
-      ["catch"],
-      ["calm"],
-      ["cm", 17]
-    ],
-    "fish_mandi": [
-      ["catch"],
-      ["night"],
-      ["cm", 23]
-    ],
-    "fish_piau": [
-      ["catch"],
-      ["ace"],
-      ["cm", 29]
-    ],
-    "fish_carp": [
-      ["catch"],
-      ["calm"],
-      ["cm", 61]
-    ],
-    "fish_pacu": [
-      ["catch"],
-      ["quick"],
-      ["cm", 49]
-    ],
-    "fish_curimbata": [
-      ["catch"],
-      ["bubbles", 2],
-      ["cm", 51]
-    ],
-    "fish_tambaqui": [
-      ["catch"],
-      ["knots"],
-      ["cm", 75]
-    ],
-    "fish_matrinxa": [
-      ["catch"],
-      ["ace"],
-      ["cm", 47]
-    ],
-    "fish_cascudo": [
-      ["catch"],
-      ["night"],
-      ["cm", 37]
-    ],
-    "fish_traira": [
-      ["catch"],
-      ["calm"],
-      ["cm", 44]
-    ],
-    "fish_tucunare": [
-      ["catch"],
-      ["quick"],
-      ["cm", 58]
-    ],
-    "fish_aruana": [
-      ["catch"],
-      ["bubbles", 2],
-      ["cm", 76]
-    ],
-    "fish_pintado": [
-      ["catch"],
-      ["knots"],
-      ["cm", 92]
-    ],
-    "fish_pirarara": [
-      ["catch"],
-      ["night"],
-      ["cm", 102]
-    ],
-    "fish_poraque": [
-      ["catch"],
-      ["ace"],
-      ["cm", 116]
-    ]
+    "fish_lambari": [["catch"], ["knots"], ["cm", 12]],
+    "fish_barrigudinho": [["catch"], ["bubbles", 2], ["cm", 5]],
+    "fish_tilapia": [["catch"], ["quick"], ["cm", 32]],
+    "fish_cara": [["catch"], ["calm"], ["cm", 17]],
+    "fish_mandi": [["catch"], ["night"], ["cm", 23]],
+    "fish_piau": [["catch"], ["ace"], ["cm", 29]],
+    "fish_carp": [["catch"], ["calm"], ["cm", 61]],
+    "fish_pacu": [["catch"], ["quick"], ["cm", 49]],
+    "fish_curimbata": [["catch"], ["bubbles", 2], ["cm", 51]],
+    "fish_tambaqui": [["catch"], ["knots"], ["cm", 75]],
+    "fish_matrinxa": [["catch"], ["ace"], ["cm", 47]],
+    "fish_cascudo": [["catch"], ["night"], ["cm", 37]],
+    "fish_traira": [["catch"], ["calm"], ["cm", 44]],
+    "fish_tucunare": [["catch"], ["quick"], ["cm", 58]],
+    "fish_aruana": [["catch"], ["bubbles", 2], ["cm", 76]],
+    "fish_pintado": [["catch"], ["knots"], ["cm", 92]],
+    "fish_pirarara": [["catch"], ["night"], ["cm", 102]],
+    "fish_poraque": [["catch"], ["ace"], ["cm", 116]]
   },
   "places": [
     {
@@ -119,42 +47,66 @@
       "fish": ["fish_cara", "fish_mandi"],
       "rewards": {
         "coins": 20,
-        "items": {
-          "bait_worm": 3
-        }
+        "items": {"bait_worm": 3}
       }
     },
     {
       "id": "toca",
       "name": "Toca",
       "band": "raso",
-      "need": 10,
-      "fish": ["fish_piau"],
+      "need": 8,
       "piece": "float",
-      "rewards": {
-        "coins": 30
-      }
+      "fish": ["fish_piau"],
+      "rewards": {"coins": 30}
     },
     {
       "id": "meio",
-      "name": "Lagoa do Meio",
+      "name": "Meio",
       "band": "meio",
-      "need": 0,
+      "need": 12,
       "rod": "reel_rod",
-      "fish": ["fish_carp", "fish_pacu", "fish_curimbata", "fish_tambaqui", "fish_matrinxa", "fish_cascudo"]
+      "fish": ["fish_carp", "fish_pacu", "fish_curimbata"],
+      "rewards": {
+        "coins": 30,
+        "items": {"bait_dough": 5}
+      }
+    },
+    {
+      "id": "pedras",
+      "name": "Pedras",
+      "band": "meio",
+      "need": 20,
+      "fish": ["fish_tambaqui", "fish_matrinxa", "fish_cascudo"],
+      "rewards": {
+        "coins": 40,
+        "items": {"bait_dough": 4}
+      }
     },
     {
       "id": "fundo",
-      "name": "Lagoa Funda",
+      "name": "Fundo",
       "band": "fundo",
-      "need": 0,
+      "need": 28,
       "rod": "angler_rod",
-      "fish": ["fish_traira", "fish_tucunare", "fish_aruana", "fish_pintado", "fish_pirarara", "fish_poraque"]
+      "fish": ["fish_traira", "fish_tucunare", "fish_aruana"],
+      "rewards": {
+        "coins": 50,
+        "items": {"bait_lure": 5}
+      }
+    },
+    {
+      "id": "abismo",
+      "name": "Abismo",
+      "band": "fundo",
+      "need": 38,
+      "fish": ["fish_pintado", "fish_pirarara", "fish_poraque"],
+      "rewards": {
+        "coins": 60,
+        "items": {"bait_lure": 4}
+      }
     }
   ],
-  "crown": {
-    "coins": 60
-  },
+  "crown": {"coins": 60},
   "shiny": {
     "from_place": "juncos",
     "first": 3,
@@ -165,21 +117,33 @@
   },
   "size_pity": 3,
   "map": {
-    "raso": {
-      "fish": {
-        "fish_lambari": [104, 335, 78],
-        "fish_barrigudinho": [256, 352, 72],
-        "fish_tilapia": [170, 462, 108],
-        "fish_cara": [112, 676, 98],
-        "fish_mandi": [240, 768, 112],
-        "fish_piau": [132, 990, 116],
-        "fish_golden": [262, 1096, 104]
-      },
-      "gates": {
-        "juncos": 574,
-        "toca": 880
-      },
-      "end": 1128
+    "gates": {"juncos": 574, "toca": 880, "meio": 1186, "pedras": 1576, "fundo": 1970, "abismo": 2362},
+    "end": 2850,
+    "fish": {
+      "fish_lambari": [104, 335, 78],
+      "fish_barrigudinho": [256, 352, 72],
+      "fish_tilapia": [170, 462, 108],
+      "fish_cara": [112, 676, 98],
+      "fish_mandi": [240, 768, 112],
+      "fish_piau": [132, 990, 116],
+      "fish_carp": [104, 1316, 124],
+      "fish_pacu": [254, 1366, 112],
+      "fish_curimbata": [138, 1484, 122],
+      "fish_tambaqui": [246, 1700, 132],
+      "fish_matrinxa": [112, 1762, 118],
+      "fish_cascudo": [232, 1880, 118],
+      "fish_traira": [108, 2096, 128],
+      "fish_tucunare": [250, 2150, 130],
+      "fish_aruana": [140, 2270, 136],
+      "fish_pintado": [232, 2492, 144],
+      "fish_pirarara": [120, 2600, 142],
+      "fish_poraque": [226, 2716, 144],
+      "fish_golden": [262, 1096, 104]
     }
-  }
+  },
+  "rods": [
+    {"id": "bamboo_rod", "band": "raso", "deep": "Raso", "from": 300, "to": 1150},
+    {"id": "reel_rod", "band": "meio", "deep": "Meio", "from": 1270, "to": 1934},
+    {"id": "angler_rod", "band": "fundo", "deep": "Fundo", "from": 2054, "to": 2760}
+  ]
 }

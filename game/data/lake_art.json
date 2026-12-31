@@ -1,4 +1,7 @@
 {
+  "rod_head_bamboo_rod": {"size": [259, 300]},
+  "rod_head_reel_rod": {"size": [262, 300]},
+  "rod_head_angler_rod": {"size": [270, 300]},
   "water": {"size": [1024, 3072], "file": "water.webp", "screen_width_px": 1024},
   "shore": {"size": [1536, 1024], "file": "shore.webp", "water_y": 802},
   "fish_lambari": {"size": [387, 235], "mouth": [354, 121], "center": [231, 125], "tail": [108, 119], "eye": [319, 119]},

@@ -60,3 +60,17 @@ Com o robô ajustado às partidas do Vitor, cada desafio do meio sai em 37% a 86
 
 ## Protótipo
 Fonte em `tools/art/pesca_estrelas/prototipo/`; `python3 montar.py` monta a página com o laboratório da briga (`tools/lab_briga`). Atalhos de teste na própria página: pular a pescaria, dia/noite e recomeçar.
+
+## Escolher a vara e a fundura (31/12/2026, vale sobre o que está acima)
+
+Pedido do Vitor depois de jogar o protótipo: "Cada vez que a gente abrir estrela, a gente vai abrindo mais pra baixo, vai abrindo outro tipo de vara [...] tem que funcionar bem pra eu poder escolher a vara antes [...] até onde eu quero ir [...] eu gosto de decidir."
+
+- **Uma lagoa só.** Ele perguntou se devia ser menos separado. Sem troncos no meio, a fundura vira um gesto: descer o dedo. O que falta abrir fica escuro, com uma plaquinha.
+- **Vara = água.** Não existe escolha errada: cada vara é de uma água e a isca vem junto. Tocar na vara leva até lá; descer até a água de outra vara que a pessoa já tem troca sozinho.
+- **Quem está perto da isca acende** (128 u para cima e para baixo) e um deles vem com certeza, de preferência um com estrela faltando. Tocar num peixe continua mostrando os três desafios.
+- **Boa pesca e um grande** seguem valendo estrela, com esses nomes nos cartões.
+- **Estrelas:** 4, 8, 12 (molinete), 20, 28 (pescador), 38, de 54.
+- **Medida (robô que escolhe quem tem estrela faltando, pescaria sorteada, uma partida só):** molinete na 11ª pescaria, Pedras na 19ª, vara do pescador na 23ª, Abismo na 38ª.
+- **História:** a vara de molinete pode chegar antes do capítulo 15; aí os passos de fazer a vara e de pegar um peixe grande já contam como feitos. A bancada continua valendo para quem não juntou as estrelas.
+- **Falta:** raros do Meio e do Fundo, iPhone, campanha e simulador.
+
