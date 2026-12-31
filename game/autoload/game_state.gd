@@ -5789,11 +5789,21 @@ func _sync_news() -> void:
 	for key: String in news.filter(func(waiting: String) -> bool: return waiting.begins_with("step:")):
 		if progress.claimed_quests.has(key.trim_prefix("step:")):
 			news.erase(key)  # o passo já passou: não há mais o que anunciar
+	for key: String in news.filter(func(waiting: String) -> bool: return waiting.begins_with("chapter:")):
+		# A caixinha do capítulo N mostra o que abre no N + 1: com um passo dele já feito, a pessoa já foi lá.
+		var opened := int(key.trim_prefix("chapter:")) + 1
+		if progress.claimed_quests.keys().any(func(id: String) -> bool: return _story_chapter(id) == opened):
+			news.erase(key)
 	var step := progress.current_main_quest()
 	if Database.quests.get(step, {}).has("opens") and not progress.seen.has("step:" + step):
 		progress.seen["step:" + step] = true
 		if not muted:
 			news.append("step:" + step)
+
+
+func _story_chapter(id: String) -> int:
+	var quest: Dictionary = Database.quests.get(id, {})
+	return int(quest.get("chapter", 0)) if str(quest.get("kind", "")) == "main" else 0
 
 
 # --- Missões ----------------------------------------------------------------------
