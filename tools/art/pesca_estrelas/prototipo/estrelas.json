@@ -1,27 +1,360 @@
 {
   "goal_kinds": {
-    "catch": {"icon": "e_net", "text": "Pegar"},
-    "cm": {"icon": "e_ruler_icon", "text": "Com {n} cm ou mais"},
-    "quick": {"icon": "hand", "text": "Toque rápido no azul"},
-    "knots": {"icon": "e_knots", "text": "Sem perder nenhum nó"},
-    "calm": {"icon": "e_anger", "text": "Sem dar susto nele"},
-    "bubbles": {"icon": "bubbles", "text": "{n} bolhas no caminho"},
-    "night": {"icon": "e_badge_moon", "text": "Pescar à noite"},
-    "ace": {"icon": "paw_on", "text": "Toque rápido e nenhum nó"}
+    "catch": {
+      "icon": "e_net",
+      "text": "Pegar"
+    },
+    "cm": {
+      "icon": "e_ruler_icon",
+      "text": "Um grande: {n} cm"
+    },
+    "quick": {
+      "icon": "hand",
+      "text": "Toque rápido no azul"
+    },
+    "knots": {
+      "icon": "e_knots",
+      "text": "Boa pesca: sem perder nó"
+    },
+    "calm": {
+      "icon": "e_anger",
+      "text": "Sem dar susto nele"
+    },
+    "bubbles": {
+      "icon": "bubbles",
+      "text": "{n} bolhas no caminho"
+    },
+    "night": {
+      "icon": "e_badge_moon",
+      "text": "Pescar à noite"
+    },
+    "ace": {
+      "icon": "paw_on",
+      "text": "Toque rápido e nenhum nó"
+    }
   },
   "fish": [
-    {"id": "lambari", "name": "Lambari", "place": 0, "at": [104, 335], "size": 78, "goals": [["catch"], ["knots"], ["cm", 12]]},
-    {"id": "barrigudinho", "name": "Barrigudinho", "place": 0, "at": [256, 352], "size": 72, "goals": [["catch"], ["bubbles", 2], ["cm", 5]]},
-    {"id": "tilapia", "name": "Tilápia", "place": 0, "at": [170, 462], "size": 108, "goals": [["catch"], ["quick"], ["cm", 32]]},
-    {"id": "cara", "name": "Cará", "place": 1, "at": [112, 676], "size": 98, "goals": [["catch"], ["calm"], ["cm", 17]]},
-    {"id": "mandi", "name": "Mandi", "place": 1, "at": [240, 768], "size": 112, "goals": [["catch"], ["night"], ["cm", 23]]},
-    {"id": "piau", "name": "Piau", "place": 2, "at": [132, 990], "size": 116, "goals": [["catch"], ["ace"], ["cm", 29]]}
+    {
+      "id": "lambari",
+      "name": "Lambari",
+      "place": 0,
+      "at": [104, 335],
+      "size": 78,
+      "goals": [
+        ["catch"],
+        ["knots"],
+        ["cm", 12]
+      ]
+    },
+    {
+      "id": "barrigudinho",
+      "name": "Barrigudinho",
+      "place": 0,
+      "at": [256, 352],
+      "size": 72,
+      "goals": [
+        ["catch"],
+        ["bubbles", 2],
+        ["cm", 5]
+      ]
+    },
+    {
+      "id": "tilapia",
+      "name": "Tilápia",
+      "place": 0,
+      "at": [170, 462],
+      "size": 108,
+      "goals": [
+        ["catch"],
+        ["quick"],
+        ["cm", 32]
+      ]
+    },
+    {
+      "id": "cara",
+      "name": "Cará",
+      "place": 1,
+      "at": [112, 676],
+      "size": 98,
+      "goals": [
+        ["catch"],
+        ["calm"],
+        ["cm", 17]
+      ]
+    },
+    {
+      "id": "mandi",
+      "name": "Mandi",
+      "place": 1,
+      "at": [240, 768],
+      "size": 112,
+      "goals": [
+        ["catch"],
+        ["night"],
+        ["cm", 23]
+      ]
+    },
+    {
+      "id": "piau",
+      "name": "Piau",
+      "place": 2,
+      "at": [132, 990],
+      "size": 116,
+      "goals": [
+        ["catch"],
+        ["ace"],
+        ["cm", 29]
+      ]
+    },
+    {
+      "id": "carpa",
+      "game": "carp",
+      "name": "Carpa",
+      "place": 3,
+      "at": [104, 1316],
+      "size": 124,
+      "goals": [
+        ["catch"],
+        ["calm"],
+        ["cm", 61]
+      ]
+    },
+    {
+      "id": "pacu",
+      "name": "Pacu",
+      "place": 3,
+      "at": [254, 1366],
+      "size": 112,
+      "goals": [
+        ["catch"],
+        ["quick"],
+        ["cm", 49]
+      ]
+    },
+    {
+      "id": "curimbata",
+      "name": "Curimbatá",
+      "place": 3,
+      "at": [138, 1484],
+      "size": 122,
+      "goals": [
+        ["catch"],
+        ["bubbles", 2],
+        ["cm", 51]
+      ]
+    },
+    {
+      "id": "tambaqui",
+      "name": "Tambaqui",
+      "place": 4,
+      "at": [246, 1700],
+      "size": 132,
+      "goals": [
+        ["catch"],
+        ["knots"],
+        ["cm", 75]
+      ]
+    },
+    {
+      "id": "matrinxa",
+      "name": "Matrinxã",
+      "place": 4,
+      "at": [112, 1762],
+      "size": 118,
+      "goals": [
+        ["catch"],
+        ["ace"],
+        ["cm", 47]
+      ]
+    },
+    {
+      "id": "cascudo",
+      "name": "Cascudo",
+      "place": 4,
+      "at": [232, 1880],
+      "size": 118,
+      "goals": [
+        ["catch"],
+        ["night"],
+        ["cm", 37]
+      ]
+    },
+    {
+      "id": "traira",
+      "name": "Traíra",
+      "place": 5,
+      "at": [108, 2096],
+      "size": 128,
+      "goals": [
+        ["catch"],
+        ["calm"],
+        ["cm", 44]
+      ]
+    },
+    {
+      "id": "tucunare",
+      "name": "Tucunaré",
+      "place": 5,
+      "at": [250, 2150],
+      "size": 130,
+      "goals": [
+        ["catch"],
+        ["quick"],
+        ["cm", 58]
+      ]
+    },
+    {
+      "id": "aruana",
+      "name": "Aruanã",
+      "place": 5,
+      "at": [140, 2270],
+      "size": 136,
+      "goals": [
+        ["catch"],
+        ["bubbles", 2],
+        ["cm", 76]
+      ]
+    },
+    {
+      "id": "pintado",
+      "name": "Pintado",
+      "place": 6,
+      "at": [232, 2492],
+      "size": 144,
+      "goals": [
+        ["catch"],
+        ["knots"],
+        ["cm", 92]
+      ]
+    },
+    {
+      "id": "pirarara",
+      "name": "Pirarara",
+      "place": 6,
+      "at": [120, 2600],
+      "size": 142,
+      "goals": [
+        ["catch"],
+        ["night"],
+        ["cm", 102]
+      ]
+    },
+    {
+      "id": "poraque",
+      "name": "Poraquê",
+      "place": 6,
+      "at": [226, 2716],
+      "size": 144,
+      "goals": [
+        ["catch"],
+        ["ace"],
+        ["cm", 116]
+      ]
+    }
   ],
   "places": [
-    {"name": "Beirinha", "need": 0},
-    {"name": "Juncos", "need": 4, "y": 574, "coins": 20, "gift": {"icon": "e_bait_worm", "n": 3, "name": "minhocas"}},
-    {"name": "Toca", "need": 10, "y": 880, "coins": 30, "gift": {"icon": "ajuda_float", "n": 1, "name": "Boinha"}}
+    {
+      "name": "Beirinha",
+      "need": 0
+    },
+    {
+      "name": "Juncos",
+      "need": 4,
+      "y": 574,
+      "coins": 20,
+      "gift": {
+        "icon": "e_bait_worm",
+        "n": 3,
+        "name": "minhocas"
+      }
+    },
+    {
+      "name": "Toca",
+      "need": 8,
+      "y": 880,
+      "coins": 30,
+      "gift": {
+        "icon": "ajuda_float",
+        "n": 1,
+        "name": "Boinha"
+      }
+    },
+    {
+      "name": "Meio",
+      "need": 12,
+      "y": 1186,
+      "coins": 30,
+      "rod": 1
+    },
+    {
+      "name": "Pedras",
+      "need": 20,
+      "y": 1576,
+      "coins": 40,
+      "gift": {
+        "icon": "bait_dough",
+        "n": 4,
+        "name": "massas"
+      }
+    },
+    {
+      "name": "Fundo",
+      "need": 28,
+      "y": 1970,
+      "coins": 50,
+      "rod": 2
+    },
+    {
+      "name": "Abismo",
+      "need": 38,
+      "y": 2362,
+      "coins": 60,
+      "gift": {
+        "icon": "bait_lure",
+        "n": 4,
+        "name": "isquinhas"
+      }
+    }
   ],
-  "crown": {"coins": 60, "float": "e_float_stars", "name": "Boia de estrelas"},
-  "shiny": {"first": 3, "chance": 0.25, "coins": 15}
+  "crown": {
+    "coins": 60,
+    "float": "e_float_stars",
+    "name": "Boia de estrelas"
+  },
+  "shiny": {
+    "first": 3,
+    "chance": 0.25,
+    "coins": 15
+  },
+  "rods": [
+    {
+      "id": "worm",
+      "name": "Vara de bambu",
+      "deep": "Raso",
+      "icon": "vara_h_worm",
+      "bait": "bait_worm",
+      "from": 300,
+      "to": 1150
+    },
+    {
+      "id": "dough",
+      "name": "Vara de molinete",
+      "deep": "Meio",
+      "icon": "vara_h_dough",
+      "bait": "bait_dough",
+      "from": 1270,
+      "to": 1934,
+      "place": 3
+    },
+    {
+      "id": "lure",
+      "name": "Vara do pescador",
+      "deep": "Fundo",
+      "icon": "vara_h_lure",
+      "bait": "bait_lure",
+      "from": 2054,
+      "to": 2760,
+      "place": 5
+    }
+  ]
 }

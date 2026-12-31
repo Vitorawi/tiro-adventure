@@ -10707,7 +10707,9 @@ func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 	if lake_cast_error(piece) != "":
 		return {}
 	fishing.piece = piece
-	var rod := current_rod()
+	var best := current_rod()
+	# A vara da mão é a da água escolhida; o baú do fundo conta a melhor que a pessoa tem.
+	var rod := str(LakeStars.rod_of(str(LakeFishing.data().bait_band[fishing.bait])).id) if LakeStars.active() else best
 	var seed_value := hash("lake:%s:%d:%d" % [growth.taste_seed, fishing.seq, int(now() * 1000.0)])
 	fishing.seq += 1
 	var rng := RandomNumberGenerator.new()
@@ -10725,7 +10727,7 @@ func start_lake_cast(piece: String = "", target: String = "") -> Dictionary:
 		"hour": lake_hour(), "streak": fishing.streak, "wanted": wants.ids, "want_large": wants.large,
 		"pity": fishing.since_large >= int(Database.fishing.pity_large), "tutorial": not fishing.tutorial.done,
 		"legend": _lake_legend(rng), "help": _lake_help(), "rare_wait": fishing.rare_wait, "closed": _lake_closed(),
-		"chest_ok": fishing.tutorial.done and int(rods[rod].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
+		"chest_ok": fishing.tutorial.done and int(rods[best].tier) >= int(rods.get(str(chest.get("from_rod", "")), {}).get("tier", 99)),
 	})
 	plan["n"] = fishing.seq - 1
 	if fishing.tutorial.done and str(plan.bait) != str(secret_config().get("bait", "")):
@@ -11134,11 +11136,10 @@ func lake_place_error(id: String) -> String:
 	var one := LakeStars.place(id)
 	if one.is_empty():
 		return "Esse canto não existe"
-	if one.has("rod") and not fishing.has_rod(str(one.rod)):
-		return "Precisa de uma vara melhor"
-	if int(one.need) <= 0 or fishing.places.has(id):
+	# Quem já fez a vara na bancada entra na água dela sem esperar as estrelas.
+	if int(one.need) <= 0 or fishing.places.has(id) or (one.has("rod") and fishing.has_rod(str(one.rod))):
 		return ""
-	var left := int(one.need) - lake_star_total(str(one.band))
+	var left := int(one.need) - lake_star_total()
 	if left > 0:
 		return "Falta só 1 estrela" if left == 1 else "Faltam %d estrelas" % left
 	return "Abra o baú"
@@ -11154,13 +11155,16 @@ func lake_fish_open(id: String) -> bool:
 	return not one.is_empty() and (not LakeStars.active() or lake_place_open(str(one.id)) or fish_known(id) >= 2)
 
 
-## Peixes que ficam fora da água até as estrelas abrirem o canto deles. Os do Meio e do Fundo não entram: quem os guarda é
-## a vara (a isca não chega lá), e na tela eles seguem como vultos.
+## Peixes que ficam fora da água até as estrelas abrirem o canto deles. Fundo com tudo fechado não entra: a isca não chega
+## lá, e na tela eles seguem como vultos.
 func _lake_closed() -> Array[String]:
 	var out: Array[String] = []
 	if LakeStars.active():
+		var reached := {}
 		for one: Dictionary in LakeStars.places():
-			if one.has("rod"):
+			reached[one.band] = bool(reached.get(one.band, false)) or lake_place_open(str(one.id))
+		for one: Dictionary in LakeStars.places():
+			if not reached[one.band]:
 				continue
 			for id: String in one.fish:
 				if not lake_fish_open(id):
@@ -11176,7 +11180,8 @@ func lake_place_ready() -> String:
 	return ""
 
 
-## Abre o canto e paga o baú uma vez. Devolve {} se ainda não dá, ou {coins, items, piece, fish (os peixes novos)}.
+## Abre o canto e paga o baú uma vez. Devolve {} se ainda não dá, ou {coins, items, piece, rod, fish (os peixes novos)}.
+## Nas águas novas (Meio e Fundo) quem vem no baú é a vara.
 func open_lake_place(id: String) -> Dictionary:
 	if lake_place_ready() != id or id == "":
 		return {}
@@ -11187,19 +11192,19 @@ func open_lake_place(id: String) -> Dictionary:
 	var piece := str(one.get("piece", ""))
 	if piece != "" and not give_piece(piece):
 		piece = ""  # já tinha comprado essa ajuda
+	var rod := str(one.get("rod", ""))
+	if rod != "":
+		give_rod(rod)
 	_count("lake_place:" + id)
 	_changed()
-	return {"coins": int(rewards.get("coins", 0)), "items": rewards.get("items", {}), "piece": piece, "fish": (one.fish as Array).duplicate()}
+	return {"coins": int(rewards.get("coins", 0)), "items": rewards.get("items", {}), "piece": piece, "rod": rod, "fish": (one.fish as Array).duplicate()}
 
 
-## O mapa das estrelas de um fundo, só para ler: {stars, need, total, ready, visit, crown,
-## places: [{id, name, need, open, error, fish: [{id, known, open, best_cm, shiny, stars, goals: [{kind, text, on}]}]}]}
-func lake_star_map(band: String = "raso") -> Dictionary:
-	var out := {"stars": lake_star_total(band), "need": 0, "total": 0, "ready": lake_place_ready(), "visit": lake_visit(),
-			"crown": economy.granted.has("lake_crown:" + band), "places": []}
+## O mapa da lagoa inteira, só para ler: {stars, need (o próximo canto), total, ready, visit,
+## places: [{id, name, band, rod, need, open, error, fish: [{id, known, open, best_cm, shiny, stars, goals: [{kind, text, on}]}]}]}
+func lake_star_map() -> Dictionary:
+	var out := {"stars": lake_star_total(), "need": 0, "total": 0, "ready": lake_place_ready(), "visit": lake_visit(), "places": []}
 	for one: Dictionary in LakeStars.places():
-		if str(one.band) != band:
-			continue
 		var error := lake_place_error(str(one.id))
 		var rows: Array = []
 		for id: String in one.fish:
@@ -11213,7 +11218,7 @@ func lake_star_map(band: String = "raso") -> Dictionary:
 			out.total += LakeStars.PER_FISH
 		if error != "" and out.need == 0:
 			out.need = int(one.need)
-		out.places.append({"id": str(one.id), "name": str(one.name), "need": int(one.need), "open": error == "", "error": error, "fish": rows})
+		out.places.append({"id": str(one.id), "name": str(one.name), "band": str(one.band), "rod": str(one.get("rod", "")), "need": int(one.need), "open": error == "", "error": error, "fish": rows})
 	if out.need == 0:
 		out.need = out.total
 	return out

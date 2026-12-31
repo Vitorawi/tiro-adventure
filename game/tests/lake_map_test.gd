@@ -84,7 +84,7 @@ func _finish(id: String, perfect: bool, caught: bool = true, class_id: String = 
 	var run: Object = game.get("run")
 	var plan: Dictionary = run.get("plan")
 	var target := -1
-	for i: int in plan.front.raso:
+	for i: int in plan.front.raso + plan.front.meio + plan.front.fundo:
 		if str(plan.fish[i].id) == id and (target < 0 or bool(plan.fish[i].get("shiny", false))):
 			target = i
 	check(target >= 0, "o peixe tocado está na água: " + id)
@@ -201,7 +201,7 @@ func _run() -> void:
 	_advance(0.9)
 	await _shot("6_conta")
 	_settle()
-	check(_phase() == "map" and int(map.get("_total")) == int(state.call("lake_star_total", "raso")), "2: a conta bate")
+	check(_phase() == "map" and int(map.get("_total")) == int(state.call("lake_star_total")), "2: a conta bate")
 
 	# 3. Quatro estrelas: o baú abre sozinho e os Juncos aparecem.
 	await _tap("fish:fish_tilapia")
@@ -213,7 +213,7 @@ func _run() -> void:
 	_advance(4.3)
 	await _shot("7_bau")
 	_settle(12.0)
-	check(state.call("lake_place_open", "juncos") and (map.get("_gates") as Array).size() == 1, "3: Juncos abertos")
+	check(state.call("lake_place_open", "juncos") and (map.get("_gates") as Array).size() == 5, "3: Juncos abertos")
 	await _shot("8_juncos")
 
 	# 4. Escapou: volta sem mudar nada; o raro aparece e só dá uma chance.
@@ -256,20 +256,55 @@ func _run() -> void:
 	check(state.call("lake_visit") == "" and int(state.get("fishing").shiny.caught.get(visit, 0)) == 1, "4: raro pego uma vez")
 	await _shot("14_perola")
 
-	# 5. Tudo aberto, com as outras varas: o mapa desce até o Meio e o Fundo. Sair deixa a sala como estava.
-	state.get("fishing").places.assign(["juncos", "toca"])
-	state.call("dev_give_rod", "reel_rod")
+	# 5. As varas: a trancada diz quantas estrelas; 12 estrelas trazem o molinete, a linha desce mais, e o Pescar traz quem
+	# está perto da isca, com a vara e a isca daquela água.
+	await _tap("rod:reel_rod")
+	_advance(0.9)
+	check(str(map.get("_hint")).begins_with("Falta") and int(map.get("rod")) == 0, "5: vara trancada explica")
+	await _shot("15_vara_trancada")
+	for id: String in ["fish_lambari", "fish_barrigudinho", "fish_tilapia"]:
+		state.get("fishing").stars[id] = [1, 1, 1]
+	state.get("fishing").stars["fish_cara"] = [1, 1, 1]
 	map.call("enter", {})
-	map.set("scroll", 760.0)
-	_advance(0.1)
-	await _shot("15_toca")
-	map.set("scroll", 1130.0)
-	_advance(0.1)
+	_advance(4.1)
+	_settle(14.0)
+	check(state.call("has_rod", "reel_rod") and int(state.get("inventory").call("count", "bait_dough")) == 5, "5: o baú deu a vara e as massas")
+	check(state.call("lake_place_open", "meio") and not state.call("lake_place_open", "pedras"), "5: só a primeira parte do Meio")
+	_advance(1.0)
+	check(int(map.get("rod")) == 1 and float(map.get("hook")) > 1250.0 and float(map.get("hook")) < 1560.0, "5: a linha chega ao Meio " + str(map.get("hook")))
 	await _shot("16_meio")
-	await _tap("fish:fish_carp")
+	await _tap("rod:bamboo_rod")
+	_advance(1.6)
+	check(int(map.get("rod")) == 0 and float(map.get("hook")) < 1160.0, "5: volta para o Raso")
+	await _shot("17_raso")
+	await _tap("rod:reel_rod")
+	_advance(1.6)
+	var names: Array = (map.get("near") as Array).map(func(one: Dictionary) -> String: return str(one.id))
+	check(not names.is_empty() and names.all(func(id: String) -> bool: return id in ["fish_carp", "fish_pacu", "fish_curimbata"]), "5: perto da isca " + str(names))
+	await _tap("cast")
+	check(_phase() == "play" and str(game.get("target")) in names, "5: vem quem estava perto")
+	var plan: Dictionary = game.get("run").get("plan")
+	check(str(plan.rod) == "reel_rod" and str(plan.bait) == "bait_dough", "5: vara e isca do Meio")
+	_advance(0.6)
+	await _shot("18_meio_na_agua")
+	_finish(str(game.get("target")), true)
+	_advance(3.0)
+	_click("ResultMap")
+	_settle(14.0)
 	_advance(0.5)
-	await _tap("go")
+	check(int(map.get("rod")) == 1, "5: volta com a mesma vara")
+	await _shot("19_meio_volta")
+	state.get("inventory").call("remove", "bait_dough", state.get("inventory").call("count", "bait_dough"))
+	await _tap("cast")
 	check(str(map.get("_hint")) != "" and _phase() == "map", "5: sem isca explica")
+	state.call("dev_give_rod", "angler_rod")
+	state.get("fishing").places.assign(["juncos", "toca", "meio", "pedras", "fundo", "abismo"])
+	map.call("enter", {})
+	_settle()
+	await _tap("rod:angler_rod")
+	_advance(1.6)
+	check(int(map.get("rod")) == 2 and float(map.get("hook")) > 2040.0, "5: a do pescador chega ao Fundo")
+	await _shot("20_fundo")
 	await _tap("exit")
 	await create_timer(0.5).timeout
 	check((load("res://scripts/ui/lake_game.gd") as GDScript).get("current") == null and (main.get("_hud") as Control).visible, "5: saiu limpo")

@@ -7,7 +7,7 @@
 #lagoa-mapa button:focus-visible{outline:3px solid #ffe27a;outline-offset:2px}
 .rolo{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}
 .rolo::-webkit-scrollbar{display:none}
-.mundo{position:relative;width:360px;height:1420px;overflow:hidden;overflow:clip}
+.mundo{position:relative;width:360px;height:2850px;overflow:hidden;overflow:clip}
 .mundo>*{position:absolute}
 .peixe{left:0;top:0;width:0;height:0}
 .peixe .corpo{position:absolute;will-change:transform}
@@ -30,9 +30,6 @@
 @keyframes pulsa{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 @keyframes raio{0%,100%{opacity:.18}50%{opacity:.42}}
 .porta{left:0;width:360px;height:120px}
-.porta .tronco{position:absolute;width:228px;top:16px;filter:drop-shadow(0 7px 5px rgba(3,24,50,.5));transition:transform 1s cubic-bezier(.6,-.2,.5,1)}
-.porta .tronco.a{left:-34px;transform:rotate(-7deg)}.porta .tronco.b{right:-34px;transform:scaleX(-1) rotate(-7deg)}
-.porta.aberta .a{transform:translateX(-250px) rotate(-24deg)}.porta.aberta .b{transform:translateX(250px) scaleX(-1) rotate(-24deg)}
 .placa{position:absolute;left:50%;top:26px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 14px 8px 9px;border-radius:20px;background:linear-gradient(#fff9ea,#ffe9bd);border:3px solid #9a6430;box-shadow:0 4px 0 #6d4119,0 7px 9px rgba(3,24,50,.45);white-space:nowrap;transition:opacity .3s,transform .4s;animation:none}
 .placa b{font-size:17px;font-weight:700;display:block}
 .placa .conta{display:flex;align-items:center;gap:3px;font-size:16px}
@@ -83,7 +80,7 @@
 .diz{position:absolute;background:#fffdf7;border:3px solid #4a2408;border-radius:17px;padding:7px 12px;font-size:15.5px;max-width:200px;text-align:center;text-wrap:balance}
 .diz:after{content:"";position:absolute;right:26px;bottom:-10px;width:14px;height:14px;background:#fffdf7;border-right:3px solid #4a2408;border-bottom:3px solid #4a2408;transform:rotate(45deg)}
 .dica2{position:absolute;left:50%;transform:translateX(-50%);z-index:13;padding:8px 14px;border-radius:18px;background:#fffdf7;border:3px solid #4a2408;font-size:16px;white-space:nowrap}
-#provas{position:fixed;z-index:9;bottom:calc(env(safe-area-inset-bottom) + 6px);left:0;right:0;display:flex;gap:6px;justify-content:center;pointer-events:none}
+#provas{position:fixed;z-index:9;bottom:calc(env(safe-area-inset-bottom) + 110px);left:0;right:0;display:flex;gap:6px;justify-content:center;pointer-events:none}
 #provas[hidden]{display:none!important}
 #provas button{pointer-events:auto;font:600 12px Fredoka;min-height:32px;padding:4px 11px;color:#ffe9c4;background:rgba(40,20,8,.78);border:0;border-radius:14px;box-shadow:none}
 #provas button[aria-pressed=true]{background:#d8860f;color:#fff}
@@ -93,3 +90,21 @@
 @media(max-height:1px){.x{}}
 #lagoa-mapa .verde,#lagoa-mapa .creme{width:100%}
 .cintila{width:20px;height:20px;background:radial-gradient(circle,#fff 0 12%,#fff3a0 30%,transparent 70%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+
+.peixe .corpo{transition:filter .25s}
+.peixe.perto .corpo{filter:drop-shadow(0 0 6px rgba(255,246,190,.95)) drop-shadow(0 0 12px rgba(255,226,122,.6))}
+.linha{width:2px;height:1000px;background:rgba(255,250,232,.9);transform-origin:0 0;pointer-events:none}
+.anzol{left:0;top:0;width:0;height:0;pointer-events:none;z-index:4}
+.anzol img{position:absolute;left:-15px;top:-10px;width:32px;transform-origin:62% 8%;filter:drop-shadow(0 2px 3px rgba(3,24,50,.5))}
+.anzol .luz{position:absolute;left:-190px;top:-128px;width:340px;height:256px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,250,205,.3),rgba(255,250,205,.12) 60%,rgba(255,250,205,0))}
+.anzol span{position:absolute;left:22px;top:-4px;padding:3px 8px;border-radius:12px;background:rgba(74,36,8,.84);color:#fff3d6;font-size:14px;white-space:nowrap}
+.caixa2{position:absolute;left:6px;right:6px;bottom:var(--baixo,8px);height:92px;z-index:12;display:flex;align-items:center;gap:7px;padding:0 10px;border-radius:26px;background:linear-gradient(#fffaf0,#ffe9c2);border:4px solid #a86c36;box-shadow:inset 0 0 0 2px #fff,0 4px 0 #6d4119,0 8px 14px rgba(3,24,50,.45);transition:transform .25s,opacity .2s}
+.caixa2.some{transform:translateY(130%);opacity:0;pointer-events:none}
+.caixa2 .vara{width:66px;height:72px;flex:none;position:relative;border-radius:17px;background:#fffdf7;box-shadow:inset 0 0 0 2px #e6c793;transition:transform .2s}
+.caixa2 .vara>img{position:absolute;left:12px;top:4px;height:46px}
+.caixa2 .vara>b{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;align-items:center;gap:2px;font-size:14px}
+.caixa2 .vara>b img{width:18px}
+.caixa2 .vara.usa{transform:translateY(-6px);background:linear-gradient(#fffbe0,#ffe58e);box-shadow:inset 0 0 0 3px #f0a91c,0 5px 8px rgba(110,60,10,.35)}
+.caixa2 .vara.sem{background:#efdcb8}.caixa2 .vara.sem>img{filter:brightness(0) opacity(.42)}
+#lagoa-mapa .caixa2 .pesca{flex:1;width:auto;height:70px;gap:2px;padding:0 4px;font-size:19px}
+#lagoa-mapa .caixa2 .pesca img{height:28px;margin:0}

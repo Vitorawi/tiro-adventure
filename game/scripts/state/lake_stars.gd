@@ -39,6 +39,18 @@ static func place(id: String) -> Dictionary:
 	return {}
 
 
+## As três águas, de cima para baixo: {id da vara, band, deep, from, to} (`from`/`to` = até onde a linha dela vai no mapa).
+static func rods() -> Array:
+	return data().rods
+
+
+static func rod_of(band: String) -> Dictionary:
+	for one: Dictionary in rods():
+		if str(one.band) == band:
+			return one
+	return rods()[0]
+
+
 static func place_of(fish_id: String) -> Dictionary:
 	for one: Dictionary in places():
 		if fish_id in one.fish:
@@ -81,16 +93,18 @@ static func problems(catalog: Dictionary) -> Array[String]:
 	var cfg := data()
 	var fish: Dictionary = catalog.get("fish", {})
 	var placed: Array[String] = []
-	var sum := {}
+	var sum := 0
 	for one: Dictionary in places():
 		var band := str(one.band)
-		if int(one.need) > int(sum.get(band, 0)):
+		if one.has("rod") and not catalog.get("rods", {}).has(str(one.rod)):
+			out.append("lake_stars: vara desconhecida em %s" % one.id)
+		if int(one.need) > sum:
 			out.append("lake_stars: %s pede mais estrelas do que dá para juntar antes" % one.id)
 		for id: String in one.fish:
 			placed.append(id)
 			if str(fish.get(id, {}).get("zone", "")) != band:
 				out.append("lake_stars: %s fora do fundo dele" % id)
-		sum[band] = int(sum.get(band, 0)) + PER_FISH * (one.fish as Array).size()
+		sum += PER_FISH * (one.fish as Array).size()
 	for id: String in fish:
 		if bool(fish[id].get("secret", false)):
 			continue

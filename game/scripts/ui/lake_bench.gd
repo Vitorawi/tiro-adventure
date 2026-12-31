@@ -69,17 +69,21 @@ func reset() -> void:
 	_told_t = 0.0
 	_wish = GameState.lake_wish_bait()
 	var ids := _ids()
-	for i in 3:
+	for i in ids.size():
 		_wide[i] = CARD_OPEN if ids[i] == _on else CARD_SHUT
 		_speed[i] = 0.0
 
 
+## No mapa a vara e a água já foram escolhidas: aqui fica só a isca delas.
 func _ids() -> Array[String]:
+	if scene.game != null and scene.game.map != null and not bool(scene.run.plan.tutorial):
+		var band := str(LakeFishing.data().bait_band[str(scene.run.plan.bait)])
+		return [_first if band == "raso" else LakeFishing.bait_of(band)]
 	return [_first, "bait_dough", "bait_lure"]
 
 
 func _golden_shown() -> bool:
-	return not bool(scene.run.plan.tutorial) and (_first == GOLDEN or GameState.inventory.count(GOLDEN) > 0)
+	return not bool(scene.run.plan.tutorial) and _first in _ids() and (_first == GOLDEN or GameState.inventory.count(GOLDEN) > 0)
 
 
 ## A isca que o toque em `id` pede (o disco dourado troca a minhoca do primeiro cartão).
@@ -128,7 +132,7 @@ func update(delta: float) -> void:
 		_help_age = 0.0
 	_press_k += ((1.0 if _press != "" else 0.0) - _press_k) * minf(1.0, delta * 24.0)
 	var ids := _ids()
-	for i in 3:
+	for i in ids.size():
 		var goal := CARD_OPEN if ids[i] == _on else CARD_SHUT
 		if scene.reduced:
 			_wide[i] = goal
@@ -156,7 +160,7 @@ func _boxes(drop := 0.0) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var x := CARD_X
 	var ids := _ids()
-	for i in 3:
+	for i in ids.size():
 		list.append({"id": ids[i], "box": Rect2(x, y - (4.0 if ids[i] == _on else 0.0), _wide[i], CARD_H)})
 		x += _wide[i] + CARD_GAP
 	list.append({"id": "help", "box": Rect2(HELP_X - 35.0, y, 72.0, CARD_H)})

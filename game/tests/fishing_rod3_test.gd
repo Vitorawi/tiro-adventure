@@ -139,6 +139,7 @@ func _lure_and_fish() -> void:
 	check(float(db.get("fishing").baits.bait_lure.keep_chance) == 0.7, "3: keep_chance 0,7")
 	check(str(state.call("choose_bait", "bait_lure")) == "", "3: a vara 3 aceita a isca artificial")
 	var seen := {}
+	state.get("fishing").places.assign(["juncos", "toca", "meio", "pedras", "fundo", "abismo"])  # as estrelas guardam o Abismo
 	for i in 60:
 		_inv().add("bait_lure", 2)
 		state.set("test_time", T0 + 1000.0 * i)

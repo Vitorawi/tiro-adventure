@@ -96,14 +96,14 @@ func _run() -> void:
 		state.call("cancel_lake")
 	_fish("fish_tilapia", {"caught": true, "perfect": true})
 	_fish("fish_barrigudinho", {"caught": true, "perfect": true})
-	check(int(state.call("lake_star_total", "raso")) >= 4 and state.call("lake_place_ready") == "juncos", "4: baú pronto")
+	check(int(state.call("lake_star_total")) >= 4 and state.call("lake_place_ready") == "juncos", "4: baú pronto")
 	check(not state.call("lake_fish_open", "fish_cara"), "4: só abre no toque")
 	var coins: int = state.get("coins")
 	var gift: Dictionary = state.call("open_lake_place", "juncos")
 	check(int(gift.coins) == 20 and int(state.get("coins")) == coins + 20 and gift.fish == ["fish_cara", "fish_mandi"], "4: baú " + str(gift))
 	check(state.call("open_lake_place", "juncos").is_empty() and state.call("lake_fish_open", "fish_mandi"), "4: uma vez só")
-	var map: Dictionary = state.call("lake_star_map", "raso")
-	check(map.places.size() == 3 and int(map.need) == 10 and int(map.total) == 18 and map.places[1].open and not map.places[2].open, "4: mapa")
+	var map: Dictionary = state.call("lake_star_map")
+	check(map.places.size() == 7 and int(map.need) == 8 and int(map.total) == 54 and map.places[1].open and not map.places[2].open, "4: mapa")
 
 	# 5. O raro vem na terceira pescaria depois dos Juncos, é de um peixe conhecido e dá uma chance.
 	var visit := ""
@@ -146,8 +146,29 @@ func _run() -> void:
 		state.get("fishing").stars[id] = [1, 1, 1]
 	state.get("fishing").stars["fish_lambari"] = [0, 1, 1]
 	out = _fish("fish_lambari", {"caught": true, "perfect": false, "class": "small"})
-	check(str(out.get("crown", "")) == "raso" and bool(state.call("lake_star_map").crown), "7: mestre do Raso " + str(out))
+	check(str(out.get("crown", "")) == "raso" and state.get("economy").granted.has("lake_crown:raso"), "7: mestre do Raso " + str(out))
 	check(state.get("progress").call("stat", "lake_stars") == 18, "7: contador das missões")
+
+	# 8. As varas vêm das estrelas: 12 dão o molinete e as massas, uma vez; só a primeira parte do Meio abre.
+	check(state.call("lake_place_ready") == "meio" and not state.call("has_rod", "reel_rod"), "8: vara pronta")
+	gift = state.call("open_lake_place", "meio")
+	check(str(gift.rod) == "reel_rod" and state.call("has_rod", "reel_rod") and int(state.get("inventory").call("count", "bait_dough")) == 5, "8: molinete " + str(gift))
+	check(state.call("open_lake_place", "meio").is_empty() and state.call("lake_place_error", "pedras") == "Faltam 2 estrelas", "8: próxima água")
+	state.call("choose_bait", "bait_dough")
+	for n in 25:
+		plan = state.call("start_lake_cast", "", "fish_pacu")
+		check(str(plan.rod) == "reel_rod" and plan.fish.all(func(one: Dictionary) -> bool: return str(one.id) not in ["fish_tambaqui", "fish_matrinxa", "fish_cascudo"]), "8: pedras fechadas")
+		state.call("cancel_lake")
+	state.call("choose_bait", "bait_worm")
+	check(str(state.call("start_lake_cast", "").rod) == "bamboo_rod", "8: no Raso a vara é a de bambu")
+	state.call("cancel_lake")
+	# Quem fez a vara na bancada entra na água dela sem estrelas, e as partes de baixo continuam por estrelas.
+	_fresh()
+	state.call("give_rod", "reel_rod")
+	check(state.call("lake_place_open", "meio") and not state.call("lake_place_open", "pedras") and not state.call("lake_place_open", "juncos"), "8: vara da bancada")
+	plan = state.call("start_lake_cast", "")
+	check(not plan.is_empty(), "8: pesca normal")
+	state.call("cancel_lake")
 	_on(false)
 
 	print("LAKE STARS TEST %s (%d falhas)" % ["PASS" if failures == 0 else "FAIL", failures])
