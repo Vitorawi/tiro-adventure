@@ -25,21 +25,27 @@ def hue(img, turn, sat=1.25, val=1.06):
 
 def pts(name): return {k: v for k, v in meta.get(name, {}).items() if isinstance(v, list) and k != "size"}
 GAME = dict(lambari="lambari", tilapia="tilapia", barrigudinho="barrigudinho", cara="cara", mandi="mandi", piau="piau", golden="golden", curimbata="curimbata", matrinxa="matrinxa", tucunare="tucunare", aruana="aruana", pirarara="pirarara")
-TURN = dict(lambari=95, tilapia=150, barrigudinho=120, cara=135, mandi=150, piau=70)
+TURN = dict(lambari=95, tilapia=150, barrigudinho=120, cara=135, mandi=150, piau=70, curimbata=120, matrinxa=110, tucunare=130, aruana=140, pirarara=165)
+TURN_LAB = dict(carpa=170, pacu=125, tambaqui=140, cascudo=130, traira=95, pintado=190, poraque=110)   # estes vêm prontos do laboratório
+def rosa(img):   # o curimbatá é cinza: trocar o matiz não aparece, então ele ganha cor
+    h = Image.merge('RGB', [c.point(lambda v, m=m: min(255, round(v * m))) for c, m in zip(img.convert('RGB').split(), (1.22, 0.74, 1.12))]); h.putalpha(img.getchannel('A')); return h
 SCALE = dict(golden=0.62)
 for new, src in GAME.items():
     for tail, to in (("", ""), ("_pull", "_forca")):
         img = Image.open(LAKE / f"fish_{src}{tail}.png").convert("RGBA"); p = pts(f"fish_{src}{tail}"); k = SCALE.get(new, 1)
         if k != 1: img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS); p = {a: [c * k for c in b] for a, b in p.items()}
         save(f"peixe_{new}{to}", img, **p)
-        if new in TURN: save(f"brilho_{new}{to}", hue(img, TURN[new]), **p)
+        if new in TURN: save(f"brilho_{new}{to}", rosa(img) if new == "curimbata" else hue(img, TURN[new]), **p)
     face = Image.open(LAKE / f"face_{src}.png").convert("RGBA"); face.thumbnail((330, 330))
     save(f"frente_{new}", face, center=(face.width / 2, face.height / 2))
+for new, turn in TURN_LAB.items():
+    for to in ("", "_forca"):
+        hue(Image.open(ART / f"peixe_{new}{to}.webp").convert("RGBA"), turn).save(ART / f"brilho_{new}{to}.webp", quality=86, method=5); arte[f"brilho_{new}{to}"] = arte[f"peixe_{new}{to}"]
 def plain(name, path, side=None):
     img = Image.open(path).convert("RGBA")
     if side: img.thumbnail((side, side), Image.LANCZOS)
     save(name, img)
-for n in ("lily", "rocks", "rock_cave", "boulder", "net", "knots", "ruler", "marker", "badge_moon", "badge_sun", "rare_3", "trophy", "chest_closed", "chest_open", "bait_worm", "golden_worm", "float_stars", "anger", "wood_pill"):
+for n in ("lily", "rocks", "rock_cave", "boulder", "net", "knots", "ruler", "marker", "badge_moon", "badge_sun", "rare_3", "trophy", "chest_closed", "chest_open", "bait_worm", "golden_worm", "float_stars", "anger", "wood_pill", "book"):
     plain("e_" + n, LAKE / f"{n}.png")
 for n in ("star_on", "star_off"): plain("e_" + n, UI / f"cook_together/v3/{n}.png", 120)
 for n in ("coin", "rays"): plain("e_" + n, UI / f"missions/{n}.png", 420)
@@ -81,7 +87,7 @@ patch("banca.js", [("const ORDER = ['worm', 'dough', 'lure'];", "const ORDER = s
 fish = json.loads((ROOT / "game/data/fishing.json").read_text())["fish"]
 plan = json.loads((HERE / "estrelas.json").read_text())
 for f in plan["fish"]:
-    d = fish["fish_" + f.get("game", f["id"])]; f.update(cm=d["cm"], nick=d["nick"], says=d["says"], tip=d["tip_call"])
+    d = fish["fish_" + f.get("game", f["id"])]; f.update(cm=d["cm"], nick=d["nick"], says=d["says"], tip=d["tip_call"], win=d["tip_fight"], fact=d["fact"])
 shutil.copy(ROOT / "tools/art/livro_receitas/prototipo/Fredoka.ttf", OUT / "Fredoka.ttf")
 for f in ("estrelas.js", "estrelas.css", "tamanho.js"): shutil.copy(HERE / f, OUT / f)
 h = (OUT / "index.html").read_text()
