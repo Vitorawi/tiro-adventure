@@ -23,6 +23,22 @@ const BALLOONS := ["balloon_pink", "balloon_blue", "balloon_yellow"]
 const CLOTHES := ["cloth_blue", "cloth_pink", "cloth_yellow"]
 const BLOCKS := ["block_arch", "block_heart", "block_star", "block_roof"]
 ## Balança de leve as bandeirinhas e as folhas dos cantos do fundo desenhado (parado em "Menos animação").
+const LAMPS: Array[Vector2] = [Vector2(40, 530), Vector2(97, 520), Vector2(157, 512), Vector2(227, 506), Vector2(292, 519),
+		Vector2(350, 519), Vector2(413, 511), Vector2(447, 503), Vector2(507, 516), Vector2(557, 516), Vector2(645, 503),
+		Vector2(687, 516), Vector2(740, 521), Vector2(778, 518), Vector2(812, 516), Vector2(843, 508)]
+## Lagoa: a água ondula devagar e os ramos do salgueiro balançam.
+const WATER := """shader_type canvas_item;
+void fragment() {
+	vec2 px = UV * vec2(1152.0, 2560.0);
+	float water = smoothstep(745.0, 860.0, px.y) * (1.0 - smoothstep(1690.0, 1770.0, px.y));
+	water *= smoothstep(90.0, 230.0, px.x) * (1.0 - smoothstep(930.0, 1060.0, px.x));
+	float leaves = (1.0 - smoothstep(300.0, 460.0, px.y)) * max(1.0 - smoothstep(330.0, 420.0, px.x), smoothstep(880.0, 960.0, px.x));
+	float near = mix(0.5, 1.5, clamp((px.y - 745.0) / 1000.0, 0.0, 1.0));
+	vec2 move = vec2(sin(TIME * 1.1 + px.y * 0.045) + sin(TIME * 0.7 + px.y * 0.021 + px.x * 0.006), 0.5 * sin(TIME * 0.9 + px.x * 0.012)) * 5.0 * near * water;
+	move += vec2(sin(TIME * 0.9 + px.y * 0.006 + px.x * 0.01) * 5.0 * clamp(px.y / 200.0, 0.2, 1.0), 0.0) * leaves;
+	COLOR = texture(TEXTURE, UV + move / vec2(1152.0, 2560.0));
+}
+"""
 const BREEZE := """shader_type canvas_item;
 void fragment() {
 	vec2 px = UV * vec2(1152.0, 2560.0);
@@ -66,6 +82,7 @@ const Z_FX := 980
 const Z_TEXT := 1000
 
 var run: YardBall.Run
+var look := ""   # cenário da fase: "" quintal, "pond" lagoa, "fair" noite de festa
 var extra := 0.0
 var reduced := false
 var duo := ""
@@ -318,28 +335,72 @@ func project(x: float, z: float, h: float) -> Vector2:
 # --- Cenário fixo ---------------------------------------------------------------------------------------------------
 
 func _build_field() -> void:
+	look = str(YardBall.level_cfg(run.level).get("look", ""))
+	var name := "field" if look == "" else "field_" + look
+	var top_name := "field_top" if look == "" else "field_top_" + look
+	if look != "":
+		_art[name] = {"size": [1152, 2560], "bottom": [576, 2560], "file": name + ".webp"}
+		_art[top_name] = {"size": [1152, 640], "bottom": [576, 640], "file": top_name + ".webp"}
 	var bottom := Vector2(180.0, 780.0 + extra)
-	var field := _sprite(self, "field", bottom, "bottom", -20)
+	var field := _sprite(self, name, bottom, "bottom", -20)
 	field.offset = -Vector2(576, 2560)
 	field.scale = Vector2.ONE / 3.2
 	# O chão continua embaixo (espelhado) para quando o campo sobe, na escolha da bolinha.
-	var below := _sprite(self, "field", bottom + Vector2(0, -0.5), "bottom", -21)
+	var below := _sprite(self, name, bottom + Vector2(0, -0.5), "bottom", -21)
 	below.offset = -Vector2(576, 2560)
 	below.scale = Vector2(1, -1) / 3.2
-	var top := _sprite(self, "field_top", bottom - Vector2(0, 800.0), "bottom", -20)
+	var top := _sprite(self, top_name, bottom - Vector2(0, 799.7), "bottom", -20)
 	top.offset = -Vector2(576, 640)
 	top.scale = Vector2.ONE / 3.2
 	if not reduced:
 		var breeze := Shader.new()
-		breeze.code = BREEZE
+		breeze.code = WATER if look == "pond" else BREEZE
 		var material_field := ShaderMaterial.new()
 		material_field.shader = breeze
 		field.material = material_field
 	_sky = _painter(_paint_sky, -19)
 
 
+## Ponto do cenário: medida em px360 contada de cima da pintura.
+func _spot(x: float, y: float) -> Vector2:
+	return Vector2(x, y - 20.0 + extra)
+
+
+## Noite de festa: as lâmpadas do varal respiram e uns vaga-lumes passeiam sobre a grama.
+func _paint_fair(node: Node2D) -> void:
+	var glow := tex("dot")
+	for i in LAMPS.size():
+		var at := _spot(LAMPS[i].x * 0.4, LAMPS[i].y * 0.4)
+		var beat := 0.5 + 0.5 * sin(time * 1.6 + i * 1.9)
+		var size_px := 26.0 + 10.0 * beat
+		node.draw_texture_rect(glow, Rect2(at - Vector2.ONE * size_px * 0.5, Vector2.ONE * size_px), false, Color(1.0, 0.86, 0.45, 0.25 + 0.4 * beat))
+	for i in 9:
+		var t := time * (0.16 + 0.02 * (i % 3)) + i * 2.1
+		var at := Vector2(180.0 + sin(t * 1.3 + i) * 165.0, _spot(0, 262.0 + 32.0 * i).y + cos(t * 2.1) * 16.0)
+		var beat := maxf(0.0, sin(time * 1.4 + i * 1.7))
+		node.draw_texture_rect(glow, Rect2(at - Vector2(9, 9), Vector2(18, 18)), false, Color(1.0, 0.93, 0.5, 0.45 * beat))
+		node.draw_circle(at, 1.7, Color(1.0, 1.0, 0.8, 0.95 * beat))
+
+
+## Lagoa: brilhinhos de sol que piscam na água.
+func _paint_pond(node: Node2D) -> void:
+	for i in 14:
+		var turn := time * 0.35 + i * 0.37
+		var k := fposmod(turn, 1.0)
+		var seed_at := int(floor(turn)) * 7 + i * 13
+		var at := _spot(48.0 + fposmod(seed_at * 61.7, 264.0), 262.0 + fposmod(seed_at * 37.3, 285.0))
+		var glow := sin(k * PI)
+		var wide := (7.0 + (i % 3) * 4.0) * (0.5 + 0.5 * glow)
+		node.draw_line(at - Vector2(wide, 0), at + Vector2(wide, 0), Color(1, 1, 1, 0.7 * glow), 1.8, true)
+
+
 ## Fundo vivo: duas nuvens bem leves passando devagar e duas borboletas sobre o gramado.
 func _paint_sky(node: Node2D) -> void:
+	if look == "fair":
+		_paint_fair(node)
+		return
+	if look == "pond":
+		_paint_pond(node)
 	var soft := tex("dot")
 	for i in 2:
 		var x := fposmod(time * (5.0 + 2.5 * i) + 230.0 * i, 520.0) - 80.0
@@ -548,7 +609,7 @@ func _outline(sprite: Sprite2D) -> Array:
 ## É do tipo que o Tiro está pedindo agora?
 func _wished(o: Dictionary) -> bool:
 	var wish: Dictionary = run.wish
-	if wish.is_empty() or bool(wish.get("done", false)):
+	if wish.is_empty() or wish.has("goal") or bool(wish.get("done", false)):
 		return false
 	var kind := str(o.get("kind", ""))
 	return ("balloon" if kind == "party" else kind) == str(wish.kind)
@@ -899,7 +960,17 @@ func _build_object(o: Dictionary) -> Dictionary:
 			(entry.parts as Array).append(_sprite(node, kind, Vector2.ZERO))
 		"ducks":
 			(entry.parts as Array).append(_sprite(node, "duck", Vector2.ZERO))
-			_add_wheels(entry, node, 17.0, 0.72)
+			if look == "pond":   # na lagoa ele boia: nada de carrinho, e uma ondinha clara no lugar das rodas
+				entry["wheels"] = []
+				entry["wheel_size"] = 1.0
+				var ripple := Sprite2D.new()
+				ripple.texture = _radial([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.0)])
+				ripple.position.y = -3.0
+				node.add_child(ripple)
+				node.move_child(ripple, 0)
+				entry["ripple"] = ripple
+			else:
+				_add_wheels(entry, node, 17.0, 0.72)
 		"loco":
 			(entry.parts as Array).append(_sprite(node, "loco", Vector2.ZERO))
 			_add_wheels(entry, node, 24.0, 1.0)
@@ -1092,6 +1163,16 @@ func _render_object(entry: Dictionary, o: Dictionary, x: float, h: float, delta:
 					wheel.visible = p <= 0.0
 			_set_tex(sprite, face)
 			var a := _anchor(face, "foot")
+			if entry.has("ripple"):   # só o corpo, da linha da água para cima
+				var full := sprite.texture.get_size()
+				a.y = floorf(full.y * 0.77)
+				sprite.region_enabled = true
+				sprite.region_rect = Rect2(0, 0, full.x, a.y)
+				sprite.position.y += lift - 1.0
+				var ripple: Sprite2D = entry.ripple
+				var breath := 0.0 if reduced else sin(time * 3.0 + float(o.id)) * 0.06
+				ripple.scale = Vector2(1.0 + breath, 0.26) * 84.0 / ripple.texture.get_width()
+				ripple.visible = not hit
 			sprite.offset = -Vector2(float(sprite.texture.get_width()) - a.x if sprite.flip_h else a.x, a.y)
 			if entry.has("rider"):
 				var rider: Sprite2D = entry.rider
@@ -2033,6 +2114,12 @@ func confetti(count: int) -> void:
 
 
 func dust(at: Vector2, count: int = 3, size_px: float = 22.0) -> void:
+	if look == "pond" and at.y < _spot(0, 560.0).y:   # na água: anel e gotinhas no lugar da poeira
+		ring(at, size_px * 0.9, 0.36)
+		for i in count + 2:
+			particle(at + Vector2(randf_range(-8, 8), 0), tex("dot"), Color(0.93, 0.99, 1.0, 0.95), size_px * randf_range(0.2, 0.36),
+					Vector2(randf_range(-55, 55), randf_range(-150, -70)), randf_range(0.35, 0.5), 460.0)
+		return
 	for i in count:
 		particle(at + Vector2(randf_range(-14, 14), randf_range(-4, 4)), tex("puff"), Color(1, 1, 1, 0.85), size_px * randf_range(0.7, 1.2),
 				Vector2(randf_range(-40, 40), randf_range(-40, -5)), randf_range(0.25, 0.45))

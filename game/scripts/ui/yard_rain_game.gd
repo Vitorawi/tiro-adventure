@@ -54,6 +54,8 @@ var _score_icon: TextureRect
 var _medals: Array[TextureRect] = []
 var _medal_fill: Control
 var _medal_art: TextureRect
+var _goal: YardGoal.Plate          # só nas fases com objetivo
+var _goal_level := 0
 var _exit: Button
 var _wish_plate: WishPlate
 var _wish_rect := Rect2()
@@ -308,7 +310,7 @@ func open_start() -> void:
 	state = "ready"
 	_banner.hide()
 	YardStart.quiet(_hud, _exit, true)
-	_start_panel = YardStart.make("catch")
+	_start_panel = YardStart.make("catch", run.level)
 	_start_panel.z_index = HUD_Z + 5
 	add_child(_start_panel)
 	_start_panel.picked.connect(func(id: String) -> void: _world.call("set_skin", id))
@@ -451,13 +453,13 @@ func _build_hud() -> void:
 	_score_label = _text("RainScore", 20)
 	_hud.add_child(_score_label)
 	for i in 3:
-		_medals.append(_picture(_hud, "Paw_%d" % i, _hud_tex("medal_off")))
+		_medals.append(_picture(_hud, "Paw_%d" % i, YardGoal.star(false)))
 	_medal_fill = Control.new()
 	_medal_fill.name = "MedalFill"
 	_medal_fill.clip_contents = true
 	_medal_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_medal_fill)
-	_medal_art = _picture(_medal_fill, "Gold", _hud_tex("medal"))
+	_medal_art = _picture(_medal_fill, "Gold", YardGoal.star(true))
 	_exit = BagUi.plain_button(_ask_exit)
 	_exit.name = "YardExit"
 	var art := _picture(_exit, "Art", _hud_tex("close"))
@@ -498,7 +500,7 @@ func _build_hud() -> void:
 func _draw_plates() -> void:
 	if state == "tutorial":
 		return
-	for plate: Rect2 in [_plates[0], _plates[1], _wish_rect] if _plates.size() == 2 else []:
+	for plate: Rect2 in ([_plates[0], _plates[1], _wish_rect] if _goal == null else [_plates[0]]) if _plates.size() == 2 else []:
 		if plate.size.x > 0.0:
 			var box := _cream_box(int(plate.size.y * 0.5), 0.0, 0.0)
 			box.set_border_width_all(3)
@@ -538,6 +540,8 @@ func _layout() -> void:
 	var wish := Rect2(clock.end.x + gap, top, widths[1], h)
 	var score := Rect2(wish.end.x + gap, top, widths[2], h)
 	_plates = [clock, score]
+	if _goal != null:
+		_goal.place(Rect2(wish.position, Vector2(score.end.x - wish.position.x, h)), k)
 	var icon := 28.0 * k
 	_clock_icon.position = clock.position + Vector2(6.0 * k, (h - icon) * 0.5)
 	_clock_icon.size = Vector2(icon, icon)
@@ -565,8 +569,8 @@ func _layout() -> void:
 
 
 func _show_banner() -> void:
-	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % run.level
-	(_banner.find_child("BannerNews", true, false) as Label).text = str(YardRain.level_cfg(run.level).text)
+	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % run.level if _goal == null else str(YardRain.goal(run.level).name)
+	(_banner.find_child("BannerNews", true, false) as Label).text = str(YardRain.level_cfg(run.level).text) if _goal == null else str(YardRain.goal(run.level).todo) + "!"
 	_banner.modulate.a = 1.0
 	_banner.show()
 	_banner.reset_size()
@@ -613,9 +617,25 @@ func _step_hints() -> void:
 	say(str(HINTS[key]), HINT_TIME)
 
 
+## Troca a placa quando a partida é de outra fase.
+func _sync_goal() -> void:
+	if _goal_level == run.level:
+		return
+	_goal_level = run.level
+	if _goal != null:
+		_goal.queue_free()
+		_goal = null
+	var goal := YardRain.goal(run.level)
+	if not goal.is_empty():
+		_goal = YardGoal.Plate.new("catch", goal)
+		_hud.add_child(_goal)
+	_layout()
+
+
 func _refresh_hud() -> void:
 	if run == null:
 		return
+	_sync_goal()
 	var tutorial := state == "tutorial"
 	for node: CanvasItem in [_clock_icon, _clock_label, _score_icon, _score_label, _medals[0], _medals[1], _medals[2]]:
 		node.visible = not tutorial
@@ -623,10 +643,16 @@ func _refresh_hud() -> void:
 	if seconds != _hud_clock:
 		_hud_clock = seconds
 		_clock_label.text = "0:%02d" % seconds
+	if _goal != null:
+		_goal.visible = not tutorial
+		for node: CanvasItem in [_score_icon, _score_label, _medal_fill, _medals[0], _medals[1], _medals[2]]:
+			node.hide()
+		_refresh_wish()
+		return
 	var lit := YardRain.paws_for(run.level, roundi(_shown_score))
 	if lit != _hud_paws:
 		for i in 3:
-			_medals[i].texture = _hud_tex("medal" if i < lit else "medal_off")
+			_medals[i].texture = YardGoal.star(i < lit)
 			if _hud_paws >= 0 and i >= _hud_paws and i < lit and not manual:
 				Motion.pulse(_medals[i])
 				Haptics.success()
@@ -775,6 +801,8 @@ func _step_shake(delta: float) -> void:
 
 
 func _step_score(delta: float) -> void:
+	if _goal != null:
+		_goal.step(run.value(), delta, manual or Motion.reduced)
 	if _pending > 0:
 		_pending_left -= delta
 		if _pending_left <= 0.0:
@@ -793,6 +821,11 @@ func _handle(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		_world.call("on_event", event)
 		match str(event.type):
+			"star_up":
+				if _goal != null:
+					say(["", "1 estrela!", "2 estrelas!", "3 estrelas!"][int(event.stars)])
+					Haptics.big()
+					_world.call("confetti", [0, 14, 26, 60][int(event.stars)])
 			"throw":
 				if str(event.kind) in ["umbrella", "magnet"]:
 					_queue_hint(str(event.kind))
@@ -819,7 +852,7 @@ func _handle(events: Array[Dictionary]) -> void:
 			"deliver_end":
 				_pending += int(event.points)
 				_pending_left = 1.1
-				_world.set("score_point", (_score_label.position + _score_label.size * 0.5) / _px if state != "tutorial" else Vector2.INF)
+				_world.set("score_point", (_score_label.position + _score_label.size * 0.5 if _goal == null else _goal.position + _goal.size * Vector2(0.27, 0.5)) / _px if state != "tutorial" else Vector2.INF)
 			"wish_progress":
 				_wish_bump = 0.4
 			"wish_done":

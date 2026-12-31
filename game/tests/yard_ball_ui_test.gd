@@ -55,6 +55,7 @@ func _run() -> void:
 	await _start_choice()
 	await _exits()
 	await _duo()
+	await _score_level()
 
 	print("YARD BALL UI: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)
@@ -198,7 +199,7 @@ func _menu_and_tutorial() -> void:
 		_advance(game, 0.1)
 	check(bool(state.call("yard_ball_tutorial_seen")), "a aula fica vista")
 	check(str(game.get("state")) in ["banner", "play"], "depois da aula vem a partida: " + str(game.get("state")))
-	check((game.find_child("BallScore", true, false) as Control).visible, "placar da partida")
+	check((game.find_child("GoalPlate", true, false) as Control).visible and not (game.find_child("BallScore", true, false) as Control).visible, "a fase 1 mostra só a placa do objetivo")
 
 
 ## A escolha antes da partida (`YardStart`): nível, desafio, as oito bolinhas, trocar, trancada, sair e jogar.
@@ -294,9 +295,6 @@ func _match_and_again() -> void:
 	var unit := float(game.get("_unit"))
 	var seat: Vector2 = game.call("_on_screen", game.find_child("BallStage", true, false).call("seat"))
 	check(seat.y + 130.0 * unit <= game.size.y - 12.0 * unit, "puxada inteira cabe: %.0f de %.0f" % [seat.y + 130.0 * unit, game.size.y])
-	var plate := game.find_child("WishPlate", true, false) as Control
-	check(plate != null and (run.wish.is_empty() or (plate.visible and int(plate.get_meta("need")) == int(run.wish.need))), "plaquinha do pedido com os lugares")
-	_wish_call(game, run, plate)
 	_gold_target(game, run)
 	_edge_texts(game)
 	# Puxar para cima cancela sem gastar.
@@ -331,7 +329,7 @@ func _match_and_again() -> void:
 	check(str(game.get("state")) == "done" and game.find_child("BallResultFrame", true, false) != null, "cartão do fim")
 	check(int(state.call("yard_record", "ball")) > 0, "recorde salvo")
 	check(_hidden(), "o cartão do fim continua em tela cheia")
-	check(game.find_child("ResultLevelBar", true, false) != null, "barra de nível no fim")
+	check(game.find_child("ResultTrack", true, false) != null, "trilho das três estrelas no fim")
 	await frames(6)
 	await _dismiss_new_balls(game)
 	var again := game.find_child("BallAgain", true, false) as Button
@@ -364,6 +362,24 @@ func _open_ball(friend: String = "") -> Control:
 	if game != null:
 		_manual(game)
 	return game
+
+
+## Do nível 4 em diante: placar em pontos e o pedido do Tiro na plaquinha.
+func _score_level() -> void:
+	state.call("dev_ball_ready", 4)
+	var game := await _open_ball()
+	if game == null:
+		return
+	if game.has_method("skip_start") and str(game.get("state")) == "ready":
+		game.call("skip_start")
+	_advance(game, 2.0)
+	var run: RefCounted = game.get("run")
+	check((game.find_child("BallScore", true, false) as Control).visible, "placar da partida")
+	var plate := game.find_child("WishPlate", true, false) as Control
+	check(plate != null and plate.visible and int(plate.get_meta("need")) == int(run.wish.need), "plaquinha do pedido com os lugares")
+	_wish_call(game, run, plate)
+	game.call("cancel")
+	await frames(4)
 
 
 func _exits() -> void:
@@ -511,9 +527,9 @@ func _duo() -> void:
 	var label := game.find_child("BallDuo", true, false) as Label
 	check(label.visible and "Pipoca" in label.text, "placar a dois: " + label.text)
 	_advance(game, 1.6)
-	var plate := game.find_child("WishPlate", true, false) as Control
+	var plate := game.find_child("GoalPlate", true, false) as Control
 	var pill: Rect2 = game.get("_duo_rect")
-	check(plate.visible and plate.position.x + plate.size.x < pill.position.x, "a dois: placa e placar lado a lado")
+	check(plate.visible and not Rect2(plate.position, plate.size).intersects(pill), "a dois: placa e placar não se cobrem")
 	guard_loop(game, game.get("run"), 0.3)
 	_advance(game, 3.0)
 	await frames(4)

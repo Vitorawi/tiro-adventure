@@ -25,12 +25,12 @@ func _initialize() -> void:
 	for profile: Array in PEOPLE:
 		var scores: Array[int] = []
 		var seconds := 0.0
-		var stars := [0, 0, 0]
+		var stars := [0, 0, 0, 0]
 		for i in games:
 			var plan: Dictionary = motor.call("plan", level, 1000 + i * 977, {})
 			var run: Object = bot.call("run_match", plan, profile[1 + index % 2], i * 100 + stage)
 			scores.append(int(run.call("value")))
-			stars[int(motor.call("paws_of", run)) - 1] += 1
+			stars[int(motor.call("paws_of", run))] += 1
 			seconds += float(run.get("time"))
 		scores.sort()
 		result.people[profile[0]] = {"scores": scores, "stars": stars, "seconds": seconds / games}

@@ -1949,10 +1949,10 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 	if level < top and level >= yard_ball_level():
 		if paws >= 3:
 			xp_gain = 100 - xp_before
-		elif run.done and (paws == 2 or run.hits >= int(progression.min_hits)):
+		elif run.done and paws > 0 and (paws == 2 or not YardBall.goal(level).is_empty() or run.hits >= int(progression.min_hits)):
 			xp_gain = int(progression.paws_xp[paws - 1])
 	var stars_before := yard_stage_stars("ball", level)
-	_note_stage_stars("ball", level, paws if paws >= 3 or (run.done and (paws == 2 or run.hits >= int(progression.min_hits))) else 0)
+	_note_stage_stars("ball", level, paws if paws >= 3 or (run.done and (paws == 2 or not YardBall.goal(level).is_empty() or run.hits >= int(progression.min_hits))) else 0)
 	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
 	var level_coins := 0
 	if level_up:
@@ -1975,7 +1975,7 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 	var result := _finish_yard_round()
 	result.coins = int(result.coins) + level_coins + challenge_coins
 	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_ball_level() >= top else _ball_xp(), "xp_gain": xp_gain,
-			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.cuts(level)[paws - 1]) - run.value()),
+			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.cuts(level)[paws]) - run.value()),
 			"goal": YardBall.goal(level), "goal_have": run.value(),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_ball_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
@@ -2399,10 +2399,10 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 	if level < top and level >= yard_rain_level():
 		if paws >= 3:
 			xp_gain = 100 - xp_before
-		elif run.done and (paws == 2 or run.pot_items >= int(progression.min_pot)):
+		elif run.done and paws > 0 and (paws == 2 or not YardRain.goal(level).is_empty() or run.pot_items >= int(progression.min_pot)):
 			xp_gain = int(progression.paws_xp[paws - 1])
 	var stars_before := yard_stage_stars("catch", level)
-	_note_stage_stars("catch", level, paws if paws >= 3 or (run.done and (paws == 2 or run.pot_items >= int(progression.min_pot))) else 0)
+	_note_stage_stars("catch", level, paws if paws >= 3 or (run.done and (paws == 2 or not YardRain.goal(level).is_empty() or run.pot_items >= int(progression.min_pot))) else 0)
 	var level_up := xp_gain > 0 and xp_before + xp_gain >= 100
 	var level_coins := 0
 	if level_up:
@@ -2422,7 +2422,7 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 	var result := _finish_yard_round()
 	result.coins = int(result.coins) + level_coins + challenge_coins
 	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_rain_level() >= top else _rain_xp(), "xp_gain": xp_gain,
-			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.cuts(level)[paws - 1]) - run.value()),
+			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.cuts(level)[paws]) - run.value()),
 			"goal": YardRain.goal(level), "goal_have": run.value(),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_rain_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,

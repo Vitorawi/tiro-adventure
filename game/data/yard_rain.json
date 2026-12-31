@@ -21,8 +21,8 @@
   "powers": {"magnet":{"from":3,"seconds":5,"radius":85,"pull":320,"height":210},"umbrella":{"from":5},"window":[6,30]},
   "lesson": {"walk":150,"walk_seconds":12,"catch":3,"drops":5,"deliver_seconds":12,"go_seconds":1.2,"speed":240,"spread":45,"limit":120,"thrower_speed":320},
   "levels": [
-    {"level":1,"text":"Empilhe e leve ao pote!","speed":273,"interval":0.55,"half":38,"danger":0.0,"hazards":[],"two":false,"paws":[940,1340],"goal":{"kind":"pot","need":[68,76],"icon":"jar","name":"Pote cheio","todo":"Encha o pote","left":["petisco","petiscos"]}},
-    {"level":2,"text":"Cuidado com a pinha!","speed":287,"interval":0.755,"half":37,"danger":0.12,"hazards":["pinecone"],"two":false,"paws":[930,1330],"goal":{"kind":"tower","need":[4,6],"icon":"tower","name":"Torres altas","todo":"Leve torres de 7","left":["torre","torres"]},"look":"autumn"},
+    {"level":1,"text":"Empilhe e leve ao pote!","speed":273,"interval":0.55,"half":38,"danger":0.0,"hazards":[],"two":false,"paws":[940,1340],"goal":{"kind":"pot","need":[35,64,74],"icon":"jar","name":"Pote cheio","todo":"Encha o pote","left":["petisco","petiscos"]}},
+    {"level":2,"text":"Cuidado com a pinha!","speed":287,"interval":0.755,"half":37,"danger":0.12,"hazards":["pinecone"],"two":false,"paws":[930,1330],"goal":{"kind":"tower","need":[1,4,6],"icon":"tower","name":"Torres altas","todo":"Leve torres de 7","left":["torre","torres"]},"look":"autumn"},
     {"level":3,"text":"O pote troca de lado!","speed":301,"interval":0.71,"half":36,"danger":0.42,"hazards":["pinecone"],"two":false,"paws":[750,1070]},
     {"level":4,"text":"Lá vem a bota!","speed":317,"interval":0.665,"half":35,"danger":0.38,"hazards":["pinecone","boot"],"two":false,"paws":[760,1090]},
     {"level":5,"text":"Abra o guarda-chuva!","speed":335,"interval":0.62,"half":34,"danger":0.42,"hazards":["pinecone","boot"],"two":false,"paws":[880,1250]},

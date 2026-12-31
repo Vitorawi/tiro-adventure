@@ -13,13 +13,14 @@ func _parts() -> Array[Callable]:
 
 
 func _unchanged() -> void:
+	# Os níveis 1 a 3 têm objetivo próprio desde 31/12/2026; o 4 e o 5 seguem como eram.
 	var now: Array = []
-	for level in [1, 2, 3, 4, 5]:
+	for level in [4, 5]:
 		for skill: String in ["good", "medium"]:
 			for seed in [11, 42]:
 				var run: Object = bot.call("run_match", motor.call("plan", level, seed * 100 + level, {}), skill, seed)
 				now.append([run.score, run.steps, run.hits])
-	check(now == BEFORE, "níveis 1 a 5 iguais a antes: " + str(now))
+	check(now == BEFORE.slice(12), "níveis 4 e 5 iguais a antes: " + str(now))
 
 
 func _smaller() -> void:

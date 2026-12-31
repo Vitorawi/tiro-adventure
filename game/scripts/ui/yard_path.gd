@@ -435,7 +435,16 @@ func _make_stage(stage: Dictionary) -> Button:
 	button.pivot_offset = Vector2(44, 70)
 	button.pressed.connect(_tap_stage.bind(index))
 	SeedBox.pic(button, _art("node"), Rect2(3, 0, NODE, 68), "Disc")
-	var icon := SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
+	# Fase com objetivo mostra o que se junta ali: balão, pote, patinho...
+	var goal := YardGoal.of(str(stage.kind), int(stage.level))
+	var icon: Control
+	if goal.is_empty():
+		icon = SeedBox.pic(button, _art("ball" if stage.kind == "ball" else "treats"), Rect2(24, 7, 40, 40), "Icon")
+	else:
+		icon = YardGoal.icon(str(stage.kind), goal, 40.0)
+		icon.name = "Icon"
+		icon.position = Vector2(24, 7)
+		button.add_child(icon)
 	icon.pivot_offset = Vector2(20, 36)
 	var lock := Padlock.put(button, Vector2(43, 27), 28.0)
 	lock.shaded = true
@@ -604,8 +613,12 @@ func _tap_stage(index: int) -> void:
 		(button.get_node("LockIcon") as Padlock).rattle()
 		_open_balloon(index, "Fase %d" % (index + 1), "Passe pelo portão primeiro." if _gate_before(index) else "Ganhe uma estrela na fase anterior.", "")
 		return
-	var text := str(stage.text)
-	_open_balloon(index, str(NAMES[stage.kind]), text, "Jogar!" if int(stage.stars) == 0 else "De novo!")
+	var action := "Jogar!" if int(stage.stars) == 0 else "De novo!"
+	var goal := YardGoal.of(str(stage.kind), int(stage.level))
+	if goal.is_empty():
+		_open_balloon(index, str(NAMES[stage.kind]), str(stage.text), action)
+	else:
+		_open_balloon(index, str(goal.name), str(goal.todo), action, Vector2.INF, goal)
 
 
 ## A fase está logo depois de uma porteira fechada?
@@ -615,12 +628,13 @@ func _gate_before(index: int) -> bool:
 			and int(_path.stages[index - 1].stars) > 0
 
 
-func _open_balloon(index: int, head: String, text: String, action: String, at: Vector2 = Vector2.INF) -> void:
+func _open_balloon(index: int, head: String, text: String, action: String, at: Vector2 = Vector2.INF, goal: Dictionary = {}) -> void:
 	_close_balloon()
 	var wide := 232.0
 	var font := load(HomeUi.FONT) as Font
 	var lines := maxi(1, int(roundf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide - 52.0, 14).y / font.get_height(14)))) if text != "" else 0
-	var high := 46.0 + lines * 19.0 + (61.0 if action != "" else 12.0)
+	var needs := 0.0 if goal.is_empty() else 34.0
+	var high := 46.0 + lines * 19.0 + needs + (61.0 if action != "" else 12.0)
 	var spot := _spots[index] - Vector2(0, 34) if at == Vector2.INF else at
 	var card := _plain("StageBalloon", Rect2(0, 0, wide, high + TAIL), _track)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -649,6 +663,16 @@ func _open_balloon(index: int, head: String, text: String, action: String, at: V
 		body.custom_minimum_size = Vector2(wide - 48, 0)
 		body.size = Vector2(wide - 48, lines * 19.0)
 		body.position = Vector2(24, 41)
+	if not goal.is_empty():   # quanto pede cada estrela
+		var left := wide / 2.0 - 103.0
+		for i in 3:
+			var long := 54.0 + i * 13.0
+			var pill := _plain("Need_%d" % (i + 1), Rect2(left, 44.0 + lines * 19.0, long, 26), card)
+			left += long + 5.0
+			_paper(pill, Rect2(0, 0, long, 26), 13, 2, "Paper")
+			for star in i + 1:
+				SeedBox.pic(pill, _art("star"), Rect2(6.0 + star * 13.0, 4, 19, 18), "Star_%d" % star)
+			HomeUi.text(pill, str(int(goal.need[i])), Rect2(23.0 + i * 13.0, 1, 26.0, 23), 15, INK, INK, 0, "Count")
 	if action != "":
 		var play := _bare("StagePlay", Rect2(wide / 2.0 - 80.0, high - 61.0, 160, 50), card, _play.bind(index))
 		_plank(play, "btn_green", Rect2(0, 0, 160, 50))

@@ -249,7 +249,7 @@ static func show_result(host: Control, result: Dictionary, again: Callable, clos
 	var width := FrameCard.inner_width()
 	var body := _body()
 	var done := func() -> void: _leave(root, close)
-	YardRainUi._paws_part(body, int(result.paws))
+	_paws_part(body, int(result.paws))
 	var points := YardRainUi._text("ResultScore", 34)
 	points.text = "%d pontos" % int(result.score)
 	body.add_child(points)
@@ -393,3 +393,24 @@ static func _next_new_hat(root: Control, close: Callable) -> void:
 	_wrap(root, "Fantasia nova!", "NewHatFrame", column, close)
 	Haptics.success()
 	YardRainUi._confetti(root, 50)
+
+
+static func _paws_part(body: VBoxContainer, paws: int) -> void:
+	var medals := HBoxContainer.new()
+	medals.name = "ResultPaws"
+	medals.alignment = BoxContainer.ALIGNMENT_CENTER
+	medals.add_theme_constant_override("separation", 10)
+	medals.set_meta("paws", paws)
+	body.add_child(medals)
+	for i in 3:
+		var texture := load("res://assets/sprites/ui/leash/hud/" + ("medal" if i < paws else "medal_off") + ".png") as Texture2D
+		var medal := YardBallUi.picture(texture, 62.0, "ResultPaw_%d" % i)
+		medal.pivot_offset = Vector2(31, 31)
+		medals.add_child(medal)
+		if i < paws and not Motion.reduced:
+			medal.scale = Vector2.ZERO
+			medal.tree_entered.connect(func() -> void:
+				var tween := medal.create_tween()
+				tween.tween_interval(0.25 + 0.22 * i)
+				tween.tween_property(medal, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT),
+					CONNECT_ONE_SHOT | CONNECT_DEFERRED)
