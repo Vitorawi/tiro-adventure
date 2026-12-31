@@ -199,6 +199,11 @@ func _fallback(data: Dictionary) -> String:
 	return _next_choice(data)
 
 
+## No mapa a pessoa conta a história primeiro, uma vez só; depois vem o pedido.
+func _talking(entry: Dictionary) -> bool:
+	return super(entry) or (str(entry.talk) != "" and not GameState.progress.seen.has("talk:" + str(entry.key)))
+
+
 func _telling() -> bool:
 	return _sel in ["intro", "words"]
 

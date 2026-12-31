@@ -141,7 +141,7 @@ func _first_phase() -> void:
 
 func _second_phase() -> void:
 	check(row_ids() == ["key", "days", "dishes", "star_dish", "invented", "key_egg", "key_fruit", "key_fish", "stars", "tricks", "sit_good"], "Filhotinho → Dentinhos: %s" % str(row_ids()))
-	check(int(row("days").need) == 6 and int(row("dishes").need) == 8 and int(row("stars").need) == 10, "números 6 dias, 8 pratos, 10 estrelas")
+	check(int(row("days").need) == 3 and int(row("dishes").need) == 8 and int(row("stars").need) == 10, "números 3 dias, 8 pratos, 10 estrelas")
 	check(int(row("days").have) == 1, "a patinha do dia da chegada já conta (dias com contagem total)")
 	check(int(row("dishes").types_need) == 3, "pede 3 tipos de prato")
 	# Os lanches também são pratos, o Gororoba não, e o progresso avisa.
@@ -190,11 +190,11 @@ func _second_phase() -> void:
 	check(feed("fish_mash") and row("key_fish").done, "papinha de peixe fixa marca o peixe")
 	# Dias e brincadeiras.
 	check(not row("days").done and not bool(state.call("growth_info").ready), "faltam dias bem alimentados")
-	for day in range(2, 7):
+	for day in range(2, 4):
 		state.call("dev_week_goto", day)
 		state.call("dev_week_meal", "sun")
 		state.call("dev_week_meal", "moon")
-	check(row("days").done and int(row("days").have) == 6, "seis dias bem alimentados, contando o da chegada")
+	check(row("days").done and int(row("days").have) == 3, "três dias bem alimentados, contando o da chegada")
 	play_times(8)
 	check(not row("stars").done, "brincar de bolinha não vale estrela")
 	state.call("_dev_path", "path_stars", 10)
@@ -207,7 +207,7 @@ func _second_phase() -> void:
 	check(bool(state.call("growth_info").ready), "tudo pronto para Dentinhos: %s" % str(state.call("grow_error")))
 	check(str(state.call("grow")) == "" and state.get("growth").phase == "teething", "cresce para Dentinhos")
 	var summary: Dictionary = state.get("growth").ceremonies.teething.get("summary", {})
-	check(int(summary.get("days", 0)) == 6 and int(summary.get("dishes", 0)) >= 9 and int(summary.get("plays", 0)) == 8, "resumo de Filhotinho: %s" % str(summary))
+	check(int(summary.get("days", 0)) == 3 and int(summary.get("dishes", 0)) >= 9 and int(summary.get("plays", 0)) == 8, "resumo de Filhotinho: %s" % str(summary))
 
 
 func _hooks() -> void:

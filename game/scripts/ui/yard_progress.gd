@@ -10,7 +10,7 @@ const GAMES: Array[Dictionary] = [
 	{"id": "catch", "name": "Cestinhos"},
 	{"id": "show", "name": "Fantasias do Show"},
 ]
-const PAINTED := 1                # cantos já pintados no caminho
+const PAINTED := 4                # cantos já pintados no caminho
 const SIDE := 14.0
 const TOP := 28.0
 const GAP := 9.0

@@ -668,11 +668,7 @@
     "requirements": {
       "chapter": 6
     },
-    "go": {
-      "world": "farm",
-      "place": "fishing",
-      "hint": "Sítio → lagoa"
-    }
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
   "bloblo_big_tilapia": {
     "npc": "bloblo",
@@ -701,11 +697,7 @@
         "week_fish_dish"
       ]
     },
-    "go": {
-      "world": "farm",
-      "place": "fishing",
-      "hint": "Sítio → lagoa"
-    }
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
   "bloblo_fruit": {
     "npc": "bloblo",
@@ -1884,11 +1876,7 @@
         "merchant_fishing"
       ]
     },
-    "go": {
-      "world": "farm",
-      "place": "fishing",
-      "hint": "Sítio → lagoa"
-    }
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
   "almanac_open": {
     "npc": "bloblo",
@@ -1896,13 +1884,26 @@
     "dialogue": "Anotei tudo num livro: onde cada peixe mora, do que gosta e como briga. Dá uma olhada!",
     "bye": "Boa leitura!",
     "goals": [
-      {"type": "stat", "key": "almanac_open", "target": 1, "label": "Abrir o almanaque"}
+      {
+        "type": "stat",
+        "key": "almanac_open",
+        "target": 1,
+        "label": "Abrir o almanaque"
+      }
     ],
-    "rewards": {"items": {"bait_worm": 3}},
+    "rewards": {
+      "items": {
+        "bait_worm": 3
+      }
+    },
     "kind": "line",
     "line": "almanac",
     "order": 10,
-    "requirements": {"quests": ["week_fish"]},
+    "requirements": {
+      "quests": [
+        "week_fish"
+      ]
+    },
     "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa → livro"}
   },
   "almanac_piece": {
@@ -1911,9 +1912,19 @@
     "dialogue": "Cada peixe combina com uma ajuda, o almanaque diz qual. Na minha banca tem o Anzol!",
     "bye": "Esperteza pura!",
     "goals": [
-      {"type": "stat", "key": "fish_piece", "target": 1, "label": "Pegar um peixe com a ajuda dele"}
+      {
+        "type": "stat",
+        "key": "fish_piece",
+        "target": 1,
+        "label": "Pegar um peixe com a ajuda dele"
+      }
     ],
-    "rewards": {"coins": 10, "items": {"bait_worm": 5}},
+    "rewards": {
+      "coins": 10,
+      "items": {
+        "bait_worm": 5
+      }
+    },
     "kind": "line",
     "line": "almanac",
     "order": 20,
@@ -1925,13 +1936,28 @@
     "dialogue": "Dizem que há peixes velhos e enormes na lagoa. Com prática e uma boa vara, um dia um deles aparece!",
     "bye": "Eu sabia que existia!",
     "goals": [
-      {"type": "stat", "key": "legend", "target": 1, "label": "Pescar um peixe lendário"}
+      {
+        "type": "stat",
+        "key": "legend",
+        "target": 1,
+        "label": "Pescar um peixe lendário"
+      }
     ],
-    "rewards": {"coins": 40, "items": {"bait_dough": 4}},
+    "rewards": {
+      "coins": 40,
+      "items": {
+        "bait_dough": 4
+      }
+    },
     "kind": "line",
     "line": "almanac",
     "order": 30,
-    "requirements": {"stats": {"rod:reel_rod": 1}, "fishing_level": 5},
+    "requirements": {
+      "stats": {
+        "rod:reel_rod": 1
+      },
+      "fishing_level": 5
+    },
     "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
   "farm_big_fish": {
@@ -2077,11 +2103,7 @@
         "guide_angler_rod"
       ]
     },
-    "go": {
-      "world": "farm",
-      "place": "fishing",
-      "hint": "Sítio → lagoa"
-    }
+    "go": {"world": "farm", "place": "fishing", "hint": "Sítio → lagoa"}
   },
   "lais_shiny_coat": {
     "npc": "lais",
@@ -2976,7 +2998,8 @@
         "type": "week_delivered",
         "key": "chew_ring",
         "target": 1,
-        "label": "Entregar o mordedor"
+        "label": "Dar o mordedor",
+        "prep": "Comprar o mordedor"
       }
     ],
     "rewards": {},
@@ -2998,13 +3021,13 @@
     "auto_claim": true,
     "npc": "bloblo",
     "name": "Almoço de despedida e Dentinhos",
-    "dialogue": "Cozinhe três pratos e sirva à vovó, à Laís e ao Tiro. Vamos tirar uma foto juntos antes de ele crescer.",
+    "dialogue": "O Tiro vai crescer! Antes, um almoço de despedida: sirva um prato para mim, um para a Laís e um para o Tiro.",
     "goals": [
       {
         "type": "stat",
         "key": "week_farewell",
         "target": 1,
-        "label": "Dar o almoço de despedida"
+        "label": "Servir o almoço"
       },
       {
         "type": "growth",
@@ -3161,7 +3184,7 @@
         "type": "stat",
         "key": "sold:farm:carrot",
         "target": 4,
-        "label": "Vender cenouras na banca"
+        "label": "Vender 4 cenouras"
       },
       {
         "type": "stat",
@@ -3185,6 +3208,20 @@
     "go": {
       "world": "farm",
       "place": "early_market"
+    },
+    "goal_go": {
+      "sold:farm:carrot": {
+        "world": "farm",
+        "place": "market:sell:carrot"
+      },
+      "buy:week_pumpkin_seed": {
+        "world": "farm",
+        "place": "shop:week_pumpkin_seed"
+      },
+      "buy:week_oat": {
+        "world": "farm",
+        "place": "shop:week_oat"
+      }
     }
   },
   "week_plots": {
@@ -3197,7 +3234,7 @@
         "type": "week_plots",
         "key": "plots",
         "target": 4,
-        "label": "Abrir quatro canteiros"
+        "label": "Ter 4 canteiros"
       },
       {
         "type": "stat",
@@ -3396,7 +3433,7 @@
         "type": "stat",
         "key": "week_oat_biscuit",
         "target": 3,
-        "label": "Fazer biscoitos de aveia"
+        "label": "Fazer 3 biscoitos de aveia"
       }
     ],
     "rewards": {},
@@ -3412,7 +3449,7 @@
   "week_sit": {
     "npc": "bloblo",
     "name": "Senta!",
-    "dialogue": "Passe o dedo no desenho e ele senta! Cada aula gasta um biscoito.",
+    "dialogue": "Cada aula gasta um biscoito e vale até 3 estrelas. Passe o dedo no desenho e ele senta!",
     "bye": "Sentou direitinho!",
     "opens": {"text": "O palco abriu!", "icon": "res://assets/sprites/ui/missions/open_palco.png"},
     "goals": [
@@ -3420,7 +3457,7 @@
         "type": "stat",
         "key": "trick:sit",
         "target": 3,
-        "label": "Treinar o Senta"
+        "label": "Ganhar 3 estrelas no Senta"
       }
     ],
     "rewards": {},
@@ -3457,7 +3494,7 @@
   "week_bridge": {
     "npc": "bloblo",
     "name": "A ponte",
-    "dialogue": "A lagoa fica depois da ponte. Pode usar a minha vara de bambu.",
+    "dialogue": "A lagoa fica depois da ponte. Vamos até lá? Pode usar a minha vara de bambu.",
     "bye": "Que lagoa calma, né?",
     "goals": [
       {
@@ -3486,7 +3523,7 @@
         "type": "stat",
         "key": "fish",
         "target": 2,
-        "label": "Pescar dois peixes"
+        "label": "Pescar 2 peixes"
       }
     ],
     "rewards": {},
@@ -3508,7 +3545,8 @@
         "type": "week_dish",
         "key": "fish",
         "target": 1,
-        "label": "Dar um prato com peixe"
+        "label": "Dar um prato com peixe",
+        "prep": "Cozinhar com peixe"
       }
     ],
     "rewards": {},
@@ -3528,7 +3566,7 @@
   },
   "week_orchard": {
     "npc": "bloblo",
-    "name": "O portão do pomar",
+    "name": "As frutas do pomar",
     "dialogue": "Colha duas maçãs e duas bananas. As árvores carregam de novo depois.",
     "bye": "Docinhas! Obrigada.",
     "goals": [
@@ -3536,13 +3574,13 @@
         "type": "stat",
         "key": "harvest:apple",
         "target": 2,
-        "label": "Colher duas maçãs"
+        "label": "Colher 2 maçãs"
       },
       {
         "type": "stat",
         "key": "harvest:banana",
         "target": 2,
-        "label": "Colher duas bananas"
+        "label": "Colher 2 bananas"
       }
     ],
     "rewards": {
@@ -3566,7 +3604,8 @@
         "type": "week_dish",
         "key": "fruit",
         "target": 1,
-        "label": "Dar um prato com fruta"
+        "label": "Dar um prato com fruta",
+        "prep": "Cozinhar com fruta"
       }
     ],
     "rewards": {},
@@ -3587,14 +3626,14 @@
   "week_paw": {
     "npc": "bloblo",
     "name": "Dá a pata",
-    "dialogue": "Traga um biscoito para a próxima aula.",
+    "dialogue": "Agora, Dá a pata! Junte 3 estrelas nas aulas. Cada aula gasta um biscoito.",
     "bye": "Toca aqui, Tiro!",
     "goals": [
       {
         "type": "stat",
         "key": "trick:paw",
         "target": 3,
-        "label": "Aprender Dá a pata"
+        "label": "3 estrelas no Dá a pata"
       }
     ],
     "rewards": {},
@@ -3692,14 +3731,15 @@
   "week_cart_special": {
     "npc": "merchant",
     "name": "Encomenda especial",
-    "dialogue": "Hoje o pedido é especial: maior, e paga muito melhor. Capriche!",
+    "dialogue": "Hoje tenho um pedido especial: é maior e paga muito melhor. Veja o que ele pede, cozinhe e me traga!",
     "bye": "Capricho! Volte sempre.",
     "goals": [
       {
         "type": "stat",
         "key": "cart_special",
         "target": 1,
-        "label": "Entregar o pedido especial"
+        "label": "Levar o pedido especial",
+        "prep": "Fazer o pedido especial"
       }
     ],
     "rewards": {},
@@ -3708,7 +3748,7 @@
     "order": 10,
     "go": {
       "world": "farm",
-      "place": "week_cart"
+      "place": "order:special"
     },
     "npc_world": "farm"
   },
@@ -3722,7 +3762,8 @@
         "type": "stat",
         "key": "shampoo_bath",
         "target": 1,
-        "label": "Dar banho com xampu"
+        "label": "Dar banho com xampu",
+        "prep": "Comprar xampu"
       }
     ],
     "rewards": {
@@ -3750,14 +3791,14 @@
   "week_down": {
     "npc": "bloblo",
     "name": "Deita",
-    "dialogue": "Mais um truque para mostrar na varanda.",
+    "dialogue": "Falta o Deita para o show! Junte 3 estrelas nas aulas dele.",
     "bye": "Que fofura deitadinho!",
     "goals": [
       {
         "type": "stat",
         "key": "trick:lie_down",
         "target": 3,
-        "label": "Aprender Deita"
+        "label": "3 estrelas no Deita"
       }
     ],
     "rewards": {},
@@ -3779,7 +3820,8 @@
         "type": "week_dish",
         "key": "egg",
         "target": 1,
-        "label": "Dar um prato com ovo"
+        "label": "Dar um prato com ovo",
+        "prep": "Cozinhar com ovo"
       }
     ],
     "rewards": {},
@@ -3835,7 +3877,7 @@
         "type": "stat",
         "key": "trick_show",
         "target": 1,
-        "label": "Completar um show"
+        "label": "Fazer um show de truques"
       }
     ],
     "rewards": {},
@@ -4546,7 +4588,6 @@
       "place": "friend:mel"
     }
   },
-
   "farm_cow_barn": {
     "npc": "bloblo",
     "name": "O curral",

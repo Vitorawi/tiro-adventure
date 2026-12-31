@@ -3,8 +3,8 @@ extends PlayBox
 ## Caminho do quintal: a caixa de brincar do Sítio em forma de trilha de fases (docs/plans/caminho_quintal).
 ## Cada fase é a Bolinha ou a Chuva num nível; as patinhas da partida viram estrelas; a cada cinco fases, uma
 ## porteira pede estrelas e guarda um baú. As regras moram no `GameState.yard_path()`; aqui é só a tela.
-## O chão é uma pintura por trecho (`PART`, arte de tools/caminho_quintal_art.py): só aparecem as fases dos trechos já
-## pintados, e depois da última porteira o caminho entra na névoa. Trecho novo = uma pintura e as posições dela.
+## O chão é uma pintura por trecho (`PARTS`, arte de tools/caminho_quintal_art.py), uma em cima da outra: quintal, jardim,
+## rio e pomar. Depois da última porteira o caminho entra na névoa. Trecho novo = uma pintura e as posições dela.
 ## Herda da `PlayBox` para valer tudo o que já olha `PlayBox.current()` (avisos, guia, câmera, abas).
 
 const TALL := 640.0               # altura da caixa (encolhe em tela baixa)
@@ -17,17 +17,43 @@ const PAINT := 620.0              # quanto dos 700 de largura da pintura cabe na
 const TAIL := 26.0                # bico do balão
 const NODE := 82.0                # largura do toco (o dourado tem flores dos lados e passa um pouco)
 const ART := "res://assets/sprites/ui/path/"
-## Posições na pintura, em 700 x 1400: meio de cada fase, porteira (meio dos mourões, no chão), a trilha por onde o Tiro
-## anda e o que balança no vento (meio, meia largura, meia altura; altura negativa = pendurado).
-const PART := {
-	"picture": "trecho1.webp",
-	"stages": [Vector2(350, 1180), Vector2(458, 972), Vector2(302, 770), Vector2(464, 556), Vector2(302, 366)],
-	"gate": Vector2(371, 158), "posts": 54.0,
-	"way": [Vector2(370, 1395), Vector2(349, 1280), Vector2(350, 1188), Vector2(395, 1062), Vector2(458, 980), Vector2(392, 872), Vector2(302, 778),
-		Vector2(365, 650), Vector2(464, 564), Vector2(400, 458), Vector2(302, 374), Vector2(350, 262), Vector2(418, 205), Vector2(371, 162)],
-	"way_at": [2, 4, 6, 8, 10, 13],
-	"sway": [Vector4(83, 40, 100, 75), Vector4(655, 495, 90, 125), Vector4(45, 748, 70, 80), Vector4(55, 1262, 95, 90), Vector4(150, 1320, 75, 65),
-		Vector4(652, 1296, 80, 72)]}
+const JOIN := 100.0               # quanto o alto de um trecho se desmancha por cima do pé do seguinte
+## Posições em cada pintura, em 700 x 1400, de baixo para cima: meio de cada fase, porteira (meio dos mourões, no chão), a
+## trilha por onde o Tiro anda, o que balança no vento (meio, meia largura, meia altura; altura negativa = pendurado), a
+## água que ondula (elipse) e quem mora ali (`YardPathScene`).
+const WAY := [Vector2(370, 1395), Vector2(349, 1280), Vector2(350, 1188), Vector2(395, 1062), Vector2(458, 980), Vector2(392, 872), Vector2(302, 778),
+		Vector2(365, 650), Vector2(464, 564), Vector2(400, 458), Vector2(302, 374), Vector2(350, 262), Vector2(418, 205), Vector2(371, 162)]
+const WAY_MIRROR := [Vector2(370, 1395), Vector2(393, 1280), Vector2(392, 1188), Vector2(347, 1062), Vector2(284, 980), Vector2(350, 872), Vector2(440, 778),
+		Vector2(377, 650), Vector2(278, 564), Vector2(342, 458), Vector2(440, 374), Vector2(392, 262), Vector2(324, 205), Vector2(371, 162)]
+const WAY_AT := [2, 4, 6, 8, 10, 13]
+const PARTS: Array[Dictionary] = [
+	{"picture": "trecho1.webp", "way": WAY,
+		"stages": [Vector2(350, 1180), Vector2(458, 972), Vector2(302, 770), Vector2(464, 556), Vector2(302, 366)],
+		"sway": [Vector4(83, 40, 100, 75), Vector4(655, 495, 90, 125), Vector4(45, 748, 70, 80), Vector4(55, 1262, 95, 90), Vector4(150, 1320, 75, 65),
+			Vector4(652, 1296, 80, 72)],
+		"pond": Vector4(665, 1035, 125, 115),
+		"rabbits": [[Vector2(540, 800), Vector2(604, 742)]], "frogs": [Vector2(556, 1150)], "ducks": [[Vector2(652, 1000), 16.0]],
+		"flies": [[Vector2(170, 960), 0], [Vector2(560, 300), 2]]},
+	{"picture": "trecho2.webp", "way": WAY_MIRROR,
+		"stages": [Vector2(392, 1180), Vector2(284, 972), Vector2(440, 770), Vector2(278, 556), Vector2(440, 366)],
+		"sway": [Vector4(640, 285, 80, 115), Vector4(635, 615, 80, 75), Vector4(70, 910, 115, 85), Vector4(60, 1290, 95, 80), Vector4(630, 1280, 95, 85)],
+		"pond": Vector4(62, 298, 70, 38),
+		"rabbits": [[Vector2(530, 1050), Vector2(596, 990)]], "frogs": [], "ducks": [],
+		"flies": [[Vector2(560, 420), 4], [Vector2(150, 800), 2], [Vector2(590, 760), 0], [Vector2(130, 520), 4]]},
+	{"picture": "trecho3.webp", "way": WAY,
+		"stages": [Vector2(350, 1180), Vector2(458, 972), Vector2(312, 792), Vector2(464, 556), Vector2(302, 366)],
+		"sway": [Vector4(45, 250, 90, -120), Vector4(45, 590, 60, 85), Vector4(50, 1245, 95, 80), Vector4(652, 1210, 65, 60)],
+		"pond": Vector4(350, 680, 460, 330),
+		"rabbits": [[Vector2(590, 440), Vector2(530, 380)]], "frogs": [Vector2(585, 1010)], "ducks": [[Vector2(180, 640), 34.0], [Vector2(500, 770), 20.0]],
+		"flies": [[Vector2(140, 1020), 0], [Vector2(590, 330), 2]]},
+	{"picture": "trecho4.webp", "way": WAY_MIRROR,
+		"stages": [Vector2(392, 1180), Vector2(284, 972), Vector2(440, 770), Vector2(278, 556), Vector2(440, 366)],
+		"sway": [Vector4(45, 260, 105, 125), Vector4(660, 520, 95, 125), Vector4(660, 920, 100, 110), Vector4(371, 108, 65, -24)],
+		"pond": Vector4(0, 0, 1, 1),
+		"rabbits": [[Vector2(120, 1080), Vector2(190, 1010)], [Vector2(530, 300), Vector2(590, 240)]], "frogs": [], "ducks": [],
+		"flies": [[Vector2(560, 700), 0], [Vector2(150, 470), 4], [Vector2(170, 900), 2]]}]
+const GATE := Vector2(371, 158)   # a mesma em todos os trechos
+const POSTS := 54.0
 const PICS := "res://assets/sprites/ui/missions/"
 const DOG := "res://assets/sprites/ui/map/tirinho_%d.png"
 const GRASS := Color("aeb03a")
@@ -58,6 +84,7 @@ var _drag := Vector2.INF
 var _speed := 0.0
 var _tabs := {}
 var _layers: Array[YardPathScene] = []
+var _haze: YardPathScene.Haze
 var _glow: ColorRect              # anéis de luz embaixo da fase da vez
 var _way := Curve2D.new()
 var _k := 0.5
@@ -309,16 +336,19 @@ func _fill() -> void:
 	_path = GameState.yard_path()
 	var wide := _view.size.x
 	_k = wide / PAINT
-	_total = MIST + 1400.0 * _k
+	_total = MIST + (1400.0 * PARTS.size() - JOIN * (PARTS.size() - 1)) * _k
 	_spots.clear()
 	_gate_spots.clear()
-	for spot: Vector2 in PART.stages:
-		_spots.append(_point(spot))
-	_gate_spots.append(_point(PART.gate))
-	var way: Array = PART.way
+	var way: Array[Vector2] = []
+	for part in PARTS.size():
+		for spot: Vector2 in PARTS[part].stages:
+			_spots.append(_point(spot, part))
+		_gate_spots.append(_point(GATE, part))
+		for spot: Vector2 in PARTS[part].way:
+			way.append(_point(spot, part))
 	for i in way.size():
-		var pull := (_point(way[mini(i + 1, way.size() - 1)]) - _point(way[maxi(i - 1, 0)])) / 6.0
-		_way.add_point(_point(way[i]), -pull, pull)
+		var pull := (way[mini(i + 1, way.size() - 1)] - way[maxi(i - 1, 0)]) / 6.0
+		_way.add_point(way[i], -pull, pull)
 	_track = _plain("PathTrack", Rect2(0, 0, wide, _total), _view)
 	_layer("land")
 	_glow = ColorRect.new()
@@ -345,20 +375,36 @@ func _fill() -> void:
 	_pop_in()
 
 
-func _point(at: Vector2) -> Vector2:
-	return Vector2(_view.size.x / 2.0 + (at.x - 350.0) * _k, MIST + at.y * _k)
+## Onde começa a pintura do trecho `part` (0 é o de baixo).
+func _part_top(part: int) -> float:
+	return MIST + (PARTS.size() - 1 - part) * (1400.0 - JOIN) * _k
 
 
-func _layer(part: String) -> void:
-	var layer := YardPathScene.new()
-	layer.name = "Scene_" + part
-	layer.size = _track.size
-	_track.add_child(layer)
-	layer.setup(part, _k, MIST, str(PART.picture), PART.sway)
-	_layers.append(layer)
+func _point(at: Vector2, part: int) -> Vector2:
+	return Vector2(_view.size.x / 2.0 + (at.x - 350.0) * _k, _part_top(part) + at.y * _k)
 
 
-## Onde o Tiro está: na fase da vez ou, se o que abriu ainda não foi pintado, na porteira.
+## Uma camada em todos os trechos. O de baixo vai por último: o alto dele se desmancha por cima do seguinte.
+func _layer(kind_of: String) -> void:
+	for part in range(PARTS.size() - 1, -1, -1):
+		var layer := YardPathScene.new()
+		layer.name = "Scene_%s_%d" % [kind_of, part]
+		layer.position.y = _part_top(part)
+		layer.size = Vector2(_track.size.x, 1400.0 * _k)
+		_track.add_child(layer)
+		layer.setup(kind_of, _k, PARTS[part], part == PARTS.size() - 1, JOIN)
+		_layers.append(layer)
+	if kind_of == "land":
+		_haze = YardPathScene.Haze.new()
+		_haze.name = "Haze"
+		_haze.size = Vector2(_track.size.x, MIST + 96.0 * _k)
+		_haze.solid = MIST / _haze.size.y
+		_haze.puff = load("res://assets/sprites/ui/map/luz.png")
+		_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_track.add_child(_haze)
+
+
+## Onde o Tiro está: na última fase que abriu.
 func _here() -> int:
 	return mini(int(_path.here), _spots.size())
 
@@ -379,7 +425,7 @@ func _pop_in() -> void:
 		var button := _stages[i]
 		button.scale = Vector2.ONE * 0.01
 		var tween := button.create_tween()
-		tween.tween_interval(0.2 + i * 0.07)
+		tween.tween_interval(0.2 + (i % 5) * 0.07)
 		tween.tween_property(button, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -429,7 +475,7 @@ func _make_gate(index: int) -> Button:
 	var doors := YardPathScene.Doors.new()
 	doors.name = "Doors"
 	doors.art = _art("gate_leaf")
-	doors.wide = float(PART.posts) * _k + 1.0
+	doors.wide = POSTS * _k + 1.0
 	doors.size = Vector2(240, 52)
 	doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(doors)
@@ -503,8 +549,9 @@ func _place_glow() -> void:
 	var at := Vector2.INF
 	if _shown >= 0:
 		at = _spots[_shown] + Vector2(0, 14)
-	elif not _path.gates.is_empty() and bool(_path.gates[0].ready):
-		at = _gate_spots[0]
+	for i in _gate_spots.size():
+		if _shown < 0 and bool(_path.gates[i].ready):
+			at = _gate_spots[i]
 	_glow.visible = at != Vector2.INF
 	if _glow.visible:
 		_glow.position = at - _glow.size / 2.0
@@ -810,6 +857,12 @@ func _welcome_back() -> void:
 		_walk_dog(_here(), unlocks))
 
 
+## O ponto da trilha ao lado da fase `index` (ou na última porteira).
+func _trail(index: int) -> Vector2:
+	var part := mini(index / 5, PARTS.size() - 1)
+	return _point(PARTS[part].way[int(WAY_AT[index - part * 5])], part)
+
+
 func _walk_dog(to: int, unlocks: bool = false) -> void:
 	var from := int(_dog.get_meta("at", to))
 	if to == from or not is_instance_valid(_dog):
@@ -821,7 +874,7 @@ func _walk_dog(to: int, unlocks: bool = false) -> void:
 	var ends: Array[float] = []
 	var sides: Array[Vector2] = []
 	for i: int in [from, to]:
-		var at := _way.get_closest_offset(_point(PART.way[int(PART.way_at[mini(i, _spots.size())])]))
+		var at := _way.get_closest_offset(_trail(i))
 		ends.append(at)
 		sides.append(_stand(i) - _way.sample_baked(at))
 	var walk := func(p: float) -> void:
@@ -875,8 +928,15 @@ func _process(delta: float) -> void:
 		_dog_frame += delta * 14.0
 		_dog.texture = _pic(DOG % (int(_dog_frame) % 9))
 	if not Motion.reduced and _view.visible:
+		# Só o que está na janela se mexe: o resto do caminho fica quieto.
 		for layer in _layers:
-			layer.tick(delta)
+			var top := layer.position.y + _track.position.y
+			layer.visible = top < _view.size.y and top + layer.size.y > 0.0
+			if layer.visible:
+				layer.tick(delta)
+		_haze.clock = _age
+		if _haze.position.y + _haze.size.y + _track.position.y > 0.0:
+			_haze.queue_redraw()
 		(_glow.material as ShaderMaterial).set_shader_parameter("clock", _age)
 		if not _dog_walks:
 			# Respira e, de vez em quando, dá um pulinho de quem quer brincar.

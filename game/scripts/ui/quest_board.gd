@@ -224,7 +224,10 @@ static func _quest(id: String, kind: String) -> Dictionary:
 	var delivers := false
 	for goal: Dictionary in quest.goals:
 		delivers = delivers or str(goal.get("type", "")) == "deliver"
-		steps.append(_step(steps.size(), str(goal.get("label", quest.name)), GameState.goal_value(goal), int(goal.get("target", 1)), goal))
+		var text := str(goal.get("label", quest.name))
+		if goal.has("prep") and Places.goal_needs_prep(id, goal):
+			text = str(goal.prep)
+		steps.append(_step(steps.size(), text, GameState.goal_value(goal), int(goal.get("target", 1)), goal))
 	var npc := str(quest.get("npc", ""))
 	var entry := _entry("quest:" + id, kind, npc if npc != "" else "tiro", str(quest.name), steps, quest.get("rewards", {}), 0)
 	entry["quest"] = id

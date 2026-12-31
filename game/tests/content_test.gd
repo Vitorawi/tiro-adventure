@@ -521,6 +521,8 @@ func _validate_target(target: Dictionary, id: String, state: Node) -> void:
 		check(state.call("friend_unlocked", friend_id), id + ": amizade ainda fechada")
 	elif place.begins_with("market:"):
 		check(db.call("place_with_panel", "sell")[0] == world, id + ": feira fora do mundo")
+	elif place.begins_with("order:") and world == "farm":
+		check(place == "order:special" or db.get("progression").cart_catalog.has(place.trim_prefix("order:")), id + ": pedido fora da carroça")
 	elif place.begins_with("order:"):
 		check(db.get("progression").orders.has(place.trim_prefix("order:")) and world == "village", id + ": encomenda fora da Vila")
 	elif place.begins_with("route:"):

@@ -302,7 +302,9 @@ static func run(world_id: String, action: String) -> void:
 				Events.sheet_requested.emit(data.name, ProgressionUi.routes_panel(data.place, id))
 	elif action.begins_with("order:"):
 		var id := action.trim_prefix("order:")
-		if Database.progression.cart_catalog.has(id):
+		if id == "special" or Database.progression.cart_catalog.has(id):
+			SellUi.open_tab = "orders"
+			SellUi.open_pack = id
 			open("farm", "week_cart")
 		elif Database.progression.orders.has(id):
 			Events.sheet_requested.emit(Database.progression.orders[id].name, ProgressionUi.orders_panel(id))
@@ -324,6 +326,8 @@ static func run(world_id: String, action: String) -> void:
 		var pack := action.trim_prefix("shop:")
 		var shop_id := str(Database.progression.shop_items.get(pack, {}).get("shop", ""))
 		if shop_id == "week_cart":
+			SellUi.open_tab = "buy"
+			SellUi.open_pack = pack
 			open("farm", "week_cart")
 		elif shop_id != "" and GameState.shop_error(shop_id) == "":
 			SellUi.open_tab = "buy"
@@ -785,6 +789,12 @@ static func goal_target(goal: Dictionary) -> Dictionary:
 				# Comprou na banca: leva à loja que vende o item.
 				for sold: Dictionary in Database.shops_selling(key.trim_prefix("bought:")):
 					return goal_target({"type": "stat", "key": "shop:" + str(sold.id)})
+			# A semana diz o pacote ou o produto exato: a banca abre já com ele.
+			if key.begins_with("buy:") and Database.progression.shop_items.has(key.trim_prefix("buy:")):
+				var pack := key.trim_prefix("buy:")
+				return {"world": "farm", "place": "shop:" + pack, "hint": "Banca → " + str(Database.progression.shop_items[pack].name)}
+			if key.begins_with("sold:farm:"):
+				return {"world": "farm", "place": "market:sell:" + key.trim_prefix("sold:farm:"), "hint": "Banca → Vender"}
 			if key == "leash_training":
 				return {"world": str(Database.place_with_panel("walks")[0]), "place": "leash:training", "leash": "training", "hint": "Caminhada até a Praça"}
 			if key.begins_with("leash_walk:"):
@@ -889,6 +899,23 @@ static func _food_ready(key: String) -> bool:
 	return false
 
 
+## Falta fazer ou comprar algo antes de entregar? A frase do pedido (`prep` do objetivo) e o Ir seguem a mesma conta.
+static func goal_needs_prep(id: String, goal: Dictionary) -> bool:
+	var key := str(goal.get("key", ""))
+	var stock: Dictionary = Database.quests.get(id, {}).get("goal_stock_go", {})
+	if not stock.is_empty() and key == str(stock.get("key", "")):
+		return GameState.inventory.count(str(stock.item)) == 0
+	match str(goal.get("type", "")):
+		"week_dish":
+			return not GameState.inventory.counts.keys().any(func(item: String) -> bool: return GameState.week_meal_in_group(item, key))
+		"week_delivered":
+			return GameState.inventory.count(key) == 0
+	if key == "cart_special":
+		return not GameState.cart_order_ids().any(func(order: String) -> bool:
+			return bool(Database.progression.cart_catalog.get(order, {}).get("special", false)) and GameState.order_error(order) == "")
+	return false
+
+
 ## Primeiro objetivo pendente, com substituições opcionais do conteúdo.
 static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	var quest: Dictionary = Database.quests[id]
@@ -905,11 +932,7 @@ static func quest_target(id: String, objective: Dictionary = {}) -> Dictionary:
 	var targets: Dictionary = quest.get("goal_go", {})
 	var stock: Dictionary = quest.get("goal_stock_go", {})
 	var result: Dictionary = targets.get(key, quest.get("go", goal_target(goal))).duplicate()
-	if key == stock.get("key", "") and GameState.inventory.count(str(stock.item)) == 0:
-		result = quest.go.duplicate()
-	if goal.type == "week_dish" and not GameState.inventory.counts.keys().any(func(item: String) -> bool: return GameState.week_meal_in_group(item, key)):
-		result = quest.go.duplicate()
-	if goal.type == "week_delivered" and GameState.inventory.count(key) == 0:
+	if goal_needs_prep(id, goal) and quest.has("go"):
 		result = quest.go.duplicate()
 	# O conteúdo pode personalizar o texto/destino da Home sem perder a indicação do desejo.
 	if result.get("screen", "") == "pet" and goal_target(goal).get("care", "") == "wish":

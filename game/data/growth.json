@@ -123,7 +123,7 @@
           "explain": "Dia + noite = 1 patinha. Junte {need}.",
           "type": "stat",
           "counter": "well_fed_day",
-          "qty": 6,
+          "qty": 3,
           "label": "Patinhas",
           "total": true
         },

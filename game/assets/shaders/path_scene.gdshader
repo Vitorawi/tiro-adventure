@@ -1,10 +1,11 @@
 shader_type canvas_item;
 // Pintura do Caminho do quintal com vento: cada mancha (árvore, moita, varal, flor) balança a partir do pé dela,
-// e a lagoa ondula. Medidas em 700 x 1400, as mesmas de `YardPath.PART`.
+// e a lagoa ondula. Medidas em 700 x 1400, as mesmas de `YardPath.PARTS`.
 const int MANY = 14;
 uniform vec4 spots[MANY];        // meio x, meio y, meia largura, meia altura (negativa = pendurado por cima)
 uniform vec4 pond = vec4(665.0, 1035.0, 125.0, 115.0);
 uniform float clock = 0.0;
+uniform float fade = 0.0;         // quanto do alto se desmancha por cima do trecho seguinte
 
 void fragment() {
 	vec2 at = UV * vec2(700.0, 1400.0);
@@ -30,5 +31,6 @@ void fragment() {
 	COLOR.rgb += wet * 0.10 * pow(max(0.0, sin(at.x * 0.10 + at.y * 0.16 + clock * 1.6)), 6.0);
 	// Sombras largas e macias de nuvem passando devagar pelo gramado.
 	float cloud = sin(at.x * 0.006 + at.y * 0.003 - clock * 0.11) * sin(at.y * 0.0052 - at.x * 0.002 + clock * 0.07);
+	COLOR.a *= smoothstep(0.0, max(fade, 0.001), at.y + 0.001);
 	COLOR.rgb *= 1.0 - 0.10 * smoothstep(0.25, 0.8, cloud);
 }

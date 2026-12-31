@@ -127,7 +127,7 @@ static func make(where: String, first_mode: String = "", pack: String = "") -> M
 	if stall.mode == "buy":
 		stall._choose_first_pack(pack)
 	elif stall.mode == "orders":
-		stall._choose_first_order()
+		stall._choose_first_order(pack)
 	elif pack in stall._sellable():
 		stall._bag[pack] = 1  # veio do Vender de um item: ele já está na cesta
 		stall._last = pack
@@ -1031,9 +1031,14 @@ static func _inside(text: String) -> String:
 	return text.substr(0, 1).to_lower() + text.substr(1)
 
 
-func _choose_first_order() -> void:
+## `wanted`: o pedido que o "Ir" pediu, pelo id ou "special" (o especial de hoje).
+func _choose_first_order(wanted: String = "") -> void:
 	var ids := GameState.cart_order_ids()
 	_order = ids[0] if not ids.is_empty() else ""
+	for id: String in ids:
+		if wanted != "" and (id == wanted or (wanted == "special" and bool(Database.progression.cart_catalog[id].get("special", false)))):
+			_order = id
+			return
 	for id: String in ids:
 		if GameState.order_error(id) == "":
 			_order = id  # o que já dá para entregar vem escolhido

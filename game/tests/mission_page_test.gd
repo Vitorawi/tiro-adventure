@@ -383,21 +383,16 @@ func _talk() -> void:
 	page.call("show_request", str(entry.key))
 	await settle()
 	var pieces: Array = board.talk(str(entry.talk))
-	check(bool(content().chat) and text() == pieces[0] and part("BalloonMore").visible, "fala em pedaços: " + text())
-	for i in pieces.size():
-		await tap("BalloonMore")
-		await settle()
-	check(not bool(content().chat) and part("BalloonGo").visible, "acabou a fala, vem o pedido")
-	check(state.progress.seen.has("talk:" + str(entry.key)), "a fala fica vista")
-	await close()
-	await open()
-	page.call("show_request", str(entry.key))
-	await settle()
-	check(not bool(content().chat), "fala uma vez só")
+	check(not bool(content().chat) and part("BalloonGo").visible, "a aba mostra logo o que fazer: " + text())
 	var at := Vector2(180, balloon().global_position.y - 120)
 	await tap_at(at)
 	await settle()
-	check(bool(content().chat), "tocar na pessoa repete a fala")
+	check(bool(content().chat) and text() == pieces[0] and part("BalloonMore").visible, "tocar na pessoa conta a fala: " + text())
+	for i in pieces.size():
+		await tap("BalloonMore")
+		await settle()
+	check(not bool(content().chat) and part("BalloonGo").visible, "acabou a fala, volta o pedido")
+	check(state.progress.seen.has("talk:" + str(entry.key)), "a fala fica vista")
 	await close()
 
 

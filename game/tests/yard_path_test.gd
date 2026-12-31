@@ -107,8 +107,8 @@ func _run() -> void:
 	load("res://scripts/ui/motion.gd").set("reduced", true)
 	menu.call("_build", host)
 	await process_frame
-	check(menu.find_child("YardMenu", true, false) != null and menu.find_child("Stage_4", true, false) != null and menu.find_child("SoonSign", true, false) != null, "a caixa do quintal é o caminho, com as cinco fases do primeiro trecho")
-	for id: String in ["PathTab", "ProgressTab", "CloseBox", "Gate_0", "PathTiro"]:
+	check(menu.find_child("YardMenu", true, false) != null and menu.find_child("Stage_19", true, false) != null and menu.find_child("SoonSign", true, false) != null, "a caixa do quintal é o caminho, com as vinte fases")
+	for id: String in ["PathTab", "ProgressTab", "CloseBox", "Gate_0", "Gate_3", "PathTiro"]:
 		check(menu.find_child(id, true, false) != null, "tem " + id)
 	check(str((menu.find_child("PathStars", true, false) as Label).text) == "7", "conta as estrelas no alto")
 	check(str((menu.find_child("Gate_0", true, false) as Control).get_meta("state")) == "shut", "porteira fechada até a fase antes dela")
@@ -186,16 +186,16 @@ func _story() -> void:
 	old.week.play.erase("path_gates")
 	state.call("from_dict", old)
 	check(state.get("progress").claimed_quests.has("week_gate") and str(state.get("progress").current_main_quest()) == "teeth_3_ring", "quem já fez o show segue em frente")
-	# Todo pedido da história e do crescer cabe no que já está pintado (fases 1 a 5, primeiro portão).
+	# Todo pedido da história e do crescer cabe no caminho pintado (20 fases, 4 portões).
 	var db: Node = root.get_node("Database")
 	for quest: Dictionary in db.quests.values():
 		for goal: Dictionary in quest.goals:
 			if str(goal.get("key", "")).begins_with("path_"):
-				check(int(goal.target) <= {"path_stage": 5, "path_stars": 15, "path_gate": 1}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
+				check(int(goal.target) <= {"path_stage": 20, "path_stars": 60, "path_gate": 4}[str(goal.key)], "pedido cabe no trecho pintado: " + str(goal.label))
 	for phase: Dictionary in db.growth.phases:
 		for req: Dictionary in phase.get("requirements", []):
 			if str(req.get("counter", "")) == "path_stars":
-				check(int(req.qty) <= 15 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
+				check(int(req.qty) <= 60 and bool(req.total), "o crescer pede estrelas que já dá para ganhar")
 
 
 func _fresh_play(menu: Control) -> Node:

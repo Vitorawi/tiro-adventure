@@ -121,14 +121,14 @@ func run() -> void:
 	check(target.get("farewell", false), "Ir do dia 7 aponta ao almoço")
 	await press_story_go("growth_3_teething")
 	await create_timer(0.45).timeout
-	var button_lais := main.find_child("Serve_lais", true, false) as Button
-	check(button_lais != null, "O prato da Laís tem ação Servir")
-	await snap("06_almoco", button_lais)
-	await press(button_lais)
-	var button_tiro := main.find_child("Serve_tiro", true, false) as Button
-	check(button_tiro != null, "A mesa atualiza depois de servir")
-	if button_tiro:
-		await press(button_tiro)
+	var page := main.find_child("FarewellPanel", true, false)
+	check(page != null, "O Ir abre a mesa do almoço")
+	await snap("06_almoco")
+	for turn in 3:
+		var dishes := page.find_children("Serve_*", "Button", true, false)
+		if dishes.is_empty(): break
+		await press(dishes[0])
+		await create_timer(0.8).timeout
 	check(state.week_farewell_complete() and state.album.has_photo("h_week_group"), "Servir por toque registra a foto")
 	await create_timer(0.45).timeout
 	await snap("07_foto_grupo")

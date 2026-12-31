@@ -580,9 +580,9 @@ func _step_of(entry: Dictionary) -> int:
 	return int(entry.now)
 
 
-## Fala comprida: uma vez só (ou de novo, tocando na pessoa).
+## A aba mostra logo o que fazer; a fala comprida vem só tocando na pessoa.
 func _talking(entry: Dictionary) -> bool:
-	return str(entry.talk) != "" and (_replay == str(entry.key) or not GameState.progress.seen.has("talk:" + str(entry.key)))
+	return str(entry.talk) != "" and _replay == str(entry.key)
 
 
 func _request_view(entry: Dictionary) -> Dictionary:

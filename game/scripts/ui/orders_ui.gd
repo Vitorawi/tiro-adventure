@@ -33,7 +33,11 @@ static func tex(file: String) -> Texture2D:
 
 ## Carroça do Feirante: a mesma tela cheia da banca, com os pedidos do dia.
 static func build_cart() -> Control:
-	return MarketStall.make("cart")
+	var tab := SellUi.open_tab
+	var pack := SellUi.open_pack
+	SellUi.open_tab = ""
+	SellUi.open_pack = ""
+	return MarketStall.make("cart", tab, pack)
 
 
 ## Pacotes à venda na carroça; com a oferta do dia valendo, ela substitui o mesmo pacote a preço cheio.
