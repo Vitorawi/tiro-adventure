@@ -104,7 +104,7 @@ func _lists() -> void:
 	var puppy: Dictionary = db.growth.phases[1]
 	check(int(puppy.chapter) == 1 and not (puppy.rewards as Dictionary).has("coins"), "Filhotinho é do capítulo 1 e não paga moeda")
 	var teething: Dictionary = db.growth.phases[2]
-	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("counter", "")) == "path_stars").is_empty(), "o Dentinhos pede estrelas do quintal")
+	check(not teething.requirements.filter(func(r: Dictionary) -> bool: return str(r.get("counter", "")) == "play_stars").is_empty(), "o Dentinhos pede estrelas do quintal")
 	var hooks: Dictionary = db.growth.hooks
 	for name: String in ["play_run", "trick_sit", "tricks_three"]:
 		check(hooks.has(name) and bool(hooks[name].live), "gancho %s ativado" % name)
@@ -197,8 +197,8 @@ func _second_phase() -> void:
 	check(row("days").done and int(row("days").have) == 3, "três dias bem alimentados, contando o da chegada")
 	play_times(8)
 	check(not row("stars").done, "brincar de bolinha não vale estrela")
-	state.call("_dev_path", "path_stars", 25)
-	check(row("stars").done, "25 estrelas do quintal")
+	state.call("_dev_path", "play_stars", 25)
+	check(row("stars").done, "25 estrelas somando quintal e lagoa")
 	state.get("progress").stats["trick:sit"] = 8
 	state.get("progress").stats["trick_learned"] = 3
 	check(not bool(state.call("growth_info").ready), "falta o mordedor")
