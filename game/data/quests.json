@@ -760,7 +760,7 @@
   "bloblo_special": {
     "npc": "bloblo",
     "name": "Orgulho da vovó",
-    "dialogue": "O Feirante trouxe um pedido especial! Se entregar com três estrelas, a vovó fica toda orgulhosa.",
+    "dialogue": "Acerte uma encomenda surpresa em poucos pratos: três estrelas deixam a vovó orgulhosa!",
     "bye": "Que orgulho, meu bem!",
     "goals": [
       {
@@ -768,7 +768,7 @@
         "key": "cart_special_3stars",
         "target": 1,
         "fresh": true,
-        "label": "Pedido de 3 estrelas"
+        "label": "Encomenda de 3 estrelas"
       }
     ],
     "rewards": {
@@ -3163,7 +3163,7 @@
         "type": "stat",
         "key": "wish",
         "target": 1,
-        "label": "Atender a um desejo"
+        "label": "Dar o que o Tiro pede"
       }
     ],
     "rewards": {},
@@ -3730,16 +3730,15 @@
   },
   "week_cart_special": {
     "npc": "merchant",
-    "name": "Encomenda especial",
-    "dialogue": "Hoje tenho um pedido especial: é maior e paga muito melhor. Veja o que ele pede, cozinhe e me traga!",
+    "name": "Encomenda surpresa",
+    "dialogue": "Tenho uma encomenda surpresa! Me traz pratos que a gente descobre o que é.",
     "bye": "Capricho! Volte sempre.",
     "goals": [
       {
         "type": "stat",
         "key": "cart_special",
         "target": 1,
-        "label": "Levar o pedido especial",
-        "prep": "Fazer o pedido especial"
+        "label": "Acertar a encomenda"
       }
     ],
     "rewards": {},
@@ -3748,7 +3747,7 @@
     "order": 10,
     "go": {
       "world": "farm",
-      "place": "order:special"
+      "place": "week_cart"
     },
     "npc_world": "farm"
   },

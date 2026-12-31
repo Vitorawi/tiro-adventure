@@ -192,16 +192,8 @@ func test_secrets() -> void:
 		check(not dug.is_empty(), "montinho %d cavado" % [i + 1])
 	for number: int in [5, 6]:
 		day(number)
-		for order: String in state.call("cart_order_ids"):
-			var def: Dictionary = database.get("progression").cart_catalog[order]
-			var rules: Object = load("res://scripts/state/dish_rules.gd")
-			for line: Dictionary in def.dishes:
-				for combo: Dictionary in rules.call("combinations", 11):
-					var item: String = rules.call("make_id", str(combo.type), combo.ingredients, 1)
-					if int(state.call("cart_line_stars", line, item)) > 0:
-						inventory.call("add", item, int(line.count))
-						break
-			check(state.call("fulfill_order", order) == "", "página na terceira entrega: " + str(state.call("order_error", order)))
+		for i in 3:
+			check(load("res://tests/helpers/merchant_player.gd").call("meet", state) == "", "página na terceira entrega ao Feirante")
 	check(finds_seen == 12, "12 cartões, um por pedaço garantido")
 	for id: String in secrets:
 		var secret: Dictionary = state.call("recipe_secret", id)

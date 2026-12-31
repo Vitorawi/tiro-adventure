@@ -148,7 +148,7 @@ func _arrival() -> void:
 	quiet()
 	strip = main.get_node("TopBar").get("next_step")
 	check(state.progress.current_main_quest() == "lais_first_wish", "o capítulo 3 começa no desejo")
-	check(state.shop_error("week_cart") == "" and "cart_soup" in state.cart_order_ids(), "a carroça já está lá, com a sopinha no quadro")
+	check(state.shop_error("week_cart") == "" , "a carroça já está lá")
 
 	# O desejo atendido traz a novidade na faixa.
 	state._count("wish")
@@ -193,7 +193,8 @@ func _arrival() -> void:
 	main.call("_on_world_requested", "farm", "week_cart")
 	await wait(1.8)
 	check(main.find_child("CartScreen", true, false) != null and Talk.current() == null, "da segunda vez a carroça abre os pedidos")
-	check(state.cart_order_ids()[0] == "cart_soup", "a sopinha que ele pediu é o primeiro pedido do quadro")
+	check(state.merchant_asks()[0] == {"kind": "type", "key": "sopinha"}, "a sopinha que ele pediu é o primeiro pedido: %s" % str(state.merchant_asks()))
+	check(main.find_child("Dish_cook", true, false) != null, "sem prato pronto, o cartão leva à cozinha")
 	await snap("4_carroca")
 	root.get_node("Events").sheet_close_requested.emit()
 	(load("res://scripts/ui/frame_panel.gd") as GDScript).call("close_current")
@@ -214,12 +215,15 @@ func _arrival() -> void:
 	main.call("_on_world_requested", "farm", "week_cart")
 	await wait(1.8)
 	await snap("7_entregar")
-	check((main.find_child("Order_cart_soup", true, false) as Control).get_meta("selected", false), "a sopinha pronta já vem escolhida")
+	var card := main.find_child("Dish_vegetable_soup", true, false) as Control
+	check(card != null, "a sopinha pronta está no balcão")
+	await tap(card, "a sopinha")
+	await wait(0.5)
 	var coins: int = state.coins
 	var button := main.find_child("DeliverOrder", true, false) as Control
 	await tap(button, "Entregar")
 	await wait(0.4)
-	check(state.progress.stat("cart_delivery") == 1 and state.coins >= coins + 40 and state.inventory.count("vegetable_soup") == 0, "entregou a sopinha e recebeu (%d)" % (state.coins - coins))
+	check(state.progress.stat("cart_delivery") >= 1 and state.coins > coins and state.inventory.count("vegetable_soup") == 0, "entregou a sopinha e recebeu (%d)" % (state.coins - coins))
 	check(state.progress.claimed_quests.has("week_cart_order") and state.progress.chapter_index() == 4, "o capítulo 3 termina na primeira encomenda")
 	(load("res://scripts/ui/frame_panel.gd") as GDScript).call("close_current")
 	take_all()

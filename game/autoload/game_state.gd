@@ -4592,6 +4592,8 @@ func _receipt_label(auto_id: String) -> String:
 		"chapter":
 			var chapters: Array = Database.progression.get("chapters", [])
 			return str(chapters[number - 1].name) if number >= 1 and number <= chapters.size() else "Capítulo %d" % number
+		"merchant":
+			return "Nível %d da banca" % (number + 1)
 		"customer":
 			return str(Database.npcs.get(auto_id.get_slice(":", 1), {}).get("name", auto_id.get_slice(":", 1)))
 		"project":
@@ -4855,47 +4857,23 @@ func cart_day() -> int:
 	return maxi(week_day_number(), week.high_day)
 
 
-## Pedidos de hoje da carroça: 2 comuns + 1 especial (nessa ordem), sorteados pelo dia da carroça e pela semente
-## do Tiro entre os modelos cujos requisitos já valem, sem repetir. Faltando modelo elegível, devolve menos.
+## Pedido de madeira de hoje na banca (nenhum ou um), sorteado pelo dia da carroça e pela semente do Tiro.
+## Os pratos não são mais pedidos do dia: quem pede é a banca (`merchant_asks`, `merchant_closed`).
 func cart_order_ids() -> Array[String]:
-	var ids: Array[String] = []
-	if shop_error("week_cart") != "":
-		return ids
-	var commons: Array[String] = []
-	var specials: Array[String] = []
 	var woods: Array[String] = []
+	if shop_error("week_cart") != "":
+		return woods
 	for id: String in Database.progression.cart_catalog:
-		var def: Dictionary = Database.progression.cart_catalog[id]
-		if requirement_error(def.get("requirements", {})) != "":
-			continue
-		if cart_is_wood(id):
-			woods.append(id)  # pedido de madeira: um por dia, no fim da lista
-		elif bool(def.get("special", false)):
-			specials.append(id)
-		else:
-			commons.append(id)
+		if cart_is_wood(id) and requirement_error(Database.progression.cart_catalog[id].get("requirements", {})) == "":
+			woods.append(id)
+	if woods.is_empty():
+		return woods
+	# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
+	if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
+		return ["cart_wood_crate"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cart:%d:%d" % [cart_day(), growth.taste_seed])
-	for list: Array[String] in [commons, specials]:
-		for i in range(list.size() - 1, 0, -1):  # Fisher-Yates com o gerador do dia
-			var j := rng.randi_range(0, i)
-			var swap := list[i]
-			list[i] = list[j]
-			list[j] = swap
-	ids.append_array(commons.slice(0, 2))
-	ids.append_array(specials.slice(0, 1))
-	if "cart_soup" in ids and progress.current_main_quest() == "week_cart_order":
-		ids.erase("cart_soup")
-		ids.push_front("cart_soup")  # a primeira encomenda da história: o prato que ele pediu vem na frente
-	if not woods.is_empty():
-		var pick := woods[rng.randi_range(0, woods.size() - 1)]
-		# Enquanto o passo do caixote espera, o caixote é o pedido de madeira de todo dia (senão o sorteio poderia nunca trazê-lo).
-		if "cart_wood_crate" in woods and not progress.claimed_quests.has("cart_crate"):
-			pick = "cart_wood_crate"
-			ids.insert(0, pick)  # o pedido que o passo pede aparece primeiro (a lição aponta para ele sem rolar a lista)
-		else:
-			ids.append(pick)
-	return ids
+	return [woods[rng.randi_range(0, woods.size() - 1)]]
 
 
 ## Pedido de itens (madeira) da carroça: `kind: wood` e `items` no lugar de `dishes`.
@@ -5185,6 +5163,362 @@ func _pay_customer_tiers(customer: String) -> void:
 		newest = index + 1
 	if newest > 0:
 		Events.notice_requested.emit("gold", "%s: %s" % [str(Database.npcs.get(customer, {}).get("name", customer)), str(tiers[newest - 1].name)], "")
+
+
+# --- A banca do Feirante (regras puras em `MerchantRules`, números em data/merchant.json) ---------------------
+
+## O que aconteceu no último prato dado (só para a tela contar a história): prato, corações, moedas, o que acertou.
+var merchant_result: Dictionary = {}
+
+
+## Corações, nível e o que falta para o próximo. Consulta pura.
+func merchant_level() -> Dictionary:
+	var hearts := int(week.merchant.get("hearts", 0))
+	var level := MerchantRules.level_of(hearts)
+	var levels: Array = Database.merchant.levels
+	var from := int(levels[level].at)
+	var last := level >= levels.size() - 1
+	var to := from if last else int(levels[level + 1].at)
+	return {"level": level, "name": str(levels[level].name), "hearts": hearts, "from": from, "to": to, "last": last,
+		"left": maxi(0, to - hearts), "ratio": 1.0 if last else clampf(float(hearts - from) / float(to - from), 0.0, 1.0),
+		"next": {} if last else levels[level + 1].get("rewards", {})}
+
+
+## Os dois pedidos simples: {kind, key}. Consulta pura: sem nada guardado, os primeiros saem da semente do Tiro.
+func merchant_asks() -> Array:
+	return _merchant_filled().asks
+
+
+## A encomenda fechada da vez, ou {} antes da primeira entrega:
+## {client, size, lids: [{id, open, hint}], misses: [ids], tries, together} (id só vem quando a tampa abriu).
+func merchant_closed() -> Dictionary:
+	var closed: Dictionary = _merchant_filled().get("closed", {})
+	if closed.is_empty():
+		return {}
+	var lids: Array[Dictionary] = []
+	for id: Variant in closed.items:
+		var open: bool = id in closed.open
+		lids.append({"id": str(id) if open else "", "open": open,
+			"hint": str(Database.merchant.hints.get(str(id), "")) if not open and id in closed.hints else ""})
+	var together: bool = closed.open.size() == closed.items.size()
+	# As estrelas que ainda dá para ganhar se o próximo prato acertar.
+	var stars := MerchantRules.closed_stars(int(closed.tries) + 1, closed.items.size())
+	return {"client": str(closed.client), "size": closed.items.size(), "lids": lids, "misses": closed.misses.duplicate(),
+		"tries": int(closed.tries), "together": together, "stars": stars, "prize": MerchantRules.closed_prize(stars, bool(closed.get("easy", false)))}
+
+
+## Pratos prontos para dar: {item, qty, stars, type, ingredients, asks: [índices que ele atende], new}. O mais útil vem antes.
+func merchant_shelf() -> Array[Dictionary]:
+	var asks := merchant_asks()
+	var shelf: Array[Dictionary] = []
+	for item_id: String in inventory.counts:
+		if inventory.count(item_id) <= 0:
+			continue
+		var dish := dish_of_item(item_id)
+		if dish.is_empty():
+			continue
+		var met: Array[int] = []
+		for index in asks.size():
+			if MerchantRules.fits(asks[index], str(dish.type), dish.ingredients):
+				met.append(index)
+		shelf.append({"item": item_id, "qty": inventory.count(item_id), "stars": cart_line_stars({}, item_id), "type": str(dish.type),
+			"ingredients": dish.ingredients, "asks": met, "new": not week.merchant.get("tasted", {}).has(dish.key)})
+	shelf.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.asks.size() != b.asks.size(): return a.asks.size() > b.asks.size()
+		if a["new"] != b["new"]: return a["new"]
+		return str(a.item) < str(b.item))
+	return shelf
+
+
+## Ingredientes que ele já provou, com o gosto dele (0, 1 ou 3); os que faltam não vêm.
+func merchant_known() -> Dictionary:
+	var known := {}
+	for id: String in week.merchant.get("knows", []):
+		known[id] = MerchantRules.love(id)
+	return known
+
+
+## Quantas vezes ele provou um prato igual e o melhor prato até hoje: {item, hearts}.
+func merchant_best() -> Dictionary:
+	return week.merchant.get("best", {})
+
+
+func merchant_tasted() -> int:
+	return week.merchant.get("tasted", {}).size()
+
+
+func give_dish_error(item_id: String) -> String:
+	if shop_error("week_cart") != "":
+		return shop_error("week_cart")
+	if dish_of_item(item_id).is_empty():
+		return "Ele só prova prato pronto"
+	return "" if inventory.count(item_id) > 0 else "Você não tem esse prato"
+
+
+## Dá um prato ao Feirante. Paga tudo de uma vez (moedas, corações, pedidos, encomenda fechada, prêmio do nível);
+## `merchant_result` conta o que aconteceu, na ordem em que a tela mostra.
+func give_dish(item_id: String) -> String:
+	var reason := give_dish_error(item_id)
+	if reason != "":
+		return reason
+	var rules: Dictionary = Database.merchant
+	var state := _merchant_filled()
+	var before := MerchantRules.level_of(int(state.hearts))
+	var dish := dish_of_item(item_id)
+	var stars := cart_line_stars({}, item_id)
+	var note := MerchantRules.rate(dish.ingredients, stars, state.tasted.has(dish.key))
+	var paid := roundi(float(maxi(1, sale_price(item_id))) * (1.0 + float(rules.pay_per_level) * before))
+	var hearts := int(note.hearts)
+	var met: Array[int] = []
+	for index in state.asks.size():
+		if MerchantRules.fits(state.asks[index], str(dish.type), dish.ingredients):
+			met.append(index)
+			hearts += int(rules.ask.hearts)
+			paid += int(rules.ask.coins)
+	var closed_now := _merchant_try_closed(state, dish.ingredients)
+	hearts += int(closed_now.get("hearts", 0))
+	paid += int(closed_now.get("coins", 0))
+	_week_touch()
+	inventory.remove(item_id, 1)
+	coins += paid
+	state.hearts = int(state.hearts) + hearts
+	state.tasted[dish.key] = int(state.tasted.get(dish.key, 0)) + 1
+	var learned: Array[String] = []
+	for id: String in DishRules.distinct(dish.ingredients):
+		if id not in state.knows:
+			state.knows.append(id)
+			learned.append(id)
+	if int(note.hearts) > int(state.best.get("hearts", 0)):
+		state.best = {"item": item_id, "hearts": int(note.hearts)}
+	for index in met:
+		state.recent.append("%s:%s" % [state.asks[index].kind, state.asks[index].key])
+	while state.recent.size() > int(rules.ask.keep):
+		state.recent.pop_front()
+	for index in range(met.size() - 1, -1, -1):
+		state.asks.remove_at(met[index])
+	week.merchant = state
+	_count("merchant_dish")
+	_count("trade")
+	if not met.is_empty():
+		_count("cart_delivery", met.size())
+		_count("orders")
+		_recipe_source("cart")
+		_album_event("customer_delivery")
+	if bool(closed_now.get("solved", false)):
+		_count("cart_special")
+		_count("merchant_closed")
+		if int(closed_now.stars) >= 3:
+			_count("cart_special_3stars")
+	var after := MerchantRules.level_of(int(state.hearts))
+	var prizes: Array[Dictionary] = []
+	for level in range(before + 1, after + 1):
+		var rewards: Dictionary = rules.levels[level].get("rewards", {})
+		_grant_automatic("merchant:%d" % level, rewards)
+		prizes.append({"level": level, "name": str(rules.levels[level].name), "rewards": rewards})
+	var goal := after + 1 - int(progress.stat("merchant_level"))  # nível como a pessoa lê: 1 a 5
+	if goal > 0:
+		_count("merchant_level", goal)
+	# Novos pedidos no lugar dos atendidos, já com o que abriu agora.
+	var fresh := _merchant_filled()
+	var kept: Array = fresh.asks
+	for index in met:  # cada pedido novo nasce no lugar do que saiu
+		var last: Variant = kept.pop_back()
+		kept.insert(mini(index, kept.size()), last)
+	week.merchant = fresh
+	merchant_result = {"item": item_id, "stars": stars, "hearts": hearts, "coins": paid, "note": note, "met": met, "closed": closed_now,
+		"learned": learned, "levels": prizes, "line": MerchantRules.line_for(int(note.hearts), not bool(note["new"]))}
+	_changed()
+	return ""
+
+
+## Confere o prato com a encomenda fechada (muda `state`): abre tampas, anota o que não tem, dá uma dica por erro.
+func _merchant_try_closed(state: Dictionary, ingredients: Array) -> Dictionary:
+	var closed: Dictionary = state.get("closed", {})
+	if closed.is_empty():
+		return {}
+	var rules: Dictionary = Database.merchant.closed
+	var opened: Array[int] = []
+	var together := true
+	var used: Array[String] = []
+	for index in closed.items.size():
+		var secret := str(closed.items[index])
+		var here := false
+		for id: String in DishRules.distinct(ingredients):
+			if DishRules.matches_key(id, secret):
+				here = true
+				used.append(id)
+		together = together and here
+		if here and secret not in closed.open:
+			closed.open.append(secret)
+			opened.append(index)
+	var missed: Array[String] = []
+	for id: String in DishRules.distinct(ingredients):
+		if id not in used and id not in closed.misses:
+			closed.misses.append(id)
+			missed.append(id)
+	closed.tries = int(closed.tries) + 1
+	var result := {"opened": opened, "missed": missed, "solved": together, "client": str(closed.client), "items": closed.items.duplicate(),
+		"hearts": opened.size() * int(rules.found), "coins": 0, "stars": 0, "hint": -1}
+	if together:
+		var stars := MerchantRules.closed_stars(int(closed.tries), closed.items.size())
+		result.stars = stars
+		var prize := MerchantRules.closed_prize(stars, bool(closed.get("easy", false)))
+		result.hearts = int(result.hearts) + int(prize.hearts)
+		result.coins = int(prize.coins)
+		state.done = int(state.done) + 1
+		state.closed = {}
+	elif opened.is_empty():
+		for index in closed.items.size():
+			if closed.items[index] not in closed.open and closed.items[index] not in closed.hints:
+				closed.hints.append(closed.items[index])
+				result.hint = index
+				break
+	return result
+
+
+## O estado guardado, completo: faltando pedido ou encomenda fechada, sorteia (sempre igual para o mesmo momento do save).
+func _merchant_filled() -> Dictionary:
+	var state: Dictionary = week.merchant.duplicate(true)
+	for field: String in ["hearts", "done", "drawn"]:
+		state[field] = int(state.get(field, 0))
+	for field: String in ["asks", "recent", "knows", "used"]:
+		if not state.get(field) is Array: state[field] = []
+	for field: String in ["tasted", "best", "closed"]:
+		if not state.get(field) is Dictionary: state[field] = {}
+	var first := progress.stat("cart_delivery") <= 0
+	var need_closed: bool = state.closed.is_empty() and not first
+	if state.asks.size() >= 2 and not need_closed:
+		return state
+	var pantry := _merchant_pantry()
+	if first and state.asks.is_empty() and progress.current_main_quest() == "week_cart_order":
+		state.asks.append({"kind": "type", "key": "sopinha"})  # o prato que a história pede
+	while state.asks.size() < 2:
+		state.asks.append(_merchant_draw_ask(state, pantry))
+	if need_closed:
+		state.closed = _merchant_draw_closed(state, pantry)
+	return state
+
+
+## Ele só pede o que a pessoa já consegue: semente comprada, vaca que já deu leite, peixe grande que já saiu da lagoa.
+func _merchant_reach(ingredient_id: String) -> bool:
+	for item: String in DishRules.ingredient(ingredient_id).get("items", []):
+		if inventory.count(item) > 0:
+			return true
+		if Database.crops.has(item):
+			if requirement_error(Database.crops[item].get("requirements", {})) == "":
+				return true
+		elif ingredient_id == "leite":
+			if progress.stat("produce:milk") > 0:
+				return true
+		elif ingredient_id == "peixe_grande":
+			if progress.stat("fish:" + item) > 0:
+				return true
+		else:
+			return true
+	return false
+
+
+## O que dá para cozinhar agora: ingredientes, tipos e as combinações. Antes do Inventar, só o que as receitas permitem.
+func _merchant_pantry() -> Dictionary:
+	var pantry := {"ingredients": [], "types": [], "sets": [], "free": invent_open()}
+	if bool(pantry.free):
+		for id: String in DishRules.data().ingredients:
+			if int(DishRules.ingredient(id).get("opens", 1)) <= content_day() and _merchant_reach(id):
+				pantry.ingredients.append(id)
+		for type_id: Variant in DishRules.types():
+			if dish_type_open(str(type_id)): pantry.types.append(str(type_id))
+		return pantry
+	for recipe_id: String in Database.recipes:
+		var recipe: Dictionary = Database.recipes[recipe_id]
+		if str(recipe.get("dish_type", "")) == "" or bool(recipe.get("hidden", false)) or requirement_error(recipe.get("requirements", {})) != "":
+			continue
+		var dish := dish_of_item(Database.recipe_output(recipe))
+		if dish.is_empty() or dish.ingredients.is_empty():
+			continue
+		var set_of := DishRules.distinct(dish.ingredients)
+		for id: String in set_of:
+			if id not in pantry.ingredients: pantry.ingredients.append(id)
+		if str(dish.type) not in pantry.types: pantry.types.append(str(dish.type))
+		if set_of.size() >= 2 and set_of not in pantry.sets: pantry.sets.append(set_of)
+	return pantry
+
+
+func _merchant_rng(state: Dictionary) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	state.drawn = int(state.drawn) + 1
+	rng.seed = hash("merchant:%d:%d" % [int(state.drawn), growth.taste_seed])
+	return rng
+
+
+## Um pedido simples novo: evita os últimos, prefere o que ele ainda não provou e nunca repete o que está ao lado.
+func _merchant_draw_ask(state: Dictionary, pantry: Dictionary) -> Dictionary:
+	var rng := _merchant_rng(state)
+	var pool: Array[Dictionary] = []
+	for id: String in pantry.ingredients:
+		pool.append({"kind": "ing", "key": id})
+	if progress.stat("cart_delivery") >= 2:
+		for id: String in pantry.types:
+			pool.append({"kind": "type", "key": id})
+		for id: String in Database.merchant.groups:
+			for ingredient_id: String in pantry.ingredients:
+				if str(DishRules.ingredient(ingredient_id).get("taste", "")) in Database.merchant.groups[id].tastes:
+					pool.append({"kind": "group", "key": id})
+					break
+	var best := {"kind": "type", "key": "papinha"}
+	var best_score := -INF
+	for ask in pool:
+		var id := "%s:%s" % [ask.kind, ask.key]
+		var score := rng.randf() * 6.0
+		if id in state.recent: score -= 8.0 + state.recent.find(id)
+		if ask.kind == "ing" and ask.key not in state.knows: score += 3.0
+		for other: Dictionary in state.asks:
+			if other.kind == ask.kind and other.key == ask.key: score -= 100.0
+			elif other.kind == ask.kind and ask.kind != "ing": score -= 6.0
+		if score > best_score:
+			best_score = score
+			best = ask
+	return best
+
+
+## Uma encomenda fechada que a pessoa consegue fazer: a próxima da lista, ou uma combinação possível.
+func _merchant_draw_closed(state: Dictionary, pantry: Dictionary) -> Dictionary:
+	var rules: Dictionary = Database.merchant.closed
+	var level := MerchantRules.level_of(int(state.hearts))
+	var rng := _merchant_rng(state)
+	var items: Array = []
+	if bool(pantry.free):
+		for entry: Array in rules.list:
+			if int(entry[0]) <= level and ",".join(entry[1]) not in state.used and _merchant_can_cook(entry[1], pantry):
+				items = entry[1]
+				break
+		for attempt in 60:
+			if not items.is_empty(): break
+			var pool: Array = pantry.ingredients.duplicate()
+			var wanted: Array = []
+			while wanted.size() < (3 if level >= int(rules.three_level) else 2) and not pool.is_empty():
+				wanted.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+			if ",".join(wanted) not in state.used and _merchant_can_cook(wanted, pantry): items = wanted
+	elif not pantry.sets.is_empty():
+		var options: Array = pantry.sets.filter(func(set_of: Array) -> bool: return ",".join(set_of) not in state.used)
+		if options.is_empty(): options = pantry.sets
+		items = options[rng.randi_range(0, options.size() - 1)]
+	if items.is_empty():
+		return {}
+	state.used.append(",".join(items))
+	while state.used.size() > 12: state.used.pop_front()
+	var clients: Array = rules.clients
+	# No começo todas as tampas trazem dica; depois só a primeira (e mais uma a cada prato que não abre nada).
+	return {"client": str(clients[int(state.done) % clients.size()]), "items": items.duplicate(), "open": [], "misses": [], "tries": 0, "easy": not bool(pantry.free),
+		"hints": items.duplicate() if level == 0 else [items[0]]}
+
+
+func _merchant_can_cook(ingredients: Array, pantry: Dictionary) -> bool:
+	for id: Variant in ingredients:
+		if id not in pantry.ingredients: return false
+	for type_id: String in pantry.types:
+		if ingredients.size() <= DishRules.max_count(type_id, content_day()) and str(DishRules.evaluate(type_id, ingredients).state) not in ["invalid", "gororoba", "blocked"]:
+			return true
+	return false
 
 
 # --- Rotas (passeios e mineração) --------------------------------------------------

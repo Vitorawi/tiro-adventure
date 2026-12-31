@@ -354,7 +354,7 @@ func _run() -> void:
 		check(false, problem)
 	for problem: String in db.call("mission_problems"):
 		check(false, problem)
-	for problem: String in db.call("stage_problems"):
+	for problem: String in db.call("stage_problems") + db.call("merchant_problems"):
 		check(false, problem)
 	_validate_targets()
 	print("CONTENT TEST: ", "PASS" if failures == 0 else "FAIL")
