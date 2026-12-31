@@ -571,14 +571,17 @@ func _layout() -> void:
 
 
 func _show_banner() -> void:
-	(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % run.level if _goal == null else str(YardRain.goal(run.level).name)
-	(_banner.find_child("BannerNews", true, false) as Label).text = str(YardRain.level_cfg(run.level).text) if _goal == null else str(YardRain.goal(run.level).todo) + "!"
+	if _goal != null:
+		YardGoal.fill_banner(_banner, "catch", run.level)
+	else:
+		(_banner.find_child("BannerLevel", true, false) as Label).text = "Nível %d" % run.level
+		(_banner.find_child("BannerNews", true, false) as Label).text = str(YardRain.level_cfg(run.level).text)
 	_banner.modulate.a = 1.0
 	_banner.show()
 	_banner.reset_size()
-	_place_sign(_banner, 62.0)
+	_place_sign(_banner, 62.0 if _goal == null else 30.0)
 	_banner.pivot_offset = _banner.size * 0.5
-	_banner_left = BANNER_TIME
+	_banner_left = BANNER_TIME if _goal == null else YardGoal.intro_time("catch", run.level)
 	if not Motion.reduced and not manual:
 		_banner.scale = Vector2(0.7, 0.7)
 		_banner.create_tween().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

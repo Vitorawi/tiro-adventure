@@ -657,7 +657,7 @@ func _tap_stage(index: int) -> void:
 	if goal.is_empty():
 		_open_balloon(index, str(NAMES[stage.kind]), str(stage.text), action)
 	else:
-		_open_balloon(index, str(goal.name), str(goal.todo), action, Vector2.INF, goal)
+		_open_balloon(index, str(goal.name), str(goal.how), action, Vector2.INF, goal)
 
 
 ## A fase está logo depois de uma porteira fechada?

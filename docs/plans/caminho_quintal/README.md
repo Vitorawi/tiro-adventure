@@ -73,23 +73,27 @@ Quintal (1 a 5), Jardim (6 a 10), Beira do rio com ponte (11 a 15) e Pomar (16 a
 
 | Fase | Conta | 1, 2 e 3 estrelas |
 |---|---|---|
-| 1 | balões | 5, 11, 20 |
+| 1 | balões (pontos) | 12, 22, 40 |
 | 2 | petiscos no pote | 35, 64, 74 |
-| 3 | patinhos | 5, 11, 16 |
+| 3 | patinhos (pontos) | 14, 24, 38 |
 | 4 | torres altas | 1, 4, 6 |
 | 5 | quiques no trampolim | 1, 4, 11 |
 | 6 | morangos no pote | 7, 12, 19 |
-| 7 | ursinhos (bosque) | 3, 7, 14 |
+| 7 | ursinhos no bosque (pontos) | 8, 16, 32 |
 | 8 | petiscos dourados (noite) | 5, 8, 14 |
-| 9 | vagões do trenzinho (estação) | 3, 8, 13 |
+| 9 | vagões do trenzinho na estação (pontos) | 12, 21, 36 |
 | 10 | pedidos do Tiro (arco-íris) | 1, 3, 6 |
 
-Robôs, 24 partidas por fase:
+**Longe vale mais (pedido do Vitor, 31/12/2026).** Nas fases da Bolinha que contam pontos, acertar na fileira da frente vale 1, no meio 2 e no fundo 3 (`yard_ball.json → goal_worth`, conta em `YardBall.worth`). O anel da mira mostra quanto vale. No trampolim cada quique conta 1; na Chuva nada mudou.
+
+**Aviso no começo.** Toda fase com objetivo abre com um aviso que explica o desafio (`YardGoal.Intro`, frase em `goal.how`, nós `PhaseIntro`, `IntroWorth`, `IntroTap`). O relógio só anda depois. Fase ainda sem estrela espera até 9 s, já jogada 3,5 s, e um toque começa na hora.
+
+Robôs, 24 partidas por fase (14 nas de pontos):
 
 | Quem joga | Portão (8) | 15 | Dentinhos (25) |
 |---|---|---|---|
 | Bem | 3 partidas, 3 min | 6 | 9 partidas, 9 min |
 | Mais ou menos | 4 partidas, 4 min | 7 | 12 partidas, 13 min |
-| Devagar | 8 partidas, 8 min | 11 | 32 partidas, 34 min |
+| Devagar | 7 partidas, 7 min | 11 | 33 partidas, 35 min |
 
 A conta inclui as fases 11 a 13, que o segundo portão (18) abre e que ainda contam pontos. Não inclui as estrelas da lagoa, que também somam. Quem joga devagar depende de voltar a fases antigas.

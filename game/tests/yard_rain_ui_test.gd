@@ -188,7 +188,7 @@ func _control() -> void:
 	var game := _game()
 	if game == null:
 		return
-	game.call("advance", 2.0)
+	game.call("advance", 10.0)
 	check(str(game.get("state")) == "play", "a faixa do nível some")
 	var gain := float(game.get("run").d.move.gain)
 	var px_u := 360.0 / 440.0
@@ -403,7 +403,7 @@ func _exits() -> void:
 		return
 	var record := int(state.call("yard_record", "catch"))
 	var coins := int(state.get("coins"))
-	game.call("advance", 3.0)
+	game.call("advance", 11.0)
 	var time := float(game.get("run").time)
 	await _click(game.find_child("YardExit", true, false) as Control)
 	check(game.find_child("RainConfirm", true, false) != null, "o X pergunta antes")
