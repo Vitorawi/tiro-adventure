@@ -1926,7 +1926,7 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 		week.play["ball_v"] = 4
 	var previous := yard_record()
 	var owned_before := _ball_owned_ids()
-	var paws := YardBall.paws_for(level, run.score)
+	var paws := YardBall.paws_of(run)
 	var top := (YardBall.data().levels as Array).size()
 	var progression: Dictionary = YardBall.data().progress
 	# Desafio antes de subir de nível (é o que valia na partida).
@@ -1975,7 +1975,8 @@ func yard_ball_finish(id: int, report: Dictionary, live: YardBall.Run = null) ->
 	var result := _finish_yard_round()
 	result.coins = int(result.coins) + level_coins + challenge_coins
 	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_ball_level() >= top else _ball_xp(), "xp_gain": xp_gain,
-			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.level_cfg(level).paws[paws - 1]) - run.score),
+			"missing": 0 if paws >= 3 else maxi(0, int(YardBall.cuts(level)[paws - 1]) - run.value()),
+			"goal": YardBall.goal(level), "goal_have": run.value(),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_ball_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
 			"stars": yard_stage_stars("ball", level), "stars_before": stars_before,
@@ -2375,7 +2376,7 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 		week.play["rain_v"] = 1
 	var previous := yard_record("catch")
 	var owned_before := _rain_owned_ids()
-	var paws := YardRain.paws_for(level, run.score)
+	var paws := YardRain.paws_of(run)
 	var top := (YardRain.data().levels as Array).size()
 	var progression: Dictionary = YardRain.data().progress
 	# Desafio antes de subir de nível (é o que valia na partida).
@@ -2421,7 +2422,8 @@ func yard_rain_finish(id: int, report: Dictionary, live: YardRain.Run = null) ->
 	var result := _finish_yard_round()
 	result.coins = int(result.coins) + level_coins + challenge_coins
 	result.merge({"xp_before": xp_before, "xp_after": 0 if level_up or yard_rain_level() >= top else _rain_xp(), "xp_gain": xp_gain,
-			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.level_cfg(level).paws[paws - 1]) - run.score),
+			"missing": 0 if paws >= 3 else maxi(0, int(YardRain.cuts(level)[paws - 1]) - run.value()),
+			"goal": YardRain.goal(level), "goal_have": run.value(),
 			"challenge": challenge_result, "challenge_coins": challenge_coins, "new_skins": new_skins, "master_now": master_now,
 			"paws": paws, "level": yard_rain_level(), "played_level": level, "level_up": level_up, "level_coins": level_coins,
 			"stars": yard_stage_stars("catch", level), "stars_before": stars_before,

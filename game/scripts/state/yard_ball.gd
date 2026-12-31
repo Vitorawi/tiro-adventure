@@ -72,6 +72,24 @@ static func paws_for(level: int, score: int) -> int:
 	return 1 + (1 if score >= int(cuts[0]) else 0) + (1 if score >= int(cuts[1]) else 0)
 
 
+## Objetivo da fase ({kind, need: [2ª, 3ª estrela], icon, name, todo, left}); vazio = vale a pontuação.
+static func goal(level: int) -> Dictionary:
+	return level_cfg(level).get("goal", {})
+
+
+## Quanto a fase pede para a 2ª e a 3ª estrela (coisas do objetivo ou pontos).
+static func cuts(level: int) -> Array:
+	var want := goal(level)
+	return level_cfg(level).paws if want.is_empty() else want.need
+
+
+## Estrelas da partida: pelo objetivo da fase; sem objetivo, pela pontuação.
+static func paws_of(run: Run) -> int:
+	var need := cuts(run.level)
+	var have := run.value()
+	return 1 + (1 if have >= int(need[0]) else 0) + (1 if have >= int(need[1]) else 0)
+
+
 # --- Plano ----------------------------------------------------------------------------------------------------------
 
 ## Plano de uma partida. `opts`: {balls (3/4), duo (id do amigo), tutorial, avoid (cena que abriu a partida anterior)}.
@@ -90,6 +108,8 @@ static func plan(level: int, seed: int, opts: Dictionary = {}) -> Dictionary:
 	for band: Dictionary in d.bands:
 		if level >= int(band.from) and level <= int(band.to):
 			pool = (band.scenes as Array).duplicate()
+	if level_cfg(level).has("scenes"):   # fase com cenário próprio
+		pool = (level_cfg(level).scenes as Array).duplicate()
 	var order: Array = []
 	while not pool.is_empty():
 		order.append(pool.pop_at(rng.randi() % pool.size()))
@@ -165,13 +185,14 @@ static func _wave(scene: Dictionary, level: int, rng: RandomNumberGenerator, opt
 			amplitude = maxf(amplitude, float(d.targets.star.drift))
 		items.append(_item(kind, lane, float(entry[2]) * mirror, amplitude, speed, level, rng.randf()))
 	# Sempre há um alvo bom em cada fileira.
+	var fill := str(level_cfg(level).get("fill", "blocks"))
 	if not items.any(func(i: Dictionary) -> bool: return int(i.lane) == 1):
-		items.append(_item("blocks", 1, 150.0 * mirror, 0.0, speed, level, rng.randf()))
+		items.append(_item(fill, 1, 150.0 * mirror, 0.0, speed, level, rng.randf()))
 	if not items.any(func(i: Dictionary) -> bool: return int(i.lane) == 2):
 		var side := 140.0 * mirror
-		items.append(_item("blocks", 2, -side, 0.0, speed, level, rng.randf()))
+		items.append(_item(fill, 2, -side, 0.0, speed, level, rng.randf()))
 		if tramp:
-			items.append(_item("blocks", 2, side, 0.0, speed, level, rng.randf()))
+			items.append(_item(fill, 2, side, 0.0, speed, level, rng.randf()))
 	var wave := {"scene": str(scene.id), "tramp": float(scene.get("tramp2", 0.0)) * mirror, "tramp_on": tramp, "items": items,
 			"phase": rng.randf()}
 	wave["cat"] = bool(face.get("cat", false))
@@ -190,7 +211,7 @@ static func _item(kind: String, lane: int, x: float, amplitude: float, speed: fl
 	var rules: Dictionary = d.targets[kind]
 	var cfg := level_cfg(level)
 	var far_scale := float(cfg.get("far_scale", d.field.far_scale))
-	var pace := 0.0 if lane == 1 else (maxf(speed, float(d.field.mid_speed)) if lane == 2 else maxf(speed * far_scale, float(d.targets.balloon.far_speed)))
+	var pace := float(cfg.get("near", 0.0)) if lane == 1 else (maxf(speed, float(d.field.mid_speed)) if lane == 2 else maxf(speed * far_scale, float(d.targets.balloon.far_speed)))
 	pace *= float(cfg.get("faster", 1.0))
 	# A coisa inteira fica à vista: metade visível da fileira menos a meia largura do grupo.
 	var reach := float(rules.width) * 0.5 + (int(rules.get("count", 1)) - 1) * float(rules.get("gap", 0.0)) * 0.5
@@ -258,6 +279,7 @@ class Run extends RefCounted:
 	## Pedido do Tiro: {kind, have, need, done, points}. Só troca quando cumprido (vazio só na aula).
 	var wish: Dictionary = {}
 	var _wish_index := 0
+	var stars_lit := 1
 	var _wish_wait := 0.0
 	var _wish_gap := 0.0
 	var far_hits := 0
@@ -396,6 +418,18 @@ class Run extends RefCounted:
 	func tally() -> Dictionary:
 		return {"far": far_hits, "bonus": bonus_hits, "balloon": balloon_hits, "duck": duck_hits, "star": stars,
 				"hen": hen_scares, "catch": catches, "wish": wishes_done}
+
+	## O que a fase conta: as coisas do objetivo ou, sem objetivo, os pontos.
+	func value() -> int:
+		if bool(plan.tutorial):
+			return score
+		match str(YardBall.goal(level).get("kind", "")):
+			"":
+				return score
+			"balloon", "duck":
+				return int(wish.get("have", 0))
+			var kind:
+				return int(tally().get(kind, 0))
 
 	func report() -> Dictionary:
 		return {"v": 1, "seed": int(plan.seed), "level": level, "steps": steps, "inputs": inputs.duplicate(true)}
@@ -1283,7 +1317,7 @@ class Run extends RefCounted:
 							elif next == "bonus":
 								_emit("bonus", ball.x, ball.z, 0.0, {"id": ball.id})
 								_squash(2, float(ball.x))
-								_tramp_back = time + float(d.obstacles.tramp.rest)
+								_tramp_back = time + float(cfg.get("tramp_rest", d.obstacles.tramp.rest))
 							else:
 								_emit("bounce", ball.x, ball.z, ball.h, {"id": ball.id, "wind": next == "wind"})
 							ball.leg = int(ball.leg) + 1
@@ -1401,6 +1435,7 @@ class Run extends RefCounted:
 		row_hits[row - 1] += 1
 		if row == 3:
 			far_hits += 1
+		_note_star()
 		var total := roundi(points * (float(d.tramp_bonus) if bonus else 1.0) * combo_mult())
 		score += total
 		if bonus:
@@ -1418,6 +1453,13 @@ class Run extends RefCounted:
 			tutorial_step += 1
 			_tutorial_from = throws
 		ball.giant = false
+
+	## Passou de uma estrela para outra? A tela comemora na hora.
+	func _note_star() -> void:
+		var now := YardBall.paws_of(self)
+		if now > stars_lit and not bool(plan.tutorial):
+			stars_lit = now
+			_emit("star_up", 0.0, 2.0, 80.0, {"stars": now})
 
 	## A bolona vem com o Tiro: fica marcada e ele a traz no lugar da comum (na festa, na próxima que cair).
 	func _give_giant() -> void:
@@ -1496,6 +1538,8 @@ class Run extends RefCounted:
 		if wish.is_empty() or bool(wish.done) or str(wish.kind) != kind:
 			return
 		wish.have = int(wish.have) + 1
+		if wish.has("goal"):
+			return
 		if int(wish.have) >= int(wish.need):
 			wish.done = true
 			wishes_done += 1
@@ -1505,6 +1549,13 @@ class Run extends RefCounted:
 			_give_giant()
 
 	func _new_wish() -> void:
+		var want := YardBall.goal(level)
+		if not want.is_empty():
+			# Fase com objetivo: o Tiro só fala dele; o que ele quer nunca some do campo.
+			var object := str({"balloon": "balloon", "duck": "ducks"}.get(str(want.kind), ""))
+			if object != "":
+				wish = {"kind": object, "need": int(want.need[1]), "have": 0, "done": false, "points": 0, "goal": true}
+			return
 		var list: Array = plan.wishes
 		var prizes: Array = d.wish.prizes
 		var kind := str(list[_wish_index % list.size()])
