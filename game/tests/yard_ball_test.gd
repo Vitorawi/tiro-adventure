@@ -756,9 +756,9 @@ func _spam() -> void:
 func _invariants() -> void:
 	for level: int in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		var run: Object = bot.call("run_match", motor.call("plan", level, 70 + level, {}), "good", level)
-		check(run.done and run.time >= run.duration() and run.time <= run.duration() + 2.6, "nível %d: partida de ~50 s (%.1f)" % [level, run.time])
+		check(run.done and run.time >= run.duration() and run.time <= run.duration() + 2.6, "nível %d: partida de ~35 s (%.1f)" % [level, run.time])
 		check(run.max_empty <= 4.65 and run.max_trip <= 4.65, "nível %d: espera sem bolinha %.2f s" % [level, run.max_empty])
-		check(run.throws >= 16 and run.throws <= 26 and run.hits * 2 >= run.throws, "nível %d: %d arremessos, %d acertos" % [level, run.throws, run.hits])
+		check(run.throws >= 12 and run.throws <= 20 and run.hits * 2 >= run.throws, "nível %d: %d arremessos, %d acertos" % [level, run.throws, run.hits])
 		var walk: Object = motor.call("new_run", motor.call("plan", level, 900 + level, {}))
 		var poor := {1: 0.0, 2: 0.0, 3: 0.0}
 		var worst := 0.0

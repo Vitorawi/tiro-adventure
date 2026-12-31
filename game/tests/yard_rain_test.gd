@@ -366,10 +366,10 @@ func _wish_and_party() -> void:
 		run.falls.clear()
 		if n == 0:
 			check(run.gold_rain > 0.0 and bool(run.wish.done), "pedido cumprido: chuva dourada")
-			_steps(run, 6.2, 0.0)
+			_steps(run, 4.2, 0.0)
 			check(not bool(run.wish.done) and str(run.wish.kind) != kind and int(run.wish.points) == 90, "outro pedido depois da pausa")
 		elif n == 1:
-			_steps(run, 6.2, 0.0)
+			_steps(run, 4.2, 0.0)
 	_steps(run, 7.0, 0.0)
 	check(got == [60, 90, 120] and run.wishes_done == 3 and bool(run.wish.done), "três pedidos por partida " + str(got))
 	# Festa: dois esquilos, só coisa boa; no fim a torre vai sozinha.
@@ -389,8 +389,8 @@ func _wish_and_party() -> void:
 					bad += 1
 		if run.phase == "party":
 			on_head = maxi(on_head, run.tower.size())
-	check(absf(party_at - 36.0) < 0.05 and bad == 0 and hands.size() >= 2, "festa aos 36 s sem perigo, dois esquilos")
-	check(run.tower.is_empty() and run.time >= 45.0 and run.time < 46.5 and (on_head == 0 or run.pot_items > 0), "fim: entrega sozinha (%.2f)" % run.time)
+	check(absf(party_at - 28.0) < 0.05 and bad == 0 and hands.size() >= 2, "festa aos 28 s sem perigo, dois esquilos")
+	check(run.tower.is_empty() and run.time >= 35.0 and run.time < 36.5 and (on_head == 0 or run.pot_items > 0), "fim: entrega sozinha (%.2f)" % run.time)
 
 
 ## Todas as quedas de várias partidas: alcançáveis, fora do pote, um perigo por vez, pedido presente.

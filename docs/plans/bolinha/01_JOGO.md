@@ -294,7 +294,7 @@ só no fundo). O trampolim some 9 s depois de usado e tem 40–46 de largura. O 
 - Volta inteira 1,8/2,5/3,3 s, com arrancada e freada; teto 4,0 s (roubada 4,6). Nunca acima de ~70% da velocidade de antes em nenhum trecho,
   inclusive ao pegar no ar, perseguir ladrão e com a torcida (o toque acelera 20%, não 30%).
 - Patas no ritmo do movimento: galope 10 a 13 quadros/s no máximo; perto da boia ele desacelera e dá os últimos passos em trote.
-- Para não virar espera: ondas de 22 s (partida ~50 s) e **mirar adiantado**: enquanto ele volta já dá para puxar e ver a mira inteira;
+- Para não virar espera: ondas de 15 s (partida ~35 s; até 31/12/2026 eram 22 s e ~50 s) e **mirar adiantado**: enquanto ele volta já dá para puxar e ver a mira inteira;
   a bolinha chega, encaixa no elástico e aí é só soltar. Soltar antes de ela chegar não joga nada, só recolhe o elástico.
 - Metas: 17 a 22 arremessos por partida, mesmas patinhas por perfil (recalibrar cortes, `master_score` e desafio se preciso).
 
