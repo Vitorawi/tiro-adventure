@@ -2,7 +2,8 @@ extends SceneTree
 ## Guarda dos textos: nenhum texto visível usa as palavras fora do glossário (docs/GAME_DESIGN.md → "Voz do jogo").
 ## Lê os mesmos JSON e scripts que tools/list_texts.ps1; ao mudar a lógica de um, mude a do outro.
 
-const FORBIDDEN: Array[String] = ["Recolher", "Coletar", "Conclua:", " · Conclua", "Nv ", "Máx.", "capítulo %d", "x0", "Produzir", "vínculo", "afeto", "corações", "aba Desejos", "a cada 2 minutos"]
+## "corações" voltou a valer: é o nível do Feirante (o vínculo antigo é que saiu).
+const FORBIDDEN: Array[String] = ["Recolher", "Coletar", "Conclua:", " · Conclua", "Nv ", "Máx.", "capítulo %d", "x0", "Produzir", "vínculo", "afeto", "aba Desejos", "a cada 2 minutos"]
 
 ## Campos JSON cujo valor aparece para o jogador.
 const JSON_KEYS: Array[String] = ["name", "description", "label", "dialogue", "map_name", "map_caption", "instruction", "action_label",
